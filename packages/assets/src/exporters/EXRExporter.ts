@@ -41,7 +41,7 @@ export interface AuraEXRExportOptions {
   /** These selectors are mandatory even when the source contains only one. */
   readonly attachment: string;
   readonly layer: string;
-  readonly compression?: "none" | "rle" | "piz";
+  readonly compression?: "none" | "rle" | "zips" | "zip" | "piz";
   readonly pizEncoder?: AuraEXRPizEncoder;
   readonly maxBytes?: number;
   readonly signal?: AbortSignal;
@@ -59,6 +59,7 @@ export class EXRExportError extends Error {
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
 const DEFAULT_MAX_BYTES = 256 * 1024 * 1024;
+const COMPRESSION_CODES = { none: 0, rle: 1, zips: 2, zip: 3, piz: 4 } as const;
 function fail(code: string, message: string, path?: string): never { throw new EXRExportError(code, message, path); }
 function checkAbort(signal?: AbortSignal): void { if (signal?.aborted) fail("EXPORT_CANCELLED", "EXR export was cancelled"); }
 function bytesString(value: string): Uint8Array { return encoder.encode(value); }
@@ -132,14 +133,18 @@ function floatToHalf(value: number): number {
   return sign | rounded;
 }
 
-/** OpenEXR RLE consists of even/odd byte reordering, a byte predictor, then
- * signed PackBits-style runs. Literals encode 1..127 bytes; runs 2..128. */
-function encodeRLE(raw: Uint8Array): Uint8Array {
+function predictScanlineBytes(raw: Uint8Array): Uint8Array {
   const predicted = new Uint8Array(raw.length);
   let n = 0;
   for (let i = 0; i < raw.length; i += 2) predicted[n++] = raw[i]!;
   for (let i = 1; i < raw.length; i += 2) predicted[n++] = raw[i]!;
   for (let i = predicted.length - 1; i > 0; i--) predicted[i] = (predicted[i]! - predicted[i - 1]! + 128) & 255;
+  return predicted;
+}
+
+/** OpenEXR RLE uses signed PackBits-style runs after the scanline predictor. */
+function encodeRLE(raw: Uint8Array): Uint8Array {
+  const predicted = predictScanlineBytes(raw);
   const out = new Uint8Array(raw.length + Math.ceil(raw.length / 127) + 1);
   let written = 0;
   let i = 0;
@@ -159,6 +164,77 @@ function encodeRLE(raw: Uint8Array): Uint8Array {
     for (let j = start; j < i; j++) out[written++] = predicted[j]!;
   }
   return out.subarray(0, written);
+}
+
+const DEFLATE_LENGTH_BASE = [3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 23, 27, 31, 35, 43, 51, 59, 67, 83, 99, 115, 131, 163, 195, 227, 258] as const;
+const DEFLATE_DISTANCE_BASE = [1, 2, 3, 4, 5, 7, 9, 13, 17, 25, 33, 49, 65, 97, 129, 193, 257, 385, 513, 769, 1025, 1537, 2049, 3073, 4097, 6145, 8193, 12289, 16385, 24577] as const;
+
+/** A zlib-wrapped fixed-code DEFLATE block. OpenEXR stores raw bytes when
+ * compression does not shrink the chunk, so the output buffer is capped. */
+function encodeZIP(raw: Uint8Array, signal?: AbortSignal): Uint8Array | undefined {
+  if (raw.length <= 8) return undefined;
+  const input = predictScanlineBytes(raw);
+  const out = new Uint8Array(raw.length - 1);
+  out.set([0x78, 0x01]);
+  const recent = new Uint32Array(8192);
+  let offset = 2;
+  let pending = 0;
+  let bits = 0;
+  const write = (value: number, width: number): void => {
+    pending |= value << bits;
+    bits += width;
+    while (bits >= 8) { out[offset++] = pending & 255; pending >>>= 8; bits -= 8; }
+  };
+  const code = (value: number, width: number): void => {
+    let reversed = 0;
+    for (let i = 0; i < width; i++) { reversed = (reversed << 1) | (value & 1); value >>>= 1; }
+    write(reversed, width);
+  };
+  const literal = (value: number): void => {
+    if (value < 144) code(value + 48, 8);
+    else if (value < 256) code(value - 144 + 400, 9);
+    else if (value < 280) code(value - 256, 7);
+    else code(value - 280 + 192, 8);
+  };
+  write(3, 3);
+  for (let i = 0; i < input.length;) {
+    if (offset + 4 >= out.length) return undefined;
+    if ((i & 2047) === 0) checkAbort(signal);
+    let length = 0;
+    let distance = 0;
+    if (i + 2 < input.length) {
+      const h = ((input[i]! * 251 + input[i + 1]!) * 251 + input[i + 2]!) & (recent.length - 1);
+      const match = recent[h]! - 1;
+      recent[h] = i + 1;
+      if (match >= 0 && i - match <= 32768) {
+        distance = i - match;
+        const maxLength = Math.min(258, input.length - i);
+        while (length < maxLength && input[match + length] === input[i + length]) length++;
+      }
+    }
+    if (length < 3) literal(input[i++]!);
+    else {
+      let l = DEFLATE_LENGTH_BASE.length - 1, d = DEFLATE_DISTANCE_BASE.length - 1;
+      while (DEFLATE_LENGTH_BASE[l]! > length) l--;
+      while (DEFLATE_DISTANCE_BASE[d]! > distance) d--;
+      literal(257 + l);
+      write(length - DEFLATE_LENGTH_BASE[l]!, l === 28 ? 0 : Math.max(0, (l >> 2) - 1));
+      code(d, 5);
+      write(distance - DEFLATE_DISTANCE_BASE[d]!, Math.max(0, (d >> 1) - 1));
+      i += length;
+    }
+  }
+  literal(256);
+  if (bits) write(0, 8 - bits);
+  if (offset + 4 > out.length) return undefined;
+  let a = 1, b = 0;
+  for (let i = 0; i < input.length; i++) {
+    if ((i & 8191) === 0) checkAbort(signal);
+    a = (a + input[i]!) % 65521;
+    b = (b + a) % 65521;
+  }
+  new DataView(out.buffer).setUint32(offset, (b << 16) | a);
+  return out.subarray(0, offset + 4);
 }
 
 /** A zero-only PIZ block needs no bitmap entries and its reversible wavelet
@@ -373,7 +449,7 @@ export function exportEXR(source: AuraEXRSource, options: AuraEXRExportOptions):
     fail("EXR_SELECTION_REQUIRED", "Select both an attachment and a layer", "options");
   }
   const compression = options.compression ?? "none";
-  if (!["none", "rle", "piz"].includes(compression)) fail("EXR_UNSUPPORTED_COMPRESSION", `Unsupported EXR compression: ${String(compression)}`);
+  if (!Object.hasOwn(COMPRESSION_CODES, compression)) fail("EXR_UNSUPPORTED_COMPRESSION", `Unsupported EXR compression: ${String(compression)}`);
   const attachments: readonly AuraEXRAttachment[] = source.attachments;
   if (attachments.some((a) => !a || typeof a !== "object" || typeof a.name !== "string")) fail("EXR_INVALID_ATTACHMENT", "Each attachment must have a name", "attachments");
   if (attachments.filter((a) => a.name === options.attachment).length !== 1) fail("EXR_ATTACHMENT_SELECTION", "Attachment must identify exactly one source", "attachment");
@@ -477,7 +553,7 @@ export function exportEXR(source: AuraEXRSource, options: AuraEXRExportOptions):
   const header = concat([
     Uint8Array.of(0x76, 0x2f, 0x31, 0x01, 2, 0, 0, 0),
     attribute("channels", "chlist", channelList),
-    attribute("compression", "compression", numberBytes(compression === "none" ? 0 : compression === "rle" ? 1 : 4, 1)),
+    attribute("compression", "compression", numberBytes(COMPRESSION_CODES[compression], 1)),
     attribute("dataWindow", "box2i", box(width, height)),
     attribute("displayWindow", "box2i", box(width, height)),
     attribute("lineOrder", "lineOrder", numberBytes(0, 1)),
@@ -487,7 +563,7 @@ export function exportEXR(source: AuraEXRSource, options: AuraEXRExportOptions):
     ...metadata,
     new Uint8Array(1)
   ]);
-  const blockLines = compression === "piz" ? 32 : 1;
+  const blockLines = compression === "piz" ? 32 : compression === "zip" ? 16 : 1;
   const blockCount = Math.ceil(height / blockLines);
   const table = new Uint8Array(blockCount * 8);
   const tableView = new DataView(table.buffer);
@@ -515,6 +591,8 @@ export function exportEXR(source: AuraEXRSource, options: AuraEXRExportOptions):
     if (compression === "rle") {
       const compressed = encodeRLE(raw);
       if (compressed.length < raw.length) payload = compressed;
+    } else if (compression === "zip" || compression === "zips") {
+      payload = encodeZIP(raw, signal) ?? raw;
     } else if (compression === "piz") {
       if (options.pizEncoder) {
         let compressed: Uint8Array;
