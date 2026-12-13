@@ -61,7 +61,7 @@ export const geometry = /* @__PURE__ */ lazyNamespace(() => ({
    * rewrite the live buffers in place (no realloc while vertex count is stable).
    */
   dynamic: defineAuraDynamicGeometry,
-  /** Compute an axis-aligned position bound in geometry-local coordinates. */
+  /** Compute local axis-aligned bounds, including relative morph weights from zero to one. */
   computeBounds: computeAuraGeometryBounds,
   /** Compute area-weighted normals from a triangle stream. */
   computeNormals: computeAuraGeometryNormals,
@@ -242,8 +242,7 @@ export const geometry = /* @__PURE__ */ lazyNamespace(() => ({
    */
   center: (source: AuraCustomGeometrySpec): AuraCustomGeometrySpec => centerAuraGeometry(source),
   /**
-   * Bounding sphere in geometry-local coordinates: centred on the middle of the bounding box, with the radius of the
-   * farthest vertex.
+   * Local bounding sphere centred on the bounding box, enclosing every base vertex and the relative morph envelope.
    *
    * @example
    * ```ts

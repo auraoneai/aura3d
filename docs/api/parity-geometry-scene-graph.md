@@ -273,6 +273,9 @@ sphere.computeTangents();                         // xyz + handedness in w, from
 `computeTangents` needs `normal` and `uv`. The handedness is -1 where the UV mapping is mirrored.
 When geometry contains relative position morphs, both bounds include all combinations of target
 weights between 0 and 1. Recompute the bounds after editing the position or morph data.
+The public `geometry.computeBounds` and `geometry.computeBoundingSphere` helpers include the
+same envelope when given a custom geometry spec. Compiled custom meshes also retain any
+additional padding specified in the authored bounds.
 
 ### Transform, merge, expand and copy
 
@@ -347,8 +350,7 @@ const world = scene()
   .add(geometry.multiMaterial(halves, [material.pbr({ color: "#a33" }), material.pbr({ color: "#33a" })], { name: "two-tone" }));
 ```
 
-`geometry.applyMatrix4`, `geometry.computeNormals`, `geometry.computeBounds`, `geometry.merge` and
-`geometry.toNonIndexed` already existed and are unchanged. On a mounted node,
+On a mounted node,
 `handle.updateAttribute(name, { array, offset })` rewrites part of an attribute and
 `handle.setGeometry(spec)` replaces the geometry.
 

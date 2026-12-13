@@ -672,17 +672,28 @@ export function computeAuraGeometryNormals(spec: { readonly positions: AuraVec3A
   return normals;
 }
 
-/** three's `BufferGeometry.computeBoundingBox` — finite min/max over positions. */
-export function computeAuraGeometryBounds(spec: { readonly positions: AuraVec3Attribute }): { readonly min: AuraRootVec3; readonly max: AuraRootVec3 } {
+/** Local bounds for the base positions and independent relative morph weights in [0, 1]. */
+export function computeAuraGeometryBounds(spec: Pick<AuraCustomGeometrySpec, "positions" | "morphTargets">): { readonly min: AuraRootVec3; readonly max: AuraRootVec3 } {
   const positions = readVec3Attribute(spec.positions, "positions")!;
   if (positions.length === 0) throw geometryOperationError("AURA_GEOMETRY_INVALID", "positions", "Computing bounds requires non-empty positions.");
+  assertGeometryMorphChannels(spec.morphTargets, positions.length / 3, (code, field, message) => {
+    throw geometryOperationError(code, field, message);
+  });
   const min: [number, number, number] = [Infinity, Infinity, Infinity];
   const max: [number, number, number] = [-Infinity, -Infinity, -Infinity];
+  const targets = spec.morphTargets ?? [];
   for (let i = 0; i < positions.length; i += 3) {
     for (let axis = 0; axis < 3; axis += 1) {
-      const v = positions[i + axis]!;
-      if (v < min[axis]!) min[axis] = v;
-      if (v > max[axis]!) max[axis] = v;
+      const component = i + axis;
+      let lower = positions[component]!;
+      let upper = lower;
+      for (let target = 0; target < targets.length; target += 1) {
+        const delta = targets[target]!.positions[component]!;
+        if (delta < 0) lower += delta;
+        if (delta > 0) upper += delta;
+      }
+      if (lower < min[axis]!) min[axis] = lower;
+      if (upper > max[axis]!) max[axis] = upper;
     }
   }
   return { min, max };
