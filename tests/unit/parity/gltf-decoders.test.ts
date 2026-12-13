@@ -9,7 +9,9 @@
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, resolve } from "node:path";
+import { zstdCompressSync, zstdDecompressSync } from "node:zlib";
 import { describe, expect, test } from "vitest";
+import { KHR_SUPERCOMPRESSION_NONE, KHR_SUPERCOMPRESSION_ZSTD, read as readKtx2, write as writeKtx2 } from "ktx-parse";
 import { MeshoptDecoder } from "meshoptimizer";
 import { rawKtx2Chain as rawChain } from "../../fixtures/gltf/raw-ktx2.js";
 import { GLTFLoader } from "../../../packages/assets/src/GLTFLoader.js";
@@ -439,7 +441,7 @@ function usesExtension(bytes: ArrayBuffer, name: string): boolean {
 }
 
 /** Encode our own uniform RGBA image with the installed Basis Universal codec. */
-async function encodeBasisFixture(): Promise<Uint8Array> {
+async function encodeBasisFixture(uastcMipChain = false): Promise<Uint8Array> {
   const require = createRequire(import.meta.url);
   const root = dirname(require.resolve("@loaders.gl/textures"));
   const encoderPath = resolve(root, "libs/basis_encoder.js");
@@ -457,8 +459,9 @@ async function encodeBasisFixture(): Promise<Uint8Array> {
     encoder.setSliceSourceImage(0, pixels, 8, 8, false);
     encoder.setPerceptual(false);
     encoder.setQualityLevel(128);
-    encoder.setUASTC(false);
-    encoder.setMipGen(false);
+    encoder.setUASTC(uastcMipChain);
+    encoder.setMipGen(uastcMipChain);
+    if (uastcMipChain) encoder.setKTX2UASTCSupercompression(false);
     const destination = new Uint8Array(65536);
     const length = encoder.encode(destination);
     expect(length).toBeGreaterThan(0);
@@ -603,4 +606,33 @@ describe("raw KTX2 mipmaps", () => {
     view.setUint32(40, 1, true);
     await expect(transcodeKTX2BasisTexture(bytes)).rejects.toThrow(/Zstandard stream/);
   });
+});
+
+test("R187-479 preserves every UASTC mip when repacked with Zstandard", async () => {
+  const original = await encodeBasisFixture(true);
+  const control = readKtx2(original);
+  expect(control).toMatchObject({ vkFormat: 0, pixelWidth: 8, pixelHeight: 8, supercompressionScheme: KHR_SUPERCOMPRESSION_NONE });
+  expect(control.levels).toHaveLength(4);
+
+  const zstd = writeKtx2({
+    ...control,
+    supercompressionScheme: KHR_SUPERCOMPRESSION_ZSTD,
+    levels: control.levels.map(({ levelData }) => ({
+      levelData: zstdCompressSync(levelData),
+      uncompressedByteLength: levelData.byteLength
+    }))
+  });
+  const repacked = readKtx2(zstd);
+  expect(repacked.supercompressionScheme).toBe(KHR_SUPERCOMPRESSION_ZSTD);
+  expect(repacked.levels.map(({ levelData, uncompressedByteLength }) => ({
+    levelData: new Uint8Array(zstdDecompressSync(levelData)), uncompressedByteLength
+  }))).toEqual(control.levels);
+
+  const reference = await transcodeKTX2BasisTexture(original, { targetFormat: "rgba8" });
+  const decoded = await transcodeKTX2BasisTexture(zstd, { targetFormat: "rgba8" });
+  expect(reference.isUASTC).toBe(true);
+  expect(decoded.isUASTC).toBe(true);
+  expect(decoded.mipLevels?.map(({ width, height, data }) => [width, height, data.length]))
+    .toEqual([[8, 8, 256], [4, 4, 64], [2, 2, 16], [1, 1, 4]]);
+  expect(decoded.mipLevels).toEqual(reference.mipLevels);
 });
