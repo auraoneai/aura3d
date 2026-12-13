@@ -61,6 +61,28 @@ describe("effects.chain", () => {
     expect(() => effects.chain({ passes: "no" as never })).toThrowError(/passes/);
     expect(() => effects.chain({ name: "fx", passes: [simple("a"), simple("a")] })).toThrowError(/two passes named "a"/);
   });
+
+  it("runs custom tone mapping before the output stage in a chain without an explicit anchor", () => {
+    const toneMap = effects.pass.toneMap({ glsl: "vec3 toneMap(vec3 color) { return color; }" });
+    const { live, add } = recorder();
+    const chain = effects.chain({ passes: [simple("prepare"), toneMap, effects.pass.copy()] });
+    createPostChainHandle(chain, add);
+    expect(chain.insertAt).toBe("before-tonemap");
+    expect(live.map(pass => pass.insertAt)).toEqual(["before-tonemap", "before-tonemap", "before-tonemap"]);
+  });
+
+  it("rejects conflicting pass anchors at creation and preserves a registered chain on a conflicting insert", () => {
+    const pass = simple("early", { insertAt: "after-depth" });
+    const { live, add, registrations } = recorder();
+    expect(effects.chain({ name: "fx", passes: [pass] }).insertAt).toBe("after-depth");
+    expect(() => effects.chain({ name: "fx", insertAt: "after-tonemap", passes: [pass] })).toThrow(/early.*after-depth.*after-tonemap/);
+    expect(() => effects.chain({ name: "fx", passes: [pass, simple("late", { insertAt: "after-tonemap" })] })).toThrow(/late.*after-tonemap.*after-depth/);
+    const handle = createPostChainHandle(effects.chain({ name: "fx", passes: [simple("a")] }), add);
+    expect(() => handle.insert(pass)).toThrow(/early.*after-depth.*after-tonemap/);
+    expect(handle.passes()).toEqual(["a"]);
+    expect(live.map(registered => registered.name)).toEqual(["fx.a"]);
+    expect(registrations()).toBe(1);
+  });
 });
 
 describe("chain handle", () => {

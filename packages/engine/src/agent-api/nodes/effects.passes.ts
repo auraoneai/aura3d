@@ -12,7 +12,7 @@
 import type { AuraCustomPostPass } from "../../contracts/post.js";
 import { AuraRuntimeError } from "../../contracts/runtimeError.js";
 import { colorToRgba } from "../colorUtils.js";
-import { createPostChain, validatedPostChainFields, type AuraPostChain, type AuraPostChainOptions } from "../post/postChain.js";
+import { createPostChain, validatedPostChainFields, withDefaultPostPassAnchor, type AuraPostChain, type AuraPostChainOptions } from "../post/postChain.js";
 import type { AuraColor, AuraTextureRef } from "./types.js";
 
 /**
@@ -59,7 +59,7 @@ type PassExtra = Partial<Pick<AuraCustomPostPass, "saveAs" | "source" | "reads" 
 
 function pass(defaultName: string, options: AuraPostPassCommonOptions, glsl: string, uniforms: Record<string, number | readonly number[]>, extra: PassExtra = {}): AuraCustomPostPass {
   const { insertAt, textures, inputs, ...chainFields } = extra;
-  return {
+  const result: AuraCustomPostPass = {
     name: options.name ?? defaultName,
     insertAt: insertAt ?? "after-tonemap",
     fragment: { glsl },
@@ -69,6 +69,7 @@ function pass(defaultName: string, options: AuraPostPassCommonOptions, glsl: str
     ...(options.enabled !== undefined ? { enabled: options.enabled } : {}),
     ...validatedPostChainFields({ ...chainFields, ...(options.mask ? { mask: options.mask } : {}) })
   };
+  return insertAt === undefined ? withDefaultPostPassAnchor(result) : result;
 }
 
 const LUMA = "float a3dLuma(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }\n";
