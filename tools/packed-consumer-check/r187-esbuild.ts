@@ -1,0 +1,121 @@
+import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { isBuiltin } from "node:module";
+import { tmpdir } from "node:os";
+import { basename, join, resolve } from "node:path";
+import { gzipSync } from "node:zlib";
+import type { Metafile } from "esbuild";
+import { assertIsolatedInputs, retainedEngineSubtrees, retainedPackages } from "../installed-tree-shaking/index";
+import { packedConsumerEnvironment } from "../package-clean-install/index";
+import { inspectInstalledRelease, loadValidatedReleasePlan } from "../release/exact-release-plan.mjs";
+import { redactText } from "../remote-acr/upload-artifacts.mjs";
+
+const ENGINE = "@aura3d/engine";
+const ESBUILD = "0.25.11";
+const HISTORICAL = ["glass", "snap", "paired", "omit"] as const;
+const OPTIONAL_PACKAGE = /(?:^|\/)(?:@aura3d\/navigation-recast|recast-navigation|@recast-navigation\/[^/]+|@aura3d\/physics-rapier|@dimforge\/rapier3d-compat)(?:\/|$)/u;
+const NODE_POLYFILL = /^(?:node-stdlib-browser|node-libs-browser|@jspm\/core|.*node-polyfills.*)$/u;
+const sha256 = (data: string | Buffer) => createHash("sha256").update(data).digest("hex");
+
+export function historicalEsbuildEntries(listing: string): Record<string, string> {
+  const fences = [...listing.matchAll(/^## ([\w-]+)\.mjs\r?\n\r?\n```js\r?\n([\s\S]*?)^```\s*$/gm)];
+  return Object.fromEntries(HISTORICAL.map(name => {
+    const sources = fences.filter(fence => fence[1] === name);
+    if (sources.length !== 1) throw new Error(`Expected exactly one ${name}.mjs listing`);
+    return [name, sources[0]![2]!];
+  }));
+}
+
+export function esbuildDependencyReport(metafile: Metafile) {
+  const moduleEdges = Object.entries(metafile.inputs).flatMap(([importer, input]) =>
+    input.imports.flatMap(edge =>
+      [edge.original, edge.path].some(name => name && (isBuiltin(name) || OPTIONAL_PACKAGE.test(name)))
+        ? [{ importer, ...edge }]
+        : []));
+  const outputExternals = Object.entries(metafile.outputs).flatMap(([output, file]) =>
+    file.imports.filter(edge => edge.external).map(edge => ({ output, ...edge })));
+  const packages = retainedPackages(metafile);
+  const engineSubtrees = retainedEngineSubtrees(metafile);
+  const retainedOptionalPackages = Object.keys(packages).filter(name => packages[name]! > 0 && OPTIONAL_PACKAGE.test(name));
+  const retainedNodePolyfills = Object.keys(packages).filter(name => packages[name]! > 0 && NODE_POLYFILL.test(name));
+  return { moduleEdges, outputExternals, retainedOptionalPackages, retainedNodePolyfills, engineSubtrees };
+}
+
+function run(command: string, args: string[], cwd: string, env: NodeJS.ProcessEnv) {
+  const result = spawnSync(command, args, { cwd, env, encoding: "utf8", timeout: 300_000, maxBuffer: 8 * 1024 * 1024 });
+  return {
+    ok: result.status === 0 && !result.error,
+    stdout: redactText(result.stdout ?? ""),
+    stderr: redactText(result.stderr || result.error?.message || "")
+  };
+}
+
+function bundle(project: string, name: string, source: string, historical: boolean, env: NodeJS.ProcessEnv) {
+  const cwd = join(project, name);
+  mkdirSync(cwd);
+  writeFileSync(join(cwd, `${name}.mjs`), source);
+  const args = [`${name}.mjs`, "--bundle", "--format=esm", "--outfile=bundle.js", "--minify", "--loader:.wasm=file", "--metafile=graph.json"];
+  if (historical) args.push("--external:recast-navigation", "--external:node:*", "--external:@dimforge/rapier3d-compat");
+  const build = run(join(project, "node_modules/.bin/esbuild"), args, cwd, env);
+  const input = { args, sourceSha256: sha256(source) };
+  if (!build.ok) return { ...input, status: "fail", diagnostic: build.stderr };
+  const graph = JSON.parse(readFileSync(join(cwd, "graph.json"), "utf8")) as Metafile;
+  assertIsolatedInputs(project, Object.keys(graph.inputs).map(path => resolve(cwd, path)));
+  const dependencies = esbuildDependencyReport(graph);
+  const outputs = Object.keys(graph.outputs).map(file => {
+    const bytes = readFileSync(join(cwd, file));
+    return { file, bytes: bytes.length, gzipBytes: gzipSync(bytes, { level: 9 }).length, sha256: sha256(bytes) };
+  });
+  const stockBuildClean = dependencies.outputExternals.length === 0 && dependencies.retainedOptionalPackages.length === 0 &&
+    dependencies.retainedNodePolyfills.length === 0 && !dependencies.engineSubtrees["navigation-recast"] &&
+    !dependencies.engineSubtrees["physics-rapier"];
+  return { ...input, status: historical || stockBuildClean ? "pass" : "fail", dependencies, outputs, diagnostic: build.stderr };
+}
+
+export function checkR187Esbuild(root: string, planPath: string): void {
+  const plan = loadValidatedReleasePlan(root, planPath);
+  const engine = plan?.packages.find(pkg => pkg.name === ENGINE);
+  if (!plan || !engine || !/^[a-f0-9]{40}$/u.test(plan.source.commit)) throw new Error("An exact candidate release plan with the engine archive is required");
+  const listing = readFileSync(join(root, "docs/comparisons/threejs-r187-parity/plan/evidence/probes.md"), "utf8");
+  const entries = historicalEsbuildEntries(listing);
+  const cube = readFileSync(join(root, "tools/packed-consumer-check/r187-cube.mjs"), "utf8");
+  const workspace = mkdtempSync(join(tmpdir(), "aura3d-r187-esbuild-"));
+  try {
+    const project = join(workspace, "consumer");
+    const home = join(workspace, "home");
+    mkdirSync(home);
+    mkdirSync(join(project, "tarballs"), { recursive: true });
+    const archive = join("tarballs", basename(engine.tarball));
+    cpSync(resolve(root, engine.tarball), join(project, archive));
+    const manifest = {
+      name: "r187-esbuild-consumer", version: "0.0.0", private: true, type: "module",
+      dependencies: { [ENGINE]: `file:./${archive}` },
+      devDependencies: { esbuild: ESBUILD }
+    };
+    writeFileSync(join(project, "package.json"), `${JSON.stringify(manifest, null, 2)}\n`);
+    const env = packedConsumerEnvironment(join(workspace, "cache"), home);
+    const install = run("npm", ["install", "--ignore-scripts", "--no-audit", "--no-fund"], project, env);
+    if (!install.ok) throw new Error(`Clean esbuild consumer install failed:\n${install.stderr}`);
+    const installed = inspectInstalledRelease(root, project, plan);
+    const esbuildVersion = JSON.parse(readFileSync(join(project, "node_modules/esbuild/package.json"), "utf8")).version;
+    if (esbuildVersion !== ESBUILD) throw new Error(`Unexpected esbuild version ${esbuildVersion}`);
+    const builds = Object.fromEntries(Object.entries(entries).map(([name, source]) => [name, bundle(project, name, source, true, env)]));
+    builds.cube = bundle(project, "cube", cube, false, env);
+    const status = Object.values(builds).every(result => result.status === "pass") ? "pass" : "fail";
+    const report = {
+      schema: "aura3d.r187-esbuild-source/1", status, candidate: plan.reference, source: plan.source, engine,
+      node: process.version, npm: run("npm", ["--version"], project, env).stdout.trim(), esbuild: esbuildVersion,
+      lockfileSha256: installed.lockfileSha256, listingSha256: sha256(listing), builds, browser: "not-run"
+    };
+    const output = join(root, "tests/reports/r187-esbuild", plan.source.commit);
+    mkdirSync(output, { recursive: true });
+    const lockfile = join(project, "package-lock.json");
+    cpSync(lockfile, join(output, "package-lock.json"));
+    writeFileSync(join(output, "build.json"), `${JSON.stringify(report, null, 2)}\n`);
+    console.log(`r187 esbuild ${status}: ${output}/build.json`);
+    if (status === "fail") process.exitCode = 1;
+  } finally {
+    rmSync(workspace, { recursive: true, force: true });
+  }
+}
