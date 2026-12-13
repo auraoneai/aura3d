@@ -208,6 +208,8 @@ rendering/renderer/RendererFactory.js: ../webgpu/DeferredPipeline.js, ../webgpu/
 The primitive compiler imports the fetch and texture residency leaves directly.
 The existing finalize step rewrites these sibling source paths to emitted assets
 files; the public assets barrel remains unchanged.
+The light compiler uses the same route for the four punctual and area light
+classes, without importing the scene barrel or changing class identity.
 
 ### Integration patches (not applied by this stream)
 

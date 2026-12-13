@@ -14,7 +14,11 @@ import { sourceSceneNodeOf } from "./sceneGraph.js";
 import { setLiveLightReader } from "./liveLines.js";
 import { groups } from "../nodes/groups.js";
 import type { CollectedLight } from "@aura3d/rendering";
-import { DirectionalLight, PointLight, RectAreaLight, SpotLight, type Light } from "@aura3d/scene";
+import { DirectionalLight } from "../../../../scene/src/DirectionalLight.js";
+import type { Light } from "../../../../scene/src/Light.js";
+import { PointLight } from "../../../../scene/src/PointLight.js";
+import { RectAreaLight } from "../../../../scene/src/RectAreaLight.js";
+import { SpotLight } from "../../../../scene/src/SpotLight.js";
 import type { AuraQualityTier } from "@aura3d/rendering/contracts";
 // Deep import (lane-15 package export map untouched; FlagshipFoundation pattern).
 import type { AuraLightData } from "@aura3d/rendering";
