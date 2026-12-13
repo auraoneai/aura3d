@@ -62,6 +62,29 @@ export interface StlMeshData extends NativeMeshData {
   readonly attributes: Uint16Array;
 }
 
+function stlMagicsColor(bytes: Uint8Array): Uint8Array | undefined {
+  const marker = [67, 79, 76, 79, 82, 61]; // COLOR=
+  for (let offset = 0; offset <= 80 - marker.length - 4; offset += 1) {
+    if (marker.every((byte, index) => bytes[offset + index] === byte)) {
+      return bytes.subarray(offset + marker.length, offset + marker.length + 4);
+    }
+  }
+}
+
+function decodeStlMagicsColors(attributes: readonly number[], rgba: Uint8Array): Float32Array {
+  const linear = (v: number): number => v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+  const defaults = [linear(rgba[0]! / 255), linear(rgba[1]! / 255), linear(rgba[2]! / 255), rgba[3]! / 255];
+  const colors = new Float32Array(attributes.length * 12);
+  for (let facet = 0; facet < attributes.length; facet += 1) {
+    const attr = attributes[facet]!;
+    const color = (attr & 0x8000) !== 0 ? defaults : [
+      linear((attr & 31) / 31), linear(((attr >> 5) & 31) / 31), linear(((attr >> 10) & 31) / 31), defaults[3]!
+    ];
+    for (let corner = 0; corner < 3; corner += 1) colors.set(color, facet * 12 + corner * 4);
+  }
+  return colors;
+}
+
 const DEFAULT_LIMITS = { maxFileBytes: 64 * 1024 * 1024, maxElements: 2_000_000, maxListItems: 12_000_000, maxOutputBytes: 256 * 1024 * 1024 };
 const MAX_HEADER_BYTES = 64 * 1024;
 const MAX_GROUP_NAME_LENGTH = 1024;
@@ -453,6 +476,8 @@ export function parseSTL(input: ArrayBuffer | Uint8Array | string, options: Mesh
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const binaryCount = bytes.length >= 84 ? view.getUint32(80, true) : -1;
   const isBinary = binaryCount >= 0 && 84 + binaryCount * 50 === bytes.length;
+  const magics = isBinary ? stlMagicsColor(bytes) : undefined;
+  const facetBytes = STL_FACET_ACCOUNTED_BYTES + (magics ? 12 * Float32Array.BYTES_PER_ELEMENT : 0);
   const positions: number[] = [], normals: number[] = [], attributes: number[] = [];
   const groups: Array<{ name: string; start: number; count: number }> = [];
   const diagnostics: string[] = [];
@@ -462,11 +487,11 @@ export function parseSTL(input: ArrayBuffer | Uint8Array | string, options: Mesh
   const group = (name: string, start: number, count: number): void => {
     if (name.length > MAX_GROUP_NAME_LENGTH || groups.length >= limits.maxElements) throw new Error("STL_GROUP_LIMIT: too many solids or solid name exceeds 1024 characters");
     groupBytes += 64 + name.length * 2;
-    if (groupBytes + attributes.length * STL_FACET_ACCOUNTED_BYTES > limits.maxOutputBytes) throw new Error("STL_ALLOCATION_LIMIT: solids exceed maxOutputBytes");
+    if (groupBytes + attributes.length * facetBytes > limits.maxOutputBytes) throw new Error("STL_ALLOCATION_LIMIT: solids exceed maxOutputBytes");
     groups.push({ name, start, count });
   };
   const add = (normal: readonly number[], vertices: readonly (readonly number[])[], attr: number): void => {
-    if ((attributes.length + 1) * 3 > limits.maxElements || (attributes.length + 1) * 3 > limits.maxListItems || groupBytes + (attributes.length + 1) * STL_FACET_ACCOUNTED_BYTES > limits.maxOutputBytes) {
+    if ((attributes.length + 1) * 3 > limits.maxElements || (attributes.length + 1) * 3 > limits.maxListItems || groupBytes + (attributes.length + 1) * facetBytes > limits.maxOutputBytes) {
       throw new Error("STL_ALLOCATION_LIMIT: facets exceed import limits");
     }
     const n = normalizeNormal(normal, vertices);
@@ -490,7 +515,7 @@ export function parseSTL(input: ArrayBuffer | Uint8Array | string, options: Mesh
       add(normal, [vector(offset + 12), vector(offset + 24), vector(offset + 36)], view.getUint16(offset + 48, true));
     }
     const header = new TextDecoder().decode(bytes.subarray(0, 80));
-    if (attributes.some((attribute) => attribute !== 0) || header.includes("COLOR=")) diagnostics.push("STL binary attribute words are available in parseSTL but not mapped to the render asset; nonstandard color encodings are not interpreted");
+    if (!magics && (attributes.some((attribute) => attribute !== 0) || header.includes("COLOR="))) diagnostics.push("STL binary attribute words are available in parseSTL but not mapped to the render asset; nonstandard color encodings are not interpreted");
     group("binary", 0, positions.length / 3);
   } else {
     const text = new TextDecoder().decode(bytes);
@@ -521,6 +546,7 @@ export function parseSTL(input: ArrayBuffer | Uint8Array | string, options: Mesh
   if (degenerateNormals) diagnostics.push("STL degenerate facets have zero normals");
   return {
     format: isBinary ? "binary" : "ascii", positions: Float32Array.from(positions), normals: Float32Array.from(normals),
+    ...(magics ? { colors: decodeStlMagicsColors(attributes, magics) } : {}),
     indices: Uint32Array.from({ length: positions.length / 3 }, (_, index) => index),
     topology: "triangles", groups, attributes: Uint16Array.from(attributes), diagnostics
   };

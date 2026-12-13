@@ -53,7 +53,7 @@ function binaryPly(little: boolean, endOfLine: "\n" | "\r\n" | "\r" = "\n"): Uin
 
 function binaryStl(): Uint8Array {
   const bytes = new Uint8Array(84 + 2 * 50);
-  bytes.set(new TextEncoder().encode("solid binary HEADER COLOR="));
+  bytes.set(new TextEncoder().encode("solid binary HEADER"));
   const view = new DataView(bytes.buffer);
   view.setUint32(80, 2, true);
   const facets = [
@@ -185,8 +185,39 @@ describe("independent STL fixtures", () => {
     expect(Array.from(mesh.normals!)).toEqual(Array(6).fill([0, 0, 1]).flat());
     expect(mesh.diagnostics.join(" ")).toContain("not interpreted");
     expect(mesh.diagnostics.join(" ")).toContain("recomputed");
-    const headerColorOnly = binaryStl(); new DataView(headerColorOnly.buffer).setUint16(132, 0, true);
-    expect(parseSTL(headerColorOnly).diagnostics.join(" ")).toContain("not interpreted");
+    const incompleteHeaderColor = binaryStl();
+    incompleteHeaderColor.set(new TextEncoder().encode("COLOR="), 74);
+    new DataView(incompleteHeaderColor.buffer).setUint16(132, 0, true);
+    expect(parseSTL(incompleteHeaderColor).diagnostics.join(" ")).toContain("not interpreted");
+  });
+
+  it("projects Magics inherited and overridden facet colors as linear RGBA (580)", async () => {
+    const bytes = binaryStl(), view = new DataView(bytes.buffer);
+    bytes.set(new TextEncoder().encode("COLOR="), 64);
+    bytes.set([64, 128, 255, 128], 70);
+    view.setUint16(132, 0xffff, true);
+    view.setUint16(182, 31 | (16 << 5) | (2 << 10), true);
+    const mesh = parseSTL(bytes);
+    expect(mesh.groups).toEqual([{ name: "binary", start: 0, count: 6 }]);
+    expect([...mesh.indices]).toEqual([0, 1, 2, 3, 4, 5]);
+    expect(() => parseSTL(bytes, { maxOutputBytes: 300 })).toThrow(/STL_ALLOCATION_LIMIT/);
+    const loader = new STLLoader();
+    const asset = await loader.load({
+      url: `data:application/octet-stream;base64,${Buffer.from(bytes).toString("base64")}`, type: "stl"
+    }, new LoadContext());
+    try {
+      expect(asset.meshes).toHaveLength(1);
+      expect(asset.meshes[0]!.indices).toEqual([0, 1, 2, 3, 4, 5]);
+      const colors = asset.meshes[0]!.colors;
+      expect(colors).toHaveLength(6);
+      for (const [vertex, color] of colors.entries()) {
+        const expected = vertex < 3 ? [0.051269458, 0.2158605, 1, 128 / 255] : [1, 0.22927477, 0.005370537, 128 / 255];
+        color.forEach((value, channel) => expect(value).toBeCloseTo(expected[channel]!, 6));
+      }
+      expect(asset.materials[0]?.alphaMode).toBe("BLEND");
+    } finally {
+      loader.dispose(asset);
+    }
   });
 
   it("reports zero normals for degenerate faces instead of inventing a direction", () => {

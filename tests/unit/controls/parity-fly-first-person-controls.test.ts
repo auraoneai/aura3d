@@ -95,6 +95,25 @@ describe("FirstPersonControls options", () => {
 });
 
 describe("FlyControls options", () => {
+  it("advances along pitched local forward and banks local lift in flight mode (644)", () => {
+    const target = camera();
+    const fly = new FlyControls(target, { flightMode: true, movementSpeed: 2, lookSpeed: Math.PI / 4, rollSpeed: Math.PI / 2 });
+    fly.applyInput(look(undefined, 0, -1), 0);
+    expect(target.rotation.x).toBe(0);
+    fly.applyInput(look(2, 0, -1), 0);
+    fly.applyInput(keys("KeyR"), 1);
+    expect(target.rotation.x).toBeCloseTo(Math.PI / 4, 5);
+    expect(target.rotation.z).toBeCloseTo(Math.PI / 2, 5);
+    fly.applyInput(keys("KeyW"), 0.5);
+    expect(target.position.x).toBeCloseTo(0, 5);
+    expect(target.position.y).toBeCloseTo(-Math.SQRT1_2, 5);
+    expect(target.position.z).toBeCloseTo(Math.SQRT1_2, 5);
+    fly.applyInput(keys("KeyE"), 0.5);
+    expect(target.position.x).toBeCloseTo(-1, 5);
+    expect(target.position.y).toBeCloseTo(-Math.SQRT1_2, 5);
+    expect(target.position.z).toBeCloseTo(Math.SQRT1_2, 5);
+  });
+
   it("keeps its defaults: look needs a held button, no roll, no auto forward", () => {
     const target = camera();
     const fly = new FlyControls(target, { movementSpeed: 3, lookSpeed: 0.01 });

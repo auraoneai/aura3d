@@ -1,10 +1,13 @@
 import type { InputSnapshot } from "@aura3d/input";
+import { Euler, Quaternion, Vector3 } from "@aura3d/math";
 import { type CameraTransformLike, clamp } from "./ControlTypes";
 
 export interface EditorFlyControlsOptions {
   readonly baseSpeed?: number;
   readonly fastMultiplier?: number;
   readonly lookSpeed?: number;
+  /** Full local-axis rotation and thrust instead of upright editor navigation. */
+  readonly flightMode?: boolean;
   /**
    * Roll rate in radians per second for the roll keys (R rolls left, F rolls right). Default 0: the keys do nothing.
    *
@@ -46,6 +49,7 @@ export class EditorFlyControls {
   private readonly fastMultiplier: number;
   private readonly lookSpeed: number;
   private roll = 0;
+  private orientation?: Quaternion;
   /**
    * See {@link EditorFlyControlsOptions.rollSpeed}.
    *
@@ -90,11 +94,27 @@ export class EditorFlyControls {
     this.roll = camera.rotation?.z ?? 0;
     this.pitch = clamp(camera.rotation?.x ?? 0, -Math.PI / 2 + 0.001, Math.PI / 2 - 0.001);
     this.yaw = camera.rotation?.y ?? 0;
+    if (options.flightMode) this.orientation = Quaternion.fromEuler(camera.rotation?.x ?? 0, this.yaw, this.roll);
   }
 
-  update(snapshot: InputSnapshot, deltaSeconds: number): void {
+  update(snapshot: InputSnapshot, deltaSeconds: number, rotationDeltaSeconds = deltaSeconds): void {
     if (!this.enabled) return;
-    if (!this.dragToLook || snapshot.button(1).down || snapshot.button(2).down) {
+    const turning = !this.dragToLook || snapshot.button(1).down || snapshot.button(2).down;
+    const rolling = this.rollSpeed === 0 ? 0 : (snapshot.key("KeyR").down ? 1 : 0) - (snapshot.key("KeyF").down ? 1 : 0);
+    if (this.orientation) {
+      const pitch = turning ? -snapshot.pointer.deltaY * this.lookSpeed : 0;
+      const yaw = turning ? -snapshot.pointer.deltaX * this.lookSpeed : 0;
+      const roll = rolling * this.rollSpeed * rotationDeltaSeconds;
+      if (pitch || yaw || roll) {
+        this.orientation = this.orientation.multiply(Quaternion.fromEuler(pitch, yaw, roll)).normalize();
+        if (this.camera.rotation) {
+          const next = Euler.fromQuaternion(this.orientation);
+          this.camera.rotation.x = next.x;
+          this.camera.rotation.y = next.y;
+          this.camera.rotation.z = next.z;
+        }
+      }
+    } else if (turning) {
       this.yaw -= snapshot.pointer.deltaX * this.lookSpeed;
       this.pitch = clamp(this.pitch - snapshot.pointer.deltaY * this.lookSpeed, -Math.PI / 2 + 0.001, Math.PI / 2 - 0.001);
       if (this.camera.rotation) {
@@ -103,12 +123,9 @@ export class EditorFlyControls {
       }
     }
 
-    if (this.rollSpeed !== 0) {
-      const rolling = (snapshot.key("KeyR").down ? 1 : 0) - (snapshot.key("KeyF").down ? 1 : 0);
-      if (rolling !== 0) {
-        this.roll += rolling * this.rollSpeed * deltaSeconds;
-        if (this.camera.rotation) this.camera.rotation.z = this.roll;
-      }
+    if (!this.orientation && rolling !== 0) {
+      this.roll += rolling * this.rollSpeed * deltaSeconds;
+      if (this.camera.rotation) this.camera.rotation.z = this.roll;
     }
 
     const speed = this.baseSpeed * (snapshot.key("ShiftLeft").down || snapshot.key("ShiftRight").down ? this.fastMultiplier : 1);
@@ -117,6 +134,14 @@ export class EditorFlyControls {
     const strafe = (snapshot.key("KeyD").down ? 1 : 0) - (snapshot.key("KeyA").down ? 1 : 0);
     const lift = (snapshot.key("KeyE").down ? 1 : 0) - (snapshot.key("KeyQ").down ? 1 : 0);
     const step = speed * deltaSeconds;
+    if (this.orientation) {
+      if (step === 0 || (strafe === 0 && lift === 0 && forward === 0)) return;
+      const travel = this.orientation.rotateVector(new Vector3(strafe, lift, forward));
+      this.camera.position.x += travel.x * step;
+      this.camera.position.y += travel.y * step;
+      this.camera.position.z += travel.z * step;
+      return;
+    }
     const sin = Math.sin(this.yaw);
     const cos = Math.cos(this.yaw);
     this.camera.position.x += (strafe * cos + forward * sin) * step;

@@ -50,7 +50,7 @@ type BoundPointerEvent = PointerEventLike;
 
 interface FlyControlsDelegate {
   enabled: boolean;
-  update(snapshot: InputSnapshot, deltaSeconds: number): void;
+  update(snapshot: InputSnapshot, deltaSeconds: number, rotationDeltaSeconds?: number): void;
   dispose(): void;
   rollSpeed?: number;
   dragToLook?: boolean;
@@ -62,8 +62,8 @@ interface FlyControlsDelegate {
  *
  * Supplying a camera mutates that camera. The no-argument compatibility form
  * uses `state.position`/`state.rotation` as a small in-memory camera, so it
- * still exercises the same yaw-relative movement and pitch-clamping engine
- * rather than duplicating the camera math path.
+ * uses the same delegated input engine. Opt into local-axis rotation and
+ * thrust with `flightMode`; editor navigation remains upright by default.
  */
 export class FlyControls extends Controls<FlyCameraLike, FlyControlsEventType> {
   readonly state: ThreeCompatControlState = createDefaultControlState();
@@ -92,6 +92,7 @@ export class FlyControls extends Controls<FlyCameraLike, FlyControlsEventType> {
       baseSpeed: 1,
       fastMultiplier: options.fastMultiplier,
       lookSpeed: options.lookSpeed,
+      flightMode: options.flightMode,
       rollSpeed: options.rollSpeed,
       dragToLook: options.dragToLook,
       autoForward: options.autoForward
@@ -302,7 +303,7 @@ export class FlyControls extends Controls<FlyCameraLike, FlyControlsEventType> {
   }
 
   applyInput(snapshot: InputSnapshot, deltaSeconds: number): void {
-    this.updateDelegate(snapshot, deltaSeconds * this.movementSpeed);
+    this.updateDelegate(snapshot, deltaSeconds * this.movementSpeed, deltaSeconds);
   }
 
   moveForward(distance: number): void {
@@ -381,11 +382,11 @@ export class FlyControls extends Controls<FlyCameraLike, FlyControlsEventType> {
     );
   }
 
-  protected updateDelegate(snapshot: InputSnapshot, deltaSeconds: number): void {
+  protected updateDelegate(snapshot: InputSnapshot, deltaSeconds: number, rotationDeltaSeconds?: number): void {
     assertFinite(deltaSeconds, "delta seconds");
     if (this.disposed || !this.state.enabled) return;
     this.delegate.enabled = true;
-    this.delegate.update(snapshot, deltaSeconds);
+    this.delegate.update(snapshot, deltaSeconds, rotationDeltaSeconds);
     this.syncState();
   }
 

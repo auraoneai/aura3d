@@ -400,6 +400,42 @@ describe("native model option bridge", () => {
     } finally { actor.dispose(); }
   });
 
+  it("emits only complementary LOD pairs while crossing the threshold twice (548)", async () => {
+    const fixture = JSON.parse(gltf) as Record<string, any>;
+    fixture.extensionsUsed = ["MSFT_lod"];
+    fixture.meshes.push({ name: "triangle-low", primitives: [{ attributes: { POSITION: 0 }, material: 0 }] });
+    fixture.nodes = [
+      { name: "high", mesh: 0, extensions: { MSFT_lod: { ids: [1] } }, extras: { MSFT_screencoverage: [1, 0.1] } },
+      { name: "low", mesh: 1 }
+    ];
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify(fixture), { status: 200 })));
+    const actor = await createTypedGLBActor({
+      asset: { url: "https://asset.invalid/lod-crossings.gltf", format: "gltf" },
+      id: "lod-crossings", width: 64, height: 64, lod: { crossFadeSeconds: 1 }
+    });
+    let now = 0;
+    const clock = vi.spyOn(performance, "now").mockImplementation(() => now);
+    const projectionMatrix = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, -1, -1, 0, 0, -0.2, 0];
+    const emit = (distance: number) => actor.collectRenderItems({
+      lodCamera: { projectionMatrix, viewMatrix: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, -distance, 1] }
+    }).map(({ lodLevel, lodFade }) => [lodLevel, lodFade]);
+    try {
+      expect(emit(1)).toEqual([[0, undefined]]);
+      for (const [distance, incoming, outgoing] of [[100, 1, 0], [1, 0, 1]] as const) {
+        emit(distance);
+        for (const t of [0.25, 0.5, 0.75]) {
+          now += 250;
+          expect(emit(distance)).toEqual([[incoming, t], [outgoing, -t]]);
+        }
+        now += 250;
+        expect(emit(distance)).toEqual([[incoming, undefined]]);
+      }
+    } finally {
+      clock.mockRestore();
+      actor.dispose();
+    }
+  });
+
   it("forwards the rendered camera and reuses the selected LOD in the instancing pass", async () => {
     const fixture = JSON.parse(gltf) as Record<string, any>;
     fixture.extensionsUsed = ["MSFT_lod"];
