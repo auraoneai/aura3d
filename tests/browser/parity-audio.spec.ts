@@ -263,6 +263,8 @@ test.describe("parity-audio", () => {
         // `createAudioAnalyser(source, fftSize)` resolves the context off
         // `osc.context` — the real-node path a game would use.
         const tap = audio.createAudioAnalyser(osc, FFT);
+        tap.analyser.maxDecibels = 0;
+        tap.analyser.smoothingTimeConstant = 0;
         tap.analyser.connect(ctx.destination);
         let spectrum: Uint8Array | undefined;
         let average = -1;
@@ -287,7 +289,16 @@ test.describe("parity-audio", () => {
             peakIndex = index;
           }
         });
-        return { average, peak, peakIndex, frequencyBinCount: tap.frequencyBinCount, fftSize: tap.fftSize };
+        const binMean = bins.reduce((sum, value) => sum + value, 0) / bins.length;
+        tap.disconnect();
+        tap.disconnect();
+        let sourceTapRemoved = false;
+        try {
+          osc.disconnect(tap.analyser);
+        } catch (error) {
+          sourceTapRemoved = (error as Error).name === "InvalidAccessError";
+        }
+        return { average, binMean, peak, peakIndex, sourceTapRemoved, frequencyBinCount: tap.frequencyBinCount, fftSize: tap.fftSize };
       };
 
       const low = await analyse(440);
@@ -299,12 +310,11 @@ test.describe("parity-audio", () => {
     expect(errors).toEqual([]);
     expect(result.low.fftSize).toBe(2048);
     expect(result.low.frequencyBinCount).toBe(1024);
-    // The oscillator lands in its expected FFT bin; a 10× higher frequency moves
-    // the peak ~10× further out — the analyser tracks the source, not silence.
-    expect(result.low.peakIndex).toBeGreaterThanOrEqual(Math.floor(result.expectedLowBin) - 2);
-    expect(result.low.peakIndex).toBeLessThanOrEqual(Math.ceil(result.expectedLowBin) + 2);
-    expect(result.high.peakIndex).toBeGreaterThanOrEqual(Math.floor(result.expectedHighBin) - 4);
-    expect(result.high.peakIndex).toBeLessThanOrEqual(Math.ceil(result.expectedHighBin) + 4);
+    expect(Math.abs(result.low.peakIndex - result.expectedLowBin)).toBeLessThanOrEqual(1);
+    expect(Math.abs(result.high.peakIndex - result.expectedHighBin)).toBeLessThanOrEqual(1);
+    expect(result.low.average).toBe(result.low.binMean);
+    expect(result.high.average).toBe(result.high.binMean);
+    expect(result.low.sourceTapRemoved && result.high.sourceTapRemoved).toBe(true);
     expect(result.high.peakIndex).toBeGreaterThan(result.low.peakIndex);
     expect(result.low.average).toBeGreaterThan(0);
     expect(result.high.peak).toBeGreaterThan(0);
