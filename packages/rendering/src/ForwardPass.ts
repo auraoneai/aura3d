@@ -40,7 +40,7 @@ import { resolveBloomWeight, SELECTIVE_BLOOM_FEATURE } from "./postprocess/Nativ
 import { registeredVelocityFeature } from "./post/chunks/velocity.glsl";
 import { blendQueueForState, blendStateIsTransparent } from "./BlendModes";
 import { renderStateKey } from "./contracts/blend";
-import type { RenderCommandState } from "./RenderDevice";
+import type { PendingProgramDraw, RenderCommandState } from "./RenderDevice";
 import { type RenderItem } from "./contracts/renderItem";
 import { hasPotentiallyActiveFrameContributors, type FrameContributorContext } from "./contracts/frameGraph";
 import { instanceBufferSlot, type InstanceBufferLike } from "./contracts/geometry";
@@ -937,6 +937,8 @@ export function selectiveItemsDecline(items: readonly RenderItem[]): string | nu
 
 export interface ForwardPassOptions {
   readonly items: readonly RenderItem[];
+  /** @internal Report an actual forward draw skipped while a generated program is pending. */
+  readonly onPendingProgramDraw?: (draw: PendingProgramDraw) => void;
   /** @internal Sorting camera when it differs from the shading camera. */
   readonly sortCameraPosition?: readonly [number, number, number];
   /** @internal Renderer-owned weighted accumulation or revealage submission. */
@@ -2182,6 +2184,7 @@ export class ForwardPass extends BaseRenderPass {
       if (advancedLighting) throw new RenderDeviceError("The generated advanced-lighting program is not ready", "ADVANCED_LIGHTING_PROGRAM_PENDING", {});
       if (projected?.active) this.projectedSpotUnsupported("shader-pending", "The projected-spot program is not ready; this draw was skipped.");
       if (selective?.enabled) invalidateSelectiveBloomFrame(selective, "program-pending");
+      if (!combined) this.reportPendingProgramDraw(item, baseMaterial);
       return; // A3D_QR_CORE_GENERATOR async-skip (C-02 §A.2)
     }
     if (photometric?.active && (this.lastProgramFeatures?.features[PHOTOMETRIC_PROFILE_FEATURE] !== true ||
@@ -2189,14 +2192,14 @@ export class ForwardPass extends BaseRenderPass {
       this.photometricUnsupported("shader-contract", "The selected shader cannot bind photometric profiles; scalar lighting is used.");
       photometric.active = false;
       shader = this.getShader(baseMaterial, device, item, clipping, photometric, projected);
-      if (!shader) return;
+      if (!shader) return this.reportPendingProgramDraw(item, baseMaterial);
     }
     if (projected?.active && (this.lastProgramFeatures?.features[PROJECTED_SPOT_FEATURE] !== true ||
         PROJECTED_SPOT_UNIFORMS.some((name) => !shader!.reflection.uniforms.has(name)) || !projectedSamplerBudgetAvailable(device, shader))) {
       this.projectedSpotUnsupported("shader-contract", "The projected-spot shader or sampler budget is unavailable; scalar lighting is used.");
       projected.active = false;
       shader = this.getShader(baseMaterial, device, item, clipping, photometric, projected);
-      if (!shader) return;
+      if (!shader) return this.reportPendingProgramDraw(item, baseMaterial);
     }
     const localShadowAtlas = this.options.shadowMap?.localShadows;
     const activeLocalShadows = localShadowAtlas !== undefined && localShadowAtlas.strength !== 0
@@ -2314,7 +2317,7 @@ export class ForwardPass extends BaseRenderPass {
           projected.active = false;
         }
         shader = this.getShader(baseMaterial, device, item, clipping, photometric, projected);
-        if (!shader) return;
+        if (!shader) return this.reportPendingProgramDraw(item, baseMaterial);
         generated = this.lastProgramFeatures !== undefined;
         uniforms = generated ? this.acquireUniformPacket(device) : new Map<string, UniformValue>();
         binding = generated
@@ -2988,10 +2991,23 @@ export class ForwardPass extends BaseRenderPass {
     return mode;
   }
 
+  private reportPendingProgramDraw(item: RenderItem, material: Material): void {
+    if (this.lastPendingProgramKey !== undefined) {
+      this.options.onPendingProgramDraw?.({
+        programKey: this.lastPendingProgramKey,
+        pass: this.name,
+        material: material.name,
+        nodeId: item.diagnosticNodeId,
+        label: item.label
+      });
+    }
+  }
+
   private getShader(material: Material, device: RenderDevice, item?: RenderItem, clipping?: ClippingBinding, photometric?: ForwardPhotometricBinding,
     projected?: ForwardProjectedSpotBinding, staticCapture?: StaticUnlitCapture): RenderShaderProgram | undefined {
     const flags = rendererQrFlags(device);
     this.lastProgramFeatures = undefined;
+    this.lastPendingProgramKey = undefined;
     if (clipping && clipping.groups.length > 0 && material instanceof ScreenSpaceLineMaterial) {
       const cache = getForwardPassShaderCache(device, this.shaderLibrary);
       const key = `${DEFAULT_SCREEN_SPACE_LINE_SHADER_NAME}:clipped`;
@@ -3148,6 +3164,7 @@ export class ForwardPass extends BaseRenderPass {
         }
         // async-skip: a not-yet-ready program with no ready light-bucket sibling skips the draw this frame
         // (C-02 §A.2 semantics; warm-then-block warmup renders them ready up front).
+        this.lastPendingProgramKey = handle.key;
         return undefined;
       }
     }
@@ -3189,6 +3206,7 @@ export class ForwardPass extends BaseRenderPass {
 
   /** Feature record for the program `getShader` most recently resolved (C-02). */
   private lastProgramFeatures: ProgramFeatures | undefined;
+  private lastPendingProgramKey: string | undefined;
 
   private programCache(device: RenderDevice): ProgramCacheLike {
     this.generatorProgramCache ??= rendererProgramCache(device, rendererQrFlags(device));

@@ -10,6 +10,9 @@ import "../../../packages/rendering/src/lanes/prd01";
 import { ForwardPass, type RenderItem } from "../../../packages/rendering/src/ForwardPass";
 import { Geometry } from "../../../packages/rendering/src/Geometry";
 import { PBRMaterial } from "../../../packages/rendering/src/PBRMaterial";
+import { Renderer } from "../../../packages/rendering/src/Renderer";
+import { TemporalHistory } from "../../../packages/rendering/src/TemporalHistory";
+import { createDefaultShaderLibrary } from "../../../packages/rendering/src/ShaderLibrary";
 import { collectLight } from "../../../packages/rendering/src/LightCollector";
 import { MockRenderDevice, type RenderShaderProgram, type ShaderSources } from "../../../packages/rendering/src/RenderDevice";
 import type { DeviceProbe } from "../../../packages/rendering/src/contracts/device";
@@ -107,6 +110,42 @@ describe("transient light program fallback", () => {
     await flush();
     expect(frame(device, items, [sun, flash, flash2])).toBe(steady);
     device.dispose();
+  });
+
+  it("reports the program and affected draws when an authored frame misses a light variant", async () => {
+    const device = new ParallelCompileDevice();
+    const renderer = new Renderer(device, {
+      backend: "mock", width: 16, height: 16, qrFlags: V2, shaderLibrary: createDefaultShaderLibrary()
+    }, new TemporalHistory());
+    const { items, sun, flash } = lit();
+    const renderItems = items.map(item => ({ ...item, diagnosticNodeId: `fixture-${item.label}` }));
+    const steady = { renderItems, collectedLights: [sun] };
+    const changed = { renderItems, collectedLights: [sun, flash] };
+    try {
+      await renderer.precompile(steady);
+      expect(renderer.render(steady).pendingProgramDraws).toBeUndefined();
+      device.hold = true;
+      const missed = renderer.render(changed).pendingProgramDraws;
+      expect(missed).toMatchObject({
+        count: 2,
+        draws: [
+          { programKey: expect.any(String), nodeId: "fixture-ground", pass: expect.any(String) },
+          { programKey: expect.any(String), nodeId: "fixture-kart", pass: expect.any(String) }
+        ]
+      });
+      device.hold = false;
+      device.release();
+      await flush();
+      expect(renderer.render(changed).pendingProgramDraws).toBeUndefined();
+      expect(missed?.count).toBe(2);
+    } finally {
+      device.release();
+      renderer.dispose();
+      for (const item of items) {
+        item.geometry.dispose();
+        (item.material as PBRMaterial).dispose();
+      }
+    }
   });
 
   it("a material with no ready sibling still waits for its first program (no wrong-variant draw)", async () => {

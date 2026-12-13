@@ -344,6 +344,11 @@ including renderer mount and time in the frame queue. Expiry rejects with
 `PRECOMPILE_TIMEOUT`. A shader compile already issued to the GPU can finish
 later and a subsequent call can reuse the program.
 
+When a generated forward program is still compiling and no compatible program
+is ready, renderer diagnostics expose `pendingProgramDraws`. The report contains
+the total number of skipped draws and up to 32 entries with the program key,
+pass, material, view, and authored node ID when available.
+
 ### Animation — SA-01/02/03/04/05/06, SM-03 (lane L8 — LIVE)
 
 ```ts

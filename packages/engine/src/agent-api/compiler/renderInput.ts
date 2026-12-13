@@ -887,6 +887,7 @@ function createProductionRuntimeRendererInputOwned(
       const localItem = localActorItems?.[itemIndex];
       if (nativeMatrices && !localItem) throw new Error("Instanced GLB mesh collection changed within one frame");
       return withAdvancedLightingOrigin({ ...item, label: `actor-${actorIndex}:mesh-${itemIndex}:${item.label ?? "mesh"}`, castShadow: currentNode.castShadow,
+        diagnosticNodeId: currentNode.runtime?.id,
         receiveShadow: currentNode.receiveShadow,
         ...(actorClipping ? { materialClipping: actorClipping } : {}),
         ...(bloomMaterial?.bloom === undefined ? {} : { bloomWeight: bloomMaterial.bloom }),
@@ -988,6 +989,7 @@ function createProductionRuntimeRendererInputOwned(
     }
     const submittedItem: RenderItem = {
       geometry: resource.geometry,
+      diagnosticNodeId: runtimeId,
       temporalObjectKey: primitiveTemporalKey(entry, resource.geometry),
       ...(resource.shadowGeometry ? { shadowGeometry: resource.shadowGeometry } : {}),
       ...(authoredMorphs && morphWeights?.some((weight) => weight !== 0)

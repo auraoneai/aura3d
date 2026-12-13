@@ -40,7 +40,7 @@ import { beginPackedLoopFrame, createEngineBatchInstanceItem, createEnginePacked
 import { Bounds3 as SceneBounds3, Camera, DirectionalLight, Light, PerspectiveCamera, PointLight, Scene, SpotLight, TransformNode, identityMat4, invertMat4, multiplyMat4, orthographicMat4, perspectiveMat4, transformPoint, toMathMat4, type Mat4, type Vec3, type SceneNode } from "@aura3d/scene";
 import { Frustum, type Ray } from "@aura3d/math";
 import { createRenderDevice, type RenderBackendOptions } from "./RenderBackend";
-import { type LdrPostprocessPassDescriptor, type NativeWebGPUDofFrame, type RenderDevice, RenderDeviceError, type RenderDeviceDiagnostics, type RenderTarget, type RenderTargetDescriptor, type UniformValue } from "./RenderDevice";
+import { type LdrPostprocessPassDescriptor, type NativeWebGPUDofFrame, type PendingProgramDraw, type RenderDevice, RenderDeviceError, type RenderDeviceDiagnostics, type RenderTarget, type RenderTargetDescriptor, type UniformValue } from "./RenderDevice";
 import { ENVIRONMENT_BACKGROUND_COLOR_RESOURCE, EnvironmentBackgroundPass, type EnvironmentBackgroundOptions } from "./EnvironmentBackgroundPass";
 import { authorizeRendererStaticUnlitPairs, ForwardPass, type EnvironmentLightingOptions, type ForwardEnvironmentFogOptions, type ForwardShadowMapOptions, type RenderItem, type RenderMaterial, type SkinningPaletteBinding, type SelectiveBloomFrame } from "./ForwardPass";
 import { CascadedShadowMaps, CascadedShadowPass, shadowCameraFitViewProjectionMatrix } from "./CascadedShadowMaps";
@@ -682,6 +682,7 @@ interface PendingAuthoredFrame {
   readonly views: Map<string | number, PendingTemporalView>;
   readonly activeViewIds: Set<string | number>;
   readonly initialViewIds: Set<string | number>;
+  pendingProgramDraws?: { count: number; draws: (PendingProgramDraw & { readonly viewId: string | number })[] };
   completedPasses: number;
   cancelled: boolean;
 }
@@ -2339,7 +2340,7 @@ export class Renderer {
           this.assertAuthoredFrameCurrent(completedFrame);
           this.completeAuthoredPass(completedFrame);
         }, restoreFlags);
-        return diagnostics!;
+        return withPendingProgramDraws(diagnostics!, completedFrame);
       } catch (error) {
         const cleanupErrors: unknown[] = [];
         try { if (completedFrame) this.abortAuthoredFrame(completedFrame); } catch (cleanup) { cleanupErrors.push(cleanup); }
@@ -3730,6 +3731,14 @@ export class Renderer {
     if (!frame.explicit) this.finishAuthoredFrame(frame);
   }
 
+  private readonly recordPendingProgramDraw = (draw: PendingProgramDraw): void => {
+    const frame = this.pendingAuthoredFrame;
+    if (!frame || frame.cancelled) return;
+    const report = frame.pendingProgramDraws ??= { count: 0, draws: [] };
+    report.count += 1;
+    if (report.draws.length < 32) report.draws.push({ ...draw, viewId: this.activeViewId });
+  };
+
   private markFrameSubmitted(): void {
     this.submittedFrames += 1;
     notifyFirstFramePresented();
@@ -4577,6 +4586,7 @@ export class Renderer {
         const forwardContext = frameHooks.frameContext(items);
         const shared: ForwardPassOptions = {
           items: phaseOrder.opaque,
+          onPendingProgramDraw: this.recordPendingProgramDraw,
           sortCameraPosition: splitCamera ?? undefined,
           photometricFrame,
           projectedSpotFrame,
@@ -4681,6 +4691,7 @@ export class Renderer {
         const forwardContext = frameHooks.frameContext(items);
         const forward = new ForwardPass({
           items,
+          onPendingProgramDraw: this.recordPendingProgramDraw,
           ...(assertNativeDofCurrent ? { nativeDepthCoverage: { assertCurrent: assertNativeDofCurrent } } : {}),
           photometricFrame,
           projectedSpotFrame,
@@ -4928,7 +4939,7 @@ export class Renderer {
       } finally {
         finishRendererFrameCleanup(flagFailure, restoreFlags);
       }
-      return diagnostics!;
+      return withPendingProgramDraws(diagnostics!, completedFrame);
     } catch (error) {
       const cleanupErrors: unknown[] = [];
       try { if (completedFrame) this.abortAuthoredFrame(completedFrame); } catch (cleanup) { cleanupErrors.push(cleanup); }
@@ -5475,6 +5486,7 @@ export class Renderer {
         const forwardContext = frameHooks.frameContext(items);
         const shared: ForwardPassOptions = {
           items: phaseOrder.opaque,
+          onPendingProgramDraw: this.recordPendingProgramDraw,
           sortCameraPosition: splitCamera ?? undefined,
           photometricFrame,
           projectedSpotFrame,
@@ -5578,6 +5590,7 @@ export class Renderer {
         const forwardContext = frameHooks.frameContext(items);
         const forward = new ForwardPass({
           items,
+          onPendingProgramDraw: this.recordPendingProgramDraw,
           ...(assertNativeDofCurrent ? { nativeDepthCoverage: { assertCurrent: assertNativeDofCurrent } } : {}),
           photometricFrame,
           projectedSpotFrame,
@@ -7897,6 +7910,10 @@ function sha256PaddedByte(bytes: Uint8Array, index: number, paddedLength: number
 }
 function rightRotate32(value: number, bits: number): number {
   return ((value >>> bits) | (value << (32 - bits))) >>> 0;
+}
+function withPendingProgramDraws(diagnostics: RenderDeviceDiagnostics, frame?: PendingAuthoredFrame): RenderDeviceDiagnostics {
+  const report = frame?.pendingProgramDraws;
+  return report ? { ...diagnostics, pendingProgramDraws: { count: report.count, draws: report.draws.slice() } } : diagnostics;
 }
 function withRendererFrameDiagnostics(
   diagnostics: RenderDeviceDiagnostics,

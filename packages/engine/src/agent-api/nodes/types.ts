@@ -1497,6 +1497,8 @@ export interface AuraRendererFrameTiming {
 export interface AuraRendererDiagnosticReport {
   readonly kind: "aura-renderer-diagnostics";
   readonly backendSelection?: AuraBackendSelectionDiagnostics;
+  /** Skipped forward draws from the latest render, with a bounded list of the affected draws. */
+  readonly pendingProgramDraws?: RenderDeviceDiagnostics["pendingProgramDraws"];
   /** Latest whole-frame CPU/GPU timing from the mounted renderer's inspector. */
   readonly frameTiming?: AuraRendererFrameTiming;
   /**

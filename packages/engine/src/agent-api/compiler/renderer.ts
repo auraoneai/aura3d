@@ -1243,7 +1243,9 @@ export async function createProductionRuntimeSceneRenderer(
           + (residencyObservation ? `raise renderer.textureResidency.budgetBytes to fund more mip data` : `raise renderer.textureBudgetBytes above ${texturesObservation.requestedBytes} bytes or move textures closer`)]
         : [];
       // backendSelection first: the sanitizer's node budget truncates late keys of a large report.
-      return { backendSelection: { ...backendSelection, deviceLost }, ...createRendererDiagnosticReport(
+      return { backendSelection: { ...backendSelection, deviceLost },
+        ...(!deviceLost && latestDeviceDiagnostics?.pendingProgramDraws ? { pendingProgramDraws: latestDeviceDiagnostics.pendingProgramDraws } : {}),
+        ...createRendererDiagnosticReport(
         snapshot,
         {
           mounted: true,
@@ -1562,7 +1564,8 @@ export async function createProductionRuntimeSceneRenderer(
               latestFeatures = rendererInteractiveFeatureReport(productionRenderer, latestDeviceDiagnostics, input);
               benchmarkWidth = canvas.width;
               benchmarkHeight = canvas.height;
-              benchmarkFrameReady = !disposed && benchmarkBusy === 1 && benchmarkVersion === benchmarkInvalidation;
+              benchmarkFrameReady = !disposed && !latestDeviceDiagnostics.pendingProgramDraws &&
+                benchmarkBusy === 1 && benchmarkVersion === benchmarkInvalidation;
               return latestDeviceDiagnostics.drawCalls;
             } finally { frame?.release(); }
           });
@@ -1602,7 +1605,8 @@ export async function createProductionRuntimeSceneRenderer(
                 latestFeatures = rendererInteractiveFeatureReport(productionRenderer, latestDeviceDiagnostics, input);
                 benchmarkWidth = canvas.width;
                 benchmarkHeight = canvas.height;
-                benchmarkFrameReady = benchmarkBusy === 1 && benchmarkVersion === benchmarkInvalidation;
+                benchmarkFrameReady = !latestDeviceDiagnostics.pendingProgramDraws &&
+                  benchmarkBusy === 1 && benchmarkVersion === benchmarkInvalidation;
               }
               return latestDeviceDiagnostics.drawCalls;
             } finally { try { frame?.release(); } finally { endOperation(); } }
