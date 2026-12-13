@@ -2,6 +2,7 @@ import { Vector2 } from "../Vector2.js";
 import { Color } from "../Color.js";
 import { isClockWise } from "../independent/PolygonTriangulation.js";
 import { Box2 } from "../independent/mutable/Box2.js";
+import { LineCurve } from "./LineCurve.js";
 import { Path } from "./Path.js";
 import { Shape } from "./Shape.js";
 
@@ -76,7 +77,11 @@ function shapesByFillRule(sampled: SampledPath[], fillRule: "nonzero" | "evenodd
     // Area ordering lets us visit the innermost enclosing path first.
     for (let j = i - 1; j >= 0; j -= 1) {
       const candidate = entries[j]!;
-      if (!candidate.bounds.containsBox(entry.bounds) || !insidePolygon(point, candidate.points)) continue;
+      if (!candidate.bounds.containsPoint(point)) continue;
+      // Polygon bounds are exact for straight outlines. Samples of curved outlines
+      // can miss their extrema, so classify them by the interior probe.
+      if (!candidate.bounds.containsBox(entry.bounds) && candidate.path.curves.every((curve) => curve instanceof LineCurve)) continue;
+      if (!insidePolygon(point, candidate.points)) continue;
       outsideWinding = candidate.winding;
       entry.boundary = candidate.boundary;
       break;

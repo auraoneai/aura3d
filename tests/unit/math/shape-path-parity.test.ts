@@ -124,6 +124,19 @@ describe("ShapePath.toShapes", () => {
     expect(path.toShapes({ fillRule: "evenodd" }).map(filledArea)).toEqual([27, 4]);
   });
 
+  it("keeps a thin circular hole when the outer samples miss its extrema", () => {
+    const path = new ShapePath();
+    const angle = Math.PI / 24;
+    path.moveTo(Math.cos(angle), Math.sin(angle));
+    path.currentPath!.absarc(0, 0, 1, angle, angle + 2 * Math.PI);
+    path.moveTo(0.999, 0);
+    path.currentPath!.absarc(0, 0, 0.999, 0, 2 * Math.PI);
+    const shapes = path.toShapes({ fillRule: "evenodd" });
+    expect(shapes).toHaveLength(1);
+    expect(shapes[0]?.holes).toEqual([path.subPaths[1]]);
+    expect(path.toShapes({ fillRule: "nonzero" })[0]?.holes).toEqual([]);
+  });
+
   it("preserves curve sampling in the outline and holes of a clone", () => {
     const shape = new Shape().absellipse(0, 0, 3, 2, 0, 2 * Math.PI);
     const hole = new Path().absellipse(0, 0, 1, 0.5, 0, 2 * Math.PI);
