@@ -11,7 +11,7 @@ import {
   type WebXRFrameSample
 } from "@aura3d/input";
 import type {
-  AuraXRDeviceBridge, AuraXREnterResult, AuraXREventMap, AuraXREventName, AuraXRMode,
+  AuraXRCompositionLayer, AuraXRDeviceBridge, AuraXREnterResult, AuraXREventMap, AuraXREventName, AuraXRMode,
   AuraXRRuntime, AuraXRSessionInit, AuraXRSessionProvenance
 } from "./types.js";
 import { resolveXRView, setXRViewCamera } from "./xrViewOverride.js";
@@ -39,6 +39,10 @@ export interface AuraXRSubImageLike {
 export interface AuraXRWebGLBindingLike {
   createProjectionLayer(options?: { readonly textureType?: "texture"; readonly depthFormat?: number; readonly scaleFactor?: number }): AuraXRProjectionLayerLike;
   getViewSubImage(layer: AuraXRProjectionLayerLike, view: A3DXRViewLike): AuraXRSubImageLike;
+  createQuadLayer?(init: object): NativeCompositionLayer;
+  createCylinderLayer?(init: object): NativeCompositionLayer;
+  createEquirectLayer?(init: object): NativeCompositionLayer;
+  getSubImage?(layer: NativeCompositionLayer, frame: A3DXRFrameLike, eye: "none"): AuraXRSubImageLike;
   getDepthInformation?(view: A3DXRViewLike): A3DXRDepthInformationLike | null | undefined;
 }
 export type AuraXRWebGLBindingConstructor = new (session: A3DXRSessionLike, gl: unknown) => AuraXRWebGLBindingLike;
@@ -52,6 +56,7 @@ export interface AuraXRCompositionGL {
   createFramebuffer(): unknown | null;
   deleteFramebuffer(framebuffer: unknown): void;
   bindFramebuffer(target: number, framebuffer: unknown | null): void;
+  viewport?(x: number, y: number, width: number, height: number): void;
   framebufferTexture2D(target: number, attachment: number, textureTarget: number, texture: unknown | null, level: number): void;
   checkFramebufferStatus?(target: number): number;
 }
@@ -79,6 +84,8 @@ export interface AuraXRRuntimeOptions {
 }
 
 type Listener<K extends AuraXREventName> = (payload: AuraXREventMap[K]) => void;
+type NativeCompositionLayer = { destroy(): void };
+type CompositionRecord = { readonly descriptor: AuraXRCompositionLayer; readonly native?: NativeCompositionLayer };
 type Presentation =
   | { readonly kind: "base"; readonly layer: A3DXRWebGLLayerLike }
   | { readonly kind: "projection"; readonly layer: AuraXRProjectionLayerLike; readonly binding: AuraXRWebGLBindingLike; readonly gl: AuraXRCompositionGL; readonly framebuffer: unknown };
@@ -92,6 +99,8 @@ export function createAuraXRRuntime(options: AuraXRRuntimeOptions): AuraXRRuntim
   let pending: WebXRSessionController | null = null;
   let session: A3DXRSessionLike | null = null;
   let presentation: Presentation | null = null;
+  let composition: readonly CompositionRecord[] = [];
+  let compositionQueue = Promise.resolve();
   let depthBinding: AuraXRWebGLBindingLike | null = null;
   let activeMode: AuraXRMode | null = null;
   let activeProvenance: AuraXRSessionProvenance = "navigator";
@@ -118,6 +127,71 @@ export function createAuraXRRuntime(options: AuraXRRuntimeOptions): AuraXRRuntim
   const warnOnce = (code: string, message: string): void => {
     if (!warned.has(code)) { warned.add(code); reportError(code, message); }
   };
+  const fallback = (descriptor: AuraXRCompositionLayer, visible: boolean): void => {
+    try { descriptor.fallback?.(visible); }
+    catch (error) { reportError("XR_LAYER_FALLBACK_FAILED", errorMessage(error)); }
+  };
+  const releaseComposition = (records: readonly CompositionRecord[], retained: readonly CompositionRecord[] = []): void => {
+    for (const record of records) {
+      if (!retained.some((next) => next.native === record.native)) {
+        try { record.native?.destroy(); }
+        catch (error) { reportError("XR_LAYER_RELEASE_FAILED", errorMessage(error)); }
+      }
+      if (!record.native && !retained.some((next) => !next.native && next.descriptor.fallback === record.descriptor.fallback)) {
+        fallback(record.descriptor, false);
+      }
+    }
+  };
+  const setComposition = (descriptors: readonly AuraXRCompositionLayer[]): Promise<void> => {
+    const active = session, owner = controller, surface = presentation;
+    const requested = descriptors.map((descriptor) => ({ ...descriptor }));
+    const result = compositionQueue.then(async () => {
+      if (!active || !owner || !surface || session !== active || controller !== owner || exiting) {
+        throw new Error("XR composition layers require an active session.");
+      }
+      const ids = new Set<string>();
+      for (const descriptor of requested) {
+        const { id, kind, pixelWidth, pixelHeight } = descriptor;
+        const positive = (n: number) => Number.isFinite(n) && n > 0;
+        const shapeValid = kind === "quad" ? positive(descriptor.width) && positive(descriptor.height)
+          : kind === "cylinder" ? positive(descriptor.radius) && positive(descriptor.aspectRatio) && positive(descriptor.centralAngle) && descriptor.centralAngle <= 2 * Math.PI
+          : Number.isFinite(descriptor.radius) && descriptor.radius >= 0 && positive(descriptor.centralHorizontalAngle)
+            && descriptor.centralHorizontalAngle <= 2 * Math.PI && descriptor.upperVerticalAngle <= Math.PI / 2
+            && descriptor.lowerVerticalAngle >= -Math.PI / 2 && descriptor.upperVerticalAngle > descriptor.lowerVerticalAngle;
+        if (!id.trim() || ids.has(id) || ![pixelWidth, pixelHeight].every((n) => Number.isSafeInteger(n) && n > 0) || !shapeValid) {
+          throw new RangeError("Invalid or duplicate XR composition layer descriptor.");
+        }
+        ids.add(id);
+      }
+      const next: CompositionRecord[] = [];
+      try {
+        for (const descriptor of requested) {
+          const { id: _id, kind, pixelWidth, pixelHeight, draw: _draw, fallback: _fallback, ...shape } = descriptor;
+          let native: NativeCompositionLayer | undefined;
+          if (surface.kind === "projection" && surface.binding.getSubImage && surface.gl.viewport) {
+            const binding = surface.binding;
+            const create = kind === "quad" ? binding.createQuadLayer : kind === "cylinder" ? binding.createCylinderLayer : binding.createEquirectLayer;
+            try { native = create?.call(binding, { ...shape, space: owner.xrReferenceSpace, viewPixelWidth: pixelWidth, viewPixelHeight: pixelHeight, layout: "mono", textureType: "texture", colorFormat: 0x8058 }); }
+            catch (error) { warnOnce("XR_COMPOSITION_LAYER_UNAVAILABLE", errorMessage(error)); }
+          }
+          next.push({ descriptor, native });
+        }
+        if (surface.kind === "projection") {
+          await active.updateRenderState?.({ layers: [surface.layer, ...next.flatMap(({ native }) => native ? [native] : [])], ...depthOptions(options.depthRange?.()) });
+        }
+        if (session !== active || controller !== owner || exiting) throw new Error("XR session ended while installing composition layers.");
+      } catch (error) {
+        releaseComposition(next.filter((record) => record.native), composition);
+        throw error;
+      }
+      const previous = composition;
+      composition = next;
+      releaseComposition(previous, next);
+      for (const { descriptor, native } of next) fallback(descriptor, !native);
+    });
+    compositionQueue = result.catch(() => undefined);
+    return result;
+  };
   const xrSystem = (): A3DXRSystemLike | undefined => options.xr ?? (globalThis.navigator as (Navigator & { xr?: A3DXRSystemLike }) | undefined)?.xr;
   const releaseDevice = (): void => {
     const device = options.getDevice();
@@ -133,6 +207,9 @@ export function createAuraXRRuntime(options: AuraXRRuntimeOptions): AuraXRRuntim
     ++referenceSpaceEpoch;
     session = null;
     presentation = null;
+    const oldComposition = composition;
+    composition = [];
+    releaseComposition(oldComposition);
     depthBinding = null;
     activeMode = null;
     controller = null;
@@ -222,7 +299,7 @@ export function createAuraXRRuntime(options: AuraXRRuntimeOptions): AuraXRRuntim
     catch { /* tracking was lost during the frame */ }
     if (!frameCurrent()) return;
     let rendered = 0;
-    if (views.length > 0) {
+    if (views.length > 0 || composition.some((record) => record.native)) {
       const device = options.getDevice();
       if (!frameCurrent()) return;
       if (!device?.setExternalFramebuffer || !device.setViewport) {
@@ -230,6 +307,7 @@ export function createAuraXRRuntime(options: AuraXRRuntimeOptions): AuraXRRuntim
         void runtime.exit();
         return;
       }
+      let compositionFramebufferBound = false;
       try {
         const seconds = simulationTime ?? appTime(timeMs, frameCurrent);
         if (!frameCurrent()) return;
@@ -278,11 +356,27 @@ export function createAuraXRRuntime(options: AuraXRRuntimeOptions): AuraXRRuntim
           rendered += 1;
           if (!frameCurrent()) break;
         }
+        if (surface.kind === "projection" && composition.some((record) => record.native)) {
+          const { gl, binding, framebuffer } = surface;
+          for (const { descriptor, native } of composition) {
+            if (!frameCurrent()) break;
+            if (!native) continue;
+            const image = binding.getSubImage!(native, frame, "none");
+            const { x, y, width, height } = image.viewport;
+            compositionFramebufferBound = true;
+            gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer);
+            gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, image.colorTexture, 0);
+            gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, image.depthStencilTexture ?? null, 0);
+            gl.viewport!(x, y, width, height);
+            descriptor.draw(image.viewport);
+          }
+        }
       } catch (error) {
         reportError("XR_RENDER_FAILED", errorMessage(error));
         void runtime.exit();
         return;
       } finally {
+        if (surface.kind === "projection" && compositionFramebufferBound) surface.gl.bindFramebuffer(surface.gl.FRAMEBUFFER, null);
         setXRViewCamera(options.key, undefined);
         releaseDevice();
       }
@@ -464,6 +558,7 @@ export function createAuraXRRuntime(options: AuraXRRuntimeOptions): AuraXRRuntim
   };
 
   const runtime: AuraXRRuntime = {
+    layers: { set: setComposition },
     get isPresenting() { return session !== null; },
     get mode() { return activeMode; },
     get lastSample() { return lastSample; },

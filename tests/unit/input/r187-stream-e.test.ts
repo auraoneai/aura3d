@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import type { A3DXRSessionLike } from "../../../packages/input/src/WebXRSessionController";
+import type { A3DXRFrameLike, A3DXRSessionLike } from "../../../packages/input/src/WebXRSessionController";
 import { createAuraXRRuntime } from "../../../packages/engine/src/agent-api/xr/xrRuntime";
 
 describe("R187-772/773 XR session options (injected)", () => {
@@ -62,4 +62,57 @@ describe("R187-772/773 XR session options (injected)", () => {
     }
     await runtime.exit();
   });
+});
+
+it("R187-770 installs, draws, resizes and releases ordered composition layers", async () => {
+  let frame: ((time: number, frame: A3DXRFrameLike) => void) | undefined;
+  const updateRenderState = vi.fn();
+  const session: A3DXRSessionLike = {
+    requestReferenceSpace: async () => ({}), updateRenderState, end: async () => undefined,
+    requestAnimationFrame: (callback) => { frame = callback; return 1; }
+  };
+  const projection = { textureWidth: 16, textureHeight: 16 };
+  const image = { colorTexture: {}, textureWidth: 16, textureHeight: 16, viewport: { x: 0, y: 0, width: 16, height: 16 } };
+  const native: { destroy: ReturnType<typeof vi.fn> }[] = [];
+  const allocate = vi.fn((_init: object) => {
+    const layer = { destroy: vi.fn() };
+    native.push(layer);
+    return layer;
+  });
+  class Binding {
+    createProjectionLayer() { return projection; }
+    getViewSubImage() { return image; }
+    createQuadLayer = allocate;
+    createCylinderLayer = allocate;
+    createEquirectLayer = allocate;
+    getSubImage(layer: object) { return { ...image, colorTexture: layer }; }
+  }
+  const gl = {
+    makeXRCompatible: async () => undefined, viewport: vi.fn(),
+    FRAMEBUFFER: 1, COLOR_ATTACHMENT0: 2, DEPTH_ATTACHMENT: 3, TEXTURE_2D: 4, DEPTH_COMPONENT24: 5,
+    createFramebuffer: () => ({}), deleteFramebuffer: vi.fn(), bindFramebuffer: vi.fn(), framebufferTexture2D: vi.fn()
+  };
+  const runtime = createAuraXRRuntime({
+    key: {}, getGL: () => gl, bindingConstructor: Binding, renderFrame: vi.fn(),
+    getDevice: () => ({ setExternalFramebuffer: vi.fn(), setViewport: vi.fn() })
+  });
+  expect((await runtime.attach!(session, "immersive-vr", { ownership: "owned", layers: true, referenceSpace: "local" })).started).toBe(true);
+  const order: string[] = [];
+  const common = { pixelWidth: 16, pixelHeight: 16 };
+  const quad = { ...common, kind: "quad", id: "quad", width: 1, height: 2, draw: () => order.push("quad") } as const;
+  const cylinder = { ...common, kind: "cylinder", id: "cyl", centralAngle: 1, aspectRatio: 2, radius: 3, draw: () => order.push("cyl") } as const;
+  const equirect = { ...common, kind: "equirect", id: "eq", radius: 0, centralHorizontalAngle: 3, upperVerticalAngle: 1, lowerVerticalAngle: -1, draw: () => order.push("eq") } as const;
+  await runtime.layers!.set([cylinder, quad, equirect]);
+  expect(updateRenderState).toHaveBeenLastCalledWith({ layers: [projection, ...native] });
+  const matrix = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
+  frame!(10, { getViewerPose: () => ({ views: [{ eye: "none", projectionMatrix: matrix, transform: { inverse: { matrix }, position: { x: 0, y: 0, z: 0 } } }] }) });
+  expect(order).toEqual(["cyl", "quad", "eq"]);
+  for (const layer of native) expect(gl.framebufferTexture2D).toHaveBeenCalledWith(1, 2, 4, layer, 0);
+  await runtime.layers!.set([{ ...quad, pixelWidth: 32 }]);
+  expect(allocate).toHaveBeenLastCalledWith(expect.objectContaining({ viewPixelWidth: 32, width: 1, height: 2 }));
+  expect(updateRenderState).toHaveBeenLastCalledWith({ layers: [projection, native[3]] });
+  for (const layer of native.slice(0, 3)) expect(layer.destroy).toHaveBeenCalledTimes(1);
+  await runtime.exit();
+  expect(native[3]!.destroy).toHaveBeenCalledTimes(1);
+  await expect(runtime.layers!.set([quad])).rejects.toThrow("active session");
 });

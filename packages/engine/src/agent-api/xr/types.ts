@@ -5,6 +5,21 @@ export type AuraXRMode = "inline" | "immersive-vr" | "immersive-ar";
 export type AuraXREventName = keyof AuraXREventMap;
 export type AuraXRSessionProvenance = "injected" | "navigator";
 
+export type AuraXRCompositionLayer = {
+  readonly id: string;
+  readonly pixelWidth: number;
+  readonly pixelHeight: number;
+  readonly transform?: A3DXRTransformLike;
+  /** Draw synchronously into the bound, single-view layer framebuffer. */
+  readonly draw: (viewport: { readonly x: number; readonly y: number; readonly width: number; readonly height: number }) => void;
+  /** Toggle a scene-owned substitute when this layer cannot be presented natively. */
+  readonly fallback?: (visible: boolean) => void;
+} & (
+  | { readonly kind: "quad"; readonly width: number; readonly height: number }
+  | { readonly kind: "cylinder"; readonly radius: number; readonly centralAngle: number; readonly aspectRatio: number }
+  | { readonly kind: "equirect"; readonly radius: number; readonly centralHorizontalAngle: number; readonly upperVerticalAngle: number; readonly lowerVerticalAngle: number }
+);
+
 export interface AuraXRSessionInit {
   readonly requiredFeatures?: readonly string[];
   readonly optionalFeatures?: readonly string[];
@@ -119,6 +134,8 @@ export interface AuraXREventMap {
 }
 
 export interface AuraXRRuntime {
+  /** Replace the ordered composition layers for the active session. Omitted layers are released. */
+  readonly layers?: { set(descriptors: readonly AuraXRCompositionLayer[]): Promise<void> };
   readonly isPresenting: boolean;
   readonly mode: AuraXRMode | null;
   /** The most recent frame's controller, hand and pose sample; null before the first frame and after a reference-space reset until a new frame is sampled. */
