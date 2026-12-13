@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import { startExampleDevServer, type ExampleDevServer } from "./example-dev-server";
-import { XR_HAND_JOINT_NAMES } from "../../packages/input/src/WebXRSessionController";
+import { XR_HAND_JOINT_NAMES } from "../../packages/engine/src/agent-api/xr/XRInputRig";
 
 function markerSkin(color: number[]) {
   const names = XR_HAND_JOINT_NAMES;
