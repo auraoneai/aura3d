@@ -403,6 +403,7 @@ await app.ready();
 | `KHR_materials_unlit` | The base colour and base colour texture are drawn unchanged by lights. | Works on rigid meshes on both backends. A skinned unlit mesh draws on WebGL2 only. |
 | `KHR_mesh_quantization` | BYTE, UNSIGNED_BYTE, SHORT and UNSIGNED_SHORT positions, normals, tangents, texture coordinates and morph-target displacements, normalized or not. | Works. |
 | `EXT_mesh_gpu_instancing` | `TRANSLATION`, `ROTATION`, `SCALE` and a per-instance `_COLOR_0`. | Works for those four attributes. Any other attribute makes the file fail to load. |
+| `MSFT_lod` with skinned meshes | Four- and eight-influence levels on the same skin use the level geometry's joint streams and share the animated joint palette. | Draw and shader selection covered by the imported-model unit tests in both transition directions. |
 | `KHR_materials_variants` | `model(asset, { variant })` draws the mapped material. | Works at declaration. Switching at run time through the node handle has no effect. |
 | `EXT_texture_webp`, `EXT_texture_avif` | The extension image is decoded by the browser and drawn. | Works where the browser decodes the format. There is no fallback to the texture's plain source. |
 | `KHR_lights_punctual` | Ignored unless the model opts in with `embeddedLights: true`; then directional, point and spot lights light the scene. | Works on opt-in. See the next section. |

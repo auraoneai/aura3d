@@ -2,6 +2,11 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { createHash, webcrypto } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { Material } from "../../../packages/rendering/src/Material";
+import { ForwardPass } from "../../../packages/rendering/src/ForwardPass";
+import { MockRenderDevice } from "../../../packages/rendering/src/RenderDevice";
+import { createDefaultShaderLibrary } from "../../../packages/rendering/src/ShaderLibrary";
+import { createTrustedQrFlags } from "../../../packages/rendering/src/contracts/core";
+import { setRendererQrFlags } from "../../../packages/rendering/src/renderer/FrameGraph";
 import { model } from "../../../packages/engine/src/agent-api/nodes/model";
 import { group } from "../../../packages/engine/src/agent-api/nodes/groups";
 import { material } from "../../../packages/engine/src/agent-api/nodes/material";
@@ -217,6 +222,84 @@ describe("native model option bridge", () => {
       expect(fixed.collectRenderItems()[0]?.lodLevel).toBe(0);
       expect(automatic.collectRenderItems()[0]?.geometry).not.toBe(fixed.collectRenderItems()[0]?.geometry);
     } finally { automatic.dispose(); fixed.dispose(); }
+  });
+
+  it.each([true, false])("draws a mixed-influence skin during an LOD transition (base has eight: %s)", async (baseHasEight) => {
+    const fixture = JSON.parse(gltf) as Record<string, any>;
+    const addStream = (data: Uint8Array, componentType: number) => {
+      fixture.buffers.push({ uri: `data:application/octet-stream;base64,${Buffer.from(data).toString("base64")}`, byteLength: data.length });
+      fixture.bufferViews.push({ buffer: fixture.buffers.length - 1, byteLength: data.length });
+      return fixture.accessors.push({ bufferView: fixture.bufferViews.length - 1, componentType, count: 3, type: "VEC4" }) - 1;
+    };
+    const four = {
+      POSITION: 0,
+      JOINTS_0: addStream(new Uint8Array(12), 5121),
+      WEIGHTS_0: addStream(new Uint8Array(new Float32Array([1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0]).buffer), 5126)
+    };
+    const halfWeights = addStream(new Uint8Array(new Float32Array([0.5, 0, 0, 0, 0.5, 0, 0, 0, 0.5, 0, 0, 0]).buffer), 5126);
+    const eight = {
+      ...four,
+      WEIGHTS_0: halfWeights,
+      JOINTS_1: addStream(new Uint8Array([1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0]), 5121),
+      WEIGHTS_1: halfWeights
+    };
+    fixture.extensionsUsed = ["MSFT_lod"];
+    fixture.meshes[0].primitives[0].attributes = baseHasEight ? eight : four;
+    fixture.materials.push({ name: "overflow" });
+    fixture.meshes.push({ name: "triangle-low", primitives: [
+      { attributes: baseHasEight ? four : eight, material: 0 },
+      { attributes: baseHasEight ? four : eight, material: 1 }
+    ] });
+    fixture.nodes = [
+      { name: "high", mesh: 0, skin: 0, extensions: { MSFT_lod: { ids: [1] } } },
+      { name: "low", mesh: 1, skin: 0 },
+      { name: "joint-root", children: [3] },
+      { name: "joint-tip", translation: [0, 0.5, 0] }
+    ];
+    fixture.scenes[0].nodes = [0, 2];
+    fixture.skins = [{ joints: [2, 3] }];
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify(fixture), { status: 200 })));
+    const actor = await createTypedGLBActor({
+      asset: { url: "https://asset.invalid/skinned-lod.gltf", format: "gltf" },
+      id: "skinned-lod", width: 64, height: 64, lod: false
+    });
+    try {
+      const lod = getTypedGLBActorLod(actor)!;
+      lod.setLevel(1, 60);
+      const items = actor.collectRenderItems();
+      expect(items.map((item) => item.lodLevel)).toEqual([1, 1, 0]);
+      const usesEight = [!baseHasEight, !baseHasEight, baseHasEight];
+      expect(items.map((item) => item.skinning?.extraInfluences === true)).toEqual(usesEight);
+      expect(items[0]!.skinning?.matrices).toBe(items[2]!.skinning?.matrices);
+      expect(items[1]!.skinning?.matrices).toBe(items[2]!.skinning?.matrices);
+      expect(items[0]!.material).toBe(items[2]!.material);
+      const overflowMaterial = items[1]!.material;
+      expect(overflowMaterial && "name" in overflowMaterial && overflowMaterial.name).toBe("overflow");
+      const shaderLibrary = createDefaultShaderLibrary();
+      for (const generated of [false, true]) {
+        const device = new MockRenderDevice();
+        const compiled = vi.spyOn(device, "createShaderProgram");
+        setRendererQrFlags(createTrustedQrFlags({
+          A3D_QR_CORE: generated, A3D_QR_CORE_GENERATOR: generated, A3D_QR_ANIMATION: generated, A3D_QR_MATERIALS: generated
+        }), device);
+        device.beginFrame(8, 8);
+        new ForwardPass({ items, shaderLibrary }).execute({ device, width: 8, height: 8 });
+        device.endFrame();
+        expect(device.drawCommands).toHaveLength(3);
+        for (const [index, item] of items.entries()) {
+          const draw = device.drawCommands.find((command) => command.vertexBuffer === item.geometry.vertexBuffer.upload(device));
+          const context = `generated=${generated}, level=${item.lodLevel}, shader=${draw?.shader?.label}`;
+          expect(draw?.shader, context).toBeDefined();
+          if (generated) {
+            const sourceIndex = compiled.mock.results.findIndex((result) => result.value === draw!.shader);
+            expect(compiled.mock.calls[sourceIndex]?.[0].generatedProgram?.features.skinning?.influences, context).toBe(usesEight[index] ? 8 : 4);
+            continue;
+          }
+          expect(draw?.shader?.reflection.attributes.has("a_joints1"), context).toBe(usesEight[index]);
+          expect(draw?.shader?.reflection.attributes.has("a_weights1"), context).toBe(usesEight[index]);
+        }
+      }
+    } finally { actor.dispose(); }
   });
 
   it("selects imported levels using the active scene camera as it moves", async () => {

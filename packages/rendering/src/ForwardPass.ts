@@ -27,7 +27,7 @@ import { MAX_UNIFORM_SKINNING_JOINTS as SHADER_MAX_UNIFORM_SKINNING_JOINTS } fro
 import { type SkinningCpuFallbackReason } from "./WebGPUSkinningLimits";
 import { ShaderModule } from "./ShaderModule";
 import { announceShaderFailure, formatShaderFailure, isShaderFailureError, reportShaderFailure, resolveShaderFailureMode, shaderFailureStoreFor, type ShaderFailureMode } from "./ShaderFailures";
-import { createLeanCoreShaderLibrary, DEFAULT_SCREEN_SPACE_LINE_SHADER_NAME, DEFAULT_UNLIT_SHADER_NAME, type ShaderLibrary } from "./ShaderLibraryCore";
+import { createLeanCoreShaderLibrary, DEFAULT_SCREEN_SPACE_LINE_SHADER_NAME, DEFAULT_SKINNED_LIT_EIGHT_INFLUENCE_SHADER_NAME, DEFAULT_SKINNED_LIT_SHADER_NAME, DEFAULT_UNLIT_SHADER_NAME, type ShaderLibrary } from "./ShaderLibraryCore";
 import { type ShadowFilterKernel } from "./ShadowMap";
 import type { ShadowPcfTapTier } from "./shadows/ShadowFilterTier";
 import type { ForwardSpotShadowMapOptions } from "./shadows/SpotShadowMaps";
@@ -2300,7 +2300,8 @@ export class ForwardPass extends BaseRenderPass {
           }
         }
       }
-      return hasNonFlat ? this.materialBinding.bindRecursive(material, currentShader) : this.materialBinding.bind(material, currentShader);
+      const requiredAttributes = legacyRequiredAttributes(baseMaterial, item);
+      return hasNonFlat ? this.materialBinding.bindRecursive(material, currentShader, requiredAttributes) : this.materialBinding.bind(material, currentShader, requiredAttributes);
     };
     try {
       binding = generated
@@ -3423,7 +3424,7 @@ export class ForwardPass extends BaseRenderPass {
           ? baseMaterial.requiredAttributes.filter((attribute) =>
               !["a_uv", "a_uv1", "a_color", "a_tangent", "a_joints", "a_weights", "a_joints1", "a_weights1"].includes(attribute)
               || geometry.vertexBuffer.format.attributes.some((a) => a.semantic === attribute || a.shaderName === attribute))
-          : baseMaterial.requiredAttributes
+          : legacyRequiredAttributes(baseMaterial, item)
       });
       cache.set(key, pipeline);
     }
@@ -3868,7 +3869,7 @@ function fogModeUniform(mode: ForwardEnvironmentFogMode, label: string | undefin
 }
 
 function validateMaterialGeometryContract(item: RenderItem, material: Material, geometry: Geometry): void {
-  const missing = material.requiredAttributes.filter((attribute) => !geometryHasAttribute(geometry, attribute));
+  const missing = legacyRequiredAttributes(material, item).filter((attribute) => !geometryHasAttribute(geometry, attribute));
   if (missing.length === 0) {
     return;
   }
@@ -3879,6 +3880,19 @@ function validateMaterialGeometryContract(item: RenderItem, material: Material, 
     vertexFormat: geometry.vertexBuffer.format.attributes.map((attribute) => attribute.shaderName),
     missingAttributes: missing
   });
+}
+
+function lodSkinningShaderKey(material: Material, item: RenderItem): string | undefined {
+  if (!item.lodLevel || !item.skinning || !(material instanceof SkinnedLitMaterial)
+    || material.extraInfluences === (item.skinning.extraInfluences === true)) return undefined;
+  return item.skinning.extraInfluences ? DEFAULT_SKINNED_LIT_EIGHT_INFLUENCE_SHADER_NAME : DEFAULT_SKINNED_LIT_SHADER_NAME;
+}
+
+function legacyRequiredAttributes(material: Material, item: RenderItem): readonly string[] {
+  const key = lodSkinningShaderKey(material, item);
+  if (!key) return material.requiredAttributes;
+  if (key === DEFAULT_SKINNED_LIT_EIGHT_INFLUENCE_SHADER_NAME) return [...material.requiredAttributes, "a_joints1", "a_weights1"];
+  return material.requiredAttributes.filter((attribute) => attribute !== "a_joints1" && attribute !== "a_weights1");
 }
 
 function resolveDrawRange(geometry: Geometry, range: RenderItemDrawRange | undefined): { readonly start: number; readonly count: number } {
@@ -4585,7 +4599,7 @@ function graphSkinningShaderKey(material: Material, item: RenderItem, device: Re
 
 /** Graph shadows are per-draw variants so inactive resources consume no slots. */
 function graphDrawShaderKey(material: Material, item: RenderItem, device: RenderDevice, shadow: ForwardShadowMapOptions | undefined, lights: readonly CollectedLight[], environment: EnvironmentLightingOptions | undefined, contactMaskScope?: ContactShadowMaskScope): string {
-  const base = graphSkinningShaderKey(material, item, device);
+  const base = lodSkinningShaderKey(material, item) ?? graphSkinningShaderKey(material, item, device);
   if (!(material instanceof PortableShaderMaterial) || material.graphLightingModel !== "metallic-roughness") return base;
   let mask = 0;
   if (item.receiveShadow !== false && shadow) {

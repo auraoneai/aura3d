@@ -16,7 +16,7 @@ export type {
   RestoredGLTFSceneActor,
   VerifiedGLTFSceneAsset
 } from "./GLTFSceneSerialization.js";
-export { parseGLTFRuntimeMaterialKey } from "./GLTFLoader.js";
+export { gltfRuntimeMaterialKey, parseGLTFRuntimeMaterialKey } from "./GLTFLoader.js";
 export type {
   AddClipsFromRuntimeOptions,
   GLTFootPlantingApplyResult,

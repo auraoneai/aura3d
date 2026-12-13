@@ -886,7 +886,7 @@ export async function createGLTFRenderResources(
     }
 
     const runtimeMaterialContracts = new Map<string, ReturnType<typeof parseGLTFRuntimeMaterialKey>>();
-    for (const { renderable } of scene.collectRenderables()) {
+    for (const { node, renderable } of scene.collectRenderables()) {
       const parsed = parseGLTFRuntimeMaterialKey(renderable.material);
       runtimeMaterialContracts.set(renderable.material, {
         material: parsed.material,
@@ -897,6 +897,22 @@ export async function createGLTFRenderResources(
           ...(renderable.instanceTransforms ? { instanced: true } : {})
         }
       });
+      if (renderable.skinning && Array.isArray(node.userData.gltfLods)) {
+        // Primitives beyond the holder's count use their own material with the holder's skin.
+        const count = 1 + node.children.filter((child) => child.renderable && child.userData.gltfNodeIndex === undefined).length;
+        const lods = node.userData.gltfLods as readonly { readonly meshIndex?: number }[];
+        for (const lod of lods) {
+          for (const mesh of asset.meshes) {
+            if (mesh.sourceMeshIndex !== lod.meshIndex || mesh.primitiveIndex < count) continue;
+            const contract = {
+              skinned: true,
+              extraInfluences: Boolean(mesh.weights1?.length),
+              instanced: Boolean(renderable.instanceTransforms)
+            };
+            runtimeMaterialContracts.set(gltfRuntimeMaterialKey(mesh.material, contract), { material: mesh.material, contract });
+          }
+        }
+      }
     }
     const materialTasks: Promise<void>[] = [];
     for (const material of asset.materials) {
