@@ -4,6 +4,22 @@ import { emitMigratedSource } from "../../../packages/aura3d-cli/src/migrate-thr
 import { createFrameLoop } from "../../../packages/engine/src/agent-api/FrameLoop";
 
 describe("r187 migration evaluation regressions", () => {
+  it("ports translated box grids and their line color, but keeps unsupported material options manual", () => {
+    const source = `import * as THREE from "three";
+import { BoxLineGeometry as Grid } from "three/addons/geometries/BoxLineGeometry.js";
+const room = new THREE.LineSegments(new Grid(6, 4, 2, 10, 8, 6).translate(0, 3, -1), new THREE.LineBasicMaterial({ color: 0xbcbcbc }));
+`;
+    const { code, rows } = emitMigratedSource(source);
+    expect(code).toContain('from "@aura3d/engine/procedural";');
+    expect(code).not.toContain("three/addons/geometries/BoxLineGeometry.js");
+    expect(code).toContain('a3d_lineGeometry.custom(a3d_lineGeometry.translate(a3d_boxLineGeometry({ width: 6, height: 4, depth: 2, widthSegments: 10, heightSegments: 8, depthSegments: 6 }), [0, 3, -1]), { material: { color: "#bcbcbc", unlit: true } })');
+    expect(rows.filter((row) => row.mapping === "approximate").map((row) => row.construct)).toEqual([
+      'import "three/addons/geometries/BoxLineGeometry.js"', "LineSegments", "BoxLineGeometry", "LineBasicMaterial",
+    ]);
+    const manual = emitMigratedSource(source.replace("color: 0xbcbcbc", "color: 0xbcbcbc, opacity: 0.5"));
+    expect(manual.code).toMatch(/import \{ BoxLineGeometry as Grid \} from "three\//);
+  });
+
   it("preserves live red-channel data and nearest filtering for default unsigned-byte textures", () => {
     const { code, rows } = emitMigratedSource(`import * as THREE from "three";
 const a3d_dataTexture = new Uint8Array(8);

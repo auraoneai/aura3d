@@ -99,6 +99,8 @@ Also `none`: `GlitchPass`, `HalftonePass`, `MaskPass`, `GPUComputationRenderer` 
 
 The four-argument `new THREE.DataTexture(bytes, width, height, THREE.RedFormat)` form maps approximately to `texture.data({ data: bytes, width, height, format: "r8", expand: false, colorSpace: "linear" })` with nearest filtering. The native handle retains the byte array; set `handle.needsUpdate = true` after changing it. Port the shader or material that consumes the handle separately.
 
+`BoxLineGeometry` nested in `THREE.LineSegments` with a default or hex-color-only `LineBasicMaterial` maps to `geometry.custom(boxLineGeometry(...), ...)` for supported numeric dimensions and segment counts. Literal vertex translations use `geometry.translate`; rework any operations on the resulting scene node separately.
+
 ### Off-center orthographic cameras
 
 For a manual port with explicit bounds, import `OrthographicCamera` from `@aura3d/engine/renderer` and pass

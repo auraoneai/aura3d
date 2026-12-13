@@ -18,6 +18,7 @@
  *   `a3d:` guidance comments (never rewritten into a broken named import).
  */
 
+import { migrateBoxLines } from "./box-line.js";
 import { migrateDataTextures } from "./data-texture.js";
 import { threeMappingFor, type ThreeMapping } from "./mappings.js";
 import { matchingParen, parseThreeSource, type ThreeConstruct } from "./parse.js";
@@ -700,9 +701,11 @@ export function emitMigratedSource(source: string): MigrateResult {
   if (timers) source = timers.source;
   const dataTextures = migrateDataTextures(source);
   if (dataTextures) source = dataTextures.source;
+  const boxLines = migrateBoxLines(source);
+  if (boxLines) source = boxLines.source;
   const constructs = parseThreeSource(source);
   const { bindings, identifiers, rendererCalls } = inspectMigrationSyntax(source);
-  const rows: MigrateRow[] = [...(typeface?.rows ?? []), ...(timers?.rows ?? []), ...(dataTextures?.rows ?? [])];
+  const rows: MigrateRow[] = [...(typeface?.rows ?? []), ...(timers?.rows ?? []), ...(dataTextures?.rows ?? []), ...(boxLines?.rows ?? [])];
   if (webGpu) rows.push({
     construct: `import "${webGpu.specifier}"`, line: webGpu.line, mapping: "approximate",
     note: "Uses the public renderer adapter probe and accessibility-aware WebGPU fallback message.",
