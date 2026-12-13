@@ -267,6 +267,17 @@ describe("frameCorners", () => {
     expect(project(camera, [0.375, 1.25, 2])[2]).toBeLessThan(-1);
   });
 
+  it("keeps portrait FOV metadata valid and wide enough for an off-axis portal", () => {
+    const camera = createCornerFramedCamera({ near: 0.1, far: 100 });
+    camera.aspect = 0.2;
+    camera.transform.setPosition(0.75, 1.5, 4);
+    frameCorners(camera, bottomLeft, bottomRight, topLeft, { estimateViewFrustum: true });
+    expect(camera.fovYRadians).toBeLessThan(Math.PI);
+    expect(4 * Math.tan(camera.fovYRadians / 2) * camera.aspect).toBeCloseTo(1.75, 10);
+    expect(camera.near).toBe(0.1);
+    expectFramed(camera);
+  });
+
   it("works for a camera inside a transformed parent", () => {
     const scene = new Scene();
     const parent = scene.createGroup({ name: "rig" });

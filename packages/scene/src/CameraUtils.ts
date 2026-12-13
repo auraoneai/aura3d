@@ -37,7 +37,7 @@ export class CornerFramedPerspectiveCamera extends PerspectiveCamera {
 
 /** Controls clipping and field-of-view metadata independently of the off-axis framing. */
 export interface FrameCornersOptions {
-  /** Estimates the camera's authored vertical FOV as in Three.js r187. */
+  /** Estimates the authored vertical FOV as in Three.js r187, with a finite fallback for narrow views. */
   readonly estimateViewFrustum?: boolean;
   /** Places the near plane on the rectangle, clipping objects between it and the eye. */
   readonly clipToRectangle?: boolean;
@@ -106,10 +106,26 @@ export function frameCorners(
   const near = clipToRectangle ? distance : camera.near;
   if (!(near < camera.far)) throw new ValidationError("CAMERA_FRAME_CORNERS", "frameCorners: the rectangle is beyond the camera's far plane.");
   const scale = near / distance;
+  const window = [
+    dot(right, toBottomLeft) * scale, dot(right, toBottomRight) * scale,
+    dot(up, toBottomLeft) * scale, dot(up, toTopLeft) * scale
+  ] as const;
   if (typeof options === "object" && options.estimateViewFrustum) {
+    if (!Number.isFinite(camera.aspect) || camera.aspect <= 0) {
+      throw new ValidationError("CAMERA_FRAME_CORNERS", "frameCorners: the camera must have a finite positive aspect ratio.");
+    }
     const width = Math.hypot(...sub(bottomRightCorner, bottomLeftCorner));
     const height = Math.hypot(...sub(topLeftCorner, bottomLeftCorner));
-    camera.fovYRadians = Math.atan((width + height) / Math.hypot(...toBottomLeft)) / Math.min(1, camera.aspect);
+    const referenceEstimate = Math.atan((width + height) / Math.hypot(...toBottomLeft)) / Math.min(1, camera.aspect);
+    if (referenceEstimate < Math.PI) {
+      camera.fovYRadians = referenceEstimate;
+    } else {
+      const [left, right, bottom, top] = window;
+      const halfWidth = Math.max(-left, right) / camera.aspect;
+      const halfHeight = Math.max(-bottom, top);
+      // Fit a centered frustum around the off-axis window when r187's estimate exceeds 180 degrees.
+      camera.fovYRadians = Math.min(2 * Math.atan2(Math.max(halfWidth, halfHeight), near), Math.PI - 2 * Number.EPSILON);
+    }
   }
   // Face the rectangle: the camera's x, y and z axes become right, up and the normal.
   const rotation = Quaternion.fromRotationMatrix(new Matrix4([
@@ -129,10 +145,7 @@ export function frameCorners(
     camera.transform.setRotation(rotation.x, rotation.y, rotation.z, rotation.w);
   }
   camera.near = near;
-  camera.framedWindow = [
-    dot(right, toBottomLeft) * scale, dot(right, toBottomRight) * scale,
-    dot(up, toBottomLeft) * scale, dot(up, toTopLeft) * scale
-  ];
+  camera.framedWindow = window;
   camera.updateCameraMatrices();
 }
 
