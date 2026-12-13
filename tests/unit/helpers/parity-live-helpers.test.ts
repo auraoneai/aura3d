@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { group, helpers, lights, primitives, scene } from "../../../packages/engine/src/agent-api/index.js";
 import type { AuraApp, AuraLineNode, AuraRuntimeNodeHandle, AuraVec3 } from "../../../packages/engine/src/agent-api/nodes/types.js";
 import { lineNodeHandler } from "../../../packages/engine/src/agent-api/compiler/lines.js";
+import { descriptorToAuraLightData, physicalLightDescriptor } from "../../../packages/engine/src/agent-api/compiler/lights.js";
 import { publishActorPose, publishFrameCollected, type ActorPoseNode, type ActorPoseSource, type LiveRenderItem } from "../../../packages/engine/src/agent-api/compiler/liveLines.js";
 import { createAuraRuntimeNodeRegistry, runtimeNodeQueryState } from "../../../packages/engine/src/agent-api/app/runtimeNodes.js";
 import { resolveQrFlags } from "../../../packages/engine/src/contracts/flags.js";
@@ -206,6 +207,25 @@ describe("live helpers: in-place updates and resource lifetime", () => {
     expect(h.device.getDiagnostics().buffers).toBe(0);
     publishActorPose(h.registry, actor, identity);
     expect(bones.positions).toEqual([]);
+  });
+
+  it.each([0.9, 0.98, 1])("aligns a rectangular light helper with its rendered width and height axes at y = %s", (y) => {
+    const panel = lights.rect({
+      position: [0, 0, 0], target: [0, y, Math.sqrt(1 - y * y)], width: 4, height: 1
+    }).runtime({ id: "panel" });
+    const descriptor = physicalLightDescriptor(panel.toJSON(), "panel")!;
+    const packed = descriptorToAuraLightData(descriptor);
+    const h = harness(scene().add(panel));
+    const helper = helpers.lightOf(h.app, "panel");
+    try {
+      const projectedLength = (edge: number, axis: AuraVec3) => Math.abs(
+        axis.reduce((sum, value, i) => sum + value * (helper.positions[edge + 1]![i]! - helper.positions[edge]![i]!), 0)
+      );
+      expect(projectedLength(0, packed.right!)).toBeCloseTo(4, 6);
+      expect(projectedLength(2, packed.up!)).toBeCloseTo(1, 6);
+    } finally {
+      helper.dispose();
+    }
   });
 
   it("lightOf draws the glyph of the light's kind and follows the light", () => {

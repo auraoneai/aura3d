@@ -362,6 +362,18 @@ export function normalize3(value: AuraVec3): AuraVec3 {
   return [value[0] / length, value[1] / length, value[2] / length];
 }
 
+/** Orthonormal width and height axes for an authored rectangular light. */
+export function rectBasisFromDirection(direction: AuraVec3): { readonly right: AuraVec3; readonly up: AuraVec3 } {
+  const [dx, dy, dz] = normalize3(direction);
+  const right = normalize3(Math.abs(dy) > 0.999 ? [0, -dz, dy] : [dz, 0, -dx]);
+  const up = normalize3([
+    dy * right[2] - dz * right[1],
+    dz * right[0] - dx * right[2],
+    dx * right[1] - dy * right[0]
+  ]);
+  return { right, up };
+}
+
 export function mix3(a: AuraVec3, b: AuraVec3, t: number): AuraVec3 {
   return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 }

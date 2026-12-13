@@ -4,6 +4,7 @@
 // linear RGBA without a second copy of the geometry.
 
 import { invertMat4, type Mat4 } from "@aura3d/scene/math";
+import { rectBasisFromDirection } from "../sceneMath.js";
 import type { AuraVec3 } from "./types.js";
 
 /** Segment pairs with one colour per vertex. */
@@ -112,7 +113,7 @@ export function hemisphereLightGlyph<C>(sink: GlyphSink<C>, position: AuraVec3, 
 
 /** The outline and diagonals of a rectangle light, with a line along its emission direction (three's `RectAreaLightHelper`). */
 export function rectLightGlyph<C>(sink: GlyphSink<C>, position: AuraVec3, direction: AuraVec3, width: number, height: number, color: C): void {
-  const { right, up } = glyphBasis(direction);
+  const { right, up } = rectBasisFromDirection(direction);
   const w = width / 2, h = height / 2;
   const quad = [onPlane(position, right, up, -w, h), onPlane(position, right, up, w, h), onPlane(position, right, up, w, -h), onPlane(position, right, up, -w, -h)];
   for (let i = 0; i < 4; i += 1) seg(sink, quad[i]!, quad[(i + 1) % 4]!, color);
