@@ -104,6 +104,11 @@ interface RenderInputCache {
   readonly modelMatrix: AuraStaticModelMatrixCache | null;
   sceneNodes?: AuraSceneSnapshot["nodes"];
   lastFrameTime?: number;
+  temporalRequested?: boolean;
+  hasSdfEntries?: { readonly entries: readonly ProductionRuntimePrimitiveEntry[]; readonly value: boolean };
+  shadowCache?: { readonly lights: readonly CollectedLight[]; readonly shadowSize: number | undefined; readonly result: ReturnType<typeof createProductionRuntimeShadowOptions> };
+  fogCache?: { readonly lights: readonly CollectedLight[]; readonly width: number; readonly height: number; readonly fogOwner: object | undefined; readonly result: ReturnType<typeof createProductionRuntimeEnvironmentFog> };
+  metadataCache?: { readonly actors: readonly ProductionRuntimeActorEntry[]; readonly primitives: readonly ProductionRuntimePrimitiveEntry[]; readonly result: ReturnType<typeof createProductionRuntimeMetadata> };
   transforms: WeakMap<readonly AuraTransformSpec[], { fp?: string; primitive?: string; nums?: Float64Array; result: Float32Array }>;
   colors: WeakMap<readonly AuraColor[], { fp: string; count: number; result: Float32Array | undefined }>;
   denseOutput: WeakMap<AuraPrimitiveNode, { source: Float32Array; result: Float32Array }>;
@@ -686,8 +691,12 @@ function createProductionRuntimeRendererInputOwned(
   // compiled and legacy production paths both construct their input here.
   const { projectionMetadata, depthConvention } = resolveProductionCameraDepth(snapshot.camera);
   const cache = ownerCaches.get(owner) ?? legacyCache;
-  const actorPivotedFlags = actorEntries.map((entry) => assertFramePivotSupported(entry.node, runtimeNodes, cache.modelMatrix === null, entry.actor));
-  const primitivePivotedFlags = primitiveEntries.map((entry) => assertFramePivotSupported(entry.node, runtimeNodes, cache.modelMatrix === null));
+  const actorPivotedFlags = actorEntries.length > 0
+    ? actorEntries.map((entry) => assertFramePivotSupported(entry.node, runtimeNodes, cache.modelMatrix === null, entry.actor))
+    : [];
+  const primitivePivotedFlags = primitiveEntries.length > 0
+    ? primitiveEntries.map((entry) => assertFramePivotSupported(entry.node, runtimeNodes, cache.modelMatrix === null))
+    : [];
   let flatSnapshotNodes: readonly AuraSceneNode[] | undefined;
   const getFlatSnapshotNodes = (): readonly AuraSceneNode[] => (flatSnapshotNodes ??= groups.flatten(snapshot.nodes));
   // A replacement node array marks a new scene revision; no retained output
@@ -695,6 +704,11 @@ function createProductionRuntimeRendererInputOwned(
   if (cache.sceneNodes !== snapshot.nodes) {
     cache.sceneNodes = snapshot.nodes;
     cache.lastFrameTime = undefined;
+    cache.temporalRequested = undefined;
+    cache.hasSdfEntries = undefined;
+    cache.shadowCache = undefined;
+    cache.fogCache = undefined;
+    cache.metadataCache = undefined;
     cache.transforms = new WeakMap();
     cache.colors = new WeakMap();
     cache.denseOutput = new WeakMap();
@@ -909,9 +923,23 @@ function createProductionRuntimeRendererInputOwned(
   textureResidency?.endFrame();
   // G1 SDF occlusion test, built once per frame only when SDF quads exist
   // (same cost argument as WS-2.7: one bbox per node, negligible beside render).
-  const sdfEntries = primitiveEntries.filter((entry) =>
-    entry.resources.some((resource) => resource.sdfText !== null));
-  const sdfOcclusionTest = sdfEntries.length > 0
+  let hasSdfEntries: boolean;
+  if (cache.hasSdfEntries && cache.hasSdfEntries.entries === primitiveEntries) {
+    hasSdfEntries = cache.hasSdfEntries.value;
+  } else {
+    hasSdfEntries = false;
+    for (let i = 0; i < primitiveEntries.length && !hasSdfEntries; i += 1) {
+      const resources = primitiveEntries[i]!.resources;
+      for (let j = 0; j < resources.length; j += 1) {
+        if (resources[j]!.sdfText !== null) {
+          hasSdfEntries = true;
+          break;
+        }
+      }
+    }
+    cache.hasSdfEntries = { entries: primitiveEntries, value: hasSdfEntries };
+  }
+  const sdfOcclusionTest = hasSdfEntries
     ? createSceneLabelOcclusionTest(snapshot, cameraPosition, runtimeNodes)
     : undefined;
   for (const [primitiveIndex, entry] of primitiveEntries.entries()) {
@@ -1037,8 +1065,13 @@ function createProductionRuntimeRendererInputOwned(
     const base = item.material && "baseMaterial" in item.material ? item.material.baseMaterial : item.material;
     return Boolean(item.skinning || item.morphTargets?.length || item.instanceTransforms?.length || item.geometry.topology !== "triangles" || base?.renderState.blend);
   });
-  const temporalRequested = getFlatSnapshotNodes().some(node => node.kind === "effect" && (node.effect === "motion-blur" || (node.effect === "anti-alias" && node.mode === "taa")));
-  for (const warning of runtimeWarnings) if (warning.startsWith("TEMPORAL_UNSUPPORTED_GEOMETRY:")) runtimeWarnings.delete(warning);
+  if (cache.temporalRequested === undefined) {
+    cache.temporalRequested = getFlatSnapshotNodes().some(node => node.kind === "effect" && (node.effect === "motion-blur" || (node.effect === "anti-alias" && node.mode === "taa")));
+  }
+  const temporalRequested = cache.temporalRequested;
+  if (runtimeWarnings.size > 0) {
+    for (const warning of runtimeWarnings) if (warning.startsWith("TEMPORAL_UNSUPPORTED_GEOMETRY:")) runtimeWarnings.delete(warning);
+  }
   if (temporalRequested && unsupportedTemporal) runtimeWarnings.add(`TEMPORAL_UNSUPPORTED_GEOMETRY: ${unsupportedTemporal.label}; requires opaque rigid noninstanced triangles`);
   // PRD-03 Phase 4: under flag-on a compatibility-injected postprocess chain is
   // a legacy catalog — warn and drop it; the v2 builder is the single chain.
@@ -1102,7 +1135,9 @@ function createProductionRuntimeRendererInputOwned(
     frustumCulling: true,
     // Keep the explicit empty list: omitting it would enable the renderer's
     // implicit direct-light rig rather than represent a light-free frame.
-    collectedLights: [...collectedLights, ...embeddedLights, ...(compatibility?.source.collectedLights ?? [])],
+    collectedLights: embeddedLights.length === 0 && !compatibility?.source.collectedLights
+      ? collectedLights
+      : [...collectedLights, ...embeddedLights, ...(compatibility?.source.collectedLights ?? [])],
     environmentLighting: compatibility?.source.environmentLighting ?? environmentLighting,
     // The production runtime owns the pixel-backed HDR target and pass chain for
     // routes that request effects. The diagnostics are device-observed, so a
@@ -1110,12 +1145,34 @@ function createProductionRuntimeRendererInputOwned(
     // CCR-03-1: `attach.canvas` keys the submitted record/context stores so a
     // second app's compile never overwrites the first's post diagnostics.
     postprocess: builtPostprocess,
-    shadow: { ...createProductionRuntimeShadowOptions(snapshot, collectedLights), ...(htmlCanvas && getRootPerformanceQuality(htmlCanvas) ? { size: getRootPerformanceQuality(htmlCanvas)!.shadowSize } : {}), ...(runtimeShadowUpdateRequest(runtimeNodes) ? { prd02ShadowUpdate: runtimeShadowUpdateRequest(runtimeNodes) } : {}) },
+    shadow: (() => {
+      const perfQuality = htmlCanvas ? getRootPerformanceQuality(htmlCanvas) : undefined;
+      const shadowSize = perfQuality?.shadowSize;
+      const shadowUpdate = runtimeShadowUpdateRequest(runtimeNodes);
+      if (!shadowUpdate && cache.shadowCache && cache.shadowCache.lights === collectedLights && cache.shadowCache.shadowSize === shadowSize) {
+        return cache.shadowCache.result;
+      }
+      const built = {
+        ...createProductionRuntimeShadowOptions(snapshot, collectedLights),
+        ...(shadowSize !== undefined ? { size: shadowSize } : {}),
+        ...(shadowUpdate ? { prd02ShadowUpdate: shadowUpdate } : {})
+      };
+      if (!shadowUpdate) cache.shadowCache = { lights: collectedLights, shadowSize, result: built };
+      return built;
+    })(),
     // The canvas identity denotes the standalone path, whose old ownerless
     // fog binding remains valid. A managed app's private owner never falls
     // back to that global binding.
-    environmentFog: compatibility?.source.environmentFog ?? createProductionRuntimeEnvironmentFog(snapshot, collectedLights, canvas.width, canvas.height,
-      owner === canvas && !prd07FogRuntimeState(owner) ? undefined : owner),
+    environmentFog: compatibility?.source.environmentFog ?? (() => {
+      const fogState = prd07FogRuntimeState(owner);
+      const fogOwner = owner === canvas && !fogState ? undefined : owner;
+      if (!fogState && cache.fogCache && cache.fogCache.lights === collectedLights && cache.fogCache.width === canvas.width && cache.fogCache.height === canvas.height && cache.fogCache.fogOwner === fogOwner) {
+        return cache.fogCache.result;
+      }
+      const built = createProductionRuntimeEnvironmentFog(snapshot, collectedLights, canvas.width, canvas.height, fogOwner);
+      if (!fogState) cache.fogCache = { lights: collectedLights, width: canvas.width, height: canvas.height, fogOwner, result: built };
+      return built;
+    })(),
     ...(compatibility?.source.cameraPolicy === "auto-frame" ? {} : { cameraPosition })
   };
   // This list is already built for the authored frame. Only sources without
@@ -1125,17 +1182,31 @@ function createProductionRuntimeRendererInputOwned(
   const cameraLike: CameraLike = { viewProjectionMatrix, shaderViewMatrix: cameraMatrices.view, shaderProjectionMatrix: cameraMatrices.projection, projectionMetadata, depthConvention, ...(snapshot.camera.layers !== undefined ? { layerMask: snapshot.camera.layers >>> 0 } : {}) };
   // Publish precisely the finalized items put in this frame's source, including
   // composed GLB instance matrices and primitive dense-instance writes.
-  for (const handle of ownerQueryHandles.get(owner) ?? []) {
-    if (!queryItems.has(handle)) setRuntimeQueryRenderItems(handle, []);
+  const priorHandles = ownerQueryHandles.get(owner);
+  if (priorHandles) {
+    for (const handle of priorHandles) {
+      if (!queryItems.has(handle)) setRuntimeQueryRenderItems(handle, []);
+    }
   }
-  for (const [handle, submitted] of queryItems) setRuntimeQueryRenderItems(handle, submitted);
-  ownerQueryHandles.set(owner, new Set(queryItems.keys()));
+  if (queryItems.size > 0) {
+    for (const [handle, submitted] of queryItems) setRuntimeQueryRenderItems(handle, submitted);
+    ownerQueryHandles.set(owner, new Set(queryItems.keys()));
+  } else if (priorHandles && priorHandles.size > 0) {
+    ownerQueryHandles.delete(owner);
+  }
   // helpers.boxOf / lightOf / cameraOf sample here, where the frame's transforms and items are final.
   publishFrameCollected(runtimeNodes, (handle) => queryItems.get(handle as AuraRuntimeNodeHandle));
+  let baseMetadata: ReturnType<typeof createProductionRuntimeMetadata>;
+  if (cache.metadataCache && cache.metadataCache.actors === actorEntries && cache.metadataCache.primitives === primitiveEntries) {
+    baseMetadata = cache.metadataCache.result;
+  } else {
+    baseMetadata = createProductionRuntimeMetadata(actorEntries, primitiveEntries);
+    cache.metadataCache = { actors: actorEntries, primitives: primitiveEntries, result: baseMetadata };
+  }
   const result: ProductionRendererInput = {
     source,
     ...(compatibility?.source.cameraPolicy === "auto-frame" ? {} : { camera: cameraLike }),
-    metadata: includeRootSourceMetadata(createProductionRuntimeMetadata(actorEntries, primitiveEntries), attachedItems)
+    metadata: attachedItems.length === 0 ? baseMetadata : includeRootSourceMetadata(baseMetadata, attachedItems)
   };
   if (compatibility) Object.defineProperty(result, rootRenderSourceFrame, { value: compatibility, enumerable: true });
   if (glyphReleases.size) {

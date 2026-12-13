@@ -766,7 +766,16 @@ export async function createProductionRuntimeSceneRenderer(
       }
     });
     let latestDeviceDiagnostics: RenderDeviceDiagnostics = productionRenderer.getDiagnostics();
-    let latestFeatures: readonly ProductionRendererFeature[] = rendererFeatureReport(productionRenderer);
+    let latestFeatures: readonly ProductionRendererFeature[] | undefined;
+    let latestFeatureInput: ProductionRendererInput | undefined;
+    const getLatestFeatures = (): readonly ProductionRendererFeature[] => {
+      if (!latestFeatures) {
+        latestFeatures = latestFeatureInput
+          ? rendererInteractiveFeatureReport(productionRenderer, latestDeviceDiagnostics, latestFeatureInput)
+          : rendererFeatureReport(productionRenderer);
+      }
+      return latestFeatures;
+    };
     // M2 streaming distances measure against the live camera eye; refreshed
     // every render so residency follows the camera instead of mount intent.
     let latestCameraEye: AuraVec3 = resolveCameraFrame(snapshot, snapshot.camera, 0, runtimeNodes).eye;
@@ -1303,7 +1312,7 @@ export async function createProductionRuntimeSceneRenderer(
             ? ["Effect nodes are requested in the scene graph; production bridge diagnostics report them, but unsupported postprocess/effect passes remain non-pixel-backed until the runtime feature reports support."]
             : []),
 
-          ...latestFeatures
+          ...getLatestFeatures()
             .filter((feature) => feature.state !== "supported")
             .map((feature) => `Production runtime feature ${feature.id} is ${feature.state}: ${feature.detail}`),
           ...new Set([
@@ -1348,8 +1357,11 @@ export async function createProductionRuntimeSceneRenderer(
 
     let preparedFrame: { readonly time: number; readonly input: ProductionRendererInput; readonly release: () => void } | undefined;
     const buildFrame = (time: number): ProductionRendererInput => {
-      latestCameraEye = resolveCameraFrame(snapshot, snapshot.camera, time, runtimeNodes).eye;
       const wrapWithBackgroundImage = (input: ProductionRendererInput): ProductionRendererInput => {
+        const camPos = input.source.cameraPosition;
+        latestCameraEye = camPos
+          ? [camPos[0], camPos[1], camPos[2]]
+          : resolveCameraFrame(snapshot, snapshot.camera, time, runtimeNodes).eye;
         const background = backgroundImage?.current();
         // A resolved authored image background replaces the compiled/legacy
         // source's environmentBackground; unset → the frame flows unchanged.
@@ -1562,7 +1574,7 @@ export async function createProductionRuntimeSceneRenderer(
               if (htmlCanvas && frameBridge && getRootRenderSource(htmlCanvas, runtimeOwner) === frameBridge) {
                 frameBridge.onFrame?.(latestDeviceDiagnostics, [...(input.source.collectRenderItems?.() ?? [])]);
               }
-              latestFeatures = rendererInteractiveFeatureReport(productionRenderer, latestDeviceDiagnostics, input);
+              latestFeatureInput = input; latestFeatures = undefined;
               benchmarkWidth = canvas.width;
               benchmarkHeight = canvas.height;
               benchmarkFrameReady = !disposed && !latestDeviceDiagnostics.pendingProgramDraws &&
@@ -1603,7 +1615,7 @@ export async function createProductionRuntimeSceneRenderer(
                 if (htmlCanvas && frameBridge && getRootRenderSource(htmlCanvas, runtimeOwner) === frameBridge) {
                   frameBridge.onFrame?.(latestDeviceDiagnostics, [...(input.source.collectRenderItems?.() ?? [])]);
                 }
-                latestFeatures = rendererInteractiveFeatureReport(productionRenderer, latestDeviceDiagnostics, input);
+                latestFeatureInput = input; latestFeatures = undefined;
                 benchmarkWidth = canvas.width;
                 benchmarkHeight = canvas.height;
                 benchmarkFrameReady = !latestDeviceDiagnostics.pendingProgramDraws &&

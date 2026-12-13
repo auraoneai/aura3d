@@ -1768,6 +1768,8 @@ export class Renderer {
   resize(width: number, height: number): void {
     this.assertAlive();
     this.transmissionViews.clear();
+    this.cleanTemporalViews.clear();
+    this.warmSyncCache = undefined;
     this.lastBenchmarkMaskFrame = null;
     this.benchmarkMaskResourcesValid = null;
     if (width <= 0 || height <= 0 || !Number.isInteger(width) || !Number.isInteger(height)) {
@@ -3090,6 +3092,8 @@ export class Renderer {
     this.clusteredLightingPool = undefined;
     this.finishProjectedSpotFrame();
     this.transmissionViews.clear();
+    this.cleanTemporalViews.clear();
+    this.warmSyncCache = undefined;
     this.lastBenchmarkMaskFrame = null;
     this.benchmarkMaskResourcesValid = null;
     const release = (action: () => void): void => { try { action(); } catch { /* loss must not prevent other owners from retiring */ } };
@@ -4249,8 +4253,15 @@ export class Renderer {
     consumeTaaHistoryWritten(this.viewScopeId, this.activeViewId, this.authoredFrameId);
     consumePostV2Presented(this.viewScopeId, this.activeViewId, this.authoredFrameId);
     this.updatePostEffectActivity(postprocess);
-    this.beginTemporalView(Boolean(postprocess?.temporal && (postprocess.motionBlur || postprocess.taa)));
-    if (!postprocess?.temporal || (!postprocess.motionBlur && !postprocess.taa)) { this.temporalHistory.reset("camera-cut", this.activeViewId); this.lastTemporalCameraPosition.delete(this.activeViewId); }
+    const temporalActive = Boolean(postprocess?.temporal && (postprocess.motionBlur || postprocess.taa));
+    this.beginTemporalView(temporalActive);
+    const temporalViewWasClean = !temporalActive && this.cleanTemporalViews.has(this.activeViewId);
+    if (temporalActive) {
+      this.cleanTemporalViews.delete(this.activeViewId);
+    } else if (!temporalViewWasClean) {
+      this.temporalHistory.reset("camera-cut", this.activeViewId);
+      this.lastTemporalCameraPosition.delete(this.activeViewId);
+    }
     const ownedTargets: RenderTarget[] = [];
     const selectiveFrame: SelectiveBloomFrame = { enabled: false, valid: true, weights: collectedItems.bloomWeightAssignments };
     // A contributor can retain the target/depth during collect or even draw
@@ -4271,19 +4282,23 @@ export class Renderer {
     // effects (bloom) are kept instead of dropped. The bypass is reported.
     const qrOutput = route.qrOutput;
     const transmissionFlags = rendererQrFlags(this.device);
-    const transmissionMaterialContext = { flags: transmissionFlags, tier: this.liveQualityTier()?.settings ?? QUALITY_TIERS.high };
-    const generatedRoute = { core: qrCoreGeneratorOn(transmissionFlags), lobes: qrMaterialsLobeProgramsOn(transmissionFlags) };
+    const transmissionFlagOn = transmissionFlags.on("A3D_QR_MATERIALS_TRANSMISSION");
+    let transmissionMaterialContext: { readonly flags: ReturnType<typeof rendererQrFlags>; readonly tier: (typeof QUALITY_TIERS)[keyof typeof QUALITY_TIERS] } | undefined;
+    let generatedRoute: { readonly core: boolean; readonly lobes: boolean } | undefined;
     const needsTransmission = (item: RenderItem): boolean => {
-      if (!transmissionFlags.on("A3D_QR_MATERIALS_TRANSMISSION") || !item.material || !itemReportsTransmissionLobe(item)) return false;
+      if (!transmissionFlagOn || !item.material || !itemReportsTransmissionLobe(item)) return false;
       const material = item.material instanceof MaterialInstance ? item.material.baseMaterial : item.material;
-      const features = withLivePhysicalMapFeatures(material.programFeatures(transmissionMaterialContext), item.material, transmissionMaterialContext);
-      return materialRoutesToGeneratedProgram(material, generatedRoute, transmissionMaterialContext, features.extensions) && features.lighting === "lit";
+      const ctx = transmissionMaterialContext ??= { flags: transmissionFlags, tier: this.liveQualityTier()?.settings ?? QUALITY_TIERS.high };
+      const gRoute = generatedRoute ??= { core: qrCoreGeneratorOn(transmissionFlags), lobes: qrMaterialsLobeProgramsOn(transmissionFlags) };
+      const features = withLivePhysicalMapFeatures(material.programFeatures(ctx), item.material, ctx);
+      return materialRoutesToGeneratedProgram(material, gRoute, ctx, features.extensions) && features.lighting === "lit";
     };
-    if (!postprocess && !qrOutput && transmissionFlags.on("A3D_QR_MATERIALS_TRANSMISSION") && items.some(itemReportsTransmissionLobe) &&
+    const anyTransmissionLobe = transmissionFlagOn && items.some(itemReportsTransmissionLobe);
+    if (!postprocess && !qrOutput && anyTransmissionLobe &&
         !this.directTransmissionReplaySafe([], transmissionFlags)) {
       throw new RenderDeviceError("Direct transmission cannot replay these opaque draws", "TRANSMISSION_REPLAY_UNSUPPORTED");
     }
-    const transmissionRequested = items.some(needsTransmission);
+    const transmissionRequested = anyTransmissionLobe && items.some(needsTransmission);
     const scalarVolumeView = resolvedCamera?.viewMatrix ?? resolvedCamera?.shaderViewMatrix;
     const scalarVolumeCameraPosition = scalarVolumes.length
       ? (scalarVolumeView ? cameraPositionFromViewMatrix(scalarVolumeView) : cameraPosition) : undefined;
@@ -4409,7 +4424,7 @@ export class Renderer {
     const projectedSpotFrame = this.projectedSpotFrame(this.activeViewId);
     if (!postprocess && !qrOutput && !explicitRenderTarget) this.ensureWebGPUCanvasSrgb();
     this.beginRendererDeviceFrame(this.width, this.height);
-    const packedLoopFrame = beginPackedLoopFrame(this.device);
+    let packedLoopFrame: PackedLoopFrame | undefined;
     let frameFailure: { readonly error: unknown } | undefined;
     const cleanupErrors: unknown[] = [];
     const cleanup = (action: () => void): void => {
@@ -4435,13 +4450,19 @@ export class Renderer {
       // Retain the ordered logical casters before clipping and shadow checks.
       // Provenance is fallback data, not permission to draw a physical batch.
       items = expandLogicalBatchItems(items);
+      for (let i = 0; i < items.length; i += 1) {
+        if (packedLoopMemberFor(items[i]!) !== undefined) {
+          packedLoopFrame = beginPackedLoopFrame(this.device);
+          break;
+        }
+      }
       assertSpriteFrameCamera(items, forwardCamera.consistent, routePost, rendererQrFlags(this.device));
       this.assertTrustedTransmissionFlags(items, transmissionFlags);
-      if (!postprocess && !qrOutput && transmissionFlags.on("A3D_QR_MATERIALS_TRANSMISSION") && items.some(itemReportsTransmissionLobe) &&
+      if (!postprocess && !qrOutput && transmissionFlagOn && items.some(itemReportsTransmissionLobe) &&
           !this.directTransmissionReplaySafe([], transmissionFlags)) {
         throw new RenderDeviceError("Direct transmission cannot replay these opaque draws", "TRANSMISSION_REPLAY_UNSUPPORTED");
       }
-      if (!transmissionRequested && items.some(needsTransmission)) {
+      if (!transmissionRequested && transmissionFlagOn && items.some(needsTransmission)) {
         throw new RenderDeviceError("Contributor-added transmission requires a planned linear scene target", "TRANSMISSION_TARGET_PLANNING_REQUIRED");
       }
       if (directTransmission && !this.directTransmissionReplaySafe(splitForwardItems(items, cameraPosition).opaque, transmissionFlags)) {
@@ -4452,49 +4473,46 @@ export class Renderer {
       // C-28 (#90): scope the shadow-phase CPU submission for frameStats.
       // 02-S5: under A3D_QR_LIGHTING casters come from the pre-cull set
       // (frustum-culled casters rejoin); flag-off keeps the visible items only.
-      const unsnapshottedShadowCasters = rendererQrFlags(this.device).on("A3D_QR_LIGHTING")
-        ? [
-            ...items,
-            ...culledCastersReachingView(collectedItems.culledShadowCasters, items, collectedItems.cullingFrustum, shadowSunTravel(lights))
-          ].filter((item) => item.castShadow !== false)
-        : items.filter((item) => item.castShadow !== false);
+      const shadowsActive = !explicitShadowMap && Boolean(shadowOptions && shadowOptions.enabled !== false);
+      const unsnapshottedShadowCasters = shadowsActive || clippingFrame.hasMaterialResolver
+        ? (rendererQrFlags(this.device).on("A3D_QR_LIGHTING")
+          ? [
+              ...items,
+              ...culledCastersReachingView(collectedItems.culledShadowCasters, items, collectedItems.cullingFrustum, shadowSunTravel(lights))
+            ].filter((item) => item.castShadow !== false)
+          : items.filter((item) => item.castShadow !== false))
+        : [];
       assertBatchClippingResolver(clippingFrame.hasMaterialResolver, items, unsnapshottedShadowCasters);
-      clippingFrame.setCameraViewMatrix(forwardCamera.view, forwardRasterProjection(forwardCamera));
-      items = items.map(clippingFrame.snapshot);
-      const shadowCasterItems = unsnapshottedShadowCasters.map(clippingFrame.snapshot);
-      if (!explicitShadowMap && shadowOptions && shadowOptions.enabled !== false) {
+      if (clippingFrame.mayClip || clippingFrame.hasMaterialResolver) {
+        clippingFrame.setCameraViewMatrix(forwardCamera.view, forwardRasterProjection(forwardCamera));
+        items = items.map(clippingFrame.snapshot);
+      }
+      const shadowCasterItems = (clippingFrame.mayClip || clippingFrame.hasMaterialResolver)
+        ? unsnapshottedShadowCasters.map(clippingFrame.snapshot)
+        : unsnapshottedShadowCasters;
+      if (shadowsActive) {
         for (const caster of shadowCasterItems) if (!skipWebGPUPointDepthCaster(caster, this.device)) clippingFrame.assertShadow(caster);
       }
       const preflightSplats = (clippingFrame.hasActiveGlobal() || nativeDofPlan) ? collectGaussianSplatDraws(source) : undefined;
       if (preflightSplats?.length) throw new RenderDeviceError("Gaussian splats do not yet support scene clipping", "GAUSSIAN_SPLAT_CLIPPING_UNSUPPORTED");
       assertClippedShadowContributors(shadowOptions, explicitShadowMap,
         clippingFrame.hasActiveGlobal() || items.some(itemHasActiveClipping), rendererQrFlags(this.device));
-      const rendererShadowMap = this.frameStatsMonitor?.scope("shadow", () =>
-        explicitShadowMap ?? this.executeRendererShadowMap({
-          shadowOptions,
-          timeSeconds: frameHooks.timeSeconds,
-          source,
-          items: shadowCasterItems,
-          lights,
-          ownedTargets,
-          ownedShadowPasses,
-          camera: resolvedCamera?.camera,
-          cameraPosition,
-          frameCamera: shadowFrameCamera(cameraViewProjection, cameraPosition, forwardCamera.view, cameraDepthOf(resolvedCamera)),
-          receivers: items
-        })) ?? explicitShadowMap ?? this.executeRendererShadowMap({
-          shadowOptions,
-          timeSeconds: frameHooks.timeSeconds,
-          source,
-          items: shadowCasterItems,
-          lights,
-          ownedTargets,
-          ownedShadowPasses,
-          camera: resolvedCamera?.camera,
-          cameraPosition,
-          frameCamera: shadowFrameCamera(cameraViewProjection, cameraPosition, forwardCamera.view, cameraDepthOf(resolvedCamera)),
-          receivers: items
-        });
+      const runShadowMap = (): ForwardShadowMapOptions | undefined => explicitShadowMap ?? this.executeRendererShadowMap({
+        shadowOptions,
+        timeSeconds: frameHooks.timeSeconds,
+        source,
+        items: shadowCasterItems,
+        lights,
+        ownedTargets,
+        ownedShadowPasses,
+        camera: resolvedCamera?.camera,
+        cameraPosition,
+        frameCamera: shadowFrameCamera(cameraViewProjection, cameraPosition, forwardCamera.view, cameraDepthOf(resolvedCamera)),
+        receivers: items
+      });
+      const rendererShadowMap = this.frameStatsMonitor
+        ? this.frameStatsMonitor.scope("shadow", runShadowMap)
+        : runShadowMap();
       const shadowWrites = frameHooks.addPasses(this.graph, "shadows", items);
       const contactReads = shadowWrites.includes("prd02.contactShadowMask") ? ["prd02.contactShadowMask"] : [];
       // C-02/T0-06 sync-path warm, keyed on the shadow map this frame actually draws with (warming before it existed compiled no-shadow
@@ -4925,10 +4943,15 @@ export class Renderer {
       cleanup(() => {
         if (transmission.value) this.transmissionViews.set(this.activeViewId, { frameId: this.authoredFrameId, diagnostics: frameCompleted ? transmission.value : { ...transmission.value, targetActive: false, mipCount: 0 } });
       });
-      cleanup(() => this.temporalHistory.endDeviceFrame(this.device, this.activeViewId, this.authoredFrameId, frameCompleted));
+      if (temporalViewWasClean) {
+        cleanup(() => this.device.endFrame());
+      } else {
+        cleanup(() => this.temporalHistory.endDeviceFrame(this.device, this.activeViewId, this.authoredFrameId, frameCompleted));
+        if (!temporalActive && frameCompleted) this.cleanTemporalViews.add(this.activeViewId);
+      }
       cleanup(() => this.finishPhotometricFrame(photometricFrame));
       cleanup(() => this.finishProjectedSpotFrame(projectedSpotFrame));
-      cleanup(() => this.finishPackedLoopFrame(packedLoopFrame));
+      if (packedLoopFrame) cleanup(() => this.finishPackedLoopFrame(packedLoopFrame));
       cleanup(() => {
         if (this.resolutionGovernor && this.frameStatsMonitor) {
           const frameSample = this.frameStatsMonitor.end();
@@ -5997,6 +6020,41 @@ export class Renderer {
   }
 
   private bootSceneWarmed = false;
+  private readonly cleanTemporalViews = new Set<string | number>();
+  private warmSyncCache: {
+    readonly device: RenderDevice;
+    readonly backend: RenderDevice["kind"];
+    readonly deviceGeneration: number;
+    readonly programCache: ReturnType<typeof rendererProgramCache>;
+    readonly tier: AuraQualityTier;
+    readonly flagBits: number;
+    readonly warmOutputSrgb: boolean;
+    readonly outputTone: string | undefined;
+    readonly depthMode: string | undefined;
+    readonly fogMode: string;
+    readonly prewarmClipping: boolean;
+    readonly nativeDepthCoverage: boolean;
+    readonly transmissionPlanned: boolean;
+    readonly contactOptIn: unknown;
+    readonly shadowMap: ForwardShadowMapOptions | undefined;
+    readonly environmentLighting: EnvironmentLightingOptions | undefined;
+    readonly environmentKey: string;
+    readonly lightsKey: string;
+    readonly items: readonly {
+      readonly material: RenderMaterial | undefined;
+      readonly materialRevision: number;
+      readonly baseMaterialRevision: number;
+      readonly materialFog: boolean | undefined;
+      readonly geometry: RenderItem["geometry"];
+      readonly vertexBuffer: RenderItem["geometry"]["vertexBuffer"];
+      readonly format: RenderItem["geometry"]["vertexBuffer"]["format"];
+      readonly topology: RenderItem["geometry"]["topology"];
+      readonly morphCount: number;
+      readonly instanced: boolean;
+      readonly skinned: boolean;
+      readonly mayClip: boolean;
+    }[];
+  } | undefined;
 
   /**
    * Frame-0 boot warmup helper: collects all scene/explicit `RenderItem`s without
@@ -6107,14 +6165,90 @@ export class Renderer {
     if (!qrGeneratedProgramsOn(flags)) return;
     const tier: AuraQualityTier = this.qualityTierName ?? prd11LiveQualityTier(flags)?.tier ?? "high";
     const cache = rendererProgramCache(this.device, flags);
+    const hasBootUnculled = Boolean(bootUnculledItems && bootUnculledItems.length > 0);
+    const flagBits =
+      (qrCoreGeneratorOn(flags) ? 1 : 0) |
+      (qrMaterialsLobeProgramsOn(flags) ? 2 : 0) |
+      (flags.on("A3D_QR_LIGHTING") ? 4 : 0) |
+      (flags.on("A3D_QR_LIGHTING_CONTACT") ? 8 : 0) |
+      (flags.on("A3D_QR_MATERIALS_TRANSMISSION") ? 16 : 0);
+    const outputTone = this.warmOutputSrgb && this.device.kind === "webgl2" ? directOutputTone(this.device) : undefined;
+    const depthMode = this.device.getDepthConvention?.()?.mode;
+    const fogMode = forwardFogMode(environmentFog);
+    const contactOptIn = (shadowOptions as (RendererShadowOptions & { readonly prd02Contact?: unknown }) | undefined)?.prd02Contact;
+    const transmissionPlanned = Boolean(frameContext?.blackboard.get("prd01.transmissionCapturePlanned"));
+    let lightsKey = `${lights.length}`;
+    for (let i = 0; i < lights.length; i += 1) {
+      const l = lights[i]!;
+      lightsKey += `|${l.kind}:${l.castsShadow ? 1 : 0}`;
+    }
+    const envKey = environmentLighting
+      ? `${Boolean(environmentLighting.proceduralMap)}:${Boolean(environmentLighting.environmentMapTexture)}:${Boolean(environmentLighting.environmentCubeMapTexture)}:${environmentLighting.environmentMapEncoding ?? ""}:${Boolean(environmentLighting.environmentBrdfLutTexture)}:${Boolean(environmentLighting.environmentProbe)}:${Boolean(environmentLighting.hemisphere)}`
+      : "";
+    const materialRev = (m: RenderMaterial | undefined): number =>
+      m && typeof (m as { getRevision?: () => number }).getRevision === "function"
+        ? (m as { getRevision: () => number }).getRevision()
+        : -1;
+    const deviceGen = this.device.generation ?? 0;
+    const prev = this.warmSyncCache;
+    if (
+      !hasBootUnculled &&
+      lights.length <= 8 &&
+      prev &&
+      prev.device === this.device &&
+      prev.backend === this.device.kind &&
+      prev.deviceGeneration === deviceGen &&
+      prev.programCache === cache &&
+      prev.tier === tier &&
+      prev.flagBits === flagBits &&
+      prev.warmOutputSrgb === this.warmOutputSrgb &&
+      prev.outputTone === outputTone &&
+      prev.depthMode === depthMode &&
+      prev.fogMode === fogMode &&
+      prev.prewarmClipping === prewarmClipping &&
+      prev.nativeDepthCoverage === nativeDepthCoverage &&
+      prev.transmissionPlanned === transmissionPlanned &&
+      prev.contactOptIn === contactOptIn &&
+      prev.shadowMap === shadowMap &&
+      prev.lightsKey === lightsKey &&
+      (prev.environmentLighting === environmentLighting || prev.environmentKey === envKey) &&
+      prev.items.length === items.length
+    ) {
+      let allMatch = true;
+      for (let i = 0; i < items.length; i += 1) {
+        const item = items[i]!;
+        const p = prev.items[i]!;
+        const mat = item.material;
+        const base = mat instanceof MaterialInstance ? mat.baseMaterial : mat;
+        if (
+          mat !== p.material ||
+          materialRev(mat) !== p.materialRevision ||
+          materialRev(base) !== p.baseMaterialRevision ||
+          base?.fog !== p.materialFog ||
+          item.geometry !== p.geometry ||
+          item.geometry.vertexBuffer !== p.vertexBuffer ||
+          item.geometry.vertexBuffer.format !== p.format ||
+          item.geometry.topology !== p.topology ||
+          (item.geometry.morphTargets?.length ?? 0) !== p.morphCount ||
+          Boolean(item.instanceTransforms) !== p.instanced ||
+          Boolean(item.skinning) !== p.skinned ||
+          itemMayClip(item) !== p.mayClip ||
+          Boolean(advancedLightingItemBinding(item, { device: this.device, postScopeId: this.viewScopeId, viewId: this.activeViewId, frameIndex: this.authoredFrameId }, { deferLightmapContentCheck: true }))
+        ) {
+          allMatch = false;
+          break;
+        }
+      }
+      if (allMatch) return;
+    }
     const input = this.collectWarmupInput(items, lights, environmentLighting, environmentFog, shadowMap, cameraViewProjection, flags, tier, shadowOptions, prewarmClipping, frameContext, nativeDepthCoverage);
     const featuresList = collectWarmupFeatures(input, tier);
     if (featuresList.length > 0) {
       void cache.precompile(featuresList).catch(() => {});
     }
-    if (bootUnculledItems && bootUnculledItems.length > 0) {
+    if (hasBootUnculled) {
       try {
-        const bootInput = this.collectWarmupInput(bootUnculledItems, lights, environmentLighting, environmentFog, shadowMap, cameraViewProjection, flags, tier, shadowOptions, prewarmClipping, frameContext, nativeDepthCoverage);
+        const bootInput = this.collectWarmupInput(bootUnculledItems!, lights, environmentLighting, environmentFog, shadowMap, cameraViewProjection, flags, tier, shadowOptions, prewarmClipping, frameContext, nativeDepthCoverage);
         const bootFeatures = collectWarmupFeatures(bootInput, tier);
         if (bootFeatures.length > 0) {
           void cache.precompile(bootFeatures).catch(() => {});
@@ -6124,6 +6258,48 @@ export class Renderer {
       }
     }
     cache.markReady?.();
+    if (lights.length <= 8) {
+      this.warmSyncCache = {
+        device: this.device,
+        backend: this.device.kind,
+        deviceGeneration: deviceGen,
+        programCache: cache,
+        tier,
+        flagBits,
+        warmOutputSrgb: this.warmOutputSrgb,
+        outputTone,
+        depthMode,
+        fogMode,
+        prewarmClipping,
+        nativeDepthCoverage,
+        transmissionPlanned,
+        contactOptIn,
+        shadowMap,
+        environmentLighting,
+        environmentKey: envKey,
+        lightsKey,
+        items: items.map((item) => {
+          const mat = item.material;
+          const base = mat instanceof MaterialInstance ? mat.baseMaterial : mat;
+          return {
+            material: mat,
+            materialRevision: materialRev(mat),
+            baseMaterialRevision: materialRev(base),
+            materialFog: base?.fog,
+            geometry: item.geometry,
+            vertexBuffer: item.geometry.vertexBuffer,
+            format: item.geometry.vertexBuffer.format,
+            topology: item.geometry.topology,
+            morphCount: item.geometry.morphTargets?.length ?? 0,
+            instanced: Boolean(item.instanceTransforms),
+            skinned: Boolean(item.skinning),
+            mayClip: itemMayClip(item)
+          };
+        })
+      };
+    } else {
+      this.warmSyncCache = undefined;
+    }
   }
 
   renderScene(scene: RenderSource | Scene, camera?: CameraLike): RenderDeviceDiagnostics {
