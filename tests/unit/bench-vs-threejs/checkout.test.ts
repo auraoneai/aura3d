@@ -23,14 +23,17 @@ it("only attributes a benchmark to the matching clean Git checkout", () => {
     const results = join(root, "tools/bench-vs-threejs/results");
     const wp7Results = join(root, "evidence/vs-threejs/wp7/run-1");
     const closureResults = join(root, "evidence/vs-threejs", head, "receipts");
+    const previousResults = join(root, "evidence/vs-threejs", "f".repeat(40), "receipts");
     mkdirSync(results, { recursive: true });
     mkdirSync(wp7Results, { recursive: true });
     mkdirSync(closureResults, { recursive: true });
+    mkdirSync(previousResults, { recursive: true });
     writeFileSync(join(results, "run-1.json"), "{}");
     writeFileSync(join(results, "run-1.md"), "Report");
     writeFileSync(join(results, "run-1.baseline.png"), "");
     writeFileSync(join(wp7Results, "wp7.json"), "{}");
     writeFileSync(join(closureResults, "frame.json"), "{}");
+    writeFileSync(join(previousResults, "old-frame.json"), "{}");
     expect(benchmarkCheckoutCommit(root, head)).toBe(head);
     const closureReceipt = `evidence/vs-threejs/${head}/receipts/frame.json`;
     git(["add", closureReceipt]);
@@ -43,6 +46,10 @@ it("only attributes a benchmark to the matching clean Git checkout", () => {
     expect(() => benchmarkCheckoutCommit(root, head)).toThrow("clean source checkout");
     git(["restore", "--source=HEAD", "--staged", "--worktree", "engine.ts"]);
     writeFileSync(join(root, "new-build-input.ts"), "untracked build input");
+    expect(() => benchmarkCheckoutCommit(root, head)).toThrow("clean source checkout");
+    rmSync(join(root, "new-build-input.ts"));
+    mkdirSync(join(root, "evidence/vs-threejs/candidate"));
+    writeFileSync(join(root, "evidence/vs-threejs/candidate/input.json"), "{}");
     expect(() => benchmarkCheckoutCommit(root, head)).toThrow("clean source checkout");
   } finally {
     rmSync(root, { recursive: true, force: true });

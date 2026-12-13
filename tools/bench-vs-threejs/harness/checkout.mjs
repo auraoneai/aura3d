@@ -1,6 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
+import { isR187ClosureOutput } from "../../release/source-identity.mjs";
 
 const benchmarkGeneratedPaths = [
   "tools/bench-vs-threejs/candidate.json",
@@ -16,8 +17,8 @@ export function benchmarkCheckoutCommit(root, expected) {
   const git = (args) => execFileSync("git", args, { cwd: root, encoding: "utf8" }).trim();
   const commit = git(["rev-parse", "--verify", "HEAD"]);
   const trackedChanges = git(["status", "--porcelain", "--untracked-files=no"]);
-  const untrackedInputs = git(["ls-files", "--others", "--exclude-standard", "--", ".",
-    ...benchmarkGeneratedPaths, `:(exclude,literal)evidence/vs-threejs/${commit}`]);
+  const untrackedInputs = execFileSync("git", ["ls-files", "-z", "--others", "--exclude-standard", "--", ".", ...benchmarkGeneratedPaths],
+    { cwd: root, encoding: "utf8" }).split("\0").some((path) => path && !isR187ClosureOutput(path));
   if (trackedChanges || untrackedInputs) {
     throw new Error("Benchmark evidence requires a clean source checkout. Commit or move the working changes first.");
   }
