@@ -257,3 +257,35 @@ imports lil-gui. Its stats.js import still blocks the bundle. Numeric
 sliders with two literal bounds now carry lil-gui's implicit increment;
 the corpus did not exercise that shape in an otherwise supported panel.
 M1, bundle and run totals did not change.
+
+## Remaining gaps and public routes
+
+The counts above are not all missing engine features. Some constructs have
+a public manual route but no safe automatic rewrite for the corpus shape.
+Others require a new capability or an application-supplied implementation.
+Neither kind of gap is counted as resolved.
+
+| Feature | Public route today, or capability needed |
+| --- | --- |
+| `WebGLRenderer`, `WebGPURenderer`, renderer sizing, frame loops, and render calls | Use `createAuraApp`, a sized mount host, and `app.onFrame` or `app.step`. A drop-in rewrite would need an imperative renderer API that accepts mutable scenes/cameras and preserves render-loop ownership. |
+| `Mesh`, `Scene`, cameras, controls, and live materials | Use scene builders, primitive/model nodes, camera specs and runtime handles. Whole-scene automation must pair construction with downstream transforms, resize, material changes and control events; substituting only the constructors does not preserve behavior. |
+| stats.js FPS/MS panels, click-to-cycle, and explicit `begin/end` spans (38 imports) | `createAuraDiagnosticsOverlay` and `createAuraPerformancePanelSnapshot` consume Aura diagnostics. The corpus uses them on Three renderers, not Aura apps. A standalone equivalent would need caller-driven timing and span boundaries, independent of renderer ownership. |
+| lil-gui controllers still present (30 imports) | `createAuraTuneOverlay` supports numeric sliders and string choices. Remaining panels include folders, colors, actions, custom hosts, dynamic controllers and lifecycle operations; equivalent automation needs those controls or a manual UI rewrite. |
+| Inspector (16 imports) | Aura diagnostics and tuning overlays cover individual roles. A direct replacement needs a renderer-attached inspector with renderer lifecycle, GPU timing and parameter-panel integration. |
+| `three/tsl`, `RenderPipeline`, and display nodes | Use `tsl` with `material.node` for supported material graphs, or author a post pass with `app.addPostPass`. The remaining graphs need scene-pass and MRT attachment values, screen sampling and reflection, material references, compute/storage graphs, and composable temporal history, depth-aware filters and lighting passes. Rewriting an import cannot supply those semantics. |
+| `GPUComputationRenderer`, compute nodes, `ReadbackBuffer` | Use WGSL with `compute.pipeline`, `compute.buffer`, dispatch and async buffer `read()`. Direct ports of the original graph/programs need GLSL texture ping-pong or TSL compute lowering and compatible storage bindings; a raw buffer read alone is not enough. |
+| `DRACOLoader`, meshopt decoder, `KTX2Loader` | Public assets APIs expose Draco and meshopt decoders and KTX2 transcoding. Manual migration must move decoder setup and ownership into asset admission/loading; these are not equivalent loader instances or callback contracts. The browser source graph's Node built-ins are tracked separately. |
+| UltraHDR and HDR cube textures | UltraHDR needs a gain-map decoder (the native format loader accepts an application-supplied codec). `texture.loadCube` is the six-face route; a direct HDR cube loader port must establish face formats, linear decode and the original callback/ownership behavior. |
+| FontLoader + TextGeometry; RoundedBoxGeometry | Use `parseTypeface` and `createAuraTextGeometry`, or `primitives.roundedBox`. The remaining consumers need geometry/material integration, not a renamed import. Text needs matching material groups and bounding-box consumers; rounded boxes can differ in vertex order, seams and UVs. |
+| `InstancedBufferAttribute` | Built-in transforms/colors use `setInstances` or `setInstanceMatrices`. General examples need arbitrary named per-instance attributes with divisor, typed buffer update and shader-binding semantics. Per-vertex `geometry.dynamic` attributes are not equivalent. |
+| `AudioAnalyser` | `@aura3d/engine/audio` has an analyser route through a native `AudioNode` and `getFrequencyData()`. Three audio graph creation, source output selection and the stable spectrum buffer consumed by the visualizer must move together. |
+| VR/AR/XR buttons and controller/hand model factories | Use `xr.button` on `app.xr`, then `xr.inputRig` for models. Remaining sites depend on Three renderer sessions and mutable controller/hand objects. Port session options, event routing and ownership before replacing the factories. |
+| Plane and hemisphere helpers | `helpers.plane` builds from normal and constant; `helpers.hemisphereLight` builds a snapshot and `helpers.lightOf` follows an Aura app light. Moving planes and mutable helper visibility need an explicit runtime update route. The existing table's blanket “no public surface” notes are stale, not evidence of missing glyph builders. |
+| MaskPass / ClearMaskPass, TexturePass, SavePass, CopyPass | A direct public route needs composer-level stencil state and mask lifetime, named texture inputs, and explicit render-target copies and history ownership. |
+| DotScreenPass, HalftonePass, GlitchPass | Author equivalent shader passes with `app.addPostPass`, or add built-in effects with matching parameters and, for GlitchPass, the original time/randomness behavior. The custom pass hook is not the effect itself. |
+| FBX, MMD, PLY, STL, USDZ, 3MF, VOX, Collada, 3DS, AMF, IFC and mapped exporters | For the table's excluded runtime routes, use offline conversion to supported assets. Drop-in loading would need equivalent browser decoders and scene/material/animation conversion per format. Drop-in GLTF, OBJ, PLY, STL, USDZ, Draco or Collada exporters need format-specific serialization; offline tools do not make these exact mappings. |
+
+The [per-port receipts](./r187-evaluation-results.jsonl) enumerate the
+other unmatched call sites and imports. This inventory covers the major
+corpus blockers and the existing table's exclusions; it does not claim
+an exhaustive audit of every low-frequency add-on.
