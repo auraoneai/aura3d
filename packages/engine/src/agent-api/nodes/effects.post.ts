@@ -98,6 +98,13 @@ export interface AuraAntiAliasOptions extends Omit<AuraEffectNode, "kind" | "eff
 export interface AuraNativePostBaseOptions { readonly name?: string }
 export interface AuraPixelationOptions extends AuraNativePostBaseOptions { readonly size?: number }
 export interface AuraScreenPatternOptions extends AuraPixelationOptions { readonly angle?: number; readonly strength?: number }
+export interface AuraDotScreenOptions extends AuraScreenPatternOptions {
+  /** Pattern origin in normalized viewport coordinates, measured from the upper left. */
+  readonly center?: readonly [number, number];
+  /** Spatial frequency multiplier: the period is size / scale pixels. */
+  readonly scale?: number;
+  readonly monochrome?: boolean;
+}
 export interface AuraGlitchOptions extends AuraNativePostBaseOptions { readonly intensity?: number; readonly seed?: number }
 export interface AuraTransitionOptions extends AuraNativePostBaseOptions { readonly texture: AuraTextureRef; readonly progress?: number }
 export interface AuraLensDirtOptions extends AuraNativePostBaseOptions { readonly texture: AuraTextureRef; readonly intensity?: number }
@@ -141,10 +148,13 @@ export const postEffectBuilders = {
     angle: nativePostNumber(options.angle, Math.PI / 4, "angle", -1e6, 1e6),
     strength: nativePostNumber(options.strength, 1, "strength", 0, 1)
   }),
-  dotScreen: (options: AuraScreenPatternOptions = {}) => nativePostNode("dot-screen", options, {
+  dotScreen: (options: AuraDotScreenOptions = {}) => nativePostNode("dot-screen", options, {
     size: nativePostNumber(options.size, 8, "size", 1, 4096),
     angle: nativePostNumber(options.angle, Math.PI / 4, "angle", -1e6, 1e6),
-    strength: nativePostNumber(options.strength, 1, "strength", 0, 1)
+    strength: nativePostNumber(options.strength, 1, "strength", 0, 1),
+    ...(options.center === undefined ? {} : { center: [...options.center] }),
+    ...(options.scale === undefined ? {} : { scale: nativePostNumber(options.scale, 1, "scale", 1 / 4096, 4096) }),
+    ...(options.monochrome === undefined ? {} : { monochrome: options.monochrome })
   }),
   glitch: (options: AuraGlitchOptions = {}) => nativePostNode("glitch", options, {
     intensity: nativePostNumber(options.intensity, 0.15, "intensity", 0, 1),

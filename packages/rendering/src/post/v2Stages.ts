@@ -2441,6 +2441,10 @@ export function runV2LdrTail(
           g.uniform1f(g.getUniformLocation(nativeProg, "u_size"), "size" in effect ? effect.size : 1);
           g.uniform1f(g.getUniformLocation(nativeProg, "u_angle"), "angle" in effect ? effect.angle : 0);
           g.uniform1f(g.getUniformLocation(nativeProg, "u_strength"), "strength" in effect ? effect.strength : 0);
+          const pattern = effect.kind === "dot-screen" ? effect : undefined;
+          g.uniform2f(g.getUniformLocation(nativeProg, "u_patternCenter"), pattern?.center?.[0] ?? 0.5, pattern?.center?.[1] ?? 0.5);
+          g.uniform1f(g.getUniformLocation(nativeProg, "u_patternScale"), pattern?.scale ?? 1);
+          g.uniform1i(g.getUniformLocation(nativeProg, "u_patternMonochrome"), pattern?.monochrome ? 1 : 0);
           g.uniform1f(g.getUniformLocation(nativeProg, "u_intensity"), "intensity" in effect ? effect.intensity : 0);
           g.uniform1f(g.getUniformLocation(nativeProg, "u_seed"), "seed" in effect ? effect.seed : 0);
           g.uniform1f(g.getUniformLocation(nativeProg, "u_frame"), frameContext?.frameId ?? state.frameIndex);

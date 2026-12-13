@@ -3,7 +3,9 @@ import type { Texture } from "../Texture";
 /** Ordered display-space effects. Texture inputs are borrowed, never disposed by the post chain. */
 export type NativePostEffect =
   | { readonly kind: "pixelation"; readonly size: number }
-  | { readonly kind: "halftone" | "dot-screen"; readonly size: number; readonly angle: number; readonly strength: number }
+  | { readonly kind: "halftone"; readonly size: number; readonly angle: number; readonly strength: number }
+  | { readonly kind: "dot-screen"; readonly size: number; readonly angle: number; readonly strength: number;
+      readonly center?: readonly [number, number]; readonly scale?: number; readonly monochrome?: boolean }
   | { readonly kind: "glitch"; readonly intensity: number; readonly seed: number }
   | { readonly kind: "transition"; readonly texture: Texture; readonly progress: number }
   | { readonly kind: "lens-dirt"; readonly texture: Texture; readonly intensity: number }
@@ -18,7 +20,15 @@ export function validateNativePostEffect(effect: NativePostEffect): void {
   };
   switch (effect.kind) {
     case "pixelation": finite(effect.size, "size", 1, 4096); break;
-    case "halftone": case "dot-screen":
+    case "dot-screen":
+      if (effect.center !== undefined) {
+        if (!Array.isArray(effect.center) || effect.center.length !== 2) throw new Error("POSTPROCESS_FIELD_INVALID:dot-screen:center");
+        finite(effect.center[0], "center", 0, 1); finite(effect.center[1], "center", 0, 1);
+      }
+      if (effect.scale !== undefined) finite(effect.scale, "scale", 1 / 4096, 4096);
+      if (effect.monochrome !== undefined && typeof effect.monochrome !== "boolean") throw new Error("POSTPROCESS_FIELD_INVALID:dot-screen:monochrome");
+      // Fall through to the shared screen-pattern controls.
+    case "halftone":
       finite(effect.size, "size", 1, 4096); finite(effect.angle, "angle", -1e6, 1e6); finite(effect.strength, "strength", 0, 1); break;
     case "glitch": finite(effect.intensity, "intensity", 0, 1); finite(effect.seed, "seed", -1e6, 1e6); break;
     case "transition": finite(effect.progress, "progress", 0, 1); break;
@@ -47,6 +57,9 @@ uniform int u_kind;
 uniform float u_size;
 uniform float u_angle;
 uniform float u_strength;
+uniform vec2 u_patternCenter;
+uniform float u_patternScale;
+uniform int u_patternMonochrome;
 uniform float u_intensity;
 uniform float u_seed;
 uniform float u_frame;
@@ -73,14 +86,21 @@ void main() {
     result = texture(u_color, bounded(p / u_resolution));
   } else if (u_kind == 2 || u_kind == 3) {
     float c = cos(u_angle), s = sin(u_angle);
-    vec2 p = (v_uv - 0.5) * u_resolution;
-    vec2 rotated = vec2(c * p.x - s * p.y, s * p.x + c * p.y) / u_size;
+    vec2 p = (v_uv - vec2(u_patternCenter.x, 1.0 - u_patternCenter.y)) * u_resolution;
+    if (u_patternMonochrome != 0) p.y = -p.y;
+    vec2 rotated = (vec2(c * p.x - s * p.y, s * p.x + c * p.y) / u_size) * u_patternScale;
     vec2 cell = fract(rotated) - 0.5;
     float luma = dot(original.rgb, vec3(0.2126, 0.7152, 0.0722));
     float radius = 0.5 * sqrt(clamp(1.0 - luma, 0.0, 1.0));
     float ink = 1.0 - smoothstep(radius - 0.04, radius + 0.04, length(cell));
     vec3 dots = u_kind == 2 ? vec3(1.0 - ink) : original.rgb * (1.0 - ink);
-    result.rgb = mix(original.rgb, dots, u_strength);
+    if (u_patternMonochrome != 0) {
+      vec2 phase = rotated * 6.28318530718;
+      float crossed = clamp(luma * 10.0 - 5.0 + 4.0 * sin(phase.x) * sin(phase.y), 0.0, 1.0);
+      result.rgb = vec3(mix(luma, crossed, u_strength));
+    } else {
+      result.rgb = mix(original.rgb, dots, u_strength);
+    }
   } else if (u_kind == 4) {
     float row = floor(v_uv.y * 32.0);
     float n = random1(row + floor(u_frame * 0.25) * 37.0);

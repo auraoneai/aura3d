@@ -15,6 +15,16 @@ import { QUALITY_TIERS } from "@aura3d/rendering/contracts";
 const tier = QUALITY_TIERS.high;
 const camera = { near: 0.1, far: 100, mode: "perspective" };
 
+it("R187-704 lowers dot-screen controls without changing existing defaults", () => {
+  const authored = effects.dotScreen({ center: [0.25, 0.6], scale: 2, angle: 0.4, monochrome: true });
+  const snapshot = scene().add(authored).add(effects.dotScreen()).toJSON();
+  expect(createRootPostPipeline(snapshot, camera, undefined, tier).options.nativeEffects).toEqual([
+    { kind: "dot-screen", size: 8, angle: 0.4, strength: 1, center: [0.25, 0.6], scale: 2, monochrome: true },
+    { kind: "dot-screen", size: 8, angle: Math.PI / 4, strength: 1 }
+  ]);
+  expect(() => effects.dotScreen({ scale: 0 })).toThrow(/scale/);
+});
+
 describe("R187-709 afterimage controls", () => {
   it("lowers the authored cutoff without changing the default decay or history behavior", () => {
     const authored = effects.afterimage({ decay: 0.9, historyCutoff: 32 / 255 });

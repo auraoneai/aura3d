@@ -1089,7 +1089,7 @@ describe("native WebGPU display effects", () => {
     const otherToken = postDiagnostics.begin({}, "main", 1);
     const render = async (frameId: number, toneMapping: false | { operator: "linear" }) => {
       const diagnosticToken = postDiagnostics.begin(scopeId, "main", frameId);
-      const options = { v2: true, toneMapping, pipeline: { alphaMode: "opaque", nativeEffects: [{ kind: "pixelation", size: 2 }, { kind: "afterimage", decay: .8 }] },
+      const options = { v2: true, toneMapping, pipeline: { alphaMode: "opaque", nativeEffects: [{ kind: "pixelation", size: 2 }, { kind: "afterimage", decay: .8, historyCutoff: .125 }] },
         postFrameContext: { source: {}, items: [], scopeId, viewId: "main", frameId, diagnosticToken,
           sceneDepth: { texture: null, available: false, linearize: { near: .1, far: 10, orthographic: false } } } } as const;
       if (asynchronous) await runner.executePostprocessAsync(options, [source], output);
@@ -1106,11 +1106,28 @@ describe("native WebGPU display effects", () => {
     const secondToken = await render(2, { operator: "linear" });
     expect(postStagesRan(secondToken)).toEqual(expect.arrayContaining(["native:pixelation", "native:afterimage"]));
     expect([firstHistory, historyFlag()]).toEqual([0, 1]);
+    expect(params(groups.filter(group => group.label === "webgpu-native-effect-1-afterimage-bind").at(-1)!).getFloat32(60, true)).toBe(.125);
     const present = groups.filter(group => group.label === "webgpu-post-present-bind").at(-1)!;
     const uniform = present.entries.find(entry => entry.binding === 0)!.resource.buffer;
     const bytes = uniformBytes.get(uniform)!;
     expect([...new Float32Array(bytes.buffer, bytes.byteOffset, 4)].slice(2)).toEqual([0, 1]);
     device.dispose(); finish();
+  });
+
+  it("packs R187-704 dot-screen center, scale and monochrome for WebGPU", async () => {
+    const { device, source, output, groups, params, finish } = await fixture();
+    try {
+      device.presentLdrPostprocess(source, {
+        outputTarget: output,
+        passes: [],
+        nativeEffects: [{ kind: "dot-screen", size: 8, angle: 0.4, strength: 1, center: [0.25, 0.75], scale: 2, monochrome: true }]
+      });
+      const uniforms = params(groups.find(group => group.label === "webgpu-native-effect-0-dot-screen-bind")!);
+      expect([64, 68, 72].map(offset => uniforms.getFloat32(offset, true))).toEqual([0.25, 0.75, 2]);
+      expect(uniforms.getUint32(76, true)).toBe(1);
+    } finally {
+      device.dispose(); finish();
+    }
   });
 
   it("records a missing custom WGSL program only in the originating view", async () => {
@@ -1196,7 +1213,7 @@ describe("native WebGPU display effects", () => {
     const effectGroups = groups.filter((group) => group.label?.startsWith("webgpu-native-effect-"));
     expect(effectGroups).toHaveLength(3);
     const p0 = params(effectGroups[0]!); const p1 = params(effectGroups[1]!); const p2 = params(effectGroups[2]!);
-    expect([p0.byteLength, p0.getUint32(8, true), p0.getFloat32(12, true), p0.getUint32(48, true), p0.getUint32(52, true)]).toEqual([64, 1, 3, 1, 1]);
+    expect([p0.byteLength, p0.getUint32(8, true), p0.getFloat32(12, true), p0.getUint32(48, true), p0.getUint32(52, true)]).toEqual([80, 1, 3, 1, 1]);
     expect(p0.getFloat32(56, true)).toBeCloseTo(0.4);
     expect(p1.getUint32(8, true)).toBe(5); expect(p1.getFloat32(36, true)).toBe(0.25);
     expect(p2.getUint32(8, true)).toBe(4); expect(p2.getFloat32(32, true)).toBe(12); expect(p2.getUint32(48, true)).toBe(0);

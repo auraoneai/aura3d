@@ -1109,6 +1109,8 @@ export interface AuraEffectNode extends AuraTransformSpec {
   readonly opacity?: number;
   readonly decay?: number;
   readonly historyCutoff?: number;
+  readonly center?: readonly [number, number];
+  readonly monochrome?: boolean;
   readonly density?: number;
   readonly color?: AuraColor;
   readonly speed?: number;

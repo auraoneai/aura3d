@@ -5,6 +5,7 @@ struct Params {
   angle: f32, strength: f32, intensity: f32, seed: f32,
   frame: f32, progress: f32, decay: f32, hasHistory: u32,
   hasMask: u32, invertMask: u32, maskOpacity: f32, historyCutoff: f32,
+  patternCenter: vec2<f32>, patternScale: f32, patternMonochrome: u32,
 };
 @group(0) @binding(0) var colorTex: texture_2d<f32>;
 @group(0) @binding(1) var auxTex: texture_2d<f32>;
@@ -24,15 +25,21 @@ fn random1(x: f32) -> f32 { return fract(sin(x * 12.9898 + params.seed * 78.233)
     result = textureSample(colorTex, linearSampler, bounded(p / params.resolution));
   } else if (params.kind == 2u || params.kind == 3u) {
     let c = cos(params.angle); let s = sin(params.angle);
-    let p = (uv - 0.5) * params.resolution;
-    let rotated = vec2<f32>(c * p.x - s * p.y, s * p.x + c * p.y) / params.size;
+    let p = (uv - params.patternCenter) * params.resolution;
+    let rotated = (vec2<f32>(c * p.x - s * p.y, s * p.x + c * p.y) / params.size) * params.patternScale;
     let cell = fract(rotated) - 0.5;
     let luma = dot(original.rgb, vec3<f32>(0.2126, 0.7152, 0.0722));
     let radius = 0.5 * sqrt(clamp(1.0 - luma, 0.0, 1.0));
     let ink = 1.0 - smoothstep(radius - 0.04, radius + 0.04, length(cell));
     var dots = original.rgb * (1.0 - ink);
     if (params.kind == 2u) { dots = vec3<f32>(1.0 - ink); }
-    result = vec4<f32>(mix(original.rgb, dots, params.strength), original.a);
+    if (params.patternMonochrome != 0u) {
+      let phase = rotated * 6.28318530718;
+      let crossed = clamp(luma * 10.0 - 5.0 + 4.0 * sin(phase.x) * sin(phase.y), 0.0, 1.0);
+      result = vec4<f32>(vec3<f32>(mix(luma, crossed, params.strength)), original.a);
+    } else {
+      result = vec4<f32>(mix(original.rgb, dots, params.strength), original.a);
+    }
   } else if (params.kind == 4u) {
     let row = floor(uv.y * 32.0);
     let n = random1(row + floor(params.frame * 0.25) * 37.0);

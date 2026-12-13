@@ -1009,7 +1009,7 @@ export const POST_EFFECT_FIELDS: Readonly<Record<string, readonly string[]>> = {
   "screen-space-reflections": ["maxDistance", "intensity", "roughness", "thickness"],
   pixelation: ["size"],
   halftone: ["size", "angle", "strength"],
-  "dot-screen": ["size", "angle", "strength"],
+  "dot-screen": ["size", "angle", "strength", "center", "scale", "monochrome"],
   glitch: ["intensity", "seed"],
   transition: ["texture", "progress"],
   "lens-dirt": ["texture", "intensity"],
@@ -1126,8 +1126,23 @@ function lowerNativePostEffects(nodes: readonly AuraEffectNode[]): NativePostEff
   for (const node of nodes) {
     switch (node.effect) {
       case "pixelation": effects.push({ kind: node.effect, size: bounded(node, "size", 6, 1, 4096) }); break;
-      case "halftone":
-      case "dot-screen": effects.push({ kind: node.effect, size: bounded(node, "size", 8, 1, 4096), angle: bounded(node, "angle", Math.PI / 4, -1e6, 1e6), strength: bounded(node, "strength", 1, 0, 1) }); break;
+      case "halftone": effects.push({ kind: node.effect, size: bounded(node, "size", 8, 1, 4096), angle: bounded(node, "angle", Math.PI / 4, -1e6, 1e6), strength: bounded(node, "strength", 1, 0, 1) }); break;
+      case "dot-screen": {
+        const { center, monochrome } = node;
+        if (center !== undefined && (!Array.isArray(center) || center.length !== 2
+          || !Number.isFinite(center[0]) || !Number.isFinite(center[1]) || center.some(value => value < 0 || value > 1))) {
+          throw new AuraRuntimeError("POST_FIELD_UNSUPPORTED", "effects.dotScreen center requires two normalized coordinates");
+        }
+        if (monochrome !== undefined && typeof monochrome !== "boolean") {
+          throw new AuraRuntimeError("POST_FIELD_UNSUPPORTED", "effects.dotScreen monochrome must be boolean");
+        }
+        effects.push({ kind: node.effect, size: bounded(node, "size", 8, 1, 4096), angle: bounded(node, "angle", Math.PI / 4, -1e6, 1e6), strength: bounded(node, "strength", 1, 0, 1),
+          ...(center === undefined ? {} : { center: [center[0], center[1]] }),
+          ...(node.scale === undefined ? {} : { scale: bounded(node, "scale", 1, 1 / 4096, 4096) }),
+          ...(monochrome === undefined ? {} : { monochrome })
+        });
+        break;
+      }
       case "glitch": effects.push({ kind: node.effect, intensity: bounded(node, "intensity", 0.15, 0, 1), seed: bounded(node, "seed", 0, -1e6, 1e6) }); break;
       case "transition": effects.push({ kind: node.effect, texture: texture(node), progress: bounded(node, "progress", 0, 0, 1) }); break;
       case "lens-dirt": effects.push({ kind: node.effect, texture: texture(node), intensity: bounded(node, "intensity", 1, 0, 1) }); break;

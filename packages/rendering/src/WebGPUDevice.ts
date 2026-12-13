@@ -12821,7 +12821,7 @@ function snapshotNativePostEffects(effects: readonly NativePostEffect[]): readon
       throw new RenderDeviceError("Native effect entries must be data objects", "WEBGPU_NATIVE_EFFECTS_INVALID");
     }
     const copy: Record<string, unknown> = Object.create(null) as Record<string, unknown>;
-    for (const field of ["kind", "size", "angle", "strength", "intensity", "seed", "texture", "progress", "invert", "opacity", "decay"]) {
+    for (const field of ["kind", "size", "angle", "strength", "center", "scale", "monochrome", "intensity", "seed", "texture", "progress", "invert", "opacity", "decay", "historyCutoff"]) {
       const descriptor = Object.getOwnPropertyDescriptor(element.value, field);
       if (!descriptor) continue;
       if (!("value" in descriptor)) throw new RenderDeviceError("Native effect accessors are unsupported", "WEBGPU_NATIVE_EFFECTS_INVALID");
@@ -12829,6 +12829,7 @@ function snapshotNativePostEffects(effects: readonly NativePostEffect[]): readon
     }
     const effect = copy as NativePostEffect;
     validateNativePostEffect(effect);
+    if (effect.kind === "dot-screen" && effect.center) copy.center = Object.freeze([effect.center[0], effect.center[1]]);
     result.push(Object.freeze(effect));
   }
   return Object.freeze(result);
@@ -12848,7 +12849,7 @@ function nativeEffectUniforms(
   width: number, height: number, frame: number, hasHistory: boolean,
   mask: Extract<NativePostEffect, { kind: "mask" }> | undefined
 ): Uint8Array {
-  const data = new DataView(new ArrayBuffer(64));
+  const data = new DataView(new ArrayBuffer(80));
   const kind = effect.kind === "pixelation" ? 1 : effect.kind === "halftone" ? 2 : effect.kind === "dot-screen" ? 3
     : effect.kind === "glitch" ? 4 : effect.kind === "transition" ? 5 : effect.kind === "lens-dirt" ? 6 : 7;
   data.setFloat32(0, width, true); data.setFloat32(4, height, true);
@@ -12866,6 +12867,11 @@ function nativeEffectUniforms(
   data.setUint32(52, mask?.invert ? 1 : 0, true);
   data.setFloat32(56, mask?.opacity ?? 0, true);
   data.setFloat32(60, effect.kind === "afterimage" ? effect.historyCutoff ?? 0 : 0, true);
+  const pattern = effect.kind === "dot-screen" ? effect : undefined;
+  data.setFloat32(64, pattern?.center?.[0] ?? 0.5, true);
+  data.setFloat32(68, pattern?.center?.[1] ?? 0.5, true);
+  data.setFloat32(72, pattern?.scale ?? 1, true);
+  data.setUint32(76, pattern?.monochrome ? 1 : 0, true);
   return new Uint8Array(data.buffer);
 }
 

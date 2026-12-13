@@ -93,12 +93,27 @@ test("native effects alter pixels, honor masks and alpha, and isolate afterimage
       });
       const cutoffIsolated = render(opaqueBlack, cutoff, "cutoff-other", 11, false, false)[0];
       const cutoffReset = render(opaqueBlack, cutoff, "cutoff", 12, true, false)[0];
+      const green = new Uint8Array(image.length);
+      for (let i = 0; i < green.length; i += 4) green.set([0, 255, 0, 120], i);
+      const center = [0.28, 0.65], angle = Math.PI / 6, size = 14, scale = 1.75;
+      const dots = render(green, [{ kind: "dot-screen", size, scale, center, angle, strength: 1, monochrome: true }], "dots", 1, false, false);
+      let maxDotError = 0, channelMismatch = 0, dotAlphaMismatch = 0;
+      for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
+        const dx = x + 0.5 - center[0]! * width, dy = height - y - 0.5 - center[1]! * height;
+        const u = (Math.cos(angle) * dx - Math.sin(angle) * dy) * 2 * Math.PI * scale / size;
+        const v = (Math.sin(angle) * dx + Math.cos(angle) * dy) * 2 * Math.PI * scale / size;
+        const expected = 255 * Math.max(0, Math.min(1, 0.7152 * 10 - 5 + 4 * Math.sin(u) * Math.sin(v)));
+        const i = (y * width + x) * 4;
+        maxDotError = Math.max(maxDotError, Math.abs(dots[i]! - expected));
+        if (dots[i] !== dots[i + 1] || dots[i] !== dots[i + 2]) channelMismatch++;
+        if (dots[i + 3] !== 120) dotAlphaMismatch++;
+      }
       let invalid = "";
       try { render(image, [{ kind: "transition", texture: null, progress: 0.5 }]); }
       catch (error) { invalid = error instanceof Error ? error.message : String(error); }
       disposeNativePostEffects(host);
       mask.dispose(); aux.dispose(); source.dispose(); output.dispose(); device.dispose();
-      return { deltas, maskedLeft, maskedRight, trailDelta: changed(trail, unchangedBlack), isolatedDelta: changed(isolated, unchangedBlack), cutDelta: changed(cut, unchangedBlack), alpha, invalid, frames, cutoffIsolated, cutoffReset };
+      return { deltas, maskedLeft, maskedRight, trailDelta: changed(trail, unchangedBlack), isolatedDelta: changed(isolated, unchangedBlack), cutDelta: changed(cut, unchangedBlack), alpha, invalid, frames, cutoffIsolated, cutoffReset, maxDotError, channelMismatch, dotAlphaMismatch };
     });
     for (const [name, pixels] of result.deltas) expect(pixels, name).toBeGreaterThan(10);
     expect(result.maskedLeft).toBeGreaterThan(20);
@@ -116,6 +131,9 @@ test("native effects alter pixels, honor masks and alpha, and isolate afterimage
     });
     expect(result.cutoffIsolated).toBe(0);
     expect(result.cutoffReset).toBe(0);
+    expect(result.maxDotError).toBeLessThanOrEqual(2);
+    expect(result.channelMismatch).toBe(0);
+    expect(result.dotAlphaMismatch).toBe(0);
   } finally {
     await server.close();
   }
