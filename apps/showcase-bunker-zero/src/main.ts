@@ -113,6 +113,7 @@ import {
   bunkerWardenVentMaterial
 } from "./art/shaders";
 import { createWorkerRendererWorker } from "@aura3d/engine/worker";
+import { createStartupFailure } from "./startup";
 
 installBlackFrameGuard();
 
@@ -1132,12 +1133,23 @@ const targetPixelRatio =
     ? Math.min(window.devicePixelRatio || 1, (typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches) ? 1.35 : 2)
     : 1;
 const labOptions = labAppOptions(readLabFlags(), { backend: "auto", createWorker: createWorkerRendererWorker });
+const startup = createStartupFailure((message) => {
+  appReady = false;
+  document.body.dataset.aura3dReady = "error";
+  window.__AURA3D_ROUTE_READY__ = { ready: false, status: "error", message };
+  const el = document.getElementById("render-error") ?? document.createElement("div");
+  el.id = "render-error"; el.className = "render-error";
+  el.textContent = `Bunker Zero failed to start: ${message}`;
+  document.body.append(el);
+  console.error(`BZ_STARTUP ${JSON.stringify({ status: "error", message })}`);
+});
 const mg = createGame({
   id: "showcase-bunker-zero",
   target: "#app",
   autoStart: true,
   pixelRatio: targetPixelRatio,
   scene: buildScene,
+  onAssetError: startup.onAssetError,
   input: { actions: { fire: [...DEFAULT_BINDINGS.fire] }, pointer: true },
   sound: { cues: { ...CUES } },
   juice: {
@@ -3021,6 +3033,7 @@ updateHint();
 elHud.classList.remove("hidden");
 void loading.track(mg.ready(), 1, "Starting renderer");
 void mg.ready().then(async () => {
+  if (startup.failed) return;
   // Idol wow pass (artifacts/idol/FIRST-SECONDS.md, lessons R2): every floor's Idol weapons, enemies, doors and pickups
   // are mounted with the scene (all floors still visible here, before hideAllRuntime). Settle their programs, the HDRI
   // and every texture upgrade before the sim starts (appReady) and the loading screen hides, so no program compiles in
@@ -3043,6 +3056,7 @@ void mg.ready().then(async () => {
       } finally { app.atmosphere.setWetness(BZ_WETNESS[activeSlot()] ?? 0); }
     }
   }
+  if (startup.failed) return;
   appReady = true;
   bootWarming = WARM;
   nodeCache.clear();
@@ -3062,16 +3076,15 @@ void mg.ready().then(async () => {
     syncScenePose(NO_INPUT);
     placeAtReference();
   }
-  loading.done();
-  lastWall = performance.now();
-  publishQaCrops();
-  document.body.dataset.aura3dReady = "true";
-  installQa();
-  window.__AURA3D_ROUTE_READY__ = { ready: true };
-  if (isDocumentHidden()) app.pause?.();
+  startup.ready(() => {
+    loading.done();
+    lastWall = performance.now();
+    publishQaCrops();
+    installQa();
+    if (isDocumentHidden()) app.pause?.();
+    document.body.dataset.aura3dReady = "true";
+    window.__AURA3D_ROUTE_READY__ = { ready: true };
+  });
 }).catch((err: unknown) => {
-  const el = document.getElementById("render-error") ?? document.createElement("div");
-  el.id = "render-error"; el.className = "render-error";
-  el.textContent = `Bunker Zero failed to start: ${err instanceof Error ? err.message : String(err)}`;
-  document.body.append(el);
+  startup.fail(err instanceof Error ? err.message : String(err));
 });

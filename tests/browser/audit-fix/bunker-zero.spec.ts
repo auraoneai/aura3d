@@ -115,7 +115,11 @@ async function serveAppAssets(page: Page): Promise<void> {
 async function open(page: Page, server: ExampleDevServer, name: string, url: string, viewport: { width: number; height: number }, scale = 1): Promise<number> {
   await serveAppAssets(page);
   page.on("pageerror", (e) => log(`GL_ERR ${name} pageerror ${e.message.slice(0, 300)}`));
-  page.on("console", (m) => { if (m.type() === "error" || m.type() === "warning") log(`GL_CONSOLE ${name} ${m.type()} ${m.text().slice(0, 240)}`); });
+  page.on("crash", () => log(`BZ_STARTUP ${name} {"status":"crashed"}`));
+  page.on("console", (m) => {
+    if (m.text().startsWith("BZ_STARTUP ")) log(`BZ_STARTUP ${name} ${m.text().slice("BZ_STARTUP ".length)}`);
+    else if (m.type() === "error" || m.type() === "warning") log(`GL_CONSOLE ${name} ${m.type()} ${m.text().slice(0, 240)}`);
+  });
   page.on("response", (response) => {
     if (response.status() >= 400) log(`GL_HTTP ${name} ${response.status()} ${response.url()}`);
   });
@@ -140,13 +144,14 @@ async function open(page: Page, server: ExampleDevServer, name: string, url: str
         errors: diagnostics?.errors.slice(0, 5),
         pendingPrograms: diagnostics?.renderer?.pendingProgramDraws?.count,
         hdriStatus: diagnostics?.renderer?.environment?.hdriStatus,
+        iblPixelBacked: diagnostics?.renderer?.environment?.iblPixelBacked,
         assets: loading && {
           loaded: loading.itemsLoaded,
           total: loading.itemsTotal,
           failed: loading.itemsFailed
         }
       };
-    }).catch(() => null);
+    }).catch((evaluationError: unknown) => ({ evaluationError: String(evaluationError) }));
     log(`BZ_STARTUP ${name} ${JSON.stringify(startup)}`);
     throw error;
   }
@@ -197,7 +202,7 @@ test.describe("bunker zero audit-fix", () => {
   test.beforeAll(async () => { server = await startExampleDevServer(); });
   test.afterAll(async () => { await server.close(); });
 
-  for (const backend of ["auto", "webgl2"] as const) test(`bz-desktop-hdri ${backend} @f1 @f1-${backend}`, async ({ page }) => {
+  for (const backend of ["auto", "webgl2", "webgpu"] as const) test(`bz-desktop-hdri ${backend} @f1 @f1-${backend}`, async ({ page }) => {
     const name = `desktop-hdri-${backend}`;
     const hdrResponse = page.waitForResponse((response) =>
       new URL(response.url()).pathname === "/hdri/hangar_interior_1k.hdr" && response.ok(),
@@ -219,7 +224,7 @@ test.describe("bunker zero audit-fix", () => {
       const diagnostics = liveWindow.__AURA3D_LIVE_APPS__?.all()[0]?.diagnostics();
       return { backend: diagnostics?.backend, ...diagnostics?.renderer?.environment };
     });
-    if (backend === "webgl2") expect(diagnostics.backend).toBe(backend);
+    if (backend !== "auto") expect(diagnostics.backend).toBe(backend);
     log(`BZ_HDRI_RESULT ${JSON.stringify(diagnostics)}`);
     await grab(page, name, "probe-ready");
   });
