@@ -962,6 +962,13 @@ export class RapierPhysicsWorld {
   setGravity(gravity: PhysicsVec3): void { this.#assertAlive(); this.#world.gravity = vec(gravity, "gravity"); this.#queriesStale = true; }
   /** Disposed worlds report no bodies, allowing owners to verify teardown. */
   bodies(): readonly RapierBodyHandle[] { return [...this.#bodies.values()]; }
+  /** World-space debug segments (XYZ pairs) and one RGBA color per vertex. */
+  debugSnapshot(): { readonly vertices: Float32Array; readonly colors: Float32Array } {
+    if (this.#disposed) return { vertices: new Float32Array(0), colors: new Float32Array(0) };
+    this.#world.propagateModifiedBodyPositionsToColliders();
+    const { vertices, colors } = this.#world.debugRender();
+    return { vertices: vertices.slice(), colors: colors.slice() };
+  }
   /** Stable typed escape hatch. The adapter owns and frees the returned world. */
   unsafeRapierWorld(): Rapier.World { this.#assertAlive(); return this.#world; }
   dispose(): void {

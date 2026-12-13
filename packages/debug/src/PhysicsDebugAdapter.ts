@@ -1,4 +1,6 @@
 import { PhysicsDebugDraw, type DebugLine, type PhysicsWorld } from "@aura3d/physics/solverless";
+import type { DebugRenderLine } from "./DebugLineCanvasRenderer.js";
+import { DynamicSceneHelper } from "./SceneHelpers.js";
 
 export type PhysicsDebugSnapshot = {
   readonly bodyCount: number;
@@ -25,6 +27,12 @@ export type PhysicsStackEvidence = {
 
 export class PhysicsDebugAdapter {
   private readonly draw = new PhysicsDebugDraw();
+
+  bindRapier(world: {
+    debugSnapshot(): { readonly vertices: Float32Array; readonly colors: Float32Array };
+  }): DynamicSceneHelper<ReturnType<typeof world.debugSnapshot>> {
+    return new DynamicSceneHelper(() => world.debugSnapshot(), rapierLines);
+  }
 
   buildLines(world: Pick<PhysicsWorld, "colliders" | "getBody">): readonly DebugLine[] {
     return this.draw.buildLines(world);
@@ -65,6 +73,23 @@ export class PhysicsDebugAdapter {
       stableHash: stableHash(evidenceWithoutHash)
     };
   }
+}
+
+function rapierLines({ vertices, colors }: { readonly vertices: Float32Array; readonly colors: Float32Array }): readonly DebugRenderLine[] {
+  if (vertices.length % 6 !== 0 || colors.length !== vertices.length / 3 * 4) {
+    throw new RangeError("Rapier debug buffers must contain XYZ vertex pairs and one RGBA color per vertex.");
+  }
+  const count = vertices.length / 6;
+  if (count > 262144) throw new RangeError("Rapier debug helper exceeds the 262144 line limit.");
+  return Array.from({ length: count }, (_, line) => {
+    const v = line * 6;
+    const c = line * 8;
+    return {
+      from: [vertices[v]!, vertices[v + 1]!, vertices[v + 2]!],
+      to: [vertices[v + 3]!, vertices[v + 4]!, vertices[v + 5]!],
+      color: [colors[c]!, colors[c + 1]!, colors[c + 2]!, colors[c + 3]!]
+    };
+  });
 }
 
 function roundNumber(value: number, places = 6): number {
