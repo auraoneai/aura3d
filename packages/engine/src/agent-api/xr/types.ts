@@ -124,6 +124,8 @@ export interface AuraXRRuntime {
   /** The most recent frame's controller, hand and pose sample; null before the first frame and after a reference-space reset until a new frame is sampled. */
   readonly lastSample: WebXRFrameSample | null;
   isSupported(mode?: AuraXRMode): Promise<boolean>;
+  /** Check device support and the drawable layer path without requesting a session. */
+  preflight?(mode: AuraXRMode, init?: AuraXRSessionInit): Promise<{ readonly supported: boolean; readonly message?: string }>;
   enter(mode?: AuraXRMode, init?: AuraXRSessionInit): Promise<AuraXREnterResult>;
   exit(): Promise<void>;
   on<K extends AuraXREventName>(event: K, listener: (payload: AuraXREventMap[K]) => void): () => void;

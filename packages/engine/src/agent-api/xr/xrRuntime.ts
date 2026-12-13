@@ -287,6 +287,18 @@ export function createAuraXRRuntime(options: AuraXRRuntimeOptions): AuraXRRuntim
     if (frameCurrent()) emit("frame", { time: timeMs, viewCount: rendered, sample, provenance: activeProvenance }, frameCurrent);
   };
 
+  const preflightSystems = new Map<AuraXRMode, ReturnType<typeof xrSystem>>();
+  const presentationPath = (init: AuraXRSessionInit) => {
+    const device = options.getDevice();
+    if (!device || typeof device.setExternalFramebuffer !== "function" || typeof device.setViewport !== "function") return { reason: "render-path-unavailable", message: "The render device cannot draw into an XR framebuffer (it needs setExternalFramebuffer and setViewport). No session was started." } as const;
+    const gl = options.getGL();
+    if (!gl) return { reason: "no-webgl-context", message: "No WebGL2 context is available to bind an XR layer to." } as const;
+    const Layer = options.layerConstructor ?? (globalThis as { XRWebGLLayer?: AuraXRLayerConstructor }).XRWebGLLayer;
+    const Binding = options.bindingConstructor ?? (globalThis as { XRWebGLBinding?: AuraXRWebGLBindingConstructor }).XRWebGLBinding;
+    if (!Layer && !(init.layers && Binding && isCompositionGL(gl as Partial<AuraXRCompositionGL>))) return { reason: "no-xr-layer", message: "No supported XR presentation layer is available in this browser." } as const;
+    return { device, gl, Layer, Binding };
+  };
+
   const runtime: AuraXRRuntime = {
     get isPresenting() { return session !== null; },
     get mode() { return activeMode; },
@@ -296,6 +308,15 @@ export function createAuraXRRuntime(options: AuraXRRuntimeOptions): AuraXRRuntim
       if (!system) return false;
       if (!system.isSessionSupported) return true;
       try { return await system.isSessionSupported(mode); } catch { return false; }
+    },
+    async preflight(mode, init = {}) {
+      preflightSystems.delete(mode);
+      const system = xrSystem();
+      if (!system || !await runtime.isSupported(mode) || disposed || system !== xrSystem()) return { supported: false };
+      const path = presentationPath(init);
+      if (path.reason) return { supported: false, message: path.message };
+      preflightSystems.set(mode, system);
+      return { supported: true };
     },
     async enter(mode: AuraXRMode = "immersive-vr", init: AuraXRSessionInit = {}): Promise<AuraXREnterResult> {
       const warnings: string[] = [];
@@ -318,16 +339,13 @@ export function createAuraXRRuntime(options: AuraXRRuntimeOptions): AuraXRRuntim
       let next: WebXRSessionController | null = null;
       let nextPresentation: Presentation | null = null;
       try {
-        const supported = await runtime.isSupported(mode);
+        const supported = preflightSystems.get(mode) === system || await runtime.isSupported(mode);
+        preflightSystems.delete(mode);
         if (!current()) return cancelled();
         if (!supported) return fail("unsupported", `${mode} is not supported on this device.`);
-        const device = options.getDevice();
-        if (!device || typeof device.setExternalFramebuffer !== "function" || typeof device.setViewport !== "function") return fail("render-path-unavailable", "The render device cannot draw into an XR framebuffer (it needs setExternalFramebuffer and setViewport). No session was started.");
-        const gl = options.getGL();
-        if (!gl) return fail("no-webgl-context", "No WebGL2 context is available to bind an XR layer to.");
-        const Layer = options.layerConstructor ?? (globalThis as { XRWebGLLayer?: AuraXRLayerConstructor }).XRWebGLLayer;
-        const Binding = options.bindingConstructor ?? (globalThis as { XRWebGLBinding?: AuraXRWebGLBindingConstructor }).XRWebGLBinding;
-        if (!Layer && !(init.layers && Binding && isCompositionGL(gl as Partial<AuraXRCompositionGL>))) return fail("no-xr-layer", "No supported XR presentation layer is available in this browser.");
+        const path = presentationPath(init);
+        if (path.reason) return fail(path.reason, path.message);
+        const { device, gl, Layer, Binding } = path;
         const optional = [...(init.optionalFeatures ?? [])];
         const includeFeature = (feature: string): void => { if (!init.requiredFeatures?.includes(feature) && !optional.includes(feature)) optional.push(feature); };
         if (init.hitTest) includeFeature("hit-test");
@@ -336,7 +354,7 @@ export function createAuraXRRuntime(options: AuraXRRuntimeOptions): AuraXRRuntim
         if (init.depthSensing) includeFeature("depth-sensing");
         next = new WebXRSessionController({ xr: system, mode, requiredFeatures: init.requiredFeatures, optionalFeatures: optional, referenceSpace: init.referenceSpace, depthSensing: init.depthSensing, leaseOwner: options.key });
         pending = next;
-        const started = await next.start();
+        const started = await next.start({ supportChecked: true });
         if (!current()) return cancelled();
         if (started.busy) return { supported: true, started: false, mode, reason: "already-presenting", warnings, provenance };
         if (!started.started || !next.xrSession) return fail("unsupported", `${mode} could not be started.`);

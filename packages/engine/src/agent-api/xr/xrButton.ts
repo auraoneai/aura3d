@@ -31,7 +31,9 @@ export interface AuraXRButtonOptions {
    * may omit it), so a plain `AuraApp` is accepted here and a missing runtime throws a clear error.
    */
   readonly app: { readonly xr?: AuraXRRuntime | undefined };
-  readonly mode?: AuraXRMode;
+  readonly mode?: AuraXRMode | "auto";
+  /** Preference order for automatic mode (default AR, then VR). */
+  readonly preferredModes?: readonly AuraXRMode[];
   readonly sessionInit?: AuraXRSessionInit;
   /** Where to append the button. Omit to create it detached and append it yourself. */
   readonly parent?: { appendChild(node: never): unknown };
@@ -55,15 +57,10 @@ const modeName = (mode: AuraXRMode): string => (mode === "immersive-ar" ? "AR" :
  * `app.xr.enter()` synchronously inside the user gesture, as WebXR requires.
  */
 export function createXRButton(options: AuraXRButtonOptions): AuraXRButtonHandle {
-  const mode = options.mode ?? "immersive-vr";
-  const kind = modeName(mode);
-  const labels: AuraXRButtonLabels = {
-    checking: `CHECKING ${kind}`,
-    ready: `ENTER ${kind}`,
-    presenting: "STOP",
-    unsupported: `${kind} NOT SUPPORTED`,
-    ...options.labels
-  };
+  const automatic = options.mode === "auto" || (options.mode === undefined && options.preferredModes !== undefined);
+  const explicit = options.mode === "auto" ? undefined : options.mode;
+  const modes = automatic ? options.preferredModes ?? ["immersive-ar", "immersive-vr"] as const : [explicit ?? "immersive-vr"];
+  let mode: AuraXRMode = modes[0] ?? "immersive-vr";
   const documentLike = options.document ?? (globalThis.document as unknown as AuraXRButtonDocumentLike | undefined);
   if (!documentLike) throw new Error("xr.button requires a DOM document (pass `document` outside a browser).");
   const element = documentLike.createElement("button");
@@ -85,11 +82,18 @@ export function createXRButton(options: AuraXRButtonOptions): AuraXRButtonHandle
   });
   let state: AuraXRButtonState = "checking";
   let disposed = false;
+  let revision = 0;
+  let entering = false;
   const xr = options.app.xr;
   if (!xr) throw new Error("xr.button requires an app with an XR runtime (createAuraApp provides `app.xr`).");
 
   const render = (next: AuraXRButtonState, title = ""): void => {
     state = next;
+    const kind = automatic && next !== "ready" ? "XR" : modeName(mode);
+    const labels: AuraXRButtonLabels = {
+      checking: `CHECKING ${kind}`, ready: `ENTER ${kind}`, presenting: "STOP",
+      unsupported: `${kind} NOT SUPPORTED`, ...options.labels
+    };
     element.textContent = labels[next];
     element.disabled = next === "checking" || next === "unsupported";
     element.title = title;
@@ -98,11 +102,22 @@ export function createXRButton(options: AuraXRButtonOptions): AuraXRButtonHandle
   };
 
   const refresh = async (): Promise<void> => {
+    const check = ++revision;
+    if (disposed || entering) return;
     if (xr.isPresenting) return render("presenting");
     render("checking");
-    const supported = await xr.isSupported(mode);
-    if (disposed) return;
-    render(xr.isPresenting ? "presenting" : supported ? "ready" : "unsupported", supported ? "" : `${mode} is not available on this device or browser.`);
+    let message = `${modes.join(" or ")} is not available on this device or browser.`;
+    for (const candidate of modes) {
+      const result = xr.preflight ? await xr.preflight(candidate, options.sessionInit) : { supported: await xr.isSupported(candidate), message: undefined };
+      if (disposed || check !== revision) return;
+      if (xr.isPresenting) return render("presenting");
+      if (result.supported) {
+        mode = candidate;
+        return render("ready");
+      }
+      message = result.message ?? message;
+    }
+    render("unsupported", message);
   };
 
   const onClick = (): void => {
@@ -110,8 +125,10 @@ export function createXRButton(options: AuraXRButtonOptions): AuraXRButtonHandle
       void xr.exit();
       return;
     }
-    if (state !== "ready") return;
+    if (state !== "ready" || entering) return;
+    entering = true;
     void xr.enter(mode, options.sessionInit).then((result) => {
+      entering = false;
       if (disposed || result.started) return;
       render(result.reason === "unsupported" || result.reason === "no-webxr" ? "unsupported" : "ready", result.message ?? "");
     });
@@ -125,7 +142,7 @@ export function createXRButton(options: AuraXRButtonOptions): AuraXRButtonHandle
 
   return {
     element,
-    mode,
+    get mode() { return mode; },
     get state() {
       return state;
     },

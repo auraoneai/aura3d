@@ -377,7 +377,7 @@ export class WebXRSessionController {
     if (sessionLeases.get(this.leaseOwner) === lease) sessionLeases.delete(this.leaseOwner);
     if (this.lease === lease) this.lease = null;
   }
-  async start(): Promise<WebXRSessionStartResult> {
+  async start(options: { readonly supportChecked?: boolean } = {}): Promise<WebXRSessionStartResult> {
     if (this.disposed || !this.xr) return this.result(false, false);
     if (this.starting || this.session || this.endPromise || sessionLeases.has(this.leaseOwner)) return this.result(true, false, true);
     const generation = ++this.generation;
@@ -388,7 +388,7 @@ export class WebXRSessionController {
     let source: A3DXRHitTestSourceLike | null = null;
     let pendingEndListener: ((event: A3DXREventLike) => void) | null = null;
     try {
-      const supported = await this.isSupported();
+      const supported = options.supportChecked || await this.isSupported();
       if (generation !== this.generation) return this.result(supported, false);
       if (!supported) return this.result(false, false);
       // Check again after support detection, which can run concurrently for

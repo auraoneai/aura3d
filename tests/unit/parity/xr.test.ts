@@ -501,14 +501,48 @@ describe("xr.button()", () => {
   });
 
   it("falls back to ENTER with the reason as the title when entering fails, so it can be retried", async () => {
-    const rig = makeRig({ getDevice: () => ({}) });
+    const getDevice = vi.fn((): ReturnType<typeof makeRig>["device"] | object => rig.device);
+    const rig = makeRig({ getDevice });
     const { handle, element } = makeButton(rig);
     await flush();
+    getDevice.mockReturnValue({});
     element.click();
     await flush();
     expect(handle.state).toBe("ready");
     expect(element.title).toContain("setExternalFramebuffer");
     expect(rig.requestSession).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [true, false, "immersive-ar"], [false, true, "immersive-vr"],
+    [true, true, "immersive-ar"], [false, false, null]
+  ] as const)("R187-755 chooses auto mode for AR=%s VR=%s", async (ar, vr, expected) => {
+    const rig = makeRig();
+    rig.system.isSessionSupported.mockImplementation(async (mode?: string) => mode === "immersive-ar" ? ar : vr);
+    const { handle, element } = makeButton(rig, { mode: "auto", sessionInit: { optionalFeatures: ["hand-tracking"] } });
+    await handle.refresh();
+    expect(element.disabled).toBe(expected === null);
+    if (expected !== null) expect(handle.mode).toBe(expected);
+    element.click();
+    element.click();
+    if (expected !== null) {
+      expect(rig.requestSession).toHaveBeenCalledTimes(1);
+      expect(rig.requestSession).toHaveBeenCalledWith(expected, expect.objectContaining({ optionalFeatures: expect.arrayContaining(["hand-tracking"]) }));
+    } else expect(rig.requestSession).not.toHaveBeenCalled();
+    await flush();
+    handle.dispose();
+    await rig.runtime.exit();
+  });
+
+  it("R187-755 preflight blocks a native-supported mode without a drawable path", async () => {
+    const rig = makeRig({ getDevice: () => ({}) });
+    const { handle, element } = makeButton(rig, { mode: "auto" });
+    await handle.refresh();
+    expect(handle.state).toBe("unsupported");
+    expect(element.title).toContain("setExternalFramebuffer");
+    element.click();
+    expect(rig.requestSession).not.toHaveBeenCalled();
+    handle.dispose();
   });
 
   it("dispose() removes the handler, the listeners and the element", async () => {
