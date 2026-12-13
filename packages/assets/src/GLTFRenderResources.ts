@@ -188,6 +188,8 @@ export interface GLTFMaterialRenderStateOverride {
   readonly reason?: string;
   /** Add lower-priority matches for the fields omitted by this entry. By default a match ends the lookup. */
   readonly inheritMatchingOverrides?: true;
+  /** Model alpha multiplier, resolved across matching entries before choosing blend and depth defaults. */
+  readonly modelOpacity?: number;
 }
 
 export interface GLTFRenderResources {
@@ -2538,13 +2540,23 @@ export function renderStateForGLTFMaterial(
     ...(materialsR185 && material.alphaMode === "MASK" ? { alphaToCoverage: true } : {})
   };
   const matching: Partial<RenderState>[] = [];
+  let inherit = false;
+  let modelOpacity: number | undefined;
   for (const entry of overrides) {
     if (!matchesTextOrPattern(material.name, entry.materialName)) continue;
     matching.push(entry.renderState);
+    modelOpacity ??= entry.modelOpacity;
     if (!entry.inheritMatchingOverrides) break;
+    inherit = true;
   }
-  const state = matching.reduceRight((result, entry) => Object.assign(result, entry), baseState);
-  if (matching.length > 1 && state.blend && state.depthWrite) {
+  const patch = matching.reduceRight((result, entry) => Object.assign(result, entry), {} as Partial<RenderState>);
+  const state = { ...baseState, ...patch };
+  const translucent = modelOpacity !== undefined && modelOpacity < 1;
+  if (translucent || (inherit && patch.blend === true)) {
+    return { ...state, blend: true, depthWrite: patch.depthWrite ?? false,
+      ...(patch.depthWrite === true ? { blendedDepthWrite: "allow" } : {}) };
+  }
+  if (inherit && state.blend && patch.depthWrite === true) {
     return { ...state, blendedDepthWrite: "allow" };
   }
   return state;

@@ -468,8 +468,3 @@ export function lowerModelMaterialOverrides(
   }
   return lowered;
 }
-
-/** True when a model material spec or override asks for a see-through surface (`opacity` below 1). */
-export function modelOpacityIsTranslucent(opacity: unknown): boolean {
-  return typeof opacity === "number" && Number.isFinite(opacity) && opacity < 1;
-}
