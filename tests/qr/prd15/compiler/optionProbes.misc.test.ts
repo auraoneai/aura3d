@@ -96,6 +96,9 @@ function customGeometry(field: string, value: unknown): Record<string, unknown> 
   try {
     return {
       vertexData: Array.from(new Uint8Array(mesh.vertexBuffer.data)),
+      tangents: mesh.vertexBuffer.format.attributes.some(({ semantic }) => semantic === "tangent")
+        ? Array.from({ length: mesh.vertexBuffer.vertexCount }, (_, vertex) => mesh.vertexBuffer.getAttribute(vertex, "tangent"))
+        : undefined,
       drawRange: mesh.drawRange,
       groups: mesh.groups,
       morphTargets: mesh.morphTargets?.map((target) => ({ ...target, positions: Array.from(target.positions as ArrayLike<number>) })),
@@ -133,6 +136,7 @@ const OBSERVERS: Record<string, Observer> = {
   "consumer.instanceWindLabel": (row, value) => renderItems(node(row, value), (items) => labelInstanceWindItems(items).items.map((item) => item.label)),
   "consumer.lodLevelVertexCount": (row, value) => renderItems(node(row, value), (items) => items.map((item) => item.geometry.vertexBuffer.vertexCount)),
   "consumer.customGeometry.vertexData": (row, value) => customGeometry(row.field, value).vertexData,
+  "consumer.customGeometry.tangents": (row, value) => customGeometry(row.field, value).tangents,
   "consumer.customGeometry.drawRange": (row, value) => customGeometry(row.field, value).drawRange,
   "consumer.customGeometry.groups": (row, value) => customGeometry(row.field, value).groups,
   "consumer.customGeometry.morphTargets": (row, value) => customGeometry(row.field, value).morphTargets,
