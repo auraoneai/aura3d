@@ -29,13 +29,13 @@ function dds(payload: Uint8Array, opts: { width?: number; height?: number; bits?
   return concat(head, payload);
 }
 
-function pvr(payload: Uint8Array, opts: { width?: number; height?: number; format?: number; channels?: string; bits?: number; type?: number; color?: number; flags?: number; mips?: number; metadata?: Uint8Array } = {}): Uint8Array {
+function pvr(payload: Uint8Array, opts: { width?: number; height?: number; format?: number; channels?: string; bits?: number; type?: number; color?: number; flags?: number; mips?: number; faces?: number; metadata?: Uint8Array } = {}): Uint8Array {
   const head = new Uint8Array(52), channels = opts.channels;
   put32(head, 0, 0x03525650); put32(head, 4, opts.flags ?? 0);
   if (channels) { for (let i = 0; i < channels.length; i++) { head[8 + i] = channels.charCodeAt(i); head[12 + i] = opts.bits ?? 8; } }
   else put32(head, 8, opts.format ?? 7);
   put32(head, 16, opts.color ?? 0); put32(head, 20, opts.type ?? 0); put32(head, 24, opts.height ?? 1); put32(head, 28, opts.width ?? 1);
-  put32(head, 32, 1); put32(head, 36, 1); put32(head, 40, 1); put32(head, 44, opts.mips ?? 1); put32(head, 48, opts.metadata?.length ?? 0);
+  put32(head, 32, 1); put32(head, 36, 1); put32(head, 40, opts.faces ?? 1); put32(head, 44, opts.mips ?? 1); put32(head, 48, opts.metadata?.length ?? 0);
   return concat(head, opts.metadata ?? new Uint8Array(), payload);
 }
 
@@ -173,6 +173,30 @@ describe("native image format sources", () => {
     expect((await parseImageFormat(pvrtc, "pvr", { gpuFormats: ["pvrtc1-2-rgb"] })).levels[0]!.data.length).toBe(48);
     await expect(parseImageFormat(pvrtc.subarray(0, pvrtc.length - 1), "pvr", { gpuFormats: ["pvrtc1-2-rgb"] })).rejects.toMatchObject(error("malformed"));
     await expect(parseImageFormat(pvr(new Uint8Array(8), { format: 12, type: 1 }), "pvr")).rejects.toMatchObject(error("unsupported"));
+  });
+
+  it("addresses all six PVR v2 and v3 faces through the smallest mip (602)", async () => {
+    const sizes = [128, 32, 32, 32, 32];
+    const payload = concat(...sizes.flatMap((size, mip) =>
+      Array.from({ length: 6 }, (_, face) => new Uint8Array(size).fill(1 + mip * 6 + face))));
+    const legacyHeader = new Uint8Array(52);
+    [52, 16, 16, 4, 25, payload.length, 4, 0, 0, 0, 255, code("PVR!"), 6]
+      .forEach((field, i) => put32(legacyHeader, i * 4, field));
+    const fixtures = [concat(legacyHeader, payload), pvr(payload, { width: 16, height: 16, format: 3, mips: 5, faces: 6 })];
+    const options = { gpuFormats: ["pvrtc1-4-rgba"] as const };
+    for (const [i, fixture] of fixtures.entries()) {
+      const image = await parseImageFormat(fixture, "pvr", options);
+      expect(image.metadata).toMatchObject({ version: i + 2, mipLevels: 5, faceCount: 6 });
+      expect(image.levels).toHaveLength(30);
+      for (const [index, level] of image.levels.entries()) {
+        const mip = Math.floor(index / 6);
+        expect([level.width, level.height, level.encoding]).toEqual([16 >> mip, 16 >> mip, "pvrtc1-4-rgba"]);
+        expect(level.data).toEqual(new Uint8Array(sizes[mip]!).fill(index + 1));
+      }
+      await expect(parseImageFormat(fixture, "pvr")).rejects.toMatchObject(error("codec-unavailable"));
+      await expect(parseImageFormat(fixture.subarray(0, -1), "pvr", options)).rejects.toMatchObject(error("malformed"));
+      await expect(parseImageFormat(fixture, "pvr", { ...options, maxDecodedBytes: payload.length - 1 })).rejects.toMatchObject(error("limit"));
+    }
   });
 
   it("decodes KTX1 row padding, orientation, channel layout and big-endian 16-bit samples", async () => {

@@ -20,6 +20,7 @@ export interface NativeImageAsset {
   readonly width: number;
   readonly height: number;
   readonly colorSpace: "srgb" | "linear";
+  /** Mips in order for 2D images; PVR cubemap levels are grouped by mip, then by face. */
   readonly levels: readonly NativeImageLevel[];
   readonly metadata: Readonly<Record<string, unknown>>;
   readonly diagnostics: readonly string[];
@@ -247,14 +248,23 @@ function parseDDS(bytes: Uint8Array, options: NativeImageOptions, lim: Limits): 
 }
 function parsePVR(bytes: Uint8Array, options: NativeImageOptions, lim: Limits): NativeImageAsset {
   assertRange(bytes, 0, 52, "PVR header"); const d = view(bytes);
-  if (d.getUint32(0, true) !== 0x03525650) throw new NativeImageError("unsupported", "Only little-endian PVR v3 is supported");
-  const lo = d.getUint32(8, true), hi = d.getUint32(12, true), colorSpaceValue = d.getUint32(16, true), channelType = d.getUint32(20, true);
+  const v3 = d.getUint32(0, true) === 0x03525650;
+  if (!v3 && d.getUint32(44, true) !== 0x21525650) throw new NativeImageError("unsupported", "Only little-endian PVR v2 and v3 are supported");
+  const legacyFlags = v3 ? 0 : d.getUint32(16, true), legacyType = legacyFlags & 255;
+  if (!v3 && legacyType !== 24 && legacyType !== 25) throw new NativeImageError("unsupported", "Only PVRTC1 PVR v2 is supported");
+  const lo = v3 ? d.getUint32(8, true) : (legacyType === 24 ? 0 : 2) + Number(d.getUint32(40, true) !== 0);
+  const hi = v3 ? d.getUint32(12, true) : 0, colorSpaceValue = v3 ? d.getUint32(16, true) : 0, channelType = v3 ? d.getUint32(20, true) : 0;
   if (colorSpaceValue > 1) throw new NativeImageError("unsupported", `PVR color space ${colorSpaceValue} is unsupported`);
   const colorSpace = colorSpaceValue === 1 ? "srgb" : "linear";
-  const height = d.getUint32(24, true), width = d.getUint32(28, true), depth = d.getUint32(32, true), surfaces = d.getUint32(36, true), faces = d.getUint32(40, true), count = d.getUint32(44, true), meta = d.getUint32(48, true);
+  const height = d.getUint32(v3 ? 24 : 4, true), width = d.getUint32(v3 ? 28 : 8, true);
+  const depth = v3 ? d.getUint32(32, true) : 1, surfaces = v3 ? d.getUint32(36, true) : 1;
+  const faces = d.getUint32(v3 ? 40 : 48, true), count = v3 ? d.getUint32(44, true) : d.getUint32(12, true) + 1;
+  const meta = v3 ? d.getUint32(48, true) : 0, flags = v3 ? d.getUint32(4, true) : 0;
   checkSize(width, height, lim); checkMips(width, height, count, lim);
-  if (depth !== 1 || surfaces !== 1 || faces !== 1) throw new NativeImageError("unsupported", "PVR arrays, volumes and cubemaps are unsupported");
-  let offset = 52 + meta; assertRange(bytes, 52, meta, "PVR metadata");
+  if (depth !== 1 || surfaces !== 1 || (faces !== 1 && faces !== 6)) throw new NativeImageError("unsupported", "PVR arrays, volumes and nonstandard face counts are unsupported");
+  if (faces === 6 && width !== height) throw new NativeImageError("malformed", "PVR cubemap faces must be square");
+  let offset = v3 ? 52 + meta : d.getUint32(0, true);
+  assertRange(bytes, 52, offset - 52, "PVR header extension");
   const map: Record<number, NativeBlockFormat> = { 0: "pvrtc1-2-rgb", 1: "pvrtc1-2-rgba", 2: "pvrtc1-4-rgb", 3: "pvrtc1-4-rgba", 6: "etc1", 7: "bc1", 8: "bc2", 9: "bc2", 10: "bc3", 11: "bc3", 12: "bc4", 13: "bc5", 22: "etc2-rgb", 23: "etc2-rgba" };
   const compression = hi === 0 ? map[lo] : undefined;
   const channels = Array.from({ length: 4 }, (_, i) => String.fromCharCode((lo >>> (8 * i)) & 255));
@@ -268,20 +278,22 @@ function parsePVR(bytes: Uint8Array, options: NativeImageOptions, lim: Limits): 
   let allocated = meta;
   for (let i = 0; i < count; i++) {
     const w = Math.max(1, Math.floor(width / 2 ** i)), h = Math.max(1, Math.floor(height / 2 ** i)); const size = compression ? blockSize(compression, w, h) : w * h * nchan * sampleBytes;
-    assertRange(bytes, offset, size, `PVR mip ${i}`);
-    allocated += compression && options.gpuFormats?.includes(compression) ? size : w * h * 4 * (compression ? 1 : sampleBytes);
+    assertRange(bytes, offset, size * faces, `PVR mip ${i}`);
+    allocated += faces * (compression && options.gpuFormats?.includes(compression) ? size : w * h * 4 * (compression ? 1 : sampleBytes));
     if (allocated > lim.decoded) throw new NativeImageError("limit", "PVR levels and metadata exceed allocation limit");
-    if (compression) levels.push(encodedLevel(compression, bytes.subarray(offset, offset + size), w, h, options, diagnostics));
-    else {
-      const data = sampleBytes === 1 ? new Uint8Array(w * h * 4) : new Uint16Array(w * h * 4);
-      for (let p = 0; p < w * h; p++) { data[p * 4 + 3] = sampleBytes === 1 ? 255 : 65535; for (let c = 0; c < nchan; c++) { const source = offset + (p * nchan + c) * sampleBytes; data[p * 4 + "rgba".indexOf(channels[c]!)] = sampleBytes === 1 ? bytes[source]! : d.getUint16(source, true); } }
-      levels.push({ width: w, height: h, encoding: sampleBytes === 1 ? "rgba8" : "rgba16", data });
+    for (let face = 0; face < faces; face++, offset += size) {
+      if (compression) levels.push(encodedLevel(compression, bytes.subarray(offset, offset + size), w, h, options, diagnostics));
+      else {
+        const data = sampleBytes === 1 ? new Uint8Array(w * h * 4) : new Uint16Array(w * h * 4);
+        for (let p = 0; p < w * h; p++) { data[p * 4 + 3] = sampleBytes === 1 ? 255 : 65535; for (let c = 0; c < nchan; c++) { const source = offset + (p * nchan + c) * sampleBytes; data[p * 4 + "rgba".indexOf(channels[c]!)] = sampleBytes === 1 ? bytes[source]! : d.getUint16(source, true); } }
+        levels.push({ width: w, height: h, encoding: sampleBytes === 1 ? "rgba8" : "rgba16", data });
+      }
     }
-    offset += size;
   }
   if (meta) diagnostics.push("PVR metadata, including any orientation hints, is not applied");
-  if ((d.getUint32(4, true) & 2) || (hi === 0 && (lo === 8 || lo === 10))) diagnostics.push("PVR pixels are premultiplied; the consumer must preserve alpha semantics");
-  return output("pvr", width, height, levels, { version: 3, mipLevels: count, flags: d.getUint32(4, true), channelType, pixelFormat: [lo, hi], metadata: bytes.slice(52, 52 + meta) }, colorSpace, diagnostics);
+  if (faces === 6) diagnostics.push("PVR cubemap levels are mip-major, then face index in file order; the 2D texture bridge cannot upload them");
+  if ((flags & 2) || (hi === 0 && (lo === 8 || lo === 10))) diagnostics.push("PVR pixels are premultiplied; the consumer must preserve alpha semantics");
+  return output("pvr", width, height, levels, { version: v3 ? 3 : 2, mipLevels: count, faceCount: faces, flags, channelType, pixelFormat: [lo, hi], metadata: bytes.slice(52, 52 + meta) }, colorSpace, diagnostics);
 }
 function parseKTX1(bytes: Uint8Array, options: NativeImageOptions, lim: Limits): NativeImageAsset {
   assertRange(bytes, 0, 64, "KTX1 header");
