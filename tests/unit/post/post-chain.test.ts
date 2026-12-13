@@ -498,6 +498,12 @@ describe("effects.pass library", () => {
     expect(effects.pass.film({ grayscale: true, animate: false }).uniforms).toMatchObject({ u_grayscale: 1, u_animate: 0 });
   });
 
+  it("selects blend alpha handling without changing the default", () => {
+    expect(effects.pass.blend({ buffer: "b" }).uniforms?.u_alphaMode).toBe(0);
+    expect(effects.pass.blend({ buffer: "b", alphaMode: "straight-rgba" }).uniforms?.u_alphaMode).toBe(1);
+    expect(effects.pass.blend({ texture: image(), alphaMode: "associated-alpha" }).uniforms?.u_alphaMode).toBe(2);
+  });
+
   it("blur is a horizontal then a vertical step, plus a full-size copy when scaled", () => {
     const [h, v] = effects.pass.blur({ radius: 5, kernel: "box", name: "soft" });
     expect([h!.name, v!.name]).toEqual(["soft-h", "soft-v"]);

@@ -91,17 +91,27 @@ uniform sampler2D u_other;
 uniform float u_amount;
 uniform float u_opacity;
 uniform int u_mode;
+uniform int u_alphaMode;
 void main() {
   vec4 a = texture(u_color, v_uv);
-  vec3 b = texture(u_other, v_uv).rgb;
+  vec4 other = texture(u_other, v_uv);
+  vec3 base = a.rgb;
+  vec3 b = other.rgb;
+  if (u_alphaMode == 2 && u_mode != 0) {
+    base = a.a > 0.0 ? a.rgb / a.a : vec3(0.0);
+    b = other.a > 0.0 ? other.rgb / other.a : vec3(0.0);
+  }
   vec3 r = b;
-  if (u_mode == 1) { r = a.rgb + b; }
-  else if (u_mode == 2) { r = a.rgb * b; }
-  else if (u_mode == 3) { r = 1.0 - (1.0 - a.rgb) * (1.0 - b); }
-  else if (u_mode == 4) { r = abs(a.rgb - b); }
-  else if (u_mode == 5) { r = max(a.rgb, b); }
-  else if (u_mode == 6) { r = min(a.rgb, b); }
-  outColor = vec4(mix(a.rgb, r, u_amount) * u_opacity, a.a);
+  if (u_mode == 1) { r = base + b; }
+  else if (u_mode == 2) { r = base * b; }
+  else if (u_mode == 3) { r = 1.0 - (1.0 - base) * (1.0 - b); }
+  else if (u_mode == 4) { r = abs(base - b); }
+  else if (u_mode == 5) { r = max(base, b); }
+  else if (u_mode == 6) { r = min(base, b); }
+  if (u_alphaMode == 2 && u_mode != 0) { r *= other.a; }
+  float alpha = a.a;
+  if (u_alphaMode != 0) { alpha = mix(a.a, other.a, u_amount) * u_opacity; }
+  outColor = vec4(mix(a.rgb, r, u_amount) * u_opacity, alpha);
 }`;
 
 /** Separable blur along u_direction. Kernel: 0 gaussian (sigma = radius / 2), 1 box, 2 triangle. */
@@ -415,6 +425,7 @@ void main() {
 }`;
 
 const BLEND_MODES = ["mix", "add", "multiply", "screen", "difference", "lighten", "darken"] as const;
+const BLEND_ALPHA_MODES = ["preserve", "straight-rgba", "associated-alpha"] as const;
 const BLUR_KERNELS = ["gaussian", "box", "triangle"] as const;
 const MIRROR_SIDES = ["left", "right", "top", "bottom"] as const;
 
@@ -537,18 +548,22 @@ export const postPassLibrary = {
 
   /**
    * Blend the frame with a second image: an app texture or an earlier pass's saved output. `amount` is the share
-   * of the blended result (0 keeps the frame), `opacity` multiplies the output colour.
+   * of the blended result. `preserve` (default) leaves frame alpha unchanged and scales only RGB by `opacity`.
+   * `straight-rgba` blends straight RGB and alpha independently and scales both by `opacity`.
+   * `associated-alpha` expects and returns premultiplied RGB; color modes operate on straight RGB before reassociation.
    *
    * @example
    * import { effects } from "@aura3d/engine";
    *
    * effects.pass.blend({ buffer: "scene", mode: "add", amount: 0.5 });
    */
-  blend: (options: AuraPostPassCommonOptions & { readonly texture?: AuraTextureRef; readonly buffer?: string; readonly mode?: (typeof BLEND_MODES)[number]; readonly amount?: number; readonly opacity?: number }): AuraCustomPostPass => {
+  blend: (options: AuraPostPassCommonOptions & { readonly texture?: AuraTextureRef; readonly buffer?: string; readonly mode?: (typeof BLEND_MODES)[number]; readonly amount?: number; readonly opacity?: number; readonly alphaMode?: (typeof BLEND_ALPHA_MODES)[number] }): AuraCustomPostPass => {
     const mode = BLEND_MODES.indexOf(options?.mode ?? "mix");
     if (mode < 0) fail(`effects.pass.blend mode must be one of ${BLEND_MODES.join(", ")}`);
+    const alphaMode = BLEND_ALPHA_MODES.indexOf(options?.alphaMode ?? "preserve");
+    if (alphaMode < 0) fail(`effects.pass.blend alphaMode must be one of ${BLEND_ALPHA_MODES.join(", ")}`);
     if ((options?.texture === undefined) === (options?.buffer === undefined)) fail("effects.pass.blend needs exactly one of texture or buffer");
-    return pass("blend", options, BLEND_GLSL, { u_amount: num(options.amount, 1, "blend amount", 0, 1), u_opacity: num(options.opacity, 1, "blend opacity", 0, 1), u_mode: mode },
+    return pass("blend", options, BLEND_GLSL, { u_amount: num(options.amount, 1, "blend amount", 0, 1), u_opacity: num(options.opacity, 1, "blend opacity", 0, 1), u_mode: mode, u_alphaMode: alphaMode },
       options.texture ? { textures: { u_other: tex(options.texture, "blend texture") } } : { reads: { u_other: options.buffer! } });
   },
 
