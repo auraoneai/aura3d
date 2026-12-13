@@ -1484,6 +1484,7 @@ export async function upgradeProductionPrimitiveResource(
     }) : new TexturedPBRMaterial({
       name: productionPrimitiveMaterialLabel("a3d-production-textured-primitive", node, resource.name),
       ...(qrMaterials ? { hardwareWrap: true } : {}),
+      fog: spec?.fog,
       baseColor: [scalars.baseColor[0], scalars.baseColor[1], scalars.baseColor[2], scalars.opacity],
       metallic: clamp01(spec?.metallic ?? spec?.metalness ?? 0),
       roughness: clamp01(spec?.roughness ?? 0.58),

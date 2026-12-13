@@ -61,6 +61,7 @@ export interface TexturedPBRMaterialOptions {
   readonly hardwareWrap?: boolean;
   readonly baseColor?: readonly [number, number, number, number];
   readonly renderState?: Partial<RenderState>;
+  readonly fog?: boolean;
   readonly metallic?: number;
   readonly roughness?: number;
   readonly environmentColor?: readonly [number, number, number];
@@ -465,6 +466,7 @@ export class TexturedPBRMaterial extends Material {
       shaderKey: DEFAULT_TEXTURED_PBR_SHADER_NAME,
       shaderVariant,
       renderState: options.renderState,
+      fog: options.fog,
       parameters: {
         ...pbrSurfaceDetailParameters({
           diffuseRoughness: options.diffuseRoughness,

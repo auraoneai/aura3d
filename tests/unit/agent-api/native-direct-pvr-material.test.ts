@@ -1,7 +1,7 @@
 import { createHash, webcrypto } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AssetRequestOptions } from "@aura3d/assets/browser";
-import { createAuraApp, defineAuraAssets, material, primitives, scene, texture } from "../../../packages/engine/src/public/index";
+import { createAuraApp, defineAuraAssets, effects, material, primitives, scene, texture } from "../../../packages/engine/src/public/index";
 import type { AuraApp, AuraAssetRef } from "../../../packages/engine/src/agent-api/nodes/types";
 import { MockRenderDevice, type DrawCommand } from "../../../packages/rendering/src/RenderDevice";
 import { Renderer } from "../../../packages/rendering/src/Renderer";
@@ -233,6 +233,22 @@ describe("direct admitted PVR material assets", () => {
         expect(submitted.uniforms?.get("u_metallicRoughnessTextureScale")).toEqual(transform.scale);
         expect(submitted.uniforms?.get("u_metallicRoughnessTextureRotation")).toBe(transform.rotation);
       }
+    } finally { await app.disposeAsync(); }
+  });
+
+  it("preserves the fog opt-out when the production material gains a texture", async () => {
+    const bytes = pvr(BASE_PIXELS, COARSE_PIXEL, "linear");
+    vi.stubGlobal("fetch", vi.fn(async () => response(bytes)));
+    const roughnessMap = asset("fog-test-roughness", bytes);
+    const { app, device } = await harness(scene()
+      .add(effects.fog({ density: 0.15 }))
+      .add(primitives.box({ name: "fogged", material: material.pbr({ roughnessMap }) }))
+      .add(primitives.box({ name: "fog-free", material: material.pbr({ roughnessMap, fog: false }) })));
+    try {
+      await waitStatus(app, "fogged", "textured", ["metallicRoughness"]);
+      await waitStatus(app, "fog-free", "textured", ["metallicRoughness"]);
+      expect(draw(app, device(), "fogged").uniforms?.get("u_fogDensity")).toBe(0.15);
+      expect(draw(app, device(), "fog-free").uniforms?.has("u_fogDensity")).toBe(false);
     } finally { await app.disposeAsync(); }
   });
 
