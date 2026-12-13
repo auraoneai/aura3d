@@ -127,13 +127,13 @@ describe("generated native PBR program contract", () => {
     expect(instancedSkin8.vertex).toContain("@location(14) instanceColor: vec4f");
     const morph = createGeneratedPbrProgram(generateProgramImpl(normalizeProgramFeatures({ ...features, features: { "prd06.deform": "skin4|morph4n|k8" } }), { flags }).descriptor!);
     expect(morph.morph).toEqual({ bucket: 4, normals: true, tangents: false, maxActive: 8 });
-    expect(morph.vertex.indexOf("generatedMorphFetch(vertexIndex, target, 0) * weight")).toBeLessThan(morph.vertex.indexOf("generatedSkin4(vec4f(joints), weights)"));
-    expect(morph.vertex).toContain("generatedMorphFetch(vertexIndex, target, 1) * weight");
+    expect(morph.vertex).toMatch(/deformedPosition \+= generatedMorphFetch[\s\S]*generatedSkin4\(vec4f\(joints\), weights\)/);
+    expect(morph.vertex).toContain("deformedNormal += generatedMorphFetch(");
     const tangentMorph = createGeneratedPbrProgram(generateProgramImpl(normalizeProgramFeatures({ ...features, features: { "prd06.deform": "morph4t|k8" } }), { flags }).descriptor!);
     expect(tangentMorph.morph).toEqual({ bucket: 4, normals: false, tangents: true, maxActive: 8 });
     expect(tangentMorph.requiredVertexLocations).toEqual([0, 1, 3]);
-    expect(tangentMorph.vertex).toContain("generatedMorphFetch(vertexIndex, target, 2) * weight");
-    expect(tangentMorph.vertex).not.toContain("generatedMorphFetch(vertexIndex, target, 1) * weight");
+    expect(tangentMorph.vertex).toContain("deformedTangent.xyz + generatedMorphFetch(");
+    expect(tangentMorph.vertex).not.toContain("deformedNormal += generatedMorphFetch(");
   });
 
   it("specializes instance transforms and optional instance color using producer metadata", () => {
@@ -1775,6 +1775,8 @@ describe("offline generated PBR shader validation", () => {
       ] })),
       createGeneratedPbrProgram(descriptor({ lights: { ...lights, dir: 1 }, environment: "none", features: {}, shadows: { ...shadow, contact: true } })),
       createGeneratedPbrProgram(descriptor({ lights: { ...lights, point: 1 }, environment: "none", features: {}, shadows: { ...shadow, localShadows: 6 } })),
+      ...["skin4|morph4n|k8", "morph4t|k8", "skin8|morph4n|k8"].map(deformation =>
+        createGeneratedPbrProgram(descriptor({ lights: { ...lights, dir: 1 }, environment: "none", features: { "prd06.deform": deformation } }))),
       createGeneratedPbrProgram(descriptor({ lights: { ...lights, dir: 1 }, environment: "none", vertexColors: true, features: { "prd06.deform": "skin8|morph4nt|k8", "a3d.clipping": true }, instancing: { color: true } })),
       createGeneratedPbrProgram(descriptor({ environment: "none", fog: "height", vertexColors: true, flatShading: true,
         diffuseModel: "burley", lights: { ...lights, dir: 1 }, features: {} })),
