@@ -271,6 +271,8 @@ sphere.computeTangents();                         // xyz + handedness in w, from
 ```
 
 `computeTangents` needs `normal` and `uv`. The handedness is -1 where the UV mapping is mirrored.
+When geometry contains relative position morphs, both bounds include all combinations of target
+weights between 0 and 1. Recompute the bounds after editing the position or morph data.
 
 ### Transform, merge, expand and copy
 
@@ -287,9 +289,11 @@ const copy = frame.clone();                        // own buffers
 frame.applyMatrix4([1, 0, 0, 0,  0, 1, 0, 0,  0, 0, 1, 0,  5, 0, 0, 1]);
 ```
 
-Positions are transformed by the matrix, normals by its inverse transpose (so they stay perpendicular
-under a non-uniform scale), tangents and morph deltas by its linear part. The matrix must be
-invertible. `Geometry.merge` needs the same topology and the same attributes in every source.
+Positions are transformed by the matrix. Normals and their morph deltas use its inverse transpose.
+Tangents and position and tangent morph deltas use its linear part. Direction deltas share the
+normalization of their base normal or tangent so the transformed geometry retains its morph behavior
+at intermediate weights. Use an invertible affine matrix for geometry with morph targets.
+`Geometry.merge` needs the same topology and the same attributes in every source.
 
 `setFromPoints` replaces the positions with a list of points. When the count changes, the other
 per-vertex attributes, the index, groups, draw range and morph targets are dropped, because they

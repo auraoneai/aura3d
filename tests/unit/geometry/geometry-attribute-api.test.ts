@@ -479,6 +479,46 @@ describe("Geometry transforms", () => {
     geometry.applyMatrix4([2, 0, 0, 0, 0, 3, 0, 0, 0, 0, 1, 0, 10, 10, 10, 1]);
     close(Array.from(geometry.morphTargets![0]!.positions).slice(0, 3), [0, 3, 0]);
   });
+
+  it("bounds simultaneous relative morphs and retains the envelope through position edits", () => {
+    const geometry = quad();
+    geometry.morphTargets = [
+      { positions: [10, 0, 0, -2, 0, 0, 0, 0, 0, 0, 0, 0] },
+      { positions: [5, 0, 3, -4, 0, -6, 0, 0, 0, 0, 0, 0] }
+    ];
+    expect(geometry.computeBoundingBox()).toEqual({ min: [-5, 0, -6], max: [15, 1, 3] });
+    const { center, radius } = geometry.computeBoundingSphere();
+    for (const [x, y, z] of [[15, 0, 3], [-5, 0, -6], [1, 1, 0]] as const) {
+      expect(Math.hypot(x - center[0], y - center[1], z - center[2])).toBeLessThanOrEqual(radius);
+    }
+    geometry.getAttribute("position")!.setX(0, 1);
+    expect(geometry.refreshBounds().max).toEqual([16, 1, 3]);
+    geometry.morphTargets = undefined;
+    expect(geometry.computeBoundingBox()).toEqual({ min: [0, 0, 0], max: [1, 1, 0] });
+  });
+
+  it("transforms morph directions relative to each renormalized base direction", () => {
+    const geometry = quad();
+    geometry.computeTangents();
+    const delta = Array.from({ length: 4 }, () => [0, 1, 0]).flat();
+    geometry.morphTargets = [{ positions: delta, normals: delta, tangents: delta }];
+    geometry.applyMatrix4([-2, 0, 0, 0, 0, 4, 0, 0, 0, 0, 3, 0, 10, 0, 0, 1]);
+    const morph = geometry.morphTargets![0]!;
+    close(morph.positions.slice(0, 3), [0, 4, 0]);
+    close(morph.normals!.slice(0, 3), [0, 0.75, 0]);
+    close(morph.tangents!.slice(0, 3), [0, 2, 0]);
+    close(geometry.getAttribute("tangent")!.toArray().slice(0, 4), [-1, 0, 0, -1]);
+    expect(delta.slice(0, 3)).toEqual([0, 1, 0]);
+  });
+
+  it("rejects a projective transform before changing a geometry with morph deltas", () => {
+    const geometry = quad();
+    geometry.morphTargets = [{ positions: Float32Array.from({ length: 12 }, () => 1) }];
+    const position = geometry.getAttribute("position")!;
+    const before = position.toArray();
+    expect(() => geometry.applyMatrix4([1, 0, 0, 0.5, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1])).toThrow(/affine/);
+    expect(position.toArray()).toEqual(before);
+  });
 });
 
 describe("Geometry structure", () => {

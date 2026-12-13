@@ -410,12 +410,12 @@ export class Geometry {
     return buffers;
   }
 
-  /** Recompute the local bounds after modifying position attributes. */
+  /** Recompute the local bounds after modifying positions or morph deltas. */
   refreshBounds(): Bounds3 {
     this.assertAlive();
     const vertexCount = this.screenSpaceLineCount !== undefined ? this.screenSpaceLineCount * 4
       : this.lineVertexCount ?? this.vertexBuffer.vertexCount;
-    this.bounds = computeBounds(this.getAttributeBuffer("position"), vertexCount);
+    this.bounds = computePositionBounds(this.getAttributeBuffer("position"), vertexCount, this.morphTargets);
     return this.bounds;
   }
 
@@ -1811,6 +1811,14 @@ function validateWideLineSegment(segment: WideLineSegment, index: number): void 
 }
 
 export function computeBounds(vertexBuffer: VertexBuffer, vertexCount = vertexBuffer.vertexCount): Bounds3 {
+  return computePositionBounds(vertexBuffer, vertexCount);
+}
+
+function computePositionBounds(
+  vertexBuffer: VertexBuffer,
+  vertexCount: number,
+  morphTargets?: readonly GeometryMorphTarget[]
+): Bounds3 {
   if (!vertexBuffer.format.hasAttribute("position")) {
     throw new Error("Cannot compute geometry bounds without position attribute");
   }
@@ -1820,14 +1828,32 @@ export function computeBounds(vertexBuffer: VertexBuffer, vertexCount = vertexBu
   if (vertexCount === 0) return { min: [0, 0, 0], max: [0, 0, 0] };
   const min: [number, number, number] = [Number.POSITIVE_INFINITY, Number.POSITIVE_INFINITY, Number.POSITIVE_INFINITY];
   const max: [number, number, number] = [Number.NEGATIVE_INFINITY, Number.NEGATIVE_INFINITY, Number.NEGATIVE_INFINITY];
+  const deltas = morphTargets?.map((target) => target.positions);
   for (let i = 0; i < vertexCount; i += 1) {
     const [x = 0, y = 0, z = 0] = vertexBuffer.getDecodedAttribute(i, "position");
-    min[0] = Math.min(min[0], x);
-    min[1] = Math.min(min[1], y);
-    min[2] = Math.min(min[2], z);
-    max[0] = Math.max(max[0], x);
-    max[1] = Math.max(max[1], y);
-    max[2] = Math.max(max[2], z);
+    if (deltas?.length) {
+      const lower = [x, y, z];
+      const upper = [x, y, z];
+      // Every target can contribute independently with a weight from zero to one.
+      for (const delta of deltas) {
+        for (let axis = 0; axis < 3; axis += 1) {
+          const component = delta[i * 3 + axis] ?? 0;
+          if (component < 0) lower[axis]! += component;
+          if (component > 0) upper[axis]! += component;
+        }
+      }
+      for (let axis = 0; axis < 3; axis += 1) {
+        min[axis] = Math.min(min[axis]!, lower[axis]!);
+        max[axis] = Math.max(max[axis]!, upper[axis]!);
+      }
+    } else {
+      min[0] = Math.min(min[0], x);
+      min[1] = Math.min(min[1], y);
+      min[2] = Math.min(min[2], z);
+      max[0] = Math.max(max[0], x);
+      max[1] = Math.max(max[1], y);
+      max[2] = Math.max(max[2], z);
+    }
   }
   return { min, max };
 }
