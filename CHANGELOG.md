@@ -4,6 +4,10 @@ Version: 5.8.1
 
 Public claims and release wording are governed by `docs/project/product-studio-claim-registry.md`.
 
+## Unreleased
+
+**Version recommendation: 6.0.0 (major)** if the current public contracts ship as written. The standard browser entry now requires preloading before synchronous physics use. TypeScript consumers implementing `AuraComputeSurface` must provide `dispatchIndirect`, and readers of resolved environment backgrounds must handle an omitted `rotation`. See the [r187 API migration notes](docs/migration/r187-public-api.md) for upgrade steps and source evidence. The packed API audit is still pending; this is not a release qualification result.
+
 ## 5.8.0 (2026-11-30)
 
 A minor release: the library work that brings `@aura3d/engine` toward three.js 0.187.0 (r187). Renderer lifecycle fixes, a cheaper path for plain scenes, per-material render state, built-in loading of non-glTF formats, a larger animation, controls and post-processing surface, several shadow-casting point lights, and WebGPU node materials. 14 steps of work, each one with a test and a note for existing apps (`docs/comparisons/threejs-r187-parity/updates/`).
