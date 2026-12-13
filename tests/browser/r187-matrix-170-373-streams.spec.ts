@@ -112,8 +112,8 @@ async function openPage(page: Page, origin: string): Promise<void> {
 
 async function streamCases(page: Page, backend: Backend): Promise<Result> {
   return page.evaluate(async (selectedBackend) => {
-    const paths = ["/packages/rendering/src/index.ts", "/packages/rendering/src/webgpu.ts"];
-    const [rendering, gpuModule] = await Promise.all(paths.map((path) => import(path)));
+    const paths = ["/packages/rendering/src/index.ts", "/packages/rendering/src/webgpu.ts", "/packages/rendering/src/resources/UniformGroup.ts"];
+    const [rendering, gpuModule, groups] = await Promise.all(paths.map((path) => import(path)));
     const size = 128;
     const canvas = document.createElement("canvas");
     canvas.width = canvas.height = size;
@@ -135,7 +135,8 @@ async function streamCases(page: Page, backend: Backend): Promise<Result> {
     const device = selectedBackend === "webgl2"
       ? rendering.WebGL2Device.create({ canvas, antialias: false, preserveDrawingBuffer: true, errorCheckMode: "strict" })
       : await gpuModule.WebGPUDevice.create({ gpu, adapter, canvas, requireNativeRendering: true });
-    const { VertexBuffer, VertexFormat, ShaderModule, RenderPipeline, UniformGroup } = rendering;
+    const { VertexBuffer, VertexFormat, ShaderModule, RenderPipeline } = rendering;
+    const { UniformGroup } = groups;
     const samples: Record<string, number[]> = {};
     const values: Record<string, unknown> = {};
     const disposables: Array<{ dispose(): void }> = [];
