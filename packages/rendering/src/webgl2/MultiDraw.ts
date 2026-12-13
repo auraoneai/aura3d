@@ -1231,6 +1231,7 @@ export class WebGL2DrawCallBinder {
   private vertexAttributeType(type: VertexAttributeType): GLenum {
     switch (type) {
       case "float32": return this.host.gl.FLOAT;
+      case "float16": return this.host.gl.HALF_FLOAT;
       case "int8": return this.host.gl.BYTE;
       case "uint8": return this.host.gl.UNSIGNED_BYTE;
       case "int16": return this.host.gl.SHORT;
