@@ -519,6 +519,12 @@ export class OrbitControls extends Controls<OrbitCameraLike, OrbitControlsEventT
    */
   get up(): Readonly<Vector3Like> { return this.engine?.up ?? { x: 0, y: 1, z: 0 }; }
 
+  /** Switch the attached orbit's up axis while keeping its position and target. */
+  refreshUpBasis(up: Vector3Like): void {
+    this.engine?.refreshUpBasis(up);
+    this.syncState();
+  }
+
   /**
    * Applies one key press: a pan, or a rotation with Ctrl, Meta or Shift held. Returns `true`
    * when the key is one of `keys` and was applied.

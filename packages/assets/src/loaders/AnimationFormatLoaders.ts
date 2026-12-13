@@ -20,6 +20,8 @@ export interface BVHImportOptions extends AnimationImportLimits {
   /** Multiplies source translations and offsets; BVH itself does not declare a unit. */
   readonly unitScale?: number;
   readonly clipName?: string;
+  readonly animateBonePositions?: boolean;
+  readonly animateBoneRotations?: boolean;
 }
 export interface AnimationImportDiagnostic { readonly code: string; readonly message: string }
 export class AnimationFormatError extends Error {
@@ -179,8 +181,8 @@ export function parseBVH(source: string, options: BVHImportOptions = {}): BVHAss
           position = components; hasPosition = true;
         } else { rotation = multiplyQuat(rotation, axisQuat(axis, value)); hasRotation = true; }
       }
-      if (hasPosition) positions[index]!.push({ time, value: position });
-      if (hasRotation) rotations[index]!.push({ time, value: rotation });
+      if (hasPosition && options.animateBonePositions !== false) positions[index]!.push({ time, value: position });
+      if (hasRotation && options.animateBoneRotations !== false) rotations[index]!.push({ time, value: rotation });
     }
   }
   if (cursor !== tokens.length) throw new AnimationFormatError("INVALID_BVH", "trailing motion values or tokens");

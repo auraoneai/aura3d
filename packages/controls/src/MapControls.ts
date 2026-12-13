@@ -13,6 +13,7 @@ export class MapControls extends OrbitControls {
     // Map semantics: left pans, right rotates, the middle button and the wheel dolly.
     super(camera ?? { position: new ControlVector3(0, 0, 5) }, {
       ...options, screenSpacePanning: false, oneFingerAction: "pan",
+      touches: { two: "dolly-rotate", ...options.touches },
       mouseButtons: { left: "pan", middle: "dolly", right: "rotate", ...options.mouseButtons }
     });
     this.hasExternalCamera = camera !== undefined;

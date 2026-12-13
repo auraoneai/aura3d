@@ -521,8 +521,9 @@ export class OrbitControls {
   private interacting = false;
   private lastPose: readonly number[] = [];
   /** Rotation from the orbit's own Y-up frame to the world, and back. Undefined for a +Y up. */
-  private readonly fromOrbit: Quaternion | undefined;
-  private readonly toOrbit: Quaternion | undefined;
+  private fromOrbit: Quaternion | undefined;
+  private toOrbit: Quaternion | undefined;
+  private orbitUp: Readonly<Vec3Like> = Object.freeze({ x: 0, y: 1, z: 0 });
   /**
    * See {@link OrbitControlsOptions.up}.
    *
@@ -532,7 +533,7 @@ export class OrbitControls {
    * declare const controls: OrbitControls;
    * const up = controls.up; // { x: 0, y: 1, z: 0 } by default
    */
-  readonly up: Readonly<Vec3Like>;
+  get up(): Readonly<Vec3Like> { return this.orbitUp; }
 
   constructor(private readonly camera: CameraTransformLike, options: OrbitControlsOptions = {}) {
     this.options = options;
@@ -566,14 +567,7 @@ export class OrbitControls {
     this.cursor = { ...(options.cursor ?? { x: 0, y: 0, z: 0 }) };
     this.minTargetRadius = options.minTargetRadius ?? 0;
     this.maxTargetRadius = options.maxTargetRadius ?? Infinity;
-    const up = options.up ?? { x: 0, y: 1, z: 0 };
-    const upLength = Math.hypot(up.x, up.y, up.z);
-    if (!Number.isFinite(upLength) || upLength < 1e-9) throw new RangeError("OrbitControls up must be a finite, non-zero vector.");
-    this.up = Object.freeze({ x: up.x / upLength, y: up.y / upLength, z: up.z / upLength });
-    if (this.up.x !== 0 || this.up.y !== 1 || this.up.z !== 0) {
-      this.toOrbit = Quaternion.fromUnitVectors(new Vector3(this.up.x, this.up.y, this.up.z), Vector3.up);
-      this.fromOrbit = this.toOrbit.inverse();
-    }
+    if (options.up) this.setOrbitBasis(options.up);
     const offset = this.rotate(this.toOrbit, {
       x: camera.position.x - this.target.x, y: camera.position.y - this.target.y, z: camera.position.z - this.target.z
     });
@@ -590,6 +584,36 @@ export class OrbitControls {
     };
     this.apply();
     this.lastPose = this.pose();
+  }
+
+  private setOrbitBasis(up: Vec3Like): void {
+    const length = Math.hypot(up.x, up.y, up.z);
+    if (!Number.isFinite(length) || length < 1e-9) throw new RangeError("OrbitControls up must be a finite, non-zero vector.");
+    const next = { x: up.x / length, y: up.y / length, z: up.z / length };
+    this.toOrbit = next.x === 0 && next.y === 1 && next.z === 0
+      ? undefined : Quaternion.fromUnitVectors(new Vector3(next.x, next.y, next.z), Vector3.up);
+    this.fromOrbit = this.toOrbit?.inverse();
+    this.orbitUp = Object.freeze(next);
+  }
+
+  /** Switch the orbit's up axis without moving the camera or clearing pending motion. */
+  refreshUpBasis(up: Vec3Like): void {
+    if (this.disposed) return;
+    const oldToOrbit = this.toOrbit;
+    const saved = this.rotate(this.fromOrbit, orbitOffset(this.initial.azimuth, this.initial.polar, this.initial.distance));
+    this.setOrbitBasis(up);
+    const current = orbitStateFromOffset(this.rotate(this.toOrbit, {
+      x: this.camera.position.x - this.target.x,
+      y: this.camera.position.y - this.target.y,
+      z: this.camera.position.z - this.target.z
+    }));
+    const savedState = orbitStateFromOffset(this.rotate(this.toOrbit, saved));
+    this.azimuth = current.azimuth;
+    this.polar = current.polar;
+    this.distance = current.distance;
+    this.initial.azimuth = savedState.azimuth;
+    this.initial.polar = savedState.polar;
+    if (this.panMode === "ground") this.pendingPan = this.rotate(this.fromOrbit, this.rotate(oldToOrbit, this.pendingPan));
   }
 
   /**
@@ -1025,12 +1049,7 @@ export class OrbitControls {
     }
     this.distance = clamp(this.distance, this.minDistance, this.maxDistance);
     this.polar = clamp(this.polar, this.minPolar, this.maxPolar);
-    const sinPolar = Math.sin(this.polar);
-    const offset = this.rotate(this.fromOrbit, {
-      x: this.distance * sinPolar * Math.sin(this.azimuth),
-      y: this.distance * Math.cos(this.polar),
-      z: this.distance * sinPolar * Math.cos(this.azimuth)
-    });
+    const offset = this.rotate(this.fromOrbit, orbitOffset(this.azimuth, this.polar, this.distance));
     this.camera.position.x = this.target.x + offset.x;
     this.camera.position.y = this.target.y + offset.y;
     this.camera.position.z = this.target.z + offset.z;
@@ -1041,6 +1060,11 @@ export class OrbitControls {
 }
 
 function finite(value: number): number { return Number.isFinite(value) ? value : 0; }
+
+function orbitOffset(azimuth: number, polar: number, distance: number): Vec3Like {
+  const radius = distance * Math.sin(polar);
+  return { x: radius * Math.sin(azimuth), y: distance * Math.cos(polar), z: radius * Math.cos(azimuth) };
+}
 
 function orbitStateFromOffset(offset: Vec3Like): { readonly azimuth: number; readonly polar: number; readonly distance: number } {
   const dx = offset.x;

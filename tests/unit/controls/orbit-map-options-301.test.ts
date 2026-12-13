@@ -22,6 +22,19 @@ describe("3.0.1 attached Orbit/Map options", () => {
     pointer.up({ clientX: 100, clientY: 200, pointerId: 2, pointerType: "touch" });
     expect(pointer.snapshotData().pointer.touches).toEqual([]);
   });
+  it("defaults to two-touch dolly-rotate without changing the map target and allows remapping (645)", () => {
+    const control = new MapControls(camera(), { maxPolar: Math.PI - 0.001 });
+    control.applyInput(touches([[100, 100], [200, 100]]));
+    control.applyInput(touches([[100, 80], [240, 120]]));
+    expect(Math.abs(control.getAzimuthalAngle())).toBeGreaterThan(0.01);
+    expect(control.getDistance()).toBeLessThan(10);
+    expect([control.state.target.x, control.state.target.y, control.state.target.z]).toEqual([0, 0, 0]);
+    const remapped = new MapControls(camera(), { touches: { two: "dolly-pan" } });
+    remapped.applyInput(touches([[100, 100], [200, 100]]));
+    remapped.applyInput(touches([[100, 80], [240, 120]]));
+    expect(remapped.getAzimuthalAngle()).toBe(0);
+    expect(remapped.state.target.x).toBeLessThan(0);
+  });
   it.each([OrbitControls, MapControls])("consumes equal damping impulses identically at 30/60/120Hz (%s)", Control => {
     const states = [30, 60, 120].map(hz => {
       const cam = camera();

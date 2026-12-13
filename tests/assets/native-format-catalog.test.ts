@@ -278,6 +278,16 @@ describe("BVH fixtures", () => {
     expect(() => parseBVH(BVH_REALISTIC, { maxFrames: 2 })).toThrow(/COUNT_LIMIT/);
     expect(() => parseBVH(`${BVH_MINIMAL} 7`)).toThrow(/trailing/);
   });
+
+  it("selects BVH translation and rotation tracks independently without changing clip timing (564)", () => {
+    const full = parseBVH(BVH_REALISTIC);
+    const rotationOnly = parseBVH(BVH_REALISTIC, { animateBonePositions: false });
+    const positionOnly = parseBVH(BVH_REALISTIC, { animateBoneRotations: false });
+    expect(rotationOnly.clip.tracks).toEqual(full.clip.tracks.filter(track => track.target.endsWith(".rotation")));
+    expect(positionOnly.clip.tracks).toEqual(full.clip.tracks.filter(track => track.target.endsWith(".translation")));
+    expect(rotationOnly.clip.duration).toBe(full.clip.duration);
+    expect(positionOnly.clip.duration).toBe(full.clip.duration);
+  });
 });
 
 describe("MDD fixtures", () => {

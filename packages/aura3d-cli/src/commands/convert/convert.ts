@@ -43,6 +43,9 @@ export interface ConvertModelOptions {
   readonly up?: "y" | "z";
   /** Read external texture files next to the source and embed them. Without it they are dropped and reported. */
   readonly embedTextures?: boolean;
+  /** BVH only: keep the authored skeleton but omit selected motion channels. */
+  readonly animateBonePositions?: boolean;
+  readonly animateBoneRotations?: boolean;
 }
 
 export interface ConvertVerification {
@@ -101,6 +104,8 @@ export function convertUsage(): string {
     "                     their declared axes, so --up z there applies an extra -90 deg X correction",
     "  --embed-textures   read external texture files (PNG/JPEG next to the source) and embed them; without it they are",
     "                     dropped and listed (textures already inside FBX/USDZ/3MF are always kept)",
+    "  --no-bvh-positions omit BVH translation tracks; keep skeleton offsets",
+    "  --no-bvh-rotations omit BVH rotation tracks",
     "  --json             print one JSON report",
     "  Exit 0 converted and verified, 1 conversion or verification failure, 2 usage error.",
     "  Then: aura3d assets inspect out.glb, aura3d assets add out.glb --name <key>."
@@ -263,7 +268,7 @@ interface TextureState {
   readonly dropped: Set<string>;
 }
 
-async function importSource(format: string, file: string, options: { unitScale: number; embedTextures: boolean }, state: TextureState): Promise<CapturedImport> {
+async function importSource(format: string, file: string, options: Pick<ConvertModelOptions, "animateBonePositions" | "animateBoneRotations"> & { unitScale: number; embedTextures: boolean }, state: TextureState): Promise<CapturedImport> {
   const sourceDir = dirname(file);
   const name = basename(file);
   const virtualUrl = `${VIRTUAL_ROOT}${encodeURIComponent(name)}`;
@@ -332,7 +337,10 @@ async function importSource(format: string, file: string, options: { unitScale: 
     }
     case "bvh": {
       const clipName = basename(file, extname(file));
-      const parsed = importers.parseBVH(new TextDecoder("utf-8", { fatal: true }).decode(bytes), { unitScale: options.unitScale, clipName });
+      const parsed = importers.parseBVH(new TextDecoder("utf-8", { fatal: true }).decode(bytes), {
+        unitScale: options.unitScale, clipName,
+        animateBonePositions: options.animateBonePositions, animateBoneRotations: options.animateBoneRotations
+      });
       diagnostics.push(...parsed.diagnostics.map((item) => importerDiagnostic(format, item)));
       diagnostics.push(diag("convert", "CONVERT_BVH_SKELETON_CLIP", "info",
         `BVH becomes a ${parsed.joints.length}-joint skeleton, one ${parsed.frameCount}-frame clip "${clipName}" and a skinned joint-marker proxy mesh.`,
@@ -436,6 +444,9 @@ export async function convertModel(options: ConvertModelOptions): Promise<Conver
   const unitScale = options.unitScale ?? 1;
   if (!Number.isFinite(unitScale) || unitScale <= 0) throw new ConvertUsageError("--unit-scale must be a positive number, e.g. 0.01 for centimetres.");
   if (options.up !== undefined && options.up !== "y" && options.up !== "z") throw new ConvertUsageError("--up must be y or z.");
+  if (format !== "bvh" && (options.animateBonePositions !== undefined || options.animateBoneRotations !== undefined)) {
+    throw new ConvertUsageError("BVH track selection requires a .bvh input.");
+  }
   const embedTextures = options.embedTextures === true;
   const declared = DECLARED_AXES.has(format);
   const upZ = options.up === "z";
@@ -447,7 +458,9 @@ export async function convertModel(options: ConvertModelOptions): Promise<Conver
 
   const sourceDir = realpathSync(dirname(input));
   const state: TextureState = { embedded: new Set(), dropped: new Set() };
-  const imported = await importSource(format, resolve(sourceDir, basename(input)), { unitScale, embedTextures }, state);
+  const imported = await importSource(format, resolve(sourceDir, basename(input)), {
+    unitScale, embedTextures, animateBonePositions: options.animateBonePositions, animateBoneRotations: options.animateBoneRotations
+  }, state);
   diagnostics.push(...imported.diagnostics);
   const json = imported.json;
   json.asset = { ...(json.asset ?? {}), version: "2.0" };

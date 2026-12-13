@@ -11,7 +11,7 @@ export type { ConvertDiagnostic, ConvertModelOptions, ConvertModelResult, Conver
 export { CONVERT_INPUT_EXTENSIONS, convertHintForModel, withConvertHint } from "./hint.js";
 
 const VALUE_FLAGS = new Set(["--out", "--unit-scale", "--up"]);
-const BOOLEAN_FLAGS = new Set(["--embed-textures", "--json", "--help", "-h"]);
+const BOOLEAN_FLAGS = new Set(["--embed-textures", "--no-bvh-positions", "--no-bvh-rotations", "--json", "--help", "-h"]);
 
 interface ParsedArgs {
   readonly input?: string;
@@ -88,6 +88,8 @@ registerCliCommand({
         cwd: io.cwd,
         ...(unitScale !== undefined ? { unitScale } : {}),
         ...(up !== undefined ? { up: up as "y" | "z" } : {}),
+        ...(parsed.flags.has("--no-bvh-positions") ? { animateBonePositions: false } : {}),
+        ...(parsed.flags.has("--no-bvh-rotations") ? { animateBoneRotations: false } : {}),
         embedTextures: parsed.flags.has("--embed-textures")
       });
       if (json) io.stdout(JSON.stringify(result, null, 2));

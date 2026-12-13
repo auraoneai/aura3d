@@ -401,6 +401,24 @@ describe("OrbitControls up vector", () => {
     expect(Math.hypot(controls.state.target.x, controls.state.target.y)).toBeCloseTo(50 * R * 0.002, 12);
   });
 
+  it("refreshes a live up basis without a jump or lost ground pan damping (646)", () => {
+    const cam = zUpCamera();
+    cam.position.z = 3;
+    const controls = new OrbitControls(cam, { ...zUp, up: { x: 0, y: 1, z: 0 }, panMode: "ground", enableDamping: true });
+    controls.pan(30, 40);
+    const position = { ...cam.position };
+    const { x, y, z } = controls.state.target;
+    controls.refreshUpBasis({ x: 0, y: 0, z: 2 });
+    expect(controls.up).toEqual({ x: 0, y: 0, z: 1 });
+    expect(cam.position).toEqual(position);
+    expect([controls.state.target.x, controls.state.target.y, controls.state.target.z]).toEqual([x, y, z]);
+    controls.update(1 / 60);
+    expect(controls.state.target.z).toBeCloseTo(z, 6);
+    expect(Math.hypot(controls.state.target.x - x, controls.state.target.y - y)).toBeGreaterThan(0);
+    controls.pan(40, 30);
+    expect(controls.state.target.z).toBeCloseTo(z, 6);
+  });
+
   it("keeps world Z pointing up the screen on a real scene camera", () => {
     const camera = new PerspectiveCamera({ aspect: 1, fovYRadians: Math.PI / 3, near: 0.1, far: 100 });
     camera.transform.setPosition(0, R, 0);

@@ -372,6 +372,21 @@ withToolkit("assets convert: one fixture per format -> verified GLB", () => {
     expect(animation.listChannels().map((channel: any) => `${channel.getTargetNode().getName()}.${channel.getTargetPath()}`).sort())
       .toEqual(["Hips.rotation", "Hips.translation", "Spine.rotation"]);
   }, TIMEOUT);
+
+  it("omits selected BVH tracks from the GLB without shortening the remaining animation (564)", async () => {
+    write(join(root, "bvh"), "walk.bvh", bvh);
+    const { NodeIO } = loadConvertToolkit(process.cwd());
+    for (const [flag, path] of [["--no-bvh-positions", "rotation"], ["--no-bvh-rotations", "translation"]]) {
+      await convertJson(["bvh/walk.bvh", "--out", "out/filtered.glb", flag!]);
+      const doc = await new NodeIO().read(join(root, "out/filtered.glb"));
+      const channels = doc.getRoot().listAnimations()[0].listChannels();
+      expect(channels.length).toBeGreaterThan(0);
+      for (const channel of channels) {
+        expect(channel.getTargetPath()).toBe(path);
+        expect(channel.getSampler().getInput().getMax([])[0]).toBeCloseTo(2 * 0.0333333, 6);
+      }
+    }
+  }, TIMEOUT);
 });
 
 describe("assets convert: usage contract", () => {
