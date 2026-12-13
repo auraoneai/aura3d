@@ -153,11 +153,11 @@ function buildChains(pipeline: ProductionGLTFRenderPipeline): readonly LodChain[
       const overflow = lodMeshes.slice(baseGeometry.length).flatMap((mesh) => {
         const lodGeometry = pipeline.resources.geometryLibrary.get(mesh.name);
         const template = baseRenderables[0];
-        const key = template?.skinning ? gltfRuntimeMaterialKey(mesh.material, {
-          skinned: true,
-          extraInfluences: Boolean(mesh.weights1?.length),
-          instanced: Boolean(template.instanceTransforms)
-        }) : mesh.material;
+        const key = gltfRuntimeMaterialKey(mesh.material, {
+          skinned: Boolean(template?.skinning),
+          extraInfluences: Boolean(template?.skinning && mesh.weights1?.length),
+          instanced: Boolean(template?.instanceTransforms)
+        }, true);
         const material = pipeline.resources.materialLibrary.get(key);
         return lodGeometry ? [{ geometry: lodGeometry, ...(material ? { material } : {}) }] : [];
       });

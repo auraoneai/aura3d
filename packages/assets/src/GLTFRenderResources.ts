@@ -897,19 +897,20 @@ export async function createGLTFRenderResources(
           ...(renderable.instanceTransforms ? { instanced: true } : {})
         }
       });
-      if (renderable.skinning && Array.isArray(node.userData.gltfLods)) {
-        // Primitives beyond the holder's count use their own material with the holder's skin.
+      if (Array.isArray(node.userData.gltfLods)) {
+        // Overflow primitives use their own material. Even a rigid overflow needs a
+        // qualified key because a primary draw can already use the unqualified name.
         const count = 1 + node.children.filter((child) => child.renderable && child.userData.gltfNodeIndex === undefined).length;
         const lods = node.userData.gltfLods as readonly { readonly meshIndex?: number }[];
         for (const lod of lods) {
           for (const mesh of asset.meshes) {
             if (mesh.sourceMeshIndex !== lod.meshIndex || mesh.primitiveIndex < count) continue;
             const contract = {
-              skinned: true,
-              extraInfluences: Boolean(mesh.weights1?.length),
+              skinned: Boolean(renderable.skinning),
+              extraInfluences: Boolean(renderable.skinning && mesh.weights1?.length),
               instanced: Boolean(renderable.instanceTransforms)
             };
-            runtimeMaterialContracts.set(gltfRuntimeMaterialKey(mesh.material, contract), { material: mesh.material, contract });
+            runtimeMaterialContracts.set(gltfRuntimeMaterialKey(mesh.material, contract, true), { material: mesh.material, contract });
           }
         }
       }

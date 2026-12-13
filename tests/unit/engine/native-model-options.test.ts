@@ -302,6 +302,56 @@ describe("native model option bridge", () => {
     } finally { actor.dispose(); }
   });
 
+  it.each([false, true])("preserves a shared rigid overflow material (skinned base also uses it: %s)", async (baseUsesShared) => {
+    const fixture = JSON.parse(gltf) as Record<string, any>;
+    const addStream = (data: Uint8Array, componentType: number) => {
+      fixture.buffers.push({ uri: `data:application/octet-stream;base64,${Buffer.from(data).toString("base64")}`, byteLength: data.length });
+      fixture.bufferViews.push({ buffer: fixture.buffers.length - 1, byteLength: data.length });
+      return fixture.accessors.push({ bufferView: fixture.bufferViews.length - 1, componentType, count: 3, type: "VEC4" }) - 1;
+    };
+    const rigid = { POSITION: 0 };
+    const skinned = {
+      ...rigid,
+      JOINTS_0: addStream(new Uint8Array(12), 5121),
+      WEIGHTS_0: addStream(new Uint8Array(new Float32Array([1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0]).buffer), 5126)
+    };
+    fixture.extensionsUsed = ["MSFT_lod", "KHR_materials_unlit"];
+    fixture.materials.push({ name: "shared-unlit", extensions: { KHR_materials_unlit: {} } });
+    fixture.meshes.push(
+      { primitives: [{ attributes: rigid, material: 0 }, { attributes: rigid, material: 1 }] },
+      { primitives: [{ attributes: skinned, material: baseUsesShared ? 1 : 0 }] },
+      { primitives: [{ attributes: skinned, material: 0 }, { attributes: skinned, material: 1 }] }
+    );
+    fixture.nodes = [
+      { mesh: 0, extensions: { MSFT_lod: { ids: [1] } } },
+      { mesh: 1 },
+      { mesh: 2, skin: 0, extensions: { MSFT_lod: { ids: [3] } } },
+      { mesh: 3, skin: 0 },
+      { name: "joint-root" }
+    ];
+    fixture.scenes[0].nodes = [0, 2, 4];
+    fixture.skins = [{ joints: [4] }];
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify(fixture), { status: 200 })));
+    const actor = await createTypedGLBActor({
+      asset: { url: "https://asset.invalid/shared-lod.gltf", format: "gltf" },
+      id: "shared-lod", width: 64, height: 64, lod: false
+    });
+    try {
+      getTypedGLBActorLod(actor)!.setLevel(1);
+      const items = actor.collectRenderItems();
+      expect(items).toHaveLength(4);
+      const overflow = items[1]!;
+      expect(overflow.skinning).toBeUndefined();
+      expect(overflow.material).toMatchObject({ name: "shared-unlit" });
+      expect(items[3]!.material).toMatchObject({ name: "shared-unlit" });
+      const device = new MockRenderDevice();
+      device.beginFrame(8, 8);
+      new ForwardPass({ items: [overflow], shaderLibrary: createDefaultShaderLibrary() }).execute({ device, width: 8, height: 8 });
+      device.endFrame();
+      expect(device.drawCommands).toHaveLength(1);
+    } finally { actor.dispose(); }
+  });
+
   it("selects imported levels using the active scene camera as it moves", async () => {
     const fixture = JSON.parse(gltf) as Record<string, any>;
     fixture.extensionsUsed = ["MSFT_lod"];

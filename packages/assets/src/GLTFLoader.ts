@@ -5337,9 +5337,9 @@ function invertLoaderMat4(matrix: Mat4): Mat4 {
   return invertMat4([...matrix] as SceneMat4) as unknown as Mat4;
 }
 
-export function gltfRuntimeMaterialKey(material: string, contract: GLTFRuntimeMaterialContract): string {
+export function gltfRuntimeMaterialKey(material: string, contract: GLTFRuntimeMaterialContract, qualifyBase = false): string {
   const signature = runtimeMaterialSignature(contract);
-  return signature === "base" ? material : `${material}${RUNTIME_MATERIAL_KEY_MARKER}${signature}`;
+  return signature === "base" && !qualifyBase ? material : `${material}${RUNTIME_MATERIAL_KEY_MARKER}${signature}`;
 }
 
 /**
