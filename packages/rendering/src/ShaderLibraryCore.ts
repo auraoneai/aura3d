@@ -987,6 +987,7 @@ uniform float u_environmentBackgroundProjection;
 uniform float u_environmentBackgroundRotation;
 uniform float u_environmentBackgroundIntensity;
 uniform float u_environmentBackgroundEncoding;
+uniform float u_environmentBackgroundLod;
 uniform float u_outputColorSpace;
 uniform mat4 u_environmentBackgroundInverseViewProjection;
 in vec2 v_backgroundNdc;
@@ -1036,7 +1037,9 @@ void main() {
   vec3 direction = a3dRotateBackgroundDirection(a3dBackgroundDirectionFromNdc(v_backgroundNdc), u_environmentBackgroundRotation);
   vec4 encodedSample = vec4(0.0, 0.0, 0.0, 1.0);
   if (u_environmentBackgroundProjection > 1.5) {
-    encodedSample = texture(u_environmentBackgroundCubeTexture, direction);
+    encodedSample = u_environmentBackgroundLod > 0.0
+      ? textureLod(u_environmentBackgroundCubeTexture, direction, u_environmentBackgroundLod)
+      : texture(u_environmentBackgroundCubeTexture, direction);
   } else {
     encodedSample = texture(u_environmentBackgroundTexture, a3dBackgroundEquirectUv(direction));
   }
