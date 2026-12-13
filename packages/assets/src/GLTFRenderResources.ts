@@ -607,6 +607,7 @@ export async function createGLTFRenderResources(
   ];
   assertGLTFTextureBudgetDevice(textureBudgetDevice);
   const geometryLibrary = new Map<string, Geometry>();
+  const geometryUvSources = new Map<string, GLTFGeometryUvSources>();
   const ownedGeometries = new Set<Geometry>();
   const materialLibrary = new Map<string, Material>();
   const morphTargetLibrary = new Map<string, readonly MorphTargetDelta[]>();
@@ -872,9 +873,10 @@ export async function createGLTFRenderResources(
     };
     for (const mesh of asset.meshes) {
       const materials = selectableMaterialsForMesh(asset, mesh, options.materialVariant);
-      const geometry = await createGeometry(mesh, materials, tangentGeneration, loadIssues);
+      const { geometry, uvSources } = await createGeometry(mesh, materials, tangentGeneration, loadIssues);
       ownedGeometries.add(geometry);
       geometryLibrary.set(mesh.name, geometry);
+      geometryUvSources.set(mesh.name, uvSources);
       if (mesh.morphTargets.length > 0) {
         morphTargetLibrary.set(mesh.name, mesh.morphTargets.map((target) => ({
           ...(target.name ? { name: target.name } : {}),
@@ -962,7 +964,7 @@ export async function createGLTFRenderResources(
   }
   const bounds = computeGLTFRenderResourceBounds(scene, geometryLibrary, morphTargetLibrary);
   const renderableBindings = createGLTFRenderableBindings(asset, scene);
-  const materialFidelityDiagnostics = createGLTFMaterialFidelityDiagnostics(asset, renderableBindings, options.materialVariant);
+  const materialFidelityDiagnostics = createGLTFMaterialFidelityDiagnostics(asset, renderableBindings, geometryUvSources, options.materialVariant);
   let variantOperation: AbortController | undefined;
   // Superseding a selection cancels only its wait: a material already being
   // built can be reused by the next selection of the same runtime contract.
@@ -1205,16 +1207,17 @@ function createGLTFRenderableBindings(
 function createGLTFMaterialFidelityDiagnostics(
   asset: GLTFAsset,
   bindings: readonly GLTFRenderableBinding[],
+  geometryUvSources: ReadonlyMap<string, GLTFGeometryUvSources>,
   materialVariant: string | undefined
 ): readonly GLTFRenderResourceMaterialFidelityDiagnostic[] {
   const diagnostics: GLTFRenderResourceMaterialFidelityDiagnostic[] = [];
   const meshByGeometry = new Map(asset.meshes.map((mesh) => [mesh.name, mesh]));
   for (const binding of bindings) {
     const mesh = meshByGeometry.get(binding.geometryKey);
-    if (!mesh) continue;
+    const uvSets = geometryUvSources.get(binding.geometryKey);
+    if (!mesh || !uvSets) continue;
     const material = materialForMesh(asset, mesh, materialVariant);
     if (!material) continue;
-    const uvSets = renderUvSetsForMaterials(selectableMaterialsForMesh(asset, mesh, materialVariant));
     for (const { slot, info, tangentSpace } of materialTextureInfosBySlot(material)) {
       // The unlit shader reads its base colour from the first UV attribute; its other textures are never sampled and
       // keep the report they always had.
@@ -1231,14 +1234,15 @@ function createGLTFMaterialFidelityDiagnostics(
           detail: `glTF ${slot} texture requests TEXCOORD_${info.texCoord}, but render geometry carries two texture-coordinate sets per mesh (here TEXCOORD_${uvSets.primary}${uvSets.secondary === undefined ? "" : ` and TEXCOORD_${uvSets.secondary}`}); the shader samples TEXCOORD_${renderedTexCoord}.`
         });
       }
-      if (tangentSpace && mesh.tangents.length === 0 && info.texCoord > 0) {
+      if (!material.unlit && tangentSpace
+        && uvSets.generatedTangent !== undefined && renderedTexCoord !== uvSets.generatedTangent) {
         diagnostics.push({
           issue: "generated-tangent-uv-mismatch",
           slot,
           texCoord: info.texCoord,
           renderedTexCoord,
           ...materialFidelityBindingFields(binding),
-          detail: `glTF ${slot} texture samples TEXCOORD_${info.texCoord}, but generated tangents are derived from TEXCOORD_0 when source tangents are absent.`
+          detail: `glTF ${slot} texture samples TEXCOORD_${renderedTexCoord}, but generated tangents are derived from TEXCOORD_${uvSets.generatedTangent}.`
         });
       }
     }
@@ -1794,12 +1798,18 @@ interface GLTFTangentGenerationContext {
   readonly mikkTSpaceWanted: boolean;
 }
 
+interface GLTFGeometryUvSources {
+  readonly primary: number;
+  readonly secondary: number | undefined;
+  readonly generatedTangent: number | undefined;
+}
+
 async function createGeometry(
   mesh: GLTFMeshAsset,
   materials: readonly (GLTFMaterialAsset | undefined)[],
   tangentGeneration: GLTFTangentGenerationContext,
   loadIssues: GLTFRenderResourceLoadIssue[]
-): Promise<Geometry> {
+): Promise<{ readonly geometry: Geometry; readonly uvSources: GLTFGeometryUvSources }> {
   // Variant switches reuse this geometry. Include every selectable material's
   // attribute needs, not only those of the material active during creation.
   // Registers which UV attribute each texture reference samples; the set collection below reads it.
@@ -1823,7 +1833,8 @@ async function createGeometry(
   // (glTF 2.0 normalTextureInfo.texCoord). A TEXCOORD_1 normal map on a mesh
   // without TEXCOORD_0 must not derive tangents from the empty set 0.
   const tangentTexCoord = material?.normalTexture?.texCoord ?? material?.clearcoat?.normalTexture?.texCoord ?? 0;
-  const tangentTexcoords = tangentTexCoord > 0 && tangentTexCoord === uvSets.secondary && texcoords1.length > 0 ? texcoords1 : texcoords;
+  const tangentFromSecondary = tangentTexCoord === uvSets.secondary && needsUv1;
+  const tangentTexcoords = tangentFromSecondary ? texcoords1 : texcoords;
   const renderTangents = needsTangent && mesh.tangents.length === 0
     ? await generateRenderTangents(mesh, tangentTexcoords, renderNormals, tangentGeneration)
     : mesh.tangents;
@@ -1867,7 +1878,16 @@ async function createGeometry(
     }
   }
   const indices = mesh.indices && mesh.indices.length > 0 ? new IndexBuffer(mesh.indices, mesh.positions.length) : null;
-  return new Geometry(vertices, indices, mesh.topology, mesh.geometry.bounds);
+  const generatedFromUv = format.hasAttribute("tangent") && mesh.tangents.length === 0
+    && mesh.topology === "triangles" && tangentTexcoords.length > 0;
+  return {
+    geometry: new Geometry(vertices, indices, mesh.topology, mesh.geometry.bounds),
+    uvSources: {
+      primary: uvSets.primary,
+      secondary: needsUv1 ? uvSets.secondary : undefined,
+      generatedTangent: generatedFromUv ? (tangentFromSecondary ? tangentTexCoord : uvSets.primary) : undefined
+    }
+  };
 }
 
 function generateMeshNormals(
