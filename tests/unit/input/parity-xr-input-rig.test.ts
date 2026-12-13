@@ -160,7 +160,7 @@ class Session extends Target implements A3DXRSessionLike {
   }
 }
 
-function setup(rigOptions: Partial<Parameters<typeof createXRInputRig>[0]> = {}) {
+function setup(rigOptions: Partial<Parameters<typeof createXRInputRig>[0]> = {}, renderFrame = () => {}) {
   const session = new Session();
   class Layer {
     readonly framebuffer = {};
@@ -175,7 +175,7 @@ function setup(rigOptions: Partial<Parameters<typeof createXRInputRig>[0]> = {})
     layerConstructor: Layer,
     getDevice: () => ({ setExternalFramebuffer: () => undefined, setViewport: () => undefined, resetViewport: () => undefined }),
     getTime: () => 0,
-    renderFrame: () => undefined
+    renderFrame
   });
   const nodes = createAuraRuntimeNodeRegistry(scene().toJSON() as AuraSceneSnapshot);
   const rig = createXRInputRig({ nodes, runtime, ...rigOptions });
@@ -375,6 +375,43 @@ describe("xr input rig: sources connect, disconnect and change slots", () => {
     expect(events).toEqual(["connected left", "disconnected left", "connected right"]);
     expect(rig.slot(0).handedness).toBe("right");
     expectVec(rig.slot(0).grip.getWorldPosition(), [0, 2, 0]);
+    await runtime.exit();
+  });
+
+  it("R187-767 submits fresh grip and hand poses to both eyes without swapping reordered sources", async () => {
+    const draws: number[][] = [];
+    const { session, runtime, rig, frame } = setup({}, () => {
+      draws.push([rig.slot(0).grip.getWorldPosition()[0], rig.slot(1).joint("wrist").getWorldPosition()[0]]);
+    });
+    const left = new Source({ handedness: "left", grip: { position: [1, 0, 0], orientation: IDENTITY } });
+    const joints = handJoints([2, 0, 0]);
+    joints["thumb-tip"] = joints["index-finger-tip"]!;
+    const right = new Source({ handedness: "right", joints });
+    const disconnected = vi.fn();
+    rig.slot(0).on("disconnected", disconnected);
+    session.inputSources = [left, right];
+    await runtime.enter("immersive-vr");
+    frame();
+    expect(rig.slot(1).pinching).toBe(true);
+    left.grip = { position: [3, 0, 0], orientation: IDENTITY };
+    right.setJoints(handJoints([4, 0, 0]));
+    session.inputSources = [right, left];
+    frame();
+    expect(draws).toEqual([[1, 2], [1, 2], [3, 4], [3, 4]]);
+    expect(disconnected).not.toHaveBeenCalled();
+    right.setJoints(joints);
+    frame();
+    expect(rig.slot(1).pinching).toBe(true);
+    session.space.fire("reset");
+    expect(rig.slot(1).pinching).toBe(false);
+    expect(rig.slot(1).hand.visible).toBe(false);
+    session.inputSources = [right];
+    frame();
+    expect(disconnected).toHaveBeenCalledOnce();
+    session.inputSources = [right, left];
+    frame();
+    expect(rig.slot(0).handedness).toBe("left");
+    expect(rig.slot(1).handedness).toBe("right");
     await runtime.exit();
   });
 

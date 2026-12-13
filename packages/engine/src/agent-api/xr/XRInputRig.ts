@@ -543,12 +543,19 @@ export function createXRInputRig(options: AuraXRInputRigOptions): AuraXRInputRig
     if (disposed) return;
     const hands = new Map<number, WebXRHandSample>();
     for (const hand of sample.hands) hands.set(hand.id, hand);
+    const sourceIds = new Set(sample.controllers.map((controller) => controller.id));
+    const bySource = new Map<number, SlotState>();
+    const available: SlotState[] = [];
+    for (const slot of slots) {
+      if (slot.sourceId !== undefined && !sourceIds.has(slot.sourceId)) disconnect(slot);
+      if (slot.sourceId === undefined) available.push(slot);
+      else bySource.set(slot.sourceId, slot);
+    }
     // Create any missing slots before posing the others: adding a slot can replace the scene.
-    if (sample.controllers.length > 0) ensureSlot(sample.controllers.length - 1);
-    sample.controllers.forEach((controller, index) => {
-      const slot = slots[index]!;
-      // The same slot index can be handed to a different source, for example when hands replace controllers.
-      if (slot.sourceId !== undefined && slot.sourceId !== controller.id) disconnect(slot);
+    while (slots.length < sample.controllers.length) available.push(ensureSlot(slots.length));
+    let nextAvailable = 0;
+    for (const controller of sample.controllers) {
+      const slot = bySource.get(controller.id) ?? available[nextAvailable++]!;
       const connecting = slot.sourceId === undefined;
       slot.sourceId = controller.id;
       slot.handedness = controller.handedness;
@@ -559,8 +566,7 @@ export function createXRInputRig(options: AuraXRInputRigOptions): AuraXRInputRig
       slot.targetRayTracked = applyMatrix(slot, "target-ray", controller.targetRayMatrix);
       showTargetRay(slot, slot.targetRayTracked);
       updateHand(slot, hands.get(controller.id));
-    });
-    for (let index = sample.controllers.length; index < slots.length; index += 1) disconnect(slots[index]!);
+    }
   };
 
   const clear = (): void => {
@@ -573,10 +579,19 @@ export function createXRInputRig(options: AuraXRInputRigOptions): AuraXRInputRig
   const removers: (() => void)[] = [];
   const runtime = options.runtime;
   if (runtime) {
-    removers.push(runtime.on("frame", ({ sample }) => update(sample)));
+    removers.push(runtime.on("pose", ({ sample }) => update(sample)));
     removers.push(runtime.on("sessionend", () => clear()));
     // After a reference-space reset every pose is stale until the next frame.
-    removers.push(runtime.on("reset", () => { for (const slot of slots) hideSlot(slot); }));
+    removers.push(runtime.on("reset", () => {
+      for (const slot of slots) {
+        if (slot.pinching) {
+          slot.pinching = false;
+          emit(slot, "pinchend");
+        }
+        slot.jointRadii.clear();
+        hideSlot(slot);
+      }
+    }));
     for (const name of SESSION_EVENTS) {
       removers.push(runtime.on(name, ({ inputSource }) => {
         if (!inputSource) return;

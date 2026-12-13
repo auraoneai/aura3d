@@ -102,6 +102,9 @@ export interface AuraXRFrameEvent {
 export interface AuraXREventMap {
   readonly sessionstart: { readonly mode: AuraXRMode; readonly provenance?: AuraXRSessionProvenance };
   readonly sessionend: { readonly mode: AuraXRMode };
+  /** Fresh tracking data, before simulation and eye submission. */
+  readonly pose: Omit<AuraXRFrameEvent, "viewCount">;
+  /** Frame completion, after eye submission. */
   readonly frame: AuraXRFrameEvent;
   readonly error: { readonly code: string; readonly message: string };
   readonly inputsourceschange: { readonly added: readonly A3DXRInputSourceLike[]; readonly removed: readonly A3DXRInputSourceLike[] };

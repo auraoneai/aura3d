@@ -57,6 +57,33 @@ function rig(session: Session, more: Record<string, unknown> = {}) {
 }
 
 describe("native WebXR frame contracts (browser-shaped mocks; no device session)", () => {
+  it("R187-762 supplies yaw-distinct reticle poses and invalidates the cached hits on reset", async () => {
+    const session = new Session();
+    const { runtime } = rig(session);
+    await runtime.enter("immersive-ar", { referenceSpace: "local", hitTest: true });
+    const straight = matrixAt(1, 0, 2);
+    const turned = new Float32Array([0, 0, -1, 0, 0, 1, 0, 0, 1, 0, 0, 0, 1, 0, 2, 1]);
+    session.requestAnimationFrame.mock.calls[0]![0](1, {
+      getHitTestResults: () => [straight, turned].map((matrix) => ({
+        getPose: (space) => {
+          expect(space).toBe(session.local);
+          return { transform: { matrix } };
+        }
+      }))
+    });
+    const hits = runtime.lastSample!.hitTests;
+    expect(hits.map(({ position, normal, referenceSpace }) => [position, normal, referenceSpace])).toEqual([
+      [[1, 0, 2], [0, 1, 0], "local"], [[1, 0, 2], [0, 1, 0], "local"]
+    ]);
+    const yaw = hits.map(({ matrix }) => Math.atan2(matrix![8]!, matrix![0]!) * 180 / Math.PI);
+    expect(Math.abs(yaw[1]! - yaw[0]! - 90)).toBeLessThan(0.1);
+    turned.fill(0);
+    expect(hits[1]!.matrix![8]).toBe(1);
+    session.local.fire("reset");
+    expect(runtime.lastSample).toBeNull();
+    await runtime.exit();
+    expect(session.cancel).toHaveBeenCalledOnce();
+  });
   it("samples native poses, iterable joint spaces, hit poses, planes, depth and light in the chosen reference space", async () => {
     const session = new Session();
     const wristSpace = {};

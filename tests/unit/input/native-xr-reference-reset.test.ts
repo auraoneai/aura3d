@@ -98,6 +98,27 @@ function visual() {
 }
 
 describe("XR reference-space resets (injected native-shaped sessions)", () => {
+  it("R187-765 delivers pose before simulation and completion, and aborts stale pose listeners", async () => {
+    const { session, runtime, hooks, makeFrame } = rig();
+    const order: string[] = [];
+    let reset = false;
+    runtime.on("pose", () => { order.push("pose"); if (reset) session.space.fire("reset"); });
+    runtime.on("pose", () => order.push("later pose"));
+    runtime.on("reset", () => order.push("reset"));
+    runtime.on("frame", () => order.push("frame"));
+    hooks.onAdvance = () => order.push("simulation");
+    hooks.onRender = () => order.push("eye");
+    await runtime.enter("immersive-vr", { referenceSpace: "local" });
+    session.step(10, makeFrame());
+    expect(order).toEqual(["pose", "later pose", "simulation", "eye", "eye", "frame"]);
+    reset = true;
+    session.step(20, makeFrame());
+    expect(order.slice(6)).toEqual(["pose", "reset"]);
+    expect(runtime.lastSample).toBeNull();
+    await runtime.exit();
+    session.frames[0]?.(30, makeFrame());
+    expect(order.slice(6)).toEqual(["pose", "reset"]);
+  });
   it("invalidates samples before reset listeners, clears helpers, and recreates them on the next frame", async () => {
     const { session, runtime, makeFrame, renderFrame } = rig();
     const visuals: Array<ReturnType<typeof visual>> = [];

@@ -220,7 +220,13 @@ export interface WebXRControllerSample {
    */
   readonly gripAngularVelocity?: readonly [number, number, number];
 }
-export interface WebXRHitTestSample { readonly position: readonly [number, number, number]; readonly normal: readonly [number, number, number] }
+export interface WebXRHitTestSample {
+  readonly position: readonly [number, number, number];
+  readonly normal: readonly [number, number, number];
+  /** Column-major hit pose in the active reference space; null for position-only results. */
+  readonly matrix: readonly number[] | null;
+  readonly referenceSpace: A3DXRReferenceSpaceType;
+}
 export interface WebXRJointSample {
   readonly position: readonly [number, number, number] | null;
   readonly orientation: readonly [number, number, number, number] | null;
@@ -515,7 +521,7 @@ export class WebXRSessionController {
     const hands = sources.filter((source) => source.hand != null).map((source) => sampleHand(id(source), source.handedness ?? "none", source.hand, frame, referenceSpace));
     const source = hitTestSource ?? this.hitTestSource;
     const hitTests = source && frame?.getHitTestResults ? safe(() => frame.getHitTestResults!(source), []).flatMap((hit) => {
-      const sampled = sampleHitTest(hit, referenceSpace);
+      const sampled = sampleHitTest(hit, referenceSpace, this.activeReferenceSpaceType);
       return sampled ? [sampled] : [];
     }) : [];
     const pose = safe(() => frame?.getViewerPose?.(referenceSpace), undefined);
@@ -682,14 +688,14 @@ function sampleViewerPose(pose: A3DXRViewerPoseLike | null | undefined): WebXRCa
   const projectionMatrix = matrix(pose?.projectionMatrix ?? pose?.views?.[0]?.projectionMatrix);
   return { tracked: Boolean(position || orientation || viewMatrix || projectionMatrix), position, orientation, viewMatrix, projectionMatrix };
 }
-function sampleHitTest(hit: A3DXRHitTestResultLike, referenceSpace: A3DXRReferenceSpaceLike): WebXRHitTestSample | null {
+function sampleHitTest(hit: A3DXRHitTestResultLike, referenceSpace: A3DXRReferenceSpaceLike, type: A3DXRReferenceSpaceType): WebXRHitTestSample | null {
   const pose = safe(() => hit.getPose?.(referenceSpace), undefined);
-  const position = vector3(pose?.transform?.position ?? hit.position);
+  const m = matrix(pose?.transform?.matrix);
+  const position = vector3(pose?.transform?.position ?? hit.position) ?? (m ? [m[12]!, m[13]!, m[14]!] as const : null);
   if (!position) return null;
   const rotation = quaternion(pose?.transform?.orientation);
-  const m = matrix(pose?.transform?.matrix);
   const normal = vector3(hit.normal) ?? (m ? [m[4]!, m[5]!, m[6]!] as const : rotation ? rotateUp(rotation) : [0, 1, 0] as const);
-  return { position, normal };
+  return { position, normal, matrix: m, referenceSpace: type };
 }
 function samplePlane(id: number, plane: A3DXRPlaneLike, frame: A3DXRFrameLike | undefined, base: A3DXRReferenceSpaceLike): WebXRPlaneSample {
   return {
