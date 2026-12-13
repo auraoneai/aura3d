@@ -8,6 +8,10 @@ three.js 0.187.0 and says whether Aura3D has it.
 - `updates/`: one CSV per step of work. Each row names a capability and its new status, with the source
   reference and the test that proves it. `matrix.csv` is rebuilt from the audit rows plus these files.
 
+- `plan/`: the full-parity and production-readiness plan (PR #1414): the
+  [engineering brief](plan/PR-1414-FULL-PARITY-AND-PRODUCTION.md) and the
+  [backlog of all 450 unresolved rows](plan/PR-1414-COMPLETE-CAPABILITY-BACKLOG.md).
+
 ## Status values
 
 | Status | Meaning |
