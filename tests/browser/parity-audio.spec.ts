@@ -78,10 +78,10 @@ test.describe("parity-audio", () => {
       // ratio isolates `distanceGain`.
       const renderEmitter = async (distance: number, model: "inverse" | "linear" | "exponential") => {
         const ctx = new OfflineAudioContext(1, SR * SECONDS, SR);
-        const listener = new audio.AudioListener({ context: ctx });
+        const listener = new audio.AudioListener({ context: ctx as unknown as AudioContext });
         listener.setTransform({ x: 0, y: 0, z: distance });
         const emitter = new audio.PositionalEmitter({
-          context: ctx,
+          context: ctx as unknown as AudioContext,
           clip: new audio.AudioClip({ buffer: tone(ctx) }),
           loop: true,
           volume: 1,
@@ -178,10 +178,10 @@ test.describe("parity-audio", () => {
       // distance/panning are identical and the ratio isolates the cone term.
       const renderCone = async (orientationZ: number) => {
         const ctx = new OfflineAudioContext(1, SR * SECONDS, SR);
-        const listener = new audio.AudioListener({ context: ctx });
+        const listener = new audio.AudioListener({ context: ctx as unknown as AudioContext });
         listener.setTransform({ x: 0, y: 0, z: -5 });
         const emitter = new audio.PositionalEmitter({
-          context: ctx,
+          context: ctx as unknown as AudioContext,
           clip: new audio.AudioClip({ buffer: tone(ctx) }),
           loop: true,
           volume: 1,
@@ -204,10 +204,10 @@ test.describe("parity-audio", () => {
       // ctx.listener.forward*/up* through syncListener.
       const renderListenerForward = async (forwardX: number, forwardZ: number) => {
         const ctx = new OfflineAudioContext(2, SR * SECONDS, SR);
-        const listener = new audio.AudioListener({ context: ctx });
+        const listener = new audio.AudioListener({ context: ctx as unknown as AudioContext });
         listener.setTransform({ x: 0, y: 0, z: 0 }, { x: forwardX, y: 0, z: forwardZ }, { x: 0, y: 1, z: 0 });
         const spatial = new audio.SpatialAudio({
-          context: ctx,
+          context: ctx as unknown as AudioContext,
           panningModel: "equalpower",
           distanceModel: "inverse",
           refDistance: 1,
@@ -309,6 +309,100 @@ test.describe("parity-audio", () => {
     expect(result.low.average).toBeGreaterThan(0);
     expect(result.high.peak).toBeGreaterThan(0);
     writeFileSync(resolve(REPORT_ROOT, "analyser.json"), `${JSON.stringify(result, null, 2)}\n`);
+  });
+
+  test("preserves one audible route through 100 live filter swaps and rejected replacements", async ({ page }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    await page.goto(`${server.origin}${HARNESS}`, { waitUntil: "domcontentloaded" });
+    const result = await page.evaluate(async () => {
+      const audio = await import("/packages/audio/src/index.ts");
+      const sampleRate = 48_000;
+      const renderTone = async (swap: boolean) => {
+        const context = new OfflineAudioContext(1, sampleRate * 0.4, sampleRate);
+        // AudioSource and AudioListener only construct and connect nodes on this borrowed context.
+        const graphContext = context as unknown as AudioContext;
+        const filter = () => audio.createAudioFilter(context, { type: "highpass", frequency: 40 });
+        const listener = new audio.AudioListener({ context: graphContext, masterVolume: 0.5 });
+        const listenerFilters = [filter(), filter()];
+        const sourceFilters = [filter(), filter()];
+        listener.setFilter(listenerFilters[0]);
+        const buffer = context.createBuffer(1, sampleRate, sampleRate);
+        const tone = buffer.getChannelData(0);
+        for (let i = 0; i < tone.length; i++) tone[i] = Math.sin(2 * Math.PI * 500 * i / sampleRate) * 0.5;
+        const source = new audio.AudioSource({
+          context: graphContext, listener, clip: new audio.AudioClip({ buffer }), volume: 0.5, filters: [sourceFilters[0]]
+        });
+        source.play();
+        const rejections: string[] = [];
+        const suspended = context.suspend(0.128).then(async () => {
+          try {
+            source.playbackRate = 2;
+            if (!swap) return;
+            for (let i = 1; i <= 100; i++) {
+              const index = i % 2;
+              source.setFilter(sourceFilters[index]);
+              listener.setFilter(listenerFilters[index]);
+            }
+            const foreign = new OfflineAudioContext(1, 512, sampleRate).createGain();
+            for (const replace of [
+              () => source.setFilters([filter(), foreign]),
+              () => listener.setFilter(foreign)
+            ]) {
+              try { replace(); } catch (error) { rejections.push((error as Error).name); }
+            }
+          } finally {
+            await context.resume();
+          }
+        });
+        const [rendered] = await Promise.all([context.startRendering(), suspended]);
+        const samples = rendered.getChannelData(0);
+        const measure = (from: number, to: number) => {
+          const window = samples.subarray(from * sampleRate, to * sampleRate);
+          let energy = 0, crossings = 0;
+          for (let i = 0; i < window.length; i++) {
+            energy += window[i]! ** 2;
+            if (i > 0 && window[i - 1]! <= 0 && window[i]! > 0) crossings++;
+          }
+          return { rms: Math.sqrt(energy / window.length), frequency: crossings / (to - from) };
+        };
+        const report = { before: measure(0.04, 0.12), after: measure(0.24, 0.36), rejections };
+        source.dispose();
+        listener.dispose();
+        return report;
+      };
+      const context = Object.assign(new OfflineAudioContext(1, 512, sampleRate), {
+        close: async () => { throw new Error("Borrowed context received close()"); }
+      });
+      const graphContext = context as unknown as AudioContext;
+      const system = new audio.AudioSystem({ context: graphContext, airplayKeepalive: false, audioSessionType: false });
+      const bus = system.mixer.createBus("impulse");
+      system.mixer.master.setVolume(0.5);
+      bus.setVolume(0.5);
+      const buffer = context.createBuffer(1, 128, sampleRate);
+      buffer.getChannelData(0)[0] = 1;
+      const impulse = new audio.AudioSource({ context: graphContext, destination: bus.input, clip: new audio.AudioClip({ buffer }), volume: 0.5 });
+      impulse.play();
+      const samples = (await context.startRendering()).getChannelData(0);
+      impulse.dispose();
+      await system.dispose();
+      return {
+        sampleRate,
+        impulse: { peak: Math.max(...samples), nonzeroSamples: samples.filter((sample) => sample !== 0).length },
+        baseline: await renderTone(false),
+        swapped: await renderTone(true)
+      };
+    });
+    writeFileSync(resolve(REPORT_ROOT, "filter-swaps.json"), `${JSON.stringify(result, null, 2)}\n`);
+    expect(errors).toEqual([]);
+    expect(result.impulse).toEqual({ peak: 0.125, nonzeroSamples: 1 });
+    expect(result.swapped.rejections).toEqual(["InvalidAccessError", "InvalidAccessError"]);
+    expect(result.swapped.before.frequency).toBeCloseTo(500, -2);
+    expect(result.swapped.after.frequency).toBeCloseTo(1000, -2);
+    for (const window of ["before", "after"] as const) {
+      expect(result.baseline[window].rms).toBeCloseTo(0.125 / Math.SQRT2, 2);
+      expect(Math.abs(20 * Math.log10(result.swapped[window].rms / result.baseline[window].rms))).toBeLessThan(0.5);
+    }
   });
 });
 
