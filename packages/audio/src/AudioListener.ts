@@ -1,5 +1,5 @@
 import type { AudioContextLike } from "./AudioContextManager";
-import { replaceAudioLinks, type AudioLink } from "./audioGraphLinks";
+import { replaceAudioLinks, validateAudioFilter, type AudioLink } from "./audioGraphLinks";
 import { syncListener, type ListenerLike } from "./game-sound/listenerSync";
 
 export interface Vec3Like {
@@ -152,9 +152,10 @@ export class AudioListener {
       throw new TypeError("Audio listener filter must be an audio node");
     }
     if (!this.context) throw new Error("AudioListener needs a context to route a filter");
+    const destination = this.context.destination;
+    validateAudioFilter(filter, destination.context ?? this.context);
     const input = this.getInput();
     if (this.masterFilter === filter) return;
-    const destination = this.context.destination;
     replaceAudioLinks(this.filterLinks(input, destination), [[input, filter], [filter, destination]]);
     this.masterFilter = filter;
   }

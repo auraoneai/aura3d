@@ -154,6 +154,28 @@ describe("AudioSource filters", () => {
     expect(voice.stopped).toBe(0);
   });
 
+  it("rejects incompatible filters before touching caller-owned connections", () => {
+    const context = new GraphContext();
+    const first = labelled(context, "first");
+    const second = labelled(context, "second");
+    first.connect(second);
+    const connect = vi.spyOn(first, "connect");
+    const foreignContext = new GraphContext();
+    const foreign = Object.assign(labelled(foreignContext, "foreign"), { context: foreignContext });
+    vi.spyOn(second, "connect").mockImplementationOnce(() => { throw new DOMException("different context", "InvalidAccessError"); });
+    const sink = Object.assign(new GraphNode("sink"), { numberOfOutputs: 0 });
+    const source = new AudioSource({ context: context.like, clip: clip() });
+    source.play();
+
+    expect(() => source.setFilters([asNode(first), asNode(second), asNode(foreign)])).toThrow(/different context/);
+    expect(first.outputs).toEqual([second]);
+    expect(() => source.setFilters([asNode(first), asNode(second), asNode(sink)])).toThrow(/input and output/);
+    expect(connect).not.toHaveBeenCalled();
+    expect(first.outputs).toEqual([second]);
+    const voice = context.ofKind<GraphBufferSource>("buffer-source")[0]!;
+    expect(pathsToDestination(voice, context.destination)).toEqual([["buffer-source", "gain", "destination"]]);
+  });
+
   it("keeps a filter's other connections: only the links the source made are removed", () => {
     const context = new GraphContext();
     const shared = labelled(context, "shared");

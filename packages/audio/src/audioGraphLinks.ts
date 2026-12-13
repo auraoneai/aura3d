@@ -5,6 +5,16 @@ interface AudioLinkSource {
 
 export type AudioLink = readonly [AudioLinkSource, AudioNode];
 
+/** Check native connect requirements before touching any borrowed edges. */
+export function validateAudioFilter(filter: AudioNode, context: object): void {
+  if (filter.context && filter.context !== context) {
+    throw new DOMException("Audio filter belongs to a different context", "InvalidAccessError");
+  }
+  if (filter.numberOfInputs === 0 || filter.numberOfOutputs === 0) {
+    throw new DOMException("Audio filters must have an input and output", "IndexSizeError");
+  }
+}
+
 export function disconnectAudioLink([source, destination]: AudioLink): void {
   try {
     source.disconnect(destination);

@@ -345,12 +345,17 @@ test.describe("parity-audio", () => {
               listener.setFilter(listenerFilters[index]);
             }
             const foreign = new OfflineAudioContext(1, 512, sampleRate).createGain();
+            const first = filter();
+            const second = filter();
+            first.connect(second);
             for (const replace of [
-              () => source.setFilters([filter(), foreign]),
+              () => source.setFilters([first, second, foreign]),
               () => listener.setFilter(foreign)
             ]) {
               try { replace(); } catch (error) { rejections.push((error as Error).name); }
             }
+            // Web Audio throws if the caller's original connection is gone.
+            first.disconnect(second);
           } finally {
             await context.resume();
           }

@@ -1,6 +1,6 @@
 import type { AudioClip } from "./AudioClip";
 import type { AudioContextLike } from "./AudioContextManager";
-import { disconnectAudioLink, replaceAudioLinks, type AudioLink } from "./audioGraphLinks";
+import { disconnectAudioLink, replaceAudioLinks, validateAudioFilter, type AudioLink } from "./audioGraphLinks";
 import {
   createMediaElementAudioSourceAdapter,
   createMediaStreamAudioSourceAdapter,
@@ -251,6 +251,7 @@ export class AudioSource {
       if (!filter || typeof filter.connect !== "function" || typeof filter.disconnect !== "function") {
         throw new TypeError("Audio source filters must be audio nodes");
       }
+      validateAudioFilter(filter, this.gain.context ?? this.options.context);
     }
     if (new Set(filters).size !== filters.length) throw new TypeError("Audio source filters must not repeat a node");
     const next = [...filters];
