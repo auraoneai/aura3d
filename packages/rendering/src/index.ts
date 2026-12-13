@@ -89,6 +89,8 @@ export { Geometry, computeBounds } from "./Geometry";
 export { GeometryAttribute } from "./geometry/GeometryAttribute";
 export type { GeometryAttributeData, GeometryAttributeSource } from "./geometry/GeometryAttribute";
 export type { BoundingSphere3, GeometryJSON } from "./geometry/GeometryOps";
+export { geometryJSONFromThree, geometryJSONToThree } from "./geometry/ThreeGeometryJSON";
+export type { GeometryJSONToThreeOptions, ThreeBufferAttributeJSON, ThreeBufferGeometryJSON, ThreeTypedArrayName } from "./geometry/ThreeGeometryJSON";
 export type { Bounds3, BoxGeometryOptions, CapsuleGeometryOptions, CylinderGeometryOptions, GeometryDrawRange, GeometryGroup, GeometryMorphTarget, PlaneGeometryOptions, ScreenSpaceLineSegment, TorusGeometryOptions, UVSphereGeometryOptions } from "./Geometry";
 export { createPrimitiveGeometry, clearPrimitiveGeometryCache, primitiveGeometryCacheSize } from "./geometry/Primitives";
 export type { AuraPrimitiveKind, AuraParityPrimitiveParams } from "./geometry/Primitives";

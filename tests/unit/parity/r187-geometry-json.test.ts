@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { Geometry } from "../../../packages/rendering/src/Geometry";
+import * as renderingEntry from "../../../packages/rendering/src/index";
 import { geometryJSONFromThree, geometryJSONToThree, type ThreeBufferGeometryJSON } from "../../../packages/rendering/src/geometry/ThreeGeometryJSON";
 
 // R187-311: three.js BufferGeometry JSON <-> Aura3D GeometryJSON round trips.
@@ -99,6 +100,11 @@ describe("R187-311 BufferGeometry JSON adapter", () => {
     restored.attributes.forEach((attribute, i) => expect(attribute.array).toEqual(original.attributes[i]!.array));
     expect(restored.index).toEqual(original.index);
     expect(restored.groups).toEqual(original.groups);
+  });
+
+  it("is exported from the rendering package entry", () => {
+    expect(renderingEntry.geometryJSONFromThree).toBe(geometryJSONFromThree);
+    expect(renderingEntry.geometryJSONToThree).toBe(geometryJSONToThree);
   });
 
   it("fails unsupported fields by path instead of dropping them", () => {

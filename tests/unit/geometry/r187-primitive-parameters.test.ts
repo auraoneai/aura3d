@@ -226,7 +226,7 @@ describe("R187-365 PlaneGeometry XY layout", () => {
       expect(attr(ground, 0, "normal")).toEqual([0, 1, 0]);
     });
     expect(() => build("plane", { layout: "yz" as never })).toThrowError(RangeError);
-    expect(() => primitives.plane({ params: { layout: "xy" } as AuraPrimitiveParams })).not.toThrow();
+    expect(() => primitives.plane({ params: { layout: "xy" } })).not.toThrow();
   });
 });
 
@@ -257,6 +257,6 @@ describe("R187-353 BoxGeometry face slots", () => {
       expect(plain.groups).toBeUndefined();
       expect(Array.from(grouped.vertexBuffer.floats)).toEqual(Array.from(plain.vertexBuffer.floats));
     });
-    expect(() => primitives.box({ params: { materialGroups: true } as AuraPrimitiveParams })).not.toThrow();
+    expect(() => primitives.box({ params: { materialGroups: true } })).not.toThrow();
   });
 });

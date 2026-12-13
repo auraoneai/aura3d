@@ -704,6 +704,10 @@ export interface AuraPrimitiveParams {
   readonly bevelSegments?: number;
   /** closed loop for `tube`. */
   readonly closed?: boolean;
+  /** plane: `"xy"` builds a +Z-facing wall with V up (three's PlaneGeometry); default `"xz"` ground. */
+  readonly layout?: "xz" | "xy";
+  /** box: attach six face groups in three's order (+x, -x, +y, -y, +z, -z map to material 0..5). */
+  readonly materialGroups?: boolean;
 }
 
 export interface AuraRootLodLevelSpec {
