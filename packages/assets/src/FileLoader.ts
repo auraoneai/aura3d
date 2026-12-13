@@ -31,7 +31,7 @@ export interface FileLoaderOptions extends AssetRequestOptions {
  * console.log(manifest.levels.length);
  */
 export class FileLoader<T = unknown> {
-  /** three's `loader.responseType` — default `""` mirrors three's ArrayBuffer. */
+  /** Defaults to `"arraybuffer"`; the empty string also selects an ArrayBuffer. */
   responseType: FileLoaderResponseType = "arraybuffer";
   /** three's `loader.mimeType` — applied via `Blob` type or left to the response. */
   mimeType?: string;

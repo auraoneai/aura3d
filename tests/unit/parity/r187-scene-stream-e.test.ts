@@ -1,0 +1,45 @@
+import { describe, expect, it } from "vitest";
+import { Skeleton } from "@aura3d/animation";
+import { createCornerFramedCamera, frameCorners } from "@aura3d/scene";
+import { Vector3, Matrix4 } from "@aura3d/math";
+
+describe("R187 scene stream E", () => {
+  it("R187-383: estimates FOV without moving the near plane and frames the portal corners", () => {
+    const camera = createCornerFramedCamera({ near: 0.1, far: 100 });
+    camera.transform.setPosition(0, 1, 4);
+    const corners = [[-1, 0, 0], [1, 0, 0], [-1, 2, 0], [1, 2, 0]] as const;
+    frameCorners(camera, corners[0], corners[1], corners[2], { estimateViewFrustum: true });
+    expect(camera.near).toBe(0.1);
+    const projection = new Matrix4([...camera.projectionMatrix]).multiply(new Matrix4([...camera.viewMatrix]));
+    for (const [index, corner] of corners.entries()) {
+      const point = projection.transformPoint(new Vector3(...corner));
+      expect(Math.abs(point.x - (corner[0]))).toBeLessThanOrEqual(1e-5);
+      expect(Math.abs(point.y - (index < 2 ? -1 : 1))).toBeLessThanOrEqual(1e-5);
+    }
+  });
+
+  it("R187-439: verifies all 65 packed bone matrices against an independent translation-chain oracle", () => {
+    const skeleton = new Skeleton(Array.from({ length: 65 }, (_, i) => ({
+      name: `joint-${i}`,
+      parentIndex: i - 1,
+      translation: [0, 0.25, 0] as const
+    })));
+    skeleton.calculateInverses();
+    const clone = skeleton.clone();
+    clone.bones[0]!.translation = [2.5, 0.25, 0];
+    clone.bones[32]!.translation = [0, 0.25, 0.5];
+    const { data, size } = clone.computeBoneTexture();
+    expect(size).toBe(20);
+    for (let bone = 0; bone < 65; bone++) {
+      const expected = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 2.5, 0, bone >= 32 ? 0.5 : 0, 1];
+      for (const [component, value] of expected.entries()) {
+        expect(Math.abs(data[bone * 16 + component]! - value)).toBeLessThanOrEqual(1e-5);
+      }
+    }
+    expect(data.subarray(65 * 16).every((value) => value === 0)).toBe(true);
+    expect(skeleton.bones[0]!.translation).toEqual([0, 0.25, 0]);
+    expect(skeleton.bones[32]!.translation).toEqual([0, 0.25, 0]);
+    clone.pose();
+    expect(clone.computeBoneTexture()).toEqual(skeleton.computeBoneTexture());
+  });
+});
