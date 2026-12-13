@@ -82,6 +82,7 @@ function modelMaterialTarget(target: unknown, index: number): ((name: string) =>
   if (target === undefined) return undefined;
   const entries: readonly unknown[] = Array.isArray(target) ? target : [target];
   const matchers = Array.from(entries, (entry): ((name: string) => boolean) => {
+    if (entry === "*") return () => true;
     if (typeof entry === "string") return (name) => name === entry;
     let expression: RegExp;
     try {

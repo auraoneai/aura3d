@@ -186,6 +186,22 @@ describe("imported models: render-state options per material name", () => {
     });
   });
 
+  it.each([{ target: "*" }, { target: ["unmatched", "*"] }] as const)("uses the same wildcard for opacity and blending ($target)", ({ target }) => {
+    const options = {
+      material: material.pbr({ opacity: 0.5 }),
+      materialOverrides: [{ target, opacity: 1 }]
+    };
+    const renderState = loadedState("Body", options);
+    const surface = new Material({
+      name: "Body", shaderKey: "unused", renderState, parameters: { u_baseColor: [1, 1, 1, 1] }
+    });
+    const lowered = applyModelTintBridge(node(options)).materialOverrides ?? [];
+    applyMaterialOverrides(snapshotMaterials([surface]), [surface], lowered.filter((entry) => !("renderState" in entry)));
+    expect(surface.getParameter("u_baseColor")).toEqual([1, 1, 1, 1]);
+    expect(surface.renderState).toMatchObject({ blend: false, depthWrite: true });
+    surface.dispose();
+  });
+
   it("validates the options when the node is compiled and names the entry", () => {
     expect(() => applyModelTintBridge(node({ materialOverrides: [{ target: "Decal", depthFunc: "sometimes" as never }] }))).toThrow(/materialOverrides\[0\].*depthFunc must be one of/);
     expect(() => applyModelTintBridge(node({ material: material.pbr({ stencil: { ref: 999 } }) }))).toThrow(/\.material.*stencil\.ref/);
