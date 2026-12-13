@@ -543,6 +543,47 @@ describe("xr input rig: select and squeeze reach the slot of their source", () =
 });
 
 describe("xr input rig: hand joints", () => {
+  it("R187-753 raycasts from the pinch midpoint and suppresses hits while attached", async () => {
+    const targets: AuraRuntimeNodeHandle[] = [];
+    const { session, runtime, rig, nodes, frame } = setup({ pointers: { mode: "hand", targets: () => targets } });
+    for (const [id, z] of [["far", -4], ["near", -2]] as const) {
+      targets.push(nodes.add!(primitives.box({ position: [0, 0, z], size: 1 }).runtime({ id })));
+    }
+    const source = new Source({ handedness: "left", ray: { position: [5, 0, 0], orientation: IDENTITY } });
+    session.inputSources = [source];
+    const slot = rig.slot(0);
+    const events: string[] = [];
+    slot.on("pinchstart", () => events.push("start"));
+    slot.on("pinchend", () => events.push("end"));
+    await runtime.enter("immersive-vr");
+    try {
+      for (const mm of [16, 14, 16, 23]) {
+        source.setJoints({
+          "thumb-tip": { position: [0, 0, 0], orientation: IDENTITY },
+          "index-finger-tip": { position: [mm / 1000, 0, 0], orientation: IDENTITY }
+        });
+        frame();
+        expect(slot.pointerHit?.nodeId).toBe("near");
+        expect(Math.abs(slot.pointerHit!.distance - 1.5)).toBeLessThan(0.001);
+        expectVec(nodes.require("xr-input/0/hand/cursor").getWorldPosition(), [mm / 2000, 0, -1.5]);
+      }
+      expect(events).toEqual(["start", "end"]);
+      slot.setPointerAttached(true);
+      expect(slot.pointerHit).toBeUndefined();
+      frame();
+      expect(slot.pointerHit).toBeUndefined();
+      expect(nodes.require("xr-input/0/hand/cursor").visible).toBe(false);
+      slot.setPointerAttached(false);
+      frame();
+      expect(slot.pointerHit?.nodeId).toBe("near");
+      source.setJoints(null);
+      frame();
+      expect(slot.pointerHit).toBeUndefined();
+    } finally {
+      await runtime.exit();
+    }
+  });
+
   it("moves all 25 joint nodes to their joint poses and reports each radius", async () => {
     const { session, runtime, rig, frame } = setup();
     const bent = axisAngle([0, 0, 1], 0.6);

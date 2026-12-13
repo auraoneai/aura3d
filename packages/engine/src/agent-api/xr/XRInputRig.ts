@@ -5,7 +5,8 @@ import type { AuraQuat } from "../../contracts/sceneGraph.js";
 import { group } from "../nodes/groups.js";
 import { primitives } from "../nodes/primitives.js";
 import type { AuraNodeBuilder } from "../nodes/builder.js";
-import type { AuraColor, AuraRuntimeNodeHandle, AuraSceneNode } from "../nodes/types.js";
+import type { AuraColor, AuraRuntimeNodeHandle, AuraSceneNode, AuraVec3 } from "../nodes/types.js";
+import { raycastFirst, type SceneQueryHit } from "../SceneQueries.js";
 import type { AuraXRRuntime } from "./types.js";
 
 /**
@@ -126,6 +127,10 @@ export interface AuraXRPointerOptions {
   /** Length in metres. Defaults to 5. */
   readonly length?: number;
   readonly color?: AuraColor;
+  /** Hand mode casts from the thumb/index midpoint along the native target-ray direction. */
+  readonly mode?: "controller" | "hand";
+  /** Only these handles are eligible for hand pointer hits; XR visuals are not queried implicitly. */
+  readonly targets?: () => readonly AuraRuntimeNodeHandle[];
 }
 
 /**
@@ -217,6 +222,10 @@ export interface AuraXRInputSlot {
   readonly handTracked: boolean;
   /** True between `pinchstart` and `pinchend`. */
   readonly pinching: boolean;
+  /** Nearest hand-pointer hit from the latest tracked frame, unless attached. */
+  readonly pointerHit: SceneQueryHit | undefined;
+  /** Suspend hand-pointer hits while this slot holds an object. */
+  setPointerAttached(attached: boolean): void;
   /** The node that follows one hand joint. Its local scale is 1; `jointRadius` gives the joint's size. */
   joint(name: AuraXRHandJointName): AuraRuntimeNodeHandle;
   /** The radius in metres the device reported for a joint, or 0 when unknown. */
@@ -271,6 +280,8 @@ interface SlotState {
   targetRayTracked: boolean;
   handTracked: boolean;
   pinching: boolean;
+  pointerHit?: SceneQueryHit;
+  pointerAttached: boolean;
   readonly api: AuraXRInputSlot;
 }
 
@@ -327,6 +338,7 @@ export function createXRInputRig(options: AuraXRInputRigOptions): AuraXRInputRig
   if (!Number.isInteger(initialSlots) || initialSlots < 0) throw new RangeError("XR input rig slot count must be a non-negative integer.");
   const controllerModel = options.controllerModels === true ? {} : options.controllerModels || undefined;
   const pointer = options.pointers === true ? {} : options.pointers || undefined;
+  const handPointer = pointer?.mode === "hand" ? pointer : undefined;
   const handModel = options.handModels === true ? {} : options.handModels || undefined;
   const fallbackRadius = handModel?.fallbackJointRadius ?? 0.008;
   const pointerLength = pointer?.length ?? 5;
@@ -364,7 +376,7 @@ export function createXRInputRig(options: AuraXRInputRigOptions): AuraXRInputRig
       );
     }
     const rayChildren: AuraSceneNode[] = [];
-    if (pointer) {
+    if (pointer && !handPointer) {
       // A unit box spans -0.5 to 0.5: scaled to the length and moved half its length forward, it runs from the origin along -Z.
       rayChildren.push(hiddenNode(primitives.box({
         name: `xr pointer ${index}`, scale: [0.002, 0.002, pointerLength], position: [0, 0, -pointerLength / 2], castShadow: false, receiveShadow: false,
@@ -377,6 +389,12 @@ export function createXRInputRig(options: AuraXRInputRigOptions): AuraXRInputRig
         material: { color: handModel.color ?? "#e8c4a8", roughness: 0.7 }
       }).runtime({ id: `${base}/hand/${name}/model` }))
     ] : []).runtime({ id: `${base}/hand/${name}` })));
+    if (handPointer) {
+      jointNodes.push(hiddenNode(primitives.sphere({
+        name: `xr hand pointer ${index}`, scale: 0.008, castShadow: false, receiveShadow: false,
+        material: { color: handPointer.color ?? "#ffffff", emissive: handPointer.color ?? "#ffffff", emissiveIntensity: 1 }
+      }).runtime({ id: `${base}/hand/cursor` })));
+    }
     // The slot root stays visible at the origin; it only groups the three tracked nodes.
     return group(`xr input ${index}`, [
       hiddenNode(group(`xr grip ${index}`, gripChildren).runtime({ id: `${base}/grip` })),
@@ -413,6 +431,7 @@ export function createXRInputRig(options: AuraXRInputRigOptions): AuraXRInputRig
       index, base, jointRadii: new Map(), listeners: new Map(),
       sourceId: undefined, handedness: "none", controller: undefined,
       gripTracked: false, targetRayTracked: false, handTracked: false, pinching: false,
+      pointerAttached: false,
       api: undefined as unknown as AuraXRInputSlot
     };
     (state as { api: AuraXRInputSlot }).api = {
@@ -427,6 +446,11 @@ export function createXRInputRig(options: AuraXRInputRigOptions): AuraXRInputRig
       get targetRayTracked() { return state.targetRayTracked; },
       get handTracked() { return state.handTracked; },
       get pinching() { return state.pinching; },
+      get pointerHit() { return state.pointerHit; },
+      setPointerAttached(attached) {
+        state.pointerAttached = attached;
+        if (attached) clearHandPointer(state);
+      },
       joint(name) {
         if (!XR_HAND_JOINT_NAMES.includes(name)) throw new RangeError(`Unknown XR hand joint "${String(name)}".`);
         return live(state, `hand/${name}`);
@@ -470,7 +494,7 @@ export function createXRInputRig(options: AuraXRInputRigOptions): AuraXRInputRig
   };
   const showTargetRay = (slot: SlotState, visible: boolean): void => {
     show(slot, "target-ray", visible);
-    if (pointer) show(slot, "target-ray/pointer", visible);
+    if (pointer && !handPointer) show(slot, "target-ray/pointer", visible);
   };
   const showJoint = (slot: SlotState, name: AuraXRHandJointName, visible: boolean): void => {
     show(slot, `hand/${name}`, visible);
@@ -492,7 +516,28 @@ export function createXRInputRig(options: AuraXRInputRigOptions): AuraXRInputRig
     showGrip(slot, false);
     showTargetRay(slot, false);
     show(slot, "hand", false);
+    clearHandPointer(slot);
     for (const name of XR_HAND_JOINT_NAMES) showJoint(slot, name, false);
+  };
+
+  const clearHandPointer = (slot: SlotState): void => {
+    slot.pointerHit = undefined;
+    if (handPointer && get(`${slot.base}/hand/cursor`)) show(slot, "hand/cursor", false);
+  };
+
+  const updateHandPointer = (slot: SlotState, thumb: AuraVec3, index: AuraVec3): void => {
+    if (!handPointer) return;
+    const ray = slot.controller?.targetRayMatrix;
+    if (!ray || slot.pointerAttached) { clearHandPointer(slot); return; }
+    const origin: AuraVec3 = [
+      (thumb[0] + index[0]) / 2, (thumb[1] + index[1]) / 2, (thumb[2] + index[2]) / 2
+    ];
+    const direction: AuraVec3 = [-ray[8]!, -ray[9]!, -ray[10]!];
+    slot.pointerHit = handPointer.targets
+      ? raycastFirst({ origin, direction, maxDistance: pointerLength }, { handles: handPointer.targets(), mode: "mesh" })
+      : undefined;
+    live(slot, "hand/cursor").setPosition(...(slot.pointerHit?.point ?? origin));
+    show(slot, "hand/cursor", true);
   };
 
   const disconnect = (slot: SlotState): void => {
@@ -503,6 +548,7 @@ export function createXRInputRig(options: AuraXRInputRigOptions): AuraXRInputRig
     slot.sourceId = undefined;
     slot.controller = undefined;
     slot.handedness = "none";
+    slot.pointerAttached = false;
     slot.jointRadii.clear();
   };
 
@@ -529,13 +575,17 @@ export function createXRInputRig(options: AuraXRInputRigOptions): AuraXRInputRig
     const thumb = tracked ? hand.joints["thumb-tip"]?.position : undefined;
     const index = tracked ? hand.joints["index-finger-tip"]?.position : undefined;
     if (thumb && index) {
+      updateHandPointer(slot, thumb, index);
       const distance = Math.hypot(thumb[0] - index[0], thumb[1] - index[1], thumb[2] - index[2]);
       // Release at a slightly larger distance than the press, so a pinch held at the limit does not flicker.
       if (!slot.pinching && distance <= pinchDistance) { slot.pinching = true; emit(slot, "pinchstart"); }
       else if (slot.pinching && distance > pinchDistance * 1.5) { slot.pinching = false; emit(slot, "pinchend"); }
-    } else if (slot.pinching) {
-      slot.pinching = false;
-      emit(slot, "pinchend");
+    } else {
+      clearHandPointer(slot);
+      if (slot.pinching) {
+        slot.pinching = false;
+        emit(slot, "pinchend");
+      }
     }
   };
 
