@@ -68,9 +68,9 @@ export interface SceneQueryHit {
   readonly barycentric?: readonly [number, number, number];
   /** Line and points hits: the segment (line) or point (points) that was hit, in draw order. */
   readonly index?: number;
-  /** Line and points hits: shortest world distance between the ray and the line or point. */
+  /** Line and points hits: world distance between `point` and `pointOnObject`. */
   readonly distanceToRay?: number;
-  /** Line and points hits: the closest point on the line, or the point itself. `point` is on the ray. */
+  /** Sampled line or point position. For projected strokes this matches the raster depth at the pointer. */
   readonly pointOnObject?: AuraVec3;
 }
 

@@ -11,7 +11,7 @@ import { lineSegmentPairs } from "./LineSegmentPairs.js";
 
 /** One line, point or sprite hit, before the node identity is attached. */
 export interface GraphPrimitiveHit {
-  /** Where the ray comes closest (line, point) or crosses the quad (sprite), in world coordinates. */
+  /** World point on the ray at the hit depth. */
   readonly point: AuraVec3;
   /** Distance along the ray to `point`. */
   readonly distance: number;
@@ -19,9 +19,9 @@ export interface GraphPrimitiveHit {
   readonly normal: AuraVec3;
   /** Segment index for a line, point index for points; absent for a sprite. */
   readonly index?: number;
-  /** Shortest world distance between the ray and the line or point; 0 for a sprite. */
+  /** World distance from the ray hit to the sampled point on the primitive. */
   readonly distanceToRay: number;
-  /** Closest point on the line itself, or the point itself. */
+  /** Sampled point on the line itself, or the point itself. */
   readonly pointOnPrimitive?: AuraVec3;
   /** Position on the sprite quad, (0, 0) bottom-left to (1, 1) top-right. */
   readonly uv?: readonly [number, number];
@@ -113,8 +113,9 @@ function clipPosition(matrix: Float32Array, [x, y, z]: AuraVec3) {
 }
 
 function pickPixelStroke(
-  start: AuraVec3, end: AuraVec3, width: number, { viewProjection, viewport: [w, h], ndc }: LineQueryProjection
-): readonly [AuraVec3, AuraVec3] | undefined {
+  start: AuraVec3, end: AuraVec3, width: number, origin: AuraVec3, direction: AuraVec3,
+  { viewProjection, viewport: [w, h], ndc }: LineQueryProjection
+): ReturnType<typeof closestRaySegment> | undefined {
   const a = clipPosition(viewProjection, start);
   const b = clipPosition(viewProjection, end);
   let from = 0;
@@ -126,21 +127,40 @@ function pickPixelStroke(
     if (last < 0) to = Math.min(to, first / (first - last));
   }
   if (from >= to) return undefined;
-  const pixel = (t: number): readonly [number, number] => {
-    const invW = 0.5 / Math.max(a.w + (b.w - a.w) * t, 1e-6);
-    return [(a.x + (b.x - a.x) * t) * invW * w, (a.y + (b.y - a.y) * t) * invW * h];
+  const pixel = (t: number) => {
+    const invW = 1 / Math.max(a.w + (b.w - a.w) * t, 1e-6);
+    return {
+      x: (a.x + (b.x - a.x) * t) * invW * w * 0.5,
+      y: (a.y + (b.y - a.y) * t) * invW * h * 0.5,
+      depth: (a.z + (b.z - a.z) * t) * invW,
+      invW
+    };
   };
-  const [x0, y0] = pixel(from);
-  const [x1, y1] = pixel(to);
-  const dx = x1 - x0, dy = y1 - y0;
-  const length = Math.hypot(dx, dy);
-  if (!(length > 1e-5)) return undefined;
-  const x = ndc[0] * w * 0.5 - x0, y = ndc[1] * h * 0.5 - y0;
-  const alongPixels = (x * dx + y * dy) / length;
-  const acrossPixels = (x * dy - y * dx) / length;
-  if (alongPixels < 0 || alongPixels > length || Math.abs(acrossPixels) > width / 2) return undefined;
-  const delta = sub(end, start);
-  return [along(start, delta, from), along(start, delta, to)];
+  const p0 = pixel(from), p1 = pixel(to);
+  const dx = p1.x - p0.x, dy = p1.y - p0.y;
+  const pixelLength = Math.hypot(dx, dy);
+  if (!(pixelLength > 1e-5)) return undefined;
+  const x = ndc[0] * w * 0.5 - p0.x, y = ndc[1] * h * 0.5 - p0.y;
+  const fraction = (x * dx + y * dy) / (pixelLength * pixelLength);
+  const acrossPixels = (x * dy - y * dx) / pixelLength;
+  if (fraction < 0 || fraction > 1 || Math.abs(acrossPixels) > width / 2) return undefined;
+
+  // The rasterizer interpolates NDC depth in screen space. Recover the
+  // corresponding 3D point using perspective-correct segment weights.
+  const startWeight = (1 - fraction) * p0.invW;
+  const endWeight = fraction * p1.invW;
+  const s = (from * startWeight + to * endWeight) / (startWeight + endWeight);
+  const onSegment = along(start, sub(end, start), s);
+  const depth = p0.depth + (p1.depth - p0.depth) * fraction;
+  // Intersect the pointer ray with the plane clip.z = depth * clip.w.
+  const normal: AuraVec3 = [
+    viewProjection[2]! - depth * viewProjection[3]!,
+    viewProjection[6]! - depth * viewProjection[7]!,
+    viewProjection[10]! - depth * viewProjection[11]!
+  ];
+  const t = dot(normal, sub(onSegment, origin)) / dot(normal, direction);
+  if (!Number.isFinite(t)) return undefined;
+  return { t, onSegment, distance: length(sub(along(origin, direction, t), onSegment)) };
 }
 
 /**
@@ -166,9 +186,9 @@ export function intersectLineNode(
     const end = indices ? indices[j]! : j;
     if (!Number.isInteger(start) || start < 0 || start >= count || !Number.isInteger(end) || end < 0 || end >= count) continue;
     const a = at(start), b = at(end);
-    const screen = projection && pixelWidth > 0 ? pickPixelStroke(a, b, pixelWidth, projection) : undefined;
+    const screen = projection && pixelWidth > 0 ? pickPixelStroke(a, b, pixelWidth, origin, direction, projection) : undefined;
     if (!screen && threshold === undefined) continue;
-    const closest = closestRaySegment(origin, direction, screen?.[0] ?? a, screen?.[1] ?? b);
+    const closest = screen ?? closestRaySegment(origin, direction, a, b);
     if ((!screen && closest.distance > (threshold ?? 0) + strokeRadius) || closest.t < near || closest.t > far) continue;
     hits.push({
       point: along(origin, direction, closest.t), distance: closest.t, normal: backward(direction),

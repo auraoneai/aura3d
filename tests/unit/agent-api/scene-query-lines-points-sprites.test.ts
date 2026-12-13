@@ -112,6 +112,20 @@ describe("raycast: lines", () => {
     expect(raycastFirst({ camera, ndc: [0.5, 0.02] }, options)).toBeUndefined();
     expect(raycastFirst({ camera: { ...camera, far: 2 }, ndc: [0.7, 0.02] }, options)).toBeUndefined();
   });
+
+  it("sorts a receding stroke by its raster depth where it overlaps the pointer", () => {
+    const camera = { position: [0, 0, 0], target: [0, 0, -1], fov: 90, near: 0.1 } as const;
+    const stroke = lines.fat({ name: "stroke", points: [[-0.1, 0.35, -1], [0.8, 2.8, -8]], width: 80 }).toJSON();
+    const occluder = primitives.box({ name: "occluder", size: 0.2 }).position(0, 0, -1.5).toJSON();
+    const ray = { camera, ndc: [0, 0] } as const;
+    const options = { nodes: [stroke, occluder], mode: "mesh", lineViewport: [200, 200] } as const;
+    const hits = raycast(ray, options);
+    expect(hits[0]?.nodeName).toBe("occluder");
+    const strokeHit = hits.find((hit) => hit.nodeName === "stroke")!;
+    expect(strokeHit.distance).toBeCloseTo(16 / 9);
+    close(strokeHit.pointOnObject, [0, 0.35 * 16 / 9, -16 / 9]);
+    expect(raycast(ray, { ...options, nodes: [stroke], near: 1.6, far: 1.9 })).toHaveLength(1);
+  });
 });
 
 describe("raycast: points", () => {
