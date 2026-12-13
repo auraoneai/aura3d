@@ -31,6 +31,8 @@ declare global {
     __R187_AUTHORED_CUBE__?: {
       backend?: string;
       samples?: readonly (readonly number[][])[];
+      faceDrawCalls?: readonly number[];
+      faceMaxChannels?: readonly number[];
       reflected?: readonly number[];
       errors?: readonly string[];
       failure?: string;
@@ -131,14 +133,29 @@ async function authoredCubeCapture(): Promise<void> {
     authored.add(primitives.box({ name: id, size: [1.5, 1.5, 1.5], material: faceColor(colors[index]!) }).position(x, y, z).runtime({ id }));
   });
   const samples: number[][][] = [];
+  let faceMaxChannels: number[] = [];
+  const faceDrawCalls: number[] = [];
+  const renderProbeFace = Renderer.prototype.renderProbeFace;
+  Renderer.prototype.renderProbeFace = function (...args) {
+    const diagnostics = renderProbeFace.apply(this, args);
+    if (args[2].label.startsWith("wall-cube-cube-")) faceDrawCalls[args[1]] = diagnostics.drawCalls;
+    return diagnostics;
+  };
   const original = CubeCameraReflectionCapture.prototype.captureAsync;
   CubeCameraReflectionCapture.prototype.captureAsync = async function (...args) {
     const result = await original.apply(this, args);
     if (result.probe.id === "wall-cube") {
+      faceMaxChannels = [];
       samples.push(result.texture.cubeFaces.map((face) => {
         const mip = face.mipLevels[0]!;
+        const data = mip.data as Uint8Array;
+        let maxChannel = 0;
+        for (let pixel = 0; pixel < data.length; pixel += 4) {
+          maxChannel = Math.max(maxChannel, data[pixel]!, data[pixel + 1]!, data[pixel + 2]!);
+        }
+        faceMaxChannels.push(maxChannel);
         const offset = ((mip.height >> 1) * mip.width + (mip.width >> 1)) * 4;
-        return Array.from((mip.data as Uint8Array).subarray(offset, offset + 3));
+        return Array.from(data.subarray(offset, offset + 3));
       }));
     }
     return result;
@@ -172,6 +189,8 @@ async function authoredCubeCapture(): Promise<void> {
       window.__R187_AUTHORED_CUBE__ = {
         backend: String(app.backend),
         samples: [before, samples.at(-1)!],
+        faceDrawCalls,
+        faceMaxChannels,
         reflected: Array.from(presented.data.subarray(center, center + 3)),
         errors: app.diagnostics().errors
       };
@@ -179,6 +198,7 @@ async function authoredCubeCapture(): Promise<void> {
       await app.disposeAsync();
     }
   } finally {
+    Renderer.prototype.renderProbeFace = renderProbeFace;
     CubeCameraReflectionCapture.prototype.captureAsync = original;
     stage.remove();
   }

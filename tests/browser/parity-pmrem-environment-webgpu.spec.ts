@@ -47,13 +47,19 @@ test.describe("r187 parity s11: a prefiltered environment lights a scene on WebG
 
   test("WebGPU: an authored cube publishes oriented face colors at the configured interval", async ({ page }) => {
     test.setTimeout(120_000);
+    const consoleIssues: string[] = [];
+    page.on("console", message => {
+      if (consoleIssues.length < 12 && (message.type() === "error" || message.type() === "warning")) {
+        consoleIssues.push(message.text());
+      }
+    });
     await page.goto(`${server.origin}/tests/browser/parity-pmrem-environment-harness.html?cube`, { waitUntil: "domcontentloaded" });
     await page.waitForFunction(() => Boolean(window.__R187_AUTHORED_CUBE__), undefined, { timeout: 100_000 });
     const result = await page.evaluate(() => window.__R187_AUTHORED_CUBE__);
+    console.log(`R187_AUTHORED_CUBE ${JSON.stringify({ ...result, consoleIssues })}`);
     expect(result?.failure ?? "").toBe("");
     expect(result).toMatchObject({ backend: "webgpu", errors: [] });
     const colors = [[255, 0, 0], [0, 255, 0], [0, 0, 255], [255, 255, 0], [255, 0, 255], [0, 255, 255]];
-    console.log(`R187_AUTHORED_CUBE ${JSON.stringify(result)}`);
     expect(result?.samples).toHaveLength(2);
     for (const [frame, faces] of result!.samples!.entries()) {
       expect(faces).toHaveLength(6);
