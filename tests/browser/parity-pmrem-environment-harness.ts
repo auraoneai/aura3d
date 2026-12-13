@@ -116,7 +116,7 @@ async function readPresented(app: Pick<ReturnType<typeof createAuraApp>, "screen
 async function authoredCubeCapture(): Promise<void> {
   const positions = [[4, 0, 0], [-4, 0, 0], [0, 4, 0], [0, -4, 0], [0, 0, 4], [0, 0, -4]] as const;
   const colors = ["#ff0000", "#00ff00", "#0000ff", "#ffff00", "#ff00ff", "#00ffff"] as const;
-  const emissive = (color: string) => material.pbr({ color: "#000000", emissive: color, emissiveIntensity: 1, roughness: 1 });
+  const faceColor = (color: string) => material.basic({ color });
   const stage = document.createElement("canvas");
   stage.width = stage.height = 96;
   document.body.append(stage);
@@ -128,7 +128,7 @@ async function authoredCubeCapture(): Promise<void> {
     }));
   positions.forEach(([x, y, z], index) => {
     const id = `cube-wall-${index}`;
-    authored.add(primitives.box({ name: id, size: [1.5, 1.5, 1.5], material: emissive(colors[index]!) }).position(x, y, z).runtime({ id }));
+    authored.add(primitives.box({ name: id, size: [1.5, 1.5, 1.5], material: faceColor(colors[index]!) }).position(x, y, z).runtime({ id }));
   });
   const samples: number[][][] = [];
   const original = CubeCameraReflectionCapture.prototype.captureAsync;
@@ -160,7 +160,7 @@ async function authoredCubeCapture(): Promise<void> {
       positions.forEach((_, index) => {
         const wall = app.nodes.get(`cube-wall-${index}`);
         if (!wall) throw new Error(`Missing wall ${index}`);
-        wall.setMaterial(emissive(colors[(index + 1) % colors.length]!));
+        wall.setMaterial(faceColor(colors[(index + 1) % colors.length]!));
       });
       const count = samples.length;
       await app.stepAsync(1 / 60);

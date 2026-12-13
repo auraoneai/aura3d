@@ -71,7 +71,16 @@ test("root HDRI B3 resolves with pixel deltas and honest fallback", async ({ pag
     }
     const hiddenDelta = pixelDelta(urlHidden, typedHidden);
     expect(hiddenDelta.meanAbsoluteDelta / (3 * 255)).toBeLessThanOrEqual(0.01);
-    expect(urlHidden.pixels.slice(0, 4)).toEqual(baseline.pixels.slice(0, 4));
+    // WebGL readback starts at the bottom, where the floor receives IBL.
+    // Sample the upper corners, outside both the floor and subject.
+    const upperLeft = (baseline.height - 1) * baseline.width * 4;
+    const upperRight = (baseline.height * baseline.width - 1) * 4;
+    for (const offset of [upperLeft, upperRight]) {
+      const background = baseline.pixels.slice(offset, offset + 4);
+      expect(urlHidden.pixels.slice(offset, offset + 4)).toEqual(background);
+      expect(typedHidden.pixels.slice(offset, offset + 4)).toEqual(background);
+      expect(hdri.pixels.slice(offset, offset + 4)).not.toEqual(background);
+    }
 
     const report = {
       generatedAt: new Date().toISOString(),

@@ -115,10 +115,15 @@ async function open(page: Page, server: ExampleDevServer, name: string, url: str
   await serveAppAssets(page);
   page.on("pageerror", (e) => log(`GL_ERR ${name} pageerror ${e.message.slice(0, 300)}`));
   page.on("console", (m) => { if (m.type() === "error" || m.type() === "warning") log(`GL_CONSOLE ${name} ${m.type()} ${m.text().slice(0, 240)}`); });
+  page.on("response", (response) => {
+    if (response.status() >= 400) log(`GL_HTTP ${name} ${response.status()} ${response.url()}`);
+  });
   await page.setViewportSize(viewport);
   void scale;
   await page.goto(`${server.origin}${url}`, { waitUntil: "domcontentloaded" });
-  await page.waitForFunction(READY, undefined, { timeout: 420_000, polling: 500 });
+  await page.waitForFunction(`(${READY}) || document.getElementById("render-error")`, undefined, { timeout: 420_000, polling: 500 });
+  const startupError = await page.locator("#render-error").allTextContents();
+  expect(startupError, `Bunker Zero startup: ${startupError.join("\n")}`).toEqual([]);
   // the onboarding card (C27) pauses a first visit; close it so before and after builds both run the sim
   await page.evaluate(() => (globalThis as any).__AURA_BUNKER_ZERO_QA__?.dismissIntro?.());
   // phones: a first touch shows the touch layer even where (pointer: coarse) does not match in the emulated context
@@ -168,7 +173,8 @@ test.describe("bunker zero audit-fix", () => {
     const hdrResponse = page.waitForResponse((response) =>
       new URL(response.url()).pathname === "/hdri/hangar_interior_1k.hdr" && response.ok(),
       { timeout: 420_000 });
-    const [response] = await Promise.all([hdrResponse, open(page, server, "desktop-hdri", APP, DESKTOP)]);
+    // Exercise the live HDRI load without the separate gameplay shader/texture prewarm sweep.
+    const [response] = await Promise.all([hdrResponse, open(page, server, "desktop-hdri", `${APP}?warm=0`, DESKTOP)]);
     expect((await response.body()).subarray(0, 10).toString()).toBe("#?RADIANCE");
     await page.waitForFunction(() => {
       const liveWindow = window as LiveAppWindow;
