@@ -30,6 +30,11 @@ import { latheParityMesh } from "./Lathe";
 import { extrudeParityMesh } from "./Extrude";
 import { shapeParityMesh } from "./Shape";
 import { parityMeshToGeometry } from "./Support";
+import { sphereParityMesh } from "./Sphere";
+import { torusParityMesh } from "./Torus";
+import { capsuleParityMesh } from "./Capsule";
+import { planeXYParityMesh } from "./PlaneXY";
+import { cylinderParityMesh } from "./Cone";
 
 export type AuraPrimitiveKind =
   | "box" | "sphere" | "plane" | "cylinder" | "capsule" | "torus"
@@ -73,7 +78,14 @@ export interface AuraParityPrimitiveParams extends AuraPrimitiveTessellation {
   readonly bevelOffset?: number;
   readonly bevelSegments?: number;
   readonly closed?: boolean;
+  /** plane: "xy" builds a +Z-facing wall with V up (three's PlaneGeometry); default "xz" ground. */
+  readonly layout?: "xz" | "xy";
+  /** box: attach six face groups in three's order (+x, -x, +y, -y, +z, -z → material 0..5). */
+  readonly materialGroups?: boolean;
 }
+
+const hasAny = (params: AuraParityPrimitiveParams | undefined, keys: readonly (keyof AuraParityPrimitiveParams)[]): boolean =>
+  params !== undefined && keys.some((name) => params[name] !== undefined);
 
 // Base radius of the unit cone. It equals the unit cylinder and sphere radius,
 // so a cone fills the same 1 x 1 x 1 box and a node `size` reads as width,
@@ -244,6 +256,18 @@ export function createPrimitiveGeometry(
     case "sphere": {
       const width = seg(params?.widthSegments, 64, 3);
       const height = seg(params?.heightSegments, 32, 2);
+      if (hasAny(params, ["phiStart", "phiLength", "thetaStart", "thetaLength"])) {
+        // Angular ranges use three's SphereGeometry convention; unchanged nodes keep the legacy seam.
+        const phiStart = params?.phiStart ?? 0;
+        const phiLength = params?.phiLength ?? Math.PI * 2;
+        const thetaStart = params?.thetaStart ?? 0;
+        const thetaLength = params?.thetaLength ?? Math.PI;
+        key = `sphere|${width}|${height}|p${phiStart}|${phiLength}|t${thetaStart}|${thetaLength}`;
+        build = () => parityMeshToGeometry(sphereParityMesh({
+          radius: 0.5, widthSegments: width, heightSegments: height, phiStart, phiLength, thetaStart, thetaLength
+        }));
+        break;
+      }
       key = `sphere|${width}|${height}`;
       build = () => Geometry.uvSphere(0.5, width, height, { textured: true });
       break;
@@ -254,6 +278,16 @@ export function createPrimitiveGeometry(
       const radiusTop = params?.radiusTop ?? 0.5;
       const radiusBottom = params?.radiusBottom ?? 0.5;
       const openEnded = params?.openEnded ?? false;
+      if (hasAny(params, ["thetaStart", "thetaLength"])) {
+        // Arcs use the grouped three-order generator (side 0, top 1, bottom 2).
+        const thetaStart = params?.thetaStart ?? 0;
+        const thetaLength = params?.thetaLength ?? Math.PI * 2;
+        key = `cylinder|${radial}|${heightSegs}|${radiusTop}|${radiusBottom}|${openEnded}|t${thetaStart}|${thetaLength}`;
+        build = () => parityMeshToGeometry(cylinderParityMesh({
+          radiusTop, radiusBottom, height: 1, radialSegments: radial, heightSegments: heightSegs, openEnded, thetaStart, thetaLength
+        }));
+        break;
+      }
       key = `cylinder|${radial}|${heightSegs}|${radiusTop}|${radiusBottom}|${openEnded}`;
       build = () =>
         Geometry.cylinder({ radiusTop, radiusBottom, height: 1, segments: radial, heightSegments: heightSegs, openEnded, textured: true });
@@ -272,7 +306,15 @@ export function createPrimitiveGeometry(
       const baseRadius = Math.abs(dz) / 2;
       const ellipticity = baseRadius > 1e-12 ? Math.abs(dx) / Math.abs(dz) : 1;
       const aspect = Math.round((Math.abs(dy) / minXZ) * 100) / 100;
+      const bodySpans = Math.max(1, Math.floor(params?.heightSegments ?? 1));
       key = `capsule|${radial}|${cap}|a${aspect}|e${Math.round(ellipticity * 1000) / 1000}|h${height}`;
+      if (bodySpans > 1) {
+        key += `|b${bodySpans}`;
+        build = () => parityMeshToGeometry(capsuleParityMesh({
+          radius: baseRadius, height, radialSegments: radial, capSegments: cap, heightSegments: bodySpans, ellipticity
+        }));
+        break;
+      }
       build = () => Geometry.capsule({ radius: baseRadius, height, segments: radial, rings: cap, ellipticity, textured: true });
       break;
     }
@@ -280,6 +322,19 @@ export function createPrimitiveGeometry(
       const radial = seg(params?.radialSegments, 64, 3);
       const tubular = seg(params?.tubularSegments, 16, 3);
       const tube = params?.tube ?? 0.045;
+      if (hasAny(params, ["radius", "phiStart", "phiLength", "thetaStart", "thetaLength"])) {
+        // radialSegments run around the major ring and tubularSegments around the tube (legacy names).
+        const radius = params?.radius ?? 0.43;
+        const phiStart = params?.phiStart ?? 0;
+        const phiLength = params?.phiLength ?? Math.PI * 2;
+        const thetaStart = params?.thetaStart ?? 0;
+        const thetaLength = params?.thetaLength ?? Math.PI * 2;
+        key = `torus|${radial}|${tubular}|${tube}|r${radius}|p${phiStart}|${phiLength}|t${thetaStart}|${thetaLength}`;
+        build = () => parityMeshToGeometry(torusParityMesh({
+          radius, tube, radialSegments: radial, tubularSegments: tubular, phiStart, phiLength, thetaStart, thetaLength
+        }));
+        break;
+      }
       key = `torus|${radial}|${tubular}|${tube}`;
       build = () => Geometry.torus({ radius: 0.43, tube, radialSegments: radial, tubularSegments: tubular });
       break;
@@ -287,6 +342,14 @@ export function createPrimitiveGeometry(
     case "plane": {
       const width = Math.max(1, Math.floor(params?.widthSegments ?? 1));
       const height = Math.max(1, Math.floor(params?.heightSegments ?? 1));
+      if (params?.layout === "xy") {
+        key = `plane|${width}|${height}|xy`;
+        build = () => parityMeshToGeometry(planeXYParityMesh(width, height));
+        break;
+      }
+      if (params?.layout !== undefined && params.layout !== "xz") {
+        throw new RangeError(`createPrimitiveGeometry: plane layout must be "xz" or "xy", got ${String(params.layout)}`);
+      }
       key = `plane|${width}|${height}`;
       build = () => Geometry.litPlane({ widthSegments: width, heightSegments: height, textured: true });
       break;
@@ -295,6 +358,24 @@ export function createPrimitiveGeometry(
       const width = Math.max(1, Math.floor(params?.widthSegments ?? 1));
       const height = Math.max(1, Math.floor(params?.heightSegments ?? 1));
       const depth = Math.max(1, Math.floor(params?.depthSegments ?? 1));
+      if (params?.materialGroups === true) {
+        key = `box|${width}|${height}|${depth}|groups`;
+        build = () => {
+          const geometry = Geometry.box({ widthSegments: width, heightSegments: height, depthSegments: depth });
+          // Geometry.box emits +z, -z, +x, -x, +y, -y; slots follow three's +x, -x, +y, -y, +z, -z.
+          const faces: readonly (readonly [number, number])[] = [
+            [width * height, 4], [width * height, 5], [depth * height, 0], [depth * height, 1], [width * depth, 2], [width * depth, 3]
+          ];
+          let start = 0;
+          geometry.groups = faces.map(([cells, materialIndex]) => {
+            const group = { start, count: cells * 6, materialIndex };
+            start += group.count;
+            return group;
+          });
+          return geometry;
+        };
+        break;
+      }
       key = `box|${width}|${height}|${depth}`;
       build = () => Geometry.box({ widthSegments: width, heightSegments: height, depthSegments: depth });
       break;

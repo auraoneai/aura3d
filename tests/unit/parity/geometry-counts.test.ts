@@ -521,7 +521,7 @@ describe("primitives.box/sphere/plane/cylinder/capsule/torus params are never si
       expect((error as AuraRuntimeError).message).toContain("size:");
     }
     expect(() => primitives.box({ params: { depth: 2, height: 3 } })).toThrowError(/"depth", "height" have no effect/);
-    expect(() => primitives.torus({ params: { radius: 1 } })).toThrowError(AuraRuntimeError);
+    expect(() => primitives.torus({ params: { height: 1 } })).toThrowError(AuraRuntimeError);
   });
 
   it("supported params, no params, and the SG-03 kinds still build", () => {

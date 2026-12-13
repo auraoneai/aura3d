@@ -8,18 +8,19 @@ import { assertValidPivot } from "../pivotGuard.js";
 
 /**
  * The six original kinds are unit-sized shapes scaled by `size` / the node
- * transform, so their `params` carry tessellation (and, for cylinder / torus,
- * the profile ratios) only. A shape-defining key such as `radius` or `height`
- * would never take effect, so it is rejected instead of being silently
- * ignored. The SG-03 kinds (cone, circle, ring, ...) read their own params.
+ * transform, so their `params` carry tessellation, profile ratios and angular
+ * ranges in unit space (sphere / cylinder / torus arcs, torus major radius,
+ * capsule body spans, plane `layout`, box `materialGroups`). A shape-defining
+ * key such as a sphere `radius` or a box `height` would never take effect, so
+ * it is rejected instead of being silently ignored. The SG-03 kinds (cone, circle, ring, ...) read their own params.
  */
 const UNIT_PRIMITIVE_PARAM_KEYS: Readonly<Record<string, readonly string[]>> = {
-  box: ["widthSegments", "heightSegments", "depthSegments"],
-  sphere: ["widthSegments", "heightSegments"],
-  plane: ["widthSegments", "heightSegments"],
-  cylinder: ["radialSegments", "heightSegments", "radiusTop", "radiusBottom", "openEnded"],
-  capsule: ["radialSegments", "capSegments"],
-  torus: ["radialSegments", "tubularSegments", "tube"]
+  box: ["widthSegments", "heightSegments", "depthSegments", "materialGroups"],
+  sphere: ["widthSegments", "heightSegments", "phiStart", "phiLength", "thetaStart", "thetaLength"],
+  plane: ["widthSegments", "heightSegments", "layout"],
+  cylinder: ["radialSegments", "heightSegments", "radiusTop", "radiusBottom", "openEnded", "thetaStart", "thetaLength"],
+  capsule: ["radialSegments", "capSegments", "heightSegments"],
+  torus: ["radialSegments", "tubularSegments", "tube", "radius", "phiStart", "phiLength", "thetaStart", "thetaLength"]
 };
 
 const SIZE_HINT: Readonly<Record<string, string>> = {
