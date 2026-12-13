@@ -36,6 +36,7 @@ test.describe("generated forward fog follows r187 view depth", () => {
         const renderer = await Renderer.create({
           backend, canvas, width, height, antialias: false,
           clearColor: [0, 0, 0, 1],
+          output: { toneMapping: "none", dithering: false },
           qrFlags: resolveQrFlags({ options: ["core", "materials", "strict"], env: {} })
         });
         const target = renderer.device.createRenderTarget({ width, height, format: "rgba8", depth: true });
@@ -68,7 +69,7 @@ test.describe("generated forward fog follows r187 view depth", () => {
                   environmentFog: mode === "none" ? false as const : { mode, color: [0, 0, 0] as const, near: 2, far: 10, density: 0.2 }
                 };
                 const diagnostics = await renderer.renderAsync(source, camera);
-                if (diagnostics.drawCalls !== 1 || diagnostics.lastError) {
+                if (diagnostics.visibleObjects !== 1 || diagnostics.drawCalls < 1 || diagnostics.lastError) {
                   throw new Error(`${projection} ${name} ${mode}: ${JSON.stringify(diagnostics)}`);
                 }
                 renderer.device.setRenderTarget(target);
@@ -79,6 +80,7 @@ test.describe("generated forward fog follows r187 view depth", () => {
                   projection, material: name, mode,
                   color: [8, width / 2, width - 9].map((x) => pixels[(height / 2 * width + x) * 4]!)
                 });
+                renderer.device.setRenderTarget(null);
               }
             }
           }
@@ -93,12 +95,14 @@ test.describe("generated forward fog follows r187 view depth", () => {
       await testInfo.attach("generated-fog-r187", { body: JSON.stringify(result), contentType: "application/json" });
       expect(result.backend).toBe(backend);
       expect(errors).toEqual([]);
-      // Three.js r187 fog_fragment.glsl.js at view depth 4, with a white wall and black fog.
+      // Evaluate the r187 fog factor at view depth 4. Aura3D blends before
+      // presentation encoding, so convert the resulting linear value to sRGB.
       const t = (4 - 2) / (10 - 2);
+      const toSrgbByte = (linear: number) => 255 * (1.055 * linear ** (1 / 2.4) - 0.055);
       const expected = {
         none: 255,
-        linear: 255 * (1 - t * t * (3 - 2 * t)),
-        "exponential-squared": 255 * Math.exp(-((0.2 * 4) ** 2))
+        linear: toSrgbByte(1 - t * t * (3 - 2 * t)),
+        "exponential-squared": toSrgbByte(Math.exp(-((0.2 * 4) ** 2)))
       };
       expect(result.samples).toHaveLength(12);
       for (const sample of result.samples) {
