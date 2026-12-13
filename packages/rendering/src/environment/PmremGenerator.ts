@@ -243,6 +243,17 @@ function isTexture(value: unknown): value is Texture {
   return typeof value === "object" && value !== null && "dimension" in value && "format" in value;
 }
 
+function equirectangularTexturePixels(texture: Texture): PmremEquirectSource {
+  const { width, height, dimension, colorSpace, format } = texture;
+  const pixels = texture.getMipLevel(0)?.data;
+  if (dimension !== "2d" || colorSpace !== "linear") {
+    invalid("fromEquirectangular needs a linear 2D texture", { dimension, colorSpace });
+  }
+  if (format === "rgba32f" && pixels instanceof Float32Array) return { width, height, data: pixels };
+  if (format === "rgba16f" && pixels instanceof Uint16Array) return { width, height, data: Float32Array.from(pixels, halfToFloat) };
+  return invalid("fromEquirectangular needs rgba32f or rgba16f texture pixels", { format });
+}
+
 /** Bilinear resample of six cube faces to another face size (each face on its own; used only to match the requested size). */
 function resizeCubeFaces(faces: readonly Float32Array[], from: number, to: number): Float32Array[] {
   if (from === to) return faces.map((face) => face);
@@ -367,7 +378,7 @@ export function createPmremGenerator(defaults: PmremOptions = {}): PmremGenerato
       assertAlive();
       const faceSize = requireFaceSize(options?.faceSize ?? defaults.faceSize, 256);
       const image = isTexture(source)
-        ? (source.data instanceof Float32Array ? { width: source.width, height: source.height, data: source.data } : invalid("fromEquirectangular needs a texture that carries Float32 RGBA texels (rgba32f)", { format: source.format }))
+        ? equirectangularTexturePixels(source)
         : source;
       if (!Number.isInteger(image.width) || !Number.isInteger(image.height) || image.width < 2 || image.height < 1 || !(image.data instanceof Float32Array)
         || (image.data.length !== image.width * image.height * 3 && image.data.length !== image.width * image.height * 4)) {

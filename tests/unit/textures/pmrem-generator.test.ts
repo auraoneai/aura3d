@@ -103,12 +103,16 @@ describe("PMREM generator", () => {
     environment.dispose();
   });
 
-  it("accepts RGBA equirect data and an rgba32f texture, and rejects sources it cannot read", () => {
+  it("accepts RGBA equirect data and linear float textures, and rejects sources it cannot read", () => {
     const pmrem = createPmremGenerator({ faceSize: 64 });
     const rgba = new Float32Array(8 * 4 * 4).fill(0.25);
     expect(mipStatistics(pmrem.fromEquirectangular({ width: 8, height: 4, data: rgba }), 0).mean).toBeCloseTo(0.25, 3);
     const texture = new Texture({ width: 8, height: 4, format: "rgba32f", data: rgba, generateMipmaps: false });
     expect(mipStatistics(pmrem.fromEquirectangular(texture), 0).mean).toBeCloseTo(0.25, 3);
+    const hdr = new Texture({ width: 2, height: 1, format: "rgba16f", data: Uint16Array.from([3, 1.5, 0.75, 1, 3, 1.5, 0.75, 1], toHalfFloat) });
+    const hdrEnvironment = pmrem.fromEquirectangular(hdr);
+    expect(Array.from(hdrEnvironment.readMip(0).faces[0]!.slice(0, 4))).toEqual([3, 1.5, 0.75, 1]);
+    hdrEnvironment.dispose();
     const invalid = expect.objectContaining({ code: "PMREM_SOURCE_INVALID" });
     expect(() => pmrem.fromEquirectangular({ width: 8, height: 4, data: new Float32Array(10) })).toThrowError(invalid);
     expect(() => pmrem.fromEquirectangular(new Texture({ width: 8, height: 4, data: new Uint8Array(8 * 4 * 4) }))).toThrowError(invalid);

@@ -18,6 +18,7 @@
 import {
   Texture,
   isCompressedTextureFormat,
+  isIntegerTextureFormat,
   isTextureFormatData,
   srgbToLinearChannel,
   textureFormatInfo,
@@ -182,8 +183,9 @@ export class TextureHandle implements AuraTextureRef {
     if (defaults.wrapS !== undefined) this.wrapS = defaults.wrapS;
     if (defaults.wrapT !== undefined) this.wrapT = defaults.wrapT;
     if (defaults.anisotropy !== undefined) this.anisotropy = defaults.anisotropy;
-    if (defaults.minFilter !== undefined) this.minFilter = defaults.minFilter;
-    if (defaults.magFilter !== undefined) this.magFilter = defaults.magFilter;
+    const integer = isIntegerTextureFormat(texture.format);
+    this.minFilter = defaults.minFilter ?? (integer ? "nearest" : this.minFilter);
+    this.magFilter = defaults.magFilter ?? (integer ? "nearest" : this.magFilter);
     textureHandleBackings.set(this, texture);
   }
 
@@ -824,8 +826,9 @@ export const texture = /* @__PURE__ */ lazyNamespace(() => ({
   ...textureUtilBuilders,
   /**
    * `new THREE.DataTexture(data, width, height)` — raw pixel data. `format`
-   * accepts the frozen option strings; `rgb8`/`r8` expand to RGBA8 (the
-   * device's supported format family).
+   * accepts the frozen option strings. `rgb8` and expanded `r8` copy into
+   * RGBA8. Use `handle.update()` with RGBA8 bytes to replace a converted copy,
+   * or use `expand: false` to keep a live reference to native R8 bytes.
    */
   data(options: AuraTextureDataOptions): TextureHandle {
     const normalized = normalizeDataTexture(options);
@@ -834,13 +837,11 @@ export const texture = /* @__PURE__ */ lazyNamespace(() => ({
       height: normalized.height,
       data: normalized.data,
       format: normalized.format,
-      colorSpace: options.colorSpace ?? "linear",
+      colorSpace: options.colorSpace,
       flipY: false,
       generateMipmaps: false, // three DataTexture sets both false
       dynamic: true,
-      // three DataTexture keeps `image.data` by reference: writing the caller's
-      // array in place and setting `needsUpdate` must re-upload those bytes.
-      // A construction snapshot would re-upload stale pixels forever.
+      // Native data remains live for needsUpdate, including byte views of packed RGBA8.
       copyCpuData: false,
       label: "texture.data"
     }));
@@ -972,7 +973,7 @@ export const texture = /* @__PURE__ */ lazyNamespace(() => ({
       dimension: "cube",
       format: first.format,
       cubeFaces,
-      colorSpace: options.colorSpace ?? "srgb",
+      colorSpace: options.colorSpace ?? (first.format === "rgba8" ? "srgb" : undefined),
       flipY: false,
       generateMipmaps: false,
       label: "texture.cube"
@@ -996,7 +997,7 @@ export const texture = /* @__PURE__ */ lazyNamespace(() => ({
         layers: options.depth,
         data: options.data as TexturePixelData,
         format: arrayFormat.format,
-        colorSpace: "linear",
+        colorSpace: options.colorSpace,
         flipY: false,
         generateMipmaps: false,
         label: "texture.dataArray"
@@ -1030,7 +1031,7 @@ export const texture = /* @__PURE__ */ lazyNamespace(() => ({
       layers: options.depth,
       data,
       format,
-      colorSpace: options.colorSpace ?? "linear",
+      colorSpace: options.colorSpace,
       flipY: false,
       generateMipmaps: false,
       label: "texture.dataArray"
@@ -1039,19 +1040,20 @@ export const texture = /* @__PURE__ */ lazyNamespace(() => ({
 
   /** A sampleable RGBA volume, including independently updatable mip levels. */
   data3d(options: AuraTexture3DOptions): TextureHandle {
+    const format = options.format ?? "rgba8";
     return new TextureHandle(new Texture({
       width: options.width,
       height: options.height,
       depth: options.depth,
       dimension: "3d",
-      format: options.format ?? "rgba8",
+      format,
       data: options.data,
       mipLevels: options.mipmaps,
       mipLevelCount: options.mipLevelCount,
-      colorSpace: options.colorSpace ?? "linear",
+      colorSpace: options.colorSpace,
       generateMipmaps: false,
       label: "texture.data3d"
-    }), { minFilter: "linear", magFilter: "linear" });
+    }), isIntegerTextureFormat(format) ? undefined : { minFilter: "linear", magFilter: "linear" });
   },
 
   /** Allocate a linear storage texture; unsupported devices report a capability error on use. */
