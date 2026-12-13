@@ -381,17 +381,32 @@ export function defineLightsShadowsTests(backend: Backend): void {
     test("scene fog uses the same view depth across a wide wall", async ({ page }) => {
       const { frames } = await run(page, server.origin, "fogViewDepth", backend);
       const t = (4 - 2) / (10 - 2);
-      const srgb = (weight: number) => 255 * (1.055 * weight ** (1 / 2.4) - 0.055);
-      const expected = { none: 255, linear: srgb(1 - t * t * (3 - 2 * t)), exp: srgb(Math.exp(-0.8)), exp2: srgb(Math.exp(-0.64)) };
+      const weights = { linear: 1 - t * t * (3 - 2 * t), exp: Math.exp(-0.8), exp2: Math.exp(-0.64) };
       const samples: Record<string, number[]> = {};
       for (const material of ["basic", "standard", "classic", "node"]) {
-        for (const [mode, value] of Object.entries(expected)) {
+        for (const mode of ["none", "linear", "exp", "exp2"] as const) {
           const name = `${material}-${mode}`;
-          samples[name] = [20, 128, 235].map(x => meanLuma(frames[name]!, x, 128));
-          for (const channel of samples[name]!) expect(Math.abs(channel - value), name).toBeLessThanOrEqual(2);
+          samples[name] = [20, 128, 235].flatMap(x => [64, 128].map(y => meanLuma(frames[name]!, x, y)));
         }
       }
       console.log(`SCENE_FOG_R187 ${JSON.stringify({ backend, samples })}`);
+      for (const material of ["basic", "standard", "classic", "node"]) {
+        const clear = samples[`${material}-none`]!;
+        for (const channel of clear) {
+          expect(channel, `${material} control`).toBeGreaterThan(180);
+          if (material === "standard") expect(channel, "unclipped PBR control").toBeLessThan(210);
+        }
+        // Decode the unclipped control before applying the fog weight. PBR
+        // includes reflected light as well as the wall's authored emission.
+        for (const [mode, weight] of Object.entries(weights)) {
+          const name = `${material}-${mode}`;
+          for (const [i, channel] of samples[name]!.entries()) {
+            const linear = ((clear[i]! / 255 + 0.055) / 1.055) ** 2.4;
+            const value = 255 * (1.055 * (linear * weight) ** (1 / 2.4) - 0.055);
+            expect(Math.abs(channel - value), `${name} sample ${i}`).toBeLessThanOrEqual(2);
+          }
+        }
+      }
     });
 
     test(`a material with fog: false is drawn without the scene fog`, async ({ page }) => {

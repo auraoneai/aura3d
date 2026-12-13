@@ -3609,7 +3609,7 @@ export function forwardFogMode(fog: ForwardPassOptions["environmentFog"]): Progr
   if (!fog) return "none";
   if (fog.mode === "linear") return "linear";
   if (fog.mode === "exponential") return "exp";
-  return fog.heightFalloff === undefined ? "exp2" : "height";
+  return (fog.heightFalloff ?? 0) > 0 ? "height" : "exp2";
 }
 
 /**

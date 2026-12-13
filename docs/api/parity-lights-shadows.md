@@ -279,7 +279,9 @@ Limits: directional lights only. `material.pbr` and its presets are the receiver
 
 Linear, exponential and exponential-squared forward fog use camera-space depth in supported material
 programs. Linear fog eases between `near` and `far` with the r187 smoothstep response. Fog is mixed
-in scene-linear color before Aura3D's output transform.
+in scene-linear color before Aura3D's output transform. Explicit `linear`, `exp`, and `exp2`
+scene fog modes default to zero height falloff. Set `heightFalloff` to author a height multiplier
+on the legacy environment fog path.
 
 `fog: false` keeps a material out of the scene fog (three.js `material.fog = false`). It already worked on the
 classic materials and on `material.custom`; it now also works on `material.pbr` and its presets, where the scene fog

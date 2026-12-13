@@ -128,10 +128,12 @@ export function resolvePrd07FogSpec(spec: Prd07FogSpec | null | undefined): Reso
   // linear / exp / exp2 / absorption fogs evaluated at camera.far wipe out the entire sky dome
   // unless the caller explicitly sets `affectsBackground: true`.
   const defaultAffectsBackground = resolvedMode === "height" ? PRD07_FOG_DEFAULTS.affectsBackground : false;
+  // Explicit non-height fog is isotropic unless the author supplies a height
+  // falloff. Keep the inherited default for legacy calls with no explicit mode.
+  const defaultHeightFalloff = spec.mode !== undefined && resolvedMode !== "height" ? 0 : PRD07_FOG_DEFAULTS.b;
   return {
     density: PRD07_FOG_DEFAULTS.sigmaD,
     heightDensity: PRD07_FOG_DEFAULTS.sigmaH,
-    heightFalloff: PRD07_FOG_DEFAULTS.b,
     heightReference: PRD07_FOG_DEFAULTS.h0,
     start: PRD07_FOG_DEFAULTS.start,
     color: PRD07_FOG_DEFAULTS.color,
@@ -139,6 +141,7 @@ export function resolvePrd07FogSpec(spec: Prd07FogSpec | null | undefined): Reso
     sunInscatter: PRD07_FOG_DEFAULTS.sunInscatter,
     ambientScale: PRD07_FOG_DEFAULTS.ambientScale,
     ...base,
+    heightFalloff: spec.heightFalloff ?? defaultHeightFalloff,
     affectsBackground: spec.affectsBackground ?? base.affectsBackground ?? defaultAffectsBackground,
     mode: resolvedMode,
     maxOpacity: base.maxOpacity ?? PRD07_FOG_DEFAULTS.maxOpacity

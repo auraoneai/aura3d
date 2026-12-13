@@ -50,6 +50,7 @@ async function mount(backend: Backend, nodes: readonly unknown[], options: { rea
     app,
     async shot(frames = 3) {
       for (let i = 0; i < frames; i += 1) await app.stepAsync!(1 / 60);
+      if (app.backend !== backend) throw new Error(`BACKEND_MISMATCH:${backend}:${String(app.backend)}`);
       const diagnostics = app.diagnostics() as { drawCalls: number; errors?: readonly unknown[] };
       const blob = await app.capture?.({ type: "png-blob" });
       if (!(blob instanceof Blob)) throw new Error("CAPTURE_MISSING");
@@ -386,7 +387,7 @@ const CASES: Record<string, (backend: Backend) => Promise<Record<string, Shot>>>
   async fogViewDepth(backend) {
     const surfaces = {
       basic: material.basic({ color: "#ffffff" }),
-      standard: material.pbr({ color: "#000000", emissive: "#ffffff", emissiveIntensity: 1 }),
+      standard: material.pbr({ color: "#000000", emissive: "#ffffff", emissiveIntensity: 0.5 }),
       classic: material.lambert({ color: "#000000", emissive: "#ffffff", emissiveIntensity: 1 }),
       node: material.node({ colorNode: tsl.vec3(1, 1, 1), fog: true })
     };
@@ -397,7 +398,7 @@ const CASES: Record<string, (backend: Backend) => Promise<Record<string, Shot>>>
         const wall = primitives.box({ size: [20, 20, 0.02], material: surface, castShadow: false }).position(0, 0, -0.01);
         const nodes = mode === "none"
           ? [wall]
-          : [wall, effects.fog({ mode, near: 2, far: 10, density: 0.2, color: "#000000", heightFalloff: 0, maxOpacity: 1 })];
+          : [wall, effects.fog({ mode, near: 2, far: 10, density: 0.2, color: "#000000" })];
         const session = await mount(backend, nodes, { camera: view, authoredFog: true });
         try {
           frames[`${name}-${mode}`] = await session.shot();
