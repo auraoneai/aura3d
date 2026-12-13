@@ -1,6 +1,18 @@
 import { expect, test } from "@playwright/test";
 import { startExampleDevServer, type ExampleDevServer } from "./example-dev-server";
 
+test.use({
+  launchOptions: { args: [
+    "--enable-unsafe-webgpu",
+    "--ignore-gpu-blocklist",
+    "--enable-unsafe-swiftshader",
+    "--use-gl=angle",
+    "--use-angle=swiftshader",
+    "--enable-features=Vulkan",
+    "--use-vulkan=swiftshader"
+  ] }
+});
+
 test.describe("rendered stroke picking", () => {
   let server: ExampleDevServer;
   test.beforeAll(async () => { server = await startExampleDevServer(); });
@@ -45,7 +57,7 @@ test.describe("rendered stroke picking", () => {
             .add(lines.segments({ points: [[-1, 1.4375, 0], [1, 1.4375, 0]], width: 8, runtime: game.runtimeNode("css") }))
             .add(lines.segments({ points: [], runtime: game.runtimeNode("disjoint") }))
             .add(lines.segments({ points: [], width: 0.125, worldUnits: true, runtime: game.runtimeNode("wire") })),
-          autoStart: false, resize: false, pixelRatio,
+          autoStart: false, resize: false, pixelRatio, strict: true,
           renderer: { backend, allowFallback: false },
           qualityRebuild: { flags: ["A3D_PARITY_LINES"], allowUrlFlags: false }
         });
@@ -67,13 +79,22 @@ test.describe("rendered stroke picking", () => {
           });
           wireHandle.setGeometry!({ positions: wire.positions, indices: wire.indices });
 
+          const requireBackend = () => {
+            if (app.backend !== backend) {
+              throw new Error(`Expected ${backend}, received ${app.backend}: ${JSON.stringify(app.diagnostics().errors)}`);
+            }
+          };
+          requireBackend();
           const start = performance.now();
-          while ((app.diagnostics().drawCalls ?? 0) < 4 && performance.now() - start < 30_000) {
-            app.step(1 / 60);
+          do {
+            await app.stepAsync(1 / 60);
+            requireBackend();
+            if ((app.diagnostics().drawCalls ?? 0) >= 4) break;
             await new Promise((resolve) => setTimeout(resolve, 50));
-          }
+          } while (performance.now() - start < 30_000);
           if ((app.diagnostics().drawCalls ?? 0) < 4) throw new Error(`Strokes did not render on ${backend} at DPR ${pixelRatio}`);
           const shot = await app.capture!({ type: "image-bitmap" }) as ImageBitmap;
+          requireBackend();
           const image = new OffscreenCanvas(shot.width, shot.height).getContext("2d")!;
           const correctSize = shot.width === size && shot.height === size;
           image.drawImage(shot, 0, 0);
