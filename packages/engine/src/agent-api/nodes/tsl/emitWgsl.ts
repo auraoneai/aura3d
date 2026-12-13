@@ -11,9 +11,8 @@
  *   - `mod` is the floored form `x - y * floor(x / y)` (WGSL `%` truncates);
  *   - `pow` takes `max(abs(x), 1e-30)` as its base, like the GLSL prelude;
  *   - `select(cond, a, b)` maps to WGSL `select(b, a, cond)`;
- *   - a texture sampled inside an `If` or `Loop` body uses mip level 0,
- *     because WGSL only allows implicit-derivative sampling in uniform
- *     control flow. Sample outside the block to keep mip selection.
+ *   - texture samples in control-flow bodies use gradients computed in
+ *     uniform flow when the coordinates do not depend on block state.
  */
 
 import {
@@ -156,7 +155,11 @@ const atom = (expr: string): string => (SIMPLE.test(expr) ? expr : `(${expr})`);
 class WgslStage {
   private lines: string[] = [];
   private depth = 1;
-  private readonly scopes: Map<TslNode, string>[] = [new Map()];
+  private scopes: Map<TslNode, string>[] = [new Map()];
+  private readonly prelude: string[] = [];
+  private readonly preludeScopes: Map<TslNode, string>[] = [new Map()];
+  private readonly preludeSafeNodes = new Map<TslNode, boolean>();
+  private readonly textureGradients = new Map<TslNode, readonly [string, string, string]>();
   private temp = 0;
   private varCounter = 0;
   private readonly names = new Map<TslNode, string>();
@@ -172,7 +175,7 @@ class WgslStage {
 
   constructor(private readonly registry: TslWgslUniformRegistry, private readonly stage: "vertex" | "fragment", private readonly customVaryings: CustomVaryings) {}
 
-  get body(): readonly string[] { return this.lines; }
+  get body(): readonly string[] { return [...this.prelude, ...this.lines]; }
   line(text: string): void { this.lines.push(`${"  ".repeat(this.depth)}${text}`); }
 
   private lookup(node: TslNode): string | undefined {
@@ -252,6 +255,10 @@ class WgslStage {
       }
       case "texture": {
         const name = lowered(this.registry.register(d.sampler));
+        if (this.stage === "fragment" && this.depth > 1 && this.isPreludeSafe(d.uv)) {
+          const [uv, dx, dy] = this.uniformTextureGradients(d.uv);
+          return this.materialize(node, `textureSampleGrad(${name}Texture, ${name}Sampler, ${uv}, ${dx}, ${dy})`);
+        }
         const uv = this.expr(d.uv);
         const implicit = this.stage === "fragment" && this.depth === 1;
         return this.materialize(node, implicit
@@ -277,6 +284,53 @@ class WgslStage {
         this.statements(d.block);
         return this.remember(node, this.expr(d.result));
       }
+    }
+  }
+
+  private isPreludeSafe(node: TslNode): boolean {
+    const cached = this.preludeSafeNodes.get(node);
+    if (cached !== undefined) return cached;
+    const d = node.data;
+    let safe: boolean;
+    switch (d.k) {
+      case "var": case "loopIndex": case "call":
+        safe = false;
+        break;
+      case "op": case "construct": case "matrix":
+        safe = d.args.every((arg) => this.isPreludeSafe(arg));
+        break;
+      case "element":
+        safe = this.isPreludeSafe(d.index);
+        break;
+      case "swizzle":
+        safe = this.isPreludeSafe(d.src);
+        break;
+      case "texture":
+        safe = this.isPreludeSafe(d.uv);
+        break;
+      default:
+        safe = true;
+    }
+    this.preludeSafeNodes.set(node, safe);
+    return safe;
+  }
+
+  private uniformTextureGradients(node: TslNode): readonly [string, string, string] {
+    const cached = this.textureGradients.get(node);
+    if (cached) return cached;
+    const { lines, depth, scopes } = this;
+    this.lines = this.prelude;
+    this.depth = 1;
+    this.scopes = this.preludeScopes;
+    try {
+      const uv = this.name(this.expr(node), "vec2");
+      const gradients = [uv, this.name(`dpdx(${uv})`, "vec2"), this.name(`dpdy(${uv})`, "vec2")] as const;
+      this.textureGradients.set(node, gradients);
+      return gradients;
+    } finally {
+      this.lines = lines;
+      this.depth = depth;
+      this.scopes = scopes;
     }
   }
 
