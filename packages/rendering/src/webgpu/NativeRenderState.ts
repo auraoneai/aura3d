@@ -115,7 +115,8 @@ function positiveLimit(value: number, name: string): void {
 export function resolveNativeVertexLayouts(format: VertexFormat, limits: NativeVertexLimits = {}): readonly (NativeVertexBufferLayout | null)[] {
   const layouts: (NativeVertexBufferLayout | null)[] = [];
   for (const stream of format.streams) {
-    if (stream.stepMode === "instance" && stream.divisor !== 1) fail("WEBGPU_VERTEX_DIVISOR_UNSUPPORTED", `stream ${stream.slot} instance divisor must be one`);
+    // Divisors above one are expanded by the device into a per-instance copy with the same layout.
+    if (stream.stepMode === "instance" && (!Number.isSafeInteger(stream.divisor) || stream.divisor < 1)) fail("WEBGPU_VERTEX_DIVISOR_UNSUPPORTED", `stream ${stream.slot} instance divisor must be a positive integer`);
     while (layouts.length <= stream.slot) layouts.push(null);
     layouts[stream.slot] = {
       arrayStride: stream.stride,
@@ -133,6 +134,10 @@ export function resolveNativeVertexLayouts(format: VertexFormat, limits: NativeV
 function nativeVertexFormat(attribute: VertexAttribute): string {
   const { type, components, normalized, integer } = attribute;
   if (type === "float32") return components === 1 ? "float32" : `float32x${components}`;
+  if (type === "float16") {
+    if (components !== 2 && components !== 4) fail("WEBGPU_VERTEX_FORMAT_UNSUPPORTED", "float16 attributes with one or three components are expanded to float32 by the device");
+    return `float16x${components}`;
+  }
   if (type === "int32" || type === "uint32") {
     if (!integer || normalized) fail("WEBGPU_VERTEX_FORMAT_UNSUPPORTED", `${type} cannot be converted to a floating vertex input`);
     const prefix = type === "int32" ? "sint32" : "uint32";
@@ -146,7 +151,7 @@ function nativeVertexFormat(attribute: VertexAttribute): string {
 }
 
 function vertexFormatSize(format: string): number {
-  const match = /^(float32|uint32|sint32)(?:x([234]))?$|^(uint8|sint8|unorm8|snorm8|uint16|sint16|unorm16|snorm16)(?:x([24]))?$/.exec(format);
+  const match = /^(float32|uint32|sint32)(?:x([234]))?$|^(uint8|sint8|unorm8|snorm8|uint16|sint16|unorm16|snorm16|float16)(?:x([24]))?$/.exec(format);
   if (!match) fail("WEBGPU_VERTEX_FORMAT_UNSUPPORTED", `unsupported native vertex format ${String(format)}`);
   return match[1] ? 4 * Number(match[2] ?? 1) : (match[3]!.endsWith("8") ? 1 : 2) * Number(match[4] ?? 1);
 }

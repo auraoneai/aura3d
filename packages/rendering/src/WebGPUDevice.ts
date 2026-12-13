@@ -109,7 +109,7 @@ import { assertWebGPURenderable, webgpuClearValue, webgpuColorFormatName, webgpu
 import { isTextureBinding, TextureBinding } from "./TextureBinding";
 import { VertexFormat } from "./VertexFormat";
 import { WebGPUResourceInterop } from "./webgpu/ResourceInterop";
-import { convertNativeVertexRecords, needsNativeVertexConversion, planNativeVertexConversion,
+import { convertNativeVertexRecords, needsNativeVertexConversion, planNativeInstanceExpansion, planNativeVertexConversion, withInstanceDivisor,
   NATIVE_VERTEX_CONVERSION_MAX_BYTES, NATIVE_VERTEX_CONVERSION_MAX_INDICES, NATIVE_VERTEX_CONVERSION_MAX_OPERATIONS,
   type NativeVertexConversionPlan } from "./webgpu/NativeVertexAttributeConversion";
 import { assertRgba8Level, filterNativeDataMip, planNativeDataMipmaps } from "./webgpu/NativeDataMipmaps";
@@ -9359,10 +9359,17 @@ export class WebGPUDevice implements RenderDevice {
     const locations = new Set<number>();
     const format = command.vertexFormat;
     for (const stream of format?.streams ?? []) {
-      if (stream.stepMode === "instance" && stream.divisor !== 1) throw new RenderDeviceError("WebGPU instance divisor must be one", "WEBGPU_VERTEX_DIVISOR_UNSUPPORTED", { slot: stream.slot, divisor: stream.divisor });
+      if (stream.stepMode === "instance" && (!Number.isSafeInteger(stream.divisor) || stream.divisor < 1)) throw new RenderDeviceError("WebGPU instance divisor must be a positive integer", "WEBGPU_VERTEX_DIVISOR_UNSUPPORTED", { slot: stream.slot, divisor: stream.divisor });
       const source = command.vertexBuffers?.[stream.slot] ?? (stream.slot === 0 ? command.vertexBuffer : undefined);
       if (!source) throw new RenderDeviceError("Vertex stream has no buffer", "WEBGPU_VERTEX_BUFFER_MISSING", { slot: stream.slot });
-      const { attributes, stride, plan } = nativeFormatStreamLayout(format!, stream);
+      const layout = nativeFormatStreamLayout(format!, stream);
+      const { attributes, stride } = layout;
+      // WebGPU has no divisor: an instance stream with divisor d is expanded so instance i reads record floor(i / d),
+      // charged to the vertex-conversion budget and rebuilt when the source buffer changes.
+      const plan = stream.stepMode === "instance" && stream.divisor > 1
+        ? (layout.plan ? withInstanceDivisor(layout.plan, stream.divisor)
+          : planNativeInstanceExpansion(format!.attributes.filter(attribute => attribute.bufferSlot === stream.slot), stream.stride, stream.divisor, vertexAttributeFormat))
+        : layout.plan;
       if (plan) {
         plans.set(stream.slot, plan);
         sourceEnds.set(stream.slot, plan.sourceEnd); sourceStrides.set(stream.slot, stream.stride);
@@ -9418,7 +9425,8 @@ export class WebGPUDevice implements RenderDevice {
       const lastRecord = layout.stepMode === "instance" ? (command.instanceCount ?? 1) - 1 : lastVertex;
       const plan = plans.get(slot);
       const sourceEnd = plan ? sourceEnds.get(slot)! : Math.max(...layout.attributes.map(attribute => attribute.offset + nativeVertexFormatSize(attribute.format)));
-      const required = lastRecord * (plan ? sourceStrides.get(slot)! : layout.arrayStride) + sourceEnd;
+      const sourceLast = plan?.divisor ? Math.floor(lastRecord / plan.divisor) : lastRecord;
+      const required = sourceLast * (plan ? sourceStrides.get(slot)! : layout.arrayStride) + sourceEnd;
       if (!Number.isSafeInteger(required) || required > buffer.byteLength) throw new RenderDeviceError("Vertex stream is too small for the referenced records", "WEBGPU_VERTEX_BUFFER_TOO_SMALL", { slot, required, byteLength: buffer.byteLength });
       if (plan) {
         const count = lastRecord + 1, bytes = count * plan.arrayStride;
@@ -14483,7 +14491,7 @@ function nativeVertexFormatSize(format: string): number {
   return size;
 }
 function parseNativeVertexFormatSize(format: string): number {
-  const match = /^(float32|uint32|sint32)(?:x([234]))?$|^(uint8|sint8|unorm8|snorm8|uint16|sint16|unorm16|snorm16)(?:x([24]))?$/.exec(format);
+  const match = /^(float32|uint32|sint32)(?:x([234]))?$|^(uint8|sint8|unorm8|snorm8|uint16|sint16|unorm16|snorm16|float16)(?:x([24]))?$/.exec(format);
   if (!match) throw new RenderDeviceError("Unsupported native vertex format", "WEBGPU_VERTEX_FORMAT_UNSUPPORTED", { format });
   return match[1] ? 4 * Number(match[2] ?? 1) : (match[3]!.endsWith("8") ? 1 : 2) * Number(match[4] ?? 1);
 }
@@ -14491,6 +14499,10 @@ function parseNativeVertexFormatSize(format: string): number {
 function vertexAttributeFormat(attribute: VertexFormat["attributes"][number]): string {
   const { type, components, normalized, integer } = attribute;
   if (type === "float32") return components === 1 ? "float32" : `float32x${components}`;
+  if (type === "float16") {
+    if (components !== 2 && components !== 4) throw new RenderDeviceError("WebGPU float16 vertex attributes with one or three components need conversion", "WEBGPU_VERTEX_FORMAT_UNSUPPORTED", { type, components });
+    return `float16x${components}`;
+  }
   if (type === "int32" || type === "uint32") {
     if (!integer || normalized) throw new RenderDeviceError("WebGPU cannot convert 32-bit integer vertex inputs to floats", "WEBGPU_VERTEX_FORMAT_UNSUPPORTED", { type, components });
     const gpuType = type === "int32" ? "sint32" : "uint32";

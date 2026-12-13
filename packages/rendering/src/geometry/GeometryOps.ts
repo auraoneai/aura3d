@@ -5,6 +5,7 @@
  * except the two result types.
  */
 
+import { halfBitsToFloat32 } from "../HalfFloat";
 import type { Geometry, Bounds3, GeometryDrawRange, GeometryGroup } from "../Geometry";
 import { IndexBuffer } from "../IndexBuffer";
 import type { PrimitiveTopology } from "../RenderDevice";
@@ -635,7 +636,10 @@ export function geometryToJSON(geometry: Geometry): GeometryJSON {
   const attributes = readGeometryAttributeRecords(geometry).map((record) => {
     // Copy so the view is aligned whatever the record's byte offset is.
     const bytes = record.bytes.slice();
-    const values = new TYPED_ARRAYS[record.type](bytes.buffer, 0, record.count * record.components);
+    const length = record.count * record.components;
+    const values = record.type === "float16"
+      ? Array.from(new Uint16Array(bytes.buffer, 0, length), halfBitsToFloat32)
+      : Array.from(new TYPED_ARRAYS[record.type](bytes.buffer, 0, length));
     return {
       name: record.name,
       itemSize: record.components,
@@ -643,7 +647,7 @@ export function geometryToJSON(geometry: Geometry): GeometryJSON {
       ...(record.normalized ? { normalized: true } : {}),
       ...(record.integer ? { integer: true } : {}),
       ...(record.divisor > 0 ? { meshPerAttribute: record.divisor } : {}),
-      array: Array.from(values)
+      array: values
     };
   });
   const index = geometry.indexBuffer;

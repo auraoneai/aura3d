@@ -10,6 +10,7 @@
  * next upload.
  */
 
+import { float32ToHalfBits, halfBitsToFloat32 } from "../HalfFloat";
 import type { Geometry } from "../Geometry";
 import type { BufferUsageHint } from "../RenderDevice";
 import { VertexBuffer } from "../VertexBuffer";
@@ -92,7 +93,7 @@ function storageTypeOf(data: GeometryAttributeData): VertexAttributeType {
   throw new TypeError("Geometry attribute data must be a number array or an Int8, Uint8, Uint8Clamped, Int16, Uint16, Int32, Uint32 or Float32 array");
 }
 
-function integerRange(type: Exclude<VertexAttributeType, "float32">): readonly [number, number] {
+function integerRange(type: Exclude<VertexAttributeType, "float32" | "float16">): readonly [number, number] {
   switch (type) {
     case "int8": return [-128, 127];
     case "uint8": return [0, 255];
@@ -106,6 +107,7 @@ function integerRange(type: Exclude<VertexAttributeType, "float32">): readonly [
 function writeRaw(view: DataView, offset: number, type: VertexAttributeType, value: number): void {
   switch (type) {
     case "float32": view.setFloat32(offset, value, true); break;
+    case "float16": view.setUint16(offset, float32ToHalfBits(value), true); break;
     case "int8": view.setInt8(offset, value); break;
     case "uint8": view.setUint8(offset, value); break;
     case "int16": view.setInt16(offset, value, true); break;
@@ -118,6 +120,7 @@ function writeRaw(view: DataView, offset: number, type: VertexAttributeType, val
 function readRaw(view: DataView, offset: number, type: VertexAttributeType): number {
   switch (type) {
     case "float32": return view.getFloat32(offset, true);
+    case "float16": return halfBitsToFloat32(view.getUint16(offset, true));
     case "int8": return view.getInt8(offset);
     case "uint8": return view.getUint8(offset);
     case "int16": return view.getInt16(offset, true);
@@ -142,14 +145,14 @@ function roundHalfEven(value: number): number {
  */
 function encodeComponent(value: number, type: VertexAttributeType, normalized: boolean): number {
   if (!Number.isFinite(value)) throw new RangeError("Geometry attribute values must be finite");
-  if (type === "float32") return value;
+  if (type === "float32" || type === "float16") return value;
   const [min, max] = integerRange(type);
   const scaled = normalized ? (min < 0 ? Math.max(value, -1) * max : value * max) : value;
   return Math.min(max, Math.max(min, roundHalfEven(scaled)));
 }
 
 function decodeComponent(raw: number, type: VertexAttributeType, normalized: boolean): number {
-  if (type === "float32" || !normalized) return raw;
+  if (type === "float32" || type === "float16" || !normalized) return raw;
   const [min, max] = integerRange(type);
   return min < 0 ? Math.max(raw / max, -1) : raw / max;
 }

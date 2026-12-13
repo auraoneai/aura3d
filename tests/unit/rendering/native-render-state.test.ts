@@ -358,7 +358,7 @@ describe("native WebGPU vertex layouts", () => {
     expect(validateNativeVertexLayouts([{ arrayStride: 0, attributes: [{ shaderLocation: 0, offset: 0, format: "float32" }] }])[0]?.arrayStride).toBe(0);
   });
 
-  it("rejects unrepresentable integer-to-float formats, odd packed widths, and instance divisors", () => {
+  it("rejects unrepresentable integer-to-float formats and odd packed widths; keeps the layout of divisor streams the device expands (R187-318)", () => {
     const make = (type: "uint8" | "int32", components: 1 | 2, integer = false) => new VertexFormat([{ semantic: "position", components, offset: 0, type, integer }], type === "uint8" ? 4 : 8);
     expect(() => resolveNativeVertexLayouts(make("uint8", 1))).toThrow(/FORMAT_UNSUPPORTED/);
     expect(() => resolveNativeVertexLayouts(make("uint8", 2))).toThrow(/FORMAT_UNSUPPORTED/);
@@ -368,7 +368,7 @@ describe("native WebGPU vertex layouts", () => {
     expect(() => resolveNativeVertexLayouts(three8)).toThrow(/FORMAT_UNSUPPORTED/);
     expect(() => resolveNativeVertexLayouts(three16)).toThrow(/FORMAT_UNSUPPORTED/);
     const instanced = new VertexFormat([{ semantic: "position", components: 3, offset: 0 }, { semantic: "custom:instance", components: 4, offset: 0, bufferSlot: 1, shaderLocation: 1 }], 12, [{ slot: 1, stride: 16, stepMode: "instance", divisor: 2 }]);
-    expect(() => resolveNativeVertexLayouts(instanced)).toThrow(/DIVISOR_UNSUPPORTED/);
+    expect(resolveNativeVertexLayouts(instanced)[1]).toMatchObject({ arrayStride: 16, stepMode: "instance", attributes: [{ shaderLocation: 1, offset: 0, format: "float32x4" }] });
   });
 });
 

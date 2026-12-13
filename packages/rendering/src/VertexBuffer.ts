@@ -1,4 +1,5 @@
 import { type BufferUsageHint, type RenderBuffer, type RenderDevice, RenderDeviceError } from "./RenderDevice";
+import { float32ToHalfBits, halfBitsToFloat32 } from "./HalfFloat";
 import { type VertexAttribute, type VertexAttributeSemantic, type VertexAttributeType, VertexFormat, vertexAttributeComponentBytes } from "./VertexFormat";
 import type { WebGL2Buffer } from "./WebGL2Device";
 import { webgl2DeviceHost } from "./webgl2/Counters";
@@ -162,7 +163,7 @@ export class VertexBuffer {
   getDecodedAttribute(vertexIndex: number, semantic: VertexAttributeSemantic): readonly number[] {
     const values = this.getAttribute(vertexIndex, semantic);
     const attribute = this.format.getAttribute(semantic);
-    if (!attribute.normalized || attribute.type === "float32") return values;
+    if (!attribute.normalized || attribute.type === "float32" || attribute.type === "float16") return values;
     const [min, max] = integerRange(attribute.type);
     return values.map((value) => min < 0 ? Math.max(value / max, -1) : value / max);
   }
@@ -434,13 +435,17 @@ function validateComponent(type: VertexAttributeType, semantic: VertexAttributeS
     if (!Number.isFinite(Math.fround(value))) throw new RangeError(`Semantic ${semantic} value is outside the float32 range`);
     return;
   }
+  if (type === "float16") {
+    if (!Number.isFinite(halfBitsToFloat32(float32ToHalfBits(value)))) throw new RangeError(`Semantic ${semantic} value is outside the float16 range`);
+    return;
+  }
   const [min, max] = integerRange(type);
   if (!Number.isInteger(value) || value < min || value > max) {
     throw new RangeError(`Semantic ${semantic} values must be integers in the ${type} range [${min}, ${max}]`);
   }
 }
 
-function integerRange(type: Exclude<VertexAttributeType, "float32">): readonly [number, number] {
+function integerRange(type: Exclude<VertexAttributeType, "float32" | "float16">): readonly [number, number] {
   switch (type) {
     case "int8": return [-128, 127];
     case "uint8": return [0, 255];
@@ -456,6 +461,7 @@ function integerRange(type: Exclude<VertexAttributeType, "float32">): readonly [
 function writeComponent(view: DataView, offset: number, type: VertexAttributeType, value: number): void {
   switch (type) {
     case "float32": view.setFloat32(offset, value, true); break;
+    case "float16": view.setUint16(offset, float32ToHalfBits(value), true); break;
     case "int8": view.setInt8(offset, value); break;
     case "uint8": view.setUint8(offset, value); break;
     case "int16": view.setInt16(offset, value, true); break;
@@ -468,6 +474,7 @@ function writeComponent(view: DataView, offset: number, type: VertexAttributeTyp
 function readComponent(view: DataView, offset: number, type: VertexAttributeType): number {
   switch (type) {
     case "float32": return view.getFloat32(offset, true);
+    case "float16": return halfBitsToFloat32(view.getUint16(offset, true));
     case "int8": return view.getInt8(offset);
     case "uint8": return view.getUint8(offset);
     case "int16": return view.getInt16(offset, true);

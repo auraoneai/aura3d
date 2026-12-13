@@ -58,7 +58,8 @@ export function assignCustomAttributeLocations(names: readonly string[]): Readon
 }
 
 /** Storage type in the vertex buffer; offsets and strides are measured in bytes. */
-export type VertexAttributeType = "float32" | "int8" | "uint8" | "int16" | "uint16" | "int32" | "uint32";
+/** `float16` holds IEEE 754 binary16 bits (WebGL2 HALF_FLOAT; WebGPU float16x2/x4, other widths expanded to float32). */
+export type VertexAttributeType = "float32" | "float16" | "int8" | "uint8" | "int16" | "uint16" | "int32" | "uint32";
 
 export type VertexStepMode = "vertex" | "instance";
 
@@ -83,6 +84,7 @@ export function vertexAttributeComponentBytes(type: VertexAttributeType): number
   switch (type) {
     case "int8":
     case "uint8": return 1;
+    case "float16":
     case "int16":
     case "uint16": return 2;
     case "float32":
@@ -127,7 +129,7 @@ export class VertexAttribute {
     if (!Number.isSafeInteger(descriptor.offset) || descriptor.offset < 0 || descriptor.offset % componentBytes !== 0) {
       throw new Error(`Vertex attribute ${descriptor.semantic} offset must be non-negative and ${componentBytes}-byte aligned`);
     }
-    if (descriptor.integer === true && (type === "float32" || descriptor.normalized === true)) {
+    if (descriptor.integer === true && (type === "float32" || type === "float16" || descriptor.normalized === true)) {
       throw new Error(`Vertex attribute ${descriptor.semantic} integer input requires unnormalized integer storage`);
     }
     const slot = descriptor.bufferSlot ?? 0;
