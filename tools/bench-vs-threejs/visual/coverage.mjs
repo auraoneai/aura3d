@@ -1,11 +1,13 @@
 #!/usr/bin/env node
 import { createHash } from "node:crypto";
+import { execFileSync } from "node:child_process";
 import { readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { isAbsolute, relative, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { isDeepStrictEqual, parseArgs } from "node:util";
 import { parseCsv } from "../../parity/csv.mjs";
 import { THREE_R187_VERSION } from "../shared/arms.mjs";
+import { loadValidatedReleasePlan } from "../../release/exact-release-plan.mjs";
 
 const root = resolve(import.meta.dirname, "../../..");
 const dir = resolve(root, "docs/comparisons/threejs-r187-parity");
@@ -151,6 +153,11 @@ export function validateCoverage({ inventory, requirements, ledger, identity, re
     const scope = scopes.get(id);
     const children = indexed(row.children, id, problems);
     const requiredChildren = indexed(scope?.children, `${id} required children`, problems);
+    for (const child of requiredChildren.keys()) {
+      if (!child.startsWith(`${id}/`) || !hasText(child.slice(id.length + 1))) {
+        problems.push(`${id}: child ID ${child} must be scoped to its parent`);
+      }
+    }
     for (const child of children.keys()) if (!requiredChildren.has(child)) problems.push(`${id}: unexpected child ${child}`);
     for (const child of requiredChildren.keys()) if (!children.has(child)) problems.push(`${id}: missing child ${child}`);
     if (!closed.has(row.disposition)) {
@@ -193,10 +200,23 @@ function readArtifact(path) {
   return readFileSync(file);
 }
 
+function candidateIdentity(planPath) {
+  const candidate = execFileSync("git", ["rev-parse", "--verify", "HEAD"], { cwd: root, encoding: "utf8" }).trim();
+  const lockfileSha256 = hash(readFileSync(resolve(root, "pnpm-lock.yaml")));
+  const plan = loadValidatedReleasePlan(root, resolve(planPath));
+  if (!plan?.packOnly || plan.dryRun || plan.commit !== candidate || plan.source.commit !== candidate ||
+      plan.lockfileSha256 !== lockfileSha256 || plan.source.lockfileSha256 !== lockfileSha256) {
+    throw new Error("closure requires a pack-only release plan for the current candidate and lockfile");
+  }
+  const archives = plan.packages.map(({ name, version, sha256 }) => [name, version, sha256])
+    .sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0);
+  return { candidate, lockfileSha256, tarballSetSha256: hash(JSON.stringify(archives)) };
+}
+
 function main(args) {
   const { values: options } = parseArgs({ args, options: {
     ledger: { type: "string" }, candidate: { type: "string" }, seed: { type: "boolean" },
-    requirements: { type: "string" }, identity: { type: "string" }
+    requirements: { type: "string" }, "candidate-plan": { type: "string" }
   } });
   const inventory = frozenInventory();
   if (!options.ledger) throw new Error("--ledger is required");
@@ -205,11 +225,11 @@ function main(args) {
     console.log(`Seeded ${inventory.length} unresolved rows at ${options.ledger}`);
     return 0;
   }
-  if (!options.requirements || !options.identity) throw new Error("--requirements and --identity are required");
+  if (!options.requirements || !options["candidate-plan"]) throw new Error("--requirements and --candidate-plan are required");
   const readJson = (path) => JSON.parse(readFileSync(path, "utf8"));
   const problems = validateCoverage({
     inventory, ledger: readJson(options.ledger), requirements: readJson(options.requirements),
-    identity: readJson(options.identity), readArtifact
+    identity: candidateIdentity(options["candidate-plan"]), readArtifact
   });
   for (const problem of problems) console.error(problem);
   console.log(problems.length ? `Parity closure failed with ${problems.length} issue(s)` : `Validated closure for ${inventory.length} rows`);

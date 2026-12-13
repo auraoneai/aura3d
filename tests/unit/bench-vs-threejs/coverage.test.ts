@@ -80,6 +80,14 @@ describe("r187 closure coverage", () => {
     expect(validateCoverage(fx)).toContain(`R187-002: missing child ${childId}`);
   });
 
+  it("rejects a child receipt shared across different parent requirements", () => {
+    const fx = fixture();
+    fx.requirements[0]!.children = fx.requirements[1]!.children;
+    fx.requirements[0]!.requiredCells = [];
+    fx.ledger.rows[0]!.children = fx.ledger.rows[1]!.children;
+    expect(validateCoverage(fx)).toContain(`R187-001: child ID ${childId} must be scoped to its parent`);
+  });
+
   it("requires evidence for an aggregate audit correction even when its children pass", () => {
     const fx = fixture();
     const row = fx.ledger.rows[1]!;

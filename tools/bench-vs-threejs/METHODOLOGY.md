@@ -60,12 +60,12 @@ node tools/bench-vs-threejs/visual/coverage.mjs --seed --candidate "$sha" \
   --ledger "evidence/vs-threejs/$sha/closure.json"
 node tools/bench-vs-threejs/visual/coverage.mjs \
   --ledger "evidence/vs-threejs/$sha/closure.json" \
-  --requirements requirements.json --identity candidate-identity.json
+  --requirements requirements.json --candidate-plan release-artifacts/release-plan.json
 ```
 
-The requirements file is an array keyed by the frozen row IDs. Each record has `children` and `requiredCells`. List every required child by `id`, `requirement` and `requiredCells`. A cell has a `backend` and `platform`. Independent scope review must register all applicable children and cells before closing a row.
+The requirements file is an array keyed by the frozen row IDs. Each record has `children` and `requiredCells`. List every required child by `id`, `requirement` and `requiredCells`. Prefix each child ID with its parent ID and a slash, such as `R187-002/positionLocal`. A cell has a `backend` and `platform`. Independent scope review must register all applicable children and cells before closing a row.
 
-The identity file records the expected `candidate`, `lockfileSha256` and `tarballSetSha256` from the verified release inputs. A closed row records its public API, implementation commit, test IDs, documentation, migration links and disposition. The closing dispositions are `existing-verified`, `implemented-verified` and `audit-corrected`. An audit correction needs an explanation and evidence for the pinned behavior.
+Use the plan and archives from the exact pack-only release run. The validator checks the plan against the current Git commit and pnpm lockfile and verifies every planned archive. The `tarballSetSha256` is the SHA-256 of the compact JSON array of `[name, version, sha256]` tuples sorted by package name. A closed row records its public API, implementation commit, test IDs, documentation, migration links and disposition. The closing dispositions are `existing-verified`, `implemented-verified` and `audit-corrected`. An audit correction needs an explanation and evidence for the pinned behavior.
 
 Each evidence entry includes its cell, candidate identity, comparator, test ID, status, command, fixture SHA-256, browser, OS, GPU, driver, viewport and DPR, quality, timestamp, and a repository-relative artifact path and SHA-256. The artifact is a JSON test receipt emitted by the run with those same fields and a `requirementId` for the row or child it covers. Every required cell needs a passing entry backed by a matching receipt. An out-of-scope unsupported cell can include an explicit reason.
 
