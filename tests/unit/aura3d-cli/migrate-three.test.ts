@@ -35,6 +35,17 @@ describe("aura3d migrate three", () => {
     expect(result.rows.map((row) => row.mapping)).toEqual(["approximate", "approximate"]);
   });
 
+  it("drops the r187 FXAA add-on import and emits the public FXAA mode", () => {
+    const result = emitMigratedSource([
+      'import { FXAAPass } from "three/addons/postprocessing/FXAAPass.js";',
+      "export const aa = new FXAAPass();"
+    ].join("\n"));
+    expect(result.code).toContain('import { effects } from "@aura3d/engine";');
+    expect(result.code).toContain('export const aa = effects.antiAlias({ mode: "fxaa" })');
+    expect(result.code).not.toMatch(/^\s*import .*from "three/m);
+    expect(result.rows.map((row) => row.mapping)).toEqual(["approximate", "approximate"]);
+  });
+
   it.each(["HDRLoader", "RGBELoader"])("gives manual environment and texture routes for %s", (loader) => {
     const result = emitMigratedSource([
       `import { ${loader} } from "three/addons/loaders/${loader}.js";`,

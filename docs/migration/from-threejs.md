@@ -78,6 +78,7 @@ Verdicts come straight from `mappings.ts`. `exact` means the target behaves the 
 | 24 | `EffectComposer` | `effects.*` scene nodes | approximate | No composer object; passes become nodes |
 | 25 | `UnrealBloomPass` | `effects.bloom({ intensity, threshold, radius })` | approximate | |
 | — | `SMAAPass` | `effects.antiAlias({ mode: "smaa" })` | approximate | Add the emitted node to the scene and compare rendered edges. |
+| — | `FXAAPass` | `effects.antiAlias({ mode: "fxaa" })` | approximate | Add the emitted node to the scene instead of the composer and compare rendered edges. |
 | 26 | `OutputPass` | `createAuraApp({ output })` | approximate | Output stage is built in |
 | 27 | `ShaderPass` | `app.addPostPass` / `effects.shaderPass({ glsl })` | approximate | |
 | 28 | `SSAOPass` / `GTAOPass` | `effects.ambientOcclusion` | approximate | Depth and quality differ |
