@@ -7,7 +7,7 @@
 // Rendering notes:
 //  - Thin lines draw `"lines"`-topology geometry through `UnlitMaterial`
 //    (a_color vertex colours work on both the lean and generated paths).
-//  - `dashed` thin lines and `lines.fat` draw real screen-space quads via
+//  - Dashed lines and expanded strokes draw real camera-facing quads via
 //    `Geometry.screenSpaceLineSegments` + `ScreenSpaceLineMaterial` (width=1
 //    for dashed-thin — the only route that shades dashes, and pixel-exact to
 //    three's 1px stroke). `a_lineDistance` accumulates continuously across
@@ -45,7 +45,7 @@ import { parseAuraColor } from "../../contracts/sceneGraph.js";
 import { colorToLinearRgba } from "../colorUtils.js";
 import { localMatrixOf } from "../sceneGraph.js";
 import { worldTransformOf } from "./sceneGraph.js";
-import { normalizeLinePositions, validateLineDashOptions } from "../nodes/lines.js";
+import { expandedLineWidth, normalizeLinePositions, validateLineDashOptions, validateLineStrokeOptions } from "../nodes/lines.js";
 import { lineSegmentPairs } from "../LineSegmentPairs.js";
 import { getMaterialClipping } from "../nodes/scene.js";
 import { AuraRuntimeError } from "./errors.js";
@@ -367,7 +367,7 @@ interface LineData {
   readonly indices?: readonly number[];
 }
 
-function segmentsForData(data: LineData, mode: "line" | "loop" | "segments", label: string): LineSegment[] {
+function segmentsForData(data: LineData, mode: AuraLineNode["line"], label: string): LineSegment[] {
   const order = data.indices ?? data.positions.map((_, i) => i);
   const positions = order.map((i) => {
     const point = data.positions[i];
@@ -502,12 +502,13 @@ const lineRecords = new WeakMap<object, ParityRecord>();
 
 function lineMaterial(node: AuraLineNode, ctx: SceneCompileContext, segmentsList: readonly LineSegment[], label: string): UnlitMaterial | ScreenSpaceLineMaterial {
   const dashed = node.dashed === true || (node.dashSize ?? 0) > 0;
+  const width = expandedLineWidth(node);
   const rgba = materialRgba(node.material, [1, 1, 1, 1]);
   const hasColorAlpha = segmentsList.some((segment) => (segment.startColor?.[3] ?? 1) < 1 || (segment.endColor?.[3] ?? 1) < 1);
   const renderState = overlayRenderState(node.material, transparentRenderState(node.material, hasColorAlpha || rgba[3] < 1));
-  if (node.line === "fat" || dashed) {
+  if (width !== undefined || dashed) {
     return new ScreenSpaceLineMaterial({
-      name: `${label}.fat`, color: rgba, width: node.line === "fat" ? (node.width ?? 1) : 1,
+      name: `${label}.fat`, color: rgba, width: width ?? 1,
       worldUnits: node.worldUnits === true,
       resolution: [Math.max(1, mountCanvas(ctx).width ?? 1), Math.max(1, mountCanvas(ctx).height ?? 1)],
       pixelRatio: canvasDpr(ctx),
@@ -555,19 +556,13 @@ setLiveLineWriter((mount: LiveLineMount, data) => writeLiveLineData(mount.node a
 function compileLineRecord(node: AuraLineNode, ctx: SceneCompileContext, initial?: LineData): ParityRecord {
   const label = `l6.line.${runtimeIdOf(node)}`;
   const positions = normalizeLinePositions(node.positions, 2, `line node "${label}"`);
-  const mode = node.line === "fat" ? "line" : node.line;
   if (node.colors && node.colors.length !== positions.length) throw new Error(`${label} colors must match positions length`);
   const data = initial ?? { positions, ...(node.colors ? { colors: node.colors.map(parseAuraColor) } : {}) };
-  const segmentsList = segmentsForData(data, mode, label);
+  const segmentsList = segmentsForData(data, node.line, label);
   validateLineDashOptions(node, label);
+  validateLineStrokeOptions(node, label);
   const dashed = node.dashed === true || (node.dashSize ?? 0) > 0;
-  if (node.line !== "fat" && (node.width !== undefined || node.worldUnits !== undefined)) {
-    throw new AuraRuntimeError("invalid-line-spec", `${label} width and worldUnits are supported only for fat lines`);
-  }
-  if (node.line === "fat" && (!Number.isFinite(node.width ?? 1) || (node.width ?? 1) <= 0)) {
-    throw new AuraRuntimeError("invalid-line-spec", `${label} width must be positive and finite`);
-  }
-  if (node.line === "fat" || dashed) {
+  if (expandedLineWidth(node) !== undefined || dashed) {
     const initialMatrix = modelMatrixFor(node, undefined);
     const geometry = Geometry.screenSpaceLineSegments(withWorldDistances(segmentsList, initialMatrix));
     const record = makeRecord(geometry, lineMaterial(node, ctx, segmentsList, label), "fat", label, segmentsList, initialMatrix);
@@ -627,7 +622,7 @@ export const lineNodeHandler: NodeHandler<{ readonly kind: "line" }> = {
       if (!spec) return;
       let data = lineDataFromSpec(spec);
       if (!query?.geometry && updates.length) data = applyLineUpdates(data, updates);
-      if (!segmentsForData(data, lineNode.line === "fat" ? "line" : lineNode.line, runtimeIdOf(lineNode)).length) return;
+      if (!segmentsForData(data, lineNode.line, runtimeIdOf(lineNode)).length) return;
       record = compileLineRecord(lineNode, ctx, data);
       record.appliedGeometry = spec;
       lineRecords.set(node, record);
@@ -637,8 +632,7 @@ export const lineNodeHandler: NodeHandler<{ readonly kind: "line" }> = {
       // Query snapshots incorporate queued writes after setGeometry. Before a
       // query snapshot exists, replay the handle's copied writes on our data.
       if (!query?.geometry && updates.length) data = applyLineUpdates(data, updates);
-      const mode = lineNode.line === "fat" ? "line" : lineNode.line;
-      const segments = segmentsForData(data, mode, record.label);
+      const segments = segmentsForData(data, lineNode.line, record.label);
       const matrix = modelMatrixFor(lineNode, handle);
       if (record.kind === "fat") {
         record.geometry.updateScreenSpaceLineSegments(withWorldDistances(segments, matrix));

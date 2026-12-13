@@ -77,6 +77,19 @@ describe("raycast: lines", () => {
     expect(cast(2, 1.005)?.index).toBe(0);
     expect(cast(2, 1.02)).toBeUndefined();
   });
+
+  it("picks expanded segment pairs away from their centerlines and skips the gap", () => {
+    const node = lines.segments({
+      points: [[-3, 0, -5], [-1, 0, -5], [1, 0, -5], [3, 0, -5]], width: 1, worldUnits: true
+    }).toJSON();
+    const cast = (x: number) => raycastFirst(
+      { origin: [x, 0.45, 0], direction: [0, 0, -1] },
+      { nodes: [node], mode: "mesh", lineThreshold: 0.01 }
+    );
+    expect(cast(-2)?.index).toBe(0);
+    expect(cast(0)).toBeUndefined();
+    expect(cast(2)?.index).toBe(1);
+  });
 });
 
 describe("raycast: points", () => {

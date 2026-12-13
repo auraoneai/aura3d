@@ -3201,7 +3201,7 @@ export interface AuraLineNode extends AuraTransformSpec {
   /** Per-point colors; presence enables vertex coloring. */
   readonly colors?: readonly AuraColor[];
   readonly material?: AuraMaterialSpec;
-  /** `fat` only: pixel width (worldUnits:false) or world width (true). */
+  /** `fat` or `segments`: CSS pixel width (worldUnits:false) or world width (true). */
   readonly width?: number;
   readonly worldUnits?: boolean;
   readonly dashed?: boolean;

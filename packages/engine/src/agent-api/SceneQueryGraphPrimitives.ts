@@ -6,6 +6,7 @@
  */
 
 import type { AuraLineNode, AuraPointsNode, AuraSpriteNode, AuraVec3 } from "./nodes/types.js";
+import { expandedLineWidth } from "./nodes/lines.js";
 import { lineSegmentPairs } from "./LineSegmentPairs.js";
 
 /** One line, point or sprite hit, before the node identity is attached. */
@@ -106,7 +107,7 @@ export function intersectLineNode(
 ): GraphPrimitiveHit[] {
   const positions = flatXyz(node.positions);
   const count = Math.floor(positions.length / 3);
-  const strokeRadius = node.line === "fat" && node.worldUnits === true ? (node.width ?? 1) / 2 : 0;
+  const strokeRadius = node.worldUnits === true ? (expandedLineWidth(node) ?? 0) / 2 : 0;
   const at = (index: number): AuraVec3 => transformPoint(world, [positions[index * 3]!, positions[index * 3 + 1]!, positions[index * 3 + 2]!]);
   const hits: GraphPrimitiveHit[] = [];
   const pairs = lineSegmentPairs(node.line, indices?.length ?? count);

@@ -122,7 +122,26 @@ export function validateLineDashOptions(options: Pick<AuraLineOptions, "dashed" 
   }
 }
 
-function lineNode(kind: AuraLineNode["line"], options: AuraLineOptions, minCount: number, label: string): AuraLineNode {
+type LineStrokeSpec = Pick<AuraLineNode, "line" | "width" | "worldUnits">;
+
+/** @internal Width for explicitly expanded strokes, before applying dash defaults. */
+export function expandedLineWidth({ line, width, worldUnits }: LineStrokeSpec): number | undefined {
+  if (line === "fat" || (line === "segments" && (width !== undefined || worldUnits !== undefined))) return width ?? 1;
+  return undefined;
+}
+
+/** @internal Validate width fields for restored snapshots as well as authored lines. */
+export function validateLineStrokeOptions(spec: LineStrokeSpec, label: string): void {
+  const width = expandedLineWidth(spec);
+  if (width === undefined && (spec.width !== undefined || spec.worldUnits !== undefined)) {
+    throw new AuraRuntimeError("invalid-line-spec", `${label} width and worldUnits require fat or segments lines`);
+  }
+  if (width !== undefined && (!Number.isFinite(width) || width <= 0)) {
+    throw new AuraRuntimeError("invalid-line-spec", `${label} width must be a positive finite number`);
+  }
+}
+
+function lineNode(kind: AuraLineNode["line"], options: AuraFatLineOptions, minCount: number, label: string): AuraLineNode {
   const positions = normalizeLinePositions(options.points ?? options.positions, minCount, label);
   if (kind === "segments" && positions.length % 2 !== 0) {
     throw new Error(`${label} requires an even number of points (segment pairs)`);
@@ -131,6 +150,7 @@ function lineNode(kind: AuraLineNode["line"], options: AuraLineOptions, minCount
     throw new Error(`${label} colors must match positions length (${options.colors.length} colors, ${positions.length} points)`);
   }
   validateLineDashOptions(options, label);
+  validateLineStrokeOptions({ line: kind, width: options.width, worldUnits: options.worldUnits }, label);
   return {
     kind: "line",
     line: kind,
@@ -142,8 +162,8 @@ function lineNode(kind: AuraLineNode["line"], options: AuraLineOptions, minCount
     dashSize: options.dashSize,
     gapSize: options.gapSize,
     dashOffset: options.dashOffset,
-    width: (options as AuraFatLineOptions).width,
-    worldUnits: (options as AuraFatLineOptions).worldUnits,
+    width: options.width,
+    worldUnits: options.worldUnits,
     visible: options.visible,
     runtime: options.runtime,
     position: options.position,
@@ -162,8 +182,8 @@ export function loop(options: AuraLineOptions): AuraNodeBuilder<AuraLineNode> {
   return new AuraNodeBuilder(lineNode("loop", options, 3, "lines.loop"));
 }
 
-/** `lines.segments({...})` — independent segment pairs (three's `LineSegments`). */
-export function segments(options: AuraLineOptions): AuraNodeBuilder<AuraLineNode> {
+/** Independent segment pairs, with an optional expanded stroke in CSS pixels or world units. */
+export function segments(options: AuraFatLineOptions): AuraNodeBuilder<AuraLineNode> {
   return new AuraNodeBuilder(lineNode("segments", options, 2, "lines.segments"));
 }
 
@@ -173,8 +193,6 @@ export function segments(options: AuraLineOptions): AuraNodeBuilder<AuraLineNode
  * per-point color gradients.
  */
 export function fat(options: AuraFatLineOptions): AuraNodeBuilder<AuraLineNode> {
-  const width = options.width ?? 1;
-  if (!Number.isFinite(width) || width <= 0) throw new AuraRuntimeError("invalid-line-spec", "lines.fat width must be a positive finite number");
   return new AuraNodeBuilder(lineNode("fat", options, 2, "lines.fat"));
 }
 
