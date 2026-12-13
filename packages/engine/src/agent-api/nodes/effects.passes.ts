@@ -115,14 +115,15 @@ void main() {
 }`;
 
 /** Separable blur along u_direction. Kernel: 0 gaussian (sigma = radius / 2), 1 box, 2 triangle. */
-const BLUR_GLSL = `
+const blurGlsl = (explicitSigma = false): string => `
 uniform vec2 u_direction;
 uniform float u_radius;
 uniform int u_kernel;
+${explicitSigma ? "uniform float u_sigma;" : ""}
 void main() {
   vec4 sum = vec4(0.0);
   float total = 0.0;
-  float sigma = max(u_radius * 0.5, 0.001);
+  float sigma = ${explicitSigma ? "u_sigma" : "max(u_radius * 0.5, 0.001)"};
   for (int i = -32; i <= 32; i++) {
     float x = float(i);
     if (abs(x) > u_radius) continue;
@@ -134,6 +135,8 @@ void main() {
   }
   outColor = sum / total;
 }`;
+const BLUR_GLSL = blurGlsl();
+const BLOOM_GAUSSIAN_GLSL = blurGlsl(true);
 
 const HASH_BLUR_GLSL = `
 uniform float u_radius;
@@ -502,6 +505,18 @@ export interface AuraBloomPassOptions extends AuraPostPassCommonOptions {
   readonly levels?: number;
   /** Colour multiplied into the glow. Default white. */
   readonly tint?: AuraColor | readonly number[];
+}
+
+/** Options for a single-scale, threshold-free Gaussian bloom. */
+export interface AuraConvolutionBloomPassOptions extends AuraPostPassCommonOptions {
+  /** Kernel half-width in blur-target pixels, an integer from 1 to 32. Default 4. */
+  readonly radius?: number;
+  /** Gaussian standard deviation in blur-target pixels, from 0.001 to 32. Defaults to half the radius. */
+  readonly sigma?: number;
+  /** Blur-target resolution relative to the frame, from 1/16 to 1. Default 1. */
+  readonly scale?: number;
+  /** Strength of the additive glow, from 0 to 8. Default 1. */
+  readonly intensity?: number;
 }
 
 /**
@@ -881,6 +896,26 @@ export const postPassLibrary = {
     out.push(pass(`${name}-composite`, named("composite"), bloomCompositeGlsl(levels),
       { u_intensity: num(options.intensity, 1, "bloom intensity", 0, 8), u_tint: rgb(options.tint, [1, 1, 1], "bloom tint") }, { reads }));
     return out;
+  },
+
+  /** Add a single Gaussian-blurred copy of the display image with no bright-pass threshold. */
+  convolutionBloom: (options: AuraConvolutionBloomPassOptions = {}): readonly AuraCustomPostPass[] => {
+    const name = options.name ?? "convolution-bloom";
+    const radius = num(options.radius, 4, "convolutionBloom radius", 1, 32);
+    if (!Number.isInteger(radius)) fail("effects.pass convolutionBloom radius must be an integer");
+    const sigma = num(options.sigma, radius / 2, "convolutionBloom sigma", 0.001, 32);
+    const scale = num(options.scale, 1, "convolutionBloom scale", 0.0625, 1);
+    const intensity = num(options.intensity, 1, "convolutionBloom intensity", 0, 8);
+    const blur = (axis: "h" | "v", direction: readonly [number, number], source?: string): AuraCustomPostPass =>
+      pass(`${name}-${axis}`, { ...options, name: `${name}-${axis}`, mask: undefined }, BLOOM_GAUSSIAN_GLSL,
+        { u_direction: direction, u_radius: radius, u_kernel: 0, u_sigma: sigma },
+        { source, saveAs: `${name}.${axis}`, swap: false, scale });
+    return [
+      blur("h", [1 / scale, 0]),
+      blur("v", [0, 1], `${name}.h`),
+      pass(`${name}-composite`, { ...options, name: `${name}-composite` }, bloomCompositeGlsl(1),
+        { u_intensity: intensity, u_tint: [1, 1, 1] }, { reads: { u_bloom0: `${name}.v` } })
+    ];
   }
 } as const;
 

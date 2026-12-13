@@ -466,7 +466,7 @@ describe("effects.pass library", () => {
     effects.pass.sepia(), effects.pass.technicolor(), effects.pass.bleachBypass(), effects.pass.colorify({ color: "#33ff66" }), effects.pass.colorCorrection(),
     effects.pass.film(), effects.pass.mirror(), effects.pass.kaleidoscope(), effects.pass.crt(), effects.pass.lut({ texture: image() }),
     effects.pass.lut({ texture: image(), layout: "strip", size: 16 }), effects.pass.toneMap({ glsl: "vec3 toneMap(vec3 color) { return color / (1.0 + color); }" }),
-    ...effects.pass.bloom({ levels: 3 })
+    ...effects.pass.bloom({ levels: 3 }), ...effects.pass.convolutionBloom()
   ];
 
   it("every pass is GLSL the WGSL generator accepts, and declares each uniform it is given", () => {
@@ -540,5 +540,16 @@ describe("effects.pass library", () => {
     expect(() => effects.pass.colorify({ color: 5 as never })).toThrowError(/color/);
     expect(() => effects.pass.mirror({ side: "middle" as never })).toThrowError(/side/);
     expect(() => effects.pass.save({ as: "has space" })).toThrowError(/saveAs/);
+  });
+
+  it("convolution bloom uses two Gaussian draws and one full-size additive combine (663)", () => {
+    const passes = effects.pass.convolutionBloom({ radius: 3, sigma: 1.25, scale: 0.5, intensity: 2 });
+    expect(passes).toHaveLength(3);
+    expect(passes[0]).toMatchObject({ scale: 0.5, swap: false, saveAs: "convolution-bloom.h", uniforms: { u_direction: [2, 0], u_radius: 3, u_sigma: 1.25 } });
+    expect(passes[1]).toMatchObject({ scale: 0.5, swap: false, source: "convolution-bloom.h", saveAs: "convolution-bloom.v", uniforms: { u_direction: [0, 1], u_radius: 3, u_sigma: 1.25 } });
+    expect(passes[2]).toMatchObject({ reads: { u_bloom0: "convolution-bloom.v" }, uniforms: { u_intensity: 2 } });
+    expect(passes[2]!.scale).toBeUndefined();
+    expect(() => effects.pass.convolutionBloom({ sigma: 0 })).toThrowError(/sigma/);
+    expect(() => effects.pass.convolutionBloom({ radius: 1.5 })).toThrowError(/integer/);
   });
 });

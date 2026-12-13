@@ -4,6 +4,7 @@ const params = new URLSearchParams(location.search);
 const backend = params.get("backend") === "webgpu" ? "webgpu" : "webgl2";
 const radial = params.get("effect") === "radial";
 const vibrance = params.get("effect") === "vibrance";
+const bloom = params.get("effect") === "convolution-bloom";
 
 async function render() {
   const canvas = document.createElement("canvas");
@@ -24,9 +25,14 @@ async function render() {
     await app.ready();
     if (app.backend !== backend) throw new Error(`BACKEND_MISMATCH:${backend}:${app.backend}`);
     if (!app.post?.addChain || !app.post.whenReady || !app.screenshotAsync) throw new Error("Post chain readback unavailable");
-    const effect = vibrance ? effects.pass.colorCorrection({ vibrance: Number(params.get("amount")) })
-      : radial ? effects.pass.chromaticAberration({ strength: 0.25 }) : effects.pass.rgbShift({ amount: 2 / 256, angle: 0 });
-    const source = vibrance ? `void main() {
+    const passes = bloom ? effects.pass.convolutionBloom({ radius: 2, sigma: 1, intensity: 2 })
+      : [vibrance ? effects.pass.colorCorrection({ vibrance: Number(params.get("amount")) })
+        : radial ? effects.pass.chromaticAberration({ strength: 0.25 }) : effects.pass.rgbShift({ amount: 2 / 256, angle: 0 })];
+    const source = bloom ? `void main() {
+      vec2 pixel = floor(v_uv * vec2(256.0, 16.0));
+      float impulse = (pixel.x == 128.0 && pixel.y == 8.0) ? 96.0 / 255.0 : 0.0;
+      outColor = vec4(vec3(impulse), 1.0);
+    }` : vibrance ? `void main() {
       vec3 swatch = v_uv.x < 0.333333 ? vec3(128.0) : v_uv.x < 0.666667 ? vec3(153.0, 128.0, 128.0) : vec3(230.0, 26.0, 26.0);
       outColor = vec4(swatch / 255.0, 1.0);
     }` : `void main() {
@@ -34,8 +40,8 @@ async function render() {
       outColor = vec4(vec3(bar), 1.0);
     }`;
     app.post.addChain(effects.chain({ name: "r187-rgb-shift", passes: [
-      effects.shaderPass({ name: vibrance ? "swatches" : "bar", insertAt: "after-tonemap", glsl: source }),
-      effect
+      effects.shaderPass({ name: bloom ? "impulse" : vibrance ? "swatches" : "bar", insertAt: "after-tonemap", glsl: source }),
+      ...passes
     ] }));
     await app.post.whenReady();
     for (let frame = 0; frame < 3; frame++) await app.stepAsync(1 / 60);
@@ -54,6 +60,7 @@ async function render() {
       backend: app.backend,
       width: shot.width,
       row: [...ctx.getImageData(0, Math.floor(shot.height / 2), shot.width, 1).data],
+      ...(bloom ? { impulsePatch: [...ctx.getImageData(124, 3, 9, 10).data] } : {}),
       stages: post?.stagesRan ?? [],
       errors: diagnostics.errors,
       shaderFailures: diagnostics.shaderFailures ?? []
