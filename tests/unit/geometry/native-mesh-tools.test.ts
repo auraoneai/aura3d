@@ -60,6 +60,20 @@ describe("native mesh modifiers", () => {
     expect(result.diagnostics.some((d) => d.code === "target-unreachable")).toBe(true);
   });
 
+  it("invalidates authored tangents when splitting a right-angle vertex fan", () => {
+    const input: AuraCustomGeometrySpec = {
+      kind: "aura-custom-geometry",
+      positions: [0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+      indices: [0, 1, 2, 0, 3, 1],
+      uvs: [0, 0, 1, 1, 0, 1, 1, 0],
+      tangents: Array.from({ length: 4 }, () => [1, -1, 1, 1]).flat()
+    };
+    const { geometry, stats } = splitAuraMeshEdges(input, { creaseAngle: Math.PI / 4 });
+    expect(stats.outputVertices).toBe(6);
+    expect(geometry.uvs).toBeDefined();
+    expect(geometry.tangents).toBeUndefined();
+  });
+
   it("splits a right-angle vertex fan and preserves attributes and morphs", () => {
     const input: AuraCustomGeometrySpec = {
       kind: "aura-custom-geometry", positions: [0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1],

@@ -312,6 +312,9 @@ function copyVertex(mesh: Mesh, source: number): number {
   return index;
 }
 function recomputeNormals(mesh: Mesh, message = "Vertex normals were regenerated from the output faces."): void {
+  // The old tangent frame was authored against the previous vertex normals.
+  const tangentIndex = mesh.streams.findIndex((stream) => stream.kind === "tangent");
+  if (tangentIndex !== -1) mesh.streams.splice(tangentIndex, 1);
   let normal = mesh.streams.find((s) => s.kind === "normal");
   if (!normal) {
     normal = { kind: "normal", name: "normal", size: 3, values: [] };
@@ -420,8 +423,9 @@ function finish(mesh: Mesh, compact = false): AuraMeshModifierResult {
  * edge merge at their midpoint, shortest edge first, until `targetTriangleCount` is reached or no safe merge
  * is left. A merge is skipped when it would flip or flatten a face or pinch an open border, so the result can
  * stay above the target; a `"target-unreachable"` or `"operation-limit"` diagnostic says so. Attributes at
- * merged points are averaged and normals recomputed. Every merge rescans the whole mesh, so time grows with
- * the square of the triangle count: keep inputs to a few thousand triangles and run it at load time.
+ * merged points are averaged, normals are recomputed, and authored base tangents are cleared. Every merge
+ * rescans the whole mesh, so time grows with the square of the triangle count: keep inputs to a few
+ * thousand triangles and run it at load time.
  *
  * @example
  * import { simplifyAuraMesh } from "@aura3d/engine/geometry-tools";
@@ -515,8 +519,8 @@ export function simplifyAuraMesh(source: AuraCustomGeometrySpec, options: AuraMe
  * Split vertex fans at edges whose adjacent faces differ by more than `creaseAngle` (radians, `0` to pi), so
  * each side of a sharp edge gets its own vertices and normal. Faces in different material groups, or on
  * different sides of the draw range, are always separated, and all normals are recomputed. A box with shared
- * corners goes from 8 to 24 vertices at a 30 degree threshold. Throws when the geometry has morph normal or
- * tangent deltas.
+ * corners goes from 8 to 24 vertices at a 30 degree threshold. Authored base tangents are cleared when
+ * normals are regenerated. Throws when the geometry has morph normal or tangent deltas.
  *
  * @example
  * import { splitAuraMeshEdges, type AuraCustomGeometrySpec } from "@aura3d/engine/geometry-tools";
