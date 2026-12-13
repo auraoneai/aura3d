@@ -128,7 +128,7 @@ export function createAssetImportPreflightReport(
   const supportedByCurrentLoader = Boolean(adapter || builtin || format === "gltf" || format === "glb");
   const status = adapterRegistered ? "supported" : supportedByCurrentLoader || format === "unknown" ? "blocked" : "convert-required";
   const route = adapter?.loader.type ?? builtin?.id ?? (format === "glb" ? "gltf" : format);
-  const header = inspectPreflightHeader(route, format, options.headerBytes);
+  const header = inspectPreflightHeader(route, options.format, options.headerBytes);
   const diagnostics = [...preflightDiagnostics(format, supportedByCurrentLoader ? "supported" : status, route)];
   if (supportedByCurrentLoader && !adapterRegistered) diagnostics.push({
     code: "ASSET_IMPORT_ADAPTER_REGISTRATION_REQUIRED",
@@ -180,7 +180,7 @@ export function detectAssetImportFormat(url: string): AssetImportPreflightFormat
 type HeaderResult = Pick<AssetImportPreflightReport, "headerCheck" | "decoderRequirements" | "projectedLosses">;
 const MAX_HEADER_BYTES = 64 * 1024;
 
-function inspectPreflightHeader(route: string, format: AssetImportPreflightFormat, prefix?: Uint8Array): HeaderResult {
+function inspectPreflightHeader(route: string, declaredFormat?: string, prefix?: Uint8Array): HeaderResult {
   if (!prefix) return {};
   const bytes = prefix.subarray(0, MAX_HEADER_BYTES);
   const result = (status: NonNullable<HeaderResult["headerCheck"]>["status"], detail: string): HeaderResult =>
@@ -195,9 +195,15 @@ function inspectPreflightHeader(route: string, format: AssetImportPreflightForma
   let jsonBytes = bytes;
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const binary = bytes.byteLength >= 4 && view.getUint32(0, true) === 0x46546c67;
-  if (binary || format === "glb") {
-    if (bytes.byteLength < 4) return result("incomplete", "Supply the GLB header and JSON chunk.");
-    if (!binary) return result("incompatible", "The supplied prefix does not have GLB magic bytes.");
+  // The registry may choose the glTF parser by suffix or media type. Only an
+  // explicit request format constrains the document container in GLTFLoader.
+  if (declaredFormat === "glb" && bytes.byteLength < 4) {
+    return result("incomplete", "Supply the GLB header and JSON chunk.");
+  }
+  if ((declaredFormat === "gltf" && binary) || (declaredFormat === "glb" && !binary)) {
+    return result("incompatible", `glTF content does not match the declared ${declaredFormat} format.`);
+  }
+  if (binary) {
     if (bytes.byteLength < 20) return result("incomplete", "Supply the GLB header and JSON chunk.");
     const end = 20 + view.getUint32(12, true);
     if (view.getUint32(4, true) !== 2 || view.getUint32(16, true) !== 0x4e4f534a || end % 4 !== 0 || end > view.getUint32(8, true)) {

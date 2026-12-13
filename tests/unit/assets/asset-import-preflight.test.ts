@@ -220,6 +220,10 @@ describe("asset import preflight", () => {
     expect(createAssetImportPreflightReport("asset.glb", { headerBytes: glb.subarray(0, 20) })).toMatchObject({
       headerCheck: { status: "incomplete" }
     });
+    expect(createAssetImportPreflightReport("asset.glb", { headerBytes: encoded }).headerCheck?.status).toBe("recognized");
+    expect(createAssetImportPreflightReport("asset.gltf", { headerBytes: glb }).headerCheck?.status).toBe("recognized");
+    expect(createAssetImportPreflightReport("asset.gltf", { format: "gltf", headerBytes: glb }).headerCheck?.status).toBe("incompatible");
+    expect(createAssetImportPreflightReport("asset.glb", { format: "glb", headerBytes: encoded }).headerCheck?.status).toBe("incompatible");
     const oversized = new Uint8Array(65_536 + encoded.length).fill(0x20);
     oversized.set(encoded, 65_536);
     expect(createAssetImportPreflightReport("asset.gltf", { headerBytes: oversized })).toMatchObject({
