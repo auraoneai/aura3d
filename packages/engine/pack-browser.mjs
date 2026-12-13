@@ -95,11 +95,7 @@ export async function packBrowser(root) {
             }
           }
         }
-        if (!startup.has(id)) return;
-        const workspace = relative(dist, id).split(sep)[0];
-        // Animation mixes startup playback state and optional rigs in the same workspace.
-        // Let Rollup assign those modules by entry and dynamic reachability.
-        if (workspace !== "animation") return workspace.endsWith(".js") ? "core" : workspace;
+        if (startup.has(id)) return "core";
       },
     });
     await writeFile(join(out, "graph.json"), JSON.stringify({ edges: edges.sort(), chunks: output.output.flatMap(chunk =>

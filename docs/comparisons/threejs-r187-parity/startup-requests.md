@@ -14,9 +14,10 @@ the neutral download from the full startup window.
 The default browser condition of the packed engine selects ESM entry files generated
 together by Rollup after workspace imports have been rewritten into the root dist.
 Browser subpaths share one copy of the renderer and scene modules. The prebundle
-groups the public root's static dependencies by workspace, preserving package
-side-effect declarations and letting Rollup split animation by reachability.
-Other subpath-only modules are left to Rollup's entry and lazy chunk assignment.
+assigns only the modules reachable through the public root's static imports to
+`core`. Rollup honors the package's side-effect declarations during tree shaking.
+Dynamic imports and subpath-only modules keep Rollup's default entry and lazy
+chunk assignment.
 Imports with explicit physics conditions (eager, on-demand,
 or no top-level await) and non-browser imports still use the original per-module
 layout. Declarations and subpath names are unchanged.
@@ -27,7 +28,7 @@ dynamic imports. A workspace replay against that emitted layout reproduced the 8
 static outputs and found 92 literal dynamic edges to 68 distinct targets (including
 external peers). Some of the targets are also statically reachable: the split build
 has to share their dependencies, even when the cube never takes the dynamic edge.
-The prebundle coalesces shared plumbing into workspace chunks; actual dynamic-only
+The prebundle coalesces shared plumbing into the root core; actual dynamic-only
 targets still resolve to lazy chunks. The packed graph inventory is
 `dist/browser/graph.json`.
 
@@ -88,6 +89,49 @@ from that chunk to shared helpers and other chunks could also be retained by
 esbuild. The weight is therefore not just subpath-only code: the root itself
 statically exports game, editor, prefab, and animation APIs that the stock cube
 does not import.
+
+### Root-only core follow-up
+
+Keeping the declared side effects and assigning exactly the transitive static
+imports of the root entry to one chunk reduces the cube to the document, the
+consumer entry, and one shared JavaScript chunk. It does not reproduce the
+smaller payload of automatic splitting: the esbuild replay measured 2,508,966
+static gzip bytes. The mixed workspace layout previously measured 1,959,153
+bytes at eight static requests. Root reachability is broader than cube use,
+and retaining a synchronous public export in the core can retain more of
+its implementation than a consumer build over finer modules would.
+
+The source-map replay's estimated contributions and root-static paths are
+in `/home/ubuntu/startup-weight/core/static-attribution.json`. These are
+examples of implementations the cube does not ask to use:
+
+| Implementation | Estimated static bytes | Static edge and owner |
+| --- | ---: | --- |
+| `GLTFLoader` | 100,420 | Assets: `browser-index.ts` re-exports `./GLTFLoader`. |
+| `GLTFAnimationRuntime` | 77,412 | Assets: `browser-index.ts` re-exports `./GLTFAnimationRuntime`. |
+| `GLTFRenderResources` | 58,190 | Assets: `browser-index.ts` re-exports `./GLTFRenderResources`. |
+| `EXRLoader` | 42,027 | Assets: `browser-index.ts` re-exports `./EXRLoader`. |
+| Prefab builders | 49,175 | Engine agent API: `index.ts` re-exports `./nodes/prefabs/index.js`. |
+| `AnimationController` | 47,000 | Engine agent API: `index.ts` re-exports `./AnimationController.js`. |
+| `SceneSerializer` | 38,201 | Scene: `index.ts` re-exports `./SceneSerializer.js`. |
+| `GameGenreKits` | 34,337 | Engine agent API: `index.surface.ts` re-exports `./GameGenreKits.js`. |
+
+One synchronous path to the assets barrel is the engine's
+`agent-api/compiler/primitives.ts` import of
+`evaluateDistancePrioritizedMipResidency` and `fetchBytes` from
+`@aura3d/assets/browser`. The EXR decode call itself is already dynamic.
+Narrow these runtime imports before moving the loader implementations; any
+other static route to the same barrels must be accounted for too.
+
+The engine entry also imports `../lanes/index.js` for side effects. In particular,
+`lanes/prd03.ts` imports and registers `createPrd03PostSurface` from
+`../agent-api/postBridge.js`; `lanes/prd07.ts` imports and registers effects
+from `../agent-api/vfx/effects-api`, which imports
+`../../production-runtime/effects/ProductionEffectSystem` (37,113 estimated
+static bytes). These registrations are evaluated at startup, so removing the
+imports would change behavior. The integration work is to separate small
+registrations and synchronous surface contracts from the optional heavy
+implementations, not to drop their declared side effects.
 
 ### Earlier split-point inventory
 
