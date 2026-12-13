@@ -6,6 +6,7 @@ import {
   createDefaultFormatRegistry,
   createGLTFFormatAdapter,
   detectAssetImportFormat,
+  GLTFLoader,
   Model3MFLoader,
   OBJLoader,
   PLYLoader,
@@ -118,6 +119,29 @@ describe("asset import preflight", () => {
     registry.register(createGLTFFormatAdapter("custom", ["mesh"], new STLLoader()));
     const report = createAssetImportPreflightReport("/signed/123", { format: "mesh", formatRegistry: registry });
     expect(report).toMatchObject({ selectedAdapter: "custom", parserId: "stl", adapterRegistered: true, status: "supported" });
+  });
+
+  it("uses the selected parser for headers, stages and diagnostics even when the adapter and suffix differ", () => {
+    const registry = createDefaultFormatRegistry();
+    registry.register(createGLTFFormatAdapter("wrapped-glb", ["glb"], new GLTFLoader()));
+    const report = createAssetImportPreflightReport("asset.obj", {
+      formatRegistry: registry,
+      formatMetadata: { adapter: "wrapped-glb" },
+      headerBytes: new TextEncoder().encode(JSON.stringify({
+        asset: { version: "2.0" },
+        extensionsUsed: ["EXT_meshopt_compression"],
+        extensionsRequired: ["VENDOR_missing"]
+      }))
+    });
+    expect(report).toMatchObject({
+      format: "obj", selectedAdapter: "wrapped-glb", parserId: "gltf",
+      headerCheck: { status: "incompatible", detail: expect.stringContaining("VENDOR_missing") },
+      decoderRequirements: ["meshopt"],
+      diagnostics: [expect.objectContaining({ code: "ASSET_IMPORT_GLTF_SUPPORTED" })],
+      projectedLosses: []
+    });
+    expect(report.stages).toContain("gltf-load");
+    expect(report.stages).not.toContain("obj-geometry-parse");
   });
 
   it("reports the same 29 routes as the app defaults and respects a glTF-only registry", () => {

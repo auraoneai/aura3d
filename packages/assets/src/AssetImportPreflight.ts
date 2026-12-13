@@ -127,7 +127,7 @@ export function createAssetImportPreflightReport(
   const adapterRegistered = Boolean(adapter?.buildGLTFResources || adapter?.buildRenderableScene);
   const supportedByCurrentLoader = Boolean(adapter || builtin || format === "gltf" || format === "glb");
   const status = adapterRegistered ? "supported" : supportedByCurrentLoader || format === "unknown" ? "blocked" : "convert-required";
-  const route = adapter?.id ?? builtin?.id ?? format;
+  const route = adapter?.loader.type ?? builtin?.id ?? (format === "glb" ? "gltf" : format);
   const header = inspectPreflightHeader(route, format, options.headerBytes);
   const diagnostics = [...preflightDiagnostics(format, supportedByCurrentLoader ? "supported" : status, route)];
   if (supportedByCurrentLoader && !adapterRegistered) diagnostics.push({
@@ -145,7 +145,7 @@ export function createAssetImportPreflightReport(
     supportedByCurrentLoader,
     adapterRegistered,
     ...(adapter && { selectedAdapter: adapter.id }),
-    ...(supportedByCurrentLoader && { parserId: adapter?.loader.type ?? builtin?.id ?? "gltf" }),
+    ...(supportedByCurrentLoader && { parserId: route }),
     ...header,
     projectedLosses: [...(NATIVE_PROJECTIONS.get(route) ?? []), ...(header.projectedLosses ?? [])],
     suggestedAction: header.headerCheck?.status === "incompatible" ? header.headerCheck.detail
@@ -254,7 +254,7 @@ function settingsForProfile(profile: AssetImportPreflightProfile): AssetImportPr
 function stagesFor(format: AssetImportPreflightFormat, status: AssetImportPreflightStatus, route: string): readonly string[] {
   const common = ["identify-format", "normalize-import-settings", "dependency-scan"];
   if (status === "supported") {
-    if (format === "obj") {
+    if (route === "obj") {
       return [...common, "obj-geometry-parse", "obj-to-gltf-render-resource-path", "mesh-optimization", "render-resource-validation"];
     }
     if (route === "gltf" || route === "glb") return [...common, "gltf-load", "texture-decode", "mesh-optimization", "render-resource-validation"];
@@ -269,7 +269,7 @@ function stagesFor(format: AssetImportPreflightFormat, status: AssetImportPrefli
 
 function preflightDiagnostics(format: AssetImportPreflightFormat, status: AssetImportPreflightStatus, route: string): AssetImportPreflightReport["diagnostics"] {
   if (status === "supported") {
-    if (format === "obj") {
+    if (route === "obj") {
       return [{
         code: "ASSET_IMPORT_OBJ_NATIVE_BOUNDED",
         severity: "info",
