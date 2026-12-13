@@ -44,7 +44,7 @@ and version, retains every emitted module and successful bundle, and writes
 
 ## Results
 
-Measured Aura3D commit: `ccb35b3d1b29071321e7bb9cc99d25c35b92da8f` (batch 12).
+Measured Aura3D commit: `eb5d3e57d1687b5afe794c653b69b75190f7eb3d` (batch 13).
 [Summary](./r187-evaluation-summary.json) ·
 [All 100 per-port receipts](./r187-evaluation-results.jsonl) (one JSON object per line).
 
@@ -188,7 +188,16 @@ reference. Neither qualifies for ACR. M1 table totals did not change.
 
 ### Batch 12: inline Radiance HDR loading
 
+Evaluated `ccb35b3d1b29071321e7bb9cc99d25c35b92da8f`.
+
 `webgl_loader_texture_hdr` no longer has an unresolved `HDRLoader`:
 `texture.load` handles Radiance files and the callback still receives
 dimensions. Three remaining `THREE` references block browser testing.
 M1 table and bundle totals did not change.
+
+### Batch 13: live canvas textures
+
+Six ports now use `texture.canvas` for default CanvasTexture construction.
+`webgl_materials_texture_canvas` has two unresolved names instead of three:
+the remaining `THREE.Mesh` and `THREE.WebGLRenderer` uses need scene-node and
+app lifecycle migration. M1, bundle and run totals did not change.
