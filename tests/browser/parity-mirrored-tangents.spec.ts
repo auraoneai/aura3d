@@ -32,10 +32,12 @@ test.describe("mirrored normal-map tangent parity", () => {
           "/packages/rendering/src/index.ts",
           "/packages/engine/src/contracts/flags.ts",
           "/packages/engine/src/agent-api/compiler/primitives.ts",
-          "/packages/engine/src/agent-api/nodes/geometry.ts"
+          "/packages/engine/src/agent-api/nodes/geometry.ts",
+          "/packages/scene/src/DirectionalLight.ts"
         ];
-        const [{ GLTFLoader, LoadContext, createGLTFRenderResources }, { Renderer, DirectionalLight },
-          { resolveQrFlags }, { createProductionPrimitiveGeometry }, { geometry }] = await Promise.all(paths.map((path) => import(path)));
+        const [{ GLTFLoader, LoadContext, createGLTFRenderResources }, { Renderer },
+          { resolveQrFlags }, { createProductionPrimitiveGeometry }, { geometry }, { DirectionalLight }] =
+          await Promise.all(paths.map((path) => import(path)));
         const size = 64;
         const canvas = document.createElement("canvas");
         canvas.width = canvas.height = size;
