@@ -80,6 +80,15 @@ describe("r187 closure coverage", () => {
     expect(validateCoverage(fx)).toContain(`R187-002: missing child ${childId}`);
   });
 
+  it("requires evidence for an aggregate audit correction even when its children pass", () => {
+    const fx = fixture();
+    const row = fx.ledger.rows[1]!;
+    Object.assign(row, { disposition: "audit-corrected", correction: "The original audit missed the public transform API." });
+    expect(validateCoverage(fx)).toEqual([]);
+    row.evidence = [];
+    expect(validateCoverage(fx)).toContain("R187-002: no verified passing evidence");
+  });
+
   it("rejects stale candidate evidence and an artifact whose bytes changed", () => {
     const fx = fixture();
     fx.ledger.rows[0]!.evidence[0]!.candidate = "e".repeat(40);

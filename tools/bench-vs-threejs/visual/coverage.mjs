@@ -167,7 +167,9 @@ export function validateCoverage({ inventory, requirements, ledger, identity, re
       problems.push(`${id}: incomplete closure metadata`);
     }
     if (row.disposition === "audit-corrected" && !hasText(row.correction)) problems.push(`${id}: missing audit correction`);
-    if (scope.requiredCells.length || !requiredChildren.size) checkEvidence(row, scope, identity ?? {}, readArtifact, problems);
+    if (row.disposition === "audit-corrected" || scope.requiredCells.length || !requiredChildren.size) {
+      checkEvidence(row, scope, identity ?? {}, readArtifact, problems);
+    }
     for (const [childId, childScope] of requiredChildren) {
       const child = children.get(childId);
       if (!child) continue;
