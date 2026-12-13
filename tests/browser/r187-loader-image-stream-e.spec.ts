@@ -16,6 +16,54 @@ const mirrored = {
   reference: [1, 0, 0, -1, 1, 0, 0, -1, 1, 0, 0, -1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1]
 };
 
+const trianglePositions = [-1, -1, 0, 1, -1, 0, 0, 1, 0];
+const trianglePng = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAFElEQVR4nGP4z8DwHwyBNBAw/AcAR8oI+ItOQ4UAAAAASUVORK5CYII=", "base64");
+function triangleFixtures() {
+  const geometry = Buffer.alloc(66);
+  [...trianglePositions, 0, 0, 1, 0, 0.5, 1].forEach((value, i) => geometry.writeFloatLE(value, i * 4));
+  [0, 2, 1].forEach((value, i) => geometry.writeUInt16LE(value, 60 + i * 2));
+  const views = [{ buffer: 0, byteLength: 36 }, { buffer: 0, byteOffset: 36, byteLength: 24 },
+    { buffer: 0, byteOffset: 60, byteLength: 6 }];
+  const doc = {
+    asset: { version: "2.0" }, bufferViews: views,
+    accessors: [
+      { bufferView: 0, componentType: 5126, type: "VEC3", count: 3, min: [-1, -1, 0], max: [1, 1, 0] },
+      { bufferView: 1, componentType: 5126, type: "VEC2", count: 3 },
+      { bufferView: 2, componentType: 5123, type: "SCALAR", count: 3 }
+    ],
+    samplers: [{ minFilter: 9728, magFilter: 9728 }],
+    textures: [{ source: 0, sampler: 0 }],
+    materials: [{ pbrMetallicRoughness: { baseColorTexture: { index: 0 } } }],
+    meshes: [{ primitives: [{ attributes: { POSITION: 0, TEXCOORD_0: 1 }, indices: 2, material: 0 }] }],
+    nodes: [{ translation: [2, 3, 4], children: [1] }, { name: "Triangle", scale: [2, 3, 1], mesh: 0 }],
+    scenes: [{ nodes: [0] }], scene: 0
+  };
+  const pngOffset = 68;
+  const bin = Buffer.alloc(Math.ceil((pngOffset + trianglePng.length) / 4) * 4);
+  geometry.copy(bin);
+  trianglePng.copy(bin, pngOffset);
+  const glbDoc = JSON.stringify({ ...doc, buffers: [{ byteLength: pngOffset + trianglePng.length }],
+    bufferViews: [...views, { buffer: 0, byteOffset: pngOffset, byteLength: trianglePng.length }],
+    images: [{ bufferView: 3, mimeType: "image/png" }] });
+  const jsonChunk = Buffer.from(glbDoc.padEnd(Math.ceil(glbDoc.length / 4) * 4, " "));
+  const glb = Buffer.alloc(28 + jsonChunk.length + bin.length);
+  [0x46546c67, 2, glb.length, jsonChunk.length, 0x4e4f534a].forEach((value, i) => glb.writeUInt32LE(value, i * 4));
+  jsonChunk.copy(glb, 20);
+  glb.writeUInt32LE(bin.length, 20 + jsonChunk.length);
+  glb.writeUInt32LE(0x004e4942, 24 + jsonChunk.length);
+  bin.copy(glb, 28 + jsonChunk.length);
+  return {
+    glb, geometry,
+    sidecars: JSON.stringify({ ...doc, buffers: [{ byteLength: geometry.length, uri: "triangle.bin" }],
+      images: [{ uri: "triangle.png", mimeType: "image/png" }] }),
+    embedded: "data:model/gltf+json;base64," + Buffer.from(JSON.stringify({ ...doc,
+      buffers: [{ byteLength: geometry.length, uri: "data:application/octet-stream;base64," + geometry.toString("base64") }],
+      images: [{ uri: "data:image/png;base64," + trianglePng.toString("base64") }]
+    })).toString("base64")
+  };
+}
+const triangle = triangleFixtures();
+
 const moduleName = "virtual:r187-loader-image-stream-e";
 const moduleId = `\0${moduleName}`;
 const script = String.raw`
@@ -116,20 +164,20 @@ async function samplerProbe(backend) {
   const shader = device.createShaderProgram({
     label: "r187-mip-filter",
     vertex: "#version 300 es\nlayout(location=0) in vec3 a_position; void main(){gl_Position=vec4(a_position,1.0);}",
-    fragment: "#version 300 es\nprecision highp float; uniform sampler2D u_texture; uniform float u_gradient; uniform float u_coord; out vec4 outColor; void main(){outColor=textureGrad(u_texture,vec2(u_coord),vec2(u_gradient,0.0),vec2(0.0,u_gradient));}",
-    portableBindings: [{ name: "u_gradient", kind: "float" }, { name: "u_coord", kind: "float" }, { name: "u_texture", kind: "texture2d", required: true }],
+    fragment: "#version 300 es\nprecision highp float; uniform sampler2D u_texture; uniform float u_gradient; uniform float u_coord; uniform float u_coordV; out vec4 outColor; void main(){outColor=textureGrad(u_texture,vec2(u_coord,u_coordV),vec2(u_gradient,0.0),vec2(0.0,u_gradient));}",
+    portableBindings: [{ name: "u_gradient", kind: "float" }, { name: "u_coord", kind: "float" }, { name: "u_coordV", kind: "float" }, { name: "u_texture", kind: "texture2d", required: true }],
     webgpu: {
       vertex: "/* @aura3d-bindings */\n@vertex fn main(@location(0) p:vec3<f32>)->@builtin(position) vec4<f32>{return vec4<f32>(p,1.0);}",
-      fragment: "/* @aura3d-bindings */\n@fragment fn main()->@location(0) vec4<f32>{return textureSampleGrad(u_textureTexture,u_textureSampler,vec2<f32>(aura.u_coord),vec2<f32>(aura.u_gradient,0.0),vec2<f32>(0.0,aura.u_gradient));}"
+      fragment: "/* @aura3d-bindings */\n@fragment fn main()->@location(0) vec4<f32>{return textureSampleGrad(u_textureTexture,u_textureSampler,vec2<f32>(aura.u_coord,aura.u_coordV),vec2<f32>(aura.u_gradient,0.0),vec2<f32>(0.0,aura.u_gradient));}"
     }
   });
   const pipeline = new RenderPipeline({
     shader, vertexFormat: VertexFormat.P3,
     renderState: { cullMode: "none", depthTest: false, depthWrite: false, blend: false }
   });
-  async function sample(tex, sampler, lod, coord) {
+  async function sample(tex, sampler, lod, coord, v = coord) {
     const uniforms = new Map([["u_texture", new TextureBinding({ name: "u_texture", texture: tex, sampler, required: true })],
-      ["u_gradient", 2 ** lod / tex.width], ["u_coord", coord]]);
+      ["u_gradient", 2 ** lod / tex.width], ["u_coord", coord], ["u_coordV", v]]);
     device.beginFrame(4, 4);
     try {
       device.setRenderTarget(target);
@@ -220,6 +268,38 @@ window.r187GLTFFilters = async backend => {
     if (resources.disposeAsync) await resources.disposeAsync();
     else resources.dispose();
   }
+};
+
+window.r187GLTFContainers = async ({ backend, embedded }) => {
+  const probe = await samplerProbe(backend);
+  const loader = new GLTFLoader();
+  try {
+    const snapshots = [];
+    for (const [url, format] of [["/r187-containers/triangle.glb", "glb"], ["/r187-containers/triangle.gltf", "gltf"], [embedded, "gltf"]]) {
+      const asset = await loader.load({ url, type: "gltf", format }, new LoadContext({ headers: { "X-R187-Fixture": "triangle" } }));
+      try {
+        const resources = await createGLTFRenderResources(asset, { failOnMissingTexture: true });
+        try {
+          resources.scene.update();
+          const m = resources.scene.findByName("Triangle")[0].transform.worldMatrix;
+          const { indices, positions } = asset.meshes[0];
+          const transformed = positions.map(([x, y, z]) =>
+            [0, 1, 2].map(i => m[i] * x + m[i + 4] * y + m[i + 8] * z + m[i + 12]));
+          const { materialKey } = resources.renderableBindings[0];
+          const binding = resources.materialLibrary.get(materialKey).getParameter("u_baseColorTexture");
+          const texels = [];
+          for (const [u, v] of [[0.25, 0.25], [0.75, 0.25], [0.25, 0.75], [0.75, 0.75]]) {
+            texels.push(await probe.sample(binding.texture, binding.sampler, -1, u, v));
+          }
+          snapshots.push({ indices, transformed, texels });
+        } finally {
+          await resources.disposeAsync();
+          resources.scene.dispose();
+        }
+      } finally { loader.dispose(asset); }
+    }
+    return { backend: probe.device.kind, snapshots, lastError: probe.device.getDiagnostics().lastError };
+  } finally { await probe.dispose(); }
 };
 
 function imageFixture() {
@@ -389,6 +469,18 @@ test.beforeAll(async () => {
           response.setHeader("Content-Type", "text/html");
           response.end('<!doctype html><script type="module" src="/@id/__x00__virtual:r187-loader-image-stream-e"></script>');
         });
+        instance.middlewares.use("/r187-containers", (request, response) => {
+          if (request.headers["x-r187-fixture"] !== "triangle") {
+            response.writeHead(400).end("Expected inherited fixture header");
+            return;
+          }
+          const path = request.url?.split("?", 1)[0];
+          if (path === "/triangle.glb") response.writeHead(200, { "Content-Type": "model/gltf-binary" }).end(triangle.glb);
+          else if (path === "/triangle.gltf") response.writeHead(200, { "Content-Type": "model/gltf+json" }).end(triangle.sidecars);
+          else if (path === "/triangle.bin") response.writeHead(200, { "Content-Type": "application/octet-stream" }).end(triangle.geometry);
+          else if (path === "/triangle.png") response.writeHead(200, { "Content-Type": "image/png" }).end(trianglePng);
+          else response.writeHead(404).end();
+        });
         instance.middlewares.use("/r187-file", (request, response) => {
           const path = request.url?.split("?", 1)[0];
           const text = path === "/document" ? "<height>4</height>" : path === "/json" ? '{"height":4}' : "height";
@@ -444,6 +536,24 @@ for (const backend of ["webgl2", "webgpu"] as const) {
       [0, 128, 128, 255].forEach((expected, channel) => {
         expect(Math.abs(pixel[channel]! - expected)).toBeLessThanOrEqual(1);
       });
+    }
+  });
+  test(`R187-507 ${backend} loads the same textured triangle from GLB, sidecars and data URIs`, async ({ page }, testInfo) => {
+    await page.goto(`${origin}r187-stream-e.html`);
+    await page.waitForFunction(() => "r187GLTFContainers" in window);
+    const result = await page.evaluate(input => (window as unknown as {
+      r187GLTFContainers(input: unknown): Promise<{
+        backend: string; snapshots: { indices: number[]; transformed: number[][]; texels: number[][] }[]; lastError: unknown;
+      }>
+    }).r187GLTFContainers(input), { backend, embedded: triangle.embedded });
+    await testInfo.attach(`R187-507-${backend}`, { body: JSON.stringify(result), contentType: "application/json" });
+    expect(result.backend).toBe(backend);
+    expect(result.lastError).toBeNull();
+    expect(result.snapshots).toHaveLength(3);
+    for (const snapshot of result.snapshots) {
+      expect(snapshot.indices).toEqual([0, 2, 1]);
+      expect(snapshot.transformed).toEqual([[0, 0, 4], [4, 0, 4], [2, 6, 4]]);
+      expect(snapshot.texels).toEqual([[255, 0, 0, 255], [0, 255, 0, 255], [0, 0, 255, 255], [255, 255, 0, 255]]);
     }
   });
   test(`R187-512 ${backend} honors nearest glTF normal filtering on a shared image`, async ({ page }, testInfo) => {
