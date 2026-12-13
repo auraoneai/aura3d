@@ -4,6 +4,57 @@ import { emitMigratedSource } from "../../../packages/aura3d-cli/src/migrate-thr
 import { createFrameLoop } from "../../../packages/engine/src/agent-api/FrameLoop";
 
 describe("r187 migration evaluation regressions", () => {
+  it("ports a rotating primitive and a live canvas material with the viewport renderer lifecycle", async () => {
+    const source = `import * as THREE from "three";
+let eye, world, view, cube, surface;
+init();
+paint();
+function init() {
+  eye = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 1, 2000);
+  eye.position.z = 500;
+  world = new THREE.Scene();
+  surface = new THREE.MeshBasicMaterial({ color: 0xffcc11 });
+  cube = new THREE.Mesh(new THREE.BoxGeometry(200, 120, 100), surface);
+  world.add(cube);
+  view = new THREE.WebGLRenderer({ antialias: true });
+  view.setPixelRatio(window.devicePixelRatio);
+  view.setSize(window.innerWidth, window.innerHeight);
+  view.setAnimationLoop(tick);
+  document.body.appendChild(view.domElement);
+  window.addEventListener("resize", resize);
+}
+function paint() { surface.map = new THREE.CanvasTexture(canvas); }
+function markDirty() { surface.map.needsUpdate = true; }
+function resize() {
+  eye.aspect = window.innerWidth / window.innerHeight;
+  eye.updateProjectionMatrix();
+  view.setSize(window.innerWidth, window.innerHeight);
+}
+function tick() {
+  cube.rotation.x += 0.01;
+  cube.rotation.y += 0.02;
+  view.render(world, eye);
+}
+markDirty();`;
+    const { code, rows } = emitMigratedSource(source);
+    expect(code).not.toContain("new THREE");
+    expect(code).toContain(".box({ size: [200, 120, 100] }).material(surface).runtime({ id: \"cube\" })");
+    expect(code).toContain('.basic({ color: "#ffcc11", map: a3d_liveMap })');
+    expect(code).toContain("a3d_liveMap.needsUpdate = true");
+    expect(code).toContain("cube.setRotation(a3d_rotation[0], a3d_rotation[1], a3d_rotation[2])");
+    expect(code).toContain("view.onFrame(tick)");
+    expect(code).not.toContain('window.addEventListener("resize"');
+    expect(rows.filter((row) => row.mapping === "approximate").map((row) => row.construct))
+      .toEqual(expect.arrayContaining(["Mesh", "MeshBasicMaterial", "PerspectiveCamera", "Scene", "BoxGeometry",
+        "WebGLRenderer", "renderer.setPixelRatio", "renderer.setSize", "renderer.setAnimationLoop", "renderer.render", "CanvasTexture"]));
+    const transformed = transformSync(code, { loader: "js" });
+    expect(transformed.warnings).toEqual([]);
+    expect(emitMigratedSource(source.replace("view.render(world, eye);", "view.render(world, eye); view.clear();")).code)
+      .toContain("new THREE.WebGLRenderer");
+    expect(emitMigratedSource(source.replace("paint();", "setTimeout(paint);")).code)
+      .toContain("new THREE.WebGLRenderer");
+  });
+
   it.each([
     { choice: '["Moon", "Sun"]', initial: '"Moon"' },
     { choice: "Object.keys(lux)", initial: "Object.keys(lux)[0]" },

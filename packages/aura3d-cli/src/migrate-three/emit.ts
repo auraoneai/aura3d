@@ -25,6 +25,7 @@ import { migrateLiveTextures } from "./live-texture.js";
 import { threeMappingFor, type ThreeMapping } from "./mappings.js";
 import { matchingParen, parseThreeSource, type ThreeConstruct } from "./parse.js";
 import { migrateSceneOptions } from "./scene-options.js";
+import { migrateAppLifecycle } from "./app-lifecycle.js";
 import { inspectMigrationSyntax, migrateWebGpuCapabilityImport, readLiteralOptions } from "./syntax.js";
 import { migrateTypefaceImport } from "./typeface.js";
 import { migrateTimers } from "./timer.js";
@@ -698,6 +699,8 @@ export function customAttributeBlocker(name: string): string | undefined {
 const CUSTOM_ATTRIBUTE_CALL = /\.setAttribute\(\s*(["'])([A-Za-z0-9_]+)\1\s*,\s*(?![\s"'`\d])/g;
 
 export function emitMigratedSource(source: string): MigrateResult {
+  const lifecycle = migrateAppLifecycle(source);
+  if (lifecycle) source = lifecycle.source;
   const webGpu = migrateWebGpuCapabilityImport(source);
   if (webGpu) source = webGpu.source;
   const typeface = migrateTypefaceImport(source);
@@ -716,7 +719,7 @@ export function emitMigratedSource(source: string): MigrateResult {
   if (gui) source = gui.source;
   const constructs = parseThreeSource(source);
   const { bindings, identifiers, rendererCalls } = inspectMigrationSyntax(source);
-  const rows: MigrateRow[] = [...(typeface?.rows ?? []), ...(timers?.rows ?? []), ...(liveTextures?.rows ?? []),
+  const rows: MigrateRow[] = [...(lifecycle?.rows ?? []), ...(typeface?.rows ?? []), ...(timers?.rows ?? []), ...(liveTextures?.rows ?? []),
     ...(boxLines?.rows ?? []), ...(sceneOptions?.rows ?? []), ...(hdrTextures?.rows ?? []), ...(gui?.rows ?? [])];
   if (webGpu) rows.push({
     construct: `import "${webGpu.specifier}"`, line: webGpu.line, mapping: "approximate",

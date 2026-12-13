@@ -109,6 +109,8 @@ Inline `new EXRLoader().loadAsync("image.exr")` and `new HDRLoader().loadAsync("
 
 An unconfigured lil-gui panel with consecutive numeric sliders (literal min/max and optional literal step), boolean properties of constant object literals, or supported string choices maps to `createAuraTuneOverlay` from `@aura3d/engine/devtools`. String choices can come from literal arrays or `Object.keys` of constant object literals with a matching initial selection. When step is omitted, the increment is one thousandth of the range. Local `const` declarations may precede the first controller. The overlay retains literal labels, writes values to the source object and notifies callbacks. Booleans appear as Off/On switches; layout, snapping, and reset behavior follow Aura. A panel that starts collapsed reopens with the backtick key. Use `.dispose()` when the panel's owning scene is torn down. Folders, other controller types, and additional GUI calls require a manual port.
 
+For a single viewport-sized, antialiased WebGL renderer with a simple perspective camera and one basic-material box, the codemod can move scene construction, resize and the animation loop together to `createAuraApp`. Per-frame rotation increments use a runtime node handle; a canvas map assigned by a synchronous setup function becomes a live texture before the app mounts. Apps with additional renderer calls, unsupported material mutations or a custom resize handler still need a manual port.
+
 ### Off-center orthographic cameras
 
 For a manual port with explicit bounds, import `OrthographicCamera` from `@aura3d/engine/renderer` and pass
