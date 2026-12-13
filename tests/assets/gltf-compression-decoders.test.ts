@@ -156,6 +156,18 @@ describe("glTF compression decoder hooks", () => {
       });
       expect(asset.meshes[0]?.positions).toEqual([[-1, -1, 0], [1, -1, 0], [0, 1, 0]]);
     });
+
+    it(`skips an unused URI-less fallback marked for required ${extension}`, async () => {
+      const { json, compressed } = await meshoptTriangle(extension, version);
+      const document = {
+        ...json,
+        buffers: [...json.buffers, { byteLength: 1024 ** 3, extensions: { [extension]: { fallback: true } } }]
+      };
+      const meshoptDecoder = vi.fn(createMeshoptDecoder(MeshoptDecoder));
+      const asset = await new GLTFLoader({ meshoptDecoder }).load({ url: dataGLB(document, compressed) }, context());
+      expect(meshoptDecoder).toHaveBeenCalledTimes(1);
+      expect(asset.meshes[0]?.positions).toEqual([[-1, -1, 0], [1, -1, 0], [0, 1, 0]]);
+    });
   }
 
   it("decodes separate EXT and KHR views sharing an unmarked fallback buffer", async () => {

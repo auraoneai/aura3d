@@ -4182,6 +4182,17 @@ function meshoptFallbackPlaceholders(document: GLTFDocument): ReadonlySet<number
     }
     placeholders.add(view.buffer);
   }
+  // A tagged fallback can be retained by an exporter even after its last view is removed.
+  for (const index of missing) {
+    if (placeholders.has(index)) continue;
+    const buffer = json.buffers![index]!;
+    const tagged = GLTF_MESHOPT_EXTENSION_NAMES.filter((name) => buffer.extensions?.[name]?.fallback === true);
+    if (tagged.length > 1) throw new Error(`glTF buffer ${index} has conflicting meshopt fallback extensions`);
+    if (tagged.length === 1 && json.extensionsRequired?.includes(tagged[0]!)) {
+      validateBufferDescriptor(index, buffer);
+      placeholders.add(index);
+    }
+  }
   return placeholders;
 }
 

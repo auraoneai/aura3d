@@ -104,7 +104,7 @@ const app = createAuraApp(document.querySelector("canvas")!, { scene: scene().ad
 await app.ready();
 ```
 
-Required `EXT_meshopt_compression` and `KHR_meshopt_compression` streams can omit the uncompressed fallback buffer in both JSON glTF and GLB. All views into an omitted buffer must have compressed sources for the required extension.
+Required `EXT_meshopt_compression` and `KHR_meshopt_compression` streams can omit the uncompressed fallback bytes in both JSON glTF and GLB. Every view into an omitted buffer needs a compressed source for a required extension. Separate EXT and KHR views can share an unmarked fallback buffer. The loader also skips unused buffers marked as fallbacks for a required extension when their bytes are omitted.
 
 ### Draco and KTX2/Basis still need their decoder files deployed
 
