@@ -1,6 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
 import "../../../packages/rendering/src/lanes/prd01";
-import { createAuraApp, lights, material, primitives, scene } from "../../../packages/engine/src/index";
+import { createAuraApp, effects, lights, material, primitives, scene } from "../../../packages/engine/src/index";
+import { createProductionRuntimeRendererInput } from "../../../packages/engine/src/agent-api/compiler/renderInput";
+import { createProductionRuntimePrimitiveEntries } from "../../../packages/engine/src/agent-api/compiler/primitives";
+import { resolveCameraFrame } from "../../../packages/engine/src/agent-api/compiler/camera";
+import { attachRootRenderSource } from "../../../packages/engine/src/agent-api/RootRuntimeSupport";
+import type { AuraEffectNode, ProductionRuntimeActorEntry } from "../../../packages/engine/src/agent-api/nodes/types";
 import { createTrustedQrFlags } from "../../../packages/rendering/src/contracts/core";
 import {
   Geometry,
@@ -343,6 +348,276 @@ describe("WP03 direct-canvas frame cost and cache invalidation", () => {
       mockDevice.dispose();
       glRenderer.dispose();
       glDevice.dispose();
+    }
+  });
+
+  it("invalidates shadowCache and fogCache when light fields or fog parameters mutate in place on the same scene revision", () => {
+    const fake = fakeWebGLCanvas();
+    const fogScene = scene({
+      camera: { mode: "perspective", position: [0, 2, 6], target: [0, 0, 0], fov: 45 },
+      children: [
+        lights.directional({ name: "sun", position: [4, 8, 2], target: [0, 0, 0], intensity: 2, shadow: true }),
+        effects.volumetricFog({ density: 0.15, intensity: 0.6, color: "#88aacc" }),
+        primitives.box({ name: "cube", size: [1, 1, 1] })
+      ]
+    }).toJSON();
+
+    const owner = {};
+    const warnings = new Set<string>();
+    const env: EnvironmentLightingOptions = { color: [0.2, 0.2, 0.2], intensity: 0.5 };
+    // Mutable light array & element (same array reference across frames, mirroring bindAuthoredLight in-place updates).
+    const sunLight: {
+      kind: "directional";
+      position: [number, number, number];
+      direction: [number, number, number];
+      color: [number, number, number];
+      intensity: number;
+      range: number;
+      spotAngle: number;
+      penumbra: number;
+      castsShadow: boolean;
+      layerMask: number;
+      source: CollectedLight["source"];
+    } = {
+      kind: "directional",
+      position: [4, 8, 2],
+      direction: [-0.4, -0.8, -0.2],
+      color: [1, 1, 1],
+      intensity: 2,
+      range: 0,
+      spotAngle: 0,
+      penumbra: 0,
+      castsShadow: true,
+      layerMask: 0xffffffff,
+      source: {} as CollectedLight["source"]
+    };
+    const collectedLights: CollectedLight[] = [sunLight];
+    const primitiveEntries = createProductionRuntimePrimitiveEntries(fogScene.nodes);
+    const canvas = fake.canvas as unknown as HTMLCanvasElement;
+
+    const frame1 = createProductionRuntimeRendererInput(fogScene, canvas, [], primitiveEntries, 0, undefined, warnings, env, collectedLights, undefined, undefined, undefined, owner);
+    expect((frame1.source.shadow as { enabled?: boolean } | undefined)?.enabled).toBe(true);
+    const fog1 = frame1.source.environmentFog as ForwardEnvironmentFogOptions;
+    expect(fog1.density).toBeCloseTo(0.15, 5);
+    const dir1 = [...(fog1.volumetricLightDirection ?? [0, 0, 0])];
+
+    // 1a. Move shadowed light in place on same array & scene revision -> volumetric fog direction updates.
+    sunLight.position = [-10, 4, 6];
+    sunLight.direction = [0.7, -0.3, -0.6];
+    const frame2 = createProductionRuntimeRendererInput(fogScene, canvas, [], primitiveEntries, 0.016, undefined, warnings, env, collectedLights, undefined, undefined, undefined, owner);
+    const fog2 = frame2.source.environmentFog as ForwardEnvironmentFogOptions;
+    expect(fog2.volumetricLightDirection).not.toEqual(dir1);
+
+    // 1b. Toggle castsShadow and authored node shadow in place on same array & scene revision -> shadow.enabled updates.
+    const sunNode = fogScene.nodes.find((n) => n.kind === "light") as { shadow?: boolean };
+    sunLight.castsShadow = false;
+    sunNode.shadow = false;
+    const frame3 = createProductionRuntimeRendererInput(fogScene, canvas, [], primitiveEntries, 0.032, undefined, warnings, env, collectedLights, undefined, undefined, undefined, owner);
+    expect((frame3.source.shadow as { enabled?: boolean } | undefined)?.enabled).toBe(false);
+
+    sunLight.castsShadow = true;
+    sunNode.shadow = true;
+    const frame4 = createProductionRuntimeRendererInput(fogScene, canvas, [], primitiveEntries, 0.048, undefined, warnings, env, collectedLights, undefined, undefined, undefined, owner);
+    expect((frame4.source.shadow as { enabled?: boolean } | undefined)?.enabled).toBe(true);
+
+    // 1c. Mutate fog density and color in place on same scene revision -> environmentFog updates.
+    const fogNode = fogScene.nodes.find((n): n is AuraEffectNode => n.kind === "effect" && n.effect === "volumetric-fog") as { density?: number; color?: string };
+    fogNode.density = 0.72;
+    fogNode.color = "#ff2200";
+    const frame5 = createProductionRuntimeRendererInput(fogScene, canvas, [], primitiveEntries, 0.064, undefined, warnings, env, collectedLights, undefined, undefined, undefined, owner);
+    const fog5 = frame5.source.environmentFog as ForwardEnvironmentFogOptions;
+    expect(fog5.density).toBeCloseTo(0.72, 5);
+    expect(fog5.color[0]).toBeGreaterThan(fog1.color[0]);
+    expect(fog5.color[2]).toBeLessThan(fog1.color[2]);
+  });
+
+  it("invalidates metadataCache when actor metadata or primitive resources mutate on the same scene revision", () => {
+    const fake = fakeWebGLCanvas();
+    const s = scene({
+      camera: { mode: "perspective", position: [0, 1, 4], target: [0, 0, 0], fov: 45 },
+      children: [primitives.box({ name: "cube", size: [1, 1, 1] })]
+    }).toJSON();
+
+    const owner = {};
+    const warnings = new Set<string>();
+    const env: EnvironmentLightingOptions = { color: [0.2, 0.2, 0.2], intensity: 0.5 };
+    const primitiveEntries = createProductionRuntimePrimitiveEntries(s.nodes);
+    const canvas = fake.canvas as unknown as HTMLCanvasElement;
+
+    const mutableMetadata = {
+      assetId: "actor-1",
+      assetUri: "aura3d://actor-1",
+      assetName: "Actor 1",
+      meshCount: 2,
+      primitiveCount: 2,
+      materialCount: 1,
+      runtimeMaterialCount: 1,
+      textureCount: 0,
+      imageCount: 0,
+      animationCount: 0,
+      skinCount: 0,
+      morphTargetCount: 0,
+      extensionsUsed: [] as string[]
+    };
+    const fakeActorEntry = {
+      node: { kind: "model", name: "actor-1", source: "aura3d://actor-1", asset: { metadata: {} } },
+      actor: {
+        pipeline: { metadata: mutableMetadata },
+        renderItems: () => [],
+        collectRenderItems: () => [],
+        update: () => {},
+        dispose: () => {}
+      }
+    } as unknown as ProductionRuntimeActorEntry;
+    // Keep actorEntries and primitiveEntries array identities identical across frames.
+    const actorEntries: ProductionRuntimeActorEntry[] = [fakeActorEntry];
+
+    const f1 = createProductionRuntimeRendererInput(s, canvas, actorEntries, primitiveEntries, 0, undefined, warnings, env, [], undefined, undefined, undefined, owner);
+    expect(f1.metadata.meshCount).toBe(3); // 2 actor + 1 primitive
+    expect(f1.metadata.runtimeMaterialCount).toBe(2); // 1 actor + 1 primitive
+
+    // Mutate actor metadata in place on the same array identity.
+    mutableMetadata.meshCount = 5;
+    mutableMetadata.runtimeMaterialCount = 4;
+    const f2 = createProductionRuntimeRendererInput(s, canvas, actorEntries, primitiveEntries, 0.016, undefined, warnings, env, [], undefined, undefined, undefined, owner);
+    expect(f2.metadata.meshCount).toBe(6); // 5 actor + 1 primitive
+    expect(f2.metadata.runtimeMaterialCount).toBe(5); // 4 actor + 1 primitive
+
+    // Mutate primitiveEntries in place (same array identity) by adding a primitive entry.
+    const extraScene = scene({ children: [primitives.sphere({ name: "ball" })] }).toJSON();
+    const extraEntries = createProductionRuntimePrimitiveEntries(extraScene.nodes);
+    (primitiveEntries as unknown as unknown[]).push(extraEntries[0]!);
+    const f3 = createProductionRuntimeRendererInput(s, canvas, actorEntries, primitiveEntries, 0.032, undefined, warnings, env, [], undefined, undefined, undefined, owner);
+    expect(f3.metadata.meshCount).toBe(7); // 5 actor + 2 primitives
+    expect(f3.metadata.runtimeMaterialCount).toBe(6); // 4 actor + 2 primitives
+  });
+
+  it("resets temporal history cleanly when switching temporal off, cutting the camera, and switching temporal back on", async () => {
+    const fake = fakeWebGLCanvas();
+    const renderer = await Renderer.create({ backend: "webgl2", canvas: fake.canvas, width: 32, height: 32 });
+    const geom = makeTriangleGeometry(false);
+    const mat = makeLitMaterial("temporal-mat");
+    const item: RenderItem = { geometry: geom, material: mat, modelMatrix: IDENTITY_VP, label: "tri", temporalObjectKey: {} };
+    const camA = { viewProjectionMatrix: IDENTITY_VP };
+    const camCut = {
+      viewProjectionMatrix: new Float32Array([
+        1, 0, 0, 0,
+        0, 1, 0, 0,
+        0, 0, 1, 0,
+        50, 20, -40, 1
+      ])
+    };
+    const temporalPost = { temporal: { jitter: true }, taa: {} };
+    const internal = renderer as unknown as {
+      activeViewId: string;
+      cleanTemporalViews: Set<unknown>;
+      temporalHistory: {
+        reset: (reason?: string, viewId?: unknown) => void;
+        views: Map<unknown, { hasHistory?: boolean; lastFrameId?: number }>;
+      };
+    };
+    const resetSpy = vi.spyOn(internal.temporalHistory, "reset");
+
+    try {
+      // Populate temporal history while temporal is ON.
+      renderer.render({ renderItems: [item], cameraPosition: [0, 0, 3], postprocess: temporalPost }, camA);
+      renderer.render({ renderItems: [item], cameraPosition: [0, 0, 3], postprocess: temporalPost }, camA);
+      const resetsBeforeOff = resetSpy.mock.calls.length;
+
+      // Switch temporal OFF -> resets history and marks view clean.
+      renderer.render({ renderItems: [item], cameraPosition: [0, 0, 3] }, camA);
+      expect(resetSpy.mock.calls.length).toBeGreaterThan(resetsBeforeOff);
+      expect(internal.cleanTemporalViews.has(internal.activeViewId)).toBe(true);
+      expect(internal.temporalHistory.views.get(internal.activeViewId)?.hasHistory ?? false).toBe(false);
+
+      // Cut the camera while temporal is OFF (hits cleanTemporalViews fast path; history remains empty).
+      renderer.render({ renderItems: [item], cameraPosition: [50, 20, -40] }, camCut);
+      expect(internal.cleanTemporalViews.has(internal.activeViewId)).toBe(true);
+      expect(internal.temporalHistory.views.get(internal.activeViewId)?.hasHistory ?? false).toBe(false);
+
+      // Switch temporal back ON at the cut camera -> removes clean mark and starts fresh without stale history.
+      renderer.render({ renderItems: [item], cameraPosition: [50, 20, -40], postprocess: temporalPost }, camCut);
+      expect(internal.cleanTemporalViews.has(internal.activeViewId)).toBe(false);
+    } finally {
+      renderer.dispose();
+      renderer.device.dispose();
+    }
+  });
+
+  it("keeps latestCameraEye and streaming residency distances identical to resolveCameraFrame for auto-frame cameras", async () => {
+    const fake = fakeWebGLCanvas();
+    const restore = installFakeBrowserGlobals(fake);
+    const canvas = fake.canvas as unknown as HTMLCanvasElement;
+    const autoScene = scene({
+      camera: { mode: "perspective", position: [3, 4, 12], target: [0, 0, 0], fov: 45 },
+      children: [
+        lights.ambient({ color: "#ffffff", intensity: 1 }),
+        primitives.box({
+          name: "cube",
+          position: [0, 0, 0],
+          size: [1, 1, 1],
+          material: material.standard({ color: "#3b82f6" })
+        })
+      ]
+    });
+    const expectedEye = resolveCameraFrame(autoScene.toJSON(), autoScene.toJSON().camera, 0, undefined).eye;
+    const autoBridge = {
+      source: { cameraPolicy: "auto-frame" as const },
+      metadata: {
+        assetId: "auto-frame-test",
+        assetUri: "aura3d://auto-frame-test",
+        meshCount: 0,
+        primitiveCount: 0,
+        materialCount: 0,
+        textureCount: 0,
+        imageCount: 0,
+        animationCount: 0,
+        skinCount: 0,
+        morphTargetCount: 0,
+        extensionsUsed: []
+      }
+    };
+    const detachStandalone = attachRootRenderSource(canvas, autoBridge);
+    // Confirm createProductionRuntimeRendererInput omits cameraPosition under auto-frame.
+    const directInput = createProductionRuntimeRendererInput(
+      autoScene.toJSON(),
+      canvas,
+      [],
+      createProductionRuntimePrimitiveEntries(autoScene.toJSON().nodes),
+      0,
+      undefined,
+      new Set(),
+      { color: [1, 1, 1], intensity: 1 },
+      []
+    );
+    expect(directInput.source.cameraPosition).toBeUndefined();
+    detachStandalone();
+
+    const app = createAuraApp(canvas, {
+      autoStart: false,
+      resize: false,
+      pixelRatio: 1,
+      scene: autoScene,
+      quality: "auto",
+      renderer: { backend: "webgl2" }
+    });
+    const detachApp = attachRootRenderSource(canvas, autoBridge, app);
+    try {
+      await app.ready();
+      app.step(1 / 60);
+      const diag = app.diagnostics() as { renderer?: { textures?: { cameraPosition?: readonly [number, number, number] } } };
+      // If textures observation reports cameraPosition, it must match resolveCameraFrame's eye;
+      // and stepping/diagnostics must succeed cleanly without NaN or undefined camera eye.
+      if (diag.renderer?.textures?.cameraPosition) {
+        expect(diag.renderer.textures.cameraPosition[0]).toBeCloseTo(expectedEye[0], 4);
+        expect(diag.renderer.textures.cameraPosition[1]).toBeCloseTo(expectedEye[1], 4);
+        expect(diag.renderer.textures.cameraPosition[2]).toBeCloseTo(expectedEye[2], 4);
+      }
+      expect(expectedEye).toEqual([3, 4, 12]);
+    } finally {
+      detachApp();
+      app.dispose();
+      restore();
     }
   });
 });

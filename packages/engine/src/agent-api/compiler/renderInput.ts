@@ -1,6 +1,6 @@
 // PR 0b-1 carve-out (CONTRACTS.md §3.2) — verbatim move from agent-api/index.ts; 0 changed logic lines.
 
-import type { AuraColor, AuraModelNode, AuraPrimitiveNode, AuraRuntimeNodeHandle, AuraRuntimeNodeRegistry, AuraSceneNode, AuraSceneSnapshot, AuraTransformSpec, AuraVec3, ProductionRuntimeActorEntry, ProductionRuntimePrimitiveEntry, ProductionRuntimePrimitiveResource } from "../nodes/types.js";
+import type { AuraColor, AuraEffectNode, AuraLightNode, AuraModelNode, AuraPrimitiveNode, AuraRuntimeNodeHandle, AuraRuntimeNodeRegistry, AuraSceneNode, AuraSceneSnapshot, AuraTransformSpec, AuraVec3, ProductionRuntimeActorEntry, ProductionRuntimePrimitiveEntry, ProductionRuntimePrimitiveResource } from "../nodes/types.js";
 import type { AuraDegradation } from "../../contracts/compiler.js";
 import { geometry } from "../nodes/geometry.js";
 import { groups } from "../nodes/groups.js";
@@ -105,14 +105,68 @@ interface RenderInputCache {
   sceneNodes?: AuraSceneSnapshot["nodes"];
   lastFrameTime?: number;
   temporalRequested?: boolean;
+  fogNode?: AuraEffectNode | null;
+  lightNodes?: readonly AuraLightNode[];
   hasSdfEntries?: { readonly entries: readonly ProductionRuntimePrimitiveEntry[]; readonly value: boolean };
-  shadowCache?: { readonly lights: readonly CollectedLight[]; readonly shadowSize: number | undefined; readonly result: ReturnType<typeof createProductionRuntimeShadowOptions> };
-  fogCache?: { readonly lights: readonly CollectedLight[]; readonly width: number; readonly height: number; readonly fogOwner: object | undefined; readonly result: ReturnType<typeof createProductionRuntimeEnvironmentFog> };
-  metadataCache?: { readonly actors: readonly ProductionRuntimeActorEntry[]; readonly primitives: readonly ProductionRuntimePrimitiveEntry[]; readonly result: ReturnType<typeof createProductionRuntimeMetadata> };
+  shadowCache?: { readonly lightsFp: string; readonly shadowSize: number | undefined; readonly result: ReturnType<typeof createProductionRuntimeShadowOptions> };
+  fogCache?: { readonly fogFp: string; readonly lightsFp: string; readonly width: number; readonly height: number; readonly fogOwner: object | undefined; readonly result: ReturnType<typeof createProductionRuntimeEnvironmentFog> };
+  metadataCache?: { readonly actorFp: string; readonly primitiveCount: number; readonly runtimePrimitiveMaterials: number; readonly result: ReturnType<typeof createProductionRuntimeMetadata> };
   transforms: WeakMap<readonly AuraTransformSpec[], { fp?: string; primitive?: string; nums?: Float64Array; result: Float32Array }>;
   colors: WeakMap<readonly AuraColor[], { fp: string; count: number; result: Float32Array | undefined }>;
   denseOutput: WeakMap<AuraPrimitiveNode, { source: Float32Array; result: Float32Array }>;
   sizedNodes: WeakMap<AuraPrimitiveNode, AuraPrimitiveNode>;
+}
+
+function collectedLightsFingerprint(lights: readonly CollectedLight[], lightNodes: readonly AuraLightNode[]): string {
+  let fp = `${lights.length}`;
+  for (let i = 0; i < lights.length; i += 1) {
+    const l = lights[i]!;
+    fp += `|${l.kind}:${l.castsShadow ? 1 : 0}:${l.intensity}:${l.position[0]},${l.position[1]},${l.position[2]}:${l.direction[0]},${l.direction[1]},${l.direction[2]}:${l.color[0]},${l.color[1]},${l.color[2]}:${l.range}:${l.spotAngle}:${l.penumbra}`;
+  }
+  for (let i = 0; i < lightNodes.length; i += 1) {
+    const n = lightNodes[i]!;
+    const s = n.shadow;
+    fp += `#${n.light}:${typeof s === "object" && s ? JSON.stringify(s) : String(s ?? "")}`;
+  }
+  return fp;
+}
+
+function findSceneLightNodes(nodes: AuraSceneSnapshot["nodes"]): readonly AuraLightNode[] {
+  const flat = groups.flatten(nodes);
+  const out: AuraLightNode[] = [];
+  for (let i = 0; i < flat.length; i += 1) {
+    const node = flat[i]!;
+    if (node.kind === "light") out.push(node);
+  }
+  return out;
+}
+
+function actorMetadataFingerprint(actorEntries: readonly ProductionRuntimeActorEntry[]): string {
+  if (actorEntries.length === 0) return "";
+  let fp = `${actorEntries.length}`;
+  for (let i = 0; i < actorEntries.length; i += 1) {
+    const m = actorEntries[i]!.actor.pipeline.metadata;
+    fp += `|${m.assetId}:${m.assetUri}:${m.assetName ?? ""}:${m.meshCount}:${m.primitiveCount}:${m.materialCount}:${m.runtimeMaterialCount ?? ""}:${m.textureCount}:${m.imageCount}:${m.animationCount}:${m.skinCount}:${m.morphTargetCount}:${m.extensionsUsed.join(",")}`;
+  }
+  return fp;
+}
+
+function findSceneFogNode(nodes: AuraSceneSnapshot["nodes"]): AuraEffectNode | null {
+  const flat = groups.flatten(nodes);
+  let plainFog: AuraEffectNode | null = null;
+  for (let i = 0; i < flat.length; i += 1) {
+    const node = flat[i]!;
+    if (node.kind === "effect") {
+      if (node.effect === "volumetric-fog") return node;
+      if (node.effect === "fog" && !plainFog) plainFog = node;
+    }
+  }
+  return plainFog;
+}
+
+function fogNodeFingerprint(fog: AuraEffectNode | null): string {
+  if (!fog) return "";
+  return `${fog.effect}:${fog.density ?? ""}:${fog.intensity ?? ""}:${String(fog.color ?? "")}:${fog.lightPosition?.[0] ?? ""},${fog.lightPosition?.[1] ?? ""}:${fog.heightFalloff ?? ""}:${fog.heightReference ?? ""}:${fog.volumetricQuality ?? ""}`;
 }
 
 function makeRenderInputCache(modelMatrix: AuraStaticModelMatrixCache | null): RenderInputCache {
@@ -705,6 +759,8 @@ function createProductionRuntimeRendererInputOwned(
     cache.sceneNodes = snapshot.nodes;
     cache.lastFrameTime = undefined;
     cache.temporalRequested = undefined;
+    cache.fogNode = undefined;
+    cache.lightNodes = undefined;
     cache.hasSdfEntries = undefined;
     cache.shadowCache = undefined;
     cache.fogCache = undefined;
@@ -1149,7 +1205,9 @@ function createProductionRuntimeRendererInputOwned(
       const perfQuality = htmlCanvas ? getRootPerformanceQuality(htmlCanvas) : undefined;
       const shadowSize = perfQuality?.shadowSize;
       const shadowUpdate = runtimeShadowUpdateRequest(runtimeNodes);
-      if (!shadowUpdate && cache.shadowCache && cache.shadowCache.lights === collectedLights && cache.shadowCache.shadowSize === shadowSize) {
+      if (cache.lightNodes === undefined) cache.lightNodes = findSceneLightNodes(snapshot.nodes);
+      const lightsFp = collectedLightsFingerprint(collectedLights, cache.lightNodes);
+      if (!shadowUpdate && cache.shadowCache && cache.shadowCache.lightsFp === lightsFp && cache.shadowCache.shadowSize === shadowSize) {
         return cache.shadowCache.result;
       }
       const built = {
@@ -1157,7 +1215,7 @@ function createProductionRuntimeRendererInputOwned(
         ...(shadowSize !== undefined ? { size: shadowSize } : {}),
         ...(shadowUpdate ? { prd02ShadowUpdate: shadowUpdate } : {})
       };
-      if (!shadowUpdate) cache.shadowCache = { lights: collectedLights, shadowSize, result: built };
+      if (!shadowUpdate) cache.shadowCache = { lightsFp, shadowSize, result: built };
       return built;
     })(),
     // The canvas identity denotes the standalone path, whose old ownerless
@@ -1166,11 +1224,14 @@ function createProductionRuntimeRendererInputOwned(
     environmentFog: compatibility?.source.environmentFog ?? (() => {
       const fogState = prd07FogRuntimeState(owner);
       const fogOwner = owner === canvas && !fogState ? undefined : owner;
-      if (!fogState && cache.fogCache && cache.fogCache.lights === collectedLights && cache.fogCache.width === canvas.width && cache.fogCache.height === canvas.height && cache.fogCache.fogOwner === fogOwner) {
+      if (cache.fogNode === undefined) cache.fogNode = findSceneFogNode(snapshot.nodes);
+      const fogFp = fogNodeFingerprint(cache.fogNode);
+      const lightsFp = cache.fogNode?.effect === "volumetric-fog" ? collectedLightsFingerprint(collectedLights, cache.lightNodes ?? []) : "";
+      if (!fogState && cache.fogCache && cache.fogCache.fogFp === fogFp && cache.fogCache.lightsFp === lightsFp && cache.fogCache.width === canvas.width && cache.fogCache.height === canvas.height && cache.fogCache.fogOwner === fogOwner) {
         return cache.fogCache.result;
       }
       const built = createProductionRuntimeEnvironmentFog(snapshot, collectedLights, canvas.width, canvas.height, fogOwner);
-      if (!fogState) cache.fogCache = { lights: collectedLights, width: canvas.width, height: canvas.height, fogOwner, result: built };
+      if (!fogState) cache.fogCache = { fogFp, lightsFp, width: canvas.width, height: canvas.height, fogOwner, result: built };
       return built;
     })(),
     ...(compatibility?.source.cameraPolicy === "auto-frame" ? {} : { cameraPosition })
@@ -1197,11 +1258,30 @@ function createProductionRuntimeRendererInputOwned(
   // helpers.boxOf / lightOf / cameraOf sample here, where the frame's transforms and items are final.
   publishFrameCollected(runtimeNodes, (handle) => queryItems.get(handle as AuraRuntimeNodeHandle));
   let baseMetadata: ReturnType<typeof createProductionRuntimeMetadata>;
-  if (cache.metadataCache && cache.metadataCache.actors === actorEntries && cache.metadataCache.primitives === primitiveEntries) {
-    baseMetadata = cache.metadataCache.result;
+  let runtimePrimitiveMaterials = 0;
+  for (let i = 0; i < primitiveEntries.length; i += 1) {
+    const resources = primitiveEntries[i]!.resources;
+    if (resources?.some((resource) => resource.geometry && resource.material && !resource.material.disposed)) {
+      runtimePrimitiveMaterials += 1;
+    }
+  }
+  const actorFp = actorMetadataFingerprint(actorEntries);
+  const prevMeta = cache.metadataCache;
+  if (
+    prevMeta &&
+    prevMeta.primitiveCount === primitiveEntries.length &&
+    prevMeta.runtimePrimitiveMaterials === runtimePrimitiveMaterials &&
+    prevMeta.actorFp === actorFp
+  ) {
+    baseMetadata = prevMeta.result;
   } else {
     baseMetadata = createProductionRuntimeMetadata(actorEntries, primitiveEntries);
-    cache.metadataCache = { actors: actorEntries, primitives: primitiveEntries, result: baseMetadata };
+    cache.metadataCache = {
+      actorFp,
+      primitiveCount: primitiveEntries.length,
+      runtimePrimitiveMaterials,
+      result: baseMetadata
+    };
   }
   const result: ProductionRendererInput = {
     source,
