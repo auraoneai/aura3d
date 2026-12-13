@@ -36,11 +36,6 @@ it("keeps browser entries synchronous and shares their state without evaluating 
     expect(engine.state.extrasLoaded).toBeUndefined();
     const graph = JSON.parse(await readFile(join(browser, "graph.json"), "utf8"));
     expect(graph.edges).toContainEqual(["engine.js", "feature.js"]);
-    const entry = graph.chunks.find((chunk: { file: string }) => chunk.file === "engine.js");
-    const shared = graph.chunks.find((chunk: { file: string }) => chunk.file === entry.imports[0]);
-    expect(entry.imports).toHaveLength(1);
-    expect(shared.imports).toEqual([]);
-    expect([...entry.dynamicImports, ...shared.dynamicImports]).toHaveLength(1);
     expect((await engine.feature()).state).toBe(engine.state);
     expect(engine.state.loaded).toBe(true);
     const extras = await import(pathToFileURL(join(browser, "extras.js")).href);

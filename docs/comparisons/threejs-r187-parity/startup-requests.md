@@ -14,10 +14,9 @@ the neutral download from the full startup window.
 The default browser condition of the packed engine selects ESM entry files generated
 together by Rollup after workspace imports have been rewritten into the root dist.
 Browser subpaths share one copy of the renderer and scene modules. The prebundle
-assigns only the modules reachable through the public root's static imports to
-`core`. Rollup honors the package's side-effect declarations during tree shaking.
-Dynamic imports and subpath-only modules keep Rollup's default entry and lazy
-chunk assignment.
+groups the public root's static dependencies by workspace, preserving package
+side-effect declarations and letting Rollup split animation by reachability.
+Other subpath-only modules are left to Rollup's entry and lazy chunk assignment.
 Imports with explicit physics conditions (eager, on-demand,
 or no top-level await) and non-browser imports still use the original per-module
 layout. Declarations and subpath names are unchanged.
@@ -28,7 +27,7 @@ dynamic imports. A workspace replay against that emitted layout reproduced the 8
 static outputs and found 92 literal dynamic edges to 68 distinct targets (including
 external peers). Some of the targets are also statically reachable: the split build
 has to share their dependencies, even when the cube never takes the dynamic edge.
-The prebundle coalesces shared plumbing into the root core; actual dynamic-only
+The prebundle coalesces shared plumbing into workspace chunks; actual dynamic-only
 targets still resolve to lazy chunks. The packed graph inventory is
 `dist/browser/graph.json`.
 
@@ -132,6 +131,33 @@ static bytes). These registrations are evaluated at startup, so removing the
 imports would change behavior. The integration work is to separate small
 registrations and synchronous surface contracts from the optional heavy
 implementations, not to drop their declared side effects.
+
+### Minimum chunk size sweep
+
+Rollup 4.60.3 and esbuild 0.25.11 replayed the stock cube with declared side
+effects intact. The 15-request replay (1,827,464 gzip bytes) had **assets and
+animation** ungrouped, but still used manual groups for other root workspaces.
+Both the requested completely automatic split and that mixed layout were
+swept. Requests include the document and exclude runtime imports.
+
+| `experimentalMinChunkSize` | No manual chunks: requests / static gzip bytes | Mixed replay: requests / static gzip bytes |
+| ---: | --- | --- |
+| 0 | 62 / 1,841,458 | 15 / 1,827,464 |
+| 20,000 | 53 / 2,142,312 | 3 / 2,509,076 |
+| 50,000 | 43 / 2,192,902 | Browser build failed |
+| 100,000 | Browser build failed | Browser build failed |
+| 200,000 | Browser build failed | Browser build failed |
+
+Failed builds pulled a chunk containing Node built-ins (including
+`node:child_process` and `node:fs/promises`) into the browser build graph.
+There are no stock request or gzip measurements for those configurations.
+The replay logs and successful metafiles are under
+`/home/ubuntu/startup-weight/{sweep-*,mixed-*}`.
+
+No variant met both limits. The package restores the layout from
+`4d3413e62b6ea77d9a63b30c10ed88a2ec1208fb` (8 static requests and
+1,959,153 gzip bytes in that exact packed build), not the heavier one-core
+layout. The gzip target and browser startup acceptance remain open.
 
 ### Earlier split-point inventory
 
