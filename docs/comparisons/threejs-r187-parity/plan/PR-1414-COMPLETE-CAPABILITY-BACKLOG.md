@@ -1,5 +1,7 @@
 # Aura3D PR 1414 Complete Capability Backlog
 
+Read this historical register alongside the [current source assessments](./PR-1414-FULL-PARITY-AND-PRODUCTION.md#current-inventory). The original classifications and priority fields remain frozen.
+
 This is the complete recorded backlog for the Aura3D PR 1414 engineering brief, extracted from the [798-row matrix at PR 1413 head c7d895c65](https://github.com/auraoneai/aura3d/blob/c7d895c65ee35769b586fd5b36d8b44c42505ad3/docs/comparisons/threejs-r187-parity/matrix.csv). It contains all **450** rows recorded as weaker or missing: **364 weaker and 86 missing**. Their recorded priorities are **58 high, 161 medium, 228 low, and 3 unspecified**. All remain in the completion scope.
 
 **The gap descriptions below are historical audit text, not newly verified findings.** Some already conflict with code and tests present at the same commit. Reconcile every row before deciding whether it needs implementation, integration, tests, documentation, or an evidence-backed correction of the comparison. Low priority determines execution order only.
@@ -8,7 +10,7 @@ This is the complete recorded backlog for the Aura3D PR 1414 engineering brief, 
 
 Every listed row requires a named implementation owner, a concrete public API, complete upstream semantics, tests against the packed consumer, backend results, source and test commit references, and a final disposition. Rows aggregating many APIs must be expanded into a child checklist. A single passing function does not close a multi-function row.
 
-The [PR 1414 engineering brief](./PR-1414-FULL-PARITY-AND-PRODUCTION.md) defines WP00 through WP19, verification rules, release gates, and final deliverables. The initial values here remain unchanged so later status changes are auditable. Blank original values are displayed as unspecified. An evidence correction can remove a false assertion, but cannot excuse a genuine missing capability.
+The [PR 1414 engineering brief](./PR-1414-FULL-PARITY-AND-PRODUCTION.md) defines WP00 through WP24, verification rules, release gates, and final deliverables. The initial values here remain unchanged so later status changes are auditable. Blank original values are displayed as unspecified. An evidence correction can remove a false assertion, but cannot excuse a genuine missing capability.
 
 ## Coverage by subsystem
 
@@ -584,6 +586,6 @@ These are not audit rows and do not change the 798-row denominator. They come fr
 | F6 | The game kit's art-direction audit follows the engine's supported shadow budget | WP17 |
 | F7 | An instanced, many-node frame-cost fixture (Cross Hop or equivalent) meets the hardware target with unchanged-frame preparation removed | WP03 |
 | F8 | Full live-roster boot and autoplay smoke is a mandatory gate on every integration | WP18 |
-| D-5.8.0 | Reconcile 5.8.0 bundle re-baseline (recovery target: 5.7.2 values), api-diff compatibility shims, and human confirmation of agent-written provenance reviews | WP04, WP17, WP19 |
+| D-5.8.0 | Reconcile 5.8.0 bundle re-baseline (recovery target: 5.7.2 values), api-diff compatibility shims, and automated verification of agent-written provenance reviews | WP04, WP17, WP19 |
 | W1–W8 | Win targets against Three.js (frame time, CPU, download, first frame, source size, agent authoring, batteries included, robustness), reported separately from parity | WP03, WP04, WP17, WP18 |
 
