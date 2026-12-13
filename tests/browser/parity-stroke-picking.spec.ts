@@ -11,6 +11,11 @@ test.describe("rendered stroke picking", () => {
       test.setTimeout(180_000);
       const errors: string[] = [];
       page.on("pageerror", (error) => errors.push(error.message));
+      page.on("console", (message) => {
+        if (message.type() === "warning" || message.type() === "error") {
+          console.log(`[${backend} ${message.type()}] ${message.text()}`);
+        }
+      });
       const url = `${server.origin}/__stroke_picking__.html`;
       await page.route(url, (route) => route.fulfill({ contentType: "text/html", body: "<!doctype html><body></body>" }));
       await page.goto(url);
@@ -44,7 +49,8 @@ test.describe("rendered stroke picking", () => {
             qualityRebuild: { flags: ["A3D_PARITY_LINES"], allowUrlFlags: false }
           });
           try {
-            await app.ready();
+            const ready = await app.readyStrict({ signal: AbortSignal.timeout(30_000) });
+            if (ready.backend !== backend) throw new Error(`Expected ${backend}, received ${ready.backend}`);
             const route = app.nodes.require("route");
             const disjoint = app.nodes.require("disjoint");
             const wireHandle = app.nodes.require("wire");
