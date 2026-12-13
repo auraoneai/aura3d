@@ -1,4 +1,4 @@
-import type { AuraExportAttribute, AuraExportPrimitive, AuraExportResult } from "./ExportContext";
+import type { AuraExportAttribute, AuraExportPrimitive, AuraExportResult, AuraExportScene } from "./ExportContext";
 
 /**
  * Standalone Draco capability: triangle meshes and point clouds, with named
@@ -50,6 +50,7 @@ export interface AuraDracoEncoder {
 
 export interface AuraDracoExportOptions {
   readonly encoder?: AuraDracoEncoder;
+  readonly loadEncoder?: (signal?: AbortSignal) => AuraDracoEncoder | Promise<AuraDracoEncoder>;
   readonly signal?: AbortSignal;
   /** Explicit lossy quantization for the requested Draco attribute classes. */
   readonly quantization?: Readonly<Partial<Record<AuraDracoAttributeKind, number>>>;
@@ -231,13 +232,25 @@ function warnUnsupportedProperties(primitive: AuraExportPrimitive, warnings: Aur
   if (truncated) warnings.push({ code: "DIAGNOSTICS_TRUNCATED", message: "Additional unsupported properties or attribute descriptors were not individually inspected." });
 }
 
+/** Encode a primitive in mesh-local coordinates from a semantic export snapshot. */
+export async function exportDRACOFromScene(
+  scene: AuraExportScene,
+  selection: { readonly mesh: number; readonly primitive?: number },
+  options: AuraDracoExportOptions = {}
+): Promise<AuraDracoExportResult> {
+  checkAbort(options.signal);
+  const index = selection.primitive ?? 0;
+  const primitive = Number.isSafeInteger(selection.mesh) && selection.mesh >= 0 && Number.isSafeInteger(index) && index >= 0
+    ? scene.meshes?.[selection.mesh]?.primitives[index]
+    : undefined;
+  if (!primitive) fail("DRACO_INVALID_PRIMITIVE", "The selected mesh primitive does not exist", "selection");
+  return exportDRACO(primitive, options);
+}
+
 /** Encode a single primitive. The optional injected codec must return actual Draco bytes. */
 export async function exportDRACO(primitive: AuraExportPrimitive, options: AuraDracoExportOptions = {}): Promise<AuraDracoExportResult> {
   checkAbort(options.signal);
-  const encoder = options.encoder;
-  if (!encoder || (encoder.supported !== undefined && encoder.supported !== true) || typeof encoder.encode !== "function") {
-    fail("DRACO_ENCODER_UNAVAILABLE", "Provide an initialized optional Draco encoder via options.encoder");
-  }
+  if (!options.encoder && !options.loadEncoder) fail("DRACO_ENCODER_UNAVAILABLE", "Provide a Draco encoder or lazy encoder loader");
   const maxVertices = checkedLimit(options.maxVertices, DEFAULT_MAX_VERTICES, "maxVertices");
   const maxInputBytes = checkedLimit(options.maxInputBytes, DEFAULT_MAX_BYTES, "maxInputBytes");
   const maxOutputBytes = checkedLimit(options.maxOutputBytes, DEFAULT_MAX_BYTES, "maxOutputBytes");
@@ -316,6 +329,19 @@ export async function exportDRACO(primitive: AuraExportPrimitive, options: AuraD
     if (entries.some(([semantic]) => attributeKind(semantic) === kind)) warnings.push({ code: "DRACO_LOSSY_QUANTIZATION", path: `quantization.${kind}`, message: `${kind} attributes use lossy ${bits}-bit quantization.` });
   }
   const input: AuraDracoEncodeInput = { mode, vertexCount: encodedVertexCount, attributes, ...(indices ? { indices } : {}) };
+  let encoder = options.encoder;
+  if (!encoder && options.loadEncoder) {
+    try {
+      encoder = await awaitCodec(options.loadEncoder(options.signal), options.signal);
+    } catch (error) {
+      checkAbort(options.signal);
+      throw new DracoExportError("DRACO_ENCODER_UNAVAILABLE", "Could not load the Draco encoder", undefined, { cause: error });
+    }
+  }
+  if (!encoder || (encoder.supported !== undefined && encoder.supported !== true) || typeof encoder.encode !== "function") {
+    fail("DRACO_ENCODER_UNAVAILABLE", "Provide a supported Draco encoder");
+  }
+  checkAbort(options.signal);
   let encoded: AuraDracoEncodedData;
   try {
     encoded = await awaitCodec(encoder.encode(input, { signal: options.signal, quantization: options.quantization, maxOutputBytes }), options.signal);
