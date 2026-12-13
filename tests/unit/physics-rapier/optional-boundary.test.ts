@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { copyFileSync, existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, extname, isAbsolute, relative, resolve } from "node:path";
 import { build } from "esbuild";
@@ -145,6 +145,30 @@ describe("optional physical simulation boundary", { timeout: 120_000 }, () => {
         typeof import("../../../packages/physics-rapier/src/rapierInit.js");
       await expect(ensureRapier()).resolves.toBeNull();
       expect(getRapierInitializationError()).toBeNull();
+    } finally {
+      rmSync(project, { recursive: true, force: true });
+    }
+  });
+
+  it("bundles the async world factory without the optional Rapier peer", async () => {
+    const project = mkdtempSync(resolve(tmpdir(), "aura3d-rapier-world-"));
+    try {
+      for (const file of ["runtime.ts", "HeightfieldLayout.ts", "rapierInit.ts"]) {
+        copyFileSync(resolve(root, "packages/physics-rapier/src", file), resolve(project, file));
+      }
+      const result = await build({
+        stdin: { contents: 'export { createRapierPhysics } from "./runtime.js";', resolveDir: project },
+        platform: "browser",
+        format: "esm",
+        bundle: true,
+        metafile: true,
+        write: false
+      });
+      const retained = Object.values(result.metafile!.outputs).flatMap(output => output.imports);
+      expect(retained.length).toBeGreaterThan(0);
+      for (const edge of retained) {
+        expect(edge).toEqual({ external: true, kind: "dynamic-import", path: "@dimforge/rapier3d-compat" });
+      }
     } finally {
       rmSync(project, { recursive: true, force: true });
     }

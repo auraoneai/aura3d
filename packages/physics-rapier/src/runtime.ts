@@ -1159,11 +1159,17 @@ function flattenVertices(vertices: readonly PhysicsVec3[]): Float32Array {
 }
 
 export async function createRapierPhysics(options: RapierPhysicsOptions = {}): Promise<RapierPhysicsWorld> {
-  const module = await (options.moduleLoader ?? (() => import("@dimforge/rapier3d-compat")))()
-    .catch((error: unknown) => {
-      if ((error as { code?: string })?.code === "ERR_MODULE_NOT_FOUND") throw new PhysicsBackendMissingError(undefined, { cause: error });
-      throw error;
-    });
+  let module: RapierModule;
+  try {
+    // Keep the optional import directly inside the try block so browser
+    // bundlers can leave it as a dynamic external when the peer is absent.
+    module = options.moduleLoader ? await options.moduleLoader() : await import("@dimforge/rapier3d-compat");
+  } catch (error) {
+    if ((error as { code?: string })?.code === "ERR_MODULE_NOT_FOUND") {
+      throw new PhysicsBackendMissingError(undefined, { cause: error });
+    }
+    throw error;
+  }
   // The official compat build exposes explicit async WASM initialization and
   // avoids forcing each consuming bundler to configure a raw `.wasm` loader.
   const explicitInit = (module as unknown as { init?: (input?: unknown) => Promise<unknown> }).init;
