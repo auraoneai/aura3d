@@ -58,7 +58,10 @@ test.describe("audio browser runtime", () => {
 
   for (const profile of ["desktop", "mobile Chromium emulation"] as const) {
     test.describe(profile, () => {
-      if (profile !== "desktop") test.use(devices["Pixel 7"]);
+      if (profile !== "desktop") {
+        const { viewport, screen, deviceScaleFactor, isMobile, hasTouch, userAgent } = devices["Pixel 7"]!;
+        test.use({ viewport, screen, deviceScaleFactor, isMobile, hasTouch, userAgent });
+      }
 
       test("preserves borrowed audio and stream playback across a context swap and backgrounding", async ({ page, context }, testInfo) => {
         await page.goto(`${server.origin}/tests/browser/parity-audio-harness.html`, { waitUntil: "domcontentloaded" });
