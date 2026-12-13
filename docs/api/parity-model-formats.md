@@ -73,6 +73,21 @@ findBuiltinModelFormat("chair.STL")?.id; // "stl"
 isBuiltinModelFormat("3dm"); // false
 ```
 
+Node tools can call `createAssetImportPreflightReport(url, options)` from
+`@aura3d/assets` to identify the route the application would select without
+loading a parser. Pass the application's `formatRegistry`, `format`, or
+`formatMetadata` when loading uses those options. Use `selectedAdapter` for
+the registry's adapter id, `parserId` for the loader type, and
+`adapterRegistered` to check for a render-resource builder. The older `format`
+field retains its original set of suffix classifications.
+
+If caller-supplied `headerBytes` contain a glTF document or GLB JSON chunk
+within 64 KiB, preflight reports declared Draco, Meshopt and Basis decoder
+requirements and unrecognized extensions. A USD crate signature points to
+USDA conversion. Check `headerCheck`, `projectedLosses` and `suggestedAction`
+before importing. The report does no I/O. File and rendering validation run
+through the normal loading path.
+
 ### What an application downloads
 
 Each format's parser is a separate module. It is imported by the first file of that

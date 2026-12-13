@@ -260,7 +260,8 @@ withToolkit("assets convert: one fixture per format -> verified GLB", () => {
     const codes = result.diagnostics.map((item) => item.code);
     expect(codes).toContain("FBX_ANIMATION_EULER_APPROXIMATION");
     expect(result.diagnostics.find((item) => item.code === "FBX_ANIMATION_EULER_APPROXIMATION")).toMatchObject({ source: "importer", severity: "warning" });
-    expect(codes).toContain("ASSET_IMPORT_EXTERNAL_CONVERSION_REQUIRED"); // preflight on the .fbx input
+    expect(codes).toContain("ASSET_IMPORT_NATIVE_PARSER_AVAILABLE");
+    expect(result.preflight.input).toMatchObject({ selectedAdapter: "fbx", status: "supported" });
     expect(codes).toContain("CONVERT_TEXTURE_EXTERNAL");
     expect(codes).toContain("CONVERT_PARTIAL_PARITY");
     expect(result.droppedTextures).toEqual(["tex/albedo.png"]);
