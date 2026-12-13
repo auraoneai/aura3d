@@ -44,7 +44,7 @@ and version, retains every emitted module and successful bundle, and writes
 
 ## Results
 
-Measured Aura3D commit: `88edb931f997c4cc6fb0526f59cda12cd5138c0c` (batch 8).
+Measured Aura3D commit: `acc9d4574980cb48c541d546a0d31326c82b6631` (batch 9).
 [Summary](./r187-evaluation-summary.json) ·
 [All 100 per-port receipts](./r187-evaluation-results.jsonl) (one JSON object per line).
 
@@ -52,7 +52,7 @@ Measured Aura3D commit: `88edb931f997c4cc6fb0526f59cda12cd5138c0c` (batch 8).
 | --- | ---: | ---: | ---: | ---: |
 | Existing M1 counter | 37 | 176 (+76) | 40 (+20) | 0 |
 | Expanded mapping table (including generated rows) | 37 | 180 (+80) | 40 (+20) | 0 |
-| Occurrences in the 100 port reports | 175 | 2,017 (+1,917) | 272 (+252) | 0 |
+| Occurrences in the 100 port reports | 149 | 2,043 (+1,943) | 272 (+252) | 0 |
 
 M1 counts table rows, not occurrences. The corpus totals count repeat
 occurrences in different call sites and programs; they are reported separately
@@ -153,7 +153,16 @@ fewer unmatched occurrences; M1 table, bundle and run totals did not change.
 
 ### Batch 8: box-grid line geometry
 
+Evaluated `88edb931f997c4cc6fb0526f59cda12cd5138c0c`.
+
 Both `webxr_vr_teleport` and `webxr_xr_cubes` replace their box-grid import
 and translated line geometry with native `boxLineGeometry` and
 `geometry.custom`. They still import their respective XR button and the
 controller model factory. M1 table, bundle and run totals did not change.
+
+### Batch 9: solid scene backgrounds
+
+26 ports now call `scene.background(color, { toneMapped: false })` instead
+of overwriting the Aura builder's method. These sites are reported as
+approximate scene migrations rather than exact standalone color constructors.
+M1 table, bundle and run totals did not change.
