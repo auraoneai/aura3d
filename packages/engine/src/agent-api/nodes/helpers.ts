@@ -7,7 +7,7 @@
 
 import { AuraNodeBuilder } from "./builder.js";
 import { normalizeLinePositions, segments } from "./lines.js";
-import type { AuraApp, AuraColor, AuraGroupNode, AuraLineNode, AuraRuntimeNodeHandle, AuraVec3 } from "./types.js";
+import type { AuraApp, AuraColor, AuraGroupNode, AuraLineNode, AuraPrimitiveNode, AuraRuntimeNodeHandle, AuraVec3 } from "./types.js";
 import {
   buildAnimationPathHelper, buildAreaLightHelper, buildAudioOrientationHelper,
   buildColliderHelper, buildOctreeHelper, buildProbeGridHelper, buildProbeHelper,
@@ -24,6 +24,7 @@ import { boxOf, cameraOf, lightOf, live, skeletonOf, type AuraLiveHelperOptions 
 import { createViewGizmoController, viewGizmo } from "./viewGizmo.js";
 import { group } from "./groups.js";
 import { primitive } from "./primitives.js";
+import type { AuraClipGroup } from "./clipping.js";
 
 export interface AuraHelperBaseOptions {
   readonly name?: string;
@@ -675,6 +676,53 @@ export function arrowMesh(options: AuraHelperBaseOptions & {
   return group(options.name ?? "arrow", children, { position: options.position, rotation: options.rotation, scale: options.scale });
 }
 
+type PlaneOptions = Parameters<typeof plane>[0];
+
+export function planeSurface(options: PlaneOptions & { readonly face?: boolean }) {
+  const wire = plane({ normal: options.normal, constant: options.constant, size: options.size, color: options.color }).toJSON();
+  const children: (AuraLineNode | AuraPrimitiveNode)[] = [wire];
+  if (options.face ?? true) {
+    const corners = normalizeLinePositions(wire.positions, 8, "helpers.planeSurface");
+    children.push(primitive("custom", {
+      geometry: { kind: "aura-custom-geometry", positions: [corners[0]!, corners[1]!, corners[3]!, corners[5]!].flat(), indices: [0, 1, 2, 0, 2, 3] },
+      material: { unlit: true, color: options.color ?? "#ffff00", opacity: 0.2, side: "double", depthWrite: false },
+      castShadow: false, receiveShadow: false
+    }).toJSON());
+  }
+  const root = group(options.name ?? "plane helper", children, options).toJSON();
+  return new AuraNodeBuilder({ ...root, visible: options.visible });
+}
+
+export function planeOf(
+  app: Pick<AuraApp, "nodes">,
+  clip: Pick<AuraClipGroup, "space" | "planes" | "enabled" | "disposed" | "onChange">,
+  options: Omit<PlaneOptions, "normal" | "constant"> & { readonly id: string; readonly index?: number; readonly face?: boolean }
+) {
+  const { id, index = 0 } = options;
+  if (clip.space !== "world") throw new RangeError("helpers.planeOf requires a world-space clipping group");
+  if (!id.trim() || !Number.isSafeInteger(index) || index < 0) throw new RangeError("helpers.planeOf requires a non-empty id and non-negative plane index");
+  const registry = app.nodes;
+  const add = registry.add?.bind(registry), remove = registry.remove?.bind(registry);
+  if (!add || !remove || registry.has(id)) throw new Error("helpers.planeOf requires a removable registry and an unused id");
+  let root: AuraRuntimeNodeHandle | undefined;
+  const clear = () => {
+    if (root && registry.get(id) === root) remove(root);
+    root = undefined;
+  };
+  const refresh = () => {
+    if (registry.get(id) !== root && registry.has(id)) return;
+    const equation = clip.enabled && !clip.disposed ? clip.planes[index] : undefined;
+    clear();
+    if (equation) {
+      const [x, y, z, constant] = equation;
+      root = add(planeSurface({ ...options, normal: [x, y, z], constant }).runtime({ id }));
+    }
+  };
+  refresh();
+  const unsubscribe = clip.onChange(refresh);
+  return { id, dispose() { unsubscribe(); clear(); } };
+}
+
 type PositionalAudioGlyphOptions = NonNullable<Parameters<typeof positionalAudio>[0]>;
 
 export function audioOf(
@@ -780,6 +828,8 @@ export const helpers = {
   dynamic,
   hemisphereLight,
   plane,
+  planeSurface,
+  planeOf,
   cameraFrustum,
   positionalAudio,
   audioOf,

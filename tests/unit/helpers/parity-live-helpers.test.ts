@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { Matrix4 } from "@aura3d/math/three";
 import { PositionalEmitter } from "@aura3d/audio";
-import { group, helpers, lights, lines, primitives, raycastFirst, scene } from "../../../packages/engine/src/agent-api/index.js";
+import { clipping, group, helpers, lights, lines, primitives, raycastFirst, scene } from "../../../packages/engine/src/agent-api/index.js";
 import type { AuraApp, AuraLineNode, AuraRuntimeNodeHandle, AuraVec3 } from "../../../packages/engine/src/agent-api/nodes/types.js";
 import { lineNodeHandler } from "../../../packages/engine/src/agent-api/compiler/lines.js";
+import { createProductionPrimitiveMaterial } from "../../../packages/engine/src/agent-api/compiler/primitives.js";
 import { descriptorToAuraLightData, physicalLightDescriptor } from "../../../packages/engine/src/agent-api/compiler/lights.js";
 import { publishActorPose, publishFrameCollected, type ActorPoseNode, type ActorPoseSource, type LiveRenderItem } from "../../../packages/engine/src/agent-api/compiler/liveLines.js";
 import { createAuraRuntimeNodeRegistry, runtimeNodeQueryState } from "../../../packages/engine/src/agent-api/app/runtimeNodes.js";
@@ -60,6 +61,33 @@ const bounds = (positions: readonly AuraVec3[]) => {
 };
 
 describe("live helpers: in-place updates and resource lifetime", () => {
+  it("R187-794 draws a double-sided blend face without writing depth and tracks clipping edits", () => {
+    const surface = helpers.planeSurface({ normal: [0, 2, 0], constant: -6 }).toJSON();
+    const face = surface.children[1];
+    if (face?.kind !== "primitive") throw new Error("Missing plane face");
+    expect(Array.from<number | AuraVec3>(face.geometry!.positions).flat().filter((_, i) => i % 3 === 1)).toEqual([3, 3, 3, 3]);
+    const material = createProductionPrimitiveMaterial(face);
+    try {
+      expect(material.renderState).toMatchObject({ blend: true, cullMode: "none", depthTest: true, depthWrite: false });
+      expect(material.getParameter("u_baseColor")).toEqual([1, 1, 0, 0.2]);
+    } finally { material.dispose(); }
+    const h = harness(scene());
+    const clip = clipping.global({ planes: [[0, 2, 0, -6]] });
+    const binding = helpers.planeOf(h.app, clip, { id: "clip" });
+    expect(h.registry.has(binding.id)).toBe(true);
+    clip.update({ planes: [[0, 1, 0, -4]] });
+    const node = runtimeNodeQueryState(h.registry.require(binding.id))?.node;
+    if (node?.kind !== "group" || node.children[1]?.kind !== "primitive") throw new Error("Missing bound plane face");
+    expect(Array.from<number | AuraVec3>(node.children[1].geometry!.positions).flat().filter((_, i) => i % 3 === 1)).toEqual([4, 4, 4, 4]);
+    clip.setEnabled(false);
+    expect(h.registry.has(binding.id)).toBe(false);
+    clip.setEnabled(true);
+    expect(h.registry.has(binding.id)).toBe(true);
+    binding.dispose();
+    clip.update({ planes: [[0, 1, 0, 0]] });
+    expect(h.registry.has(binding.id)).toBe(false);
+  });
+
   it("R187-778 rotates both fan boundaries with the emitter and its cone gain", () => {
     const h = harness(scene());
     const emitter = new PositionalEmitter({

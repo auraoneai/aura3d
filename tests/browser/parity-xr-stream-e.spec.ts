@@ -84,6 +84,54 @@ test.describe("Stream E XR replay on software WebGL2", () => {
     }
   });
 
+  test("R187-794 tints but does not obscure geometry behind either plane face", async ({ page }, testInfo) => {
+    await page.goto(`${server.origin}/tests/browser/rendering-webgpu-harness.html`, { waitUntil: "domcontentloaded" });
+    const evidence = await page.evaluate(async (engineUrl) => {
+      const { camera, createAuraApp, geometry, helpers, material, scene } = await import(engineUrl);
+      const size = 160;
+      const canvas = document.createElement("canvas");
+      canvas.width = canvas.height = size;
+      document.body.append(canvas);
+      const plate = geometry.custom(geometry.define({
+        positions: [-2, -2, 0, 2, -2, 0, 2, 2, 0, -2, 2, 0],
+        indices: [0, 1, 2, 0, 2, 3]
+      }), { material: material.basic({ color: "#0000ff", side: "double" }) });
+      const app = createAuraApp(canvas, {
+        autoStart: false, resize: false, pixelRatio: 1, strict: true,
+        renderer: { qualityProfile: "production", backend: "webgl2", allowFallback: false, shaderFailures: "throw" },
+        output: { toneMapping: "none", dither: false },
+        scene: scene()
+      });
+      const output = [];
+      try {
+        await app.ready();
+        for (const side of [1, -1]) {
+          await app.setScene(scene().background("#000000")
+            .camera(camera.orthographic({ position: [0, 0, side * 3], target: [0, 0, 0], orthographicSize: 2 }))
+            .add(plate.position(0, 0, -side))
+            .add(helpers.planeSurface({ normal: [0, 0, 2], size: 2, color: "#ff0000" })));
+          for (let i = 0; i < 3; i++) await app.stepAsync(1 / 60);
+          const bitmap = await createImageBitmap(await app.capture({ type: "png-blob" }));
+          const ctx = new OffscreenCanvas(size, size).getContext("2d")!;
+          ctx.drawImage(bitmap, 0, 0);
+          bitmap.close();
+          const sample = (x: number, y: number) => Array.from(ctx.getImageData(x, y, 1, 1).data);
+          output.push({ side, interior: sample(96, 72), exterior: sample(136, 72) });
+        }
+        return { backend: app.backend, output };
+      } finally { app.dispose(); canvas.remove(); }
+    }, `${server.origin}/packages/engine/src/public/index.ts`);
+    await testInfo.attach("R187-794-plane-face.json", { body: JSON.stringify(evidence), contentType: "application/json" });
+    expect(evidence.backend).toBe("webgl2");
+    for (const { interior, exterior } of evidence.output) {
+      expect(exterior).toEqual([0, 0, 255, 255]);
+      expect(interior[0]).toBeGreaterThan(20);
+      expect(interior[2]).toBeGreaterThan(170);
+      expect(interior[2]).toBeLessThan(250);
+      expect(interior[1]).toBe(0);
+    }
+  });
+
   test("R187-760 renders a concave plane and retires its buffers", async ({ page }, testInfo) => {
     await page.goto(`${server.origin}/tests/browser/rendering-webgpu-harness.html`, { waitUntil: "domcontentloaded" });
     const evidence = await page.evaluate(async (engineUrl) => {
