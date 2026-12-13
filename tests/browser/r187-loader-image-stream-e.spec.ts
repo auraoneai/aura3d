@@ -7,9 +7,126 @@ import { createServer } from "./native-vite-server";
 
 const moduleName = "virtual:r187-loader-image-stream-e";
 const moduleId = `\0${moduleName}`;
-const script = `
+const script = String.raw`
 import { texture } from "@aura3d/engine";
-import { FileLoader, ImageBitmapLoader, ImageLoader, LoadContext } from "@aura3d/engine/assets";
+import { createGLTFRenderResources, FileLoader, GLTFLoader, ImageBitmapLoader, ImageLoader, LoadContext } from "@aura3d/engine/assets";
+import { createRenderDevice, RenderPipeline, Sampler, Texture, TextureBinding, VertexFormat } from "@aura3d/rendering";
+
+async function samplerProbe(backend) {
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 4;
+  document.body.append(canvas);
+  const device = await createRenderDevice({ canvas, backend, antialias: false, errorCheckMode: "strict" });
+  const target = device.createRenderTarget({ width: 4, height: 4, format: "rgba8", depth: false });
+  const data = new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]);
+  const vertexBuffer = device.createBuffer("vertex", data.byteLength, data);
+  const shader = device.createShaderProgram({
+    label: "r187-mip-filter",
+    vertex: "#version 300 es\nlayout(location=0) in vec3 a_position; void main(){gl_Position=vec4(a_position,1.0);}",
+    fragment: "#version 300 es\nprecision highp float; uniform sampler2D u_texture; uniform float u_gradient; uniform float u_coord; out vec4 outColor; void main(){outColor=textureGrad(u_texture,vec2(u_coord),vec2(u_gradient,0.0),vec2(0.0,u_gradient));}",
+    portableBindings: [{ name: "u_gradient", kind: "float" }, { name: "u_coord", kind: "float" }, { name: "u_texture", kind: "texture2d", required: true }],
+    webgpu: {
+      vertex: "/* @aura3d-bindings */\n@vertex fn main(@location(0) p:vec3<f32>)->@builtin(position) vec4<f32>{return vec4<f32>(p,1.0);}",
+      fragment: "/* @aura3d-bindings */\n@fragment fn main()->@location(0) vec4<f32>{return textureSampleGrad(u_textureTexture,u_textureSampler,vec2<f32>(aura.u_coord),vec2<f32>(aura.u_gradient,0.0),vec2<f32>(0.0,aura.u_gradient));}"
+    }
+  });
+  const pipeline = new RenderPipeline({
+    shader, vertexFormat: VertexFormat.P3,
+    renderState: { cullMode: "none", depthTest: false, depthWrite: false, blend: false }
+  });
+  async function sample(tex, sampler, lod, coord) {
+    const uniforms = new Map([["u_texture", new TextureBinding({ name: "u_texture", texture: tex, sampler, required: true })],
+      ["u_gradient", 2 ** lod / tex.width], ["u_coord", coord]]);
+    device.beginFrame(4, 4);
+    try {
+      device.setRenderTarget(target);
+      device.draw(pipeline.createDrawCommand({ vertexBuffer, vertexCount: 3, uniforms }));
+    } finally { device.endFrame(); }
+    await device.waitForSubmittedWork?.();
+    return Array.from(device.readPixelsAsync ? await device.readPixelsAsync(1, 1, 1, 1) : device.readPixels(1, 1, 1, 1));
+  }
+  return {
+    device, sample,
+    async dispose() {
+      pipeline.dispose(); shader.dispose(); vertexBuffer.dispose(); target.dispose();
+      device.dispose(); await device.whenDisposed?.(); canvas.remove();
+    }
+  };
+}
+
+window.r187MipFilters = async backend => {
+  const tex = new Texture({
+    width: 16, height: 16, format: "rgba8", colorSpace: "linear", generateMipmaps: false,
+    mipLevels: [[255, 0, 0, 255], [0, 255, 0, 255], [0, 0, 255, 255]].map((rgba, level) => {
+      const size = 16 >> level;
+      return { width: size, height: size, data: new Uint8Array(Array.from({ length: size * size }, () => rgba).flat()) };
+    })
+  });
+  const probe = await samplerProbe(backend);
+  const sample = (minFilter, lod) => probe.sample(tex, new Sampler({ minFilter, magFilter: "linear", maxAnisotropy: 1 }), lod, 0.5);
+  try {
+    return {
+      backend: probe.device.kind,
+      nearest: await sample("nearest", 1.75),
+      linear: await sample("linear", 1.75),
+      nearestMid: await sample("nearest-mipmap-nearest", 1.25),
+      nearestSmall: await sample("linear-mipmap-nearest", 1.75),
+      blended: await sample("linear-mipmap-linear", 1.5),
+      nearestBlended: await sample("nearest-mipmap-linear", 1.5),
+      nearestAgain: await sample("nearest", 1.75),
+      lastError: probe.device.getDiagnostics().lastError
+    };
+  } finally {
+    tex.dispose();
+    await probe.dispose();
+  }
+};
+
+window.r187GLTFFilters = async backend => {
+  const mesh = new Float32Array([-1, -1, 0, 1, -1, 0, 0, 1, 0, 0, 0, 1, 0, 0.5, 1]);
+  const buffer = "data:application/octet-stream;base64," + btoa(String.fromCharCode(...new Uint8Array(mesh.buffer)));
+  const doc = {
+    asset: { version: "2.0" },
+    buffers: [{ byteLength: mesh.byteLength, uri: buffer }],
+    bufferViews: [{ buffer: 0, byteLength: 36 }, { buffer: 0, byteOffset: 36, byteLength: 24 }],
+    accessors: [{ bufferView: 0, componentType: 5126, type: "VEC3", count: 3, min: [-1, -1, 0], max: [1, 1, 0] },
+      { bufferView: 1, componentType: 5126, type: "VEC2", count: 3 }],
+    samplers: [{ minFilter: 9728, magFilter: 9728 }, { minFilter: 9987, magFilter: 9729 }],
+    images: [{ uri: imageFixture() }],
+    textures: [{ source: 0, sampler: 0 }, { source: 0, sampler: 1 }],
+    materials: [{ name: "nearest", normalTexture: { index: 0 } }, { name: "linear", normalTexture: { index: 1 } }],
+    meshes: [{ primitives: [0, 1].map(material => ({ attributes: { POSITION: 0, TEXCOORD_0: 1 }, material })) }],
+    nodes: [{ mesh: 0 }], scenes: [{ nodes: [0] }], scene: 0
+  };
+  const url = "data:model/gltf+json;base64," + btoa(JSON.stringify(doc));
+  const asset = await new GLTFLoader().load({ format: "gltf", url }, new LoadContext());
+  const resources = await createGLTFRenderResources(asset, {
+    failOnMissingTexture: true,
+    imageDecoder: () => ({
+      width: 2, height: 2, data: new Uint8Array([255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255, 255, 255, 0, 255])
+    })
+  });
+  try {
+    const binding = name => resources.materialLibrary.get(
+      resources.renderableBindings.find(entry => entry.sourceMaterialName === name).materialKey
+    ).getParameter("u_normalTexture");
+    const nearest = binding("nearest"), linear = binding("linear");
+    const probe = await samplerProbe(backend);
+    try {
+      const sample = binding => probe.sample(binding.texture, binding.sampler, -1, 0.625);
+      return {
+        backend: probe.device.kind, sameImage: nearest.texture === linear.texture,
+        nearestFilter: [nearest.sampler.minFilter, nearest.sampler.magFilter, nearest.sampler.maxAnisotropy],
+        linearFilter: [linear.sampler.minFilter, linear.sampler.magFilter, linear.sampler.maxAnisotropy],
+        yellow: await sample(nearest), mixed: await sample(linear), yellowAgain: await sample(nearest),
+        lastError: probe.device.getDiagnostics().lastError
+      };
+    } finally { await probe.dispose(); }
+  } finally {
+    if (resources.disposeAsync) await resources.disposeAsync();
+    else resources.dispose();
+  }
+};
 
 function imageFixture() {
   const bytes = new Uint8Array([255, 0, 0, 255, 0, 255, 0, 128, 0, 0, 255, 255, 255, 255, 0, 255]);
@@ -162,7 +279,7 @@ test.beforeAll(async () => {
   const root = process.env.A3D_INSTALLED_PACKAGE_ROOT;
   if (!root) throw new Error("A3D_INSTALLED_PACKAGE_ROOT must identify the validated packed candidate consumer");
   const aliases = installedAuraPackageAliases();
-  for (const name of ["@aura3d/engine", "@aura3d/engine/assets"]) {
+  for (const name of ["@aura3d/engine", "@aura3d/engine/assets", "@aura3d/rendering"]) {
     const entry = aliases.find((alias) => alias.find === name);
     if (!entry || realpathSync(entry.replacement).includes("/packages/")) throw new Error(`Expected packed ${name} entrypoint`);
   }
@@ -195,6 +312,44 @@ test.beforeAll(async () => {
 });
 
 test.afterAll(async () => { await server?.close(); });
+
+for (const backend of ["webgl2", "webgpu"] as const) {
+  test(`R187-464 ${backend} samples the authored mip chain without sampler state bleed`, async ({ page }, testInfo) => {
+    await page.goto(`${origin}r187-stream-e.html`);
+    await page.waitForFunction(() => "r187MipFilters" in window);
+    const result = await page.evaluate(backend => (window as unknown as {
+      r187MipFilters(backend: string): Promise<{ blended: number[]; nearestBlended: number[] }>
+    }).r187MipFilters(backend), backend);
+    await testInfo.attach(`R187-464-${backend}`, { body: JSON.stringify(result), contentType: "application/json" });
+    expect(result).toMatchObject({
+      backend, nearest: [255, 0, 0, 255], linear: [255, 0, 0, 255],
+      nearestMid: [0, 255, 0, 255], nearestSmall: [0, 0, 255, 255],
+      nearestAgain: [255, 0, 0, 255], lastError: null
+    });
+    for (const pixel of [result.blended, result.nearestBlended]) {
+      expect(pixel).toHaveLength(4);
+      [0, 128, 128, 255].forEach((expected, channel) => {
+        expect(Math.abs(pixel[channel]! - expected)).toBeLessThanOrEqual(1);
+      });
+    }
+  });
+  test(`R187-512 ${backend} honors nearest glTF normal filtering on a shared image`, async ({ page }, testInfo) => {
+    await page.goto(`${origin}r187-stream-e.html`);
+    await page.waitForFunction(() => "r187GLTFFilters" in window);
+    const result = await page.evaluate(backend => (window as unknown as {
+      r187GLTFFilters(backend: string): Promise<{ mixed: number[] }>
+    }).r187GLTFFilters(backend), backend);
+    await testInfo.attach(`R187-512-${backend}`, { body: JSON.stringify(result), contentType: "application/json" });
+    expect(result).toMatchObject({
+      backend, sameImage: true, nearestFilter: ["nearest", "nearest", 1],
+      linearFilter: ["linear-mipmap-linear", "linear", 8], yellow: [255, 255, 0, 255],
+      yellowAgain: [255, 255, 0, 255], lastError: null
+    });
+    expect(result.mixed).toHaveLength(4);
+    expect(result.mixed[2]).toBeGreaterThan(0);
+    expect(result.mixed[3]).toBe(255);
+  });
+}
 
 test("R187-488 honors bitmap orientation precedence and closes one late decode", async ({ page }, testInfo) => {
   await page.goto(`${origin}r187-stream-e.html`);
