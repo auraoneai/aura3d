@@ -9,6 +9,7 @@ import { MaterialLoader } from "../../packages/assets/src/MaterialLoader";
 import { TextureLoaderThreeCompat } from "../../packages/assets/src/loaders/TextureLoader";
 import { ImportPipeline } from "../../packages/assets/src/ImportPipeline";
 import { LoadContext } from "../../packages/assets/src/LoadContext";
+import { fetchBytes } from "../../packages/assets/src/LoaderFetch";
 
 function deferred<T>() {
   let resolve!: (value: T) => void;
@@ -18,6 +19,46 @@ function deferred<T>() {
 }
 
 describe("asset dependency graph and ownership", () => {
+  it("deduplicates a shared fetch through one transient retry and removes both graph nodes (549)", async () => {
+    const retry = deferred<void>(), firstFetch = deferred<void>();
+    let owners = 0;
+    const fetch = vi.fn(async (input: RequestInfo | URL) => {
+      if (!String(input).endsWith("/root")) return new Response("child");
+      if (++owners === 1) {
+        firstFetch.resolve();
+        await retry.promise;
+        throw new TypeError("temporary connection loss");
+      }
+      return new Response("root");
+    });
+    vi.stubGlobal("fetch", fetch);
+    try {
+      const manager = new AssetManager({ baseUrl: "https://assets.example.test/", credentials: "omit", retries: 1, retryDelayMs: 0 });
+      const remove = vi.spyOn(manager.dependencies, "remove");
+      manager.register({
+        type: "test", canLoad: () => true,
+        dependencies: request => request.url.endsWith("/root") ? ["child"] : [],
+        load: async request => new TextDecoder().decode(await fetchBytes(request.url, request.signal))
+      });
+      const a = manager.load("root"), b = manager.load("root");
+      await firstFetch.promise;
+      expect(owners).toBe(1);
+      retry.resolve();
+      const [one, two] = await Promise.all([a, b]);
+      expect(one).toBe(two);
+      expect(one.value).toBe("root");
+      expect(owners).toBe(2);
+      const [child] = manager.dependencies.dependenciesOf(one.id);
+      expect(child).toBeDefined();
+      await one.release();
+      expect(manager.dependencies.dependenciesOf(one.id)).toEqual([child]);
+      await two.release();
+      expect(remove).toHaveBeenCalledWith(one.id);
+      expect(remove).toHaveBeenCalledWith(child);
+      expect(manager.cache.snapshot().totalEntries).toBe(0);
+    } finally { vi.unstubAllGlobals(); }
+  });
+
   it("resolves nested dependencies relative to their containing files and balances duplicate and shared acquisitions", async () => {
     const disposed: string[] = [];
     const calls: string[] = [];
@@ -569,7 +610,7 @@ describe("asset dependency graph and ownership", () => {
     } finally { vi.unstubAllGlobals(); }
   });
 
-  it("returns individually releasable compatible textures and disposes remaining acquisitions", async () => {
+  it("returns individually releasable compatible textures and disposes remaining acquisitions (590)", async () => {
     const close = vi.fn();
     const fetchMock = vi.fn(async (_url: string | URL | Request, _init?: RequestInit) => new Response(new Uint8Array([7]), { headers: { "content-type": "image/png" } }));
     vi.stubGlobal("fetch", fetchMock);
@@ -588,6 +629,8 @@ describe("asset dependency graph and ownership", () => {
       await first.release();
       expect(first.released).toBe(true);
       expect(close).not.toHaveBeenCalled();
+      expect(second).toMatchObject({ released: false, width: 1, height: 1 });
+      expect(second.source).toBe(first.source);
       await loader.dispose();
       await loader.dispose();
       expect(second.released).toBe(true);

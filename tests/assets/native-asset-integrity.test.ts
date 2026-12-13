@@ -9,6 +9,7 @@ import { loadProductionGLTFRenderPipeline } from "../../packages/assets/src/asse
 import { awaitTypedGLBActorDisposals, createTypedGLBActor } from "../../packages/engine/src/production-runtime/TypedGLBActor";
 import { clearGlbResourceCache, configureGlbResourceCache, GLB_RESOURCE_CACHE_DEFAULTS } from "../../packages/engine/src/production-runtime/GlbResourceCache";
 import { createGLTFFormatAdapter, FormatRegistry } from "../../packages/assets/src/FormatRegistry";
+import { loadRenderableAsset } from "../../packages/assets/src/loadRenderableAsset";
 import { PLYLoader } from "../../packages/assets/src/loaders/MeshFormatLoaders";
 import { readAssetManifest, writeAssetManifest, writeTypedAssets } from "../../packages/aura3d-cli/src/asset-manifest";
 import type { AuraCliAssetManifest } from "../../packages/aura3d-cli/src/asset-core-types";
@@ -428,6 +429,32 @@ describe("admitted asset integrity", () => {
     expect(lease.asset.meshes[0]?.name).toBe("binary");
     lease.release();
     await expect(acquireParsedGLTFAsset({ url, format: "gltf", request })).rejects.toThrow(/format/i);
+  });
+
+  it("loads equivalent URL glTF plus relative BIN and self-contained GLB leases (554)", async () => {
+    const glbUrl = "https://asset.example/scene/model.glb";
+    const fetch = vi.fn(async (url: string) => {
+      if (url === root) return new Response(doc("json"));
+      if (url === geo) return binary(positions);
+      if (url === glbUrl) return binary(makeGlb());
+      return new Response("not found", { status: 404 });
+    });
+    vi.stubGlobal("fetch", fetch);
+    const json = await loadRenderableAsset(root);
+    const glb = await loadRenderableAsset(glbUrl);
+    try {
+      for (const lease of [json, glb]) {
+        expect(lease.kind).toBe("gltf");
+        expect(lease.gltf!.meshes).toHaveLength(1);
+        expect(lease.gltf!.materials).toHaveLength(1);
+      }
+      expect(json.gltf!.meshes[0]!.positions).toEqual(glb.gltf!.meshes[0]!.positions);
+      expect(fetch.mock.calls.map(([url]) => url)).toEqual([root, geo, glbUrl]);
+    } finally {
+      await json.dispose?.();
+      await glb.dispose?.();
+    }
+    expect(json.gltf!.disposed && glb.gltf!.disposed).toBe(true);
   });
 
   it("loads an admitted optional PLY adapter through the model path and awaits adapter cleanup", async () => {
