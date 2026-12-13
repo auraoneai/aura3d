@@ -157,4 +157,102 @@ test.describe("Stream E handed XR skin replay on software WebGL2", () => {
     expect(evidence.incomplete[1]).toEqual(evidence.tracked[1]);
     expect(evidence.lost.map(({ total }) => total)).toEqual([0, 0]);
   });
+
+  test("R187-757 does not draw a profile that finishes loading after replacement", async ({ page }, testInfo) => {
+    let release!: () => void;
+    let requestStarted!: () => void;
+    const paused = new Promise<void>((resolve) => { release = resolve; });
+    const requested = new Promise<void>((resolve) => { requestStarted = resolve; });
+    const definitions = Object.fromEntries(await Promise.all(([["first", [1, 0, 0]], ["second", [0, 1, 0]]] as const).map(async ([profile, color]) => {
+      const body = markerSkin([...color]);
+      const url = `/__parity_xr_${profile}.glb`;
+      await page.route(`**${url}`, async (route) => {
+        if (profile === "first") { requestStarted(); await paused; }
+        await route.fulfill({ body, contentType: "model/gltf-binary" });
+      });
+      return [profile, { type: "model", format: "glb", url, hash: `sha256-${createHash("sha256").update(body).digest("hex")}` }];
+    })));
+    await page.goto(`${server.origin}/tests/browser/rendering-webgpu-harness.html`, { waitUntil: "domcontentloaded" });
+    await page.exposeFunction("releaseFirstProfile", release);
+    await page.exposeFunction("firstProfileRequested", () => requested);
+    const firstProfileReceived = page.waitForEvent("requestfinished", (request) => request.url().endsWith("/__parity_xr_first.glb"));
+    await page.exposeFunction("firstProfileReceived", async () => { await firstProfileReceived; });
+    const run = page.evaluate(async ({ engineUrl, definitions }) => {
+      const { camera, createAuraApp, defineAuraAssets, material, primitives, scene, xr } = await import(engineUrl);
+      const size = 160;
+      const canvas = document.createElement("canvas");
+      canvas.width = canvas.height = size;
+      document.body.append(canvas);
+      const app = createAuraApp(canvas, {
+        autoStart: false, resize: false, pixelRatio: 1, strict: true,
+        renderer: { qualityProfile: "production", backend: "webgl2", allowFallback: false, shaderFailures: "throw" },
+        output: { toneMapping: "none", dither: false },
+        scene: scene().background("#000000").camera(camera.orthographic({ position: [0, 0, 1], target: [0, 0, 0], orthographicSize: 0.2 }))
+          .add(primitives.box({ position: [0, 0, 2], material: material.basic({ color: "#000000" }) }))
+      });
+      const assets = defineAuraAssets(definitions);
+      const rig = xr.inputRig({ nodes: app.nodes, controllerModels: { profiles: {
+        first: { left: { asset: assets.first } },
+        second: { left: { asset: assets.second } }
+      } } });
+      const publish = (profile: string, x: number) => rig.update({
+        mode: "immersive-vr", referenceSpace: "local-floor", active: true, controllerCount: 1, controllers: [{
+          id: 1, handedness: "left", targetRayMode: "tracked-pointer", profiles: [profile], triggerPressed: false, squeezePressed: false,
+          primaryValue: 0, axes: [], gripMatrix: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, 0, 0, 1],
+          targetRayMatrix: null, hapticActuatorCount: 0
+        }], hitTestCount: 0, hitTests: [], hands: [], planes: [], depth: [], light: null,
+        camera: { tracked: false }, capabilities: {}
+      });
+      const read = async () => {
+        await app.stepAsync(1 / 60);
+        const bitmap = await createImageBitmap(await app.capture({ type: "png-blob" }));
+        const ctx = new OffscreenCanvas(size, size).getContext("2d")!;
+        ctx.drawImage(bitmap, 0, 0);
+        bitmap.close();
+        const { data } = ctx.getImageData(0, 0, size, size);
+        let red = 0, green = 0;
+        for (let i = 0; i < data.length; i += 4) {
+          if (data[i]! > 127 && data[i + 1]! < 32) red++;
+          if (data[i + 1]! > 127 && data[i]! < 32) green++;
+        }
+        return { red, green };
+      };
+      const until = async (channel: "red" | "green") => {
+        const deadline = performance.now() + 15_000;
+        let frame = await read();
+        while (!frame[channel] && performance.now() < deadline) frame = await read();
+        return frame;
+      };
+      try {
+        await app.ready();
+        publish("first", -0.08);
+        await (window as typeof window & { firstProfileRequested(): Promise<void> }).firstProfileRequested();
+        publish("second", 0.08);
+        const replacement = await until("green");
+        await (window as typeof window & { releaseFirstProfile(): Promise<void> }).releaseFirstProfile();
+        await (window as typeof window & { firstProfileReceived(): Promise<void> }).firstProfileReceived();
+        let staleRed = 0;
+        let final = replacement;
+        for (let i = 0; i < 12; i++) {
+          final = await read();
+          staleRed = Math.max(staleRed, final.red);
+        }
+        publish("unrecognized", 0.08);
+        const fallback = await read();
+        return { backend: app.backend, replacement, final, staleRed, fallback };
+      } finally { rig.dispose(); app.dispose(); canvas.remove(); }
+    }, { engineUrl: `${server.origin}/packages/engine/src/public/index.ts`, definitions });
+    try {
+      const evidence = await run;
+      await testInfo.attach("R187-757-controller-replacement.json", { body: JSON.stringify(evidence), contentType: "application/json" });
+      expect(evidence.backend).toBe("webgl2");
+      expect(evidence.replacement.green).toBeGreaterThan(0);
+      expect(evidence.replacement.red).toBe(0);
+      expect(evidence.staleRed).toBe(0);
+      expect(evidence.final).toEqual(evidence.replacement);
+      expect(evidence.fallback).toEqual({ red: 0, green: 0 });
+    } finally {
+      release();
+    }
+  });
 });
