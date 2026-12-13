@@ -80,7 +80,12 @@ export function glassPaneViewProjection(
   centre: readonly [number, number, number],
   size: readonly [number, number],
   far = 1000
-): { readonly viewProjection: Float32Array; readonly facing: 1 | -1 } | undefined {
+): {
+  readonly viewProjection: Float32Array;
+  readonly viewMatrix: Mat4;
+  readonly projectionMatrix: Mat4;
+  readonly facing: 1 | -1;
+} | undefined {
   const offset = eye[2] - centre[2];
   if (!Number.isFinite(offset) || Math.abs(offset) < 1e-4) return undefined;
   const facing: 1 | -1 = offset > 0 ? 1 : -1;
@@ -95,7 +100,12 @@ export function glassPaneViewProjection(
   const bottom = (dy - halfH) * scale, top = (dy + halfH) * scale;
   const projection = frustumMat4(left, right, bottom, top, near, Math.max(far, distance + 1));
   const view = lookAtMat4([eye[0], eye[1], eye[2]], [eye[0], eye[1], eye[2] - facing], [0, 1, 0]);
-  return { viewProjection: Float32Array.from(multiplyMat4(projection, view)), facing };
+  return {
+    viewProjection: Float32Array.from(multiplyMat4(projection, view)),
+    viewMatrix: view,
+    projectionMatrix: projection,
+    facing
+  };
 }
 
 interface CubeCameraState {
@@ -415,7 +425,11 @@ export function createProductionParitySurfaces(
                   environmentFog: source.environmentFog,
                   frustumCulling: source.frustumCulling
                 },
-                { viewProjectionMatrix: frame.viewProjectionMatrix }
+                {
+                  viewProjectionMatrix: frame.viewProjectionMatrix,
+                  viewMatrix: frame.viewMatrix,
+                  projectionMatrix: frame.oblique.projectionMatrix
+                }
               );
             },
             eye,
@@ -485,7 +499,11 @@ export function createProductionParitySurfaces(
                 environmentFog: source.environmentFog,
                 frustumCulling: source.frustumCulling
               },
-              { viewProjectionMatrix: pane.viewProjection }
+              {
+                viewProjectionMatrix: pane.viewProjection,
+                viewMatrix: pane.viewMatrix,
+                projectionMatrix: pane.projectionMatrix
+              }
             );
           }, { thickness: node.thickness, roughness: node.roughness });
           const tint = node.tint !== undefined ? colorToLinearRgba(node.tint) : undefined;
