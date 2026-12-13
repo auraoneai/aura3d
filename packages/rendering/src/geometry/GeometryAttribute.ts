@@ -455,7 +455,10 @@ export class GeometryAttribute {
   /** Byte offset of this attribute inside one element of the buffer. */
   get offset(): number { return this.resolve().offset; }
   /** True when the buffer also stores other attributes. */
-  get interleaved(): boolean { return this.cachedStride > this.resolve().byteLength; }
+  get interleaved(): boolean {
+    const attribute = this.resolve();
+    return this.cachedStride > attribute.byteLength;
+  }
   /** Changes whenever the buffer's bytes change. */
   get version(): number { this.resolve(); return this.cachedBuffer!.revision; }
   /** Allocation hint of the buffer that stores this attribute. */

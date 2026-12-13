@@ -61,6 +61,18 @@ describe("Geometry named attributes", () => {
     expect(descriptor.offset % 4).toBe(0);
   });
 
+  it("reads the new stride the first time a retained attribute sees a layout change", () => {
+    const geometry = quad();
+    geometry.deleteAttribute("normal");
+    geometry.deleteAttribute("uv");
+    const position = geometry.getAttribute("position")!;
+    expect(position.interleaved).toBe(false);
+    geometry.setAttribute("color", { data: new Float32Array(16), itemSize: 4 });
+    expect(position.interleaved).toBe(true);
+    geometry.deleteAttribute("color");
+    expect(position.interleaved).toBe(false);
+  });
+
   it("rejects data that does not fit the vertex count and leaves the geometry unchanged", () => {
     const geometry = quad();
     expect(() => geometry.setAttribute("color", { data: new Float32Array(12), itemSize: 4 })).toThrow(/4 vertices/);
