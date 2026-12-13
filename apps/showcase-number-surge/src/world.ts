@@ -25,6 +25,7 @@ import {
 } from "@aura3d/engine";
 import { createFlipbookAtlas } from "@aura3d/engine/game";
 import { assets } from "./aura-assets.route";
+import { MESHY_ASSETS } from "./meshy-assets";
 import { labCameraOptions, readLabFlags } from "../../../examples/shared/lab-flags";
 import {
   Batch,
@@ -492,8 +493,21 @@ export function buildWorld(options: WorldOptions): World {
     add(`op-label-${i}`, opLabelMesh(), labelSpec(opTextures[i]!));
   }
 
-  // Multi-material clearcoat hero core + brushed-alloy gyro bands + curved spherical-cap numeral inlay + hex-Fresnel barrier.
-  builder.add(buildHeroSurgeBallNode(DIMS.BALL_RADIUS));
+  // Meshy-6 3D sculpted cyber-hover droid hero + curved numeral inlay + hex-Fresnel barrier.
+  builder.add(
+    group(
+      "ball",
+      [
+        model(MESHY_ASSETS.nsHeroDroid, {
+          name: "ball-meshy",
+          targetMaxDimension: DIMS.BALL_RADIUS * 2.3,
+          role: "primaryCharacter",
+          castShadow: true,
+          receiveShadow: true
+        }).position(0, -DIMS.BALL_RADIUS * 1.05, 0)
+      ]
+    ).runtime({ id: "ball" })
+  );
   const numberCanvas = makeCanvas(256, 256);
   paintNumber(numberCanvas.g, CONFIG.START_NUMBER);
   const numberTexture = texture.canvas({ canvas: numberCanvas.canvas, colorSpace: "linear" });
@@ -517,9 +531,24 @@ export function buildWorld(options: WorldOptions): World {
         .runtime({ id: "hazard-saws" })
     )
     ;
-  // Idol wow pass: rigged Idol heavy riot guards (`boss-guards-<i>`) playing their Idol idle clip, facing +Z toward the
-  // oncoming squad like the procedural guards.
-  for (let i = 0; i < CONFIG.WALLS * 3; i++) builder.add(idolRiggedSlot(`boss-guards-${i}`, assets.nsGuardRig, IDOL_RIG.guard, IDOL_FACE_PLUS_Z));
+  // Idol wow pass + Meshy-6 Boss Golem: central captain is Meshy Boss Golem, flankers are rigged Idol guards.
+  for (let i = 0; i < CONFIG.WALLS * 3; i++) {
+    if (i % 3 === 1) {
+      builder.add(
+        group(`boss-guards-${i}`, [
+          model(MESHY_ASSETS.nsBossGolem, {
+            name: `boss-guards-${i}-body`,
+            targetHeight: 4.2,
+            role: "enemy",
+            castShadow: false,
+            receiveShadow: true
+          }).runtime({ id: `boss-guards-${i}-body` })
+        ], { position: [0, -100, 0] }).runtime({ id: `boss-guards-${i}` })
+      );
+    } else {
+      builder.add(idolRiggedSlot(`boss-guards-${i}`, assets.nsGuardRig, IDOL_RIG.guard, IDOL_FACE_PLUS_Z));
+    }
+  }
   const wallCanvases = Array.from({ length: CONFIG.WALLS }, () => makeCanvas(384, 208));
   const wallTextures = wallCanvases.map(({ canvas }) => texture.canvas({ canvas, colorSpace: "linear" }));
   for (let i = 0; i < CONFIG.WALLS; i++) {

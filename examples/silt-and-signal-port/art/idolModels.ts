@@ -9,6 +9,7 @@
  */
 import { group, instances, model, type AuraNodeBuilder, type AuraSceneNode, type AuraTransformSpec } from "@aura3d/engine";
 import { DUNE_IDOL as assets } from "../../../apps/showcase-silt-and-signal-port/src/idol-assets";
+import { MESHY_ASSETS } from "../../../apps/showcase-silt-and-signal-port/src/meshy-assets";
 import { SURFER_PELVIS_REST } from "./proceduralModels";
 
 type V3 = readonly [number, number, number];
@@ -87,11 +88,14 @@ function landmark(asset: Parameters<typeof model>[0], name: string, position: V3
   return group(name, [glb(asset, `${name}-idol`).position(0, baseY, 0)], { position: [...position], rotation: [0, yaw, 0], scale: [uniform, uniform, uniform] }) as Node;
 }
 
-export const createIdolViaduct = (name: string, position: V3, yaw: number): Node => landmark(assets.duneViaduct, name, position, yaw, -4);
-export const createIdolGatehouse = (name: string, position: V3, yaw: number): Node => landmark(assets.duneGatehouse, name, position, yaw, -2.4);
-export const createIdolCanyonGate = (name: string, position: V3, yaw: number): Node => landmark(assets.duneCanyonGate, name, position, yaw, -3.5);
-export const createIdolRelayTower = (name: string, position: V3, yaw: number): Node => landmark(assets.duneRelayTower, name, position, yaw, -2.5);
-export const createIdolStall = (name: string, position: V3, yaw: number): Node => landmark(assets.duneStall, name, position, yaw, -0.6);
+const meshyLandmark = (asset: Parameters<typeof model>[0], name: string, position: V3, yaw: number, baseY: number, targetHeight: number): Node =>
+  group(name, [model(asset, { name: `${name}-meshy`, targetHeight, role: "setDressing", castShadow: false, receiveShadow: true }).position(0, baseY, 0)], { position: [...position], rotation: [0, yaw, 0] }) as Node;
+
+export const createIdolViaduct = (name: string, position: V3, yaw: number): Node => meshyLandmark(MESHY_ASSETS.duneStoneArch, name, position, yaw, -4, 24);
+export const createIdolGatehouse = (name: string, position: V3, yaw: number): Node => meshyLandmark(MESHY_ASSETS.duneAdobeHouseB, name, position, yaw, -2.4, 16);
+export const createIdolCanyonGate = (name: string, position: V3, yaw: number): Node => meshyLandmark(MESHY_ASSETS.duneStoneArch, name, position, yaw, -3.5, 28);
+export const createIdolRelayTower = (name: string, position: V3, yaw: number): Node => meshyLandmark(MESHY_ASSETS.duneWindmill, name, position, yaw, -2.5, 22);
+export const createIdolStall = (name: string, position: V3, yaw: number): Node => meshyLandmark(MESHY_ASSETS.duneAdobeHouseA, name, position, yaw, -0.6, 8.5);
 /** Wind banner mast (procedural base sits 1.2 m below the origin; the Idol mast is 21.95 m tall like the procedural one). */
 export const createIdolBannerMast = (name: string, position: V3, yaw: number): Node =>
   // the Idol mast's pole and plinth sit 3.0 m to the GLB's -X of its bounds centre; shift it onto the origin like the
@@ -100,7 +104,7 @@ export const createIdolBannerMast = (name: string, position: V3, yaw: number): N
 export const createIdolBuggy = (name: string, position: V3, yaw: number): Node => landmark(assets.duneBuggy, name, position, yaw, 0);
 /** The procedural obelisk spans y -1.98 .. +25.9 for `height` 24; the Idol one is generated at that 27.9 m span. */
 export const createIdolObelisk = (name: string, position: V3, yaw: number, height: number): Node =>
-  landmark(assets.duneObelisk, name, position, yaw, -1.98 * (height / 24), height / 24);
+  meshyLandmark(MESHY_ASSETS.duneRuinPillar, name, position, yaw, -1.98 * (height / 24), height * 1.05);
 /** Mesa spire: the batched unit mesa (2.05 m tall, base -0.09) at `scale`, like `createStratifiedMesaSpire`. */
 export const createIdolMesaSpire = (name: string, position: V3, yaw: number, scale: number): Node =>
   group(name, [glb(assets.duneMesa, `${name}-idol`).position(0, -0.09, 0)], { position: [...position], rotation: [0, yaw, 0], scale: [scale, scale, scale] }) as Node;

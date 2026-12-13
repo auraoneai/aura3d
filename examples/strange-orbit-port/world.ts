@@ -5,7 +5,8 @@
  * sunlit crescent Earthrise + banded ochre gas giant, multi-lobe clearcoat/chrome/studioGlass
  * rovers with articulated cornering poses, low-G regolith dust plumes, and chase camera.
  */
-import { camera, effects, environments, geometry, lights, material, primitives, scene, sky, type AuraApp } from "@aura3d/engine";
+import { camera, effects, environments, geometry, instances, lights, material, primitives, scene, sky, type AuraApp } from "@aura3d/engine";
+import { MESHY_ASSETS } from "../../apps/showcase-strange-orbit-port/src/meshy-assets";
 import {
   COURSE_LENGTH,
   GATES,
@@ -690,7 +691,22 @@ export function buildWorld(options: WorldOptions): World {
   });
   if (!off.has("rocks")) {
     const sideRockNodes = createCourseSideRocksInstancedNodes(dressBoulders, dressSpires);
-    if (dressBoulders.length > 0) builder.add(sideRockNodes.bouldersNode);
+    if (dressBoulders.length > 0) {
+      builder.add(
+        instances.model(MESHY_ASSETS.cgMoonBoulder, {
+          name: "course-side-boulders-meshy",
+          scaleMode: "world",
+          role: "setDressing",
+          castShadow: false,
+          receiveShadow: true,
+          transforms: dressBoulders.map((b) => ({
+            position: b.position,
+            rotation: b.rotation,
+            scale: [b.size * 0.72, b.size * 0.72, b.size * 0.72] as [number, number, number]
+          }))
+        })
+      );
+    }
     if (dressSpires.length > 0) builder.add(sideRockNodes.spiresNode);
   }
   if (look === "gouache" && !off.has("colony")) {

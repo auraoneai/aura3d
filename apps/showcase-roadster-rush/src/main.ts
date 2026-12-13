@@ -111,6 +111,7 @@ import {
   spanLayout
 } from "./render/dressing";
 import { TOWER_CAPACITY_PER_VARIANT, TOWER_CROWN_CAPACITY, TOWER_VARIANTS, bayRidgeTransforms, towerCrownLayout, towerGlassSpec, towerLayout, type TowerVariant } from "./render/towers";
+import { MESHY_ASSETS } from "./meshy-assets";
 import { SKY_DOME_SIZE, skyLook, skySpec } from "./art/sky";
 import { createCameraShake, createGradingLut, createHitStop, createImpactRig, installGameBeacon, readAutoplayFlag, warmPrograms } from "@aura3d/engine/game";
 import {
@@ -574,10 +575,17 @@ function buildRoadsterRushScene(): ReturnType<typeof scene> {
     instances
       .box({ name: "billboard-faces", size: [...BILLBOARD_FACE_SIZE], material: billboardFaceMaterial(), castShadow: false, receiveShadow: false, transforms: parked(BILLBOARD_SLOTS) })
       .runtime(game.runtimeNode(poolId("billboard-faces"))),
-    // AO-A1: glass tower skyline rising from the haze, one instanced curtain-wall node per variant (3 draws). No shadows.
+    // AO-A1: Meshy-6 sculpted sunset megacity skyscrapers rising from the haze (3 instanced pools). No shadows.
     ...TOWER_VARIANTS.map((variant) =>
       instances
-        .box({ name: `skyline-tower-${variant}`, size: [1, 1, 1], material: material.custom(towerGlassSpec(variant)), castShadow: false, receiveShadow: false, transforms: parked(TOWER_CAPACITY_PER_VARIANT) })
+        .model(variant === "stepped" ? MESHY_ASSETS.aoSkyscraperB : MESHY_ASSETS.aoSkyscraperA, {
+          name: `skyline-tower-${variant}`,
+          scaleMode: "world",
+          role: "setDressing",
+          castShadow: false,
+          receiveShadow: false,
+          transforms: parked(TOWER_CAPACITY_PER_VARIANT)
+        })
         .runtime(game.runtimeNode(poolId(`tower-${variant}`)))
     ),
     instances

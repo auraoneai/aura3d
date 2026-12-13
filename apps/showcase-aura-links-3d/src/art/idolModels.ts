@@ -7,6 +7,7 @@
  */
 import { game, group, instances, model } from "@aura3d/engine";
 import { assets } from "../aura-assets";
+import { MESHY_ASSETS } from "../meshy-assets";
 import { IDOL_CLUMP_BY_THEME, IDOL_CLUMP_STRIDE, IDOL_GROUND_SINK, IDOL_SPECTATORS, IDOL_TREE_HEIGHT, groundUnder, idolBroadleafKey, idolTreePlacement, treeIsBroadleaf } from "../game/idolArt";
 import { buildCourseTreeBatches } from "./proceduralModels";
 import type { CourseSpec, HoleTerrain, Vec3 } from "../game/types";
@@ -48,8 +49,33 @@ export function buildIdolTreeBatches(
     // game/treeSpots.ts builds the ball's tree colliders from the same transform)
     (batches.get(key) ?? batches.set(key, []).get(key)!).push(idolTreePlacement(terrain.height, tr, theme, key));
   });
+  const coniferPineTransforms: { position: Vec3; rotation: Vec3; scale: Vec3 }[] = [];
+  const coniferCypressTransforms: { position: Vec3; rotation: Vec3; scale: Vec3 }[] = [];
+  conifers.forEach((tr, i) => {
+    const y = groundUnder(terrain.height, tr.x, tr.z, 1.4) - IDOL_GROUND_SINK;
+    const s = Math.max(2.5, tr.h / 1.85);
+    const entry = { position: [tr.x, y, tr.z] as Vec3, rotation: [0, tr.yaw, 0] as Vec3, scale: [s * 0.85, s, s * 0.85] as Vec3 };
+    if (i % 3 === 0) coniferCypressTransforms.push(entry);
+    else coniferPineTransforms.push(entry);
+  });
+  const buildMeshyBatch = (name: string, ref: typeof MESHY_ASSETS.linksPineTree, list: readonly { position: Vec3; rotation: Vec3; scale: Vec3 }[]) => {
+    const build = (sub: readonly { position: Vec3; rotation: Vec3; scale: Vec3 }[]) =>
+      instances.model(ref, {
+        name,
+        scaleMode: "world",
+        transforms: sub,
+        castShadow: false,
+        receiveShadow: true,
+        ...(turfOn && !reducedMotion ? { wind: { strength: 0.06, assetHeight: 1.9 } } : {})
+      });
+    const node = build(list);
+    (node as any).rebuildTreeBatch = (keep: readonly number[]) => build(keep.map((i) => list[i]!));
+    (node as any).treeBatchTransforms = list;
+    return node;
+  };
   return [
-    ...(conifers.length ? buildCourseTreeBatches(terrain, conifers, theme, turfOn, reducedMotion, true) : []),
+    ...(coniferPineTransforms.length ? [buildMeshyBatch("meshy-conifer-pines", MESHY_ASSETS.linksPineTree, coniferPineTransforms)] : []),
+    ...(coniferCypressTransforms.length ? [buildMeshyBatch("meshy-conifer-cypress", MESHY_ASSETS.linksCypressTree, coniferCypressTransforms)] : []),
     ...[...batches.entries()].map(([key, transforms]) => {
       const build = (list: readonly { position: Vec3; rotation: Vec3; scale: Vec3 }[]) =>
         instances.model(asset(key), {

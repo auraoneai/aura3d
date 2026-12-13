@@ -10,6 +10,7 @@ import {
   group,
   instances,
   material,
+  model,
   type AuraColor,
   type AuraCustomGeometrySpec,
   type AuraMaterialSpec,
@@ -65,6 +66,7 @@ import { SEA_LEVEL, terrainHeight } from "../terrain";
 import type { Scenery } from "../scenery";
 import { JETTY_LANTERN, PATH_LANTERNS, SHRINE_SPOT, VILLAGER_SPOTS } from "../decor-layout";
 import { IDOL_FIT, IDOL_MODELS, createIdolBellkeeperNode, idolBellNode, idolBoatNode, idolCottageNode, idolLanternPosts, idolStaticNode, idolVillagerNode, idolWindmillNode } from "./idolModels";
+import { MESHY_ASSETS } from "../../../apps/showcase-where-the-wind-wanders-port/src/meshy-assets";
 
 type SceneBuilder = ReturnType<typeof scene>;
 type AuraGroupNode = ReturnType<typeof group>["value"];
@@ -1253,10 +1255,17 @@ export function addProceduralFloraBatches(
   const cypresses = sc.placements.pines.filter((p) => (p.variant ?? 0) !== 0);
 
   if (scotsPines.length > 0) {
-    const xfs = scotsPines.map((p) => toXf(p.x, p.y, p.z, p.yaw, (p.h ?? 6) / 6));
-    const cols: AuraColor[] = scotsPines.map((_, i) => (i % 3 === 0 ? "#4e9644" : i % 3 === 1 ? "#3e7d3d" : "#5ab84a"));
-    builder.add(instances.custom(specs.pineTrunk, { name: "pines-trunks", material: floraMats.bark, transforms: xfs, castShadow: false, receiveShadow }));
-    builder.add(instances.custom(specs.pineBoughs, { name: "pines", material: floraMats.pine, transforms: xfs, colors: cols, castShadow, receiveShadow }));
+    const xfs = scotsPines.map((p) => toXf(p.x, p.y - 0.15, p.z, p.yaw, (p.h ?? 6) / 1.9));
+    builder.add(
+      instances.model(MESHY_ASSETS.bkPineTree, {
+        name: "pines",
+        scaleMode: "world",
+        role: "setDressing",
+        transforms: xfs,
+        castShadow,
+        receiveShadow
+      })
+    );
   }
   if (cypresses.length > 0) {
     const xfs = cypresses.map((p) => toXf(p.x, p.y, p.z, p.yaw, (p.h ?? 6) / 6));
@@ -3568,7 +3577,17 @@ export function mountProceduralAnimatedActors(
     }
   }
   if (flags.kite) {
-    builder.add(createSwallowtailKiteNode({ name: "kite", id: "kite", castShadow: false }));
+    builder.add(
+      group("kite", [
+        model(MESHY_ASSETS.bkKite, {
+          name: "kite-meshy",
+          targetHeight: 1.45,
+          role: "prop",
+          castShadow: false,
+          receiveShadow: false
+        }).position(0, -0.72, 0)
+      ]).runtime({ id: "kite" })
+    );
   } else if (flags.wisp) {
     builder.add(createFiligreeWispNode({ name: "wisp", id: "wisp" }));
   }

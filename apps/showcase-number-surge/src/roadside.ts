@@ -16,6 +16,7 @@ import {
 } from "@aura3d/engine";
 import { scrollFrameZ } from "../../../examples/shared/runner-kit/index";
 import { assets } from "./aura-assets.route";
+import { MESHY_ASSETS } from "./meshy-assets";
 import {
   SURGE_MATERIALS,
   buildCyberPalmCrownSpec,
@@ -286,6 +287,43 @@ export function addRoadside(builder: Scene): { bind(node: (id: string) => NodeHa
       .runtime({ id: "roadside-curb-glow" })
   );
 
+  // Meshy-6 sculpted synthwave skyscrapers & overhead highway neon arches scrolling with the track
+  const towerAssets = [MESHY_ASSETS.nsTowerCyan, MESHY_ASSETS.nsTowerMagenta, MESHY_ASSETS.nsTowerStepped] as const;
+  const towerPools = towerAssets.map((asset, poolIdx) => {
+    const items: { x: number; z0: number; scale: number; yaw: number }[] = [];
+    for (let i = 0; i < 6; i++) {
+      const side = (i + poolIdx) % 2 === 0 ? -1 : 1;
+      const x = side * (28 + ((i * 7 + poolIdx * 5) % 4) * 5.5);
+      const z0 = (i * 30 + poolIdx * 10) % ROADSIDE_SPAN;
+      const scale = 14 + ((i * 3 + poolIdx) % 4) * 4.5;
+      items.push({ x, z0, scale, yaw: side < 0 ? 0.25 : -0.25 });
+    }
+    const scratch: MutableTransform[] = items.map((it) => ({
+      position: [it.x, SCENERY.floorY, NEAR - it.z0],
+      rotation: [0, it.yaw, 0],
+      scale: it.scale
+    }));
+    const id = `meshy-ns-towers-${poolIdx}`;
+    builder.add(
+      instances
+        .model(asset, { name: id, scaleMode: "world", role: "setDressing", castShadow: false, receiveShadow: true, transforms: scratch })
+        .runtime({ id })
+    );
+    return { id, items, scratch };
+  });
+
+  const archItems = [0, 45, 90, 135].map((z0) => ({ z0 }));
+  const archScratch: MutableTransform[] = archItems.map((it) => ({
+    position: [0, 0, NEAR - it.z0],
+    rotation: [0, 0, 0],
+    scale: [7.4, 6.2, 5.5] as [number, number, number]
+  }));
+  builder.add(
+    instances
+      .model(MESHY_ASSETS.nsRoadArch, { name: "meshy-ns-arches", scaleMode: "world", role: "setDressing", castShadow: false, receiveShadow: true, transforms: archScratch })
+      .runtime({ id: "meshy-ns-arches" })
+  );
+
   return {
     bind(node) {
       const boundGroups = groups.map((g) => ({
@@ -293,6 +331,8 @@ export function addRoadside(builder: Scene): { bind(node: (id: string) => NodeHa
         primaryNode: node(g.id),
         accentNode: g.accentId === undefined ? undefined : node(g.accentId)
       }));
+      const boundTowers = towerPools.map((p) => ({ ...p, node: node(p.id) }));
+      const boundArches = node("meshy-ns-arches");
       const curbsNode = node("roadside-curbs");
       const curbGlowNode = node("roadside-curb-glow");
       let lastCurbK0 = initK0;
@@ -311,6 +351,23 @@ export function addRoadside(builder: Scene): { bind(node: (id: string) => NodeHa
               g.primaryNode.setInstances(g.scratch);
             }
           }
+          for (const tp of boundTowers) {
+            for (let i = 0; i < tp.items.length; i++) {
+              const it = tp.items[i]!;
+              const { z, scale } = cycleZ(it.z0, travelled);
+              tp.scratch[i]!.position[0] = it.x;
+              tp.scratch[i]!.position[1] = SCENERY.floorY;
+              tp.scratch[i]!.position[2] = z;
+              tp.scratch[i]!.scale = Math.max(0.001, scale * it.scale);
+            }
+            tp.node.setInstances(tp.scratch);
+          }
+          for (let i = 0; i < archItems.length; i++) {
+            const { z, scale } = cycleZ(archItems[i]!.z0, travelled);
+            archScratch[i]!.position[2] = z;
+            archScratch[i]!.scale = [Math.max(0.001, scale * 7.4), Math.max(0.001, scale * 6.2), Math.max(0.001, scale * 5.5)];
+          }
+          boundArches.setInstances(archScratch);
 
           const scroll = -travelled;
           const k0 = Math.floor((scroll - CURB_AHEAD) / CURB_SPACING);

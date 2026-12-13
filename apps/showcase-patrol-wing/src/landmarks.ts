@@ -154,13 +154,16 @@ function houseParts(name: string, x: number, z: number, floor: number, yaw: numb
   return nodes;
 }
 
-/** Harbour village on the bay's north shore: houses stepped up the slope, a quay, a jetty, moored boats and lamps. */
+/** Harbour village static infrastructure (plinths, quay, jetty, lamps); houses & boats are mounted as Meshy 3D GLBs in world.ts. */
 export function harbourVillageParts(): AuraNodeInput[] {
   const nodes: AuraNodeInput[] = [];
-  const walls = [WALL_WHITE, WALL_OCHRE, WALL_BLUE, WALL_WHITE];
-  const roofs = [ROOF_TERRACOTTA, ROOF_TERRACOTTA, ROOF_SLATE];
   for (const house of VILLAGE_HOUSES) {
-    nodes.push(...houseParts(`village-house-${house.style}`, house.x, house.z, house.floor, house.yaw, house.w, house.d, house.h, walls[house.style % walls.length]!, roofs[house.style % roofs.length]!, house.low));
+    nodes.push(
+      primitives.box({ name: `village-house-plinth-${house.x}-${house.z}`, material: QUAY, castShadow: true })
+        .position(house.x, (house.floor + house.low) / 2 - 0.4, house.z)
+        .rotate(0, house.yaw, 0)
+        .scale([house.w + 0.4, house.floor - house.low + 0.9, house.d + 0.4])
+    );
   }
   // Quay along the shore and a timber jetty out into the bay.
   const quayZ = -30;
@@ -174,18 +177,6 @@ export function harbourVillageParts(): AuraNodeInput[] {
     nodes.push(primitives.box({ name: `jetty-deck-${i}`, material: TIMBER, castShadow: true }).position(VILLAGE.x + 4, 1.15, jz).scale([3, 0.22, 3.3]));
     for (const side of [-1, 1]) nodes.push(primitives.cylinder({ name: `jetty-pile-${i}-${side}`, material: TIMBER, castShadow: true, params: { radialSegments: 8 } }).position(VILLAGE.x + 4 + side * 1.4, -0.9, jz).scale([0.3, 4.2, 0.3]));
   }
-  // Moored boats: hull, deck house, mast.
-  const boats: readonly [number, number, number, typeof HULL_WHITE][] = [
-    [VILLAGE.x + 9, quayZ + 12, 0.1, HULL_WHITE], [VILLAGE.x - 1, quayZ + 20, -0.08, HULL_RED], [VILLAGE.x + 9.5, quayZ + 26, 0.05, HULL_BLUE],
-    [VILLAGE.x - 34, quayZ + 9, 1.5, HULL_RED], [VILLAGE.x + 38, quayZ + 10, 1.7, HULL_WHITE], [VILLAGE.x - 60, 2, 0.9, HULL_BLUE]
-  ];
-  boats.forEach(([bx, bz, yaw, hull], i) => {
-    nodes.push(
-      primitives.capsule({ name: `boat-${i}-hull`, material: hull, castShadow: true }).position(bx, 0.25, bz).rotate(Math.PI / 2, yaw, 0).scale([1.9, 6.4, 1.1]),
-      primitives.box({ name: `boat-${i}-cabin`, material: WALL_WHITE, castShadow: true }).position(bx - Math.sin(yaw) * 0.6, 1.05, bz - Math.cos(yaw) * 0.6).rotate(0, yaw, 0).scale([1.3, 0.9, 1.8]),
-      primitives.cylinder({ name: `boat-${i}-mast`, material: TIMBER, castShadow: false, params: { radialSegments: 6 } }).position(bx + Math.sin(yaw) * 0.8, 3.2, bz + Math.cos(yaw) * 0.8).scale([0.1, 5, 0.1])
-    );
-  });
   // Harbour lamps along the quay.
   for (let i = 0; i < 6; i += 1) {
     const lx = VILLAGE.x - 55 + i * 22;

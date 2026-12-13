@@ -10,8 +10,9 @@
 // gem caches, PCB texture or lens clutter). The sim and its rules are untouched; this file only draws.
 
 import {
-  game, lights, effects, scene, camera, environments, defineAuraAssets, primitives, material, type AuraApp
+  game, lights, effects, scene, camera, environments, defineAuraAssets, model, primitives, material, type AuraApp
 } from "@aura3d/engine";
+import { MESHY_ASSETS } from "../meshy-assets";
 import { createFlipbookAtlas, createGradingLut, createSnapshotInterpolator, type SnapshotInterpolator } from "@aura3d/engine/game";
 import { BONUS_RELIC_KINDS, buildBonusArcadeRelicNode } from "../art/proceduralModels.js";
 import { ARCADE_CAPS, COURIER_FRAME, buildArcadePoolNodes, neonSegments, type ArcadePoolKey } from "../art/arcadeActors.js";
@@ -202,9 +203,46 @@ export function buildScene(): unknown {
   const portalMat = material.custom(dualEnergyFieldSpec({ coreColor: [0.2, 0.42, 1.0], edgeColor: [0.7, 0.85, 1.0], pulseSpeed: 3.2, scanScale: 12.0, opacity: 0.5 }));
   const beamMat = material.custom(dualEnergyFieldSpec({ coreColor: [1.0, 0.68, 0.22], edgeColor: [1.0, 0.94, 0.64], pulseSpeed: 4.0, scanScale: 10.0, opacity: 0.5 }));
 
+  const MESHY_SENTRY_ASSET: Record<GhostId, typeof MESHY_ASSETS.gcSentryHunter> = {
+    blitz: MESHY_ASSETS.gcSentryHunter,
+    sly: MESHY_ASSETS.gcSentryAmbusher,
+    flick: MESHY_ASSETS.gcSentryDrifter,
+    dim: MESHY_ASSETS.gcSentrySkittish
+  };
+  const perimeterProps = [
+    { name: "meshy-rack-fl", asset: MESHY_ASSETS.gcServerRack, pos: [-12.6, 0, -7.5] as [number, number, number], rotY: 0.35, dim: 3.4 },
+    { name: "meshy-chip-ml", asset: MESHY_ASSETS.gcMicrochipTower, pos: [-12.8, 0, 0] as [number, number, number], rotY: 0.15, dim: 3.2 },
+    { name: "meshy-rack-bl", asset: MESHY_ASSETS.gcServerRack, pos: [-12.6, 0, 7.5] as [number, number, number], rotY: -0.35, dim: 3.4 },
+    { name: "meshy-rack-fr", asset: MESHY_ASSETS.gcServerRack, pos: [12.6, 0, -7.5] as [number, number, number], rotY: -0.35, dim: 3.4 },
+    { name: "meshy-chip-mr", asset: MESHY_ASSETS.gcMicrochipTower, pos: [12.8, 0, 0] as [number, number, number], rotY: -0.15, dim: 3.2 },
+    { name: "meshy-rack-br", asset: MESHY_ASSETS.gcServerRack, pos: [12.6, 0, 7.5] as [number, number, number], rotY: 0.35, dim: 3.4 }
+  ];
+
   s.addMany([
     // no floor mesh: the maze sits on the near-black cabinet clear colour (a lit floor read as a grey slab on the GPU)
     ...buildArcadePoolNodes(pad),
+    // Meshy-6 3D hero courier drone + 4 distinct sentry drones + surge cores + bonus gem cache + mainframe perimeter
+    model(MESHY_ASSETS.gcHeroDrone, { name: "meshy-courier", targetMaxDimension: 1.28, role: "primaryCharacter", castShadow: true, receiveShadow: true })
+      .position(0, -999, 0)
+      .runtime(game.runtimeNode("meshy-courier")),
+    ...(["blitz", "sly", "flick", "dim"] as const).map((gid) =>
+      model(MESHY_SENTRY_ASSET[gid], { name: `meshy-sentry-${gid}`, targetMaxDimension: 1.24, role: "enemy", castShadow: true, receiveShadow: true })
+        .position(0, -999, 0)
+        .runtime(game.runtimeNode(`meshy-sentry-${gid}`))
+    ),
+    ...Array.from({ length: 4 }, (_, i) =>
+      model(MESHY_ASSETS.gcSurgeCore, { name: `meshy-cell-${i}`, targetMaxDimension: 0.78, role: "prop", castShadow: false, receiveShadow: true })
+        .position(0, -999, 0)
+        .runtime(game.runtimeNode(`meshy-cell-${i}`))
+    ),
+    model(MESHY_ASSETS.gcGemCache, { name: "meshy-bonus", targetMaxDimension: 1.05, role: "prop", castShadow: true, receiveShadow: true })
+      .position(0, -999, 0)
+      .runtime(game.runtimeNode("meshy-bonus")),
+    ...perimeterProps.map((p) =>
+      model(p.asset, { name: p.name, targetMaxDimension: p.dim, role: "setDressing", castShadow: false, receiveShadow: true })
+        .position(p.pos[0], p.pos[1], p.pos[2])
+        .rotate(0, p.rotY, 0)
+    ),
     // bonus relics (the board's fruit), one node per kind, parked until active
     ...BONUS_RELIC_KINDS.map((kind) => buildBonusArcadeRelicNode(kind)),
     // sentry-house door: a pink energy bar across the door tile
@@ -490,10 +528,19 @@ function syncActors(dt: number, blend: ActorBlendState | undefined, pp: { x: num
   const spinYaw = dead && !calmMotion ? yaw + (1 - deathK) * 9 : yaw;
   const y = -COURIER_FRAME.bottom * s + 0.03;
   const visor = collectPulse > 0.75 ? "#ffffff" : st.profile.orbColor || "#18f0ff";
-  const drawCourier = (x: number, z: number): void => {
+  const drawCourier = (x: number, z: number, primary: boolean): void => {
     glowDisc(x, z, ACTOR.courierGlow * (dead ? deathK : 1), dashing ? "#5ff3ff" : ARCADE.courierGlow, dashing ? 1.1 : 0.85);
-    inst("courier", x, y, z, s * dashSquash, s * dashSquash, s * dashStretch, ARCADE.courier, spinYaw);
-    inst("courierVisor", x, y, z, s * dashSquash, s * dashSquash, s * dashStretch, visor, spinYaw);
+    const courierNode = primary ? app?.nodes?.get("meshy-courier") : null;
+    if (courierNode) {
+      const ms = gulp * (dead ? Math.max(0.04, deathK) : 1);
+      courierNode.setVisible(true);
+      courierNode.setPosition(x, 0.08, z);
+      courierNode.setRotation(0, spinYaw, 0);
+      courierNode.setScale([ms * dashSquash, ms * dashSquash, ms * dashStretch]);
+    } else {
+      inst("courier", x, y, z, s * dashSquash, s * dashSquash, s * dashStretch, ARCADE.courier, spinYaw);
+      inst("courierVisor", x, y, z, s * dashSquash, s * dashSquash, s * dashStretch, visor, spinYaw);
+    }
   };
   const cx = wx(pp.x), cz = wz(pp.y);
   // trail (newest first), sampled every 40 ms while moving; cleared on wrap jumps and respawns
@@ -517,9 +564,9 @@ function syncActors(dt: number, blend: ActorBlendState | undefined, pp: { x: num
       inst("glow", cx + want.x * 0.72, 0.014, cz + want.z * 0.72, 0.34, 1, 0.34, "#5ff3ff", 0, 0.72);
     }
   }
-  drawCourier(cx, cz);
+  drawCourier(cx, cz, true);
   const ex = echoOffset(m, pp.x, pp.y);
-  if (ex && !dead) drawCourier(wx(ex.x), wz(ex.y));
+  if (ex && !dead) drawCourier(wx(ex.x), wz(ex.y), false);
   if (dead) {
     // caught: a red shock ring spreads from the courier (reads clearly at any size)
     const t = 1 - deathK;
@@ -532,8 +579,10 @@ function syncActors(dt: number, blend: ActorBlendState | undefined, pp: { x: num
     const gp = blend?.mazeId === st.mazeId && blend.ghosts[g.id] ? blend.ghosts[g.id] : normGhostPos(g);
     const gyaw = yawOf(g.dir);
     const eaten = g.state === "eyes" || g.state === "entering";
-    const place = (x: number, z: number): void => {
+    const place = (x: number, z: number, primary: boolean): void => {
+      const sentryNode = primary ? app?.nodes?.get(`meshy-sentry-${g.id}`) : null;
       if (eaten) {
+        if (sentryNode) { sentryNode.setVisible(false); sentryNode.setPosition(0, -999, 0); }
         drawEyes(x, 0.3, z, gyaw, ACTOR.sentry, "look");
         return;
       }
@@ -553,12 +602,19 @@ function syncActors(dt: number, blend: ActorBlendState | undefined, pp: { x: num
       } else {
         glowDisc(x, z, ACTOR.sentryGlow * k, col, 0.45);
       }
-      inst(SENTRY_POOL[g.id], x, hover + h / 2, z, size, h, size, col, spin);
-      drawEyes(x, hover + h + 0.012, z, gyaw, size, frightened ? "fright" : "look");
+      if (sentryNode) {
+        sentryNode.setVisible(true);
+        sentryNode.setPosition(x, hover + 0.04, z);
+        sentryNode.setRotation(0, frightened ? spin : gyaw, 0);
+        sentryNode.setScale(frightened ? k * 0.88 : k);
+      } else {
+        inst(SENTRY_POOL[g.id], x, hover + h / 2, z, size, h, size, col, spin);
+        drawEyes(x, hover + h + 0.012, z, gyaw, size, frightened ? "fright" : "look");
+      }
     };
-    place(wx(gp.x), wz(gp.y));
+    place(wx(gp.x), wz(gp.y), true);
     const gx = echoOffset(m, gp.x, gp.y);
-    if (gx) place(wx(gx.x), wz(gx.y));
+    if (gx) place(wx(gx.x), wz(gx.y), false);
   }
 }
 
@@ -593,10 +649,21 @@ export function syncVisuals(dt: number, blend?: ActorBlendState, feel?: FrameFee
   const pulse = 0.5 + 0.5 * Math.sin(st.time * (calmFlash ? 2.2 : 7));
   for (let o = 0; o < m.orbs.length; o++) {
     const i = m.orbs[o]!;
-    if (!st.orbs[i]) continue;
+    const cellNode = o < 4 ? nodes.get(`meshy-cell-${o}`) : null;
+    if (!st.orbs[i]) {
+      if (cellNode) { cellNode.setVisible(false); cellNode.setPosition(0, -999, 0); }
+      continue;
+    }
     const x = wx(i % mw), z = wz((i / mw) | 0);
     const k = CELL_SIZE * (0.84 + 0.24 * pulse * (calmMotion ? 0.4 : 1));
-    inst("cell", x, 0.26, z, k, k, k, ARCADE.cell, 0, 0.7 + 0.3 * pulse);
+    if (cellNode) {
+      cellNode.setVisible(true);
+      cellNode.setPosition(x, 0.08 + 0.06 * pulse, z);
+      cellNode.setRotation(0, calmMotion ? 0 : st.time * 1.8 + o, 0);
+      cellNode.setScale(0.92 + 0.14 * pulse);
+    } else {
+      inst("cell", x, 0.26, z, k, k, k, ARCADE.cell, 0, 0.7 + 0.3 * pulse);
+    }
     glowDisc(x, z, k * 2.4, ARCADE.cellGlow, 0.45 + 0.35 * pulse, 0.011);
   }
   if (st.school) {
@@ -611,18 +678,23 @@ export function syncVisuals(dt: number, blend?: ActorBlendState, feel?: FrameFee
     const activeFruit = st.fruitActive ? m.def.fruit : null;
     const bobRelic = Math.sin(st.time * 4) * (calmMotion ? 0.02 : 0.055);
     if (activeFruit) inst("gem", wx(m.fruitTile.x), 0.03, wz(m.fruitTile.y), 0.9, 0.06, 0.9, "#ffd27a", st.time * 0.8);
+    const meshyBonus = nodes.get("meshy-bonus");
+    if (meshyBonus) {
+      if (activeFruit) {
+        meshyBonus.setVisible(true);
+        meshyBonus.setPosition(wx(m.fruitTile.x), 0.14 + bobRelic, wz(m.fruitTile.y));
+        meshyBonus.setRotation(0, calmMotion ? 0.4 : st.time * 1.6, 0);
+        meshyBonus.setScale(1.0);
+      } else {
+        meshyBonus.setVisible(false);
+        meshyBonus.setPosition(0, -999, 0);
+      }
+    }
     for (const kind of BONUS_RELIC_KINDS) {
       const relicNode = nodes.get(`bonus-relic-${kind}`);
       if (!relicNode) continue;
-      if (activeFruit === kind) {
-        relicNode.setVisible(true);
-        relicNode.setPosition(wx(m.fruitTile.x), 0.5 + bobRelic, wz(m.fruitTile.y));
-        relicNode.setRotation(0, calmMotion ? 0.4 : st.time * 1.6, 0);
-        relicNode.setScale(1.05);
-      } else {
-        relicNode.setVisible(false);
-        relicNode.setPosition(0, -999, 0);
-      }
+      relicNode.setVisible(false);
+      relicNode.setPosition(0, -999, 0);
     }
 
     const beam = nodes.get("school-beam");

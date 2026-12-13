@@ -7,13 +7,14 @@
 // Tiles entirely under the sea are skipped (the ocean covers them). The far
 // islands outside the play area are one coarse 24 m mesh each, faded by the
 // aerial-perspective fog toward the sky colour.
-import { geometry, groups, instances, material, primitives, type AuraNodeInput } from "@aura3d/engine";
+import { geometry, groups, instances, material, model, primitives, type AuraNodeInput } from "@aura3d/engine";
 import { createFbm2D, seededRandom } from "@aura3d/engine/procedural";
-import { CORE, CORE_MAX_X, CORE_MAX_Z, coreGrid, ISLANDS, worldHeightAnalytic } from "./gameplay/terrain";
-import { PINES } from "./gameplay/course-data";
-import { SEA_STACKS } from "./gameplay/world-layout";
+import { CORE, CORE_MAX_X, CORE_MAX_Z, coreGrid, ISLANDS, worldHeight, worldHeightAnalytic } from "./gameplay/terrain";
+import { LIGHTHOUSE, PINES, RADAR_SITE, VILLAGE_HOUSES } from "./gameplay/course-data";
+import { SEA_STACKS, VILLAGE } from "./gameplay/world-layout";
 import { bakeStatic } from "./bake";
 import { bridgeParts, harbourVillageParts, lighthouseParts, radarStationParts, roadParts, signalMastParts, windTurbineParts } from "./landmarks";
+import { MESHY_ASSETS } from "./meshy-assets";
 
 type V3 = [number, number, number];
 
@@ -214,47 +215,106 @@ type T = { position: V3; rotation?: V3; scale: V3 };
  * greens, three instanced draws for the whole forest.
  */
 export function forestNodes(): AuraNodeInput[] {
-  const trunks: T[] = [];
-  const dark: T[] = [];
-  const light: T[] = [];
-  const TIERS = [
-    { at: 0.34, w: 0.5, hgt: 0.42, dark: true },
-    { at: 0.56, w: 0.4, hgt: 0.38, dark: true },
-    { at: 0.78, w: 0.27, hgt: 0.34, dark: false }
-  ] as const;
+  const pines: T[] = [];
+  const cypresses: T[] = [];
   for (const [i, p] of PINES.entries()) {
-    const lean = (((i * 37) % 11) / 11 - 0.5) * 0.06;
-    trunks.push({ position: [p.x, p.y + p.h * 0.2, p.z], rotation: [lean, 0, -lean], scale: [0.22 + p.h * 0.025, p.h * 0.45, 0.22 + p.h * 0.025] });
-    TIERS.forEach((tier, k) => {
-      const jitter = ((i * 13 + k * 7) % 9) / 9;
-      const tw = p.h * tier.w * (0.9 + jitter * 0.2);
-      (tier.dark ? dark : light).push({
-        position: [p.x, p.y + p.h * tier.at, p.z],
-        rotation: [lean * 0.6, p.x * 1.7 + k * 0.9, -lean * 0.6],
-        scale: [tw, p.h * tier.hgt, tw * (0.86 + jitter * 0.2)]
-      });
-    });
+    const lean = (((i * 37) % 11) / 11 - 0.5) * 0.05;
+    const yaw = (p.x * 1.7 + p.z * 0.9) % (Math.PI * 2);
+    const s = (p.h / 1.85) * (0.92 + ((i * 13) % 7) * 0.03);
+    const t: T = { position: [p.x, p.y - 0.35, p.z], rotation: [lean, yaw, -lean], scale: [s, s, s] };
+    if (i % 3 === 0) cypresses.push(t);
+    else pines.push(t);
   }
-  return [
-    instances.cylinder({ name: "pine-trunks", material: PINE_BARK, castShadow: false, receiveShadow: true, transforms: trunks, params: { radiusTop: 0.35, radialSegments: 5 } }),
-    instances.cone({ name: "pine-tiers-dark", material: PINE_NEEDLES, castShadow: true, receiveShadow: true, transforms: dark, params: { radius: 1, radialSegments: 7 } }),
-    instances.cone({ name: "pine-tiers-light", material: PINE_NEEDLES_LIGHT, castShadow: true, receiveShadow: true, transforms: light, params: { radius: 1, radialSegments: 7 } })
-  ];
+  const out: AuraNodeInput[] = [];
+  if (pines.length) {
+    out.push(instances.model(MESHY_ASSETS.pwPineTree, { name: "meshy-pine-forest", scaleMode: "world", role: "setDressing", castShadow: true, receiveShadow: true, transforms: pines }) as unknown as AuraNodeInput);
+  }
+  if (cypresses.length) {
+    out.push(instances.model(MESHY_ASSETS.pwCypressTree, { name: "meshy-cypress-forest", scaleMode: "world", role: "setDressing", castShadow: true, receiveShadow: true, transforms: cypresses }) as unknown as AuraNodeInput);
+  }
+  return out;
 }
 
 // ---- landmarks ------------------------------------------------------------------
 
-/** Every landmark assembly, baked to one draw per material. */
+/** Every landmark assembly: baked static infrastructure + Meshy-6 3D village cottages, boats, lighthouse, and radar bunker. */
 export function landmarkNodes(): AuraNodeInput[] {
-  return bakeStatic("landmarks", [
-    ...lighthouseParts(),
+  const baked = bakeStatic("landmarks", [
     ...harbourVillageParts(),
-    ...radarStationParts(),
     ...signalMastParts(),
     ...windTurbineParts(),
     ...bridgeParts(),
     ...roadParts()
   ]);
+
+  // 3D Meshy coastal cottages for every village house
+  const cottagePools: [T[], T[], T[]] = [[], [], []];
+  for (const house of VILLAGE_HOUSES) {
+    const idx = Math.abs(house.style) % 3;
+    const sx = house.w / 1.5;
+    const sy = (house.h * 1.35) / 1.85;
+    const sz = house.d / 1.5;
+    cottagePools[idx]!.push({
+      position: [house.x, house.floor - 0.05, house.z],
+      rotation: [0, house.yaw, 0],
+      scale: [sx, sy, sz]
+    });
+  }
+  const cottageAssets = [MESHY_ASSETS.pwCottageA, MESHY_ASSETS.pwCottageB, MESHY_ASSETS.pwCottageC] as const;
+  const meshyNodes: AuraNodeInput[] = [];
+  cottagePools.forEach((transforms, idx) => {
+    if (transforms.length > 0) {
+      meshyNodes.push(
+        instances.model(cottageAssets[idx]!, { name: `meshy-village-cottages-${idx}`, scaleMode: "world", role: "setDressing", castShadow: true, receiveShadow: true, transforms }) as unknown as AuraNodeInput
+      );
+    }
+  });
+
+  // 3D Meshy moored harbor boats
+  const quayZ = -30;
+  const boats: readonly [number, number, number, boolean][] = [
+    [VILLAGE.x + 9, quayZ + 12, 0.1, true],
+    [VILLAGE.x - 1, quayZ + 20, -0.08, false],
+    [VILLAGE.x + 9.5, quayZ + 26, 0.05, true],
+    [VILLAGE.x - 34, quayZ + 9, 1.5, false],
+    [VILLAGE.x + 38, quayZ + 10, 1.7, true],
+    [VILLAGE.x - 60, 2, 0.9, false]
+  ];
+  boats.forEach(([bx, bz, yaw, trawler], i) => {
+    meshyNodes.push(
+      model(trawler ? MESHY_ASSETS.pwFishingBoat : MESHY_ASSETS.pwSailboat, {
+        name: `meshy-boat-${i}`,
+        targetMaxDimension: trawler ? 8.5 : 7.2,
+        role: "setDressing",
+        castShadow: true,
+        receiveShadow: true
+      }).position(bx, 0.05, bz).rotate(0, yaw, 0) as unknown as AuraNodeInput
+    );
+  });
+
+  // 3D Meshy coastal lighthouse & hilltop radar fortress
+  const lhY = worldHeight(LIGHTHOUSE.x, LIGHTHOUSE.z);
+  meshyNodes.push(
+    model(MESHY_ASSETS.pwLighthouse, {
+      name: "meshy-lighthouse",
+      targetHeight: LIGHTHOUSE.height + 5,
+      role: "setDressing",
+      castShadow: true,
+      receiveShadow: true
+    }).position(LIGHTHOUSE.x, lhY - 0.5, LIGHTHOUSE.z) as unknown as AuraNodeInput
+  );
+  const rdY = worldHeight(RADAR_SITE.x, RADAR_SITE.z);
+  meshyNodes.push(
+    model(MESHY_ASSETS.pwRadarBunker, {
+      name: "meshy-radar-bunker",
+      targetHeight: 15,
+      role: "setDressing",
+      castShadow: true,
+      receiveShadow: true
+    }).position(RADAR_SITE.x, rdY - 0.6, RADAR_SITE.z).rotate(0, 0.4, 0) as unknown as AuraNodeInput
+  );
+
+  return [...baked, ...meshyNodes];
 }
 
 // ---- clouds ---------------------------------------------------------------------

@@ -6,7 +6,7 @@
  * paired GLSL+WGSL sky/cloud/catenary/signal shaders, static `update: "once"` station reflection probes, SSR, contact
  * shadows, cinematic bloom, `cinema-warm` LUT, and visual-only impact rig + flange spark flipbooks.
  */
-import { AuraNodeBuilder, camera, cameras, defineAuraAssets, effects, environments, geometry, lights, material, instances, primitives, scene, text3D, type AuraApp, type AuraAssetRef, type AuraMaterialSpec, type AuraSceneNode } from "@aura3d/engine";
+import { AuraNodeBuilder, camera, cameras, defineAuraAssets, effects, environments, geometry, lights, material, model, instances, primitives, scene, text3D, type AuraApp, type AuraAssetRef, type AuraMaterialSpec, type AuraSceneNode } from "@aura3d/engine";
 import { BANDS, HDRI_URL, bandFor, lightningFlash, storminess, envRotationRad, keyPosition, parseBand, parseLook, rgb, shouldSwapBand, skySunDirection, townSky, type BandId, type LamplightHdri } from "./bands";
 import { LanternSky } from "./lanterns";
 import { RiderMotion, seatedRiderPose, tramBob } from "./riderMotion";
@@ -64,6 +64,7 @@ export const PLATFORM_CRATES = { lateral: 4.6, along: 12.5, half: Math.hypot(1.9
 import { GUARD_ID, RIDER_FIGURE, buildRiggedFigure, createFigureAnimator, tramGuardPose, figureBodyId, figureDriver, figureReady, motormanPose, seatedRiderInput } from "./figures";
 import { IDOL_SINK, groundedBase } from "./grounding";
 import { FOLK_KEYS, HOUSE_KEYS, IDOL_ART, IDOL_TRAM, idolHalfFootprint, landmarkSlim, IDOL_TRAM_RIDER_DROP, RIDER_ORIGIN_ABOVE_FEET, RIDER_KEYS, TRAM_WHEEL_IDS, advanceWheelSpin, buildTramWheelNodes, idolReady, tramWheelTransforms, buildIdolClockTowerNode, buildIdolCratesNode, buildIdolLandmarkNode, buildIdolLighthouseNode, buildIdolMotormanNode, buildIdolPassengerNode, buildIdolTramNode, createFolkInstancer, createHouseInstancer } from "./idolModels";
+import { MESHY_ASSETS } from "../../apps/showcase-last-train-port/src/meshy-assets";
 import { applyMat3, axisRotation, matrixToEulerZYX, multiplyMat3, tramRotation, type V3 } from "./orient";
 import { FLANGE_SPARKS_ATLAS, catenarySpec, cloudSpec, flangeSparkSpec, pointQuadSpec, pointsSpec, rainGraphSpec, rainSpec, signalLensSpec, skySpec } from "./materials";
 import { portableCloudMaterial } from "./portable";
@@ -605,6 +606,8 @@ function buildScene(data: SimData, look: SceneLook, tex: TownTextures | null, in
   /* grounding sweep: every Idol set piece sits on the lowest ground under its footprint, sunk IDOL_SINK (grounding.ts) */
   const ground = (x: number, z: number, hx: number, hz: number, yaw: number): number => groundedBase(data, x, z, hx, hz, yaw);
   const houseIdol = createHouseInstancer(ground), folkIdol = createFolkInstancer();
+  const meshyTownA: { position: V3; rotation: V3; scale: V3 }[] = [];
+  const meshyTownB: { position: V3; rotation: V3; scale: V3 }[] = [];
   towns.forEach((town, i) => {
     const s0 = sampleRoute(data.route, i, 0);
     const s1 = sampleRoute(data.route, i, 6);
@@ -684,8 +687,12 @@ function buildScene(data: SimData, look: SceneLook, tex: TownTextures | null, in
     {
       const house = (k: number, side: 1 | -1, along: number, depth: number): void => {
         const [hx, hz] = at(side * (side > 0 ? 21 : 17) + side * depth / 2, along);
-        if (idolReady(...HOUSE_KEYS)) houseIdol.add(k % 3, snowTown, [hx, top, hz], Math.atan2(-side * sx, -side * sz));
-        else b.add(buildCoastalHouseNode(k % 3, `house-${i}-${side > 0 ? "a" : "b"}-${k}`, [hx, top, hz], Math.atan2(-side * sx, -side * sz), winGlow, snowTown, cast, townBatch));
+        const hyaw = Math.atan2(-side * sx, -side * sz);
+        if (k % 2 === 0 && !snowTown) {
+          const pool = k === 0 ? meshyTownA : meshyTownB;
+          pool.push({ position: [hx, top - 0.1, hz], rotation: [0, hyaw, 0], scale: [6.0, 6.0, 6.0] });
+        } else if (idolReady(...HOUSE_KEYS)) houseIdol.add(k % 3, snowTown, [hx, top, hz], hyaw);
+        else b.add(buildCoastalHouseNode(k % 3, `house-${i}-${side > 0 ? "a" : "b"}-${k}`, [hx, top, hz], hyaw, winGlow, snowTown, cast, townBatch));
       };
       house(2, 1, -30, 8.9); house(0, 1, -18, 7.1); house(1, 1, -8, 10.7);
       house((i + 0) % 3, -1, -44, 7.1); house((i + 1) % 3, -1, -32, 10.7); house((i + 2) % 3, -1, -20, 8.9);
@@ -787,6 +794,8 @@ function buildScene(data: SimData, look: SceneLook, tex: TownTextures | null, in
   for (const staticTownNode of townBatch.buildNodes("town-static")) b.add(staticTownNode);
   {
     for (const n of houseIdol.nodes(row ? row.practicals.windowEmissive : night ? 1.8 : 0, cast)) b.add(n);
+    if (meshyTownA.length) b.add(instances.model(MESHY_ASSETS.llTownhouseA, { name: "meshy-townhouses-a", scaleMode: "world", role: "setDressing", castShadow: cast, receiveShadow: true, transforms: meshyTownA }));
+    if (meshyTownB.length) b.add(instances.model(MESHY_ASSETS.llTownhouseB, { name: "meshy-townhouses-b", scaleMode: "world", role: "setDressing", castShadow: cast, receiveShadow: true, transforms: meshyTownB }));
     for (const n of folkIdol.nodes()) b.add(n);
     // Idol walkers: 16 pooled rigged townsfolk strolling the platform and plaza of the town nearest the tram (render only)
     if (IDOL_ART && walkersReady()) for (const n of walkerNodes()) b.add(n);

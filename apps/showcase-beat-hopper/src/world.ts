@@ -15,6 +15,7 @@
 import { camera, effects, environments, geometry, group, instances, lights, material, model, primitives, scene, sky, type AuraApp, type AuraMaterialSpec, type AuraNodeBuilder, type AuraSceneNode } from "@aura3d/engine";
 import { createFlipbookAtlas } from "@aura3d/engine/game";
 import { assets } from "./aura-assets.route";
+import { MESHY_ASSETS } from "./meshy-assets";
 import { labCameraOptions, readLabFlags } from "../../../examples/shared/lab-flags";
 import {
   Batch, CORRIDOR_BOUNDS, flatSpec, gradientSkyOptions, shadowSpec, toonSpec,
@@ -425,6 +426,27 @@ export function buildWorld(_options: WorldOptions): World {
     }
   });
   for (const [id, children] of stageGroups) builder.add(group(id, children).runtime({ id }));
+
+  /* Meshy-6 synthwave skyline towers, concert light-truss arches, and floating acoustic prisms */
+  const bhTowersA: { position: [number, number, number]; rotation: [number, number, number]; scale: [number, number, number] }[] = [];
+  const bhTowersB: { position: [number, number, number]; rotation: [number, number, number]; scale: [number, number, number] }[] = [];
+  const bhPrisms: { position: [number, number, number]; rotation: [number, number, number]; scale: [number, number, number] }[] = [];
+  const bhArches: { position: [number, number, number]; rotation: [number, number, number]; scale: [number, number, number] }[] = [];
+  for (let i = 0; i < 12; i++) {
+    const z = 8 - i * 22;
+    const side = i % 2 === 0 ? -1 : 1;
+    const h = 15 + (i % 4) * 4.5;
+    bhTowersA.push({ position: [side * (19 + (i % 3) * 4), FLOOR_Y, z], rotation: [0, side * 0.2, 0], scale: [h, h, h] });
+    bhTowersB.push({ position: [-side * (21 + ((i + 1) % 3) * 4), FLOOR_Y, z - 11], rotation: [0, -side * 0.2, 0], scale: [h * 0.95, h * 1.05, h * 0.95] });
+    if (i % 2 === 0) {
+      bhPrisms.push({ position: [side * 13.5, 4.5 + (i % 3) * 1.4, z - 5], rotation: [0, i * 0.7, 0], scale: [2.6, 2.6, 2.6] });
+      bhArches.push({ position: [0, -0.1, z - 6], rotation: [0, 0, 0], scale: [4.8, 4.5, 4.2] });
+    }
+  }
+  builder.add(instances.model(MESHY_ASSETS.bhNeonTowerA, { name: "meshy-bh-towers-a", scaleMode: "world", role: "setDressing", castShadow: false, receiveShadow: false, transforms: bhTowersA }));
+  builder.add(instances.model(MESHY_ASSETS.bhNeonTowerB, { name: "meshy-bh-towers-b", scaleMode: "world", role: "setDressing", castShadow: false, receiveShadow: false, transforms: bhTowersB }));
+  builder.add(instances.model(MESHY_ASSETS.bhFloatingPrism, { name: "meshy-bh-prisms", scaleMode: "world", role: "setDressing", castShadow: false, receiveShadow: false, transforms: bhPrisms }));
+  builder.add(instances.model(MESHY_ASSETS.bhLightTrussArch, { name: "meshy-bh-trusses", scaleMode: "world", role: "setDressing", castShadow: false, receiveShadow: false, transforms: bhArches }));
 
   /* GPU-instanced procedural concert stage dressing (`grp-dress-stacks`, `grp-dress-decks`), equalizer banks (`grp-eq`) + hero z=0 judgement gate */
   addDressing(builder);

@@ -26,6 +26,7 @@ import {
   type AuraVec3
 } from "@aura3d/engine";
 import { assets } from "../aura-assets.js";
+import { MESHY_ASSETS as MESHY_EXTRA } from "../meshy-extra-assets.js";
 import {
   DEFAULT_SEED,
   TUNING,
@@ -803,29 +804,39 @@ function buildSubmergedNodes() {
     };
   });
 
+  const fishGlowTransforms = fishTransforms.filter((_, i) => i % 2 === 0).map((t) => ({
+    ...t,
+    scale: typeof t.scale === "number" ? t.scale * 0.85 : t.scale
+  }));
+  const fishSnapperTransforms = fishTransforms.filter((_, i) => i % 2 === 1).map((t) => ({
+    ...t,
+    scale: typeof t.scale === "number" ? t.scale * 0.85 : t.scale
+  }));
+
   return [
     seabed,
     ...sandbarNodes,
-    instances.sphere({
+    instances.model(MESHY_EXTRA.tbMeshyLagoonRock, {
       name: "underwater rocks",
-      size: [1, 1, 1],
-      material: MAT.dark,
+      scaleMode: "world",
+      role: "setDressing",
       transforms: rocks,
-      params: { widthSegments: 8, heightSegments: 5 },
       castShadow: false,
       receiveShadow: true
     }),
-    instances.custom(fishBody, {
-      name: "underwater fish silhouettes",
-      transforms: fishTransforms,
-      material: MAT.dark,
+    instances.model(MESHY_EXTRA.tbMeshyFishGlow, {
+      name: "underwater fish glow",
+      scaleMode: "world",
+      role: "setDressing",
+      transforms: fishGlowTransforms,
       castShadow: false,
       receiveShadow: false
     }),
-    instances.custom(fishTail, {
-      name: "underwater fish tails",
-      transforms: fishTransforms,
-      material: MAT.dark,
+    instances.model(MESHY_EXTRA.tbMeshyFishSnapper, {
+      name: "underwater fish snapper",
+      scaleMode: "world",
+      role: "setDressing",
+      transforms: fishSnapperTransforms,
       castShadow: false,
       receiveShadow: false
     })
@@ -1893,72 +1904,14 @@ function buildRod() {
 }
 
 function buildFish() {
-  const body = loftGeometry([
-    { x: -0.72, cy: 0, ry: 0.07, rz: 0.06 },
-    { x: -0.42, cy: 0, ry: 0.22, rz: 0.17 },
-    { x: 0.02, cy: 0, ry: 0.29, rz: 0.22 },
-    { x: 0.42, cy: 0, ry: 0.22, rz: 0.17 },
-    { x: 0.7, cy: 0, ry: 0.08, rz: 0.06 }
-  ], 10);
-
   return group("fish", [
-    geometry.custom(body, {
-      name: "fish custom body",
-      material: MAT.hull,
+    model(MESHY_EXTRA.tbMeshyFishGlow, {
+      name: "fish meshy specimen",
+      targetMaxDimension: 1.55,
+      role: "character",
       castShadow: true,
       receiveShadow: true
-    }),
-    primitives.extrude({
-      name: "fish tail",
-      params: {
-        shape: [[-0.62, 0], [-0.98, 0.3], [-0.88, 0], [-0.98, -0.3]],
-        depth: 0.045,
-        bevelEnabled: false
-      },
-      position: [0, 0, -0.022],
-      material: MAT.coral
-    }),
-    primitives.extrude({
-      name: "fish dorsal fin",
-      params: {
-        shape: [[-0.24, 0.18], [-0.02, 0.48], [0.28, 0.16]],
-        depth: 0.035,
-        bevelEnabled: false
-      },
-      position: [0, 0, -0.017],
-      material: MAT.hull
-    }),
-    primitives.extrude({
-      name: "fish lower fin",
-      params: {
-        shape: [[-0.12, -0.18], [0.08, -0.4], [0.3, -0.14]],
-        depth: 0.03,
-        bevelEnabled: false
-      },
-      position: [0, 0, -0.015],
-      material: MAT.coral
-    }),
-    primitives.sphere({
-      name: "fish flank flash",
-      size: [0.58, 0.1, 0.31],
-      position: [0.08, 0.015, 0],
-      material: MAT.coral,
-      params: { widthSegments: 10, heightSegments: 5 }
-    }),
-    primitives.sphere({
-      name: "fish left eye",
-      size: 0.055,
-      position: [0.51, 0.075, -0.145],
-      material: MAT.dark,
-      params: { widthSegments: 6, heightSegments: 4 }
-    }),
-    primitives.sphere({
-      name: "fish right eye",
-      size: 0.055,
-      position: [0.51, 0.075, 0.145],
-      material: MAT.dark,
-      params: { widthSegments: 6, heightSegments: 4 }
-    })
+    }).position(0, -0.35, 0).rotation(0, Math.PI / 2, 0)
   ], {
     position: [WORLD.lagoon.x, -0.32, WORLD.lagoon.z],
     rotation: [0, 0, 0]
@@ -2119,7 +2072,13 @@ export function buildScene(): AuraSceneSnapshot {
     model(assets.tbMeshyMangrove, { name: "hero mangrove 5", castShadow: true, receiveShadow: true })
       .position(48.2, 1.75, -25.4).rotation(0, 0.9, 0).scale(2.75),
     model(assets.tbMeshyMangrove, { name: "hero mangrove 6", castShadow: true, receiveShadow: true })
-      .position(54.8, 1.65, -11.6).rotation(0, -2.1, 0).scale(2.55)
+      .position(54.8, 1.65, -11.6).rotation(0, -2.1, 0).scale(2.55),
+    model(MESHY_EXTRA.tbMeshyBuoy, { name: "channel buoy 1", targetHeight: 1.75, role: "setDressing", castShadow: true, receiveShadow: true })
+      .position(5.4, -0.25, -4.6).rotation(0, 0.4, 0),
+    model(MESHY_EXTRA.tbMeshyBuoy, { name: "channel buoy 2", targetHeight: 1.75, role: "setDressing", castShadow: true, receiveShadow: true })
+      .position(20.5, -0.25, -9.8).rotation(0, -0.8, 0),
+    model(MESHY_EXTRA.tbMeshyBuoy, { name: "lagoon buoy 3", targetHeight: 1.85, role: "setDressing", castShadow: true, receiveShadow: true })
+      .position(32.8, -0.25, -14.2).rotation(0, 1.3, 0)
   ];
 
   return scene({

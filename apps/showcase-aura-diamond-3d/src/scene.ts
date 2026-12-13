@@ -11,6 +11,7 @@ import { boardTexture } from "./boardTexture";
 import { windowTexture } from "./windowTexture";
 import { horizonBand, horizonForTier, type HorizonBand } from "../art/horizon";
 import { FAN_MODEL, fanAttireColors, fanColors, fanModelYaw, fanSeats, fanTint, fanVariantB } from "../art/crowd";
+import { MESHY_ASSETS } from "./meshy-assets";
 import {
   makeRng,
   MOUND_Z,
@@ -481,14 +482,28 @@ export function buildStandsNodes(park: ParkSpec, ctx: DiamondSceneContext = DEFA
       else idxA.push(i);
     });
     nodes.push(
-      ...createBallparkSpectatorsNodes({
-        transformsA: idxA.map((i) => allTransforms[i]!),
-        colorsA: idxA.map((i) => fanTint(shirts[i]!)),
-        transformsB: idxB.map((i) => allTransforms[i]!),
-        colorsB: idxB.map((i) => fanTint(shirts[i]!)),
-        allTransforms,
-        skinColors: skin,
-        attireColors: attire
+      instances.model(MESHY_ASSETS.diaBleacherFan, {
+        name: "meshy-stand-fans",
+        scaleMode: "world",
+        role: "setDressing",
+        castShadow: false,
+        receiveShadow: true,
+        transforms: allTransforms.map((t) => ({ position: t.position, rotation: t.rotation, scale: [0.85, 0.85, 0.85] as Vec3 }))
+      })
+    );
+    const archSpots = [-34, -18, 18, 34].map((ax) => ({
+      position: [ax, 0, -96] as Vec3,
+      rotation: [0, 0, 0] as Vec3,
+      scale: [7.2, 7.2, 7.2] as Vec3
+    }));
+    nodes.push(
+      instances.model(MESHY_ASSETS.diaStadiumArch, {
+        name: "meshy-outfield-arches",
+        scaleMode: "world",
+        role: "setDressing",
+        castShadow: false,
+        receiveShadow: true,
+        transforms: archSpots
       })
     );
   }

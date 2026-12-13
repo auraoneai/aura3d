@@ -12,6 +12,7 @@
 import { camera, effects, environments, geometry, group, lights, material, model, primitives, scene, sky, type AuraApp } from "@aura3d/engine";
 import { createFlipbookAtlas } from "@aura3d/engine/game";
 import { assets } from "./aura-assets.route";
+import { MESHY_ASSETS } from "./meshy-assets";
 import { labCameraOptions, readLabFlags } from "../../../examples/shared/lab-flags";
 import {
   Batch,
@@ -387,10 +388,24 @@ export function buildWorld(options: WorldOptions): World {
     builder.add(prim.position(0, -50, -60).runtime({ id: `morph-preview-${sIdx}` }));
   }
 
-  // Morph mascot forms (owner review): one gel creature whose body is the gate shape it matches: red ball
-  // (`player-0`), yellow block (`player-1`), blue cone (`player-2`), with eyes and running feet
+  // Meshy-6 3D sculpted vinyl-toy morph bots (`player-0` red sphere-bot, `player-1` yellow cube-bot, `player-2` blue cone-bot)
+  const meshyBots = [MESHY_ASSETS.sssSphereBot, MESHY_ASSETS.sssCubeBot, MESHY_ASSETS.sssConeBot] as const;
   for (const i of [0, 1, 2] as const) {
-    builder.add(buildMorphPlayerNode(i, playerMesh(i)));
+    builder.add(
+      group(`player-${i}`, [
+        model(meshyBots[i], {
+          name: `player-${i}-meshy`,
+          targetHeight: 1.15,
+          role: "primaryCharacter",
+          castShadow: true,
+          receiveShadow: true
+        })
+          .position(0, -0.52, 0)
+          .rotate(0, Math.PI, 0),
+        group(`player-${i}-foot-0`, []).runtime({ id: `player-${i}-foot-0` }),
+        group(`player-${i}-foot-1`, []).runtime({ id: `player-${i}-foot-1` })
+      ]).runtime({ id: `player-${i}` })
+    );
   }
 
   // Flank rival morph pacers (`rival-0` Spiral Auger Drill-Boat, `rival-1` Plum Aero-Coupe)
@@ -474,7 +489,24 @@ export function buildWorld(options: WorldOptions): World {
     })
   );
   for (let i = 0; i < PILLAR_COUNT; i++) {
-    builder.add(buildBridgeViaductStationNode(`pillar-${i}`, i));
+    builder.add(
+      group(`pillar-${i}`, [
+        model(MESHY_ASSETS.sssGatePillar, {
+          name: `pillar-${i}-l`,
+          targetHeight: 7.2,
+          role: "setDressing",
+          castShadow: false,
+          receiveShadow: true
+        }).position(-4.4, -0.6, 0),
+        model(MESHY_ASSETS.sssGatePillar, {
+          name: `pillar-${i}-r`,
+          targetHeight: 7.2,
+          role: "setDressing",
+          castShadow: false,
+          receiveShadow: true
+        }).position(4.4, -0.6, 0)
+      ]).runtime({ id: `pillar-${i}` })
+    );
   }
   builder.add(
     geometry.custom(mergedParallaxLayersGeometry(), {
@@ -486,9 +518,17 @@ export function buildWorld(options: WorldOptions): World {
   );
   BACKDROP_PIECES.forEach((p, idx) => {
     const pose = backdropPose(p, 0, false);
-    // Idol wow pass: Idol toy castle islands (three colourways) and block towers, normalised to IDOL_LANDMARK_DIM
-    // and rescaled to the piece's max dimension, grounded like the procedural assemblies they replace.
-    const landmark = idolLandmarkNode(p.id, p.kind, p.size, idx);
+    const landmark = idx % 2 === 0
+      ? group(p.id, [
+          model(MESHY_ASSETS.sssIslandCandyB, {
+            name: `${p.id}-meshy`,
+            targetMaxDimension: Math.max(8, p.size * 1.15),
+            role: "setDressing",
+            castShadow: false,
+            receiveShadow: true
+          }).position(0, -p.size * 0.35, 0)
+        ]).runtime({ id: p.id })
+      : idolLandmarkNode(p.id, p.kind, p.size, idx);
     builder.add(
       landmark
         .position(pose.x, pose.y, pose.z)

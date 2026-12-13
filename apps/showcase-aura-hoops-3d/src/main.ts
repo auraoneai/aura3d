@@ -31,6 +31,7 @@ import {
   lights,
   looks,
   material,
+  model,
   primitives,
   scene,
   type AuraRuntimeNodeHandle
@@ -101,6 +102,7 @@ import { hoopMaterials } from "./hoopMaterials";
 import { dualCourtSurfaceSpec, dualFlipbookBurstSpec } from "./hoopsShaders";
 import { SprayTags } from "./sprayTags";
 import { LIVE_FAN_IDLE, LIVE_FAN_IDS, courtCrowdNodes } from "./crowd";
+import { MESHY_ASSETS } from "./meshy-assets";
 import { courtEnclosureNodes, courtSetPieceNodes, courtsideTableNodes } from "./setPieces";
 import {
   HOOPS_ATHLETE_JOINT_SUFFIXES,
@@ -1080,10 +1082,28 @@ function buildVenueDressing(v: VenueSpec): any[] {
   if (!LOOK_ORIGINAL) nodes.push(courtNameNode(v.label, COURT_RIGS[v.id].sprayTag.color, COURT_RIGS[v.id].surround ? COURT_Z0 - 3.2 : COURT_Z1 + 1.3));
   // Ground to the horizon (a deck disc on Orbit) under the grounded courts.
   if (!LOOK_ORIGINAL) nodes.push(...courtSurroundNodes(COURT_RIGS[v.id]));
-  // WP-07: 360° streetball enclosures, courtside scorer's table, benches & procedural venue set-pieces.
+  // WP-07 + Meshy-6: 360° streetball enclosures, Meshy scorer's table, cheering sideline spectators & venue set-pieces.
   if (!LOOK_ORIGINAL) {
     nodes.push(...courtEnclosureNodes(v.id));
-    nodes.push(...courtsideTableNodes());
+    nodes.push(
+      model(MESHY_ASSETS.hoopsScorerTable, {
+        name: "meshy-scorer-table",
+        targetMaxDimension: 2.5,
+        role: "setDressing",
+        castShadow: true,
+        receiveShadow: true
+      }).position(0, 0, COURT_Z0 - 1.55)
+    );
+    const fanA: { position: [number, number, number]; rotation: [number, number, number]; scale: [number, number, number] }[] = [];
+    const fanB: { position: [number, number, number]; rotation: [number, number, number]; scale: [number, number, number] }[] = [];
+    for (let i = 0; i < 8; i++) {
+      const fx = -7.5 + i * 2.1;
+      if (Math.abs(fx) < 1.8) continue;
+      const target = i % 2 === 0 ? fanA : fanB;
+      target.push({ position: [fx, 0, COURT_Z0 - 2.35], rotation: [0, 0, 0], scale: [0.95, 0.95, 0.95] });
+    }
+    if (fanA.length) nodes.push(instances.model(MESHY_ASSETS.hoopsSpectatorA, { name: "meshy-hoops-fans-a", scaleMode: "world", role: "setDressing", castShadow: false, receiveShadow: true, transforms: fanA }));
+    if (fanB.length) nodes.push(instances.model(MESHY_ASSETS.hoopsSpectatorB, { name: "meshy-hoops-fans-b", scaleMode: "world", role: "setDressing", castShadow: false, receiveShadow: true, transforms: fanB }));
     nodes.push(...courtSetPieceNodes(v.id));
   }
 

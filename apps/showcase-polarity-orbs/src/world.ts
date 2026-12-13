@@ -9,7 +9,8 @@
  *   shockwave & grounded reticle, sinusoidal `fluxArcSpec` magnet streams, `dualEnergyFieldSpec` shield, and 32-frame
  *   `createFlipbookAtlas("plasma")` + `createGradingLut("cyber-neon")` polarity-discharge bursts.
  */
-import { camera, effects, environments, geometry, lights, material, scene, type AuraApp } from "@aura3d/engine";
+import { camera, effects, environments, geometry, group, instances, lights, material, model, scene, type AuraApp } from "@aura3d/engine";
+import { MESHY_ASSETS } from "./meshy-assets";
 import { createFlipbookAtlas, createGradingLut } from "@aura3d/engine/game";
 import { labCameraOptions, readLabFlags } from "../../../examples/shared/lab-flags";
 import { Batch, CORRIDOR_BOUNDS, OPEN_BOUNDS, Slots, scrollFrameZ, type MeshData } from "../../../examples/shared/runner-kit/batch";
@@ -394,15 +395,43 @@ export function buildWorld(_options: WorldOptions): World {
   }
   addBackdrop(builder);
 
-  /* Hero magnetic gyro-orb assembly: lathed split-hemisphere glazed ceramic core + gimballed plasma rings + brushed-titanium channel */
+  /* Meshy-6 sculpted electromagnetic corridor arches, crystal islands, and copper Tesla pylons */
+  const poArches: { position: [number, number, number]; rotation: [number, number, number]; scale: [number, number, number] }[] = [];
+  const poIslandsWarm: { position: [number, number, number]; rotation: [number, number, number]; scale: [number, number, number] }[] = [];
+  const poIslandsCool: { position: [number, number, number]; rotation: [number, number, number]; scale: [number, number, number] }[] = [];
+  const poPylons: { position: [number, number, number]; rotation: [number, number, number]; scale: [number, number, number] }[] = [];
+  for (let i = 0; i < 8; i++) {
+    const z = -12 - i * 26;
+    poArches.push({ position: [0, -0.55, z], rotation: [0, 0, 0], scale: [5.8, 4.8, 3.2] });
+    poIslandsWarm.push({ position: [-14.5 - (i % 3) * 4, 2.5 + (i % 3) * 2.2, z - 8], rotation: [0, i * 0.9, 0], scale: [4.8, 4.8, 4.8] });
+    poIslandsCool.push({ position: [14.5 + ((i + 1) % 3) * 4, 2.5 + ((i + 1) % 3) * 2.2, z - 16], rotation: [0, -i * 0.9, 0], scale: [4.8, 4.8, 4.8] });
+    poPylons.push({ position: [-7.2, -0.2, z - 4], rotation: [0, 0, 0], scale: [2.2, 2.2, 2.2] });
+    poPylons.push({ position: [7.2, -0.2, z - 14], rotation: [0, Math.PI, 0], scale: [2.2, 2.2, 2.2] });
+  }
+  builder.add(instances.model(MESHY_ASSETS.poFluxArch, { name: "meshy-po-arches", scaleMode: "world", role: "setDressing", castShadow: false, receiveShadow: false, transforms: poArches }));
+  builder.add(instances.model(MESHY_ASSETS.poIslandCrystalA, { name: "meshy-po-islands-warm", scaleMode: "world", role: "setDressing", castShadow: false, receiveShadow: false, transforms: poIslandsWarm }));
+  builder.add(instances.model(MESHY_ASSETS.poIslandCrystalB, { name: "meshy-po-islands-cool", scaleMode: "world", role: "setDressing", castShadow: false, receiveShadow: false, transforms: poIslandsCool }));
+  builder.add(instances.model(MESHY_ASSETS.poTeslaPylon, { name: "meshy-po-pylons", scaleMode: "world", role: "setDressing", castShadow: false, receiveShadow: false, transforms: poPylons }));
+
+  /* Hero magnetic gyro-orb assembly: sculpted Meshy-6 gyro-core hover-drone + plasma core */
   add(
     "ball",
-    heroGyroOrbMesh(BALL_RADIUS),
+    heroGyroOrbMesh(BALL_RADIUS * 0.72),
     plasmaOrbSpec({ baseColor: LINEAR.red, poleSouthColor: LINEAR.blue, splitPole: 1, iridescence: 0.85 }),
     true,
     false
   );
-  builder.add(buildHeroGyroGimbalNode(BALL_RADIUS));
+  builder.add(
+    group("ball-glass", [
+      model(MESHY_ASSETS.poHeroCore, {
+        name: "ball-meshy-core",
+        targetMaxDimension: BALL_RADIUS * 2.35,
+        role: "primaryCharacter",
+        castShadow: true,
+        receiveShadow: true
+      }).position(0, -BALL_RADIUS * 1.15, 0)
+    ]).runtime({ id: "ball-glass" })
+  );
   builder.add(buildHeroGyroCollarNode(BALL_RADIUS));
   add("ball-reticle", reticleRingMesh(), fluxRingSpec(LINEAR.red, NORTH_EDGE, 0.72, 2.5), false, false);
   add("ball-shadow", shadowMesh(), shadowSpec(), false, false);

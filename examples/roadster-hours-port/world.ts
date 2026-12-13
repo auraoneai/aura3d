@@ -33,6 +33,7 @@ import {
 import {
   IDOL_DINER, IDOL_HERO_BODY, IDOL_HERO_BODY_SCALE, IDOL_HERO_BODY_Y, IDOL_HERO_BODY_Z, IDOL_HERO_WHEEL_SCALE, IDOL_LIGHTHOUSE, IDOL_LIGHTHOUSE_LANTERN, IDOL_TOWNHOUSES, IDOL_VIADUCT, IDOL_VILLAS, idolAsset, idolBounds, idolEnabled, idolVehicleKey, type IdolModelRef
 } from "./art/idol";
+import { MESHY_ASSETS } from "../../apps/showcase-roadster-hours-port/src/meshy-assets";
 import { DRIVER_HEIGHT, IDOL_DRIVER, STEERING_WHEEL_RADIUS, STEERING_WHEEL_TILT, createDriverAnimator, driverPose, driverSeatFrame, driverWorldTransform, steeringWheelAngle } from "./art/driver";
 import { loadIdolHumanoid, type HumanoidDriver } from "@aura3d/engine/animation";
 import { quatMul as rigQuatMul, quatRotateVec, quaternionFromEulerZYX, quaternionToEulerZYX } from "./roadsterRig";
@@ -1264,7 +1265,8 @@ export function buildWorld(
         castShadow: false
       } as never));
       for (const t of towers) turbineHubs.push([t.position[0] - 3, t.position[1] + t.scale[1] / 2 + 1, t.position[2]]);
-      scatterProcedural("sea-stacks", scenery.seaStack, material.custom(strataSpec(look)), placeGrounded("sea-stack", (p) => [p.size[0], p.size[1], p.size[2]]), { castShadow: false });
+      const stackTransforms = placeGrounded("sea-stack", (p) => [p.size[0] / 1.07, p.size[1] / 1.9, p.size[2] / 0.98]);
+      builder.add(instances.model(MESHY_ASSETS.swSeaStack, { name: "sea-stacks-meshy", scaleMode: "world", role: "setDressing", castShadow: false, receiveShadow: true, transforms: stackTransforms }));
       // Multi-material arched stone coastal viaducts, Art-Deco roadside diners & suspension bridge towers
       const viaductIdol = idol(IDOL_VIADUCT);
       landmarkPlacements("coastal-viaduct", level.length, width, look.seaSide, seed).forEach((p, idx) => {

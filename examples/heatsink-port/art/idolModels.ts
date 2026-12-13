@@ -8,6 +8,7 @@
  */
 import { group, instances, model, type AuraNodeBuilder, type AuraSceneNode } from "@aura3d/engine";
 import { ION_IDOL as assets } from "../../../apps/showcase-heatsink-port/src/idol-assets";
+import { MESHY_ASSETS } from "../../../apps/showcase-heatsink-port/src/meshy-assets";
 import { gatePylonTransforms, scenerySpots } from "../models";
 import type { Frame, Track } from "../track";
 import { buildTargetFanNode } from "./proceduralModels";
@@ -104,11 +105,42 @@ export function idolSceneryNodes(track: Track, lite: boolean, seed = 733): Node[
             transforms: list.map((p) => ({ position: [p.position[0], p.position[1] - sink * p.scale, p.position[2]] as [number, number, number], rotation: p.rotation, scale: [p.scale, p.scale, p.scale] as [number, number, number] }))
           })
           .runtime({ id: name, tags }) as unknown as Node);
+  const meshyPool = (asset: Asset, name: string, list: typeof spots.caps, targetHeight: number, sink = 0): Node | null => {
+    if (list.length === 0) return null;
+    const h = Math.max(0.5, heightOf(asset));
+    const unit = targetHeight / h;
+    return instances
+      .model(asset, {
+        name,
+        scaleMode: "world",
+        role: "setDressing",
+        castShadow: false,
+        receiveShadow: true,
+        transforms: list.map((p) => ({
+          position: [p.position[0], p.position[1] - sink * p.scale, p.position[2]] as [number, number, number],
+          rotation: p.rotation,
+          scale: [p.scale * unit, p.scale * unit, p.scale * unit] as [number, number, number]
+        }))
+      })
+      .runtime({ id: name, tags }) as unknown as Node;
+  };
+  const capsEven = spots.caps.filter((_, i) => i % 2 === 0);
+  const capsOdd = spots.caps.filter((_, i) => i % 2 === 1);
+  const coralsEven = spots.corals.filter((_, i) => i % 2 === 0);
+  const coralsOdd = spots.corals.filter((_, i) => i % 2 === 1);
+  const ruinsEven = spots.ruins.filter((_, i) => i % 2 === 0);
+  const ruinsOdd = spots.ruins.filter((_, i) => i % 2 === 1);
+  const archesEven = spots.arches.filter((_, i) => i % 2 === 0);
+  const archesOdd = spots.arches.filter((_, i) => i % 2 === 1);
   return [
-    pool(assets.ioncMesa, "scenery-caps", spots.caps, IDOL_POOL_SINK.caps),
-    pool(assets.ioncCryoVent, "scenery-corals", spots.corals, IDOL_POOL_SINK.corals),
-    pool(assets.ioncCoolantTower, "scenery-ruins", spots.ruins, IDOL_POOL_SINK.ruins),
-    pool(assets.ioncBoostArch, "scenery-arches", spots.arches, IDOL_POOL_SINK.arches)
+    pool(assets.ioncMesa, "scenery-caps", capsEven, IDOL_POOL_SINK.caps),
+    meshyPool(MESHY_ASSETS.ioncMesaRock, "scenery-caps-meshy", capsOdd, 10.5, IDOL_POOL_SINK.caps),
+    meshyPool(MESHY_ASSETS.ioncCrystalSpire, "scenery-corals", coralsEven, 7.5, IDOL_POOL_SINK.corals),
+    meshyPool(MESHY_ASSETS.ioncHoloBeacon, "scenery-corals-meshy", coralsOdd, 8.5, IDOL_POOL_SINK.corals),
+    pool(assets.ioncCoolantTower, "scenery-ruins", ruinsEven, IDOL_POOL_SINK.ruins),
+    meshyPool(MESHY_ASSETS.ioncReactorTower, "scenery-ruins-meshy", ruinsOdd, 13.0, IDOL_POOL_SINK.ruins),
+    pool(assets.ioncBoostArch, "scenery-arches", archesEven, IDOL_POOL_SINK.arches),
+    meshyPool(MESHY_ASSETS.ioncCanyonArch, "scenery-arches-meshy", archesOdd, 16.0, IDOL_POOL_SINK.arches)
   ].filter((n): n is Node => n !== null);
 }
 

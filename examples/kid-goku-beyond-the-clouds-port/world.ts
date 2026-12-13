@@ -5,7 +5,8 @@
  * warning decals, pooled particles and post (cinematic bloom, SSR, grade and vignette on top of the outdoor-day look, with
  * crisp linear distance fog and zero DOF/film blur). Everything goes through the public `@aura3d/engine` surface.
  */
-import { camera, cameras, defineAuraAssets, effects, geometry, lights, looks, material, primitives, scene, type AuraApp } from "@aura3d/engine";
+import { camera, cameras, defineAuraAssets, effects, geometry, instances, lights, looks, material, primitives, scene, type AuraApp } from "@aura3d/engine";
+import { MESHY_ASSETS } from "../../apps/showcase-cloud-runner-port/src/meshy-assets";
 import type { Chapter } from "./chapter";
 import { at, frameAt, type V3 } from "./course";
 import { createCameraClearance, createImpactRig, createLocomotion } from "@aura3d/engine/game";
@@ -360,9 +361,38 @@ export function buildWorld(ch: Chapter, rockMap: unknown, grassMap: unknown): Wo
   ground.slope.forEach((m, i) => addMesh(m, `slope-${i}`, scenerySpec({ map: rockMap, mapMix: 0.58, mapScale: 0.5, rim: 0.26 }), undefined, true, 620));
   const scatter = buildScatter(ch);
   scatter.trees.forEach((m, i) => addMesh(m, `trees-${i}`, scenerySpec({ rim: 0.36 }), undefined, false, CULL.trees));
-  // low-poly trees near the road only in the procedural kit: with the Idol models they read as placeholder blob crowns
+  // low-poly trees and dome bushes near the road only in the procedural kit: Meshy lush bushes replace the dome blobs
   if (!IDOL) scatter.nearTrees.forEach((m, i) => addMesh(m, `near-trees-${i}`, scenerySpec({ rim: 0.36 }), undefined, false, CULL.trees));
-  scatter.bushes.forEach((m, i) => addMesh(m, `bushes-${i}`, scenerySpec({ rim: 0.32 }), undefined, false, CULL.bushes));
+  if (!IDOL) scatter.bushes.forEach((m, i) => addMesh(m, `bushes-${i}`, scenerySpec({ rim: 0.32 }), undefined, false, CULL.bushes));
+  if (IDOL) {
+    const meshyBushes: { position: V3; rotation: V3; scale: V3 }[] = [];
+    for (let s = 14; s < ch.length - 20; s += 18) {
+      for (const side of [-1, 1] as const) {
+        const lat = side * (8.5 + ((s * 7 + (side > 0 ? 3 : 1)) % 5) * 1.4);
+        const p = at(s, lat, groundHeight(ch, s, lat) - 0.12);
+        if (!Number.isFinite(p[0]) || !Number.isFinite(p[1]) || !Number.isFinite(p[2])) continue;
+        const sc = 1.15 + ((s * 13) % 7) * 0.14;
+        meshyBushes.push({
+          position: [p[0], p[1], p[2]],
+          rotation: [0, ((s * 1.7 + side) % (Math.PI * 2)), 0],
+          scale: [sc, sc, sc]
+        });
+      }
+    }
+    if (meshyBushes.length) {
+      b.add(
+        instances.model(MESHY_ASSETS.cdLushBush, {
+          name: "meshy-roadside-bushes",
+          scaleMode: "world",
+          role: "setDressing",
+          castShadow: false,
+          receiveShadow: true,
+          transforms: meshyBushes
+        })
+      );
+      drawNodes++;
+    }
+  }
   scatter.rocks.forEach((m, i) => addMesh(m, `rocks-${i}`, scenerySpec({ map: rockMap, mapMix: 0.52, mapScale: 1.2, rim: 0.2 }), undefined, false, CULL.rocks));
   scatter.flowers.forEach((m, i) => addMesh(m, `flowers-${i}`, scenerySpec({ sun: 1.5, rim: 0.14 }), undefined, false, CULL.flowers));
   buildValleyForest(ch).forEach((m, i) => addMesh(m, `valley-forest-${i}`, scenerySpec({ rim: 0.22, sun: 1.0 }), undefined, false, 560));

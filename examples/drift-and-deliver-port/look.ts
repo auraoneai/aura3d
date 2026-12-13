@@ -10,6 +10,7 @@ import { createGradingLut } from "@aura3d/engine/game";
 import { CAR_KINDS, buildCarShell, buildProceduralTrafficFleet, type CarKind, type CarShell } from "./vehicles";
 import { planProps, propNodes, type PropPlan } from "./props";
 import { buildIdolTrafficFleet, idolPedestrianNodes } from "./idol";
+import { MESHY_ASSETS } from "../../apps/showcase-drift-and-deliver-port/src/meshy-assets";
 import type { TrafficWheelRig } from "./wheels";
 import { GROUND_HALF, SIDEWALK_MID, WALLS, blockDecals, buildCity, buildFurniture, buildProps, facadeKey, farCity, roadPlane, type Furniture, type RoofInfo } from "./city";
 import { daySkyOptions, farCitySpec, shiftFarSpec, shiftSkySpec } from "./sky";
@@ -477,6 +478,25 @@ export function buildLook(world: { blocks: readonly Block[]; buildings: readonly
         b.add(n.runtime({ id: name }));
       } else b.add(n);
     }
+  }
+
+  // ---- Meshy-6 sculpted skyline centerpiece towers inside downtown/midtown block cores (zero street collision change) ----
+  const towerATransforms: { position: [number, number, number]; rotation: [number, number, number]; scale: [number, number, number] }[] = [];
+  const towerBTransforms: { position: [number, number, number]; rotation: [number, number, number]; scale: [number, number, number] }[] = [];
+  for (const blk of world.blocks) {
+    if (blk.park || blk.plaza) continue;
+    const h = blk.district === "downtown" ? 34 : blk.district === "midtown" ? 26 : 19;
+    const w = 13.5;
+    const yaw = ((Math.abs(blk.i * 3 + blk.j * 7)) % 4) * (Math.PI / 2);
+    const xf = { position: [blk.x, 0, blk.z] as [number, number, number], rotation: [0, yaw, 0] as [number, number, number], scale: [w, h, w] as [number, number, number] };
+    if ((blk.i + blk.j) % 2 === 0) towerATransforms.push(xf);
+    else towerBTransforms.push(xf);
+  }
+  if (towerATransforms.length) {
+    b.add(instances.model(MESHY_ASSETS.gcCityTowerA, { name: "meshy-city-towers-a", scaleMode: "world", role: "setDressing", castShadow: false, receiveShadow: true, transforms: towerATransforms }));
+  }
+  if (towerBTransforms.length) {
+    b.add(instances.model(MESHY_ASSETS.gcCityTowerB, { name: "meshy-city-towers-b", scaleMode: "world", role: "setDressing", castShadow: false, receiveShadow: true, transforms: towerBTransforms }));
   }
 
   // ---- street furniture, trees and pedestrians: one merged static mesh in palette colours (Idol pass: people are instanced models) ----

@@ -1,4 +1,5 @@
-import { camera, defineAuraAssets, effects, environments, game, geometry, instances, lights, material, primitives, scene, sky, text3D, type AuraModelMaterialOverride, type AuraTransformSpec } from "@aura3d/engine";
+import { camera, defineAuraAssets, effects, environments, game, geometry, instances, lights, material, model, primitives, scene, sky, text3D, type AuraModelMaterialOverride, type AuraTransformSpec } from "@aura3d/engine";
+import { MESHY_ASSETS } from "./meshy-assets";
 import type { GridAssetKey } from "./aura-assets";
 import {
   beaconDiscGeometrySpec,
@@ -89,15 +90,24 @@ export const buildingLayoutRight = (i: number) => buildingLayout(BUILDING_SPECS[
 // Procedural multi-material SF facades (`art/proceduralModels.ts`) need zero network GLB probes; kept as an async no-op for `main.ts`.
 export async function probeBuildingModels(): Promise<void> {}
 
-function buildingNode(spec: (typeof BUILDING_SPECS)[number], name: string, lay: ReturnType<typeof buildingLayout>, look: SkyLook, x: number, z: number, seed: number) {
-  return buildStreetBuildingNode(
-    spec.key,
+const MESHY_SF_BUILDINGS = [
+  MESHY_ASSETS.gdSfVictorian,
+  MESHY_ASSETS.gdSfBrownstone,
+  MESHY_ASSETS.gdSfOfficeTower
+] as const;
+
+function buildingNode(_spec: (typeof BUILDING_SPECS)[number], name: string, lay: ReturnType<typeof buildingLayout>, _look: SkyLook, x: number, z: number, seed: number) {
+  const asset = MESHY_SF_BUILDINGS[Math.abs(seed) % MESHY_SF_BUILDINGS.length]!;
+  return model(asset, {
     name,
-    { frontage: spec.x * lay.scale, height: lay.height, depth: spec.z * lay.scale },
-    look,
-    [x, 0, z],
-    seed
-  );
+    targetHeight: lay.height,
+    role: "setDressing",
+    castShadow: false,
+    receiveShadow: true
+  })
+    .position(x, 0, z)
+    .rotate(0, x < 0 ? Math.PI / 2 : -Math.PI / 2, 0)
+    .runtime(game.runtimeNode(name));
 }
 
 export const PLAYER_ASSET: Readonly<Record<PlayableCarId, GridAssetKey>> = {
