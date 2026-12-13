@@ -22,9 +22,9 @@ import {
  */
 
 const hdriAssets = defineAuraAssets({
-  studioSmall: { type: "texture", format: "hdr", url: "/fixtures/environment-corpus/hdri/studio_small_08_1k.hdr", hash: "f6a989f89432eb4e" },
-  kloppenheim: { type: "texture", format: "hdr", url: "/fixtures/environment-corpus/hdri/kloppenheim_06_puresky_1k.hdr", hash: "206c67e3a1b99228" },
-  missing: { type: "texture", format: "hdr", url: "/fixtures/environment-corpus/hdri/b3-does-not-exist.hdr", hash: "b3missing00000000" }
+  studioSmall: { type: "texture", format: "hdr", url: "/fixtures/environment-corpus/hdri/studio_small_08_1k.hdr", hash: "f6a989f89432eb4eee3191364a9c1ceed195c4ec3544173a3c04fd96cb91d0ba" },
+  kloppenheim: { type: "texture", format: "hdr", url: "/fixtures/environment-corpus/hdri/kloppenheim_06_puresky_1k.hdr", hash: "206c67e3a1b992282821cf06662bdd69bbb4915c1c4444a66338a40d6a7d4e34" },
+  missing: { type: "texture", format: "hdr", url: "/fixtures/environment-corpus/hdri/b3-does-not-exist.hdr" }
 });
 
 export type B3VariantId = "baseline" | "hdri" | "hdriFallback" | "dualProbe" | "envDim" | "typedHidden" | "urlHidden";
@@ -179,12 +179,13 @@ async function waitForAppDraw(app: ReturnType<typeof createAuraApp>): Promise<vo
 async function waitForIblPixelBacked(app: ReturnType<typeof createAuraApp>): Promise<void> {
   const started = performance.now();
   while (performance.now() - started < 240_000) {
-    if (app.diagnostics().renderer?.environment?.iblPixelBacked) break;
+    const environment = app.diagnostics().renderer?.environment;
+    if (environment?.iblPixelBacked || environment?.hdriStatus === "fallback") break;
     await new Promise((resolve) => setTimeout(resolve, 100));
   }
   const environment = app.diagnostics().renderer?.environment;
   if (!environment?.iblPixelBacked) {
-    throw new Error(`B3 HDRI upgrade never landed: ${JSON.stringify(environment)} warnings=${JSON.stringify(app.diagnostics().warnings)}`);
+    throw new Error(`B3 HDRI upgrade never landed: ${JSON.stringify(environment)} warnings=${JSON.stringify(app.diagnostics().renderer?.warnings)}`);
   }
   await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
   app.step(1 / 60);
