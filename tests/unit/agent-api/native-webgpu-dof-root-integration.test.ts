@@ -14,10 +14,10 @@ import type { PostPipelineOptions } from "../../../packages/rendering/src/contra
 import { RendererPostprocessPipeline, postV2SeamDeclineReason, validateNativeDofRoute } from "../../../packages/rendering/src/renderer/PostprocessExecution";
 import type { RendererHost } from "../../../packages/rendering/src/renderer/RendererHost";
 
-function authoredOptions(): RendererPostProcessOptions {
+function authoredOptions(sensorHeightMm?: number): RendererPostProcessOptions {
   recordAuthoredPostContext({ flags: createTrustedQrFlags({ A3D_QR_POST: true }), options: {} });
   return createProductionRuntimePostprocess(scene()
-    .add(effects.depthOfField({ focusDistance: 3, fStop: 4, focalLength: 50, maxBlur: 6 }))
+    .add(effects.depthOfField({ focusDistance: 3, fStop: 4, focalLength: 50, maxBlur: 6, ...(sensorHeightMm === undefined ? {} : { sensorHeightMm }) }))
     .add(effects.antiAlias({ mode: "off" }))
     .toJSON(), [], 4, 4);
 }
@@ -113,13 +113,14 @@ describe("root-authored depth of field on native WebGPU", () => {
   });
 
   it.each([false, true])("validates the compiler result and presents one native stage (async=%s)", async asynchronous => {
-    const authored = authoredOptions();
+    const authored = authoredOptions(18);
     const pipeline = authored.pipeline as PostPipelineOptions;
     const fixture = mockNativeFrame();
     try {
       expect(authored.v2).toBe(true);
       expect(authored.depthOfField).toBeTruthy();
       expect(pipeline.dof).toMatchObject({ focusDistance: 3, fStop: 4, focalLengthMm: 50, maxBlurPx: 6 });
+      expect(pipeline.dof).toMatchObject({ sensorHeightMm: 18 });
       expect(createRendererPostprocessPasses(authored).map(pass => pass.name)).toContain("depth-of-field");
       expect(() => validateNativeDofRoute(authored, pipeline, fixture.scopeId)).not.toThrow();
       const withFrame = { ...authored, postFrameContext: fixture.postFrameContext };
@@ -131,6 +132,11 @@ describe("root-authored depth of field on native WebGPU", () => {
       expect(sent.passes.map(pass => pass.name)).not.toContain("depth-of-field");
       expect(sent.passes.map(pass => pass.name)).toContain("tone-mapping");
     } finally { fixture.close(); }
+  });
+
+  it("defaults sensor height to 24 mm and rejects out-of-range authored values before submission", () => {
+    expect((authoredOptions().pipeline as PostPipelineOptions).dof).toMatchObject({ sensorHeightMm: 24 });
+    for (const value of [0, 100.01, Infinity, NaN]) expect(() => authoredOptions(value)).toThrow(/sensorHeightMm/);
   });
 
   it.each([false, true])("reaches the renderer's subsequent native-frame guard (async=%s)", async asynchronous => {

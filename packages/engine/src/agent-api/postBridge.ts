@@ -1003,7 +1003,7 @@ export const POST_EFFECT_FIELDS: Readonly<Record<string, readonly string[]>> = {
   "volumetric-fog": ["density", "color", "volumetricQuality", "lightPosition", "heightFalloff", "heightReference", "godRayDensity"],
   // Lane 514: `effects.godRays`: the S4 stage alone (no forward fog).
   "god-rays": ["density", "color", "lightPosition", "godRayDensity", "godRayDirection", "decay", "samples"],
-  "depth-of-field": ["focusDistance", "fStop", "focalLength", "maxBlur", "tiltShift"],
+  "depth-of-field": ["focusDistance", "fStop", "focalLength", "maxBlur", "tiltShift", "sensorHeightMm"],
   "motion-blur": ["shutter", "maxBlur", "samples", "tileSize", "timeScale"],
   // GU47 E-C (EC-6): S3 roughness hint (cutoff 0.5) and hit thickness.
   "screen-space-reflections": ["maxDistance", "intensity", "roughness", "thickness"],
@@ -1073,6 +1073,11 @@ export function validatePostEffectNode(node: AuraEffectNode): readonly PostField
   // built without the bridge marker fall back to validating every own key.
   const keys = node.postAuthored ?? Object.keys(node);
   const inert = node.postAuthored !== undefined ? POST_EFFECT_INERT_FIELDS[node.effect] ?? [] : [];
+  const sensor = node.sensorHeightMm;
+  if (node.effect === "depth-of-field" && sensor !== undefined && (!Number.isFinite(sensor) || sensor < 1 || sensor > 100)) {
+    diagnostics.push({ code: "POST_FIELD_UNSUPPORTED", effect: node.effect, field: "sensorHeightMm",
+      message: "effects.depthOfField sensorHeightMm must be finite and in [1, 100]." });
+  }
   for (const key of keys) {
     if (!inert.includes(key) && (POST_EFFECT_COMMON_FIELDS.includes(key) || fields.includes(key))) continue;
     if (deprecated.includes(key)) {
@@ -1650,7 +1655,7 @@ export function createRootPostPipeline(
         focalLengthMm: numberField(dofNode, "focalLength", 50),
         maxBlurPx: numberField(dofNode, "maxBlur", 12),
         halfRes: tierResolution?.dof.enabled === true ? tierResolution.dof.halfRes : true,
-        sensorHeightMm: 24,
+        sensorHeightMm: dofNode.sensorHeightMm ?? 24,
         // GU47 E-C (EC-8): screen-space band mode replaces the thin-lens CoC.
         ...(dofTiltShiftOf(dofNode) ? { tiltShift: dofTiltShiftOf(dofNode) } : {})
       }

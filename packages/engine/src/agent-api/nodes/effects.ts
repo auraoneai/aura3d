@@ -267,6 +267,7 @@ export const vfxEffectBuilders = /* @__PURE__ */ lazyNamespace(() => ({
       ...(options.focusDistance !== undefined ? { focusDistance: options.focusDistance } : {}),
       ...(options.fStop !== undefined ? { fStop: options.fStop } : {}),
       ...(options.focalLength !== undefined ? { focalLength: options.focalLength } : {}),
+      ...(options.sensorHeightMm !== undefined ? { sensorHeightMm: options.sensorHeightMm } : {}),
       postAuthored: options.postAuthored ?? Object.keys(options).filter((key) => key !== "postAuthored")
     }, "tiltShift", options.tiltShift !== undefined ? { ...options.tiltShift } : undefined)),
   /**

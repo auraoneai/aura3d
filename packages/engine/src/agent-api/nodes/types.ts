@@ -1178,6 +1178,8 @@ export interface AuraEffectNode extends AuraTransformSpec {
   readonly focusDistance?: number;
   readonly fStop?: number;
   readonly focalLength?: number;
+  /** Depth-of-field sensor height in millimetres (1–100, default 24). */
+  readonly sensorHeightMm?: number;
   /** CCR-03-11 §8.6: authored TAA sharpening override (defaults 0.2 at Ultra). */
   readonly sharpness?: number;
   /** Outline width in pixels, 1-6 (muse3jsparity-PRD A3). */
