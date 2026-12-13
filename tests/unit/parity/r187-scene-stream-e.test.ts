@@ -1,9 +1,54 @@
 import { describe, expect, it } from "vitest";
 import { Skeleton } from "@aura3d/animation";
-import { createCornerFramedCamera, frameCorners, PerspectiveCamera, SceneNode } from "@aura3d/scene";
+import { createCornerFramedCamera, frameCorners, PerspectiveCamera, Renderable, Scene, SceneNode } from "@aura3d/scene";
 import { Vector3, Matrix4 } from "@aura3d/math";
+import { Geometry, MockRenderDevice, Renderer, UnlitMaterial } from "../../../packages/rendering/src";
 
 describe("R187 scene stream E", () => {
+  it("R187-433: applies ancestor visibility and camera layers independently without changing child metadata", async () => {
+    const scene = new Scene();
+    const parent = scene.createNode("parent");
+    const child = scene.createNode("child");
+    const sibling = scene.createNode("sibling");
+    scene.root.addChild(parent).addChild(sibling);
+    parent.addChild(child);
+    parent.layers.set(7);
+    child.layers.set(1);
+    sibling.layers.set(0);
+    child.userData.source = { id: 42 };
+    const sourceMetadata = child.userData.source;
+    for (const node of [child, sibling]) node.renderable = new Renderable({ geometry: "triangle", material: "unlit" });
+    const geometry = Geometry.triangle();
+    const material = new UnlitMaterial();
+    const renderer = await Renderer.create({ backend: "mock", width: 4, height: 4 });
+    const camera = new PerspectiveCamera();
+    camera.transform.setPosition(0, 0, 5);
+    const source = { scene, geometryLibrary: { triangle: geometry }, materialLibrary: { unlit: material }, frustumCulling: false };
+    const drawn = () => {
+      renderer.render({ source, camera });
+      return (renderer.device as MockRenderDevice).drawCommands.map(command => command.label).sort();
+    };
+    try {
+      camera.layerMask = 3;
+      parent.visible = false;
+      expect(drawn()).toEqual(["sibling"]);
+      camera.layers.set(1);
+      expect(drawn()).toEqual([]);
+      parent.visible = true;
+      expect(drawn()).toEqual(["child"]);
+      camera.layers.set(0);
+      expect(drawn()).toEqual(["sibling"]);
+      expect(child.userData.source).toBe(sourceMetadata);
+      expect(child.userData).toEqual({ source: { id: 42 } });
+      expect(child.layers.mask).toBe(2);
+    } finally {
+      renderer.dispose();
+      material.dispose();
+      geometry.dispose();
+      scene.dispose();
+    }
+  });
+
   it("R187-434: resolves the first matching sibling and restricts IDs to the subtree", () => {
     const parent = new SceneNode({ name: "parent" });
     const first = new SceneNode({ name: "shared" });
