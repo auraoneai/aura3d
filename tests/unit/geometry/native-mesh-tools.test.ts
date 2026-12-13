@@ -120,6 +120,29 @@ describe("native mesh modifiers", () => {
     expect(input.positions).toEqual([16_777_216, 0, 0, 16_777_218, 0, 0, 16_777_216, 1, 0]);
   });
 
+  it("keeps base and morph tangents when tessellation fills in implicit normals", () => {
+    const input: AuraCustomGeometrySpec = {
+      kind: "aura-custom-geometry",
+      positions: [0, 0, 0, 2, 0, 0, 0, 1, 0], indices: [0, 1, 2],
+      tangents: [1, 0, 0, -1, 1, 0, 0, -1, 1, 0, 0, -1],
+      morphTargets: [{ positions: Array(9).fill(0), tangents: [0, 0, 0, 0, 2, 0, 0, 4, 0] }]
+    };
+    const { geometry } = tessellateAuraMesh(input, { maxEdgeLength: 2, maxOperations: 1 });
+    expect(geometry.normals).toHaveLength(12);
+    expect(Array.from(geometry.tangents!)).toEqual([...input.tangents!, 1, 0, 0, -1]);
+    const morph = geometry.morphTargets![0]!.tangents!;
+    const vertices = Array.from({ length: 4 }, (_, i) => ({
+      position: Array.from(geometry.positions).slice(i * 3, i * 3 + 3),
+      delta: Array.from(morph).slice(i * 3, i * 3 + 3)
+    }));
+    expect(vertices).toEqual(expect.arrayContaining([
+      { position: [0, 0, 0], delta: [0, 0, 0] },
+      { position: [2, 0, 0], delta: [0, 2, 0] },
+      { position: [0, 1, 0], delta: [0, 4, 0] },
+      { position: [1, 0.5, 0], delta: [0, 3, 0] }
+    ]));
+  });
+
   it("keeps implicit smooth normals stable when subdivision changes face areas", () => {
     const input: AuraCustomGeometrySpec = {
       kind: "aura-custom-geometry",

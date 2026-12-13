@@ -311,10 +311,11 @@ function copyVertex(mesh: Mesh, source: number): number {
   for (const stream of mesh.streams) for (let c = 0; c < stream.size; c += 1) stream.values.push(stream.values[source * stream.size + c]!);
   return index;
 }
-function recomputeNormals(mesh: Mesh, message = "Vertex normals were regenerated from the output faces."): void {
-  // The old tangent frame was authored against the previous vertex normals.
+function invalidateTangents(mesh: Mesh): void {
   const tangentIndex = mesh.streams.findIndex((stream) => stream.kind === "tangent");
   if (tangentIndex !== -1) mesh.streams.splice(tangentIndex, 1);
+}
+function recomputeNormals(mesh: Mesh, message = "Vertex normals were regenerated from the output faces."): void {
   let normal = mesh.streams.find((s) => s.kind === "normal");
   if (!normal) {
     normal = { kind: "normal", name: "normal", size: 3, values: [] };
@@ -509,6 +510,7 @@ export function simplifyAuraMesh(source: AuraCustomGeometrySpec, options: AuraMe
   if (operations) {
     mesh.diagnostics.push({ code: "topology-reduced", message: `Collapsed ${operations} edges; input triangles and geometric detail were removed.` });
     mesh.diagnostics.push({ code: "attributes-interpolated", message: "Collapsed-edge positions, attributes and morphs were averaged; discrete attributes may require repair." });
+    invalidateTangents(mesh);
     recomputeNormals(mesh);
   }
   if (mesh.faces.length > options.targetTriangleCount) mesh.diagnostics.push({ code: operations >= limit ? "operation-limit" : "target-unreachable", message: `Stopped at ${mesh.faces.length} triangles without crossing topology or material boundaries.` });
@@ -567,6 +569,7 @@ export function splitAuraMeshEdges(source: AuraCustomGeometrySpec, options: Aura
     }
   }
   if (mesh.vertexCount > originalCount) mesh.diagnostics.push({ code: "vertices-split", message: "Vertices were duplicated to separate crease, material or draw boundaries." });
+  invalidateTangents(mesh);
   recomputeNormals(mesh);
   return finish(mesh, true);
 }
