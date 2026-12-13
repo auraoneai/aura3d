@@ -44,7 +44,7 @@ and version, retains every emitted module and successful bundle, and writes
 
 ## Results
 
-Measured Aura3D commit: `3fcaf0b002fc80ae0af9a6d2e18ecf2a180238b2` (batch 18).
+Measured Aura3D commit: `27561f437ebef600ac395aa57fb3c9d8c62764e3` (batch 19).
 [Summary](./r187-evaluation-summary.json) ·
 [All 100 per-port receipts](./r187-evaluation-results.jsonl) (one JSON object per line).
 
@@ -52,7 +52,7 @@ Measured Aura3D commit: `3fcaf0b002fc80ae0af9a6d2e18ecf2a180238b2` (batch 18).
 | --- | ---: | ---: | ---: | ---: |
 | Existing M1 counter | 37 | 177 (+77) | 40 (+20) | 0 |
 | Expanded mapping table (including generated rows) | 37 | 181 (+81) | 40 (+20) | 0 |
-| Occurrences in the 100 port reports | 149 | 2,118 (+2,018) | 251 (+231) | 0 |
+| Occurrences in the 100 port reports | 149 | 2,121 (+2,021) | 250 (+230) | 0 |
 
 M1 counts table rows, not occurrences. The corpus totals count repeat
 occurrences in different call sites and programs; they are reported separately
@@ -89,8 +89,8 @@ message. Each retained other blockers, notably `three/tsl`.
 | Scope | Highest-frequency sites in the current evaluation, in descending order |
 | --- | --- |
 | Approximate | renderer.setSize 198; Mesh 169; Scene 103; PerspectiveCamera 98; renderer.setPixelRatio 95; renderer.setAnimationLoop 89; WebGLRenderer 83; renderer.render 83; OrbitControls import 49 / constructor 49; PlaneGeometry 44; DirectionalLight 43; MeshBasicMaterial 41; MeshPhongMaterial 38 |
-| None | stats.js add-on 38; lil-gui add-on 31; three/tsl 17; Inspector add-on 16; DRACOLoader add-on 9; RenderPipeline 7; FontLoader import 5 / constructor 5; TextGeometry import 5; InstancedBufferAttribute 5; UltraHDRLoader add-on 5; XRControllerModelFactory add-on 5 |
-| Surviving Three.js package imports | stats.js add-on 38; lil-gui add-on 31; three/tsl 17; Inspector 16; DRACOLoader 9; FontLoader 5; TextGeometry 5; UltraHDRLoader 5; XRControllerModelFactory 5; VRButton 4 |
+| None | stats.js add-on 38; lil-gui add-on 30; three/tsl 17; Inspector add-on 16; DRACOLoader add-on 9; RenderPipeline 7; FontLoader import 5 / constructor 5; TextGeometry import 5; InstancedBufferAttribute 5; UltraHDRLoader add-on 5; XRControllerModelFactory add-on 5 |
+| Surviving Three.js package imports | stats.js add-on 38; lil-gui add-on 30; three/tsl 17; Inspector 16; DRACOLoader 9; FontLoader 5; TextGeometry 5; UltraHDRLoader 5; XRControllerModelFactory 5; VRButton 4 |
 
 ### Batch 2: typeface loading
 
@@ -241,9 +241,19 @@ not change.
 
 ### Batch 18: plane defaults and chained colors
 
+Evaluated `3fcaf0b002fc80ae0af9a6d2e18ecf2a180238b2`.
+
 A one-argument `PlaneGeometry` keeps the source's independent default
 height of 1. Chained color methods in `webgl_camera_logarithmicdepthbuffer`
 and `webgl_lights_hemisphere` keep their mutable Color receiver instead
 of being called on hex strings. The final assignment may still require
 conversion to an Aura color option. M1, bundle and run totals did not
 change.
+
+### Batch 19: tuning controls declared after panel creation
+
+`webgl_points_sprites` now emits a native texture toggle and no longer
+imports lil-gui. Its stats.js import still blocks the bundle. Numeric
+sliders with two literal bounds now carry lil-gui's implicit increment;
+the corpus did not exercise that shape in an otherwise supported panel.
+M1, bundle and run totals did not change.
