@@ -20,6 +20,7 @@ import { QUALITY_TIERS } from "../../../../packages/rendering/src/contracts/qual
 import { setRendererQrFlags } from "../../../../packages/rendering/src/renderer/FrameGraph";
 import { RendererShadowOrchestrator } from "../../../../packages/rendering/src/renderer/ShadowOrchestration";
 import { createLeanCoreShaderLibrary } from "../../../../packages/rendering/src/ShaderLibraryCore";
+import { snapshotForAudit } from "../../../../packages/game/src/art/snapshot";
 import {
   PRD02_SHADOW_LOOKUP_UNIFORM,
   executePrd02BridgedShadowMap,
@@ -28,7 +29,7 @@ import {
   shadowFrameCamera,
   takePrd02BridgedShadowFrame
 } from "../../../../packages/rendering/src/shadows/Prd02ShadowBridge";
-import { createPrd02ShadowsContributor } from "../../../../packages/rendering/src/shadows/Prd02ShadowsContributor";
+import { createPrd02ShadowsContributor, prd02ShadowDiagnostics } from "../../../../packages/rendering/src/shadows/Prd02ShadowsContributor";
 
 const FLAGS_ON = resolveQrFlags({ options: { A3D_QR_LIGHTING: true } });
 const BASE = resolveQrFlags({ options: ["none"] });
@@ -52,6 +53,15 @@ function sunLight(overrides: Partial<CollectedLight> = {}): CollectedLight {
     kind: "directional", color: [1, 1, 1], intensity: 2, position: [3, 4, 3],
     direction: [-0.5, -0.7, -0.5], range: 0, spotAngle: 0, penumbra: 0,
     castsShadow: true, layerMask: 1, source: { id: "sun", name: "sun", visible: true },
+    ...overrides
+  } as unknown as CollectedLight;
+}
+
+function pointLight(name: string, overrides: Partial<CollectedLight> = {}): CollectedLight {
+  return {
+    kind: "point", color: [1, 1, 1], intensity: 10, position: [1, 2, 3],
+    direction: [0, -1, 0], range: 12, spotAngle: 0, penumbra: 0,
+    castsShadow: true, layerMask: 1, source: { id: name, name, visible: true },
     ...overrides
   } as unknown as CollectedLight;
 }
@@ -99,6 +109,68 @@ describe("T0-26 prd02 shadow bridge (legacy forward consumer)", () => {
     const frame = takePrd02BridgedShadowFrame(device);
     expect(frame?.uniforms.cascadeTextures[0]).toBe(map!.cascades![0]!.shadowMap.texture.texture);
     expect(takePrd02BridgedShadowFrame(device)).toBeNull();
+  });
+
+  it("records the sun and one point-light diagnostics row without running the contributor", () => {
+    const { device } = countingDevice();
+    device.beginFrame(256, 256);
+    executePrd02BridgedShadowMap({
+      device, source: source({ collectedLights: [sunLight(), pointLight("point-0")] }),
+      items: [item()], camera: camera(), flags: FLAGS_ON
+    });
+    device.endFrame();
+
+    expect(prd02ShadowDiagnostics(device)).toMatchObject({
+      shadows: [{ light: "sun" }, { light: "local-0" }],
+      droppedFeatures: []
+    });
+  });
+
+  it("records a dropped point light on the tile plan without cube blocks", () => {
+    const { device } = countingDevice();
+    device.beginFrame(256, 256);
+    executePrd02BridgedShadowMap({
+      device,
+      source: source({ collectedLights: [sunLight(), pointLight("point-0"), pointLight("point-1")] }),
+      items: [item()], camera: camera(), flags: FLAGS_ON
+    });
+    device.endFrame();
+
+    expect(prd02ShadowDiagnostics(device)?.droppedFeatures).toContain("shadow.localLight:1");
+  });
+
+  it("clears prior rows when the following bridge frame bails without casters", () => {
+    const { device } = countingDevice();
+    device.beginFrame(256, 256);
+    executePrd02BridgedShadowMap({
+      device, source: source({ collectedLights: [sunLight(), pointLight("point-0")] }),
+      items: [item()], camera: camera(), flags: FLAGS_ON
+    });
+    device.endFrame();
+    expect(prd02ShadowDiagnostics(device)?.shadows).toHaveLength(2);
+
+    executePrd02BridgedShadowMap({
+      device, source: source(), items: [], camera: camera(), flags: FLAGS_ON
+    });
+
+    expect(prd02ShadowDiagnostics(device)).toEqual({ shadows: [], droppedFeatures: [] });
+  });
+
+  it("exposes bridge local-shadow drops through snapshotForAudit", () => {
+    const { device } = countingDevice();
+    device.beginFrame(256, 256);
+    executePrd02BridgedShadowMap({
+      device,
+      source: source({ collectedLights: [sunLight(), pointLight("point-0"), pointLight("point-1")] }),
+      items: [item()], camera: camera(), flags: FLAGS_ON
+    });
+    device.endFrame();
+
+    const snapshot = snapshotForAudit({
+      scene: { nodes: [] },
+      lighting: { diagnostics: () => prd02ShadowDiagnostics(device) }
+    } as never, { assets: {} });
+    expect(snapshot.droppedLocalShadows).toEqual(["shadow.localLight:1"]);
   });
 
   it("allocates nothing without a sun, casters, camera, or with shadows killed", () => {
