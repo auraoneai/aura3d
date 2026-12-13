@@ -61,12 +61,16 @@ export interface TslWgslStages {
 
 /**
  * Scene fog, the WGSL form of the `environment_fog_common` GLSL chunk the fog wrapper includes: linear, exponential or
- * exponential-squared by distance, height falloff, maximum opacity, and the volumetric inscatter lobe with its dither.
+ * exponential-squared by view depth, height falloff, maximum opacity, and the volumetric inscatter lobe with its dither.
  */
 const SCENE_FOG_WGSL = [
   "fn tslSceneFog(color: vec3<f32>, world: vec3<f32>, screen: vec2<f32>) -> vec3<f32> {",
   "  let toCamera = aura.u_cameraPosition - world;",
   "  let distanceToCamera = length(toCamera);",
+  "  var fogDepth = distanceToCamera;",
+  "  if (any(aura.u_a3dFogDepthPlane.xyz != vec3f(0.0))) {",
+  "    fogDepth = dot(aura.u_a3dFogDepthPlane, vec4f(world, 1.0));",
+  "  }",
   "  var height = 1.0;",
   "  if (aura.u_environmentFogHeightFalloff > 0.0) {",
   "    height = exp(-max(0.0, world.y - aura.u_environmentFogHeightReference) * aura.u_environmentFogHeightFalloff);",
@@ -74,11 +78,11 @@ const SCENE_FOG_WGSL = [
   "  var factor = 0.0;",
   "  if (aura.u_environmentFogEnabled >= 0.5) {",
   "    if (aura.u_environmentFogMode < 1.5) {",
-  "      factor = (distanceToCamera - aura.u_environmentFogNear) / max(aura.u_environmentFogFar - aura.u_environmentFogNear, 0.000001);",
+  "      factor = smoothstep(aura.u_environmentFogNear, aura.u_environmentFogFar, fogDepth);",
   "    } else if (aura.u_environmentFogMode < 2.5) {",
-  "      factor = 1.0 - exp(-max(aura.u_environmentFogDensity, 0.0) * distanceToCamera);",
+  "      factor = 1.0 - exp(-max(aura.u_environmentFogDensity, 0.0) * max(fogDepth, 0.0));",
   "    } else {",
-  "      let scaled = max(aura.u_environmentFogDensity, 0.0) * distanceToCamera;",
+  "      let scaled = max(aura.u_environmentFogDensity, 0.0) * fogDepth;",
   "      factor = 1.0 - exp(-(scaled * scaled));",
   "    }",
   "    factor = clamp(factor * height, 0.0, 1.0) * clamp(aura.u_environmentFogMaxOpacity, 0.0, 1.0);",

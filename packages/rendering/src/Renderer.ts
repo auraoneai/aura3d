@@ -87,7 +87,7 @@ import { materialLobes } from "./contracts/materialLobes";
 import { shaderFeaturesFor } from "./contracts/program";
 import { featuresForGeometry, materialRoutesToGeneratedProgram, withLiveAlphaCutoff } from "./program/MaterialFeatures";
 import { selectShaderFeatureBits } from "./program/FeatureSelect";
-import { DEPTH_COVERAGE_FEATURE, PROGRAM_OUTPUT_SRGB_FEATURE } from "./program/ProgramFeatures";
+import { DEPTH_COVERAGE_FEATURE, PROGRAM_OUTPUT_SRGB_FEATURE, PROGRAM_REVERSED_FOG_DEPTH_FEATURE } from "./program/ProgramFeatures";
 import { PROGRAM_OUTPUT_TONE_FEATURE, directOutputTone } from "./output/directOutputTone";
 import { programKey } from "./program/ProgramKey";
 import type { ProgramFeatures } from "./contracts/program";
@@ -100,7 +100,7 @@ import { webgl2DeviceHost } from "./webgl2/Counters";
 import { postDiagnostics, type PostDiagnosticSnapshot, type PostDiagnosticToken } from "./renderer/PostDiagnosticsScope";
 import { disposeRendererProgramCaches, qrCoreGeneratorOn, qrCoreOutputOn, qrGeneratedProgramsOn, qrMaterialsLobeProgramsOn, rendererOutputPass, rendererProgramCache } from "./renderer/qrSubFlags";
 import { resolveCoreOutputPostRoute, withCoreOutputOff, type CoreOutputPostSkipped } from "./renderer/coreOutputPostRoute";
-import { applyPrd02EnvironmentUniforms, assertForwardClippingSupported, forwardDrawReplaySafe, forwardItemBucket, forwardLightBuckets, forwardPassFeatureAxes, generatedSkinningForGeometry, hasForwardDrawHooks, nativeUnlitPrimitiveForGeometry, physicalVertexColorsForGeometry, prd02IblEnvironmentAvailable, selectiveItemsDecline, sortForwardRenderItems, splitForwardItems, type ForwardPassOptions } from "./ForwardPass";
+import { applyPrd02EnvironmentUniforms, assertForwardClippingSupported, forwardDrawReplaySafe, forwardFogMode, forwardItemBucket, forwardLightBuckets, forwardPassFeatureAxes, generatedSkinningForGeometry, hasForwardDrawHooks, nativeUnlitPrimitiveForGeometry, physicalVertexColorsForGeometry, prd02IblEnvironmentAvailable, selectiveItemsDecline, sortForwardRenderItems, splitForwardItems, type ForwardPassOptions } from "./ForwardPass";
 import { MAX_DIRECT_LIGHTS } from "./LightUniforms";
 import { PRD02_IBL_FEATURE } from "./contracts/environment";
 import { setOutputAlphaPreserving } from "./output/outputAlphaPreservation";
@@ -5921,6 +5921,7 @@ export class Renderer {
     // must too or warmed keys never match draw keys.
     const records = new Map<string, Partial<ProgramFeatures>>();
     const route = { core: qrCoreGeneratorOn(flags), lobes: qrMaterialsLobeProgramsOn(flags) };
+    const fog = forwardFogMode(environmentFog);
     for (const item of items) {
       const material = item.material ?? (nativeDepthCoverage ? new UnlitMaterial() : undefined);
       const m = material instanceof MaterialInstance ? material.baseMaterial : material;
@@ -5948,10 +5949,14 @@ export class Renderer {
       // Warm the variant ForwardPass selects from the active frame convention.
       delete selectedFeatures["a3d.logarithmicDepth"];
       if (this.device.getDepthConvention?.()?.mode === "logarithmic") selectedFeatures["a3d.logarithmicDepth"] = true;
+      delete selectedFeatures[PROGRAM_REVERSED_FOG_DEPTH_FEATURE];
+      if (this.device.kind === "webgl2" && this.device.getDepthConvention?.()?.mode === "reversed") {
+        selectedFeatures[PROGRAM_REVERSED_FOG_DEPTH_FEATURE] = true;
+      }
       delete selectedFeatures["a3d.nativePrimitive"];
       const nativePrimitive = nativeUnlitPrimitiveForGeometry(item.geometry, this.device, mf.lighting);
       if (nativePrimitive) selectedFeatures["a3d.nativePrimitive"] = nativePrimitive;
-      let record = featuresForGeometry({ ...mf, features: selectedFeatures }, has);
+      let record = featuresForGeometry({ ...mf, fog: m.fog === false ? "none" : fog, features: selectedFeatures }, has);
       if (record.lighting === "lit" && physicalVertexColorsForGeometry(item.geometry, this.device)) record = { ...record, vertexColors: true };
       // Same bone-texture skinning record ForwardPass draws; a geometry the draw rejects is not warmed.
       try { record = generatedSkinningForGeometry(record, item.geometry, m.name); } catch { continue; }

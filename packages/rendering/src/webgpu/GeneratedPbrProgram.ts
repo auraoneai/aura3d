@@ -129,7 +129,7 @@ export interface GeneratedPbrProgram {
   readonly diffuseTransmission: boolean;
   readonly diffuseTransmissionMap: boolean;
   readonly diffuseTransmissionColorMap: boolean;
-  readonly fog: "none" | "linear" | "exp2" | "height";
+  readonly fog: "none" | "linear" | "exp" | "exp2" | "height";
   readonly clipping: boolean;
   /** Staged per-member loop color; does not authorize batched execution. */
   readonly packedLoopColor: boolean;
@@ -273,7 +273,7 @@ function validateDescriptor(descriptor: GeneratedPbrDescriptor): { baseMap: bool
     unsupported("instancing", "invalid instance metadata or per-instance emissive color");
   }
   if (f.backgroundCoverage) unsupported("backgroundCoverage", "multiple output attachments");
-  if (f.fog !== "none" && f.fog !== "linear" && f.fog !== "exp2" && f.fog !== "height") unsupported("fog", `fog ${f.fog}`);
+  if (f.fog !== "none" && f.fog !== "linear" && f.fog !== "exp" && f.fog !== "exp2" && f.fog !== "height") unsupported("fog", `fog ${f.fog}`);
   if (f.diffuseModel !== "lambert" && f.diffuseModel !== "burley") unsupported("diffuseModel", `diffuse model ${f.diffuseModel}`);
   for (const [name, count] of Object.entries({ dir: f.lights.dir, point: f.lights.point, spot: f.lights.spot })) {
     if (![0, 1, 2, 4, 8].includes(count)) unsupported(`lights.${name}`, `invalid ${name} light bucket`);
@@ -488,7 +488,7 @@ function validateDescriptor(descriptor: GeneratedPbrDescriptor): { baseMap: bool
     USE_OCCLUSION_MAP: occlusionMap, USE_OCCLUSION_MAP_UV1: f.maps.occlusion?.uvSet === 1, USE_OCCLUSION_MAP_TRANSFORM: Boolean(f.maps.occlusion?.transform),
     USE_EMISSIVE_MAP: emissiveMap, USE_EMISSIVE_MAP_UV1: f.maps.emissive?.uvSet === 1, USE_EMISSIVE_MAP_TRANSFORM: Boolean(f.maps.emissive?.transform),
     DOUBLE_SIDED: f.doubleSided, SPECULAR_AA: f.specularAntialiasing, SHADOW_CONTACT: f.shadows.contact,
-    FOG_LINEAR: f.fog === "linear", FOG_EXP2: f.fog === "exp2" || f.fog === "height", FOG_HEIGHT: f.fog === "height", A3D_CLIPPING: f.features["a3d.clipping"] === true,
+    FOG_LINEAR: f.fog === "linear", FOG_EXP: f.fog === "exp", FOG_EXP2: f.fog === "exp2" || f.fog === "height", FOG_HEIGHT: f.fog === "height", A3D_CLIPPING: f.features["a3d.clipping"] === true,
     A3D_PHOTOMETRIC_PROFILE: photometric, A3D_DEPTH_COVERAGE: writesDepthCoverage, A3D_WETNESS: wetness,
     A3D_FOG: prd07Fog !== undefined, A3D_FOG_FROXEL_TIER: prd07Fog === "volumetric", A3D_PRD10_WIND: wind, A3D_PRD04_RIM: rim,
     A3D_INSTANCE_COLOR_EMISSIVE: instanceColorTarget, A3D_INSTANCE_EMISSIVE_ATTRIBUTE: emissiveTarget,
@@ -1644,11 +1644,11 @@ ${logDepth && !writesDepthCoverage ? "struct GeneratedLogDepthOutput { @location
   indirectDiffuse = mix(directDiffuse + indirectDiffuse, transmitted, clamp(material.transmission.x${mode.lobeMaps.transmission !== undefined ? " * transmissionSample" : ""}, 0.0, 1.0));
   directDiffuse = vec3f(0.0);` : ""}${standardSlotLightMapWgsl(slots, physicalIndirect, packedArgument, mode.occlusionMap)}
   let ${f.fog === "none" && !mode.prd07Fog ? "color" : "unfoggedColor"} = clamp(directDiffuse + directSpecular + indirectDiffuse + indirectSpecular + ${mode.instanceEmissive ? "(" : ""}material.emissive.rgb * material.emissive.a${mode.emissiveMap ? " * emissiveSample" : ""}${mode.rim ? " + material.rim.rgb * (material.rim.a * pow(1.0 - clamp(dot(n, view), 0.0, 1.0), max(material.rimParams.x, 0.01)))" : ""}${mode.instanceEmissive ? ") * input.instanceColor.rgb" : ""}, vec3f(0.0), vec3f(65504.0));
-  ${mode.prd07Fog ? "let color = a3dPrd07ApplyFog(unfoggedColor, input.worldPosition);" : ""}
+  ${mode.prd07Fog ? "let color = a3dPrd07ApplyFog(unfoggedColor, input.worldPosition, max(-(frame.view * vec4f(input.worldPosition, 1.0)).z, 0.0));" : ""}
   ${f.fog !== "none" && !mode.prd07Fog ? `let fogDepth = -(frame.view * vec4f(input.worldPosition, 1.0)).z;
-  ${f.fog === "linear" ? "let fogAmount = smoothstep(0.0, 1.0, (fogDepth - material.fogParams.x) / max(material.fogParams.y - material.fogParams.x, 0.0001));" : `let fogDensity = material.fogParams.z${f.fog === "height" ? " * exp(-max(input.worldPosition.y, 0.0) * material.fogParams.w)" : ""};
+  ${f.fog === "linear" ? "let fogAmount = smoothstep(0.0, 1.0, (fogDepth - material.fogParams.x) / max(material.fogParams.y - material.fogParams.x, 0.0001));" : `let fogDensity = material.fogParams.z${f.fog === "height" || f.fog === "exp" ? " * exp(-max(input.worldPosition.y, 0.0) * material.fogParams.w)" : ""};
   let fogDistance = fogDensity * fogDepth;
-  let fogAmount = clamp(1.0 - exp(-fogDistance * fogDistance), 0.0, 1.0);`}
+  let fogAmount = ${f.fog === "exp" ? "1.0 - exp(-max(fogDistance, 0.0))" : "clamp(1.0 - exp(-fogDistance * fogDistance), 0.0, 1.0)"};`}
   let color = mix(unfoggedColor, material.fogColor.rgb, fogAmount);` : ""}
   ${fraction ? "let luma = vec3f(0.2126, 0.7152, 0.0722); let alpha = 2.0 + clamp(dot(indirectDiffuse + indirectSpecular, luma) / max(dot(clamp(color, vec3f(0.0), vec3f(65504.0)), luma), 0.0001), 0.0, 1.0);" : `let alpha = ${f.alphaMode === "blend" ? "base.a" : mode.alphaToCoverage ? "a3dCoverage" : "1.0"};`}
   ${clipping ? "if (!generatedClipRetains(input.worldPosition, input.clipLocal)) { discard; }" : ""}

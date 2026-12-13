@@ -206,7 +206,9 @@ describe("ShaderLibrary", () => {
       expect(compiled.fragment).toContain("float a3dEnvironmentFogFactor(vec3 worldPosition)");
       expect(compiled.fragment).toContain("vec3 a3dApplyEnvironmentFog(vec3 linearColor, vec3 worldPosition)");
       expect(compiled.fragment).toContain("length(u_cameraPosition - worldPosition)");
-      expect(compiled.fragment).toContain("1.0 - exp(-max(u_environmentFogDensity, 0.0) * distanceToCamera)");
+      expect(compiled.fragment).toContain("dot(u_a3dFogDepthPlane, vec4(worldPosition, 1.0))");
+      expect(compiled.fragment).toContain("smoothstep(u_environmentFogNear, u_environmentFogFar, fogDepth)");
+      expect(compiled.fragment).toContain("1.0 - exp(-max(u_environmentFogDensity, 0.0) * max(fogDepth, 0.0))");
       expect(compiled.fragment).toContain("vec3 fogged = a3dApplyEnvironmentFog(max(shaded, vec3(0.0)), v_worldPosition);");
       expect(compiled.fragment).not.toContain("outColor = vec4(a3dPbrEncodeOutput(max(shaded, vec3(0.0))),");
     }

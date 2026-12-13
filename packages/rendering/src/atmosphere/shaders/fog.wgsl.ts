@@ -23,7 +23,7 @@ export const PRD07_FOG_WGSL_FIELDS: readonly { readonly name: string; readonly l
   { name: "prd07FogVolumes", length: 2 * A3D_MAX_FOG_VOLUMES }
 ];
 
-/** `a3dPrd07ApplyFog(color, worldPos)`; `m` is the material struct variable name. */
+/** `a3dPrd07ApplyFog(color, worldPos, viewDepth)`; `m` is the material struct variable name. */
 export function prd07FogWgsl(m = "material"): string {
   return `
 // a3d_prd07_fog (WGSL)
@@ -97,17 +97,17 @@ fn a3dPrd07LegacyFogFactor(worldPosition: vec3f) -> f32 {
   return clamp(factor * heightMultiplier, 0.0, 1.0) * clamp(${m}.prd07FogB.z, 0.0, 1.0);
 }
 
-fn a3dPrd07FogAmount(worldPos: vec3f) -> f32 {
+fn a3dPrd07FogAmount(worldPos: vec3f, viewDepth: f32) -> f32 {
   let mode = ${m}.prd07FogAbsorption.w;
   if (mode == 6.0) { return a3dPrd07LegacyFogFactor(worldPos); }
   let camera = ${m}.prd07FogCamera.xyz;
   let r = worldPos - camera; let d = length(r); let v = r / max(d, 1e-5);
   var tau = 0.0;
   if (mode == 1.0) { tau = a3dPrd07HeightFogTau(camera, v, d); }
-  else if (mode == 2.0) { tau = ${m}.prd07FogA.x * d; }
-  else if (mode == 3.0) { tau = (${m}.prd07FogA.x * d) * (${m}.prd07FogA.x * d); }
+  else if (mode == 2.0) { tau = ${m}.prd07FogA.x * viewDepth; }
+  else if (mode == 3.0) { tau = (${m}.prd07FogA.x * viewDepth) * (${m}.prd07FogA.x * viewDepth); }
   tau += a3dPrd07FogVolumesTau(camera, v, d);
-  let f = select(1.0 - exp(-tau), clamp((d - ${m}.prd07FogRange.x) / (${m}.prd07FogRange.y - ${m}.prd07FogRange.x), 0.0, 1.0), mode == 4.0);
+  let f = select(1.0 - exp(-tau), smoothstep(${m}.prd07FogRange.x, ${m}.prd07FogRange.y, viewDepth), mode == 4.0);
   return min(f, ${m}.prd07FogB.y);
 }
 
@@ -117,7 +117,7 @@ fn a3dPrd07FogInscatter(v: vec3f) -> vec3f {
   return ${m}.fogColor.rgb + ${m}.prd07FogSunColor.rgb * hg * ${m}.prd07FogB.z;
 }
 
-fn a3dPrd07ApplyFog(color: vec3f, worldPos: vec3f) -> vec3f {
+fn a3dPrd07ApplyFog(color: vec3f, worldPos: vec3f, viewDepth: f32) -> vec3f {
   let mode = ${m}.prd07FogAbsorption.w;
   if (mode == 0.0) { return color; }
   let r = worldPos - ${m}.prd07FogCamera.xyz; let v = normalize(r);
@@ -125,7 +125,7 @@ fn a3dPrd07ApplyFog(color: vec3f, worldPos: vec3f) -> vec3f {
     let T = exp(-${m}.prd07FogAbsorption.xyz * length(r));
     return color * T + ${m}.fogColor.rgb * (vec3f(1.0) - T);
   }
-  let f = a3dPrd07FogAmount(worldPos);
+  let f = a3dPrd07FogAmount(worldPos, viewDepth);
   let fogged = select(a3dPrd07FogInscatter(v), ${m}.fogColor.rgb, mode == 6.0);
   return mix(color, fogged, f);
 }

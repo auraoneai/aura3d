@@ -277,6 +277,10 @@ Limits: directional lights only. `material.pbr` and its presets are the receiver
 
 ## Per-material fog opt-out: `fog: false`
 
+Linear, exponential and exponential-squared forward fog use camera-space depth in supported material
+programs. Linear fog eases between `near` and `far` with the r187 smoothstep response. Fog is mixed
+in scene-linear color before Aura3D's output transform.
+
 `fog: false` keeps a material out of the scene fog (three.js `material.fog = false`). It already worked on the
 classic materials and on `material.custom`; it now also works on `material.pbr` and its presets, where the scene fog
 of `effects.fog` used to be applied regardless.

@@ -40,7 +40,7 @@ function camera() {
   return cam;
 }
 
-interface Key { readonly pass: string; readonly shadows: { readonly cascades: number }; readonly lights: { readonly dir: number; readonly point: number } }
+interface Key { readonly pass: string; readonly fog: string; readonly shadows: { readonly cascades: number }; readonly lights: { readonly dir: number; readonly point: number } }
 
 async function withRenderer<T>(fn: (renderer: Renderer) => Promise<T>): Promise<T> {
   const renderer = await Renderer.create({ backend: "mock", width: 320, height: 180, qrFlags: FLAGS });
@@ -71,6 +71,16 @@ describe("generated program warm", () => {
     const all = programs(renderer);
     expect(all.length).toBeGreaterThan(0);
     expect(all.filter((p) => p.pass !== "forward")).toEqual([]);
+  }));
+
+  it("warms the authored fog program and the per-material opt-out", () => withRenderer(async (renderer) => {
+    const { renderItems } = scene();
+    const source = {
+      renderItems: [renderItems[0]!, { ...renderItems[1]!, material: new PBRMaterial({ fog: false }) }],
+      environmentFog: { mode: "exponential" as const, color: [0, 0, 0] as const, density: 0.2, near: 2, far: 10 }
+    };
+    await renderer.precompile(source, camera());
+    expect(new Set(programs(renderer).map((program) => program.fog))).toEqual(new Set(["exp", "none"]));
   }));
 
   it("precompiles anticipated direct-light buckets within the per-view budget", () => withRenderer(async (renderer) => {

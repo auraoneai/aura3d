@@ -458,8 +458,8 @@ export interface LegacyFogUniforms {
 }
 
 /**
- * Verbatim JS port of `a3dEnvironmentFogFactor` (ShaderChunks.ts:475-491). This
- * is the oracle the §8.4 legacy-parity mode (u_fogMode == 6) must match to 1e-6.
+ * CPU reference for the original distance-based formula that §8.4
+ * legacy-parity mode (u_fogMode == 6) must match to 1e-6.
  */
 export function legacyEnvironmentFogFactor(cam: Vec3, worldPos: Vec3, u: LegacyFogUniforms): number {
   if (u.enabled < 0.5) return 0;

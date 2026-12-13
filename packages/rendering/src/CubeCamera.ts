@@ -1,5 +1,5 @@
 import type { EnvironmentLightingOptions, RenderItem } from "./ForwardPass";
-import { CubeCameraReflectionCapture, type CubeCameraReflectionCaptureResult, type CubeCameraReflectionFaceRenderer } from "./ReflectionProbe";
+import { CubeCameraReflectionCapture, type CubeCameraReflectionCaptureResult, type CubeCameraReflectionFace, type CubeCameraReflectionFaceRenderer } from "./ReflectionProbe";
 import type { RenderDeviceDiagnostics, RenderTarget } from "./RenderDevice";
 import type { RenderSource } from "./contracts/renderSource";
 import type { Texture } from "./Texture";
@@ -34,7 +34,7 @@ export interface CubeCameraOptions {
 /** The part of a renderer a cube camera needs: its device and `render`. Any `Renderer` fits. */
 interface CubeCameraRenderer {
   readonly device: ConstructorParameters<typeof CubeCameraReflectionCapture>[0];
-  render(source: RenderSource, camera?: { readonly viewProjectionMatrix: Float32Array }): RenderDeviceDiagnostics;
+  render(source: RenderSource, camera?: Pick<CubeCameraReflectionFace, "viewProjectionMatrix" | "viewMatrix" | "projectionMatrix">): RenderDeviceDiagnostics;
 }
 
 /**
@@ -144,7 +144,11 @@ export function createCubeCamera(renderer: CubeCameraRenderer, options: CubeCame
       renderTarget: face.renderTarget,
       cameraPolicy: "require",
       cameraPosition: face.position
-    }, { viewProjectionMatrix: face.viewProjectionMatrix });
+    }, {
+      viewProjectionMatrix: face.viewProjectionMatrix,
+      viewMatrix: face.viewMatrix,
+      projectionMatrix: face.projectionMatrix
+    });
   };
 
   return {

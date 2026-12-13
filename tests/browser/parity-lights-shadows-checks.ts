@@ -378,6 +378,22 @@ export function defineLightsShadowsTests(backend: Backend): void {
       }
     });
 
+    test("scene fog uses the same view depth across a wide wall", async ({ page }) => {
+      const { frames } = await run(page, server.origin, "fogViewDepth", backend);
+      const t = (4 - 2) / (10 - 2);
+      const srgb = (weight: number) => 255 * (1.055 * weight ** (1 / 2.4) - 0.055);
+      const expected = { none: 255, linear: srgb(1 - t * t * (3 - 2 * t)), exp: srgb(Math.exp(-0.8)), exp2: srgb(Math.exp(-0.64)) };
+      const samples: Record<string, number[]> = {};
+      for (const material of ["basic", "standard", "classic", "node"]) {
+        for (const [mode, value] of Object.entries(expected)) {
+          const name = `${material}-${mode}`;
+          samples[name] = [20, 128, 235].map(x => meanLuma(frames[name]!, x, 128));
+          for (const channel of samples[name]!) expect(Math.abs(channel - value), name).toBeLessThanOrEqual(2);
+        }
+      }
+      console.log(`SCENE_FOG_R187 ${JSON.stringify({ backend, samples })}`);
+    });
+
     test(`a material with fog: false is drawn without the scene fog`, async ({ page }) => {
       const { frames } = await run(page, server.origin, "materialFog", backend);
       const rgb = (name: string, x: number): [number, number, number] => {

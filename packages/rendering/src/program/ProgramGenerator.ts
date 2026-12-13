@@ -250,6 +250,7 @@ function definesFor(f: ProgramFeatures, contributions: readonly Contribution[]):
   // default indirect body and C-03 lobe IBL calls guard on this.
   if (f.environment !== "none") d.A3D_ENV_SAMPLE = true;
   if (f.fog === "linear") d.FOG_LINEAR = true;
+  if (f.fog === "exp") d.FOG_EXP = true;
   if (f.fog === "exp2" || f.fog === "height") d.FOG_EXP2 = true;
   if (f.fog === "height") d.FOG_HEIGHT = true;
   if (f.skinning) d.USE_SKINNING = true;

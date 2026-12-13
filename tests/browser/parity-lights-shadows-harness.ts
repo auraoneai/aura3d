@@ -1,4 +1,4 @@
-import { camera, createAuraApp, effects, geometry, lights, material, primitives, scene } from "@aura3d/engine";
+import { camera, createAuraApp, effects, geometry, lights, material, primitives, scene, tsl } from "@aura3d/engine";
 
 /**
  * three.js r187 parity, step 9: renders each lights-and-shadows capability on a requested backend and returns the
@@ -25,7 +25,7 @@ interface Session {
   dispose(): void;
 }
 
-async function mount(backend: Backend, nodes: readonly unknown[], options: { readonly camera?: unknown; readonly background?: string; readonly lighting?: unknown } = {}): Promise<Session> {
+async function mount(backend: Backend, nodes: readonly unknown[], options: { readonly camera?: unknown; readonly background?: string; readonly lighting?: unknown; readonly authoredFog?: true } = {}): Promise<Session> {
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = SIZE;
   document.body.append(canvas);
@@ -36,6 +36,7 @@ async function mount(backend: Backend, nodes: readonly unknown[], options: { rea
     autoStart: false, resize: false, pixelRatio: 1, strict: true,
     renderer: { qualityProfile: "production", backend, allowFallback: false, shaderFailures: "throw" },
     output: { toneMapping: "none", dither: false },
+    ...(options.authoredFog ? { qualityRebuild: { flags: { A3D_QR_VFX_FOG: true }, allowUrlFlags: false } } : {}),
     ...(options.lighting ? { lighting: options.lighting } : {}),
     scene: builder
   } as never);
@@ -381,6 +382,31 @@ const CASES: Record<string, (backend: Backend) => Promise<Record<string, Shot>>>
       lambertClear: await run("lambert", false),
       lambertFog: await run("lambert", true)
     };
+  },
+  async fogViewDepth(backend) {
+    const surfaces = {
+      basic: material.basic({ color: "#ffffff" }),
+      standard: material.pbr({ color: "#000000", emissive: "#ffffff", emissiveIntensity: 1 }),
+      classic: material.lambert({ color: "#000000", emissive: "#ffffff", emissiveIntensity: 1 }),
+      node: material.node({ colorNode: tsl.vec3(1, 1, 1), fog: true })
+    };
+    const frames: Record<string, Shot> = {};
+    const view = camera.perspective({ position: [0, 0, 4], target: [0, 0, 0], fov: 105 });
+    for (const [name, surface] of Object.entries(surfaces)) {
+      for (const mode of ["none", "linear", "exp", "exp2"] as const) {
+        const wall = primitives.box({ size: [20, 20, 0.02], material: surface, castShadow: false }).position(0, 0, -0.01);
+        const nodes = mode === "none"
+          ? [wall]
+          : [wall, effects.fog({ mode, near: 2, far: 10, density: 0.2, color: "#000000", heightFalloff: 0, maxOpacity: 1 })];
+        const session = await mount(backend, nodes, { camera: view, authoredFog: true });
+        try {
+          frames[`${name}-${mode}`] = await session.shot();
+        } finally {
+          session.dispose();
+        }
+      }
+    }
+    return frames;
   }
 };
 

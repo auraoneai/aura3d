@@ -7,7 +7,7 @@ test.describe("generated forward fog follows r187 view depth", () => {
   test.afterAll(async () => { await server.close(); });
 
   for (const backend of ["webgl2", "webgpu"] as const) {
-    test(`${backend} matches the linear and FogExp2 response across a wall`, async ({ page }, testInfo) => {
+    test(`${backend} matches the linear, exponential and FogExp2 response across a wall`, async ({ page }, testInfo) => {
       test.setTimeout(180_000);
       const errors: string[] = [];
       page.on("pageerror", (error) => errors.push(error.message));
@@ -59,7 +59,7 @@ test.describe("generated forward fog follows r187 view depth", () => {
             camera.transform.setPosition(0, 0, 3);
             camera.updateCameraMatrices();
             for (const [name, material] of Object.entries(materials)) {
-              for (const mode of ["none", "linear", "exponential-squared"] as const) {
+              for (const mode of ["none", "linear", "exponential", "exponential-squared"] as const) {
                 const source = {
                   renderItems: [{ geometry: wall, material, modelMatrix, label: name }],
                   renderTarget: target,
@@ -69,7 +69,7 @@ test.describe("generated forward fog follows r187 view depth", () => {
                   environmentFog: mode === "none" ? false as const : { mode, color: [0, 0, 0] as const, near: 2, far: 10, density: 0.2 }
                 };
                 const diagnostics = await renderer.renderAsync(source, camera);
-                if (diagnostics.visibleObjects !== 1 || diagnostics.drawCalls < 1 || diagnostics.lastError) {
+                if (diagnostics.visibleObjects !== 1 || diagnostics.drawCalls < 1 || diagnostics.lastError || diagnostics.pendingProgramDraws?.count) {
                   throw new Error(`${projection} ${name} ${mode}: ${JSON.stringify(diagnostics)}`);
                 }
                 renderer.device.setRenderTarget(target);
@@ -102,9 +102,10 @@ test.describe("generated forward fog follows r187 view depth", () => {
       const expected = {
         none: 255,
         linear: toSrgbByte(1 - t * t * (3 - 2 * t)),
+        exponential: toSrgbByte(Math.exp(-0.2 * 4)),
         "exponential-squared": toSrgbByte(Math.exp(-((0.2 * 4) ** 2)))
       };
-      expect(result.samples).toHaveLength(12);
+      expect(result.samples).toHaveLength(16);
       for (const sample of result.samples) {
         for (const channel of sample.color) {
           const label = `${sample.projection} ${sample.material} ${sample.mode}`;

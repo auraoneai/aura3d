@@ -135,6 +135,7 @@ const FRAME_BINDINGS: readonly PortableShaderBinding[] = [
   { name: "u_environmentFogNear", kind: "float", required: false },
   { name: "u_environmentFogFar", kind: "float", required: false },
   { name: "u_environmentFogDensity", kind: "float", required: false },
+  { name: "u_a3dFogDepthPlane", kind: "vec4", required: false },
   { name: "u_environmentFogHeightFalloff", kind: "float", required: false },
   { name: "u_environmentFogHeightReference", kind: "float", required: false },
   { name: "u_environmentFogMaxOpacity", kind: "float", required: false },

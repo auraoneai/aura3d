@@ -2420,7 +2420,7 @@ export class ForwardPass extends BaseRenderPass {
     // threejs-parity L7/SR-02: three's `material.fog === false` — the draw
     // binds fog-disabled uniforms while other scene materials keep fog.
     const itemFog = baseMaterial.fog === false ? false : this.options.environmentFog;
-    applyEnvironmentFogUniforms(itemFog, item, shader, uniforms);
+    applyEnvironmentFogUniforms(itemFog, this.options.cameraViewMatrix, item, shader, uniforms);
     if (generated) applyGeneratedFogUniforms(itemFog, shader, uniforms);
     const selectedShadow = selectForwardShadowMap(this.options.shadowMap, item, this.options.cameraViewMatrix, this.options.cameraPosition);
     const effectiveShadow = selectedShadow && this.options.shadowMap && selectedShadow !== this.options.shadowMap
@@ -3605,6 +3605,13 @@ export function forwardLightBuckets(
   };
 }
 
+export function forwardFogMode(fog: ForwardPassOptions["environmentFog"]): ProgramFeatures["fog"] {
+  if (!fog) return "none";
+  if (fog.mode === "linear") return "linear";
+  if (fog.mode === "exponential") return "exp";
+  return fog.heightFalloff === undefined ? "exp2" : "height";
+}
+
 /**
  * Pass-owned feature axes (C-02): lights/shadows/environment/fog shared by every
  * material in the pass. `clustered` is the pass's resolved state; above
@@ -3624,14 +3631,6 @@ export function forwardPassFeatureAxes(
     else if (light.kind === "spot") spot += 1;
     else rect += 1;
   }
-  const fog = options.environmentFog;
-  const fogMode = fog === undefined || fog === false
-    ? "none"
-    : fog.mode === "linear"
-      ? "linear"
-      : fog.heightFalloff !== undefined
-        ? "height"
-        : "exp2";
   const env = options.environmentLighting;
   return {
     lights: forwardLightBuckets(directional, point, spot, rect, clustered, env?.proceduralMap !== undefined),
@@ -3654,7 +3653,7 @@ export function forwardPassFeatureAxes(
         : env?.environmentMapTexture?.texture !== undefined
           ? "equirect"
           : "none",
-    fog: fogMode
+    fog: forwardFogMode(options.environmentFog)
   };
 }
 
@@ -3704,7 +3703,7 @@ function applyOutputColorSpaceUniform(
 /**
  * C-02 generated-program fog. `fog_default` declares `u_fogColor`,
  * `u_fogRange`, `u_fogDensity` and `u_fogHeightFalloff` under FOG_LINEAR /
- * FOG_EXP2 / FOG_HEIGHT, and `forwardProgramFeatures` selects those defines
+ * FOG_EXP / FOG_EXP2 / FOG_HEIGHT, and `forwardProgramFeatures` selects those defines
  * whenever the frame has fog. Nothing bound them, so every uniform read 0:
  * the exp2 factor was 1 - exp(0) = 0 and generated programs drew no fog at all
  * (scenes 09/17/18 under A3D_QR_CORE: distant surfaces kept their own colour
@@ -3747,6 +3746,7 @@ export function applyGeneratedFogUniforms(
 
 function applyEnvironmentFogUniforms(
   fog: ForwardEnvironmentFogOptions | false | undefined,
+  cameraView: Float32Array | readonly number[] | undefined,
   item: RenderItem,
   shader: RenderShaderProgram,
   uniforms: Map<string, UniformValue>
@@ -3764,6 +3764,13 @@ function applyEnvironmentFogUniforms(
   ];
   if (!requiredUniforms.every((uniform) => shader.reflection.uniforms.has(uniform))) {
     return;
+  }
+  if (shader.reflection.uniforms.has("u_a3dFogDepthPlane")) {
+    // The negative Z row maps world positions to eye depth. A camera that
+    // supplies only view-projection retains the distance-based fallback.
+    uniforms.set("u_a3dFogDepthPlane", fog && cameraView
+      ? [-cameraView[2]!, -cameraView[6]!, -cameraView[10]!, -cameraView[14]!]
+      : [0, 0, 0, 0]);
   }
   if (!fog) {
     uniforms.set("u_environmentFogEnabled", 0);

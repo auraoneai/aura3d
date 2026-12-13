@@ -670,14 +670,17 @@ fn a3dEnvDiffuse(N: vec3<f32>) -> vec3<f32> {
 /** Scene fog, the WGSL form of `environment_fog_common`. */
 const WGSL_FOG = `fn a3dEnvironmentFogFactor(worldPosition: vec3<f32>) -> f32 {
   if (aura.u_environmentFogEnabled < 0.5) { return 0.0; }
-  let distanceToCamera = length(aura.u_cameraPosition - worldPosition);
+  var fogDepth = length(aura.u_cameraPosition - worldPosition);
+  if (any(aura.u_a3dFogDepthPlane.xyz != vec3f(0.0))) {
+    fogDepth = dot(aura.u_a3dFogDepthPlane, vec4f(worldPosition, 1.0));
+  }
   var factor = 0.0;
   if (aura.u_environmentFogMode < 1.5) {
-    factor = (distanceToCamera - aura.u_environmentFogNear) / max(aura.u_environmentFogFar - aura.u_environmentFogNear, 0.000001);
+    factor = smoothstep(aura.u_environmentFogNear, aura.u_environmentFogFar, fogDepth);
   } else if (aura.u_environmentFogMode < 2.5) {
-    factor = 1.0 - exp(-max(aura.u_environmentFogDensity, 0.0) * distanceToCamera);
+    factor = 1.0 - exp(-max(aura.u_environmentFogDensity, 0.0) * max(fogDepth, 0.0));
   } else {
-    let scaledDensity = max(aura.u_environmentFogDensity, 0.0) * distanceToCamera;
+    let scaledDensity = max(aura.u_environmentFogDensity, 0.0) * fogDepth;
     factor = 1.0 - exp(-(scaledDensity * scaledDensity));
   }
   var heightMultiplier = 1.0;
