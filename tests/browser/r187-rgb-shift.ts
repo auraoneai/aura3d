@@ -1,4 +1,5 @@
 import { camera, createAuraApp, effects, primitives, scene } from "@aura3d/engine";
+import { decodeSrgbByte, vibranceSwatches } from "./r187-vibrance-reference";
 
 const params = new URLSearchParams(location.search);
 const backend = params.get("backend") === "webgpu" ? "webgpu" : "webgl2";
@@ -11,15 +12,17 @@ async function render() {
   canvas.width = 256;
   canvas.height = 16;
   document.body.append(canvas);
+  const built = scene().background("#000000")
+    .camera(camera.orthographic({ position: [0, 0, 5], target: [0, 0, 0], orthographicSize: 1 }))
+    .add(primitives.box({ name: "renderable" }));
   const app = createAuraApp(canvas, {
-    scene: scene().background("#000000")
-      .camera(camera.orthographic({ position: [0, 0, 5], target: [0, 0, 0], orthographicSize: 1 }))
-      .add(primitives.box({ name: "renderable" })),
+    scene: vibrance ? built.add(effects.antiAlias({ mode: "off" })) : built,
     autoStart: false, resize: false, pixelRatio: 1, preserveDrawingBuffer: true, strict: true,
     renderer: {
       qualityProfile: "production", backend, allowFallback: false, shaderFailures: "throw",
-      output: { toneMapping: "none", exposure: 1, dither: false }
-    }
+      output: { toneMapping: vibrance ? "linear" : "none", exposure: 1, dither: false }
+    },
+    ...(vibrance ? { qualityRebuild: { flags: ["post"] } } : {})
   });
   try {
     await app.ready();
@@ -33,14 +36,15 @@ async function render() {
       float impulse = (pixel.x == 128.0 && pixel.y == 8.0) ? 96.0 / 255.0 : 0.0;
       outColor = vec4(vec3(impulse), 1.0);
     }` : vibrance ? `void main() {
-      vec3 swatch = v_uv.x < 0.333333 ? vec3(128.0) : v_uv.x < 0.666667 ? vec3(153.0, 128.0, 128.0) : vec3(230.0, 26.0, 26.0);
-      outColor = vec4(swatch / 255.0, 1.0);
+      vec3 swatch = v_uv.x < 0.333333 ? vec3(${vibranceSwatches[0].map(decodeSrgbByte).join(", ")})
+        : v_uv.x < 0.666667 ? vec3(${vibranceSwatches[1].map(decodeSrgbByte).join(", ")}) : vec3(${vibranceSwatches[2].map(decodeSrgbByte).join(", ")});
+      outColor = vec4(swatch, 1.0);
     }` : `void main() {
       float bar = step(0.25, v_uv.x) - step(0.75, v_uv.x);
       outColor = vec4(vec3(bar), 1.0);
     }`;
     app.post.addChain(effects.chain({ name: "r187-rgb-shift", passes: [
-      effects.shaderPass({ name: bloom ? "impulse" : vibrance ? "swatches" : "bar", insertAt: "after-tonemap", glsl: source }),
+      effects.shaderPass({ name: bloom ? "impulse" : vibrance ? "swatches" : "bar", insertAt: vibrance ? "before-tonemap" : "after-tonemap", glsl: source }),
       ...passes
     ] }));
     await app.post.whenReady();

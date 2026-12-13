@@ -1,6 +1,7 @@
 import type {} from "./r187-rgb-shift";
 import { expect, test } from "@playwright/test";
 import { startExampleDevServer, type ExampleDevServer } from "./example-dev-server";
+import { referenceVibranceBytes, vibranceSwatches } from "./r187-vibrance-reference";
 
 test.use({
   launchOptions: {
@@ -15,7 +16,7 @@ test.describe("R187-670 RGB shift and radial aberration", () => {
   test.afterAll(async () => { await server.close(); });
 
   for (const backend of ["webgl2", "webgpu"] as const) {
-    test(`R187-668 display vibrance on ${backend}`, async ({ page }, testInfo) => {
+    test(`R187-668 r187 linear vibrance on ${backend}`, async ({ page }, testInfo) => {
       test.setTimeout(180_000);
       const measured: number[][][] = [];
       for (const amount of [0, 0.5, 1]) {
@@ -29,15 +30,16 @@ test.describe("R187-670 RGB shift and radial aberration", () => {
         expect(receipt.shaderFailures).toEqual([]);
         expect(receipt.stages).toContainEqual(expect.stringContaining(".color-correction"));
         expect(patches.map(patch => patch[3])).toEqual([255, 255, 255]);
-        const expected = [[128, 128, 128], [153 + 17.3448 * amount, 128 - 4.68314 * amount, 128 - 4.68314 * amount],
-          [230 + 4.80604 * amount, 26 - 1.29764 * amount, 26 - 1.29764 * amount]];
+        const expected = vibranceSwatches.map(swatch => referenceVibranceBytes(swatch, amount));
         patches.forEach((patch, i) => expected[i]!.forEach((value, channel) => expect(Math.abs(patch[channel]! - value)).toBeLessThanOrEqual(1)));
         expect(patches[0]![0]).toBe(patches[0]![1]);
         expect(patches[0]![1]).toBe(patches[0]![2]);
         measured.push(patches);
       }
-      const gain = (patch: number) => measured[2]![patch]![0]! - measured[0]![patch]![0]!;
-      expect(gain(1)).toBeGreaterThan(gain(2));
+      for (const patch of [1, 2]) {
+        expect(Math.abs(measured[2]![patch]![0]! - measured[0]![patch]![0]!)).toBeLessThanOrEqual(1);
+        expect(measured[2]![patch]![1]).toBeLessThan(measured[0]![patch]![1]!);
+      }
     });
 
     test(backend, async ({ page }, testInfo) => {

@@ -16,6 +16,7 @@ import { registerPostPass, type PostPassDescriptor } from "../../../packages/ren
 import { postSkippedReasons, resetPostSkipped } from "../../../packages/rendering/src/renderer/postSkipped";
 import type { RenderTarget } from "../../../packages/rendering/src/RenderDevice";
 import type { PostTargetLease, PostResources } from "../../../packages/rendering/src/post/PostResources";
+import { referenceVibranceBytes, vibranceSwatches } from "../../browser/r187-vibrance-reference";
 
 /*
  * three.js r187 parity (s10): the composable post chain (`effects.chain`, `app.post.addChain`) and the ready-made
@@ -516,12 +517,17 @@ describe("effects.pass library", () => {
     expect(effects.pass.film({ grayscale: true, animate: false }).uniforms).toMatchObject({ u_grayscale: 1, u_animate: 0 });
   });
 
-  it("gives color correction an opt-in display-domain vibrance adjustment (668)", () => {
+  it("opts in to three.js r187 linear vibrance without changing the default display anchor (668)", () => {
     expect(effects.pass.colorCorrection().uniforms).toHaveProperty("u_vibrance", 0);
+    expect(effects.pass.colorCorrection().insertAt).toBe("after-tonemap");
     expect(effects.pass.colorCorrection({ vibrance: 0.75 })).toMatchObject({
-      insertAt: "after-tonemap", uniforms: { u_vibrance: 0.75 }
+      insertAt: "before-tonemap", uniforms: { u_vibrance: 0.75 }
     });
     expect(() => effects.pass.colorCorrection({ vibrance: 1.01 })).toThrowError(/vibrance/);
+    const wholeBytes = (amount: number) => vibranceSwatches.map(swatch => referenceVibranceBytes(swatch, amount).map(Math.round));
+    expect(wholeBytes(0)).toEqual(vibranceSwatches);
+    expect(wholeBytes(0.5)).toEqual([[128, 128, 128], [153, 125, 125], [230, 0, 0]]);
+    expect(wholeBytes(1)).toEqual([[128, 128, 128], [153, 122, 122], [230, 0, 0]]);
   });
 
   it("selects blend alpha handling without changing the default", () => {

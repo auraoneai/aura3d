@@ -315,9 +315,11 @@ void main() {
   float sinA = sin(u_hue);
   c = c * cosA + cross(axis, c) * sinA + axis * dot(axis, c) * (1.0 - cosA);
   float luma = a3dLuma(c);
-  vec3 chroma = abs(c - vec3(luma));
-  float vibranceWeight = 1.0 - min(1.0, chroma.r + chroma.g + chroma.b);
-  c = mix(vec3(luma), c, u_saturation + u_vibrance * vibranceWeight);
+  c = mix(vec3(luma), c, u_saturation);
+  float largest = max(c.r, max(c.g, c.b));
+  float mean = (c.r + c.g + c.b) / 3.0;
+  float weight = (largest - mean) * u_vibrance * -3.0;
+  c = mix(c, vec3(largest), weight);
   outColor = vec4(max(c, vec3(0.0)), src.a);
 }`;
 
@@ -494,7 +496,7 @@ export interface AuraColorCorrectionPassOptions extends AuraPostPassCommonOption
   readonly hue?: number;
   /** 0 greyscale, 1 unchanged, above 1 more saturated. */
   readonly saturation?: number;
-  /** -1 to 1; adjusts saturation more on less saturated colors. Default 0. */
+  /** -1 to 1, using three.js r187 vibrance. Specifying it runs the pass before tone mapping on linear RGB. */
   readonly vibrance?: number;
 }
 
@@ -779,7 +781,8 @@ export const postPassLibrary = {
 
   /**
    * Colour correction in one pass: exposure, ASC CDL slope/offset/power, per-channel power, multiply and add,
-   * brightness, contrast, hue rotation, saturation and vibrance, in display space after tone mapping.
+   * brightness, contrast, hue rotation and saturation. Defaults to display space after tone mapping.
+   * Author `vibrance` to run the correction in linear RGB before tone mapping, with vibrance applied last.
    *
    * @example
    * import { effects } from "@aura3d/engine";
@@ -793,7 +796,7 @@ export const postPassLibrary = {
     u_brightness: num(options.brightness, 0, "colorCorrection brightness", -1, 1), u_contrast: num(options.contrast, 0, "colorCorrection contrast", -1, 1),
     u_hue: num(options.hue, 0, "colorCorrection hue", -1e6, 1e6), u_saturation: num(options.saturation, 1, "colorCorrection saturation", 0, 8),
     u_vibrance: num(options.vibrance, 0, "colorCorrection vibrance", -1, 1)
-  }),
+  }, options.vibrance === undefined ? {} : { insertAt: "before-tonemap" }),
 
   /**
    * Film look: grain, scanlines and optional greyscale. `animate: false` freezes the grain.
