@@ -24,7 +24,11 @@ export interface AuraXRLayerInit {
   readonly framebufferScaleFactor?: number;
 }
 export type AuraXRLayerConstructor = new (session: A3DXRSessionLike, gl: unknown, init?: AuraXRLayerInit) => A3DXRWebGLLayerLike;
-export interface AuraXRProjectionLayerLike { fixedFoveation?: number | null }
+export interface AuraXRProjectionLayerLike {
+  readonly textureWidth?: number;
+  readonly textureHeight?: number;
+  fixedFoveation?: number | null;
+}
 export interface AuraXRSubImageLike {
   readonly colorTexture: unknown;
   readonly depthStencilTexture?: unknown | null;
@@ -33,7 +37,7 @@ export interface AuraXRSubImageLike {
   readonly viewport: A3DXRViewportLike;
 }
 export interface AuraXRWebGLBindingLike {
-  createProjectionLayer(options?: { readonly textureType?: "texture"; readonly depthFormat?: number }): AuraXRProjectionLayerLike;
+  createProjectionLayer(options?: { readonly textureType?: "texture"; readonly depthFormat?: number; readonly scaleFactor?: number }): AuraXRProjectionLayerLike;
   getViewSubImage(layer: AuraXRProjectionLayerLike, view: A3DXRViewLike): AuraXRSubImageLike;
   getDepthInformation?(view: A3DXRViewLike): A3DXRDepthInformationLike | null | undefined;
 }
@@ -301,6 +305,8 @@ export function createAuraXRRuntime(options: AuraXRRuntimeOptions): AuraXRRuntim
       if (disposed) return fail("session-failed", "app.xr was disposed.");
       if (session || entering || exiting) return { supported: true, started: false, mode, reason: "already-presenting", warnings, provenance };
       if (init.foveation !== undefined && (!Number.isFinite(init.foveation) || init.foveation < 0 || init.foveation > 1)) return fail("session-failed", "XR foveation must be between 0 and 1.");
+      const scale = init.framebufferScaleFactor ?? options.layerOptions?.framebufferScaleFactor;
+      if (scale !== undefined && (!Number.isFinite(scale) || scale <= 0)) return fail("session-failed", "XR framebuffer scale must be positive and finite.");
       const system = xrSystem();
       if (!system) return fail("no-webxr", "navigator.xr is not available in this browser.");
       const myGeneration = ++generation;
@@ -345,7 +351,10 @@ export function createAuraXRRuntime(options: AuraXRRuntimeOptions): AuraXRRuntim
             try {
               const binding = new Binding(nextSession, gl);
               nextDepthBinding = binding;
-              const projectionLayer = binding.createProjectionLayer({ textureType: "texture", depthFormat: compositionGL.DEPTH_COMPONENT24 });
+              const projectionLayer = binding.createProjectionLayer({
+                textureType: "texture", depthFormat: compositionGL.DEPTH_COMPONENT24,
+                ...(scale === undefined ? {} : { scaleFactor: scale })
+              });
               framebuffer = compositionGL.createFramebuffer();
               if (!framebuffer) throw new Error("WebGL framebuffer allocation failed");
               await nextSession.updateRenderState({ layers: [projectionLayer], ...depthOptions(options.depthRange?.()) });
@@ -361,7 +370,7 @@ export function createAuraXRRuntime(options: AuraXRRuntimeOptions): AuraXRRuntim
         }
         if (!nextPresentation) {
           if (!Layer) return fail("no-xr-layer", "XR composition layers failed and no base layer is available.");
-          const baseLayer = new Layer(nextSession, gl, options.layerOptions);
+          const baseLayer = new Layer(nextSession, gl, scale === undefined ? options.layerOptions : { ...options.layerOptions, framebufferScaleFactor: scale });
           await nextSession.updateRenderState?.({ baseLayer, ...depthOptions(options.depthRange?.()) });
           if (!current() || !next.active) return cancelled();
           nextPresentation = { kind: "base", layer: baseLayer };
@@ -372,18 +381,29 @@ export function createAuraXRRuntime(options: AuraXRRuntimeOptions): AuraXRRuntim
             catch (error) { warnings.push(`GPU depth sensing unavailable: ${errorMessage(error)}`); }
           }
         }
-        let foveationSupported = false;
+        const target = nextPresentation.layer;
+        const finite = (value: number | null | undefined): number | null =>
+          typeof value === "number" && Number.isFinite(value) ? value : null;
+        let effectiveFoveation = finite(target.fixedFoveation);
+        let foveationApplied = false;
         if (init.foveation !== undefined) {
-          const target = nextPresentation.layer;
-          if (typeof target.fixedFoveation === "number" && Number.isFinite(target.fixedFoveation)) {
+          if (effectiveFoveation !== null) {
             try {
               target.fixedFoveation = init.foveation;
-              foveationSupported = typeof target.fixedFoveation === "number" && Number.isFinite(target.fixedFoveation);
-              if (!foveationSupported) warnings.push("XR fixed foveation could not be set.");
+              effectiveFoveation = finite(target.fixedFoveation);
+              if (effectiveFoveation === null) warnings.push("XR fixed foveation could not be set.");
+              else if (Math.abs(effectiveFoveation - init.foveation) > 1e-6) {
+                warnings.push(`XR fixed foveation requested ${init.foveation}, but the layer reports ${effectiveFoveation}.`);
+              } else foveationApplied = true;
             }
             catch { warnings.push("XR fixed foveation could not be set."); }
           } else warnings.push("XR fixed foveation is unavailable.");
         }
+        const presentationSummary = {
+          width: finite(nextPresentation.kind === "projection" ? nextPresentation.layer.textureWidth : nextPresentation.layer.framebufferWidth),
+          height: finite(nextPresentation.kind === "projection" ? nextPresentation.layer.textureHeight : nextPresentation.layer.framebufferHeight),
+          foveation: effectiveFoveation
+        };
         if (!current() || !next.active) return cancelled();
         controller = next;
         pending = null;
@@ -412,11 +432,15 @@ export function createAuraXRRuntime(options: AuraXRRuntimeOptions): AuraXRRuntim
         const usedLayers = presentation?.kind === "projection";
         emit("sessionstart", { mode, provenance });
         if (!current() || session !== nextSession) return cancelled();
+        const enabledFeatures = nextSession.enabledFeatures ? Array.from(nextSession.enabledFeatures) : undefined;
         const depthUsage = !init.depthSensing ? "not-requested" : nextSession.depthUsage ??
-          (nextSession.enabledFeatures ? (Array.from(nextSession.enabledFeatures).includes("depth-sensing") ? "unknown" : "unavailable") : "unknown");
+          (enabledFeatures ? (enabledFeatures.includes("depth-sensing") ? "unknown" : "unavailable") : "unknown");
         if (depthUsage === "unavailable") warnings.push("XR depth sensing was not granted by the session.");
-        return { supported: true, started: true, mode, warnings, provenance,
-          capabilities: { hitTest: next.xrHitTestSource !== null, lightEstimation: next.hasLightProbe, foveation: foveationSupported, layers: usedLayers, depthSensing: depthUsage } };
+        return { supported: true, started: true, mode, warnings, provenance, enabledFeatures, referenceSpace: started.referenceSpace,
+          presentation: presentationSummary,
+          capabilities: { hitTest: next.xrHitTestSource !== null, lightEstimation: next.hasLightProbe,
+            foveation: foveationApplied,
+            layers: usedLayers, depthSensing: depthUsage } };
       } catch (error) {
         if (next && controller === next) {
           const startedSession = session;

@@ -13,6 +13,8 @@ export interface AuraXRSessionInit {
   readonly hitTest?: boolean;
   /** Whether to request an estimated-light probe. */
   readonly lightEstimation?: boolean;
+  /** Positive scale requested at layer creation. */
+  readonly framebufferScaleFactor?: number;
   /** Requested fixed foveation, between 0 and 1. Unavailable support is reported as a warning. */
   readonly foveation?: number;
   /** Request WebXR Layers composition when the renderer supports it. */
@@ -72,6 +74,14 @@ export interface AuraXREnterResult {
   readonly message?: string;
   readonly warnings: readonly string[];
   readonly provenance?: AuraXRSessionProvenance;
+  readonly referenceSpace?: NonNullable<AuraXRSessionInit["referenceSpace"]>;
+  /** Native grants, if the browser publishes them. */
+  readonly enabledFeatures?: readonly string[];
+  readonly presentation?: {
+    readonly width: number | null;
+    readonly height: number | null;
+    readonly foveation: number | null;
+  };
   readonly capabilities?: {
     readonly hitTest: boolean;
     readonly lightEstimation: boolean;
