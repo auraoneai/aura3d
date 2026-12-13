@@ -18,6 +18,7 @@
  *   `a3d:` guidance comments (never rewritten into a broken named import).
  */
 
+import { migrateDataTextures } from "./data-texture.js";
 import { threeMappingFor, type ThreeMapping } from "./mappings.js";
 import { matchingParen, parseThreeSource, type ThreeConstruct } from "./parse.js";
 import { inspectMigrationSyntax, migrateWebGpuCapabilityImport, readLiteralOptions } from "./syntax.js";
@@ -697,9 +698,11 @@ export function emitMigratedSource(source: string): MigrateResult {
   if (typeface) source = typeface.source;
   const timers = migrateTimers(source);
   if (timers) source = timers.source;
+  const dataTextures = migrateDataTextures(source);
+  if (dataTextures) source = dataTextures.source;
   const constructs = parseThreeSource(source);
   const { bindings, identifiers, rendererCalls } = inspectMigrationSyntax(source);
-  const rows: MigrateRow[] = [...(typeface?.rows ?? []), ...(timers?.rows ?? [])];
+  const rows: MigrateRow[] = [...(typeface?.rows ?? []), ...(timers?.rows ?? []), ...(dataTextures?.rows ?? [])];
   if (webGpu) rows.push({
     construct: `import "${webGpu.specifier}"`, line: webGpu.line, mapping: "approximate",
     note: "Uses the public renderer adapter probe and accessibility-aware WebGPU fallback message.",
@@ -730,7 +733,7 @@ export function emitMigratedSource(source: string): MigrateResult {
     neededImports.set(from, names);
     return local;
   };
-  let rewritten = Number(webGpu !== undefined) + (typeface?.rows.length ?? 0) + (timers?.rows.length ?? 0);
+  let rewritten = rows.length;
 
   for (const c of constructs) {
     if (c.construct === "import") continue; // handled at the end
@@ -936,7 +939,7 @@ export function emitMigratedSource(source: string): MigrateResult {
     const at = Math.min(line, codeLines.length);
     codeLines.splice(Math.max(0, at - 1), 0, ...texts);
   }
-  code = (timers ? [timers.importStatement, ...codeLines] : codeLines).join("\n");
+  code = [timers?.importStatement, dataTextures?.importStatement, ...codeLines].filter((line) => line !== undefined).join("\n");
 
   rows.sort((a, b) => a.line - b.line);
   return { code, rows, rewrittenConstructs: rewritten };

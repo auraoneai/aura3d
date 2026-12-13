@@ -97,6 +97,8 @@ Verdicts come straight from `mappings.ts`. `exact` means the target behaves the 
 
 Also `none`: `GlitchPass`, `HalftonePass`, `MaskPass`, `GPUComputationRenderer` and the exporters. `AfterimagePass` maps approximately to `effects.afterimage({ decay })`; attach the node to the scene and port runtime controls separately. `Layers` is `approximate`: node specs take `layers` bitmasks.
 
+The four-argument `new THREE.DataTexture(bytes, width, height, THREE.RedFormat)` form maps approximately to `texture.data({ data: bytes, width, height, format: "r8", expand: false, colorSpace: "linear" })` with nearest filtering. The native handle retains the byte array; set `handle.needsUpdate = true` after changing it. Port the shader or material that consumes the handle separately.
+
 ### Off-center orthographic cameras
 
 For a manual port with explicit bounds, import `OrthographicCamera` from `@aura3d/engine/renderer` and pass

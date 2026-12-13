@@ -4,6 +4,22 @@ import { emitMigratedSource } from "../../../packages/aura3d-cli/src/migrate-thr
 import { createFrameLoop } from "../../../packages/engine/src/agent-api/FrameLoop";
 
 describe("r187 migration evaluation regressions", () => {
+  it("preserves live red-channel data and nearest filtering for default unsigned-byte textures", () => {
+    const { code, rows } = emitMigratedSource(`import * as THREE from "three";
+const a3d_dataTexture = new Uint8Array(8);
+const live = new THREE.DataTexture(a3d_dataTexture, a3d_dataTexture.length, 1, THREE.RedFormat);
+live.needsUpdate = true;
+const bytes = new THREE.DataTexture(rgba, 1, 1);
+const floats = new THREE.DataTexture(data, 2, 2, THREE.RedFormat, THREE.FloatType);
+`);
+    expect(code).toContain('import { texture as a3d_dataTexture2 } from "@aura3d/engine";');
+    expect(code).toContain('a3d_dataTexture2.data({ data: a3d_dataTexture, width: a3d_dataTexture.length, height: 1, format: "r8", expand: false, colorSpace: "linear" }), { minFilter: "nearest", magFilter: "nearest" }');
+    expect(code).toContain("live.needsUpdate = true;");
+    expect(code).toContain("new THREE.DataTexture(rgba, 1, 1)");
+    expect(code).toContain("new THREE.DataTexture(data, 2, 2, THREE.RedFormat, THREE.FloatType)");
+    expect(rows.filter((row) => row.construct === "DataTexture").map((row) => row.mapping)).toEqual(["approximate", "none", "none"]);
+  });
+
   it("emits the native afterimage effect with the Three.js default and explicit damping", () => {
     const { code, rows } = emitMigratedSource(`import { AfterimagePass } from "three/addons/postprocessing/AfterimagePass.js";
 const defaultTrail = new AfterimagePass();
