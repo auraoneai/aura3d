@@ -503,6 +503,39 @@ describe("glTF asset inspection", () => {
     ]));
   });
 
+  it("R187-518 reports every required and optional extension separately from an unavailable draw", async () => {
+    const url = createUnsupportedExtensionsGltfUrl();
+    const fixture = JSON.parse(decodeURIComponent(url.slice(url.indexOf(",") + 1)));
+    fixture.extensionsUsed.push("KHR_materials_unlit");
+    fixture.extensionsRequired = ["KHR_materials_unlit"];
+    fixture.materials[0].extensions.KHR_materials_unlit = {};
+    const loader = new GLTFLoader();
+    const asset = await loader.load({
+      url: `data:model/gltf+json,${encodeURIComponent(JSON.stringify(fixture))}`
+    }, new LoadContext());
+    try {
+      const resources = await createGLTFRenderResources(asset);
+      try {
+        const available = inspectGLTFAsset(asset, resources);
+        const unavailable = inspectGLTFAsset(asset, { ...resources, geometryLibrary: new Map() });
+        expect(available.extensionSupport.requested.map(({ name, status }) => [name, status])).toEqual([
+          ["KHR_materials_unlit", "parsed-with-limits"],
+          ["VENDOR_material_magic", "unsupported"],
+          ["VENDOR_scene_magic", "unsupported"]
+        ]);
+        expect(available.extensionSupport.unsupportedRequired).toEqual([]);
+        expect(available.extensionSupport.unsupportedUsed).toEqual(["VENDOR_material_magic", "VENDOR_scene_magic"]);
+        expect(unavailable.extensionSupport).toEqual(available.extensionSupport);
+        expect(available.renderResources).toMatchObject({ drawItems: 1, missingGeometryDrawItems: 0 });
+        expect(unavailable.renderResources).toMatchObject({ drawItems: 0, missingGeometryDrawItems: 1 });
+        expect(unavailable.warnings).toContainEqual(expect.objectContaining({
+          code: "GLTF_RENDER_RESOURCE_MISSING_GEOMETRY",
+          message: expect.stringContaining("unsupported-extension-node:unsupported-extension-mesh")
+        }));
+      } finally { resources.dispose(); }
+    } finally { loader.dispose(asset); }
+  });
+
   it("keeps unbacked opaque KHR_materials_transmission materials depth-writing without white refraction fallback energy", async () => {
     const asset = await new GLTFLoader().load(
       { url: createTransmissionGlassGltfUrl(), type: "gltf" },
