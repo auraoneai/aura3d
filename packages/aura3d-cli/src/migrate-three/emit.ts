@@ -289,7 +289,7 @@ function mapStandardMaterialArgs(target: string, extra: readonly (readonly [stri
     }
     const fields: string[] = extra.map(([k, v]) => `${k}: ${v}`);
     const dropped: string[] = [];
-    const passthrough = new Set(["roughness", "metalness", "metallic", "opacity", "transparent", "emissiveIntensity", "envMapIntensity", "clearcoat", "clearcoatRoughness", "transmission", "ior", "sheen", "flatShading", "side", "alphaTest"]);
+    const passthrough = new Set(["roughness", "metalness", "metallic", "opacity", "transparent", "emissiveIntensity", "envMapIntensity", "clearcoat", "clearcoatRoughness", "transmission", "ior", "sheen", "flatShading", "side", "alphaTest", "fog"]);
     for (const part of splitArgs(body)) {
       const colon = part.indexOf(":");
       if (colon < 0) {
@@ -381,16 +381,18 @@ function mapPostPassArgs(construct: string, target: string): EmitArgs {
           call: `${target}({})`,
           comment: "a3d: the (scene, camera, size) args are dropped — the post graph owns them; tune effects.ambientOcclusion intensity/radius"
         };
-      case "Fog": {
-        const spec = specPairs(construct, [["color", mapColorArg(a[0])]]);
-        return {
-          call: `${target}(${spec?.call ?? "{}"})`,
-          comment: a[1] !== undefined || a[2] !== undefined ? `a3d: near ${a[1] ?? "…"}/far ${a[2] ?? "…"} linear fog — Aura fog is density/height based; retune into density` : undefined
-        };
-      }
+      case "Fog":
       case "FogExp2": {
-        const spec = specPairs(construct, [["color", mapColorArg(a[0])], ["density", a[1]]]);
-        return { call: `${target}(${spec?.call ?? "{}"})` };
+        const withDefault = (arg: string | undefined, fallback: string): string =>
+          arg === undefined || arg === "undefined" ? fallback : arg;
+        const color = withDefault(mapColorArg(a[0]), '"#ffffff"');
+        const spec = construct === "Fog"
+          ? `{ mode: "linear", color: ${color}, near: ${withDefault(a[1], "1")}, far: ${withDefault(a[2], "1000")} }`
+          : `{ mode: "exp2", color: ${color}, density: ${withDefault(a[1], "0.00025")} }`;
+        return {
+          call: `${target}(${spec})`,
+          comment: "a3d: add the fog node with scene.add(...); replace any scene.fog assignment and enable A3D_QR_VFX_FOG if disabled"
+        };
       }
       case "InstancedMesh": {
         const count = a[2];
@@ -549,7 +551,7 @@ const EMIT_ARGS: Readonly<Record<string, EmitArgs>> = {
   GTAOPass: mapPostPassArgs("GTAOPass", "effects.ambientOcclusion"),
   BokehPass: mapPostPassArgs("BokehPass", "effects.depthOfField"),
   Fog: mapPostPassArgs("Fog", "effects.fog"),
-  FogExp2: mapPostPassArgs("FogExp2", "effects.depthFog"),
+  FogExp2: mapPostPassArgs("FogExp2", "effects.fog"),
   InstancedMesh: mapPostPassArgs("InstancedMesh", "instances.box"),
   OrbitControls: mapPostPassArgs("OrbitControls", "camera.orbit"),
   WebGLRenderer: mapPostPassArgs("WebGLRenderer", "createAuraApp"),

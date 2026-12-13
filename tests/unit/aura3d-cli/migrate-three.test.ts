@@ -59,7 +59,7 @@ describe("aura3d migrate three", () => {
     TorusGeometry: { source: `new THREE.TorusGeometry(1, 0.3)`, expectContains: ["primitives.torus({ size: 1 / 0.43, params: { tube: 0.3 / (1 / 0.43) } })"], mapping: "approximate" },
     MeshStandardMaterial: { source: `new THREE.MeshStandardMaterial({ color: 0xff0000 })`, expectContains: [`material.pbr({ color: "#ff0000" })`], mapping: "approximate" },
     MeshPhysicalMaterial: { source: `new THREE.MeshPhysicalMaterial({ clearcoat: 1, transmission: 0.9, sheen: 0.5 })`, expectContains: ["material.physical"], mapping: "approximate" },
-    MeshBasicMaterial: { source: `new THREE.MeshBasicMaterial({ color: 0xffaa00 })`, expectContains: [`material.pbr({ unlit: true, color: "#ffaa00" })`], mapping: "approximate" },
+    MeshBasicMaterial: { source: `new THREE.MeshBasicMaterial({ color: 0xffaa00, fog: false })`, expectContains: [`material.pbr({ unlit: true, color: "#ffaa00", fog: false })`], mapping: "approximate" },
     DirectionalLight: { source: `new THREE.DirectionalLight(0xffffff, 2)`, expectContains: [`lights.directional({ color: "#ffffff", intensity: 2 })`], mapping: "approximate" },
     PointLight: { source: `new THREE.PointLight(0xffaa00, 1, 10)`, expectContains: [`lights.point({ color: "#ffaa00", intensity: 1, distance: 10 })`], mapping: "approximate" },
     SpotLight: { source: `new THREE.SpotLight(0xffffff, 4)`, expectContains: [`lights.spot({ color: "#ffffff", intensity: 4 })`], mapping: "approximate" },
@@ -71,7 +71,8 @@ describe("aura3d migrate three", () => {
     InstancedMesh: { source: `new THREE.InstancedMesh(geo, mat, 100)`, expectContains: ["instances.box({ transforms: [] })", "100 instances"], mapping: "approximate" },
     "Euler XYZ order": { source: `const e = new THREE.Euler(0.1, 0.2, 0.3, "XYZ");`, expectContains: [`new Euler(0.1, 0.2, 0.3, "XYZ")`, `from "@aura3d/math/three"`, "[e.x, e.y, e.z]"], mapping: "exact" },
     WebGLRenderer: { source: `const r = new THREE.WebGLRenderer({ antialias: true });`, expectContains: ["createAuraApp({ resize: true })"], mapping: "approximate" },
-    Fog: { source: `scene.fog = new THREE.Fog(0x87ceeb, 20, 120);`, expectContains: [`effects.fog({ color: "#87ceeb" })`, "near 20/far 120"], mapping: "approximate" },
+    Fog: { source: `scene.fog = new THREE.Fog(0x87ceeb, 20, 120);`, expectContains: [`effects.fog({ mode: "linear", color: "#87ceeb", near: 20, far: 120 })`, "replace any scene.fog assignment"], mapping: "approximate" },
+    FogExp2: { source: `scene.fog = new THREE.FogExp2(0x87ceeb, hazeDensity);`, expectContains: [`effects.fog({ mode: "exp2", color: "#87ceeb", density: hazeDensity })`, "replace any scene.fog assignment"], mapping: "approximate" },
     Color: { source: `const c = new THREE.Color(0x334455);`, expectContains: ["new Color(0x334455)", `from "@aura3d/math/three"`, "getHexString()"], mapping: "exact" },
 
     // ── L10: newly honest rows (real GPU-backed public targets) ──────────
@@ -263,7 +264,7 @@ renderer.render(world, cam);
     // lights + fog
     expect(code).toContain(`lights.directional({ color: "#ffffff", intensity: 2.2 })`);
     expect(code).toContain("lights.ambient(");
-    expect(code).toContain(`effects.fog({ color: "#87ceeb" })`);
+    expect(code).toContain(`effects.fog({ mode: "linear", color: "#87ceeb", near: 20, far: 120 })`);
 
     // geometry / material / instancing
     expect(code).toContain("primitives.sphere({ size: 8, params: { widthSegments: 48, heightSegments: 48 } })");

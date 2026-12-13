@@ -277,8 +277,8 @@ export const THREE_TO_A3D_MAPPINGS: readonly ThreeMapping[] = [
   { construct: "RoomEnvironment", target: "environments.neutral", engineImport: "environments", mapping: "approximate", note: "three's generated RoomEnvironment probe maps to environments.neutral() (code-generated room probe, background off by default)." },
 
   // ── Fog / atmosphere ─────────────────────────────────────────────────
-  { construct: "Fog", target: "effects.fog", engineImport: "effects", mapping: "approximate", note: "three's linear Fog(color, near, far) maps to effects.fog({ color }) — Aura fog is density/height based; retune near/far into density." },
-  { construct: "FogExp2", target: "effects.depthFog", engineImport: "effects", mapping: "approximate", note: "exp2 fog maps to effects.depthFog({ color, density }) or effects.fog with exp2 mode." },
+  { construct: "Fog", target: "effects.fog", engineImport: "effects", mapping: "approximate", note: "Fog(color, near, far) maps to effects.fog({ mode: 'linear', color, near, far }). Replace the scene.fog assignment with scene.add(...) and enable A3D_QR_VFX_FOG if disabled." },
+  { construct: "FogExp2", target: "effects.fog", engineImport: "effects", mapping: "approximate", note: "FogExp2(color, density) maps to effects.fog({ mode: 'exp2', color, density }). Replace the scene.fog assignment with scene.add(...) and enable A3D_QR_VFX_FOG if disabled." },
 
   // ── Instancing / batching ────────────────────────────────────────────
   { construct: "InstancedMesh", target: "instances.box", engineImport: "instances", mapping: "approximate", note: "InstancedMesh maps to instances.<shape matching the geometry>({ transforms }); the per-instance setMatrixAt/setColorAt handle ships as instances.mesh (SG-01)." },
