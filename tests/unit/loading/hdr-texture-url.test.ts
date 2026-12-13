@@ -165,6 +165,25 @@ describe("texture.loadHdrCube", () => {
       expect(fetch).toHaveBeenCalledTimes(6);
     } finally { unregister(); }
   });
+
+  test("prefilters a loaded Radiance cube without losing its face order or HDR range", async () => {
+    globalThis.fetch = vi.fn(async input => new Response(new Blob([solid(2 + urls.indexOf(String(input))).slice()])));
+    const handle = await texture.loadHdrCube(urls);
+    const generator = environments.pmrem({ faceSize: 64, samples: 16 });
+    try {
+      const probe = generator.fromCubemap(handle);
+      try {
+        expect(probe.source).toBe("cube");
+        expect(probe.texture).toMatchObject({ dimension: "cube", format: "rgba16f", mipLevelCount: 3 });
+        expect(probe.readMip(0).faces.map(face => Array.from(face.subarray(0, 4)))).toEqual(
+          [2, 3, 4, 5, 6, 7].map(r => [r, 0.5, 0.25, 1])
+        );
+        const rough = probe.readMip(2);
+        expect(rough.roughness).toBe(1);
+        expect(rough.faces[0]![0]).toBeGreaterThan(2);
+      } finally { probe.dispose(); }
+    } finally { generator.dispose(); handle.dispose(); }
+  });
 });
 
 describe("environments.hdri", () => {
