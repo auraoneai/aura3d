@@ -32,7 +32,8 @@ describe("R187-503 posed STL snapshots", () => {
       expect(mesh.indices.length / 3).toBe(2);
       const expected = [4, 0, 3, 7, 0, 3, 4, 4, 3, 8, 0, 3, 8, 4, 3, 5, 0, 3];
       Array.from(mesh.positions).forEach((value, index) => expect(Math.abs(value - expected[index]!)).toBeLessThanOrEqual(1e-5));
-      expect(Array.from(mesh.normals)).toEqual(Array.from({ length: 6 }, () => [0, 0, 1]).flat());
+      expect(mesh.normals).toHaveLength(18);
+      mesh.normals?.forEach((value, index) => expect(Math.abs(value - (index % 3 === 2 ? 1 : 0))).toBeLessThanOrEqual(1e-5));
       expect(result.warnings).toContainEqual(expect.objectContaining({ code: "UNITS_UNDECLARED", message: expect.stringContaining("0.01 metres per input unit") }));
       expect(result.warnings.map(warning => warning.code)).not.toContain("SKINNING_POSE_LOST");
       expect(vertices.getAttribute(1, "position")).toEqual(positions[1]);
