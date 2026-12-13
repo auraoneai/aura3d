@@ -44,7 +44,7 @@ and version, retains every emitted module and successful bundle, and writes
 
 ## Results
 
-Measured Aura3D commit: `652e6ab8ed594092c8cc43cb84b9a81a896a275a` (batch 25).
+Measured Aura3D commit: `809bc0c62b7944aad79b43811854eee5aa6d9564` (batch 26).
 [Summary](./r187-evaluation-summary.json) ·
 [All 100 per-port receipts](./r187-evaluation-results.jsonl) (one JSON object per line).
 
@@ -52,7 +52,7 @@ Measured Aura3D commit: `652e6ab8ed594092c8cc43cb84b9a81a896a275a` (batch 25).
 | --- | ---: | ---: | ---: | ---: |
 | Existing M1 counter | 37 | 177 (+77) | 40 (+20) | 0 |
 | Expanded mapping table (including generated rows) | 37 | 181 (+81) | 40 (+20) | 0 |
-| Occurrences in the 100 port reports | 149 | 2,125 (+2,025) | 249 (+229) | 0 |
+| Occurrences in the 100 port reports | 149 | 2,147 (+2,047) | 245 (+225) | 0 |
 
 M1 counts table rows, not occurrences. The corpus totals count repeat
 occurrences in different call sites and programs; they are reported separately
@@ -67,14 +67,13 @@ was marked exact or changed the gate.
 
 | Gate | Passed | Failed or blocked |
 | --- | ---: | --- |
-| Browser bundle | 14 | 86 failed: 84 retained Three.js package imports and two could not resolve Node built-ins from the assets package's browser source graph |
+| Browser bundle | 16 | 84 failed: 82 retained Three.js package imports and two could not resolve Node built-ins from the assets package's browser source graph |
 | Entry syntax | 100 | 0 |
-| Browser execution | Not measured | 1 pending ACR, 86 failed their bundle, 13 have unresolved JavaScript names |
+| Browser execution | Not measured | 2 pending ACR, 84 failed their bundle, 14 have unresolved JavaScript names |
 
-13 bundled entries are still not runnable as emitted. For example,
-`webgl_geometry_cube` references unbound native aliases after the
-Three.js import line was removed. `webgl_materials_texture_canvas` is the one
-port that cleared the static and bundle prerequisites. The receipts record
+14 bundled entries are still not runnable as emitted. `webgl_geometry_cube`
+and `webgl_materials_texture_canvas` cleared the static and bundle
+prerequisites. The receipts record
 zero manual edits during measurement, not zero manual edits needed. Visual
 or behavioral equivalence, installed-package behavior and coverage of every
 audited capability remain unverified.
@@ -316,6 +315,18 @@ cleanup comments out the native imports and rotation state appended to that
 line. The cube still bundles but has unresolved native names. Build and M1
 tallies remain unchanged, and only the canvas port is eligible for ACR.
 
+### Batch 26: static GUI folders, constructor options, and lifecycle import cleanup
+
+Static open folders flatten into label paths; the public overlay element
+receives literal widths and accessible titles. This removes four lil-gui
+imports. `webgl_animation_walk` and `webgl_postprocessing_afterimage` now
+bundle but still have unbound names. `webgl_postprocessing_smaa` and
+`webgl_postprocessing_unreal_bloom` retain Stats.js imports. Emitting native
+imports on their own line also fixes the batch 25 alias failure:
+`webgl_geometry_cube` now bundles with zero unresolved bindings. The
+original canvas request is pinned to its prior SHA; this batch did not run
+or request another browser check.
+
 ## Remaining gaps and public routes
 
 The counts above are not all missing engine features. Some constructs have
@@ -328,7 +339,7 @@ Neither kind of gap is counted as resolved.
 | `WebGLRenderer`, `WebGPURenderer`, renderer sizing, frame loops, and render calls | Use `createAuraApp`, a sized mount host, and `app.onFrame` or `app.step`. A drop-in rewrite would need an imperative renderer API that accepts mutable scenes/cameras and preserves render-loop ownership. |
 | `Mesh`, `Scene`, cameras, controls, and live materials | Use scene builders, primitive/model nodes, camera specs and runtime handles. Whole-scene automation must pair construction with downstream transforms, resize, material changes and control events; substituting only the constructors does not preserve behavior. |
 | stats.js FPS/MS panels, click-to-cycle, and explicit `begin/end` spans (38 imports) | The coordinated lifecycle supports `diagnostics: { overlay: true }`. The 38 remaining panels still use unmigrated Three renderer setups. Exact click-to-cycle/manual span behavior would need caller-driven timing and UI controls. |
-| lil-gui controllers still present (29 imports) | `createAuraTuneOverlay` supports numeric sliders and string choices. Remaining panels include folders, colors, actions, custom hosts, dynamic controllers and lifecycle operations; equivalent automation needs those controls or a manual UI rewrite. |
+| lil-gui controllers still present (25 imports) | `createAuraTuneOverlay` supports numeric sliders and string choices. Color controllers need a color picker schema; action buttons need a command control with source-object receiver semantics; collapsible folders need grouped controls and open/close state; live controller changes need observation, per-controller enable/disable, and schema updates. There is a public `host` option for custom hosts but no automated custom placement route yet. |
 | Inspector (16 imports) | Aura diagnostics and tuning overlays cover individual roles. A direct replacement needs a renderer-attached inspector with renderer lifecycle, GPU timing and parameter-panel integration. |
 | `three/tsl`, `RenderPipeline`, and display nodes | Use `tsl` with `material.node` for supported material graphs, or author a post pass with `app.addPostPass`. The remaining graphs need scene-pass and MRT attachment values, screen sampling and reflection, material references, compute/storage graphs, and composable temporal history, depth-aware filters and lighting passes. Rewriting an import cannot supply those semantics. |
 | `GPUComputationRenderer`, compute nodes, `ReadbackBuffer` | Use WGSL with `compute.pipeline`, `compute.buffer`, dispatch and async buffer `read()`. Direct ports of the original graph/programs need GLSL texture ping-pong or TSL compute lowering and compatible storage bindings; a raw buffer read alone is not enough. |
