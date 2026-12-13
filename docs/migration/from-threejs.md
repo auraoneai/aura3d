@@ -99,6 +99,8 @@ Also `none`: `GlitchPass`, `HalftonePass`, `MaskPass`, `GPUComputationRenderer` 
 
 The four-argument `new THREE.DataTexture(bytes, width, height, THREE.RedFormat)` form maps approximately to `texture.data({ data: bytes, width, height, format: "r8", expand: false, colorSpace: "linear" })` with nearest filtering. The native handle retains the byte array; set `handle.needsUpdate = true` after changing it. Port the shader or material that consumes the handle separately.
 
+The single-argument `new THREE.CanvasTexture(canvas)` maps to `texture.canvas({ canvas, colorSpace: "linear" })`, preserving Three.js's default of no sRGB decoding. Set `handle.needsUpdate = true` after repainting, and migrate sampler settings and material assignments separately.
+
 `BoxLineGeometry` nested in `THREE.LineSegments` with a default or hex-color-only `LineBasicMaterial` maps to `geometry.custom(boxLineGeometry(...), ...)` for supported numeric dimensions and segment counts. Literal vertex translations use `geometry.translate`; rework any operations on the resulting scene node separately.
 
 Inline `new EXRLoader().loadAsync("image.exr")` and `new HDRLoader().loadAsync("image.hdr")` (or `RGBELoader`) map to `texture.load`. Callback loads can also migrate when they do not use the immediate return value and read only dimensions from the callback metadata. Loader configuration, progress hooks, and other metadata still require a manual port.

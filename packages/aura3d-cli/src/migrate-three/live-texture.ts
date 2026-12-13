@@ -2,8 +2,8 @@ import ts from "typescript";
 import type { MigrateRow } from "./emit.js";
 import { applyMigrationEdits } from "./syntax.js";
 
-export function migrateDataTextures(source: string) {
-  if (!source.includes("DataTexture") || !source.includes("RedFormat")) return;
+export function migrateLiveTextures(source: string) {
+  if (!source.includes("CanvasTexture") && !(source.includes("DataTexture") && source.includes("RedFormat"))) return;
   const file = ts.createSourceFile("migration.ts", source, ts.ScriptTarget.Latest, true);
   const namespaces = file.statements.flatMap((statement) => {
     if (!ts.isImportDeclaration(statement) || !ts.isStringLiteral(statement.moduleSpecifier) ||
@@ -35,6 +35,23 @@ export function migrateDataTextures(source: string) {
     !!node && ts.isPropertyAccessExpression(node) && !node.questionDotToken &&
     ts.isIdentifier(node.expression) && node.expression.text === "THREE" && node.name.text === name;
   const visit = (node: ts.Node): void => {
+    if (ts.isNewExpression(node) && isMember(node.expression, "CanvasTexture") &&
+        node.arguments?.length === 1 && !node.typeArguments) {
+      const [canvas] = node.arguments;
+      if (canvas && !ts.isSpreadElement(canvas)) {
+        edits.push({
+          node,
+          replacement: `${texture}.canvas({ canvas: ${canvas.getText(file)}, colorSpace: "linear" }) /* a3d: CanvasTexture → texture.canvas; port material assignments and sampler settings separately. */`,
+        });
+        rows.push({
+          construct: "CanvasTexture",
+          line: file.getLineAndCharacterOfPosition(node.getStart(file)).line + 1,
+          mapping: "approximate",
+          note: "Default canvas textures use a native live handle. Set needsUpdate after repainting; port material assignments and sampler settings separately.",
+        });
+        return;
+      }
+    }
     if (ts.isNewExpression(node) && isMember(node.expression, "DataTexture") &&
         node.arguments?.length === 4 && !node.typeArguments) {
       const [data, width, height, format] = node.arguments;

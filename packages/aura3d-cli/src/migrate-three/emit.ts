@@ -19,9 +19,9 @@
  */
 
 import { migrateBoxLines } from "./box-line.js";
-import { migrateDataTextures } from "./data-texture.js";
 import { migrateNumericGui } from "./gui.js";
 import { migrateHdrTextureImports } from "./hdr-texture.js";
+import { migrateLiveTextures } from "./live-texture.js";
 import { threeMappingFor, type ThreeMapping } from "./mappings.js";
 import { matchingParen, parseThreeSource, type ThreeConstruct } from "./parse.js";
 import { migrateSceneBackgrounds } from "./scene-background.js";
@@ -702,8 +702,8 @@ export function emitMigratedSource(source: string): MigrateResult {
   if (typeface) source = typeface.source;
   const timers = migrateTimers(source);
   if (timers) source = timers.source;
-  const dataTextures = migrateDataTextures(source);
-  if (dataTextures) source = dataTextures.source;
+  const liveTextures = migrateLiveTextures(source);
+  if (liveTextures) source = liveTextures.source;
   const boxLines = migrateBoxLines(source);
   if (boxLines) source = boxLines.source;
   const sceneBackgrounds = migrateSceneBackgrounds(source);
@@ -714,7 +714,7 @@ export function emitMigratedSource(source: string): MigrateResult {
   if (gui) source = gui.source;
   const constructs = parseThreeSource(source);
   const { bindings, identifiers, rendererCalls } = inspectMigrationSyntax(source);
-  const rows: MigrateRow[] = [...(typeface?.rows ?? []), ...(timers?.rows ?? []), ...(dataTextures?.rows ?? []),
+  const rows: MigrateRow[] = [...(typeface?.rows ?? []), ...(timers?.rows ?? []), ...(liveTextures?.rows ?? []),
     ...(boxLines?.rows ?? []), ...(sceneBackgrounds?.rows ?? []), ...(hdrTextures?.rows ?? []), ...(gui?.rows ?? [])];
   if (webGpu) rows.push({
     construct: `import "${webGpu.specifier}"`, line: webGpu.line, mapping: "approximate",
@@ -952,7 +952,7 @@ export function emitMigratedSource(source: string): MigrateResult {
     const at = Math.min(line, codeLines.length);
     codeLines.splice(Math.max(0, at - 1), 0, ...texts);
   }
-  code = [timers?.importStatement, dataTextures?.importStatement, ...codeLines].filter((line) => line !== undefined).join("\n");
+  code = [timers?.importStatement, liveTextures?.importStatement, ...codeLines].filter((line) => line !== undefined).join("\n");
 
   rows.sort((a, b) => a.line - b.line);
   return { code, rows, rewrittenConstructs: rewritten };

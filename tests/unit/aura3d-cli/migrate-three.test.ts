@@ -362,9 +362,19 @@ const t = new THREE.CanvasTexture(canvas);
     expect(code).not.toContain("TODO(a3d-migrate)");
     expect(code).toContain("a3d: Float32BufferAttribute → geometry.dynamic");
     expect(code).toContain("a3d: CanvasTexture → texture.canvas");
+    expect(code).toContain('a3d_dataTexture.canvas({ canvas: canvas, colorSpace: "linear" })');
+    expect(code).not.toContain("new THREE.CanvasTexture");
     for (const name of ["Float32BufferAttribute", "Uint16BufferAttribute", "CanvasTexture"]) {
       expect(rows.find((r) => r.construct === name)?.mapping, name).toBe("approximate");
     }
+  });
+
+  it("keeps nondefault CanvasTexture arguments for a manual port", () => {
+    const { code } = emitMigratedSource(`import * as THREE from "three";
+const tex = new THREE.CanvasTexture(canvas, THREE.UVMapping);
+`);
+    expect(code).toContain("new THREE.CanvasTexture(canvas, THREE.UVMapping)");
+    expect(code).not.toMatch(/const tex = \w+\.canvas\(/);
   });
 
   it("maps a custom vertex attribute to geometry.dynamic attributes (R-23), never flags DOM setAttribute", () => {
