@@ -33,10 +33,12 @@ test.describe("mirrored normal-map tangent parity", () => {
           "/packages/engine/src/contracts/flags.ts",
           "/packages/engine/src/agent-api/compiler/primitives.ts",
           "/packages/engine/src/agent-api/nodes/geometry.ts",
-          "/packages/scene/src/DirectionalLight.ts"
+          "/packages/scene/src/DirectionalLight.ts",
+          "/packages/engine/src/agent-api/geometry/GeometryUtilities.ts"
         ];
-        const [{ GLTFLoader, LoadContext, createGLTFRenderResources }, { Renderer },
-          { resolveQrFlags }, { createProductionPrimitiveGeometry }, { geometry }, { DirectionalLight }] =
+        const [{ GLTFLoader, LoadContext, createGLTFRenderResources }, { PBRMaterial, Renderer },
+          { resolveQrFlags }, { createProductionPrimitiveGeometry }, { geometry }, { DirectionalLight },
+          { computeAuraCreasedNormals, remapAuraGeometryVertices }] =
           await Promise.all(paths.map((path) => import(path)));
         const size = 64;
         const canvas = document.createElement("canvas");
@@ -81,12 +83,26 @@ test.describe("mirrored normal-map tangent parity", () => {
         const custom = (frames?: number[]) => createProductionPrimitiveGeometry(geometry.custom({
           kind: "aura-custom-geometry", positions, normals, uvs, indices: [], ...(frames ? { tangents: frames } : {})
         }).toJSON());
+        const indexedFold = {
+          kind: "aura-custom-geometry", positions: [-0.65, 0, 0, 0.65, 0, 0, 0, 0.7, 0, 0, -0.35, 0.65],
+          indices: [0, 1, 2, 1, 0, 3], uvs: [0, 0, 1, 0, 0.5, 1, 0.5, 0.5]
+        };
+        const splitFold = {
+          ...remapAuraGeometryVertices(indexedFold, indexedFold.indices, [0, 1, 2, 3, 4, 5]),
+          uvs: [0, 0, 1, 0, 0.5, 1, 0.85, 0, 0.15, 0, 0.5, 0.5]
+        };
+        const crease = (source: typeof indexedFold, smoothAcrossSeams = true) =>
+          createProductionPrimitiveGeometry(geometry.custom(computeAuraCreasedNormals(source, 2, { smoothAcrossSeams })).toJSON());
         const meshes = {
           reference: resources.geometryLibrary.values().next().value,
           authored: custom(tangents),
           flipped: custom(tangents.map((value, i) => (i % 4 === 3 ? -value : value))),
-          derivative: custom()
+          derivative: custom(),
+          foldIndexed: crease(indexedFold),
+          foldSplit: crease(splitFold),
+          foldHard: crease(splitFold, false)
         };
+        const foldMaterial = new PBRMaterial({ baseColor: [0.66, 0.66, 0.66, 1], metallic: 0, roughness: 0.32 });
         const light = new DirectionalLight("rotating-tangent-light");
         const identity = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
         const directions = [[-0.6, 0, -0.8], [0.6, 0, -0.8], [0, -0.6, -0.8], [0, 0.6, -0.8], [0, 0, -1]];
@@ -100,9 +116,12 @@ test.describe("mirrored normal-map tangent parity", () => {
         try {
           for (const [name, mesh] of Object.entries(meshes)) {
             result[name] = [];
-            for (const direction of directions) {
+            const fold = name.startsWith("fold");
+            const sweep = fold ? [[0, -0.95, -0.31], [0, -0.7, -0.71], [0, -0.31, -0.95]] : directions;
+            for (const direction of sweep) {
               const diagnostics = await renderer.renderAsync({
-                renderItems: [{ geometry: mesh, material, label: name, modelMatrix: identity, modelViewProjectionMatrix: identity }],
+                renderItems: [{ geometry: mesh, material: fold ? foldMaterial : material, label: name,
+                  modelMatrix: identity, modelViewProjectionMatrix: identity }],
                 renderTarget: target, cameraPosition: [0, 0, 4], cameraPolicy: "identity",
                 postprocess: false, shadow: false, environmentLighting: false,
                 collectedLights: [{ kind: "directional", direction, color: [1, 1, 1], intensity: 2,
@@ -121,6 +140,9 @@ test.describe("mirrored normal-map tangent parity", () => {
           meshes.authored.dispose();
           meshes.flipped.dispose();
           meshes.derivative.dispose();
+          meshes.foldIndexed.dispose();
+          meshes.foldSplit.dispose();
+          meshes.foldHard.dispose();
           await resources.disposeAsync();
           resources.scene.dispose();
           loader.dispose(asset);
@@ -131,8 +153,10 @@ test.describe("mirrored normal-map tangent parity", () => {
       }, { backend, positions, normals, uvs, tangents, referenceTangents });
       expect(result.backend).toBe(backend);
       expect(errors).toEqual([]);
-      const { reference, authored, flipped, derivative } = result.frames;
-      if (!reference || !authored || !flipped || !derivative) throw new Error("Missing rotating-light captures");
+      const { reference, authored, flipped, derivative, foldIndexed, foldSplit, foldHard } = result.frames;
+      if (!reference || !authored || !flipped || !derivative || !foldIndexed || !foldSplit || !foldHard) {
+        throw new Error("Missing rotating-light captures");
+      }
       const percentile = (values: number[], p: number): number => values.sort((a, b) => a - b)[Math.floor((values.length - 1) * p)]!;
       const lightingVector = (frames: number[][], i: number): number[] => {
         const [xp, xm, yp, ym, z] = frames.map((frame) => frame[i]!);
@@ -143,15 +167,20 @@ test.describe("mirrored normal-map tangent parity", () => {
         const cosine = a.reduce((dot, value, axis) => dot + value * b[axis]!, 0) / (Math.hypot(...a) * Math.hypot(...b));
         return Math.acos(Math.min(1, Math.max(-1, cosine))) * 180 / Math.PI;
       }), 0.95);
+      const maxDifference = (actual: number[][], expected: number[][]): number =>
+        Math.max(...actual.flatMap((frame, light) => frame.map((pixel, i) => Math.abs(pixel - expected[light]![i]!))));
       const report = { backend, adapter: result.adapter, browser: result.browser, samples: reference[0]!.length,
         authoredAngleP95: p95Angle(authored), flippedAngleP95: p95Angle(flipped), derivativeAngleP95: p95Angle(derivative),
-        authoredByteMax: Math.max(...authored.flatMap((frame, light) => frame.map((pixel, i) => Math.abs(pixel - reference[light]![i]!)))) };
+        authoredByteMax: maxDifference(authored, reference),
+        splitFoldByteMax: maxDifference(foldSplit, foldIndexed), hardFoldByteMax: maxDifference(foldHard, foldIndexed) };
       await testInfo.attach("mirrored-tangents-report", { body: JSON.stringify(report, null, 2), contentType: "application/json" });
       expect(Math.min(...reference[4]!)).toBeGreaterThan(10);
       expect(Math.min(...derivative[4]!)).toBeGreaterThan(10);
       expect(report.authoredAngleP95).toBeLessThan(1);
       expect(report.flippedAngleP95).toBeGreaterThan(5);
       expect(report.authoredByteMax).toBeLessThanOrEqual(1);
+      expect(report.splitFoldByteMax).toBeLessThanOrEqual(1);
+      expect(report.hardFoldByteMax).toBeGreaterThan(10);
     });
   }
 });

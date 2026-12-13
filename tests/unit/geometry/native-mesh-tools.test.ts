@@ -132,7 +132,7 @@ describe("native mesh modifiers", () => {
     expect(Array.from(geometry.tangents!)).toEqual([...input.tangents!, 1, 0, 0, -1]);
     const morph = geometry.morphTargets![0]!.tangents!;
     const vertices = Array.from({ length: 4 }, (_, i) => ({
-      position: Array.from(geometry.positions).slice(i * 3, i * 3 + 3),
+      position: Array.from(geometry.positions as Float32Array).slice(i * 3, i * 3 + 3),
       delta: Array.from(morph).slice(i * 3, i * 3 + 3)
     }));
     expect(vertices).toEqual(expect.arrayContaining([
@@ -386,6 +386,38 @@ describe("native geometry utilities", () => {
     expect(creased.morphTargets![0]!.positions).toHaveLength(18);
     expect(creased.groups).toEqual(source.groups);
     expect(Array.from(creased.normals as Float32Array)).toEqual(Array.from({ length: 18 }, (_, i) => i % 3 === 2 ? 1 : 0));
+  });
+
+  it("smooths the same crease across shared indices and duplicated UV corners", () => {
+    const source: AuraCustomGeometrySpec = {
+      kind: "aura-custom-geometry",
+      positions: [0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+      indices: [0, 1, 2, 1, 0, 3],
+      uvs: [0, 0, 1, 0, 0, 1, 1, 1]
+    };
+    const split = { ...remapAuraGeometryVertices(source, [0, 1, 2, 1, 0, 3], [0, 1, 2, 3, 4, 5]), uvs: [0, 0, 1, 0, 0, 1, 0.75, 0, 0.25, 0, 1, 1] };
+    const shared = computeAuraCreasedNormals(source, 2);
+    const smoothed = computeAuraCreasedNormals(split, 2);
+    expect(smoothed.normals).toEqual(shared.normals);
+    expect(smoothed.normals![1]).toBeCloseTo(Math.SQRT1_2);
+    expect(smoothed.normals![2]).toBeCloseTo(Math.SQRT1_2);
+    expect(smoothed.uvs).toEqual(Float32Array.from(split.uvs));
+    const hard = computeAuraCreasedNormals(split, 1);
+    const separate = computeAuraCreasedNormals(split, 2, { smoothAcrossSeams: false });
+    expect(hard.normals).toEqual(separate.normals);
+    expect(hard.normals?.slice(0, 3)).toEqual(Float32Array.of(0, 0, 1));
+    expect(hard.normals?.slice(9, 12)).toEqual(Float32Array.of(0, 1, 0));
+  });
+
+  it("keeps disconnected faces hard when only one corner touches", () => {
+    const source: AuraCustomGeometrySpec = {
+      kind: "aura-custom-geometry",
+      positions: [0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1, 0, 1, 1],
+      indices: [0, 1, 2, 3, 4, 5]
+    };
+    const result = computeAuraCreasedNormals(source, Math.PI);
+    expect(result.normals?.slice(0, 3)).toEqual(Float32Array.of(0, 0, 1));
+    expect(result.normals?.slice(9, 12)).toEqual(Float32Array.of(-1, 0, 0));
   });
 
   it("does not return non-finite float32 morph evaluations", () => {

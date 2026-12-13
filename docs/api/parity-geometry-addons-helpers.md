@@ -247,6 +247,10 @@ const discs = controller.axes(128); // where to draw each axis end in a 128 px s
 
 ## MikkTSpace tangents
 
+When recomputing both normals and tangents, call `computeAuraCreasedNormals` first. It smooths
+matching crease edges across duplicated vertices while keeping their UVs separate. Use
+`{ smoothAcrossSeams: false }` when disconnected shells share the same edge positions.
+
 MikkTSpace is the tangent basis glTF, Blender and most texture bakers assume. The glTF importer
 already generates it for assets without tangents; `computeAuraMikkTSpaceTangents` does the same for
 geometry built in code. As in three.js, the MikkTSpace implementation is passed in (the `mikktspace`
