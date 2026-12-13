@@ -633,8 +633,8 @@ describe("generated native PBR program contract", () => {
     }));
     const linear = make("linear");
     expect(linear.fog).toBe("linear");
-    expect(linear.fragment).toContain("let fogDepth = select(input.position.z, 1.0 - input.position.z, frame.projection[2][2] > 0.0) / input.position.w");
-    expect(linear.fragment).toContain("(fogDepth - material.fogParams.x) / max(material.fogParams.y - material.fogParams.x, 0.0001)");
+    expect(linear.fragment).toContain("let fogDepth = -(frame.view * vec4f(input.worldPosition, 1.0)).z;");
+    expect(linear.fragment).toContain("smoothstep(0.0, 1.0, (fogDepth - material.fogParams.x)");
     expect(linear.fragment.indexOf("let color = mix(unfoggedColor, material.fogColor.rgb, fogAmount)"))
       .toBeLessThan(linear.fragment.indexOf("generatedEncodeOutput(color)"));
     const exp2 = make("exp2");

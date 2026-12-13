@@ -1179,14 +1179,15 @@ function forwardFragmentSource(f: ProgramFeatures, contributions: readonly Contr
     body.push("  vec3 a3dColor = a3dBaseColor.rgb + a3dEmissive;");
   }
   if (!weighted) body.push("  a3dColor = max(a3dColor, vec3(0.0));");
-  // Reversed depth stores 1 - standard window depth; the fog distance keeps the standard reading.
+  // Preserve the window-depth value exposed to contributor hooks.
   body.push(f.features[PROGRAM_REVERSED_FOG_DEPTH_FEATURE] === true
     ? "  float a3dDepth = (1.0 - gl_FragCoord.z) / gl_FragCoord.w;"
     : "  float a3dDepth = gl_FragCoord.z / gl_FragCoord.w;");
   if (fogHooks.length > 0) {
     body.push(...fogHooks.map((s) => indent(s)));
   } else if (f.fog !== "none") {
-    body.push("  a3dColor = a3dApplyFog(a3dColor, a3dDepth, v_worldPosition.y);");
+    body.push("  float a3dFogDepth = -(u_view * vec4(v_worldPosition, 1.0)).z;");
+    body.push("  a3dColor = a3dApplyFog(a3dColor, a3dFogDepth, v_worldPosition);");
   }
   if (endHooks.length > 0) body.push(...endHooks.map((s) => indent(s)));
   if (outputSrgb) body.push("  a3dColor = a3dEncodeForCanvas(a3dColor);");

@@ -13,7 +13,7 @@ uniform float u_fogDensity;
 uniform float u_fogHeightFalloff;
 float a3dFogFactor(float depth, float height) {
 #ifdef FOG_LINEAR
-  return clamp((depth - u_fogRange.x) / max(u_fogRange.y - u_fogRange.x, 0.0001), 0.0, 1.0);
+  return smoothstep(0.0, 1.0, (depth - u_fogRange.x) / max(u_fogRange.y - u_fogRange.x, 0.0001));
 #else
   float density = u_fogDensity;
 #ifdef FOG_HEIGHT
@@ -23,8 +23,8 @@ float a3dFogFactor(float depth, float height) {
   return clamp(1.0 - exp(-d * d), 0.0, 1.0);
 #endif
 }
-vec3 a3dApplyFog(vec3 color, float depth, float height) {
-  float f = a3dFogFactor(depth, height);
+vec3 a3dApplyFog(vec3 color, float depth, vec3 worldPosition) {
+  float f = a3dFogFactor(depth, worldPosition.y);
   return mix(color, u_fogColor, f);
 }
 #endif
