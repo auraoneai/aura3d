@@ -726,7 +726,9 @@ export function postV2SeamDeclineReason(
   if (deviceKind !== "webgl2") return "backend";
   if (!postprocess.pipeline || typeof postprocess.pipeline !== "object") return "no-pipeline";
   if (postprocess.execution === "cpu-deterministic") return "cpu-deterministic";
-  if (passes.length > 0 && !canFusePasses(sourceIsHdr, passes)) return unfusedPassNames(passes);
+  // The v2 output stage supplies the linear transfer when no tone operator is authored.
+  const needsExplicitTonePass = sourceIsHdr && (postprocess.pipeline as PostPipelineOptions).toneMapping !== "none";
+  if (passes.length > 0 && !canFusePasses(needsExplicitTonePass, passes)) return unfusedPassNames(passes);
   return null;
 }
 
@@ -815,9 +817,7 @@ export function defaultPostprocessTargetFormat(
 }
 
 /**
- * WebGPU, `output.toneMapping: "none"` with a v2 chain: the scene draws into a linear HDR target (not the display-space
- * rgba8 target the legacy WebGL2 route uses) so the native chain's bloom, S10 grade and scene depth of field run as the
- * WebGL2 v2 graph runs them; a linear output conversion stands in for the absent tone operator.
+ * Keep v2 scene color in a float target until the native linear output conversion.
  */
 export function webgpuLinearHdrWithoutTone(device: RenderDevice, postprocess: RendererPostProcessOptions): boolean {
   return device.kind === "webgpu" && postprocess.toneMapping === false && postprocess.v2 === true
@@ -825,13 +825,21 @@ export function webgpuLinearHdrWithoutTone(device: RenderDevice, postprocess: Re
     && device.info.capabilities?.includes("hdr-render-targets") === true;
 }
 
-/** The forward target format a postprocess frame draws into (`targetFormat`, else the default; see {@link webgpuLinearHdrWithoutTone}). */
+export function linearHdrWithoutTone(device: RenderDevice, postprocess: RendererPostProcessOptions): boolean {
+  if (device.kind === "webgpu") return webgpuLinearHdrWithoutTone(device, postprocess);
+  return device.kind === "webgl2" && postprocess.toneMapping === false
+    && (postprocess.pipeline as PostPipelineOptions | undefined)?.toneMapping === "none"
+    && device.info.capabilities?.includes("hdr-render-targets") === true
+    && postV2SeamDeclineReason(device.kind, postprocess, createRendererPostprocessPasses(postprocess), true) === null;
+}
+
+/** The forward target format a postprocess frame draws into. */
 export function resolvePostprocessTargetFormat(
   device: RenderDevice,
   postprocess: RendererPostProcessOptions
 ): Extract<RenderTargetDescriptor["format"], "rgba8" | "rgba16f" | "rgba32f"> {
   const format = postprocess.targetFormat ?? defaultPostprocessTargetFormat(device, postprocess);
-  return format === "rgba8" && webgpuLinearHdrWithoutTone(device, postprocess) ? "rgba16f" : format;
+  return format === "rgba8" && linearHdrWithoutTone(device, postprocess) ? "rgba16f" : format;
 }
 
 export function createPostprocessDiagnostics(

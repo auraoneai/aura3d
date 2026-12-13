@@ -7,17 +7,8 @@ import { startExampleDevServer, type ExampleDevServer } from "./example-dev-serv
  * `output: { toneMapping: "none", dither: false }` with a custom shader that writes a constant linear colour per band:
  * the byte on screen should be the sRGB encode of the linear value and nothing else.
  *
- * Known defect, recorded here and not yet fixed (parity step 3b): on WebGL2 this route draws the scene into an 8-bit
- * target (`rgba8`, chosen for `toneMapping: "none"` in `packages/engine/src/agent-api/compiler/postprocess.ts`), so the
- * linear value is rounded to 1/255 before the encode. Everything below linear 0.002 reads 0 and the dark bands are up
- * to 6 bytes off (measured 5.7). WebGPU draws the same scene into a float target and is within 1 byte everywhere.
- * WEBGL2_DARK_TOLERANCE is the measured defect, not the goal: the correct bound is 1, and it must drop to 1 with the fix.
- *
- * Prints DARK_RAMP lines with the bytes read back.
+ * The darkest bands detect rounding to 8 bits before the display transfer.
  */
-const WEBGL2_DARK_TOLERANCE = 6;
-/** Bands at or above this linear value are not affected by the 8-bit rounding (the encode is flat enough there). */
-const DARK_BELOW = 0.02;
 
 test.use({
   launchOptions: {
@@ -42,8 +33,8 @@ async function ramp(page: Page, origin: string, query: string): Promise<Ramp> {
   return result;
 }
 
-const worstError = (result: Ramp, bytes: readonly number[], pick: (linear: number) => boolean): number =>
-  Math.max(0, ...result.linear.map((linear, index) => (pick(linear) ? Math.abs(bytes[index]! - srgbByte(linear)) : 0)));
+const worstError = (result: Ramp, bytes: readonly number[]): number =>
+  Math.max(...result.linear.map((linear, index) => Math.abs(bytes[index]! - srgbByte(linear))));
 
 test.describe("output path: dark linear ramp, toneMapping none", () => {
   test.setTimeout(5 * 60_000);
@@ -56,23 +47,26 @@ test.describe("output path: dark linear ramp, toneMapping none", () => {
     expect(result.errors).toEqual([]);
     expect(result.ready).toBe(true);
     expect(result.captureBytes).toHaveLength(result.linear.length);
-    expect(worstError(result, result.captureBytes, () => true), "worst |byte - exact sRGB| over all bands").toBeLessThanOrEqual(1);
+    expect(worstError(result, result.captureBytes), "worst |byte - exact sRGB| over all bands").toBeLessThanOrEqual(1);
     // The four darkest bands are distinct from black and from each other: no rounding to 8 bits before the encode.
     expect(result.captureBytes.slice(0, 4)).toEqual([1, 2, 3, 6]);
   });
 
-  for (const query of ["backend=webgl2&profile=production&output=none", "backend=webgl2&profile=none&quality=production&output=none", "backend=webgl2&profile=none&quality=auto&output=none"]) {
-    test(`WebGL2 (${query}): bands from linear ${DARK_BELOW} up are exact; darker bands are within the recorded defect`, async ({ page }) => {
+  for (const query of [
+    "backend=webgl2&profile=production&output=none",
+    "backend=webgl2&profile=none&quality=production&output=none",
+    "backend=webgl2&profile=none&quality=auto&output=none",
+    "backend=webgl2&profile=production&output=none&post=fxaa"
+  ]) {
+    test(`WebGL2 (${query}) encodes every band within 1 byte of the exact sRGB value`, async ({ page }) => {
       const result = await ramp(page, server.origin, query);
       expect(result.errors).toEqual([]);
       expect(result.ready).toBe(true);
       expect(result.renderPath?.path).toBe("hdr-msaa");
-      // The canvas and `app.capture()` agree: the bytes are what the page shows, not a capture artefact.
+      expect(result.canvasBytes).toHaveLength(result.linear.length);
       expect(result.canvasBytes).toEqual(result.captureBytes);
-      expect(worstError(result, result.canvasBytes, (linear) => linear >= DARK_BELOW), `worst error from linear ${DARK_BELOW} up`).toBeLessThanOrEqual(1);
-      expect(worstError(result, result.canvasBytes, (linear) => linear < DARK_BELOW), "worst error in the dark bands (known defect; the goal is 1)").toBeLessThanOrEqual(WEBGL2_DARK_TOLERANCE);
-      // Brighter linear never reads darker.
-      for (let index = 1; index < result.canvasBytes.length; index += 1) expect(result.canvasBytes[index]!).toBeGreaterThanOrEqual(result.canvasBytes[index - 1]!);
+      expect(worstError(result, result.canvasBytes), "worst |byte - exact sRGB| over all bands").toBeLessThanOrEqual(1);
+      expect(result.canvasBytes.slice(0, 4)).toEqual([1, 2, 3, 6]);
     });
   }
 });

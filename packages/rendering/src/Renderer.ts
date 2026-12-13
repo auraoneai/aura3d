@@ -24,7 +24,7 @@ import type { AuraSkySpecLike } from "./contracts/atmosphere";
 import { applyNativeWetnessMaterialCpu } from "./atmosphere/shaders/wetness.wgsl";
 import { disposePrd07GpuSimsForOwner } from "./vfx/contributors";
 import { isTrustedQrFlags, type QrFlags } from "./contracts/core";
-import { RendererPostprocessPipeline, collectPostprocess, createPostprocessDiagnostics, resolvePostprocessTargetFormat, webgpuLinearHdrWithoutTone, nativeDofConflicts, postprocessRequiresDepthTexture, validateNativeDofRoute, webgpuAutoExposureRequested, webgpuDepthOfFieldRequested, webgpuMultisampledDepthServesPost, webgpuNativeDepthPassesCover, webgpuNativeDofGap } from "./renderer/PostprocessExecution";
+import { RendererPostprocessPipeline, collectPostprocess, createPostprocessDiagnostics, resolvePostprocessTargetFormat, linearHdrWithoutTone, nativeDofConflicts, postprocessRequiresDepthTexture, validateNativeDofRoute, webgpuAutoExposureRequested, webgpuDepthOfFieldRequested, webgpuMultisampledDepthServesPost, webgpuNativeDepthPassesCover, webgpuNativeDofGap } from "./renderer/PostprocessExecution";
 import { postprocessSceneClearColor } from "./renderer/postprocessClearColor";
 import type { RendererHost } from "./renderer/RendererHost";
 import { createRenderer } from "./renderer/RendererFactory";
@@ -4214,7 +4214,7 @@ export class Renderer {
           format
         });
       }
-      if ((format === "rgba16f" || format === "rgba32f") && postprocess.toneMapping === false && !nativeDofPlan && this.nativeDofRoute !== "scene" && !webgpuAutoExposureRequested(this.device, postprocess) && !webgpuLinearHdrWithoutTone(this.device, postprocess)) {
+      if ((format === "rgba16f" || format === "rgba32f") && postprocess.toneMapping === false && !nativeDofPlan && this.nativeDofRoute !== "scene" && !webgpuAutoExposureRequested(this.device, postprocess) && !linearHdrWithoutTone(this.device, postprocess)) {
         throw new RenderDeviceError("Renderer HDR postprocess requires tone mapping before presentation or LDR postprocess passes", "HDR_POSTPROCESS_TONEMAPPING_REQUIRED", {
           backend: this.device.kind,
           format
@@ -5153,7 +5153,7 @@ export class Renderer {
           format
         });
       }
-      if ((format === "rgba16f" || format === "rgba32f") && postprocess.toneMapping === false && !nativeDofPlan && this.nativeDofRoute !== "scene" && !webgpuAutoExposureRequested(this.device, postprocess) && !webgpuLinearHdrWithoutTone(this.device, postprocess)) {
+      if ((format === "rgba16f" || format === "rgba32f") && postprocess.toneMapping === false && !nativeDofPlan && this.nativeDofRoute !== "scene" && !webgpuAutoExposureRequested(this.device, postprocess) && !linearHdrWithoutTone(this.device, postprocess)) {
         throw new RenderDeviceError("Renderer HDR postprocess requires tone mapping before presentation or LDR postprocess passes", "HDR_POSTPROCESS_TONEMAPPING_REQUIRED", {
           backend: this.device.kind,
           format

@@ -24,12 +24,15 @@ const noTone = (extra: Partial<RendererPostProcessOptions> = {}): RendererPostPr
 });
 
 describe("WebGPU post without a tone operator", () => {
-  it("draws a v2 toneMapping:none frame into a linear HDR target on WebGPU only", () => {
+  it("draws a native v2 toneMapping:none frame into a linear HDR target on both backends", () => {
     const gpu = device("webgpu"), gl = device("webgl2");
     try {
       expect(webgpuLinearHdrWithoutTone(gpu.mock, noTone())).toBe(true);
       expect(resolvePostprocessTargetFormat(gpu.mock, noTone())).toBe("rgba16f");
-      expect(resolvePostprocessTargetFormat(gl.mock, noTone())).toBe("rgba8");
+      expect(resolvePostprocessTargetFormat(gl.mock, noTone())).toBe("rgba16f");
+      expect(resolvePostprocessTargetFormat(gl.mock, noTone({ bloom: true, fxaa: true }))).toBe("rgba16f");
+      expect(resolvePostprocessTargetFormat(gl.mock, noTone({ execution: "cpu-deterministic" }))).toBe("rgba8");
+      expect(resolvePostprocessTargetFormat(gl.mock, noTone({ v2: false }))).toBe("rgba8");
       expect(resolvePostprocessTargetFormat(gpu.mock, noTone({ execution: "cpu-deterministic" }))).toBe("rgba8");
       expect(resolvePostprocessTargetFormat(gpu.mock, noTone({ v2: false }))).toBe("rgba8");
       expect(resolvePostprocessTargetFormat(gpu.mock, noTone({ toneMapping: { operator: "aces" } }))).toBe("rgba8");
