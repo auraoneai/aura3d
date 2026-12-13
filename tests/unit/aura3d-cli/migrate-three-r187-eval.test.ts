@@ -4,6 +4,24 @@ import { emitMigratedSource } from "../../../packages/aura3d-cli/src/migrate-thr
 import { createFrameLoop } from "../../../packages/engine/src/agent-api/FrameLoop";
 
 describe("r187 migration evaluation regressions", () => {
+  it("ports boolean settings declared between panel construction and the first controller", () => {
+    const { code, rows } = emitMigratedSource(`import { GUI } from "three/addons/libs/lil-gui.module.min.js";
+const gui = new GUI();
+const params = { enabled: true };
+gui.add(params, "enabled");`);
+    expect(rows.find(({ construct }) => construct === "GUI.add")?.mapping).toBe("approximate");
+    expect(code).toMatch(/const params = \{ enabled: true \};\s+const a3d_tuneModel_0 = params;/);
+  });
+
+  it("uses lil-gui's implicit step on sliders with two literal bounds", () => {
+    const { code, rows } = emitMigratedSource(`import { GUI } from "three/addons/libs/lil-gui.module.min.js";
+const params = { radius: 3 };
+const gui = new GUI();
+gui.add(params, "radius", 2, 6);`);
+    expect(rows.find(({ construct }) => construct === "GUI.add")?.mapping).toBe("approximate");
+    expect(code).toContain("min: 2, max: 6, step: 0.004");
+  });
+
   it("uses Three's independent default plane height and always flags the axis difference", () => {
     const { code } = emitMigratedSource(`import * as THREE from "three";
 const wide = new THREE.PlaneGeometry(width());

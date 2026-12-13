@@ -92,6 +92,7 @@ export function migrateTuneGui(source: string) {
   const edits: { node: ts.Node; replacement: string }[] = [];
   let visibility: "open" | "close" | undefined;
   for (const node of scope.statements.slice(scope.statements.indexOf(declaration) + 1)) {
+    if (!edits.length && ts.isVariableStatement(node) && (node.declarationList.flags & ts.NodeFlags.Const)) continue;
     if (!ts.isExpressionStatement(node)) break;
     const open = asCall(node.expression, "open");
     const visibilityCall = open ?? asCall(node.expression, "close");
@@ -106,11 +107,12 @@ export function migrateTuneGui(source: string) {
     const caption = asCall(controller, "name");
     const add = asCall(caption?.receiver ?? controller, "add");
     if (!add || !ts.isIdentifier(add.receiver) || add.receiver.text !== panel.text ||
-        (add.args.length !== 5 && add.args.length !== 2)) break;
+        ![2, 4, 5].includes(add.args.length)) break;
     const [target, key, min, max, step] = add.args;
     if (!ts.isIdentifier(target!) || !ts.isStringLiteral(key!) || key.text in Object.prototype || keys.has(key.text)) return;
-    const range = min && max && step ? [numeric(min), numeric(max), numeric(step)] : undefined;
-    if (range ? !range.every(Number.isFinite) || range[0]! >= range[1]! || range[2]! <= 0 :
+    const range = min && max ? [numeric(min), numeric(max)] : undefined;
+    const increment = step ? numeric(step) : range ? (range[1]! - range[0]!) / 1000 : 0;
+    if (range ? !range.every(Number.isFinite) || range[0]! >= range[1]! || !Number.isFinite(increment) || increment <= 0 :
         !isBooleanProperty(target, key.text)) return;
     const title = caption?.args[0];
     if (caption && (caption.args.length !== 1 || !title || !ts.isStringLiteral(title))) return;
@@ -120,7 +122,7 @@ export function migrateTuneGui(source: string) {
     const ref = fresh(`a3d_tuneModel_${schema.length}`);
     const listener = callback && fresh(`a3d_tuneListener_${schema.length}`);
     const label = JSON.stringify(key.text);
-    const options = range ? `value: ${ref}[${label}], min: ${range[0]}, max: ${range[1]}, step: ${range[2]}` :
+    const options = range ? `value: ${ref}[${label}], min: ${range[0]}, max: ${range[1]}, step: ${increment}` :
       `value: ${ref}[${label}] ? "On" : "Off", options: ["Off", "On"]`;
     schema.push(`[${label}]: { ${options}${title && ts.isStringLiteral(title) ? `, label: ${JSON.stringify(title.text)}` : ""} }`);
     const value = range ? `${change}.value` : `${change}.value === "On"`;
