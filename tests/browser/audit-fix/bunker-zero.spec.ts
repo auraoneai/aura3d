@@ -5,7 +5,8 @@ import type { AuraApp } from "@aura3d/engine";
 import { startExampleDevServer, type ExampleDevServer } from "../example-dev-server";
 
 /**
- * Bunker Zero audit-fix captures (lane G11). Remote only (tools/remote-acr/run.sh); the ACR run has no artifact egress, so
+ * Bunker Zero audit-fix captures (lane G11). Run through tools/remote-acr/run.sh with
+ * EXTRA_DIRS=apps/showcase-bunker-zero to stage the route and its public assets. The legacy ACR run has no artifact egress, so
  * everything goes to the log, in the format of tests/browser/game-luma-capture.spec.ts:
  *   GL_META <json>                         luma stats, game evidence and engine diagnostics per shot
  *   GL_JPG  <target> <shot> <i>/<n> <b64>  canvas-only JPEG (or the full page for HUD and screen shots), chunked
@@ -120,7 +121,8 @@ async function open(page: Page, server: ExampleDevServer, name: string, url: str
   });
   await page.setViewportSize(viewport);
   void scale;
-  await page.goto(`${server.origin}${url}`, { waitUntil: "domcontentloaded" });
+  const navigation = await page.goto(`${server.origin}${url}`, { waitUntil: "domcontentloaded" });
+  expect(navigation?.ok(), `Bunker Zero route returned HTTP ${navigation?.status()} at ${url}`).toBe(true);
   await page.waitForFunction(`(${READY}) || document.getElementById("render-error")`, undefined, { timeout: 420_000, polling: 500 });
   const startupError = await page.locator("#render-error").allTextContents();
   expect(startupError, `Bunker Zero startup: ${startupError.join("\n")}`).toEqual([]);
