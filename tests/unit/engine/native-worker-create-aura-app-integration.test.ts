@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createAuraApp, createGameApp, primitives, scene } from "../../../packages/engine/src/index.js";
+import { createAuraApp, createGameApp, environments, primitives, scene } from "../../../packages/engine/src/index.js";
 import { createGameApp as createV5GameApp } from "../../../packages/engine/src/public/v5.js";
 import { auraAppRegistry } from "../../../packages/engine/src/agent-api/app/liveApps.js";
 import { installWorkerRenderer } from "../../../packages/engine/src/agent-api/app/workerRuntime.js";
@@ -420,6 +420,34 @@ describe("createAuraApp worker integration", () => {
     expect(() => app.setScene(withPhysics)).toThrow(/scene physics/i);
     expect(app.scene.nodes).toEqual(expect.arrayContaining([expect.objectContaining({ name: "plain" })]));
     await app.disposeAsync();
+  });
+
+  it("rejects a malformed HDRI before replacing the mounted worker scene or its runtime handles", async () => {
+    const f = fixture();
+    const first = scene().add(primitives.box({ name: "first" }).runtime({ id: "first" }));
+    const app = createAuraApp(f.canvas as unknown as HTMLCanvasElement, {
+      scene: first, autoStart: false, worker: { createWorker: f.createWorker }
+    });
+    try {
+      await app.readyStrict();
+      const mounted = app.scene;
+      const handle = app.nodes.get("first");
+      expect(handle).toBeDefined();
+      const replacement = makeScene("second").toJSON();
+      const hdri = environments.hdri({ url: "/sky.hdr" }).toJSON();
+      expect(() => app.setScene({
+        ...replacement,
+        nodes: [...replacement.nodes, { ...hdri, texture: undefined }]
+      })).toThrow(/HDRI_TEXTURE_INVALID/);
+      expect(app.scene).toBe(mounted);
+      expect(app.nodes.get("first")).toBe(handle);
+      expect(f.host.sent.some((message) => message.type === "scene")).toBe(false);
+      handle!.setVisible(false);
+      await app.stepAsync(0);
+      expect(f.host.sent.find((message) => message.type === "patch")).toMatchObject({
+        ops: [{ id: "first", call: "setVisible", args: [false] }]
+      });
+    } finally { await app.disposeAsync(); }
   });
 
   it("serializes scene, pause, manual step and capture without treating a remount as a first frame", async () => {
