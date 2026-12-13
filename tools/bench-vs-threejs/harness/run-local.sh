@@ -24,11 +24,12 @@ export BENCH_WORK="${BENCH_WORK:-/tmp/bench}"
 export BENCH_REPORTS="${BENCH_REPORTS:-$BENCH_REPO/tests/reports/bench-vs-threejs}"
 MARKER="$BENCH_REPO/tools/bench-vs-threejs/candidate.json"
 [ -e "$MARKER" ] && { echo "FATAL: $MARKER exists (another benchmark run owns it); remove it if that run is gone." >&2; exit 2; }
+checkout_commit="$(node tools/bench-vs-threejs/harness/checkout.mjs "$BENCH_REPO")"
 trap 'rm -f "$MARKER"' EXIT INT TERM
 if [ -n "${BENCH_AURA_VERSION:-}" ]; then
-  printf '{ "candidate": true, "published": "%s", "gitSha": "%s" }\n' "$BENCH_AURA_VERSION" "$(git rev-parse HEAD)" > "$MARKER"
+  printf '{ "candidate": true, "published": "%s", "gitSha": "%s" }\n' "$BENCH_AURA_VERSION" "$checkout_commit" > "$MARKER"
 else
-  printf '{ "candidate": true, "gitSha": "%s" }\n' "$(git rev-parse HEAD)" > "$MARKER"
+  printf '{ "candidate": true, "gitSha": "%s" }\n' "$checkout_commit" > "$MARKER"
 fi
 mkdir -p "$BENCH_WORK" "$BENCH_REPORTS"
 

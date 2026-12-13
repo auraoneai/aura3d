@@ -409,6 +409,10 @@ mkdir -p "$CTX/evidence/exposure-parity/wp6"
 fi
 
 du -sh "$CTX" | awk '{print "   context size: "$1}'
+benchmark_marker="$CTX/tools/bench-vs-threejs/candidate.json"
+if [ "$BUILD" = "1" ] && [ -f "$benchmark_marker" ]; then
+  node tools/bench-vs-threejs/harness/checkout.mjs . "$benchmark_marker" >/dev/null
+fi
 
 # ---- 0. Auth + subscription guard (never bare az; never login) -------------
 SUB="$("$AZ_WRAPPER" account show --query id -o tsv 2>/dev/null || true)"

@@ -7,6 +7,7 @@ import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, realpathSync,
 import { join, relative } from "node:path";
 import { brotliCompressSync, constants, gzipSync } from "node:zlib";
 import { THREE_R187_VERSION } from "../shared/arms.mjs";
+import { benchmarkCheckoutCommit } from "./checkout.mjs";
 
 const [benchRoot, workArg, fixtures, sceneArg, libArg] = process.argv.slice(2);
 if (!benchRoot || !workArg || !fixtures) throw new Error("usage: build-all.mjs <benchRoot> <workDir> <fixturesDir>");
@@ -28,6 +29,11 @@ const SCENES = sceneArg ? sceneArg.split(",") : ALL_SCENES;
 // written; `aura-production` is the same source with `quality: "production"` injected at build time.
 const CANDIDATE = MARKER !== null && PUBLISHED === null;
 const REPO_ROOT = join(benchRoot, "..", "..");
+// Azure receives a Git-free context verified by the launcher. Direct
+// builds from a checkout verify the marker against the live source here.
+if (MARKER !== null && existsSync(join(REPO_ROOT, ".git"))) {
+  benchmarkCheckoutCommit(REPO_ROOT, MARKER.gitSha ?? "");
+}
 const AURA_LIBS = MARKER !== null ? ["aura-auto", "aura-production"] : ["aura"];
 const LIBS = libArg ? libArg.split(",") : ["three", ...AURA_LIBS];
 const isAuraLib = (lib) => lib === "aura" || lib.startsWith("aura-");
