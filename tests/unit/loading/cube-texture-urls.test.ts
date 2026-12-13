@@ -1,6 +1,6 @@
-import { afterEach, describe, expect, test } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
 import type { AssetManager } from "../../../packages/assets/src/AssetManager";
-import { texture } from "../../../packages/engine/src";
+import { createAuraApp, scene, texture } from "../../../packages/engine/src";
 import { registerAppAssetEventHandlers } from "../../../packages/engine/src/agent-api/assetEvents";
 import { auraTextureRefTexture, setTextureAssetManager } from "../../../packages/engine/src/agent-api/nodes/texture";
 
@@ -93,6 +93,34 @@ describe("texture.loadCube", () => {
 
     await expect(texture.loadCube(URLS)).rejects.toThrow(/identical dimensions/);
     expect([...manager.released].sort()).toEqual([...URLS].sort());
+  });
+
+  test("R187-485 rewrites each face once, forwards request policy and releases all five leases when face five fails", async () => {
+    const baseUrl = "https://textures.example.invalid/";
+    const urlModifier = vi.fn((url: string) => `${url}?edition=2`);
+    const app = createAuraApp(null, {
+      scene: scene(), loading: { baseUrl, urlModifier, credentials: "omit", headers: { "X-Edition": "2" } }
+    });
+    const urls = URLS.map(url => url.slice(1));
+    const requested = urls.map(url => `${new URL(url, baseUrl).href}?edition=2`);
+    const release = vi.fn();
+    const calls: string[] = [];
+    setTextureAssetManager({
+      load: async (url: string, request: { credentials?: RequestCredentials; headers?: HeadersInit }) => {
+        expect(request.credentials).toBe("omit");
+        expect(new Headers(request.headers).get("x-edition")).toBe("2");
+        calls.push(url);
+        if (url === requested[4]) throw new Error("fifth face unavailable");
+        return { value: { source: face(calls.length - 1) }, url };
+      },
+      release
+    } as unknown as AssetManager);
+    try {
+      await expect(texture.loadCube(urls, { app })).rejects.toThrow("fifth face unavailable");
+      expect(calls).toEqual(requested);
+      expect(urlModifier).toHaveBeenCalledTimes(6);
+      expect(release.mock.calls.map(([asset]) => asset.url)).toEqual(requested.filter((_, i) => i !== 4));
+    } finally { app.dispose(); }
   });
 
   test("reports progress for each face", async () => {

@@ -1293,8 +1293,8 @@ export const texture = /* @__PURE__ */ lazyNamespace(() => ({
 
   /**
    * `new THREE.CubeTextureLoader().load([px, nx, py, ny, pz, nz])`: fetch six face images and build a cube texture.
-   * Faces are given in the order +X, -X, +Y, -Y, +Z, -Z and must be square and of one size. Progress and error
-   * events go to the owning app when `options.app` is set, as for `texture.load`.
+   * Faces are given in the order +X, -X, +Y, -Y, +Z, -Z and must be square and of one size. With `options.app`,
+   * each face uses the app's URL and request defaults, and progress and error events go to the owning app.
    *
    * @example
    * import { texture } from "@aura3d/engine";
@@ -1318,8 +1318,15 @@ export const texture = /* @__PURE__ */ lazyNamespace(() => ({
     let failedUrl = urls[0]!;
     try {
       ensureTextureOwnerActive(signal);
+      const requests = urls.map((url) => {
+        failedUrl = url;
+        const input: { asset: { url: string; request?: AssetRequestOptions } } = { asset: { url } };
+        return eventScope ? applyAppLoadingToModel(eventScope, input).asset : input.asset;
+      });
+      failedUrl = requests[0]!.url;
       // Wait for all six so a failure cannot leave a face lease behind.
-      const settled = await Promise.allSettled(urls.map((url) => awaitOwnedTextureWork(manager.load<TextureDescriptorAsset>(url, {
+      const settled = await Promise.allSettled(requests.map(({ url, request }) => awaitOwnedTextureWork(manager.load<TextureDescriptorAsset>(url, {
+        ...request,
         type: "texture",
         signal,
         onProgress: (event) => progress({ url, item: url, loaded: event.loadedBytes, total: event.totalBytes ?? event.loadedBytes })
@@ -1332,7 +1339,7 @@ export const texture = /* @__PURE__ */ lazyNamespace(() => ({
           faces.push(result.value.value.source);
         } else if (!failure) {
           failure = { reason: result.reason };
-          failedUrl = urls[index]!;
+          failedUrl = requests[index]!.url;
         }
       });
       if (failure) throw failure.reason;
