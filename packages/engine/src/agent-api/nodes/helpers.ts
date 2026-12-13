@@ -18,8 +18,9 @@ import {
   type VertexNormalHelperOptions
 } from "@aura3d/debug/helpers";
 import type { DebugRenderLine } from "@aura3d/debug";
+import type { PositionalEmitter } from "@aura3d/audio";
 import { audioConeGlyph, cameraGlyphOf, createGlyphSink, glyphNormalize, hemisphereLightGlyph, planeGlyph, pointLightGlyph, pointLightWireSphere, type CameraGlyphMatrix, type CameraGlyphPose } from "./helperGlyphs.js";
-import { boxOf, cameraOf, lightOf, live, skeletonOf } from "./liveHelpers.js";
+import { boxOf, cameraOf, lightOf, live, skeletonOf, type AuraLiveHelperOptions } from "./liveHelpers.js";
 import { createViewGizmoController, viewGizmo } from "./viewGizmo.js";
 import { group } from "./groups.js";
 import { primitive } from "./primitives.js";
@@ -674,6 +675,85 @@ export function arrowMesh(options: AuraHelperBaseOptions & {
   return group(options.name ?? "arrow", children, { position: options.position, rotation: options.rotation, scale: options.scale });
 }
 
+type PositionalAudioGlyphOptions = NonNullable<Parameters<typeof positionalAudio>[0]>;
+
+export function audioOf(
+  app: Parameters<typeof live>[0],
+  emitter: Pick<PositionalEmitter, "pose" | "getDirectionalCone">,
+  options: AuraLiveHelperOptions & Pick<PositionalAudioGlyphOptions, "range" | "divisionsInnerAngle" | "divisionsOuterAngle" | "innerColor" | "outerColor"> = {}
+) {
+  return live(app, () => {
+    const { position, orientation } = emitter.pose;
+    const cone = emitter.getDirectionalCone();
+    return positionalAudio({
+      ...options,
+      origin: [position.x, position.y, position.z],
+      direction: [orientation.x, orientation.y, orientation.z],
+      innerAngle: cone.innerAngle,
+      outerAngle: cone.outerAngle
+    });
+  }, options);
+}
+
+type ArrowMeshOptions = Parameters<typeof arrowMesh>[0];
+
+export function arrowLive(app: Pick<AuraApp, "nodes">, options: ArrowMeshOptions & { readonly id: string }) {
+  const { id, origin = [0, 0, 0], name = "arrow", visible = true } = options;
+  const shaftId = `${id}/shaft`, headId = `${id}/head`;
+  if (!id.trim()) throw new TypeError("helpers.arrowLive requires a non-empty id");
+  const registry = app.nodes;
+  if (!registry.add || !registry.remove) throw new TypeError("helpers.arrowLive requires a removable node registry");
+  for (const key of [id, shaftId, headId]) if (registry.has(key)) throw new Error(`helpers.arrowLive node '${key}' already exists`);
+  let state: ArrowMeshOptions = options;
+  const shape = (spec: ArrowMeshOptions) => {
+    const dir = glyphNormalize(spec.dir);
+    if (!dir) throw new RangeError("helpers.arrowLive dir must be a non-zero finite vec3");
+    const length = spec.length ?? 1;
+    const headLength = Math.min(spec.headLength ?? length * 0.2, length);
+    const headWidth = spec.headWidth ?? headLength * 0.2;
+    if (!origin.every(Number.isFinite) || ![length, headLength, headWidth].every((n) => Number.isFinite(n) && n > 0)) {
+      throw new RangeError("helpers.arrowLive requires a finite origin and positive finite length, headLength and headWidth");
+    }
+    const at = (d: number): AuraVec3 => [origin[0] + dir[0] * d, origin[1] + dir[1] * d, origin[2] + dir[2] * d];
+    const rotation: AuraVec3 = [Math.atan2(dir[2], Math.hypot(dir[0], dir[1])), 0, Math.atan2(-dir[0], dir[1])];
+    return { shaftEnd: at(length - headLength), center: at(length - headLength / 2), rotation,
+      scale: [headWidth, headLength, headWidth] as const, color: spec.color ?? "#ffff00", showShaft: length > headLength };
+  };
+  const initial = shape(state);
+  const coneMaterial = (color: AuraColor) => ({ color, unlit: true as const });
+  const headSpec = primitive("cone", { position: initial.center, rotation: initial.rotation, scale: initial.scale,
+    params: { radius: 0.5, height: 1, radialSegments: 12 }, material: coneMaterial(initial.color),
+    castShadow: false, receiveShadow: false }).toJSON();
+  const root = registry.add(group(name, [
+    segments({ positions: [origin, initial.shaftEnd], colors: [initial.color, initial.color], visible: visible && initial.showShaft })
+      .runtime({ id: shaftId, mutable: true }),
+    new AuraNodeBuilder({ ...headSpec, visible }).runtime({ id: headId })
+  ], { position: options.position, rotation: options.rotation, scale: options.scale }).runtime({ id }));
+  let disposed = false;
+  const update = (next: ArrowMeshOptions) => {
+    if (disposed || registry.get(id) !== root) throw new Error("helpers.arrowLive is no longer mounted");
+    const current = shape(next);
+    const shaft = registry.require(shaftId), head = registry.require(headId);
+    if (!shaft.setGeometry) throw new Error("helpers.arrowLive requires mutable line geometry");
+    shaft.setGeometry({ positions: [origin, current.shaftEnd], colors: [current.color, current.color] });
+    shaft.setVisible(visible && current.showShaft);
+    head.setTransform({ position: current.center, rotation: current.rotation, scale: current.scale });
+    head.setMaterial(coneMaterial(current.color));
+    state = next;
+  };
+  return {
+    id,
+    setDirection(dir: AuraVec3) { update({ ...state, dir }); },
+    setLength(length: number, headLength = state.headLength, headWidth = state.headWidth) { update({ ...state, length, headLength, headWidth }); },
+    setColor(color: AuraColor) { update({ ...state, color }); },
+    dispose() {
+      if (disposed) return;
+      disposed = true;
+      if (registry.get(id) === root) registry.remove!(root);
+    }
+  };
+}
+
 /** `helpers.*` namespace (SC-03): every glyph is a real line-segment node. */
 export const helpers = {
   axes,
@@ -702,7 +782,9 @@ export const helpers = {
   plane,
   cameraFrustum,
   positionalAudio,
+  audioOf,
   arrowMesh,
+  arrowLive,
   live,
   skeletonOf,
   boxOf,

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { Matrix4 } from "@aura3d/math/three";
+import { PositionalEmitter } from "@aura3d/audio";
 import { group, helpers, lights, lines, primitives, raycastFirst, scene } from "../../../packages/engine/src/agent-api/index.js";
 import type { AuraApp, AuraLineNode, AuraRuntimeNodeHandle, AuraVec3 } from "../../../packages/engine/src/agent-api/nodes/types.js";
 import { lineNodeHandler } from "../../../packages/engine/src/agent-api/compiler/lines.js";
@@ -9,6 +10,7 @@ import { createAuraRuntimeNodeRegistry, runtimeNodeQueryState } from "../../../p
 import { resolveQrFlags } from "../../../packages/engine/src/contracts/flags.js";
 import type { SceneCompileContext } from "../../../packages/engine/src/contracts/compiler.js";
 import { MockRenderDevice, ScreenSpaceLineMaterial, type Geometry } from "../../../packages/rendering/src";
+import { FakeContext } from "../audio/fake-context";
 
 // three.js r187 parity, helpers: a helper bound to a scene object follows it, rewrites one retained
 // line buffer in place and releases that buffer when removed.
@@ -58,6 +60,72 @@ const bounds = (positions: readonly AuraVec3[]) => {
 };
 
 describe("live helpers: in-place updates and resource lifetime", () => {
+  it("R187-778 rotates both fan boundaries with the emitter and its cone gain", () => {
+    const h = harness(scene());
+    const emitter = new PositionalEmitter({
+      context: new FakeContext(), position: { x: 1, y: 2, z: 3 },
+      cone: { innerAngle: 60, outerAngle: 120, outerGain: 0.2 }
+    });
+    const helper = helpers.audioOf(h.app, emitter, { range: 2 });
+    const node = h.nodeOf(helper.handle!);
+    try {
+      for (const [axis, inside, outside] of [
+        [[1, 0, 0], { x: 3, y: 2, z: 3 }, { x: 1, y: 2, z: 5 }],
+        [[0, 0, 1], { x: 1, y: 2, z: 5 }, { x: 3, y: 2, z: 3 }]
+      ] as const) {
+        emitter.setOrientation({ x: axis[0], y: axis[1], z: axis[2] });
+        h.frame([helper.handle]);
+        const attribute = h.frame([helper.handle])[0]!.geometry.getAttribute("position")!;
+        const boundaries: number[] = [];
+        for (let i = 0; i < attribute.count; i += 2) {
+          if (attribute.getX(i) !== 1 || attribute.getY(i) !== 2 || attribute.getZ(i) !== 3) continue;
+          const delta = [attribute.getX(i + 1) - 1, attribute.getY(i + 1) - 2, attribute.getZ(i + 1) - 3];
+          const cosine = (axis[0] * delta[0]! + axis[1] * delta[1]! + axis[2] * delta[2]!) / Math.hypot(...delta);
+          boundaries.push(Math.acos(cosine) * 180 / Math.PI);
+        }
+        expect(boundaries).toHaveLength(4);
+        boundaries.sort((a, b) => a - b).forEach((angle, i) => expect(Math.abs(angle - (i < 2 ? 30 : 60))).toBeLessThan(0.5));
+        expect(emitter.update(inside).coneGain).toBe(1);
+        expect(emitter.update(outside).coneGain).toBe(0.2);
+      }
+    } finally {
+      helper.dispose();
+      h.release(node);
+      emitter.dispose();
+    }
+  });
+
+  it("R187-785 reaims and resizes the same arrow, recoloring both children", () => {
+    const h = harness(scene());
+    const origin: AuraVec3 = [1, 2, 3];
+    const arrow = helpers.arrowLive(h.app, { id: "arrow", dir: [0, 1, 0], origin });
+    const shaft = h.registry.require("arrow/shaft"), head = h.registry.require("arrow/head");
+    const shaftNode = h.nodeOf(shaft);
+    const frame = h.frame([shaft]);
+    try {
+      for (const [dir, length] of [[[0, -1, 0], 2], [[1, 2, -3], 3], [[0, 1, 0], 4]] as const) {
+        arrow.setDirection(dir);
+        arrow.setLength(length, 0.5, 0.25);
+        const [x, y, z, w] = head.getWorldQuaternion();
+        const up = [2 * (x * y - w * z), 1 - 2 * (x * x + z * z), 2 * (y * z + w * x)];
+        const tip = head.getWorldPosition().map((value, i) => value + 0.25 * up[i]!);
+        const distance = Math.hypot(...dir);
+        tip.forEach((value, i) => expect(Math.abs(value - origin[i]! - length * dir[i]! / distance)).toBeLessThan(1e-5));
+      }
+      arrow.setColor("#ff0000");
+      expect(runtimeNodeQueryState(head)?.node.material?.color).toBe("#ff0000");
+      const updated = h.frame([shaft]);
+      expect(updated[0]?.geometry).toBe(frame[0]?.geometry);
+      const color = updated[0]!.geometry.getAttribute("color")!;
+      expect([0, 1].map((i) => [color.getX(i), color.getY(i), color.getZ(i), color.getW(i)])).toEqual([[1, 0, 0, 1], [1, 0, 0, 1]]);
+      expect(h.registry.require("arrow/head")).toBe(head);
+    } finally {
+      arrow.dispose();
+      h.release(shaftNode);
+    }
+    expect(h.registry.ids()).toEqual([]);
+  });
+
   it("R187-725 boxes current instance matrices under a mirrored parent, ignoring empty children", () => {
     const h = harness(scene().add(group("root", [
       primitives.box().runtime({ id: "mesh" }),
