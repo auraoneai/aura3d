@@ -1,3 +1,4 @@
+import { getRenderAttachmentIdentity, toHalfFloat, type RenderDevice, type RenderTarget } from "@aura3d/rendering";
 import type { AuraExportResult, AuraExportWarning } from "./ExportContext";
 
 /** Native KTX2 formats. Every level is tightly packed in layer, face, depth,
@@ -44,8 +45,13 @@ export interface AuraKTX2ExportOptions {
   /** `none` emits raw Vulkan layouts; other names need an injected encoder. */
   readonly encoding?: AuraKTX2Encoding;
   readonly encoder?: AuraKTX2Encoder;
+  readonly loadEncoder?: (encoding: Exclude<AuraKTX2Encoding, "none">, signal?: AbortSignal) => AuraKTX2Encoder | Promise<AuraKTX2Encoder>;
   readonly signal?: AbortSignal;
   readonly maxBytes?: number;
+}
+export interface AuraRenderTargetKTX2Options extends AuraKTX2ExportOptions {
+  readonly attachment: number;
+  readonly colorPrimaries?: AuraKTX2Texture["colorPrimaries"];
 }
 export class KTX2ExportError extends Error {
   readonly warnings: readonly AuraExportWarning[];
@@ -95,7 +101,7 @@ function unsupportedProperties(texture: AuraKTX2Texture, options: AuraKTX2Export
   };
   check(texture, ["width", "height", "depth", "layers", "faces", "format", "levels", "orientation", "colorPrimaries", "metadata"], "texture");
   texture.levels.forEach((level, index) => check(level, ["data"], `levels[${index}]`));
-  check(options, ["encoding", "encoder", "signal", "maxBytes"], "options");
+  check(options, ["encoding", "encoder", "loadEncoder", "signal", "maxBytes"], "options");
   if (omitted) warnings.push({ code: "DIAGNOSTICS_TRUNCATED", message: `${omitted} additional unsupported properties were not individually reported.` });
   return warnings;
 }
@@ -286,8 +292,7 @@ async function waitForCodec<T>(promise: T | PromiseLike<T>, signal?: AbortSignal
   });
 }
 
-/** Encode a complete KTX2 texture. A caller-injected codec is mandatory for
- * compressed encodings; no codec is silently loaded or substituted. */
+/** Encode a complete KTX2 texture. Compressed encodings need an explicit codec or codec loader. */
 export async function exportKTX2(texture: AuraKTX2Texture, options: AuraKTX2ExportOptions = {}): Promise<AuraExportResult> {
   checkAbort(options.signal);
   const maxBytes = limit(options.maxBytes);
@@ -301,14 +306,20 @@ export async function exportKTX2(texture: AuraKTX2Texture, options: AuraKTX2Expo
     if (!texture.orientation) warnings.push({ code: "KTX2_ORIENTATION_UNSPECIFIED", path: "orientation", message: "The texture orientation was not specified." });
     return { data: writeRaw(texture, maxBytes, options.signal), mimeType: "image/ktx2", warnings, dependencies: [] };
   }
-  if (!options.encoder || typeof options.encoder.name !== "string" || !options.encoder.name || typeof options.encoder.supports !== "function" || typeof options.encoder.encode !== "function") fail("KTX2_ENCODER_UNAVAILABLE", `No supplied encoder supports ${encoding}`, "encoding");
+  let encoder = options.encoder;
+  if (!encoder && options.loadEncoder) {
+    try { encoder = await waitForCodec(options.loadEncoder(encoding, options.signal), options.signal); }
+    catch { checkAbort(options.signal); fail("KTX2_ENCODER_UNAVAILABLE", `Could not load an encoder for ${encoding}`, "encoding"); }
+  }
+  checkAbort(options.signal);
+  if (!encoder || typeof encoder.name !== "string" || !encoder.name || typeof encoder.supports !== "function" || typeof encoder.encode !== "function") fail("KTX2_ENCODER_UNAVAILABLE", `No supplied encoder supports ${encoding}`, "encoding");
   let supported: boolean;
-  try { supported = options.encoder.supports(texture, encoding); }
+  try { supported = encoder.supports(texture, encoding); }
   catch { fail("KTX2_ENCODER_CAPABILITY", "The encoder capability check failed", "encoder"); }
   if (typeof supported !== "boolean") fail("KTX2_ENCODER_CAPABILITY", "The encoder capability check must return a boolean", "encoder");
   if (!supported) fail("KTX2_ENCODER_UNAVAILABLE", `No supplied encoder supports ${encoding}`, "encoding");
   let encoded: AuraKTX2EncodeResult;
-  try { encoded = await waitForCodec(options.encoder.encode(texture, { encoding, signal: options.signal, maxBytes }), options.signal); }
+  try { encoded = await waitForCodec(encoder.encode(texture, { encoding, signal: options.signal, maxBytes }), options.signal); }
   catch (error) { if (error instanceof KTX2ExportError) throw error; checkAbort(options.signal); fail("KTX2_ENCODER_FAILED", "The supplied encoder failed", "encoder"); }
   checkAbort(options.signal);
   if (!encoded || typeof encoded !== "object") fail("KTX2_ENCODER_RESULT", "Encoder returned no result");
@@ -321,4 +332,51 @@ export async function exportKTX2(texture: AuraKTX2Texture, options: AuraKTX2Expo
   if (texture.orientation !== undefined || texture.colorPrimaries !== undefined || Object.keys(texture.metadata ?? {}).length) warnings.push({ code: "KTX2_CODEC_METADATA_UNVERIFIED", message: "Metadata preservation by the supplied codec has not been independently verified." });
   if (texture.orientation === undefined) warnings.push({ code: "KTX2_ORIENTATION_UNSPECIFIED", path: "orientation", message: "The texture orientation was not specified." });
   return { data: encoded.data.slice(), mimeType: "image/ktx2", warnings, dependencies: [] };
+}
+
+/** Export a concrete render-target attachment view as a 2D KTX2 texture, preserving bottom-up rows. */
+export async function exportRenderTargetKTX2(
+  device: RenderDevice,
+  target: RenderTarget,
+  options: AuraRenderTargetKTX2Options
+): Promise<AuraExportResult> {
+  const { attachment, colorPrimaries, ...exportOptions } = options;
+  checkAbort(exportOptions.signal);
+  if (!Number.isSafeInteger(attachment) || attachment < 0) fail("KTX2_TARGET_ATTACHMENT", "Select a non-negative color attachment", "attachment");
+  const identity = getRenderAttachmentIdentity(target, "color", attachment);
+  if (target.layerTargets?.length || (identity.texture.dimension !== "2d" && target.attachmentLayer === undefined)) {
+    fail("KTX2_TARGET_VIEW", "Select a concrete render-target layer", "target");
+  }
+  const format = identity.format === "rgba8-srgb" ? "rgba8unorm-srgb"
+    : identity.format === "rgba8" ? "rgba8unorm"
+    : identity.format === "rgba16f" ? "rgba16float"
+    : identity.format === "rgba32f" ? "rgba32float" : undefined;
+  if (!format) fail("KTX2_UNSUPPORTED_FORMAT", `Unsupported render-target format: ${identity.format}`, "attachment");
+  const { width, height } = target;
+  dimensions(width, "width"); dimensions(height, "height");
+  const outputBytes = width * height * 4 * FORMAT[format].componentBytes;
+  const readbackBytes = width * height * (FORMAT[format].float ? 16 : 4);
+  const stagingBytes = align(width * 4 * FORMAT[format].componentBytes, 256) * height;
+  const maxBytes = limit(exportOptions.maxBytes) - readbackBytes - stagingBytes;
+  if (!Number.isSafeInteger(outputBytes) || !Number.isSafeInteger(maxBytes) || outputBytes * 2 + 65536 > maxBytes) {
+    fail("KTX2_MEMORY_LIMIT", "Render-target readback and KTX2 export exceed maxBytes", "maxBytes");
+  }
+  const read = device.readRenderTargetPixels;
+  if (!read) fail("KTX2_READBACK_UNAVAILABLE", "Device does not expose typed render-target readback", "device");
+  const pixels = await waitForCodec(read.call(device, { target, attachment, signal: exportOptions.signal }), exportOptions.signal);
+  checkAbort(exportOptions.signal);
+  if (pixels.length !== width * height * 4 || !(FORMAT[format].float ? pixels instanceof Float32Array : pixels instanceof Uint8Array)) {
+    fail("KTX2_INVALID_READBACK", "Render-target readback did not return the expected RGBA samples", "attachment");
+  }
+  let data: Uint8Array;
+  if (pixels instanceof Uint8Array) data = pixels;
+  else {
+    data = new Uint8Array(outputBytes);
+    const view = new DataView(data.buffer);
+    for (let i = 0; i < pixels.length; i++) {
+      if (format === "rgba16float") view.setUint16(i * 2, toHalfFloat(pixels[i]!), true);
+      else view.setFloat32(i * 4, pixels[i]!, true);
+    }
+  }
+  return exportKTX2({ width, height, format, colorPrimaries, orientation: "ru", levels: [{ data }] }, { ...exportOptions, maxBytes });
 }
