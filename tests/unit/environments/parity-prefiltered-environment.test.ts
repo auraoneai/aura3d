@@ -47,8 +47,8 @@ describe("environments.pmrem and environments.prefiltered", () => {
           return [faces[2]!.slice(center, center + 3), faces[3]!.slice(center, center + 3)] as const;
         };
         const expected = poles(raw);
-        expect(expected[0][0]!).toBeGreaterThan(expected[1][0]!);
-        expect(expected[1][2]!).toBeGreaterThan(expected[0][2]!);
+        expect(expected[0]).toEqual(Float32Array.of(4, 0, 0));
+        expect(expected[1]).toEqual(Float32Array.of(0, 0, 1));
         expect(poles(loaded)).toEqual(expected);
         expect(poles(rgba)).toEqual(expected);
       } finally {
