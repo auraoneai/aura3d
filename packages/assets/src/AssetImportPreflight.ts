@@ -214,7 +214,11 @@ function inspectPreflightHeader(route: string, declaredFormat?: string, prefix?:
   }
   let document: unknown;
   try { document = JSON.parse(new TextDecoder().decode(jsonBytes)); }
-  catch { return result("incomplete", "Supply a complete glTF JSON header within the 64 KiB inspection limit."); }
+  catch {
+    return binary
+      ? result("incompatible", "The supplied GLB JSON chunk is complete but contains invalid JSON.")
+      : result("incomplete", "Supply a complete glTF JSON header within the 64 KiB inspection limit.");
+  }
   if (!document || typeof document !== "object" || !("asset" in document) || !document.asset
     || typeof document.asset !== "object" || !("version" in document.asset) || typeof document.asset.version !== "string"
     || !document.asset.version.startsWith("2.")) {
