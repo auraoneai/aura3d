@@ -44,7 +44,7 @@ and version, retains every emitted module and successful bundle, and writes
 
 ## Results
 
-Measured Aura3D commit: `a88c6b063ee586b2879e50b55c9ee84a11c1e6a5` (batch 2).
+Measured Aura3D commit: `cd800f516ca2eba5371c5c4422b92fde043c36cf` (batch 3).
 [Summary](./r187-evaluation-summary.json) ·
 [All 100 per-port receipts](./r187-evaluation-results.jsonl) (one JSON object per line).
 
@@ -52,7 +52,7 @@ Measured Aura3D commit: `a88c6b063ee586b2879e50b55c9ee84a11c1e6a5` (batch 2).
 | --- | ---: | ---: | ---: | ---: |
 | Existing M1 counter | 37 | 173 (+73) | 42 (+22) | 0 |
 | Expanded mapping table (including generated rows) | 37 | 177 (+77) | 42 (+22) | 0 |
-| Occurrences in the 100 port reports | 175 | 1,961 (+1,861) | 293 (+273) | 0 |
+| Occurrences in the 100 port reports | 175 | 2,004 (+1,904) | 282 (+262) | 0 |
 
 M1 counts table rows, not occurrences. The corpus totals count repeat
 occurrences in different call sites and programs; they are reported separately
@@ -94,8 +94,20 @@ message. Each retained other blockers, notably `three/tsl`.
 
 ### Batch 2: typeface loading
 
+Evaluated `a88c6b063ee586b2879e50b55c9ee84a11c1e6a5`.
+
 Simple `FontLoader` parse and load sites now have an automatic route through
 `parseTypeface`. All five corpus uses also retain Three.js `TextGeometry`;
 substituting just the font would break those consumers, so their imports and
 build failures remain. M1 is still 173 approximate / 42 none / 0 pending;
 11 bundles pass, 89 fail, and none is eligible for ACR.
+
+### Batch 3: explicit Timer updates
+
+Of 25 `Timer` constructors, 11 now emit a manually stepped Aura frame loop
+with stable delta/elapsed reads, including the common document-visibility
+reset pattern. The other 14 remain unresolved; the transform excludes
+reassignable bindings. The reports now also count rewritten method sites
+that the original constructor-only scanner did not count. M1 is still 173
+approximate / 42 none / 0 pending; 11 bundles pass, 89 fail, and none is
+eligible for ACR.
