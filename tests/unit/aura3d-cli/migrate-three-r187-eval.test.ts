@@ -270,6 +270,43 @@ setup();`;
     expect(emitMigratedSource(source.replace("function setup()", "function setup(maxCount)")).code).toContain("lil-gui.module");
   });
 
+  it("retains color value types and action receivers using browser-native controls", () => {
+    const source = `import { GUI } from "three/addons/libs/lil-gui.module.min.js";
+const params = { radius: 3, tint: 0xff0000, reset: function () { record(this.radius, this.tint); } };
+const gui = new GUI();
+gui.add(params, "radius", 2, 6);
+gui.addColor(params, "tint").onChange(record);
+gui.addColor({ accent: "#aabbcc" }, "accent").onChange(record);
+gui.add(params, "reset").name("Reset model");`;
+    const { code, rows } = emitMigratedSource(source);
+    expect(code).not.toContain("lil-gui.module");
+    const controls: {
+      tag: string; type: string; value: string; handlers: Map<string, () => void>;
+    }[] = [];
+    const ownerDocument = { createElement(tag: string) {
+      const control = {
+        tag, type: "", value: "", handlers: new Map<string, () => void>(),
+        style: {}, append() {}, addEventListener(event: string, listener: () => void) { this.handlers.set(event, listener); },
+      };
+      controls.push(control);
+      return control;
+    } };
+    const overlay = () => ({ element: { ownerDocument, append() {} }, open() {} });
+    const record = vi.fn();
+    new Function("a3d_tuneOverlay", "record", code.replace(/^import .*\n/, ""))(overlay, record);
+    const [tint, accent] = controls.filter((control) => control.tag === "input");
+    expect([tint?.value, accent?.value]).toEqual(["#ff0000", "#aabbcc"]);
+    tint!.value = "#0000ff";
+    tint!.handlers.get("input")!();
+    accent!.value = "#ffcc00";
+    accent!.handlers.get("input")!();
+    controls.find((control) => control.tag === "button")!.handlers.get("click")!();
+    expect(record.mock.calls).toEqual([[0x0000ff], ["#ffcc00"], [3, 0x0000ff]]);
+    expect(rows.filter((row) => row.construct === "GUI.addColor" || row.construct === "GUI.add action"))
+      .toHaveLength(3);
+    expect(emitMigratedSource(source.replace("0xff0000", "initialColor()")).code).toContain("lil-gui.module");
+  });
+
   it("uses Three's independent default plane height and always flags the axis difference", () => {
     const { code } = emitMigratedSource(`import * as THREE from "three";
 const wide = new THREE.PlaneGeometry(width());

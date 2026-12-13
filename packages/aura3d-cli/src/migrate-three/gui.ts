@@ -95,8 +95,8 @@ export function migrateTuneGui(source: string) {
         !model.initializer || !ts.isObjectLiteralExpression(model.initializer)) return;
     return model.initializer;
   };
-  const propertyInitializer = (target: ts.Identifier, key: string): ts.Expression | undefined => {
-    const object = objectInitializer(target);
+  const propertyInitializer = (target: ts.Identifier | ts.ObjectLiteralExpression, key: string): ts.Expression | undefined => {
+    const object = ts.isIdentifier(target) ? objectInitializer(target) : target;
     if (!object) return;
     let value: ts.Expression | undefined;
     for (const prop of object.properties) {
@@ -172,6 +172,8 @@ export function migrateTuneGui(source: string) {
   const handled = new Set<ts.Node>([panel]);
   const schema: string[] = [];
   const handlers: string[] = [];
+  const extras: string[] = [];
+  const element = fresh("a3d_tuneElement");
   const edits: { node: ts.Node; replacement: string }[] = [];
   const folders = new Map<string, string>();
   const receiverName = (receiver: ts.Expression): string | undefined => ts.isIdentifier(receiver) &&
@@ -224,11 +226,13 @@ export function migrateTuneGui(source: string) {
       modifiers.set(modifier, args[0]!);
       controller = receiver;
     }
-    const add = asCall(controller, "add");
+    const colorCall = asCall(controller, "addColor");
+    const add = colorCall ?? asCall(controller, "add");
     const parent = add && receiverName(add.receiver);
     if (!add || !parent || ![2, 3, 4, 5].includes(add.args.length)) break;
     const [target, key, lower, upper, step] = add.args;
-    if (!ts.isIdentifier(target!) || !ts.isStringLiteral(key!) || key.text in Object.prototype || keys.has(key.text)) return;
+    if ((!ts.isIdentifier(target!) && !(colorCall && ts.isObjectLiteralExpression(target!))) || !ts.isStringLiteral(key!) ||
+        key.text in Object.prototype || keys.has(key.text)) return;
     const min = modifiers.get("min") ?? lower, max = modifiers.get("max") ?? upper;
     const stepValue = modifiers.get("step") ?? step;
     const hasSliderModifier = ["min", "max", "step"].some((modifier) => modifiers.has(modifier));
@@ -239,24 +243,54 @@ export function migrateTuneGui(source: string) {
     const initial = !range ? propertyInitializer(target, key.text) : undefined;
     const choices = min && !max ? stringChoices(min, initial) : undefined;
     const labeled = min && !max ? labeledChoices(min, initial) : undefined;
+    const colorString = colorCall && initial && ts.isStringLiteral(initial) && /^#[0-9a-f]{6}$/i.test(initial.text);
+    const colorNumber = colorCall && initial && Number.isInteger(numeric(initial)) && numeric(initial) >= 0 && numeric(initial) <= 0xffffff;
+    const action = !colorCall && !onChange && !min && initial &&
+      (ts.isArrowFunction(initial) || ts.isFunctionExpression(initial));
     const increment = stepValue ? bound(stepValue) : range ? (range[1]! - range[0]!) / 1000 : 0;
+    if (colorCall && (add.args.length !== 2 || hasSliderModifier || (!colorString && !colorNumber))) return;
     if (range ? !range.every(Number.isFinite) || range[0]! >= range[1]! || !Number.isFinite(increment) || increment <= 0 :
-        min ? !choices && !labeled : initial?.kind !== ts.SyntaxKind.TrueKeyword && initial?.kind !== ts.SyntaxKind.FalseKeyword) return;
+        min ? !choices && !labeled : !colorCall && !action &&
+          initial?.kind !== ts.SyntaxKind.TrueKeyword && initial?.kind !== ts.SyntaxKind.FalseKeyword) return;
     const title = modifiers.get("name");
     if (title && !ts.isStringLiteral(title)) return;
     const callback = onChange?.args[0];
     if ((onChange && onChange.args.length !== 1) || (callback && !safeCallback(callback))) return;
+    const index = keys.size;
     keys.add(key.text);
-    const ref = fresh(`a3d_tuneModel_${schema.length}`);
-    const choiceRef = choices && fresh(`a3d_tuneChoices_${schema.length}`);
-    const labelsRef = labeled && fresh(`a3d_tuneLabels_${schema.length}`);
-    const valuesRef = labeled && fresh(`a3d_tuneValues_${schema.length}`);
-    const listener = callback && fresh(`a3d_tuneListener_${schema.length}`);
+    const ref = fresh(`a3d_tuneModel_${index}`);
+    const choiceRef = choices && fresh(`a3d_tuneChoices_${index}`);
+    const labelsRef = labeled && fresh(`a3d_tuneLabels_${index}`);
+    const valuesRef = labeled && fresh(`a3d_tuneValues_${index}`);
+    const listener = callback && fresh(`a3d_tuneListener_${index}`);
     const label = JSON.stringify(key.text);
+    const folder = folders.get(parent);
+    const caption = title && ts.isStringLiteral(title) ? title.text : undefined;
+    const display = folder ? `${folder} / ${caption ?? key.text}` : caption;
+    if (colorCall || action) {
+      const doc = `${element}.ownerDocument`;
+      const control = fresh("a3d_tuneControl");
+      const initialRead = `${ref}[${label}]`;
+      const name = JSON.stringify(display ?? key.text);
+      if (colorCall) {
+        const row = fresh("a3d_tuneColorRow");
+        const initialColor = colorNumber ? `"#" + ${initialRead}.toString(16).padStart(6, "0")` : initialRead;
+        const value = fresh("a3d_tuneColor");
+        const colorValue = colorNumber ? `+("0x" + ${control}.value.slice(1))` : `${control}.value`;
+        extras.push(`{ const ${row} = ${doc}.createElement("label"); ${row}.textContent = ${name}; ${row}.style.display = "block"; const ${control} = ${doc}.createElement("input"); ${control}.type = "color"; ${control}.value = ${initialColor}; ${control}.addEventListener("input", () => { const ${value} = ${colorValue}; ${initialRead} = ${value};${listener ? ` ${listener}(${value});` : ""} }); ${row}.append(${control}); ${element}.append(${row}); }`);
+      } else {
+        extras.push(`{ const ${control} = ${doc}.createElement("button"); ${control}.type = "button"; ${control}.textContent = ${name}; ${control}.addEventListener("click", () => { ${initialRead}(); }); ${element}.append(${control}); }`);
+      }
+      lastController = { node, replacement: `const ${ref} = ${target.getText(file)};${callback ? ` const ${listener} = ${callback.getText(file)};` : ""}` };
+      edits.push(lastController);
+      handled.add(add.receiver);
+      record(node, colorCall ? "GUI.addColor" : "GUI.add action", "Mounts a browser-native control beside Aura tuning sliders; layout and reset behavior differ from lil-gui.");
+      continue;
+    }
     const boundRefs = new Map<ts.Expression, string>();
     for (const node of [lower, upper, step, ...[...modifiers.values()].reverse()]) {
       if (node && ts.isIdentifier(node) && !boundRefs.has(node)) {
-        boundRefs.set(node, fresh(`a3d_tuneBound_${schema.length}_${boundRefs.size}`));
+        boundRefs.set(node, fresh(`a3d_tuneBound_${index}_${boundRefs.size}`));
       }
     }
     const boundDecls = range ? [...boundRefs].map(([node, name]) => ` const ${name} = ${node.getText(file)};`).join("") : "";
@@ -264,31 +298,28 @@ export function migrateTuneGui(source: string) {
       choices ? `value: ${ref}[${label}], options: ${choiceRef}` :
       labeled ? `value: ${labelsRef}[${valuesRef}.indexOf(${ref}[${label}])], options: ${labelsRef}` :
       `value: ${ref}[${label}] ? "On" : "Off", options: ["Off", "On"]`;
-    const folder = folders.get(parent);
-    const caption = title && ts.isStringLiteral(title) ? title.text : undefined;
-    const display = folder ? `${folder} / ${caption ?? key.text}` : caption;
     schema.push(`[${label}]: { ${options}${display !== undefined ? `, label: ${JSON.stringify(display)}` : ""} }`);
     const value = range || choices ? `${change}.value` : labeled ? `${valuesRef}[${labelsRef}.indexOf(${change}.value)]` :
       `${change}.value === "On"`;
     handlers.push(`case ${label}: ${ref}[${label}] = ${value};${listener ? ` ${listener}(${value});` : ""} break;`);
     const choiceDecl = choices ? ` const ${choiceRef} = ${choices};` :
       labeled ? ` const ${labelsRef} = ${JSON.stringify(labeled.labels)}; const ${valuesRef} = ${JSON.stringify(labeled.values)};` : "";
-    lastController = { node, replacement: `const ${ref} = ${target.text};${boundDecls}${choiceDecl}${callback ? ` const ${listener} = ${callback.getText(file)};` : ""}` };
+    lastController = { node, replacement: `const ${ref} = ${target.getText(file)};${boundDecls}${choiceDecl}${callback ? ` const ${listener} = ${callback.getText(file)};` : ""}` };
     edits.push(lastController);
     handled.add(add.receiver);
     record(node, "GUI.add");
   }
-  if (!lastController || identifiers.some((id) => (id.text === panel.text || folders.has(id.text)) && !handled.has(id))) return;
+  if (!lastController || !schema.length || identifiers.some((id) => (id.text === panel.text || folders.has(id.text)) && !handled.has(id))) return;
   if (visibility && (panelWidth !== undefined || panelTitle !== undefined)) return;
   const last = lastController;
   const toggle = visibility === "close" ? ', toggleKey: "Backquote", hideHint: false' : ", toggleKey: false";
   last.replacement += ` const ${panel.text} = ${factory}({ id: ${JSON.stringify(panel.text)}, schema: { ${schema.join(", ")} }, onChange: (${change}) => { switch (${change}.key) { ${handlers.join(" ")} } }${toggle}, autoOpenParam: false, storage: null, eventTarget: null });${visibility ? "" : ` ${panel.text}.open();`}`;
-  if (panelWidth !== undefined || panelTitle !== undefined) {
-    const element = fresh("a3d_tuneElement");
+  if (extras.length && visibility) last.replacement += ` ${panel.text}.open();`;
+  if (panelWidth !== undefined || panelTitle !== undefined || extras.length) {
     last.replacement += ` const ${element} = ${panel.text}.element; if (${element}) {`;
     if (panelWidth !== undefined) last.replacement += ` ${element}.style.width = ${JSON.stringify(`${panelWidth}px`)};`;
     if (panelTitle !== undefined) last.replacement += ` ${element}.title = ${JSON.stringify(panelTitle)}; ${element}.setAttribute("aria-label", ${JSON.stringify(panelTitle)});`;
-    last.replacement += " }";
+    last.replacement += ` ${extras.join(" ")} }`;
   }
   edits.push({ node: declaration, replacement: "" });
   edits.push({ node: statement, replacement: `import { createAuraTuneOverlay as ${factory} } from "@aura3d/engine/devtools";` });

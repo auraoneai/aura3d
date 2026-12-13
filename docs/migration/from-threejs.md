@@ -111,6 +111,8 @@ A lil-gui panel with consecutive numeric sliders (literal min/max and optional l
 
 Slider bounds and step can also be supplied with `.min()`, `.max()`, and `.step()` calls. Bounds can use local or module-level `const` bindings with numeric literal initializers. Literal label-to-value objects with unique string or numeric values and a matching initial selection become switches whose callbacks still receive the original values. Static open folders can be flattened into label paths such as `Shapes / Circle / Radius`; collapsible groups and dynamic folder lifecycle operations have no equivalent in the overlay.
 
+Panels with sliders or choices can also mount browser-native color inputs and action buttons in the public overlay element. Literal six-digit hexadecimal colors retain their string or numeric model type, and action buttons invoke functions on the original model. These DOM controls are not part of the overlay's saved or reset tuning schema.
+
 For a single viewport-sized, antialiased WebGL renderer with a simple perspective camera and one basic-material box, the codemod can move scene construction, resize and the animation loop together to `createAuraApp`. Per-frame rotation increments use a runtime node handle; a canvas map assigned by a synchronous setup function becomes a live texture before the app mounts. Apps with additional renderer calls, unsupported material mutations or a custom resize handler still need a manual port.
 
 When this lifecycle rewrite recognizes a Stats.js panel appended to the body and updated once per frame (or bracketing the render call), it drops the Stats.js import and uses `diagnostics: { overlay: true }`. Aura reports its own frame metrics; the old panel selection and manually timed spans are not reproduced.
