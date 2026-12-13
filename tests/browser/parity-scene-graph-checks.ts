@@ -31,7 +31,7 @@ export function defineSceneGraphTests(backend: "webgl2" | "webgpu"): void {
 
       const result = await page.evaluate(async ({ renderingUrl, sceneUrl, flagsUrl, backend }) => {
         const { Geometry, Renderer, UnlitMaterial } = await import(renderingUrl);
-        const { Renderable, Scene } = await import(sceneUrl);
+        const { createCornerFramedCamera, frameCorners, Renderable, Scene } = await import(sceneUrl);
         const { resolveQrFlags } = await import(flagsUrl);
         const canvas = document.createElement("canvas");
         canvas.width = 128; canvas.height = 128;
@@ -50,7 +50,7 @@ export function defineSceneGraphTests(backend: "webgl2" | "webgpu"): void {
             "material:green": new UnlitMaterial({ color: [0, 1, 0, 1], renderState: flat })
           }
         };
-        const camera = scene.createPerspectiveCamera({ name: "camera", fovYRadians: Math.PI / 3, aspect: 1, near: 0.1, far: 100 });
+        let camera = scene.createPerspectiveCamera({ name: "camera", fovYRadians: Math.PI / 3, aspect: 1, near: 0.1, far: 100 });
         scene.root.addChild(camera);
         camera.transform.setPosition(0, 0, 6);
 
@@ -117,9 +117,22 @@ export function defineSceneGraphTests(backend: "webgl2" | "webgpu"): void {
         for (let y = 0; y < 128; y += 1) image.data.set(frame.subarray((127 - y) * 512, (128 - y) * 512), y * 512);
         context.putImageData(image, 0, 0);
         const png = shot.toDataURL("image/png");
+
+        camera = createCornerFramedCamera({ near: 0.1, far: 100 });
+        camera.transform.setPosition(0.75, 1.5, 4);
+        scene.root.attach(red);
+        red.transform.setPosition(0.375, 1.25, 2);
+        red.transform.setScale(0.2, 0.2, 0.2);
+        green.transform.setPosition(0.55, 0.875, -1);
+        green.transform.setScale(0.4, 0.4, 0.4);
+        const corners = [[-1, 0, 0], [1, 0, 0], [-1, 2, 0]];
+        frameCorners(camera, ...corners, { estimateViewFrustum: true });
+        const foregroundVisible = await draw();
+        frameCorners(camera, ...corners, { clipToRectangle: true });
+        const foregroundClipped = await draw();
         const kind = device.kind;
         renderer.dispose();
-        return { ahead, atRed, atHiddenGreen, atGreen, attached, carried, worldAfterAttach, direction, png, kind };
+        return { ahead, atRed, atHiddenGreen, atGreen, attached, carried, worldAfterAttach, direction, foregroundVisible, foregroundClipped, png, kind };
       }, {
         renderingUrl: `${server.origin}/packages/rendering/src/index.ts`,
         sceneUrl: `${server.origin}/packages/scene/src/index.ts`,
@@ -135,6 +148,10 @@ export function defineSceneGraphTests(backend: "webgl2" | "webgpu"): void {
 
       expect(errors).toEqual([]);
       expect(result.kind).toBe(backend);
+      expect(result.foregroundVisible.redPixels).toBeGreaterThan(100);
+      expect(result.foregroundVisible.greenPixels).toBeGreaterThan(100);
+      expect(result.foregroundClipped.redPixels).toBe(0);
+      expect(result.foregroundClipped.greenPixels).toBe(result.foregroundVisible.greenPixels);
 
       // Looking straight ahead: nothing in view, so nothing is drawn and no hook runs.
       expect(result.ahead.redPixels).toBe(0);

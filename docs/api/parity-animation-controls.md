@@ -781,12 +781,15 @@ portalCamera.transform.setPosition(0.7, 1.6, 3);
 // Bottom-left, bottom-right and top-left corners of the portal, in world space.
 frameCorners(portalCamera, [-1, 0, 0], [1, 0, 0], [-1, 2, 0]);
 
-// Pass true to put the near plane on the rectangle, so nothing in front of the portal is drawn.
-frameCorners(portalCamera, [-1, 0, 0], [1, 0, 0], [-1, 2, 0], true);
+// Match Three.js r187's field-of-view estimate while keeping foreground objects visible.
+frameCorners(portalCamera, [-1, 0, 0], [1, 0, 0], [-1, 2, 0], { estimateViewFrustum: true });
+
+// Place the near plane on the rectangle to clip foreground objects.
+frameCorners(portalCamera, [-1, 0, 0], [1, 0, 0], [-1, 2, 0], { clipToRectangle: true });
 ```
 
 Call it again whenever the viewer or the rectangle moves. The corners must wind
-counter-clockwise as seen from the camera.
+counter-clockwise as seen from the camera. The legacy boolean `true` also clips to the rectangle.
 
 ## Pointer-lock controls
 

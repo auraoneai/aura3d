@@ -239,6 +239,34 @@ describe("frameCorners", () => {
     expect(project(camera, [0, 1, 2])[2]).toBeLessThan(-1);
   });
 
+  it("estimates the r187 field of view while retaining the foreground and exact framing", () => {
+    const camera = createCornerFramedCamera({ near: 0.1, far: 100 });
+    camera.aspect = 0.75;
+    camera.transform.setPosition(0.75, 1.5, 4);
+    frameCorners(camera, bottomLeft, bottomRight, topLeft, { estimateViewFrustum: true });
+    expect(camera.near).toBe(0.1);
+    expect(camera.fovYRadians).toBeCloseTo(Math.atan(4 / Math.hypot(1.75, 1.5, 4)) / 0.75, 12);
+    expectFramed(camera);
+    expect(project(camera, [0.375, 1.25, 2])[2]).toBeGreaterThan(-1);
+    expect(project(camera, [0.375, 1.25, 2])[2]).toBeLessThan(1);
+    const bounds = camera.getViewBounds(4);
+    expect(bounds.min[0]).toBeCloseTo(-1.75, 12);
+    expect(bounds.min[1]).toBeCloseTo(-1.5, 12);
+    expect(bounds.max[0]).toBeCloseTo(0.25, 12);
+    expect(bounds.max[1]).toBeCloseTo(0.5, 12);
+  });
+
+  it("can explicitly clip foreground objects without updating the authored field of view", () => {
+    const camera = createCornerFramedCamera({ near: 0.1, far: 100 });
+    const fov = camera.fovYRadians;
+    camera.transform.setPosition(0.75, 1.5, 4);
+    frameCorners(camera, bottomLeft, bottomRight, topLeft, { clipToRectangle: true });
+    expect(camera.near).toBe(4);
+    expect(camera.fovYRadians).toBe(fov);
+    expectFramed(camera);
+    expect(project(camera, [0.375, 1.25, 2])[2]).toBeLessThan(-1);
+  });
+
   it("works for a camera inside a transformed parent", () => {
     const scene = new Scene();
     const parent = scene.createGroup({ name: "rig" });
