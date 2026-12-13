@@ -211,7 +211,16 @@ files; the public assets barrel remains unchanged.
 The light compiler uses the same route for the four punctual and area light
 classes, without importing the scene barrel or changing class identity.
 
-### Integration patches (not applied by this stream)
+### Startup call-site fixes
+
+The post surface no longer requests the v2 graph on creation. WebGL2 mounts
+that need post wait for the graph before handing off to synchronous rendering;
+direct opaque mounts do not request it. Registering a custom pass starts the
+load as well, and its existing readiness promise waits for it.
+Explicit zero-contribution neutral environments retain the analytic floor
+without starting a baked neutral upgrade.
+
+The original proposed patches are reproduced below for reference.
 
 Keep the admitted-frame retry, the explicit custom-pass readiness path, and the
 alpha-preserving renderer's readiness await. Remove only the unconditional mount

@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import * as rendering from "@aura3d/rendering";
 import { postDiagnostics, PostDiagnosticsStore, type PostDiagnosticToken } from "../../../packages/rendering/src/renderer/PostDiagnosticsScope";
 import { beginPostStageTrace, postSkippedReasons, postStagesRan, recordPostSkipped, recordPostStage, resetPostSkipped } from "../../../packages/rendering/src/renderer/postSkipped";
 import { postGraphV2LastOutcome, postprocessRequiresDepthTexture, RendererPostprocessPipeline } from "../../../packages/rendering/src/renderer/PostprocessExecution";
@@ -102,6 +103,24 @@ describe("post diagnostics frame ownership", () => {
 });
 
 describe("scoped post producer and app bridge", () => {
+  it("loads post v2 on synchronous custom pass registration, not surface creation", async () => {
+    const ready = vi.spyOn(rendering, "postV2ModulesReady");
+    const flags = { values: { A3D_QR_POST: true }, on: (flag: string) => flag === "A3D_QR_POST" };
+    const surface = createPrd03PostSurface({ canvas: {} } as AuraApp, { flags, options: {} }) as Prd03PostSurface;
+    try {
+      await surface.whenReady();
+      expect(ready).not.toHaveBeenCalled();
+      const release = surface.addPostPass({ name: "first-pass", fragment: { glsl: "void main() {}" }, insertAt: "after-tonemap", inputs: ["color"] });
+      expect(ready).toHaveBeenCalledOnce();
+      await surface.whenReady();
+      expect(ready).toHaveBeenCalledTimes(2);
+      release();
+    } finally {
+      surface.dispose();
+      ready.mockRestore();
+    }
+  });
+
   it("isolates unbound and reused canvases, retiring only the owning app's post settings", () => {
     const canvas = {} as HTMLCanvasElement, unbound = {} as HTMLCanvasElement;
     const flags = { values: { A3D_QR_POST: true }, on: (flag: string) => flag === "A3D_QR_POST" };

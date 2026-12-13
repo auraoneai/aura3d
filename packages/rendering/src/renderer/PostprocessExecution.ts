@@ -160,8 +160,8 @@ export function warmPostV2Modules(): void {
  * Starts (once) and returns the deferred `post/v2Entry` load. The sync
  * `render()` route runs the v2 stages (S1–S12, C-13 custom passes) only
  * after this resolves; until then the seam reports `v2-modules-loading`.
- * Callers that need the first frames on the real v2 chain (the flag-on post
- * surface at mount, browser probes) await it. Rejection resets the warm so
+ * Callers that need the first frames on the real v2 chain (a mount that
+ * requires post, browser probes) await it. Rejection resets the warm so
  * the next frame retries.
  */
 export function postV2ModulesReady(): Promise<void> {

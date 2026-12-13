@@ -958,6 +958,11 @@ export function bindPrd02EnvironmentProbe(
   // mode is echoed so the capture report can label it (toggle-delta reads it).
   const pmremMode: "cpu" | "auto" = readLightingKillSwitches().pmrem === "cpu" ? "cpu" : "auto";
   if (request === "neutral") {
+    if (resolution.kind === "explicit" && resolution.intensity === 0 &&
+        resolution.diffuseIntensity === 0 && resolution.specularIntensity === 0 &&
+        resolution.background === false) {
+      return { probe: cache.neutral(tier), pending: null, resolution, pmremMode };
+    }
     // T0-25: `cache.neutral` is now the analytic constant floor (no main-thread
     // GGX prefilter); the baked `neutral` preset upgrades it through
     // `cache.acquire` so specular detail lands without the ~33M-iter pass. A

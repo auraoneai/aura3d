@@ -23,8 +23,11 @@ import { EnvironmentCache, defaultProbeLoader } from "../../../../packages/rende
 import {
   bindPrd02EnvironmentProbe,
   environmentProbeOutcome,
+  explicitEnvironmentResolution,
   isEnvironmentProbePendingError
 } from "../../../../packages/engine/src/agent-api/compiler/environment";
+import type { AuraEnvironmentNodeV2 } from "../../../../packages/engine/src/agent-api/nodes/environments";
+import { environments } from "../../../../packages/engine/src/agent-api/nodes/environments.composite";
 
 const HDR = "fixtures/environment-corpus/hdri/studio_small_08_1k.hdr";
 // Lighting off: the slot always hands out the pending stub, whether or not
@@ -75,6 +78,20 @@ afterEach(() => {
 });
 
 describe("environment probe pending: the floor renders, nothing throws into the frame", () => {
+  it("does not acquire a baked probe for environments.none()", () => {
+    const device = new MockRenderDevice();
+    const acquire = vi.spyOn(EnvironmentCache.prototype, "acquire");
+    try {
+      const resolution = explicitEnvironmentResolution(environments.none().toJSON() as unknown as AuraEnvironmentNodeV2, null)!;
+      expect(resolution).toMatchObject({ intensity: 0, diffuseIntensity: 0, specularIntensity: 0, background: false });
+      const binding = bindPrd02EnvironmentProbe(resolution, { device, tier: "medium", flags: LIGHTING_ON, onUpgrade: vi.fn() });
+      expect(binding.probe.source).toBe("neutral");
+      expect(binding.pending).toBeNull();
+      expect(acquire).not.toHaveBeenCalled();
+    } finally {
+      device.dispose();
+    }
+  });
   it("the stub is identifiable, and its HDRI load rejects before fetching", async () => {
     const device = new MockRenderDevice();
     const stub = environmentProbeFactorySlot.get(LIGHTING_OFF)(device);

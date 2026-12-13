@@ -626,6 +626,7 @@ export class Prd03PostSurface implements AuraPostSurface {
     const unregister = registerPostPass(descriptor);
     // Start the pass's WebGPU program check now, so `whenReady()` and `app.ready()` can wait for it.
     prepareCustomPostPassPrograms();
+    postV2ModulesReady().catch(() => undefined);
     if (this.canvas) this.scopedPassNames.add(logicalId);
     const release = () => {
       if (!this.releases.delete(release)) return;
@@ -775,10 +776,6 @@ export function createPrd03PostSurface(app: AuraApp, ctx: { readonly flags: QrFl
   // Phase-1 behaviour (exposure product, operator, tier AA) without reaching
   // back into `createAuraApp` scope.
   recordAuthoredPostContext(ctx, app);
-  // Start the deferred v2 stage load at mount, not on the first frame, so the
-  // first frames after `app.ready()` run the real v2 chain (S1–S12 and C-13
-  // custom passes). A failed load is retried by the frame path.
-  if (ctx.flags.on("A3D_QR_POST")) postV2ModulesReady().catch(() => undefined);
   return new Prd03PostSurface(ctx.flags, app.canvas ?? undefined, app);
 }
 
