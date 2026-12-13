@@ -207,6 +207,20 @@ describe("native mesh modifiers", () => {
     expect(() => deformAuraMeshAlongCurve(input, { axis: "y", curve: { getPoint: (t) => [t, 0, 0] } })).toThrow(/range/);
   });
 
+  it("keeps transverse tangents on a clamped end cap", () => {
+    const input: AuraCustomGeometrySpec = {
+      kind: "aura-custom-geometry",
+      positions: [0, 0, -1, 1, 0, -1, 0, 1, -1], indices: [0, 1, 2],
+      normals: [0, 0, 1, 0, 0, 1, 0, 0, 1],
+      tangents: [1, 0, 0, -1, 1, 0, 0, -1, 1, 0, 0, -1]
+    };
+    const { geometry } = deformAuraMeshAlongCurve(input, {
+      range: [0, 1], curve: { getPoint: (t) => [0, 0, t], getTangent: () => [0, 0, 1] }
+    });
+    expect(Array.from(geometry.positions as Float32Array)).toEqual([0, 0, 0, 1, 0, 0, 0, 1, 0]);
+    expect(Array.from(geometry.tangents!)).toEqual(input.tangents);
+  });
+
   it("keeps a straight z-axis mesh and its normals unchanged when the curve has matching scale", () => {
     const source = square();
     const input: AuraCustomGeometrySpec = { ...source, positions: [0, 0, 0, 1, 0, 0, 1, 1, 1, 0, 1, 1], morphTargets: undefined };

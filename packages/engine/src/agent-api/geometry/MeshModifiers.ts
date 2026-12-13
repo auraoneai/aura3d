@@ -747,10 +747,6 @@ export function deformAuraMeshAlongCurve(source: AuraCustomGeometrySpec, options
         const orientation = dot(stretch, frame.tangent);
         if (stream.kind === "tangent") {
           third = stretch;
-          if (orientation === 0) {
-            stream.values.splice(offset, 3, 0, 0, 0);
-            continue;
-          }
           if (orientation < 0) stream.values[offset + 3]! *= -1;
         } else if (orientation !== 0) {
           // Inverse-transpose of the position differential, up to a positive scale.
