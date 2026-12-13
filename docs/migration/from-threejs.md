@@ -58,6 +58,7 @@ Verdicts come straight from `mappings.ts`. `exact` means the target behaves the 
 | 9 | `PlaneGeometry` | `primitives.plane` | approximate | three's plane faces +Z; Aura's lies in XZ. For vertex displacement, build the grid with `geometry.dynamic` |
 | 10 | `CylinderGeometry` | `primitives.cylinder` | approximate | Unit cylinder; radii and height map through `size` |
 | 11 | `BufferGeometry` / attributes | `geometry.dynamic(spec)` | approximate | Typed-array attributes and indices |
+| — | `Line2` / `LineSegments2` | `lines.fat` / `lines.segments` | manual | Use an ordered polyline for `Line2` and independent endpoint pairs for `LineSegments2`. Rename `linewidth` to `width` and carry over `worldUnits`, colors and dash settings. |
 | 12 | `MeshStandardMaterial` | `material.pbr(...)` | approximate | |
 | 13 | `MeshPhysicalMaterial` | `material.physical(...)` | approximate | |
 | 14 | `MeshBasicMaterial`, `MeshLambertMaterial`, `MeshPhongMaterial` | `material.pbr(...)` | approximate | Shading model changes (Phong specular becomes GGX): write the delta down |

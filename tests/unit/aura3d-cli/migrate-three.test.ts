@@ -12,6 +12,18 @@ import { buildMigrateReport } from "../../../packages/aura3d-cli/src/migrate-thr
 // report `pending` + a `parityPending` TODO naming the landing lane.
 
 describe("aura3d migrate three", () => {
+  it("preserves independent endpoint pairs in the wide-line migration guidance", () => {
+    const result = emitMigratedSource([
+      'import { LineSegments2 } from "three/addons/lines/webgpu/LineSegments2.js";',
+      'import { LineSegmentsGeometry } from "three/addons/lines/LineSegmentsGeometry.js";',
+      "const geometry = new LineSegmentsGeometry();",
+      "const wires = new LineSegments2(geometry, material);"
+    ].join("\n"));
+    expect(result.code).toContain("lines.segments({ positions, width, worldUnits })");
+    expect(result.code).toContain("independent endpoint pairs");
+    expect(result.rows.map((row) => row.mapping)).toEqual(["approximate", "approximate", "approximate", "approximate"]);
+  });
+
   it("replaces an r187 SMAA add-on import and emits the public SMAA mode", () => {
     const result = emitMigratedSource([
       'import { SMAAPass } from "three/addons/postprocessing/SMAAPass.js";',
