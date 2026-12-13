@@ -19,10 +19,11 @@ it("keeps browser entries synchronous and shares their state without evaluating 
         "./extras": { browser: "./dist/browser/extras.js", "aura3d-physics-eager": "./dist/extras.js" }
       }
     }));
+    await mkdir(join(dist, "assets"));
     await Promise.all([
-      writeFile(join(dist, "engine.js"), 'export { state } from "./renderer.js"; export const feature = () => import("./feature.js");'),
+      writeFile(join(dist, "engine.js"), 'export { state } from "./renderer.js"; export const feature = () => import("./assets/feature.js");'),
       writeFile(join(dist, "renderer.js"), 'export const state = {}; export const asset = new URL("./worker.js", import.meta.url);'),
-      writeFile(join(dist, "feature.js"), 'import { state } from "./renderer.js"; state.loaded = true; export { state };'),
+      writeFile(join(dist, "assets", "feature.js"), 'import { state } from "../renderer.js"; state.loaded = true; export { state };'),
       writeFile(join(dist, "extras.js"), 'import "./subpath-only.js"; export { state } from "./renderer.js";'),
       writeFile(join(dist, "subpath-only.js"), 'import { state } from "./renderer.js"; state.extrasLoaded = true;')
     ]);
@@ -35,7 +36,7 @@ it("keeps browser entries synchronous and shares their state without evaluating 
     expect(engine.state.loaded).toBeUndefined();
     expect(engine.state.extrasLoaded).toBeUndefined();
     const graph = JSON.parse(await readFile(join(browser, "graph.json"), "utf8"));
-    expect(graph.edges).toContainEqual(["engine.js", "feature.js"]);
+    expect(graph.edges).toContainEqual(["engine.js", "assets/feature.js"]);
     expect((await engine.feature()).state).toBe(engine.state);
     expect(engine.state.loaded).toBe(true);
     const extras = await import(pathToFileURL(join(browser, "extras.js")).href);

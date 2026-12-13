@@ -211,6 +211,13 @@ files; the public assets barrel remains unchanged.
 The light compiler uses the same route for the four punctual and area light
 classes, without importing the scene barrel or changing class identity.
 
+The browser packer leaves assets and animation to Rollup's automatic
+splitting, and groups the remaining root-reachable modules into rendering
+and core chunks. A stock esbuild 0.25.11 replay of this layout measured
+5 static requests including the document and 1,829,285 gzip bytes, compared
+with 8 and 1,959,116 on the same emitted sources with workspace grouping.
+Static measurements do not establish the browser request count.
+
 ### Startup call-site fixes
 
 The post surface no longer requests the v2 graph on creation. WebGL2 mounts
