@@ -259,9 +259,8 @@ installed-package or rendered-output evidence:
   root typed-model route and installed-package rendering are not established.
 - DDS and PVR parse single six-face cubemaps as mip-major subresources.
   `texture.fromNativeImage` accepts DDS cubes. The default decode uploads RGBA8;
-  a supported BC1 or BC3 `gpuFormats` hint retains GPU blocks. WebGL2 uses the
-  retained decoded faces when those blocks cannot be uploaded safely. For WebGPU
-  without compatible BC (including opaque BC1 RGB), omit the hint. PVR cube
+  a supported BC1 or BC3 `gpuFormats` hint retains GPU blocks. WebGL2 and WebGPU
+  use the retained decoded faces when the device cannot safely use those blocks. PVR cube
   upload is not supported by the bridge. PVR accepts little-endian
   v2 PVRTC1 and v3. DDS, PVR and KTX1 reject unsupported array and volume
   layouts; KTX1 also rejects cubes. TIFF targets classic version

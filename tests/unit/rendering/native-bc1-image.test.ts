@@ -89,13 +89,13 @@ const drainWebglRetirements = (registry: WebGL2TextureRegistry) =>
 
 async function webgpu(hasBcFeature: boolean) {
   const textures: { descriptor: unknown; destroy: ReturnType<typeof vi.fn>; createView(): object }[] = [];
-  const uploads: { mipLevel: number; bytes: number[]; layout: unknown }[] = [];
+  const uploads: { mipLevel: number; origin?: { z: number }; bytes: number[]; layout: unknown; extent: unknown }[] = [];
   const native = {
     features: new Set(hasBcFeature ? ["texture-compression-bc"] : []),
     queue: {
       writeBuffer() {}, submit() {}, onSubmittedWorkDone: async () => {},
-      writeTexture(destination: { mipLevel: number }, data: ArrayBufferView, layout: unknown) {
-        uploads.push({ mipLevel: destination.mipLevel, bytes: [...new Uint8Array(data.buffer, data.byteOffset, data.byteLength)], layout });
+      writeTexture({ mipLevel, origin }: { mipLevel: number; origin?: { z: number } }, data: ArrayBufferView, layout: unknown, extent: unknown) {
+        uploads.push({ mipLevel, origin, bytes: [...new Uint8Array(data.buffer, data.byteOffset, data.byteLength)], layout, extent });
       }
     },
     createBuffer: () => ({ destroy() {} }),
@@ -110,15 +110,19 @@ async function webgpu(hasBcFeature: boolean) {
 }
 
 describe("DDS cube upload (R187-592)", () => {
-  it.each(["native", "no-extension", "driver-rejects", "decoded"] as const)("uploads all 18 face/mip targets via %s", async (path) => {
+  async function cubeAsset(decoded = false) {
     const blocks = Array.from({ length: 18 }, (_, i) => [1 + i, 0, 0, 0, 0, 0, 0, 0]);
     const dds = opaqueDds(Uint8Array.from(blocks.flat()));
     const header = new DataView(dds.buffer);
     header.setUint32(28, 3, true);
     header.setUint32(136, 4, true);
     header.setUint32(144, 1, true);
+    return { blocks, asset: await parseImageFormat(dds, "dds", decoded ? {} : { gpuFormats: ["bc1"] }) };
+  }
+
+  it.each(["native", "no-extension", "driver-rejects", "decoded"] as const)("uploads all 18 face/mip targets via %s", async (path) => {
     const ctx = webgl({ compression: path !== "no-extension", failFirstCompressed: path === "driver-rejects" });
-    const asset = await parseImageFormat(dds, "dds", path === "decoded" ? {} : { gpuFormats: ["bc1"] });
+    const { blocks, asset } = await cubeAsset(path === "decoded");
     expect(() => texture.fromNativeImage({ ...asset, levels: asset.levels.slice(0, -1) })).toThrow(/DDS cube faces/);
     const handle = texture.fromNativeImage(asset);
     try {
@@ -141,6 +145,43 @@ describe("DDS cube upload (R187-592)", () => {
       await drainWebglRetirements(ctx.registry);
     }
     expect(textureBudgetReport(ctx.device as never).textureBytes).toBe(0);
+  });
+
+  it.each([false, true])("uploads all WebGPU layers and mips with BC feature %s", async hasBc => {
+    const { device, uploads, textures } = await webgpu(hasBc);
+    const { blocks, asset } = await cubeAsset();
+    const handle = texture.fromNativeImage(asset);
+    try {
+      expect(() => texture.fromNativeImage({ ...asset, levels: asset.levels.slice(0, -1) })).toThrow(/DDS cube faces/);
+      expect(textures).toHaveLength(0);
+      const native = device.getNativeTexture(handle.texture);
+      expect(textures[0]?.descriptor).toMatchObject({
+        format: hasBc ? "bc1-rgba-unorm-srgb" : "rgba8unorm-srgb",
+        size: { width: 4, height: 4, depthOrArrayLayers: 6 },
+        mipLevelCount: 3
+      });
+      expect(uploads).toHaveLength(18);
+      uploads.forEach((upload, index) => {
+        const mipLevel = index % 3, size = 4 >> mipLevel;
+        const rgba = [0, 0, Math.round((1 + index) * 255 / 31), 255];
+        expect(upload).toEqual({
+          mipLevel, origin: { z: Math.floor(index / 3) },
+          bytes: hasBc ? blocks[index] : Array.from({ length: size * size }, () => rgba).flat(),
+          layout: { bytesPerRow: hasBc ? 8 : 4 * size, rowsPerImage: hasBc ? 1 : size },
+          extent: { width: hasBc ? 4 : size, height: hasBc ? 4 : size, depthOrArrayLayers: 1 }
+        });
+      });
+      expect(textureBudgetReport(device).textureBytes).toBe(hasBc ? 144 : 504);
+      if (!hasBc) {
+        handle.texture.markMetadataNeedsUpdate();
+        expect(device.getNativeTexture(handle.texture)).toBe(native);
+        expect(uploads).toHaveLength(18);
+      }
+    } finally {
+      handle.dispose();
+      device.dispose();
+    }
+    expect(textureBudgetReport(device).textureBytes).toBe(0);
   });
 });
 

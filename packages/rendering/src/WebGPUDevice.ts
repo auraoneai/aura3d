@@ -11437,14 +11437,16 @@ export class WebGPUDevice implements RenderDevice {
   }
 
   private validateNativeCompressedFallback(texture: Texture): void {
-    const levels = texture.fallbackTextureLevels;
+    const cube = texture.dimension === "cube";
+    const faces = texture.fallbackCubeFaces;
+    const levels = cube ? [] : texture.fallbackTextureLevels;
     const colorSpace: unknown = texture.colorSpace;
-    if ((texture.dimension !== "2d" && texture.dimension !== "2d-array") ||
+    if ((!cube && texture.dimension !== "2d" && texture.dimension !== "2d-array") ||
         !Number.isSafeInteger(texture.width) || texture.width < 1 || !Number.isSafeInteger(texture.height) || texture.height < 1 ||
         !Number.isSafeInteger(texture.layers) || texture.layers < 1 || !Number.isSafeInteger(texture.mipLevelCount) || texture.mipLevelCount < 1 ||
         texture.mipLevelCount > Math.floor(Math.log2(Math.max(texture.width, texture.height))) + 1 ||
         (colorSpace !== "linear" && colorSpace !== "srgb") ||
-        levels.length !== texture.mipLevelCount) {
+        (cube ? faces.length !== 6 || faces.some(face => face.mipLevels.length !== texture.mipLevelCount) : levels.length !== texture.mipLevelCount)) {
       throw new RenderDeviceError("Compressed texture requires a complete decoded RGBA8 fallback mip chain", "WEBGPU_TEXTURE_FORMAT_UNSUPPORTED", { format: texture.format });
     }
     if (texture.dimension === "2d-array") {
@@ -11455,6 +11457,12 @@ export class WebGPUDevice implements RenderDevice {
       }
     }
     levels.forEach((level, mipLevel) => this.assertNativeCompressedFallbackLevel(texture, level, mipLevel));
+    for (const face of faces) face.mipLevels.forEach((level, mipLevel) => this.assertNativeCompressedFallbackLevel(texture, level, mipLevel));
+  }
+
+  private nativeCompressedFallbackViews(texture: Texture): readonly ArrayBufferView[] {
+    const levels = texture.dimension === "cube" ? texture.fallbackCubeFaces.flatMap(face => face.mipLevels) : texture.fallbackTextureLevels;
+    return levels.map(level => level.data);
   }
 
   /**
@@ -11544,7 +11552,7 @@ export class WebGPUDevice implements RenderDevice {
     const uploaded = dataMipPlan
       ? this.writeNativeGeneratedDataMipmaps(texture, nativeTexture, dataMipPlan.mipLevelCount, assertCurrent)
       : fallback
-      ? this.writeNativeTextureLevels(texture, nativeTexture, texture.fallbackTextureLevels, "rgba8", assertCurrent)
+      ? this.writeNativeCompressedFallback(texture, nativeTexture, assertCurrent)
       : this.writeNativeTextureSubresources(texture, nativeTexture, true, assertCurrent);
     if (!uploaded) return null;
     const view = nativeTexture.createView(texture.dimension === "cube" ? { dimension: "cube" } : texture.dimension === "3d" ? { dimension: "3d" } : texture.dimension === "2d-array" ? { dimension: "2d-array" } : undefined);
@@ -11724,7 +11732,7 @@ export class WebGPUDevice implements RenderDevice {
         this.nativeBudgetedTextures.set(texture, budgeted);
         if (fallback) {
           this.nativeCompressedFallbackBytes.set(texture, residentBytes);
-          this.nativeCompressedFallbackData.set(texture, budgeted.fallbackTextureLevels.map((level) => level.data));
+          this.nativeCompressedFallbackData.set(texture, this.nativeCompressedFallbackViews(budgeted));
         }
         this.nativeSampledTextureSizes.set(texture, actualSize);
         this.nativeSampledTextureLayouts.set(texture, layout);
@@ -11849,8 +11857,10 @@ export class WebGPUDevice implements RenderDevice {
         const compressed = isCompressedTextureFormat(texture.format);
         const bytesPerRow = compressed ? Math.ceil(level.width / 4) * compressedBlockBytes(texture.format) : level.width * bytesPerPixel(texture.format);
         const rowsPerImage = compressed ? Math.ceil(level.height / 4) : level.height;
+        const width = compressed && face ? Math.ceil(level.width / 4) * 4 : level.width;
+        const height = compressed && face ? rowsPerImage * 4 : level.height;
         this.performNativeTextureUpload(native, () => write.call(this.device.queue, { texture: native, mipLevel: mip, ...(face ? { origin: { z: faceIndex } } : {}) }, level.data,
-          { bytesPerRow, rowsPerImage }, { width: level.width, height: level.height, depthOrArrayLayers: texture.dimension === "3d" ? level.depth ?? Math.max(1, texture.depth >> mip) : texture.dimension === "2d-array" ? texture.layers : 1 }));
+          { bytesPerRow, rowsPerImage }, { width, height, depthOrArrayLayers: texture.dimension === "3d" ? level.depth ?? Math.max(1, texture.depth >> mip) : texture.dimension === "2d-array" ? texture.layers : 1 }));
         this.nativeTextureUploads += 1;
         assertCurrent();
         revisions.set(key, revision);
@@ -11874,23 +11884,25 @@ export class WebGPUDevice implements RenderDevice {
     texture: Texture,
     nativeTexture: WebGPUTextureLike,
     levels: readonly { readonly width: number; readonly height: number; readonly data: ArrayBufferView }[],
-    format: TextureFormat,
-    assertCurrent: () => void
+    assertCurrent: () => void,
+    face?: TextureCubeFace,
+    layer?: number
   ): boolean {
     const writeTexture = this.device.queue.writeTexture;
     if (!writeTexture) return false;
-    const levelBytesPerPixel = bytesPerPixel(format);
     for (const [mipLevel, level] of levels.entries()) {
       assertCurrent();
-      const current = texture.fallbackTextureLevels[mipLevel];
+      const current = face
+        ? texture.fallbackCubeFaces.find(candidate => candidate.face === face)?.mipLevels[mipLevel]
+        : texture.fallbackTextureLevels[mipLevel];
       if (!current || current.data !== level.data || current.width !== level.width || current.height !== level.height) {
         throw new RenderDeviceError("Decoded texture fallback changed during native upload", "WEBGPU_TEXTURE_UPLOAD_STALE");
       }
       this.assertNativeCompressedFallbackLevel(texture, level, mipLevel);
       this.performNativeTextureUpload(nativeTexture, () => writeTexture.call(this.device.queue,
-        { texture: nativeTexture, mipLevel, ...(texture.dimension === "2d-array" ? { origin: { z: 0 } } : {}) },
+        { texture: nativeTexture, mipLevel, ...(layer !== undefined || texture.dimension === "2d-array" ? { origin: { z: layer ?? 0 } } : {}) },
         level.data,
-        { bytesPerRow: level.width * levelBytesPerPixel, rowsPerImage: level.height },
+        { bytesPerRow: level.width * 4, rowsPerImage: level.height },
         { width: level.width, height: level.height, depthOrArrayLayers: texture.dimension === "2d-array" ? texture.layers : 1 }
       ));
       this.nativeTextureUploads += 1;
@@ -11899,24 +11911,12 @@ export class WebGPUDevice implements RenderDevice {
     return true;
   }
 
-  /** threejs-parity ST-01 (L4): per-face per-level writeTexture for cube textures. */
-  private writeNativeCubeFaceLevels(texture: Texture, nativeTexture: WebGPUTextureLike): boolean {
-    if (!this.device.queue.writeTexture) return false;
-    if (this.#drawBatch?.accesses.has(nativeTexture) && !this.#drawBatchRecording) this.flushDrawBatch();
+  private writeNativeCompressedFallback(texture: Texture, nativeTexture: WebGPUTextureLike, assertCurrent: () => void): boolean {
+    if (texture.dimension !== "cube") return this.writeNativeTextureLevels(texture, nativeTexture, texture.fallbackTextureLevels, assertCurrent);
     const faceOrder: readonly TextureCubeFace[] = ["px", "nx", "py", "ny", "pz", "nz"];
-    const levelBytesPerPixel = bytesPerPixel(texture.format);
     for (const [faceIndex, face] of faceOrder.entries()) {
-      const faceData = texture.cubeFaces.find((candidate) => candidate.face === face);
-      if (!faceData) return false;
-      for (const [mipLevel, level] of faceData.mipLevels.entries()) {
-        this.device.queue.writeTexture(
-          { texture: nativeTexture, mipLevel, origin: { z: faceIndex } },
-          level.data,
-          { bytesPerRow: level.width * levelBytesPerPixel, rowsPerImage: level.height },
-          { width: level.width, height: level.height, depthOrArrayLayers: 1 }
-        );
-        this.nativeTextureUploads += 1;
-      }
+      const faceData = texture.fallbackCubeFaces.find(candidate => candidate.face === face);
+      if (!faceData || !this.writeNativeTextureLevels(texture, nativeTexture, faceData.mipLevels, assertCurrent, face, faceIndex)) return false;
     }
     return true;
   }
@@ -11962,18 +11962,18 @@ export class WebGPUDevice implements RenderDevice {
       return true;
     }
     if (this.nativeCompressedFallbackBytes.has(texture)) {
-      if (texture.fallbackTextureLevels.length === 0) {
+      const levels = this.nativeCompressedFallbackViews(texture);
+      if (levels.length === 0) {
         throw new RenderDeviceError("Updating compressed texture fallback requires replacement data", "WEBGPU_TEXTURE_FALLBACK_UPDATE_UNSUPPORTED", { format: texture.format });
       }
       this.validateNativeCompressedFallback(texture);
       // Metadata-only changes leave the decoded pixels and native allocation
       // intact. A replacement supplied after a compressed content edit has
       // the same extent and is written into the existing allocation.
-      const levels = texture.fallbackTextureLevels;
       const written = this.nativeCompressedFallbackData.get(texture);
-      if (!written || written.length !== levels.length || levels.some((level, index) => level.data !== written[index])) {
-        this.writeNativeTextureLevels(texture, nativeTexture, levels, "rgba8", assertCurrent);
-        this.nativeCompressedFallbackData.set(texture, levels.map((level) => level.data));
+      if (!written || written.length !== levels.length || levels.some((level, index) => level !== written[index])) {
+        if (!this.writeNativeCompressedFallback(texture, nativeTexture, assertCurrent)) return false;
+        this.nativeCompressedFallbackData.set(texture, levels);
       }
       return true;
     }
