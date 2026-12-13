@@ -185,6 +185,8 @@ export interface GLTFMaterialRenderStateOverride {
   readonly materialName: string | RegExp;
   readonly renderState: Partial<RenderState>;
   readonly reason?: string;
+  /** Add lower-priority matches for the fields omitted by this entry. By default a match ends the lookup. */
+  readonly inheritMatchingOverrides?: true;
 }
 
 export interface GLTFRenderResources {
@@ -2520,8 +2522,17 @@ export function renderStateForGLTFMaterial(
     depthWrite: !blend,
     ...(materialsR185 && material.alphaMode === "MASK" ? { alphaToCoverage: true } : {})
   };
-  const override = overrides.find((entry) => matchesTextOrPattern(material.name, entry.materialName));
-  return override ? { ...baseState, ...override.renderState } : baseState;
+  const matching: Partial<RenderState>[] = [];
+  for (const entry of overrides) {
+    if (!matchesTextOrPattern(material.name, entry.materialName)) continue;
+    matching.push(entry.renderState);
+    if (!entry.inheritMatchingOverrides) break;
+  }
+  const state = matching.reduceRight((result, entry) => Object.assign(result, entry), baseState);
+  if (matching.length > 1 && state.blend && state.depthWrite) {
+    return { ...state, blendedDepthWrite: "allow" };
+  }
+  return state;
 }
 
 function requiresTransparentRenderState(material: GLTFMaterialAsset, qr?: GLTFTransmissionQrContext): boolean {

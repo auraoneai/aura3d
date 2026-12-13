@@ -74,10 +74,8 @@ function loaderTargets(target: AuraModelMaterialOverride["target"]): readonly (s
 }
 
 /**
- * The load-time render-state overrides of a model node. The loader applies the first entry that matches a material,
- * so the entries are ordered from the most specific intent to the least: later `materialOverrides` entries first
- * (they win for the scalar fields too), then earlier ones, then the model's own `material` spec for every material.
- * Each entry carries the whole-model state underneath its own, so a per-material override adds to it.
+ * The load-time render-state overrides of a model node. Later matching entries take precedence per field,
+ * then earlier matches fill in omitted fields, then the model's own `material` spec supplies any remaining options.
  */
 export function modelRenderStateOverrides(
   material: AuraMaterialSpec | undefined,
@@ -93,9 +91,8 @@ export function modelRenderStateOverrides(
     const override = list[index]!;
     const own = modelRenderStateFor(override as ModelRenderOptionSource, `${owner}.materialOverrides[${index}]`);
     if (!own) continue;
-    const renderState = whole ? { ...whole, ...own } : own;
     for (const materialName of loaderTargets(override.target)) {
-      states.push({ materialName, renderState, reason: reasonFor(renderState) });
+      states.push({ materialName, renderState: own, reason: reasonFor(own), inheritMatchingOverrides: true });
     }
   }
   if (whole) states.push({ materialName: EVERY_MATERIAL, renderState: whole, reason: reasonFor(whole) });

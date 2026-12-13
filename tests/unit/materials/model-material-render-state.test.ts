@@ -132,6 +132,38 @@ describe("imported models: render-state options per material name", () => {
     });
   });
 
+  it("keeps the blending of a matching opacity rule when another rule restores color writes", () => {
+    const options = {
+      material: material.pbr({ colorWrite: false }),
+      materialOverrides: [{ target: /^Trim/, opacity: 0.5 }, { target: "TrimFront", colorWrite: true }]
+    } as const;
+    expect(loadedState("TrimFront", options)).toMatchObject({
+      blend: true, depthWrite: false, colorWrite: [true, true, true, true]
+    });
+    expect(loadedState("TrimBack", options)).toMatchObject({
+      blend: true, depthWrite: false, colorWrite: [false, false, false, false]
+    });
+    expect(loadedState("Body", options)).toMatchObject({ blend: false, depthWrite: true });
+  });
+
+  it("preserves first-match precedence for standalone glTF overrides", () => {
+    const state = renderStateForGLTFMaterial(gltfMaterial("Trim"), [
+      { materialName: "Trim", renderState: { colorWrite: [false, false, false, false] } },
+      { materialName: /^Trim/, renderState: { blend: true, depthWrite: false } }
+    ]);
+    expect(state).toMatchObject({ blend: false, depthWrite: true, colorWrite: [false, false, false, false] });
+  });
+
+  it("allows an explicit depth write on a material blended by an earlier rule", () => {
+    const materialOverrides = [
+      { target: "*", opacity: 0.5 },
+      { target: "Trim", depthWrite: true }
+    ] as const;
+    expect(loadedState("Trim", { materialOverrides })).toMatchObject({
+      blend: true, depthWrite: true, blendedDepthWrite: "allow"
+    });
+  });
+
   it("validates the options when the node is compiled and names the entry", () => {
     expect(() => applyModelTintBridge(node({ materialOverrides: [{ target: "Decal", depthFunc: "sometimes" as never }] }))).toThrow(/materialOverrides\[0\].*depthFunc must be one of/);
     expect(() => applyModelTintBridge(node({ material: material.pbr({ stencil: { ref: 999 } }) }))).toThrow(/\.material.*stencil\.ref/);
