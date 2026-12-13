@@ -308,6 +308,23 @@ describe("material variant lifecycle", () => {
 });
 
 describe("typed actor variant lifecycle", () => {
+  it("updates the drawn material when a static world has selectable variants", async () => {
+    const actor = await createTypedGLBActor({
+      id: "static-world-variant", asset: { url: variantUrl() }, width: 64, height: 64,
+      consolidateStaticMeshes: true, materialVariant: "detail",
+      imageDecoder: () => image(), shareTextures: false
+    });
+    try {
+      expect(actor.collectRenderItems().map((item) => item.material.name)).toEqual(["detail"]);
+      await expect(actor.setMaterialVariant(null)).resolves.toBe("applied");
+      expect(actor.collectRenderItems().map((item) => item.material.name)).toEqual(["base"]);
+      await expect(actor.setMaterialVariant("detail")).resolves.toBe("applied");
+      expect(actor.collectRenderItems().map((item) => item.material.name)).toEqual(["detail"]);
+    } finally {
+      actor.dispose();
+    }
+  });
+
   it("resolves a captured handle against its app and reports the live selection result", async () => {
     const unregister = registerPrd04TypedGLBActorMaterials();
     const node = { id: "live-variant", kind: "model" } as AuraRuntimeNodeHandle;

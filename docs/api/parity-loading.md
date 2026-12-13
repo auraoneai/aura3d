@@ -408,6 +408,7 @@ const result = await app.nodes.require("shoe").materials?.selectMaterialVariant?
 Pass `null` to restore the glTF's base materials. The main-thread materials handle reports `applied`,
 `variant-unknown`, `superseded`, `disposed`, or `unavailable` while the model loads. A resource error
 rejects the promise and leaves the previous binding in use.
+World models with selectable variants keep their individual mesh draws so those material bindings can update.
 
 | Extension or feature | What the loader and renderer do | Status |
 |---|---|---|

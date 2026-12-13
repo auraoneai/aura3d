@@ -1862,6 +1862,8 @@ function createTypedGLBActorStaticConsolidation(
   actorId: string
 ): (MeshConsolidationResult & { readonly ownedGeometries: ReadonlySet<RenderItem["geometry"]> }) | undefined {
   if (pipeline.asset.animations.length > 0) return undefined;
+  // Consolidation captures material instances and can merge primitives that diverge on a later selection.
+  if (pipeline.resources.renderableBindings.some((binding) => binding.materialVariants.length > 0)) return undefined;
   pipeline.resources.scene.updateWorldTransforms();
   const inputs: MeshConsolidationInput[] = [];
   for (const { node, renderable } of pipeline.resources.scene.collectRenderables()) {
