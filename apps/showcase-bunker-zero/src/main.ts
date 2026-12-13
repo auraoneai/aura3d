@@ -766,7 +766,6 @@ function buildScene() {
         );
       }
     }
-    // 5.7.2: flat circular `addBlob` decals retired — screen-space `contactShadows` (`length: 0.35, intensity: 0.9`) grounds props and hostiles naturally.
   }
 
   // ---- player rig: WP-11 sculpted multi-material viewmodels + tactical sleeves/gloves + muzzle starburst ---------
@@ -880,7 +879,6 @@ function buildScene() {
 
   return b.addMany(nodes)
     .add(effects.fog(bunkerSceneFog(boot)))
-    .add(effects.contactShadows({ length: 0.35, thickness: 0.06, steps: 16, intensity: 0.9, lights: "shadowed" }))
     .add(effects.ambientOcclusion({ intensity: BZ_POST.ao.intensity, radius: BZ_POST.ao.radius, multiBounce: true }))
     .add(effects.cinematicBloom({ threshold: 1.15, intensity: 0.18, maxIntensity: 0.35, color: "#ffd59a", radius: 0.26, antiBlowout: true }))
     .add(effects.colorGrade({

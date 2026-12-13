@@ -29,6 +29,7 @@ const CARD = { width: 1440, height: 900 };
 type LiveAppWindow = Window & {
   __AURA3D_LIVE_APPS__?: { all(): readonly AuraApp[] };
   __BZ_STARTUP_CHECK__?: (phase: StartupCheckPhase) => void;
+  __BZ_HDRI_NEXT_LOG_MS__?: number;
 };
 
 /** Luma stats of a PNG plus a JPEG re-encode made in the page, so each shot costs one screenshot (software GL makes each one slow). */
@@ -134,6 +135,7 @@ async function open(page: Page, server: ExampleDevServer, name: string, url: str
     const line = m.text();
     if (line.startsWith("BZ_STARTUP progress ")) lastProgress = line;
     if (line.startsWith("BZ_STARTUP ")) log(`BZ_STARTUP ${name} ${line.slice("BZ_STARTUP ".length)}`);
+    else if (line.startsWith("BZ_HDRI_WAIT ")) log(line);
     else if (m.type() === "error" || m.type() === "warning") log(`GL_CONSOLE ${name} ${m.type()} ${line.slice(0, 240)}`);
   });
   page.on("response", (response) => {
@@ -236,12 +238,17 @@ test.describe("bunker zero audit-fix", () => {
     const route = backend === "auto" ? `${APP}?warm=0` : `${APP}?warm=0&backend=${backend}`;
     await Promise.all([hdrResponse, open(page, server, name, route, DESKTOP, 1, async () => {
       await hdrResponse;
-      await page.waitForFunction(() => {
+      await page.waitForFunction((name) => {
         const liveWindow = window as LiveAppWindow;
         liveWindow.__BZ_STARTUP_CHECK__?.("readiness-evaluated");
         const environment = liveWindow.__AURA3D_LIVE_APPS__?.all()[0]?.diagnostics().renderer?.environment;
+        const now = performance.now();
+        if (now >= (liveWindow.__BZ_HDRI_NEXT_LOG_MS__ ?? 0)) {
+          liveWindow.__BZ_HDRI_NEXT_LOG_MS__ = now + 10_000;
+          console.info(`BZ_HDRI_WAIT ${name} ${JSON.stringify(environment ?? null)}`);
+        }
         return environment?.hdriStatus === "ready" && environment.iblPixelBacked;
-      }, undefined, { timeout: 180_000 });
+      }, name, { timeout: 180_000 });
     })]);
     const diagnostics = await page.evaluate(() => {
       const liveWindow = window as LiveAppWindow;
