@@ -131,6 +131,7 @@ void main() {
 interface Case {
   readonly id: string;
   readonly build: () => AuraSceneBuilder;
+  readonly alphaProbe?: boolean;
   /** Runs after the app is ready and before the frames that are captured. */
   readonly setup?: (app: AuraApp) => void | Promise<void>;
   /** Resize the canvas to this CSS size after the first frames, then capture at the new size. */
@@ -384,6 +385,11 @@ const AA_CASES: readonly Case[] = [
   { id: "aa-smaa", build: () => slantedQuad().add(effects.antiAlias({ mode: "smaa" })) },
   // At the default quality tier an FXAA request is answered with 4x MSAA (reported as FXAA_OVERRIDDEN_BY_MSAA).
   { id: "aa-fxaa-request", build: () => slantedQuad().add(effects.antiAlias({ mode: "fxaa" })) },
+  { id: "aa-fxaa-exact", build: () => slantedQuad().add(effects.antiAlias({ mode: "fxaa", exact: true })) },
+  { id: "aa-fxaa-alpha", alphaProbe: true, build: () => slantedQuad().add(effects.antiAlias({ mode: "fxaa", exact: true })), setup: app => {
+    app.addPostPass?.(effects.shaderPass({ name: "fxaa-alpha-fixture", insertAt: "after-tonemap", glsl:
+      "void main() { outColor = v_uv.x < 0.5 ? vec4(1.0, 0.0, 0.0, 0.0) : vec4(0.0, 1.0, 0.0, 1.0); }" }));
+  } },
   // A quad whose edges lie on pixel boundaries: there is nothing to smooth, so SMAA must leave it alone.
   { id: "aa-smaa-axis-aligned", build: () => whiteSquare().add(effects.antiAlias({ mode: "smaa" })) }
 ];
@@ -393,6 +399,7 @@ const originalWarn = console.warn;
 console.warn = (...args: unknown[]) => { warnings.push(args.map(String).join(" ").slice(0, 300)); originalWarn(...args); };
 
 async function readPresented(app: AuraApp): Promise<{ pixels: string; width: number; height: number; dataUrl: string }> {
+  if (!app.screenshotAsync) throw new Error("Post-processing parity requires screenshot readback");
   const shot = await app.screenshotAsync();
   const image = new Image();
   image.src = shot.dataUrl;
@@ -421,7 +428,7 @@ async function renderCase(entry: Case): Promise<CaseResult> {
     renderer: {
       qualityProfile: "production",
       ...(requested === "webgpu" ? { backend: "webgpu" as const, allowFallback: false } : {}),
-      output: { toneMapping: "none", exposure: 1, dither: false }
+      output: { toneMapping: "none", exposure: 1, dither: false, ...(entry.alphaProbe ? { alphaMode: "straight" as const } : {}) }
     }
   });
   try {

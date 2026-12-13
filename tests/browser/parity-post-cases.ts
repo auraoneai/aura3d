@@ -611,6 +611,21 @@ export function assertAntiAliasCases(cases: ReadonlyMap<string, CaseResult>, bac
   const msaaQuality = edgeQuality(requested, coverage, floor);
   expect(msaaQuality.intermediate, `${backend} msaa: intermediate values`).toBeGreaterThan(60);
   expect(msaaQuality.wrong, `${backend} msaa: no pixel changed away from the edge`).toBe(0);
+  const exact = frameOf(cases, "aa-fxaa-exact", backend);
+  expect(JSON.parse(exact.result.antiAlias ?? "null")).toEqual({ mode: "fxaa", sampleCount: 1 });
+  expect(exact.result.stages.some(stage => stage.startsWith("S11:fxaa"))).toBe(true);
+  expect(edgeQuality(exact, coverage, floor).error).toBeLessThan(offQuality.error);
+  const alpha = frameOf(cases, "aa-fxaa-alpha", backend);
+  expect(alpha.result.stages.some(stage => stage.startsWith("S11:fxaa"))).toBe(true);
+  const rgba = (x: number): number[] => {
+    const offset = (32 * alpha.width + x) * 4;
+    return [...alpha.data.subarray(offset, offset + 4)];
+  };
+  expect(rgba(16)).toEqual([0, 0, 0, 0]);
+  expect(rgba(48)).toEqual([0, 255, 0, 255]);
+  const edge = [rgba(31), rgba(32)];
+  expect(edge.some(pixel => pixel[3]! > 0 && pixel[3]! < 255)).toBe(true);
+  for (const pixel of edge) expect(pixel[0]).toBe(0);
   // On this one shape (four long straight edges) the repaired SMAA is at least as close to true coverage as 4x MSAA.
   expect(smaaQuality.error, `${backend}: smaa error ${smaaQuality.error.toFixed(5)} against msaa ${msaaQuality.error.toFixed(5)}`).toBeLessThan(msaaQuality.error * 1.15);
 

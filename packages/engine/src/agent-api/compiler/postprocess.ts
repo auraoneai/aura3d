@@ -166,11 +166,16 @@ export function createProductionRuntimePostprocess(
   // "auto") so the tier's sampleCount reaches the forward target instead of
   // falling through to a renderer-internal default with no diagnostics.
   const runtimeQuality = runtimeQualityStateFor(attach?.canvas);
+  const exactAa = authoredAntiAlias?.exact;
+  if (exactAa !== undefined && (typeof exactAa !== "boolean" || (exactAa && (authoredAntiAlias?.mode ?? "fxaa") !== "fxaa"))) {
+    throw new AuraRuntimeError("POST_FIELD_UNSUPPORTED", "effects.antiAlias exact is a boolean option for FXAA");
+  }
   const resolvedAa = postFlagOn
     ? resolvePostAntiAlias({
       settings: QUALITY_TIERS[resolvedTier],
       tier: resolvedTier,
-      authored: authoredAaMode,
+      authored: exactAa ? "fxaa" : authoredAaMode,
+      exact: exactAa === true,
       renderPixels: Math.max(1, Math.round(renderWidth)) * Math.max(1, Math.round(renderHeight)),
       ...(runtimeQuality?.pinnedSampleCount !== undefined ? { pinnedSampleCount: runtimeQuality.pinnedSampleCount } : {}),
       // Compile-time facts: a static frame qualifies (moving 0/0). When the

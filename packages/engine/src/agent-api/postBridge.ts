@@ -993,7 +993,7 @@ export const POST_EFFECT_FIELDS: Readonly<Record<string, readonly string[]>> = {
   "contact-occlusion": ["radius", "intensity", "falloff", "multiBounce"],
   "color-grade": ["exposure", "temperature", "tint", "contrast", "saturation", "vibrance",
     "lift", "gamma", "gain", "shadows", "midtones", "highlights", "lut", "lutIntensity"],
-  "anti-alias": ["mode", "sharpness"],
+  "anti-alias": ["mode", "sharpness", "exact"],
   vignette: ["intensity", "smoothness", "roundness", "color"],
   "film-grain": ["intensity", "size", "luminanceResponse"],
   "chromatic-aberration": ["intensity"],

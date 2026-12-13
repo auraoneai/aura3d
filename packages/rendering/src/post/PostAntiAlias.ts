@@ -32,6 +32,7 @@ export interface PostAntiAliasInput {
   readonly settings: AuraQualityTierSettings;
   readonly tier: AuraQualityTier;
   readonly authored: PostAntiAliasAuthoredMode;
+  readonly exact?: boolean;
   /** Currently rendered pixels (width × height after DSF/renderScale). */
   readonly renderPixels: number;
   /** C-14 coverage: items that moved since last frame vs how many have history. */
@@ -68,6 +69,10 @@ export function resolvePostAntiAlias(input: PostAntiAliasInput): PostAntiAliasRe
 
   if (authored === "off") return { mode: "off", sampleCount: 1 };
   if (authored === "fxaa") {
+    if (input.exact) {
+      if (pinnedSampleCount === 4) throw new Error("FXAA_EXACT_REQUIRES_SINGLE_SAMPLE");
+      return { mode: "fxaa", sampleCount: 1 };
+    }
     // E4: FXAA is a no-MSAA-tier opt-in, not a downgrade switch. When the
     // tier can multisample within the pixel guard, MSAA wins and the
     // substitution is reported, never silent.

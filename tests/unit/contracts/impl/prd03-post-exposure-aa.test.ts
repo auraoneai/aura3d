@@ -63,6 +63,12 @@ describe("resolvePostAntiAlias (§7.2)", () => {
     expect(resolved.reason).toBe("TAA_VELOCITY_COVERAGE");
   });
 
+  test("R187-657: exact FXAA bypasses tier MSAA but cannot change a mounted four-sample target", () => {
+    const input = { settings: QUALITY_TIERS.high, tier: "high", authored: "fxaa", exact: true, renderPixels: 320 * 200, velocity } as const;
+    expect(resolvePostAntiAlias(input)).toEqual({ mode: "fxaa", sampleCount: 1 });
+    expect(() => resolvePostAntiAlias({ ...input, pinnedSampleCount: 4 })).toThrow("FXAA_EXACT_REQUIRES_SINGLE_SAMPLE");
+  });
+
   test("pixel guard downgrades msaa to smaa above 2.4 Mpx", () => {
     const resolved = resolvePostAntiAlias({ settings: QUALITY_TIERS.high, tier: "high", authored: "msaa", renderPixels: 3840 * 2160, velocity });
     expect(resolved.mode).toBe("smaa");
@@ -143,6 +149,15 @@ describe("compiler Phase-1 wiring (flag A3D_QR_POST)", () => {
       sampleCount: 4,
       reason: "FXAA_OVERRIDDEN_BY_MSAA"
     });
+  });
+
+  test("flag on: exact FXAA carries single-sample rendering into the v2 submission", () => {
+    recordAuthoredPostContext(flagOnContext());
+    const options = createProductionRuntimePostprocess(scene().add(effects.antiAlias({ mode: "fxaa", exact: true })).toJSON(), [], 320, 200);
+    expect(options.sampleCount).toBe(1);
+    expect(options.fxaa).toEqual({ variant: "r185" });
+    expect(options.pipeline).toMatchObject({ antiAliasing: "fxaa" });
+    expect(latestSubmittedPostprocess()?.authored.resolvedAntiAlias).toEqual({ mode: "fxaa", sampleCount: 1 });
   });
 
   test("flag on: no antiAlias node still resolves the tier AA (E4 auto-resolve)", () => {

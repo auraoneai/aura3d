@@ -7113,7 +7113,10 @@ export class WebGPUDevice implements RenderDevice {
           track(this.executeWebGPUOutline(current, pass.options as WebGPUOutlineOptions, depthInfo?.view ?? null, depthInfo?.far ?? 1000));
           if (diagnosticToken) recordPostStage("S11:outline", diagnosticToken);
         }
-        else if (pass.name === "fxaa") track(this.executeWebGPUFxaa(current));
+        else if (pass.name === "fxaa") {
+          track(this.executeWebGPUFxaa(current));
+          if (diagnosticToken) recordPostStage("S11:fxaa", diagnosticToken);
+        }
         else if ((pass.name as string) === "smaa") {
           track(this.executeWebGPUSmaa(current));
           if (diagnosticToken) recordPostStage("S11:smaa", diagnosticToken);

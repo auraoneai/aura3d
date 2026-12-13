@@ -93,6 +93,8 @@ type BloomBuilderOptions = Omit<AuraEffectNode, "kind" | "effect"> & { readonly 
  */
 export interface AuraAntiAliasOptions extends Omit<AuraEffectNode, "kind" | "effect" | "mode"> {
   readonly mode?: AuraAntiAliasMode;
+  /** Keep FXAA on a single-sample target instead of substituting tier MSAA. Set at mount. */
+  readonly exact?: boolean;
 }
 
 export interface AuraNativePostBaseOptions { readonly name?: string }
@@ -292,6 +294,7 @@ export const postEffectBuilders = {
       // The node type lists three modes; the post bridge reads all six (`AuraAntiAliasMode`).
       mode: (options.mode ?? "fxaa") as AuraEffectNode["mode"],
       intensity: options.intensity ?? 1,
+      ...(options.exact === undefined ? {} : { exact: options.exact }),
       // `postAuthored` — not `mode` — carries the authored/default split: the
       // factory keeps its legacy `mode ?? "fxaa"` fill, so the bridge reads
       // `postAuthored` for "mode actually authored" (absent → `auto`).
