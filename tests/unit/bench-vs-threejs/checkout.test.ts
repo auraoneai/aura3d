@@ -1,5 +1,5 @@
 import { execFileSync, spawnSync } from "node:child_process";
-import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import { expect, it } from "vitest";
@@ -69,6 +69,22 @@ it("routes a benchmark line selector to legacy staging and keeps native checks g
     expect(native.status).toBe(2);
     expect(native.stderr).toContain("native acceptance requires a code-complete gate");
     expect(native.stdout).not.toContain("fixture reached staging");
+
+    const soakSelector = "tests/browser/resource-soak-u1.spec.ts:42";
+    const soak = spawnSync("bash", [runner], { env: { ...env, SPECS: soakSelector }, encoding: "utf8" });
+    expect(soak.status).toBe(2);
+    expect(soak.stderr).toContain("native SPECS must contain only exact browser spec paths");
+    expect(soak.stdout).not.toContain("fixture reached staging");
+
+    const taskRunner = readFileSync(new URL("../../../tools/remote-acr/task-run.sh", import.meta.url), "utf8");
+    const remoteSoak = spawnSync("bash", {
+      input: taskRunner.replace("cd /repo\n", ""), // The container sets /repo; this fixture uses its isolated working directory.
+      cwd: root,
+      env: { PATH: env.PATH, AURA3D_SPECS: soakSelector, AURA3D_RUN_ID: env.RUN_ID },
+      encoding: "utf8"
+    });
+    expect(remoteSoak.status).toBe(2);
+    expect(remoteSoak.stderr).toContain("invalid browser project");
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

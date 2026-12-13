@@ -123,7 +123,7 @@ fi
 if [ "$AURA3D_NATIVE_ACCEPTANCE" != 1 ]; then
   LEGACY_SPEC_COUNT=0
   for selector in $SPECS; do
-    case "$selector" in */native-*|tests/browser/resource-soak-u1.spec.ts) AURA3D_NATIVE_ACCEPTANCE=1;; esac
+    case "${selector%%:*}" in */native-*|tests/browser/resource-soak-u1.spec.ts) AURA3D_NATIVE_ACCEPTANCE=1;; esac
     case "$selector" in
       @headed-xvfb|--grep|--grep=*|@g[0-9]*) continue;;
       tests/browser/*.spec.ts|tests/visual/*.spec.ts|tests/browser/*.spec.ts:[0-9]*|tests/visual/*.spec.ts:[0-9]*)
@@ -132,7 +132,7 @@ if [ "$AURA3D_NATIVE_ACCEPTANCE" != 1 ]; then
           # An unmatched pattern, broad pattern or native match is not a
           # proven legacy selection. Shell expansion happens only as data.
           for match in $selector; do
-            case "$match" in *'*'*|*'?'*|*'['*|*/native-*) AURA3D_NATIVE_ACCEPTANCE=1;; esac
+            case "${match%%:*}" in *'*'*|*'?'*|*'['*|*/native-*|tests/browser/resource-soak-u1.spec.ts) AURA3D_NATIVE_ACCEPTANCE=1;; esac
           done;;
         esac;;
       *) AURA3D_NATIVE_ACCEPTANCE=1;;
