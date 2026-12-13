@@ -56,6 +56,7 @@ export interface OBJMaterialDefinition {
   readonly diffuseTexture?: OBJTexture;
   readonly emissiveTexture?: OBJTexture;
   readonly normalTexture?: OBJTexture;
+  readonly bumpTexture?: OBJTexture;
   readonly emissiveFactor?: Vec3;
   readonly unsupportedFeatures?: readonly string[];
 }
@@ -68,11 +69,20 @@ export interface OBJTexture {
   readonly offset: Vec2;
   readonly scale: Vec2;
   readonly clamp: boolean;
+  readonly bumpFactor?: number;
 }
 
 export interface OBJLoadRequest extends AssetLoadRequest {
   readonly mtl?: string;
   readonly materialLibraries?: Readonly<Record<string, string>>;
+  readonly geometryLimits?: OBJGeometryLimits;
+}
+
+export interface OBJGeometryLimits {
+  /** Maximum count of each source attribute (positions, UVs or normals). */
+  readonly maxSourceAttributes?: number;
+  /** Maximum emitted vertices, including expansion of faces and polylines. */
+  readonly maxOutputVertices?: number;
 }
 
 /** Parser facts only: inspection does not fetch resources or assert rendered fidelity. */
@@ -101,9 +111,10 @@ interface WrappedOBJAsset extends GLTFAsset {
 /**
  * Asset loader of type `"obj"` for Wavefront OBJ text. It reads `v` (with optional RGB vertex colours), `vn`,
  * `vt`, `f` (polygons are fan-triangulated), `l`, `p`, `o`, `g`, `s`, `mtllib` and `usemtl`, including
- * negative indices, and from MTL files `Kd`, `d`, `Tr`, `Ns`, `Ke`, `map_Kd`, `map_Ke` and `norm`. Other
+ * negative indices, and from MTL files `Kd`, `d`, `Tr`, `Ns`, `Ke`, `map_Kd`, `map_Ke`, `norm` and `bump`/`map_Bump`. Other
  * statements are skipped and listed in `loaderDiagnostics.unsupportedFeatures`. Malformed statements, files
- * over 64 MiB, or more than 2 million source vertices throw. The result is a {@link GLTFAsset}.
+ * over 64 MiB, or geometry beyond the configured limits throw. `geometryLimits` can lower the built-in
+ * limits of 2 million entries per source attribute and 6 million expanded vertices. The result is a {@link GLTFAsset}.
  *
  * @example
  * import { OBJLoader } from "@aura3d/engine/assets";
@@ -129,8 +140,8 @@ export class OBJLoader implements AssetLoader<GLTFAsset> {
   }
 
   /** Use the same bounded geometry parser as load(), without performing I/O. */
-  inspect(source: string, name = "obj"): OBJInspection {
-    const parsed = parseOBJ(source, name);
+  inspect(source: string, name = "obj", geometryLimits?: OBJGeometryLimits): OBJInspection {
+    const parsed = parseOBJ(source, name, resolveOBJGeometryLimits(geometryLimits));
     return {
       materialLibraries: parsed.materialLibraries,
       materialNames: parsed.materialNames,
@@ -146,16 +157,17 @@ export class OBJLoader implements AssetLoader<GLTFAsset> {
   /** Inspect MTL with the runtime parser; returned texture URLs are resolved against its URL. */
   inspectMaterialLibrary(source: string, baseUrl: string): readonly OBJMaterialInspection[] {
     return [...parseMTL(source, baseUrl)].map(([name, material]) => {
-      const textures = [material.diffuseTexture, material.emissiveTexture, material.normalTexture].filter((value): value is OBJTexture => value !== undefined);
+      const textures = [material.diffuseTexture, material.emissiveTexture, material.normalTexture, material.bumpTexture].filter((value): value is OBJTexture => value !== undefined);
       return { name, textures: textures.map((value) => value.uri), textureReferences: textures.map((value) => value.reference), diagnostics: material.unsupportedFeatures ?? [] };
     });
   }
 
   async load(request: OBJLoadRequest, context: LoadContext): Promise<GLTFAsset> {
     context.throwIfAborted(request.url);
+    const geometryLimits = resolveOBJGeometryLimits(request.geometryLimits);
     const source = await loadOBJText(request, context);
     context.throwIfAborted(request.url);
-    const parsed = parseOBJ(source, objNameFromUrl(request.url));
+    const parsed = parseOBJ(source, objNameFromUrl(request.url), geometryLimits);
     const dependencyContext = context.child(request.url, undefined, mergeAssetRequestOptions(context.requestOptionsFor(request.url), request));
     const materials = await embedOBJTextures(await loadOBJMaterialDefinitions(request, parsed, dependencyContext), parsed, request, dependencyContext);
     const gltfUrl = createGLTFDataUrl(parsed, materials);
@@ -242,6 +254,18 @@ const OBJ_MAX_SOURCE_BYTES = 64 * 1024 * 1024;
 const OBJ_MAX_VERTICES = 2_000_000;
 const OBJ_MAX_OUTPUT_VERTICES = 6_000_000;
 
+function resolveOBJGeometryLimits(limits: OBJGeometryLimits = {}): Required<OBJGeometryLimits> {
+  const bounded = (value: number | undefined, max: number, field: keyof OBJGeometryLimits): number => {
+    if (value === undefined) return max;
+    if (!Number.isSafeInteger(value) || value < 1 || value > max) throw new RangeError(`OBJ ${field} must be an integer between 1 and ${max}.`);
+    return value;
+  };
+  return {
+    maxSourceAttributes: bounded(limits.maxSourceAttributes, OBJ_MAX_VERTICES, "maxSourceAttributes"),
+    maxOutputVertices: bounded(limits.maxOutputVertices, OBJ_MAX_OUTPUT_VERTICES, "maxOutputVertices")
+  };
+}
+
 type OBJElement = {
   readonly mode: 0 | 1 | 4;
   readonly refs: readonly OBJFaceRef[];
@@ -250,7 +274,7 @@ type OBJElement = {
   readonly smoothing: string | undefined;
 };
 
-function parseOBJ(source: string, name: string): ParsedOBJ {
+function parseOBJ(source: string, name: string, limits: Required<OBJGeometryLimits>): ParsedOBJ {
   if (source.length > OBJ_MAX_SOURCE_BYTES || new TextEncoder().encode(source).byteLength > OBJ_MAX_SOURCE_BYTES) {
     throw new RangeError("OBJ source exceeds the 64 MiB limit.");
   }
@@ -314,14 +338,14 @@ function parseOBJ(source: string, name: string): ParsedOBJ {
       if (fields.length < minimum) throw new Error(`${label} ${keyword} requires at least ${minimum} vertices`);
       const contribution = keyword === "f" ? (fields.length - 2) * 3 : keyword === "l" ? (fields.length - 1) * 2 : fields.length;
       outputCount += contribution;
-      if (outputCount > OBJ_MAX_OUTPUT_VERTICES) throw new RangeError("OBJ output exceeds the vertex limit.");
+      if (outputCount > limits.maxOutputVertices) throw new RangeError("OBJ output exceeds the vertex limit.");
       const refs = fields.map((field) => parseFaceRef(field, sourcePositions.length, sourceTexcoords.length, sourceNormals.length, lineIndex + 1));
       elements.push({ mode: keyword === "f" ? 4 : keyword === "l" ? 1 : 0, refs, material: activeMaterial, group: [object, group].filter(Boolean).join("/") || name, smoothing });
       if (keyword === "f") faceCount += 1;
       else if (keyword === "l") lineCount += 1;
       else pointCount += fields.length;
     } else if (keyword && unsupportedDirectives.size < 128) unsupportedDirectives.add(keyword);
-    if (sourcePositions.length > OBJ_MAX_VERTICES || sourceNormals.length > OBJ_MAX_VERTICES || sourceTexcoords.length > OBJ_MAX_VERTICES) {
+    if (sourcePositions.length > limits.maxSourceAttributes || sourceNormals.length > limits.maxSourceAttributes || sourceTexcoords.length > limits.maxSourceAttributes) {
       throw new RangeError("OBJ source exceeds the attribute limit.");
     }
   }
@@ -451,13 +475,14 @@ async function embedOBJTextures(
   };
   for (const [name, material] of materials) {
     if (!parsed.materialNames.includes(name)) continue;
-    if (!parsed.texcoords.length && (material.diffuseTexture || material.emissiveTexture || material.normalTexture)) {
+    if (!parsed.texcoords.length && (material.diffuseTexture || material.emissiveTexture || material.normalTexture || material.bumpTexture)) {
       throw new Error(`OBJ material ${name} uses a texture but the mesh has no texture coordinates.`);
     }
     const diffuseTexture = await embed(material.diffuseTexture);
     const emissiveTexture = await embed(material.emissiveTexture);
     const normalTexture = await embed(material.normalTexture);
-    output.set(name, { ...material, diffuseTexture, emissiveTexture, normalTexture });
+    const bumpTexture = await embed(material.bumpTexture);
+    output.set(name, { ...material, diffuseTexture, emissiveTexture, normalTexture, bumpTexture });
   }
   return output;
 }
@@ -479,7 +504,7 @@ export function parseMTL(source: string, baseUrl: string): ReadonlyMap<string, O
   let current: {
     name: string; kd: [number, number, number]; alpha: number; roughness: number;
     emissiveFactor?: Vec3; unsupportedFeatures: string[];
-    diffuseTexture?: OBJTexture; emissiveTexture?: OBJTexture; normalTexture?: OBJTexture;
+    diffuseTexture?: OBJTexture; emissiveTexture?: OBJTexture; normalTexture?: OBJTexture; bumpTexture?: OBJTexture;
   } | undefined;
   const flush = (): void => {
     if (!current) return;
@@ -489,6 +514,7 @@ export function parseMTL(source: string, baseUrl: string): ReadonlyMap<string, O
       ...(current.diffuseTexture ? { diffuseTexture: current.diffuseTexture } : {}),
       ...(current.emissiveTexture ? { emissiveTexture: current.emissiveTexture } : {}),
       ...(current.normalTexture ? { normalTexture: current.normalTexture } : {}),
+      ...(current.bumpTexture ? { bumpTexture: current.bumpTexture } : {}),
       ...(current.emissiveFactor ? { emissiveFactor: current.emissiveFactor } : {}),
       ...(current.unsupportedFeatures.length ? { unsupportedFeatures: current.unsupportedFeatures } : {})
     });
@@ -507,7 +533,10 @@ export function parseMTL(source: string, baseUrl: string): ReadonlyMap<string, O
     else if (current && keyword === "Tr") current.alpha = 1 - clamp01(parseFinite(fields[0], `${label} Tr`));
     else if (current && keyword === "Ns") current.roughness = clamp01(Math.sqrt(2 / (Math.max(0, parseFinite(fields[0], `${label} Ns`)) + 2)));
     else if (current && keyword === "Ke") current.emissiveFactor = parseColor3(fields, `${label} Ke`);
-    else if (current && (keyword === "map_Bump" || keyword === "map_bump" || keyword === "bump" || keyword === "disp" || keyword === "map_d" || keyword === "map_Ks")) {
+    else if (current && (keyword === "map_Bump" || keyword === "map_bump" || keyword === "bump")) {
+      current.bumpTexture = parseMTLTexture(fields, baseUrl, label, true);
+    }
+    else if (current && (keyword === "disp" || keyword === "map_d" || keyword === "map_Ks")) {
       current.unsupportedFeatures.push(`MTL ${keyword} cannot be translated faithfully`);
     }
     else if (current && (keyword === "map_Kd" || keyword === "map_Ke" || keyword === "norm")) {
@@ -524,11 +553,12 @@ export function parseMTL(source: string, baseUrl: string): ReadonlyMap<string, O
   return materials;
 }
 
-function parseMTLTexture(fields: readonly string[], baseUrl: string, label: string): OBJTexture {
+function parseMTLTexture(fields: readonly string[], baseUrl: string, label: string, bump = false): OBJTexture {
   let index = 0;
   let offset: Vec2 = [0, 0];
   let scale: Vec2 = [1, 1];
   let clamp = false;
+  let bumpFactor: number | undefined;
   while (index < fields.length && fields[index]!.startsWith("-")) {
     const option = fields[index++]!;
     if (option === "-o" || option === "-s" || option === "-t") {
@@ -543,13 +573,14 @@ function parseMTLTexture(fields: readonly string[], baseUrl: string, label: stri
       if (value !== "on" && value !== "off") throw new Error(`${label} -clamp requires on or off.`);
       clamp = value === "on";
     } else if (option === "-bm") {
-      // A bump magnitude cannot be applied as a normal-map scale faithfully.
-      throw new Error(`${label} bump-map multiplier is unsupported.`);
+      if (!bump) throw new Error(`${label} bump-map multiplier is only valid on bump textures.`);
+      bumpFactor = parseFinite(fields[index++], `${label} bump-map multiplier`);
+      if (bumpFactor < 0 || bumpFactor > 100) throw new RangeError(`${label} bump-map multiplier must be in [0, 100].`);
     } else throw new Error(`${label} unsupported texture option ${option}.`);
   }
   const path = fields.slice(index).join(" ");
   if (!path) throw new Error(`${label} texture requires a path.`);
-  return { uri: resolveOBJDependency(path, baseUrl), reference: path, offset, scale, clamp };
+  return { uri: resolveOBJDependency(path, baseUrl), reference: path, offset, scale, clamp, ...(bumpFactor === undefined ? {} : { bumpFactor }) };
 }
 
 function createGLTFDataUrl(parsed: ParsedOBJ, materialDefinitions: ReadonlyMap<string, OBJMaterialDefinition> = new Map()): string {
@@ -611,13 +642,15 @@ function createGLTFDataUrl(parsed: ParsedOBJ, materialDefinitions: ReadonlyMap<s
     return { index, ...(transformed ? { extensions: { KHR_texture_transform: { offset: texture.offset, scale: texture.scale } } } : {}) };
   };
   const materials = materialNames.map((name) => gltfMaterialFromOBJ(name, materialDefinitions.get(name), textureInfo));
+  const extensionsUsed = [...(hasTransform ? ["KHR_texture_transform"] : []),
+    ...(materialNames.some(name => materialDefinitions.get(name)?.bumpTexture) ? ["EXT_materials_bump"] : [])];
   const bytes = buffer.bytes();
   const gltf = {
     asset: { version: "2.0", generator: "Aura3D OBJLoader geometry and MTL importer" },
     buffers: [{ uri: `data:application/octet-stream;base64,${bytesToBase64(bytes)}`, byteLength: bytes.byteLength }],
     bufferViews: buffer.views,
     accessors,
-    ...(hasTransform ? { extensionsUsed: ["KHR_texture_transform"] } : {}),
+    ...(extensionsUsed.length ? { extensionsUsed } : {}),
     images, textures, samplers, materials, meshes,
     nodes: meshes.map((_, index) => ({ name: parsed.primitives[index]!.group, mesh: index })),
     scenes: [{ name: `${parsed.name}-scene`, nodes: meshes.map((_, index) => index) }],
@@ -634,6 +667,7 @@ function gltfMaterialFromOBJ(name: string, material: OBJMaterialDefinition | und
   const baseColorTexture = textureInfo(resolved.diffuseTexture);
   const normalTexture = textureInfo(resolved.normalTexture);
   const emissiveTexture = textureInfo(resolved.emissiveTexture);
+  const bumpTexture = textureInfo(resolved.bumpTexture);
   return {
     name: resolved.name, alphaMode: resolved.alphaMode,
     pbrMetallicRoughness: {
@@ -642,6 +676,7 @@ function gltfMaterialFromOBJ(name: string, material: OBJMaterialDefinition | und
     },
     ...(normalTexture ? { normalTexture } : {}),
     ...(emissiveTexture ? { emissiveTexture } : {}),
+    ...(bumpTexture ? { extensions: { EXT_materials_bump: { bumpTexture, bumpFactor: resolved.bumpTexture?.bumpFactor ?? 1 } } } : {}),
     ...((emissiveTexture || resolved.emissiveFactor) ? { emissiveFactor: resolved.emissiveFactor ?? [1, 1, 1] } : {})
   };
 }

@@ -3,7 +3,7 @@ import type { LoadContext } from "../LoadContext.js";
 import { fetchBytes } from "../LoaderFetch.js";
 import { parseMTL as parseMTLDefinitions } from "../OBJLoader.js";
 
-/** A texture statement of an MTL material (`map_Kd`, `map_Ke` or `norm`). */
+/** A texture statement of an MTL material. */
 export interface MTLTexture {
   /** The reference resolved against the library's URL. */
   readonly uri: string;
@@ -36,7 +36,9 @@ export interface MTLMaterial {
   readonly emissiveTexture?: MTLTexture;
   /** `norm` */
   readonly normalTexture?: MTLTexture;
-  /** Statements that were read but have no faithful mapping (for example `map_Bump`, `Ks`, `illum`). */
+  /** `bump` / `map_Bump` height texture. */
+  readonly bumpTexture?: MTLTexture & { readonly bumpFactor?: number };
+  /** Statements that were read but have no faithful mapping (for example `map_d`, `Ks`, `illum`). */
   readonly unsupported: readonly string[];
 }
 
@@ -53,8 +55,8 @@ export interface MTLLibrary {
 /**
  * Parse a Wavefront MTL material library from text. It runs in the browser and
  * in Node and performs no I/O. Supported statements: `newmtl`, `Kd`, `d`, `Tr`,
- * `Ns`, `Ke`, `map_Kd`, `map_Ke` and `norm`, with the `-o`, `-s` and `-clamp`
- * texture options. Other statements are listed in each material's `unsupported`.
+ * `Ns`, `Ke`, `map_Kd`, `map_Ke`, `norm` and `bump`/`map_Bump`, with the `-o`, `-s` and `-clamp`
+ * texture options and `-bm` for bump maps. Other statements are listed in each material's `unsupported`.
  *
  * `baseUrl` is the library's own URL; relative texture paths resolve against
  * it. A library that references textures by relative path needs one.
@@ -80,10 +82,11 @@ export function parseMTL(source: string, baseUrl = "data:text/plain,"): MTLLibra
     ...(definition.diffuseTexture ? { baseColorTexture: definition.diffuseTexture } : {}),
     ...(definition.emissiveTexture ? { emissiveTexture: definition.emissiveTexture } : {}),
     ...(definition.normalTexture ? { normalTexture: definition.normalTexture } : {}),
+    ...(definition.bumpTexture ? { bumpTexture: definition.bumpTexture } : {}),
     unsupported: Object.freeze([...(definition.unsupportedFeatures ?? [])])
   }));
   const byName = new Map(materials.map((material) => [material.name, material]));
-  const textures = [...new Set(materials.flatMap((material) => [material.baseColorTexture, material.emissiveTexture, material.normalTexture])
+  const textures = [...new Set(materials.flatMap((material) => [material.baseColorTexture, material.emissiveTexture, material.normalTexture, material.bumpTexture])
     .filter((texture): texture is MTLTexture => texture !== undefined).map((texture) => texture.uri))];
   return Object.freeze({ materials: Object.freeze(materials), textures: Object.freeze(textures), get: (name: string) => byName.get(name) });
 }

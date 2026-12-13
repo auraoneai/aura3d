@@ -16,7 +16,7 @@ Ke 0.2 0.1 0
 map_Kd -o 0.25 0.5 -s 2 4 -clamp on textures/paint.png
 norm textures/paint normal.png
 illum 2
-map_Bump textures/bump.png
+map_Bump -bm 2.5 textures/bump.png
 
 newmtl glass
 Kd 0.2 0.4 0.6
@@ -40,13 +40,16 @@ describe("MTL material libraries", () => {
     // A path may contain spaces; it is the rest of the statement.
     expect(paint.normalTexture?.reference).toBe("textures/paint normal.png");
     expect(paint.normalTexture?.uri).toBe("https://assets.test/models/textures/paint%20normal.png");
-    expect(paint.unsupported).toEqual(["MTL illum is not mapped by the native loader", "MTL map_Bump cannot be translated faithfully"]);
+    expect(paint.bumpTexture).toEqual({
+      uri: "https://assets.test/models/textures/bump.png", reference: "textures/bump.png", offset: [0, 0], scale: [1, 1], clamp: false, bumpFactor: 2.5
+    });
+    expect(paint.unsupported).toEqual(["MTL illum is not mapped by the native loader"]);
     const glass = library.get("glass")!;
     // Tr is transparency: alpha = 1 - Tr.
     expect(glass.baseColor).toEqual([0.2, 0.4, 0.6, 0.25]);
     expect(glass.alphaMode).toBe("BLEND");
     expect(glass.unsupported).toEqual([]);
-    expect(library.textures).toEqual(["https://assets.test/models/textures/paint.png", "https://assets.test/models/textures/paint%20normal.png"]);
+    expect(library.textures).toEqual(["https://assets.test/models/textures/paint.png", "https://assets.test/models/textures/paint%20normal.png", "https://assets.test/models/textures/bump.png"]);
     expect(library.get("missing")).toBeUndefined();
   });
 
@@ -98,6 +101,40 @@ describe("OBJ objects, groups, materials and relative indices", () => {
     "o Left", "v 0 0 0", "v 1 0 0", "v 0 1 0", "usemtl red", "f 1 2 3",
     "o Right", "g wing", "v 5 0 0", "v 6 0 0", "v 5 1 0", "v 6 1 0", "usemtl blue", "f -4 -3 -1 -2",
     "g tip", "usemtl red", "f 4 5 6", ""].join("\n");
+
+  it("preserves bounded mixed topology, per-group opacity and height textures (R187-576)", async () => {
+    const loader = new OBJLoader();
+    const source = [
+      "v 0 0 0", "v 1 0 0", "v 1 1 0", "v 0 1 0",
+      "vt 0 0", "vt 1 0", "vt 1 1", "vt 0 1",
+      "g surface", "usemtl paint", "f -4/-4 -3/-3 -2/-2 -1/-1",
+      "g edge", "usemtl trim", "l -4 -3 -2",
+      "g marker", "p -1", "curv 0 1 1 2"
+    ].join("\n");
+    const height = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==";
+    const mtl = `newmtl paint\nd 0.5\nbump -bm 2.5 -o 0.25 0.5 -s 2 3 ${height}\nnewmtl trim\nKd 0 1 0\n`;
+    const request = { url: `data:model/obj,${encodeURIComponent(source)}`, type: "obj", mtl };
+    const limits = { maxSourceAttributes: 4, maxOutputVertices: 11 };
+    expect(loader.inspect(source, "mixed", limits).diagnostics).toEqual(["OBJ curv is not mapped by the native loader"]);
+    expect(() => loader.inspect(source, "mixed", { ...limits, maxSourceAttributes: 3 })).toThrow(/attribute limit/);
+    expect(() => loader.inspect(source, "mixed", { maxOutputVertices: 6_000_001 })).toThrow(/maxOutputVertices/);
+    await expect(loader.load({ ...request, geometryLimits: { ...limits, maxOutputVertices: 10 } }, new LoadContext())).rejects.toThrow(/vertex limit/);
+    const standalone = parseMTL(mtl).get("paint")!;
+    const asset = await loader.load({ ...request, geometryLimits: limits }, new LoadContext());
+    try {
+      expect(asset.meshes.map(mesh => [mesh.name, mesh.topology, mesh.material, mesh.indices?.length])).toEqual([
+        ["surface", "triangles", "paint", 6], ["edge", "lines", "trim", 4], ["marker", "points", "trim", 1]
+      ]);
+      expect(asset.materials[0]).toMatchObject({
+        name: "paint", alphaMode: standalone.alphaMode, baseColorFactor: standalone.baseColor,
+        bump: { factor: standalone.bumpTexture?.bumpFactor, texture: { texCoord: 0, transform: {
+          offset: standalone.bumpTexture?.offset, scale: standalone.bumpTexture?.scale
+        } } }
+      });
+      expect(asset.materials[1]).toMatchObject({ name: "trim", alphaMode: "OPAQUE" });
+      expect(asset.materials[1]?.bump).toBeUndefined();
+    } finally { loader.dispose(asset); }
+  });
 
   it("splits one mesh per object and group, binds each to its material, and resolves negative indices", async () => {
     const loader = new OBJLoader();
