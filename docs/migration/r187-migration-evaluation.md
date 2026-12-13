@@ -44,15 +44,15 @@ and version, retains every emitted module and successful bundle, and writes
 
 ## Results
 
-Measured Aura3D commit: `8237dbb7151791275ccd798c31137ff132bd0bd7` (batch 4).
+Measured Aura3D commit: `ec2425a0b97e0ff081ef54b3fe678ff8422128e0` (batch 5).
 [Summary](./r187-evaluation-summary.json) ·
 [All 100 per-port receipts](./r187-evaluation-results.jsonl) (one JSON object per line).
 
 | Counting scope | Exact | Approximate (max 100) | None (max 20) | Pending (max 0) |
 | --- | ---: | ---: | ---: | ---: |
-| Existing M1 counter | 37 | 174 (+74) | 42 (+22) | 0 |
-| Expanded mapping table (including generated rows) | 37 | 178 (+78) | 42 (+22) | 0 |
-| Occurrences in the 100 port reports | 175 | 2,006 (+1,906) | 281 (+261) | 0 |
+| Existing M1 counter | 37 | 175 (+75) | 41 (+21) | 0 |
+| Expanded mapping table (including generated rows) | 37 | 179 (+79) | 41 (+21) | 0 |
+| Occurrences in the 100 port reports | 175 | 2,008 (+1,908) | 279 (+259) | 0 |
 
 M1 counts table rows, not occurrences. The corpus totals count repeat
 occurrences in different call sites and programs; they are reported separately
@@ -116,8 +116,17 @@ eligible for ACR.
 
 ### Batch 4: FXAA pass
 
+Evaluated `8237dbb7151791275ccd798c31137ff132bd0bd7`.
+
 `webgl_postprocessing_fxaa` now bundles with the native
 `effects.antiAlias({ mode: "fxaa" })` node. It still has free renderer
 and composer bindings; moving the effect into a scene, and preserving the
 source's side-by-side rendering, are manual steps. The new approximate
 row raises M1 from 173 to 174 approximate; it is not an exact replacement.
+
+### Batch 5: view-space normal material
+
+Both `MeshNormalMaterial` sites now emit the public `material.normal()`
+preview. This moves one M1 row from none to approximate; the preview's
+geometry and render-state constraints prevent treating it as exact.
+Bundle and static-run totals did not change.
