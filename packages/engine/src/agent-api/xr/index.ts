@@ -2,6 +2,7 @@ import { createXRButton } from "./xrButton.js";
 import { createAuraXRRuntime } from "./xrRuntime.js";
 import { attachXRSceneHelpers, createXRSceneHelpers } from "./XRSceneHelpers.js";
 import { createXRInputRig, XR_HAND_JOINT_NAMES } from "./XRInputRig.js";
+import { createXRPlanes } from "./XRPlanes.js";
 
 /**
  * threejs-parity SC-04: WebXR entry points. `xr.button()` is three's
@@ -14,6 +15,7 @@ export const xr = Object.freeze({
   createRuntime: createAuraXRRuntime,
   createSceneHelpers: createXRSceneHelpers,
   attachSceneHelpers: attachXRSceneHelpers,
+  planes: createXRPlanes,
   /**
    * Scene nodes that follow the XR controllers and hands: a grip node and a
    * target-ray node per controller and 25 joint nodes per hand, with optional

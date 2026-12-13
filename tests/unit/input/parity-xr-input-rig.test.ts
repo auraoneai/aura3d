@@ -11,13 +11,14 @@
  * on a headset or in a browser's WebXR implementation.
  */
 import { describe, expect, it, vi } from "vitest";
-import type { A3DXREventLike, A3DXRFrameLike, A3DXRInputSourceLike, A3DXRSessionLike } from "../../../packages/input/src/WebXRSessionController";
+import type { A3DXREventLike, A3DXRFrameLike, A3DXRInputSourceLike, A3DXRPlaneLike, A3DXRSessionLike } from "../../../packages/input/src/WebXRSessionController";
 import { WebXRSessionController } from "../../../packages/input/src/WebXRSessionController";
 import { group, primitives, scene, xr } from "../../../packages/engine/src/public/index";
 import { createAuraRuntimeNodeRegistry } from "../../../packages/engine/src/agent-api/app/runtimeNodes";
 import { createAuraXRRuntime } from "../../../packages/engine/src/agent-api/xr/xrRuntime";
 import { createXRInputRig, XR_HAND_JOINT_NAMES, type AuraXRInputEvent } from "../../../packages/engine/src/agent-api/xr/XRInputRig";
 import type { AuraRuntimeNodeHandle, AuraSceneSnapshot } from "../../../packages/engine/src/agent-api/nodes/types";
+import { normalizeGeometryAttributes } from "../../../packages/engine/src/agent-api/RootGeometry";
 
 type Quat = readonly [number, number, number, number];
 type Vec3 = readonly [number, number, number];
@@ -123,6 +124,8 @@ class Target {
 class Session extends Target implements A3DXRSessionLike {
   readonly space = new Target();
   inputSources: Source[] = [];
+  detectedPlanes: A3DXRPlaneLike[] = [];
+  planePose: Pose | null = null;
   readonly enabledFeatures = ["hand-tracking"];
   private readonly frames = new Map<number, (time: number, frame: A3DXRFrameLike) => void>();
   private nextFrame = 0;
@@ -149,7 +152,9 @@ class Session extends Target implements A3DXRSessionLike {
     const sources = this.inputSources;
     const view = (eye: "left" | "right") => ({ eye, projectionMatrix: poseMatrix([0, 0, 0], IDENTITY), transform: { matrix: poseMatrix([0, 0, 0], IDENTITY), inverse: { matrix: poseMatrix([0, 0, 0], IDENTITY) } } });
     callback(time, {
+      detectedPlanes: this.detectedPlanes,
       getPose: (space) => {
+        if (this.planePose && this.detectedPlanes.some((plane) => plane.planeSpace === space)) return { transform: transform(this.planePose) };
         for (const source of sources) {
           if (space === source.gripSpace) return source.grip ? { transform: transform(source.grip) } : null;
           if (space === source.targetRaySpace) return source.ray ? { transform: transform(source.ray) } : null;
@@ -201,6 +206,56 @@ function handJoints(origin: Vec3, orientation: Quat = IDENTITY): Record<string, 
 }
 
 describe("xr input rig: nodes exist before any session", () => {
+  it("R187-760 replaces revised concave geometry and retires tracked plane handles", async () => {
+    const { runtime, session, nodes, frame } = setup();
+    const add = vi.spyOn(nodes, "add");
+    const polygon = [[0, 0], [2, 0], [2, 1], [1, 1], [1, 2], [0, 2]].map(([x, z]) => ({ x, y: 0, z }));
+    const plane = { planeSpace: {}, polygon };
+    const planes = xr.planes({ runtime, nodes, mode: "polygon" });
+    const handles = () => nodes.all().filter((node) => node.id.startsWith("xr-planes/"));
+    const area = () => {
+      const node = add.mock.lastCall?.[0];
+      if (!node || !("kind" in node) || node.kind !== "primitive" || !node.geometry) throw new Error("Missing plane geometry");
+      const { positions, indices } = normalizeGeometryAttributes(node.geometry);
+      let result = 0;
+      for (let i = 0; i < indices!.length; i += 3) {
+        const [a, b, c] = [indices![i], indices![i + 1], indices![i + 2]].map((n) => n * 3);
+        result += Math.abs((positions[b] - positions[a]) * (positions[c + 2] - positions[a + 2]) -
+          (positions[c] - positions[a]) * (positions[b + 2] - positions[a + 2])) / 2;
+      }
+      return result;
+    };
+    await runtime.enter();
+    try {
+      session.detectedPlanes = [plane];
+      session.planePose = { position: [2, 3, -4], orientation: IDENTITY };
+      frame();
+      expect(handles()).toHaveLength(1);
+      const first = handles()[0];
+      expect(area()).toBeCloseTo(3, 5);
+      session.planePose = { position: [1, 4, -3], orientation: axisAngle([0, 1, 0], Math.PI / 2) };
+      frame();
+      expect(handles()).toEqual([first]);
+      expectVec(first.getWorldPosition(), [1, 4, -3]);
+      polygon[1].x = polygon[2].x = 3;
+      frame();
+      expect(handles()).toHaveLength(1);
+      expect(handles()[0]).not.toBe(first);
+      expect(handles()[0].id).toBe(first.id);
+      expect(area()).toBeCloseTo(4, 5);
+      session.detectedPlanes = [];
+      frame();
+      expect(handles()).toEqual([]);
+      session.detectedPlanes = [plane];
+      frame();
+      expect(handles()).toHaveLength(1);
+    } finally {
+      await runtime.exit();
+      expect(handles()).toEqual([]);
+      planes.dispose();
+    }
+  });
+
   it("R187-771 keeps one presentation lease and never closes a borrowed session over twenty cycles", async () => {
     const { session, runtime, frame } = setup();
     const contender = setup().runtime;
