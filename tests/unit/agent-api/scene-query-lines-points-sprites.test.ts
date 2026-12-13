@@ -90,6 +90,28 @@ describe("raycast: lines", () => {
     expect(cast(0)).toBeUndefined();
     expect(cast(2)?.index).toBe(1);
   });
+
+  it.each([{ fov: 90 }, { orthographicSize: 4 }])("picks a CSS-pixel stroke through a %j camera", (projection) => {
+    const camera = { ...projection, position: [0, 0, 0], target: [0, 0, -1], aspect: 2 } as const;
+    const node = lines.segments({
+      points: [[-4, 0, -4], [-1, 0, -4], [1, 0, -8], [4, 0, -8]], width: 8
+    }).toJSON();
+    const options = { nodes: [node], mode: "mesh", lineViewport: [400, 200] } as const;
+    expect(raycastFirst({ camera, ndc: [-0.2, 0.035] }, options)?.index).toBe(0);
+    expect(raycastFirst({ camera, ndc: [0.2, 0.035] }, options)?.index).toBe(1);
+    expect(raycastFirst({ camera, ndc: [0.2, 0.045] }, options)).toBeUndefined();
+    expect(raycastFirst({ camera, ndc: [0, 0] }, options)).toBeUndefined();
+    expect(() => raycast(down, options)).toThrow(/lineViewport/);
+  });
+
+  it("clips projected strokes to the camera depth range before testing width", () => {
+    const camera = { position: [0, 0, 0], target: [0, 0, -1], fov: 90, near: 1, far: 10 } as const;
+    const node = lines.fat({ points: [[0, 0, 1], [2, 0, -3]], width: 8 }).toJSON();
+    const options = { nodes: [node], mode: "mesh", lineViewport: [200, 200] } as const;
+    expect(raycastFirst({ camera, ndc: [0.8, 0.02] }, options)?.index).toBe(0);
+    expect(raycastFirst({ camera, ndc: [0.5, 0.02] }, options)).toBeUndefined();
+    expect(raycastFirst({ camera: { ...camera, far: 2 }, ndc: [0.7, 0.02] }, options)).toBeUndefined();
+  });
 });
 
 describe("raycast: points", () => {

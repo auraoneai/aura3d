@@ -97,17 +97,66 @@ function backward(direction: AuraVec3): AuraVec3 {
   return [-direction[0], -direction[1], -direction[2]];
 }
 
+export interface LineQueryProjection {
+  readonly viewProjection: Float32Array;
+  readonly viewport: readonly [width: number, height: number];
+  readonly ndc: readonly [number, number];
+}
+
+function clipPosition(matrix: Float32Array, [x, y, z]: AuraVec3) {
+  return {
+    x: matrix[0]! * x + matrix[4]! * y + matrix[8]! * z + matrix[12]!,
+    y: matrix[1]! * x + matrix[5]! * y + matrix[9]! * z + matrix[13]!,
+    z: matrix[2]! * x + matrix[6]! * y + matrix[10]! * z + matrix[14]!,
+    w: matrix[3]! * x + matrix[7]! * y + matrix[11]! * z + matrix[15]!
+  };
+}
+
+function pickPixelStroke(
+  start: AuraVec3, end: AuraVec3, width: number, { viewProjection, viewport: [w, h], ndc }: LineQueryProjection
+): readonly [AuraVec3, AuraVec3] | undefined {
+  const a = clipPosition(viewProjection, start);
+  const b = clipPosition(viewProjection, end);
+  let from = 0;
+  let to = 1;
+  // Clip the centerline to the camera's depth range before the perspective divide.
+  for (const [first, last] of [[a.w + a.z, b.w + b.z], [a.w - a.z, b.w - b.z]] as const) {
+    if (first < 0 && last < 0) return undefined;
+    if (first < 0) from = Math.max(from, first / (first - last));
+    if (last < 0) to = Math.min(to, first / (first - last));
+  }
+  if (from >= to) return undefined;
+  const pixel = (t: number): readonly [number, number] => {
+    const invW = 0.5 / Math.max(a.w + (b.w - a.w) * t, 1e-6);
+    return [(a.x + (b.x - a.x) * t) * invW * w, (a.y + (b.y - a.y) * t) * invW * h];
+  };
+  const [x0, y0] = pixel(from);
+  const [x1, y1] = pixel(to);
+  const dx = x1 - x0, dy = y1 - y0;
+  const length = Math.hypot(dx, dy);
+  if (!(length > 1e-5)) return undefined;
+  const x = ndc[0] * w * 0.5 - x0, y = ndc[1] * h * 0.5 - y0;
+  const alongPixels = (x * dx + y * dy) / length;
+  const acrossPixels = (x * dy - y * dx) / length;
+  if (alongPixels < 0 || alongPixels > length || Math.abs(acrossPixels) > width / 2) return undefined;
+  const delta = sub(end, start);
+  return [along(start, delta, from), along(start, delta, to)];
+}
+
 /**
  * One hit per segment within the world-space threshold plus any world-space
- * stroke radius, at the ray's closest approach to the centerline.
+ * stroke radius, or inside the projected CSS-pixel stroke.
  */
 export function intersectLineNode(
-  node: Pick<AuraLineNode, "line" | "positions" | "width" | "worldUnits">, world: ArrayLike<number>, origin: AuraVec3, direction: AuraVec3,
-  near: number, far: number, threshold: number, indices?: ArrayLike<number>
+  node: Pick<AuraLineNode, "line" | "positions" | "width" | "worldUnits" | "dashed" | "dashSize">,
+  world: ArrayLike<number>, origin: AuraVec3, direction: AuraVec3,
+  near: number, far: number, threshold: number | undefined, indices?: ArrayLike<number>, projection?: LineQueryProjection
 ): GraphPrimitiveHit[] {
   const positions = flatXyz(node.positions);
   const count = Math.floor(positions.length / 3);
-  const strokeRadius = node.worldUnits === true ? (expandedLineWidth(node) ?? 0) / 2 : 0;
+  const width = expandedLineWidth(node) ?? (node.dashed === true || (node.dashSize ?? 0) > 0 ? 1 : 0);
+  const strokeRadius = node.worldUnits === true ? width / 2 : 0;
+  const pixelWidth = node.worldUnits === true ? 0 : width;
   const at = (index: number): AuraVec3 => transformPoint(world, [positions[index * 3]!, positions[index * 3 + 1]!, positions[index * 3 + 2]!]);
   const hits: GraphPrimitiveHit[] = [];
   const pairs = lineSegmentPairs(node.line, indices?.length ?? count);
@@ -116,8 +165,11 @@ export function intersectLineNode(
     const start = indices ? indices[i]! : i;
     const end = indices ? indices[j]! : j;
     if (!Number.isInteger(start) || start < 0 || start >= count || !Number.isInteger(end) || end < 0 || end >= count) continue;
-    const closest = closestRaySegment(origin, direction, at(start), at(end));
-    if (closest.distance > threshold + strokeRadius || closest.t < near || closest.t > far) continue;
+    const a = at(start), b = at(end);
+    const screen = projection && pixelWidth > 0 ? pickPixelStroke(a, b, pixelWidth, projection) : undefined;
+    if (!screen && threshold === undefined) continue;
+    const closest = closestRaySegment(origin, direction, screen?.[0] ?? a, screen?.[1] ?? b);
+    if ((!screen && closest.distance > (threshold ?? 0) + strokeRadius) || closest.t < near || closest.t > far) continue;
     hits.push({
       point: along(origin, direction, closest.t), distance: closest.t, normal: backward(direction),
       index, distanceToRay: closest.distance, pointOnPrimitive: closest.onSegment

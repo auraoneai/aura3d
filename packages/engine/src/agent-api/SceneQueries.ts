@@ -33,7 +33,8 @@ import { batchedStateForNode } from "./nodes/batchedState.js";
 import { runtimeNodeQueryState } from "./app/runtimeNodes.js";
 import { forgetSceneQueryTree, sceneQueryTriangleCandidates } from "./SceneQueryBVH.js";
 import { MaterialInstance, type Geometry, type RenderItem } from "@aura3d/rendering";
-import { intersectLineNode, intersectPointsNode, intersectSpriteNode, type GraphPrimitiveHit, type SpriteQueryCamera } from "./SceneQueryGraphPrimitives.js";
+import { intersectLineNode, intersectPointsNode, intersectSpriteNode, type GraphPrimitiveHit, type LineQueryProjection, type SpriteQueryCamera } from "./SceneQueryGraphPrimitives.js";
+import { orthographicMat4, perspectiveMat4 } from "@aura3d/scene/math";
 
 export interface SceneRay {
   readonly origin: AuraVec3;
@@ -499,7 +500,7 @@ export interface SceneRaycastOptions {
   /**
    * Mesh mode: include line nodes within this many world units of a segment. For fat lines with
    * `worldUnits: true`, the hit radius is the stroke's half width plus this threshold.
-   * Lines are queried only when this option is set.
+   * Use this option to include thin and world-unit lines.
    *
    * @example
    * ```ts
@@ -511,6 +512,12 @@ export interface SceneRaycastOptions {
    * ```
    */
   readonly lineThreshold?: number;
+  /**
+   * Mesh mode, camera + NDC input only. The active viewport width and height in
+   * CSS pixels, used to pick pixel-width strokes at their projected width.
+   * A supplied `lineThreshold` also applies as a world-space centerline tolerance.
+   */
+  readonly lineViewport?: readonly [width: number, height: number];
   /**
    * Mesh mode: include points nodes, hit when the ray passes within this many world units of a point
    * (three's `Raycaster.params.Points.threshold`). Points are not queried unless this is set.
@@ -567,7 +574,7 @@ export function raycast(
     : unsupported === "error" ? (exclusion) => { throw new SceneQueryError(exclusion); }
     : unsupported;
   try {
-    return raycastWithOptions(ray, options);
+    return raycastWithOptions(ray, options, "ndc" in input ? input : undefined);
   } finally {
     activeExclusionSink = previousSink;
   }
@@ -576,11 +583,14 @@ export function raycast(
 /** Validated line, points and sprite query settings for one raycast, or undefined when none was asked for. */
 interface GraphPrimitiveQuery {
   readonly lineThreshold?: number;
+  readonly lineProjection?: LineQueryProjection;
   readonly pointsThreshold?: number;
   readonly spriteCamera?: SpriteQueryCamera;
 }
 
-function graphPrimitiveQuery(options: SceneRaycastOptions): GraphPrimitiveQuery | undefined {
+function graphPrimitiveQuery(
+  options: SceneRaycastOptions, cameraInput: Extract<SceneRaycastInput, { camera: SceneRaycastCamera }> | undefined
+): GraphPrimitiveQuery | undefined {
   const threshold = (value: number | undefined, name: string): number | undefined => {
     if (value === undefined) return undefined;
     if (!Number.isFinite(value) || value < 0) throw new RangeError(`SCENE_QUERY_INVALID_OPTION: ${name} must be finite and non-negative.`);
@@ -588,13 +598,27 @@ function graphPrimitiveQuery(options: SceneRaycastOptions): GraphPrimitiveQuery 
   };
   const lineThreshold = threshold(options.lineThreshold, "lineThreshold");
   const pointsThreshold = threshold(options.pointsThreshold, "pointsThreshold");
+  let lineProjection: LineQueryProjection | undefined;
+  if (options.lineViewport !== undefined) {
+    const viewport = options.lineViewport;
+    if (!cameraInput || viewport.length !== 2 || !viewport.every((value) => Number.isFinite(value) && value > 0)) {
+      throw new RangeError("SCENE_QUERY_INVALID_OPTION: lineViewport needs a camera + NDC ray and a positive, finite CSS viewport width and height.");
+    }
+    const viewProjection = cameraQueryViewProjection(cameraInput.camera) ?? posedCameraQueryProjection(cameraInput.camera);
+    if (viewProjection) lineProjection = { viewProjection, ndc: cameraInput.ndc, viewport };
+  }
   let spriteCamera: SpriteQueryCamera | undefined;
   if (options.spriteCamera !== undefined) {
     spriteCamera = spriteQueryCamera(options.spriteCamera);
     if (!spriteCamera) throw new RangeError("SCENE_QUERY_INVALID_OPTION: spriteCamera needs a position and an orientation (target, rotation, quaternion or a view matrix).");
   }
-  if (lineThreshold === undefined && pointsThreshold === undefined && spriteCamera === undefined) return undefined;
-  return { ...(lineThreshold !== undefined ? { lineThreshold } : {}), ...(pointsThreshold !== undefined ? { pointsThreshold } : {}), ...(spriteCamera ? { spriteCamera } : {}) };
+  if (lineThreshold === undefined && !lineProjection && pointsThreshold === undefined && !spriteCamera) return undefined;
+  return {
+    ...(lineThreshold !== undefined ? { lineThreshold } : {}),
+    ...(lineProjection ? { lineProjection } : {}),
+    ...(pointsThreshold !== undefined ? { pointsThreshold } : {}),
+    ...(spriteCamera ? { spriteCamera } : {})
+  };
 }
 
 /** Position, right and up of a camera in world space, from its pose or from its view matrix. */
@@ -631,10 +655,10 @@ function queryGraphPrimitive(
 ): SceneQueryHit[] {
   if (!isAffineMatrix(world)) return [];
   let found: GraphPrimitiveHit[] = [];
-  if (node.kind === "line" && query.lineThreshold !== undefined) {
+  if (node.kind === "line" && (query.lineThreshold !== undefined || query.lineProjection)) {
     const line = geometry ? { ...node, positions: geometry.positions } : node;
     const indices = geometry?.indices?.length ? geometry.indices : undefined;
-    found = intersectLineNode(line, world, origin, direction, near, far, query.lineThreshold, indices);
+    found = intersectLineNode(line, world, origin, direction, near, far, query.lineThreshold, indices, query.lineProjection);
   } else if (node.kind === "points" && query.pointsThreshold !== undefined) {
     found = intersectPointsNode(geometry ?? node, world, origin, direction, near, far, query.pointsThreshold);
   } else if (node.kind === "sprite" && query.spriteCamera !== undefined) {
@@ -674,7 +698,9 @@ function collectGraphPrimitives(nodes: readonly AuraSceneNode[], recursive: bool
   return out;
 }
 
-function raycastWithOptions(ray: SceneRay, options: SceneRaycastOptions): readonly SceneQueryHit[] {
+function raycastWithOptions(
+  ray: SceneRay, options: SceneRaycastOptions, cameraInput: Extract<SceneRaycastInput, { camera: SceneRaycastCamera }> | undefined
+): readonly SceneQueryHit[] {
   const near = options.near ?? 0;
   const far = Math.min(options.far ?? Number.POSITIVE_INFINITY, ray.maxDistance ?? Number.POSITIVE_INFINITY);
   if (!Number.isFinite(near) || near < 0) throw new RangeError("SCENE_QUERY_INVALID_OPTION: near must be finite and non-negative.");
@@ -691,8 +717,7 @@ function raycastWithOptions(ray: SceneRay, options: SceneRaycastOptions): readon
       ? queryNodeMesh(target.node, target.worldMatrix, ray.origin, direction, near, far)
       : [])
     : [...raycastSceneTargetsAll(filtered, { origin: ray.origin, direction, maxDistance: far }).filter((hit) => hit.distance >= near)];
-  // Lines, points and sprites: mesh mode only, and only when a threshold or a sprite camera was given.
-  const graphQuery = options.mode === "mesh" ? graphPrimitiveQuery(options) : undefined;
+  const graphQuery = options.mode === "mesh" ? graphPrimitiveQuery(options, cameraInput) : undefined;
   if (graphQuery) {
     const authored: AuraSceneNode[] = [...(options.nodes ?? [])];
     for (const entry of options.targets ?? []) if (!("bounds" in entry)) authored.push(entry);
@@ -1139,12 +1164,44 @@ function intersectReadableGeometry(geometry: Geometry, matrix: Float32Array, ori
  * ray. With a view-projection matrix the ray is unprojected exactly; a pose +
  * `fov`/`aspect` (or `orthographicSize`) is reduced analytically.
  */
-export function rayFromCameraNdc(camera: SceneRaycastCamera, ndc: readonly [number, number]): SceneRay | undefined {
-  const vp = toFloat32Array(camera.viewProjectionMatrix)
+function cameraQueryViewProjection(camera: SceneRaycastCamera): Float32Array | undefined {
+  return toFloat32Array(camera.viewProjectionMatrix)
     ?? multiplyMat4(
       toFloat32Array(camera.projectionMatrix),
       toFloat32Array(camera.viewMatrix)
     );
+}
+
+function posedCameraQueryProjection(camera: SceneRaycastCamera): Float32Array | undefined {
+  const eye = camera.position;
+  const forward = cameraForward(camera);
+  if (!eye || !forward) return undefined;
+  const [right, up] = raycastCameraAxes(camera, forward);
+  const back = [-forward[0], -forward[1], -forward[2]] as const;
+  const translate = (axis: AuraVec3) => -(axis[0] * eye[0] + axis[1] * eye[1] + axis[2] * eye[2]);
+  // Use the same camera basis as the ray, including the fallback for a polar view.
+  const view = Float32Array.of(
+    right[0], up[0], back[0], 0, right[1], up[1], back[1], 0, right[2], up[2], back[2], 0,
+    translate(right), translate(up), translate(back), 1
+  );
+  const aspect = camera.aspect ?? 1;
+  const near = camera.near ?? 0.1;
+  const far = camera.far ?? 1000;
+  const halfH = camera.orthographicSize;
+  const projection = halfH === undefined
+    ? perspectiveMat4((camera.fov ?? 50) * Math.PI / 180, aspect, near, far)
+    : orthographicMat4(-halfH * aspect, halfH * aspect, -halfH, halfH, near, far);
+  return multiplyMat4(Float32Array.from(projection), view);
+}
+
+function raycastCameraAxes(camera: SceneRaycastCamera, forward: AuraVec3): readonly [AuraVec3, AuraVec3] {
+  const up = normalize(camera.up ?? [0, 1, 0]) ?? [0, 1, 0];
+  const right = normalize(cross(forward, up)) ?? [1, 0, 0];
+  return [right, cross(right, forward)];
+}
+
+export function rayFromCameraNdc(camera: SceneRaycastCamera, ndc: readonly [number, number]): SceneRay | undefined {
+  const vp = cameraQueryViewProjection(camera);
   if (vp) {
     const inv = invertMat4(vp);
     if (!inv) return undefined;
@@ -1159,9 +1216,7 @@ export function rayFromCameraNdc(camera: SceneRaycastCamera, ndc: readonly [numb
   if (!position) return undefined;
   const forward = cameraForward(camera);
   if (!forward) return undefined;
-  const up = normalize(camera.up ?? [0, 1, 0]) ?? [0, 1, 0];
-  const right = normalize(cross(forward, up)) ?? [1, 0, 0];
-  const upOnCamera = cross(right, forward);
+  const [right, upOnCamera] = raycastCameraAxes(camera, forward);
   if (camera.orthographicSize !== undefined) {
     const aspect = camera.aspect ?? 1;
     const halfH = camera.orthographicSize;

@@ -42,6 +42,7 @@ test.describe("rendered stroke picking", () => {
           const app = createAuraApp(canvas, {
             scene: scene().background("#000000").camera(camera.perspective(view))
               .add(lines.fat({ points: [], width: 0.25, worldUnits: true, runtime: game.runtimeNode("route") }))
+              .add(lines.segments({ points: [[-1, 1.4375, 0], [1, 1.4375, 0]], width: 8, runtime: game.runtimeNode("css") }))
               .add(lines.segments({ points: [], runtime: game.runtimeNode("disjoint") }))
               .add(lines.segments({ points: [], width: 0.125, worldUnits: true, runtime: game.runtimeNode("wire") })),
             autoStart: false, resize: false, pixelRatio,
@@ -54,6 +55,7 @@ test.describe("rendered stroke picking", () => {
             const route = app.nodes.require("route");
             const disjoint = app.nodes.require("disjoint");
             const wireHandle = app.nodes.require("wire");
+            const css = app.nodes.require("css");
             route.setGeometry!({
               positions: [[-1.375, 0.5, 0], [-1.375, -0.125, 0], [1.375, 0.5, 0]],
               indices: [2, 0, 1]
@@ -66,11 +68,11 @@ test.describe("rendered stroke picking", () => {
             wireHandle.setGeometry!({ positions: wire.positions, indices: wire.indices });
 
             const start = performance.now();
-            while ((app.diagnostics().drawCalls ?? 0) < 3 && performance.now() - start < 30_000) {
+            while ((app.diagnostics().drawCalls ?? 0) < 4 && performance.now() - start < 30_000) {
               app.step(1 / 60);
               await new Promise((resolve) => setTimeout(resolve, 50));
             }
-            if ((app.diagnostics().drawCalls ?? 0) < 3) throw new Error(`Strokes did not render on ${backend} at DPR ${pixelRatio}`);
+            if ((app.diagnostics().drawCalls ?? 0) < 4) throw new Error(`Strokes did not render on ${backend} at DPR ${pixelRatio}`);
             const shot = await app.capture!({ type: "image-bitmap" }) as ImageBitmap;
             const image = new OffscreenCanvas(shot.width, shot.height).getContext("2d")!;
             image.drawImage(shot, 0, 0);
@@ -82,17 +84,21 @@ test.describe("rendered stroke picking", () => {
             const hasInkNear = (x: number, y: number) => [-1, 0, 1].some((dy) => ink(column(x), row(y) + dy));
             const pick = (x: number, y: number): string | null => {
               const hit = raycastFirst({ camera: view, ndc: [x / 2, y / 2] },
-                { handles: [route, disjoint, wireHandle], mode: "mesh", lineThreshold: 0.005 });
+                { handles: [route, disjoint, wireHandle, css], mode: "mesh", lineThreshold: 0.005, lineViewport: [cssSize, cssSize] });
               return hit ? `${hit.nodeId}:${hit.index}` : null;
             };
-            let width = 0;
-            for (let y = 0; y < size; y++) if (ink(column(0), y) && Math.abs(y - row(0.75)) <= 8 * pixelRatio) width++;
+            const widthAt = (center: number) => {
+              let width = 0;
+              for (let y = -8 * pixelRatio; y <= 8 * pixelRatio; y++) if (ink(column(0), row(center) + y)) width++;
+              return width / pixelRatio;
+            };
             samples.push({
-              backend: app.backend, pixelRatio, cssWidth: width / pixelRatio,
+              backend: app.backend, pixelRatio, worldStrokeWidth: widthAt(0.75), cssStrokeWidth: widthAt(1.4375),
               pixels: [hasInkNear(0, 0.75), hasInkNear(0, 0.5), hasInkNear(-0.9, -0.75),
-                hasInkNear(0, -0.75), hasInkNear(0.9, -0.75), ink(column(0), row(-1.30)), hasInkNear(0, -1.2)],
+                hasInkNear(0, -0.75), hasInkNear(0.9, -0.75), ink(column(0), row(-1.30)), hasInkNear(0, -1.2),
+                ink(column(0), row(1.525)), ink(column(0), row(1.625))],
               hits: [pick(0, 0.84), pick(0, 0.5), pick(-1.375, 0.25), pick(-0.9, -0.75),
-                pick(0, -0.75), pick(0.9, -0.75), pick(0, -1.30)]
+                pick(0, -0.75), pick(0.9, -0.75), pick(0, -1.30), pick(0, 1.525), pick(0, 1.625)]
             });
           } finally {
             app.dispose();
@@ -107,9 +113,10 @@ test.describe("rendered stroke picking", () => {
       expect(errors).toEqual([]);
       for (const sample of result) {
         expect(sample.backend).toBe(backend);
-        expect(Math.abs(sample.cssWidth - 8)).toBeLessThanOrEqual(1);
-        expect(sample.pixels).toEqual([true, false, true, false, true, true, false]);
-        expect(sample.hits).toEqual(["route:0", null, "route:1", "disjoint:0", null, "disjoint:1", "wire:0"]);
+        expect(Math.abs(sample.worldStrokeWidth - 8)).toBeLessThanOrEqual(1);
+        expect(Math.abs(sample.cssStrokeWidth - 8)).toBeLessThanOrEqual(1);
+        expect(sample.pixels).toEqual([true, false, true, false, true, true, false, true, false]);
+        expect(sample.hits).toEqual(["route:0", null, "route:1", "disjoint:0", null, "disjoint:1", "wire:0", "css:0", null]);
       }
     });
   }

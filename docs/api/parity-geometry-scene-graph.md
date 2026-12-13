@@ -591,8 +591,9 @@ answers with the picture on the WebGL2 and the WebGPU backend.
 
 ### Lines and points: a threshold
 
-A line or a point has no surface, so a ray hits it when it passes within a distance you choose, in
-world units. Lines and points are only tested when you give that distance.
+A ray can select a line or point within a world-space threshold. Use `lineThreshold` for lines
+and `pointsThreshold` for points. A camera query can also select pixel-width strokes through
+`lineViewport`.
 
 ```ts
 import { lines, points, raycast } from "@aura3d/engine";
@@ -622,21 +623,20 @@ A line or points hit carries:
 
 For `lines.fat` and `lines.segments` with `worldUnits: true`, the hit radius is half the stroke
 width plus `lineThreshold`. Pass `width` to `lines.segments` for a wide stroke on each independent
-pair, including edges from `geometry.wireframe`. Line hits measure distance from the centerline
-and include a rounded tolerance around each segment endpoint. For pixel-width strokes, convert
-pixels to world units at the object's distance. Under a
-perspective camera one pixel at view depth `d` is `2 * d * tan(fov / 2) / viewportHeight` world units:
+pair, including edges from `geometry.wireframe`. World-space tolerance rounds each segment
+endpoint. For pixel-width strokes, pass the
+current viewport size in CSS pixels through `lineViewport` with a camera and NDC. This tests the
+projected stroke width at any depth and device pixel ratio. Dash gaps remain selectable.
 
 ```ts
 import { lines, raycastFirst } from "@aura3d/engine";
 
 const view = { position: [0, 0, 10], target: [0, 0, 0], fov: 50, aspect: 16 / 9 } as const;
-const viewportHeight = 720;
-const pixel = (2 * 10 * Math.tan((view.fov * Math.PI) / 360)) / viewportHeight; // world units per pixel at depth 10
 const route = lines.fat({ name: "route", points: [[-3, 0, 0], [3, 0, 0]], width: 6 }).toJSON();
 
-// A 6 px line: accept a ray within 3 px of its centre, plus 2 px of slack for the pointer.
-const picked = raycastFirst({ camera: view, ndc: [0.1, 0.005] }, { nodes: [route], mode: "mesh", lineThreshold: 5 * pixel });
+const picked = raycastFirst({ camera: view, ndc: [0.1, 0.005] }, {
+  nodes: [route], mode: "mesh", lineViewport: [1280, 720]
+});
 ```
 
 ### Sprites: the camera they face
