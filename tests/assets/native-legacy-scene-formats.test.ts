@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { deflateRawSync, deflateSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
 import { LoadContext } from "../../packages/assets/src/LoadContext";
+import { GLTFLoader } from "../../packages/assets/src/GLTFLoader";
 import { FormatRegistry, createGLTFFormatAdapter } from "../../packages/assets/src/FormatRegistry";
 import { AMFLoader, KMZLoader, LDrawLoader, TDSLoader, VRMLLoader, parse3DS, parseAMF, parseKMZ, parseLDraw, parseVRML } from "../../packages/assets/src/loaders/LegacySceneLoaders";
 import { AMFLoader as PublicAMFLoader, TDSLoader as PublicTDSLoader, VRMLLoader as PublicVRMLLoader, LDrawLoader as PublicLDrawLoader, KMZLoader as PublicKMZLoader, parseAMF as publicParseAMF, parse3DS as publicParse3DS, parseVRML as publicParseVRML, parseLDraw as publicParseLDraw, parseKMZ as publicParseKMZ } from "../../packages/assets/src/importers";
@@ -122,6 +123,32 @@ describe("bounded legacy scene imports",()=>{
   const cycle=`0 FILE a.ldr\n1 16 0 0 0 1 0 0 0 1 0 0 0 1 a.ldr`;
   await expect(parseLDraw(cycle)).rejects.toThrow(/CYCLE/);
   await expect(parseLDraw('1 16 0 0 0 1 0 0 0 1 0 0 0 1 ../secret.dat')).rejects.toThrow(/PATH/);
+ });
+ it("R187-392 merges a rotated LDraw subfile with three triangles and both edge classes", async () => {
+  const source = [
+   "0 FILE main.ldr",
+   "1 4 10 20 30 0 -1 0 1 0 0 0 0 1 child.dat",
+   "0 FILE child.dat",
+   "2 16 0 0 0 1 0 0",
+   "3 16 0 0 0 1 0 0 0 1 0",
+   "4 16 0 0 0 1 0 0 1 1 0 0 1 0",
+   "5 16 0 0 0 1 0 0 0 1 0 0 0 1"
+  ].join("\n");
+  const merged = await PublicLDrawLoader.mergeLDrawObject(source);
+  expect(merged.diagnostics).not.toContain("LDRAW_UNSUPPORTED_LINES");
+  const loader = new GLTFLoader();
+  const asset = await loader.load({ url: `data:model/gltf+json,${encodeURIComponent(JSON.stringify(merged.gltf))}` }, new LoadContext());
+  try {
+   expect(asset.meshes).toHaveLength(1);
+   expect(asset.meshes[0]?.indices).toEqual([0, 1, 2, 3, 4, 5, 3, 5, 6]);
+   expect(asset.meshes[0]?.positions[1]?.[1]).toBeCloseTo(-0.0084, 8);
+  } finally { loader.dispose(asset); }
+  const endpointCoordinates = [0.004, -0.008, -0.012, 0.004, -0.0084, -0.012];
+  expect(merged.lines).toEqual([{ color: "4", positions: endpointCoordinates.map(value => expect.closeTo(value, 8)) }]);
+  expect(merged.conditionalLines).toEqual([{
+   color: "4",
+   positions: [...endpointCoordinates, 0.0036, -0.008, -0.012, 0.004, -0.008, -0.0124].map(value => expect.closeTo(value, 8))
+  }]);
  });
  it("applies root request headers, origin policy and dependency integrity to LDraw parts",async()=>{
   const root="https://example.test/models/main.ldr",partUrl="https://example.test/models/parts/brick.dat";

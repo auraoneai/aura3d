@@ -417,9 +417,38 @@ export interface LDrawImportOptions extends LegacySceneOptions {
    * scoped LoadContext policy and verifies external bytes before decoding. */
   readonly resolveDependency?: (name: string, containingDocument: string | undefined, signal?: AbortSignal) => Promise<{ readonly url: string; readonly text: string }>;
 }
+
+interface LDrawEdgeGroup {
+  readonly color: string;
+  readonly positions: readonly number[];
+}
+
+export interface MergedLDrawObject extends LegacySceneImport {
+  /** Packed pairs of XYZ endpoints, grouped by the resolved LDraw color code. */
+  readonly lines: readonly LDrawEdgeGroup[];
+  /** Packed pairs of XYZ endpoints followed by two XYZ control points. */
+  readonly conditionalLines: readonly LDrawEdgeGroup[];
+}
+
+/** Flatten nested LDraw parts by color, retaining both kinds of edge records. */
+export async function mergeLDrawObject(input: string | ArrayBuffer | Uint8Array, options: LDrawImportOptions = {}): Promise<MergedLDrawObject> {
+  const lines = new Map<string, number[]>(), conditionalLines = new Map<string, number[]>();
+  const parsed = await parseLDrawParts(input, options, { lines, conditionalLines });
+  const groups = (edges: Map<string, number[]>) => Array.from(edges, ([color, positions]) => ({ color, positions }));
+  return { ...parsed, lines: groups(lines), conditionalLines: groups(conditionalLines) };
+}
+
 /** LDraw lines 1, 3 and 4, including MPD embedded files and nested external
  * parts. The remaining line/meta types are reported instead of invented. */
 export async function parseLDraw(input: string | ArrayBuffer | Uint8Array, options: LDrawImportOptions = {}): Promise<LegacySceneImport> {
+  return parseLDrawParts(input, options);
+}
+
+async function parseLDrawParts(
+  input: string | ArrayBuffer | Uint8Array,
+  options: LDrawImportOptions,
+  edges?: { lines: Map<string, number[]>; conditionalLines: Map<string, number[]> }
+): Promise<LegacySceneImport> {
   checkAbort(options.signal); const bound=limits(options), root=utf8(inputBytes(input,bound.maxFileBytes)), scene=new SceneBuilder("ldraw",options);
   scene.diagnostics.add("LDRAW_UNIT_0_4MM_APPROXIMATION");
   scene.diagnostics.add("LDRAW_APPROXIMATE_BUILTIN_PALETTE");
@@ -447,6 +476,15 @@ export async function parseLDraw(input: string | ArrayBuffer | Uint8Array, optio
   const multiply=(a:number[],b:number[])=>Array.from({length:16},(_,i)=>{const row=Math.floor(i/4),col=i%4;return a[row*4]!*b[col]!+a[row*4+1]!*b[4+col]!+a[row*4+2]!*b[8+col]!+a[row*4+3]!*b[12+col]!;});
   const color=(raw:string,current:string)=>raw==="16"?current:raw;
   const group=(key:string)=>{let g=meshByColor.get(key);if(!g){g={positions:[],indices:[]};meshByColor.set(key,g);}return g;};
+  const appendTransformed = (out: number[], numbers: number[], matrix: number[]): void => {
+    for (let j = 0; j < numbers.length; j += 3) {
+      const x=numbers[j]!,y=numbers[j+1]!,z=numbers[j+2]!;
+      const px=matrix[0]!*x+matrix[1]!*y+matrix[2]!*z+matrix[3]!,py=matrix[4]!*x+matrix[5]!*y+matrix[6]!*z+matrix[7]!,pz=matrix[8]!*x+matrix[9]!*y+matrix[10]!*z+matrix[11]!;
+      const point = [px*.0004,-py*.0004,-pz*.0004];
+      if (point.some(value => !Number.isFinite(Math.fround(value)))) throw new RangeError("LDRAW_GEOMETRY: transformed coordinate out of range");
+      out.push(...point);
+    }
+  };
   const process=async(source:string,url:string|undefined,matrix:number[],currentColor:string,stack:Set<string>,depth:number):Promise<void>=>{
     if(depth>bound.maxDepth)throw new RangeError("LDRAW_DEPTH_LIMIT: nested references too deep");
     if(++instances>bound.maxNodes)throw new RangeError("LDRAW_NODE_LIMIT: too many expanded part instances");
@@ -479,12 +517,20 @@ export async function parseLDraw(input: string | ArrayBuffer | Uint8Array, optio
         const numbers=words.slice(2).map((v)=>num(v,"polygon coordinate")), out=group(color(words[1]!,currentColor));
         vertices+=pointCount;faces+=pointCount-2;if(vertices>bound.maxVertices||faces>bound.maxTriangles)throw new RangeError("LDRAW_GEOMETRY_LIMIT: expanded geometry exceeds limit");
         const offset=out.positions.length/3;
-        for(let j=0;j<pointCount;j++) {const x=numbers[j*3]!,y=numbers[j*3+1]!,z=numbers[j*3+2]!;
-          const px=matrix[0]!*x+matrix[1]!*y+matrix[2]!*z+matrix[3]!,py=matrix[4]!*x+matrix[5]!*y+matrix[6]!*z+matrix[7]!,pz=matrix[8]!*x+matrix[9]!*y+matrix[10]!*z+matrix[11]!;
-          out.positions.push(px*.0004,-py*.0004,-pz*.0004);
-        }
+        appendTransformed(out.positions, numbers, matrix);
         out.indices.push(offset,offset+1,offset+2);if(pointCount===4)out.indices.push(offset,offset+2,offset+3);
-      } else if(type==="2"||type==="5")scene.diagnostics.add("LDRAW_UNSUPPORTED_LINES");
+      } else if(type==="2"||type==="5") {
+        if (!edges) { scene.diagnostics.add("LDRAW_UNSUPPORTED_LINES"); continue; }
+        const pointCount = type === "2" ? 2 : 4;
+        if (words.length !== 2 + pointCount * 3) throw new Error("LDRAW_SYNTAX: invalid edge");
+        vertices += pointCount;
+        if (vertices > bound.maxVertices) throw new RangeError("LDRAW_GEOMETRY_LIMIT: expanded geometry exceeds limit");
+        const groups = type === "2" ? edges.lines : edges.conditionalLines;
+        const key = color(words[1]!, currentColor);
+        let positions = groups.get(key);
+        if (!positions) { positions = []; groups.set(key, positions); }
+        appendTransformed(positions, words.slice(2).map(value => num(value, "edge coordinate")), matrix);
+      }
       else scene.diagnostics.add(`LDRAW_UNSUPPORTED_LINE_TYPE_${type}`);
     }
   };
@@ -568,6 +614,7 @@ export class AMFLoader extends LegacyLoader { readonly type="amf";protected read
 export class TDSLoader extends LegacyLoader { readonly type="3ds";protected readonly extensions=["3ds"]; protected async parseBytes(bytes:Uint8Array,options:LegacySceneOptions):Promise<LegacySceneImport>{return parse3DS(bytes,options);} }
 export class VRMLLoader extends LegacyLoader { readonly type="vrml";protected readonly extensions=["wrl","vrml"]; protected async parseBytes(bytes:Uint8Array,options:LegacySceneOptions):Promise<LegacySceneImport>{return parseVRML(bytes,options);} }
 export class LDrawLoader extends LegacyLoader {
+  static readonly mergeLDrawObject = mergeLDrawObject;
   readonly type="ldraw";protected readonly extensions=["ldr","mpd","dat"];
   protected parseBytes(bytes:Uint8Array,options:LegacySceneOptions,request:AssetLoadRequest,context:LoadContext):Promise<LegacySceneImport>{
     const root=request.url;let baseUrl:string;try{baseUrl=new URL(".",root).toString();}catch{baseUrl=root.slice(0,root.lastIndexOf("/")+1);}
