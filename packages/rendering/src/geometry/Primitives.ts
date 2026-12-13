@@ -234,6 +234,19 @@ function cacheTemplate(key: string, template: PrimitiveTemplate): void {
  * resolved by the caller; it drives capsule folding (and is ignored for other
  * primitives, which stay unit-sized and take their shape from the node matrix).
  */
+/**
+ * three's ground plane is `PlaneGeometry` rotated -90 degrees about X: V runs toward -Z, so a texture seen from above
+ * reads unmirrored and the +X tangent's bitangent (normal x tangent = -Z) follows V.
+ */
+function groundPlaneUvs(geometry: Geometry): Geometry {
+  const vertices = geometry.vertexBuffer;
+  for (let index = 0; index < vertices.vertexCount; index += 1) {
+    const [u, v] = vertices.getAttribute(index, "uv");
+    vertices.setAttribute(index, "uv", [u!, 1 - v!]);
+  }
+  return geometry;
+}
+
 export function createPrimitiveGeometry(
   primitive: AuraPrimitiveKind,
   params: AuraParityPrimitiveParams | undefined,
@@ -351,7 +364,7 @@ export function createPrimitiveGeometry(
         throw new RangeError(`createPrimitiveGeometry: plane layout must be "xz" or "xy", got ${String(params.layout)}`);
       }
       key = `plane|${width}|${height}`;
-      build = () => Geometry.litPlane({ widthSegments: width, heightSegments: height, textured: true });
+      build = () => groundPlaneUvs(Geometry.litPlane({ widthSegments: width, heightSegments: height, textured: true }));
       break;
     }
     case "box": {

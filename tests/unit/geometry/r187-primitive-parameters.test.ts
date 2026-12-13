@@ -260,3 +260,17 @@ describe("R187-353 BoxGeometry face slots", () => {
     expect(() => primitives.box({ params: { materialGroups: true } })).not.toThrow();
   });
 });
+
+describe("R187-365 default ground plane matches three's PlaneGeometry.rotateX(-PI/2)", () => {
+  it("runs U toward +X and V toward -Z, so the UV frame is unmirrored seen from above", () => {
+    const vertices = createPrimitiveGeometry("plane", undefined, { primitiveSegments: "full" }).vertexBuffer;
+    for (let index = 0; index < vertices.vertexCount; index += 1) {
+      const [x, , z] = vertices.getAttribute(index, "position");
+      const [u, v] = vertices.getAttribute(index, "uv");
+      expect(u).toBeCloseTo(x! + 0.5, 6);
+      expect(v).toBeCloseTo(0.5 - z!, 6);
+      // Bitangent = normal x tangent * w = (0,1,0) x (1,0,0) = (0,0,-1): V must increase toward -Z.
+      expect(vertices.getAttribute(index, "tangent")).toEqual([1, 0, 0, 1]);
+    }
+  });
+});

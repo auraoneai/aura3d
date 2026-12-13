@@ -104,7 +104,19 @@ const WEBGL_WORLD_NODE_KINDS: ReadonlySet<string> = new Set(["terrain", "water",
  * the diagnostic canvas2d backend, so its terrain never drew (#1175).
  */
 export function declaresWebGLContent(nodes: readonly AuraSceneNode[]): boolean {
-  return nodes.some(isWebGLRenderableNode) || countWorldContentNodes(nodes) > 0;
+  return nodes.some(isWebGLRenderableNode) || countWorldContentNodes(nodes) > 0 || countBackgroundContentNodes(nodes) > 0;
+}
+
+/**
+ * Nodes that draw a visible backdrop on their own: an environment shown as the background, or a sky. A scene of
+ * only these (three's `scene.background = envMap` with nothing else) renders on the production path instead of
+ * the canvas2d diagnostic preview.
+ */
+export function countBackgroundContentNodes(nodes: readonly AuraSceneNode[]): number {
+  return nodes.filter((node) => {
+    const candidate = node as { readonly kind: string; readonly background?: unknown };
+    return (candidate.kind === "environment" && candidate.background === true) || candidate.kind === "sky";
+  }).length;
 }
 
 /** Number of PRD-10 world content nodes (terrain/water/grass) — real renderable content drawn by the prd10 contributor. */
@@ -129,7 +141,7 @@ export function countContributorContentNodes(nodes: readonly AuraSceneNode[]): n
   return nodes.filter((node) => {
     const kind = (node as { readonly kind: string }).kind;
     return WEBGL_WORLD_NODE_KINDS.has(kind) || PARITY_CONTRIBUTOR_KINDS.has(kind);
-  }).length;
+  }).length + countBackgroundContentNodes(nodes);
 }
 
 /**
