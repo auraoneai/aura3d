@@ -167,6 +167,33 @@ describe("scene pivot tracks", () => {
 });
 
 describe("animation object group ownership", () => {
+  test("binds two names and a UUID through a cycle and writes once during self-removal (608)", () => {
+    const left = { name: "left", uuid: "l", amount: 0 };
+    const right = { name: "right", uuid: "r", amount: 0 };
+    const root: { children: unknown[] } = { children: [] };
+    root.children.push(root, left, right);
+    for (const [path, value] of [["left.amount", 1], ["right.amount", 2], ["r.amount", 3]] as const) {
+      const binding = new PropertyBinding(root as ConstructorParameters<typeof PropertyBinding>[0], path);
+      binding.bind();
+      binding.setValue(value);
+      binding.unbind();
+    }
+    expect([left.amount, right.amount]).toEqual([1, 3]);
+
+    const removeSelf = vi.fn((value: number) => { current = value; group.remove(first); });
+    const keep = vi.fn((value: number) => { other = value; });
+    let current = 0, other = 0;
+    const first = { get value() { return current; }, set value(v: number) { removeSelf(v); } };
+    const second = { get value() { return other; }, set value(v: number) { keep(v); } };
+    const group = new AnimationObjectGroup(first, second);
+    const composite = PropertyBinding.create(group, ".value");
+    composite.setValue(4);
+    expect(removeSelf).toHaveBeenCalledExactlyOnceWith(4);
+    expect(keep).toHaveBeenCalledExactlyOnceWith(4);
+    composite.setValue(5);
+    expect([current, other]).toEqual([4, 5]);
+  });
+
   test("remove, middle and final uncache, and re-add preserve exact member bindings", () => {
     const a = { uuid: "a", value: 0 };
     const b = { uuid: "b", value: 0 };

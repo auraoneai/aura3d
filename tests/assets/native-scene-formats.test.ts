@@ -1,8 +1,9 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import { createHash } from "node:crypto";
 import { deflateRawSync, deflateSync } from "node:zlib";
 import { LoadContext } from "../../packages/assets/src/LoadContext";
 import { FormatRegistry, createGLTFFormatAdapter } from "../../packages/assets/src/FormatRegistry";
+import { loadRenderableAsset } from "../../packages/assets/src/loadRenderableAsset";
 import { parseFBX, FBXLoader } from "../../packages/assets/src/loaders/FBXLoader";
 import { USDLoader } from "../../packages/assets/src/loaders/USDLoader";
 import { parseCollada, ColladaLoader } from "../../packages/assets/src/loaders/ColladaLoader";
@@ -339,6 +340,32 @@ Connections: {
     await expect(loader.load({url:`data:application/octet-stream;base64,${corrupt.toString("base64")}`,type:"usdz"},new LoadContext())).rejects.toThrow(/USD_ARCHIVE_CRC/);
     await expect(loader.load({url:`data:application/octet-stream;base64,${bytes.subarray(0,-1).toString("base64")}`,type:"usdz"},new LoadContext())).rejects.toThrow(/USD_ARCHIVE_TRUNCATED/);
   });
+  it("routes a USDZ URL through one USD import and uses its embedded image (584)", async () => {
+    const url = "https://assets.example.test/scene.usdz";
+    const bytes = zip([["model.usda", textBytes(usdTexturedSource)], ["color.png", png]]);
+    const nativeFetch = globalThis.fetch;
+    const fetch = vi.fn((input: RequestInfo | URL, init?: RequestInit) => String(input) === url
+      ? Promise.resolve(new Response(Uint8Array.from(bytes).buffer))
+      : nativeFetch(input, init));
+    vi.stubGlobal("fetch", fetch);
+    const load = vi.spyOn(USDLoader.prototype, "load");
+    try {
+      const model = await loadRenderableAsset(url);
+      try {
+        expect(model.selectedFormat).toBe("usd");
+        expect(load).toHaveBeenCalledOnce();
+        expect(model.format?.asset).toMatchObject({ loaderDiagnostics: { features: expect.arrayContaining(["usdz-stored"]) } });
+        expect(fetch.mock.calls.filter(([input]) => !String(input).startsWith("data:"))).toEqual([[url, expect.anything()]]);
+      } finally {
+        await model.dispose?.();
+      }
+      expect(model.format?.disposed).toBe(true);
+    } finally {
+      load.mockRestore();
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("enforces USD parent-relative texture origin, headers and dependency hashes", async () => {
     const root = "https://example.test/models/scene.usda", texture = "https://example.test/models/color.png";
     const options = {headers:{"x-api":"example"}, allowedOrigins:["https://example.test"], integrity:{version:1 as const,digest:sha(usdTexturedSource), dependencies:{"color.png":sha(png)}, requireDependencies:true}};

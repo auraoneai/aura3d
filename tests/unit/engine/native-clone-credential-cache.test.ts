@@ -20,7 +20,7 @@ function gltf(): string {
     images: [{ uri: "data:image/png;base64,AA==" }], textures: [{ source: 0 }],
     materials: [{ pbrMetallicRoughness: { baseColorTexture: { index: 0 } } }],
     meshes: [{ primitives: [{ attributes: { POSITION: 0 }, material: 0 }] }],
-    nodes: [{ mesh: 0 }], scenes: [{ nodes: [0] }], scene: 0
+    nodes: [{ name: "mesh", mesh: 0 }], scenes: [{ nodes: [0] }], scene: 0
   });
 }
 
@@ -57,6 +57,37 @@ afterEach(() => {
 });
 
 describe("cloneSkinned credential-aware texture ownership", () => {
+  it("isolates clone edits and keeps shared textures alive until last release (556)", async () => {
+    const asset = { url, format: "gltf" } as const;
+    const batch = remember(await cloneSkinned(asset, 2, {
+      request: { credentials: "include", securityContext: "generation-a" }, imageDecoder: decode
+    }));
+    const [first, second] = batch.actors;
+    expect(fetchModel).toHaveBeenCalledOnce();
+    expect(decode).toHaveBeenCalledOnce();
+    expect(first.pipeline.asset).toBe(second.pipeline.asset);
+    const shared = texture(first);
+    expect(texture(second)).toBe(shared);
+    first.part("mesh")!.setPosition(3, 4, 5);
+    expect(first.part("mesh")!.getWorldPosition()).toEqual([3, 4, 5]);
+    expect(second.part("mesh")!.getWorldPosition()).toEqual([0, 0, 0]);
+    first.dispose();
+    expect(batch.sharedTextures.refCount).toBe(1);
+    expect(texture(second)).toBe(shared);
+    expect(shared.data?.[0]).toBe(17);
+    second.dispose();
+    expect(batch.sharedTextures.refCount).toBe(0);
+    expect(batch.sharedTextures.size).toBe(0);
+
+    principal = "b";
+    const rotated = remember(await cloneSkinned(asset, 1, {
+      request: { credentials: "include", securityContext: "generation-b" }, imageDecoder: decode
+    }));
+    expect(fetchModel).toHaveBeenCalledTimes(2);
+    expect(rotated.actors[0].pipeline.asset).not.toBe(first.pipeline.asset);
+    expect(texture(rotated.actors[0]).data?.[0]).toBe(83);
+  });
+
   it.each([undefined, "same-origin", "include"] as const)("loads unscoped %s credentials privately", async (credentials) => {
     let calls = 0;
     fetchModel.mockImplementation(async () => {
