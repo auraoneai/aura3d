@@ -4,6 +4,58 @@ import type { KTX2BasisTranscodedTexture, KTX2BasisTextureTranscoderOptions } fr
 const HEADER_BYTES = 80;
 const LEVEL_INDEX_BYTES = 24;
 const MAX_OUTPUT_BYTES = 256 * 1024 * 1024;
+const ORIENTATION_KEY = new TextEncoder().encode("KTXorientation\0");
+
+function readOrientation(
+  bytes: Uint8Array, view: DataView, indexEnd: number, firstMipOffset: number
+): { flipX: boolean; flipY: boolean } {
+  const offset = view.getUint32(56, true);
+  const length = view.getUint32(60, true);
+  const end = offset + length;
+  if (length > 0 && (offset < indexEnd || offset % 4 !== 0 || end > firstMipOffset)) {
+    throw new Error("Invalid raw KTX2 key/value range");
+  }
+  for (let entry = offset; entry < end;) {
+    if (end - entry < 4) throw new Error("Truncated raw KTX2 key/value entry");
+    const size = view.getUint32(entry, true);
+    const start = entry + 4;
+    entry = start + Math.ceil(size / 4) * 4;
+    if (size === 0 || entry > end) throw new Error("Invalid raw KTX2 key/value entry");
+    if (size < ORIENTATION_KEY.length || !ORIENTATION_KEY.every((byte, index) => bytes[start + index] === byte)) continue;
+    const valueOffset = start + ORIENTATION_KEY.length;
+    const orientation = String.fromCharCode(bytes[valueOffset]!, bytes[valueOffset + 1]!);
+    if (size !== ORIENTATION_KEY.length + 3 || bytes[valueOffset + 2] !== 0 || !/^[rl][du]$/.test(orientation)) {
+      throw new Error("Invalid raw KTX2 orientation");
+    }
+    return { flipX: orientation[0] === "l", flipY: orientation[1] === "u" };
+  }
+  return { flipX: false, flipY: false };
+}
+
+function orientMip(data: Uint8Array, width: number, height: number, flipX: boolean, flipY: boolean): void {
+  const rowBytes = width * 4;
+  if (flipY && height > 1) {
+    const row = new Uint8Array(rowBytes);
+    for (let top = 0, bottom = height - 1; top < bottom; top += 1, bottom -= 1) {
+      const topOffset = top * rowBytes;
+      const bottomOffset = bottom * rowBytes;
+      row.set(data.subarray(topOffset, topOffset + rowBytes));
+      data.copyWithin(topOffset, bottomOffset, bottomOffset + rowBytes);
+      data.set(row, bottomOffset);
+    }
+  }
+  if (flipX && width > 1) {
+    // Four-byte moves keep each pixel's RGBA channels together.
+    const pixels = new Uint32Array(data.buffer, data.byteOffset, width * height);
+    for (let row = 0; row < height; row += 1) {
+      for (let left = row * width, right = left + width - 1; left < right; left += 1, right -= 1) {
+        const pixel = pixels[left]!;
+        pixels[left] = pixels[right]!;
+        pixels[right] = pixel;
+      }
+    }
+  }
+}
 
 export function ktx2VkFormat(bytes: Uint8Array): number {
   return bytes.byteLength >= 16 ? new DataView(bytes.buffer, bytes.byteOffset, 16).getUint32(12, true) : 0;
@@ -66,6 +118,7 @@ export async function decodeRawKTX2(
     levels.push({ offset, length, expectedBytes, width: mipWidth, height: mipHeight });
   }
   if (!levels.length) throw new Error(`maxDimension ${maxDimension} skipped every mip level`);
+  const { flipX, flipY } = readOrientation(bytes, view, indexEnd, previousOffset);
 
   const mipLevels = [];
   for (const level of levels) {
@@ -81,6 +134,7 @@ export async function decodeRawKTX2(
       const { decodeZstdReference } = await import("./workers/zstd.worker.js");
       data = await decodeZstdReference(input, level.expectedBytes);
     }
+    if (flipX || flipY) orientMip(data, level.width, level.height, flipX, flipY);
     mipLevels.push({ width: level.width, height: level.height, data });
   }
   signal?.throwIfAborted();

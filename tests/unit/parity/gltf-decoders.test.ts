@@ -558,7 +558,7 @@ describe("independent real compressed glTF fixtures", () => {
 });
 
 describe("raw KTX2 mipmaps", () => {
-  function rawChain(zstd: boolean) {
+  function rawChain(zstd: boolean, orientation?: string) {
     const original = [4, 2, 1].map((width, index) => ({
       width,
       height: width,
@@ -569,6 +569,7 @@ describe("raw KTX2 mipmaps", () => {
     container.pixelWidth = 4;
     container.pixelHeight = 4;
     container.dataFormatDescriptor[0]!.transferFunction = KHR_DF_TRANSFER_LINEAR;
+    if (orientation !== undefined) container.keyValue.KTXorientation = orientation;
     if (zstd) container.supercompressionScheme = KHR_SUPERCOMPRESSION_ZSTD;
     container.levels = original.map(({ data }) => ({
       levelData: zstd ? zstdCompressSync(data) : data,
@@ -586,6 +587,31 @@ describe("raw KTX2 mipmaps", () => {
     const promoted = await transcodeKTX2BasisTexture(bytes, { ...options, maxDimension: 2 });
     expect(promoted).toMatchObject({ width: 2, height: 2, data: original[1]!.data });
     expect(promoted.mipLevels).toEqual(original.slice(1));
+  });
+
+  test.each([false, true])("orients every decoded RGBA8 mip (zstd=%s)", async (zstd) => {
+    for (const orientation of ["ru", "lu"]) {
+      const { bytes, original } = rawChain(zstd, orientation);
+      const decoded = await transcodeKTX2BasisTexture(bytes);
+      expect(decoded.mipLevels).toEqual(original.map(({ width, height, data }) => {
+        const oriented = new Uint8Array(data.length);
+        for (let y = 0; y < height; y += 1) {
+          for (let x = 0; x < width; x += 1) {
+            const sourceX = orientation === "lu" ? width - x - 1 : x;
+            const source = ((height - y - 1) * width + sourceX) * 4;
+            oriented.set(data.subarray(source, source + 4), (y * width + x) * 4);
+          }
+        }
+        return { width, height, data: oriented };
+      }));
+    }
+  });
+
+  test("rejects invalid orientation metadata and overlapping key/value ranges", async () => {
+    const { bytes } = rawChain(false, "up");
+    await expect(transcodeKTX2BasisTexture(bytes)).rejects.toThrow(/invalid raw KTX2 orientation/i);
+    new DataView(bytes.buffer, bytes.byteOffset).setUint32(60, bytes.length, true);
+    await expect(transcodeKTX2BasisTexture(bytes)).rejects.toThrow(/invalid raw KTX2 key\/value range/i);
   });
 
   test.each([false, true])("validates skipped levels and the input view bounds (zstd=%s)", async (zstd) => {
