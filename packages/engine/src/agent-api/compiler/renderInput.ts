@@ -78,9 +78,11 @@ export function inheritBuiltinGlyphFrame(source: object, copy: object): void {
   if (frame) builtinGlyphFrames.set(copy, frame);
 }
 
+const NOOP_GLYPH_RELEASE = (): void => {};
+
 export function retainBuiltinGlyphFrame(source: object): () => void {
   const frame = builtinGlyphFrames.get(source);
-  if (!frame || frame.refs === 0) return () => {};
+  if (!frame || frame.refs === 0) return NOOP_GLYPH_RELEASE;
   frame.refs += 1;
   let released = false;
   return () => { if (!released) { released = true; releaseBuiltinGlyphFrameRef(frame); } };

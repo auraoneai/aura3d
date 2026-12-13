@@ -550,7 +550,8 @@ function topAllocations(head: HeapNode, limit = 30): { total: number; top: { fn:
 
 const ALLOCATION_FRAMES = Number(process.env.FRAME_COST_ALLOCATION_FRAMES ?? 1500);
 
-test.describe("frame cost: allocation per steady frame (sampling heap profile)", () => {
+test.describe("frame cost: allocation per steady frame (sampling heap profile) @allocation", () => {
+  test.skip(process.env.FRAME_COST_SKIP_ALLOCATION === "1", "skipped via FRAME_COST_SKIP_ALLOCATION=1");
   test.setTimeout(20 * 60_000);
   let server: ExampleDevServer;
   test.beforeAll(async () => { server = await startExampleDevServer(); });

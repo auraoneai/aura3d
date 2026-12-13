@@ -2344,36 +2344,65 @@ export class Renderer {
     if (this.renderingAuthoredPass) throw new RenderDeviceError("Renderer is already rendering a frame", "TEMPORAL_FRAME_BUSY");
     this.renderingAuthoredPass = true;
     let completedFrame: PendingAuthoredFrame | undefined;
-    return withRendererFrameCleanup(() => {
+    let outerFailure: { readonly error: unknown } | undefined;
+    try {
+      let diagnostics: RenderDeviceDiagnostics | undefined;
+      const { operation, owned } = takePrd07RendererOperation(this);
+      const restoreFlags = this.bindPrd07OperationFlags(operation, owned);
+      let flagsFailure: { readonly error: unknown } | undefined;
       try {
-        let diagnostics: RenderDeviceDiagnostics | undefined;
-        const { operation, owned } = takePrd07RendererOperation(this);
-        const restoreFlags = this.bindPrd07OperationFlags(operation, owned);
-        withRendererFrameCleanup(() => {
-          this.activePrd07Operation = operation;
-          withRendererFrameCleanup(() => {
-            const trace = this.beginFrameInspection();
-            withRendererFrameCleanup(() => {
-              diagnostics = this.renderWithInspection(sourceOrInput, camera);
-              completedFrame = this.pendingAuthoredFrame;
-            }, () => this.finishFrameInspection(trace, diagnostics));
-          }, () => {
+        this.activePrd07Operation = operation;
+        let opFailure: { readonly error: unknown } | undefined;
+        try {
+          const trace = this.beginFrameInspection();
+          let inspectFailure: { readonly error: unknown } | undefined;
+          try {
+            diagnostics = this.renderWithInspection(sourceOrInput, camera);
+            completedFrame = this.pendingAuthoredFrame;
+          } catch (error) {
+            inspectFailure = { error };
+            throw error;
+          } finally {
+            try { this.finishFrameInspection(trace, diagnostics); }
+            catch (error) { throwRendererFrameCleanupFailures(inspectFailure, [error]); }
+          }
+        } catch (error) {
+          opFailure = { error };
+          throw error;
+        } finally {
+          try {
             this.activePrd07Operation = undefined;
             if (owned) endPrd07RendererOperation(operation);
-          });
-          // Restore the other renderer's flags only after the sealed proof is consumed.
-          this.assertAuthoredFrameCurrent(completedFrame);
-          this.completeAuthoredPass(completedFrame);
-        }, restoreFlags);
-        return withPendingProgramDraws(diagnostics!, completedFrame);
+          } catch (error) {
+            throwRendererFrameCleanupFailures(opFailure, [error]);
+          }
+        }
+        // Restore the other renderer's flags only after the sealed proof is consumed.
+        this.assertAuthoredFrameCurrent(completedFrame);
+        this.completeAuthoredPass(completedFrame);
       } catch (error) {
-        const cleanupErrors: unknown[] = [];
-        try { if (completedFrame) this.abortAuthoredFrame(completedFrame); } catch (cleanup) { cleanupErrors.push(cleanup); }
-        try { this.failTransmissionDiagnostics(); } catch (cleanup) { cleanupErrors.push(cleanup); }
+        flagsFailure = { error };
+        throw error;
+      } finally {
+        try { restoreFlags(); }
+        catch (error) { throwRendererFrameCleanupFailures(flagsFailure, [error]); }
+      }
+      return withPendingProgramDraws(diagnostics!, completedFrame);
+    } catch (error) {
+      const cleanupErrors: unknown[] = [];
+      try { if (completedFrame) this.abortAuthoredFrame(completedFrame); } catch (cleanup) { cleanupErrors.push(cleanup); }
+      try { this.failTransmissionDiagnostics(); } catch (cleanup) { cleanupErrors.push(cleanup); }
+      try {
         throwRendererFrameCleanupFailures({ error }, cleanupErrors);
         throw error;
+      } catch (finalError) {
+        outerFailure = { error: finalError };
+        throw finalError;
       }
-    }, () => this.finishTemporalPassCleanup());
+    } finally {
+      try { this.finishTemporalPassCleanup(); }
+      catch (error) { throwRendererFrameCleanupFailures(outerFailure, [error]); }
+    }
   }
 
   private renderWithInspection(sourceOrInput: RendererInput | RenderSource | Iterable<RenderItem> | Scene, camera?: CameraLike): RenderDeviceDiagnostics {
@@ -4244,8 +4273,8 @@ export class Renderer {
       ...(route.legacyGraph ? { flags: withCoreOutputOff(rendererQrFlags(this.device)) } : {})
     });
     const prd07WarmupContext = prd07View ? frameHooks.frameContext(items) : undefined;
-    if (prd07WarmupContext) producePrd07RendererContext(prd07View, prd07WarmupContext);
-    const cleanupFrameContext = frameHooks.frameContext(items);
+    if (prd07WarmupContext) producePrd07RendererContext(prd07View!, prd07WarmupContext);
+    const cleanupFrameContext = prd07WarmupContext ?? frameHooks.frameContext(items);
     const inspectionTiming = this.activeFrameTrace && this.inspectionTimingByTrace.get(this.activeFrameTrace);
     if (inspectionTiming) bindFrameInspectionView(cleanupFrameContext.blackboard, this.inspectionTiming, inspectionTiming, this.activeTemporalReportId);
     let postprocess = collectPostprocess(source);
@@ -5208,8 +5237,8 @@ export class Renderer {
       ...(route.legacyGraph ? { flags: withCoreOutputOff(rendererQrFlags(this.device)) } : {})
     });
     const prd07WarmupContext = prd07View ? frameHooks.frameContext(items) : undefined;
-    if (prd07WarmupContext) producePrd07RendererContext(prd07View, prd07WarmupContext);
-    const cleanupFrameContext = frameHooks.frameContext(items);
+    if (prd07WarmupContext) producePrd07RendererContext(prd07View!, prd07WarmupContext);
+    const cleanupFrameContext = prd07WarmupContext ?? frameHooks.frameContext(items);
     const inspectionTiming = this.activeFrameTrace && this.inspectionTimingByTrace.get(this.activeFrameTrace);
     if (inspectionTiming) bindFrameInspectionView(cleanupFrameContext.blackboard, this.inspectionTiming, inspectionTiming, this.activeTemporalReportId);
     const bootUnculledAsync = this.takeBootUnculledItems(source, resolvedCamera?.layerMask, collectionDiagnostics.culledObjects, logicalItems);

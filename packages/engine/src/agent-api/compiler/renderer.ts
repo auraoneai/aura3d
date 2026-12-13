@@ -131,20 +131,25 @@ function withSyncProductionFrame<T>(renderer: Renderer, action: () => T): T {
 
 function renderProductionSourceWithProbesInFrame(renderer: Renderer, source: ProductionRendererInput["source"], camera: ProductionRendererInput["camera"], flags: QrFlags, owner: object): RenderDeviceDiagnostics {
   const previous = rendererQrFlags(renderer.device);
-  setRendererQrFlags(flags, renderer.device);
+  const flagsChanged = previous !== flags;
+  if (flagsChanged) setRendererQrFlags(flags, renderer.device);
   let operation: Prd07RendererOperation | undefined;
   try {
     operation = beginPrd07RendererOperation(renderer);
+    if (!operation) {
+      prd02BeforeFrame(renderer, source, flags, owner);
+      return renderer.render(source, camera);
+    }
     alignPrd07ProbeSnapshot(renderer, owner, operation);
     prd02BeforeFrame(probeCaptureRenderer(renderer, operation), source, flags, owner);
-    if (operation) assertPrd07RendererOperation(operation);
+    assertPrd07RendererOperation(operation);
     return withBorrowedPrd07RendererOperation(renderer, operation, () => renderer.render(source, camera));
   } catch (error) {
     if (operation) { try { resetPrd07ProbeSnapshot(renderer, owner); } catch { /* Preserve the frame failure. */ } }
     throw error;
   } finally {
-    endPrd07RendererOperation(operation);
-    setRendererQrFlags(previous, renderer.device);
+    if (operation) endPrd07RendererOperation(operation);
+    if (flagsChanged) setRendererQrFlags(previous, renderer.device);
   }
 }
 
@@ -1356,28 +1361,34 @@ export async function createProductionRuntimeSceneRenderer(
     };
 
     let preparedFrame: { readonly time: number; readonly input: ProductionRendererInput; readonly release: () => void } | undefined;
+    const wrapWithBackgroundImage = (input: ProductionRendererInput, time: number): ProductionRendererInput => {
+      const camPos = input.source.cameraPosition;
+      if (camPos) {
+        if (camPos[0] !== latestCameraEye[0] || camPos[1] !== latestCameraEye[1] || camPos[2] !== latestCameraEye[2]) {
+          latestCameraEye = [camPos[0], camPos[1], camPos[2]];
+        }
+      } else {
+        latestCameraEye = resolveCameraFrame(snapshot, snapshot.camera, time, runtimeNodes).eye;
+      }
+      const background = backgroundImage?.current();
+      // A resolved authored image background replaces the compiled/legacy
+      // source's environmentBackground; unset → the frame flows unchanged.
+      if (!background) return input;
+      const source = { ...input.source, environmentBackground: background, environmentProbeBackground: false };
+      inheritCompiledBatchFrame(input.source, source);
+      inheritBuiltinGlyphFrame(input.source, source);
+      return { ...input, source };
+    };
     const buildFrame = (time: number): ProductionRendererInput => {
-      const wrapWithBackgroundImage = (input: ProductionRendererInput): ProductionRendererInput => {
-        const camPos = input.source.cameraPosition;
-        latestCameraEye = camPos
-          ? [camPos[0], camPos[1], camPos[2]]
-          : resolveCameraFrame(snapshot, snapshot.camera, time, runtimeNodes).eye;
-        const background = backgroundImage?.current();
-        // A resolved authored image background replaces the compiled/legacy
-        // source's environmentBackground; unset → the frame flows unchanged.
-        if (!background) return input;
-        const source = { ...input.source, environmentBackground: background, environmentProbeBackground: false };
-        inheritCompiledBatchFrame(input.source, source);
-        inheritBuiltinGlyphFrame(input.source, source);
-        return { ...input, source };
-      };
       if (compiled) {
         // C-36 real path: per-frame update on the mounted compiled scene.
         updateCompiledScene(compiledScene, snapshot, runtimeNodes as AuraRuntimeNodeRegistry, time, flags);
-        return wrapWithBackgroundImage(compiled.lastInput! as ProductionRendererInput);
+        return wrapWithBackgroundImage(compiled.lastInput! as ProductionRendererInput, time);
       }
       runtimeWarnings.clear();
-      updateRuntimePhotometricLights(profileLightNodes, runtimeNodes, productionRuntimeLights, time / 1000);
+      if (profileLightNodes.length > 0) {
+        updateRuntimePhotometricLights(profileLightNodes, runtimeNodes, productionRuntimeLights, time / 1000);
+      }
       const input = createProductionRuntimeRendererInput(
         snapshot,
         canvas,
@@ -1393,7 +1404,7 @@ export async function createProductionRuntimeSceneRenderer(
         undefined,
         runtimeOwner
       );
-      try { return wrapWithBackgroundImage(input); }
+      try { return wrapWithBackgroundImage(input, time); }
       catch (error) {
         try { releaseBuiltinGlyphFrameOwner(input.source); }
         catch (cleanupError) { throw new AggregateError([error, cleanupError], "Frame wrapping and built-in glyph cleanup failed"); }
@@ -1429,10 +1440,10 @@ export async function createProductionRuntimeSceneRenderer(
       return () => {
         if (released) return;
         released = true;
-        const failures: unknown[] = [];
-        try { releaseBatch(); } catch (error) { failures.push(error); }
-        try { releaseGlyphs(); } catch (error) { failures.push(error); }
-        if (failures.length) throw new AggregateError(failures, "Frame cleanup failed");
+        let failures: unknown[] | undefined;
+        try { releaseBatch(); } catch (error) { (failures ??= []).push(error); }
+        try { releaseGlyphs(); } catch (error) { (failures ??= []).push(error); }
+        if (failures?.length) throw new AggregateError(failures, "Frame cleanup failed");
       };
     };
   const takePreparedFrame = (time: number): { readonly input: ProductionRendererInput; readonly release: () => void } => {
@@ -1553,35 +1564,40 @@ export async function createProductionRuntimeSceneRenderer(
         const endOperation = beginOperation();
         benchmarkBusy += 1;
         try {
-          return withSyncProductionFrame(productionRenderer, () => {
-            let frame: ReturnType<typeof takePreparedFrame> | undefined;
-            try {
-              invalidateBenchmarkFrame();
-              const benchmarkVersion = benchmarkInvalidation;
-              frame = takePreparedFrame(time);
-              assertRendererOpen();
-              const input = frame.input;
-              validateFrameInput(input);
-              // threejs-parity SC-04: while an XR eye is installed on this canvas, render with its matrices and eye position.
-              const xrFrame = applyXRViewOverride(canvas, input);
-              const baseSource = prepareLensFlares(paritySurfaces.prepare(
-                xrFrame.source, snapshot, runtimeNodes, time, canvas.width / Math.max(1, canvas.height), canvas
-              ), time);
-              const source = advancedLightingBridge?.wrapSource(baseSource) ?? baseSource;
-              assertRendererOpen();
-              latestDeviceDiagnostics = renderProductionSourceWithProbesInFrame(productionRenderer, source, xrFrame.camera as typeof input.camera, flags, runtimeNodes ?? productionRenderer.device);
-              const frameBridge = rootRenderSourceForFrame(input);
-              if (htmlCanvas && frameBridge && getRootRenderSource(htmlCanvas, runtimeOwner) === frameBridge) {
-                frameBridge.onFrame?.(latestDeviceDiagnostics, [...(input.source.collectRenderItems?.() ?? [])]);
-              }
-              latestFeatureInput = input; latestFeatures = undefined;
-              benchmarkWidth = canvas.width;
-              benchmarkHeight = canvas.height;
-              benchmarkFrameReady = !disposed && !latestDeviceDiagnostics.pendingProgramDraws &&
-                benchmarkBusy === 1 && benchmarkVersion === benchmarkInvalidation;
-              return latestDeviceDiagnostics.drawCalls;
-            } finally { frame?.release(); }
-          });
+          assertPrd07RendererLeaseAvailable(productionRenderer);
+          if (syncProductionFrames.has(productionRenderer.device)) throw new Error("PRODUCTION_FRAME_IN_PROGRESS");
+          syncProductionFrames.add(productionRenderer.device);
+          let frame: ReturnType<typeof takePreparedFrame> | undefined;
+          try {
+            prd02BeforeFrame(productionRenderer, emptyProbeLockSource, probeLockCheckFlags);
+            invalidateBenchmarkFrame();
+            const benchmarkVersion = benchmarkInvalidation;
+            frame = takePreparedFrame(time);
+            assertRendererOpen();
+            const input = frame.input;
+            validateFrameInput(input);
+            // threejs-parity SC-04: while an XR eye is installed on this canvas, render with its matrices and eye position.
+            const xrFrame = applyXRViewOverride(canvas, input);
+            const baseSource = prepareLensFlares(paritySurfaces.prepare(
+              xrFrame.source, snapshot, runtimeNodes, time, canvas.width / Math.max(1, canvas.height), canvas
+            ), time);
+            const source = advancedLightingBridge?.wrapSource(baseSource) ?? baseSource;
+            assertRendererOpen();
+            latestDeviceDiagnostics = renderProductionSourceWithProbesInFrame(productionRenderer, source, xrFrame.camera as typeof input.camera, flags, runtimeNodes ?? productionRenderer.device);
+            const frameBridge = rootRenderSourceForFrame(input);
+            if (htmlCanvas && frameBridge && getRootRenderSource(htmlCanvas, runtimeOwner) === frameBridge) {
+              frameBridge.onFrame?.(latestDeviceDiagnostics, [...(input.source.collectRenderItems?.() ?? [])]);
+            }
+            latestFeatureInput = input; latestFeatures = undefined;
+            benchmarkWidth = canvas.width;
+            benchmarkHeight = canvas.height;
+            benchmarkFrameReady = !disposed && !latestDeviceDiagnostics.pendingProgramDraws &&
+              benchmarkBusy === 1 && benchmarkVersion === benchmarkInvalidation;
+            return latestDeviceDiagnostics.drawCalls;
+          } finally {
+            try { frame?.release(); }
+            finally { syncProductionFrames.delete(productionRenderer.device); }
+          }
         } finally { benchmarkBusy -= 1; endOperation(); }
       },
       async renderAsync(time) {
