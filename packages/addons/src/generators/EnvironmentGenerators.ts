@@ -26,6 +26,8 @@ export interface GeneratedPlacement {
   readonly yaw: number;
   readonly scale: number;
   readonly kind: string;
+  /** Stable identity for generators that address individual objects, such as `street-3-left`. */
+  readonly id?: string;
 }
 
 export interface GeneratedEnvironment {
@@ -89,7 +91,13 @@ export interface CityGeneratorOptions {
   readonly budget?: GeneratorBudget;
 }
 
-export type StreetAssetKind = "lamp" | "bench" | "bollard" | "planter";
+/**
+ * Street furniture kinds (three's `examples/jsm/misc/city` bench, streetlight, trash can, hydrant, sidewalk,
+ * tree and traffic signal). Every kind stands on its placement origin, faces along the path, and shares
+ * material slots by surface (`metal`, `wood`, `concrete`, `foliage`, ...).
+ */
+export type StreetAssetKind = "lamp" | "bench" | "bollard" | "planter" | "trashBin" | "hydrant" | "sidewalk" | "streetTree" | "trafficSignal";
+const STREET_ASSET_KINDS: readonly StreetAssetKind[] = ["lamp", "bench", "bollard", "planter", "trashBin", "hydrant", "sidewalk", "streetTree", "trafficSignal"];
 export interface StreetAssetGeneratorOptions {
   readonly seed?: number;
   readonly path: readonly GeneratorVec3[];
@@ -464,7 +472,7 @@ export function generateCity(options: CityGeneratorOptions = {}): GeneratedEnvir
   return writer.result();
 }
 
-function emitStreetAsset(writer: EnvironmentWriter, kind: StreetAssetKind, transform: Transform): void {
+function emitStreetAsset(writer: EnvironmentWriter, kind: StreetAssetKind, transform: Transform, spacing: number): void {
   const metal = writer.part("metal");
   switch (kind) {
     case "lamp":
@@ -485,6 +493,28 @@ function emitStreetAsset(writer: EnvironmentWriter, kind: StreetAssetKind, trans
       box(writer.part("planter"), [0, 0.30, 0], [0.75, 0.6, 0.75], transform);
       foliage(writer.part("foliage"), [0, 0.78, 0], [0.42, 0.46, 0.42], transform);
       break;
+    case "trashBin":
+      branch(writer.part("bin"), [0, 0, 0], [0, 0.82, 0], 0.26, 0.29, 12, transform);
+      box(metal, [0, 0.86, 0], [0.62, 0.08, 0.62], transform);
+      break;
+    case "hydrant":
+      branch(writer.part("hydrant"), [0, 0, 0], [0, 0.62, 0], 0.15, 0.13, 10, transform);
+      branch(writer.part("hydrant"), [0, 0.62, 0], [0, 0.78, 0], 0.15, 0.06, 10, transform);
+      branch(metal, [-0.24, 0.42, 0], [0.24, 0.42, 0], 0.05, 0.05, 8, transform);
+      break;
+    case "sidewalk":
+      // One slab per spacing interval along the path so consecutive slabs tile without gaps.
+      box(writer.part("concrete"), [0, 0.075, 0], [1.8, 0.15, spacing], transform);
+      break;
+    case "streetTree":
+      branch(writer.part("bark"), [0, 0, 0], [0, 2.3, 0], 0.13, 0.08, 8, transform);
+      foliage(writer.part("foliage"), [0, 3.0, 0], [1.0, 0.9, 1.0], transform);
+      break;
+    case "trafficSignal":
+      branch(metal, [0, 0, 0], [0, 3.6, 0], 0.09, 0.07, 8, transform);
+      branch(metal, [0, 3.5, 0], [1.6, 3.5, 0], 0.06, 0.05, 8, transform);
+      box(writer.part("signal"), [1.45, 3.05, 0], [0.32, 0.9, 0.3], transform);
+      break;
   }
 }
 
@@ -492,6 +522,14 @@ function emitStreetAsset(writer: EnvironmentWriter, kind: StreetAssetKind, trans
  * Generate seeded street furniture on one or both sides of a world-space
  * polyline. Spacing is measured along the polyline; zero-horizontal-length
  * segments are rejected because their left/right direction is undefined.
+ * Each placement carries a stable `id` (`street-<row>-<left|right>`) that is
+ * identical for the same seed, path and spacing.
+ *
+ * @example
+ * const street = generateStreetAssets({
+ *   seed: 4, path: [[0, 0, 0], [0, 0, 40], [20, 0, 60]], spacing: 8,
+ *   kinds: ["lamp", "bench", "trashBin", "hydrant", "streetTree", "trafficSignal", "sidewalk"]
+ * });
  */
 export function generateStreetAssets(options: StreetAssetGeneratorOptions): GeneratedEnvironment {
   if (!options || !Array.isArray(options.path) || options.path.length < 2 || options.path.length > LIMIT_INSTANCES + 1) {
@@ -502,7 +540,7 @@ export function generateStreetAssets(options: StreetAssetGeneratorOptions): Gene
   const sides = options.sides ?? "both";
   if (sides !== "left" && sides !== "right" && sides !== "both") throw new RangeError("sides must be left, right or both.");
   const kinds = options.kinds ?? ["lamp", "bench", "bollard", "planter"];
-  if (!Array.isArray(kinds) || kinds.length < 1 || kinds.length > 128 || kinds.some((kind) => kind !== "lamp" && kind !== "bench" && kind !== "bollard" && kind !== "planter")) {
+  if (!Array.isArray(kinds) || kinds.length < 1 || kinds.length > 128 || kinds.some((kind) => !STREET_ASSET_KINDS.includes(kind))) {
     throw new RangeError("kinds must contain one or more supported street asset kinds.");
   }
   const path = options.path.map((point, i) => point3(point, `path[${i}]`));
@@ -528,8 +566,8 @@ export function generateStreetAssets(options: StreetAssetGeneratorOptions): Gene
       const position: GeneratorVec3 = [a[0] + (b[0] - a[0]) * t + sign * dz / horizontal * offset, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t - sign * dx / horizontal * offset];
       const kind = kinds[Math.floor(random() * kinds.length)]!;
       const transform = { position, yaw: yaw + (sign < 0 ? Math.PI : 0), scale: 1 };
-      emitStreetAsset(writer, kind, transform);
-      writer.placements.push({ ...transform, kind });
+      emitStreetAsset(writer, kind, transform, spacing);
+      writer.placements.push({ ...transform, kind, id: `street-${row}-${sign < 0 ? "left" : "right"}` });
     }
   }
   return writer.result();

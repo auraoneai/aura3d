@@ -6,6 +6,14 @@ import { ShapePath } from "../../../packages/math/src/curves/ShapePath";
 import type { Shape } from "../../../packages/math/src/curves/Shape";
 import type { Vector2 } from "../../../packages/math/src/Vector2";
 import { SelectionBox } from "../../../packages/controls/src/SelectionBox";
+import { Octree } from "../../../packages/math/src/Octree";
+import { Matrix4 } from "../../../packages/math/src/Matrix4";
+import { Quaternion } from "../../../packages/math/src/Quaternion";
+import { Vector3 } from "../../../packages/math/src/Vector3";
+import { Ray } from "../../../packages/math/src/Ray";
+import { Capsule } from "../../../packages/math/src/Capsule";
+import { Triangle } from "../../../packages/math/src/Triangle";
+import { generateStreetAssets } from "../../../packages/addons/src/generators/EnvironmentGenerators";
 
 // R187-170-373 acceptance probes for Timer (R187-328), NURBSUtils (R187-271), SelectionHelper (R187-286)
 // and ShapePath fill rules (R187-350).
@@ -222,5 +230,139 @@ describe("R187-350 ShapePath fill rules", () => {
     square(island, 3, 3, 2, true);
     expect(island.toShapes({ fillRule: "evenodd" }).map(filled).sort((a, b) => b - a)).toEqual([48, 4]);
     expect(island.toShapes({ fillRule: "nonzero" }).map(filled)).toEqual([64]);
+  });
+});
+
+describe("R187-300 city street generators", () => {
+  const kinds = ["lamp", "bench", "trashBin", "hydrant", "sidewalk", "streetTree", "trafficSignal"] as const;
+  const path: readonly (readonly [number, number, number])[] = [[0, 0, 0], [0, 0.4, 24], [18, 1.2, 42], [40, 1.2, 50]];
+  const along = (distance: number): readonly [number, number, number] => {
+    let travelled = 0;
+    for (let i = 0; i < path.length - 1; i += 1) {
+      const a = path[i]!, b = path[i + 1]!, length = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+      if (distance <= travelled + length || i === path.length - 2) {
+        const t = (distance - travelled) / length;
+        return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+      }
+      travelled += length;
+    }
+    return path[0]!;
+  };
+
+  it("stands all seven reference kinds on both sides of a bent road within 1 cm and keeps stable IDs", () => {
+    for (const kind of kinds) {
+      const single = generateStreetAssets({ seed: 3, path, spacing: 6, offset: 4, kinds: [kind] });
+      single.placements.forEach((placement, index) => {
+        const row = Math.floor(index / 2), centre = along((row + 0.5) * 6);
+        expect(placement.kind).toBe(kind);
+        expect(placement.id).toBe(`street-${row}-${index % 2 === 0 ? "left" : "right"}`);
+        expect(Math.abs(placement.position[1] - centre[1])).toBeLessThanOrEqual(0.01);
+        expect(Math.abs(Math.hypot(placement.position[0] - centre[0], placement.position[2] - centre[2]) - 4)).toBeLessThanOrEqual(0.01);
+      });
+    }
+    // On a flat road with the same bend, every kind's geometry rests on the road plane: nothing below it,
+    // and the lowest vertex of each kind lies on it.
+    const flat = path.map(([x, , z]) => [x, 0.25, z] as const);
+    for (const kind of kinds) {
+      const level = generateStreetAssets({ seed: 3, path: flat, spacing: 6, offset: 4, kinds: [kind] });
+      let lowest = Infinity;
+      for (const part of level.parts) {
+        const positions = part.geometry.positions as Float32Array;
+        for (let i = 1; i < positions.length; i += 3) lowest = Math.min(lowest, positions[i]!);
+      }
+      expect(Math.abs(lowest - 0.25), kind).toBeLessThanOrEqual(0.01);
+      for (const placement of level.placements) expect(Math.abs(placement.position[1] - 0.25)).toBeLessThanOrEqual(0.01);
+    }
+    const mixed = () => generateStreetAssets({ seed: 11, path, spacing: 5, kinds: [...kinds] });
+    const first = mixed(), second = mixed();
+    expect(first.placements.map((p) => [p.id, p.kind])).toEqual(second.placements.map((p) => [p.id, p.kind]));
+    expect(new Set(first.placements.map((p) => p.id)).size).toBe(first.placements.length);
+    expect(new Set(first.placements.map((p) => p.kind))).toEqual(new Set(kinds));
+    expect(() => generateStreetAssets({ path, kinds: ["mailbox" as never] })).toThrow(RangeError);
+  });
+});
+
+describe("R187-274 Octree scene-graph ingestion", () => {
+  type Node = { matrix?: Matrix4; layers?: number; positions?: number[]; indices?: number[]; children: Node[] };
+  const random = (() => { let state = 0x2741; return () => ((state = (state * 1664525 + 1013904223) >>> 0) / 2 ** 32); })();
+  // A closed unit box (outward winding) so backface-culled rays hit from outside.
+  const boxPositions = [-1,-1,-1, 1,-1,-1, 1,1,-1, -1,1,-1, -1,-1,1, 1,-1,1, 1,1,1, -1,1,1];
+  const boxIndices = [0,2,1, 0,3,2, 4,5,6, 4,6,7, 0,1,5, 0,5,4, 1,2,6, 1,6,5, 2,3,7, 2,7,6, 3,0,4, 3,4,7];
+  const mesh = (layers: number, position: Vector3, scale: number): Node => ({
+    layers, positions: boxPositions, indices: boxIndices, children: [],
+    matrix: Matrix4.compose(position, Quaternion.fromAxisAngle(new Vector3(0.3, 1, 0.2).normalize(), random() * 3), new Vector3(scale, scale * 0.7, scale))
+  });
+  const worldTriangles = (node: Node, mask: number, parent = Matrix4.identity(), out: Triangle[] = []): Triangle[] => {
+    const world = node.matrix ? parent.multiply(node.matrix) : parent;
+    if (node.positions && ((node.layers ?? 1) & mask) !== 0) {
+      for (let i = 0; i < node.indices!.length; i += 3) {
+        const [a, b, c] = [0, 1, 2].map((k) => Vector3.fromArray(node.positions!, node.indices![i + k]! * 3).transformMatrix4(world));
+        out.push(new Triangle(a!, b!, c!));
+      }
+    }
+    for (const child of node.children) worldTriangles(child, mask, world, out);
+    return out;
+  };
+  const bruteRay = (triangles: readonly Triangle[], ray: Ray): number | false => {
+    let best = Infinity;
+    for (const t of triangles) { const hit = ray.intersectTriangle(t.a, t.b, t.c, true); if (hit) best = Math.min(best, hit.subtract(ray.origin).length()); }
+    return best < Infinity ? best : false;
+  };
+  const bruteCapsule = (octree: Octree, triangles: readonly Triangle[], capsule: Capsule): number | false => {
+    let moving = capsule, hit = false;
+    for (let pass = 0; pass < 32; pass += 1) {
+      let deepest: { normal: Vector3; depth: number } | false = false;
+      for (const t of triangles) { const r = octree.triangleCapsuleIntersect(moving, t); if (r && (!deepest || r.depth > deepest.depth)) deepest = r; }
+      if (!deepest) break;
+      hit = true;
+      if (deepest.depth <= Math.abs(capsule.radius) * 1e-12) break;
+      moving = moving.translate(deepest.normal.multiplyScalar(deepest.depth));
+    }
+    return hit ? moving.start.subtract(capsule.start).length() : false;
+  };
+
+  it("matches brute-force ray and capsule queries after reparenting, with excluded layers never hit", () => {
+    const left: Node = { matrix: Matrix4.compose(new Vector3(-4, 0, 0), Quaternion.fromAxisAngle(new Vector3(0, 1, 0), 0.7), new Vector3(1.5, 1.5, 1.5)), children: [] };
+    const right: Node = { matrix: Matrix4.compose(new Vector3(5, 1, -2), Quaternion.fromAxisAngle(new Vector3(1, 0, 0), -0.4), new Vector3(1, 1, 1)), children: [] };
+    for (let i = 0; i < 6; i += 1) left.children.push(mesh(i % 3 === 0 ? 2 : 1, new Vector3(random() * 4 - 2, random() * 4 - 2, random() * 4 - 2), 0.4 + random() * 0.4));
+    for (let i = 0; i < 6; i += 1) right.children.push(mesh(i % 3 === 0 ? 2 : 1, new Vector3(random() * 4 - 2, random() * 4 - 2, random() * 4 - 2), 0.4 + random() * 0.4));
+    const root: Node = { children: [left, right] };
+    const octree = new Octree().fromGraph(root, { layerMask: 1 });
+    const check = (): void => {
+      const included = worldTriangles(root, 1), excluded = worldTriangles(root, 2);
+      expect(included.length).toBe(8 * 12);
+      let rayHits = 0, capsuleHits = 0;
+      for (let i = 0; i < 100; i += 1) {
+        const target = new Vector3(random() * 14 - 7, random() * 8 - 4, random() * 8 - 4);
+        const origin = new Vector3(random() * 30 - 15, 12, random() * 30 - 15);
+        const ray = new Ray(origin, target.subtract(origin).normalize());
+        const expected = bruteRay(included, ray), actual = octree.rayIntersect(ray);
+        if (expected === false) expect(actual).toBe(false);
+        else { expect(actual).not.toBe(false); expect(Math.abs((actual as { distance: number }).distance - expected)).toBeLessThan(1e-5); rayHits += 1; }
+        if (actual) expect(excluded.includes((actual as { triangle: Triangle }).triangle)).toBe(false);
+        // Half the capsules start beside a random triangle (included or excluded) to exercise contacts.
+        const pool = i % 4 === 0 ? excluded : included, near = pool[Math.floor(random() * pool.length)]!;
+        const start = i % 2 === 0
+          ? near.a.add(new Vector3(random() - 0.5, random() - 0.5, random() - 0.5).multiplyScalar(0.6))
+          : new Vector3(random() * 14 - 7, random() * 6 - 3, random() * 6 - 3);
+        const capsule = new Capsule(start, start.add(new Vector3(0, 0.8, 0)), 0.35);
+        const expectedDepth = bruteCapsule(octree, included, capsule), result = octree.capsuleIntersect(capsule);
+        if (expectedDepth === false) expect(result).toBe(false);
+        else { expect(result).not.toBe(false); expect(Math.abs((result as { depth: number }).depth - expectedDepth)).toBeLessThan(1e-5); capsuleHits += 1; }
+      }
+      expect(rayHits).toBeGreaterThan(10);
+      expect(capsuleHits).toBeGreaterThan(5);
+    };
+    check();
+    // Reparent two layer-1 meshes from the left group to the rotated right group, then rebuild explicitly.
+    right.children.push(...left.children.splice(1, 2));
+    const stale = worldTriangles(root, 1);
+    octree.rebuild();
+    check();
+    expect(stale.length).toBe(96);
+    expect(() => new Octree().rebuild()).toThrow(/fromGraph/);
+    const cyclic: Node = { children: [] };
+    cyclic.children.push(cyclic);
+    expect(() => new Octree().fromGraph(cyclic)).toThrow(/cycle/);
   });
 });

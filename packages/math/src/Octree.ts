@@ -4,7 +4,7 @@ import { Line3 } from "./Line3.js";
 import { Sphere } from "./Sphere.js";
 import { Triangle } from "./Triangle.js";
 import { Vector3 } from "./Vector3.js";
-import type { Matrix4 } from "./Matrix4.js";
+import { Matrix4 } from "./Matrix4.js";
 import type { Ray } from "./Ray.js";
 
 /** Minimize squared distance over a pair of finite segment parameters. */
@@ -94,13 +94,35 @@ export interface OctreeRayHit {
 }
 
 /**
+ * One node of a scene graph for {@link Octree.fromGraph}: a local transform, a layer bitmask and optional
+ * triangle data (`positions` xyz triplets with an optional index list), plus children.
+ */
+export interface OctreeGraphNode {
+  /** Local transform relative to the parent. Identity when omitted. */
+  readonly matrix?: Matrix4;
+  /** Layer bitmask, three's `Layers`. Default 1 (layer 0). */
+  readonly layers?: number;
+  readonly positions?: ArrayLike<number>;
+  readonly indices?: ArrayLike<number>;
+  readonly children?: readonly OctreeGraphNode[];
+}
+
+export interface OctreeGraphOptions {
+  /** Only nodes whose `layers` share a bit with this mask contribute triangles. Default all layers. */
+  readonly layerMask?: number;
+  /** World transform of the root's parent. Identity when omitted. */
+  readonly rootMatrix?: Matrix4;
+}
+
+/**
  * Triangle octree — three.js `examples/jsm/math/Octree.js` parity:
  * `addTriangle`/`build`/`split` and `boxIntersect`, `sphereIntersect`,
  * `capsuleIntersect`, `rayIntersect` collision queries.
  *
- * `fromTriangles(triangles)` is the `fromGraphNode` equivalent for
- * triangle-soup sources (meshes adapted by callers); `fromPositions` accepts
- * raw vertex data + optional index/world transform.
+ * `fromGraph(root, { layerMask })` is `fromGraphNode` over a transformed,
+ * layer-filtered scene graph with explicit `rebuild()`; `fromTriangles` takes
+ * a triangle soup and `fromPositions` raw vertex data + optional index/world
+ * transform.
  */
 export class Octree {
   /** Cell bounds — `undefined` until {@link calcBox}/{@link build}. */
@@ -113,6 +135,7 @@ export class Octree {
 
   readonly subTrees: Octree[] = [];
   readonly triangles: Triangle[] = [];
+  private graph: { readonly root: OctreeGraphNode; readonly options: OctreeGraphOptions } | undefined;
 
   constructor(box?: Box3) {
     this.box = box;
@@ -198,6 +221,48 @@ export class Octree {
    * transform — the `fromGraphNode` equivalent for mesh data.
    */
   fromPositions(positions: ArrayLike<number>, indices?: ArrayLike<number>, worldMatrix?: Matrix4): this {
+    this.addPositions(positions, indices, worldMatrix);
+    this.build();
+    return this;
+  }
+
+  /**
+   * three's `fromGraphNode`: walk a transformed scene graph and build one octree over the world-space
+   * triangles of every node whose layers intersect `layerMask`. The graph is retained so {@link rebuild}
+   * can re-read it after transforms, membership or parenting change; the octree never updates implicitly.
+   *
+   * @example
+   * const octree = new Octree().fromGraph(level, { layerMask: 0b01 });
+   * moveDoor(level);
+   * octree.rebuild();
+   */
+  fromGraph(root: OctreeGraphNode, options: OctreeGraphOptions = {}): this {
+    const mask = options.layerMask ?? 0xffffffff;
+    if (!Number.isInteger(mask)) throw new RangeError("Octree layerMask must be an integer bitmask.");
+    this.clear();
+    const active = new Set<OctreeGraphNode>();
+    const visit = (node: OctreeGraphNode, parent: Matrix4): void => {
+      if (active.has(node)) throw new RangeError("Octree graph contains a cycle.");
+      active.add(node);
+      const world = node.matrix ? parent.multiply(node.matrix) : parent;
+      if (node.positions && ((node.layers ?? 1) & mask) !== 0) this.addPositions(node.positions, node.indices, world);
+      for (const child of node.children ?? []) visit(child, world);
+      active.delete(node);
+    };
+    visit(root, options.rootMatrix ?? Matrix4.identity());
+    this.build();
+    this.graph = { root, options };
+    return this;
+  }
+
+  /** Rebuild from the graph last passed to {@link fromGraph}, reading its current transforms and children. */
+  rebuild(): this {
+    const graph = this.graph;
+    if (!graph) throw new Error("Octree.rebuild requires a prior fromGraph call.");
+    return this.fromGraph(graph.root, graph.options);
+  }
+
+  private addPositions(positions: ArrayLike<number>, indices?: ArrayLike<number>, worldMatrix?: Matrix4): void {
     if (indices !== undefined && indices.length > 0) {
       for (let i = 0; i < indices.length; i += 3) {
         const a = Vector3.fromArray(positions, indices[i]! * 3);
@@ -221,8 +286,6 @@ export class Octree {
         ));
       }
     }
-    this.build();
-    return this;
   }
 
   getRayTriangles(ray: Ray, triangles: Triangle[]): void {
@@ -476,6 +539,7 @@ export class Octree {
   }
 
   clear(): this {
+    this.graph = undefined;
     this.box = undefined;
     this.bounds = new Box3();
     this.subTrees.length = 0;
