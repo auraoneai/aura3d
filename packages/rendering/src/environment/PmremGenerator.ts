@@ -249,9 +249,26 @@ function equirectangularTexturePixels(texture: Texture): PmremEquirectSource {
   if (dimension !== "2d" || colorSpace !== "linear") {
     invalid("fromEquirectangular needs a linear 2D texture", { dimension, colorSpace });
   }
-  if (format === "rgba32f" && pixels instanceof Float32Array) return { width, height, data: pixels };
-  if (format === "rgba16f" && pixels instanceof Uint16Array) return { width, height, data: Float32Array.from(pixels, halfToFloat) };
-  return invalid("fromEquirectangular needs rgba32f or rgba16f texture pixels", { format });
+  const half = format === "rgba16f" && pixels instanceof Uint16Array;
+  const full = format === "rgba32f" && pixels instanceof Float32Array;
+  if ((!half && !full) || pixels.length !== width * height * 4) {
+    invalid("fromEquirectangular needs rgba32f or rgba16f texture pixels", { format });
+  }
+  // Textures store the bottom row first. The equirectangular sampler takes
+  // top-first RGB, as do the plain float inputs.
+  const data = new Float32Array(width * height * 3);
+  const stride = width * 4;
+  let target = 0;
+  for (let y = height - 1; y >= 0; y -= 1) {
+    const rowEnd = (y + 1) * stride;
+    for (let source = y * stride; source < rowEnd; source += 4) {
+      const r = pixels[source]!, g = pixels[source + 1]!, b = pixels[source + 2]!;
+      data[target++] = half ? halfToFloat(r) : r;
+      data[target++] = half ? halfToFloat(g) : g;
+      data[target++] = half ? halfToFloat(b) : b;
+    }
+  }
+  return { width, height, data };
 }
 
 /** Bilinear resample of six cube faces to another face size (each face on its own; used only to match the requested size). */

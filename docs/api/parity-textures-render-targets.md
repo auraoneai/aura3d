@@ -287,7 +287,7 @@ const app = createAuraApp(document.querySelector("canvas")!, {
 // After the scene is unmounted: studio.dispose();
 ```
 
-Use plain float data (`{ width, height, data }` for an equirect, `{ faceSize, faces }` for a cube), or a `texture.data` or `texture.cube` handle with linear `rgba16f` or `rgba32f` texels. For example, a linear Radiance HDR handle from `texture.load()` can go directly into `fromEquirectangular()` and retain values above 1. Capture a scene through a renderer.
+Use plain float data (`{ width, height, data }` for an equirect, `{ faceSize, faces }` for a cube), or a `texture.data` or `texture.cube` handle with linear `rgba16f` or `rgba32f` texels. Plain equirectangular data starts with the top row (+Y). Equirectangular texture handles use their usual bottom-first row order, so a Radiance HDR handle from `texture.load()` can go directly into `fromEquirectangular()` and retain its orientation and values above 1. Capture a scene through a renderer.
 
 ```ts
 import { createPmremGenerator } from "@aura3d/engine/renderer";
