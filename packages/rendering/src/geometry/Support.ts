@@ -149,7 +149,14 @@ function points2(value: unknown): Vector2[] | undefined {
   }
   return points;
 }
+export function validateCurveSegments(curveSegments: number): void {
+  if (!Number.isFinite(curveSegments) || curveSegments < 0 || curveSegments > 65_536) {
+    throw new RangeError("curveSegments must be finite and between 0 and 65536.");
+  }
+}
+
 export function resolveShape2D(input: unknown, curveSegments = 12): ResolvedShape2D {
+  validateCurveSegments(curveSegments);
   const direct = points2(input);
   if (direct) return { shape: direct, holes: [] };
   if (typeof input === "object" && input !== null) {
