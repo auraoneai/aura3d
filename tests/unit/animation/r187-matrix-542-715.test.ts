@@ -1,10 +1,70 @@
 import { describe, expect, it } from "vitest";
 import {
-  AnimationClip, AnimationClipCreator, AnimationMixer, AnimationTrack, AnimationUtils, BooleanKeyframeTrack,
+  AnimationClip, AnimationClipCreator, AnimationMixer, AnimationObjectGroup, AnimationTrack, AnimationUtils, BezierKeyframeTrack, BooleanKeyframeTrack,
   ColorKeyframeTrack, NumberKeyframeTrack, QuaternionKeyframeTrack, StringKeyframeTrack, VectorKeyframeTrack, makeClipAdditive
 } from "@aura3d/animation";
 
 describe("r187 animation row acceptance", () => {
+  it("matches ending derivatives and the wrap tangent within 1e-3 (611)", () => {
+    const track = NumberKeyframeTrack(".value", [0, 1, 2, 4], [0, 1, -2, 0], "smooth");
+    const h = 1e-5;
+    const sample = (t: number, ending: "zero-slope" | "zero-curvature" | "wrap-around") =>
+      track.sample(t, { start: ending, end: ending }) as number;
+    const start = (ending: "zero-slope" | "wrap-around") => (sample(h, ending) - sample(0, ending)) / h;
+    const end = (ending: "zero-slope" | "wrap-around") => (sample(4, ending) - sample(4 - h, ending)) / h;
+    expect(Math.abs(start("zero-slope"))).toBeLessThan(1e-3);
+    expect(Math.abs(end("zero-slope"))).toBeLessThan(1e-3);
+    const flat = (t: number) => sample(t, "zero-curvature");
+    expect(Math.abs((flat(2 * h) - 2 * flat(h) + flat(0)) / (h * h))).toBeLessThan(1e-3);
+    expect(Math.abs((flat(4) - 2 * flat(4 - h) + flat(4 - 2 * h)) / (h * h))).toBeLessThan(1e-3);
+    expect(Math.abs(start("wrap-around") - end("wrap-around"))).toBeLessThan(1e-3);
+    expect(Math.abs(start("wrap-around") - 1)).toBeLessThan(1e-3);
+  });
+
+  it("matches independent asymmetric Bezier inversion and exact discrete changes (612)", () => {
+    const track = BezierKeyframeTrack(".value", [0, 1], [0, 4], {
+      outTangents: [0.2, 5, 1, 4], inTangents: [0, 0, 0.7, -2]
+    });
+    const cubic = (u: number, a: number, b: number, c: number) =>
+      3 * (1 - u) ** 2 * u * a + 3 * (1 - u) * u ** 2 * b + u ** 3 * c;
+    for (let i = 0; i <= 100; i++) {
+      const time = i / 100;
+      let lo = 0, hi = 1;
+      for (let step = 0; step < 48; step++) {
+        const mid = (lo + hi) / 2;
+        if (cubic(mid, 0.2, 0.7, 1) < time) lo = mid;
+        else hi = mid;
+      }
+      expect(Math.abs((track.sample(time) as number) - cubic((lo + hi) / 2, 5, -2, 4))).toBeLessThan(1e-5);
+    }
+    const step = NumberKeyframeTrack(".value", [0, 1, 2], [1, 2, 3], "step");
+    expect([step.sample(1 - 1e-8), step.sample(1), step.sample(1 + 1e-8)]).toEqual([1, 2, 2]);
+  });
+
+  it.each(["repeat", "pingpong"] as const)("matches stepped reverse crossings and finishes once (%s, 613)", mode => {
+    const run = (deltas: readonly number[]) => {
+      const root = { value: -1 };
+      const mixer = new AnimationMixer(undefined, { root });
+      const clip = new AnimationClip({ name: mode, tracks: [NumberKeyframeTrack(".value", [0, 1], [0, 1])] });
+      const action = mixer.clipAction(clip).setLoop(mode, 4).play();
+      action.clampWhenFinished = true;
+      action.time = 0.75;
+      let loops = 0;
+      const finished: number[] = [];
+      mixer.addEventListener("loop", event => { loops += event.loopDelta; });
+      mixer.addEventListener("finished", event => { finished.push(event.direction); });
+      for (const delta of deltas) mixer.update(delta);
+      const middle = root.value;
+      expect(loops).toBe(-3);
+      mixer.update(-2);
+      mixer.update(-1);
+      return { middle, end: root.value, loops, finished };
+    };
+    const batched = run([-3]);
+    expect(batched).toEqual(run(Array.from({ length: 12 }, () => -0.25)));
+    expect(batched.finished).toEqual([-1]);
+  });
+
   it("keeps crossfade weights complementary and paused playheads fixed (614)", () => {
     const root = { value: 0 };
     const mixer = new AnimationMixer(undefined, { root });
@@ -48,6 +108,28 @@ describe("r187 animation row acceptance", () => {
     stepped.mixer.update(0.25);
     expect(evicted.value).toBe(42);
     expect(retained.value).toBeCloseTo(2.5, 6);
+  });
+
+  it("rejects a malformed group batch and restores distinct rejoined members (617)", () => {
+    const a = { uuid: "a", value: 10 };
+    const b = { uuid: "b", value: 50 };
+    const c = { uuid: "c", value: 70 };
+    const group = new AnimationObjectGroup(a, b);
+    const mixer = new AnimationMixer(undefined, { root: group });
+    mixer.clipAction(new AnimationClip({
+      name: "hold", tracks: [NumberKeyframeTrack(".value", [0, 1], [0, 0])]
+    })).play().setWeight(0.5);
+    mixer.update(0.1);
+    expect([a.value, b.value]).toEqual([5, 25]);
+    group.remove(b);
+    expect(() => group.add(b, c, { get uuid(): never { throw new Error("invalid member"); } })).toThrow("invalid member");
+    expect(group.stats.objects).toMatchObject({ total: 2, inUse: 1 });
+    mixer.update(0.1);
+    expect([a.value, b.value, c.value]).toEqual([5, 25, 70]);
+    group.add(b);
+    mixer.update(0.1);
+    mixer.stopAllAction();
+    expect([a.value, b.value, c.value]).toEqual([10, 50, 70]);
   });
 
   it("repeats shake values and samples a full turn and a pulse (620)", () => {

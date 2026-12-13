@@ -108,6 +108,24 @@ describe("every control extends the shared Controls base", () => {
       expect(control.domElement).toBeNull();
     }
   });
+
+  it("reconnects between hosts 100 times and never writes while disabled (641)", () => {
+    const camera = flyCamera();
+    const control = new FlyControls(camera);
+    const hosts = [new FakeElement(), new FakeElement()];
+    control.enabled = false;
+    for (let i = 0; i < 100; i++) {
+      const host = hosts[i % 2]!;
+      const previous = hosts[1 - i % 2]!;
+      control.connect(host.element);
+      expect(previous.listenerCount).toBe(0);
+      emit(host.window, "keydown", { code: "KeyW" });
+      expect(control.update(1)).toBe(false);
+      expect([camera.position.x, camera.position.y, camera.position.z]).toEqual([0, 0, 0]);
+    }
+    control.dispose();
+    for (const host of hosts) expect(host.listenerCount).toBe(0);
+  });
 });
 
 describe("FlyControls bound to an element", () => {
