@@ -337,6 +337,7 @@ Fixture: `tests/unit/parity/runtime.test.ts`.
 
 Warm a scene that normally has one directional light and can spawn one or
 two point lights. The mounted configuration is always included.
+Import `AuraPrecompileOptions` from `@aura3d/engine/renderer` to type a reusable options object.
 
 ```ts
 await app.precompile?.({

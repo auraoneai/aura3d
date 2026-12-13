@@ -9,6 +9,8 @@
 export { Renderer } from "@aura3d/rendering";
 export type { CameraLike, RenderDeviceDiagnostics, RenderItem, RendererInput, RendererOptions, RenderSource, ResizeToDisplayOptions, ResizeToDisplayResult, RendererAnimationLoop } from "@aura3d/rendering";
 export type { RendererCreateOptions, RendererFrameResult, RendererLifecycle } from "@aura3d/rendering/contracts";
+export type { AuraPrecompileOptions } from "../agent-api/nodes/types/runtime.js";
+export type { AuraComputeIndirectDispatchInput } from "../agent-api/nodes/compute.js";
 
 // Scene graph + material/geometry classes the compiler emits (§7.2 curated list).
 export { Scene, SceneNode, Object3D, Group, Mesh, SkinnedMesh, InstancedMesh, PerspectiveCamera, OrthographicCamera, DirectionalLight, PointLight, SpotLight, Renderable } from "@aura3d/scene";
