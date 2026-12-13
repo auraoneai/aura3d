@@ -9,7 +9,15 @@
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, resolve } from "node:path";
+import { zstdCompressSync } from "node:zlib";
 import { describe, expect, test } from "vitest";
+import {
+  createDefaultContainer,
+  KHR_DF_TRANSFER_LINEAR,
+  KHR_SUPERCOMPRESSION_ZSTD,
+  VK_FORMAT_R8G8B8A8_UNORM,
+  write as writeKtx2
+} from "ktx-parse";
 import { MeshoptDecoder } from "meshoptimizer";
 import { GLTFLoader } from "../../../packages/assets/src/GLTFLoader.js";
 import { LoadContext } from "../../../packages/assets/src/LoadContext.js";
@@ -516,6 +524,8 @@ describe("independent real compressed glTF fixtures", () => {
     const levelLength = Number(header.getBigUint64(88, true));
     expect(levelLength).toBe(64);
     expect([...image.slice(levelOffset, levelOffset + levelLength)]).toEqual(new Array(64).fill(200));
+    const decoded = await transcodeKTX2BasisTexture(image, { targetFormat: "rgba8" });
+    expect(decoded.data).toEqual(new Uint8Array(64).fill(200));
   });
 
   test("loads and transcodes a genuinely Basis-compressed KTX2 image from glTF", async () => {
@@ -544,5 +554,54 @@ describe("independent real compressed glTF fixtures", () => {
         expect(Math.abs(decoded.data![offset + channel]! - expected)).toBeLessThanOrEqual(8);
       }
     }
+  });
+});
+
+describe("raw KTX2 mipmaps", () => {
+  function rawChain(zstd: boolean) {
+    const original = [4, 2, 1].map((width, index) => ({
+      width,
+      height: width,
+      data: Uint8Array.from({ length: width * width * 4 }, (_, component) => 40 * index + component)
+    }));
+    const container = createDefaultContainer();
+    container.vkFormat = VK_FORMAT_R8G8B8A8_UNORM;
+    container.pixelWidth = 4;
+    container.pixelHeight = 4;
+    container.dataFormatDescriptor[0]!.transferFunction = KHR_DF_TRANSFER_LINEAR;
+    if (zstd) container.supercompressionScheme = KHR_SUPERCOMPRESSION_ZSTD;
+    container.levels = original.map(({ data }) => ({
+      levelData: zstd ? zstdCompressSync(data) : data,
+      uncompressedByteLength: data.byteLength
+    }));
+    return { bytes: writeKtx2(container), original };
+  }
+
+  test.each([false, true])("decodes authored RGBA8 down to 1x1 (zstd=%s)", async (zstd) => {
+    const { bytes, original } = rawChain(zstd);
+    const options = { targetFormat: "bc7-rgba-unorm", includeFallback: false } as const;
+    const decoded = await transcodeKTX2BasisTexture(bytes, options);
+    expect(decoded).toMatchObject({ width: 4, height: 4, format: "rgba8", colorSpace: "linear" });
+    expect(decoded.mipLevels).toEqual(original);
+    const promoted = await transcodeKTX2BasisTexture(bytes, { ...options, maxDimension: 2 });
+    expect(promoted).toMatchObject({ width: 2, height: 2, data: original[1]!.data });
+    expect(promoted.mipLevels).toEqual(original.slice(1));
+  });
+
+  test.each([false, true])("validates skipped levels and the input view bounds (zstd=%s)", async (zstd) => {
+    const { bytes } = rawChain(zstd);
+    await expect(transcodeKTX2BasisTexture(bytes.subarray(0, -1))).rejects.toThrow(/mip 0 byte range/);
+    new DataView(bytes.buffer, bytes.byteOffset).setBigUint64(96, 63n, true);
+    await expect(transcodeKTX2BasisTexture(bytes, { targetFormat: "rgba8", maxDimension: 2 })).rejects.toThrow(/mip 0 byte length/);
+  });
+
+  test("rejects Zstandard payloads with decoded lengths different from the index", async () => {
+    const { bytes } = rawChain(true);
+    const view = new DataView(bytes.buffer, bytes.byteOffset);
+    view.setBigUint64(96, 16n, true);
+    view.setUint32(20, 2, true);
+    view.setUint32(24, 2, true);
+    view.setUint32(40, 1, true);
+    await expect(transcodeKTX2BasisTexture(bytes)).rejects.toThrow(/Zstandard stream/);
   });
 });

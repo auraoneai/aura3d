@@ -122,6 +122,8 @@ Without the files, the load fails with a named error and nothing is drawn. It do
 AssetDecoderUnavailable:draco:/aura-decoders/draco/draco_decoder.js
 ```
 
+The standalone `transcodeKTX2BasisTexture` API also accepts 2D raw RGBA8 KTX2 textures with plain or Zstandard-compressed levels. It returns `format: "rgba8"` with the authored mip chain and applies `maxDimension` when selecting the largest output level. Basis textures continue to use the requested transcode target.
+
 ### The plugin and a relative Vite base (`base: "./"`)
 
 With `base: "./"` a built site loads from wherever it is served, so the plugin cannot derive the decoder URL. Behaviour by command:
@@ -543,4 +545,3 @@ if (xmp) {
 three.js `GLTFLoader` has no handler for this extension; an application reads `gltf.parser.json` itself. Verified by `tests/unit/loading/gltf-xmp-metadata.test.ts` (6 tests; 4 fail without the loader change). No rendering is involved.
 
 The legacy glTF 1.0 binary container (`KHR_binary_glTF`, container version 1) is not read: such a file is rejected with "Unsupported GLB version: 1". three.js r187 rejects it too.
-

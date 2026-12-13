@@ -4,6 +4,7 @@ import { decoderAbortReason, withDecoderTimeout } from "./decoderLoad.js";
 import { basisTranscoderFormat, transcodeKTX2Levels, type BasisModuleLike, type KTX2TranscodedLevel } from "./KTX2TranscodeDriver.js";
 import { createKTX2TranscodeWorkerPool, currentBundledDecoderAssets, isDecoderWorkerScope, loadDecoderWorkerFactory, normalizeDecoderAssetUrl, normalizeDecoderBasePath, type BundledWorkerDecoderAssets, type KTX2TranscodeWorkerPool } from "./KTX2TranscodeWorker.js";
 import type { CompressedTextureCapabilities } from "@aura3d/rendering/contracts";
+import { decodeRawKTX2, ktx2VkFormat } from "./KTX2RawTexture.js";
 
 export type { KTX2BasisTargetFormat };
 
@@ -325,8 +326,8 @@ async function loadBasisModuleNode(signal: AbortSignal, cleanup: BasisModuleClea
 }
 
 /**
- * Transcodes a KTX2/Basis texture to `options.targetFormat` using the vendored
- * Basis transcoder. In browsers with `Worker` the transcode runs in the
+ * Transcodes Basis textures to `options.targetFormat`. Raw 2D RGBA8 KTX2
+ * levels (plain or Zstandard) retain their RGBA8 format. In browsers with `Worker` Basis transcoding runs in the
  * same-origin worker pool; elsewhere it runs on the calling thread via the vendored
  * module — either way the bytes come from `transcoderUrl`/`vendor/basis`, never
  * a CDN. `maxDimension` skips too-large mip levels during transcode.
@@ -351,6 +352,8 @@ export async function transcodeKTX2BasisTexture(
     throw new Error("KTX2/Basis input is missing the KTX2 identifier");
   }
   if (bytes.byteLength > MAX_KTX2_INPUT_BYTES) throw new Error("KTX2 input exceeds byte limit");
+  const vkFormat = ktx2VkFormat(bytes);
+  if (vkFormat !== 0) return decodeRawKTX2(bytes, vkFormat, options);
   // Required by contract; legacy callers that omit it get the honest CPU
   // fallback rather than the old silent ETC2 default.
   const targetFormat = options.targetFormat ?? "rgba8";
