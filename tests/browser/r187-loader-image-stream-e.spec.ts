@@ -16,7 +16,9 @@ async function samplerProbe(backend) {
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = 4;
   document.body.append(canvas);
-  const device = await createRenderDevice({ canvas, backend, antialias: false, errorCheckMode: "strict" });
+  const device = await createRenderDevice({
+    backend, ...(backend === "webgl2" ? { canvas, antialias: false, errorCheckMode: "strict" } : { requireNativeRendering: true })
+  });
   const target = device.createRenderTarget({ width: 4, height: 4, format: "rgba8", depth: false });
   const data = new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]);
   const vertexBuffer = device.createBuffer("vertex", data.byteLength, data);
@@ -40,6 +42,7 @@ async function samplerProbe(backend) {
     device.beginFrame(4, 4);
     try {
       device.setRenderTarget(target);
+      device.clear([0, 0, 0, 0]);
       device.draw(pipeline.createDrawCommand({ vertexBuffer, vertexCount: 3, uniforms }));
     } finally { device.endFrame(); }
     await device.waitForSubmittedWork?.();
