@@ -670,9 +670,16 @@ export type { RenderSource };
 
 type TemporalRenderItem = RenderItem & { readonly temporalObjectKey?: object | string | number | symbol };
 
+interface TemporalCameraSample {
+  readonly frameId: number;
+  readonly position: readonly [number, number, number];
+  readonly cameraCut: boolean;
+}
+
 interface PendingTemporalView {
   prepared: boolean;
   eligible: boolean;
+  cameraSample?: TemporalCameraSample;
 }
 
 interface PendingAuthoredFrame {
@@ -682,7 +689,7 @@ interface PendingAuthoredFrame {
   readonly views: Map<string | number, PendingTemporalView>;
   readonly activeViewIds: Set<string | number>;
   readonly initialViewIds: Set<string | number>;
-  pendingProgramDraws?: { count: number; draws: (PendingProgramDraw & { readonly viewId: string | number })[] };
+  pendingProgramDraws?: { count: number; draws: (PendingProgramDraw & { readonly viewId: string | number })[]; presentationHeld?: true };
   completedPasses: number;
   cancelled: boolean;
 }
@@ -2015,7 +2022,7 @@ export class Renderer {
   }
   /** PRD-03 Phase 4: camera position at the last temporal frame — the >5 m
    * auto-cut detector. */
-  private readonly lastTemporalCameraPosition = new Map<string | number, { readonly frameId: number; readonly position: readonly [number, number, number]; readonly cameraCut: boolean }>();
+  private readonly lastTemporalCameraPosition = new Map<string | number, TemporalCameraSample>();
   private readonly unsubscribeTemporalDeviceLoss?: () => void;
   private releaseTemporalTransferTracker?: () => void;
   private readonly viewTargets = new Map<string | number, RenderTarget>();
@@ -2181,12 +2188,17 @@ export class Renderer {
     try {
       this.assertAuthoredFrameCurrent(frame);
       this.retireViewTargets(frame.activeViewIds);
+      const presented = !frame.pendingProgramDraws?.presentationHeld;
       for (const [viewId, view] of frame.views) {
-        if (view.prepared) this.commitTemporalHistory(false, viewId, frame.id, view.eligible);
+        if (!presented) clearTaaHistoryWrites(this.viewScopeId, viewId);
+        else if (view.prepared) {
+          if (view.cameraSample) this.lastTemporalCameraPosition.set(viewId, view.cameraSample);
+          this.commitTemporalHistory(false, viewId, frame.id, view.eligible);
+        }
       }
       const native = this.nativePostTransactions();
-      if (native) withRendererPostAccess(this.device, this.viewScopeId, this.#nativePostOwner, "finish", frame.id, undefined, undefined,
-        () => native.finishNativePostAuthoredFrame(this.viewScopeId, frame.id, true));
+      if (native) withRendererPostAccess(this.device, this.viewScopeId, this.#nativePostOwner, presented ? "finish" : "abort", frame.id, undefined, undefined,
+        () => native.finishNativePostAuthoredFrame(this.viewScopeId, frame.id, presented));
     } catch (error) {
       this.abortAuthoredFrame(frame);
       throw error;
@@ -2237,6 +2249,8 @@ export class Renderer {
   }
   /** Predict the existing cut decision without committing a camera position. */
   private previewTemporalCameraCut(position: readonly [number, number, number]): boolean {
+    const pending = this.pendingAuthoredFrame?.views.get(this.activeViewId)?.cameraSample;
+    if (pending?.frameId === this.authoredFrameId) return pending.cameraCut;
     const previous = this.lastTemporalCameraPosition.get(this.activeViewId);
     if (previous?.frameId === this.authoredFrameId) return previous.cameraCut;
     const dx = previous ? position[0] - previous.position[0] : 0;
@@ -2245,10 +2259,11 @@ export class Renderer {
     return dx * dx + dy * dy + dz * dz > 25;
   }
   private temporalCameraCut(position: readonly [number, number, number]): boolean {
-    const previous = this.lastTemporalCameraPosition.get(this.activeViewId);
     const cameraCut = this.previewTemporalCameraCut(position);
-    if (previous?.frameId === this.authoredFrameId) return cameraCut;
-    this.lastTemporalCameraPosition.set(this.activeViewId, { frameId: this.authoredFrameId, position: [position[0], position[1], position[2]], cameraCut });
+    const view = this.pendingAuthoredFrame?.views.get(this.activeViewId);
+    if (view && !view.cameraSample) {
+      view.cameraSample = { frameId: this.authoredFrameId, position: [...position], cameraCut };
+    }
     return cameraCut;
   }
   /**
@@ -3736,8 +3751,15 @@ export class Renderer {
     if (!frame || frame.cancelled) return;
     const report = frame.pendingProgramDraws ??= { count: 0, draws: [] };
     report.count += 1;
-    if (report.draws.length < 32) report.draws.push({ ...draw, viewId: this.activeViewId });
+    if (report.draws.length < 32) report.draws.push({ ...draw, viewId: this.activeTemporalReportId });
   };
+
+  private holdOutputOnPendingPrograms(): boolean {
+    const report = this.pendingAuthoredFrame?.pendingProgramDraws;
+    if (!report) return false;
+    report.presentationHeld = true;
+    return true;
+  }
 
   private markFrameSubmitted(): void {
     this.submittedFrames += 1;
@@ -3848,6 +3870,7 @@ export class Renderer {
       });
       this.width = frame.width;
       this.height = frame.height;
+      if (this.holdOutputOnPendingPrograms()) return last;
       this.inspectPhase("view-composite", ["views.color"], ["output"], () => this.compositeViews(views, frame.output));
       this.markFrameSubmitted();
       return last;
@@ -3881,6 +3904,7 @@ export class Renderer {
       }
       this.width = frame.width;
       this.height = frame.height;
+      if (this.holdOutputOnPendingPrograms()) return last;
       this.inspectPhase("view-composite", ["views.color"], ["output"], () => this.compositeViews(views, frame.output));
       this.markFrameSubmitted();
       return last;
@@ -4778,7 +4802,10 @@ export class Renderer {
       } else {
         this.executeInspectedGraph();
       }
-      if (nativeDofFrame) {
+      // These routes draw to a renderer-owned target until output. Keep the
+      // destination intact if the scene pass detected a pending required draw.
+      const holdOutput = Boolean(postprocess || qrOutput || this.renderingViews) && this.holdOutputOnPendingPrograms();
+      if (!holdOutput && nativeDofFrame) {
         assertNativeDofCurrent!();
         this.device.sealNativeDepthOfFieldFrame!(nativeDofFrame);
         if (!this.device.validateNativeDepthOfFieldFrame!(nativeDofFrame, nativeDofFrame.source)) {
@@ -4787,7 +4814,7 @@ export class Renderer {
         // A 4x producer was resolved into the frame source; post reads that slot.
         if (ownedTargets[0] !== nativeDofFrame.source) ownedTargets[0] = nativeDofFrame.source;
       }
-      if (postprocess) {
+      if (!holdOutput && postprocess) {
         postprocess = bindRendererSsrProjection(postprocess, cameraViewProjection ?? identityMat4());
         const frameCamera = toFrameCamera(resolvedCamera, cameraViewProjection, cameraPosition);
         postprocess = {
@@ -4829,14 +4856,16 @@ export class Renderer {
           this.withNativePostRendererPass(diagnosticToken, () => this.executePostprocess(postprocess!, ownedTargets, explicitRenderTarget));
         });
         if (postprocess.temporal && (postprocess.motionBlur || postprocess.taa)) this.stageTemporalHistory(Boolean(postprocess.taa));
-      } else if (qrOutput) {
+      } else if (!holdOutput && qrOutput) {
         this.scopePost(() => this.inspectContributorPhase("post-hdr", () => frameHooks.runPhase("post-hdr", items, true)));
         assertScalarVolumeFrameCurrent(scalarVolumes, this.device, scalarVolumeGeneration);
         this.inspectPhase("output", ["scene.hdr"], ["output"], () => this.executeOutputPass(frameHooks, items, ownedTargets[0] ?? null, explicitRenderTarget));
       }
-      this.inspectContributorPhase("after-output", () => frameHooks.runPhase("after-output", items));
-      if (benchmarkFrame && frameHooks.hasExtraSceneGeometry()) benchmarkFrame = { unsupported: "additional contributor geometry is unsupported" };
-      frameCompleted = true;
+      if (!holdOutput) {
+        this.inspectContributorPhase("after-output", () => frameHooks.runPhase("after-output", items));
+        if (benchmarkFrame && frameHooks.hasExtraSceneGeometry()) benchmarkFrame = { unsupported: "additional contributor geometry is unsupported" };
+        frameCompleted = true;
+      }
     } catch (error) {
       frameFailure = { error };
       this.lastShadowEvidence = null;
@@ -4882,18 +4911,18 @@ export class Renderer {
       }
       throwRendererFrameCleanupFailures(frameFailure, cleanupErrors);
     }
-    if (this.benchmarkMaskArmed && benchmarkFrame) {
+    if (frameCompleted && this.benchmarkMaskArmed && benchmarkFrame) {
       this.lastBenchmarkMaskFrame = benchmarkResourcesValid && !benchmarkResourcesValid() ? { unsupported: "submitted resources changed during the frame" } : benchmarkFrame;
       this.benchmarkMaskResourcesValid = benchmarkResourcesValid;
     }
-    if (!this.renderingViews) this.markFrameSubmitted();
+    if (frameCompleted && !this.renderingViews) this.markFrameSubmitted();
     const nativeDofSubmission = nativeDofFrame ? this.device.getNativeDepthOfFieldFrameSubmission?.(nativeDofFrame) : undefined;
-    return withRendererFrameDiagnostics(this.device.getDiagnostics(), collectionDiagnostics, createPostprocessDiagnostics(postprocess, ownedTargets, this.width, this.height, {
+    return withRendererFrameDiagnostics(this.device.getDiagnostics(), collectionDiagnostics, frameCompleted ? createPostprocessDiagnostics(postprocess, ownedTargets, this.width, this.height, {
       targetFormat: postprocessTargetFormat,
       ...(nativeDofFrame && nativeDofSubmission ? { nativeDepthOfFieldSubmission: { frame: nativeDofFrame, ...nativeDofSubmission } } : {}),
       nativeLdrPostprocess: Boolean(this.device.presentLdrPostprocess),
       rendererDepthAvailable: Boolean(postprocess && postprocessRequiresDepthTexture(postprocess, this.viewScopeId) && this.device.info.capabilities?.includes("depth-textures"))
-    }));
+    }) : undefined);
   }
   renderAsync(input: RendererInput): Promise<RenderDeviceDiagnostics>;
   renderAsync(source: RenderSource | Iterable<RenderItem> | Scene, camera?: CameraLike): Promise<RenderDeviceDiagnostics>;
@@ -5674,7 +5703,8 @@ export class Renderer {
       } else {
         this.executeInspectedGraph();
       }
-      if (nativeDofFrame) {
+      const holdOutput = Boolean(postprocess || qrOutput || this.renderingViews) && this.holdOutputOnPendingPrograms();
+      if (!holdOutput && nativeDofFrame) {
         assertNativeDofCurrent!();
         this.device.sealNativeDepthOfFieldFrame!(nativeDofFrame);
         if (!this.device.validateNativeDepthOfFieldFrame!(nativeDofFrame, nativeDofFrame.source)) {
@@ -5683,7 +5713,7 @@ export class Renderer {
         // A 4x producer was resolved into the frame source; post reads that slot.
         if (ownedTargets[0] !== nativeDofFrame.source) ownedTargets[0] = nativeDofFrame.source;
       }
-      if (postprocess) {
+      if (!holdOutput && postprocess) {
         postprocess = bindRendererSsrProjection(postprocess, cameraViewProjection ?? identityMat4());
         const frameCamera = toFrameCamera(resolvedCamera, cameraViewProjection, cameraPosition);
         postprocess = {
@@ -5730,7 +5760,7 @@ export class Renderer {
           this.assertAuthoredFrameCurrent();
         });
         if (!this.disposed && !this.device.disposed && postprocess.temporal && (postprocess.motionBlur || postprocess.taa)) this.stageTemporalHistory(Boolean(postprocess.taa));
-      } else if (qrOutput) {
+      } else if (!holdOutput && qrOutput) {
         await this.scopePost(() => this.inspectContributorPhaseAsync("post-hdr", () => frameHooks.runPhaseAsync("post-hdr", items, true)));
         this.assertAuthoredFrameCurrent();
         if (prd07View) assertPrd07RendererOperation(prd07View.operation);
@@ -5739,7 +5769,7 @@ export class Renderer {
           this.inspectPhase("output", ["scene.hdr"], ["output"], () => this.executeOutputPass(frameHooks, items, ownedTargets[0] ?? null, explicitRenderTarget));
         }
       }
-      if (!this.disposed && !this.device.disposed) {
+      if (!holdOutput && !this.disposed && !this.device.disposed) {
         await this.inspectContributorPhaseAsync("after-output", () => frameHooks.runPhaseAsync("after-output", items));
         if (prd07View) assertPrd07RendererOperation(prd07View.operation);
         this.assertAuthoredFrameCurrent();
@@ -5791,18 +5821,18 @@ export class Renderer {
       }
       throwRendererFrameCleanupFailures(frameFailure, cleanupErrors);
     }
-    if (!this.disposed && !this.device.disposed && this.benchmarkMaskArmed && benchmarkFrame) {
+    if (frameCompleted && !this.disposed && !this.device.disposed && this.benchmarkMaskArmed && benchmarkFrame) {
       this.lastBenchmarkMaskFrame = benchmarkResourcesValid && !benchmarkResourcesValid() ? { unsupported: "submitted resources changed during the frame" } : benchmarkFrame;
       this.benchmarkMaskResourcesValid = benchmarkResourcesValid;
     }
-    if (!this.renderingViews) this.markFrameSubmitted();
+    if (frameCompleted && !this.renderingViews) this.markFrameSubmitted();
     const nativeDofSubmission = nativeDofFrame ? this.device.getNativeDepthOfFieldFrameSubmission?.(nativeDofFrame) : undefined;
-    return withRendererFrameDiagnostics(this.device.getDiagnostics(), collectionDiagnostics, createPostprocessDiagnostics(postprocess, ownedTargets, this.width, this.height, {
+    return withRendererFrameDiagnostics(this.device.getDiagnostics(), collectionDiagnostics, frameCompleted ? createPostprocessDiagnostics(postprocess, ownedTargets, this.width, this.height, {
       targetFormat: postprocessTargetFormat,
       ...(nativeDofFrame && nativeDofSubmission ? { nativeDepthOfFieldSubmission: { frame: nativeDofFrame, ...nativeDofSubmission } } : {}),
       nativeLdrPostprocess: Boolean(this.device.presentLdrPostprocess),
       rendererDepthAvailable: Boolean(postprocess && postprocessRequiresDepthTexture(postprocess, this.viewScopeId) && this.device.info.capabilities?.includes("depth-textures"))
-    }));
+    }) : undefined);
   }
   /**
    * C-02 (PRD-01 §8.2/§403): warm-then-block. Under `A3D_QR_CORE_GENERATOR`
@@ -7913,7 +7943,7 @@ function rightRotate32(value: number, bits: number): number {
 }
 function withPendingProgramDraws(diagnostics: RenderDeviceDiagnostics, frame?: PendingAuthoredFrame): RenderDeviceDiagnostics {
   const report = frame?.pendingProgramDraws;
-  return report ? { ...diagnostics, pendingProgramDraws: { count: report.count, draws: report.draws.slice() } } : diagnostics;
+  return report ? { ...diagnostics, pendingProgramDraws: { ...report, draws: report.draws.slice() } } : diagnostics;
 }
 function withRendererFrameDiagnostics(
   diagnostics: RenderDeviceDiagnostics,

@@ -4,13 +4,13 @@
  * per-frame sync bound), the forward pass must keep drawing lit meshes with their last ready program instead of
  * skipping them (Duneglide turbo "empty world", Diamond one-frame black outfield, Hoops white flash).
  */
-import { afterEach, describe, expect, it } from "vitest";
-import { DirectionalLight, PointLight } from "@aura3d/scene";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { DirectionalLight, PointLight, identityMat4 } from "@aura3d/scene";
 import "../../../packages/rendering/src/lanes/prd01";
 import { ForwardPass, type RenderItem } from "../../../packages/rendering/src/ForwardPass";
 import { Geometry } from "../../../packages/rendering/src/Geometry";
 import { PBRMaterial } from "../../../packages/rendering/src/PBRMaterial";
-import { Renderer } from "../../../packages/rendering/src/Renderer";
+import { Renderer, type RendererPostProcessOptions } from "../../../packages/rendering/src/Renderer";
 import { TemporalHistory } from "../../../packages/rendering/src/TemporalHistory";
 import { createDefaultShaderLibrary } from "../../../packages/rendering/src/ShaderLibrary";
 import { collectLight } from "../../../packages/rendering/src/LightCollector";
@@ -18,6 +18,7 @@ import { MockRenderDevice, type RenderShaderProgram, type ShaderSources } from "
 import type { DeviceProbe } from "../../../packages/rendering/src/contracts/device";
 import { setRendererQrFlags } from "../../../packages/rendering/src/renderer/FrameGraph";
 import { rendererProgramCachePeek } from "../../../packages/rendering/src/renderer/qrSubFlags";
+import { markPostV2Presented, markTaaHistoryWritten } from "../../../packages/rendering/src/renderer/postSkipped";
 import { resolveQrFlags } from "../../../packages/engine/src/contracts/flags";
 
 const V2 = resolveQrFlags({ env: { A3D_QR_CORE: "v2" } });
@@ -141,6 +142,69 @@ describe("transient light program fallback", () => {
     } finally {
       device.release();
       renderer.dispose();
+      for (const item of items) {
+        item.geometry.dispose();
+        (item.material as PBRMaterial).dispose();
+      }
+    }
+  });
+
+  it("leaves the previous multiview destination untouched until every view can draw", async () => {
+    const device = new ParallelCompileDevice();
+    const history = new TemporalHistory();
+    const renderer = new Renderer(device, {
+      backend: "mock", width: 16, height: 16, qrFlags: V2, shaderLibrary: createDefaultShaderLibrary()
+    }, history);
+    renderer.device.presentLdrPostprocess = () => undefined;
+    const commit = vi.spyOn(history, "commit");
+    const prepare = vi.spyOn(history, "prepare");
+    const post = vi.spyOn(renderer as unknown as { executePostprocess(options: RendererPostProcessOptions): void },
+      "executePostprocess").mockImplementation(options => {
+      const frame = options.postFrameContext!;
+      markTaaHistoryWritten(frame.scopeId, frame.viewId, frame.frameId);
+      markPostV2Presented(frame.scopeId, frame.viewId, frame.frameId);
+    });
+    const { items, sun, flash } = lit();
+    const target = device.createRenderTarget({ width: 16, height: 16 });
+    const camera = { viewProjectionMatrix: identityMat4() };
+    const views = [
+      { id: "left", camera, viewport: { x: 0, y: 0, width: 8, height: 16 } },
+      { id: "right", camera, viewport: { x: 8, y: 0, width: 8, height: 16 } }
+    ];
+    const clear = device.clear.bind(device);
+    const destinationCleared = vi.fn();
+    vi.spyOn(device, "clear").mockImplementation(color => {
+      if (device.getRenderTarget() === target) destinationCleared();
+      clear(color);
+    });
+    const postprocess: RendererPostProcessOptions = { execution: "auto", toneMapping: { operator: "linear" }, temporal: { sceneKey: "transient-lights" }, taa: { blend: .9 } };
+    const steady = { target, views, source: { renderItems: items, collectedLights: [sun], postprocess } };
+    const changed = { ...steady, source: { ...steady.source, collectedLights: [sun, flash] } };
+    try {
+      await renderer.precompile(steady);
+      expect(renderer.render(steady).pendingProgramDraws).toBeUndefined();
+      expect(destinationCleared).toHaveBeenCalledTimes(1);
+      expect(post).toHaveBeenCalledTimes(2);
+      expect(commit).toHaveBeenCalledTimes(2);
+      device.hold = true;
+      const result = renderer.render(changed);
+      expect(result.pendingProgramDraws).toMatchObject({ count: 4, presentationHeld: true });
+      expect(result.pendingProgramDraws?.draws.map(draw => draw.viewId)).toEqual(["left", "left", "right", "right"]);
+      expect(destinationCleared).toHaveBeenCalledTimes(1);
+      expect(post).toHaveBeenCalledTimes(2);
+      expect(commit).toHaveBeenCalledTimes(2);
+      device.hold = false;
+      device.release();
+      await flush();
+      expect(renderer.render(changed).pendingProgramDraws).toBeUndefined();
+      expect(destinationCleared).toHaveBeenCalledTimes(2);
+      expect(post).toHaveBeenCalledTimes(4);
+      expect(commit).toHaveBeenCalledTimes(4);
+      expect(prepare.mock.results.at(-1)?.value.history).toBe(prepare.mock.results[1]?.value.historyOutput);
+    } finally {
+      device.release();
+      renderer.dispose();
+      target.dispose();
       for (const item of items) {
         item.geometry.dispose();
         (item.material as PBRMaterial).dispose();

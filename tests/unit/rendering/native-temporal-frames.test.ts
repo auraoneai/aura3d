@@ -43,21 +43,30 @@ describe("view-owned temporal frames", () => {
   it("previews camera cuts without committing the per-view authored-frame position", async () => {
     const renderer = await Renderer.create({ backend: "mock", width: 8, height: 8 });
     const temporal = renderer as unknown as {
-      authoredFrameId: number;
       activeViewId: string;
       lastTemporalCameraPosition: Map<string, { frameId: number; position: readonly number[]; cameraCut: boolean }>;
+      beginAuthoredFrame(input: { source: []; frameId: number }): unknown;
+      beginTemporalView(active: boolean): void;
+      finishAuthoredFrame(frame: unknown): void;
+      recordPendingProgramDraw(draw: { programKey: string; pass: string; material: string }): void;
+      holdOutputOnPendingPrograms(): boolean;
       previewTemporalCameraCut(position: readonly [number, number, number]): boolean;
       temporalCameraCut(position: readonly [number, number, number]): boolean;
     };
     try {
-      temporal.activeViewId = "left"; temporal.authoredFrameId = 1;
+      temporal.activeViewId = "left";
+      const first = temporal.beginAuthoredFrame({ source: [], frameId: 1 });
+      temporal.beginTemporalView(true);
       expect(temporal.previewTemporalCameraCut([0, 0, 0])).toBe(false);
       expect(temporal.lastTemporalCameraPosition.size).toBe(0);
       expect(temporal.temporalCameraCut([0, 0, 0])).toBe(false);
       expect(temporal.previewTemporalCameraCut([20, 0, 0])).toBe(false);
       expect(temporal.temporalCameraCut([20, 0, 0])).toBe(false);
+      expect(temporal.lastTemporalCameraPosition.size).toBe(0);
+      temporal.finishAuthoredFrame(first);
       expect(temporal.lastTemporalCameraPosition.get("left")?.position).toEqual([0, 0, 0]);
-      temporal.authoredFrameId = 2;
+      const second = temporal.beginAuthoredFrame({ source: [], frameId: 2 });
+      temporal.beginTemporalView(true);
       expect(temporal.previewTemporalCameraCut([6, 0, 0])).toBe(true);
       expect(temporal.previewTemporalCameraCut([4, 0, 0])).toBe(false);
       expect(temporal.lastTemporalCameraPosition.get("left")?.frameId).toBe(1);
@@ -65,6 +74,10 @@ describe("view-owned temporal frames", () => {
       temporal.activeViewId = "right";
       expect(temporal.previewTemporalCameraCut([20, 0, 0])).toBe(false);
       expect(temporal.lastTemporalCameraPosition.has("right")).toBe(false);
+      temporal.recordPendingProgramDraw({ programKey: "pending", pass: "forward", material: "fixture" });
+      expect(temporal.holdOutputOnPendingPrograms()).toBe(true);
+      temporal.finishAuthoredFrame(second);
+      expect(temporal.lastTemporalCameraPosition.get("left")?.frameId).toBe(1);
     } finally { renderer.dispose(); }
   });
 

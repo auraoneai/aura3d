@@ -758,6 +758,8 @@ export interface RenderDeviceDiagnostics {
   readonly pendingProgramDraws?: {
     readonly count: number;
     readonly draws: readonly (PendingProgramDraw & { readonly viewId: string | number })[];
+    /** The renderer left the destination untouched because an offscreen pass missed a draw. */
+    readonly presentationHeld?: true;
   };
   readonly drawingPath?: {
     readonly requested: "forward" | "deferred" | "meshlet" | "visibility";

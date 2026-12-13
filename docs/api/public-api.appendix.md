@@ -348,6 +348,9 @@ When a generated forward program is still compiling and no compatible program
 is ready, renderer diagnostics expose `pendingProgramDraws`. The report contains
 the total number of skipped draws and up to 32 entries with the program key,
 pass, material, view, and authored node ID when available.
+For offscreen frames with postprocess, OutputPass, or multiview compositing,
+`presentationHeld` reports that the renderer skipped output and left the
+destination intact. A held frame does not advance temporal history.
 
 ### Animation — SA-01/02/03/04/05/06, SM-03 (lane L8 — LIVE)
 
