@@ -44,7 +44,7 @@ and version, retains every emitted module and successful bundle, and writes
 
 ## Results
 
-Measured Aura3D commit: `71cb7c93ecf5186ba7fc0a1f73dd8649c713ee88` (batch 21).
+Measured Aura3D commit: `7955bf0bc307aff5e118bfbde80c7fd4c642e9ca` (batch 22).
 [Summary](./r187-evaluation-summary.json) ·
 [All 100 per-port receipts](./r187-evaluation-results.jsonl) (one JSON object per line).
 
@@ -52,27 +52,33 @@ Measured Aura3D commit: `71cb7c93ecf5186ba7fc0a1f73dd8649c713ee88` (batch 21).
 | --- | ---: | ---: | ---: | ---: |
 | Existing M1 counter | 37 | 177 (+77) | 40 (+20) | 0 |
 | Expanded mapping table (including generated rows) | 37 | 181 (+81) | 40 (+20) | 0 |
-| Occurrences in the 100 port reports | 149 | 2,127 (+2,027) | 249 (+229) | 0 |
+| Occurrences in the 100 port reports | 149 | 2,126 (+2,026) | 249 (+229) | 0 |
 
 M1 counts table rows, not occurrences. The corpus totals count repeat
 occurrences in different call sites and programs; they are reported separately
 and also exceed the approximate and none thresholds. Zero pending mappings
 does not imply that each applicable capability has a verified route.
 
+The M1 increase from **173 to 177 approximate** is four specific rows:
+`MeshNormalMaterial` and `AfterimagePass` gained approximate routes and
+moved from none to approximate (42 → 40 none); `FXAAPass` and
+`VideoTexture` are newly counted approximate rows. None of the four
+was marked exact or changed the gate.
+
 | Gate | Passed | Failed or blocked |
 | --- | ---: | --- |
 | Browser bundle | 14 | 86 failed: 84 retained Three.js package imports and two could not resolve Node built-ins from the assets package's browser source graph |
 | Entry syntax | 100 | 0 |
-| Browser execution | Not measured | All 100 blocked before ACR: 86 failed their bundle; the other 14 had unresolved JavaScript names |
+| Browser execution | Not measured | 1 pending ACR, 86 failed their bundle, 13 have unresolved JavaScript names |
 
-The 14 bundled entries are not runnable as emitted. For example,
+13 bundled entries are still not runnable as emitted. For example,
 `webgl_geometry_cube` still references `THREE.TextureLoader`, `THREE.Mesh`
 and `THREE.WebGLRenderer` at annotated manual migration points after the
-Three.js import was removed. No browser job was requested because no port
-cleared both prerequisites. The receipts record zero manual edits during
-measurement, not zero manual edits needed. Visual or behavioral equivalence,
-installed-package behavior and coverage of every audited capability remain
-unverified.
+Three.js import was removed. `webgl_materials_texture_canvas` is the one
+port that cleared the static and bundle prerequisites. The receipts record
+zero manual edits during measurement, not zero manual edits needed. Visual
+or behavioral equivalence, installed-package behavior and coverage of every
+audited capability remain unverified.
 
 ### Batch 1: native classic materials, hemisphere lights, boxes and WebGPU probes
 
@@ -274,6 +280,17 @@ not apply to mutable fog sites or unrecognized scene assignments. Fog remains
 approximate because of the runtime flag and renderer differences. M1,
 bundle and run totals did not change.
 
+### Batch 22: coordinated primitive and renderer lifecycle
+
+The native lifecycle migration joins the scene, perspective camera, basic
+material, box mesh, viewport resize and animation loop. It handles per-axis
+rotation and late synchronous construction of a live canvas texture without
+creating a Three renderer or compatibility shim. The canvas-texture port
+bundles with zero unresolved names. The browser spec replays the unedited
+upstream source and verifies its source and output hashes against the receipt
+before testing rendering, rotation and painted texture updates. M1 and build
+counts are unchanged; the run count changes from 0 to 1 pending ACR.
+
 ## Remaining gaps and public routes
 
 The counts above are not all missing engine features. Some constructs have
@@ -285,7 +302,7 @@ Neither kind of gap is counted as resolved.
 | --- | --- |
 | `WebGLRenderer`, `WebGPURenderer`, renderer sizing, frame loops, and render calls | Use `createAuraApp`, a sized mount host, and `app.onFrame` or `app.step`. A drop-in rewrite would need an imperative renderer API that accepts mutable scenes/cameras and preserves render-loop ownership. |
 | `Mesh`, `Scene`, cameras, controls, and live materials | Use scene builders, primitive/model nodes, camera specs and runtime handles. Whole-scene automation must pair construction with downstream transforms, resize, material changes and control events; substituting only the constructors does not preserve behavior. |
-| stats.js FPS/MS panels, click-to-cycle, and explicit `begin/end` spans (38 imports) | `createAuraDiagnosticsOverlay` and `createAuraPerformancePanelSnapshot` consume Aura diagnostics. The corpus uses them on Three renderers, not Aura apps. A standalone equivalent would need caller-driven timing and span boundaries, independent of renderer ownership. |
+| stats.js FPS/MS panels, click-to-cycle, and explicit `begin/end` spans (38 imports) | Once migrated to `createAuraApp`, `diagnostics: { overlay: true }` enables the public overlay, and `createAuraPerformancePanelSnapshot` reads Aura frame data. The remaining Stats calls are on Three renderers; no import rewrite landed before the ACR handoff. Exact click-to-cycle/manual span behavior would need caller-driven timing and UI controls. |
 | lil-gui controllers still present (29 imports) | `createAuraTuneOverlay` supports numeric sliders and string choices. Remaining panels include folders, colors, actions, custom hosts, dynamic controllers and lifecycle operations; equivalent automation needs those controls or a manual UI rewrite. |
 | Inspector (16 imports) | Aura diagnostics and tuning overlays cover individual roles. A direct replacement needs a renderer-attached inspector with renderer lifecycle, GPU timing and parameter-panel integration. |
 | `three/tsl`, `RenderPipeline`, and display nodes | Use `tsl` with `material.node` for supported material graphs, or author a post pass with `app.addPostPass`. The remaining graphs need scene-pass and MRT attachment values, screen sampling and reflection, material references, compute/storage graphs, and composable temporal history, depth-aware filters and lighting passes. Rewriting an import cannot supply those semantics. |
