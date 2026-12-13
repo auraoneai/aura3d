@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vitest";
@@ -20,6 +20,19 @@ it("only attributes a benchmark to the matching clean Git checkout", () => {
 
     expect(benchmarkCheckoutCommit(root, head)).toBe(head);
     expect(() => benchmarkCheckoutCommit(root, "a".repeat(40))).toThrow("marker does not match");
+    const results = join(root, "tools/bench-vs-threejs/results");
+    const wp7Results = join(root, "evidence/vs-threejs/wp7/run-1");
+    mkdirSync(results, { recursive: true });
+    mkdirSync(wp7Results, { recursive: true });
+    writeFileSync(join(results, "run-1.json"), "{}");
+    writeFileSync(join(results, "run-1.md"), "Report");
+    writeFileSync(join(results, "run-1.baseline.png"), "");
+    writeFileSync(join(wp7Results, "wp7.json"), "{}");
+    expect(benchmarkCheckoutCommit(root, head)).toBe(head);
+    git(["add", "tools/bench-vs-threejs/results/run-1.json"]);
+    expect(() => benchmarkCheckoutCommit(root, head)).toThrow("clean source checkout");
+    git(["restore", "--staged", "tools/bench-vs-threejs/results/run-1.json"]);
+
     writeFileSync(source, "modified engine source");
     expect(() => benchmarkCheckoutCommit(root, head)).toThrow("clean source checkout");
     git(["add", "engine.ts"]);

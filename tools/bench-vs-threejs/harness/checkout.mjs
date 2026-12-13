@@ -2,14 +2,24 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 
-const benchmarkControls = ["candidate.json", "wp7-record", "wp7-nominify"]
-  .map((name) => `:(exclude)tools/bench-vs-threejs/${name}`);
+const benchmarkGeneratedPaths = [
+  "tools/bench-vs-threejs/candidate.json",
+  "tools/bench-vs-threejs/wp7-record",
+  "tools/bench-vs-threejs/wp7-nominify",
+  "tools/bench-vs-threejs/results/*.json",
+  "tools/bench-vs-threejs/results/*.md",
+  "tools/bench-vs-threejs/results/*.png",
+  "evidence/vs-threejs/wp7/*/wp7.json"
+].map((path) => `:(exclude,glob)${path}`);
 
 export function benchmarkCheckoutCommit(root, expected) {
   const git = (args) => execFileSync("git", args, { cwd: root, encoding: "utf8" }).trim();
   const commit = git(["rev-parse", "--verify", "HEAD"]);
-  const status = git(["status", "--porcelain", "--untracked-files=all", "--", ".", ...benchmarkControls]);
-  if (status) throw new Error("Benchmark evidence requires a clean source checkout. Commit or move the working changes first.");
+  const trackedChanges = git(["status", "--porcelain", "--untracked-files=no"]);
+  const untrackedInputs = git(["ls-files", "--others", "--exclude-standard", "--", ".", ...benchmarkGeneratedPaths]);
+  if (trackedChanges || untrackedInputs) {
+    throw new Error("Benchmark evidence requires a clean source checkout. Commit or move the working changes first.");
+  }
   if (expected !== undefined && commit !== expected) throw new Error("Benchmark candidate marker does not match the checked-out commit.");
   return commit;
 }
