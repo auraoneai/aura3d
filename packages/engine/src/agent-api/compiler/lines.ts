@@ -530,9 +530,17 @@ function overlayRenderState(spec: AuraMaterialSpec | undefined, base: ReturnType
   return { ...(base ?? {}), blend: true, depthWrite: false, depthTest: false };
 }
 
+function liveStrokeWidth(data: LiveLineData): number | undefined {
+  return expandedLineWidth({ line: "segments", width: data.width, worldUnits: data.worldUnits });
+}
+
+function compileLiveLineRecord(node: AuraLineNode, ctx: SceneCompileContext, data: LiveLineData): ParityRecord {
+  return compileLineRecord(node, ctx, data, { ...node, width: data.width, worldUnits: data.worldUnits });
+}
+
 /**
  * Rewrite a live segments line (helpers.live*) in place. The first non-empty write builds the record;
- * later writes reuse its vertex buffer, which grows only when the segment count exceeds its capacity.
+ * later writes reuse its vertex buffer. A layout change is applied before the next draw is collected.
  */
 function writeLiveLineData(node: AuraLineNode, ctx: SceneCompileContext, data: LiveLineData): void {
   if (node.line !== "segments") throw new AuraRuntimeError("invalid-line-spec", "live line data requires a lines.segments node");
@@ -542,30 +550,40 @@ function writeLiveLineData(node: AuraLineNode, ctx: SceneCompileContext, data: L
   if (!record) {
     // First segments of a line that mounted empty: it is drawn from the next frame.
     if (data.positions.length === 0) return;
-    lineRecords.set(node, compileLineRecord(node, ctx, data));
+    lineRecords.set(node, compileLiveLineRecord(node, ctx, data));
     return;
   }
-  if (record.kind !== "line") throw new AuraRuntimeError("invalid-line-spec", "live line data requires a solid (not dashed) segments line");
-  record.geometry.updateLineSegments(data.positions, data.colors);
+  const width = liveStrokeWidth(data);
+  if ((record.kind === "fat") !== (width !== undefined)) return;
+  if (record.material instanceof ScreenSpaceLineMaterial && width !== undefined) {
+    const segments = segmentsForData(data, node.line, record.label);
+    const matrix = record.lastDistanceMatrix ?? modelMatrixFor(node, undefined);
+    record.geometry.updateScreenSpaceLineSegments(withWorldDistances(segments, matrix));
+    record.lineSegments = segments;
+    record.material.width = width;
+    record.material.setParameter("u_lineWorldUnits", data.worldUnits === true ? 1 : 0);
+  } else {
+    record.geometry.updateLineSegments(data.positions, data.colors);
+  }
   record.lineData = data;
 }
 
 setLiveNodeReader((handle) => runtimeNodeQueryState(handle as AuraRuntimeNodeHandle)?.node);
 setLiveLineWriter((mount: LiveLineMount, data) => writeLiveLineData(mount.node as AuraLineNode, mount.ctx as SceneCompileContext, data));
 
-function compileLineRecord(node: AuraLineNode, ctx: SceneCompileContext, initial?: LineData): ParityRecord {
+function compileLineRecord(node: AuraLineNode, ctx: SceneCompileContext, initial?: LineData, style: AuraLineNode = node): ParityRecord {
   const label = `l6.line.${runtimeIdOf(node)}`;
   const positions = normalizeLinePositions(node.positions, 2, `line node "${label}"`);
   if (node.colors && node.colors.length !== positions.length) throw new Error(`${label} colors must match positions length`);
   const data = initial ?? { positions, ...(node.colors ? { colors: node.colors.map(parseAuraColor) } : {}) };
   const segmentsList = segmentsForData(data, node.line, label);
-  validateLineDashOptions(node, label);
-  validateLineStrokeOptions(node, label);
-  const dashed = node.dashed === true || (node.dashSize ?? 0) > 0;
-  if (expandedLineWidth(node) !== undefined || dashed) {
+  validateLineDashOptions(style, label);
+  validateLineStrokeOptions(style, label);
+  const dashed = style.dashed === true || (style.dashSize ?? 0) > 0;
+  if (expandedLineWidth(style) !== undefined || dashed) {
     const initialMatrix = modelMatrixFor(node, undefined);
     const geometry = Geometry.screenSpaceLineSegments(withWorldDistances(segmentsList, initialMatrix));
-    const record = makeRecord(geometry, lineMaterial(node, ctx, segmentsList, label), "fat", label, segmentsList, initialMatrix);
+    const record = makeRecord(geometry, lineMaterial(style, ctx, segmentsList, label), "fat", label, segmentsList, initialMatrix);
     record.lineData = data;
     return record;
   }
@@ -574,7 +592,7 @@ function compileLineRecord(node: AuraLineNode, ctx: SceneCompileContext, initial
     segmentsList.flatMap((segment) => [segment.start, segment.end]),
     data.colors ? segmentsList.flatMap((segment) => [segment.startColor!, segment.endColor!]) : undefined
   );
-  const record = makeRecord(geometry, lineMaterial(node, ctx, segmentsList, label), "line", label);
+  const record = makeRecord(geometry, lineMaterial(style, ctx, segmentsList, label), "line", label);
   record.lineData = data;
   return record;
 }
@@ -590,7 +608,7 @@ export const lineNodeHandler: NodeHandler<{ readonly kind: "line" }> = {
       // A live line (helpers.live*) is authored empty; its binding carries the first frame's segments.
       const live = liveLineBindingFor(lineNode.runtime);
       if (live) {
-        if (live.initial && live.initial.positions.length > 0) lineRecords.set(node, compileLineRecord(lineNode, ctx, live.initial));
+        if (live.initial && live.initial.positions.length > 0) lineRecords.set(node, compileLiveLineRecord(lineNode, ctx, live.initial));
         out.feature("vfx.parityLines");
         return;
       }
@@ -616,6 +634,13 @@ export const lineNodeHandler: NodeHandler<{ readonly kind: "line" }> = {
     const live = liveLineBindingFor(liveHandle);
     if (live) live.mount = { node: lineNode, ctx };
     let record = lineRecords.get(node);
+    if (record && live?.initial && (record.kind === "fat") !== (liveStrokeWidth(live.initial) !== undefined)) {
+      // The prior frame's collector may already have held a reference when the reader changed layouts.
+      const next = compileLiveLineRecord(lineNode, ctx, live.initial);
+      record.dispose();
+      record = next;
+      lineRecords.set(node, record);
+    }
     if (!record) {
       // Empty source lines still acquire resources when populated later via a
       // handle. No GPU objects are allocated until there is a segment to draw.

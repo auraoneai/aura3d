@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { group, helpers, lights, primitives, scene } from "../../../packages/engine/src/agent-api/index.js";
+import { group, helpers, lights, lines, primitives, scene } from "../../../packages/engine/src/agent-api/index.js";
 import type { AuraApp, AuraLineNode, AuraRuntimeNodeHandle, AuraVec3 } from "../../../packages/engine/src/agent-api/nodes/types.js";
 import { lineNodeHandler } from "../../../packages/engine/src/agent-api/compiler/lines.js";
 import { descriptorToAuraLightData, physicalLightDescriptor } from "../../../packages/engine/src/agent-api/compiler/lights.js";
@@ -7,7 +7,7 @@ import { publishActorPose, publishFrameCollected, type ActorPoseNode, type Actor
 import { createAuraRuntimeNodeRegistry, runtimeNodeQueryState } from "../../../packages/engine/src/agent-api/app/runtimeNodes.js";
 import { resolveQrFlags } from "../../../packages/engine/src/contracts/flags.js";
 import type { SceneCompileContext } from "../../../packages/engine/src/contracts/compiler.js";
-import { MockRenderDevice, type Geometry } from "../../../packages/rendering/src";
+import { MockRenderDevice, ScreenSpaceLineMaterial, type Geometry } from "../../../packages/rendering/src";
 
 // three.js r187 parity, helpers: a helper bound to a scene object follows it, rewrites one retained
 // line buffer in place and releases that buffer when removed.
@@ -378,6 +378,41 @@ describe("live helpers: in-place updates and resource lifetime", () => {
     grown.dispose();
     h.release(node);
     h.release(grownNode);
+    expect(h.device.getDiagnostics().buffers).toBe(0);
+  });
+
+  it("retains a live wide stroke and applies later changes to its units and width", () => {
+    const h = harness(scene());
+    let width: number | undefined = 0.25;
+    let worldUnits = true;
+    let end = 1;
+    const helper = helpers.live(h.app, () => lines.segments({
+      points: [[0, 0, 0], [end, 0, 0]], width, ...(width === undefined ? {} : { worldUnits })
+    }));
+    const node = h.nodeOf(helper.handle!);
+    const first = h.frame([helper.handle])[0]!;
+    expect(first.geometry.topology).toBe("triangles");
+    expect(first.material).toBeInstanceOf(ScreenSpaceLineMaterial);
+    const material = first.material as ScreenSpaceLineMaterial;
+    expect(material.width).toBe(0.25);
+    expect(material.getParameter("u_lineWorldUnits")).toBe(1);
+
+    width = 6;
+    worldUnits = false;
+    end = 2;
+    const second = h.frame([helper.handle])[0]!;
+    expect(second.geometry).toBe(first.geometry);
+    expect(second.material).toBe(material);
+    expect(material.width).toBe(6);
+    expect(material.getParameter("u_lineWorldUnits")).toBe(0);
+    expect(second.geometry.vertexBuffer.getAttribute(0, "lineEnd")[0]).toBe(2);
+
+    width = undefined;
+    h.frame([helper.handle]);
+    expect(h.frame([helper.handle])[0]!.geometry.topology).toBe("lines");
+    expect(first.geometry.disposed).toBe(true);
+    helper.dispose();
+    h.release(node);
     expect(h.device.getDiagnostics().buffers).toBe(0);
   });
 
