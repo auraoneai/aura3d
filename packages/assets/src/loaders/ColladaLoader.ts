@@ -300,7 +300,8 @@ export function parseCollada(source: string, options: ColladaImportOptions = {})
       const xmag = x ? finite(x, "camera xmag") * unitMeter : y ? finite(y, "camera ymag") * aspect * unitMeter : NaN;
       const ymag = y ? finite(y, "camera ymag") * unitMeter : xmag / aspect;
       if (!(xmag > 0 && ymag > 0)) throw new Error("COLLADA orthographic magnification is invalid");
-      out = { type: "orthographic", orthographic: { xmag, ymag, znear: near, zfar: far } };
+      // COLLADA stores the full view spans. glTF stores half extents.
+      out = { type: "orthographic", orthographic: { xmag: xmag / 2, ymag: ymag / 2, znear: near, zfar: far } };
     }
     if (camera.attributes.id) cameraById.set(camera.attributes.id, cameras.length);
     cameras.push({ name: camera.attributes.name ?? camera.attributes.id, ...out });
