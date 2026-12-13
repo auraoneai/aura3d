@@ -359,7 +359,8 @@
     },
     {
       "name": "@aura3d/physics",
-      "file": "packages/physics/src/index.ts"
+      "file": "packages/physics/src/index.ts",
+      "browserFile": "packages/physics/src/index.ts"
     },
     {
       "name": "@aura3d/navigation-recast",
@@ -465,7 +466,8 @@
     },
     {
       "name": "@aura3d/engine/physics",
-      "file": "packages/physics/src/index.ts"
+      "file": "packages/physics/src/index.ts",
+      "browserFile": "packages/physics/src/index.ts"
     },
     {
       "name": "@aura3d/engine/animation",
@@ -540,7 +542,9 @@
     {
       "name": "./physics",
       "source": "packages/physics/src/index.ts",
-      "dist": "./dist/physics/index.js"
+      "dist": "./dist/physics/index.js",
+      "browser": "packages/engine/src/public/browser-physics.ts",
+      "browserDist": "./dist/engine/public/browser-physics.js"
     },
     {
       "name": "./physics/solverless",

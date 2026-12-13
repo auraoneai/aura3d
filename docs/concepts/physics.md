@@ -78,6 +78,8 @@ declared bodies start loading the solver during mount. Await `app.ready()` after
 `app.physics.ready?.()` before using imperative app physics. For standalone worlds and genre kits, call
 `await preloadPhysics()` from `@aura3d/engine` before the first synchronous construction. You can also use
 `await physics.worldAsync(options)` when you want to create a standalone world and load the solver in one step.
+The existing `await ensurePhysics()` from `@aura3d/engine/physics` also prepares the browser root for synchronous
+construction, including apps that explicitly select `physics: { load: "eager" }`.
 Node and Vite plugin builds using `physics: "auto"` or `physics: true` keep eager initialization for apps that use
 physics. Other bundlers can select `aura3d-physics-eager` if they need the same synchronous startup.
 
