@@ -16,6 +16,40 @@ export interface AuraFittableTexture {
   readonly texture: { readonly width: number; readonly height: number };
 }
 
+interface TextureFitOptions {
+  readonly preserveRotationAndCenter?: boolean;
+}
+
+interface HalfFloatOptions {
+  readonly overflow?: "infinity" | "saturate";
+  readonly rejectNonFinite?: boolean;
+}
+
+function encodeHalfFloat(value: number): number;
+function encodeHalfFloat(value: number, options: HalfFloatOptions): number;
+function encodeHalfFloat(value: number, options?: HalfFloatOptions): number {
+  if (options?.rejectNonFinite && !Number.isFinite(value)) {
+    throw new AuraRuntimeError("unsupported-texture", "texture.toHalfFloat requires a finite HDR sample");
+  }
+  const bits = toHalfFloat(options?.overflow === "saturate" ? Math.max(-65504, Math.min(value, 65504)) : value);
+  if (options?.rejectNonFinite && (bits & 0x7c00) === 0x7c00) {
+    throw new AuraRuntimeError("unsupported-texture", "texture.toHalfFloat HDR sample exceeds the finite half-float range");
+  }
+  return bits;
+}
+
+function applyFit<T extends AuraFittableTexture>(
+  handle: T, repeat: T["repeat"], offset: T["offset"], options?: TextureFitOptions
+): T {
+  handle.repeat = repeat;
+  handle.offset = offset;
+  if (!options?.preserveRotationAndCenter) {
+    handle.rotation = 0;
+    handle.center = [0, 0];
+  }
+  return handle;
+}
+
 /** RGBA pixels with their size: an `ImageData`, or the same shape with any 8-bit or float array. */
 export interface AuraPixelImage<T extends Uint8Array | Uint8ClampedArray | Float32Array = Uint8Array | Uint8ClampedArray | Float32Array> {
   readonly width: number;
@@ -51,7 +85,9 @@ export const textureUtilBuilders = {
    * Fit the whole image inside a surface of the given aspect ratio (width /
    * height) without cropping, centred, like CSS `object-fit: contain` (three's
    * `TextureUtils.contain`). It sets `repeat` and `offset`, clears `rotation`
-   * and `center`, and returns the handle. The bars beside the image sample
+   * and `center` by default, and returns the handle. Pass
+   * `{ preserveRotationAndCenter: true }` to retain the authored pivot.
+   * The bars beside the image sample
    * outside 0..1: keep the default clamped wrap, or give the image a border.
    *
    * @example
@@ -62,22 +98,20 @@ export const textureUtilBuilders = {
    * texture.contain(poster, 16 / 9); // show all of it on a 16:9 screen quad
    * ```
    */
-  contain<T extends AuraFittableTexture>(handle: T, aspect: number): T {
+  contain<T extends AuraFittableTexture>(handle: T, aspect: number, options?: TextureFitOptions): T {
     requireAspect(aspect);
     const ratio = imageAspect(handle) / aspect;
     // ratio > 1: the image is wider than the surface, so it spans the width and the surface's height covers `ratio` image heights.
-    handle.repeat = ratio > 1 ? [1, ratio] : [1 / ratio, 1];
-    handle.offset = ratio > 1 ? [0, (1 - ratio) / 2] : [(1 - 1 / ratio) / 2, 0];
-    handle.rotation = 0;
-    handle.center = [0, 0];
-    return handle;
+    return applyFit(handle, ratio > 1 ? [1, ratio] : [1 / ratio, 1],
+      ratio > 1 ? [0, (1 - ratio) / 2] : [(1 - 1 / ratio) / 2, 0], options);
   },
 
   /**
    * Fill a surface of the given aspect ratio with the image, cropping what
    * does not fit, centred, like CSS `object-fit: cover` (three's
    * `TextureUtils.cover`). Sets `repeat` and `offset`, clears `rotation` and
-   * `center`, and returns the handle.
+   * `center` by default, and returns the handle. Pass
+   * `{ preserveRotationAndCenter: true }` to retain the authored pivot.
    *
    * @example
    * ```ts
@@ -87,21 +121,19 @@ export const textureUtilBuilders = {
    * texture.cover(photo, 1); // crop to a square tile
    * ```
    */
-  cover<T extends AuraFittableTexture>(handle: T, aspect: number): T {
+  cover<T extends AuraFittableTexture>(handle: T, aspect: number, options?: TextureFitOptions): T {
     requireAspect(aspect);
     const ratio = imageAspect(handle) / aspect;
     // ratio > 1: the image is wider than the surface, so only 1 / ratio of its width is shown.
-    handle.repeat = ratio > 1 ? [1 / ratio, 1] : [1, ratio];
-    handle.offset = ratio > 1 ? [(1 - 1 / ratio) / 2, 0] : [0, (1 - ratio) / 2];
-    handle.rotation = 0;
-    handle.center = [0, 0];
-    return handle;
+    return applyFit(handle, ratio > 1 ? [1 / ratio, 1] : [1, ratio],
+      ratio > 1 ? [(1 - 1 / ratio) / 2, 0] : [0, (1 - ratio) / 2], options);
   },
 
   /**
    * Stretch the image over the whole surface, ignoring its aspect ratio, like
    * CSS `object-fit: fill` (three's `TextureUtils.fill`): the identity UV
-   * transform. Returns the handle.
+   * transform by default. Pass `{ preserveRotationAndCenter: true }` to
+   * reset only repeat and offset. Returns the handle.
    *
    * @example
    * ```ts
@@ -111,12 +143,8 @@ export const textureUtilBuilders = {
    * texture.fill(texture.cover(photo, 2)); // undo an earlier fit
    * ```
    */
-  fill<T extends AuraFittableTexture>(handle: T): T {
-    handle.repeat = [1, 1];
-    handle.offset = [0, 0];
-    handle.rotation = 0;
-    handle.center = [0, 0];
-    return handle;
+  fill<T extends AuraFittableTexture>(handle: T, options?: TextureFitOptions): T {
+    return applyFit(handle, [1, 1], [0, 0], options);
   },
 
   /**
@@ -146,7 +174,9 @@ export const textureUtilBuilders = {
 
   /**
    * Number to IEEE 754 half-float bits, for `rgba16f`, `rg16f` and `r16f` data
-   * textures (three's `DataUtils.toHalfFloat`).
+   * textures (three's `DataUtils.toHalfFloat`). Pass `{ overflow: "saturate" }`
+   * for r187-style clamping to the finite range. `rejectNonFinite` rejects
+   * inputs or encoded samples that would not be finite before upload.
    *
    * @example
    * ```ts
@@ -156,7 +186,7 @@ export const textureUtilBuilders = {
    * const hdr = texture.data({ width: 1, height: 1, format: "rgba16f", data });
    * ```
    */
-  toHalfFloat: (value: number): number => toHalfFloat(value),
+  toHalfFloat: encodeHalfFloat,
 
   /**
    * IEEE 754 half-float bits to a number (three's `DataUtils.fromHalfFloat`).
