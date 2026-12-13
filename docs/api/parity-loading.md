@@ -104,6 +104,8 @@ const app = createAuraApp(document.querySelector("canvas")!, { scene: scene().ad
 await app.ready();
 ```
 
+Required `EXT_meshopt_compression` and `KHR_meshopt_compression` streams can omit the uncompressed fallback buffer in both JSON glTF and GLB. All views into an omitted buffer must have compressed sources for the required extension.
+
 ### Draco and KTX2/Basis still need their decoder files deployed
 
 These two decoders are WebAssembly files loaded by URL. Add the plugin and they are served in development and copied on build. This is the same requirement three.js has (it needs the files hosted and a decoder path set).
@@ -162,7 +164,8 @@ A stock `vite build` of an app that imports `@aura3d/engine` succeeds against th
 - Rendered, software WebGL2: `tests/browser/parity-loading-decoders.spec.ts` (3 tests). With every request under `/aura-decoders/` answered 404, `meshopt-spheres.glb` renders an orange sphere (more than 400 subject pixels of 9216) and reports no error. Under the same condition `draco-spheres.glb` draws nothing and reports the named error. With the decoder directory served, `draco-spheres.glb` and `ktx2-spheres.glb` both render.
 - A stock Vite 7.3.2 production build of a one-file app (no plugin, no stubs, built against `dist`) rendered `meshopt-spheres.glb` on software WebGL2 (1707 subject pixels, no errors). This check was run by hand and is not a repository test.
 - Rendered, software WebGPU: `tests/browser/parity-loading-decoders-webgpu.spec.ts` (3 tests, the same three cases with fallback refused). `meshopt-spheres.glb` renders with no decoder deployed (1701 orange pixels of 9216, same bounding box as WebGL2), `draco-spheres.glb` reports the same named error and draws nothing, and with the decoder directory served `draco-spheres.glb` and `ktx2-spheres.glb` both render.
-- Not verified: a real GPU; `KHR_meshopt_compression` (no fixture with that extension name is in the repository); a Basis-compressed KTX2 texture in a browser (`ktx2-spheres.glb` holds an uncompressed RGBA KTX2 image).
+- Unit: `tests/assets/gltf-compression-decoders.test.ts` encodes and decodes Meshopt v0 and v1 triangles in JSON glTF and GLB with and without uncompressed fallback bytes. It also checks v1 color and index streams.
+- Not verified: a real GPU; `KHR_meshopt_compression` through the installed browser decoder; a Basis-compressed KTX2 texture in a browser (`ktx2-spheres.glb` holds an uncompressed RGBA KTX2 image).
 
 ## Loading manager: `createAuraApp({ loading })` and `app.loading`
 

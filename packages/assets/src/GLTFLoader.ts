@@ -48,6 +48,7 @@ const MAX_RENDERABLE_SKIN_JOINTS = 1024;
 interface GLTFBuffer {
   readonly uri?: string;
   readonly byteLength: number;
+  readonly extensions?: Partial<Record<typeof GLTF_MESHOPT_EXTENSION_NAMES[number], { readonly fallback?: boolean }>>;
 }
 
 interface GLTFBufferView {
@@ -1057,7 +1058,10 @@ export class GLTFLoader implements AssetLoader<GLTFAsset> {
       throw new Error(`Unsupported required glTF extensions: ${unsupportedRequiredExtensions.join(", ")}`);
     }
 
-    const rawBuffers = await Promise.all((json.buffers ?? []).map((buffer, index) => loadBuffer(buffer, index, document, effectiveRequest, dependencyContext)));
+    const placeholders = meshoptFallbackPlaceholders(document);
+    const rawBuffers = await Promise.all((json.buffers ?? []).map((buffer, index) =>
+      placeholders.has(index) ? new ArrayBuffer(0) : loadBuffer(buffer, index, document, effectiveRequest, dependencyContext)
+    ));
     const prepared = await prepareBufferViews(json, rawBuffers, this.options.meshoptDecoder);
     const buffers = prepared.buffers;
     json = prepared.json;
@@ -4143,6 +4147,45 @@ async function loadDocument(request: AssetLoadRequest): Promise<GLTFDocument> {
   }
 }
 
+function meshoptFallbackPlaceholders(document: GLTFDocument): ReadonlySet<number> {
+  const { json } = document;
+  const missing = new Set<number>();
+  for (const [index, buffer] of (json.buffers ?? []).entries()) {
+    if (buffer.uri === undefined && !(index === 0 && document.binaryChunk)) missing.add(index);
+  }
+  if (missing.size === 0) return missing;
+
+  const owners = new Map<number, typeof GLTF_MESHOPT_EXTENSION_NAMES[number]>();
+  for (const [viewIndex, view] of (json.bufferViews ?? []).entries()) {
+    const isFallback = missing.has(view.buffer);
+    for (const name of GLTF_MESHOPT_EXTENSION_NAMES) {
+      const extension = view.extensions?.[name];
+      if (extension && missing.has(extension.buffer)) {
+        throw new Error(`glTF bufferView ${viewIndex} ${name} sources bytes from unavailable buffer ${extension.buffer}`);
+      }
+    }
+    if (!isFallback) continue;
+    const meshopt = resolveMeshoptCompressionExtension(view);
+    if (!meshopt || !json.extensionsRequired?.includes(meshopt.name)) {
+      throw new Error(`glTF buffer ${view.buffer} is missing a uri and no GLB BIN chunk is available for bufferView ${viewIndex}, which has no required meshopt fallback`);
+    }
+    const { name, extension } = meshopt;
+    const buffer = json.buffers![view.buffer]!;
+    validateBufferDescriptor(view.buffer, buffer);
+    validateBufferViewDescriptor(viewIndex, view);
+    if ((view.byteOffset ?? 0) + view.byteLength > buffer.byteLength || view.byteLength !== extension.count * extension.byteStride) {
+      throw new Error(`glTF bufferView ${viewIndex} ${name} has an invalid fallback byte range`);
+    }
+    const other = GLTF_MESHOPT_EXTENSION_NAMES.find((candidate) => candidate !== name)!;
+    const owner = owners.get(view.buffer);
+    if ((owner && owner !== name) || buffer.extensions?.[other]?.fallback === true || view.extensions?.[other]) {
+      throw new Error(`glTF buffer ${view.buffer} has conflicting meshopt fallback extensions`);
+    }
+    owners.set(view.buffer, name);
+  }
+  return new Set(owners.keys());
+}
+
 async function loadBuffer(
   buffer: GLTFBuffer,
   index: number,
@@ -4159,17 +4202,6 @@ async function loadBuffer(
       return buffer.byteLength === document.binaryChunk.byteLength
         ? document.binaryChunk
         : document.binaryChunk.slice(0, buffer.byteLength);
-    }
-    // gltf-transform writes EXT_meshopt_compression payloads with a second
-    // `fallback`-marked buffer whose uncompressed bytes are declared but not
-    // shipped — the required-extension contract means every accessor reaches
-    // its data through the compressed views in buffer 0. Decoders-capable
-    // readers (prepareBufferViews rewires them) never dereference the stub.
-    const meshoptFallback = (buffer as GLTFBuffer & {
-      extensions?: Record<string, { fallback?: boolean } | undefined>;
-    }).extensions?.EXT_meshopt_compression?.fallback === true;
-    if (index > 0 && document.binaryChunk && meshoptFallback) {
-      return new ArrayBuffer(buffer.byteLength);
     }
     throw new Error(`glTF buffer ${index} is missing a uri and no GLB BIN chunk is available`);
   }
@@ -4346,7 +4378,7 @@ async function prepareBufferViews(
     const decoded = toOwnedArrayBuffer(await meshoptDecoder(source, descriptor));
     const expectedByteLength = extension.count * extension.byteStride;
     if (decoded.byteLength !== expectedByteLength) {
-      throw new Error(`glTF bufferView ${index} EXT_meshopt_compression decoded ${decoded.byteLength} bytes but expected ${expectedByteLength}`);
+      throw new Error(`glTF bufferView ${index} ${name} decoded ${decoded.byteLength} bytes but expected ${expectedByteLength}`);
     }
     const decodedBufferIndex = preparedBuffers.length;
     preparedBuffers.push(decoded);
