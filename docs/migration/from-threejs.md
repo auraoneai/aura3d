@@ -68,11 +68,12 @@ Verdicts come straight from `mappings.ts`. `exact` means the target behaves the 
 | 18 | `PointLight` / `SpotLight` | `lights.point` / `lights.spot` | approximate | |
 | 19 | `AmbientLight` / `HemisphereLight` | `lights.ambient` | approximate | Hemisphere collapses to ambient |
 | 20 | `GLTFLoader.load` | `model(assets.x, { targetHeight })` | approximate | Needs a typed asset with sha256; raw URLs are rejected |
-| 21 | `RGBELoader.load` + `PMREMGenerator` | `environments.hdri({ texture })` | approximate | Loader and PMREM collapse into one node |
+| 21 | `HDRLoader` / `RGBELoader` and `PMREMGenerator` | `environments.hdri({ texture })` or `environments.hdri({ url })` | approximate | Add an environment node for lighting. Use `await texture.load(url)` for standalone texture sampling. |
 | 22 | `TextureLoader.load` | typed texture asset | approximate | |
 | 23 | `OrbitControls` | `camera.orbit(...)` / `interactions.orbit({ target })` | approximate | `target` is a node name, not a point |
 | 24 | `EffectComposer` | `effects.*` scene nodes | approximate | No composer object; passes become nodes |
 | 25 | `UnrealBloomPass` | `effects.bloom({ intensity, threshold, radius })` | approximate | |
+| — | `SMAAPass` | `effects.antiAlias({ mode: "smaa" })` | approximate | Add the emitted node to the scene and compare rendered edges. |
 | 26 | `OutputPass` | `createAuraApp({ output })` | approximate | Output stage is built in |
 | 27 | `ShaderPass` | `app.addPostPass` / `effects.shaderPass({ glsl })` | approximate | |
 | 28 | `SSAOPass` / `GTAOPass` | `effects.ambientOcclusion` | approximate | Depth and quality differ |

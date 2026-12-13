@@ -31,9 +31,8 @@ function createCodemodPostprocessWarnings(source: string): readonly ThreeCompatC
   if (matched.length === 0) return [];
   return [{
     code: "postprocessing-codemod",
-    message: "three postprocessing imports are construct-mapped by `aura3d migrate three`, not specifier-rewritten: "
+    message: "Run `aura3d migrate three` for construct rewrites or manual migration guidance for these add-ons. "
       + matched.map(([spec, target]) => `${spec} → ${target}`).join("; ")
-      + ". Run the codemod; the emitted code drops these imports and emits the equivalent effects.* / app.addPostPass calls."
   }];
 }
 

@@ -12,6 +12,30 @@ import { buildMigrateReport } from "../../../packages/aura3d-cli/src/migrate-thr
 // report `pending` + a `parityPending` TODO naming the landing lane.
 
 describe("aura3d migrate three", () => {
+  it("replaces an r187 SMAA add-on import and emits the public SMAA mode", () => {
+    const result = emitMigratedSource([
+      'import { SMAAPass } from "three/addons/postprocessing/SMAAPass.js";',
+      "export const aa = new SMAAPass();"
+    ].join("\n"));
+    expect(result.code).toContain('import { effects } from "@aura3d/engine";');
+    expect(result.code).toContain('export const aa = effects.antiAlias({ mode: "smaa" })');
+    expect(result.code).not.toMatch(/^\s*import .*from "three/m);
+    expect(result.rows.map((row) => row.mapping)).toEqual(["approximate", "approximate"]);
+  });
+
+  it.each(["HDRLoader", "RGBELoader"])("gives manual environment and texture routes for %s", (loader) => {
+    const result = emitMigratedSource([
+      `import { ${loader} } from "three/addons/loaders/${loader}.js";`,
+      `const loader = new ${loader}();`,
+      'const hdr = await loader.loadAsync("room.hdr");'
+    ].join("\n"));
+    expect(result.code).toContain("environments.hdri({ texture: assets.<hdrKey> })");
+    expect(result.code).toContain("await texture.load(url)");
+    expect(result.rows).toEqual(expect.arrayContaining([
+      expect.objectContaining({ construct: `${loader}.loadAsync`, mapping: "approximate" })
+    ]));
+  });
+
   const cases: Readonly<Record<string, { readonly source: string; readonly expectContains: string[]; readonly mapping: string }>> = {
     Scene: { source: `import * as THREE from "three";\nconst s = new THREE.Scene();`, expectContains: ["scene()", "@aura3d/engine"], mapping: "approximate" },
     PerspectiveCamera: { source: `import * as THREE from "three";\nconst c = new THREE.PerspectiveCamera(50, 1.6, 0.1, 100);`, expectContains: ["camera.perspective({ fov: 50, near: 0.1, far: 100 })", "aspect 1.6"], mapping: "approximate" },
@@ -42,7 +66,7 @@ describe("aura3d migrate three", () => {
     PMREMGenerator: { source: `const p = new THREE.PMREMGenerator(renderer);`, expectContains: ["a3d: PMREMGenerator → environments.capture", "SH-07"], mapping: "approximate" },
     RoomEnvironment: { source: `const e = new RoomEnvironment();`, expectContains: ["environments.neutral()"], mapping: "approximate" },
     UnrealBloomPass: { source: `new UnrealBloomPass(new THREE.Vector2(800, 600), 0.9, 0.35, 0.8)`, expectContains: ["effects.bloom({ intensity: 0.9, radius: 0.35, threshold: 0.8 })", "resolution"], mapping: "approximate" },
-    SMAAPass: { source: `new SMAAPass(800, 600)`, expectContains: ["effects.antiAlias({})", "smaa is not implemented"], mapping: "approximate" },
+    SMAAPass: { source: `new SMAAPass()`, expectContains: ['effects.antiAlias({ mode: "smaa" })', "verify rendered edges"], mapping: "approximate" },
     BokehPass: { source: `new BokehPass(scene, camera, { focus: 5, aperture: 0.001, maxblur: 0.01 })`, expectContains: ["effects.depthOfField({ focus: 5, aperture: 0.001, maxBlur: 0.01 })"], mapping: "approximate" },
     OutputPass: { source: `new OutputPass()`, expectContains: ["a3d: OutputPass → output"], mapping: "approximate" },
     ShaderPass: { source: `new ShaderPass(MyShader)`, expectContains: ["a3d: ShaderPass → app.addPostPass"], mapping: "approximate" },

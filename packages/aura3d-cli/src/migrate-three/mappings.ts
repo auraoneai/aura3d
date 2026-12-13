@@ -166,8 +166,16 @@ export const THREE_TO_A3D_MAPPINGS: readonly ThreeMapping[] = [
   // ── Loaders and assets ───────────────────────────────────────────────
   { construct: "GLTFLoader", target: "model", emit: "comment", mapping: "approximate", note: "loader objects disappear — the load call becomes model(assets.<typedKey>); see the .load row." },
   { construct: "GLTFLoader.load", target: "model", engineImport: "model", mapping: "approximate", note: "loader.load(url) becomes model(assets.<typedKey>) — register the GLB via `aura3d assets add` and reference the generated asset key." },
-  { construct: "RGBELoader", target: "environments.hdri", emit: "comment", mapping: "approximate", note: "loader objects disappear — RGBELoader+PMREMGenerator collapses into environments.hdri; see the .load row." },
-  { construct: "RGBELoader.load", target: "environments.hdri", engineImport: "environments", mapping: "approximate", note: "RGBELoader + PMREMGenerator collapses into environments.hdri({ texture: assets.<hdrKey> }); register the .hdr via `aura3d assets add`." },
+  ...["HDRLoader", "RGBELoader"].flatMap((loader): ThreeMapping[] => [
+    { construct: loader, target: "environments.hdri", emit: "comment", mapping: "approximate", note: "Choose the migration by use. The load mapping covers environments and standalone textures." },
+    ...["load", "loadAsync"].map((method): ThreeMapping => ({
+      construct: `${loader}.${method}`,
+      target: "environments.hdri",
+      emit: "comment",
+      mapping: "approximate",
+      note: "For environment lighting, add environments.hdri({ texture: assets.<hdrKey> }) after registering the .hdr via `aura3d assets add`, or use environments.hdri({ url }). For standalone sampling, use await texture.load(url) and pass the resulting handle to the material."
+    }))
+  ]),
   { construct: "TextureLoader", target: "texture.load", emit: "comment", engineImport: "texture", mapping: "approximate", note: "texture.load(url, opts) is public (ST-07) — async decode to TextureHandle over @aura3d/assets; .exr URLs route to rgba16f/rgba32f; progress/error events ride createAuraApp({ onAssetProgress, onAssetError })." },
   { construct: "TextureLoader.load", target: "assets", mapping: "approximate", note: "TextureLoader.load(url) maps to a typed aura-assets texture ref (assets.<key>) plus material options." },
   { construct: "CubeTextureLoader", target: "texture.cube", emit: "comment", engineImport: "texture", mapping: "approximate", note: "texture.cube(faces) is public (ST-01) — six faces in px,nx,py,ny,pz,nz order." },
@@ -233,7 +241,7 @@ export const THREE_TO_A3D_MAPPINGS: readonly ThreeMapping[] = [
   { construct: "RenderPass", target: "scene", emit: "comment", mapping: "approximate", note: "the base render pass is implicit — carry its scene+camera into createAuraApp({ scene, camera }); no pass object is needed." },
   { construct: "UnrealBloomPass", target: "effects.bloom", engineImport: "effects", mapping: "approximate", note: "resolution is graph-owned; strength/radius/threshold map to effects.bloom({ intensity, radius, threshold })." },
   { construct: "BloomPass", target: "effects.bloom", engineImport: "effects", mapping: "approximate", note: "three's legacy BloomPass approximates to effects.bloom." },
-  { construct: "SMAAPass", target: "effects.antiAlias", engineImport: "effects", mapping: "approximate", note: "SMAA has no native mode — effects.antiAlias({}) uses fxaa (\"taa\"/\"off\" are the other live modes); smaa is not implemented on the WebGL2 path." },
+  { construct: "SMAAPass", target: "effects.antiAlias", engineImport: "effects", mapping: "approximate", note: "Add effects.antiAlias({ mode: \"smaa\" }) to the scene. Aura3D uses its own edge detection and blending on WebGL2 and WebGPU, so compare rendered edges when porting." },
   { construct: "TAARenderPass", target: "effects.antiAlias", engineImport: "effects", mapping: "approximate", note: "TAA is an antiAlias mode: effects.antiAlias({ mode: \"taa\" }) — opaque rigid triangles only carry velocity." },
   { construct: "SSAARenderPass", target: "effects.antiAlias", engineImport: "effects", mapping: "approximate", note: "supersample AA has no post mode — MSAA lives at the framebuffer (createAuraApp antialias: \"msaa\"); post modes are fxaa/taa." },
   { construct: "BokehPass", target: "effects.depthOfField", engineImport: "effects", mapping: "approximate", note: "Bokeh focus/aperture/maxblur map to effects.depthOfField({ focus, aperture, maxBlur }); focus is a linear-distance fraction, not a physical f-stop." },
