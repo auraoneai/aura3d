@@ -44,7 +44,7 @@ and version, retains every emitted module and successful bundle, and writes
 
 ## Results
 
-Measured Aura3D commit: `f0acd04192d29dabdbdb25734cd8c7091b5c2523` (batch 11).
+Measured Aura3D commit: `ccb35b3d1b29071321e7bb9cc99d25c35b92da8f` (batch 12).
 [Summary](./r187-evaluation-summary.json) ·
 [All 100 per-port receipts](./r187-evaluation-results.jsonl) (one JSON object per line).
 
@@ -52,7 +52,7 @@ Measured Aura3D commit: `f0acd04192d29dabdbdb25734cd8c7091b5c2523` (batch 11).
 | --- | ---: | ---: | ---: | ---: |
 | Existing M1 counter | 37 | 176 (+76) | 40 (+20) | 0 |
 | Expanded mapping table (including generated rows) | 37 | 180 (+80) | 40 (+20) | 0 |
-| Occurrences in the 100 port reports | 149 | 2,051 (+1,951) | 269 (+249) | 0 |
+| Occurrences in the 100 port reports | 149 | 2,052 (+1,952) | 269 (+249) | 0 |
 
 M1 counts table rows, not occurrences. The corpus totals count repeat
 occurrences in different call sites and programs; they are reported separately
@@ -179,7 +179,16 @@ bundle. M1 table, bundle and run totals did not change.
 
 ### Batch 11: numeric tuning panels
 
+Evaluated `f0acd04192d29dabdbdb25734cd8c7091b5c2523`.
+
 `webgl_loader_texture_exr` and `webgl_loader_texture_hdr` replace lil-gui
 with Aura's tuning overlay and now bundle. Both still have unresolved
 `THREE` references, and the HDR port also has an unresolved `HDRLoader`
 reference. Neither qualifies for ACR. M1 table totals did not change.
+
+### Batch 12: inline Radiance HDR loading
+
+`webgl_loader_texture_hdr` no longer has an unresolved `HDRLoader`:
+`texture.load` handles Radiance files and the callback still receives
+dimensions. Three remaining `THREE` references block browser testing.
+M1 table and bundle totals did not change.
