@@ -212,6 +212,41 @@ describe("transient light program fallback", () => {
     }
   });
 
+  it("presents a complete pass to a separate target after a miss in the same authored frame", async () => {
+    const device = new ParallelCompileDevice();
+    const renderer = new Renderer(device, {
+      backend: "mock", width: 16, height: 16, qrFlags: V2, shaderLibrary: createDefaultShaderLibrary()
+    }, new TemporalHistory());
+    const post = vi.spyOn(renderer as unknown as {
+      executePostprocess(options: RendererPostProcessOptions, ownedTargets: unknown[], outputTarget: unknown): void;
+    }, "executePostprocess").mockImplementation(() => {});
+    const { items, sun, flash } = lit();
+    const heldTarget = device.createRenderTarget({ width: 16, height: 16 });
+    const readyTarget = device.createRenderTarget({ width: 16, height: 16 });
+    const postprocess: RendererPostProcessOptions = { execution: "auto", toneMapping: { operator: "linear" } };
+    const steady = { renderItems: items, collectedLights: [sun], postprocess };
+    const changed = { ...steady, collectedLights: [sun, flash] };
+    try {
+      await renderer.precompile(steady);
+      device.hold = true;
+      expect(renderer.render({ source: changed, target: heldTarget, frameId: 1 }).pendingProgramDraws)
+        .toMatchObject({ count: 2, presentationHeld: true });
+      expect(post).not.toHaveBeenCalled();
+      renderer.render({ source: steady, target: readyTarget, frameId: 1 });
+      expect(post).toHaveBeenCalledExactlyOnceWith(expect.any(Object), expect.any(Array), readyTarget);
+      renderer.finishTemporalFrame(1);
+    } finally {
+      device.release();
+      renderer.dispose();
+      heldTarget.dispose();
+      readyTarget.dispose();
+      for (const item of items) {
+        item.geometry.dispose();
+        (item.material as PBRMaterial).dispose();
+      }
+    }
+  });
+
   it("a material with no ready sibling still waits for its first program (no wrong-variant draw)", async () => {
     setRendererQrFlags(V2);
     const device = new ParallelCompileDevice();

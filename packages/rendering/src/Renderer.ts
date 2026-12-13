@@ -3754,9 +3754,9 @@ export class Renderer {
     if (report.draws.length < 32) report.draws.push({ ...draw, viewId: this.activeTemporalReportId });
   };
 
-  private holdOutputOnPendingPrograms(): boolean {
+  private holdOutputOnPendingPrograms(priorMissCount = 0): boolean {
     const report = this.pendingAuthoredFrame?.pendingProgramDraws;
-    if (!report) return false;
+    if (!report || report.count === priorMissCount) return false;
     report.presentationHeld = true;
     return true;
   }
@@ -3854,6 +3854,7 @@ export class Renderer {
 
   private renderViews(sourceOrInput: RendererInput | RenderSource | Iterable<RenderItem> | Scene, camera: CameraLike | undefined, views: readonly RendererView[]): RenderDeviceDiagnostics {
     const frame = this.prepareViews(sourceOrInput, camera, views);
+    const priorMissCount = this.pendingAuthoredFrame?.pendingProgramDraws?.count ?? 0;
     const originalWidth = this.width, originalHeight = this.height;
     let last!: RenderDeviceDiagnostics;
     this.renderingViews = true;
@@ -3870,7 +3871,7 @@ export class Renderer {
       });
       this.width = frame.width;
       this.height = frame.height;
-      if (this.holdOutputOnPendingPrograms()) return last;
+      if (this.holdOutputOnPendingPrograms(priorMissCount)) return last;
       this.inspectPhase("view-composite", ["views.color"], ["output"], () => this.compositeViews(views, frame.output));
       this.markFrameSubmitted();
       return last;
@@ -3887,6 +3888,7 @@ export class Renderer {
 
   private async renderViewsAsync(sourceOrInput: RendererInput | RenderSource | Iterable<RenderItem> | Scene, camera: CameraLike | undefined, views: readonly RendererView[]): Promise<RenderDeviceDiagnostics> {
     const frame = this.prepareViews(sourceOrInput, camera, views);
+    const priorMissCount = this.pendingAuthoredFrame?.pendingProgramDraws?.count ?? 0;
     const originalWidth = this.width, originalHeight = this.height;
     let last!: RenderDeviceDiagnostics;
     this.renderingViews = true;
@@ -3904,7 +3906,7 @@ export class Renderer {
       }
       this.width = frame.width;
       this.height = frame.height;
-      if (this.holdOutputOnPendingPrograms()) return last;
+      if (this.holdOutputOnPendingPrograms(priorMissCount)) return last;
       this.inspectPhase("view-composite", ["views.color"], ["output"], () => this.compositeViews(views, frame.output));
       this.markFrameSubmitted();
       return last;
@@ -4105,6 +4107,7 @@ export class Renderer {
   private renderFrameWithPrd07View(sourceOrInput: RendererInput | RenderSource | Iterable<RenderItem> | Scene, camera: CameraLike | undefined,
     deferredInFrame: boolean, prd07View: Prd07RendererView | undefined, preparedCamera?: PreparedViewCamera): RenderDeviceDiagnostics {
     this.assertAlive();
+    const priorMissCount = this.pendingAuthoredFrame?.pendingProgramDraws?.count ?? 0;
     this.transmissionViews.delete(this.activeViewId);
     const diagnosticToken = postDiagnostics.begin(this.viewScopeId, this.activeViewId, this.authoredFrameId);
     // §6.9: FrameStats samples every render while a governor exists (resolution opt-in).
@@ -4804,7 +4807,7 @@ export class Renderer {
       }
       // These routes draw to a renderer-owned target until output. Keep the
       // destination intact if the scene pass detected a pending required draw.
-      const holdOutput = Boolean(postprocess || qrOutput || this.renderingViews) && this.holdOutputOnPendingPrograms();
+      const holdOutput = Boolean(postprocess || qrOutput || this.renderingViews) && this.holdOutputOnPendingPrograms(priorMissCount);
       if (!holdOutput && nativeDofFrame) {
         assertNativeDofCurrent!();
         this.device.sealNativeDepthOfFieldFrame!(nativeDofFrame);
@@ -5042,6 +5045,7 @@ export class Renderer {
   private async renderAsyncFrameWithPrd07View(sourceOrInput: RendererInput | RenderSource | Iterable<RenderItem> | Scene, camera: CameraLike | undefined,
     deferredInFrame: boolean, prd07View: Prd07RendererView | undefined, preparedCamera?: PreparedViewCamera): Promise<RenderDeviceDiagnostics> {
     this.assertAlive();
+    const priorMissCount = this.pendingAuthoredFrame?.pendingProgramDraws?.count ?? 0;
     this.transmissionViews.delete(this.activeViewId);
     const diagnosticToken = postDiagnostics.begin(this.viewScopeId, this.activeViewId, this.authoredFrameId);
     this.frameStatsMonitor?.begin(typeof performance !== "undefined" ? performance.now() : Date.now());
@@ -5703,7 +5707,7 @@ export class Renderer {
       } else {
         this.executeInspectedGraph();
       }
-      const holdOutput = Boolean(postprocess || qrOutput || this.renderingViews) && this.holdOutputOnPendingPrograms();
+      const holdOutput = Boolean(postprocess || qrOutput || this.renderingViews) && this.holdOutputOnPendingPrograms(priorMissCount);
       if (!holdOutput && nativeDofFrame) {
         assertNativeDofCurrent!();
         this.device.sealNativeDepthOfFieldFrame!(nativeDofFrame);
