@@ -24,7 +24,8 @@ import {
   bindPrd02EnvironmentProbe,
   environmentProbeOutcome,
   explicitEnvironmentResolution,
-  isEnvironmentProbePendingError
+  isEnvironmentProbePendingError,
+  prd02EnvironmentProbeRequestKey
 } from "../../../../packages/engine/src/agent-api/compiler/environment";
 import type { AuraEnvironmentNodeV2 } from "../../../../packages/engine/src/agent-api/nodes/environments";
 import { environments } from "../../../../packages/engine/src/agent-api/nodes/environments.composite";
@@ -88,6 +89,8 @@ describe("environment probe pending: the floor renders, nothing throws into the 
       expect(binding.probe.source).toBe("neutral");
       expect(binding.pending).toBeNull();
       expect(acquire).not.toHaveBeenCalled();
+      const lit = explicitEnvironmentResolution(environments.neutral().toJSON() as unknown as AuraEnvironmentNodeV2, null)!;
+      expect(prd02EnvironmentProbeRequestKey(resolution)).not.toBe(prd02EnvironmentProbeRequestKey(lit));
     } finally {
       device.dispose();
     }

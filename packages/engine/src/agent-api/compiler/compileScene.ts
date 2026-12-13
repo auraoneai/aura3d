@@ -2117,7 +2117,7 @@ function updateCompiledSceneReal(
           environmentProbeFactorySlot.get(ctx.flags)(device),
           defaultProbeLoader(() => environmentProbeFactorySlot.get(ctx.flags)(device))
         );
-        const requestKey = prd02EnvironmentProbeRequestKey(resolution.probe);
+        const requestKey = prd02EnvironmentProbeRequestKey(resolution);
         // `pending:<key>` = the last bind hit the C-09 stub; rebind once the
         // provider is real (no per-frame retry while it stays pending).
         const awaitingProvider = impl.environmentProbeRequest === `pending:${requestKey}`

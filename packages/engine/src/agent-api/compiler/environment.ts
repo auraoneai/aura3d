@@ -429,9 +429,17 @@ function environmentAssetId(asset: AuraAssetRef<"texture">): number {
 }
 
 /** Stable binder key; private asset request data stays out of diagnostics. */
-export function prd02EnvironmentProbeRequestKey(probe: AuraEnvironmentSourceResolution["probe"]): string {
+export function prd02EnvironmentProbeRequestKey(resolution: AuraEnvironmentSourceResolution): string {
+  if (isZeroContributionNeutral(resolution)) return "neutral:floor-only";
+  const { probe } = resolution;
   const assets = typeof probe === "object" && probe !== null ? environmentProbeAssets.get(probe) : undefined;
   return `${JSON.stringify(probe)}${assets ? `:${environmentAssetId(assets.illumination)}:${assets.reflection ? environmentAssetId(assets.reflection) : ""}` : ""}`;
+}
+
+function isZeroContributionNeutral(resolution: AuraEnvironmentSourceResolution): boolean {
+  return resolution.probe === "neutral" && resolution.kind === "explicit" &&
+    resolution.intensity === 0 && resolution.diffuseIntensity === 0 &&
+    resolution.specularIntensity === 0 && resolution.background === false;
 }
 
 function resolveBackgroundOption(
@@ -958,9 +966,7 @@ export function bindPrd02EnvironmentProbe(
   // mode is echoed so the capture report can label it (toggle-delta reads it).
   const pmremMode: "cpu" | "auto" = readLightingKillSwitches().pmrem === "cpu" ? "cpu" : "auto";
   if (request === "neutral") {
-    if (resolution.kind === "explicit" && resolution.intensity === 0 &&
-        resolution.diffuseIntensity === 0 && resolution.specularIntensity === 0 &&
-        resolution.background === false) {
+    if (isZeroContributionNeutral(resolution)) {
       return { probe: cache.neutral(tier), pending: null, resolution, pmremMode };
     }
     // T0-25: `cache.neutral` is now the analytic constant floor (no main-thread
