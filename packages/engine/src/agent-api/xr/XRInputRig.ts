@@ -1,11 +1,15 @@
 import type {
   A3DXRHandedness, A3DXRInputSourceLike, WebXRControllerSample, WebXRFrameSample, WebXRHandSample
 } from "@aura3d/input";
+import type { AnimationPose, AnimationPoseTransform } from "@aura3d/animation";
+import { Quaternion, Vector3 } from "@aura3d/math";
 import type { AuraQuat } from "../../contracts/sceneGraph.js";
+import { isBridgeLoadableModelAsset } from "../diagnostics.js";
 import { group } from "../nodes/groups.js";
+import { model } from "../nodes/model.js";
 import { primitives } from "../nodes/primitives.js";
 import type { AuraNodeBuilder } from "../nodes/builder.js";
-import type { AuraColor, AuraRuntimeNodeHandle, AuraSceneNode, AuraVec3 } from "../nodes/types.js";
+import type { AuraAssetRef, AuraColor, AuraRuntimeNodeHandle, AuraSceneNode, AuraVec3 } from "../nodes/types.js";
 import { raycastFirst, type SceneQueryHit } from "../SceneQueries.js";
 import type { AuraXRRuntime } from "./types.js";
 
@@ -148,6 +152,18 @@ export interface AuraXRHandModelOptions {
   readonly primitive?: "sphere" | "box";
   /** Radius used for a joint whose radius the device does not report. Defaults to 0.008 metres. */
   readonly fallbackJointRadius?: number;
+  /** Replace markers for the configured hand with an admitted, metre-scale skinned GLB. */
+  readonly skinned?: Readonly<Partial<Record<"left" | "right", {
+    readonly asset: AuraAssetRef<"model">;
+    readonly joints: Readonly<Record<AuraXRHandJointName, {
+      readonly bone: string;
+      /** Joint that drives the GLB bone's parent. Omit for a root under an identity model transform. */
+      readonly parent?: AuraXRHandJointName;
+      /** Rigid transform from the tracked joint to the authored bone frame, in joint-local metres. */
+      readonly bindPosition?: AuraVec3;
+      readonly bindRotation?: AuraQuat;
+    }>>;
+  }>>>;
 }
 
 /**
@@ -289,6 +305,33 @@ interface SlotState {
 
 const SESSION_EVENTS = ["select", "selectstart", "selectend", "squeeze", "squeezestart", "squeezeend"] as const;
 const CONTROLLER_PARTS = ["handle", "head", "trigger"] as const;
+const HAND_SIDES = ["left", "right"] as const;
+type SkinnedHand = NonNullable<NonNullable<AuraXRHandModelOptions["skinned"]>["left"]>;
+
+function skinnedHandPose(hand: WebXRHandSample, rig: SkinnedHand): AnimationPose | undefined {
+  const poses = new Map<AuraXRHandJointName, { position: Vector3; rotation: Quaternion }>();
+  for (const name of XR_HAND_JOINT_NAMES) {
+    const sample = hand.joints[name];
+    if (!sample?.position || !sample.orientation) return;
+    const binding = rig.joints[name];
+    const rotation = new Quaternion(...normalizedQuaternion(sample.orientation));
+    poses.set(name, {
+      position: new Vector3(...sample.position).add(rotation.rotateVector(new Vector3(...(binding.bindPosition ?? [0, 0, 0])))),
+      rotation: rotation.multiply(new Quaternion(...normalizedQuaternion(binding.bindRotation ?? [0, 0, 0, 1])))
+    });
+  }
+  const bones: Record<string, AnimationPoseTransform> = Object.create(null);
+  for (const name of XR_HAND_JOINT_NAMES) {
+    const binding = rig.joints[name];
+    const pose = poses.get(name)!;
+    const parent = binding.parent === undefined ? undefined : poses.get(binding.parent);
+    const inverse = parent?.rotation.conjugate();
+    const position = parent && inverse ? inverse.rotateVector(pose.position.subtract(parent.position)) : pose.position;
+    const rotation = inverse ? inverse.multiply(pose.rotation) : pose.rotation;
+    bones[binding.bone] = { position, rotation };
+  }
+  return { bones };
+}
 
 /** A node spec that starts hidden. The builders have no visibility setter; the registry reads the field. */
 function hiddenNode(builder: AuraNodeBuilder<AuraSceneNode>): AuraSceneNode {
@@ -344,6 +387,31 @@ export function createXRInputRig(options: AuraXRInputRigOptions): AuraXRInputRig
   const handModel = options.handModels === true ? {} : options.handModels || undefined;
   const fallbackRadius = handModel?.fallbackJointRadius ?? 0.008;
   const jointPrimitive = handModel?.primitive === "box" ? primitives.box : primitives.sphere;
+  for (const side of HAND_SIDES) {
+    const rig = handModel?.skinned?.[side];
+    if (!rig) continue;
+    if (rig.asset.format !== "glb" || !isBridgeLoadableModelAsset(rig.asset) || rig.asset.unverifiedUrl) {
+      throw new TypeError(`XR ${side} hand requires an admitted GLB asset.`);
+    }
+    const bones = new Set<string>();
+    for (const name of XR_HAND_JOINT_NAMES) {
+      const binding = rig.joints[name];
+      if (!binding?.bone.trim() || bones.has(binding.bone) ||
+          (binding.parent !== undefined && (!XR_HAND_JOINT_NAMES.includes(binding.parent) || binding.parent === name)) ||
+          (binding.bindPosition && (binding.bindPosition.length !== 3 || !binding.bindPosition.every(Number.isFinite))) ||
+          (binding.bindRotation && (binding.bindRotation.length !== 4 || !Number.isFinite(Math.hypot(...binding.bindRotation)) || Math.hypot(...binding.bindRotation) === 0))) {
+        throw new TypeError(`Invalid XR ${side} hand binding for "${name}".`);
+      }
+      bones.add(binding.bone);
+    }
+    for (const name of XR_HAND_JOINT_NAMES) {
+      const visited = new Set<AuraXRHandJointName>();
+      for (let parent: AuraXRHandJointName | undefined = name; parent !== undefined; parent = rig.joints[parent].parent) {
+        if (visited.has(parent)) throw new TypeError(`Cyclic XR ${side} hand binding for "${name}".`);
+        visited.add(parent);
+      }
+    }
+  }
   const pointerLength = pointer?.length ?? 5;
   if (pointer && (!Number.isFinite(pointerLength) || pointerLength <= 0)) throw new RangeError("XR pointer length must be a positive number of metres.");
 
@@ -392,6 +460,11 @@ export function createXRInputRig(options: AuraXRInputRigOptions): AuraXRInputRig
         material: { color: handModel.color ?? "#e8c4a8", roughness: 0.7 }
       }).runtime({ id: `${base}/hand/${name}/model` }))
     ] : []).runtime({ id: `${base}/hand/${name}` })));
+    for (const side of HAND_SIDES) {
+      const rig = handModel?.skinned?.[side];
+      if (rig) jointNodes.push(hiddenNode(model(rig.asset, { scaleMode: "world", castShadow: false, receiveShadow: false })
+        .runtime({ id: `${base}/hand/skin/${side}` })));
+    }
     if (handPointer) {
       jointNodes.push(hiddenNode(primitives.sphere({
         name: `xr hand pointer ${index}`, scale: 0.008, castShadow: false, receiveShadow: false,
@@ -499,9 +572,24 @@ export function createXRInputRig(options: AuraXRInputRigOptions): AuraXRInputRig
     show(slot, "target-ray", visible);
     if (pointer && !handPointer) show(slot, "target-ray/pointer", visible);
   };
-  const showJoint = (slot: SlotState, name: AuraXRHandJointName, visible: boolean): void => {
+  const showJoint = (slot: SlotState, name: AuraXRHandJointName, visible: boolean, showMarker = true): void => {
     show(slot, `hand/${name}`, visible);
-    if (handModel) show(slot, `hand/${name}/model`, visible);
+    if (handModel) show(slot, `hand/${name}/model`, visible && showMarker);
+  };
+  const showHandSkin = (slot: SlotState, hand?: WebXRHandSample): boolean => {
+    let selected = false;
+    for (const side of HAND_SIDES) {
+      const rig = handModel?.skinned?.[side];
+      if (!rig) continue;
+      const active = hand?.handedness === side;
+      selected ||= active;
+      const suffix = `hand/skin/${side}`;
+      const pose = active ? skinnedHandPose(hand, rig) : undefined;
+      if (pose) live(slot, suffix).setAnimationPose(pose);
+      else if (get(`${slot.base}/${suffix}`)?.visible) live(slot, suffix).setAnimationPose(undefined);
+      show(slot, suffix, pose !== undefined);
+    }
+    return selected;
   };
 
   /** Write a rigid pose given as a column-major 4x4 matrix onto a node. Returns false when there is no pose. */
@@ -519,6 +607,7 @@ export function createXRInputRig(options: AuraXRInputRigOptions): AuraXRInputRig
     showGrip(slot, false);
     showTargetRay(slot, false);
     show(slot, "hand", false);
+    showHandSkin(slot);
     clearHandPointer(slot);
     for (const name of XR_HAND_JOINT_NAMES) showJoint(slot, name, false);
   };
@@ -559,6 +648,7 @@ export function createXRInputRig(options: AuraXRInputRigOptions): AuraXRInputRig
     const tracked = hand !== undefined && hand.tracked;
     slot.handTracked = tracked;
     show(slot, "hand", tracked);
+    const useSkin = showHandSkin(slot, tracked ? hand : undefined);
     for (const name of XR_HAND_JOINT_NAMES) {
       const sample = tracked ? hand.joints[name] : undefined;
       if (!sample || !sample.position) {
@@ -572,8 +662,8 @@ export function createXRInputRig(options: AuraXRInputRigOptions): AuraXRInputRig
       });
       slot.jointRadii.set(name, sample.radius);
       // The unit marker is one metre across.
-      if (handModel) live(slot, `hand/${name}/model`).setScale((sample.radius > 0 ? sample.radius : fallbackRadius) * 2);
-      showJoint(slot, name, true);
+      if (handModel && !useSkin) live(slot, `hand/${name}/model`).setScale((sample.radius > 0 ? sample.radius : fallbackRadius) * 2);
+      showJoint(slot, name, true, !useSkin);
     }
     const thumb = tracked ? hand.joints["thumb-tip"]?.position : undefined;
     const index = tracked ? hand.joints["index-finger-tip"]?.position : undefined;

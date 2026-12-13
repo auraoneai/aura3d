@@ -19,6 +19,7 @@ import { createAuraXRRuntime } from "../../../packages/engine/src/agent-api/xr/x
 import { createXRInputRig, XR_HAND_JOINT_NAMES, type AuraXRInputEvent } from "../../../packages/engine/src/agent-api/xr/XRInputRig";
 import type { AuraRuntimeNodeHandle, AuraSceneSnapshot } from "../../../packages/engine/src/agent-api/nodes/types";
 import { normalizeGeometryAttributes } from "../../../packages/engine/src/agent-api/RootGeometry";
+import { defineAuraAssets } from "../../../packages/engine/src/agent-api/nodes/assets";
 
 type Quat = readonly [number, number, number, number];
 type Vec3 = readonly [number, number, number];
@@ -843,6 +844,62 @@ describe("xr input rig: default models", () => {
     frame();
     expect(rendered.at(-1)).toEqual(markers.map((_, index) => index < 25 && XR_HAND_JOINT_NAMES[index] !== "index-finger-tip"));
     await runtime.exit();
+  });
+
+  it("R187-759 submits handed local bone poses with bind offsets and hides an incomplete skin before drawing", async () => {
+    const assets = defineAuraAssets({
+      left: { type: "model", format: "glb", url: "/left.glb", hash: "sha256-" + "a".repeat(64) },
+      right: { type: "model", format: "glb", url: "/right.glb", hash: "sha256-" + "b".repeat(64) }
+    });
+    const joints = (side: string) => Object.fromEntries(XR_HAND_JOINT_NAMES.map((joint) => [
+      joint, {
+        bone: `${side}-${joint}`,
+        ...(joint === "wrist" ? {} : { parent: "wrist" }),
+        ...(joint === "index-finger-tip" ? { bindPosition: [0.01, 0, 0], bindRotation: axisAngle([1, 0, 0], Math.PI / 2) } : {})
+      }
+    ])) as NonNullable<NonNullable<import("../../../packages/engine/src/agent-api/xr/XRInputRig").AuraXRHandModelOptions["skinned"]>["left"]>["joints"];
+    const rendered: boolean[][] = [];
+    let skins: AuraRuntimeNodeHandle[] = [];
+    const { runtime, session, nodes, frame } = setup({
+      handModels: { skinned: { left: { asset: assets.left, joints: joints("left") }, right: { asset: assets.right, joints: joints("right") } } }
+    }, () => rendered.push(skins.map((skin) => skin.visible)));
+    const orientation = axisAngle([0, 0, 1], Math.PI / 2);
+    const left = handJoints([-0.5, 1, -1], orientation);
+    const right = handJoints([0.5, 1, -1]);
+    const leftSource = new Source({ handedness: "left", joints: left });
+    session.inputSources = [leftSource, new Source({ handedness: "right", joints: right })];
+    skins = ["0/hand/skin/left", "0/hand/skin/right", "1/hand/skin/left", "1/hand/skin/right"].map((id) => nodes.require(`xr-input/${id}`));
+    await runtime.enter("immersive-vr");
+    frame();
+    expect(rendered.at(-1)).toEqual([true, false, false, true]);
+    expect(runtimeNodeQueryState(skins[0]!)?.node).toMatchObject({ asset: assets.left, scaleMode: "world" });
+    expect(runtimeNodeQueryState(skins[3]!)?.node).toMatchObject({ asset: assets.right, scaleMode: "world" });
+    for (const [skin, side, samples] of [[skins[0]!, "left", left], [skins[3]!, "right", right]] as const) {
+      const pose = skin.animationPose()!;
+      expect(Object.keys(pose.bones)).toHaveLength(25);
+      const wrist = pose.bones[`${side}-wrist`]!;
+      const p = wrist.position!, q = wrist.rotation!;
+      expectVec([p.x, p.y, p.z], samples["wrist"]!.position);
+      expectSameRotation([q.x, q.y, q.z, q.w], samples["wrist"]!.orientation);
+      for (const name of XR_HAND_JOINT_NAMES.slice(1)) {
+        const local = pose.bones[`${side}-${name}`]!;
+        const { x, y, z } = local.position!;
+        const world = rotate([q.x, q.y, q.z, q.w], [x, y, z]);
+        const sample = samples[name]!;
+        const offset = name === "index-finger-tip" ? rotate(sample.orientation, [0.01, 0, 0]) : [0, 0, 0];
+        expectVec([p.x + world[0], p.y + world[1], p.z + world[2]], sample.position.map((value, i) => value + offset[i]!));
+      }
+      const tip = pose.bones[`${side}-index-finger-tip`]!.rotation!;
+      expectSameRotation([tip.x, tip.y, tip.z, tip.w], axisAngle([1, 0, 0], Math.PI / 2));
+    }
+    expect(nodes.require("xr-input/0/hand/index-finger-tip/model").visible).toBe(false);
+    delete left["index-finger-tip"];
+    leftSource.setJoints(left);
+    frame();
+    expect(rendered.at(-1)).toEqual([false, false, false, true]);
+    expect(skins[0]!.animationPose()).toBeUndefined();
+    await runtime.exit();
+    expect(skins.every((skin) => !skin.visible && skin.animationPose() === undefined)).toBe(true);
   });
 });
 
