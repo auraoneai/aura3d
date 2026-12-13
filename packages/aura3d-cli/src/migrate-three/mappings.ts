@@ -115,9 +115,9 @@ export const THREE_TO_A3D_MAPPINGS: readonly ThreeMapping[] = [
   // ── Materials ────────────────────────────────────────────────────────
   { construct: "MeshStandardMaterial", target: "material.pbr", engineImport: "material", mapping: "approximate", note: "color/metalness/roughness map to material.pbr options; envMapIntensity semantics differ." },
   { construct: "MeshPhysicalMaterial", target: "material.physical", engineImport: "material", mapping: "approximate", note: "clearcoat, transmission and sheen survive as material.physical options (engine material-physical layer bounds them)." },
-  { construct: "MeshBasicMaterial", target: "material.pbr", engineImport: "material", mapping: "approximate", note: "unlit three materials map to material.pbr({ unlit: true }) on the AuraMaterialSpec." },
-  { construct: "MeshLambertMaterial", target: "material.pbr", engineImport: "material", mapping: "approximate", note: "diffuse-only Lambert collapses into material.pbr with high roughness and zero metalness." },
-  { construct: "MeshPhongMaterial", target: "material.pbr", engineImport: "material", mapping: "approximate", note: "Phong specular has no direct slot; shininess/specular highlights approximate onto material.pbr({ clearcoat })." },
+  { construct: "MeshBasicMaterial", target: "material.basic", engineImport: "material", mapping: "approximate", note: "Unlit shading and supported literal options map to material.basic; texture slots need Aura texture handles or admitted assets." },
+  { construct: "MeshLambertMaterial", target: "material.lambert", engineImport: "material", mapping: "approximate", note: "Diffuse-only Lambert and supported literal options map to material.lambert; port live material edits separately." },
+  { construct: "MeshPhongMaterial", target: "material.phong", engineImport: "material", mapping: "approximate", note: "Blinn-Phong specular color and shininess map to material.phong; port live material edits separately." },
   { construct: "MeshNormalMaterial", target: "", mapping: "none", note: "no normal-debug material on the public surface; the closest target is material.custom (SH-02)." },
   {
     construct: "MeshDepthMaterial", target: "material.depth", emit: "comment", engineImport: "material", mapping: "approximate",
@@ -156,7 +156,7 @@ export const THREE_TO_A3D_MAPPINGS: readonly ThreeMapping[] = [
   { construct: "PointLight", target: "lights.point", engineImport: "lights", mapping: "approximate", note: "color/intensity/distance map to lights.point options." },
   { construct: "SpotLight", target: "lights.spot", engineImport: "lights", mapping: "approximate", note: "angle/penumbra/decay/distance map to lights.spot options." },
   { construct: "AmbientLight", target: "lights.ambient", engineImport: "lights", mapping: "approximate", note: "color/intensity map to lights.ambient options." },
-  { construct: "HemisphereLight", target: "lights.ambient", engineImport: "lights", mapping: "approximate", note: "sky/ground two-tone shading approximates to ambient until the lights.hemisphere contract lands; keep the pair of tints in the TODO comment." },
+  { construct: "HemisphereLight", target: "lights.hemisphere", engineImport: "lights", mapping: "approximate", note: "Both tints and intensity map to lights.hemisphere; author direction using the light's position option." },
   { construct: "RectAreaLight", target: "lights.rectArea", emit: "comment", engineImport: "lights", mapping: "approximate", note: "lights.rectArea is public (AD-16) — an alias over lights.rect (width/height, position/target, twoSided)." },
   { construct: "LightProbe", target: "lights.lightProbe", engineImport: "lights", mapping: "approximate", note: "THREE.LightProbe (SH9 ambient) → lights.lightProbe({sh:[27],intensity}) — SH9 evaluated ±direction into the hemisphere-irradiance channel (AD-16)." },
   { construct: "AmbientLightProbe", target: "lights.lightProbe", engineImport: "lights", mapping: "approximate", note: "AmbientLightProbe → lights.lightProbe — ambient SH irradiance; sky/ground colours also accepted (AD-16)." },

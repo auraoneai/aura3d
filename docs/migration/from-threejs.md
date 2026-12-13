@@ -62,13 +62,13 @@ Verdicts come straight from `mappings.ts`. `exact` means the target behaves the 
 | — | `Line2` / `LineSegments2` | `lines.fat` / `lines.segments` | manual | Use an ordered polyline for `Line2` and independent endpoint pairs for `LineSegments2`. Rename `linewidth` to `width` and carry over `worldUnits`, colors and dash settings. |
 | 12 | `MeshStandardMaterial` | `material.pbr(...)` | approximate | |
 | 13 | `MeshPhysicalMaterial` | `material.physical(...)` | approximate | |
-| 14 | `MeshBasicMaterial`, `MeshLambertMaterial`, `MeshPhongMaterial` | `material.pbr(...)` | approximate | Shading model changes (Phong specular becomes GGX): write the delta down |
+| 14 | `MeshBasicMaterial`, `MeshLambertMaterial`, `MeshPhongMaterial` | `material.basic/lambert/phong(...)` | approximate | Preserves the shading model and supported literal options; port texture sources, live material edits and unsupported options separately |
 | 15 | `MeshToonMaterial`, `MeshMatcapMaterial`, `MeshDepthMaterial` | `material.toon`, `material.matcap`, `material.depth` | approximate | Manual alternatives with backend and target limits; see below |
 | — | `MeshNormalMaterial` | none | none | This codemod row is not mapped; inspect the public material APIs separately |
 | 16 | `ShaderMaterial` / `RawShaderMaterial` | `material.custom({ glsl, uniforms })` | approximate | Uniforms auto-declared; prelude names are documented in examples |
 | 17 | `DirectionalLight` | `lights.directional({ shadow: true })` | approximate | Shadow camera extents are derived |
 | 18 | `PointLight` / `SpotLight` | `lights.point` / `lights.spot` | approximate | |
-| 19 | `AmbientLight` / `HemisphereLight` | `lights.ambient` | approximate | Hemisphere collapses to ambient |
+| 19 | `AmbientLight` / `HemisphereLight` | `lights.ambient` / `lights.hemisphere` | approximate | Hemisphere preserves both tints and intensity; author its direction through position |
 | 20 | `GLTFLoader.load` | `model(assets.x, { targetHeight })` | approximate | Needs a typed asset with sha256; raw URLs are rejected |
 | 21 | `HDRLoader` / `RGBELoader` and `PMREMGenerator` | `environments.hdri({ texture })` or `environments.hdri({ url })` | approximate | Add an environment node for lighting. Use `await texture.load(url)` for standalone texture sampling. |
 | 22 | `TextureLoader.load` | typed texture asset | approximate | |

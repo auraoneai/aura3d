@@ -59,12 +59,12 @@ describe("aura3d migrate three", () => {
     TorusGeometry: { source: `new THREE.TorusGeometry(1, 0.3)`, expectContains: ["primitives.torus({ size: 1 / 0.43, params: { tube: 0.3 / (1 / 0.43) } })"], mapping: "approximate" },
     MeshStandardMaterial: { source: `new THREE.MeshStandardMaterial({ color: 0xff0000 })`, expectContains: [`material.pbr({ color: "#ff0000" })`], mapping: "approximate" },
     MeshPhysicalMaterial: { source: `new THREE.MeshPhysicalMaterial({ clearcoat: 1, transmission: 0.9, sheen: 0.5 })`, expectContains: ["material.physical"], mapping: "approximate" },
-    MeshBasicMaterial: { source: `new THREE.MeshBasicMaterial({ color: 0xffaa00, fog: false })`, expectContains: [`material.pbr({ unlit: true, color: "#ffaa00", fog: false })`], mapping: "approximate" },
+    MeshBasicMaterial: { source: `new THREE.MeshBasicMaterial({ color: 0xffaa00, fog: false })`, expectContains: [`material.basic({ color: "#ffaa00", fog: false })`], mapping: "approximate" },
     DirectionalLight: { source: `new THREE.DirectionalLight(0xffffff, 2)`, expectContains: [`lights.directional({ color: "#ffffff", intensity: 2 })`], mapping: "approximate" },
     PointLight: { source: `new THREE.PointLight(0xffaa00, 1, 10)`, expectContains: [`lights.point({ color: "#ffaa00", intensity: 1, distance: 10 })`], mapping: "approximate" },
     SpotLight: { source: `new THREE.SpotLight(0xffffff, 4)`, expectContains: [`lights.spot({ color: "#ffffff", intensity: 4 })`], mapping: "approximate" },
     AmbientLight: { source: `new THREE.AmbientLight(0x404040)`, expectContains: [`lights.ambient({ color: "#404040" })`], mapping: "approximate" },
-    HemisphereLight: { source: `new THREE.HemisphereLight(0x87ceeb, 0x362d1f)`, expectContains: ["lights.ambient(", "hemisphere"], mapping: "approximate" },
+    HemisphereLight: { source: `new THREE.HemisphereLight(0x87ceeb, 0x362d1f)`, expectContains: ['lights.hemisphere({ skyColor: "#87ceeb", groundColor: "#362d1f" })'], mapping: "approximate" },
     "GLTFLoader.load": { source: `const loader = new THREE.GLTFLoader();\nloader.load("hero.glb");`, expectContains: ["a3d: GLTFLoader.load → model"], mapping: "approximate" },
     "RGBELoader.load": { source: `const loader = new THREE.RGBELoader();\nloader.load("env.hdr");`, expectContains: ["a3d: RGBELoader.load → environments.hdri"], mapping: "approximate" },
     OrbitControls: { source: `new THREE.OrbitControls(camera, renderer.domElement)`, expectContains: ["camera.orbit({})"], mapping: "approximate" },
@@ -263,7 +263,7 @@ renderer.render(world, cam);
 
     // lights + fog
     expect(code).toContain(`lights.directional({ color: "#ffffff", intensity: 2.2 })`);
-    expect(code).toContain("lights.ambient(");
+    expect(code).toContain('lights.hemisphere({ skyColor: "#87ceeb", groundColor: "#362d1f", intensity: 0.6 })');
     expect(code).toContain(`effects.fog({ mode: "linear", color: "#87ceeb", near: 20, far: 120 })`);
 
     // geometry / material / instancing
@@ -272,7 +272,7 @@ renderer.render(world, cam);
     expect(code).toContain(`material.pbr({ color: "#8a4b2d", metallic: 0.1 })`);
     expect(code).toContain("instances.box({ transforms: [] })");
     expect(code).toContain("64 instances");
-    expect(code).toContain(`material.pbr({ unlit: true, color: "#ffaa00" })`);
+    expect(code).toContain(`material.basic({ color: "#ffaa00" })`);
 
     // post — bloom emits a real call; composer/render/output pass drop to
     // honest a3d guidance (config targets, not fake calls)

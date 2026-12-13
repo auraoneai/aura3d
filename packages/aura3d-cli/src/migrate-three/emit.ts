@@ -20,7 +20,7 @@
 
 import { threeMappingFor, type ThreeMapping } from "./mappings.js";
 import { matchingParen, parseThreeSource, type ThreeConstruct } from "./parse.js";
-import { inspectMigrationSyntax } from "./syntax.js";
+import { inspectMigrationSyntax, migrateWebGpuCapabilityImport, readLiteralOptions } from "./syntax.js";
 
 export interface MigrateRow {
   readonly construct: string;
@@ -215,7 +215,8 @@ function mapGeometryArgs(construct: string, target: string): EmitArgs {
       case "BoxGeometry": {
         if (a.length === 0) return { call: `${target}()` };
         const size = `[${n(0) ?? "1"}, ${n(1) ?? "1"}, ${n(2) ?? "1"}]`;
-        return { call: `${target}({ size: ${size} })` };
+        const p = specPairs(construct, [["widthSegments", n(3)], ["heightSegments", n(4)], ["depthSegments", n(5)]]);
+        return { call: `${target}({ size: ${size}${p ? `, params: ${p.call}` : ""} })` };
       }
       case "SphereGeometry": {
         const r = n(0);
@@ -272,23 +273,72 @@ function mapGeometryArgs(construct: string, target: string): EmitArgs {
   };
 }
 
-function mapStandardMaterialArgs(target: string, extra: readonly (readonly [string, string])[] = []): EmitArgs {
+const CLASSIC_MATERIAL_OPTIONS = new Set([
+  "color", "map", "opacity", "transparent", "alphaMap", "alphaTest", "aoMap", "aoMapIntensity",
+  "lightMap", "lightMapIntensity", "envMap", "reflectivity", "refractionRatio", "specularMap",
+  "displacementMap", "displacementScale", "displacementBias", "vertexColors", "side", "shadowSide", "fog",
+  "depthWrite", "depthTest", "colorWrite",
+]);
+const LIT_CLASSIC_MATERIAL_OPTIONS = new Set(["emissive", "emissiveIntensity", "emissiveMap", "normalMap", "bumpMap", "bumpScale"]);
+const SIDE_CONSTANTS = { FrontSide: "front", BackSide: "back", DoubleSide: "double" };
+const CLASSIC_OPTION_CONSTANTS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
+  side: SIDE_CONSTANTS,
+  shadowSide: SIDE_CONSTANTS,
+  combine: { MultiplyOperation: "multiply", MixOperation: "mix", AddOperation: "add" },
+  normalMapType: { TangentSpaceNormalMap: "tangent", ObjectSpaceNormalMap: "object" },
+};
+
+function mapClassicMaterialArgs(model: "basic" | "lambert" | "phong"): EmitArgs {
+  const target = `material.${model}`;
+  return (args) => {
+    if (!args) return { call: `${target}()` };
+    const options = readLiteralOptions(args);
+    if (!options) return null;
+    const fields: string[] = [];
+    const dropped: string[] = [];
+    for (const option of options) {
+      if (option.unsupported !== undefined) {
+        dropped.push(option.unsupported);
+        continue;
+      }
+      const { key, value } = option;
+      if (key === "color" || (key === "emissive" && model !== "basic") || (key === "specular" && model === "phong")) {
+        const mapped = hex(value) ?? (/^\d+$/.test(value) && Number(value) <= 0xffffff ? hex(`0x${Number(value).toString(16)}`) : null);
+        if (mapped) fields.push(`${key}: ${mapped}`);
+        else dropped.push(`${key}: ${value}`);
+      } else if (key === "side" || key === "shadowSide" || key === "combine" || (key === "normalMapType" && model !== "basic")) {
+        const constant = /^THREE\.([A-Za-z]+)$/.exec(value)?.[1];
+        const mapped = constant && CLASSIC_OPTION_CONSTANTS[key]?.[constant];
+        if (mapped) fields.push(`${key}: "${mapped}"`);
+        else dropped.push(`${key}: ${value}`);
+      } else if (CLASSIC_MATERIAL_OPTIONS.has(key) || (model !== "basic" && LIT_CLASSIC_MATERIAL_OPTIONS.has(key)) ||
+          (model === "phong" && key === "shininess")) {
+        fields.push(`${key}: ${value}`);
+      } else dropped.push(`${key}: ${value}`);
+    }
+    return {
+      call: `${target}(${fields.length ? `{ ${fields.join(", ")} }` : ""})`,
+      comment: dropped.length ? `a3d: unmapped material keys — ${dropped.join("; ")}` : undefined,
+    };
+  };
+}
+
+function mapStandardMaterialArgs(target: string): EmitArgs {
   return (args) => {
     const trimmed = args.trim();
-    if (trimmed === "") return { call: `${target}(${extra.length > 0 ? `{ ${extra.map(([k, v]) => `${k}: ${v}`).join(", ")} }` : ""})` };
+    if (trimmed === "") return { call: `${target}()` };
     if (!trimmed.startsWith("{")) {
       const color = hex(trimmed);
       if (color) {
-        const inner = [`color: ${color}`, ...extra.map(([k, v]) => `${k}: ${v}`)].join(", ");
-        return { call: `${target}({ ${inner} })` };
+        return { call: `${target}({ color: ${color} })` };
       }
       return null;
     }
     const body = trimmed.slice(1, trimmed.lastIndexOf("}") >= 0 ? trimmed.lastIndexOf("}") : trimmed.length).trim();
     if (body === "") {
-      return { call: `${target}(${extra.length > 0 ? `{ ${extra.map(([k, v]) => `${k}: ${v}`).join(", ")} }` : "{}"})` };
+      return { call: `${target}({})` };
     }
-    const fields: string[] = extra.map(([k, v]) => `${k}: ${v}`);
+    const fields: string[] = [];
     const dropped: string[] = [];
     const passthrough = new Set(["roughness", "metalness", "metallic", "opacity", "transparent", "emissiveIntensity", "envMapIntensity", "clearcoat", "clearcoatRoughness", "transmission", "ior", "sheen", "flatShading", "side", "alphaTest", "fog"]);
     for (const part of splitArgs(body)) {
@@ -337,12 +387,8 @@ function mapLightArgs(construct: string, target: string): EmitArgs {
         return spec ? { call: `${target}(${spec.call})` } : { call: `${target}()` };
       }
       case "HemisphereLight": {
-        const spec = specPairs(construct, [["color", mapColorArg(a[0])], ["intensity", a[2]]]);
-        if (!spec) return { call: `${target}()` };
-        return {
-          call: `${target}(${spec.call})`,
-          comment: a[1] !== undefined ? `a3d: hemisphere ground tint ${a[1]} has no slot — pick the dominant tint` : undefined
-        };
+        const spec = specPairs(construct, [["skyColor", mapColorArg(a[0]) ?? '"#ffffff"'], ["groundColor", mapColorArg(a[1]) ?? '"#ffffff"'], ["intensity", a[2]]]);
+        return { call: `${target}(${spec?.call})` };
       }
       default:
         return null;
@@ -529,14 +575,14 @@ const EMIT_ARGS: Readonly<Record<string, EmitArgs>> = {
   CapsuleGeometry: mapGeometryArgs("CapsuleGeometry", "primitives.capsule"),
   TorusGeometry: mapGeometryArgs("TorusGeometry", "primitives.torus"),
   MeshStandardMaterial: mapStandardMaterialArgs("material.pbr"),
-  MeshLambertMaterial: mapStandardMaterialArgs("material.pbr", [["unlit", "false"]]),
-  MeshPhongMaterial: mapStandardMaterialArgs("material.pbr"),
-  MeshBasicMaterial: mapStandardMaterialArgs("material.pbr", [["unlit", "true"]]),
+  MeshLambertMaterial: mapClassicMaterialArgs("lambert"),
+  MeshPhongMaterial: mapClassicMaterialArgs("phong"),
+  MeshBasicMaterial: mapClassicMaterialArgs("basic"),
   DirectionalLight: mapLightArgs("DirectionalLight", "lights.directional"),
   PointLight: mapLightArgs("PointLight", "lights.point"),
   SpotLight: mapLightArgs("SpotLight", "lights.spot"),
   AmbientLight: mapLightArgs("AmbientLight", "lights.ambient"),
-  HemisphereLight: mapLightArgs("HemisphereLight", "lights.ambient"),
+  HemisphereLight: mapLightArgs("HemisphereLight", "lights.hemisphere"),
   UnrealBloomPass: mapPostPassArgs("UnrealBloomPass", "effects.bloom"),
   SMAAPass: mapPostPassArgs("SMAAPass", "effects.antiAlias"),
   TAARenderPass: mapPostPassArgs("TAARenderPass", "effects.antiAlias"),
@@ -609,9 +655,15 @@ export function customAttributeBlocker(name: string): string | undefined {
 const CUSTOM_ATTRIBUTE_CALL = /\.setAttribute\(\s*(["'])([A-Za-z0-9_]+)\1\s*,\s*(?![\s"'`\d])/g;
 
 export function emitMigratedSource(source: string): MigrateResult {
+  const webGpu = migrateWebGpuCapabilityImport(source);
+  if (webGpu) source = webGpu.source;
   const constructs = parseThreeSource(source);
   const { bindings, identifiers, rendererCalls } = inspectMigrationSyntax(source);
   const rows: MigrateRow[] = [];
+  if (webGpu) rows.push({
+    construct: `import "${webGpu.specifier}"`, line: webGpu.line, mapping: "approximate",
+    note: "Uses the public renderer adapter probe and accessibility-aware WebGPU fallback message.",
+  });
   const neededImports = new Map<string, Map<string, string>>();
   const comments = new Map<number, string[]>();
   const rewrites: { readonly match: string; readonly replacement: string }[] = [];
@@ -638,7 +690,7 @@ export function emitMigratedSource(source: string): MigrateResult {
     neededImports.set(from, names);
     return local;
   };
-  let rewritten = 0;
+  let rewritten = Number(webGpu !== undefined);
 
   for (const c of constructs) {
     if (c.construct === "import") continue; // handled at the end

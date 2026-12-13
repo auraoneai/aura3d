@@ -18,7 +18,7 @@ function init() {
     expect(code).toContain('import { camera as a3d_camera2, material as a3d_material, scene as a3d_scene }');
     expect(code).toContain("camera = a3d_camera2.perspective(");
     expect(code).toContain("scene = a3d_scene()");
-    expect(code).toContain("const material = a3d_material.pbr(");
+    expect(code).toContain("const material = a3d_material.basic(");
     expect(() => transformSync(code, { loader: "js" })).not.toThrow();
   });
 
@@ -74,5 +74,59 @@ const gltf = await new GLTFLoader().loadAsync("./model.glb");
     expect(code).toContain("use model(assets.<typedKey>)");
     expect(code).not.toContain('from "@aura3d/engine"');
     expect(rows[0]).toMatchObject({ mapping: "approximate" });
+  });
+
+  it("retains box segment counts as public primitive params", () => {
+    const { code } = emitMigratedSource("new THREE.BoxGeometry(2, 3, 4, widths, heights, depths);");
+    expect(code).toContain("primitives.box({ size: [2, 3, 4], params: { widthSegments: widths, heightSegments: heights, depthSegments: depths } })");
+  });
+
+  it("retains basic texture slots, including shorthand, and translates side constants", () => {
+    const { code } = emitMigratedSource(
+      "new THREE.MeshBasicMaterial({ map, alphaMap: textures.get('mask,a'), side: THREE.DoubleSide, wireframe: true });",
+    );
+    expect(code).toContain(`material.basic({ map: map, alphaMap: textures.get('mask,a'), side: "double" })`);
+    expect(code).toContain("unmapped material keys — wireframe: true");
+  });
+
+  it("keeps Lambert emission and normal maps without introducing PBR", () => {
+    const { code } = emitMigratedSource("new THREE.MeshLambertMaterial({ emissive: 0x334455, normalMap: normals });");
+    expect(code).toContain('material.lambert({ emissive: "#334455", normalMap: normals })');
+  });
+
+  it("keeps Phong specular color and shininess", () => {
+    const { code } = emitMigratedSource("new THREE.MeshPhongMaterial({ specular: 0xff9900, shininess: 64 });");
+    expect(code).toContain('material.phong({ specular: "#ff9900", shininess: 64 })');
+  });
+
+  it("preserves HemisphereLight intensity and the Three.js tint defaults", () => {
+    const { code } = emitMigratedSource("new THREE.HemisphereLight(0x112233, 0x445566, strength);\nnew THREE.HemisphereLight();");
+    expect(code).toContain('lights.hemisphere({ skyColor: "#112233", groundColor: "#445566", intensity: strength })');
+    expect(code).toContain('lights.hemisphere({ skyColor: "#ffffff", groundColor: "#ffffff" })');
+  });
+
+  it("migrates the WebGPU add-on to one public adapter probe and a fallback element", () => {
+    const { code, rows } = emitMigratedSource(`
+import GPU from "three/addons/capabilities/WebGPU.js";
+const webGPUAvailable = false;
+if (GPU.isAvailable()) run();
+else document.body.append(GPU.getErrorMessage());
+if (GPU.isAvailable()) log();
+`);
+    expect(code).toContain('from "@aura3d/engine/renderer"');
+    expect(code).toContain("const webGPUAvailable2 = await requestWebGPUAvailability()");
+    expect(code.match(/if \(webGPUAvailable2\)/g)).toHaveLength(2);
+    expect(code).toContain("document.body.append(getWebGPUErrorMessage())");
+    expect(code).not.toContain("three/addons");
+    expect(rows).toEqual([expect.objectContaining({ line: 2, mapping: "approximate" })]);
+    expect(() => transformSync(code, { loader: "js", format: "esm" })).not.toThrow();
+  });
+
+  it("does not remove the WebGPU add-on if the binding is shadowed or escapes", () => {
+    for (const use of ["mount(GPU);", "function f(GPU) { return GPU.isAvailable(); }"]) {
+      const { code, rows } = emitMigratedSource(`import GPU from "three/addons/capabilities/WebGPU.js";\n${use}`);
+      expect(code).toContain('from "three/addons/capabilities/WebGPU.js"');
+      expect(rows[0]?.mapping).toBe("none");
+    }
   });
 });
