@@ -254,6 +254,22 @@ gui.add(params, "radius", 2, 6);`;
     expect(emitMigratedSource(source.replace("width: 350", "width: getWidth()")).code).toContain("lil-gui.module");
   });
 
+  it("ports a slider that uses an earlier numeric constant as a bound", () => {
+    const source = `import { GUI } from "three/addons/libs/lil-gui.module.min.js";
+const maxCount = 50000;
+function setup() {
+  const geometry = { instanceCount: maxCount };
+  const gui = new GUI({ width: 350 });
+  gui.add(geometry, "instanceCount", 0, maxCount);
+}
+setup();`;
+    const { code } = emitMigratedSource(source);
+    expect(code).not.toContain("lil-gui.module");
+    expect(code).toContain("const a3d_tuneBound_0_0 = maxCount;");
+    expect(code).toContain("max: a3d_tuneBound_0_0, step: 50");
+    expect(emitMigratedSource(source.replace("function setup()", "function setup(maxCount)")).code).toContain("lil-gui.module");
+  });
+
   it("uses Three's independent default plane height and always flags the axis difference", () => {
     const { code } = emitMigratedSource(`import * as THREE from "three";
 const wide = new THREE.PlaneGeometry(width());

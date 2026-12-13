@@ -63,6 +63,23 @@ export function migrateTuneGui(source: string) {
   const numeric = (node: ts.Expression) =>
     ts.isNumericLiteral(node) || (ts.isPrefixUnaryExpression(node) &&
       node.operator === ts.SyntaxKind.MinusToken && ts.isNumericLiteral(node.operand)) ? Number(node.getText(file)) : NaN;
+  const bound = (node: ts.Expression): number => {
+    if (!ts.isIdentifier(node)) return numeric(node);
+    const same = identifiers.filter((id) => id.text === node.text);
+    const declarations = same.filter((id) => {
+      const parent = id.parent;
+      return (ts.isVariableDeclaration(parent) || ts.isParameter(parent) || ts.isBindingElement(parent) ||
+        ts.isFunctionDeclaration(parent) || ts.isFunctionExpression(parent) || ts.isClassDeclaration(parent) ||
+        ts.isClassExpression(parent) || ts.isEnumDeclaration(parent) || ts.isModuleDeclaration(parent) ||
+        ts.isImportClause(parent) || ts.isNamespaceImport(parent) || ts.isImportSpecifier(parent)) && parent.name === id;
+    });
+    const definition = declarations[0]?.parent;
+    if (declarations.length !== 1 || !definition || !ts.isVariableDeclaration(definition) ||
+        !ts.isVariableDeclarationList(definition.parent) || !(definition.parent.flags & ts.NodeFlags.Const) ||
+        !ts.isVariableStatement(definition.parent.parent) || definition.getStart(file) >= node.getStart(file) ||
+        (definition.parent.parent.parent !== scope && definition.parent.parent.parent !== file) || !definition.initializer) return NaN;
+    return numeric(definition.initializer);
+  };
   const asCall = (node: ts.Node, method: string) => {
     if (!ts.isCallExpression(node) || node.questionDotToken || node.typeArguments) return;
     const access = node.expression;
@@ -216,13 +233,13 @@ export function migrateTuneGui(source: string) {
     const stepValue = modifiers.get("step") ?? step;
     const hasSliderModifier = ["min", "max", "step"].some((modifier) => modifiers.has(modifier));
     if (hasSliderModifier && (add.args.length === 3 || !min || !max ||
-        (lower && !Number.isFinite(numeric(lower))) || (upper && !Number.isFinite(numeric(upper))) ||
-        (step && (!Number.isFinite(numeric(step)) || numeric(step) <= 0)))) return;
-    const range = min && max ? [numeric(min), numeric(max)] : undefined;
+        (lower && !Number.isFinite(bound(lower))) || (upper && !Number.isFinite(bound(upper))) ||
+        (step && (!Number.isFinite(bound(step)) || bound(step) <= 0)))) return;
+    const range = min && max ? [bound(min), bound(max)] : undefined;
     const initial = !range ? propertyInitializer(target, key.text) : undefined;
     const choices = min && !max ? stringChoices(min, initial) : undefined;
     const labeled = min && !max ? labeledChoices(min, initial) : undefined;
-    const increment = stepValue ? numeric(stepValue) : range ? (range[1]! - range[0]!) / 1000 : 0;
+    const increment = stepValue ? bound(stepValue) : range ? (range[1]! - range[0]!) / 1000 : 0;
     if (range ? !range.every(Number.isFinite) || range[0]! >= range[1]! || !Number.isFinite(increment) || increment <= 0 :
         min ? !choices && !labeled : initial?.kind !== ts.SyntaxKind.TrueKeyword && initial?.kind !== ts.SyntaxKind.FalseKeyword) return;
     const title = modifiers.get("name");
@@ -236,7 +253,14 @@ export function migrateTuneGui(source: string) {
     const valuesRef = labeled && fresh(`a3d_tuneValues_${schema.length}`);
     const listener = callback && fresh(`a3d_tuneListener_${schema.length}`);
     const label = JSON.stringify(key.text);
-    const options = range ? `value: ${ref}[${label}], min: ${range[0]}, max: ${range[1]}, step: ${increment}` :
+    const boundRefs = new Map<ts.Expression, string>();
+    for (const node of [lower, upper, step, ...[...modifiers.values()].reverse()]) {
+      if (node && ts.isIdentifier(node) && !boundRefs.has(node)) {
+        boundRefs.set(node, fresh(`a3d_tuneBound_${schema.length}_${boundRefs.size}`));
+      }
+    }
+    const boundDecls = range ? [...boundRefs].map(([node, name]) => ` const ${name} = ${node.getText(file)};`).join("") : "";
+    const options = range ? `value: ${ref}[${label}], min: ${boundRefs.get(min!) ?? range[0]}, max: ${boundRefs.get(max!) ?? range[1]}, step: ${(stepValue && boundRefs.get(stepValue)) ?? increment}` :
       choices ? `value: ${ref}[${label}], options: ${choiceRef}` :
       labeled ? `value: ${labelsRef}[${valuesRef}.indexOf(${ref}[${label}])], options: ${labelsRef}` :
       `value: ${ref}[${label}] ? "On" : "Off", options: ["Off", "On"]`;
@@ -249,7 +273,7 @@ export function migrateTuneGui(source: string) {
     handlers.push(`case ${label}: ${ref}[${label}] = ${value};${listener ? ` ${listener}(${value});` : ""} break;`);
     const choiceDecl = choices ? ` const ${choiceRef} = ${choices};` :
       labeled ? ` const ${labelsRef} = ${JSON.stringify(labeled.labels)}; const ${valuesRef} = ${JSON.stringify(labeled.values)};` : "";
-    lastController = { node, replacement: `const ${ref} = ${target.text};${choiceDecl}${callback ? ` const ${listener} = ${callback.getText(file)};` : ""}` };
+    lastController = { node, replacement: `const ${ref} = ${target.text};${boundDecls}${choiceDecl}${callback ? ` const ${listener} = ${callback.getText(file)};` : ""}` };
     edits.push(lastController);
     handled.add(add.receiver);
     record(node, "GUI.add");
