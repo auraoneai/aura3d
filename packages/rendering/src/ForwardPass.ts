@@ -1029,7 +1029,7 @@ interface ForwardPhotometricBinding {
 interface ForwardProjectedSpotBinding extends ForwardProjectedSpotCache { active: boolean; }
 
 const PROJECTED_SPOT_UNIFORMS = ["u_projectedSpotEnabled", "u_projectedSpotIndex", "u_projectedSpotMap",
-  "u_projectedSpotOffset", "u_projectedSpotScale", "u_projectedSpotRotation"] as const;
+  "u_projectedSpotOffset", "u_projectedSpotScale", "u_projectedSpotRotation", "u_projectedSpotClip"] as const;
 
 function projectedSpotItemSupported(item: RenderItem): boolean {
   return item.geometry.topology === "triangles" && !item.skinning && !item.morphTargets && !item.morphWeights &&
