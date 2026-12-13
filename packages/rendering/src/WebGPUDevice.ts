@@ -9994,14 +9994,18 @@ export class WebGPUDevice implements RenderDevice {
     )) {
       throw new RenderDeviceError("WebGPU PBR requires a selected standalone shadow receiver", "WEBGPU_PUNCTUAL_SHADOW_UNSUPPORTED");
     }
-    if (shader.nativeUniformLayout.includes("pbr") && !shader.generatedPbr?.transmissionDegraded && (
-      (activePbrMap("u_transmissionTexture") && !shader.generatedPbr?.transmissionMap)
-      || (activePbrMap("u_volumeThicknessTexture") && !shader.generatedPbr?.thicknessMap)
-      || (uniformNumber(command.uniforms?.get("u_volumeThicknessFactor"), 0) > 0 && !shader.generatedPbr?.materialVolume)
-      || (uniformNumber(command.uniforms?.get("u_dispersion"), 0) > 0 && !shader.generatedPbr?.dispersion)
-      || (uniformNumber(command.uniforms?.get("u_transmissionFactor"), 0) > 0 && !shader.generatedPbr?.transmission)
-    )) {
-      throw new RenderDeviceError("WebGPU PBR does not yet support refractive transmission", "WEBGPU_TRANSMISSION_UNSUPPORTED");
+    if (shader.nativeUniformLayout.includes("pbr") && !shader.generatedPbr?.transmissionDegraded) {
+      const transmissionMap = activePbrMap("u_transmissionTexture");
+      const transmission = transmissionMap || uniformNumber(command.uniforms?.get("u_transmissionFactor"), 0) > 0;
+      const volume = transmission && uniformNumber(command.uniforms?.get("u_volumeThicknessFactor"), 0) > 0;
+      const dispersion = transmission && uniformNumber(command.uniforms?.get("u_dispersion"), 0) > 0;
+      if ((transmission && !shader.generatedPbr?.transmission) ||
+        (transmissionMap && !shader.generatedPbr?.transmissionMap) ||
+        (volume && (!shader.generatedPbr?.materialVolume ||
+          (activePbrMap("u_volumeThicknessTexture") && !shader.generatedPbr?.thicknessMap))) ||
+        (dispersion && !shader.generatedPbr?.dispersion)) {
+        throw new RenderDeviceError("WebGPU PBR does not yet support refractive transmission", "WEBGPU_TRANSMISSION_UNSUPPORTED");
+      }
     }
     let frameBuffer: WebGPURenderBuffer | undefined;
     let jointKinds: readonly ("float" | "uint" | "sint")[] = [];

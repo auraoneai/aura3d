@@ -528,6 +528,7 @@ describe("WebGPU-shaped renderer transmission", () => {
     const descriptors: Array<{ label?: string; format: string; size?: readonly number[]; sampleCount?: number; mipLevelCount?: number }> = [];
     const passLabels: string[] = [];
     const groups: Array<{ entries: Array<{ binding: number; resource: unknown }> }> = [];
+    const boundGroups: { pass: string | undefined; group: typeof groups[number] }[] = [];
     const native = {
       features: new Set<string>(),
       queue: { writeBuffer() {}, writeTexture() {}, submit() {}, onSubmittedWorkDone: async () => {} },
@@ -545,7 +546,8 @@ describe("WebGPU-shaped renderer transmission", () => {
       createCommandEncoder: () => ({
         beginRenderPass(pass: { label?: string }) {
           passLabels.push(pass.label ?? "");
-          return { setPipeline() {}, setBindGroup() {}, setVertexBuffer() {}, setIndexBuffer() {}, setViewport() {}, setScissorRect() {},
+          return { setPipeline() {}, setBindGroup(_index: number, group: typeof groups[number]) { boundGroups.push({ pass: pass.label, group }); },
+            setVertexBuffer() {}, setIndexBuffer() {}, setViewport() {}, setScissorRect() {},
             setBlendConstant() {}, setStencilReference() {}, draw() {}, drawIndexed() {}, end() {} };
         },
         finish: () => ({})
@@ -601,6 +603,27 @@ describe("WebGPU-shaped renderer transmission", () => {
         expect((bindings!.entries.find((entry) => entry.binding === 62)!.resource as { texture: unknown }).texture).toBe(device.getNativeTexture(map));
       }
       expect(renderer.transmissionDiagnostics()).toMatchObject([{ targetActive: true, mipCount: direct ? 3 : 2 }]);
+      if (mappedVolume) {
+        const instance = new MaterialInstance(glass);
+        instance.setOverride("u_transmissionFactor", 0);
+        instance.setOverride("u_transmissionTextureEnabled", 0);
+        const transition = { ...input.source, renderItems: [{ geometry, material: instance, label: "transition" }] };
+        passLabels.length = 0;
+        if (asynchronous) await renderer.renderAsync({ source: transition, frameId: 2 });
+        else renderer.render({ source: transition, frameId: 2 });
+        expect(passLabels).toContain("transition-pass");
+        expect(passLabels).not.toContain("prd04-transmission-scene-color-copy-pass");
+        expect(instance.getParameter("u_volumeThicknessFactor")).toBe(1);
+        expect(instance.getParameter("u_dispersion")).toBeCloseTo(0.2);
+        instance.setOverride("u_transmissionFactor", 0.5);
+        instance.setOverride("u_transmissionTextureEnabled", 1);
+        boundGroups.length = 0;
+        if (asynchronous) await renderer.renderAsync({ source: transition, frameId: 3 });
+        else renderer.render({ source: transition, frameId: 3 });
+        expect(renderer.transmissionDiagnostics()).toMatchObject([{ targetActive: true }]);
+        expect(boundGroups.some(({ pass, group }) => pass === "transition-pass" &&
+          group.entries.some((entry) => entry.binding === 62))).toBe(true);
+      }
     } finally {
       unregister(); renderer.dispose(); geometry.dispose(); opaque.dispose(); glass.dispose(); map.dispose();
     }

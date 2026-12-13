@@ -408,8 +408,11 @@ function computeLivePhysicalMapFeatures<T extends PhysicalFeatureSet>(
         selectedExtensions.push({ lobe, maps: [], bits: lobe === "iridescence" ? { film: ctx.tier.maxLightsPerPixel > QUALITY_TIERS.low.maxLightsPerPixel } : {} });
       }
     }
+    if (number("u_dispersion") > 0 && !selectedExtensions.some((ext) => ext.lobe === "dispersion" || ext.lobe === "KHR_materials_dispersion")) {
+      selectedExtensions.push({ lobe: "dispersion", maps: [], bits: {} });
+    }
   }
-  const extensions = selectedExtensions.map((ext) => {
+  const resolvedExtensions = selectedExtensions.map((ext) => {
     const switches = PHYSICAL_LOBE_MAP_BITS[ext.lobe];
     if (!switches) return ext;
     const slots = new Set(ext.maps);
@@ -430,6 +433,26 @@ function computeLivePhysicalMapFeatures<T extends PhysicalFeatureSet>(
       mapUvSets[slot] = coord === 1 ? 1 : coord === 0 ? 0 : (mapUvSets[slot] ?? 0);
     }
     return { ...ext, maps: [...slots], mapUvSets, bits };
+  });
+  // Keep authored factors and maps for animation. Only the live render key drops inactive lobes.
+  const factorAllowsLobe = (name: string) => {
+    const value = source.getParameter(name);
+    // Descriptor-only sources can omit the runtime uniform.
+    return value === undefined || (typeof value === "number" && Number.isFinite(value) && value > 0);
+  };
+  const transmissionFactorActive = factorAllowsLobe("u_transmissionFactor");
+  const hasTransmission = resolvedExtensions.some((ext) =>
+    (ext.lobe === "transmission" || ext.lobe === "KHR_materials_transmission") &&
+    (ext.maps.includes("transmission") || transmissionFactorActive));
+  const extensions = resolvedExtensions.filter((ext) => {
+    switch (ext.lobe) {
+      case "transmission": case "KHR_materials_transmission": return hasTransmission;
+      case "volume": case "KHR_materials_volume":
+        return hasTransmission && factorAllowsLobe("u_volumeThicknessFactor");
+      case "dispersion": case "KHR_materials_dispersion":
+        return hasTransmission && factorAllowsLobe("u_dispersion");
+      default: return true;
+    }
   });
   // r187 parity (s04): `u_flatShading = 1` selects the flat-normal variant, as it does for default-feature materials.
   if (source.getParameter("u_flatShading") === 1) return { ...record, maps, extensions, flatShading: true };
