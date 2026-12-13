@@ -7,7 +7,7 @@ import { startExampleDevServer, type ExampleDevServer } from "./example-dev-serv
  * environment (`environments.hdri({ url })`).
  *
  * The Radiance file is authored in memory and served by route interception; nothing is downloaded.
- * Renderer: software WebGL2 (SwiftShader). This is not evidence for a real GPU or for WebGPU.
+ * Runs the URL loader on software WebGL2 and the background-control sweep on WebGL2 and WebGPU.
  */
 function rgbe(r: number, g: number, b: number): [number, number, number, number] {
   const peak = Math.max(r, g, b);
@@ -228,10 +228,11 @@ test.describe("parity loading: HDR from a URL", () => {
             canvas.remove();
           }
         };
-        const base = { intensity: 1, rotation: 0, blurriness: 0 };
+        // Put the hemisphere boundary through the center of the camera's field of view.
+        const base = { intensity: 1, rotation: Math.PI / 2, blurriness: 0 };
         return {
           base: await render(base),
-          rotated: await render({ ...base, rotation: Math.PI }),
+          rotated: await render({ ...base, rotation: base.rotation + Math.PI }),
           dark: await render({ ...base, intensity: 0 }),
           blurred: await render({ ...base, blurriness: 1 })
         };
