@@ -16,18 +16,18 @@ export interface AuraFittableTexture {
   readonly texture: { readonly width: number; readonly height: number };
 }
 
-interface TextureFitOptions {
+export interface AuraTextureFitOptions {
   readonly preserveRotationAndCenter?: boolean;
 }
 
-interface HalfFloatOptions {
+export interface AuraHalfFloatOptions {
   readonly overflow?: "infinity" | "saturate";
   readonly rejectNonFinite?: boolean;
 }
 
 function encodeHalfFloat(value: number): number;
-function encodeHalfFloat(value: number, options: HalfFloatOptions): number;
-function encodeHalfFloat(value: number, options?: HalfFloatOptions): number {
+function encodeHalfFloat(value: number, options: AuraHalfFloatOptions): number;
+function encodeHalfFloat(value: number, options?: AuraHalfFloatOptions): number {
   if (options?.rejectNonFinite && !Number.isFinite(value)) {
     throw new AuraRuntimeError("unsupported-texture", "texture.toHalfFloat requires a finite HDR sample");
   }
@@ -39,7 +39,7 @@ function encodeHalfFloat(value: number, options?: HalfFloatOptions): number {
 }
 
 function applyFit<T extends AuraFittableTexture>(
-  handle: T, repeat: T["repeat"], offset: T["offset"], options?: TextureFitOptions
+  handle: T, repeat: AuraFittableTexture["repeat"], offset: AuraFittableTexture["offset"], options?: AuraTextureFitOptions
 ): T {
   handle.repeat = repeat;
   handle.offset = offset;
@@ -98,7 +98,7 @@ export const textureUtilBuilders = {
    * texture.contain(poster, 16 / 9); // show all of it on a 16:9 screen quad
    * ```
    */
-  contain<T extends AuraFittableTexture>(handle: T, aspect: number, options?: TextureFitOptions): T {
+  contain<T extends AuraFittableTexture>(handle: T, aspect: number, options?: AuraTextureFitOptions): T {
     requireAspect(aspect);
     const ratio = imageAspect(handle) / aspect;
     // ratio > 1: the image is wider than the surface, so it spans the width and the surface's height covers `ratio` image heights.
@@ -121,7 +121,7 @@ export const textureUtilBuilders = {
    * texture.cover(photo, 1); // crop to a square tile
    * ```
    */
-  cover<T extends AuraFittableTexture>(handle: T, aspect: number, options?: TextureFitOptions): T {
+  cover<T extends AuraFittableTexture>(handle: T, aspect: number, options?: AuraTextureFitOptions): T {
     requireAspect(aspect);
     const ratio = imageAspect(handle) / aspect;
     // ratio > 1: the image is wider than the surface, so only 1 / ratio of its width is shown.
@@ -143,7 +143,7 @@ export const textureUtilBuilders = {
    * texture.fill(texture.cover(photo, 2)); // undo an earlier fit
    * ```
    */
-  fill<T extends AuraFittableTexture>(handle: T, options?: TextureFitOptions): T {
+  fill<T extends AuraFittableTexture>(handle: T, options?: AuraTextureFitOptions): T {
     return applyFit(handle, [1, 1], [0, 0], options);
   },
 
