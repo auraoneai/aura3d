@@ -13,8 +13,11 @@ the neutral download from the full startup window.
 
 The default browser condition of the packed engine selects ESM entry files generated
 together by Rollup after workspace imports have been rewritten into the root dist.
-Browser subpaths share one copy of the engine's static module closure, including the
-renderer and scene modules. Imports with explicit physics conditions (eager, on-demand,
+Browser subpaths share one copy of the renderer and scene modules. The prebundle
+groups the public root's static dependencies by workspace, preserving package
+side-effect declarations and letting Rollup split animation by reachability.
+Other subpath-only modules are left to Rollup's entry and lazy chunk assignment.
+Imports with explicit physics conditions (eager, on-demand,
 or no top-level await) and non-browser imports still use the original per-module
 layout. Declarations and subpath names are unchanged.
 
@@ -24,13 +27,67 @@ dynamic imports. A workspace replay against that emitted layout reproduced the 8
 static outputs and found 92 literal dynamic edges to 68 distinct targets (including
 external peers). Some of the targets are also statically reachable: the split build
 has to share their dependencies, even when the cube never takes the dynamic edge.
-The prebundle coalesces this shared plumbing into the core chunk; actual dynamic-only
+The prebundle coalesces shared plumbing into workspace chunks; actual dynamic-only
 targets still resolve to lazy chunks. The packed graph inventory is
 `dist/browser/graph.json`.
 
 The packed-consumer worker URL check examines JavaScript expressions, not
 documentation examples copied into the browser bundle. It still rejects
 TypeScript targets and missing relative worker files.
+
+### Static gzip regression in the first prebundle
+
+The packed cube builds at `3c59f2567f75241dd64b53f50cf77a4d691adb81` and
+`733da3eafc54a0d9078370cc9ac023aa98727eeb` measured 1,859,933 and 2,509,141
+static gzip bytes respectively (+649,208 bytes). Static JavaScript grew from
+6,277,760 to 8,492,225 bytes. The count includes only the transitive static
+closure of the cube entry; dynamic edges are not followed.
+
+The esbuild 0.25.11 replay metafiles are at
+`/home/ubuntu/startup-weight/{old,new}/static.json`. The diagnostic replay of
+the older archive differs by 12 gzip bytes from the gate, with identical
+static JavaScript bytes. The newer replay also uses a source-map build of the
+same prebundle to attribute the monolithic esbuild input back to its emitted
+source modules (`new/graph-mapped.json`, `static-attribution.json` in the same
+directory). The tables are estimated **uncompressed** contributions, not
+additive gzip figures: compression is calculated on complete output chunks,
+and the source-map replay leaves roughly 52 KB unattributed.
+
+| Module newly contributing static bytes | Estimated bytes |
+| --- | ---: |
+| `engine/agent-api/nodes/prefabs/index.js` | 49,175 |
+| `engine/agent-api/AnimationController.js` | 47,000 |
+| `assets/CarConceptMaterialStability.js` | 41,479 |
+| `scene/SceneSerializer.js` | 38,201 |
+| `rendering/EnvironmentPlatform.js` | 36,250 |
+| `engine/agent-api/GameGenreKits.js` | 34,337 |
+| `rendering/effects/GPUParticleBackend.js` | 26,702 |
+| `rendering/effects/ResidentGPUParticleRenderer.js` | 22,417 |
+| `scripting/VisualNodeCatalog.js` | 21,598 |
+
+| Package or subtree | Earlier bytes | First prebundle bytes | Delta |
+| --- | ---: | ---: | ---: |
+| engine | 1,651,566 | 2,560,964 | +909,398 |
+| rendering (excluding separately attributed subtrees) | 1,312,051 | 1,555,132 | +243,081 |
+| assets | 534,736 | 667,546 | +132,810 |
+| editor-runtime | 0 | 131,321 | +131,321 |
+| animation | 214,987 | 327,133 | +112,146 |
+| rendering/effects | 0 | 94,646 | +94,646 |
+| math | 43,205 | 134,205 | +91,000 |
+| scripting | 0 | 80,316 | +80,316 |
+| audio | 63,720 | 127,992 | +64,272 |
+| scene | 60,850 | 105,291 | +44,441 |
+| rendering/production-runtime | 18,688 | 62,514 | +43,826 |
+| rendering/lighting | 46,557 | 78,930 | +32,373 |
+
+The first prebundle assigned the entire syntactic static closure of the
+public root barrel to one manual chunk before consumer tree shaking. Rollup
+had to retain synchronous exports for every public entry, including the root's
+non-cube exports. Once these implementations shared a chunk, static references
+from that chunk to shared helpers and other chunks could also be retained by
+esbuild. The weight is therefore not just subpath-only code: the root itself
+statically exports game, editor, prefab, and animation APIs that the stock cube
+does not import.
 
 ### Earlier split-point inventory
 

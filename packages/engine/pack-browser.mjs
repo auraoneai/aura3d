@@ -3,6 +3,7 @@ import { createRequire } from "node:module";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 import ts from "typescript";
+import { createFilter } from "vite";
 
 const require = createRequire(import.meta.url);
 const requireFromVite = createRequire(require.resolve("vite/package.json"));
@@ -34,6 +35,9 @@ export async function packBrowser(root) {
   const manifest = JSON.parse(await readFile(join(root, "package.json"), "utf8"));
   const dist = join(root, "dist");
   const out = join(dist, "browser");
+  const hasSideEffects = Array.isArray(manifest.sideEffects)
+    ? createFilter(manifest.sideEffects.map(pattern => pattern.includes("/") ? pattern : `**/${pattern}`), undefined, { resolve: root })
+    : () => manifest.sideEffects !== false;
   const input = Object.fromEntries(Object.values(manifest.exports).flatMap(entry => {
     const target = typeof entry.browser === "object" ? entry.browser.default : entry.browser;
     if (!target?.startsWith("./dist/browser/")) return [];
@@ -45,6 +49,7 @@ export async function packBrowser(root) {
   let collected = false;
   const build = await rollup({
     input,
+    treeshake: { moduleSideEffects: (id, external) => external || hasSideEffects(id) },
     preserveEntrySignatures: "strict",
     external: id => !id.startsWith(".") && !isAbsolute(id) && !id.startsWith("#"),
     plugins: [{
@@ -71,6 +76,7 @@ export async function packBrowser(root) {
       format: "es",
       entryFileNames: "[name].js",
       chunkFileNames: "[name]-[hash].js",
+      hoistTransitiveImports: false,
       onlyExplicitManualChunks: true,
       manualChunks(id, api) {
         if (!collected) {
@@ -89,7 +95,11 @@ export async function packBrowser(root) {
             }
           }
         }
-        if (startup.has(id)) return "core";
+        if (!startup.has(id)) return;
+        const workspace = relative(dist, id).split(sep)[0];
+        // Animation mixes startup playback state and optional rigs in the same workspace.
+        // Let Rollup assign those modules by entry and dynamic reachability.
+        if (workspace !== "animation") return workspace.endsWith(".js") ? "core" : workspace;
       },
     });
     await writeFile(join(out, "graph.json"), JSON.stringify({ edges: edges.sort(), chunks: output.output.flatMap(chunk =>
