@@ -24,6 +24,12 @@ import { bindShadowFrameUniforms, shadowBindingMaterial } from "./ShadowFrameBin
 import { readPrd02KillSwitches } from "../passes/Prd02SubFlags";
 import { prd02ShadowCasterEligible } from "./Prd02DepthShaderLibrary";
 import {
+  clearPrd02ShadowDiagnostics,
+  prd02ShadowDiagnostics,
+  prd02ShadowSystemDiagnostics,
+  recordPrd02ShadowDiagnostics
+} from "./Prd02ShadowDiagnostics";
+import {
   prd02LocalShadowLights,
   prd02LookupConsumerExists,
   prd02ShadowConfig,
@@ -34,6 +40,8 @@ import {
 } from "./Prd02ShadowBridge";
 
 export { shadowSystemForDevice } from "./Prd02ShadowBridge";
+export { prd02ShadowDiagnostics } from "./Prd02ShadowDiagnostics";
+export type { Prd02ShadowDiagnostics } from "./Prd02ShadowDiagnostics";
 
 /**
  * RendererShadowOptions → ShadowSystemConfigInput (PRD-02 §6.4 mapping).
@@ -107,34 +115,6 @@ export function collectShadowSystemLights(ctx: FrameContributorContext): {
   return { sunDirection: sun ? [sun[0], sun[1], sun[2]] : null, localLights: atlasOn ? localLights : [] };
 }
 
-/** Latest observed shadow frame for the C-31 `shadows` diagnostics section. */
-export interface Prd02ShadowDiagnostics {
-  readonly shadows: readonly {
-    readonly light: string;
-    readonly filter: string;
-    readonly casterVariants: readonly string[];
-    readonly sampled: boolean;
-    /** Sun row only: cascades fitted this frame. */
-    readonly cascadeCount?: number;
-    /** Sun row only (SI-5): cascade indices allocated but not redrawn because no receiver can select them (PRD-2 WP-7). */
-    readonly skippedCascades?: readonly number[];
-  }[];
-  readonly droppedFeatures: readonly string[];
-}
-
-let latestShadowDiagnostics: Prd02ShadowDiagnostics | null = null;
-const shadowDiagnosticsByDevice = new WeakMap<RenderDevice, Prd02ShadowDiagnostics>();
-
-/** Last frame's observed shadow diagnostics (null until the first update). */
-export function prd02ShadowDiagnostics(device?: RenderDevice): Prd02ShadowDiagnostics | null {
-  return device ? shadowDiagnosticsByDevice.get(device) ?? null : latestShadowDiagnostics;
-}
-
-function recordShadowDiagnostics(device: RenderDevice, diagnostics: Prd02ShadowDiagnostics): void {
-  shadowDiagnosticsByDevice.set(device, diagnostics);
-  latestShadowDiagnostics = diagnostics;
-}
-
 class Prd02ShadowsRenderPass extends BaseRenderPass {
   constructor(private readonly ctx: FrameContributorContext) {
     super("prd02.shadows", [], []);
@@ -147,13 +127,13 @@ class Prd02ShadowsRenderPass extends BaseRenderPass {
     const bridged = takePrd02BridgedShadowFrame(ctx.device);
     if (bridged) {
       ctx.blackboard.set(SHADOW_BLACKBOARD_KEY, bridged.uniforms);
-      this.recordDiagnostics(bridged.config, bridged.system, true);
+      recordPrd02ShadowDiagnostics(ctx.device, prd02ShadowSystemDiagnostics(bridged.config, bridged.system, true));
       return;
     }
     // Allocate cascades only for a forward consumer of a3d_prd02_shadow_lookup.
     if (!prd02LookupConsumerExists(ctx.items)) {
       ctx.blackboard.set(SHADOW_BLACKBOARD_KEY, null);
-      recordShadowDiagnostics(ctx.device, { shadows: [], droppedFeatures: [] });
+      recordPrd02ShadowDiagnostics(ctx.device, { shadows: [], droppedFeatures: [] });
       return;
     }
     if (ctx.device.kind === "webgpu") {
@@ -175,7 +155,7 @@ class Prd02ShadowsRenderPass extends BaseRenderPass {
         })
       : null;
     ctx.blackboard.set(SHADOW_BLACKBOARD_KEY, uniforms);
-    this.recordDiagnostics(config, system, uniforms !== null);
+    recordPrd02ShadowDiagnostics(ctx.device, prd02ShadowSystemDiagnostics(config, system, uniforms !== null));
     if (!uniforms) return;
     for (const item of ctx.items) {
       if (item.receiveShadow === false || !item.material) continue;
@@ -183,28 +163,6 @@ class Prd02ShadowsRenderPass extends BaseRenderPass {
     }
   }
 
-  private recordDiagnostics(config: ShadowSystemConfigInput, system: Prd02ShadowSystem, rendered: boolean): void {
-    const diag = system.diagnostics();
-    recordShadowDiagnostics(this.ctx.device, {
-      shadows: [
-        {
-          light: "sun",
-          filter: config.filter,
-          casterVariants: diag.casterVariants,
-          sampled: rendered && diag.cascadeCount > 0,
-          cascadeCount: diag.cascadeCount,
-          skippedCascades: [...diag.skippedCascades]
-        },
-        ...Array.from({ length: diag.localLights }, (_, i) => ({
-          light: `local-${i}`,
-          filter: config.filter,
-          casterVariants: diag.casterVariants,
-          sampled: rendered
-        }))
-      ],
-      droppedFeatures: diag.droppedFeatures
-    });
-  }
 }
 
 const selectiveContributors = new WeakMap<FrameContributor, FrameContributorFingerprint>();
@@ -223,7 +181,7 @@ export function createPrd02ShadowsContributor(): FrameContributor {
     phases: ["collect", "shadows"],
     order: 0,
     collect(items, ctx) {
-      shadowDiagnosticsByDevice.delete(ctx.device);
+      clearPrd02ShadowDiagnostics(ctx.device);
       // T0-26: runs before the renderer's shadow step; the bridge reads this
       // (frame camera for structural CameraLikes, lookup consumers among all
       // items, not just casters). Items pass through unchanged.

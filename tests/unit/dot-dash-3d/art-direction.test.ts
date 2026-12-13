@@ -19,7 +19,10 @@ describe("dot-dash-3d art direction (arcade-readability pass)", () => {
     expect(direction.lighting.environment).toEqual({ hdri: "indoor-workshop", background: "enclosed" });
     expect(direction.palette.primary).toEqual(["#05060c", "#2f6bff", "#fff1cf"]);
     expect(direction.palette.accent).toBe("#ffd21a");
-    expect(direction.assets).toEqual([]);
+    expect(direction.assets.map((a) => a.assetKey).sort()).toEqual([
+      "gcGemCache", "gcHeroDrone", "gcMicrochipTower", "gcSentryAmbusher", "gcSentryDrifter", "gcSentryHunter", "gcSentrySkittish",
+      "gcServerRack", "gcSurgeCore"
+    ]);
   });
 
   it("passes auditArtDirection on the authored scene and writes art/direction.audit.json", () => {
