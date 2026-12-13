@@ -101,6 +101,8 @@ The four-argument `new THREE.DataTexture(bytes, width, height, THREE.RedFormat)`
 
 `BoxLineGeometry` nested in `THREE.LineSegments` with a default or hex-color-only `LineBasicMaterial` maps to `geometry.custom(boxLineGeometry(...), ...)` for supported numeric dimensions and segment counts. Literal vertex translations use `geometry.translate`; rework any operations on the resulting scene node separately.
 
+Inline `new EXRLoader().loadAsync("image.exr")` maps to `texture.load`. Callback loads can also migrate when they do not use the immediate return value and read only dimensions from the callback metadata. Loader configuration, progress hooks, and other metadata still require a manual port.
+
 ### Off-center orthographic cameras
 
 For a manual port with explicit bounds, import `OrthographicCamera` from `@aura3d/engine/renderer` and pass

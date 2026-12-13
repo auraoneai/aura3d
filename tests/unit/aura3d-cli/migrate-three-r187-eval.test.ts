@@ -4,6 +4,23 @@ import { emitMigratedSource } from "../../../packages/aura3d-cli/src/migrate-thr
 import { createFrameLoop } from "../../../packages/engine/src/agent-api/FrameLoop";
 
 describe("r187 migration evaluation regressions", () => {
+  it("migrates inline EXR loads, preserving the callback's dimensions", () => {
+    const source = `import { EXRLoader as Loader } from "three/addons/loaders/EXRLoader.js";
+new Loader().load("image.exr", (image, info) => draw(image, info.width, info.height));
+const map = await new Loader().loadAsync("map.exr?raw");
+`;
+    const { code, rows } = emitMigratedSource(source);
+    expect(code).toContain('import { texture as a3d_exrTexture } from "@aura3d/engine";');
+    expect(code).not.toMatch(/^\s*import .*from "three/m);
+    expect(code).toContain('a3d_exrTexture.load("image.exr").then(');
+    expect(code).toContain('(a3d_exrHandle, { width: a3d_exrHandle.texture.width, height: a3d_exrHandle.texture.height })');
+    expect(code).toContain('await a3d_exrTexture.load("map.exr?raw")');
+    expect(rows).toHaveLength(5);
+    expect(rows.every(({ mapping }) => mapping === "approximate")).toBe(true);
+    expect(emitMigratedSource(source.replace("info.width", "info.data")).code)
+      .toMatch(/^import .*from "three\/addons\/loaders\/EXRLoader.js"/m);
+  });
+
   it("ports translated box grids and their line color, but keeps unsupported material options manual", () => {
     const source = `import * as THREE from "three";
 import { BoxLineGeometry as Grid } from "three/addons/geometries/BoxLineGeometry.js";
