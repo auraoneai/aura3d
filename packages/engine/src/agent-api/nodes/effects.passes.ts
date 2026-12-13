@@ -421,6 +421,20 @@ void main() {
   outColor = vec4(c * w, 1.0);
 }`;
 
+const LENS_DIRT_GLSL = `
+uniform sampler2D u_dirt;
+uniform sampler2D u_light;
+uniform float u_intensity;
+void main() {
+  vec4 base = texture(u_color, v_uv);
+  vec2 dirtSize = vec2(textureSize(u_dirt, 0));
+  float ratio = (u_texelSize.y / u_texelSize.x) / (dirtSize.x / dirtSize.y);
+  vec2 uv = (v_uv - 0.5) * vec2(max(1.0, ratio), max(1.0, 1.0 / ratio)) + 0.5;
+  vec2 inside = step(vec2(0.0), uv) * step(uv, vec2(1.0));
+  vec3 dirt = texture(u_dirt, clamp(uv, vec2(0.0), vec2(1.0))).rgb * inside.x * inside.y;
+  outColor = vec4(base.rgb + dirt * texture(u_light, v_uv).rgb * u_intensity, base.a);
+}`;
+
 const bloomCompositeGlsl = (levels: number): string => `
 ${Array.from({ length: levels }, (_unused, index) => `uniform sampler2D u_bloom${index};`).join("\n")}
 uniform float u_intensity;
@@ -566,6 +580,14 @@ export const postPassLibrary = {
    */
   texture: (options: AuraPostPassCommonOptions & { readonly texture: AuraTextureRef; readonly opacity?: number }): AuraCustomPostPass =>
     pass("texture", options, TEXTURE_GLSL, { u_opacity: num(options?.opacity, 1, "texture opacity", 0, 1) }, { textures: { u_image: tex(options?.texture, "texture") } }),
+
+  /** Add aspect-fitted dirt lit by an RGB texture or a named chain resource such as `bloom.level0`. */
+  lensDirt: (options: AuraPostPassCommonOptions & { readonly texture: AuraTextureRef; readonly light: AuraTextureRef | string; readonly intensity?: number }): AuraCustomPostPass => {
+    const u_dirt = tex(options?.texture, "lensDirt texture");
+    const light = options.light;
+    return pass("lens-dirt", options, LENS_DIRT_GLSL, { u_intensity: num(options.intensity, 1, "lensDirt intensity", 0, 1) },
+      typeof light === "string" ? { textures: { u_dirt }, reads: { u_light: light } } : { textures: { u_dirt, u_light: tex(light, "lensDirt light") } });
+  },
 
   /**
    * Blend the frame with a second image: an app texture or an earlier pass's saved output. `amount` is the share

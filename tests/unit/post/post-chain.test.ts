@@ -466,7 +466,7 @@ describe("effects.pass library", () => {
     effects.pass.sepia(), effects.pass.technicolor(), effects.pass.bleachBypass(), effects.pass.colorify({ color: "#33ff66" }), effects.pass.colorCorrection(),
     effects.pass.film(), effects.pass.mirror(), effects.pass.kaleidoscope(), effects.pass.crt(), effects.pass.lut({ texture: image() }),
     effects.pass.lut({ texture: image(), layout: "strip", size: 16 }), effects.pass.toneMap({ glsl: "vec3 toneMap(vec3 color) { return color / (1.0 + color); }" }),
-    ...effects.pass.bloom({ levels: 3 }), ...effects.pass.convolutionBloom()
+    ...effects.pass.bloom({ levels: 3 }), ...effects.pass.convolutionBloom(), effects.pass.lensDirt({ texture: image(), light: "bloom.level0" })
   ];
 
   it("every pass is GLSL the WGSL generator accepts, and declares each uniform it is given", () => {
@@ -484,6 +484,24 @@ describe("effects.pass library", () => {
     expect(effects.pass.sepia().insertAt).toBe("after-tonemap");
     expect(effects.pass.toneMap({ glsl: "vec3 toneMap(vec3 color) { return color; }" }).insertAt).toBe("before-tonemap");
     expect(() => effects.pass.toneMap({ glsl: "void main() {}" })).toThrowError(/toneMap/);
+  });
+
+  it("binds lens dirt to an explicit RGB light texture or named bloom resource (665)", () => {
+    const dirt = image();
+    const light = image();
+    try {
+      expect(effects.pass.lensDirt({ texture: dirt, light, intensity: 0.25 })).toMatchObject({
+        textures: { u_dirt: dirt, u_light: light }, uniforms: { u_intensity: 0.25 }
+      });
+      const { live, add } = recorder();
+      const passes = [...effects.pass.bloom({ levels: 1 }), effects.pass.lensDirt({ texture: dirt, light: "bloom.level0" })];
+      createPostChainHandle(createPostChain({ name: "fx", passes }), add);
+      expect(live.at(-1)?.reads).toEqual({ u_light: "fx:bloom.level0" });
+      expect(() => effects.pass.lensDirt({ texture: dirt, light: "" })).toThrowError(/reads entry/);
+    } finally {
+      dirt.dispose();
+      light.dispose();
+    }
   });
 
   it("maps options onto uniforms", () => {
