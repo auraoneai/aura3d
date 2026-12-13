@@ -8,10 +8,10 @@ import { lineNodeHandler } from "../../../packages/engine/src/agent-api/compiler
 import { createProductionPrimitiveMaterial } from "../../../packages/engine/src/agent-api/compiler/primitives.js";
 import { descriptorToAuraLightData, physicalLightDescriptor } from "../../../packages/engine/src/agent-api/compiler/lights.js";
 import { publishActorPose, publishFrameCollected, type ActorPoseNode, type ActorPoseSource, type LiveRenderItem } from "../../../packages/engine/src/agent-api/compiler/liveLines.js";
-import { createAuraRuntimeNodeRegistry, runtimeNodeQueryState } from "../../../packages/engine/src/agent-api/app/runtimeNodes.js";
+import { createAuraRuntimeNodeRegistry, runtimeNodeQueryState, setRuntimeQueryRenderItems } from "../../../packages/engine/src/agent-api/app/runtimeNodes.js";
 import { resolveQrFlags } from "../../../packages/engine/src/contracts/flags.js";
 import type { SceneCompileContext } from "../../../packages/engine/src/contracts/compiler.js";
-import { MockRenderDevice, ScreenSpaceLineMaterial, type Geometry } from "../../../packages/rendering/src";
+import { Geometry, MockRenderDevice, ScreenSpaceLineMaterial, VertexBuffer, VertexFormat } from "../../../packages/rendering/src";
 import { FakeContext } from "../audio/fake-context";
 
 // three.js r187 parity, helpers: a helper bound to a scene object follows it, rewrites one retained
@@ -62,6 +62,45 @@ const bounds = (positions: readonly AuraVec3[]) => {
 };
 
 describe("live helpers: in-place updates and resource lifetime", () => {
+  it("R187-782 uses frame morphs and the animated skin under mirrored and nonuniform transforms", () => {
+    const h = harness(scene().add(primitives.box().runtime({ id: "target" })));
+    const target = h.registry.require("target");
+    const helper = helpers.vertexNormalsOf(h.app, "target", { length: 1 });
+    const vertices = new VertexBuffer(VertexFormat.P3N3J4W4, 3);
+    const points = [[0, 0, 0], [1, 0, 0], [0, 1, 0]] as const;
+    for (const [i, point] of points.entries()) {
+      vertices.setAttribute(i, "position", point);
+      vertices.setAttribute(i, "normal", [1, 0, 1]);
+      vertices.setAttribute(i, "joints", [0, 0, 0, 0]);
+      vertices.setAttribute(i, "weights", [1, 0, 0, 0]);
+    }
+    const geometry = new Geometry(vertices);
+    try {
+      for (const [sx, t] of [[2, 0.25], [-2, 0.75]] as const) {
+        setRuntimeQueryRenderItems(target, [{
+          geometry, modelMatrix: new Matrix4().makeScale(sx, 1, 0.5).elements,
+          skinning: { jointCount: 1, matrices: Float32Array.from([0, 1, 0, 0, -1, 0, 0, 0, 0, 0, 1, 0, t, 0, 0, 1]) },
+          morphTargets: [{ positions: points.map(() => [0, 0, 1]), normals: points.map(() => [0, 1, 0]) }],
+          morphWeights: [t]
+        }]);
+        h.frame([helper.handle]);
+        expect(helper.segmentCount).toBe(3);
+        const expected = [-t / sx, 1, 2], norm = Math.hypot(...expected);
+        for (const [i, [x, y]] of points.entries()) {
+          const a = helper.positions[2 * i]!, b = helper.positions[2 * i + 1]!;
+          expect(a).toEqual([(t - y) * sx, x, 0.5 * t]);
+          expect(Math.hypot(...expected.map((n, axis) => b[axis]! - a[axis]! - n / norm))).toBeLessThan(1e-5);
+        }
+      }
+      expect(() => helpers.vertexNormals({
+        positions: [[0, 0, 0]], normals: [[1, 0, 0]], transform: new Matrix4().makeScale(0, 1, 1).elements
+      })).toThrow(/invertible/);
+      target.setVisible(false);
+      h.frame([helper.handle]);
+      expect(helper.segmentCount).toBe(0);
+    } finally { helper.dispose(); geometry.dispose(); }
+  });
+
   it("R187-774 samples 100 segments and four pixel-sized keys without moving the target", () => {
     const h = harness(scene().add(group("parent", [
       primitives.box({ position: [0, 0.1, 0] }).runtime({ id: "box" })

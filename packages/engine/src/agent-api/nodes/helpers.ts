@@ -20,7 +20,9 @@ import {
 import type { DebugRenderLine } from "@aura3d/debug";
 import type { PositionalEmitter } from "@aura3d/audio";
 import type { AnimationClip } from "@aura3d/animation";
+import type { RenderItem, VertexAttributeSemantic } from "@aura3d/rendering";
 import { Matrix4, Vector3 } from "@aura3d/math/three";
+import { runtimeNodeQueryState } from "../app/runtimeNodes.js";
 import { audioConeGlyph, cameraGlyphOf, createGlyphSink, glyphNormalize, hemisphereLightGlyph, planeGlyph, pointLightGlyph, pointLightWireSphere, type CameraGlyphMatrix, type CameraGlyphPose } from "./helperGlyphs.js";
 import { boxOf, cameraOf, lightOf, live, skeletonOf, type AuraLiveHelperOptions } from "./liveHelpers.js";
 import { createViewGizmoController, viewGizmo } from "./viewGizmo.js";
@@ -148,6 +150,78 @@ export function texture(options: TextureHelperOptions & AuraHelperBaseOptions): 
 }
 export function vertexNormals(options: AdvancedOptions<VertexNormalHelperOptions>): AuraNodeBuilder<AuraLineNode> {
   return advanced(buildVertexNormalHelper({ positions: options.positions, normals: options.normals, length: options.length, transform: options.transform }), options);
+}
+
+function submittedVertexNormals(item: RenderItem, length: number): readonly DebugRenderLine[] {
+  const { geometry, skinning, morphTargets, morphWeights, instanceTransforms } = item;
+  const format = geometry.vertexBuffer.format;
+  if (!format.hasAttribute("normal")) return [];
+  const count = item.instanceCount ?? (instanceTransforms ? instanceTransforms.length / 16 : 1);
+  const model = item.modelMatrix ? new Matrix4().fromArray(item.modelMatrix) : new Matrix4();
+  const local = item.geometryMatrix ? new Matrix4().fromArray(item.geometryMatrix) : new Matrix4();
+  const world = new Matrix4(), instance = new Matrix4(), skin = new Matrix4();
+  const lines: DebugRenderLine[] = [];
+  for (let id = 0; id < count; id++) {
+    world.copy(model);
+    if (instanceTransforms) world.multiply(instance.fromArray(instanceTransforms, id * 16));
+    world.multiply(local);
+    const read = (semantic: VertexAttributeSemantic, vertex: number) => {
+      const buffer = geometry.getAttributeBuffer(semantic);
+      const stream = format.streams.find(({ slot }) => slot === buffer.bufferSlot)!;
+      return buffer.getDecodedAttribute(stream.stepMode === "instance" ? Math.floor(id / stream.divisor) : vertex, semantic);
+    };
+    const positions: AuraVec3[] = [], normals: AuraVec3[] = [];
+    for (let vertex = 0; vertex < geometry.vertexBuffer.vertexCount; vertex++) {
+      const p = new Vector3().fromArray(read("position", vertex));
+      const n = new Vector3().fromArray(read("normal", vertex));
+      morphTargets?.forEach((target, i) => {
+        const weight = morphWeights?.[i] ?? 0;
+        const position = target.positions?.[vertex], normal = target.normals?.[vertex];
+        if (position && weight) p.addScaledVector(new Vector3(...position), weight);
+        if (normal && weight) n.addScaledVector(new Vector3(...normal), weight);
+      });
+      if (skinning && format.hasAttribute("joints") && format.hasAttribute("weights")) {
+        skin.elements.fill(0);
+        let total = 0;
+        const blend = (jointAttr: "joints" | "joints1", weightAttr: "weights" | "weights1") => {
+          const joints = read(jointAttr, vertex), weights = read(weightAttr, vertex);
+          for (const [i, weight] of weights.entries()) {
+            if (weight === 0) continue;
+            const offset = Math.min(skinning.jointCount - 1, Math.max(0, Math.trunc(joints[i]!))) * 16;
+            for (let k = 0; k < 16; k++) skin.elements[k] = skin.elements[k]! + skinning.matrices[offset + k]! * weight;
+            total += weight;
+          }
+        };
+        blend("joints", "weights");
+        if (skinning.extraInfluences && format.hasAttribute("joints1") && format.hasAttribute("weights1")) blend("joints1", "weights1");
+        if (total > 1e-4) {
+          const m = skin.elements;
+          p.set(m[0]! * p.x + m[4]! * p.y + m[8]! * p.z + m[12]!, m[1]! * p.x + m[5]! * p.y + m[9]! * p.z + m[13]!, m[2]! * p.x + m[6]! * p.y + m[10]! * p.z + m[14]!);
+          n.set(m[0]! * n.x + m[4]! * n.y + m[8]! * n.z, m[1]! * n.x + m[5]! * n.y + m[9]! * n.z, m[2]! * n.x + m[6]! * n.y + m[10]! * n.z);
+        }
+      }
+      positions.push([p.x, p.y, p.z]);
+      normals.push([n.x, n.y, n.z]);
+    }
+    lines.push(...buildVertexNormalHelper({ positions, normals, length, transform: world.elements }));
+  }
+  return lines;
+}
+
+export function vertexNormalsOf(
+  app: Pick<AuraApp, "nodes">,
+  target: string,
+  options: AuraLiveHelperOptions & { readonly length?: number; readonly color?: AuraColor } = {}
+) {
+  const length = options.length ?? 0.2;
+  if (!target.trim() || !Number.isFinite(length) || length <= 0) {
+    throw new RangeError("helpers.vertexNormalsOf requires a target and positive finite length");
+  }
+  return live(app, () => {
+    const handle = app.nodes.get(target);
+    const items = handle && runtimeNodeQueryState(handle)?.renderItems;
+    return advanced(items ? items.flatMap((item) => submittedVertexNormals(item, length)) : [], { color: options.color });
+  }, options);
 }
 export function tangents(options: AdvancedOptions<TangentHelperOptions>): AuraNodeBuilder<AuraLineNode> {
   return advanced(buildTangentHelper({ positions: options.positions, tangents: options.tangents, bitangentNormals: options.bitangentNormals, length: options.length, transform: options.transform }), options);
@@ -878,6 +952,7 @@ export const helpers = {
   areaLight,
   texture,
   vertexNormals,
+  vertexNormalsOf,
   tangents,
   dynamic,
   hemisphereLight,
