@@ -173,7 +173,7 @@ export function resolveShape2D(input: unknown, curveSegments = 12): ResolvedShap
       }) };
     }
     if (typeof value.getPoints === "function") {
-      const shape = points2((value.getPoints as () => unknown)());
+      const shape = points2((value.getPoints as (segments: number) => unknown)(curveSegments));
       if (shape) return { shape, holes: [] };
     }
   }
