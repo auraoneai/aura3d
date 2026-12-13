@@ -9,6 +9,32 @@ const look = (button: number | undefined, deltaX: number, deltaY: number) => new
 } });
 
 describe("FirstPersonControls options", () => {
+  it("aims and re-centers active look after resize, with frame-rate independent travel (643)", () => {
+    function replay(hz: number) {
+      const target = camera();
+      const walk = new FirstPersonControls(target, { activeLook: true, lookSpeed: 0.01, moveSpeed: 2 });
+      const pointer = (x: number, y: number, movement = false) => new InputSnapshot({
+        keys: new Set(movement ? ["KeyW"] : []),
+        pointer: { primaryId: 1, clientX: x, clientY: y }
+      });
+      walk.lookAt(1, 0, -1);
+      expect(target.rotation.y).toBeCloseTo(-Math.PI / 4, 12);
+      walk.handleResize(100, 80);
+      walk.applyInput(pointer(50, 40), 1 / hz);
+      expect(target.rotation.y).toBeCloseTo(-Math.PI / 4, 12);
+      walk.handleResize(200, 100);
+      walk.applyInput(keys(), 1 / hz);
+      for (let step = 0; step < hz; step++) walk.applyInput(pointer(120, 50), 1 / hz);
+      expect(target.rotation.y).toBeCloseTo(-Math.PI / 4 - 0.2, 8);
+      for (let step = 0; step < hz; step++) walk.applyInput(pointer(100, 50, true), 1 / hz);
+      expect(Math.hypot(target.position.x, target.position.z)).toBeCloseTo(2, 8);
+      return target;
+    }
+    const a = replay(30), b = replay(120);
+    expect(Math.hypot(a.position.x - b.position.x, a.position.y - b.position.y, a.position.z - b.position.z)).toBeLessThan(0.001);
+    expect(Math.abs(a.rotation.y - b.rotation.y)).toBeLessThan(Math.PI / 1800);
+  });
+
   it("keeps its defaults: no auto forward, vertical look on, no height bonus", () => {
     const target = camera(5);
     const walk = new FirstPersonControls(target, { moveSpeed: 2, lookSpeed: 0.01 });

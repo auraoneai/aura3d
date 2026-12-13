@@ -390,7 +390,7 @@ export class FlyControls extends Controls<FlyCameraLike, FlyControlsEventType> {
     this.syncState();
   }
 
-  private syncState(): void {
+  protected syncState(): void {
     const { position, rotation } = this.controlledCamera;
     this.state.position.copy(position);
     if (rotation) this.state.rotation.copy(rotation);

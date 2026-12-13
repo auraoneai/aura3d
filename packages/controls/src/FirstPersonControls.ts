@@ -163,6 +163,41 @@ export class FirstPersonControls extends FlyControls {
   get heightMax(): number { return this.height.max; }
   set heightMax(value: number) { if (this.walkDelegate) this.height.max = value; }
 
+  /** Turn from the pointer's offset from the center, even without a drag. */
+  get activeLook(): boolean { return this.walkDelegate?.activeLook ?? false; }
+  set activeLook(value: boolean) { if (this.walkDelegate) this.walkDelegate.activeLook = value; }
+
+  /** Refresh the bound element's viewport, or set a viewport for supplied snapshots. */
+  handleResize(width?: number, height?: number): void {
+    if (width !== undefined || height !== undefined) {
+      if (width === undefined || height === undefined || !Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0) {
+        throw new RangeError("Look viewport must have positive finite dimensions.");
+      }
+      this.walkDelegate?.setLookViewport({ left: 0, top: 0, width, height });
+      return;
+    }
+    const rect = this.domElement?.getBoundingClientRect?.();
+    this.walkDelegate?.setLookViewport(rect && rect.width > 0 && rect.height > 0 ? rect : undefined);
+  }
+
+  /** Aim the camera at a world-space point without moving it. */
+  lookAt(x: number, y: number, z: number): void {
+    if (!this.walkDelegate || !this.enabled || this.isDisposed) return;
+    this.walkDelegate.lookAt(x, y, z);
+    this.syncState();
+    this.reportChange();
+  }
+
+  protected override onConnect(element: ControlsElementLike): void {
+    super.onConnect(element);
+    this.handleResize();
+  }
+
+  protected override onDisconnect(element: ControlsElementLike): void {
+    super.onDisconnect(element);
+    this.walkDelegate?.setLookViewport();
+  }
+
   override applyInput(snapshot: InputSnapshot, deltaSeconds: number): void {
     if (!this.walkDelegate || !this.height.enabled) {
       super.applyInput(snapshot, deltaSeconds);
@@ -170,7 +205,7 @@ export class FirstPersonControls extends FlyControls {
     }
     const { coef, min, max } = this.height;
     const height = Math.min(Math.max(this.controlledCamera.position.y, min), Math.max(min, max));
-    this.updateDelegate(snapshot, deltaSeconds * (this.movementSpeed + (height - min) * coef));
+    this.updateDelegate(snapshot, deltaSeconds * (this.movementSpeed + (height - min) * coef), deltaSeconds);
   }
 
   look(deltaX: number, deltaY: number): void {

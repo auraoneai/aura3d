@@ -6,6 +6,8 @@ export interface FirstPersonControlsOptions {
   readonly lookSpeed?: number;
   readonly minPitch?: number;
   readonly maxPitch?: number;
+  /** Add center-relative look for snapshots with a primary pointer when a viewport is set. Default false. */
+  readonly activeLook?: boolean;
   /**
    * Walk forward all the time, as if the forward key were held. Default `false`.
    *
@@ -105,6 +107,8 @@ export class FirstPersonControls {
   private pitch = 0;
   private readonly moveSpeed: number;
   private readonly lookSpeed: number;
+  private viewport?: { left: number; top: number; width: number; height: number };
+  activeLook: boolean;
   /**
    * Lowest pitch in radians (looking down is negative). May be changed at any time.
    *
@@ -235,6 +239,7 @@ export class FirstPersonControls {
     });
     this.moveSpeed = options.moveSpeed ?? 1;
     this.lookSpeed = options.lookSpeed ?? 0.002;
+    this.activeLook = options.activeLook ?? false;
     this.minPitch = options.minPitch ?? -Math.PI / 2 + 0.001;
     this.maxPitch = options.maxPitch ?? Math.PI / 2 - 0.001;
     this.autoForward = options.autoForward ?? false;
@@ -253,21 +258,46 @@ export class FirstPersonControls {
   /** Allows subclasses to discard transient input when control is disabled. */
   protected onEnabledChange(_enabled: boolean): void {}
 
-  update(snapshot: InputSnapshot, deltaSeconds: number): void {
+  setLookViewport(viewport?: { left: number; top: number; width: number; height: number }): void {
+    this.viewport = viewport;
+  }
+
+  lookAt(x: number, y: number, z: number): void {
+    if (!this.enabled) return;
+    const dx = x - this.camera.position.x, dy = y - this.camera.position.y, dz = z - this.camera.position.z;
+    if (![dx, dy, dz].every(Number.isFinite)) throw new RangeError("Look target must be finite.");
+    const horizontal = Math.hypot(dx, dz);
+    if (horizontal === 0 && dy === 0) return;
+    if (horizontal !== 0) this.yaw = Math.atan2(-dx, -dz);
+    this.setPitch(Math.atan2(dy, horizontal));
+  }
+
+  private setPitch(value: number): void {
+    const lowest = this.constrainVertical ? Math.max(this.minPitch, Math.PI / 2 - this.verticalMax) : this.minPitch;
+    const highest = this.constrainVertical ? Math.min(this.maxPitch, Math.PI / 2 - this.verticalMin) : this.maxPitch;
+    this.pitch = clamp(value, lowest, Math.max(lowest, highest));
+    if (this.camera.rotation) {
+      this.camera.rotation.x = this.pitch;
+      this.camera.rotation.y = this.yaw;
+    }
+  }
+
+  update(snapshot: InputSnapshot, deltaSeconds: number, lookDeltaSeconds = deltaSeconds): void {
     if (!this.enabled) {
       return;
     }
 
     if (snapshot.button(0).down) {
       this.yaw -= snapshot.pointer.deltaX * this.lookSpeed;
-      // With constrainVertical the tilt stays between two angles measured from straight up.
-      const lowest = this.constrainVertical ? Math.max(this.minPitch, Math.PI / 2 - this.verticalMax) : this.minPitch;
-      const highest = this.constrainVertical ? Math.min(this.maxPitch, Math.PI / 2 - this.verticalMin) : this.maxPitch;
       const tilt = this.lookVertical ? snapshot.pointer.deltaY * this.lookSpeed : 0;
-      this.pitch = clamp(this.pitch - tilt, lowest, Math.max(lowest, highest));
-      if (this.camera.rotation) {
-        this.camera.rotation.x = this.pitch;
-        this.camera.rotation.y = this.yaw;
+      this.setPitch(this.pitch - tilt);
+    } else if (this.activeLook && this.viewport && snapshot.pointer.primaryId !== undefined && !snapshot.pointer.cancellationReason) {
+      const { left, top, width, height } = this.viewport;
+      const { clientX, clientY } = snapshot.pointer;
+      if (clientX >= left && clientX <= left + width && clientY >= top && clientY <= top + height) {
+        const step = this.lookSpeed * lookDeltaSeconds;
+        this.yaw -= (clientX - left - width / 2) * step;
+        this.setPitch(this.pitch - (this.lookVertical ? (clientY - top - height / 2) * step : 0));
       }
     }
 
