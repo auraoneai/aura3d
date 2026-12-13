@@ -102,7 +102,7 @@ export interface VertexStreamDescriptor {
   readonly slot: number;
   readonly stride: number;
   readonly stepMode?: VertexStepMode;
-  /** WebGL instance divisor; WebGPU supports only 1 and rejects other values. */
+  /** Instance divisor: WebGL `vertexAttribDivisor`; WebGPU expands the stream so instance i reads record floor(i / divisor). */
   readonly divisor?: number;
 }
 

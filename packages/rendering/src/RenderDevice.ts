@@ -50,6 +50,18 @@ export type BufferUsageHint = "static" | "dynamic" | "stream";
  * console.log(device.getBufferUploadStats().vertexBytes); // 12: one vec3 of float32
  * ```
  */
+/** Caller-declared layout of an external buffer adopted with `RenderDevice.wrapExternalBuffer`. */
+export interface ExternalBufferOptions {
+  readonly usage: "vertex" | "index";
+  /** Bytes the device may read; must not exceed the native buffer's size. */
+  readonly byteLength: number;
+  /** Context generation the caller created the buffer under (`RenderDevice.generation`); a mismatch is rejected. */
+  readonly generation?: number;
+  /** Record stride and count the caller vouches for; `stride * count` must fit in `byteLength`. */
+  readonly stride?: number;
+  readonly count?: number;
+}
+
 export interface BufferUploadStats {
   /** Number of `updateBuffer` calls, for every kind of buffer (a renderer also rewrites uniform buffers each frame). */
   readonly updates: number;
@@ -1065,6 +1077,12 @@ export interface RenderDevice {
   getBufferUploadStats?(): BufferUploadStats;
   /** C-08 (PRD 01): bind a `"uniform"` buffer to a UBO binding point (gl.bindBufferBase). */
   bindUniformBuffer?(buffer: RenderBuffer, binding: number): void;
+  /**
+   * R187-317 (three's `GLBufferAttribute`): adopt a caller-owned native buffer as a vertex or index buffer without
+   * copying it. The device never writes to or deletes the caller's buffer, and rejects it after a context loss.
+   * WebGL2 only; WebGPU leaves this undefined (three r187's WebGPU renderer has no external buffer attribute).
+   */
+  wrapExternalBuffer?(handle: unknown, options: ExternalBufferOptions): RenderBuffer;
   readBuffer(buffer: RenderBuffer, byteOffset?: number, byteLength?: number): Uint8Array;
   createShaderProgram(sources: ShaderSources): RenderShaderProgram;
   /** Optional native asynchronous validation, currently implemented by WebGPU. */
