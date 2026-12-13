@@ -365,8 +365,14 @@ export function createDeclarationClosureBudget(entrypoints: number, limits: { pe
  * symbols its declarations name. Cached per symbol so the many closures of one
  * run share the (expensive) syntax walk. */
 export interface ClosureNode { readonly texts: readonly string[]; readonly dependencies: readonly ts.Symbol[] }
-export interface DeclarationClosureCache { readonly nodes: Map<ts.Symbol, ClosureNode>; readonly digests: Map<ts.Symbol, string> }
-export function createDeclarationClosureCache(): DeclarationClosureCache { return { nodes: new Map(), digests: new Map() }; }
+export interface DeclarationClosureCache {
+  readonly nodes: Map<ts.Symbol, ClosureNode>;
+  readonly digests: Map<ts.Symbol, string>;
+  readonly comparisonRoot?: string;
+}
+export function createDeclarationClosureCache(comparisonRoot?: string): DeclarationClosureCache {
+  return { nodes: new Map(), digests: new Map(), comparisonRoot };
+}
 /** Digest of the sorted declaration texts reachable from `root`. Equal digests mean
  * equal closures. Results are cached per root symbol because barrel entrypoints
  * re-export the same symbols many times. */
@@ -398,18 +404,26 @@ export function allDeclarationsIdentical(before: ReadonlyMap<string, string>, af
 export function declarationClosure(checker: ts.TypeChecker, root: ts.Symbol, budget: DeclarationClosureBudget, label = "<symbol>", cache: DeclarationClosureCache = createDeclarationClosureCache()): string {
   const known = cache.digests.get(root);
   if (known !== undefined) return known;
-  const digest = computeDeclarationClosure(checker, root, budget, label, cache.nodes);
+  const digest = computeDeclarationClosure(checker, root, budget, label, cache);
   cache.digests.set(root, digest);
   return digest;
 }
-function computeDeclarationClosure(checker: ts.TypeChecker, root: ts.Symbol, budget: DeclarationClosureBudget, label: string, nodes: Map<ts.Symbol, ClosureNode>): string {
+function computeDeclarationClosure(checker: ts.TypeChecker, root: ts.Symbol, budget: DeclarationClosureBudget, label: string, { nodes, comparisonRoot }: DeclarationClosureCache): string {
   const resolveAlias = (input: ts.Symbol): ts.Symbol => input.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(input) : input;
   const nodeOf = (symbol: ts.Symbol): ClosureNode => {
     const cached = nodes.get(symbol);
     if (cached) return cached;
     const texts: string[] = [], dependencies: ts.Symbol[] = [];
     for (const node of symbol.getDeclarations() ?? []) {
-      texts.push(`${symbol.name}:${node.getText().replace(/\s+/g, " ").trim()}`);
+      // TypeScript names external module symbols with the absolute source path.
+      // Remove only the extraction-side prefix so identical modules compare
+      // equally and changes to the resolved package or file remain visible.
+      let name = symbol.name;
+      if (comparisonRoot && ts.isSourceFile(node)) {
+        const [side, ...path] = relative(comparisonRoot, node.fileName).split(sep);
+        if (side === "before" || side === "after") name = JSON.stringify(path.join("/"));
+      }
+      texts.push(`${name}:${node.getText().replace(/\s+/g, " ").trim()}`);
       const visitNode = (child: ts.Node): void => {
         if (ts.isIdentifier(child)) {
           const dependency = checker.getSymbolAtLocation(child);
@@ -1145,7 +1159,7 @@ export function diffPackedSurfaces(baseline: Map<string, PackedPackage>, candida
       symbolCache.set(path, result);
       return result;
     };
-    const closureBudget = createDeclarationClosureBudget(pairs.length), closureCache = createDeclarationClosureCache();
+    const closureBudget = createDeclarationClosureBudget(pairs.length), closureCache = createDeclarationClosureCache(temp);
     const attributionCache = new Map<ts.Symbol, ClosureDeclarations>(), attributionNodes = createAttributionNodeCache();
     // Byte-identical declaration files on every package cannot hold a declaration change; the cross-program symbol
     // comparison is nominal for classes with private members and can report a false change for large namespace re-exports.
