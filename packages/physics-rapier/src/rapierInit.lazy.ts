@@ -23,7 +23,9 @@ export function getRapierInitializationError(): { readonly cause: unknown } | nu
 
 export function ensureRapier(): Promise<RapierModule | null> {
   pending ??= (async () => {
-    const mod = (await import("@dimforge/rapier3d-compat").catch(() => null)) as RapierModule | null;
+    let mod: RapierModule;
+    try { mod = await import("@dimforge/rapier3d-compat"); }
+    catch { return null; }
     const init = (mod as unknown as { init?: (input?: unknown) => Promise<unknown> } | null)?.init;
     if (mod && init) {
       try { await init({}); }

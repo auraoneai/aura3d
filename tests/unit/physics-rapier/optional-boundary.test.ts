@@ -1,5 +1,7 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, extname, isAbsolute, relative, resolve } from "node:path";
+import { build } from "esbuild";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
 import { createCameraProbe } from "../../../packages/engine/src/agent-api/camera/Probe.js";
@@ -118,6 +120,34 @@ describe("optional physical simulation boundary", { timeout: 120_000 }, () => {
       const startPhysics = async () => { await import("called-at-load"); };
       void startPhysics();
     `, "fixture.ts")).toEqual(["types-only", "value", "export-types-only", "export-value", "eager", "iife", "required", "called-at-load"]);
+  });
+
+  it.each(["rapierInit", "rapierInit.lazy", "rapierInit.ondemand"])("stock browser bundling tolerates an absent Rapier peer in %s", async (entry) => {
+    const project = mkdtempSync(resolve(tmpdir(), "aura3d-rapier-optional-"));
+    try {
+      const result = await build({
+        stdin: {
+          contents: readFileSync(resolve(root, `packages/physics-rapier/src/${entry}.ts`), "utf8"),
+          resolveDir: project,
+          loader: "ts"
+        },
+        platform: "browser",
+        format: "esm",
+        bundle: true,
+        metafile: true,
+        write: false
+      });
+      expect(Object.values(result.metafile!.outputs).flatMap(output => output.imports)).toEqual([
+        { external: true, kind: "dynamic-import", path: "@dimforge/rapier3d-compat" }
+      ]);
+      const script = Buffer.from(result.outputFiles[0]!.text).toString("base64");
+      const { ensureRapier, getRapierInitializationError } = await import(/* @vite-ignore */ `data:text/javascript;base64,${script}`) as
+        typeof import("../../../packages/physics-rapier/src/rapierInit.js");
+      await expect(ensureRapier()).resolves.toBeNull();
+      expect(getRapierInitializationError()).toBeNull();
+    } finally {
+      rmSync(project, { recursive: true, force: true });
+    }
   });
 
   it.each([
