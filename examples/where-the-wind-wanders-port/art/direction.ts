@@ -60,7 +60,12 @@ export default defineArtDirection({
     { role: "backdrop", assetKey: "bkBridge", maxTriangles: 40000, textureSet: "BC+N+ORM", maxTextureSize: 2048 },
     { role: "backdrop", assetKey: "bkOak", maxTriangles: 40000, textureSet: "BC+N+ORM", maxTextureSize: 2048 },
     { role: "vehicle", assetKey: "bkBoat", maxTriangles: 40000, minTriangles: 2000, textureSet: "BC+N+ORM", maxTextureSize: 2048 },
-    { role: "prop", assetKey: "bkLantern", maxTriangles: 15000, textureSet: "BC+N+ORM", maxTextureSize: 1024 }
+    { role: "prop", assetKey: "bkLantern", maxTriangles: 15000, textureSet: "BC+N+ORM", maxTextureSize: 1024 },
+    // Meshy-6 PBR pass (apps/showcase-where-the-wind-wanders-port/src/meshy-assets.ts), mounted from art/proceduralModels.ts:
+    // instanced pines (addProceduralFloraBatches) and the kite (mountProceduralAnimatedActors). Measured GLB triangles:
+    // bkPineTree 97,916, bkKite 10,428; 1024 px BC+N+ORM maps.
+    { role: "set-dressing", assetKey: "bkPineTree", maxTriangles: 120000, textureSet: "BC+N+ORM", maxTextureSize: 1024 },
+    { role: "prop", assetKey: "bkKite", maxTriangles: 15000, textureSet: "BC+N+ORM", maxTextureSize: 1024 }
   ],
   vfx: [
     { event: "wind-petals", kind: "wind-petals" },

@@ -51,7 +51,20 @@ export default defineArtDirection({
   framing: { rig: "topDown", subjectHeightFraction: [0.04, 0.08], fovDeg: [30, 40], mobile: "both" },
   // Arcade-readability pass: nothing off the maze is drawn, so the Idol pylon GLBs (assets/idol/gcCapacitor,
   // gcHeatsink) are no longer mounted or typed for this route. Every drawn mesh is procedural (src/art/arcadeActors.ts).
-  assets: [],
+  // Meshy-6 PBR pass (src/meshy-assets.ts), mounted by buildScene in src/game/world.ts. Measured GLB triangles: gcHeroDrone 44,144,
+  // sentries 22,156-48,344, gcSurgeCore 35,738, gcGemCache 36,860, gcServerRack 55,710, gcMicrochipTower 40,362; 1024 px BC+N+ORM maps.
+  assets: [
+    { role: "hero", assetKey: "gcHeroDrone", maxTriangles: 60000, minTriangles: 2000, textureSet: "BC+N+ORM", maxTextureSize: 1024 },
+    ...(["gcSentryHunter", "gcSentryAmbusher", "gcSentryDrifter", "gcSentrySkittish"] as const).map((assetKey) => (
+      { role: "enemy" as const, assetKey, maxTriangles: 60000, minTriangles: 2000, textureSet: "BC+N+ORM" as const, maxTextureSize: 1024 as const }
+    )),
+    ...(["gcSurgeCore", "gcGemCache"] as const).map((assetKey) => (
+      { role: "prop" as const, assetKey, maxTriangles: 40000, textureSet: "BC+N+ORM" as const, maxTextureSize: 1024 as const }
+    )),
+    ...(["gcServerRack", "gcMicrochipTower"] as const).map((assetKey) => (
+      { role: "set-dressing" as const, assetKey, maxTriangles: 60000, textureSet: "BC+N+ORM" as const, maxTextureSize: 1024 as const }
+    ))
+  ],
   vfx: [
     { event: "shard-pickup", kind: "trace-light" },
     { event: "surge-cell", kind: "surge-ring" },

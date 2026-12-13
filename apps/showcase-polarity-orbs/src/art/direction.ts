@@ -49,7 +49,14 @@ export default defineArtDirection({
     { role: "backdrop", assetKey: "poCrystalRed", maxTriangles: 40000, textureSet: "BC+N+ORM", maxTextureSize: 1024 },
     { role: "backdrop", assetKey: "poCrystalBlue", maxTriangles: 40000, textureSet: "BC+N+ORM", maxTextureSize: 1024 },
     { role: "backdrop", assetKey: "poIslandWarm", maxTriangles: 40000, textureSet: "BC+N+ORM", maxTextureSize: 1024 },
-    { role: "backdrop", assetKey: "poIslandCool", maxTriangles: 40000, textureSet: "BC+N+ORM", maxTextureSize: 1024 }
+    { role: "backdrop", assetKey: "poIslandCool", maxTriangles: 40000, textureSet: "BC+N+ORM", maxTextureSize: 1024 },
+    // Meshy-6 PBR pass (src/meshy-assets.ts), mounted by buildWorld in src/world.ts. Measured GLB triangles: poHeroCore 81,922,
+    // poFluxArch 62,464, poIslandCrystalA 46,686, poIslandCrystalB 41,530, poTeslaPylon 26,376; 1024 px BC+N+ORM maps.
+    { role: "hero", assetKey: "poHeroCore", maxTriangles: 120000, minTriangles: 2000, textureSet: "BC+N+ORM", maxTextureSize: 1024 },
+    { role: "set-dressing", assetKey: "poFluxArch", maxTriangles: 120000, textureSet: "BC+N+ORM", maxTextureSize: 1024 },
+    { role: "set-dressing", assetKey: "poIslandCrystalA", maxTriangles: 60000, textureSet: "BC+N+ORM", maxTextureSize: 1024 },
+    { role: "set-dressing", assetKey: "poIslandCrystalB", maxTriangles: 60000, textureSet: "BC+N+ORM", maxTextureSize: 1024 },
+    { role: "set-dressing", assetKey: "poTeslaPylon", maxTriangles: 40000, textureSet: "BC+N+ORM", maxTextureSize: 1024 }
   ],
   vfx: [
     { event: "flip", kind: "shockwave-ring" },

@@ -1,7 +1,7 @@
 {
   "schema": "aura3d.art-direction-audit/1",
   "source": "apps/showcase-last-train-port/art/direction.ts",
-  "sourceSha256": "81c6d99548c2f5355accf2149fa8d03432609ca84636c728f718b4edee90bbf1",
+  "sourceSha256": "d681bf830e655372e063f2b3514aed2b440af99fae0f4b24e921d47492784277",
   "id": "showcase-last-train-port",
   "genre": "racing",
   "signatureEffect": "Earned sky lanterns: every clean arrival releases paper lanterns that stay aloft, so the dusk sky fills with the lights the driver earned.",
@@ -248,20 +248,6 @@
         "overridesTextures": false
       },
       {
-        "assetKey": "llHouse2",
-        "triangles": 0,
-        "textures": 0,
-        "unlit": false,
-        "overridesTextures": false
-      },
-      {
-        "assetKey": "llHouse0",
-        "triangles": 0,
-        "textures": 0,
-        "unlit": false,
-        "overridesTextures": false
-      },
-      {
         "assetKey": "llHouse1",
         "triangles": 0,
         "textures": 0,
@@ -284,6 +270,20 @@
       },
       {
         "assetKey": "llHouseSnow1",
+        "triangles": 0,
+        "textures": 0,
+        "unlit": false,
+        "overridesTextures": false
+      },
+      {
+        "assetKey": "llTownhouseA",
+        "triangles": 0,
+        "textures": 0,
+        "unlit": false,
+        "overridesTextures": false
+      },
+      {
+        "assetKey": "llTownhouseB",
         "triangles": 0,
         "textures": 0,
         "unlit": false,
@@ -1411,6 +1411,20 @@
         "assetKey": "llCrates",
         "kit": "K2",
         "maxTriangles": 20000,
+        "textureSet": "BC+N+ORM",
+        "maxTextureSize": 1024
+      },
+      {
+        "role": "set-dressing",
+        "assetKey": "llTownhouseA",
+        "maxTriangles": 120000,
+        "textureSet": "BC+N+ORM",
+        "maxTextureSize": 1024
+      },
+      {
+        "role": "set-dressing",
+        "assetKey": "llTownhouseB",
+        "maxTriangles": 60000,
         "textureSet": "BC+N+ORM",
         "maxTextureSize": 1024
       }

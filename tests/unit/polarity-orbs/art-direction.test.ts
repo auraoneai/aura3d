@@ -30,6 +30,8 @@ const modelKey = (n: Record<string, unknown>): string => String((n.asset as { id
  * merged gameplay batches (including dual-coded +/- orb silhouettes & contact shadows) + 6 mounted Idol backdrop groups.
  */
 const DRAWS_ESTIMATE = 42;
+/** Meshy-6 PBR models `buildWorld` mounts beside the Idol backdrop (src/meshy-assets.ts; poOrbBlue and poOrbRed are not mounted). */
+const MESHY_MOUNTED_KEYS = ["poFluxArch", "poHeroCore", "poIslandCrystalA", "poIslandCrystalB", "poTeslaPylon"];
 
 describe("polarity orbs art direction", () => {
   it("the mounted scene passes auditArtDirection and the audit record is written", () => {
@@ -44,8 +46,7 @@ describe("polarity orbs art direction", () => {
     const mountedModels = allNodes
       .filter((n) => n.kind === "model")
       .map((n) => ({ assetKey: modelKey(n), triangles: 0, textures: 3, unlit: false, overridesTextures: false }));
-    const expectedAssetKeys = Object.values(IDOL_BACKDROP_ASSETS)
-      .map((a) => String((a as { id?: string }).id ?? ""))
+    const expectedAssetKeys = [...Object.values(IDOL_BACKDROP_ASSETS).map((a) => String((a as { id?: string }).id ?? "")), ...MESHY_MOUNTED_KEYS]
       .sort();
     expect(new Set(mountedModels.map((m) => m.assetKey))).toEqual(new Set(expectedAssetKeys));
     expect(webgpuCustomShaderGap(world.scene.toJSON())).toBeUndefined();
@@ -74,10 +75,9 @@ describe("polarity orbs art direction", () => {
     expect(direction.lighting.environment.background).toBe("sky");
   });
 
-  it("preserves runtime NODE_IDS, syncs all 6 mounted Idol assets, and builds finite dual-coded orb & Tokamak meshes", () => {
+  it("preserves runtime NODE_IDS, contracts all 6 Idol and 5 Meshy mounted assets, and builds finite dual-coded orb & Tokamak meshes", () => {
     expect(NODE_IDS).toHaveLength(34);
-    const expectedAssetKeys = Object.values(IDOL_BACKDROP_ASSETS)
-      .map((a) => String((a as { id?: string }).id ?? ""))
+    const expectedAssetKeys = [...Object.values(IDOL_BACKDROP_ASSETS).map((a) => String((a as { id?: string }).id ?? "")), ...MESHY_MOUNTED_KEYS]
       .sort();
     expect(direction.assets.map((a) => a.assetKey).sort()).toEqual(expectedAssetKeys);
     for (const mesh of [

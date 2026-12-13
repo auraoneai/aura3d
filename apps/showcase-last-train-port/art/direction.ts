@@ -63,7 +63,11 @@ export default defineArtDirection({
     ...(["llHouse0", "llHouse1", "llHouse2", "llHouseSnow0", "llHouseSnow1", "llHouseSnow2", "llClockTower", "llClockTowerSnow", "llLighthouse", "llKeep", "llWatchtower"] as const).map((assetKey) => (
       { role: "world" as const, assetKey, kit: "K4" as const, maxTriangles: 60000, textureSet: "BC+N+ORM+E" as const, maxTextureSize: 2048 as const }
     )),
-    { role: "prop", assetKey: "llCrates", kit: "K2", maxTriangles: 20000, textureSet: "BC+N+ORM", maxTextureSize: 1024 }
+    { role: "prop", assetKey: "llCrates", kit: "K2", maxTriangles: 20000, textureSet: "BC+N+ORM", maxTextureSize: 1024 },
+    // Meshy-6 PBR pass (src/meshy-assets.ts): instanced townhouse pools on non-snow towns, mounted by buildScene in
+    // examples/last-train-port/world.ts. Measured GLB triangles: llTownhouseA 95,808, llTownhouseB 54,850; 1024 px BC+N+ORM maps.
+    { role: "set-dressing", assetKey: "llTownhouseA", maxTriangles: 120000, textureSet: "BC+N+ORM", maxTextureSize: 1024 },
+    { role: "set-dressing", assetKey: "llTownhouseB", maxTriangles: 60000, textureSet: "BC+N+ORM", maxTextureSize: 1024 }
   ],
   vfx: [
     { event: "clean-arrival", kind: "sky-lanterns" },

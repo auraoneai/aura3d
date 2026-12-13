@@ -53,8 +53,9 @@ describe("aura-diamond art direction (DIA-X1)", () => {
     const keys = new Set<string>();
     for (const file of ["src/scene.ts", "src/main.ts"]) {
       const text = readFileSync(join(ROOT, "apps/showcase-aura-diamond-3d", file), "utf8");
-      for (const m of text.matchAll(/\bmodel\(\s*assets\.([A-Za-z0-9_]+)/g)) keys.add(m[1]!);
+      for (const m of text.matchAll(/\bmodel\(\s*(?:assets|MESHY_ASSETS)\.([A-Za-z0-9_]+)/g)) keys.add(m[1]!);
     }
+    expect(keys.has("diaBleacherFan") && keys.has("diaStadiumArch")).toBe(true);
     const contracted = new Set(direction.assets.map((a) => a.assetKey));
     expect([...keys].filter((k) => !contracted.has(k))).toEqual([]);
   });

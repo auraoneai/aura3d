@@ -78,7 +78,7 @@ describe("strange-orbit-port art direction", () => {
     type RiderGroup = { name?: string; children?: readonly { kind?: string; asset?: { id?: string }; material?: { rim?: unknown; clearcoat?: number } }[] };
     for (const rider of [0, 1, 2]) {
       const nodes = buildWorld({ vehicle: "bike", rider, quality: "high" }).scene.toJSON().nodes as readonly RiderGroup[];
-      expect(nodes.filter((n) => (n as { kind?: string }).kind === "model").map((n) => n.name)).toEqual([0, 1, 2, 3, 4, 5].map((i) => `rider-${i}-rider`));
+      expect(nodes.filter((n) => (n as { kind?: string }).kind === "model").map((n) => n.name)).toEqual(["course-side-boulders-meshy", ...[0, 1, 2, 3, 4, 5].map((i) => `rider-${i}-rider`)]);
       const riders = nodes.filter((n) => /^rider-\d-model$/.test(n.name ?? ""));
       expect(riders).toHaveLength(6);
       expect(riders.map((r) => r.children?.[0]?.asset?.id)).toEqual([HERO_BIKES[rider], ...RIVAL_BIKES]);
@@ -109,7 +109,7 @@ describe("strange-orbit-port art direction", () => {
     for (const vehicle of ["bike", "skate"] as const) {
       const nodes = buildWorld({ vehicle, rider: 0, quality: "high", ghost: true }).scene.toJSON().nodes as readonly AnyNode[];
       const names = new Set(nodes.map((n) => n.name));
-      expect(nodes.filter((n) => n.kind === "model").map((n) => n.name)).toEqual(vehicle === "bike" ? [...[0, 1, 2, 3, 4, 5].map((i) => `rider-${i}-rider`), "ghost-rider-rider"] : []);
+      expect(nodes.filter((n) => n.kind === "model").map((n) => n.name)).toEqual(["course-side-boulders-meshy", ...(vehicle === "bike" ? [...[0, 1, 2, 3, 4, 5].map((i) => `rider-${i}-rider`), "ghost-rider-rider"] : [])]);
       expect(nodes.filter((n) => n.effect === "motion-blur" || n.effect === "depth-of-field")).toHaveLength(0);
       for (let i = 0; i < 6; i++) {
         for (const sub of ["model", "fairing", "wheelF", "wheelR", "nozzleL", "nozzleR", "coneL", "coneR", "torso", "visor"]) {

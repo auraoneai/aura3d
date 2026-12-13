@@ -1,7 +1,7 @@
 {
   "schema": "aura3d.art-direction-audit/1",
   "source": "examples/strange-orbit-port/art/direction.ts",
-  "sourceSha256": "4b2703f943f6c9dfeef4bf2202e58581bec49382b21e68162660a22ae08a7c92",
+  "sourceSha256": "d17475bc82f908582fe5ec6f190520eebb10fc895d2c15acacdaa4e79269630b",
   "id": "strange-orbit-port",
   "genre": "racing",
   "signatureEffect": "Brush-textured moving gouache painting: impasto road relief raked by a low white sun into long shadows, under a banded peach gas giant.",
@@ -87,6 +87,13 @@
       },
       {
         "assetKey": "cgObservatory",
+        "triangles": 0,
+        "textures": 0,
+        "unlit": false,
+        "overridesTextures": false
+      },
+      {
+        "assetKey": "cgMoonBoulder",
         "triangles": 0,
         "textures": 0,
         "unlit": false,
@@ -486,10 +493,6 @@
         "practical": false
       },
       {
-        "node": "dress-boulders",
-        "practical": false
-      },
-      {
         "node": "dress-spires",
         "practical": false
       },
@@ -819,6 +822,13 @@
         "role": "set-dressing",
         "assetKey": "cgGantry",
         "maxTriangles": 40000,
+        "textureSet": "BC+N+ORM",
+        "maxTextureSize": 1024
+      },
+      {
+        "role": "set-dressing",
+        "assetKey": "cgMoonBoulder",
+        "maxTriangles": 60000,
         "textureSet": "BC+N+ORM",
         "maxTextureSize": 1024
       }
