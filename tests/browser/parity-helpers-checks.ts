@@ -74,13 +74,14 @@ async function run(page: Page, origin: string, id: string, backend: Backend): Pr
       return { backend: "none", frames: {}, measurements: {}, errors: [error instanceof Error ? error.stack ?? error.message : String(error)] };
     }
   }, [id, backend] as const) as CaseResult;
-  mkdirSync(SHOTS, { recursive: true });
+  const output = id.startsWith("streamE") ? join("tests", "reports", "parity-helpers-stream-e") : SHOTS;
+  mkdirSync(output, { recursive: true });
   const frames: Record<string, Buffer> = {};
   for (const [name, frame] of Object.entries(result.frames)) {
     frames[name] = Buffer.from(frame.rgba, "base64");
-    writeFileSync(join(SHOTS, `${backend}-${id}-${name}.png`), Buffer.from(frame.png.split(",")[1]!, "base64"));
+    writeFileSync(join(output, `${backend}-${id}-${name}.png`), Buffer.from(frame.png.split(",")[1]!, "base64"));
   }
-  writeFileSync(join(SHOTS, `${backend}-${id}.json`), `${JSON.stringify(result.measurements, null, 2)}\n`);
+  writeFileSync(join(output, `${backend}-${id}.json`), `${JSON.stringify(result.measurements, null, 2)}\n`);
   expect([...result.errors, ...errors], `${backend} ${id}`).toEqual([]);
   expect(result.backend).toBe(backend);
   return { frames, m: result.measurements as Record<string, any> };
@@ -111,6 +112,53 @@ export function defineHelperTests(backend: Backend): void {
     let server: ExampleDevServer;
     test.beforeAll(async () => { server = await startExampleDevServer(); });
     test.afterAll(async () => { await server.close(); });
+
+    test("R187-795 wire sphere tracks a moving point light to within one pixel and hides", async ({ page }) => {
+      const { frames, m } = await run(page, server.origin, "streamEWireSphere", backend);
+      const focal = 80 / Math.tan(Math.PI / 9);
+      for (const [name, x, z] of [["first", -1, 0], ["quarter", 0, 1], ["moved", 1, 0]] as const) {
+        const frame = frames[name]!;
+        const expected = [[x - 1, 0, 0], [x + 1, 0, 0], [x, 1, 0], [x, -1, 0], [x, 0, 1], [x, 0, -1]];
+        for (const [px, py, pzOffset] of expected) {
+          const pz = pzOffset! + z;
+          const sx = Math.floor(80 + focal * px! / (8 - pz!));
+          const sy = Math.floor(80 - focal * py! / (8 - pz!));
+          expect(count(frame, [sx - 1, sy - 1, sx + 1, sy + 1], green), `${backend} ${name}: vertex at ${sx},${sy}`).toBeGreaterThan(0);
+        }
+      }
+      expect(count(frames.hidden!, FULL, green)).toBe(0);
+      expect(m.hiddenSegments).toBe(0);
+    });
+
+    test("R187-798 unlimited spot preset uses the resolved angle and follows the light", async ({ page }) => {
+      const { frames, m } = await run(page, server.origin, "streamEUnlimitedSpot", backend);
+      expect(m.apex).toEqual([-1, 1, 0]);
+      expect(m.axisEnd).toEqual([-1, -999, 0]);
+      expect(Math.abs(m.radius - 1000 * Math.tan(0.002))).toBeLessThanOrEqual(1e-5);
+      expect(m.movedApex).toEqual([1, 1, 0]);
+      expect(m.movedAxisEnd).toEqual([2, 1, 0]);
+      expect(Math.abs(m.movedRadius - Math.tan(0.15))).toBeLessThanOrEqual(1e-5);
+      const focal = 80 / Math.tan(Math.PI / 9);
+      const sy = Math.floor(80 - focal / 8);
+      for (const [frame, x] of [[frames.first!, -1], [frames.moved!, 1]] as const) {
+        const sx = Math.floor(80 + x * focal / 8);
+        expect(count(frame, [sx - 1, sy - 1, sx + 1, sy + 1], red)).toBeGreaterThan(0);
+      }
+    });
+
+    test("R187-780 rect glyph corners follow the collected basis across both cutoffs", async ({ page }) => {
+      const { frames } = await run(page, server.origin, "streamERectBasis", backend);
+      const focal = 80 / Math.tan(Math.PI / 9);
+      for (const y of [0.94, 0.96, 0.998, 0.9995]) {
+        const z = Math.sqrt(1 - y * y);
+        for (const width of [-2, 2]) for (const height of [-0.5, 0.5]) {
+          const [px, py, pz] = y > 0.999 ? [height, -width * z, width * y] : [width, height * z, -height * y];
+          const sx = Math.floor(80 + focal * px! / (8 - pz!));
+          const sy = Math.floor(80 - focal * py! / (8 - pz!));
+          expect(count(frames[String(y)]!, [sx - 1, sy - 1, sx + 1, sy + 1], green), `${backend}: y=${y}, corner ${sx},${sy}`).toBeGreaterThan(0);
+        }
+      }
+    });
 
     test("a bounding-box helper follows its object, reuses one GPU buffer and frees it on dispose", async ({ page }) => {
       const { frames, m } = await run(page, server.origin, "boxFollows", backend);

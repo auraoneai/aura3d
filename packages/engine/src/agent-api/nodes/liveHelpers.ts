@@ -633,7 +633,8 @@ export function lightOf(app: LiveApp, target: Target, options: AuraLightHelperOp
       }
       case "rect":
       case "softbox":
-        rectLightGlyph(sink, position, direction, spec.width ?? 1, spec.height ?? 1, color);
+        rectLightGlyph(sink, position, direction, spec.width ?? 1, spec.height ?? 1, color,
+          state?.right && state.up ? { right: state.right, up: state.up } : undefined);
         break;
       default: {
         // A hemisphere light's sky side is the direction of its authored position (the renderer's rule); an

@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { DynamicSceneHelper } from "../../../packages/debug/src/SceneHelpers";
+import { DebugLineCanvasRenderer } from "../../../packages/debug/src/DebugLineCanvasRenderer";
 import {
   buildAnimationPathHelper,
   buildAreaLightHelper,
@@ -26,6 +27,27 @@ const identity = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1] as const;
 const translatedScale = [2, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 3, 4, 5, 1] as const;
 
 describe("live scene helpers", () => {
+  it("R187-789 reports XY and XZ line extrema and releases the opt-in reader on disposal", () => {
+    const read = vi.fn(() => [[-2, 1, -3], [1, -2, 4], [3, 5, 1]] as const);
+    const helper = new DynamicSceneHelper(read, (points) => buildAnimationPathHelper({ points }));
+    const context = {
+      save: vi.fn(), restore: vi.fn(), beginPath: vi.fn(),
+      moveTo: vi.fn(), lineTo: vi.fn(), stroke: vi.fn()
+    };
+    const renderer = new DebugLineCanvasRenderer();
+    const render = (axis: "xy" | "xz") => renderer.render(context as unknown as CanvasRenderingContext2D, helper.lines(), {
+      axis, scale: 2, origin: [10, 20]
+    });
+    expect(render("xy")).toEqual({ lineCount: 2, bounds: { minX: 6, maxX: 16, minY: 10, maxY: 24 } });
+    expect(render("xz")).toEqual({ lineCount: 2, bounds: { minX: 6, maxX: 16, minY: 12, maxY: 26 } });
+    expect(context.stroke).toHaveBeenCalledTimes(4);
+    expect(read).toHaveBeenCalledTimes(1);
+    helper.dispose();
+    expect(() => helper.update()).toThrow(/disposed/);
+    expect(render("xz").lineCount).toBe(0);
+    expect(read).toHaveBeenCalledTimes(1);
+  });
+
   it("exposes helper and spatial-label capability through the public engine entry", async () => {
     const publicEngine = await import("../../../packages/engine/src/public/index");
     expect(publicEngine.helpers.animationPath).toBeTypeOf("function");

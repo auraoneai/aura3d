@@ -190,6 +190,19 @@ describe("GU47 E-B light nodes follow their runtime handle every frame", () => {
 });
 
 describe("GU47 E-B setLight transitions", () => {
+  it("R187-798 interpolates a spot half-angle into the collected light and its native source", async () => {
+    const mounted = await mount([SPOT]);
+    try {
+      handle(mounted, "spot").setLight!({ angle: 0.1 }, { transitionSeconds: 1 });
+      for (const [time, expected] of [[0, 0.5], [0.5, 0.3], [1, 0.1]] as const) {
+        const light = named(mounted.frame(time), "spot");
+        expect(light.spotAngle).toBeCloseTo(expected, 8);
+        expect(light.source).toHaveProperty("angle", light.spotAngle);
+      }
+    } finally {
+      mounted.dispose();
+    }
+  });
   it("a directional colour ramp over 2 s blends in linear light, frame by frame", async () => {
     const mounted = await mount([SUN]);
     mounted.frame(0);

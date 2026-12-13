@@ -154,6 +154,8 @@ export interface AuraLightPatch {
   readonly intensity?: number;
   readonly power?: number;
   readonly distance?: number;
+  /** Spot-light cone half-angle in radians. */
+  readonly angle?: number;
   readonly direction?: AuraVec3;
   readonly position?: AuraVec3;
 }

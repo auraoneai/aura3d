@@ -742,6 +742,7 @@ export interface RuntimeLightBinding {
     readonly color: Rgb;
     readonly intensity: number;
     readonly range: number;
+    readonly spotAngle?: number;
     readonly position: AuraVec3;
     readonly direction: AuraVec3;
     readonly width: number;
@@ -817,6 +818,7 @@ export function bindAuthoredLight(
       color: light.color,
       intensity: light.intensity,
       range: light.range,
+      spotAngle: light.spotAngle,
       position: light.position as AuraVec3,
       direction: light.direction as AuraVec3,
       width: node.width ?? light.width ?? 1,
@@ -842,6 +844,8 @@ interface LightTargets {
   direction?: AuraVec3;
   position?: AuraVec3;
   spotAngle?: number;
+  right?: AuraVec3;
+  up?: AuraVec3;
 }
 
 /** Per-handle runtime light state: queued patches, running blends and the values shown last frame. */
@@ -850,6 +854,7 @@ interface RuntimeLightControl {
   color?: LightChannel<Rgb>;
   intensity?: LightChannel<number>;
   range?: LightChannel<number>;
+  spotAngle?: LightChannel<number>;
   direction?: LightChannel<AuraVec3>;
   position?: LightChannel<AuraVec3>;
   /** Last value written through `setPosition` by a position blend (a different handle position cancels the blend). */
@@ -878,7 +883,7 @@ function channelRunning(channel: LightChannel<unknown> | undefined): boolean {
 
 function lightChannelsRunning(control: RuntimeLightControl): boolean {
   return channelRunning(control.color) || channelRunning(control.intensity) || channelRunning(control.range)
-    || channelRunning(control.direction) || channelRunning(control.position);
+    || channelRunning(control.direction) || channelRunning(control.position) || channelRunning(control.spotAngle);
 }
 
 const runtimeLightControls = new WeakMap<object, RuntimeLightControl>();
@@ -925,6 +930,7 @@ export function queueRuntimeLightPatch(handle: object, patch: AuraLightPatch, op
   if (patch.intensity !== undefined) checked.intensity = assertNonNegative(patch.intensity, "intensity");
   if (patch.power !== undefined) checked.power = assertNonNegative(patch.power, "power");
   if (patch.distance !== undefined) checked.distance = assertNonNegative(patch.distance, "distance");
+  if (patch.angle !== undefined) checked.angle = clampNumber(assertNonNegative(patch.angle, "angle"), 0.001, Math.PI / 2 - 0.001);
   if (patch.direction !== undefined) {
     const direction = assertFiniteVec3(patch.direction, "direction");
     if (Math.hypot(direction[0], direction[1], direction[2]) < 1e-9) throw new RangeError("setLight direction must be a non-zero vector.");
@@ -985,6 +991,7 @@ function consumePendingPatches(control: RuntimeLightControl, binding: RuntimeLig
       : undefined);
     if (intensity !== undefined) control.intensity = startChannel(intensity, seconds);
     if (patch.distance !== undefined) control.range = startChannel(patch.distance, seconds);
+    if (patch.angle !== undefined && authoredLight === "spot") control.spotAngle = startChannel(patch.angle, seconds);
     if (patch.direction !== undefined) control.direction = startChannel(patch.direction, seconds);
     if (patch.position !== undefined) {
       control.position = startChannel(patch.position, seconds);
@@ -1005,6 +1012,7 @@ export interface RuntimeLightFrameValues {
   readonly color: Rgb;
   readonly intensity: number;
   readonly range: number;
+  readonly spotAngle?: number;
   readonly position: AuraVec3;
   readonly direction: AuraVec3;
 }
@@ -1024,6 +1032,7 @@ export function writeRuntimeLight(light: CollectedLight, values: RuntimeLightFra
   target.position = values.position;
   target.direction = values.direction;
   target.range = values.range;
+  if (values.spotAngle !== undefined) target.spotAngle = values.spotAngle;
   if (light.kind === "rect-area") {
     const basis = rectBasisFromDirection(values.direction);
     target.right = basis.right;
@@ -1036,6 +1045,7 @@ export function writeRuntimeLight(light: CollectedLight, values: RuntimeLightFra
   source.intensity = target.intensity;
   source.transform.setPosition(values.position[0], values.position[1], values.position[2]);
   if (source instanceof PointLight || source instanceof SpotLight) source.range = Math.max(0.001, values.range);
+  if (source instanceof SpotLight && values.spotAngle !== undefined) source.angle = values.spotAngle;
   if (!(source instanceof PointLight)) {
     const rotation = quaternionFromForwardDirection(values.direction);
     source.transform.setRotation(rotation[0], rotation[1], rotation[2], rotation[3]);
@@ -1044,7 +1054,7 @@ export function writeRuntimeLight(light: CollectedLight, values: RuntimeLightFra
 }
 
 function frameSignature(values: RuntimeLightFrameValues): string {
-  return `${values.visible ? 1 : 0}|${values.color.join(",")}|${values.intensity}|${values.range}|${values.position.join(",")}|${values.direction.join(",")}`;
+  return `${values.visible ? 1 : 0}|${values.color.join(",")}|${values.intensity}|${values.range}|${values.position.join(",")}|${values.direction.join(",")}|${values.spotAngle ?? ""}`;
 }
 
 /** Collected lights bound to each runtime id, per mount-time light list. */
@@ -1223,7 +1233,12 @@ export function updateRuntimeLight(
   const direction = state.direction
     ? evaluateLightChannel(state.direction, timeSeconds, shown.direction ?? aimed, nlerpDirection)
     : aimed;
-  state.shown = { color, intensity, range, direction, position, spotAngle: primary.kind === "spot" ? primary.spotAngle : undefined };
+  const spotAngle = primary.kind === "spot"
+    ? state.spotAngle
+      ? evaluateLightChannel(state.spotAngle, timeSeconds, shown.spotAngle ?? primary.spotAngle, lerpNumber)
+      : primary.spotAngle
+    : undefined;
+  state.shown = { color, intensity, range, direction, position, spotAngle };
   state.lastVersion = handle.version;
 
   const visible = effectiveVisible;
@@ -1231,7 +1246,7 @@ export function updateRuntimeLight(
   for (const light of bound) {
     const lightBinding = runtimeLightBindings.get(light)!;
     const values: RuntimeLightFrameValues = light === primary
-      ? { visible, color, intensity, range, position, direction }
+      ? { visible, color, intensity, range, position, direction, spotAngle }
       : secondaryLightValues(lightBinding, base, visible, color, intensity, position);
     const signature = frameSignature(values);
     if (state.written.get(light) === signature) continue;
@@ -1243,10 +1258,15 @@ export function updateRuntimeLight(
     writeRuntimeLight(light, values);
     state.written.set(light, signature);
   }
+  if (primary.kind === "rect-area") {
+    state.shown.right = primary.right;
+    state.shown.up = primary.up;
+  }
 }
 
 function sameAsBase(values: RuntimeLightFrameValues, base: RuntimeLightBinding["base"]): boolean {
   return values.visible && values.intensity === base.intensity && values.range === base.range
+    && (values.spotAngle === undefined || values.spotAngle === base.spotAngle)
     && sameVec3(values.color, base.color, 0) && sameVec3(values.position, base.position, 0) && sameVec3(values.direction, base.direction, 0);
 }
 

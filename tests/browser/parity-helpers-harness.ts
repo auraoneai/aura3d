@@ -42,7 +42,7 @@ const SIZE = 160;
 const SOLDIER_URL = "/fixtures/threejs-parity/assets/character/soldier.glb";
 type Builder = ReturnType<typeof scene>;
 
-async function mount(backend: Backend, builder: Builder): Promise<{ app: AuraApp; canvas: HTMLCanvasElement }> {
+async function mount(backend: Backend, builder: Builder, physicalLights = false): Promise<{ app: AuraApp; canvas: HTMLCanvasElement }> {
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = SIZE;
   canvas.style.cssText = `width:${SIZE}px;height:${SIZE}px;display:block`;
@@ -51,6 +51,7 @@ async function mount(backend: Backend, builder: Builder): Promise<{ app: AuraApp
     autoStart: false, resize: false, pixelRatio: 1, strict: true,
     renderer: { qualityProfile: "production", backend, allowFallback: false, shaderFailures: "throw" },
     output: { toneMapping: "none", dither: false },
+    ...(physicalLights ? { qualityRebuild: { flags: { A3D_QR_COMPILER: true, A3D_QR_LIGHTING: true }, allowUrlFlags: false } } : {}),
     scene: builder
   } as never);
   await app.ready();
@@ -94,6 +95,67 @@ const baseScene = (): Builder => scene().background("#000000")
   .camera(camera.perspective({ position: [0, 0, 8], target: [0, 0, 0], fov: 40, near: 0.1, far: 50 }));
 
 const CASES: Record<string, (backend: Backend) => Promise<Omit<CaseResult, "backend">>> = {
+  async streamEWireSphere(backend) {
+    const { app, canvas } = await mount(backend, baseScene()
+      .add(primitives.box({ size: 0.1, position: [0, -2, 0], material: material.basic({ color: "#ffffff" }) }))
+      .add(lights.point({ position: [-1, 0, 0], color: "#00ff00" }).runtime({ id: "bulb" })));
+    try {
+      const bulb = app.nodes.require("bulb");
+      const helper = helpers.lightOf(app, bulb, { size: 1, pointShape: "wire-sphere", depthTest: false });
+      const first = await capture(app);
+      bulb.setPosition(0, 0, 1);
+      const quarter = await capture(app);
+      bulb.setPosition(1, 0, 0);
+      const moved = await capture(app);
+      bulb.setVisible(false);
+      const hidden = await capture(app);
+      const hiddenSegments = helper.segmentCount;
+      helper.dispose();
+      return { frames: { first, quarter, moved, hidden }, measurements: { hiddenSegments }, errors: errorsOf(app) };
+    } finally { app.dispose(); canvas.remove(); }
+  },
+
+  async streamEUnlimitedSpot(backend) {
+    const angle = 0.002;
+    const { app, canvas } = await mount(backend, baseScene()
+      .add(primitives.box({ size: 0.1, position: [0, -2, 0], material: material.basic({ color: "#ffffff" }) }))
+      .add(lights.spot({ position: [-1, 1, 0], target: [-1, 0, 0], angle, color: "#ff0000", distance: 0 }).runtime({ id: "torch" })), true);
+    try {
+      const torch = app.nodes.require("torch");
+      const helper = helpers.lightOf(app, torch, { unlimitedSpotLength: "three", depthTest: false });
+      const first = await capture(app);
+      const apex = helper.positions[72];
+      const axisEnd = helper.positions[73];
+      const rim = helper.positions[0]!;
+      const radius = Math.hypot(rim[0] - axisEnd![0], rim[1] - axisEnd![1], rim[2] - axisEnd![2]);
+      torch.setLight?.({ position: [1, 1, 0], direction: [1, 0, 0], distance: 1, angle: 0.15 }, { transitionSeconds: 0.5 });
+      const moved = await capture(app, 33);
+      const movedApex = helper.positions[72];
+      const movedAxisEnd = helper.positions[73];
+      const movedRim = helper.positions[0]!;
+      const movedRadius = Math.hypot(movedRim[0] - movedAxisEnd![0], movedRim[1] - movedAxisEnd![1], movedRim[2] - movedAxisEnd![2]);
+      helper.dispose();
+      return { frames: { first, moved }, measurements: { apex, axisEnd, radius, movedApex, movedAxisEnd, movedRadius }, errors: errorsOf(app) };
+    } finally { app.dispose(); canvas.remove(); }
+  },
+
+  async streamERectBasis(backend) {
+    const { app, canvas } = await mount(backend, baseScene()
+      .add(primitives.box({ size: 0.1, position: [0, -2, 0], material: material.basic({ color: "#ffffff" }) }))
+      .add(lights.rect({ width: 4, height: 1, color: "#00ff00" }).runtime({ id: "panel" })), true);
+    try {
+      const panel = app.nodes.require("panel");
+      const helper = helpers.lightOf(app, panel, { depthTest: false });
+      const frames: Record<string, Frame> = {};
+      for (const y of [0.94, 0.96, 0.998, 0.9995]) {
+        panel.setLight?.({ position: [0, 0, 0], direction: [0, y, Math.sqrt(1 - y * y)] });
+        frames[String(y)] = await capture(app);
+      }
+      helper.dispose();
+      return { frames, measurements: {}, errors: errorsOf(app) };
+    } finally { app.dispose(); canvas.remove(); }
+  },
+
   /** A bounding-box helper follows a moving box; the GPU buffer count does not grow and returns on dispose. */
   async boxFollows(backend) {
     const { app, canvas } = await mount(backend, baseScene()
