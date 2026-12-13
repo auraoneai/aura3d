@@ -44,7 +44,7 @@ and version, retains every emitted module and successful bundle, and writes
 
 ## Results
 
-Measured Aura3D commit: `e868eb4ab9e4ea6861a940e92af7289a602654ab` (batch 20).
+Measured Aura3D commit: `71cb7c93ecf5186ba7fc0a1f73dd8649c713ee88` (batch 21).
 [Summary](./r187-evaluation-summary.json) ·
 [All 100 per-port receipts](./r187-evaluation-results.jsonl) (one JSON object per line).
 
@@ -265,6 +265,14 @@ M1, bundle and run totals did not change.
 string arrays are also supported when the initial selection matches. The
 lil-gui import is gone, but stats.js still blocks the bundle. M1, bundle,
 and run totals did not change.
+
+### Batch 21: one-time scene fog assignments
+
+13 ports now attach `effects.fog(...)` through `scene.add(...)` instead of
+writing an unused `fog` property on the scene builder. The conversion does
+not apply to mutable fog sites or unrecognized scene assignments. Fog remains
+approximate because of the runtime flag and renderer differences. M1,
+bundle and run totals did not change.
 
 ## Remaining gaps and public routes
 
