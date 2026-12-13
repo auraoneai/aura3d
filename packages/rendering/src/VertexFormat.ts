@@ -44,17 +44,51 @@ export function isCustomAttributeSemantic(semantic: VertexAttributeSemantic): se
   return semantic.startsWith(CUSTOM_SEMANTIC_PREFIX);
 }
 
+/** Locations the custom-geometry path's built-in inputs take: position, normal, uv, color and uv1. */
+export const BUILTIN_ATTRIBUTE_LOCATIONS: readonly number[] = [0, 1, 2, 4, 7];
+
+/** Per-pipeline inputs for {@link assignCustomAttributeLocations}. */
+export interface CustomAttributeLocationOptions {
+  /** The device's vertex attribute limit (WebGL2 `MAX_VERTEX_ATTRIBS`, WebGPU `maxVertexAttributes`); default 16. */
+  readonly maxVertexAttributes?: number;
+  /**
+   * Locations the pipeline's live inputs occupy: built-ins, skinning joints/weights, each column of an instance
+   * matrix, and any binding the shader key reserves. Default {@link BUILTIN_ATTRIBUTE_LOCATIONS}.
+   */
+  readonly reserved?: readonly number[];
+}
+
+/** Free locations in ascending order; the defaults reproduce {@link CUSTOM_ATTRIBUTE_LOCATION_POOL}. */
+export function customAttributeLocationPool(options: CustomAttributeLocationOptions = {}): readonly number[] {
+  if (options.maxVertexAttributes === undefined && options.reserved === undefined) return CUSTOM_ATTRIBUTE_LOCATION_POOL;
+  const max = options.maxVertexAttributes ?? 16;
+  if (!Number.isSafeInteger(max) || max < 1) throw new RangeError(`maxVertexAttributes must be a positive integer, got ${String(max)}`);
+  const reserved = new Set(options.reserved ?? BUILTIN_ATTRIBUTE_LOCATIONS);
+  for (const location of reserved) {
+    if (!Number.isSafeInteger(location) || location < 0) throw new RangeError(`Reserved vertex attribute location must be a non-negative integer, got ${String(location)}`);
+  }
+  const pool: number[] = [];
+  for (let location = 0; location < max; location += 1) if (!reserved.has(location)) pool.push(location);
+  return pool;
+}
+
 /**
  * Stable location assignment: names are sorted ascending (code-unit order) and
  * take the pool in order, so a geometry's layout never depends on the order the
- * author listed its attributes in.
+ * author listed its attributes in. Pass the pipeline's device limit and live
+ * reserved locations to use every free slot; an attribute beyond them is
+ * rejected with the occupied locations listed.
  */
-export function assignCustomAttributeLocations(names: readonly string[]): ReadonlyMap<string, number> {
-  if (names.length > CUSTOM_ATTRIBUTE_LOCATION_POOL.length) {
-    throw new Error(`At most ${CUSTOM_ATTRIBUTE_LOCATION_POOL.length} custom vertex attributes are supported per geometry, got ${names.length}`);
-  }
+export function assignCustomAttributeLocations(names: readonly string[], options?: CustomAttributeLocationOptions): ReadonlyMap<string, number> {
+  const pool = customAttributeLocationPool(options);
   const sorted = [...new Set(names)].sort();
-  return new Map(sorted.map((name, index) => [name, CUSTOM_ATTRIBUTE_LOCATION_POOL[index]!]));
+  if (names.length > pool.length || sorted.length > pool.length) {
+    const max = options?.maxVertexAttributes ?? 16;
+    const reserved = [...new Set(options?.reserved ?? BUILTIN_ATTRIBUTE_LOCATIONS)].filter((location) => location < max).sort((x, y) => x - y);
+    throw new Error(`At most ${pool.length} custom vertex attributes are supported per geometry, got ${Math.max(names.length, sorted.length)}: `
+      + `${max} vertex attribute locations, occupied by live inputs [${reserved.join(", ")}], free [${pool.join(", ")}]`);
+  }
+  return new Map(sorted.map((name, index) => [name, pool[index]!]));
 }
 
 /** Storage type in the vertex buffer; offsets and strides are measured in bytes. */
