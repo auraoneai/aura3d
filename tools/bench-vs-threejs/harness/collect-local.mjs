@@ -8,6 +8,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
 import { classifyRenderer } from "../shared/arms.mjs";
+import { isHarnessReadPixels } from "../shared/console.mjs";
 
 const args = process.argv.slice(2);
 const beforeAt = args.indexOf("--before");
@@ -28,7 +29,7 @@ const num = (n, d = 1) => (n === null || n === undefined || Number.isNaN(n) ? "n
 const pair = (xs, d) => (xs ? `${num(xs[0], d)} / ${num(xs[1], d)}` : "n/a");
 const ratio = (a, b) => (a && b ? `${num(a / b, 2)}x` : "n/a");
 /** Console warnings and errors of one app; Chrome's own readPixels stall notices come from the harness and are not counted. */
-const consoleOf = (run) => (run.console ?? []).filter((m) => !/GPU stall due to ReadPixels/.test(m.text));
+const consoleOf = (run) => (run.console ?? []).filter((m) => !isHarnessReadPixels(m));
 
 function loadParts(dir) {
   const parts = {};
@@ -97,13 +98,13 @@ const first = Object.values(parts)[0];
 if (!first) throw new Error(`no scene parts in ${reportsDir}`);
 mkdirSync(outDir, { recursive: true });
 
-// Results file: every part, with the per-request list reduced to totals (the JS it fetched is already in firstLoadJs).
+// Preserve per-request evidence for the release gate's successful-response counts.
 const merged = { label, collectedUtc: new Date().toISOString(), renderer: classifyRenderer(first.env?.renderer), env: first.env, installed: first.installed, cpuCount: first.cpuCount, scenes: {}, rows };
 for (const [scene, part] of Object.entries(parts)) {
   const results = {};
   for (const [arm, run] of Object.entries(part.results)) {
-    const { requests, ...rest } = run;
-    results[arm] = { ...rest, requestCount: requests?.length ?? 0, requestBytes: (requests ?? []).reduce((a, r) => a + r.bytes, 0) };
+    const requests = run.requests ?? [];
+    results[arm] = { ...run, requestCount: requests.length, requestBytes: requests.reduce((a, r) => a + r.bytes, 0) };
   }
   merged.scenes[scene] = { ...part, results };
 }

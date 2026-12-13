@@ -4,12 +4,10 @@
 //
 //   node tools/bench-vs-threejs/gate.mjs --results <results.json> --static <static-metrics.json>
 //        [--gpu-results <results.json taken on a real GPU>] [--audit <capability-audit.md>]
-//        [--mappings <mappings.ts>] [--extra <json>] [--claim P1,P2,...|all] [--json <out.json>]
+//        [--mappings <mappings.ts>] [--extra <json>] [--candidate <commit SHA>] [--claim P1,P2,...|all] [--json <out.json>]
 //
 // Exit codes: 0 gate holds; 1 gate failed; 2 bad input.
-//   - T1 (three.js better in at most 30 numeric rows) always gates: the exit code is 1 when it fails.
-//   - Every target listed in --claim must be PASS (NO-DATA is not a pass). A release may claim only
-//     the targets it lists, so list the ones the release notes, README or site will state.
+//   - Every target in required-targets.json must be PASS. --claim annotates the report.
 //   - Speed targets P1 to P6 are software-GL numbers unless the results file's renderer says otherwise.
 //     P7 reads only --gpu-results and refuses a software renderer; without it P7 is NO-DATA and every speed
 //     statement keeps the "software WebGL2" qualifier.
@@ -17,8 +15,10 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { SCENES, computeTally, networkOf } from "./harness/tally.mjs";
-import { ARM_KEYS, auraRun, classifyRenderer, pickAuraArm } from "./shared/arms.mjs";
+import { ALL_SCENES, SCENES, computeTally, networkOf } from "./harness/tally.mjs";
+import { ARM_KEYS, THREE_R187_VERSION, auraRun, classifyRenderer, pickAuraArm } from "./shared/arms.mjs";
+import { isHarnessReadPixels } from "./shared/console.mjs";
+import requiredTargets from "./required-targets.json" with { type: "json" };
 
 const REPO_ROOT = resolve(import.meta.dirname, "..", "..");
 export const T1_MAX_THREE_BETTER = 30;
@@ -50,24 +50,76 @@ export function countCodemodRows(source) {
   return total(byMapping) >= total(byFidelity) ? byMapping : byFidelity;
 }
 
-/** Rows of the audit tables whose label (second cell) is partial or experimental and which are not marked as removed from public copy. */
+/** Partial and experimental labels remain open until the capability is resolved. */
 export function countUnresolvedAuditRows(markdown) {
   const rows = [];
+  let recognized = 0;
   for (const line of markdown.split("\n")) {
     if (!line.startsWith("|")) continue;
     const cells = line.split("|").slice(1, -1).map((c) => c.trim());
     if (cells.length < 3) continue;
     const label = cells[1].replace(/[*`]/g, "").toLowerCase();
-    if (!/^(partial|experimental)\b/.test(label)) continue;
-    rows.push({ capability: cells[0], label, resolved: /removed from public copy/i.test(line) });
+    if (!/^(shipped|partial|experimental)\b/.test(label)) continue;
+    recognized += 1;
+    if (!/^shipped\b/.test(label)) rows.push({ capability: cells[0], label });
   }
-  return { total: rows.length, unresolved: rows.filter((r) => !r.resolved), rows };
+  return { total: rows.length, unresolved: rows, rows, recognized };
 }
 
 const SOFTWARE_BASIS = "software WebGL2";
-const harnessNoise = /GL Driver Message/;
+const fullSha = /^[a-f0-9]{40}$/;
 
-export function evaluateGate({ results, statics, gpuResults = null, auditMarkdown = null, mappingsSource = null, extra = {} }) {
+function requiredArms(scenes, scnames, armKeys) {
+  const missing = [];
+  const failed = [];
+  for (const name of scnames) {
+    const scene = scenes?.[name];
+    for (const key of armKeys(scene?.results)) {
+      const run = scene?.results?.[key];
+      const label = `${name}/${key ?? "Aura3D"}`;
+      if (!run) missing.push(label);
+      else if (scene.failed || run.failed) failed.push(label);
+    }
+  }
+  return { missing, failed };
+}
+
+function candidateIdentity(candidate, results, gpuResults, statics, extra) {
+  const title = "Benchmark inputs identify the release candidate";
+  const target = `matching commit and three.js ${THREE_R187_VERSION}`;
+  if (!fullSha.test(candidate ?? "")) return result("E1", title, target, "NO-DATA", null, "supply --candidate with the full release commit SHA");
+
+  const missing = [];
+  const mismatched = [];
+  const check = (label, actual, expected) => {
+    if (actual === undefined || actual === null || actual === "") missing.push(label);
+    else if (actual !== expected) mismatched.push(label);
+  };
+  const checkBuild = (label, installed) => {
+    check(`${label} candidate`, installed?.gitSha, candidate);
+    check(`${label} comparator`, installed?.three, THREE_R187_VERSION);
+  };
+  for (const [label, data, scenes] of [["software", results, ALL_SCENES], ["GPU", gpuResults, SCENES]]) {
+    if (!data) { missing.push(`${label} results`); continue; }
+    checkBuild(label, data?.installed);
+    for (const scene of scenes) {
+      const run = data?.scenes?.[scene];
+      checkBuild(`${label}/${scene}`, run?.installed);
+      check(`${label}/${scene} Aura3D arm`, pickAuraArm(run?.results), ARM_KEYS.auraAuto);
+      check(`${label}/${scene} renderer`, run?.env?.renderer, data?.env?.renderer);
+    }
+  }
+  check("static metrics candidate", statics?.gitSha, candidate);
+  check("option coverage candidate", extra?.gitSha, candidate);
+  const detail = [
+    mismatched.length && `mismatched: ${mismatched.join(", ")}`,
+    missing.length && `missing: ${missing.join(", ")}`
+  ].filter(Boolean).join(" | ");
+  const status = mismatched.length ? "FAIL" : missing.length ? "NO-DATA" : "PASS";
+  return result("E1", title, target, status, candidate, detail, "benchmark provenance");
+}
+
+export function evaluateGate({ results, statics, gpuResults = null, candidate = null, auditMarkdown = null, mappingsSource = null, extra = {} }) {
   const out = [];
   const renderer = results?.env?.renderer;
   const rendererKind = classifyRenderer(renderer);
@@ -92,15 +144,21 @@ export function evaluateGate({ results, statics, gpuResults = null, auditMarkdow
   // P6: forest 10k completes, <= 5 minutes, <= 3x three.js 4x MSAA.
   {
     const forest = aura("forest");
-    const msaa = num(threeMsaa("forest")?.totalMs?.median);
+    const comparator = threeMsaa("forest");
+    const msaa = num(comparator?.totalMs?.median);
     const own = num(forest?.totalMs?.median);
+    const wall = num(forest?.wallMs);
+    const title = "Forest 10k completes on software GL";
+    const target = "<= 5 min and <= 3x three.js 4x MSAA";
     if (!forest || forest.failed || own === null) {
-      out.push(result("P6", "Forest 10k completes on software GL", "<= 5 min and <= 3x three.js 4x MSAA", "FAIL", "did not complete", forest?.failed ? (forest.errors ?? []).join(" | ").slice(0, 160) : "no Aura3D forest result", basis));
+      out.push(result("P6", title, target, "FAIL", "did not complete", forest?.failed ? (forest.errors ?? []).join(" | ").slice(0, 160) : "no Aura3D forest result", basis));
+    } else if (comparator?.failed) {
+      out.push(result("P6", title, target, "FAIL", null, "three.js 4x MSAA forest did not complete", basis));
+    } else if (rendererKind !== "software" || wall === null || wall <= 0 || msaa === null || msaa <= 0 || own <= 0) {
+      out.push(result("P6", title, target, "NO-DATA", null, "requires a recorded software GL wall time and both frame timings", basis));
     } else {
-      const wall = num(forest.wallMs) ?? (num(forest.ttffMs?.median) ?? 0) + (num(forest.totalMs?.n) ?? 0) * (num(forest.totalMs?.mean) ?? own);
-      const ratio = msaa === null ? null : own / msaa;
-      const pass = wall <= 300000 && ratio !== null && ratio <= 3;
-      out.push(result("P6", "Forest 10k completes on software GL", "<= 5 min and <= 3x three.js 4x MSAA", ratio === null ? "NO-DATA" : pass ? "PASS" : "FAIL", `${fmt(wall / 1000, 0)} s, ${ratio === null ? "n/a" : fmt(ratio, 2)}x`, num(forest.wallMs) === null ? "wall time estimated from first-frame + measured frames" : "", basis));
+      const ratio = own / msaa;
+      out.push(result("P6", title, target, wall <= 300000 && ratio <= 3 ? "PASS" : "FAIL", `${fmt(wall / 1000, 0)} s, ${fmt(ratio, 2)}x`, "", basis));
     }
   }
 
@@ -109,13 +167,20 @@ export function evaluateGate({ results, statics, gpuResults = null, auditMarkdow
     if (!gpuResults) out.push(result("P7", "Real GPU: steady-state frame, five scenes", "<= three.js 4x MSAA on every scene", "NO-DATA", null, "no real-GPU results; speed claims keep the software WebGL2 qualifier", "real GPU"));
     else if (classifyRenderer(gpuResults?.env?.renderer) !== "gpu") out.push(result("P7", "Real GPU: steady-state frame, five scenes", "<= three.js 4x MSAA on every scene", "NO-DATA", null, `refused: renderer is ${classifyRenderer(gpuResults?.env?.renderer)} (${gpuResults?.env?.renderer ?? "none"})`, "real GPU"));
     else {
+      const arms = requiredArms(gpuResults.scenes, SCENES, (sr) => [pickAuraArm(sr), ARM_KEYS.threeMsaa]);
       const per = SCENES.map((s) => {
         const sr = gpuResults.scenes?.[s]?.results;
         return { scene: s, aura: num(auraRun(sr ?? {})?.totalMs?.median), three: num(sr?.[ARM_KEYS.threeMsaa]?.totalMs?.median) };
       });
       const missing = per.filter((p) => p.aura === null || p.three === null);
       const slower = per.filter((p) => p.aura !== null && p.three !== null && p.aura > p.three);
-      out.push(result("P7", "Real GPU: steady-state frame, five scenes", "<= three.js 4x MSAA on every scene", missing.length ? "NO-DATA" : slower.length ? "FAIL" : "PASS", per.map((p) => `${p.scene} ${fmt(p.aura)}/${fmt(p.three)}`).join("; "), missing.length ? `missing: ${missing.map((p) => p.scene).join(", ")}` : slower.length ? `slower on: ${slower.map((p) => p.scene).join(", ")}` : "", `real GPU (${gpuResults.env.renderer})`));
+      const status = arms.failed.length || slower.length ? "FAIL" : missing.length ? "NO-DATA" : "PASS";
+      const detail = [
+        arms.failed.length && `failed: ${arms.failed.join(", ")}`,
+        missing.length && `missing timings: ${missing.map((p) => p.scene).join(", ")}`,
+        slower.length && `slower on: ${slower.map((p) => p.scene).join(", ")}`
+      ].filter(Boolean).join(" | ");
+      out.push(result("P7", "Real GPU: steady-state frame, five scenes", "<= three.js 4x MSAA on every scene", status, per.map((p) => `${p.scene} ${fmt(p.aura)}/${fmt(p.three)}`).join("; "), detail, `real GPU (${gpuResults.env.renderer})`));
     }
   }
 
@@ -134,18 +199,35 @@ export function evaluateGate({ results, statics, gpuResults = null, auditMarkdow
   // Q2: no console warnings or errors from the Aura3D side on the five bench scenes. Chrome's own readPixels driver notices come from the harness and are excluded.
   {
     const kinds = new Map();
-    let missing = 0;
-    for (const s of SCENES) {
-      const run = aura(s);
-      if (!run) { missing += 1; continue; }
-      for (const m of run.console ?? []) {
-        if (!/^(warning|warn|error)$/.test(m.type) || harnessNoise.test(m.text)) continue;
-        const key = `${m.type}: ${String(m.text).replace(/\s+/g, " ").slice(0, 60)}`;
-        kinds.set(key, (kinds.get(key) ?? 0) + 1);
+    const missing = [];
+    const failed = [];
+    for (const [label, data] of [["software", results], ["GPU", gpuResults]]) {
+      if (label === "GPU" && !data) continue;
+      const arms = requiredArms(data?.scenes, SCENES, (sr) => [pickAuraArm(sr)]);
+      missing.push(...arms.missing.map((arm) => `${label}/${arm}`));
+      failed.push(...arms.failed.map((arm) => `${label}/${arm}`));
+      for (const s of SCENES) {
+        const run = auraRun(data?.scenes?.[s]?.results);
+        if (!run) continue;
+        if (!Array.isArray(run.console) || run.console.some((m) => typeof m?.type !== "string" || typeof m.text !== "string")) {
+          missing.push(`${label}/${s}/console`);
+          continue;
+        }
+        for (const m of run.console) {
+          if (!/^(warning|warn|error|pageerror)$/.test(m.type) || isHarnessReadPixels(m)) continue;
+          const key = `${m.type}: ${m.text.replace(/\s+/g, " ").slice(0, 60)}`;
+          kinds.set(key, (kinds.get(key) ?? 0) + 1);
+        }
       }
     }
     const total = [...kinds.values()].reduce((a, b) => a + b, 0);
-    out.push(result("Q2", "Console warnings on the five bench scenes", "0", missing === SCENES.length ? "NO-DATA" : total === 0 ? "PASS" : "FAIL", `${total} message(s), ${kinds.size} kind(s)`, [...kinds.keys()].slice(0, 4).join(" | ") + (missing ? ` (${missing} scene(s) without an Aura3D result)` : ""), basis));
+    const status = total || failed.length ? "FAIL" : missing.length ? "NO-DATA" : "PASS";
+    const detail = [
+      ...[...kinds.keys()].slice(0, 4),
+      failed.length && `failed: ${failed.join(", ")}`,
+      missing.length && `missing: ${missing.join(", ")}`
+    ].filter(Boolean).join(" | ");
+    out.push(result("Q2", "Console warnings on the five bench scenes", "0", status, `${total} message(s), ${kinds.size} kind(s)`, detail, basis));
   }
 
   const statOf = (s) => statics?.apps?.[`${s}/aura`]?.scene;
@@ -164,7 +246,8 @@ export function evaluateGate({ results, statics, gpuResults = null, auditMarkdow
   if (auditMarkdown === null) out.push(result("C1", "Partial and experimental audit rows", "0 unresolved", "NO-DATA", null, "audit file not found", "docs"));
   else {
     const audit = countUnresolvedAuditRows(auditMarkdown);
-    out.push(result("C1", "Partial and experimental audit rows", "0 unresolved", audit.unresolved.length === 0 ? "PASS" : "FAIL", `${audit.unresolved.length} of ${audit.total} unresolved`, audit.unresolved.slice(0, 5).map((r) => r.capability).join("; "), "docs"));
+    const status = !audit.recognized ? "NO-DATA" : audit.unresolved.length ? "FAIL" : "PASS";
+    out.push(result("C1", "Partial and experimental audit rows", "0 unresolved", status, `${audit.unresolved.length} of ${audit.total} unresolved`, audit.recognized ? audit.unresolved.slice(0, 5).map((r) => r.capability).join("; ") : "no capability rows found", "docs"));
   }
 
   if (mappingsSource === null) out.push(result("M1", "Codemod rows approximate / none / pending", "<= 100 / <= 20 / 0", "NO-DATA", null, "mappings file not found", "source"));
@@ -173,17 +256,26 @@ export function evaluateGate({ results, statics, gpuResults = null, auditMarkdow
     out.push(result("M1", "Codemod rows approximate / none / pending", "<= 100 / <= 20 / 0", c.approximate <= 100 && c.none <= 20 && c.pending === 0 ? "PASS" : "FAIL", `${c.approximate} / ${c.none} / ${c.pending}`, `exact ${c.exact}`, "source"));
   }
 
-  const { tally, totalRows } = computeTally(results, statics);
-  out.push(result("T1", "Benchmark tally: three.js better rows", `<= ${T1_MAX_THREE_BETTER}`, tally["three.js better"] <= T1_MAX_THREE_BETTER ? "PASS" : "FAIL", `${tally["three.js better"]} of ${totalRows}`, `Aura3D better ${tally["Aura3D better"]}, tie ${tally.tie}, unmeasurable ${tally.unmeasurable}`, basis));
+  const { tally, rows, totalRows } = computeTally(results, statics);
+  const { missing, failed } = requiredArms(results?.scenes, ALL_SCENES, (sr) => [pickAuraArm(sr), ARM_KEYS.threePlain, ARM_KEYS.threeMsaa]);
+  const unmeasured = rows.filter((r) => r.section !== "9 correctness" && r.verdict === "unmeasurable");
+  const status = failed.length || tally["three.js better"] > T1_MAX_THREE_BETTER ? "FAIL" : missing.length || unmeasured.length ? "NO-DATA" : "PASS";
+  const detail = [
+    `Aura3D better ${tally["Aura3D better"]}, tie ${tally.tie}, unmeasurable ${tally.unmeasurable}`,
+    failed.length && `failed: ${failed.join(", ")}`,
+    missing.length && `missing: ${missing.join(", ")}`,
+    unmeasured.length && `${unmeasured.length} required metrics unmeasured (e.g. ${unmeasured[0]?.scene}: ${unmeasured[0]?.section})`
+  ].filter(Boolean).join(" | ");
+  out.push(result("T1", "Benchmark tally: three.js better rows", `<= ${T1_MAX_THREE_BETTER}`, status, `${tally["three.js better"]} of ${totalRows}`, detail, basis));
+  out.push(candidateIdentity(candidate, results, gpuResults, statics, extra));
 
   return { targets: out, tally, totalRows, basis, auraArm: pickAuraArm(scene("baseline") ?? {}) };
 }
 
-/** Decide the exit code: T1 always gates, every claimed target must be PASS. */
+/** Missing or failing mandatory targets block every invocation. */
 export function gateExitCode(targets, claims = []) {
   const byId = new Map(targets.map((t) => [t.id, t]));
-  const failures = [];
-  if (byId.get("T1")?.status !== "PASS") failures.push("T1");
+  const failures = requiredTargets.filter((id) => byId.get(id)?.status !== "PASS");
   for (const id of claims) {
     if (!byId.has(id)) failures.push(`${id} (unknown target)`);
     else if (byId.get(id).status !== "PASS" && !failures.includes(id)) failures.push(id);
@@ -230,6 +322,7 @@ export function main(argv) {
   try {
     args = parseArgs(argv);
     if (!args.results || !args.static) throw new Error("--results and --static are required");
+    if (args.candidate && !fullSha.test(args.candidate)) throw new Error("--candidate requires a full Git commit SHA");
   } catch (error) {
     console.error(`bench gate: ${error.message}`);
     return 2;
@@ -240,6 +333,7 @@ export function main(argv) {
       results: readJson(resolve(args.results)),
       statics: readJson(resolve(args.static)),
       gpuResults: args["gpu-results"] ? readJson(resolve(args["gpu-results"])) : null,
+      candidate: args.candidate ?? null,
       auditMarkdown: readIfExists(resolve(args.audit ?? `${REPO_ROOT}/docs/comparisons/aura3d-capability-audit.md`)),
       mappingsSource: readIfExists(resolve(args.mappings ?? `${REPO_ROOT}/packages/aura3d-cli/src/migrate-three/mappings.ts`)),
       extra: args.extra ? readJson(resolve(args.extra)) : {}

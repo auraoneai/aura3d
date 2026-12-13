@@ -6,6 +6,7 @@ import { spawnSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { brotliCompressSync, constants, gzipSync } from "node:zlib";
+import { THREE_R187_VERSION } from "../shared/arms.mjs";
 
 const [benchRoot, workArg, fixtures, sceneArg, libArg] = process.argv.slice(2);
 if (!benchRoot || !workArg || !fixtures) throw new Error("usage: build-all.mjs <benchRoot> <workDir> <fixturesDir>");
@@ -18,7 +19,7 @@ const work = realpathSync(workArg);
 const MARKER = existsSync(join(benchRoot, "candidate.json")) ? JSON.parse(readFileSync(join(benchRoot, "candidate.json"), "utf8")) : null;
 const PUBLISHED = typeof MARKER?.published === "string" ? MARKER.published : null;
 const AURA_VERSION = PUBLISHED ?? process.env.BENCH_AURA_VERSION ?? "5.7.2";
-const THREE_VERSION = process.env.BENCH_THREE_VERSION ?? "0.187.0";
+const THREE_VERSION = process.env.BENCH_THREE_VERSION ?? THREE_R187_VERSION;
 const VITE_VERSION = "7.3.2";
 const ALL_SCENES = ["baseline", "pbr-viewer", "forest", "skinned-character", "game-loop", "shader-water"];
 const SCENES = sceneArg ? sceneArg.split(",") : ALL_SCENES;
@@ -63,8 +64,8 @@ const installed = {
   vite: readPkg(join(work, "node_modules/vite/package.json")),
   aura: CANDIDATE ? `workspace ${readPkg(join(REPO_ROOT, "packages/engine/package.json"))} (sources, vite alias build)` : readPkg(join(work, "node_modules/@aura3d/engine/package.json")),
   three: readPkg(join(work, "node_modules/three/package.json")),
-  // The commit the marker was written at (run-candidate.sh, run-local.sh), so a candidate result names the sources it measured.
-  ...(typeof MARKER?.gitSha === "string" ? { gitSha: MARKER.gitSha } : {})
+  // The runner checkout identifies the workspace build and the fixtures. Registry packages have independent provenance.
+  ...(typeof MARKER?.gitSha === "string" ? CANDIDATE ? { gitSha: MARKER.gitSha } : { fixtureCommit: MARKER.gitSha } : {})
 };
 
 cpSync(join(benchRoot, "shared"), join(work, "apps", "shared"), { recursive: true });

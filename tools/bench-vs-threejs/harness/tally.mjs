@@ -10,8 +10,7 @@ export const ALL_SCENES = ["baseline", ...SCENES];
 export const TIE = 0.05;
 
 export function verdict(three, aura, tol = TIE) {
-  const bad = (v) => v === null || v === undefined || Number.isNaN(v);
-  if (bad(three) || bad(aura)) return "unmeasurable";
+  if (!Number.isFinite(three) || !Number.isFinite(aura)) return "unmeasurable";
   const base = Math.max(Math.abs(three), Math.abs(aura), 1e-9);
   if (Math.abs(three - aura) / base <= tol) return "tie";
   return aura < three ? "Aura3D better" : "three.js better";

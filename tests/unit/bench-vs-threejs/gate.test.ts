@@ -11,6 +11,9 @@ const REPO = resolve(__dirname, "../../..");
 const SCENES = ["baseline", "pbr-viewer", "forest", "skinned-character", "game-loop", "shader-water"];
 const GPU = "ANGLE (Apple, ANGLE Metal Renderer: Apple M3, Unspecified Version)";
 const SWIFTSHADER = "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)";
+const CANDIDATE = "a".repeat(40);
+const installed = { gitSha: CANDIDATE, three: "0.187.0" };
+const extra = { silentNoOps: 0, gitSha: CANDIDATE };
 
 const stat = (n: number, mean = n) => ({ n: 60, mean, median: n, p95: n, min: n, max: n });
 
@@ -29,11 +32,11 @@ function run(v: number, extra: Record<string, unknown> = {}): any {
 }
 
 /** Fixture where every target passes and Aura3D is better in every numeric row. */
-function passingFixture(auraKey = "aura-auto"): { results: any; statics: any } {
+function passingFixture(auraKey = "aura-auto", renderer = SWIFTSHADER): { results: any; statics: any } {
   const scenes: any = {};
   for (const s of SCENES) {
     const aura = run(50);
-    scenes[s] = { env: { renderer: SWIFTSHADER }, results: { three: run(100), "three-msaa": run(100), [auraKey]: aura } };
+    scenes[s] = { env: { renderer }, installed: { ...installed }, results: { three: run(100), "three-msaa": run(100), [auraKey]: aura } };
   }
   const base = scenes.baseline.results[auraKey];
   scenes.baseline.results.three = run(200);
@@ -57,14 +60,14 @@ function passingFixture(auraKey = "aura-auto"): { results: any; statics: any } {
   apps["baseline/aura"].scene = { loc: 12, tokens: 200, distinctModules: 1, distinctSymbols: 5 };
   apps["shader-water/aura"].scene = { loc: 70, tokens: 1300, distinctModules: 1, distinctSymbols: 5 };
   apps["shader-water/three"].scene = { loc: 100, tokens: 2000, distinctModules: 2, distinctSymbols: 10 };
-  return { results: { env: { renderer: SWIFTSHADER }, scenes }, statics: { apps } };
+  return { results: { env: { renderer }, installed: { ...installed }, scenes }, statics: { apps, gitSha: CANDIDATE } };
 }
 
-const auditOk = "| Capability | Label | Code | Evidence |\n|---|---|---|---|\n| `createAuraApp` | shipped | x | y |\n| Root `createGame` | experimental | x | removed from public copy |\n";
+const auditOk = "| Capability | Label | Code | Evidence |\n|---|---|---|---|\n| `createAuraApp` | shipped | x | y |\n";
 const mappingsOk = 'export const T = [\n { construct: "A", mapping: "exact", note: "" },\n { construct: "B", mapping: "approximate", note: "" },\n];\n';
 
 const evaluate = (fx = passingFixture(), over: Record<string, unknown> = {}) =>
-  evaluateGate({ results: fx.results, statics: fx.statics, auditMarkdown: auditOk, mappingsSource: mappingsOk, extra: { silentNoOps: 0 }, ...over });
+  evaluateGate({ results: fx.results, statics: fx.statics, candidate: CANDIDATE, auditMarkdown: auditOk, mappingsSource: mappingsOk, extra, ...over });
 const byId = (report: any, id: string) => report.targets.find((t: any) => t.id === id);
 
 describe("bench gate: 4.1.2 baseline", () => {
@@ -114,13 +117,12 @@ describe("bench gate: 4.1.2 baseline", () => {
 describe("bench gate: targets", () => {
   it("passes every target on a fixture that meets them, with the claim list satisfied", () => {
     const fx = passingFixture();
-    const gpu = passingFixture();
-    gpu.results.env.renderer = GPU;
+    const gpu = passingFixture("aura-auto", GPU);
     const report = evaluate(fx, { gpuResults: gpu.results });
     for (const t of report.targets) expect(t, `${t.id}: ${t.detail}`).toMatchObject({ status: "PASS" });
     expect(report.auraArm).toBe("aura-auto");
     expect(gateExitCode(report.targets, parseClaims("all", report.targets)).code).toBe(0);
-    expect(formatReport(report)).toContain("PASS 15  FAIL 0  NO-DATA 0");
+    expect(formatReport(report)).toContain("PASS 16  FAIL 0  NO-DATA 0");
   });
 
   it("uses the legacy `aura` arm when `aura-auto` is absent, and prefers `aura-auto` when both exist", () => {
@@ -159,6 +161,7 @@ describe("bench gate: targets", () => {
     expect(at((r) => (forest(r).totalMs = stat(300)))).toBe("PASS");
     expect(at((r) => (forest(r).totalMs = stat(301)))).toBe("FAIL");
     expect(at((r) => (forest(r).wallMs = 300001))).toBe("FAIL");
+    expect(at((r) => delete forest(r).wallMs)).toBe("NO-DATA");
     expect(at((r) => delete r.scenes.forest.results["aura-auto"])).toBe("FAIL");
     expect(at((r) => (forest(r).failed = true))).toBe("FAIL");
   });
@@ -177,12 +180,43 @@ describe("bench gate: targets", () => {
 
   it("Q2 counts Aura3D warnings and errors but not Chrome's readPixels driver notices", () => {
     const fx = passingFixture();
-    fx.results.scenes["pbr-viewer"].results["aura-auto"].console = [{ type: "warning", text: "[.WebGL-0x1]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels" }, { type: "log", text: "hello" }];
+    fx.results.scenes["pbr-viewer"].results["aura-auto"].console = [{ type: "warning", source: "browser", text: "[.WebGL-0x1]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels" }, { type: "log", text: "hello" }];
     expect(byId(evaluate(fx), "Q2").status).toBe("PASS");
     fx.results.scenes["game-loop"].results["aura-auto"].console = [{ type: "warning", text: "POSTPROCESS_V2_UNMIGRATED: x" }];
     const q2 = byId(evaluate(fx), "Q2");
     expect(q2.status).toBe("FAIL");
     expect(q2.measured).toBe("1 message(s), 1 kind(s)");
+  });
+
+  it.each([
+    { type: "warning", source: "browser", text: "GL Driver Message: shader failed to compile" },
+    { type: "warning", source: "page", text: "[.WebGL-0x1]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels" },
+    { type: "error", source: "browser", text: "[.WebGL-0x1]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels" },
+    { type: "pageerror", text: "onFrame threw an error" }
+  ])("Q2 fails for an unexpected $type: $text", (message) => {
+    const fx = passingFixture();
+    fx.results.scenes.forest.results["aura-auto"].console = [message];
+    expect(byId(evaluate(fx), "Q2").status).toBe("FAIL");
+  });
+
+  it("Q2 requires every scene to succeed and provide its console record", () => {
+    const fx = passingFixture();
+    const forest = fx.results.scenes.forest;
+    delete forest.results["aura-auto"].console;
+    expect(byId(evaluate(fx), "Q2").status).toBe("NO-DATA");
+    forest.results["aura-auto"].failed = true;
+    expect(byId(evaluate(fx), "Q2").status).toBe("FAIL");
+    delete fx.results.scenes.forest;
+    expect(byId(evaluate(fx), "Q2").status).toBe("NO-DATA");
+    expect(gateExitCode(evaluate(fx).targets, ["D1"]).failures).toContain("Q2");
+  });
+
+  it("Q2 also rejects page exceptions on runs supplied for the real-GPU column", () => {
+    const gpu = passingFixture("aura-auto", GPU);
+    gpu.results.scenes.forest.results["aura-auto"].console = [{ type: "pageerror", text: "uncaught GPU app exception" }];
+    const report = evaluate(passingFixture(), { gpuResults: gpu.results });
+    expect(byId(report, "Q2").status).toBe("FAIL");
+    expect(gateExitCode(report.targets, ["P7"]).failures).toEqual(["Q2"]);
   });
 
   it("D1 and D2 check both lines and tokens", () => {
@@ -203,12 +237,13 @@ describe("bench gate: targets", () => {
     expect(byId(evaluate(passingFixture(), { extra: { silentNoOps: 2 } }), "D3").status).toBe("FAIL");
   });
 
-  it("C1 counts partial and experimental rows unless they are marked removed from public copy", () => {
+  it("C1 counts partial and experimental rows even when removed from public copy", () => {
     const md = "| Capability | Label | Code | Evidence |\n|---|---|---|---|\n| a | partial | x | y |\n| **b** | **Experimental** | x | y |\n| c | partial | x | removed from public copy |\n| d | shipped (static checks) | x | y |\n";
     const audit = countUnresolvedAuditRows(md);
     expect(audit.total).toBe(3);
-    expect(audit.unresolved.map((r: any) => r.capability)).toEqual(["a", "**b**"]);
-    expect(byId(evaluate(passingFixture(), { auditMarkdown: md }), "C1").measured).toBe("2 of 3 unresolved");
+    expect(audit.unresolved.map((r: any) => r.capability)).toEqual(["a", "**b**", "c"]);
+    expect(byId(evaluate(passingFixture(), { auditMarkdown: md }), "C1").measured).toBe("3 of 3 unresolved");
+    expect(byId(evaluate(passingFixture(), { auditMarkdown: "" }), "C1").status).toBe("NO-DATA");
     expect(byId(evaluate(passingFixture(), { auditMarkdown: null }), "C1").status).toBe("NO-DATA");
   });
 
@@ -244,13 +279,22 @@ describe("bench gate: real-GPU column", () => {
   });
 
   it("P7 fails when Aura3D is slower than three.js 4x MSAA on any of the five scenes", () => {
-    const gpu = passingFixture();
-    gpu.results.env.renderer = GPU;
+    const gpu = passingFixture("aura-auto", GPU);
     gpu.results.scenes["shader-water"].results["aura-auto"].totalMs = stat(101);
     const p7 = byId(evaluate(passingFixture(), { gpuResults: gpu.results }), "P7");
     expect(p7.status).toBe("FAIL");
     expect(p7.detail).toContain("shader-water");
     expect(p7.basis).toContain("real GPU");
+  });
+
+  it("P7 rejects failed or missing GPU comparator runs even if other scenes pass", () => {
+    const gpu = passingFixture("aura-auto", GPU);
+    const arms = gpu.results.scenes["shader-water"].results;
+    arms["three-msaa"].failed = true;
+    const p7 = () => byId(evaluate(passingFixture(), { gpuResults: gpu.results }), "P7");
+    expect(p7()).toMatchObject({ status: "FAIL", detail: expect.stringContaining("shader-water/three-msaa") });
+    delete arms["three-msaa"];
+    expect(p7().status).toBe("NO-DATA");
   });
 
   it("pairs every Aura3D arm with the 4x MSAA three.js arm (equal antialiasing)", () => {
@@ -291,46 +335,80 @@ describe("bench gate: T1 and exit codes", () => {
     expect(computeTally(thirtyOne.results, thirtyOne.statics).tally["three.js better"]).toBe(31);
     const t1 = byId(evaluate(thirtyOne), "T1");
     expect(t1.status).toBe("FAIL");
-    expect(gateExitCode(evaluate(thirtyOne).targets).failures).toEqual(["T1"]);
+    expect(gateExitCode(evaluate(thirtyOne).targets).failures).toContain("T1");
   });
 
-  it("exit code: T1 always gates; claimed targets must be PASS; NO-DATA is not a pass; unknown claims fail", () => {
-    const ok = evaluate();
+  it("T1 rejects incomplete mandatory metrics and failed comparator arms", () => {
+    const fx = passingFixture();
+    const arms = fx.results.scenes.forest.results;
+    delete arms["three-msaa"];
+    expect(byId(evaluate(fx), "T1")).toMatchObject({ status: "NO-DATA", detail: expect.stringContaining("forest/three-msaa") });
+    arms["three-msaa"] = run(100);
+    arms.three.failed = true;
+    expect(byId(evaluate(fx), "T1")).toMatchObject({ status: "FAIL", detail: expect.stringContaining("forest/three") });
+    delete arms.three.failed;
+    arms.three.cpuMs.median = "100";
+    expect(byId(evaluate(fx), "T1")).toMatchObject({ status: "NO-DATA", detail: expect.stringContaining("1 required metrics unmeasured") });
+  });
+
+  it("requires every mandatory target even when its claim or its result is removed", () => {
+    const gpu = passingFixture("aura-auto", GPU);
+    const options = { gpuResults: gpu.results };
+    const ok = evaluate(passingFixture(), options);
     expect(gateExitCode(ok.targets).code).toBe(0);
     expect(gateExitCode(ok.targets, ["P1", "Q1"]).code).toBe(0);
     expect(gateExitCode(ok.targets, ["P99"]).failures).toEqual(["P99 (unknown target)"]);
+    expect(gateExitCode(ok.targets.filter((t: any) => t.id !== "Q2"), ["P1"]).failures).toEqual(["Q2"]);
 
     const slow = passingFixture();
     slow.results.scenes.baseline.results["aura-auto"].totalMs = stat(40);
-    const report = evaluate(slow);
-    expect(gateExitCode(report.targets).code).toBe(0);
-    expect(gateExitCode(report.targets, ["P1"])).toEqual({ code: 1, failures: ["P1"] });
+    const report = evaluate(slow, options);
+    expect(gateExitCode(report.targets)).toEqual({ code: 1, failures: ["P1"] });
+    expect(gateExitCode(report.targets, ["Q1"])).toEqual({ code: 1, failures: ["P1"] });
 
-    const noData = evaluate(passingFixture(), { extra: {} });
-    expect(gateExitCode(noData.targets, ["D3"])).toEqual({ code: 1, failures: ["D3"] });
+    const noData = evaluate(passingFixture(), { ...options, extra: { gitSha: CANDIDATE } });
+    expect(gateExitCode(noData.targets, ["P1"])).toEqual({ code: 1, failures: ["D3"] });
   });
 
-  it("the CLI exits 0 on a passing fixture, 1 on a failed claim and 2 on bad input", () => {
+  it("the CLI exits 0 with complete evidence, 1 with a missing target and 2 on bad input", () => {
     const dir = mkdtempSync(join(tmpdir(), "bench-gate-"));
     try {
       const fx = passingFixture();
       writeFileSync(join(dir, "results.json"), JSON.stringify(fx.results));
       writeFileSync(join(dir, "static.json"), JSON.stringify(fx.statics));
-      writeFileSync(join(dir, "extra.json"), JSON.stringify({ silentNoOps: 0 }));
+      writeFileSync(join(dir, "extra.json"), JSON.stringify(extra));
+      writeFileSync(join(dir, "audit.md"), auditOk);
+      writeFileSync(join(dir, "mappings.ts"), mappingsOk);
+      writeFileSync(join(dir, "gpu.json"), JSON.stringify(passingFixture("aura-auto", GPU).results));
       const gate = join(REPO, "tools/bench-vs-threejs/gate.mjs");
-      const common = [gate, "--results", join(dir, "results.json"), "--static", join(dir, "static.json"), "--extra", join(dir, "extra.json")];
-      expect(spawnSync("node", [...common, "--claim", "P1,P2,P3,P4,P5,P6,Q1,Q2,D1,D2,D3"], { encoding: "utf8" }).status).toBe(0);
-      const failed = spawnSync("node", [...common, "--claim", "P7"], { encoding: "utf8" });
+      const common = [gate, "--candidate", CANDIDATE, "--results", join(dir, "results.json"), "--static", join(dir, "static.json"), "--extra", join(dir, "extra.json"), "--audit", join(dir, "audit.md"), "--mappings", join(dir, "mappings.ts")];
+      const complete = [...common, "--gpu-results", join(dir, "gpu.json")];
+      expect(spawnSync("node", [...complete, "--claim", "P1"], { encoding: "utf8" }).status).toBe(0);
+      const failed = spawnSync("node", [...common, "--claim", "P1"], { encoding: "utf8" });
       expect(failed.status).toBe(1);
       expect(failed.stdout).toContain("GATE FAILED: P7");
       const missing = spawnSync("node", [gate, "--results", join(dir, "nope.json"), "--static", join(dir, "static.json")], { encoding: "utf8" });
       expect(missing.status).toBe(2);
       expect(spawnSync("node", [gate], { encoding: "utf8" }).status).toBe(2);
-      execFileSync("node", [...common, "--json", join(dir, "out.json")]);
-      expect(JSON.parse(readFileSync(join(dir, "out.json"), "utf8")).targets).toHaveLength(15);
+      execFileSync("node", [...complete, "--json", join(dir, "out.json")]);
+      expect(JSON.parse(readFileSync(join(dir, "out.json"), "utf8")).targets).toHaveLength(16);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
+  });
+
+  it("E1 rejects a wrong candidate or comparator even within a single GPU scene", () => {
+    const gpu = passingFixture("aura-auto", GPU);
+    const options = { gpuResults: gpu.results };
+    const report = () => evaluate(passingFixture(), options);
+    gpu.results.scenes.forest.installed.gitSha = "b".repeat(40);
+    expect(byId(report(), "E1")).toMatchObject({ status: "FAIL", detail: expect.stringContaining("GPU/forest candidate") });
+    expect(gateExitCode(report().targets, ["P1"]).failures).toEqual(["E1"]);
+    gpu.results.scenes.forest.installed.gitSha = CANDIDATE;
+    gpu.results.scenes.forest.installed.three = "0.186.0";
+    expect(byId(report(), "E1")).toMatchObject({ status: "FAIL", detail: expect.stringContaining("GPU/forest comparator") });
+    delete gpu.results.scenes.forest.installed;
+    expect(byId(report(), "E1").status).toBe("NO-DATA");
   });
 
   it("verdict keeps the benchmark rules: ties inside the tolerance, unmeasurable on missing data", () => {
