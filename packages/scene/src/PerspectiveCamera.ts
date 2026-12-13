@@ -63,6 +63,8 @@ export interface PerspectiveViewBounds {
  */
 export class PerspectiveCamera extends Camera {
   private authoredFovYRadians: number;
+  /** @internal Off-axis framing window at the near plane: left, right, bottom, top. */
+  framedWindow?: readonly [number, number, number, number];
   aspect: number;
   near: number;
   far: number;
@@ -149,6 +151,7 @@ export class PerspectiveCamera extends Camera {
   }
 
   computeProjectionMatrix(): Mat4 {
+    if (this.framedWindow) return frustumMat4(...this.framedWindow, this.near, this.far, this.depth);
     const aspect = this.projectionAspect();
     const fovYRadians = this.fovYRadians;
     validatePerspectiveProjection(fovYRadians, aspect, this.near, this.far, this.depth.mode);
@@ -224,6 +227,11 @@ export class PerspectiveCamera extends Camera {
    */
   getViewBounds(distance: number): PerspectiveViewBounds {
     if (!Number.isFinite(distance)) throw new ValidationError("CAMERA_VIEW_DISTANCE", "View distance must be finite.");
+    if (this.framedWindow) {
+      const [left, right, bottom, top] = this.framedWindow;
+      const scale = distance / this.near;
+      return { min: [left * scale, bottom * scale], max: [right * scale, top * scale] };
+    }
     const [left, right, bottom, croppedTop] = this.viewWindow(1, this.fovYRadians, this.projectionAspect());
     return { min: [left * distance, bottom * distance], max: [right * distance, croppedTop * distance] };
   }

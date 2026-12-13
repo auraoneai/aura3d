@@ -1,7 +1,6 @@
 import { ValidationError } from "@aura3d/core";
 import { Matrix4 } from "@aura3d/math";
-import { CornerFramedPerspectiveCamera } from "./CameraUtils.js";
-import type { PerspectiveCamera } from "./PerspectiveCamera.js";
+import { PerspectiveCamera } from "./PerspectiveCamera.js";
 
 /**
  * Options of {@link createStereoCamera}.
@@ -62,8 +61,8 @@ export interface StereoCamera {
  * // and once with stereo.right into the right half.
  */
 export function createStereoCamera(options: StereoCameraOptions = {}): StereoCamera {
-  const left = new CornerFramedPerspectiveCamera({ name: "StereoCamera.left" });
-  const right = new CornerFramedPerspectiveCamera({ name: "StereoCamera.right" });
+  const left = new PerspectiveCamera({ name: "StereoCamera.left" });
+  const right = new PerspectiveCamera({ name: "StereoCamera.right" });
   const pair: StereoCamera = {
     left,
     right,

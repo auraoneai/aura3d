@@ -240,7 +240,7 @@ describe("frameCorners", () => {
   });
 
   it("estimates the r187 field of view while retaining the foreground and exact framing", () => {
-    const camera = createCornerFramedCamera({ near: 0.1, far: 100 });
+    const camera = new PerspectiveCamera({ near: 0.1, far: 100 });
     camera.aspect = 0.75;
     camera.transform.setPosition(0.75, 1.5, 4);
     frameCorners(camera, bottomLeft, bottomRight, topLeft, { estimateViewFrustum: true });
@@ -291,14 +291,13 @@ describe("frameCorners", () => {
     expectFramed(camera);
   });
 
-  it("rejects an eye behind the rectangle, degenerate corners and an ordinary camera", () => {
+  it("rejects an eye behind the rectangle and degenerate corners", () => {
     const camera = createCornerFramedCamera();
     camera.transform.setPosition(0, 1, -3);
     expect(() => frameCorners(camera, bottomLeft, bottomRight, topLeft)).toThrow(/in front of the rectangle/);
     camera.transform.setPosition(0, 1, 3);
     expect(() => frameCorners(camera, bottomLeft, bottomLeft, topLeft)).toThrow(/coincide/);
     expect(() => frameCorners(camera, bottomLeft, bottomRight, [3, 0, 0])).toThrow(/in a line/);
-    expect(() => frameCorners(new PerspectiveCamera(), bottomLeft, bottomRight, topLeft)).toThrow(/createCornerFramedCamera/);
     expect(CameraUtils.frameCorners).toBe(frameCorners);
   });
 });
