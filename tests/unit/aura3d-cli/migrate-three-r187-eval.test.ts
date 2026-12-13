@@ -4,6 +4,24 @@ import { emitMigratedSource } from "../../../packages/aura3d-cli/src/migrate-thr
 import { createFrameLoop } from "../../../packages/engine/src/agent-api/FrameLoop";
 
 describe("r187 migration evaluation regressions", () => {
+  it("migrates numeric lil-gui sliders with bound values and change handlers", () => {
+    const source = `import { GUI } from "three/addons/libs/lil-gui.module.min.js";
+const params = { exposure: 1, offset: 0 };
+const gui = new GUI();
+gui.add(params, "exposure", 0, 4, 0.01).onChange(render);
+gui.add(params, "offset", -1, 1, 0.25);
+gui.open();`;
+    const { code, rows } = emitMigratedSource(source);
+    expect(code).toContain('import { createAuraTuneOverlay as a3d_tuneOverlay } from "@aura3d/engine/devtools";');
+    expect(code).toContain('["offset"]: { value: a3d_tuneModel_1["offset"], min: -1, max: 1, step: 0.25 }');
+    expect(code).toContain('case "exposure": a3d_tuneModel_0["exposure"] = a3d_tuneChange.value; a3d_tuneListener_0(a3d_tuneChange.value);');
+    expect(code).not.toContain("gui.add");
+    expect(code.match(/gui\.open\(\)/g)).toHaveLength(1);
+    expect(rows).toHaveLength(4);
+    expect(emitMigratedSource(source.replace("gui.open();", "gui.destroy();")).code)
+      .toMatch(/^import .*from "three\/addons\/libs\/lil-gui.module.min.js"/m);
+  });
+
   it("migrates inline EXR loads, preserving the callback's dimensions", () => {
     const source = `import { EXRLoader as Loader } from "three/addons/loaders/EXRLoader.js";
 new Loader().load("image.exr", (image, info) => draw(image, info.width, info.height));

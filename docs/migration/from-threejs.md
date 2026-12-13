@@ -103,6 +103,8 @@ The four-argument `new THREE.DataTexture(bytes, width, height, THREE.RedFormat)`
 
 Inline `new EXRLoader().loadAsync("image.exr")` maps to `texture.load`. Callback loads can also migrate when they do not use the immediate return value and read only dimensions from the callback metadata. Loader configuration, progress hooks, and other metadata still require a manual port.
 
+An unconfigured lil-gui panel with consecutive numeric sliders (literal min/max/step and optional named change callbacks) maps to `createAuraTuneOverlay` from `@aura3d/engine/devtools`. Sliders still write to the source object and notify callbacks; the panel layout, snapping, and reset behavior follow Aura. Use `.dispose()` when the panel's owning scene is torn down. Folders, other controller types, and additional GUI calls require a manual port.
+
 ### Off-center orthographic cameras
 
 For a manual port with explicit bounds, import `OrthographicCamera` from `@aura3d/engine/renderer` and pass
