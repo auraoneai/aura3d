@@ -560,6 +560,41 @@ describe("native WebXR frame contracts (browser-shaped mocks; no device session)
     expect(runtime.isPresenting).toBe(false);
   });
 
+  it("R187-771 releases a borrowed session on native end or a lost draw path without closing it", async () => {
+    const lostSession = new Session();
+    let drawable = true;
+    const device = { setExternalFramebuffer: vi.fn(), setViewport: vi.fn() };
+    const { runtime, xr } = rig(lostSession, { getDevice: () => drawable ? device : undefined });
+    const visibility = vi.fn();
+    const ended = vi.fn();
+    runtime.on("visibilitychange", visibility);
+    runtime.on("sessionend", ended);
+    for (const cause of ["native", "loss"] as const) {
+      const borrowed = cause === "native" ? new Session() : lostSession;
+      expect(await runtime.attach!(borrowed, "immersive-vr", { ownership: "borrowed" })).toMatchObject({ started: true });
+      borrowed.visibilityState = "hidden";
+      borrowed.fire("visibilitychange");
+      expect(visibility).toHaveBeenLastCalledWith({ visibilityState: "hidden" });
+      if (cause === "native") borrowed.fire("end");
+      else {
+        drawable = false;
+        borrowed.requestAnimationFrame.mock.lastCall![0](0, {
+          getViewerPose: () => ({ views: [{ eye: "left", projectionMatrix: identity(), transform: { matrix: identity() } }] })
+        });
+        await flush();
+      }
+      expect(runtime.isPresenting).toBe(false);
+      expect(borrowed.end).not.toHaveBeenCalled();
+      expect(borrowed.cancelAnimationFrame).toHaveBeenCalledOnce();
+      expect([...borrowed.listeners.values()].every((set) => set.size === 0)).toBe(true);
+    }
+    expect(ended).toHaveBeenCalledTimes(2);
+    expect(xr.requestSession).not.toHaveBeenCalled();
+    drawable = true;
+    expect(await runtime.attach!(lostSession, "immersive-vr", { ownership: "borrowed" })).toMatchObject({ started: true });
+    await runtime.exit();
+  });
+
   it("routes input, visibility and reference-space events, then removes listeners on end", async () => {
     const session = new Session();
     const { runtime } = rig(session);
