@@ -70,10 +70,12 @@ export function collectWarmupFeatures(input: WarmupInput, tier: AuraQualityTier,
     for (const lights of lightBuckets) {
       for (const environment of environments) {
         for (const shadows of shadowSets) {
-          const base: Partial<ProgramFeatures> = { ...material, lights, shadows, environment, pass: "forward" };
+          // The forward receiver can only bind a contact mask from a directional light.
+          const receiverShadows = shadows.contact && lights.dir === 0 ? { ...shadows, contact: false } : shadows;
+          const base: Partial<ProgramFeatures> = { ...material, lights, shadows: receiverShadows, environment, pass: "forward" };
           push(base);
           if (input.includeDepth !== false && material.lighting !== "unlit") {
-            push({ ...material, lights, shadows, environment: "none", pass: "depth", fog: "none", lighting: "unlit" });
+            push({ ...base, environment: "none", pass: "depth", fog: "none", lighting: "unlit" });
           }
         }
       }
