@@ -7,6 +7,83 @@ test.describe("Stream E XR replay on software WebGL2", () => {
   test.beforeAll(async () => { server = await startExampleDevServer(); });
   test.afterAll(async () => { await server.close(); });
 
+  test("R187-754 projects two-sided canvas text with transparent margins in each eye", async ({ page }, testInfo) => {
+    await page.goto(`${server.origin}/tests/browser/rendering-webgpu-harness.html`, { waitUntil: "domcontentloaded" });
+    const evidence = await page.evaluate(async (origin) => {
+      const { camera, createAuraApp, geometry, material, scene, texture } = await import(`${origin}/packages/engine/src/public/index.ts`);
+      const { resolveXRView, setXRViewCamera } = await import(`${origin}/packages/engine/src/agent-api/xr/xrViewOverride.ts`);
+      const size = 160;
+      const canvas = document.createElement("canvas");
+      canvas.width = canvas.height = size;
+      document.body.append(canvas);
+      const label = document.createElement("canvas");
+      label.width = label.height = 128;
+      const ctx = label.getContext("2d")!;
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "72px monospace";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("H", 64, 64);
+      const map = texture.canvas({ canvas: label });
+      map.generateMipmaps = false;
+      const bounds = (data: Uint8ClampedArray, width: number, channel: number, threshold: number) => {
+        let left = width, right = -1, top = width, bottom = -1;
+        for (let y = 0; y < width; y++) for (let x = 0; x < width; x++) {
+          if (data[(y * width + x) * 4 + channel]! <= threshold) continue;
+          left = Math.min(left, x); right = Math.max(right, x);
+          top = Math.min(top, y); bottom = Math.max(bottom, y);
+        }
+        return { left, right, top, bottom };
+      };
+      const glyph = bounds(ctx.getImageData(0, 0, 128, 128).data, 128, 3, 127);
+      const quad = geometry.custom(geometry.define({
+        positions: [-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0],
+        uvs: [0, 0, 1, 0, 1, 1, 0, 1],
+        indices: [0, 1, 2, 0, 2, 3]
+      }), { material: material.basic({ color: "#ffffff", map, side: "double", alphaTest: 0.5 }) });
+      const app = createAuraApp(canvas, {
+        autoStart: false, resize: false, pixelRatio: 1, strict: true,
+        renderer: { qualityProfile: "production", backend: "webgl2", allowFallback: false, shaderFailures: "throw" },
+        output: { toneMapping: "none", dither: false },
+        scene: scene().background("#0000ff")
+          .camera(camera.orthographic({ position: [0, 0, 2], target: [0, 0, 0], orthographicSize: 1.25 }))
+          .add(quad)
+      });
+      const projectionMatrix = [0.8, 0, 0, 0, 0, 0.8, 0, 0, 0, 0, -0.2, 0, 0, 0, -1, 1];
+      const measurements = [];
+      try {
+        await app.ready();
+        for (const side of [1, -1]) for (const [eye, x] of [["left", -0.125], ["right", 0.125]] as const) {
+          const view = resolveXRView({
+            eye, projectionMatrix, transform: { matrix: [side, 0, 0, 0, 0, 1, 0, 0, 0, 0, side, 0, x, 0, 2 * side, 1] }
+          }, { x: 0, y: 0, width: size, height: size });
+          if (!view) throw new Error("Invalid injected eye");
+          setXRViewCamera(canvas, view);
+          for (let i = 0; i < 3; i++) await app.stepAsync(1 / 60);
+          const bitmap = await createImageBitmap(await app.capture({ type: "png-blob" }));
+          const read = new OffscreenCanvas(size, size).getContext("2d")!;
+          read.drawImage(bitmap, 0, 0);
+          bitmap.close();
+          const pixels = read.getImageData(0, 0, size, size).data;
+          const quadLeft = 16 - side * x * 64;
+          const expected = side > 0 ? [quadLeft + glyph.left, quadLeft + glyph.right, 16 + glyph.top, 16 + glyph.bottom]
+            : [quadLeft + 127 - glyph.right, quadLeft + 127 - glyph.left, 16 + glyph.top, 16 + glyph.bottom];
+          const actual = bounds(pixels, size, 0, 127);
+          const border = [quadLeft + 3, quadLeft + 124].flatMap((px) => [19, 140].map((py) =>
+            Array.from(pixels.slice((py * size + px) * 4, (py * size + px) * 4 + 4))));
+          measurements.push({ side, eye, expected, actual, border });
+        }
+        return { backend: app.backend, measurements };
+      } finally { setXRViewCamera(canvas, undefined); app.dispose(); map.dispose(); canvas.remove(); }
+    }, server.origin);
+    await testInfo.attach("R187-754-text-eye-masks.json", { body: JSON.stringify(evidence), contentType: "application/json" });
+    expect(evidence.backend).toBe("webgl2");
+    for (const { actual, expected, border } of evidence.measurements) {
+      expect(Math.max(...[actual.left, actual.right, actual.top, actual.bottom].map((v, i) => Math.abs(v - expected[i]!)))).toBeLessThanOrEqual(1);
+      for (const pixel of border) expect(pixel).toEqual([0, 0, 255, 255]);
+    }
+  });
+
   test("R187-760 renders a concave plane and retires its buffers", async ({ page }, testInfo) => {
     await page.goto(`${server.origin}/tests/browser/rendering-webgpu-harness.html`, { waitUntil: "domcontentloaded" });
     const evidence = await page.evaluate(async (engineUrl) => {
