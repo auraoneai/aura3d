@@ -70,3 +70,24 @@ it("reports each unique completed model's encoded bytes separately from first dr
   ]);
   expect(stop).toHaveBeenCalledOnce();
 });
+
+it("traces IBL, checks, and just the first ten render attempts after presentation", () => {
+  const log = vi.fn();
+  const device = vi.fn(() => ({ textureBytes: 30, bufferBytes: 20, drawCalls: 4 }));
+  const observer = observeStartupModels(undefined, log, () => undefined);
+  observer.rendererPhase({ phase: "frame-start" }, device);
+  expect(device).not.toHaveBeenCalled();
+  observer.presented();
+  observer.rendererPhase({ phase: "ibl-start", probe: "illumination" }, device);
+  observer.rendererPhase({ phase: "ibl-ready" }, device);
+  observer.check("readiness-evaluated");
+  observer.check("readiness-evaluated");
+  for (let index = 0; index < 12; index++) observer.rendererPhase({ phase: "frame-start" }, device);
+  const events = log.mock.calls.map(([line]) => JSON.parse(line.slice("BZ_STARTUP progress ".length)));
+  expect(events.map(({ phase }) => phase)).toEqual([
+    "first-draw-presented", "ibl-start", "ibl-ready", "readiness-evaluated", ...Array(10).fill("frame-start")
+  ]);
+  expect(events.slice(4).map(({ frame }) => frame)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+  for (const event of events) expect(event).toMatchObject({ textureBytes: 30, bufferBytes: 20, drawCalls: 4, cumulativeBytes: 0 });
+  expect(device).toHaveBeenCalledTimes(14);
+});

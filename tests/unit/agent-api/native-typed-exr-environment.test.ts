@@ -402,10 +402,12 @@ describe("typed root EXR environment", () => {
     vi.stubGlobal("fetch", fetch);
     vi.spyOn(console, "warn").mockImplementation(() => {});
     const harness = probeHarness();
+    const probePhases: [string, number][] = [];
     const options = {
       device: harness.device, cache: harness.cache, tier: "low" as const,
       flags: resolveQrFlags({ options: { A3D_QR_LIGHTING: true } }),
-      request: { referrerPolicy: "no-referrer" as const }
+      request: { referrerPolicy: "no-referrer" as const },
+      onHdriProbePhase: (phase: string) => { probePhases.push([phase, harness.fromEquirect.mock.calls.length]); }
     };
     const resolution = typedResolution(illumination, reflection);
     try {
@@ -418,6 +420,7 @@ describe("typed root EXR environment", () => {
       expect(harness.cache.refCount(a)).toBe(2);
       expect(fetch).toHaveBeenCalledTimes(2);
       expect(harness.fromEquirect).toHaveBeenCalledTimes(2);
+      expect(probePhases).toEqual([["ibl-start", 0], ["ibl-start", 1], ["ibl-ready", 2], ["ibl-ready", 2]]);
       const requestFor = (url: string) => fetch.mock.calls.find(([input]) => String(input) === url)?.[1];
       const illuminationRequest = requestFor(illumination.url);
       const reflectionRequest = requestFor(reflection.url);
@@ -662,11 +665,13 @@ describe("typed root EXR environment", () => {
       throw new Error(`Unexpected environment request: ${url}`);
     });
     vi.stubGlobal("fetch", fetch);
-    const result = await upgradeProductionEnvironmentHdri(typedEnvironment(), 0.8, reflection, 0.5);
+    const beforePrefilter = vi.fn();
+    const result = await upgradeProductionEnvironmentHdri(typedEnvironment(), 0.8, reflection, 0.5, { beforePrefilter });
     const cube = result.lighting.environmentCubeMapTexture?.texture;
     const map = result.lighting.environmentMapTexture?.texture;
     try {
       expect(fetch.mock.calls.map(([url]) => String(url))).toEqual([typedEnvironment().url, reflection.url]);
+      expect(beforePrefilter.mock.calls).toEqual([["root-hdri-environment"], ["root-hdri-reflection-environment"]]);
       expect(result).toMatchObject({ dualProbe: true, specularMipCount: expect.any(Number) });
       expect(result.maxLinearValue).toBeGreaterThan(1);
       expect(result.lighting.environmentMapRotation).toBe(0.5);

@@ -825,6 +825,7 @@ export interface Prd02EnvironmentBindOptions {
   readonly captureRequest?: EnvironmentCaptureRequest;
   /** Called once when the async-acquired (hdri/preset) probe replaces the neutral floor. */
   readonly onUpgrade?: (probe: EnvironmentProbe) => void;
+  readonly onHdriProbePhase?: (phase: "ibl-start" | "ibl-ready") => void;
   /**
    * Called when the upgrade fails; the neutral floor stays bound. `retryable`
    * is true while the C-09 factory is still the pending stub, so the caller can
@@ -930,6 +931,7 @@ export function bindPrd02EnvironmentProbe(
       markTiming("a3d:env:upgrade:ready");
       recordEnvironmentProbeOutcome(options.device, outcomeKey, "ready");
       options.onUpgrade?.(probe);
+      if (hdriUrl !== undefined && !options.signal?.aborted) options.onHdriProbePhase?.("ibl-ready");
       return probe;
     });
     pending.catch((error: unknown) => {
@@ -1044,6 +1046,7 @@ export function bindPrd02EnvironmentProbe(
           if (bytes.byteLength === 0) throw new Error("HDRI asset is empty");
           const image = await decodeProductionEnvironmentImage(bytes, input.format);
           if (signal?.aborted) throw signal.reason ?? new Error("Environment load aborted");
+          options.onHdriProbePhase?.("ibl-start");
           const texture = new Texture({ width: image.width, height: image.height, format: "rgba32f", data: image.data as Float32Array, label: "env-source" });
           try {
             const probe = resolveFactory().fromEquirect(texture, { faceSize: hdriProbeFaceSize(image.width, tier) });

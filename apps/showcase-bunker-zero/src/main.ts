@@ -113,7 +113,7 @@ import {
   bunkerWardenVentMaterial
 } from "./art/shaders";
 import { createWorkerRendererWorker } from "@aura3d/engine/worker";
-import { createStartupFailure, observeStartupModels } from "./startup";
+import { createStartupFailure, observeStartupModels, type StartupCheckPhase } from "./startup";
 
 installBlackFrameGuard();
 
@@ -122,6 +122,7 @@ declare global {
     __gameEvidence?: unknown;
     __AURA3D_GAME_EVIDENCE__?: unknown;
     __AURA3D_ROUTE_READY__?: unknown;
+    __BZ_STARTUP_CHECK__?: (phase: StartupCheckPhase) => void;
   }
 }
 
@@ -1170,6 +1171,10 @@ const mg = createGame({
 const app = mg.app;
 const startupModels = observeStartupModels(app.loading, console.info,
   () => (performance as Performance & { memory?: { usedJSHeapSize: number } }).memory?.usedJSHeapSize);
+if (app.canvas) {
+  Object.defineProperty(app.canvas, Symbol.for("a3d.internal.startupTrace"), { value: startupModels.rendererPhase, configurable: true });
+}
+window.__BZ_STARTUP_CHECK__ = startupModels.check;
 // A1: the shared loading helper drives the game shell's loading bar until the renderer is mounted.
 const loading = createLoadingProgress({ shell: mg.shell });
 loading.set(0.05, "Loading Bunker Zero");
@@ -3061,6 +3066,7 @@ void mg.ready().then(async () => {
     }
   }
   if (startup.failed) return;
+  startupModels.check("route-setup-start");
   appReady = true;
   bootWarming = WARM;
   nodeCache.clear();
@@ -3081,6 +3087,7 @@ void mg.ready().then(async () => {
     placeAtReference();
   }
   startup.ready(() => {
+    startupModels.check("route-ready-start");
     loading.done();
     lastWall = performance.now();
     publishQaCrops();

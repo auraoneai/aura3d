@@ -113,6 +113,7 @@ export interface MountSceneCompileContext extends SceneCompileContext {
    * unrelated redraw and the floor probe stayed on screen.
    */
   readonly onEnvironmentProbeReady?: () => void;
+  readonly onHdriProbePhase?: (phase: "ibl-start" | "ibl-ready") => void;
   /** The registry the mount was created with (t=0 source build only). */
   readonly runtimeNodes?: AuraRuntimeNodeRegistry;
   /** Per-mount actor ownership and transport policy for initial and dynamically added models. */
@@ -2156,6 +2157,7 @@ function updateCompiledSceneReal(
             request: ctx.request,
             signal: ctx.request?.signal,
             captureRequest,
+            onHdriProbePhase: ctx.onHdriProbePhase,
             onUpgrade: (probe) => {
               if (impl.environmentProbeRequest !== requestKey || ctx.request?.signal?.aborted || !impl.environmentCache) {
                 impl.environmentCache?.release(probe);

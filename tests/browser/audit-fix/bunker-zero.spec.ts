@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import type { AuraApp } from "@aura3d/engine";
+import type { StartupCheckPhase } from "../../../apps/showcase-bunker-zero/src/startup";
 import { startExampleDevServer, type ExampleDevServer } from "../example-dev-server";
 
 /**
@@ -25,7 +26,10 @@ const APP = "/apps/showcase-bunker-zero/";
 const DESKTOP = { width: 1280, height: 720 };
 const PHONE = { width: 390, height: 844 };
 const CARD = { width: 1440, height: 900 };
-type LiveAppWindow = Window & { __AURA3D_LIVE_APPS__?: { all(): readonly AuraApp[] } };
+type LiveAppWindow = Window & {
+  __AURA3D_LIVE_APPS__?: { all(): readonly AuraApp[] };
+  __BZ_STARTUP_CHECK__?: (phase: StartupCheckPhase) => void;
+};
 
 /** Luma stats of a PNG plus a JPEG re-encode made in the page, so each shot costs one screenshot (software GL makes each one slow). */
 async function lumaStats(page: Page, png: Buffer, jpegQuality: number) {
@@ -140,7 +144,10 @@ async function open(page: Page, server: ExampleDevServer, name: string, url: str
   const navigation = await Promise.race([crashed, page.goto(`${server.origin}${url}`, { waitUntil: "domcontentloaded" })]);
   expect(navigation?.ok(), `Bunker Zero route returned HTTP ${navigation?.status()} at ${url}`).toBe(true);
   try {
-    await Promise.race([crashed, page.waitForFunction(`(${READY}) || document.getElementById("render-error")`, undefined, { timeout: 420_000, polling: 500 })]);
+    await Promise.race([crashed, page.waitForFunction(
+      `(window.__BZ_STARTUP_CHECK__?.("readiness-check-start"), (${READY}) || document.getElementById("render-error"))`,
+      undefined, { timeout: 420_000, polling: 500 }
+    )]);
   } catch (error) {
     if (crashError) throw crashError;
     const startup = await page.evaluate(() => {
@@ -231,17 +238,20 @@ test.describe("bunker zero audit-fix", () => {
       await hdrResponse;
       await page.waitForFunction(() => {
         const liveWindow = window as LiveAppWindow;
+        liveWindow.__BZ_STARTUP_CHECK__?.("readiness-evaluated");
         const environment = liveWindow.__AURA3D_LIVE_APPS__?.all()[0]?.diagnostics().renderer?.environment;
         return environment?.hdriStatus === "ready" && environment.iblPixelBacked;
       }, undefined, { timeout: 180_000 });
     })]);
     const diagnostics = await page.evaluate(() => {
       const liveWindow = window as LiveAppWindow;
+      liveWindow.__BZ_STARTUP_CHECK__?.("readiness-report-start");
       const diagnostics = liveWindow.__AURA3D_LIVE_APPS__?.all()[0]?.diagnostics();
       return { backend: diagnostics?.backend, ...diagnostics?.renderer?.environment };
     });
     if (backend !== "auto") expect(diagnostics.backend).toBe(backend);
     log(`BZ_HDRI_RESULT ${JSON.stringify(diagnostics)}`);
+    await page.evaluate(() => (window as LiveAppWindow).__BZ_STARTUP_CHECK__?.("capture-start"));
     await grab(page, name, "probe-ready");
   });
 

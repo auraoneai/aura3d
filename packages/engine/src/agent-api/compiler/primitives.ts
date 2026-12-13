@@ -615,6 +615,7 @@ export type ProductionEnvironmentAsset = string | AuraAssetRef<"texture">;
 export interface ProductionEnvironmentRequestOptions {
   readonly request?: AssetRequestOptions;
   readonly signal?: AbortSignal;
+  readonly beforePrefilter?: (probe: string) => void;
 }
 
 function environmentDigest(value: string): string {
@@ -715,10 +716,12 @@ async function loadProductionEnvironmentPipeline(
   const bytes = await loadProductionEnvironmentBytes(source, options);
   const format = typeof source === "string" ? undefined : source.format;
   if (productionEnvironmentFormat(bytes, format) === "radiance") {
+    if (!options.signal?.aborted) options.beforePrefilter?.(pipelineOptions.id);
     return createProductionPbrHdrPipelineFromRadiance(bytes, pipelineOptions);
   }
   const image = await decodeProductionEnvironmentImage(bytes, format);
   if (options.signal?.aborted) throw options.signal.reason ?? new Error("Environment load aborted");
+  options.beforePrefilter?.(pipelineOptions.id);
   return createProductionPbrHdrPipelineFromLinear(image, pipelineOptions);
 }
 

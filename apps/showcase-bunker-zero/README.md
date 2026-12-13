@@ -4,6 +4,8 @@ If a required Idol GLB fails to load during startup, the route shows the model I
 
 Startup logs a `BZ_STARTUP progress` line as the first actor for each required model finishes loading. Its cumulative bytes sum the encoded GLB sizes, not GPU memory or bytes transferred for repeated requests. Chromium's JS heap size is included when exposed; it does not measure native image or GPU memory. The engine uploads resources on demand when drawing, so the route logs the first presented draw separately, not as proof that every model has uploaded. If the renderer crashes during startup, the spec reports the latest progress line.
 
+Startup tracing records `ibl-start` before prefiltering and `ibl-ready` when each lighting pipeline installs its result. Either can run before the first presented draw. The next ten render attempts log `frame-start` before renderer work. The route and HDRI spec also mark setup, readiness checks, and capture before running them. Phases include device texture and buffer byte gauges when available; these are renderer accounting, not total process memory.
+
 Idol GLBs are public and fetched without credentials. This allows repeated actors to share the same GLB parse and decoded textures while retaining the catalog's integrity checks.
 
 ### Embedded GLB texture footprint

@@ -774,6 +774,17 @@ export async function createProductionRuntimeSceneRenderer(
       }
     });
     let latestDeviceDiagnostics: RenderDeviceDiagnostics = productionRenderer.getDiagnostics();
+    const startupTrace = (htmlCanvas as (HTMLCanvasElement & Record<symbol, unknown>) | undefined)
+      ?.[Symbol.for("a3d.internal.startupTrace")] as ((event: {
+        readonly phase: "ibl-start" | "ibl-ready" | "frame-start";
+        readonly pipeline?: "root-hdri" | "compiled-probe";
+        readonly probe?: string;
+      }, readDevice: () => RenderDeviceDiagnostics) => void) | undefined;
+    const readStartupDevice = () => productionRenderer.device.getDiagnostics();
+    const traceStartup = (event: Parameters<NonNullable<typeof startupTrace>>[0]): void => {
+      try { startupTrace?.(event, readStartupDevice); }
+      catch { /* Diagnostics must not change renderer behavior. */ }
+    };
     let latestFeatures: readonly ProductionRendererFeature[] = rendererFeatureReport(productionRenderer);
     // M2 streaming distances measure against the live camera eye; refreshed
     // every render so residency follows the camera instead of mount intent.
@@ -1053,7 +1064,10 @@ export async function createProductionRuntimeSceneRenderer(
         hdriIntensity,
         productionEnvironment.hdriReflectionAsset ?? hdriReflectionUrl,
         hdriRotation,
-        { request, signal: mountAbort.signal }
+        {
+          request, signal: mountAbort.signal,
+          ...(startupTrace ? { beforePrefilter: (probe: string) => traceStartup({ phase: "ibl-start", pipeline: "root-hdri", probe }) } : {})
+        }
       )
         .then((result) => {
           if (mountAbort.signal.aborted) { result.dispose(); return; }
@@ -1064,6 +1078,7 @@ export async function createProductionRuntimeSceneRenderer(
           hdriState.maxLinearValue = result.maxLinearValue;
           hdriState.specularMipCount = result.specularMipCount;
           hdriState.dualProbe = result.dualProbe;
+          if (startupTrace) traceStartup({ phase: "ibl-ready", pipeline: "root-hdri" });
           notifyCommittedResource();
         })
         .catch((error) => {
@@ -1140,6 +1155,9 @@ export async function createProductionRuntimeSceneRenderer(
       ...(projectedSpotMaxDimension === undefined ? {} : { projectedSpotMaxDimension }),
       onProjectedSpotResourceReady: notifyCommittedResource,
       onEnvironmentProbeReady: notifyCommittedResource,
+      ...(startupTrace ? {
+        onHdriProbePhase: (phase: "ibl-start" | "ibl-ready") => traceStartup({ phase, pipeline: "compiled-probe" })
+      } : {}),
       canvas,
       environmentLighting: (liveSnapshot) => {
         // LIGHT-07: the knob was computed from the mount snapshot. When runtime adds or removes change the
@@ -1546,6 +1564,7 @@ export async function createProductionRuntimeSceneRenderer(
         } finally { endOperation(); }
       },
       render(time) {
+        if (startupTrace) traceStartup({ phase: "frame-start" });
         const endOperation = beginOperation();
         benchmarkBusy += 1;
         try {
@@ -1585,6 +1604,7 @@ export async function createProductionRuntimeSceneRenderer(
         benchmarkBusy += 1;
         try {
           return await withPrd07RendererCanvasLock(productionRenderer, () => withPrd02ProbeFrameLock(productionRenderer.device, async () => {
+            if (startupTrace) traceStartup({ phase: "frame-start" });
             // A queued frame owns no resources yet. Acquire its mount lifetime
             // only after the lock, so disposal need not wait on a queued frame.
             const endOperation = beginOperation();
