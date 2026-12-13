@@ -204,7 +204,8 @@ export function createClusteredForwardLighting(
   const clusterLists = Array.from({ length: clusterCount }, () => [] as number[]);
   const culledLights = new Set<number>();
   for (const [lightIndex, light] of lights.entries()) {
-    const bounds = light.kind === "directional" || !viewProjectionMatrix
+    // A nonpositive range disables the distance cutoff in the shaders.
+    const bounds = light.kind === "directional" || light.range <= 0 || !viewProjectionMatrix
       ? { minX: 0, maxX: gridWidth - 1, minY: 0, maxY: gridHeight - 1 }
       : projectedLightTileBounds(light, viewProjectionMatrix, viewportWidth, viewportHeight, gridWidth, gridHeight);
     if (!bounds) {

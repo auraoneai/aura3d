@@ -1517,6 +1517,28 @@ describe("PBR material and direct light contracts", () => {
     clustered.dispose();
   });
 
+  it("indexes unlimited point and spot lights even when their emitters are offscreen", () => {
+    const scene = new Scene();
+    for (const kind of ["point", "spot"] as const) {
+      const light = scene.createLight(kind, kind);
+      light.transform.setPosition(-3, 0, 0);
+      scene.root.addChild(light);
+    }
+    const lights = new LightCollector().collect(scene);
+    const clustered = createClusteredForwardLighting(
+      lights.map(light => ({ ...light, range: 0 })),
+      192,
+      64,
+      new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1])
+    );
+    try {
+      expect(clustered.diagnostics.indexedPerCluster).toEqual([2, 2, 2]);
+      expect(clustered.diagnostics.culledLightCount).toBe(0);
+    } finally {
+      clustered.dispose();
+    }
+  });
+
   it("filters disabled and layer-mismatched lights while enforcing max light ordering", () => {
     const scene = new Scene();
     const key = scene.createLight("directional", "key");

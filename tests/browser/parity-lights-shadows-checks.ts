@@ -362,6 +362,7 @@ export function defineLightsShadowsTests(backend: Backend): void {
       const { frames } = await run(page, server.origin, "punctualDecay", backend);
       const samples = Object.fromEntries(Object.entries(frames).map(([name, shot]) => [name, falloffAt(shot, 3)]));
       writeFileSync(join(SHOTS, `${backend}-punctualDecay-samples.json`), `${JSON.stringify(samples, null, 2)}\n`);
+      console.log(`[s09] ${backend} point and spot decay samples: ${JSON.stringify(samples)}`);
       for (const kind of ["point", "spot"]) {
         for (const mode of ["direct", "clustered"]) {
           const value = (decay: number) => samples[`${kind}-${mode}-${decay}`]!;
