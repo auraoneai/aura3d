@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { AnimationClip, QuaternionKeyframeTrack, Skeleton, VectorKeyframeTrack, poseSkeletonFromClip, retargetClip } from "@aura3d/animation";
 import type { RenderItem } from "@aura3d/rendering";
+import { createAuraApp, game, raycast, scene } from "../../../packages/engine/src/index.js";
 import {
   registerActorBoneAttachment, registerActorBoneMatrixSource, resolveActorBoneAttachments
 } from "../../../packages/engine/src/agent-api/app/actorAnimationHandle.js";
@@ -73,6 +74,68 @@ describe("r187 rig and line acceptance", () => {
     expect(hitAt(10, 2).map(hit => hit.index)).toEqual([1]);
     expect(hitAt(6.5, 0)).toEqual([]);
     expect(() => lines.segments({ points: positions.slice(0, 3) })).toThrow(/even/);
+  });
+
+  it("R187-414 updates rendered edges and picks together after replacing live indices", () => {
+    const line = lines.line({ points: [], runtime: game.runtimeNode("wire") });
+    const node = line.toJSON() as never;
+    const app = createAuraApp(null, { autoStart: false, scene: scene().add(line) });
+    const items: RenderItem[] = [];
+    const out = { feature() {}, addItems(next: readonly RenderItem[]) { items.push(...next); } } as never;
+    const ctx = {
+      flags: resolveQrFlags({ options: "A3D_PARITY_LINES" }), canvas: { width: 16, height: 16 }, degrade() {}
+    } as unknown as SceneCompileContext;
+    const positions = [[0, 0, -5], [2, 0, -5], [0, 2, -5]] as const;
+    const handle = app.nodes.require("wire");
+    try {
+      lineNodeHandler.compile(node, ctx, out);
+      for (const order of [[0, 2, 1], [0, 1, 2]]) {
+        handle.setGeometry!({ positions, indices: new Uint16Array(order) });
+        items.length = 0;
+        lineNodeHandler.update!(node, handle, ctx, out, 0);
+        const buffer = items[0]!.geometry.vertexBuffer;
+        expect([0, 1, 2, 3].map(index => buffer.getAttribute(index, "position"))).toEqual(
+          [order[0], order[1], order[1], order[2]].map(index => positions[index!])
+        );
+        const cast = (x: number, y: number) => raycast({ origin: [x, y, 0], direction: [0, 0, -1] }, {
+          handles: [handle], mode: "mesh", lineThreshold: 0.01
+        }).map(hit => hit.index);
+        expect(cast(0, 1)).toEqual(order[1] === 2 ? [0] : []);
+        expect(cast(1, 0)).toEqual(order[1] === 1 ? [0] : []);
+        expect(cast(1, 1)).toEqual([1]);
+      }
+    } finally {
+      lineNodeHandler.dispose!(node);
+      app.dispose();
+    }
+  });
+
+  it.each([1, 2])("R187-415 picks stroke width at DPR %s", (dpr) => {
+    const camera = { position: [0, 0, 0], target: [0, 0, -1], orthographicSize: 2, aspect: 1 } as const;
+    const cssSize = 200;
+    const canvas = { width: cssSize * dpr, height: cssSize * dpr, clientWidth: cssSize };
+    const ctx = { flags: resolveQrFlags({ options: "A3D_PARITY_LINES" }), canvas } as unknown as SceneCompileContext;
+    const cast = (width: number, worldUnits: boolean, ndc: readonly [number, number]) =>
+      raycast({ camera, ndc }, {
+        nodes: [lines.fat({ points: [[-0.5, 0, -5], [0.5, 0, -5]], width, worldUnits }).toJSON()],
+        mode: "mesh", lineViewport: [canvas.clientWidth, canvas.clientWidth], ...(worldUnits ? { lineThreshold: 0.01 } : {})
+      });
+    const stroke = lines.fat({ points: [[-0.5, 0, -5], [0.5, 0, -5]], width: 2 }).toJSON() as never;
+    const items: RenderItem[] = [];
+    const out = { feature() {}, addItems(next: readonly RenderItem[]) { items.push(...next); } } as never;
+    lineNodeHandler.compile(stroke, ctx, out);
+    try {
+      lineNodeHandler.update!(stroke, undefined as never, ctx, out, 0);
+      expect(items[0]!.material.getParameter("u_linePixelRatio")).toBe(dpr);
+      expect(items[0]!.material.getParameter("u_lineResolution")).toEqual([canvas.width, canvas.height]);
+    } finally {
+      lineNodeHandler.dispose!(stroke);
+    }
+    expect(cast(0.2, true, [0, 0.25])).toEqual([]);
+    expect(cast(2, true, [0, 0.25])).toHaveLength(1);
+    expect(cast(0.2, false, [0, 0.0025])).toEqual([]);
+    expect(cast(2, false, [0, 0.0025])).toHaveLength(1);
+    expect(cast(2, false, [0.75, 0])).toEqual([]);
   });
 
   it("R187-426 recalculates the rendered dash distances after transform and geometry edits", () => {
