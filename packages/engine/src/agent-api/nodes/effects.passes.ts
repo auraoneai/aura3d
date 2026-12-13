@@ -225,7 +225,7 @@ uniform float u_angle;
 void main() {
   vec2 offset = u_amount * vec2(cos(u_angle), sin(u_angle));
   vec4 base = texture(u_color, v_uv);
-  outColor = vec4(texture(u_color, v_uv + offset).r, base.g, texture(u_color, v_uv - offset).b, base.a);
+  outColor = vec4(texture(u_color, clamp(v_uv + offset, 0.0, 1.0)).r, base.g, texture(u_color, clamp(v_uv - offset, 0.0, 1.0)).b, base.a);
 }`;
 
 /** Red is sampled nearer the centre (its image grows) and blue further out (its image shrinks). */
@@ -235,8 +235,8 @@ uniform float u_strength;
 uniform float u_scale;
 void main() {
   vec2 d = (v_uv - u_center) / u_scale;
-  vec4 base = texture(u_color, u_center + d);
-  outColor = vec4(texture(u_color, u_center + d * (1.0 - u_strength)).r, base.g, texture(u_color, u_center + d * (1.0 + u_strength)).b, base.a);
+  vec4 base = texture(u_color, clamp(u_center + d, 0.0, 1.0));
+  outColor = vec4(texture(u_color, clamp(u_center + d * (1.0 - u_strength), 0.0, 1.0)).r, base.g, texture(u_color, clamp(u_center + d * (1.0 + u_strength), 0.0, 1.0)).b, base.a);
 }`;
 
 /**
@@ -642,7 +642,8 @@ export const postPassLibrary = {
   freiChen: (options: AuraEdgePassOptions = {}): AuraCustomPostPass => edgePass("frei-chen", 1, options),
 
   /**
-   * Shift red one way and blue the other along `angle` (radians) by `amount` (fraction of the frame).
+   * Shift red one way and blue the other along `angle` (radians) by `amount` in normalized UV units.
+   * At angle 0, use 2 / output width for a two-pixel shift. Samples outside the frame use the nearest edge.
    *
    * @example
    * import { effects } from "@aura3d/engine";
@@ -655,7 +656,7 @@ export const postPassLibrary = {
   /**
    * Radial chromatic aberration: colour channels separate with distance from `center` (0 to 1, origin bottom
    * left). `strength` is the relative change of scale of the red and blue images; `scale` enlarges the whole
-   * picture about the centre (above 1 hides the frame edge that the fringes would otherwise sample past).
+   * picture about the centre. Samples outside the frame use the nearest edge.
    *
    * @example
    * import { effects } from "@aura3d/engine";
