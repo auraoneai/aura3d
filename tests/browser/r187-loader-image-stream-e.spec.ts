@@ -1,8 +1,10 @@
-import { realpathSync } from "node:fs";
+import { readFileSync, realpathSync } from "node:fs";
 import { createRequire } from "node:module";
 import { resolve } from "node:path";
 import { expect, test } from "@playwright/test";
 import type { ViteDevServer } from "vite";
+import { encodeBasisFixture } from "../fixtures/gltf/basis-ktx2";
+import { rawKtx2Chain } from "../fixtures/gltf/raw-ktx2";
 import { installedAuraPackageAliases } from "./installed-package-resolve";
 import { createServer } from "./native-vite-server";
 
@@ -68,7 +70,7 @@ const moduleName = "virtual:r187-loader-image-stream-e";
 const moduleId = `\0${moduleName}`;
 const script = String.raw`
 import { resolveQrFlags, texture } from "@aura3d/engine";
-import { createGLTFRenderResources, FileLoader, GLTFLoader, ImageBitmapLoader, ImageLoader, LoadContext } from "@aura3d/engine/assets";
+import { createGLTFRenderResources, FileLoader, GLTFLoader, ImageBitmapLoader, ImageLoader, LoadContext, transcodeKTX2BasisTexture } from "@aura3d/engine/assets";
 import { computeAuraMikkTSpaceTangents } from "@aura3d/engine/geometry-tools";
 import { DirectionalLight } from "@aura3d/engine/renderer";
 import { exportGLTF } from "@aura3d/assets/exporters";
@@ -220,6 +222,49 @@ window.r187MipFilters = async backend => {
     };
   } finally {
     tex.dispose();
+    await probe.dispose();
+  }
+};
+
+window.r187ZstdMips = async backend => {
+  const probe = await samplerProbe(backend);
+  const sampler = new Sampler({ minFilter: "nearest-mipmap-nearest", magFilter: "nearest" });
+  const NativeWorker = window.Worker;
+  const workers = [];
+  window.Worker = class extends NativeWorker {
+    constructor(url, options) {
+      super(url, options);
+      this.record = { url: String(url), terminations: 0 };
+      workers.push(this.record);
+    }
+    terminate() {
+      this.record.terminations++;
+      super.terminate();
+    }
+  };
+  async function inspect(name) {
+    const response = await fetch("/r187-ktx2/" + name);
+    if (!response.ok) throw new Error("KTX2 fixture fetch failed: " + name);
+    const decoded = await transcodeKTX2BasisTexture(new Uint8Array(await response.arrayBuffer()), {
+      targetFormat: "rgba8", transcoderUrl: "/r187-basis/", workerCount: 1
+    });
+    const tex = new Texture({ width: decoded.width, height: decoded.height,
+      format: decoded.format, colorSpace: decoded.colorSpace, mipLevels: decoded.mipLevels, generateMipmaps: false });
+    try {
+      const samples = [];
+      for (const [level, mip] of decoded.mipLevels.entries()) {
+        const uv = 0.5 / mip.width;
+        samples.push(await probe.sample(tex, sampler, level, uv));
+      }
+      return { format: decoded.format, mips: decoded.mipLevels.map(mip => [mip.width, mip.height]), samples };
+    } finally { tex.dispose(); }
+  }
+  try {
+    const raw = await inspect("raw.ktx2");
+    const uastc = await inspect("basis.ktx2");
+    return { raw, uastc, workers, lastError: probe.device.getDiagnostics().lastError };
+  } finally {
+    window.Worker = NativeWorker;
     await probe.dispose();
   }
 };
@@ -457,6 +502,9 @@ test.beforeAll(async () => {
     const entry = aliases.find((alias) => alias.find === name);
     if (!entry || realpathSync(entry.replacement).includes("/packages/")) throw new Error(`Expected packed ${name} entrypoint`);
   }
+  const basisFiles = new Map(["ktx2.worker.js", "basis_transcoder.js", "basis_transcoder.wasm"].map(name =>
+    [name, readFileSync(resolve(root, "node_modules/@aura3d/engine/dist/engine/agent-api/app/worker-assets", name))]));
+  const [raw, basis] = [rawKtx2Chain(true).bytes, await encodeBasisFixture(true, true)];
   server = await createServer({
     root: process.cwd(), logLevel: "error", resolve: { alias: [...aliases] },
     server: { fs: { allow: [process.cwd(), resolve(root)] } },
@@ -489,6 +537,17 @@ test.beforeAll(async () => {
           response.write(text.slice(0, 2));
           setImmediate(() => response.end(text.slice(2)));
         });
+        instance.middlewares.use("/r187-ktx2", (request, response) => {
+          const bytes = request.url === "/raw.ktx2" ? raw : request.url === "/basis.ktx2" ? basis : undefined;
+          if (!bytes) return response.writeHead(404).end();
+          response.writeHead(200, { "Content-Type": "image/ktx2" }).end(bytes);
+        });
+        instance.middlewares.use("/r187-basis", (request, response) => {
+          const name = request.url?.slice(1) ?? "";
+          const bytes = basisFiles.get(name);
+          if (!bytes) return response.writeHead(404).end();
+          response.writeHead(200, { "Content-Type": name.endsWith(".wasm") ? "application/wasm" : "text/javascript" }).end(bytes);
+        });
       }
     }]
   });
@@ -500,6 +559,29 @@ test.beforeAll(async () => {
 test.afterAll(async () => { await server?.close(); });
 
 for (const backend of ["webgl2", "webgpu"] as const) {
+  test(`R187-479 ${backend} samples installed Zstd RGBA8 and UASTC mips and releases decoder workers`, async ({ page }, testInfo) => {
+    await page.goto(`${origin}r187-stream-e.html`);
+    await page.waitForFunction(() => "r187ZstdMips" in window);
+    const result = await page.evaluate(backend => (window as unknown as {
+      r187ZstdMips(backend: string): Promise<{
+        raw: unknown; uastc: { samples: number[][] }; workers: { url: string; terminations: number }[]; lastError: unknown;
+      }>
+    }).r187ZstdMips(backend), backend);
+    await testInfo.attach(`R187-479-${backend}`, { body: JSON.stringify(result), contentType: "application/json" });
+    expect(result.raw).toEqual({ format: "rgba8", mips: [[4, 4], [2, 2], [1, 1]],
+      samples: [[0, 1, 2, 3], [40, 41, 42, 43], [80, 81, 82, 83]] });
+    expect(result.uastc).toMatchObject({ format: "rgba8", mips: [[8, 8], [4, 4], [2, 2], [1, 1]] });
+    expect(result.uastc.samples).toHaveLength(4);
+    for (const pixel of result.uastc.samples) {
+      expect(pixel).toHaveLength(4);
+      [32, 128, 224, 255].forEach((channel, i) => expect(Math.abs(pixel[i]! - channel)).toBeLessThanOrEqual(8));
+    }
+    expect(result.workers).toHaveLength(4);
+    expect(result.workers.filter(worker => worker.url.includes("ktx2.worker"))).toHaveLength(1);
+    expect(result.workers.filter(worker => worker.url.includes("zstd.worker"))).toHaveLength(3);
+    expect(result.workers.map(worker => worker.terminations)).toEqual([1, 1, 1, 1]);
+    expect(result.lastError).toBeNull();
+  });
   test(`R187-376 ${backend} preserves mirrored normal-map tangents across GLB`, async ({ page }, testInfo) => {
     test.setTimeout(180_000);
     const raw = mikk.generateTangents(Float32Array.from(mirrored.positions), Float32Array.from(mirrored.normals), Float32Array.from(mirrored.uvs));

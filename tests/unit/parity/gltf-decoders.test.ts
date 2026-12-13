@@ -8,12 +8,12 @@
 
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { dirname, resolve } from "node:path";
 import { zstdCompressSync, zstdDecompressSync } from "node:zlib";
 import { describe, expect, test } from "vitest";
 import { KHR_SUPERCOMPRESSION_NONE, KHR_SUPERCOMPRESSION_ZSTD, read as readKtx2, write as writeKtx2 } from "ktx-parse";
 import { MeshoptDecoder } from "meshoptimizer";
 import { rawKtx2Chain as rawChain } from "../../fixtures/gltf/raw-ktx2.js";
+import { encodeBasisFixture } from "../../fixtures/gltf/basis-ktx2.js";
 import { GLTFLoader } from "../../../packages/assets/src/GLTFLoader.js";
 import { LoadContext } from "../../../packages/assets/src/LoadContext.js";
 import { transcodeKTX2BasisTexture } from "../../../packages/assets/src/KTX2BasisTextureTranscoder.js";
@@ -438,37 +438,6 @@ function usesExtension(bytes: ArrayBuffer, name: string): boolean {
   const dv = new DataView(bytes);
   const json = JSON.parse(new TextDecoder().decode(new Uint8Array(bytes, 20, dv.getUint32(12, true)))) as { extensionsUsed?: string[] };
   return (json.extensionsUsed ?? []).includes(name);
-}
-
-/** Encode our own uniform RGBA image with the installed Basis Universal codec. */
-async function encodeBasisFixture(uastcMipChain = false): Promise<Uint8Array> {
-  const require = createRequire(import.meta.url);
-  const root = dirname(require.resolve("@loaders.gl/textures"));
-  const encoderPath = resolve(root, "libs/basis_encoder.js");
-  const encoderModule = { exports: {} as any };
-  new Function("module", "exports", "require", "__dirname", "__filename", readFileSync(encoderPath, "utf8"))(
-    encoderModule, encoderModule.exports, require, dirname(encoderPath), encoderPath
-  );
-  const basis = await encoderModule.exports({ wasmBinary: readFileSync(resolve(root, "libs/basis_encoder.wasm")) });
-  basis.initializeBasis();
-  const encoder = new basis.BasisEncoder();
-  try {
-    const pixels = new Uint8Array(8 * 8 * 4);
-    for (let offset = 0; offset < pixels.length; offset += 4) pixels.set([32, 128, 224, 255], offset);
-    encoder.setCreateKTX2File(true);
-    encoder.setSliceSourceImage(0, pixels, 8, 8, false);
-    encoder.setPerceptual(false);
-    encoder.setQualityLevel(128);
-    encoder.setUASTC(uastcMipChain);
-    encoder.setMipGen(uastcMipChain);
-    if (uastcMipChain) encoder.setKTX2UASTCSupercompression(false);
-    const destination = new Uint8Array(65536);
-    const length = encoder.encode(destination);
-    expect(length).toBeGreaterThan(0);
-    return destination.slice(0, length);
-  } finally {
-    encoder.delete();
-  }
 }
 
 describe("independent real compressed glTF fixtures", () => {
