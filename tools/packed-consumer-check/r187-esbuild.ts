@@ -151,7 +151,9 @@ export function checkR187Esbuild(root: string, planPath: string, retainCube = fa
     const profiles = Object.fromEntries(Object.entries(wp04Profiles).map(([name, profile]) => {
       const physics = name === "physics-game";
       const build = bundle(physics ? physicsProject : project, name, profile.source, false, env);
-      const startup = build.outputs?.filter(output => build.startup?.outputs.includes(output.file));
+      const startup = "outputs" in build
+        ? build.outputs.filter(output => build.startup?.outputs.includes(output.file))
+        : undefined;
       return [name, {
         ...build,
         lockfileSha256: physics ? physicsLock : installed.lockfileSha256,
@@ -175,7 +177,9 @@ export function checkR187Esbuild(root: string, planPath: string, retainCube = fa
     if (retainCube) {
       const retainedCube = join(output, "cube");
       rmSync(retainedCube, { recursive: true, force: true });
-      if (builds.cube.entryOutput) cpSync(join(project, "cube", "dist"), join(retainedCube, "dist"), { recursive: true });
+      if ("entryOutput" in builds.cube && builds.cube.entryOutput) {
+        cpSync(join(project, "cube", "dist"), join(retainedCube, "dist"), { recursive: true });
+      }
     }
     const lockfile = join(project, "package-lock.json");
     cpSync(lockfile, join(output, "package-lock.json"));
