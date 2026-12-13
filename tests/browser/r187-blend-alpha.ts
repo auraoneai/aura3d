@@ -1,4 +1,4 @@
-import { camera, createAuraApp, effects, scene, texture } from "@aura3d/engine";
+import { camera, createAuraApp, effects, primitives, scene, texture } from "@aura3d/engine";
 
 const backend = new URLSearchParams(location.search).get("backend") === "webgpu" ? "webgpu" : "webgl2";
 const alphaMode = new URLSearchParams(location.search).get("alphaMode") as "preserve" | "straight-rgba" | "associated-alpha";
@@ -8,12 +8,18 @@ window.r187BlendAlpha = (async () => {
   canvas.width = canvas.height = 16;
   document.body.append(canvas);
   const app = createAuraApp(canvas, {
-    scene: scene().background("#000000").camera(camera.orthographic({ position: [0, 0, 5], target: [0, 0, 0], orthographicSize: 1 })),
-    autoStart: false, resize: false, pixelRatio: 1, preserveDrawingBuffer: true,
-    renderer: { backend, allowFallback: false, qualityProfile: "production", output: { toneMapping: "none", exposure: 1, dither: false } }
+    scene: scene().background("#000000")
+      .camera(camera.orthographic({ position: [0, 0, 5], target: [0, 0, 0], orthographicSize: 1 }))
+      .add(primitives.box({ name: "offscreen-renderable" }).position(10, 0, 0)),
+    autoStart: false, resize: false, pixelRatio: 1, preserveDrawingBuffer: true, strict: true,
+    renderer: {
+      qualityProfile: "production", backend, allowFallback: false, shaderFailures: "throw",
+      output: { toneMapping: "none", exposure: 1, dither: false }
+    }
   });
   try {
     await app.ready();
+    if (app.backend !== backend) throw new Error(`BACKEND_MISMATCH:${backend}:${app.backend}`);
     if (!app.post?.addChain || !app.post.whenReady || !app.screenshotAsync) {
       throw new Error("R187-715 requires live post chains and screenshot readback");
     }
