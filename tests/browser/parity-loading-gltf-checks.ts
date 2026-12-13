@@ -398,22 +398,24 @@ export function defineGltfExtensionTests(backend: Backend): void {
       }
     });
 
-    test("KHR_materials_variants: await a live selection while moving the model", async ({ page }) => {
+    test("KHR_materials_variants: await a live world selection without repainting an untagged copy", async ({ page }) => {
       const result = await page.evaluate(async ({ engineUrl, backend, size, unit }) => {
         const { camera, createAuraApp, model, scene } = await import(engineUrl) as typeof import("../../packages/engine/src/public/index");
         const canvas = document.createElement("canvas");
         canvas.width = canvas.height = size;
         document.body.append(canvas);
-        const subject = model(model.unverifiedUrl("/fixtures/parity-gltf/variants.gltf"), {
-          name: "subject", scaleMode: "world", variant: "green"
+        const asset = model.unverifiedUrl("/fixtures/parity-gltf/variants.gltf", { id: "subject" });
+        const subject = model(asset, {
+          name: "subject", role: "primaryWorld", scaleMode: "world", variant: "green"
         }).runtime({ id: "subject" });
+        const untagged = model(asset, { name: "untagged", scaleMode: "world", position: [0, 1.5, 0] });
         const app = createAuraApp(canvas, {
           autoStart: false, resize: false, pixelRatio: 1,
           qualityRebuild: { flags: { A3D_QR_MATERIALS: true } },
           renderer: { backend, allowFallback: false },
           output: { toneMapping: "none", dither: false },
           scene: scene().background("#000000")
-            .camera(camera.perspective({ position: [0, 0, 4], target: [0, 0, 0], fov: 45 })).add(subject)
+            .camera(camera.perspective({ position: [0, 0, 4], target: [0, 0, 0], fov: 45 })).add(subject).add(untagged)
         });
         try {
           const node = app.nodes.require("subject");
@@ -432,8 +434,11 @@ export function defineGltfExtensionTests(backend: Backend): void {
             bitmap.close();
             const foreground = Math.round(size / 2 + 0.75 * x * 2 * unit);
             const background = size - foreground - 1;
-            const pixel = (column: number) => Array.from(context.getImageData(column, size / 2, 1, 1).data.slice(0, 3));
-            samples.push({ selection, color: pixel(foreground), opposite: pixel(background) });
+            const pixel = (column: number, row = size / 2) => Array.from(context.getImageData(column, row, 1, 1).data.slice(0, 3));
+            samples.push({
+              selection, color: pixel(foreground), opposite: pixel(background),
+              untagged: pixel(size / 2, Math.round(size / 2 - 1.5 * unit))
+            });
           }
           return { backend: app.backend, errors: app.diagnostics().errors, samples };
         } finally {
@@ -447,6 +452,7 @@ export function defineGltfExtensionTests(backend: Backend): void {
       for (const [index, color] of [GREEN, BLUE, BLUE, RED].entries()) {
         expect(result.samples[index]!.color).toEqual(color);
         expect(result.samples[index]!.opposite).toEqual([0, 0, 0]);
+        expect(result.samples[index]!.untagged).toEqual(RED);
       }
     });
 

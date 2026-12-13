@@ -315,11 +315,11 @@ describe("typed actor variant lifecycle", () => {
       imageDecoder: () => image(), shareTextures: false
     });
     try {
-      expect(actor.collectRenderItems().map((item) => item.material.name)).toEqual(["detail"]);
+      expect(actor.collectRenderItems()[0]?.material).toBe(actor.pipeline.resources.materialLibrary.get("detail"));
       await expect(actor.setMaterialVariant(null)).resolves.toBe("applied");
-      expect(actor.collectRenderItems().map((item) => item.material.name)).toEqual(["base"]);
+      expect(actor.collectRenderItems()[0]?.material).toBe(actor.pipeline.resources.materialLibrary.get("base"));
       await expect(actor.setMaterialVariant("detail")).resolves.toBe("applied");
-      expect(actor.collectRenderItems().map((item) => item.material.name)).toEqual(["detail"]);
+      expect(actor.collectRenderItems()[0]?.material).toBe(actor.pipeline.resources.materialLibrary.get("detail"));
     } finally {
       actor.dispose();
     }
@@ -361,6 +361,36 @@ describe("typed actor variant lifecycle", () => {
     } finally {
       actor?.dispose();
       other?.dispose();
+      unregister();
+    }
+  });
+
+  it.each([true, false])("keeps a runtime handle separate from an untagged copy loaded first: %s", async (untaggedFirst) => {
+    const unregister = registerPrd04TypedGLBActorMaterials();
+    const node = { id: "shared-model-id", kind: "model" } as AuraRuntimeNodeHandle;
+    const app = { nodes: { get: () => node } } as unknown as AuraApp;
+    const materials = nodeHandleExtensionFor("materials")!.create(node, app);
+    const options = {
+      id: node.id, asset: { id: node.id, url: variantUrl() }, width: 64, height: 64,
+      imageDecoder: () => image(), shareTextures: false, runtimeOwner: app
+    };
+    let tagged: Awaited<ReturnType<typeof createTypedGLBActor>> | undefined;
+    let untagged: typeof tagged;
+    try {
+      if (untaggedFirst) {
+        untagged = await createTypedGLBActor({ ...options, bindRuntimeNode: false });
+        await expect(materials.selectMaterialVariant!("detail")).resolves.toBe("unavailable");
+      }
+      tagged = await createTypedGLBActor(options);
+      untagged ??= await createTypedGLBActor({ ...options, bindRuntimeNode: false });
+      await expect(materials.selectMaterialVariant!("detail")).resolves.toBe("applied");
+      expect(tagged.collectRenderItems()[0]?.material).toBe(tagged.pipeline.resources.materialLibrary.get("detail"));
+      expect(untagged.collectRenderItems()[0]?.material).toBe(untagged.pipeline.resources.materialLibrary.get("base"));
+      untagged.dispose();
+      await expect(materials.selectMaterialVariant!(null)).resolves.toBe("applied");
+    } finally {
+      untagged?.dispose();
+      tagged?.dispose();
       unregister();
     }
   });

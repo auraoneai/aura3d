@@ -91,6 +91,8 @@ export interface TypedGLBActorOptions {
   readonly height: number;
   /** App/runtime identity, carried through asynchronous actor loading. */
   readonly runtimeOwner?: object;
+  /** Set to false for a model without a runtime node, whose actor id may be an asset id. */
+  readonly bindRuntimeNode?: boolean;
   /** Transport policy and cancellation for this model and all its dependencies. */
   readonly request?: Parameters<typeof loadProductionGLTFRenderPipeline>[0]["request"];
   /** Per-app native format adapters; ordinary glTF loads do not require a registry. */
@@ -1565,8 +1567,8 @@ async function createTypedGLBActorOwned(options: TypedGLBActorOptions): Promise<
       }
       parts.clear();
       cleanup(() => clearTypedGLBActorQrFlags(actor));
-      const actors = actorRegistry(animationContext);
-      if (actors.get(actor.id) === actor) actors.delete(actor.id);
+      const actors = liveTypedGLBActors.get(animationContext);
+      if (actors?.get(actor.id) === actor) actors.delete(actor.id);
       // GU47 E-H: GLB resource cache. Render resources and textures are freed now as before; only
       // the parse lease (held by the pipeline) is handed to the cache, so the next scene that mounts
       // this asset loads it without a fetch. One kept lease per asset is enough.
@@ -1637,7 +1639,7 @@ async function createTypedGLBActorOwned(options: TypedGLBActorOptions): Promise<
       throw error;
     }
   }
-  actorRegistry(animationContext).set(actor.id, actor);
+  if (options.bindRuntimeNode !== false) actorRegistry(animationContext).set(actor.id, actor);
   actorPublished = true;
   return actor;
   } catch (error) {

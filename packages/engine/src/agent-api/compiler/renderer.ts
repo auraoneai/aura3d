@@ -573,6 +573,7 @@ export async function createProductionRuntimeSceneRenderer(
             asset: node.asset,
             id: node.runtime?.id ?? node.asset.id ?? `model-${index + 1}`,
             name: node.name ?? node.asset.id ?? `model-${index + 1}`,
+            bindRuntimeNode: node.runtime !== undefined,
             runtimeOwner,
             request,
             ...(residencyBudget !== undefined ? { retainTextureResidencySources: true } : {}),
