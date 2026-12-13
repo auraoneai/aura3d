@@ -205,6 +205,8 @@ export class PointerLockControls extends FirstPersonControls {
 
   private readonly handleMouseMove = (event: MouseEvent): void => {
     if (!this.isLocked || !this.enabled || !this.doc || documentOwners.get(this.doc) !== this || !this.isElementLocked()) return;
+    const target = event.composedPath?.()[0] ?? event.target;
+    if (target && target !== this.element) return;
     if (Number.isFinite(event.movementX)) this.movementX += event.movementX;
     if (Number.isFinite(event.movementY)) this.movementY += event.movementY;
   };

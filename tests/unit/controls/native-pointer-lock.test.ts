@@ -44,10 +44,10 @@ class MockDocument extends EventHub {
   }
 }
 
-class MockElement {
+class MockElement extends EventHub {
   readonly requestPointerLock = vi.fn<() => void | Promise<void>>();
   root?: { pointerLockElement: MockElement | null };
-  constructor(readonly ownerDocument: MockDocument) {}
+  constructor(readonly ownerDocument: MockDocument) { super(); }
   getRootNode(): MockDocument | { pointerLockElement: MockElement | null } { return this.root ?? this.ownerDocument; }
   asElement(): HTMLElement { return this as unknown as HTMLElement; }
 }
@@ -57,6 +57,36 @@ function camera() {
 }
 
 describe("native pointer lock", () => {
+  it("transfers the lock target, removes old listeners and preserves look settings (647)", () => {
+    const docA = new MockDocument(), docB = new MockDocument();
+    const a = new MockElement(docA), b = new MockElement(docB);
+    const target = camera();
+    const changes: boolean[] = [];
+    const controls = new PointerLockControls(target, { element: a.asElement(), lookSpeed: 0.01, onLockChange: locked => changes.push(locked) });
+    controls.pointerSpeed = 2;
+    controls.lock();
+    docA.grant(a);
+    docA.emit("mousemove", { movementX: 10 });
+    controls.connect(b.asElement());
+    expect(docA.exitPointerLock).toHaveBeenCalledOnce();
+    expect(docA.listenerCount() + docA.defaultView.listenerCount() + a.listenerCount()).toBe(0);
+    expect(changes).toEqual([true, false]);
+    changes.length = 0;
+    controls.lock();
+    expect(a.requestPointerLock).toHaveBeenCalledOnce();
+    expect(b.requestPointerLock).toHaveBeenCalledOnce();
+    docB.grant(b);
+    docA.emit("mousemove", { movementX: 100 });
+    docB.emit("mousemove", { movementX: 10 });
+    expect(controls.update()).toBe(true);
+    expect(target.rotation.y).toBeCloseTo(-0.2, 10);
+    controls.disconnect();
+    expect(docB.exitPointerLock).toHaveBeenCalledOnce();
+    expect(changes).toEqual([true, false]);
+    expect(docB.listenerCount() + docB.defaultView.listenerCount() + b.listenerCount()).toBe(0);
+    controls.dispose();
+  });
+
   it("requests a browser lock through the public wrapper and applies relative mouse and keyboard input", () => {
     const doc = new MockDocument();
     const element = new MockElement(doc);

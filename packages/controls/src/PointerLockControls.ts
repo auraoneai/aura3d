@@ -1,6 +1,7 @@
 import { PointerLockControls as InputPointerLockControls } from "./engine/PointerLockControls.js";
 import type { PointerLockControlsOptions } from "./engine/PointerLockControls.js";
-import type { InputSnapshot } from "@aura3d/input";
+import { InputSnapshot } from "@aura3d/input";
+import type { ControlsElementLike } from "./Controls";
 import { FirstPersonControls } from "./FirstPersonControls";
 import type { FlyCameraLike } from "./FlyControls";
 import { ControlVector3 } from "./NativeControlTypes";
@@ -23,19 +24,59 @@ export type { PointerLockControlsOptions } from "./engine/PointerLockControls.js
  * `unlock()` gate both snapshot updates and compatibility `look()` deltas.
  */
 export class PointerLockControls extends FirstPersonControls {
-  private readonly pointerLockDelegate: InputPointerLockControls;
+  private pointerLockDelegate: InputPointerLockControls;
+  private lockElement?: HTMLElement;
+  private updatingBoundInput = false;
+
+  private readonly lockOptions: PointerLockControlsOptions;
 
   constructor(camera?: FlyCameraLike, options: PointerLockControlsOptions = {}) {
     super(camera, options);
-    this.pointerLockDelegate = new InputPointerLockControls(this.controlledCamera, {
+    this.lockOptions = options;
+    this.lockElement = options.element;
+    this.pointerLockDelegate = this.createLockDelegate(this.lockElement);
+    this.replaceDelegate(this.pointerLockDelegate, options.lookSpeed ?? 0.002);
+  }
+
+  private createLockDelegate(element?: HTMLElement): InputPointerLockControls {
+    const options = this.lockOptions;
+    return new InputPointerLockControls(this.controlledCamera, {
       ...options,
+      element,
       moveSpeed: 1,
       onLockChange: (locked) => {
         options.onLockChange?.(locked);
         this.dispatchEvent(locked ? "lock" : "unlock");
       }
     });
-    this.replaceDelegate(this.pointerLockDelegate, options.lookSpeed ?? 0.002);
+  }
+
+  private bindLockElement(element?: HTMLElement): void {
+    if (this.isDisposed || this.lockElement === element) return;
+    const previous = this.pointerLockDelegate;
+    const next = this.createLockDelegate(element);
+    next.pointerSpeed = previous.pointerSpeed;
+    next.minPitch = previous.minPitch;
+    next.maxPitch = previous.maxPitch;
+    this.lockElement = element;
+    this.pointerLockDelegate = next;
+    this.replaceDelegate(next, this.lockOptions.lookSpeed ?? 0.002);
+  }
+
+  protected override onConnect(element: ControlsElementLike): void {
+    super.onConnect(element);
+    if (element.ownerDocument && "addEventListener" in element.ownerDocument) this.bindLockElement(element as HTMLElement);
+  }
+
+  override disconnect(): void {
+    super.disconnect();
+    this.bindLockElement();
+  }
+
+  override update(deltaSeconds?: number): boolean {
+    this.updatingBoundInput = true;
+    try { return super.update(deltaSeconds); }
+    finally { this.updatingBoundInput = false; }
   }
 
   /**
@@ -120,6 +161,13 @@ export class PointerLockControls extends FirstPersonControls {
   }
 
   override applyInput(snapshot: InputSnapshot, deltaSeconds: number): void {
+    if (this.updatingBoundInput && this.lockElement) {
+      snapshot = new InputSnapshot({
+        keys: snapshot.keys,
+        pointer: { ...snapshot.pointer, deltaX: 0, deltaY: 0 },
+        gamepads: snapshot.gamepads
+      });
+    }
     this.reportingChange(() => super.applyInput(snapshot, deltaSeconds));
   }
 
