@@ -7,7 +7,7 @@ import { runV2HdrStages } from "../../../packages/rendering/src/post/v2Stages";
 import { postStagesRan } from "../../../packages/rendering/src/renderer/postSkipped";
 import type { WebGL2DeviceHost } from "../../../packages/rendering/src/webgl2/DeviceHost";
 import type { PostPipelineOptions } from "../../../packages/rendering/src/contracts/post";
-import type { RenderTarget } from "../../../packages/rendering/src/RenderDevice";
+import type { RenderTarget, RenderTargetDescriptor } from "../../../packages/rendering/src/RenderDevice";
 
 const PIPELINE: PostPipelineOptions = {
   antiAliasing: "off",
@@ -67,11 +67,16 @@ function fakeHost(gl: WebGL2RenderingContext): {
   host: WebGL2DeviceHost;
   resolved: () => readonly unknown[];
   invalidations: () => number;
+  allocations: RenderTargetDescriptor[];
 } {
   const resolved: unknown[] = [];
   let invalidations = 0;
+  const allocations: RenderTargetDescriptor[] = [];
   const device = {
-    createRenderTarget: () => fakeTarget("pooled")
+    createRenderTarget: (descriptor: RenderTargetDescriptor) => {
+      allocations.push(descriptor);
+      return { ...fakeTarget("pooled"), width: descriptor.width, height: descriptor.height };
+    }
   };
   const host = {
     gl,
@@ -86,7 +91,7 @@ function fakeHost(gl: WebGL2RenderingContext): {
     },
     activeRenderTarget: null
   } as unknown as WebGL2DeviceHost;
-  return { host, resolved: () => resolved, invalidations: () => invalidations };
+  return { host, resolved: () => resolved, invalidations: () => invalidations, allocations };
 }
 
 
@@ -108,5 +113,16 @@ describe("S2 GTAO is the executed SSAO and is traced", () => {
     const { host } = fakeHost(gl);
     runV2HdrStages(host, fakeTarget("src"), { ...PIPELINE, chromaticAberration: { intensity: 1 } as never }, CAMERA);
     expect(postStagesRan().some((stage) => stage.startsWith("S2:"))).toBe(false);
+  });
+
+  it.each([true, false])("allocates GTAO trace and denoise at the authored resolution (halfRes=%s)", (halfRes) => {
+    const { gl } = fakeGl();
+    const { host, allocations } = fakeHost(gl);
+    const source = { ...fakeTarget("src"), width: 17, height: 11 };
+    runV2HdrStages(host, source, { ...PIPELINE, ao: { halfRes } }, CAMERA);
+    const targets = allocations.filter(target => target.format === "rgba8");
+    expect(targets).toHaveLength(2);
+    expect(targets.map(({ width, height }) => [width, height])).toEqual(halfRes ? [[8, 5], [8, 5]] : [[17, 11], [17, 11]]);
+    expect(allocations.some(target => target.width === 8 && target.height === 5 && target.format === "rgba16f")).toBe(halfRes);
   });
 });

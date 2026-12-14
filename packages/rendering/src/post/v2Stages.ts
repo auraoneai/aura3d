@@ -73,7 +73,7 @@ import { HDR_GRADE_GLSL, resolveHdrGradeUniforms, type HdrGradeInput, type HdrGr
 import { SSR_COMPOSITE_GLSL, SSR_DEFAULT_STEPS, SSR_DEFAULT_THICKNESS, SSR_TRACE_GLSL } from "./shaders/ssr.glsl.js";
 import { SMAA_BLEND_GLSL, SMAA_EDGES_GLSL, SMAA_WEIGHTS_GLSL } from "./shaders/smaa.glsl.js";
 import { FXAA_185_FRAGMENT_GLSL } from "./shaders/fxaa.glsl.js";
-import { POST_INSERT_ANCHORS, PostViewHistory, type AutoExposureOptionsV2, type DofOptions, type GtaoOptions, type GodRayOptions, type LutTexture3D, type MotionBlurOptions, type TaaOptions } from "./PostGraph";
+import { POST_INSERT_ANCHORS, PostViewHistory, gtaoTargetSize, type AutoExposureOptionsV2, type DofOptions, type GtaoOptions, type GodRayOptions, type LutTexture3D, type MotionBlurOptions, type TaaOptions } from "./PostGraph";
 import { NATIVE_EFFECT_GLSL, validateNativePostEffect, type NativePostEffect } from "./NativeEffectShaders";
 import { DisplayLutCache } from "./DisplayLutCache";
 import { parseCubeLut } from "./CubeLut";
@@ -1421,6 +1421,8 @@ export function runV2HdrStages(
 
   const w = source.width, h = source.height;
   const hw = Math.max(1, w >> 1), hh = Math.max(1, h >> 1);
+  const ao = wantsAo ? pipeline.ao as GtaoOptions : undefined;
+  const halfResAo = ao?.halfRes !== false;
   const near = camera?.near ?? pipeline.depthRange?.near ?? 0.1;
   const far = camera?.far ?? pipeline.depthRange?.far ?? 1000;
   const ortho = camera?.projection === "orthographic" || pipeline.depthRange?.projection === "orthographic";
@@ -1462,12 +1464,14 @@ export function runV2HdrStages(
       g.uniform2f(g.getUniformLocation(linProg, "u_jitterClip"), temporal?.v2?.jitterClip[0] ?? 0, temporal?.v2?.jitterClip[1] ?? 0);
       writeDepthUniforms(g, linProg, depthSettings);
     }, expectedDepth ? () => assertExpectedDepth([linZFull!]) : undefined);
-    minmaxLease = scratch.acquire({ width: hw, height: hh, format: far > 65000 ? "rgba32f" : "rgba16f", samples: 1, depth: false });
-    minmaxHalf = minmaxLease.target;
-    const mmProg = program(state, gl, "depth-minmax", DEPTH_MINMAX_HALF_GLSL);
-    draw(host, state, mmProg, asGlTarget(minmaxHalf), [asGlTarget(linZFull).colorHandle], (g) => {
-      g.uniform1i(g.getUniformLocation(mmProg, "u_linearDepth"), 0);
-    });
+    if (wantsGodRays || (ao && halfResAo)) {
+      minmaxLease = scratch.acquire({ width: hw, height: hh, format: far > 65000 ? "rgba32f" : "rgba16f", samples: 1, depth: false });
+      minmaxHalf = minmaxLease.target;
+      const mmProg = program(state, gl, "depth-minmax", DEPTH_MINMAX_HALF_GLSL);
+      draw(host, state, mmProg, asGlTarget(minmaxHalf), [asGlTarget(linZFull).colorHandle], (g) => {
+        g.uniform1i(g.getUniformLocation(mmProg, "u_linearDepth"), 0);
+      });
+    }
   }
 
   // ── S1-C: camera velocity (RG16F in .rg of rgba16f) — depth reprojection
@@ -1546,18 +1550,20 @@ export function runV2HdrStages(
   }
 
   // ── S2: GTAO → denoise ×2 → joint-bilateral apply onto HDR ───────────────
-  if (wantsAo && camera && linZFull && minmaxHalf) {
-    const ao = pipeline.ao as GtaoOptions;
+  const aoDepth = halfResAo ? minmaxHalf : linZFull;
+  if (ao && camera && linZFull && aoDepth) {
+    const size = gtaoTargetSize(w, h, ao.halfRes);
+    const aoDepthHandle = asGlTarget(aoDepth).colorHandle;
     const directions = ao.directions ?? 4;
     const steps = ao.steps ?? 4;
     // Audit (ssao:normals): S2 is the SSAO the v2 chain executes; record it so diagnostics().post.stagesRan shows it.
     recordStage(`S2:gtao-${directions}x${steps}`);
-    const aoRawLease = scratch.acquire({ width: hw, height: hh, format: "rgba8", samples: 1, depth: false });
+    const aoRawLease = scratch.acquire({ ...size, format: "rgba8", samples: 1, depth: false });
     const aoRaw = aoRawLease.target;
     const gtaoSrc = withDefines(GTAO_GLSL, { AURA_GTAO_DIRECTIONS: directions, AURA_GTAO_STEPS: steps });
     const gtaoProg = program(state, gl, `gtao-${directions}x${steps}`, gtaoSrc);
     const invProj = Float32Array.from(invertMat4(camera.projectionMatrix as unknown as Mat4));
-    draw(host, state, gtaoProg, asGlTarget(aoRaw), [asGlTarget(minmaxHalf).colorHandle], (g) => {
+    draw(host, state, gtaoProg, asGlTarget(aoRaw), [aoDepthHandle], (g) => {
       g.uniform1i(g.getUniformLocation(gtaoProg, "u_linearDepthHalf"), 0);
       g.uniformMatrix4fv(g.getUniformLocation(gtaoProg, "u_projMatrix"), false, camera.projectionMatrix);
       g.uniformMatrix4fv(g.getUniformLocation(gtaoProg, "u_invProjMatrix"), false, invProj);
@@ -1573,18 +1579,17 @@ export function runV2HdrStages(
     });
     // Bilateral denoise: H then V (5-tap, exp depth weight).
     const denoiseProg = program(state, gl, "gtao-denoise", GTAO_DENOISE_GLSL);
-    const aoHalfLease = scratch.acquire({ width: hw, height: hh, format: "rgba8", samples: 1, depth: false });
-    const aoHalf = aoHalfLease.target;
-    const texel = [1 / hw, 1 / hh];
-    draw(host, state, denoiseProg, asGlTarget(aoHalf), [asGlTarget(aoRaw).colorHandle, asGlTarget(minmaxHalf).colorHandle], (g) => {
+    const denoiseLease = scratch.acquire({ ...size, format: "rgba8", samples: 1, depth: false });
+    const denoised = denoiseLease.target;
+    draw(host, state, denoiseProg, asGlTarget(denoised), [asGlTarget(aoRaw).colorHandle, aoDepthHandle], (g) => {
       g.uniform1i(g.getUniformLocation(denoiseProg, "u_ao"), 0);
       g.uniform1i(g.getUniformLocation(denoiseProg, "u_depthHalf"), 1);
-      g.uniform2f(g.getUniformLocation(denoiseProg, "u_dir"), texel[0]!, 0);
+      g.uniform2f(g.getUniformLocation(denoiseProg, "u_dir"), 1 / size.width, 0);
     });
-    draw(host, state, denoiseProg, asGlTarget(aoRaw), [asGlTarget(aoHalf).colorHandle, asGlTarget(minmaxHalf).colorHandle], (g) => {
+    draw(host, state, denoiseProg, asGlTarget(aoRaw), [asGlTarget(denoised).colorHandle, aoDepthHandle], (g) => {
       g.uniform1i(g.getUniformLocation(denoiseProg, "u_ao"), 0);
       g.uniform1i(g.getUniformLocation(denoiseProg, "u_depthHalf"), 1);
-      g.uniform2f(g.getUniformLocation(denoiseProg, "u_dir"), 0, texel[1]!);
+      g.uniform2f(g.getUniformLocation(denoiseProg, "u_dir"), 0, 1 / size.height);
     });
     // Apply: joint-bilateral upsample + §6.3 multi-bounce onto a pooled HDR.
     const appliedLease = scratch.acquire({ width: w, height: h, format: "rgba16f", samples: 1, depth: false });
@@ -1594,7 +1599,7 @@ export function runV2HdrStages(
       asGlTarget(hdr).colorHandle,
       asGlTarget(aoRaw).colorHandle,
       asGlTarget(linZFull).colorHandle,
-      asGlTarget(minmaxHalf).colorHandle
+      aoDepthHandle
     ], (g) => {
       g.uniform1i(g.getUniformLocation(applyProg, "u_hdr"), 0);
       g.uniform1i(g.getUniformLocation(applyProg, "u_ao"), 1);
@@ -1606,7 +1611,7 @@ export function runV2HdrStages(
     });
     replaceHdr(applied, appliedLease);
     scratch.release(aoRawLease);
-    scratch.release(aoHalfLease);
+    scratch.release(denoiseLease);
     void AO_RHO;
   }
 

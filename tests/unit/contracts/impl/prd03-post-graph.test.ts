@@ -79,6 +79,17 @@ describe("C-13 postPipelineSlot (impl: prd03)", () => {
     expect(names.indexOf("S10b-display-grade")).toBeLessThan(names.indexOf("S11-post-aa"));
     expect(names.indexOf("S11-post-aa")).toBeLessThan(names.indexOf("S12-finalize"));
     expect(report.skipped.every((s) => s.reason.startsWith("post-v2-deferred") || s.reason === "disabled")).toBe(true);
+    expect(report.skipped).toEqual([]);
+  });
+
+  it("reports the actual GTAO trace dimensions for half- and full-resolution tiers", () => {
+    const frame = { width: 129, height: 73 };
+    for (const halfRes of [true, false]) {
+      const report = planPostGraph({ ...baseOptions, ao: { halfRes } }, frame);
+      expect(report.stages.find(stage => stage.name === "S2-gtao")).toMatchObject(
+        halfRes ? { width: 64, height: 36 } : frame
+      );
+    }
   });
 
   it("no depth consumer → S1 is not planned", () => {

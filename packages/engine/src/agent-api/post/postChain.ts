@@ -249,6 +249,7 @@ export function createPostChain(options: AuraPostChainOptions): AuraPostChain {
   if (options.order !== undefined && !Number.isFinite(options.order)) fail("effects.chain order must be a finite number");
   const passes = flatten(options.passes);
   assertUniqueNames(name, passes);
+  validateBufferOrder(name, passes);
   const insertAt = resolveChainAnchor(name, passes, options.insertAt);
   return { kind: "aura-post-chain", name, insertAt, passes, ...(options.order !== undefined ? { order: options.order } : {}), enabled: options.enabled !== false };
 }
@@ -271,6 +272,24 @@ function assertUniqueNames(chain: string, passes: readonly AuraCustomPostPass[])
   for (const pass of passes) {
     if (seen.has(pass.name)) fail(`chain "${chain}" has two passes named "${pass.name}"; give one of them a name`);
     seen.add(pass.name);
+  }
+}
+
+function validateBufferOrder(chain: string, passes: readonly AuraCustomPostPass[]): void {
+  const outputs = passes.map(pass => [
+    ...(typeof pass.saveAs === "string" ? [pass.saveAs] : pass.saveAs ?? []),
+    ...(pass.outputs ?? []).map(output => typeof output === "string" ? output : output.name)
+  ]);
+  const declared = new Set(outputs.flat());
+  const available = new Set<string>();
+  for (const [index, pass] of passes.entries()) {
+    const reads = [pass.source, ...Object.values(pass.reads ?? {}), pass.mask?.buffer];
+    for (const buffer of reads) {
+      if (buffer !== undefined && declared.has(buffer) && !available.has(buffer)) {
+        fail(`chain "${chain}": pass "${pass.name}" reads buffer "${buffer}" before it is saved`);
+      }
+    }
+    for (const name of outputs[index]!) available.add(name);
   }
 }
 
@@ -307,13 +326,17 @@ export function createPostChainHandle(chain: AuraPostChain, addPass: (pass: Aura
   const scoped = (name: string): string => `${chain.name}:${name}`;
   const find = (passName: string): LivePass => live.find((entry) => entry.name === passName) ?? fail(`chain "${chain.name}" has no pass named "${passName}"`);
 
-  function register(): void {
-    for (const release of releases.splice(0)) release();
+  function validate(entries: readonly LivePass[]): void {
+    validateBufferOrder(chain.name, entries.map(entry => entry.authored));
     // The last pass that hands its output on must be full size, or the stages after the chain would read a small frame.
-    const last = [...live].reverse().find((entry) => entry.authored.swap !== false && !entry.authored.outputs);
+    const last = [...entries].reverse().find((entry) => entry.authored.swap !== false && !entry.authored.outputs);
     if (last && last.authored.scale !== undefined && last.authored.scale !== 1) {
       fail(`chain "${chain.name}": the last pass ("${last.name}") must render at full size; add a full-size pass after it or drop its scale`);
     }
+  }
+
+  function register(): void {
+    for (const release of releases.splice(0)) release();
     const added: Array<() => void> = [];
     try {
       live.forEach((entry, index) => {
@@ -345,19 +368,29 @@ export function createPostChainHandle(chain: AuraPostChain, addPass: (pass: Aura
     releases = added;
   }
 
-  function indexFor(position: AuraPostChainPosition | undefined): number {
-    if (!position) return live.length;
+  function update(next: LivePass[]): void {
+    validate(next);
+    const before = [...live];
+    live.splice(0, live.length, ...next);
+    try { register(); } catch (error) { live.splice(0, live.length, ...before); register(); throw error; }
+  }
+
+  function indexFor(position: AuraPostChainPosition | undefined, entries = live): number {
+    if (!position) return entries.length;
     const given = [position.before, position.after, position.index].filter((value) => value !== undefined).length;
     if (given !== 1) fail("a chain position needs exactly one of before, after or index");
     if (position.index !== undefined) {
-      if (!Number.isInteger(position.index) || position.index < 0 || position.index > live.length) fail(`chain "${chain.name}": index ${position.index} is out of range`);
+      if (!Number.isInteger(position.index) || position.index < 0 || position.index > entries.length) fail(`chain "${chain.name}": index ${position.index} is out of range`);
       return position.index;
     }
-    const anchor = live.indexOf(find((position.before ?? position.after)!));
+    const anchorName = (position.before ?? position.after)!;
+    const anchor = entries.findIndex(entry => entry.name === anchorName);
+    if (anchor < 0) fail(`chain "${chain.name}" has no pass named "${anchorName}"`);
     return position.before !== undefined ? anchor : anchor + 1;
   }
   const assertLive = (): void => { if (disposed) fail(`chain "${chain.name}" was disposed`); };
 
+  validate(live);
   register();
   return {
     name: chain.name,
@@ -391,25 +424,21 @@ export function createPostChainHandle(chain: AuraPostChain, addPass: (pass: Aura
       const added = flatten([entry]);
       assertUniqueNames(chain.name, [...live.map((item) => item.authored), ...added]);
       resolveChainAnchor(chain.name, added, insertAt);
-      const before = [...live];
-      live.splice(indexFor(position), 0, ...added.map(toLive));
-      try { register(); } catch (error) { live.splice(0, live.length, ...before); register(); throw error; }
+      const next = [...live];
+      next.splice(indexFor(position), 0, ...added.map(toLive));
+      update(next);
     },
     remove(passName) {
       assertLive();
-      const before = [...live];
-      live.splice(live.indexOf(find(passName)), 1);
-      try { register(); } catch (error) { live.splice(0, live.length, ...before); register(); throw error; }
+      const entry = find(passName);
+      update(live.filter(candidate => candidate !== entry));
     },
     move(passName, position) {
       assertLive();
       const entry = find(passName);
-      const before = [...live];
-      live.splice(live.indexOf(entry), 1);
-      try {
-        live.splice(indexFor(position), 0, entry);
-        register();
-      } catch (error) { live.splice(0, live.length, ...before); register(); throw error; }
+      const next = live.filter(candidate => candidate !== entry);
+      next.splice(indexFor(position, next), 0, entry);
+      update(next);
     },
     dispose() {
       if (disposed) return;

@@ -101,9 +101,10 @@ void main() {
   ivec2 p = ivec2(gl_FragCoord.xy);
   vec4 hdr = texelFetch(u_hdr, p, 0);
   float fullZ = texelFetch(u_depthFull, p, 0).r;
-  vec2 halfSize = vec2(textureSize(u_ao, 0));
-  vec2 uvHalf = gl_FragCoord.xy / vec2(textureSize(u_hdr, 0));
-  float ao = upsampleAo(uvHalf, fullZ, halfSize);
+  ivec2 aoSize = textureSize(u_ao, 0);
+  ivec2 hdrSize = textureSize(u_hdr, 0);
+  float ao = all(equal(aoSize, hdrSize)) ? texelFetch(u_ao, p, 0).r
+    : upsampleAo(gl_FragCoord.xy / vec2(hdrSize), fullZ, vec2(aoSize));
   float aoMB = u_aoMultiBounce ? aoMultiBounce(ao) : ao;
 
   float sky = step(u_far * 0.999, fullZ);

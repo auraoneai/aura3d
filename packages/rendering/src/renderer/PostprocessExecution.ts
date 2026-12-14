@@ -564,7 +564,7 @@ function webgpuNativeAmbientOcclusion(device: RenderDevice, postprocess: Rendere
   const gtao = ao as Partial<GtaoOptions>;
   return {
     options: { radius: gtao.radius, intensity: gtao.intensity, falloff: gtao.falloff, directions: gtao.directions, steps: gtao.steps,
-      multiBounce: gtao.multiBounce, fallbackStrength: gtao.fallbackStrength },
+      halfRes: gtao.halfRes, multiBounce: gtao.multiBounce, fallbackStrength: gtao.fallbackStrength },
     camera: { projectionMatrix: camera.projectionMatrix, ...(camera.projectionMatrixInverse ? { projectionMatrixInverse: camera.projectionMatrixInverse } : {}),
       near: camera.near, far: camera.far, orthographic: camera.projection === "orthographic" }
   };
