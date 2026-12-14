@@ -334,7 +334,7 @@ export class BatchedMeshState {
   private pooledStructure = -1;
   private pooledGeometry: Geometry | null = null;
   private drawData: DrawDataTexture | null = null;
-  private boundsCache: Bounds3 | null = null;
+  private boundsCache: { box: Bounds3; sources: ReadonlyMap<Geometry, Bounds3> } | null = null;
   private materialCache = new WeakMap<object, unknown>();
   private isDisposed = false;
   /** Textured-material upgrade owned by this state (see batched.ts `batchedTexturedMaterial`). */
@@ -981,8 +981,13 @@ export class BatchedMeshState {
       this.matrices.set(values, index * 16);
     }
     if (this.alive[index] === 0) { this.allocateQueryMemberId(index); this.alive[index] = 1; this.visible[index] = 1; this.slotLifetimes[index] = Object.freeze({}); this.liveCount += 1; }
-    this.version += 1;
+    this.markInstanceMatricesUpdated();
+  }
+
+  /** Publish direct edits of the dense matrix buffer. */
+  markInstanceMatricesUpdated(): void {
     this.boundsCache = null;
+    this.version += 1;
   }
 
   getMatrixAt(reference: AuraBatchedMemberTarget, out?: Float32Array | number[]): Float32Array | number[] {
@@ -1166,7 +1171,17 @@ export class BatchedMeshState {
    * `computeBoundingSphere`.
    */
   boundingBox(): Bounds3 {
-    if (this.boundsCache) return this.boundsCache;
+    const cached = this.boundsCache;
+    if (cached) {
+      for (const [geometry, bounds] of cached.sources) {
+        if (geometry.bounds !== bounds) {
+          this.boundsCache = null;
+          break;
+        }
+      }
+      if (this.boundsCache) return cached.box;
+    }
+    const sources = new Map<Geometry, Bounds3>();
     const min: [number, number, number] = [Infinity, Infinity, Infinity];
     const max: [number, number, number] = [-Infinity, -Infinity, -Infinity];
     const slots = this.liveSlots();
@@ -1175,7 +1190,9 @@ export class BatchedMeshState {
       if (!geometry) continue;
       const m = this.matrices;
       const o = slot * 16;
-      const { min: gMin, max: gMax } = geometry.bounds;
+      const bounds = geometry.bounds;
+      sources.set(geometry, bounds);
+      const { min: gMin, max: gMax } = bounds;
       for (let cx = 0; cx < 8; cx += 1) {
         const x = (cx & 1) ? gMax[0] : gMin[0];
         const y = (cx & 2) ? gMax[1] : gMin[1];
@@ -1188,12 +1205,9 @@ export class BatchedMeshState {
         if (wz < min[2]) min[2] = wz; if (wz > max[2]) max[2] = wz;
       }
     }
-    if (!slots.length || !Number.isFinite(min[0])) {
-      this.boundsCache = { min: [-0.5, -0.5, -0.5], max: [0.5, 0.5, 0.5] };
-    } else {
-      this.boundsCache = { min, max };
-    }
-    return this.boundsCache;
+    const box: Bounds3 = Number.isFinite(min[0]) ? { min, max } : { min: [-0.5, -0.5, -0.5], max: [0.5, 0.5, 0.5] };
+    this.boundsCache = { box, sources };
+    return box;
   }
 
   /** Register cleanup that runs once on `dispose()` (decoded textures, textured materials). */

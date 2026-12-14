@@ -115,8 +115,8 @@ const sameValue = (a: AnimationValue | undefined, b: AnimationValue | undefined)
 
 /**
  * Removes keyframes that do not change the sampled curve: an interior key of a `linear` or `step`
- * track whose value equals both neighbours. Tracks with curved interpolation or authored tangents
- * are returned unchanged, because removing a key there changes the neighbouring segments.
+ * track whose value equals both neighbours. Tracks with curved interpolation, authored tangents
+ * or custom interpolants are returned unchanged.
  *
  * @example
  * import { AnimationTrack, optimizeTrack } from "@aura3d/engine/animation";
@@ -126,7 +126,7 @@ const sameValue = (a: AnimationValue | undefined, b: AnimationValue | undefined)
  */
 export function optimizeTrack<T extends AnimationValue>(track: AnimationTrack<T>): AnimationTrack<T> {
   const keys = track.keyframes;
-  if (keys.length <= 2 || keys.some(key => (key.interpolation !== undefined && key.interpolation !== "linear" && key.interpolation !== "step") ||
+  if (track.interpolant !== undefined || keys.length <= 2 || keys.some(key => (key.interpolation !== undefined && key.interpolation !== "linear" && key.interpolation !== "step") ||
       key.inTangent !== undefined || key.outTangent !== undefined)) return track;
   const kept = keys.filter((key, index) => index === 0 || index === keys.length - 1 ||
     !sameValue(key.value, keys[index - 1]!.value) || !sameValue(key.value, keys[index + 1]!.value));

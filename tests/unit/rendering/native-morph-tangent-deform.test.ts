@@ -127,6 +127,18 @@ describe("morph tangent deformation routing", () => {
     } finally { geometry.dispose(); }
   });
 
+  it("packs a normal-only morph on the uniform path without changing positions", () => {
+    const geometry = makeGeometry(false, true);
+    const uniforms = new Map<string, UniformValue>();
+    try {
+      expect(applyGpuMorphUniforms(item(geometry, [{ normals }], [0.5]),
+        shader("u_morphPositionDeltas", "u_morphWeights", "u_morphTargetCount", "u_morphNormalDeltas"), uniforms)).toBe(true);
+      expect((uniforms.get("u_morphPositionDeltas") as Float32Array).every((value) => value === 0)).toBe(true);
+      expect((uniforms.get("u_morphNormalDeltas") as Float32Array).slice(0, 4)).toEqual(new Float32Array([0, 1, 0, 0]));
+      expect((uniforms.get("u_morphWeights") as Float32Array)[0]).toBe(0.5);
+    } finally { geometry.dispose(); }
+  });
+
   it.each(["normal", "tangent"] as const)("rejects active %s deltas with no compatible base stream", (semantic) => {
     const geometry = makeGeometry(false, false);
     const target = semantic === "normal" ? { positions, normals } : { positions, tangents };

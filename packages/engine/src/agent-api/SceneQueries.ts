@@ -499,9 +499,9 @@ export interface SceneRaycastOptions {
    */
   readonly unsupported?: "skip" | "error" | ((exclusion: SceneQueryExclusion) => void);
   /**
-   * Mesh mode: include line nodes within this many world units of a segment. For fat lines with
-   * `worldUnits: true`, the hit radius is the stroke's half width plus this threshold.
-   * Use this option to include thin and world-unit lines.
+   * Mesh mode: include thin lines within this many world units of a segment.
+   * World-unit strokes are picked at their half width; this threshold adds
+   * extra world-space tolerance.
    *
    * @example
    * ```ts
@@ -591,7 +591,7 @@ interface GraphPrimitiveQuery {
 
 function graphPrimitiveQuery(
   options: SceneRaycastOptions, cameraInput: Extract<SceneRaycastInput, { camera: SceneRaycastCamera }> | undefined
-): GraphPrimitiveQuery | undefined {
+): GraphPrimitiveQuery {
   const threshold = (value: number | undefined, name: string): number | undefined => {
     if (value === undefined) return undefined;
     if (!Number.isFinite(value) || value < 0) throw new RangeError(`SCENE_QUERY_INVALID_OPTION: ${name} must be finite and non-negative.`);
@@ -613,7 +613,6 @@ function graphPrimitiveQuery(
     spriteCamera = spriteQueryCamera(options.spriteCamera);
     if (!spriteCamera) throw new RangeError("SCENE_QUERY_INVALID_OPTION: spriteCamera needs a position and an orientation (target, rotation, quaternion or a view matrix).");
   }
-  if (lineThreshold === undefined && !lineProjection && pointsThreshold === undefined && !spriteCamera) return undefined;
   return {
     ...(lineThreshold !== undefined ? { lineThreshold } : {}),
     ...(lineProjection ? { lineProjection } : {}),
@@ -657,7 +656,7 @@ function queryGraphPrimitive(
 ): SceneQueryHit[] {
   if (!isAffineMatrix(world)) return [];
   let found: GraphPrimitiveHit[] = [];
-  if (node.kind === "line" && (query.lineThreshold !== undefined || query.lineProjection)) {
+  if (node.kind === "line" && (node.worldUnits === true || query.lineThreshold !== undefined || query.lineProjection)) {
     const line = geometry ? { ...node, positions: geometry.positions } : node;
     const indices = geometry?.indices?.length ? geometry.indices : undefined;
     found = intersectLineNode(line, world, origin, direction, near, far, query.lineThreshold, indices, query.lineProjection);

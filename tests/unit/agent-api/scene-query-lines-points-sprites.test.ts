@@ -91,6 +91,16 @@ describe("raycast: lines", () => {
     expect(cast(2)?.index).toBe(1);
   });
 
+  it("picks a world-unit stroke without requiring a threshold or camera", () => {
+    const node = lines.fat({ points: [[-1, 0, -5], [1, 0, -5]], width: 2, worldUnits: true }).toJSON();
+    const cast = (y: number) => raycastFirst(
+      { origin: [0, y, 0], direction: [0, 0, -1] },
+      { nodes: [node], mode: "mesh" }
+    );
+    expect(cast(0.75)).toMatchObject({ distance: 5, distanceToRay: 0.75, index: 0 });
+    expect(cast(1.01)).toBeUndefined();
+  });
+
   it.each([{ fov: 90 }, { orthographicSize: 4 }])("picks a CSS-pixel stroke through a %j camera", (projection) => {
     const camera = { ...projection, position: [0, 0, 0], target: [0, 0, -1], aspect: 2 } as const;
     const node = lines.segments({

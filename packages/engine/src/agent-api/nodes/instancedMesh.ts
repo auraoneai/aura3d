@@ -54,7 +54,7 @@ export class AuraInstancedMeshHandle extends AuraNodeBuilder<AuraBatchedNode> {
     const self = this;
     this.instanceMatrix = {
       array: state.matrices,
-      set needsUpdate(_v: boolean) { self.state.version += 1; },
+      set needsUpdate(v: boolean) { if (v) self.state.markInstanceMatricesUpdated(); },
       get needsUpdate() { return false; }
     };
     this.instanceColor = {
@@ -144,8 +144,8 @@ export class AuraInstancedMeshHandle extends AuraNodeBuilder<AuraBatchedNode> {
   }
 
   /** three.js-style explicit flush — uploads are per-frame; bumps the store version. */
-  set needsUpdate(_v: boolean) {
-    this.state.version += 1;
+  set needsUpdate(v: boolean) {
+    if (v) this.state.markInstanceMatricesUpdated();
   }
 
   /** Union bounding sphere: geometry bounds transformed by each live instance matrix. */

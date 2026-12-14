@@ -558,7 +558,7 @@ export function applyGpuMorphUniforms(
   const weights = new Float32Array(MAX_GPU_MORPH_TARGETS);
   for (let targetIndex = 0; targetIndex < item.morphTargets.length; targetIndex += 1) {
     const target = item.morphTargets[targetIndex]!;
-    if (!target.positions || target.positions.length < item.geometry.vertexBuffer.vertexCount) {
+    if (target.positions !== undefined && target.positions.length < item.geometry.vertexBuffer.vertexCount) {
       throw new RenderDeviceError("GPU morph shader path requires position deltas for every source vertex", "GPU_MORPH_TARGET_CONTRACT", {
         label: item.label,
         targetIndex,
@@ -576,8 +576,8 @@ export function applyGpuMorphUniforms(
     }
     weights[targetIndex] = weight;
     for (let vertex = 0; vertex < item.geometry.vertexBuffer.vertexCount; vertex += 1) {
-      const delta = target.positions[vertex]!;
-      if (delta.length !== 3 || !Number.isFinite(delta[0]) || !Number.isFinite(delta[1]) || !Number.isFinite(delta[2])) {
+      const delta = target.positions?.[vertex];
+      if (target.positions !== undefined && (!delta || delta.length !== 3 || !Number.isFinite(delta[0]) || !Number.isFinite(delta[1]) || !Number.isFinite(delta[2]))) {
         throw new RenderDeviceError("GPU morph position deltas must be finite vec3 values", "GPU_MORPH_TARGET_CONTRACT", {
           label: item.label,
           targetIndex,
@@ -585,9 +585,11 @@ export function applyGpuMorphUniforms(
         });
       }
       const offset = (targetIndex * MAX_GPU_MORPH_VERTICES + vertex) * 4;
-      packed[offset] = delta[0];
-      packed[offset + 1] = delta[1];
-      packed[offset + 2] = delta[2];
+      if (delta) {
+        packed[offset] = delta[0];
+        packed[offset + 1] = delta[1];
+        packed[offset + 2] = delta[2];
+      }
       const normal = target.normals?.[vertex];
       if (normal && normal.length === 3) {
         packedNormals[offset] = normal[0];

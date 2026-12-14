@@ -126,6 +126,16 @@ describe("custom interpolant on a track", () => {
     expect(AnimationTrack.fromJSON(eased.toJSON()).sample(0.5)).toBe(2);
   });
 
+  it("keeps custom interpolant segments even when their key values are identical", () => {
+    const track = NumberKeyframeTrack("a.v", [0, 1, 2], [0, 0, 0])
+      .withInterpolant(({ index, t }) => (index + 1) * 4 * t * (1 - t));
+    const clip = new AnimationClip({ name: "pulses", tracks: [track] });
+    for (const optimized of [track.optimize(), clip.optimize().tracks[0]!, AnimationUtils.optimize(clip).tracks[0]!]) {
+      expect(optimized.times).toEqual([0, 1, 2]);
+      expect([optimized.sample(0.5), optimized.sample(1.5)]).toEqual([1, 2]);
+    }
+  });
+
   it("leaves plain tracks serializable and refuses to serialize a custom interpolant", () => {
     const plain = new AnimationClip({ name: "open", tracks: [NumberKeyframeTrack(".angle", [0, 2], [0, 8])] });
     const custom = new AnimationClip({ name: "open", tracks: [NumberKeyframeTrack(".angle", [0, 2], [0, 8]).withInterpolant(easeIn)] });

@@ -173,36 +173,18 @@ export function trimClip(sourceClip: AnimationClip, start: number, end: number, 
   return new AnimationClip({ name, duration: end - start, tracks, events });
 }
 
-function valuesEqual(a: AnimationValue, b: AnimationValue): boolean {
-  return Array.isArray(a) && Array.isArray(b)
-    ? a.length === b.length && a.every((item, index) => item === b[index])
-    : a === b;
-}
-
 /**
- * Remove interior keyframes
- * whose value equals both neighbors are redundant under linear/step
- * interpolation. Curved tracks and authored tangents are always preserved:
- * removing even a constant-valued key can change neighboring curves. The first and
- * last keys are always kept. Returns a new clip.
+ * Remove redundant interior keys from linear/step tracks. Curved tracks,
+ * authored tangents and custom interpolants are preserved. Returns a new clip.
  */
 export function optimize(clip: AnimationClip): AnimationClip {
   if (!(clip instanceof AnimationClip)) {
     throw new Error("AnimationUtils.optimize: clip must be an AnimationClip.");
   }
-  const tracks = clip.tracks.map((track) => {
-    const keyframes = track.keyframes;
-    if (keyframes.length <= 2 || keyframes.some((key) => key.interpolation === "smooth" || key.interpolation === "cubicspline" || key.interpolation === "bezier" || key.inTangent !== undefined || key.outTangent !== undefined)) {
-      return track;
-    }
-    const kept = keyframes.filter((key, i) => i === 0 || i === keyframes.length - 1 ||
-      !valuesEqual(key.value, keyframes[i - 1]!.value) || !valuesEqual(key.value, keyframes[i + 1]!.value));
-    return new AnimationTrack({ target: track.target, valueType: track.valueType, valueSize: track.valueSize, keyframes: kept, ...(track.interpolant !== undefined ? { interpolant: track.interpolant } : {}) });
-  });
   return new AnimationClip({
     name: clip.name,
     duration: clip.duration,
-    tracks,
+    tracks: clip.tracks.map((track) => track.optimize()),
     events: clip.events.map((event) => ({ ...event }))
   });
 }
