@@ -205,6 +205,40 @@ for (const backend of ["webgl2", "webgpu"] as const) {
       }
     });
 
+    test(`R187-184 diagnostics: shadow direction per light path and overhead camera axes (${backend})`, async ({ page }) => {
+      const { frames, metrics } = await run(page, server.origin, "sunDiagnostics", backend);
+      const { camera: eye, oblique } = FIXTURE.sun;
+      const az = (metrics.oblique!.sunAzimuthDeg! * Math.PI) / 180;
+      const angleError = (shadowed: string, reference: string, camera: Vec3) => {
+        let sx = 0, sy = 0, count = 0;
+        for (let y = 0; y < SIZE; y += 1) for (let x = 0; x < SIZE; x += 1) {
+          if (luma(rgb(frames[reference]!, x, y)) - luma(rgb(frames[shadowed]!, x, y)) > 25) { sx += x; sy += y; count += 1; }
+        }
+        const base = project([0, 0, 0], camera, [0, 0, 0]);
+        const away = project([-Math.sin(az) * 3, 0, -Math.cos(az) * 3], camera, [0, 0, 0]);
+        const expected = Math.atan2(away[1] - base[1], away[0] - base[0]);
+        const measured = Math.atan2(sy / count - base[1], sx / count - base[0]);
+        return { count, errorDeg: Math.abs(Math.atan2(Math.sin(measured - expected), Math.cos(measured - expected))) * 180 / Math.PI };
+      };
+      const centroid = (match: (p: readonly number[]) => boolean): [number, number] => {
+        let sx = 0, sy = 0, count = 0;
+        for (let y = 0; y < SIZE; y += 1) for (let x = 0; x < SIZE; x += 1) if (match(rgb(frames.markers!, x, y))) { sx += x; sy += y; count += 1; }
+        return count ? [sx / count, sy / count] : [Number.NaN, Number.NaN];
+      };
+      const red = centroid((p) => p[0]! > 180 && p[1]! < 80 && p[2]! < 80);
+      const blue = centroid((p) => p[2]! > 180 && p[0]! < 80 && p[1]! < 80);
+      const report = {
+        directionalCascades: angleError("directional", "directionalRef", eye),
+        directionalFixedBox: angleError("fixed", "directionalRef", eye),
+        sunObliqueCamera: angleError("oblique", "obliqueRef", oblique),
+        plusXMarker: { measured: red, expected: project([3, 0.2, 0], eye, [0, 0, 0]) },
+        minusZMarker: { measured: blue, expected: project([0, 0.2, -3], eye, [0, 0, 0]) }
+      };
+      console.log(`[R187-184 diagnostics] ${backend} ${JSON.stringify(report)}`);
+      await test.info().attach(`r187-184-diagnostics-${backend}.json`, { body: JSON.stringify(report, null, 2), contentType: "application/json" });
+      expect(Number.isFinite(red[0]) && Number.isFinite(blue[0]), "markers rendered").toBe(true);
+    });
+
     test(`R187-184 lights.sun casts away from the sky disc and drops at dusk (${backend})`, async ({ page }) => {
       const { frames, metrics } = await run(page, server.origin, "sunLight", backend);
       const { camera: eye } = FIXTURE.sun;

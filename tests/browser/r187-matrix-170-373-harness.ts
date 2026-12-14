@@ -186,6 +186,41 @@ const CASES: Record<string, (backend: Backend) => Promise<Record<string, Shot>>>
     out.duskRef = await render(backend, nodes(dusk, false), view(eye, [0, 0, 0]));
     return out;
   },
+  /**
+   * R187-184 diagnostics (reported, not asserted): the 8 h sun as `lights.directional` with the same position and the
+   * sun's default shadow, the same light with a fixed shadow box (the parity-lights path), the 8 h scene from an oblique
+   * camera, and unshadowed +X (red) and -Z (blue) markers from the overhead camera, to separate camera from shadow.
+   */
+  async sunDiagnostics(backend) {
+    const { camera: eye, oblique } = FIXTURE.sun;
+    const sun = lights.sunPosition(8);
+    const d = [Math.cos(sun.elevationDeg * Math.PI / 180) * Math.sin(sun.azimuthDeg * Math.PI / 180), Math.sin(sun.elevationDeg * Math.PI / 180),
+      Math.cos(sun.elevationDeg * Math.PI / 180) * Math.cos(sun.azimuthDeg * Math.PI / 180)];
+    const position: Vec3 = [d[0]! * 100, d[1]! * 100, d[2]! * 100];
+    const white = () => material.pbr({ color: "#ffffff", roughness: 1, metallic: 0 });
+    const stage = (light: unknown) => [
+      sky.preetham({ sun }), light,
+      primitives.plane({ name: "floor", size: [16, 1, 16], material: white(), receiveShadow: true, castShadow: false }),
+      primitives.box({ name: "post", size: [0.4, 2, 0.4], material: white(), castShadow: true }).position(0, 1, 0)
+    ];
+    const directional = (shadow: unknown) => lights.directional({ name: "key", position, target: [0, 0, 0], intensity: 3, shadow: shadow as never });
+    const markers = [
+      primitives.plane({ name: "floor", size: [16, 1, 16], material: material.basic({ color: "#404040" }) }),
+      primitives.box({ name: "plusX", size: [0.8, 0.2, 0.8], material: material.basic({ color: "#ff0000" }) }).position(3, 0.1, 0),
+      primitives.box({ name: "minusZ", size: [0.8, 0.2, 0.8], material: material.basic({ color: "#0000ff" }) }).position(0, 0.1, -3)
+    ];
+    return {
+      directional: await render(backend, stage(directional({ cascades: 2, blend: 0.15, bias: 0.002 })), view(eye, [0, 0, 0])),
+      directionalRef: await render(backend, stage(directional(false)), view(eye, [0, 0, 0])),
+      fixed: await render(backend, stage(directional({ fit: { center: [0, 0, 0], extent: 8, depth: 30 }, mapSize: 1024 })), view(eye, [0, 0, 0])),
+      oblique: await (async () => {
+        const shot = await render(backend, stage(lights.sun({ sun, intensity: 3 })), view(oblique, [0, 0, 0]));
+        return { ...shot, metrics: { ...shot.metrics, sunAzimuthDeg: sun.azimuthDeg, sunElevationDeg: sun.elevationDeg } };
+      })(),
+      obliqueRef: await render(backend, stage(lights.sun({ sun, intensity: 3, shadow: false })), view(oblique, [0, 0, 0])),
+      markers: await render(backend, markers, view(eye, [0, 0, 0]))
+    };
+  },
   /** R187-353: a 2 x 3 x 4 box with and without six face groups and one material, from three orbit angles. */
   async boxGroups(backend) {
     const out: Record<string, Shot> = {};
