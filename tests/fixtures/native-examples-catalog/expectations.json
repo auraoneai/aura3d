@@ -2645,7 +2645,7 @@
         },
         {
           "path": "apps/showcase-aura-hoops-3d/src/aura-assets.route.ts",
-          "sha256": "0bbecb9ef89e2f628c7ca5fbe06355cd269298c6e1717cbe4429f21f67864a80"
+          "sha256": "6518bbadeb318b698241836c761f340b127b5e192661a1116ef6cc5741a46f7b"
         },
         {
           "path": "packages/engine/src/agent-api/sceneMath.ts",
@@ -2801,7 +2801,7 @@
         },
         {
           "path": "apps/showcase-pips-big-leap/src/aura-assets.ts",
-          "sha256": "29c21f827c277edf6bf88fa6d6c9b901bd15846a7c0aa947bed22620969d2f5e"
+          "sha256": "c8b070c437ec08c6f24679c407f755bc536a6e152c41f94c8a502584132fe0be"
         },
         {
           "path": "apps/showcase-pips-big-leap/src/aura-catalog.ts",
@@ -7038,7 +7038,7 @@
         },
         {
           "path": "apps/showcase-ramayan/src/aura-assets.ts",
-          "sha256": "58a531a0fe86a13f209ca9e228d65749ff1511babed3efeb003540d0254edda0"
+          "sha256": "16067ad00990b545129098b4f5c07927d6c9d9cf4075427dc03bf0841a6b9a3d"
         },
         {
           "path": "apps/showcase-ramayan/index.html",
