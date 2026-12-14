@@ -25,7 +25,8 @@
       {
         "type": "spot",
         "shadow": true,
-        "intensity": 52
+        "intensity": 52,
+        "shadowCamera": true
       },
       {
         "type": "point",

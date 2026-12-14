@@ -54,7 +54,18 @@ export default defineArtDirection({
     { role: "vehicle", assetKey: "patrolPlaneB", minTriangles: 2000, maxTriangles: 30000, textureSet: "BC+N", maxTextureSize: 2048 },
     { role: "prop", assetKey: "patrolPlaneA", minTriangles: 2000, maxTriangles: 30000, textureSet: "BC+N", maxTextureSize: 2048 },
     { role: "prop", assetKey: "patrolFuelProp", maxTriangles: 30000, textureSet: "BC+N", maxTextureSize: 2048 },
-    { role: "prop", assetKey: "patrolWingPadBeacon", maxTriangles: 300, textureSet: "BC", maxTextureSize: 512 }
+    { role: "prop", assetKey: "patrolWingPadBeacon", maxTriangles: 300, textureSet: "BC", maxTextureSize: 512 },
+    // Island and harbour dressing from src/meshy-assets.ts (Meshy-6 PBR GLBs, 1024 px BC+N+ORM; triangle ceilings from
+    // the shipped files: pines/cypresses ~156k, cottages 49k-68k, boats 27k-44k, lighthouse 33k, radar bunker 76k).
+    { role: "set-dressing", assetKey: "pwPineTree", maxTriangles: 160000, textureSet: "BC+N+ORM", maxTextureSize: 1024 },
+    { role: "set-dressing", assetKey: "pwCypressTree", maxTriangles: 160000, textureSet: "BC+N+ORM", maxTextureSize: 1024 },
+    { role: "set-dressing", assetKey: "pwCottageA", maxTriangles: 70000, textureSet: "BC+N+ORM", maxTextureSize: 1024 },
+    { role: "set-dressing", assetKey: "pwCottageB", maxTriangles: 70000, textureSet: "BC+N+ORM", maxTextureSize: 1024 },
+    { role: "set-dressing", assetKey: "pwCottageC", maxTriangles: 70000, textureSet: "BC+N+ORM", maxTextureSize: 1024 },
+    { role: "set-dressing", assetKey: "pwFishingBoat", maxTriangles: 45000, textureSet: "BC+N+ORM", maxTextureSize: 1024 },
+    { role: "set-dressing", assetKey: "pwSailboat", maxTriangles: 45000, textureSet: "BC+N+ORM", maxTextureSize: 1024 },
+    { role: "set-dressing", assetKey: "pwLighthouse", maxTriangles: 35000, textureSet: "BC+N+ORM", maxTextureSize: 1024 },
+    { role: "set-dressing", assetKey: "pwRadarBunker", maxTriangles: 80000, textureSet: "BC+N+ORM", maxTextureSize: 1024 }
   ],
   vfx: [
     { event: "wingtip-contrail", kind: "trail" },
