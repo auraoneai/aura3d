@@ -109,6 +109,12 @@ describe("texture.load of a .hdr URL", () => {
     serve(new TextEncoder().encode("<!doctype html>"));
     await expect(texture.load("/hdri/spa-fallback.hdr")).rejects.toThrow(/Radiance|RGBE/);
   });
+
+  test.each(["/hdri/tiny.HDR?rev=2", "/hdri/tiny.exr#color"])("R187-470 rejects flipY on %s before fetching", async url => {
+    const requested = serve(FILE);
+    await expect(texture.load(url, { flipY: true })).rejects.toThrow(/flipY must be false/);
+    expect(requested).toEqual([]);
+  });
 });
 
 describe("environments.hdri", () => {

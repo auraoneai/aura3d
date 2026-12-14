@@ -1,12 +1,94 @@
 import { expect, test } from "@playwright/test";
+import { exportEXR } from "../../packages/assets/src/exporters/EXRExporter";
 import type { Texture } from "../../packages/rendering/src/Texture";
 import type { TextureBinding } from "../../packages/rendering/src/TextureBinding";
 import { encodeBasisFixture } from "../fixtures/gltf/basis-ktx2";
 import { startExampleDevServer, type ExampleDevServer } from "./example-dev-server";
+import { encodePng } from "./parity-loading-gltf-fixtures";
 
 let server: ExampleDevServer;
 test.beforeAll(async () => { server = await startExampleDevServer(); });
 test.afterAll(async () => { await server.close(); });
+
+test("R187-470 loads asymmetric PNG, HDR and EXR and cleans up an aborted PNG decode", async ({ page }, info) => {
+  const root = "/fixtures/r187/url-formats/";
+  const png = encodePng(2, 2, [[255, 0, 0, 255], [0, 255, 0, 255], [0, 0, 255, 255], [255, 255, 0, 255]]);
+  const hdr = Buffer.concat([
+    Buffer.from("#?RADIANCE\nFORMAT=32-bit_rle_rgbe\n\n-Y 2 +X 2\n"),
+    Buffer.from([128, 0, 0, 131, 0, 128, 0, 130, 0, 0, 128, 129, 128, 128, 0, 128])
+  ]);
+  const exr = exportEXR({ attachments: [{ name: "color", width: 2, height: 2, layers: [{ name: "", channels: [
+    { name: "R", type: "float", data: new Float32Array([4, 0, 0, 0.5]) },
+    { name: "G", type: "float", data: new Float32Array([0, 2, 0, 0.5]) },
+    { name: "B", type: "float", data: new Float32Array([0, 0, 1, 0]) }
+  ] }] }] }, { attachment: "color", layer: "", compression: "none" });
+  await page.route(`**${root}*`, async route => {
+    const file = new URL(route.request().url()).pathname.slice(root.length);
+    if (file === "corners.png" || file === "late.png") await route.fulfill({ body: png, contentType: "image/png" });
+    else if (file === "high.hdr") await route.fulfill({ body: hdr, contentType: "application/octet-stream" });
+    else if (file === "high.exr") await route.fulfill({ body: Buffer.from(exr.data as Uint8Array), contentType: "application/octet-stream" });
+    else await route.fulfill({ status: 404 });
+  });
+  await page.goto(`${server.origin}/tests/browser/rendering-webgpu-harness.html`);
+  const result = await page.evaluate(async ({ origin, root }) => {
+    const { texture } = await import(origin + "/packages/engine/src/public/index.ts") as typeof import("../../packages/engine/src/public/index");
+    const { bindAppAssetEventScope, createAppAssetEventScope, unbindAppAssetEventScope } =
+      await import(origin + "/packages/engine/src/agent-api/assetEvents.ts") as typeof import("../../packages/engine/src/agent-api/assetEvents");
+    const app = {} as NonNullable<NonNullable<Parameters<typeof texture.load>[1]>["app"]>;
+    const errors: (string | undefined)[] = [];
+    bindAppAssetEventScope(app, createAppAssetEventScope({ onAssetError: event => errors.push(event.url) }));
+    const bitmapDecoder = globalThis.createImageBitmap;
+    let closes = 0;
+    try {
+      const image = await texture.load(root + "corners.png", { app });
+      const ctx = new OffscreenCanvas(2, 2).getContext("2d")!;
+      try { ctx.drawImage(image.texture.source as ImageBitmap, 0, 0); } finally { image.dispose(); }
+      const high = [];
+      for (const file of ["high.hdr", "high.exr"]) {
+        const handle = await texture.load(root + file, { app });
+        try {
+          const { data, format, flipY } = handle.texture;
+          if (!(data instanceof Float32Array || data instanceof Uint16Array)) throw new Error("Expected HDR pixels");
+          const values = data instanceof Uint16Array ? Array.from(data, texture.fromHalfFloat) : Array.from(data);
+          high.push({ format, flipY, peak: Math.max(...values) });
+        } finally { handle.dispose(); }
+      }
+      await texture.load(root + "missing.png", { app }).then(handle => {
+        handle.dispose();
+        throw new Error("Missing PNG loaded");
+      }, () => undefined);
+      let decoding!: () => void;
+      const started = new Promise<void>(resolve => { decoding = resolve; });
+      let finish!: (bitmap: ImageBitmap) => void;
+      globalThis.createImageBitmap = (() => new Promise<ImageBitmap>(resolve => {
+        finish = resolve;
+        decoding();
+      })) as typeof createImageBitmap;
+      const late = texture.load(root + "late.png", { app }).then(handle => {
+        handle.dispose();
+        return "delivered";
+      }, (error: Error) => error.name);
+      await started;
+      unbindAppAssetEventScope(app);
+      const lateResult = await late;
+      const bitmap = await Reflect.apply(bitmapDecoder, globalThis, [ctx.canvas]) as ImageBitmap;
+      const close = bitmap.close.bind(bitmap);
+      bitmap.close = () => { closes++; close(); };
+      finish(bitmap);
+      await new Promise(resolve => setTimeout(resolve, 0));
+      return { corners: Array.from(ctx.getImageData(0, 0, 2, 2).data), high, errors, lateResult, closes };
+    } finally {
+      globalThis.createImageBitmap = bitmapDecoder;
+      unbindAppAssetEventScope(app);
+    }
+  }, { origin: server.origin, root });
+  expect(result).toEqual({
+    corners: [255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255, 255, 255, 0, 255],
+    high: [{ format: "rgba16f", flipY: false, peak: 4 }, { format: "rgba16f", flipY: false, peak: 4 }],
+    errors: [root + "missing.png"], lateResult: "AbortError", closes: 1
+  });
+  await info.attach("R187-470-url-formats", { body: JSON.stringify(result), contentType: "application/json" });
+});
 
 for (const backend of ["webgl2", "webgpu"] as const) {
   test(`R187-485 ${backend} samples the six reflected axes of a URL cube`, async ({ page }, testInfo) => {

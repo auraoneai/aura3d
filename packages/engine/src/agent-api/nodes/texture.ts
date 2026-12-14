@@ -1167,6 +1167,7 @@ export const texture = /* @__PURE__ */ lazyNamespace(() => ({
    * `new THREE.TextureLoader().load(url)` — real async decode over
    * `@aura3d/assets` (`ImageLoader` → `TextureLoader`). Progress/error events
    * flow to `createAuraApp({ onAssetProgress, onAssetError })` (ST-06).
+   * Radiance HDR and EXR use device row order and reject `flipY: true`.
    */
   async load(url: string, options: AuraTextureKtx2LoadOptions = {}): Promise<TextureHandle> {
     const eventScope = options.app ? assetEventScopeForApp(options.app) : undefined;
@@ -1181,6 +1182,9 @@ export const texture = /* @__PURE__ */ lazyNamespace(() => ({
       : emitAppAssetError;
     try {
       ensureTextureOwnerActive(signal);
+      if (options.flipY === true && /\.(?:hdr|exr)(?:[?#].*)?$/i.test(url)) {
+        throw new Error("HDR and EXR textures use device row order; flipY must be false");
+      }
       if (/\.ktx2(?:[?#].*)?$/i.test(url)) {
         const input: { asset: { url: string; request?: AssetRequestOptions } } = { asset: { url } };
         const { asset: request } = eventScope ? applyAppLoadingToModel(eventScope, input) : input;
