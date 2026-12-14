@@ -72,6 +72,34 @@ describe("RenderGraph", () => {
     });
 
     expect(() => graph.execute({ device, width: 1, height: 1 })).toThrow(/left a different render target bound/);
+    expect(device.getRenderTarget()).toBeNull();
+  });
+
+  it.each([false, true])("restores the caller's target after a failed pass (async = %s)", async (asynchronous) => {
+    const device = new MockRenderDevice();
+    const scene = device.createRenderTarget({ width: 1, height: 1 });
+    const offscreen = device.createRenderTarget({ width: 1, height: 1 });
+    const failure = new Error("pass failed");
+    const graph = new RenderGraph();
+    const context = { device, width: 1, height: 1 };
+    device.setRenderTarget(scene);
+    const fail = (): never => {
+      device.setRenderTarget(offscreen);
+      throw failure;
+    };
+    graph.addPass({
+      name: "capture",
+      reads: [],
+      writes: ["capture"],
+      execute: fail,
+      async executeAsync() {
+        await Promise.resolve();
+        fail();
+      }
+    });
+    if (asynchronous) await expect(graph.executeAsync(context)).rejects.toBe(failure);
+    else expect(() => graph.execute(context)).toThrow(failure);
+    expect(device.getRenderTarget()).toBe(scene);
   });
 
   it("keeps the caller's render target bound after a pass that restores it (T0-08)", () => {

@@ -13,14 +13,17 @@
  * dies) or silently drew no terrain.
  */
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { RenderGraph, ENVIRONMENT_BACKGROUND_COLOR_RESOURCE, type RenderPass } from "../../../../packages/rendering/src";
+import { MockRenderDevice, RenderGraph, TextureBinding, ENVIRONMENT_BACKGROUND_COLOR_RESOURCE, type DrawCommand, type RenderPass } from "../../../../packages/rendering/src";
+import { identityMat4 } from "@aura3d/scene";
 import { resolveQrFlags } from "../../../../packages/engine/src/contracts/flags";
 import { QUALITY_TIERS } from "../../../../packages/rendering/src/contracts";
 import type { FrameContributor, FrameContributorContext } from "../../../../packages/rendering/src/contracts";
 import { frameContributors } from "../../../../packages/rendering/src/contracts/frameGraph";
 import { registerWorldFramePasses } from "../../../../packages/engine/src/production-runtime/world/WorldFramePasses";
+import { waterTransparentPass } from "../../../../packages/engine/src/production-runtime/world/WaterRuntime";
 import { worldTerrain } from "../../../../packages/engine/src/agent-api/world/terrain";
 import { worldWater, clearWaterRecords } from "../../../../packages/engine/src/agent-api/world/water";
+import { SCENE_COPY_COLOR_KEY, SCENE_COPY_DEPTH_KEY, UNDERWATER_KEY } from "../../../../packages/rendering/src/world";
 
 type Tier = "low" | "medium" | "high";
 interface Variant { readonly core: boolean; readonly envBackground: boolean; readonly tier: Tier }
@@ -91,6 +94,43 @@ describe("prd10 world passes vs the real Renderer graph", () => {
     clearWaterRecords();
     dispose?.();
     dispose = null;
+  });
+
+  it("binds scene copies only for water that requested refraction and retains local wave submersion", () => {
+    const camera = {
+      position: [2, 0.05, 0] as const,
+      projection: "perspective" as const,
+      viewProjectionMatrix: identityMat4(),
+      viewMatrix: identityMat4(),
+      projectionMatrix: identityMat4()
+    };
+    const device = new MockRenderDevice();
+    const draws: DrawCommand[] = [];
+    device.draw = (command) => { draws.push(command); };
+    const color = device.createRenderTarget({ width: 4, height: 4 }).colorTexture;
+    const depth = device.createRenderTarget({ width: 4, height: 4 }).colorTexture;
+    const c = { ...ctx({ core: false, envBackground: false, tier: "medium" }), device, camera };
+    c.blackboard.set(SCENE_COPY_COLOR_KEY, color);
+    c.blackboard.set(SCENE_COPY_DEPTH_KEY, depth);
+    const waves = [{ directionDeg: 0, wavelength: 8, steepness: 0.2 }];
+    worldWater({ id: "submerged", kind: "lake", shape: { kind: "circle", center: [2, 0], radius: 4 }, waves });
+    worldWater({ id: "refracting", kind: "pool", shape: { kind: "circle", center: [10, 0], radius: 4 }, refraction: true });
+    worldWater({ id: "dry", kind: "lake", shape: { kind: "circle", center: [20, 0], radius: 4 }, height: 1, refraction: false });
+
+    waterTransparentPass(c).execute({ device, width: 4, height: 4 });
+
+    expect(draws.map((draw) => [draw.label, draw.renderState?.cullMode])).toEqual([
+      ["prd10.water.submerged", "front"],
+      ["prd10.water.refracting", "back"],
+      ["prd10.water.dry", "back"]
+    ]);
+    expect(c.blackboard.get(UNDERWATER_KEY)).toBe(true);
+    const binding = (draw: DrawCommand, name: string) => (draw.uniforms?.get(name) as TextureBinding).texture;
+    expect(binding(draws[1]!, "u_sceneColor")).toBe(color);
+    expect(binding(draws[1]!, "u_sceneDepth")).toBe(depth);
+    expect(binding(draws[2]!, "u_sceneColor")).not.toBe(color);
+    expect(binding(draws[2]!, "u_sceneDepth")).not.toBe(depth);
+    device.dispose();
   });
 
   it("terrain + refracting/planar water compiles in every renderer path and draws terrain exactly once", () => {

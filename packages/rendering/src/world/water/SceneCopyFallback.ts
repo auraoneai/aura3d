@@ -1,9 +1,8 @@
 /**
  * PRD-10 §9.1 step 5 / T4.3 — `SceneCopyFallback`. In `after-opaque` it writes
  * `prd10.scene.color.copy` / `prd10.scene.depth.copy` so the water fragment
- * can refract/depth-test. When another contributor already published the
- * shared `FRAME_RESOURCES.sceneColorCopy`/`sceneDepthCopy` textures on the
- * blackboard this pass returns empty writes — we read theirs instead.
+ * can refract/depth-test. A shared color copy can be borrowed directly, but
+ * the shared native depth copy still needs conversion to packed eye depth.
  *
  * The blit is a fullscreen triangle through the RenderDevice (no canvas
  * copy API exists); each copy is its own rgba8 target — depth copies pack
@@ -17,8 +16,10 @@ import { VertexFormat } from "../../VertexFormat.js";
 import { TextureBinding } from "../../TextureBinding.js";
 import { Sampler } from "../../Sampler.js";
 import type { Texture } from "../../Texture.js";
+import { depthModeId } from "../../DepthConvention.js";
 import { FRAME_RESOURCES, type FrameContributorContext } from "../../contracts/frameGraph.js";
 import { PRD01_FORWARD_TARGET } from "../../renderer/FrameGraph.js";
+import { sceneDepthCopyTexture } from "../../vfx/SceneDepthAdapter.js";
 
 export const SCENE_COPY_COLOR_KEY = "prd10.scene.color.copy";
 export const SCENE_COPY_DEPTH_KEY = "prd10.scene.depth.copy";
@@ -52,14 +53,15 @@ precision highp float;
 // prd10.sceneCopy — RenderDevice shader marker.
 in vec2 v_uv;
 uniform highp sampler2D u_src;
-uniform vec2 u_depthUnpack;   // near, far — packed to RGBA8 for storage
-uniform float u_depthReversed; // 1: reversed depth (window depth is 1 - standard)
+uniform vec4 u_depthUnpack; // near, far, orthographic, depth mode
 out vec4 o_color;
 void main() {
   float z = texture(u_src, v_uv).r;
-  if (u_depthReversed > 0.5) z = 1.0 - z;
+  if (u_depthUnpack.w == 1.0) z = 1.0 - z;
   // Pack 24-bit normalized linear depth into RGB (sampled with NEAREST to avoid wrap-seam banding).
   float lin = (2.0 * u_depthUnpack.x * u_depthUnpack.y) / max(u_depthUnpack.y + u_depthUnpack.x - (z * 2.0 - 1.0) * (u_depthUnpack.y - u_depthUnpack.x), 1e-6);
+  if (u_depthUnpack.z > 0.5) lin = mix(u_depthUnpack.x, u_depthUnpack.y, z);
+  if (u_depthUnpack.w == 2.0) lin = u_depthUnpack.x * pow(u_depthUnpack.y / u_depthUnpack.x, z);
   float n = clamp((lin - u_depthUnpack.x) / max(u_depthUnpack.y - u_depthUnpack.x, 1e-4), 0.0, 1.0);
   float v = n * 255.0;
   float r = floor(v);
@@ -67,6 +69,42 @@ void main() {
   float g = floor(v2);
   float b = clamp(v2 - g, 0.0, 1.0);
   o_color = vec4(r / 255.0, g / 255.0, b, 1.0);
+}
+`;
+
+const COPY_VERT_WGSL = /* wgsl */ `
+// prd10.sceneCopy
+/* @aura3d-bindings */
+@vertex fn vs_main(@location(0) a_pos: vec2<f32>) -> @builtin(position) vec4<f32> {
+  return vec4<f32>(a_pos, 0.0, 1.0);
+}
+`;
+
+const COPY_COLOR_WGSL = /* wgsl */ `
+// prd10.sceneCopy
+/* @aura3d-bindings */
+@fragment fn fs_main(@builtin(position) pixel: vec4<f32>) -> @location(0) vec4<f32> {
+  return textureSampleLevel(u_srcTexture, u_srcSampler, pixel.xy / aura.u_copySize, 0.0);
+}
+`;
+
+const COPY_DEPTH_WGSL = /* wgsl */ `
+// prd10.sceneCopy
+/* @aura3d-bindings */
+@fragment fn fs_main(@builtin(position) pixel: vec4<f32>) -> @location(0) vec4<f32> {
+  let params = aura.u_depthUnpack;
+  let sourcePixel = vec2<i32>(pixel.xy / aura.u_copySize * vec2<f32>(textureDimensions(u_srcTexture)));
+  var z = textureLoad(u_srcTexture, sourcePixel, 0);
+  if (params.w == 1.0) { z = 1.0 - z; }
+  var lin = (2.0 * params.x * params.y) / max(params.y + params.x - (z * 2.0 - 1.0) * (params.y - params.x), 1e-6);
+  if (params.z > 0.5) { lin = mix(params.x, params.y, z); }
+  if (params.w == 2.0) { lin = params.x * pow(params.y / params.x, z); }
+  let n = clamp((lin - params.x) / max(params.y - params.x, 1e-4), 0.0, 1.0);
+  let v = n * 255.0;
+  let r = floor(v);
+  let v2 = (v - r) * 255.0;
+  let g = floor(v2);
+  return vec4<f32>(r / 255.0, g / 255.0, clamp(v2 - g, 0.0, 1.0), 1.0);
 }
 `;
 
@@ -93,19 +131,17 @@ function stateFor(device: RenderDevice): DeviceCopyState {
 export interface SceneCopyResult {
   readonly color: Texture | null;
   readonly depth: Texture | null;
-  /** True when the shared FRAME_RESOURCES copies exist (published elsewhere). */
+  /** True when the color copy is borrowed from the shared frame resources. */
   readonly shared: boolean;
 }
 
 /** Resolve the scene copies the water pass should bind this frame. */
 export function sceneCopyTextures(ctx: FrameContributorContext): SceneCopyResult {
-  const sharedColor = ctx.blackboard.get(FRAME_RESOURCES.sceneColorCopy) as Texture | undefined;
-  const sharedDepth = ctx.blackboard.get(FRAME_RESOURCES.sceneDepthCopy) as Texture | undefined;
-  if (sharedColor && sharedDepth) return { color: sharedColor, depth: sharedDepth, shared: true };
+  const color = (ctx.blackboard.get(SCENE_COPY_COLOR_KEY) as Texture | undefined) ?? null;
   return {
-    color: (ctx.blackboard.get(SCENE_COPY_COLOR_KEY) as Texture | undefined) ?? null,
+    color,
     depth: (ctx.blackboard.get(SCENE_COPY_DEPTH_KEY) as Texture | undefined) ?? null,
-    shared: false
+    shared: color !== null && color === ctx.blackboard.get(FRAME_RESOURCES.sceneColorCopy)
   };
 }
 
@@ -132,37 +168,49 @@ export function sceneCopyFallbackPass(ctx: FrameContributorContext): RenderPass 
       // render graph rejects a pass that changes the bound target, and without dev asserts the rest of the frame drew
       // to the wrong target (aura-hoops-3d shanghai/venice and slingshot-siege mounted nothing).
       const previousTarget = device.getRenderTarget?.() ?? null;
-      // Another contributor's shared copies win — nothing to do.
-      if (ctx.blackboard.get(FRAME_RESOURCES.sceneColorCopy) && ctx.blackboard.get(FRAME_RESOURCES.sceneDepthCopy)) return;
-      const depthSrc = ctx.sceneDepth.available ? ctx.sceneDepth.texture : null;
+      ctx.blackboard.delete(SCENE_COPY_COLOR_KEY);
+      ctx.blackboard.delete(SCENE_COPY_DEPTH_KEY);
+      const w = rp.width | 0;
+      const h = rp.height | 0;
+      if (w <= 0 || h <= 0) return;
+      const depthSrc = sceneDepthCopyTexture(ctx.blackboard.get(FRAME_RESOURCES.sceneDepthCopy))
+        ?? (ctx.sceneDepth.available ? ctx.sceneDepth.texture : null);
+      const sharedColor = ctx.blackboard.get(FRAME_RESOURCES.sceneColorCopy) as Texture | undefined;
+      const borrowedColor = sharedColor && sharedColor !== previousTarget?.colorTexture
+        && !sharedColor.disposed && sharedColor.width === w && sharedColor.height === h ? sharedColor : null;
       const forwardTarget = ctx.blackboard.get(PRD01_FORWARD_TARGET) as RenderTarget | undefined;
       const forwardColor = forwardTarget && !forwardTarget.disposed && !forwardTarget.depthOnly
         && forwardTarget.colorTexture && !forwardTarget.colorTexture.disposed
         ? forwardTarget.colorTexture
         : null;
       const colorSrc = (ctx.blackboard.get(FRAME_RESOURCES.sceneColor) as Texture | undefined) ?? forwardColor;
-      if (!depthSrc && !colorSrc) return; // nothing to copy — water takes the Low path
+      if (!depthSrc || depthSrc.disposed || (!borrowedColor && (!colorSrc || colorSrc.disposed))) return;
       const s = stateFor(device);
-      const w = rp.width | 0;
-      const h = rp.height | 0;
-      if (w <= 0 || h <= 0) return;
-      s.programColor ??= device.createShaderProgram({
-        label: "prd10.sceneCopy.color", marker: "prd10.sceneCopy", vertex: COPY_VERT, fragment: COPY_COLOR_FRAG
+      if (!borrowedColor && (!s.programColor || s.programColor.disposed)) s.programColor = device.createShaderProgram({
+        label: "prd10.sceneCopy.color", marker: "prd10.sceneCopy", vertex: COPY_VERT, fragment: COPY_COLOR_FRAG,
+        webgpu: { vertex: COPY_VERT_WGSL, fragment: COPY_COLOR_WGSL },
+        portableBindings: [{ name: "u_src", kind: "texture2d", required: true }, { name: "u_copySize", kind: "vec2" }]
       });
-      s.programDepth ??= device.createShaderProgram({
-        label: "prd10.sceneCopy.depth", marker: "prd10.sceneCopy", vertex: COPY_VERT, fragment: COPY_DEPTH_FRAG
+      if (!s.programDepth || s.programDepth.disposed) s.programDepth = device.createShaderProgram({
+        label: "prd10.sceneCopy.depth", marker: "prd10.sceneCopy", vertex: COPY_VERT, fragment: COPY_DEPTH_FRAG,
+        webgpu: { vertex: COPY_VERT_WGSL, fragment: COPY_DEPTH_WGSL },
+        portableBindings: [
+          { name: "u_src", kind: "depth2d", required: true },
+          { name: "u_depthUnpack", kind: "vec4" },
+          { name: "u_copySize", kind: "vec2" }
+        ]
       });
-      if (!s.vb) {
+      if (!s.vb || s.vb.disposed) {
         const tri = new VertexBuffer(COPY_FORMAT, 3);
         tri.setAttribute(0, "position", [-1, -1]);
         tri.setAttribute(1, "position", [3, -1]);
         tri.setAttribute(2, "position", [-1, 3]);
         s.vb = device.createBuffer("vertex", tri.byteLength, new Uint8Array(tri.data));
       }
-      const rtOk = (t: RenderTarget | null) => t && (t as { width?: number }).width === w && (t as { height?: number }).height === h;
+      const rtOk = (t: RenderTarget | null) => t && !t.disposed && t.width === w && t.height === h;
       const colorFormat = colorSrc?.format === "rgba16f" ? "rgba16f" : "rgba8";
-      const colorOk = rtOk(s.colorTarget) && (s.colorTarget as { colorTexture?: { format?: string } }).colorTexture?.format === colorFormat;
-      if (!colorOk) {
+      const colorOk = rtOk(s.colorTarget) && s.colorTarget?.colorTexture?.format === colorFormat;
+      if (!borrowedColor && !colorOk) {
         s.colorTarget?.dispose();
         s.colorTarget = device.createRenderTarget({ width: w, height: h, label: SCENE_COPY_COLOR_KEY, format: colorFormat, depth: false });
       }
@@ -170,40 +218,34 @@ export function sceneCopyFallbackPass(ctx: FrameContributorContext): RenderPass 
         s.depthTarget?.dispose();
         s.depthTarget = device.createRenderTarget({ width: w, height: h, label: SCENE_COPY_DEPTH_KEY, format: "rgba8", depth: false });
       }
-      if (colorSrc && s.colorTarget) {
-        device.setRenderTarget(s.colorTarget);
+      const copySize = new Float32Array([w, h]);
+      const drawCopy = (target: RenderTarget, shader: RenderShaderProgram, src: Texture, unpack?: Float32Array): void => {
+        const uniforms = new Map<string, UniformValue>([
+          ["u_src", new TextureBinding({ name: "u_src", texture: src, sampler: COPY_SAMPLER })],
+          ["u_copySize", copySize]
+        ]);
+        if (unpack) uniforms.set("u_depthUnpack", unpack);
+        device.setRenderTarget(target);
         device.draw({
-          label: "prd10.sceneCopy.color",
+          label: unpack ? "prd10.sceneCopy.depth" : "prd10.sceneCopy.color",
           topology: "triangles",
           renderState: { depthTest: false, depthWrite: false, cullMode: "none", blend: false, depthCompare: "always" },
-          vertexBuffer: s.vb,
+          vertexBuffer: s.vb!,
           vertexFormat: COPY_FORMAT,
           vertexCount: 3,
-          shader: s.programColor,
-          uniforms: new Map<string, UniformValue>([["u_src", new TextureBinding({ name: "u_src", texture: colorSrc, sampler: COPY_SAMPLER })]])
+          shader,
+          uniforms
         });
+      };
+      try {
+        if (!borrowedColor && colorSrc && s.colorTarget && s.programColor) drawCopy(s.colorTarget, s.programColor, colorSrc);
+        const { near, far, orthographic, depth } = ctx.sceneDepth.linearize;
+        drawCopy(s.depthTarget!, s.programDepth, depthSrc, new Float32Array([near, far, orthographic ? 1 : 0, depthModeId(depth)]));
+      } finally {
         device.setRenderTarget(previousTarget);
-        ctx.blackboard.set(SCENE_COPY_COLOR_KEY, s.colorTarget.colorTexture);
       }
-      if (depthSrc && s.depthTarget) {
-        device.setRenderTarget(s.depthTarget);
-        device.draw({
-          label: "prd10.sceneCopy.depth",
-          topology: "triangles",
-          renderState: { depthTest: false, depthWrite: false, cullMode: "none", blend: false, depthCompare: "always" },
-          vertexBuffer: s.vb,
-          vertexFormat: COPY_FORMAT,
-          vertexCount: 3,
-          shader: s.programDepth,
-          uniforms: new Map<string, UniformValue>([
-            ["u_src", new TextureBinding({ name: "u_src", texture: depthSrc, sampler: COPY_SAMPLER })],
-            ["u_depthUnpack", new Float32Array([ctx.sceneDepth.linearize.near, ctx.sceneDepth.linearize.far])],
-            ["u_depthReversed", ctx.sceneDepth.linearize.depth?.mode === "reversed" ? 1 : 0]
-          ])
-        });
-        device.setRenderTarget(previousTarget);
-        ctx.blackboard.set(SCENE_COPY_DEPTH_KEY, s.depthTarget.colorTexture);
-      }
+      ctx.blackboard.set(SCENE_COPY_COLOR_KEY, borrowedColor ?? s.colorTarget?.colorTexture);
+      ctx.blackboard.set(SCENE_COPY_DEPTH_KEY, s.depthTarget?.colorTexture);
     }
   };
 }

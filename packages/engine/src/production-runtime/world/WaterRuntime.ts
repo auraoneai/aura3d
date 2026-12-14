@@ -15,16 +15,18 @@
  */
 import type { RenderBuffer, RenderDevice, RenderPass, RenderPassContext, RenderShaderProgram, RenderTarget, UniformValue } from "@aura3d/rendering";
 import { Sampler, Texture, TextureBinding, VertexFormat } from "@aura3d/rendering";
-import { qrCoreOutputOn } from "@aura3d/rendering";
+import { depthModeId, qrCoreOutputOn } from "@aura3d/rendering";
 import type { FrameContributorContext, RenderItem } from "@aura3d/rendering/contracts";
 import {
   PLANAR_REFLECTION_KEY,
   SCENE_COPY_COLOR_KEY,
   SCENE_COPY_DEPTH_KEY,
   UNDERWATER_KEY,
+  gerstnerHeightAt,
   planReflection,
   reflectionViewPass,
   sceneCopyFallbackPass,
+  sceneCopyTextures,
   waterShaderSources,
   underwaterShaderSources,
   type ReflectionRequest
@@ -356,16 +358,19 @@ export function waterTransparentPass(ctx: FrameContributorContext): RenderPass {
       const ds = deviceState(device);
       const tier = tierForSettings(ctx.tier);
       const t = ctx.timeSeconds;
-      const colorCopy = ctx.blackboard.get(SCENE_COPY_COLOR_KEY) as Texture | undefined;
-      const depthCopy = ctx.blackboard.get(SCENE_COPY_DEPTH_KEY) as Texture | undefined;
+      const { color: colorCopy, depth: depthCopy } = sceneCopyTextures(ctx);
+      const { near, far, orthographic, depth } = ctx.sceneDepth.linearize;
       const planarTex = ctx.blackboard.get(PLANAR_REFLECTION_KEY) as Texture | undefined;
-      const hasScene = Boolean(colorCopy && depthCopy);
+      ctx.blackboard.set(UNDERWATER_KEY, false);
       for (const st of all) {
         if (!gridFor(device, ds, st)) continue;
         const record = st.record;
-        const underwater = camera.position[1] < record.height + 0 &&
-          (record.options.underwater ?? (record.options.kind === "ocean" || record.options.kind === "lake"));
-        ctx.blackboard.set(UNDERWATER_KEY, underwater);
+        const [eyeX, eyeY, eyeZ] = camera.position;
+        const underwater = (record.options.underwater ?? (record.options.kind === "ocean" || record.options.kind === "lake"))
+          && waterShoreDistance(record, eyeX, eyeZ) >= 0
+          && eyeY < record.height + gerstnerHeightAt(record.waves, eyeX, eyeZ, t);
+        if (underwater) ctx.blackboard.set(UNDERWATER_KEY, true);
+        const hasScene = wantsRefraction(st, tier) && Boolean(colorCopy && depthCopy);
         const reflectionMode = resolveTierValue<"ibl" | "ssr" | "planar">(record.options.reflection ?? { low: "ibl", medium: "ibl", high: "planar", ultra: "planar" }, tier) ?? "ibl";
         const mode = planarTex && reflectionMode === "planar" ? 2 : reflectionMode === "ssr" ? 1 : 0;
         const key = underwater ? "underwater" : `${hasScene ? 1 : 0}`;
@@ -393,12 +398,13 @@ export function waterTransparentPass(ctx: FrameContributorContext): RenderPass {
           ["u_time", t],
           ["u_cameraPosition", new Float32Array([camera.position[0], camera.position[1], camera.position[2]])],
           ["u_viewport", new Float32Array([rp.width, rp.height])],
-          ["u_near", camera.near ?? 0.1],
-          ["u_far", camera.far ?? 1000],
+          ["u_near", near],
+          ["u_far", far],
+          ["u_depthMode", new Float32Array([orthographic ? 1 : 0, depthModeId(depth)])],
           ["u_normal0", new TextureBinding({ name: "u_normal0", texture: st.normalTex, sampler: REPEAT })],
           ["u_normal1", new TextureBinding({ name: "u_normal1", texture: st.normalTex, sampler: REPEAT })],
-          ["u_sceneDepth", new TextureBinding({ name: "u_sceneDepth", texture: depthCopy ?? st.foamTex, sampler: NEAREST })],
-          ["u_sceneColor", new TextureBinding({ name: "u_sceneColor", texture: colorCopy ?? st.foamTex, sampler: LINEAR })],
+          ["u_sceneDepth", new TextureBinding({ name: "u_sceneDepth", texture: hasScene && depthCopy ? depthCopy : st.foamTex, sampler: NEAREST })],
+          ["u_sceneColor", new TextureBinding({ name: "u_sceneColor", texture: hasScene && colorCopy ? colorCopy : st.foamTex, sampler: LINEAR })],
           ["u_planarReflection", new TextureBinding({ name: "u_planarReflection", texture: planarTex ?? st.foamTex, sampler: LINEAR })],
           ["u_foam", new TextureBinding({ name: "u_foam", texture: st.foamTex, sampler: REPEAT })],
           ["u_causticAtlas", new TextureBinding({ name: "u_causticAtlas", texture: st.causticTex, sampler: REPEAT })],

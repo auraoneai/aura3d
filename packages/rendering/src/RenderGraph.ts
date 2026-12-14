@@ -72,27 +72,43 @@ export class RenderGraph {
   execute(context: RenderPassContext): void {
     for (const pass of this.compile()) {
       // C-01: a pass must leave the bound render target unchanged (T0-08).
-      const boundBefore = devAssertsEnabled() ? context.device.getRenderTarget?.() : undefined;
-      pass.execute(context);
-      if (boundBefore !== undefined && context.device.getRenderTarget?.() !== boundBefore) {
-        throw new Error(`Render pass "${pass.name}" left a different render target bound`);
+      const restoreOnFailure = guardRenderPassTarget(context, pass.name);
+      try {
+        pass.execute(context);
+      } catch (error) {
+        restoreOnFailure(true);
+        throw error;
       }
+      restoreOnFailure(false);
     }
   }
 
   async executeAsync(context: RenderPassContext): Promise<void> {
     for (const pass of this.compile()) {
-      const boundBefore = devAssertsEnabled() ? context.device.getRenderTarget?.() : undefined;
-      if (pass.executeAsync) {
-        await pass.executeAsync(context);
-      } else {
-        pass.execute(context);
+      const restoreOnFailure = guardRenderPassTarget(context, pass.name);
+      try {
+        if (pass.executeAsync) {
+          await pass.executeAsync(context);
+        } else {
+          pass.execute(context);
+        }
+      } catch (error) {
+        restoreOnFailure(true);
+        throw error;
       }
-      if (boundBefore !== undefined && context.device.getRenderTarget?.() !== boundBefore) {
-        throw new Error(`Render pass "${pass.name}" left a different render target bound`);
-      }
+      restoreOnFailure(false);
     }
   }
+}
+
+/** @internal Shared by graph execution and the instrumented renderer path. */
+export function guardRenderPassTarget({ device }: RenderPassContext, passName: string): (failed: boolean) => void {
+  const boundBefore = device.getRenderTarget?.();
+  return (failed) => {
+    if (boundBefore === undefined || (!failed && !devAssertsEnabled()) || device.getRenderTarget?.() === boundBefore) return;
+    device.setRenderTarget(boundBefore);
+    if (!failed) throw new Error(`Render pass "${passName}" left a different render target bound`);
+  };
 }
 
 /** `import.meta.env.PROD` / `process.env.NODE_ENV === "production"` gates the C-01 assert off in prod builds. */

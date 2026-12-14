@@ -15,6 +15,8 @@ import { Texture } from "../../../../packages/rendering/src/Texture";
 import { VertexFormat } from "../../../../packages/rendering/src/VertexFormat";
 import type { UniformValue } from "../../../../packages/rendering/src/RenderDevice";
 import { underwaterShaderSources, waterShaderSources } from "../../../../packages/rendering/src/world/water/WaterMaterial";
+import { sceneCopyFallbackPass, sceneCopyTextures } from "../../../../packages/rendering/src/world/water/SceneCopyFallback";
+import { FRAME_RESOURCES, type FrameContributorContext } from "../../../../packages/rendering/src/contracts/frameGraph";
 
 const programs = {
   "water (scene copy)": waterShaderSources({ hasScene: true, planar: false }),
@@ -58,7 +60,7 @@ async function fixture() {
 function runtimeUniformMap(texture: Texture): Map<string, UniformValue> {
   const vec = (n: number) => new Float32Array(n).fill(0.5);
   const sizes: Record<string, number> = {
-    u_viewProjection: 16, u_worldOffset: 3, u_waves: 32, u_waveSpeed: 32, u_cameraPosition: 3, u_viewport: 2, u_flow0: 2, u_flow1: 2,
+    u_viewProjection: 16, u_worldOffset: 3, u_waves: 32, u_waveSpeed: 32, u_cameraPosition: 3, u_viewport: 2, u_depthMode: 2, u_flow0: 2, u_flow1: 2,
     u_absorption: 3, u_scatterColor: 3, u_deepColor: 3, u_shallowColor: 3, u_sunDirection: 3, u_sunColor: 3, u_skyHorizonColor: 3,
     u_shIrradiance: 36, u_fogColor: 3, u_fogNearFar: 2, u_ambientSH: 3, u_surfaceColor: 3, u_deepGradient: 3
   };
@@ -71,6 +73,44 @@ function runtimeUniformMap(texture: Texture): Map<string, UniformValue> {
 }
 
 describe("world.water programs on the WebGPU backend", () => {
+  it.each([false, true])("captures a color/depth pair with native shaders (shared = %s)", async (shared) => {
+    const { device, modules } = await fixture();
+    try {
+      const scene = device.createRenderTarget({ width: 2, height: 2, depth: "texture" });
+      const copy = device.createRenderTarget({ width: 2, height: 2, depth: "texture" });
+      const blackboard = new Map<string, unknown>([[FRAME_RESOURCES.sceneColor, scene.colorTexture]]);
+      if (shared) {
+        blackboard.set(FRAME_RESOURCES.sceneColorCopy, copy.colorTexture);
+        blackboard.set(FRAME_RESOURCES.sceneDepthCopy, copy);
+      }
+      const ctx = {
+        blackboard,
+        sceneDepth: { texture: scene.depthTexture, available: true, linearize: { near: 0.1, far: 100, orthographic: false } }
+      } as FrameContributorContext;
+      device.beginFrame(2, 2);
+      device.setRenderTarget(scene);
+      sceneCopyFallbackPass(ctx).execute({ device, width: 2, height: 2 });
+      const result = sceneCopyTextures(ctx);
+      expect(result.shared).toBe(shared);
+      expect(result.color).not.toBe(scene.colorTexture);
+      if (shared) expect(result.color).toBe(copy.colorTexture);
+      expect(result.depth?.format).toBe("rgba8");
+      expect(modules.join("\n")).toContain("texture_depth_2d");
+      expect(device.getRenderTarget()).toBe(scene);
+      device.endFrame();
+    } finally { device.dispose(); }
+  });
+
+  it("attenuates underwater light over the view ray rather than the water's world elevation", () => {
+    const sources = programs.underwater;
+    expect(sources.fragment).toContain("length(ray)");
+    expect(sources.fragment).toContain("exp(-max(u_absorption");
+    expect(sources.fragment).not.toMatch(/\/\s*(?:max\()?u_waterHeight/);
+    expect(sources.webgpu?.fragment).toContain("length(ray)");
+    expect(sources.webgpu?.fragment).toContain("exp(-max(aura.u_absorption");
+    expect(sources.webgpu?.fragment).not.toMatch(/\/\s*(?:max\()?aura\.u_waterHeight/);
+  });
+
   it("WaterRuntime's uniform map was read", () => {
     expect(runtimeUniforms.size).toBeGreaterThan(30);
     expect(runtimeTextures).toEqual(new Set(["u_normal0", "u_normal1", "u_sceneDepth", "u_sceneColor", "u_planarReflection", "u_foam", "u_causticAtlas"]));

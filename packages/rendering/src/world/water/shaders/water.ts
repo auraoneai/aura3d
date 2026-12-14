@@ -33,7 +33,12 @@ uniform sampler2D u_foam;
 uniform float u_foamShoreDepth;
 uniform float u_foamCrest;
 
+uniform vec2 u_depthMode; // orthographic, depth mode
+
 float a3dWaterLinearDepth(float z) {
+  if (u_depthMode.y == 1.0) z = 1.0 - z;
+  if (u_depthMode.y == 2.0) return u_near * pow(u_far / u_near, z);
+  if (u_depthMode.x > 0.5) return mix(u_near, u_far, z);
   return (2.0 * u_near * u_far) / (u_far + u_near - (z * 2.0 - 1.0) * (u_far - u_near));
 }
 

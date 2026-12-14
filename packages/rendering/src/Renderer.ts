@@ -48,7 +48,7 @@ import { type CollectedLight, LightCollector } from "./LightCollector";
 import { Geometry, type Bounds3 } from "./Geometry";
 import { type MorphTargetDelta } from "./MorphTarget";
 import { computeSkinnedGeometryBounds, computeSkinnedMorphTargetWeightedBounds } from "./SkinningBounds";
-import { RenderGraph } from "./RenderGraph";
+import { guardRenderPassTarget, RenderGraph } from "./RenderGraph";
 import { resourceDisposalPending } from "./ResourceLifecycle";
 import { PostStageTrace, type PostStageTraceSession, type PostStageTraceEvent } from "./renderer/PostStageTrace";
 import {
@@ -2517,11 +2517,14 @@ export class Renderer {
     for (const pass of this.graph.compile()) {
       this.activeFrameTrace.measure({ name: pass.name, reads: pass.reads, writes: pass.writes,
         readDrawCalls: () => deviceDrawCalls(this.device) }, () => {
-        const meta = import.meta as unknown as { readonly env?: { readonly PROD?: boolean } };
-        const assertTarget = !meta.env?.PROD && (globalThis as { readonly process?: { readonly env?: { readonly NODE_ENV?: string } } }).process?.env?.NODE_ENV !== "production";
-        const before = assertTarget ? this.device.getRenderTarget?.() : undefined;
-        pass.execute(context);
-        if (before !== undefined && this.device.getRenderTarget?.() !== before) throw new Error(`Render pass "${pass.name}" left a different render target bound`);
+        const restoreOnFailure = guardRenderPassTarget(context, pass.name);
+        try {
+          pass.execute(context);
+        } catch (error) {
+          restoreOnFailure(true);
+          throw error;
+        }
+        restoreOnFailure(false);
       });
     }
   }
