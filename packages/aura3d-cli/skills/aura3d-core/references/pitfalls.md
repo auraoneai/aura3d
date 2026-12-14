@@ -59,10 +59,15 @@ but passes in CI.
   makes the look worse. Fix the bug or let the safety net step down on the one
   machine that breaks.
 
-## Upgrading a project to 5.8.0
+## Upgrading a project to 5.9.0
 
-The 5.8.0 engine tracks three.js r187. Existing scenes keep working; these are
-the places a picture or a console line changes. Full before and after code:
+5.9.0 extends r187 parity while retaining 5.8.1 as the compatibility baseline.
+See https://github.com/auraoneai/aura3d/blob/main/CHANGELOG.md#590-unreleased
+for what's new. If upgrading from before 5.8.0, review the changes below.
+
+### Changes introduced in 5.8.0
+
+These are the places a picture or a console line changes. Full before and after code:
 https://github.com/auraoneai/aura3d/blob/main/docs/migration/games-update-threejs-parity.md
 
 - **Cones are half as wide.** `primitives.cone`, `instances.cone`, and the
@@ -90,4 +95,3 @@ https://github.com/auraoneai/aura3d/blob/main/docs/migration/games-update-threej
 - **Claims stay scoped.** The r187 parity matrix is 301 of 798 capabilities
   equivalent, measured on software rendering only; never describe Aura3D as at
   parity with three.js beyond a matrix row.
-

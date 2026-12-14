@@ -14,7 +14,7 @@ This is an execution checkpoint, not a change to the frozen audit or a parity qu
 - **Renderer and runtime:** Fixed retained runtime handle identity, HDRI validation and orientation/pole sampling, WebGL2 dark-ramp precision, and authored WebGPU cube-camera capture. Extended precompile and offscreen/multiview frame hold; wired point and spot light decay and WebGPU indirect compute dispatch.
 - **Materials, assets and packaging:** Landed sampler and PMREM corrections, material parity fixes, glTF/COLLADA/KTX2/Meshopt fixes, asset import preflight, and Rapier/Recast optional-peer deferral.
 
-**Release target: 5.9.0 (minor).** [PR #1437](https://github.com/auraoneai/aura3d/pull/1437) landed the version bump. All 27 follow-up PRs (#1420–#1446) are merged through `79b4aa4c2`. This checkpoint is not a release approval or a parity claim.
+**Release target: 5.9.0 (minor).** [PR #1437](https://github.com/auraoneai/aura3d/pull/1437) landed the version bump. All 32 follow-up PRs (#1420–#1451) are merged through `fe0ff1515`. This checkpoint is not a release approval or a parity claim.
 
 | PR | Merge on `main` | Title |
 | --- | --- | --- |
@@ -45,6 +45,11 @@ This is an execution checkpoint, not a change to the frozen audit or a parity qu
 | [#1444](https://github.com/auraoneai/aura3d/pull/1444) | `29955eb27` | docs(api): regenerate public-api.md for 5.9.0 candidate |
 | [#1445](https://github.com/auraoneai/aura3d/pull/1445) | `78778e4ba` | fix(api): resolve remaining 7 minor api-diff breaks and verify-imports |
 | [#1446](https://github.com/auraoneai/aura3d/pull/1446) | `79b4aa4c2` | docs(api): sync public-api.md with final 5.9.0 minor candidate |
+| [#1447](https://github.com/auraoneai/aura3d/pull/1447) | `480983aac` | docs(parity): update PR-1414 plan status through PR #1446 |
+| [#1448](https://github.com/auraoneai/aura3d/pull/1448) | `250088731` | fix(bunker-zero): ensure /apps/showcase-bunker-zero/ route is served in ACR |
+| [#1449](https://github.com/auraoneai/aura3d/pull/1449) | `cee988e56` | fix(bench-gate): close D1, narrow C1 and M1-none with verified audit and codemod updates |
+| [#1450](https://github.com/auraoneai/aura3d/pull/1450) | `bbffc5e8b` | Cull dense instanced casters outside fixed WebGL2 shadow boxes |
+| [#1451](https://github.com/auraoneai/aura3d/pull/1451) | `fe0ff1515` | fix(bunker-zero): defer draw loop until boot floor prep and publish __bzStartup |
 
 **Packed-candidate evidence.**
 
@@ -53,6 +58,8 @@ This is an execution checkpoint, not a change to the frozen audit or a parity qu
 - `pnpm pack:check --r187-esbuild` passed on `78778e4ba` for the stock WebGL2 cube and all four historical esbuild profiles.
 
 **Implementation follow-ups.** WP11–WP16 and WP20–WP24 follow-ups merged in #1435–#1441. WP24 now retains ordered CPU and total frame samples with p99 and checks the exact lossless PNGs from ACR logs against the SHA-256 digests in each scene part. This checks transport integrity, not visual correctness. #1443 fixed the Bunker Zero startup deadlock by preparing the boot floor before waiting for the first presented frame.
+
+#1448 stages the Bunker Zero route when its Playwright spec runs on ACR. #1449 closes D1, updates three verified C1 audit rows and reduces M1 rows without a codemod from 42 to 14. #1450 culls instances outside fixed WebGL2 shadow boxes and removes per-instance allocation from camera culling. #1451 starts the Bunker Zero draw loop after boot-floor prep and publishes `window.__bzStartup` diagnostics. These merges do not supersede the candidate-bound evidence above.
 
 The bundle snapshot `parity-s02-bundle` remains superseded by the GLB actor split and lazy clone import on `main`; only its second-pass measurements and write-up in `docs/api/parity-bundle-size.md` remain absent.
 
