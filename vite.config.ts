@@ -30,7 +30,9 @@ const alias = [
   ...gameAliases,
   ...(installedAliases.length > 0
     ? [...installedAliases]
-    : aliasEntries.map(([find, replacement]) => ({
+    // Longest specifier first: Vite takes the first match and a string alias also matches its subpaths,
+    // so "@aura3d/physics-rapier" would otherwise swallow "@aura3d/physics-rapier/runtime".
+    : [...aliasEntries].sort(([a], [b]) => b.length - a.length).map(([find, replacement]) => ({
         find,
         replacement: new URL(replacement, import.meta.url).pathname,
       }))),

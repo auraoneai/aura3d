@@ -220,7 +220,9 @@ function writeWorkspaceViteConfig(targetDir: string): void {
   // tsconfig paths are node/typecheck resolution and must NOT be used here:
   // they map @aura3d/assets to the full src barrel (fs-backed modules), which
   // real browser consumers never reach.
-  const aliasEntries = generatedAliasEntries
+  // Longest specifier first (see vite.config.ts): a string alias also matches its subpaths.
+  const aliasEntries = [...generatedAliasEntries]
+    .sort(([a], [b]) => b.length - a.length)
     .map(([specifier, path]) => {
       const replacement = resolve(path);
       return `      { find: ${JSON.stringify(specifier)}, replacement: ${JSON.stringify(replacement)} }`;
