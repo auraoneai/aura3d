@@ -1202,6 +1202,8 @@ export interface AuraEffectNode extends AuraTransformSpec {
   readonly decay?: number;
   readonly density?: number;
   readonly color?: AuraColor;
+  /** Color of occluded silhouettes in a targeted outline. Requires scene depth. */
+  readonly hiddenInkColor?: AuraColor;
   readonly speed?: number;
   readonly wind?: AuraVec3;
   readonly particleCount?: number;
@@ -3037,7 +3039,7 @@ export interface AuraDiagnostics {
   readonly world?: unknown;
   readonly frame?: unknown; readonly "renderer.batching"?: unknown; readonly quality?: unknown;
   readonly appliedLook?: import("../../contracts/diagnostics").AppliedLookReport; readonly frameTiming?: unknown;
-  readonly look?: unknown;
+  readonly look?: import("../../contracts/looks.js").AuraLookDiagnostics;
   readonly degradations?: readonly import("../../contracts/compiler").AuraDegradation[];
   readonly compiledFeatures?: readonly string[];
   readonly qrFlags?: readonly string[];

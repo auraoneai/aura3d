@@ -232,7 +232,8 @@ export const vfxEffectBuilders = /* @__PURE__ */ lazyNamespace(() => ({
       color: options.color ?? "#ff9822",
       width: options.width ?? 3,
       threshold: options.threshold ?? 0.12,
-      intensity: options.intensity ?? 0.9
+      intensity: options.intensity ?? 0.9,
+      ...(options.hiddenInkColor !== undefined ? { hiddenInkColor: options.hiddenInkColor } : {})
     }, "targets", options.targets !== undefined ? [...options.targets] : undefined)),
   /**
    * Root screen-space reflections node (muse3jsparity-PRD A3): submits the

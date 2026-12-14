@@ -4,6 +4,7 @@
 
 import type { PrdId } from "@aura3d/rendering/contracts";
 import type { AuraSceneSnapshot, AuraColor, AuraAssetRef } from "../agent-api/nodes/types.js";
+import type { AuraLookReport } from "../agent-api/looks/lookReport.js";
 import type { AuraBiomeId } from "./world";
 import type { AppliedLookReport } from "./diagnostics";
 import type { AuraDirectionalShadowOptions } from "./lighting";
@@ -107,5 +108,5 @@ export function lookLintRegisteredCodes(): readonly string[] {
   return [...lookLintRules.keys()];
 }
 
-export interface AuraLookDiagnostics { readonly id: AuraLookId | "engine-default" | null; readonly expansion: "v1-contracts" | "v0-current-engine" | "none"; readonly missingContracts: readonly ("world.biome" | "environments.preset" | "output.preset" | "quality.auto" | "lights.hemisphere")[]; readonly lint: readonly AuraLookLintFinding[]; }
+export interface AuraLookDiagnostics { readonly id: AuraLookId | "engine-default" | null; readonly expansion: "v1-contracts" | "v0-current-engine" | "none"; readonly missingContracts: readonly ("world.biome" | "environments.preset" | "output.preset" | "quality.auto" | "lights.hemisphere")[]; readonly lint: readonly AuraLookLintFinding[]; readonly report?: AuraLookReport; }
 // looks.preset/list/describe/resolveDefault; AuraSceneBuilder.look(id, overrides?)  (signatures as PRD 13 P-13-looks)

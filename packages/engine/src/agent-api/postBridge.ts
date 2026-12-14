@@ -863,6 +863,11 @@ function runtimePatchValue(effectName: string, key: string, value: unknown, effe
     }
     return Object.freeze([...(value as string[])]);
   }
+  if (key === "hiddenInkColor") {
+    if (typeof value !== "string") return reject("expects a CSS color string");
+    colorToRgba(value);
+    return value;
+  }
   if (typeof value === "number") return Number.isFinite(value) ? value : reject("expects a finite number");
   if (typeof value === "boolean") return value;
   if (typeof value === "string") {
@@ -1018,7 +1023,7 @@ export const POST_EFFECT_FIELDS: Readonly<Record<string, readonly string[]>> = {
   afterimage: ["decay"],
   // GU47 E-E (WP-5): `targets` names the nodes whose silhouettes get ink
   // (compiled to renderer match keys by `nodes/outlineTargets.ts`).
-  outline: ["color", "width", "threshold", "targets"]
+  outline: ["color", "width", "threshold", "targets", "hiddenInkColor"]
 };
 
 /**
@@ -1068,6 +1073,14 @@ export function validatePostEffectNode(node: AuraEffectNode): readonly PostField
   if (!fields) return undefined;
   const deprecated = POST_EFFECT_DEPRECATED_FIELDS[node.effect] ?? [];
   const diagnostics: PostFieldDiagnostic[] = [];
+  if (node.effect === "outline" && node.hiddenInkColor !== undefined && !Array.isArray((node as { readonly targets?: unknown }).targets)) {
+    diagnostics.push({
+      code: "POST_FIELD_UNSUPPORTED",
+      effect: "outline",
+      field: "hiddenInkColor",
+      message: 'effects.outline field "hiddenInkColor" requires targeted outlines (set "targets").'
+    });
+  }
   // §7.1 applies to AUTHORED fields: `postAuthored` (CCR-03-3) lists the keys
   // the caller actually wrote — factory-default own keys are excluded. Nodes
   // built without the bridge marker fall back to validating every own key.

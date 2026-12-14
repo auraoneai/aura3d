@@ -114,6 +114,23 @@ describe("look capture", () => {
     expect(lint.findings[0].code).toBe("look/no-ibl");
   });
 
+  it("exports a versioned look report from a capture profile", async () => {
+    const cwd = project();
+    const source = join(cwd, "captured");
+    mkdirSync(source);
+    writeFileSync(join(source, "screenshot.png"), Buffer.from([137, 80, 78, 71]));
+    const report = {
+      schema: "aura3d.look-report/1",
+      environment: { authoredPaths: [], runtime: { status: "unobserved" } }
+    };
+    writeFileSync(join(source, "screenshot.json"), JSON.stringify({ profile: { look: { report } } }));
+    const { io, out } = makeIo(cwd);
+    expect(await runLookCapture(["--from", source, "--out", "dist/lookdev/1"], io)).toBe(0);
+    const path = join(cwd, "dist/lookdev/1/lookReport.json");
+    expect(JSON.parse(readFileSync(path, "utf8"))).toEqual(report);
+    expect(out).toContain(`lookReport: ${path}`);
+  });
+
   it("defaults to the remote runner: starts no process, writes a capture request and exits 2 pending", async () => {
     const cwd = project();
     const calls: string[] = [];

@@ -1181,6 +1181,7 @@ export class RendererPostprocessPipeline {
       width: this.host.width,
       height: this.host.height,
       ...(outline.color ? { color: outline.color } : {}),
+      ...(outline.hiddenInkColor ? { hiddenInkColor: outline.hiddenInkColor } : {}),
       ...(outline.width !== undefined ? { radius: outline.width } : {}),
       ...(outline.opacity !== undefined ? { opacity: outline.opacity } : {}),
       sceneDepth,

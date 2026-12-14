@@ -196,6 +196,9 @@ export function createProductionRuntimePostprocess(
   const sceneKey = productionTemporalSceneKey(snapshot, attach?.temporalSceneIdentity);
   const fxaaRequested = resolvedAa ? resolvedAa.mode === "fxaa" : (authoredAntiAlias?.mode ?? "fxaa") === "fxaa";
   const outlineChannels = colorToRgba(authoredOutline?.color ?? "#ff9822");
+  const outlineTargets = outlineTargetsField(authoredOutline, nodes);
+  const hiddenInkChannels = outlineTargets.targets && authoredOutline?.hiddenInkColor !== undefined
+    ? colorToRgba(authoredOutline.hiddenInkColor) : undefined;
   let options: RendererPostProcessOptions = {
     // Tone mapping requires unclamped linear input. RGBA8 quantized dark clear
     // colors and clipped highlights before ACES, which produced washed-out output.
@@ -279,7 +282,15 @@ export function createProductionRuntimePostprocess(
         opacity: clampNumber(authoredOutline.intensity ?? 0.9, 0, 1),
         // GU47 E-E (WP-5): `outline({ targets })` names become the renderer's
         // label match keys; an outline without targets adds nothing.
-        ...outlineTargetsField(authoredOutline, nodes)
+        ...outlineTargets,
+        ...(hiddenInkChannels ? {
+          hiddenInkColor: [
+            Math.round(hiddenInkChannels[0] * 255),
+            Math.round(hiddenInkChannels[1] * 255),
+            Math.round(hiddenInkChannels[2] * 255),
+            Math.round(hiddenInkChannels[3] * 255)
+          ] as const
+        } : {})
       }
     } : {}),
     // Flag-on: the resolved mode carries the forward-target sample count and

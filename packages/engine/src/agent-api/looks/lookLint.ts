@@ -139,10 +139,14 @@ const prd13Rules: readonly AuraLookLintRule[] = [
     code: "look/no-ibl",
     owner: "prd13",
     run: (s, c) => {
-      const noIbl = c.appliedLook !== undefined
-        ? c.appliedLook.environment.specularIntensity === 0
-        : !hasEnvironmentNode(flatten(s));
-      return noIbl ? [warning("look/no-ibl", "No image-based lighting reached the frame.")] : [];
+      if (c.appliedLook !== undefined) {
+        const { specularIntensity, diffuseIntensity } = c.appliedLook.environment;
+        return specularIntensity === 0 && diffuseIntensity === 0
+          ? [warning("look/no-ibl", "The applied look reports zero diffuse and specular environment intensity.")] : [];
+      }
+      const nodes = flatten(s);
+      return !hasEnvironmentNode(nodes) && authoredLookIds(s).length === 0
+        ? [warning("look/no-ibl", "No environment or look is authored; runtime image-based lighting is unverified.")] : [];
     }
   },
   {

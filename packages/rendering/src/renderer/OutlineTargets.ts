@@ -41,6 +41,7 @@ export interface OutlineTargetOptions {
   /** Node names whose silhouettes get ink; when present the full-frame luma outline does not run. */
   readonly targets?: readonly string[];
   readonly color?: readonly [number, number, number, number];
+  readonly hiddenInkColor?: readonly [number, number, number, number];
   readonly width?: number;
   readonly opacity?: number;
 }
@@ -148,26 +149,35 @@ in vec2 v_uv;
 uniform sampler2D u_outlineMask;
 uniform sampler2D u_outlineScene;
 uniform vec4 u_outlineColor;
+uniform vec4 u_outlineHiddenColor;
 uniform vec4 u_outlineParams;
 uniform vec2 u_outlineTexel;
 layout(location = 0) out vec4 o_color;
 const vec2 OUTLINE_DIRS[8] = vec2[8](${DIRECTIONS_GLSL});
-bool coveredAt(vec2 uv) {
-  if (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) return false;
+int coverageAt(vec2 uv) {
+  if (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) return 0;
   float d = texture(u_outlineMask, uv).r;
-  if (d >= ${OUTLINE_TARGET_EMPTY_DEPTH.toFixed(5)}) return false;
-  return u_outlineParams.z < 0.5 || d <= texture(u_outlineScene, uv).r + u_outlineParams.y;
+  if (d >= ${OUTLINE_TARGET_EMPTY_DEPTH.toFixed(5)}) return 0;
+  return u_outlineParams.z < 0.5 || d <= texture(u_outlineScene, uv).r + u_outlineParams.y ? 1 : 2;
 }
 void main() {
-  if (coveredAt(v_uv)) discard;
+  int center = coverageAt(v_uv);
+  if (center == 1) discard;
+  bool hidden = false;
   for (int step = 1; step <= ${OUTLINE_TARGET_MAX_RADIUS}; step++) {
     if (float(step) > u_outlineParams.x) break;
     for (int k = 0; k < 8; k++) {
-      if (coveredAt(v_uv + OUTLINE_DIRS[k] * float(step) * u_outlineTexel)) {
+      int neighbor = coverageAt(v_uv + OUTLINE_DIRS[k] * float(step) * u_outlineTexel);
+      if (neighbor == 1) {
         o_color = u_outlineColor;
         return;
       }
+      hidden = hidden || (center == 0 && neighbor == 2);
     }
+  }
+  if (hidden && u_outlineHiddenColor.a > 0.0) {
+    o_color = u_outlineHiddenColor;
+    return;
   }
   discard;
 }
@@ -198,26 +208,31 @@ const DIRECTIONS_WGSL = OUTLINE_TARGET_DIRECTIONS.map(([x, y]) => `vec2<i32>(${x
 const INK_FRAGMENT_WGSL = /* wgsl */ `
 // ${OUTLINE_TARGET_SHADER_MARKER}
 /* @aura3d-bindings */
-fn outlineCoveredAt(pixel: vec2<i32>) -> bool {
+fn outlineCoverageAt(pixel: vec2<i32>) -> i32 {
   let size = vec2<i32>(textureDimensions(u_outlineMaskTexture));
-  if (pixel.x < 0 || pixel.y < 0 || pixel.x >= size.x || pixel.y >= size.y) { return false; }
+  if (pixel.x < 0 || pixel.y < 0 || pixel.x >= size.x || pixel.y >= size.y) { return 0; }
   let d = textureLoad(u_outlineMaskTexture, pixel, 0);
   let reversed = aura.u_outlineParams.w > 0.5;
-  if ((!reversed && d >= ${OUTLINE_TARGET_EMPTY_DEPTH.toFixed(5)}) || (reversed && d <= ${(1 - OUTLINE_TARGET_EMPTY_DEPTH).toFixed(5)})) { return false; }
-  if (aura.u_outlineParams.z < 0.5) { return true; }
+  if ((!reversed && d >= ${OUTLINE_TARGET_EMPTY_DEPTH.toFixed(5)}) || (reversed && d <= ${(1 - OUTLINE_TARGET_EMPTY_DEPTH).toFixed(5)})) { return 0; }
+  if (aura.u_outlineParams.z < 0.5) { return 1; }
   let scene = textureLoad(u_outlineSceneTexture, pixel, 0);
-  return select(d <= scene + aura.u_outlineParams.y, d >= scene - aura.u_outlineParams.y, reversed);
+  return select(2, 1, select(d <= scene + aura.u_outlineParams.y, d >= scene - aura.u_outlineParams.y, reversed));
 }
 @fragment fn fs_main(@builtin(position) position: vec4<f32>) -> @location(0) vec4<f32> {
   let pixel = vec2<i32>(position.xy);
-  if (outlineCoveredAt(pixel)) { discard; }
+  let center = outlineCoverageAt(pixel);
+  if (center == 1) { discard; }
+  var hidden = false;
   let dirs = array<vec2<i32>, 8>(${DIRECTIONS_WGSL});
   for (var step: i32 = 1; step <= ${OUTLINE_TARGET_MAX_RADIUS}; step += 1) {
     if (f32(step) > aura.u_outlineParams.x) { break; }
     for (var k: i32 = 0; k < 8; k += 1) {
-      if (outlineCoveredAt(pixel + dirs[k] * step)) { return aura.u_outlineColor; }
+      let neighbor = outlineCoverageAt(pixel + dirs[k] * step);
+      if (neighbor == 1) { return aura.u_outlineColor; }
+      hidden = hidden || (center == 0 && neighbor == 2);
     }
   }
+  if (hidden && aura.u_outlineHiddenColor.a > 0.0) { return aura.u_outlineHiddenColor; }
   discard;
   return vec4<f32>(0.0);
 }
@@ -234,6 +249,7 @@ export const OUTLINE_TARGET_WEBGPU_SHADER: ShaderSources = {
     { name: "u_outlineMask", kind: "depth2d", required: true },
     { name: "u_outlineScene", kind: "depth2d", required: true },
     { name: "u_outlineColor", kind: "vec4", required: true },
+    { name: "u_outlineHiddenColor", kind: "vec4", required: true },
     { name: "u_outlineParams", kind: "vec4", required: true },
     { name: "u_outlineTexel", kind: "vec2", required: true }
   ]
@@ -257,6 +273,8 @@ export interface OutlineTargetPassInput {
   readonly height: number;
   /** RGBA 0..255 (the compiler's outline colour). Default the compiler default #ff9822. */
   readonly color?: readonly [number, number, number, number];
+  /** RGBA 0..255 for the occluded silhouette, opt-in and only drawn with scene depth. */
+  readonly hiddenInkColor?: readonly [number, number, number, number];
   /** Ring width in px, 1..6. Default 3. */
   readonly radius?: number;
   /** 0..1. Default 0.9. */
@@ -365,7 +383,8 @@ export class OutlineTargetPass {
       });
       this.triangle ??= device.createBuffer("vertex", 24, new Float32Array([-1, -1, 3, -1, -1, 3]));
       const color = input.color ?? [255, 152, 34, 255];
-      const opacity = Math.max(0, Math.min(1, input.opacity ?? 0.9)) * ((color[3] ?? 255) / 255);
+      const hidden = input.hiddenInkColor ?? [0, 0, 0, 0];
+      const opacity = Math.max(0, Math.min(1, input.opacity ?? 0.9));
       device.setRenderTarget(input.output);
       const draw = webgpu && device.drawChecked ? device.drawChecked.bind(device) : device.draw.bind(device);
       draw({
@@ -379,7 +398,8 @@ export class OutlineTargetPass {
         uniforms: new Map<string, UniformValue>([
           ["u_outlineMask", new TextureBinding({ name: "u_outlineMask", texture: maskDepth, sampler: NEAREST() })],
           ["u_outlineScene", new TextureBinding({ name: "u_outlineScene", texture: sceneDepth ?? maskDepth, sampler: NEAREST() })],
-          ["u_outlineColor", [color[0] / 255, color[1] / 255, color[2] / 255, opacity]],
+          ["u_outlineColor", [color[0] / 255, color[1] / 255, color[2] / 255, opacity * (color[3] / 255)]],
+          ["u_outlineHiddenColor", [hidden[0] / 255, hidden[1] / 255, hidden[2] / 255, sceneDepth ? opacity * (hidden[3] / 255) : 0]],
           ["u_outlineParams", [radius, OUTLINE_TARGET_DEPTH_BIAS, sceneDepth ? 1 : 0, reversed ? 1 : 0]],
           ["u_outlineTexel", [1 / width, 1 / height]]
         ])
