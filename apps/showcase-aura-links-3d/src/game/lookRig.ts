@@ -46,6 +46,16 @@ export function courseLutPreset(course: CourseId): LinksLutPreset {
   return COURSE_LUT_PRESETS[course];
 }
 
+/**
+ * 6.0 uplift (round 2): an authored broadcast grade next to the look. The real-GPU 6.0 frame of St Auroras still read
+ * as a grey-blue wash with the row grade alone (AgX desaturates the pale sky and the blue-lit turf). An authored grade
+ * merges over the look's field by field (engine lookGrade.ts), so this adds what the look grade cannot carry: vibrance
+ * for the turf and sky, cooler lifted blacks and warm sunrise highlights.
+ */
+export const COURSE_BROADCAST_GRADE: Readonly<Partial<Record<CourseId, { readonly vibrance: number; readonly lift: readonly [number, number, number]; readonly gain: readonly [number, number, number] }>>> = {
+  stAuroras: { vibrance: 0.32, lift: [-0.012, -0.004, 0.01], gain: [1.08, 1.04, 0.97] }
+};
+
 /** 5.7.2 stylized sky-gradient backdrop spec for flat-horizon courses (`captureEnvironment: false, affectsFog: true`). */
 export interface LinksSkyGradientSpec {
   readonly zenith: string;
@@ -67,18 +77,21 @@ export interface LinksSkyGradientSpec {
 
 export const COURSE_SKY_GRADIENTS: Readonly<Partial<Record<CourseId, LinksSkyGradientSpec>>> = {
   stAuroras: {
-    zenith: "#3d6b99",
-    mid: { color: "#88adc7", blend: [0.02, 0.24] },
-    horizon: "#d6dde2",
+    zenith: "#2c5f9a",
+    mid: { color: "#7fa9cf", blend: [0.02, 0.24] },
+    // 6.0 uplift: a clear cold-blue horizon (was near-white #d6dde2) and half the haze (0.34 -> 0.14), so the sky stops
+    // reading as overcast; a warm sunrise glow lobe and a hotter disc (1.6 -> 4) for the bloom to catch
+    // round 3: the gradient is now the visible sky (HDRI not drawn): cool blue zenith to a warm peach horizon band
+    horizon: "#f0c9a0",
     ground: "#5c7065",
     zenithBlend: [0.2, 0.72],
-    haze: { color: "#b6cad6", intensity: 0.34, falloff: 7.2 },
+    haze: { color: "#f2d2b0", intensity: 0.16, falloff: 7.2 },
     sun: {
       azimuthDeg: COURSE_LOOKS.stAuroras.sun.azimuthDeg,
       elevationDeg: COURSE_LOOKS.stAuroras.sun.elevationDeg,
-      color: "#ffe4c4",
-      glow: [{ exponent: 18, intensity: 0.26 }],
-      discIntensity: 1.6,
+      color: "#ffd6a8",
+      glow: [{ exponent: 22, intensity: 0.8 }, { exponent: 4, intensity: 0.3 }],
+      discIntensity: 4,
       discSoftness: 0.45
     }
   },
@@ -257,9 +270,27 @@ export function buildCourseRig(course: CourseSpec, hole: HoleSpec, terrain: Hole
     );
   }
 
-  nodes.push(effects.contactShadows({ intensity: contactShadowIntensity(course), length: 0.32, steps: 16, lights: "sun" }).toJSON());
+  // 6.0 uplift: longer contact rays (0.32 -> 0.45 m) and production-strength GTAO (0.48 / 0.75 -> 1.15 / 1.0 m): the golfer's
+  // feet, the bag, the cart and the tree bases ground on the turf. Kept below 1.4 because the tree GLBs carry baked AO.
+  nodes.push(effects.contactShadows({ intensity: contactShadowIntensity(course), length: 0.45, steps: 16, lights: "sun" }).toJSON());
   if (tier === "high") {
-    nodes.push(effects.ambientOcclusion({ name: "course ambient occlusion", intensity: 0.48, radius: 0.75 }).toJSON());
+    nodes.push(effects.ambientOcclusion({ name: "course ambient occlusion", intensity: 1.15, radius: 1.0 }).toJSON());
+  }
+
+  const broadcast = COURSE_BROADCAST_GRADE[course.id];
+  if (broadcast) {
+    nodes.push(
+      effects.colorGrade({
+        name: "course broadcast grade",
+        contrast: row.grade.contrast,
+        saturation: row.grade.saturation,
+        temperature: row.grade.temperature,
+        tint: row.grade.tint,
+        vibrance: broadcast.vibrance,
+        lift: broadcast.lift,
+        gain: broadcast.gain
+      }).toJSON()
+    );
   }
 
   // Post beyond the preset (LINKS-04): the game's blanket vignette is gone; each course carries its own (or none).

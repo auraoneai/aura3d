@@ -310,6 +310,8 @@ function surfaceMaterial(course: CourseSpec, slot: LinksSurfaceSlot, color: stri
   return material.physical({
     color: mask && s.mask ? shade(color, MASK_COLOR_LIFT[s.mask.kind]) : color,
     roughness: s.roughness,
+    // 6.0 uplift (round 2): grass is not a mirror; at grazing view the full-strength sky IBL specular greyed the turf
+    ...(slot === "bunker" ? {} : { envMapIntensity: 0.6 }),
     ...(mask ? { texture: mask as any } : {}),
     ...(normal && s.normal ? { normal: normal as any, normalScale: s.normal.scale } : {}),
     ...(s.sheen > 0 ? { sheen: s.sheen, sheenRoughness: slot === "green" ? 0.44 : 0.58, sheenColor: shade(color, 1.38) } : {}),
@@ -1023,7 +1025,8 @@ function outputOptionsForCourse(course: CourseSpec, baseOutput: Record<string, u
     ...baseOutput,
     toneMapping: "agx",
     dither: true,
-    ...(lutEnabled ? { lut: { texture: lut.texture, size: lut.size, intensity: 0.28 } } : {}),
+    // 6.0 uplift: the broadcast LUT at 0.4 (was 0.28)
+    ...(lutEnabled ? { lut: { texture: lut.texture, size: lut.size, intensity: 0.4 } } : {}),
     ...(labOutputOverride ?? {})
   };
 }

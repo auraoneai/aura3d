@@ -53,7 +53,7 @@ describe("Aura Links art direction (GU47 WP-20, PRD §3.2)", () => {
     expect(direction.id).toBe("showcase-aura-links-3d");
     expect(direction.genre).toBe("golf-physics");
     expect(direction.lighting.fill).toBe("ibl");
-    expect(direction.lighting.environment).toEqual({ hdri: COURSE_LOOKS.stAuroras.hdri.id, background: "hdri" });
+    expect(direction.lighting.environment).toEqual({ hdri: COURSE_LOOKS.stAuroras.hdri.id, background: COURSE_LOOKS.stAuroras.hdri.drawn ? "hdri" : "sky" });
     expect(direction.signatureEffect).toMatch(/flyover/);
     expect(direction.palette.primary.length).toBeGreaterThanOrEqual(3);
   });

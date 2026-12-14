@@ -41,7 +41,8 @@ export default defineArtDirection({
     key: { type: "directional", colorTemperatureK: 4200, shadow: true },
     fill: "ibl",
     practicals: 4,
-    environment: { hdri: "kloppenheim_06_puresky", background: "hdri" },
+    // 6.0 uplift: the HDRI lights the boot course; the authored cold-sunrise gradient is the visible sky
+    environment: { hdri: "kloppenheim_06_puresky", background: "sky" },
     exposureEV: 0
   },
   framing: { rig: "shoulder", subjectHeightFraction: [0.22, 0.6], fovDeg: [30, 58], mobile: "both" },
