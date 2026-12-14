@@ -23,6 +23,8 @@ interface CaseResult {
   readonly probes: Readonly<Record<string, Rgba>>;
   /** Share of pixels in the central 60% whose red channel exceeds the green channel by more than 60. */
   readonly redShare: number;
+  /** Share of all pixels brighter than the background (sum of channels above 60): how much of the frame is drawn. */
+  readonly litShare: number;
   /**
    * Shading facets across the middle row: the number of distinct brightness plateaus (runs of at least 3 pixels
    * whose red channel stays within 2) and the largest brightness step between neighbouring pixels on the surface.
@@ -217,7 +219,9 @@ const base = (background = "#000000"): AuraSceneBuilder => scene()
  * Khronos PBR Neutral); an object is passed through as the authored output.
  */
 type CaseOutput = "plain" | { readonly toneMapping: "neutral" | "aces" | "none"; readonly exposure: number; readonly dither: boolean };
-const CASES: readonly { readonly id: string; readonly build: () => AuraSceneBuilder; readonly settle?: boolean; readonly output?: CaseOutput }[] = [
+/** `live`: runs after the first frames, on the mounted app; two more frames are drawn before the read. */
+type LiveApp = { readonly nodes: { require(id: string): { setMaterial(spec: AuraMaterialSpec): unknown } } };
+const CASES: readonly { readonly id: string; readonly build: () => AuraSceneBuilder; readonly settle?: boolean; readonly output?: CaseOutput; readonly live?: (app: LiveApp) => void }[] = [
   // Reference: a near green quad over a far red quad. Depth testing shows green in the middle.
   { id: "depth-default", build: () => base().add(quad("far-red", flat(RED), 0, 1.2, { renderOrder: 2 })).add(quad("near-green", flat(GREEN), 1, 0.7, { renderOrder: 1 })) },
   // depthFunc "always": the far red quad is drawn last and passes the depth test anyway, so it covers green.
@@ -337,7 +341,28 @@ const CASES: readonly { readonly id: string; readonly build: () => AuraSceneBuil
   { id: "model-polygon-offset-b", settle: true, build: () => modelScene(coplanarQuads(), "coplanar-b", { materialOverrides: [{ target: "B", polygonOffset: { factor: -4, units: -4096 } }] }) },
   // flatShading on a loaded material: the coarse sphere shows its facets.
   { id: "model-shading-smooth", settle: true, build: () => modelScene(litBall(), "ball-smooth", {}, true) },
-  { id: "model-shading-flat", settle: true, build: () => modelScene(litBall(), "ball-flat", { materialOverrides: [{ flatShading: true }] }, true) }
+  { id: "model-shading-flat", settle: true, build: () => modelScene(litBall(), "ball-flat", { materialOverrides: [{ flatShading: true }] }, true) },
+  // wireframe: the triangle edges of the mesh as lines, the faces empty. Control: a solid unlit red box.
+  { id: "wire-solid", build: () => base().add(primitives.box({ name: "box", size: [1.2, 1.2, 1.2], material: flat(RED) })) },
+  { id: "wire-pbr", build: () => base().add(primitives.box({ name: "box", size: [1.2, 1.2, 1.2], material: flat(RED, { wireframe: true }) })) },
+  // The lines take the material's own colour and lighting: a lit sphere, brighter toward the key light.
+  { id: "wire-lit-sphere", build: () => litSphere({ wireframe: true }) },
+  // A custom shader, a builder with its own option type, and an instanced mesh.
+  { id: "wire-custom", build: () => base().add(primitives.box({ name: "box", size: [1.2, 1.2, 1.2], material: material.custom({ ...CUSTOM_RED, wireframe: true }) })) },
+  { id: "wire-toon", build: () => base().add(lights.directional({ name: "key", color: "#ffffff", intensity: 3 }).position(1, 2, 4))
+    .add(primitives.box({ name: "box", size: [1.2, 1.2, 1.2], material: material.toon({ color: "#ff0000", shadowColor: "#ff0000", wireframe: true }) })) },
+  // Lines are depth tested like the surface: a solid green quad in front hides the part of the cage behind it.
+  { id: "wire-depth", build: () => base().add(primitives.box({ name: "box", size: [1.2, 1.2, 1.2], material: flat(RED, { wireframe: true }) })).add(quad("front-green", flat(GREEN), 2, 0.5)) },
+  // Culling is off for the lines: with `side: "back"` the cage is still drawn.
+  { id: "wire-side-back", build: () => base().add(primitives.box({ name: "box", size: [1.2, 1.2, 1.2], material: flat(RED, { wireframe: true, side: "back" }) })) },
+  // An imported model: the material named "Near" as wireframe, "Far" solid behind it.
+  { id: "wire-model-named", settle: true, build: () => modelScene(stackedQuads(), "stacked-wire", { materialOverrides: [{ target: "Near", wireframe: true }] }) },
+  { id: "wire-model-all", settle: true, build: () => modelScene(stackedQuads(), "stacked-wire-all", { material: material.pbr({ wireframe: true }) }) },
+  // Switched on a live material: the box is mounted solid, then `handle.setMaterial` turns the flag on, then off.
+  { id: "wire-live-on", build: () => base().add(primitives.box({ name: "box", size: [1.2, 1.2, 1.2], material: flat(RED) }).runtime({ id: "live-box" })),
+    live: (app) => { app.nodes.require("live-box").setMaterial(flat(RED, { wireframe: true })); } },
+  { id: "wire-live-off-again", build: () => base().add(primitives.box({ name: "box", size: [1.2, 1.2, 1.2], material: flat(RED, { wireframe: true }) }).runtime({ id: "live-box" })),
+    live: (app) => { app.nodes.require("live-box").setMaterial(flat(RED)); } }
 ];
 
 /** The builder names of the `builder-*` cases, read by the spec through the result. */
@@ -382,6 +407,12 @@ function redShare(frame: { data: Uint8ClampedArray; width: number; height: numbe
     total += 1;
   }
   return red / total;
+}
+
+function litShare(frame: { data: Uint8ClampedArray; width: number; height: number }): number {
+  let lit = 0;
+  for (let offset = 0; offset < frame.data.length; offset += 4) if (frame.data[offset]! + frame.data[offset + 1]! + frame.data[offset + 2]! > 60) lit += 1;
+  return lit / (frame.width * frame.height);
 }
 
 /** Brightness plateaus and steps along the middle row, over the pixels that belong to a surface (red above 12). */
@@ -446,6 +477,10 @@ async function renderCase(entry: (typeof CASES)[number]): Promise<CaseResult> {
     await app.ready();
     for (let frame = 0; frame < 3; frame += 1) await app.stepAsync(1 / 60);
     if (entry.settle) await settle(app);
+    if (entry.live) {
+      entry.live(app as unknown as LiveApp);
+      for (let frame = 0; frame < 2; frame += 1) await app.stepAsync(1 / 60);
+    }
     const frame = await readPresented(app);
     const diagnostics = app.diagnostics();
     return {
@@ -463,9 +498,14 @@ async function renderCase(entry: (typeof CASES)[number]): Promise<CaseResult> {
         outer: probe(frame, 0.5, 0.14),
         // Inside the unit box and outside the 0.5 quad placed inside it.
         boxWall: probe(frame, 0.5, 0.32),
+        // Inside a face of the 1.2 box, away from its edges and its diagonal: empty when the box is a wireframe.
+        face: probe(frame, 0.5, 0.36),
+        // On the top edge of the 1.2 box (the view spans 2 units, so the edge is at 20% from the top).
+        edge: probe(frame, 0.36, 0.2),
         corner: probe(frame, 0.04, 0.04)
       },
       redShare: redShare(frame),
+      litShare: litShare(frame),
       facets: facets(frame),
       width: frame.width,
       height: frame.height,
@@ -491,8 +531,8 @@ async function main(): Promise<void> {
       // One case that cannot mount must not hide the results of the others.
       const zero: Rgba = [0, 0, 0, 0];
       cases.push({
-        id: entry.id, backend: requested, drawCalls: 0, errors: [], warnings: [], shaderFailures: [], probes: { center: zero, ring: zero, outer: zero, boxWall: zero, corner: zero },
-        redShare: 0, facets: { plateaus: 0, largestStep: 0, surfacePixels: 0 }, width: 0, height: 0, dataUrl: "", failure: error instanceof Error ? `${error.message}\n${error.stack ?? ""}` : String(error)
+        id: entry.id, backend: requested, drawCalls: 0, errors: [], warnings: [], shaderFailures: [], probes: { center: zero, ring: zero, outer: zero, boxWall: zero, corner: zero, face: zero, edge: zero },
+        redShare: 0, litShare: 0, facets: { plateaus: 0, largestStep: 0, surfacePixels: 0 }, width: 0, height: 0, dataUrl: "", failure: error instanceof Error ? `${error.message}\n${error.stack ?? ""}` : String(error)
       });
     }
   }

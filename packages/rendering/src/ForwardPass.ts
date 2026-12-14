@@ -11,6 +11,7 @@ import { MaterialInstance } from "./MaterialInstance";
 import { PortableShaderMaterial, type PortableShaderUniformDescriptor } from "./PortableShaderMaterial";
 import { DepthPreviewMaterial } from "./DepthPreviewMaterial";
 import { identityInstanceAttributes } from "./forward/IdentityInstanceBinding";
+import { materialDrawsWireframe, wireframeLineState, wireframeRenderItem } from "./forward/WireframeDraw";
 import { PBRMaterial } from "./PBRMaterial";
 import { TexturedPBRMaterial } from "./TexturedPBRMaterial";
 import { InstancedPBRMaterial } from "./InstancedPBRMaterial";
@@ -2073,6 +2074,8 @@ export class ForwardPass extends BaseRenderPass {
     // threejs-parity L7/SG-09: three's Object3D.onBeforeRender fires
     // immediately before the draw call.
     if (!preflight) item.onBeforeRender?.(item);
+    item = wireframeRenderItem(sourceItem) ?? sourceItem;
+    if (item !== sourceItem && (combined || staticCapture)) return false;
     // Local-shadow remapping can copy a light. Rebuild that list after the
     // user callback so profile visibility and transforms are from this draw.
     if (!this.passLightsStable && (this.options.photometricFrame || this.options.projectedSpotFrame)) {
@@ -2088,7 +2091,7 @@ export class ForwardPass extends BaseRenderPass {
     const material = item.material ?? new UnlitMaterial();
     const baseMaterial = getBaseMaterial(material);
     const previewClipRange = baseMaterial instanceof DepthPreviewMaterial
-      ? validateDepthPreviewDraw(item, baseMaterial, this.options, device) : undefined;
+      ? validateDepthPreviewDraw(sourceItem, baseMaterial, this.options, device) : undefined;
     // A portable/custom point material whose WGSL vertex stage declares `@aura3d-point-list` draws as a plain WebGPU
     // point list (one pixel per point: WebGPU has no point size) through the ordinary draw path, like any custom draw.
     const nativePoint = device.kind === "webgpu" && item.geometry.topology === "points" && !declaresWebgpuPointList(baseMaterial);
@@ -2561,7 +2564,7 @@ export class ForwardPass extends BaseRenderPass {
     }
     if (previewClipRange !== undefined && baseMaterial instanceof DepthPreviewMaterial) {
       // Draw hooks can mutate the item or frame after the initial preflight.
-      const currentRange = validateDepthPreviewDraw(item, baseMaterial, this.options, device);
+      const currentRange = validateDepthPreviewDraw(sourceItem, baseMaterial, this.options, device);
       bindDepthPreviewFrameUniforms(this.options, item, baseMaterial, shader, uniforms, currentRange);
     }
     let transientPalette: TextureBinding | undefined;
@@ -3410,7 +3413,9 @@ export class ForwardPass extends BaseRenderPass {
   ): RenderPipeline {
     const depthConvention = device.getDepthConvention?.();
     const reversedDepth = depthConvention?.mode === "reversed";
-    const itemState = renderStateForItem(baseMaterial.renderState, item, usesGeometryMatrix);
+    // r187 parity (s04b): the edge lines of a wireframe material have no facing and take no polygon offset.
+    const wireframeLines = geometry.topology === "lines" && materialDrawsWireframe(item.material);
+    const itemState = wireframeLines ? wireframeLineState(baseMaterial.renderState) : renderStateForItem(baseMaterial.renderState, item, usesGeometryMatrix);
     // Material compares and offsets are authored in standard-depth terms.
     const originalState = reversedDepth ? renderStateForDepthConvention(itemState, depthConvention) : itemState;
     const renderState = this.options.nativeDepthCoverage ? { ...originalState,
@@ -3421,7 +3426,7 @@ export class ForwardPass extends BaseRenderPass {
     const attrsId = ForwardPass.weakId(ForwardPass.requiredAttributeIds, () => ForwardPass.nextRequiredAttributeId++, baseMaterial.requiredAttributes);
     // `renderStateForItem` returns the SAME object for the unflipped case, so
     // the flip bit is the only per-item term needed in the key.
-    const key = `${shader.id}|${vertexFormatId}|${geometry.topology ?? "triangles"}|${renderStateId}:${itemState === baseMaterial.renderState ? 0 : 1}|${attrsId}|coverage:${this.options.nativeDepthCoverage ? 1 : 0}|weighted:${this.options.weightedTransparency?.phase ?? "none"}|depth:${reversedDepth ? "reversed" : "standard"}`;
+    const key = `${shader.id}|${vertexFormatId}|${geometry.topology ?? "triangles"}|${renderStateId}:${wireframeLines ? 2 : itemState === baseMaterial.renderState ? 0 : 1}|${attrsId}|coverage:${this.options.nativeDepthCoverage ? 1 : 0}|weighted:${this.options.weightedTransparency?.phase ?? "none"}|depth:${reversedDepth ? "reversed" : "standard"}`;
     let cache = ForwardPass.pipelineCaches.get(device);
     if (!cache) {
       cache = new Map();

@@ -121,7 +121,6 @@ export function materialIgnoredOptions(spec: AuraMaterialSpec | undefined): read
  * the material reports it as an `option-ignored` degradation (never a silent no-op), with the Aura3D spelling to use.
  */
 const THREE_MATERIAL_UNSUPPORTED: Readonly<Record<string, string>> = {
-  wireframe: "no material wireframe; use geometry.wireframe(source) for a line mesh",
   map: "use texture: assets.<key> (a typed texture asset)",
   normalMap: "use normal: assets.<key>",
   aoMap: "use occlusionMap: assets.<key>",
