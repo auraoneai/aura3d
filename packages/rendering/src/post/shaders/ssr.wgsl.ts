@@ -28,7 +28,8 @@
 /** Byte size of `SsrTraceUniforms` (two mat4 + 12 scalars, 16-byte aligned). */
 export const SSR_TRACE_UNIFORM_BYTES = 176;
 
-export const SSR_TRACE_WGSL = /* wgsl */ `
+function traceShader(guided: boolean): string {
+  return /* wgsl */ `
 struct SsrTraceUniforms {
   projection: mat4x4<f32>,
   inverseProjection: mat4x4<f32>,
@@ -49,6 +50,8 @@ struct SsrTraceUniforms {
 @group(0) @binding(1) var u_sampler: sampler;
 @group(0) @binding(2) var u_color: texture_2d<f32>;
 @group(0) @binding(3) var u_depth: texture_depth_2d;
+${guided ? `@group(0) @binding(4) var u_ssrNormalDepth: texture_2d<f32>;
+@group(0) @binding(5) var u_ssrSpecular: texture_2d<f32>;` : ""}
 
 fn ssrNdc(uv: vec2<f32>) -> vec2<f32> {
   return vec2<f32>(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0);
@@ -86,7 +89,7 @@ fn fs_ssr_trace(@builtin(position) fragCoord: vec4<f32>) -> @location(0) vec4<f3
   // The full-res pixel under this half-res texel, and its +x / +y neighbours, at exact pixel centres: the GLSL
   // gl_FragCoord / halfSize lands on a pixel boundary, and the nearest-pixel lookup then picks either side by
   // rounding, which flips the reconstructed normal on whole rows (the trace dropped those rows: horizontal stripes).
-  let pixel = floor(fragCoord.xy * 2.0);
+  let pixel = min(floor(fragCoord.xy * 2.0), u_ssr.size - vec2f(1.0));
   let uv = (pixel + vec2<f32>(0.5)) / u_ssr.size;
   let z = linearDepthAt(uv);
   if (z <= 0.0 || z >= u_ssr.far * 0.999) { return vec4<f32>(0.0); }
@@ -113,12 +116,22 @@ fn fs_ssr_trace(@builtin(position) fragCoord: vec4<f32>) -> @location(0) vec4<f3
   let planarTol = max(0.055, z * 0.018 + perspectiveScale * 0.85);
   let stepTol = max(0.28, z * 0.075 + perspectiveScale * 1.35);
   if (ddx > planarTol || ddy > planarTol || stepX > stepTol || stepY > stepTol) { return vec4<f32>(0.0); }
-  var n = normalize(cross(dx, dy));
+  ${guided ? `let surface = textureLoad(u_ssrNormalDepth, vec2i(pixel), 0);
+  let specular = textureLoad(u_ssrSpecular, vec2i(pixel), 0);
+  let normalLength = length(surface.xyz);
+  if (normalLength < 0.99 || abs(surface.w - z) > max(z * 0.002, 0.001)) { return vec4f(0.0); }
+  var n = surface.xyz / normalLength;
+  let metallic = clamp(normalLength - 1.0, 0.0, 1.0);
+  let f0 = specular.rgb;
+  let roughness = clamp(specular.a, 0.0, 1.0);` : `var n = normalize(cross(dx, dy));
+  let f0 = vec3f(0.04);
+  let roughness = u_ssr.roughness;
+  let metallic = 0.0;`}
   let v = select(normalize(p), vec3<f32>(0.0, 0.0, -1.0), u_ssr.ortho > 0.5);
   if (dot(n, v) > 0.0) { n = -n; }
   let r = normalize(reflect(v, n));
 
-  let roughnessGate = (1.0 - smoothstep(0.35, 0.5, u_ssr.roughness)) * mix(1.0, 0.38, clamp(u_ssr.roughness * 2.0, 0.0, 1.0));
+  let roughnessGate = (1.0 - smoothstep(0.35, 0.5, roughness)) * mix(1.0, 0.38, clamp(roughness * 2.0, 0.0, 1.0));
   let facing = 1.0 - smoothstep(0.0, 0.6, r.z);
   if (roughnessGate <= 0.0 || facing <= 0.0) { return vec4<f32>(0.0); }
 
@@ -169,14 +182,24 @@ fn fs_ssr_trace(@builtin(position) fragCoord: vec4<f32>) -> @location(0) vec4<f3
   let edgeFade = 1.0 - smoothstep(0.82, 0.99, max(edge.x, edge.y));
   let distanceFade = (1.0 - travelled) * (1.0 - travelled * 0.65);
   let cosTheta = clamp(dot(-v, n), 0.0, 1.0);
-  let fresnel = 0.04 + 0.52 * pow(1.0 - cosTheta, 5.0);
-  let confidence = clamp(edgeFade * distanceFade * facing * roughnessGate * fresnel, 0.0, 0.85);
-  let rawRadiance = textureSampleLevel(u_color, u_sampler, clamp(hitUv, vec2<f32>(0.0), vec2<f32>(1.0)), 0.0).rgb;
+  let fresnel = mix(f0, vec3f(1.0), pow(1.0 - cosTheta, 5.0));
+  let confidence = clamp(edgeFade * distanceFade * facing * roughnessGate, 0.0, 0.85);
+  let current = textureSampleLevel(u_color, u_sampler, hitUv, 0.0).rgb;
+  let radius = vec2f(roughness * roughness * mix(14.0, 10.0, metallic)) / u_ssr.size;
+  let neighbors = textureSampleLevel(u_color, u_sampler, hitUv + vec2f(radius.x, 0.0), 0.0).rgb
+                + textureSampleLevel(u_color, u_sampler, hitUv - vec2f(radius.x, 0.0), 0.0).rgb
+                + textureSampleLevel(u_color, u_sampler, hitUv + vec2f(0.0, radius.y), 0.0).rgb
+                + textureSampleLevel(u_color, u_sampler, hitUv - vec2f(0.0, radius.y), 0.0).rgb;
+  let rawRadiance = mix(current, neighbors * 0.25, min(roughness * 2.0, 0.8));
   let peak = max(max(rawRadiance.r, rawRadiance.g), rawRadiance.b);
   let radiance = rawRadiance / (1.0 + max(0.0, peak - 0.85) * 0.55);
-  return vec4<f32>(radiance, confidence);
+  return vec4<f32>(radiance * fresnel, confidence);
 }
 `;
+}
+
+export const SSR_TRACE_WGSL = traceShader(false);
+export const SSR_GUIDED_TRACE_WGSL = traceShader(true);
 
 export const SSR_COMPOSITE_WGSL = /* wgsl */ `
 struct SsrCompositeUniforms {
@@ -202,3 +225,5 @@ fn fs_ssr_composite(@builtin(position) fragCoord: vec4<f32>) -> @location(0) vec
 
 /** The trace over a multisampled depth attachment (sample 0; `textureLoad` takes the sample index where the mip was). */
 export const SSR_TRACE_MSAA_WGSL = SSR_TRACE_WGSL.replace("var u_depth: texture_depth_2d;", "var u_depth: texture_depth_multisampled_2d;");
+
+export const SSR_GUIDED_TRACE_MSAA_WGSL = SSR_GUIDED_TRACE_WGSL.replace("var u_depth: texture_depth_2d;", "var u_depth: texture_depth_multisampled_2d;");

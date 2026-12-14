@@ -693,6 +693,10 @@ export type { SkinnedLitMaterialOptions } from "./SkinnedLitMaterial";
 export { MorphUnlitMaterial } from "./MorphUnlitMaterial";
 export type { MorphUnlitMaterialOptions } from "./MorphUnlitMaterial";
 export { DEFAULT_PBR_SHADER_MARKER, DEFAULT_PBR_SHADER_NAME, PBRMaterial } from "./PBRMaterial";
+export { diffuseCharacterFrame, createCharacterDiffusionPasses } from "./post/CharacterDiffusion";
+export type { CharacterDiffusionInput, CharacterDiffusionResult, CharacterDiffusionPlanes } from "./post/CharacterDiffusion";
+export { hairCoverageMips, resolveHairOptics, resolveSkinOptics, skinTransmittance } from "./materials/CharacterSurface";
+export type { CharacterSurface, SkinOptics, HairOptics, CharacterRgb } from "./materials/CharacterSurface";
 export type { PBRMaterialOptions } from "./PBRMaterial";
 export { DEFAULT_PBR_ENVIRONMENT_INTENSITY, DEFAULT_PBR_PROCEDURAL_ENVIRONMENT_MAP } from "./PBRLightingDefaults";
 export { NormalMappedPBRMaterial } from "./NormalMappedPBRMaterial";
@@ -1202,6 +1206,8 @@ export type {
   CascadeSplitOptions,
   ShadowCascade
 } from "./CascadedShadowMaps";
+export { inspectForwardResources } from "./renderer/ViewResourcePlan";
+export type { ViewResourcePlan, InspectedView } from "./renderer/ViewResourcePlan";
 export { DEFAULT_RENDERER_AUTO_FRAME_OPTIONS, DEFAULT_RENDERER_DIRECT_LIGHTING, DEFAULT_RENDERER_ENVIRONMENT_LIGHTING, Renderer } from "./Renderer";
 export { GaussianSplatRenderer, gaussianSphericalHarmonicBasis, gaussianSplatGpuInstanceBytes, GAUSSIAN_SPLAT_DEFAULT_MAX_GPU_BYTES, GAUSSIAN_SPLAT_DEFAULT_MAX_SPLATS, GAUSSIAN_SPLAT_SHADER } from "./GaussianSplatRenderer.js";
 export type { GaussianSplatCloud, GaussianSplatDrawInput, GaussianSplatFrame, GaussianSplatGpuSortStatus, GaussianSplatPreparedFrame, GaussianSplatRenderOptions, GaussianSplatTransparentRun } from "./GaussianSplatRenderer.js";

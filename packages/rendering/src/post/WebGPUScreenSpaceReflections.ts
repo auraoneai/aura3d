@@ -22,7 +22,7 @@ export const WEBGPU_PRECHECK_ASSUMES_DEPTH_TEXTURES = true;
  * trace reads the multisampled attachment, which every native WebGPU target can bind.
  */
 export function webgpuNativeDepthPostStages(assumeDepthTextures = WEBGPU_PRECHECK_ASSUMES_DEPTH_TEXTURES): readonly string[] {
-  return assumeDepthTextures ? ["ssr", "ssr:msaa"] : ["ssr:msaa"];
+  return assumeDepthTextures ? ["ssr", "ssr:msaa", "taa"] : ["ssr:msaa"];
 }
 
 /** Frame inputs the renderer attaches to the `ssr` pass on WebGPU. */

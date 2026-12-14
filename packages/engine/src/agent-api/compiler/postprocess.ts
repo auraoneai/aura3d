@@ -202,7 +202,9 @@ export function createProductionRuntimePostprocess(
   if (runtimeQuality && runtimeQuality.pinnedSampleCount === undefined && resolvedAa) {
     runtimeQuality.pinnedSampleCount = resolvedAa.sampleCount;
   }
-  const temporalRequested = temporalSupported && (Boolean(authoredMotionBlur) || authoredAntiAlias?.mode === "taa" || resolvedAa?.mode === "taa");
+  // A resolved coverage fallback must not leave the legacy TAA twin active.
+  const taaRequested = (resolvedAa ? resolvedAa.mode : authoredAntiAlias?.mode) === "taa";
+  const temporalRequested = temporalSupported && (Boolean(authoredMotionBlur) || taaRequested);
   const sceneKey = productionTemporalSceneKey(authoredSnapshot, attach?.temporalSceneIdentity);
   const fxaaRequested = resolvedAa ? resolvedAa.mode === "fxaa" : (authoredAntiAlias?.mode ?? "fxaa") === "fxaa";
   const outlineChannels = colorToRgba(authoredOutline?.color ?? "#ff9822");
@@ -218,7 +220,7 @@ export function createProductionRuntimePostprocess(
     ...(temporalRequested ? {
       temporal: { sceneKey, ...(attach?.frameTime !== undefined ? { frameTime: attach.frameTime } : {}) },
       ...(authoredMotionBlur ? { motionBlur: { samples: 8, scale: clampNumber(authoredMotionBlur.intensity ?? .5, 0, 2) } } : {}),
-      ...(authoredAntiAlias?.mode === "taa" || resolvedAa?.mode === "taa" ? { taa: { blend: .9 } } : {})
+      ...(taaRequested ? { taa: { blend: .9 } } : {})
     } : {}),
     ...(bloomRequested ? {
       bloom: {
@@ -385,7 +387,7 @@ export function createProductionRuntimePostprocess(
     // §6.8 (Phase 5): the C-27 row for the resolved tier gates which authored
     // or preset-contributed stages run (GTAO samples, DOF/MB enables, grain/CA).
     const tierResolution = resolvePostTier(tierSettings, resolvedTier, {
-      taaResolved: resolvedAa?.mode === "taa" || authoredAntiAlias?.mode === "taa",
+      taaResolved: taaRequested,
       autoExposureAuthored: authoredPostContext?.output?.autoExposure !== undefined && authoredPostContext?.output?.autoExposure !== false
     });
     const pipelineResult = createRootPostPipeline(snapshot, snapshot.camera, authoredPostContext?.output, tierSettings, lights, tierResolution, attach?.canvas, runtimeQuality?.renderScale);
@@ -535,7 +537,8 @@ function webgpuDepthStagesMissing(post: RendererPostProcessOptions, nativeDepthS
   if (!v2Bag) return missing;
   const bag = post.pipeline as { ssr?: unknown; taa?: unknown; antiAliasing?: unknown };
   if (bag.ssr && !native("ssr")) missing.push("ssr");
-  if (bag.taa || bag.antiAliasing === "taa") missing.push("taa");
+  if ((bag.taa || bag.antiAliasing === "taa") && (!native("taa") || !post.temporal || !post.taa
+    || post.execution === "cpu-deterministic" || (post.sampleCount ?? 1) !== 1)) missing.push("taa");
   return missing;
 }
 

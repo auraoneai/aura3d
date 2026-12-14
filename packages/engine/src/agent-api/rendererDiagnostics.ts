@@ -132,8 +132,8 @@ export function createRendererDiagnosticReport(
   if (ssrNode && ssrGate < 1) {
     const roughness = (ssrNode as { readonly roughness?: number }).roughness;
     warnings.push(ssrGate <= 0
-      ? `SSR_ROUGHNESS_GATED: screenSpaceReflections roughness ${roughness} is at or above the ${SSR_GATE_END} cutoff, so the reflection is zero on every pixel; \`roughness\` is the frame-wide surface roughness (no per-pixel roughness yet), not a cutoff: use ${SSR_GATE_START} or less for full-strength reflections`
-      : `SSR_ROUGHNESS_GATED: screenSpaceReflections roughness ${roughness} scales every reflection to ${ssrGate.toFixed(2)} (the gate fades from ${SSR_GATE_START} to ${SSR_GATE_END}); \`roughness\` is the frame-wide surface roughness, not a cutoff`);
+      ? `SSR_ROUGHNESS_GATED: on the fallback path without material guides, roughness ${roughness} makes reflection zero on every pixel. Use ${SSR_GATE_START} or less for full fallback strength.`
+      : `SSR_ROUGHNESS_GATED: on the fallback path without material guides, roughness ${roughness} scales every reflection to ${ssrGate.toFixed(2)}. The gate fades from ${SSR_GATE_START} to ${SSR_GATE_END}.`);
   }
   if (colorGradeNode && (colorGradeNode.exposure ?? 1) !== 1) warnings.push("color-grade exposure is recorded but has no native grade target yet; contrast/saturation execute");
   if (colorGradeNode && (colorGradeNode.shadows !== undefined || colorGradeNode.highlights !== undefined)) warnings.push("color-grade shadows/highlights are recorded but have no native grade target yet; contrast/saturation execute");

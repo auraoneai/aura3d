@@ -406,6 +406,8 @@ describe("xr input rig: sources connect, disconnect and change slots", () => {
     expect([slot.connected, slot.grip.visible, slot.hand.visible, slot.joint("wrist").visible]).toEqual([false, false, false, false]);
 
     await runtime.enter("immersive-vr");
+    frame(); // A late callback from the old lease must not update the new one.
+    expect(events).toEqual(["connected", "disconnected"]);
     frame();
     expect(events).toEqual(["connected", "disconnected", "connected"]);
     expect(slot.grip.visible).toBe(true);

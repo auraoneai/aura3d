@@ -369,12 +369,24 @@ export interface RenderResourceCopyOptions {
   readonly aspect?: "color" | "depth";
   readonly sourceAttachment?: number;
   readonly destinationAttachment?: number;
+  /** Absolute mip indices in the source and destination textures. */
+  readonly sourceMipLevel?: number;
+  readonly destinationMipLevel?: number;
+  /** Array layer, cube face, or volume slice of each layered target. */
+  readonly sourceLayer?: number;
+  readonly destinationLayer?: number;
+  /** Unscaled, bottom-left rectangle in the selected mip levels. Defaults to a whole-image copy. */
+  readonly region?: RenderTargetColorRegion;
   readonly signal?: AbortSignal;
 }
 
 /** Attachment-specific transfer. Results are caller-owned; abort discards staging/results. */
 export interface RenderResourceReadbackOptions {
   readonly target: RenderTarget;
+  /** Absolute mip index. Pixel bounds and origin are relative to this level. */
+  readonly mipLevel?: number;
+  /** Array layer, cube face or volume slice when passing a layered parent. */
+  readonly layer?: number;
   readonly attachment?: number;
   readonly signal?: AbortSignal;
 }
@@ -446,6 +458,45 @@ export function getRenderAttachmentIdentity(target: RenderTarget, aspect: "color
     throw new RenderDeviceError("Attachment dimensions do not match the target mip", "INVALID_RENDER_ATTACHMENT");
   }
   return { texture, format: texture.format, aspect, mipLevel, layer, sampleCount };
+}
+
+/** Keep transfer selection independent of the device's active draw target. */
+export function transferLayer(target: RenderTarget, layer?: number): RenderTarget {
+  if (layer === undefined) return target;
+  if (!Number.isSafeInteger(layer) || layer < 0) throw new RenderDeviceError("Invalid transfer layer", "INVALID_RENDER_ATTACHMENT", { layer });
+  const selected = target.layerTargets?.[layer] ?? (!target.layerTargets?.length && layer === (target.attachmentLayer ?? 0) ? target : undefined);
+  if (!selected || selected.disposed || (selected.attachmentLayer ?? 0) !== layer) {
+    throw new RenderDeviceError("Transfer layer is outside the live attachment", "INVALID_RENDER_ATTACHMENT", { layer });
+  }
+  return selected;
+}
+
+export function transferView(target: RenderTarget, aspect: "color" | "depth", attachment: number, mip?: number) {
+  const identity = getRenderAttachmentIdentity(target, aspect, attachment);
+  const mipLevel = mip ?? identity.mipLevel;
+  if (!Number.isSafeInteger(mipLevel) || mipLevel < 0 || mipLevel >= identity.texture.mipLevelCount ||
+      (mipLevel !== identity.mipLevel && (identity.sampleCount !== 1 || aspect !== "color" || identity.texture.dimension !== "2d" || target.attachmentMipLevel !== undefined))) {
+    throw new RenderDeviceError("Transfer mip is outside the attachment", "INVALID_RENDER_ATTACHMENT", { mipLevel });
+  }
+  const width = Math.max(1, Math.floor(identity.texture.width / 2 ** mipLevel));
+  const height = Math.max(1, Math.floor(identity.texture.height / 2 ** mipLevel));
+  return { ...identity, mipLevel, width, height };
+}
+
+export function transferRegion(read: ReturnType<typeof transferView>, write: ReturnType<typeof transferView>, region?: RenderTargetColorRegion): RenderTargetColorRegion {
+  if (!region && (read.width !== write.width || read.height !== write.height)) {
+    throw new RenderDeviceError("Copy attachments must have identical size and format", "INVALID_RESOURCE_COPY");
+  }
+  const { sourceX, sourceY, destinationX, destinationY, width, height } = region ?? {
+    sourceX: 0, sourceY: 0, destinationX: 0, destinationY: 0, width: read.width, height: read.height
+  };
+  if (![sourceX, sourceY, destinationX, destinationY, width, height].every(Number.isSafeInteger) ||
+      sourceX < 0 || sourceY < 0 || destinationX < 0 || destinationY < 0 || width <= 0 || height <= 0 ||
+      width > read.width - sourceX || width > write.width - destinationX ||
+      height > read.height - sourceY || height > write.height - destinationY) {
+    throw new RenderDeviceError("Copy rectangle exceeds attachment bounds", "INVALID_RESOURCE_COPY");
+  }
+  return { sourceX, sourceY, destinationX, destinationY, width, height };
 }
 
 /** Reject conflicting access to the same attachment subresource in one pass. */
@@ -598,6 +649,8 @@ export interface LdrPostprocessPresentationOptions {
    * own depth attachment (`webgpu/WebGPUDepthEffects.ts`). Runs before bloom.
    */
   readonly nativeGodRays?: import("./webgpu/WebGPUDepthEffects").WebGPUGodRaysRequest;
+  /** WebGPU only: S5 temporal resolve into the current view's HDR history. */
+  readonly nativeTaa?: import("./webgpu/WebGPUTemporal").WebGPUTaaStage;
   /** WebGPU only: native S7 camera motion blur on the HDR source, after god rays and before bloom. */
   readonly nativeMotionBlur?: import("./webgpu/WebGPUDepthEffects").WebGPUMotionBlurRequest;
 }
@@ -775,6 +828,7 @@ export interface RenderDeviceDiagnostics {
   };
   /** Renderer-level per-view temporal reports for the last authored frame (absent when no view ran temporal motion). */
   readonly temporalViews?: readonly {
+    readonly resetReason?: import("./TemporalHistory").TemporalV2Frame["resetReason"];
     readonly viewId: string | number;
     readonly motionSource: "camera" | "object";
     readonly unsupportedMotion: readonly string[];
@@ -1142,6 +1196,8 @@ export interface RenderDevice {
    * `null`. Optional — devices without it can only draw to the canvas.
    */
   setExternalFramebuffer?(framebuffer: unknown | null, width: number, height: number): void;
+  /** Seed the main eye's depth attachment with calibrated real-world depth before opaque geometry. */
+  drawXRDepthOcclusion?(): void;
   /** True when a retained viewport or external framebuffer overrides default output. */
   hasDefaultOutputOverride?(): boolean;
   /** threejs-parity L7/SC-01 (P2): scissor rect in target pixels; gated by `setScissorTest`. */
@@ -1687,12 +1743,14 @@ export class MockRenderDevice implements RenderDevice {
   async copyRenderTarget(options: RenderResourceCopyOptions): Promise<void> {
     this.assertAlive();
     throwIfResourceTransferAborted(options.signal);
-    const source = this.requireMockRenderTarget(options.source);
-    const destination = this.requireMockRenderTarget(options.destination);
+    const source = this.requireMockRenderTarget(transferLayer(this.requireMockRenderTarget(options.source), options.sourceLayer));
+    const destination = this.requireMockRenderTarget(transferLayer(this.requireMockRenderTarget(options.destination), options.destinationLayer));
     const aspect = options.aspect ?? "color";
-    const srcIdentity = getRenderAttachmentIdentity(source, aspect, options.sourceAttachment ?? 0);
-    const dstIdentity = getRenderAttachmentIdentity(destination, aspect, options.destinationAttachment ?? 0);
-    if (source.width !== destination.width || source.height !== destination.height || srcIdentity.format !== dstIdentity.format) {
+    const srcIdentity = transferView(source, aspect, options.sourceAttachment ?? 0, options.sourceMipLevel);
+    const dstIdentity = transferView(destination, aspect, options.destinationAttachment ?? 0, options.destinationMipLevel);
+    const region = transferRegion(srcIdentity, dstIdentity, options.region);
+    if (srcIdentity.mipLevel || dstIdentity.mipLevel) throw new RenderDeviceError("Mock targets only store mip zero", "INVALID_RENDER_ATTACHMENT");
+    if (srcIdentity.format !== dstIdentity.format || (aspect === "depth" && options.region)) {
       throw new RenderDeviceError("Copy attachments must have identical size and format", "INVALID_RESOURCE_COPY");
     }
     if (dstIdentity.sampleCount !== 1 || (srcIdentity.sampleCount > 1 && aspect !== "color")) {
@@ -1711,10 +1769,14 @@ export class MockRenderDevice implements RenderDevice {
     } else {
       const src = mockAttachmentPixels(source, options.sourceAttachment ?? 0);
       const dst = mockAttachmentPixels(destination, options.destinationAttachment ?? 0);
-      dst.set(src);
-      const srcFloat = mockAttachmentFloatPixels(source, options.sourceAttachment ?? 0);
-      const dstFloat = mockAttachmentFloatPixels(destination, options.destinationAttachment ?? 0);
-      if (srcFloat && dstFloat) dstFloat.set(srcFloat);
+      const srcFloat = mockAttachmentFloatPixels(source, srcIdentity.texture === source.colorTexture ? 0 : options.sourceAttachment ?? 0);
+      const dstFloat = mockAttachmentFloatPixels(destination, dstIdentity.texture === destination.colorTexture ? 0 : options.destinationAttachment ?? 0);
+      for (let row = 0; row < region.height; row += 1) {
+        const from = ((region.sourceY + row) * source.width + region.sourceX) * 4;
+        const to = ((region.destinationY + row) * destination.width + region.destinationX) * 4;
+        dst.set(src.subarray(from, from + region.width * 4), to);
+        if (srcFloat && dstFloat) dstFloat.set(srcFloat.subarray(from, from + region.width * 4), to);
+      }
     }
   }
 
@@ -1728,7 +1790,8 @@ export class MockRenderDevice implements RenderDevice {
   async readRenderTarget(options: RenderResourceReadbackOptions): Promise<Uint8Array> {
     this.assertAlive();
     throwIfResourceTransferAborted(options.signal);
-    const target = this.requireMockRenderTarget(options.target);
+    const target = this.requireMockRenderTarget(transferLayer(this.requireMockRenderTarget(options.target), options.layer));
+    if ((options.mipLevel ?? 0) !== 0) throw new RenderDeviceError("Mock targets only store mip zero", "INVALID_RENDER_ATTACHMENT");
     const identity = getRenderAttachmentIdentity(target, "color", options.attachment ?? 0);
     if (identity.format !== "rgba8") throw new RenderDeviceError("Byte readback requires rgba8; use float readback for float targets", "INVALID_RESOURCE_READBACK");
     if ((target.sampleCount ?? 1) !== 1) throw new RenderDeviceError("Resolve multisampled targets before readback", "INVALID_RESOURCE_READBACK");
@@ -1743,7 +1806,8 @@ export class MockRenderDevice implements RenderDevice {
   async readFloatRenderTarget(options: RenderResourceReadbackOptions): Promise<Float32Array> {
     this.assertAlive();
     throwIfResourceTransferAborted(options.signal);
-    const target = this.requireMockRenderTarget(options.target);
+    const target = this.requireMockRenderTarget(transferLayer(this.requireMockRenderTarget(options.target), options.layer));
+    if ((options.mipLevel ?? 0) !== 0) throw new RenderDeviceError("Mock targets only store mip zero", "INVALID_RENDER_ATTACHMENT");
     const attachment = options.attachment ?? 0;
     const identity = getRenderAttachmentIdentity(target, "color", attachment);
     if (identity.format !== "rgba16f" && identity.format !== "rgba32f") {

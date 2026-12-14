@@ -21,6 +21,12 @@ export interface WebGPUTemporalInputs {
   readonly hasExpectedDepth?: boolean;
 }
 
+/** Renderer-owned S5 input. Keep the original forward depth even after AO or SSR changes color targets. */
+export interface WebGPUTaaStage {
+  readonly inputs: WebGPUTemporalInputs;
+  readonly cameraMotion: import("./WebGPUDepthEffects").WebGPUMotionBlurRequest;
+}
+
 /** Validate the v2 resolve before binding resources or allocating its output. */
 export function validateWebGPUTemporalInputs(source: RenderTarget, options: WebGPUTemporalInputs): void {
   const v2 = options.v2;
@@ -47,7 +53,7 @@ export function validateWebGPUTemporalInputs(source: RenderTarget, options: WebG
 }
 
 /** 48-byte WGSL uniform layout; jitter converts from clip space to top-left texture UV. */
-export function webgpuTaaResolveUniforms(options: WebGPUTemporalInputs): Float32Array {
+export function webgpuTaaResolveUniforms(options: WebGPUTemporalInputs, cameraGuide = false): Float32Array {
   const v2 = options.v2;
   if (!v2) throw new RangeError("WebGPU v2 temporal inputs are required");
   const min = options.feedbackMin ?? 0.88, max = options.feedbackMax ?? 0.97, gamma = options.varianceGamma ?? 1;
@@ -67,6 +73,7 @@ export function webgpuTaaResolveUniforms(options: WebGPUTemporalInputs): Float32
   data.setFloat32(32, v2.previousJitterClip[0] * 0.5, true);
   data.setFloat32(36, v2.previousJitterClip[1] * -0.5, true);
   data.setFloat32(40, v2.depthNear, true);
+  data.setInt32(44, cameraGuide ? 1 : 0, true);
   return new Float32Array(bytes);
 }
 
@@ -149,7 +156,7 @@ export const WEBGPU_TAA_V2_RESOLVE_FRAGMENT = /* wgsl */ `struct TaaResolveParam
   jitter_uv: vec2<f32>,
   previous_jitter_uv: vec2<f32>,
   depth_near: f32,
-  _pad: f32,
+  camera_guide: i32,
 };
 
 @group(0) @binding(0) var<uniform> u_params: TaaResolveParams;
@@ -223,7 +230,8 @@ fn fs_taa_v2_resolve(@builtin(position) frag_coord: vec4<f32>) -> @location(0) v
   let current_pixel = clamp(vec2<i32>(floor(current_uv * vec2<f32>(current_size))), vec2<i32>(0), current_size - vec2<i32>(1));
   let velocity_size = vec2<i32>(textureDimensions(u_velocity_dilate_tex));
   let velocity_pixel = clamp(vec2<i32>(floor(current_uv * vec2<f32>(velocity_size))), vec2<i32>(0), velocity_size - vec2<i32>(1));
-  let vel_tex = textureLoad(u_velocity_dilate_tex, velocity_pixel, 0);
+  let guide = textureLoad(u_velocity_dilate_tex, velocity_pixel, 0);
+  let vel_tex = select(guide, guide.gbra, u_params.camera_guide != 0);
   let velocity = vel_tex.rg;
   let uv_prev = uv - velocity;
   let current = a3d_current_at(current_uv);
@@ -231,9 +239,8 @@ fn fs_taa_v2_resolve(@builtin(position) frag_coord: vec4<f32>) -> @location(0) v
   let reactive_pixel = clamp(vec2<i32>(floor(current_uv * vec2<f32>(reactive_size))), vec2<i32>(0), reactive_size - vec2<i32>(1));
   let reactive_raw = textureLoad(u_reactive_tex, reactive_pixel, 0).r;
   let z_size = vec2<i32>(textureDimensions(u_lin_z_prev_tex));
-  let z_touch = textureLoad(u_lin_z_prev_tex, vec2<i32>(0), 0).r;
   if (u_params.has_history == 0 || any(velocity != velocity) || any(abs(velocity) > vec2<f32>(2.0))) {
-    return vec4<f32>(current.rgb + vec3<f32>(0.0 * (reactive_raw + z_touch)), current.a);
+    return current;
   }
 
   var mu = vec3<f32>(0.0);
@@ -263,7 +270,7 @@ fn fs_taa_v2_resolve(@builtin(position) frag_coord: vec4<f32>) -> @location(0) v
   let history_rgb = max(a3d_ycocg_to_rgb(clamp(a3d_rgb_to_ycocg(history.rgb), mu - gamma * sigma, mu + gamma * sigma)), vec3<f32>(0.0));
 
   let out_of_bounds = any(uv_prev < vec2<f32>(0.0)) || any(uv_prev >= vec2<f32>(1.0));
-  let expected_z = select(vel_tex.b, vel_tex.a, u_params.has_expected_depth != 0);
+  let expected_z = select(vel_tex.b, vel_tex.a, u_params.has_expected_depth != 0 || u_params.camera_guide != 0);
   let previous_depth_uv = uv_prev + u_params.previous_jitter_uv;
   let depth_out_of_bounds = any(previous_depth_uv < vec2<f32>(0.0)) || any(previous_depth_uv >= vec2<f32>(1.0));
   let prev_pixel = vec2<i32>(floor(previous_depth_uv * vec2<f32>(z_size)));
@@ -307,6 +314,9 @@ fn a3d_blackman_harris(x: f32) -> f32 {
 fn fs_taa_v2_upscale(@builtin(position) frag_coord: vec4<f32>) -> @location(0) vec4<f32> {
   let render_size = u_params.xy;
   let output_size = u_params.zw;
+  if (all(render_size == output_size)) {
+    return textureLoad(u_resolved_tex, vec2<i32>(frag_coord.xy), 0);
+  }
   let src_pos = (frag_coord.xy / output_size) * render_size - vec2<f32>(0.5);
   let base = vec2<i32>(floor(src_pos));
   let f = src_pos - vec2<f32>(base);

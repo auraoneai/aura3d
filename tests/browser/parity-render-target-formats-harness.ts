@@ -394,12 +394,21 @@ async function run(): Promise<Record<string, unknown>> {
 
   // 8. Mip chain of a single-channel target: generation is accepted, and refused for an integer format.
   const mips = {
-    r8: await attempt(() => {
+    r8: await attempt(async () => {
       const target = device.createRenderTarget({ width: SIZE, height: SIZE, format: "r8", depth: false, mipLevelCount: 4, label: "parity-s11-mips" });
       try {
         fill(target, programs.float, new Map<string, unknown>([["u_value", [0.5, 0, 0, 1]], ["u_z", 0.5]]), [0, 0, 0, 0]);
         device.generateRenderTargetMipmaps!(target);
-        return { levels: target.colorTexture.mipLevelCount };
+        const generated = await device.readRenderTargetPixels!({ target, mipLevel: 2 });
+        const patch = device.createRenderTarget({ width: 1, height: 1, format: "r8", depth: false });
+        try {
+          clearOnly(patch, [1, 0, 0, 1]);
+          await device.copyRenderTarget!({ source: patch, destination: target, destinationMipLevel: 2,
+            region: { sourceX: 0, sourceY: 0, destinationX: 1, destinationY: 0, width: 1, height: 1 } });
+          const changed = await device.readRenderTargetPixels!({ target, mipLevel: 2 });
+          return { levels: target.colorTexture.mipLevelCount, generated: Array.from(generated).filter((_, i) => i % 4 === 0),
+            changed: Array.from(changed).filter((_, i) => i % 4 === 0), base: centre(await read(target))[0] };
+        } finally { patch.dispose(); }
       } finally { target.dispose(); }
     }),
     r32ui: await attempt(() => { device.createRenderTarget({ width: SIZE, height: SIZE, format: "r32ui", depth: false, mipLevelCount: 4 }).dispose(); return { created: true }; })

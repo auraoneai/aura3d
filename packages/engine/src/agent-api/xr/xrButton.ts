@@ -31,7 +31,8 @@ export interface AuraXRButtonOptions {
    * may omit it), so a plain `AuraApp` is accepted here and a missing runtime throws a clear error.
    */
   readonly app: { readonly xr?: AuraXRRuntime | undefined };
-  readonly mode?: AuraXRMode;
+  readonly mode?: AuraXRMode | "auto";
+  readonly modePreference?: readonly AuraXRMode[];
   readonly sessionInit?: AuraXRSessionInit;
   /** Where to append the button. Omit to create it detached and append it yourself. */
   readonly parent?: { appendChild(node: never): unknown };
@@ -55,15 +56,10 @@ const modeName = (mode: AuraXRMode): string => (mode === "immersive-ar" ? "AR" :
  * `app.xr.enter()` synchronously inside the user gesture, as WebXR requires.
  */
 export function createXRButton(options: AuraXRButtonOptions): AuraXRButtonHandle {
-  const mode = options.mode ?? "immersive-vr";
-  const kind = modeName(mode);
-  const labels: AuraXRButtonLabels = {
-    checking: `CHECKING ${kind}`,
-    ready: `ENTER ${kind}`,
-    presenting: "STOP",
-    unsupported: `${kind} NOT SUPPORTED`,
-    ...options.labels
-  };
+  const modes: readonly AuraXRMode[] = options.mode && options.mode !== "auto" ? [options.mode]
+    : options.modePreference ?? (options.mode === "auto" ? ["immersive-ar", "immersive-vr"] : ["immersive-vr"]);
+  let mode = modes[0] ?? "immersive-vr";
+  let revision = 0;
   const documentLike = options.document ?? (globalThis.document as unknown as AuraXRButtonDocumentLike | undefined);
   if (!documentLike) throw new Error("xr.button requires a DOM document (pass `document` outside a browser).");
   const element = documentLike.createElement("button");
@@ -90,7 +86,10 @@ export function createXRButton(options: AuraXRButtonOptions): AuraXRButtonHandle
 
   const render = (next: AuraXRButtonState, title = ""): void => {
     state = next;
-    element.textContent = labels[next];
+    const kind = modeName(mode);
+    element.textContent = options.labels?.[next] ?? {
+      checking: `CHECKING ${kind}`, ready: `ENTER ${kind}`, presenting: "STOP", unsupported: `${kind} NOT SUPPORTED`
+    }[next];
     element.disabled = next === "checking" || next === "unsupported";
     element.title = title;
     element.style.cursor = element.disabled ? "auto" : "pointer";
@@ -98,11 +97,21 @@ export function createXRButton(options: AuraXRButtonOptions): AuraXRButtonHandle
   };
 
   const refresh = async (): Promise<void> => {
+    if (disposed) return;
+    const check = ++revision;
     if (xr.isPresenting) return render("presenting");
     render("checking");
-    const supported = await xr.isSupported(mode);
-    if (disposed) return;
-    render(xr.isPresenting ? "presenting" : supported ? "ready" : "unsupported", supported ? "" : `${mode} is not available on this device or browser.`);
+    if (xr.canPresent?.(options.sessionInit) === false) return render("unsupported", "No compatible XR graphics path.");
+    for (const candidate of modes) {
+      const supported = await xr.isSupported(candidate).catch(() => false);
+      if (disposed || check !== revision) return;
+      if (xr.isPresenting) return render("presenting");
+      if (supported) {
+        mode = candidate;
+        return render("ready");
+      }
+    }
+    render("unsupported", `${modes.join(" or ")} is not available on this device or browser.`);
   };
 
   const onClick = (): void => {
@@ -111,8 +120,10 @@ export function createXRButton(options: AuraXRButtonOptions): AuraXRButtonHandle
       return;
     }
     if (state !== "ready") return;
+    render("checking");
+    const check = ++revision;
     void xr.enter(mode, options.sessionInit).then((result) => {
-      if (disposed || result.started) return;
+      if (disposed || check !== revision || result.started || xr.isPresenting) return;
       render(result.reason === "unsupported" || result.reason === "no-webxr" ? "unsupported" : "ready", result.message ?? "");
     });
   };
@@ -125,7 +136,7 @@ export function createXRButton(options: AuraXRButtonOptions): AuraXRButtonHandle
 
   return {
     element,
-    mode,
+    get mode() { return mode; },
     get state() {
       return state;
     },

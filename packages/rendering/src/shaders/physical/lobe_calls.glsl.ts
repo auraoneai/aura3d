@@ -80,6 +80,9 @@ void a3dPrd04LobesEnsure( const in float ior, const in float roughness, const in
 // dielectric diffuse reflection, below the existing Fresnel/specular layer.
 export const A3D_PRD04_DIFFUSE_TRANSMISSION_PARS = chunk("a3d_prd04_diffuse_transmission_pars", /* glsl */ `
 uniform float u_diffuseTransmissionFactor;
+uniform vec4 u_skinShape;
+uniform vec4 u_skinDepth;
+uniform vec4 u_skinTint;
 uniform vec3 u_diffuseTransmissionColorFactor;
 #ifdef A3D_LOBE_DIFFUSE_TRANSMISSION_MAP
 uniform sampler2D u_diffuseTransmissionTexture;
@@ -96,7 +99,12 @@ export const A3D_PRD04_DIFFUSE_TRANSMISSION_CALL = chunk("a3d_prd04_diffuse_tran
 a3dDiffuseTransmissionFactor = clamp(u_diffuseTransmissionFactor, 0.0, 1.0);
 a3dDiffuseTransmissionColor = clamp(u_diffuseTransmissionColorFactor, 0.0, 1.0);
 #ifdef A3D_LOBE_DIFFUSE_TRANSMISSION_MAP
-a3dDiffuseTransmissionFactor *= texture(u_diffuseTransmissionTexture, A3D_LOBE_UV_DIFFUSE_TRANSMISSION).a;
+vec4 a3dBacklightSample = texture(u_diffuseTransmissionTexture, A3D_LOBE_UV_DIFFUSE_TRANSMISSION);
+if (u_skinShape.w > 0.0) {
+  a3dDiffuseTransmissionColor = u_skinTint.rgb * exp(-u_skinDepth.rgb * a3dBacklightSample.g);
+} else {
+  a3dDiffuseTransmissionFactor *= a3dBacklightSample.a;
+}
 #endif
 #ifdef A3D_LOBE_DIFFUSE_TRANSMISSION_COLOR_MAP
 a3dDiffuseTransmissionColor *= texture(u_diffuseTransmissionColorTexture, A3D_LOBE_UV_DIFFUSE_TRANSMISSION_COLOR).rgb;
@@ -112,7 +120,13 @@ export const A3D_PRD04_DIFFUSE_TRANSMISSION_DIRECT_CALL = chunk("a3d_prd04_diffu
     vec3 viewF = F_Schlick(material.specularColor, material.specularIntensity, viewNl);
     vec3 lightF = F_Schlick(material.specularColor, material.specularIntensity, backNl);
     vec3 available = vec3(1.0) - saturate(max(viewF, lightF));
-    a3dDiffuseTransmissionDirect += max(radiance, vec3(0.0)) * backNl * RECIPROCAL_PI
+    float angular = backNl;
+    if (u_skinShape.w > 0.0) {
+      vec3 scatterDirection = normalize(L + N * u_skinShape.x);
+      float alignment = clamp(dot(-scatterDirection, V), 0.0, 1.0);
+      angular *= mix(1.0, pow(alignment, u_skinShape.z), u_skinShape.y);
+    }
+    a3dDiffuseTransmissionDirect += max(radiance, vec3(0.0)) * angular * RECIPROCAL_PI
       * (1.0 - material.metallic) * a3dDiffuseTransmissionFactor * a3dDiffuseTransmissionColor * available;
   }
 }`, ["a3d_prd04_diffuse_transmission_pars"]);
@@ -346,6 +360,7 @@ if ( a3dLobes.iridescence > 0.0 ) {
 
 export const A3D_PRD04_ANISOTROPY_PARS = chunk("a3d_prd04_anisotropy_pars", /* glsl */ `
 uniform float u_anisotropyStrength;
+uniform vec4 u_hairStrands;
 uniform float u_anisotropyRotation;
 #ifdef A3D_LOBE_ANISOTROPY_MAP
 uniform sampler2D u_anisotropyTexture;
@@ -394,13 +409,20 @@ export const A3D_PRD04_ANISOTROPY_CALL = chunk("a3d_prd04_anisotropy_call", /* g
 }`, ["a3d_prd04_anisotropy_pars"]);
 
 export const A3D_PRD04_ANISOTROPY_DIRECT_CALL = chunk("a3d_prd04_anisotropy_direct_call", /* glsl */ `if ( a3dLobes.anisotropy > 0.0 ) {
-	vec3 a3dAnH = normalize( L + V );
+	vec3 a3dAnH = (L + V) / max(length(L + V), 1e-6);
 	float a3dAnNL = saturate( dot( N, L ) );
 	float a3dAnNV = saturate( dot( N, V ) );
 	float a3dAnA = pow2( material.roughness );
 	vec3 a3dAnF = F_Schlick( material.specularColorBlended, material.specularF90, saturate( dot( V, a3dAnH ) ) );
 	vec3 a3dAnIso = a3dAnF * ( V_GGX_SmithCorrelated( a3dAnA, a3dAnNL, a3dAnNV ) * D_GGX( a3dAnA, saturate( dot( N, a3dAnH ) ) ) );
 	vec3 a3dAnAniso = a3dPrd04AnisotropyDirect( L, V, N, material.specularColorBlended, material.specularF90, material.roughness, a3dLobes );
+	if (u_hairStrands.w > 0.0) {
+		vec2 strandH = cos(u_hairStrands.xy) * dot(a3dLobes.anisotropyT, a3dAnH)
+			+ sin(u_hairStrands.xy) * dot(N, a3dAnH);
+		vec2 highlights = pow(clamp(vec2(1.0) - strandH * strandH, 0.0, 1.0),
+			u_hairStrands.w * vec2(0.5, 0.25));
+		a3dAnAniso *= mix(highlights.x, highlights.y, u_hairStrands.z);
+	}
 	directSpecular += radiance * a3dAnNL * ( a3dAnAniso - a3dAnIso );
 }`, ["a3d_prd04_anisotropy_pars"]);
 

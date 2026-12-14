@@ -23,7 +23,7 @@ import { type OutlineTargetOptions, outlineTargetPassFor, outlineTargetsOf } fro
 import { executePostGraphWebGL2 } from "../webgl2/LegacyPost";
 import { nativeDofDisplayStagesFor } from "../webgpu/NativeDofDisplayPlan";
 import type { TemporalGpuBindings } from "../TemporalHistory";
-import { markPostV2Presented, recordPostSkipped, recordPostStage } from "./postSkipped";
+import { markTaaHistoryWritten, markPostV2Presented, recordPostSkipped, recordPostStage } from "./postSkipped";
 import { postDiagnostics, type PostDiagnosticToken } from "./PostDiagnosticsScope";
 import { guardPostprocessPlan } from "../quality/PostprocessGuard";
 import { renderTargetPoolSlot, type RenderTargetPoolLike } from "../contracts/device";
@@ -202,7 +202,7 @@ export function webgpuDepthOfFieldRequested(device: RenderDevice, postprocess: R
   return value !== undefined && value !== false;
 }
 
-type WebgpuNativePostOptions = Pick<LdrPostprocessPresentationOptions, "nativeEffects" | "postFrameContext" | "autoExposure" | "nativeDepthOfField" | "nativeSceneDepthOfField" | "nativeLut" | "nativeHdrGrade" | "nativeDofDisplay" | "nativeAmbientOcclusion" | "nativeGodRays" | "nativeMotionBlur"> & {
+type WebgpuNativePostOptions = Pick<LdrPostprocessPresentationOptions, "nativeEffects" | "postFrameContext" | "autoExposure" | "nativeDepthOfField" | "nativeSceneDepthOfField" | "nativeLut" | "nativeHdrGrade" | "nativeDofDisplay" | "nativeAmbientOcclusion" | "nativeGodRays" | "nativeMotionBlur" | "nativeTaa"> & {
   readonly nativeSmaa?: boolean;
   readonly customPasses?: readonly PostPassDescriptor[];
   readonly cameraFrame?: RendererPostProcessOptions["cameraFrame"];
@@ -217,10 +217,12 @@ export function nativeDofConflicts(postprocess: RendererPostProcessOptions, pipe
   const add = (condition: unknown, name: string): void => { if (condition) conflicts.push(name); };
   // The native chain runs in the WebGL2 v2 order around DoF: after-depth customs, S2 AO, S3 SSR, S4 god rays,
   // before/after-taa customs, S6 DoF, S7 motion blur (WebGPUDevice.presentLdrPostprocess), so those combine.
-  add(pipeline.taa, "taa");
+  const nativeTaa = Boolean(postprocess.temporal && postprocess.taa && (pipeline.taa || pipeline.antiAliasing === "taa")
+    && (postprocess.sampleCount ?? 1) === 1 && postprocess.execution !== "cpu-deterministic");
+  add(pipeline.taa && !nativeTaa, "taa");
   // MSAA: the 4x producer is resolved into the single-sample DoF source when the frame is sealed.
   // SMAA 1x and FXAA both run as native WGSL post-tonemap display AA stages on WebGPU.
-  add(pipeline.antiAliasing !== undefined && pipeline.antiAliasing !== "off" && pipeline.antiAliasing !== "fxaa" && pipeline.antiAliasing !== "smaa" && pipeline.antiAliasing !== "msaa",
+  add(!(nativeTaa && pipeline.antiAliasing === "taa") && pipeline.antiAliasing !== undefined && pipeline.antiAliasing !== "off" && pipeline.antiAliasing !== "fxaa" && pipeline.antiAliasing !== "smaa" && pipeline.antiAliasing !== "msaa",
     `anti-aliasing-${String(pipeline.antiAliasing)}`);
   add(pipeline.antiAliasing === "fxaa" && !postprocess.fxaa, "fxaa");
   add(pipeline.nativeEffects?.length, "native-effects");
@@ -233,7 +235,7 @@ export function nativeDofConflicts(postprocess: RendererPostProcessOptions, pipe
   // The legacy ssr pass is the device's native S3 stage (it reads the single-sample DoF source depth).
   add(postprocess.contactShadow, "contact-shadow"); add(postprocess.ssao && !pipeline.ao, "ssao");
   // Full-frame WGSL outline and targeted outlines both run natively on WebGPU.
-  add(postprocess.taa, "legacy-taa");
+  add(postprocess.taa && !nativeTaa, "legacy-taa");
   // The v2 bag's chromatic aberration, vignette and grain run as native DoF
   // display stages (webgpu/NativeDofDisplayStages.ts); legacy twins do not.
   add(postprocess.chromaticAberration, "chromatic-aberration");
@@ -288,7 +290,7 @@ function postprocessPassesForRoute(postprocess: RendererPostProcessOptions, nati
   const skipVolumetric = Boolean(rendererQrFlags(device)?.on("A3D_QR_POST"))
     && routed.some(pass => pass.name === "volumetric-light");
   if (skipVolumetric) recordPostSkipped("WEBGPU_VOLUMETRIC_LIGHT_SKIPPED:post-chain", postprocess.postFrameContext?.diagnosticToken);
-  return routed.filter(pass => pass.name !== "motion-blur" && !(skipVolumetric && pass.name === "volumetric-light"));
+  return routed.filter(pass => !(nativePost?.nativeTaa && pass.name === "taa") && pass.name !== "motion-blur" && !(skipVolumetric && pass.name === "volumetric-light"));
 }
 
 /**
@@ -382,8 +384,9 @@ const WEBGPU_NATIVE_VOLUMETRIC_COMPANIONS: ReadonlySet<string> = new Set([
  * it here, after the device accepted the frame. Without it the previous view-projection never advanced and every
  * WebGPU frame reprojected to the identity (zero velocity, no blur).
  */
-function markWebgpuMotionBlurPresented(nativePost: WebgpuNativePostOptions | undefined): void {
+function markWebgpuTemporalPresented(nativePost: WebgpuNativePostOptions | undefined): void {
   const frame = nativePost?.postFrameContext;
+  if (nativePost?.nativeTaa && frame) markTaaHistoryWritten(frame.scopeId, frame.viewId, frame.frameId);
   if (nativePost?.nativeMotionBlur && frame) markPostV2Presented(frame.scopeId, frame.viewId, frame.frameId);
 }
 
@@ -424,8 +427,30 @@ function withWebgpuDepthStages(device: RenderDevice, postprocess: RendererPostPr
       recordPostStage(`S1C:reproj-dev=${deviation.toExponential(2)}`, token);
     }
   }
-  if (!nativeGodRays && !nativeMotionBlur) return nativePost;
-  return { ...nativePost, ...(nativeGodRays ? { nativeGodRays } : {}), ...(nativeMotionBlur ? { nativeMotionBlur } : {}) };
+  let nativeTaa: LdrPostprocessPresentationOptions["nativeTaa"];
+  const wantsTaa = pipeline?.taa || pipeline?.antiAliasing === "taa";
+  if (wantsTaa && !postprocess.taa && !postprocess.temporal) {
+    recordPostSkipped("WEBGPU_TAA_INPUTS_REQUIRED", token);
+  } else if (wantsTaa && pipeline) {
+    const temporal = (postprocess.taa as { temporal?: TemporalGpuBindings } | undefined)?.temporal;
+    if (!camera || !temporal?.v2 || !nativePost?.postFrameContext || (postprocess.sampleCount ?? 1) !== 1) {
+      throw new RenderDeviceError("Native TAA requires a single-sample frame, camera and view history", "WEBGPU_TAA_INPUTS_REQUIRED");
+    }
+    const aa = pipeline.taa as { feedbackMin?: number; feedbackMax?: number; varianceGamma?: number } | undefined;
+    nativeTaa = {
+      inputs: {
+        ...temporal,
+        historyValid: temporal.historyValid && !nativePost.postFrameContext.cameraCut,
+        hasExpectedDepth: temporal.v2.expectedPreviousDepth === "velocity-alpha" || temporal.v2.previousDepth === "object-velocity",
+        ...(aa?.feedbackMin !== undefined ? { feedbackMin: aa.feedbackMin } : {}),
+        ...(aa?.feedbackMax !== undefined ? { feedbackMax: aa.feedbackMax } : {}),
+        ...(aa?.varianceGamma !== undefined ? { varianceGamma: aa.varianceGamma } : {})
+      },
+      cameraMotion: nativeMotionBlur ?? resolveWebGPUMotionBlur({}, temporal.v2, camera)
+    };
+  }
+  if (!nativeGodRays && !nativeMotionBlur && !nativeTaa) return nativePost;
+  return { ...nativePost, ...(nativeTaa ? { nativeTaa } : {}), ...(nativeGodRays ? { nativeGodRays } : {}), ...(nativeMotionBlur ? { nativeMotionBlur } : {}) };
 }
 
 /** Forward native effects and frame attribution to the backend that executes them. */
@@ -969,6 +994,7 @@ export class RendererPostprocessPipeline {
       ...nativePost,
       toneMappingDefaults: { ...outputDefaults, alphaMode: "opaque" }
     });
+    markWebgpuTemporalPresented(nativePost);
     return true;
   }
 
@@ -1207,9 +1233,9 @@ export class RendererPostprocessPipeline {
       if (postprocess.v2 === true && this.tryExecutePostGraphV2(postprocess, current, passes, outputTarget)) return;
       if (this.presentLinearWebgpuCanvas(current, postprocess, outputTarget, nativePost, outputDefaults)) return;
       const outputPolicy = webgpuOutputPolicyRequested(this.host.device, postprocess);
-      if ((nativePost?.nativeEffects?.length || nativePost?.autoExposure || nativePost?.nativeDepthOfField || nativePost?.nativeSceneDepthOfField || nativePost?.nativeAmbientOcclusion || nativePost?.nativeGodRays || nativePost?.nativeMotionBlur || nativePost?.nativeSmaa || nativePost?.nativeDofDisplay || nativePost?.nativeHdrGrade || nativePost?.nativeLut || nativePost?.customPasses?.length || outputPolicy) && postprocess.execution !== "cpu-deterministic" && this.host.device.presentLdrPostprocess) {
+      if ((nativePost?.nativeEffects?.length || nativePost?.autoExposure || nativePost?.nativeDepthOfField || nativePost?.nativeSceneDepthOfField || nativePost?.nativeAmbientOcclusion || nativePost?.nativeGodRays || nativePost?.nativeMotionBlur || nativePost?.nativeTaa || nativePost?.nativeSmaa || nativePost?.nativeDofDisplay || nativePost?.nativeHdrGrade || nativePost?.nativeLut || nativePost?.customPasses?.length || outputPolicy) && postprocess.execution !== "cpu-deterministic" && this.host.device.presentLdrPostprocess) {
         this.host.device.presentLdrPostprocess(current, { passes: webgpuNativeOnlyPasses(current, postprocess), ...nativePost, ...(outputTarget ? { outputTarget } : {}), toneMappingDefaults: outputDefaults });
-        markWebgpuMotionBlurPresented(nativePost);
+        markWebgpuTemporalPresented(nativePost);
         return;
       }
       if (outputPolicy) throw new RenderDeviceError("WebGPU output policy requires native postprocess presentation", "WEBGPU_OUTPUT_POLICY_UNAVAILABLE");
@@ -1223,6 +1249,7 @@ export class RendererPostprocessPipeline {
     }
     if (this.tryExecutePostGraphV2(postprocess, current, passes, outputTarget)) return;
     if (this.executeFusedLdrPostprocess(current, passes, outputTarget, postprocess.execution === "cpu-deterministic", postprocess.depthRange, nativePost, outputDefaults)) return;
+    if (nativePost?.nativeTaa) throw new RenderDeviceError("TAA requires a compatible native postprocess chain", "WEBGPU_TAA_NATIVE_REQUIRED");
     if (nativePost?.nativeDepthOfField) throw new RenderDeviceError("Depth of field requires a compatible native postprocess chain", "WEBGPU_DOF_NATIVE_REQUIRED");
     if (nativePost?.nativeSceneDepthOfField) recordPostSkipped("WEBGPU_DOF_SKIPPED:native-chain", postprocess.postFrameContext?.diagnosticToken);
     if (nativePost?.nativeAmbientOcclusion) recordPostSkipped("WEBGPU_AO_NATIVE_CHAIN_UNAVAILABLE", postprocess.postFrameContext?.diagnosticToken);
@@ -1332,7 +1359,7 @@ export class RendererPostprocessPipeline {
         // CCR-03-1: real camera range for depth-gated native passes.
         ...(depthRange ? { depthRange: { near: depthRange.near, far: depthRange.far } } : {})
       });
-      markWebgpuMotionBlurPresented(nativePost);
+      markWebgpuTemporalPresented(nativePost);
       return true;
     }
     this.host.device.setRenderTarget(current);
@@ -1389,9 +1416,9 @@ export class RendererPostprocessPipeline {
       if (postprocess.v2 === true && this.tryExecutePostGraphV2(postprocess, current, passes, outputTarget, v2ModulesEmpty)) return;
       if (this.presentLinearWebgpuCanvas(current, postprocess, outputTarget, nativePost, outputDefaults)) return;
       const outputPolicy = webgpuOutputPolicyRequested(this.host.device, postprocess);
-      if ((nativePost?.nativeEffects?.length || nativePost?.autoExposure || nativePost?.nativeDepthOfField || nativePost?.nativeSceneDepthOfField || nativePost?.nativeAmbientOcclusion || nativePost?.nativeGodRays || nativePost?.nativeMotionBlur || nativePost?.nativeSmaa || nativePost?.nativeDofDisplay || nativePost?.nativeHdrGrade || nativePost?.nativeLut || nativePost?.customPasses?.length || outputPolicy) && postprocess.execution !== "cpu-deterministic" && this.host.device.presentLdrPostprocess) {
+      if ((nativePost?.nativeEffects?.length || nativePost?.autoExposure || nativePost?.nativeDepthOfField || nativePost?.nativeSceneDepthOfField || nativePost?.nativeAmbientOcclusion || nativePost?.nativeGodRays || nativePost?.nativeMotionBlur || nativePost?.nativeTaa || nativePost?.nativeSmaa || nativePost?.nativeDofDisplay || nativePost?.nativeHdrGrade || nativePost?.nativeLut || nativePost?.customPasses?.length || outputPolicy) && postprocess.execution !== "cpu-deterministic" && this.host.device.presentLdrPostprocess) {
         this.host.device.presentLdrPostprocess(current, { passes: webgpuNativeOnlyPasses(current, postprocess), ...nativePost, ...(outputTarget ? { outputTarget } : {}), toneMappingDefaults: outputDefaults });
-        markWebgpuMotionBlurPresented(nativePost);
+        markWebgpuTemporalPresented(nativePost);
         return;
       }
       if (outputPolicy) throw new RenderDeviceError("WebGPU output policy requires native postprocess presentation", "WEBGPU_OUTPUT_POLICY_UNAVAILABLE");
@@ -1413,6 +1440,7 @@ export class RendererPostprocessPipeline {
     if (this.host.device.disposed || (current as { disposed?: boolean }).disposed) return;
     if (this.tryExecutePostGraphV2(postprocess, current, passes, outputTarget, v2Modules)) return;
     if (await this.executeFusedLdrPostprocessAsync(current, passes, outputTarget, postprocess.execution === "cpu-deterministic", postprocess.depthRange, nativePost, outputDefaults)) return;
+    if (nativePost?.nativeTaa) throw new RenderDeviceError("TAA requires a compatible native postprocess chain", "WEBGPU_TAA_NATIVE_REQUIRED");
     if (nativePost?.nativeDepthOfField) throw new RenderDeviceError("Depth of field requires a compatible native postprocess chain", "WEBGPU_DOF_NATIVE_REQUIRED");
     if (nativePost?.nativeSceneDepthOfField) recordPostSkipped("WEBGPU_DOF_SKIPPED:native-chain", postprocess.postFrameContext?.diagnosticToken);
     if (nativePost?.nativeAmbientOcclusion) recordPostSkipped("WEBGPU_AO_NATIVE_CHAIN_UNAVAILABLE", postprocess.postFrameContext?.diagnosticToken);
@@ -1519,7 +1547,7 @@ export class RendererPostprocessPipeline {
         // CCR-03-1: real camera range for depth-gated native passes.
         ...(depthRange ? { depthRange: { near: depthRange.near, far: depthRange.far } } : {})
       });
-      markWebgpuMotionBlurPresented(nativePost);
+      markWebgpuTemporalPresented(nativePost);
       return true;
     }
     const pixels = fusedLdrPostprocessPixels(

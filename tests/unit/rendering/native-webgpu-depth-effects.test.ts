@@ -9,7 +9,8 @@ import { MockRenderDevice, type LdrPostprocessPresentationOptions, type RenderDe
 import type { RendererPostProcessOptions } from "../../../packages/rendering/src/Renderer";
 import { RendererPostprocessPipeline, webgpuNativeDepthPassesCover } from "../../../packages/rendering/src/renderer/PostprocessExecution";
 import { postDiagnostics } from "../../../packages/rendering/src/renderer/PostDiagnosticsScope";
-import { consumePostV2Presented, postSkippedReasons, postStagesRan } from "../../../packages/rendering/src/renderer/postSkipped";
+import { TemporalHistory } from "../../../packages/rendering/src/TemporalHistory";
+import { consumeTaaHistoryWritten, consumePostV2Presented, postSkippedReasons, postStagesRan } from "../../../packages/rendering/src/renderer/postSkipped";
 import type { RendererHost } from "../../../packages/rendering/src/renderer/RendererHost";
 import { setRendererQrFlags } from "../../../packages/rendering/src/renderer/FrameGraph";
 import { createTrustedQrFlags } from "../../../packages/rendering/src/contracts/core";
@@ -155,6 +156,19 @@ describe("WebGPU depth stage routing", () => {
     } finally { f.dispose(); }
   });
 
+  it("rejects incomplete and multisampled native TAA without committing history", () => {
+    const f = routeFixture("webgpu");
+    try {
+      const options = { ...f.v2, pipeline: { antiAliasing: "taa" } };
+      for (const change of [{ taa: {} }, { taa: f.v2.motionBlur, sampleCount: 4 }]) {
+        expect(() => f.post.executePostprocess({ ...options, ...change } as RendererPostProcessOptions, [f.target]))
+          .toThrow(expect.objectContaining({ code: "WEBGPU_TAA_INPUTS_REQUIRED" }));
+      }
+      expect(f.present).not.toHaveBeenCalled();
+      expect(consumeTaaHistoryWritten(f.scopeId, "main", 3)).toBe(false);
+    } finally { f.dispose(); }
+  });
+
   it("records the motion-blur skip without temporal velocity and still presents", () => {
     const f = routeFixture("webgpu");
     try {
@@ -242,9 +256,16 @@ async function deviceFixture(sampleCount: 1 | 4) {
   const views: { label: string; descriptor?: unknown }[] = [];
   const groups: { label: string; bindings: number[] }[] = [];
   const modules: string[] = [];
+  const resolveHistory: number[] = [];
   const native = {
     features: new Set<string>(), lost: new Promise(() => {}),
-    queue: { writeBuffer() {}, submit() {}, onSubmittedWorkDone: () => Promise.resolve() },
+    queue: { writeBuffer(buffer: { label?: string }, _offset: number, data: Float32Array) {
+      if (buffer.label === "webgpu-taa-v2-resolve-uniforms") {
+        const bytes = new DataView(data.buffer, data.byteOffset, data.byteLength);
+        expect(bytes.getInt32(44, true)).toBe(1);
+        resolveHistory.push(bytes.getInt32(4, true));
+      }
+    }, submit() {}, onSubmittedWorkDone: () => Promise.resolve() },
     createBuffer: ({ label, size }: { label?: string; size: number }) => ({ label, size, destroy: vi.fn() }),
     createTexture({ label }: { label?: string }) {
       const handle = { label: label ?? "", destroy: vi.fn(), createView: (descriptor?: unknown) => { views.push({ label: label ?? "", descriptor }); return { texture: handle, descriptor }; } };
@@ -268,10 +289,43 @@ async function deviceFixture(sampleCount: 1 | 4) {
   const device = await WebGPUDevice.create({ adapter: { requestDevice: async () => native as unknown as WebGPUDeviceLike } });
   const source = device.createRenderTarget({ width: 16, height: 8, format: "rgba16f", depth: true, sampleCount, label: "forward" });
   const outputTarget = device.createRenderTarget({ width: 16, height: 8, format: "rgba8", depth: false, label: "output" });
-  return { device, source, outputTarget, passes, views, groups, modules };
+  return { device, source, outputTarget, passes, views, groups, modules, resolveHistory };
 }
 
 describe("WebGPU device depth stages", () => {
+  it("seeds, reuses and invalidates native S5 history independently per view before tone mapping", async () => {
+    const f = await deviceFixture(1);
+    setRendererQrFlags(createTrustedQrFlags({ A3D_QR_POST: true }), f.device);
+    const owner = new TemporalHistory(), scopeId = {}, cam = camera();
+    const post = new RendererPostprocessPipeline({ device: f.device, width: 16, height: 8 } as unknown as RendererHost);
+    const vp = Float32Array.from(cam.viewProjectionMatrix);
+    try {
+      for (const [frameId, viewId, reset] of [[1, "left", false], [2, "left", false], [2, "right", false], [3, "left", true], [4, "left", false]] as const) {
+        if (frameId === 4) owner.reset("device-loss", viewId);
+        const temporal = owner.prepare(f.device, 16, 8, [], vp, { viewId, frameId, jitter: true, motion: "renderer", reset });
+        expect(temporal.v2?.resetReason).toBe(frameId === 4 ? "device-loss" : reset ? "camera-cut"
+          : frameId === 1 || viewId === "right" ? "initial" : undefined);
+        const diagnosticToken = postDiagnostics.begin(scopeId, viewId, frameId);
+        const options = {
+          v2: true, toneMapping: { operator: "aces" }, temporal: { sceneKey: "s" }, taa: { temporal },
+          pipeline: { antiAliasing: "taa", taa: { feedbackMin: 0.85, feedbackMax: 0.95 } },
+          cameraFrame: cam, postFrameContext: { scopeId, viewId, frameId, diagnosticToken, cameraCut: reset }
+        } as unknown as RendererPostProcessOptions;
+        if (frameId === 2) await post.executePostprocessAsync(options, [f.source], f.outputTarget);
+        else post.executePostprocess(options, [f.source], f.outputTarget);
+        expect(consumeTaaHistoryWritten(scopeId, viewId, frameId)).toBe(true);
+        expect(postStagesRan(diagnosticToken)).toContain("S5:taa");
+        owner.commit(viewId, frameId);
+      }
+      expect(f.resolveHistory).toEqual([0, 1, 0, 0, 0]);
+      expect(f.passes.filter(name => /^webgpu-(taa|tone)/.test(name))).toEqual(Array(5).fill([
+        "webgpu-taa-guide-pass", "webgpu-taa-v2-resolve-pass", "webgpu-taa-v2-upscale-pass", "webgpu-tone-pass"
+      ]).flat());
+      expect(f.groups.find(group => group.label.startsWith("webgpu-taa-v2-resolve"))?.bindings).toEqual([0, 2, 3, 4, 5, 6]);
+      expect(f.groups.find(group => group.label.startsWith("webgpu-taa-v2-upscale"))?.bindings).toEqual([0, 2]);
+    } finally { postDiagnostics.resetScope(scopeId); owner.dispose(); f.device.dispose(); }
+  });
+
   it.each([1, 4] as const)("runs god rays then motion blur on the HDR source before bloom and tone (samples=%s)", async sampleCount => {
     const f = await deviceFixture(sampleCount);
     const cam = camera();

@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { resolveSsrOptions, runV2HdrStages, withDefines } from "../../../../packages/rendering/src/post/v2Stages";
 import { SSR_COMPOSITE_GLSL, SSR_ROUGHNESS_CUTOFF, SSR_TRACE_GLSL } from "../../../../packages/rendering/src/post/shaders/ssr.glsl";
-import { postStagesRan } from "../../../../packages/rendering/src/renderer/postSkipped";
+import { postSkippedReasons, postStagesRan } from "../../../../packages/rendering/src/renderer/postSkipped";
 import type { PostPipelineOptions } from "../../../../packages/rendering/src/contracts/post";
 import { QUALITY_TIERS } from "../../../../packages/rendering/src/contracts/quality";
 import { createRootPostPipeline } from "../../../../packages/engine/src/agent-api/postBridge";
@@ -60,6 +60,7 @@ describe("S3 in the v2 HDR driver", () => {
     expect(trace.uniforms.u_maxDistance).toEqual([12]);
     expect(trace.uniforms.u_roughness).toEqual([0.1]);
     expect(trace.uniforms.u_reproject).toEqual([0]);
+    expect(postSkippedReasons()).toContain("POST_SSR_MATERIAL_INPUTS_UNAVAILABLE");
     expect(trace.uniforms.u_far).toEqual([100]);
     const composite = rec.draws.find((d) => d.fragment.includes("u_reflection"))!;
     expect(composite.uniforms.u_intensity).toEqual([0.6]);
@@ -161,9 +162,9 @@ describe("S3 hit test (CPU mirror of the trace loop)", () => {
 describe("bridge: pipeline.ssr", () => {
   const derive = (node: unknown) => createRootPostPipeline({ nodes: [node] } as never, undefined, undefined, QUALITY_TIERS.high).options;
 
-  it("reports that S3 has no per-pixel metalness / roughness whenever it is authored", () => {
+  it("does not predict a material fallback before a frame has run", () => {
     const codes = (node: unknown) => createRootPostPipeline({ nodes: [node] } as never, undefined, undefined, QUALITY_TIERS.high).diagnostics.map((d) => d.code);
-    expect(codes(effects.screenSpaceReflections({ intensity: 1 }).toJSON())).toContain("POST_SSR_MATERIAL_INPUTS_UNAVAILABLE");
+    expect(codes(effects.screenSpaceReflections({ intensity: 1 }).toJSON())).not.toContain("POST_SSR_MATERIAL_INPUTS_UNAVAILABLE");
     expect(codes(effects.bloom({}).toJSON())).not.toContain("POST_SSR_MATERIAL_INPUTS_UNAVAILABLE");
   });
 
@@ -191,6 +192,7 @@ describe("S3 GLSL ES 3.00 compile (glslangValidator, when installed)", () => {
   const tool = glslang();
   it.runIf(tool !== null).each([
     ["trace", withDefines(SSR_TRACE_GLSL, { AURA_SSR_STEPS: 24 })],
+    ["guided trace", withDefines(SSR_TRACE_GLSL, { AURA_SSR_STEPS: 24, AURA_SSR_MATERIAL: 1 })],
     ["trace 32", withDefines(SSR_TRACE_GLSL, { AURA_SSR_STEPS: 32 })],
     ["composite", SSR_COMPOSITE_GLSL]
   ])("%s compiles", (_name, source) => {

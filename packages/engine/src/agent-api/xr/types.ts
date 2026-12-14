@@ -1,4 +1,4 @@
-import type { A3DXRDepthSensingOptions, A3DXRInputSourceLike, A3DXRTransformLike, WebXRAnchorHandle, WebXRFrameSample, WebXRHitTestSample } from "@aura3d/input";
+import type { A3DXRSessionLike, A3DXRDepthSensingOptions, A3DXRInputSourceLike, A3DXRTransformLike, WebXRAnchorHandle, WebXRFrameSample, WebXRHitTestSample } from "@aura3d/input";
 
 export type AuraXRMode = "inline" | "immersive-vr" | "immersive-ar";
 
@@ -6,6 +6,12 @@ export type AuraXREventName = keyof AuraXREventMap;
 export type AuraXRSessionProvenance = "injected" | "navigator";
 
 export interface AuraXRSessionInit {
+  /** Native layer resolution scale. Positive and finite. */
+  readonly framebufferScaleFactor?: number;
+  /** Per-eye scene layer masks, combined with the authored camera mask. */
+  readonly eyeMasks?: Readonly<Partial<Record<"left" | "right" | "none", number>>>;
+  /** Rigid transform mapping XR reference space into scene space, column-major. */
+  readonly origin?: readonly number[];
   readonly requiredFeatures?: readonly string[];
   readonly optionalFeatures?: readonly string[];
   readonly referenceSpace?: "viewer" | "local" | "local-floor" | "bounded-floor" | "unbounded";
@@ -49,6 +55,7 @@ export interface AuraXRSessionInit {
  * framebuffer, and the per-eye viewports still apply.
  */
 export interface AuraXRDeviceBridge {
+  setXRDepthOcclusion?(draw: ((gl: WebGL2RenderingContext, reversed: boolean) => void) | undefined): void;
   setExternalFramebuffer?(framebuffer: unknown | null, width: number, height: number): void;
   setViewport?(x: number, y: number, width: number, height: number, options?: { readonly persistent?: boolean }): void;
   resetViewport?(): void;
@@ -56,6 +63,9 @@ export interface AuraXRDeviceBridge {
 
 /** What the app resolved for one XR eye; installed per canvas while that eye renders. */
 export interface AuraXRViewCamera {
+  readonly layerMask?: number;
+  readonly generation?: number;
+  readonly viewId?: string;
   readonly eye: "left" | "right" | "none";
   /** World-to-view, column-major 4x4. */
   readonly viewMatrix: readonly number[];
@@ -80,10 +90,14 @@ export interface AuraXREnterResult {
   readonly provenance?: AuraXRSessionProvenance;
   readonly presentation?: {
     readonly requested: NonNullable<AuraXRSessionInit["presentation"]>;
-    readonly active: "webgl-stereo" | "flat";
+    readonly active: NonNullable<AuraXRSessionInit["presentation"]> | "flat";
     readonly fallbackReason?: string;
   };
   readonly capabilities?: {
+    readonly referenceSpace?: string;
+    readonly framebufferWidth?: number;
+    readonly framebufferHeight?: number;
+    readonly effectiveFoveation?: number;
     readonly hitTest: boolean;
     readonly lightEstimation: boolean;
     readonly foveation: boolean;
@@ -115,6 +129,7 @@ export interface AuraXRPoseEvent {
   readonly sample: WebXRFrameSample;
   readonly provenance: AuraXRSessionProvenance;
   /** Call synchronously from the pose handler with a hit from this sample. The result's id matches subsequent anchor poses. */
+  readonly reflectionCubeMap?: unknown;
   readonly createAnchor?: (hit: WebXRHitTestSample) => Promise<WebXRAnchorHandle>;
 }
 
@@ -141,6 +156,17 @@ export interface AuraXRRuntime {
   /** Latest controller, hand and pose sample (without borrowed GPU textures). Null before the first frame or after a reference-space reset. */
   readonly lastSample: WebXRFrameSample | null;
   isSupported(mode?: AuraXRMode): Promise<boolean>;
+  /** Synchronous graphics preflight, separate from browser mode support. */
+  canPresent?(init?: AuraXRSessionInit): boolean;
+  /** Attach an already granted session. Borrowed sessions are never ended by Aura. */
+  attach?(session: A3DXRSessionLike, options: AuraXRSessionInit & { readonly mode: AuraXRMode; readonly ownership: "owned" | "borrowed" }): Promise<AuraXREnterResult>;
+  /** Update native clipping distances without changing the app's flat camera. */
+  setClipRange?(near: number, far: number): Promise<void>;
+  /** Current eye while the app draws, null outside renderFrame. */
+  readonly layers?: import("./XRCompositionLayers.js").AuraXRLayers | null;
+  readonly currentView?: AuraXRViewCamera | null;
+  /** Pulse only the specified active source, identified by its sampled id. */
+  pulse?(sourceId: number, intensity?: number, duration?: number): Promise<number>;
   enter(mode?: AuraXRMode, init?: AuraXRSessionInit): Promise<AuraXREnterResult>;
   exit(): Promise<void>;
   on<K extends AuraXREventName>(event: K, listener: (payload: AuraXREventMap[K]) => void): () => void;

@@ -4,6 +4,7 @@
  * Unsupported axes fail before compilation instead of silently changing a draw.
  * Texture and AuraFrame ownership stays with the selected WebGPUDevice.
  */
+import { SSR_GUIDES } from "../post/SsrMaterialGuides";
 import { ALPHA_TO_COVERAGE_FEATURE, GENERATED_ALPHA_TO_COVERAGE_WGSL, generatedAlphaToCoverage } from "./GeneratedAlphaToCoverage";
 import { RenderDeviceError, type UniformValue } from "../RenderDevice";
 import type { MaterialExtensionFeature, ProgramFeatures } from "../contracts/program";
@@ -142,6 +143,7 @@ export interface GeneratedPbrProgram {
   readonly wind: boolean;
   /** This program emits location 1; the device must validate paired depth writes. */
   readonly writesDepthCoverage: boolean;
+  readonly writesSsrGuides: boolean;
   /** Writes ln(d / near) / ln(far / near) as @builtin(frag_depth) (logarithmic frames). */
   readonly logarithmicDepth: boolean;
   /** MASK coverage is written to output alpha for pipeline alpha-to-coverage instead of a hard discard. */
@@ -227,7 +229,8 @@ const MATERIAL_FIELDS: readonly { readonly name: string; readonly type: ShaderDa
   { name: "windParams", type: vec4, wgsl: "vec4f" },
   // PRD-04 rim (`prd04.rim`): (u_prd04RimColor, u_prd04RimStrength) and (u_prd04RimPower, -, -, -).
   { name: "rim", type: vec4, wgsl: "vec4f" },
-  { name: "rimParams", type: vec4, wgsl: "vec4f" }
+  { name: "rimParams", type: vec4, wgsl: "vec4f" },
+  ...["skinShape", "skinDepth", "skinTint", "hairStrands", "characterLayers"].map((name) => ({ name, type: vec4, wgsl: "vec4f" }))
 ];
 export const GENERATED_PBR_MATERIAL_LAYOUT = deriveShaderDataLayout({
   kind: "struct", fields: MATERIAL_FIELDS.map(({ name, type }) => ({ name, type }))
@@ -293,7 +296,7 @@ function validateDescriptor(descriptor: GeneratedPbrDescriptor): { baseMap: bool
     if (!["prd02.ibl", "prd02.shadowFilter", "prd03.indirectFraction", "prd04.tangentFrame", "prd04.transmissionTarget", "prd06.deform", "a3d.packedLoopColor", "prd07.wetness", "prd07.fog", "prd10.wind", "prd04.rim", INSTANCE_COLOR_TARGET_FEATURE, ALPHA_TO_COVERAGE_FEATURE].includes(item.id) && !STANDARD_SLOT_FEATURE_IDS.includes(item.id)) unsupported("activeFeatures", `contributor ${item.id}`);
     active.set(item.id, item.value);
   }
-  const structural = new Set(["prd02.ibl", "prd02.shadowFilter", "prd03.indirectFraction", "prd02.localProbe", "prd02.irradianceVolume", "prd04.tangentFrame", "prd04.geometryTangent", "prd04.transmissionTarget", "prd06.deform", "prd06.joint0Type", "prd06.joint1Type", "a3d.output.srgb", "a3d.clipping", "a3d.packedLoopColor", "a3d.independentPhysicalPreview", "a3d.nativeProbeGrid", "a3d.nativeVoxelIndirect", "a3d.nativeBakedLightmap", "a3d.nativeLightmapUv", "a3d.legacyPointShadow", "a3d.legacySpotShadow", "a3d.shadowContactHardening", "a3d.photometricProfile", "prd07.wetness", "prd07.fog", "prd10.wind", "prd04.rim", INSTANCE_COLOR_TARGET_FEATURE, ALPHA_TO_COVERAGE_FEATURE, DEPTH_COVERAGE_FEATURE, PROGRAM_LOG_DEPTH_FEATURE]);
+  const structural = new Set([SSR_GUIDES, "prd02.ibl", "prd02.shadowFilter", "prd03.indirectFraction", "prd02.localProbe", "prd02.irradianceVolume", "prd04.tangentFrame", "prd04.geometryTangent", "prd04.transmissionTarget", "prd06.deform", "prd06.joint0Type", "prd06.joint1Type", "a3d.output.srgb", "a3d.clipping", "a3d.packedLoopColor", "a3d.independentPhysicalPreview", "a3d.nativeProbeGrid", "a3d.nativeVoxelIndirect", "a3d.nativeBakedLightmap", "a3d.nativeLightmapUv", "a3d.legacyPointShadow", "a3d.legacySpotShadow", "a3d.shadowContactHardening", "a3d.photometricProfile", "prd07.wetness", "prd07.fog", "prd10.wind", "prd04.rim", INSTANCE_COLOR_TARGET_FEATURE, ALPHA_TO_COVERAGE_FEATURE, DEPTH_COVERAGE_FEATURE, PROGRAM_LOG_DEPTH_FEATURE]);
   for (const id of STANDARD_SLOT_FEATURE_IDS) structural.add(id); // r187 parity (s08): displacementMap, alphaMap, lightMap
   const slots = standardSlotMode(descriptor, unsupported);
   for (const [name, value] of Object.entries(f.features)) {
@@ -1038,6 +1041,7 @@ export function createGeneratedPbrProgram(descriptor: GeneratedPbrDescriptor): G
   const packedLoopColor = f.features["a3d.packedLoopColor"] === true;
   const photometricProfile = f.features[PHOTOMETRIC_PROFILE_FEATURE] === true;
   const writesDepthCoverage = f.features[DEPTH_COVERAGE_FEATURE] === true;
+  const writesSsrGuides = f.features[SSR_GUIDES] === true;
   const logDepth = f.features[PROGRAM_LOG_DEPTH_FEATURE] === true;
   // Contact-hardening sun shadow (PCSS): a program variant, so every other program keeps its text.
   const contactHardening = f.features["a3d.shadowContactHardening"] === true && f.shadows.cascades > 0;
@@ -1282,9 +1286,10 @@ ${logDepth ? LOG_DEPTH_WGSL : ""}
 ${mode.uv0 || mode.uv1 ? MAP_UV_WGSL : ""}${standardSlotFragmentDeclarationsWgsl(slots)}
 ${mode.outputSrgb ? OUTPUT_WGSL : ""}
 struct FragmentInput { @builtin(position) position: vec4f, @location(0) worldPosition: vec3f, @location(1) normal: vec3f, ${mode.uv0 ? "@location(2) uv: vec2f," : ""} ${mode.uv1 ? "@location(3) uv1: vec2f," : ""} ${mode.anisotropy || mode.tangent ? "@location(4) tangent: vec4f," : ""} ${instanceStream ? "@location(5) instanceColor: vec4f," : ""} ${instanceVolumeVaryings} ${f.vertexColors ? "@location(9) color: vec4f," : ""} ${clipping ? "@location(10) clipLocal: vec3f," : ""} };
+${writesSsrGuides ? `struct GeneratedSsrOutput { @location(0) color: vec4f, @location(1) normalDepth: vec4f, @location(2) specular: vec4f, ${logDepth ? "@builtin(frag_depth) depth: f32," : ""} };` : ""}
 ${writesDepthCoverage ? "struct GeneratedDepthCoverageOutput { @location(0) color: vec4f, @location(1) depthCoverage: vec4f, };" : ""}
 ${logDepth && !writesDepthCoverage ? "struct GeneratedLogDepthOutput { @location(0) color: vec4f, @builtin(frag_depth) depth: f32, };" : ""}
-@fragment fn fs_main(input: FragmentInput, @builtin(front_facing) frontFacing: bool) -> ${writesDepthCoverage ? "GeneratedDepthCoverageOutput" : logDepth ? "GeneratedLogDepthOutput" : "@location(0) vec4f"} {
+@fragment fn fs_main(input: FragmentInput, @builtin(front_facing) frontFacing: bool) -> ${writesSsrGuides ? "GeneratedSsrOutput" : writesDepthCoverage ? "GeneratedDepthCoverageOutput" : logDepth ? "GeneratedLogDepthOutput" : "@location(0) vec4f"} {
   let interpolatedNormal = ${f.flatShading ? "normalize(cross(dpdy(input.worldPosition), dpdx(input.worldPosition)))" : "normalize(input.normal)"};
   let geometryNormal = ${normal};
   var n = geometryNormal;
@@ -1312,6 +1317,10 @@ ${logDepth && !writesDepthCoverage ? "struct GeneratedLogDepthOutput { @location
     let lengthSquared = dot(perturbed, perturbed);
     if (lengthSquared > 0.000000000001) { n = perturbed * inverseSqrt(lengthSquared); }
   }` : ""}
+  ${mode.normalMap && f.doubleSided ? `if (!frontFacing && material.characterLayers.w > 0.0) {
+    let lining = n - geometryNormal * dot(n, geometryNormal);
+    n = normalize(geometryNormal + lining * material.characterLayers.z);
+  }` : ""}
   ${mode.diffuseMap ? `let diffuseUv = generatedMapUv(${uv("diffuseRoughness")}, material.diffuseUv, material.mapControls.y);
   let diffuseSample = clamp(textureSample(u_diffuseRoughnessTextureTexture, u_diffuseRoughnessTextureSampler, diffuseUv).r, 0.0, 1.0);` : ""}
   ${mode.metalRoughMap ? `let metalRoughSample = textureSample(u_metallicRoughnessMapTexture, u_metallicRoughnessMapSampler, generatedMapUv(${uv("metallicRoughness")}, material.metalRoughUv, material.coreMapControls.x)).bg;` : ""}
@@ -1323,7 +1332,8 @@ ${logDepth && !writesDepthCoverage ? "struct GeneratedLogDepthOutput { @location
   ${mode.lobeMaps.sheenRoughness !== undefined ? `let sheenRoughnessSample = textureSample(u_sheenRoughnessTextureTexture, u_sheenRoughnessTextureSampler, (material.sheenRoughnessTransform * vec3f(${lobeUv("sheenRoughness")}, 1.0)).xy).a;` : ""}
   ${mode.lobeMaps.transmission !== undefined ? `let transmissionSample = textureSample(u_transmissionTextureTexture, u_transmissionTextureSampler, (material.transmissionTransform * vec3f(${lobeUv("transmission")}, 1.0)).xy).r;` : ""}
   ${mode.lobeMaps.volumeThickness !== undefined ? `let thicknessSample = textureSample(u_volumeThicknessTextureTexture, u_volumeThicknessTextureSampler, (material.thicknessTransform * vec3f(${lobeUv("volumeThickness")}, 1.0)).xy).g;` : ""}
-  ${mode.lobeMaps.diffuseTransmission !== undefined ? `let diffuseTransmissionSample = textureSample(u_diffuseTransmissionTextureTexture, u_diffuseTransmissionTextureSampler, (material.diffuseTransmissionTransform * vec3f(${lobeUv("diffuseTransmission")}, 1.0)).xy).a;` : ""}
+  ${mode.lobeMaps.diffuseTransmission !== undefined ? `let backlightSample = textureSample(u_diffuseTransmissionTextureTexture, u_diffuseTransmissionTextureSampler, (material.diffuseTransmissionTransform * vec3f(${lobeUv("diffuseTransmission")}, 1.0)).xy);
+  let diffuseTransmissionSample = select(backlightSample.a, 1.0, material.skinShape.w > 0.0);` : ""}
   ${mode.lobeMaps.diffuseTransmissionColor !== undefined ? `let diffuseTransmissionColorSample = textureSample(u_diffuseTransmissionColorTextureTexture, u_diffuseTransmissionColorTextureSampler, (material.diffuseTransmissionColorTransform * vec3f(${lobeUv("diffuseTransmissionColor")}, 1.0)).xy).rgb;` : ""}
   ${mode.lobeMaps.clearcoat !== undefined ? `let coatSample = textureSample(u_clearcoatTextureTexture, u_clearcoatTextureSampler, (material.coatTransform * vec3f(${lobeUv("clearcoat")}, 1.0)).xy).r;` : ""}
   ${mode.lobeMaps.clearcoatRoughness !== undefined ? `let coatRoughnessSample = textureSample(u_clearcoatRoughnessTextureTexture, u_clearcoatRoughnessTextureSampler, (material.coatRoughnessTransform * vec3f(${lobeUv("clearcoatRoughness")}, 1.0)).xy).g;` : ""}
@@ -1337,7 +1347,17 @@ ${logDepth && !writesDepthCoverage ? "struct GeneratedLogDepthOutput { @location
   let anisotropySample = textureSample(u_anisotropyTextureTexture, u_anisotropyTextureSampler, anisotropyUv);
   let anPositionDx = dpdx(input.worldPosition); let anPositionDy = dpdy(input.worldPosition);
   let anUvDx = dpdx(anisotropyUv); let anUvDy = dpdy(anisotropyUv); let anUvDet = anUvDx.x * anUvDy.y - anUvDx.y * anUvDy.x;` : ""}
-  let ${mode.wetness ? "dryBase" : "base"} = material.baseColor${f.vertexColors ? " * input.color" : ""}${mode.baseMap ? ` * textureSample(u_baseColorMapTexture, u_baseColorMapSampler, generatedMapUv(${uv("baseColor")}, material.baseUv, material.mapControls.x))` : ""}${f.instancing?.color ? " * input.instanceColor" : ""}${packedLoopColor ? " * vec4f(1.0, 1.0, 1.0, material.packedLoopColor.a)" : ""}${standardSlotAlphaFactorWgsl(slots)};
+  ${mode.baseMap && mode.coat ? `var irisUv = generatedMapUv(${uv("baseColor")}, material.baseUv, material.mapControls.x);
+  if (material.characterLayers.x > 0.0) {
+    let irisDx = dpdx(input.worldPosition);
+    let irisDy = dpdy(input.worldPosition);
+    let area = dot(cross(irisDx, irisDy), geometryNormal);
+    let basis = vec2f(dot(view, cross(irisDy, geometryNormal)), dot(view, cross(geometryNormal, irisDx)));
+    let offset = dpdx(irisUv) * basis.x + dpdy(irisUv) * basis.y;
+    let irisMask = 1.0 - smoothstep(material.characterLayers.y * 0.9, material.characterLayers.y, length(irisUv - vec2f(0.5)));
+    if (abs(area) > 1e-16) { irisUv -= offset * irisMask * material.characterLayers.x / (area * max(0.25, dot(view, geometryNormal))); }
+  }` : ""}
+  let ${mode.wetness ? "dryBase" : "base"} = material.baseColor${f.vertexColors ? " * input.color" : ""}${mode.baseMap ? ` * textureSample(u_baseColorMapTexture, u_baseColorMapSampler, ${mode.coat ? "irisUv" : `generatedMapUv(${uv("baseColor")}, material.baseUv, material.mapControls.x)`})` : ""}${f.instancing?.color ? " * input.instanceColor" : ""}${packedLoopColor ? " * vec4f(1.0, 1.0, 1.0, material.packedLoopColor.a)" : ""}${standardSlotAlphaFactorWgsl(slots)};
   ${mode.alphaToCoverage ? GENERATED_ALPHA_TO_COVERAGE_WGSL(`${mode.wetness ? "dryBase" : "base"}.a`, "material.controls.x") : f.alphaMode === "mask" ? `if (${mode.wetness ? "dryBase" : "base"}.a < material.controls.x) { discard; }` : ""}
   ${mode.wetness ? "let base = vec4f(a3dWetAlbedo(max(dryBase.rgb, vec3f(0.0)), 1.0), dryBase.a);" : ""}
   let metallic = material.surface.x${mode.metalRoughMap ? " * metalRoughSample.x" : ""};
@@ -1348,7 +1368,10 @@ ${logDepth && !writesDepthCoverage ? "struct GeneratedLogDepthOutput { @location
   pbr.ior = material.surface.z; pbr.specularIntensity = material.surface.w${mode.lobeMaps.specular !== undefined ? " * specularSample" : ""}; pbr.specularColorFactor = ${mode.lobeMaps.specularColor !== undefined ? "clamp(material.specular.rgb * specularColorSample, vec3f(0.0), vec3f(1.0))" : "material.specular.rgb"};
   pbr.diffuseRoughness = material.direct.y${mode.diffuseMap ? " * mix(1.0, diffuseSample, clamp(material.detailControls.x, 0.0, 1.0))" : ""}; pbr.retroreflection = material.direct.z;
   ${mode.diffuseTransmission ? `let diffuseTransmissionFactor = clamp(clamp(material.diffuseTransmission.w, 0.0, 1.0)${mode.lobeMaps.diffuseTransmission !== undefined ? " * diffuseTransmissionSample" : ""}, 0.0, 1.0);
-  let diffuseTransmissionColor = clamp(clamp(material.diffuseTransmission.rgb, vec3f(0.0), vec3f(1.0))${mode.lobeMaps.diffuseTransmissionColor !== undefined ? " * diffuseTransmissionColorSample" : ""}, vec3f(0.0), vec3f(1.0));
+  var diffuseTransmissionColor = clamp(clamp(material.diffuseTransmission.rgb, vec3f(0.0), vec3f(1.0))${mode.lobeMaps.diffuseTransmissionColor !== undefined ? " * diffuseTransmissionColorSample" : ""}, vec3f(0.0), vec3f(1.0));
+  ${mode.lobeMaps.diffuseTransmission !== undefined ? `if (material.skinShape.w > 0.0) {
+    diffuseTransmissionColor = material.skinTint.rgb * exp(-material.skinDepth.rgb * backlightSample.g);
+  }` : ""}
   let diffuseTransmissionWeight = diffuseTransmissionFactor * (1.0 - clamp(metallic, 0.0, 1.0));
   let diffuseIor = max(pbr.ior, 0.0001); let diffuseReflectance = (diffuseIor - 1.0) / (diffuseIor + 1.0);
   let diffuseF0 = clamp(diffuseReflectance * diffuseReflectance * max(pbr.specularColorFactor, vec3f(0.0)), vec3f(0.0), vec3f(1.0)) * clamp(pbr.specularIntensity, 0.0, 1.0);` : ""}
@@ -1505,7 +1528,13 @@ ${logDepth && !writesDepthCoverage ? "struct GeneratedLogDepthOutput { @location
     if (backNl > 0.0 && frontNv > 0.0) {
       let f90 = clamp(pbr.specularIntensity, 0.0, 1.0);
       let available = vec3f(1.0) - clamp(max(a3dPhysicalFresnel(diffuseF0, f90, frontNv), a3dPhysicalFresnel(diffuseF0, f90, backNl)), vec3f(0.0), vec3f(1.0));
-      diffuseTransmissionDirect += max(light.radiance, vec3f(0.0)) * backNl * diffuseTransmissionWeight * diffuseTransmissionColor * available / A3D_PHYSICAL_PI${sheenView};
+      var angular = backNl;
+      if (material.skinShape.w > 0.0) {
+        let scatterDirection = normalize(light.direction + n * material.skinShape.x);
+        let alignment = clamp(dot(-scatterDirection, view), 0.0, 1.0);
+        angular *= mix(1.0, pow(alignment, material.skinShape.z), material.skinShape.y);
+      }
+      diffuseTransmissionDirect += max(light.radiance, vec3f(0.0)) * angular * diffuseTransmissionWeight * diffuseTransmissionColor * available / A3D_PHYSICAL_PI${sheenView};
     }` : ""}
     ${mode.iridescence ? `if (iridescenceStrength > 0.0) {
       let irNl = clamp(dot(n, light.direction), 0.0, 1.0); let halfSum = light.direction + view; var halfVector = n;
@@ -1523,7 +1552,12 @@ ${logDepth && !writesDepthCoverage ? "struct GeneratedLogDepthOutput { @location
       // separate DFG multiple-scatter approximation is deliberately retained.
       let anHalf = normalize(anHalfSum); let anAlphaB = max(roughness * roughness, 0.002);
       let isotropic = a3dPhysicalFresnel(anF0, anF90, dot(view, anHalf)) * a3dPhysicalDggx(anAlphaB, dot(n, anHalf)) * a3dPhysicalVisibility(anAlphaB, anNl, anNv);
-      let anisotropic = a3dPrd04AnisotropyDirect(light.direction, view, n, anF0, anF90, roughness, anLobes);
+      var anisotropic = a3dPrd04AnisotropyDirect(light.direction, view, n, anF0, anF90, roughness, anLobes);
+      if (material.hairStrands.w > 0.0) {
+        let strandH = cos(material.hairStrands.xy) * dot(anLobes.anisotropyT, anHalf) + sin(material.hairStrands.xy) * dot(n, anHalf);
+        let highlights = pow(clamp(vec2f(1.0) - strandH * strandH, vec2f(0.0), vec2f(1.0)), material.hairStrands.w * vec2f(0.5, 0.25));
+        anisotropic *= mix(highlights.x, highlights.y, material.hairStrands.z);
+      }
       directSpecular += max(light.radiance, vec3f(0.0)) * anNl * (anisotropic - isotropic)${sheenSubstrate};
     }` : `if (anStrength > 0.0) {
       let anNl = clamp(dot(n, light.direction), 0.0, 1.0); let anNv = clamp(dot(n, view), 0.0, 1.0);
@@ -1531,7 +1565,12 @@ ${logDepth && !writesDepthCoverage ? "struct GeneratedLogDepthOutput { @location
       if (dot(anHalfSum, anHalfSum) > 0.000001) { anHalf = normalize(anHalfSum); }
       let anAlphaB = max(roughness * roughness, 0.002);
       let isotropic = a3dPhysicalFresnel(anF0, anF90, dot(view, anHalf)) * a3dPhysicalDggx(anAlphaB, dot(n, anHalf)) * a3dPhysicalVisibility(anAlphaB, anNl, anNv);
-      let anisotropic = generatedAnisotropicGgx(n, view, light.direction, anT, anB, anAlphaT, anAlphaB, anF0, anF90);
+      var anisotropic = generatedAnisotropicGgx(n, view, light.direction, anT, anB, anAlphaT, anAlphaB, anF0, anF90);
+      if (material.hairStrands.w > 0.0) {
+        let strandH = cos(material.hairStrands.xy) * dot(anT, anHalf) + sin(material.hairStrands.xy) * dot(n, anHalf);
+        let highlights = pow(clamp(vec2f(1.0) - strandH * strandH, vec2f(0.0), vec2f(1.0)), material.hairStrands.w * vec2f(0.5, 0.25));
+        anisotropic *= mix(highlights.x, highlights.y, material.hairStrands.z);
+      }
       directSpecular += light.radiance * anNl * (anisotropic - isotropic);
     }` : ""}
     ${mode.sheen ? independentPhysicalPreview
@@ -1657,7 +1696,13 @@ ${logDepth && !writesDepthCoverage ? "struct GeneratedLogDepthOutput { @location
   let color = mix(unfoggedColor, material.fogColor.rgb, fogAmount);` : ""}
   ${fraction ? "let luma = vec3f(0.2126, 0.7152, 0.0722); let alpha = 2.0 + clamp(dot(indirectDiffuse + indirectSpecular, luma) / max(dot(clamp(color, vec3f(0.0), vec3f(65504.0)), luma), 0.0001), 0.0, 1.0);" : `let alpha = ${f.alphaMode === "blend" ? "base.a" : mode.alphaToCoverage ? "a3dCoverage" : "1.0"};`}
   ${clipping ? "if (!generatedClipRetains(input.worldPosition, input.clipLocal)) { discard; }" : ""}
-  ${writesDepthCoverage
+  ${writesSsrGuides ? `let ssrRatio = (max(pbr.ior, 0.0001) - 1.0) / (max(pbr.ior, 0.0001) + 1.0);
+  let ssrMetallic = clamp(metallic, 0.0, 1.0);
+  let ssrDielectric = clamp(ssrRatio * ssrRatio * pbr.specularColorFactor, vec3f(0.0), vec3f(1.0)) * clamp(pbr.specularIntensity, 0.0, 1.0);
+  let ssrF0 = mix(ssrDielectric, clamp(base.rgb, vec3f(0.0), vec3f(1.0)), ssrMetallic);
+  let ssrNormal = normalize((frame.view * vec4f(n, 0.0)).xyz) * (1.0 + ssrMetallic);
+  let ssrDepth = clamp(-(frame.view * vec4f(input.worldPosition, 1.0)).z, 0.0, 65504.0);
+  return GeneratedSsrOutput(vec4f(clamp(color, vec3f(0.0), vec3f(65504.0)), alpha), vec4f(ssrNormal, ssrDepth), vec4f(ssrF0, roughness)${logDepth ? ", generatedLogFragmentDepth(input.worldPosition)" : ""});` : writesDepthCoverage
     ? `return GeneratedDepthCoverageOutput(vec4f(clamp(color, vec3f(0.0), vec3f(65504.0)), alpha), vec4f(1.0, 0.0, 0.0, 0.0));` /* depth coverage rejects logarithmic depth (depthCoverageUnsupportedReason) */
     : logDepth
       ? `return GeneratedLogDepthOutput(vec4f(${mode.outputSrgb ? "generatedEncodeOutput(color)" : "clamp(color, vec3f(0.0), vec3f(65504.0))"}, alpha), generatedLogFragmentDepth(input.worldPosition));`
@@ -1673,7 +1718,7 @@ ${logDepth && !writesDepthCoverage ? "struct GeneratedLogDepthOutput { @location
     morph: mode.morph, transmission: mode.transmission, transmissionDegraded: mode.transmissionDegraded, transmissionMap: mode.lobeMaps.transmission !== undefined, contactShadow: f.shadows.contact,
     pointShadow, spotShadow,
     diffuseTransmission: mode.diffuseTransmission, diffuseTransmissionMap: mode.lobeMaps.diffuseTransmission !== undefined, diffuseTransmissionColorMap: mode.lobeMaps.diffuseTransmissionColor !== undefined,
-    fog: f.fog as GeneratedPbrProgram["fog"], clipping, packedLoopColor, photometricProfile, wetness: mode.wetness, prd07Fog: mode.prd07Fog, wind: mode.wind, writesDepthCoverage, logarithmicDepth: logDepth, alphaToCoverage: mode.alphaToCoverage, // validateDescriptor has rejected volumetric fog.
+    fog: f.fog as GeneratedPbrProgram["fog"], clipping, packedLoopColor, photometricProfile, wetness: mode.wetness, prd07Fog: mode.prd07Fog, wind: mode.wind, writesDepthCoverage, writesSsrGuides, logarithmicDepth: logDepth, alphaToCoverage: mode.alphaToCoverage, // validateDescriptor has rejected volumetric fog.
     materialVolume: mode.materialVolume, thicknessMap: mode.lobeMaps.volumeThickness !== undefined, dispersion: mode.dispersion, jointKinds: mode.jointKinds,
     requiresFloatColorAttachment: fraction
   });
@@ -2057,6 +2102,11 @@ export function packGeneratedPbrMaterialUniforms(uniforms: ReadonlyMap<string, U
     windParams: [scalar(uniforms, "u_windAssetHeight", 0), ...slotValues.displacementParams],
     rim: [...vec3(uniforms, "u_prd04RimColor", [1, 1, 1]), scalar(uniforms, "u_prd04RimStrength", 0)],
     rimParams: [scalar(uniforms, "u_prd04RimPower", 3), ...slotValues.slotParams],
+    characterLayers: numbers(uniforms, "u_characterLayers", 4, [0, 0, 1, 0]),
+    skinShape: numbers(uniforms, "u_skinShape", 4, [0, 0, 1, 0]),
+    skinDepth: numbers(uniforms, "u_skinDepth", 4, [0, 0, 0, 0]),
+    skinTint: numbers(uniforms, "u_skinTint", 4, [1, 1, 1, 0]),
+    hairStrands: numbers(uniforms, "u_hairStrands", 4, [0, 0, 0, 0]),
     lights: rows(lights, 96, 4)
   });
 }

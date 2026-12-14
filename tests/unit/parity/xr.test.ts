@@ -500,14 +500,15 @@ describe("xr.button()", () => {
     expect(element.textContent).toBe("ENTER VR");
   });
 
-  it("falls back to ENTER with the reason as the title when entering fails, so it can be retried", async () => {
+  it("disables entry during graphics preflight when no drawable device is available", async () => {
     const rig = makeRig({ getDevice: () => ({}) });
     const { handle, element } = makeButton(rig);
     await flush();
     element.click();
     await flush();
-    expect(handle.state).toBe("ready");
-    expect(element.title).toContain("setExternalFramebuffer");
+    expect(handle.state).toBe("unsupported");
+    expect(element.disabled).toBe(true);
+    expect(element.title).toContain("graphics path");
     expect(rig.requestSession).not.toHaveBeenCalled();
   });
 

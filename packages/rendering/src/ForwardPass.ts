@@ -1,4 +1,5 @@
 import { remapDepthCompare, resolveDepthDrawState, type DepthConvention } from "./DepthConvention";
+import { isSsrTarget, SSR_GUIDES, submitSsrDraw } from "./post/SsrMaterialGuides";
 import { Geometry } from "./Geometry";
 import { VertexBuffer } from "./VertexBuffer";
 import { IndexBuffer } from "./IndexBuffer";
@@ -1770,7 +1771,7 @@ export class ForwardPass extends BaseRenderPass {
       // drawItem's per-draw signal checks; combined runs and static pairs
       // (native 5.0 draw-call reductions) resume on ordinary frames.
       const selectiveLive = this.options.selectiveBloom?.enabled === true && this.options.selectiveBloom.valid;
-      const canPlan = !selectiveLive && ordered.some(hasCombinedDrawIntent) && combinedWebGLDevice(context.device) && qrCoreGeneratorOn(flags)
+      const canPlan = !isSsrTarget(context.device.getRenderTarget?.()) && !selectiveLive && ordered.some(hasCombinedDrawIntent) && combinedWebGLDevice(context.device) && qrCoreGeneratorOn(flags)
         && flags.on("A3D_PARITY_BATCHING") && flags.on("A3D_QR_TIERS_BATCHING")
         && !(this.options.photometricFrame && this.shadedLights().some((light) => light.photometricProfile !== undefined))
         && !this.options.projectedSpotFrame
@@ -2861,6 +2862,8 @@ export class ForwardPass extends BaseRenderPass {
             }
             const command = createForwardDrawCommand(pipeline, submittedGeometry, instanceBinding.count, submittedRange, drawBindings);
             device.drawPortable({ ...command, uniforms: combinedUniforms }, drawBindings.checked);
+          } else if (generated && this.lastProgramFeatures?.features[SSR_GUIDES] === true) {
+            submitSsrDraw(device, () => submitDraw(device, pipeline, submittedGeometry, instanceBinding.count, submittedRange, drawBindings));
           } else {
             submitDraw(device, pipeline, submittedGeometry, instanceBinding.count, submittedRange, drawBindings);
           }
@@ -3275,7 +3278,7 @@ export class ForwardPass extends BaseRenderPass {
     const flags = rendererQrFlags(device);
     const tier = this.options.qualityTier ?? QUALITY_TIERS.high;
     const options = this.options;
-    const input = !options.shadowMap && !options.selectiveBloom?.enabled && !options.weightedTransparency
+    const input = !isSsrTarget(device.getRenderTarget?.()) && !options.shadowMap && !options.selectiveBloom?.enabled && !options.weightedTransparency
       && !this.clusteredLighting && !clipping?.groups.length && !photometric && !projected
       && !resolveContactShadowMask(this.contactMaskScope)
       && item?.material ? staticForwardFeatureInputs(device, item, flags, options.frameContext) : undefined;
@@ -3338,6 +3341,9 @@ export class ForwardPass extends BaseRenderPass {
     if (selected[indirectFractionFeature.id] !== undefined && outputAlphaPreserving(device)) delete selected[indirectFractionFeature.id];
     if (this.options.weightedTransparency) selected[PROGRAM_TRANSPARENCY_FEATURE] = this.options.weightedTransparency.phase;
     if (this.options.nativeDepthCoverage) selected[DEPTH_COVERAGE_FEATURE] = true;
+    if (mf.lighting === "lit" && mf.alphaMode !== "blend" && !this.options.weightedTransparency &&
+        !this.options.backgroundCoverage && !this.options.nativeDepthCoverage && !selective?.enabled &&
+        isSsrTarget(device.getRenderTarget?.())) selected[SSR_GUIDES] = true;
     if (photometric) selected[PHOTOMETRIC_PROFILE_FEATURE] = true;
     // Contact-hardening sun shadow: only a lit draw that samples a map carrying `pcss` values gets the variant.
     if (item && mf.lighting === "lit" && axes.shadows.cascades > 0 && selectedShadow?.pcss !== undefined) selected[SHADOW_CONTACT_HARDENING_FEATURE] = true;

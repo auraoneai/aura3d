@@ -27,6 +27,7 @@
  * RenderDevice::resolveRenderTargetFormat).
  */
 
+import { hasSsrGuides } from "./SsrMaterialGuides";
 import type { WebGL2DeviceHost } from "../webgl2/DeviceHost";
 import { getRenderAttachmentIdentity, RenderDeviceError, validateRenderAttachmentAccess, type RenderTarget } from "../RenderDevice";
 import { reportShaderFailure, shaderFailureStoreFor } from "../ShaderFailures";
@@ -1628,9 +1629,23 @@ export function runV2HdrStages(
       : IDENTITY_MAT4_F32;
     const traceLease = scratch.acquire({ width: hw, height: hh, format: "rgba16f", samples: 1, depth: false });
     const trace = traceLease.target;
-    const traceProg = program(state, gl, `ssr-trace-${ssr.steps}`, withDefines(SSR_TRACE_GLSL, { AURA_SSR_STEPS: ssr.steps }));
+    const colors = hasSsrGuides(source) ? source.colorTextures : undefined;
+    const normalDepth = colors?.[1] && host.textureRegistry.textures.get(colors[1]);
+    const specular = colors?.[2] && host.textureRegistry.textures.get(colors[2]);
+    const guided = Boolean(normalDepth && specular);
+    const inputs = [asGlTarget(history ? history.history : hdr).colorHandle, asGlTarget(linZFull).colorHandle, asGlTarget(hdr).colorHandle];
+    if (normalDepth && specular) inputs.push(normalDepth, specular);
+    else recordSkipped("POST_SSR_MATERIAL_INPUTS_UNAVAILABLE");
+    const traceProg = program(state, gl, `ssr-trace-${ssr.steps}${guided ? "-material" : ""}`, withDefines(SSR_TRACE_GLSL, {
+      AURA_SSR_STEPS: ssr.steps, ...(guided ? { AURA_SSR_MATERIAL: 1 } : {})
+    }));
     recordStage(`S3:ssr-${ssr.steps}${history ? ":history" : ""}`);
-    draw(host, state, traceProg, asGlTarget(trace), [asGlTarget(history ? history.history : hdr).colorHandle, asGlTarget(linZFull).colorHandle], (g) => {
+    draw(host, state, traceProg, asGlTarget(trace), inputs, (g) => {
+      g.uniform1i(g.getUniformLocation(traceProg, "u_currentHdr"), 2);
+      if (guided) {
+        g.uniform1i(g.getUniformLocation(traceProg, "u_ssrNormalDepth"), 3);
+        g.uniform1i(g.getUniformLocation(traceProg, "u_ssrSpecular"), 4);
+      }
       g.uniform1i(g.getUniformLocation(traceProg, "u_color"), 0);
       g.uniform1i(g.getUniformLocation(traceProg, "u_linearDepth"), 1);
       g.uniformMatrix4fv(g.getUniformLocation(traceProg, "u_projection"), false, camera.projectionMatrix);

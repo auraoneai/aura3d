@@ -25,9 +25,10 @@ export function applyXRViewOverride<S extends object, C extends object | undefin
 ): { readonly source: S; readonly camera: C | object | undefined } {
   const view = views.get(key);
   if (!view) return { source: input.source, camera: input.camera };
-  const layerMask = (input.camera as { readonly layerMask?: number } | undefined)?.layerMask;
+  const authored = (input.camera as { readonly layerMask?: number } | undefined)?.layerMask;
+  const layerMask = view.layerMask === undefined ? authored : authored === undefined ? view.layerMask : (view.layerMask & authored) >>> 0;
   return {
-    source: { ...input.source, cameraPosition: view.eyePosition },
+    source: { ...input.source, cameraPosition: view.eyePosition, ...(view.viewId ? { xrViewId: view.viewId } : {}) },
     camera: {
       viewMatrix: view.viewMatrix,
       projectionMatrix: view.projectionMatrix,
@@ -81,14 +82,19 @@ export function invertRigidMatrix4(m: readonly number[]): number[] {
  */
 export function resolveXRView(
   view: A3DXRViewLike,
-  viewport: { readonly x: number; readonly y: number; readonly width: number; readonly height: number }
+  viewport: { readonly x: number; readonly y: number; readonly width: number; readonly height: number },
+  origin?: readonly number[]
 ): AuraXRViewCamera | null {
   const projection = readMatrix4(view.projectionMatrix);
   if (!projection) return null;
   const viewToWorld = readMatrix4(view.transform?.matrix);
-  const viewMatrix = readMatrix4(view.transform?.inverse?.matrix) ?? (viewToWorld ? invertRigidMatrix4(viewToWorld) : null);
+  let viewMatrix = readMatrix4(view.transform?.inverse?.matrix) ?? (viewToWorld ? invertRigidMatrix4(viewToWorld) : null);
   if (!viewMatrix) return null;
-  const eyeSource = viewToWorld ?? invertRigidMatrix4(viewMatrix);
+  let eyeSource = viewToWorld ?? invertRigidMatrix4(viewMatrix);
+  if (origin) {
+    viewMatrix = multiplyMatrix4(viewMatrix, invertRigidMatrix4(origin));
+    eyeSource = multiplyMatrix4(origin, eyeSource);
+  }
   return {
     eye: view.eye ?? "none",
     viewMatrix,
@@ -97,4 +103,11 @@ export function resolveXRView(
     eyePosition: [eyeSource[12]!, eyeSource[13]!, eyeSource[14]!],
     viewport
   };
+}
+
+export function isRigidOrigin(m: readonly number[]): boolean {
+  if (m.length !== 16 || !readMatrix4(m) || m[3] || m[7] || m[11] || m[15] !== 1) return false;
+  const product = multiplyMatrix4(m, invertRigidMatrix4(m));
+  const det = m[0]! * (m[5]! * m[10]! - m[6]! * m[9]!) - m[4]! * (m[1]! * m[10]! - m[2]! * m[9]!) + m[8]! * (m[1]! * m[6]! - m[2]! * m[5]!);
+  return det > 0 && product.every((x, index) => Math.abs(x - Number(index % 5 === 0)) < 1e-4);
 }

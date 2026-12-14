@@ -1,3 +1,4 @@
+import { characterSurfaceParameters, type CharacterSurface } from "./materials/CharacterSurface";
 import type { MaterialFeatureContext } from "./contracts/materialLobes";
 import { Material, type MaterialUniformDescriptor, type RenderState } from "./Material";
 import type { UniformValue } from "./RenderDevice";
@@ -11,6 +12,7 @@ export { DEFAULT_PBR_SHADER_NAME, DEFAULT_PBR_SHADER_MARKER } from "./ShaderLibr
 
 /** Optional linear scalar maps shared by the legacy physical material families. */
 export interface PBRSurfaceDetailOptions {
+  readonly characterSurface?: CharacterSurface;
   readonly diffuseRoughness?: number;
   readonly retroreflection?: number;
   readonly diffuseRoughnessTexture?: TextureBinding;
@@ -36,6 +38,7 @@ export function pbrSurfaceDetailParameters(options: PBRSurfaceDetailOptions): Re
   const diffuseCoord = detailTexCoord(options.diffuseRoughnessTextureTexCoord, "diffuseRoughness");
   const bumpCoord = detailTexCoord(options.bumpTextureTexCoord, "bump");
   return {
+    ...characterSurfaceParameters(options.characterSurface),
     u_diffuseRoughness: options.diffuseRoughness ?? 0,
     u_retroreflection: options.retroreflection ?? 0,
     ...detailTextureParameters("u_diffuseRoughnessTexture", options.diffuseRoughnessTexture, diffuseCoord),
@@ -75,6 +78,11 @@ function detailTextureParameters(name: string, source: TextureBinding | undefine
 // Optional until each legacy/generated shader variant declares these inputs.
 // This lets old shaders continue drawing while newer variants consume them.
 export const PBR_SURFACE_DETAIL_UNIFORM_SCHEMA: readonly MaterialUniformDescriptor[] = [
+  { name: "u_characterLayers", kind: "vec4", required: false },
+  { name: "u_skinShape", kind: "vec4", required: false },
+  { name: "u_skinDepth", kind: "vec4", required: false },
+  { name: "u_skinTint", kind: "vec4", required: false },
+  { name: "u_hairStrands", kind: "vec4", required: false },
   { name: "u_diffuseRoughness", kind: "float", required: false },
   { name: "u_retroreflection", kind: "float", required: false },
   { name: "u_diffuseRoughnessTexture", kind: "texture2d", required: false },

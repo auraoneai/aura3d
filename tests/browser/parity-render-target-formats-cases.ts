@@ -31,7 +31,7 @@ export interface FormatsResult {
   readonly dataLayered: readonly { readonly id: string; readonly result: Attempt<{ readonly pixels: readonly number[] }> }[];
   readonly targetSampling: readonly { readonly id: string; readonly result: Attempt<{ readonly pixel: readonly number[]; readonly dimension: string }> }[];
   readonly edges: readonly { readonly sampleCount: number; readonly result: Attempt<{ readonly sampleCount: number; readonly partial: number; readonly full: number; readonly empty: number; readonly levels: readonly number[] }> }[];
-  readonly mips: { readonly r8: Attempt<{ readonly levels: number }>; readonly r32ui: Attempt<{ readonly created: boolean }> };
+  readonly mips: { readonly r8: Attempt<{ readonly levels: number; readonly generated: number[]; readonly changed: number[]; readonly base: number }>; readonly r32ui: Attempt<{ readonly created: boolean }> };
   readonly partial: readonly { readonly format: string; readonly result: Attempt<{ readonly before: readonly number[]; readonly after: readonly number[] }> }[];
   readonly availability: {
     readonly webgl2: boolean; readonly webgpu: boolean; readonly webgpuAdapter: boolean; readonly webgl2After20: boolean;
@@ -260,6 +260,11 @@ export function assertFormats(result: FormatsResult, backend: "webgl2" | "webgpu
   expect(webgpuMessage!.text, "WebGPU message text").toContain("WebGPU");
 
   // Mip chains: generated for a filterable single-channel format, refused for an integer format.
-  expect(ok(result.mips.r8, `${backend} r8 mips`).levels, "r8 mip levels").toBe(4);
+  const mip = ok(result.mips.r8, `${backend} r8 mips`);
+  expect(mip.levels).toBe(4);
+  expect(mip.generated).toHaveLength(4);
+  expect(mip.generated.every(value => Math.abs(value - 127.5) <= 0.5)).toBe(true);
+  expect(mip.changed).toEqual([mip.generated[0], 255, mip.generated[2], mip.generated[3]]);
+  expect(Math.abs(mip.base - 127.5)).toBeLessThanOrEqual(0.5);
   expect((result.mips.r32ui as { failure?: ErrorReport }).failure?.code, "an integer target cannot have generated mips").toBe("RENDER_TARGET_MIPMAP_UNSUPPORTED");
 }

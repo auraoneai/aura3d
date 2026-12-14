@@ -24,7 +24,7 @@ import { assertSdfTextMaterialSupported, rootSdfFontAtlas, text3D } from "../nod
 import { compileSdfTextSnapshot } from "./text.js";
 import { ownBuiltinGlyphResource, retireBuiltinGlyphResource, type BuiltinGlyphAtlasScope, type BuiltinGlyphLease } from "./BuiltinGlyphAtlas.js";
 import { clamp01 } from "../sceneMath.js";
-import { Geometry, IndexBuffer, Sampler, Texture, TexturedPBRMaterial, TexturedUnlitMaterial, VertexBuffer, VertexFormat, createSdfTextQuadMesh, generateProceduralMaterialTexture, layoutSdfText, proceduralBrushedMetalNormalMap, proceduralBrushedMetalRoughnessMap, proceduralScalarFieldToNormalMap, resolveSamplerAnisotropy, type ProceduralMaterialTexture, type SdfTextLayout, type SdfTextOcclusionPolicy, type SdfTextQuadMesh, type TextureAddressMode } from "@aura3d/rendering";
+import { hairCoverageMips, Geometry, IndexBuffer, Sampler, Texture, TexturedPBRMaterial, TexturedUnlitMaterial, VertexBuffer, VertexFormat, createSdfTextQuadMesh, generateProceduralMaterialTexture, layoutSdfText, proceduralBrushedMetalNormalMap, proceduralBrushedMetalRoughnessMap, proceduralScalarFieldToNormalMap, resolveSamplerAnisotropy, type ProceduralMaterialTexture, type SdfTextLayout, type SdfTextOcclusionPolicy, type SdfTextQuadMesh, type TextureAddressMode } from "@aura3d/rendering";
 import type { AuraQualityTier, AuraTextureSampling, AuraTextureWrap, QrFlags } from "@aura3d/rendering/contracts";
 import type { AuraMaterialTextureSlot } from "../../contracts/materials.js";
 import { typedGLBActorQrFlags } from "../../production-runtime/actor/extensions.js";
@@ -1015,6 +1015,10 @@ export async function upgradeProductionPrimitiveResource(
     throw fail(`"${resource.name}" geometry carries no uv set; textured upgrade needs generated uvs`);
   }
   const scalars = resolveProductionPrimitiveScalars(node);
+  // Skin shares the linear diffuse-transmission sampler, with green carrying
+  // thickness rather than volume refraction. Preserve authored UV and sampler.
+  const boundSlot = (slot: RootExtensionTextureSlot) => slot === "thickness" && spec?.characterSurface?.kind === "skin"
+    ? "diffuseTransmission" : extensionMaterialSlot(slot);
   const extensionEntries = Object.entries(intent.extensionMaps ?? {}) as [RootExtensionTextureSlot, NonNullable<NonNullable<typeof intent.extensionMaps>[RootExtensionTextureSlot]>][];
   const nativeExtensionSlots = ROOT_EXTENSION_TEXTURE_SLOTS.filter((slot) => intent.nativeAssets?.[slot] !== undefined);
   const extensionRefs = [...new Set([...(Object.keys(intent.extensionRefs ?? {}) as RootExtensionTextureSlot[]), ...nativeExtensionSlots])];
@@ -1027,6 +1031,11 @@ export async function upgradeProductionPrimitiveResource(
   }
   // GU47 e6: maps read back on the CPU (metal-rough composite, scalar atlas) need exact PNG pixels.
   const pixelUrls = new Set<string>();
+  const maskCutoff = spec?.characterSurface?.kind === "hair" ? productionPrimitiveAlphaCutoff(node) : 0;
+  // The fragment tests opacity * alpha. If even opaque texels cannot pass,
+  // the ordinary mip chain is sufficient and avoids a cutoff outside [0,1].
+  const hairCutoff = maskCutoff > 0 && scalars.opacity >= maskCutoff ? maskCutoff / scalars.opacity : 0;
+  if (hairCutoff > 0 && intent.baseColorUrl) pixelUrls.add(intent.baseColorUrl);
   if (intent.roughnessUrl) pixelUrls.add(intent.roughnessUrl);
   if (intent.metalnessUrl) pixelUrls.add(intent.metalnessUrl);
   if (needsScalarAtlas) {
@@ -1225,11 +1234,11 @@ export async function upgradeProductionPrimitiveResource(
       if (needsScalarAtlas && ROOT_SCALAR_ATLAS_SLOTS.includes(slot)) {
         Object.assign(atlasPixels, { [slot]: bitmapRgbaPixels(source) });
       }
-      extensionOptions[`${extensionMaterialSlot(slot)}Texture`] = ownShared(
+      extensionOptions[`${boundSlot(slot)}Texture`] = ownShared(
         `bmp-ext:${getBitmapSourceId(source)}:${map.colorSpace}`,
         () => new Texture({ width: source.width, height: source.height, source, colorSpace: map.colorSpace, label: `${resource.name}-${slot}` })
       );
-      if (map.transform) extensionOptions[`${extensionMaterialSlot(slot)}TextureTransform`] = { ...map.transform };
+      if (map.transform) extensionOptions[`${boundSlot(slot)}TextureTransform`] = { ...map.transform };
       slots.push(slot);
     }
     // threejs-parity ST-01 (L4): `texture.*` handles in extension slots bind
@@ -1243,9 +1252,9 @@ export async function upgradeProductionPrimitiveResource(
         if (!pixels) throw fail(`"${resource.name}" extension slot ${slot}Map texture handle has no CPU-readable pixels for the scalar atlas`);
         Object.assign(atlasPixels, { [slot]: pixels });
       }
-      extensionOptions[`${extensionMaterialSlot(slot)}Texture`] = binding.texture;
-      extensionOptions[`${extensionMaterialSlot(slot)}Sampler`] = binding.sampler;
-      extensionOptions[`${extensionMaterialSlot(slot)}TextureTransform`] = mergedTransform(slotWarn, slot, spec?.texTransforms?.[slot], binding.transform);
+      extensionOptions[`${boundSlot(slot)}Texture`] = binding.texture;
+      extensionOptions[`${boundSlot(slot)}Sampler`] = binding.sampler;
+      extensionOptions[`${boundSlot(slot)}TextureTransform`] = mergedTransform(slotWarn, slot, spec?.texTransforms?.[slot], binding.transform);
       slots.push(slot);
     }
     if (needsScalarAtlas) {
@@ -1257,11 +1266,32 @@ export async function upgradeProductionPrimitiveResource(
       if (nativeExtensionSlots.length > 0) nativeScalarAtlasTexture = atlas.texture;
       extensionOptions.extensionScalarAtlas = atlas;
     }
-    const baseColorRefBinding = refBindingFor("baseColor", intent.baseColorRef ?? nativeHandles.baseColor);
-    const baseColorTexture = baseColorRefBinding?.texture ?? (baseColorSource
+    const baseColorRef = intent.baseColorRef ?? nativeHandles.baseColor;
+    const baseColorRefBinding = refBindingFor("baseColor", baseColorRef);
+    let cardTexture = baseColorRefBinding?.texture;
+    // Preserve live canvas updates, native compressed chains and authored mips.
+    // Only derive coverage from a static, readable, single-image sRGB source.
+    if (hairCutoff > 0 && baseColorRef && cardTexture && !cardTexture.dynamic &&
+        cardTexture.colorSpace === "srgb" && cardTexture.mipLevels.length < 2 && !cardTexture.flipY) {
+      const pixels = auraTextureRefPixels(baseColorRef);
+      if (pixels) {
+        const { width, height, data } = pixels;
+        cardTexture = own(new Texture({
+          width, height, colorSpace: "srgb", label: `${resource.name}-hair-coverage`,
+          mipLevels: hairCoverageMips({ width, height, data: new Uint8Array(data.buffer, data.byteOffset, data.byteLength) }, hairCutoff),
+          generateMipmaps: false
+        }));
+      }
+    }
+    const baseColorTexture = cardTexture ?? (baseColorSource
       ? ownShared(
-        `bmp-base:${getBitmapSourceId(baseColorSource)}`,
-        () => new Texture({ width: baseColorSource.width, height: baseColorSource.height, source: baseColorSource, colorSpace: "srgb", label: `${resource.name}-basecolor` })
+        `bmp-base:${getBitmapSourceId(baseColorSource)}${hairCutoff > 0 ? `:hair:${hairCutoff}` : ""}`,
+        () => new Texture({
+          width: baseColorSource.width, height: baseColorSource.height, colorSpace: "srgb", label: `${resource.name}-basecolor`,
+          ...(hairCutoff > 0
+            ? { mipLevels: hairCoverageMips(bitmapRgbaPixels(baseColorSource), hairCutoff), generateMipmaps: false }
+            : { source: baseColorSource })
+        })
       )
       : undefined);
     if (baseColorTexture) slots.push("baseColor");
@@ -1439,7 +1469,7 @@ export async function upgradeProductionPrimitiveResource(
     );
     const nativeBoundTextures = new Set<Texture>();
     for (const slot of ["baseColor", "normal", "occlusion", "emissive", ...nativeExtensionSlots] as NativeTextureSlot[]) {
-      const nativeTexture = nativeHandles[slot]?.texture;
+      const nativeTexture = slot === "baseColor" && nativeHandles.baseColor ? baseColorTexture : nativeHandles[slot]?.texture;
       if (nativeTexture) nativeBoundTextures.add(nativeTexture);
     }
     if ((nativeHandles.roughness || nativeHandles.metalness) && metallicRoughnessTexture) nativeBoundTextures.add(metallicRoughnessTexture);
@@ -1467,7 +1497,7 @@ export async function upgradeProductionPrimitiveResource(
       qrMaterials && spec?.slotSampling?.[slot]
         ? prd04MaterialSampler(spec, spec.slotSampling[slot], samplingContext)
         : textureSampler;
-    for (const [slot] of extensionEntries) extensionOptions[`${extensionMaterialSlot(slot)}Sampler`] = qrMaterials ? slotSamplerFor(slot) : textureSampler;
+    for (const [slot] of extensionEntries) extensionOptions[`${boundSlot(slot)}Sampler`] = qrMaterials ? slotSamplerFor(slot) : textureSampler;
     // S5-WP19-04: an unlit material (`unlit: true`) samples only its base-colour texture
     // (TexturedUnlitMaterial, as for imported KHR_materials_unlit); other maps are reported.
     const unlit = spec?.unlit === true;
@@ -1513,6 +1543,7 @@ export async function upgradeProductionPrimitiveResource(
       ...(spec?.attenuationColor ? { volumeAttenuationColor: colorToLinearRgb(spec.attenuationColor) } : {}),
       ...(spec?.attenuationDistance === undefined ? {} : { volumeAttenuationDistance: Math.max(0, spec.attenuationDistance) }),
       ...productionPrimitiveSpecularOptions(spec),
+      characterSurface: spec?.characterSurface,
       ...productionPrimitiveDiffuseTransmissionOptions(spec),
       environmentIntensity: scalars.environmentIntensity,
       envMapIntensity: scalars.envMapIntensity,
@@ -1555,8 +1586,8 @@ export async function upgradeProductionPrimitiveResource(
       ...((texCoords?.baseColor ?? 0) > 0 || (texCoords?.normal ?? 0) > 0 || (texCoords?.metallicRoughness ?? 0) > 0 || (texCoords?.occlusion ?? 0) > 0 || (texCoords?.emissive ?? 0) > 0 || extensionEntries.length > 0 || extensionRefs.length > 0
         ? {
           textureTexCoords: {
-            ...Object.fromEntries(extensionEntries.map(([slot, map]) => [extensionMaterialSlot(slot), map.texCoord])),
-            ...Object.fromEntries(extensionRefs.map((slot) => [extensionMaterialSlot(slot), texCoords?.[slot] ?? 0])),
+            ...Object.fromEntries(extensionEntries.map(([slot, map]) => [boundSlot(slot), map.texCoord])),
+            ...Object.fromEntries(extensionRefs.map((slot) => [boundSlot(slot), texCoords?.[slot] ?? 0])),
             ...(baseColorTexture && (texCoords?.baseColor ?? 0) > 0 ? { baseColor: 1 as const } : {}),
             ...(normalTexture && (texCoords?.normal ?? 0) > 0 ? { normal: 1 as const } : {}),
             ...(metallicRoughnessTexture && (texCoords?.metallicRoughness ?? 0) > 0 ? { metallicRoughness: 1 as const } : {}),

@@ -213,7 +213,7 @@ describe("W3 pre-mount check", () => {
   it("the renderer reports ssr only once the device advertises depth textures", () => {
     const stages = (Renderer as unknown as Record<symbol, () => readonly string[]>)[Symbol.for("@aura3d/rendering/webgpu-native-depth-stages/v1")]!;
     expect(stages()).toEqual(webgpuNativeDepthPostStages());
-    expect(webgpuNativeDepthPostStages(true)).toEqual(["ssr", "ssr:msaa"]);
+    expect(webgpuNativeDepthPostStages(true)).toEqual(["ssr", "ssr:msaa", "taa"]);
     expect(webgpuNativeDepthPostStages(false)).toEqual(["ssr:msaa"]);
   });
 });

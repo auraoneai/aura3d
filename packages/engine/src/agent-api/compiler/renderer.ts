@@ -1260,6 +1260,7 @@ export async function createProductionRuntimeSceneRenderer(
       // backendSelection first: the sanitizer's node budget truncates late keys of a large report.
       const quality = runtimeQualityStateFor(htmlCanvas);
       return { backendSelection: { ...backendSelection, deviceLost },
+        ...(!deviceLost ? frameResourceObservation(productionRenderer) : {}),
         ...(!deviceLost && latestDeviceDiagnostics?.pendingProgramDraws ? { pendingProgramDraws: latestDeviceDiagnostics.pendingProgramDraws } : {}),
         ...(quality ? { runtimeQuality: { rung: quality.rung, decisions: quality.decisions ?? [] } } : {}),
         ...createRendererDiagnosticReport(
@@ -1534,6 +1535,16 @@ export async function createProductionRuntimeSceneRenderer(
       },
       get backend() {
         return productionRenderer.device.kind as AuraBackend;
+      },
+      async inspectFrame(options) {
+        const end = beginOperation();
+        try {
+          const views = productionRenderer.getFrameInspection()?.resourceViews;
+          const { inspectFrame } = await import("../app/inspectFrame.js");
+          assertRendererOpen();
+          if (views !== productionRenderer.getFrameInspection()?.resourceViews) throw new Error("Frame changed during inspection");
+          return await inspectFrame(productionRenderer, options);
+        } finally { end(); }
       },
       get diagnostics() {
         return buildDiagnostics();
@@ -2118,4 +2129,22 @@ function frameTimingObservation(renderer: Renderer): { readonly frameTiming?: No
   } catch {
     return {};
   }
+}
+
+
+function frameResourceObservation(renderer: Renderer): Pick<AuraRendererDiagnosticReport, "frameResources"> {
+  const frame = renderer.getFrameInspection?.();
+  if (!frame?.resourceViews?.length) return {};
+  const diagnostics = frame.diagnostics;
+  return { frameResources: {
+    frameNumber: frame.frameNumber, submitted: frame.submitted === true,
+    passes: frame.passes.map(p => p.name), bytes: diagnostics.gpuTargetBytes ?? null,
+    programCompileCount: diagnostics.programCompileCount ?? null,
+    cpuTimeMs: frame.cpuTimeMs, gpuTimeMs: frame.gpuTimeMs, gpuTimeReason: frame.gpuTimeReason ?? null,
+    views: frame.resourceViews.map(v => ({
+      view: v.view, drawIds: v.drawIds, requested: v.requestedGuides, resolved: v.resolvedGuides, executed: v.executedGuides,
+      reason: !v.requestedGuides ? "not-requested" : !v.resolvedGuides ? "material-guides-unavailable" :
+        !v.executedGuides ? "no-guide-writes" : null
+    }))
+  } };
 }

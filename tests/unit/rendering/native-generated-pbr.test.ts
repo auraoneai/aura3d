@@ -161,7 +161,8 @@ describe("generated native PBR program contract", () => {
     expect(program.requiredInstanceLocations).toEqual([10, 11, 12, 13, 14]);
     expect(program.vertex).toContain("@location(4) color: vec4f");
     expect(program.vertex).toContain("@location(9) color: vec4f");
-    expect(program.vertex).toContain("output.color = color");
+    expect(program.vertex).toContain("var deformedColor = color;");
+    expect(program.vertex).toContain("output.color = deformedColor;");
     expect(program.fragment).toContain("material.baseColor * input.color * textureSample(");
     expect(program.fragment).toContain(" * input.instanceColor");
     expect(program.fragment).toContain("base.a < material.controls.x");
@@ -595,7 +596,9 @@ describe("generated native PBR program contract", () => {
       { uniform: "u_diffuseTransmissionTexture", samplerBinding: 69, textureBinding: 70, dimension: "2d", sampleType: "filterable-float", colorSpace: "linear" },
       { uniform: "u_diffuseTransmissionColorTexture", samplerBinding: 71, textureBinding: 72, dimension: "2d", sampleType: "filterable-float" }
     ]));
-    expect(program.fragment).toContain("material.diffuseTransmissionTransform * vec3f(input.uv1, 1.0)).xy).a");
+    expect(program.fragment).toContain("material.diffuseTransmissionTransform * vec3f(input.uv1, 1.0)).xy)");
+    expect(program.fragment).toContain("select(backlightSample.a, 1.0, material.skinShape.w > 0.0)");
+    expect(program.fragment).toContain("exp(-material.skinDepth.rgb * backlightSample.g)");
     expect(program.fragment).toContain("material.diffuseTransmissionColorTransform * vec3f(input.uv, 1.0)).xy).rgb");
     expect(program.fragment).toContain("clamp(clamp(material.diffuseTransmission.w, 0.0, 1.0) * diffuseTransmissionSample, 0.0, 1.0)");
     expect(program.fragment).toContain("clamp(clamp(material.diffuseTransmission.rgb, vec3f(0.0), vec3f(1.0)) * diffuseTransmissionColorSample, vec3f(0.0), vec3f(1.0))");

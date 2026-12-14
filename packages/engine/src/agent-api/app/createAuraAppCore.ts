@@ -267,6 +267,11 @@ export function createAuraAppWithPhysicsWorldAccess(
 ): AuraApp {
   // 5.4 N7: same-meaning tone-mapping spellings ("aces-filmic", "ACESFilmicToneMapping") map to the operator; unknown names throw.
   options = normalizeAppToneMapping(options);
+  // A canvas cannot switch from a WebGPU context to WebGL once acquired.
+  if (options.xr && (globalThis.navigator as { xr?: unknown } | undefined)?.xr) {
+    const gpu = options.xr.backend !== "webgl2" && "XRGPUBinding" in globalThis && "gpu" in globalThis.navigator;
+    options = { ...options, renderer: { ...options.renderer, backend: gpu ? "webgpu" : "webgl2" } };
+  }
   // Reject invalid presentation policy before any canvas/context acquisition.
   resolveAppOutputColorPolicy({ ...options.renderer?.output, ...options.output });
   // 6.0: an invalid `effects` opt-out throws EFFECTS_OPTION_INVALID here, not at mount.
@@ -2315,6 +2320,8 @@ export function createAuraAppWithPhysicsWorldAccess(
   let xrFrameMountRevision = mountRevision;
   const parityL7XR = createAuraXRRuntime({
     key: canvas ?? {},
+    defaultPresentation: () => options.xr && diagnosticsState.backend === "webgpu" ? "webgpu" : "webgl-stereo",
+    releaseViews: () => (productionController?.auraRenderer as { releaseXRViews?(): void } | undefined)?.releaseXRViews?.(),
     getGL: () => (canvas?.getContext?.("webgl2") as { makeXRCompatible?(): Promise<void> } | null | undefined) ?? undefined,
     getDevice: () => (parityL7AuraRenderer() as { readonly device?: AuraXRDeviceBridge } | undefined)?.device,
     advanceFrame: (dt) => {
@@ -2782,6 +2789,13 @@ export function createAuraAppWithPhysicsWorldAccess(
       } finally {
         retirementObservers.delete(observe);
       }
+    },
+    async inspectFrame(options) {
+      const controller = productionController;
+      if (disposed || pendingAsyncSteps || controller?.busy?.() || !controller?.inspectFrame) throw new Error("No idle renderer available for inspection");
+      const result = await controller.inspectFrame(options);
+      if (disposed || controller !== productionController) throw new Error("Renderer changed during inspection");
+      return result;
     },
     diagnostics() {
       const rendererBusy = pendingAsyncSteps > 0 || Boolean(productionController?.busy?.());

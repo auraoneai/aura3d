@@ -34,7 +34,7 @@ export interface A3DXRSessionLike {
   readonly visibilityState?: string;
   readonly depthUsage?: "cpu-optimized" | "gpu-optimized";
   readonly depthDataFormat?: "luminance-alpha" | "float32" | "unsigned-short";
-  readonly renderState?: { readonly baseLayer?: A3DXRWebGLLayerLike };
+  readonly renderState?: { readonly baseLayer?: A3DXRWebGLLayerLike | null; readonly layers?: readonly unknown[]; readonly depthNear?: number; readonly depthFar?: number };
   requestReferenceSpace?(type: A3DXRReferenceSpaceType): Promise<A3DXRReferenceSpaceLike>;
   requestHitTestSource?(options: { readonly space: unknown }): Promise<A3DXRHitTestSourceLike> | undefined;
   requestLightProbe?(): Promise<unknown>;
@@ -228,6 +228,8 @@ export interface WebXRControllerSample {
   readonly gripAngularVelocity?: readonly [number, number, number];
 }
 export interface WebXRHitTestSample {
+  /** Numeric reference-space generation. Changes on native reference-space reset. */
+  readonly spaceId?: number;
   readonly position: readonly [number, number, number];
   readonly normal: readonly [number, number, number];
   readonly matrix?: readonly number[];
@@ -305,6 +307,8 @@ export interface WebXRSessionStartResult { readonly mode: A3DXRSessionMode; read
 // until it rejects or its eventual session has finished closing. Weak keys keep
 // this coordination scoped to the app without retaining disposed owners.
 const sessionLeases = new WeakMap<object, object>();
+const nativeLeases = new WeakMap<A3DXRSessionLike, object>();
+let nextSpaceId = 1;
 
 /** Owns one pending or active session. A cancelled start closes any session that arrives late. */
 export class WebXRSessionController {
@@ -317,6 +321,13 @@ export class WebXRSessionController {
   private readonly xr?: A3DXRSystemLike;
   private readonly leaseOwner: object;
   private lease: object | null = null;
+  private leasedSession: A3DXRSessionLike | null = null;
+  private borrowed: A3DXRSessionLike | null = null;
+  private spaceId = 0;
+  private readonly invalidateHits = (): void => {
+    this.hits.clear();
+    this.spaceId = nextSpaceId++;
+  };
   private readonly depthSensing?: A3DXRDepthSensingOptions;
   private session: A3DXRSessionLike | null = null;
   private referenceSpace: A3DXRReferenceSpaceLike | null = null;
@@ -377,6 +388,7 @@ export class WebXRSessionController {
   get xrSession(): A3DXRSessionLike | null { return this.session; }
   get xrReferenceSpace(): A3DXRReferenceSpaceLike | null { return this.referenceSpace; }
   get xrHitTestSource(): A3DXRHitTestSourceLike | null { return this.hitTestSource; }
+  get xrLightProbe(): unknown { return this.lightProbe; }
   get hasLightProbe(): boolean { return this.lightProbe !== null; }
   async isSupported(): Promise<boolean> {
     if (this.disposed || !this.xr) return false;
@@ -387,10 +399,15 @@ export class WebXRSessionController {
   }
   private releaseLease(lease: object): void {
     if (sessionLeases.get(this.leaseOwner) === lease) sessionLeases.delete(this.leaseOwner);
+    if (this.leasedSession && nativeLeases.get(this.leasedSession) === lease) {
+      nativeLeases.delete(this.leasedSession);
+      this.leasedSession = null;
+      this.borrowed = null;
+    }
     if (this.lease === lease) this.lease = null;
   }
-  async start(): Promise<WebXRSessionStartResult> {
-    if (this.disposed || !this.xr) return this.result(false, false);
+  async start(attachment?: { readonly session: A3DXRSessionLike; readonly ownership: "owned" | "borrowed" }, preflighted = false): Promise<WebXRSessionStartResult> {
+    if (this.disposed || (!this.xr && !attachment)) return this.result(false, false);
     if (this.starting || this.session || this.endPromise || sessionLeases.has(this.leaseOwner)) return this.result(true, false, true);
     const generation = ++this.generation;
     this.starting = true;
@@ -400,7 +417,7 @@ export class WebXRSessionController {
     let source: A3DXRHitTestSourceLike | null = null;
     let pendingEndListener: ((event: A3DXREventLike) => void) | null = null;
     try {
-      const supported = await this.isSupported();
+      const supported = attachment || preflighted ? true : await this.isSupported();
       if (generation !== this.generation) return this.result(supported, false);
       if (!supported) return this.result(false, false);
       // Check again after support detection, which can run concurrently for
@@ -413,7 +430,11 @@ export class WebXRSessionController {
       const implied = requestedType === "viewer" || requestedType === "local";
       const listed = this.requiredFeatures.includes(requestedType) || this.optionalFeatures.includes(requestedType);
       const optionalFeatures = implied || listed ? this.optionalFeatures : [...this.optionalFeatures, requestedType];
-      candidate = await this.xr.requestSession(this.mode, { requiredFeatures: this.requiredFeatures, optionalFeatures, ...(this.depthSensing ? { depthSensing: this.depthSensing } : {}) });
+      const acquired = attachment?.session ?? await this.xr!.requestSession(this.mode, { requiredFeatures: this.requiredFeatures, optionalFeatures, ...(this.depthSensing ? { depthSensing: this.depthSensing } : {}) });
+      if (nativeLeases.has(acquired)) return this.result(true, false, true);
+      nativeLeases.set(acquired, lease);
+      candidate = this.leasedSession = acquired;
+      this.borrowed = attachment?.ownership === "borrowed" ? acquired : null;
       if (generation !== this.generation) return this.result(true, false);
       this.pendingSession = candidate;
       const openingSession = candidate;
@@ -478,6 +499,8 @@ export class WebXRSessionController {
       if (generation !== this.generation) return this.result(true, false);
       this.session = candidate;
       this.referenceSpace = space;
+      this.invalidateHits();
+      space.addEventListener?.("reset", this.invalidateHits);
       this.activeReferenceSpaceType = actualType;
       this.hitTestSource = source;
       this.lightProbe = lightProbe;
@@ -520,6 +543,7 @@ export class WebXRSessionController {
     this.hits.clear();
     for (const [id, anchor] of this.anchors) this.deleteAnchor(id, anchor);
     this.session = null;
+    this.referenceSpace?.removeEventListener?.("reset", this.invalidateHits);
     this.referenceSpace = null;
     this.activeReferenceSpaceType = this.referenceSpaceType;
   }
@@ -532,8 +556,9 @@ export class WebXRSessionController {
     const session = this.session;
     const nativeHit = this.hits.get(hit);
     if (!session || !nativeHit?.createAnchor) throw new Error("XR anchors are unavailable for this hit");
+    const spaceId = this.spaceId;
     const anchor = await nativeHit.createAnchor();
-    if (this.session !== session) {
+    if (this.session !== session || this.spaceId !== spaceId) {
       safe(() => anchor.delete(), undefined);
       throw new Error("XR session ended before the anchor was created");
     }
@@ -555,7 +580,8 @@ export class WebXRSessionController {
     const source = hitTestSource ?? this.hitTestSource;
     this.hits.clear();
     const hitTests = source && frame?.getHitTestResults ? safe(() => frame.getHitTestResults!(source), []).flatMap((hit) => {
-      const sampled = sampleHitTest(hit, referenceSpace);
+      const pose = sampleHitTest(hit, referenceSpace);
+      const sampled = pose && { ...pose, spaceId: this.spaceId };
       if (sampled && hit.createAnchor) this.hits.set(sampled, hit);
       return sampled ? [sampled] : [];
     }) : [];
@@ -617,6 +643,7 @@ export class WebXRSessionController {
     await this.end();
   }
   private closeSession(session: A3DXRSessionLike): Promise<void> {
+    if (session === this.borrowed || nativeLeases.get(session) !== this.lease) return Promise.resolve();
     const previous = this.sessionClosePromises.get(session);
     if (previous) return previous;
     if (this.endedSessions.has(session)) return Promise.resolve();
@@ -627,7 +654,7 @@ export class WebXRSessionController {
     this.sessionClosePromises.set(session, closing);
     return closing;
   }
-  async pulseHaptics(intensity = 0.5, duration = 35): Promise<number> {
+  async pulseHaptics(intensity = 0.5, duration = 35, sourceId?: number): Promise<number> {
     if (!Number.isFinite(intensity) || intensity < 0 || intensity > 1) throw new RangeError("WebXR haptic intensity must be in [0, 1].");
     if (!Number.isFinite(duration) || duration < 0) throw new RangeError("WebXR haptic duration must be finite and non-negative.");
     const session = this.session;
@@ -666,6 +693,7 @@ export class WebXRSessionController {
       let pulses = 0;
       for (const source of sources) {
         if (!isCurrent()) break;
+        if (sourceId !== undefined && this.sourceIds.get(source) !== sourceId) continue;
         if (!sourceIsLive(source)) continue;
         const actuators = Array.from(source.gamepad?.hapticActuators ?? []);
         for (const actuator of actuators) {
@@ -693,9 +721,9 @@ function sampleInputSource(id: number, source: A3DXRInputSourceLike, frame: A3DX
   return {
     id, handedness: source.handedness ?? "none", targetRayMode: source.targetRayMode ?? "tracked-pointer", profiles: source.profiles ?? [],
     triggerPressed: Boolean(trigger?.pressed), squeezePressed: Boolean(source.gamepad?.buttons?.[1]?.pressed), primaryValue: finiteOrZero(trigger?.value),
-    ...(source.gamepad?.buttons ? { buttons: Array.from(source.gamepad.buttons, (button) => ({
+    ...(source.gamepad?.buttons ? { buttons: Object.freeze(Array.from(source.gamepad.buttons, (button) => Object.freeze({
       value: finiteOrZero(button.value), pressed: Boolean(button.pressed), touched: Boolean(button.touched)
-    })) } : {}),
+    }))) } : {}),
     axes: (source.gamepad?.axes ?? []).map(finiteOrZero), targetRayMatrix: matrix(safe(() => targetRay?.transform?.matrix, undefined)),
     gripMatrix: matrix(safe(() => grip?.transform?.matrix, undefined)), hapticActuatorCount: source.gamepad?.hapticActuators?.length ?? 0,
     ...(targetRayLinear ? { targetRayLinearVelocity: targetRayLinear } : {}),

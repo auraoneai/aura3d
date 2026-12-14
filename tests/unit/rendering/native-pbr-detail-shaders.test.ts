@@ -805,7 +805,9 @@ describe("PBR detail shader integration", () => {
       const program = generateProgramImpl(normalizeProgramFeatures(record), { flags: on });
       expect(program.defines).toMatchObject({ A3D_LOBE_DIFFUSE_TRANSMISSION: true,
         A3D_LOBE_DIFFUSE_TRANSMISSION_MAP: true, A3D_LOBE_DIFFUSE_TRANSMISSION_COLOR_MAP: true });
-      expect(program.fragment).toContain("texture(u_diffuseTransmissionTexture, A3D_LOBE_UV_DIFFUSE_TRANSMISSION).a");
+      expect(program.fragment).toContain("a3dBacklightSample = texture(u_diffuseTransmissionTexture, A3D_LOBE_UV_DIFFUSE_TRANSMISSION)");
+      expect(program.fragment).toContain("a3dDiffuseTransmissionFactor *= a3dBacklightSample.a");
+      expect(program.fragment).toContain("exp(-u_skinDepth.rgb * a3dBacklightSample.g)");
       expect(program.fragment).toContain("texture(u_diffuseTransmissionColorTexture, A3D_LOBE_UV_DIFFUSE_TRANSMISSION_COLOR).rgb");
       expect(program.fragment).toContain("float backNl = max(-dot(N, L), 0.0)");
       expect(program.fragment).toContain("directDiffuse * (1.0 - a3dDiffuseTransmissionFactor) + a3dDiffuseTransmissionDirect");

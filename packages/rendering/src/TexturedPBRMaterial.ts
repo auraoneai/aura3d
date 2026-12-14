@@ -49,6 +49,7 @@ export type TexturedPBRTextureSlot =
 export type ExtensionScalarAtlasBinding = ExtensionScalarAtlas;
 
 export interface TexturedPBRMaterialOptions {
+  readonly characterSurface?: import("./materials/CharacterSurface").CharacterSurface;
   readonly extensionScalarAtlas?: ExtensionScalarAtlasBinding;
   readonly name?: string;
   /**
@@ -469,6 +470,7 @@ export class TexturedPBRMaterial extends Material {
       fog: options.fog,
       parameters: {
         ...pbrSurfaceDetailParameters({
+          characterSurface: options.characterSurface,
           diffuseRoughness: options.diffuseRoughness,
           retroreflection: options.retroreflection,
           diffuseRoughnessTexture: options.diffuseRoughnessTexture ? new TextureBinding({ name: "u_diffuseRoughnessTexture", texture: options.diffuseRoughnessTexture, sampler: options.diffuseRoughnessSampler, transform: options.diffuseRoughnessTextureTransform }) : undefined,

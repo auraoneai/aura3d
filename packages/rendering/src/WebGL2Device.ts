@@ -1,4 +1,5 @@
 import { temporalAccumulationWeight } from "./TemporalMath";
+import { isSsrTarget } from "./post/SsrMaterialGuides";
 import { resourceDisposalPending } from "./ResourceLifecycle";
 import { negotiateDepthConvention, type DepthConvention, type DepthPrecisionSupport } from "./DepthConvention";
 
@@ -48,6 +49,7 @@ import {
   type ShaderSources,
   resolveGpuTargetOwner,
   getRenderAttachmentIdentity,
+  transferLayer, transferView, transferRegion,
   shaderCompileFailureMessage,
   spreadGpuTargetInventory,
   validateRenderAttachmentAccess,
@@ -1634,6 +1636,40 @@ export class WebGL2Device implements RenderDevice {
     }
   }
 
+  get xrGLContext(): WebGL2RenderingContext { return this.gl; }
+
+  private xrStereo?: { transform: readonly number[]; fallback: boolean };
+  private xrUnlit?: RenderShaderProgram;
+
+  /** A false result asks the presentation driver to replay into individual slices. */
+  withXRMultiview(transform: readonly number[], draw: () => void): boolean {
+    if (this.xrStereo) throw new Error("Nested XR multiview draw");
+    const stereo = { transform, fallback: false };
+    this.xrStereo = stereo;
+    try { draw(); return !stereo.fallback; }
+    finally { delete this.xrStereo; }
+  }
+
+  private stereoCommand(command: DrawCommand): DrawCommand | null {
+    const stereo = this.xrStereo!;
+    if (stereo.fallback || command.renderState?.blend || !command.shader ||
+        this.staticUnlitOrdinaryPrograms.get(command.shader) !== this.shaderGeneration) return null;
+    if (!this.xrUnlit || this.xrUnlit.disposed || (this.xrUnlit as WebGL2ShaderProgram).nativeInvalid) {
+      const source = getStaticUnlitSources()?.ordinary;
+      if (!source) return null;
+      // Right VP × inverse(left VP) maps the original clip position into eye 1.
+      const vertex = source.vertex
+        .replace("#version 300 es", "#version 300 es\n#extension GL_OVR_multiview2 : require")
+        .replace("void main() {", "layout(num_views = 2) in;\nuniform mat4 u_xrRightFromLeft;\nvoid xrVertex() {")
+        + "\nvoid main() { xrVertex(); if (gl_ViewID_OVR == 1u) gl_Position = u_xrRightFromLeft * gl_Position; }";
+      try { this.xrUnlit = this.createShaderProgram({ ...source, vertex }); }
+      catch { return null; }
+    }
+    const uniforms = new Map(command.uniforms);
+    uniforms.set("u_xrRightFromLeft", stereo.transform);
+    return { ...command, shader: this.xrUnlit, uniforms };
+  }
+
   draw(command: DrawCommand): void {
     this.host.lifecycle.assertFrame();
     let effectiveCommand = command;
@@ -1656,6 +1692,11 @@ export class WebGL2Device implements RenderDevice {
     }
     this.validateStencilAttachment(command);
     this.validateDrawAttachmentHazards(effectiveCommand);
+    if (this.xrStereo && !this.host.activeRenderTarget) {
+      const stereo = this.stereoCommand(effectiveCommand);
+      if (!stereo) { this.xrStereo.fallback = true; return; }
+      effectiveCommand = stereo;
+    }
     this.host.drawBinder.draw(effectiveCommand);
     this.countPrimitives(effectiveCommand);
   }
@@ -1719,6 +1760,9 @@ export class WebGL2Device implements RenderDevice {
     if (identity.format !== "rgba16f" && identity.format !== "rgba32f") {
       throw new RenderDeviceError("Float target readback requires an rgba16f or rgba32f color attachment", "INVALID_RESOURCE_READBACK");
     }
+    if (options.mipLevel !== undefined || options.layer !== undefined) {
+      return await this.readRenderTargetPixels({ target, attachment, mipLevel: options.mipLevel, layer: options.layer, signal: options.signal }) as Float32Array;
+    }
     if (target.layerTargets?.length) {
       throw new RenderDeviceError("Select a concrete render-target layer before readback", "INVALID_RESOURCE_READBACK");
     }
@@ -1751,26 +1795,48 @@ export class WebGL2Device implements RenderDevice {
     return webgl2RenderTargetFormatSupport(this.gl, format);
   }
 
+  /** Attach a different mip without disturbing the framebuffer used for draws or resolves. */
+  private transferFramebuffer(target: WebGL2RenderTarget, level: number): WebGLFramebuffer {
+    if (!level) return target.framebuffer;
+    const gl = this.gl;
+    const previous = gl.getParameter(gl.READ_FRAMEBUFFER_BINDING) as WebGLFramebuffer | null;
+    const framebuffer = gl.createFramebuffer();
+    if (!framebuffer) throw new RenderDeviceError("Cannot allocate mip transfer framebuffer", "INVALID_RENDER_ATTACHMENT");
+    try {
+      gl.bindFramebuffer(gl.READ_FRAMEBUFFER, framebuffer);
+      gl.framebufferTexture2D(gl.READ_FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, target.colorHandle, level);
+      if (gl.checkFramebufferStatus(gl.READ_FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) {
+        throw new RenderDeviceError("Incomplete mip transfer framebuffer", "INVALID_RENDER_ATTACHMENT", { level });
+      }
+      return framebuffer;
+    } catch (error) {
+      gl.deleteFramebuffer(framebuffer);
+      throw error;
+    } finally {
+      gl.bindFramebuffer(gl.READ_FRAMEBUFFER, previous);
+    }
+  }
+
   /** Validate a typed readback request and resolve the multisample image it reads. */
-  private prepareTargetPixelRead(options: RenderTargetPixelReadOptions): WebGL2TargetRead {
+  private prepareTargetPixelRead(options: RenderTargetPixelReadOptions): WebGL2TargetRead & { readonly temporary: boolean } {
     this.host.lifecycle.assertAlive();
     if (this.host.lifecycle.isDeviceLost()) throw new RenderDeviceError("Render context is lost", "CONTEXT_LOST");
-    const target = this.requireTransferTarget(options.target);
+    const target = this.requireTransferTarget(transferLayer(this.requireTransferTarget(options.target), options.layer));
     const attachment = options.attachment ?? 0;
-    const identity = getRenderAttachmentIdentity(target, "color", attachment);
+    const identity = transferView(target, "color", attachment, options.mipLevel);
     if (target.layerTargets?.length) {
       throw new RenderDeviceError("Select a concrete render-target layer before readback", "INVALID_RESOURCE_READBACK");
     }
     const x = options.x ?? 0, y = options.y ?? 0;
-    const width = options.width ?? target.width - x, height = options.height ?? target.height - y;
+    const width = options.width ?? identity.width - x, height = options.height ?? identity.height - y;
     if (![x, y, width, height].every(Number.isSafeInteger) || x < 0 || y < 0 || width <= 0 || height <= 0) {
       throw new RenderDeviceError("Readback rectangle must be positive and in bounds", "INVALID_READBACK_RECT", { x, y, width, height });
     }
-    if (width > target.width - x || height > target.height - y) {
-      throw new RenderDeviceError("Readback rectangle exceeds framebuffer bounds", "READBACK_OUT_OF_BOUNDS", { x, y, width, height, boundsWidth: target.width, boundsHeight: target.height });
+    if (width > identity.width - x || height > identity.height - y) {
+      throw new RenderDeviceError("Readback rectangle exceeds framebuffer bounds", "READBACK_OUT_OF_BOUNDS", { x, y, width, height, boundsWidth: identity.width, boundsHeight: identity.height });
     }
     this.host.resolveMultisampleTarget(target);
-    return { framebuffer: target.framebuffer, attachment, format: identity.format, x, y, width, height };
+    return { temporary: identity.mipLevel !== 0, framebuffer: this.transferFramebuffer(target, identity.mipLevel), attachment, format: identity.format, x, y, width, height };
   }
 
   private finishTargetPixelRead<T>(run: () => T): T {
@@ -1790,7 +1856,11 @@ export class WebGL2Device implements RenderDevice {
 
   readRenderTargetPixelsSync(options: RenderTargetPixelReadOptions): RenderTargetPixels {
     const read = this.prepareTargetPixelRead(options);
-    return this.finishTargetPixelRead(() => readWebGL2TargetPixels(this.gl, read));
+    try {
+      return this.finishTargetPixelRead(() => readWebGL2TargetPixels(this.gl, read));
+    } finally {
+      if (read.temporary) this.gl.deleteFramebuffer(read.framebuffer);
+    }
   }
 
   async readRenderTargetPixels(options: RenderTargetPixelReadOptions): Promise<RenderTargetPixels> {
@@ -1802,6 +1872,8 @@ export class WebGL2Device implements RenderDevice {
     try {
       pending = beginWebGL2TargetPixelRead(this.gl, read);
     } finally {
+      // The PBO copy is already queued. No framebuffer is needed while waiting for the fence.
+      if (read.temporary) this.gl.deleteFramebuffer(read.framebuffer);
       this.stateCache.invalidate();
     }
     try {
@@ -2024,6 +2096,10 @@ export class WebGL2Device implements RenderDevice {
     for (const command of draws as readonly DrawCommand[]) {
       this.validateStencilAttachment(command);
       this.validateDrawAttachmentHazards(command);
+    }
+    if (this.xrStereo && !this.host.activeRenderTarget) {
+      for (const command of draws as readonly DrawCommand[]) this.draw(command);
+      return;
     }
     const combined = this.host.drawBinder.multiDrawElementsInstanced(draws, (command) => this.draw(command));
     // The public draw path counts each fallback submission itself, including
@@ -3596,6 +3672,8 @@ export class WebGL2Device implements RenderDevice {
     this.host.activeRenderTarget = target;
     this.stateCache.bindFramebuffer(this.gl.FRAMEBUFFER, target.drawFramebuffer, () => this.gl.bindFramebuffer(this.gl.FRAMEBUFFER, target.drawFramebuffer));
     this.host.lifecycle.applyViewState();
+    // Non-PBR draws (especially the background) only declare output 0.
+    if (isSsrTarget(target)) this.gl.drawBuffers([this.gl.COLOR_ATTACHMENT0]);
     if (target.hasStencil && !this.initializedStencilFramebuffers.has(target.drawFramebuffer)) {
       this.host.lifecycle.initializeStencil();
       this.initializedStencilFramebuffers.add(target.drawFramebuffer);
@@ -3628,6 +3706,16 @@ export class WebGL2Device implements RenderDevice {
   setExternalFramebuffer(framebuffer: unknown | null, width: number, height: number): void {
     this.assertOutsideGaussianSplatDraw();
     this.host.lifecycle.setExternalFramebuffer(framebuffer as WebGLFramebuffer | null, width, height);
+  }
+
+  private xrDepthDraw?: (gl: WebGL2RenderingContext, reversed: boolean) => void;
+
+  setXRDepthOcclusion(draw: ((gl: WebGL2RenderingContext, reversed: boolean) => void) | undefined): void {
+    this.xrDepthDraw = draw;
+  }
+
+  drawXRDepthOcclusion(): void {
+    this.xrDepthDraw?.(this.gl, this.activeDepthConvention.clearValue === 0);
   }
 
   /** threejs-parity L7/SC-01: scissor rect; clipping is gated by `setScissorTest`. */
@@ -3670,14 +3758,15 @@ export class WebGL2Device implements RenderDevice {
   async copyRenderTarget(options: RenderResourceCopyOptions): Promise<void> {
     this.host.lifecycle.assertAlive();
     throwIfWebGLResourceTransferAborted(options.signal);
-    const source = this.requireTransferTarget(options.source);
-    const destination = this.requireTransferTarget(options.destination);
+    const source = this.requireTransferTarget(transferLayer(this.requireTransferTarget(options.source), options.sourceLayer));
+    const destination = this.requireTransferTarget(transferLayer(this.requireTransferTarget(options.destination), options.destinationLayer));
     const aspect = options.aspect ?? "color";
     const sourceAttachment = options.sourceAttachment ?? 0;
     const destinationAttachment = options.destinationAttachment ?? 0;
-    const read = getRenderAttachmentIdentity(source, aspect, sourceAttachment);
-    const write = getRenderAttachmentIdentity(destination, aspect, destinationAttachment);
-    if (source.width !== destination.width || source.height !== destination.height || read.format !== write.format
+    const read = transferView(source, aspect, sourceAttachment, options.sourceMipLevel);
+    const write = transferView(destination, aspect, destinationAttachment, options.destinationMipLevel);
+    const { sourceX, sourceY, destinationX, destinationY, width, height } = transferRegion(read, write, options.region);
+    if (read.format !== write.format
       || (aspect === "depth" && ((source.depthStorage ?? "fixed") !== (destination.depthStorage ?? "fixed") || source.hasStencil !== destination.hasStencil))) {
       throw new RenderDeviceError("Copy attachments must have identical size and format", "INVALID_RESOURCE_COPY");
     }
@@ -3698,9 +3787,12 @@ export class WebGL2Device implements RenderDevice {
     const scissorEnabled = gl.isEnabled(gl.SCISSOR_TEST);
     let sourceReadBuffer: GLenum | undefined;
     let destinationDrawBuffers: GLenum[] | undefined;
+    let readMip: WebGLFramebuffer | undefined, drawMip: WebGLFramebuffer | undefined;
     try {
-      gl.bindFramebuffer(gl.READ_FRAMEBUFFER, source.sampleCount > 1 ? source.drawFramebuffer : source.framebuffer);
-      gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, destination.drawFramebuffer);
+      if (read.mipLevel) readMip = this.transferFramebuffer(source, read.mipLevel);
+      if (write.mipLevel) drawMip = this.transferFramebuffer(destination, write.mipLevel);
+      gl.bindFramebuffer(gl.READ_FRAMEBUFFER, readMip ?? (source.sampleCount > 1 ? source.drawFramebuffer : source.framebuffer));
+      gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, drawMip ?? destination.drawFramebuffer);
       if (aspect === "color") {
         sourceReadBuffer = gl.getParameter(gl.READ_BUFFER) as GLenum;
         const count = destination.colorTextures?.length ?? 1;
@@ -3709,7 +3801,8 @@ export class WebGL2Device implements RenderDevice {
         gl.drawBuffers(Array.from({ length: Math.max(count, destinationAttachment + 1) }, (_, index) => index === destinationAttachment ? gl.COLOR_ATTACHMENT0 + index : gl.NONE));
       }
       if (scissorEnabled) gl.disable(gl.SCISSOR_TEST);
-      gl.blitFramebuffer(0, 0, source.width, source.height, 0, 0, destination.width, destination.height,
+      gl.blitFramebuffer(sourceX, sourceY, sourceX + width, sourceY + height,
+        destinationX, destinationY, destinationX + width, destinationY + height,
         aspect === "color" ? gl.COLOR_BUFFER_BIT : gl.DEPTH_BUFFER_BIT, gl.NEAREST);
     } finally {
       if (sourceReadBuffer !== undefined) gl.readBuffer(sourceReadBuffer);
@@ -3717,6 +3810,8 @@ export class WebGL2Device implements RenderDevice {
       if (scissorEnabled) gl.enable(gl.SCISSOR_TEST);
       gl.bindFramebuffer(gl.READ_FRAMEBUFFER, previousRead);
       gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, previousDraw);
+      if (readMip) gl.deleteFramebuffer(readMip);
+      if (drawMip) gl.deleteFramebuffer(drawMip);
       this.stateCache.invalidate();
     }
   }
@@ -3736,6 +3831,9 @@ export class WebGL2Device implements RenderDevice {
     const identity = getRenderAttachmentIdentity(target, "color", attachment);
     if (identity.format !== "rgba8" || identity.sampleCount !== 1) {
       throw new RenderDeviceError("Byte readback requires an rgba8 single-sampled attachment", "INVALID_RESOURCE_READBACK");
+    }
+    if (options.mipLevel !== undefined || options.layer !== undefined) {
+      return await this.readRenderTargetPixels({ target, attachment, mipLevel: options.mipLevel, layer: options.layer, signal: options.signal }) as Uint8Array;
     }
     await Promise.resolve();
     throwIfWebGLResourceTransferAborted(options.signal);

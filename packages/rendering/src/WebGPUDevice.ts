@@ -1,4 +1,5 @@
 import { WEBGPU_EXTENSION_ATLAS_WGSL, webgpuExtensionAtlasUniforms } from "./WebGPUExtensionAtlas";
+import { hasSsrGuides, isSsrTarget } from "./post/SsrMaterialGuides";
 import {
   type BufferUsage,
   type BufferUsageHint,
@@ -32,6 +33,7 @@ import {
   type ShaderSources,
   type UniformValue,
   getRenderAttachmentIdentity,
+  transferLayer, transferView, transferRegion,
   validateRenderAttachmentAccess,
   validateRenderTargetDescriptor,
   viewBytes,
@@ -53,7 +55,7 @@ import {
 import {
   resolveWebGPUVolumetricLight, webgpuGodRaysFragment, webgpuGodRaysUniforms, webgpuMotionReconstructFragment, webgpuMotionReconstructUniforms,
   webgpuMotionTileUniforms, webgpuMotionVelocityFragment, webgpuMotionVelocityUniforms, webgpuVolumetricLightFragment, webgpuVolumetricLightUniforms,
-  WEBGPU_GODRAYS_COMPOSITE_FRAGMENT, WEBGPU_MOTION_NEIGHBOR_FRAGMENT, WEBGPU_MOTION_TILE_MAX_FRAGMENT,
+  WEBGPU_TAA_GUIDE_FRAGMENT, WEBGPU_GODRAYS_COMPOSITE_FRAGMENT, WEBGPU_MOTION_NEIGHBOR_FRAGMENT, WEBGPU_MOTION_TILE_MAX_FRAGMENT,
   type WebGPUGodRaysRequest, type WebGPUMotionBlurRequest
 } from "./webgpu/WebGPUDepthEffects";
 import {
@@ -129,7 +131,7 @@ import { WebGPULinearDepth, linearizeWebGPUDepthSample, type WebGPULinearDepthDr
 import { NATIVE_DOF_CA_WGSL, NATIVE_DOF_FINALIZE_WGSL, NATIVE_DOF_VIGNETTE_WGSL, nativeDofCustomAnchorPrecedesDof, type NativeDofDisplayStages } from "./webgpu/NativeDofDisplayStages";
 import { WebGPUDepthOfField, nativeDofVertexColorSupported, validateWebGPUDepthOfFieldOptions, type WebGPUDepthOfFieldDraw } from "./post/WebGPUDepthOfField";
 import { resolveWebGPUSsrOptions, validateWebGPUSsrFrame, webgpuSsrCompositeUniforms, webgpuSsrTraceUniforms } from "./post/WebGPUScreenSpaceReflections";
-import { SSR_COMPOSITE_WGSL, SSR_TRACE_MSAA_WGSL, SSR_TRACE_WGSL } from "./post/shaders/ssr.wgsl";
+import { SSR_COMPOSITE_WGSL, SSR_TRACE_MSAA_WGSL, SSR_TRACE_WGSL, SSR_GUIDED_TRACE_MSAA_WGSL, SSR_GUIDED_TRACE_WGSL } from "./post/shaders/ssr.wgsl";
 import { validateNativePostEffect, type NativePostEffect } from "./post/NativeEffectShaders";
 import { NATIVE_EFFECT_WGSL } from "./webgpu/NativeEffectShaders.wgsl";
 import { invertMat4, type Mat4 } from "@aura3d/scene";
@@ -445,7 +447,7 @@ function isNativeP3OutputSources(sources: ShaderSources): boolean {
 }
 
 export interface WebGPULike {
-  requestAdapter(): Promise<WebGPUAdapterLike | null>;
+  requestAdapter(options?: { xrCompatible?: boolean }): Promise<WebGPUAdapterLike | null>;
   getPreferredCanvasFormat?(): string;
   readonly wgslLanguageFeatures?: { has(feature: string): boolean };
 }
@@ -1187,6 +1189,20 @@ class WebGPURenderTarget implements RenderTarget {
   get colorTextures(): readonly Texture[] | undefined { return this.allColors; }
   private needsClear = true;
   public nativeMipsReady = false;
+  /** A full copy can initialize one level without generating the entire chain. */
+  private copiedMips = 0;
+  requireMip(mipLevel: number): void {
+    if (mipLevel && (this.nativeNeedsClear || (!this.nativeMipsReady && !(this.copiedMips & (1 << mipLevel))))) {
+      throw new RenderDeviceError("Generate or fill the render-target mip before reading it", "WEBGPU_RENDER_TARGET_MIPS_UNAVAILABLE", { mipLevel });
+    }
+  }
+  recordColorCopy(mipLevel: number): void {
+    if (!mipLevel) this.nativeNeedsClear = false;
+    else {
+      this.copiedMips |= 1 << mipLevel;
+      if (this.copiedMips === (1 << this.colorTexture.mipLevelCount) - 2) this.nativeMipsReady = true;
+    }
+  }
   /** True when the depth attachment is render-only (`transientDepth: true`), never sampled by downstream passes. */
   public transientDepth = false;
   /** Tracks TBDR MSAA tile discard across sub-passes within a single clear cycle. */
@@ -1202,7 +1218,10 @@ class WebGPURenderTarget implements RenderTarget {
       this.msaaColorDiscarded = false;
     }
     this.needsClear = value;
-    if (!value && this.colorTexture.mipLevelCount > 1) this.nativeMipsReady = false;
+    if (this.colorTexture.mipLevelCount > 1) {
+      this.nativeMipsReady = false;
+      this.copiedMips = 0;
+    }
   }
   public nativeClearColor: readonly [number, number, number, number] = [0, 0, 0, 1];
   /** Native color texture format (allows internal single/dual-channel overrides such as r32float / rg32float). */
@@ -3117,21 +3136,21 @@ export class WebGPUDevice implements RenderDevice {
   async readRenderTargetPixels(options: RenderTargetPixelReadOptions): Promise<RenderTargetPixels> {
     this.assertAlive();
     throwIfWebGPUReadbackAborted(options.signal);
-    const target = this.requireRenderTarget(options.target);
-    const identity = getRenderAttachmentIdentity(target, "color", options.attachment ?? 0);
+    const target = this.requireRenderTarget(transferLayer(this.requireRenderTarget(options.target), options.layer));
+    const identity = transferView(target, "color", options.attachment ?? 0, options.mipLevel);
     const info = textureFormatInfo(identity.format);
     if (!info) throw new RenderDeviceError("Readback requires a color attachment", "INVALID_RESOURCE_READBACK", { format: identity.format });
-    if (identity.mipLevel !== 0) throw new RenderDeviceError("Native WebGPU readback reads mip level zero", "NATIVE_READBACK_TARGET_UNSUPPORTED");
+    target.requireMip(identity.mipLevel);
     if (target.layerTargets?.length) {
       throw new RenderDeviceError("Select a concrete render-target layer before readback", "INVALID_RESOURCE_READBACK");
     }
     const x = options.x ?? 0, y = options.y ?? 0;
-    const width = options.width ?? target.width - x, height = options.height ?? target.height - y;
+    const width = options.width ?? identity.width - x, height = options.height ?? identity.height - y;
     if (![x, y, width, height].every(Number.isSafeInteger) || x < 0 || y < 0 || width <= 0 || height <= 0) {
       throw new RenderDeviceError("Readback rectangle must be positive and in bounds", "INVALID_READBACK_RECT", { x, y, width, height });
     }
-    if (width > target.width - x || height > target.height - y) {
-      throw new RenderDeviceError("Readback rectangle exceeds framebuffer bounds", "READBACK_OUT_OF_BOUNDS", { x, y, width, height, boundsWidth: target.width, boundsHeight: target.height });
+    if (width > identity.width - x || height > identity.height - y) {
+      throw new RenderDeviceError("Readback rectangle exceeds framebuffer bounds", "READBACK_OUT_OF_BOUNDS", { x, y, width, height, boundsWidth: identity.width, boundsHeight: identity.height });
     }
     if (!hasNativeTextureReadback(this.device)) {
       throw new RenderDeviceError("WebGPU device does not expose native texture-to-buffer readback", "NATIVE_READBACK_UNSUPPORTED");
@@ -3142,11 +3161,12 @@ export class WebGPUDevice implements RenderDevice {
     this.assertOutsideMrtSubmission();
     this.assertOutsideGaussianSplatDraw();
     this.requireRenderTarget(target);
+    target.requireMip(identity.mipLevel);
     this.flushNativeRenderTargetClear(target);
     const bytesPerRow = alignTo(width * info.bytesPerPixel, 256);
     // Readback rectangles are bottom-left; WebGPU copies are top-left. Rows are flipped back on decode.
-    const readback = this.submitNativeReadbackCopy(target, x, target.height - y - height, width, height, bytesPerRow,
-      `${target.label}-native-typed-readback`, identity.texture, false, options.signal);
+    const readback = this.submitNativeReadbackCopy(target, x, identity.height - y - height, width, height, bytesPerRow,
+      `${target.label}-native-typed-readback`, identity.texture, false, options.signal, identity.mipLevel);
     let mapped = false;
     try {
       const { mapAsync, getMappedRange } = readback;
@@ -4725,11 +4745,15 @@ export class WebGPUDevice implements RenderDevice {
   }
 
   private submitNativeReadbackCopy(target: WebGPURenderTarget, x: number, y: number, width: number, height: number, bytesPerRow: number, label: string,
-    texture: Texture = target.colorTexture, requireActive = true, signal?: AbortSignal): WebGPUBufferLike {
+    texture: Texture = target.colorTexture, requireActive = true, signal?: AbortSignal, mipLevel = 0): WebGPUBufferLike {
     this.assertColorRenderTarget(target, "readback");
     const native = target.nativeColorFor(texture);
     if (!native) throw new RenderDeviceError("Native readback source is unavailable", "NATIVE_READBACK_TARGET_MISSING");
-    const readback = this.device.createBuffer({ label, size: bytesPerRow * height, usage: BUFFER_USAGE.MAP_READ | BUFFER_USAGE.COPY_DST });
+    const size = bytesPerRow * height;
+    if (!Number.isSafeInteger(size) || size > (this.device.limits?.maxBufferSize ?? Infinity)) {
+      throw new RenderDeviceError("WebGPU readback exceeds the buffer size limit", "NATIVE_READBACK_SIZE_UNSUPPORTED", { size });
+    }
+    const readback = this.device.createBuffer({ label, size, usage: BUFFER_USAGE.MAP_READ | BUFFER_USAGE.COPY_DST });
     let registered = false;
     try {
       this.registerNativeCleanup(readback, []);
@@ -4749,9 +4773,8 @@ export class WebGPUDevice implements RenderDevice {
       assertCurrent();
       const copy = encoder.copyTextureToBuffer;
       if (!copy) throw new RenderDeviceError("WebGPU command encoder does not expose texture-to-buffer copy", "NATIVE_READBACK_UNSUPPORTED");
-      // A 3d slice target reads its own volume slice.
       // A 3d slice target reads its own volume slice; a cube-face or array-layer target reads its own layer.
-      copy.call(encoder, { texture: native, origin: { x, y, z: target.nativeDepthSlice ?? target.attachmentLayer ?? 0 } }, { buffer: readback, bytesPerRow, rowsPerImage: height },
+      copy.call(encoder, { texture: native, mipLevel, origin: { x, y, z: target.nativeDepthSlice ?? target.attachmentLayer ?? 0 } }, { buffer: readback, bytesPerRow, rowsPerImage: height },
         { width, height, depthOrArrayLayers: 1 });
       assertCurrent();
       const command = encoder.finish();
@@ -4852,6 +4875,9 @@ export class WebGPUDevice implements RenderDevice {
     const identity = getRenderAttachmentIdentity(target, "color", attachment);
     if (identity.format !== "rgba16f" && identity.format !== "rgba32f") {
       throw new RenderDeviceError("Float target readback requires an rgba16f or rgba32f color attachment", "INVALID_RESOURCE_READBACK");
+    }
+    if (options.mipLevel !== undefined || options.layer !== undefined) {
+      return await this.readRenderTargetPixels({ target, attachment, mipLevel: options.mipLevel, layer: options.layer, signal: options.signal }) as Float32Array;
     }
     return this.readNativeFloatTarget(target, 0, 0, target.width, target.height, attachment, false, options.signal);
   }
@@ -4986,12 +5012,13 @@ export class WebGPUDevice implements RenderDevice {
   private async transferNativeRenderTarget(options: RenderResourceCopyOptions): Promise<void> {
     this.assertAlive();
     throwIfWebGPUReadbackAborted(options.signal);
-    const source = this.requireRenderTarget(options.source);
-    const destination = this.requireRenderTarget(options.destination);
+    const source = this.requireRenderTarget(transferLayer(this.requireRenderTarget(options.source), options.sourceLayer));
+    const destination = this.requireRenderTarget(transferLayer(this.requireRenderTarget(options.destination), options.destinationLayer));
     const aspect = options.aspect ?? "color";
-    const read = getRenderAttachmentIdentity(source, aspect, options.sourceAttachment ?? 0);
-    const write = getRenderAttachmentIdentity(destination, aspect, options.destinationAttachment ?? 0);
-    if (source.width !== destination.width || source.height !== destination.height || read.format !== write.format) {
+    const read = transferView(source, aspect, options.sourceAttachment ?? 0, options.sourceMipLevel);
+    const write = transferView(destination, aspect, options.destinationAttachment ?? 0, options.destinationMipLevel);
+    const { sourceX, sourceY, destinationX, destinationY, width, height } = transferRegion(read, write, options.region);
+    if (read.format !== write.format) {
       throw new RenderDeviceError("Copy attachments must have identical size and format", "INVALID_RESOURCE_COPY");
     }
     if (aspect === "depth") {
@@ -5013,6 +5040,9 @@ export class WebGPUDevice implements RenderDevice {
     if (read.texture.disposed || write.texture.disposed || !sourceNative || !destinationNative || !this.device.createCommandEncoder) {
       throw new RenderDeviceError("WebGPU target copy requires live native color textures", "WEBGPU_COPY_UNAVAILABLE");
     }
+    source.requireMip(read.mipLevel);
+    // A partial update must preserve the untouched texels of an existing image.
+    if (width !== write.width || height !== write.height) destination.requireMip(write.mipLevel);
     this.resourceInterop.assertUsable(sourceNative);
     this.resourceInterop.assertUsable(destinationNative);
     if (source.nativeNeedsClear) this.flushNativeRenderTargetClear(source);
@@ -5023,13 +5053,13 @@ export class WebGPUDevice implements RenderDevice {
     const encoder = this.device.createCommandEncoder({ label: `${source.label}-to-${destination.label}-copy` });
     if (!encoder.copyTextureToTexture) throw new RenderDeviceError("WebGPU texture copy is unavailable", "WEBGPU_COPY_UNAVAILABLE");
     encoder.copyTextureToTexture(
-      { texture: sourceNative, mipLevel: read.mipLevel, origin: { x: 0, y: 0, z: read.layer } },
-      { texture: destinationNative, mipLevel: write.mipLevel, origin: { x: 0, y: 0, z: write.layer } },
-      { width: source.width, height: source.height, depthOrArrayLayers: 1 }
+      { texture: sourceNative, mipLevel: read.mipLevel, origin: { x: sourceX, y: read.height - sourceY - height, z: read.layer } },
+      { texture: destinationNative, mipLevel: write.mipLevel, origin: { x: destinationX, y: write.height - destinationY - height, z: write.layer } },
+      { width, height, depthOrArrayLayers: 1 }
     );
     this.submitMrtAware([encoder.finish()], [{ resource: sourceNative, mode: "read" }, { resource: destinationNative, mode: "write" }],
       source.nativeExtraColors.length > 0 || destination.nativeExtraColors.length > 0);
-    destination.nativeNeedsClear = false;
+    destination.recordColorCopy(write.mipLevel);
     this.nativeSubmissions += 1;
     const fence = this.device.queue.onSubmittedWorkDone?.();
     if (fence && typeof (fence as Promise<void>).then === "function") await fence;
@@ -5050,8 +5080,11 @@ export class WebGPUDevice implements RenderDevice {
     if (identity.format !== "rgba8" || identity.sampleCount !== 1) {
       throw new RenderDeviceError("Byte readback requires an rgba8 single-sampled attachment; resolve multisampled targets first", "INVALID_RESOURCE_READBACK");
     }
+    if (options.mipLevel !== undefined || options.layer !== undefined) {
+      return await this.readRenderTargetPixels({ target, attachment: options.attachment, mipLevel: options.mipLevel, layer: options.layer, signal: options.signal }) as Uint8Array;
+    }
     if (identity.mipLevel !== 0 || identity.layer !== 0 || identity.texture.dimension !== "2d") {
-      throw new RenderDeviceError("Native WebGPU byte readback supports only 2D level-zero targets", "NATIVE_READBACK_TARGET_UNSUPPORTED");
+      throw new RenderDeviceError("Native WebGPU byte readback of a layered target requires an explicit layer", "NATIVE_READBACK_TARGET_UNSUPPORTED");
     }
     if (!hasNativeTextureReadback(this.device)) {
       throw new RenderDeviceError("WebGPU device does not expose native texture-to-buffer readback", "NATIVE_READBACK_UNSUPPORTED");
@@ -5109,6 +5142,7 @@ export class WebGPUDevice implements RenderDevice {
   }
 
   beginFrame(width: number, height: number): void {
+    if (this.xrOutput) ({ width, height } = this.xrOutput);
     this.assertOutsideGaussianSplatDraw();
     this.assertAlive();
     if (this.frameActive) {
@@ -6122,8 +6156,13 @@ export class WebGPUDevice implements RenderDevice {
       format: "rgba16f", depth: false, label: "a3d-webgpu-ssr-trace" });
     let out: RenderTarget | undefined;
     try {
-      this.runWebGPUFullscreenPass({ label: `webgpu-ssr-trace-${ssr.steps}${multisampled ? "-msaa" : ""}`, fragment: multisampled ? SSR_TRACE_MSAA_WGSL : SSR_TRACE_WGSL, entryPoint: "fs_ssr_trace",
-        uniforms: webgpuSsrTraceUniforms(frame, ssr, src.width, src.height), views: [src.nativeView, depthView], target: trace });
+      const guided = hasSsrGuides(dsrc);
+      const fragment = guided ? (multisampled ? SSR_GUIDED_TRACE_MSAA_WGSL : SSR_GUIDED_TRACE_WGSL)
+        : multisampled ? SSR_TRACE_MSAA_WGSL : SSR_TRACE_WGSL;
+      const views = [src.nativeView, depthView];
+      if (guided) views.push(dsrc.nativeExtraColors[0]!.view, dsrc.nativeExtraColors[1]!.view);
+      this.runWebGPUFullscreenPass({ label: `webgpu-ssr-trace-${ssr.steps}${multisampled ? "-msaa" : ""}${guided ? "-material" : ""}`, fragment, entryPoint: "fs_ssr_trace",
+        uniforms: webgpuSsrTraceUniforms(frame, ssr, src.width, src.height), views, target: trace });
       out = this.transientPostTarget({ width: src.width, height: src.height, format, depth: false, label: "a3d-webgpu-ssr" });
       const traceView = this.requireRenderTarget(trace).nativeView;
       this.runWebGPUFullscreenPass({ label: "webgpu-ssr-composite", fragment: SSR_COMPOSITE_WGSL, entryPoint: "fs_ssr_composite",
@@ -6897,7 +6936,7 @@ export class WebGPUDevice implements RenderDevice {
     // Native depth of field: passes anchored before S6 (after-depth, before-taa, after-taa) leave the chain slots and
     // run around the HDR depth stages in the v2 graph order instead (see the try block below).
     const anyNativeDof = !!(options.nativeDepthOfField || options.nativeSceneDepthOfField);
-    const preDofCustoms = anyNativeDof ? takeNativeDofPrecedingCustoms(customAt) : undefined;
+    const preDofCustoms = anyNativeDof || options.nativeTaa ? takeNativeDofPrecedingCustoms(customAt) : undefined;
     const dofDisplay = options.nativeDofDisplay;
     const dofFrameIndex = Number.isSafeInteger(options.postFrameContext?.frameId) ? options.postFrameContext!.frameId : 0;
     let vignetteRun = false;
@@ -7039,6 +7078,7 @@ export class WebGPUDevice implements RenderDevice {
       // mapping (the v2 S3 position), reading the source's depth attachment.
       const ssrPass = options.passes.find(pass => pass.name === "ssr");
       if (ssrPass) {
+        if (!hasSsrGuides(source)) recordPostSkipped("POST_SSR_MATERIAL_INPUTS_UNAVAILABLE", diagnosticToken);
         track(this.executeWebGPUSsr(current, ssrPass.options, source));
         if (diagnosticToken) recordPostStage(`S3:ssr-${resolveWebGPUSsrOptions(ssrPass.options).steps}`, diagnosticToken);
       }
@@ -7047,7 +7087,16 @@ export class WebGPUDevice implements RenderDevice {
         track(this.executeWebGPUGodRays(current, source, options.nativeGodRays));
         recordPostStage(`S4:god-rays-${options.nativeGodRays.samples}`, diagnosticToken);
       }
-      if (preDofCustoms) { runCustoms(preDofCustoms.beforeTaa); runCustoms(preDofCustoms.afterTaa); }
+      if (preDofCustoms) runCustoms(preDofCustoms.beforeTaa);
+      if (options.nativeTaa) {
+        const { inputs, cameraMotion } = options.nativeTaa;
+        if (!inputs.v2 || options.passes.some(pass => pass.name === "taa")) {
+          throw new RenderDeviceError("Native TAA needs one v2 resolve per frame", "WEBGPU_TAA_INPUTS_REQUIRED");
+        }
+        track(this.executeWebGPUTaa(current, inputs, { source, cameraMotion }));
+        recordPostStage("S5:taa", diagnosticToken);
+      }
+      if (preDofCustoms) runCustoms(preDofCustoms.afterTaa);
       if (options.nativeDepthOfField && dofProof && assertDofCurrent) {
         const frame = options.nativeDepthOfField.frame;
         const proof = dofProof, assertCurrent = assertDofCurrent;
@@ -7903,7 +7952,8 @@ export class WebGPUDevice implements RenderDevice {
   }
 
   /** Resolve GPU velocity/history into caller-owned historyOutput, returning scene-alpha color. */
-  executeWebGPUTaa(source: RenderTarget, options: WebGPUTemporalInputs): RenderTarget {
+  executeWebGPUTaa(source: RenderTarget, options: WebGPUTemporalInputs,
+    guide?: { source: RenderTarget; cameraMotion: WebGPUMotionBlurRequest }): RenderTarget {
     this.assertAlive();
     if (options.v2) {
       validateWebGPUTemporalInputs(source, options);
@@ -7926,7 +7976,20 @@ export class WebGPUDevice implements RenderDevice {
       ) {
         throw new RenderDeviceError("WebGPU v2 TAA requires native views on all temporal inputs", "NATIVE_POST_UNSUPPORTED");
       }
-      const resolveUniforms = webgpuTaaResolveUniforms(options);
+      const cameraGuide = !!guide && v2.motionSource === "camera";
+      const resolveUniforms = webgpuTaaResolveUniforms(options, cameraGuide);
+      if (guide) {
+        const depth = this.webgpuDepthStageDepth(guide.source);
+        if (depth.multisampled || guide.source.width !== src.width || guide.source.height !== src.height ||
+            linZOut.colorTexture.format !== "rgba32f") {
+          throw new RenderDeviceError("TAA requires matching single-sample depth and rgba32f history depth", "WEBGPU_TAA_DEPTH_REQUIRED");
+        }
+        this.runWebGPUFullscreenPass({
+          label: "webgpu-taa-guide", fragment: WEBGPU_TAA_GUIDE_FRAGMENT, entryPoint: "fs_taa_guide",
+          uniforms: webgpuMotionVelocityUniforms(guide.cameraMotion, src.width, src.height), views: [depth.view], target: linZOut
+        });
+        this.nativeDepthStagePasses++;
+      }
       const reactiveView = reactive ? reactive.nativeView : this.ensureDummyLinearDepthView();
       const outWidth = historyOut.width, outHeight = historyOut.height;
       const outFormat = src.colorTexture.format === "rgba32f" ? "rgba32f" : src.colorTexture.format === "rgba8" ? "rgba8" : "rgba16f";
@@ -7937,7 +8000,7 @@ export class WebGPUDevice implements RenderDevice {
           fragment: WEBGPU_TAA_V2_RESOLVE_FRAGMENT,
           entryPoint: "fs_taa_v2_resolve",
           uniforms: resolveUniforms,
-          views: [src.nativeView, history.nativeView, velocity.nativeView, linZ.nativeView, reactiveView],
+          views: [src.nativeView, history.nativeView, cameraGuide ? linZOut.nativeView : velocity.nativeView, linZ.nativeView, reactiveView],
           target: options.historyOutput,
           textureLoadBindings: true
         });
@@ -7945,8 +8008,8 @@ export class WebGPUDevice implements RenderDevice {
           label: "webgpu-taa-v2-upscale",
           fragment: WEBGPU_TAA_V2_UPSCALE_FRAGMENT,
           entryPoint: "fs_taa_v2_upscale",
-          uniforms: new Float32Array([outWidth, outHeight, 1 / outWidth, 1 / outHeight]),
-          views: [historyOut.nativeView, src.nativeView],
+          uniforms: new Float32Array([outWidth, outHeight, outWidth, outHeight]),
+          views: [historyOut.nativeView],
           target: out,
           textureLoadBindings: true
         });
@@ -8273,7 +8336,7 @@ export class WebGPUDevice implements RenderDevice {
     if (target?.nativeExtraColors.length && !args.multipleOutputs) throw new RenderDeviceError("This post pass supports only a single color attachment", "WEBGPU_MRT_SURFACE_UNSUPPORTED");
     const extraColors = args.multipleOutputs && target ? target.nativeExtraColors : [];
     const extraFormats = extraColors.map((entry) => webgpuTextureFormat(entry.texture.format));
-    const targetView = args.targetViewOverride ?? (target ? target.nativeView : this.canvasContext?.getCurrentTexture().createView());
+    const targetView = args.targetViewOverride ?? (target ? target.nativeView : this.xrOutput?.view ?? this.canvasContext?.getCurrentTexture().createView());
     if (!targetView) {
       throw new RenderDeviceError("WebGPU post target has no native view", "NATIVE_POST_UNSUPPORTED", { label: target?.label ?? "canvas" });
     }
@@ -8736,6 +8799,7 @@ export class WebGPUDevice implements RenderDevice {
       this.nativeConfirmedLost = true;
       this.nativeDestroyPending = false;
       this.nativeDestroyFailure = undefined;
+      this.xrOutput = null;
       this.contextLost = true;
       notifyCustomPassDeviceChange();
       this.frameToken = null;
@@ -8787,6 +8851,7 @@ export class WebGPUDevice implements RenderDevice {
       if (failures.length) this.lastError += `; device-loss cleanup failed: ${failures.map(describeNativeCleanupFailure).join("; ")}`;
     }, (error: unknown) => {
       if (this.disposed) return;
+      this.xrOutput = null;
       this.contextLost = true;
       notifyCustomPassDeviceChange();
       this.frameToken = null;
@@ -9954,7 +10019,7 @@ export class WebGPUDevice implements RenderDevice {
     };
     assertMrtCurrent();
     const resolveView = this.activeRenderTarget?.nativeView ?? null;
-    const p3Surface = !this.activeRenderTarget && this.activeColorSpace === "display-p3" ? this.verifiedP3CanvasTexture() : undefined;
+    const p3Surface = !this.xrOutput && !this.activeRenderTarget && this.activeColorSpace === "display-p3" ? this.verifiedP3CanvasTexture() : undefined;
     // A depth-only target draws with no color attachment, never into the canvas.
     const depthOnlyTarget = this.activeRenderTarget?.depthOnly === true;
     const nativeView = depthOnlyTarget ? null : this.activeRenderTarget?.nativeMultisampleView ?? resolveView ?? p3Surface?.view ?? this.currentCanvasView();
@@ -9980,7 +10045,14 @@ export class WebGPUDevice implements RenderDevice {
     const generatedCoverage = identity?.coverage === true;
     const checkMrtShader = Boolean(mrtTarget || generatedCoverage || shader.generatedPbr?.writesDepthCoverage || shader.generatedUnlit?.writesDepthCoverage);
     if (checkMrtShader) checkShaderIdentity();
-    if (this.activeRenderTarget?.nativeExtraColors.length && !generatedCoverage && shader.nativeUniformLayout !== "passthrough" && shader.nativeUniformLayout !== "portable") {
+    // A guide target is only MRT for the generated material variant. Background,
+    // unlit and transparent pipelines retain just their ordinary color output.
+    const ssrTarget = isSsrTarget(mrtTarget);
+    const omitGuides = ssrTarget && !shader.generatedPbr?.writesSsrGuides;
+    if (shader.generatedPbr?.writesSsrGuides && !ssrTarget) {
+      throw new RenderDeviceError("SSR material shader requires its forward guide attachments", "SSR_MATERIAL_TARGET_REQUIRED");
+    }
+    if (!ssrTarget && this.activeRenderTarget?.nativeExtraColors.length && !generatedCoverage && shader.nativeUniformLayout !== "passthrough" && shader.nativeUniformLayout !== "portable") {
       throw new RenderDeviceError("This generated shader does not provide multiple color outputs", "WEBGPU_MRT_SHADER_UNSUPPORTED");
     }
     if (generatedCoverage && !this.activeRenderTarget?.nativeExtraColors.length) {
@@ -10150,7 +10222,7 @@ export class WebGPUDevice implements RenderDevice {
     const targetFormats = this.activeRenderTarget
       ? this.activeRenderTarget.depthOnly
         ? EMPTY_COLOR_FORMATS
-        : this.activeRenderTarget.colorTextures
+        : !omitGuides && this.activeRenderTarget.colorTextures
           ? this.activeRenderTarget.colorTextures.map((texture) => webgpuTextureFormat(texture.format))
           : [webgpuTextureFormat(this.activeRenderTarget.colorTexture.format)]
       : [this.presentationFormat];
@@ -10679,11 +10751,11 @@ export class WebGPUDevice implements RenderDevice {
             clearValue: activeTarget ? webgpuClearValue(activeTarget.colorTexture.format, activeTarget.nativeClearColor) : this.clearColor,
             loadOp: shouldClear ? "clear" as const : "load" as const,
             storeOp: discardMsaaColor ? "discard" as const : "store" as const
-          }] : []), ...(activeTarget?.nativeExtraColors.map((color) => ({
+          }] : []), ...((omitGuides ? [] : activeTarget?.nativeExtraColors.map((color) => ({
             view: color.multisampleView ?? color.view, ...(color.multisampleView ? { resolveTarget: color.view } : {}), clearValue: webgpuClearValue(color.texture.format, activeTarget.nativeClearColor),
             loadOp: shouldClear ? "clear" as const : "load" as const,
-            storeOp: (color.multisampleView && !activeTarget.multiPassMsaaHint) ? "discard" as const : "store" as const
-          })) ?? [])],
+            storeOp: (color.multisampleView && !ssrTarget && !activeTarget.multiPassMsaaHint) ? "discard" as const : "store" as const
+          }))) ?? [])],
           ...(hasDepthStencil
             ? {
                 depthStencilAttachment: {
@@ -10707,7 +10779,7 @@ export class WebGPUDevice implements RenderDevice {
         this.nativeRenderPasses += 1;
       } else {
         const depthSlice = this.activeRenderTarget?.nativeDepthSlice;
-        const extraColors = this.activeRenderTarget?.nativeExtraColors;
+        const extraColors = omitGuides ? undefined : this.activeRenderTarget?.nativeExtraColors;
         const extraColor0 = extraColors?.length ? (extraColors[0]!.multisampleView ?? extraColors[0]!.view) : null;
         let memo = this.#batchPassKey;
         if (!memo || memo.nativeView !== nativeView || memo.resolveView !== resolveView || memo.depthView !== depthView
@@ -12612,7 +12684,26 @@ export class WebGPUDevice implements RenderDevice {
     }
   }
 
+  /** Borrow the compositor view only during its synchronous eye callback. */
+  private xrOutput: { view: unknown; width: number; height: number } | null = null;
+
+  get xrColorFormat(): string { return this.presentationFormat; }
+
+  withXRView(view: unknown, width: number, height: number, draw: () => void): void {
+    this.assertAlive();
+    if (!view || this.xrOutput || this.frameActive || !(width > 0 && height > 0)) {
+      throw new RenderDeviceError("Invalid or overlapping XR output", "INVALID_XR_OUTPUT");
+    }
+    this.xrOutput = { view, width, height };
+    this.canvasTargetGeneration++;
+    try { draw(); } finally {
+      this.xrOutput = null;
+      this.canvasTargetGeneration++;
+    }
+  }
+
   private currentCanvasView(): unknown | null {
+    if (this.xrOutput) return this.xrOutput.view;
     if (!this.canvasContext) return null;
     if (canvasOwners.get(this.canvasContext) !== this.canvasOwner) throw new RenderDeviceError("Canvas is owned by a newer device", "WEBGPU_CANVAS_SUPERSEDED");
     this.assertActiveCanvasColor();
@@ -12689,6 +12780,13 @@ export class WebGPUDevice implements RenderDevice {
 async function requestAdapter(gpu: WebGPULike | undefined): Promise<WebGPUAdapterLike | null> {
   if (!gpu) {
     throw new RenderDeviceError("WebGPU runtime is missing from the current environment", "WEBGPU_RUNTIME_MISSING");
+  }
+  if ("XRGPUBinding" in globalThis) {
+    // XR compatibility is an adapter selection option and cannot be added later.
+    try {
+      const adapter = await gpu.requestAdapter({ xrCompatible: true });
+      if (adapter) return adapter;
+    } catch { /* Keep flat rendering on browsers without a compatible adapter. */ }
   }
   return gpu.requestAdapter();
 }

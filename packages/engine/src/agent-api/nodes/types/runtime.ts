@@ -757,6 +757,8 @@ export interface AuraApp {
   stepAsync(dt?: number): Promise<void>;
   /** Wait for pending submissions and release renderer resources. */
   disposeAsync(): Promise<void>;
+  /** Inspect the last renderer submission. Color readback is explicitly opt-in. */
+  inspectFrame?: InspectMountedFrame;
   diagnostics(): AuraDiagnostics;
   evidence(options?: GameRuntimeEvidenceOptions): ReturnType<typeof collectGameRuntimeEvidenceV105>;
   screenshot(): AuraScreenshot;
@@ -852,6 +854,8 @@ export interface AuraCreateAppOptions {
     readonly load?: "eager" | "on-demand" | undefined;
   };
   readonly diagnostics?: boolean | AuraDiagnosticsOptions;
+  /** Opt in before canvas acquisition. Auto prefers XRGPUBinding when available and WebGL2 otherwise. */
+  readonly xr?: { readonly backend: "auto" | "webgl2" | "webgpu" };
   readonly renderer?: AuraCreateAppRendererOptions;
   /**
    * Native renderer quality applied before the first production frame. Use this
@@ -1022,7 +1026,11 @@ export interface AuraAppRegistry {
   all(): readonly AuraApp[];
 }
 
+type InspectMountedFrame = (options?: import("../../app/inspectFrame.js").FrameInspectionOptions) =>
+  ReturnType<typeof import("../../app/inspectFrame.js").inspectFrame>;
+
 export interface WebGLRenderController {
+  inspectFrame?: InspectMountedFrame;
   diagnostics?(): AuraRendererDiagnosticReport | undefined;
   setPerformanceQuality?(settings: AuraPerformanceQuality): void;
   /** Advance renderer-owned actor animation/IK/evidence without presenting pixels. */
@@ -1169,6 +1177,7 @@ export interface ProductionRuntimeLightDescriptor {
 export type AuraFountainParticleLayer = "plume" | "splash" | "mist";
 
 export interface WebGLSceneRenderer {
+  inspectFrame?: InspectMountedFrame;
   readonly backend: AuraBackend;
   readonly diagnostics: AuraRendererDiagnosticReport;
   /** Update CPU-owned runtime actor state without issuing a device submission. */

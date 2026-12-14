@@ -781,6 +781,7 @@ import { scene } from "../nodes/scene.js";
 import { colorToLinearRgb } from "../colorUtils.js";
 import type { GltfBounds } from "../nodes/types/runtime.js";
 import { createPlaneGeometry, createBoxGeometry, createSphereGeometry, createCylinderGeometry, createTorusGeometry, createCapsuleApproxGeometry, createQrPrimitiveMesh, instancedDefaultSegmentScale, instancedShadowSegmentScale, INSTANCED_SHADOW_PROXY_MIN_INSTANCES, QrPrimitiveGeometryPool, qrPrimitiveGeometryKey, qrPrimitiveParamsPoolable, type QrPrimitiveGeometryOptions } from "./geometry.js";
+import { resolveAlphaCutoff, resolveFrameFeatures } from "./resolveFrameFeatures.js";
 import { clamp01 } from "../sceneMath.js";
 import { appendCompileEvidence } from "./compileEvidence.js";
 import { primitiveCarriesSheen } from "./sheenOptions.js";
@@ -954,13 +955,7 @@ export function productionPrimitiveDiffuseTransmissionOptions(spec: AuraPrimitiv
 
 /** glTF MASK semantics: `alphaCutoff` (default 0.5) discards below it; `alphaCutoff` alone implies mask. */
 export function productionPrimitiveAlphaCutoff(node: AuraPrimitiveNode): number {
-  const spec = node.material;
-  const cutoff = spec?.alphaCutoff;
-  if (cutoff !== undefined && (!Number.isFinite(cutoff) || cutoff < 0)) {
-    throw new RangeError(`material alphaCutoff must be a finite number >= 0 (received ${String(cutoff)})`);
-  }
-  const masked = spec?.alphaMode === "mask" || (spec?.alphaMode === undefined && cutoff !== undefined);
-  return masked ? cutoff ?? 0.5 : 0;
+  return resolveAlphaCutoff(node.material);
 }
 
 /**
@@ -1014,6 +1009,7 @@ export function createProductionPrimitiveMaterial(node: AuraPrimitiveNode): PBRM
     return unlit;
   }
   // A material that authors no sheen is built without sheen factors, so its program carries no sheen lobe.
+  const surface = resolveFrameFeatures(materialSpec);
   const carriesSheen = primitiveCarriesSheen(sheenColor, materialSpec?.sheenRoughness);
   /*
    * Native instance submission requires the renderer's instanced shader contract. The ordinary
@@ -1026,8 +1022,8 @@ export function createProductionPrimitiveMaterial(node: AuraPrimitiveNode): PBRM
     const instanced = new InstancedPBRMaterial({
       name: productionPrimitiveMaterialLabel("a3d-production-instanced-primitive", node),
       baseColor: [baseColor[0], baseColor[1], baseColor[2], opacity],
-      metallic: clamp01(materialSpec?.metallic ?? materialSpec?.metalness ?? 0),
-      roughness: clamp01(materialSpec?.roughness ?? 0.58),
+      metallic: surface.metallic,
+      roughness: surface.roughness,
       diffuseRoughness: materialSpec?.diffuseRoughness,
       retroreflection: materialSpec?.retroreflection,
       bumpFactor: materialSpec?.bumpFactor,
@@ -1043,6 +1039,7 @@ export function createProductionPrimitiveMaterial(node: AuraPrimitiveNode): PBRM
       ...(thicknessRange ? { iridescenceThicknessMinimum: thicknessRange[0], iridescenceThicknessMaximum: thicknessRange[1] } : {}),
       ...(materialSpec?.ior === undefined ? {} : { ior: Math.max(1, materialSpec.ior) }),
       ...productionPrimitiveSpecularOptions(materialSpec),
+      characterSurface: materialSpec?.characterSurface,
       ...productionPrimitiveDiffuseTransmissionOptions(materialSpec),
       environmentIntensity,
       envMapIntensity,
@@ -1057,8 +1054,8 @@ export function createProductionPrimitiveMaterial(node: AuraPrimitiveNode): PBRM
   const lit = new PBRMaterial({
     name: productionPrimitiveMaterialLabel("a3d-production-primitive", node),
     baseColor: [baseColor[0], baseColor[1], baseColor[2], opacity],
-    metallic: clamp01(materialSpec?.metallic ?? materialSpec?.metalness ?? 0),
-    roughness: clamp01(materialSpec?.roughness ?? 0.58),
+    metallic: surface.metallic,
+    roughness: surface.roughness,
     diffuseRoughness: materialSpec?.diffuseRoughness,
     retroreflection: materialSpec?.retroreflection,
     bumpFactor: materialSpec?.bumpFactor,
@@ -1079,6 +1076,7 @@ export function createProductionPrimitiveMaterial(node: AuraPrimitiveNode): PBRM
     ...(materialSpec?.attenuationColor ? { volumeAttenuationColor: colorToLinearRgb(materialSpec.attenuationColor) } : {}),
     ...(materialSpec?.attenuationDistance === undefined ? {} : { volumeAttenuationDistance: Math.max(0, materialSpec.attenuationDistance) }),
     ...productionPrimitiveSpecularOptions(materialSpec),
+    characterSurface: materialSpec?.characterSurface,
     ...productionPrimitiveDiffuseTransmissionOptions(materialSpec),
     environmentIntensity,
     envMapIntensity,
@@ -2103,6 +2101,7 @@ export function productionPrimitiveMaterialPoolKey(node: AuraPrimitiveNode): str
     attenuationColor,
     materialSpec?.attenuationDistance === undefined ? null : Math.max(0, materialSpec.attenuationDistance),
     specular,
+    materialSpec?.characterSurface ?? null,
     productionPrimitiveDiffuseTransmissionOptions(materialSpec) ?? null,
     environmentIntensity,
     envMapIntensity,

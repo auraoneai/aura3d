@@ -4,7 +4,7 @@ import { attachXRSceneHelpers, createXRSceneHelpers } from "./XRSceneHelpers.js"
 import { createXRInputRig, XR_HAND_JOINT_NAMES } from "./XRInputRig.js";
 import { attachXREstimatedLight, createXREstimatedLight } from "./XREstimatedLight.js";
 import { attachXRPlaneMeshes } from "./XRPlaneMeshes.js";
-import { readXRDepthMeters } from "./xrDepth.js";
+import { createXRDepthOcclusion, readXRDepthMeters } from "./xrDepth.js";
 
 /**
  * threejs-parity SC-04: WebXR entry points. `xr.button()` is three's
@@ -14,6 +14,9 @@ import { readXRDepthMeters } from "./xrDepth.js";
  */
 export const xr = Object.freeze({
   button: createXRButton,
+  layers: (runtime: import("./types.js").AuraXRRuntime) => runtime.layers ?? null,
+  planes: attachXRPlaneMeshes,
+  estimatedLight: attachXREstimatedLight,
   createRuntime: createAuraXRRuntime,
   createSceneHelpers: createXRSceneHelpers,
   attachSceneHelpers: attachXRSceneHelpers,
@@ -42,6 +45,8 @@ export const xr = Object.freeze({
    * });
    */
   readDepthMeters: readXRDepthMeters,
+  /** WebGL2 depth-only prepass. The app runtime installs it for negotiated depth. */
+  depthOcclusion: createXRDepthOcclusion,
   /**
    * Scene nodes that follow the XR controllers and hands: a grip node and a
    * target-ray node per controller and 25 joint nodes per hand, with optional
@@ -140,3 +145,4 @@ export type {
   AuraXRSessionProvenance,
   AuraXRViewCamera
 } from "./types.js";
+export type { AuraXRLayerDescriptor, AuraXRLayers } from "./XRCompositionLayers.js";

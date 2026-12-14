@@ -247,7 +247,17 @@ export class WebGL2ContextLifecycle {
   /** The device-level scissor rect in force for the bound target, or null when the scissor test is off. */
   effectiveScissor(): ViewRect | null {
     const live = this.viewStateTarget === (this.host.activeRenderTarget ?? null);
-    return live && this.scissorTestOn && this.scissorOverride ? this.scissorOverride : null;
+    const scissor = live && this.scissorTestOn ? this.scissorOverride : null;
+    // gl.clear ignores the viewport. Never let a clear or scene pass overwrite the other eye.
+    const eye = this.host.activeRenderTarget ? null : this.persistentViewportRect;
+    if (!eye) return scissor;
+    if (!scissor) return eye;
+    const x = Math.max(eye.x, scissor.x), y = Math.max(eye.y, scissor.y);
+    return {
+      x, y,
+      width: Math.max(0, Math.min(eye.x + eye.width, scissor.x + scissor.width) - x),
+      height: Math.max(0, Math.min(eye.y + eye.height, scissor.y + scissor.height) - y)
+    };
   }
 
   /** Pushes the effective viewport/scissor for the currently bound target to GL (full target when no live override). */

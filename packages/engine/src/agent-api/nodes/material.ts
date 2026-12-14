@@ -17,7 +17,7 @@ import { noteMaterialGuesses, noteUnrenderedOptions, normalizeThreeMaterialAlias
 import { markStudioMaterial } from "./studioMaterial.js";
 import type { AuraSolarPlanetMaterialPreset } from "../nodes/types.js";
 import { solarPlanetMaterial } from "../nodes/solar.js";
-import { resolveDepthPreviewMaterialOptions } from "@aura3d/rendering";
+import { resolveDepthPreviewMaterialOptions, resolveSkinOptics, resolveHairOptics, skinTransmittance, type SkinOptics, type HairOptics } from "@aura3d/rendering";
 import { assertAuraColorOption } from "../color.js";
 import { basicMaterial, classicToonMaterial, lambertMaterial, phongMaterial, usesClassicToonOptions, type AuraClassicToonOptions } from "./material.classic.js";
 import { assertMaterialStandardSlots } from "../compiler/materialStandardSlots.js";
@@ -1370,33 +1370,52 @@ export const material = /* @__PURE__ */ lazyNamespace(() => ({
     sheen: options.sheen ?? 0.45,
     sheenRoughness: options.sheenRoughness ?? 0.78
   }, options),
-  /** Bounded skin backlighting approximation, not screen-space diffusion. Optical distances are in millimetres. */
-  skin: (options: AuraMaterialSpec & {
-    readonly thicknessMm?: number;
-    readonly diffusionRadiusMm?: readonly [number, number, number];
-  } = {}): AuraMaterialSpec => {
-    const { thicknessMm = 1, diffusionRadiusMm = [2.8, 1.1, 0.55], ...surface } = options;
-    if (!Number.isFinite(thicknessMm) || thicknessMm < 0 ||
-      diffusionRadiusMm.length !== 3 || diffusionRadiusMm.some((radius) => !Number.isFinite(radius) || radius <= 0)) {
-      throw new RangeError("material.skin requires nonnegative thicknessMm and three positive diffusionRadiusMm channels");
+  /**
+   * Wrapped skin tier. The green channel of a linear thicknessMap modulates
+   * thicknessMm. The lit direct lobe stays separate from the oily highlight.
+   */
+  skin: (options: AuraMaterialSpec & SkinOptics = {}): AuraMaterialSpec => {
+    const { thicknessMm, diffusionRadiusMm, distortion, scale, power, attenuation, scatteringColor, ...surface } = options;
+    const profile = resolveSkinOptics({ thicknessMm, diffusionRadiusMm, distortion, scale, power, attenuation,
+      scatteringColor: scatteringColor ?? surface.diffuseTransmissionColor });
+    if (surface.thickness !== undefined || surface.transmission) {
+      throw new RangeError("material.skin uses thicknessMm and diffuseTransmission. Use material.physical for volume refraction.");
     }
-    const [r, g, b] = diffusionRadiusMm;
     return resolveMaterialSpecDefaults({
       color: "#bd8068", roughness: 0.42, diffuseTransmission: 0.38,
-      diffuseTransmissionColor: [Math.exp(-thicknessMm / r), Math.exp(-thicknessMm / g), Math.exp(-thicknessMm / b)],
-      specularIntensity: 0.46
-    }, surface);
+      diffuseTransmissionColor: skinTransmittance(profile), specularIntensity: 0.46
+    }, { ...surface, characterSurface: profile });
   },
-  /** Directional highlight along the card tangent, with a separate soft sheen and masked depth writes. */
-  hairCards: (options: AuraMaterialSpec = {}): AuraMaterialSpec => resolveMaterialSpecDefaults({
-    color: "#36241b", roughness: 0.32, anisotropy: 0.78, anisotropyRotation: -0.15,
-    sheen: 0.28, sheenRoughness: 0.48, alphaMode: "mask", alphaCutoff: 0.5,
-    doubleSided: true, alphaToCoverage: true
-  }, options),
-  /** Directional weave response with grazing fuzz. Set anisotropyRotation in radians to orient the weave. */
-  textile: (options: AuraMaterialSpec = {}): AuraMaterialSpec => material.fabric({
-    anisotropy: 0.28, anisotropyRotation: 0, sheen: 0.62, sheenRoughness: 0.64, ...options
-  }),
+  /** Strand tangent with two independently shifted highlights and masked depth writes. */
+  hairCards: (options: AuraMaterialSpec & HairOptics = {}): AuraMaterialSpec => {
+    const { primaryShift, secondaryShift, secondaryWeight, strandPower, ...surface } = options;
+    return resolveMaterialSpecDefaults({
+      color: "#36241b", roughness: 0.32, anisotropy: 0.78, anisotropyRotation: -0.15,
+      sheen: 0.28, sheenRoughness: 0.48, alphaMode: "mask", alphaCutoff: 0.5,
+      doubleSided: true, alphaToCoverage: true
+    }, { ...surface, characterSurface: resolveHairOptics({ primaryShift, secondaryShift, secondaryWeight, strandPower }) });
+  },
+  /** Weave rotation in radians. Negative interiorNormalScale reverses relief on the lining. */
+  textile: (options: AuraMaterialSpec & { readonly interiorNormalScale?: number } = {}): AuraMaterialSpec => {
+    const { interiorNormalScale = -0.55, ...surface } = options;
+    if (!Number.isFinite(interiorNormalScale) || Math.abs(interiorNormalScale) > 2) throw new RangeError("interiorNormalScale must be in [-2, 2]");
+    return material.fabric({
+      anisotropy: 0.28, anisotropyRotation: 0, doubleSided: true, sheen: 0.62, sheenRoughness: 0.64, ...surface,
+      characterSurface: { kind: "textile", interiorNormalScale }
+    });
+  },
+  /** Centered iris texture behind the glossy cornea. Clearcoat supplies the independent wet tear film. */
+  eye: (options: AuraMaterialSpec & { readonly irisDepthMm?: number; readonly irisRadiusUv?: number } = {}): AuraMaterialSpec => {
+    const { irisDepthMm = 2.2, irisRadiusUv = 0.24, ...surface } = options;
+    if (!Number.isFinite(irisDepthMm) || irisDepthMm < 0 || irisDepthMm > 20 ||
+      !Number.isFinite(irisRadiusUv) || irisRadiusUv < 0.001 || irisRadiusUv > 0.5) {
+      throw new RangeError("eye requires irisDepthMm within [0, 20] and irisRadiusUv within [0.001, 0.5]");
+    }
+    if (irisDepthMm > 0 && !surface.texture) throw new TypeError("iris parallax requires a centered eye texture");
+    return resolveMaterialSpecDefaults({
+      color: "#ffffff", roughness: 0.18, ior: 1.376, clearcoat: 0.8, clearcoatRoughness: 0.06
+    }, { ...surface, characterSurface: { kind: "eye", irisDepthMm, irisRadiusUv } });
+  },
   /**
    * A mirror-bright metal: `material.metal` with `roughness` 0.018, a near-white colour and `envMapIntensity` 2.
    * It shows almost nothing but reflections, so it needs an environment to reflect.

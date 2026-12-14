@@ -10,6 +10,12 @@ export interface AuraXRLightTarget {
 export interface AuraXREstimatedLightOptions {
   /** Receives the primary light: aim direction, colour and intensity. */
   readonly directional?: AuraXRLightTarget;
+  /** Apply linear SH coefficients and the native reflection texture before drawing. */
+  readonly environment?: {
+    capture(): unknown;
+    bind(sphericalHarmonics: readonly number[], reflectionCubeMap: unknown): void;
+    restore(previous: unknown): void;
+  };
   /** Receives the uniform (band 0) irradiance of the spherical harmonics as colour and intensity. */
   readonly ambient?: AuraXRLightTarget;
   /** Values written back when the estimate is lost, the reference space resets, the session ends or the helper is disposed. */
@@ -34,7 +40,7 @@ export interface AuraXREstimatedLight {
   /** True while the latest frame carried a usable estimate. */
   readonly estimating: boolean;
   readonly estimate: AuraXRLightEstimate | null;
-  update(light: WebXRLightSample | null): void;
+  update(light: WebXRLightSample | null, reflectionCubeMap?: unknown): void;
   /** Write the authored values back and stop estimating until the next estimate. */
   restore(): void;
   dispose(): void;
@@ -81,23 +87,28 @@ export function resolveXRLightEstimate(light: WebXRLightSample): AuraXRLightEsti
 export function createXREstimatedLight(options: AuraXREstimatedLightOptions = {}): AuraXREstimatedLight {
   let estimate: AuraXRLightEstimate | null = null;
   let disposed = false;
+  let previousEnvironment: unknown;
   const restore = (): void => {
     const wasEstimating = estimate !== null;
     estimate = null;
     if (!wasEstimating) return;
     if (options.authored?.directional) options.directional?.setLight?.(options.authored.directional);
     if (options.authored?.ambient) options.ambient?.setLight?.(options.authored.ambient);
+    options.environment?.restore(previousEnvironment);
+    previousEnvironment = undefined;
     options.onEstimationEnd?.();
   };
   return {
     get estimating() { return estimate !== null; },
     get estimate() { return estimate; },
-    update(light) {
+    update(light, reflectionCubeMap) {
       if (disposed) return;
       const next = light ? resolveXRLightEstimate(light) : null;
       if (!next) { restore(); return; }
       const starting = estimate === null;
+      if (starting) previousEnvironment = options.environment?.capture();
       estimate = next;
+      options.environment?.bind(next.sphericalHarmonics, reflectionCubeMap ?? null);
       if (options.directional && next.intensity !== null && next.color !== null) {
         options.directional.setLight?.({ intensity: next.intensity, color: next.color, ...(next.direction ? { direction: next.direction } : {}) });
       }
@@ -120,8 +131,8 @@ export function attachXREstimatedLight(runtime: AuraXRRuntime, options: AuraXREs
   const light = createXREstimatedLight(options);
   let posed: unknown = null;
   const removers = [
-    runtime.on("pose", (event) => { if (event) { posed = event.sample; light.update(event.sample.light); } }),
-    runtime.on("frame", ({ sample }) => { if (sample !== posed) light.update(sample.light); posed = null; }),
+    runtime.on("pose", (event) => { if (event) { posed = event.sample; light.update(event.sample.light, event.reflectionCubeMap); } }),
+    runtime.on("frame", ({ sample }) => { if (!posed) light.update(sample.light); posed = null; }),
     runtime.on("reset", () => light.restore()),
     runtime.on("sessionend", () => light.restore()),
     runtime.on("visibilitychange", ({ visibilityState }) => { if (visibilityState === "hidden") light.restore(); })
@@ -129,7 +140,7 @@ export function attachXREstimatedLight(runtime: AuraXRRuntime, options: AuraXREs
   return {
     get estimating() { return light.estimating; },
     get estimate() { return light.estimate; },
-    update: (sample) => light.update(sample),
+    update: (sample, reflection) => light.update(sample, reflection),
     restore: () => light.restore(),
     dispose() { for (const remove of removers) remove(); light.dispose(); }
   };

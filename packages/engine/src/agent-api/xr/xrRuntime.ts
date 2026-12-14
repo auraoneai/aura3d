@@ -14,7 +14,10 @@ import type {
   AuraXRDeviceBridge, AuraXREnterResult, AuraXREventMap, AuraXREventName, AuraXRMode,
   AuraXRRuntime, AuraXRSessionInit, AuraXRSessionProvenance
 } from "./types.js";
-import { resolveXRView, setXRViewCamera } from "./xrViewOverride.js";
+import { createXRCompositionLayers, type XRLayerBinding } from "./XRCompositionLayers.js";
+import { createXRDepthOcclusion } from "./xrDepth.js";
+import { canOpenXRDevicePresentation, openXRDevicePresentation, type XRDevicePresentation } from "./XRDevicePresentation.js";
+import { getXRViewCamera, isRigidOrigin, resolveXRView, setXRViewCamera } from "./xrViewOverride.js";
 
 export interface AuraXRLayerInit {
   readonly antialias?: boolean;
@@ -24,7 +27,7 @@ export interface AuraXRLayerInit {
   readonly framebufferScaleFactor?: number;
 }
 export type AuraXRLayerConstructor = new (session: A3DXRSessionLike, gl: unknown, init?: AuraXRLayerInit) => A3DXRWebGLLayerLike;
-export interface AuraXRProjectionLayerLike { fixedFoveation?: number | null }
+export interface AuraXRProjectionLayerLike { fixedFoveation?: number | null; readonly textureWidth?: number; readonly textureHeight?: number }
 export interface AuraXRSubImageLike {
   readonly colorTexture: unknown;
   readonly depthStencilTexture?: unknown | null;
@@ -32,8 +35,9 @@ export interface AuraXRSubImageLike {
   readonly textureHeight: number;
   readonly viewport: A3DXRViewportLike;
 }
-export interface AuraXRWebGLBindingLike {
-  createProjectionLayer(options?: { readonly textureType?: "texture"; readonly depthFormat?: number }): AuraXRProjectionLayerLike;
+export interface AuraXRWebGLBindingLike extends XRLayerBinding {
+  getReflectionCubeMap?(probe: unknown): unknown;
+  createProjectionLayer(options?: { readonly scaleFactor?: number; readonly textureType?: "texture"; readonly depthFormat?: number }): AuraXRProjectionLayerLike;
   getViewSubImage(layer: AuraXRProjectionLayerLike, view: A3DXRViewLike): AuraXRSubImageLike;
   getDepthInformation?(view: A3DXRViewLike): A3DXRDepthInformationLike | null | undefined;
 }
@@ -53,6 +57,8 @@ export interface AuraXRCompositionGL {
 }
 export interface AuraXRRuntimeOptions {
   readonly key: object;
+  readonly defaultPresentation?: () => NonNullable<AuraXRSessionInit["presentation"]>;
+  readonly releaseViews?: () => void;
   readonly xr?: A3DXRSystemLike;
   readonly getGL: () => { makeXRCompatible?(): Promise<void> } | undefined;
   readonly layerConstructor?: AuraXRLayerConstructor;
@@ -76,6 +82,7 @@ export interface AuraXRRuntimeOptions {
 
 type Listener<K extends AuraXREventName> = (payload: AuraXREventMap[K]) => void;
 type Presentation =
+  | { readonly kind: "native"; readonly driver: XRDevicePresentation; readonly layer: XRDevicePresentation["layer"] }
   | { readonly kind: "base"; readonly layer: A3DXRWebGLLayerLike }
   | { readonly kind: "projection"; readonly layer: AuraXRProjectionLayerLike; readonly binding: AuraXRWebGLBindingLike; readonly gl: AuraXRCompositionGL; readonly framebuffer: unknown };
 const errorMessage = (error: unknown): string => error instanceof Error ? error.message : String(error);
@@ -88,6 +95,7 @@ export function createAuraXRRuntime(options: AuraXRRuntimeOptions): AuraXRRuntim
   let pending: WebXRSessionController | null = null;
   let session: A3DXRSessionLike | null = null;
   let presentation: Presentation | null = null;
+  let layers: ReturnType<typeof createXRCompositionLayers> | null = null;
   let depthBinding: AuraXRWebGLBindingLike | null = null;
   let activeMode: AuraXRMode | null = null;
   let activeProvenance: AuraXRSessionProvenance = "navigator";
@@ -101,6 +109,10 @@ export function createAuraXRRuntime(options: AuraXRRuntimeOptions): AuraXRRuntim
   let entering = false;
   let exiting: Promise<void> | null = null;
   let generation = 0;
+  let activeInit: AuraXRSessionInit = {};
+  let restoreState: (() => Promise<void>) | null = null;
+  const occlusion = createXRDepthOcclusion();
+  const preflighted = new Set<AuraXRMode>();
   // A native reference-space reset changes the basis of every tracked pose.
   let referenceSpaceEpoch = 0;
 
@@ -117,6 +129,7 @@ export function createAuraXRRuntime(options: AuraXRRuntimeOptions): AuraXRRuntim
   const xrSystem = (): A3DXRSystemLike | undefined => options.xr ?? (globalThis.navigator as (Navigator & { xr?: A3DXRSystemLike }) | undefined)?.xr;
   const releaseDevice = (): void => {
     const device = options.getDevice();
+    device?.setXRDepthOcclusion?.(undefined);
     device?.resetViewport?.();
     const size = options.canvasSize?.() ?? { width: 0, height: 0 };
     device?.setExternalFramebuffer?.(null, size.width, size.height);
@@ -129,6 +142,8 @@ export function createAuraXRRuntime(options: AuraXRRuntimeOptions): AuraXRRuntim
     ++referenceSpaceEpoch;
     session = null;
     presentation = null;
+    void layers?.dispose();
+    layers = null;
     depthBinding = null;
     activeMode = null;
     controller = null;
@@ -139,6 +154,11 @@ export function createAuraXRRuntime(options: AuraXRRuntimeOptions): AuraXRRuntim
     removeNativeListeners = null;
     setXRViewCamera(options.key, undefined);
     releaseDevice();
+    occlusion.dispose();
+    options.releaseViews?.();
+    restoreState = null;
+    activeInit = {};
+    if (oldPresentation?.kind === "native") oldPresentation.driver.dispose();
     if (oldPresentation?.kind === "projection") oldPresentation.gl.deleteFramebuffer(oldPresentation.framebuffer);
     options.resumeLoop?.();
     emit("sessionend", { mode });
@@ -171,7 +191,8 @@ export function createAuraXRRuntime(options: AuraXRRuntimeOptions): AuraXRRuntim
     return timeBase;
   };
   const schedule = (active: A3DXRSessionLike): void => {
-    frameHandle = active.requestAnimationFrame?.((time, frame) => { if (session === active && !exiting) onXRFrame(time, frame); }) ?? null;
+    const owner = generation;
+    frameHandle = active.requestAnimationFrame?.((time, frame) => { if (generation === owner && session === active && !exiting) onXRFrame(time, frame); }) ?? null;
   };
   const onXRFrame = (timeMs: number, frame: A3DXRFrameLike): void => {
     const active = session;
@@ -190,15 +211,27 @@ export function createAuraXRRuntime(options: AuraXRRuntimeOptions): AuraXRRuntim
     };
     schedule(active);
     if (!ownsFrame()) return;
+    if (active.visibilityState === "hidden") {
+      lastSample = null;
+      previousFrameMs = null;
+      occlusion.dispose();
+      return;
+    }
     const sample = activeController.sampleFrame(frame, undefined, depthBinding?.getDepthInformation ? (view) => depthBinding?.getDepthInformation?.(view) : undefined);
     if (!ownsFrame()) return;
+    if (!sample.depth.length) occlusion.dispose();
     lastSample = sample.depth.some((depth) => depth.texture !== null)
       ? { ...sample, depth: sample.depth.map((depth) => ({ ...depth, texture: null })) }
       : sample;
+    let reflectionCubeMap: unknown;
+    if (sample.light && depthBinding?.getReflectionCubeMap && activeController.hasLightProbe) {
+      try { reflectionCubeMap = depthBinding.getReflectionCubeMap(activeController.xrLightProbe); }
+      catch (error) { warnOnce("XR_REFLECTION_UNAVAILABLE", errorMessage(error)); }
+    }
     let acceptingAnchors = true;
     try {
       emit("pose", {
-        time: timeMs, sample, provenance: activeProvenance,
+        time: timeMs, sample, reflectionCubeMap, provenance: activeProvenance,
         createAnchor: (hit) => acceptingAnchors && ownsFrame()
           ? activeController.createAnchor(hit)
           : Promise.reject(new Error("XR anchors must be created during the pose event"))
@@ -226,8 +259,42 @@ export function createAuraXRRuntime(options: AuraXRRuntimeOptions): AuraXRRuntim
     try { views = (referenceSpace ? frame.getViewerPose?.(referenceSpace)?.views : undefined) ?? []; }
     catch { /* tracking was lost during the frame */ }
     if (!frameCurrent()) return;
+    try { layers?.draw(frame, frameCurrent); }
+    catch (error) { warnOnce("XR_LAYER_DRAW_FAILED", errorMessage(error)); }
+    if (!frameCurrent()) return;
     let rendered = 0;
-    if (views.length > 0) {
+    const draw = (view: A3DXRViewLike, viewport: A3DXRViewportLike, seconds: number): void => {
+      if (!frameCurrent() || !(viewport.width > 0 && viewport.height > 0)) return;
+      const resolved = resolveXRView(view, viewport, activeInit.origin);
+      if (!resolved) return warnOnce("XR_VIEW_MATRICES_INVALID", "An XRView had missing or non-finite matrices; that eye was skipped.");
+      const camera = { ...resolved, layerMask: activeInit.eyeMasks?.[resolved.eye], generation: epoch, viewId: `${epoch}/${resolved.eye}/${views.indexOf(view)}` };
+      const device = options.getDevice();
+      try {
+        setXRViewCamera(options.key, camera);
+        device?.setXRDepthOcclusion?.(occlusion.forEye(sample.depth, camera));
+        if (!frameCurrent()) return;
+        options.renderFrame(seconds);
+        rendered++;
+      } finally {
+        device?.setXRDepthOcclusion?.(undefined);
+        setXRViewCamera(options.key, undefined);
+      }
+    };
+    if (views.length && surface.kind === "native") {
+      try {
+        const seconds = simulationTime ?? appTime(timeMs, frameCurrent);
+        if (frameCurrent()) {
+          const valid = views.filter(view => resolveXRView(view, { x: 0, y: 0, width: 1, height: 1 }));
+          if (valid.length !== views.length) warnOnce("XR_VIEW_MATRICES_INVALID", "An invalid XR eye was skipped.");
+          const count = surface.driver.draw(valid, (view, viewport) => draw(view, viewport, seconds));
+          if (rendered) rendered = count;
+        }
+      } catch (error) {
+        reportError("XR_RENDER_FAILED", errorMessage(error));
+        void runtime.exit();
+        return;
+      }
+    } else if (views.length > 0 && surface.kind !== "native") {
       const device = options.getDevice();
       if (!frameCurrent()) return;
       if (!device?.setExternalFramebuffer || !device.setViewport) {
@@ -280,9 +347,7 @@ export function createAuraXRRuntime(options: AuraXRRuntimeOptions): AuraXRRuntim
           if (!frameCurrent()) break;
           device.setViewport(camera.viewport.x, camera.viewport.y, camera.viewport.width, camera.viewport.height, { persistent: true });
           if (!frameCurrent()) break;
-          setXRViewCamera(options.key, camera);
-          options.renderFrame(seconds);
-          rendered += 1;
+          draw(view, viewport, seconds);
           if (!frameCurrent()) break;
         }
       } catch (error) {
@@ -304,21 +369,11 @@ export function createAuraXRRuntime(options: AuraXRRuntimeOptions): AuraXRRuntim
     if (frameCurrent() && lastSample) emit("frame", { time: timeMs, viewCount: rendered, sample: lastSample, provenance: activeProvenance }, frameCurrent);
   };
 
-  const runtime: AuraXRRuntime = {
-    get isPresenting() { return session !== null; },
-    get mode() { return activeMode; },
-    get lastSample() { return lastSample; },
-    async isSupported(mode: AuraXRMode = "immersive-vr") {
-      const system = xrSystem();
-      if (!system) return false;
-      if (!system.isSessionSupported) return true;
-      try { return await system.isSessionSupported(mode); } catch { return false; }
-    },
-    async enter(mode: AuraXRMode = "immersive-vr", init: AuraXRSessionInit = {}): Promise<AuraXREnterResult> {
+  async function enter(mode: AuraXRMode = "immersive-vr", init: AuraXRSessionInit = {}, attachment?: { session: A3DXRSessionLike; ownership: "owned" | "borrowed" }): Promise<AuraXREnterResult> {
       const warnings: string[] = [];
-      const provenance: AuraXRSessionProvenance = options.xr ? "injected" : "navigator";
-      const requested = init.presentation ?? "webgl-stereo";
-      const fallbackReason = requested === "webgpu"
+      const provenance: AuraXRSessionProvenance = options.xr || attachment ? "injected" : "navigator";
+      const requested = init.presentation ?? options.defaultPresentation?.() ?? "webgl-stereo";
+      let fallbackReason = requested === "webgpu"
         ? "No WebGPU XR projection target is available on this render path."
         : requested === "webgl-multiview"
           ? "This renderer submits separate eye passes; multiview is unavailable."
@@ -332,53 +387,89 @@ export function createAuraXRRuntime(options: AuraXRRuntimeOptions): AuraXRRuntim
       if (session || entering || exiting) return { supported: true, started: false, mode, reason: "already-presenting", warnings, provenance };
       if (init.foveation !== undefined && (!Number.isFinite(init.foveation) || init.foveation < 0 || init.foveation > 1)) return fail("session-failed", "XR foveation must be between 0 and 1.");
       const system = xrSystem();
-      if (!system) return fail("no-webxr", "navigator.xr is not available in this browser.");
+      if (init.framebufferScaleFactor !== undefined && !(Number.isFinite(init.framebufferScaleFactor) && init.framebufferScaleFactor > 0)) return fail("session-failed", "Invalid XR framebuffer scale.");
+      if (init.origin && !isRigidOrigin(init.origin)) return fail("session-failed", "XR origin must be a rigid transform.");
+      if (!system && !attachment) return fail("no-webxr", "navigator.xr is not available in this browser.");
       const myGeneration = ++generation;
       entering = true;
       const current = (): boolean => !disposed && generation === myGeneration;
       const cancelled = (): AuraXREnterResult => fail("cancelled", "The pending XR session was cancelled.");
       let next: WebXRSessionController | null = null;
+      let restorePending: (() => Promise<void>) | null = null;
       let nextPresentation: Presentation | null = null;
       try {
-        const supported = await runtime.isSupported(mode);
+        const supported = !!attachment || preflighted.has(mode) || await runtime.isSupported(mode);
+        preflighted.delete(mode);
         if (!current()) return cancelled();
         if (!supported) return fail("unsupported", `${mode} is not supported on this device.`);
         const device = options.getDevice();
-        if (!device || typeof device.setExternalFramebuffer !== "function" || typeof device.setViewport !== "function") return fail("render-path-unavailable", "The render device cannot draw into an XR framebuffer (it needs setExternalFramebuffer and setViewport). No session was started.");
+        const native = device && requested !== "webgl-stereo" && canOpenXRDevicePresentation(device, requested);
+        if (!device || (!native && (typeof device.setExternalFramebuffer !== "function" || typeof device.setViewport !== "function"))) return fail("render-path-unavailable", "The render device cannot draw into an XR framebuffer (it needs setExternalFramebuffer and setViewport). No session was started.");
         const gl = options.getGL();
-        if (!gl) return fail("no-webgl-context", "No WebGL2 context is available to bind an XR layer to.");
+        if (!native && !gl) return fail("no-webgl-context", "No WebGL2 context is available to bind an XR layer to.");
         const Layer = options.layerConstructor ?? (globalThis as { XRWebGLLayer?: AuraXRLayerConstructor }).XRWebGLLayer;
         const Binding = options.bindingConstructor ?? (globalThis as { XRWebGLBinding?: AuraXRWebGLBindingConstructor }).XRWebGLBinding;
-        if (!Layer && !(init.layers && Binding && isCompositionGL(gl as Partial<AuraXRCompositionGL>))) return fail("no-xr-layer", "No supported XR presentation layer is available in this browser.");
-        if (fallbackReason) warnings.push(`${fallbackReason} Using WebGL stereo.`);
+        if (!native && !Layer && !(init.layers && Binding && isCompositionGL(gl as Partial<AuraXRCompositionGL>))) return fail("no-xr-layer", "No supported XR presentation layer is available in this browser.");
+
         const optional = [...(init.optionalFeatures ?? [])];
         const includeFeature = (feature: string): void => { if (!init.requiredFeatures?.includes(feature) && !optional.includes(feature)) optional.push(feature); };
         if (init.hitTest) includeFeature("hit-test");
         if (init.planeDetection) includeFeature("plane-detection");
         if (init.anchors) includeFeature("anchors");
         if (init.lightEstimation) includeFeature("light-estimation");
-        if (init.layers) includeFeature("layers");
+        if (init.layers || native) includeFeature("layers");
+        if (native && requested === "webgpu") includeFeature("webgpu");
         if (init.depthSensing) includeFeature("depth-sensing");
         next = new WebXRSessionController({ xr: system, mode, requiredFeatures: init.requiredFeatures, optionalFeatures: optional, referenceSpace: init.referenceSpace, depthSensing: init.depthSensing, leaseOwner: options.key });
         pending = next;
-        const started = await next.start();
+        const started = await next.start(attachment, true);
         if (!current()) return cancelled();
         if (started.busy) return { supported: true, started: false, mode, reason: "already-presenting", warnings, provenance };
         if (!started.started || !next.xrSession) return fail("unsupported", `${mode} could not be started.`);
         warnings.push(...next.warnings);
         const nextSession = next.xrSession;
         if (!nextSession.updateRenderState || !nextSession.requestAnimationFrame) return fail("session-failed", "The XR session cannot present or drive animation frames.");
-        await gl.makeXRCompatible?.();
+        if (attachment?.ownership === "borrowed") {
+          const previous = nextSession.renderState;
+          const state = {
+            ...(previous?.layers?.length ? { layers: [...previous.layers] } : { baseLayer: previous?.baseLayer ?? null }),
+            ...depthOptions({ near: previous?.depthNear, far: previous?.depthFar })
+          };
+          restorePending = async () => {
+            try { await nextSession.updateRenderState?.(state); }
+            catch (error) { reportError("XR_RESTORE_FAILED", errorMessage(error)); }
+          };
+        }
+        if (native) {
+          try {
+            const driver = await openXRDevicePresentation(device, nextSession, requested, init);
+            if (driver) {
+              nextPresentation = { kind: "native", driver, layer: driver.layer };
+              fallbackReason = undefined;
+              const depth = options.depthRange?.();
+              if (depth) await nextSession.updateRenderState(depthOptions(depth));
+            }
+          } catch (error) {
+            if (nextPresentation) throw error;
+            fallbackReason = errorMessage(error);
+          }
+          if (!current() || !next.active) return cancelled();
+        }
+        if (!nextPresentation) {
+          if (!gl || !device.setExternalFramebuffer || !device.setViewport) return fail("render-path-unavailable", fallbackReason ?? "No compatible XR graphics path.");
+          if (fallbackReason) warnings.push(`${fallbackReason} Using WebGL stereo.`);
+          await gl.makeXRCompatible?.();
+        }
         if (!current() || !next.active) return cancelled();
         let nextDepthBinding: AuraXRWebGLBindingLike | null = null;
-        if (init.layers) {
+        if (!nextPresentation && init.layers) {
           const compositionGL = gl as Partial<AuraXRCompositionGL>;
           if (Binding && isCompositionGL(compositionGL) && nextSession.updateRenderState) {
             let framebuffer: unknown | null = null;
             try {
               const binding = new Binding(nextSession, gl);
               nextDepthBinding = binding;
-              const projectionLayer = binding.createProjectionLayer({ textureType: "texture", depthFormat: compositionGL.DEPTH_COMPONENT24 });
+              const projectionLayer = binding.createProjectionLayer({ textureType: "texture", depthFormat: compositionGL.DEPTH_COMPONENT24, ...(init.framebufferScaleFactor ? { scaleFactor: init.framebufferScaleFactor } : {}) });
               framebuffer = compositionGL.createFramebuffer();
               if (!framebuffer) throw new Error("WebGL framebuffer allocation failed");
               await nextSession.updateRenderState({ layers: [projectionLayer], ...depthOptions(options.depthRange?.()) });
@@ -394,12 +485,12 @@ export function createAuraXRRuntime(options: AuraXRRuntimeOptions): AuraXRRuntim
         }
         if (!nextPresentation) {
           if (!Layer) return fail("no-xr-layer", "XR composition layers failed and no base layer is available.");
-          const baseLayer = new Layer(nextSession, gl, options.layerOptions);
+          const baseLayer = new Layer(nextSession, gl, init.framebufferScaleFactor ? { ...options.layerOptions, framebufferScaleFactor: init.framebufferScaleFactor } : options.layerOptions);
           await nextSession.updateRenderState?.({ baseLayer, ...depthOptions(options.depthRange?.()) });
           if (!current() || !next.active) return cancelled();
           nextPresentation = { kind: "base", layer: baseLayer };
         }
-        if (init.depthSensing && !nextDepthBinding) {
+        if ((init.depthSensing || init.lightEstimation) && !nextDepthBinding && gl) {
           if (Binding) {
             try { nextDepthBinding = new Binding(nextSession, gl); }
             catch (error) { warnings.push(`GPU depth sensing unavailable: ${errorMessage(error)}`); }
@@ -411,18 +502,26 @@ export function createAuraXRRuntime(options: AuraXRRuntimeOptions): AuraXRRuntim
           if (typeof target.fixedFoveation === "number" && Number.isFinite(target.fixedFoveation)) {
             try {
               target.fixedFoveation = init.foveation;
-              foveationSupported = typeof target.fixedFoveation === "number" && Number.isFinite(target.fixedFoveation);
+              foveationSupported = typeof target.fixedFoveation === "number" && Math.abs(target.fixedFoveation - init.foveation) < 1e-5;
               if (!foveationSupported) warnings.push("XR fixed foveation could not be set.");
             }
             catch { warnings.push("XR fixed foveation could not be set."); }
           } else warnings.push("XR fixed foveation is unavailable.");
         }
         if (!current() || !next.active) return cancelled();
+        const effective = nextPresentation.layer.fixedFoveation;
+        const width = nextPresentation.kind === "base" ? nextPresentation.layer.framebufferWidth : (nextPresentation.layer as AuraXRProjectionLayerLike).textureWidth;
+        const height = nextPresentation.kind === "base" ? nextPresentation.layer.framebufferHeight : (nextPresentation.layer as AuraXRProjectionLayerLike).textureHeight;
+        activeInit = { ...init, origin: init.origin?.slice(), eyeMasks: { ...init.eyeMasks } };
+        restoreState = restorePending;
+        restorePending = null;
         controller = next;
         pending = null;
         session = nextSession;
         presentation = nextPresentation;
         depthBinding = nextDepthBinding;
+        layers = createXRCompositionLayers(nextSession, next.xrReferenceSpace!,
+          presentation.kind === "projection" ? presentation.layer : undefined, nextDepthBinding ?? undefined);
         nextPresentation = null;
         activeMode = mode;
         activeProvenance = provenance;
@@ -436,13 +535,17 @@ export function createAuraXRRuntime(options: AuraXRRuntimeOptions): AuraXRRuntim
           ++referenceSpaceEpoch;
           lastSample = null;
           setXRViewCamera(options.key, undefined);
+          options.getDevice()?.setXRDepthOcclusion?.(undefined);
+          occlusion.dispose();
+          options.releaseViews?.();
           emit("reset", { transform: event?.transform });
         }, emit);
         options.pauseLoop?.();
         if (!current() || session !== nextSession) return cancelled();
         schedule(nextSession);
         if (!current() || session !== nextSession) return cancelled();
-        const usedLayers = presentation?.kind === "projection";
+        const usedLayers = presentation.kind !== "base";
+        const activePath = presentation.kind === "native" ? presentation.driver.kind : "webgl-stereo";
         emit("sessionstart", { mode, provenance });
         if (!current() || session !== nextSession) return cancelled();
         const depthUsage = !init.depthSensing ? "not-requested" : nextSession.depthUsage ??
@@ -454,21 +557,64 @@ export function createAuraXRRuntime(options: AuraXRRuntimeOptions): AuraXRRuntim
           if (init.anchors && !enabledFeatures.includes("anchors")) warnings.push("XR anchors were not granted by the session.");
         }
         return { supported: true, started: true, mode, warnings, provenance,
-          presentation: { requested, active: "webgl-stereo", ...(fallbackReason ? { fallbackReason } : {}) },
-          capabilities: { hitTest: next.xrHitTestSource !== null, lightEstimation: next.hasLightProbe, foveation: foveationSupported, layers: usedLayers, depthSensing: depthUsage,
+          presentation: { requested, active: activePath, ...(fallbackReason ? { fallbackReason } : {}) },
+          capabilities: {
+            ...(width && height ? { framebufferWidth: width, framebufferHeight: height } : {}),
+            ...(init.foveation !== undefined && typeof effective === "number" && Number.isFinite(effective) ? { effectiveFoveation: effective } : {}),
+            referenceSpace: started.referenceSpace, hitTest: next.xrHitTestSource !== null, lightEstimation: next.hasLightProbe, foveation: foveationSupported, layers: usedLayers, depthSensing: depthUsage,
             ...(enabledFeatures ? { enabledFeatures } : {}) } };
       } catch (error) {
         if (next && controller === next) {
           const startedSession = session;
+          await restoreState?.();
           try { await next.end(); } finally { teardown(startedSession ?? undefined); }
         }
         return current() ? fail("session-failed", errorMessage(error)) : cancelled();
       } finally {
+        if (restorePending && next?.active) await restorePending();
+        if (nextPresentation?.kind === "native") nextPresentation.driver.dispose();
         if (nextPresentation?.kind === "projection") nextPresentation.gl.deleteFramebuffer(nextPresentation.framebuffer);
         if (next && controller !== next) await next.end();
         if (pending === next) pending = null;
         if (generation === myGeneration) entering = false;
       }
+  }
+
+  const runtime: AuraXRRuntime = {
+    get isPresenting() { return session !== null; },
+    get mode() { return activeMode; },
+    get lastSample() { return lastSample; },
+    async isSupported(mode: AuraXRMode = "immersive-vr") {
+      const system = xrSystem();
+      if (!system) return false;
+      preflighted.delete(mode);
+      try {
+        const supported = !system.isSessionSupported || await system.isSessionSupported(mode);
+        if (supported) preflighted.add(mode);
+        return supported;
+      } catch { return false; }
+    },
+    enter,
+    attach(session, init) { return enter(init.mode, init, { session, ownership: init.ownership }); },
+    get layers() { return layers; },
+    get currentView() { return getXRViewCamera(options.key) ?? null; },
+    async setClipRange(near, far) {
+      if (!(Number.isFinite(near) && Number.isFinite(far) && near > 0 && far > near)) throw new RangeError("XR requires 0 < near < far.");
+      if (!session || exiting) throw new Error("XR is not presenting.");
+      await session.updateRenderState!({ depthNear: near, depthFar: far });
+    },
+    async pulse(sourceId, intensity, duration) {
+      return exiting ? 0 : controller?.pulseHaptics(intensity, duration, sourceId) ?? 0;
+    },
+    canPresent(init = {}) {
+      const device = options.getDevice();
+      if (!device || disposed) return false;
+      const requested = init.presentation ?? options.defaultPresentation?.();
+      if (requested && requested !== "webgl-stereo" && canOpenXRDevicePresentation(device, requested)) return true;
+      const gl = options.getGL();
+      const globals = globalThis as { XRWebGLLayer?: unknown; XRWebGLBinding?: unknown };
+      return !!(gl && device.setExternalFramebuffer && device.setViewport &&
+        (options.layerConstructor || globals.XRWebGLLayer || (init.layers && (options.bindingConstructor || globals.XRWebGLBinding) && isCompositionGL(gl as Partial<AuraXRCompositionGL>))));
     },
     exit() {
       ++generation;
@@ -483,6 +629,7 @@ export function createAuraXRRuntime(options: AuraXRRuntimeOptions): AuraXRRuntim
       const closing = Promise.resolve().then(async () => {
         if (candidate) await candidate.end();
         if (active) {
+          if (restoreState) { await layers?.dispose(); await restoreState(); }
           try { await active.end(); } finally { teardown(oldSession ?? undefined); }
         }
       });

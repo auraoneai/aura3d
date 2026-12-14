@@ -24,11 +24,8 @@
  *
  * SSR_COMPOSITE_GLSL (full-res): `hdr + reflection · confidence · intensity`.
  *
- * Limit (GU47 phase 2, receipt effects-ssr): the forward pass writes no
- * metalness, F0 or roughness, so the fresnel uses dielectric F0 0.04 and the
- * node's `roughness` frame-wide. A metallic floor (real F0 ~0.3+) reflects
- * several times weaker than its material; the bridge reports
- * `POST_SSR_MATERIAL_INPUTS_UNAVAILABLE` whenever S3 is authored.
+ * AURA_SSR_MATERIAL reads same-frame forward guides. Only a frame without
+ * guides uses the old node roughness hint and default dielectric F0.
  */
 
 const HEADER = `#version 300 es
@@ -41,6 +38,11 @@ uniform highp sampler2D u_linearDepth; // full-res S1 linear depth (.r, metres)
 uniform mat4 u_projection;           // this frame's projection
 uniform mat4 u_viewToPrevClip;       // prevViewProj · inv(view); used when u_reproject = 1
 uniform int u_reproject;
+uniform sampler2D u_currentHdr;
+#ifdef AURA_SSR_MATERIAL
+uniform highp sampler2D u_ssrNormalDepth;
+uniform highp sampler2D u_ssrSpecular;
+#endif
 uniform int u_ortho;
 uniform float u_far;
 uniform float u_maxDistance;         // metres along the reflected ray
@@ -73,7 +75,7 @@ vec2 projectToUv(vec3 viewPos) {
 
 void main() {
   vec2 fullSize = vec2(textureSize(u_linearDepth, 0));
-  vec2 pixel = floor(gl_FragCoord.xy * 2.0);
+  vec2 pixel = min(floor(gl_FragCoord.xy * 2.0), fullSize - 1.0);
   vec2 uv = (pixel + vec2(0.5)) / fullSize;
   float z = linearDepthAt(uv);
   if (z <= 0.0 || z >= u_far * 0.999) { o_color = vec4(0.0); return; }
@@ -99,11 +101,30 @@ void main() {
   float stepTol = max(0.28, z * 0.075 + perspectiveScale * 1.35);
   if (ddx > planarTol || ddy > planarTol || stepX > stepTol || stepY > stepTol) { o_color = vec4(0.0); return; }
   vec3 n = normalize(cross(dx, dy));
+  vec3 f0 = vec3(0.04);
+  float roughness = u_roughness;
+  float metallic = 0.0;
+#ifdef AURA_SSR_MATERIAL
+  vec4 surface = texelFetch(u_ssrNormalDepth, ivec2(pixel), 0);
+  vec4 specular = texelFetch(u_ssrSpecular, ivec2(pixel), 0);
+  // An unlit/foreign draw may be in front. Never borrow its occluded material.
+  float normalLength = length(surface.xyz);
+  if (normalLength < 0.99 || abs(surface.w - z) > max(z * 0.002, 0.001)) { o_color = vec4(0.0); return; }
+  n = surface.xyz / normalLength;
+  metallic = clamp(normalLength - 1.0, 0.0, 1.0);
+  f0 = specular.rgb;
+  roughness = clamp(specular.a, 0.0, 1.0);
+#endif
   vec3 v = u_ortho == 1 ? vec3(0.0, 0.0, -1.0) : normalize(p);
   if (dot(n, v) > 0.0) n = -n;
   vec3 r = normalize(reflect(v, n));
 
-  float roughnessGate = (1.0 - smoothstep(0.35, 0.5, u_roughness)) * mix(1.0, 0.38, clamp(u_roughness * 2.0, 0.0, 1.0));
+#ifdef AURA_SSR_MATERIAL
+  float roughnessGate = 1.0 - smoothstep(0.35, 0.5, roughness);
+#else
+  float roughnessGate = 1.0 - smoothstep(0.35, 0.5, u_roughness);
+#endif
+  roughnessGate *= mix(1.0, 0.38, clamp(roughness * 2.0, 0.0, 1.0));
   // Rays heading back toward the camera leave the screen or hit back faces.
   float facing = 1.0 - smoothstep(0.0, 0.6, r.z);
   if (roughnessGate <= 0.0 || facing <= 0.0) { o_color = vec4(0.0); return; }
@@ -154,20 +175,33 @@ void main() {
   if (hitUv.x < 0.0) { o_color = vec4(0.0); return; }
 
   vec2 sourceUv = hitUv;
+  bool historyValid = false;
   if (u_reproject == 1) {
     vec4 prevClip = u_viewToPrevClip * vec4(hitPos, 1.0);
     sourceUv = prevClip.w > 0.0 ? prevClip.xy / prevClip.w * 0.5 + 0.5 : hitUv;
+    historyValid = prevClip.w > 0.0 && all(greaterThanEqual(sourceUv, vec2(0.0))) && all(lessThanEqual(sourceUv, vec2(1.0)));
   }
-  vec2 edge = abs(sourceUv * 2.0 - 1.0);
+  vec2 edge = abs(hitUv * 2.0 - 1.0);
   float edgeFade = 1.0 - smoothstep(0.85, 1.0, max(edge.x, edge.y));
   float distanceFade = (1.0 - travelled) * (1.0 - travelled * 0.65);
   float cosTheta = clamp(dot(-v, n), 0.0, 1.0);
-  float fresnel = 0.04 + 0.52 * pow(1.0 - cosTheta, 5.0);
-  float confidence = clamp(edgeFade * distanceFade * facing * roughnessGate * fresnel, 0.0, 0.85);
-  vec3 rawRadiance = textureLod(u_color, clamp(sourceUv, vec2(0.0), vec2(1.0)), 0.0).rgb;
+  vec3 fresnel = mix(f0, vec3(1.0), pow(1.0 - cosTheta, 5.0));
+  float confidence = clamp(edgeFade * distanceFade * facing * roughnessGate, 0.0, 0.85);
+  vec3 current = textureLod(u_currentHdr, hitUv, 0.0).rgb;
+  vec3 rawRadiance = current;
+  if (historyValid) {
+    vec3 history = textureLod(u_color, sourceUv, 0.0).rgb;
+    if (length(history - current) <= 0.15 + length(current) * 0.35) rawRadiance = history;
+  }
+  vec2 radius = vec2(roughness * roughness * mix(14.0, 10.0, metallic)) / fullSize;
+  vec3 neighbors = textureLod(u_currentHdr, hitUv + vec2(radius.x, 0.0), 0.0).rgb
+                 + textureLod(u_currentHdr, hitUv - vec2(radius.x, 0.0), 0.0).rgb
+                 + textureLod(u_currentHdr, hitUv + vec2(0.0, radius.y), 0.0).rgb
+                 + textureLod(u_currentHdr, hitUv - vec2(0.0, radius.y), 0.0).rgb;
+  rawRadiance = mix(rawRadiance, neighbors * 0.25, min(roughness * 2.0, 0.8));
   float peak = max(max(rawRadiance.r, rawRadiance.g), rawRadiance.b);
   vec3 radiance = rawRadiance / (1.0 + max(0.0, peak - 0.85) * 0.55);
-  o_color = vec4(radiance, confidence);
+  o_color = vec4(radiance * fresnel, confidence);
 }
 `;
 

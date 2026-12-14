@@ -535,6 +535,43 @@ fn fs_motion_velocity(@builtin(position) position: vec4<f32>) -> @location(0) ve
 `);
 }
 
+/**
+ * S1 for native TAA. The current per-view rgba32f linear-depth plane doubles
+ * as a guide. R survives the history swap, GB are current-minus-previous UV
+ * in top-left space and A is the camera-reprojected depth in the prior view.
+ * The projection (including depth convention) must be stable across the pair.
+ */
+export const WEBGPU_TAA_GUIDE_FRAGMENT = /* wgsl */ `${DECODE_STRUCT_WGSL}
+struct TaaGuide {
+  reprojection: mat4x4<f32>,
+  decode: DepthDecode,
+  frame: vec4<f32>,
+};
+@group(0) @binding(0) var<uniform> u: TaaGuide;
+@group(0) @binding(1) var linearSampler: sampler;
+${depthBinding(2, false)}
+${LOAD_DEPTH_WGSL}
+${decodeFunctionsWgsl("u.decode")}
+
+@fragment
+fn fs_taa_guide(@builtin(position) position: vec4<f32>) -> @location(0) vec4<f32> {
+  _ = linearSampler;
+  let uv = position.xy / u.frame.zw;
+  let ndc = vec2<f32>(uv.x, 1.0 - uv.y) * 2.0 - 1.0 - u.frame.xy;
+  let depth = a3dLoadDepth(vec2<i32>(position.xy));
+  let z = a3dLinearDepth(ndc, depth);
+  let invalid = vec4<f32>(z, 3.0, 3.0, A3D_SKY_DEPTH);
+  if (z >= 2.9e38) { return invalid; }
+  let ndcZ = select(a3dNdcDepth(depth), a3dLogNdcDepth(ndc, z), u.decode.params.z > 1.5);
+  let previous = u.reprojection * vec4<f32>(ndc, ndcZ, 1.0);
+  if (!(previous.w > 1e-20)) { return invalid; }
+  let previousNdc = previous.xyz / previous.w;
+  let previousEye = u.decode.invProj * vec4<f32>(previousNdc, 1.0);
+  if (!(abs(previousEye.w) > 1e-20)) { return invalid; }
+  return vec4<f32>(z, (ndc - previousNdc.xy) * vec2<f32>(0.5, -0.5), -previousEye.z / previousEye.w);
+}
+`;
+
 /** Tile max of the per-pixel velocity (largest magnitude, direction kept). */
 export const WEBGPU_MOTION_TILE_MAX_FRAGMENT = /* wgsl */ `
 @group(0) @binding(0) var<uniform> params: vec4<f32>; // tile size

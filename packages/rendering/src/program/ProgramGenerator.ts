@@ -41,6 +41,7 @@
  * `programDegradationLog` and through the optional sink.
  */
 
+import { SSR_GUIDES } from "../post/SsrMaterialGuides";
 import type { QrFlags } from "../contracts/core";
 import type { ShaderChunk, ShaderFeature, ShaderHookPoint, ProgramFeatures, GeneratedProgram } from "../contracts/program";
 import { shaderChunk, shaderFeaturesFor, installProgramGenerator } from "../contracts/program";
@@ -572,6 +573,7 @@ function emitDefines(defines: Record<string, string | number | true>): string {
 }
 
 const MATERIAL_UNIFORMS = `uniform vec4 u_baseColor;
+uniform vec4 u_characterLayers;
 uniform float u_metallic;
 uniform float u_roughness;
 uniform vec3 u_emissiveColor;
@@ -1071,6 +1073,10 @@ function forwardFragmentSource(f: ProgramFeatures, contributions: readonly Contr
       body.push(`  vec2 a3dBumpUv = a3dSurfaceDetailUv(${uvExpr(f, "bump")}, u_bumpTextureOffset, u_bumpTextureScale, u_bumpTextureRotation);`);
       body.push("  N = a3dSurfaceBumpNormal(v_worldPosition, geometryNormal, N, a3dBumpUv);");
     }
+    if (f.doubleSided && f.maps.normal) body.push(`  if (!gl_FrontFacing && u_characterLayers.w > 0.0) {
+    vec3 lining = N - geometryNormal * dot(N, geometryNormal);
+    N = normalize(geometryNormal + lining * u_characterLayers.z);
+  }`);
     if (normalHooks.length > 0) body.push(...normalHooks.map((s) => indent(s)));
     if (graph?.fragment.outputs.normal) body.push(`  N = normalize(${graph.fragment.outputs.normal});`);
   }
@@ -1079,7 +1085,18 @@ function forwardFragmentSource(f: ProgramFeatures, contributions: readonly Contr
   body.push("  vec4 a3dBaseColor = u_baseColor;");
   body.push("#ifdef VERTEX_COLORS\n  a3dBaseColor *= v_color;\n#endif");
   body.push("#ifdef USE_INSTANCING_COLOR\n  a3dBaseColor *= v_instanceColor;\n#endif");
-  body.push(`#ifdef USE_BASE_COLOR_MAP\n  a3dBaseColor *= texture(u_baseColorMap, ${uvExpr(f, "baseColor")});\n#endif`);
+  if (lit && f.maps.baseColor && f.extensions.some(ext => ext.lobe === "clearcoat" || ext.lobe === "KHR_materials_clearcoat")) {
+    body.push(`  vec2 irisUv = ${uvExpr(f, "baseColor")};
+  if (u_characterLayers.x > 0.0) {
+    vec3 irisDx = dFdx(v_worldPosition), irisDy = dFdy(v_worldPosition);
+    float area = dot(cross(irisDx, irisDy), geometryNormal);
+    vec2 basis = vec2(dot(V, cross(irisDy, geometryNormal)), dot(V, cross(geometryNormal, irisDx)));
+    vec2 offset = dFdx(irisUv) * basis.x + dFdy(irisUv) * basis.y;
+    float irisMask = 1.0 - smoothstep(u_characterLayers.y * 0.9, u_characterLayers.y, length(irisUv - 0.5));
+    if (abs(area) > 1e-16) irisUv -= offset * irisMask * u_characterLayers.x / (area * max(0.25, dot(V, geometryNormal)));
+  }
+  a3dBaseColor *= texture(u_baseColorMap, irisUv);`);
+  } else body.push(`#ifdef USE_BASE_COLOR_MAP\n  a3dBaseColor *= texture(u_baseColorMap, ${uvExpr(f, "baseColor")});\n#endif`);
   body.push("  float a3dMetallic = u_metallic;");
   body.push("  float a3dRoughness = u_roughness;");
   body.push("#ifdef USE_METALLIC_ROUGHNESS_MAP");
@@ -1198,6 +1215,10 @@ function forwardFragmentSource(f: ProgramFeatures, contributions: readonly Contr
   if (weighted === "accumulation") body.push("  outColor = a3dWeightedAccumulation(a3dColor, a3dAlpha, a3dFragmentDepth);");
   else if (weighted === "revealage") body.push("  outColor = vec4(0.0, 0.0, 0.0, clamp(a3dAlpha, 0.0, 1.0));");
   else body.push("  outColor = vec4(a3dColor, a3dAlpha);");
+  if (f.features[SSR_GUIDES] === true) {
+    body.push("  a3dSsrNormalDepth = vec4(normalize(mat3(u_view) * N) * (1.0 + clamp(material.metallic, 0.0, 1.0)), clamp(-(u_view * vec4(v_worldPosition, 1.0)).z, 0.0, 65504.0));");
+    body.push("  a3dSsrSpecular = vec4(clamp(material.specularColorBlended, 0.0, 1.0), material.roughness);");
+  }
   if (f.features[SELECTIVE_BLOOM_FEATURE] === true) body.push("  a3dBloomSignal = vec4(clamp(a3dColor, -u_a3dBloomMaxRadiance, u_a3dBloomMaxRadiance) * (0.5 * u_a3dBloomWeight), 1.0);");
   body.push("#if defined(BACKGROUND_COVERAGE) || defined(A3D_DEPTH_COVERAGE)\n  outCoverage = vec4(1.0, 1.0, 1.0, 1.0);\n#endif");
   body.push("}");
@@ -1260,6 +1281,10 @@ vec3 a3dLobeEnvironment(vec3 direction, float roughness) {
 }`] : []),
     "layout(location = 0) out vec4 outColor;",
     "#if defined(BACKGROUND_COVERAGE) || defined(A3D_DEPTH_COVERAGE)\nlayout(location = 1) out vec4 outCoverage;\n#endif",
+    ...(f.features[SSR_GUIDES] === true ? [
+      "layout(location = 1) out vec4 a3dSsrNormalDepth;",
+      "layout(location = 2) out vec4 a3dSsrSpecular;"
+    ] : []),
     ...(f.features[SELECTIVE_BLOOM_FEATURE] === true ? [
       "layout(location = 1) out vec4 a3dBloomSignal;",
       "uniform float u_a3dBloomWeight;",
@@ -1466,6 +1491,10 @@ function generateProgramInternal(features: ProgramFeatures, options: GeneratePro
     && normalized.features["a3d.nativePrimitive"] === undefined
     ? { ...normalized, features: { ...normalized.features, "a3d.nativePrimitive": "triangles" } }
     : normalized;
+  if (f.features[SSR_GUIDES] && (f.pass !== "forward" || f.lighting !== "lit" || f.alphaMode === "blend" || f.backgroundCoverage ||
+      f.features[DEPTH_COVERAGE_FEATURE] || f.features[SELECTIVE_BLOOM_FEATURE] || f.features[PROGRAM_TRANSPARENCY_FEATURE])) {
+    throw new Error("SSR_GUIDE_OUTPUTS_CONFLICT");
+  }
   const depthCoverageIssue = depthCoverageUnsupportedReason(f);
   if (depthCoverageIssue) throw new Error(`GENERATED_DEPTH_COVERAGE_UNSUPPORTED: ${depthCoverageIssue}`);
   const nativeProbe = f.features[NATIVE_PROBE_GRID_FEATURE];

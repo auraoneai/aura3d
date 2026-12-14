@@ -9,6 +9,7 @@ import type { AuraXRRuntime } from "./types.js";
 export interface AuraXRPlaneMeshOptions {
   readonly nodes: AuraXRNodeRegistryLike;
   readonly id?: string;
+  readonly mode?: "polygon" | "bounds";
   readonly material?: AuraMaterialSpec;
 }
 
@@ -32,7 +33,7 @@ export function attachXRPlaneMeshes(runtime: AuraXRRuntime, options: AuraXRPlane
           ? plane.lastChangedTime !== previous.lastChangedTime
           : !samePolygon(plane.polygon, previous.polygon));
         if (!handle || changed) {
-          const spec = planeGeometry(plane);
+          const spec = planeGeometry(plane, options.mode);
           if (!spec) {
             handle?.setVisible(false);
             continue;
@@ -60,8 +61,14 @@ function samePolygon(a: WebXRPlaneSample["polygon"], b: WebXRPlaneSample["polygo
   return a.length === b.length && a.every((p, i) => p.every((v, axis) => v === b[i]![axis]));
 }
 
-function planeGeometry(plane: WebXRPlaneSample) {
+function planeGeometry(plane: WebXRPlaneSample, mode: "polygon" | "bounds" = "polygon") {
   if (plane.polygon.length < 3) return undefined;
+  if (mode === "bounds") {
+    const xs = plane.polygon.map(point => point[0]);
+    const zs = plane.polygon.map(point => point[2]);
+    const x0 = Math.min(...xs), x1 = Math.max(...xs), z0 = Math.min(...zs), z1 = Math.max(...zs);
+    plane = { ...plane, polygon: [[x0, 0, z0], [x0, 0, z1], [x1, 0, z1], [x1, 0, z0]] };
+  }
   const outline = plane.polygon.map(([x, , z]) => ({ x, y: -z }));
   try {
     const indices = triangulateShape(outline, []).flat();

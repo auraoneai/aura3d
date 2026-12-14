@@ -239,6 +239,8 @@ export interface AuraXRInputSlot {
   readonly handTracked: boolean;
   /** True between `pinchstart` and `pinchend`. */
   readonly pinching: boolean;
+  /** Number of successful actuator pulses on this slot, zero when disconnected. */
+  pulse(intensity?: number, duration?: number): Promise<number>;
   /** The node that follows one hand joint. Its local scale is 1; `jointRadius` gives the joint's size. */
   joint(name: AuraXRHandJointName): AuraRuntimeNodeHandle;
   /** The radius in metres the device reported for a joint, or 0 when unknown. */
@@ -451,6 +453,10 @@ export function createXRInputRig(options: AuraXRInputRigOptions): AuraXRInputRig
       get targetRayTracked() { return state.targetRayTracked; },
       get handTracked() { return state.handTracked; },
       get pinching() { return state.pinching; },
+      pulse(intensity, duration) {
+        return state.sourceId === undefined || disposed ? Promise.resolve(0)
+          : options.runtime?.pulse?.(state.sourceId, intensity, duration) ?? Promise.resolve(0);
+      },
       joint(name) {
         if (!XR_HAND_JOINT_NAMES.includes(name)) throw new RangeError(`Unknown XR hand joint "${String(name)}".`);
         return live(state, `hand/${name}`);

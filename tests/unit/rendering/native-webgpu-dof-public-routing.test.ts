@@ -12,7 +12,7 @@ import type { WebGPUDeviceLike, WebGPULike, WebGPURenderPassDescriptorLike, WebG
 type Pipeline = { readonly descriptor: WebGPURenderPipelineDescriptorLike; getBindGroupLayout(index: number): object };
 type Pass = { readonly descriptor: WebGPURenderPassDescriptorLike; pipeline?: Pipeline; draws: number };
 
-async function fixture(clearColor: readonly [number, number, number, number] = [0, 0, 0, 1]) {
+async function fixture(clearColor: readonly [number, number, number, number] = [0, 0, 0, 1], post = false) {
   const passes: Pass[] = [];
   const submissions: Pass[][] = [];
   const textures: object[] = [];
@@ -52,7 +52,7 @@ async function fixture(clearColor: readonly [number, number, number, number] = [
   const context = { configure() {}, getCurrentTexture: () => texture({ label: "canvas", format: "bgra8unorm" }) };
   const canvas = { width: 8, height: 8, getContext: () => context } as unknown as HTMLCanvasElement;
   const renderer = await Renderer.create({ backend: "webgpu", webgpu: gpu, canvas, width: 8, height: 8, clearColor,
-    qrFlags: createTrustedQrFlags({ A3D_QR_CORE: true, A3D_QR_CORE_GENERATOR: true, A3D_QR_CORE_OUTPUT: false }) });
+    qrFlags: createTrustedQrFlags({ A3D_QR_CORE: true, A3D_QR_CORE_GENERATOR: true, A3D_QR_CORE_OUTPUT: false, A3D_QR_POST: post }) });
   const geometry = Geometry.triangle();
   const material = new UnlitMaterial({ color: [0.2, 0.4, 0.6, 1] });
   const identity = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
@@ -143,6 +143,27 @@ describe("native depth of field through the public renderer", () => {
       expect(names.indexOf("fs_tone")).toBeGreaterThan(start);
       // The forward pass keeps a single color attachment (no coverage plane).
       expect(f.passes.filter(pass => pass.draws > 0).some(pass => pass.pipeline?.descriptor.fragment?.targets.length === 2)).toBe(false);
+    } finally { f.close(); }
+  });
+
+  it("seeds and reuses WebGPU TAA before DoF and reseeds on resize", async () => {
+    const f = await fixture(undefined, true);
+    try {
+      const postprocess = { ...f.source.postprocess, sampleCount: 1 as const, temporal: { sceneKey: "main" }, taa: { blend: 0.9 },
+        pipeline: { ...f.pipeline, antiAliasing: "taa" as const, taa: {} } };
+      const source = { ...f.source, postprocess };
+      const first = f.renderer.render(source, f.camera);
+      expect(first.temporalViews?.[0]?.resetReason).toBe("initial");
+      const second = await f.renderer.renderAsync(source, f.camera);
+      expect(second.temporalViews?.[0]).toBeDefined();
+      expect(second.temporalViews?.[0]?.resetReason).toBeUndefined();
+      f.renderer.resize(12, 8);
+      expect(f.renderer.render(source, f.camera).temporalViews?.[0]?.resetReason).toBe("resize");
+      f.renderer.resetTemporalHistory("camera-cut");
+      expect(f.renderer.render(source, f.camera).temporalViews?.[0]?.resetReason).toBe("camera-cut");
+      expect(f.renderer.device.kind).toBe("webgpu");
+      expect(drawnNames(f.passes).filter(name => name === "fs_taa_v2_resolve" || name === "fs_dof_composite"))
+        .toEqual(Array(4).fill(["fs_taa_v2_resolve", "fs_dof_composite"]).flat());
     } finally { f.close(); }
   });
 

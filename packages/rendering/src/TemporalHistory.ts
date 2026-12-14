@@ -74,6 +74,8 @@ export interface TemporalGpuBindings {
 }
 
 export interface TemporalV2Frame {
+  /** Why this view is seeding history instead of reading a prior frame. */
+  readonly resetReason?: TemporalResetReason | "initial";
   readonly jittered: Float32Array;
   readonly unjittered: Float32Array;
   readonly previous: Float32Array;
@@ -105,6 +107,7 @@ export interface TemporalRasterPlan {
 }
 
 interface ViewState {
+  resetReason?: TemporalResetReason;
   /** A view's resources remain tied to this device until the view is disposed. */
   ownerDevice?: RenderDevice;
   device?: RenderDevice;
@@ -1065,6 +1068,7 @@ export class TemporalHistory {
   private invalidate(state: ViewState, reason: TemporalResetReason): void {
     if (state.cached) expectedDepthBindings.get(state.cached)?.releaseLiveWriteGuard?.();
     state.valid = false;
+    state.resetReason = reason;
     state.previous.clear();
     state.framePrevious = new Map();
     state.pending.clear();
@@ -1543,7 +1547,9 @@ export class TemporalHistory {
     this.assertViewDevice(key, device, true);
     const claimedDevice = state.ownerDevice === undefined;
     state.ownerDevice ??= device;
-    if (state.device && state.deviceGeneration !== device.generation) this.release(state);
+    const generationChanged = !!state.device && state.deviceGeneration !== device.generation;
+    const firstAllocation = !state.targets && !state.resetReason;
+    if (generationChanged) this.release(state);
     if (state.activeFrame === frameId && state.cached) {
       // A repeated pass must observe the same frame and attachments even after commit.
       const cached = state.cached;
@@ -1590,6 +1596,9 @@ export class TemporalHistory {
     state.frameSettings = undefined;
     try {
       this.ensureTargets(state, device, width, height, outWidth, outHeight, v2, mode);
+      // Target retirement also invalidates as a resize, including first allocation.
+      if (generationChanged) state.resetReason = "device-loss";
+      else if (firstAllocation) state.resetReason = options.reset ? "camera-cut" : undefined;
     } catch (error) {
       if (claimedDevice && !state.device && !state.targets && !state.linZTargets && state.retired.size === 0) state.ownerDevice = undefined;
       throw error;
@@ -1847,7 +1856,7 @@ export class TemporalHistory {
     return {
       velocity: options.velocity ?? motionTargets?.[0] ?? targets[0], history: targets[1], historyOutput: targets[2],
       historyValid: state.valid, historyFrames: state.valid ? state.frame : 0, renderItems: state.renderItems,
-      v2: { jittered: cam.jittered, unjittered: cam.unjittered, previous: cam.previous,
+      v2: { ...(!state.valid ? { resetReason: state.resetReason ?? "initial" as const } : {}), jittered: cam.jittered, unjittered: cam.unjittered, previous: cam.previous,
         linZ: depth[0], linZOutput: depth[1], jitterClip: jitter, previousJitterClip: state.previousJitter,
         frameTime: options.frameTime ?? 1 / 60, depthNear: options.depthNear ?? 0, ...(reactive ? { reactive } : {}),
         ...(options.expectedPreviousDepth === "velocity-alpha" ? { expectedPreviousDepth: "velocity-alpha" as const } : {}),

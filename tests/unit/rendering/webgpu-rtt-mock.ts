@@ -16,12 +16,19 @@ type FakeTexture = {
   readonly width: number;
   readonly height: number;
   readonly pixels: Uint8Array;
+  readonly levels: Uint8Array[];
   destroyed: boolean;
   createView(): { texture: FakeTexture };
   destroy(): void;
 };
 type FakePipeline = { readonly label?: string; readonly descriptor: Record<string, unknown>; getBindGroupLayout(): object };
 type FakeGroup = { readonly entries: readonly { readonly binding: number; readonly resource: unknown }[] };
+type CopyView = { readonly texture: FakeTexture; readonly mipLevel?: number; readonly origin?: { readonly x?: number; readonly y?: number } };
+function copyRow(view: CopyView, row: number, width: number): Uint8Array {
+  const level = view.mipLevel ?? 0;
+  const offset = ((row + (view.origin?.y ?? 0)) * Math.max(1, view.texture.width >> level) + (view.origin?.x ?? 0)) * 4;
+  return view.texture.levels[level]!.subarray(offset, offset + width * 4);
+}
 type Action = () => void;
 
 /**
@@ -64,12 +71,14 @@ export function createProofWebGPU(options: { readonly corruptCopy?: boolean; rea
       modules.push(descriptor.code);
       return descriptor;
     },
-    createTexture(descriptor: { readonly label?: string; readonly format: string; readonly size: Size }): FakeTexture {
+    createTexture(descriptor: { readonly label?: string; readonly format: string; readonly size: Size; readonly mipLevelCount?: number }): FakeTexture {
       const width = Array.isArray(descriptor.size) ? descriptor.size[0]! : (descriptor.size as { width: number }).width;
       const height = Array.isArray(descriptor.size) ? descriptor.size[1]! : (descriptor.size as { height: number }).height;
+      const levels = Array.from({ length: descriptor.mipLevelCount ?? 1 }, (_, level) =>
+        new Uint8Array(Math.max(1, width >> level) * Math.max(1, height >> level) * 4));
       const texture: FakeTexture = {
         label: descriptor.label ?? "", format: descriptor.format, width, height,
-        pixels: new Uint8Array(width * height * 4), destroyed: false,
+        pixels: levels[0]!, levels, destroyed: false,
         createView() { return { texture }; },
         destroy() { this.destroyed = true; }
       };
@@ -140,21 +149,21 @@ export function createProofWebGPU(options: { readonly corruptCopy?: boolean; rea
             end() {}
           };
         },
-        copyTextureToBuffer(source: { readonly texture: FakeTexture; readonly origin?: { readonly x?: number; readonly y?: number } }, destination: { readonly buffer: FakeBuffer; readonly bytesPerRow: number }, size: Size) {
+        copyTextureToBuffer(source: CopyView, destination: { readonly buffer: FakeBuffer; readonly bytesPerRow: number }, size: Size) {
           actions.push(() => {
             const width = Array.isArray(size) ? size[0]! : (size as { width: number }).width;
             const height = Array.isArray(size) ? size[1]! : (size as { height: number }).height;
-            const x = source.origin?.x ?? 0, y = source.origin?.y ?? 0;
             for (let row = 0; row < height; row += 1) {
-              const start = ((y + row) * source.texture.width + x) * 4;
-              destination.buffer.data.set(source.texture.pixels.subarray(start, start + width * 4), row * destination.bytesPerRow);
+              destination.buffer.data.set(copyRow(source, row, width), row * destination.bytesPerRow);
             }
             events.push("copy-readback");
           });
         },
-        copyTextureToTexture(source: { readonly texture: FakeTexture }, destination: { readonly texture: FakeTexture }) {
+        copyTextureToTexture(source: CopyView, destination: CopyView, size: { width: number; height: number }) {
           actions.push(() => {
-            destination.texture.pixels.set(source.texture.pixels);
+            for (let row = 0; row < size.height; row++) {
+              copyRow(destination, row, size.width).set(copyRow(source, row, size.width));
+            }
             events.push("copy-texture");
           });
         },

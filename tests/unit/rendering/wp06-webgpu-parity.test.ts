@@ -204,7 +204,7 @@ async function createHarness(options: {
 describe("WP-06 WebGPUDevice parity & hot-path overhaul", () => {
   it("D1: enables 1x SSR & AO depth-texture precheck on WebGPU", () => {
     expect(WEBGPU_PRECHECK_ASSUMES_DEPTH_TEXTURES).toBe(true);
-    expect(webgpuNativeDepthPostStages()).toEqual(["ssr", "ssr:msaa"]);
+    expect(webgpuNativeDepthPostStages()).toEqual(["ssr", "ssr:msaa", "taa"]);
     expect(webgpuNativeDepthPostStages(false)).toEqual(["ssr:msaa"]);
   });
 

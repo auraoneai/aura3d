@@ -1,4 +1,6 @@
 import type { TemporalFrameOptions, TemporalHistory } from "./TemporalHistory";
+import { planForwardAttachments, type InspectedView, type ViewAttachment } from "./renderer/ViewResourcePlan";
+import { clearSsrGuides, hasSsrGuides, isSsrTarget, registerSsrTarget } from "./post/SsrMaterialGuides";
 import type { VelocityCoverage } from "./forward/Velocity";
 import { collectEnvironmentBackground, collectEnvironmentFog, EnvironmentLightingCache } from "./renderer/Background";
 import { applyRendererOwnedStaticBatching, applyRendererOwnedStaticMeshConsolidation, cullExplicitRenderItems, culledCastersReachingView, disposeBatchPlanCacheFor, explicitCullingFrustum, hasNoBatchSensitiveHooks } from "./renderer/CullingBatching";
@@ -537,7 +539,11 @@ export interface RendererAnimationLoop {
   stop(): void;
 }
 
+let nextInspectionAppId = 0;
+
 export interface RendererFrameInspection {
+  readonly resourceViews?: readonly InspectedView[];
+  readonly submitted?: boolean;
   readonly frameNumber: number;
   readonly passes: readonly PostStageTraceEvent[];
   readonly diagnostics: RenderDeviceDiagnostics;
@@ -1076,6 +1082,8 @@ export class Renderer {
     return this.lastTransparency;
   }
   private readonly frameTrace = new PostStageTrace();
+  private readonly inspectionAppId = ++nextInspectionAppId;
+  private readonly inspectedViews: { view: InspectedView; target?: RenderTarget }[] = [];
   private readonly inspectionTiming = new FrameInspectionTiming();
   private readonly inspectionTimingByTrace = new WeakMap<PostStageTraceSession, InspectionTimingCapture>();
   private readonly inspectionHistory: { readonly inspection: RendererFrameInspection; readonly timing: InspectionTimingCapture }[] = [];
@@ -1778,6 +1786,7 @@ export class Renderer {
     }
     const resized = this.width !== width || this.height !== height;
     if (resized) {
+      this.lastFrameInspection = null;
       this.disposeNativeDrawingPipeline();
       this.lastDrawingPath = null;
       this.selectiveBloomTarget?.dispose();
@@ -2101,7 +2110,7 @@ export class Renderer {
   private renderingAuthoredPass = false;
   private activeViewId: string | number = "single";
   private activeTemporalReportId: string | number = "single";
-  private readonly temporalViews = new Map<string | number, { readonly motionSource: "camera" | "object"; readonly unsupportedMotion: readonly string[]; readonly coverage: VelocityCoverage }>();
+  private readonly temporalViews = new Map<string | number, { readonly resetReason?: import("./TemporalHistory").TemporalV2Frame["resetReason"]; readonly motionSource: "camera" | "object"; readonly unsupportedMotion: readonly string[]; readonly coverage: VelocityCoverage }>();
   private temporalDiagnostics() {
     return this.temporalViews.size ? { temporalViews: [...this.temporalViews].map(([viewId, value]) => ({ viewId, ...value })) } : {};
   }
@@ -2239,11 +2248,12 @@ export class Renderer {
       return true;
     });
   }
-  resetTemporalHistory(_reason = "explicit-reset"): void {
+  resetTemporalHistory(reason = "explicit-reset"): void {
     this.withTemporalHistoryOperation(() => {
       if (this.disposed) throw new RenderDeviceError("Renderer is disposed", "DISPOSED_DEVICE");
       if (this.pendingAuthoredFrame) this.abortAuthoredFrame(this.pendingAuthoredFrame);
-      this.temporalHistory.reset();
+      this.temporalHistory.reset(reason === "camera-cut" || reason === "resize" || reason === "tier-change"
+        || reason === "scene-swap" || reason === "device-loss" ? reason : "explicit-reset");
       this.lastTemporalCameraPosition.clear();
       this.releasePostEffectScope();
     });
@@ -2418,7 +2428,43 @@ export class Renderer {
     }
   }
 
+  private inspectForwardView(target: RenderTarget | undefined, output: RenderTarget | undefined, items: readonly RenderItem[], requestedGuides: boolean): void {
+    if (!this.activeFrameTrace) return;
+    const attachments: ViewAttachment[] = [];
+    const resolvedGuides = isSsrTarget(target);
+    if (target) {
+      const samples = target.sampleCount ?? 1;
+      const ownership = target === output ? "borrowed" : "transient";
+      const shape = { width: target.width, height: target.height, samples, ownership } as const;
+      const colors = target.colorTextures ?? [target.colorTexture];
+      if (!target.depthOnly) colors.forEach((texture, index) => attachments.push(Object.freeze({
+        ...shape, role: index === 0 ? "color" : resolvedGuides ? index === 1 ? "normal-metallic-depth" : "f0-roughness" : `color-${index}`,
+        format: texture.format, ...(samples > 1 ? { resolve: "average" as const } : {})
+      })));
+      if (target.depthTexture || target.multisampledDepthTexture || ownership === "transient") attachments.push(Object.freeze({
+        ...shape, role: "depth", format: target.depthStorage === "float" ? "depth32f" : "depth24"
+      }));
+    }
+    const view = Object.freeze({
+      app: this.inspectionAppId, generation: this.device.generation ?? 0, view: this.activeTemporalReportId,
+      subview: "forward", revision: target?.id ?? 0, width: this.width, height: this.height,
+      output: this.renderingViews ? "view" as const : output ? "external" as const : "canvas" as const,
+      attachments: Object.freeze(attachments), requestedGuides, resolvedGuides, executedGuides: false,
+      drawIds: Object.freeze(items.slice(0, 128).flatMap(item => item.diagnosticNodeId ? [item.diagnosticNodeId] : []))
+    });
+    this.inspectedViews.push({ view, ...(target && resolvedGuides ? { target } : {}) });
+  }
+
+  private finishInspectedView(): void {
+    // A later view may reuse and clear the forward target before the trace closes.
+    const entry = this.inspectedViews[this.inspectedViews.length - 1];
+    if (!entry?.target || entry.view.view !== this.activeTemporalReportId) return;
+    entry.view = Object.freeze({ ...entry.view, executedGuides: hasSsrGuides(entry.target) });
+    delete entry.target;
+  }
+
   private beginFrameInspection(): PostStageTraceSession {
+    this.inspectedViews.length = 0;
     this.transmissionViews.clear();
     this.lastBenchmarkMaskFrame = null;
     this.benchmarkMaskResourcesValid = null;
@@ -2487,7 +2533,9 @@ export class Renderer {
     if (!diagnostics) session.markIncomplete();
     session.finish();
     const trace = session.snapshot();
-    this.lastFrameInspection = { frameNumber: trace.frameNumber, passes: trace.passes, complete: trace.complete,
+    const resourceViews = Object.freeze(this.inspectedViews.map(({ view }) => view));
+    this.inspectedViews.length = 0;
+    this.lastFrameInspection = { resourceViews, submitted: Boolean(diagnostics && !diagnostics.pendingProgramDraws?.presentationHeld), frameNumber: trace.frameNumber, passes: trace.passes, complete: trace.complete,
       diagnostics: diagnostics ?? this.getDiagnostics(), cpuTimeMs, gpuTimeMs: null,
       gpuViewTiming: timing ? this.inspectionTiming.snapshot(timing) : null };
     this.lastInspectionTiming = timing;
@@ -2502,6 +2550,29 @@ export class Renderer {
     if (!this.lastFrameInspection) return null;
     return withWholeFrameGpu(this.lastFrameInspection,
       this.lastInspectionTiming ? this.inspectionTiming.snapshot(this.lastInspectionTiming) : null);
+  }
+
+  /** Copy the latest submitted output without retaining or publishing a live target. */
+  async copyInspectedOutput(viewId: string | number): Promise<Uint8Array> {
+    const frame = this.lastFrameInspection;
+    const view = frame?.resourceViews?.find(v => v.view === viewId);
+    if (!frame?.submitted || !view || this.disposed || this.device.contextLost || view.generation !== (this.device.generation ?? 0)) {
+      throw new Error("No current submitted view to inspect");
+    }
+    let pixels;
+    if (view.output === "view") {
+      const target = this.viewTargets.get(viewId);
+      if (!target || target.disposed || !this.device.readRenderTargetPixels) throw new Error("View readback unavailable");
+      pixels = await this.device.readRenderTargetPixels({ target });
+    } else {
+      if (view.output !== "canvas" || this.device.getRenderTarget?.() || this.width !== view.width || this.height !== view.height) {
+        throw new Error("Inspection output changed or externally owned");
+      }
+      pixels = await (this.device.readPixelsAsync?.(0, 0, view.width, view.height) ?? this.device.readPixels(0, 0, view.width, view.height));
+    }
+    if (this.lastFrameInspection !== frame || this.disposed || this.device.contextLost || view.generation !== (this.device.generation ?? 0)
+      || !(pixels instanceof Uint8Array) || pixels.length !== view.width * view.height * 4) throw new Error("Stale or invalid inspection output");
+    return pixels.slice();
   }
 
   /** Bounded inspection history, including delayed, explicitly partial view GPU timings. */
@@ -2649,6 +2720,9 @@ export class Renderer {
     camera: { readonly projectionMetadata?: FrameProjectionMetadata } | undefined,
     forward: { readonly projection?: Mat4; readonly consistent: boolean }, items: readonly RenderItem[] | undefined): boolean {
     const device = this.device;
+    // S5 jitters the raster projection after planning. Use scene depth for S6
+    // because the strict coverage proof freezes the unjittered projection.
+    if (pipeline.taa || pipeline.antiAliasing === "taa") return false;
     if (!device.beginNativeDepthOfFieldFrame || !device.sealNativeDepthOfFieldFrame || !device.cancelNativeDepthOfFieldFrame
       || !device.validateNativeDepthOfFieldFrame || !device.clearRenderTarget || !device.getRenderTarget
       || pipeline.backgroundPassthrough || potentiallyActiveFrameContributors(flags).length > 0
@@ -2842,6 +2916,20 @@ export class Renderer {
       });
   }
 
+  private readonly xrHistoryIds = new Set<string>();
+
+  /** Retire transient per-eye history when the reference space changes or presentation ends. */
+  releaseXRViews(): void {
+    for (const id of this.xrHistoryIds) {
+      this.temporalHistory.disposeView(id);
+      postDiagnostics.resetView(this.viewScopeId, id);
+      this.releasePostEffectView(id);
+      this.weightedTransparency?.releaseView(id);
+      this.lastTemporalCameraPosition.delete(id);
+    }
+    this.xrHistoryIds.clear();
+  }
+
   private singleViewHistoryId(source: RenderSource | Iterable<RenderItem> | Scene): string {
     for (const [target, id] of this.targetTemporalIds) {
       if (target.disposed) {
@@ -2854,7 +2942,13 @@ export class Renderer {
       }
     }
     const target = collectRenderTarget(source);
-    if (!target) return "single";
+    if (!target) {
+      const eye = (source as { readonly xrViewId?: string }).xrViewId;
+      if (!eye) return "single";
+      const id = `xr:${eye}`;
+      this.xrHistoryIds.add(id);
+      return id;
+    }
     let id = this.targetTemporalIds.get(target);
     if (!id) {
       id = `target:${++this.nextTargetTemporalId}`;
@@ -3468,6 +3562,7 @@ export class Renderer {
         this.device.setRenderTarget(target);
         this.device.clear([clear[0], clear[1], clear[2], this.clearColor[3]]);
         sky?.execute(context);
+        this.device.drawXRDepthOcclusion?.();
         opaque.execute(context);
       } finally { this.device.setRenderTarget(previous); }
     } };
@@ -4039,6 +4134,7 @@ export class Renderer {
     this.activeRasterViewport = state?.viewport ?? null;
     if (!state) {
       this.device.clear(clearColor);
+      this.device.drawXRDepthOcclusion?.();
       return;
     }
     if (!this.device.setViewport || !this.device.setScissor || !this.device.setScissorTest) {
@@ -4054,6 +4150,7 @@ export class Renderer {
       this.device.setScissor(state.scissor.x, state.scissor.y, state.scissor.width, state.scissor.height);
       this.device.setScissorTest(true);
     }
+    this.device.drawXRDepthOcclusion?.();
   }
 
   /** Permit the pair path only for this renderer's simple, explicit-item frame. */
@@ -4260,6 +4357,7 @@ export class Renderer {
       temporalAntialiasing: Boolean(routePost?.taa && routePost.temporal),
       timeSeconds: this.authoredTimeSeconds,
       camera: prd07Camera,
+      cameraCut: this.activeCameraCut || (prd07Camera != null && this.previewTemporalCameraCut(prd07Camera.position)),
       ...(prd07View ? { onContext: (context: FrameContributorContext) => registerPrd07RendererContext(prd07View, context),
         assertCurrent: () => assertPrd07RendererOperation(prd07View.operation) } : {}),
       // PRD 11: the app's live C-27 tier (A3D_QR_TIERS); undefined → high.
@@ -4382,7 +4480,10 @@ export class Renderer {
       // W3: a WebGPU 4x target whose only depth reader is SSR keeps MSAA and a plain depth attachment (the trace reads it).
       const forwardDepthTexture = requiresDepthTexture && !(nativeDofPlan && sampleCount > 1) && ((scalarVolumes.length > 0 && scalarVolumeToneMap) || !webgpuMultisampledDepthServesPost(this.device, postprocess, sampleCount, this.viewScopeId));
       const postScale = this.postSceneScale(postprocess, explicitRenderTarget, deferredInFrame);
-      let forwardTarget = this.ensureForwardColorTarget(format, forwardDepthTexture, sampleCount, Boolean(nativeDofPlan), postScale);
+      let forwardTarget = this.ensureForwardColorTarget(format, forwardDepthTexture, sampleCount, Boolean(nativeDofPlan), postScale,
+        !selectiveRequested && !deferredInFrame && !scalarVolumes.length && !collectGaussianSplatDraws(source).length &&
+        postprocess.execution !== "cpu-deterministic" && postprocess.v2 === true &&
+        Boolean((postprocess.pipeline as PostPipelineOptions | undefined)?.ssr) && qrCoreGeneratorOn(rendererQrFlags(this.device)));
       // Native depth of field (5.0) owns colour attachment 1 for coverage, so
       // the 4.7.x selective signal (also attachment 1) declines on those frames.
       if (selectiveRequested && !selectiveEarlyReason && nativeDofPlan) selectiveEarlyReason = "native-depth-of-field";
@@ -4555,6 +4656,8 @@ export class Renderer {
       } else {
         this.device.setRenderTarget(explicitRenderTarget ?? null);
       }
+      this.inspectForwardView(postprocess || qrOutput ? ownedTargets[0] : explicitRenderTarget ?? undefined,
+        explicitRenderTarget ?? undefined, items, Boolean((postprocess?.pipeline as PostPipelineOptions | undefined)?.ssr));
       if (nativeDofPlan) {
         if (postprocess !== routePost || !postprocess || !nativeWebGPUDofRequested(this.device, postprocess)) {
           throw new RenderDeviceError("Native depth-of-field configuration changed during frame setup", "NATIVE_DOF_FRAME_STALE");
@@ -4575,6 +4678,7 @@ export class Renderer {
       const clearColor = qrOutput && !postprocess ? this.outputClearColor ?? this.clearColor : postprocessSceneClearColor(this.device, postprocess, this.clearColor);
       if (directCanvas) this.activeRasterViewport = this.pendingViewState?.viewport ?? null;
       else this.clearAndApplyView(clearColor);
+      clearSsrGuides(this.device, ownedTargets[0]);
       if (nativeDofFrame) {
         // The normal color/depth clear does not clear the independent coverage plane.
         this.device.clearRenderTarget!([0, 0, 0, 0], 1);
@@ -4622,7 +4726,7 @@ export class Renderer {
         const temporal = withRendererQrProofAccess(this.device, this.#rendererFlagOwner, this.temporalHistory, this.activeViewId, this.authoredFrameId, "prepare",
           () => this.temporalHistory.prepare(this.device, temporalTargetWidth, temporalTargetHeight, items, cameraViewProjection, { ...postprocess!.temporal, ...rendererOwnedMotionOptions(postprocess!.temporal!, forwardCamera), depthNear: postprocess!.temporal!.depthNear ?? toFrameCamera(resolvedCamera, cameraViewProjection, cameraPosition)?.near ?? 0, viewId: this.activeViewId, frameId: this.authoredFrameId, jitter: Boolean(postprocess!.taa), ...((temporalAutoReset || this.activeCameraCut) ? { reset: true } : {}) }));
         temporalPrevVp = temporal.v2?.previous;
-        if (temporal.v2) this.temporalViews.set(this.activeTemporalReportId, { motionSource: temporal.v2.motionSource, unsupportedMotion: [...temporal.v2.unsupportedMotion], coverage: { ...temporal.v2.coverage } });
+        if (temporal.v2) this.temporalViews.set(this.activeTemporalReportId, { ...(temporal.v2.resetReason ? { resetReason: temporal.v2.resetReason } : {}), motionSource: temporal.v2.motionSource, unsupportedMotion: [...temporal.v2.unsupportedMotion], coverage: { ...temporal.v2.coverage } });
         // PRD-03 §8.6 (flag-on): generated programs project through the
         // AuraFrame `u_viewProjection`, not the per-item MVP, so the TAA
         // sub-pixel jitter has to ride the camera matrix too — otherwise the
@@ -4952,6 +5056,7 @@ export class Renderer {
     } finally {
       const frameContext = cleanupFrameContext;
       const transmission: { value?: ReturnType<typeof prd04TransmissionDiagnostics> } = {};
+      cleanup(() => this.finishInspectedView());
       cleanup(() => closeFrameInspectionView(frameContext.blackboard));
       cleanup(() => { transmission.value = prd04TransmissionDiagnostics(frameContext); });
       cleanup(() => frameHooks.setSceneDepthCopy(null));
@@ -5214,6 +5319,7 @@ export class Renderer {
       temporalAntialiasing: Boolean(routePost?.taa && routePost.temporal),
       timeSeconds: this.authoredTimeSeconds,
       camera: prd07Camera,
+      cameraCut: this.activeCameraCut || (prd07Camera != null && this.previewTemporalCameraCut(prd07Camera.position)),
       ...(prd07View ? { onContext: (context: FrameContributorContext) => registerPrd07RendererContext(prd07View, context),
         assertCurrent: () => assertPrd07RendererOperation(prd07View.operation) } : {}),
       // PRD 11: the app's live C-27 tier (A3D_QR_TIERS); undefined → high.
@@ -5343,7 +5449,10 @@ export class Renderer {
       // W3: a WebGPU 4x target whose only depth reader is SSR keeps MSAA and a plain depth attachment (the trace reads it).
       const forwardDepthTexture = requiresDepthTexture && !(nativeDofPlan && sampleCount > 1) && ((scalarVolumes.length > 0 && scalarVolumeToneMap) || !webgpuMultisampledDepthServesPost(this.device, postprocess, sampleCount, this.viewScopeId));
       const postScale = this.postSceneScale(postprocess, explicitRenderTarget, deferredInFrame);
-      const forwardTarget = this.ensureForwardColorTarget(format, forwardDepthTexture, sampleCount, Boolean(nativeDofPlan), postScale);
+      const forwardTarget = this.ensureForwardColorTarget(format, forwardDepthTexture, sampleCount, Boolean(nativeDofPlan), postScale,
+        !selectiveRequested && !deferredInFrame && !scalarVolumes.length && !collectGaussianSplatDraws(source).length &&
+        postprocess.execution !== "cpu-deterministic" && postprocess.v2 === true &&
+        Boolean((postprocess.pipeline as PostPipelineOptions | undefined)?.ssr) && qrCoreGeneratorOn(rendererQrFlags(this.device)));
       ownedTargets.push(forwardTarget);
       this.device.setRenderTarget(forwardTarget);
       frameHooks.setForwardTarget(forwardTarget);
@@ -5484,6 +5593,8 @@ export class Renderer {
       } else {
         this.device.setRenderTarget(explicitRenderTarget ?? null);
       }
+      this.inspectForwardView(postprocess || qrOutput ? ownedTargets[0] : explicitRenderTarget ?? undefined,
+        explicitRenderTarget ?? undefined, items, Boolean((postprocess?.pipeline as PostPipelineOptions | undefined)?.ssr));
       if (nativeDofPlan) {
         if (postprocess !== routePost || !postprocess || !nativeWebGPUDofRequested(this.device, postprocess)) {
           throw new RenderDeviceError("Native depth-of-field configuration changed during frame setup", "NATIVE_DOF_FRAME_STALE");
@@ -5505,6 +5616,7 @@ export class Renderer {
       const clearColor = qrOutput && !postprocess ? this.outputClearColor ?? this.clearColor : postprocessSceneClearColor(this.device, postprocess, this.clearColor);
       if (directCanvas) this.activeRasterViewport = this.pendingViewState?.viewport ?? null;
       else this.clearAndApplyView(clearColor);
+      clearSsrGuides(this.device, ownedTargets[0]);
       if (nativeDofFrame) {
         // The normal color/depth clear does not clear the independent coverage plane.
         this.device.clearRenderTarget!([0, 0, 0, 0], 1);
@@ -5537,7 +5649,7 @@ export class Renderer {
         const temporal = withRendererQrProofAccess(this.device, this.#rendererFlagOwner, this.temporalHistory, this.activeViewId, this.authoredFrameId, "prepare",
           () => this.temporalHistory.prepare(this.device, temporalTargetWidth, temporalTargetHeight, items, cameraViewProjection, { ...postprocess!.temporal, ...rendererOwnedMotionOptions(postprocess!.temporal!, forwardCamera), depthNear: postprocess!.temporal!.depthNear ?? toFrameCamera(resolvedCamera, cameraViewProjection, cameraPosition)?.near ?? 0, viewId: this.activeViewId, frameId: this.authoredFrameId, jitter: Boolean(postprocess!.taa), ...((temporalAutoReset || this.activeCameraCut) ? { reset: true } : {}) }));
         temporalPrevVp = temporal.v2?.previous;
-        if (temporal.v2) this.temporalViews.set(this.activeTemporalReportId, { motionSource: temporal.v2.motionSource, unsupportedMotion: [...temporal.v2.unsupportedMotion], coverage: { ...temporal.v2.coverage } });
+        if (temporal.v2) this.temporalViews.set(this.activeTemporalReportId, { ...(temporal.v2.resetReason ? { resetReason: temporal.v2.resetReason } : {}), motionSource: temporal.v2.motionSource, unsupportedMotion: [...temporal.v2.unsupportedMotion], coverage: { ...temporal.v2.coverage } });
         // PRD-03 §8.6 (flag-on): generated programs project through the
         // AuraFrame `u_viewProjection`, not the per-item MVP, so the TAA
         // sub-pixel jitter has to ride the camera matrix too — otherwise the
@@ -5870,6 +5982,7 @@ export class Renderer {
     } finally {
       const frameContext = cleanupFrameContext;
       const transmission: { value?: ReturnType<typeof prd04TransmissionDiagnostics> } = {};
+      cleanup(() => this.finishInspectedView());
       cleanup(() => closeFrameInspectionView(frameContext.blackboard));
       cleanup(() => { transmission.value = prd04TransmissionDiagnostics(frameContext); });
       cleanup(() => frameHooks.setSceneDepthCopy(null));
@@ -6631,18 +6744,21 @@ export class Renderer {
   }
 
   /** Allocates the shared forward-color target once per distinct configuration. */
-  private ensureForwardColorTarget(format: Extract<TextureFormat, "rgba8" | "rgba16f" | "rgba32f">, requiresDepthTexture: boolean, sampleCount: number, nativeDepthCoverage = false, scale = 1): RenderTarget {
+  private ensureForwardColorTarget(format: Extract<TextureFormat, "rgba8" | "rgba16f" | "rgba32f">, requiresDepthTexture: boolean, sampleCount: number, nativeDepthCoverage = false, scale = 1, requestGuides = false): RenderTarget {
     // WebGPU cannot resolve depth into a public sampleable texture. Its 4x depth attachment stays
     // bindable, and the native depth readers (ambient occlusion) load it as a multisampled texture.
     if (requiresDepthTexture && sampleCount > 1 && this.device.kind === "webgpu") requiresDepthTexture = false;
     const targetWidth = scale < 1 ? Math.max(1, Math.round(this.width * scale)) : this.width;
     const targetHeight = scale < 1 ? Math.max(1, Math.round(this.height * scale)) : this.height;
     const depthPrecision = this.frameDepthPrecision();
-    const key = `${targetWidth}x${targetHeight}:${format}:${requiresDepthTexture ? "depth-texture" : "depth"}:${sampleCount}:${nativeDepthCoverage ? "coverage" : "color"}:${depthPrecision.depthPrecision ?? "fixed"}`;
+    const guides = requestGuides && !nativeDepthCoverage && Boolean(this.device.clearRenderTarget && this.device.getRenderTarget) &&
+      (this.device.kind === "webgpu" || Boolean(webgl2DeviceHost(this.device))) &&
+      this.device.info.capabilities?.includes("hdr-render-targets") === true;
+    const key = `${this.device.generation ?? 0}:${targetWidth}x${targetHeight}:${format}:${requiresDepthTexture ? "depth-texture" : "depth"}:${sampleCount}:${nativeDepthCoverage ? "coverage" : guides ? "ssr" : "color"}:${depthPrecision.depthPrecision ?? "fixed"}`;
     const cached = this.forwardColorTarget;
     if (cached && cached.key === key && !cached.target.disposed) return cached.target;
     cached?.target.dispose();
-    const target = this.device.createRenderTarget({
+    const descriptor: RenderTargetDescriptor = {
       width: targetWidth,
       height: targetHeight,
       label: "renderer-forward-color",
@@ -6651,7 +6767,20 @@ export class Renderer {
       sampleCount,
       ...depthPrecision,
       ...(nativeDepthCoverage ? { colorAttachments: [{ format }, { format: "rgba8" as const }] } : {})
-    });
+    };
+    let target: RenderTarget;
+    const plan = planForwardAttachments(descriptor, guides);
+    if (plan.fallback) {
+      try {
+        target = this.device.createRenderTarget(plan.primary);
+        registerSsrTarget(target);
+      } catch (error) {
+        if (!(error instanceof RenderDeviceError)) throw error;
+        // An adapter may support the HDR source without supporting this MRT configuration.
+        // S3 reports the missing inputs when consuming the ordinary target.
+        target = this.device.createRenderTarget(plan.fallback);
+      }
+    } else target = this.device.createRenderTarget(plan.primary);
     this.forwardColorTarget = { target, key };
     return target;
   }

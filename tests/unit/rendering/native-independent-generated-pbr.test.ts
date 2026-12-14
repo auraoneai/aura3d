@@ -97,7 +97,7 @@ describe("independent physical preview in the generated WebGPU program", () => {
         "directSpecular += max(light.radiance, vec3f(0.0)) * anNl * (anisotropic - isotropic) * sheenDirectCompensation;"],
       iridescence: ["a3dPrd04EvalIridescence(", "directSpecular += light.radiance * irNl * (irMixed - irFresnel) * irGgx;"],
       transmission: ["generatedTransmissionSample(input.worldPosition, n, view, roughness, pbr.ior, thickness, volumeLinear)"],
-      "diffuse-transmission": ["diffuseTransmissionDirect += max(light.radiance, vec3f(0.0)) * backNl"]
+      "diffuse-transmission": ["var angular = backNl", "diffuseTransmissionDirect += max(light.radiance, vec3f(0.0)) * angular"]
     };
     for (const [other, terms] of Object.entries(otherTerms)) {
       const extension = { lobe: other, maps: [], bits: {} };
