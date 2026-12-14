@@ -2,6 +2,8 @@ import { createHash } from "node:crypto";
 import { deflateRawSync, deflateSync } from "node:zlib";
 import { describe, expect, it, vi } from "vitest";
 import { LoadContext } from "../../packages/assets/src/LoadContext";
+import { createBuiltinFormatRegistry } from "../../packages/assets/src/BuiltinFormatRegistry";
+import type { GLTFAsset } from "../../packages/assets/src/GLTFLoader";
 import { FormatRegistry, createGLTFFormatAdapter } from "../../packages/assets/src/FormatRegistry";
 import { AMFLoader, KMZLoader, LDrawLoader, TDSLoader, VRMLLoader, parse3DS, parseAMF, parseKMZ, parseLDraw, parseVRML } from "../../packages/assets/src/loaders/LegacySceneLoaders";
 import { AMFLoader as PublicAMFLoader, TDSLoader as PublicTDSLoader, VRMLLoader as PublicVRMLLoader, LDrawLoader as PublicLDrawLoader, KMZLoader as PublicKMZLoader, parseAMF as publicParseAMF, parse3DS as publicParse3DS, parseVRML as publicParseVRML, parseLDraw as publicParseLDraw, parseKMZ as publicParseKMZ } from "../../packages/assets/src/importers";
@@ -94,6 +96,34 @@ describe("bounded legacy scene imports",()=>{
   await expect(parseAMF(amf.replace("</amf>","<constellation id=\"2\"/></amf>"))).rejects.toThrow(/CONSTELLATION/);
   await expect(parseAMF(amf.replace('version="1.1"','version="2.0"'))).rejects.toThrow(/VERSION/);
   await expect(parseAMF(archived,{maxExpandedBytes:10})).rejects.toThrow(/LIMIT/);
+ });
+ it("preserves curved-patch vertex normals and transparent material in the default AMF adapter",async()=>{
+  const authored = [[0, 0, 1], [3, 0, 4], [0, 3, 4]];
+  let vertex = 0;
+  const patch = amf.replace("<a>1</a>", "<a>0.375</a>").replaceAll("</vertex>", () => {
+   const n = authored[vertex++];
+   return n ? `<normal><dx>${n[0]}</dx><dy>${n[1]}</dy><dz>${n[2]}</dz></normal></vertex>` : "</vertex>";
+  });
+  const registry = createBuiltinFormatRegistry();
+  for (const input of [patch, zip([["patch.amf", Buffer.from(patch)]], true)]) {
+   const lease = await registry.load<GLTFAsset>({ url: dataUrl(input), format: "amf" }, new LoadContext());
+   try {
+    const mesh = lease.asset.meshes[0]!;
+    expect(mesh.positions).toEqual([[0,0,0],[expect.closeTo(.01),0,0],[0,expect.closeTo(.01),0],[0,0,expect.closeTo(-.01)]]);
+    expect(mesh.material).toBe("7");
+    expect(mesh.materialIndex).toBe(0);
+    expect(lease.asset.materials[0]).toMatchObject({ name: "7", baseColorFactor: [1, 0, 0, 0.375], alphaMode: "BLEND" });
+    const expected = [[0, 1, 0], [0.6, 0.8, 0], [0, 0.8, -0.6]];
+    expected.forEach((normal, i) => {
+     const actual = mesh.normals[i]!;
+     const dot = normal.reduce((sum, v, axis) => sum + v * actual[axis]!, 0) / Math.hypot(...actual);
+     expect(Math.acos(Math.min(1, dot)) * 180 / Math.PI).toBeLessThan(1);
+    });
+    expect(Math.hypot(...mesh.normals[3]!)).toBeCloseTo(1, 6);
+   } finally { await lease.dispose(); }
+   expect(lease.disposed).toBe(true);
+  }
+  await expect(parseAMF(patch.replace("<dz>1</dz>", "<dz>0</dz>"))).rejects.toThrow(/AMF_NORMAL/);
  });
  it("imports 3DS chunks, UVs and material groups, and rejects invalid chunk lengths",async()=>{
   const bytes=tds(),loader=new TDSLoader(),asset=await loader.load({url:dataUrl(bytes),type:"3ds"},new LoadContext());

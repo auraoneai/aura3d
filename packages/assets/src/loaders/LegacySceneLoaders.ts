@@ -126,7 +126,7 @@ function required(node: XmlNode | undefined, name: string): XmlNode { const resu
 function value(node: XmlNode | undefined, name: string): string { return required(node, name).text.trim(); }
 function all(node: XmlNode, name: string): XmlNode[] { const out: XmlNode[] = [], pending = [node]; while (pending.length) { const next = pending.pop()!; if (local(next) === name) out.push(next); for(const entry of next.children) pending.push(entry); } return out; }
 
-interface Mesh { name: string; positions: number[]; indices: number[]; texcoords?: number[]; material?: number }
+interface Mesh { name: string; positions: number[]; indices: number[]; normals?: number[]; texcoords?: number[]; material?: number }
 interface SceneNode { name?: string; mesh?: number; matrix?: number[]; translation?: number[]; rotation?: number[]; scale?: number[]; children?: number[] }
 interface Material { name?: string; color: number[]; doubleSided?: boolean }
 class SceneBuilder {
@@ -154,6 +154,7 @@ class SceneBuilder {
     };
     const meshes = this.meshes.map((mesh) => {
       const attributes: Record<string, number> = { POSITION: append(mesh.positions, "VEC3") };
+      if (mesh.normals) attributes.NORMAL = append(mesh.normals, "VEC3");
       if (mesh.texcoords) attributes.TEXCOORD_0 = append(mesh.texcoords, "VEC2");
       return { name: mesh.name, primitives: [{ attributes, indices: append(mesh.indices, "SCALAR", true), ...(mesh.material === undefined ? {} : { material: mesh.material }) }] };
     });
@@ -168,7 +169,8 @@ class SceneBuilder {
 
 /** ISO/ASTM 52915: plain XML or a ZIP containing one AMF document. Mesh
  * coordinates are converted from the declared unit and Z-up into metres/Y-up.
- * Curved triangles, constellations and texture/vertex colours are not guessed. */
+ * Authored vertex normals are retained; curved edges are not tessellated.
+ * Constellations and texture/vertex colours are not guessed. */
 export async function parseAMF(input: string | ArrayBuffer | Uint8Array, options: LegacySceneOptions = {}): Promise<LegacySceneImport> {
   const bound = limits(options); checkAbort(options.signal); let bytes = inputBytes(input, bound.maxFileBytes);
   if (bytes[0] === 0x50 && bytes[1] === 0x4b) {
@@ -203,10 +205,17 @@ export async function parseAMF(input: string | ArrayBuffer | Uint8Array, options
     const mesh = required(object, "mesh"), vertices = children(required(mesh, "vertices"), "vertex");
     if (vertices.length > bound.maxVertices) throw new RangeError("AMF_GEOMETRY_LIMIT: too many vertices");
     const positions: number[] = [];
+    const authoredNormals: (number[] | undefined)[] = [];
     for (const vertex of vertices) {
       const coords = required(vertex, "coordinates"), x = num(value(coords, "x"), "x"), y = num(value(coords, "y"), "y"), z = num(value(coords, "z"), "z");
       positions.push(x * scale, z * scale, y === 0 ? 0 : -y * scale);
-      if (child(vertex, "normal")) scene.diagnostics.add("AMF_UNSUPPORTED_CURVED_SURFACE_NORMAL");
+      const normal = child(vertex, "normal");
+      if (normal) {
+        const [dx, dy, dz] = ["dx", "dy", "dz"].map(axis => num(value(normal, axis), axis));
+        const length = Math.hypot(dx!, dy!, dz!);
+        if (!Number.isFinite(length) || length === 0) throw new Error("AMF_NORMAL: invalid vertex normal");
+        authoredNormals.push([dx! / length, dz! / length, dy === 0 ? 0 : -dy! / length]);
+      } else authoredNormals.push(undefined);
       if (child(vertex, "color")) scene.diagnostics.add("AMF_UNSUPPORTED_VERTEX_COLOR");
     }
     for (const [volumeIndex, volume] of children(mesh, "volume").entries()) {
@@ -224,11 +233,33 @@ export async function parseAMF(input: string | ArrayBuffer | Uint8Array, options
       if (volume.attrs.materialid !== undefined && material === undefined) throw new Error("AMF_MATERIAL: unknown material reference");
       const color = colorOf(volume) ?? colorOf(object);
       if (color) { material = scene.materials.length; scene.materials.push({ name: `volume-${volumeIndex}`, color }); }
-      const index = scene.addMesh({ name: `${id}:${volumeIndex}`, positions: [...positions], indices, material }); scene.addNode({ name: `${id}:${volumeIndex}`, mesh: index });
+      const normals = indices.some(i => authoredNormals[i]) ? amfVolumeNormals(positions, indices, authoredNormals) : undefined;
+      const index = scene.addMesh({ name: `${id}:${volumeIndex}`, positions: [...positions], indices, material, ...(normals ? { normals } : {}) }); scene.addNode({ name: `${id}:${volumeIndex}`, mesh: index });
     }
     if (children(mesh, "edge").length) scene.diagnostics.add("AMF_UNSUPPORTED_CURVED_EDGES");
   }
   return scene.result();
+}
+
+function amfVolumeNormals(positions: number[], indices: number[], authored: (number[] | undefined)[]): number[] {
+  const sums = new Float64Array(positions.length);
+  for (let i = 0; i < indices.length; i += 3) {
+    const a = indices[i]! * 3, b = indices[i + 1]! * 3, c = indices[i + 2]! * 3;
+    const ux = positions[b]! - positions[a]!, uy = positions[b + 1]! - positions[a + 1]!, uz = positions[b + 2]! - positions[a + 2]!;
+    const vx = positions[c]! - positions[a]!, vy = positions[c + 1]! - positions[a + 1]!, vz = positions[c + 2]! - positions[a + 2]!;
+    const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+    for (const j of [a, b, c]) {
+      sums[j] = sums[j]! + nx;
+      sums[j + 1] = sums[j + 1]! + ny;
+      sums[j + 2] = sums[j + 2]! + nz;
+    }
+  }
+  return authored.flatMap((normal, index) => {
+    if (normal) return normal;
+    const i = index * 3, x = sums[i]!, y = sums[i + 1]!, z = sums[i + 2]!;
+    const length = Math.hypot(x, y, z);
+    return length > 0 && Number.isFinite(length) ? [x / length, y / length, z / length] : [0, 1, 0];
+  });
 }
 
 /** Autodesk 3D Studio chunk format (revision 0.91). Geometry and UVs are
