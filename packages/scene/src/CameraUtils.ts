@@ -74,7 +74,7 @@ export function createCornerFramedCamera(options: { readonly near?: number; read
  * // Render the scene with portalCamera into the portal's texture.
  */
 export function frameCorners(
-  camera: PerspectiveCamera,
+  camera: Pick<PerspectiveCamera, "near" | "far" | "aspect" | "fovYRadians" | "getViewBounds">,
   bottomLeftCorner: Readonly<Vec3>,
   bottomRightCorner: Readonly<Vec3>,
   topLeftCorner: Readonly<Vec3>,

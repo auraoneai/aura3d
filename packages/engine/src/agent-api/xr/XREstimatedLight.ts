@@ -120,7 +120,7 @@ export function attachXREstimatedLight(runtime: AuraXRRuntime, options: AuraXREs
   const light = createXREstimatedLight(options);
   let posed: unknown = null;
   const removers = [
-    runtime.on("pose", ({ sample }) => { posed = sample; light.update(sample.light); }),
+    runtime.on("pose", (event) => { if (event) { posed = event.sample; light.update(event.sample.light); } }),
     runtime.on("frame", ({ sample }) => { if (sample !== posed) light.update(sample.light); posed = null; }),
     runtime.on("reset", () => light.restore()),
     runtime.on("sessionend", () => light.restore()),

@@ -2,7 +2,7 @@
 
 import { computeRuntimeAlpha } from "./frameAlpha.js";
 import type { AuraApp, AuraAppTarget, AuraBackend, AuraCreateAppOptions, AuraFrameCallback, AuraFrameInfo, AuraModelNode, AuraPrimitiveNode, AuraSceneNode, AuraSceneSnapshot, AuraVec3, WebGLRenderController } from "../nodes/types.js";
-import type { AuraReadinessOptions, AuraReadyOutcome, AuraRenderTermination } from "../nodes/types/runtime.js";
+import type { AuraPrecompileOptions, AuraReadinessOptions, AuraReadyOutcome, AuraRenderTermination } from "../nodes/types/runtime.js";
 import { declaresWebGLContent, productionRenderErrorMessage } from "../compiler/observations.js";
 import { createDiagnosticsOverlay, renderDiagnosticPreviewToCanvas, shouldRenderOverlay } from "../public/devtools.js";
 import { createInitialDiagnostics, snapshotDiagnostics, validateSceneAssets } from "../diagnostics.js";
@@ -2422,8 +2422,8 @@ export function createAuraAppWithPhysicsWorldAccess(
       parityL7ClearColor = { color: rgba, alpha };
       parityL7AuraRenderer()?.setClearColor?.(rgba, alpha);
     },
-    async precompile(snapshotOrOptions) {
-      const options = snapshotOrOptions && !("schema" in snapshotOrOptions) ? snapshotOrOptions : undefined;
+    async precompile(snapshotOrOptions?: AuraSceneSnapshot | AuraPrecompileOptions, precompileOptions?: AuraPrecompileOptions) {
+      const options = precompileOptions ?? (snapshotOrOptions && !("schema" in snapshotOrOptions) ? snapshotOrOptions : undefined);
       const deadline = options?.timeoutMs === undefined ? undefined : beginRendererPrecompileRequest(options.signal, options.timeoutMs);
       const signal = deadline?.controller.signal ?? options?.signal;
       try {
@@ -2818,6 +2818,7 @@ export function createAuraAppWithPhysicsWorldAccess(
             ? { ...collected, configured: null, effective: null, applied: (collected as Record<string, unknown>).applied === null ? null : {},
                 colorSpace: { active: "unknown" }, toneMapping: null, exposure: null, dithering: null, targetFormat: null, degraded: null }
             : collected;
+        if (section.id === "look" && section.owner === "prd13") Object.assign(currentReport, { lookDiagnostics: collected });
       }
       return currentReport;
     },

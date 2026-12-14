@@ -121,7 +121,7 @@ export interface AuraXRPoseEvent {
 export interface AuraXREventMap {
   readonly sessionstart: { readonly mode: AuraXRMode; readonly provenance?: AuraXRSessionProvenance };
   readonly sessionend: { readonly mode: AuraXRMode };
-  readonly pose: AuraXRPoseEvent;
+  readonly pose?: AuraXRPoseEvent;
   readonly frame: AuraXRFrameEvent;
   readonly error: { readonly code: string; readonly message: string };
   readonly inputsourceschange: { readonly added: readonly A3DXRInputSourceLike[]; readonly removed: readonly A3DXRInputSourceLike[] };

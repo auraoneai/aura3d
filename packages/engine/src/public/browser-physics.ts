@@ -1,7 +1,7 @@
-import { ensurePhysics as ensureSolver, physicsLoadMode } from "@aura3d/physics";
+import { ensurePhysics as ensureSolver, physicsLoadMode, physicsInitMode } from "@aura3d/physics-rapier/runtime";
 import { legacyPhysicsWorldAccess } from "./legacy-physics-access.js";
 
-export * from "@aura3d/physics";
+export { physicsInitMode, physicsLoadMode };
 
 /** Initialize the solver and publish readiness to the packed browser root. */
 export async function ensurePhysics(): ReturnType<typeof ensureSolver> {

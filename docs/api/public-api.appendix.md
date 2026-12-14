@@ -299,7 +299,7 @@ app.info: AuraRendererInfo          // render{calls,triangles,points,lines,
                                     // approximateGpuMemoryBytes?
 app.setPixelRatio(ratio)            // applies on the next frame
 app.setClearColor(color, alpha?)
-app.precompile(snapshotOrOptions?): Promise<{ compiledPrograms, durationMs }>
+app.precompile(snapshot?, options?): Promise<{ compiledPrograms, durationMs }>
 
 new Clock({ now?, autoStart? })     // SR-06 — getDelta / getElapsedTime /
                                     // start / stop / running / elapsedTime
@@ -340,7 +340,7 @@ two point lights. The mounted configuration is always included.
 Import `AuraPrecompileOptions` from `@aura3d/engine/renderer` to type a reusable options object.
 
 ```ts
-await app.precompile?.({
+await app.precompile?.(undefined, {
   anticipatedDirectLights: [{ directional: 1, point: 1 }, { directional: 1, point: 2 }],
   maxGeneratedVariantsPerView: 128
 });

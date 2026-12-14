@@ -75,7 +75,7 @@ export {
   packFogVolumes
 } from "../atmosphere/FogVolumes";
 export type { Prd07FogVolume } from "../atmosphere/FogVolumes";
-export { PRD07_FOG_CHUNK_GLSL } from "../atmosphere/shaders/fog.glsl";
+export { PRD07_FOG_CHUNK_GLSL, PRD07_VIEW_DEPTH_FOG_CHUNK_GLSL } from "../atmosphere/shaders/fog.glsl";
 export { ParticleGpuSim, particleGpuSimAvailable, gpuSimCpuStep, gpuSimEmit, a3dValueNoise, a3dCurlNoise } from "../vfx/ParticleGpuSim";
 export type { GpuSimSpec, GpuSimEmitterSpec, ParticleGpuSimState } from "../vfx/ParticleGpuSim";
 export { PRD07_GPU_SIM_MARKER, gpuSimVertexSource, gpuSimPositionFragmentSource, gpuSimVelocityFragmentSource } from "../vfx/shaders/gpu-sim.glsl";

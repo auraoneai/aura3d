@@ -314,8 +314,8 @@ describe("public app retirement with real mock-device ownership", () => {
     });
     const app = makeApp();
     try {
-      await expect(app.precompile!({ timeoutMs: 0 })).rejects.toMatchObject({ code: "PRECOMPILE_TIMEOUT_INVALID" });
-      await expect(app.precompile!({ timeoutMs: 10 })).rejects.toMatchObject({ code: "PRECOMPILE_TIMEOUT" });
+      await expect(app.precompile!(undefined, { timeoutMs: 0 })).rejects.toMatchObject({ code: "PRECOMPILE_TIMEOUT_INVALID" });
+      await expect(app.precompile!(undefined, { timeoutMs: 10 })).rejects.toMatchObject({ code: "PRECOMPILE_TIMEOUT" });
       expect(renderers).toHaveLength(0);
     } finally {
       mount.resolve();
@@ -333,7 +333,7 @@ describe("public app retirement with real mock-device ownership", () => {
     const release = deferred();
     const frame = withPrd02ProbeFrameLock(device, () => release.promise);
     try {
-      await expect(app.precompile!({ timeoutMs: 10 })).rejects.toMatchObject({ code: "PRECOMPILE_TIMEOUT" });
+      await expect(app.precompile!(undefined, { timeoutMs: 10 })).rejects.toMatchObject({ code: "PRECOMPILE_TIMEOUT" });
       expect(precompile).not.toHaveBeenCalled();
     } finally {
       release.resolve();
@@ -361,7 +361,7 @@ describe("public app retirement with real mock-device ownership", () => {
       original();
     });
     const options = { anticipatedDirectLights: [{ directional: 1, point: 2 }], maxGeneratedVariantsPerView: 32 };
-    const work = app.precompile!(options);
+    const work = app.precompile!(undefined, options);
     await entered.promise;
     expect(precompile.mock.calls[0]?.[2]).toBe(options);
     const first = rejected(app.disposeAsync());

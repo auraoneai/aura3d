@@ -92,7 +92,7 @@ test.describe("root WebGPU render and compute", () => {
           bindings: [{ binding: 0, type: "storage" }]
         });
         app.compute.dispatch({ pipeline: writeArgs, bindings: { 0: args }, workgroups: [1] });
-        app.compute.dispatchIndirect({ pipeline: indirectPipeline, bindings: { 0: indirectOutput }, indirect: { buffer: args, offset: 4 } });
+        app.compute.dispatchIndirect!({ pipeline: indirectPipeline, bindings: { 0: indirectOutput }, indirect: { buffer: args, offset: 4 } });
         const indirectValues = [...new Uint32Array(await indirectOutput.read())];
         const diagnostics = app.diagnostics();
         (window as unknown as { __nativeGpuApp: unknown }).__nativeGpuApp = app;

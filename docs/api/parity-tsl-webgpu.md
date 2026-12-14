@@ -198,7 +198,8 @@ size, allocate a storage buffer with `app.compute.buffer({ size: 12, indirect: t
 A producer dispatch can write three consecutive `u32` workgroup counts. Submit the
 producer before calling `app.compute.dispatchIndirect` with `indirect: { buffer }`
 and an optional four-byte-aligned byte `offset`. The GPU reads the counts without
-a CPU readback. Both dispatch methods require WebGPU.
+a CPU readback. Both dispatch methods require WebGPU. The engine provides
+`dispatchIndirect`; capability-check it on custom `AuraComputeSurface` implementations.
 The optional named input type `AuraComputeIndirectDispatchInput` is exported by `@aura3d/engine/renderer`.
 
 ## Not supported

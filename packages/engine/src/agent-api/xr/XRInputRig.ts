@@ -663,7 +663,7 @@ export function createXRInputRig(options: AuraXRInputRigOptions): AuraXRInputRig
     // Poses are written before the app simulates and before either eye draws, so nodes are never a frame behind the camera.
     // A runtime written against the earlier interface emits only "frame"; it still drives the rig, once per sample.
     let poseTime: number | undefined;
-    removers.push(runtime.on("pose", ({ sample, time }) => { poseTime = time; update(sample); }));
+    removers.push(runtime.on("pose", (event) => { if (event) { poseTime = event.time; update(event.sample); } }));
     removers.push(runtime.on("frame", ({ sample, time }) => { if (time !== poseTime) update(sample); poseTime = undefined; }));
     removers.push(runtime.on("sessionend", () => { poseTime = undefined; clear(); }));
     // After a reference-space reset every pose is stale until the next frame.

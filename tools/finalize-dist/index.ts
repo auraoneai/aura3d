@@ -310,6 +310,9 @@ function rewriteSpecifier(file: string, distRoot: string, specifier: string, rew
     if (rewriteWorkspacePackages && file.endsWith(".js") && resolved === join(distRoot, "engine", "public", "legacy-physics-access.js")) {
       return "#aura3d/legacy-physics-access";
     }
+    if (rewriteWorkspacePackages && file === join(distRoot, "physics", "index.js") && specifier === "./ensure.js") {
+      return "#aura3d/ensure-physics";
+    }
     const crossMatch = /(?:^|\/)([a-z0-9-]+)\/src\/(.+)$/i.exec(resolved);
     // Only when the specifier leaves the file's own package: for the root pass
     // that's `dist/<pkg>/`; for the local pass, `packages/<pkg>/dist`.

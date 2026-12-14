@@ -787,7 +787,7 @@ export interface AuraApp {
   setPassUniform?(passName: string, key: string, value: number | readonly number[]): void;
   setQualityTier?(t: import("@aura3d/rendering/contracts").AuraQualityTier | "auto"): void;
   cutCamera?(): void;
-  precompile?(snapshotOrOptions?: AuraSceneSnapshot | AuraPrecompileOptions): Promise<AuraPrecompileResult>;
+  precompile?(snapshot?: AuraSceneSnapshot, options?: AuraPrecompileOptions): Promise<AuraPrecompileResult>;
   // ── threejs-parity (§5.0, task B-01) — frozen app members; optional until L7 lands them.
   /** SR-05 (L7): three's WebGLRenderer.info — render counters + resource memory. */
   readonly info?: AuraRendererInfo;

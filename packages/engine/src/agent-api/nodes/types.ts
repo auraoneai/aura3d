@@ -3044,7 +3044,8 @@ export interface AuraDiagnostics {
   readonly world?: unknown;
   readonly frame?: unknown; readonly "renderer.batching"?: unknown; readonly quality?: unknown;
   readonly appliedLook?: import("../../contracts/diagnostics").AppliedLookReport; readonly frameTiming?: unknown;
-  readonly look?: import("../../contracts/looks.js").AuraLookDiagnostics;
+  readonly look?: unknown;
+  readonly lookDiagnostics?: import("../../contracts/looks.js").AuraLookDiagnostics;
   readonly degradations?: readonly import("../../contracts/compiler").AuraDegradation[];
   readonly compiledFeatures?: readonly string[];
   readonly qrFlags?: readonly string[];

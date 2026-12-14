@@ -67,7 +67,7 @@ export interface AuraComputeSurface {
   /** Encode and submit one compute pass. */
   dispatch(input: AuraComputeDispatchInput): AuraComputeDispatchResult;
   /** Dispatch with three u32 workgroup counts already resident in a GPU buffer. */
-  dispatchIndirect(input: AuraComputeIndirectDispatchInput): void;
+  dispatchIndirect?(input: AuraComputeIndirectDispatchInput): void;
   /** Resolves when all submitted compute work has finished. */
   idle(): Promise<void>;
   /** Destroy every buffer and retire every pipeline. Safe to call when nothing was ever bound. */
@@ -93,7 +93,7 @@ function wrap<T>(operation: () => T): T {
 export function createComputeSurface(
   backend: () => string = () => "webgl2",
   selectedDevice?: () => AuraComputeDeviceSource | undefined
-): AuraComputeSurface {
+): AuraComputeSurface & Required<Pick<AuraComputeSurface, "dispatchIndirect">> {
   let context: ComputeContext | null = null;
   let boundDevice: ComputeGPUDeviceLike | null = null;
   let boundOwner: ComputeRenderOwner | undefined;
@@ -315,4 +315,4 @@ export function createComputeSurface(
 }
 
 /** Module-level surface (`import { compute } from "@aura3d/engine"`); bind a WebGPU device before use. */
-export const compute: AuraComputeSurface = createComputeSurface();
+export const compute = createComputeSurface();

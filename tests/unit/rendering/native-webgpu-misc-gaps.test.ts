@@ -1,6 +1,7 @@
 // W5 WebGPU gaps: native WGSL for the stock prd07.fog contributor (generated PBR and unlit), prd15.paritySprite
 // billboards (generated unlit) and prd10.wind sway (generated PBR forward + PRD-02 depth casters). Source and packing
 // checks only; real-GPU frames are captured separately.
+import { createHash } from "node:crypto";
 import { afterEach, describe, expect, it } from "vitest";
 import "../../../packages/rendering/src/lanes/prd01";
 import "../../../packages/rendering/src/lanes/prd02";
@@ -19,8 +20,9 @@ import { createGeneratedUnlitProgram, GENERATED_UNLIT_MATERIAL_OFFSETS, packGene
 import { prd02DepthWgsl } from "../../../packages/rendering/src/shadows/Prd02DepthShaderLibrary";
 import { registerPrd10WindFeatures } from "../../../packages/rendering/src/world/vegetation/WindField";
 import { a3d_prd10_wind_deform } from "../../../packages/rendering/src/world/vegetation/shaders/wind";
-import { PRD07_FOG_CHUNK_GLSL } from "../../../packages/rendering/src/atmosphere/shaders/fog.glsl";
+import { PRD07_FOG_CHUNK_GLSL, PRD07_VIEW_DEPTH_FOG_CHUNK_GLSL } from "../../../packages/rendering/src/atmosphere/shaders/fog.glsl";
 import { prd07FogWgsl } from "../../../packages/rendering/src/atmosphere/shaders/fog.wgsl";
+import { LIGHTING_PUNCTUAL_CHUNK_GLSL, LIGHTING_PUNCTUAL_PARITY_CHUNK_GLSL } from "../../../packages/rendering/src/shaders/chunks/lighting_punctual.glsl";
 
 const flags: QrFlags = { values: {}, on: () => true };
 const lights = { clustered: false, dir: 1, hemisphere: false, point: 0, rect: 0, spot: 0 } as const;
@@ -46,7 +48,7 @@ describe("native prd07.fog", () => {
     const program = createGeneratedPbrProgram(fogged);
     expect(program.prd07Fog).toBe(true);
     expect(program.fragment).toContain(prd07FogWgsl());
-    expect(program.fragment).toContain("let color = a3dPrd07ApplyFog(unfoggedColor, input.worldPosition);");
+    expect(program.fragment).toContain("let color = a3dPrd07ApplyFog(unfoggedColor, input.worldPosition, max(-(frame.view * vec4f(input.worldPosition, 1.0)).z, 0.0));");
     // The GLSL fragment:fog hook replaces the default fog body; so does the native template.
     expect(program.fragment).not.toContain("let fogDepth");
     const plain = createGeneratedPbrProgram(lit({}, { fog: "height" }));
@@ -56,7 +58,7 @@ describe("native prd07.fog", () => {
 
     const unlitProgram = createGeneratedUnlitProgram(unlit({ "prd07.fog": "height" }));
     expect(unlitProgram.prd07Fog).toBe(true);
-    expect(unlitProgram.fragment).toContain("let color = a3dPrd07ApplyFog(unfogged, input.world);");
+    expect(unlitProgram.fragment).toContain("let color = a3dPrd07ApplyFog(unfogged, input.world, max(-(frame.view * vec4f(input.world, 1.0)).z, 0.0));");
   });
 
   it("fails closed on an unverified contributor or inconsistent metadata", () => {
@@ -76,6 +78,14 @@ describe("native prd07.fog", () => {
       expect(PRD07_FOG_CHUNK_GLSL).toContain(constant);
       expect(wgsl).toContain(constant);
     }
+  });
+
+  it("retains the published 5.8.1 shader literals alongside the new variants", () => {
+    const digest = (source: string) => createHash("sha256").update(source).digest("hex");
+    expect(digest(PRD07_FOG_CHUNK_GLSL)).toBe("f3d0135bb8362195e49eafa7920065ca85ada1ff63016445691f51e20d2076ee");
+    expect(digest(LIGHTING_PUNCTUAL_CHUNK_GLSL)).toBe("b080bf05815fe8d4d6acd1fa2a4e9ff65bffa497555397ed6e9244f5872061af");
+    expect(PRD07_VIEW_DEPTH_FOG_CHUNK_GLSL).toContain("float a3dFogAmount(vec3 worldPos, float viewDepth)");
+    expect(LIGHTING_PUNCTUAL_PARITY_CHUNK_GLSL).toContain("pow(max(distanceToLight, 0.0001), decay)");
   });
 
   it("packs the u_fog* uniforms only for programs that selected the feature", () => {

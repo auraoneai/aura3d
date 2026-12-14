@@ -11,13 +11,13 @@ export const WETNESS_CHUNK_NAME = "a3d_prd07_wetness" as const;
 export const FOG_APPLY_CHUNK_NAME = "a3d_prd07_fog_apply" as const;
 export const WETNESS_APPLY_CHUNK_NAME = "a3d_prd07_wetness_apply" as const;
 
-import { PRD07_FOG_APPLY_CHUNK_GLSL, PRD07_FOG_CHUNK_GLSL } from "./shaders/fog.glsl";
+import { PRD07_FOG_APPLY_CHUNK_GLSL, PRD07_VIEW_DEPTH_FOG_CHUNK_GLSL } from "./shaders/fog.glsl";
 import { PRD07_WETNESS_APPLY_CHUNK_GLSL, PRD07_WETNESS_CHUNK_GLSL } from "./shaders/wetness.glsl";
 
 // §8.4 uniform-block chunk (u_fogA/u_fogB/u_fogColor/u_fogAbsorption/u_fogMode/
 // u_fogNear/u_fogFar/u_fogVolumes + env uniforms u_cameraPosition/u_sunDirection/
 // u_sunColor). Packed by HeightFog.packV2; modes 0-6 incl. legacy-parity 6.
-const FOG_GLSL = PRD07_FOG_CHUNK_GLSL;
+const FOG_GLSL = PRD07_VIEW_DEPTH_FOG_CHUNK_GLSL;
 
 // §6.8 wetness chunk (u_wetness/u_puddleThreshold/u_rainRipples/u_snowCover +
 // u_puddleNoise). Real §6.8 formulas live in shaders/wetness.glsl.ts.

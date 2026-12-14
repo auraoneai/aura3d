@@ -118,7 +118,7 @@ function fakeRuntime() {
 
 const lightSample = (light: WebXRLightSample | null): WebXRFrameSample =>
   ({ controllers: [], hands: [], planes: [], depth: [], light }) as unknown as WebXRFrameSample;
-const provenance = {} as AuraXREventMap["pose"]["provenance"];
+const provenance = {} as AuraXREventMap["frame"]["provenance"];
 
 describe("xr pose timing (WP16 P0)", () => {
   it("emits pose after sampling and before simulation and both eyes, so the rig is current while the frame simulates", async () => {

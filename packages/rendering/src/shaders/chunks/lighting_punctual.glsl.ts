@@ -13,7 +13,7 @@
  *   [4] shadow matrix column a (rect: right.xyz, width)
  *   [5] shadow matrix column b (rect: up.xyz, height)
  */
-export const LIGHTING_PUNCTUAL_CHUNK_GLSL = /* glsl */ `
+const punctualChunkHeader = `
 #ifndef A3D_MAX_LIGHTS
 #define A3D_MAX_LIGHTS 32
 #endif
@@ -31,8 +31,9 @@ float a3d_rangeWindow(float d, float range) {
 // Inverse-power falloff, bounded at the emitter, with a finite-range window.
 float a3dDistanceFalloff(float d, float range, float decay) {
   float distanceToLight = max(d, 0.0);
-  float power = pow(max(distanceToLight, 0.0001), decay);
-  float inversePower = 1.0 / max(power, 0.01);
+`;
+
+const punctualChunkBody = `  float inversePower = 1.0 / max(power, 0.01);
   return inversePower * a3d_rangeWindow(distanceToLight, range);
 }
 
@@ -208,3 +209,10 @@ vec3 a3d_rectLightDiffuse(int i, vec3 worldPos, vec3 worldNormal, vec3 viewDir, 
 }
 
 `;
+
+/** The shader source shipped in 5.8.1. */
+export const LIGHTING_PUNCTUAL_CHUNK_GLSL = `${punctualChunkHeader}  float power = decay <= 0.0 ? 1.0 : pow(distanceToLight, decay);
+${punctualChunkBody}` as const;
+
+export const LIGHTING_PUNCTUAL_PARITY_CHUNK_GLSL = `${punctualChunkHeader}  float power = pow(max(distanceToLight, 0.0001), decay);
+${punctualChunkBody}` as const;

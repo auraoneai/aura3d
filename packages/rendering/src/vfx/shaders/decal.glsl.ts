@@ -11,7 +11,7 @@
 // declare `float`, never `int`, on WebGL2.
 // GLSL ES 3.00.
 
-import { PRD07_FOG_CHUNK_GLSL } from "../../atmosphere/shaders/fog.glsl";
+import { PRD07_VIEW_DEPTH_FOG_CHUNK_GLSL } from "../../atmosphere/shaders/fog.glsl";
 
 export const DECAL_SHADER_MARKER = "prd07-decal-v1";
 
@@ -74,7 +74,7 @@ uniform vec4 u_lightVector[5];   // 5 × vec4 = 20 floats (a 16-float array bind
 uniform vec4 u_lightRadiance[5];
 uniform float u_lightCount;
 uniform vec3 u_ambientIrradiance;  // ambient colour × intensity (× BRDF_Lambert below)
-${d.fog ? PRD07_FOG_CHUNK_GLSL : ""}
+${d.fog ? PRD07_VIEW_DEPTH_FOG_CHUNK_GLSL : ""}
 layout(location = 0) out vec4 o_color;
 
 // r185 BRDF_GGX pieces: GGX D, height-correlated Smith V, Schlick F (F0 0.04).
