@@ -704,8 +704,8 @@ export class AuraBatchedMeshHandle extends AuraNodeBuilder<AuraBatchedNode> {
   }
 
   /** three.js `instanceMatrix.needsUpdate`-style explicit flush (uploads are per-frame already). */
-  set needsUpdate(_v: boolean) {
-    this.state.version += 1;
+  set needsUpdate(v: boolean) {
+    if (v) this.state.markInstanceMatricesUpdated();
   }
 
   /** Union bounding sphere over live instances (three.js `computeBoundingSphere`). */

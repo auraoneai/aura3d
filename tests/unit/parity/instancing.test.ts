@@ -168,6 +168,23 @@ describe("instances.mesh — three.js InstancedMesh parity (SG-01/L5-02)", () =>
     expect(sphere.radius).toBeGreaterThan(5);
     expect(mesh.boundingSphere.radius).toBeCloseTo(sphere.radius, 5);
   });
+
+  it("refreshes cached instance bounds when direct matrix writes are flushed", () => {
+    const geometry = boxGeometry();
+    const mesh = instancedMesh(geometry, undefined, 1);
+    try {
+      expect(mesh.boundingSphere.center[0]).toBe(0);
+      mesh.instanceMatrix.array.set(translate(4));
+      mesh.instanceMatrix.needsUpdate = true;
+      expect(mesh.boundingSphere.center[0]).toBe(4);
+      mesh.instanceMatrix.array.set(translate(-2));
+      mesh.needsUpdate = true;
+      expect(mesh.boundingSphere.center[0]).toBe(-2);
+    } finally {
+      mesh.dispose();
+      geometry.dispose();
+    }
+  });
 });
 
 describe("batched.mesh — three.js BatchedMesh parity (SG-02/L5-04)", () => {

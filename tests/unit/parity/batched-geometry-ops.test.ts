@@ -127,6 +127,24 @@ describe("batched.mesh setGeometryAt", () => {
     mine.dispose();
   });
 
+  it("updates cached bounds and picking after editing borrowed geometry", () => {
+    const geometry = Geometry.box();
+    const batch = batched.mesh({ maxInstances: 1 });
+    try {
+      const member = batch.addInstance(batch.addGeometry(geometry));
+      batch.setMatrixAt(member, at(0));
+      expect(batch.boundingSphere.center[0]).toBe(0);
+      expect(hitsAt(batch, 0)).toBe(1);
+      geometry.translate(4, 0, 0);
+      expect(batch.boundingSphere.center[0]).toBe(4);
+      expect(hitsAt(batch, 0)).toBe(0);
+      expect(hitsAt(batch, 4)).toBe(1);
+    } finally {
+      batch.dispose();
+      geometry.dispose();
+    }
+  });
+
   it("checks maxVertices against the other geometries only", () => {
     const probe = batched.mesh({ maxInstances: 1 });
     const box = counts(probe.state.geometries[probe.addGeometry("box")]!);

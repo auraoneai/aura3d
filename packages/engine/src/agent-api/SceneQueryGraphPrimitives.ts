@@ -188,9 +188,9 @@ export function intersectLineNode(
     const a = at(start), b = at(end);
     let hit = projection && pixelWidth > 0 ? pickPixelStroke(a, b, pixelWidth, origin, direction, projection) : undefined;
     if (!hit || hit.t < near || hit.t > far) {
-      if (threshold === undefined) continue;
+      if (threshold === undefined && strokeRadius === 0) continue;
       hit = closestRaySegment(origin, direction, a, b);
-      if (hit.distance > threshold + strokeRadius || hit.t < near || hit.t > far) continue;
+      if (hit.distance > (threshold ?? 0) + strokeRadius || hit.t < near || hit.t > far) continue;
     }
     hits.push({
       point: along(origin, direction, hit.t), distance: hit.t, normal: backward(direction),
