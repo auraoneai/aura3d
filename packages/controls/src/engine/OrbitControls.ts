@@ -290,7 +290,7 @@ export class OrbitControls {
   private azimuth = 0;
   private polar = Math.PI / 2;
   private distance: number;
-  private readonly initial: { target: Vec3Like; azimuth: number; polar: number; distance: number; zoom: number };
+  private initial: { target: Vec3Like; azimuth: number; polar: number; distance: number; zoom: number };
   private disposed = false;
   private pendingAzimuth = 0;
   private pendingPolar = 0;
@@ -521,8 +521,8 @@ export class OrbitControls {
   private interacting = false;
   private lastPose: readonly number[] = [];
   /** Rotation from the orbit's own Y-up frame to the world, and back. Undefined for a +Y up. */
-  private readonly fromOrbit: Quaternion | undefined;
-  private readonly toOrbit: Quaternion | undefined;
+  private fromOrbit: Quaternion | undefined;
+  private toOrbit: Quaternion | undefined;
   /**
    * See {@link OrbitControlsOptions.up}.
    *
@@ -532,7 +532,8 @@ export class OrbitControls {
    * declare const controls: OrbitControls;
    * const up = controls.up; // { x: 0, y: 1, z: 0 } by default
    */
-  readonly up: Readonly<Vec3Like>;
+  get up(): Readonly<Vec3Like> { return this.upVector; }
+  private upVector: Readonly<Vec3Like> = Object.freeze({ x: 0, y: 1, z: 0 });
 
   constructor(private readonly camera: CameraTransformLike, options: OrbitControlsOptions = {}) {
     this.options = options;
@@ -566,14 +567,9 @@ export class OrbitControls {
     this.cursor = { ...(options.cursor ?? { x: 0, y: 0, z: 0 }) };
     this.minTargetRadius = options.minTargetRadius ?? 0;
     this.maxTargetRadius = options.maxTargetRadius ?? Infinity;
-    const up = options.up ?? { x: 0, y: 1, z: 0 };
-    const upLength = Math.hypot(up.x, up.y, up.z);
-    if (!Number.isFinite(upLength) || upLength < 1e-9) throw new RangeError("OrbitControls up must be a finite, non-zero vector.");
-    this.up = Object.freeze({ x: up.x / upLength, y: up.y / upLength, z: up.z / upLength });
-    if (this.up.x !== 0 || this.up.y !== 1 || this.up.z !== 0) {
-      this.toOrbit = Quaternion.fromUnitVectors(new Vector3(this.up.x, this.up.y, this.up.z), Vector3.up);
-      this.fromOrbit = this.toOrbit.inverse();
-    }
+    const up = normalizedUp(options.up ?? { x: 0, y: 1, z: 0 });
+    if (!up) throw new RangeError("OrbitControls up must be a finite, non-zero vector.");
+    this.setOrbitFrame(up);
     const offset = this.rotate(this.toOrbit, {
       x: camera.position.x - this.target.x, y: camera.position.y - this.target.y, z: camera.position.z - this.target.z
     });
@@ -590,6 +586,51 @@ export class OrbitControls {
     };
     this.apply();
     this.lastPose = this.pose();
+  }
+
+  /**
+   * Changes the direction that counts as up after construction. The orbit angles are re-measured from the camera's current position
+   * in the new frame, so the camera does not jump (unless the polar limits now clamp it), and
+   * the saved state is carried over so `reset()` still returns to the same place. Pending
+   * rotation is dropped. Returns false (and changes nothing) for a zero or non-finite vector
+   * or an unchanged direction.
+   *
+   * @example
+   * import { OrbitControlsEngine as OrbitControls } from "@aura3d/engine/controls";
+   *
+   * declare const controls: OrbitControls;
+   * controls.setUp({ x: 0, y: 0, z: 1 }); // the scene turned out to be Z-up
+   */
+  setUp(up: Vec3Like): boolean {
+    const next = normalizedUp(up);
+    if (this.disposed || !next) return false;
+    const current = this.upVector;
+    if (Math.abs(next.x - current.x) < 1e-12 && Math.abs(next.y - current.y) < 1e-12 && Math.abs(next.z - current.z) < 1e-12) return false;
+    const saved = this.getSavedState();
+    this.setOrbitFrame(next);
+    const live = orbitStateFromOffset(this.rotate(this.toOrbit, {
+      x: this.camera.position.x - this.target.x, y: this.camera.position.y - this.target.y, z: this.camera.position.z - this.target.z
+    }));
+    this.azimuth = this.clampAzimuth(live.azimuth, 0);
+    this.polar = clamp(live.polar, this.minPolar, this.maxPolar);
+    this.pendingAzimuth = this.pendingPolar = 0;
+    const home = orbitStateFromOffset(this.rotate(this.toOrbit, {
+      x: saved.position.x - saved.target.x, y: saved.position.y - saved.target.y, z: saved.position.z - saved.target.z
+    }));
+    this.initial = { ...this.initial, azimuth: home.azimuth, polar: home.polar };
+    this.apply();
+    this.emitChange();
+    return true;
+  }
+
+  private setOrbitFrame(up: Readonly<Vec3Like>): void {
+    this.upVector = Object.freeze({ ...up });
+    if (up.x !== 0 || up.y !== 1 || up.z !== 0) {
+      this.toOrbit = Quaternion.fromUnitVectors(new Vector3(up.x, up.y, up.z), Vector3.up);
+      this.fromOrbit = this.toOrbit.inverse();
+    } else {
+      this.toOrbit = this.fromOrbit = undefined;
+    }
   }
 
   /**
@@ -1041,6 +1082,12 @@ export class OrbitControls {
 }
 
 function finite(value: number): number { return Number.isFinite(value) ? value : 0; }
+
+function normalizedUp(up: Vec3Like): Vec3Like | undefined {
+  const length = Math.hypot(up.x, up.y, up.z);
+  if (!Number.isFinite(length) || length < 1e-9) return undefined;
+  return { x: up.x / length, y: up.y / length, z: up.z / length };
+}
 
 function orbitStateFromOffset(offset: Vec3Like): { readonly azimuth: number; readonly polar: number; readonly distance: number } {
   const dx = offset.x;

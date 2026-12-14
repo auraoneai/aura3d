@@ -4,6 +4,7 @@ import type { InputSnapshot } from "@aura3d/input";
 import { FirstPersonControls } from "./FirstPersonControls";
 import type { FlyCameraLike } from "./FlyControls";
 import { ControlVector3 } from "./NativeControlTypes";
+import type { ControlsElementLike } from "./Controls";
 
 /**
  * Events of pointer-lock controls: `lock` and `unlock` when the lock is gained or lost, `change`
@@ -36,6 +37,23 @@ export class PointerLockControls extends FirstPersonControls {
       }
     });
     this.replaceDelegate(this.pointerLockDelegate, options.lookSpeed ?? 0.002);
+  }
+
+  /**
+   * `connect(element)` also makes `element` the lock target, as three's controls lock their
+   * `domElement`. A lock held on the previous target is released first.
+   */
+  protected override onConnect(element: ControlsElementLike): void {
+    super.onConnect(element);
+    // The base constructor connects the `element` option before the delegate exists; the
+    // delegate is then built with that same element.
+    if (lockable(element)) this.pointerLockDelegate?.setElement(element as unknown as HTMLElement);
+  }
+
+  /** `disconnect()` releases the lock and stops listening to the target's document. */
+  protected override onDisconnect(element: ControlsElementLike): void {
+    super.onDisconnect(element);
+    if (this.pointerLockDelegate?.lockTarget === (element as unknown)) this.pointerLockDelegate.setElement(undefined);
   }
 
   /**
@@ -154,4 +172,10 @@ export class PointerLockControls extends FirstPersonControls {
     if (this.isDisposed) return;
     this.pointerLockDelegate.unlock();
   }
+}
+
+/** A target whose document can report pointer-lock changes. */
+function lockable(element: ControlsElementLike): boolean {
+  const doc = (element as { readonly ownerDocument?: { readonly addEventListener?: unknown } | null }).ownerDocument;
+  return typeof doc?.addEventListener === "function";
 }

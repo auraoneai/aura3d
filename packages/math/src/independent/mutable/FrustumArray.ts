@@ -17,9 +17,20 @@ export interface FrustumArrayView {
   readonly viewMatrix?: MatrixSource;
 }
 
-/** A camera made of several views, such as the two eyes of a headset. */
+/**
+ * An entry of an Aura3D array camera (`createArrayCamera` in `@aura3d/scene`): a camera and the
+ * rectangle it fills. Only the camera is read.
+ */
+export interface FrustumArrayCameraEntry {
+  readonly camera: FrustumArrayView;
+}
+
+/**
+ * A camera made of several views, such as the two eyes of a headset. An Aura3D `ArrayCamera`
+ * fits as it is: its entries carry the view in `camera`.
+ */
 export interface FrustumArrayCameraLike {
-  readonly cameras: readonly FrustumArrayView[];
+  readonly cameras: readonly (FrustumArrayView | FrustumArrayCameraEntry)[];
   /** Clip-space convention of the projection matrices; overrides `FrustumArray.coordinateSystem` when set. */
   readonly coordinateSystem?: number;
   readonly reversedDepth?: boolean;
@@ -90,7 +101,8 @@ export class FrustumArray {
     const combined = new Matrix4();
     const cameras = cameraArray.cameras;
     for (let i = 0; i < cameras.length; i += 1) {
-      const view = cameras[i]!;
+      const entry = cameras[i]!;
+      const view = "camera" in entry && entry.camera ? entry.camera : entry as FrustumArrayView;
       if (view.viewProjectionMatrix) {
         combined.fromArray(elementsOf(view.viewProjectionMatrix));
       } else {

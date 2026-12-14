@@ -36,8 +36,8 @@ const documentRequests = new WeakMap<Document, PointerLockControls>();
  * gate and movement comes entirely from snapshots.
  */
 export class PointerLockControls extends FirstPersonControls {
-  private readonly element?: HTMLElement;
-  private readonly doc?: Document;
+  private element?: HTMLElement;
+  private doc?: Document;
   private readonly onLockChange?: (locked: boolean) => void;
   private readonly onLockError?: (error: unknown) => void;
   private request?: LockRequest;
@@ -60,16 +60,58 @@ export class PointerLockControls extends FirstPersonControls {
 
   constructor(camera: CameraTransformLike, options: PointerLockControlsOptions = {}) {
     super(camera, options);
-    this.element = options.element;
-    this.doc = options.element?.ownerDocument;
     this.onLockChange = options.onLockChange;
     this.onLockError = options.onLockError;
-    if (this.doc) {
-      this.attachLockListeners();
-      this.doc.addEventListener("mousemove", this.handleMouseMove);
-      this.doc.addEventListener("visibilitychange", this.handleVisibilityChange);
-      this.doc.defaultView?.addEventListener("blur", this.handleBlur);
+    this.bindElement(options.element);
+  }
+
+  /** The element whose pointer lock these controls request, if any. */
+  get lockTarget(): HTMLElement | undefined {
+    return this.element;
+  }
+
+  /**
+   * Moves the controls to another lock target, as three's `connect(element)` rebinds
+   * `domElement`. A lock held on the old element is released and a request still pending
+   * there is cancelled: should the browser grant it later, that lock is exited at once.
+   * `undefined` leaves only the snapshot-driven gate. No-op after `dispose()`.
+   *
+   * @example
+   * import { PointerLockControlsEngine as PointerLockControls } from "@aura3d/engine/controls";
+   *
+   * declare const controls: PointerLockControls;
+   * declare const canvas: HTMLCanvasElement;
+   * controls.setElement(canvas);
+   */
+  setElement(element: HTMLElement | undefined): void {
+    if (this.disposed || element === this.element) return;
+    this.unlock();
+    const doc = this.doc;
+    const previous = this.element;
+    const request = this.request;
+    if (request) {
+      this.finishRequest(request);
+      if (doc && previous) releaseLateGrant(doc, previous);
     }
+    this.detachLockListeners();
+    if (doc) {
+      doc.removeEventListener("mousemove", this.handleMouseMove);
+      doc.removeEventListener("visibilitychange", this.handleVisibilityChange);
+      doc.defaultView?.removeEventListener("blur", this.handleBlur);
+      if (documentOwners.get(doc) === this) documentOwners.delete(doc);
+    }
+    this.exitPending = false;
+    this.bindElement(element);
+  }
+
+  private bindElement(element: HTMLElement | undefined): void {
+    this.element = element;
+    this.doc = element?.ownerDocument;
+    if (!this.doc) return;
+    this.attachLockListeners();
+    this.doc.addEventListener("mousemove", this.handleMouseMove);
+    this.doc.addEventListener("visibilitychange", this.handleVisibilityChange);
+    this.doc.defaultView?.addEventListener("blur", this.handleBlur);
   }
 
   get locked(): boolean {
@@ -308,13 +350,7 @@ export class PointerLockControls extends FirstPersonControls {
   }
 
   private isElementLocked(): boolean {
-    const element = this.element;
-    if (!element || !this.doc) return false;
-    // document.pointerLockElement can be retargeted to a shadow host. The
-    // containing ShadowRoot exposes the actual element where supported.
-    const root = element.getRootNode?.() as (Node & { readonly pointerLockElement?: Element | null }) | undefined;
-    if (root && root !== this.doc && "pointerLockElement" in root) return root.pointerLockElement === element;
-    return this.doc.pointerLockElement === element;
+    return !!this.element && !!this.doc && isLockedTo(this.doc, this.element);
   }
 
   private clearMovement(): void {
@@ -324,4 +360,27 @@ export class PointerLockControls extends FirstPersonControls {
   private reportError(error: unknown): void {
     this.onLockError?.(error);
   }
+}
+
+function isLockedTo(doc: Document, element: HTMLElement): boolean {
+  // document.pointerLockElement can be retargeted to a shadow host. The
+  // containing ShadowRoot exposes the actual element where supported.
+  const root = element.getRootNode?.() as (Node & { readonly pointerLockElement?: Element | null }) | undefined;
+  if (root && root !== doc && "pointerLockElement" in root) return root.pointerLockElement === element;
+  return doc.pointerLockElement === element;
+}
+
+/** Waits for an abandoned request to settle and exits the lock if the browser granted it. */
+function releaseLateGrant(doc: Document, element: HTMLElement): void {
+  const settle = (): void => {
+    doc.removeEventListener("pointerlockchange", onChange);
+    doc.removeEventListener("pointerlockerror", settle);
+  };
+  const onChange = (): void => {
+    settle();
+    if (!isLockedTo(doc, element)) return;
+    try { doc.exitPointerLock?.(); } catch { /* the lock is already gone */ }
+  };
+  doc.addEventListener("pointerlockchange", onChange);
+  doc.addEventListener("pointerlockerror", settle);
 }
