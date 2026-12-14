@@ -317,6 +317,7 @@ export default {
       { find: /^@aura3d\\/engine\\/game\\/styles\\.css$/, replacement: ${JSON.stringify(path.join(repoRoot, "packages", "game", "src", "styles.css"))} },
       { find: /^@aura3d\\/engine\\/game$/, replacement: ${JSON.stringify(gamePackageEntry)} },
       { find: /^@aura3d\\/game$/, replacement: ${JSON.stringify(gamePackageEntry)} },
+      { find: /^@aura3d\\/physics-rapier\\/runtime$/, replacement: ${JSON.stringify(path.join(repoRoot, "packages", "physics-rapier", "src", "runtime.ts"))} },
       { find: /^@aura3d\\/engine$/, replacement: ${JSON.stringify(enginePublicEntry)} },
       ...rootAliases.filter((entry) => entry.find !== "@aura3d/engine")
     ],
