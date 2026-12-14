@@ -32,7 +32,7 @@ export function hdrFloatToHalf(value: number): number {
   return ((exponent + 15) << 10) + ((mantissa + 0x1000) >>> 13);
 }
 
-/** Decode the bytes of a Radiance `.hdr` file (`FORMAT=32-bit_rle_rgbe`, `-Y h +X w`). Throws on any other layout. */
+/** Decode a Radiance `.hdr` file (`FORMAT=32-bit_rle_rgbe`) in any of its eight pixel orders. */
 export function decodeHdrTextureData(bytes: ArrayBuffer | Uint8Array): AuraHdrTextureData {
   const radiance = parseProductionRadianceHDR(bytes);
   const linear = decodeRgbeEnvironmentMap({ width: radiance.width, height: radiance.height, data: radiance.rgbe });
@@ -40,7 +40,7 @@ export function decodeHdrTextureData(bytes: ArrayBuffer | Uint8Array): AuraHdrTe
   const data = new Uint16Array(width * height * 4);
   const one = hdrFloatToHalf(1);
   for (let y = 0; y < height; y += 1) {
-    // The file stores the top row first; a texture's first row is the bottom one.
+    // The parser returns the top row first; a texture's first row is the bottom one.
     const source = (height - 1 - y) * width * 4;
     const target = y * width * 4;
     for (let x = 0; x < width * 4; x += 4) {
