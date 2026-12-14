@@ -73,7 +73,7 @@ describe("studio material helpers", () => {
     expect(material.studioMetal({ roughness: 0.4, envMapIntensity: 2 })).toMatchObject({ roughness: 0.4, envMapIntensity: 2 });
   });
 
-  it("studio glass turns physical transmission on unless a source set the flag; other scenes are untouched", () => {
+  it("physical transmission is on by default (6.0); studio glass keeps it on unless a source set the flag off", () => {
     const glassScene = scene().add(primitives.sphere({ name: "g", size: 1, material: material.studioGlass() })).toJSON();
     const metalScene = scene().add(primitives.sphere({ name: "m", size: 1, material: material.studioMetal() })).toJSON();
     const plainScene = scene().add(primitives.sphere({ name: "p", size: 1, material: material.clearGlass() })).toJSON();
@@ -81,9 +81,12 @@ describe("studio material helpers", () => {
     expect(sceneUsesStudioGlass(metalScene.nodes)).toBe(false);
     expect(sceneUsesStudioGlass(plainScene.nodes)).toBe(false);
     const defaults = resolveQrFlags({});
-    expect(defaults.on("A3D_QR_MATERIALS_TRANSMISSION")).toBe(false);
+    // 6.0: default-on (content-gated), so any transmissive material renders physically, not only studio glass.
+    expect(defaults.on("A3D_QR_MATERIALS_TRANSMISSION")).toBe(true);
     expect(qrFlagsWithStudioGlass(defaults, true).on("A3D_QR_MATERIALS_TRANSMISSION")).toBe(true);
     expect(qrFlagsWithStudioGlass(defaults, false)).toBe(defaults);
+    const unset = resolveQrFlags({ options: "none" });
+    expect(unset.on("A3D_QR_MATERIALS_TRANSMISSION")).toBe(false);
     const off = resolveQrFlags({ url: "http://x/?a3d-qr=-materials.transmission" });
     expect(qrFlagsWithStudioGlass(off, true).on("A3D_QR_MATERIALS_TRANSMISSION")).toBe(false);
   });

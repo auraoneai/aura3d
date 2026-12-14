@@ -66,6 +66,15 @@ export const QR_FLAG_STATES: Readonly<Partial<Record<QrFlagName, QrFlagState>>> 
   // WP-05 (GOV-1): enables the zero-remount dynamic thermal QualityGovernor in
   // production while keeping A3D_QR_TIERS (telemetry/batching/restore) dev-gated.
   A3D_QR_TIERS_GOVERNOR: "default-on",
+  // 6.0 (owner rule: content a scene carries is never ignored for want of a flag). Each of these selects only items
+  // that carry the content, so a scene without it is unchanged: physical transmission/volume/dispersion for any
+  // material with `transmission > 0` (material.pbr, material.glass, glTF KHR_materials_transmission / _volume), not only
+  // `material.studioGlass`; runtime decals (`app.effects.decal()`, preset "decal" layers), which were dropped with no
+  // fallback; and glTF MSFT_lod chains (LOD0 only before). Opt out: `?a3d-qr=-materials.transmission`,
+  // `qualityRebuild: { flags: { A3D_QR_MATERIALS_TRANSMISSION: false } }` (likewise for the other two).
+  A3D_QR_MATERIALS_TRANSMISSION: "default-on",
+  A3D_QR_VFX_DECALS: "default-on",
+  A3D_QR_ASSETS_LOD: "default-on",
   // threejs-parity lanes (docs/workflows/threejs-parity-gaps.md §5.0). Each new
   // node kind/material/texture/runtime surface compiles to a
   // "not yet implemented (A3D_PARITY_*)" validate error until its lane lands
