@@ -271,7 +271,7 @@ export const tslAccessors = {
    *
    * material.node({ colorNode: tsl.varying(tsl.sin(tsl.positionLocal.x.mul(4))).mul(0.5).add(0.5).mul(tsl.vec3(1, 1, 1)) });
    */
-  varying: (node: TslInput): TslNode => varyingNode(node),
+  varying: varyingNode,
   /**
    * A 2 x 2 matrix from one number (on the diagonal), a larger matrix (its upper-left part), two vec2 columns, or four
    * numbers in column-major order.

@@ -345,7 +345,9 @@ function migrateTslTree(options: TslMaterialNodeOptions): LegacyShaderGraphMigra
             : insert({ op: "construct", type, inputs: parts });
           break;
         }
-        case "texture": id = insert({ op: "textureSample", type, resource: resource(data.sampler), inputs: [convert(data.uv)] }); break;
+        case "texture":
+          if (data.level || data.gradients) return graphFailure("legacy-unsupported", "explicit texture levels and gradients require the direct TSL material path");
+          id = insert({ op: "textureSample", type, resource: resource(data.sampler), inputs: [convert(data.uv)] }); break;
         case "op": {
           const op = TSL_OP[data.op];
           if (!op) return graphFailure("legacy-unsupported", `TSL operation ${data.op} has no graph equivalent`);

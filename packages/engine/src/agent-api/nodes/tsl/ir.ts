@@ -42,7 +42,7 @@ export type TslUnaryOp =
   | "normalize" | "saturate" | "oneMinus" | "negate" | "length" | "not" | "toFloat" | "toInt"
   // r187 parity (s12): native in GLSL ES 3.00 and in WGSL.
   | "asin" | "acos" | "atan" | "sinh" | "cosh" | "tanh" | "asinh" | "acosh" | "atanh" | "exp2" | "log2" | "inverseSqrt"
-  | "trunc" | "round" | "degrees" | "radians" | "dFdx" | "dFdy" | "fwidth" | "hash" | "bitNot"
+  | "trunc" | "round" | "degrees" | "radians" | "dFdx" | "dFdy" | "fwidth" | "hash" | "bitNot" | "floatBitsToInt" | "intBitsToFloat"
   | "transpose" | "determinant" | "inverse";
 export type TslBinaryOp =
   | "add" | "sub" | "mul" | "div" | "mod" | "pow" | "min" | "max" | "step" | "dot" | "cross" | "distance" | "atan2"
@@ -68,8 +68,8 @@ export type TslNodeData =
   /** A matrix built from a diagonal value, column vectors, scalars in column-major order, or the upper-left of a larger matrix. */
   | { readonly k: "matrix"; readonly form: "diagonal" | "columns" | "scalars" | "shrink"; readonly args: readonly TslNode[] }
   /** A value computed in the vertex stage and interpolated across the triangle for the fragment stage. */
-  | { readonly k: "varying"; readonly src: TslNode }
-  | { readonly k: "texture"; readonly sampler: TslNode; readonly uv: TslNode }
+  | { readonly k: "varying"; readonly src: TslNode; readonly interpolation?: "flat" | "smooth" }
+  | { readonly k: "texture"; readonly sampler: TslNode; readonly uv: TslNode; readonly level?: TslNode; readonly gradients?: readonly [TslNode, TslNode] }
   | { readonly k: "element"; readonly array: TslUniformArray; readonly index: TslNode }
   | { readonly k: "var"; readonly init: TslNode }
   | { readonly k: "loopIndex" }
@@ -539,6 +539,12 @@ export function opResultType(name: TslOpName, args: readonly TslNode[]): TslType
     case "exp2": case "log2": case "inverseSqrt": case "trunc": case "round": case "degrees": case "radians":
     case "dFdx": case "dFdy": case "fwidth":
       return promoteGen(name, types, false);
+    case "floatBitsToInt":
+      if (types[0] !== "float") tslError("tsl-type-mismatch", "floatBitsToInt requires float");
+      return "int";
+    case "intBitsToFloat":
+      if (types[0] !== "int") tslError("tsl-type-mismatch", "intBitsToFloat requires int");
+      return "float";
     case "hash":
       if (!isNumericScalar(types[0]!)) tslError("tsl-type-mismatch", "hash() takes a float seed; combine a vector into one number first (for example with dot)");
       return "float";
@@ -602,7 +608,7 @@ const ARITY: Readonly<Record<TslOpName, number>> = {
   lessThan: 2, greaterThan: 2, lessThanEqual: 2, greaterThanEqual: 2, equal: 2, notEqual: 2, and: 2, or: 2,
   mix: 3, smoothstep: 3, clamp: 3, select: 3,
   asin: 1, acos: 1, atan: 1, sinh: 1, cosh: 1, tanh: 1, asinh: 1, acosh: 1, atanh: 1, exp2: 1, log2: 1, inverseSqrt: 1,
-  trunc: 1, round: 1, degrees: 1, radians: 1, dFdx: 1, dFdy: 1, fwidth: 1, hash: 1, bitNot: 1,
+  trunc: 1, round: 1, degrees: 1, radians: 1, dFdx: 1, dFdy: 1, fwidth: 1, hash: 1, bitNot: 1, floatBitsToInt: 1, intBitsToFloat: 1,
   transpose: 1, determinant: 1, inverse: 1,
   reflect: 2, bitAnd: 2, bitOr: 2, bitXor: 2, shiftLeft: 2, shiftRight: 2,
   refract: 3, faceForward: 3
@@ -772,6 +778,12 @@ export function evalOp(name: TslOpName, args: readonly TslValue[], resultType: T
     case "radians": return cw((a) => a! * (Math.PI / 180));
     // A constant does not change from one pixel to the next. Non-constant derivatives never reach here (see interpret.ts).
     case "dFdx": case "dFdy": case "fwidth": return cw(() => 0);
+    case "floatBitsToInt":
+      hashScratch.setFloat32(0, values[0]![0]!);
+      return [hashScratch.getInt32(0)];
+    case "intBitsToFloat":
+      hashScratch.setInt32(0, values[0]![0]!);
+      return [hashScratch.getFloat32(0)];
     case "hash": return [tslHashValue(values[0]![0]!)];
     case "bitNot": return [~values[0]![0]!];
     case "bitAnd": return [values[0]![0]! & values[1]![0]!];
@@ -875,11 +887,12 @@ export function constructMatrix(type: "mat2" | "mat3" | "mat4", inputs: readonly
 }
 
 /** `varying(node)`: evaluate `node` once per vertex and interpolate it across the triangle. */
-export function varyingNode(input: TslInput): TslNode {
+export function varyingNode(input: TslInput, interpolation: "flat" | "smooth" = "smooth"): TslNode {
+  if (interpolation !== "flat" && interpolation !== "smooth") tslError("invalid-tsl-graph", "unsupported interpolation mode");
   const src = toNode(input);
   if (src.type !== "float" && !isVec(src.type)) tslError("tsl-type-mismatch", `varying() carries a float or a vector (got ${src.type})`);
   if (src.data.k === "const") return src;
-  return new TslNode(src.type, { k: "varying", src });
+  return new TslNode(src.type, { k: "varying", src, interpolation });
 }
 
 /* Swizzle accessors (x, y, z, w, xy, xyz, rgb, ...) defined once on the prototype. */

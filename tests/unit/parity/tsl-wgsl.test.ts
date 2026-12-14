@@ -181,7 +181,7 @@ describe("tsl to WGSL lowering", () => {
     expect(text(tsl.mul(v, 1e21))).toContain("1e+21");
   });
 
-  it("lowers Fn, If, Loop, variables and compound assignment; samples at mip 0 inside a branch", () => {
+  it("lowers Fn, If, Loop, variables and compound assignment; hoists invariant samples before divergent flow", () => {
     const handle = texture.data({ width: 1, height: 1, data: new Uint8Array([255, 128, 0, 255]) });
     const { fragment } = wgslOf({
       colorNode: tsl.Fn(() => {
@@ -206,8 +206,8 @@ describe("tsl to WGSL lowering", () => {
     expect(fragment).toContain("tslv0 *= 0.5;");
     expect(fragment).toContain("tslv1 += 1.0;");
     // WGSL allows implicit-derivative sampling only in uniform control flow.
-    expect(fragment).toContain("textureSampleLevel(u_uMapTexture, u_uMapSampler, input.vTslUv, 0.0)");
-    expect(fragment).not.toMatch(/\btextureSample\(/);
+    expect(fragment).toContain("textureSample(u_uMapTexture, u_uMapSampler, input.vTslUv)");
+    expect(fragment.indexOf("textureSample(")).toBeLessThan(fragment.indexOf("for (var tslLoopI"));
     expect(wgslProblems(fragment)).toEqual([]);
   });
 

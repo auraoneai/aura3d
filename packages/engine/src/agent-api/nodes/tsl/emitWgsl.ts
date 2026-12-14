@@ -11,9 +11,8 @@
  *   - `mod` is the floored form `x - y * floor(x / y)` (WGSL `%` truncates);
  *   - `pow` takes `max(abs(x), 1e-30)` as its base, like the GLSL prelude;
  *   - `select(cond, a, b)` maps to WGSL `select(b, a, cond)`;
- *   - a texture sampled inside an `If` or `Loop` body uses mip level 0,
- *     because WGSL only allows implicit-derivative sampling in uniform
- *     control flow. Sample outside the block to keep mip selection.
+ *   - implicit samples with invariant coordinates are hoisted before divergent flow.
+ *     Loop-dependent coordinates require an explicit level or gradients.
  */
 
 import {
@@ -27,6 +26,7 @@ import {
   type TslStatement,
   type TslType
 } from "./ir.js";
+import { hoistImplicitSamples } from "./sampling.js";
 import { tslHelperDeclarations, type TslHelperName } from "./helpers.js";
 
 /** The varyings a fragment stage can read, in the order both emitters assign them. */
@@ -253,7 +253,13 @@ class WgslStage {
       case "texture": {
         const name = lowered(this.registry.register(d.sampler));
         const uv = this.expr(d.uv);
-        const implicit = this.stage === "fragment" && this.depth === 1;
+        if (d.level) return this.materialize(node, `textureSampleLevel(${name}Texture, ${name}Sampler, ${uv}, ${this.expr(d.level)})`);
+        if (d.gradients) {
+          if (this.stage !== "fragment") tslError("invalid-tsl-graph", "gradient sampling requires the fragment stage");
+          return this.materialize(node, `textureSampleGrad(${name}Texture, ${name}Sampler, ${uv}, ${this.expr(d.gradients[0])}, ${this.expr(d.gradients[1])})`);
+        }
+        if (this.stage === "fragment" && this.depth !== 1) tslError("invalid-tsl-graph", "a control-dependent UV needs explicit level or gradients");
+        const implicit = this.stage === "fragment";
         return this.materialize(node, implicit
           ? `textureSample(${name}Texture, ${name}Sampler, ${uv})`
           : `textureSampleLevel(${name}Texture, ${name}Sampler, ${uv}, 0.0)`);
@@ -274,6 +280,7 @@ class WgslStage {
       }
       case "call": {
         for (const arg of d.args) this.expr(arg);
+        if (this.stage === "fragment" && this.depth === 1) hoistImplicitSamples(d.block, (sample) => this.expr(sample));
         this.statements(d.block);
         return this.remember(node, this.expr(d.result));
       }
@@ -368,6 +375,8 @@ class WgslStage {
       case "oneMinus": return `(1.0 - ${atom(to(0))})`;
       case "saturate": return `saturate(${to(0)})`;
       case "toFloat": return `f32(${this.expr(args[0]!)})`;
+      case "floatBitsToInt": return `bitcast<i32>(${this.expr(args[0]!)})`;
+      case "intBitsToFloat": return `bitcast<f32>(${this.expr(args[0]!)})`;
       case "toInt": return `i32(${this.expr(args[0]!)})`;
       case "select": return `select(${to(2)}, ${to(1)}, ${this.expr(args[0]!)})`;
       case "mod": {
@@ -485,7 +494,7 @@ export function emitTslWgsl(input: TslWgslInput): TslWgslStages {
     "struct TslVaryings {",
     "  @builtin(position) position: vec4<f32>,",
     ...varyings.map((key, index) => `  @location(${index}) ${VARYING[key].name}: ${WGSL_TYPE[VARYING[key].type]},`),
-    ...[...customVaryings].map(([node, name], index) => `  @location(${varyings.length + index}) ${name}: ${WGSL_TYPE[node.type]},`),
+    ...[...customVaryings].map(([node, name], index) => `  @location(${varyings.length + index}) ${node.data.k === "varying" && node.data.interpolation === "flat" ? "@interpolate(flat) " : ""}${name}: ${WGSL_TYPE[node.type]},`),
     "};"
   ];
   // The window position comes from the varyings struct when there is one, else from its own parameter.

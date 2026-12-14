@@ -23,6 +23,7 @@ import {
 } from "./ir.js";
 import type { AuraMaterialRenderOptions } from "../materialRenderOptions.js";
 import { emitTslWgsl } from "./emitWgsl.js";
+import { hoistImplicitSamples } from "./sampling.js";
 import { tslHelperDeclarations, type TslHelperName } from "./helpers.js";
 import { DEPTH_REMAPPED_WGSL_VERTEX, DEPTH_REMAPPED_WORLD_WGSL_VERTEX } from "../../compiler/customMaterial.js";
 
@@ -250,7 +251,15 @@ class StageEmitter {
         }
         return name;
       }
-      case "texture": return this.materialize(node, `texture(${this.expr(d.sampler)}, ${this.expr(d.uv)})`);
+      case "texture": {
+        const inputs = `${this.expr(d.sampler)}, ${this.expr(d.uv)}`;
+        if (d.level) return this.materialize(node, `textureLod(${inputs}, ${this.expr(d.level)})`);
+        if (d.gradients) {
+          if (this.stage !== "fragment") tslError("invalid-tsl-graph", "gradient sampling requires the fragment stage");
+          return this.materialize(node, `textureGrad(${inputs}, ${this.expr(d.gradients[0])}, ${this.expr(d.gradients[1])})`);
+        }
+        return this.materialize(node, `texture(${inputs})`);
+      }
       case "element": {
         const index = this.expr(d.index);
         const idx = d.index.type === "int" ? index : `int(${index})`;
@@ -269,6 +278,7 @@ class StageEmitter {
         // Call-site semantics: arguments are evaluated before the body, so a texture or other
         // expensive argument is computed once outside any loop/branch the body contains.
         for (const arg of d.args) this.expr(arg);
+        if (this.stage === "fragment" && this.depth === 1) hoistImplicitSamples(d.block, (sample) => this.expr(sample));
         this.statements(d.block);
         return this.remember(node, this.expr(d.result));
       }
@@ -322,6 +332,7 @@ class StageEmitter {
     if (DERIVATIVES.has(name)) this.assertDerivativeAllowed(name);
     switch (name) {
       case "transpose": case "determinant": case "inverse": return `${name}(${this.expr(args[0]!)})`;
+      case "floatBitsToInt": case "intBitsToFloat": return `${name}(${this.expr(args[0]!)})`;
       case "bitNot": return `(~${atom(this.expr(args[0]!))})`;
       case "hash":
         this.helpers.add("hash");
@@ -487,7 +498,7 @@ export function compileTslMaterial(options: TslMaterialNodeOptions): TslCompileR
   const needsVertex = position !== undefined || varyings.length > 0 || program.customVaryings.size > 0;
   const varyingDecls = (qualifier: "in" | "out"): string[] => [
     ...varyings.map((key) => `${qualifier} ${GLSL_TYPE[VARYING[key].type]} ${VARYING[key].name};`),
-    ...[...program.customVaryings].map(([node, name]) => `${qualifier} ${GLSL_TYPE[node.type]} ${name};`)
+    ...[...program.customVaryings].map(([node, name]) => `${node.data.k === "varying" && node.data.interpolation === "flat" ? "flat " : ""}${qualifier} ${GLSL_TYPE[node.type]} ${name};`)
   ];
   // The marker names the engine attributes this stage reads, so a geometry without them fails with a named error on
   // both back ends (WebGL2 would read zeros; WebGPU would reject the pipeline).

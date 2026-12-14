@@ -81,11 +81,25 @@ function uniformArray(values: readonly unknown[], type: TslUniformKind = "float"
 }
 
 /** `texture(handle, uvNode?, { name? })` → vec4. `handle` is whatever `material.custom` accepts for a texture2d uniform. */
-function texture(handle: unknown, uvNode?: TslInput, options: { readonly name?: string } = {}): TslNode {
+function texture(handle: unknown, uvNode?: TslInput, options: {
+  readonly name?: string;
+  readonly level?: TslInput;
+  readonly gradients?: readonly [TslInput, TslInput];
+} = {}): TslNode {
   if (options.name !== undefined && !IDENT.test(options.name)) tslError("invalid-tsl-graph", `texture name "${options.name}" is not a valid identifier`);
   const sampler = new TslNode("sampler2D", { k: "uniform", ...(options.name !== undefined ? { name: options.name } : {}), value: handle, specType: "texture2d" });
   const uv = uvNode === undefined ? builtin("uv") : toNode(uvNode);
   if (uv.type !== "vec2") tslError("tsl-type-mismatch", `texture() uv must be a vec2 (got ${uv.type})`);
+  if (options.level !== undefined) {
+    if (options.gradients !== undefined) tslError("invalid-tsl-graph", "choose either a mip level or a gradient pair");
+    const level = float(options.level);
+    return new TslNode("vec4", { k: "texture", sampler, uv, level });
+  }
+  if (options.gradients !== undefined) {
+    const [dx, dy] = options.gradients.map(toNode);
+    if (dx?.type !== "vec2" || dy?.type !== "vec2" || options.gradients.length !== 2) return tslError("tsl-type-mismatch", "texture gradients require two vec2 inputs");
+    return new TslNode("vec4", { k: "texture", sampler, uv, gradients: [dx, dy] });
+  }
   return new TslNode("vec4", { k: "texture", sampler, uv });
 }
 
@@ -133,7 +147,7 @@ export const TSL_SUPPORTED_NAMES = [
   "normalize", "length", "distance", "sin", "cos", "tan", "fract", "floor", "ceil", "sign", "sqrt", "exp", "log",
   "step", "atan2", "saturate", "oneMinus", "negate", "select",
   "lessThan", "greaterThan", "lessThanEqual", "greaterThanEqual", "equal", "notEqual", "and", "or", "not",
-  "Fn", "If", "Loop",
+  "Fn", "If", "Loop", "floatBitsToInt", "intBitsToFloat",
   // r187 parity (s12)
   ...TSL_MATH_NAMES,
   ...TSL_ACCESSOR_NAMES,
@@ -157,6 +171,7 @@ const tslCore = {
   uv: uvNode,
   uniform,
   uniformArray,
+  floatBitsToInt: unary("floatBitsToInt"), intBitsToFloat: unary("intBitsToFloat"),
   texture,
   color,
   float,

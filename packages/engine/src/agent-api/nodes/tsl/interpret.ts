@@ -17,7 +17,7 @@ export interface TslEvalContext {
   /** Per-uniform-node overrides (mirrors `handle.setUniform`). */
   readonly uniforms?: ReadonlyMap<TslNode, number | boolean | readonly number[]>;
   /** Texture sampler for `texture(handle, uv)` nodes (default: opaque white). */
-  readonly textures?: (handle: unknown, uv: readonly number[]) => readonly number[];
+  readonly textures?: (handle: unknown, uv: readonly number[], sampling?: { level?: number; gradients?: readonly [readonly number[], readonly number[]] }) => readonly number[];
   /**
    * Model-to-world matrix, 16 numbers in column-major order.
    * @example
@@ -180,7 +180,9 @@ export function evaluateTsl(node: TslNode, context: TslEvalContext = {}): TslVal
       case "varying": return value(d.src);
       case "texture": {
         const handle = d.sampler.data.k === "uniform" ? d.sampler.data.value : undefined;
-        const sample = context.textures?.(handle, value(d.uv).value) ?? [1, 1, 1, 1];
+        const sample = context.textures?.(handle, value(d.uv).value,
+          d.level ? { level: value(d.level).value[0]! } :
+            d.gradients ? { gradients: [value(d.gradients[0]).value, value(d.gradients[1]).value] } : undefined) ?? [1, 1, 1, 1];
         return { type: "vec4", value: sample };
       }
       case "element": {

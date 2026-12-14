@@ -103,7 +103,7 @@ export function lowerTslNodeForShaderGraph(input: TslInput, memo: Map<TslNode, T
       }
       case "texture": {
         const uv = visit(d.uv);
-        if (uv !== d.uv) result = new TslNode(node.type, { k: "texture", sampler: d.sampler, uv });
+        if (uv !== d.uv) result = new TslNode(node.type, { ...d, uv });
         break;
       }
       case "op": {
