@@ -65,7 +65,7 @@ import {
 } from "./GLTFLoader";
 import type { KTX2BasisTargetFormat, KTX2BasisTextureTranscoderOptions } from "./KTX2BasisTextureTranscoder";
 import { generateMikkTSpaceTangents, mikkTSpaceAvailable } from "./MikkTSpaceTangents";
-import { decodeImageInBrowser, gltfImageByteLimit, readImageBytes, resolveImageUrl } from "./gltf/ImageDecode";
+import { decodeImageInBrowser, gltfImageByteLimit, isKTX2BasisImage, readImageBytes, resolveImageUrl } from "./gltf/ImageDecode";
 import { createGLTFTextureResidencySource, gltfTextureFallback, type GLTFTextureFallback, type GLTFTextureResidencyMip } from "./gltf/GLTFTextureResidency.js";
 import type { TextureResidencySource } from "./TextureResidencyController.js";
 import { mergeAssetRequestOptions, redactAssetMessage, redactAssetUrl, requestIdentityDetails, validateAssetMaxBytes, type AssetLoadRequest } from "./AssetLoader";
@@ -119,7 +119,8 @@ export interface GLTFRenderResourceOptions {
    * resources releases the lease rather than disposing the textures; the cache
    * frees them when the last lease releases. Only anonymous or explicitly
    * scoped matching request policies may share. Cancellable requests and
-   * requests with their own progress callbacks use private textures.
+   * requests with their own progress callbacks use private textures except
+   * for built-in decodes of embedded raster images.
    */
   readonly sharedTextures?: import("./GLTFSharedTextureCache.js").GLTFSharedTextureCache;
   /**
@@ -628,9 +629,6 @@ export async function createGLTFRenderResources(
   const lifetime = new AbortController();
   const lifetimeSignal = new LoadContext({ signal: lifetime.signal }).signalFor(signal)!;
   const ownedMaterials = new Set<Material>();
-  // Shared texture factories cannot independently cancel or report progress
-  // to per-call callbacks. The inherited callback belongs to the asset itself
-  // and is common to every resource using that same asset.
   const privateTextures = new Set<Texture>();
   const onProgress = request?.onProgress ?? gltfImageRequestProgress(asset);
   const scene = asset.createScene({
@@ -641,6 +639,12 @@ export async function createGLTFRenderResources(
   // Each eligible resource pins the cache even before a deferred material
   // variant starts a decode. Individual image policies are checked separately.
   let sharedTextureLease: GLTFSharedTextureLease | null = null;
+  const shareWithSubscriberHooks = !decodeBaseOptions.imageDecoder && !decodeBaseOptions.ktx2BasisTranscoderOptions?.signal;
+  const hasSubscriberHooks = Boolean(signal || request?.onProgress || decodeBaseOptions.ktx2BasisTranscoderOptions?.signal);
+  // The built-in decoder never emits transfer progress for buffer-view images.
+  // Only the caller's wait needs its signal; the shared cache owns the decode.
+  const canShareImage = (image: GLTFImageAsset): boolean => !hasSubscriberHooks ||
+    (shareWithSubscriberHooks && image.data !== undefined && image.uri === undefined && !isKTX2BasisImage(image));
 
   // P5-1: per-image colour-space intent, resolved once from material slot usage and passed
   // into the C-16 decode options (`ktx2BasisTranscoderOptions.colorSpace`) so a
@@ -746,7 +750,7 @@ export async function createGLTFRenderResources(
           const effectiveRequest = externalUri
             ? { ...identityRequest, ...(onProgress ? { onProgress } : {}) }
             : imageMaxBytes === undefined ? request : { ...request, maxBytes: imageMaxBytes };
-          if (sharedTextureLease) {
+          if (sharedTextureLease && canShareImage(image)) {
             let imageUrl: string | undefined;
             try { imageUrl = externalUri ? resolveImageUrl(asset.url, externalUri) : asset.url; }
             catch { /* A custom decoder may handle an otherwise unresolvable URI privately. */ }
@@ -758,7 +762,10 @@ export async function createGLTFRenderResources(
                   decodeBaseOptions.ktx2BasisTargetFormat ?? "",
                   decodeBaseOptions.materialsR185 === true, decodeBaseOptions.qrAssets === true, maxTextureSize ?? "",
                   textureBudget ?? "", gltfResourceObjectId(textureBudgetDevice), cacheKey, identity.key].join(":");
-                return await waitForResource(sharedTextureLease.getOrCreate(sharedKey, () => createTexture(undefined, effectiveRequest)), lifetimeSignal);
+                const sharedRequest = hasSubscriberHooks && effectiveRequest
+                  ? { ...effectiveRequest, signal: undefined, onProgress: undefined }
+                  : effectiveRequest;
+                return await waitForResource(sharedTextureLease.getOrCreate(sharedKey, () => createTexture(undefined, sharedRequest)), lifetimeSignal);
               }
             }
           }
@@ -857,7 +864,7 @@ export async function createGLTFRenderResources(
   };
 
   try {
-    if (decodeBaseOptions.sharedTextures && !signal && !decodeBaseOptions.ktx2BasisTranscoderOptions?.signal && !request?.onProgress) {
+    if (decodeBaseOptions.sharedTextures && asset.images.some(canShareImage)) {
       const documentRequest = gltfImageRequestOptions(asset, asset.url, request);
       const documentIdentity = await requestIdentityDetails(documentRequest, asset.url);
       throwIfResourceAborted(lifetimeSignal);

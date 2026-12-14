@@ -1,4 +1,5 @@
 import { webcrypto } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { GLTFLoader } from "../../../packages/assets/src/GLTFLoader";
 import { createGLTFRenderResources, type GLTFRenderResources } from "../../../packages/assets/src/GLTFRenderResources";
@@ -213,6 +214,45 @@ describe("glTF device-partitioned decode budgets", () => {
       expect(resized.close).not.toHaveBeenCalled();
     } finally { pipeline.dispose(); }
     expect(resized.close).toHaveBeenCalledOnce();
+  });
+
+  it("shares capped embedded bitmaps across independently cancellable production loads", async () => {
+    const url = "https://assets.invalid/avocado.glb";
+    const glb = readFileSync("fixtures/asset-corpus/avocado.glb");
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(glb)));
+    const sources: { width: number; height: number; close: ReturnType<typeof vi.fn> }[] = [];
+    vi.stubGlobal("createImageBitmap", vi.fn(async (_blob: Blob, options?: ImageBitmapOptions) => {
+      const source = { width: options?.resizeWidth ?? 2048, height: options?.resizeHeight ?? 2048, close: vi.fn() };
+      sources.push(source);
+      return source;
+    }));
+    const cache = new GLTFSharedTextureCache();
+    const firstAbort = new AbortController();
+    const secondAbort = new AbortController();
+    const load = (assetId: string, signal: AbortSignal) => loadProductionGLTFRenderPipeline({
+      url, assetId, maxTextureSize: 1024, sharedTextures: cache,
+      request: { credentials: "omit", signal, onProgress: vi.fn() }
+    });
+    const first = await load("first", firstAbort.signal);
+    let second: Awaited<ReturnType<typeof load>> | undefined;
+    try {
+      const firstTextures = [...first.resources.textureLibrary.values()];
+      const bitmapCount = sources.length;
+      expect(firstTextures.length).toBeGreaterThan(0);
+      second = await load("second", secondAbort.signal);
+      expect(sources).toHaveLength(bitmapCount);
+      [...second.resources.textureLibrary.values()].forEach((texture, index) => {
+        expect(texture).toBe(firstTextures[index]);
+        expect([texture.width, texture.height]).toEqual([1024, 1024]);
+      });
+      firstAbort.abort();
+      await first.disposeAsync();
+      expect(firstTextures.every((texture) => !texture.disposed)).toBe(true);
+    } finally {
+      await first.disposeAsync();
+      await second?.disposeAsync();
+    }
+    expect(sources.every((source) => source.close.mock.calls.length === 1)).toBe(true);
   });
 
   it("snapshots the production pipeline's budget device and limits before asynchronous parsing", async () => {
