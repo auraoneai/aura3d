@@ -142,8 +142,12 @@ describe("N7 material.standard is material.pbr", () => {
 
   it("keeps the three.js option normalisation and OPTION_IGNORED notes", () => {
     expect(material.standard({ side: "double" } as never)).toEqual(material.pbr({ doubleSided: true }));
-    const notes = materialIgnoredOptions(material.standard({ color: "#fff", wireframe: true } as never));
-    expect(notes.join(" ")).toMatch(/"wireframe".*geometry\.wireframe/);
+    // r187 parity (s04b): wireframe is a real material option now, so it is carried and no longer reported.
+    expect(materialIgnoredOptions(material.standard({ color: "#fff", wireframe: true }))).toEqual([]);
+    expect(material.standard({ color: "#fff", wireframe: true }).wireframe).toBe(true);
+    // A three.js name that still has no effect is still reported, with the Aura3D spelling.
+    const notes = materialIgnoredOptions(material.standard({ color: "#fff", aoMap: {} } as never));
+    expect(notes.join(" ")).toMatch(/"aoMap".*occlusionMap/);
   });
 });
 

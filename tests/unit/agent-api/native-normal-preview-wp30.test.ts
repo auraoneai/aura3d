@@ -36,7 +36,7 @@ describe("WP-30 public normal preview", () => {
       expect(() => material.normal({ side } as never)).toThrow(/material\.normal.*side/i);
     }
     for (const extra of [
-      { opacity: 0.5 }, { wireframe: true }, { clipping: {} },
+      { opacity: 0.5 }, { lineWidth: 2 }, { clipping: {} },
       { normalMap: {} }, { flatShading: true }, { depthMode: "reversed" }
     ]) {
       expect(() => material.normal(extra as never)).toThrow(/material\.normal.*unsupported option/i);

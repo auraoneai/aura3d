@@ -849,7 +849,7 @@ function matcapMaterialBase(options: AuraMatcapMaterialOptions): AuraMaterialSpe
 }
 
 /** Create an immutable native preview spec, not a custom-shader alias. */
-export function depthPreviewMaterial(options: AuraDepthPreviewMaterialOptions & Pick<AuraMaterialRenderOptions, "polygonOffset" | "colorWrite" | "stencil"> = {}): AuraMaterialSpec {
+export function depthPreviewMaterial(options: AuraDepthPreviewMaterialOptions & Pick<AuraMaterialRenderOptions, "polygonOffset" | "colorWrite" | "stencil"> & Pick<AuraCarriedMaterialOptions, "wireframe"> = {}): AuraMaterialSpec {
   return carryMaterialRenderOptions("material.depth", options, depthPreviewMaterialBase, DEPTH_PREVIEW_CARRY);
 }
 
@@ -901,7 +901,7 @@ function distanceMaterialBase(options: AuraDistanceMaterialOptions = {}): AuraMa
   }, "material.distance");
 }
 
-export function shadowMaterial(options: AuraShadowMaterialOptions & AuraMaterialRenderOptions = {}): AuraMaterialSpec {
+export function shadowMaterial(options: AuraShadowMaterialOptions & AuraMaterialRenderOptions & Pick<AuraCarriedMaterialOptions, "wireframe"> = {}): AuraMaterialSpec {
   return carryMaterialRenderOptions("material.shadow", options, shadowMaterialBase);
 }
 
@@ -1000,7 +1000,7 @@ export const material = /* @__PURE__ */ lazyNamespace(() => ({
   caustics: (options: Parameters<typeof causticsMaterial>[0] & AuraCarriedMaterialOptions = {}): AuraMaterialSpec =>
     carryMaterialRenderOptions("material.caustics", options, causticsMaterial, CARRY_DEPTH_WRITE),
   /** Lane 514: soft additive beam shader for a cone or cylinder (`AuraLightBeamMaterialOptions`). */
-  lightBeam: (options: Parameters<typeof lightBeamMaterial>[0] & AuraMaterialRenderOptions = {}): AuraMaterialSpec =>
+  lightBeam: (options: Parameters<typeof lightBeamMaterial>[0] & AuraMaterialRenderOptions & Pick<AuraCarriedMaterialOptions, "wireframe"> = {}): AuraMaterialSpec =>
     carryMaterialRenderOptions("material.lightBeam", options, lightBeamMaterial),
   /**
    * An unlit material that takes its whole look from one "material capture" image: each pixel is coloured by
@@ -1058,7 +1058,7 @@ export const material = /* @__PURE__ */ lazyNamespace(() => ({
    */
   shadow: shadowMaterial,
   /** Node material from a persistent graph or the existing TSL expression API. */
-  node: (options: TslMaterialNodeOptions | ShaderGraphMaterialOptions): AuraMaterialSpec =>
+  node: (options: (TslMaterialNodeOptions | ShaderGraphMaterialOptions) & Pick<AuraCarriedMaterialOptions, "wireframe">): AuraMaterialSpec =>
     carryMaterialRenderOptions("material.node", options, nodeMaterial as (options?: TslMaterialNodeOptions | ShaderGraphMaterialOptions) => AuraMaterialSpec),
 
   /**

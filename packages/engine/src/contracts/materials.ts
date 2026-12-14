@@ -108,6 +108,17 @@ export interface AuraModelMaterialOverride {
    * scene().add(model(rock, { materialOverrides: [{ flatShading: true }] }));
    */
   readonly flatShading?: boolean;
+  /**
+   * `true` draws the edges of the material's triangles as one-pixel lines (three.js `wireframe`). Like `flatShading`
+   * it can also be changed after load with `handle.materials.setMaterialOverrides`.
+   *
+   * @example
+   * import { model, scene, type AuraAssetRef } from "@aura3d/engine";
+   *
+   * declare const robot: AuraAssetRef<"model">;
+   * scene().add(model(robot, { materialOverrides: [{ target: "Shell", wireframe: true }] }));
+   */
+  readonly wireframe?: boolean;
 }
 // AuraModelOptions additions: materialOverrides?: readonly AuraModelMaterialOverride[]; variant?: string
 export interface AuraResolvedMaterialInfo { readonly name: string; readonly featureKey: string; readonly baseColorFactor: readonly [number, number, number, number]; readonly enabledMaps: readonly string[]; readonly extensions: readonly string[]; readonly lightsEvaluated: "uniform-16" | "clustered"; readonly warnings: readonly string[]; }
