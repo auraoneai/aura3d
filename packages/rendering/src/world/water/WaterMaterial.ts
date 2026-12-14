@@ -112,6 +112,7 @@ const WATER_PORTABLE_BINDINGS: readonly PortableShaderBinding[] = [
   { name: "u_viewProjection", kind: "mat4" },
   { name: "u_worldOffset", kind: "vec3" },
   { name: "u_waterHeight", kind: "float" },
+  { name: "u_depthMode", kind: "vec2" },
   { name: "u_waves", kind: "vec4", arrayLength: 8 },
   { name: "u_waveSpeed", kind: "vec4", arrayLength: 8 },
   { name: "u_waveCount", kind: "float" },
@@ -201,7 +202,10 @@ fn a3dGerstnerPhase(i: i32, xz: vec2<f32>) -> vec3<f32> {
 /** Shared fragment helpers (water chunk + world light fallback), WGSL. */
 const WATER_HELPERS_WGSL = /* wgsl */ `
 fn a3dTex(t: texture_2d<f32>, s: sampler, uv: vec2<f32>) -> vec4<f32> { return textureSampleLevel(t, s, uv, 0.0); }
-fn a3dWaterLinearDepth(z: f32) -> f32 {
+fn a3dWaterLinearDepth(windowDepth: f32) -> f32 {
+  let z = select(windowDepth, 1.0 - windowDepth, aura.u_depthMode.y == 1.0);
+  if (aura.u_depthMode.y == 2.0) { return aura.u_near * pow(aura.u_far / aura.u_near, z); }
+  if (aura.u_depthMode.x > 0.5) { return mix(aura.u_near, aura.u_far, z); }
   return (2.0 * aura.u_near * aura.u_far) / (aura.u_far + aura.u_near - (z * 2.0 - 1.0) * (aura.u_far - aura.u_near));
 }
 fn a3dWaterSceneLinearDepth(uv: vec2<f32>) -> f32 {
@@ -298,15 +302,15 @@ ${WATER_HELPERS_WGSL}
 @fragment fn fs_main(in: WaterVarying) -> @location(0) vec4<f32> {
   if (in.shore < 0.0) { discard; }
   let n = a3dWaterNormal(in.waveNormal, in.xz, aura.u_time);
-  let V = normalize(in.worldPosition - aura.u_cameraPosition);
+  let ray = in.worldPosition - aura.u_cameraPosition;
+  let path = length(ray);
+  let V = ray / max(path, 1e-4);
   let cosI = clamp(dot(-V, -n), 0.0, 1.0);
   let sinT2 = 1.33 * 1.33 * (1.0 - cosI * cosI);
-  var color: vec3<f32>;
-  if (sinT2 > 1.0) {
-    color = mix(aura.u_deepGradient, aura.u_surfaceColor, clamp(in.worldPosition.y / aura.u_waterHeight, 0.0, 1.0));
-  } else {
-    color = mix(aura.u_deepGradient, aura.u_surfaceColor, clamp(in.worldPosition.y / max(aura.u_waterHeight, 0.01), 0.0, 1.0))
-          + aura.u_sunColor * 0.35 * a3dWaterFresnel(n, -V);
+  let T = exp(-max(aura.u_absorption, vec3<f32>(0.0)) * min(path, 1000.0));
+  var color = mix(aura.u_deepGradient, aura.u_surfaceColor, T);
+  if (sinT2 <= 1.0) {
+    color += T * aura.u_sunColor * 0.35 * a3dWaterFresnel(n, -V);
   }
   return vec4<f32>(a3dApplyFog(color, in.worldPosition), 1.0);
 }
@@ -350,18 +354,17 @@ uniform float u_waterHeight;   // rest surface Y (declared in the vertex stage t
 void main() {
   if (v_shore < 0.0) discard; // outside the polygon / circle shape (the grid is the shape's bounding square)
   vec3 n = a3dWaterNormal(v_waveNormal, v_xz, u_time);
-  vec3 V = normalize(v_worldPosition - u_cameraPosition); // view ray upward
+  vec3 ray = v_worldPosition - u_cameraPosition;
+  float path = length(ray);
+  vec3 V = ray / max(path, 1e-4);
   float cosI = clamp(dot(-V, -n), 0.0, 1.0);
   // Snell's window: total internal reflection beyond the 48.6° critical cone
   // (sin²θc = 1/1.33²). Below it the surface refracts the sky gradient.
   float sinT2 = 1.33 * 1.33 * (1.0 - cosI * cosI);
-  vec3 color;
-  if (sinT2 > 1.0) {
-    // TIR: reflect the underwater background back down
-    color = mix(u_deepGradient, u_surfaceColor, clamp(v_worldPosition.y / u_waterHeight, 0.0, 1.0));
-  } else {
-    color = mix(u_deepGradient, u_surfaceColor, clamp(v_worldPosition.y / max(u_waterHeight, 0.01), 0.0, 1.0))
-          + a3dSunIrradiance() * 0.35 * a3dWaterFresnel(n, -V);
+  vec3 T = exp(-max(u_absorption, vec3(0.0)) * min(path, 1000.0));
+  vec3 color = mix(u_deepGradient, u_surfaceColor, T);
+  if (sinT2 <= 1.0) {
+    color += T * a3dSunIrradiance() * 0.35 * a3dWaterFresnel(n, -V);
   }
   o_color = vec4(a3dApplyFog(color, v_worldPosition), 1.0);
 }

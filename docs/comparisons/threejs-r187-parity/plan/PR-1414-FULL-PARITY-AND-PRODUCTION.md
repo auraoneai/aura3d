@@ -898,6 +898,8 @@ Produce a candidate version recommendation and changelog based on actual compati
 
 Create `tests/browser/view-resource-plan.spec.ts`. Run two applications, two cameras, a mirror and two pools through 100 resize/remount cycles. Force the lowest supported color attachment limit, an unsupported float format, a lost device and an interrupted compile. Require exact dependency order, no sampling from the wrong generation, no extra direct-path targets and ≤1 pixel depth-edge disagreement across backends. Report transient peak against the WP09 layout, draws and clears introduced by splitting a pass. Allocation failure selects a declared lower plan only outside locked comparisons.
 
+**Partial implementation (item 5):** The runtime render graph restores the caller's render target when a synchronous or asynchronous pass fails. This does not close the history, held-presentation or device-loss gates.
+
 ### WP21 — Coherent environments and cinematic effects
 
 **P1 · XL · Worlds after WP06/09/11, with P0 water repairs independent of the new effects.** Create `packages/engine/src/agent-api/world/environmentProfile.ts` and `packages/rendering/src/atmosphere/MediumIntegrator.ts`. Extend world water and existing weather APIs with a versioned profile for sun direction, illuminance, sky, visibility in meters, wind vector, height query, water level and seed. Share immutable time and coordinates across surfaces, vegetation, particle simulation and shadows. Artist overrides remain explicit.
@@ -907,6 +909,8 @@ Create `tests/browser/view-resource-plan.spec.ts`. Run two applications, two cam
 - **Effects.** `packages/engine/src/production-runtime/effects/WeatherVolume.ts:1` feeds CPU weather and splash instances. `production-runtime/RootGpuParticleWorkload.ts:21` demonstrates a specialized route. Reuse `packages/rendering/src/vfx/ParticleGpuSim.ts:329`, `ProceduralVolumeEmitter.ts:171`, `RibbonPass.ts:34` and `LowResParticles.ts:44`. Create `packages/engine/src/agent-api/nodes/emitterGraph.ts` for seeded spawn, curl forces, collision, color and opacity curves, ribbons, flipbooks, light events and distortion. Bound spawns, reuse slots and share storage directly with draw on GPU. Offer GL texture simulation for supported operations and explicit CPU limits otherwise. Fade at depth intersections, resolve smoke before additive sparks, provide a reactive mask and stop emission cleanly. Count CPU simulation, GPU integration, overdraw, uploads and composite separately.
 
 Create `tests/browser/world-profile.spec.ts` for B04/B05/B07. Require deterministic replay after rewind, zero weather below sealed roofs, visible ground splashes within one frame, no particles from dead emitters and no retained buffers after 100 start/stop cycles. Benchmark full and half resolution, verify transmittance within 3% on homogeneous media and report cost per million covered samples. No mandatory volume allocation in a clear scene.
+
+**Partial implementation (Water / WP11 prerequisites):** The water scene-copy pass has a native WGSL path; it can reuse a shared color copy and packs the shared native depth copy before binding it. Refraction is selected per surface. Camera submersion follows the Gerstner surface inside the water footprint, and underwater attenuation uses a bounded view-ray length instead of dividing by water elevation. Device-double tests cover these paths; the B05 GPU and pixel gates, reflection isolation, and the rest of the environment work remain open.
 
 ### WP22 — Character and stylized rendering
 

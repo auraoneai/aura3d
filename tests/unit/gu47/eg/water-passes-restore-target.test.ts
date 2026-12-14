@@ -8,7 +8,7 @@ import { describe, expect, it } from "vitest";
 import { lookAtMat4, multiplyMat4, perspectiveMat4 } from "@aura3d/scene";
 import { FRAME_RESOURCES } from "../../../../packages/rendering/src/contracts/frameGraph";
 import { toFrameCamera } from "../../../../packages/rendering/src/renderer/FrameGraph";
-import { sceneCopyFallbackPass } from "../../../../packages/rendering/src/world/water/SceneCopyFallback";
+import { sceneCopyFallbackPass, sceneCopyTextures } from "../../../../packages/rendering/src/world/water/SceneCopyFallback";
 import { reflectionViewPass } from "../../../../packages/rendering/src/world/water/ReflectionViewPass";
 
 function trackingDevice(initial: object) {
@@ -33,6 +33,19 @@ describe("GU47 phase 2 world.water passes restore the bound render target", () =
     const ctx = { blackboard, sceneDepth: { available: true, texture: { label: "scene-depth" }, linearize: { near: 0.1, far: 300 } } };
     sceneCopyFallbackPass(ctx as never).execute({ device, width: 64, height: 32 } as never);
     expect(device.getRenderTarget()).toBe(sceneTarget);
+  });
+
+  it("restores the scene target and publishes neither copy when the depth draw fails", () => {
+    const sceneTarget = { label: "scene-hdr" };
+    const device = trackingDevice(sceneTarget);
+    const failure = new Error("depth copy failed");
+    let draws = 0;
+    device.draw = () => { if (++draws === 2) throw failure; };
+    const blackboard = new Map<string, unknown>([[FRAME_RESOURCES.sceneColor, { label: "scene-color" }]]);
+    const ctx = { blackboard, sceneDepth: { available: true, texture: { label: "scene-depth" }, linearize: { near: 0.1, far: 300 } } };
+    expect(() => sceneCopyFallbackPass(ctx as never).execute({ device, width: 64, height: 32 } as never)).toThrow(failure);
+    expect(device.getRenderTarget()).toBe(sceneTarget);
+    expect(sceneCopyTextures(ctx as never)).toEqual({ color: null, depth: null, shared: false });
   });
 
   it("planar reflection hands back the scene target after drawing the mirror view", () => {
