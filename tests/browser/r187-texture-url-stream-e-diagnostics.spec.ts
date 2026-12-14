@@ -10,6 +10,38 @@ let server: ExampleDevServer;
 test.beforeAll(async () => { server = await startExampleDevServer(); });
 test.afterAll(async () => { await server.close(); });
 
+test("R187-443 decodes a Basis texture with local assets and reports the absent codec", async ({ page }, info) => {
+  const url = "/fixtures/r187/basis-local.ktx2";
+  const encoded = await encodeBasisFixture(false, false, true);
+  await page.route("**/*", route => {
+    const request = new URL(route.request().url());
+    if (request.origin !== server.origin) return route.abort();
+    if (request.pathname === url) return route.fulfill({ body: Buffer.from(encoded), contentType: "image/ktx2" });
+    if (request.pathname.startsWith("/r187-no-codecs/")) return route.fulfill({ status: 404 });
+    return route.continue();
+  });
+  await page.goto(`${server.origin}/tests/browser/rendering-webgpu-harness.html`);
+  const result = await page.evaluate(async ({ origin, url }) => {
+    const { texture } = await import(origin + "/packages/engine/src/public/index.ts") as typeof import("../../packages/engine/src/public/index");
+    const { createAssetDecoderRegistry } =
+      await import(origin + "/packages/assets/src/browser-index.ts") as typeof import("../../packages/assets/src/browser-index");
+    const loaded = await texture.load(url);
+    try {
+      const { width, height, format } = loaded.texture;
+      const registry = createAssetDecoderRegistry({
+        basePath: "/r187-no-codecs/", maxTextureSize: 8, workerCount: 1,
+        capabilities: { astc: false, bptc: false, etc2: false, s3tc: false, s3tcSrgb: false }
+      });
+      try {
+        const missing = await registry.require(["ktx2"]).then(() => null, (error: Error) => error.name);
+        return { width, height, format, missing };
+      } finally { await registry.disposeAsync(); }
+    } finally { loaded.dispose(); }
+  }, { origin: server.origin, url });
+  expect(result).toEqual({ width: 8, height: 8, format: "rgba8", missing: "AssetDecoderUnavailable" });
+  await info.attach("R187-443-local-basis-codec", { body: JSON.stringify(result), contentType: "application/json" });
+});
+
 test("R187-470 loads asymmetric PNG, HDR and EXR and cleans up an aborted PNG decode", async ({ page }, info) => {
   const root = "/fixtures/r187/url-formats/";
   const png = encodePng(2, 2, [[255, 0, 0, 255], [0, 255, 0, 255], [0, 0, 255, 255], [255, 255, 0, 255]]);
