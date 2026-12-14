@@ -30,7 +30,7 @@ export const BANK_CAMERA_TARGET: readonly [number, number, number] = [0.1, 0.02,
 export const BANK_CAMERA_FOV = 40;
 /** Runtime id of the lamp's key spot. */
 export const KEY_SPOT_NODE = "pendant-spot";
-export const KEY_SPOT_INTENSITY = 52;
+export const KEY_SPOT_INTENSITY = 53;
 export const KEY_SPOT_POSITION: readonly [number, number, number] = [0, 0.98, 0];
 /** Underside of the canopy lamp above the cloth (regulation ~1 m). */
 export const LAMP_SHADE_RIM_Y = 1.0;
@@ -498,6 +498,11 @@ export function buildBankScene(hdriUrl: string) {
       angle: 1.0,
       penumbra: 0.7,
       decay: 1.6,
+      // 5.9 honours `decay` (5.8 always used 2): at 1.6 the cloth edges and rails (1.4-1.8 m from the lamp) read
+      // 15-25% brighter and the table flatter. A 2.8 m range window plus 53 (was 52) restores the 5.8.1 falloff on the
+      // real GPU (Apple Metal stills: cloth centre/near edge/far end/rail within 2% of 5.8.1) and drops the floor
+      // beyond the cone into the dark, as the direction asks.
+      distance: 2.8,
       // 5.8.0: `camera` gives the lamp its own 1024 px shadow block (without it the spot used the shared 256 px tile and
       // `mapSize` was ignored), so the balls cast tight contact shadows on the cloth. 1024, not 2048: the engine's local
       // block plan caps a spot tile at maxAtlas / 3 without flooring it, so 2048 gives a fractional scissor and no frame.
