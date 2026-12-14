@@ -44,7 +44,7 @@ and version, retains every emitted module and successful bundle, and writes
 
 ## Results
 
-Measured Aura3D commit: `a571dd25116d79cc54cd8ff0e22293b18328a230` (batch 28).
+Measured Aura3D commit: `47f4c743f033c4fc92bb4ce130dc29dd981bd566` (batch 29).
 [Summary](./r187-evaluation-summary.json) ·
 [All 100 per-port receipts](./r187-evaluation-results.jsonl) (one JSON object per line).
 
@@ -52,7 +52,7 @@ Measured Aura3D commit: `a571dd25116d79cc54cd8ff0e22293b18328a230` (batch 28).
 | --- | ---: | ---: | ---: | ---: |
 | Existing M1 counter | 37 | 177 (+77) | 40 (+20) | 0 |
 | Expanded mapping table (including generated rows) | 37 | 181 (+81) | 40 (+20) | 0 |
-| Occurrences in the 100 port reports | 149 | 2,169 (+2,069) | 242 (+222) | 0 |
+| Occurrences in the 100 port reports | 149 | 2,167 (+2,067) | 242 (+222) | 0 |
 
 M1 counts table rows, not occurrences. The corpus totals count repeat
 occurrences in different call sites and programs; they are reported separately
@@ -69,10 +69,11 @@ was marked exact or changed the gate.
 | --- | ---: | --- |
 | Browser bundle | 16 | 84 failed: 82 retained Three.js package imports and two could not resolve Node built-ins from the assets package's browser source graph |
 | Entry syntax | 100 | 0 |
-| Browser execution | Not measured | 2 pending ACR, 84 failed their bundle, 14 have unresolved JavaScript names |
+| Browser execution | Not measured | 4 pending ACR, 84 failed their bundle, 12 have unresolved JavaScript names |
 
-14 bundled entries are still not runnable as emitted. `webgl_geometry_cube`
-and `webgl_materials_texture_canvas` cleared the static and bundle
+12 bundled entries are still not runnable as emitted. The two lifecycle
+examples, `webgl_geometry_cube` and `webgl_materials_texture_canvas`,
+and the HDR and EXR image viewers cleared the static and bundle
 prerequisites. The receipts record
 zero manual edits during measurement, not zero manual edits needed. Visual
 or behavioral equivalence, installed-package behavior and coverage of every
@@ -343,6 +344,16 @@ the overlay's reset schema. The lil-gui imports in
 `webgl_lights_hemisphere` and `webgl_materials_physical_transmission`
 are gone; both still fail to bundle due to other add-on imports.
 M1, build, and clean-bundle tallies are unchanged.
+
+### Batch 29: orthographic HDR and EXR viewers
+
+The rewrite recognizes responsive image viewers with on-demand source
+rendering and uses the native texture decoder, orthographic camera,
+UV-mapped image plane, and output exposure controls. It is not tied to
+example filenames. `webgl_loader_texture_hdr` and
+`webgl_loader_texture_exr` now bundle without unresolved JavaScript names.
+The new total is four eligible examples; the ten-port ACR trigger is not
+met. No browser checks were run.
 
 ## Remaining gaps and public routes
 
