@@ -54,7 +54,13 @@ export default defineArtDirection({
     ...(["duneViaduct", "duneGatehouse", "duneCanyonGate", "duneRelayTower", "duneObelisk", "duneMesa", "duneStall", "duneSignalPylon", "duneBannerMast"] as const).map((assetKey) => (
       { role: "world" as const, assetKey, kit: "K4" as const, maxTriangles: 60000, textureSet: "BC+N+ORM" as const, maxTextureSize: 1024 as const }
     )),
-    { role: "prop", assetKey: "duneTowShell", kit: "K2", maxTriangles: 20000, textureSet: "BC+N+ORM", maxTextureSize: 1024 }
+    { role: "prop", assetKey: "duneTowShell", kit: "K2", maxTriangles: 20000, textureSet: "BC+N+ORM", maxTextureSize: 1024 },
+    // Meshy-6 PBR pass (apps/showcase-silt-and-signal-port/src/meshy-assets.ts): chapter landmarks mounted by the createIdol*
+    // builders in art/idolModels.ts. Measured GLB triangles: duneStoneArch 50,738, duneAdobeHouseA 44,986, duneAdobeHouseB 33,104,
+    // duneWindmill 34,320, duneRuinPillar 23,558; 1024 px BC+N+ORM maps.
+    ...(["duneStoneArch", "duneAdobeHouseA", "duneAdobeHouseB", "duneWindmill", "duneRuinPillar"] as const).map((assetKey) => (
+      { role: "set-dressing" as const, assetKey, maxTriangles: 60000, textureSet: "BC+N+ORM" as const, maxTextureSize: 1024 as const }
+    ))
   ],
   vfx: [
     { event: "board-low-fast", kind: "silt-sand-wake" },

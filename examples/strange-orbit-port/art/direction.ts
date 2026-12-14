@@ -65,7 +65,10 @@ export default defineArtDirection({
     { role: "set-dressing", assetKey: "cgSolarArray", maxTriangles: 40000, textureSet: "BC+N+ORM", maxTextureSize: 1024 },
     { role: "set-dressing", assetKey: "cgTrailer", maxTriangles: 40000, textureSet: "BC+N+ORM", maxTextureSize: 1024 },
     { role: "set-dressing", assetKey: "cgFuelTank", maxTriangles: 40000, textureSet: "BC+N+ORM", maxTextureSize: 1024 },
-    { role: "set-dressing", assetKey: "cgGantry", maxTriangles: 40000, textureSet: "BC+N+ORM", maxTextureSize: 1024 }
+    { role: "set-dressing", assetKey: "cgGantry", maxTriangles: 40000, textureSet: "BC+N+ORM", maxTextureSize: 1024 },
+    // Meshy-6 PBR pass (apps/showcase-strange-orbit-port/src/meshy-assets.ts): instanced course-side boulders mounted by
+    // buildWorld in world.ts. Measured GLB triangles: 50,590; 1024 px BC+N+ORM maps.
+    { role: "set-dressing", assetKey: "cgMoonBoulder", maxTriangles: 60000, textureSet: "BC+N+ORM", maxTextureSize: 1024 }
   ],
   vfx: [
     { event: "land", kind: "craterline-land-dust" },
