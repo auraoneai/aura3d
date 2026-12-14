@@ -123,6 +123,8 @@ Simple orthographic HDR/EXR image viewers can move together to the native app, i
 
 A viewport-filling shader quad with one float time uniform can move to a native custom material and frame callback. Standalone GLSL1 shader scripts remain in the HTML; the generated module updates legacy varyings and the fragment output for WebGL2 and renames the authored time uniform to avoid the engine's built-in clock. Shader scripts depending on Three-specific chunks or renderer state still require a manual port.
 
+An unindexed raw-shader triangle mesh using normalized four-channel byte colors, the standard position and matrix inputs, and a frame-updated float uniform can move to native custom geometry and material. Aura's transparent custom materials disable depth writes, so overlapping triangles can blend differently. The viewport app owns resizing and frame updates; a recognized Stats.js panel is replaced by the app diagnostics overlay.
+
 ### Off-center orthographic cameras
 
 For a manual port with explicit bounds, import `OrthographicCamera` from `@aura3d/engine/renderer` and pass

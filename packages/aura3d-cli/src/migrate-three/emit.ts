@@ -23,6 +23,7 @@ import { migrateTuneGui } from "./gui.js";
 import { migrateHdrTextureImports } from "./hdr-texture.js";
 import { migrateImageViewer } from "./image-viewer.js";
 import { migrateViewportShader } from "./viewport-shader.js";
+import { migrateRawShader } from "./raw-shader.js";
 import { migrateLiveTextures } from "./live-texture.js";
 import { threeMappingFor, type ThreeMapping } from "./mappings.js";
 import { matchingParen, parseThreeSource, type ThreeConstruct } from "./parse.js";
@@ -707,6 +708,8 @@ export function emitMigratedSource(source: string): MigrateResult {
   if (imageViewer) source = imageViewer.source;
   const viewportShader = migrateViewportShader(source);
   if (viewportShader) source = viewportShader.source;
+  const rawShader = migrateRawShader(source);
+  if (rawShader) source = rawShader.source;
   const webGpu = migrateWebGpuCapabilityImport(source);
   if (webGpu) source = webGpu.source;
   const typeface = migrateTypefaceImport(source);
@@ -725,7 +728,7 @@ export function emitMigratedSource(source: string): MigrateResult {
   if (gui) source = gui.source;
   const constructs = parseThreeSource(source);
   const { bindings, identifiers, rendererCalls } = inspectMigrationSyntax(source);
-  const rows: MigrateRow[] = [...(lifecycle?.rows ?? []), ...(imageViewer?.rows ?? []), ...(viewportShader?.rows ?? []), ...(typeface?.rows ?? []), ...(timers?.rows ?? []), ...(liveTextures?.rows ?? []),
+  const rows: MigrateRow[] = [...(lifecycle?.rows ?? []), ...(imageViewer?.rows ?? []), ...(viewportShader?.rows ?? []), ...(rawShader?.rows ?? []), ...(typeface?.rows ?? []), ...(timers?.rows ?? []), ...(liveTextures?.rows ?? []),
     ...(boxLines?.rows ?? []), ...(sceneOptions?.rows ?? []), ...(hdrTextures?.rows ?? []), ...(gui?.rows ?? [])];
   if (webGpu) rows.push({
     construct: `import "${webGpu.specifier}"`, line: webGpu.line, mapping: "approximate",

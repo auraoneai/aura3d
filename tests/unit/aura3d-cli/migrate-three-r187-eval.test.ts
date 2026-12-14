@@ -5,6 +5,105 @@ import { createFrameLoop } from "../../../packages/engine/src/agent-api/FrameLoo
 import { assertAuraCustomMaterialSpec } from "../../../packages/engine/src/agent-api/compiler/customMaterial";
 
 describe("r187 migration evaluation regressions", () => {
+  it("ports a raw shader mesh with normalized RGBA attributes and native frame diagnostics", () => {
+    const source = `import * as THREE from "three";
+import Meter from "three/addons/libs/stats.module.js";
+let container, meter;
+let eye, world, view;
+setup();
+function setup() {
+  container = document.getElementById("stage");
+  eye = new THREE.PerspectiveCamera(40, window.innerWidth / window.innerHeight, 1, 10);
+  eye.position.z = 3;
+  world = new THREE.Scene();
+  world.background = new THREE.Color(0x112244);
+  const count = 1 * 3;
+  const shape = new THREE.BufferGeometry();
+  const positions = [];
+  const colors = [];
+  for (let i = 0; i < count; i++) {
+    positions.push(Math.random() - 0.5);
+    positions.push(Math.random() - 0.5);
+    positions.push(Math.random() - 0.5);
+    colors.push(Math.random() * 255);
+    colors.push(Math.random() * 255);
+    colors.push(Math.random() * 255);
+    colors.push(Math.random() * 255);
+  }
+  const pos = new THREE.Float32BufferAttribute(positions, 3);
+  const rgba = new THREE.Uint8BufferAttribute(colors, 4);
+  rgba.normalized = true;
+  shape.setAttribute("position", pos);
+  shape.setAttribute("color", rgba);
+  const surface = new THREE.RawShaderMaterial({
+    uniforms: { time: { value: 1 } },
+    vertexShader: document.getElementById("vert").textContent,
+    fragmentShader: document.getElementById("frag").textContent,
+    side: THREE.DoubleSide,
+    transparent: true
+  });
+  const quad = new THREE.Mesh(shape, surface);
+  world.add(quad);
+  view = new THREE.WebGLRenderer();
+  view.setPixelRatio(window.devicePixelRatio);
+  view.setSize(window.innerWidth, window.innerHeight);
+  view.setAnimationLoop(tick);
+  container.appendChild(view.domElement);
+  meter = new Meter();
+  container.appendChild(meter.dom);
+  window.addEventListener("resize", resize);
+}
+function resize() {
+  eye.aspect = window.innerWidth / window.innerHeight;
+  eye.updateProjectionMatrix();
+  view.setSize(window.innerWidth, window.innerHeight);
+}
+function tick() {
+  const now = performance.now();
+  const object = world.children[0];
+  object.rotation.y = now * 0.0005;
+  object.material.uniforms.time.value = now * 0.005;
+  view.render(world, eye);
+  meter.update();
+}`;
+    const { code, rows } = emitMigratedSource(source);
+    expect(code).not.toMatch(/\bTHREE\.|stats\.module\.js/);
+    expect(rows).toEqual(expect.arrayContaining(["RawShaderMaterial", "Uint8BufferAttribute", "Stats", "stats.update"]
+      .map((construct) => expect.objectContaining({ construct, mapping: "approximate" }))));
+    const stage = {};
+    const scripts = {
+      stage,
+      vert: { textContent: "uniform mat4 projectionMatrix; attribute vec3 position; attribute vec4 color; varying vec4 vColor; void main() { vColor = color; gl_Position = projectionMatrix * vec4(position, 1.0); }" },
+      frag: { textContent: "uniform float time; varying vec4 vColor; void main() { gl_FragColor = vColor * time; }" },
+    };
+    const world = { camera: () => world, background: vi.fn(() => world), add: vi.fn() };
+    const geometry = { define: vi.fn(), custom: () => ({ runtime: (options: unknown) => options }) };
+    const material = { custom: vi.fn((spec: unknown) => { assertAuraCustomMaterialSpec(spec); return spec; }) };
+    const handle = { setRotation: vi.fn(), setUniform: vi.fn() };
+    const createApp = vi.fn(() => ({ nodes: { require: () => handle }, onFrame: (frame: () => void) => frame() }));
+    new Function("a3d_camera", "a3d_scene", "a3d_geometry", "a3d_material", "a3d_createApp",
+      "document", "window", "performance", "Math", code.replace(/^import .*\n/, ""))(
+      { perspective: vi.fn() }, () => world, geometry, material, createApp,
+      { getElementById: (id: keyof typeof scripts) => scripts[id] }, { devicePixelRatio: 2 }, { now: () => 2000 }, { random: () => 0.5 });
+    expect(world.background).toHaveBeenCalledWith("#112244");
+    expect(createApp).toHaveBeenCalledWith(stage, { scene: world, pixelRatio: 2, resize: true, diagnostics: { overlay: true } });
+    expect(geometry.define).toHaveBeenCalledWith({
+      positions: new Float32Array(9),
+      attributes: { migratedColor: { data: new Uint8Array(12).fill(127), itemSize: 4, normalized: true } },
+    });
+    expect(material.custom).toHaveBeenCalledWith(expect.objectContaining({
+      glsl: {
+        vertex: "  in vec4 migratedColor; out vec4 vColor; void main() { vColor = migratedColor; gl_Position = projectionMatrix * vec4(position, 1.0); }",
+        fragment: "out vec4 a3d_fragColor;\n in vec4 vColor; void main() { a3d_fragColor = vColor * a3d_migratedTime; }",
+      },
+      side: "double", transparent: true, depthWrite: false,
+    }));
+    expect(handle.setRotation).toHaveBeenCalledWith(0, 1, 0);
+    expect(handle.setUniform).toHaveBeenCalledWith("a3d_migratedTime", 10);
+    expect(emitMigratedSource(source.replace("rgba.normalized = true", "rgba.normalized = false")).code)
+      .toContain("stats.module.js");
+  });
+
   it("ports a clip-space UV quad and updates its custom time uniform each frame", () => {
     const source = `import * as THREE from "three";
 let eye, world, view;
