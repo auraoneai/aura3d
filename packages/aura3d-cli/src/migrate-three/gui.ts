@@ -99,23 +99,50 @@ export function migrateTuneGui(source: string) {
     if (!ts.isPropertyAccessExpression(access) || access.questionDotToken || access.name.text !== method) return;
     return { receiver: access.expression, args: node.arguments };
   };
-  const objectInitializer = (target: ts.Identifier): ts.ObjectLiteralExpression | undefined => {
+  const modelInitializer = (target: ts.Identifier): ts.Expression | undefined => {
     const declarations = identifiers.filter((id) => id.text === target.text &&
       ts.isVariableDeclaration(id.parent) && id.parent.name === id);
     const model = declarations[0]?.parent;
     if (declarations.length !== 1 || !model || !ts.isVariableDeclaration(model) ||
-        !ts.isVariableDeclarationList(model.parent) || !(model.parent.flags & ts.NodeFlags.Const) ||
-        !model.initializer || !ts.isObjectLiteralExpression(model.initializer)) return;
+        !ts.isVariableDeclarationList(model.parent) || !(model.parent.flags & ts.NodeFlags.Const)) return;
     return model.initializer;
   };
-  const propertyInitializer = (target: ts.Identifier | ts.ObjectLiteralExpression, key: string): ts.Expression | undefined => {
-    const object = ts.isIdentifier(target) ? objectInitializer(target) : target;
+  const objectInitializer = (target: ts.Identifier): ts.ObjectLiteralExpression | undefined => {
+    const initial = modelInitializer(target);
+    if (initial && ts.isObjectLiteralExpression(initial)) return initial;
+  };
+  const constructorProperties = (object: ts.NewExpression): Map<string, ts.Expression> | undefined => {
+    if (!ts.isIdentifier(object.expression) || object.arguments?.length) return;
+    const name = object.expression.text;
+    const fn = scope.statements.filter(ts.isFunctionDeclaration).find((st) => st.name?.text === name);
+    if (!fn?.body || fn.parameters.length || fn.modifiers?.length || fn.asteriskToken ||
+        identifiers.some((id) => id.text === name && id !== fn.name &&
+          !(ts.isNewExpression(id.parent) && id.parent.expression === id))) return;
+    const properties = new Map<string, ts.Expression>();
+    for (const st of fn.body.statements) {
+      if (!ts.isExpressionStatement(st) || !ts.isBinaryExpression(st.expression)) return;
+      const { left, operatorToken, right } = st.expression;
+      if (!ts.isPropertyAccessExpression(left) || left.expression.kind !== ts.SyntaxKind.ThisKeyword ||
+          !ts.isIdentifier(left.name) || left.name.text in Object.prototype ||
+          operatorToken.kind !== ts.SyntaxKind.EqualsToken ||
+          !(ts.isStringLiteral(right) || Number.isFinite(numeric(right)) ||
+            right.kind === ts.SyntaxKind.TrueKeyword || right.kind === ts.SyntaxKind.FalseKeyword)) return;
+      properties.set(left.name.text, right);
+    }
+    return properties;
+  };
+  const propertyInitializer = (target: ts.Expression, key: string): ts.Expression | undefined => {
+    const object = ts.isIdentifier(target) ? modelInitializer(target) :
+      ts.isPropertyAccessExpression(target) && !target.questionDotToken && ts.isIdentifier(target.name) ?
+        propertyInitializer(target.expression, target.name.text) : target;
     if (!object) return;
     let value: ts.Expression | undefined;
-    for (const prop of object.properties) {
-      if (!ts.isPropertyAssignment(prop) || (!ts.isIdentifier(prop.name) && !ts.isStringLiteral(prop.name))) return;
-      if (prop.name.text === key) value = prop.initializer;
-    }
+    if (ts.isObjectLiteralExpression(object)) {
+      for (const prop of object.properties) {
+        if (!ts.isPropertyAssignment(prop) || (!ts.isIdentifier(prop.name) && !ts.isStringLiteral(prop.name))) return;
+        if (prop.name.text === key) value = prop.initializer;
+      }
+    } else if (ts.isNewExpression(object)) return constructorProperties(object)?.get(key);
     return value;
   };
   const stringChoices = (options: ts.Expression, initial: ts.Expression | undefined): string | undefined => {
@@ -246,9 +273,11 @@ export function migrateTuneGui(source: string) {
       continue;
     }
     if (!lastController && !folders.size && ts.isVariableStatement(node) && (node.declarationList.flags & ts.NodeFlags.Const)) continue;
+    if (ts.isFunctionDeclaration(node)) continue;
     if (ts.isVariableStatement(node) && (node.declarationList.flags & ts.NodeFlags.Const) &&
         node.declarationList.declarations.every((d) => ts.isIdentifier(d.name) && d.initializer &&
-          ts.isPropertyAccessExpression(d.initializer) && receiverPath(d.initializer))) continue;
+          ((ts.isPropertyAccessExpression(d.initializer) && receiverPath(d.initializer)) ||
+           (ts.isNewExpression(d.initializer) && constructorProperties(d.initializer))))) continue;
     if (!ts.isExpressionStatement(node)) break;
     const open = asCall(node.expression, "open");
     const visibilityCall = open ?? asCall(node.expression, "close");
@@ -292,8 +321,7 @@ export function migrateTuneGui(source: string) {
         (lower && !Number.isFinite(bound(lower))) || (upper && !Number.isFinite(bound(upper))) ||
         (step && (!Number.isFinite(bound(step)) || bound(step) <= 0)))) return;
     const range = min && max ? [bound(min), bound(max)] : undefined;
-    const initial = !range && (ts.isIdentifier(target!) || ts.isObjectLiteralExpression(target!)) ?
-      propertyInitializer(target!, key.text) : undefined;
+    const initial = !range ? propertyInitializer(target!, key.text) : undefined;
     const choices = min && !max ? stringChoices(min, initial) : undefined;
     const labeled = min && !max ? labeledChoices(min, initial) : undefined;
     const colorString = colorCall && initial && ts.isStringLiteral(initial) && /^#[0-9a-f]{6}$/i.test(initial.text);
@@ -366,7 +394,9 @@ export function migrateTuneGui(source: string) {
     handled.add(add.receiver);
     record(node, "GUI.add");
   }
-  if (!lastController || identifiers.some((id) => (id.text === panel.text || folders.has(id.text)) && !handled.has(id))) return;
+  if (!lastController || identifiers.some((id) => (id.text === panel.text || folders.has(id.text)) && !handled.has(id) &&
+      !(ts.isPropertyAssignment(id.parent) && id.parent.name === id) &&
+      !(ts.isPropertyAccessExpression(id.parent) && id.parent.name === id))) return;
   if (visibility && (panelWidth !== undefined || panelTitle !== undefined)) return;
   const last = lastController;
   const toggle = visibility === "close" ? ', toggleKey: "Backquote", hideHint: false' : ", toggleKey: false";

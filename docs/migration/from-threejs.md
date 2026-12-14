@@ -113,6 +113,8 @@ Slider bounds and step can also be supplied with `.min()`, `.max()`, and `.step(
 
 Panels can mount browser-native color inputs and action buttons in the public overlay element, without requiring a slider or choice. Literal six-digit hexadecimal colors retain their string or numeric model type, and action buttons invoke functions on the original model. These DOM controls are not part of the overlay's saved or reset tuning schema.
 
+Nested object literals can supply boolean controls. A parameterless function constructor that only assigns literal values to its own properties can also supply initial control types, including hex colors.
+
 For a single viewport-sized, antialiased WebGL renderer with a simple perspective camera and one basic-material box, the codemod can move scene construction, resize and the animation loop together to `createAuraApp`. Per-frame rotation increments use a runtime node handle; a canvas map assigned by a synchronous setup function becomes a live texture before the app mounts. Apps with additional renderer calls, unsupported material mutations or a custom resize handler still need a manual port.
 
 When this lifecycle rewrite recognizes a Stats.js panel appended to the body and updated once per frame (or bracketing the render call), it drops the Stats.js import and uses `diagnostics: { overlay: true }`. Aura reports its own frame metrics; the old panel selection and manually timed spans are not reproduced.
