@@ -215,17 +215,27 @@ export function createProductionTexturesObservation(
   budgetBytes: number
 ): NonNullable<AuraRendererRuntimeObservation["textures"]> {
   const budget = normalizeTextureBudgetBytes(budgetBytes);
-  const table = entries.flatMap((entry, entryIndex) => entry.resources
-    .filter((resource) => resource.textureMipBytes.length > 0)
-    .map((resource, resourceIndex) => {
-      const position = entry.node.position ?? [0, 0, 0];
-      return {
-        id: `${entry.node.name ?? `primitive-${entryIndex}`}#${resourceIndex}`,
-        mipBytesCoarseToFine: resource.textureMipBytes,
-        distanceMeters: Math.hypot(
-          cameraEye[0] - position[0], cameraEye[1] - position[1], cameraEye[2] - position[2])
-      };
-    }));
+  // Node names are labels, not keys: two live primitives may share one (e.g. a
+  // runtime-added replacement next to its predecessor). Each entry is a
+  // distinct streaming candidate, so a repeated name gets a per-entry suffix.
+  const usedLabels = new Set<string>();
+  const table = entries.flatMap((entry, entryIndex) => {
+    const name = entry.node.name || `primitive-${entryIndex}`;
+    let label = name;
+    for (let n = 2; usedLabels.has(label); n += 1) label = `${name}~${n}`;
+    usedLabels.add(label);
+    return entry.resources
+      .filter((resource) => resource.textureMipBytes.length > 0)
+      .map((resource, resourceIndex) => {
+        const position = entry.node.position ?? [0, 0, 0];
+        return {
+          id: `${label}#${resourceIndex}`,
+          mipBytesCoarseToFine: resource.textureMipBytes,
+          distanceMeters: Math.hypot(
+            cameraEye[0] - position[0], cameraEye[1] - position[1], cameraEye[2] - position[2])
+        };
+      });
+  });
   if (table.length === 0) {
     return {
       budgetBytes: budget,

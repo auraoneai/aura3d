@@ -8,6 +8,8 @@ import {
   resolveProductionRuntimeShadowTuning
 } from "@aura3d/engine-runtime";
 import { describeTextureStreamingResidency } from "../../../packages/engine/src/agent-api/compiler/primitives.js";
+import { createProductionTexturesObservation } from "../../../packages/engine/src/agent-api/compiler/observations.js";
+import type { ProductionRuntimePrimitiveEntry } from "../../../packages/engine/src/agent-api/nodes/types/runtime.js";
 
 /** muse3jsparity-PRD G1/N1/M2 scene-contract bridge units (pure legs). */
 describe("scene contract G1/N1/M2 pure bridge", () => {
@@ -40,6 +42,24 @@ describe("scene contract G1/N1/M2 pure bridge", () => {
     // Coarsest-first: the near texture keeps its base level before far refines.
     const nearResident = starved.residents.find((resident) => resident.id === "near")!;
     expect(nearResident.residentLevels).toBeGreaterThanOrEqual(1);
+  });
+
+  it("derives a unique streaming candidate id per live entry when node names repeat", () => {
+    // Hoops: a runtime-replaced SDF scoreboard left two live primitives named "court-score-sdf".
+    const entry = (name: string | undefined, z: number): ProductionRuntimePrimitiveEntry => ({
+      node: { kind: "primitive", ...(name === undefined ? {} : { name }), position: [0, 0, z] },
+      resources: [{ textureMipBytes: [4, 16] }],
+      currentLodIndex: 0
+    }) as unknown as ProductionRuntimePrimitiveEntry;
+    const entries = [entry("court-score-sdf", 1), entry("court-score-sdf", 2), entry("court-score-sdf~2", 3), entry(undefined, 4), entry("primitive-3", 5)];
+    const observation = createProductionTexturesObservation(entries, [0, 0, 0], 1024);
+    expect(observation.residentEntries).toBe(5);
+    expect(observation.requestedBytes).toBe(5 * 20);
+    const evicted = createProductionTexturesObservation(entries, [0, 0, 0], 4);
+    expect(evicted.evictedEntries).toEqual(["court-score-sdf~2#0", "court-score-sdf~2~2#0", "primitive-3#0", "primitive-3~2#0"]);
+    // The residency invariant itself stays strict for real candidates.
+    const twin = { id: "court-score-sdf#0", mipBytesCoarseToFine: [4], distanceMeters: 1 };
+    expect(() => describeTextureStreamingResidency([twin, twin], 1024)).toThrow(/duplicate or empty id/);
   });
 
   it("gives an explicit shadow request the caster slot, keeps legacy order otherwise", () => {
