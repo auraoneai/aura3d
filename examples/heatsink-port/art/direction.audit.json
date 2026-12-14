@@ -1,7 +1,7 @@
 {
   "schema": "aura3d.art-direction-audit/1",
   "source": "examples/heatsink-port/art/direction.ts",
-  "sourceSha256": "766a331a1621988a393c46ff83e6404a60587f7c4304fa048abeed54cfe5d1ab",
+  "sourceSha256": "7c670536eaebe9fedc6aa5bfa4e2b0d3522d0fd1a006952bf716d5bb9eb89a50",
   "id": "heatsink-port",
   "genre": "racing",
   "signatureEffect": "ion-wake: a 60-segment cyan-to-violet ribbon trailing the drone's last 1.2 s, turning amber under the afterburner.",
@@ -57,7 +57,21 @@
         "overridesTextures": false
       },
       {
-        "assetKey": "ioncCryoVent",
+        "assetKey": "ioncMesaRock",
+        "triangles": 0,
+        "textures": 0,
+        "unlit": false,
+        "overridesTextures": false
+      },
+      {
+        "assetKey": "ioncCrystalSpire",
+        "triangles": 0,
+        "textures": 0,
+        "unlit": false,
+        "overridesTextures": false
+      },
+      {
+        "assetKey": "ioncHoloBeacon",
         "triangles": 0,
         "textures": 0,
         "unlit": false,
@@ -71,7 +85,21 @@
         "overridesTextures": false
       },
       {
+        "assetKey": "ioncReactorTower",
+        "triangles": 0,
+        "textures": 0,
+        "unlit": false,
+        "overridesTextures": false
+      },
+      {
         "assetKey": "ioncBoostArch",
+        "triangles": 0,
+        "textures": 0,
+        "unlit": false,
+        "overridesTextures": false
+      },
+      {
+        "assetKey": "ioncCanyonArch",
         "triangles": 0,
         "textures": 0,
         "unlit": false,
@@ -490,6 +518,41 @@
         "assetKey": "ioncPickupRepair",
         "kit": "K2",
         "maxTriangles": 20000,
+        "textureSet": "BC+N+ORM",
+        "maxTextureSize": 1024
+      },
+      {
+        "role": "set-dressing",
+        "assetKey": "ioncMesaRock",
+        "maxTriangles": 60000,
+        "textureSet": "BC+N+ORM",
+        "maxTextureSize": 1024
+      },
+      {
+        "role": "set-dressing",
+        "assetKey": "ioncCrystalSpire",
+        "maxTriangles": 60000,
+        "textureSet": "BC+N+ORM",
+        "maxTextureSize": 1024
+      },
+      {
+        "role": "set-dressing",
+        "assetKey": "ioncHoloBeacon",
+        "maxTriangles": 60000,
+        "textureSet": "BC+N+ORM",
+        "maxTextureSize": 1024
+      },
+      {
+        "role": "set-dressing",
+        "assetKey": "ioncReactorTower",
+        "maxTriangles": 120000,
+        "textureSet": "BC+N+ORM",
+        "maxTextureSize": 1024
+      },
+      {
+        "role": "set-dressing",
+        "assetKey": "ioncCanyonArch",
+        "maxTriangles": 120000,
         "textureSet": "BC+N+ORM",
         "maxTextureSize": 1024
       }
