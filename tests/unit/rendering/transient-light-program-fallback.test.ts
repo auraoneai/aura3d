@@ -169,8 +169,10 @@ describe("transient light program fallback", () => {
       expect(submitted).toHaveBeenCalledTimes(1);
       expect(beforeDraw).toHaveBeenCalledTimes(2);
 
+      const warm = vi.spyOn(rendererProgramCachePeek(device, DIRECT)!, "precompile");
       device.hold = true;
       const held = await renderer[mode](changed);
+      if (mode === "render") expect(warm).not.toHaveBeenCalled();
       expect(held.drawCalls).toBe(0);
       expect(held.pendingProgramDraws).toMatchObject({
         count: 2, presentationHeld: true,

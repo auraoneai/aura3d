@@ -99,7 +99,7 @@ describe("WP11 batch sorting (BatchedMesh sortObjects / perObjectFrustumCulled /
   it("emits sorted loop RenderItems matching camera sort order and preserves flags in worker snapshots", () => {
     const batch = batched.mesh({
       maxInstances: 8,
-      material: material.pbr({ color: "#ffffff", transparent: true, opacity: 0.5 })
+      material: material.pbr({ color: "#ffffff", opacity: 0.5 })
     });
     const box = batch.addGeometry("box");
     const near = batch.addInstance(box);
@@ -127,7 +127,9 @@ describe("WP11 batch sorting (BatchedMesh sortObjects / perObjectFrustumCulled /
 
     batch.sortObjects = false;
     batch.perObjectFrustumCulled = false;
-    const restored = BatchedMeshState.fromWorkerSnapshot(batch.state.toWorkerSnapshot());
+    const snapshot = batch.state.toWorkerSnapshot();
+    expect(snapshot).toBeDefined();
+    const restored = BatchedMeshState.fromWorkerSnapshot(snapshot!);
     expect(restored.sortObjects).toBe(false);
     expect(restored.perObjectFrustumCulled).toBe(false);
   });
@@ -138,7 +140,7 @@ describe("WP11 RenderItemSorting sortObjects / opaqueSort / transparentSort", ()
     item: id,
     bucket,
     pipelineKey: "pbr",
-    materialKey: "mat",
+    batchKey: "mat",
     depth,
     renderOrder
   });

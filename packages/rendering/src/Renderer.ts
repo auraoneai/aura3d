@@ -4523,8 +4523,14 @@ export class Renderer {
       const contactReads = shadowWrites.includes("prd02.contactShadowMask") ? ["prd02.contactShadowMask"] : [];
       // C-02/T0-06 sync-path warm, keyed on the shadow map this frame actually draws with (warming before it existed compiled no-shadow
       // variants nothing draws: 2 dead programs on a one-material scene, 4 with a skinned model).
+      const programFlags = rendererQrFlags(this.device);
+      const directCanvas = !postprocess && !qrOutput && !explicitRenderTarget && !this.renderingViews && qrGeneratedProgramsOn(programFlags);
+      const generation = this.device.generation;
+      const directWarmup = this.directCanvasWarmup;
       const bootUnculledSync = this.takeBootUnculledItems(source, resolvedCamera?.layerMask, collectionDiagnostics.culledObjects, logicalItems);
-      this.warmGeneratedProgramsSync(items, lights, environmentLighting, environmentFog, rendererShadowMap, cameraViewProjection, shadowOptions, false, prd07WarmupContext, Boolean(nativeDofPlan), bootUnculledSync);
+      if (!directCanvas || bootUnculledSync || directWarmup?.flags !== programFlags || directWarmup.generation !== generation) {
+        this.warmGeneratedProgramsSync(items, lights, environmentLighting, environmentFog, rendererShadowMap, cameraViewProjection, shadowOptions, false, prd07WarmupContext, Boolean(nativeDofPlan), bootUnculledSync);
+      }
       this.lastShadowEvidence = rendererShadowMap ? {
         lightMatrix: Array.from(rendererShadowMap.lightMatrix),
         cascades: rendererShadowMap.cascades?.map(c => ({ index: c.index, near: c.near, far: c.far, lightMatrix: Array.from(c.shadowMap.lightMatrix) })) ?? [],
@@ -4563,7 +4569,6 @@ export class Renderer {
         nativeDofFrame = lease.frame;
         assertNativeDofCurrent = lease.assertCurrent;
       }
-      const directCanvas = !postprocess && !qrOutput && !explicitRenderTarget && !this.renderingViews && qrGeneratedProgramsOn(rendererQrFlags(this.device));
       const clearColor = qrOutput && !postprocess ? this.outputClearColor ?? this.clearColor : postprocessSceneClearColor(this.device, postprocess, this.clearColor);
       if (directCanvas) this.activeRasterViewport = this.pendingViewState?.viewport ?? null;
       else this.clearAndApplyView(clearColor);
@@ -4923,6 +4928,9 @@ export class Renderer {
       if (!holdOutput) {
         this.inspectContributorPhase("after-output", () => frameHooks.runPhase("after-output", items));
         if (benchmarkFrame && frameHooks.hasExtraSceneGeometry()) benchmarkFrame = { unsupported: "additional contributor geometry is unsupported" };
+        if (directCanvas && (directWarmup?.flags !== programFlags || directWarmup.generation !== generation)) {
+          this.directCanvasWarmup = { flags: programFlags, generation };
+        }
         frameCompleted = true;
       }
     } catch (error) {
@@ -6029,6 +6037,9 @@ export class Renderer {
   }
 
   private bootSceneWarmed = false;
+  // On a warmed direct canvas, preflight acquires the current variants before
+  // clearing the canvas; it does not need a separate speculative warmup pass.
+  private directCanvasWarmup?: { readonly flags: ReturnType<typeof rendererQrFlags>; readonly generation: number | undefined };
 
   /**
    * Frame-0 boot warmup helper: collects all scene/explicit `RenderItem`s without

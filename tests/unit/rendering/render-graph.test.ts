@@ -51,6 +51,7 @@ describe("RenderGraph", () => {
 
     const plan = graph.compilePlan();
 
+    expect(graph.compile()).toEqual(plan.passes);
     expect(plan.passes.map((renderPass) => renderPass.name)).toEqual(["geometry", "lighting", "post"]);
     expect(plan.resources).toEqual([
       { name: "gbuffer", writer: "geometry", readers: ["lighting"], firstPassIndex: 0, lastPassIndex: 1 },
