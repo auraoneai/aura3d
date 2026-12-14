@@ -9,7 +9,7 @@
  * Azimuth is degrees clockwise from north (-Z) toward east (+X); elevation is degrees above the horizon. The sky's
  * sun disc, the water glint and the shadowed key all read the same vector (`keyDirection`).
  */
-import type { AuraHdriId } from "@aura3d/engine";
+import { defineAuraAssets, type AuraAssetRef, type AuraHdriId } from "@aura3d/engine";
 
 export type SiltLookMode = "inked" | "original";
 
@@ -224,10 +224,18 @@ export const HDRI_HASHES: Readonly<Partial<Record<AuraHdriId, string>>> = {
   spruit_sunrise: "sha256-3ac30651cde16d2a80521273ec917ba3feca172ea4b842335431201879f39593"
 };
 
-export function chapterHdri(look: ChapterLook): { readonly kind: "aura-asset-ref"; readonly id: string; readonly type: "texture"; readonly format: "hdr"; readonly url: string; readonly hash?: string } | null {
+// Typed refs from defineAuraAssets (5.9 throws HDRI_TEXTURE_INVALID for hand-built HDRI texture objects).
+const CHAPTER_HDRI_REFS = new Map<AuraHdriId, AuraAssetRef<"texture">>();
+
+export function chapterHdri(look: ChapterLook): AuraAssetRef<"texture"> | null {
   if (!look.hdri) return null;
+  const cached = CHAPTER_HDRI_REFS.get(look.hdri);
+  if (cached) return cached;
+  const id = `siltHdri-${look.hdri}`;
   const hash = HDRI_HASHES[look.hdri];
-  return { kind: "aura-asset-ref", id: `siltHdri-${look.hdri}`, type: "texture", format: "hdr", url: `/hdri/${look.hdri}_1k.hdr`, ...(hash ? { hash } : {}) };
+  const ref = defineAuraAssets({ [id]: { type: "texture", format: "hdr", url: `/hdri/${look.hdri}_1k.hdr`, ...(hash ? { hash } : {}) } })[id] as AuraAssetRef<"texture">;
+  CHAPTER_HDRI_REFS.set(look.hdri, ref);
+  return ref;
 }
 
 /** PRD §6.3: reduced motion halves particle emission and zeroes camera roll, FOV kicks and sway. */

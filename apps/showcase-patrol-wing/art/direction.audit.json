@@ -1,7 +1,7 @@
 {
   "schema": "aura3d.art-direction-audit/1",
   "source": "apps/showcase-patrol-wing/art/direction.ts",
-  "sourceSha256": "821dab67f4b7841a6e83611758b77ee3443724a1e67867df34b5fa467531be5c",
+  "sourceSha256": "3f884feff657f2d25af497f4f6eea9728173b1b1c8f2fd48562ab866a0876cf6",
   "id": "showcase-patrol-wing",
   "genre": "flight",
   "signatureEffect": "Low golden-hour sun over a Gerstner ocean with sandstone sea stacks, a noise-textured island airbase, and emissive ring gates threading the sortie.",
@@ -44,6 +44,97 @@
       "background": true
     },
     "models": [
+      {
+        "assetKey": "pwPineTree",
+        "triangles": 0,
+        "textures": 0,
+        "unlit": false,
+        "overridesTextures": false
+      },
+      {
+        "assetKey": "pwCypressTree",
+        "triangles": 0,
+        "textures": 0,
+        "unlit": false,
+        "overridesTextures": false
+      },
+      {
+        "assetKey": "pwCottageA",
+        "triangles": 0,
+        "textures": 0,
+        "unlit": false,
+        "overridesTextures": false
+      },
+      {
+        "assetKey": "pwCottageB",
+        "triangles": 0,
+        "textures": 0,
+        "unlit": false,
+        "overridesTextures": false
+      },
+      {
+        "assetKey": "pwCottageC",
+        "triangles": 0,
+        "textures": 0,
+        "unlit": false,
+        "overridesTextures": false
+      },
+      {
+        "assetKey": "pwFishingBoat",
+        "triangles": 0,
+        "textures": 0,
+        "unlit": false,
+        "overridesTextures": false
+      },
+      {
+        "assetKey": "pwSailboat",
+        "triangles": 0,
+        "textures": 0,
+        "unlit": false,
+        "overridesTextures": false
+      },
+      {
+        "assetKey": "pwFishingBoat",
+        "triangles": 0,
+        "textures": 0,
+        "unlit": false,
+        "overridesTextures": false
+      },
+      {
+        "assetKey": "pwSailboat",
+        "triangles": 0,
+        "textures": 0,
+        "unlit": false,
+        "overridesTextures": false
+      },
+      {
+        "assetKey": "pwFishingBoat",
+        "triangles": 0,
+        "textures": 0,
+        "unlit": false,
+        "overridesTextures": false
+      },
+      {
+        "assetKey": "pwSailboat",
+        "triangles": 0,
+        "textures": 0,
+        "unlit": false,
+        "overridesTextures": false
+      },
+      {
+        "assetKey": "pwLighthouse",
+        "triangles": 0,
+        "textures": 0,
+        "unlit": false,
+        "overridesTextures": false
+      },
+      {
+        "assetKey": "pwRadarBunker",
+        "triangles": 0,
+        "textures": 0,
+        "unlit": false,
+        "overridesTextures": false
+      },
       {
         "assetKey": "patrolFuelProp",
         "triangles": 0,
@@ -367,134 +458,18 @@
         "practical": false
       },
       {
-        "name": "pine bark",
-        "node": "pine-trunks",
-        "practical": false
-      },
-      {
-        "name": "pine needles shade",
-        "node": "pine-tiers-dark",
-        "practical": false
-      },
-      {
-        "name": "pine needles sunlit",
-        "node": "pine-tiers-light",
-        "practical": false
-      },
-      {
-        "name": "landmark concrete",
-        "node": "landmarks-landmark-concrete",
-        "practical": false
-      },
-      {
-        "name": "lighthouse stone",
-        "node": "landmarks-lighthouse-stone",
-        "practical": false
-      },
-      {
-        "name": "lighthouse band red",
-        "node": "landmarks-lighthouse-band-red",
-        "practical": false
-      },
-      {
-        "name": "gallery iron",
-        "node": "landmarks-gallery-iron",
-        "practical": false
-      },
-      {
-        "name": "gallery iron",
-        "node": "landmarks-gallery-iron",
-        "practical": false
-      },
-      {
-        "name": "lantern glass",
-        "node": "landmarks-lantern-glass",
-        "practical": false
-      },
-      {
-        "name": "lighthouse lamp",
-        "node": "landmarks-lighthouse-lamp",
-        "emissiveIntensity": 2.4,
-        "practical": true
-      },
-      {
-        "name": "gallery iron",
-        "node": "landmarks-gallery-iron",
-        "practical": false
-      },
-      {
         "name": "quay stone",
         "node": "landmarks-quay-stone",
         "practical": false
       },
       {
-        "name": "cottage whitewash",
-        "node": "landmarks-cottage-whitewash",
-        "practical": false
-      },
-      {
-        "name": "roof slate",
-        "node": "landmarks-roof-slate",
-        "practical": false
-      },
-      {
-        "name": "chimney brick",
-        "node": "landmarks-chimney-brick",
-        "practical": false
-      },
-      {
-        "name": "door wood",
-        "node": "landmarks-door-wood",
-        "practical": false
-      },
-      {
-        "name": "house window",
-        "node": "landmarks-house-window",
-        "practical": false
-      },
-      {
-        "name": "house wall white",
-        "node": "landmarks-house-wall-white",
-        "practical": false
-      },
-      {
-        "name": "roof terracotta",
-        "node": "landmarks-roof-terracotta",
-        "practical": false
-      },
-      {
-        "name": "house wall ochre",
-        "node": "landmarks-house-wall-ochre",
-        "practical": false
-      },
-      {
-        "name": "house wall pale blue",
-        "node": "landmarks-house-wall-pale-blue",
-        "practical": false
-      },
-      {
         "name": "jetty timber",
         "node": "landmarks-jetty-timber",
         "practical": false
       },
       {
-        "name": "boat hull white",
-        "node": "landmarks-boat-hull-white",
-        "practical": false
-      },
-      {
-        "name": "jetty timber",
-        "node": "landmarks-jetty-timber",
-        "practical": false
-      },
-      {
-        "name": "boat hull red",
-        "node": "landmarks-boat-hull-red",
-        "practical": false
-      },
-      {
-        "name": "boat hull blue",
-        "node": "landmarks-boat-hull-blue",
+        "name": "gallery iron",
+        "node": "landmarks-gallery-iron",
         "practical": false
       },
       {
@@ -504,23 +479,8 @@
         "practical": true
       },
       {
-        "name": "landmark steel",
-        "node": "landmarks-landmark-steel",
-        "practical": false
-      },
-      {
-        "name": "radome white",
-        "node": "landmarks-radome-white",
-        "practical": false
-      },
-      {
-        "name": "landmark steel",
-        "node": "landmarks-landmark-steel",
-        "practical": false
-      },
-      {
-        "name": "radar dish aluminium",
-        "node": "landmarks-radar-dish-aluminium",
+        "name": "landmark concrete",
+        "node": "landmarks-landmark-concrete",
         "practical": false
       },
       {
@@ -534,20 +494,15 @@
         "practical": false
       },
       {
+        "name": "landmark steel",
+        "node": "landmarks-landmark-steel",
+        "practical": false
+      },
+      {
         "name": "aviation lamp red",
         "node": "landmarks-aviation-lamp-red",
         "emissiveIntensity": 2.2,
         "practical": true
-      },
-      {
-        "name": "landmark steel",
-        "node": "landmarks-landmark-steel",
-        "practical": false
-      },
-      {
-        "name": "landmark steel",
-        "node": "landmarks-landmark-steel",
-        "practical": false
       },
       {
         "name": "turbine white",
@@ -562,6 +517,11 @@
       {
         "name": "road asphalt",
         "node": "landmarks-road-asphalt",
+        "practical": false
+      },
+      {
+        "name": "landmark steel",
+        "node": "landmarks-landmark-steel",
         "practical": false
       },
       {
@@ -1509,6 +1469,69 @@
         "maxTriangles": 300,
         "textureSet": "BC",
         "maxTextureSize": 512
+      },
+      {
+        "role": "set-dressing",
+        "assetKey": "pwPineTree",
+        "maxTriangles": 160000,
+        "textureSet": "BC+N+ORM",
+        "maxTextureSize": 1024
+      },
+      {
+        "role": "set-dressing",
+        "assetKey": "pwCypressTree",
+        "maxTriangles": 160000,
+        "textureSet": "BC+N+ORM",
+        "maxTextureSize": 1024
+      },
+      {
+        "role": "set-dressing",
+        "assetKey": "pwCottageA",
+        "maxTriangles": 70000,
+        "textureSet": "BC+N+ORM",
+        "maxTextureSize": 1024
+      },
+      {
+        "role": "set-dressing",
+        "assetKey": "pwCottageB",
+        "maxTriangles": 70000,
+        "textureSet": "BC+N+ORM",
+        "maxTextureSize": 1024
+      },
+      {
+        "role": "set-dressing",
+        "assetKey": "pwCottageC",
+        "maxTriangles": 70000,
+        "textureSet": "BC+N+ORM",
+        "maxTextureSize": 1024
+      },
+      {
+        "role": "set-dressing",
+        "assetKey": "pwFishingBoat",
+        "maxTriangles": 45000,
+        "textureSet": "BC+N+ORM",
+        "maxTextureSize": 1024
+      },
+      {
+        "role": "set-dressing",
+        "assetKey": "pwSailboat",
+        "maxTriangles": 45000,
+        "textureSet": "BC+N+ORM",
+        "maxTextureSize": 1024
+      },
+      {
+        "role": "set-dressing",
+        "assetKey": "pwLighthouse",
+        "maxTriangles": 35000,
+        "textureSet": "BC+N+ORM",
+        "maxTextureSize": 1024
+      },
+      {
+        "role": "set-dressing",
+        "assetKey": "pwRadarBunker",
+        "maxTriangles": 80000,
+        "textureSet": "BC+N+ORM",
+        "maxTextureSize": 1024
       }
     ],
     "vfx": [

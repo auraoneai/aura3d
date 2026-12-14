@@ -445,7 +445,7 @@ function addInkedRig(builder: Scene, chapter: number, options: BuildOptions): vo
   const dir = keyDirection(look);
   const hdri = chapterHdri(look);
   builder.add(hdri
-    ? environments.hdri({ name: `silt ibl ${look.hdri}`, texture: hdri as unknown as Parameters<typeof environments.hdri>[0]["texture"], intensity: look.environmentIntensity, rotation: (look.environmentRotationDeg * Math.PI) / 180, background: false })
+    ? environments.hdri({ name: `silt ibl ${look.hdri}`, texture: hdri, intensity: look.environmentIntensity, rotation: (look.environmentRotationDeg * Math.PI) / 180, background: false })
     : environments.neutral({ intensity: look.environmentIntensity }));
   const pcss = look.pcss && !options.low && (PCSS_OPT_IN || options.pcss === true);
   const lowSun = look.key.elevationDeg <= 16;

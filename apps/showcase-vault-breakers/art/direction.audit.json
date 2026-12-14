@@ -1,7 +1,7 @@
 {
   "schema": "aura3d.art-direction-audit/1",
   "source": "apps/showcase-vault-breakers/art/direction.ts",
-  "sourceSha256": "1755b09302e4b0096d04b12c0a11a45975c65902d92bbe647f39755d681cefe4",
+  "sourceSha256": "9a621d8a6938fe7a26496ccf5af6767e5beccc42a75283bf8c233806ad2688dc",
   "id": "showcase-vault-breakers",
   "genre": "pinball",
   "signatureEffect": "Steel-and-gold vault door swings open on its hinge as multiball releases, over a printed black-lacquer bank-vault playfield with chasing insert lamps.",
@@ -1578,7 +1578,7 @@
     },
     "lighting": {
       "key": {
-        "type": "spot",
+        "type": "directional",
         "colorTemperatureK": 3800,
         "shadow": true
       },
@@ -1710,7 +1710,7 @@
     "signatureEffect": "Steel-and-gold vault door swings open on its hinge as multiball releases, over a printed black-lacquer bank-vault playfield with chasing insert lamps.",
     "standIns": [
       {
-        "feature": "rect area key over playfield (single spot key stands in)",
+        "feature": "rect area key over playfield (the look's shadowed directional key plus an unshadowed playfield spot stand in)",
         "file": "src/scene.ts",
         "request": "R-14-14",
         "removeWhen": "PRD 02 area-light integrator real"

@@ -35,7 +35,8 @@ export default defineArtDirection({
     reservedObjective: "#39d6ff"
   },
   lighting: {
-    key: { type: "spot", colorTemperatureK: 3800, shadow: true },
+    // The shadowed key is the look preset's directional (src/scene.ts); the playfield spot is an unshadowed practical.
+    key: { type: "directional", colorTemperatureK: 3800, shadow: true },
     fill: "ibl",
     practicals: 4,
     environment: { hdri: "k1-dark-arcade", background: "enclosed" },
@@ -74,7 +75,7 @@ export default defineArtDirection({
   ],
   signatureEffect: "Steel-and-gold vault door swings open on its hinge as multiball releases, over a printed black-lacquer bank-vault playfield with chasing insert lamps.",
   standIns: [
-    { feature: "rect area key over playfield (single spot key stands in)", file: "src/scene.ts", request: "R-14-14", removeWhen: "PRD 02 area-light integrator real" },
+    { feature: "rect area key over playfield (the look's shadowed directional key plus an unshadowed playfield spot stand in)", file: "src/scene.ts", request: "R-14-14", removeWhen: "PRD 02 area-light integrator real" },
     { feature: "plastics transmission (opaque PBR inserts stand in)", file: "src/scene.ts", request: "R-14-14", removeWhen: "PRD 04 transmission real" },
     { feature: "4k playfield art (procedural canvas print, src/playfield-art.ts, stands in)", file: "src/playfield-art.ts", request: "R-14-07", removeWhen: "K4 playfield texture authored + admitted" },
     { feature: "DMD backglass (HUD score/objective widgets stand in)", file: "src/main.ts", request: "R-14-15", removeWhen: "text3D dot-matrix material (§6.9.5 HUD) real" },
