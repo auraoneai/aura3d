@@ -395,6 +395,9 @@ importers:
       '@aura3d/physics':
         specifier: workspace:*
         version: link:../physics
+      '@aura3d/physics-rapier':
+        specifier: workspace:*
+        version: link:../physics-rapier
       '@aura3d/product-studio':
         specifier: workspace:*
         version: link:../product-studio

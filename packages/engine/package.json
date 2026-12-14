@@ -62,6 +62,7 @@
     "@aura3d/input": "workspace:*",
     "@aura3d/math": "workspace:*",
     "@aura3d/physics": "workspace:*",
+    "@aura3d/physics-rapier": "workspace:*",
     "@aura3d/product-studio": "workspace:*",
     "@aura3d/rendering": "workspace:*",
     "@aura3d/scene": "workspace:*",

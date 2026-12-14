@@ -208,14 +208,28 @@ describe("v0 emission of the GU47 E-A keys", () => {
     expect(lookOutputPreset([{ kind: "look", look: "golden-hour" } as unknown as AuraSceneNode])).toBe("cinematic-film");
     expect(lookOutputPreset([])).toBeUndefined();
   });
+
+  it.each(["portrait", "illustrated"] as const)("keeps %s post opt-in in both look expansions", (id) => {
+    expect(looks.describe(id)).toMatchObject({ version: 1, post: "product-studio", applyPostPreset: false });
+    expect(outputChild(children(id))).toBeUndefined();
+    expect(outputChild(children(id, { post: "space" }))?.output).toEqual({ preset: "space" });
+    const v1 = looks.preset(id, undefined, { expansion: "v1" });
+    const overriddenV1 = looks.preset(id, { post: "space" }, { expansion: "v1" });
+    expect(lookOutputPreset([v1 as unknown as AuraSceneNode])).toBeUndefined();
+    expect(lookOutputPreset([overriddenV1 as unknown as AuraSceneNode])).toBe("space");
+  });
 });
 
 describe("default changes (WP-1 item 3)", () => {
-  it("every look emits its declared grade temperature and its declared post preset as the output.preset child", () => {
+  it("every look emits its grade temperature and emits its post preset unless it opts out", () => {
     for (const id of lookPresetIds) {
       const nodes = children(id);
       expect(effect(nodes, "color-grade")?.temperature, id).toBe(lookPresets[id].v0.grade.temperature);
       expect(effect(nodes, "color-grade")?.postAuthored, id).toContain("temperature");
+      if (lookPresets[id].applyPostPreset === false) {
+        expect(outputChild(nodes), id).toBeUndefined();
+        continue;
+      }
       expect(outputChild(nodes)?.output, id).toEqual({ preset: lookPresets[id].post });
     }
   });

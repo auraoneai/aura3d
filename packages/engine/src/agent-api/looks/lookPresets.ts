@@ -38,12 +38,14 @@ export interface AuraLookV0Expansion {
 /** §7.1 — one look preset record. Frozen; agents can print it via describe(). */
 export interface AuraLookPreset {
   readonly id: AuraLookId;
-  readonly version: 1;
+  readonly version?: 1;
   readonly category: "outdoor" | "interior" | "studio" | "night" | "space" | "underwater";
   /** Non-null → v1 delegates entirely to the C-26 biome rig. */
   readonly biome: AuraBiomeId | null;
   /** Used only when the biome rig has no post spec. */
-  readonly post?: AuraPostPresetId;
+  readonly post: AuraPostPresetId;
+  /** False keeps the scene's own post pipeline unless an override selects a preset. */
+  readonly applyPostPreset?: false;
   readonly framing: { readonly subjectHeightFraction: readonly [number, number] };
   readonly palette: { readonly base: readonly [AuraColor, AuraColor, AuraColor]; readonly accent: AuraColor };
   /** §7.1: solid dark background allowed (space, interior-* and dark-night looks). */
@@ -77,7 +79,8 @@ function preset(entry: {
   id: AuraLookId;
   category: AuraLookPreset["category"];
   biome: AuraBiomeId | null;
-  post?: AuraPostPresetId;
+  post: AuraPostPresetId;
+  applyPostPreset?: false;
   framing?: readonly [number, number];
   palette: readonly [AuraColor, AuraColor, AuraColor];
   accent: AuraColor;
@@ -90,7 +93,8 @@ function preset(entry: {
     version: 1,
     category: entry.category,
     biome: entry.biome,
-    ...(entry.post === undefined ? {} : { post: entry.post }),
+    post: entry.post,
+    ...(entry.applyPostPreset === false ? { applyPostPreset: false } : {}),
     framing: { subjectHeightFraction: entry.framing ?? [0.18, 0.6] },
     palette: { base: entry.palette, accent: entry.accent },
     backgroundException: entry.backgroundException ?? false,
@@ -370,7 +374,7 @@ export const lookPresets = {
     }
   }),
   portrait: frozenPreset({
-    id: "portrait", category: "studio", biome: null, framing: [0.55, 0.9],
+    id: "portrait", category: "studio", biome: null, post: "product-studio", applyPostPreset: false, framing: [0.55, 0.9],
     palette: ["#484048", "#302d35", "#c9af9e"], accent: "#ecc4a1",
     v0: {
       hdri: null, environmentIntensity: 0, fill: { preset: "neutral", intensity: 0.55 },
@@ -392,7 +396,7 @@ export const lookPresets = {
     }
   }),
   illustrated: frozenPreset({
-    id: "illustrated", category: "studio", biome: null, framing: [0.3, 0.75],
+    id: "illustrated", category: "studio", biome: null, post: "product-studio", applyPostPreset: false, framing: [0.3, 0.75],
     palette: ["#7094a1", "#435b73", "#efe1c0"], accent: "#e18c62",
     v0: {
       hdri: null, environmentIntensity: 0, fill: { preset: "neutral", intensity: 0.75 },
