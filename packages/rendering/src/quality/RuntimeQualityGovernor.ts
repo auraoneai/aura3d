@@ -39,6 +39,17 @@ export interface RuntimeQualityRungAllocation {
   readonly maxShadowMapSize: 512 | 1024 | 2048 | 4096;
   /** Root performance-quality preset for LOD/particle distance scaling. */
   readonly performancePreset: "high" | "balanced" | "low";
+  /**
+   * 6.0 visual defaults: whether contact-hardening sun shadows the engine turned on by default may still run at this rung.
+   * The most expensive default (48 shadow-map taps per shadowed pixel against 9), so it is the first one stepped down.
+   * An authored `shadow.contactHardening: true` is never stepped down. Absent reads as `true`.
+   */
+  readonly defaultContactHardening?: boolean;
+  /**
+   * 6.0 visual defaults: whether the default ambient occlusion may still run at this rung (the floor rung drops it). An
+   * authored AO node follows the post tier only. Absent reads as `true`.
+   */
+  readonly defaultAmbientOcclusion?: boolean;
 }
 
 export const RUNTIME_QUALITY_LADDER: readonly [
@@ -56,7 +67,9 @@ export const RUNTIME_QUALITY_LADDER: readonly [
     maxPostTier: "ultra",
     maxShadowCascades: 4,
     maxShadowMapSize: 4096,
-    performancePreset: "high"
+    performancePreset: "high",
+    defaultContactHardening: true,
+    defaultAmbientOcclusion: true
   },
   {
     rung: 1,
@@ -66,7 +79,9 @@ export const RUNTIME_QUALITY_LADDER: readonly [
     maxPostTier: "high",
     maxShadowCascades: 3,
     maxShadowMapSize: 2048,
-    performancePreset: "high"
+    performancePreset: "high",
+    defaultContactHardening: false,
+    defaultAmbientOcclusion: true
   },
   {
     rung: 2,
@@ -76,7 +91,9 @@ export const RUNTIME_QUALITY_LADDER: readonly [
     maxPostTier: "medium",
     maxShadowCascades: 2,
     maxShadowMapSize: 1024,
-    performancePreset: "balanced"
+    performancePreset: "balanced",
+    defaultContactHardening: false,
+    defaultAmbientOcclusion: true
   },
   {
     rung: 3,
@@ -86,7 +103,9 @@ export const RUNTIME_QUALITY_LADDER: readonly [
     maxPostTier: "low",
     maxShadowCascades: 1,
     maxShadowMapSize: 1024,
-    performancePreset: "low"
+    performancePreset: "low",
+    defaultContactHardening: false,
+    defaultAmbientOcclusion: false
   },
   {
     rung: 4,
@@ -96,16 +115,23 @@ export const RUNTIME_QUALITY_LADDER: readonly [
     maxPostTier: "low",
     maxShadowCascades: 1,
     maxShadowMapSize: 512,
-    performancePreset: "low"
+    performancePreset: "low",
+    defaultContactHardening: false,
+    defaultAmbientOcclusion: false
   }
 ] as const;
 
+/**
+ * The budgeted (`policy: "p95"`) ladder, most expensive default first: rung 1 drops default contact-hardening sun shadows,
+ * rung 2 caps post at medium (screen-space reflections off, GTAO at 2 directions, half resolution), rung 3 renders at
+ * 0.85 scale, rung 4 halves the shadow map and drops the default ambient occlusion.
+ */
 const P95_LADDER: readonly RuntimeQualityRungAllocation[] = [
   RUNTIME_QUALITY_LADDER[0],
-  { ...RUNTIME_QUALITY_LADDER[0], rung: 1 },
-  { ...RUNTIME_QUALITY_LADDER[0], rung: 2, maxPostTier: "medium" },
-  { ...RUNTIME_QUALITY_LADDER[0], rung: 3, maxPostTier: "medium", renderScale: 0.85, resolutionScale: 0.85 },
-  { ...RUNTIME_QUALITY_LADDER[0], rung: 4, maxPostTier: "medium", renderScale: 0.85, resolutionScale: 0.85, maxShadowMapSize: 2048 }
+  { ...RUNTIME_QUALITY_LADDER[0], rung: 1, defaultContactHardening: false },
+  { ...RUNTIME_QUALITY_LADDER[0], rung: 2, maxPostTier: "medium", defaultContactHardening: false },
+  { ...RUNTIME_QUALITY_LADDER[0], rung: 3, maxPostTier: "medium", renderScale: 0.85, resolutionScale: 0.85, defaultContactHardening: false },
+  { ...RUNTIME_QUALITY_LADDER[0], rung: 4, maxPostTier: "medium", renderScale: 0.85, resolutionScale: 0.85, maxShadowMapSize: 2048, defaultContactHardening: false, defaultAmbientOcclusion: false }
 ];
 
 export interface RuntimeQualityGovernorOptions {
@@ -507,6 +533,10 @@ export interface RuntimeQualityCanvasState {
   maxPixelRatioCap?: number;
   maxShadowCascades?: 1 | 2 | 3 | 4;
   maxShadowMapSize?: number;
+  /** 6.0 visual defaults: `false` once the governor stepped default contact-hardening sun shadows down. */
+  defaultContactHardening?: boolean;
+  /** 6.0 visual defaults: `false` once the governor stepped the default ambient occlusion down. */
+  defaultAmbientOcclusion?: boolean;
 }
 
 const canvasQualityStates = new WeakMap<object, RuntimeQualityCanvasState>();

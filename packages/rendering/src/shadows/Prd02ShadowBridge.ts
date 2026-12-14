@@ -76,7 +76,8 @@ interface Prd02ShadowsConfigLike {
   readonly pcfTapTier?: number;
   readonly softness?: number;
   readonly fit?: ShadowSystemConfigInput["fit"];
-  readonly contactHardening?: { readonly lightSize?: number };
+  /** `defaulted`: turned on by the 6.0 visual defaults, not authored, so the runtime governor may step it down. */
+  readonly contactHardening?: { readonly lightSize?: number; readonly defaulted?: boolean };
 }
 
 interface ShadowOptionsLike {
@@ -445,9 +446,16 @@ export function executePrd02BridgedShadowMap(input: Prd02BridgeInput): ForwardSh
   const tier = input.tier ?? QUALITY_TIERS.high;
   const rawConfig = prd02ShadowConfig(input.source, input.flags, tier, camera.far);
   const runtimeClamp = runtimeQualityDeviceStateFor(input.device);
+  // 6.0 visual defaults: a defaulted (never an authored) contact-hardening sun shadow is the governor's first step down.
+  const stepDefaultContactHardening = runtimeClamp?.defaultContactHardening === false
+    && rawConfig.contactHardening !== undefined
+    && shadowOptionsOf(input.source)?.prd02Shadows?.contactHardening?.defaulted === true;
+  const steppedConfig: ShadowSystemConfigInput = stepDefaultContactHardening
+    ? (({ contactHardening: _dropped, ...rest }) => rest)(rawConfig)
+    : rawConfig;
   const config: ShadowSystemConfigInput = runtimeClamp && (runtimeClamp.maxShadowCascades !== undefined || runtimeClamp.maxShadowMapSize !== undefined)
     ? {
-      ...rawConfig,
+      ...steppedConfig,
       cascades: runtimeClamp.maxShadowCascades !== undefined
         ? (Math.min(rawConfig.cascades, runtimeClamp.maxShadowCascades) as 1 | 2 | 3 | 4)
         : rawConfig.cascades,
@@ -455,7 +463,7 @@ export function executePrd02BridgedShadowMap(input: Prd02BridgeInput): ForwardSh
         ? Math.min(rawConfig.mapSize, runtimeClamp.maxShadowMapSize)
         : rawConfig.mapSize
     }
-    : rawConfig;
+    : steppedConfig;
   if (!config.enabled) return bail("config-disabled");
   bridgeReasons.set(input.device, "rendered");
   const system = shadowSystemForDevice(input.device, config);
