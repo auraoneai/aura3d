@@ -98,6 +98,57 @@ function tick() {
     expect(emitMigratedSource(source.replace("init();", "init(); afterInit();")).code).toContain("new THREE.TextureLoader");
   });
 
+  it.each([["HDRLoader", "hdr"], ["EXRLoader", "exr"]])("ports a responsive %s viewer with live exposure", (loader, ext) => {
+    const source = `import * as THREE from "three";
+import { ${loader} as Loader } from "three/addons/loaders/${loader}.js";
+const params = { brightness: 2 };
+let view, world, eye;
+init();
+function init() {
+  view = new THREE.WebGLRenderer();
+  view.setPixelRatio(window.devicePixelRatio);
+  view.setSize(window.innerWidth, window.innerHeight);
+  document.body.appendChild(view.domElement);
+  view.toneMapping = THREE.ReinhardToneMapping;
+  view.toneMappingExposure = params.brightness;
+  world = new THREE.Scene();
+  const aspect = window.innerWidth / window.innerHeight;
+  eye = new THREE.OrthographicCamera(-aspect, aspect, 1.5, -1.5, 0, 2);
+  new Loader().load("image.${ext}", function (map, metadata) {
+    const surface = new THREE.MeshBasicMaterial({ map: map });
+    const quad = new THREE.PlaneGeometry(1.25 * metadata.width / metadata.height, 1.25);
+    const object = new THREE.Mesh(quad, surface);
+    world.add(object);
+    render();
+  });
+  window.addEventListener("resize", resize);
+}
+function resize() {
+  const aspect = window.innerWidth / window.innerHeight;
+  const height = eye.top - eye.bottom;
+  eye.left = -height * aspect / 2;
+  eye.right = height * aspect / 2;
+  eye.updateProjectionMatrix();
+  view.setSize(window.innerWidth, window.innerHeight);
+  render();
+}
+function render() {
+  view.toneMappingExposure = params.brightness;
+  view.render(world, eye);
+}`;
+    const { code, rows } = emitMigratedSource(source);
+    expect(code).not.toMatch(/\bTHREE\.|\bnew Loader\(/);
+    expect(code).toContain(`a3d_texture.load("image.${ext}")`);
+    expect(code).toContain("a3d_geometry.custom(a3d_geometry.dynamic({ positions:");
+    expect(code).toContain("a3d_image.texture.width / a3d_image.texture.height");
+    expect(code).toContain('resize: true, output: { toneMapping: "reinhard", exposure: params.brightness }');
+    expect(code).toContain("view?.setOutput?.({ exposure: params.brightness })");
+    expect(rows.find((row) => row.construct === loader)?.mapping).toBe("approximate");
+    expect(transformSync(code, { loader: "js" }).warnings).toEqual([]);
+    expect(emitMigratedSource(source.replace("view.render(world, eye);", "view.clear(); view.render(world, eye);")).code)
+      .toContain("new THREE.WebGLRenderer");
+  });
+
   it.each([
     { panel: "view.render(world, eye); meter.update();", methods: ["stats.update"] },
     { panel: "meter.begin(); view.render(world, eye); meter.end();", methods: ["stats.begin", "stats.end"] },

@@ -119,6 +119,8 @@ When this lifecycle rewrite recognizes a Stats.js panel appended to the body and
 
 The same box lifecycle can consume local geometry and material variables. A literal image URL loaded with `TextureLoader.load` and explicitly marked sRGB becomes `texture.load(url, { colorSpace: "srgb" })`. The app mounts after decode rather than showing a placeholder; this rewrite is limited to initializers without subsequent top-level work.
 
+Simple orthographic HDR/EXR image viewers can move together to the native app, including the decoded image's aspect-ratio plane, viewport resize, Reinhard tone mapping, and a live exposure callback. The native app replaces the source's manually requested redraws.
+
 ### Off-center orthographic cameras
 
 For a manual port with explicit bounds, import `OrthographicCamera` from `@aura3d/engine/renderer` and pass
