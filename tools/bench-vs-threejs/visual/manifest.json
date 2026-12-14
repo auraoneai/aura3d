@@ -1,0 +1,73 @@
+{
+  "schema": "aura3d.r187.visual/1",
+  "comparator": "0.187.0",
+  "seed": 1414,
+  "stream": 187,
+  "hz": 60,
+  "frames": 240,
+  "keyframes": [0, 60, 120, 180, 239],
+  "loops": ["continuous", "reset"],
+  "recipes": ["default", "matched", "isolation"],
+  "arms": ["aura", "three"],
+  "viewports": {
+    "desktop": [1920, 1080, 1],
+    "mobile": [390, 844, 2],
+    "low": [1280, 720, 1]
+  },
+  "warmup": 120,
+  "measure": 600,
+  "pairs": 5,
+  "seedsForStochastic": 16,
+  "scenes": [
+    {
+      "id": "B01",
+      "masks": ["hood-coat", "wheel-tangents", "trim", "glass"],
+      "gates": {"centroidErrorPx": ["<=", 1], "widthErrorPx": ["<=", 1], "changedTrimIds": ["=", 0], "coatEnergyError": ["<=", 0.03]}
+    },
+    {
+      "id": "B02",
+      "masks": ["rgb-edge", "absorption-ramp", "metal-anisotropy", "inner-wall"],
+      "gates": {"stripeTransitions": [">=", 2], "fringeErrorPx": ["<=", 1], "absorptionError": ["<=", 0.03], "failedMounts": ["=", 0]}
+    },
+    {
+      "id": "B03",
+      "masks": ["corners", "contact", "off-screen-chair", "red-bounce", "window", "portal"],
+      "gates": {"bounceError": ["<=", 0.05], "depthLeakFraction": ["<", 0.001], "missingChair": ["=", 0]}
+    },
+    {
+      "id": "B04",
+      "masks": ["grass-tips", "roots", "cascade-boundaries", "distant-trees", "sky"],
+      "gates": {"rootDriftMm": ["<", 1], "transmittanceError": ["<=", 0.03], "shadowDiscontinuityPx": ["<=", 1], "lodHoles": ["=", 0]}
+    },
+    {
+      "id": "B05",
+      "masks": ["shore-foam", "buoy", "waterline", "caustic-centroid", "submerged-chart"],
+      "gates": {"heightErrorCm": ["<=", 1], "crossingErrorFrames": ["<=", 1], "nonfinite": ["=", 0], "changedDisabledPool": ["=", 0], "attenuationError": ["<=", 0.03]}
+    },
+    {
+      "id": "B06",
+      "masks": ["ear-transmission", "eyes", "hair-edge", "cloth", "planted-foot", "shadow"],
+      "gates": {"landmarkErrorPx": ["<=", 1], "footSlideCm": ["<=", 1], "normalP95Deg": ["<=", 2], "blurErrorFrom10Px": ["<=", 1]}
+    },
+    {
+      "id": "B07",
+      "masks": ["spark-count", "smoke-boundary", "flare", "unlit-control"],
+      "gates": {"spawnIdErrors": ["=", 0], "coverageError": ["<=", 0.02], "partialFrames": ["=", 0], "clippedWallFlare": ["=", 0], "unboundedGrowth": ["=", 0]}
+    },
+    {
+      "id": "B08",
+      "masks": ["contour", "face-bands", "moving-hatch", "hidden-edge", "hud"],
+      "gates": {"widthErrorFrom2Px": ["<=", 0.5], "wrongPaletteIndices": ["=", 0], "selectionLagFrames": ["=", 0], "gradedHudPixels": ["=", 0]}
+    },
+    {
+      "id": "B09",
+      "masks": ["visible-ids", "distant-motion", "tile-seams", "upload-spans", "shadow-draws"],
+      "gates": {"falseCulls": ["=", 0], "rebaseDriftPx": ["<=", 0.5], "unchangedUploads": ["=", 0], "legacyForestDraws": ["<=", 8]}
+    },
+    {
+      "id": "B10",
+      "masks": ["safe-area-edges", "labels", "contact", "selected-material"],
+      "gates": {"clippedControls": ["=", 0], "pickIdErrors": ["=", 0], "inputToVisibleP95Ms": ["<=", 100], "firstUsefulMs": ["<=", 3000], "criticalBytes": ["<=", 5242880]}
+    }
+  ]
+}

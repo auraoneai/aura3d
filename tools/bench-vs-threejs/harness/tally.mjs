@@ -86,3 +86,86 @@ export function computeTally(results, statics) {
   }
   return { tally, rows, totalRows: rows.length };
 }
+
+// The sampling unit is the restarted AB/BA pair, never an individual frame.
+// Bootstrap restarted pairs with a fixed seed so repeated reports agree.
+function percentile(values, q) {
+  return [...values].sort((a, b) => a - b)[Math.floor(values.length * q)];
+}
+
+export function pairedInterval(values) {
+  if (![5, 10].includes(values.length) || !values.every(Number.isFinite)) throw new Error("need five or ten paired values");
+  let state = 1414;
+  const medians = [];
+  for (let i = 0; i < 10000; i++) {
+    const sample = values.map(() => {
+      state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+      return values[Math.floor(state * values.length / 4294967296)];
+    });
+    medians.push(percentile(sample, 0.5));
+  }
+  return [percentile(medians, 0.025), percentile(medians, 0.975)];
+}
+
+export function armOrder(seed, pair) {
+  return (seed + pair) % 2 ? ["three", "aura"] : ["aura", "three"];
+}
+
+function summarizeLoad(run, backend) {
+  const positive = (v) => Number.isFinite(v) && v > 0;
+  const count = (v) => Number.isSafeInteger(v) && v >= 0;
+  const { samples, firstDrawMs, firstUsefulMs, tokens, peakBytes } = run;
+  if (run.failed || run.warmup !== 120 || run.screenshots !== 0 || !positive(firstDrawMs) ||
+      !positive(firstUsefulMs) || firstUsefulMs < firstDrawMs || !count(tokens) || !tokens ||
+      !count(peakBytes) || !peakBytes || !Array.isArray(samples) || samples.length !== 600 ||
+      run.timer !== (backend === "webgl2" ? "EXT_disjoint_timer_query_webgl2" : "timestamp-query") &&
+      run.timer !== "hardware") throw new Error("incomplete load or missing GPU timer");
+  for (const [i, s] of samples.entries()) {
+    if (s.index !== i || s.gpuValid !== true || !(positive(s.gpuMs) && positive(s.frameMs)) ||
+        !count(s.gpuBytes) || s.gpuBytes > peakBytes || !s.gpuBytes ||
+        !Number.isFinite(s.timestampMs) || s.timestampMs < 0 || (i && s.timestampMs <= samples[i - 1].timestampMs) ||
+        s.missingDraws !== 0 || s.fallback !== false) throw new Error("invalid timed sample " + i);
+  }
+  const times = samples.map((s) => s.frameMs);
+  return {
+    median: percentile(times, 0.5), p95: percentile(times, 0.95), p99: percentile(times, 0.99),
+    gpuP95: percentile(samples.map((s) => s.gpuMs), 0.95), peakBytes, firstUsefulMs, tokens
+  };
+}
+
+/** One frozen matched sequence, one cache policy, five independently restarted pairs. */
+export function tallyMatched(sequence, runs, cache, candidate) {
+  const seen = new Set(), pairs = [];
+  if (runs.length === 20 && !tallyMatched(sequence, runs.slice(0, 10), cache, candidate).rerun) {
+    throw new Error("second batch without indeterminate first batch");
+  }
+  if (sequence.recipe !== "matched" || !["cold", "warm"].includes(cache) || ![10, 20].includes(runs.length) ||
+      !/^[a-f0-9]{40}$/.test(candidate)) throw new Error("invalid matched cell or pair count");
+  for (const [index, run] of runs.entries()) {
+    const pair = Math.floor(index / 2);
+    const arm = armOrder(sequence.seed, pair)[index % 2];
+    if (run.arm !== arm || run.pair !== pair || run.cache !== cache || !run.runId || seen.has(run.runId) ||
+        run.candidate !== candidate || run.graphSha256 !== sequence.graphSha256[arm] ||
+        ["id", "cell", "backend", "browser", "device", "quality", "recipe", "loop", "seed", "viewport",
+          "fixtureSha256", "assetsSha256", "workloadSha256"].some((k) => run[k] == null || run[k] !== sequence[k]) ||
+        (cache === "cold" && !(run.cleared === true && run.mbit === 20 && run.rttMs === 40 && run.loss === 0)) ||
+        (cache === "warm" && run.primed !== true)) throw new Error("stale, duplicate or unmatched load " + index);
+    seen.add(run.runId);
+    (pairs[pair] ??= {})[arm] = summarizeLoad(run, sequence.backend);
+  }
+  const limit = sequence.viewport === "mobile" ? 33.33 : 16.67;
+  const rows = [];
+  for (const [metric, factor, ceiling] of [
+    ["median", 1], ["p95", 1.05, limit], ["p99", 1.10, limit * 2], ["peakBytes", 1.10],
+    ["firstUsefulMs", 1.10], ["tokens", 1], ["gpuP95", null]
+  ]) {
+    const ratios = pairs.map(({ aura, three }) => aura[metric] / three[metric]);
+    const ratio = percentile(ratios, 0.5);
+    const auraMedian = percentile(pairs.map(({ aura }) => aura[metric]), 0.5);
+    rows.push({ metric, factor, ceiling, ratio, auraMedian, interval95: pairedInterval(ratios),
+      pass: (factor === null || ratio <= factor) && (ceiling === undefined || auraMedian <= ceiling) });
+  }
+  const indeterminate = rows.some(({ factor, interval95: [lo, hi] }) => factor !== null && lo <= factor && hi > factor);
+  const rerun = runs.length === 10 && indeterminate;
+  return { cache, pairs, rows, rerun, indeterminate, ok: !rerun && rows.every((row) => row.pass) };
+}

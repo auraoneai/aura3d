@@ -8,9 +8,22 @@ import { captureDigest } from "../visual/capture.mjs";
 const [outJson, framesDir, ...logs] = process.argv.slice(2);
 const frames = new Map();
 const aux = new Map(); // BENCH_AUX chunks: CPU profiles and the forest stall run (groups G and H), one JSON file each
-const put = (map, key, idx, chunk) => { if (!map.has(key)) map.set(key, new Map()); map.get(key).set(idx, chunk); };
-const join64 = (map) => [...map.entries()].sort((a, b) => a[0] - b[0]).map((e) => e[1]).join("");
-const merged = { scenes: {}, env: null, installed: null };
+const put = (map, key, idx, chunk) => {
+  if (!map.has(key)) map.set(key, new Map());
+  if (!Number.isSafeInteger(idx) || map.get(key).has(idx)) throw new Error("duplicate or invalid chunk: " + key);
+  map.get(key).set(idx, chunk);
+};
+const join64 = (map) => {
+  const parts = [];
+  for (let i = 0; i < map.size; i++) {
+    if (!map.has(i)) throw new Error("missing benchmark chunk " + i);
+    parts.push(map.get(i));
+  }
+  const encoded = parts.join("");
+  if (Buffer.from(encoded, "base64").toString("base64") !== encoded) throw new Error("invalid benchmark base64");
+  return encoded;
+};
+const merged = { scenes: Object.create(null), env: null, installed: null };
 for (const log of logs) {
   const text = readFileSync(log, "utf8").replace(/\x1b\[[0-9;]*[A-Za-z]/g, "");
   const parts = new Map();
@@ -38,14 +51,35 @@ function mergePart(scene, part, png, log) {
     throw new Error(`cannot merge benchmark parts with different renderers: ${key}`);
   }
   const have = merged.scenes[part.scene];
+  // Group F repeats the PBR controls together to measure paired image error.
+  const pairedControls = ["three", "aura-auto", "three-msaa"];
+  const repeat = scene === "pbr-viewer" && pairedControls.every(arm => Object.hasOwn(part.results, arm))
+    && Object.keys(part.imageVsThreeMsaa ?? {}).length > 0
+    && !Object.keys(have?.imageVsThreeMsaa ?? {}).length;
   const expectedCaptures = new Set();
   for (const [arm, result] of Object.entries(part.results)) {
+    if (!/^[A-Za-z0-9_-]+$/.test(arm) || (Object.hasOwn(have?.results ?? {}, arm) && !(repeat && pairedControls.includes(arm)))) {
+      throw new Error(`duplicate or invalid arm: ${arm} in ${key}`);
+    }
+    if (!result.failed && part.frames !== undefined && part.captureSha256 !== undefined) {
+      for (const field of ["cpuMs", "totalMs", "ttffMs"]) {
+        const expected = field === "ttffMs" ? part.coldLoads : part.frames;
+        const series = result[field];
+        const samples = series?.samples;
+        if (!Number.isSafeInteger(expected) || expected < 1 || !Array.isArray(samples) || samples.length !== expected ||
+            !samples.every((v) => Number.isFinite(v) && v >= 0)) throw new Error(`invalid ${field} samples in ${key}`);
+        const sorted = [...samples].sort((a, b) => a - b);
+        for (const q of field === "ttffMs" ? [50] : [50, 95, 99]) {
+          if (series[q === 50 ? "median" : "p" + q] !== sorted[Math.floor((q / 100) * expected)]) {
+            throw new Error(`stale ${field} summary in ${key}`);
+          }
+        }
+      }
+    }
     for (const tag of ["a", "b"]) {
       const name = `${scene}-${arm}-${tag}`;
       expectedCaptures.add(name);
       const digest = part.captureSha256?.[name];
-      if (have?.captureSha256) delete have.captureSha256[name];
-      frames.delete(`${name}.png`);
       if (part.captureSha256 === undefined) continue; // Older logs have only JPEG previews.
       const chunks = png.get(name);
       if (!chunks && digest === undefined && result.failed) continue;

@@ -21,7 +21,7 @@
  *   --keep-tmp          keep the temp dir for debugging
  *   --candidate-plan    use validated candidate archives, without repacking
  *   --r187-esbuild      run the candidate-only r187 esbuild profiles
- *   --retain-r187-cube   retain the stock cube outputs for the remote browser probe
+ *   --retain-r187-cube   retain all WP04 outputs for the remote browser probe
  */
 
 import { execFileSync } from "node:child_process";

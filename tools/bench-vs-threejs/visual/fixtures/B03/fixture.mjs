@@ -1,0 +1,136 @@
+import { box, camera, count, loaders, relativeError, requireSamples, shot } from "./world.mjs";
+
+export const fixture = {
+  id: "B03", masks: ["corners", "contact", "off-screen-chair", "red-bounce", "window", "portal"],
+  assets: [], variants: ["baked", "direct", "gi", "reflection"],
+  dimensions: [8, 3, 6], window: [2, 2], lumens: 500
+};
+
+const lamps = [-2, 2].flatMap(x => [-1.5, 1.5].map(z => [x, 2.7, z]));
+const wall = "#d1cbc0", mirrorZ = -3;
+const chairParts = [
+  ["seat", [0, 0.47, 0], [0.64, 0.08, 0.62]],
+  ["back", [0, 0.87, 0.28], [0.64, 0.8, 0.07]],
+  ...[-1, 1].flatMap(x => [-1, 1].map(z => ["leg" + x + "/" + z, [x * 0.26, 0.22, z * 0.23], [0.06, 0.44, 0.06]]))
+];
+
+// A virtual image behind an open aperture is the exact planar reflection of
+// these axis-aligned objects. It retains objects unavailable to screen traces.
+export function sampleFrame(index, options = {}) {
+  const state = shot(index, options);
+  const u = state.progress;
+  const angle = -Math.PI / 2 * Math.min(1, Math.max(0, (index - 90) / 30));
+  const chairX = 0.2 + 1.6 * Math.sin(index / 239 * Math.PI);
+  const transforms = {
+    door: { position: [-3.8 + 0.65 * Math.cos(angle), 1.1, -3 - 0.65 * Math.sin(angle)], rotation: [0, angle, 0] }
+  };
+  for (const [part, [x,y,z]] of chairParts) {
+    transforms["chair-" + part] = { position: [chairX + x, y, 2.56 + z] };
+    transforms["virtual-" + part] = { position: [chairX + x, y, 2 * mirrorZ - 2.56 - z] };
+  }
+  return { ...state, camera: camera([2 * u - state.cutOffset, 1.6, 2 - 4 * u], [0.5 + u, 1.1, -3], 60), transforms };
+}
+
+// One diffuse bounce from the red wall to a neutral vertical receiver at
+// [0,1,0]. Integrate emitted radiance and both cosines over equal-area patches.
+export function redBounce(divisions = 48) {
+  if (!Number.isInteger(divisions) || divisions <= 0) throw new RangeError("Invalid quadrature order");
+  let sum = 0;
+  for (let iy = 0; iy < divisions; iy++) for (let iz = 0; iz < divisions; iz++) {
+    const y = 3 * (iy + 0.5) / divisions, z = 6 * (iz + 0.5) / divisions - 3;
+    let incident = 0;
+    for (const [lx,ly,lz] of lamps) {
+      const r = Math.hypot(lx + 4, ly - y, lz - z);
+      incident += fixture.lumens / (4 * Math.PI) * (lx + 4) / (r ** 3);
+    }
+    const r2 = 16 + (y - 1) ** 2 + z ** 2;
+    sum += incident * 0.65 / Math.PI * 16 / (r2 * r2);
+  }
+  return sum * 18 / divisions ** 2;
+}
+
+// Approximate a Lambertian wall with virtual point emitters. Use a single
+// preintegrated patch for the baked control, and a spatial grid for GI.
+// The 48x48 oracle above never consults this discretization.
+function bounceLights(variant) {
+  if (variant === "direct") return [];
+  const columns = variant === "baked" ? 1 : 4;
+  const rows = variant === "baked" ? 1 : 2;
+  const patches = [];
+  for (let y = 0; y < rows; y++) for (let z = 0; z < columns; z++) {
+    const position = [-3.998, 3*(y + 0.5)/rows, 6*(z + 0.5)/columns - 3];
+    const facing = 4 / Math.hypot(4, position[1]-1, position[2]);
+    const area = 18 / (columns * rows);
+    let sum = 0;
+    for (let i = 0; i < 6; i++) for (let j = 0; j < 6; j++) {
+      const py = position[1] + ((i+0.5)/6 - 0.5) * 3 / rows;
+      const pz = position[2] + ((j+0.5)/6 - 0.5) * 6 / columns;
+      for (const [lx,ly,lz] of lamps) {
+        const d = Math.hypot(lx+4, ly-py, lz-pz);
+        sum += 500 / (4*Math.PI) * (lx+4) / d**3;
+      }
+    }
+    patches.push({ position, intensity: sum / 36 * area * facing * 0.65 / Math.PI });
+  }
+  return patches;
+}
+
+export function buildScene(options = {}) {
+  const variant = options.variant ?? (options.recipe === "isolation" ? "direct" : "reflection");
+  if (!fixture.variants.includes(variant)) throw new RangeError("Unknown B03 light variant");
+  // North wall: door/portal at -3.8…-2.5, mirror at -2…3.6.
+  // East wall: 2 m square opening centred at (4,1.5,0).
+  const nodes = [
+    box("floor", [0,-0.05,0], [8,0.1,6], "#b3aca0"),
+    box("ceiling", [0,3.05,0], [8,0.1,6], wall),
+    box("red", [-4.05,1.5,0], [0.1,3,6], "#d32b24"),
+    box("back", [0,1.5,3.05], [8,3,0.1], wall),
+    box("window-sill", [4.05,0.25,0], [0.1,0.5,6], wall),
+    box("window-lintel", [4.05,2.75,0], [0.1,0.5,6], wall),
+    ...[-2,2].map(z => box("window-" + z, [4.05,1.5,z], [0.1,2,2], wall)),
+    box("portal-left", [-3.9,1.5,-3.05], [0.2,3,0.1], wall),
+    box("portal-lintel", [-3.15,2.6,-3.05], [1.3,0.8,0.1], wall),
+    box("portal-right", [-2.25,1.5,-3.05], [0.5,3,0.1], wall),
+    box("portal-ground", [-3.15,-0.05,-4.55], [1.3,0.1,3.1], "#293140"),
+    box("portal-end", [-3.15,1.1,-6.1], [1.3,2.2,0.1], "#457080"),
+    box("door", [-3.15,1.1,-3], [1.3,2.2,0.06], "#976342", { dynamic: true }),
+    box("mirror-right", [3.8,1.5,-3.05], [0.4,3,0.1], wall),
+    box("mirror-frame", [0.8,2.85,-3.05], [5.6,0.3,0.1], "#483735"),
+    ...Array.from({ length: 4 }, (_, i) => box("step-" + i, [2.9,0.09*(i+1),1-0.42*i], [1.4,0.18*(i+1),0.42], "#878787"))
+  ];
+  const initial = sampleFrame(0, options).transforms;
+  for (const [part,,size] of chairParts) {
+    for (const prefix of variant === "reflection" ? ["chair-", "virtual-"] : ["chair-"]) {
+      const name = prefix + part;
+      nodes.push(box(name, initial[name].position, size, "#326771", { dynamic: true }));
+    }
+  }
+  if (variant === "reflection") {
+    nodes.push(box("virtual-floor", [0,-0.05,-6], [8,0.1,6], "#b3aca0"),
+      box("virtual-back", [0,1.5,-9.05], [8,3,0.1], wall));
+  } else nodes.push(box("mirror-off", [0.8,1.35,-3.05], [5.6,2.7,0.1], wall));
+  return { id: fixture.id, variant, background: "#c8e5ff", nodes, lamps, indirect: bounceLights(variant), assets: fixture.assets };
+}
+
+export function controls(state) {
+  const [cx,cy,cz] = state.camera.position;
+  const [x,y,z] = state.transforms["chair-seat"].position;
+  const t = (mirrorZ - cz) / (2 * mirrorZ - z - cz);
+  return { reflectedSeatAtPlane: [cx + (x - cx) * t, cy + (y - cy) * t, mirrorZ], redBounceLux: redBounce() };
+}
+
+export function measureGates(observations) {
+  let bounceError = 0, depthLeakFraction = 0, missingChair = 0;
+  const reference = redBounce();
+  for (const o of requireSamples(observations, "room")) {
+    bounceError = Math.max(bounceError, relativeError(o.redBounceLux, reference));
+    const pixels = count(o.edgePixels, "edge");
+    const leaks = count(o.leakedPixels, "leak");
+    if (!pixels || leaks > pixels) throw new RangeError("Invalid edge counts");
+    depthLeakFraction = Math.max(depthLeakFraction, leaks / pixels);
+    if (!count(o.chairPixels, "planar chair")) missingChair++;
+  }
+  return { bounceError, depthLeakFraction, missingChair };
+}
+
+export const { loadAura, loadComparator, loadReference } = loaders(buildScene, sampleFrame, controls);
