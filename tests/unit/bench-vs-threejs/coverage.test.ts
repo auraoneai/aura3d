@@ -129,3 +129,39 @@ describe("r187 closure coverage", () => {
     expect(validateCoverage(fx)).toContain(`${childId}: missing passing result for WebGPU/Windows`);
   });
 });
+
+it("pins the complete register, family members and independent obligations before results", async () => {
+  const { readFileSync } = await import("node:fs");
+  const inventory = frozenInventory();
+  const scope = JSON.parse(readFileSync("tools/bench-vs-threejs/visual/requirements.json", "utf8"));
+  const ledger = seedLedger(inventory, candidate);
+  const check = () => validateCoverage({ inventory, identity, ledger, requirements: scope, readArtifact: () => "" });
+  expect(check()).not.toContain("requirements differ from pinned catalogs");
+  expect(ledger.rows[1].children).toHaveLength(168);
+  expect(ledger.obligations).toEqual(expect.arrayContaining([
+    expect.objectContaining({ id: "WP18/F8" }), expect.objectContaining({ id: "WP24/W12" }),
+    expect.objectContaining({ id: "WP24/B10" })
+  ]));
+  scope.rows[1].children.pop();
+  ledger.rows[1].children.pop();
+  ledger.rows[0].source.test = "substituted";
+  ledger.obligations = [];
+  const problems = check();
+  expect(problems).toContain("requirements differ from pinned catalogs");
+  expect(problems).toContain("R187-001: frozen row identity or content differs");
+  expect(problems).toContain("WP24/W12: missing or unresolved obligation");
+  expect(problems.some((p: string) => p.startsWith("R187-002: missing child"))).toBe(true);
+});
+
+it("rejects duplicate evidence, software devices and receipts without actual measurements", () => {
+  const fx = fixture();
+  const items = fx.ledger.rows[0]!.evidence;
+  items.push(items[0]!);
+  items[1]!.gpu = "SwiftShader";
+  Object.assign(fx.identity, { strict: true });
+  expect(validateCoverage(fx)).toEqual(expect.arrayContaining([
+    "R187-001 WebGL2/macOS: duplicate test cell",
+    "R187-001 WebGPU/Windows: software renderer in physical cell",
+    "R187-001 WebGL2/macOS: missing or invalid raw fixture, output or assertions"
+  ]));
+});

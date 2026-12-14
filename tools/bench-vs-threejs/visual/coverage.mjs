@@ -5,12 +5,12 @@ import { readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { isAbsolute, relative, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { isDeepStrictEqual, parseArgs } from "node:util";
-import { formatCsv, parseCsv } from "../../parity/csv.mjs";
+import { requirements as expectedRequirements, registerRows } from "./requirements.mjs";
+import { formatCsv } from "../../parity/csv.mjs";
 import { THREE_R187_VERSION } from "../shared/arms.mjs";
 import { loadValidatedReleasePlan } from "../../release/exact-release-plan.mjs";
 
 const root = resolve(import.meta.dirname, "../../..");
-const dir = resolve(root, "docs/comparisons/threejs-r187-parity");
 export const MATRIX_BLOB = "722b2ead64ce4e7f3eb651307b0801ada8e1589b";
 const matrixFields = ["area", "group", "capability", "threejs_reference", "status", "aura3d_reference", "gap", "effort", "value"];
 const gitSha = /^[a-f0-9]{40}$/;
@@ -21,16 +21,8 @@ const values = (value) => Array.isArray(value) ? value : [];
 const closed = new Set(["existing-verified", "implemented-verified", "audit-corrected"]);
 const hash = (bytes) => createHash("sha256").update(bytes).digest("hex");
 
-function csvRecords(bytes) {
-  const [header, ...rows] = parseCsv(bytes.toString("utf8"));
-  if (!header || new Set(header).size !== header.length || rows.some((row) => row.length !== header.length)) {
-    throw new Error("invalid parity CSV columns");
-  }
-  return rows.map((row) => Object.fromEntries(header.map((column, i) => [column, row[i]])));
-}
-
 export function frozenInventory() {
-  const register = csvRecords(readFileSync(resolve(dir, "plan/source-audit.csv")));
+  const register = registerRows();
   if (register.length !== 798 || register.some((row) => matrixFields.some((field) => !Object.hasOwn(row, field)))) {
     throw new Error("unexpected parity source register shape");
   }
@@ -41,16 +33,20 @@ export function frozenInventory() {
     const id = `R187-${String(i + 1).padStart(3, "0")}`;
     if (row.id !== id) throw new Error(`${id}: source register changed its frozen row`);
     const original = Object.fromEntries(matrixFields.map((field) => [field, row[field]]));
-    return { id, original, requirement: row.change, workPackage: row.work_package, owner: row.owner };
+    return { id, original, source: row, requirement: row.change, workPackage: row.work_package, owner: row.owner };
   });
 }
 
-export function seedLedger(inventory, candidate) {
+export function seedLedger(inventory, candidate, scope = expectedRequirements()) {
+  const children = new Map(scope.rows.map(row => [row.id, row.children]));
+  const unresolved = ({id, requirement}) => ({id, requirement, disposition:"unresolved"});
   if (!gitSha.test(candidate ?? "")) throw new Error("expected a full Git candidate SHA");
   return {
     candidate,
     matrixBlob: MATRIX_BLOB,
-    rows: inventory.map((row) => ({ ...row, original: { ...row.original }, disposition: "unresolved", children: [] }))
+    obligations: scope.obligations.map(unresolved),
+    rows: inventory.map((row) => ({ ...structuredClone(row), disposition: "unresolved",
+      children: children.get(row.id).map(unresolved) }))
   };
 }
 
@@ -81,6 +77,7 @@ function checkEvidence(entry, scope, identity, readArtifact, problems) {
   }
   if (!required.size && entry.disposition !== "audit-corrected") problems.push(`${id}: no required test cells registered`);
   const passed = new Set();
+  const seen = new Set();
   for (const evidence of values(entry.evidence)) {
     if (!validCell(evidence)) {
       problems.push(`${id}: evidence has no backend/platform cell`);
@@ -88,7 +85,15 @@ function checkEvidence(entry, scope, identity, readArtifact, problems) {
     }
     const key = cellKey(evidence);
     const label = `${id} ${evidence.backend}/${evidence.platform}`;
-    if (evidence.status === "unsupported" && !required.has(key) && hasText(evidence.reason)) continue;
+    const testCell = JSON.stringify([key, evidence.testId]);
+    if (seen.has(testCell)) problems.push(`${label}: duplicate test cell`);
+    seen.add(testCell);
+    if (evidence.status === "unsupported" && !required.has(key) && hasText(evidence.reason)
+        && hasText(evidence.capabilityProbe) && evidence.candidate === identity.candidate) continue;
+    if (evidence.backend !== "CPU" && /swiftshader|llvmpipe|software rasterizer|lavapipe|microsoft basic render/i.test(evidence.gpu)) {
+      problems.push(`${label}: software renderer in physical cell`);
+      continue;
+    }
     if (evidence.candidate !== identity.candidate || evidence.lockfileSha256 !== identity.lockfileSha256 ||
         evidence.tarballSetSha256 !== identity.tarballSetSha256 || evidence.comparator !== THREE_R187_VERSION) {
       problems.push(`${label}: evidence identity mismatch`);
@@ -124,7 +129,30 @@ function checkEvidence(entry, scope, identity, readArtifact, problems) {
     }
     if (receipt?.requirementId !== id || !receiptFields.every((field) => isDeepStrictEqual(receipt[field], evidence[field]))) {
       problems.push(`${label}: receipt does not match evidence`);
-    } else if (receipt.status === "pass") passed.add(key);
+    } else if (receipt.status === "pass") {
+      if (identity.strict) {
+        try {
+          const input = readArtifact(receipt.input);
+          const output = readArtifact(receipt.output);
+          const result = JSON.parse(output.toString());
+          if (!input.length || hash(input) !== evidence.fixtureSha256 || hash(output) !== receipt.outputSha256 ||
+              result.testId !== evidence.testId || result.requirementId !== id ||
+              result.candidate !== identity.candidate || result.status !== "pass" ||
+              !isDeepStrictEqual(result.backend, evidence.backend) || result.platform !== evidence.platform ||
+              !values(result.assertions).length || !result.assertions.every(a => hasText(a.name) &&
+                Object.hasOwn(a, "expected") && Object.hasOwn(a, "actual") &&
+                (a.tolerance === undefined ? isDeepStrictEqual(a.actual, a.expected)
+                  : [a.tolerance, a.actual, a.expected].every(Number.isFinite) &&
+                    a.tolerance >= 0 && Math.abs(a.actual - a.expected) <= a.tolerance))) {
+            throw new Error("invalid measurement");
+          }
+        } catch {
+          problems.push(`${label}: missing or invalid raw fixture, output or assertions`);
+          continue;
+        }
+      }
+      passed.add(key);
+    }
     else problems.push(`${label}: evidence status is ${receipt.status ?? "missing"}`);
   }
   for (const [key, cell] of required) {
@@ -136,6 +164,24 @@ function checkEvidence(entry, scope, identity, readArtifact, problems) {
 export function validateCoverage({ inventory, requirements, ledger, identity, readArtifact }) {
   const problems = [];
   const expected = indexed(inventory, "inventory", problems);
+  const strict = inventory.length === 798;
+  if (strict) {
+    const frozen = expectedRequirements();
+    if (!isDeepStrictEqual(requirements, frozen)) problems.push("requirements differ from pinned catalogs");
+    requirements = frozen.rows;
+    identity = { ...identity, strict: true };
+    const other = indexed(ledger?.obligations, "obligations", problems);
+    for (const scope of frozen.obligations) {
+      const item = other.get(scope.id);
+      if (!item || item.requirement !== scope.requirement || !closed.has(item.disposition) || !textList(item.testIds)) {
+        problems.push(scope.id + ": missing or unresolved obligation");
+      } else {
+        checkEvidence(item, scope, identity, readArtifact, problems);
+      }
+      other.delete(scope.id);
+    }
+    for (const id of other.keys()) problems.push("unknown obligation " + id);
+  }
   const scopes = indexed(requirements, "requirements", problems);
   const rows = indexed(ledger?.rows, "ledger", problems);
   if (!gitSha.test(identity?.candidate ?? "") || !sha256.test(identity?.lockfileSha256 ?? "") ||
@@ -147,8 +193,11 @@ export function validateCoverage({ inventory, requirements, ledger, identity, re
   for (const [id, baseline] of expected) {
     const row = rows.get(id);
     if (!row) { problems.push(`missing row ${id}`); continue; }
-    if (Object.entries(baseline.original).some(([field, value]) => row.original?.[field] !== value)) {
+    if (["original", "source", "owner", "workPackage", "requirement"].some(field => !isDeepStrictEqual(row[field], baseline[field]))) {
       problems.push(`${id}: frozen row identity or content differs`);
+    }
+    if (strict && baseline.original.status === "na" && !hasText(row.applicabilityRationale)) {
+      problems.push(id + ": missing applicability rationale");
     }
     const scope = scopes.get(id);
     const children = indexed(row.children, id, problems);
