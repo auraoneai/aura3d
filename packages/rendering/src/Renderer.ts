@@ -42,7 +42,7 @@ import { Frustum, type Ray } from "@aura3d/math";
 import { createRenderDevice, type RenderBackendOptions } from "./RenderBackend";
 import { type LdrPostprocessPassDescriptor, type NativeWebGPUDofFrame, type PendingProgramDraw, type RenderDevice, RenderDeviceError, type RenderDeviceDiagnostics, type RenderTarget, type RenderTargetDescriptor, type UniformValue } from "./RenderDevice";
 import { ENVIRONMENT_BACKGROUND_COLOR_RESOURCE, EnvironmentBackgroundPass, type EnvironmentBackgroundOptions } from "./EnvironmentBackgroundPass";
-import { authorizeRendererStaticUnlitPairs, ForwardPass, type EnvironmentLightingOptions, type ForwardEnvironmentFogOptions, type ForwardShadowMapOptions, type RenderItem, type RenderMaterial, type SkinningPaletteBinding, type SelectiveBloomFrame } from "./ForwardPass";
+import { authorizeRendererStaticUnlitPairs, ForwardPass, forwardProgramPreflights, type EnvironmentLightingOptions, type ForwardEnvironmentFogOptions, type ForwardShadowMapOptions, type RenderItem, type RenderMaterial, type SkinningPaletteBinding, type SelectiveBloomFrame } from "./ForwardPass";
 import { CascadedShadowMaps, CascadedShadowPass, shadowCameraFitViewProjectionMatrix } from "./CascadedShadowMaps";
 import { type CollectedLight, LightCollector } from "./LightCollector";
 import { Geometry, type Bounds3 } from "./Geometry";
@@ -3447,10 +3447,12 @@ export class Renderer {
 
   private directTransmissionPrepass(target: RenderTarget, shared: ForwardPassOptions, background: EnvironmentBackgroundOptions | undefined, viewProjection: Float32Array | readonly number[] | undefined, reads: readonly string[]): RenderPass {
     const clear = this.directLinearClearValid ? this.outputClearColor ?? this.clearColor : this.clearColor;
-    const opaque = new ForwardPass({ ...shared, outputColorSpace: "linear", inputColorResource: undefined });
+    const name = "prd04.direct-linear-opaque";
+    const opaque = new ForwardPass({ ...shared, outputColorSpace: "linear", inputColorResource: undefined,
+      onPendingProgramDraw: shared.onPendingProgramDraw && (draw => shared.onPendingProgramDraw!({ ...draw, pass: name })) });
     const sky = background ? new EnvironmentBackgroundPass({ ...background, outputColorSpace: "linear",
       inverseViewProjectionMatrix: background.inverseViewProjectionMatrix ?? invertMat4(toMat4(standardViewProjection(viewProjection ?? identityMat4(), this.device.getDepthConvention?.()), "viewProjection")), shaderLibrary: this.shaderLibrary }) : undefined;
-    return { name: "prd04.direct-linear-opaque", reads, writes: ["prd04.direct-linear-opaque"], execute: context => {
+    const prepass: RenderPass = { name, reads, writes: [name], execute: context => {
       if (!this.directTransmissionReplaySafe(shared.items, rendererQrFlags(this.device))) {
         throw new RenderDeviceError("Direct transmission replay state changed before the prepass", "TRANSMISSION_REPLAY_UNSUPPORTED");
       }
@@ -3463,6 +3465,9 @@ export class Renderer {
         opaque.execute(context);
       } finally { this.device.setRenderTarget(previous); }
     } };
+    const preflight = forwardProgramPreflights.get(opaque);
+    if (preflight) forwardProgramPreflights.set(prepass, preflight);
+    return prepass;
   }
 
   private directTransmissionReplaySafe(items: readonly RenderItem[], flags: QrFlags): boolean {
@@ -3478,13 +3483,16 @@ export class Renderer {
   }
 
   private checkedDirectReplayPass(pass: RenderPass, items: readonly RenderItem[]): RenderPass {
-    return { name: pass.name, reads: pass.reads, writes: pass.writes, allowReadWriteHazards: pass.allowReadWriteHazards,
+    const checked: RenderPass = { name: pass.name, reads: pass.reads, writes: pass.writes, allowReadWriteHazards: pass.allowReadWriteHazards,
       execute: context => {
         if (!this.directTransmissionReplaySafe(items, rendererQrFlags(this.device))) {
           throw new RenderDeviceError("Direct transmission replay state changed before the final draw", "TRANSMISSION_REPLAY_UNSUPPORTED");
         }
         pass.execute(context);
       } };
+    const preflight = forwardProgramPreflights.get(pass);
+    if (preflight) forwardProgramPreflights.set(checked, preflight);
+    return checked;
   }
 
   private bindTransmissionPassTarget(pass: RenderPass, target: RenderTarget, blackboard: Map<string, unknown>): RenderPass {
@@ -3658,7 +3666,7 @@ export class Renderer {
     opaqueItems: readonly RenderItem[]
   ): RenderPass {
     const { forward, items } = options;
-    return { name: forward.name, reads: forward.reads, writes: forward.writes, execute: context => {
+    const opaque: RenderPass = { name: forward.name, reads: forward.reads, writes: forward.writes, execute: context => {
       prd07RendererContextSnapshot(options.frameContext);
       if (items.length !== opaqueItems.length || items.some((item, index) => item !== opaqueItems[index])) {
         this.deferredFrameFallback("transparent or filtered draws require the full forward renderer");
@@ -3667,6 +3675,9 @@ export class Renderer {
       }
       (this.deferredOpaquePass(options) ?? forward).execute(context);
     } };
+    const preflight = forwardProgramPreflights.get(forward);
+    if (preflight) forwardProgramPreflights.set(opaque, preflight);
+    return opaque;
   }
 
   /** SC-01: viewport/scissor requested for the frame about to bind its main target; consumed by `clearAndApplyView`. */
@@ -3766,6 +3777,16 @@ export class Renderer {
     const report = this.pendingAuthoredFrame?.pendingProgramDraws;
     if (!report || report.count === priorMissCount) return false;
     report.presentationHeld = true;
+    return true;
+  }
+
+  private preflightDirectCanvas(priorMissCount: number, clearColor: readonly [number, number, number, number]): boolean {
+    const context = { device: this.device, width: this.width, height: this.height };
+    withRendererQrFlags(this.device, () => {
+      for (const pass of this.graph.compile()) forwardProgramPreflights.get(pass)?.(context);
+    });
+    if (this.holdOutputOnPendingPrograms(priorMissCount)) return false;
+    this.clearAndApplyView(clearColor);
     return true;
   }
 
@@ -4539,7 +4560,10 @@ export class Renderer {
         nativeDofFrame = lease.frame;
         assertNativeDofCurrent = lease.assertCurrent;
       }
-      this.clearAndApplyView(qrOutput && !postprocess ? this.outputClearColor ?? this.clearColor : postprocessSceneClearColor(this.device, postprocess, this.clearColor));
+      const directCanvas = !postprocess && !qrOutput && !explicitRenderTarget && !this.renderingViews && qrGeneratedProgramsOn(rendererQrFlags(this.device));
+      const clearColor = qrOutput && !postprocess ? this.outputClearColor ?? this.clearColor : postprocessSceneClearColor(this.device, postprocess, this.clearColor);
+      if (directCanvas) this.activeRasterViewport = this.pendingViewState?.viewport ?? null;
+      else this.clearAndApplyView(clearColor);
       if (nativeDofFrame) {
         // The normal color/depth clear does not clear the independent coverage plane.
         this.device.clearRenderTarget!([0, 0, 0, 0], 1);
@@ -4830,15 +4854,13 @@ export class Renderer {
         }
       }
       // C-28 (#90): scope the forward-phase CPU submission for frameStats.
-      if (this.frameStatsMonitor) {
-        this.frameStatsMonitor.scope("forward", () =>
-          this.executeInspectedGraph());
-      } else {
-        this.executeInspectedGraph();
+      const readyToDraw = !directCanvas || this.preflightDirectCanvas(priorMissCount, clearColor);
+      if (readyToDraw) {
+        if (this.frameStatsMonitor) this.frameStatsMonitor.scope("forward", () => this.executeInspectedGraph());
+        else this.executeInspectedGraph();
       }
-      // These routes draw to a renderer-owned target until output. Keep the
-      // destination intact if the scene pass detected a pending required draw.
-      const holdOutput = Boolean(postprocess || qrOutput || this.renderingViews) && this.holdOutputOnPendingPrograms(priorMissCount);
+      // Offscreen routes can also discover pending draws during graph execution.
+      const holdOutput = !readyToDraw || (Boolean(directCanvas || postprocess || qrOutput || this.renderingViews) && this.holdOutputOnPendingPrograms(priorMissCount));
       if (!holdOutput && nativeDofFrame) {
         assertNativeDofCurrent!();
         this.device.sealNativeDepthOfFieldFrame!(nativeDofFrame);
@@ -5190,8 +5212,13 @@ export class Renderer {
     const inspectionTiming = this.activeFrameTrace && this.inspectionTimingByTrace.get(this.activeFrameTrace);
     if (inspectionTiming) bindFrameInspectionView(cleanupFrameContext.blackboard, this.inspectionTiming, inspectionTiming, this.activeTemporalReportId);
     const bootUnculledAsync = this.takeBootUnculledItems(source, resolvedCamera?.layerMask, collectionDiagnostics.culledObjects, logicalItems);
-    await this.warmGeneratedPrograms(items, lights, environmentLighting, environmentFog, explicitShadowMap, cameraViewProjection,
-      shadowOptions, clippingWasPrewarmed, prd07WarmupContext, Boolean(nativeDofPlan), undefined, bootUnculledAsync);
+    if (this.submittedFrames > 0 && !routePost && !route.qrOutput && !explicitRenderTarget && !this.renderingViews && this.device.probe?.parallelShaderCompile) {
+      this.warmGeneratedProgramsSync(items, lights, environmentLighting, environmentFog, explicitShadowMap, cameraViewProjection,
+        shadowOptions, clippingWasPrewarmed, prd07WarmupContext, Boolean(nativeDofPlan), bootUnculledAsync);
+    } else {
+      await this.warmGeneratedPrograms(items, lights, environmentLighting, environmentFog, explicitShadowMap, cameraViewProjection,
+        shadowOptions, clippingWasPrewarmed, prd07WarmupContext, Boolean(nativeDofPlan), undefined, bootUnculledAsync);
+    }
     if (prd07View) assertPrd07RendererOperation(prd07View.operation);
     this.assertAuthoredFrameCurrent();
     if (this.disposed || this.device.disposed) {
@@ -5460,7 +5487,10 @@ export class Renderer {
         nativeDofFrame = lease.frame;
         assertNativeDofCurrent = lease.assertCurrent;
       }
-      this.clearAndApplyView(qrOutput && !postprocess ? this.outputClearColor ?? this.clearColor : postprocessSceneClearColor(this.device, postprocess, this.clearColor));
+      const directCanvas = !postprocess && !qrOutput && !explicitRenderTarget && !this.renderingViews && qrGeneratedProgramsOn(rendererQrFlags(this.device));
+      const clearColor = qrOutput && !postprocess ? this.outputClearColor ?? this.clearColor : postprocessSceneClearColor(this.device, postprocess, this.clearColor);
+      if (directCanvas) this.activeRasterViewport = this.pendingViewState?.viewport ?? null;
+      else this.clearAndApplyView(clearColor);
       if (nativeDofFrame) {
         // The normal color/depth clear does not clear the independent coverage plane.
         this.device.clearRenderTarget!([0, 0, 0, 0], 1);
@@ -5732,13 +5762,12 @@ export class Renderer {
         }
       }
       // C-28 (#90): scope the forward-phase CPU submission for frameStats.
-      if (this.frameStatsMonitor) {
-        this.frameStatsMonitor.scope("forward", () =>
-          this.executeInspectedGraph());
-      } else {
-        this.executeInspectedGraph();
+      const readyToDraw = !directCanvas || this.preflightDirectCanvas(priorMissCount, clearColor);
+      if (readyToDraw) {
+        if (this.frameStatsMonitor) this.frameStatsMonitor.scope("forward", () => this.executeInspectedGraph());
+        else this.executeInspectedGraph();
       }
-      const holdOutput = Boolean(postprocess || qrOutput || this.renderingViews) && this.holdOutputOnPendingPrograms(priorMissCount);
+      const holdOutput = !readyToDraw || (Boolean(directCanvas || postprocess || qrOutput || this.renderingViews) && this.holdOutputOnPendingPrograms(priorMissCount));
       if (!holdOutput && nativeDofFrame) {
         assertNativeDofCurrent!();
         this.device.sealNativeDepthOfFieldFrame!(nativeDofFrame);

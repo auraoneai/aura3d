@@ -8,7 +8,7 @@
  * merge costs nothing when no contributor emits queue items.
  */
 
-import { ForwardPass, type ForwardPassOptions, type RenderItem } from "../ForwardPass";
+import { ForwardPass, forwardProgramPreflights, type ForwardPassOptions, type RenderItem } from "../ForwardPass";
 import { BaseRenderPass, type RenderPassContext } from "../RenderPass";
 import type { FrameContributorContext, TransparentQueueItem } from "../contracts/frameGraph";
 
@@ -69,19 +69,26 @@ export class InterleavedTransparentPass extends BaseRenderPass {
     // — post-phase contributors chain to it. Earlier phases write their own
     // per-phase resources since the graph enforces single-producer writes.
     super("prd01.transparent", reads, ["aura.scene.color"]);
+    forwardProgramPreflights.set(this, context => this.executeSegments(context, true));
   }
 
   execute(context: RenderPassContext): void {
+    this.executeSegments(context, false);
+  }
+
+  private executeSegments(context: RenderPassContext, preflight: boolean): void {
     const segments = mergeTransparentSegments(this.engineItems, this.queues);
     for (const segment of segments) {
       if (segment.engine) {
         const report = this.forwardOptions.onPendingProgramDraw;
-        new ForwardPass({
+        const forward = new ForwardPass({
           ...this.forwardOptions,
           items: segment.engine,
           onPendingProgramDraw: report && (draw => report({ ...draw, pass: this.name }))
-        }).execute(context);
-      } else if (segment.queue) {
+        });
+        if (preflight) forwardProgramPreflights.get(forward)?.(context);
+        else forward.execute(context);
+      } else if (!preflight && segment.queue) {
         segment.queue.draw(this.contributorContext);
       }
     }

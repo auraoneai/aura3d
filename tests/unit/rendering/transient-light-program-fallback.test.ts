@@ -22,6 +22,7 @@ import { markPostV2Presented, markTaaHistoryWritten } from "../../../packages/re
 import { resolveQrFlags } from "../../../packages/engine/src/contracts/flags";
 
 const V2 = resolveQrFlags({ env: { A3D_QR_CORE: "v2" } });
+const DIRECT = resolveQrFlags({ env: { A3D_QR_CORE: "v2", A3D_QR_CORE_OUTPUT: "off" } });
 const OFF = resolveQrFlags({ env: {} });
 
 /** A device with parallel compile whose async compiles can be held open (like a slow driver). */
@@ -139,6 +140,64 @@ describe("transient light program fallback", () => {
       await flush();
       expect(renderer.render(changed).pendingProgramDraws).toBeUndefined();
       expect(missed?.count).toBe(2);
+    } finally {
+      device.release();
+      renderer.dispose();
+      for (const item of items) {
+        item.geometry.dispose();
+        (item.material as PBRMaterial).dispose();
+      }
+    }
+  });
+
+  it.each(["render", "renderAsync"] as const)("%s keeps the previous direct canvas until required programs are ready", async mode => {
+    const device = new ParallelCompileDevice();
+    const renderer = new Renderer(device, {
+      backend: "mock", width: 16, height: 16, qrFlags: DIRECT, shaderLibrary: createDefaultShaderLibrary()
+    }, new TemporalHistory());
+    const { items, sun, flash } = lit();
+    const beforeDraw = vi.fn();
+    const renderItems = items.map(item => ({ ...item, onBeforeRender: beforeDraw, diagnosticNodeId: `fixture-${item.label}` }));
+    const steady = { renderItems, collectedLights: [sun] };
+    const changed = { renderItems, collectedLights: [sun, flash] };
+    const clear = vi.spyOn(device, "clear");
+    const submitted = vi.spyOn(renderer as unknown as { markFrameSubmitted(): void }, "markFrameSubmitted");
+    try {
+      await renderer.precompile(steady);
+      expect((await renderer[mode](steady)).drawCalls).toBe(2);
+      expect(clear).toHaveBeenCalledTimes(1);
+      expect(submitted).toHaveBeenCalledTimes(1);
+      expect(beforeDraw).toHaveBeenCalledTimes(2);
+
+      device.hold = true;
+      const held = await renderer[mode](changed);
+      expect(held.drawCalls).toBe(0);
+      expect(held.pendingProgramDraws).toMatchObject({
+        count: 2, presentationHeld: true,
+        draws: [
+          { programKey: expect.any(String), nodeId: "fixture-ground", viewId: "single" },
+          { programKey: expect.any(String), nodeId: "fixture-kart", viewId: "single" }
+        ]
+      });
+      expect(clear).toHaveBeenCalledTimes(1);
+      expect(submitted).toHaveBeenCalledTimes(1);
+      expect(beforeDraw).toHaveBeenCalledTimes(2);
+
+      const empty = await renderer[mode]({ renderItems: [], collectedLights: [sun, flash] });
+      expect(empty.pendingProgramDraws).toBeUndefined();
+      expect(empty.drawCalls).toBe(0);
+      expect(clear).toHaveBeenCalledTimes(2);
+      expect(submitted).toHaveBeenCalledTimes(2);
+
+      device.hold = false;
+      device.release();
+      await flush();
+      const ready = await renderer[mode](changed);
+      expect(ready.pendingProgramDraws).toBeUndefined();
+      expect(ready.drawCalls).toBe(2);
+      expect(clear).toHaveBeenCalledTimes(3);
+      expect(submitted).toHaveBeenCalledTimes(3);
+      expect(beforeDraw).toHaveBeenCalledTimes(4);
     } finally {
       device.release();
       renderer.dispose();

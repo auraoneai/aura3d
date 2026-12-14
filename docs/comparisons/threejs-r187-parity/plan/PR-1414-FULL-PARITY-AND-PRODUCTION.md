@@ -2,7 +2,34 @@
 
 **PR #1414 · Engineering audit and implementation specification · 13 December 2026**
 
-[Current inventory](#current-inventory) · [Hardware observations](#hardware-observations) · [Effect decisions](#effect-decisions) · [Delivery order](#delivery-order) · [Implementation work packages](#implementation-work-packages) · [Visual benchmarks](#visual-benchmarks) · [Competitive targets](#competitive-targets) · [Deliverables](#deliverables-and-final-review-checklist)
+[Current execution status](#current-execution-status--remaining-work) · [Current inventory](#current-inventory) · [Hardware observations](#hardware-observations) · [Effect decisions](#effect-decisions) · [Delivery order](#delivery-order) · [Implementation work packages](#implementation-work-packages) · [Visual benchmarks](#visual-benchmarks) · [Competitive targets](#competitive-targets) · [Deliverables](#deliverables-and-final-review-checklist)
+
+## Current Execution Status & Remaining Work
+
+This is an execution checkpoint, not a change to the frozen audit or a parity qualification. A merged implementation does not close a row without its required candidate evidence.
+
+**Merged.** [PR #1419](https://github.com/auraoneai/aura3d/pull/1419) landed on `main` at `1bfb3409e`.
+
+- **Release evidence:** Hardened the benchmark gate, closure validator and source identity checks; normalized declaration paths in the public API comparator; added the packed-consumer esbuild checks, including the stock WebGL2 cube; adjusted ACR runner timeouts and browser selection.
+- **Renderer and runtime:** Fixed retained runtime handle identity, HDRI validation and orientation/pole sampling, WebGL2 dark-ramp precision, and authored WebGPU cube-camera capture. Extended precompile and offscreen/multiview frame hold; wired point and spot light decay and WebGPU indirect compute dispatch.
+- **Materials, assets and packaging:** Landed sampler and PMREM corrections, material parity fixes, glTF/COLLADA/KTX2/Meshopt fixes, asset import preflight, and Rapier/Recast optional-peer deferral. These changes do not establish that the stock cube, public API compatibility or generated-reference gates pass.
+
+**Implemented on the follow-up branch, pending push.** `devin/1797210346-r187-parity-gates` contains `0f8c88ca0`, which adds direct-to-canvas forward-program preflight to sync and async rendering in `Renderer.ts`, `ForwardPass.ts` and `InterleavedTransparentPass.ts`. It holds the frame before clearing when a required program is pending. The focused suite passed 9 tests and the rendering package typecheck passed; browser/GPU presentation remains unverified. The push through the configured remote returned HTTP 403.
+
+**Branch audit.** All ten unmerged `origin/wip/parity-*` snapshots were compared with `1bfb3409e`. Port only confirmed gaps, not whole snapshots.
+
+| Disposition | Branches and retained work |
+| --- | --- |
+| Runtime changes not on `main` | `parity-s04-materials`: material-level wireframe; `parity-s05-loading`: Radiance HDR decoding across both axis orders and all sign combinations; `parity-s08-shading`: standard PBR displacement, alpha and light-map slots; `parity-s12-webgpu`: shader-graph `dFdx`/`dFdy` and TSL `fwidth` lowering. |
+| Docs, tests or audit updates only | `parity-d1-game`: glTF JSDoc and examples; `parity-s07b-addons`: helper and add-on CSV; `parity-s09-lights`: hemisphere light pixel tests, docs and CSV; `parity-s11-textures`: texture and render-target CSV; `parity-s13-math-audio-xr`: docs, CSV and `FrustumArray` tests. Reconcile proposed audit changes with the frozen inventory and evidence before applying them. |
+| Superseded | `parity-s02-bundle`: keep the GLB actor split and lazy clone import on `main`; only the second-pass measurements and write-up in `docs/api/parity-bundle-size.md` are absent. |
+
+### Resume in this order
+
+1. [ ] Build and retain a packed candidate in ACR with its `candidate-plan.json` and verified archives. Run `pack:check --r187-esbuild` for the stock cube and `check:public-surface-diff` against the release baseline. Regenerate `docs/api/public-api.md` with `verify:api-docs --write` and the candidate plan, confirm it includes `AuraModelMaterialHandle.selectMaterialVariant`, and rerun verification without `--write`. The prior local run stopped at the missing candidate plan; these gates are not verified.
+2. [ ] Retrieve the ACR diagnostics for the `bunker-zero.spec.ts` startup timeout, or rerun the spec with the added backend diagnostics if the old run is unavailable. Resolve the cause and verify that the first frame presents.
+3. [ ] Port and verify the four runtime deltas above; review and selectively apply the five docs, test and CSV branches. Keep the superseding GLB actor code on `main`.
+4. [ ] Qualify all 798 rows against the frozen r187 inventory. Close the historical benchmark gap (64 Three.js wins against a limit of 30; 18 unmeasurable metrics), finish the cube-camera roughness blur and off-center checks, run the migration checks, and retain real-hardware GPU evidence for the required backends and device cells.
 
 ## Executive decision
 
