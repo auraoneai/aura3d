@@ -43,8 +43,7 @@ function customMaterialError(message: string): never {
   throw error;
 }
 
-// The imported-material bridge lowers scalar overrides, not replacement maps
-// or sampler/UV settings. Do not pretend these were applied to the glTF slots.
+// The imported-material bridge does not replace existing glTF texture slots.
 const UNSUPPORTED_MODEL_TEXTURE_OPTIONS: readonly (keyof AuraMaterialSpec)[] = [
   "texture", "normal", "normalScale", "roughnessMap", "diffuseRoughnessMap", "bumpMap", "bumpFactor",
   "metalnessMap", "occlusionMap", "occlusionStrength", "emissiveMap", "clearcoatMap",
@@ -105,6 +104,8 @@ function modelMaterialTarget(target: unknown, index: number): ((name: string) =>
 function lowerImportedModelMaterials(node: AuraModelNode, overrides: readonly AuraModelMaterialOverride[] | undefined) {
   const material = node.material;
   for (const key of UNSUPPORTED_MODEL_TEXTURE_OPTIONS) {
+    // r187 parity (s08): the UV sets of displacementMap, alphaMap and lightMap are applied to imported materials.
+    if (key === "texCoords" && material?.texCoords !== undefined && Object.keys(material.texCoords).every((slot) => slot === "displacementMap" || slot === "alphaMap" || slot === "lightMap")) continue;
     if (material?.[key] !== undefined) {
       modelOptionError(`model.material.${key} cannot replace or configure imported texture slots`);
     }
