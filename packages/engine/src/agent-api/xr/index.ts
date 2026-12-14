@@ -2,6 +2,7 @@ import { createXRButton } from "./xrButton.js";
 import { createAuraXRRuntime } from "./xrRuntime.js";
 import { attachXRSceneHelpers, createXRSceneHelpers } from "./XRSceneHelpers.js";
 import { createXRInputRig, XR_HAND_JOINT_NAMES } from "./XRInputRig.js";
+import { attachXREstimatedLight, createXREstimatedLight } from "./XREstimatedLight.js";
 
 /**
  * threejs-parity SC-04: WebXR entry points. `xr.button()` is three's
@@ -38,7 +39,32 @@ export const xr = Object.freeze({
    *
    * const fingertips = xr.handJointNames.filter((name) => name.endsWith("-tip")); // five names
    */
-  handJointNames: XR_HAND_JOINT_NAMES
+  handJointNames: XR_HAND_JOINT_NAMES,
+  /**
+   * three's `XREstimatedLight`: applies the AR light estimate to a directional
+   * and an ambient light target and restores the authored values when the
+   * estimate is lost. See `createXREstimatedLight`.
+   *
+   * @example
+   * import { xr } from "@aura3d/engine";
+   *
+   * declare const sun: { setLight?(patch: { intensity?: number; color?: string }): void };
+   * const light = xr.createEstimatedLight({ directional: sun, authored: { directional: { intensity: 1 } } });
+   * light.update({ direction: [0, 1, 0], intensity: [2, 2, 2], sphericalHarmonics: [] });
+   */
+  createEstimatedLight: createXREstimatedLight,
+  /**
+   * Drives `xr.createEstimatedLight` from `app.xr`: estimates on each pose and
+   * restores on reset, hidden visibility and session end.
+   *
+   * @example
+   * import { createAuraApp, scene, xr } from "@aura3d/engine";
+   *
+   * const app = createAuraApp(document.querySelector("canvas")!, { scene: scene() });
+   * const light = xr.attachEstimatedLight(app.xr, { authored: { directional: { intensity: 1 } } });
+   * light.dispose();
+   */
+  attachEstimatedLight: attachXREstimatedLight
 });
 
 export { createAuraXRRuntime } from "./xrRuntime.js";
@@ -46,6 +72,8 @@ export type { AuraXRLayerConstructor, AuraXRLayerInit, AuraXRRuntimeOptions, Aur
 export { attachXRSceneHelpers, createXRSceneHelpers } from "./XRSceneHelpers.js";
 export type { AuraXRSceneHelperOptions, AuraXRSceneHelpers, AuraXRVisual } from "./XRSceneHelpers.js";
 export { createXRInputRig, XR_HAND_JOINT_NAMES } from "./XRInputRig.js";
+export { attachXREstimatedLight, createXREstimatedLight, resolveXRLightEstimate } from "./XREstimatedLight.js";
+export type { AuraXREstimatedLight, AuraXREstimatedLightOptions, AuraXRLightEstimate, AuraXRLightTarget } from "./XREstimatedLight.js";
 export type {
   AuraXRControllerModelOptions,
   AuraXRHandJointName,
@@ -75,6 +103,7 @@ export type {
   AuraXREventName,
   AuraXRFrameEvent,
   AuraXRMode,
+  AuraXRPoseEvent,
   AuraXRRuntime,
   AuraXRSessionInit,
   AuraXRSessionProvenance,

@@ -201,7 +201,7 @@ describe("XR reference-space resets (injected native-shaped sessions)", () => {
   it("does not send an old frame to later listeners after an earlier listener resets the space", async () => {
     const { session, runtime, makeFrame } = rig();
     let first = true;
-    runtime.on("frame", () => { if (first) { first = false; session.space.fire("reset"); } });
+    runtime.on("pose", () => { if (first) { first = false; session.space.fire("reset"); } });
     const createController = vi.fn(() => visual());
     const helpers = attachXRSceneHelpers(runtime, { createController });
     const later = vi.fn();

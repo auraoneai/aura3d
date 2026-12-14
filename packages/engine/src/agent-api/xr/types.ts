@@ -89,9 +89,23 @@ export interface AuraXRFrameEvent {
   readonly provenance: AuraXRSessionProvenance;
 }
 
+/**
+ * Emitted once per XR frame after the input poses are sampled and before app
+ * simulation advances or either eye is drawn, so pose-driven nodes (the input
+ * rig, scene helpers) are current when the frame renders. A listener that
+ * exits or resets the reference space cancels the rest of that frame.
+ */
+export interface AuraXRPoseEvent {
+  /** XR high-resolution time in milliseconds. */
+  readonly time: number;
+  readonly sample: WebXRFrameSample;
+  readonly provenance: AuraXRSessionProvenance;
+}
+
 export interface AuraXREventMap {
   readonly sessionstart: { readonly mode: AuraXRMode; readonly provenance?: AuraXRSessionProvenance };
   readonly sessionend: { readonly mode: AuraXRMode };
+  readonly pose: AuraXRPoseEvent;
   readonly frame: AuraXRFrameEvent;
   readonly error: { readonly code: string; readonly message: string };
   readonly inputsourceschange: { readonly added: readonly A3DXRInputSourceLike[]; readonly removed: readonly A3DXRInputSourceLike[] };

@@ -193,6 +193,8 @@ export function createAuraXRRuntime(options: AuraXRRuntimeOptions): AuraXRRuntim
     const sample = activeController.sampleFrame(frame, undefined, depthBinding?.getDepthInformation ? (view) => depthBinding?.getDepthInformation?.(view) : undefined);
     if (!ownsFrame()) return;
     lastSample = sample;
+    emit("pose", { time: timeMs, sample, provenance: activeProvenance }, ownsFrame);
+    if (!ownsFrame()) return;
     // A simulation frame is independent of the number of eyes (and should
     // still advance if tracking is temporarily lost). The standalone runtime
     // without this hook retains its existing getTime/setTime clock contract.
