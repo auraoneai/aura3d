@@ -91,7 +91,7 @@ import {
 import { ENEMY_FORWARD, enemyFacingError, nextEnemyYaw } from "./enemy-facing";
 import { installBlackFrameGuard } from "@aura3d/debug";
 import {
-  BZ_FOV, BZ_HATCH_CELLS, BZ_HATCH_FLOOR_ID, BZ_HDRI, BZ_HDRI_URL, BZ_OUTPUT_EXPOSURE, BZ_PALETTE, BZ_POST, BZ_STENCIL_COLOR, BZ_VARIANTS, bunkerSceneFog, lookOfSlot, parseFloorParam, underHatch
+  BZ_FOV, BZ_HATCH_CELLS, BZ_HATCH_FLOOR_ID, BZ_HDRI, BZ_HDRI_GAIN, BZ_HDRI_URL, BZ_OUTPUT_EXPOSURE, BZ_PALETTE, BZ_POST, BZ_STENCIL_COLOR, BZ_VARIANTS, bunkerSceneFog, lookOfSlot, parseFloorParam, underHatch
 } from "./art/look";
 import { BZ_MOON, buildLightRig, createLightRigDriver, hatchCentre, type QualityTierName, type RigLightHandle } from "./art/lightRig";
 import { BZ_FLOOR_TEXTURES, bunkerTexture, compensatedBase } from "./art/textures";
@@ -266,7 +266,7 @@ function buildScene() {
   const nodes: AuraNodeBuilder<AuraSceneNode>[] = [
     ...buildLightRig({ lights, runtimeNode: game.runtimeNode }, boot),
     environments.hdri({
-      name: "bunker ibl", intensity: boot.environmentIntensity, background: false,
+      name: "bunker ibl", intensity: boot.environmentIntensity * BZ_HDRI_GAIN, background: false,
       url: BZ_HDRI_URL
     })
   ];

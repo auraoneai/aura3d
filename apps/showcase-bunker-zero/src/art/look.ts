@@ -39,6 +39,14 @@ export const BZ_HDRI_URL = `/hdri/${BZ_HDRI}_1k.hdr` as const;
  * (luma mean ~125, lifted blacks, no pools, remote recap2 frames); 0.05-0.12 per floor leaves the practicals doing the work.
  */
 export const BZ_ENV_INTENSITY = 0.07;
+/**
+ * 5.9 D4: the per-floor IBL values above were graded while the malformed HDRI ref silently fell back to the engine's
+ * neutral room, which lit vertical faces far more than the top-lit hangar_interior does. Now that the real HDRI loads,
+ * the corridor dropped to ~half its 5.8.1 luminance and hostiles read as silhouettes. The mounted IBL scales every row
+ * by this gain (floor changes keep the row ratios through `setEnvironmentIntensity`). Real GPU (Apple Metal, `?floor=`
+ * reference views): 7 brings F1/F4 frame and centre-corridor luminance back to within ~10-15% of 5.8.1.
+ */
+export const BZ_HDRI_GAIN = 7;
 
 /**
  * BZ-08 / WP-10 post: multi-bounce AO, anti-blowout warm cinematic bloom, AgX output tone mapping,

@@ -7,7 +7,7 @@ import { lights } from "../../../packages/engine/src/agent-api/nodes/lights";
 import { auditArtDirection, snapshotForAudit, type ArtDirectionSnapshot } from "@aura3d/game/art";
 import direction from "../../../apps/showcase-bunker-zero/src/art/direction";
 import {
-  BZ_ENV_INTENSITY, BZ_FIXTURE_LIGHTS, BZ_FLOOR_PARAMS, BZ_HDRI, BZ_HDRI_URL, BZ_LOOK, BZ_PALETTE, BZ_POST, BZ_PRACTICALS,
+  BZ_ENV_INTENSITY, BZ_FIXTURE_LIGHTS, BZ_HDRI_GAIN, BZ_FLOOR_PARAMS, BZ_HDRI, BZ_HDRI_URL, BZ_LOOK, BZ_PALETTE, BZ_POST, BZ_PRACTICALS,
   BZ_SLATE_FOG, BZ_VARIANTS, FOG_LAMP_FRACTION, bunkerSceneFog, cellWorld, fixtureCells, floorDefOfSlot, fogFromLamp, hueDeg, hueDistance, lookOfSlot,
   parseFloorParam, scaleColor
 } from "../../../apps/showcase-bunker-zero/src/art/look";
@@ -49,7 +49,7 @@ function floorSnapshot(slot: number, tier: QualityTierName): ArtDirectionSnapsho
   const shown = new Set(visibleRigLights(slot, tier));
   const rig = buildLightRig(FACTORIES, lookOfSlot(slot)).map(toJSON).filter((n) => n.runtime?.id !== undefined && shown.has(n.runtime.id));
   // the node main.ts mounts with environments.hdri({ texture, intensity: 0.35, background: false })
-  const env = { kind: "environment", environment: "hdri", name: "bunker ibl", texture: { type: "texture", format: "hdr", url: BZ_HDRI_URL }, intensity: BZ_ENV_INTENSITY, background: false };
+  const env = { kind: "environment", environment: "hdri", name: "bunker ibl", texture: { type: "texture", format: "hdr", url: BZ_HDRI_URL }, intensity: BZ_ENV_INTENSITY * BZ_HDRI_GAIN, background: false };
   const models = mountedModelKeys().map((key) => ({ kind: "model", name: key, asset: { id: key } }));
   const fakeApp = { scene: { nodes: [env, ...rig, ...models] }, diagnostics: () => ({ drawCalls: 0 }) } as never;
   return snapshotForAudit(fakeApp, { assets: {} });
