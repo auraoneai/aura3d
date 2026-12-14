@@ -489,7 +489,7 @@ export function createAuraCanvasHandle(app: AuraApp, canvas: HTMLCanvasElement):
     onFrame(callback) {
       if (disposed) return () => {};
       const unsubscribe = app.onFrame(callback);
-      const release = (): void => { subscriptions.delete(release); unsubscribe(); };
+      const release = (): void => { if (subscriptions.delete(release)) unsubscribe(); };
       subscriptions.add(release);
       return release;
     },
@@ -550,6 +550,7 @@ export function AuraCanvas(props: AuraCanvasProps): ReactElement {
   }>({});
   const live = useRef<{
     app: AuraApp;
+    handleTarget?: AuraCanvasProps["handleRef"];
     handle?: { readonly handle: AuraCanvasHandle; release(): void };
     sceneKey: string;
     refreshReadiness(): void;
@@ -567,16 +568,22 @@ export function AuraCanvas(props: AuraCanvasProps): ReactElement {
   useCommitEffect(() => {
     latest.current = { props, builtScene, sceneKey, diagnosticsKey };
   });
+  // The DOM element outlives renderer replacements. Transfer it when the host
+  // changes refs without recreating the app or retaining the previous host.
+  useCommitEffect(() => {
+    const target = props.canvasRef;
+    assignRef(target, ref.current);
+    return () => assignRef(target, null);
+  }, [props.canvasRef]);
   useEffect(() => {
     if (!ref.current) return undefined;
     const canvas = ref.current;
     const { props: mountProps, builtScene: mountScene } = latest.current;
-    const canvasRefTarget = mountProps.canvasRef;
-    assignRef(canvasRefTarget, canvas);
     let active = true;
     let revision = 0;
     let notified = false;
     let readinessController: AbortController | undefined;
+    let retire: (() => void) | undefined;
     setStatus({});
     const isCurrentMount = (mountedSceneKey: string): boolean => {
       const current = latest.current;
@@ -597,6 +604,10 @@ export function AuraCanvas(props: AuraCanvasProps): ReactElement {
           if (active) setStatus({ error: handlerError, failed: true });
         }
       }
+      // A handled failure leaves the React subtree in place. Retire the
+      // unusable app now instead of leaking its input and animation loop
+      // until a key change or a later unmount.
+      retire?.();
     };
     let created: AuraApp;
     try {
@@ -612,7 +623,7 @@ export function AuraCanvas(props: AuraCanvasProps): ReactElement {
       });
     } catch (error) {
       fail(error);
-      return () => { active = false; assignRef(canvasRefTarget, null); };
+      return () => { active = false; };
     }
     const mount: NonNullable<typeof live.current> = {
       app: created,
@@ -665,7 +676,8 @@ export function AuraCanvas(props: AuraCanvasProps): ReactElement {
               notified = true;
               try {
                 mount.handle = createAuraCanvasHandle(created, canvas);
-                assignRef(latest.current.props.handleRef, mount.handle.handle);
+                mount.handleTarget = latest.current.props.handleRef;
+                assignRef(mount.handleTarget, mount.handle.handle);
                 latest.current.props.onAppChange?.(created);
                 latest.current.props.onReady?.(created);
               } catch (error) {
@@ -689,30 +701,44 @@ export function AuraCanvas(props: AuraCanvasProps): ReactElement {
     canvas.addEventListener("pointerdown", pointerDown);
     canvas.addEventListener("pointermove", pointerMove);
     canvas.addEventListener("pointerup", pointerUp);
-    mount.refreshReadiness();
-    return () => {
+    retire = () => {
+      if (!active) return;
       active = false;
       ++revision;
       readinessController?.abort();
       if (live.current === mount) live.current = undefined;
-      if (mount.handle) {
-        mount.handle.release();
-        mount.handle = undefined;
-        assignRef(latest.current.props.handleRef, null);
-        try { latest.current.props.onAppChange?.(undefined); } catch { /* a host callback must not block disposal */ }
-      }
       canvas.removeEventListener("pointerdown", pointerDown);
       canvas.removeEventListener("pointermove", pointerMove);
       canvas.removeEventListener("pointerup", pointerUp);
-      created.dispose();
-      assignRef(canvasRefTarget, null);
+      try {
+        if (mount.handle) {
+          mount.handle.release();
+          mount.handle = undefined;
+          try { assignRef(mount.handleTarget, null); } catch { /* isolate host callbacks */ }
+          try { latest.current.props.onAppChange?.(undefined); } catch { /* a host callback must not block disposal */ }
+        }
+      } finally {
+        created.dispose();
+      }
     };
+    mount.refreshReadiness();
+    return retire;
   }, [diagnosticsKey, props.autoStart, props.pixelRatio, props.resize]);
   // A replaced `handleRef` moves the live handle to the new ref; the old one is cleared.
   useEffect(() => {
     const target = props.handleRef;
-    assignRef(target, live.current?.handle?.handle ?? null);
-    return () => assignRef(target, null);
+    const mount = live.current;
+    if (mount?.handle && mount.handleTarget !== target) {
+      mount.handleTarget = target;
+      assignRef(target, mount.handle.handle);
+    }
+    return () => {
+      const current = live.current;
+      if (current?.handle && current.handleTarget === target) {
+        current.handleTarget = undefined;
+        assignRef(target, null);
+      }
+    };
   }, [props.handleRef]);
   // A changed scene goes to the live app through setScene; it no longer disposes and recreates the app.
   useEffect(() => {

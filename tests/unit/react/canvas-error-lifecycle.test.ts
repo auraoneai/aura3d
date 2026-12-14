@@ -174,6 +174,26 @@ describe("canvas readiness error delivery", () => {
     }
   });
 
+  it("retires a renderer immediately when the host handles its readiness failure", async () => {
+    const failure = new Error("renderer unavailable");
+    const app = {
+      readiness: vi.fn(async () => { throw failure; }),
+      dispose: vi.fn(),
+      setScene: vi.fn()
+    };
+    const onError = vi.fn();
+    const canvas = await harness(app);
+    canvas.render({ onError });
+    canvas.commit();
+    for (let step = 0; step < 12; step++) await Promise.resolve();
+    expect(onError).toHaveBeenCalledExactlyOnceWith(failure);
+    expect(app.dispose).toHaveBeenCalledOnce();
+    expect(canvas.canvas.removeEventListener).toHaveBeenCalledTimes(3);
+    expect(() => canvas.render({ onError })).not.toThrow();
+    canvas.unmount();
+    expect(app.dispose).toHaveBeenCalledOnce();
+  });
+
   it("routes an asynchronous readiness callback failure to the render boundary", async () => {
     const handlerFailure = new Error("reporting failed");
     const onError = vi.fn(() => { throw handlerFailure; });

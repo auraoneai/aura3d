@@ -34,6 +34,8 @@ interface Snapshot {
   readonly failed: readonly string[];
   readonly caught: readonly { message: string; failures: readonly { id: string; message: string }[] }[];
   readonly readyProofs: readonly { backend: string; drawCalls: number; error?: string }[];
+  readonly recoverableErrors: readonly string[];
+  readonly liveResizeObservers: number;
   readonly hydrationReusedCanvas: boolean;
   readonly pointer: readonly string[];
   readonly frameCount: number;
@@ -252,18 +254,21 @@ function App() {
     };
     const setScene = app.setScene.bind(app);
     app.setScene = (scene) => { harness.sceneBackgrounds.push(scene.toJSON().background); return setScene(scene); };
-    // step() is synchronous: a premature callback produces zero draw calls.
-    try {
-      app.step(0);
+    // onReady reports the renderer. Wait separately for an actual presented frame.
+    app.readiness({ stage: "first-frame" }).then((outcome) => {
+      if (harness.currentAppId !== id) return;
+      if (outcome.state !== "ready") throw Error(JSON.stringify(outcome));
       const diagnostics = app.diagnostics();
       harness.readyProofs.push({ backend: diagnostics.backend, drawCalls: diagnostics.drawCalls });
-    } catch (error) { harness.readyProofs.push({ backend: app.diagnostics().backend, drawCalls: 0, error: String(error) }); }
+    }).catch((error) => {
+      if (harness.currentAppId === id) harness.readyProofs.push({ backend: "unknown", drawCalls: 0, error: String(error) });
+    });
   };
   const options = mode ? { suspendOnLoad: descriptors[mode], loader: loaders[mode] } : {};
   const failToBoundary = typeof window !== "undefined" && new URLSearchParams(location.search).has("failure-boundary");
   return h(Boundary, { key: boundaryKey },
     h(AuraCanvas, {
-      className: "scene", resize: false, onReady: recordReady,
+      className: "scene", resize: true, pixelRatio: 1, onReady: recordReady,
       onError: failToBoundary ? undefined : (error) => window.__auraReactTest.failed.push(String(error)),
       onPointerDown: () => window.__auraReactTest.pointer.push("down:" + revision),
       onPointerMove: () => window.__auraReactTest.pointer.push("move:" + revision),
@@ -344,12 +349,28 @@ window.requestAnimationFrame = (callback) => {
 window.cancelAnimationFrame = (id) => { scheduled.delete(id); nativeCancel(id); };
 const stage = document.getElementById("stage");
 const serverCanvas = stage.querySelector("canvas");
+const resizeTargets = new Map();
+window.ResizeObserver = class extends ResizeObserver {
+  observe(target, options) {
+    super.observe(target, options);
+    if (target !== stage && !(target instanceof HTMLCanvasElement)) return;
+    if (!resizeTargets.has(this)) resizeTargets.set(this, new Set());
+    resizeTargets.get(this).add(target);
+  }
+  unobserve(target) {
+    super.unobserve(target);
+    resizeTargets.get(this)?.delete(target);
+    if (!resizeTargets.get(this)?.size) resizeTargets.delete(this);
+  }
+  disconnect() { super.disconnect(); resizeTargets.delete(this); }
+};
 const harness = window.__auraReactTest = {
   controls: null, readyCount: 0, disposedCount: 0, failed: [], caught: [], readyProofs: [],
-  serverCanvas, hydrationReusedCanvas: false, pointer: [], frames: 0, duplicateFrames: 0,
+  serverCanvas, recoverableErrors: [], hydrationReusedCanvas: false, pointer: [], frames: 0, duplicateFrames: 0,
   currentAnimationTick: null, lastFrameTick: null, currentAppId: null, nextAppId: 0, sceneBackgrounds: [],
   retiredCount: 0, pendingRetirements: 0, retirementFailures: [],
   snapshot: () => ({
+    recoverableErrors: [...harness.recoverableErrors], liveResizeObservers: resizeTargets.size,
     version: React.version, readyCount: harness.readyCount, disposedCount: harness.disposedCount,
     failed: [...harness.failed], caught: [...harness.caught], readyProofs: [...harness.readyProofs], hydrationReusedCanvas: harness.hydrationReusedCanvas,
     pointer: [...harness.pointer], frameCount: harness.frames, duplicateFrames: harness.duplicateFrames,
@@ -375,7 +396,9 @@ const harness = window.__auraReactTest = {
   remount: () => { root = createRoot(stage); root.render(tree()); },
   dispatchDetached: () => harness.detachedCanvas.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }))
 };
-let root = hydrateRoot(stage, tree());
+let root = hydrateRoot(stage, tree(), {
+  onRecoverableError: (error) => harness.recoverableErrors.push(String(error))
+});
 `;
 }
 
@@ -416,7 +439,7 @@ const asset = defineAuraAssets({ triangle: {
 } }).triangle;
 function Probe() { useAuraFrame(() => {}); return h("output", { id: "probe", "data-revision": 0 }, "hydrated scene"); }
 const preload = ${initialSuspend ? `{ suspendOnLoad: [{ id: "shared", url: "/triangle.glb" }], loader: () => { throw Error("SSR started a browser preload"); } }` : "{}"};
-const tree = h(React.StrictMode, null, h(AuraCanvas, { className: "scene", resize: false },
+const tree = h(React.StrictMode, null, h(AuraCanvas, { className: "scene", resize: true, pixelRatio: 1 },
   h(Scene, { background: "#112233", timeline: { mode: "loop", seconds: 2 } },
     h(Model, { asset, name: "first", ...preload, fallback: h("output", { "data-fallback": "first" }, "loading") }),
     h(Model, { asset, name: "second", position: [0.1, 0, 0], ...preload, fallback: h("output", { "data-fallback": "second" }, "loading") }),
@@ -467,7 +490,7 @@ async function serve(consumer: Consumer): Promise<{ origin: string; close(): Pro
     } else if (url.pathname === "/") {
       const initialSuspend = url.searchParams.has("suspense");
       response.writeHead(200, { "content-type": "text/html", "cache-control": "no-store" }).end(
-        `<!doctype html><html><head><meta charset="utf-8"><title>React lifecycle</title></head><body><div id="stage" style="width:256px;height:256px">${initialSuspend ? suspenseHtml : html}</div><script>window.__INITIAL_SUSPEND__=${initialSuspend}</script><script type="module" src="/main.js"></script></body></html>`
+        `<!doctype html><html><head><meta charset="utf-8"><title>React lifecycle</title><style>.scene{width:100%;height:100%;display:block}</style></head><body><div id="stage" style="width:256px;height:256px">${initialSuspend ? suspenseHtml : html}</div><script>window.__INITIAL_SUSPEND__=${initialSuspend}</script><script type="module" src="/main.js"></script></body></html>`
       );
     } else {
       response.writeHead(404).end();
@@ -494,6 +517,7 @@ async function expectRetired(page: Page): Promise<Snapshot> {
   // StrictMode's discarded first mount never reaches onReady; its resources are covered by the GL ledger.
   expect(settled.contextAcquisitions).toBeGreaterThanOrEqual(settled.readyCount);
   expect(settled.liveGlObjects).toBe(0);
+  expect(settled.liveResizeObservers).toBe(0);
   return settled;
 }
 
@@ -538,6 +562,18 @@ test.describe("packed React adapter hydration and lifecycle", () => {
         expect(initial.contextAcquisitions).toBeGreaterThanOrEqual(1);
         expect(initial.glObjectsCreated).toBeGreaterThan(0);
         expect(initial.liveGlObjects).toBeGreaterThan(0);
+
+        expect(initial.liveResizeObservers).toBeGreaterThan(0);
+        await page.locator("#stage").evaluate((stage) => {
+          stage.style.width = "320px";
+          stage.style.height = "192px";
+        });
+        await expect.poll(() => page.locator("canvas.scene").evaluate((element) => {
+          const canvas = element as HTMLCanvasElement;
+          return [canvas.width, canvas.height];
+        })).toEqual([320, 192]);
+        await expect.poll(async () => (await snapshot(page)).frameCount).toBeGreaterThan(initial.frameCount);
+        expect((await snapshot(page)).currentAppId).toBe(initial.currentAppId);
 
         // Updating scene props and callback closures must retain the app and use the latest handlers.
         await invoke(page, "update");
@@ -602,6 +638,7 @@ test.describe("packed React adapter hydration and lifecycle", () => {
         expect(afterLate.liveGlObjects).toBe(0);
         expect(afterLate.abortedFlights).not.toContain("shared");
         expect(hydrationErrors).toEqual([]);
+        expect((await snapshot(page)).recoverableErrors).toEqual([]);
         expect(pageErrors.filter((error) => !/asset preload failed/i.test(error))).toEqual([]);
       } finally {
         await server.close();
@@ -625,6 +662,7 @@ test.describe("packed React adapter hydration and lifecycle", () => {
         await page.evaluate(() => (window as unknown as { __auraReactTest: BrowserHarness }).__auraReactTest.resolve("shared"));
         await expect(page.locator("[data-fallback]")).toHaveCount(0);
         expect(hydrationErrors).toEqual([]);
+        expect((await snapshot(page)).recoverableErrors).toEqual([]);
         await invoke(page, "unmount");
         await expect.poll(async () => (await snapshot(page)).livePointerListeners).toBe(0);
         await expect.poll(async () => (await snapshot(page)).pendingAnimationFrames).toBe(0);
@@ -652,6 +690,9 @@ test.describe("packed React adapter hydration and lifecycle", () => {
         expect(failure.readyCount).toBe(0);
         expect(failure.readyProofs).toEqual([]);
         expect(failure.failed.join(" ")).toMatch(/render|webgl|context/i);
+        await expect.poll(async () => (await snapshot(page)).livePointerListeners).toBe(0);
+        await expect.poll(async () => (await snapshot(page)).liveResizeObservers).toBe(0);
+        await expect.poll(async () => (await snapshot(page)).pendingAnimationFrames).toBe(0);
         await invoke(page, "unmount");
         await expect.poll(async () => (await snapshot(page)).livePointerListeners).toBe(0);
         await expect.poll(async () => (await snapshot(page)).pendingAnimationFrames).toBe(0);

@@ -100,6 +100,53 @@ async function host() {
 afterEach(() => { vi.doUnmock("react"); vi.doUnmock("@aura3d/engine"); vi.resetModules(); });
 
 describe("AuraCanvas imperative handle (R-01)", () => {
+  it("transfers the canvas to a replacement ref without restarting the renderer", async () => {
+    const h = await host();
+    const first = vi.fn();
+    const second = vi.fn();
+    h.mount({ canvasRef: first, resize: true });
+    await h.flush();
+    h.mount({ canvasRef: second, resize: true });
+    expect(first.mock.calls).toEqual([[h.canvas], [null]]);
+    expect(second.mock.calls).toEqual([[h.canvas]]);
+    expect(h.apps).toHaveLength(1);
+    h.mount({ canvasRef: second, resize: false });
+    await h.flush();
+    expect(h.apps).toHaveLength(2);
+    expect(h.apps[0]!.dispose).toHaveBeenCalledOnce();
+    expect(second.mock.calls).toEqual([[h.canvas]]);
+    h.unmount();
+    expect(second.mock.calls).toEqual([[h.canvas], [null]]);
+  });
+
+  it("retires a failed scene update before its still-mounted host retries", async () => {
+    const h = await host();
+    const handleRef = { current: null as import("../../../packages/react/src/index").AuraCanvasHandle | null };
+    const onError = vi.fn();
+    const onAppChange = vi.fn();
+    const props = { handleRef, onError, onAppChange };
+    h.mount(props);
+    await h.flush();
+    const handle = handleRef.current!;
+    const failure = new Error("unavailable scene");
+    const app = h.apps[0]!;
+    const off = vi.fn(() => true);
+    app.onFrame.mockReturnValueOnce(off);
+    const release = handle.onFrame(() => {});
+    app.setScene.mockImplementationOnce(() => { throw failure; });
+    h.mount({ ...props, scene: {} as never });
+    expect(onError).toHaveBeenCalledExactlyOnceWith(failure);
+    expect(handleRef.current).toBeNull();
+    expect(handle.disposed).toBe(true);
+    expect(onAppChange).toHaveBeenLastCalledWith(undefined);
+    expect(h.canvas.removeEventListener).toHaveBeenCalledTimes(3);
+    expect(app.dispose).toHaveBeenCalledOnce();
+    release();
+    h.unmount();
+    expect(off).toHaveBeenCalledOnce();
+    expect(app.dispose).toHaveBeenCalledOnce();
+  });
+
   it("publishes a stable handle after ready, equal app everywhere, and clears it on unmount", async () => {
     const h = await host();
     const handleRef = { current: null as unknown as import("../../../packages/react/src/index").AuraCanvasHandle | null };
@@ -130,8 +177,13 @@ describe("AuraCanvas imperative handle (R-01)", () => {
     h.mount({ handleRef: (value) => { seen.push(value); } });
     await h.flush();
     expect(seen.some((value) => value !== null && typeof value === "object")).toBe(true);
+    const replacement = vi.fn();
+    h.mount({ handleRef: replacement, resize: false });
+    await h.flush();
+    expect(seen).toEqual([expect.any(Object), null]);
+    expect(replacement.mock.calls).toEqual([[expect.any(Object)]]);
     h.unmount();
-    expect(seen.at(-1)).toBeNull();
+    expect(replacement.mock.calls).toEqual([[expect.any(Object)], [null]]);
   });
 });
 
