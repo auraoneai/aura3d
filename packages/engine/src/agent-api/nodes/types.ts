@@ -232,6 +232,8 @@ export interface AuraMaterialSpec {
   readonly transmission?: number;
   /** Diffuse backlighting, independent from specular transmission (0..1). */
   readonly diffuseTransmission?: number;
+  /** Resolved, serialized optical profile for skin and hair. */
+  readonly characterSurface?: import("@aura3d/rendering").CharacterSurface;
   /** Linear RGB tint of the light scattered through the surface. */
   readonly diffuseTransmissionColor?: readonly [number, number, number];
   readonly clearcoat?: number;
@@ -1550,6 +1552,8 @@ export interface AuraCreateAppRendererOptions {
   /** Required WebGPU adapter features, checked before device initialization. */
   readonly requiredFeatures?: readonly string[];
   readonly adaptive?: unknown /* prd11 */;
+  /** Automatic quality only. "p95" retains the 6.0 trimmed mean. "p95-120" uses the rolling 120-frame p95. */
+  readonly runtimeQualityPolicy?: "p95" | "p95-120";
   readonly targetFrameRate?: number;
   readonly batching?: unknown /* prd11 */;
   readonly vfx?: unknown /* C-20 (prd07) */;
@@ -1595,6 +1599,25 @@ export interface AuraRendererFrameTiming {
  * reported.
  */
 export interface AuraRendererDiagnosticReport {
+  /** Frame-wide device totals and per-view material guide execution. Draw IDs are bounded forward candidates. */
+  readonly frameResources?: {
+    readonly frameNumber: number;
+    readonly submitted: boolean;
+    readonly passes: readonly string[];
+    readonly bytes: number | null;
+    readonly programCompileCount: number | null;
+    readonly cpuTimeMs: number | null;
+    readonly gpuTimeMs: number | null;
+    readonly gpuTimeReason: string | null;
+    readonly views: readonly {
+      readonly view: string | number;
+      readonly drawIds: readonly string[];
+      readonly requested: boolean;
+      readonly resolved: boolean;
+      readonly executed: boolean;
+      readonly reason: string | null;
+    }[];
+  };
   readonly kind: "aura-renderer-diagnostics";
   readonly backendSelection?: AuraBackendSelectionDiagnostics;
   /** Skipped forward draws from the latest render, with a bounded list of the affected draws. */

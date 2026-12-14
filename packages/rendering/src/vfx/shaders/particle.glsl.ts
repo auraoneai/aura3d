@@ -90,7 +90,7 @@ void main() {
   vec3 world = P + camRight * off.x + camUp * off.y;
   gl_Position = u_viewProjection * vec4(world, 1.0);
   // Perspective clip w = view-space distance along -Z.
-  v_viewZ = gl_Position.w;
+  v_viewZ = -(u_view * vec4(world, 1.0)).z;
   float frames = max(u_grid.x * u_grid.y, 1.0);
   float f = clamp(a_rotFrameMisc.y, 0.0, frames - 1.0);
   float f0 = floor(f);
@@ -118,6 +118,7 @@ uniform float u_fogDensity;
 uniform float u_outputColorSpace;
 #if SOFT_PARTICLES
 uniform highp sampler2D u_sceneDepth;
+uniform vec2 u_depthPixelScale;
 uniform vec4 u_depthLinearize; // near, far, orthographic, reversed
 #endif
 
@@ -180,7 +181,7 @@ void main() {
   float fade = v_color.a;
   fade *= clamp((v_viewZ - u_cameraNear) / u_nearFade, 0.0, 1.0);
 #if SOFT_PARTICLES
-  float sceneZ = a3dSceneViewZ(texelFetch(u_sceneDepth, ivec2(gl_FragCoord.xy), 0).r);
+  float sceneZ = a3dSceneViewZ(texelFetch(u_sceneDepth, ivec2(gl_FragCoord.xy * u_depthPixelScale), 0).r);
   fade *= clamp((sceneZ - v_viewZ) / max(u_softDistance, 1e-3), 0.0, 1.0);
 #endif
   float a = t.a * fade;

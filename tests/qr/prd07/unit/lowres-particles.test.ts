@@ -95,6 +95,70 @@ describe("P6-T4 half-resolution particle target", () => {
     pass.dispose();
   });
 
+  it("releases owned buffers across 100 restarts and ignores stale handles and queued draws", () => {
+    const device = new MockRenderDevice();
+    const pass = new ParticleBatchPass(device);
+    pass.setLowResEnabled(true);
+    const ctx = ctxFor(device);
+    for (let i = 0; i < 100; i++) {
+      const handle = pass.upsertBatch(batch("smoke", true));
+      pass.writeInstances(handle, instances(), 1);
+      renderFrame(pass, device, ctx);
+      const stale = pass.transparentItems(ctx);
+      pass.removeBatch(handle);
+      const next = pass.upsertBatch(batch("smoke", true));
+      pass.writeInstances(handle, instances(), 1);
+      pass.removeBatch(handle);
+      expect(next.liveCount).toBe(0);
+      expect(pass.batchCount).toBe(1);
+      for (const item of stale) item.draw(ctx);
+      expect(pass.diagnostics.drawCalls).toBe(0);
+      pass.removeBatch(next);
+      expect(device.getDiagnostics()).toMatchObject({ buffers: 0, renderTargets: 0 });
+    }
+    pass.dispose();
+    device.dispose();
+  });
+
+  it("restores the scene target on a failed offscreen draw", () => {
+    const device = new MockRenderDevice();
+    const pass = new ParticleBatchPass(device);
+    pass.setLowResEnabled(true);
+    pass.writeInstances(pass.upsertBatch(batch("smoke", true)), instances(), 1);
+    const ctx = ctxFor(device);
+    const target = device.createRenderTarget({ width: 320, height: 200 });
+    device.beginFrame(320, 200);
+    device.setRenderTarget(target);
+    device.draw = () => { throw new Error("draw interrupted"); };
+    const queue = pass.transparentItems(ctx);
+    expect(() => queue[0]!.draw(ctx)).toThrow("draw interrupted");
+    expect(device.getRenderTarget()).toBe(target);
+    queue[1]!.draw(ctx);
+    device.endFrame();
+    pass.dispose();
+    device.dispose();
+  });
+
+  it("preserves the previous instances and rolls back partial ring growth when allocation fails", () => {
+    const device = new MockRenderDevice();
+    const pass = new ParticleBatchPass(device);
+    const handle = pass.upsertBatch({ ...batch("smoke", false), capacity: 128 });
+    pass.writeInstances(handle, instances(), 1);
+    const allocate = device.createBuffer.bind(device);
+    let allocations = 0;
+    device.createBuffer = (...args) => {
+      if (++allocations === 2) throw new Error("allocation failed");
+      return allocate(...args);
+    };
+    expect(() => pass.writeInstances(handle, new Float32Array(128 * 16), 128)).toThrow("allocation failed");
+    expect(device.getDiagnostics().buffers).toBe(3);
+    renderFrame(pass, device, ctxFor(device));
+    expect(pass.diagnostics.instancesDrawn).toBe(1);
+    pass.dispose();
+    expect(device.getDiagnostics().buffers).toBe(0);
+    device.dispose();
+  });
+
   it("auto-enables when measured GPU ms exceeds the tier budget and disables under hysteresis", () => {
     const device = new MockRenderDevice();
     const pass = new ParticleBatchPass(device);

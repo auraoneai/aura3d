@@ -52,7 +52,8 @@ uniform vec2 u_lowTexel;       // 1 / low-res target size
 uniform vec2 u_lowSize;        // low-res target size
 uniform float u_bilateralSharpness;
 #endif
-out vec4 fragColor;
+layout(location=0) out vec4 fragColor;
+layout(location=2) out vec4 o_reactive;
 #ifdef BILATERAL
 float linearizeDepth(float d) {
   if (u_depthLinearize.w > 0.5) d = 1.0 - d; // reversed depth: back to standard window depth
@@ -64,6 +65,8 @@ float linearizeDepth(float d) {
 #endif
 void main() {
 ${defines.bilateral ? bilateral : bilinear}
+  // Additive emissions carry light but no coverage alpha.
+  o_reactive = vec4(clamp(max(fragColor.a, max(fragColor.r, max(fragColor.g, fragColor.b))), 0.0, 1.0));
 }
 `;
 }

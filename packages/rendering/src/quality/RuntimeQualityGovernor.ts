@@ -17,7 +17,12 @@
  *    - Bounce ceiling lock: if stepping up `R -> R - 1` triggers a step-down within `12.0 s`,
  *      locks ceiling at `R` (`60 s` on first bounce, session-permanent on second bounce).
  *
- * The frame loop runs the budgeted policy (`policy: "p95"`, kept as the option value for compatibility), which since 6.0
+ * WP23 opt-in `policy: "p95-120"` uses the moving nearest-rank p95 over 120 eligible frames.
+ * Re-evaluate every 30 frames. Require three consecutive windows above target for one reduction,
+ * six below 80% for one restoration. Respect manual controls, skip unavailable costs and reverse
+ * reductions in stack order. Repeated failed recoveries lock the ceiling to avoid oscillation.
+ *
+ * By default the frame loop runs the budgeted policy (`policy: "p95"`, kept as the option value for compatibility), which since 6.0
  * reacts to a sustained overrun of the app's frame time, not to the p95 tail:
  *  - budget = the app's target frame time (`renderer.targetFrameRate`, default 60 fps = 16.67 ms); overrun threshold
  *    = budget x 1.15 (19.2 ms at 60 fps, i.e. the app running ~15% under its target frame rate, 52 fps);
@@ -40,7 +45,14 @@ import { TIER_ORDER, tierIndex } from "./QualityTier";
 
 export type RuntimeQualityRung = 0 | 1 | 2 | 3 | 4;
 
+const COST_ORDER = ["probeCadence", "particleResolution", "shadowTaps", "renderScale"] as const;
+type CostCenter = typeof COST_ORDER[number];
+type EligibleCosts = Partial<Record<CostCenter, boolean>>;
+
 export interface RuntimeQualityRungAllocation {
+  /** Optional defaults only. Explicit probe cadence and particle batch eligibility take precedence. */
+  readonly probeInterval?: number;
+  readonly halfResParticles?: boolean;
   readonly rung: RuntimeQualityRung;
   /** Cap applied to devicePixelRatio on resize (`Infinity` = mount tier cap). */
   readonly maxPixelRatioCap: number;
@@ -152,8 +164,8 @@ const P95_LADDER: readonly RuntimeQualityRungAllocation[] = [
 ];
 
 export interface RuntimeQualityGovernorOptions {
-  /** Budgeted moving p95 policy, or the original thermal policy if omitted. */
-  readonly policy?: "p95";
+  /** "p95-120" uses the moving 95th percentile. "p95" retains the 6.0 trimmed mean. Omit for thermal control. */
+  readonly policy?: "p95" | "p95-120";
   /** Initial tier resolved at mount (`"ultra" | "high" | "medium" | "low"`). Default `"high"`. */
   readonly mountTier?: AuraQualityTier;
   /** Target frame budget in ms. Default `16.67` (`60 fps`, including mobile). */
@@ -179,6 +191,8 @@ export interface RuntimeQualityGovernorOptions {
 }
 
 export interface RuntimeQualitySample {
+  /** Controls observed in the current scene. When supplied, only true entries are eligible. */
+  readonly eligibleCosts?: Readonly<EligibleCosts>;
   /** Wall-clock timestamp in ms (e.g. `performance.now()`). */
   readonly nowMs: number;
   /** Inter-frame rAF delta in ms. */
@@ -200,6 +214,10 @@ export interface RuntimeQualityGovernorStats {
   readonly vsync30: number;
   /** Frame time (trimmed mean) of the last evaluated budget window (budgeted policy). */
   readonly lastMedianMs: number;
+  readonly lastP95Ms?: number;
+  readonly windowFrames?: number;
+  readonly overWindows?: number;
+  readonly underWindows?: number;
 }
 
 export interface RuntimeQualityStepResult {
@@ -215,7 +233,10 @@ export interface RuntimeQualityStepResult {
 
 export interface RuntimeQualityDecision {
   readonly timeMs: number;
-  /** p95 frame time of the deciding window (reported; the budgeted policy decides on `medianMs`). */
+  /** In strict mode record which single control moved and the number of consecutive qualifying windows. */
+  readonly costCenter?: CostCenter;
+  readonly consecutiveWindows?: number;
+  /** p95 frame time of the deciding window. The 6.0 policy decides on medianMs. */
   readonly p95Ms: number;
   /** Frame time of the deciding window (mean of the window without its slowest 5%). */
   readonly medianMs?: number;
@@ -230,6 +251,8 @@ const POST_STEP_SETTLE_FRAMES = 4;
 const RESUME_SKIP_FRAMES = 5;
 /** Budgeted policy: frames in the evaluation window, and frames between evaluations. */
 const BUDGET_WINDOW = 90;
+const P95_WINDOW = 120;
+const P95_STRIDE = 30;
 const BUDGET_STRIDE = 15;
 /** Share of the slowest frames a window drops before averaging (isolated hitches). */
 const BUDGET_TRIM = 0.05;
@@ -261,7 +284,13 @@ export class RuntimeQualityGovernor {
   private readonly stepUpCooldownMs: number;
   private readonly bounceWindowMs: number;
   private readonly firstBounceLockMs: number;
-  private readonly usesP95: boolean;
+  private readonly usesBudget: boolean;
+  private readonly strictP95: boolean;
+  private readonly reducedCosts: CostCenter[] = [];
+  private overWindows = 0;
+  private underWindows = 0;
+  private lastP95Ms = 0;
+  private strictAllocation: RuntimeQualityRungAllocation = RUNTIME_QUALITY_LADDER[0];
   private readonly targetFrameMs: number;
   private readonly sustainDownMs: number;
   private readonly sustainUpMs: number;
@@ -296,16 +325,17 @@ export class RuntimeQualityGovernor {
     this.mountTier = options.mountTier ?? "high";
     const targetFrameMs = options.targetFrameMs !== undefined && Number.isFinite(options.targetFrameMs) && options.targetFrameMs > 0 ? options.targetFrameMs : 16.67;
     this.targetFrameMs = targetFrameMs;
-    this.usesP95 = options.policy === "p95";
+    this.strictP95 = options.policy === "p95-120";
+    this.usesBudget = this.strictP95 || options.policy === "p95";
     this.budgetScale = targetFrameMs / 16.67;
     this.stepDownThresholdMs = 18.5 * this.budgetScale;
     this.stepUpP75Ms = 12.5 * this.budgetScale;
     this.stepUpP90Ms = 14.5 * this.budgetScale;
-    this.warmupFrames = options.warmupFrames ?? (this.usesP95 ? 90 : 45);
-    this.warmupMs = options.warmupMs ?? (this.usesP95 ? 2000 : 1000);
+    this.warmupFrames = options.warmupFrames ?? (this.usesBudget ? 90 : 45);
+    this.warmupMs = options.warmupMs ?? (this.usesBudget ? 2000 : 1000);
     this.maxValidDeltaMs = options.maxValidDeltaMs ?? 100;
-    this.stepDownCooldownMs = options.stepDownCooldownMs ?? (this.usesP95 ? 3000 : 1500);
-    this.stepUpCooldownMs = options.stepUpCooldownMs ?? (this.usesP95 ? 10000 : 8000);
+    this.stepDownCooldownMs = options.stepDownCooldownMs ?? (this.usesBudget ? 3000 : 1500);
+    this.stepUpCooldownMs = options.stepUpCooldownMs ?? (this.usesBudget ? 10000 : 8000);
     this.sustainDownMs = options.sustainDownMs ?? 3000;
     this.sustainUpMs = options.sustainUpMs ?? 10000;
     this.bounceWindowMs = options.bounceWindowMs ?? 12000;
@@ -321,13 +351,19 @@ export class RuntimeQualityGovernor {
   }
 
   get allocation(): RuntimeQualityRungAllocation {
-    return this.usesP95 ? P95_LADDER[this.currentRung]! : RUNTIME_QUALITY_LADDER[this.currentRung];
+    if (this.strictP95) return this.strictAllocation;
+    return this.usesBudget ? P95_LADDER[this.currentRung]! : RUNTIME_QUALITY_LADDER[this.currentRung];
   }
 
   get decisions(): readonly RuntimeQualityDecision[] { return this.decisionLog.slice(); }
 
   /** Sample accounting: frames that fed the budget window, and frames skipped by each guard. */
-  get stats(): RuntimeQualityGovernorStats { return { ...this.sampleStats }; }
+  get stats(): RuntimeQualityGovernorStats {
+    return this.strictP95 ? {
+      ...this.sampleStats, lastP95Ms: this.lastP95Ms, windowFrames: P95_WINDOW,
+      overWindows: this.overWindows, underWindows: this.underWindows
+    } : { ...this.sampleStats };
+  }
   private readonly sampleStats = { sampled: 0, warmup: 0, stall: 0, compile: 0, settle: 0, vsync30: 0, lastMedianMs: 0 };
 
   get effectivePostTier(): AuraQualityTier {
@@ -345,14 +381,49 @@ export class RuntimeQualityGovernor {
     this.shortFrameMs.length = 0;
     this.shortRafMs.length = 0;
     this.shortCpuMs.length = 0;
-    if (this.usesP95) this.resetBudgetWindows();
+    if (this.usesBudget) this.resetBudgetWindows();
   }
 
   private resetBudgetWindows(): void {
     this.longFrameMs.length = 0;
     this.budgetSamples = 0;
+    this.overWindows = 0;
+    this.underWindows = 0;
     this.overSinceMs = null;
     this.underSinceMs = null;
+  }
+
+  private sampleP95Window(nowMs: number, eligible?: Readonly<EligibleCosts>): RuntimeQualityStepResult {
+    this.budgetSamples += 1;
+    if (this.budgetSamples < P95_WINDOW || (this.budgetSamples - P95_WINDOW) % P95_STRIDE !== 0) return this.unchangedResult(nowMs);
+    const sorted = [...this.longFrameMs].sort((a, b) => a - b);
+    const p95Ms = sorted[Math.ceil(P95_WINDOW * 0.95) - 1]!;
+    this.lastP95Ms = p95Ms;
+    this.overWindows = p95Ms > this.targetFrameMs ? this.overWindows + 1 : 0;
+    this.underWindows = p95Ms < this.targetFrameMs * 0.8 ? this.underWindows + 1 : 0;
+    const previousRung = this.currentRung;
+    const elapsed = nowMs - this.lastStepMs;
+    const down = this.overWindows >= 3 && elapsed >= this.stepDownCooldownMs;
+    const up = this.underWindows >= 6 && elapsed >= this.stepUpCooldownMs && previousRung > this.effectiveCeilingRung(nowMs);
+    if (!down && !up) return this.unchangedResult(nowMs);
+
+    const costCenter = down
+      ? COST_ORDER.find(cost => (!eligible || eligible[cost]) && !this.reducedCosts.includes(cost))
+      : this.reducedCosts.pop();
+    if (!costCenter) return this.unchangedResult(nowMs);
+    if (down) this.reducedCosts.push(costCenter);
+    const rung = this.reducedCosts.length as RuntimeQualityRung;
+    this.strictAllocation = {
+      ...RUNTIME_QUALITY_LADDER[0], rung,
+      probeInterval: this.reducedCosts.includes("probeCadence") ? 2 : 1,
+      halfResParticles: this.reducedCosts.includes("particleResolution"),
+      defaultContactHardening: !this.reducedCosts.includes("shadowTaps"),
+      // Apply resolution once at the backing store, never a second time in the post chain.
+      resolutionScale: this.reducedCosts.includes("renderScale") ? 0.85 : 1
+    };
+    return this.stepBudget(nowMs, down ? "down" : "up", {
+      p95Ms, costCenter, consecutiveWindows: down ? this.overWindows : this.underWindows
+    });
   }
 
   /** Budgeted policy: see the file header. */
@@ -381,7 +452,15 @@ export class RuntimeQualityGovernor {
           ? "up"
           : null;
     if (direction === null) return this.unchangedResult(nowMs);
+    return this.stepBudget(nowMs, direction, { p95Ms, medianMs });
+  }
 
+  private stepBudget(
+    nowMs: number,
+    direction: "down" | "up",
+    measurement: Pick<RuntimeQualityDecision, "p95Ms" | "medianMs" | "costCenter" | "consecutiveWindows">
+  ): RuntimeQualityStepResult {
+    const previousRung = this.currentRung;
     this.currentRung = (previousRung + (direction === "down" ? 1 : -1)) as RuntimeQualityRung;
     if (direction === "down" && this.lastStepDirection === "up" && nowMs - this.lastStepUpMs <= this.bounceWindowMs) {
       this.bounceCount += 1;
@@ -394,8 +473,8 @@ export class RuntimeQualityGovernor {
     this.lastStepDirection = direction;
     this.settleFramesRemaining = POST_STEP_SETTLE_FRAMES;
     this.resetBudgetWindows();
-    if (this.decisionLog.length === 64) this.decisionLog.shift();
-    this.decisionLog.push({ timeMs: nowMs, p95Ms, medianMs, budgetMs: this.targetFrameMs, from: previousRung, to: this.currentRung });
+    if (!this.strictP95 && this.decisionLog.length === 64) this.decisionLog.shift();
+    this.decisionLog.push({ timeMs: nowMs, ...measurement, budgetMs: this.targetFrameMs, from: previousRung, to: this.currentRung });
     return { ...this.unchangedResult(nowMs), changed: true, direction, previousRung };
   }
 
@@ -435,7 +514,7 @@ export class RuntimeQualityGovernor {
         this.shortFrameMs.length = 0;
         this.shortRafMs.length = 0;
         this.shortCpuMs.length = 0;
-        if (this.usesP95) this.resetBudgetWindows();
+        if (this.usesBudget) this.resetBudgetWindows();
       }
       return this.unchangedResult(nowMs);
     }
@@ -475,7 +554,7 @@ export class RuntimeQualityGovernor {
     if (this.shortCpuMs.length > SHORT_WINDOW) this.shortCpuMs.shift();
 
     this.longFrameMs.push(effectiveMs);
-    if (this.longFrameMs.length > (this.usesP95 ? BUDGET_WINDOW : LONG_WINDOW)) this.longFrameMs.shift();
+    if (this.longFrameMs.length > (this.strictP95 ? P95_WINDOW : this.usesBudget ? BUDGET_WINDOW : LONG_WINDOW)) this.longFrameMs.shift();
 
     // 4. iOS Low Power Mode 30 Hz VSync Lock Guard:
     // When GPU timestamps are unavailable, Low Power Mode caps rAF to 30 Hz (~33.33 ms)
@@ -510,11 +589,12 @@ export class RuntimeQualityGovernor {
 
     if (this.vsyncLocked) {
       this.sampleStats.vsync30 += 1;
-      if (this.usesP95) this.resetBudgetWindows();
+      if (this.usesBudget) this.resetBudgetWindows();
       return this.unchangedResult(nowMs);
     }
     this.sampleStats.sampled += 1;
-    if (this.usesP95) return this.sampleBudgetWindow(nowMs);
+    if (this.strictP95) return this.sampleP95Window(nowMs, input.eligibleCosts);
+    if (this.usesBudget) return this.sampleBudgetWindow(nowMs);
 
     // 5. Step-down check: p75(last 30) > 18.5 ms AND >= 20/30 frames over budget, 1.5 s settle.
     if (
@@ -600,6 +680,10 @@ export class RuntimeQualityGovernor {
  * `frameLoop.ts`, `compiler/postprocess.ts`, `postBridge.ts`, and `Prd02ShadowBridge.ts`.
  */
 export interface RuntimeQualityCanvasState {
+  /** Present only in p95-120 mode. Producers register the optional controls available during this frame. */
+  eligibleCosts?: EligibleCosts;
+  probeInterval?: number;
+  halfResParticles?: boolean;
   rung: RuntimeQualityRung;
   decisions?: readonly RuntimeQualityDecision[];
   /** Live sample accounting (diagnostics): `governor.stats`, plus frames the frame loop could not offer it. */

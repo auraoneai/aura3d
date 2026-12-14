@@ -447,10 +447,12 @@ export function executePrd02BridgedShadowMap(input: Prd02BridgeInput): ForwardSh
   const rawConfig = prd02ShadowConfig(input.source, input.flags, tier, camera.far);
   const runtimeClamp = runtimeQualityDeviceStateFor(input.device);
   // 6.0 visual defaults: a defaulted (never an authored) contact-hardening sun shadow is the governor's first step down.
-  const stepDefaultContactHardening = runtimeClamp?.defaultContactHardening === false
-    && rawConfig.contactHardening !== undefined
+  const defaultContactHardening = rawConfig.contactHardening !== undefined
     && shadowOptionsOf(input.source)?.prd02Shadows?.contactHardening?.defaulted === true;
-  const steppedConfig: ShadowSystemConfigInput = stepDefaultContactHardening
+  if (sun && rawConfig.enabled && defaultContactHardening && runtimeClamp?.eligibleCosts) {
+    runtimeClamp.eligibleCosts.shadowTaps = true;
+  }
+  const steppedConfig: ShadowSystemConfigInput = defaultContactHardening && runtimeClamp?.defaultContactHardening === false
     ? (({ contactHardening: _dropped, ...rest }) => rest)(rawConfig)
     : rawConfig;
   const config: ShadowSystemConfigInput = runtimeClamp && (runtimeClamp.maxShadowCascades !== undefined || runtimeClamp.maxShadowMapSize !== undefined)

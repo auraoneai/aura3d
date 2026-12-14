@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { WebGPUDevice, type WebGPUDeviceLike } from "../../../packages/rendering/src/WebGPUDevice";
+import { bindRuntimeQualityDevice, ensureRuntimeQualityState } from "../../../packages/rendering/src/quality/RuntimeQualityGovernor";
 import { ParticleBatchPass } from "../../../packages/rendering/src/vfx/ParticleBatchPass";
 import { particleWgsl } from "../../../packages/rendering/src/vfx/shaders/particle.wgsl";
 import { QUALITY_TIERS } from "../../../packages/rendering/src/contracts/quality";
@@ -141,6 +142,47 @@ describe("native WebGPU particle batches", () => {
       const fragment = draws[0]!.pipeline!.descriptor.fragment.module.code;
       expect(fragment).toContain("var u_atlasTexture: texture_2d<f32>");
       expect(fragment).toContain("textureSample(u_atlasTexture, u_atlasSampler, v.uv0)");
+    } finally {
+      pass.dispose();
+      f.device.dispose();
+    }
+  });
+
+  it.each([false, true])("composites half-size smoke before sparks with a depth copy present = %s", async (useDepth) => {
+    const f = await nativeFixture();
+    const state = ensureRuntimeQualityState({});
+    state.halfResParticles = true;
+    bindRuntimeQualityDevice(f.device, state);
+    const target = f.device.createRenderTarget({ width: 9, height: 7, format: "rgba16f", depth: true });
+    const copy = f.device.createRenderTarget({ width: 9, height: 7, format: "rgba8", depth: "texture" });
+    const pass = new ParticleBatchPass(f.device);
+    try {
+      pass.writeInstances(pass.upsertBatch(batch("smoke", { lowRes: true, softDepth: true })), instances(2), 2);
+      pass.writeInstances(pass.upsertBatch(batch("sparks", { blend: "additive" })), instances(1), 1);
+      const ctx = {
+        device: f.device, width: 9, height: 7,
+        camera: { viewMatrix: IDENTITY, viewProjectionMatrix: IDENTITY, near: 0.1 },
+        sceneDepth: { texture: null, available: false, linearize: { near: 0.1, far: 100, orthographic: false } },
+        blackboard: new Map(useDepth ? [["aura.scene.depth.copy", copy]] : []), tier: QUALITY_TIERS.high
+      } as unknown as FrameContributorContext;
+      f.device.beginFrame(9, 7);
+      f.device.setRenderTarget(target);
+      for (const item of pass.transparentItems(ctx).sort((a, b) => b.sortDepth - a.sortDepth)) item.draw(ctx);
+      expect(f.device.getRenderTarget()).toBe(target);
+      f.device.endFrame();
+      const draws = f.submissions.filter(record => record.vertices !== undefined);
+      expect(draws.map(d => d.vertices)).toEqual([6, 3, 6]);
+      const fragment = draws[1]!.pipeline!.descriptor.fragment.module.code;
+      expect(fragment).toContain("textureSample(u_lowResTexture, u_lowResSampler");
+      expect(fragment.includes("bilateralSample")).toBe(useDepth);
+      expect(fragment.includes("var u_sceneDepthTexture: texture_depth_2d")).toBe(useDepth);
+      if (useDepth) {
+        const bytes = draws[0]!.group!.bytes!;
+        const values = new Float32Array(bytes.buffer, bytes.byteOffset, bytes.byteLength / 4);
+        expect([...values]).toContain(Math.fround(9 / 5));
+        expect([...values]).toContain(Math.fround(7 / 4));
+      }
+      expect(pass.diagnostics).toMatchObject({ instanceUploadBytes: 192, compositeDrawCalls: 1, instancesDrawn: 3 });
     } finally {
       pass.dispose();
       f.device.dispose();

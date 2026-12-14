@@ -25,6 +25,7 @@ const BASE_BINDINGS: readonly PortableShaderBinding[] = [
 const SOFT_BINDINGS: readonly PortableShaderBinding[] = [
   ...BASE_BINDINGS.slice(0, -1),
   { name: "u_depthLinearize", kind: "vec4" },
+  { name: "u_depthPixelScale", kind: "vec2" },
   BASE_BINDINGS[BASE_BINDINGS.length - 1]!,
   { name: "u_sceneDepth", kind: "depth2d", required: true }
 ];
@@ -96,7 +97,7 @@ fn a3dFloorMod(x: f32, y: f32) -> f32 { return x - y * floor(x / y); }
   let world = P + camRight * off.x + camUp * off.y;
   let clip = aura.u_viewProjection * vec4<f32>(world, 1.0);
   out.position = a3dParticleRaster(clip);
-  out.viewZ = clip.w;
+  out.viewZ = -(aura.u_view * vec4<f32>(world, 1.0)).z;
   let frames = max(aura.u_grid.x * aura.u_grid.y, 1.0);
   let f = clamp(rotFrameMisc.y, 0.0, frames - 1.0);
   let f0 = floor(f);
@@ -122,7 +123,7 @@ function fragment(d: ParticleProgramDefines): string {
   ${d.frameBlend ? "t = mix(t, textureSample(u_atlasTexture, u_atlasSampler, v.uv1), vec4<f32>(v.frameT));" : ""}
   ${d.straightAlpha ? "t = vec4<f32>(t.rgb * t.a, t.a);" : ""}`;
   const soft = d.softParticles ? /* wgsl */ `
-  let sceneZ = a3dSceneViewZ(textureLoad(u_sceneDepthTexture, vec2<i32>(v.position.xy), 0));
+  let sceneZ = a3dSceneViewZ(textureLoad(u_sceneDepthTexture, vec2<i32>(v.position.xy * aura.u_depthPixelScale), 0));
   fade *= clamp((sceneZ - v.viewZ) / max(aura.u_softDistance, 1e-3), 0.0, 1.0);` : "";
   const fogT = d.fogAnalytic ? /* wgsl */ `
   var fogT = 1.0 - exp(-aura.u_fogDensity * aura.u_fogDensity * v.viewZ * v.viewZ);

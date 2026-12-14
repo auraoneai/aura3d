@@ -39,17 +39,20 @@ let cachedQuad: Geometry | null = null;
  * re-create through the same call).
  */
 export function createParticleQuad(): Geometry {
-  if (cachedQuad) return cachedQuad;
+  return cachedQuad ??= createOwnedParticleQuad();
+}
+
+/** A pass owns its uploads so stopping one effect cannot dispose a sibling's quad. */
+export function createOwnedParticleQuad(): Geometry {
   const corners = new VertexBuffer(PARTICLE_QUAD_FORMAT, 4);
   corners.setAttribute(0, "position", [-1, -1]);
   corners.setAttribute(1, "position", [1, -1]);
   corners.setAttribute(2, "position", [1, 1]);
   corners.setAttribute(3, "position", [-1, 1]);
-  cachedQuad = new Geometry(corners, new IndexBuffer([0, 1, 2, 0, 2, 3]), "triangles", {
+  return new Geometry(corners, new IndexBuffer([0, 1, 2, 0, 2, 3]), "triangles", {
     min: [-1, -1, 0],
     max: [1, 1, 0]
   });
-  return cachedQuad;
 }
 
 export function disposeParticleQuad(): void {
@@ -95,12 +98,15 @@ export class ParticleInstanceRing {
     if (live <= this.capacity && this.buffers.length === 3) return;
     const next = Math.max(64, 1 << Math.ceil(Math.log2(Math.max(1, live))));
     if (next === this.capacity && this.buffers.length === 3) return;
+    const replacement: RenderBuffer[] = [];
+    try {
+      for (let i = 0; i < 3; i++) replacement.push(this.device.createBuffer("vertex", next * PARTICLE_INSTANCE_BYTES));
+    } catch (error) {
+      for (const buffer of replacement) buffer.dispose();
+      throw error;
+    }
     for (const buffer of this.buffers) buffer.dispose();
-    this.buffers = [
-      this.device.createBuffer("vertex", next * PARTICLE_INSTANCE_BYTES),
-      this.device.createBuffer("vertex", next * PARTICLE_INSTANCE_BYTES),
-      this.device.createBuffer("vertex", next * PARTICLE_INSTANCE_BYTES)
-    ];
+    this.buffers = replacement;
     this.capacity = next;
     this.slot = 0;
     this.buffersCreated += 3;

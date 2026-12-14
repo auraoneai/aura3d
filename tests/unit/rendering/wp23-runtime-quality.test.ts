@@ -133,3 +133,83 @@ describe("runtime quality budget policy (6.0)", () => {
     expect(governor.allocation).toMatchObject({ rung: 3, renderScale: 0.85 });
   });
 });
+
+describe("WP23 optional moving p95 policy", () => {
+  const strict = { policy: "p95-120", warmupFrames: 0, warmupMs: 0, targetFrameMs: 20 } as const;
+
+  it("compares identical traces, including a tail that the compatibility policy trims", () => {
+    const legacy = trace({ ...strict, policy: "p95" });
+    const moving = trace(strict);
+    for (const run of [legacy, moving]) {
+      run.feed(600, index => index % 12 === 0 ? 35 : 16);
+    }
+    expect(legacy.governor.decisions).toEqual([]);
+    expect(moving.governor.decisions[0]).toMatchObject({ p95Ms: 35, budgetMs: 20, consecutiveWindows: 3 });
+    for (const run of [legacy, moving]) {
+      run.feed(600, 28);
+      expect(run.governor.rung).toBeGreaterThan(0);
+      run.feed(5000, 12);
+      expect(run.governor.rung).toBe(0);
+    }
+  });
+
+  it("uses nearest rank, three rolling windows and a strict 80% recovery boundary", () => {
+    const { feed, governor } = trace({ ...strict, stepUpCooldownMs: 0 });
+    feed(114, 20);
+    feed(6, 30);
+    expect(governor.stats).toMatchObject({ windowFrames: 120, lastP95Ms: 20, overWindows: 0 });
+    feed(89, 30);
+    expect(governor.stats.overWindows).toBe(2);
+    expect(governor.rung).toBe(0);
+    feed(1, 30);
+    expect(governor.rung).toBe(1);
+    feed(304, 16);
+    expect(governor.stats.underWindows).toBe(0);
+    feed(269, 15);
+    expect(governor.stats.underWindows).toBe(5);
+    feed(1, 15);
+    expect(governor.decisions[1]).toMatchObject({ from: 1, to: 0, consecutiveWindows: 6, p95Ms: 15 });
+  });
+
+  it("reduces one control at a time and recovers in reverse order after cooldown", () => {
+    const { feed, governor } = trace(strict);
+    feed(180, 24);
+    expect(governor.allocation).toMatchObject({ probeInterval: 2, halfResParticles: false, defaultContactHardening: true, resolutionScale: 1 });
+    feed(184, 24);
+    expect(governor.allocation).toMatchObject({ halfResParticles: true, defaultContactHardening: true, resolutionScale: 1 });
+    feed(184, 24);
+    expect(governor.allocation).toMatchObject({ defaultContactHardening: false, resolutionScale: 1 });
+    feed(184, 24);
+    expect(governor.allocation).toMatchObject({ resolutionScale: 0.85, renderScale: 1 });
+    feed(999, 10);
+    expect(governor.rung).toBe(4);
+    feed(3200, 10);
+    const order = ["probeCadence", "particleResolution", "shadowTaps", "renderScale"];
+    expect(governor.decisions.map(d => d.costCenter)).toEqual([...order, ...order.reverse()]);
+    expect(governor.allocation).toMatchObject({ probeInterval: 1, halfResParticles: false, defaultContactHardening: true, resolutionScale: 1 });
+  });
+
+  it("ignores unavailable controls and locks after repeated failed recoveries", () => {
+    const governor = new RuntimeQualityGovernor({ ...strict, firstBounceLockMs: 20000 });
+    let nowMs = 0;
+    function feed(count: number, ms: number, allowScale = true) {
+      for (let i = 0; i < count; i++) {
+        nowMs += ms;
+        governor.sample({ nowMs, rafDeltaMs: ms, cpuBodyMs: 6, eligibleCosts: { renderScale: allowScale } });
+      }
+    }
+    feed(300, 24, false);
+    expect(governor.decisions).toEqual([]);
+    feed(300, 24);
+    expect(governor.decisions.map(d => d.costCenter)).toEqual(["renderScale"]);
+    for (let bounce = 0; bounce < 2; bounce++) {
+      feed(bounce === 0 ? 1100 : 2200, 10);
+      expect(governor.rung).toBe(0);
+      feed(200, 24);
+      expect(governor.rung).toBe(1);
+      expect(governor.effectiveCeilingRung(nowMs)).toBe(1);
+    }
+    feed(3000, 10);
+    expect(governor.rung).toBe(1);
+  });
+});

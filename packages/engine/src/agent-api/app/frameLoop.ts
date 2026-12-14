@@ -235,18 +235,22 @@ export async function startProductionRender(
     const rate = (options.renderer as { readonly targetFrameRate?: unknown } | undefined)?.targetFrameRate;
     return typeof rate === "number" && Number.isFinite(rate) && rate > 0 ? 1000 / rate : 16.67;
   })();
+  const policy = rendererSelection.runtimeQualityPolicy;
   const runtimeGovernor = runtimeGovernorEnabled
-    ? new RuntimeQualityGovernor({ mountTier: mountQuality.tier, targetFrameMs: runtimeTargetFrameMs, policy: "p95" })
+    ? new RuntimeQualityGovernor({ mountTier: mountQuality.tier, targetFrameMs: runtimeTargetFrameMs, policy })
     : null;
   const auraRendererDevice = () =>
     (renderer.auraRenderer as { readonly device?: { counters?: () => { readonly programCompiles?: number } } } | undefined)?.device;
   const runtimeQualityState = runtimeGovernor ? ensureRuntimeQualityState(canvas) : undefined;
   const governorNotOffered = { total: 0, pendingOrStepCadence: 0, notPresented: 0, pausedOrHidden: 0 };
   if (runtimeQualityState) {
+    if (policy === "p95-120") runtimeQualityState.eligibleCosts = {};
     bindRuntimeQualityDevice(auraRendererDevice(), runtimeQualityState);
     runtimeQualityState.stats = () => ({ ...runtimeGovernor!.stats, notOffered: governorNotOffered.total, notOfferedPending: governorNotOffered.pendingOrStepCadence, notOfferedUnpresented: governorNotOffered.notPresented, notOfferedPaused: governorNotOffered.pausedOrHidden });
   }
   let userLockedPerformanceQuality = false;
+  // A strict-policy resize must not overwrite particle count, LOD or authored shadow dimensions.
+  let automaticResolutionScale = 1;
   const resolvePixelRatio = (): number => resolveAppPixelRatio({
     flagOn: coreDpr,
     option: options.pixelRatio,
@@ -390,8 +394,8 @@ export async function startProductionRender(
       (typeof window !== "undefined" ? window.innerHeight : 540) || 540
     );
     const pixelRatio = coreDpr ? resolvePixelRatio() : legacyPixelRatio;
-    const width = Math.max(1, Math.round(Math.max(backingMinimum.width, cssWidth * pixelRatio) * (getRootPerformanceQuality(canvas)?.resolutionScale ?? 1)));
-    const height = Math.max(1, Math.round(Math.max(backingMinimum.height, cssHeight * pixelRatio) * (getRootPerformanceQuality(canvas)?.resolutionScale ?? 1)));
+    const width = Math.max(1, Math.round(Math.max(backingMinimum.width, cssWidth * pixelRatio) * (getRootPerformanceQuality(canvas)?.resolutionScale ?? automaticResolutionScale)));
+    const height = Math.max(1, Math.round(Math.max(backingMinimum.height, cssHeight * pixelRatio) * (getRootPerformanceQuality(canvas)?.resolutionScale ?? automaticResolutionScale)));
     if (canvas.width === width && canvas.height === height) return;
     // top-tennis C2: an axis the page's CSS sizes (smaller than the parent) keeps that CSS; only the backing store follows it.
     if (!ownWidth) canvas.style.width = `${cssWidth}px`;
@@ -623,38 +627,56 @@ export async function startProductionRender(
       else if (!presented) governorNotOffered.notPresented += 1;
       else governorNotOffered.pausedOrHidden += 1;
     }
-    if (runtimeGovernor && runtimeQualityState && offerGovernor) {
+    const costs = runtimeQualityState?.eligibleCosts;
+    if (costs && runtimeQualityState) {
+      costs.renderScale = options.resize !== false && options.pixelRatio === undefined && options.renderer?.resolution === undefined && !userLockedPerformanceQuality;
+      runtimeQualityState.eligibleCosts = {};
+    }
+    if (runtimeGovernor && runtimeQualityState && offerGovernor && !(costs && userLockedPerformanceQuality)) {
       const cpuBodyMs = performanceNow() - cpuBodyStartMs;
       const compiledPrograms = auraRendererDevice()?.counters?.()?.programCompiles ?? null;
       const step = runtimeGovernor.sample({
         nowMs: explicit ? explicitGovernorNowMs : time,
         rafDeltaMs: explicit ? explicitGovernorDeltaMs : rawRafDelta,
         cpuBodyMs,
+        ...(costs ? { eligibleCosts: costs } : {}),
         compiledPrograms
       });
       if (step.changed) {
         runtimeQualityState.rung = step.rung;
         runtimeQualityState.decisions = runtimeGovernor.decisions;
-        runtimeQualityState.postTier = step.effectivePostTier;
-        runtimeQualityState.renderScale = step.allocation.renderScale;
-        runtimeQualityState.maxPixelRatioCap = step.allocation.maxPixelRatioCap;
-        runtimeQualityState.maxShadowCascades = step.allocation.maxShadowCascades;
-        runtimeQualityState.maxShadowMapSize = step.allocation.maxShadowMapSize;
-        // 6.0 visual defaults: the defaulted (never authored) features this rung still allows; reported live.
-        runtimeQualityState.defaultContactHardening = step.allocation.defaultContactHardening !== false;
-        runtimeQualityState.defaultAmbientOcclusion = step.allocation.defaultAmbientOcclusion !== false;
-        refreshVisualDefaultsReport();
-        bindRuntimeQualityDevice(auraRendererDevice(), runtimeQualityState);
-        if (!userLockedPerformanceQuality) {
-          const particleScale = step.rung === 0 ? 1 : 0.75;
-          setRootPerformanceQuality(canvas, {
-            resolutionScale: step.allocation.resolutionScale,
-            particleScale,
-            lodBias: 1,
-            shadowSize: step.allocation.maxShadowMapSize
-          });
-          applyRootParticleQuality(canvas, particleScale);
-          if (options.resize !== false) resizeRenderer();
+        if (costs) {
+          runtimeQualityState.probeInterval = step.allocation.probeInterval ?? 1;
+          runtimeQualityState.halfResParticles = step.allocation.halfResParticles === true;
+          runtimeQualityState.defaultContactHardening = step.allocation.defaultContactHardening !== false;
+          bindRuntimeQualityDevice(auraRendererDevice(), runtimeQualityState);
+          refreshVisualDefaultsReport();
+          if (automaticResolutionScale !== step.allocation.resolutionScale) {
+            automaticResolutionScale = step.allocation.resolutionScale;
+            resizeRenderer();
+          }
+        } else {
+          runtimeQualityState.postTier = step.effectivePostTier;
+          runtimeQualityState.renderScale = step.allocation.renderScale;
+          runtimeQualityState.maxPixelRatioCap = step.allocation.maxPixelRatioCap;
+          runtimeQualityState.maxShadowCascades = step.allocation.maxShadowCascades;
+          runtimeQualityState.maxShadowMapSize = step.allocation.maxShadowMapSize;
+          // 6.0 visual defaults: the defaulted (never authored) features this rung still allows; reported live.
+          runtimeQualityState.defaultContactHardening = step.allocation.defaultContactHardening !== false;
+          runtimeQualityState.defaultAmbientOcclusion = step.allocation.defaultAmbientOcclusion !== false;
+          refreshVisualDefaultsReport();
+          bindRuntimeQualityDevice(auraRendererDevice(), runtimeQualityState);
+          if (!userLockedPerformanceQuality) {
+            const particleScale = step.rung === 0 ? 1 : 0.75;
+            setRootPerformanceQuality(canvas, {
+              resolutionScale: step.allocation.resolutionScale,
+              particleScale,
+              lodBias: 1,
+              shadowSize: step.allocation.maxShadowMapSize
+            });
+            applyRootParticleQuality(canvas, particleScale);
+            if (options.resize !== false) resizeRenderer();
+          }
         }
       }
     }
@@ -870,6 +892,10 @@ export async function startProductionRender(
         syncedWidth = width; syncedHeight = height;
       }
       renderer.resetTemporalHistory?.("performance-quality");
+    },
+    async inspectFrame(options) {
+      if (disposed || pendingFrames || !renderer.inspectFrame) throw new Error("Frame inspection unavailable");
+      return renderer.inspectFrame(options);
     },
     diagnostics: () => disposed || pendingFrames > 0 ? undefined : renderer.diagnostics,
     renderAsync: (clock) => submitAsync(clock).catch((error: unknown) => {

@@ -163,6 +163,8 @@ export interface AuraCubeCameraNode extends AuraTransformSpec {
   readonly near: number;
   readonly far: number;
   readonly updateEvery: number;
+  /** Only an inferred cadence may be reduced by automatic quality. */
+  readonly defaultCadence?: boolean;
   readonly runtime?: import("./types.js").AuraRuntimeNodeSpec;
 }
 
@@ -192,6 +194,7 @@ export const cameras = {
       near: options.near ?? 0.1,
       far: options.far ?? 1000,
       updateEvery: options.updateEvery ?? 1,
+      ...(options.updateEvery === undefined ? { defaultCadence: true } : {}),
       ...(options.runtime ? { runtime: options.runtime } : {})
     } as unknown as AuraSceneNode),
 

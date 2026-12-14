@@ -154,6 +154,14 @@ export function resolveDrawingPathOptions(options: AuraCreateAppRendererOptions 
   return { mode: candidate.mode, ...(candidate.allowFallback === undefined ? {} : { allowFallback: candidate.allowFallback }) };
 }
 
+function resolveRuntimeQualityPolicy(renderer?: AuraCreateAppRendererOptions): "p95" | "p95-120" {
+  const policy = renderer?.runtimeQualityPolicy;
+  if (policy !== undefined && policy !== "p95" && policy !== "p95-120") {
+    throw new Error(`QUALITY_OPTION_INVALID:renderer.runtimeQualityPolicy=${String(policy)} (expected p95|p95-120)`);
+  }
+  return policy ?? "p95";
+}
+
 export function normalizeCreateAppRendererOptions(options: AuraCreateAppRendererOptions | undefined): Required<AuraCreateAppRendererOptions> & {
   readonly profile: AuraRendererQualityProfile;
 } {
@@ -162,6 +170,7 @@ export function normalizeCreateAppRendererOptions(options: AuraCreateAppRenderer
   const textureBudgetPolicy = normalizeTextureBudgetPolicy(options?.textureBudgetPolicy);
   return {
     mode,
+    runtimeQualityPolicy: resolveRuntimeQualityPolicy(options),
     // 4.0 Live Fix E1: no fallback renderer exists; the deprecated field is
     // only echoed into diagnostics when a caller still passes it.
     fallback: options?.fallback,
@@ -286,6 +295,7 @@ export function parseQualityRendererOptions(
   }
   let adaptive = adaptiveOption !== false;
 
+  resolveRuntimeQualityPolicy(renderer);
   const targetFrameRate = renderer?.targetFrameRate;
   if (targetFrameRate !== undefined && (!Number.isFinite(targetFrameRate) || targetFrameRate <= 0)) {
     throw new Error(`QUALITY_OPTION_INVALID:renderer.targetFrameRate=${String(targetFrameRate)} (expected a positive number)`);

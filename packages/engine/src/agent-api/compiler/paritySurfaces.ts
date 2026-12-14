@@ -19,7 +19,7 @@
  */
 
 import type { CubeCameraReflectionFaceRenderer, Renderer, RenderItem, RenderSource, RendererView, TextureBinding } from "@aura3d/rendering";
-import { CubeCameraReflectionCapture, Geometry, GlassRefractionCapture, PlanarReflectionCapture, TexturedUnlitMaterial, createReflectionProbe } from "@aura3d/rendering";
+import { CubeCameraReflectionCapture, Geometry, GlassRefractionCapture, PlanarReflectionCapture, TexturedUnlitMaterial, createReflectionProbe, runtimeQualityDeviceStateFor } from "@aura3d/rendering";
 import type { AuraCameraSpec, AuraRuntimeNodeRegistry, AuraSceneSnapshot } from "../nodes/types.js";
 import { groups } from "../nodes/groups.js";
 import { colorToLinearRgba } from "../colorUtils.js";
@@ -343,10 +343,14 @@ export function createProductionParitySurfaces(
     const extraItems: RenderItem[] = [];
 
     function* dueCubeCameras() {
+      const quality = runtimeQualityDeviceStateFor(renderer.device);
       for (const node of cubeNodes) {
         const state = ensureCubeCamera(node, cubeCameraPosition(node, runtimeNodes));
         state.framesSinceCapture += 1;
-        if (state.framesSinceCapture >= Math.max(1, node.updateEvery)) {
+        const adaptive = node.defaultCadence && node.updateEvery === 1;
+        if (adaptive && quality?.eligibleCosts) quality.eligibleCosts.probeCadence = true;
+        const interval = adaptive ? quality?.probeInterval ?? 1 : node.updateEvery;
+        if (state.framesSinceCapture >= Math.max(1, interval)) {
           state.framesSinceCapture = 0;
           yield { key: cubeKey(node), state };
         }

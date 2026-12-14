@@ -5,10 +5,11 @@
 import type { RenderBuffer, RenderDevice, RenderShaderProgram } from "../RenderDevice";
 import type { FrameContributorContext, TransparentQueueItem } from "../contracts/frameGraph";
 import type { ParticleBatchDescriptor, ParticleBatchHandle } from "../contracts/particles";
+import { runtimeQualityDeviceStateFor } from "../quality/RuntimeQualityGovernor";
 import { TextureBinding } from "../TextureBinding";
 import { glslOnlyVfxProgram } from "./webgpuGlslOnly";
 import { PRD07_DEPTH_SAMPLER } from "./depthSampler";
-import { ParticleInstanceRing, createParticleQuad, particleInstanceAttributes } from "./ParticleInstanceLayout";
+import { PARTICLE_INSTANCE_BYTES, PARTICLE_INSTANCE_FLOATS, ParticleInstanceRing, createOwnedParticleQuad, particleInstanceAttributes } from "./ParticleInstanceLayout";
 import { consumeBlendFallbackReport, resolveVfxBlend } from "./BlendFallback";
 import { LowResAutoBudget, LowResParticleTarget } from "./LowResParticles";
 import { ParticleSort } from "./ParticleSort";
@@ -30,6 +31,8 @@ export const DEFAULT_PARTICLE_MAX_SCREEN = 0.1;
 export interface ParticlePassDiagnostics {
   drawCalls: number;
   instancesDrawn: number;
+  compositeDrawCalls?: number;
+  instanceUploadBytes?: number;
   readonly errors: { code: string; nodeId: string; message: string }[];
   /** P6-T4: half-res path state for this frame. */
   readonly lowRes?: { readonly active: boolean; readonly batches: number };
@@ -51,8 +54,10 @@ interface BatchState extends ParticleBatchHandle {
 export class ParticleBatchPass {
   private readonly batches = new Map<string, BatchState>();
   private readonly programs = new Map<string, RenderShaderProgram>();
+  private quad: ReturnType<typeof createOwnedParticleQuad> | null = null;
   private readonly sorter = new ParticleSort();
   private programLimitWarned = false;
+  private uploadBytes = 0;
   private frameDiagnostics: ParticlePassDiagnostics = { drawCalls: 0, instancesDrawn: 0, errors: [] };
   private frameDepth: ReturnType<typeof resolveSceneDepth> | null = null;
   private frameOutputColorSpace: "linear" | "srgb" = "srgb";
@@ -69,7 +74,7 @@ export class ParticleBatchPass {
   /* ---------------- P6-T4 half-res path ---------------- */
 
   /** Force the half-res path on/off; `null` restores budget auto-control. */
-  setLowResEnabled(on: boolean): void {
+  setLowResEnabled(on: boolean | null): void {
     this.lowResManual = on;
   }
 
@@ -78,8 +83,16 @@ export class ParticleBatchPass {
     this.lowResAuto = this.lowResBudget.note(particleGpuMs, budgetMs, this.lowResAuto);
   }
 
+  private get supportsAdaptiveComposite(): boolean {
+    return this.device.kind === "webgl2" || (this.device.kind === "webgpu" && typeof this.device.createShaderProgram === "function");
+  }
+
+  private get lowResRequested(): boolean {
+    return this.lowResManual ?? (this.lowResAuto || (this.supportsAdaptiveComposite && runtimeQualityDeviceStateFor(this.device)?.halfResParticles === true));
+  }
+
   get lowResActive(): boolean {
-    return (this.lowResManual ?? this.lowResAuto) && typeof this.device.getRenderTarget === "function";
+    return this.lowResRequested && typeof this.device.getRenderTarget === "function";
   }
 
   /* ---------------- C-20 ParticleRenderHook ---------------- */
@@ -107,14 +120,15 @@ export class ParticleBatchPass {
 
   writeInstances(h: ParticleBatchHandle, data: Float32Array, liveCount: number): void {
     const batch = this.batches.get(h.key);
-    if (!batch || batch.removed) return;
-    const live = Math.min(liveCount, Math.floor(data.length / 16));
+    if (!batch || batch !== h || batch.removed) return;
+    const live = Number.isFinite(liveCount) ? Math.min(Math.floor(liveCount), Math.floor(data.length / PARTICLE_INSTANCE_FLOATS)) : 0;
     if (live <= 0) {
       batch.liveCount = 0;
       batch.buffer = null;
       return;
     }
     batch.buffer = batch.ring.write(data, live);
+    this.uploadBytes += live * PARTICLE_INSTANCE_BYTES;
     batch.liveCount = live;
     batch.changed = true;
     // Track centre from the first particle (positions are world-space already).
@@ -123,17 +137,27 @@ export class ParticleBatchPass {
 
   removeBatch(h: ParticleBatchHandle): void {
     const batch = this.batches.get(h.key);
-    if (!batch) return;
+    if (!batch || batch !== h) return;
+    batch.buffer = null;
     batch.ring.dispose();
     batch.removed = true;
     batch.liveCount = 0;
     this.batches.delete(h.key);
+    if (this.batches.size === 0) this.releaseGeometry();
+  }
+
+  private releaseGeometry(): void {
+    this.quad?.dispose();
+    this.quad = null;
+    this.lowRes?.dispose();
+    this.lowRes = null;
   }
 
   /* ---------------- transparent-phase draw ---------------- */
 
   transparentItems(ctx: FrameContributorContext): TransparentQueueItem[] {
-    this.frameDiagnostics = { drawCalls: 0, instancesDrawn: 0, errors: [] };
+    this.frameDiagnostics = { drawCalls: 0, instancesDrawn: 0, errors: [], compositeDrawCalls: 0, instanceUploadBytes: this.uploadBytes };
+    this.uploadBytes = 0;
     this.frameDepth = resolveSceneDepth(ctx);
     this.frameOutputColorSpace = resolveOutputColorSpace(ctx);
     if (this.frameDepth.pendingNote === "SOFT_DEPTH_PENDING") this.note("SOFT_DEPTH_PENDING", null, "scene depth is the C-01 stub; soft particles are off");
@@ -150,7 +174,10 @@ export class ParticleBatchPass {
       if (res.skipped) continue;
       live.push(batch);
     }
-    if (live.length === 0) return [];
+    if (live.length === 0) {
+      this.releaseGeometry();
+      return [];
+    }
 
     // View depth from the camera basis; additive batches draw last.
     const basis = cameraBasis(ctx);
@@ -164,22 +191,62 @@ export class ParticleBatchPass {
     const items: TransparentQueueItem[] = [];
 
     // P6-T4: eligible batches divert into the half-res target when active.
-    const lowResBatches = this.lowResEligible() ? [...Array.from(order, (i) => rest[i]), ...additive].filter((b) => b.desc.lowRes === true) : [];
-    const lowResKeys = new Set(lowResBatches.map((b) => b.key));
-    if (lowResBatches.length > 0) {
-      const offscreen = this.lowResOffscreenItem(lowResBatches, ctx);
-      if (offscreen) items.push(offscreen);
-      this.frameDiagnostics = { ...this.frameDiagnostics, lowRes: { active: true, batches: lowResBatches.length } };
+    const costs = runtimeQualityDeviceStateFor(this.device)?.eligibleCosts;
+    if (costs && this.supportsAdaptiveComposite && this.lowResManual === null && !this.lowResAuto && typeof this.device.getRenderTarget === "function"
+        && (rest.some(canDivertSmoke) || (rest.length === 0 && additive.some(batch => batch.desc.lowRes)))) {
+      costs.particleResolution = true;
     }
-    for (const i of order) if (!lowResKeys.has(rest[i].key)) items.push(this.queueItem(rest[i], ctx));
-    for (const b of additive) if (!lowResKeys.has(b.key)) items.push(this.queueItem(b, ctx));
+    const divert = this.lowResEligible();
+    const lowResBatches: BatchState[] = [];
+    for (const i of order) {
+      const batch = rest[i];
+      if (divert && canDivertSmoke(batch)) {
+        lowResBatches.push(batch);
+      } else {
+        items.push(this.queueItem(batch, ctx));
+      }
+    }
+    // Sparks can share the target only if all smoke is resolved in it.
+    // Otherwise the transparent merger could sort sparks ahead of smoke.
+    const shared = divert && items.length === 0;
+    if (shared) for (const batch of additive) if (batch.desc.lowRes) lowResBatches.push(batch);
     if (lowResBatches.length > 0) {
-      // Composite last: the low-res buffer already contains every diverted
-      // batch merged in draw order, so it lands over the other transparents.
-      items.push({
-        sortDepth: Math.max(...lowResBatches.map((b) => b.sortDepth)),
-        draw: () => this.lowResComposite(ctx)
+      const target = this.lowRes ??= new LowResParticleTarget(this.device);
+      let ready = false;
+      items.unshift({
+        sortDepth: Number.POSITIVE_INFINITY,
+        draw: () => {
+          ready = false;
+          if (target !== this.lowRes || !lowResBatches.some(b => b.liveCount > 0)) return;
+          const previous = this.device.getRenderTarget?.() ?? null;
+          const offscreen = target.acquire(ctx.width, ctx.height);
+          try {
+            this.device.setRenderTarget(offscreen);
+            this.device.clear([0, 0, 0, 0]);
+            const before = this.frameDiagnostics.drawCalls;
+            for (const batch of lowResBatches) this.drawBatch(batch, ctx, offscreen);
+            ready = this.frameDiagnostics.drawCalls > before;
+          } finally {
+            this.device.setRenderTarget(previous);
+          }
+        }
       });
+      this.frameDiagnostics = { ...this.frameDiagnostics, lowRes: { active: true, batches: lowResBatches.length } };
+      items.push({
+        sortDepth: lowResBatches[0].sortDepth,
+        draw: () => {
+          if (!ready || target !== this.lowRes) return;
+          target.composite(this.frameDepth);
+          this.frameDiagnostics.drawCalls++;
+          this.frameDiagnostics.compositeDrawCalls = 1;
+        }
+      });
+    } else if (this.lowRes) {
+      this.lowRes.dispose();
+      this.lowRes = null;
+    }
+    for (const batch of additive) {
+      if (!shared || !batch.desc.lowRes) items.push(this.queueItem(batch, ctx));
     }
     return items;
   }
@@ -187,8 +254,7 @@ export class ParticleBatchPass {
   /** Half-res path engages only when the pass is enabled AND the device can
    *  report the bound target (needed to restore after the divert). */
   private lowResEligible(): boolean {
-    const enabled = this.lowResManual ?? this.lowResAuto;
-    if (!enabled) return false;
+    if (!this.lowResRequested) return false;
     if (typeof this.device.getRenderTarget !== "function") {
       if (!this.lowResUnsupportedWarned) {
         this.lowResUnsupportedWarned = true;
@@ -199,43 +265,22 @@ export class ParticleBatchPass {
     return true;
   }
 
-  private lowResOffscreenItem(batches: readonly BatchState[], ctx: FrameContributorContext): TransparentQueueItem | null {
-    if (this.lowRes === null) this.lowRes = new LowResParticleTarget(this.device);
-    const lowRes = this.lowRes;
-    return {
-      sortDepth: Number.POSITIVE_INFINITY,
-      draw: () => {
-        const previous = this.device.getRenderTarget?.() ?? null;
-        const target = lowRes.acquire(ctx.width, ctx.height);
-        this.device.setRenderTarget(target);
-        this.device.clear([0, 0, 0, 0]);
-        for (const batch of batches) this.drawBatch(batch, ctx);
-        this.device.setRenderTarget(previous);
-      }
-    };
-  }
-
-  private lowResComposite(ctx: FrameContributorContext): void {
-    this.lowRes?.composite(this.frameDepth);
-    this.frameDiagnostics.drawCalls += 1;
-  }
-
   private queueItem(batch: BatchState, ctx: FrameContributorContext): TransparentQueueItem {
     return {
-      sortDepth: batch.sortDepth,
+      sortDepth: batch.desc.blend === "additive" ? Number.NEGATIVE_INFINITY : batch.sortDepth,
       draw: () => this.drawBatch(batch, ctx)
     };
   }
 
-  private drawBatch(batch: BatchState, ctx: FrameContributorContext): void {
+  private drawBatch(batch: BatchState, ctx: FrameContributorContext, offscreen?: { width: number; height: number }): void {
     if (!batch.buffer || batch.liveCount === 0) return;
     const res = resolveVfxBlend(batch.desc.blend, this.deviceHonoursBlendMode());
-    const quad = createParticleQuad();
+    const quad = this.quad ??= createOwnedParticleQuad();
     const vertexBuffer = quad.vertexBuffer.upload(this.device);
     const indexBuffer = quad.indexBuffer?.upload(this.device);
     const camera = ctx.camera;
     const depth = this.frameDepth;
-    const softParticles = depth?.available === true && batch.desc.softDepth && depth.source.texture !== null;
+    const softParticles = depth?.available === true && (batch.desc.softDepth || !!offscreen) && depth.source.texture !== null;
     const defines: ParticleProgramDefines = {
       stretch: batch.desc.stretch,
       frameBlend: batch.desc.frameBlend,
@@ -264,13 +309,16 @@ export class ParticleBatchPass {
       ["u_nearFade", batch.desc.nearFade ?? 0.5],
       ["u_maxScreen", batch.desc.maxScreen ?? DEFAULT_PARTICLE_MAX_SCREEN],
       ["u_cameraNear", camera?.near ?? 0.1],
-      ["u_softDistance", batch.desc.softDistance ?? 1],
+      ["u_softDistance", batch.desc.softDepth ? batch.desc.softDistance ?? 1 : 0],
       ["u_outputColorSpace", this.frameOutputColorSpace === "srgb" ? 1 : 0],
       ["u_fogColor", [0, 0, 0]],
       ["u_fogDensity", 0]
     ]);
     if (softParticles && depth) {
-      uniforms.set("u_sceneDepth", new TextureBinding({ name: "u_sceneDepth", texture: depth.source.texture!, sampler: PRD07_DEPTH_SAMPLER }));
+      const raster = offscreen ?? ctx;
+      const texture = depth.source.texture!;
+      uniforms.set("u_depthPixelScale", [texture.width / (raster.width || texture.width), texture.height / (raster.height || texture.height)]);
+      uniforms.set("u_sceneDepth", new TextureBinding({ name: "u_sceneDepth", texture, sampler: PRD07_DEPTH_SAMPLER }));
       uniforms.set("u_depthLinearize", sceneDepthLinearizeUniform(depth.source.linearize));
     }
     this.device.draw({
@@ -346,13 +394,22 @@ export class ParticleBatchPass {
   }
 
   dispose(): void {
-    for (const batch of this.batches.values()) batch.ring.dispose();
+    for (const batch of this.batches.values()) {
+      batch.removed = true;
+      batch.liveCount = 0;
+      batch.buffer = null;
+      batch.ring.dispose();
+    }
     this.batches.clear();
     for (const program of this.programs.values()) program.dispose?.();
     this.programs.clear();
-    this.lowRes?.dispose();
-    this.lowRes = null;
+    this.releaseGeometry();
+    this.uploadBytes = 0;
   }
+}
+
+function canDivertSmoke({ desc }: BatchState): boolean {
+  return desc.lowRes === true && (desc.blend === "alpha" || desc.blend === "premultiplied");
 }
 
 const IDENTITY = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
@@ -366,7 +423,7 @@ function cameraBasis(ctx: FrameContributorContext): Float32Array {
 
 /** View-space depth of a world point (positive = in front of the camera). */
 function viewDepth(p: readonly [number, number, number], basis: Float32Array): number {
-  // view-space z = row3·p + tz of the *view* matrix (column-major m[8..10], m[14]).
-  const z = basis[6] * p[0] + basis[7] * p[1] + basis[8] * p[2] + basis[11];
+  // view-space z = row3·p + tz of the *view* matrix (column-major m[2], m[6], m[10], m[14]).
+  const z = basis[2] * p[0] + basis[5] * p[1] + basis[8] * p[2] + basis[11];
   return -z;
 }
