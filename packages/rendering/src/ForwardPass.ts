@@ -22,7 +22,7 @@ import { ScreenSpaceLineMaterial } from "./ScreenSpaceLineMaterial";
 import { cullInstancesToFrustum, MIN_CULLED_INSTANCES, type InstanceFrustumCullResult } from "./renderer/InstanceFrustumCull";
 import { type DrawCommand, type InstanceVertexAttribute, type RecursiveUniformValue, type RenderBuffer, type RenderDevice, RenderDeviceError, type RenderShaderProgram, type UniformValue } from "./RenderDevice";
 import { RenderPipeline } from "./RenderPipeline";
-import { BaseRenderPass, type RenderPassContext } from "./RenderPass";
+import { BaseRenderPass, type RenderPass, type RenderPassContext } from "./RenderPass";
 import { MAX_UNIFORM_SKINNING_JOINTS as SHADER_MAX_UNIFORM_SKINNING_JOINTS } from "./ShaderChunks";
 import { type SkinningCpuFallbackReason } from "./WebGPUSkinningLimits";
 import { ShaderModule } from "./ShaderModule";
@@ -1289,6 +1289,8 @@ function combinedPbrEnvironmentSafe(options: ForwardPassOptions): boolean {
   } catch { return false; }
 }
 
+export const forwardProgramPreflights = new WeakMap<RenderPass, (context: RenderPassContext) => void>();
+
 export class ForwardPass extends BaseRenderPass {
   private static readonly shaderCaches = new WeakMap<RenderDevice, WeakMap<ShaderLibrary, ShaderCacheRecord>>();
   private static readonly staticPairDrawItem = ForwardPass.prototype.drawItem;
@@ -1340,6 +1342,7 @@ export class ForwardPass extends BaseRenderPass {
     );
     this.shaderLibrary = options.shaderLibrary ?? createLeanCoreShaderLibrary();
     ensureGu47ForwardFeatures();
+    forwardProgramPreflights.set(this, context => this.executeItems(context, true));
   }
 
   /** Preflight both the item contract and generated shader before any weighted draw. */
@@ -1643,6 +1646,10 @@ export class ForwardPass extends BaseRenderPass {
   }
 
   execute(context: RenderPassContext): void {
+    this.executeItems(context, false);
+  }
+
+  private executeItems(context: RenderPassContext, preflight: boolean): void {
     if (this.options.frameContext && this.options.frameContext.device !== context.device) {
       throw new RenderDeviceError("Forward frame context belongs to another device", "FRAME_CONTEXT_DEVICE_MISMATCH");
     }
@@ -1656,7 +1663,7 @@ export class ForwardPass extends BaseRenderPass {
     const passFlags = rendererQrFlags(context.device);
     this.allDrawsSoFarCallbackFree = forwardDrawProvidersSafe(passFlags);
     this.passLightsStable = forwardPassLightsProvidersSafe(passFlags, this.allDrawsSoFarCallbackFree) && this.plainPassLightSources(this.passReplayMemo);
-    this.skinningPaletteUploads.beginFrame();
+    if (!preflight) this.skinningPaletteUploads.beginFrame();
     this.frameWidth = context.width;
     this.frameHeight = context.height;
     this.spriteFrameCamera = undefined;
@@ -1668,7 +1675,7 @@ export class ForwardPass extends BaseRenderPass {
     try {
       this.clusteredLighting = resolveForwardClusteredLighting(this.shadedLights(), context.width, context.height, this.options.cameraViewProjectionMatrix, this.options.clusteredLightingPool);
       const flags = rendererQrFlags(context.device);
-      if (qrGeneratedProgramsOn(flags)) {
+      if (!preflight && qrGeneratedProgramsOn(flags)) {
         const auraFrame = rendererAuraFrame(context.device, flags);
         if ("viewport" in auraFrame) {
           (auraFrame as { viewport: { width: number; height: number } }).viewport = { width: context.width, height: context.height };
@@ -1715,6 +1722,10 @@ export class ForwardPass extends BaseRenderPass {
         throw new RenderDeviceError("Per-member materialClippingFor is unavailable for batched instances", "BATCH_MATERIAL_CLIPPING_CALLBACK_UNSUPPORTED", {});
       }
       const ordered = sortForwardRenderItems(logicalItems.filter(hasDrawableInstances), this.options.sortCameraPosition ?? this.options.cameraPosition);
+      if (preflight) {
+        for (const item of ordered) this.drawItemBody(context.device, item, undefined, undefined, true);
+        return;
+      }
       // A live selective-bloom frame (4.7.x) draws every logical item through
       // drawItem's per-draw signal checks; combined runs and static pairs
       // (native 5.0 draw-call reductions) resume on ordinary frames.
@@ -2033,7 +2044,7 @@ export class ForwardPass extends BaseRenderPass {
   /** True while an item's `onAfterRender` is waiting for that item's draws to finish. */
   private afterRenderPending = false;
 
-  private drawItemBody(device: RenderDevice, sourceItem: RenderItem, combined?: CombinedForwardSubmission, staticCapture?: StaticUnlitCapture): boolean | void {
+  private drawItemBody(device: RenderDevice, sourceItem: RenderItem, combined?: CombinedForwardSubmission, staticCapture?: StaticUnlitCapture, preflight = false): boolean | void {
     let item = sourceItem;
     // An instanced item with zero instances draws nothing (never a contract throw that blanks the frame).
     if (item.instanceTransforms !== undefined && item.instanceTransforms.length === 0) return;
@@ -2061,7 +2072,7 @@ export class ForwardPass extends BaseRenderPass {
     }
     // threejs-parity L7/SG-09: three's Object3D.onBeforeRender fires
     // immediately before the draw call.
-    item.onBeforeRender?.(item);
+    if (!preflight) item.onBeforeRender?.(item);
     // Local-shadow remapping can copy a light. Rebuild that list after the
     // user callback so profile visibility and transforms are from this draw.
     if (!this.passLightsStable && (this.options.photometricFrame || this.options.projectedSpotFrame)) {
@@ -2146,7 +2157,7 @@ export class ForwardPass extends BaseRenderPass {
     // native call, once for each logical draw that it replaced.
     const photometric = combined ? undefined : this.photometricForDraw(device, item, baseMaterial);
     const projected = combined ? undefined : this.projectedSpotForDraw(device, item, baseMaterial, photometric);
-    if (!combined) this.applyLightUniforms(material, photometric?.selection.packed ?? projected?.selection.packed);
+    if (!combined && !preflight) this.applyLightUniforms(material, photometric?.selection.packed ?? projected?.selection.packed);
     let shader: RenderShaderProgram | undefined;
     const clippedLine = clipping.groups.length > 0 && baseMaterial instanceof ScreenSpaceLineMaterial;
     const knownFailure = clippedLine || photometric || projected || this.options.weightedTransparency ? undefined : this.shaderFailureOutcome(baseMaterial, device, item);
@@ -2160,6 +2171,7 @@ export class ForwardPass extends BaseRenderPass {
         if (combined && isShaderFailureError(error)) return false;
         if (clipping.groups.length > 0) throw error;
         if (!isShaderFailureError(error)) throw error;
+        if (preflight) return;
         if (selective?.enabled) invalidateSelectiveBloomFrame(selective, "shader-failure");
         this.lastProgramFeatures = undefined;
         const mode = this.handleShaderFailure(error, baseMaterial, device, item);
@@ -2174,12 +2186,13 @@ export class ForwardPass extends BaseRenderPass {
       // A program that already failed is not recompiled every frame: skip, or draw the magenta debug item.
       if (clipping.groups.length > 0) throw new RenderDeviceError("The clipping shader is unavailable", "FORWARD_CLIPPING_PROGRAM_UNSUPPORTED", { material: baseMaterial.name });
       if (advancedLighting) throw new RenderDeviceError("The advanced-lighting shader is unavailable", "ADVANCED_LIGHTING_PROGRAM_UNSUPPORTED", {});
-      if (knownFailure === "magenta") {
+      if (!preflight && knownFailure === "magenta") {
         this.drawItem(device, { ...item, onBeforeRender: undefined, material: shaderFailureDebugMaterial() });
       }
       return;
     }
     if (shader === undefined) {
+      if (preflight) return this.reportPendingProgramDraw(item, baseMaterial);
       if (this.options.weightedTransparency) throw new RenderDeviceError("The weighted transparency program is not ready", "WEIGHTED_TRANSPARENCY_PROGRAM_UNAVAILABLE");
       if (this.options.nativeDepthCoverage) throw new RenderDeviceError("The native depth-coverage program is not ready", "NATIVE_DOF_COVERAGE_PROGRAM_UNAVAILABLE");
       if (advancedLighting) throw new RenderDeviceError("The generated advanced-lighting program is not ready", "ADVANCED_LIGHTING_PROGRAM_PENDING", {});
@@ -2202,6 +2215,7 @@ export class ForwardPass extends BaseRenderPass {
       shader = this.getShader(baseMaterial, device, item, clipping, photometric, projected);
       if (!shader) return this.reportPendingProgramDraw(item, baseMaterial);
     }
+    if (preflight) return;
     const localShadowAtlas = this.options.shadowMap?.localShadows;
     const activeLocalShadows = localShadowAtlas !== undefined && localShadowAtlas.strength !== 0
       && this.shadedLights().some((light) => (light as LocalShadowedLight).localShadowSlot !== undefined);
