@@ -1,7 +1,7 @@
 /* Vite config for the CANDIDATE build: resolves @aura3d/* to the workspace sources (/repo/packages/<pkg>/src) through the repo's own generated alias
    table (vite.aliases.generated.ts, which build-all.mjs turns into BENCH_ALIASES json) instead of installing a published version.
    Used only when tools/bench-vs-threejs/candidate.json exists (harness/run-candidate.sh). Bundle byte sizes from this build are source builds, not published-tarball sizes. */
-import { cpSync, existsSync, mkdirSync, readFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readFileSync, realpathSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { defineConfig } from "vite";
 
@@ -32,7 +32,7 @@ const decoders = () => {
 };
 
 const generated: Array<[string, string]> = JSON.parse(readFileSync(process.env.BENCH_ALIASES ?? join(REPO, "bench-aliases.json"), "utf8"));
-// Subpaths the generated table does not carry but the example dev server maps (tests/browser/example-dev-server.ts); deeper paths first (prefix match).
+// Subpaths the generated table does not carry but the example dev server maps (tests/browser/example-dev-server.ts).
 const extra: Array<[string, string]> = [
   ["@aura3d/game/capture", "./packages/game/src/capture/index.ts"],
   ["@aura3d/game/art", "./packages/game/src/art/index.ts"],
@@ -40,10 +40,25 @@ const extra: Array<[string, string]> = [
   ["@aura3d/engine/game", "./packages/game/src/index.ts"],
   ["@aura3d/game", "./packages/game/src/index.ts"]
 ];
-const entries = [...extra.filter(([find]) => !generated.some(([f]) => f === find)), ...generated]
-  .sort(([a], [b]) => b.length - a.length);
+const entries = [...extra.filter(([find]) => !generated.some(([f]) => f === find)), ...generated];
+const exactAlias = (name: string) => new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`);
+const physicsRuntime = realpathSync(resolve(REPO, "packages/physics-rapier/src/runtime.ts"));
 
 export default defineConfig({
-  plugins: [nodeBuiltinStubs(), decoders()],
-  resolve: { alias: entries.map(([find, replacement]) => ({ find, replacement: resolve(REPO, replacement) })) }
+  plugins: [
+    nodeBuiltinStubs(),
+    decoders(),
+    {
+      name: "aura3d-workspace-browser-physics",
+      enforce: "pre",
+      resolveId(id, importer) {
+        if (id === "./rapierInit.js" && importer === physicsRuntime) {
+          return resolve(REPO, "packages/physics-rapier/src/rapierInit.ondemand.ts");
+        }
+      }
+    }
+  ],
+  // Coalesce fine-grained workspace chunks without forcing dynamic-only features into the entry.
+  build: { rollupOptions: { output: { experimentalMinChunkSize: 1_000_000 } } },
+  resolve: { alias: entries.map(([find, replacement]) => ({ find: exactAlias(find), replacement: resolve(REPO, replacement) })) }
 });

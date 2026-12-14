@@ -224,7 +224,11 @@ async function openApp(browser: Browser, origin: string, scene: string, lib: str
     }
   });
   page.on("pageerror", (e) => consoleMessages.push({ type: "pageerror", text: String(e.message).slice(0, 400) }));
-  page.on("requestfinished", (request) => requests.push(request));
+  page.on("requestfinished", (request) => {
+    // GLTFLoader reads embedded textures via blob URLs. Those are not network transfers.
+    const { protocol } = new URL(request.url());
+    if (protocol === "http:" || protocol === "https:") requests.push(request);
+  });
   try {
     await page.goto(`${origin}/index.html`, { waitUntil: "domcontentloaded" });
     await page.waitForFunction(() => Boolean((window as BenchWin).__BENCH__), undefined, { timeout: scene === "forest" ? FOREST_READY_MS : 120_000 });

@@ -14,6 +14,8 @@ export async function start(canvas: HTMLCanvasElement): Promise<SceneHandle> {
   renderer.setSize(640, 360, false);
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
+  // The truck and the light's shadow frustum are static; only the viewer camera orbits.
+  renderer.shadowMap.autoUpdate = false;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
 
   const scene = new THREE.Scene();
@@ -54,5 +56,6 @@ export async function start(canvas: HTMLCanvasElement): Promise<SceneHandle> {
   composer.addPass(new UnrealBloomPass(new THREE.Vector2(640, 360), 0.35, 0.6, 1));
   composer.addPass(new OutputPass());
 
+  renderer.shadowMap.needsUpdate = true;
   return { frame(dt) { controls.update(dt); composer.render(dt); } };
 }
