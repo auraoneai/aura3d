@@ -14,22 +14,36 @@ This is an execution checkpoint, not a change to the frozen audit or a parity qu
 - **Renderer and runtime:** Fixed retained runtime handle identity, HDRI validation and orientation/pole sampling, WebGL2 dark-ramp precision, and authored WebGPU cube-camera capture. Extended precompile and offscreen/multiview frame hold; wired point and spot light decay and WebGPU indirect compute dispatch.
 - **Materials, assets and packaging:** Landed sampler and PMREM corrections, material parity fixes, glTF/COLLADA/KTX2/Meshopt fixes, asset import preflight, and Rapier/Recast optional-peer deferral. These changes do not establish that the stock cube, public API compatibility or generated-reference gates pass.
 
-**Implemented on the follow-up branch, pending push.** `devin/1797210346-r187-parity-gates` contains `0f8c88ca0`, which adds direct-to-canvas forward-program preflight to sync and async rendering in `Renderer.ts`, `ForwardPass.ts` and `InterleavedTransparentPass.ts`. It holds the frame before clearing when a required program is pending. The focused suite passed 9 tests and the rendering package typecheck passed; browser/GPU presentation remains unverified. The push through the configured remote returned HTTP 403.
+**Release target: 5.9.0 (minor).** The 15 follow-up PRs below are merged through `e6683c6aa`. This target is not a release approval or a parity claim.
 
-**Branch audit.** All ten unmerged `origin/wip/parity-*` snapshots were compared with `1bfb3409e`. Port only confirmed gaps, not whole snapshots.
+| PR | Merge on `main` | Title |
+| --- | --- | --- |
+| [#1420](https://github.com/auraoneai/aura3d/pull/1420) | `46cd971c1` | fix(rendering): preflight direct-to-canvas forward programs & update r187 parity plan |
+| [#1421](https://github.com/auraoneai/aura3d/pull/1421) | `fe7d8bb54` | feat(materials): port material-level wireframe from wip/parity-s04-materials |
+| [#1422](https://github.com/auraoneai/aura3d/pull/1422) | `635838295` | feat(loading): port full Radiance HDR axis/sign support from wip/parity-s05-loading |
+| [#1423](https://github.com/auraoneai/aura3d/pull/1423) | `ac15d7560` | feat(webgpu): port shader-graph dFdx/dFdy and TSL fwidth from wip/parity-s12-webgpu |
+| [#1424](https://github.com/auraoneai/aura3d/pull/1424) | `25681f1cc` | docs(parity): reconcile non-runtime wip/parity-* docs, tests, and matrix rows |
+| [#1425](https://github.com/auraoneai/aura3d/pull/1425) | `e930ba12b` | feat(shading): port PBR displacement, alpha, and light-map slots from wip/parity-s08-shading |
+| [#1426](https://github.com/auraoneai/aura3d/pull/1426) | `e8eb6533c` | fix(xr,migration): align XR handle tests and migration codemod suite with main |
+| [#1427](https://github.com/auraoneai/aura3d/pull/1427) | `7ad9f37ab` | fix(rendering): verify cube-camera roughness blur and off-center probes |
+| [#1428](https://github.com/auraoneai/aura3d/pull/1428) | `6ebdb4b8c` | perf(bench): instrument unmeasurable r187 metrics and close top perf gaps |
+| [#1429](https://github.com/auraoneai/aura3d/pull/1429) | `2f2afb7ef` | feat(geometry,animation): close open WP11/WP12 parity gaps |
+| [#1430](https://github.com/auraoneai/aura3d/pull/1430) | `38e6ffe6d` | feat(postprocess): close open WP09 post-processing parity gaps |
+| [#1431](https://github.com/auraoneai/aura3d/pull/1431) | `4242d89d6` | feat(engine,rendering): close open WP22/WP23 character & diagnostics gaps |
+| [#1432](https://github.com/auraoneai/aura3d/pull/1432) | `ca3642a95` | feat(cameras,math): close open WP13/WP14 parity gaps |
+| [#1433](https://github.com/auraoneai/aura3d/pull/1433) | `8d6233d32` | docs(api): regenerate docs/api/public-api.md from verified ACR candidate plan |
+| [#1434](https://github.com/auraoneai/aura3d/pull/1434) | `e6683c6aa` | feat(audio,xr): close open WP15/WP16 parity gaps |
 
-| Disposition | Branches and retained work |
-| --- | --- |
-| Runtime changes not on `main` | `parity-s04-materials`: material-level wireframe; `parity-s05-loading`: Radiance HDR decoding across both axis orders and all sign combinations; `parity-s08-shading`: standard PBR displacement, alpha and light-map slots; `parity-s12-webgpu`: shader-graph `dFdx`/`dFdy` and TSL `fwidth` lowering. |
-| Docs, tests or audit updates only | `parity-d1-game`: glTF JSDoc and examples; `parity-s07b-addons`: helper and add-on CSV; `parity-s09-lights`: hemisphere light pixel tests, docs and CSV; `parity-s11-textures`: texture and render-target CSV; `parity-s13-math-audio-xr`: docs, CSV and `FrustumArray` tests. Reconcile proposed audit changes with the frozen inventory and evidence before applying them. |
-| Superseded | `parity-s02-bundle`: keep the GLB actor split and lazy clone import on `main`; only the second-pass measurements and write-up in `docs/api/parity-bundle-size.md` are absent. |
+The bundle snapshot `parity-s02-bundle` remains superseded by the GLB actor split and lazy clone import on `main`; only its second-pass measurements and write-up in `docs/api/parity-bundle-size.md` remain absent.
+
+**WP24 follow-up (this branch).** The comparator now retains ordered CPU and total frame samples with p99, and validates the exact lossless PNGs from ACR logs against SHA-256 digests in each scene part. This checks transport integrity, not visual correctness.
 
 ### Resume in this order
 
-1. [ ] Build and retain a packed candidate in ACR with its `candidate-plan.json` and verified archives. Run `pack:check --r187-esbuild` for the stock cube and `check:public-surface-diff` against the release baseline. Regenerate `docs/api/public-api.md` with `verify:api-docs --write` and the candidate plan, confirm it includes `AuraModelMaterialHandle.selectMaterialVariant`, and rerun verification without `--write`. The prior local run stopped at the missing candidate plan; these gates are not verified.
+1. [ ] Build and retain the 5.9.0 packed candidate in ACR with its `candidate-plan.json` and verified archives. Run `pack:check --r187-esbuild` for the stock cube, `check:public-surface-diff` against the release baseline, and `verify:api-docs` against the new candidate. The generated reference landed in #1433; the final candidate still needs its own verification.
 2. [ ] Retrieve the ACR diagnostics for the `bunker-zero.spec.ts` startup timeout, or rerun the spec with the added backend diagnostics if the old run is unavailable. Resolve the cause and verify that the first frame presents.
-3. [ ] Port and verify the four runtime deltas above; review and selectively apply the five docs, test and CSV branches. Keep the superseding GLB actor code on `main`.
-4. [ ] Qualify all 798 rows against the frozen r187 inventory. Close the historical benchmark gap (64 Three.js wins against a limit of 30; 18 unmeasurable metrics), finish the cube-camera roughness blur and off-center checks, run the migration checks, and retain real-hardware GPU evidence for the required backends and device cells.
+3. [ ] Complete the WP24 visual manifest, paired fixtures and independent references, scoring, and full per-frame receipt validation. Rerun the mandatory gate on the candidate; #1428 instrumented missing metrics, but the historical result (64 Three.js wins against a limit of 30; 18 unmeasurable metrics) is not a passing result.
+4. [ ] Qualify all 798 rows against the frozen r187 inventory, run the migration checks on the candidate, and retain real-hardware GPU evidence for the required backends and device cells. Include the cube-camera coverage added in #1427.
 
 ## Executive decision
 

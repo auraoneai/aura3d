@@ -5,6 +5,7 @@ import { createServer, type Server } from "node:http";
 import { extname, join, normalize } from "node:path";
 import { gzipSync } from "node:zlib";
 import { test, type Browser, type BrowserContext, type Page, type Request } from "@playwright/test";
+import { captureDigest } from "../../tools/bench-vs-threejs/visual/capture.mjs";
 
 /**
  * Aura3D vs three.js 0.187.0 measured benchmark (tools/bench-vs-threejs; the versions are BENCH_AURA_VERSION and
@@ -114,7 +115,7 @@ function serve(root: string): Promise<{ server: Server; origin: string }> {
 const stats = (xs: number[]) => {
   const s = [...xs].sort((a, b) => a - b);
   const q = (p: number) => s[Math.min(s.length - 1, Math.floor(p * s.length))]!;
-  return { n: s.length, mean: xs.reduce((a, b) => a + b, 0) / xs.length, median: q(0.5), p95: q(0.95), min: s[0]!, max: s[s.length - 1]! };
+  return { samples: xs, n: s.length, mean: xs.reduce((a, b) => a + b, 0) / xs.length, median: q(0.5), p95: q(0.95), p99: q(0.99), min: s[0]!, max: s[s.length - 1]! };
 };
 const histogram = (luma: number[], bins = 64) => {
   const h = new Array<number>(bins).fill(0);
@@ -246,7 +247,7 @@ async function runGroup(browser: Browser, scenes: readonly string[], libs: reado
     // The forest is orders of magnitude slower under software GL with 4x MSAA, so it gets a reduced frame plan (same plan for both libraries).
     const plan = scene === "forest" ? { loads: 1, warmA: 4, gapB: 10, measure: 12 } : { loads: COLD_LOADS, warmA: 19, gapB: scene === "skinned-character" ? 254 : 59, measure: MEASURE_FRAMES };
     const results: Record<string, unknown> = {};
-    const frames: Record<string, string> = {};
+    const frames: Record<string, { base64: string; sha256: string }> = {};
     for (const lib of libs) {
       const key = `${scene}/${lib}`;
       const root = join(WORK, "dist", scene, lib);
@@ -290,11 +291,15 @@ async function runGroup(browser: Browser, scenes: readonly string[], libs: reado
             const a = await page.evaluate(([step, n]) => { const w = window as BenchWin; for (let i = 0; i < n!; i++) w.__BENCH__!.frame(step!); return w.__BENCH__!.capture(step!); }, [dt, plan.warmA] as const);
             const b = await page.evaluate(([step, n]) => { const w = window as BenchWin; for (let i = 0; i < n!; i++) w.__BENCH__!.frame(step!); return w.__BENCH__!.capture(step!); }, [dt, plan.gapB] as const);
             const temporalDiff = a.luma.reduce((acc, l, i) => acc + Math.abs(l - b.luma[i]!), 0) / a.luma.length;
-            frames[`${scene}-${lib}-a`] = a.jpeg;
-            frames[`${scene}-${lib}-b`] = b.jpeg;
             captures[lib] = { a, b };
             pixels[lib] = { a: Buffer.from(a.rgb, "base64"), b: Buffer.from(b.rgb, "base64") };
-            for (const [tag, capture] of [["a", a], ["b", b]] as const) writeFileSync(join(REPORTS, "frames", `${scene}-${lib}-${tag}.png`), Buffer.from(capture.png.split(",")[1]!, "base64"));
+            for (const [tag, capture] of [["a", a], ["b", b]] as const) {
+              const name = `${scene}-${lib}-${tag}`;
+              const base64 = capture.png.split(",")[1]!;
+              const bytes = Buffer.from(base64, "base64");
+              frames[name] = { base64, sha256: captureDigest(bytes) };
+              writeFileSync(join(REPORTS, "frames", `${name}.png`), bytes);
+            }
             // Steady-state frame time: per-frame CPU (JS + command submit) and total (after gl.finish).
             const timing = await page.evaluate(([n, step]) => (window as BenchWin).__BENCH__!.measure(n!, step!), [plan.measure, dt] as const);
             // JS heap after the timing runs (CDP, Chromium only): a failure is recorded, it does not fail the app.
@@ -347,14 +352,15 @@ async function runGroup(browser: Browser, scenes: readonly string[], libs: reado
       rmseA: rgbRmse(pixels[lib]!.a, ref.a), rmseB: rgbRmse(pixels[lib]!.b, ref.b),
       meanLuma: [captures[lib]!.a.mean, captures[lib]!.b.mean], threeMsaaMeanLuma: [refCapture.a.mean, refCapture.b.mean]
     }]));
-    const part = { scene, generatedUtc: new Date().toISOString(), frames: plan.measure, coldLoads: plan.loads, plan, env, cpuCount: cpus().length, installed: build.installed, correctness, imageVsThreeMsaa, results };
+    const captureSha256 = Object.fromEntries(Object.entries(frames).map(([name, frame]) => [name, frame.sha256]));
+    const part = { scene, generatedUtc: new Date().toISOString(), frames: plan.measure, coldLoads: plan.loads, plan, env, cpuCount: cpus().length, installed: build.installed, correctness, imageVsThreeMsaa, results, captureSha256 };
     writeFileSync(join(REPORTS, `${scene}.json`), JSON.stringify(part));
     console.log(`BENCH_PART_BEGIN ${scene}`);
     emitChunks(`BENCH_PART:${scene}`, Buffer.from(JSON.stringify(part)).toString("base64"));
     console.log(`BENCH_PART_END ${scene}`);
-    for (const [name, dataUrl] of Object.entries(frames)) {
+    for (const [name, { base64 }] of Object.entries(frames)) {
       console.log(`BENCH_FRAME_BEGIN ${name}`);
-      emitChunks(`BENCH_FRAME:${name}`, dataUrl.split(",")[1]!);
+      emitChunks(`BENCH_PNG:${name}`, base64);
       console.log(`BENCH_FRAME_END ${name}`);
     }
   }
