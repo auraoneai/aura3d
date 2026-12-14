@@ -44,7 +44,7 @@ All copy strictly obeys `docs/agents/claims-and-boundaries.md` and `tools/site/s
 - Lead with scope, workflow, and typed provenance against three.js — NEVER claim Aura3D is "faster", "lighter", or "smaller" than three.js.
 - Never use banned comparison phrasing (`where three.js wins`, `three.js wins`, `when to choose three.js`, `wraps a three.js`, `built on three.js`).
 - Cite exact repo-verified numbers with their method and boundary (e.g., 245 codemod rows, 10 vs 38 product-viewer lines, 24 vs 49 viewer lines, 1.08 MB gzip Rapier strip measurement in `evidence/physics-519/`, 50% -> 0% stalled frames at 120 Hz via `createFixedStepPresenter`, `RuntimeQualityGovernor` 5-rung ladder).
-- Keep all version references pinned to `{{VERSION}}` (`5.8.0`) and game counts pinned to `{{GAME_COUNT}}` (`36` live / `35` on `origin/main`).
+- Keep all version references pinned to `{{VERSION}}` (the repository release target, `5.9.0`) and game counts pinned to `{{GAME_COUNT}}` (`36` live / `35` on `origin/main`).
 - Label `prototype` capabilities accurately (e.g., `aura3d import-three` prototype bridge, worker texture snapshots source/mock-tested).
 
 ## 4. Repeatable 6-Gate Publishing SOP

@@ -2,8 +2,8 @@
 
 Version: 5.9.0; matrix revision: `native-browser-support/1`.
 
-Current release: Aura3D 5.8.0, the major release carrying the
-native-capability work ([4.x to 5.0 migration guide](../migration/4-to-5.md)).
+Release target: Aura3D 5.9.0 (minor). See the
+[4.x to 5.0 migration guide](../migration/4-to-5.md) for the earlier major upgrade.
 
 The versioned cells and evidence requirements are defined in
 [Native browser and device support](../rendering/native-browser-support.md).

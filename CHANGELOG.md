@@ -6,7 +6,13 @@ Public claims and release wording are governed by `docs/project/product-studio-c
 
 ## 5.9.0 (unreleased)
 
-Target version for the next minor release.
+A minor release that extends Three.js r187 parity while retaining 5.8.1 as the compatibility baseline.
+
+- **Materials and lighting:** Material-level wireframe, Radiance HDR loading in all axis orders and directions, WebGPU shader-graph derivatives and TSL `fwidth`, PBR displacement, alpha and light maps, and cube-camera roughness filtering and off-center probes.
+- **Scene authoring:** Geometry, animation, morph target and batching additions; expanded post-processing, cameras, controls, math and helpers; and additional audio and XR APIs.
+- **Rendering and diagnostics:** Stylized rendering and diagnostics improvements; frame-resource restoration (WP20), water optics and WebGPU scene copies (WP21), and reproducible frame timings and screenshot integrity checks (WP24).
+
+These additions do not establish full r187 parity. See the [parity execution checkpoint](docs/comparisons/threejs-r187-parity/plan/PR-1414-FULL-PARITY-AND-PRODUCTION.md#current-execution-status--remaining-work) for the evidence and remaining checks.
 
 ## 5.8.0 (2026-11-30)
 

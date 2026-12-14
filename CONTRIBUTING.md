@@ -2,7 +2,7 @@
 
 Version: 5.9.0
 
-Current release: Aura3D 5.8.0.
+Release target: Aura3D 5.9.0.
 
 Public claims and release wording are governed by `docs/project/product-studio-claim-registry.md`.
 

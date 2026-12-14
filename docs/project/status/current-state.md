@@ -1,14 +1,14 @@
 # Aura3D Current State
 
 Date: 2026-10-15
-Status: Aura3D 5.8.0 is the current release across the unified `@aura3d/engine` public surface and workspace packages.
+Status: Aura3D 5.9.0 is the current release target across the unified `@aura3d/engine` public surface and workspace packages.
 
 Aura3D is a developer SDK, asset workflow, template system, diagnostics surface,
 and agent-readable documentation set for browser 3D apps. AI coding agents write
 normal TypeScript or JavaScript against public `@aura3d/engine` APIs and use the
 Aura3D CLI to register typed assets.
 
-The current release is available at
+Published releases are available at
 https://github.com/auraoneai/aura3d/releases. Claims remain scoped to
 the public API and evidence described in this document.
 
