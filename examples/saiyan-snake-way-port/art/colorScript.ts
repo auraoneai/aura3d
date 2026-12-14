@@ -56,6 +56,11 @@ export const SERPENT_PALETTE = {
 /** Blend width at each stage boundary, metres (centred on `STAGES[i].from`). */
 export const STAGE_BLEND_METRES = 120;
 
+// 6.0 uplift: every stage's bloom runs at production strength (x1.6, threshold -0.05 so the spine, lanterns, orbs and sun
+// disc bloom), white balance is pushed 25% further per stage and contrast +0.06, with SERPENT_VIBRANCE on every stage.
+/** 6.0 uplift: vibrance added to every colour-script stage's grade (the original look keeps none). */
+export const SERPENT_VIBRANCE = 0.22;
+
 // GU47 phase 3 (rubric round): rose, amber, copper and sunburst lift the cloud under-deck (the dark blotches the judge read
 // as a noise texture), and rose / amber / copper / sunburst get a little more exposure and contrast (milky, low-contrast).
 export const STAGE_LOOK: readonly StageLook[] = [
@@ -67,7 +72,7 @@ export const STAGE_LOOK: readonly StageLook[] = [
     cloud: { lit: "#ffdcae", mid: "#f0a088", dark: "#b06a7c" },
     fog: { color: "#b84c72", near: 260, far: 1180 },
     road: { pearl: "#f6eef8", jade: "#86e2c8", spine: "#f6c25a", belly: "#5a3c7a" },
-    exposure: 1.14, bloom: { intensity: 0.45, threshold: 0.85 }, grade: { temperature: 0.08, tint: 0.06, saturation: 1.1, contrast: 1.1 },
+    exposure: 1.14, bloom: { intensity: 0.72, threshold: 0.8 }, grade: { temperature: 0.1, tint: 0.06, saturation: 1.1, contrast: 1.16 },
     godRays: true, weather: "clear"
   },
   {
@@ -78,7 +83,7 @@ export const STAGE_LOOK: readonly StageLook[] = [
     cloud: { lit: "#ffd676", mid: "#f2b33d", dark: "#b06a34" },
     fog: { color: "#cc7632", near: 260, far: 1180 },
     road: { pearl: "#f8f0e6", jade: "#7fe0c4", spine: "#f2b33d", belly: "#4a3266" },
-    exposure: 1.1, bloom: { intensity: 0.45, threshold: 0.85 }, grade: { temperature: 0.18, tint: 0.02, saturation: 1.08, contrast: 1.08 },
+    exposure: 1.1, bloom: { intensity: 0.72, threshold: 0.8 }, grade: { temperature: 0.225, tint: 0.02, saturation: 1.08, contrast: 1.14 },
     godRays: true, weather: "clear"
   },
   {
@@ -92,7 +97,7 @@ export const STAGE_LOOK: readonly StageLook[] = [
     cloud: { lit: "#f2bc8c", mid: "#c6865a", dark: "#a06a44" },
     fog: { color: "#a45c3c", near: 240, far: 1120 },
     road: { pearl: "#efe2d8", jade: "#78c8b0", spine: "#e89a40", belly: "#4a3048" },
-    exposure: 1.4, bloom: { intensity: 0.45, threshold: 0.85 }, grade: { temperature: 0.14, tint: -0.02, saturation: 1.02, contrast: 1.08 },
+    exposure: 1.4, bloom: { intensity: 0.72, threshold: 0.8 }, grade: { temperature: 0.175, tint: -0.02, saturation: 1.02, contrast: 1.14 },
     godRays: true, weather: "clear"
   },
   {
@@ -103,7 +108,7 @@ export const STAGE_LOOK: readonly StageLook[] = [
     cloud: { lit: "#ff9c62", mid: "#c8422e", dark: "#3a1020" },
     fog: { color: "#9c2e2a", near: 240, far: 1080 },
     road: { pearl: "#f4e2e0", jade: "#6ad0b0", spine: "#ffb040", belly: "#3c1a30" },
-    exposure: 1.05, bloom: { intensity: 0.5, threshold: 0.82 }, grade: { temperature: 0.1, tint: 0.08, saturation: 1.1, contrast: 1.08 },
+    exposure: 1.05, bloom: { intensity: 0.8, threshold: 0.77 }, grade: { temperature: 0.125, tint: 0.08, saturation: 1.1, contrast: 1.14 },
     godRays: false, weather: "clear"
   },
   {
@@ -114,7 +119,7 @@ export const STAGE_LOOK: readonly StageLook[] = [
     cloud: { lit: "#caa2ea", mid: "#6a4c9a", dark: "#1e1438" },
     fog: { color: "#4e3882", near: 230, far: 1040 },
     road: { pearl: "#e8e6f8", jade: "#7ad8d0", spine: "#e8b84a", belly: "#2a2050" },
-    exposure: 1.05, bloom: { intensity: 0.45, threshold: 0.85 }, grade: { temperature: -0.1, tint: 0.1, saturation: 1.02, contrast: 1.06 },
+    exposure: 1.05, bloom: { intensity: 0.72, threshold: 0.8 }, grade: { temperature: -0.125, tint: 0.1, saturation: 1.02, contrast: 1.12 },
     godRays: false, weather: "clear"
   },
   {
@@ -125,7 +130,7 @@ export const STAGE_LOOK: readonly StageLook[] = [
     cloud: { lit: "#b0bce8", mid: "#4a4c7a", dark: "#12122a" },
     fog: { color: "#2e3656", near: 220, far: 980 },
     road: { pearl: "#dfe4f0", jade: "#6ac8c8", spine: "#f0c050", belly: "#1c1c3a" },
-    exposure: 1.06, bloom: { intensity: 0.5, threshold: 0.82 }, grade: { temperature: -0.2, tint: 0.02, saturation: 0.92, contrast: 1.1 },
+    exposure: 1.06, bloom: { intensity: 0.8, threshold: 0.77 }, grade: { temperature: -0.25, tint: 0.02, saturation: 0.92, contrast: 1.16 },
     godRays: false, weather: "rain-lightning"
   },
   {
@@ -136,7 +141,7 @@ export const STAGE_LOOK: readonly StageLook[] = [
     cloud: { lit: "#8ca2d2", mid: "#3a4878", dark: "#10142c" },
     fog: { color: "#242e5c", near: 230, far: 1080 },
     road: { pearl: "#d8e0f4", jade: "#7fe0c4", spine: "#f2c060", belly: "#1a1840" },
-    exposure: 1.1, bloom: { intensity: 0.5, threshold: 0.8 }, grade: { temperature: -0.25, tint: 0.04, saturation: 0.96, contrast: 1.04 },
+    exposure: 1.1, bloom: { intensity: 0.8, threshold: 0.75 }, grade: { temperature: -0.312, tint: 0.04, saturation: 0.96, contrast: 1.1 },
     godRays: false, weather: "mist"
   },
   {
@@ -150,7 +155,7 @@ export const STAGE_LOOK: readonly StageLook[] = [
     cloud: { lit: "#ffd870", mid: "#f2b33d", dark: "#cc8c38" },
     fog: { color: "#c27436", near: 280, far: 1280 },
     road: { pearl: "#efe4f6", jade: "#7fe0c4", spine: "#ffc840", belly: "#4a3266" },
-    exposure: 1.07, bloom: { intensity: 0.35, threshold: 0.9 }, grade: { temperature: 0.06, tint: 0.04, saturation: 1.16, contrast: 1.12 },
+    exposure: 1.07, bloom: { intensity: 0.56, threshold: 0.85 }, grade: { temperature: 0.075, tint: 0.04, saturation: 1.16, contrast: 1.18 },
     godRays: true, weather: "clear"
   }
 ];
