@@ -92,9 +92,10 @@ async function gameInfo(page: Page) {
   });
 }
 
-async function grab(page: Page, target: string, id: string, extra: Record<string, unknown> = {}, withHud = false): Promise<void> {
+async function grab(page: Page, target: string, id: string, extra: Record<string, unknown> = {}, withHud = false, beforeCapture?: () => Promise<void>): Promise<void> {
   const handle = withHud ? null : await page.addStyleTag({ content: CANVAS_ONLY });
   await page.waitForTimeout(250);
+  await beforeCapture?.();
   const png = await page.screenshot({ type: "png" });
   await handle?.evaluate((el) => { el.parentNode?.removeChild(el); });
   const { jpg, ...stats } = await lumaStats(page, png, withHud ? 0.84 : 0.72);
@@ -258,8 +259,15 @@ test.describe("bunker zero audit-fix", () => {
     });
     if (backend !== "auto") expect(diagnostics.backend).toBe(backend);
     log(`BZ_HDRI_RESULT ${JSON.stringify(diagnostics)}`);
-    await page.evaluate(() => (window as LiveAppWindow).__BZ_STARTUP_CHECK__?.("capture-start"));
-    await grab(page, name, "probe-ready");
+    await grab(page, name, "probe-ready", {}, false, () => page.evaluate(async () => {
+      const liveWindow = window as LiveAppWindow;
+      const app = liveWindow.__AURA3D_LIVE_APPS__?.all()[0];
+      if (!app) throw new Error("Bunker Zero app unavailable before HDRI capture");
+      liveWindow.__BZ_STARTUP_CHECK__?.("capture-frame-requested");
+      await app.stepAsync(0);
+      liveWindow.__BZ_STARTUP_CHECK__?.("ibl-settled");
+      liveWindow.__BZ_STARTUP_CHECK__?.("capture-start");
+    }));
   });
 
   // ---- steady-state luma (LIGHT-03, RH-03, C24, RP-05) -----------------------------------------------------------

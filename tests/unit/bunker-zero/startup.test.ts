@@ -91,3 +91,27 @@ it("traces IBL, checks, and just the first ten render attempts after presentatio
   for (const event of events) expect(event).toMatchObject({ textureBytes: 30, bufferBytes: 20, drawCalls: 4, cumulativeBytes: 0 });
   expect(device).toHaveBeenCalledTimes(14);
 });
+
+it("traces one extra capture frame and reports the settled device counters", () => {
+  const log = vi.fn();
+  let textureBytes = 100;
+  const readDevice = () => ({
+    textureBytes, gpuTargetBytes: 50, nativeTextureUploads: 3,
+    gpuTargets: [{ label: "small", bytes: 10 }, { label: "large", bytes: 40 }]
+  });
+  const observer = observeStartupModels(undefined, log, () => undefined);
+  observer.presented();
+  for (let index = 0; index < 10; index++) observer.rendererPhase({ phase: "frame-start" }, readDevice);
+  observer.check("capture-frame-requested");
+  observer.rendererPhase({ phase: "frame-start" }, readDevice);
+  textureBytes = 70;
+  observer.check("ibl-settled");
+  observer.rendererPhase({ phase: "frame-start" }, readDevice);
+  const events = log.mock.calls.map(([line]) => JSON.parse(line.slice("BZ_STARTUP progress ".length)));
+  expect(events).toHaveLength(14);
+  expect(events.slice(-2)).toMatchObject([
+    { phase: "frame-start", capture: true, textureBytes: 100 },
+    { phase: "ibl-settled", textureBytes: 70, gpuTargetBytes: 50, nativeTextureUploads: 3,
+      largestGpuTargets: [{ label: "large", bytes: 40 }, { label: "small", bytes: 10 }] }
+  ]);
+});

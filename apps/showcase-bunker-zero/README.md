@@ -6,9 +6,9 @@ Startup logs a `BZ_STARTUP progress` line as the first actor for each required m
 
 Startup tracing records `ibl-start` before prefiltering and `ibl-ready` when each lighting pipeline installs its result. Either can run before the first presented draw. The next ten render attempts log `frame-start` before renderer work. The route and HDRI spec also mark setup, readiness checks, and capture before running them. Phases include device texture and buffer byte gauges when available; these are renderer accounting, not total process memory.
 
-The HDRI spec logs `BZ_HDRI_WAIT` with the environment diagnostics every ten seconds while waiting for pixel-backed lighting. The route uses shadowed practical spotlights and ambient occlusion rather than the directional-light-only contact shadow effect.
+The HDRI spec logs `BZ_HDRI_WAIT` with the environment diagnostics every ten seconds while waiting for pixel-backed lighting. Before capture it submits a zero-delta frame and logs `ibl-settled` with the latest texture bytes, upload count, and largest live render targets. The route uses shadowed practical spotlights and ambient occlusion rather than the directional-light-only contact shadow effect.
 
-Idol GLBs are public and fetched without credentials. This allows repeated actors to share the same GLB parse and decoded textures while retaining the catalog's integrity checks.
+Idol GLBs are public and fetched without credentials. This allows repeated actors to share the same GLB parse and built-in decodes of embedded JPEG textures while retaining the catalog's integrity checks and independently cancellable loads.
 
 ### Embedded GLB texture footprint
 

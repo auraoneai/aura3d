@@ -3,13 +3,20 @@ import { idolAssets } from "./art/idol-assets";
 
 const requiredModelBytes = new Map<string, number>(Object.values(idolAssets).map((asset) => [asset.id, asset.sizeBytes]));
 
-type DeviceCounters = { readonly textureBytes?: number; readonly bufferBytes?: number; readonly drawCalls?: number };
+type DeviceCounters = {
+  readonly textureBytes?: number;
+  readonly bufferBytes?: number;
+  readonly drawCalls?: number;
+  readonly gpuTargetBytes?: number;
+  readonly nativeTextureUploads?: number;
+  readonly gpuTargets?: readonly { readonly label: string; readonly bytes: number }[];
+};
 type RendererPhase = {
   readonly phase: "ibl-start" | "ibl-ready" | "frame-start";
   readonly pipeline?: "root-hdri" | "compiled-probe";
   readonly probe?: string;
 };
-export type StartupCheckPhase = "route-setup-start" | "route-ready-start" | "readiness-check-start" | "readiness-evaluated" | "readiness-report-start" | "capture-start";
+export type StartupCheckPhase = "route-setup-start" | "route-ready-start" | "readiness-check-start" | "readiness-evaluated" | "readiness-report-start" | "capture-frame-requested" | "ibl-settled" | "capture-start";
 
 export function createStartupFailure(report: (message: string) => void) {
   let state: "starting" | "failed" | "ready" = "starting";
@@ -44,14 +51,19 @@ export function observeStartupModels(
   let cumulativeBytes = 0;
   let presented = false;
   let frame = 0;
+  let captureFrameRequested = false;
   let readDevice: (() => DeviceCounters) | undefined;
-  const progress = (event: object) => {
+  const progress = <T extends { readonly phase: string }>(event: T) => {
     const usedJSHeapSize = readUsedJSHeapSize();
     let counters: DeviceCounters | undefined;
     try { counters = readDevice?.(); } catch { /* Still emit the phase if diagnostics are unavailable. */ }
     log(`BZ_STARTUP progress ${JSON.stringify({
       ...event, cumulativeBytes, usedJSHeapSize, textureBytes: counters?.textureBytes,
-      bufferBytes: counters?.bufferBytes, drawCalls: counters?.drawCalls
+      bufferBytes: counters?.bufferBytes, drawCalls: counters?.drawCalls,
+      gpuTargetBytes: counters?.gpuTargetBytes, nativeTextureUploads: counters?.nativeTextureUploads,
+      ...(event.phase.startsWith("ibl-") || event.phase === "capture-start"
+        ? { largestGpuTargets: counters?.gpuTargets?.slice().sort((a, b) => b.bytes - a.bytes).slice(0, 5).map(({ label, bytes }) => ({ label, bytes })) }
+        : {})
     })}`);
   };
   const reportLoaded = () => {
@@ -71,6 +83,11 @@ export function observeStartupModels(
     rendererPhase(event: RendererPhase, device: () => DeviceCounters) {
       readDevice = device;
       if (event.phase === "frame-start") {
+        if (captureFrameRequested) {
+          captureFrameRequested = false;
+          progress({ phase: "frame-start", capture: true });
+          return;
+        }
         if (!presented || frame >= 10) return;
         progress({ ...event, frame: ++frame });
       } else {
@@ -80,6 +97,7 @@ export function observeStartupModels(
     check(phase: StartupCheckPhase) {
       if (checks.has(phase)) return;
       checks.add(phase);
+      if (phase === "capture-frame-requested") captureFrameRequested = true;
       progress({ phase });
     },
     presented() {
