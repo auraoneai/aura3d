@@ -121,7 +121,7 @@ The same box lifecycle can consume local geometry and material variables. A lite
 
 Simple orthographic HDR/EXR image viewers can move together to the native app, including the decoded image's aspect-ratio plane, viewport resize, Reinhard tone mapping, and a live exposure callback. The native app replaces the source's manually requested redraws.
 
-A viewport-filling shader quad with one float time uniform can move to a native custom material and frame callback. Standalone GLSL1 shader scripts remain in the HTML; the generated module updates legacy varyings, the fragment output, and the time uniform declaration for WebGL2. Shader scripts depending on Three-specific chunks or renderer state still require a manual port.
+A viewport-filling shader quad with one float time uniform can move to a native custom material and frame callback. Standalone GLSL1 shader scripts remain in the HTML; the generated module updates legacy varyings and the fragment output for WebGL2 and renames the authored time uniform to avoid the engine's built-in clock. Shader scripts depending on Three-specific chunks or renderer state still require a manual port.
 
 ### Off-center orthographic cameras
 

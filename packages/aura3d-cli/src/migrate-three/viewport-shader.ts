@@ -44,14 +44,14 @@ export function migrateViewportShader(source: string) {
   if (file.statements.length !== modulePattern.length ||
       !modulePattern.every((pattern, i) => matchLifecyclePattern(file.statements[i]!, pattern, bindings))) return;
   const get = (name: string) => bindings.get(`$${name}`)!;
-  const host = get("host"), initial = Number(get("initial")), uniform = get("uniform");
-  if (!Number.isFinite(initial) || !/^[A-Za-z_]\w*$/.test(uniform) ||
-      /^(?:gl_|u_|a_|uTime$|uResolution$|cameraPosition$|modelMatrix$|viewMatrix$|projectionMatrix$|modelViewMatrix$|modelViewProjectionMatrix$|normalMatrix$|position$|normal$|uv$)/.test(uniform)) return;
+  const initial = Number(get("initial")), uniform = get("uniform");
+  if (!Number.isFinite(initial) || !/^[A-Za-z_]\w*$/.test(uniform)) return;
   const jsNames = ["camera", "scene", "renderer", "uniforms", "setup", "host", "plane", "material", "mesh", "frame", "resize"];
   if (new Set([...jsNames.map(get), "THREE", "document", "window", "performance"]).size !== jsNames.length + 4) return;
   const node = JSON.stringify(get("mesh"));
   const script = (name: string) => `document.getElementById(${JSON.stringify(get(name))}).textContent`;
-  const fragmentUniform = JSON.stringify(`\\buniform\\s+float\\s+${uniform}\\s*;`);
+  const uniformDeclaration = JSON.stringify(`\\buniform\\s+float\\s+${uniform}\\s*;`);
+  const lowerUniform = `.replace(new RegExp(${uniformDeclaration}, "g"), "").replace(/\\b${uniform}\\b/g, "a3d_migratedTime")`;
   const setup = file.statements[4] as ts.FunctionDeclaration;
   const statements = setup.body!.statements;
   const replacements = [
@@ -60,14 +60,14 @@ export function migrateViewportShader(source: string) {
     'const a3d_world = a3d_scene().camera(a3d_view);',
     'const a3d_quad = a3d_geometry.define({ positions: [[-1, -1, 0], [1, -1, 0], [1, 1, 0], [-1, 1, 0]], uvs: [[0, 0], [1, 0], [1, 1], [0, 1]], indices: [0, 1, 2, 0, 2, 3] });',
     "",
-    `const a3d_vertex = ${script("vertId")}.replace(/\\bvarying\\b/g, "out").replace(new RegExp(${fragmentUniform}, "g"), ""); const a3d_fragment = "out vec4 a3d_fragColor;\\n" + ${script("fragId")}.replace(/\\bvarying\\b/g, "in").replace(/\\bgl_FragColor\\b/g, "a3d_fragColor").replace(new RegExp(${fragmentUniform}, "g"), ""); const a3d_surface = a3d_material.custom({ glsl: { vertex: a3d_vertex, fragment: a3d_fragment }, uniforms: { [${JSON.stringify(uniform)}]: { type: "f32", value: ${initial} } } });`,
+    `const a3d_vertex = ${script("vertId")}${lowerUniform}.replace(/\\bvarying\\b/g, "out"); const a3d_fragment = "out vec4 a3d_fragColor;\\n" + ${script("fragId")}${lowerUniform}.replace(/\\bvarying\\b/g, "in").replace(/\\bgl_FragColor\\b/g, "a3d_fragColor"); const a3d_surface = a3d_material.custom({ glsl: { vertex: a3d_vertex, fragment: a3d_fragment }, uniforms: { a3d_migratedTime: { type: "f32", value: ${initial} } } });`,
     `const a3d_node = a3d_geometry.custom(a3d_quad, { material: a3d_surface }).runtime({ id: ${node} });`,
     'a3d_world.add(a3d_node);',
     "",
     "",
     "",
     "",
-    `const a3d_app = a3d_createApp(a3d_host, { scene: a3d_world, pixelRatio: window.devicePixelRatio, resize: true }); const a3d_handle = a3d_app.nodes.require(${node}); a3d_app.onFrame(() => { a3d_handle.setUniform(${JSON.stringify(uniform)}, performance.now() / 1000); });`,
+    `const a3d_app = a3d_createApp(a3d_host, { scene: a3d_world, pixelRatio: window.devicePixelRatio, resize: true }); const a3d_handle = a3d_app.nodes.require(${node}); a3d_app.onFrame(() => { a3d_handle.setUniform("a3d_migratedTime", performance.now() / 1000); });`,
     "",
   ];
   const edits = statements.map((statement, i) => ({ node: statement, replacement: replacements[i]! }));

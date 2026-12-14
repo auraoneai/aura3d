@@ -2,6 +2,7 @@ import { transformSync } from "esbuild";
 import { describe, expect, it, vi } from "vitest";
 import { emitMigratedSource } from "../../../packages/aura3d-cli/src/migrate-three/emit";
 import { createFrameLoop } from "../../../packages/engine/src/agent-api/FrameLoop";
+import { assertAuraCustomMaterialSpec } from "../../../packages/engine/src/agent-api/compiler/customMaterial";
 
 describe("r187 migration evaluation regressions", () => {
   it("ports a clip-space UV quad and updates its custom time uniform each frame", () => {
@@ -14,7 +15,7 @@ function setup() {
   eye = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   world = new THREE.Scene();
   const shape = new THREE.PlaneGeometry(2, 2);
-  uniforms = { seconds: { value: 1.0 } };
+  uniforms = { time: { value: 1.0 } };
   const surface = new THREE.ShaderMaterial({
     uniforms: uniforms,
     vertexShader: document.getElementById("vert").textContent,
@@ -33,7 +34,7 @@ function resize() {
   view.setSize(window.innerWidth, window.innerHeight);
 }
 function tick() {
-  uniforms["seconds"].value = performance.now() / 1000;
+  uniforms["time"].value = performance.now() / 1000;
   view.render(world, eye);
 }`;
     const { code, rows } = emitMigratedSource(source);
@@ -43,10 +44,10 @@ function tick() {
     const scripts = {
       stage: host,
       vert: { textContent: "varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position, 1.0); }" },
-      frag: { textContent: "uniform float seconds; varying vec2 vUv; void main() { gl_FragColor = vec4(vUv, seconds, 1.0); }" },
+      frag: { textContent: "uniform float time; varying vec2 vUv; void main() { gl_FragColor = vec4(vUv, time, 1.0); }" },
     };
     const world = { camera: () => world, add: vi.fn() };
-    const material = { custom: vi.fn((spec: unknown) => spec) };
+    const material = { custom: vi.fn((spec: unknown) => { assertAuraCustomMaterialSpec(spec); return spec; }) };
     const geometry = { define: vi.fn(), custom: () => ({ runtime: (options: unknown) => options }) };
     const handle = { setUniform: vi.fn() };
     const require = vi.fn(() => handle);
@@ -60,13 +61,13 @@ function tick() {
     expect(material.custom).toHaveBeenCalledWith({
       glsl: {
         vertex: "out vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position, 1.0); }",
-        fragment: "out vec4 a3d_fragColor;\n in vec2 vUv; void main() { a3d_fragColor = vec4(vUv, seconds, 1.0); }",
+        fragment: "out vec4 a3d_fragColor;\n in vec2 vUv; void main() { a3d_fragColor = vec4(vUv, a3d_migratedTime, 1.0); }",
       },
-      uniforms: { seconds: { type: "f32", value: 1 } }
+      uniforms: { a3d_migratedTime: { type: "f32", value: 1 } }
     });
     expect(require).toHaveBeenCalledWith("quad");
-    expect(handle.setUniform).toHaveBeenCalledWith("seconds", 2.5);
-    expect(emitMigratedSource(source.replace('uniforms["seconds"]', 'uniforms["other"]')).rows)
+    expect(handle.setUniform).toHaveBeenCalledWith("a3d_migratedTime", 2.5);
+    expect(emitMigratedSource(source.replace('uniforms["time"]', 'uniforms["other"]')).rows)
       .not.toContainEqual(expect.objectContaining({ construct: "ShaderMaterial", note: expect.stringContaining("UV quad") }));
   });
 
