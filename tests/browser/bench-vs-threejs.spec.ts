@@ -4,7 +4,7 @@ import { readFileSync, statSync, createReadStream, existsSync, mkdirSync, writeF
 import { createServer, type Server } from "node:http";
 import { extname, join, normalize } from "node:path";
 import { gzipSync } from "node:zlib";
-import { test, type Browser, type BrowserContext, type Page } from "@playwright/test";
+import { test, type Browser, type BrowserContext, type Page, type Request } from "@playwright/test";
 
 /**
  * Aura3D vs three.js 0.187.0 measured benchmark (tools/bench-vs-threejs; the versions are BENCH_AURA_VERSION and
@@ -38,6 +38,18 @@ const MIME: Record<string, string> = {
 };
 
 interface Req { path: string; status: number; bytes: number }
+async function completedResponses(requests: readonly Request[]): Promise<Req[]> {
+  return Promise.all(requests.map(async (request) => {
+    const response = await request.response();
+    if (!response) throw new Error("Completed benchmark request is missing its response");
+    return {
+      path: new URL(response.url()).pathname,
+      status: response.status(),
+      bytes: (await request.sizes()).responseBodySize
+    };
+  }));
+}
+
 interface Capture { luma: number[]; mean: number; std: number; jpeg: string; png: string; rgb: string }
 type BenchWin = Window & {
   __BENCH__?: {
@@ -203,7 +215,7 @@ async function openApp(browser: Browser, origin: string, scene: string, lib: str
   const context: BrowserContext = await browser.newContext({ viewport: { width: 640, height: 360 }, deviceScaleFactor: 1 });
   await context.addInitScript(GL_HOOK);
   const page: Page = await context.newPage();
-  const requests: Req[] = [];
+  const requests: Request[] = [];
   const consoleMessages: Array<{ type: string; text: string; source?: "page" | "browser" }> = [];
   page.on("console", (m) => {
     if (m.type() === "error" || m.type() === "warning") {
@@ -211,10 +223,7 @@ async function openApp(browser: Browser, origin: string, scene: string, lib: str
     }
   });
   page.on("pageerror", (e) => consoleMessages.push({ type: "pageerror", text: String(e.message).slice(0, 400) }));
-  page.on("response", (r) => {
-    const u = new URL(r.url());
-    requests.push({ path: u.pathname, status: r.status(), bytes: Number(r.headers()["content-length"] ?? 0) });
-  });
+  page.on("requestfinished", (request) => requests.push(request));
   try {
     await page.goto(`${origin}/index.html`, { waitUntil: "domcontentloaded" });
     await page.waitForFunction(() => Boolean((window as BenchWin).__BENCH__), undefined, { timeout: scene === "forest" ? FOREST_READY_MS : 120_000 });
@@ -254,10 +263,10 @@ async function runGroup(browser: Browser, scenes: readonly string[], libs: reado
           try {
             await page.waitForFunction(() => Boolean((window as BenchWin).__BENCH__?.ready) || ((window as BenchWin).__BENCH__?.errors.length ?? 0) > 0, undefined, { timeout: scene === "forest" ? FOREST_READY_MS : 120_000 });
             const first = await page.evaluate(() => ({ ready: (window as BenchWin).__BENCH__!.ready, ms: (window as BenchWin).__BENCH__!.firstFrameMs, errors: (window as BenchWin).__BENCH__!.errors }));
-            if (!first.ready) { record = { failed: true, errors: first.errors, requests: app.requests }; break; }
+            if (!first.ready) { record = { failed: true, errors: first.errors }; break; }
             ttff.push(first.ms);
             if (load > 0) continue;
-            const firstLoad = firstLoadJs(root, app.requests);
+            const firstLoad = firstLoadJs(root, await completedResponses(app.requests));
 
             if (!env) {
               env = await page.evaluate(() => {
@@ -295,10 +304,11 @@ async function runGroup(browser: Browser, scenes: readonly string[], libs: reado
               ? await page.evaluate(() => { const bench = (window as BenchWin).__BENCH__!; return { first: bench.replay(1800), second: bench.replay(1800), short: bench.replay(600) }; })
               : null;
             const state = await page.evaluate(() => (window as BenchWin).__BENCH__!.state());
-            const sessionJs = firstLoadJs(root, app.requests);
-            record = { perFrame, temporalDiffMeanLuma: temporalDiff, cpuMs: stats(timing.cpuMs), totalMs: stats(timing.totalMs), memory, firstLoadJs: firstLoad, sessionJs, replay, state, requests: app.requests };
+            const requests = await completedResponses(app.requests);
+            const sessionJs = firstLoadJs(root, requests);
+            record = { perFrame, temporalDiffMeanLuma: temporalDiff, cpuMs: stats(timing.cpuMs), totalMs: stats(timing.totalMs), memory, firstLoadJs: firstLoad, sessionJs, replay, state, requests };
           } catch (error) {
-            record = { failed: true, errors: [`measure failed: ${String(error).slice(0, 300)}`], requests: app.requests };
+            record = { failed: true, errors: [`measure failed: ${String(error).slice(0, 300)}`] };
             break;
           } finally {
             await app.context.close();

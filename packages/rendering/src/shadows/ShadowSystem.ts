@@ -35,6 +35,7 @@ import {
   activeDepthFeatures,
   depthDeformIncompatibility,
   ensurePrd02DepthFeatures,
+  withFixedDirectionalDepthBatch,
   prd02DepthFeatures,
   prd02DepthVariantForVertexFormat,
   resolvePrd02ShadowCasterVariant,
@@ -312,10 +313,13 @@ export class Prd02ShadowSystem {
     }
     const variantCache = new Map<RenderItem, ShadowCasterVariantKey>();
     const variantKeys = new Map<string, { key: ShadowCasterVariantKey; features: readonly DepthVariantFeature[] }>();
+    // The authored box fixes the light projection; leave camera-fit and local shadow paths on their existing variants.
+    const batchFixedDirectionalDepth = this.fixedDirectionalDepthBatchSupported() && sun !== null && localRequests.length === 0;
     const resolve = (item: RenderItem): ShadowCasterVariantKey => {
       const cached = variantCache.get(item);
       if (cached) return cached;
-      const computed = resolvePrd02ShadowCasterVariant(item, frame.flags, frame.tier, this.depthFeatures);
+      const key = resolvePrd02ShadowCasterVariant(item, frame.flags, frame.tier, this.depthFeatures);
+      const computed = batchFixedDirectionalDepth ? withFixedDirectionalDepthBatch(item, key, this.depthFeatures) : key;
       variantCache.set(item, computed);
       return computed;
     };
@@ -395,6 +399,10 @@ export class Prd02ShadowSystem {
           key = prd02DepthVariantForVertexFormat(key, prepared.geometry.vertexBuffer.format, this.device.kind);
         }
         variants.set(shadowCasterVariantId(key), { key, features: this.depthFeatures });
+        if (this.fixedDirectionalDepthBatchSupported() && !hasMorph) {
+          const batched = withFixedDirectionalDepthBatch(prepared, key, this.depthFeatures);
+          if (batched !== key) variants.set(shadowCasterVariantId(batched), { key: batched, features: this.depthFeatures });
+        }
       } finally {
         if (geometry !== caster.geometry) geometry.dispose();
       }
@@ -405,6 +413,10 @@ export class Prd02ShadowSystem {
 
   get isPrecompiled(): boolean {
     return this.precompiled;
+  }
+
+  private fixedDirectionalDepthBatchSupported(): boolean {
+    return this.device.kind !== "webgpu" && this.config.fit?.depth !== undefined;
   }
 
   /** T0-26: the sun cascade fits of the last `update` (bridge → legacy forward options). */

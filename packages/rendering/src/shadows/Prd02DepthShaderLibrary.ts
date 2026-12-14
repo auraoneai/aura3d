@@ -62,6 +62,23 @@ export function depthUsesInstanceAttributes(item: {
   return count >= DENSE_DEPTH_INSTANCE_MIN && item.shadowGeometry !== undefined && item.drawRange === undefined && denseDepthDrawsEnabled();
 }
 
+export function withFixedDirectionalDepthBatch(
+  item: RenderItem,
+  key: ShadowCasterVariantKey,
+  depthFeatures: readonly DepthVariantFeature[]
+): ShadowCasterVariantKey {
+  if (key.features["prd02.depthInstancing"] !== 1 || key.features["prd02.depthInstanceAttr"] !== undefined ||
+      !(item.instanceTransforms instanceof Float32Array) ||
+      item.instanceTransforms.length < DENSE_DEPTH_INSTANCE_MIN * 16 ||
+      item.drawRange !== undefined || item.instanceAttributes !== undefined ||
+      key.alphaTest || key.alphaHash || item.skinning || key.morphTargets ||
+      item.geometry.topology !== "triangles" ||
+      item.geometry.vertexBuffer.format.streams.some((stream) => stream.stepMode === "instance") ||
+      depthFeatures.some((feature) => key.features[feature.id] !== undefined && feature.hooks.includes("vertex:deform")) ||
+      !denseDepthDrawsEnabled()) return key;
+  return { ...key, features: { ...key.features, "prd02.depthInstanceAttr": 1 } };
+}
+
 export function registerPrd02DepthShader(library: ShaderLibrary): void {
   library.register({
     name: PRD02_DEPTH_SHADER_NAME,

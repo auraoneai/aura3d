@@ -2,6 +2,8 @@
 /* Build evidence/vs-threejs/RESULTS.md tables (with verdicts) from results.json + static-metrics.json.
    Usage: node report.mjs <results.json> <static-metrics.json> <out.md> [authoring.json] */
 import { readFileSync, writeFileSync, existsSync } from "node:fs";
+import { auraRun } from "../shared/arms.mjs";
+import { networkOf } from "./tally.mjs";
 
 const [resultsPath, staticPath, outPath, extraPath, repeatPath] = process.argv.slice(2);
 const R = JSON.parse(readFileSync(resultsPath, "utf8"));
@@ -22,7 +24,11 @@ const verdict = (three, aura, tol = TIE) => {
   return aura < three ? "Aura3D better" : "three.js better";
 };
 const ratio = (three, aura) => (three && aura ? `${f(aura / three, 2)}x` : "n/a");
-const run = (scene, lib) => R.scenes?.[scene]?.results?.[lib];
+const runIn = (results, scene, lib) => {
+  const arms = results.scenes?.[scene]?.results;
+  return lib === "aura" ? auraRun(arms ?? {}) : arms?.[lib];
+};
+const run = (scene, lib) => runIn(R, scene, lib);
 const stat = (scene, lib) => S.apps[`${scene}/${lib}`];
 
 const out = [];
@@ -73,13 +79,8 @@ if (bt && ba) {
   out.push(`**Check against the earlier figure (engine chunk ~2.9 MB raw / ~845 KB gzip vs three ~366 KB / ~87 KB).** Measured here for the one-cube baseline: three.js ${kb(bt.largestChunk.raw)} raw / ${kb(bt.largestChunk.gzip)} gzip in its largest chunk (${kb(bt.raw)} / ${kb(bt.gzip)} all JS); Aura3D ${kb(ba.largestChunk.raw)} raw / ${kb(ba.largestChunk.gzip)} gzip in its largest chunk (${kb(ba.raw)} raw / ${kb(ba.gzip)} gzip across ${ba.jsFiles} JS files). Aura3D's total is ${ratio(bt.raw, ba.raw)} three.js raw and ${ratio(bt.gzip, ba.gzip)} gzip. ${ba.largestChunk.raw > 2.7e6 && ba.largestChunk.raw < 3.1e6 ? "The single-chunk ~2.9 MB figure reproduces." : "The single-chunk figure does not reproduce exactly here: the build splits the engine across several chunks, so compare the totals."}`, "");
 }
 
-out.push("## 5. Network on first load (one cold load, uncompressed static server)", "");
-const net = (scene, lib) => {
-  const reqs = run(scene, lib)?.requests;
-  if (!reqs) return null;
-  const ok = reqs.filter((r) => r.status < 400);
-  return { count: ok.length, failed: reqs.filter((r) => r.status >= 400).length, bytes: ok.reduce((a, r) => a + r.bytes, 0), jsBytes: ok.filter((r) => /\.m?js$/.test(r.path)).reduce((a, r) => a + r.bytes, 0), jsCount: ok.filter((r) => /\.m?js$/.test(r.path)).length };
-};
+out.push("## 5. Network on the first cold session (uncompressed static server)", "");
+const net = (scene, lib) => networkOf(run(scene, lib));
 out.push("### 5a. Request count (successful responses)", "");
 table(header, ALL.map((s) => row(TITLES[s], net(s, "three")?.count, net(s, "aura")?.count, (v) => f(v), 0)));
 out.push("### 5b. JS bytes actually fetched on load (raw)", "");
@@ -153,7 +154,7 @@ out.push("");
 if (R2) {
   out.push("## 10. Repeatability: a second, independent run on fresh runners", "");
   out.push("Same code, same image tag family, separate ACR tasks. Ratios are Aura3D / three.js (steady-state total frame median and median time to first frame); if the two runs disagree about the ordering the row would show it.", "");
-  const r2 = (scene, lib) => R2.scenes?.[scene]?.results?.[lib];
+  const r2 = (scene, lib) => runIn(R2, scene, lib);
   table(["Scene", "frame ratio run 1", "frame ratio run 2", "TTFF ratio run 1", "TTFF ratio run 2", "three.js frame ms run 1 / 2", "Aura3D frame ms run 1 / 2"], ALL.map((s) => {
     const q = (r, sc) => ratio(r(sc, "three")?.totalMs?.median, r(sc, "aura")?.totalMs?.median);
     const g = (r, sc) => ratio(r(sc, "three")?.ttffMs?.median, r(sc, "aura")?.ttffMs?.median);

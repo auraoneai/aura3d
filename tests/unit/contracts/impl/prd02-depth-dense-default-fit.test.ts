@@ -17,7 +17,7 @@ import type { DrawCommand } from "../../../../packages/rendering/src/RenderDevic
 
 const FLAGS_ON = resolveQrFlags({ options: { A3D_QR_LIGHTING: true } });
 
-function sourceWith(count: number, withProxy = true) {
+function sourceWith(count: number, withProxy = true, fixed = false) {
   const transforms = new Float32Array(count * 16);
   for (let i = 0; i < count; i += 1) {
     transforms.set(Float32Array.from(identityMat4()), i * 16);
@@ -31,14 +31,14 @@ function sourceWith(count: number, withProxy = true) {
       { geometry: Geometry.litPlane(), material: new PBRMaterial({ name: "lit" }), modelMatrix: Float32Array.from([40, 0, 0, 0, 0, 1, 0, 0, 0, 0, 40, 0, 0, 0, 0, 1]), label: "floor", castShadow: false, receiveShadow: true }
     ],
     collectedLights: [{ kind: "directional", color: [1, 1, 1], intensity: 3, position: [3, 10, 2], direction: [-0.3, -1, -0.2], range: 0, spotAngle: 0, penumbra: 0, castsShadow: true, layerMask: 0xffffffff, source: { id: "sun", name: "sun" } }],
-    shadow: { enabled: true, size: 512, cascadeCount: 1, prd02Shadows: { enabled: true, mapSize: 512, cascades: 1, maxDistance: 60, splitLambda: 0.6, filter: "pcf", strength: 1, bias: 0, normalBias: 1.5 } }
+    shadow: { enabled: true, size: 512, cascadeCount: 1, prd02Shadows: { enabled: true, mapSize: 512, cascades: 1, maxDistance: 60, splitLambda: 0.6, filter: "pcf", strength: 1, bias: 0, normalBias: 1.5, ...(fixed ? { fit: { center: [0, 0, 0], halfExtents: [45, 45], depth: 140 } } : {}) } }
   };
 }
 
-async function casterDraws(count: number, withProxy = true): Promise<DrawCommand[]> {
+async function casterDraws(count: number, withProxy = true, fixed = false): Promise<DrawCommand[]> {
   const renderer = await Renderer.create({ backend: "mock", width: 320, height: 180, qrFlags: FLAGS_ON });
   try {
-    renderer.render(sourceWith(count, withProxy) as never, { viewProjectionMatrix: Float32Array.from(identityMat4()), viewMatrix: Float32Array.from(identityMat4()) } as never);
+    renderer.render(sourceWith(count, withProxy, fixed) as never, { viewProjectionMatrix: Float32Array.from(identityMat4()), viewMatrix: Float32Array.from(identityMat4()) } as never);
     const draws = (renderer.device as unknown as { drawCommands: DrawCommand[] }).drawCommands;
     return draws.filter((d) => /^forest:\d+$/.test(d.label ?? ""));
   } finally {
@@ -72,5 +72,18 @@ describe("dense instanced casters in the default shadow fit", () => {
     (globalThis as { __A3D_DENSE_DEPTH_DRAWS__?: string }).__A3D_DENSE_DEPTH_DRAWS__ = "off";
     const draws = await casterDraws(2000);
     expect(draws).toHaveLength(32);
+  });
+
+  it("batches dense fixed-box casters without reducing full-geometry shadow work", async () => {
+    const batched = await casterDraws(2000, false, true);
+    (globalThis as { __A3D_DENSE_DEPTH_DRAWS__?: string }).__A3D_DENSE_DEPTH_DRAWS__ = "off";
+    const legacy = await casterDraws(2000, false, true);
+    expect(batched).toHaveLength(1);
+    expect(batched[0]!.instanceAttributes).toHaveLength(4);
+    expect(legacy).toHaveLength(32);
+    expect(batched[0]!.instanceCount).toBe(legacy.reduce((sum, draw) => sum + draw.instanceCount!, 0));
+    expect(legacy.every((draw) => draw.indexCount === batched[0]!.indexCount)).toBe(true);
+    const uniforms = (draw: DrawCommand) => draw.uniforms as ReadonlyMap<string, unknown>;
+    expect(uniforms(batched[0]!).get("u_modelViewProjection")).toEqual(uniforms(legacy[0]!).get("u_modelViewProjection"));
   });
 });
