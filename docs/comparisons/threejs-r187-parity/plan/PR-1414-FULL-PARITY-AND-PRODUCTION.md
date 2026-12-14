@@ -12,9 +12,9 @@ This is an execution checkpoint, not a change to the frozen audit or a parity qu
 
 - **Release evidence:** Hardened the benchmark gate, closure validator and source identity checks; normalized declaration paths in the public API comparator; added the packed-consumer esbuild checks, including the stock WebGL2 cube; adjusted ACR runner timeouts and browser selection.
 - **Renderer and runtime:** Fixed retained runtime handle identity, HDRI validation and orientation/pole sampling, WebGL2 dark-ramp precision, and authored WebGPU cube-camera capture. Extended precompile and offscreen/multiview frame hold; wired point and spot light decay and WebGPU indirect compute dispatch.
-- **Materials, assets and packaging:** Landed sampler and PMREM corrections, material parity fixes, glTF/COLLADA/KTX2/Meshopt fixes, asset import preflight, and Rapier/Recast optional-peer deferral. These changes do not establish that the stock cube, public API compatibility or generated-reference gates pass.
+- **Materials, assets and packaging:** Landed sampler and PMREM corrections, material parity fixes, glTF/COLLADA/KTX2/Meshopt fixes, asset import preflight, and Rapier/Recast optional-peer deferral.
 
-**Release target: 5.9.0 (minor).** The 15 follow-up PRs below are merged through `e6683c6aa`. This target is not a release approval or a parity claim.
+**Release target: 5.9.0 (minor).** [PR #1437](https://github.com/auraoneai/aura3d/pull/1437) landed the version bump. All 27 follow-up PRs (#1420–#1446) are merged through `79b4aa4c2`. This checkpoint is not a release approval or a parity claim.
 
 | PR | Merge on `main` | Title |
 | --- | --- | --- |
@@ -33,17 +33,34 @@ This is an execution checkpoint, not a change to the frozen audit or a parity qu
 | [#1432](https://github.com/auraoneai/aura3d/pull/1432) | `ca3642a95` | feat(cameras,math): close open WP13/WP14 parity gaps |
 | [#1433](https://github.com/auraoneai/aura3d/pull/1433) | `8d6233d32` | docs(api): regenerate docs/api/public-api.md from verified ACR candidate plan |
 | [#1434](https://github.com/auraoneai/aura3d/pull/1434) | `e6683c6aa` | feat(audio,xr): close open WP15/WP16 parity gaps |
+| [#1435](https://github.com/auraoneai/aura3d/pull/1435) | `37fed6e41` | feat(parity): advance WP24 reproducible evidence and update plan status |
+| [#1436](https://github.com/auraoneai/aura3d/pull/1436) | `6da0665bd` | feat(rendering): close open WP20/WP21 frame resource & environment gaps |
+| [#1437](https://github.com/auraoneai/aura3d/pull/1437) | `43be8ec36` | chore(release): bump release target to 5.9.0 (minor) |
+| [#1438](https://github.com/auraoneai/aura3d/pull/1438) | `0892a370e` | feat(looks): close remaining WP22/WP23 stylized rendering and diagnostics gaps |
+| [#1439](https://github.com/auraoneai/aura3d/pull/1439) | `f680f4d74` | feat(controls): close remaining WP13/WP14 DragControls and camera gaps |
+| [#1440](https://github.com/auraoneai/aura3d/pull/1440) | `f79eca06f` | feat(audio-xr): close remaining WP15/WP16 audio context and XR gaps |
+| [#1441](https://github.com/auraoneai/aura3d/pull/1441) | `1a0718b09` | feat(geometry-animation): close remaining WP11/WP12 batch sorting and morph gaps |
+| [#1443](https://github.com/auraoneai/aura3d/pull/1443) | `9baf58e05` | fix(bunker-zero): resolve startup hang before first presented frame |
+| [#1442](https://github.com/auraoneai/aura3d/pull/1442) | `c6ecac928` | fix(api): restore 5.8.1 backward compatibility for 5.9.0 minor release |
+| [#1444](https://github.com/auraoneai/aura3d/pull/1444) | `29955eb27` | docs(api): regenerate public-api.md for 5.9.0 candidate |
+| [#1445](https://github.com/auraoneai/aura3d/pull/1445) | `78778e4ba` | fix(api): resolve remaining 7 minor api-diff breaks and verify-imports |
+| [#1446](https://github.com/auraoneai/aura3d/pull/1446) | `79b4aa4c2` | docs(api): sync public-api.md with final 5.9.0 minor candidate |
+
+**Packed-candidate evidence.**
+
+- `public-surface-diff` against 5.8.1 passed under `minor` with **0 breaking changes** after #1442 and #1445. `verify:imports` passed on the #1445 candidate.
+- ACR `packed-a` run `ch9w4` on `78778e4ba` reported **14/15 green**. #1446 synced [`public-api.md`](../../../api/public-api.md) to that candidate (124 packages, 0 violations), addressing the remaining `api-docs` check for **15/15 green** across the packed run and docs sync. This does not denote a new ACR run on `79b4aa4c2`.
+- `pnpm pack:check --r187-esbuild` passed on `78778e4ba` for the stock WebGL2 cube and all four historical esbuild profiles.
+
+**Implementation follow-ups.** WP11–WP16 and WP20–WP24 follow-ups merged in #1435–#1441. WP24 now retains ordered CPU and total frame samples with p99 and checks the exact lossless PNGs from ACR logs against the SHA-256 digests in each scene part. This checks transport integrity, not visual correctness. #1443 fixed the Bunker Zero startup deadlock by preparing the boot floor before waiting for the first presented frame.
 
 The bundle snapshot `parity-s02-bundle` remains superseded by the GLB actor split and lazy clone import on `main`; only its second-pass measurements and write-up in `docs/api/parity-bundle-size.md` remain absent.
 
-**WP24 follow-up (this branch).** The comparator now retains ordered CPU and total frame samples with p99, and validates the exact lossless PNGs from ACR logs against SHA-256 digests in each scene part. This checks transport integrity, not visual correctness.
-
 ### Resume in this order
 
-1. [ ] Build and retain the 5.9.0 packed candidate in ACR with its `candidate-plan.json` and verified archives. Run `pack:check --r187-esbuild` for the stock cube, `check:public-surface-diff` against the release baseline, and `verify:api-docs` against the new candidate. The generated reference landed in #1433; the final candidate still needs its own verification.
-2. [ ] Retrieve the ACR diagnostics for the `bunker-zero.spec.ts` startup timeout, or rerun the spec with the added backend diagnostics if the old run is unavailable. Resolve the cause and verify that the first frame presents.
-3. [ ] Complete the WP24 visual manifest, paired fixtures and independent references, scoring, and full per-frame receipt validation. Rerun the mandatory gate on the candidate; #1428 instrumented missing metrics, but the historical result (64 Three.js wins against a limit of 30; 18 unmeasurable metrics) is not a passing result.
-4. [ ] Qualify all 798 rows against the frozen r187 inventory, run the migration checks on the candidate, and retain real-hardware GPU evidence for the required backends and device cells. Include the cube-camera coverage added in #1427.
+1. [ ] Retain the verified 5.9.0 candidate plan, archives and gate reports with the release evidence. If the candidate changes, rerun the packed checks against the new plan rather than carrying forward results for `78778e4ba`.
+2. [ ] Complete the WP24 visual manifest, paired fixtures and independent references, scoring, and full per-frame receipt validation. Rerun the mandatory gate on the candidate; #1428 instrumented missing metrics, but the historical result (64 Three.js wins against a limit of 30; 18 unmeasurable metrics) is not a passing result.
+3. [ ] Qualify all 798 rows against the frozen r187 inventory, run the migration checks on the candidate, and retain real-hardware GPU evidence for the required backends and device cells. Include the cube-camera coverage added in #1427 and verify that Bunker Zero presents its first frame on the candidate.
 
 ## Executive decision
 
