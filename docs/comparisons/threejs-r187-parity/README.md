@@ -25,6 +25,14 @@ three.js 0.187.0 and says whether Aura3D has it.
 
 Parity is complete when no row is `weaker` or `missing`.
 
+## 5.9.0 release status (2026-12-14, `main` at `dd4440c20`)
+
+Aura3D `5.9.0` ships the Three.js r187 parity implementation across PRs #1419–#1457 (zero breaking changes from `5.8.1` under minor API semantics; all 25 npm packages published at `5.9.0` and prior versions `<5.9.0` deprecated):
+
+- **Shipped at Three.js r187 parity:** Material-level wireframe, Radiance HDR all axis/sign orders, PBR displacement/alpha/lightmap/skin/hair/cloth slots, shader-graph `dFdx`/`dFdy` + TSL `fwidth` lowering, off-center & roughness-blurred cube-camera probes, full-res Ultra GTAO + validated composable post-processing chains, `BatchedMesh` sorting & per-instance morphing/LOD + morph target colors, shared controls (`Orbit`, `Arcball`, `Drag`, `Trackball`, `Fly`, `FirstPerson`, `PointerLock`) + `FrustumArray`, WebAudio `setContext` + Doppler, and WebXR input/hand/plane/hit-test/depth/light-estimation APIs.
+- **Verified `5.9.0` candidate metrics (software WebGL2 / SwiftShader):** 10 WebGL2 GL calls/frame (down from 210 → 49 → 10), 1/22 draw calls (`P4` pass), 3 first-load requests (`P5` pass), Forest 10k 191 s / 2.29× Three.js 4× MSAA (`P6` pass), 0% skinned-character luma diff (`Q1` pass), 12 lines / 178 tokens hello-cube (`D1` pass), 71 lines / 898 tokens shader-water (`D2` pass).
+- **Still hardware-bound / open:** Real-GPU `P7` 5-scene frames, XR headset `C1` hardware qualification, and `M1` codemod approximate-row golden fixtures.
+
 ## Audit baseline (2026-11-29, `main` at `3d6d2b2f4`)
 
 | Area | Equivalent | Weaker | Missing | Not applicable | Total |
