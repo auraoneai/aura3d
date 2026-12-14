@@ -5,6 +5,7 @@ import { createServer, type Server } from "node:http";
 import { extname, join, normalize } from "node:path";
 import { gzipSync } from "node:zlib";
 import { test, type Browser, type BrowserContext, type Page, type Request } from "@playwright/test";
+import { readR187Device } from "./r187-device";
 import { captureDigest } from "../../tools/bench-vs-threejs/visual/capture.mjs";
 
 /**
@@ -242,10 +243,10 @@ async function openApp(browser: Browser, origin: string, scene: string, lib: str
 async function runGroup(browser: Browser, scenes: readonly string[], libs: readonly string[] = LIBS): Promise<void> {
   execFileSync("node", [BUILD_ALL, BENCH_ROOT, WORK, FIXTURES, scenes.join(","), libs.join(",")], { stdio: "inherit", timeout: 900_000 });
   const build = JSON.parse(readFileSync(join(WORK, "build.json"), "utf8"));
-  let env: unknown = null;
 
   mkdirSync(join(REPORTS, "frames"), { recursive: true });
   for (const scene of scenes) {
+    let env: Awaited<ReturnType<typeof readR187Device>> | null = null;
     const captures: Record<string, { a: Capture; b: Capture }> = {};
     const pixels: Record<string, { a: Buffer; b: Buffer }> = {};
     // The forest is orders of magnitude slower under software GL with 4x MSAA, so it gets a reduced frame plan (same plan for both libraries).
@@ -273,13 +274,14 @@ async function runGroup(browser: Browser, scenes: readonly string[], libs: reado
             if (load > 0) continue;
             const firstLoad = firstLoadJs(root, await completedResponses(app.requests));
 
-            if (!env) {
-              env = await page.evaluate(() => {
-                const gl = document.createElement("canvas").getContext("webgl2")!;
-                const dbg = gl.getExtension("WEBGL_debug_renderer_info");
-                return { renderer: dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER), vendor: dbg ? gl.getParameter(dbg.UNMASKED_VENDOR_WEBGL) : gl.getParameter(gl.VENDOR), ua: navigator.userAgent, hardwareConcurrency: navigator.hardwareConcurrency };
-              });
+            // Never carry an adapter identity across scene files or classify software as hardware.
+            const armDevice = await readR187Device(page);
+            if (armDevice.webgl2?.source !== "surface" || armDevice.renderer === "unavailable") throw new Error("Missing live benchmark WebGL2 identity");
+            if (process.env.R187_CELL && armDevice.hardwareIssues.length) throw new Error(armDevice.hardwareIssues.join(", "));
+            if (env && (env.renderer !== armDevice.renderer || env.vendor !== armDevice.vendor || env.ua !== armDevice.ua)) {
+              throw new Error("Benchmark device changed between arms");
             }
+            env ??= armDevice;
             const dt = 1 / 60;
             // Per-frame GL counts: the frame after 4 warm frames, so one-time uploads are excluded.
             const perFrame = await page.evaluate((step) => {
@@ -315,7 +317,7 @@ async function runGroup(browser: Browser, scenes: readonly string[], libs: reado
             const state = await page.evaluate(() => (window as BenchWin).__BENCH__!.state());
             const requests = await completedResponses(app.requests);
             const sessionJs = firstLoadJs(root, requests);
-            record = { perFrame, temporalDiffMeanLuma: temporalDiff, cpuMs: stats(timing.cpuMs), totalMs: stats(timing.totalMs), memory, firstLoadJs: firstLoad, sessionJs, replay, state, requests };
+            record = { armDevice, perFrame, temporalDiffMeanLuma: temporalDiff, cpuMs: stats(timing.cpuMs), totalMs: stats(timing.totalMs), memory, firstLoadJs: firstLoad, sessionJs, replay, state, requests };
           } catch (error) {
             record = { failed: true, errors: [`measure failed: ${String(error).slice(0, 300)}`] };
             break;

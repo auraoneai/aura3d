@@ -1,0 +1,124 @@
+import { writeFileSync } from "node:fs";
+import type { Page, TestInfo } from "@playwright/test";
+import { createHash } from "node:crypto";
+import { analyzePng, comparePngBuffersInRelativeCrop } from "./showcase-visual-quality";
+import type { MemorySample, RouteKind } from "./r187-route-roster";
+
+interface LiveApp {
+  info?: { memory: MemorySample; render: { frame: number } };
+  pause(): void;
+  disposeAsync(): Promise<void>;
+}
+interface Host {
+  __r187Resources: () => { live: MemorySample; created: MemorySample };
+  __AURA3D_LIVE_APPS__?: { count(): number; all(): LiveApp[] };
+  __AURA3D_ROUTE_READY__?: { ready?: boolean; status?: string };
+  __bzStartup?: { phase: string; error: string | null; startedAt: number; updatedAt: number };
+  __a3dLookDev?: { status: string; result?: { drawCalls: number } };
+  __RIG_PARITY__?: { ready: boolean; compare(i: number): Promise<{ differing: number; litPixels: number }> };
+}
+
+export async function waitForPresentation(page: Page, kind: RouteKind, bunker: boolean) {
+  const handle = await page.waitForFunction(({ kind, bunker }) => {
+    const h = window as unknown as Host;
+    const body = document.body.dataset;
+    const marker = h.__AURA3D_ROUTE_READY__;
+    const signal = marker?.status ?? (marker?.ready ? "ready" : undefined);
+    const startup = h.__bzStartup;
+    const lookdev = h.__a3dLookDev;
+    if (body.aura3dReady === "error" || signal === "error" || startup?.phase === "error" || lookdev?.status === "error") {
+      throw new Error(`Route startup failed ${JSON.stringify({ signal, startup, lookdev })}`);
+    }
+    if (kind === "lookdev") {
+      if (lookdev?.status !== "ready" || !(Number(lookdev.result?.drawCalls) > 0)) return false;
+    } else {
+      if (kind === "rig" && !h.__RIG_PARITY__?.ready) return false;
+      if (bunker && (startup?.phase !== "ready" || startup.error || startup.updatedAt < startup.startedAt)) return false;
+      if (body.aura3dReady !== "true" || signal !== "ready" || !(Number(body.aura3dDrawCalls) > 0) || !h.__AURA3D_LIVE_APPS__?.count()) return false;
+    }
+    const canvases = Array.from(document.querySelectorAll("canvas"));
+    const canvas = canvases.filter((c) => c.width && c.height && c.clientWidth && c.clientHeight)
+      .sort((a, b) => b.clientWidth * b.clientHeight - a.clientWidth * a.clientHeight)[0];
+    if (!canvas) return false;
+    return { drawCalls: Number(body.aura3dDrawCalls ?? lookdev?.result?.drawCalls), backend: body.aura3dRuntimeBackend,
+      marker: signal, dataset: body.aura3dReady, startup, presentedMs: performance.now(),
+      index: canvases.indexOf(canvas), width: canvas.width, height: canvas.height };
+  }, { kind, bunker }, { timeout: bunker ? 370_000 : 180_000 });
+  const ready = await handle.jsonValue();
+  await handle.dispose();
+  if (!ready) throw new Error("No drawn canvas");
+  return ready;
+}
+
+export function snapshot(page: Page) {
+  return page.evaluate(() => {
+    const host = window as unknown as Host & Record<string, unknown>;
+    const apps = host.__AURA3D_LIVE_APPS__?.all() ?? [];
+    const memory: Record<string, number> = { ...host.__r187Resources().live };
+    const state: Record<string, string | number | boolean> = {};
+    for (const [index, app] of apps.entries()) {
+      if (app.info) for (const [name, count] of Object.entries(app.info.memory)) memory[index + "." + name] = count;
+    }
+    // Time and frame counters are intentionally absent. Motion alone cannot prove input changed gameplay.
+    for (const key of ["__AURA3D_GAME__", "__AURA3D_GAME_EVIDENCE__", "__gameEvidence", "__AURA_QA__", "__AURA_TIDEBOUND__"]) {
+      const value = host[key] as Record<string, unknown> | undefined;
+      if (!value) continue;
+      const game = typeof value.state === "function" ? value.state() as Record<string, unknown> : value;
+      if (!game) continue;
+      for (const field of ["state", "status", "mode", "phase", "level", "floor", "score", "paused", "started", "action", "autopilot", "autoPilot", "autoplay"]) {
+        const data = game[field];
+        if (typeof data === "string" || typeof data === "number" || typeof data === "boolean") state[key + "." + field] = data;
+        else if (field === "autoplay" && data && typeof data === "object" && "enabled" in data && typeof data.enabled === "boolean") state[key + ".autoplay"] = data.enabled;
+      }
+    }
+    state.controls = Array.from(document.querySelectorAll("button, [role=button], [aria-pressed]"))
+      .filter((el) => el.getClientRects().length).map((el) => [el.id, el.getAttribute("aria-pressed"), el.className]).join("|");
+    return { state, memory, frames: apps.map((app) => app.info?.render.frame ?? null), atMs: performance.now() };
+  });
+}
+
+export type Snapshot = Awaited<ReturnType<typeof snapshot>>;
+export function changedState(before: Snapshot, idle: Snapshot, after: Snapshot): string[] {
+  const keys = new Set([...Object.keys(idle.state), ...Object.keys(after.state)]);
+  return [...keys].filter((key) => before.state[key] === idle.state[key] && idle.state[key] !== after.state[key]);
+}
+
+export async function capture(page: Page, index: number, info: TestInfo, name: string) {
+  const bytes = await page.locator("canvas").nth(index).screenshot({ type: "png", timeout: 90_000 });
+  writeFileSync(info.outputPath(name + ".png"), bytes);
+  await info.attach(name, { path: info.outputPath(name + ".png"), contentType: "image/png" });
+  const stats = analyzePng(bytes);
+  // Reject a solid clear, a tiny canvas, and a black frame even when UI text changed outside the viewport.
+  if (stats.width < 64 || stats.height < 64 || stats.lumaMean < 2 || stats.lumaVariance < 4 || stats.uniqueColorBuckets < 8) {
+    throw new Error(`Unusable ${name} pixels ${JSON.stringify(stats)}`);
+  }
+  return { bytes, receipt: { name, sha256: createHash("sha256").update(bytes).digest("hex"), stats } };
+}
+
+export function motion(before: Buffer, after: Buffer) {
+  // Independently measure nine tiles inside the central 72% to exclude edge HUD, counters, and page chrome.
+  const surface = { x: 0, y: 0, width: before.readUInt32BE(16), height: before.readUInt32BE(20) };
+  return Array.from({ length: 9 }, (_, i) => {
+    const crop = { x: 0.14 + i % 3 * 0.24, y: 0.14 + Math.floor(i / 3) * 0.24, width: 0.24, height: 0.24 };
+    const { changedRatio, strongChangedRatio, meanChannelDelta } = comparePngBuffersInRelativeCrop(before, after, surface, crop);
+    return { crop, changedRatio, strongChangedRatio, meanChannelDelta };
+  });
+}
+
+export function rigComparison(page: Page) {
+  return page.evaluate(() => (window as unknown as Host).__RIG_PARITY__!.compare(0));
+}
+
+export function disposeApps(page: Page) {
+  return page.evaluate(async () => {
+    const host = window as unknown as Host;
+    const registry = host.__AURA3D_LIVE_APPS__;
+    if (!registry?.count()) throw new Error("No live application to dispose");
+    const apps = registry.all();
+    for (const app of apps) app.pause();
+    for (const app of apps) await app.disposeAsync();
+    await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+    return { disposed: apps.length, remaining: registry.count(), routeMarker: Boolean(host.__AURA3D_ROUTE_READY__),
+      native: host.__r187Resources(), bodyMarker: document.body.dataset.aura3dReady ?? null, newApps: host.__AURA3D_LIVE_APPS__?.count() ?? 0 };
+  });
+}
