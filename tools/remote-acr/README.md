@@ -102,7 +102,8 @@ Output: `tests/reports/remote-acr/<RUN_ID>/` (gitignored) —
 ## Capturing showcase games
 
 - **Shared app folders.** `run.sh` always stages `apps/common` (HUD fonts) and `apps/showcase-port-shared` (quick bar),
-  because every showcase app and port imports them. Add the game's own app folder with `EXTRA_DIRS=apps/showcase-<game>`.
+  because every showcase app and port imports them. Every `apps/<slug>` folder a selected spec file names (for example
+  the `/apps/showcase-bunker-zero/` route) is staged too; add any other folder with `EXTRA_DIRS=apps/showcase-<game>`.
 - **Model files.** The slim profile leaves `public/aura-assets` out. Name each file the game loads in `PUBLIC_ASSETS`.
   Paths keep their folders (`PUBLIC_ASSETS="Textures/colormap.png"` lands in `public/aura-assets/Textures/`), and a
   directory name copies the whole directory. Route-local files under `apps/<app>/public/aura-assets` come with the app

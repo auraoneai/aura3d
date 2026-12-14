@@ -48,7 +48,8 @@
 #                      asset-corpus / advanced-gallery fixture trees (~380MB); the
 #                      parity/port specs do not load them. Use full for specs that do.
 #   EXTRA_DIRS         space-separated repo-relative dirs to add to the context (e.g. apps/showcase-foo).
-#                      apps/common and apps/showcase-port-shared are always staged (every showcase app imports them).
+#                      apps/common and apps/showcase-port-shared are always staged (every showcase app imports them),
+#                      as is every apps/<slug> folder a selected spec file names.
 #   PUBLIC_ASSETS      space-separated paths under public/aura-assets to include even in the slim
 #                      profile; subpaths keep their folders (Textures/x.png), and a directory is copied whole
 #   SPECS must not contain shell metacharacters (| ( ) ; & < > ` $): the ACR step runs it through /bin/sh.
@@ -402,7 +403,11 @@ rsync -a src "$CTX/"
 rsync -aR assets/packs "$CTX/"
 # Shared by every showcase app (fonts.css, quickbar.css): without them HUD fonts 404 and the quick bar is unstyled.
 for shared in apps/common apps/showcase-port-shared; do [ -d "$shared" ] && rsync -aR --exclude node_modules --exclude dist "$shared" "$CTX/"; done
-for extra in ${EXTRA_DIRS:-}; do rsync -aR --exclude node_modules --exclude dist --exclude tests/reports "$extra" "$CTX/"; done
+# App folders the selected specs name (e.g. /apps/showcase-bunker-zero/) are staged even without EXTRA_DIRS; otherwise their routes 404.
+# shellcheck disable=SC2086 # SPECS is a validated, metacharacter-free selector list.
+SPEC_APP_DIRS="$(node tools/remote-acr/acceptance-staging.mjs app-dirs $SPECS | tr '\n' ' ')"
+[ -z "$SPEC_APP_DIRS" ] || echo "   spec apps  : ${SPEC_APP_DIRS}"
+for extra in ${EXTRA_DIRS:-} $SPEC_APP_DIRS; do rsync -aR --exclude node_modules --exclude dist --exclude tests/reports "$extra" "$CTX/"; done
 mkdir -p "$CTX/tools"
 # Whole tools/ tree (about 11 MB), matching the Dockerfile's `COPY tools/`: the visual specs import many tool modules.
 rsync -a --exclude node_modules --exclude dist --exclude _stage --exclude 'quality-rebuild-capture/out' tools "$CTX/"
