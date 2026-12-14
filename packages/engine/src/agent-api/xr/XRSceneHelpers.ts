@@ -107,16 +107,26 @@ export function createXRSceneHelpers(options: AuraXRSceneHelperOptions = {}): Au
   };
 }
 
-/** Clear old-space visuals on reset; a subsequent frame recreates tracked visuals. */
+/**
+ * Update visuals on each pose (before the app simulates and before either eye
+ * draws) and clear old-space visuals on reset, hidden visibility and session
+ * end; a subsequent pose recreates tracked visuals.
+ */
 export function attachXRSceneHelpers(runtime: AuraXRRuntime, options: AuraXRSceneHelperOptions = {}): AuraXRSceneHelpers {
   const helpers = createXRSceneHelpers(options);
-  const offFrame = runtime.on("frame", ({ sample }) => helpers.update(sample));
-  const offEnd = runtime.on("sessionend", () => helpers.clear());
-  const offReset = runtime.on("reset", () => helpers.clear());
+  // A runtime written against the earlier interface emits only "frame"; it still drives the helpers, once per sample.
+  let posed: WebXRFrameSample | null = null;
+  const removers = [
+    runtime.on("pose", ({ sample }) => { posed = sample; helpers.update(sample); }),
+    runtime.on("frame", ({ sample }) => { if (sample !== posed) helpers.update(sample); posed = null; }),
+    runtime.on("sessionend", () => helpers.clear()),
+    runtime.on("reset", () => helpers.clear()),
+    runtime.on("visibilitychange", ({ visibilityState }) => { if (visibilityState === "hidden") helpers.clear(); })
+  ];
   return {
     update: (sample) => helpers.update(sample),
     clear: () => helpers.clear(),
-    dispose() { offFrame(); offEnd(); offReset(); helpers.dispose(); }
+    dispose() { for (const remove of removers) remove(); helpers.dispose(); }
   };
 }
 

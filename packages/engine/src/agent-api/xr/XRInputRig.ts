@@ -495,6 +495,13 @@ export function createXRInputRig(options: AuraXRInputRigOptions): AuraXRInputRig
     for (const name of XR_HAND_JOINT_NAMES) showJoint(slot, name, false);
   };
 
+  /** Drop every per-source pose cache: a stale pose must not draw, and a pinch must not span a tracking gap. */
+  const invalidate = (slot: SlotState): void => {
+    if (slot.pinching) { slot.pinching = false; emit(slot, "pinchend"); }
+    slot.jointRadii.clear();
+    hideSlot(slot);
+  };
+
   const disconnect = (slot: SlotState): void => {
     if (slot.sourceId === undefined) return;
     if (slot.pinching) { slot.pinching = false; emit(slot, "pinchend"); }
@@ -573,10 +580,18 @@ export function createXRInputRig(options: AuraXRInputRigOptions): AuraXRInputRig
   const removers: (() => void)[] = [];
   const runtime = options.runtime;
   if (runtime) {
-    removers.push(runtime.on("frame", ({ sample }) => update(sample)));
+    // Poses are written before the app simulates and before either eye draws, so nodes are never a frame behind the camera.
+    // A runtime written against the earlier interface emits only "frame"; it still drives the rig, once per sample.
+    let posed: WebXRFrameSample | null = null;
+    removers.push(runtime.on("pose", ({ sample }) => { posed = sample; update(sample); }));
+    removers.push(runtime.on("frame", ({ sample }) => { if (sample !== posed) update(sample); posed = null; }));
     removers.push(runtime.on("sessionend", () => clear()));
     // After a reference-space reset every pose is stale until the next frame.
-    removers.push(runtime.on("reset", () => { for (const slot of slots) hideSlot(slot); }));
+    removers.push(runtime.on("reset", () => { for (const slot of slots) invalidate(slot); }));
+    // A hidden session delivers no input poses; keep sources connected but hide them until tracked again.
+    removers.push(runtime.on("visibilitychange", ({ visibilityState }) => {
+      if (visibilityState === "hidden") for (const slot of slots) invalidate(slot);
+    }));
     for (const name of SESSION_EVENTS) {
       removers.push(runtime.on(name, ({ inputSource }) => {
         if (!inputSource) return;

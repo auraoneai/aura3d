@@ -83,3 +83,46 @@ describe("PositionalEmitter doppler → playbackRate (PRD-09 1725)", () => {
     expect(ramps[0].args[2]).toBeCloseTo(50 / 3000, 9);
   });
 });
+
+describe("PositionalEmitter doppler preserves the authored rate (WP15 P0)", () => {
+  const closing = (doppler: { enabled: boolean }) => {
+    const ctx = new FakeContext();
+    ctx.currentTime = 1;
+    const emitter = new PositionalEmitter({ context: asCtx(ctx), clip: clip(), position: { x: 10, y: 0, z: 0 }, velocity: { x: -50, y: 0, z: 0 }, doppler });
+    emitter.play();
+    const rampTargets = () => ctx.ofKind<FakeSource>("source")[0]!.playbackRate.calls.filter((c) => c.method === "setTargetAtTime").map((c) => c.args[0] as number);
+    return { emitter, rampTargets };
+  };
+
+  it("scales a rate set on the emitter or on its voice instead of overwriting it", () => {
+    const { emitter, rampTargets } = closing({ enabled: true });
+    emitter.setPlaybackRate(1.5);
+    const first = emitter.update({ x: 0, y: 0, z: 0 });
+    expect(first.dopplerShift).toBeGreaterThan(1);
+    expect(rampTargets().at(-1)).toBeCloseTo(1.5 * first.dopplerShift, 9);
+    expect(emitter.playbackRate).toBe(1.5);
+
+    emitter.update({ x: 0, y: 0, z: 0 });
+    expect(rampTargets().at(-1)).toBeCloseTo(1.5 * first.dopplerShift, 9); // no compounding across updates
+
+    emitter.source.setPlaybackRate(0.5); // authored on the voice directly
+    emitter.setVelocity({ x: -10, y: 0, z: 0 });
+    const third = emitter.update({ x: 0, y: 0, z: 0 });
+    expect(rampTargets().at(-1)).toBeCloseTo(0.5 * third.dopplerShift, 9);
+    expect(emitter.playbackRate).toBe(0.5);
+
+    emitter.setPlaybackRate(2, 100);
+    expect(rampTargets().at(-1)).toBeCloseTo(2 * third.dopplerShift, 9);
+    expect(() => emitter.setPlaybackRate(0)).toThrow(RangeError);
+    expect(emitter.playbackRate).toBe(2);
+  });
+
+  it("leaves the authored rate untouched when doppler is disabled", () => {
+    const { emitter, rampTargets } = closing({ enabled: false });
+    emitter.setPlaybackRate(1.25);
+    expect(emitter.update({ x: 0, y: 0, z: 0 }).dopplerShift).toBe(1);
+    expect(emitter.source.playbackRate).toBe(1.25);
+    expect(emitter.playbackRate).toBe(1.25);
+    expect(rampTargets()).toEqual([]);
+  });
+});

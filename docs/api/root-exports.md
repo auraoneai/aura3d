@@ -458,7 +458,7 @@ Namespace objects list their members (builder functions) in the last column.
 | `SPATIAL_DOM_LABEL_CAPABILITY` | constant |  |
 | `world` | namespace | `terrain` `water` `scatter` `grass` `spline` `extrude` `kits` `placeAlong` `placeGrid` `placePoisson` `room` `street` `biome` `biomes` `timeOfDay` `wind` `useAppFlags` `withAppFlags` |
 | `worldToCss` | function |  |
-| `xr` | namespace | `button` `createRuntime` `createSceneHelpers` `attachSceneHelpers` `inputRig` `handJointNames` |
+| `xr` | namespace | `button` `createRuntime` `createSceneHelpers` `attachSceneHelpers` `inputRig` `handJointNames` `createEstimatedLight` `attachEstimatedLight` |
 
 ## Deprecated (4)
 

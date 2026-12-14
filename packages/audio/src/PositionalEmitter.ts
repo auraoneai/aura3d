@@ -249,6 +249,8 @@ export class PositionalEmitter {
   private lastAttenuation = 1;
   private lastCone = 1;
   private lastDoppler = 1;
+  private authoredRate = 1;
+  private appliedRate: number | null = null;
 
   constructor(private readonly options: PositionalEmitterOptions) {
     this.baseVolume = options.volume ?? 1;
@@ -580,9 +582,39 @@ export class PositionalEmitter {
     this.lastDoppler = this.dopplerEnabled
       ? computeDopplerShift(this.positionRef, this.velocityRef, listenerPosition, listenerVelocity, this.dopplerOptions)
       : 1;
-    if (this.dopplerEnabled) this.source.setPlaybackRate(this.lastDoppler, 50);
+    if (this.dopplerEnabled) {
+      // A rate set on the voice since the last update is the new authored rate; doppler scales it rather than replacing it.
+      const current = this.source.playbackRate;
+      if (this.appliedRate === null || Math.abs(current - this.appliedRate) > 1e-9) this.authoredRate = current;
+      this.appliedRate = this.authoredRate * this.lastDoppler;
+      this.source.setPlaybackRate(this.appliedRate, 50);
+    }
     this.applyGain();
     return this.evidence();
+  }
+
+  /** The authored playback rate; with doppler enabled the voice runs at this rate times the last doppler shift. */
+  get playbackRate(): number {
+    return this.dopplerEnabled ? (this.appliedRate === null ? this.source.playbackRate : this.authoredRate) : this.source.playbackRate;
+  }
+
+  /**
+   * Set the authored playback rate. With doppler enabled the voice gets this
+   * rate times the last doppler shift, and later updates keep scaling it.
+   *
+   * @example
+   * import { AudioContextManager, PositionalEmitter } from "@aura3d/engine/audio";
+   *
+   * const emitter = new PositionalEmitter({ context: AudioContextManager.shared().context, velocity: { x: -10, y: 0, z: 0 } });
+   * emitter.setPlaybackRate(1.5);
+   * emitter.update({ x: 0, y: 0, z: 0 }); // the voice runs at 1.5 × the doppler shift
+   * emitter.playbackRate; // 1.5
+   */
+  setPlaybackRate(rate: number, rampMs = 0): void {
+    if (!this.dopplerEnabled) { this.source.setPlaybackRate(rate, rampMs); return; }
+    this.source.setPlaybackRate(rate * this.lastDoppler, rampMs);
+    this.authoredRate = rate;
+    this.appliedRate = rate * this.lastDoppler;
   }
 
   play(when = 0): void {
