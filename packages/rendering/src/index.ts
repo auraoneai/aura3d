@@ -467,7 +467,8 @@ export type {
   RenderQueuePlan,
   RenderQueueSortDiagnostics,
   RenderQueueSortItem,
-  RenderQueueSortOptions
+  RenderQueueSortOptions,
+  RenderQueueSortOptionsFor
 } from "./performance/RenderItemSorting";
 export { createDefaultPerformanceLodLevels, selectPerformanceLodLevel } from "./performance/LOD";
 export type { PerformanceLodLevel } from "./performance/LOD";

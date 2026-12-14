@@ -241,6 +241,10 @@ describe("optional physical simulation boundary", { timeout: 120_000 }, () => {
       peerDependencies: Record<string, string>;
       peerDependenciesMeta: Record<string, { optional?: boolean }>;
     };
+    const engineRuntime = JSON.parse(readFileSync(resolve(root, "packages/engine/package.json"), "utf8")) as {
+      dependencies: Record<string, string>;
+    };
+    expect(engineRuntime.dependencies["@aura3d/physics-rapier"]).toBe("workspace:*");
     expect(adapter.dependencies).toEqual({
       "@dimforge/rapier3d-compat": "0.20.0",
       "@gltf-transform/core": "4.5.1",

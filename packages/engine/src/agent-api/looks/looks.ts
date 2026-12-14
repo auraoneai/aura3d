@@ -523,6 +523,11 @@ function overrideFog(preset: AuraLookPreset, overrides: AuraLookOverrides | unde
   };
 }
 
+function resolveLookPostPreset(preset: AuraLookPreset, post: AuraLookOverrides["post"]): AuraPostPresetId | undefined {
+  if (typeof post === "string" && Object.prototype.hasOwnProperty.call(LOOK_POST_PRESET_IDS, post)) return post;
+  return preset.applyPostPreset === false ? undefined : preset.post;
+}
+
 function applyOverrides(preset: AuraLookPreset, overrides: AuraLookOverrides | undefined, flags: QrFlags): LookRig {
   const v0 = preset.v0;
   let keyPosition = v0.key.position;
@@ -564,7 +569,7 @@ function applyOverrides(preset: AuraLookPreset, overrides: AuraLookOverrides | u
     },
     ...(post !== undefined && typeof post !== "string" && post.bloom !== undefined ? { bloom: post.bloom } : {}),
     // GU47 E-A: the preset's declared post preset rides as the `output.preset` child; a `post` id override replaces it.
-    outputPreset: typeof post === "string" ? post : preset.post
+    outputPreset: resolveLookPostPreset(preset, post)
   };
 }
 
@@ -713,9 +718,7 @@ export function lookOutputPreset(nodes: readonly AuraSceneNode[]): AuraPostPrese
         readonly lookOutput?: boolean;
       };
       if (raw.kind === "look" && typeof raw.look === "string" && Object.prototype.hasOwnProperty.call(lookPresets, raw.look)) {
-        // Same rule as the v0 child (a valid `post` id override, else the preset's post), without expanding the look.
-        const post = raw.overrides?.post;
-        const resolved = typeof post === "string" && Object.prototype.hasOwnProperty.call(LOOK_POST_PRESET_IDS, post) ? post : lookPresets[raw.look].post;
+        const resolved = resolveLookPostPreset(lookPresets[raw.look], raw.overrides?.post);
         if (resolved !== undefined) found = resolved;
       } else if (raw.kind === "group") {
         if (raw.lookOutput === true && raw.output?.preset !== undefined) found = raw.output.preset;

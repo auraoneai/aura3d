@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { batched, material } from "../../../packages/engine/src";
 import { BatchedMeshState } from "../../../packages/engine/src/agent-api/nodes/batchedState";
 import { createBatchedLoopItems } from "../../../packages/engine/src/agent-api/nodes/batched";
-import { UnlitMaterial } from "../../../packages/rendering/src";
+import { UnlitMaterial, type RenderQueueSortOptions, type RenderQueueSortOptionsFor } from "../../../packages/rendering/src";
 import {
   sortRenderQueueItems,
   type RenderQueueSortItem
@@ -168,5 +168,19 @@ describe("WP11 RenderItemSorting sortObjects / opaqueSort / transparentSort", ()
     });
     // Descending depth for opaque with tie preserving a before c, then ascending depth for transparent.
     expect(plan.items).toEqual(["a", "c", "b", "t1", "t2"]);
+  });
+
+  it("keeps legacy untyped sort options valid without the new controls", () => {
+    const options: RenderQueueSortOptions = { transparentBackToFront: false };
+    const items = [makeItem("near", "transparent", 1), makeItem("far", "transparent", 10)];
+    expect(sortRenderQueueItems(items, options).items).toEqual(["near", "far"]);
+  });
+
+  it("supports typed custom comparators alongside the legacy options type", () => {
+    const options: RenderQueueSortOptionsFor<string> = {
+      opaqueSort: (left, right) => left.item.localeCompare(right.item)
+    };
+    const items = [makeItem("b", "opaque", 1), makeItem("a", "opaque", 10)];
+    expect(sortRenderQueueItems(items, options).items).toEqual(["a", "b"]);
   });
 });

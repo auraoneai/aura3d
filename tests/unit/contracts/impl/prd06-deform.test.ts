@@ -8,7 +8,7 @@
 
 import { describe, expect, it } from "vitest";
 import type { QrFlags, QrFlagName, QrFlagValue } from "@aura3d/rendering/contracts";
-import { deformResources, skinningPaletteCache } from "../../../../packages/rendering/src/lanes/prd06";
+import { deformResources, skinningPaletteCache, type DeformResources } from "../../../../packages/rendering/src/lanes/prd06";
 import { setRendererQrFlags } from "../../../../packages/rendering/src/renderer/FrameGraph";
 import { buildMorphTargetTexture } from "../../../../packages/rendering/src/resources/MorphTargetTexture";
 import { Geometry } from "../../../../packages/rendering/src/Geometry";
@@ -33,6 +33,25 @@ function flags(on: boolean): QrFlags {
 }
 
 describe("C-18 deformResources slot", () => {
+  it("accepts a 5.8.1 morph texture provider without color metadata", () => {
+    const provider: DeformResources = {
+      skinningPalettes: skinningPaletteCache,
+      buildMorphTargetTexture(geometry, targets, limits, format) {
+        const packed = buildMorphTargetTexture(geometry, targets, limits, format);
+        if ("fallback" in packed) return packed;
+        const { hasColors, ...legacy } = packed;
+        expect(hasColors).toBe(false);
+        return legacy;
+      }
+    };
+    const vertices = new VertexBuffer(VertexFormat.P3N3T4T2, 1);
+    const packed = provider.buildMorphTargetTexture(new Geometry(vertices, null), [{ positions: [[1, 0, 0]] }], {
+      maxTextureSize: 64, maxArrayLayers: 4
+    });
+    expect(packed).toMatchObject({ targetCount: 1, stride: 1 });
+    expect(packed).not.toHaveProperty("hasColors");
+  });
+
   it("flag off returns the stub; flag on returns the provided real impl", () => {
     const stub = deformResources.get(flags(false));
     expect(stub.buildMorphTargetTexture(undefined as never, [], { maxTextureSize: 0, maxArrayLayers: 0 })).toEqual({

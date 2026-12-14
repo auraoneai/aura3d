@@ -17,17 +17,22 @@ export type RenderQueueComparator<T = unknown> = (
   right: RenderQueueSortItem<T>
 ) => number;
 
-export interface RenderQueueSortOptions<T = unknown> {
+export interface RenderQueueSortOptions {
   readonly transparentBackToFront?: boolean;
   readonly opaqueFrontToBack?: boolean;
   readonly groupOpaqueByPipeline?: boolean;
   /** When `false`, preserve submission order instead of sorting (three.js `renderer.sortObjects`). Defaults to `true`. */
   readonly sortObjects?: boolean;
   /** Custom comparator for non-transparent buckets (three.js `setOpaqueSort`). Ties fall back to submission order. */
-  readonly opaqueSort?: RenderQueueComparator<T> | null;
+  readonly opaqueSort?: RenderQueueComparator | null;
   /** Custom comparator for the transparent bucket (three.js `setTransparentSort`). Ties fall back to submission order. */
-  readonly transparentSort?: RenderQueueComparator<T> | null;
+  readonly transparentSort?: RenderQueueComparator | null;
 }
+
+export type RenderQueueSortOptionsFor<T> = Omit<RenderQueueSortOptions, "opaqueSort" | "transparentSort"> & {
+  readonly opaqueSort?: RenderQueueComparator<T> | null;
+  readonly transparentSort?: RenderQueueComparator<T> | null;
+};
 
 export interface RenderQueuePlan<T = unknown> {
   readonly items: readonly T[];
@@ -57,7 +62,7 @@ export interface RenderQueueSortDiagnostics {
  */
 export function sortRenderQueueItems<T>(
   items: readonly RenderQueueSortItem<T>[],
-  options: RenderQueueSortOptions<T> = {}
+  options: RenderQueueSortOptionsFor<T> = {}
 ): RenderQueuePlan<T> {
   const sortObjects = options.sortObjects ?? true;
   const opaqueFrontToBack = options.opaqueFrontToBack ?? true;

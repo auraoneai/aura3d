@@ -8,5 +8,6 @@ export type {
   RenderQueueSortDiagnostics,
   RenderQueueSortItem,
   RenderQueueSortOptions,
+  RenderQueueSortOptionsFor,
   SortableRenderItem
 } from "./performance/RenderItemSorting";

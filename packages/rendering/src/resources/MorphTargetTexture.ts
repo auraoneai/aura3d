@@ -36,7 +36,7 @@ export type MorphTargetTextureResult =
       readonly targetCount: number;
       readonly hasNormals: boolean;
       readonly hasTangents: boolean;
-      readonly hasColors: boolean;
+      readonly hasColors?: boolean;
       /** Texels per vertex: 1 = positions, 2 = +normals, 3 = +tangents, 4 = +colors (intermediate slots zero-filled). */
       readonly stride: number;
       readonly bucket: MorphTargetCountBucket;
