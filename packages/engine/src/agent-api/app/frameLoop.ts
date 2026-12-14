@@ -45,6 +45,9 @@ interface Prd07AppMountHooks {
   readonly subscribePrd07Atmosphere?: (listener: () => void) => () => void;
 }
 
+/** Longest time the first-frame report waits for frames whose generated programs are still compiling. */
+const INCOMPLETE_FIRST_FRAME_WAIT_MS = 15_000;
+
 export async function startProductionRender(
   canvas: HTMLCanvasElement,
   snapshot: AuraSceneSnapshot,
@@ -422,6 +425,8 @@ export async function startProductionRender(
 
   let firstFrameEndMarked = false;
   let firstPresentationReported = false;
+  /** When the first frame with draws still waiting on generated programs was submitted (see renderFrameBody). */
+  let firstIncompleteFrameAt: number | undefined;
   let firstFrameFailureReported = false;
   let firstSubmissionStarted = false;
   let deviceLossReported = false;
@@ -537,6 +542,13 @@ export async function startProductionRender(
       // Loss can begin after submission returns and before the native event is
       // delivered, including on frames after the first one was reported.
       if (renderer.deviceLost?.()) reportDetectedDeviceLoss();
+      // Until the first complete frame, a frame that skipped or held draws whose generated programs were still
+      // compiling is not the first presented frame. Counting it signalled `first-frame` readiness and `drawCalls > 0`
+      // (game.ready()) on a black canvas: Bank Shot on Apple Metal with a cold shader cache reported ready ~5 s before
+      // its table drew. The renderer re-invalidates when the programs are ready, so the next complete frame reports
+      // readiness. A bounded wait keeps a program that never settles from withholding readiness indefinitely.
+      else if (!firstPresentationReported && renderer.presentationIncomplete?.() === true &&
+        performanceNow() - (firstIncompleteFrameAt ??= performanceNow()) < INCOMPLETE_FIRST_FRAME_WAIT_MS) drawCalls = 0;
       else if (!firstPresentationReported && !firstFrameFailureReported && backend) {
         firstPresentationReported = true;
         readiness?.onFirstFrame(backend);

@@ -1167,6 +1167,12 @@ export interface WebGLSceneRenderer {
   update?(time: number): void;
   render(time: number): number;
   renderAsync?(time: number): Promise<number>;
+  /**
+   * True when the last submitted frame skipped or held draws because their generated programs were still compiling
+   * (`pendingProgramDraws`). Until the first complete frame, such a frame does not count as presented for
+   * `first-frame` readiness or `drawCalls`.
+   */
+  presentationIncomplete?(): boolean;
   /** Device-owned asynchronous resources changed their sampled bindings. */
   onResourceChange?(listener: () => void): () => void;
   resetTemporalHistory?(reason: string): void;
