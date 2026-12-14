@@ -1,7 +1,7 @@
 {
   "schema": "aura3d.art-direction-audit/1",
   "source": "apps/showcase-teleoperator/src/art/direction.ts",
-  "sourceSha256": "f9f50c433c2c792783a02e281c965fd18395cd48722b4cabde5252f93a00d348",
+  "sourceSha256": "e8b70313d3d9f30e9c67e0c9609f75f81ab5fd5d6b7f0b471286b2cf9f2ea802",
   "id": "showcase-teleoperator",
   "genre": "racing",
   "signatureEffect": "Marine-layer fog deck that swallows the bay-city tower tops above a clear street, swept by a teal LiDAR scan pulse from the robotaxi's sensor feed.",
@@ -75,6 +75,118 @@
       },
       {
         "assetKey": "gdStreetTree",
+        "triangles": 0,
+        "textures": 0,
+        "unlit": false,
+        "overridesTextures": false
+      },
+      {
+        "assetKey": "gdSfVictorian",
+        "triangles": 0,
+        "textures": 0,
+        "unlit": false,
+        "overridesTextures": false
+      },
+      {
+        "assetKey": "gdSfBrownstone",
+        "triangles": 0,
+        "textures": 0,
+        "unlit": false,
+        "overridesTextures": false
+      },
+      {
+        "assetKey": "gdSfOfficeTower",
+        "triangles": 0,
+        "textures": 0,
+        "unlit": false,
+        "overridesTextures": false
+      },
+      {
+        "assetKey": "gdSfVictorian",
+        "triangles": 0,
+        "textures": 0,
+        "unlit": false,
+        "overridesTextures": false
+      },
+      {
+        "assetKey": "gdSfBrownstone",
+        "triangles": 0,
+        "textures": 0,
+        "unlit": false,
+        "overridesTextures": false
+      },
+      {
+        "assetKey": "gdSfOfficeTower",
+        "triangles": 0,
+        "textures": 0,
+        "unlit": false,
+        "overridesTextures": false
+      },
+      {
+        "assetKey": "gdSfVictorian",
+        "triangles": 0,
+        "textures": 0,
+        "unlit": false,
+        "overridesTextures": false
+      },
+      {
+        "assetKey": "gdSfBrownstone",
+        "triangles": 0,
+        "textures": 0,
+        "unlit": false,
+        "overridesTextures": false
+      },
+      {
+        "assetKey": "gdSfOfficeTower",
+        "triangles": 0,
+        "textures": 0,
+        "unlit": false,
+        "overridesTextures": false
+      },
+      {
+        "assetKey": "gdSfVictorian",
+        "triangles": 0,
+        "textures": 0,
+        "unlit": false,
+        "overridesTextures": false
+      },
+      {
+        "assetKey": "gdSfBrownstone",
+        "triangles": 0,
+        "textures": 0,
+        "unlit": false,
+        "overridesTextures": false
+      },
+      {
+        "assetKey": "gdSfOfficeTower",
+        "triangles": 0,
+        "textures": 0,
+        "unlit": false,
+        "overridesTextures": false
+      },
+      {
+        "assetKey": "gdSfVictorian",
+        "triangles": 0,
+        "textures": 0,
+        "unlit": false,
+        "overridesTextures": false
+      },
+      {
+        "assetKey": "gdSfBrownstone",
+        "triangles": 0,
+        "textures": 0,
+        "unlit": false,
+        "overridesTextures": false
+      },
+      {
+        "assetKey": "gdSfOfficeTower",
+        "triangles": 0,
+        "textures": 0,
+        "unlit": false,
+        "overridesTextures": false
+      },
+      {
+        "assetKey": "gdSfVictorian",
         "triangles": 0,
         "textures": 0,
         "unlit": false,
@@ -531,202 +643,6 @@
         "name": "sf-street-foliage",
         "node": "sf-tree-crowns",
         "practical": false
-      },
-      {
-        "name": "sf-batched-facade",
-        "node": "sf-bldg-l-0-opaque",
-        "practical": false
-      },
-      {
-        "name": "sf-window-practical",
-        "node": "sf-bldg-l-0-emissive",
-        "emissiveIntensity": 0.5791,
-        "practical": true
-      },
-      {
-        "name": "sf-batched-facade",
-        "node": "sf-bldg-r-0-opaque",
-        "practical": false
-      },
-      {
-        "name": "sf-window-practical",
-        "node": "sf-bldg-r-0-emissive",
-        "emissiveIntensity": 0.5791,
-        "practical": true
-      },
-      {
-        "name": "av-glazing",
-        "node": "sf-bldg-r-0-glazing",
-        "practical": false
-      },
-      {
-        "name": "sf-batched-facade",
-        "node": "sf-bldg-l-1-opaque",
-        "practical": false
-      },
-      {
-        "name": "sf-window-practical",
-        "node": "sf-bldg-l-1-emissive",
-        "emissiveIntensity": 0.5791,
-        "practical": true
-      },
-      {
-        "name": "av-glazing",
-        "node": "sf-bldg-l-1-glazing",
-        "practical": false
-      },
-      {
-        "name": "sf-batched-facade",
-        "node": "sf-bldg-r-1-opaque",
-        "practical": false
-      },
-      {
-        "name": "sf-window-practical",
-        "node": "sf-bldg-r-1-emissive",
-        "emissiveIntensity": 0.5791,
-        "practical": true
-      },
-      {
-        "name": "sf-batched-facade",
-        "node": "sf-bldg-l-2-opaque",
-        "practical": false
-      },
-      {
-        "name": "sf-window-practical",
-        "node": "sf-bldg-l-2-emissive",
-        "emissiveIntensity": 0.5791,
-        "practical": true
-      },
-      {
-        "name": "sf-batched-facade",
-        "node": "sf-bldg-r-2-opaque",
-        "practical": false
-      },
-      {
-        "name": "sf-window-practical",
-        "node": "sf-bldg-r-2-emissive",
-        "emissiveIntensity": 0.5791,
-        "practical": true
-      },
-      {
-        "name": "sf-batched-facade",
-        "node": "sf-bldg-l-3-opaque",
-        "practical": false
-      },
-      {
-        "name": "sf-window-practical",
-        "node": "sf-bldg-l-3-emissive",
-        "emissiveIntensity": 0.5791,
-        "practical": true
-      },
-      {
-        "name": "sf-batched-facade",
-        "node": "sf-bldg-r-3-opaque",
-        "practical": false
-      },
-      {
-        "name": "sf-window-practical",
-        "node": "sf-bldg-r-3-emissive",
-        "emissiveIntensity": 0.5791,
-        "practical": true
-      },
-      {
-        "name": "sf-batched-facade",
-        "node": "sf-bldg-l-4-opaque",
-        "practical": false
-      },
-      {
-        "name": "sf-window-practical",
-        "node": "sf-bldg-l-4-emissive",
-        "emissiveIntensity": 0.5791,
-        "practical": true
-      },
-      {
-        "name": "sf-batched-facade",
-        "node": "sf-bldg-r-4-opaque",
-        "practical": false
-      },
-      {
-        "name": "sf-window-practical",
-        "node": "sf-bldg-r-4-emissive",
-        "emissiveIntensity": 0.5791,
-        "practical": true
-      },
-      {
-        "name": "sf-batched-facade",
-        "node": "sf-bldg-l-5-opaque",
-        "practical": false
-      },
-      {
-        "name": "sf-window-practical",
-        "node": "sf-bldg-l-5-emissive",
-        "emissiveIntensity": 0.5791,
-        "practical": true
-      },
-      {
-        "name": "sf-batched-facade",
-        "node": "sf-bldg-r-5-opaque",
-        "practical": false
-      },
-      {
-        "name": "sf-window-practical",
-        "node": "sf-bldg-r-5-emissive",
-        "emissiveIntensity": 0.5791,
-        "practical": true
-      },
-      {
-        "name": "sf-batched-facade",
-        "node": "sf-bldg-l-6-opaque",
-        "practical": false
-      },
-      {
-        "name": "sf-window-practical",
-        "node": "sf-bldg-l-6-emissive",
-        "emissiveIntensity": 0.5791,
-        "practical": true
-      },
-      {
-        "name": "sf-batched-facade",
-        "node": "sf-bldg-r-6-opaque",
-        "practical": false
-      },
-      {
-        "name": "sf-window-practical",
-        "node": "sf-bldg-r-6-emissive",
-        "emissiveIntensity": 0.5791,
-        "practical": true
-      },
-      {
-        "name": "av-glazing",
-        "node": "sf-bldg-r-6-glazing",
-        "practical": false
-      },
-      {
-        "name": "sf-batched-facade",
-        "node": "sf-bldg-l-7-opaque",
-        "practical": false
-      },
-      {
-        "name": "sf-window-practical",
-        "node": "sf-bldg-l-7-emissive",
-        "emissiveIntensity": 0.5791,
-        "practical": true
-      },
-      {
-        "name": "av-glazing",
-        "node": "sf-bldg-l-7-glazing",
-        "practical": false
-      },
-      {
-        "name": "sf-batched-facade",
-        "node": "sf-bldg-r-7-opaque",
-        "practical": false
-      },
-      {
-        "name": "sf-window-practical",
-        "node": "sf-bldg-r-7-emissive",
-        "emissiveIntensity": 0.5791,
-        "practical": true
       },
       {
         "node": "sf-catenary-wires",
@@ -1187,6 +1103,27 @@
       {
         "role": "backdrop",
         "assetKey": "gdPyramidTower",
+        "maxTriangles": 60000,
+        "textureSet": "BC+N+ORM",
+        "maxTextureSize": 1024
+      },
+      {
+        "role": "set-dressing",
+        "assetKey": "gdSfVictorian",
+        "maxTriangles": 60000,
+        "textureSet": "BC+N+ORM",
+        "maxTextureSize": 1024
+      },
+      {
+        "role": "set-dressing",
+        "assetKey": "gdSfBrownstone",
+        "maxTriangles": 120000,
+        "textureSet": "BC+N+ORM",
+        "maxTextureSize": 1024
+      },
+      {
+        "role": "set-dressing",
+        "assetKey": "gdSfOfficeTower",
         "maxTriangles": 60000,
         "textureSet": "BC+N+ORM",
         "maxTextureSize": 1024

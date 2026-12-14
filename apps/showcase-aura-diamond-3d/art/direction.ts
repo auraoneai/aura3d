@@ -61,6 +61,11 @@ export default defineArtDirection({
     )),
     ...(["diaIdolLunarRover", "diaIdolJuniper"] as const).map((assetKey) => (
       { role: "prop" as const, assetKey, kit: "K2" as const, maxTriangles: 60000, textureSet: "BC+N+ORM" as const, maxTextureSize: 2048 as const }
+    )),
+    // Meshy-6 PBR pass (src/meshy-assets.ts): instanced stand fans and outfield arches mounted by buildStandsNodes in src/scene.ts.
+    // Measured GLB triangles: diaBleacherFan 32,552, diaStadiumArch 23,470; 1024 px BC+N+ORM maps.
+    ...(["diaBleacherFan", "diaStadiumArch"] as const).map((assetKey) => (
+      { role: "set-dressing" as const, assetKey, maxTriangles: 40000, textureSet: "BC+N+ORM" as const, maxTextureSize: 1024 as const }
     ))
   ],
   vfx: [
