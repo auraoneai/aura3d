@@ -1,10 +1,18 @@
 # Changelog
 
-Version: 5.9.0
+Version: 5.9.1
 
 Public claims and release wording are governed by `docs/project/product-studio-claim-registry.md`.
 
-## 5.9.0 (unreleased)
+## 5.9.1 (2026-12-14)
+
+A documentation and package-metadata patch. No code, API or behaviour change. Every package is the 5.9.0 build apart from its README, `package.json` version and metadata, and the `create-aura3d` default engine pin (`5.9.1`).
+
+- **npm README (`@aura3d/engine`):** states the 5.9.0 Three.js r187 parity work and where Aura3D exceeds it, with the measured software-WebGL2 candidate metrics and the checks still open on real hardware.
+- **Docs and site:** current-version stamps, pinned `npx` commands and JSON-LD `softwareVersion` move to 5.9.1; the showcase game pages, which still said 5.8.1, now say 5.9.1.
+- **Game upgrade guide:** [`docs/migration/UPGRADING-AURA3D-GAMES-TO-5.9.0.md`](docs/migration/UPGRADING-AURA3D-GAMES-TO-5.9.0.md) lists the 5.9.0 behaviour changes below with a per-game re-check plan.
+
+## 5.9.0 (2026-12-14)
 
 A minor release that extends Three.js r187 parity while retaining 5.8.1 as the compatibility baseline.
 
@@ -13,6 +21,21 @@ A minor release that extends Three.js r187 parity while retaining 5.8.1 as the c
 - **Rendering and diagnostics:** Stylized rendering and diagnostics improvements; frame-resource restoration (WP20), water optics and WebGPU scene copies (WP21), and reproducible frame timings and screenshot integrity checks (WP24).
 
 These additions do not establish full r187 parity. See the [parity execution checkpoint](docs/comparisons/threejs-r187-parity/plan/PR-1414-FULL-PARITY-AND-PRODUCTION.md#current-execution-status--remaining-work) for the evidence and remaining checks.
+
+### Behaviour changes existing apps see
+
+These reach an unchanged app through the engine. Full table and per-game notes: [`docs/migration/UPGRADING-AURA3D-GAMES-TO-5.9.0.md`](docs/migration/UPGRADING-AURA3D-GAMES-TO-5.9.0.md#d-re-check-the-590-behaviour-changes-every-game-inherits).
+
+- **Point and spot `decay` is honoured.** 5.8.x always used 2. A light with a lower decay now reaches further and reads brighter at range; re-tune `intensity` or `distance` if needed.
+- **Fog.** Linear fog ramps with `smoothstep`, fog distance is view depth rather than radial distance, and an explicit non-height mode no longer gets a default height falloff.
+- **HDRI backgrounds.** `background.intensity` and `blurriness` on `environments.hdri` apply; an omitted `background.rotation` follows the lighting rotation; the equirect sampler clamps at the poles.
+- **`environments.hdri` throws `HDRI_TEXTURE_INVALID`** for a `texture` or `reflectionTexture` that is not a full typed asset ref, instead of silently using the neutral fallback.
+- **Sun cascades** are configured only by a directional light, not by the first shadowed light of any kind.
+- **WebGL2 `toneMapping: "none"`** can render into a float target (less banding); glTF `NEAREST` samplers are kept, including on normal maps.
+- **Shadows and frame cost.** Dense instanced casters (more than 64) are culled to the fixed WebGL2 shadow box; steady-state frames issue far fewer GL calls, and WebGL2 error polling is off unless `?diag=1` or strict mode.
+- **Direct-to-canvas scenes** hold the frame while forward programs compile instead of drawing partially.
+- **Game art audit.** The key must be a shadowed light of the direction's key type; shadowed point and spot practicals are budgeted per quality tier; dropped local shadows fail the audit.
+- **Physics.** In a plain browser build without the Vite plugin, Rapier loads on first use; a missing Rapier or Recast optional peer fails only when physics or navigation is called.
 
 ## 5.8.0 (2026-11-30)
 

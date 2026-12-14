@@ -200,3 +200,15 @@ All eleven app wrappers declare **E**; none of the underlying example directorie
    ```
 
    Verify each canonical playable path returns its game (not redirect HTML, a guide, or a 404 fallback), each legacy alias reaches the canonical path, the index/guide links work, and the served entry chunks match the tested upload. Record the commit, deployment IDs, artifact, route/asset results, and real-GPU evidence. If production differs from the validated preview, identify the failing URL or bundle and use the last known-good Pages deployment rather than accepting a partial rollout.
+
+## 5. Task: release 5.9.1 (npm and GitHub)
+
+5.9.1 is a documentation and package-metadata patch on 5.9.0: the npm README states the r187 parity work, current-version stamps and pinned commands move to 5.9.1, and the 36 showcase pages that still said 5.8.1 are restamped. No engine code changes. Steps, in order:
+
+- [x] Restamp the 25 public packages, scaffold templates, marketing manifest and the `create-aura3d` default pin: `node tools/release/prepare-version.mjs 5.9.1`.
+- [x] Restamp current-version docs and site copy from 5.9.0 to 5.9.1 (`tools/release/restamp-version.mjs --files ...`), keeping statements about what 5.9.0 added at 5.9.0 and the link to this guide unchanged. Add `## 5.9.1` to the changelog, date the 5.9.0 entry and record its behaviour changes.
+- [x] Regenerate derived outputs: `pnpm skills:sync`, `node tools/site/seo-meta-pass.mjs`, `node tools/showcase-port-pages/sync.mjs`, `node tools/agent-examples/refresh-catalog-digests.mjs`. Then `node marketing/scripts/check-version.mjs` must report `Version truth passed: 5.9.1`.
+- [ ] Build from the committed tree (`pnpm build`), then pack: `node tools/release/publish-all.mjs --pack-only --out-plan tests/reports/release-tarballs/release-plan-5.9.1.json`.
+- [ ] Publish under `next`: `node tools/release/publish-all.mjs --from-plan tests/reports/release-tarballs/release-plan-5.9.1.json --tag next`. Wait for every package to appear on the live registry (the engine can take up to about an hour), compare SHA-512 with `dist.integrity`, then `npm dist-tag add <pkg>@5.9.1 latest` for all 25.
+- [ ] Tag `v5.9.1` and create the GitHub release with the 5.9.1 and 5.9.0 notes; also create the missing `v5.9.0` tag on the 5.9.0 publish commit. Keep only the latest GitHub release undecorated (`tools/release/banner-releases.mjs`), then deprecate `<5.9.1` (`tools/release/deprecate-versions.mjs`).
+- [ ] Move the root `@aura3d/showcase-engine` alias to `npm:@aura3d/engine@5.9.1`, run `pnpm install --no-frozen-lockfile`, rerun `check-version --registry`, and rebuild and deploy the site (section 4). This ends the mixed-version state for Ember Courier, Vesper GT and Relay Workcell.

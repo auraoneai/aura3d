@@ -1,8 +1,8 @@
 # Compatibility Matrix
 
-Version: 5.9.0; matrix revision: `native-browser-support/1`.
+Version: 5.9.1; matrix revision: `native-browser-support/1`.
 
-Release target: Aura3D 5.9.0 (minor). See the
+Current release: Aura3D 5.9.1 (a documentation patch on the 5.9.0 minor). See the
 [4.x to 5.0 migration guide](../migration/4-to-5.md) for the earlier major upgrade.
 
 The versioned cells and evidence requirements are defined in

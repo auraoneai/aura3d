@@ -9,7 +9,7 @@ README that touches one of these areas uses the scope stated here.
 
 ## Release limits
 
-Aura3D 5.9.0 is the current release target for the browser game and interactive
+Aura3D 5.9.1 is the current release for the browser game and interactive
 3D engine. Prior real-GPU acceptance covered 30 live games. Each capability
 claim is tied to its public API, package, route, and retained evidence, and a
 route's visual approval covers that route.

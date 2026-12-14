@@ -1,11 +1,11 @@
 # Site Map
 
-Version: 5.9.0
+Version: 5.9.1
 
-Release target: Aura3D 5.9.0.
+Current release: Aura3D 5.9.1.
 
 Date: 2026-10-15
-Status: Aura3D 5.9.0 site map
+Status: Aura3D 5.9.1 site map
 
 ## Public Marketing Pages
 

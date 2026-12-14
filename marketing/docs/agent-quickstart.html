@@ -25,7 +25,7 @@
 <link rel="preload" href="/fonts/din-pro/DINPro-Regular.woff" as="font" type="font/woff" crossorigin />
 <link rel="preload" href="/fonts/din-pro/DINPro-Medium.woff" as="font" type="font/woff" crossorigin />
 <meta name="theme-color" content="#fbfbf8" />
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","@id":"https://aura3d.auraone.ai/docs/agent-quickstart#article","headline":"Quickstart: Build a 3D product viewer with Aura3D","description":"Create a product viewer with a model, studio lighting, and an orbit camera. Everything you need for the first frame comes with the starter.","url":"https://aura3d.auraone.ai/docs/agent-quickstart","mainEntityOfPage":{"@type":"WebPage","@id":"https://aura3d.auraone.ai/docs/agent-quickstart#webpage","url":"https://aura3d.auraone.ai/docs/agent-quickstart","isPartOf":{"@id":"https://aura3d.auraone.ai/#website"}},"dateModified":"2026-12-09","inLanguage":"en","author":{"@id":"https://aura3d.auraone.ai/#organization"},"publisher":{"@id":"https://aura3d.auraone.ai/#organization"},"image":"https://aura3d.auraone.ai/previews/docs/agent-quickstart.jpg?v=54301f77b319","about":{"@type":"SoftwareApplication","@id":"https://aura3d.auraone.ai/#software","name":"Aura3D","applicationCategory":"DeveloperApplication","operatingSystem":"Web","softwareVersion":"5.9.0"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","@id":"https://aura3d.auraone.ai/docs/agent-quickstart#article","headline":"Quickstart: Build a 3D product viewer with Aura3D","description":"Create a product viewer with a model, studio lighting, and an orbit camera. Everything you need for the first frame comes with the starter.","url":"https://aura3d.auraone.ai/docs/agent-quickstart","mainEntityOfPage":{"@type":"WebPage","@id":"https://aura3d.auraone.ai/docs/agent-quickstart#webpage","url":"https://aura3d.auraone.ai/docs/agent-quickstart","isPartOf":{"@id":"https://aura3d.auraone.ai/#website"}},"dateModified":"2026-12-09","inLanguage":"en","author":{"@id":"https://aura3d.auraone.ai/#organization"},"publisher":{"@id":"https://aura3d.auraone.ai/#organization"},"image":"https://aura3d.auraone.ai/previews/docs/agent-quickstart.jpg?v=54301f77b319","about":{"@type":"SoftwareApplication","@id":"https://aura3d.auraone.ai/#software","name":"Aura3D","applicationCategory":"DeveloperApplication","operatingSystem":"Web","softwareVersion":"5.9.1"}}</script>
 <link rel="stylesheet" href="/marketing/src/styles.css" />
 <link rel="stylesheet" href="/marketing/src/docs.css" />
 </head>
@@ -46,13 +46,13 @@
       <a class="guide-breadcrumb" href="/docs/">Aura3D documentation</a>
       <h1>Your first 3D scene</h1>
       <p class="hero-lede">Run <code>npx create-aura3d@latest my-scene --template product-viewer</code> to get a product viewer with a model, studio lighting and an orbit camera. Everything you need for the first frame comes with the starter.</p>
-      <p class="doc-byline">By <a href="/docs/#editorial-transparency">Aura3D Engineering Team</a> (AuraOne, Inc.) · Published <time datetime="2026-06-02">June 2, 2026</time> · Updated <time datetime="2026-12-09">December 9, 2026</time> · Aura3D 5.9.0</p>
+      <p class="doc-byline">By <a href="/docs/#editorial-transparency">Aura3D Engineering Team</a> (AuraOne, Inc.) · Published <time datetime="2026-06-02">June 2, 2026</time> · Updated <time datetime="2026-12-09">December 9, 2026</time> · Aura3D 5.9.1</p>
 
     </div>
     <aside class="doc-hero-panel">
 
       <div class="guide-code-head"><span>Terminal</span><button type="button" data-copy-target="#guide-sample"><span data-copy-label aria-live="polite">Copy</span></button></div>
-      <pre class="code doc-code" id="guide-sample"><!--email_off--><code>npx create-aura3d@5.9.0 my-scene --template product-viewer
+      <pre class="code doc-code" id="guide-sample"><!--email_off--><code>npx create-aura3d@5.9.1 my-scene --template product-viewer
 cd my-scene
 npm install
 npm run dev</code><!--/email_off--></pre>
@@ -61,7 +61,7 @@ npm run dev</code><!--/email_off--></pre>
 </header>
 <nav class="guide-topics" aria-label="Documentation topics"><div class="wrap"><a href="/docs/">Guides</a><a aria-current="page" href="/docs/agent-quickstart">Quickstart</a><a href="/docs/templates">Templates</a><a href="/docs/api">API</a><a href="/docs/assets">Assets</a><a href="/docs/deployment">Deployment</a><a href="/docs/aura3d-vs-threejs">vs. Three.js</a><a href="/docs/migrate-from-threejs">Migrate</a><a href="/docs/agent-rules">Agent setup</a><a href="/docs/evidence">Evidence</a><a href="/docs/claims">Capabilities</a></div></nav>
 <section class="section-tight"><div class="wrap guide-steps">
-  <aside class="doc-takeaways" aria-labelledby="takeaways-title"><h2 id="takeaways-title">Key takeaways</h2><ul><li>One command (<code>npx create-aura3d@5.9.0 my-scene --template product-viewer</code>) scaffolds a Vite TypeScript app with studio lighting, orbit controls and a typed GLB.</li><li>Every scaffold ships <code>llms.txt</code> and 14 Aura3D agent skills so Claude, Cursor or Codex read the public API before writing code.</li><li>Register custom GLB or glTF files with <code>aura3d assets add</code> so typos become TypeScript compile errors instead of runtime 404s.</li><li>Run <code>npm run build</code> and <code>npx @aura3d/cli@5.9.0 check-deploy --dist dist --browser</code> before uploading static output.</li></ul></aside>
+  <aside class="doc-takeaways" aria-labelledby="takeaways-title"><h2 id="takeaways-title">Key takeaways</h2><ul><li>One command (<code>npx create-aura3d@5.9.1 my-scene --template product-viewer</code>) scaffolds a Vite TypeScript app with studio lighting, orbit controls and a typed GLB.</li><li>Every scaffold ships <code>llms.txt</code> and 14 Aura3D agent skills so Claude, Cursor or Codex read the public API before writing code.</li><li>Register custom GLB or glTF files with <code>aura3d assets add</code> so typos become TypeScript compile errors instead of runtime 404s.</li><li>Run <code>npm run build</code> and <code>npx @aura3d/cli@5.9.1 check-deploy --dist dist --browser</code> before uploading static output.</li></ul></aside>
   <h2>How do you create and edit your first Aura3D scene?</h2>
   <ol><li><h3>Open the local viewer</h3><p>Run the four commands above in a terminal with Node.js and npm installed. Open the local URL printed by Vite. Drag to orbit the model on its plinth.</p></li>
   <li><h3>Change the framing</h3><p>In <code>src/main.ts</code>, find <code>camera.frameAsset(assets.product, …)</code>. Change its <code>padding</code> from <code>1.6</code> to <code>2</code> and save. The camera leaves more space around the model.</p></li>

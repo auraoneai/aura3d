@@ -7,7 +7,7 @@
 
 **Aura3D is a TypeScript 3D engine for browser games and interactive 3D apps, with its own WebGPU renderer and WebGL2 fallback.** It is a three.js alternative that ships the whole engine around the renderer: typed and licensed assets, AI-generated 3D models and motion, lighting looks, a game kit, physics, worker rendering and deploy checks, in one package with one typed API.
 
-Built for agent-written browser 3D; people who write it by hand use the same API. It tracks three.js 0.187.0 (r187) with a public, row-by-row [parity matrix](https://github.com/auraoneai/aura3d/tree/main/docs/comparisons/threejs-r187-parity): 798 capabilities, each marked equivalent, weaker, missing or not applicable. See the [5.9.0 release notes](CHANGELOG.md#590-unreleased) for the latest additions. MIT licensed.
+Built for agent-written browser 3D; people who write it by hand use the same API. It tracks three.js 0.187.0 (r187) with a public, row-by-row [parity matrix](https://github.com/auraoneai/aura3d/tree/main/docs/comparisons/threejs-r187-parity): 798 capabilities, each marked equivalent, weaker, missing or not applicable. See the [5.9.0 release notes](CHANGELOG.md#590-2026-12-14) for the latest additions. MIT licensed.
 
 [![Apex Overdrive, a browser racing game built with Aura3D](https://raw.githubusercontent.com/auraoneai/aura3d/main/evidence/apex-overdrive/screens/final/1280-05-boost.jpg)](https://aura3d.auraone.ai/apps/showcase-roadster-rush/)
 

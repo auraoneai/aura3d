@@ -1,8 +1,8 @@
 # Migrating three.js code to Aura3D
 
-Version: 5.9.0
+Version: 5.9.1
 
-Release target: Aura3D 5.9.0.
+Current release: Aura3D 5.9.1.
 
 ## Current migration surface
 

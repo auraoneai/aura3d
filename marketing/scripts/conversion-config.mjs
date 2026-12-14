@@ -224,7 +224,7 @@ export function buildAttributedUrl(targetHref, { slug, placement, product, inten
 /**
  * Resolve offering-matched conversion CTAs and attribution URLs for a docs slug.
  */
-export function resolveDocsConversion(slug, version = "5.9.0") {
+export function resolveDocsConversion(slug, version = "5.9.1") {
   const trackKey = SLUG_TO_TRACK[slug] ?? "engine-sdk";
   const track = TRACKS[trackKey];
   const command = track.commandTemplate.replaceAll("{{VERSION}}", version);

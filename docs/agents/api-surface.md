@@ -114,7 +114,7 @@ remains subject to the current candidate's package checks.
 
 ## three.js r187 parity surface (5.9.0)
 
-5.9.0 adds material-level wireframe, full Radiance HDR axis/sign support, WebGPU shader-graph derivatives and TSL `fwidth`, PBR displacement, alpha and light-map slots, and cube-camera roughness filtering and off-center probes. See the [5.9.0 changelog](../../CHANGELOG.md#590-unreleased) for the wider set of additions.
+5.9.0 adds material-level wireframe, full Radiance HDR axis/sign support, WebGPU shader-graph derivatives and TSL `fwidth`, PBR displacement, alpha and light-map slots, and cube-camera roughness filtering and off-center probes. See the [5.9.0 changelog](../../CHANGELOG.md#590-2026-12-14) for the wider set of additions.
 
 For the 5.8.0 additions and changes existing code sees, see `docs/comparisons/threejs-r187-parity/updates/` and `docs/migration/games-update-threejs-parity.md`. Names to know:
 

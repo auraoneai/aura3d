@@ -62,7 +62,7 @@ but passes in CI.
 ## Upgrading a project to 5.9.0
 
 5.9.0 extends r187 parity while retaining 5.8.1 as the compatibility baseline.
-See https://github.com/auraoneai/aura3d/blob/main/CHANGELOG.md#590-unreleased
+See https://github.com/auraoneai/aura3d/blob/main/CHANGELOG.md#590-2026-12-14
 for what's new. If upgrading from before 5.8.0, review the changes below.
 
 ### Changes introduced in 5.8.0
