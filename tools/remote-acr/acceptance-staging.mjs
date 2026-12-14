@@ -62,6 +62,29 @@ export function referencedAcceptanceRoots(root, specs, readText = path => readFi
   return [...kept].sort();
 }
 
+const APP_DIR = /(?:^|[^A-Za-z0-9_.-])apps\/([A-Za-z0-9][A-Za-z0-9_-]*)(?=[/"'`\s]|$)/gm;
+
+/**
+ * App folders (`apps/<slug>`) that the selected specs name and that exist under
+ * `root`, for the legacy context, which stages only shared app styles plus
+ * EXTRA_DIRS. Only the spec files are scanned: shared helpers mention apps in
+ * passing and would stage unrelated games. Selectors that are not files
+ * (`--grep=@tag`) are skipped and a `:line` suffix is ignored.
+ */
+export function referencedAppDirs(root, specs, readText = path => readFileSync(resolve(root, path), 'utf8')) {
+  const dirs = new Set();
+  for (const selector of specs) {
+    if (selector.startsWith('-') || selector.startsWith('@')) continue;
+    let text;
+    try { text = readText(selector.replace(/:\d+$/, '')); } catch { continue; }
+    for (const [, slug] of text.matchAll(APP_DIR)) {
+      const dir = `apps/${slug}`;
+      try { if (lstatSync(resolve(root, dir)).isDirectory()) dirs.add(dir); } catch { /* not an app folder */ }
+    }
+  }
+  return [...dirs].sort();
+}
+
 /**
  * Split gate inputs into staged and omitted paths. Only source-manifest paths
  * under an unreferenced omittable root are omitted; every report, archive,
@@ -223,6 +246,7 @@ const readNulList = path => readFileSync(path, 'utf8').split('\0').filter(Boolea
  *   select <nul-list> <gate> <record-out> <spec...>   rewrite the list, write the record
  *   verify-context <context> <nul-list> <spec...>     staged-context omission check
  *   place-job-paths <context> <gate>                  source5: copy retained files to their in-job paths
+ *   app-dirs <spec...>                                legacy context: apps/<slug> folders the specs name
  */
 export function main(argv) {
   const [command, ...rest] = argv;
@@ -245,6 +269,8 @@ export function main(argv) {
     if (!context || !gatePath) throw new Error('place-job-paths requires <context> <gate>');
     const placed = placeJobPaths(context, jobPathPlacements(JSON.parse(readFileSync(resolve(context, gatePath), 'utf8'))));
     process.stdout.write(`   job paths  : ${placed.length} retained files placed at their in-job paths (SHA-256 verified)\n`);
+  } else if (command === 'app-dirs') {
+    for (const dir of referencedAppDirs('.', rest)) process.stdout.write(`${dir}\n`);
   } else if (command === 'verify-context') {
     const [context, listPath, ...specs] = rest;
     if (!context || !listPath) throw new Error('verify-context requires <context> <list> <spec...>');

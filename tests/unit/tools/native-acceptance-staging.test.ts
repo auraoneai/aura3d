@@ -7,6 +7,7 @@ import {
   assertStagedContext,
   isOmittableAcceptancePath,
   referencedAcceptanceRoots,
+  referencedAppDirs,
   selectAcceptanceStaging
 } from "../../../tools/remote-acr/acceptance-staging.mjs";
 
@@ -50,6 +51,26 @@ describe("browser acceptance upload selection", () => {
     });
     expect(referencedAcceptanceRoots(root, ["tests/browser/a.spec.ts"])).toEqual(["evidence/"]);
     expect(referencedAcceptanceRoots(root, ["tests/browser/b.spec.ts"])).toEqual([]);
+  });
+});
+
+describe("legacy context app folders", () => {
+  it("stages the apps/<slug> folders a selected spec routes to, without EXTRA_DIRS", () => {
+    const root = tree({
+      "tests/browser/game.spec.ts": 'import { h } from "./helper";\nconst APP = "/apps/showcase-bunker-zero/";\n// apps/<app>/public\n',
+      "tests/browser/helper.ts": 'export const h = "/apps/showcase-top-tennis/";\n',
+      "tests/browser/other.spec.ts": 'await page.goto("/apps/showcase-pip/index.html"); const gone = "/apps/showcase-removed/";\n',
+      "apps/showcase-bunker-zero/index.html": "<html></html>",
+      "apps/showcase-top-tennis/index.html": "<html></html>",
+      "apps/showcase-pip/index.html": "<html></html>"
+    });
+    expect(referencedAppDirs(root, ["tests/browser/game.spec.ts"])).toEqual(["apps/showcase-bunker-zero"]);
+    expect(referencedAppDirs(root, ["--grep=@g3", "tests/browser/other.spec.ts:12", "tests/browser/game.spec.ts", "tests/browser/missing.spec.ts"]))
+      .toEqual(["apps/showcase-bunker-zero", "apps/showcase-pip"]);
+  });
+
+  it("finds the Bunker Zero route in its audit-fix spec", () => {
+    expect(referencedAppDirs(process.cwd(), ["tests/browser/audit-fix/bunker-zero.spec.ts"])).toEqual(["apps/showcase-bunker-zero"]);
   });
 });
 
