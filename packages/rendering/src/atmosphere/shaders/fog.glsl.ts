@@ -11,7 +11,7 @@
 //   u_fogB = (near, far, maxOpacity, 0)
 // so sky/VFX/geometry never seam.
 
-export const PRD07_FOG_CHUNK_GLSL = `
+const fogUniformHeader = `
 #ifndef A3D_PRD07_FOG_CHUNK
 #define A3D_PRD07_FOG_CHUNK
 #ifndef A3D_MAX_FOG_VOLUMES
@@ -20,10 +20,9 @@ export const PRD07_FOG_CHUNK_GLSL = `
 uniform vec4 u_fogA;   // σ_d, σ_h, b, h0 — mode 6: density, heightFalloff, heightReference, legacyMode
 uniform vec4 u_fogB;   // start, maxOpacity, sunInscatter, anisotropy g — mode 6: near, far, maxOpacity, 0
 // #880: the C-02 generator's fog_default chunk already declares u_fogColor
-// (same meaning) under FOG_LINEAR / FOG_EXP / FOG_EXP2 / FOG_HEIGHT and is emitted
-// before feature declarations, so share it instead of redeclaring.
-#if !defined(FOG_LINEAR) && !defined(FOG_EXP) && !defined(FOG_EXP2) && !defined(FOG_HEIGHT)
-uniform vec3 u_fogColor;
+`;
+
+const fogFunctions = `uniform vec3 u_fogColor;
 #endif
 uniform vec3 u_fogAbsorption; uniform float u_fogMode;  // 0 off,1 height,2 exp,3 exp2,4 linear,5 absorption,6 legacy-parity
 uniform float u_fogNear; uniform float u_fogFar;                               // linear (mode 4) + legacy-parity distances
@@ -92,9 +91,9 @@ float a3dFogVolumesTau(vec3 c, vec3 v, float d) {
   return tau;
 }
 
-float a3dLegacyFogFactor(vec3 worldPosition) {
-  // u_fogMode == 6.0 — distance-based fog over the aliased slots.
-  float distanceToCamera = length(u_cameraPosition - worldPosition);
+`;
+
+const legacyFogFactorBody = `  float distanceToCamera = length(u_cameraPosition - worldPosition);
   float factor = 0.0;
   float legacyMode = u_fogA.w;
   if (legacyMode < 1.5) {
@@ -111,7 +110,61 @@ float a3dLegacyFogFactor(vec3 worldPosition) {
   return clamp(factor * heightMultiplier, 0.0, 1.0) * clamp(u_fogB.z, 0.0, 1.0);
 }
 
-float a3dFogAmount(vec3 worldPos, float viewDepth) {
+`;
+
+const fogInscatter = `vec3 a3dFogInscatter(vec3 v) {
+  float g = u_fogB.w; float mu = dot(v, u_sunDirection);
+  float hg = (1.0 - g * g) / (12.5663706 * pow(1.0 + g * g - 2.0 * g * mu, 1.5));
+  return u_fogColor + u_sunColor * hg * u_fogB.z;
+}
+
+`;
+
+const fogChunkEnd = `#endif // A3D_PRD07_FOG_CHUNK
+`;
+
+/** The shader source shipped in 5.8.1. */
+export const PRD07_FOG_CHUNK_GLSL = `${fogUniformHeader}// (same meaning) under FOG_LINEAR / FOG_EXP2 / FOG_HEIGHT and is emitted
+// before feature declarations, so share it instead of redeclaring.
+#if !defined(FOG_LINEAR) && !defined(FOG_EXP2) && !defined(FOG_HEIGHT)
+${fogFunctions}float a3dLegacyFogFactor(vec3 worldPosition) {
+  // u_fogMode == 6.0 — verbatim a3dEnvironmentFogFactor over the aliased slots.
+${legacyFogFactorBody}float a3dFogAmount(vec3 worldPos) {
+  if (u_fogMode == 6.0) return a3dLegacyFogFactor(worldPos);
+  vec3 r = worldPos - u_cameraPosition; float d = length(r); vec3 v = r / max(d, 1e-5);
+  float tau = (u_fogMode == 1.0) ? a3dHeightFogTau(u_cameraPosition, v, d)
+            : (u_fogMode == 2.0) ? u_fogA.x * d
+            : (u_fogMode == 3.0) ? (u_fogA.x * d) * (u_fogA.x * d) : 0.0;
+  tau += a3dFogVolumesTau(u_cameraPosition, v, d);
+  float f = (u_fogMode == 4.0) ? clamp((d - u_fogNear) / (u_fogFar - u_fogNear), 0.0, 1.0) : 1.0 - exp(-tau);
+  return min(f, u_fogB.y);
+}
+
+${fogInscatter}vec3 a3dApplyFog(vec3 color, vec3 worldPos) {                  // stable entry point (PRD 10)
+  if (u_fogMode == 0.0) return color;
+  vec3 r = worldPos - u_cameraPosition; vec3 v = normalize(r);
+  if (u_fogMode == 5.0) { vec3 T = exp(-u_fogAbsorption * length(r)); return color * T + u_fogColor * (1.0 - T); }
+#if defined(FOG_VOLUMETRIC)
+  // Consumer contract: a FOG_VOLUMETRIC program defines a3dSampleFroxel()
+  // before this chunk. Forward programs never set FOG_VOLUMETRIC; the froxel
+  // volume is composited there by VolumetricFogPass apply (§8.7).
+  vec4 s = a3dSampleFroxel(worldPos);                          // rgb inscatter, a transmittance
+  color = color * s.a + s.rgb;                                 // near part from the volume
+#endif
+  float f = a3dFogAmount(worldPos);
+  // Mode 6 (legacy parity): the legacy formula has no sun inscatter — u_fogB.z
+  // is maxOpacity, NOT sunInscatter. Blend to the plain fog colour.
+  vec3 fogged = (u_fogMode == 6.0) ? u_fogColor : a3dFogInscatter(v);
+  return mix(color, fogged, f);
+}
+${fogChunkEnd}` as const;
+
+export const PRD07_VIEW_DEPTH_FOG_CHUNK_GLSL = `${fogUniformHeader}// (same meaning) under FOG_LINEAR / FOG_EXP / FOG_EXP2 / FOG_HEIGHT and is emitted
+// before feature declarations, so share it instead of redeclaring.
+#if !defined(FOG_LINEAR) && !defined(FOG_EXP) && !defined(FOG_EXP2) && !defined(FOG_HEIGHT)
+${fogFunctions}float a3dLegacyFogFactor(vec3 worldPosition) {
+  // u_fogMode == 6.0 — distance-based fog over the aliased slots.
+${legacyFogFactorBody}float a3dFogAmount(vec3 worldPos, float viewDepth) {
   if (u_fogMode == 6.0) return a3dLegacyFogFactor(worldPos);
   vec3 r = worldPos - u_cameraPosition; float d = length(r); vec3 v = r / max(d, 1e-5);
   float depth = viewDepth >= 0.0 ? viewDepth : d;
@@ -129,13 +182,7 @@ float a3dFogAmount(vec3 worldPos, float viewDepth) {
 
 float a3dFogAmount(vec3 worldPos) { return a3dFogAmount(worldPos, -1.0); }
 
-vec3 a3dFogInscatter(vec3 v) {
-  float g = u_fogB.w; float mu = dot(v, u_sunDirection);
-  float hg = (1.0 - g * g) / (12.5663706 * pow(1.0 + g * g - 2.0 * g * mu, 1.5));
-  return u_fogColor + u_sunColor * hg * u_fogB.z;
-}
-
-vec3 a3dApplyFogAtDepth(vec3 color, vec3 worldPos, float viewDepth) {
+${fogInscatter}vec3 a3dApplyFogAtDepth(vec3 color, vec3 worldPos, float viewDepth) {
   if (u_fogMode == 0.0) return color;
   vec3 r = worldPos - u_cameraPosition; vec3 v = normalize(r);
   if (u_fogMode == 5.0) { vec3 T = exp(-u_fogAbsorption * length(r)); return color * T + u_fogColor * (1.0 - T); }
@@ -153,8 +200,7 @@ vec3 a3dApplyFogAtDepth(vec3 color, vec3 worldPos, float viewDepth) {
   return mix(color, fogged, f);
 }
 vec3 a3dApplyFog(vec3 color, vec3 worldPos) { return a3dApplyFogAtDepth(color, worldPos, -1.0); }
-#endif // A3D_PRD07_FOG_CHUNK
-`;
+${fogChunkEnd}` as const;
 
 export const PRD07_FOG_SHADER_MARKER = "a3d_prd07_fog_v2";
 

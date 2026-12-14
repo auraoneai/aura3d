@@ -235,6 +235,12 @@ describe("WP-05 Stutter Traps A–C & postBridge dynamic renderScale", () => {
     expect(cascades.has(1)).toBe(true);
   });
 
+  it("keeps exponential fog variants and honors the optional warmup budget", () => {
+    const input = { materials: [{ fog: "exp" as const, lighting: "lit" as const }], includeDepth: false };
+    expect(collectWarmupFeatures(input, "high").map((features) => features.fog)).toContain("exp");
+    expect(() => collectWarmupFeatures(input, "high", 0)).toThrow(/more than 0 generated program variants/);
+  });
+
   it("Trap C: shadowSystemStructuralKey excludes mapSize/cascades and invokes ShadowSystem.retune", () => {
     const base: ShadowSystemConfigInput = {
       enabled: true,

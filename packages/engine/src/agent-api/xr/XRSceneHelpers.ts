@@ -117,7 +117,7 @@ export function attachXRSceneHelpers(runtime: AuraXRRuntime, options: AuraXRScen
   // A runtime written against the earlier interface emits only "frame"; it still drives the helpers, once per sample.
   let poseTime: number | undefined;
   const removers = [
-    runtime.on("pose", ({ sample, time }) => { poseTime = time; helpers.update(sample); }),
+    runtime.on("pose", (event) => { if (event) { poseTime = event.time; helpers.update(event.sample); } }),
     runtime.on("frame", ({ sample, time }) => { if (time !== poseTime) helpers.update(sample); poseTime = undefined; }),
     runtime.on("sessionend", () => { poseTime = undefined; helpers.clear(); }),
     runtime.on("reset", () => helpers.clear()),

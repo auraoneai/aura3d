@@ -634,7 +634,7 @@ describe("native WebXR frame contracts (browser-shaped mocks; no device session)
     expect(xr.requestSession).toHaveBeenCalledWith("immersive-ar", expect.objectContaining({ optionalFeatures: ["depth-sensing"], depthSensing }));
     const live = vi.fn();
     const completed = vi.fn();
-    runtime.on("pose", ({ sample }) => live(sample.depth[0]));
+    runtime.on("pose", (event) => { if (event) live(event.sample.depth[0]); });
     runtime.on("frame", ({ sample }) => completed(sample.depth[0]));
     const view = { eye: "left" as const, projectionMatrix: identity(), transform: { matrix: identity(), inverse: { matrix: identity() } } };
     session.requestAnimationFrame.mock.calls[0]![0](100, { getViewerPose: () => ({ views: [view] }) });
@@ -689,7 +689,9 @@ describe("native WebXR frame contracts (browser-shaped mocks; no device session)
     const draw = (frame: A3DXRFrameLike) => session.requestAnimationFrame.mock.lastCall![0](100, frame);
     let pending: Promise<unknown> | undefined;
     let stale: (() => Promise<unknown>) | undefined;
-    const off = runtime.on("pose", ({ sample, createAnchor }) => {
+    const off = runtime.on("pose", (event) => {
+      if (!event) return;
+      const { sample, createAnchor } = event;
       const current = sample.hitTests[0]!;
       expect(current.matrix?.slice(12, 15)).toEqual([1, 2, 3]);
       pending = createAnchor!(current);
@@ -701,7 +703,7 @@ describe("native WebXR frame contracts (browser-shaped mocks; no device session)
     off();
     draw({ trackedAnchors: [anchor], getPose: () => ({ transform: { matrix: matrixAt(4, 5, 6) } }) });
     expect(runtime.lastSample?.anchors).toEqual([{ id: handle.id, matrix: Array.from(matrixAt(4, 5, 6)) }]);
-    runtime.on("pose", ({ sample, createAnchor }) => { pending = createAnchor!(sample.hitTests[0]!); });
+    runtime.on("pose", (event) => { if (event) pending = event.createAnchor!(event.sample.hitTests[0]!); });
     draw({ getHitTestResults: () => [hit] });
     await runtime.exit();
     waiting.resolve(late);

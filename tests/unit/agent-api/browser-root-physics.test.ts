@@ -1,7 +1,8 @@
+import { PhysicsWorld } from "@aura3d/physics";
 import { expect, it, vi } from "vitest";
 import { createAuraAppWithPhysicsWorldAccess } from "../../../packages/engine/src/agent-api/app/createAuraAppCore.js";
 import { primitives, scene } from "../../../packages/engine/src/agent-api/index.js";
-import { ensurePhysics, PhysicsWorld } from "../../../packages/engine/src/public/browser-physics.js";
+import { ensurePhysics } from "../../../packages/engine/src/public/browser-physics.js";
 import { legacyPhysicsWorldAccess } from "../../../packages/engine/src/public/browser-physics-access.js";
 
 // Model the packed browser condition selected by the dist rewrite.

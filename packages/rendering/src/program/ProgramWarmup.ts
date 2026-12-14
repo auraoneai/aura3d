@@ -36,6 +36,11 @@ function tierShadowSettings(tier: AuraQualityTier): ProgramFeatures["shadows"] {
   return { cascades: shadow.cascades, pcfTaps: Math.min(9, width * width) as 1 | 4 | 9, localShadows: shadow.localShadowLights, contact: shadow.contact };
 }
 
+type LegacyWarmupFeatures = ProgramFeatures & { readonly fog: Exclude<ProgramFeatures["fog"], "exp"> };
+type LegacyWarmupInput = WarmupInput & { readonly materials: readonly Partial<LegacyWarmupFeatures>[] };
+
+export function collectWarmupFeatures(input: WarmupInput, tier: AuraQualityTier, maxVariants?: number): ProgramFeatures[];
+export function collectWarmupFeatures(input: LegacyWarmupInput, tier: AuraQualityTier, maxVariants?: number): LegacyWarmupFeatures[];
 export function collectWarmupFeatures(input: WarmupInput, tier: AuraQualityTier, maxVariants?: number): ProgramFeatures[] {
   const seen = new Set<string>();
   const out: ProgramFeatures[] = [];

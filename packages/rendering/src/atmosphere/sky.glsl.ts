@@ -4,7 +4,7 @@
 
 import { registerShaderChunk, type ShaderChunk } from "../contracts/program";
 import type { SkyProgramDefines } from "./SkyEval";
-import { PRD07_FOG_CHUNK_GLSL } from "./shaders/fog.glsl";
+import { PRD07_VIEW_DEPTH_FOG_CHUNK_GLSL } from "./shaders/fog.glsl";
 import { SKY_GRADIENT_GLOW_CAPACITY, SKY_GRADIENT_MID_CAPACITY } from "./GradientSky";
 
 export const SKY_SHADER_MARKER = "aura3d.prd07.sky";
@@ -334,7 +334,7 @@ export function skyFragmentSource(d: SkyProgramDefines): string {
   // precision statement and its camera/sun uniforms: prepended before FRAG
   // it hit "no default precision" and used u_cameraPosition before its
   // declaration, so every fogged sky failed to compile on WebGL2.
-  return `#version 300 es\n${defines(d)}${FRAG.replace(SKY_FOG_CHUNK_SLOT, d.fog ? PRD07_FOG_CHUNK_GLSL : "")}`;
+  return `#version 300 es\n${defines(d)}${FRAG.replace(SKY_FOG_CHUNK_SLOT, d.fog ? PRD07_VIEW_DEPTH_FOG_CHUNK_GLSL : "")}`;
 }
 
 export const SKY_CHUNKS: readonly ShaderChunk[] = [

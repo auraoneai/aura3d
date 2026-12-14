@@ -36,8 +36,9 @@ export const xr = Object.freeze({
    * import { createAuraApp, scene, xr } from "@aura3d/engine";
    *
    * const app = createAuraApp(document.querySelector("canvas")!, { scene: scene() });
-   * app.xr?.on("pose", ({ sample }) => {
-   *   for (const eye of sample.depth) console.log(eye.eye, xr.readDepthMeters(eye, 0.5, 0.5));
+   * app.xr?.on("pose", (event) => {
+   *   if (!event) return;
+   *   for (const eye of event.sample.depth) console.log(eye.eye, xr.readDepthMeters(eye, 0.5, 0.5));
    * });
    */
   readDepthMeters: readXRDepthMeters,

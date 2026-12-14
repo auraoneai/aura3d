@@ -143,6 +143,19 @@ describe("package/dist root gate parity", () => {
     expect(engine["resolved"]).toContain("/dist/engine/public/index.js");
   });
 
+  test("the legacy physics subpath also prepares the browser root's eager physics", () => {
+    const script = `
+      import assert from "node:assert/strict";
+      import { ensurePhysics, PhysicsWorld } from "@aura3d/engine/physics";
+      import { legacyPhysicsWorldAccess } from "#aura3d/legacy-physics-access";
+      assert.match(import.meta.resolve("@aura3d/engine/physics"), /\\/dist\\/physics\\/index\\.js$/);
+      assert.throws(() => legacyPhysicsWorldAccess.requireReady(), /preloadPhysics/);
+      assert.ok(await ensurePhysics());
+      assert.equal(legacyPhysicsWorldAccess.requireReady(), PhysicsWorld);
+    `;
+    execFileSync(process.execPath, ["--conditions=browser", "--input-type=module", "-e", script], { cwd: repoRoot });
+  });
+
   test("built CLI bin exposes the public root-gate command surface", () => {
     const rootHelp = runCli("--help");
     const addHelp = runCli("assets", "add", "--help");
