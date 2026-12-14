@@ -44,6 +44,11 @@ import { cameraDepthOf, clipRangeFromViewProjection, type CascadeFitterCameraDep
 import { runtimeQualityDeviceStateFor } from "../quality/RuntimeQualityGovernor";
 import { contactHardeningReceiver } from "./ContactHardening";
 import { frozenShadowKey, recordShadowRender, reusableShadowFrame, shadowUpdateRequestOf, shadowUpdateStats, type ShadowUpdateStats } from "./ShadowUpdatePolicy";
+import {
+  prd02ShadowSystemDiagnostics,
+  recordPrd02ShadowDiagnostics,
+  type Prd02ShadowDiagnostics
+} from "./Prd02ShadowDiagnostics";
 
 /** Uniform the `a3d_prd02_shadow_lookup` chunk declares (C-11); marks a lookup consumer. */
 export const PRD02_SHADOW_LOOKUP_UNIFORM = "u_prd02CascadeCompare0";
@@ -419,8 +424,11 @@ export function executePrd02BridgedShadowMap(input: Prd02BridgeInput): ForwardSh
   bridgedFrames.delete(input.device);
   const observed = takeFrameObservation(input.device);
   lastBridgeDevice = input.device;
-  const bail = (reason: string): undefined => {
+  const bail = (reason: string, diagnostics?: Prd02ShadowDiagnostics): undefined => {
     bridgeReasons.set(input.device, reason);
+    if (reason !== "lookup-consumer") {
+      recordPrd02ShadowDiagnostics(input.device, diagnostics ?? { shadows: [], droppedFeatures: [] });
+    }
     return undefined;
   };
   if (!readPrd02KillSwitches(input.source).shadows) return bail("kill-switch");
@@ -474,6 +482,10 @@ export function executePrd02BridgedShadowMap(input: Prd02BridgeInput): ForwardSh
   if (reused) {
     bridgeReasons.set(input.device, "reused");
     bridgedFrames.set(input.device, reused.frame);
+    recordPrd02ShadowDiagnostics(
+      input.device,
+      prd02ShadowSystemDiagnostics(reused.frame.config, reused.frame.system, true)
+    );
     return reused.result;
   }
   const rendered = (result: ForwardShadowMapOptions): ForwardShadowMapOptions => {
@@ -502,8 +514,11 @@ export function executePrd02BridgedShadowMap(input: Prd02BridgeInput): ForwardSh
   });
   const localShadows = bridgeLocalShadows(uniforms, localLights, config);
   if (!sun) {
-    if (!localShadows.rawTexture && !localShadows.texture) return bail("no-local-tiles");
+    if (!localShadows.rawTexture && !localShadows.texture) {
+      return bail("no-local-tiles", prd02ShadowSystemDiagnostics(config, system, false));
+    }
     bridgedFrames.set(input.device, { uniforms, config, system });
+    recordPrd02ShadowDiagnostics(input.device, prd02ShadowSystemDiagnostics(config, system, true));
     return rendered(localOnlyShadowMap(localShadows));
   }
   const fits = system.cascadeFits();
@@ -511,8 +526,14 @@ export function executePrd02BridgedShadowMap(input: Prd02BridgeInput): ForwardSh
     const texture = uniforms.cascadeTextures[fit.index] ?? null;
     return texture ? { fit, map: bridgeShadowMap(texture, fit.drawViewProjection, config, fit.texelWorld) } : null;
   });
-  if (maps.length === 0 || maps.some((entry) => entry === null)) return bail(maps.length === 0 ? "no-cascade-fits" : "missing-cascade-texture");
+  if (maps.length === 0 || maps.some((entry) => entry === null)) {
+    return bail(
+      maps.length === 0 ? "no-cascade-fits" : "missing-cascade-texture",
+      prd02ShadowSystemDiagnostics(config, system, false)
+    );
+  }
   bridgedFrames.set(input.device, { uniforms, config, system });
+  recordPrd02ShadowDiagnostics(input.device, prd02ShadowSystemDiagnostics(config, system, true));
   const resolved = maps as { fit: (typeof fits)[number]; map: Omit<ForwardShadowMapOptions, "cascades"> }[];
   const first = resolved[0]!.map;
   if (resolved.length === 1) return rendered({ ...first, localShadows });

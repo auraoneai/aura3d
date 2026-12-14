@@ -51,7 +51,7 @@ import { appExtensionsAll } from "../../contracts/app.js";
 import { snapshotAuraAssetsOption } from "./assetsOptionSnapshot.js";
 import { diagnosticsSectionsAll } from "../../contracts/diagnostics.js";
 import { assertWarmupActive, beginRendererPrecompileRequest, waitForWarmup, type AuraQualityTier } from "@aura3d/rendering/contracts";
-import { bindShaderFailureStore, createShaderFailureStore, onShaderFailure, RenderDeviceError, setShaderFailureMode } from "@aura3d/rendering";
+import { bindShaderFailureStore, createShaderFailureStore, onShaderFailure, RenderDeviceError, setShaderFailureMode, type RenderDevice } from "@aura3d/rendering";
 import { createAuraRuntimeNodeRegistry, prepareRuntimeNodeWorldPose, runtimeNodeHandleForSceneNode, runtimeNodeParentedTransform } from "./runtimeNodes.js";
 import { setPrd01ModelMatrixCache } from "../compiler/renderInput.js";
 import { createModelMatrixCache, decomposeMatrix } from "../sceneGraph.js";
@@ -1949,10 +1949,13 @@ export function createAuraAppWithPhysicsWorldAccess(
       let attachedController: WebGLRenderController | undefined;
       const attachController = (controller: WebGLRenderController) => {
         attachedController = controller;
-        if (productionController === controller) return;
-        productionController = controller;
-        productionMountPending = false;
-        attachDeviceListeners(controller);
+        if (productionController !== controller) {
+          productionController = controller;
+          productionMountPending = false;
+          attachDeviceListeners(controller);
+        }
+        const device = (controller.auraRenderer as { readonly device?: RenderDevice } | undefined)?.device;
+        if (device) (app.lighting as { attachDevice?(device: RenderDevice): void } | undefined)?.attachDevice?.(device);
       };
       // The old mount may still be cancelling a decoder or waiting for a GPU
       // fence. Do not configure a new renderer on its canvas before it retires.
@@ -3017,6 +3020,10 @@ export function createAuraAppWithPhysicsWorldAccess(
   for (const ext of appExtensionsAll()) {
     const value = ext.create(app, { flags: qrFlags, options });
     (app as unknown as Record<string, unknown>)[ext.member] = value;
+    if (ext.member === "lighting") {
+      const device = (productionController?.auraRenderer as { readonly device?: RenderDevice } | undefined)?.device;
+      if (device) (value as { attachDevice?(device: RenderDevice): void } | undefined)?.attachDevice?.(device);
+    }
     if (ext.dispose) { const disposeExt = ext.dispose; extensionDisposers.push(() => disposeExt(value)); }
   }
   // Seal only after C-38 extensions have attached the app's effect system and
