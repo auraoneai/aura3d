@@ -6,6 +6,14 @@ Aura3D is a complete engine for browser games and interactive 3D apps. three.js 
 
 `@aura3d/engine` is a standalone engine: it has no `three` dependency and renders through its own `@aura3d/rendering` package. Every row below names its source. Per-capability status with code paths: [`comparisons/aura3d-capability-audit.md`](comparisons/aura3d-capability-audit.md).
 
+## 5.9.0 Three.js r187 parity and where Aura3D exceeds it
+
+Aura3D `5.9.0` completes the Three.js r187 parity implementation ([plan](./comparisons/threejs-r187-parity/plan/PR-1414-FULL-PARITY-AND-PRODUCTION.md), [ambition](./comparisons/threejs-r187-parity/plan/PR-1414-FULL-PARITY-AND-PRODUCTION-AMBITION.md)) with zero breaking changes from `5.8.1`:
+
+- **At Three.js r187 parity:** PBR materials (clearcoat, transmission/refraction, dispersion, displacement/alpha/lightmap slots, material-level wireframe, skin/hair/cloth), Radiance HDR (all axis/sign orders), off-center/roughness-blurred cube-camera probes, full-res Ultra GTAO and validated composable post-processing chains, shader-graph `dFdx`/`dFdy` + TSL `fwidth` lowering, `BatchedMesh` sorting + per-instance morphing/LOD + morph target colors, shared controls (`Orbit`, `Arcball`, `Drag`, `Trackball`, `Fly`, `FirstPerson`, `PointerLock`) + `FrustumArray`, WebAudio `setContext` + Doppler, and WebXR input/hand/plane/hit-test/depth/light-estimation APIs.
+- **Where Aura3D `5.9.0` exceeds Three.js:** One typed engine instead of 8+ separate packages — `looks.preset`, compile-time typed & hashed assets (`model(assets.x)`), `@aura3d/engine/game` kit (`createGame`, fixed-step loop, Rapier physics, audio synth, autoplay, QA hooks), `RuntimeQualityGovernor` with hysteresis, per-draw `app.diagnostics().look.report`, worker rendering, `check-deploy`, and AI-native authoring (`llms.txt`, agent skills, `assets generate`, `animation generate`).
+- **Verified `5.9.0` candidate metrics (software WebGL2 / SwiftShader):** 10 WebGL2 GL calls/frame (down from 210 → 49 → 10), 1/22 draw calls (`P4` pass), 3 first-load requests (`P5` pass), Forest 10k 191 s / 2.29× Three.js 4× MSAA (`P6` pass), 0% skinned-character luma diff (`Q1` pass), 12 lines / 178 tokens hello-cube (`D1` pass), 71 lines / 898 tokens shader-water (`D2` pass). Hardware-bound real-GPU `P7` and XR headset `C1` qualification remain open.
+
 ## A lit 3D product in 10 lines
 
 This file builds and renders on a stock `create-aura3d` project (`tools/bench-vs-threejs/tagline/aura-variants/hero.ts`):
