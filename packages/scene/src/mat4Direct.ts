@@ -56,8 +56,8 @@ export function transformPointDirect(m: ArrayLike<number>, point: ArrayLike<numb
   ];
 }
 
-/** `Matrix4.inverse` on tuples. Throws the same `RangeError`s for a singular matrix and a non-finite result. */
-export function invertMat4Direct(m: ArrayLike<number>): Mat4 {
+/** `Matrix4.inverse` into a caller-supplied 16-element buffer (zero allocation). Throws the same `RangeError`s as `invertMat4Direct`. */
+export function invertMat4DirectInto<T extends { [index: number]: number }>(m: ArrayLike<number>, out: T): T {
   const m0 = m[0]!, m1 = m[1]!, m2 = m[2]!, m3 = m[3]!, m4 = m[4]!, m5 = m[5]!, m6 = m[6]!, m7 = m[7]!;
   const m8 = m[8]!, m9 = m[9]!, m10 = m[10]!, m11 = m[11]!, m12 = m[12]!, m13 = m[13]!, m14 = m[14]!, m15 = m[15]!;
   const i0 = m5 * m10 * m15 - m5 * m11 * m14 - m9 * m6 * m15 + m9 * m7 * m14 + m13 * m6 * m11 - m13 * m7 * m10;
@@ -80,14 +80,28 @@ export function invertMat4Direct(m: ArrayLike<number>): Mat4 {
   const det = m0 * i0 + m1 * i4 + m2 * i8 + m3 * i12;
   // Same rule as Matrix4.inverse: no absolute epsilon; only a zero or non-finite determinant is singular.
   if (det === 0 || !Number.isFinite(det)) throw new RangeError("Matrix4 is singular.");
-  const out: number[] = [
-    i0 / det, i1 / det, i2 / det, i3 / det, i4 / det, i5 / det, i6 / det, i7 / det,
-    i8 / det, i9 / det, i10 / det, i11 / det, i12 / det, i13 / det, i14 / det, i15 / det
-  ];
-  for (let i = 0; i < 16; i += 1) {
-    if (!Number.isFinite(out[i])) throw new RangeError("Matrix4 inverse is not finite.");
+  const o0 = i0 / det, o1 = i1 / det, o2 = i2 / det, o3 = i3 / det;
+  const o4 = i4 / det, o5 = i5 / det, o6 = i6 / det, o7 = i7 / det;
+  const o8 = i8 / det, o9 = i9 / det, o10 = i10 / det, o11 = i11 / det;
+  const o12 = i12 / det, o13 = i13 / det, o14 = i14 / det, o15 = i15 / det;
+  if (
+    !Number.isFinite(o0) || !Number.isFinite(o1) || !Number.isFinite(o2) || !Number.isFinite(o3) ||
+    !Number.isFinite(o4) || !Number.isFinite(o5) || !Number.isFinite(o6) || !Number.isFinite(o7) ||
+    !Number.isFinite(o8) || !Number.isFinite(o9) || !Number.isFinite(o10) || !Number.isFinite(o11) ||
+    !Number.isFinite(o12) || !Number.isFinite(o13) || !Number.isFinite(o14) || !Number.isFinite(o15)
+  ) {
+    throw new RangeError("Matrix4 inverse is not finite.");
   }
-  return out as Mat4;
+  out[0] = o0; out[1] = o1; out[2] = o2; out[3] = o3;
+  out[4] = o4; out[5] = o5; out[6] = o6; out[7] = o7;
+  out[8] = o8; out[9] = o9; out[10] = o10; out[11] = o11;
+  out[12] = o12; out[13] = o13; out[14] = o14; out[15] = o15;
+  return out;
+}
+
+/** `Matrix4.inverse` on tuples. Throws the same `RangeError`s for a singular matrix and a non-finite result. */
+export function invertMat4Direct(m: ArrayLike<number>): Mat4 {
+  return invertMat4DirectInto(m, new Array(16) as Mat4);
 }
 
 // The eight corners of a box in the order `Bounds3.transform` visits them: 1 selects the max coordinate.

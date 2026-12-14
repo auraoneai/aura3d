@@ -432,6 +432,7 @@ describe("app-bound VFX renderer frames", () => {
   it("continues renderer and device disposal when the managed loss unsubscribe throws", async () => {
     const target = canvas(), app = makeApp(target);
     try {
+      app.atmosphere!.setWetness(0.5);
       await app.ready();
       await app.readyStrict();
       const entry = mounted.find((candidate) => candidate.canvas === target)!;

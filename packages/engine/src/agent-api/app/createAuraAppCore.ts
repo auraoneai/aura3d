@@ -2131,6 +2131,46 @@ export function createAuraAppWithPhysicsWorldAccess(
             // left to bind, so it is the same normal absence, not a revoked authority.
             const prd07System = prd07SystemFor(app);
             if (!prd07System || prd07System.disposed) return undefined;
+            const systemRecord = prd07System as unknown as Record<string, unknown>;
+            let hasActivePrd07 = false;
+            for (const name of ["emitters", "volumes", "beams", "meshBatches", "batchHandles", "frameBatchMembers", "decalNodes"]) {
+              const map = systemRecord[name];
+              if (map instanceof Map && map.size > 0) { hasActivePrd07 = true; break; }
+            }
+            if (!hasActivePrd07) {
+              const ribbons = systemRecord["ribbons"] as { readonly trails?: Map<unknown, unknown> } | undefined;
+              if (ribbons?.trails instanceof Map && ribbons.trails.size > 0) hasActivePrd07 = true;
+            }
+            if (!hasActivePrd07) {
+              const atm = prd07System.atmosphere as unknown as Record<string, unknown> | undefined;
+              if (atm && (
+                (atm["sky"] !== null && atm["sky"] !== undefined) ||
+                (atm["fog"] !== null && atm["fog"] !== undefined) ||
+                (atm["fogTransition"] !== null && atm["fogTransition"] !== undefined) ||
+                (typeof atm["wetness"] === "number" && atm["wetness"] > 0) ||
+                (Array.isArray(atm["fogNodes"]) && atm["fogNodes"].length > 0) ||
+                (Array.isArray(atm["fogVolumeNodes"]) && atm["fogVolumeNodes"].length > 0)
+              )) {
+                hasActivePrd07 = true;
+              }
+            }
+            if (!hasActivePrd07) {
+              const activeSnapshot = (runtimeNodes as { sceneWithRuntimeAdditions?: () => AuraSceneSnapshot | undefined } | undefined)?.sceneWithRuntimeAdditions?.() ?? mountingSnapshot;
+              const flat = flattenAuraSceneNodes(activeSnapshot.nodes, qrFlags);
+              for (let i = 0; i < flat.length; i += 1) {
+                const node = flat[i]!;
+                if (node.kind === "effect") {
+                  const eff = (node as { readonly effect?: string }).effect;
+                  if (eff === "fog" || eff === "volumetric-fog" || eff === "particles" || eff === "particle-emitter" ||
+                      eff === "rain" || eff === "snow" || eff === "decal" || eff === "beam" || eff === "trail" ||
+                      eff === "flipbook-sprite" || eff === "vfx") {
+                    hasActivePrd07 = true;
+                    break;
+                  }
+                }
+              }
+            }
+            if (!hasActivePrd07) return undefined;
             if (scopedAtmosphere?.isLive()) return scopedAtmosphere;
             const authority = prd07MountAuthorityFor(app, canvas, runtimeOwner);
             if (!authority?.isLive()) return null;

@@ -3386,6 +3386,22 @@ export class ForwardPass extends BaseRenderPass {
    * required attributes) — previously constructed per item per frame. The
    * pipeline is a pure descriptor: no GL resources, safe to reuse.
    */
+  private static readonly pipelineFastCaches = new WeakMap<
+    RenderDevice,
+    WeakMap<Material, {
+      shader: RenderShaderProgram;
+      format: VertexFormat;
+      topology: string;
+      rev: number;
+      renderState: unknown;
+      flipped: boolean;
+      coverage: boolean;
+      weighted: string;
+      reversedDepth: boolean;
+      pipeline: RenderPipeline;
+    }>
+  >();
+
   private pipelineFor(
     device: RenderDevice,
     item: RenderItem,
@@ -3397,9 +3413,31 @@ export class ForwardPass extends BaseRenderPass {
     const depthConvention = device.getDepthConvention?.();
     const reversedDepth = depthConvention?.mode === "reversed";
     const itemState = renderStateForItem(baseMaterial.renderState, item, usesGeometryMatrix);
+    const flipped = itemState !== baseMaterial.renderState;
+    const topology = geometry.topology ?? "triangles";
+    const coverage = Boolean(this.options.nativeDepthCoverage);
+    const weighted = this.options.weightedTransparency?.phase ?? "none";
+    const rev = baseMaterial.getRevision();
+    let deviceFast = ForwardPass.pipelineFastCaches.get(device);
+    const fast = deviceFast?.get(baseMaterial);
+    if (
+      fast &&
+      fast.shader === shader &&
+      fast.format === geometry.vertexBuffer.format &&
+      fast.topology === topology &&
+      fast.rev === rev &&
+      fast.renderState === baseMaterial.renderState &&
+      fast.flipped === flipped &&
+      fast.coverage === coverage &&
+      fast.weighted === weighted &&
+      fast.reversedDepth === reversedDepth &&
+      fast.pipeline.shader === shader
+    ) {
+      return fast.pipeline;
+    }
     // Material compares and offsets are authored in standard-depth terms.
     const originalState = reversedDepth ? renderStateForDepthConvention(itemState, depthConvention) : itemState;
-    const renderState = this.options.nativeDepthCoverage ? { ...originalState,
+    const renderState = coverage ? { ...originalState,
       colorAttachments: [undefined, { colorWrite: [true, false, false, false] as const, blendMode: "opaque" as const }] }
       : this.options.weightedTransparency ? { ...originalState, ...this.options.weightedTransparency.bindings.state } : originalState;
     const vertexFormatId = ForwardPass.weakId(ForwardPass.vertexFormatIds, () => ForwardPass.nextVertexFormatId++, geometry.vertexBuffer.format);
@@ -3407,7 +3445,7 @@ export class ForwardPass extends BaseRenderPass {
     const attrsId = ForwardPass.weakId(ForwardPass.requiredAttributeIds, () => ForwardPass.nextRequiredAttributeId++, baseMaterial.requiredAttributes);
     // `renderStateForItem` returns the SAME object for the unflipped case, so
     // the flip bit is the only per-item term needed in the key.
-    const key = `${shader.id}|${vertexFormatId}|${geometry.topology ?? "triangles"}|${renderStateId}:${itemState === baseMaterial.renderState ? 0 : 1}|${attrsId}|coverage:${this.options.nativeDepthCoverage ? 1 : 0}|weighted:${this.options.weightedTransparency?.phase ?? "none"}|depth:${reversedDepth ? "reversed" : "standard"}`;
+    const key = `${shader.id}|${vertexFormatId}|${topology}|${renderStateId}:${flipped ? 1 : 0}|${attrsId}|coverage:${coverage ? 1 : 0}|weighted:${weighted}|depth:${reversedDepth ? "reversed" : "standard"}`;
     let cache = ForwardPass.pipelineCaches.get(device);
     if (!cache) {
       cache = new Map();
@@ -3428,6 +3466,35 @@ export class ForwardPass extends BaseRenderPass {
           : legacyRequiredAttributes(baseMaterial, item)
       });
       cache.set(key, pipeline);
+    }
+    if (!deviceFast) {
+      deviceFast = new WeakMap();
+      ForwardPass.pipelineFastCaches.set(device, deviceFast);
+    }
+    if (fast) {
+      fast.shader = shader;
+      fast.format = geometry.vertexBuffer.format;
+      fast.topology = topology;
+      fast.rev = rev;
+      fast.renderState = baseMaterial.renderState;
+      fast.flipped = flipped;
+      fast.coverage = coverage;
+      fast.weighted = weighted;
+      fast.reversedDepth = reversedDepth;
+      fast.pipeline = pipeline;
+    } else {
+      deviceFast.set(baseMaterial, {
+        shader,
+        format: geometry.vertexBuffer.format,
+        topology,
+        rev,
+        renderState: baseMaterial.renderState,
+        flipped,
+        coverage,
+        weighted,
+        reversedDepth,
+        pipeline
+      });
     }
     return pipeline;
   }
@@ -5812,16 +5879,18 @@ export function sortForwardRenderItems(
   items: readonly RenderItem[],
   cameraPosition: readonly [number, number, number] | undefined
 ): readonly RenderItem[] {
+  if (items.length <= 1) return items;
   return sortRenderQueueItems(items.map((item) => {
     const queue = blendQueueForState(getBaseMaterial(item.material ?? new UnlitMaterial()).renderState);
+    const itemPipelineKey = renderItemPipelineKey(item);
     return {
       item,
       bucket: forwardItemBucket(item),
       // renderOrder is primary within this queue; split frame phases still constrain it.
       renderOrder: item.renderOrder ?? 0,
       depth: cameraPosition ? Math.sqrt(distanceSquaredFromCamera(item, cameraPosition)) : 0,
-      pipelineKey: renderItemPipelineKey(item),
-      batchKey: renderItemPipelineKey(item),
+      pipelineKey: itemPipelineKey,
+      batchKey: itemPipelineKey,
       blendRank: queue === "transparent-unordered" ? 1 : 0,
       instanceCount: item.instanceTransforms ? instanceTransformCount(item) : item.instanceCount ?? 1
     };
@@ -5915,14 +5984,78 @@ function distanceSquaredFromCamera(item: RenderItem, cameraPosition: readonly [n
   return x * x + y * y + z * z;
 }
 
-function renderItemPipelineKey(item: RenderItem): string {
-  const material = item.material ?? new UnlitMaterial();
-  const baseMaterial = getBaseMaterial(material);
+interface CachedPipelineKey {
+  rev: number;
+  name: string;
+  depthTest: boolean | undefined;
+  depthWrite: boolean | undefined;
+  cullMode: unknown;
+  blend: boolean | undefined;
+  blendMode: unknown;
+  key: string;
+}
+
+const pipelineKeyCache = new WeakMap<Material, CachedPipelineKey>();
+let defaultUnlitPipelineKey: string | undefined;
+
+export function renderItemPipelineKey(item: RenderItem): string {
+  if (!item.material) {
+    if (defaultUnlitPipelineKey === undefined) {
+      const baseMaterial = getBaseMaterial(new UnlitMaterial());
+      const state = baseMaterial.renderState;
+      const blendToken = state.blendMode === undefined
+        ? (state.blend ? "blend" : "opaque")
+        : typeof state.blendMode === "string" ? state.blendMode : `custom:${renderStateKey(state as RenderCommandState)}`;
+      defaultUnlitPipelineKey = `${baseMaterial.name}|${state.depthTest ? "dt" : "ndt"}|${state.depthWrite ? "dw" : "ndw"}|${state.cullMode}|${blendToken}`;
+    }
+    return defaultUnlitPipelineKey;
+  }
+  const baseMaterial = getBaseMaterial(item.material);
   const state = baseMaterial.renderState;
+  const rev = baseMaterial.getRevision();
+  const isPrimitiveBlend = state.blendMode === undefined || typeof state.blendMode === "string";
+  const cached = pipelineKeyCache.get(baseMaterial);
+  if (
+    isPrimitiveBlend &&
+    cached &&
+    cached.rev === rev &&
+    cached.name === baseMaterial.name &&
+    cached.depthTest === state.depthTest &&
+    cached.depthWrite === state.depthWrite &&
+    cached.cullMode === state.cullMode &&
+    cached.blend === state.blend &&
+    cached.blendMode === state.blendMode
+  ) {
+    return cached.key;
+  }
   const blendToken = state.blendMode === undefined
     ? (state.blend ? "blend" : "opaque")
     : typeof state.blendMode === "string" ? state.blendMode : `custom:${renderStateKey(state as RenderCommandState)}`;
-  return `${baseMaterial.name}|${state.depthTest ? "dt" : "ndt"}|${state.depthWrite ? "dw" : "ndw"}|${state.cullMode}|${blendToken}`;
+  const key = `${baseMaterial.name}|${state.depthTest ? "dt" : "ndt"}|${state.depthWrite ? "dw" : "ndw"}|${state.cullMode}|${blendToken}`;
+  if (isPrimitiveBlend) {
+    if (cached) {
+      cached.rev = rev;
+      cached.name = baseMaterial.name;
+      cached.depthTest = state.depthTest;
+      cached.depthWrite = state.depthWrite;
+      cached.cullMode = state.cullMode;
+      cached.blend = state.blend;
+      cached.blendMode = state.blendMode;
+      cached.key = key;
+    } else {
+      pipelineKeyCache.set(baseMaterial, {
+        rev,
+        name: baseMaterial.name,
+        depthTest: state.depthTest,
+        depthWrite: state.depthWrite,
+        cullMode: state.cullMode,
+        blend: state.blend,
+        blendMode: state.blendMode,
+        key
+      });
+    }
+  }
+  return key;
 }
 
 function instanceTransformCount(item: RenderItem): number {

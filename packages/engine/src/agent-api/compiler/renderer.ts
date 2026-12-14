@@ -37,6 +37,7 @@ import { updateRuntimePhotometricLights } from "./lights.js";
 import { runtimeMaterialRevision, type RuntimeMaterialChange } from "../app/runtimeNodes.js";
 import { createAppTextureResidency, type AppTextureResidency } from "./textureResidency.js";
 import { createAdvancedLightingBridge, type AdvancedLightingBridge } from "./advancedLightingBridge.js";
+import { advancedLightingStateFor, installAdvancedLightingConsumer } from "../app/advancedLightingState.js";
 import { qrCoreGeneratorOn } from "@aura3d/rendering";
 import { assertWarmupActive, programCacheSlot } from "@aura3d/rendering/contracts";
 import { materialRoutesToGeneratedProgram } from "@aura3d/rendering";
@@ -129,13 +130,13 @@ function withSyncProductionFrame<T>(renderer: Renderer, action: () => T): T {
   }
 }
 
-function renderProductionSourceWithProbesInFrame(renderer: Renderer, source: ProductionRendererInput["source"], camera: ProductionRendererInput["camera"], flags: QrFlags, owner: object): RenderDeviceDiagnostics {
+function renderProductionSourceWithProbesInFrame(renderer: Renderer, source: ProductionRendererInput["source"], camera: ProductionRendererInput["camera"], flags: QrFlags, owner: object, prd07Active = true): RenderDeviceDiagnostics {
   const previous = rendererQrFlags(renderer.device);
   const flagsChanged = previous !== flags;
   if (flagsChanged) setRendererQrFlags(flags, renderer.device);
   let operation: Prd07RendererOperation | undefined;
   try {
-    operation = beginPrd07RendererOperation(renderer);
+    operation = prd07Active ? beginPrd07RendererOperation(renderer) : undefined;
     if (!operation) {
       prd02BeforeFrame(renderer, source, flags, owner);
       return renderer.render(source, camera);
@@ -158,24 +159,26 @@ export function renderProductionSourceWithProbes(renderer: Renderer, source: Pro
   return withSyncProductionFrame(renderer, () => renderProductionSourceWithProbesInFrame(renderer, source, camera, flags, owner));
 }
 
-async function renderProductionSourceWithProbesInAsyncFrame(renderer: Renderer, source: ProductionRendererInput["source"], camera: ProductionRendererInput["camera"], flags: QrFlags, owner: object, isDisposed: () => boolean): Promise<RenderDeviceDiagnostics> {
+async function renderProductionSourceWithProbesInAsyncFrame(renderer: Renderer, source: ProductionRendererInput["source"], camera: ProductionRendererInput["camera"], flags: QrFlags, owner: object, isDisposed: () => boolean, prd07Active = true): Promise<RenderDeviceDiagnostics> {
   if (isDisposed()) throw new Error("Renderer was disposed before probe capture");
   const previous = rendererQrFlags(renderer.device);
-  setRendererQrFlags(flags, renderer.device);
+  const flagsChanged = previous !== flags;
+  if (flagsChanged) setRendererQrFlags(flags, renderer.device);
   let operation: Prd07RendererOperation | undefined;
   try {
-    operation = beginPrd07RendererOperation(renderer);
-    alignPrd07ProbeSnapshot(renderer, owner, operation);
-    await prd02BeforeFrameAsync(probeCaptureRenderer(renderer, operation), source, flags, owner);
+    operation = prd07Active ? beginPrd07RendererOperation(renderer) : undefined;
+    if (operation) alignPrd07ProbeSnapshot(renderer, owner, operation);
+    await prd02BeforeFrameAsync(operation ? probeCaptureRenderer(renderer, operation) : renderer, source, flags, owner);
     if (isDisposed()) throw new Error("Renderer was disposed during probe capture");
-    if (operation) assertPrd07RendererOperation(operation);
+    if (!operation) return await renderer.renderAsync(source, camera);
+    assertPrd07RendererOperation(operation);
     return await withBorrowedPrd07RendererOperation(renderer, operation, () => renderer.renderAsync(source, camera));
   } catch (error) {
     if (operation) { try { resetPrd07ProbeSnapshot(renderer, owner); } catch { /* Preserve the frame failure. */ } }
     throw error;
   } finally {
-    endPrd07RendererOperation(operation);
-    setRendererQrFlags(previous, renderer.device);
+    if (operation) endPrd07RendererOperation(operation);
+    if (flagsChanged) setRendererQrFlags(previous, renderer.device);
   }
 }
 
@@ -699,6 +702,8 @@ export async function createProductionRuntimeSceneRenderer(
   let disposeHdriEnvironment: (() => void) | null = null;
   let textureResidency: AppTextureResidency | undefined;
   let advancedLightingBridge: AdvancedLightingBridge | undefined;
+  let uninstallLazyAdvancedLighting: (() => void) | undefined;
+  let advancedLightingRequested = false;
   let releasePrd07Renderer: (() => void) | undefined;
   try {
     ensureMountActive();
@@ -725,21 +730,34 @@ export async function createProductionRuntimeSceneRenderer(
     }
     // The supplier belongs to the app mount closure, not to RenderSource.
     // Legacy direct callers do not supply it and retain their existing route.
-    if (mountContext?.getPrd07MountAuthority &&
-        (flags.on("A3D_QR_VFX") || flags.on("A3D_QR_VFX_FOG"))) {
-      const authority = mountContext.getPrd07MountAuthority();
+    const prd07Enabled = Boolean(
+      mountContext?.getPrd07MountAuthority &&
+      (flags.on("A3D_QR_VFX") || flags.on("A3D_QR_VFX_FOG"))
+    );
+    let prd07Active = false;
+    const syncPrd07Authority = (): void => {
+      if (!prd07Enabled) return;
+      const authority = mountContext!.getPrd07MountAuthority!();
       if (authority === null || (authority !== undefined &&
           (authority.owner !== runtimeOwner || authority.canvas !== canvas || !authority.isLive()))) {
         throw new Error("PRD07_APP_AUTHORITY_UNAVAILABLE");
       }
       if (authority) {
-        releasePrd07Renderer = bindPrd07RendererAuthority(productionRenderer, productionRenderer.device, runtimeOwner, canvas, {
-          owner: authority.owner, canvas: authority.canvas, overlay: authority.overlay,
-          isLive: () => authority.isLive(), capture: () => authority.capture(),
-          isCurrent: (snapshot) => authority.isCurrent(snapshot as AtmosphereRenderSnapshot),
-          onRevoke: (listener) => authority.onRevoke(listener)
-        });
+        prd07Active = true;
+        if (!releasePrd07Renderer) {
+          releasePrd07Renderer = bindPrd07RendererAuthority(productionRenderer, productionRenderer.device, runtimeOwner, canvas, {
+            owner: authority.owner, canvas: authority.canvas, overlay: authority.overlay,
+            isLive: () => authority.isLive(), capture: () => authority.capture(),
+            isCurrent: (snapshot) => authority.isCurrent(snapshot as AtmosphereRenderSnapshot),
+            onRevoke: (listener) => authority.onRevoke(listener)
+          });
+        }
+      } else {
+        prd07Active = false;
       }
+    };
+    if (prd07Enabled) {
+      syncPrd07Authority();
       ensureMountActive();
     }
     if (effectiveResidencyBudget !== undefined) {
@@ -749,27 +767,58 @@ export async function createProductionRuntimeSceneRenderer(
       // their retained sources now, before any frame can bind a texture.
       for (const { actor } of actorEntries) textureResidency.trackActor(actor);
     }
-    if (runtimeNodes) advancedLightingBridge = createAdvancedLightingBridge({
-      owner: runtimeNodes,
-      device: productionRenderer.device,
-      targetCount: (name) => groups.flatten(((runtimeNodes as { sceneWithRuntimeAdditions?: () => AuraSceneSnapshot | undefined }).sceneWithRuntimeAdditions?.() ?? snapshot).nodes)
-        .filter((node) => (node as { readonly name?: string }).name === name && (node.kind === "primitive" || isRenderableModelNode(node))).length,
-      assertSupported: (_kind, item) => {
-        const device = productionRenderer.device;
-        const capabilities = new Set<string>(device.info.capabilities ?? []);
-        const backendReady = device.kind === "webgl2" || (device.kind === "webgpu"
-          && ["native-render-pipeline", "native-sampled-textures", "canvas-surface"].every((feature) => capabilities.has(feature)));
-        if (!backendReady || !qrCoreGeneratorOn(flags) || !programCacheSlot.provided) {
-          throw new Error("ADVANCED_LIGHTING_UNSUPPORTED: a live generated physical renderer with sampled textures is required");
-        }
-        if (item) {
-          const material = item.material && "baseMaterial" in item.material ? item.material.baseMaterial : item.material;
-          if (!material || !materialRoutesToGeneratedProgram(material, { core: true, lobes: false }, { flags, tier: resolveTierSettings(explicitMountQualityTier(rendererOptions) ?? "high") })) {
-            throw new Error("ADVANCED_LIGHTING_UNSUPPORTED: this material does not use the generated program");
-          }
+    const countAdvancedLightingTargets = (name: string): number =>
+      groups.flatten(((runtimeNodes as { sceneWithRuntimeAdditions?: () => AuraSceneSnapshot | undefined } | undefined)?.sceneWithRuntimeAdditions?.() ?? snapshot).nodes)
+        .filter((node) => (node as { readonly name?: string }).name === name && (node.kind === "primitive" || isRenderableModelNode(node))).length;
+    const assertAdvancedLightingSupported = (_kind: string, item?: import("@aura3d/rendering").RenderItem): void => {
+      const device = productionRenderer.device;
+      const capabilities = new Set<string>(device.info.capabilities ?? []);
+      const backendReady = device.kind === "webgl2" || (device.kind === "webgpu"
+        && ["native-render-pipeline", "native-sampled-textures", "canvas-surface"].every((feature) => capabilities.has(feature)));
+      if (!backendReady || !qrCoreGeneratorOn(flags) || !programCacheSlot.provided) {
+        throw new Error("ADVANCED_LIGHTING_UNSUPPORTED: a live generated physical renderer with sampled textures is required");
+      }
+      if (item) {
+        const material = item.material && "baseMaterial" in item.material ? item.material.baseMaterial : item.material;
+        if (!material || !materialRoutesToGeneratedProgram(material, { core: true, lobes: false }, { flags, tier: resolveTierSettings(explicitMountQualityTier(rendererOptions) ?? "high") })) {
+          throw new Error("ADVANCED_LIGHTING_UNSUPPORTED: this material does not use the generated program");
         }
       }
-    });
+    };
+    const ensureAdvancedLightingBridge = (): AdvancedLightingBridge | undefined => {
+      if (!runtimeNodes) return undefined;
+      if (!advancedLightingBridge) {
+        uninstallLazyAdvancedLighting?.();
+        uninstallLazyAdvancedLighting = undefined;
+        advancedLightingBridge = createAdvancedLightingBridge({
+          owner: runtimeNodes,
+          device: productionRenderer.device,
+          targetCount: countAdvancedLightingTargets,
+          assertSupported: assertAdvancedLightingSupported
+        });
+      }
+      return advancedLightingBridge;
+    };
+    if (runtimeNodes) {
+      const advState = advancedLightingStateFor(runtimeNodes);
+      if (advState.hasIndirect() || advState.hasLightmaps()) {
+        ensureAdvancedLightingBridge();
+      } else {
+        uninstallLazyAdvancedLighting = installAdvancedLightingConsumer(runtimeNodes, {
+          validateIndirect(binding) {
+            assertAdvancedLightingSupported(binding.kind);
+            advancedLightingRequested = true;
+          },
+          validateLightmap(binding) {
+            assertAdvancedLightingSupported("lightmap");
+            const count = countAdvancedLightingTargets(binding.nodeName);
+            if (count === 0) throw new Error(`ADVANCED_LIGHTING_UNSUPPORTED: lightmap target ${JSON.stringify(binding.nodeName)} was not found`);
+            if (count > 1) throw new Error(`ADVANCED_LIGHTING_UNSUPPORTED: lightmap target ${JSON.stringify(binding.nodeName)} is ambiguous (${count} nodes)`);
+            advancedLightingRequested = true;
+          }
+        });
+      }
+    }
     let latestDeviceDiagnostics: RenderDeviceDiagnostics = productionRenderer.getDiagnostics();
     let latestFeatures: readonly ProductionRendererFeature[] | undefined;
     let latestFeatureInput: ProductionRendererInput | undefined;
@@ -1581,9 +1630,11 @@ export async function createProductionRuntimeSceneRenderer(
             const baseSource = prepareLensFlares(paritySurfaces.prepare(
               xrFrame.source, snapshot, runtimeNodes, time, canvas.width / Math.max(1, canvas.height), canvas
             ), time);
+            if (advancedLightingRequested && !advancedLightingBridge) ensureAdvancedLightingBridge();
             const source = advancedLightingBridge?.wrapSource(baseSource) ?? baseSource;
+            syncPrd07Authority();
             assertRendererOpen();
-            latestDeviceDiagnostics = renderProductionSourceWithProbesInFrame(productionRenderer, source, xrFrame.camera as typeof input.camera, flags, runtimeNodes ?? productionRenderer.device);
+            latestDeviceDiagnostics = renderProductionSourceWithProbesInFrame(productionRenderer, source, xrFrame.camera as typeof input.camera, flags, runtimeNodes ?? productionRenderer.device, prd07Active);
             const frameBridge = rootRenderSourceForFrame(input);
             if (htmlCanvas && frameBridge && getRootRenderSource(htmlCanvas, runtimeOwner) === frameBridge) {
               frameBridge.onFrame?.(latestDeviceDiagnostics, [...(input.source.collectRenderItems?.() ?? [])]);
@@ -1622,10 +1673,12 @@ export async function createProductionRuntimeSceneRenderer(
               );
               assertRendererOpen();
               const baseSource = prepareLensFlares(preparedSource, time);
+              if (advancedLightingRequested && !advancedLightingBridge) ensureAdvancedLightingBridge();
               const source = advancedLightingBridge?.wrapSource(baseSource) ?? baseSource;
+              syncPrd07Authority();
               assertRendererOpen();
               // The lock is already held around source preparation and submission.
-              latestDeviceDiagnostics = await renderProductionSourceWithProbesInAsyncFrame(productionRenderer, source, xrFrame.camera as typeof input.camera, flags, runtimeNodes ?? productionRenderer.device, () => disposed);
+              latestDeviceDiagnostics = await renderProductionSourceWithProbesInAsyncFrame(productionRenderer, source, xrFrame.camera as typeof input.camera, flags, runtimeNodes ?? productionRenderer.device, () => disposed, prd07Active);
               if (!disposed) {
                 const frameBridge = rootRenderSourceForFrame(input);
                 if (htmlCanvas && frameBridge && getRootRenderSource(htmlCanvas, runtimeOwner) === frameBridge) {
@@ -1932,6 +1985,7 @@ export async function createProductionRuntimeSceneRenderer(
         const teardown = (): void => {
           cleanup(() => releaseRenderInputCache?.());
           cleanup(() => releasePrd07Renderer?.());
+          cleanup(() => { uninstallLazyAdvancedLighting?.(); uninstallLazyAdvancedLighting = undefined; });
           cleanup(() => advancedLightingBridge?.dispose());
           cleanup(() => disposeHdriEnvironment?.());
           cleanup(() => backgroundImage?.dispose());
@@ -1990,6 +2044,7 @@ export async function createProductionRuntimeSceneRenderer(
     const cleanup = (work: () => void): void => { try { work(); } catch (error) { cleanupFailures.push(error); } };
     cleanup(stopMount);
     cleanup(() => releasePrd07Renderer?.());
+    cleanup(() => { uninstallLazyAdvancedLighting?.(); uninstallLazyAdvancedLighting = undefined; });
     cleanup(() => advancedLightingBridge?.dispose());
     if (textureResidency) {
       try {

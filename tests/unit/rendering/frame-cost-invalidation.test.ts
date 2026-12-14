@@ -19,6 +19,9 @@ import {
   type ForwardEnvironmentFogOptions,
   type RenderItem
 } from "../../../packages/rendering/src/index";
+import { renderItemPipelineKey } from "../../../packages/rendering/src/ForwardPass";
+import * as prd07Bridge from "../../../packages/rendering/src/vfx/Prd07RendererBridge";
+import { invertMat4Direct, invertMat4DirectInto } from "../../../packages/scene/src/mat4Direct";
 import { fakeWebGLCanvas } from "./static-unlit-fake-webgl";
 
 const generatedFlags = createTrustedQrFlags({
@@ -616,6 +619,155 @@ describe("WP03 direct-canvas frame cost and cache invalidation", () => {
       expect(expectedEye).toEqual([3, 4, 12]);
     } finally {
       detachApp();
+      app.dispose();
+      restore();
+    }
+  });
+
+  it("invalidates renderItemPipelineKey and ForwardPass.pipelineFor caches when material renderState mutates", async () => {
+    const renderer = await Renderer.create({
+      backend: "mock",
+      width: 128,
+      height: 128,
+      qrFlags: generatedFlags
+    });
+    const mat = new UnlitMaterial({ color: [0.4, 0.6, 0.9, 1], renderState: { cullMode: "back", depthTest: true, depthWrite: true } });
+    const item: RenderItem = {
+      geometry: makeTriangleGeometry(),
+      material: mat,
+      modelMatrix: IDENTITY_VP
+    };
+    try {
+      const keyBefore = renderItemPipelineKey(item);
+      expect(renderItemPipelineKey(item)).toBe(keyBefore);
+      renderer.render({ renderItems: [item], cameraPosition: [0, 0, 3] });
+
+      // Mutate material renderState and bump material revision -> next frame must compute a new pipeline key and select a new pipeline.
+      (mat as unknown as { renderState: Record<string, unknown> }).renderState = {
+        cullMode: "none",
+        depthTest: true,
+        depthWrite: false,
+        blend: true,
+        blendMode: "alpha"
+      };
+      mat.color = [0.9, 0.2, 0.2, 0.5];
+      const keyAfter = renderItemPipelineKey(item);
+      expect(keyAfter).not.toBe(keyBefore);
+      expect(keyAfter).toContain("|none|alpha");
+      expect(keyAfter).toContain("|ndw|");
+
+      const diag = renderer.render({ renderItems: [item], cameraPosition: [0, 0, 3] });
+      expect(diag.drawCalls).toBeGreaterThanOrEqual(1);
+
+      // Subsequent unchanged frame reuses the updated cached key.
+      expect(renderItemPipelineKey(item)).toBe(keyAfter);
+    } finally {
+      renderer.dispose();
+    }
+  });
+
+  it("invertMat4DirectInto matches invertMat4Direct bit-for-bit and throws the same RangeErrors", () => {
+    const matrices: readonly (readonly number[])[] = [
+      // Identity
+      [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1],
+      // TRS (translation + scale + shear)
+      [2, 0.5, 0, 0, -0.25, 3, 0.1, 0, 0, -0.4, 0.5, 0, 4, -7, 12, 1],
+      // Perspective projection
+      [1.35, 0, 0, 0, 0, 2.414, 0, 0, 0, 0, -1.002, -1, 0, 0, -0.2002, 0]
+    ];
+    const numBuf = new Array<number>(16).fill(0);
+    const f32Buf = new Float32Array(16);
+    for (const m of matrices) {
+      const expected = invertMat4Direct(m);
+      const outNum = invertMat4DirectInto(m, numBuf);
+      expect(outNum).toBe(numBuf);
+      expect(outNum).toEqual(expected);
+
+      const outF32 = invertMat4DirectInto(m, f32Buf);
+      expect(outF32).toBe(f32Buf);
+      for (let i = 0; i < 16; i += 1) {
+        expect(outF32[i]).toBeCloseTo(expected[i]!, 5);
+      }
+    }
+
+    // Singular matrix throws the same RangeError
+    const singular = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+    expect(() => invertMat4Direct(singular)).toThrow(RangeError);
+    expect(() => invertMat4DirectInto(singular, numBuf)).toThrow(RangeError);
+
+    // Non-finite matrix throws the same RangeError
+    const nonFinite = [1, 0, 0, 0, 0, Number.NaN, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
+    expect(() => invertMat4Direct(nonFinite)).toThrow(RangeError);
+    expect(() => invertMat4DirectInto(nonFinite, numBuf)).toThrow(RangeError);
+  });
+
+  it("skips Prd07MountAuthority on a plain cube, binds when fog is added at runtime, and unbinds when removed", async () => {
+    const fake = fakeWebGLCanvas();
+    const restore = installFakeBrowserGlobals(fake);
+    const bindSpy = vi.spyOn(prd07Bridge, "bindPrd07RendererAuthority");
+    const beginOpSpy = vi.spyOn(prd07Bridge, "beginPrd07RendererOperation");
+    const plainCube = scene({
+      camera: { mode: "perspective", position: [0, 1.5, 4], target: [0, 0, 0], fov: 45 },
+      children: [
+        lights.ambient({ intensity: 0.4 }),
+        lights.directional({ position: [4, 6, 4], intensity: 1.5 }),
+        primitives.box({ name: "cube", size: [1, 1, 1], material: material.standard({ color: "#4f86f7" }) })
+      ]
+    });
+    const app = createAuraApp(fake.canvas as unknown as HTMLCanvasElement, {
+      autoStart: false,
+      resize: false,
+      pixelRatio: 1,
+      scene: plainCube,
+      quality: "auto",
+      renderer: { backend: "webgl2" }
+    });
+    try {
+      await app.ready();
+      beginOpSpy.mockClear();
+      app.step(1 / 60);
+      // Plain cube with no VFX/fog/atmosphere must not bind or run PRD-07 mount authority.
+      expect(bindSpy).not.toHaveBeenCalled();
+      expect(beginOpSpy).not.toHaveBeenCalled();
+
+      // Add fog at runtime via app.atmosphere.setFog -> next frame binds PRD-07 authority and runs PRD-07 operation.
+      app.atmosphere!.setFog({ mode: "exp2", color: "#99aabb", density: 0.08 });
+      app.step(1 / 60);
+      expect(bindSpy).toHaveBeenCalledTimes(1);
+      expect(beginOpSpy).toHaveBeenCalled();
+
+      // Remove fog at runtime -> next frame skips PRD-07 operation cleanly without revoking the live renderer.
+      app.atmosphere!.setFog(null);
+      beginOpSpy.mockClear();
+      app.step(1 / 60);
+      expect(beginOpSpy).not.toHaveBeenCalled();
+
+      // Re-adding fog via setScene binds again cleanly.
+      const fogScene = scene({
+        camera: { mode: "perspective", position: [0, 1.5, 4], target: [0, 0, 0], fov: 45 },
+        children: [
+          lights.ambient({ intensity: 0.4 }),
+          lights.directional({ position: [4, 6, 4], intensity: 1.5 }),
+          effects.volumetricFog({ density: 0.12, intensity: 0.5, color: "#88aacc" }),
+          primitives.box({ name: "cube", size: [1, 1, 1], material: material.standard({ color: "#4f86f7" }) })
+        ]
+      });
+      await app.setScene(fogScene);
+      await app.ready();
+      app.step(1 / 60);
+      expect(bindSpy.mock.calls.length).toBeGreaterThanOrEqual(2);
+
+      // Returning to a plain cube via setScene does not bind PRD-07 authority again.
+      const callsBeforePlain = bindSpy.mock.calls.length;
+      await app.setScene(plainCube);
+      await app.ready();
+      beginOpSpy.mockClear();
+      app.step(1 / 60);
+      expect(bindSpy.mock.calls.length).toBe(callsBeforePlain);
+      expect(beginOpSpy).not.toHaveBeenCalled();
+    } finally {
+      beginOpSpy.mockRestore();
+      bindSpy.mockRestore();
       app.dispose();
       restore();
     }

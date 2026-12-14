@@ -81,11 +81,12 @@ function stateFor(device: object): DeviceState {
 
 export function validContactShadowFrameIdentity(frame: FrameContributorContext): boolean {
   const view = frame.viewId;
+  const pos = frame.camera?.position;
   const matrix = frame.rasterViewProjectionMatrix ?? frame.camera?.viewProjectionMatrix;
   return typeof frame.postScopeId === "object" && frame.postScopeId !== null &&
     ((typeof view === "string" && view.length > 0) || (typeof view === "number" && Number.isFinite(view))) &&
     Number.isSafeInteger(frame.frameIndex) && frame.frameIndex >= 0 && Number.isFinite(frame.timeSeconds) &&
-    !!frame.camera && frame.camera.position?.length === 3 && frame.camera.position.every(Number.isFinite) &&
+    !!pos && pos.length === 3 && Number.isFinite(pos[0]) && Number.isFinite(pos[1]) && Number.isFinite(pos[2]) &&
     !!matrix && matrix.length === 16 && allFinite(matrix);
 }
 
@@ -156,9 +157,10 @@ export function contactShadowMaskBelongsToView(context: FrameContributorContext)
 
 /** Single predicate shared by program selection and binding. */
 export function resolveContactShadowMask(scope: ContactShadowMaskScope | undefined): ContactShadowMaskFrame | undefined {
-  if (!scope?.frame || scope.device !== scope.frame.device || scope.frame.rasterViewportIsFull !== true || !validContactShadowFrameIdentity(scope.frame)) return undefined;
+  if (!scope) return undefined;
   const publication = states.get(scope.device)?.publication;
   if (!publication) return undefined;
+  if (!scope.frame || scope.device !== scope.frame.device || scope.frame.rasterViewportIsFull !== true || !validContactShadowFrameIdentity(scope.frame)) return undefined;
   const frame = scope.frame;
   const mask = publication.frame;
   if (scope.device.disposed || scope.device.contextLost || scope.device.generation !== publication.generation ||

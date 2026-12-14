@@ -171,8 +171,8 @@ export function selectShaderFeatureBits(
   observe?: (feature: ShaderFeature) => void
 ): Record<string, string | number | boolean> {
   const bits: Record<string, string | number | boolean> = {};
+  const combined = input.pass === "forward" && isActiveCombinedDrawCarrier(input.item);
   for (const feature of shaderFeaturesFor(input.flags)) {
-    const combined = input.pass === "forward" && isActiveCombinedDrawCarrier(input.item);
     // The parity and PRD11 chunks both respond to a public marker. A private
     // combined carrier selects exactly the authenticated parity provider.
     if (combined && feature.id === "prd11.drawId") continue;
@@ -202,6 +202,14 @@ export function bindShaderFeatureUniforms(
   frame?: FrameContributorContext,
   observe?: (feature: ShaderFeature) => void
 ): void {
+  let hasFeature = false;
+  for (const key in features) {
+    if (features[key] !== undefined) {
+      hasFeature = true;
+      break;
+    }
+  }
+  if (!hasFeature) return;
   for (const feature of shaderFeaturesFor(flags)) {
     const value = features[feature.id];
     if (value !== undefined) {
