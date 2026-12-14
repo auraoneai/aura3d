@@ -44,7 +44,7 @@ and version, retains every emitted module and successful bundle, and writes
 
 ## Results
 
-Measured Aura3D commit: `c16fabbcc927fa08f42c6b9f2a88cbc024d0c6b7` (batch 34).
+Measured Aura3D commit: `ed77430539fcea0c62d586e099dad0d7a0ab9706` (batch 34 after merging main).
 [Summary](./r187-evaluation-summary.json) ·
 [All 100 per-port receipts](./r187-evaluation-results.jsonl) (one JSON object per line).
 
@@ -399,6 +399,9 @@ sliders with the same property name on separate receivers independent
 controls. This removes lil-gui from `webgl_shaders_ocean` and
 `webgl_shaders_sky`; both still retain other Three.js dependencies.
 Bundle, static and M1 counts are unchanged.
+
+The full evaluation on merge commit `ed77430539fcea0c62d586e099dad0d7a0ab9706`
+reproduced the pre-merge batch results from `c16fabbcc927fa08f42c6b9f2a88cbc024d0c6b7`.
 
 ## Remaining gaps and public routes
 
