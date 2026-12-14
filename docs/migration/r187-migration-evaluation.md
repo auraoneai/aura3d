@@ -44,7 +44,7 @@ and version, retains every emitted module and successful bundle, and writes
 
 ## Results
 
-Measured Aura3D commit: `fed3775b0889b2b895f856d6c3eb310a44a816dd` (batch 31).
+Measured Aura3D commit: `f1d7c9714b363e3a1703a949c792f86f5ad5c3ad` (batch 32).
 [Summary](./r187-evaluation-summary.json) ·
 [All 100 per-port receipts](./r187-evaluation-results.jsonl) (one JSON object per line).
 
@@ -373,6 +373,14 @@ the uniform through a runtime node handle. `webgl_shader` now bundles
 without unresolved JavaScript names, bringing the clean total to five.
 The M1 counts and total bundle pass/fail counts did not change. The
 shader has not been compiled or rendered in a browser.
+
+### Batch 32: authored shader clock
+
+The viewport shader rewrite now renames the float uniform before handing
+it to the custom material validator. Without this change, `time` would
+lower to the same symbol as Aura's built-in clock and the generated app
+would throw before mounting. The unit regression checks the real
+validator. Bundle, static and M1 counts are unchanged.
 
 ## Remaining gaps and public routes
 
