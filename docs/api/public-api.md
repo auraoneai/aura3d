@@ -51,17 +51,17 @@ pnpm verify:api-docs -- --candidate-plan path/to/candidate-plan.json
 | `@aura3d/debug/helpers` | `5.9.0` | `./dist/helpers.d.ts` | 40 |
 | `@aura3d/ecs` | `5.9.0` | `./dist/index.d.ts` | 76 |
 | `@aura3d/editor-runtime` | `5.9.0` | `./dist/index.d.ts` | 331 |
-| `@aura3d/engine` | `5.9.0` | `./dist/engine/public/index.d.ts` | 11806 |
+| `@aura3d/engine` | `5.9.0` | `./dist/engine/public/index.d.ts` | 11807 |
 | `@aura3d/engine/animation` | `5.9.0` | `./dist/animation/index.d.ts` | 530 |
 | `@aura3d/engine/assets` | `5.9.0` | `./dist/assets/browser-index.d.ts, ./dist/assets/index.d.ts` | 793 |
 | `@aura3d/engine/audio` | `5.9.0` | `./dist/audio/index.d.ts` | 314 |
 | `@aura3d/engine/controls` | `5.9.0` | `./dist/controls/index.d.ts` | 222 |
-| `@aura3d/engine/devtools` | `5.9.0` | `./dist/engine/public/devtools.d.ts` | 11425 |
+| `@aura3d/engine/devtools` | `5.9.0` | `./dist/engine/public/devtools.d.ts` | 11426 |
 | `@aura3d/engine/ecs` | `5.9.0` | `./dist/ecs/index.d.ts` | 76 |
 | `@aura3d/engine/editor-runtime` | `5.9.0` | `./dist/editor-runtime/index.d.ts` | 331 |
-| `@aura3d/engine/game` | `5.9.0` | `./dist/game/index.d.ts` | 12277 |
+| `@aura3d/engine/game` | `5.9.0` | `./dist/game/index.d.ts` | 12278 |
 | `@aura3d/engine/game/art` | `5.9.0` | `./dist/game/art/index.d.ts` | 341 |
-| `@aura3d/engine/game/capture` | `5.9.0` | `./dist/game/capture/index.d.ts` | 11746 |
+| `@aura3d/engine/game/capture` | `5.9.0` | `./dist/game/capture/index.d.ts` | 11747 |
 | `@aura3d/engine/game/styles.css` | `5.9.0` | `non-code or disabled export` | 0 |
 | `@aura3d/engine/game/util` | `5.9.0` | `./dist/game/util/index.d.ts` | 2 |
 | `@aura3d/engine/geometry-tools` | `5.9.0` | `./dist/engine/public/geometry-tools.d.ts` | 113 |
@@ -73,16 +73,16 @@ pnpm verify:api-docs -- --candidate-plan path/to/candidate-plan.json
 | `@aura3d/engine/physics/solverless` | `5.9.0` | `./dist/physics/solverless.d.ts` | 134 |
 | `@aura3d/engine/physics/world` | `5.9.0` | `./dist/physics/world.d.ts` | 16 |
 | `@aura3d/engine/procedural` | `5.9.0` | `./dist/engine/public/procedural.d.ts` | 76 |
-| `@aura3d/engine/renderer` | `5.9.0` | `./dist/engine/public/renderer.d.ts` | 11744 |
+| `@aura3d/engine/renderer` | `5.9.0` | `./dist/engine/public/renderer.d.ts` | 11745 |
 | `@aura3d/engine/scatter` | `5.9.0` | `./dist/engine/agent-api/nodes/scatter.d.ts` | 13 |
 | `@aura3d/engine/scene` | `5.9.0` | `./dist/scene/index.d.ts` | 180 |
 | `@aura3d/engine/scene/math` | `5.9.0` | `./dist/scene/MathTypes.d.ts` | 36 |
 | `@aura3d/engine/scripting` | `5.9.0` | `./dist/scripting/index.d.ts` | 203 |
 | `@aura3d/engine/sculpt` | `5.9.0` | `./dist/engine/public/sculpt.d.ts` | 82 |
 | `@aura3d/engine/shader-graph-runtime` | `5.9.0` | `./dist/engine/public/shader-graph-runtime.d.ts` | 324 |
-| `@aura3d/engine/v5` | `5.9.0` | `./dist/engine/public/v5.d.ts` | 9212 |
+| `@aura3d/engine/v5` | `5.9.0` | `./dist/engine/public/v5.d.ts` | 9213 |
 | `@aura3d/engine/v5/context` | `5.9.0` | `./dist/engine/public/v5-context.d.ts` | 9 |
-| `@aura3d/engine/v5/game` | `5.9.0` | `./dist/game/v5.d.ts` | 12273 |
+| `@aura3d/engine/v5/game` | `5.9.0` | `./dist/game/v5.d.ts` | 12274 |
 | `@aura3d/engine/v5/internal` | `5.9.0` | `./dist/engine/public/v5-internal.d.ts` | 453 |
 | `@aura3d/engine/v5/math/hull` | `5.9.0` | `./dist/math/independent/hull-entry.d.ts` | 11 |
 | `@aura3d/engine/worker` | `5.9.0` | `./dist/engine/public/worker.d.ts` | 88 |
@@ -98,7 +98,7 @@ pnpm verify:api-docs -- --candidate-plan path/to/candidate-plan.json
 | `@aura3d/physics/world` | `5.9.0` | `./dist/world.d.ts` | 16 |
 | `@aura3d/product-studio` | `5.9.0` | `./dist/index.d.ts` | 51 |
 | `@aura3d/react` | `5.9.0` | `./dist/index.d.ts` | 51 |
-| `@aura3d/rendering` | `5.9.0` | `./dist/index.d.ts` | 4554 |
+| `@aura3d/rendering` | `5.9.0` | `./dist/index.d.ts` | 4555 |
 | `@aura3d/rendering/contracts` | `5.9.0` | `./dist/contracts/index.d.ts` | 234 |
 | `@aura3d/rendering/contracts/atmosphere` | `5.9.0` | `./dist/contracts/atmosphere.d.ts` | 8 |
 | `@aura3d/rendering/contracts/blend` | `5.9.0` | `./dist/contracts/blend.d.ts` | 12 |
@@ -46239,7 +46239,7 @@ export declare class TransformCommand implements Command {
 ## @aura3d/engine
 
 - Version: `5.9.0`
-- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=e13f4f1bb19329f5bfa5e8672597cd316b2aed7a12269f11b5990b3befce7acb`
+- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=05f409ab2c8f08b55e81b3c330bb91c8608cbb7e90a1a2009707ef4c3c6ce66d`
 
 ### Export conditions
 
@@ -71706,7 +71706,7 @@ export type { RendererStats, RendererStatsInput } from "./performance/RendererSt
 export { evaluateResourceBudget } from "./performance/ResourceBudget.js";
 export type { ResourceBudget, ResourceBudgetReport, ResourceBudgetUsage } from "./performance/ResourceBudget.js";
 export { sortRenderItems, sortRenderQueueItems } from "./performance/RenderItemSorting.js";
-export type { SortableRenderItem, RenderQueueBucket, RenderQueueComparator, RenderQueuePlan, RenderQueueSortDiagnostics, RenderQueueSortItem, RenderQueueSortOptions } from "./performance/RenderItemSorting.js";
+export type { SortableRenderItem, RenderQueueBucket, RenderQueueComparator, RenderQueuePlan, RenderQueueSortDiagnostics, RenderQueueSortItem, RenderQueueSortOptions, RenderQueueSortOptionsFor } from "./performance/RenderItemSorting.js";
 export { createDefaultPerformanceLodLevels, selectPerformanceLodLevel } from "./performance/LOD.js";
 export type { PerformanceLodLevel } from "./performance/LOD.js";
 export type { BrdfLutDescriptor, DiffuseIrradianceGenerationOptions, EnvironmentColorSpace, EnvironmentHdrEncodeOptions, EnvironmentInputEncoding, EnvironmentMapResourceInput, EnvironmentMapResourceSet, EnvironmentMipGenerationOptions, EnvironmentResourceSetOptions, EnvironmentToneMappingOperator, LinearHdrEnvironmentMapSource, Rgba8EnvironmentMapSource, RgbeEnvironmentMapSource } from "./EnvironmentMapResources.js";
@@ -84252,17 +84252,21 @@ export interface RenderQueueSortItem<T = unknown> {
     readonly blendRank?: number;
 }
 export type RenderQueueComparator<T = unknown> = (left: RenderQueueSortItem<T>, right: RenderQueueSortItem<T>) => number;
-export interface RenderQueueSortOptions<T = unknown> {
+export interface RenderQueueSortOptions {
     readonly transparentBackToFront?: boolean;
     readonly opaqueFrontToBack?: boolean;
     readonly groupOpaqueByPipeline?: boolean;
     /** When `false`, preserve submission order instead of sorting (three.js `renderer.sortObjects`). Defaults to `true`. */
     readonly sortObjects?: boolean;
     /** Custom comparator for non-transparent buckets (three.js `setOpaqueSort`). Ties fall back to submission order. */
-    readonly opaqueSort?: RenderQueueComparator<T> | null;
+    readonly opaqueSort?: RenderQueueComparator | null;
     /** Custom comparator for the transparent bucket (three.js `setTransparentSort`). Ties fall back to submission order. */
-    readonly transparentSort?: RenderQueueComparator<T> | null;
+    readonly transparentSort?: RenderQueueComparator | null;
 }
+export type RenderQueueSortOptionsFor<T> = Omit<RenderQueueSortOptions, "opaqueSort" | "transparentSort"> & {
+    readonly opaqueSort?: RenderQueueComparator<T> | null;
+    readonly transparentSort?: RenderQueueComparator<T> | null;
+};
 export interface RenderQueuePlan<T = unknown> {
     readonly items: readonly T[];
     readonly diagnostics: RenderQueueSortDiagnostics;
@@ -84287,7 +84291,7 @@ export interface RenderQueueSortDiagnostics {
  * Sort one queue with renderOrder first. A renderer that partitions the queue
  * into frame phases cannot honor an order that crosses those phase barriers.
  */
-export declare function sortRenderQueueItems<T>(items: readonly RenderQueueSortItem<T>[], options?: RenderQueueSortOptions<T>): RenderQueuePlan<T>;
+export declare function sortRenderQueueItems<T>(items: readonly RenderQueueSortItem<T>[], options?: RenderQueueSortOptionsFor<T>): RenderQueuePlan<T>;
 export interface SortableRenderItem {
     readonly id: string;
     readonly materialBucket: RenderQueueBucket;
@@ -102018,7 +102022,7 @@ export type MorphTargetTextureResult = {
     readonly targetCount: number;
     readonly hasNormals: boolean;
     readonly hasTangents: boolean;
-    readonly hasColors: boolean;
+    readonly hasColors?: boolean;
     /** Texels per vertex: 1 = positions, 2 = +normals, 3 = +tangents, 4 = +colors (intermediate slots zero-filled). */
     readonly stride: number;
     readonly bucket: MorphTargetCountBucket;
@@ -123331,12 +123335,14 @@ export interface AuraLookV0Expansion {
 /** §7.1 — one look preset record. Frozen; agents can print it via describe(). */
 export interface AuraLookPreset {
     readonly id: AuraLookId;
-    readonly version: 1;
+    readonly version?: 1;
     readonly category: "outdoor" | "interior" | "studio" | "night" | "space" | "underwater";
     /** Non-null → v1 delegates entirely to the C-26 biome rig. */
     readonly biome: AuraBiomeId | null;
     /** Used only when the biome rig has no post spec. */
-    readonly post?: AuraPostPresetId;
+    readonly post: AuraPostPresetId;
+    /** False keeps the scene's own post pipeline unless an override selects a preset. */
+    readonly applyPostPreset?: false;
     readonly framing: {
         readonly subjectHeightFraction: readonly [number, number];
     };
@@ -151250,7 +151256,7 @@ export declare function classicToonMaterial(options?: AuraClassicToonOptions): A
 ## @aura3d/engine/animation
 
 - Version: `5.9.0`
-- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=e13f4f1bb19329f5bfa5e8672597cd316b2aed7a12269f11b5990b3befce7acb`
+- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=05f409ab2c8f08b55e81b3c330bb91c8608cbb7e90a1a2009707ef4c3c6ce66d`
 
 ### Export conditions
 
@@ -156641,7 +156647,7 @@ export declare function createThreeCompatAnimationDiagnostics(mixer: AnimationMi
 ## @aura3d/engine/assets
 
 - Version: `5.9.0`
-- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=e13f4f1bb19329f5bfa5e8672597cd316b2aed7a12269f11b5990b3befce7acb`
+- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=05f409ab2c8f08b55e81b3c330bb91c8608cbb7e90a1a2009707ef4c3c6ce66d`
 
 ### Export conditions
 
@@ -164144,7 +164150,7 @@ export { HDRLoaderThreeCompat as HDRLoader } from "./loaders/HDRLoader.js";
 ## @aura3d/engine/audio
 
 - Version: `5.9.0`
-- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=e13f4f1bb19329f5bfa5e8672597cd316b2aed7a12269f11b5990b3befce7acb`
+- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=05f409ab2c8f08b55e81b3c330bb91c8608cbb7e90a1a2009707ef4c3c6ce66d`
 
 ### Export conditions
 
@@ -167536,7 +167542,7 @@ export interface SynthVoice {
 ## @aura3d/engine/controls
 
 - Version: `5.9.0`
-- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=e13f4f1bb19329f5bfa5e8672597cd316b2aed7a12269f11b5990b3befce7acb`
+- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=05f409ab2c8f08b55e81b3c330bb91c8608cbb7e90a1a2009707ef4c3c6ce66d`
 
 ### Export conditions
 
@@ -171282,7 +171288,7 @@ export declare class FirstPersonControls {
 ## @aura3d/engine/devtools
 
 - Version: `5.9.0`
-- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=e13f4f1bb19329f5bfa5e8672597cd316b2aed7a12269f11b5990b3befce7acb`
+- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=05f409ab2c8f08b55e81b3c330bb91c8608cbb7e90a1a2009707ef4c3c6ce66d`
 
 ### Export conditions
 
@@ -196917,7 +196923,7 @@ export type { RendererStats, RendererStatsInput } from "./performance/RendererSt
 export { evaluateResourceBudget } from "./performance/ResourceBudget.js";
 export type { ResourceBudget, ResourceBudgetReport, ResourceBudgetUsage } from "./performance/ResourceBudget.js";
 export { sortRenderItems, sortRenderQueueItems } from "./performance/RenderItemSorting.js";
-export type { SortableRenderItem, RenderQueueBucket, RenderQueueComparator, RenderQueuePlan, RenderQueueSortDiagnostics, RenderQueueSortItem, RenderQueueSortOptions } from "./performance/RenderItemSorting.js";
+export type { SortableRenderItem, RenderQueueBucket, RenderQueueComparator, RenderQueuePlan, RenderQueueSortDiagnostics, RenderQueueSortItem, RenderQueueSortOptions, RenderQueueSortOptionsFor } from "./performance/RenderItemSorting.js";
 export { createDefaultPerformanceLodLevels, selectPerformanceLodLevel } from "./performance/LOD.js";
 export type { PerformanceLodLevel } from "./performance/LOD.js";
 export type { BrdfLutDescriptor, DiffuseIrradianceGenerationOptions, EnvironmentColorSpace, EnvironmentHdrEncodeOptions, EnvironmentInputEncoding, EnvironmentMapResourceInput, EnvironmentMapResourceSet, EnvironmentMipGenerationOptions, EnvironmentResourceSetOptions, EnvironmentToneMappingOperator, LinearHdrEnvironmentMapSource, Rgba8EnvironmentMapSource, RgbeEnvironmentMapSource } from "./EnvironmentMapResources.js";
@@ -209463,17 +209469,21 @@ export interface RenderQueueSortItem<T = unknown> {
     readonly blendRank?: number;
 }
 export type RenderQueueComparator<T = unknown> = (left: RenderQueueSortItem<T>, right: RenderQueueSortItem<T>) => number;
-export interface RenderQueueSortOptions<T = unknown> {
+export interface RenderQueueSortOptions {
     readonly transparentBackToFront?: boolean;
     readonly opaqueFrontToBack?: boolean;
     readonly groupOpaqueByPipeline?: boolean;
     /** When `false`, preserve submission order instead of sorting (three.js `renderer.sortObjects`). Defaults to `true`. */
     readonly sortObjects?: boolean;
     /** Custom comparator for non-transparent buckets (three.js `setOpaqueSort`). Ties fall back to submission order. */
-    readonly opaqueSort?: RenderQueueComparator<T> | null;
+    readonly opaqueSort?: RenderQueueComparator | null;
     /** Custom comparator for the transparent bucket (three.js `setTransparentSort`). Ties fall back to submission order. */
-    readonly transparentSort?: RenderQueueComparator<T> | null;
+    readonly transparentSort?: RenderQueueComparator | null;
 }
+export type RenderQueueSortOptionsFor<T> = Omit<RenderQueueSortOptions, "opaqueSort" | "transparentSort"> & {
+    readonly opaqueSort?: RenderQueueComparator<T> | null;
+    readonly transparentSort?: RenderQueueComparator<T> | null;
+};
 export interface RenderQueuePlan<T = unknown> {
     readonly items: readonly T[];
     readonly diagnostics: RenderQueueSortDiagnostics;
@@ -209498,7 +209508,7 @@ export interface RenderQueueSortDiagnostics {
  * Sort one queue with renderOrder first. A renderer that partitions the queue
  * into frame phases cannot honor an order that crosses those phase barriers.
  */
-export declare function sortRenderQueueItems<T>(items: readonly RenderQueueSortItem<T>[], options?: RenderQueueSortOptions<T>): RenderQueuePlan<T>;
+export declare function sortRenderQueueItems<T>(items: readonly RenderQueueSortItem<T>[], options?: RenderQueueSortOptionsFor<T>): RenderQueuePlan<T>;
 export interface SortableRenderItem {
     readonly id: string;
     readonly materialBucket: RenderQueueBucket;
@@ -227229,7 +227239,7 @@ export type MorphTargetTextureResult = {
     readonly targetCount: number;
     readonly hasNormals: boolean;
     readonly hasTangents: boolean;
-    readonly hasColors: boolean;
+    readonly hasColors?: boolean;
     /** Texels per vertex: 1 = positions, 2 = +normals, 3 = +tangents, 4 = +colors (intermediate slots zero-filled). */
     readonly stride: number;
     readonly bucket: MorphTargetCountBucket;
@@ -248432,12 +248442,14 @@ export interface AuraLookV0Expansion {
 /** §7.1 — one look preset record. Frozen; agents can print it via describe(). */
 export interface AuraLookPreset {
     readonly id: AuraLookId;
-    readonly version: 1;
+    readonly version?: 1;
     readonly category: "outdoor" | "interior" | "studio" | "night" | "space" | "underwater";
     /** Non-null → v1 delegates entirely to the C-26 biome rig. */
     readonly biome: AuraBiomeId | null;
     /** Used only when the biome rig has no post spec. */
-    readonly post?: AuraPostPresetId;
+    readonly post: AuraPostPresetId;
+    /** False keeps the scene's own post pipeline unless an override selects a preset. */
+    readonly applyPostPreset?: false;
     readonly framing: {
         readonly subjectHeightFraction: readonly [number, number];
     };
@@ -272408,7 +272420,7 @@ export declare const sky: {
 ## @aura3d/engine/ecs
 
 - Version: `5.9.0`
-- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=e13f4f1bb19329f5bfa5e8672597cd316b2aed7a12269f11b5990b3befce7acb`
+- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=05f409ab2c8f08b55e81b3c330bb91c8608cbb7e90a1a2009707ef4c3c6ce66d`
 
 ### Export conditions
 
@@ -273075,7 +273087,7 @@ export declare class CameraSystem implements System {
 ## @aura3d/engine/editor-runtime
 
 - Version: `5.9.0`
-- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=e13f4f1bb19329f5bfa5e8672597cd316b2aed7a12269f11b5990b3befce7acb`
+- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=05f409ab2c8f08b55e81b3c330bb91c8608cbb7e90a1a2009707ef4c3c6ce66d`
 
 ### Export conditions
 
@@ -275657,7 +275669,7 @@ export declare class TransformCommand implements Command {
 ## @aura3d/engine/game
 
 - Version: `5.9.0`
-- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=e13f4f1bb19329f5bfa5e8672597cd316b2aed7a12269f11b5990b3befce7acb`
+- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=05f409ab2c8f08b55e81b3c330bb91c8608cbb7e90a1a2009707ef4c3c6ce66d`
 
 ### Export conditions
 
@@ -276841,7 +276853,7 @@ export type { RendererStats, RendererStatsInput } from "./performance/RendererSt
 export { evaluateResourceBudget } from "./performance/ResourceBudget.js";
 export type { ResourceBudget, ResourceBudgetReport, ResourceBudgetUsage } from "./performance/ResourceBudget.js";
 export { sortRenderItems, sortRenderQueueItems } from "./performance/RenderItemSorting.js";
-export type { SortableRenderItem, RenderQueueBucket, RenderQueueComparator, RenderQueuePlan, RenderQueueSortDiagnostics, RenderQueueSortItem, RenderQueueSortOptions } from "./performance/RenderItemSorting.js";
+export type { SortableRenderItem, RenderQueueBucket, RenderQueueComparator, RenderQueuePlan, RenderQueueSortDiagnostics, RenderQueueSortItem, RenderQueueSortOptions, RenderQueueSortOptionsFor } from "./performance/RenderItemSorting.js";
 export { createDefaultPerformanceLodLevels, selectPerformanceLodLevel } from "./performance/LOD.js";
 export type { PerformanceLodLevel } from "./performance/LOD.js";
 export type { BrdfLutDescriptor, DiffuseIrradianceGenerationOptions, EnvironmentColorSpace, EnvironmentHdrEncodeOptions, EnvironmentInputEncoding, EnvironmentMapResourceInput, EnvironmentMapResourceSet, EnvironmentMipGenerationOptions, EnvironmentResourceSetOptions, EnvironmentToneMappingOperator, LinearHdrEnvironmentMapSource, Rgba8EnvironmentMapSource, RgbeEnvironmentMapSource } from "./EnvironmentMapResources.js";
@@ -289387,17 +289399,21 @@ export interface RenderQueueSortItem<T = unknown> {
     readonly blendRank?: number;
 }
 export type RenderQueueComparator<T = unknown> = (left: RenderQueueSortItem<T>, right: RenderQueueSortItem<T>) => number;
-export interface RenderQueueSortOptions<T = unknown> {
+export interface RenderQueueSortOptions {
     readonly transparentBackToFront?: boolean;
     readonly opaqueFrontToBack?: boolean;
     readonly groupOpaqueByPipeline?: boolean;
     /** When `false`, preserve submission order instead of sorting (three.js `renderer.sortObjects`). Defaults to `true`. */
     readonly sortObjects?: boolean;
     /** Custom comparator for non-transparent buckets (three.js `setOpaqueSort`). Ties fall back to submission order. */
-    readonly opaqueSort?: RenderQueueComparator<T> | null;
+    readonly opaqueSort?: RenderQueueComparator | null;
     /** Custom comparator for the transparent bucket (three.js `setTransparentSort`). Ties fall back to submission order. */
-    readonly transparentSort?: RenderQueueComparator<T> | null;
+    readonly transparentSort?: RenderQueueComparator | null;
 }
+export type RenderQueueSortOptionsFor<T> = Omit<RenderQueueSortOptions, "opaqueSort" | "transparentSort"> & {
+    readonly opaqueSort?: RenderQueueComparator<T> | null;
+    readonly transparentSort?: RenderQueueComparator<T> | null;
+};
 export interface RenderQueuePlan<T = unknown> {
     readonly items: readonly T[];
     readonly diagnostics: RenderQueueSortDiagnostics;
@@ -289422,7 +289438,7 @@ export interface RenderQueueSortDiagnostics {
  * Sort one queue with renderOrder first. A renderer that partitions the queue
  * into frame phases cannot honor an order that crosses those phase barriers.
  */
-export declare function sortRenderQueueItems<T>(items: readonly RenderQueueSortItem<T>[], options?: RenderQueueSortOptions<T>): RenderQueuePlan<T>;
+export declare function sortRenderQueueItems<T>(items: readonly RenderQueueSortItem<T>[], options?: RenderQueueSortOptionsFor<T>): RenderQueuePlan<T>;
 export interface SortableRenderItem {
     readonly id: string;
     readonly materialBucket: RenderQueueBucket;
@@ -307153,7 +307169,7 @@ export type MorphTargetTextureResult = {
     readonly targetCount: number;
     readonly hasNormals: boolean;
     readonly hasTangents: boolean;
-    readonly hasColors: boolean;
+    readonly hasColors?: boolean;
     /** Texels per vertex: 1 = positions, 2 = +normals, 3 = +tangents, 4 = +colors (intermediate slots zero-filled). */
     readonly stride: number;
     readonly bucket: MorphTargetCountBucket;
@@ -355844,12 +355860,14 @@ export interface AuraLookV0Expansion {
 /** §7.1 — one look preset record. Frozen; agents can print it via describe(). */
 export interface AuraLookPreset {
     readonly id: AuraLookId;
-    readonly version: 1;
+    readonly version?: 1;
     readonly category: "outdoor" | "interior" | "studio" | "night" | "space" | "underwater";
     /** Non-null → v1 delegates entirely to the C-26 biome rig. */
     readonly biome: AuraBiomeId | null;
     /** Used only when the biome rig has no post spec. */
-    readonly post?: AuraPostPresetId;
+    readonly post: AuraPostPresetId;
+    /** False keeps the scene's own post pipeline unless an override selects a preset. */
+    readonly applyPostPreset?: false;
     readonly framing: {
         readonly subjectHeightFraction: readonly [number, number];
     };
@@ -385948,7 +385966,7 @@ export declare function createBindingStore(options: BindingStoreOptions): Bindin
 ## @aura3d/engine/game/art
 
 - Version: `5.9.0`
-- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=e13f4f1bb19329f5bfa5e8672597cd316b2aed7a12269f11b5990b3befce7acb`
+- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=05f409ab2c8f08b55e81b3c330bb91c8608cbb7e90a1a2009707ef4c3c6ce66d`
 
 ### Export conditions
 
@@ -389901,7 +389919,7 @@ export declare function canvasBlankCheck(rgba: Uint8ClampedArray, width: number,
 ## @aura3d/engine/game/capture
 
 - Version: `5.9.0`
-- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=e13f4f1bb19329f5bfa5e8672597cd316b2aed7a12269f11b5990b3befce7acb`
+- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=05f409ab2c8f08b55e81b3c330bb91c8608cbb7e90a1a2009707ef4c3c6ce66d`
 
 ### Export conditions
 
@@ -390794,7 +390812,7 @@ export type { RendererStats, RendererStatsInput } from "./performance/RendererSt
 export { evaluateResourceBudget } from "./performance/ResourceBudget.js";
 export type { ResourceBudget, ResourceBudgetReport, ResourceBudgetUsage } from "./performance/ResourceBudget.js";
 export { sortRenderItems, sortRenderQueueItems } from "./performance/RenderItemSorting.js";
-export type { SortableRenderItem, RenderQueueBucket, RenderQueueComparator, RenderQueuePlan, RenderQueueSortDiagnostics, RenderQueueSortItem, RenderQueueSortOptions } from "./performance/RenderItemSorting.js";
+export type { SortableRenderItem, RenderQueueBucket, RenderQueueComparator, RenderQueuePlan, RenderQueueSortDiagnostics, RenderQueueSortItem, RenderQueueSortOptions, RenderQueueSortOptionsFor } from "./performance/RenderItemSorting.js";
 export { createDefaultPerformanceLodLevels, selectPerformanceLodLevel } from "./performance/LOD.js";
 export type { PerformanceLodLevel } from "./performance/LOD.js";
 export type { BrdfLutDescriptor, DiffuseIrradianceGenerationOptions, EnvironmentColorSpace, EnvironmentHdrEncodeOptions, EnvironmentInputEncoding, EnvironmentMapResourceInput, EnvironmentMapResourceSet, EnvironmentMipGenerationOptions, EnvironmentResourceSetOptions, EnvironmentToneMappingOperator, LinearHdrEnvironmentMapSource, Rgba8EnvironmentMapSource, RgbeEnvironmentMapSource } from "./EnvironmentMapResources.js";
@@ -403340,17 +403358,21 @@ export interface RenderQueueSortItem<T = unknown> {
     readonly blendRank?: number;
 }
 export type RenderQueueComparator<T = unknown> = (left: RenderQueueSortItem<T>, right: RenderQueueSortItem<T>) => number;
-export interface RenderQueueSortOptions<T = unknown> {
+export interface RenderQueueSortOptions {
     readonly transparentBackToFront?: boolean;
     readonly opaqueFrontToBack?: boolean;
     readonly groupOpaqueByPipeline?: boolean;
     /** When `false`, preserve submission order instead of sorting (three.js `renderer.sortObjects`). Defaults to `true`. */
     readonly sortObjects?: boolean;
     /** Custom comparator for non-transparent buckets (three.js `setOpaqueSort`). Ties fall back to submission order. */
-    readonly opaqueSort?: RenderQueueComparator<T> | null;
+    readonly opaqueSort?: RenderQueueComparator | null;
     /** Custom comparator for the transparent bucket (three.js `setTransparentSort`). Ties fall back to submission order. */
-    readonly transparentSort?: RenderQueueComparator<T> | null;
+    readonly transparentSort?: RenderQueueComparator | null;
 }
+export type RenderQueueSortOptionsFor<T> = Omit<RenderQueueSortOptions, "opaqueSort" | "transparentSort"> & {
+    readonly opaqueSort?: RenderQueueComparator<T> | null;
+    readonly transparentSort?: RenderQueueComparator<T> | null;
+};
 export interface RenderQueuePlan<T = unknown> {
     readonly items: readonly T[];
     readonly diagnostics: RenderQueueSortDiagnostics;
@@ -403375,7 +403397,7 @@ export interface RenderQueueSortDiagnostics {
  * Sort one queue with renderOrder first. A renderer that partitions the queue
  * into frame phases cannot honor an order that crosses those phase barriers.
  */
-export declare function sortRenderQueueItems<T>(items: readonly RenderQueueSortItem<T>[], options?: RenderQueueSortOptions<T>): RenderQueuePlan<T>;
+export declare function sortRenderQueueItems<T>(items: readonly RenderQueueSortItem<T>[], options?: RenderQueueSortOptionsFor<T>): RenderQueuePlan<T>;
 export interface SortableRenderItem {
     readonly id: string;
     readonly materialBucket: RenderQueueBucket;
@@ -421106,7 +421128,7 @@ export type MorphTargetTextureResult = {
     readonly targetCount: number;
     readonly hasNormals: boolean;
     readonly hasTangents: boolean;
-    readonly hasColors: boolean;
+    readonly hasColors?: boolean;
     /** Texels per vertex: 1 = positions, 2 = +normals, 3 = +tangents, 4 = +colors (intermediate slots zero-filled). */
     readonly stride: number;
     readonly bucket: MorphTargetCountBucket;
@@ -469797,12 +469819,14 @@ export interface AuraLookV0Expansion {
 /** §7.1 — one look preset record. Frozen; agents can print it via describe(). */
 export interface AuraLookPreset {
     readonly id: AuraLookId;
-    readonly version: 1;
+    readonly version?: 1;
     readonly category: "outdoor" | "interior" | "studio" | "night" | "space" | "underwater";
     /** Non-null → v1 delegates entirely to the C-26 biome rig. */
     readonly biome: AuraBiomeId | null;
     /** Used only when the biome rig has no post spec. */
-    readonly post?: AuraPostPresetId;
+    readonly post: AuraPostPresetId;
+    /** False keeps the scene's own post pipeline unless an override selects a preset. */
+    readonly applyPostPreset?: false;
     readonly framing: {
         readonly subjectHeightFraction: readonly [number, number];
     };
@@ -493685,7 +493709,7 @@ export {};
 ## @aura3d/engine/game/styles.css
 
 - Version: `5.9.0`
-- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=e13f4f1bb19329f5bfa5e8672597cd316b2aed7a12269f11b5990b3befce7acb`
+- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=05f409ab2c8f08b55e81b3c330bb91c8608cbb7e90a1a2009707ef4c3c6ce66d`
 
 ### Export conditions
 
@@ -493696,7 +493720,7 @@ This export has no TypeScript declaration (non-code or explicitly blocked target
 ## @aura3d/engine/game/util
 
 - Version: `5.9.0`
-- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=e13f4f1bb19329f5bfa5e8672597cd316b2aed7a12269f11b5990b3befce7acb`
+- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=05f409ab2c8f08b55e81b3c330bb91c8608cbb7e90a1a2009707ef4c3c6ce66d`
 
 ### Export conditions
 
@@ -493750,7 +493774,7 @@ export declare function nowSeconds(): number;
 ## @aura3d/engine/geometry-tools
 
 - Version: `5.9.0`
-- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=e13f4f1bb19329f5bfa5e8672597cd316b2aed7a12269f11b5990b3befce7acb`
+- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=05f409ab2c8f08b55e81b3c330bb91c8608cbb7e90a1a2009707ef4c3c6ce66d`
 
 ### Export conditions
 
@@ -495513,7 +495537,7 @@ export declare function createAuraTextGeometry(text: string, font: AuraTypeface,
 ## @aura3d/engine/input
 
 - Version: `5.9.0`
-- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=e13f4f1bb19329f5bfa5e8672597cd316b2aed7a12269f11b5990b3befce7acb`
+- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=05f409ab2c8f08b55e81b3c330bb91c8608cbb7e90a1a2009707ef4c3c6ce66d`
 
 ### Export conditions
 
@@ -496857,7 +496881,7 @@ export type { Gesture } from "./GestureRecognizer.js";
 ## @aura3d/engine/lighting
 
 - Version: `5.9.0`
-- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=e13f4f1bb19329f5bfa5e8672597cd316b2aed7a12269f11b5990b3befce7acb`
+- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=05f409ab2c8f08b55e81b3c330bb91c8608cbb7e90a1a2009707ef4c3c6ce66d`
 
 ### Export conditions
 
@@ -497822,7 +497846,7 @@ export declare function advancedLightingItemBinding(item: RenderItem, frame?: Ad
 ## @aura3d/engine/math
 
 - Version: `5.9.0`
-- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=e13f4f1bb19329f5bfa5e8672597cd316b2aed7a12269f11b5990b3befce7acb`
+- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=05f409ab2c8f08b55e81b3c330bb91c8608cbb7e90a1a2009707ef4c3c6ce66d`
 
 ### Export conditions
 
@@ -500706,7 +500730,7 @@ export declare class NURBSVolume {
 ## @aura3d/engine/media-node
 
 - Version: `5.9.0`
-- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=e13f4f1bb19329f5bfa5e8672597cd316b2aed7a12269f11b5990b3befce7acb`
+- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=05f409ab2c8f08b55e81b3c330bb91c8608cbb7e90a1a2009707ef4c3c6ce66d`
 
 ### Export conditions
 
@@ -501331,7 +501355,7 @@ export declare function createCloudRenderAdapter(options?: CreateCloudRenderAdap
 ## @aura3d/engine/physics
 
 - Version: `5.9.0`
-- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=e13f4f1bb19329f5bfa5e8672597cd316b2aed7a12269f11b5990b3befce7acb`
+- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=05f409ab2c8f08b55e81b3c330bb91c8608cbb7e90a1a2009707ef4c3c6ce66d`
 
 ### Export conditions
 
@@ -503974,7 +503998,7 @@ export {};
 ## @aura3d/engine/physics/solverless
 
 - Version: `5.9.0`
-- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=e13f4f1bb19329f5bfa5e8672597cd316b2aed7a12269f11b5990b3befce7acb`
+- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=05f409ab2c8f08b55e81b3c330bb91c8608cbb7e90a1a2009707ef4c3c6ce66d`
 
 ### Export conditions
 
@@ -505226,7 +505250,7 @@ export declare class PhysicsWorld {
 ## @aura3d/engine/physics/world
 
 - Version: `5.9.0`
-- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=e13f4f1bb19329f5bfa5e8672597cd316b2aed7a12269f11b5990b3befce7acb`
+- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=05f409ab2c8f08b55e81b3c330bb91c8608cbb7e90a1a2009707ef4c3c6ce66d`
 
 ### Export conditions
 
@@ -505489,7 +505513,7 @@ export declare const physicsLoadMode: "eager" | "on-demand" | "stripped";
 ## @aura3d/engine/procedural
 
 - Version: `5.9.0`
-- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=e13f4f1bb19329f5bfa5e8672597cd316b2aed7a12269f11b5990b3befce7acb`
+- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=05f409ab2c8f08b55e81b3c330bb91c8608cbb7e90a1a2009707ef4c3c6ce66d`
 
 ### Export conditions
 
@@ -506554,7 +506578,7 @@ export declare function rgbToHsv(r: number, g: number, b: number): {
 ## @aura3d/engine/renderer
 
 - Version: `5.9.0`
-- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=e13f4f1bb19329f5bfa5e8672597cd316b2aed7a12269f11b5990b3befce7acb`
+- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=05f409ab2c8f08b55e81b3c330bb91c8608cbb7e90a1a2009707ef4c3c6ce66d`
 
 ### Export conditions
 
@@ -506776,7 +506800,7 @@ export type { RendererStats, RendererStatsInput } from "./performance/RendererSt
 export { evaluateResourceBudget } from "./performance/ResourceBudget.js";
 export type { ResourceBudget, ResourceBudgetReport, ResourceBudgetUsage } from "./performance/ResourceBudget.js";
 export { sortRenderItems, sortRenderQueueItems } from "./performance/RenderItemSorting.js";
-export type { SortableRenderItem, RenderQueueBucket, RenderQueueComparator, RenderQueuePlan, RenderQueueSortDiagnostics, RenderQueueSortItem, RenderQueueSortOptions } from "./performance/RenderItemSorting.js";
+export type { SortableRenderItem, RenderQueueBucket, RenderQueueComparator, RenderQueuePlan, RenderQueueSortDiagnostics, RenderQueueSortItem, RenderQueueSortOptions, RenderQueueSortOptionsFor } from "./performance/RenderItemSorting.js";
 export { createDefaultPerformanceLodLevels, selectPerformanceLodLevel } from "./performance/LOD.js";
 export type { PerformanceLodLevel } from "./performance/LOD.js";
 export type { BrdfLutDescriptor, DiffuseIrradianceGenerationOptions, EnvironmentColorSpace, EnvironmentHdrEncodeOptions, EnvironmentInputEncoding, EnvironmentMapResourceInput, EnvironmentMapResourceSet, EnvironmentMipGenerationOptions, EnvironmentResourceSetOptions, EnvironmentToneMappingOperator, LinearHdrEnvironmentMapSource, Rgba8EnvironmentMapSource, RgbeEnvironmentMapSource } from "./EnvironmentMapResources.js";
@@ -519322,17 +519346,21 @@ export interface RenderQueueSortItem<T = unknown> {
     readonly blendRank?: number;
 }
 export type RenderQueueComparator<T = unknown> = (left: RenderQueueSortItem<T>, right: RenderQueueSortItem<T>) => number;
-export interface RenderQueueSortOptions<T = unknown> {
+export interface RenderQueueSortOptions {
     readonly transparentBackToFront?: boolean;
     readonly opaqueFrontToBack?: boolean;
     readonly groupOpaqueByPipeline?: boolean;
     /** When `false`, preserve submission order instead of sorting (three.js `renderer.sortObjects`). Defaults to `true`. */
     readonly sortObjects?: boolean;
     /** Custom comparator for non-transparent buckets (three.js `setOpaqueSort`). Ties fall back to submission order. */
-    readonly opaqueSort?: RenderQueueComparator<T> | null;
+    readonly opaqueSort?: RenderQueueComparator | null;
     /** Custom comparator for the transparent bucket (three.js `setTransparentSort`). Ties fall back to submission order. */
-    readonly transparentSort?: RenderQueueComparator<T> | null;
+    readonly transparentSort?: RenderQueueComparator | null;
 }
+export type RenderQueueSortOptionsFor<T> = Omit<RenderQueueSortOptions, "opaqueSort" | "transparentSort"> & {
+    readonly opaqueSort?: RenderQueueComparator<T> | null;
+    readonly transparentSort?: RenderQueueComparator<T> | null;
+};
 export interface RenderQueuePlan<T = unknown> {
     readonly items: readonly T[];
     readonly diagnostics: RenderQueueSortDiagnostics;
@@ -519357,7 +519385,7 @@ export interface RenderQueueSortDiagnostics {
  * Sort one queue with renderOrder first. A renderer that partitions the queue
  * into frame phases cannot honor an order that crosses those phase barriers.
  */
-export declare function sortRenderQueueItems<T>(items: readonly RenderQueueSortItem<T>[], options?: RenderQueueSortOptions<T>): RenderQueuePlan<T>;
+export declare function sortRenderQueueItems<T>(items: readonly RenderQueueSortItem<T>[], options?: RenderQueueSortOptionsFor<T>): RenderQueuePlan<T>;
 export interface SortableRenderItem {
     readonly id: string;
     readonly materialBucket: RenderQueueBucket;
@@ -537088,7 +537116,7 @@ export type MorphTargetTextureResult = {
     readonly targetCount: number;
     readonly hasNormals: boolean;
     readonly hasTangents: boolean;
-    readonly hasColors: boolean;
+    readonly hasColors?: boolean;
     /** Texels per vertex: 1 = positions, 2 = +normals, 3 = +tangents, 4 = +colors (intermediate slots zero-filled). */
     readonly stride: number;
     readonly bucket: MorphTargetCountBucket;
@@ -586018,12 +586046,14 @@ export interface AuraLookV0Expansion {
 /** §7.1 — one look preset record. Frozen; agents can print it via describe(). */
 export interface AuraLookPreset {
     readonly id: AuraLookId;
-    readonly version: 1;
+    readonly version?: 1;
     readonly category: "outdoor" | "interior" | "studio" | "night" | "space" | "underwater";
     /** Non-null → v1 delegates entirely to the C-26 biome rig. */
     readonly biome: AuraBiomeId | null;
     /** Used only when the biome rig has no post spec. */
-    readonly post?: AuraPostPresetId;
+    readonly post: AuraPostPresetId;
+    /** False keeps the scene's own post pipeline unless an override selects a preset. */
+    readonly applyPostPreset?: false;
     readonly framing: {
         readonly subjectHeightFraction: readonly [number, number];
     };
@@ -611583,7 +611613,7 @@ export declare function gamePresetMeasuredPasses(preset: GameRenderPreset): read
 ## @aura3d/engine/scatter
 
 - Version: `5.9.0`
-- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=e13f4f1bb19329f5bfa5e8672597cd316b2aed7a12269f11b5990b3befce7acb`
+- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=05f409ab2c8f08b55e81b3c330bb91c8608cbb7e90a1a2009707ef4c3c6ce66d`
 
 ### Export conditions
 
@@ -611814,7 +611844,7 @@ export {};
 ## @aura3d/engine/scene
 
 - Version: `5.9.0`
-- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=e13f4f1bb19329f5bfa5e8672597cd316b2aed7a12269f11b5990b3befce7acb`
+- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=05f409ab2c8f08b55e81b3c330bb91c8608cbb7e90a1a2009707ef4c3c6ce66d`
 
 ### Export conditions
 
@@ -614077,7 +614107,7 @@ export {};
 ## @aura3d/engine/scene/math
 
 - Version: `5.9.0`
-- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=e13f4f1bb19329f5bfa5e8672597cd316b2aed7a12269f11b5990b3befce7acb`
+- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=05f409ab2c8f08b55e81b3c330bb91c8608cbb7e90a1a2009707ef4c3c6ce66d`
 
 ### Export conditions
 
@@ -614161,7 +614191,7 @@ export declare function decomposeMat4(matrix: Readonly<Mat4>): {
 ## @aura3d/engine/scripting
 
 - Version: `5.9.0`
-- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=e13f4f1bb19329f5bfa5e8672597cd316b2aed7a12269f11b5990b3befce7acb`
+- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=05f409ab2c8f08b55e81b3c330bb91c8608cbb7e90a1a2009707ef4c3c6ce66d`
 
 ### Export conditions
 
@@ -615341,7 +615371,7 @@ export declare function validateNode(node: VisualNode): readonly string[];
 ## @aura3d/engine/sculpt
 
 - Version: `5.9.0`
-- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=e13f4f1bb19329f5bfa5e8672597cd316b2aed7a12269f11b5990b3befce7acb`
+- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=05f409ab2c8f08b55e81b3c330bb91c8608cbb7e90a1a2009707ef4c3c6ce66d`
 
 ### Export conditions
 
@@ -616743,7 +616773,7 @@ export declare function sculptPaintedLimbChain(chain: SdfLimbChain, hexByTag: Re
 ## @aura3d/engine/shader-graph-runtime
 
 - Version: `5.9.0`
-- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=e13f4f1bb19329f5bfa5e8672597cd316b2aed7a12269f11b5990b3befce7acb`
+- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=05f409ab2c8f08b55e81b3c330bb91c8608cbb7e90a1a2009707ef4c3c6ce66d`
 
 ### Export conditions
 
@@ -622012,7 +622042,7 @@ export declare function compileShaderGraph(graph: ShaderGraphDocument, target: S
 ## @aura3d/engine/v5
 
 - Version: `5.9.0`
-- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=e13f4f1bb19329f5bfa5e8672597cd316b2aed7a12269f11b5990b3befce7acb`
+- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=05f409ab2c8f08b55e81b3c330bb91c8608cbb7e90a1a2009707ef4c3c6ce66d`
 
 ### Export conditions
 
@@ -627415,7 +627445,7 @@ export type { RendererStats, RendererStatsInput } from "./performance/RendererSt
 export { evaluateResourceBudget } from "./performance/ResourceBudget.js";
 export type { ResourceBudget, ResourceBudgetReport, ResourceBudgetUsage } from "./performance/ResourceBudget.js";
 export { sortRenderItems, sortRenderQueueItems } from "./performance/RenderItemSorting.js";
-export type { SortableRenderItem, RenderQueueBucket, RenderQueueComparator, RenderQueuePlan, RenderQueueSortDiagnostics, RenderQueueSortItem, RenderQueueSortOptions } from "./performance/RenderItemSorting.js";
+export type { SortableRenderItem, RenderQueueBucket, RenderQueueComparator, RenderQueuePlan, RenderQueueSortDiagnostics, RenderQueueSortItem, RenderQueueSortOptions, RenderQueueSortOptionsFor } from "./performance/RenderItemSorting.js";
 export { createDefaultPerformanceLodLevels, selectPerformanceLodLevel } from "./performance/LOD.js";
 export type { PerformanceLodLevel } from "./performance/LOD.js";
 export type { BrdfLutDescriptor, DiffuseIrradianceGenerationOptions, EnvironmentColorSpace, EnvironmentHdrEncodeOptions, EnvironmentInputEncoding, EnvironmentMapResourceInput, EnvironmentMapResourceSet, EnvironmentMipGenerationOptions, EnvironmentResourceSetOptions, EnvironmentToneMappingOperator, LinearHdrEnvironmentMapSource, Rgba8EnvironmentMapSource, RgbeEnvironmentMapSource } from "./EnvironmentMapResources.js";
@@ -639961,17 +639991,21 @@ export interface RenderQueueSortItem<T = unknown> {
     readonly blendRank?: number;
 }
 export type RenderQueueComparator<T = unknown> = (left: RenderQueueSortItem<T>, right: RenderQueueSortItem<T>) => number;
-export interface RenderQueueSortOptions<T = unknown> {
+export interface RenderQueueSortOptions {
     readonly transparentBackToFront?: boolean;
     readonly opaqueFrontToBack?: boolean;
     readonly groupOpaqueByPipeline?: boolean;
     /** When `false`, preserve submission order instead of sorting (three.js `renderer.sortObjects`). Defaults to `true`. */
     readonly sortObjects?: boolean;
     /** Custom comparator for non-transparent buckets (three.js `setOpaqueSort`). Ties fall back to submission order. */
-    readonly opaqueSort?: RenderQueueComparator<T> | null;
+    readonly opaqueSort?: RenderQueueComparator | null;
     /** Custom comparator for the transparent bucket (three.js `setTransparentSort`). Ties fall back to submission order. */
-    readonly transparentSort?: RenderQueueComparator<T> | null;
+    readonly transparentSort?: RenderQueueComparator | null;
 }
+export type RenderQueueSortOptionsFor<T> = Omit<RenderQueueSortOptions, "opaqueSort" | "transparentSort"> & {
+    readonly opaqueSort?: RenderQueueComparator<T> | null;
+    readonly transparentSort?: RenderQueueComparator<T> | null;
+};
 export interface RenderQueuePlan<T = unknown> {
     readonly items: readonly T[];
     readonly diagnostics: RenderQueueSortDiagnostics;
@@ -639996,7 +640030,7 @@ export interface RenderQueueSortDiagnostics {
  * Sort one queue with renderOrder first. A renderer that partitions the queue
  * into frame phases cannot honor an order that crosses those phase barriers.
  */
-export declare function sortRenderQueueItems<T>(items: readonly RenderQueueSortItem<T>[], options?: RenderQueueSortOptions<T>): RenderQueuePlan<T>;
+export declare function sortRenderQueueItems<T>(items: readonly RenderQueueSortItem<T>[], options?: RenderQueueSortOptionsFor<T>): RenderQueuePlan<T>;
 export interface SortableRenderItem {
     readonly id: string;
     readonly materialBucket: RenderQueueBucket;
@@ -657727,7 +657761,7 @@ export type MorphTargetTextureResult = {
     readonly targetCount: number;
     readonly hasNormals: boolean;
     readonly hasTangents: boolean;
-    readonly hasColors: boolean;
+    readonly hasColors?: boolean;
     /** Texels per vertex: 1 = positions, 2 = +normals, 3 = +tangents, 4 = +colors (intermediate slots zero-filled). */
     readonly stride: number;
     readonly bucket: MorphTargetCountBucket;
@@ -707541,7 +707575,7 @@ export declare function bindFeelSound(app: AuraApp, sound: FeelSoundListener | F
 ## @aura3d/engine/v5/context
 
 - Version: `5.9.0`
-- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=e13f4f1bb19329f5bfa5e8672597cd316b2aed7a12269f11b5990b3befce7acb`
+- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=05f409ab2c8f08b55e81b3c330bb91c8608cbb7e90a1a2009707ef4c3c6ce66d`
 
 ### Export conditions
 
@@ -707787,7 +707821,7 @@ export { createGameAppWithPhysicsWorldAccess };
 ## @aura3d/engine/v5/game
 
 - Version: `5.9.0`
-- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=e13f4f1bb19329f5bfa5e8672597cd316b2aed7a12269f11b5990b3befce7acb`
+- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=05f409ab2c8f08b55e81b3c330bb91c8608cbb7e90a1a2009707ef4c3c6ce66d`
 
 ### Export conditions
 
@@ -708809,7 +708843,7 @@ export type { RendererStats, RendererStatsInput } from "./performance/RendererSt
 export { evaluateResourceBudget } from "./performance/ResourceBudget.js";
 export type { ResourceBudget, ResourceBudgetReport, ResourceBudgetUsage } from "./performance/ResourceBudget.js";
 export { sortRenderItems, sortRenderQueueItems } from "./performance/RenderItemSorting.js";
-export type { SortableRenderItem, RenderQueueBucket, RenderQueueComparator, RenderQueuePlan, RenderQueueSortDiagnostics, RenderQueueSortItem, RenderQueueSortOptions } from "./performance/RenderItemSorting.js";
+export type { SortableRenderItem, RenderQueueBucket, RenderQueueComparator, RenderQueuePlan, RenderQueueSortDiagnostics, RenderQueueSortItem, RenderQueueSortOptions, RenderQueueSortOptionsFor } from "./performance/RenderItemSorting.js";
 export { createDefaultPerformanceLodLevels, selectPerformanceLodLevel } from "./performance/LOD.js";
 export type { PerformanceLodLevel } from "./performance/LOD.js";
 export type { BrdfLutDescriptor, DiffuseIrradianceGenerationOptions, EnvironmentColorSpace, EnvironmentHdrEncodeOptions, EnvironmentInputEncoding, EnvironmentMapResourceInput, EnvironmentMapResourceSet, EnvironmentMipGenerationOptions, EnvironmentResourceSetOptions, EnvironmentToneMappingOperator, LinearHdrEnvironmentMapSource, Rgba8EnvironmentMapSource, RgbeEnvironmentMapSource } from "./EnvironmentMapResources.js";
@@ -721355,17 +721389,21 @@ export interface RenderQueueSortItem<T = unknown> {
     readonly blendRank?: number;
 }
 export type RenderQueueComparator<T = unknown> = (left: RenderQueueSortItem<T>, right: RenderQueueSortItem<T>) => number;
-export interface RenderQueueSortOptions<T = unknown> {
+export interface RenderQueueSortOptions {
     readonly transparentBackToFront?: boolean;
     readonly opaqueFrontToBack?: boolean;
     readonly groupOpaqueByPipeline?: boolean;
     /** When `false`, preserve submission order instead of sorting (three.js `renderer.sortObjects`). Defaults to `true`. */
     readonly sortObjects?: boolean;
     /** Custom comparator for non-transparent buckets (three.js `setOpaqueSort`). Ties fall back to submission order. */
-    readonly opaqueSort?: RenderQueueComparator<T> | null;
+    readonly opaqueSort?: RenderQueueComparator | null;
     /** Custom comparator for the transparent bucket (three.js `setTransparentSort`). Ties fall back to submission order. */
-    readonly transparentSort?: RenderQueueComparator<T> | null;
+    readonly transparentSort?: RenderQueueComparator | null;
 }
+export type RenderQueueSortOptionsFor<T> = Omit<RenderQueueSortOptions, "opaqueSort" | "transparentSort"> & {
+    readonly opaqueSort?: RenderQueueComparator<T> | null;
+    readonly transparentSort?: RenderQueueComparator<T> | null;
+};
 export interface RenderQueuePlan<T = unknown> {
     readonly items: readonly T[];
     readonly diagnostics: RenderQueueSortDiagnostics;
@@ -721390,7 +721428,7 @@ export interface RenderQueueSortDiagnostics {
  * Sort one queue with renderOrder first. A renderer that partitions the queue
  * into frame phases cannot honor an order that crosses those phase barriers.
  */
-export declare function sortRenderQueueItems<T>(items: readonly RenderQueueSortItem<T>[], options?: RenderQueueSortOptions<T>): RenderQueuePlan<T>;
+export declare function sortRenderQueueItems<T>(items: readonly RenderQueueSortItem<T>[], options?: RenderQueueSortOptionsFor<T>): RenderQueuePlan<T>;
 export interface SortableRenderItem {
     readonly id: string;
     readonly materialBucket: RenderQueueBucket;
@@ -739121,7 +739159,7 @@ export type MorphTargetTextureResult = {
     readonly targetCount: number;
     readonly hasNormals: boolean;
     readonly hasTangents: boolean;
-    readonly hasColors: boolean;
+    readonly hasColors?: boolean;
     /** Texels per vertex: 1 = positions, 2 = +normals, 3 = +tangents, 4 = +colors (intermediate slots zero-filled). */
     readonly stride: number;
     readonly bucket: MorphTargetCountBucket;
@@ -787812,12 +787850,14 @@ export interface AuraLookV0Expansion {
 /** §7.1 — one look preset record. Frozen; agents can print it via describe(). */
 export interface AuraLookPreset {
     readonly id: AuraLookId;
-    readonly version: 1;
+    readonly version?: 1;
     readonly category: "outdoor" | "interior" | "studio" | "night" | "space" | "underwater";
     /** Non-null → v1 delegates entirely to the C-26 biome rig. */
     readonly biome: AuraBiomeId | null;
     /** Used only when the biome rig has no post spec. */
-    readonly post?: AuraPostPresetId;
+    readonly post: AuraPostPresetId;
+    /** False keeps the scene's own post pipeline unless an override selects a preset. */
+    readonly applyPostPreset?: false;
     readonly framing: {
         readonly subjectHeightFraction: readonly [number, number];
     };
@@ -818021,7 +818061,7 @@ export declare function createBindingStore(options: BindingStoreOptions): Bindin
 ## @aura3d/engine/v5/internal
 
 - Version: `5.9.0`
-- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=e13f4f1bb19329f5bfa5e8672597cd316b2aed7a12269f11b5990b3befce7acb`
+- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=05f409ab2c8f08b55e81b3c330bb91c8608cbb7e90a1a2009707ef4c3c6ce66d`
 
 ### Export conditions
 
@@ -825144,7 +825184,7 @@ export declare function createGameAppRuntime<TApp extends AuraAppHandle>(app: TA
 ## @aura3d/engine/v5/math/hull
 
 - Version: `5.9.0`
-- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=e13f4f1bb19329f5bfa5e8672597cd316b2aed7a12269f11b5990b3befce7acb`
+- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=05f409ab2c8f08b55e81b3c330bb91c8608cbb7e90a1a2009707ef4c3c6ce66d`
 
 ### Export conditions
 
@@ -825832,7 +825872,7 @@ export declare class ConvexHull {
 ## @aura3d/engine/worker
 
 - Version: `5.9.0`
-- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=e13f4f1bb19329f5bfa5e8672597cd316b2aed7a12269f11b5990b3befce7acb`
+- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=05f409ab2c8f08b55e81b3c330bb91c8608cbb7e90a1a2009707ef4c3c6ce66d`
 
 ### Export conditions
 
@@ -826798,7 +826838,7 @@ export declare function createWorkerFrameScheduler<Input>(options: WorkerFrameSc
 ## @aura3d/engine/workflows
 
 - Version: `5.9.0`
-- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=e13f4f1bb19329f5bfa5e8672597cd316b2aed7a12269f11b5990b3befce7acb`
+- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=05f409ab2c8f08b55e81b3c330bb91c8608cbb7e90a1a2009707ef4c3c6ce66d`
 
 ### Export conditions
 
@@ -839479,7 +839519,7 @@ export {};
 ## @aura3d/rendering
 
 - Version: `5.9.0`
-- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=6850acc03db4da3fcdb98527d4d309d05a222783f64553c934abbba3e51e1431`
+- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=0e5e6a1d5e5f833cec9f825e1f02d55bf2dfcebf73d30e6609a86630181f17dc`
 
 ### Export conditions
 
@@ -839645,7 +839685,7 @@ export type { RendererStats, RendererStatsInput } from "./performance/RendererSt
 export { evaluateResourceBudget } from "./performance/ResourceBudget.js";
 export type { ResourceBudget, ResourceBudgetReport, ResourceBudgetUsage } from "./performance/ResourceBudget.js";
 export { sortRenderItems, sortRenderQueueItems } from "./performance/RenderItemSorting.js";
-export type { SortableRenderItem, RenderQueueBucket, RenderQueueComparator, RenderQueuePlan, RenderQueueSortDiagnostics, RenderQueueSortItem, RenderQueueSortOptions } from "./performance/RenderItemSorting.js";
+export type { SortableRenderItem, RenderQueueBucket, RenderQueueComparator, RenderQueuePlan, RenderQueueSortDiagnostics, RenderQueueSortItem, RenderQueueSortOptions, RenderQueueSortOptionsFor } from "./performance/RenderItemSorting.js";
 export { createDefaultPerformanceLodLevels, selectPerformanceLodLevel } from "./performance/LOD.js";
 export type { PerformanceLodLevel } from "./performance/LOD.js";
 export type { BrdfLutDescriptor, DiffuseIrradianceGenerationOptions, EnvironmentColorSpace, EnvironmentHdrEncodeOptions, EnvironmentInputEncoding, EnvironmentMapResourceInput, EnvironmentMapResourceSet, EnvironmentMipGenerationOptions, EnvironmentResourceSetOptions, EnvironmentToneMappingOperator, LinearHdrEnvironmentMapSource, Rgba8EnvironmentMapSource, RgbeEnvironmentMapSource } from "./EnvironmentMapResources.js";
@@ -852191,17 +852231,21 @@ export interface RenderQueueSortItem<T = unknown> {
     readonly blendRank?: number;
 }
 export type RenderQueueComparator<T = unknown> = (left: RenderQueueSortItem<T>, right: RenderQueueSortItem<T>) => number;
-export interface RenderQueueSortOptions<T = unknown> {
+export interface RenderQueueSortOptions {
     readonly transparentBackToFront?: boolean;
     readonly opaqueFrontToBack?: boolean;
     readonly groupOpaqueByPipeline?: boolean;
     /** When `false`, preserve submission order instead of sorting (three.js `renderer.sortObjects`). Defaults to `true`. */
     readonly sortObjects?: boolean;
     /** Custom comparator for non-transparent buckets (three.js `setOpaqueSort`). Ties fall back to submission order. */
-    readonly opaqueSort?: RenderQueueComparator<T> | null;
+    readonly opaqueSort?: RenderQueueComparator | null;
     /** Custom comparator for the transparent bucket (three.js `setTransparentSort`). Ties fall back to submission order. */
-    readonly transparentSort?: RenderQueueComparator<T> | null;
+    readonly transparentSort?: RenderQueueComparator | null;
 }
+export type RenderQueueSortOptionsFor<T> = Omit<RenderQueueSortOptions, "opaqueSort" | "transparentSort"> & {
+    readonly opaqueSort?: RenderQueueComparator<T> | null;
+    readonly transparentSort?: RenderQueueComparator<T> | null;
+};
 export interface RenderQueuePlan<T = unknown> {
     readonly items: readonly T[];
     readonly diagnostics: RenderQueueSortDiagnostics;
@@ -852226,7 +852270,7 @@ export interface RenderQueueSortDiagnostics {
  * Sort one queue with renderOrder first. A renderer that partitions the queue
  * into frame phases cannot honor an order that crosses those phase barriers.
  */
-export declare function sortRenderQueueItems<T>(items: readonly RenderQueueSortItem<T>[], options?: RenderQueueSortOptions<T>): RenderQueuePlan<T>;
+export declare function sortRenderQueueItems<T>(items: readonly RenderQueueSortItem<T>[], options?: RenderQueueSortOptionsFor<T>): RenderQueuePlan<T>;
 export interface SortableRenderItem {
     readonly id: string;
     readonly materialBucket: RenderQueueBucket;
@@ -869957,7 +870001,7 @@ export type MorphTargetTextureResult = {
     readonly targetCount: number;
     readonly hasNormals: boolean;
     readonly hasTangents: boolean;
-    readonly hasColors: boolean;
+    readonly hasColors?: boolean;
     /** Texels per vertex: 1 = positions, 2 = +normals, 3 = +tangents, 4 = +colors (intermediate slots zero-filled). */
     readonly stride: number;
     readonly bucket: MorphTargetCountBucket;
@@ -875493,7 +875537,7 @@ export declare function getWebGPUErrorMessage(): HTMLElement;
 ## @aura3d/rendering/contracts
 
 - Version: `5.9.0`
-- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=6850acc03db4da3fcdb98527d4d309d05a222783f64553c934abbba3e51e1431`
+- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=0e5e6a1d5e5f833cec9f825e1f02d55bf2dfcebf73d30e6609a86630181f17dc`
 
 ### Export conditions
 
@@ -877290,7 +877334,7 @@ export declare function warmNativePipelineVariants<T>(device: object, jobs: read
 ## @aura3d/rendering/contracts/atmosphere
 
 - Version: `5.9.0`
-- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=6850acc03db4da3fcdb98527d4d309d05a222783f64553c934abbba3e51e1431`
+- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=0e5e6a1d5e5f833cec9f825e1f02d55bf2dfcebf73d30e6609a86630181f17dc`
 
 ### Export conditions
 
@@ -877335,7 +877379,7 @@ export {};
 ## @aura3d/rendering/contracts/blend
 
 - Version: `5.9.0`
-- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=6850acc03db4da3fcdb98527d4d309d05a222783f64553c934abbba3e51e1431`
+- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=0e5e6a1d5e5f833cec9f825e1f02d55bf2dfcebf73d30e6609a86630181f17dc`
 
 ### Export conditions
 
@@ -877380,7 +877424,7 @@ export declare function renderStateKey(state: RenderCommandState): number;
 ## @aura3d/rendering/contracts/core
 
 - Version: `5.9.0`
-- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=6850acc03db4da3fcdb98527d4d309d05a222783f64553c934abbba3e51e1431`
+- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=0e5e6a1d5e5f833cec9f825e1f02d55bf2dfcebf73d30e6609a86630181f17dc`
 
 ### Export conditions
 
@@ -877451,7 +877495,7 @@ export declare function createRegistry<E extends RegistryEntry>(name: string): R
 ## @aura3d/rendering/contracts/deform
 
 - Version: `5.9.0`
-- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=6850acc03db4da3fcdb98527d4d309d05a222783f64553c934abbba3e51e1431`
+- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=0e5e6a1d5e5f833cec9f825e1f02d55bf2dfcebf73d30e6609a86630181f17dc`
 
 ### Export conditions
 
@@ -877504,7 +877548,7 @@ export declare function buildMorphTargetTexture(item: import("./renderItem.js").
 ## @aura3d/rendering/contracts/device
 
 - Version: `5.9.0`
-- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=6850acc03db4da3fcdb98527d4d309d05a222783f64553c934abbba3e51e1431`
+- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=0e5e6a1d5e5f833cec9f825e1f02d55bf2dfcebf73d30e6609a86630181f17dc`
 
 ### Export conditions
 
@@ -877590,7 +877634,7 @@ export declare const renderTargetPoolSlot: ContractSlot<(device: RenderDevice) =
 ## @aura3d/rendering/contracts/environment
 
 - Version: `5.9.0`
-- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=6850acc03db4da3fcdb98527d4d309d05a222783f64553c934abbba3e51e1431`
+- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=0e5e6a1d5e5f833cec9f825e1f02d55bf2dfcebf73d30e6609a86630181f17dc`
 
 ### Export conditions
 
@@ -877663,7 +877707,7 @@ export declare const PRD02_IBL_FEATURE: "prd02.ibl";
 ## @aura3d/rendering/contracts/flags.state
 
 - Version: `5.9.0`
-- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=6850acc03db4da3fcdb98527d4d309d05a222783f64553c934abbba3e51e1431`
+- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=0e5e6a1d5e5f833cec9f825e1f02d55bf2dfcebf73d30e6609a86630181f17dc`
 
 ### Export conditions
 
@@ -877693,7 +877737,7 @@ export declare const REMOVED_QR_FLAGS: readonly QrFlagName[];
 ## @aura3d/rendering/contracts/frameGraph
 
 - Version: `5.9.0`
-- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=6850acc03db4da3fcdb98527d4d309d05a222783f64553c934abbba3e51e1431`
+- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=0e5e6a1d5e5f833cec9f825e1f02d55bf2dfcebf73d30e6609a86630181f17dc`
 
 ### Export conditions
 
@@ -877837,7 +877881,7 @@ export {};
 ## @aura3d/rendering/contracts/frameUniforms
 
 - Version: `5.9.0`
-- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=6850acc03db4da3fcdb98527d4d309d05a222783f64553c934abbba3e51e1431`
+- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=0e5e6a1d5e5f833cec9f825e1f02d55bf2dfcebf73d30e6609a86630181f17dc`
 
 ### Export conditions
 
@@ -877895,7 +877939,7 @@ export declare const frameUniformsSlot: ContractSlot<(device: RenderDevice) => F
 ## @aura3d/rendering/contracts/geometry
 
 - Version: `5.9.0`
-- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=6850acc03db4da3fcdb98527d4d309d05a222783f64553c934abbba3e51e1431`
+- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=0e5e6a1d5e5f833cec9f825e1f02d55bf2dfcebf73d30e6609a86630181f17dc`
 
 ### Export conditions
 
@@ -877943,7 +877987,7 @@ export declare const instanceBufferSlot: ContractSlot<(device: RenderDevice, cap
 ## @aura3d/rendering/contracts/index
 
 - Version: `5.9.0`
-- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=6850acc03db4da3fcdb98527d4d309d05a222783f64553c934abbba3e51e1431`
+- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=0e5e6a1d5e5f833cec9f825e1f02d55bf2dfcebf73d30e6609a86630181f17dc`
 
 ### Export conditions
 
@@ -879740,7 +879784,7 @@ export declare function warmNativePipelineVariants<T>(device: object, jobs: read
 ## @aura3d/rendering/contracts/materialLobes
 
 - Version: `5.9.0`
-- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=6850acc03db4da3fcdb98527d4d309d05a222783f64553c934abbba3e51e1431`
+- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=0e5e6a1d5e5f833cec9f825e1f02d55bf2dfcebf73d30e6609a86630181f17dc`
 
 ### Export conditions
 
@@ -879800,7 +879844,7 @@ export declare function potentiallyActiveMaterialLobes(flags: QrFlags): readonly
 ## @aura3d/rendering/contracts/output
 
 - Version: `5.9.0`
-- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=6850acc03db4da3fcdb98527d4d309d05a222783f64553c934abbba3e51e1431`
+- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=0e5e6a1d5e5f833cec9f825e1f02d55bf2dfcebf73d30e6609a86630181f17dc`
 
 ### Export conditions
 
@@ -879891,7 +879935,7 @@ export declare function probeHdrTargetFormat(device: RenderDevice): HdrTargetFor
 ## @aura3d/rendering/contracts/particles
 
 - Version: `5.9.0`
-- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=6850acc03db4da3fcdb98527d4d309d05a222783f64553c934abbba3e51e1431`
+- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=0e5e6a1d5e5f833cec9f825e1f02d55bf2dfcebf73d30e6609a86630181f17dc`
 
 ### Export conditions
 
@@ -879948,7 +879992,7 @@ export declare const PARTICLE_PROGRAM_DEFINES: readonly ["PARTICLE_SOURCE", "STR
 ## @aura3d/rendering/contracts/post
 
 - Version: `5.9.0`
-- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=6850acc03db4da3fcdb98527d4d309d05a222783f64553c934abbba3e51e1431`
+- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=0e5e6a1d5e5f833cec9f825e1f02d55bf2dfcebf73d30e6609a86630181f17dc`
 
 ### Export conditions
 
@@ -880099,7 +880143,7 @@ export interface PostPipelineOptions {
 ## @aura3d/rendering/contracts/program
 
 - Version: `5.9.0`
-- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=6850acc03db4da3fcdb98527d4d309d05a222783f64553c934abbba3e51e1431`
+- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=0e5e6a1d5e5f833cec9f825e1f02d55bf2dfcebf73d30e6609a86630181f17dc`
 
 ### Export conditions
 
@@ -880305,7 +880349,7 @@ export declare const programCacheSlot: ContractSlot<(device: RenderDevice, o?: P
 ## @aura3d/rendering/contracts/quality
 
 - Version: `5.9.0`
-- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=6850acc03db4da3fcdb98527d4d309d05a222783f64553c934abbba3e51e1431`
+- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=0e5e6a1d5e5f833cec9f825e1f02d55bf2dfcebf73d30e6609a86630181f17dc`
 
 ### Export conditions
 
@@ -880434,7 +880478,7 @@ export declare class StubQualityController implements AuraQualityController {
 ## @aura3d/rendering/contracts/rendererFactory
 
 - Version: `5.9.0`
-- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=6850acc03db4da3fcdb98527d4d309d05a222783f64553c934abbba3e51e1431`
+- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=0e5e6a1d5e5f833cec9f825e1f02d55bf2dfcebf73d30e6609a86630181f17dc`
 
 ### Export conditions
 
@@ -880522,7 +880566,7 @@ export declare const resourceRegistrySlot: ContractSlot<() => ResourceRegistryLi
 ## @aura3d/rendering/contracts/renderItem
 
 - Version: `5.9.0`
-- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=6850acc03db4da3fcdb98527d4d309d05a222783f64553c934abbba3e51e1431`
+- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=0e5e6a1d5e5f833cec9f825e1f02d55bf2dfcebf73d30e6609a86630181f17dc`
 
 ### Export conditions
 
@@ -880669,7 +880713,7 @@ export interface RenderItem {
 ## @aura3d/rendering/contracts/renderSource
 
 - Version: `5.9.0`
-- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=6850acc03db4da3fcdb98527d4d309d05a222783f64553c934abbba3e51e1431`
+- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=0e5e6a1d5e5f833cec9f825e1f02d55bf2dfcebf73d30e6609a86630181f17dc`
 
 ### Export conditions
 
@@ -880791,7 +880835,7 @@ export interface RenderSource {
 ## @aura3d/rendering/contracts/sampling
 
 - Version: `5.9.0`
-- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=6850acc03db4da3fcdb98527d4d309d05a222783f64553c934abbba3e51e1431`
+- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=0e5e6a1d5e5f833cec9f825e1f02d55bf2dfcebf73d30e6609a86630181f17dc`
 
 ### Export conditions
 
@@ -880852,7 +880896,7 @@ export declare const LIGHTING_SAMPLER_DROP_ORDER: readonly ["contact-shadow", "i
 ## @aura3d/rendering/contracts/shadows
 
 - Version: `5.9.0`
-- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=6850acc03db4da3fcdb98527d4d309d05a222783f64553c934abbba3e51e1431`
+- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=0e5e6a1d5e5f833cec9f825e1f02d55bf2dfcebf73d30e6609a86630181f17dc`
 
 ### Export conditions
 
@@ -880930,7 +880974,7 @@ export declare function skinnedWorldBounds(item: RenderItem): Float32Array | nul
 ## @aura3d/rendering/contracts/structuralMemo
 
 - Version: `5.9.0`
-- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=6850acc03db4da3fcdb98527d4d309d05a222783f64553c934abbba3e51e1431`
+- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=0e5e6a1d5e5f833cec9f825e1f02d55bf2dfcebf73d30e6609a86630181f17dc`
 
 ### Export conditions
 
@@ -880969,7 +881013,7 @@ export declare class StructuralMemo<V> {
 ## @aura3d/rendering/contracts/testing/ChunkHarness
 
 - Version: `5.9.0`
-- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=6850acc03db4da3fcdb98527d4d309d05a222783f64553c934abbba3e51e1431`
+- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=0e5e6a1d5e5f833cec9f825e1f02d55bf2dfcebf73d30e6609a86630181f17dc`
 
 ### Export conditions
 
@@ -881002,7 +881046,7 @@ export declare function buildChunkHarnessProgram(chunks: readonly ShaderChunk[],
 ## @aura3d/rendering/contracts/textureFormats
 
 - Version: `5.9.0`
-- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=6850acc03db4da3fcdb98527d4d309d05a222783f64553c934abbba3e51e1431`
+- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=0e5e6a1d5e5f833cec9f825e1f02d55bf2dfcebf73d30e6609a86630181f17dc`
 
 ### Export conditions
 
@@ -881035,7 +881079,7 @@ export declare function resolveCompressedTextureFormatSlot(): ContractSlot<(form
 ## @aura3d/rendering/contracts/velocity
 
 - Version: `5.9.0`
-- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=6850acc03db4da3fcdb98527d4d309d05a222783f64553c934abbba3e51e1431`
+- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=0e5e6a1d5e5f833cec9f825e1f02d55bf2dfcebf73d30e6609a86630181f17dc`
 
 ### Export conditions
 
@@ -881107,7 +881151,7 @@ export declare function resetTemporalHistory(reason: TemporalResetReason, target
 ## @aura3d/rendering/extension-scalar-atlas
 
 - Version: `5.9.0`
-- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=6850acc03db4da3fcdb98527d4d309d05a222783f64553c934abbba3e51e1431`
+- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=0e5e6a1d5e5f833cec9f825e1f02d55bf2dfcebf73d30e6609a86630181f17dc`
 
 ### Export conditions
 
@@ -881148,7 +881192,7 @@ export declare function createExtensionScalarAtlas(inputs: Readonly<Partial<Reco
 ## @aura3d/rendering/lanes
 
 - Version: `5.9.0`
-- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=6850acc03db4da3fcdb98527d4d309d05a222783f64553c934abbba3e51e1431`
+- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=0e5e6a1d5e5f833cec9f825e1f02d55bf2dfcebf73d30e6609a86630181f17dc`
 
 ### Export conditions
 
@@ -885865,7 +885909,7 @@ export type MorphTargetTextureResult = {
     readonly targetCount: number;
     readonly hasNormals: boolean;
     readonly hasTangents: boolean;
-    readonly hasColors: boolean;
+    readonly hasColors?: boolean;
     /** Texels per vertex: 1 = positions, 2 = +normals, 3 = +tangents, 4 = +colors (intermediate slots zero-filled). */
     readonly stride: number;
     readonly bucket: MorphTargetCountBucket;
@@ -888622,7 +888666,7 @@ export {};
 ## @aura3d/rendering/lighting
 
 - Version: `5.9.0`
-- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=6850acc03db4da3fcdb98527d4d309d05a222783f64553c934abbba3e51e1431`
+- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=0e5e6a1d5e5f833cec9f825e1f02d55bf2dfcebf73d30e6609a86630181f17dc`
 
 ### Export conditions
 
@@ -889587,7 +889631,7 @@ export declare function advancedLightingItemBinding(item: RenderItem, frame?: Ad
 ## @aura3d/rendering/production-runtime
 
 - Version: `5.9.0`
-- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=6850acc03db4da3fcdb98527d4d309d05a222783f64553c934abbba3e51e1431`
+- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=0e5e6a1d5e5f833cec9f825e1f02d55bf2dfcebf73d30e6609a86630181f17dc`
 
 ### Export conditions
 
@@ -893414,7 +893458,7 @@ export declare function createNativeFrameGraphBindings(options: NativeFrameGraph
 ## @aura3d/rendering/reference
 
 - Version: `5.9.0`
-- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=6850acc03db4da3fcdb98527d4d309d05a222783f64553c934abbba3e51e1431`
+- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=0e5e6a1d5e5f833cec9f825e1f02d55bf2dfcebf73d30e6609a86630181f17dc`
 
 ### Export conditions
 
@@ -894147,7 +894191,7 @@ export declare function createCinematicDepthHazePass(options?: Partial<Omit<Cine
 ## @aura3d/rendering/reflection-surfaces
 
 - Version: `5.9.0`
-- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=6850acc03db4da3fcdb98527d4d309d05a222783f64553c934abbba3e51e1431`
+- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=0e5e6a1d5e5f833cec9f825e1f02d55bf2dfcebf73d30e6609a86630181f17dc`
 
 ### Export conditions
 
@@ -894282,7 +894326,7 @@ export declare function listReflectionSurfaceKinds(): readonly ReflectionSurface
 ## @aura3d/rendering/shader-graph
 
 - Version: `5.9.0`
-- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=6850acc03db4da3fcdb98527d4d309d05a222783f64553c934abbba3e51e1431`
+- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=0e5e6a1d5e5f833cec9f825e1f02d55bf2dfcebf73d30e6609a86630181f17dc`
 
 ### Export conditions
 
@@ -894622,7 +894666,7 @@ export declare function compileShaderGraph(graph: ShaderGraphDocument, target: S
 ## @aura3d/rendering/volumetrics
 
 - Version: `5.9.0`
-- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=6850acc03db4da3fcdb98527d4d309d05a222783f64553c934abbba3e51e1431`
+- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=0e5e6a1d5e5f833cec9f825e1f02d55bf2dfcebf73d30e6609a86630181f17dc`
 
 ### Export conditions
 
@@ -895178,7 +895222,7 @@ export {};
 ## @aura3d/rendering/webgpu
 
 - Version: `5.9.0`
-- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=6850acc03db4da3fcdb98527d4d309d05a222783f64553c934abbba3e51e1431`
+- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=0e5e6a1d5e5f833cec9f825e1f02d55bf2dfcebf73d30e6609a86630181f17dc`
 
 ### Export conditions
 
@@ -898232,7 +898276,7 @@ export declare class GaussianSplatRenderer {
 ## @aura3d/rendering/world
 
 - Version: `5.9.0`
-- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=6850acc03db4da3fcdb98527d4d309d05a222783f64553c934abbba3e51e1431`
+- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=0e5e6a1d5e5f833cec9f825e1f02d55bf2dfcebf73d30e6609a86630181f17dc`
 
 ### Export conditions
 
