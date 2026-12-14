@@ -9,6 +9,7 @@ import { createRequire } from "node:module";
 import { join } from "node:path";
 import { classifyRenderer } from "../shared/arms.mjs";
 import { isHarnessReadPixels } from "../shared/console.mjs";
+import { networkOf } from "./tally.mjs";
 
 const args = process.argv.slice(2);
 const beforeAt = args.indexOf("--before");
@@ -99,15 +100,7 @@ if (!first) throw new Error(`no scene parts in ${reportsDir}`);
 mkdirSync(outDir, { recursive: true });
 
 // Preserve per-request evidence for the release gate's successful-response counts.
-const merged = { label, collectedUtc: new Date().toISOString(), renderer: classifyRenderer(first.env?.renderer), env: first.env, installed: first.installed, cpuCount: first.cpuCount, scenes: {}, rows };
-for (const [scene, part] of Object.entries(parts)) {
-  const results = {};
-  for (const [arm, run] of Object.entries(part.results)) {
-    const requests = run.requests ?? [];
-    results[arm] = { ...run, requestCount: requests.length, requestBytes: requests.reduce((a, r) => a + r.bytes, 0) };
-  }
-  merged.scenes[scene] = { ...part, results };
-}
+const merged = { label, collectedUtc: new Date().toISOString(), renderer: classifyRenderer(first.env?.renderer), env: first.env, installed: first.installed, cpuCount: first.cpuCount, scenes: parts, rows };
 writeFileSync(join(outDir, `${label}.json`), `${JSON.stringify(merged, null, 1)}\n`);
 
 const out = [];
@@ -139,6 +132,12 @@ table(["Scene", "Arm", "RMSE A / B", "Mean luma A / B", "three-msaa mean luma A 
 out.push("## JS fetched on first load", "");
 out.push("JS files the browser requested on the first cold load, gzip level 9 of each built file. \"Whole load\" counts everything the page requested through its last measurement and is reproducible. \"Up to the first frame\" stops when the first frame is ready: a chunk the library imports lazily around that moment falls on either side of it from run to run, so that column can move by one file. The Aura3D arms are source builds through a Vite alias (candidate mode), so these are not published-package sizes.", "");
 table(["Scene", "Arm", "Gzip bytes, whole load", "Files, whole load", "Gzip bytes up to the first frame", "Files up to the first frame"], rows.filter((r) => !r.failed).map((r) => [TITLES[r.scene], `\`${r.arm}\``, num(r.sessionJsGzipBytes, 0), num(r.sessionJsFiles, 0), num(r.firstLoadJsGzipBytes, 0), num(r.firstLoadJsFiles, 0)]));
+
+out.push("## Network through the first cold session", "");
+table(["Scene", "Arm", "Successful responses", "JS body bytes", "Total body bytes"], rows.filter((r) => !r.failed).map((r) => {
+  const net = networkOf(parts[r.scene].results[r.arm]);
+  return [TITLES[r.scene], r.arm, num(net?.count, 0), num(net?.jsBytes, 0), num(net?.bytes, 0)];
+}));
 
 out.push("## Ratios, `aura-auto` over `three-msaa`", "");
 table(["Scene", "Frame ms", "CPU ms", "First frame ms", "Draw calls", "Triangles", "Heap MB", "Garbage KB / frame", "JS gzip bytes"],

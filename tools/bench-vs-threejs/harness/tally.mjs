@@ -19,16 +19,22 @@ export function verdict(three, aura, tol = TIE) {
 /** Successful-response network totals for one run, same definition as report.mjs section 5. */
 export function networkOf(run) {
   const reqs = run?.requests;
-  if (!reqs) return null;
+  if (run?.failed || !Array.isArray(reqs) || !reqs.length) return null;
   const ok = reqs.filter((r) => r.status < 400);
   const js = ok.filter((r) => /\.m?js$/.test(r.path));
   return {
     count: ok.length,
     failed: reqs.length - ok.length,
-    bytes: ok.reduce((a, r) => a + r.bytes, 0),
-    jsBytes: js.reduce((a, r) => a + r.bytes, 0),
+    bytes: responseBytes(ok),
+    jsBytes: responseBytes(js),
     jsCount: js.length
   };
+}
+
+function responseBytes(responses) {
+  return responses.every((r) => Number.isSafeInteger(r.bytes) && r.bytes >= 0)
+    ? responses.reduce((sum, r) => sum + r.bytes, 0)
+    : null;
 }
 
 /**

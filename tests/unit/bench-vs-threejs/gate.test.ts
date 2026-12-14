@@ -4,7 +4,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { countCodemodRows, countUnresolvedAuditRows, evaluateGate, formatReport, gateExitCode, parseClaims } from "../../../tools/bench-vs-threejs/gate.mjs";
-import { computeTally, verdict } from "../../../tools/bench-vs-threejs/harness/tally.mjs";
+import { computeTally, networkOf, verdict } from "../../../tools/bench-vs-threejs/harness/tally.mjs";
 import { classifyRenderer, equalAaPair, pickAuraArm, assertRealGpu } from "../../../tools/bench-vs-threejs/shared/arms.mjs";
 
 const REPO = resolve(__dirname, "../../..");
@@ -115,6 +115,32 @@ describe("bench gate: 4.1.2 baseline", () => {
 });
 
 describe("bench gate: targets", () => {
+  it("measures all 18 cold-session network rows without conflating JS, assets or HTTP errors", () => {
+    const fx = passingFixture();
+    for (const s of SCENES) {
+      fx.results.scenes[s].results["aura-auto"].requests = [
+        { path: "/index.html", status: 200, bytes: 11 },
+        { path: "/app.mjs", status: 200, bytes: 23 },
+        { path: "/scene.glb", status: 200, bytes: 47 },
+        { path: "/missing.js", status: 404, bytes: 13 }
+      ];
+    }
+    const rows: Array<{ section: string; aura: number | null; verdict: string }> = computeTally(fx.results, fx.statics).rows;
+    const network = rows.filter((row) => row.section.startsWith("5"));
+    expect(network).toHaveLength(18);
+    expect(network.map((row) => row.aura)).toEqual([
+      ...SCENES.map(() => 3), ...SCENES.map(() => 23), ...SCENES.map(() => 81)
+    ]);
+    expect(network.every((row) => row.verdict !== "unmeasurable")).toBe(true);
+  });
+
+  it("keeps missing capture or response body measurements unavailable, not zero", () => {
+    expect(networkOf({})).toBeNull();
+    expect(networkOf({ requests: [] })).toBeNull();
+    expect(networkOf({ requests: [{ path: "/app.js", status: 200, bytes: 23 }, { path: "/asset", status: 200, bytes: null }] }))
+      .toMatchObject({ count: 2, jsBytes: 23, bytes: null });
+  });
+
   it("passes every target on a fixture that meets them, with the claim list satisfied", () => {
     const fx = passingFixture();
     const gpu = passingFixture("aura-auto", GPU);
