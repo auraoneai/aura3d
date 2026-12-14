@@ -400,7 +400,8 @@ export function applyGeometryMatrix4(geometry: Geometry, matrix: Mat4): void {
       ...target,
       positions: transformMorphDeltas(target.positions, linearMatrix),
       ...(target.normals && normalMatrix ? { normals: transformMorphDeltas(target.normals, normalMatrix, normalLengths) } : {}),
-      ...(target.tangents ? { tangents: transformMorphDeltas(target.tangents, linearMatrix, tangentLengths) } : {})
+      ...(target.tangents ? { tangents: transformMorphDeltas(target.tangents, linearMatrix, tangentLengths) } : {}),
+      ...(target.colors ? { colors: Float32Array.from(target.colors) } : {})
     }));
   }
   geometry.refreshBounds();
@@ -481,7 +482,8 @@ function copyMetadata(source: Geometry, target: Geometry): void {
     ...morph,
     positions: Float32Array.from(morph.positions),
     ...(morph.normals ? { normals: Float32Array.from(morph.normals) } : {}),
-    ...(morph.tangents ? { tangents: Float32Array.from(morph.tangents) } : {})
+    ...(morph.tangents ? { tangents: Float32Array.from(morph.tangents) } : {}),
+    ...(morph.colors ? { colors: Float32Array.from(morph.colors) } : {})
   }));
 }
 
@@ -514,17 +516,26 @@ export function geometryToNonIndexed(geometry: Geometry, internals: GeometryInte
   if (geometry.groups) result.groups = geometry.groups.map((group) => ({ ...group }));
   if (geometry.drawRange) result.drawRange = { ...geometry.drawRange };
   if (geometry.morphTargets) {
-    const gather = (values: ArrayLike<number>): Float32Array => {
-      const out = new Float32Array(order.length * 3);
-      for (let i = 0; i < order.length; i += 1) for (let axis = 0; axis < 3; axis += 1) out[i * 3 + axis] = values[order[i]! * 3 + axis] ?? 0;
+    const baseVertexCount = geometry.vertexBuffer.vertexCount;
+    const gather = (values: ArrayLike<number>, itemSize = 3): Float32Array => {
+      const out = new Float32Array(order.length * itemSize);
+      for (let i = 0; i < order.length; i += 1) {
+        for (let axis = 0; axis < itemSize; axis += 1) {
+          out[i * itemSize + axis] = values[order[i]! * itemSize + axis] ?? 0;
+        }
+      }
       return out;
     };
-    result.morphTargets = geometry.morphTargets.map((morph) => ({
-      ...morph,
-      positions: gather(morph.positions),
-      ...(morph.normals ? { normals: gather(morph.normals) } : {}),
-      ...(morph.tangents ? { tangents: gather(morph.tangents) } : {})
-    }));
+    result.morphTargets = geometry.morphTargets.map((morph) => {
+      const colorStride = morph.colors && baseVertexCount > 0 && morph.colors.length === baseVertexCount * 4 ? 4 : 3;
+      return {
+        ...morph,
+        positions: gather(morph.positions),
+        ...(morph.normals ? { normals: gather(morph.normals) } : {}),
+        ...(morph.tangents ? { tangents: gather(morph.tangents) } : {}),
+        ...(morph.colors ? { colors: gather(morph.colors, colorStride) } : {})
+      };
+    });
   }
   return result;
 }
@@ -624,7 +635,13 @@ export interface GeometryJSON {
   readonly index?: readonly number[];
   readonly groups?: readonly GeometryGroup[];
   readonly drawRange?: GeometryDrawRange;
-  readonly morphTargets?: readonly { readonly name?: string; readonly positions: readonly number[]; readonly normals?: readonly number[]; readonly tangents?: readonly number[] }[];
+  readonly morphTargets?: readonly {
+    readonly name?: string;
+    readonly positions: readonly number[];
+    readonly normals?: readonly number[];
+    readonly tangents?: readonly number[];
+    readonly colors?: readonly number[];
+  }[];
 }
 
 const TYPED_ARRAYS = {
@@ -659,7 +676,8 @@ export function geometryToJSON(geometry: Geometry): GeometryJSON {
       ...(morph.name !== undefined ? { name: morph.name } : {}),
       positions: Array.from(morph.positions),
       ...(morph.normals ? { normals: Array.from(morph.normals) } : {}),
-      ...(morph.tangents ? { tangents: Array.from(morph.tangents) } : {})
+      ...(morph.tangents ? { tangents: Array.from(morph.tangents) } : {}),
+      ...(morph.colors ? { colors: Array.from(morph.colors) } : {})
     })) } : {})
   };
 }
@@ -698,7 +716,8 @@ export function geometryFromJSON(json: GeometryJSON, internals: GeometryInternal
     ...(morph.name !== undefined ? { name: morph.name } : {}),
     positions: Float32Array.from(morph.positions),
     ...(morph.normals ? { normals: Float32Array.from(morph.normals) } : {}),
-    ...(morph.tangents ? { tangents: Float32Array.from(morph.tangents) } : {})
+    ...(morph.tangents ? { tangents: Float32Array.from(morph.tangents) } : {}),
+    ...(morph.colors ? { colors: Float32Array.from(morph.colors) } : {})
   }));
   return geometry;
 }

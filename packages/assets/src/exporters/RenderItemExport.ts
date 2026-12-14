@@ -110,6 +110,18 @@ function primitiveOf(item: RenderItem, path: string, warn: (code: string, path: 
       deltas.forEach((delta, vertex) => values.set(delta, vertex * 3));
       record[name] = { values, itemSize: 3 };
     }
+    if (target.colors) {
+      if (target.colors.length !== vertexCount) throw new RangeError(`${path}.morphTargets[${targetIndex}].colors must have one delta per vertex`);
+      const itemSize = target.colors.some((delta) => delta.length >= 4) ? 4 : 3;
+      const values = new Float32Array(vertexCount * itemSize);
+      target.colors.forEach((delta, vertex) => {
+        values[vertex * itemSize] = delta[0];
+        values[vertex * itemSize + 1] = delta[1];
+        values[vertex * itemSize + 2] = delta[2];
+        if (itemSize === 4) values[vertex * itemSize + 3] = delta[3] ?? 0;
+      });
+      record.COLOR_0 = { values, itemSize };
+    }
     return record;
   });
   return { attributes, ...(indices ? { indices } : {}), mode: geometry.topology, ...(targets.length ? { targets } : {}) };

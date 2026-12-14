@@ -70,4 +70,13 @@ fn a3dApplyMorph(vertexIndex: u32, p: ptr<function, vec3<f32>>, n: ptr<function,
     }
   }
 }
+fn a3dApplyMorphColor(vertexIndex: u32, c: ptr<function, vec4<f32>>) {
+  if (a3dMorph.dims.x <= 3.5) { return; }
+  for (var k: u32 = 0u; k < A3D_MORPH_MAX_ACTIVE; k = k + 1u) {
+    if (k >= a3dMorphActiveCount()) { break; }
+    let tgt = a3dMorphTargetIndex(k);
+    let w = a3dMorphActiveWeight(k);
+    *c = *c + a3dMorphFetch(vertexIndex, tgt, 3u) * w;
+  }
+}
 `;

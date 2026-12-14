@@ -3387,6 +3387,10 @@ export interface AuraBatchedNode extends AuraTransformSpec {
   readonly geometries?: readonly (AuraBuiltinPrimitive | AuraCustomGeometrySpec)[];
   readonly instances?: readonly AuraTransformSpec[];
   readonly instanceColors?: readonly AuraColor[];
+  /** Whether live batch members are sorted before submission (three.js `BatchedMesh.sortObjects`, default `true`). */
+  readonly sortObjects?: boolean;
+  /** Whether each member is frustum-culled individually (three.js `BatchedMesh.perObjectFrustumCulled`, default `true`). */
+  readonly perObjectFrustumCulled?: boolean;
   readonly visible?: boolean;
   readonly runtime?: AuraRuntimeNodeSpec;
 }

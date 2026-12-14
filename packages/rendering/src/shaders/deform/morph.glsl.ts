@@ -40,5 +40,13 @@ void a3dApplyMorph(inout vec3 p, inout vec3 n, inout vec4 tg) {
     if (u_morphStride > 2.5) tg.xyz += a3dMorphFetch(tgt, 2).xyz * w;
   }
 }
+void a3dApplyMorphColor(inout vec4 c) {
+  if (u_morphStride <= 3.5) return;
+  for (int k = 0; k < A3D_MORPH_MAX_ACTIVE; ++k) {
+    if (k >= int(u_morphActiveCount)) break;
+    int tgt = a3dMorphTargetIndex(k); float w = u_morphActiveWeight4[k >> 2][k & 3];
+    c += a3dMorphFetch(tgt, 3) * w;
+  }
+}
 #endif
 `;

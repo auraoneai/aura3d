@@ -554,7 +554,7 @@ function vertexSource(f: ProgramFeatures, contributions: readonly Contribution[]
     "#endif",
     "#ifdef A3D_NEED_UV0\n  v_uv = a_uv;\n#endif",
     "#ifdef A3D_NEED_UV1\n  v_uv1 = a_uv1;\n#endif",
-    "#ifdef VERTEX_COLORS\n  v_color = a_color;\n#endif",
+    "#ifdef VERTEX_COLORS\n  v_color = a_color;\n#ifdef A3D_MORPH\n  a3dApplyMorphColor(v_color);\n#endif\n#endif",
     "#ifdef USE_INSTANCING_COLOR\n  v_instanceColor = a_instanceColor;\n#endif",
     "  gl_Position = u_viewProjection * a3dWorld;",
     "  gl_PointSize = min(u_pointSize, 256.0);",

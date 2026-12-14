@@ -22,7 +22,8 @@ export type MorphTargetCountBucket = (typeof MORPH_TARGET_COUNT_BUCKETS)[number]
 export const MORPH_LAYER_POSITION = 0;
 export const MORPH_LAYER_NORMAL = 1;
 export const MORPH_LAYER_TANGENT = 2;
-export const MORPH_MAX_TEXTURE_LAYERS = 3;
+export const MORPH_LAYER_COLOR = 3;
+export const MORPH_MAX_TEXTURE_LAYERS = 4;
 
 export interface MorphTextureLimits {
   readonly maxTextureSize: number;
@@ -35,7 +36,8 @@ export type MorphTargetTextureResult =
       readonly targetCount: number;
       readonly hasNormals: boolean;
       readonly hasTangents: boolean;
-      /** Texels per vertex: 1 = positions, 2 = +normals, 3 = +tangents (normal slot may be empty). */
+      readonly hasColors: boolean;
+      /** Texels per vertex: 1 = positions, 2 = +normals, 3 = +tangents, 4 = +colors (intermediate slots zero-filled). */
       readonly stride: number;
       readonly bucket: MorphTargetCountBucket;
       /** Targets actually packed, preserving the full input and its index order. */
@@ -50,6 +52,7 @@ export type MorphTargetTextureLayout =
       readonly bucket: MorphTargetCountBucket;
       readonly hasNormals: boolean;
       readonly hasTangents: boolean;
+      readonly hasColors: boolean;
       readonly stride: number;
       readonly width: number;
       readonly height: number;
@@ -86,9 +89,16 @@ export function planMorphTargetTexture(
   }
   const hasNormals = targets.some((target) => (target.normals?.length ?? 0) > 0);
   const hasTangents = targets.some((target) => (target.tangents?.length ?? 0) > 0);
-  // Shader readers use fixed slots 0/1/2, so tangent-only targets still need
-  // the normal slot. Its zero-filled texel leaves the normal unchanged.
-  const stride = hasTangents ? MORPH_LAYER_TANGENT + 1 : hasNormals ? MORPH_LAYER_NORMAL + 1 : MORPH_LAYER_POSITION + 1;
+  const hasColors = targets.some((target) => (target.colors?.length ?? 0) > 0);
+  // Shader readers use fixed slots 0/1/2/3, so higher slots keep intermediate
+  // slots zero-filled (leaving absent attributes unchanged).
+  const stride = hasColors
+    ? MORPH_LAYER_COLOR + 1
+    : hasTangents
+      ? MORPH_LAYER_TANGENT + 1
+      : hasNormals
+        ? MORPH_LAYER_NORMAL + 1
+        : MORPH_LAYER_POSITION + 1;
   // §8.2: texel j = vertexId*stride+attr flattened over (width, height); z = target.
   const texelsPerLayer = vertexCount * stride;
   const width = Math.min(limits.maxTextureSize, texelsPerLayer);
@@ -96,7 +106,7 @@ export function planMorphTargetTexture(
   if (height > limits.maxTextureSize) {
     return { fallback: "cpu", reason: `morph texel height ${height} exceeds maxTextureSize ${limits.maxTextureSize}` };
   }
-  return { vertexCount, bucket, hasNormals, hasTangents, stride, width, height };
+  return { vertexCount, bucket, hasNormals, hasTangents, hasColors, stride, width, height };
 }
 
 /** Build the complete planned array texture, or retain every target for CPU fallback. */
@@ -108,7 +118,7 @@ export function buildMorphTargetTexture(
 ): MorphTargetTextureResult {
   const layout = planMorphTargetTexture(geometry, targets, limits);
   if ("fallback" in layout) return layout;
-  const { vertexCount, bucket, hasNormals, hasTangents, stride, width, height } = layout;
+  const { vertexCount, bucket, hasNormals, hasTangents, hasColors, stride, width, height } = layout;
   const data = new Float32Array(width * height * 4 * bucket);
   const layerStride = width * height * 4;
   for (let t = 0; t < targets.length; t += 1) {
@@ -121,6 +131,9 @@ export function buildMorphTargetTexture(
       }
       if (hasTangents) {
         writeDelta(data, layerOffset + (v * stride + MORPH_LAYER_TANGENT) * 4, target.tangents?.[v]);
+      }
+      if (hasColors) {
+        writeDelta(data, layerOffset + (v * stride + MORPH_LAYER_COLOR) * 4, target.colors?.[v]);
       }
     }
   }
@@ -141,6 +154,7 @@ export function buildMorphTargetTexture(
     targetCount: targets.length,
     hasNormals,
     hasTangents,
+    hasColors,
     stride,
     bucket,
     targets

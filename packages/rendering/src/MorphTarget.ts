@@ -8,6 +8,8 @@ export interface MorphTargetDelta {
   readonly positions?: readonly (readonly [number, number, number])[];
   readonly normals?: readonly (readonly [number, number, number])[];
   readonly tangents?: readonly (readonly [number, number, number])[];
+  /** Per-vertex RGB or RGBA color deltas (glTF morph `COLOR_0` / three.js `morphColors`). */
+  readonly colors?: readonly (readonly [number, number, number] | readonly [number, number, number, number])[];
 }
 
 export function applyMorphTargets(
@@ -104,7 +106,8 @@ export function writeMorphTargetBuffers(
     const stream = format.streams.find((candidate) => candidate.slot === attribute.bufferSlot)!;
     const key = attribute.semantic === "position" ? "positions"
       : attribute.semantic === "normal" ? "normals"
-      : attribute.semantic === "tangent" ? "tangents" : undefined;
+      : attribute.semantic === "tangent" ? "tangents"
+      : attribute.semantic === "color" ? "colors" : undefined;
     if (key && stream.stepMode === "instance" && targets.some((target, index) => (weights[index] ?? 0) !== 0 && target[key] !== undefined)) {
       throw new Error(`CPU morph ${attribute.semantic} deltas require a per-vertex attribute`);
     }
@@ -116,7 +119,8 @@ export function writeMorphTargetBuffers(
     if (!output) throw new Error(`Morph output is missing buffer slot ${attribute.bufferSlot}`);
     const key = attribute.semantic === "position" ? "positions"
       : attribute.semantic === "normal" ? "normals"
-      : attribute.semantic === "tangent" ? "tangents" : undefined;
+      : attribute.semantic === "tangent" ? "tangents"
+      : attribute.semantic === "color" ? "colors" : undefined;
     for (let vertex = 0; vertex < input.vertexCount; vertex += 1) {
       if (!key || stream.stepMode !== "vertex") {
         output.setAttribute(vertex, attribute.semantic, input.getAttribute(vertex, attribute.semantic));
@@ -125,6 +129,7 @@ export function writeMorphTargetBuffers(
       const base = input.getDecodedAttribute(vertex, attribute.semantic);
       const morphed = key === "positions" ? morphVec3(base, targets, weights, vertex, key)
         : key === "normals" ? normalizeVec3(morphVec3(base, targets, weights, vertex, key))
+        : key === "colors" ? morphColor(base, targets, weights, vertex, attribute.components)
         : morphTangent(base, targets, weights, vertex);
       // Preserve any extra components and the declared width for unusual formats.
       const values = Array.from({ length: attribute.components }, (_, component) => morphed[component] ?? base[component] ?? 0);
@@ -134,7 +139,7 @@ export function writeMorphTargetBuffers(
 }
 
 function isMorphAttribute(semantic: string): boolean {
-  return semantic === "position" || semantic === "normal" || semantic === "tangent";
+  return semantic === "position" || semantic === "normal" || semantic === "tangent" || semantic === "color";
 }
 
 export function computeMorphTargetEnvelopeBounds(geometry: Geometry, targets: readonly MorphTargetDelta[]): Bounds3 {
@@ -196,6 +201,34 @@ function morphVec3(
     result[0] += delta[0] * weight;
     result[1] += delta[1] * weight;
     result[2] += delta[2] * weight;
+  }
+  return result;
+}
+
+function morphColor(
+  base: readonly number[],
+  targets: readonly MorphTargetDelta[],
+  weights: readonly number[],
+  vertex: number,
+  components: number
+): readonly [number, number, number, number] {
+  const result: [number, number, number, number] = [
+    base[0] ?? 0,
+    base[1] ?? 0,
+    base[2] ?? 0,
+    components >= 4 ? (base[3] ?? 1) : 1
+  ];
+  for (let index = 0; index < targets.length; index += 1) {
+    const weight = weights[index] ?? 0;
+    if (weight === 0) continue;
+    const delta = targets[index]?.colors?.[vertex];
+    if (!delta) continue;
+    result[0] += delta[0] * weight;
+    result[1] += delta[1] * weight;
+    result[2] += delta[2] * weight;
+    if (components >= 4 && delta.length >= 4) {
+      result[3] += (delta[3] ?? 0) * weight;
+    }
   }
   return result;
 }
