@@ -467,7 +467,8 @@ describe("effects.pass library", () => {
     effects.pass.sepia(), effects.pass.technicolor(), effects.pass.bleachBypass(), effects.pass.colorify({ color: "#33ff66" }), effects.pass.colorCorrection(),
     effects.pass.film(), effects.pass.mirror(), effects.pass.kaleidoscope(), effects.pass.crt(), effects.pass.lut({ texture: image() }),
     effects.pass.lut({ texture: image(), layout: "strip", size: 16 }), effects.pass.toneMap({ glsl: "vec3 toneMap(vec3 color) { return color / (1.0 + color); }" }),
-    ...effects.pass.bloom({ levels: 3 }), ...effects.pass.convolutionBloom(), effects.pass.lensDirt({ texture: image(), light: "bloom.level0" })
+    ...effects.pass.bloom({ levels: 3 }), ...effects.pass.convolutionBloom(), effects.pass.lensDirt({ texture: image(), light: "bloom.level0" }),
+    effects.pass.normalFromHeight({ texture: image() })
   ];
 
   it("every pass is GLSL the WGSL generator accepts, and declares each uniform it is given", () => {
@@ -515,6 +516,20 @@ describe("effects.pass library", () => {
     expect(effects.pass.radialBlur({ decay: 0.9, exposure: 1.5 }).uniforms).toMatchObject({ u_decay: 0.9, u_exposure: 1.5, u_samples: 16 });
     expect(effects.pass.mirror({ side: "bottom" }).uniforms).toEqual({ u_side: 3 });
     expect(effects.pass.film({ grayscale: true, animate: false }).uniforms).toMatchObject({ u_grayscale: 1, u_animate: 0 });
+  });
+
+  it("binds the source and validates normal-from-height sampling options", () => {
+    const height = image();
+    try {
+      expect(effects.pass.normalFromHeight({ texture: height })).toMatchObject({
+        textures: { u_height: height }, uniforms: { u_step: [0, 0], u_scale: [20, 20], u_ySign: 1, u_repeat: 0 }
+      });
+      expect(effects.pass.normalFromHeight({
+        texture: height, scale: [2, 3], texelSize: [0.25, 0.5], handedness: "y-down", border: "repeat"
+      }).uniforms).toEqual({ u_step: [0.25, 0.5], u_scale: [2, 3], u_ySign: -1, u_repeat: 1 });
+      expect(() => effects.pass.normalFromHeight({ texture: height, texelSize: [0, 1] })).toThrowError(/texelSize/);
+      expect(() => effects.pass.normalFromHeight({ texture: height, scale: Infinity })).toThrowError(/scale/);
+    } finally { height.dispose(); }
   });
 
   it("opts in to three.js r187 linear vibrance without changing the default display anchor (668)", () => {

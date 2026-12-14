@@ -76,6 +76,29 @@ const LUMA = "float a3dLuma(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)
 
 const COPY_GLSL = "void main() { outColor = texture(u_color, v_uv); }";
 
+const NORMAL_FROM_HEIGHT_GLSL = `
+uniform sampler2D u_height;
+uniform vec2 u_step;
+uniform vec2 u_scale;
+uniform float u_ySign;
+uniform int u_repeat;
+float sampleHeight(vec2 uv, vec2 size) {
+  vec2 coord = uv;
+  if (u_repeat == 1) coord = fract(coord);
+  ivec2 pixel = ivec2(clamp(floor(coord * size), vec2(0.0), size - vec2(1.0)));
+  return texelFetch(u_height, pixel, 0).r;
+}
+void main() {
+  vec2 size = vec2(textureSize(u_height, 0));
+  vec2 stepSize = u_step;
+  if (u_step.x == 0.0) stepSize = vec2(1.0) / size;
+  float h = sampleHeight(v_uv, size);
+  float du = h - sampleHeight(v_uv + vec2(stepSize.x, 0.0), size);
+  float dv = h - sampleHeight(v_uv + vec2(0.0, stepSize.y), size);
+  vec3 n = normalize(vec3(du * u_scale.x, dv * u_scale.y * u_ySign, 1.0));
+  outColor = vec4(n * 0.5 + 0.5, 1.0);
+}`;
+
 const TEXTURE_GLSL = `
 uniform sampler2D u_image;
 uniform float u_opacity;
@@ -851,6 +874,34 @@ export const postPassLibrary = {
       u_scanlineCount: num(options.scanlineCount, 240, "crt scanlineCount", 1, 8192), u_vignette: num(options.vignette, 0.4, "crt vignette", 0, 2),
       u_aberration: num(options.aberration, 0.002, "crt aberration", 0, 0.1)
     }),
+
+  /**
+   * Forward differences from a linear height texture's red channel, encoded as RGB in [0,1].
+   * Defaults to the r187 NormalMapShader slope (20), +Y, one source texel per step and clamped edges.
+   */
+  normalFromHeight: (options: AuraPostPassCommonOptions & {
+    readonly texture: AuraTextureRef;
+    readonly scale?: number | readonly [number, number];
+    readonly texelSize?: readonly [number, number];
+    readonly handedness?: "y-up" | "y-down";
+    readonly border?: "clamp" | "repeat";
+  }): AuraCustomPostPass => {
+    const source = tex(options?.texture, "normalFromHeight texture");
+    const scale = options.scale ?? 20;
+    const axes = typeof scale === "number" ? [scale, scale] : scale;
+    if (!Array.isArray(axes) || axes.length !== 2 || !axes.every(v => Number.isFinite(v) && v >= 0 && v <= 1e6))
+      fail("normalFromHeight scale must contain finite values in [0, 1000000]");
+    const step = options.texelSize;
+    if (step !== undefined && (!Array.isArray(step) || step.length !== 2 || !step.every(v => Number.isFinite(v) && v > 0 && v <= 1)))
+      fail("normalFromHeight texelSize must contain two values in (0, 1]");
+    const handedness = options.handedness ?? "y-up";
+    if (handedness !== "y-up" && handedness !== "y-down") fail("normalFromHeight handedness must be y-up or y-down");
+    const border = options.border ?? "clamp";
+    if (border !== "clamp" && border !== "repeat") fail("normalFromHeight border must be clamp or repeat");
+    return pass("normal-from-height", options, NORMAL_FROM_HEIGHT_GLSL, {
+      u_step: step ?? [0, 0], u_scale: axes, u_ySign: handedness === "y-up" ? 1 : -1, u_repeat: border === "repeat" ? 1 : 0
+    }, { textures: { u_height: source } });
+  },
 
   /**
    * Colour lookup table. `layout: "3d"` (default) takes a 3D texture (`texture.data3d`); `layout: "strip"` takes a
