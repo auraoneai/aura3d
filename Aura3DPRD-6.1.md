@@ -28,28 +28,52 @@ Audit pin [751be33c7a312de653df509ef78331d72a65b850](https://github.com/auraonea
 | C1 flags four groups. M1 reports 37 exact, 205 approximate, 14 none and zero pending | Recompute from source. At least 105 approximate entries must leave that category at fixed scope. Prove transformations with behavioral fixtures. |
 | Capture and coverage helpers exist. Candidate closure, full image scoring, physical device evidence and a complete W report were absent from the audited history | Retrieve any external reports and validate identity. Regenerate missing or incompatible evidence. The old software gate replay cannot predict current speed. |
 
-### Inventory by original owner
+### 6.0 code baseline and 6.1 engineering backlog
 
-Counts use the frozen work-package assignment. The last two columns come from the working matrix joined by original ordinal and checked against capability names. Cross-cutting WPs with no direct rows retain their full obligations.
+**Of the 450 originally unresolved requirements, 62 (13.8%) have the full requested behavior in source, 331 (73.6%) have part of it and 57 (12.7%) lack a usable implementation in the reviewed paths.** That leaves 388 original gaps needing engineering investigation or repair. Some of the 62 were already implemented when the plan was written. This is a snapshot of 6.0, so it gives no credit to a particular release for inherited work.
 
-| Owner | Original rows | Original gaps | Working weaker | Working missing |
-|---|---:|---:|---:|---:|
-| WP02 | 29 | 17 | 12 | 1 |
-| WP03 | 6 | 4 | 4 | 0 |
-| WP05 | 68 | 45 | 41 | 4 |
-| WP06 | 77 | 31 | 27 | 4 |
-| WP07 | 135 | 94 | 88 | 6 |
-| WP08 | 48 | 31 | 17 | 7 |
-| WP09 | 68 | 38 | 34 | 4 |
-| WP10 | 52 | 47 | 33 | 14 |
-| WP11 | 162 | 67 | 45 | 18 |
-| WP12 | 33 | 10 | 7 | 3 |
-| WP13 | 21 | 13 | 11 | 2 |
-| WP14 | 69 | 35 | 18 | 0 |
-| WP15 | 6 | 4 | 4 | 0 |
-| WP16 | 23 | 14 | 6 | 8 |
-| WP17 | 1 | 0 | 0 | 0 |
-| Total | 798 | 450 | 347 | 71 |
+[Open the 798-row source review](docs/comparisons/threejs-r187-parity/plan/R187-6.0-source-review.csv). Each row includes a pinned code location, finding, next action, original requested behavior and acceptance probe. Use this file to dispatch repairs. Use the original register to preserve scope. Neither file substitutes for the installed-candidate closure ledger.
+
+| Frozen cohort | Rows | Full in source | Partial | Missing | Full or partial |
+|---|---:|---:|---:|---:|---:|
+| Originally weaker | 364 | 51 | 303 | 10 | 354 |
+| Originally missing | 86 | 11 | 28 | 47 | 39 |
+| Original backlog subtotal | 450 | 62 | 331 | 57 | 393 (87.3%) |
+| Originally equivalent | 301 | 158 | 142 | 1 | 300 |
+| All applicable | 751 | 220 (29.3%) | 473 (63.0%) | 58 (7.7%) | 693 (92.3%) |
+
+**Counting rule.** Compare each capability to the register’s requested change and behavioral probe using source at the audit pin. Count one full row only when the reviewed implementation appears to cover the entire requested behavior. Partial means useful behavior exists with a specific gap. Missing means the requested behavior lacked a usable path in this review. A link points to the relevant implementation or nearest boundary. Absence findings can be overturned by a working equivalent. Reproduce them before adding APIs. No fractional weights or estimates of developer hours. The 25 WPs overlap and several have no standalone capability rows. Hardware acceptance, field findings and W1–W12 remain separate obligations with no combined percentage.
+
+**Reconciliation.** The working matrix understates 46 rows with full source implementations among its 418 flags. Conversely, 159 of its 333 equivalent rows fall short of the expanded engineering contract. That yields 333 − 159 + 46 = 220. A partial finding on a formerly equivalent row can reflect a stronger requirement. It does not establish a regression. Preserve all 47 original NA rows outside the percentage. Of these, 23 were treated as exclusions or overlaps, seven have full related behavior, ten have partial behavior and seven have no located implementation. Resolve those 17 partial or missing obligations against their owning WPs without silently discarding or double counting them.
+
+### Work to dispatch
+
+1. **Retain and prove 220 full rows.** Run their probes before changing code. R187-131 already [caches wireframe topology and shares deformed streams](https://github.com/auraoneai/aura3d/blob/751be33c7a312de653df509ef78331d72a65b850/packages/rendering/src/geometry/WireframeGeometry.ts#L68-L87). R187-719 already [keeps the last sample at repeated times](https://github.com/auraoneai/aura3d/blob/751be33c7a312de653df509ef78331d72a65b850/packages/math/src/Interpolant.ts#L293-L309). Verify deformation and interpolation through installed consumers.
+2. **Extend 473 partial rows.** Assign the missing behavior in the review to its module owner. For R187-056, [WebGPU readback rejects nonzero mips](https://github.com/auraoneai/aura3d/blob/751be33c7a312de653df509ef78331d72a65b850/packages/rendering/src/WebGPUDevice.ts#L3124). For R187-695, [the hull outline rejects skinned and morphed geometry](https://github.com/auraoneai/aura3d/blob/751be33c7a312de653df509ef78331d72a65b850/packages/addons/src/effects/OutlineOutput.ts#L114). Test mapped mip contents and independently replay the 30 deformation frames.
+3. **Resolve 58 missing rows.** Start with WP10 and WP11, which together account for 27. R187-779’s [debug adapter consumes the solverless world](https://github.com/auraoneai/aura3d/blob/751be33c7a312de653df509ef78331d72a65b850/packages/debug/src/PhysicsDebugAdapter.ts#L1-L36). Verify a live Rapier binding with rotated and removed bodies before accepting a substitute. Reclassify only with code and test evidence.
+4. **Close requirements outside the row count.** Preserve [render-target restoration](https://github.com/auraoneai/aura3d/blob/751be33c7a312de653df509ef78331d72a65b850/packages/rendering/src/RenderGraph.ts#L76-L100), [water absorption and sun response](https://github.com/auraoneai/aura3d/blob/751be33c7a312de653df509ef78331d72a65b850/packages/rendering/src/world/water/WaterMaterial.ts#L283-L291) and [look diagnostics](https://github.com/auraoneai/aura3d/blob/751be33c7a312de653df509ef78331d72a65b850/packages/engine/src/agent-api/looks/lookReport.ts#L67-L90). Complete per-view lifetime checks, shared medium integration and reversible repairs. The [90-frame governor](https://github.com/auraoneai/aura3d/blob/751be33c7a312de653df509ef78331d72a65b850/packages/rendering/src/quality/RuntimeQualityGovernor.ts#L231-L235) [decides on a trimmed mean](https://github.com/auraoneai/aura3d/blob/751be33c7a312de653df509ef78331d72a65b850/packages/rendering/src/quality/RuntimeQualityGovernor.ts#L364-L375) despite its p95 option. Implement the specified 120-frame p95 policy as a distinct compatible path and compare both on identical traces. [Capture hashing](https://github.com/auraoneai/aura3d/blob/751be33c7a312de653df509ef78331d72a65b850/tools/bench-vs-threejs/visual/capture.mjs#L6-L12) still needs semantic scoring and validation.
+
+### Applicable requirements by original owner
+
+| Work package | Applicable | Full | Partial | Missing | Full share |
+|---|---:|---:|---:|---:|---:|
+| WP02 | 28 | 8 | 20 | 0 | 28.6% |
+| WP03 | 4 | 0 | 4 | 0 | 0.0% |
+| WP05 | 66 | 10 | 50 | 6 | 15.2% |
+| WP06 | 69 | 12 | 52 | 5 | 17.4% |
+| WP07 | 129 | 36 | 88 | 5 | 27.9% |
+| WP08 | 44 | 6 | 34 | 4 | 13.6% |
+| WP09 | 60 | 6 | 50 | 4 | 10.0% |
+| WP10 | 50 | 1 | 35 | 14 | 2.0% |
+| WP11 | 154 | 68 | 73 | 13 | 44.2% |
+| WP12 | 31 | 19 | 11 | 1 | 61.3% |
+| WP13 | 21 | 10 | 10 | 1 | 47.6% |
+| WP14 | 68 | 35 | 32 | 1 | 51.5% |
+| WP15 | 5 | 5 | 0 | 0 | 100.0% |
+| WP16 | 22 | 4 | 14 | 4 | 18.2% |
+| Total | 751 | 220 | 473 | 58 | 29.3% |
+
+Counts reflect only directly assigned applicable rows. For example, WP15 still requires actual browser audio qualification. WP17 has no directly assigned applicable row and still owns migration, React, documentation and public API requirements.
 
 ## 3. Candidate and evidence contracts
 
@@ -165,6 +189,14 @@ A loading scene holds the last complete frame or shows explicit loading until a 
 Retain before and after captures, fix SHA, test ID, command, device and native evidence for every finding. Include all high-risk paired toggles and combined shots from the original effect register. Report automatic quality changes with their cost and visible effect.
 
 ## 7. Verification and acceptance
+
+### Focused checks performed on the 6.0 source
+
+The following eight unit suites passed 165 tests during this review. These cover selected behavior and validator mechanics. The SSR suite also preserves a known limitation by testing the shared roughness warning. No new physical GPU, XR or installed-package qualification is implied.
+
+```sh
+node_modules/.bin/vitest run --maxWorkers=2 tests/unit/math/parity-interpolants.test.ts tests/unit/materials/material-wireframe.test.ts tests/unit/agent-api/look-report.test.ts tests/unit/engine/visual-defaults-6.test.ts tests/unit/bench-vs-threejs/coverage.test.ts tests/unit/bench-vs-threejs/gate.test.ts tests/unit/gu47/e6/ssr-roughness-gate.test.ts tests/unit/rendering/native-webgpu-ssr.test.ts
+```
 
 ### Phase A — CODE_COMPLETE_GO
 
