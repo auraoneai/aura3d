@@ -297,12 +297,12 @@ const GRAPH_INPUTS: Readonly<Record<ShaderGraphOperation, number | "variable" | 
   add: 2, sub: 2, mul: 2, div: 2, mod: 2, min: 2, max: 2, pow: 2, dot: 2, cross: 2, distance: 2, atan2: 2, step: 2,
   sin: 1, cos: 1, tan: 1, abs: 1, sign: 1, sqrt: 1, exp: 1, log: 1, fract: 1, floor: 1, ceil: 1,
   saturate: 1, oneMinus: 1, negate: 1, normalize: 1, length: 1, mix: 3, smoothstep: 3, clamp: 3, select: 3,
-  less: 2, greater: 2, equal: 2
+  less: 2, greater: 2, equal: 2, dFdx: 1, dFdy: 1
 };
 const FLOAT_VECTORS: readonly NativeShaderGraphValueType[] = ["vec2", "vec3", "vec4"];
 const FLOAT_VALUES: readonly NativeShaderGraphValueType[] = ["f32", ...FLOAT_VECTORS];
 const FLOAT_COMPONENT_OPERATIONS: ReadonlySet<ShaderGraphOperation> = new Set([
-  "mod", "atan2", "step", "smoothstep", "tan", "sign", "sqrt", "exp", "log", "fract", "floor", "ceil", "saturate", "oneMinus"
+  "mod", "atan2", "step", "smoothstep", "tan", "sign", "sqrt", "exp", "log", "fract", "floor", "ceil", "saturate", "oneMinus", "dFdx", "dFdy"
 ]);
 const SCALAR_VALUES: readonly NativeShaderGraphValueType[] = ["f32", "i32", "u32", "bool"];
 const VALUE_WIDTH: Readonly<Partial<Record<NativeShaderGraphValueType, number>>> = {

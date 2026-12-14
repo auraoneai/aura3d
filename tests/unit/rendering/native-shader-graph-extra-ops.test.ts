@@ -82,6 +82,40 @@ const numericCases: readonly { name: string; op: ShaderGraphOperation; make: () 
 ];
 
 describe("portable graph expression operations", () => {
+  it.each(["dFdx", "dFdy"] as const)("validates %s for fragment initializers only", (op) => {
+    const graph: ShaderGraphDocument = {
+      version: 1, stage: "material",
+      nodes: [
+        { id: "pos", op: "input", name: "positionWorld", type: "vec3" },
+        { id: "slope", op, type: "vec3", inputs: ["pos"] },
+        { id: "alphaSlope", op: "swizzle", type: "f32", components: "x", inputs: ["slope"] },
+        { id: "flag", op: "constant", type: "bool", value: true }
+      ],
+      outputs: { color: "slope" }
+    };
+    expect(validateShaderGraph(graph)).toEqual([]);
+    expect(compileShaderGraph(graph, "glsl").nodeSources.slope).toBe(`${op}(auraGraph_positionWorld)`);
+    expect(compileShaderGraph(graph, "wgsl").nodeSources.slope).toBe(op === "dFdx" ? "dpdx(auraGraph_positionWorld)" : "(-dpdy(auraGraph_positionWorld))");
+    expect(new ShaderGraphModel(graph).canConnect("pos", "slope", 0)).toBe(true);
+
+    const expectDiagnostic = (fixture: ShaderGraphDocument, code: string): void => {
+      expect(validateShaderGraph(fixture)).toContainEqual(expect.objectContaining({ code, nodeId: "slope" }));
+    };
+    expectDiagnostic({ ...graph, outputs: { color: "slope", position: "slope" } }, "invalid-stage");
+    expectDiagnostic({ ...graph, stage: "compute", outputs: undefined, nodes: [
+      { id: "pos", op: "constant", type: "vec3", value: [1, 2, 3] }, graph.nodes[1]!
+    ] }, "invalid-stage");
+    expectDiagnostic({ ...graph, nodes: [graph.nodes[0]!, { ...graph.nodes[1]!, type: "f32" }], outputs: { opacity: "slope" } }, "type-mismatch");
+    expectDiagnostic({ ...graph, alphaTest: 0.5, outputs: { opacity: "alphaSlope" } }, "alpha-test-shadow-unsupported");
+    expectDiagnostic({ ...graph, statements: [
+      { op: "if", condition: "flag", then: [{ op: "setOutput", output: "color", value: "slope" }] }
+    ] }, "unsupported-control-flow");
+    expectDiagnostic({ ...graph, functions: [{
+      name: "differentiate", parameters: [{ name: "p", type: "vec3" }], returnType: "vec3",
+      nodes: [{ id: "pos", op: "parameter", name: "p", type: "vec3" }, graph.nodes[1]!], output: "slope"
+    }] }, "invalid-scope");
+  });
+
   it.each(numericCases)("migrates $name with the legacy numerical result", ({ op, make, expected }) => {
     const expression = make();
     expectVector(tsl.evaluate(expression).value, expected);

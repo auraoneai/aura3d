@@ -10,9 +10,11 @@
  * radians, reflect, refract, faceForward, the comparisons and logic the adapter lacks (lessThanEqual,
  * greaterThanEqual, notEqual, and, or, not), and an `Fn` whose body has no statements.
  *
+ * The adapter supports `dFdx` and `dFdy` directly, so `fwidth` is rewritten to |dFdx| + |dFdy|.
+ *
  * Not rewritten, because they cannot be expressed in the adapter's operations: hash and noise (bit operations),
- * derivatives (and so the tangent frame and normalMap), bitwise operations, matrices, the accessors added with them,
- * varying, int conversions, and `If` / `Loop` / `Switch` blocks. The adapter reports those by name.
+ * bitwise operations, matrices, the accessors added with them, varying, int conversions, and `If` / `Loop` /
+ * `Switch` blocks. The adapter reports those by name.
  */
 
 import { TslNode, constNode, construct, isVec, op, type TslInput, type TslOpName } from "./ir.js";
@@ -58,6 +60,7 @@ const REWRITES: Partial<Record<TslOpName, Rewrite>> = {
     const halfway = op("mul", op("step", 0.5, part), op("step", part, 0.5));
     return op("sub", up, op("mul", halfway, op("mod", up, 2)));
   },
+  fwidth: ([x]) => op("add", op("abs", op("dFdx", x!)), op("abs", op("dFdy", x!))),
   degrees: ([x]) => op("mul", x!, 180 / Math.PI),
   radians: ([x]) => op("mul", x!, Math.PI / 180),
   // I - 2 dot(N, I) N
