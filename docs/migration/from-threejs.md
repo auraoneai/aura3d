@@ -138,6 +138,19 @@ For a manual port of a Three.js r187 `PerspectiveCamera` with lens shift, use
 film gauge and offset in millimetres and convert an explicit vertical FOV to radians.
 The native default is `filmOffsetMode: "frustum"`, where the shift scales with the visible width.
 
+### Off-center orthographic cameras
+
+For a manual port with explicit bounds, import `OrthographicCamera` from `@aura3d/engine/renderer` and pass
+`left`, `right`, `bottom`, `top` and `zoom` as constructor options. Zoom preserves the midpoint of the authored
+bounds. A `viewOffset` crops the zoomed window. A camera with horizontal bounds 2 to 6 and zoom 2 displays
+3 to 5 before cropping. For a native scene that used zoom to move the center, adjust the authored bounds
+to the intended center and keep their width and height.
+
+For a manual port of a Three.js r187 `PerspectiveCamera` with lens shift, use
+`PerspectiveCamera` from the same subpath with `filmOffsetMode: "film"`. Carry across the
+film gauge and offset in millimetres and convert an explicit vertical FOV to radians.
+The native default is `filmOffsetMode: "frustum"`, where the shift scales with the visible width.
+
 ### Specialized materials: manual alternatives
 
 These five mappings emit an `// a3d:` comment and an approximate report row; they **leave the original constructor itself in place** rather than translating its arguments. Independently recognized constructs nested in those arguments may still be rewritten. The scanner recognizes `new THREE.MeshToonMaterial(...)` and `new MeshToonMaterial(...)`, for example, but does not resolve renamed imports such as `MeshToonMaterial as Toon`. The three import may also be replaced, so inventory aliases and finish the port by hand. The alternatives below are not three.js materials, and the source-level tests do not establish pixel equivalence.
