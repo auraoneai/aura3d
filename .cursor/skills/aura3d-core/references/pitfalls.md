@@ -59,6 +59,37 @@ but passes in CI.
   makes the look worse. Fix the bug or let the safety net step down on the one
   machine that breaks.
 
+## Upgrading a project to 6.0
+
+6.0 turns production rendering on by default. An unchanged `createAuraApp` or
+`createGame` gets GTAO ambient occlusion, bloom and a filmic grade from the
+`medium` tier, and contact-hardening sun shadows plus SSR (only in scenes with a
+glossy surface) from `high`. Transmission, runtime decals and glTF `MSFT_lod`
+work whenever the content carries them. Full guide:
+https://github.com/auraoneai/aura3d/blob/main/docs/migration/5-to-6.md
+
+- **Do not add the defaults by hand.** Leave out `effects.ambientOcclusion()`,
+  `effects.bloom()`, `effects.colorGrade()` and `shadow: { contactHardening: true }`
+  unless you are tuning them; an authored effect replaces the default stage.
+- **Opt out per feature:** `effects: { ambientOcclusion | screenSpaceReflections |
+  contactHardeningShadows | bloom | grade: false }`, or `effects: false` for all
+  five. A/B the same build with `?aura3d-defaults=off`. Read
+  `app.diagnostics().visualDefaults` for what is on, opted out or stepped down.
+- **Baked-AO GLBs go too dark.** AO on top of a texture's baked AO double-darkens
+  creases: `effects: { ambientOcclusion: false }`.
+- **Matte floors look wet.** SSR reads one roughness per frame, so a matte floor in
+  a scene with one glossy surface can shine at grazing angles:
+  `effects: { screenSpaceReflections: false }`.
+- **Frame cost.** Contact hardening costs frame rate on outdoor sun-shadow scenes
+  until the governor's first step. The governor (on `quality: "auto"`) steps down
+  only after a sustained overrun, when frame time stays above the target x 1.15
+  for 3 s. A route that names `renderer.quality` is not governed.
+- **Readiness means a complete frame.** `game.ready()`, first-frame readiness and
+  `data-aura3d-ready` settle only after a frame with no draws waiting on shader
+  compilation (capped at 15 s). Do not read the marker as "mount finished"; await
+  `app.ready()` for that.
+- **Worker-rendered apps** (`worker: { createWorker }`) keep the 5.9 behaviour.
+
 ## Upgrading a project to 5.9.0
 
 5.9.0 extends r187 parity while retaining 5.8.1 as the compatibility baseline.

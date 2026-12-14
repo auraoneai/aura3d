@@ -16,6 +16,7 @@ lists the look and light values it used and has a retained real-GPU frame.
 ## Establish the contract
 
 - Every scene gets a look. The look is the environment, key/rim light, fog, background and grade as one preset.
+- 6.0 adds default AO, contact-hardening sun shadows, SSR (glossy scenes), bloom and a filmic grade under every look that does not author them; do not stack them by hand. For a flat or too-dark frame, check `app.diagnostics().visualDefaults` first; baked-AO GLBs may need `effects: { ambientOcclusion: false }`.
 - Typed catalog assets for hero subjects (`model(assets.x)`), never a primitive hero.
 - `looks.appOptions(id)` spreads renderer options: `quality: "auto"` and the production profile. No renderer overrides.
 - Run `npx @aura3d/cli@latest --help` / `<cmd> --help` before invoking commands; read `src/aura-assets.ts` for typed asset names.

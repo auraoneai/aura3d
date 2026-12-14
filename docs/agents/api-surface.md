@@ -121,7 +121,9 @@ From 6.0.0 the 5.8/5.9 visual capabilities run by default; do not add them by ha
 - Same-build A/B for diagnostics and captures: `?aura3d-defaults=off`, or `?aura3d-defaults=-ao,-ssr,-ch,-bloom,-grade` for some.
 - `app.diagnostics().visualDefaults` reports `{ tier, enabled, optedOut, tierOff, queryOff, contentOff, steppedDown, governor }` live; `steppedDown` lists what the runtime quality governor turned off after a sustained frame-budget overrun (frame time over the target x 1.15, 19.2 ms at 60 fps, for 3 s: contact hardening first, then SSR, then AO), and it steps back up after 10 s at the target.
 - Content is used when present, without a flag: `transmission > 0` on any material (not only `material.studioGlass`), glTF transmission/volume/dispersion, runtime decals and glTF `MSFT_lod` chains.
-- Full table with costs and opt-outs: [CHANGELOG 6.0.0](../../CHANGELOG.md#600-unreleased) and [migration](../project/migration.md#600-visual-defaults-are-opt-out).
+- Readiness means a complete frame: `app.readiness({ stage: "first-frame" })`, `game.ready()` and the page-level `data-aura3d-ready` / `window.__AURA3D_ROUTE_READY__` marker settle only after a frame with no draws pending on shader compilation (capped at 15 s). Await `app.ready()` for "mount finished".
+- Known side effects to check on a real frame: AO can double-darken a GLB with baked AO (opt out of AO); SSR reads one roughness per frame, so a matte floor can look wet in a scene that also has a glossy surface (opt out of SSR); contact hardening costs frame rate on outdoor sun-shadow scenes until the governor's first step.
+- Upgrade guide: [`docs/migration/5-to-6.md`](../migration/5-to-6.md). Full table with costs and opt-outs: [CHANGELOG 6.0.0](../../CHANGELOG.md#600-unreleased).
 
 ## three.js r187 parity surface (5.9.0)
 

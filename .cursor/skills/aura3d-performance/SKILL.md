@@ -20,6 +20,12 @@ manual quality override invalidates every measurement that follows. Under
 0.67×) without a remount, so a slow scene looks faster and softer; for an A/B
 frame-time measurement pin a tier or `?aura3d-adaptive=0` on both sides
 ([quality governor](https://github.com/auraoneai/aura3d/blob/main/docs/api/quality-governor.md)).
+In 6.0 every app also gets default GTAO, bloom and grade (`medium`+) and
+contact-hardening shadows plus SSR on glossy scenes (`high`+). Measure their cost
+with `?aura3d-defaults=off` against the default URL, read
+`app.diagnostics().visualDefaults.steppedDown`, and opt one out with
+`effects: { contactHardeningShadows: false }` (and similar keys) rather than
+pinning a lower tier.
 
 ## Establish the contract
 

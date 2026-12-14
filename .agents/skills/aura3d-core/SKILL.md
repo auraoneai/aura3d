@@ -32,7 +32,7 @@ without a look ships flat shading, void background and floating props.
    `aura3d help <command>` prints one command and `aura3d help --json` the
    whole catalog. Upgrading across engine versions: `aura3d codemod <name> <glob>`
    (names in `aura3d help --json`; `cone-radius` keeps pre-5.8.0 cone widths) and
-   `aura3d migrate lighting`. Upgrade notes for 5.9.0 and earlier: `references/pitfalls.md`.
+   `aura3d migrate lighting`. Upgrade notes for 6.0 and earlier: `references/pitfalls.md`.
 2. Run `aura3d info` for the installed versions and the engine's namespaces and
    members; `aura3d info --name material.pbr` prints one builder's option keys.
    Do not name an export `aura3d info` does not list.
@@ -70,7 +70,8 @@ without a look ships flat shading, void background and floating props.
    roots: [api-signatures.md](https://github.com/auraoneai/aura3d/blob/main/docs/agents/api-signatures.md); read them instead of
    opening `node_modules` type files. There is no root `output` or `world`
    namespace: tone mapping and grade come from the look (`looks.appOptions`),
-   environment from `environments.*`.
+   environment from `environments.*`. 6.0 turns AO, contact-hardening shadows, SSR, bloom and grade on by
+   default: do not re-add them; opt out with `effects: { bloom: false }` etc. (see pitfalls).
 
 4. If the prompt names a real object, run `assets resolve` before writing
    model code (load `aura3d-assets`).
