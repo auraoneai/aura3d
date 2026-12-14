@@ -1,11 +1,11 @@
 {
-  "sha": "bab9faf893c136571e9a861fef42eb462f6dcd95",
+  "sha": "fed3775b0889b2b895f856d6c3eb310a44a816dd",
   "version": "0.187.0",
   "revision": "7e89746a687bb88271253698fa108b1dd59825d0",
   "programs": 100,
   "totals": {
     "exact": 149,
-    "approximate": 2179,
+    "approximate": 2178,
     "none": 240,
     "pending": 0
   },
@@ -14,9 +14,9 @@
     "fail": 84
   },
   "runs": {
-    "pending ACR": 4,
+    "pending ACR": 5,
     "blocked: build failed": 84,
-    "blocked: static JavaScript errors": 12
+    "blocked: static JavaScript errors": 11
   },
   "syntaxErrorPrograms": 0,
   "m1": {

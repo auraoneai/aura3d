@@ -44,7 +44,7 @@ and version, retains every emitted module and successful bundle, and writes
 
 ## Results
 
-Measured Aura3D commit: `bab9faf893c136571e9a861fef42eb462f6dcd95` (batch 30).
+Measured Aura3D commit: `fed3775b0889b2b895f856d6c3eb310a44a816dd` (batch 31).
 [Summary](./r187-evaluation-summary.json) ·
 [All 100 per-port receipts](./r187-evaluation-results.jsonl) (one JSON object per line).
 
@@ -52,7 +52,7 @@ Measured Aura3D commit: `bab9faf893c136571e9a861fef42eb462f6dcd95` (batch 30).
 | --- | ---: | ---: | ---: | ---: |
 | Existing M1 counter | 37 | 177 (+77) | 40 (+20) | 0 |
 | Expanded mapping table (including generated rows) | 37 | 181 (+81) | 40 (+20) | 0 |
-| Occurrences in the 100 port reports | 149 | 2,179 (+2,079) | 240 (+220) | 0 |
+| Occurrences in the 100 port reports | 149 | 2,178 (+2,078) | 240 (+220) | 0 |
 
 M1 counts table rows, not occurrences. The corpus totals count repeat
 occurrences in different call sites and programs; they are reported separately
@@ -69,11 +69,11 @@ was marked exact or changed the gate.
 | --- | ---: | --- |
 | Browser bundle | 16 | 84 failed: 82 retained Three.js package imports and two could not resolve Node built-ins from the assets package's browser source graph |
 | Entry syntax | 100 | 0 |
-| Browser execution | Not measured | 4 pending ACR, 84 failed their bundle, 12 have unresolved JavaScript names |
+| Browser execution | Not measured | 5 pending ACR, 84 failed their bundle, 11 have unresolved JavaScript names |
 
-12 bundled entries are still not runnable as emitted. The two lifecycle
+11 bundled entries are still not runnable as emitted. The two lifecycle
 examples, `webgl_geometry_cube` and `webgl_materials_texture_canvas`,
-and the HDR and EXR image viewers cleared the static and bundle
+the HDR and EXR image viewers, and `webgl_shader` cleared the static and bundle
 prerequisites. The receipts record
 zero manual edits during measurement, not zero manual edits needed. Visual
 or behavioral equivalence, installed-package behavior and coverage of every
@@ -363,6 +363,16 @@ lists. An action-only panel no longer needs a numeric or choice control.
 The lil-gui imports in `webgl_postprocessing_3dlut` and `webgl_geometry_text`
 are gone; other add-ons still block both bundles. M1, bundle, and clean
 bundle tallies are unchanged.
+
+### Batch 31: viewport shader quad
+
+The coordinated lifecycle ports a viewport-sized UV quad with a single
+float time uniform and standalone GLSL1 shader scripts. It uses a native
+custom material, retains the authored shader calculations, and updates
+the uniform through a runtime node handle. `webgl_shader` now bundles
+without unresolved JavaScript names, bringing the clean total to five.
+The M1 counts and total bundle pass/fail counts did not change. The
+shader has not been compiled or rendered in a browser.
 
 ## Remaining gaps and public routes
 
