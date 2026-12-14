@@ -14,7 +14,7 @@
  * of that engine's output or source is stored in this repository.
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { PerspectiveCamera } from "@aura3d/scene";
+import { PerspectiveCamera, createArrayCamera } from "@aura3d/scene";
 import {
   DEG2RAD,
   RAD2DEG,
@@ -715,6 +715,24 @@ describe("FrustumArray", () => {
       { projectionMatrix: projection(), matrixWorldInverse: viewAt(0, 0, 5) },
       { projectionMatrix: projection(), matrixWorldInverse: viewAt(100, 0, 5) }
     ]
+  });
+
+  it("takes an Aura3D ArrayCamera, reading each entry's camera", () => {
+    const left = new PerspectiveCamera({ aspect: 1, fovYRadians: Math.PI / 3, near: 1, far: 10 });
+    const right = new PerspectiveCamera({ aspect: 1, fovYRadians: Math.PI / 3, near: 1, far: 10 });
+    left.transform.setPosition(0, 0, 5);
+    right.transform.setPosition(100, 0, 5);
+    const array = createArrayCamera([
+      { camera: left, viewport: { x: 0, y: 0, width: 0.5, height: 1 } },
+      { camera: right, viewport: { x: 0.5, y: 0, width: 0.5, height: 1 } }
+    ]);
+    array.views(200, 100);
+    const frustums = new FrustumArray().setFromArrayCamera(array);
+    expect(frustums.length).toBe(2);
+    expect(frustums.containsPoint(new Vector3(0, 0, 0))).toBe(true);
+    expect(frustums.containsPoint(new Vector3(100, 0, 0))).toBe(true);
+    expect(frustums.containsPoint(new Vector3(50, 0, 0))).toBe(false);
+    expect(frustums.getFrustum(1)!.containsPoint(new Vector3(0, 0, 0))).toBe(false);
   });
 
   it("answers false for every test before any camera is set", () => {

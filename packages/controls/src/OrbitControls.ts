@@ -508,7 +508,11 @@ export class OrbitControls extends Controls<OrbitCameraLike, OrbitControlsEventT
   get zoom0(): number { return this.engine?.getSavedState().zoom ?? 1; }
 
   /**
-   * The direction that counts as up for the orbit, set with the `up` option (default +Y).
+   * The direction that counts as up for the orbit (default +Y). Set it with the `up` option or
+   * assign it later: three fixes the orbit frame from `camera.up` at construction, so a scene
+   * whose up axis changes needs new controls there; here the orbit re-frames in place, keeping
+   * the camera where it is and `reset()` returning to the same view. A zero or non-finite
+   * vector is ignored.
    *
    * @example
    * import { type OrbitCameraLike, OrbitControls } from "@aura3d/engine/controls";
@@ -516,8 +520,12 @@ export class OrbitControls extends Controls<OrbitCameraLike, OrbitControlsEventT
    * declare const camera: OrbitCameraLike;
    * const controls = new OrbitControls(camera, { up: { x: 0, y: 0, z: 1 } }); // a Z-up scene
    * controls.up; // { x: 0, y: 0, z: 1 }
+   * controls.up = { x: 0, y: 1, z: 0 }; // back to a Y-up orbit
    */
   get up(): Readonly<Vector3Like> { return this.engine?.up ?? { x: 0, y: 1, z: 0 }; }
+  set up(value: Vector3Like) {
+    if (this.engine?.setUp(value)) this.syncState();
+  }
 
   /**
    * Applies one key press: a pan, or a rotation with Ctrl, Meta or Shift held. Returns `true`

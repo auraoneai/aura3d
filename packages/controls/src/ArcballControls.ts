@@ -126,7 +126,8 @@ function rotateAboutAxis(v: Vector3Like, k: Vector3Like, angle: number): Vector3
  */
 /**
  * Events of `ArcballControls`: `start` when a pointer goes down, `change` when the camera moved,
- * `end` when the last pointer is released.
+ * `end` when the last pointer is released or cancelled. A wheel step sends `start` and `end`
+ * around its `change`.
  *
  * @example
  * import { type ArcballControlsEventType } from "@aura3d/engine/controls";
@@ -394,8 +395,10 @@ export class ArcballControls extends Controls<ArcballCameraLike, ArcballControls
     if (this.contacts.has(pointer.pointerId)) return;
     if (pointer.pointerType !== "touch" && pointer.button !== undefined && ![0, 1, 2].includes(pointer.button)) return;
     const contact = { x: pointer.clientX, y: pointer.clientY, button: pointer.button ?? 0 };
+    const first = this.contacts.size === 0;
     this.contacts.set(pointer.pointerId, contact);
     try { acquirePointerCapture(this.element, pointer.pointerId, contact); } catch { /* capture can be unavailable or already lost */ }
+    if (first) this.dispatchEvent("start");
   }
 
   /**
@@ -749,6 +752,7 @@ export class ArcballControls extends Controls<ArcballCameraLike, ArcballControls
     try {
       releasePointerCaptureLease(this.element, pointerId, contact, release);
     } catch { /* capture may already have been lost */ }
+    if (this.contacts.size === 0) this.dispatchEvent("end");
   }
 
   private cancelContacts(): void {
@@ -814,9 +818,15 @@ export class ArcballControls extends Controls<ArcballCameraLike, ArcballControls
     const viewport = this.viewport();
     const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? (viewport?.height ?? 1) : 1;
     const scale = Math.exp(Math.max(-20, Math.min(20, event.deltaY * unit * 0.001 * this.zoomSpeed)));
-    if (this.cursorZoom && viewport) this.dollyToCursor(scale, event.clientX, event.clientY, viewport);
-    else this.dolly(scale);
     event.preventDefault();
+    // A wheel step is a whole gesture: start, the dolly and its change, then end.
+    this.dispatchEvent("start");
+    try {
+      if (this.cursorZoom && viewport) this.dollyToCursor(scale, event.clientX, event.clientY, viewport);
+      else this.dolly(scale);
+    } finally {
+      this.dispatchEvent("end");
+    }
   };
 }
 
