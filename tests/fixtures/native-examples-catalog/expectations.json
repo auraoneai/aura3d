@@ -1440,7 +1440,7 @@
         },
         {
           "path": "packages/rendering/src/contracts/flags.state.ts",
-          "sha256": "b79c04959277d89655f0cd4a47aa7c6256d78e79f6e300261f9d03a5726802f4"
+          "sha256": "1907fb5d437eb39f9642e84498fce6f951a4e256bd2f91309b9668c4d5a8ee3b"
         },
         {
           "path": "packages/engine/src/contracts/flags.ts",
@@ -1452,7 +1452,7 @@
         },
         {
           "path": "packages/engine/src/agent-api/app/createAuraAppCore.ts",
-          "sha256": "4570293becc4860979a65c5ef1a852a64b7d7ce8eab1b7512625ba8f1a458b74"
+          "sha256": "5d30856c5c2f3fe061b989cbce32532caf844447a16491545f02c4e7d76b8d7b"
         },
         {
           "path": "packages/engine/src/agent-api/app/runtimeNodes.ts",
@@ -1496,11 +1496,11 @@
         },
         {
           "path": "packages/engine/src/agent-api/compiler/renderInput.ts",
-          "sha256": "3e111818e1c7d868a4210c942b8cbbe7d0f0192ba689dded197d3a49626cddf0"
+          "sha256": "a1779ff112b90a7e0231630f9ac99d0f5eb7c3aa008b4b39671ede01a243f4b1"
         },
         {
           "path": "packages/engine/src/agent-api/compiler/renderer.ts",
-          "sha256": "076da3605c261bbcf316937cbcd853a86aa4a7b01069fee9f78f5a20da7a3312"
+          "sha256": "20207a40e808a40cda31772ca61f0e3d7605469048c284706d65577227d7236f"
         },
         {
           "path": "packages/engine/src/agent-api/compiler/compileScene.ts",
