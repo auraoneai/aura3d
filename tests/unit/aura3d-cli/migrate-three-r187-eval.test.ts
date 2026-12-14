@@ -4,6 +4,72 @@ import { emitMigratedSource } from "../../../packages/aura3d-cli/src/migrate-thr
 import { createFrameLoop } from "../../../packages/engine/src/agent-api/FrameLoop";
 
 describe("r187 migration evaluation regressions", () => {
+  it("ports a clip-space UV quad and updates its custom time uniform each frame", () => {
+    const source = `import * as THREE from "three";
+let eye, world, view;
+let uniforms;
+setup();
+function setup() {
+  const container = document.getElementById("stage");
+  eye = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  world = new THREE.Scene();
+  const shape = new THREE.PlaneGeometry(2, 2);
+  uniforms = { seconds: { value: 1.0 } };
+  const surface = new THREE.ShaderMaterial({
+    uniforms: uniforms,
+    vertexShader: document.getElementById("vert").textContent,
+    fragmentShader: document.getElementById("frag").textContent
+  });
+  const quad = new THREE.Mesh(shape, surface);
+  world.add(quad);
+  view = new THREE.WebGLRenderer();
+  view.setPixelRatio(window.devicePixelRatio);
+  view.setSize(window.innerWidth, window.innerHeight);
+  view.setAnimationLoop(tick);
+  container.appendChild(view.domElement);
+  window.addEventListener("resize", resize);
+}
+function resize() {
+  view.setSize(window.innerWidth, window.innerHeight);
+}
+function tick() {
+  uniforms["seconds"].value = performance.now() / 1000;
+  view.render(world, eye);
+}`;
+    const { code, rows } = emitMigratedSource(source);
+    expect(code).not.toMatch(/\bTHREE\.|setAnimationLoop\(/);
+    expect(rows).toContainEqual(expect.objectContaining({ construct: "ShaderMaterial", mapping: "approximate" }));
+    const host = {};
+    const scripts = {
+      stage: host,
+      vert: { textContent: "varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position, 1.0); }" },
+      frag: { textContent: "uniform float seconds; varying vec2 vUv; void main() { gl_FragColor = vec4(vUv, seconds, 1.0); }" },
+    };
+    const world = { camera: () => world, add: vi.fn() };
+    const material = { custom: vi.fn((spec: unknown) => spec) };
+    const geometry = { define: vi.fn(), custom: () => ({ runtime: (options: unknown) => options }) };
+    const handle = { setUniform: vi.fn() };
+    const require = vi.fn(() => handle);
+    const createApp = vi.fn(() => ({ nodes: { require }, onFrame: (frame: () => void) => frame() }));
+    new Function("a3d_camera", "a3d_scene", "a3d_geometry", "a3d_material", "a3d_createApp",
+      "document", "window", "performance", code.replace(/^import .*\n/, ""))(
+      { orthographic: vi.fn() }, () => world, geometry, material, createApp,
+      { getElementById: (id: keyof typeof scripts) => scripts[id] }, { devicePixelRatio: 2 }, { now: () => 2500 });
+    expect(createApp).toHaveBeenCalledWith(host, { scene: world, pixelRatio: 2, resize: true });
+    expect(geometry.define).toHaveBeenCalledWith(expect.objectContaining({ uvs: [[0, 0], [1, 0], [1, 1], [0, 1]] }));
+    expect(material.custom).toHaveBeenCalledWith({
+      glsl: {
+        vertex: "out vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position, 1.0); }",
+        fragment: "out vec4 a3d_fragColor;\n in vec2 vUv; void main() { a3d_fragColor = vec4(vUv, seconds, 1.0); }",
+      },
+      uniforms: { seconds: { type: "f32", value: 1 } }
+    });
+    expect(require).toHaveBeenCalledWith("quad");
+    expect(handle.setUniform).toHaveBeenCalledWith("seconds", 2.5);
+    expect(emitMigratedSource(source.replace('uniforms["seconds"]', 'uniforms["other"]')).rows)
+      .not.toContainEqual(expect.objectContaining({ construct: "ShaderMaterial", note: expect.stringContaining("UV quad") }));
+  });
+
   it("ports a rotating primitive and a live canvas material with the viewport renderer lifecycle", async () => {
     const source = `import * as THREE from "three";
 let eye, world, view, cube, surface;

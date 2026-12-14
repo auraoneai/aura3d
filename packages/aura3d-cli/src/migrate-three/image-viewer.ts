@@ -1,9 +1,9 @@
 import ts from "typescript";
 import type { MigrateRow } from "./emit.js";
+import { lifecyclePattern as template, matchLifecyclePattern as match } from "./lifecycle-pattern.js";
 import { applyMigrationEdits } from "./syntax.js";
 
 const LOADER = /^(?:three\/addons|three\/examples\/jsm)\/loaders\/(HDRLoader|RGBELoader|EXRLoader)\.js$/;
-const template = (text: string) => ts.createSourceFile("pattern.ts", text, ts.ScriptTarget.Latest, true).statements;
 const setupPattern = template(`
   $renderer = new THREE.WebGLRenderer();
   $renderer.setPixelRatio(window.devicePixelRatio);
@@ -13,10 +13,10 @@ const setupPattern = template(`
   $renderer.toneMappingExposure = $model.$exposure;
   $scene = new THREE.Scene();
   const $aspect = window.innerWidth / window.innerHeight;
-  $camera = new THREE.OrthographicCamera(-$aspect, $aspect, $top, -$top, $near, $far);
-  new $loader().load($url, function ($map, $data) {
+  $camera = new THREE.OrthographicCamera(-$aspect, $aspect, $number_top, -$number_top, $number_near, $number_far);
+  new $loader().load($string_url, function ($map, $data) {
     const $surface = new THREE.MeshBasicMaterial({ map: $map });
-    const $plane = new THREE.PlaneGeometry($height * $data.width / $data.height, $height);
+    const $plane = new THREE.PlaneGeometry($number_height * $data.width / $data.height, $number_height);
     const $mesh = new THREE.Mesh($plane, $surface);
     $scene.add($mesh);
     $render();
@@ -37,22 +37,6 @@ const renderPattern = template(`
   $renderer.toneMappingExposure = $model.$exposure;
   $renderer.render($scene, $camera);
 `);
-
-function match(node: ts.Node, pattern: ts.Node, bindings: Map<string, string>): boolean {
-  if (ts.isIdentifier(pattern) && pattern.text.startsWith("$")) {
-    if (["$top", "$near", "$far", "$height"].includes(pattern.text) ?
-      !ts.isNumericLiteral(node) : pattern.text === "$url" ? !ts.isStringLiteral(node) : !ts.isIdentifier(node)) return false;
-    const value = (node as ts.Identifier | ts.NumericLiteral | ts.StringLiteral).text;
-    if (bindings.has(pattern.text)) return bindings.get(pattern.text) === value;
-    bindings.set(pattern.text, value);
-    return true;
-  }
-  if (node.kind !== pattern.kind) return false;
-  if (ts.isStringLiteral(node) && ts.isStringLiteral(pattern)) return node.text === pattern.text;
-  const actual = node.getChildren(), expected = pattern.getChildren();
-  return expected.length ? expected.length === actual.length && expected.every((child, i) => match(actual[i]!, child, bindings)) :
-    !actual.length && node.getText() === pattern.getText();
-}
 
 export function migrateImageViewer(source: string) {
   if (!source.includes("ReinhardToneMapping") || !source.includes("THREE.OrthographicCamera")) return;

@@ -111,7 +111,7 @@ A lil-gui panel with consecutive numeric sliders (literal min/max and optional l
 
 Slider bounds and step can also be supplied with `.min()`, `.max()`, and `.step()` calls. Bounds can use local or module-level `const` bindings with numeric literal initializers. Literal label-to-value objects with unique string or numeric values and a matching initial selection become switches whose callbacks still receive the original values. Static open folders can be flattened into label paths such as `Shapes / Circle / Radius`; collapsible groups and dynamic folder lifecycle operations have no equivalent in the overlay.
 
-Panels with sliders or choices can also mount browser-native color inputs and action buttons in the public overlay element. Literal six-digit hexadecimal colors retain their string or numeric model type, and action buttons invoke functions on the original model. These DOM controls are not part of the overlay's saved or reset tuning schema.
+Panels can mount browser-native color inputs and action buttons in the public overlay element, without requiring a slider or choice. Literal six-digit hexadecimal colors retain their string or numeric model type, and action buttons invoke functions on the original model. These DOM controls are not part of the overlay's saved or reset tuning schema.
 
 For a single viewport-sized, antialiased WebGL renderer with a simple perspective camera and one basic-material box, the codemod can move scene construction, resize and the animation loop together to `createAuraApp`. Per-frame rotation increments use a runtime node handle; a canvas map assigned by a synchronous setup function becomes a live texture before the app mounts. Apps with additional renderer calls, unsupported material mutations or a custom resize handler still need a manual port.
 
@@ -120,6 +120,8 @@ When this lifecycle rewrite recognizes a Stats.js panel appended to the body and
 The same box lifecycle can consume local geometry and material variables. A literal image URL loaded with `TextureLoader.load` and explicitly marked sRGB becomes `texture.load(url, { colorSpace: "srgb" })`. The app mounts after decode rather than showing a placeholder; this rewrite is limited to initializers without subsequent top-level work.
 
 Simple orthographic HDR/EXR image viewers can move together to the native app, including the decoded image's aspect-ratio plane, viewport resize, Reinhard tone mapping, and a live exposure callback. The native app replaces the source's manually requested redraws.
+
+A viewport-filling shader quad with one float time uniform can move to a native custom material and frame callback. Standalone GLSL1 shader scripts remain in the HTML; the generated module updates legacy varyings, the fragment output, and the time uniform declaration for WebGL2. Shader scripts depending on Three-specific chunks or renderer state still require a manual port.
 
 ### Off-center orthographic cameras
 
