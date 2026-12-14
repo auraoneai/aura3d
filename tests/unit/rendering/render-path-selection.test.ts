@@ -39,7 +39,7 @@ describe("render path selection (beat-three.js L-P1)", () => {
   it("6.0: a plain scene on auto takes the HDR target for the visual defaults and names them", () => {
     const chosen = resolveAppRenderPath(plain(), { scene: plain() }, coreOn());
     expect(chosen.report.path).toBe("hdr-msaa");
-    expect(chosen.report.reason).toContain("visual defaults (ambient occlusion, screen-space reflections)");
+    expect(chosen.report.reason).toContain("visual defaults (ambient occlusion, screen-space reflections, bloom, grade)");
     expect(chosen.visualDefaults).toMatchObject({ ambientOcclusion: true, screenSpaceReflections: true, contactHardeningShadows: true });
   });
 

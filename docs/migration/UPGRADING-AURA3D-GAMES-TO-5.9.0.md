@@ -237,30 +237,33 @@ Every row below must be on by default for `createAuraApp`, `createGame`, `looks.
 | PBR displacement, alpha and light maps; UV sets 2 and 3 | opt-in slots | honoured | whenever the material or GLB provides the map |
 | Material-level wireframe | opt-in | opt-in (debug view, not a look) | n/a |
 
-**Implemented on `main` (`62cbabd48`, engine `packages/engine/src/agent-api/app/visualDefaults.ts`).** Tier = `renderer.quality` when the app sets it; otherwise `medium` on touch devices and `high` elsewhere. `effects: false` turns off the first four rows at once. An effect the app authors always wins. `app.diagnostics().visualDefaults` reports which features are on, opted out, off for the tier, or stepped down.
+**Implemented on `main` (`62cbabd48`, engine `packages/engine/src/agent-api/app/visualDefaults.ts`).** Tier = `renderer.quality` when the app sets it; otherwise `medium` on touch devices and `high` elsewhere. `effects: false` turns off the first six rows at once; `?aura3d-defaults=off` (or `-ao,-ssr,-ch,-bloom,-grade`) does it for one page load, for same-build A/B captures. An effect the app authors always wins. `app.diagnostics().visualDefaults` reports which features are on, opted out, off for the tier, or stepped down.
 
 | Feature | 5.9.1 default | 6.0 default | Activation | Opt-out | Estimated cost |
 | --- | --- | --- | --- | --- | --- |
-| Ambient occlusion (GTAO, intensity 0.6, radius 0.5 m) | authored or look only | `medium` and above (off on `low`, `safe-basic`) | default post effect; an authored or look-preset AO wins | `effects: { ambientOcclusion: false }` | ~0.3–1.5 ms |
-| Screen-space reflections (intensity 0.35, roughness 0.3) | authored only | `high` and above | default post effect | `effects: { screenSpaceReflections: false }` | ~0.5–2 ms |
-| Contact-hardening sun shadows | `shadow.contactHardening: true` only | `high` and above, shadowed sun with soft filter | set when the light leaves it unset | `effects: { contactHardeningShadows: false }` or `shadow: { contactHardening: false }` | ~30% fps measured on Pip's Big Leap (WebGPU, 720p) |
-| Plain scene on `quality: "auto"` | direct-to-canvas path | HDR target (AO and SSR are post stages) | automatic | `effects: false` | one extra target and blit |
+| Ambient occlusion (GTAO, intensity 1, falloff 0.7, radius = camera distance x 0.08, 0.4-3 m) | authored or look only | `medium` and above (off on `low`, `safe-basic`) | default post effect; an authored or look-preset AO wins | `effects: { ambientOcclusion: false }` | ~0.3–1.5 ms |
+| Screen-space reflections (intensity 0.6, roughness hint = the glossy surfaces' median, 0.05–0.3) | authored only | `high` and above, scenes with a glossy surface (roughness <= 0.35, or metallic with roughness <= 0.5, decoded GLB materials included) | default post effect; an authored SSR wins | `effects: { screenSpaceReflections: false }` | ~0.5–2 ms |
+| Contact-hardening sun shadows | `shadow.contactHardening: true` only | `high` and above, shadowed sun with soft filter | set when the light leaves it unset | `effects: { contactHardeningShadows: false }` or `shadow: { contactHardening: false }` | Shadowstep Gauntlet 52 → 45 fps (WebGPU, 720p, M4 Pro) until the governor's first step |
+| Bloom (threshold 1, knee 0.35, intensity 0.3, scatter 0.65) | look only | `medium` and above | default post effect when the scene, look and `output.preset` author none; off for `toneMapping: "none"`/`"linear"` or an output LUT | `effects: { bloom: false }` | ~0.3–0.8 ms |
+| Filmic grade (contrast 1.1, saturation 1.05, vibrance 0.15) + vignette 0.2 | look only | `medium` and above | default post effect when no colour grade is authored (vignette only when none is authored) | `effects: { grade: false }` | folded into the present pass |
+| Plain scene on `quality: "auto"` | direct-to-canvas path | HDR target (the defaults are post stages) | automatic | `effects: false` | one extra target and blit |
 | Transmission, volume and dispersion on any material (glTF included) | `studioGlass` scenes only | on wherever `transmission > 0` | flag on by default | `qualityRebuild: { flags: { A3D_QR_MATERIALS_TRANSMISSION: false } }` | one capture pass, only when present |
 | Runtime decals | silently dropped | drawn | flag on by default | `qualityRebuild: { flags: { A3D_QR_VFX_DECALS: false } }` | one pass, only when present |
 | glTF `MSFT_lod` | LOD0 only | distance LOD with dither fade | flag on by default | `qualityRebuild: { flags: { A3D_QR_ASSETS_LOD: false } }` | cheaper at distance |
 | Displacement, alpha and light maps; glTF clearcoat, sheen, iridescence, anisotropy, specular and IOR; UV2; cube-camera roughness blur; specular AA | already automatic when the data is present | unchanged | automatic | n/a | n/a |
 
-Governor step-down order on `auto`: contact hardening first; then post capped at medium (SSR off, cheaper AO); then render scale 0.85; then a smaller shadow map with AO off.
+Governor step-down order on `auto`: contact hardening first; then post capped at medium (SSR off, cheaper AO); then render scale 0.85; then a smaller shadow map with AO off. A step down needs the frame time (mean of the last 90 frames without the slowest 5%) over the app's target x 1.15 (19.2 ms at 60 fps, a ~15% drop) for 3 s; warm-up, compile frames and > 100 ms stalls do not count; 10 s at the target steps back up (a probe, with a bounce lock). `diagnostics().visualDefaults.governor` reports the rung, decisions (`medianMs`) and sample counts.
 
 Not defaulted, and why:
 - **Temporal AA on `high`:** stays MSAA, with TAA on `ultra` only. It ghosts in fast games and has no native WebGPU stage.
-- **Bloom, grade and depth of field:** come from the look that implies them.
+- **Depth of field and grain:** come from the look that implies them.
+- **Per-pixel SSR roughness:** S3 still reads one roughness per frame (no forward-pass roughness output), so the SSR default is gated on the scene having a glossy surface instead.
 - **Worker-rendered apps:** keep 5.9 behaviour.
 - **GPU morph and volumetric-fog flags:** stay off. Morphs already render through a CPU fallback, and volumetric fog is not tied to content and would cost every high-tier scene.
 
 Real-GPU risks to check:
 - **Contact hardening:** costs frame rate on outdoor sun-shadow games until the governor's first step-down.
-- **SSR:** a single roughness can make matte floors look wet at grazing angles.
+- **SSR:** a single roughness can still make matte floors look wet at grazing angles in a scene that also has a glossy surface.
 - **AO:** can double-darken GLBs with baked AO (Bunker Zero, Aura Links).
 - **Plain-scene perf gates:** need new baselines.
 - **Public API:** regenerate `public-api.md` for the new `effects` option and the `visualDefaults` diagnostics field before release.

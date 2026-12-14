@@ -55,7 +55,7 @@ export interface AppRenderPath {
    */
   readonly warnings: readonly string[];
   /**
-   * 6.0: the visual defaults (ambient occlusion, screen-space reflections, contact-hardening sun shadows) this mount gets
+   * 6.0: the visual defaults (ambient occlusion, screen-space reflections, contact-hardening sun shadows, bloom, grade) this mount gets
    * for its quality mode, tier and `effects` opt-outs. A default that adds a post stage keeps `auto` off the direct path.
    */
   readonly visualDefaults?: ResolvedVisualDefaults;
@@ -407,7 +407,7 @@ export function resolveAppRenderPath(snapshot: AuraSceneSnapshot, options: AuraC
   const warnings: string[] = [];
   const policy: UrlOptionPolicy = { strict: options.strict ?? flags.on("A3D_QR_STRICT"), warnings };
   const quality = requestedQuality(options, search, policy) ?? "auto";
-  const visualDefaults = resolveVisualDefaults({ quality, options });
+  const visualDefaults = resolveVisualDefaults({ quality, options, search });
   if (!qrCoreOutputOn(flags)) {
     const explicit = flags.values.A3D_QR_CORE_OUTPUT !== undefined;
     return {

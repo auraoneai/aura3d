@@ -92,7 +92,7 @@ export function createProductionRuntimePostprocess(
   const authoredSnapshot = snapshot;
   const defaultsContext = authoredPostContextFor(attach?.canvas);
   if (defaultsContext?.flags.post === true && !defaultsContext.compatPost3) {
-    snapshot = withVisualDefaultEffects(snapshot, attach?.canvas, presetEffectNames(defaultsContext.output?.preset ?? lookOutputPreset(snapshot.nodes)));
+    snapshot = withVisualDefaultEffects(snapshot, attach?.canvas, presetEffectNames(defaultsContext.output?.preset ?? lookOutputPreset(snapshot.nodes)), defaultsContext.output as { readonly toneMapping?: unknown; readonly lut?: unknown } | undefined);
   }
   // GU47 E-C handoff 1 (EC-5): this app's `app.post.setEffect` /
   // `setEffectEnabled` overrides apply to the compiler bag too (bloom pass
@@ -447,11 +447,11 @@ export function createProductionRuntimePostprocess(
     renderHeight,
     temporalRequested,
     authored: {
-      bloom: bloomRequested,
+      bloom: bloomRequested && !isVisualDefaultNode(authoredBloom),
       // A 6.0 default stage is not an authored one (diagnostics `post.defaults` lists it).
       ambientOcclusion: Boolean(authoredAmbientOcclusion) && !isVisualDefaultNode(authoredAmbientOcclusion),
       contactOcclusion: Boolean(authoredContactOcclusion),
-      colorGrade: Boolean(authoredColorGrade),
+      colorGrade: Boolean(authoredColorGrade) && !isVisualDefaultNode(authoredColorGrade),
       antiAlias: Boolean(authoredAntiAlias),
       outline: Boolean(authoredOutline),
       ssr: Boolean(authoredSsr) && !isVisualDefaultNode(authoredSsr),

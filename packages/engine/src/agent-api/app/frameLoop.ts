@@ -126,8 +126,13 @@ export async function startProductionRender(
   // 6.0 visual defaults: recorded on the canvas before the renderer mounts, so the WebGPU pre-check, the post bag and the
   // sun shadow config all read the same decision.
   setVisualDefaults(canvas, renderPath.visualDefaults);
+  // Live: read on every diagnostics() call, so the governor rung, its steps and the content gates are current.
   const refreshVisualDefaultsReport = (): void => {
-    if (renderPath.visualDefaults) diagnosticsState.visualDefaults = visualDefaultsReport(renderPath.visualDefaults, canvas);
+    Object.defineProperty(diagnosticsState, "visualDefaults", {
+      configurable: true,
+      enumerable: true,
+      get: () => renderPath.visualDefaults ? visualDefaultsReport(renderPath.visualDefaults, canvas) : undefined
+    });
   };
   refreshVisualDefaultsReport();
   const mountRenderer = () => createProductionSceneRenderer(
@@ -236,8 +241,10 @@ export async function startProductionRender(
   const auraRendererDevice = () =>
     (renderer.auraRenderer as { readonly device?: { counters?: () => { readonly programCompiles?: number } } } | undefined)?.device;
   const runtimeQualityState = runtimeGovernor ? ensureRuntimeQualityState(canvas) : undefined;
+  const governorNotOffered = { total: 0, pendingOrStepCadence: 0, notPresented: 0, pausedOrHidden: 0 };
   if (runtimeQualityState) {
     bindRuntimeQualityDevice(auraRendererDevice(), runtimeQualityState);
+    runtimeQualityState.stats = () => ({ ...runtimeGovernor!.stats, notOffered: governorNotOffered.total, notOfferedPending: governorNotOffered.pendingOrStepCadence, notOfferedUnpresented: governorNotOffered.notPresented, notOfferedPaused: governorNotOffered.pausedOrHidden });
   }
   let userLockedPerformanceQuality = false;
   const resolvePixelRatio = (): number => resolveAppPixelRatio({
@@ -270,6 +277,7 @@ export async function startProductionRender(
   // ENG-FPS: measured over the presented rAF frames of the last second, not a 60 placeholder.
   const frameRate = createFrameRateMeter();
   let pendingFrames = 0;
+  let presentingAsyncFrame = false;
   let activeSynchronousFrames = 0;
   let disposeAfterSynchronousFrames = false;
   let frameInvalidated = false;
@@ -487,9 +495,11 @@ export async function startProductionRender(
         lastExplicitGovernorWallMs = explicitGovernorNowMs;
       }
     }
+    // An asynchronously presented frame (WebGPU probe capture, `frameMode: "async"`) reaches here from `submitAsync` while
+    // it still counts itself as pending; it is sampled like a synchronous one (before 6.0 those mounts were never governed).
     const canSampleGovernor =
       Boolean(runtimeGovernor && runtimeQualityState) &&
-      pendingFrames === 0 &&
+      pendingFrames === (presentingAsyncFrame ? 1 : 0) &&
       (!explicit || (explicitStepsInTurn === 1 && explicitGovernorDeltaMs >= 4 && explicitGovernorDeltaMs <= 250));
     const cpuBodyStartMs = canSampleGovernor ? performanceNow() : 0;
     // Automatic simulation cannot consume an unbounded wall-clock gap after a stall.
@@ -604,7 +614,16 @@ export async function startProductionRender(
     overlay?.update();
     });
     if (disposed || isCancelled()) return;
-    if (runtimeGovernor && runtimeQualityState && canSampleGovernor && !pageHidden && !isPaused() && presented) {
+    // An app-driven frame (`app.step()` with `autoStart: false`, which leaves the engine loop "paused") is a real presented
+    // frame: it is governed like an automatic one. Before 6.0 such games were never sampled (Shadowstep Gauntlet).
+    const offerGovernor = canSampleGovernor && !pageHidden && (explicit || !isPaused()) && presented;
+    if (runtimeGovernor && !offerGovernor) {
+      governorNotOffered.total += 1;
+      if (!canSampleGovernor) governorNotOffered.pendingOrStepCadence += 1;
+      else if (!presented) governorNotOffered.notPresented += 1;
+      else governorNotOffered.pausedOrHidden += 1;
+    }
+    if (runtimeGovernor && runtimeQualityState && offerGovernor) {
       const cpuBodyMs = performanceNow() - cpuBodyStartMs;
       const compiledPrograms = auraRendererDevice()?.counters?.()?.programCompiles ?? null;
       const step = runtimeGovernor.sample({
@@ -685,7 +704,12 @@ export async function startProductionRender(
       });
       if (!disposed) {
         const previousLastTime = lastTime;
-        renderFrame(renderTime, drawCalls, true, presented);
+        presentingAsyncFrame = true;
+        try {
+          renderFrame(renderTime, drawCalls, true, presented);
+        } finally {
+          presentingAsyncFrame = false;
+        }
         lastTime = previousLastTime;
       }
     }).finally(() => {

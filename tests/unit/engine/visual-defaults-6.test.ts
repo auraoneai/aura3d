@@ -3,10 +3,15 @@ import { effects, lights, material, primitives, scene } from "@aura3d/engine";
 import type { AuraSceneSnapshot } from "../../../packages/engine/src/agent-api/nodes/types";
 import {
   DEFAULT_AMBIENT_OCCLUSION_NODE,
+  defaultAmbientOcclusionNode,
   isVisualDefaultNode,
+  parseVisualDefaultsQuery,
+  recordSceneGlossiness,
   resolveVisualDefaults,
+  sceneGlossinessOf,
   setVisualDefaults,
   visualDefaultsDirectPathBlockers,
+  visualDefaultsFor,
   visualDefaultsReport,
   withVisualDefaultEffects
 } from "../../../packages/engine/src/agent-api/app/visualDefaults";
@@ -29,28 +34,29 @@ import {
  */
 
 const box = () => primitives.box({ name: "box", material: material.pbr({ color: "#c08040" }) });
+const chrome = () => primitives.sphere({ name: "chrome", material: material.metal({ color: "#c0c0c0" }) });
 const sunScene = (shadow: Record<string, unknown> | true = true) =>
   scene().add(box()).add(lights.directional({ position: [4, 8, 2], intensity: 3, shadow } as never)).toJSON();
 
 describe("6.0 visual defaults: tier -> enabled set", () => {
   const enabled = (tier: "low" | "medium" | "high" | "ultra", quality?: "auto" | "production" | "safe-basic" | "cinematic") => {
     const d = resolveVisualDefaults({ quality, options: {}, tier });
-    return { ambientOcclusion: d.ambientOcclusion, screenSpaceReflections: d.screenSpaceReflections, contactHardeningShadows: d.contactHardeningShadows };
+    return { ambientOcclusion: d.ambientOcclusion, screenSpaceReflections: d.screenSpaceReflections, contactHardeningShadows: d.contactHardeningShadows, bloom: d.bloom, grade: d.grade };
   };
 
-  it("low: none; medium: AO; high and ultra: AO, SSR and contact-hardening shadows", () => {
-    expect(enabled("low")).toEqual({ ambientOcclusion: false, screenSpaceReflections: false, contactHardeningShadows: false });
-    expect(enabled("medium")).toEqual({ ambientOcclusion: true, screenSpaceReflections: false, contactHardeningShadows: false });
-    expect(enabled("high")).toEqual({ ambientOcclusion: true, screenSpaceReflections: true, contactHardeningShadows: true });
-    expect(enabled("ultra")).toEqual({ ambientOcclusion: true, screenSpaceReflections: true, contactHardeningShadows: true });
+  it("low: none; medium: AO, bloom, grade; high and ultra: all five", () => {
+    expect(enabled("low")).toEqual({ ambientOcclusion: false, screenSpaceReflections: false, contactHardeningShadows: false, bloom: false, grade: false });
+    expect(enabled("medium")).toEqual({ ambientOcclusion: true, screenSpaceReflections: false, contactHardeningShadows: false, bloom: true, grade: true });
+    expect(enabled("high")).toEqual({ ambientOcclusion: true, screenSpaceReflections: true, contactHardeningShadows: true, bloom: true, grade: true });
+    expect(enabled("ultra")).toEqual(enabled("high"));
   });
 
   it("production and cinematic get the tier set; safe-basic gets none and says why", () => {
     expect(enabled("high", "production")).toEqual(enabled("high"));
     expect(enabled("high", "cinematic")).toEqual(enabled("high"));
     const safe = resolveVisualDefaults({ quality: "safe-basic", options: {}, tier: "high" });
-    expect(safe.ambientOcclusion || safe.screenSpaceReflections || safe.contactHardeningShadows).toBe(false);
-    expect(safe.tierOff.map((entry) => entry.reason)).toEqual(Array(3).fill('quality "safe-basic" renders on the direct path'));
+    expect(safe.ambientOcclusion || safe.screenSpaceReflections || safe.contactHardeningShadows || safe.bloom || safe.grade).toBe(false);
+    expect(safe.tierOff.map((entry) => entry.reason)).toEqual(Array(5).fill('quality "safe-basic" renders on the direct path'));
   });
 
   it("an explicit renderer.quality tier decides; auto on a fine pointer is high", () => {
@@ -68,10 +74,12 @@ describe("6.0 visual defaults: tier -> enabled set", () => {
 describe("6.0 visual defaults: an explicit app setting always wins", () => {
   it("effects: false turns every default off; one key turns one off", () => {
     const none = resolveVisualDefaults({ quality: "auto", options: { effects: false }, tier: "ultra" });
-    expect(none.optedOut).toEqual(["ambientOcclusion", "screenSpaceReflections", "contactHardeningShadows"]);
-    expect(none.ambientOcclusion || none.screenSpaceReflections || none.contactHardeningShadows).toBe(false);
+    expect(none.optedOut).toEqual(["ambientOcclusion", "screenSpaceReflections", "contactHardeningShadows", "bloom", "grade"]);
+    expect(none.ambientOcclusion || none.screenSpaceReflections || none.contactHardeningShadows || none.bloom || none.grade).toBe(false);
     const noAo = resolveVisualDefaults({ quality: "auto", options: { effects: { ambientOcclusion: false } }, tier: "high" });
-    expect(noAo).toMatchObject({ ambientOcclusion: false, screenSpaceReflections: true, contactHardeningShadows: true, optedOut: ["ambientOcclusion"] });
+    expect(noAo).toMatchObject({ ambientOcclusion: false, screenSpaceReflections: true, contactHardeningShadows: true, bloom: true, grade: true, optedOut: ["ambientOcclusion"] });
+    const noPost = resolveVisualDefaults({ quality: "auto", options: { effects: { bloom: false, grade: false } }, tier: "high" });
+    expect(noPost).toMatchObject({ bloom: false, grade: false, ambientOcclusion: true, optedOut: ["bloom", "grade"] });
   });
 
   it("an invalid effects value throws EFFECTS_OPTION_INVALID", () => {
@@ -81,9 +89,30 @@ describe("6.0 visual defaults: an explicit app setting always wins", () => {
   });
 
   it("the post defaults are a direct-path blocker only while they add a stage", () => {
-    expect(visualDefaultsDirectPathBlockers(resolveVisualDefaults({ quality: "auto", options: {}, tier: "high" }))[0]).toContain("ambient occlusion, screen-space reflections");
+    expect(visualDefaultsDirectPathBlockers(resolveVisualDefaults({ quality: "auto", options: {}, tier: "high" }))[0]).toContain("ambient occlusion, screen-space reflections, bloom, grade");
     expect(visualDefaultsDirectPathBlockers(resolveVisualDefaults({ quality: "auto", options: { effects: false }, tier: "high" }))).toEqual([]);
     expect(visualDefaultsDirectPathBlockers(resolveVisualDefaults({ quality: "auto", options: {}, tier: "low" }))).toEqual([]);
+  });
+});
+
+describe("6.0 visual defaults: ?aura3d-defaults= switch (same-build A/B)", () => {
+  it("off turns every default off; a minus list turns some off; on or absent changes nothing", () => {
+    expect(parseVisualDefaultsQuery("?aura3d-defaults=off")?.off).toEqual(["ambientOcclusion", "screenSpaceReflections", "contactHardeningShadows", "bloom", "grade"]);
+    expect(parseVisualDefaultsQuery("?x=1&aura3d-defaults=-ao,-ssr")).toEqual({ value: "-ao,-ssr", off: ["ambientOcclusion", "screenSpaceReflections"], ignored: [] });
+    expect(parseVisualDefaultsQuery("?aura3d-defaults=-ch,no-bloom,-grade,-bogus,ao")).toEqual({ value: "-ch,no-bloom,-grade,-bogus,ao", off: ["contactHardeningShadows", "bloom", "grade"], ignored: ["-bogus", "ao"] });
+    expect(parseVisualDefaultsQuery("?aura3d-defaults=on")?.off).toEqual([]);
+    expect(parseVisualDefaultsQuery("?autoplay=1")).toBeUndefined();
+    expect(parseVisualDefaultsQuery(null)).toBeUndefined();
+  });
+
+  it("the switch is reported apart from app opt-outs and never turns a default on", () => {
+    const d = resolveVisualDefaults({ quality: "auto", options: { effects: { grade: false } }, tier: "high", search: "?aura3d-defaults=-ao,-grade" });
+    expect(d).toMatchObject({ ambientOcclusion: false, grade: false, bloom: true, optedOut: ["grade"], queryOff: ["ambientOcclusion"], query: { value: "-ao,-grade", ignored: [] } });
+    const off = resolveVisualDefaults({ quality: "auto", options: {}, tier: "high", search: "?aura3d-defaults=off" });
+    expect(visualDefaultsReport(off)).toMatchObject({ enabled: [], queryOff: ["ambientOcclusion", "screenSpaceReflections", "contactHardeningShadows", "bloom", "grade"] });
+    expect(visualDefaultsDirectPathBlockers(off)).toEqual([]);
+    const low = resolveVisualDefaults({ quality: "auto", options: {}, tier: "low", search: "?aura3d-defaults=on" });
+    expect(low.ambientOcclusion || low.bloom).toBe(false);
   });
 });
 
@@ -91,49 +120,88 @@ describe("6.0 visual defaults: default effect nodes", () => {
   const canvas = {};
   afterEach(() => {
     setVisualDefaults(canvas, undefined);
+    recordSceneGlossiness(canvas, undefined);
     clearRuntimeQualityState(canvas);
   });
   const effectNames = (snapshot: AuraSceneSnapshot) => snapshot.nodes.filter((node) => node.kind === "effect").map((node) => (node as { effect: string }).effect);
 
-  it("adds AO and SSR to a scene that authors neither, and nothing for a canvas without defaults", () => {
+  it("adds AO, bloom, grade and vignette to a matte scene; SSR only joins when a surface is glossy", () => {
     const plain = scene().add(box()).toJSON();
     expect(withVisualDefaultEffects(plain, canvas)).toBe(plain);
     setVisualDefaults(canvas, resolveVisualDefaults({ quality: "auto", options: {}, tier: "high" }));
     const withDefaults = withVisualDefaultEffects(plain, canvas);
-    expect(effectNames(withDefaults)).toEqual(["ambient-occlusion", "screen-space-reflections"]);
-    expect(withDefaults.nodes.filter(isVisualDefaultNode)).toHaveLength(2);
+    expect(effectNames(withDefaults)).toEqual(["ambient-occlusion", "bloom", "color-grade", "vignette"]);
+    expect(withDefaults.nodes.filter(isVisualDefaultNode)).toHaveLength(4);
+    expect(visualDefaultsReport(visualDefaultsFor(canvas)!, canvas).contentOff).toEqual([
+      { feature: "screenSpaceReflections", reason: "no glossy surface (roughness <= 0.35, or metallic with roughness <= 0.5) among 1 surfaces" }
+    ]);
     // Memoised: the per-frame compile gets the same object.
     expect(withVisualDefaultEffects(plain, canvas)).toBe(withDefaults);
+    const glossy = scene().add(box()).add(chrome()).toJSON();
+    const ssr = withVisualDefaultEffects(glossy, canvas).nodes.find((node) => node.kind === "effect" && node.effect === "screen-space-reflections");
+    expect(ssr).toMatchObject({ name: "aura default screen space reflections", intensity: 0.6, roughness: 0.12 });
   });
 
-  it("an authored AO, contact occlusion or SSR node wins, and so does a look's post preset stage", () => {
+  it("the decoded GLB materials the mount records decide SSR (a matte snapshot with a glossy GLB gets it)", () => {
     setVisualDefaults(canvas, resolveVisualDefaults({ quality: "auto", options: {}, tier: "high" }));
-    const authoredAo = scene().add(box()).add(effects.ambientOcclusion({ intensity: 0.2 })).toJSON();
-    expect(effectNames(withVisualDefaultEffects(authoredAo, canvas))).toEqual(["ambient-occlusion", "screen-space-reflections"]);
-    expect(withVisualDefaultEffects(authoredAo, canvas).nodes.filter(isVisualDefaultNode).map((node) => (node as { effect: string }).effect)).toEqual(["screen-space-reflections"]);
-    const contact = scene().add(box()).add(effects.contactOcclusion()).add(effects.screenSpaceReflections({ intensity: 0.8 })).toJSON();
-    expect(withVisualDefaultEffects(contact, canvas)).toBe(contact);
+    const glbMaterials = [{ roughness: 0.9, metallic: 0 }, { getParameter: (name: string) => (name === "u_roughness" ? 0.4 : 1) }, { roughness: 0.8 }];
+    expect(sceneGlossinessOf(glbMaterials)).toEqual({ glossy: true, roughness: 0.4, glossySurfaces: 1, surfaces: 3 });
+    recordSceneGlossiness(canvas, sceneGlossinessOf(glbMaterials));
     const plain = scene().add(box()).toJSON();
-    expect(effectNames(withVisualDefaultEffects(plain, canvas, ["bloom", "ambient-occlusion"]))).toEqual(["screen-space-reflections"]);
+    expect(effectNames(withVisualDefaultEffects(plain, canvas))).toContain("screen-space-reflections");
+    recordSceneGlossiness(canvas, sceneGlossinessOf([{ roughness: 0.7 }]));
+    expect(effectNames(withVisualDefaultEffects(plain, canvas))).not.toContain("screen-space-reflections");
+    // A glossy node in the snapshot (added after mount) still counts.
+    expect(effectNames(withVisualDefaultEffects(scene().add(chrome()).toJSON(), canvas))).toContain("screen-space-reflections");
   });
 
-  it("the default AO node is subtle and passes the v2 field allowlist", () => {
-    expect(DEFAULT_AMBIENT_OCCLUSION_NODE).toMatchObject({ effect: "ambient-occlusion", intensity: 0.6, radius: 0.5, postAuthored: ["intensity", "radius"] });
+  it("an authored AO, contact occlusion, SSR, bloom or grade node wins, and so does a look's post preset stage", () => {
+    setVisualDefaults(canvas, resolveVisualDefaults({ quality: "auto", options: {}, tier: "high" }));
+    const authoredAo = scene().add(chrome()).add(effects.ambientOcclusion({ intensity: 0.2 })).toJSON();
+    expect(withVisualDefaultEffects(authoredAo, canvas).nodes.filter(isVisualDefaultNode).map((node) => (node as { effect: string }).effect))
+      .toEqual(["screen-space-reflections", "bloom", "color-grade", "vignette"]);
+    const contact = scene().add(chrome()).add(effects.contactOcclusion()).add(effects.screenSpaceReflections({ intensity: 0.8 }))
+      .add(effects.bloom({ intensity: 0.5 })).add(effects.colorGrade({ contrast: 1.2 })).toJSON();
+    expect(withVisualDefaultEffects(contact, canvas)).toBe(contact);
+    expect(visualDefaultsReport(visualDefaultsFor(canvas)!, canvas).contentOff.map((entry) => entry.feature))
+      .toEqual(["ambientOcclusion", "screenSpaceReflections", "bloom", "grade"]);
+    const plain = scene().add(box()).toJSON();
+    expect(effectNames(withVisualDefaultEffects(plain, canvas, ["bloom", "ambient-occlusion", "color-grade"]))).toEqual([]);
   });
 
-  it("a governor step that drops the default AO removes its node; SSR stays until the post tier drops it", () => {
+  it("bloom and grade stay off for display-referred output (toneMapping none, or an output LUT)", () => {
+    setVisualDefaults(canvas, resolveVisualDefaults({ quality: "auto", options: {}, tier: "high" }));
+    const plain = scene().add(box()).toJSON();
+    expect(effectNames(withVisualDefaultEffects(plain, canvas, [], { toneMapping: "none" }))).toEqual(["ambient-occlusion"]);
+    expect(effectNames(withVisualDefaultEffects(scene().add(box()).toJSON(), canvas, [], { lut: { size: 16 } }))).toEqual(["ambient-occlusion"]);
+  });
+
+  it("the default AO is full strength with a radius scaled to the framing distance", () => {
+    expect(DEFAULT_AMBIENT_OCCLUSION_NODE).toMatchObject({ effect: "ambient-occlusion", intensity: 1, radius: 0.8, falloff: 0.7, postAuthored: ["intensity", "radius", "falloff"] });
+    expect(defaultAmbientOcclusionNode(2).radius).toBe(0.4);
+    expect(defaultAmbientOcclusionNode(25).radius).toBe(2);
+    expect(defaultAmbientOcclusionNode(400).radius).toBe(3);
+    setVisualDefaults(canvas, resolveVisualDefaults({ quality: "auto", options: {}, tier: "medium" }));
+    const far = scene().camera({ mode: "orbit", position: [0, 15, 20], target: [0, 0, 0] } as never).add(box()).toJSON();
+    expect(withVisualDefaultEffects(far, canvas).nodes.find((node) => node.kind === "effect" && node.effect === "ambient-occlusion")).toMatchObject({ radius: 2 });
+  });
+
+  it("a governor step that drops the default AO removes its node; the others stay", () => {
     setVisualDefaults(canvas, resolveVisualDefaults({ quality: "auto", options: {}, tier: "high" }));
     const state = ensureRuntimeQualityState(canvas);
     state.defaultAmbientOcclusion = false;
-    const plain = scene().add(box()).toJSON();
-    expect(effectNames(withVisualDefaultEffects(plain, canvas))).toEqual(["screen-space-reflections"]);
+    const plain = scene().add(chrome()).toJSON();
+    expect(effectNames(withVisualDefaultEffects(plain, canvas))).toEqual(["screen-space-reflections", "bloom", "color-grade", "vignette"]);
   });
 
   it("the diagnostics report names what the governor stepped down", () => {
     const defaults = resolveVisualDefaults({ quality: "auto", options: { effects: { screenSpaceReflections: true } }, tier: "high" });
     setVisualDefaults(canvas, defaults);
-    expect(visualDefaultsReport(defaults, canvas)).toMatchObject({ tier: "high", enabled: ["ambientOcclusion", "screenSpaceReflections", "contactHardeningShadows"], steppedDown: [] });
+    expect(visualDefaultsReport(defaults, canvas)).toMatchObject({ tier: "high", enabled: ["ambientOcclusion", "screenSpaceReflections", "contactHardeningShadows", "bloom", "grade"], steppedDown: [], queryOff: [] });
+    expect(visualDefaultsReport(defaults, canvas).governor).toBeUndefined();
     const state = ensureRuntimeQualityState(canvas);
+    state.rung = 2;
+    expect(visualDefaultsReport(defaults, canvas).governor).toEqual({ rung: 2, decisions: [] });
     state.defaultContactHardening = false;
     state.postTier = "medium";
     expect(visualDefaultsReport(defaults, canvas).steppedDown).toEqual(["contactHardeningShadows", "screenSpaceReflections"]);
@@ -143,26 +211,37 @@ describe("6.0 visual defaults: default effect nodes", () => {
 });
 
 describe("6.0 visual defaults: the post bag the frame submits", () => {
-  const compile = (options: Record<string, unknown>) => {
+  const compile = (options: Record<string, unknown>, snapshot: AuraSceneSnapshot = scene().add(box()).toJSON()) => {
     const canvas = { width: 640, height: 360 };
     recordAuthoredPostContext({ flags: resolveQrFlags({}), options }, { canvas } as never);
     setVisualDefaults(canvas, resolveVisualDefaults({ quality: "auto", options, tier: "high" }));
-    const post = createProductionRuntimePostprocess(scene().add(box()).toJSON(), [], 640, 360, true, { canvas: canvas as never });
+    const post = createProductionRuntimePostprocess(snapshot, [], 640, 360, true, { canvas: canvas as never });
     return { pipeline: post.pipeline as { ao?: unknown; ssr?: unknown } | undefined, authored: latestSubmittedPostprocess()!.authored };
   };
 
-  it("a plain scene on high gets the GTAO and SSR stages, reported as defaults rather than authored", () => {
+  it("a matte scene on high gets GTAO, bloom and the grade, reported as defaults rather than authored", () => {
     const { pipeline, authored } = compile({});
-    expect(pipeline?.ao).toMatchObject({ intensity: 0.6, radius: 0.5, directions: 4, halfRes: true });
-    expect(pipeline?.ssr).toMatchObject({ intensity: 0.35, roughness: 0.3 });
+    expect(pipeline?.ao).toMatchObject({ intensity: 1, falloff: 0.7, directions: 4, halfRes: true });
+    expect(pipeline?.ssr).toBeUndefined();
+    expect((pipeline as { bloom?: unknown } | undefined)?.bloom).toMatchObject({ threshold: 1, intensity: 0.3 });
+    expect((pipeline as { grade?: unknown } | undefined)?.grade).toMatchObject({ contrast: 1.1, saturation: 1.05, vibrance: 0.15 });
     expect(authored.ambientOcclusion).toBe(false);
     expect(authored.ssr).toBe(false);
+    expect(authored.bloom).toBe(false);
+    expect(authored.colorGrade).toBe(false);
   });
 
-  it("effects: false submits neither stage", () => {
-    const { pipeline } = compile({ effects: false });
+  it("a glossy scene gets the SSR stage with its roughness hint", () => {
+    const { pipeline } = compile({}, scene().add(box()).add(chrome()).toJSON());
+    expect(pipeline?.ssr).toMatchObject({ intensity: 0.6, roughness: 0.12 });
+  });
+
+  it("effects: false submits none of the stages", () => {
+    const { pipeline } = compile({ effects: false }, scene().add(chrome()).toJSON());
     expect(pipeline?.ao).toBeUndefined();
     expect(pipeline?.ssr).toBeUndefined();
+    expect((pipeline as { bloom?: unknown } | undefined)?.bloom).toBeUndefined();
+    expect((pipeline as { grade?: unknown } | undefined)?.grade).toBeUndefined();
   });
 });
 
