@@ -5,15 +5,15 @@
 [![license: MIT](https://img.shields.io/badge/license-MIT-green.svg)](https://opensource.org/licenses/MIT)
 [![TypeScript](https://img.shields.io/badge/TypeScript-browser%203D-3178c6.svg)](https://www.typescriptlang.org/)
 
-**Aura3D is a TypeScript 3D engine for browser games and interactive 3D apps, with its own WebGPU renderer and WebGL2 fallback.** It is a three.js alternative that ships the whole engine around the renderer: typed and licensed assets, AI-generated 3D models and motion, lighting looks, a game kit, physics, worker rendering and deploy checks, in one package with one typed API.
+**Aura3D 6.0 is a TypeScript 3D engine for browser games and interactive 3D apps, with its own WebGPU renderer and WebGL2 fallback.** It is a three.js alternative that ships the whole engine around the renderer: production rendering on by default, typed and licensed assets, AI-generated 3D models and motion, lighting looks, a game kit, Rapier physics, a runtime quality governor, worker rendering and deploy checks, in one package with one typed API.
 
-Built for agent-written browser 3D; people who write it by hand use the same API. It tracks three.js 0.187.0 (r187) with a public, row-by-row [parity matrix](https://github.com/auraoneai/aura3d/tree/main/docs/comparisons/threejs-r187-parity): 798 capabilities, each marked equivalent, weaker, missing or not applicable. See the [5.9.0 release notes](CHANGELOG.md#590-2026-12-14) for the latest additions. MIT licensed.
+Built for agent-written browser 3D; people who write it by hand use the same API. MIT licensed.
 
 [![Apex Overdrive, a browser racing game built with Aura3D](https://raw.githubusercontent.com/auraoneai/aura3d/main/evidence/apex-overdrive/screens/final/1280-05-boost.jpg)](https://aura3d.auraone.ai/apps/showcase-roadster-rush/)
 
 *Apex Overdrive, one of the 36 games built with Aura3D. [Play it in your browser](https://aura3d.auraone.ai/apps/showcase-roadster-rush/).*
 
-**[Website](https://aura3d.auraone.ai)** · **[Docs](https://aura3d.auraone.ai/docs/)** · **[Play the 36 games](https://aura3d.auraone.ai/apps/showcase-index/)** · **[Aura3D vs three.js](https://aura3d.auraone.ai/docs/aura3d-vs-threejs)** · **[llms.txt](https://aura3d.auraone.ai/llms.txt)** · **[npm](https://www.npmjs.com/package/@aura3d/engine)**
+**[Website](https://aura3d.auraone.ai)** · **[Docs](https://aura3d.auraone.ai/docs/)** · **[Play the 36 games](https://aura3d.auraone.ai/apps/showcase-index/)** · **[Aura3D vs three.js](https://aura3d.auraone.ai/docs/aura3d-vs-threejs)** · **[Upgrade to 6.0](https://github.com/auraoneai/aura3d/blob/main/docs/migration/5-to-6.md)** · **[llms.txt](https://aura3d.auraone.ai/llms.txt)** · **[npm](https://www.npmjs.com/package/@aura3d/engine)**
 
 A lit, shadowed, framed product with orbit controls, in 10 lines:
 
@@ -36,48 +36,97 @@ createAuraApp("#app", {
 ## Start in five commands
 
 ```bash
-npx create-aura3d@latest my-scene --template mini-game       # also writes llms.txt and the Aura3D agent skills
+npx create-aura3d@6.0.0 my-scene --template mini-game        # also writes llms.txt and the Aura3D agent skills
 cd my-scene && npm install
 npm run dev                                                  # Vite on 127.0.0.1
-npx @aura3d/cli@latest assets resolve "robot" --name robot   # or assets add ./robot.glb; then model(assets.robot)
-npm run build && npx @aura3d/cli@latest check-deploy --dist dist
+npx @aura3d/cli@6.0.0 assets resolve "robot" --name robot    # or assets add ./robot.glb; then model(assets.robot)
+npm run build && npx @aura3d/cli@6.0.0 check-deploy --dist dist
 ```
 
-26 templates, including `product-viewer` (default), `cinematic-scene`, `mini-game`, `racing-starter`, `falling-blocks-starter`, `fighting-game`, `character-controller` and `animation-studio` (`npx create-aura3d@latest --help`).
+26 templates, including `product-viewer` (default), `cinematic-scene`, `mini-game`, `racing-starter`, `falling-blocks-starter`, `fighting-game`, `character-controller` and `animation-studio` (`npx create-aura3d@6.0.0 --help`). Adding Aura3D to an existing Vite app: `npm install --save-exact @aura3d/engine@6.0.0`.
+
+## Production rendering, on by default
+
+Every Aura3D 6.0 scene gets the engine's production rendering without a line of code: a plain `createAuraApp` scene, a `looks.preset(...)` scene and a `createGame` game alike. Each feature is chosen per quality tier (the app's `renderer.quality`, otherwise `high` on desktop and `medium` on touch devices) and has one opt-out key. An effect you author, or one your look supplies, replaces the default instead of stacking on it.
+
+| On by default | Where it runs | Turn it off |
+| --- | --- | --- |
+| Ambient occlusion (GTAO; radius follows the camera distance) | `medium` tier and up | `effects: { ambientOcclusion: false }` |
+| Roughness-aware screen-space reflections | `high` tier and up, in scenes with a glossy surface | `effects: { screenSpaceReflections: false }` |
+| Contact-hardening sun shadows (sharp at contact, softer with distance) | `high` tier and up, on a shadowed sun | `effects: { contactHardeningShadows: false }` |
+| HDR bloom | `medium` tier and up, when the scene and its look author none | `effects: { bloom: false }` |
+| Filmic grade and vignette | `medium` tier and up, when the scene and its look author none | `effects: { grade: false }` |
+| Transmission, volume and dispersion glass on any material, glTF `KHR_materials_transmission` / `_volume` / `_dispersion` included | wherever a material sets `transmission > 0` | `qualityRebuild: { flags: { A3D_QR_MATERIALS_TRANSMISSION: false } }` |
+| Runtime decals and glTF `MSFT_lod` distance LOD | whenever the scene or GLB carries them | `A3D_QR_VFX_DECALS: false`, `A3D_QR_ASSETS_LOD: false` in the same `flags` |
+
+```ts
+import { createAuraApp, lights, material, primitives, scene } from "@aura3d/engine";
+
+createAuraApp("#app", {
+  scene: scene()
+    .add(lights.key({ target: [0, 0.8, 0] }))
+    .add(primitives.plane({ name: "floor", size: [8, 1, 8] }))
+    .add(primitives.sphere({ name: "glass", size: 1.6, material: material.pbr({ color: "#dfe8ff", roughness: 0.05, transmission: 0.9 }) }).position(0, 0.8, 0)),
+  effects: { screenSpaceReflections: false } // keep every other default; `effects: false` turns all five post defaults off
+});
+```
+
+- **Adaptive, not fixed.** On `quality: "auto"` the runtime quality governor steps the defaults down only after a sustained frame-budget overrun (frame time above the target by 15% for 3 seconds; warm-up, shader compiles and stalls over 100 ms do not count), most expensive first: contact hardening, then SSR and the cheaper AO, then render scale, then shadow-map size. After 10 seconds back within budget it steps up again. An effect you authored keeps its own quality-tier rules, and an app that names `renderer.quality` is not governed.
+- **Readable.** `app.diagnostics().visualDefaults` reports which defaults are on, opted out, off for the tier, replaced by your content or stepped down, and why.
+- **Comparable.** Add `?aura3d-defaults=off` (or `?aura3d-defaults=-ao,-ssr`) to any page for one load without the defaults, for a same-build before and after.
+- **Ready means a complete frame.** `app.ready()`, `game.ready()` and the page-level route marker settle on the first frame with no draws still waiting on shader compilation, so a capture taken at ready shows the lit scene.
+
+Coming from 5.x: the [5-to-6 upgrade guide](https://github.com/auraoneai/aura3d/blob/main/docs/migration/5-to-6.md) lists every changed default and the key that restores the earlier picture.
 
 ## Aura3D and three.js
 
-three.js is a rendering library: you assemble loaders, controls, post-processing, physics, audio, a game loop and asset handling from separate packages and your own code. Aura3D ships those parts as one engine with one typed API.
+three.js is a rendering library: you assemble loaders, controls, post-processing, physics, audio, a game loop and asset handling from separate packages and your own code. Aura3D is an integrated engine: those parts ship as one package with one typed API, and the rendering a production scene needs is on before you write any of it.
 
-| You need | three.js | Aura3D |
+| You need | three.js r187 | Aura3D 6.0 |
 | --- | --- | --- |
 | A good first frame | Lights, environment map, tone mapping and shadow setup by hand | `looks.preset(...)`: image-based light, key shadow, fog, background and grade in one call |
+| Ambient occlusion, reflections, bloom, grade, soft contact shadows | `EffectComposer` plus one addon pass per effect, and shadow settings per light | On by default per quality tier, one opt-out key each |
+| Glass with transmission and dispersion | `MeshPhysicalMaterial` transmission settings per material | Any material or GLB with `transmission > 0` |
+| Frame rate on weaker hardware | Measure and step quality yourself | Built-in governor steps the defaults down on sustained overrun and back up on recovery, reported in `app.diagnostics()` |
 | Models | `GLTFLoader` and a URL string; a typo fails at runtime | `model(assets.robot)`: a typo is a compile error, and every model is hashed and licensed |
 | WebGPU | A separate renderer with its own node materials | `renderer: { backend: "auto" }`: WebGPU with WebGL2 fallback, same scene code |
 | Off-main-thread rendering | Build it yourself with OffscreenCanvas | `worker: { createWorker }`: game code keeps `app.nodes`, frame callbacks and picking |
 | 3D models and motion from a prompt | Not included | `assets generate` (rigged GLBs on fal.ai) and `animation generate` (text to motion) |
 | Other file formats | A loader per format | `assets convert`: FBX, OBJ, DAE, USD, PLY, STL, 3MF, VOX and BVH to GLB |
 | A game | Your own loop, HUD, input, physics and audio | `createGame`, fixed-step loop, touch controls, Rapier physics, audio cue banks, autoplay, hit feel and VFX kits |
+| Diagnostics | Renderer `info` counters | `app.diagnostics()`: draw calls, per-draw look report, visual defaults and governor decisions; `?diag=1` overlay |
 | Shipping | Your own checks | `check-deploy` fails the build on missing hashed assets; `--browser` loads every route headless |
 | An AI coding agent | General web knowledge | `llms.txt`, agent skills and recipes in every new project; `aura3d info`, `validate` and `render` |
 | Existing three.js code | | `aura3d migrate three` writes a port worklist; `aura3d import-three` brings a scene across as an editable Aura3D scene |
-| A capability checklist | Read the docs and the examples | A [row-by-row matrix](https://github.com/auraoneai/aura3d/tree/main/docs/comparisons/threejs-r187-parity) against three.js 0.187.0. The 5.8.0 snapshot recorded 301 of 798 capabilities as equivalent, 364 weaker, 86 missing and 47 not applicable. |
 
-### 5.9.0: Three.js r187 parity and where Aura3D goes further
+### three.js r187 parity, stated honestly
 
-Aura3D `5.9.0` ships the Three.js r187 parity roadmap ([plan](https://github.com/auraoneai/aura3d/blob/main/docs/comparisons/threejs-r187-parity/plan/PR-1414-FULL-PARITY-AND-PRODUCTION.md), [ambition](https://github.com/auraoneai/aura3d/blob/main/docs/comparisons/threejs-r187-parity/plan/PR-1414-FULL-PARITY-AND-PRODUCTION-AMBITION.md)) with zero breaking changes from `5.8.1` under minor API semantics:
+Aura3D tracks three.js 0.187.0 (r187) in a public, row-by-row [parity matrix](https://github.com/auraoneai/aura3d/tree/main/docs/comparisons/threejs-r187-parity): 798 capabilities, each marked equivalent, weaker, missing or not applicable, with a source reference and a test behind every equivalent row.
 
-- **At Three.js r187 parity:** PBR materials (clearcoat, transmission/refraction, dispersion, displacement/alpha/lightmap slots, material-level wireframe, skin/hair/cloth), Radiance HDR (all axis/sign orders), off-center/roughness-blurred cube-camera probes, full-res Ultra GTAO and validated composable post-processing chains, shader-graph `dFdx`/`dFdy` + TSL `fwidth` lowering across GLSL/WGSL, `BatchedMesh` sorting + per-instance morphing/LOD + morph target colors, shared controls (`Orbit`, `Arcball`, `Drag`, `Trackball`, `Fly`, `FirstPerson`, `PointerLock`) + `FrustumArray`, WebAudio `setContext` + Doppler, and WebXR input/hand/plane/hit-test/depth/light-estimation APIs.
-- **Where Aura3D `5.9.0` exceeds Three.js:** One typed engine instead of assembling 8+ packages — `looks.preset` (IBL, shadows, fog, background, and grade in one call), compile-time typed & hashed assets (`model(assets.x)`), built-in `@aura3d/engine/game` kit (`createGame`, fixed-step loop, Rapier physics, audio synth, autoplay, QA hooks), `RuntimeQualityGovernor` with hysteresis, per-draw `app.diagnostics().look.report`, off-main-thread worker rendering, `check-deploy` release verification, and AI-native authoring (`llms.txt`, agent skills, `assets generate`, `animation generate`).
+- **Equivalent:** PBR materials (clearcoat, transmission and refraction, dispersion, displacement, alpha and light maps, material-level wireframe, skin, hair and cloth), Radiance HDR in every axis order, off-center and roughness-blurred cube-camera probes, full-resolution GTAO and composable post chains, shader-graph `dFdx`/`dFdy` and TSL `fwidth`, `BatchedMesh` sorting with per-instance morphing and LOD, the shared camera controls (`Orbit`, `Arcball`, `Drag`, `Trackball`, `Fly`, `FirstPerson`, `PointerLock`), WebAudio `setContext` and Doppler, and the WebXR input, hand, plane, hit-test, depth and light-estimation APIs.
+- **Open:** the real-GPU frame-time comparison against three.js (gate `P7`), WebXR qualification on a headset (`C1`), and golden fixtures for the codemod's approximate mappings (`M1`). Rows still marked weaker or missing are listed in the matrix with their gap.
 
-**Measured on `5.9.0` (software WebGL2 / SwiftShader; real-GPU `P7` and XR headset `C1` hardware qualification remain open):**
+### Measured
 
-- **Less code.** Hello-cube source is 12 lines / 178 tokens (`D1` pass), shader-water is 71 lines / 898 tokens (`D2` pass), and in the five-scene benchmark Aura3D is shorter in 4 of 5 scenes with 1 import module instead of up to 8 ([results](https://github.com/auraoneai/aura3d/blob/main/evidence/vs-threejs/RESULTS.md)).
-- **Agents write it well.** The same AI model built the same eight scenes three times with each engine (measured on Aura3D 5.5.1 against three.js 0.185.1). The Aura3D apps came out 17% shorter (median 270 lines against 326), passed the same functional checks, and a blind visual judge picked the Aura3D frame in 13 of 24 pairs ([results](https://github.com/auraoneai/aura3d/blob/main/evidence/vs-threejs/RESULTS-agent-authoring-c1-5.5.1.md)).
-- **Direct-path rendering & candidate benchmarks.** A plain cube renders in 1 draw call (PBR viewer: 22 draws, `P4` pass), 3 first-load requests (`P5` pass), and **10 WebGL2 GL calls per frame** (down from 210 → 49 → 10, zero `getError` / `isContextLost` per frame). Forest 10k completes in 191 s / 2.29× Three.js 4× MSAA (`P6` pass), and skinned-character exposure matches Three.js within 0% mean luma (`Q1` pass).
-- **37 playable routes** on `aura3d.auraone.ai` (36 catalog games + Ember Courier), with a full [5.9.0 game upgrade guide](https://github.com/auraoneai/aura3d/blob/main/docs/migration/UPGRADING-AURA3D-GAMES-TO-5.9.0.md) ([showcase](https://aura3d.auraone.ai/apps/showcase-index/)).
+Each number names what was measured, where and on which version. Sources: [`evidence/vs-threejs/RESULTS.md`](https://github.com/auraoneai/aura3d/blob/main/evidence/vs-threejs/RESULTS.md), the [parity status](https://github.com/auraoneai/aura3d/tree/main/docs/comparisons/threejs-r187-parity) and the [agent-authoring results](https://github.com/auraoneai/aura3d/blob/main/evidence/vs-threejs/RESULTS-agent-authoring-c1-5.5.1.md).
 
-Full comparison with sources: [`docs/aura3d-vs-threejs.md`](https://github.com/auraoneai/aura3d/blob/main/docs/aura3d-vs-threejs.md). Porting a three.js project: [`docs/migration/from-threejs.md`](https://github.com/auraoneai/aura3d/blob/main/docs/migration/from-threejs.md).
+| Measurement | Aura3D | three.js | Scope |
+| --- | --- | --- | --- |
+| Lit, framed product scene | 10 lines with orbit controls | 38 lines before orbit controls | Source lines, stock `create-aura3d` scaffold against a matched three.js app |
+| PBR viewer (HDR light, shadow, bloom, orbit) | 24 lines, 1 import module | 49 lines, 8 import modules | Five-scene benchmark; Aura3D is shorter in 4 of the 5 scenes |
+| Hello cube / shader water | 12 lines, 178 tokens / 71 lines, 898 tokens | | Gates `D1` and `D2`, Aura3D 5.9.0 |
+| Agent-written apps, eight scenes, three runs each | Median 270 lines; 13 of 24 blind visual pairs | Median 326 lines; 11 of 24 | Same AI model, Aura3D 5.5.1 against three.js 0.185.1, real GPU |
+| WebGL2 GL calls per steady frame | 10 (from 210), no per-frame `getError` | | Aura3D 5.9.0, software WebGL2 (SwiftShader) |
+| Draw calls: plain cube / PBR viewer | 1 / 22 | | Gate `P4`, Aura3D 5.9.0, software WebGL2 |
+| First-load requests | 3 | | Gate `P5`, Aura3D 5.9.0, software WebGL2 |
+| Skinned-character exposure | Mean luma within 0% of three.js | | Gate `Q1`, Aura3D 5.9.0, software WebGL2 |
+| Forest, 10,000 instances, frame time | 2.29x the three.js frame time | three.js with 4x MSAA is faster | Gate `P6` (at most 3x), Aura3D 5.9.0, software WebGL2 |
+
+The 5.9.0 frame counters (GL calls, draw calls) were taken on the direct-to-canvas path a plain scene used before 6.0. With the 6.0 defaults on, a plain scene renders through the HDR post chain; `effects: false` puts it back on the direct path those numbers describe.
+
+Where three.js is still ahead: a minimal three.js app downloads less JavaScript than a minimal Aura3D app, and on software WebGL2 three.js renders the 10,000-instance forest faster. Real-GPU frame-time comparisons have not been published yet. The 6.0 defaults add post passes to every scene that has none, so a 6.0 scene does more GPU work per frame than the same scene on 5.x; the governor exists to hold the frame rate while it does.
+
+Full comparison with sources: [`docs/aura3d-vs-threejs.md`](https://github.com/auraoneai/aura3d/blob/main/docs/aura3d-vs-threejs.md). Porting a three.js project: [`docs/migration/from-threejs.md`](https://github.com/auraoneai/aura3d/blob/main/docs/migration/from-threejs.md). Play the [36 games built on Aura3D](https://aura3d.auraone.ai/apps/showcase-index/).
 
 ## What's in the engine
 
