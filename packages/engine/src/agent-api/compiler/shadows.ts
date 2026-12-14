@@ -122,11 +122,13 @@ function nodeShadowBoundsRadius(node: AuraSceneSnapshot["nodes"][number]): numbe
 export function createProductionRuntimeShadowOptions(
   snapshot: AuraSceneSnapshot,
   collectedLights: readonly CollectedLight[],
-  flags?: { on(name: string): boolean }
+  flags?: { on(name: string): boolean },
+  /** 6.0 visual defaults for this canvas (`visualDefaultsFor(canvas)`): contact-hardening sun shadow by default. */
+  defaults?: { readonly contactHardeningShadows?: boolean }
 ): RendererShadowOptions {
   // T0-28: callers with an app-resolved QrFlags pass it (see qr-request);
   // the ambient URL/env resolution inside prd02LightingOn is the fallback.
-  if (prd02LightingOn(flags)) return createPrd02ShadowOptions(snapshot);
+  if (prd02LightingOn(flags)) return createPrd02ShadowOptions(snapshot, defaults?.contactHardeningShadows === true ? { contactHardeningDefault: true } : {});
   const nodes = groups.flatten(snapshot.nodes);
   const names = nodes.map((node) => "name" in node ? node.name?.toLowerCase() ?? "" : "");
   const category = resolveRendererSceneCategory(snapshot, names);
@@ -233,7 +235,7 @@ export interface ShadowSystemConfig {
    * The sun's `shadow.contactHardening` request with its resolved `lightSize` (angular diameter in radians). Absent
    * unless the author set `contactHardening: true`.
    */
-  readonly contactHardening?: { readonly lightSize: number };
+  readonly contactHardening?: { readonly lightSize: number; readonly defaulted?: boolean };
 }
 
 /** Default `shadow.lightSize` of a contact-hardening sun shadow: an angular diameter of 0.05 rad (about 2.9 degrees). */
@@ -371,7 +373,14 @@ export function resolveShadowSystemConfig(
   snapshot: AuraSceneSnapshot,
   descriptors: readonly { readonly kind?: string; readonly shadowRequested: boolean; readonly shadowDisabled?: boolean; readonly shadowOptions?: { readonly cascades?: number | "auto"; readonly maxDistance?: number; readonly splitLambda?: number; readonly blend?: number; readonly mapSize?: number; readonly filter?: "hard" | "pcf" | "pcss"; readonly bias?: number; readonly normalBias?: number; readonly softness?: number; readonly fit?: unknown; readonly contactHardening?: unknown; readonly lightSize?: unknown } }[],
   tier: AuraQualityTier,
-  options: { readonly cameraFar?: number } = {}
+  options: {
+    readonly cameraFar?: number;
+    /**
+     * 6.0 visual defaults: turn contact hardening on for a soft-filtered sun shadow whose author left
+     * `shadow.contactHardening` unset (an explicit `false` or `filter: "hard"` keeps it off). Marked `defaulted`.
+     */
+    readonly contactHardeningDefault?: boolean;
+  } = {}
 ): ShadowSystemConfig {
   const settings = QUALITY_TIERS[tier];
   const radius = sceneShadowRadius(snapshot);
@@ -399,7 +408,13 @@ export function resolveShadowSystemConfig(
   setCompileEvidence("__A3D_SHADOW_TAP_TIER__", { tier: tapTier.tier, reason: tapTier.reason, casterInstances: allCasterInstances, quality: tier });
   const texelWorld = (radius * 2) / mapSize;
   const softness = resolveShadowSoftness(sunOptions?.softness);
-  const contactHardening = resolveContactHardening(sunOptions);
+  const authoredContactHardening = resolveContactHardening(sunOptions);
+  const filter = AUTHORED_FILTERS.has(sunOptions?.filter as string) ? sunOptions!.filter! : FILTER_BY_TIER[settings.shadow.filter];
+  const contactHardening = authoredContactHardening
+    ?? (options.contactHardeningDefault === true && sunOptions?.contactHardening === undefined && filter !== "hard"
+      && descriptors.some((d) => (d.kind === "directional" || d.kind === undefined) && !d.shadowDisabled)
+      ? { lightSize: resolveContactHardening({ contactHardening: true, lightSize: sunOptions?.lightSize })!.lightSize, defaulted: true }
+      : undefined);
   const enabled = descriptors.some((d) => d.shadowRequested && !d.shadowDisabled);
   return {
     enabled,
@@ -409,7 +424,7 @@ export function resolveShadowSystemConfig(
     splitLambda: sunOptions?.splitLambda ?? 0.75,
     blend: sunOptions?.blend ?? 0.1,
     // An authored filter wins over the tier's (5.7.0); unset keeps the tier filter.
-    filter: AUTHORED_FILTERS.has(sunOptions?.filter as string) ? sunOptions!.filter! : FILTER_BY_TIER[settings.shadow.filter],
+    filter,
     strength: 1.0,
     bias: sunOptions?.bias ?? 0,
     normalBias: sunOptions?.normalBias ?? 1.5 * texelWorld,
@@ -485,7 +500,7 @@ export function prd02ResolveTier(requested: AuraQualityTier | "auto" | undefined
  */
 export function createPrd02ShadowOptions(
   snapshot: AuraSceneSnapshot,
-  options: { readonly tier?: AuraQualityTier | "auto"; readonly cameraFar?: number } = {}
+  options: { readonly tier?: AuraQualityTier | "auto"; readonly cameraFar?: number; readonly contactHardeningDefault?: boolean } = {}
 ): Prd02ShadowOptions {
   const tier = prd02ResolveTier(options.tier);
   const collected = collectPrd02Lights(snapshot);
@@ -493,7 +508,10 @@ export function createPrd02ShadowOptions(
     autoSunShadow: true,
     max: 1 + QUALITY_TIERS[tier].shadow.localShadowLights
   });
-  const config = resolveShadowSystemConfig(snapshot, collected.descriptors, tier, { cameraFar: options.cameraFar });
+  const config = resolveShadowSystemConfig(snapshot, collected.descriptors, tier, {
+    cameraFar: options.cameraFar,
+    ...(options.contactHardeningDefault === true ? { contactHardeningDefault: true } : {})
+  });
   const contactNode = groups.flatten(snapshot.nodes).find(
     (node) => node.kind === "effect" && (node.effect as string) === "contact-shadows"
   );

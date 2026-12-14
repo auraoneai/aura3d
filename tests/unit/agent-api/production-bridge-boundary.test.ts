@@ -101,7 +101,7 @@ describe("createAuraApp production bridge boundary", () => {
     // light list + render size so the volumetric quality scaler can reuse the
     // dominant light and drop step count with resolution scale.
     expect(inputBuilder).toContain("createProductionRuntimePostprocess(snapshot, collectedLights,");
-    expect(inputBuilder).toContain("createProductionRuntimeShadowOptions(snapshot, collectedLights)");
+    expect(inputBuilder).toContain("createProductionRuntimeShadowOptions(snapshot, collectedLights, undefined, visualDefaultsFor(canvas))");
 
     // 5.0: lights flatten through the world-matrix-preserving scene flattener.
     expect(collectedLights).toContain("flattenNodesWithLineWorldMatrices(snapshot.nodes)");

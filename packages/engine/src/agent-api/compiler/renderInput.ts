@@ -25,6 +25,7 @@ import { createProductionRuntimeEnvironmentFog, prd07FogRuntimeState } from "./f
 import { lodLevelVisible, lodMarkerOf } from "../lodMarkers.js";
 import { createProductionRuntimePostprocess, type ProductionTemporalSceneIdentity } from "./postprocess.js";
 import { isDirectRenderPath } from "../app/renderPath.js";
+import { visualDefaultsFor } from "../app/visualDefaults.js";
 import { authoredPostContextFor } from "../postBridge.js";
 import { assertPrimitivePivotSupported, createProductionInstanceColors, createProductionInstanceTransforms, createProductionInstanceTransformsFromMatrices, createProductionModelInstanceTransforms, resolveProductionPrimitiveRuntimeState, selectProductionPrimitiveResource } from "./primitives.js";
 import { createProductionRuntimeShadowOptions } from "./shadows.js";
@@ -1112,7 +1113,7 @@ function createProductionRuntimeRendererInputOwned(
     // CCR-03-1: `attach.canvas` keys the submitted record/context stores so a
     // second app's compile never overwrites the first's post diagnostics.
     postprocess: builtPostprocess,
-    shadow: { ...createProductionRuntimeShadowOptions(snapshot, collectedLights), ...(htmlCanvas && getRootPerformanceQuality(htmlCanvas) ? { size: getRootPerformanceQuality(htmlCanvas)!.shadowSize } : {}), ...(runtimeShadowUpdateRequest(runtimeNodes) ? { prd02ShadowUpdate: runtimeShadowUpdateRequest(runtimeNodes) } : {}) },
+    shadow: { ...createProductionRuntimeShadowOptions(snapshot, collectedLights, undefined, visualDefaultsFor(canvas)), ...(htmlCanvas && getRootPerformanceQuality(htmlCanvas) ? { size: getRootPerformanceQuality(htmlCanvas)!.shadowSize } : {}), ...(runtimeShadowUpdateRequest(runtimeNodes) ? { prd02ShadowUpdate: runtimeShadowUpdateRequest(runtimeNodes) } : {}) },
     // The canvas identity denotes the standalone path, whose old ownerless
     // fog binding remains valid. A managed app's private owner never falls
     // back to that global binding.

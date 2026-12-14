@@ -155,6 +155,7 @@ export interface MutableDiagnostics {
   evidence: AuraSceneEvidence;
   renderer: AuraRendererDiagnosticReport;
   renderPath?: AuraDiagnostics["renderPath"];
+  visualDefaults?: AuraDiagnostics["visualDefaults"];
   warnings: string[];
   errors: string[];
   /**
@@ -314,6 +315,7 @@ export function snapshotDiagnostics(value: MutableDiagnostics, shaderFailureStor
     evidence: value.evidence,
     renderer: value.renderer,
     ...(value.renderPath ? { renderPath: value.renderPath } : {}),
+    ...(value.visualDefaults ? { visualDefaults: value.visualDefaults } : {}),
     warnings: [...value.warnings],
     errors: shaderFailures.length > 0 ? [...value.errors, ...shaderFailures.map(formatShaderFailure)] : [...value.errors],
     ...(shaderFailures.length > 0 ? { shaderFailures } : {}),

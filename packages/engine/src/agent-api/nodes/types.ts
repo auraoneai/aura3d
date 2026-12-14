@@ -3013,6 +3013,12 @@ export interface AuraDiagnostics {
     /** Bloom pass fusion mode that applies to this mount: `"separable"` (default) or `"fused-2d"` when a fused bloom pass can run (quality `auto`/`cinematic`, HDR route, scene has a bloom effect); `"off"` otherwise (`production`, the direct path, the legacy LDR route, or no bloom effect). */
     readonly bloomFusion?: import("@aura3d/rendering/contracts").AuraBloomFusion | "off";
   };
+  /**
+   * 6.0 visual defaults of the last mount: which of ambient occlusion, screen-space reflections and contact-hardening
+   * sun shadows run by default, which the app opted out of (`effects`), which the tier leaves off, and which the runtime
+   * quality governor has stepped down after a measured frame-budget overrun.
+   */
+  readonly visualDefaults?: import("../app/visualDefaults.js").AuraVisualDefaultsReport;
   readonly warnings: readonly string[];
   readonly errors: readonly string[];
   /**

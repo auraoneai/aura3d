@@ -26,6 +26,7 @@ import { clearAdvancedLightingScene } from "./advancedLightingState.js";
 import { AuraRuntimeError } from "./errors.js";
 import { AuraMigrationError } from "../compiler/errors.js";
 import { createFrameRateMeter, startProductionRender } from "./frameLoop.js";
+import { resolveVisualDefaults } from "./visualDefaults.js";
 import { isAutoDirectRenderPath, isDirectRenderPath, LEAVE_DIRECT_PATH, materialNeedsHdrTarget, vetoDirectPath } from "./renderPath.js";
 import { clearPageEvidenceWithoutPublishers, registerAuraApp, unregisterAuraApp } from "./liveApps.js";
 import { registerCompileEvidence, type AuraCompileEvidence, type CompileEvidenceRegistration } from "../compiler/compileEvidence.js";
@@ -268,6 +269,8 @@ export function createAuraAppWithPhysicsWorldAccess(
   options = normalizeAppToneMapping(options);
   // Reject invalid presentation policy before any canvas/context acquisition.
   resolveAppOutputColorPolicy({ ...options.renderer?.output, ...options.output });
+  // 6.0: an invalid `effects` opt-out throws EFFECTS_OPTION_INVALID here, not at mount.
+  resolveVisualDefaults({ quality: undefined, options });
   if (options.worker !== undefined) {
     // A worker transfers the canvas, even when it selects WebGL. Reserve
     // before transfer and keep the reservation for the lifetime of that

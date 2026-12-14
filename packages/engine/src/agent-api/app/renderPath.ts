@@ -6,6 +6,7 @@ import type { AuraCreateAppOptions, AuraModelNode, AuraSceneSnapshot } from "../
 import { groups } from "../nodes/groups.js";
 import { isPlainDefaultOutput } from "../looks/plainLook.js";
 import { ignoreInvalidUrlValue, parseBloomFusionOption, type UrlOptionPolicy } from "./rendererOptions.js";
+import { resolveVisualDefaults, visualDefaultsDirectPathBlockers, type ResolvedVisualDefaults } from "./visualDefaults.js";
 
 /** What `app.diagnostics().renderPath` reports. */
 export interface AuraRenderPathReport {
@@ -53,6 +54,11 @@ export interface AppRenderPath {
    * render (RP-06, `SAFE_BASIC_DROPS:`).
    */
   readonly warnings: readonly string[];
+  /**
+   * 6.0: the visual defaults (ambient occlusion, screen-space reflections, contact-hardening sun shadows) this mount gets
+   * for its quality mode, tier and `effects` opt-outs. A default that adds a post stage keeps `auto` off the direct path.
+   */
+  readonly visualDefaults?: ResolvedVisualDefaults;
 }
 
 const directPathCanvases = new WeakSet<object>();
@@ -401,21 +407,24 @@ export function resolveAppRenderPath(snapshot: AuraSceneSnapshot, options: AuraC
   const warnings: string[] = [];
   const policy: UrlOptionPolicy = { strict: options.strict ?? flags.on("A3D_QR_STRICT"), warnings };
   const quality = requestedQuality(options, search, policy) ?? "auto";
+  const visualDefaults = resolveVisualDefaults({ quality, options });
   if (!qrCoreOutputOn(flags)) {
     const explicit = flags.values.A3D_QR_CORE_OUTPUT !== undefined;
     return {
       report: { path: "direct", quality, reason: explicit ? "A3D_QR_CORE_OUTPUT is off: legacy LDR route" : "A3D_QR_CORE is off: legacy LDR route (its own post chain is kept)", bloomFusion: reportedBloomFusion(quality, "direct", true, snapshot, options, search, policy) },
       flags,
       direct: false,
-      warnings
+      warnings,
+      visualDefaults
     };
   }
   if (flags.values.A3D_QR_CORE_OUTPUT !== undefined) {
-    return { report: { path: "hdr-msaa", quality, reason: "A3D_QR_CORE_OUTPUT is set explicitly", bloomFusion: reportedBloomFusion(quality, "hdr-msaa", false, snapshot, options, search, policy) }, flags, direct: false, warnings };
+    return { report: { path: "hdr-msaa", quality, reason: "A3D_QR_CORE_OUTPUT is set explicitly", bloomFusion: reportedBloomFusion(quality, "hdr-msaa", false, snapshot, options, search, policy) }, flags, direct: false, warnings, visualDefaults };
   }
   // RP-06: blockers are computed for safe-basic too, so what it does not render is named instead of dropped silently.
+  // 6.0: a default post stage (AO, SSR) needs the HDR target; `effects: false` (or `safe-basic`) keeps the direct path.
   const blockers = quality === "auto" || quality === "safe-basic"
-    ? [...new Set([...renderPathBlockers(snapshot, options), ...(context.extraBlockers ?? [])])]
+    ? [...new Set([...renderPathBlockers(snapshot, options), ...visualDefaultsDirectPathBlockers(visualDefaults), ...(context.extraBlockers ?? [])])]
     : [];
   // The plain look's neutral curve lives in the generated forward program; with the generator off the legacy shaders would encode.
   if (quality === "auto" && isPlainDefaultOutput(options.output) && options.renderer?.output === undefined && !qrCoreGeneratorOn(flags)) {
@@ -429,7 +438,8 @@ export function resolveAppRenderPath(snapshot: AuraSceneSnapshot, options: AuraC
     report: { path: decision.path, quality: decision.quality, reason: decision.reason, bloomFusion: reportedBloomFusion(decision.quality, decision.path, false, snapshot, options, search, policy) },
     flags: decision.path === "direct" ? withDirectPath(flags) : flags,
     direct: decision.path === "direct",
-    warnings
+    warnings,
+    visualDefaults
   };
 }
 

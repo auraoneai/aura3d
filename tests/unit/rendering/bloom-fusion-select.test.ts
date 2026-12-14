@@ -145,7 +145,7 @@ describe("renderPath.bloomFusion in diagnostics", () => {
   });
 
   it("reports off wherever no fused bloom pass can run, whatever the option says", () => {
-    const fused = { renderer: { bloomFusion: "fused-2d" as const } };
+    const fused = { renderer: { bloomFusion: "fused-2d" as const }, effects: false as const };
     // No bloom effect, direct path (no post chain at all).
     const p = plain();
     const direct = resolveAppRenderPath(p, { scene: p, ...fused }, flags());

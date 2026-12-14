@@ -869,6 +869,14 @@ export interface AuraCreateAppOptions {
    */
   readonly quality?: import("@aura3d/rendering").AuraQualityMode;
   /**
+   * 6.0: the 5.8/5.9 visual capabilities run by default (ambient occlusion from the `medium` tier, screen-space
+   * reflections and contact-hardening sun shadows from `high`; off on `safe-basic`), and the runtime quality governor
+   * steps them down on a measured frame-budget overrun. `false` turns every default off (the 5.9 picture, and the direct
+   * path for plain scenes on `quality: "auto"`); `{ ambientOcclusion: false }` and the like turn one off. Effects the
+   * scene authors itself are never changed. Reported by `app.diagnostics().visualDefaults`.
+   */
+  readonly effects?: false | import("../../app/visualDefaults.js").AuraVisualDefaultsOptions;
+  /**
    * Keep the WebGL drawing buffer after presentation. Default false, except in
    * capture/evidence runs (`?capture=1`, `?qa=1`), where it is true.
    */

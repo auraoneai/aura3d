@@ -36,9 +36,16 @@ describe("render path selection (beat-three.js L-P1)", () => {
     expect(direct.on("A3D_QR_LIGHTING")).toBe(flags.on("A3D_QR_LIGHTING"));
   });
 
-  it("a plain scene takes the direct path under auto and keeps the app flags otherwise", () => {
+  it("6.0: a plain scene on auto takes the HDR target for the visual defaults and names them", () => {
+    const chosen = resolveAppRenderPath(plain(), { scene: plain() }, coreOn());
+    expect(chosen.report.path).toBe("hdr-msaa");
+    expect(chosen.report.reason).toContain("visual defaults (ambient occlusion, screen-space reflections)");
+    expect(chosen.visualDefaults).toMatchObject({ ambientOcclusion: true, screenSpaceReflections: true, contactHardeningShadows: true });
+  });
+
+  it("a plain scene that opts out of the visual defaults takes the direct path under auto and keeps the app flags otherwise", () => {
     const flags = coreOn();
-    const chosen = resolveAppRenderPath(plain(), { scene: plain() }, flags);
+    const chosen = resolveAppRenderPath(plain(), { scene: plain(), effects: false }, flags);
     expect(chosen.report.path).toBe("direct");
     expect(qrCoreOutputOn(chosen.flags)).toBe(false);
     expect(qrCoreOutputOn(flags)).toBe(true);
@@ -53,7 +60,7 @@ describe("render path selection (beat-three.js L-P1)", () => {
 
   it("the deprecated renderer.qualityProfile does not pin the pipeline", () => {
     const flags = coreOn();
-    const chosen = resolveAppRenderPath(plain(), { scene: plain(), renderer: { qualityProfile: "production" } }, flags);
+    const chosen = resolveAppRenderPath(plain(), { scene: plain(), effects: false, renderer: { qualityProfile: "production" } }, flags);
     expect(chosen.report).toMatchObject({ path: "direct", quality: "auto" });
   });
 

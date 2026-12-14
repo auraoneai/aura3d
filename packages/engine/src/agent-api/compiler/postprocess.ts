@@ -2,7 +2,10 @@
 
 import type { AuraEffectNode, AuraSceneNode, AuraSceneSnapshot } from "../nodes/types.js";
 import { AuraRuntimeError } from "./errors.js";
-import type { AuraAntiAliasMode } from "../../contracts/post.js";
+import type { AuraAntiAliasMode, AuraPostPresetId } from "../../contracts/post.js";
+import { isVisualDefaultNode, withVisualDefaultEffects } from "../app/visualDefaults.js";
+import { lookOutputPreset } from "../looks/looks.js";
+import { prd03PostPresets } from "../postPresets.js";
 import { colorToRgba } from "../colorUtils.js";
 import { clampNumber, resolveNativeBloomRadius } from "../compiler/observations.js";
 import { groups } from "../nodes/groups.js";
@@ -84,6 +87,13 @@ export function createProductionRuntimePostprocess(
   temporalSupported = true,
   attach?: { readonly canvas?: HTMLCanvasElement | OffscreenCanvas; readonly frameTime?: number; readonly temporalSceneIdentity?: ProductionTemporalSceneIdentity }
 ): RendererPostProcessOptions {
+  // 6.0 visual defaults: the default AO / SSR stages this canvas gets ride as extra effect nodes on the v2 chain (an
+  // authored or look-preset node of the same stage wins). The temporal scene key stays on the authored snapshot.
+  const authoredSnapshot = snapshot;
+  const defaultsContext = authoredPostContextFor(attach?.canvas);
+  if (defaultsContext?.flags.post === true && !defaultsContext.compatPost3) {
+    snapshot = withVisualDefaultEffects(snapshot, attach?.canvas, presetEffectNames(defaultsContext.output?.preset ?? lookOutputPreset(snapshot.nodes)));
+  }
   // GU47 E-C handoff 1 (EC-5): this app's `app.post.setEffect` /
   // `setEffectEnabled` overrides apply to the compiler bag too (bloom pass
   // params, tone exposure, the legacy DOF/MB/SSR twins), keyed by the canvas
@@ -193,7 +203,7 @@ export function createProductionRuntimePostprocess(
     runtimeQuality.pinnedSampleCount = resolvedAa.sampleCount;
   }
   const temporalRequested = temporalSupported && (Boolean(authoredMotionBlur) || authoredAntiAlias?.mode === "taa" || resolvedAa?.mode === "taa");
-  const sceneKey = productionTemporalSceneKey(snapshot, attach?.temporalSceneIdentity);
+  const sceneKey = productionTemporalSceneKey(authoredSnapshot, attach?.temporalSceneIdentity);
   const fxaaRequested = resolvedAa ? resolvedAa.mode === "fxaa" : (authoredAntiAlias?.mode ?? "fxaa") === "fxaa";
   const outlineChannels = colorToRgba(authoredOutline?.color ?? "#ff9822");
   const outlineTargets = outlineTargetsField(authoredOutline, nodes);
@@ -438,12 +448,13 @@ export function createProductionRuntimePostprocess(
     temporalRequested,
     authored: {
       bloom: bloomRequested,
-      ambientOcclusion: Boolean(authoredAmbientOcclusion),
+      // A 6.0 default stage is not an authored one (diagnostics `post.defaults` lists it).
+      ambientOcclusion: Boolean(authoredAmbientOcclusion) && !isVisualDefaultNode(authoredAmbientOcclusion),
       contactOcclusion: Boolean(authoredContactOcclusion),
       colorGrade: Boolean(authoredColorGrade),
       antiAlias: Boolean(authoredAntiAlias),
       outline: Boolean(authoredOutline),
-      ssr: Boolean(authoredSsr),
+      ssr: Boolean(authoredSsr) && !isVisualDefaultNode(authoredSsr),
       depthOfField: Boolean(authoredDof),
       motionBlur: Boolean(authoredMotionBlur),
       volumetricFog: Boolean(authoredVolumetricFog),
@@ -460,6 +471,20 @@ export function createProductionRuntimePostprocess(
     }
   });
   return options;
+}
+
+const presetEffectNameCache = new Map<string, readonly string[]>();
+
+/** Effect stages a post preset contributes (cached per preset id), so a 6.0 default never duplicates a look's stage. */
+function presetEffectNames(id: AuraPostPresetId | undefined): readonly string[] {
+  if (id === undefined) return [];
+  let names = presetEffectNameCache.get(id);
+  if (!names) {
+    const preset = prd03PostPresets[id];
+    names = preset ? preset.effects.map((builder) => builder.toJSON().effect) : [];
+    presetEffectNameCache.set(id, names);
+  }
+  return names;
 }
 
 const productionTemporalSceneKeys = new WeakMap<AuraSceneSnapshot, string>();

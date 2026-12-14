@@ -4,6 +4,7 @@ import { webgpuCustomShaderGap } from "./webgpuCustomShaderGap.js";
 import type { AuraBackend, AuraCreateAppRendererOptions, AuraLightNode, AuraMaterialSpec, AuraModelNode, AuraRendererDiagnosticReport, AuraRuntimeNodeRegistry, AuraSceneNode, AuraSceneSnapshot, AuraVec3, ProductionRuntimeActorEntry, ProductionRuntimePrimitiveEntry, WebGLSceneRenderer } from "../nodes/types.js";
 import { colorToAcesInputClearColor, colorToClearColor, colorToLinearRgb, colorToLinearRgba, colorToNeutralInputClearColor } from "../colorUtils.js";
 import { configureBloomFusionDevice, decodedModelDirectPathBlockers, plainLookMaterialBlockers, isAutoDirectRenderPath, isDirectRenderPath, isFusedBloomPasses, recordCanvasContextMsaa, recordDecodedDirectPathBlockers, resolveCanvasAntialias, type BloomFusionDevice } from "../app/renderPath.js";
+import { visualDefaultsFor } from "../app/visualDefaults.js";
 import { createAssetProvenance, formatSkippedInlineModelWarning, isBridgeLoadableModelAsset } from "../diagnostics.js";
 import { sanitizeDiagnosticText } from "../sanitizeDiagnostics.js";
 import { groups } from "../nodes/groups.js";
@@ -1225,7 +1226,7 @@ export async function createProductionRuntimeSceneRenderer(
       const observedActors = currentActors();
       const deviceLost = productionRenderer.isDeviceLost();
       const shadowObservation = createProductionRuntimeShadowObservation(
-        { ...withCompileEvidence(runtimeOwner, () => createProductionRuntimeShadowOptions(snapshot, productionRuntimeLights)), ...(htmlCanvas && getRootPerformanceQuality(htmlCanvas) ? { size: getRootPerformanceQuality(htmlCanvas)!.shadowSize } : {}) },
+        { ...withCompileEvidence(runtimeOwner, () => createProductionRuntimeShadowOptions(snapshot, productionRuntimeLights, undefined, visualDefaultsFor(htmlCanvas))), ...(htmlCanvas && getRootPerformanceQuality(htmlCanvas) ? { size: getRootPerformanceQuality(htmlCanvas)!.shadowSize } : {}) },
         latestDeviceDiagnostics,
         productionRenderer.getShadowEvidence()
       );

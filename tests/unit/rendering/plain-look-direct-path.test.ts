@@ -14,7 +14,8 @@ import { resolveQrFlags } from "../../../packages/engine/src/contracts/flags";
 const coreOn = (): QrFlags => resolveQrFlags({});
 const cube = () => primitives.box({ name: "cube", material: material.pbr({ color: "#d86a3a" }) });
 const lit = () => scene().add(lights.ambient({ intensity: 1 })).add(cube()).toJSON();
-const plainApp = (snapshot: ReturnType<typeof lit>, extra: Record<string, unknown> = {}) => ({ scene: snapshot, output: createPlainOutput(), ...extra }) as never;
+// 6.0: the visual defaults (AO, SSR) need the HDR target, so these direct-path decisions opt out of them.
+const plainApp = (snapshot: ReturnType<typeof lit>, extra: Record<string, unknown> = {}) => ({ scene: snapshot, output: createPlainOutput(), effects: false, ...extra }) as never;
 
 describe("plain look on the direct render path", () => {
   it("a lit scene on the plain look takes the direct path under auto quality", () => {
@@ -76,7 +77,7 @@ describe("plain look on the direct render path", () => {
     expect(chosen.report.path).toBe("hdr-msaa");
     expect(chosen.report.reason).toContain("generated programs are off");
     // Without the plain look the same flags still take the direct path, as before.
-    expect(resolveAppRenderPath(snapshot, { scene: snapshot } as never, flags).report.path).toBe("direct");
+    expect(resolveAppRenderPath(snapshot, { scene: snapshot, effects: false } as never, flags).report.path).toBe("direct");
   });
 
   it("decoded GLB materials: a shader outside the generated set blocks the direct path only on the plain look", () => {

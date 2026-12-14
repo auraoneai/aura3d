@@ -8,6 +8,7 @@ import { DeferredFrameResources, applyRootParticleQuality, getRootPerformanceBas
 import { collectAuraSceneEvidence } from "../sceneEvidence.js";
 import { collectLabelTelemetry, summarizeTextBuckets } from "../LabelTelemetry.js";
 import { createProductionSceneRenderer } from "./mountRenderer.js";
+import { setVisualDefaults, visualDefaultsReport } from "./visualDefaults.js";
 import { applyRenderPathToCanvas, canvasMsaaDirectPathBlockers, directPathVetoReasons, resolveAppRenderPath, takeDecodedDirectPathBlockers, wantsPreservedDrawingBuffer } from "./renderPath.js";
 import { appTierMaxPixelRatio, currentDevicePixelRatio, minimumBackingSize, resolveAppPixelRatio } from "./pixelRatio.js";
 import { explicitMountQualityTier, resolveMountQuality } from "../compiler/renderer.js";
@@ -119,6 +120,13 @@ export async function startProductionRender(
   diagnosticsState.renderPath = renderPath.report;
   pushWarnings(diagnosticsState, renderPath.warnings);
   applyRenderPathToCanvas(canvas, renderPath);
+  // 6.0 visual defaults: recorded on the canvas before the renderer mounts, so the WebGPU pre-check, the post bag and the
+  // sun shadow config all read the same decision.
+  setVisualDefaults(canvas, renderPath.visualDefaults);
+  const refreshVisualDefaultsReport = (): void => {
+    if (renderPath.visualDefaults) diagnosticsState.visualDefaults = visualDefaultsReport(renderPath.visualDefaults, canvas);
+  };
+  refreshVisualDefaultsReport();
   const mountRenderer = () => createProductionSceneRenderer(
     canvas,
     snapshot,
@@ -164,6 +172,8 @@ export async function startProductionRender(
     rawRetirement = "done";
     renderPath = resolveAppRenderPath(snapshot, options, qrFlags, { extraBlockers: [...directPathVetoReasons(canvas), ...canvasMsaaDirectPathBlockers(canvas), ...decoded] });
     diagnosticsState.renderPath = renderPath.report;
+    setVisualDefaults(canvas, renderPath.visualDefaults);
+    refreshVisualDefaultsReport();
     pushWarnings(diagnosticsState, [`DIRECT_PATH_REDECIDED: ${decoded.join("; ")}; mounted on the HDR target instead of the direct path.`]);
     applyRenderPathToCanvas(canvas, renderPath);
     renderer = await mountRenderer();
@@ -599,6 +609,10 @@ export async function startProductionRender(
         runtimeQualityState.maxPixelRatioCap = step.allocation.maxPixelRatioCap;
         runtimeQualityState.maxShadowCascades = step.allocation.maxShadowCascades;
         runtimeQualityState.maxShadowMapSize = step.allocation.maxShadowMapSize;
+        // 6.0 visual defaults: the defaulted (never authored) features this rung still allows; reported live.
+        runtimeQualityState.defaultContactHardening = step.allocation.defaultContactHardening !== false;
+        runtimeQualityState.defaultAmbientOcclusion = step.allocation.defaultAmbientOcclusion !== false;
+        refreshVisualDefaultsReport();
         bindRuntimeQualityDevice(auraRendererDevice(), runtimeQualityState);
         if (!userLockedPerformanceQuality) {
           const particleScale = step.rung === 0 ? 1 : 0.75;

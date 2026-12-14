@@ -74,8 +74,8 @@ describe("RP-01: transparent and transmissive GLB materials keep the HDR target"
     expect(takeDecodedDirectPathBlockers(canvas)).toEqual(["decoded GLB has a transparent (BLEND) material"]);
     expect(takeDecodedDirectPathBlockers(canvas)).toEqual([]);
     const s = plain();
-    expect(resolveAppRenderPath(s, { scene: s }, coreOn(), { search: "" }).report.path).toBe("direct");
-    const redecided = resolveAppRenderPath(s, { scene: s }, coreOn(), { search: "", extraBlockers: blockers });
+    expect(resolveAppRenderPath(s, { scene: s, effects: false }, coreOn(), { search: "" }).report.path).toBe("direct");
+    const redecided = resolveAppRenderPath(s, { scene: s, effects: false }, coreOn(), { search: "", extraBlockers: blockers });
     expect(redecided.report.path).toBe("hdr-msaa");
     expect(redecided.report.reason).toContain("decoded GLB has a transparent (BLEND) material");
   });
