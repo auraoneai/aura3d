@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { ForwardPass, Geometry, MockRenderDevice } from "../../../packages/rendering/src";
-import { cullInstancesToFrustum, MIN_CULLED_INSTANCES } from "../../../packages/rendering/src/renderer/InstanceFrustumCull";
+import { cullInstancesToFrustum, cullInstancesToShadowBox, MIN_CULLED_INSTANCES } from "../../../packages/rendering/src/renderer/InstanceFrustumCull";
 
 function lcg(seed: number): () => number {
   let s = seed >>> 0;
@@ -50,6 +50,28 @@ function transformsAround(count: number, spread: number, seed: number): Float32A
 }
 
 const BOUNDS = { min: [-0.5, -0.5, -0.5], max: [0.5, 0.5, 0.5] } as const;
+
+describe("cullInstancesToShadowBox", () => {
+  const identity = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
+  const at = (x: number, y: number, z: number) => [...identity.slice(0, 12), x, y, z, 1];
+
+  it("rejects casters wholly outside any clip plane and retains intersecting casters in draw order", () => {
+    const nearEdge = at(-1.8, 0, 0);
+    nearEdge[4] = 1;
+    const farEdge = at(0, 0, 1.49);
+    const instances = new Float32Array([...at(2, 0, 0), ...nearEdge, ...at(0, -2, 0), ...at(0, 0, -2), ...farEdge]);
+    expect([...cullInstancesToShadowBox(instances, BOUNDS, identity, identity)]).toEqual([...new Float32Array([...nearEdge, ...farEdge])]);
+  });
+
+  it("accounts for the geometry transform and leaves a projective clip transform untouched", () => {
+    const instances = new Float32Array([...at(-2, 0, 0), ...at(0, 0, 0)]);
+    const orthographic = [...identity];
+    orthographic[0] = 0.5;
+    expect([...cullInstancesToShadowBox(instances, BOUNDS, orthographic, at(2.75, 0, 0))]).toEqual(at(-2, 0, 0));
+    orthographic[11] = -1;
+    expect(cullInstancesToShadowBox(instances, BOUNDS, orthographic, identity)).toBe(instances);
+  });
+});
 
 /** Exact test: do any of the instance's eight transformed bounds corners land inside the clip volume? */
 function cornersTouchFrustum(vp: number[], matrices: Float32Array, index: number): boolean {

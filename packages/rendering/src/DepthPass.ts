@@ -31,6 +31,7 @@ import { batchMembersFor, expandLogicalBatchItems, isEngineBatchInstanceItem, is
 import { featuresForGeometry, materialRoutesToGeneratedProgram, withLiveAlphaCutoff } from "./program/MaterialFeatures";
 import { withLivePhysicalMapFeatures } from "./materials/PhysicalFeatures";
 import { rendererQrFlags } from "./renderer/FrameGraph";
+import { cullInstancesToShadowBox } from "./renderer/InstanceFrustumCull";
 import { ALPHA_TO_COVERAGE_FEATURE } from "./webgpu/GeneratedAlphaToCoverage";
 import { QUALITY_TIERS } from "./contracts/quality";
 import { materialInstanceColorTarget } from "./shaders/chunks/instance_color_target.glsl";
@@ -83,6 +84,7 @@ export interface DepthPassOptions {
    * its cull mode. Depth prepasses and outline passes leave it unset and keep the material's own faces.
    */
   readonly shadowCasterSide?: boolean;
+  readonly cullFixedShadowInstances?: boolean;
 }
 
 /** The cull mode `shadowSide` asks for, when `pass` renders shadow casters and the material sets one. */
@@ -798,6 +800,7 @@ function captureDepthOptionsValidity(options: DepthPassOptions): () => boolean {
     .map((value) => value === undefined ? undefined : Array.from(value));
   const clippingPass = options.clippingPass, clippingPlaneLimit = options.clippingPlaneLimit;
   const checked = options.checkedSubmission, time = options.timeSeconds;
+  const cullFixedShadowInstances = options.cullFixedShadowInstances;
   const resolver = options.variantResolver, features = options.depthVariantFeatures && [...options.depthVariantFeatures];
   const clipCallback = options.materialClippingFor, library = options.shaderLibrary;
   const convention = options.depthConvention && { ...options.depthConvention };
@@ -809,6 +812,7 @@ function captureDepthOptionsValidity(options: DepthPassOptions): () => boolean {
       && matrices.every((snapshot, index) => sameNumbers(current[index], snapshot))
       && options.clippingPass === clippingPass && options.clippingPlaneLimit === clippingPlaneLimit
       && options.checkedSubmission === checked && options.timeSeconds === time && options.variantResolver === resolver
+      && options.cullFixedShadowInstances === cullFixedShadowInstances
       && options.materialClippingFor === clipCallback && options.shaderLibrary === library
       && (features ? options.depthVariantFeatures?.length === features.length && features.every((feature, index) => options.depthVariantFeatures?.[index] === feature) : options.depthVariantFeatures === undefined)
       && (convention ? options.depthConvention?.mode === convention.mode && options.depthConvention.clipRange === convention.clipRange
@@ -1396,13 +1400,21 @@ export class DepthPass extends BaseRenderPass {
       variant = prd02DepthVariantForVertexFormat(variant, caster.geometry.vertexBuffer.format, device.kind);
     }
     const features = this.options.depthVariantFeatures ?? [];
-    const shader = prd02DepthProgram(device, this.shaderLibrary, variant, features);
     const skinning = caster.skinning;
-    const instanceTransforms = caster.instanceTransforms instanceof Float32Array ? caster.instanceTransforms : caster.instanceTransforms ? Float32Array.from(caster.instanceTransforms) : null;
-    const instanceTotal = instanceTransforms ? instanceTransforms.length / 16 : 1;
+    let instanceTransforms = caster.instanceTransforms instanceof Float32Array ? caster.instanceTransforms : caster.instanceTransforms ? Float32Array.from(caster.instanceTransforms) : null;
     // More instances than the uniform array holds ride a per-instance vertex-attribute buffer: one draw for the whole set
     // instead of ceil(n / 64) draws per cascade (a forest of 2,000 trees was 32 draws in every cascade).
-    const attributeMode = Boolean(variant.instanced && instanceTransforms && instanceTotal > PRD02_DEPTH_MAX_INSTANCES && variant.features["prd02.depthInstanceAttr"] !== undefined);
+    const attributeMode = Boolean(variant.instanced && instanceTransforms && instanceTransforms.length > PRD02_DEPTH_MAX_INSTANCES * 16 && variant.features["prd02.depthInstanceAttr"] !== undefined);
+    if (attributeMode && instanceTransforms && this.options.cullFixedShadowInstances && caster.frustumCulled !== false &&
+        !skinning && !caster.morphTargets && !caster.morphWeights && !caster.instanceAttributes && !caster.drawRange &&
+        !variant.alphaTest && !variant.alphaHash && !logarithmic && clip.groups.length === 0 &&
+        caster.geometry.topology === "triangles" && !hasInstanceVertexStreams(caster) &&
+        !features.some((feature) => variant.features[feature.id] !== undefined && feature.hooks.includes("vertex:deform"))) {
+      instanceTransforms = cullInstancesToShadowBox(instanceTransforms, caster.geometry.bounds, mvp, geometryMatrix);
+      if (instanceTransforms.length === 0) return;
+    }
+    const instanceTotal = instanceTransforms ? instanceTransforms.length / 16 : 1;
+    const shader = prd02DepthProgram(device, this.shaderLibrary, variant, features);
     const batchCount = variant.instanced && instanceTransforms && !attributeMode ? Math.ceil(instanceTotal / PRD02_DEPTH_MAX_INSTANCES) : 1;
     if (batchCount > 1 && hasInstanceVertexStreams(caster)) {
       throw new RenderDeviceError("Per-instance vertex streams cannot be split across depth draws", "INSTANCE_STREAM_SPLIT_UNSUPPORTED", {});
