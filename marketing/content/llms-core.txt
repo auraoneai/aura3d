@@ -6,7 +6,7 @@ Install: `npx create-aura3d@latest my-scene` or `npm i -E @aura3d/engine@{{VERSI
 
 ## Aura3D vs three.js
 
-three.js is a rendering library; Aura3D is the complete engine. Built in: WebGPU with WebGL2 fallback on one scene, `looks.preset` lighting, typed hashed GLBs (`model(assets.x)`), AI models and motion (`assets generate`, `animation generate`), `assets convert`, a game kit (`createGame`, Rapier, touch, audio, `?autoplay=1`), worker rendering, `check-deploy`. A lit, framed product is 10 lines vs 38. Porting: `aura3d migrate three`. {{ORIGIN}}/docs/aura3d-vs-threejs
+three.js is a rendering library; Aura3D is the complete engine. Built in: WebGPU with WebGL2 fallback on one scene, `looks.preset` lighting, typed hashed GLBs (`model(assets.x)`), AI models and motion (`assets generate`, `animation generate`), `assets convert`, a game kit (`createGame`, Rapier, touch, audio, `?autoplay=1`), worker rendering, `check-deploy`. 6.0 turns AO, contact-hardening shadows, SSR, glass, bloom and grade on by default (one-key opt-outs). A lit, framed product is 10 lines vs 38. Porting: `aura3d migrate three`. {{ORIGIN}}/docs/aura3d-vs-threejs
 
 ## Explore Aura3D
 
@@ -31,10 +31,11 @@ three.js is a rendering library; Aura3D is the complete engine. Built in: WebGPU
 - `looks.preset(id)` loads `public/hdri/<file>.hdr` (scaffolds ship it); if missing, the scene gets a procedural probe and a `LOOK_HDRI_MISSING` warning in `app.diagnostics()`.
 - Follow cameras clip into walls unless cleared: `computeCameraClearance(target, desired, obstacles, { minDistance, allowVerticalRise })` each frame, then ease the result (`docs/api/motion-camera-clear.md`).
 - Size pools (bullets, traffic, particles) from the measured peak, or objects pop.
+- 6.0: do not hand-add AO, SSR, bloom, grade or contact hardening (an authored effect replaces the default). Opt out: `effects: { ambientOcclusion | screenSpaceReflections | contactHardeningShadows | bloom | grade: false }` or `effects: false`; A/B `?aura3d-defaults=off`; state in `app.diagnostics().visualDefaults`. Guide: `docs/migration/5-to-6.md`
 - 5.7.0: model and primitive handles inside a `group(...)` are parent-local (5.6: world). Convert 5.6 world values to the parent's space or make the node top-level; world reads: `getWorldPosition()`.
 - 5.8.0 upgrade traps (full list `docs/migration/games-update-threejs-parity.md`; auto-fix cones with `npx @aura3d/cli@latest codemod cone-radius "src/**/*.ts" --write`):
   - The unit cone is half as wide (base radius 0.5, was 1). A cone with no `params.radius` draws at half width; pass `params: { radius: 1 }` for the old look. `circle` and `ring` still default to radius 1.
-  - Plain scenes (no look, output or post effect, `quality: "auto"`) render on a direct path; later `setOutput`, effects or transparent materials remount once and log `DIRECT_PATH_REMOUNT:`. Start with `quality: "production"` to avoid it.
+  - Plain scenes (no look, output or post effect, `quality: "auto"`) render on a direct path only with `effects: false` in 6.0; later `setOutput`, effects or transparent materials remount once and log `DIRECT_PATH_REMOUNT:`. Start with `quality: "production"` to avoid it.
   - Non-glTF models (OBJ, FBX, USD, PLY, STL and others) load through `model(assets.x)` with no `formatRegistry`. Repeated glTF mesh names are kept, and `asset.meshes[i].name` gets a `#<index>` suffix (authored name in `authoredName`).
   - `material.pbr` honours `side: "back"`, `depthTest`, `flatShading` and `fog: false`. GLSL-only custom post passes now draw on WebGPU. SMAA edges are sharper. `Renderer.render()` on a lost context throws `CONTEXT_LOST`; await `app.disposeAsync()` before the next app.
 - A dark hero on a dark set vanishes: add a rim or back light or a lighter accent; check a back-view frame. HUD words (a colour, a name) must match the drawn frame.
