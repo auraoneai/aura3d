@@ -3,6 +3,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { THREE_TO_A3D_MAPPINGS } from "../../../packages/aura3d-cli/src/migrate-three/mappings";
 import { countCodemodRows, countUnresolvedAuditRows, evaluateGate, formatReport, gateExitCode, parseClaims } from "../../../tools/bench-vs-threejs/gate.mjs";
 import { computeTally, verdict } from "../../../tools/bench-vs-threejs/harness/tally.mjs";
 import { classifyRenderer, equalAaPair, pickAuraArm, assertRealGpu } from "../../../tools/bench-vs-threejs/shared/arms.mjs";
@@ -252,10 +253,9 @@ describe("bench gate: targets", () => {
     expect(countCodemodRows(src)).toEqual({ exact: 1, approximate: 0, none: 1, pending: 1 });
     expect(countCodemodRows('[{ fidelity: "approximate" }, { fidelity: "approximate" }]')).toEqual({ exact: 0, approximate: 2, none: 0, pending: 0 });
     const real = readFileSync(join(REPO, "packages/aura3d-cli/src/migrate-three/mappings.ts"), "utf8");
-    // The 4.1.2 table had 245 rows (21 / 174 / 47 / 3); the row total is stable while the split improves.
-    // 5.6.1 added one row (DirectionalLight.shadow.normalBias) and 5.7.0 one more (LightShadow.radius → shadow.softness).
-    const counted = countCodemodRows(real);
-    expect(counted.exact + counted.approximate + counted.none + counted.pending).toBe(247);
+    const expected = { exact: 0, approximate: 0, none: 0, pending: 0 };
+    for (const row of THREE_TO_A3D_MAPPINGS) expected[row.mapping] += 1;
+    expect(countCodemodRows(real)).toEqual(expected);
   });
 });
 

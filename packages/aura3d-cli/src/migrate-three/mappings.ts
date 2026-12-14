@@ -63,6 +63,8 @@ const mathThreeSubpath = "@aura3d/math/three";
 const animationSubpath = "@aura3d/engine/animation";
 const assetsSubpath = "@aura3d/engine/assets";
 const audioSubpath = "@aura3d/engine/audio";
+const hdrLoaderNote = "Choose the migration by use. The load mapping covers environments and standalone textures.";
+const hdrLoadNote = "For environment lighting, add environments.hdri({ texture: assets.<hdrKey> }) after registering the .hdr via `aura3d assets add`, or use environments.hdri({ url }). For standalone sampling, use await texture.load(url) and pass the resulting handle to the material.";
 
 export const THREE_TO_A3D_MAPPINGS: readonly ThreeMapping[] = [
   // ── Core scene/renderer ──────────────────────────────────────────────
@@ -167,16 +169,12 @@ export const THREE_TO_A3D_MAPPINGS: readonly ThreeMapping[] = [
   // ── Loaders and assets ───────────────────────────────────────────────
   { construct: "GLTFLoader", target: "model", emit: "comment", mapping: "approximate", note: "loader objects disappear — the load call becomes model(assets.<typedKey>); see the .load row." },
   { construct: "GLTFLoader.load", target: "model", engineImport: "model", mapping: "approximate", note: "loader.load(url) becomes model(assets.<typedKey>) — register the GLB via `aura3d assets add` and reference the generated asset key." },
-  ...["HDRLoader", "RGBELoader"].flatMap((loader): ThreeMapping[] => [
-    { construct: loader, target: "environments.hdri", emit: "comment", mapping: "approximate", note: "Choose the migration by use. The load mapping covers environments and standalone textures." },
-    ...["load", "loadAsync"].map((method): ThreeMapping => ({
-      construct: `${loader}.${method}`,
-      target: "environments.hdri",
-      emit: "comment",
-      mapping: "approximate",
-      note: "For environment lighting, add environments.hdri({ texture: assets.<hdrKey> }) after registering the .hdr via `aura3d assets add`, or use environments.hdri({ url }). For standalone sampling, use await texture.load(url) and pass the resulting handle to the material."
-    }))
-  ]),
+  { construct: "HDRLoader", target: "environments.hdri", emit: "comment", mapping: "approximate", note: hdrLoaderNote },
+  { construct: "HDRLoader.load", target: "environments.hdri", emit: "comment", mapping: "approximate", note: hdrLoadNote },
+  { construct: "HDRLoader.loadAsync", target: "environments.hdri", emit: "comment", mapping: "approximate", note: hdrLoadNote },
+  { construct: "RGBELoader", target: "environments.hdri", emit: "comment", mapping: "approximate", note: hdrLoaderNote },
+  { construct: "RGBELoader.load", target: "environments.hdri", emit: "comment", mapping: "approximate", note: hdrLoadNote },
+  { construct: "RGBELoader.loadAsync", target: "environments.hdri", emit: "comment", mapping: "approximate", note: hdrLoadNote },
   { construct: "TextureLoader", target: "texture.load", emit: "comment", engineImport: "texture", mapping: "approximate", note: "texture.load(url, opts) is public (ST-07) — async decode to TextureHandle over @aura3d/assets; .exr URLs route to rgba16f/rgba32f; progress/error events ride createAuraApp({ onAssetProgress, onAssetError })." },
   { construct: "TextureLoader.load", target: "assets", mapping: "approximate", note: "TextureLoader.load(url) maps to a typed aura-assets texture ref (assets.<key>) plus material options." },
   { construct: "CubeTextureLoader", target: "texture.cube", emit: "comment", engineImport: "texture", mapping: "approximate", note: "texture.cube(faces) is public (ST-01) — six faces in px,nx,py,ny,pz,nz order." },
