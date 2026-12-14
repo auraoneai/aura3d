@@ -663,10 +663,12 @@ function buildOriginalScene(): unknown {
     .background(th0.palette.sky)
     .add(buildLookGroup(th0))
     // Soft grounding for critters, coins, and traffic (legacy-post safe).
-    .add(effects.contactShadows({ intensity: 0.7, length: 0.3 }))
-    // Gentle neon life on coins/pods without blowing out the flat world.
-    .add(effects.bloom({ intensity: 0.16, threshold: 0.86, radius: 0.3 }))
-    .add(effects.vignette({ intensity: 0.16, smoothness: 0.65 }))
+    .add(effects.contactShadows({ intensity: 0.85, length: 0.3 }))
+    // 6.0 uplift: production GTAO grounds critters, coins, traffic and props (post-only: no per-instance cost), neon
+    // bloom on coins, pods and headlights, and a deeper vignette.
+    .add(effects.ambientOcclusion({ intensity: 1, radius: 1.1, multiBounce: true }))
+    .add(effects.bloom({ intensity: 0.42, threshold: 0.8, radius: 0.36 }))
+    .add(effects.vignette({ intensity: 0.34, smoothness: 2 }))
     .add(lights.hemisphere({ skyColor: "#dce8f5", groundColor: "#586d46", intensity: 0.34 }))
     // Warm sun key from camera-left + warm back-rim highlight give the
     // diorama crisp depth and separate the critter cleanly against traffic.
@@ -826,10 +828,12 @@ function buildVividScene(): unknown {
     // Warm back-rim directional (unshadowed) for R23 critter separation against dark asphalt & traffic.
     .add(lights.directional({ name: "cross-hop critter rim", position: [4, 7.5, -14], target: [0, 0.5, 0], color: "#ffe0ad", intensity: 0.44, shadow: false }))
     .add(effects.antiAlias({ mode: "fxaa" }))
-    .add(effects.contactShadows({ length: 0.08, thickness: 0.11, steps: 16, intensity: 0.18 }))
-    .add(effects.ambientOcclusion({ intensity: 0.38, radius: 0.36, multiBounce: true }))
-    .add(effects.cinematicBloom({ name: "bloom", intensity: V0.bloom.intensity, threshold: V0.bloom.threshold, color: "#fff8eb", radius: 0.34 }))
-    .add(effects.vignette({ intensity: 0.16, smoothness: 0.62 }))
+    // 6.0 uplift: contact shadow and GTAO at production strength (were 0.18 / 0.38; post-only, no per-instance cost) so
+    // critters, cars, logs and coins sit on the lanes; per-theme bloom x2.5 (look.ts) and a deeper vignette.
+    .add(effects.contactShadows({ length: 0.22, thickness: 0.11, steps: 16, intensity: 0.72 }))
+    .add(effects.ambientOcclusion({ intensity: 1, radius: 1.1, multiBounce: true }))
+    .add(effects.cinematicBloom({ name: "bloom", intensity: V0.bloom.intensity, threshold: V0.bloom.threshold, color: "#fff8eb", radius: 0.44 }))
+    .add(effects.vignette({ intensity: 0.34, smoothness: 2 }))
     .camera(camera.perspective({ ...labCameraOptions(readLabFlags(), "reversed"),
       position: [0, CAM.y, CAM.back],
       target: [0, CAM.targetY, -CAM.ahead],
@@ -944,10 +948,10 @@ function buildDioramaScene(): unknown {
     .add(buildSky(0, 0))
     .add(buildSunKey(0))
     .add(effects.antiAlias({ mode: "fxaa" }))
-    .add(effects.contactShadows({ length: 0.08, thickness: 0.11, steps: 16, intensity: 0.18 }))
-    .add(effects.ambientOcclusion({ intensity: 0.36, radius: 0.36, multiBounce: true }))
-    .add(effects.bloom({ intensity: L0.bloom.intensity, threshold: L0.bloom.threshold, radius: 0.3 }))
-    .add(effects.vignette({ intensity: 0.14, smoothness: 0.6 }))
+    .add(effects.contactShadows({ length: 0.22, thickness: 0.11, steps: 16, intensity: 0.72 }))
+    .add(effects.ambientOcclusion({ intensity: 1, radius: 1.1, multiBounce: true }))
+    .add(effects.bloom({ intensity: L0.bloom.intensity, threshold: L0.bloom.threshold, radius: 0.36 }))
+    .add(effects.vignette({ intensity: 0.34, smoothness: 2 }))
     .camera(camera.perspective({ ...labCameraOptions(readLabFlags(), "reversed"), position: pose.position, target: pose.target, fov: pose.fov }));
   const amb = ambientNode(0);
   if (amb) s.add(amb);
@@ -1203,6 +1207,9 @@ let appliedLook = 0;
 export function bindApp(a: AuraApp): void {
   app = a;
   try { post()?.setEffectEnabled?.("depthOfField", false); } catch { /* post v2 only */ }
+  // 6.0 uplift: a filmic split over every theme's preset grade (vibrance on the toy paint, cool lifted shadows, warm
+  // highlights). One runtime patch at bind; the theme swaps keep it (post overrides merge over the look's grade node).
+  try { post()?.setEffect?.("colorGrade", { vibrance: 0.24, lift: [0.0, 0.004, 0.018], gain: [1.05, 1.0, 0.96] }); } catch { /* post v2 only */ }
   if (lookMode !== "original") {
     try { registerCrossHopVfx(a.effects as never, reducedMotion); } catch { /* vfx lane off */ }
   }
