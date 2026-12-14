@@ -164,7 +164,6 @@ export class WebGL2SamplerRegistry {
         throw new RenderDeviceError("Linear filtering of 32-bit float textures requires OES_texture_float_linear", "UNSUPPORTED_TEXTURE_FORMAT", { name: binding.name, format: binding.texture.format });
       }
     }
-    this.activateTextureUnit(textureUnit);
     const target = dimension === "cube" ? this.host.gl.TEXTURE_CUBE_MAP : dimension === "2d-array" ? this.host.gl.TEXTURE_2D_ARRAY : dimension === "3d" ? this.host.gl.TEXTURE_3D : this.host.gl.TEXTURE_2D;
     const registry = this.host.textureRegistry;
     const fallbackShadow = !binding.texture && (shadow || compare !== undefined);
@@ -204,6 +203,7 @@ export class WebGL2SamplerRegistry {
   bindTextureForUnit(textureUnit: number, target: GLenum, handle: WebGLTexture): void {
     const key = textureUnit * 0x10000 + target;
     if (this.textureUnitBindings.get(key) === handle) return;
+    this.activateTextureUnit(textureUnit);
     this.host.stateCache.bindTexture(target, handle, () => this.host.gl.bindTexture(target, handle));
     this.textureUnitBindings.set(key, handle);
     this.host.counters.textureBindCount += 1;

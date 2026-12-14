@@ -308,7 +308,7 @@ export class WebGL2DrawCallBinder {
   /**
    * Generic vertex-attribute constants this binder last set, by location (`GENERIC_*` codes). They are context
    * state, not VAO state, so a cached VAO bind re-sets them only when this shadow differs or is unknown. Forgotten
-   * with the device state cache (every frame boundary and every raw-GL site) and on context loss.
+   * with the device state cache at raw-GL sites and on context loss.
    */
   private readonly genericAttributes = new Map<number, number>();
 

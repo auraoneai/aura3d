@@ -2,11 +2,11 @@ import { describe, expect, it } from "vitest";
 import { WebGL2ContextLifecycle } from "../../../packages/rendering/src/webgl2/ContextLifecycle";
 
 /**
- * The `sampled` contract (default): read the GL error on the first frames, on any frame in which a GPU resource or
+ * The opt-in `sampled` contract: read the GL error on the first frames, on any frame in which a GPU resource or
  * program was created or released, every ERROR_SAMPLE_INTERVAL frames, and on every frame while an error is
  * outstanding. `frame` and `strict` keep reading every frame.
  */
-function makeLifecycle(mode: "sampled" | "frame" | "strict") {
+function makeLifecycle(mode: "sampled" | "frame" | "strict" | "off") {
   let reads = 0;
   let pending = 0;
   const host = {
@@ -25,6 +25,14 @@ function makeLifecycle(mode: "sampled" | "frame" | "strict") {
 }
 
 describe("WebGL2 sampled frame-error policy", () => {
+  it("does not read errors with diagnostics off", () => {
+    const { host, frame, reads, raise } = makeLifecycle("off");
+    raise(0x502);
+    host.counters.programCompiles += 1;
+    for (let i = 0; i < 300; i += 1) frame();
+    expect(reads()).toBe(0);
+  });
+
   it("reads every frame while warming up, then only on every Nth frame", () => {
     const { frame, reads } = makeLifecycle("sampled");
     for (let i = 0; i < WebGL2ContextLifecycle.ERROR_WARMUP_FRAMES; i += 1) frame();

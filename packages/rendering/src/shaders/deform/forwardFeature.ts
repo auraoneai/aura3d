@@ -30,7 +30,7 @@ import type { AuraQualityTierSettings } from "../../contracts/quality.js";
 import type { QrFlags, QrFlagName } from "../../contracts/core.js";
 import type { RenderItem } from "../../contracts/renderItem.js";
 import {
-  registerShaderFeature,
+  registerStaticForwardShaderFeature,
   type ShaderFeature,
   type ShaderFeatureSelectInput
 } from "../../contracts/program.js";
@@ -365,5 +365,5 @@ export function createPrd06DeformFeature(cache: SkinningPaletteTextureCache, bui
 
 /** Registers the forward feature; returns the C-02 registry disposer. Idempotent per call site. */
 export function registerPrd06DeformFeature(cache: SkinningPaletteTextureCache, buildMorphTexture: MorphTextureBuilder): () => void {
-  return registerShaderFeature(createPrd06DeformFeature(cache, buildMorphTexture));
+  return registerStaticForwardShaderFeature(createPrd06DeformFeature(cache, buildMorphTexture));
 }

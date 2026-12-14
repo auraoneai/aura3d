@@ -644,7 +644,7 @@ export async function createProductionRuntimeSceneRenderer(
     // Only set when asked: the device default (false) is what a plain app needs.
     ...(canvasContext?.preserveDrawingBuffer === true ? { preserveDrawingBuffer: true } : {}),
     requiredFeatures: ["basic-rendering", "pixel-readback", "render-targets", "hdr-image-based-lighting"],
-    // Evidence/QA runs (a render source), strict apps and `?diag=1` read the GL error every frame; everything else samples it.
+    // Evidence/QA runs (a render source), strict apps and `?diag=1` opt into frame error polling.
     ...((htmlCanvas && getRootRenderSource(htmlCanvas, runtimeOwner)) || degradation?.strict === true || (typeof location !== "undefined" && /[?&]diag=1(&|$)/.test(location.search))
       ? { errorCheckMode: "frame" as const }
       : {}),

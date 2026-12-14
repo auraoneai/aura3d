@@ -24,12 +24,17 @@ interface ViewRect {
 
 export class WebGL2ContextLifecycle {
   constructor(readonly host: WebGL2DeviceHost, readonly canvas: HTMLCanvasElement | OffscreenCanvas) {
+    host.stateCache?.onInvalidate(() => {
+      this.clearColorValue = undefined;
+      this.clearDepthValue = undefined;
+      this.clearStencilValue = undefined;
+    });
     if ("addEventListener" in canvas) {
       this.contextLostListener = ((event: Event) => {
         event.preventDefault();
         this.restoreGeneration += 1;
         this.host.contextLost = true;
-        this.forgetContextQueries();
+        this.forgetContextState();
         this.lastError = "CONTEXT_LOST";
         this.restoreError = null;
         this.frameActive = false;
@@ -46,7 +51,7 @@ export class WebGL2ContextLifecycle {
       this.contextRestoredListener = (() => {
         const generation = ++this.restoreGeneration;
         this.host.contextLost = false;
-        this.forgetContextQueries();
+        this.forgetContextState();
         this.lastError = null;
         this.restoreError = null;
         this.framesEnded = 0;
@@ -90,6 +95,11 @@ export class WebGL2ContextLifecycle {
   readonly restoredHooks = new Set<() => Promise<void> | void>();
 
   private restoreGeneration = 0;
+  private rendererOwnsContext = false;
+
+  useRendererContextEvents(): void {
+    this.rendererOwnsContext = this.contextLostListener !== undefined;
+  }
 
   frameActive = false;
 
@@ -128,11 +138,8 @@ export class WebGL2ContextLifecycle {
   }
 
   isDeviceLost(): boolean {
-    // The context can be gone before the webglcontextlost event is dispatched; WebGL reports that synchronously.
-    if (this.host.contextLost) return true;
+    if (this.host.contextLost || this.rendererOwnsContext) return this.host.contextLost;
     const gl = this.host.gl as WebGL2RenderingContext & { isContextLost?: () => boolean };
-    // Polled on every call: a native loss reported before its event must be seen by the very next check,
-    // including mid-frame (native-shader-lifecycle "loss reported before its event").
     return typeof gl?.isContextLost === "function" && gl.isContextLost();
   }
 
@@ -140,8 +147,9 @@ export class WebGL2ContextLifecycle {
   private contextAttributes: WebGLContextAttributes | null = null;
 
   /** Forget answers that belong to one context generation (on loss and on restore). */
-  private forgetContextQueries(): void {
+  private forgetContextState(): void {
     this.contextAttributes = null;
+    this.host.stateCache.invalidate();
   }
 
   /** `getContextAttributes()` is fixed for the life of a context; read it once (it returns null while lost). */
@@ -272,7 +280,6 @@ export class WebGL2ContextLifecycle {
     this.host.counters.drawCalls = 0;
     this.host.counters.nativeEnvironmentBindings = 0;
     this.host.counters.nativeShadowMapBindings = 0;
-    this.host.stateCache.invalidate();
     this.viewportWidth = width;
     this.viewportHeight = height;
     const frameFramebuffer = this.host.activeRenderTarget?.drawFramebuffer ?? this.externalFramebuffer;
@@ -325,16 +332,33 @@ export class WebGL2ContextLifecycle {
     const gl = this.host.gl;
     this.host.stateCache.setEnabled(gl.SCISSOR_TEST, false, () => gl.disable(gl.SCISSOR_TEST));
     this.host.stateCache.stencilMask(0xffffffff, () => gl.stencilMask(0xffffffff));
-    gl.clearStencil(0);
+    this.setClearStencil();
     gl.clear(gl.STENCIL_BUFFER_BIT);
     this.applyViewState();
   }
 
+  private clearColorValue?: readonly [number, number, number, number];
+  private clearDepthValue?: number;
+  private clearStencilValue?: number;
+
+  private setClearStencil(): void {
+    if (this.clearStencilValue === 0) return;
+    this.host.gl.clearStencil(0);
+    this.clearStencilValue = 0;
+  }
+
   private clearColorDepthStencil(color: readonly [number, number, number, number], depth: 0 | 1): void {
     const gl = this.host.gl;
-    gl.clearColor(color[0], color[1], color[2], color[3]);
+    const previous = this.clearColorValue;
+    if (!previous || previous[0] !== color[0] || previous[1] !== color[1] || previous[2] !== color[2] || previous[3] !== color[3]) {
+      gl.clearColor(color[0], color[1], color[2], color[3]);
+      this.clearColorValue = [color[0], color[1], color[2], color[3]];
+    }
     this.host.stateCache.depthMask(true, () => gl.depthMask(true));
-    gl.clearDepth(depth);
+    if (this.clearDepthValue !== depth) {
+      gl.clearDepth(depth);
+      this.clearDepthValue = depth;
+    }
     // An integer colour buffer rejects gl.clear; it is cleared through clearBuffer{i,ui}v instead.
     let bits = (clearIntegerColorAttachments(gl, this.host.activeRenderTarget, color) ? 0 : gl.COLOR_BUFFER_BIT) | gl.DEPTH_BUFFER_BIT;
     if (this.hasStencilAttachment()) {
@@ -342,7 +366,7 @@ export class WebGL2ContextLifecycle {
       // reset every bit, including on externally supplied framebuffers; the
       // cache ensures the next draw restores its mask.
       this.host.stateCache.stencilMask(0xffffffff, () => gl.stencilMask(0xffffffff));
-      gl.clearStencil(0);
+      this.setClearStencil();
       bits |= gl.STENCIL_BUFFER_BIT;
     }
     gl.clear(bits);
@@ -370,13 +394,14 @@ export class WebGL2ContextLifecycle {
    * caught within a second at 60 fps.
    */
   private shouldReadFrameError(): boolean {
+    if (this.host.errorCheckMode === "off") return false;
+    if (this.host.errorCheckMode !== "sampled") return true;
     this.framesEnded += 1;
     const counters = this.host.counters;
     const signature = this.host.renderTargets.size + this.host.buffers.size + this.host.shaders.size
       + counters.programCompiles + counters.shaderProgramCreateCount + counters.shadowRenderTargetsAllocated + counters.releasedTextureHandles;
     const changed = signature !== this.lastEventSignature;
     this.lastEventSignature = signature;
-    if (this.host.errorCheckMode !== "sampled") return true;
     return changed
       || this.lastError !== null
       || this.framesEnded <= WebGL2ContextLifecycle.ERROR_WARMUP_FRAMES
@@ -384,6 +409,7 @@ export class WebGL2ContextLifecycle {
   }
 
   shouldSamplePostError(): boolean {
+    if (this.host.errorCheckMode === "off") return false;
     if (this.host.errorCheckMode !== "sampled") return true;
     return this.lastError !== null
       || this.framesEnded <= WebGL2ContextLifecycle.ERROR_WARMUP_FRAMES
