@@ -28,7 +28,7 @@ test("R187-387 clips a decal to box and ellipse footprints over a fold", async (
       const uv = node.geometry!.uvs as readonly (readonly [number, number])[];
       const canvas = document.createElement("canvas");
       canvas.width = canvas.height = size;
-      if (!canvas.getContext("webgl2", { antialias: false })) throw new Error("WebGL2 unavailable");
+      if (!canvas.getContext("webgl2", { antialias: false, alpha: false, stencil: true })) throw new Error("WebGL2 unavailable");
       document.body.append(canvas);
       const app = createAuraApp(canvas, {
         autoStart: false, resize: false, pixelRatio: 1,
@@ -110,7 +110,7 @@ for (const backend of ["webgl2", "webgpu"] as const) {
         }
         const race = await Promise.all([materials.selectMaterialVariant!("green"), materials.selectMaterialVariant!("blue")]);
         frames.push(await sample());
-        return { frames, outcomes, race, backend: app.backend, errors: app.diagnostics().errors };
+        return { frames, outcomes, race, backend: app.backend, errors: app.diagnostics().errors ?? [] };
       } finally { await app.disposeAsync(); canvas.remove(); }
     }, { backend, origin: server.origin, url });
     expect(result).toMatchObject({ backend, errors: [], outcomes: ["applied", "applied", "applied"], race: ["superseded", "applied"] });
