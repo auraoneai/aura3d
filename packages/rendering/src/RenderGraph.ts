@@ -28,15 +28,20 @@ export class RenderGraph {
   }
 
   compile(): readonly RenderPass[] {
-    return this.compilePlan().passes;
+    return this.compileOrder(new Map());
   }
 
   compilePlan(): RenderGraphPlan {
+    const producers = new Map<string, string>();
+    const passes = this.compileOrder(producers);
+    return { passes, resources: createResourceLifetimes(passes, producers) };
+  }
+
+  private compileOrder(producers: Map<string, string>): readonly RenderPass[] {
     for (const pass of this.passes.values()) {
       validatePassResources(pass);
     }
 
-    const producers = new Map<string, string>();
     for (const pass of this.passes.values()) {
       for (const write of pass.writes) {
         const existing = producers.get(write);
@@ -62,11 +67,7 @@ export class RenderGraph {
       dependencies.set(pass.name, passDependencies);
     }
 
-    const sorted = topologicalSort(this.passes, dependencies);
-    return {
-      passes: sorted,
-      resources: createResourceLifetimes(sorted, producers)
-    };
+    return topologicalSort(this.passes, dependencies);
   }
 
   execute(context: RenderPassContext): void {

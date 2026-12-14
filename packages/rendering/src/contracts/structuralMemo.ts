@@ -98,16 +98,20 @@ export class StructuralMemo<V> {
   private readonly hashes: number[] = [];
   private readonly buckets = new Map<number, number[]>();
   private next = 0;
+  private mostRecent = -1;
   constructor(private readonly capacity: number) {}
 
   /** Compute `compute(record)` once per structurally distinct record. */
   resolve(record: unknown, compute: () => V): V {
+    const recent = this.mostRecent;
+    if (recent >= 0 && sameStructure(this.records[recent], record)) return this.values[recent]!;
     const hash = structuralHash(record);
     const bucket = this.buckets.get(hash);
     if (bucket) {
       for (let b = bucket.length - 1; b >= 0; b -= 1) {
         const i = bucket[b]!;
-        if (sameStructure(this.records[i], record)) {
+        if (i !== recent && sameStructure(this.records[i], record)) {
+          this.mostRecent = i;
           return this.values[i]!;
         }
       }
@@ -133,6 +137,7 @@ export class StructuralMemo<V> {
       this.buckets.set(hash, targetBucket);
     }
     targetBucket.push(slot);
+    this.mostRecent = slot;
     this.next = (slot + 1) % this.capacity;
     return value;
   }

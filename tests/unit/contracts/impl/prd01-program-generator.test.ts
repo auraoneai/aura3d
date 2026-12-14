@@ -149,6 +149,16 @@ describe("ProgramKey canonicalization", () => {
     expect(computeProgramKey(normalizeProgramFeatures({ lighting: "lit" }))).toBe(programKey({ lighting: "lit" }));
   });
 
+  it("reuses an equivalent recent key without missing in-place feature changes", () => {
+    const features = { features: { "test.variant": 1 } };
+    const first = programKey(features);
+    expect(programKey({ features: { "test.variant": 1 } })).toBe(first);
+    features.features["test.variant"] = 2;
+    expect(programKey(features)).not.toBe(first);
+    features.features["test.variant"] = 1;
+    expect(programKey(features)).toBe(first);
+  });
+
   it("5,000 random records: distinct records never collide", () => {
     let seed = 0x9e3779b9;
     const rand = () => { seed ^= seed << 13; seed ^= seed >>> 17; seed ^= seed << 5; return (seed >>> 0) / 4294967296; };
