@@ -181,7 +181,7 @@ export type { AuraHdriId } from "../agent-api/index.js";
 export type { AuraLightPatch, AuraLightTransitionOptions } from "../agent-api/nodes/types/runtime.js";
 export type { AuraEnvironmentSwapOptions, AuraSetFogOptions, AuraSetFogSpec } from "../agent-api/index.js";
 // GU47 E-C (WP-3): colour-grade options (white balance, lift/gamma/gain, `.cube` LUT).
-export type { AuraColorGradeOptions, AuraGradeRgb, AuraLutAssetRef } from "../agent-api/nodes/effects.post.js";
+export type { AuraBakedColorLut, AuraColorGradeOptions, AuraGradeRgb, AuraLutAssetRef } from "../agent-api/nodes/effects.post.js";
 export type { AuraPostChain, AuraPostChainEntry, AuraPostChainHandle, AuraPostChainOptions, AuraPostChainPosition } from "../agent-api/post/postChain.js";
 export type { AuraBloomPassOptions, AuraBlurPassOptions, AuraColorCorrectionPassOptions, AuraEdgePassOptions, AuraFilterPassOptions, AuraPostPassCommonOptions } from "../agent-api/nodes/effects.passes.js";
 export type { AuraAntiAliasOptions, AuraShaderPassOptions } from "../agent-api/nodes/effects.post.js";

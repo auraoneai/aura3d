@@ -1,15 +1,39 @@
 import { expect, test } from "@playwright/test";
 import { startExampleDevServer, type ExampleDevServer } from "./example-dev-server";
 import { decodeSrgbByte } from "./r187-vibrance-reference";
+import { bakeColorLutTexture, colorLutFromImage, parse3DLCube } from "../../packages/assets/src/loaders/ColorLutLoaders";
 
-const patches = [[0, 255, 128], [217, 52, 113], [35, 164, 244], [147, 147, 147], [255, 0, 0]];
 const size = 17;
+const patches = Array.from({ length: size }, (_, i) =>
+  [i, 16 - i, (7 * i) % size].map(v => Math.round(v * 255 / 16)));
 function cube(permutation: boolean): string {
   const rows = [`LUT_3D_SIZE ${size}`];
   for (let b = 0; b < size; b++) for (let g = 0; g < size; g++) for (let r = 0; r < size; r++) {
     rows.push((permutation ? [b, r, g] : [r, g, b]).map(v => v / (size - 1)).join(" "));
   }
   return rows.join("\n");
+}
+
+function bakedTables() {
+  return Object.fromEntries(([false, true] as const).flatMap(permutation => {
+    const grid = Array.from({ length: size }, (_, i) => i).join(" ");
+    const rows = [grid];
+    const pixels = new Float32Array(size ** 3 * 3);
+    for (let b = 0; b < size; b++) for (let g = 0; g < size; g++) for (let r = 0; r < size; r++) {
+      const rgb = permutation ? [b, r, g] : [r, g, b];
+      rows.push(rgb.join(" "));
+      pixels.set(rgb.map(v => v / 16), (g * size * size + b * size + r) * 3);
+    }
+    const table3dl = parse3DLCube(rows.join("\n"), { rowOrder: "red-fastest", outputMax: 16 });
+    const tableImage = colorLutFromImage({ size, width: size ** 2, height: size, channels: 3, pixels });
+    return ([["3dl", table3dl], ["image", tableImage]] as const).map(([format, table]) => {
+      const baked = bakeColorLutTexture(table);
+      return [`${format}-${permutation ? "permutation" : "identity"}`, {
+        kind: "baked-color-lut", order: "red-fastest", domain: "unit", transfer: "srgb",
+        size: baked.size, data: Array.from(baked.data)
+      }] as const;
+    });
+  }));
 }
 
 test.use({ launchOptions: { args: [
@@ -39,13 +63,13 @@ test.describe("R187-667 display LUT", () => {
         ${patches.map((p, i) => `if (v_uv.x >= ${(i / patches.length).toFixed(6)}) c = vec3(${p.map(v => decodeSrgbByte(v).toFixed(9)).join(", ")});`).join("\n")}
         outColor = vec4(c, 1.0);
       }`;
-      const results = await page.evaluate(async ({ requested, source, cases, count }) => {
+      const results = await page.evaluate(async ({ requested, source, cases, count, baked }) => {
         const api = "/packages/engine/src/public/index.ts";
         const { camera, createAuraApp, effects, primitives, scene } = await import(api) as typeof import("../../packages/engine/src/public/index");
         const bridge = "/packages/engine/src/agent-api/postBridge.ts";
         const { postLutsSettled } = await import(bridge) as typeof import("../../packages/engine/src/agent-api/postBridge");
         const samples = [];
-        for (const kind of cases) for (const amount of kind === "invalid" ? [1] : [0, 0.5, 1]) {
+        for (const kind of [...cases, ...Object.keys(baked)]) for (const amount of kind === "identity" || kind === "permutation" ? [0, 0.5, 1] : [1]) {
           const canvas = document.createElement("canvas");
           canvas.width = count * 16; canvas.height = 16;
           document.body.append(canvas);
@@ -54,7 +78,7 @@ test.describe("R187-667 display LUT", () => {
               .camera(camera.orthographic({ position: [0, 0, 5], target: [0, 0, 0], orthographicSize: 1 }))
               .add(primitives.box({ name: "offscreen" }).position(99, 0, 0))
               .add(effects.antiAlias({ mode: "off" }))
-              .add(effects.colorGrade({ lut: `/__r187_${kind}.cube`, lutIntensity: amount })),
+              .add(effects.colorGrade({ lut: baked[kind] ?? `/__r187_${kind}.cube`, lutIntensity: amount })),
             autoStart: false, resize: false, pixelRatio: 1, strict: true,
             renderer: { qualityProfile: "production", backend: requested, allowFallback: false, shaderFailures: "throw",
               output: { toneMapping: "linear", exposure: 1, dither: false } },
@@ -87,15 +111,15 @@ test.describe("R187-667 display LUT", () => {
           } finally { await app.disposeAsync(); canvas.remove(); }
         }
         return samples;
-      }, { requested: backend, source, cases, count: patches.length });
+      }, { requested: backend, source, cases, count: patches.length, baked: bakedTables() });
       await testInfo.attach("lut-patches", { body: JSON.stringify(results), contentType: "application/json" });
-      expect(results).toHaveLength(7);
+      expect(results).toHaveLength(11);
       for (const { kind, amount, pixels, errors, shaderFailures, lutDiagnostics } of results) {
         expect(errors).toEqual([]);
         expect(shaderFailures).toEqual([]);
         expect(lutDiagnostics).toEqual(kind === "invalid" ? ["LUT_INVALID:/__r187_invalid.cube:CUBE_LUT_MALFORMED"] : []);
         patches.forEach((p, i) => {
-          const graded = kind === "permutation" ? [p[2]!, p[0]!, p[1]!] : p;
+          const graded = kind.endsWith("permutation") ? [p[2]!, p[0]!, p[1]!] : p;
           p.forEach((v, c) => expect(Math.abs(pixels[i]![c]! - (v + amount * (graded[c]! - v)))).toBeLessThanOrEqual(2));
           expect(pixels[i]![3]).toBe(255);
         });

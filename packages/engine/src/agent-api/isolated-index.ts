@@ -280,7 +280,7 @@ export type { AuraCrowd, AuraCrowdAsset, AuraCrowdBakeActor, AuraCrowdBakeOption
 // These remaining legacy contracts are reached through the existing v5
 // declaration graph or from provider-neutral effect option leaves.
 export type { AuraBatchedGeometryInput, AuraBatchedMeshMode } from "./nodes/batchedState.js";
-export type { AuraColorGradeOptions, AuraGradeRgb, AuraLutAssetRef } from "./nodes/effects.post.js";
+export type { AuraBakedColorLut, AuraColorGradeOptions, AuraGradeRgb, AuraLutAssetRef } from "./nodes/effects.post.js";
 export type { AuraPostChain, AuraPostChainEntry, AuraPostChainHandle, AuraPostChainOptions, AuraPostChainPosition } from "./post/postChain.js";
 export type { AuraBloomPassOptions, AuraBlurPassOptions, AuraColorCorrectionPassOptions, AuraEdgePassOptions, AuraFilterPassOptions, AuraPostPassCommonOptions } from "./nodes/effects.passes.js";
 export type { AuraAntiAliasOptions, AuraShaderPassOptions } from "./nodes/effects.post.js";

@@ -1356,7 +1356,35 @@ export interface PostPipelineLutBag {
   readonly source: string;
   readonly intensity: number;
   readonly cube?: string;
+  readonly data?: { readonly size: number; readonly data: Float32Array };
   readonly status?: "pending" | "failed";
+}
+
+const bakedPostLuts = new WeakMap<object, Omit<PostPipelineLutBag, "intensity"> | null>();
+let bakedPostLutId = 0;
+
+function resolveBakedPostLut(value: object): Omit<PostPipelineLutBag, "intensity"> | null {
+  const cached = bakedPostLuts.get(value);
+  if (cached !== undefined) return cached;
+  const { order, domain, transfer, size, data } = value as Record<string, unknown>;
+  if (order !== "red-fastest" || domain !== "unit" || transfer !== "srgb" || typeof size !== "number" ||
+      !Number.isInteger(size) || size < 2 || size > 65 || !(data instanceof Float32Array || Array.isArray(data)) ||
+      data.length !== size ** 3 * 4) {
+    bakedPostLuts.set(value, null);
+    return null;
+  }
+  const pixels = new Float32Array(data.length);
+  for (let i = 0; i < data.length; i++) {
+    const component = data[i];
+    if (typeof component !== "number" || !Number.isFinite(component) || component < 0 || component > 1) {
+      bakedPostLuts.set(value, null);
+      return null;
+    }
+    pixels[i] = component;
+  }
+  const result = { source: `baked-color-lut:${++bakedPostLutId}`, data: { size, data: pixels } };
+  bakedPostLuts.set(value, result);
+  return result;
 }
 
 /**
@@ -1369,12 +1397,18 @@ export interface PostPipelineLutBag {
 function resolvePipelineLut(gradeNode: AuraEffectNode, diagnostics: PostFieldDiagnostic[]): PostPipelineLutBag | undefined {
   const value = (gradeNode as unknown as Record<string, unknown>).lut;
   if (value === undefined || value === null || value === "") return undefined;
+  const intensity = Math.min(1, Math.max(0, numberField(gradeNode, "lutIntensity", 1)));
+  if (typeof value === "object" && (value as { readonly kind?: unknown }).kind === "baked-color-lut") {
+    const baked = resolveBakedPostLut(value);
+    if (baked) return { ...baked, intensity };
+    diagnostics.push({ code: "POST_LUT_UNAVAILABLE", effect: "color-grade", field: "lut", message: "Baked color LUT must contain normalized, finite RGBA samples in a 2–65³ red-fastest sRGB lattice." });
+    return undefined;
+  }
   const url = postLutUrl(value);
   if (!url) {
     diagnostics.push({ code: "POST_LUT_UNAVAILABLE", effect: "color-grade", field: "lut", message: "colorGrade lut must be a typed .cube asset (aura3d assets add <file.cube> --type lut) or a served .cube URL." });
     return undefined;
   }
-  const intensity = Math.min(1, Math.max(0, numberField(gradeNode, "lutIntensity", 1)));
   const record = requestPostLut(url);
   if (record.status === "ready" && record.cube !== undefined) return { source: url, intensity, cube: record.cube };
   diagnostics.push(record.status === "failed"

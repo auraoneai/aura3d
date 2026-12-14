@@ -63,8 +63,18 @@ export interface AuraColorGradeOptions extends Omit<AuraEffectNode, "kind" | "ef
   readonly shadows?: AuraGradeRgb;
   readonly midtones?: AuraGradeRgb;
   readonly highlights?: AuraGradeRgb;
-  readonly lut?: AuraLutAssetRef | string;
+  readonly lut?: AuraLutAssetRef | string | AuraBakedColorLut;
   readonly lutIntensity?: number;
+}
+
+/** Uniform, red-fastest RGBA lattice in the normalized sRGB display domain. */
+export interface AuraBakedColorLut {
+  readonly kind: "baked-color-lut";
+  readonly order: "red-fastest";
+  readonly domain: "unit";
+  readonly transfer: "srgb";
+  readonly size: number;
+  readonly data: Float32Array | readonly number[];
 }
 
 /** Grade fields the factory forwards verbatim when authored (the v2 bridge reads them; §7.1 allowlist). */

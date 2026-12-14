@@ -13,7 +13,7 @@ import { runV2HdrStages, runV2LdrTail } from "../../../../packages/rendering/src
 import { postSkippedReasons, postStagesRan, resetPostSkipped } from "../../../../packages/rendering/src/renderer/postSkipped";
 import type { PostPipelineOptions } from "../../../../packages/rendering/src/contracts/post";
 import { QUALITY_TIERS } from "../../../../packages/rendering/src/contracts/quality";
-import { createRootPostPipeline, postLutUrl, postLutsSettled, preloadPostLut, resetPostLuts } from "../../../../packages/engine/src/agent-api/postBridge";
+import { createRootPostPipeline, postLutUrl, postLutsSettled, preloadPostLut, resetPostLuts, type PostPipelineLutBag } from "../../../../packages/engine/src/agent-api/postBridge";
 import { effects } from "../../../../packages/engine/src/agent-api/nodes/effects.composite";
 import { CAMERA, fakeHost, fakeTarget, recordingGl } from "./recordingGl";
 
@@ -120,6 +120,22 @@ describe("engine bridge: colorGrade({ lut }) delivery", () => {
     const { options, diagnostics } = pipeline({ kind: "aura-asset-ref", id: "x", type: "lut" });
     expect(options.lut).toBeUndefined();
     expect(diagnostics.map((d) => d.code)).toContain("POST_LUT_UNAVAILABLE");
+  });
+
+  it("binds a baked table once per object and rejects malformed tables with one diagnostic", () => {
+    const data = new Float32Array(32).fill(0.5);
+    const table = { kind: "baked-color-lut", order: "red-fastest", domain: "unit", transfer: "srgb", size: 2, data };
+    const first = pipeline(table, { lutIntensity: 0.25 });
+    const second = pipeline(table, { lutIntensity: 0.75 });
+    expect(first.options.lut).toMatchObject({ data: { size: 2, data }, intensity: 0.25 });
+    const firstBag = first.options.lut as PostPipelineLutBag;
+    expect(second.options.lut).toEqual({ ...firstBag, intensity: 0.75 });
+    expect((pipeline({ ...table }).options.lut as PostPipelineLutBag).source).not.toBe(firstBag.source);
+    data.fill(0);
+    expect((pipeline(table).options.lut as PostPipelineLutBag).data?.data).toEqual(new Float32Array(32).fill(0.5));
+    const invalid = pipeline({ ...table, data: new Float32Array(32).fill(NaN) });
+    expect(invalid.options.lut).toBeUndefined();
+    expect(invalid.diagnostics.filter(d => d.code.startsWith("POST_LUT")).map(d => d.code)).toEqual(["POST_LUT_UNAVAILABLE"]);
   });
 });
 
