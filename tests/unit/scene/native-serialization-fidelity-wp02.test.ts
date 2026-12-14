@@ -374,6 +374,52 @@ describe("native scene serialization fidelity", () => {
     expect(asJson(deserializeScene(document))).toEqual(document);
   });
 
+  it("R187-436 restores two meshes with one geometry and one material and rejects a child callback", async () => {
+    const scene = new Scene();
+    const ids = ["geometry", "material"];
+    for (const id of ids) scene.metadata.registerAsset({ id, uri: `/scene/${id}.json` });
+    const shared = new Renderable({ geometry: ids[0]!, material: ids[1]! });
+    const first = scene.createMesh({ id: "first-mesh", renderable: shared });
+    const second = scene.createMesh({ id: "second-mesh", renderable: shared });
+    scene.root.addChild(first);
+    first.addChild(second);
+    const adapter: SceneSerializationAdapter = {
+      id: "test.mesh-resources",
+      version: 1,
+      capture: () => ({ nodeIds: [first.id, second.id], assetIds: ids, payload: null }),
+      restore: context => context.nodeIds.map(id => {
+        const mesh = context.getNode(id) as Mesh;
+        return {
+          mesh,
+          geometry: context.getAsset(mesh.renderable!.geometry),
+          material: context.getAsset(mesh.renderable!.material)
+        };
+      })
+    };
+    const document = JSON.parse(JSON.stringify(serializeScene(scene, { adapters: [adapter] }))) as SerializedScene;
+    expect(document.version).toBe(3);
+    const resolved: string[] = [];
+    const restored = await deserializeSceneAsync(document, {
+      adapters: [adapter],
+      resolveAsset: ({ id }) => {
+        resolved.push(id);
+        return { id };
+      }
+    });
+    try {
+      const [firstResource, secondResource] = restored.extensions.get(adapter.id) as { mesh: Mesh; geometry: unknown; material: unknown }[];
+      expect(resolved).toEqual(ids);
+      expect(secondResource!.mesh.parent).toBe(firstResource!.mesh);
+      expect(secondResource!.geometry).toBe(firstResource!.geometry);
+      expect(secondResource!.material).toBe(firstResource!.material);
+      second.onBeforeRender = () => { throw new Error("callback must not be invoked"); };
+      expect(() => serializeScene(scene, { adapters: [adapter] })).toThrow(/onBeforeRender callbacks cannot be serialized/);
+    } finally {
+      await restored.dispose();
+      scene.dispose();
+    }
+  });
+
   it("preserves negative zero in morph weights and instance data through JSON", () => {
     const scene = new Scene();
     const transforms = [...identity];
