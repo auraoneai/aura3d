@@ -1,9 +1,10 @@
 // Pip's Big Leap — the Idol wow pass (2026-11) mounts image-to-3D GLBs for Pip, Brambleback, villagers, pickups,
 // checkpoints, spring drums, the Sun-Gate arch and the static diorama decor (`sharedAssets` in aura-assets.shared.ts,
 // built by src/art/idolModels.ts). Island plinths, platforms, hazards and animated props stay procedural.
-// Unmounted backdrop hash/bounds records below exist solely so certify.ts reports unmounted provenance.
+// Unmounted backdrop hash/bounds records below exist solely so certify.ts reports unmounted provenance. They are not
+// typed manifest assets (nothing here is mounted or loaded), so they are not exported as `assets`.
 
-export const assets = {
+export const unmountedAssetRecords = {
   backdrop: {
     verdant: {
       id: "showcaseKenneyVerdantPlatformerWorld", // borrowed-asset: ok (unmounted provenance record; never mounted in scene)

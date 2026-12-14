@@ -1,22 +1,8 @@
-// Auto-generated typed Meshy-6 PBR asset manifest for showcase-strange-orbit-port.
-import { defineAuraAssets } from "@aura3d/engine";
+// Meshy-6 PBR models for showcase-strange-orbit-port. Each one is admitted in the repo-root aura.assets.json (hash, size, bounds,
+// licence and commit evidence); the typed entries come from ./aura-assets.route.ts, which
+// `aura3d assets typegen --route apps/showcase-strange-orbit-port` regenerates from the `assets.<id>` references below.
+import { assets } from "./aura-assets.route";
 
-export const MESHY_ASSETS = defineAuraAssets({
-  "cgMoonBoulder": {
-    "type": "model",
-    "format": "glb",
-    "url": "/aura-assets/cgMoonBoulder.4372411f.glb",
-    "hash": "sha256-4372411f8cfe9bd722bacdf497f27b947079954f9d770d9ff81aa19f66a0d093",
-    "sizeBytes": 2230984,
-    "bounds": [
-      1.897,
-      1.805,
-      1.041
-    ],
-    "metadata": {
-      "license": "Proprietary",
-      "sourcePath": "../A-LIVE/aura3d/examples/strange-orbit-port/assets/meshy/cgMoonBoulder.glb",
-      "generator": "Meshy-6 via Prism"
-    }
-  }
-} as const);
+export const MESHY_ASSETS = {
+  cgMoonBoulder: assets.cgMoonBoulder,
+} as const;

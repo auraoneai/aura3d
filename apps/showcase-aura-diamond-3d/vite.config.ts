@@ -12,10 +12,10 @@ const sharedAuraAssetsDir = path.resolve(appDir, "../../public/aura-assets");
 /**
  * Idol pass: the Idol GLBs are admitted into the repo-root catalog (public/aura-assets/<key>.<hash>.glb) by
  * tools/idol/admit.sh. This app keeps its own public/ tree (the synthesized audio), so the files listed in
- * src/aura-assets.idol.ts are served from the root tree in dev/preview and emitted into dist/aura-assets/ at build time.
+ * src/aura-assets.route.ts are served from the root tree in dev/preview and emitted into dist/aura-assets/ at build time.
  */
 function idolAssetFiles(): string[] {
-  const src = fs.readFileSync(path.resolve(appDir, "src/aura-assets.idol.ts"), "utf8");
+  const src = fs.readFileSync(path.resolve(appDir, "src/aura-assets.route.ts"), "utf8");
   return [...src.matchAll(/url: "\/aura-assets\/([^"]+)"/g)].map((m) => m[1]!);
 }
 const serveIdolAsset = (req: Connect.IncomingMessage, res: import("node:http").ServerResponse, next: () => void) => {

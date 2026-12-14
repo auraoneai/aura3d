@@ -18,6 +18,8 @@ type AuraGeneratedAssetDefinitions = {
   readonly "aoSedanNW": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "aoSedanT": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "aoSkyRivalT": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
+  readonly "aoSkyscraperA": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
+  readonly "aoSkyscraperB": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "aoSuvNW": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "aoSuvV": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "aoTaxiNW": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
@@ -51,8 +53,13 @@ type AuraGeneratedAssetDefinitions = {
   readonly "bankShotCue": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "bankShotTable": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "bhDjConsole": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
+  readonly "bhFloatingPrism": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
+  readonly "bhLightTrussArch": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
+  readonly "bhNeonTowerA": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
+  readonly "bhNeonTowerB": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "bhPalm": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "bhSkaterBot": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
+  readonly "bhSpeakerHurdle": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "bhSpeakerTower": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "bhSynthStack": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "bkBelfry": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
@@ -62,8 +69,10 @@ type AuraGeneratedAssetDefinitions = {
   readonly "bkCottageA": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "bkCottageB": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "bkHero": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
+  readonly "bkKite": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "bkLantern": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "bkOak": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
+  readonly "bkPineTree": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "bkShrine": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "bkVillagerKeeper": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "bkVillagerMiller": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
@@ -106,6 +115,7 @@ type AuraGeneratedAssetDefinitions = {
   readonly "cdCloudSteed": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "cdHermitCottage": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "cdHoneyRoast": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
+  readonly "cdLushBush": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "cdRideLog": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "cdShoulderRock": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "cdShrinePillar": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
@@ -130,6 +140,7 @@ type AuraGeneratedAssetDefinitions = {
   readonly "cgGantry": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "cgHabitat": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "cgLander": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
+  readonly "cgMoonBoulder": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "cgObservatory": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "cgRiderCobalt": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "cgRiderCream": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
@@ -150,6 +161,7 @@ type AuraGeneratedAssetDefinitions = {
   readonly "deepRecoveryCrateStandard": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "deepRecoverySub": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "deepRecoveryWreckHull": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
+  readonly "diaBleacherFan": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "diaIdolBatterA": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "diaIdolCatcher": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "diaIdolFielderA": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
@@ -176,6 +188,9 @@ type AuraGeneratedAssetDefinitions = {
   readonly "diamondSwingSfx": AuraAssetDefinition & { readonly type: "audio"; readonly format: "wav"; readonly url: string; readonly hash: string; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "diamondWalkSfx": AuraAssetDefinition & { readonly type: "audio"; readonly format: "wav"; readonly url: string; readonly hash: string; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "diamondWindSfx": AuraAssetDefinition & { readonly type: "audio"; readonly format: "wav"; readonly url: string; readonly hash: string; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
+  readonly "diaStadiumArch": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
+  readonly "duneAdobeHouseA": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
+  readonly "duneAdobeHouseB": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "duneBannerMast": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "duneBuggy": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "duneCanyonGate": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
@@ -184,11 +199,14 @@ type AuraGeneratedAssetDefinitions = {
   readonly "duneObelisk": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "duneRelayTower": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "duneRiderRig": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
+  readonly "duneRuinPillar": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "duneSignalPylon": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "duneSkiffAlt": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "duneStall": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
+  readonly "duneStoneArch": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "duneTowShell": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "duneViaduct": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
+  readonly "duneWindmill": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "fcIdolAwayA": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "fcIdolAwayB": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "fcIdolBall": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
@@ -213,14 +231,19 @@ type AuraGeneratedAssetDefinitions = {
   readonly "gcBusCoral": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "gcBusCream": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "gcCapacitor": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
+  readonly "gcCityTowerA": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
+  readonly "gcCityTowerB": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "gcClocktower": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "gcCourier": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "gcCruiser": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
+  readonly "gcGemCache": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "gcHatchMint": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "gcHatchOrange": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "gcHeatsink": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
+  readonly "gcHeroDrone": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "gcHydrant": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "gcLighthouse": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
+  readonly "gcMicrochipTower": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "gcPalm": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "gcPedA": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "gcPedB": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
@@ -231,6 +254,12 @@ type AuraGeneratedAssetDefinitions = {
   readonly "gcScooter": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "gcSedanBlue": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "gcSedanCoral": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
+  readonly "gcSentryAmbusher": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
+  readonly "gcSentryDrifter": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
+  readonly "gcSentryHunter": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
+  readonly "gcSentrySkittish": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
+  readonly "gcServerRack": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
+  readonly "gcSurgeCore": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "gcTaxi": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "gcTree": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "gcTruckBlue": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
@@ -265,6 +294,10 @@ type AuraGeneratedAssetDefinitions = {
   readonly "gdSedanPearlT": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "gdSedanPearlW": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "gdSedanSlateW": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
+  readonly "gdSfBrownstone": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
+  readonly "gdSfOfficeTower": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
+  readonly "gdSfPyramid": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
+  readonly "gdSfVictorian": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "gdShuttleW": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "gdStreetTree": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "gdTaxiCabW": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
@@ -334,6 +367,9 @@ type AuraGeneratedAssetDefinitions = {
   readonly "hoopsIdolViolet": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "hoopsIdolVioletBig": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "hoopsRimClankSfx": AuraAssetDefinition & { readonly type: "audio"; readonly format: "wav"; readonly url: string; readonly hash: string; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
+  readonly "hoopsScorerTable": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
+  readonly "hoopsSpectatorA": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
+  readonly "hoopsSpectatorB": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "hoopsStealSfx": AuraAssetDefinition & { readonly type: "audio"; readonly format: "wav"; readonly url: string; readonly hash: string; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "hoopsSwishSfx": AuraAssetDefinition & { readonly type: "audio"; readonly format: "wav"; readonly url: string; readonly hash: string; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "hopBoxTruck": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
@@ -415,15 +451,22 @@ type AuraGeneratedAssetDefinitions = {
   readonly "icVoltP2": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "ioncBarrel": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "ioncBoostArch": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
+  readonly "ioncCanyonArch": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "ioncCoolantTower": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "ioncCryoVent": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
+  readonly "ioncCrystalSpire": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "ioncDrone": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "ioncGatePylon": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "ioncHeavy": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
+  readonly "ioncHoloBeacon": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "ioncMesa": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
+  readonly "ioncMesaRock": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "ioncPickupRepair": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "ioncPickupShield": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
+  readonly "ioncReactorTower": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "ioncSentry": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
+  readonly "ioncShieldGate": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
+  readonly "linksCypressTree": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "linksIdolBallWasher": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "linksIdolCaddie": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "linksIdolClubhouseStone": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
@@ -447,6 +490,7 @@ type AuraGeneratedAssetDefinitions = {
   readonly "linksIdolSpectatorC": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "linksIdolSpectatorD": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "linksIdolTourBag": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
+  readonly "linksPineTree": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "llClockTower": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "llClockTowerSnow": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "llCrates": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
@@ -456,6 +500,7 @@ type AuraGeneratedAssetDefinitions = {
   readonly "llFolk3": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "llFolk4": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "llFolk5": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
+  readonly "llHillBoulder": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "llHouse0": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "llHouse1": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "llHouse2": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
@@ -469,6 +514,9 @@ type AuraGeneratedAssetDefinitions = {
   readonly "llPaxRushed": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "llPaxSightseer": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "llPaxSleeper": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
+  readonly "llStoneViaduct": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
+  readonly "llTownhouseA": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
+  readonly "llTownhouseB": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "llTram": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "llWalkerA": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "llWalkerB": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
@@ -523,9 +571,16 @@ type AuraGeneratedAssetDefinitions = {
   readonly "nrTeahouse": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "nrTower": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "nrWaterWheel": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
+  readonly "nsBossGolem": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
+  readonly "nsGatePillar": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "nsGuardRig": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
+  readonly "nsHeroDroid": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "nsPalmTree": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
+  readonly "nsRoadArch": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "nsSkyIsland": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
+  readonly "nsTowerCyan": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
+  readonly "nsTowerMagenta": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
+  readonly "nsTowerStepped": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "patrolWingDroneA": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "patrolWingDroneB": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "patrolWingPadBeacon": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
@@ -561,10 +616,17 @@ type AuraGeneratedAssetDefinitions = {
   readonly "pipWindmillTower": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "poCrystalBlue": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "poCrystalRed": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
+  readonly "poFluxArch": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
+  readonly "poHeroCore": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "poHorseshoeMagnet": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "poIslandCool": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
+  readonly "poIslandCrystalA": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
+  readonly "poIslandCrystalB": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "poIslandWarm": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
+  readonly "poOrbBlue": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
+  readonly "poOrbRed": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "poResonanceCoil": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
+  readonly "poTeslaPylon": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "propBoulder": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "propConifer": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "propPineTree": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
@@ -573,6 +635,16 @@ type AuraGeneratedAssetDefinitions = {
   readonly "pulseReactorEncounterWorld": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "pulseRunnerCraft": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "pulseTerminalSentry": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
+  readonly "pwCliffRock": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
+  readonly "pwCottageA": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
+  readonly "pwCottageB": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
+  readonly "pwCottageC": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
+  readonly "pwCypressTree": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
+  readonly "pwFishingBoat": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
+  readonly "pwLighthouse": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
+  readonly "pwPineTree": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
+  readonly "pwRadarBunker": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
+  readonly "pwSailboat": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "robotcand": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "rooftopAthleteDefender": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "rooftopAthleteShooter": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
@@ -734,16 +806,25 @@ type AuraGeneratedAssetDefinitions = {
   readonly "sssCastleIslandBlush": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "sssCastleIslandCream": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "sssCastleIslandMint": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
+  readonly "sssConeBot": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
+  readonly "sssCubeBot": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
+  readonly "sssGatePillar": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
+  readonly "sssIslandCandyB": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
+  readonly "sssMorphToken": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "sssRivalCoupe": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "sssRivalDrillBoat": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
+  readonly "sssSphereBot": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "swBusShuttleP": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "swDinerB": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "swDriver": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "swHatchMustardP": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "swHatchSeaGlassP": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
+  readonly "swLighthouse": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "swLighthouseB": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "swPickupRustP": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
+  readonly "swRelayArch": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "swRoadsterBodyB": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
+  readonly "swSeaStack": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "swSedanBlueP": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "swSedanClayP": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "swSedanSandP": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
@@ -755,6 +836,11 @@ type AuraGeneratedAssetDefinitions = {
   readonly "swViaduct": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "swVilla": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "swVillaOchre": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
+  readonly "swWindTurbine": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
+  readonly "tbMeshyBuoy": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
+  readonly "tbMeshyFishGlow": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
+  readonly "tbMeshyFishSnapper": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
+  readonly "tbMeshyLagoonRock": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "tdBarrier": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "tdCoolantCell": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "tdCoolingTower": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
@@ -3037,6 +3123,282 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
       "thumbnailUrl": "/aura-assets/aoSkyRivalT.thumb.svg",
       "quality": "candidate",
       "role": "vehicle"
+    },
+  },
+  "aoSkyscraperA": {
+    type: "model",
+    format: "glb",
+    url: "/aura-assets/aoSkyscraperA.77c2cc5c.glb",
+    hash: "sha256-77c2cc5c927cc8724519999dd9d2bc15245008ff0185cb8c607f26b2c823f62d",
+    integrity: {
+      "version": 1,
+      "digest": "sha256-77c2cc5c927cc8724519999dd9d2bc15245008ff0185cb8c607f26b2c823f62d"
+    },
+    bounds: [
+      0.83,
+      1.904,
+      0.431
+    ],
+    sizeBytes: 2759336,
+    metadata: {
+      "materials": [
+        "material-0"
+      ],
+      "animations": [],
+      "animationClips": [],
+      "animationMetadata": {
+        "clipCount": 0,
+        "clips": [],
+        "messages": [
+          "No embedded animation clips detected."
+        ]
+      },
+      "humanoid": false,
+      "humanoidStatus": "non-humanoid",
+      "humanoidConfidence": "low",
+      "skeleton": {
+        "skinCount": 0,
+        "jointCount": 0,
+        "skins": [],
+        "messages": [
+          "No skin/skeleton metadata detected."
+        ]
+      },
+      "morphTargets": {
+        "targetCount": 0,
+        "targetNames": [],
+        "meshes": [],
+        "messages": [
+          "No morph target metadata detected."
+        ]
+      },
+      "hierarchy": {
+        "nodeCount": 1,
+        "meshCount": 1,
+        "materialCount": 1,
+        "textureCount": 3,
+        "animationClipCount": 0,
+        "skinCount": 0,
+        "morphTargetCount": 0,
+        "rootNodeNames": [
+          "node-0"
+        ],
+        "maxDepth": 1,
+        "messages": [
+          "Detected 1 node across 1 root."
+        ]
+      },
+      "provenance": {
+        "sourcePath": "public/aura-assets/aoSkyscraperA.77c2cc5c.glb",
+        "license": "Proprietary",
+        "licenseName": "Meshy-6 generated output (via Kiro Prism)",
+        "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+        "sourceFamily": "meshy",
+        "retrievedAt": "2026-12-13T00:37:45.000Z",
+        "evidence": [
+          "Recorded in apps/showcase-roadster-rush/src/meshy-assets.ts (commit d36f6811b, \"upgrade 20 Tier 1-3 showcase games with 86 Meshy-6 PBR 3D assets\"): license Proprietary, generator Meshy-6 via Prism, source ../A-LIVE/aura3d/apps/showcase-roadster-rush/assets/meshy/aoSkyscraperA.glb."
+        ],
+        "checkedAt": "2026-12-13T00:37:45.000Z"
+      },
+      "modelInspection": {
+        "version": 1,
+        "status": "metadata-only"
+      },
+      "sourcePath": "public/aura-assets/aoSkyscraperA.77c2cc5c.glb",
+      "outputPath": "public/aura-assets/aoSkyscraperA.77c2cc5c.glb",
+      "license": "Proprietary",
+      "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+      "boundsMetadata": {
+        "min": [
+          -0.415,
+          0,
+          -0.215
+        ],
+        "max": [
+          0.415,
+          1.904,
+          0.215
+        ],
+        "size": [
+          0.83,
+          1.904,
+          0.431
+        ],
+        "center": [
+          0,
+          0.952,
+          0
+        ],
+        "maxDimension": 1.904,
+        "grounded": true
+      },
+      "materialMetadata": [
+        {
+          "name": "material-0",
+          "visible": true,
+          "readable": true,
+          "opacity": 1,
+          "reasons": []
+        }
+      ],
+      "orientation": {
+        "source": "gltf-extras",
+        "forwardAxis": "+z",
+        "upAxis": "+y",
+        "messages": [
+          "Orientation metadata detected with forwardAxis=+z and upAxis=+y."
+        ]
+      },
+      "nodeNames": [
+        "node-0"
+      ],
+      "textures": [
+        "image-0",
+        "image-1",
+        "image-2"
+      ],
+      "dependencies": [],
+      "thumbnailUrl": "/aura-assets/aoSkyscraperA.thumb.svg",
+      "quality": "ungraded",
+      "role": "unknown"
+    },
+  },
+  "aoSkyscraperB": {
+    type: "model",
+    format: "glb",
+    url: "/aura-assets/aoSkyscraperB.6c5e7ed4.glb",
+    hash: "sha256-6c5e7ed479b0bad4c913eacba3e8579c817c1b3efc1b034ebf7fa861a6c524d3",
+    integrity: {
+      "version": 1,
+      "digest": "sha256-6c5e7ed479b0bad4c913eacba3e8579c817c1b3efc1b034ebf7fa861a6c524d3"
+    },
+    bounds: [
+      0.713,
+      1.904,
+      0.494
+    ],
+    sizeBytes: 3054904,
+    metadata: {
+      "materials": [
+        "material-0"
+      ],
+      "animations": [],
+      "animationClips": [],
+      "animationMetadata": {
+        "clipCount": 0,
+        "clips": [],
+        "messages": [
+          "No embedded animation clips detected."
+        ]
+      },
+      "humanoid": false,
+      "humanoidStatus": "non-humanoid",
+      "humanoidConfidence": "low",
+      "skeleton": {
+        "skinCount": 0,
+        "jointCount": 0,
+        "skins": [],
+        "messages": [
+          "No skin/skeleton metadata detected."
+        ]
+      },
+      "morphTargets": {
+        "targetCount": 0,
+        "targetNames": [],
+        "meshes": [],
+        "messages": [
+          "No morph target metadata detected."
+        ]
+      },
+      "hierarchy": {
+        "nodeCount": 1,
+        "meshCount": 1,
+        "materialCount": 1,
+        "textureCount": 3,
+        "animationClipCount": 0,
+        "skinCount": 0,
+        "morphTargetCount": 0,
+        "rootNodeNames": [
+          "node-0"
+        ],
+        "maxDepth": 1,
+        "messages": [
+          "Detected 1 node across 1 root."
+        ]
+      },
+      "provenance": {
+        "sourcePath": "public/aura-assets/aoSkyscraperB.6c5e7ed4.glb",
+        "license": "Proprietary",
+        "licenseName": "Meshy-6 generated output (via Kiro Prism)",
+        "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+        "sourceFamily": "meshy",
+        "retrievedAt": "2026-12-13T00:37:45.000Z",
+        "evidence": [
+          "Recorded in apps/showcase-roadster-rush/src/meshy-assets.ts (commit d36f6811b, \"upgrade 20 Tier 1-3 showcase games with 86 Meshy-6 PBR 3D assets\"): license Proprietary, generator Meshy-6 via Prism, source ../A-LIVE/aura3d/apps/showcase-roadster-rush/assets/meshy/aoSkyscraperB.glb."
+        ],
+        "checkedAt": "2026-12-13T00:37:45.000Z"
+      },
+      "modelInspection": {
+        "version": 1,
+        "status": "metadata-only"
+      },
+      "sourcePath": "public/aura-assets/aoSkyscraperB.6c5e7ed4.glb",
+      "outputPath": "public/aura-assets/aoSkyscraperB.6c5e7ed4.glb",
+      "license": "Proprietary",
+      "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+      "boundsMetadata": {
+        "min": [
+          -0.356,
+          0,
+          -0.247
+        ],
+        "max": [
+          0.356,
+          1.904,
+          0.247
+        ],
+        "size": [
+          0.713,
+          1.904,
+          0.494
+        ],
+        "center": [
+          0,
+          0.952,
+          0
+        ],
+        "maxDimension": 1.904,
+        "grounded": true
+      },
+      "materialMetadata": [
+        {
+          "name": "material-0",
+          "visible": true,
+          "readable": true,
+          "opacity": 1,
+          "reasons": []
+        }
+      ],
+      "orientation": {
+        "source": "gltf-extras",
+        "forwardAxis": "+z",
+        "upAxis": "+y",
+        "messages": [
+          "Orientation metadata detected with forwardAxis=+z and upAxis=+y."
+        ]
+      },
+      "nodeNames": [
+        "node-0"
+      ],
+      "textures": [
+        "image-0",
+        "image-1",
+        "image-2"
+      ],
+      "dependencies": [],
+      "thumbnailUrl": "/aura-assets/aoSkyscraperB.thumb.svg",
+      "quality": "ungraded",
+      "role": "unknown"
     },
   },
   "aoSuvNW": {
@@ -8593,6 +8955,558 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
       "role": "set-dressing"
     },
   },
+  "bhFloatingPrism": {
+    type: "model",
+    format: "glb",
+    url: "/aura-assets/bhFloatingPrism.9dad9835.glb",
+    hash: "sha256-9dad9835657aa3e1d3f1d485ad3d00c616b993c75019b4bb19c2a14dcdb3c587",
+    integrity: {
+      "version": 1,
+      "digest": "sha256-9dad9835657aa3e1d3f1d485ad3d00c616b993c75019b4bb19c2a14dcdb3c587"
+    },
+    bounds: [
+      1.245,
+      1.902,
+      1.239
+    ],
+    sizeBytes: 4125428,
+    metadata: {
+      "materials": [
+        "material-0"
+      ],
+      "animations": [],
+      "animationClips": [],
+      "animationMetadata": {
+        "clipCount": 0,
+        "clips": [],
+        "messages": [
+          "No embedded animation clips detected."
+        ]
+      },
+      "humanoid": false,
+      "humanoidStatus": "non-humanoid",
+      "humanoidConfidence": "low",
+      "skeleton": {
+        "skinCount": 0,
+        "jointCount": 0,
+        "skins": [],
+        "messages": [
+          "No skin/skeleton metadata detected."
+        ]
+      },
+      "morphTargets": {
+        "targetCount": 0,
+        "targetNames": [],
+        "meshes": [],
+        "messages": [
+          "No morph target metadata detected."
+        ]
+      },
+      "hierarchy": {
+        "nodeCount": 1,
+        "meshCount": 1,
+        "materialCount": 1,
+        "textureCount": 3,
+        "animationClipCount": 0,
+        "skinCount": 0,
+        "morphTargetCount": 0,
+        "rootNodeNames": [
+          "node-0"
+        ],
+        "maxDepth": 1,
+        "messages": [
+          "Detected 1 node across 1 root."
+        ]
+      },
+      "provenance": {
+        "sourcePath": "public/aura-assets/bhFloatingPrism.9dad9835.glb",
+        "license": "Proprietary",
+        "licenseName": "Meshy-6 generated output (via Kiro Prism)",
+        "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+        "sourceFamily": "meshy",
+        "retrievedAt": "2026-12-13T00:37:45.000Z",
+        "evidence": [
+          "Recorded in apps/showcase-beat-hopper/src/meshy-assets.ts (commit d36f6811b, \"upgrade 20 Tier 1-3 showcase games with 86 Meshy-6 PBR 3D assets\"): license Proprietary, generator Meshy-6 via Prism, source ../A-LIVE/aura3d/apps/showcase-beat-hopper/assets/meshy/bhFloatingPrism.glb."
+        ],
+        "checkedAt": "2026-12-13T00:37:45.000Z"
+      },
+      "modelInspection": {
+        "version": 1,
+        "status": "metadata-only"
+      },
+      "sourcePath": "public/aura-assets/bhFloatingPrism.9dad9835.glb",
+      "outputPath": "public/aura-assets/bhFloatingPrism.9dad9835.glb",
+      "license": "Proprietary",
+      "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+      "boundsMetadata": {
+        "min": [
+          -0.623,
+          0,
+          -0.62
+        ],
+        "max": [
+          0.623,
+          1.902,
+          0.62
+        ],
+        "size": [
+          1.245,
+          1.902,
+          1.239
+        ],
+        "center": [
+          0,
+          0.951,
+          0
+        ],
+        "maxDimension": 1.902,
+        "grounded": true
+      },
+      "materialMetadata": [
+        {
+          "name": "material-0",
+          "visible": true,
+          "readable": true,
+          "opacity": 1,
+          "reasons": []
+        }
+      ],
+      "orientation": {
+        "source": "gltf-extras",
+        "forwardAxis": "+z",
+        "upAxis": "+y",
+        "messages": [
+          "Orientation metadata detected with forwardAxis=+z and upAxis=+y."
+        ]
+      },
+      "nodeNames": [
+        "node-0"
+      ],
+      "textures": [
+        "image-0",
+        "image-1",
+        "image-2"
+      ],
+      "dependencies": [],
+      "thumbnailUrl": "/aura-assets/bhFloatingPrism.thumb.svg",
+      "quality": "ungraded",
+      "role": "unknown"
+    },
+  },
+  "bhLightTrussArch": {
+    type: "model",
+    format: "glb",
+    url: "/aura-assets/bhLightTrussArch.b234bf33.glb",
+    hash: "sha256-b234bf337dda5e15debb207403e2b4963a7ab7374cd0ad2c226320dea853ea39",
+    integrity: {
+      "version": 1,
+      "digest": "sha256-b234bf337dda5e15debb207403e2b4963a7ab7374cd0ad2c226320dea853ea39"
+    },
+    bounds: [
+      1.903,
+      1.736,
+      0.261
+    ],
+    sizeBytes: 3775080,
+    metadata: {
+      "materials": [
+        "material-0"
+      ],
+      "animations": [],
+      "animationClips": [],
+      "animationMetadata": {
+        "clipCount": 0,
+        "clips": [],
+        "messages": [
+          "No embedded animation clips detected."
+        ]
+      },
+      "humanoid": false,
+      "humanoidStatus": "non-humanoid",
+      "humanoidConfidence": "low",
+      "skeleton": {
+        "skinCount": 0,
+        "jointCount": 0,
+        "skins": [],
+        "messages": [
+          "No skin/skeleton metadata detected."
+        ]
+      },
+      "morphTargets": {
+        "targetCount": 0,
+        "targetNames": [],
+        "meshes": [],
+        "messages": [
+          "No morph target metadata detected."
+        ]
+      },
+      "hierarchy": {
+        "nodeCount": 1,
+        "meshCount": 1,
+        "materialCount": 1,
+        "textureCount": 3,
+        "animationClipCount": 0,
+        "skinCount": 0,
+        "morphTargetCount": 0,
+        "rootNodeNames": [
+          "node-0"
+        ],
+        "maxDepth": 1,
+        "messages": [
+          "Detected 1 node across 1 root."
+        ]
+      },
+      "provenance": {
+        "sourcePath": "public/aura-assets/bhLightTrussArch.b234bf33.glb",
+        "license": "Proprietary",
+        "licenseName": "Meshy-6 generated output (via Kiro Prism)",
+        "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+        "sourceFamily": "meshy",
+        "retrievedAt": "2026-12-13T00:37:45.000Z",
+        "evidence": [
+          "Recorded in apps/showcase-beat-hopper/src/meshy-assets.ts (commit d36f6811b, \"upgrade 20 Tier 1-3 showcase games with 86 Meshy-6 PBR 3D assets\"): license Proprietary, generator Meshy-6 via Prism, source ../A-LIVE/aura3d/apps/showcase-beat-hopper/assets/meshy/bhLightTrussArch.glb."
+        ],
+        "checkedAt": "2026-12-13T00:37:45.000Z"
+      },
+      "modelInspection": {
+        "version": 1,
+        "status": "metadata-only"
+      },
+      "sourcePath": "public/aura-assets/bhLightTrussArch.b234bf33.glb",
+      "outputPath": "public/aura-assets/bhLightTrussArch.b234bf33.glb",
+      "license": "Proprietary",
+      "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+      "boundsMetadata": {
+        "min": [
+          -0.952,
+          0,
+          -0.13
+        ],
+        "max": [
+          0.952,
+          1.736,
+          0.13
+        ],
+        "size": [
+          1.903,
+          1.736,
+          0.261
+        ],
+        "center": [
+          0,
+          0.868,
+          0
+        ],
+        "maxDimension": 1.903,
+        "grounded": true
+      },
+      "materialMetadata": [
+        {
+          "name": "material-0",
+          "visible": true,
+          "readable": true,
+          "opacity": 1,
+          "reasons": []
+        }
+      ],
+      "orientation": {
+        "source": "gltf-extras",
+        "forwardAxis": "+z",
+        "upAxis": "+y",
+        "messages": [
+          "Orientation metadata detected with forwardAxis=+z and upAxis=+y."
+        ]
+      },
+      "nodeNames": [
+        "node-0"
+      ],
+      "textures": [
+        "image-0",
+        "image-1",
+        "image-2"
+      ],
+      "dependencies": [],
+      "thumbnailUrl": "/aura-assets/bhLightTrussArch.thumb.svg",
+      "quality": "ungraded",
+      "role": "unknown"
+    },
+  },
+  "bhNeonTowerA": {
+    type: "model",
+    format: "glb",
+    url: "/aura-assets/bhNeonTowerA.b9b0900a.glb",
+    hash: "sha256-b9b0900a8c97c374146b31280666caea5f04efddf865d76f0bda2ef95bb4d5ed",
+    integrity: {
+      "version": 1,
+      "digest": "sha256-b9b0900a8c97c374146b31280666caea5f04efddf865d76f0bda2ef95bb4d5ed"
+    },
+    bounds: [
+      0.698,
+      1.903,
+      0.594
+    ],
+    sizeBytes: 2120528,
+    metadata: {
+      "materials": [
+        "material-0"
+      ],
+      "animations": [],
+      "animationClips": [],
+      "animationMetadata": {
+        "clipCount": 0,
+        "clips": [],
+        "messages": [
+          "No embedded animation clips detected."
+        ]
+      },
+      "humanoid": false,
+      "humanoidStatus": "non-humanoid",
+      "humanoidConfidence": "low",
+      "skeleton": {
+        "skinCount": 0,
+        "jointCount": 0,
+        "skins": [],
+        "messages": [
+          "No skin/skeleton metadata detected."
+        ]
+      },
+      "morphTargets": {
+        "targetCount": 0,
+        "targetNames": [],
+        "meshes": [],
+        "messages": [
+          "No morph target metadata detected."
+        ]
+      },
+      "hierarchy": {
+        "nodeCount": 1,
+        "meshCount": 1,
+        "materialCount": 1,
+        "textureCount": 3,
+        "animationClipCount": 0,
+        "skinCount": 0,
+        "morphTargetCount": 0,
+        "rootNodeNames": [
+          "node-0"
+        ],
+        "maxDepth": 1,
+        "messages": [
+          "Detected 1 node across 1 root."
+        ]
+      },
+      "provenance": {
+        "sourcePath": "public/aura-assets/bhNeonTowerA.b9b0900a.glb",
+        "license": "Proprietary",
+        "licenseName": "Meshy-6 generated output (via Kiro Prism)",
+        "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+        "sourceFamily": "meshy",
+        "retrievedAt": "2026-12-13T00:37:45.000Z",
+        "evidence": [
+          "Recorded in apps/showcase-beat-hopper/src/meshy-assets.ts (commit d36f6811b, \"upgrade 20 Tier 1-3 showcase games with 86 Meshy-6 PBR 3D assets\"): license Proprietary, generator Meshy-6 via Prism, source ../A-LIVE/aura3d/apps/showcase-beat-hopper/assets/meshy/bhNeonTowerA.glb."
+        ],
+        "checkedAt": "2026-12-13T00:37:45.000Z"
+      },
+      "modelInspection": {
+        "version": 1,
+        "status": "metadata-only"
+      },
+      "sourcePath": "public/aura-assets/bhNeonTowerA.b9b0900a.glb",
+      "outputPath": "public/aura-assets/bhNeonTowerA.b9b0900a.glb",
+      "license": "Proprietary",
+      "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+      "boundsMetadata": {
+        "min": [
+          -0.349,
+          0,
+          -0.297
+        ],
+        "max": [
+          0.349,
+          1.903,
+          0.297
+        ],
+        "size": [
+          0.698,
+          1.903,
+          0.594
+        ],
+        "center": [
+          0,
+          0.951,
+          0
+        ],
+        "maxDimension": 1.903,
+        "grounded": true
+      },
+      "materialMetadata": [
+        {
+          "name": "material-0",
+          "visible": true,
+          "readable": true,
+          "opacity": 1,
+          "reasons": []
+        }
+      ],
+      "orientation": {
+        "source": "gltf-extras",
+        "forwardAxis": "+z",
+        "upAxis": "+y",
+        "messages": [
+          "Orientation metadata detected with forwardAxis=+z and upAxis=+y."
+        ]
+      },
+      "nodeNames": [
+        "node-0"
+      ],
+      "textures": [
+        "image-0",
+        "image-1",
+        "image-2"
+      ],
+      "dependencies": [],
+      "thumbnailUrl": "/aura-assets/bhNeonTowerA.thumb.svg",
+      "quality": "ungraded",
+      "role": "unknown"
+    },
+  },
+  "bhNeonTowerB": {
+    type: "model",
+    format: "glb",
+    url: "/aura-assets/bhNeonTowerB.ca561c99.glb",
+    hash: "sha256-ca561c993f4a38592b6d44cd9347316fc0bd01ba574e048cf583a946d8e7c719",
+    integrity: {
+      "version": 1,
+      "digest": "sha256-ca561c993f4a38592b6d44cd9347316fc0bd01ba574e048cf583a946d8e7c719"
+    },
+    bounds: [
+      0.684,
+      1.903,
+      0.53
+    ],
+    sizeBytes: 2479592,
+    metadata: {
+      "materials": [
+        "material-0"
+      ],
+      "animations": [],
+      "animationClips": [],
+      "animationMetadata": {
+        "clipCount": 0,
+        "clips": [],
+        "messages": [
+          "No embedded animation clips detected."
+        ]
+      },
+      "humanoid": false,
+      "humanoidStatus": "non-humanoid",
+      "humanoidConfidence": "low",
+      "skeleton": {
+        "skinCount": 0,
+        "jointCount": 0,
+        "skins": [],
+        "messages": [
+          "No skin/skeleton metadata detected."
+        ]
+      },
+      "morphTargets": {
+        "targetCount": 0,
+        "targetNames": [],
+        "meshes": [],
+        "messages": [
+          "No morph target metadata detected."
+        ]
+      },
+      "hierarchy": {
+        "nodeCount": 1,
+        "meshCount": 1,
+        "materialCount": 1,
+        "textureCount": 3,
+        "animationClipCount": 0,
+        "skinCount": 0,
+        "morphTargetCount": 0,
+        "rootNodeNames": [
+          "node-0"
+        ],
+        "maxDepth": 1,
+        "messages": [
+          "Detected 1 node across 1 root."
+        ]
+      },
+      "provenance": {
+        "sourcePath": "public/aura-assets/bhNeonTowerB.ca561c99.glb",
+        "license": "Proprietary",
+        "licenseName": "Meshy-6 generated output (via Kiro Prism)",
+        "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+        "sourceFamily": "meshy",
+        "retrievedAt": "2026-12-13T00:37:45.000Z",
+        "evidence": [
+          "Recorded in apps/showcase-beat-hopper/src/meshy-assets.ts (commit d36f6811b, \"upgrade 20 Tier 1-3 showcase games with 86 Meshy-6 PBR 3D assets\"): license Proprietary, generator Meshy-6 via Prism, source ../A-LIVE/aura3d/apps/showcase-beat-hopper/assets/meshy/bhNeonTowerB.glb."
+        ],
+        "checkedAt": "2026-12-13T00:37:45.000Z"
+      },
+      "modelInspection": {
+        "version": 1,
+        "status": "metadata-only"
+      },
+      "sourcePath": "public/aura-assets/bhNeonTowerB.ca561c99.glb",
+      "outputPath": "public/aura-assets/bhNeonTowerB.ca561c99.glb",
+      "license": "Proprietary",
+      "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+      "boundsMetadata": {
+        "min": [
+          -0.342,
+          0,
+          -0.265
+        ],
+        "max": [
+          0.342,
+          1.903,
+          0.265
+        ],
+        "size": [
+          0.684,
+          1.903,
+          0.53
+        ],
+        "center": [
+          0,
+          0.951,
+          0
+        ],
+        "maxDimension": 1.903,
+        "grounded": true
+      },
+      "materialMetadata": [
+        {
+          "name": "material-0",
+          "visible": true,
+          "readable": true,
+          "opacity": 1,
+          "reasons": []
+        }
+      ],
+      "orientation": {
+        "source": "gltf-extras",
+        "forwardAxis": "+z",
+        "upAxis": "+y",
+        "messages": [
+          "Orientation metadata detected with forwardAxis=+z and upAxis=+y."
+        ]
+      },
+      "nodeNames": [
+        "node-0"
+      ],
+      "textures": [
+        "image-0",
+        "image-1",
+        "image-2"
+      ],
+      "dependencies": [],
+      "thumbnailUrl": "/aura-assets/bhNeonTowerB.thumb.svg",
+      "quality": "ungraded",
+      "role": "unknown"
+    },
+  },
   "bhPalm": {
     type: "model",
     format: "glb",
@@ -9087,6 +10001,144 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
       "thumbnailUrl": "/aura-assets/bhSkaterBot.thumb.svg",
       "quality": "candidate",
       "role": "character"
+    },
+  },
+  "bhSpeakerHurdle": {
+    type: "model",
+    format: "glb",
+    url: "/aura-assets/bhSpeakerHurdle.ac43d0f9.glb",
+    hash: "sha256-ac43d0f9bb52ddd3b88ab64a5b2aee75907d25bac7b70c9e92d461fe16a43880",
+    integrity: {
+      "version": 1,
+      "digest": "sha256-ac43d0f9bb52ddd3b88ab64a5b2aee75907d25bac7b70c9e92d461fe16a43880"
+    },
+    bounds: [
+      1.904,
+      1.139,
+      0.828
+    ],
+    sizeBytes: 3315236,
+    metadata: {
+      "materials": [
+        "material-0"
+      ],
+      "animations": [],
+      "animationClips": [],
+      "animationMetadata": {
+        "clipCount": 0,
+        "clips": [],
+        "messages": [
+          "No embedded animation clips detected."
+        ]
+      },
+      "humanoid": false,
+      "humanoidStatus": "non-humanoid",
+      "humanoidConfidence": "low",
+      "skeleton": {
+        "skinCount": 0,
+        "jointCount": 0,
+        "skins": [],
+        "messages": [
+          "No skin/skeleton metadata detected."
+        ]
+      },
+      "morphTargets": {
+        "targetCount": 0,
+        "targetNames": [],
+        "meshes": [],
+        "messages": [
+          "No morph target metadata detected."
+        ]
+      },
+      "hierarchy": {
+        "nodeCount": 1,
+        "meshCount": 1,
+        "materialCount": 1,
+        "textureCount": 3,
+        "animationClipCount": 0,
+        "skinCount": 0,
+        "morphTargetCount": 0,
+        "rootNodeNames": [
+          "node-0"
+        ],
+        "maxDepth": 1,
+        "messages": [
+          "Detected 1 node across 1 root."
+        ]
+      },
+      "provenance": {
+        "sourcePath": "public/aura-assets/bhSpeakerHurdle.ac43d0f9.glb",
+        "license": "Proprietary",
+        "licenseName": "Meshy-6 generated output (via Kiro Prism)",
+        "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+        "sourceFamily": "meshy",
+        "retrievedAt": "2026-12-13T00:37:45.000Z",
+        "evidence": [
+          "Recorded in apps/showcase-beat-hopper/src/meshy-assets.ts (commit d36f6811b, \"upgrade 20 Tier 1-3 showcase games with 86 Meshy-6 PBR 3D assets\"): license Proprietary, generator Meshy-6 via Prism, source ../A-LIVE/aura3d/apps/showcase-beat-hopper/assets/meshy/bhSpeakerHurdle.glb."
+        ],
+        "checkedAt": "2026-12-13T00:37:45.000Z"
+      },
+      "modelInspection": {
+        "version": 1,
+        "status": "metadata-only"
+      },
+      "sourcePath": "public/aura-assets/bhSpeakerHurdle.ac43d0f9.glb",
+      "outputPath": "public/aura-assets/bhSpeakerHurdle.ac43d0f9.glb",
+      "license": "Proprietary",
+      "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+      "boundsMetadata": {
+        "min": [
+          -0.952,
+          0,
+          -0.414
+        ],
+        "max": [
+          0.952,
+          1.139,
+          0.414
+        ],
+        "size": [
+          1.904,
+          1.139,
+          0.828
+        ],
+        "center": [
+          0,
+          0.569,
+          0
+        ],
+        "maxDimension": 1.904,
+        "grounded": true
+      },
+      "materialMetadata": [
+        {
+          "name": "material-0",
+          "visible": true,
+          "readable": true,
+          "opacity": 1,
+          "reasons": []
+        }
+      ],
+      "orientation": {
+        "source": "gltf-extras",
+        "forwardAxis": "+z",
+        "upAxis": "+y",
+        "messages": [
+          "Orientation metadata detected with forwardAxis=+z and upAxis=+y."
+        ]
+      },
+      "nodeNames": [
+        "node-0"
+      ],
+      "textures": [
+        "image-0",
+        "image-1",
+        "image-2"
+      ],
+      "dependencies": [],
+      "thumbnailUrl": "/aura-assets/bhSpeakerHurdle.thumb.svg",
+      "quality": "ungraded",
+      "role": "unknown"
     },
   },
   "bhSpeakerTower": {
@@ -10449,6 +11501,144 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
       "role": "hero"
     },
   },
+  "bkKite": {
+    type: "model",
+    format: "glb",
+    url: "/aura-assets/bkKite.4dcad159.glb",
+    hash: "sha256-4dcad159fbf35ecfaefb36d306f415af51dba3bca1d93db1009a6078b088c6dc",
+    integrity: {
+      "version": 1,
+      "digest": "sha256-4dcad159fbf35ecfaefb36d306f415af51dba3bca1d93db1009a6078b088c6dc"
+    },
+    bounds: [
+      0.912,
+      1.904,
+      0.084
+    ],
+    sizeBytes: 1404872,
+    metadata: {
+      "materials": [
+        "material-0"
+      ],
+      "animations": [],
+      "animationClips": [],
+      "animationMetadata": {
+        "clipCount": 0,
+        "clips": [],
+        "messages": [
+          "No embedded animation clips detected."
+        ]
+      },
+      "humanoid": false,
+      "humanoidStatus": "non-humanoid",
+      "humanoidConfidence": "low",
+      "skeleton": {
+        "skinCount": 0,
+        "jointCount": 0,
+        "skins": [],
+        "messages": [
+          "No skin/skeleton metadata detected."
+        ]
+      },
+      "morphTargets": {
+        "targetCount": 0,
+        "targetNames": [],
+        "meshes": [],
+        "messages": [
+          "No morph target metadata detected."
+        ]
+      },
+      "hierarchy": {
+        "nodeCount": 1,
+        "meshCount": 1,
+        "materialCount": 1,
+        "textureCount": 3,
+        "animationClipCount": 0,
+        "skinCount": 0,
+        "morphTargetCount": 0,
+        "rootNodeNames": [
+          "node-0"
+        ],
+        "maxDepth": 1,
+        "messages": [
+          "Detected 1 node across 1 root."
+        ]
+      },
+      "provenance": {
+        "sourcePath": "public/aura-assets/bkKite.4dcad159.glb",
+        "license": "Proprietary",
+        "licenseName": "Meshy-6 generated output (via Kiro Prism)",
+        "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+        "sourceFamily": "meshy",
+        "retrievedAt": "2026-12-13T00:37:45.000Z",
+        "evidence": [
+          "Recorded in apps/showcase-where-the-wind-wanders-port/src/meshy-assets.ts (commit d36f6811b, \"upgrade 20 Tier 1-3 showcase games with 86 Meshy-6 PBR 3D assets\"): license Proprietary, generator Meshy-6 via Prism, source ../A-LIVE/aura3d/examples/where-the-wind-wanders-port/assets/meshy/bkKite.glb."
+        ],
+        "checkedAt": "2026-12-13T00:37:45.000Z"
+      },
+      "modelInspection": {
+        "version": 1,
+        "status": "metadata-only"
+      },
+      "sourcePath": "public/aura-assets/bkKite.4dcad159.glb",
+      "outputPath": "public/aura-assets/bkKite.4dcad159.glb",
+      "license": "Proprietary",
+      "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+      "boundsMetadata": {
+        "min": [
+          -0.456,
+          0,
+          -0.042
+        ],
+        "max": [
+          0.456,
+          1.904,
+          0.042
+        ],
+        "size": [
+          0.912,
+          1.904,
+          0.084
+        ],
+        "center": [
+          0,
+          0.952,
+          0
+        ],
+        "maxDimension": 1.904,
+        "grounded": true
+      },
+      "materialMetadata": [
+        {
+          "name": "material-0",
+          "visible": true,
+          "readable": true,
+          "opacity": 1,
+          "reasons": []
+        }
+      ],
+      "orientation": {
+        "source": "gltf-extras",
+        "forwardAxis": "+z",
+        "upAxis": "+y",
+        "messages": [
+          "Orientation metadata detected with forwardAxis=+z and upAxis=+y."
+        ]
+      },
+      "nodeNames": [
+        "node-0"
+      ],
+      "textures": [
+        "image-0",
+        "image-1",
+        "image-2"
+      ],
+      "dependencies": [],
+      "thumbnailUrl": "/aura-assets/bkKite.thumb.svg",
+      "quality": "ungraded",
+      "role": "unknown"
+    },
+  },
   "bkLantern": {
     type: "model",
     format: "glb",
@@ -10727,6 +11917,144 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
       "thumbnailUrl": "/aura-assets/bkOak.thumb.svg",
       "quality": "candidate",
       "role": "backdrop"
+    },
+  },
+  "bkPineTree": {
+    type: "model",
+    format: "glb",
+    url: "/aura-assets/bkPineTree.20c8e842.glb",
+    hash: "sha256-20c8e842e2a617a69393be88dfa6b47d5a6aeb4d625ead69f66bc3deb1ebef99",
+    integrity: {
+      "version": 1,
+      "digest": "sha256-20c8e842e2a617a69393be88dfa6b47d5a6aeb4d625ead69f66bc3deb1ebef99"
+    },
+    bounds: [
+      1.211,
+      1.901,
+      1.025
+    ],
+    sizeBytes: 5754904,
+    metadata: {
+      "materials": [
+        "material-0"
+      ],
+      "animations": [],
+      "animationClips": [],
+      "animationMetadata": {
+        "clipCount": 0,
+        "clips": [],
+        "messages": [
+          "No embedded animation clips detected."
+        ]
+      },
+      "humanoid": false,
+      "humanoidStatus": "non-humanoid",
+      "humanoidConfidence": "low",
+      "skeleton": {
+        "skinCount": 0,
+        "jointCount": 0,
+        "skins": [],
+        "messages": [
+          "No skin/skeleton metadata detected."
+        ]
+      },
+      "morphTargets": {
+        "targetCount": 0,
+        "targetNames": [],
+        "meshes": [],
+        "messages": [
+          "No morph target metadata detected."
+        ]
+      },
+      "hierarchy": {
+        "nodeCount": 1,
+        "meshCount": 1,
+        "materialCount": 1,
+        "textureCount": 3,
+        "animationClipCount": 0,
+        "skinCount": 0,
+        "morphTargetCount": 0,
+        "rootNodeNames": [
+          "node-0"
+        ],
+        "maxDepth": 1,
+        "messages": [
+          "Detected 1 node across 1 root."
+        ]
+      },
+      "provenance": {
+        "sourcePath": "public/aura-assets/bkPineTree.20c8e842.glb",
+        "license": "Proprietary",
+        "licenseName": "Meshy-6 generated output (via Kiro Prism)",
+        "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+        "sourceFamily": "meshy",
+        "retrievedAt": "2026-12-13T00:37:45.000Z",
+        "evidence": [
+          "Recorded in apps/showcase-where-the-wind-wanders-port/src/meshy-assets.ts (commit d36f6811b, \"upgrade 20 Tier 1-3 showcase games with 86 Meshy-6 PBR 3D assets\"): license Proprietary, generator Meshy-6 via Prism, source ../A-LIVE/aura3d/examples/where-the-wind-wanders-port/assets/meshy/bkPineTree.glb."
+        ],
+        "checkedAt": "2026-12-13T00:37:45.000Z"
+      },
+      "modelInspection": {
+        "version": 1,
+        "status": "metadata-only"
+      },
+      "sourcePath": "public/aura-assets/bkPineTree.20c8e842.glb",
+      "outputPath": "public/aura-assets/bkPineTree.20c8e842.glb",
+      "license": "Proprietary",
+      "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+      "boundsMetadata": {
+        "min": [
+          -0.605,
+          0,
+          -0.513
+        ],
+        "max": [
+          0.605,
+          1.901,
+          0.513
+        ],
+        "size": [
+          1.211,
+          1.901,
+          1.025
+        ],
+        "center": [
+          0,
+          0.95,
+          0
+        ],
+        "maxDimension": 1.901,
+        "grounded": true
+      },
+      "materialMetadata": [
+        {
+          "name": "material-0",
+          "visible": true,
+          "readable": true,
+          "opacity": 1,
+          "reasons": []
+        }
+      ],
+      "orientation": {
+        "source": "gltf-extras",
+        "forwardAxis": "+z",
+        "upAxis": "+y",
+        "messages": [
+          "Orientation metadata detected with forwardAxis=+z and upAxis=+y."
+        ]
+      },
+      "nodeNames": [
+        "node-0"
+      ],
+      "textures": [
+        "image-0",
+        "image-1",
+        "image-2"
+      ],
+      "dependencies": [],
+      "thumbnailUrl": "/aura-assets/bkPineTree.thumb.svg",
+      "quality": "ungraded",
+      "role": "unknown"
     },
   },
   "bkShrine": {
@@ -17327,6 +18655,144 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
       "role": "prop"
     },
   },
+  "cdLushBush": {
+    type: "model",
+    format: "glb",
+    url: "/aura-assets/cdLushBush.43fd4cf4.glb",
+    hash: "sha256-43fd4cf4962a38463f21dfb7c5159917da1670b9f1309671e20464ccbf0162aa",
+    integrity: {
+      "version": 1,
+      "digest": "sha256-43fd4cf4962a38463f21dfb7c5159917da1670b9f1309671e20464ccbf0162aa"
+    },
+    bounds: [
+      1.906,
+      1.703,
+      0.776
+    ],
+    sizeBytes: 9069968,
+    metadata: {
+      "materials": [
+        "material-0"
+      ],
+      "animations": [],
+      "animationClips": [],
+      "animationMetadata": {
+        "clipCount": 0,
+        "clips": [],
+        "messages": [
+          "No embedded animation clips detected."
+        ]
+      },
+      "humanoid": false,
+      "humanoidStatus": "non-humanoid",
+      "humanoidConfidence": "low",
+      "skeleton": {
+        "skinCount": 0,
+        "jointCount": 0,
+        "skins": [],
+        "messages": [
+          "No skin/skeleton metadata detected."
+        ]
+      },
+      "morphTargets": {
+        "targetCount": 0,
+        "targetNames": [],
+        "meshes": [],
+        "messages": [
+          "No morph target metadata detected."
+        ]
+      },
+      "hierarchy": {
+        "nodeCount": 1,
+        "meshCount": 1,
+        "materialCount": 1,
+        "textureCount": 3,
+        "animationClipCount": 0,
+        "skinCount": 0,
+        "morphTargetCount": 0,
+        "rootNodeNames": [
+          "node-0"
+        ],
+        "maxDepth": 1,
+        "messages": [
+          "Detected 1 node across 1 root."
+        ]
+      },
+      "provenance": {
+        "sourcePath": "public/aura-assets/cdLushBush.43fd4cf4.glb",
+        "license": "Proprietary",
+        "licenseName": "Meshy-6 generated output (via Kiro Prism)",
+        "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+        "sourceFamily": "meshy",
+        "retrievedAt": "2026-12-13T00:37:45.000Z",
+        "evidence": [
+          "Recorded in apps/showcase-cloud-runner-port/src/meshy-assets.ts (commit d36f6811b, \"upgrade 20 Tier 1-3 showcase games with 86 Meshy-6 PBR 3D assets\"): license Proprietary, generator Meshy-6 via Prism, source ../A-LIVE/aura3d/examples/kid-goku-beyond-the-clouds-port/assets/meshy/cdLushBush.glb."
+        ],
+        "checkedAt": "2026-12-13T00:37:45.000Z"
+      },
+      "modelInspection": {
+        "version": 1,
+        "status": "metadata-only"
+      },
+      "sourcePath": "public/aura-assets/cdLushBush.43fd4cf4.glb",
+      "outputPath": "public/aura-assets/cdLushBush.43fd4cf4.glb",
+      "license": "Proprietary",
+      "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+      "boundsMetadata": {
+        "min": [
+          -0.953,
+          0,
+          -0.388
+        ],
+        "max": [
+          0.953,
+          1.703,
+          0.388
+        ],
+        "size": [
+          1.906,
+          1.703,
+          0.776
+        ],
+        "center": [
+          0,
+          0.851,
+          0
+        ],
+        "maxDimension": 1.906,
+        "grounded": true
+      },
+      "materialMetadata": [
+        {
+          "name": "material-0",
+          "visible": true,
+          "readable": true,
+          "opacity": 1,
+          "reasons": []
+        }
+      ],
+      "orientation": {
+        "source": "gltf-extras",
+        "forwardAxis": "+z",
+        "upAxis": "+y",
+        "messages": [
+          "Orientation metadata detected with forwardAxis=+z and upAxis=+y."
+        ]
+      },
+      "nodeNames": [
+        "node-0"
+      ],
+      "textures": [
+        "image-0",
+        "image-1",
+        "image-2"
+      ],
+      "dependencies": [],
+      "thumbnailUrl": "/aura-assets/cdLushBush.thumb.svg",
+      "quality": "ungraded",
+      "role": "unknown"
+    },
+  },
   "cdRideLog": {
     type: "model",
     format: "glb",
@@ -21076,6 +22542,144 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
       "thumbnailUrl": "/aura-assets/cgLander.thumb.svg",
       "quality": "candidate",
       "role": "set-dressing"
+    },
+  },
+  "cgMoonBoulder": {
+    type: "model",
+    format: "glb",
+    url: "/aura-assets/cgMoonBoulder.4372411f.glb",
+    hash: "sha256-4372411f8cfe9bd722bacdf497f27b947079954f9d770d9ff81aa19f66a0d093",
+    integrity: {
+      "version": 1,
+      "digest": "sha256-4372411f8cfe9bd722bacdf497f27b947079954f9d770d9ff81aa19f66a0d093"
+    },
+    bounds: [
+      1.897,
+      1.805,
+      1.041
+    ],
+    sizeBytes: 2230984,
+    metadata: {
+      "materials": [
+        "material-0"
+      ],
+      "animations": [],
+      "animationClips": [],
+      "animationMetadata": {
+        "clipCount": 0,
+        "clips": [],
+        "messages": [
+          "No embedded animation clips detected."
+        ]
+      },
+      "humanoid": false,
+      "humanoidStatus": "non-humanoid",
+      "humanoidConfidence": "low",
+      "skeleton": {
+        "skinCount": 0,
+        "jointCount": 0,
+        "skins": [],
+        "messages": [
+          "No skin/skeleton metadata detected."
+        ]
+      },
+      "morphTargets": {
+        "targetCount": 0,
+        "targetNames": [],
+        "meshes": [],
+        "messages": [
+          "No morph target metadata detected."
+        ]
+      },
+      "hierarchy": {
+        "nodeCount": 1,
+        "meshCount": 1,
+        "materialCount": 1,
+        "textureCount": 3,
+        "animationClipCount": 0,
+        "skinCount": 0,
+        "morphTargetCount": 0,
+        "rootNodeNames": [
+          "node-0"
+        ],
+        "maxDepth": 1,
+        "messages": [
+          "Detected 1 node across 1 root."
+        ]
+      },
+      "provenance": {
+        "sourcePath": "public/aura-assets/cgMoonBoulder.4372411f.glb",
+        "license": "Proprietary",
+        "licenseName": "Meshy-6 generated output (via Kiro Prism)",
+        "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+        "sourceFamily": "meshy",
+        "retrievedAt": "2026-12-13T00:37:45.000Z",
+        "evidence": [
+          "Recorded in apps/showcase-strange-orbit-port/src/meshy-assets.ts (commit d36f6811b, \"upgrade 20 Tier 1-3 showcase games with 86 Meshy-6 PBR 3D assets\"): license Proprietary, generator Meshy-6 via Prism, source ../A-LIVE/aura3d/examples/strange-orbit-port/assets/meshy/cgMoonBoulder.glb."
+        ],
+        "checkedAt": "2026-12-13T00:37:45.000Z"
+      },
+      "modelInspection": {
+        "version": 1,
+        "status": "metadata-only"
+      },
+      "sourcePath": "public/aura-assets/cgMoonBoulder.4372411f.glb",
+      "outputPath": "public/aura-assets/cgMoonBoulder.4372411f.glb",
+      "license": "Proprietary",
+      "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+      "boundsMetadata": {
+        "min": [
+          -0.949,
+          0,
+          -0.521
+        ],
+        "max": [
+          0.949,
+          1.805,
+          0.521
+        ],
+        "size": [
+          1.897,
+          1.805,
+          1.041
+        ],
+        "center": [
+          0,
+          0.902,
+          0
+        ],
+        "maxDimension": 1.897,
+        "grounded": true
+      },
+      "materialMetadata": [
+        {
+          "name": "material-0",
+          "visible": true,
+          "readable": true,
+          "opacity": 1,
+          "reasons": []
+        }
+      ],
+      "orientation": {
+        "source": "gltf-extras",
+        "forwardAxis": "+z",
+        "upAxis": "+y",
+        "messages": [
+          "Orientation metadata detected with forwardAxis=+z and upAxis=+y."
+        ]
+      },
+      "nodeNames": [
+        "node-0"
+      ],
+      "textures": [
+        "image-0",
+        "image-1",
+        "image-2"
+      ],
+      "dependencies": [],
+      "thumbnailUrl": "/aura-assets/cgMoonBoulder.thumb.svg",
+      "quality": "ungraded",
+      "role": "unknown"
     },
   },
   "cgObservatory": {
@@ -25867,6 +27471,144 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
       }
     },
   },
+  "diaBleacherFan": {
+    type: "model",
+    format: "glb",
+    url: "/aura-assets/diaBleacherFan.1cc5d1ca.glb",
+    hash: "sha256-1cc5d1caf994aa226889a6cb5ec5b2a7a48adf16512fd8979e638c1dc32b228d",
+    integrity: {
+      "version": 1,
+      "digest": "sha256-1cc5d1caf994aa226889a6cb5ec5b2a7a48adf16512fd8979e638c1dc32b228d"
+    },
+    bounds: [
+      1.056,
+      1.903,
+      1.024
+    ],
+    sizeBytes: 2254400,
+    metadata: {
+      "materials": [
+        "material-0"
+      ],
+      "animations": [],
+      "animationClips": [],
+      "animationMetadata": {
+        "clipCount": 0,
+        "clips": [],
+        "messages": [
+          "No embedded animation clips detected."
+        ]
+      },
+      "humanoid": false,
+      "humanoidStatus": "non-humanoid",
+      "humanoidConfidence": "low",
+      "skeleton": {
+        "skinCount": 0,
+        "jointCount": 0,
+        "skins": [],
+        "messages": [
+          "No skin/skeleton metadata detected."
+        ]
+      },
+      "morphTargets": {
+        "targetCount": 0,
+        "targetNames": [],
+        "meshes": [],
+        "messages": [
+          "No morph target metadata detected."
+        ]
+      },
+      "hierarchy": {
+        "nodeCount": 1,
+        "meshCount": 1,
+        "materialCount": 1,
+        "textureCount": 3,
+        "animationClipCount": 0,
+        "skinCount": 0,
+        "morphTargetCount": 0,
+        "rootNodeNames": [
+          "node-0"
+        ],
+        "maxDepth": 1,
+        "messages": [
+          "Detected 1 node across 1 root."
+        ]
+      },
+      "provenance": {
+        "sourcePath": "public/aura-assets/diaBleacherFan.1cc5d1ca.glb",
+        "license": "Proprietary",
+        "licenseName": "Meshy-6 generated output (via Kiro Prism)",
+        "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+        "sourceFamily": "meshy",
+        "retrievedAt": "2026-12-13T00:37:45.000Z",
+        "evidence": [
+          "Recorded in apps/showcase-aura-diamond-3d/src/meshy-assets.ts (commit d36f6811b, \"upgrade 20 Tier 1-3 showcase games with 86 Meshy-6 PBR 3D assets\"): license Proprietary, generator Meshy-6 via Prism, source ../A-LIVE/aura3d/apps/showcase-aura-diamond-3d/assets/meshy/diaBleacherFan.glb."
+        ],
+        "checkedAt": "2026-12-13T00:37:45.000Z"
+      },
+      "modelInspection": {
+        "version": 1,
+        "status": "metadata-only"
+      },
+      "sourcePath": "public/aura-assets/diaBleacherFan.1cc5d1ca.glb",
+      "outputPath": "public/aura-assets/diaBleacherFan.1cc5d1ca.glb",
+      "license": "Proprietary",
+      "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+      "boundsMetadata": {
+        "min": [
+          -0.528,
+          0,
+          -0.512
+        ],
+        "max": [
+          0.528,
+          1.903,
+          0.512
+        ],
+        "size": [
+          1.056,
+          1.903,
+          1.024
+        ],
+        "center": [
+          0,
+          0.951,
+          0
+        ],
+        "maxDimension": 1.903,
+        "grounded": true
+      },
+      "materialMetadata": [
+        {
+          "name": "material-0",
+          "visible": true,
+          "readable": true,
+          "opacity": 1,
+          "reasons": []
+        }
+      ],
+      "orientation": {
+        "source": "gltf-extras",
+        "forwardAxis": "+z",
+        "upAxis": "+y",
+        "messages": [
+          "Orientation metadata detected with forwardAxis=+z and upAxis=+y."
+        ]
+      },
+      "nodeNames": [
+        "node-0"
+      ],
+      "textures": [
+        "image-0",
+        "image-1",
+        "image-2"
+      ],
+      "dependencies": [],
+      "thumbnailUrl": "/aura-assets/diaBleacherFan.thumb.svg",
+      "quality": "ungraded",
+      "role": "unknown"
+    },
+  },
   "diaIdolBatterA": {
     type: "model",
     format: "glb",
@@ -29512,6 +31254,420 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
       "role": "audio"
     },
   },
+  "diaStadiumArch": {
+    type: "model",
+    format: "glb",
+    url: "/aura-assets/diaStadiumArch.b71a704c.glb",
+    hash: "sha256-b71a704ca5297d1bb94b153991ca52589b4b7780ecf047c6423897d9ebc54128",
+    integrity: {
+      "version": 1,
+      "digest": "sha256-b71a704ca5297d1bb94b153991ca52589b4b7780ecf047c6423897d9ebc54128"
+    },
+    bounds: [
+      1.902,
+      1.049,
+      0.319
+    ],
+    sizeBytes: 2446644,
+    metadata: {
+      "materials": [
+        "material-0"
+      ],
+      "animations": [],
+      "animationClips": [],
+      "animationMetadata": {
+        "clipCount": 0,
+        "clips": [],
+        "messages": [
+          "No embedded animation clips detected."
+        ]
+      },
+      "humanoid": false,
+      "humanoidStatus": "non-humanoid",
+      "humanoidConfidence": "low",
+      "skeleton": {
+        "skinCount": 0,
+        "jointCount": 0,
+        "skins": [],
+        "messages": [
+          "No skin/skeleton metadata detected."
+        ]
+      },
+      "morphTargets": {
+        "targetCount": 0,
+        "targetNames": [],
+        "meshes": [],
+        "messages": [
+          "No morph target metadata detected."
+        ]
+      },
+      "hierarchy": {
+        "nodeCount": 1,
+        "meshCount": 1,
+        "materialCount": 1,
+        "textureCount": 3,
+        "animationClipCount": 0,
+        "skinCount": 0,
+        "morphTargetCount": 0,
+        "rootNodeNames": [
+          "node-0"
+        ],
+        "maxDepth": 1,
+        "messages": [
+          "Detected 1 node across 1 root."
+        ]
+      },
+      "provenance": {
+        "sourcePath": "public/aura-assets/diaStadiumArch.b71a704c.glb",
+        "license": "Proprietary",
+        "licenseName": "Meshy-6 generated output (via Kiro Prism)",
+        "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+        "sourceFamily": "meshy",
+        "retrievedAt": "2026-12-13T00:37:45.000Z",
+        "evidence": [
+          "Recorded in apps/showcase-aura-diamond-3d/src/meshy-assets.ts (commit d36f6811b, \"upgrade 20 Tier 1-3 showcase games with 86 Meshy-6 PBR 3D assets\"): license Proprietary, generator Meshy-6 via Prism, source ../A-LIVE/aura3d/apps/showcase-aura-diamond-3d/assets/meshy/diaStadiumArch.glb."
+        ],
+        "checkedAt": "2026-12-13T00:37:45.000Z"
+      },
+      "modelInspection": {
+        "version": 1,
+        "status": "metadata-only"
+      },
+      "sourcePath": "public/aura-assets/diaStadiumArch.b71a704c.glb",
+      "outputPath": "public/aura-assets/diaStadiumArch.b71a704c.glb",
+      "license": "Proprietary",
+      "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+      "boundsMetadata": {
+        "min": [
+          -0.951,
+          0,
+          -0.159
+        ],
+        "max": [
+          0.951,
+          1.049,
+          0.159
+        ],
+        "size": [
+          1.902,
+          1.049,
+          0.319
+        ],
+        "center": [
+          0,
+          0.524,
+          0
+        ],
+        "maxDimension": 1.902,
+        "grounded": true
+      },
+      "materialMetadata": [
+        {
+          "name": "material-0",
+          "visible": true,
+          "readable": true,
+          "opacity": 1,
+          "reasons": []
+        }
+      ],
+      "orientation": {
+        "source": "gltf-extras",
+        "forwardAxis": "+z",
+        "upAxis": "+y",
+        "messages": [
+          "Orientation metadata detected with forwardAxis=+z and upAxis=+y."
+        ]
+      },
+      "nodeNames": [
+        "node-0"
+      ],
+      "textures": [
+        "image-0",
+        "image-1",
+        "image-2"
+      ],
+      "dependencies": [],
+      "thumbnailUrl": "/aura-assets/diaStadiumArch.thumb.svg",
+      "quality": "ungraded",
+      "role": "unknown"
+    },
+  },
+  "duneAdobeHouseA": {
+    type: "model",
+    format: "glb",
+    url: "/aura-assets/duneAdobeHouseA.15097e77.glb",
+    hash: "sha256-15097e774cc566946a8dc00f5b4cf0702bfa604366acb0d3a7cc7ed63307b661",
+    integrity: {
+      "version": 1,
+      "digest": "sha256-15097e774cc566946a8dc00f5b4cf0702bfa604366acb0d3a7cc7ed63307b661"
+    },
+    bounds: [
+      1.685,
+      1.485,
+      1.886
+    ],
+    sizeBytes: 2498284,
+    metadata: {
+      "materials": [
+        "material-0"
+      ],
+      "animations": [],
+      "animationClips": [],
+      "animationMetadata": {
+        "clipCount": 0,
+        "clips": [],
+        "messages": [
+          "No embedded animation clips detected."
+        ]
+      },
+      "humanoid": false,
+      "humanoidStatus": "non-humanoid",
+      "humanoidConfidence": "low",
+      "skeleton": {
+        "skinCount": 0,
+        "jointCount": 0,
+        "skins": [],
+        "messages": [
+          "No skin/skeleton metadata detected."
+        ]
+      },
+      "morphTargets": {
+        "targetCount": 0,
+        "targetNames": [],
+        "meshes": [],
+        "messages": [
+          "No morph target metadata detected."
+        ]
+      },
+      "hierarchy": {
+        "nodeCount": 1,
+        "meshCount": 1,
+        "materialCount": 1,
+        "textureCount": 3,
+        "animationClipCount": 0,
+        "skinCount": 0,
+        "morphTargetCount": 0,
+        "rootNodeNames": [
+          "node-0"
+        ],
+        "maxDepth": 1,
+        "messages": [
+          "Detected 1 node across 1 root."
+        ]
+      },
+      "provenance": {
+        "sourcePath": "public/aura-assets/duneAdobeHouseA.15097e77.glb",
+        "license": "Proprietary",
+        "licenseName": "Meshy-6 generated output (via Kiro Prism)",
+        "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+        "sourceFamily": "meshy",
+        "retrievedAt": "2026-12-13T00:37:45.000Z",
+        "evidence": [
+          "Recorded in apps/showcase-silt-and-signal-port/src/meshy-assets.ts (commit d36f6811b, \"upgrade 20 Tier 1-3 showcase games with 86 Meshy-6 PBR 3D assets\"): license Proprietary, generator Meshy-6 via Prism, source ../A-LIVE/aura3d/examples/silt-and-signal-port/assets/meshy/duneAdobeHouseA.glb."
+        ],
+        "checkedAt": "2026-12-13T00:37:45.000Z"
+      },
+      "modelInspection": {
+        "version": 1,
+        "status": "metadata-only"
+      },
+      "sourcePath": "public/aura-assets/duneAdobeHouseA.15097e77.glb",
+      "outputPath": "public/aura-assets/duneAdobeHouseA.15097e77.glb",
+      "license": "Proprietary",
+      "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+      "boundsMetadata": {
+        "min": [
+          -0.842,
+          0,
+          -0.943
+        ],
+        "max": [
+          0.842,
+          1.485,
+          0.943
+        ],
+        "size": [
+          1.685,
+          1.485,
+          1.886
+        ],
+        "center": [
+          0,
+          0.742,
+          0
+        ],
+        "maxDimension": 1.886,
+        "grounded": true
+      },
+      "materialMetadata": [
+        {
+          "name": "material-0",
+          "visible": true,
+          "readable": true,
+          "opacity": 1,
+          "reasons": []
+        }
+      ],
+      "orientation": {
+        "source": "gltf-extras",
+        "forwardAxis": "+z",
+        "upAxis": "+y",
+        "messages": [
+          "Orientation metadata detected with forwardAxis=+z and upAxis=+y."
+        ]
+      },
+      "nodeNames": [
+        "node-0"
+      ],
+      "textures": [
+        "image-0",
+        "image-1",
+        "image-2"
+      ],
+      "dependencies": [],
+      "thumbnailUrl": "/aura-assets/duneAdobeHouseA.thumb.svg",
+      "quality": "ungraded",
+      "role": "unknown"
+    },
+  },
+  "duneAdobeHouseB": {
+    type: "model",
+    format: "glb",
+    url: "/aura-assets/duneAdobeHouseB.189eb7e1.glb",
+    hash: "sha256-189eb7e13d16a90d3c95e47d0c3ddf882127ec4823a5704dbf4dad678066e4ce",
+    integrity: {
+      "version": 1,
+      "digest": "sha256-189eb7e13d16a90d3c95e47d0c3ddf882127ec4823a5704dbf4dad678066e4ce"
+    },
+    bounds: [
+      0.992,
+      1.903,
+      1.255
+    ],
+    sizeBytes: 2031548,
+    metadata: {
+      "materials": [
+        "material-0"
+      ],
+      "animations": [],
+      "animationClips": [],
+      "animationMetadata": {
+        "clipCount": 0,
+        "clips": [],
+        "messages": [
+          "No embedded animation clips detected."
+        ]
+      },
+      "humanoid": false,
+      "humanoidStatus": "non-humanoid",
+      "humanoidConfidence": "low",
+      "skeleton": {
+        "skinCount": 0,
+        "jointCount": 0,
+        "skins": [],
+        "messages": [
+          "No skin/skeleton metadata detected."
+        ]
+      },
+      "morphTargets": {
+        "targetCount": 0,
+        "targetNames": [],
+        "meshes": [],
+        "messages": [
+          "No morph target metadata detected."
+        ]
+      },
+      "hierarchy": {
+        "nodeCount": 1,
+        "meshCount": 1,
+        "materialCount": 1,
+        "textureCount": 3,
+        "animationClipCount": 0,
+        "skinCount": 0,
+        "morphTargetCount": 0,
+        "rootNodeNames": [
+          "node-0"
+        ],
+        "maxDepth": 1,
+        "messages": [
+          "Detected 1 node across 1 root."
+        ]
+      },
+      "provenance": {
+        "sourcePath": "public/aura-assets/duneAdobeHouseB.189eb7e1.glb",
+        "license": "Proprietary",
+        "licenseName": "Meshy-6 generated output (via Kiro Prism)",
+        "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+        "sourceFamily": "meshy",
+        "retrievedAt": "2026-12-13T00:37:45.000Z",
+        "evidence": [
+          "Recorded in apps/showcase-silt-and-signal-port/src/meshy-assets.ts (commit d36f6811b, \"upgrade 20 Tier 1-3 showcase games with 86 Meshy-6 PBR 3D assets\"): license Proprietary, generator Meshy-6 via Prism, source ../A-LIVE/aura3d/examples/silt-and-signal-port/assets/meshy/duneAdobeHouseB.glb."
+        ],
+        "checkedAt": "2026-12-13T00:37:45.000Z"
+      },
+      "modelInspection": {
+        "version": 1,
+        "status": "metadata-only"
+      },
+      "sourcePath": "public/aura-assets/duneAdobeHouseB.189eb7e1.glb",
+      "outputPath": "public/aura-assets/duneAdobeHouseB.189eb7e1.glb",
+      "license": "Proprietary",
+      "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+      "boundsMetadata": {
+        "min": [
+          -0.496,
+          0,
+          -0.627
+        ],
+        "max": [
+          0.496,
+          1.903,
+          0.627
+        ],
+        "size": [
+          0.992,
+          1.903,
+          1.255
+        ],
+        "center": [
+          0,
+          0.952,
+          0
+        ],
+        "maxDimension": 1.903,
+        "grounded": true
+      },
+      "materialMetadata": [
+        {
+          "name": "material-0",
+          "visible": true,
+          "readable": true,
+          "opacity": 1,
+          "reasons": []
+        }
+      ],
+      "orientation": {
+        "source": "gltf-extras",
+        "forwardAxis": "+z",
+        "upAxis": "+y",
+        "messages": [
+          "Orientation metadata detected with forwardAxis=+z and upAxis=+y."
+        ]
+      },
+      "nodeNames": [
+        "node-0"
+      ],
+      "textures": [
+        "image-0",
+        "image-1",
+        "image-2"
+      ],
+      "dependencies": [],
+      "thumbnailUrl": "/aura-assets/duneAdobeHouseB.thumb.svg",
+      "quality": "ungraded",
+      "role": "unknown"
+    },
+  },
   "duneBannerMast": {
     type: "model",
     format: "glb",
@@ -30899,6 +33055,144 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
       "role": "character"
     },
   },
+  "duneRuinPillar": {
+    type: "model",
+    format: "glb",
+    url: "/aura-assets/duneRuinPillar.4d64646a.glb",
+    hash: "sha256-4d64646a3c76bd60f574e6d82da7fb9871b43fe193ada4020fb54c939aa44d9d",
+    integrity: {
+      "version": 1,
+      "digest": "sha256-4d64646a3c76bd60f574e6d82da7fb9871b43fe193ada4020fb54c939aa44d9d"
+    },
+    bounds: [
+      1.217,
+      1.902,
+      1.216
+    ],
+    sizeBytes: 1946160,
+    metadata: {
+      "materials": [
+        "material-0"
+      ],
+      "animations": [],
+      "animationClips": [],
+      "animationMetadata": {
+        "clipCount": 0,
+        "clips": [],
+        "messages": [
+          "No embedded animation clips detected."
+        ]
+      },
+      "humanoid": false,
+      "humanoidStatus": "non-humanoid",
+      "humanoidConfidence": "low",
+      "skeleton": {
+        "skinCount": 0,
+        "jointCount": 0,
+        "skins": [],
+        "messages": [
+          "No skin/skeleton metadata detected."
+        ]
+      },
+      "morphTargets": {
+        "targetCount": 0,
+        "targetNames": [],
+        "meshes": [],
+        "messages": [
+          "No morph target metadata detected."
+        ]
+      },
+      "hierarchy": {
+        "nodeCount": 1,
+        "meshCount": 1,
+        "materialCount": 1,
+        "textureCount": 3,
+        "animationClipCount": 0,
+        "skinCount": 0,
+        "morphTargetCount": 0,
+        "rootNodeNames": [
+          "node-0"
+        ],
+        "maxDepth": 1,
+        "messages": [
+          "Detected 1 node across 1 root."
+        ]
+      },
+      "provenance": {
+        "sourcePath": "public/aura-assets/duneRuinPillar.4d64646a.glb",
+        "license": "Proprietary",
+        "licenseName": "Meshy-6 generated output (via Kiro Prism)",
+        "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+        "sourceFamily": "meshy",
+        "retrievedAt": "2026-12-13T00:37:45.000Z",
+        "evidence": [
+          "Recorded in apps/showcase-silt-and-signal-port/src/meshy-assets.ts (commit d36f6811b, \"upgrade 20 Tier 1-3 showcase games with 86 Meshy-6 PBR 3D assets\"): license Proprietary, generator Meshy-6 via Prism, source ../A-LIVE/aura3d/examples/silt-and-signal-port/assets/meshy/duneRuinPillar.glb."
+        ],
+        "checkedAt": "2026-12-13T00:37:45.000Z"
+      },
+      "modelInspection": {
+        "version": 1,
+        "status": "metadata-only"
+      },
+      "sourcePath": "public/aura-assets/duneRuinPillar.4d64646a.glb",
+      "outputPath": "public/aura-assets/duneRuinPillar.4d64646a.glb",
+      "license": "Proprietary",
+      "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+      "boundsMetadata": {
+        "min": [
+          -0.608,
+          0,
+          -0.608
+        ],
+        "max": [
+          0.608,
+          1.902,
+          0.608
+        ],
+        "size": [
+          1.217,
+          1.902,
+          1.216
+        ],
+        "center": [
+          0,
+          0.951,
+          0
+        ],
+        "maxDimension": 1.902,
+        "grounded": true
+      },
+      "materialMetadata": [
+        {
+          "name": "material-0",
+          "visible": true,
+          "readable": true,
+          "opacity": 1,
+          "reasons": []
+        }
+      ],
+      "orientation": {
+        "source": "gltf-extras",
+        "forwardAxis": "+z",
+        "upAxis": "+y",
+        "messages": [
+          "Orientation metadata detected with forwardAxis=+z and upAxis=+y."
+        ]
+      },
+      "nodeNames": [
+        "node-0"
+      ],
+      "textures": [
+        "image-0",
+        "image-1",
+        "image-2"
+      ],
+      "dependencies": [],
+      "thumbnailUrl": "/aura-assets/duneRuinPillar.thumb.svg",
+      "quality": "ungraded",
+      "role": "unknown"
+    },
+  },
   "duneSignalPylon": {
     type: "model",
     format: "glb",
@@ -31319,6 +33613,144 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
       "role": "set-dressing"
     },
   },
+  "duneStoneArch": {
+    type: "model",
+    format: "glb",
+    url: "/aura-assets/duneStoneArch.eaf015b4.glb",
+    hash: "sha256-eaf015b4fdfb0845453f2874f7666640aca84e9a51ce47f5e55abfdd3953a9ec",
+    integrity: {
+      "version": 1,
+      "digest": "sha256-eaf015b4fdfb0845453f2874f7666640aca84e9a51ce47f5e55abfdd3953a9ec"
+    },
+    bounds: [
+      1.903,
+      1.779,
+      0.693
+    ],
+    sizeBytes: 2866668,
+    metadata: {
+      "materials": [
+        "material-0"
+      ],
+      "animations": [],
+      "animationClips": [],
+      "animationMetadata": {
+        "clipCount": 0,
+        "clips": [],
+        "messages": [
+          "No embedded animation clips detected."
+        ]
+      },
+      "humanoid": false,
+      "humanoidStatus": "non-humanoid",
+      "humanoidConfidence": "low",
+      "skeleton": {
+        "skinCount": 0,
+        "jointCount": 0,
+        "skins": [],
+        "messages": [
+          "No skin/skeleton metadata detected."
+        ]
+      },
+      "morphTargets": {
+        "targetCount": 0,
+        "targetNames": [],
+        "meshes": [],
+        "messages": [
+          "No morph target metadata detected."
+        ]
+      },
+      "hierarchy": {
+        "nodeCount": 1,
+        "meshCount": 1,
+        "materialCount": 1,
+        "textureCount": 3,
+        "animationClipCount": 0,
+        "skinCount": 0,
+        "morphTargetCount": 0,
+        "rootNodeNames": [
+          "node-0"
+        ],
+        "maxDepth": 1,
+        "messages": [
+          "Detected 1 node across 1 root."
+        ]
+      },
+      "provenance": {
+        "sourcePath": "public/aura-assets/duneStoneArch.eaf015b4.glb",
+        "license": "Proprietary",
+        "licenseName": "Meshy-6 generated output (via Kiro Prism)",
+        "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+        "sourceFamily": "meshy",
+        "retrievedAt": "2026-12-13T00:37:45.000Z",
+        "evidence": [
+          "Recorded in apps/showcase-silt-and-signal-port/src/meshy-assets.ts (commit d36f6811b, \"upgrade 20 Tier 1-3 showcase games with 86 Meshy-6 PBR 3D assets\"): license Proprietary, generator Meshy-6 via Prism, source ../A-LIVE/aura3d/examples/silt-and-signal-port/assets/meshy/duneStoneArch.glb."
+        ],
+        "checkedAt": "2026-12-13T00:37:45.000Z"
+      },
+      "modelInspection": {
+        "version": 1,
+        "status": "metadata-only"
+      },
+      "sourcePath": "public/aura-assets/duneStoneArch.eaf015b4.glb",
+      "outputPath": "public/aura-assets/duneStoneArch.eaf015b4.glb",
+      "license": "Proprietary",
+      "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+      "boundsMetadata": {
+        "min": [
+          -0.952,
+          0,
+          -0.346
+        ],
+        "max": [
+          0.952,
+          1.779,
+          0.346
+        ],
+        "size": [
+          1.903,
+          1.779,
+          0.693
+        ],
+        "center": [
+          0,
+          0.889,
+          0
+        ],
+        "maxDimension": 1.903,
+        "grounded": true
+      },
+      "materialMetadata": [
+        {
+          "name": "material-0",
+          "visible": true,
+          "readable": true,
+          "opacity": 1,
+          "reasons": []
+        }
+      ],
+      "orientation": {
+        "source": "gltf-extras",
+        "forwardAxis": "+z",
+        "upAxis": "+y",
+        "messages": [
+          "Orientation metadata detected with forwardAxis=+z and upAxis=+y."
+        ]
+      },
+      "nodeNames": [
+        "node-0"
+      ],
+      "textures": [
+        "image-0",
+        "image-1",
+        "image-2"
+      ],
+      "dependencies": [],
+      "thumbnailUrl": "/aura-assets/duneStoneArch.thumb.svg",
+      "quality": "ungraded",
+      "role": "unknown"
+    },
+  },
   "duneTowShell": {
     type: "model",
     format: "glb",
@@ -31597,6 +34029,144 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
       "thumbnailUrl": "/aura-assets/duneViaduct.thumb.svg",
       "quality": "candidate",
       "role": "backdrop"
+    },
+  },
+  "duneWindmill": {
+    type: "model",
+    format: "glb",
+    url: "/aura-assets/duneWindmill.cb794ea6.glb",
+    hash: "sha256-cb794ea6c293536855c677a034f1635af808886cada9708a24e897ae7bb60b6b",
+    integrity: {
+      "version": 1,
+      "digest": "sha256-cb794ea6c293536855c677a034f1635af808886cada9708a24e897ae7bb60b6b"
+    },
+    bounds: [
+      0.891,
+      1.905,
+      0.75
+    ],
+    sizeBytes: 2769224,
+    metadata: {
+      "materials": [
+        "material-0"
+      ],
+      "animations": [],
+      "animationClips": [],
+      "animationMetadata": {
+        "clipCount": 0,
+        "clips": [],
+        "messages": [
+          "No embedded animation clips detected."
+        ]
+      },
+      "humanoid": false,
+      "humanoidStatus": "non-humanoid",
+      "humanoidConfidence": "low",
+      "skeleton": {
+        "skinCount": 0,
+        "jointCount": 0,
+        "skins": [],
+        "messages": [
+          "No skin/skeleton metadata detected."
+        ]
+      },
+      "morphTargets": {
+        "targetCount": 0,
+        "targetNames": [],
+        "meshes": [],
+        "messages": [
+          "No morph target metadata detected."
+        ]
+      },
+      "hierarchy": {
+        "nodeCount": 1,
+        "meshCount": 1,
+        "materialCount": 1,
+        "textureCount": 3,
+        "animationClipCount": 0,
+        "skinCount": 0,
+        "morphTargetCount": 0,
+        "rootNodeNames": [
+          "node-0"
+        ],
+        "maxDepth": 1,
+        "messages": [
+          "Detected 1 node across 1 root."
+        ]
+      },
+      "provenance": {
+        "sourcePath": "public/aura-assets/duneWindmill.cb794ea6.glb",
+        "license": "Proprietary",
+        "licenseName": "Meshy-6 generated output (via Kiro Prism)",
+        "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+        "sourceFamily": "meshy",
+        "retrievedAt": "2026-12-13T00:37:45.000Z",
+        "evidence": [
+          "Recorded in apps/showcase-silt-and-signal-port/src/meshy-assets.ts (commit d36f6811b, \"upgrade 20 Tier 1-3 showcase games with 86 Meshy-6 PBR 3D assets\"): license Proprietary, generator Meshy-6 via Prism, source ../A-LIVE/aura3d/examples/silt-and-signal-port/assets/meshy/duneWindmill.glb."
+        ],
+        "checkedAt": "2026-12-13T00:37:45.000Z"
+      },
+      "modelInspection": {
+        "version": 1,
+        "status": "metadata-only"
+      },
+      "sourcePath": "public/aura-assets/duneWindmill.cb794ea6.glb",
+      "outputPath": "public/aura-assets/duneWindmill.cb794ea6.glb",
+      "license": "Proprietary",
+      "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+      "boundsMetadata": {
+        "min": [
+          -0.446,
+          0,
+          -0.375
+        ],
+        "max": [
+          0.446,
+          1.905,
+          0.375
+        ],
+        "size": [
+          0.891,
+          1.905,
+          0.75
+        ],
+        "center": [
+          0,
+          0.952,
+          0
+        ],
+        "maxDimension": 1.905,
+        "grounded": true
+      },
+      "materialMetadata": [
+        {
+          "name": "material-0",
+          "visible": true,
+          "readable": true,
+          "opacity": 1,
+          "reasons": []
+        }
+      ],
+      "orientation": {
+        "source": "gltf-extras",
+        "forwardAxis": "+z",
+        "upAxis": "+y",
+        "messages": [
+          "Orientation metadata detected with forwardAxis=+z and upAxis=+y."
+        ]
+      },
+      "nodeNames": [
+        "node-0"
+      ],
+      "textures": [
+        "image-0",
+        "image-1",
+        "image-2"
+      ],
+      "dependencies": [],
+      "thumbnailUrl": "/aura-assets/duneWindmill.thumb.svg",
+      "quality": "ungraded",
+      "role": "unknown"
     },
   },
   "fcIdolAwayA": {
@@ -36698,6 +39268,282 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
       "role": "set-dressing"
     },
   },
+  "gcCityTowerA": {
+    type: "model",
+    format: "glb",
+    url: "/aura-assets/gcCityTowerA.aac0f382.glb",
+    hash: "sha256-aac0f38269ddc75ff9edabf559f42bb365b78af8dc943342daa021702cbb9219",
+    integrity: {
+      "version": 1,
+      "digest": "sha256-aac0f38269ddc75ff9edabf559f42bb365b78af8dc943342daa021702cbb9219"
+    },
+    bounds: [
+      0.925,
+      1.901,
+      1.009
+    ],
+    sizeBytes: 3856528,
+    metadata: {
+      "materials": [
+        "material-0"
+      ],
+      "animations": [],
+      "animationClips": [],
+      "animationMetadata": {
+        "clipCount": 0,
+        "clips": [],
+        "messages": [
+          "No embedded animation clips detected."
+        ]
+      },
+      "humanoid": false,
+      "humanoidStatus": "non-humanoid",
+      "humanoidConfidence": "low",
+      "skeleton": {
+        "skinCount": 0,
+        "jointCount": 0,
+        "skins": [],
+        "messages": [
+          "No skin/skeleton metadata detected."
+        ]
+      },
+      "morphTargets": {
+        "targetCount": 0,
+        "targetNames": [],
+        "meshes": [],
+        "messages": [
+          "No morph target metadata detected."
+        ]
+      },
+      "hierarchy": {
+        "nodeCount": 1,
+        "meshCount": 1,
+        "materialCount": 1,
+        "textureCount": 3,
+        "animationClipCount": 0,
+        "skinCount": 0,
+        "morphTargetCount": 0,
+        "rootNodeNames": [
+          "node-0"
+        ],
+        "maxDepth": 1,
+        "messages": [
+          "Detected 1 node across 1 root."
+        ]
+      },
+      "provenance": {
+        "sourcePath": "public/aura-assets/gcCityTowerA.aac0f382.glb",
+        "license": "Proprietary",
+        "licenseName": "Meshy-6 generated output (via Kiro Prism)",
+        "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+        "sourceFamily": "meshy",
+        "retrievedAt": "2026-12-13T00:37:45.000Z",
+        "evidence": [
+          "Recorded in apps/showcase-drift-and-deliver-port/src/meshy-assets.ts (commit d36f6811b, \"upgrade 20 Tier 1-3 showcase games with 86 Meshy-6 PBR 3D assets\"): license Proprietary, generator Meshy-6 via Prism, source ../A-LIVE/aura3d/examples/drift-and-deliver-port/assets/meshy/gcCityTowerA.glb."
+        ],
+        "checkedAt": "2026-12-13T00:37:45.000Z"
+      },
+      "modelInspection": {
+        "version": 1,
+        "status": "metadata-only"
+      },
+      "sourcePath": "public/aura-assets/gcCityTowerA.aac0f382.glb",
+      "outputPath": "public/aura-assets/gcCityTowerA.aac0f382.glb",
+      "license": "Proprietary",
+      "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+      "boundsMetadata": {
+        "min": [
+          -0.462,
+          0,
+          -0.504
+        ],
+        "max": [
+          0.462,
+          1.901,
+          0.504
+        ],
+        "size": [
+          0.925,
+          1.901,
+          1.009
+        ],
+        "center": [
+          0,
+          0.95,
+          0
+        ],
+        "maxDimension": 1.901,
+        "grounded": true
+      },
+      "materialMetadata": [
+        {
+          "name": "material-0",
+          "visible": true,
+          "readable": true,
+          "opacity": 1,
+          "reasons": []
+        }
+      ],
+      "orientation": {
+        "source": "gltf-extras",
+        "forwardAxis": "+z",
+        "upAxis": "+y",
+        "messages": [
+          "Orientation metadata detected with forwardAxis=+z and upAxis=+y."
+        ]
+      },
+      "nodeNames": [
+        "node-0"
+      ],
+      "textures": [
+        "image-0",
+        "image-1",
+        "image-2"
+      ],
+      "dependencies": [],
+      "thumbnailUrl": "/aura-assets/gcCityTowerA.thumb.svg",
+      "quality": "ungraded",
+      "role": "unknown"
+    },
+  },
+  "gcCityTowerB": {
+    type: "model",
+    format: "glb",
+    url: "/aura-assets/gcCityTowerB.debfbc94.glb",
+    hash: "sha256-debfbc94594236d5e23c39b73a63e293444dae949b71cd29af38abf036ae4dbf",
+    integrity: {
+      "version": 1,
+      "digest": "sha256-debfbc94594236d5e23c39b73a63e293444dae949b71cd29af38abf036ae4dbf"
+    },
+    bounds: [
+      1.895,
+      1.903,
+      0.798
+    ],
+    sizeBytes: 3405724,
+    metadata: {
+      "materials": [
+        "material-0"
+      ],
+      "animations": [],
+      "animationClips": [],
+      "animationMetadata": {
+        "clipCount": 0,
+        "clips": [],
+        "messages": [
+          "No embedded animation clips detected."
+        ]
+      },
+      "humanoid": false,
+      "humanoidStatus": "non-humanoid",
+      "humanoidConfidence": "low",
+      "skeleton": {
+        "skinCount": 0,
+        "jointCount": 0,
+        "skins": [],
+        "messages": [
+          "No skin/skeleton metadata detected."
+        ]
+      },
+      "morphTargets": {
+        "targetCount": 0,
+        "targetNames": [],
+        "meshes": [],
+        "messages": [
+          "No morph target metadata detected."
+        ]
+      },
+      "hierarchy": {
+        "nodeCount": 1,
+        "meshCount": 1,
+        "materialCount": 1,
+        "textureCount": 3,
+        "animationClipCount": 0,
+        "skinCount": 0,
+        "morphTargetCount": 0,
+        "rootNodeNames": [
+          "node-0"
+        ],
+        "maxDepth": 1,
+        "messages": [
+          "Detected 1 node across 1 root."
+        ]
+      },
+      "provenance": {
+        "sourcePath": "public/aura-assets/gcCityTowerB.debfbc94.glb",
+        "license": "Proprietary",
+        "licenseName": "Meshy-6 generated output (via Kiro Prism)",
+        "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+        "sourceFamily": "meshy",
+        "retrievedAt": "2026-12-13T00:37:45.000Z",
+        "evidence": [
+          "Recorded in apps/showcase-drift-and-deliver-port/src/meshy-assets.ts (commit d36f6811b, \"upgrade 20 Tier 1-3 showcase games with 86 Meshy-6 PBR 3D assets\"): license Proprietary, generator Meshy-6 via Prism, source ../A-LIVE/aura3d/examples/drift-and-deliver-port/assets/meshy/gcCityTowerB.glb."
+        ],
+        "checkedAt": "2026-12-13T00:37:45.000Z"
+      },
+      "modelInspection": {
+        "version": 1,
+        "status": "metadata-only"
+      },
+      "sourcePath": "public/aura-assets/gcCityTowerB.debfbc94.glb",
+      "outputPath": "public/aura-assets/gcCityTowerB.debfbc94.glb",
+      "license": "Proprietary",
+      "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+      "boundsMetadata": {
+        "min": [
+          -0.948,
+          0,
+          -0.399
+        ],
+        "max": [
+          0.948,
+          1.903,
+          0.399
+        ],
+        "size": [
+          1.895,
+          1.903,
+          0.798
+        ],
+        "center": [
+          0,
+          0.951,
+          0
+        ],
+        "maxDimension": 1.903,
+        "grounded": true
+      },
+      "materialMetadata": [
+        {
+          "name": "material-0",
+          "visible": true,
+          "readable": true,
+          "opacity": 1,
+          "reasons": []
+        }
+      ],
+      "orientation": {
+        "source": "gltf-extras",
+        "forwardAxis": "+z",
+        "upAxis": "+y",
+        "messages": [
+          "Orientation metadata detected with forwardAxis=+z and upAxis=+y."
+        ]
+      },
+      "nodeNames": [
+        "node-0"
+      ],
+      "textures": [
+        "image-0",
+        "image-1",
+        "image-2"
+      ],
+      "dependencies": [],
+      "thumbnailUrl": "/aura-assets/gcCityTowerB.thumb.svg",
+      "quality": "ungraded",
+      "role": "unknown"
+    },
+  },
   "gcClocktower": {
     type: "model",
     format: "glb",
@@ -37112,6 +39958,144 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
       "thumbnailUrl": "/aura-assets/gcCruiser.thumb.svg",
       "quality": "candidate",
       "role": "vehicle"
+    },
+  },
+  "gcGemCache": {
+    type: "model",
+    format: "glb",
+    url: "/aura-assets/gcGemCache.f1b7f002.glb",
+    hash: "sha256-f1b7f002ba4bd3354431ab5cc00eb00ab565c5415ed9a7dfd4b9d0653d0dd2dc",
+    integrity: {
+      "version": 1,
+      "digest": "sha256-f1b7f002ba4bd3354431ab5cc00eb00ab565c5415ed9a7dfd4b9d0653d0dd2dc"
+    },
+    bounds: [
+      1.036,
+      1.903,
+      0.939
+    ],
+    sizeBytes: 2503288,
+    metadata: {
+      "materials": [
+        "material-0"
+      ],
+      "animations": [],
+      "animationClips": [],
+      "animationMetadata": {
+        "clipCount": 0,
+        "clips": [],
+        "messages": [
+          "No embedded animation clips detected."
+        ]
+      },
+      "humanoid": false,
+      "humanoidStatus": "non-humanoid",
+      "humanoidConfidence": "low",
+      "skeleton": {
+        "skinCount": 0,
+        "jointCount": 0,
+        "skins": [],
+        "messages": [
+          "No skin/skeleton metadata detected."
+        ]
+      },
+      "morphTargets": {
+        "targetCount": 0,
+        "targetNames": [],
+        "meshes": [],
+        "messages": [
+          "No morph target metadata detected."
+        ]
+      },
+      "hierarchy": {
+        "nodeCount": 1,
+        "meshCount": 1,
+        "materialCount": 1,
+        "textureCount": 3,
+        "animationClipCount": 0,
+        "skinCount": 0,
+        "morphTargetCount": 0,
+        "rootNodeNames": [
+          "node-0"
+        ],
+        "maxDepth": 1,
+        "messages": [
+          "Detected 1 node across 1 root."
+        ]
+      },
+      "provenance": {
+        "sourcePath": "public/aura-assets/gcGemCache.f1b7f002.glb",
+        "license": "Proprietary",
+        "licenseName": "Meshy-6 generated output (via Kiro Prism)",
+        "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+        "sourceFamily": "meshy",
+        "retrievedAt": "2026-12-13T00:37:45.000Z",
+        "evidence": [
+          "Recorded in apps/showcase-dot-dash-3d/src/meshy-assets.ts (commit d36f6811b, \"upgrade 20 Tier 1-3 showcase games with 86 Meshy-6 PBR 3D assets\"): license Proprietary, generator Meshy-6 via Prism, source ../A-LIVE/aura3d/apps/showcase-dot-dash-3d/assets/meshy/gcGemCache.glb."
+        ],
+        "checkedAt": "2026-12-13T00:37:45.000Z"
+      },
+      "modelInspection": {
+        "version": 1,
+        "status": "metadata-only"
+      },
+      "sourcePath": "public/aura-assets/gcGemCache.f1b7f002.glb",
+      "outputPath": "public/aura-assets/gcGemCache.f1b7f002.glb",
+      "license": "Proprietary",
+      "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+      "boundsMetadata": {
+        "min": [
+          -0.518,
+          0,
+          -0.47
+        ],
+        "max": [
+          0.518,
+          1.903,
+          0.47
+        ],
+        "size": [
+          1.036,
+          1.903,
+          0.939
+        ],
+        "center": [
+          0,
+          0.951,
+          0
+        ],
+        "maxDimension": 1.903,
+        "grounded": true
+      },
+      "materialMetadata": [
+        {
+          "name": "material-0",
+          "visible": true,
+          "readable": true,
+          "opacity": 1,
+          "reasons": []
+        }
+      ],
+      "orientation": {
+        "source": "gltf-extras",
+        "forwardAxis": "+z",
+        "upAxis": "+y",
+        "messages": [
+          "Orientation metadata detected with forwardAxis=+z and upAxis=+y."
+        ]
+      },
+      "nodeNames": [
+        "node-0"
+      ],
+      "textures": [
+        "image-0",
+        "image-1",
+        "image-2"
+      ],
+      "dependencies": [],
+      "thumbnailUrl": "/aura-assets/gcGemCache.thumb.svg",
+      "quality": "ungraded",
+      "role": "unknown"
     },
   },
   "gcHatchMint": {
@@ -37530,6 +40514,144 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
       "role": "set-dressing"
     },
   },
+  "gcHeroDrone": {
+    type: "model",
+    format: "glb",
+    url: "/aura-assets/gcHeroDrone.22144717.glb",
+    hash: "sha256-22144717a21d9d7c649cbf823a6db69303ac6dc81b80eb548348d48cae68221c",
+    integrity: {
+      "version": 1,
+      "digest": "sha256-22144717a21d9d7c649cbf823a6db69303ac6dc81b80eb548348d48cae68221c"
+    },
+    bounds: [
+      1.904,
+      1.414,
+      1.192
+    ],
+    sizeBytes: 3332180,
+    metadata: {
+      "materials": [
+        "material-0"
+      ],
+      "animations": [],
+      "animationClips": [],
+      "animationMetadata": {
+        "clipCount": 0,
+        "clips": [],
+        "messages": [
+          "No embedded animation clips detected."
+        ]
+      },
+      "humanoid": false,
+      "humanoidStatus": "non-humanoid",
+      "humanoidConfidence": "low",
+      "skeleton": {
+        "skinCount": 0,
+        "jointCount": 0,
+        "skins": [],
+        "messages": [
+          "No skin/skeleton metadata detected."
+        ]
+      },
+      "morphTargets": {
+        "targetCount": 0,
+        "targetNames": [],
+        "meshes": [],
+        "messages": [
+          "No morph target metadata detected."
+        ]
+      },
+      "hierarchy": {
+        "nodeCount": 1,
+        "meshCount": 1,
+        "materialCount": 1,
+        "textureCount": 3,
+        "animationClipCount": 0,
+        "skinCount": 0,
+        "morphTargetCount": 0,
+        "rootNodeNames": [
+          "node-0"
+        ],
+        "maxDepth": 1,
+        "messages": [
+          "Detected 1 node across 1 root."
+        ]
+      },
+      "provenance": {
+        "sourcePath": "public/aura-assets/gcHeroDrone.22144717.glb",
+        "license": "Proprietary",
+        "licenseName": "Meshy-6 generated output (via Kiro Prism)",
+        "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+        "sourceFamily": "meshy",
+        "retrievedAt": "2026-12-13T00:37:45.000Z",
+        "evidence": [
+          "Recorded in apps/showcase-dot-dash-3d/src/meshy-assets.ts (commit d36f6811b, \"upgrade 20 Tier 1-3 showcase games with 86 Meshy-6 PBR 3D assets\"): license Proprietary, generator Meshy-6 via Prism, source ../A-LIVE/aura3d/apps/showcase-dot-dash-3d/assets/meshy/gcHeroDrone.glb."
+        ],
+        "checkedAt": "2026-12-13T00:37:45.000Z"
+      },
+      "modelInspection": {
+        "version": 1,
+        "status": "metadata-only"
+      },
+      "sourcePath": "public/aura-assets/gcHeroDrone.22144717.glb",
+      "outputPath": "public/aura-assets/gcHeroDrone.22144717.glb",
+      "license": "Proprietary",
+      "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+      "boundsMetadata": {
+        "min": [
+          -0.952,
+          0,
+          -0.596
+        ],
+        "max": [
+          0.952,
+          1.414,
+          0.596
+        ],
+        "size": [
+          1.904,
+          1.414,
+          1.192
+        ],
+        "center": [
+          0,
+          0.707,
+          0
+        ],
+        "maxDimension": 1.904,
+        "grounded": true
+      },
+      "materialMetadata": [
+        {
+          "name": "material-0",
+          "visible": true,
+          "readable": true,
+          "opacity": 1,
+          "reasons": []
+        }
+      ],
+      "orientation": {
+        "source": "gltf-extras",
+        "forwardAxis": "+z",
+        "upAxis": "+y",
+        "messages": [
+          "Orientation metadata detected with forwardAxis=+z and upAxis=+y."
+        ]
+      },
+      "nodeNames": [
+        "node-0"
+      ],
+      "textures": [
+        "image-0",
+        "image-1",
+        "image-2"
+      ],
+      "dependencies": [],
+      "thumbnailUrl": "/aura-assets/gcHeroDrone.thumb.svg",
+      "quality": "ungraded",
+      "role": "unknown"
+    },
+  },
   "gcHydrant": {
     type: "model",
     format: "glb",
@@ -37808,6 +40930,144 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
       "thumbnailUrl": "/aura-assets/gcLighthouse.thumb.svg",
       "quality": "candidate",
       "role": "backdrop"
+    },
+  },
+  "gcMicrochipTower": {
+    type: "model",
+    format: "glb",
+    url: "/aura-assets/gcMicrochipTower.23ae9836.glb",
+    hash: "sha256-23ae9836e8a2cae6e7123d2e364f243e640ed2035db273a176580ccf99d35848",
+    integrity: {
+      "version": 1,
+      "digest": "sha256-23ae9836e8a2cae6e7123d2e364f243e640ed2035db273a176580ccf99d35848"
+    },
+    bounds: [
+      1.164,
+      1.903,
+      1.16
+    ],
+    sizeBytes: 3610420,
+    metadata: {
+      "materials": [
+        "material-0"
+      ],
+      "animations": [],
+      "animationClips": [],
+      "animationMetadata": {
+        "clipCount": 0,
+        "clips": [],
+        "messages": [
+          "No embedded animation clips detected."
+        ]
+      },
+      "humanoid": false,
+      "humanoidStatus": "non-humanoid",
+      "humanoidConfidence": "low",
+      "skeleton": {
+        "skinCount": 0,
+        "jointCount": 0,
+        "skins": [],
+        "messages": [
+          "No skin/skeleton metadata detected."
+        ]
+      },
+      "morphTargets": {
+        "targetCount": 0,
+        "targetNames": [],
+        "meshes": [],
+        "messages": [
+          "No morph target metadata detected."
+        ]
+      },
+      "hierarchy": {
+        "nodeCount": 1,
+        "meshCount": 1,
+        "materialCount": 1,
+        "textureCount": 3,
+        "animationClipCount": 0,
+        "skinCount": 0,
+        "morphTargetCount": 0,
+        "rootNodeNames": [
+          "node-0"
+        ],
+        "maxDepth": 1,
+        "messages": [
+          "Detected 1 node across 1 root."
+        ]
+      },
+      "provenance": {
+        "sourcePath": "public/aura-assets/gcMicrochipTower.23ae9836.glb",
+        "license": "Proprietary",
+        "licenseName": "Meshy-6 generated output (via Kiro Prism)",
+        "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+        "sourceFamily": "meshy",
+        "retrievedAt": "2026-12-13T00:37:45.000Z",
+        "evidence": [
+          "Recorded in apps/showcase-dot-dash-3d/src/meshy-assets.ts (commit d36f6811b, \"upgrade 20 Tier 1-3 showcase games with 86 Meshy-6 PBR 3D assets\"): license Proprietary, generator Meshy-6 via Prism, source ../A-LIVE/aura3d/apps/showcase-dot-dash-3d/assets/meshy/gcMicrochipTower.glb."
+        ],
+        "checkedAt": "2026-12-13T00:37:45.000Z"
+      },
+      "modelInspection": {
+        "version": 1,
+        "status": "metadata-only"
+      },
+      "sourcePath": "public/aura-assets/gcMicrochipTower.23ae9836.glb",
+      "outputPath": "public/aura-assets/gcMicrochipTower.23ae9836.glb",
+      "license": "Proprietary",
+      "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+      "boundsMetadata": {
+        "min": [
+          -0.582,
+          0,
+          -0.58
+        ],
+        "max": [
+          0.582,
+          1.903,
+          0.58
+        ],
+        "size": [
+          1.164,
+          1.903,
+          1.16
+        ],
+        "center": [
+          0,
+          0.951,
+          0
+        ],
+        "maxDimension": 1.903,
+        "grounded": true
+      },
+      "materialMetadata": [
+        {
+          "name": "material-0",
+          "visible": true,
+          "readable": true,
+          "opacity": 1,
+          "reasons": []
+        }
+      ],
+      "orientation": {
+        "source": "gltf-extras",
+        "forwardAxis": "+z",
+        "upAxis": "+y",
+        "messages": [
+          "Orientation metadata detected with forwardAxis=+z and upAxis=+y."
+        ]
+      },
+      "nodeNames": [
+        "node-0"
+      ],
+      "textures": [
+        "image-0",
+        "image-1",
+        "image-2"
+      ],
+      "dependencies": [],
+      "thumbnailUrl": "/aura-assets/gcMicrochipTower.thumb.svg",
+      "quality": "ungraded",
+      "role": "unknown"
     },
   },
   "gcPalm": {
@@ -39204,6 +42464,834 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
       "thumbnailUrl": "/aura-assets/gcSedanCoral.thumb.svg",
       "quality": "candidate",
       "role": "vehicle"
+    },
+  },
+  "gcSentryAmbusher": {
+    type: "model",
+    format: "glb",
+    url: "/aura-assets/gcSentryAmbusher.0104662d.glb",
+    hash: "sha256-0104662da852886ca17846c22f77ad636f6f619d552e257056337ee79945141b",
+    integrity: {
+      "version": 1,
+      "digest": "sha256-0104662da852886ca17846c22f77ad636f6f619d552e257056337ee79945141b"
+    },
+    bounds: [
+      1.902,
+      0.557,
+      1.845
+    ],
+    sizeBytes: 2210404,
+    metadata: {
+      "materials": [
+        "material-0"
+      ],
+      "animations": [],
+      "animationClips": [],
+      "animationMetadata": {
+        "clipCount": 0,
+        "clips": [],
+        "messages": [
+          "No embedded animation clips detected."
+        ]
+      },
+      "humanoid": false,
+      "humanoidStatus": "non-humanoid",
+      "humanoidConfidence": "low",
+      "skeleton": {
+        "skinCount": 0,
+        "jointCount": 0,
+        "skins": [],
+        "messages": [
+          "No skin/skeleton metadata detected."
+        ]
+      },
+      "morphTargets": {
+        "targetCount": 0,
+        "targetNames": [],
+        "meshes": [],
+        "messages": [
+          "No morph target metadata detected."
+        ]
+      },
+      "hierarchy": {
+        "nodeCount": 1,
+        "meshCount": 1,
+        "materialCount": 1,
+        "textureCount": 3,
+        "animationClipCount": 0,
+        "skinCount": 0,
+        "morphTargetCount": 0,
+        "rootNodeNames": [
+          "node-0"
+        ],
+        "maxDepth": 1,
+        "messages": [
+          "Detected 1 node across 1 root."
+        ]
+      },
+      "provenance": {
+        "sourcePath": "public/aura-assets/gcSentryAmbusher.0104662d.glb",
+        "license": "Proprietary",
+        "licenseName": "Meshy-6 generated output (via Kiro Prism)",
+        "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+        "sourceFamily": "meshy",
+        "retrievedAt": "2026-12-13T00:37:45.000Z",
+        "evidence": [
+          "Recorded in apps/showcase-dot-dash-3d/src/meshy-assets.ts (commit d36f6811b, \"upgrade 20 Tier 1-3 showcase games with 86 Meshy-6 PBR 3D assets\"): license Proprietary, generator Meshy-6 via Prism, source ../A-LIVE/aura3d/apps/showcase-dot-dash-3d/assets/meshy/gcSentryAmbusher.glb."
+        ],
+        "checkedAt": "2026-12-13T00:37:45.000Z"
+      },
+      "modelInspection": {
+        "version": 1,
+        "status": "metadata-only"
+      },
+      "sourcePath": "public/aura-assets/gcSentryAmbusher.0104662d.glb",
+      "outputPath": "public/aura-assets/gcSentryAmbusher.0104662d.glb",
+      "license": "Proprietary",
+      "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+      "boundsMetadata": {
+        "min": [
+          -0.951,
+          0,
+          -0.922
+        ],
+        "max": [
+          0.951,
+          0.557,
+          0.922
+        ],
+        "size": [
+          1.902,
+          0.557,
+          1.845
+        ],
+        "center": [
+          0,
+          0.279,
+          0
+        ],
+        "maxDimension": 1.902,
+        "grounded": true
+      },
+      "materialMetadata": [
+        {
+          "name": "material-0",
+          "visible": true,
+          "readable": true,
+          "opacity": 1,
+          "reasons": []
+        }
+      ],
+      "orientation": {
+        "source": "gltf-extras",
+        "forwardAxis": "+z",
+        "upAxis": "+y",
+        "messages": [
+          "Orientation metadata detected with forwardAxis=+z and upAxis=+y."
+        ]
+      },
+      "nodeNames": [
+        "node-0"
+      ],
+      "textures": [
+        "image-0",
+        "image-1",
+        "image-2"
+      ],
+      "dependencies": [],
+      "thumbnailUrl": "/aura-assets/gcSentryAmbusher.thumb.svg",
+      "quality": "ungraded",
+      "role": "unknown"
+    },
+  },
+  "gcSentryDrifter": {
+    type: "model",
+    format: "glb",
+    url: "/aura-assets/gcSentryDrifter.29f8b1f8.glb",
+    hash: "sha256-29f8b1f8a5069a66246b7c9bae7ec14d01fc41e2499eeccbbbeee0e8317145ef",
+    integrity: {
+      "version": 1,
+      "digest": "sha256-29f8b1f8a5069a66246b7c9bae7ec14d01fc41e2499eeccbbbeee0e8317145ef"
+    },
+    bounds: [
+      1.902,
+      1.016,
+      0.845
+    ],
+    sizeBytes: 3935060,
+    metadata: {
+      "materials": [
+        "material-0"
+      ],
+      "animations": [],
+      "animationClips": [],
+      "animationMetadata": {
+        "clipCount": 0,
+        "clips": [],
+        "messages": [
+          "No embedded animation clips detected."
+        ]
+      },
+      "humanoid": false,
+      "humanoidStatus": "non-humanoid",
+      "humanoidConfidence": "low",
+      "skeleton": {
+        "skinCount": 0,
+        "jointCount": 0,
+        "skins": [],
+        "messages": [
+          "No skin/skeleton metadata detected."
+        ]
+      },
+      "morphTargets": {
+        "targetCount": 0,
+        "targetNames": [],
+        "meshes": [],
+        "messages": [
+          "No morph target metadata detected."
+        ]
+      },
+      "hierarchy": {
+        "nodeCount": 1,
+        "meshCount": 1,
+        "materialCount": 1,
+        "textureCount": 3,
+        "animationClipCount": 0,
+        "skinCount": 0,
+        "morphTargetCount": 0,
+        "rootNodeNames": [
+          "node-0"
+        ],
+        "maxDepth": 1,
+        "messages": [
+          "Detected 1 node across 1 root."
+        ]
+      },
+      "provenance": {
+        "sourcePath": "public/aura-assets/gcSentryDrifter.29f8b1f8.glb",
+        "license": "Proprietary",
+        "licenseName": "Meshy-6 generated output (via Kiro Prism)",
+        "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+        "sourceFamily": "meshy",
+        "retrievedAt": "2026-12-13T00:37:45.000Z",
+        "evidence": [
+          "Recorded in apps/showcase-dot-dash-3d/src/meshy-assets.ts (commit d36f6811b, \"upgrade 20 Tier 1-3 showcase games with 86 Meshy-6 PBR 3D assets\"): license Proprietary, generator Meshy-6 via Prism, source ../A-LIVE/aura3d/apps/showcase-dot-dash-3d/assets/meshy/gcSentryDrifter.glb."
+        ],
+        "checkedAt": "2026-12-13T00:37:45.000Z"
+      },
+      "modelInspection": {
+        "version": 1,
+        "status": "metadata-only"
+      },
+      "sourcePath": "public/aura-assets/gcSentryDrifter.29f8b1f8.glb",
+      "outputPath": "public/aura-assets/gcSentryDrifter.29f8b1f8.glb",
+      "license": "Proprietary",
+      "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+      "boundsMetadata": {
+        "min": [
+          -0.951,
+          0,
+          -0.422
+        ],
+        "max": [
+          0.951,
+          1.016,
+          0.422
+        ],
+        "size": [
+          1.902,
+          1.016,
+          0.845
+        ],
+        "center": [
+          0,
+          0.508,
+          0
+        ],
+        "maxDimension": 1.902,
+        "grounded": true
+      },
+      "materialMetadata": [
+        {
+          "name": "material-0",
+          "visible": true,
+          "readable": true,
+          "opacity": 1,
+          "reasons": []
+        }
+      ],
+      "orientation": {
+        "source": "gltf-extras",
+        "forwardAxis": "+z",
+        "upAxis": "+y",
+        "messages": [
+          "Orientation metadata detected with forwardAxis=+z and upAxis=+y."
+        ]
+      },
+      "nodeNames": [
+        "node-0"
+      ],
+      "textures": [
+        "image-0",
+        "image-1",
+        "image-2"
+      ],
+      "dependencies": [],
+      "thumbnailUrl": "/aura-assets/gcSentryDrifter.thumb.svg",
+      "quality": "ungraded",
+      "role": "unknown"
+    },
+  },
+  "gcSentryHunter": {
+    type: "model",
+    format: "glb",
+    url: "/aura-assets/gcSentryHunter.0b81ba63.glb",
+    hash: "sha256-0b81ba63868ef26b0424562e7503d9de2f1d630e2ef093e8dc1d70bb16676a88",
+    integrity: {
+      "version": 1,
+      "digest": "sha256-0b81ba63868ef26b0424562e7503d9de2f1d630e2ef093e8dc1d70bb16676a88"
+    },
+    bounds: [
+      1.903,
+      1.601,
+      0.87
+    ],
+    sizeBytes: 3465012,
+    metadata: {
+      "materials": [
+        "material-0"
+      ],
+      "animations": [],
+      "animationClips": [],
+      "animationMetadata": {
+        "clipCount": 0,
+        "clips": [],
+        "messages": [
+          "No embedded animation clips detected."
+        ]
+      },
+      "humanoid": false,
+      "humanoidStatus": "non-humanoid",
+      "humanoidConfidence": "low",
+      "skeleton": {
+        "skinCount": 0,
+        "jointCount": 0,
+        "skins": [],
+        "messages": [
+          "No skin/skeleton metadata detected."
+        ]
+      },
+      "morphTargets": {
+        "targetCount": 0,
+        "targetNames": [],
+        "meshes": [],
+        "messages": [
+          "No morph target metadata detected."
+        ]
+      },
+      "hierarchy": {
+        "nodeCount": 1,
+        "meshCount": 1,
+        "materialCount": 1,
+        "textureCount": 3,
+        "animationClipCount": 0,
+        "skinCount": 0,
+        "morphTargetCount": 0,
+        "rootNodeNames": [
+          "node-0"
+        ],
+        "maxDepth": 1,
+        "messages": [
+          "Detected 1 node across 1 root."
+        ]
+      },
+      "provenance": {
+        "sourcePath": "public/aura-assets/gcSentryHunter.0b81ba63.glb",
+        "license": "Proprietary",
+        "licenseName": "Meshy-6 generated output (via Kiro Prism)",
+        "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+        "sourceFamily": "meshy",
+        "retrievedAt": "2026-12-13T00:37:45.000Z",
+        "evidence": [
+          "Recorded in apps/showcase-dot-dash-3d/src/meshy-assets.ts (commit d36f6811b, \"upgrade 20 Tier 1-3 showcase games with 86 Meshy-6 PBR 3D assets\"): license Proprietary, generator Meshy-6 via Prism, source ../A-LIVE/aura3d/apps/showcase-dot-dash-3d/assets/meshy/gcSentryHunter.glb."
+        ],
+        "checkedAt": "2026-12-13T00:37:45.000Z"
+      },
+      "modelInspection": {
+        "version": 1,
+        "status": "metadata-only"
+      },
+      "sourcePath": "public/aura-assets/gcSentryHunter.0b81ba63.glb",
+      "outputPath": "public/aura-assets/gcSentryHunter.0b81ba63.glb",
+      "license": "Proprietary",
+      "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+      "boundsMetadata": {
+        "min": [
+          -0.951,
+          0,
+          -0.435
+        ],
+        "max": [
+          0.951,
+          1.601,
+          0.435
+        ],
+        "size": [
+          1.903,
+          1.601,
+          0.87
+        ],
+        "center": [
+          0,
+          0.8,
+          0
+        ],
+        "maxDimension": 1.903,
+        "grounded": true
+      },
+      "materialMetadata": [
+        {
+          "name": "material-0",
+          "visible": true,
+          "readable": true,
+          "opacity": 1,
+          "reasons": []
+        }
+      ],
+      "orientation": {
+        "source": "gltf-extras",
+        "forwardAxis": "+z",
+        "upAxis": "+y",
+        "messages": [
+          "Orientation metadata detected with forwardAxis=+z and upAxis=+y."
+        ]
+      },
+      "nodeNames": [
+        "node-0"
+      ],
+      "textures": [
+        "image-0",
+        "image-1",
+        "image-2"
+      ],
+      "dependencies": [],
+      "thumbnailUrl": "/aura-assets/gcSentryHunter.thumb.svg",
+      "quality": "ungraded",
+      "role": "unknown"
+    },
+  },
+  "gcSentrySkittish": {
+    type: "model",
+    format: "glb",
+    url: "/aura-assets/gcSentrySkittish.f2de98f3.glb",
+    hash: "sha256-f2de98f369437c93f2b62bf55bec71e397f39129843623efc57274aa45fde9c6",
+    integrity: {
+      "version": 1,
+      "digest": "sha256-f2de98f369437c93f2b62bf55bec71e397f39129843623efc57274aa45fde9c6"
+    },
+    bounds: [
+      1.903,
+      1.64,
+      0.952
+    ],
+    sizeBytes: 3534016,
+    metadata: {
+      "materials": [
+        "material-0"
+      ],
+      "animations": [],
+      "animationClips": [],
+      "animationMetadata": {
+        "clipCount": 0,
+        "clips": [],
+        "messages": [
+          "No embedded animation clips detected."
+        ]
+      },
+      "humanoid": false,
+      "humanoidStatus": "non-humanoid",
+      "humanoidConfidence": "low",
+      "skeleton": {
+        "skinCount": 0,
+        "jointCount": 0,
+        "skins": [],
+        "messages": [
+          "No skin/skeleton metadata detected."
+        ]
+      },
+      "morphTargets": {
+        "targetCount": 0,
+        "targetNames": [],
+        "meshes": [],
+        "messages": [
+          "No morph target metadata detected."
+        ]
+      },
+      "hierarchy": {
+        "nodeCount": 1,
+        "meshCount": 1,
+        "materialCount": 1,
+        "textureCount": 3,
+        "animationClipCount": 0,
+        "skinCount": 0,
+        "morphTargetCount": 0,
+        "rootNodeNames": [
+          "node-0"
+        ],
+        "maxDepth": 1,
+        "messages": [
+          "Detected 1 node across 1 root."
+        ]
+      },
+      "provenance": {
+        "sourcePath": "public/aura-assets/gcSentrySkittish.f2de98f3.glb",
+        "license": "Proprietary",
+        "licenseName": "Meshy-6 generated output (via Kiro Prism)",
+        "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+        "sourceFamily": "meshy",
+        "retrievedAt": "2026-12-13T00:37:45.000Z",
+        "evidence": [
+          "Recorded in apps/showcase-dot-dash-3d/src/meshy-assets.ts (commit d36f6811b, \"upgrade 20 Tier 1-3 showcase games with 86 Meshy-6 PBR 3D assets\"): license Proprietary, generator Meshy-6 via Prism, source ../A-LIVE/aura3d/apps/showcase-dot-dash-3d/assets/meshy/gcSentrySkittish.glb."
+        ],
+        "checkedAt": "2026-12-13T00:37:45.000Z"
+      },
+      "modelInspection": {
+        "version": 1,
+        "status": "metadata-only"
+      },
+      "sourcePath": "public/aura-assets/gcSentrySkittish.f2de98f3.glb",
+      "outputPath": "public/aura-assets/gcSentrySkittish.f2de98f3.glb",
+      "license": "Proprietary",
+      "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+      "boundsMetadata": {
+        "min": [
+          -0.952,
+          0,
+          -0.476
+        ],
+        "max": [
+          0.952,
+          1.64,
+          0.476
+        ],
+        "size": [
+          1.903,
+          1.64,
+          0.952
+        ],
+        "center": [
+          0,
+          0.82,
+          0
+        ],
+        "maxDimension": 1.903,
+        "grounded": true
+      },
+      "materialMetadata": [
+        {
+          "name": "material-0",
+          "visible": true,
+          "readable": true,
+          "opacity": 1,
+          "reasons": []
+        }
+      ],
+      "orientation": {
+        "source": "gltf-extras",
+        "forwardAxis": "+z",
+        "upAxis": "+y",
+        "messages": [
+          "Orientation metadata detected with forwardAxis=+z and upAxis=+y."
+        ]
+      },
+      "nodeNames": [
+        "node-0"
+      ],
+      "textures": [
+        "image-0",
+        "image-1",
+        "image-2"
+      ],
+      "dependencies": [],
+      "thumbnailUrl": "/aura-assets/gcSentrySkittish.thumb.svg",
+      "quality": "ungraded",
+      "role": "unknown"
+    },
+  },
+  "gcServerRack": {
+    type: "model",
+    format: "glb",
+    url: "/aura-assets/gcServerRack.523b0c69.glb",
+    hash: "sha256-523b0c69ae70c5ccc6630c1a51f099c7fff89fc978ed43ff2c270cb758a46f55",
+    integrity: {
+      "version": 1,
+      "digest": "sha256-523b0c69ae70c5ccc6630c1a51f099c7fff89fc978ed43ff2c270cb758a46f55"
+    },
+    bounds: [
+      0.779,
+      1.904,
+      0.725
+    ],
+    sizeBytes: 4025100,
+    metadata: {
+      "materials": [
+        "material-0"
+      ],
+      "animations": [],
+      "animationClips": [],
+      "animationMetadata": {
+        "clipCount": 0,
+        "clips": [],
+        "messages": [
+          "No embedded animation clips detected."
+        ]
+      },
+      "humanoid": false,
+      "humanoidStatus": "non-humanoid",
+      "humanoidConfidence": "low",
+      "skeleton": {
+        "skinCount": 0,
+        "jointCount": 0,
+        "skins": [],
+        "messages": [
+          "No skin/skeleton metadata detected."
+        ]
+      },
+      "morphTargets": {
+        "targetCount": 0,
+        "targetNames": [],
+        "meshes": [],
+        "messages": [
+          "No morph target metadata detected."
+        ]
+      },
+      "hierarchy": {
+        "nodeCount": 1,
+        "meshCount": 1,
+        "materialCount": 1,
+        "textureCount": 3,
+        "animationClipCount": 0,
+        "skinCount": 0,
+        "morphTargetCount": 0,
+        "rootNodeNames": [
+          "node-0"
+        ],
+        "maxDepth": 1,
+        "messages": [
+          "Detected 1 node across 1 root."
+        ]
+      },
+      "provenance": {
+        "sourcePath": "public/aura-assets/gcServerRack.523b0c69.glb",
+        "license": "Proprietary",
+        "licenseName": "Meshy-6 generated output (via Kiro Prism)",
+        "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+        "sourceFamily": "meshy",
+        "retrievedAt": "2026-12-13T00:37:45.000Z",
+        "evidence": [
+          "Recorded in apps/showcase-dot-dash-3d/src/meshy-assets.ts (commit d36f6811b, \"upgrade 20 Tier 1-3 showcase games with 86 Meshy-6 PBR 3D assets\"): license Proprietary, generator Meshy-6 via Prism, source ../A-LIVE/aura3d/apps/showcase-dot-dash-3d/assets/meshy/gcServerRack.glb."
+        ],
+        "checkedAt": "2026-12-13T00:37:45.000Z"
+      },
+      "modelInspection": {
+        "version": 1,
+        "status": "metadata-only"
+      },
+      "sourcePath": "public/aura-assets/gcServerRack.523b0c69.glb",
+      "outputPath": "public/aura-assets/gcServerRack.523b0c69.glb",
+      "license": "Proprietary",
+      "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+      "boundsMetadata": {
+        "min": [
+          -0.389,
+          0,
+          -0.362
+        ],
+        "max": [
+          0.389,
+          1.904,
+          0.362
+        ],
+        "size": [
+          0.779,
+          1.904,
+          0.725
+        ],
+        "center": [
+          0,
+          0.952,
+          0
+        ],
+        "maxDimension": 1.904,
+        "grounded": true
+      },
+      "materialMetadata": [
+        {
+          "name": "material-0",
+          "visible": true,
+          "readable": true,
+          "opacity": 1,
+          "reasons": []
+        }
+      ],
+      "orientation": {
+        "source": "gltf-extras",
+        "forwardAxis": "+z",
+        "upAxis": "+y",
+        "messages": [
+          "Orientation metadata detected with forwardAxis=+z and upAxis=+y."
+        ]
+      },
+      "nodeNames": [
+        "node-0"
+      ],
+      "textures": [
+        "image-0",
+        "image-1",
+        "image-2"
+      ],
+      "dependencies": [],
+      "thumbnailUrl": "/aura-assets/gcServerRack.thumb.svg",
+      "quality": "ungraded",
+      "role": "unknown"
+    },
+  },
+  "gcSurgeCore": {
+    type: "model",
+    format: "glb",
+    url: "/aura-assets/gcSurgeCore.acd6fd23.glb",
+    hash: "sha256-acd6fd233be8f45d487558d4fa46f878ab784e57ee329bba0002799fe6e115f1",
+    integrity: {
+      "version": 1,
+      "digest": "sha256-acd6fd233be8f45d487558d4fa46f878ab784e57ee329bba0002799fe6e115f1"
+    },
+    bounds: [
+      0.82,
+      1.903,
+      0.793
+    ],
+    sizeBytes: 3630584,
+    metadata: {
+      "materials": [
+        "material-0"
+      ],
+      "animations": [],
+      "animationClips": [],
+      "animationMetadata": {
+        "clipCount": 0,
+        "clips": [],
+        "messages": [
+          "No embedded animation clips detected."
+        ]
+      },
+      "humanoid": false,
+      "humanoidStatus": "non-humanoid",
+      "humanoidConfidence": "low",
+      "skeleton": {
+        "skinCount": 0,
+        "jointCount": 0,
+        "skins": [],
+        "messages": [
+          "No skin/skeleton metadata detected."
+        ]
+      },
+      "morphTargets": {
+        "targetCount": 0,
+        "targetNames": [],
+        "meshes": [],
+        "messages": [
+          "No morph target metadata detected."
+        ]
+      },
+      "hierarchy": {
+        "nodeCount": 1,
+        "meshCount": 1,
+        "materialCount": 1,
+        "textureCount": 3,
+        "animationClipCount": 0,
+        "skinCount": 0,
+        "morphTargetCount": 0,
+        "rootNodeNames": [
+          "node-0"
+        ],
+        "maxDepth": 1,
+        "messages": [
+          "Detected 1 node across 1 root."
+        ]
+      },
+      "provenance": {
+        "sourcePath": "public/aura-assets/gcSurgeCore.acd6fd23.glb",
+        "license": "Proprietary",
+        "licenseName": "Meshy-6 generated output (via Kiro Prism)",
+        "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+        "sourceFamily": "meshy",
+        "retrievedAt": "2026-12-13T00:37:45.000Z",
+        "evidence": [
+          "Recorded in apps/showcase-dot-dash-3d/src/meshy-assets.ts (commit d36f6811b, \"upgrade 20 Tier 1-3 showcase games with 86 Meshy-6 PBR 3D assets\"): license Proprietary, generator Meshy-6 via Prism, source ../A-LIVE/aura3d/apps/showcase-dot-dash-3d/assets/meshy/gcSurgeCore.glb."
+        ],
+        "checkedAt": "2026-12-13T00:37:45.000Z"
+      },
+      "modelInspection": {
+        "version": 1,
+        "status": "metadata-only"
+      },
+      "sourcePath": "public/aura-assets/gcSurgeCore.acd6fd23.glb",
+      "outputPath": "public/aura-assets/gcSurgeCore.acd6fd23.glb",
+      "license": "Proprietary",
+      "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+      "boundsMetadata": {
+        "min": [
+          -0.41,
+          0,
+          -0.396
+        ],
+        "max": [
+          0.41,
+          1.903,
+          0.396
+        ],
+        "size": [
+          0.82,
+          1.903,
+          0.793
+        ],
+        "center": [
+          0,
+          0.951,
+          0
+        ],
+        "maxDimension": 1.903,
+        "grounded": true
+      },
+      "materialMetadata": [
+        {
+          "name": "material-0",
+          "visible": true,
+          "readable": true,
+          "opacity": 1,
+          "reasons": []
+        }
+      ],
+      "orientation": {
+        "source": "gltf-extras",
+        "forwardAxis": "+z",
+        "upAxis": "+y",
+        "messages": [
+          "Orientation metadata detected with forwardAxis=+z and upAxis=+y."
+        ]
+      },
+      "nodeNames": [
+        "node-0"
+      ],
+      "textures": [
+        "image-0",
+        "image-1",
+        "image-2"
+      ],
+      "dependencies": [],
+      "thumbnailUrl": "/aura-assets/gcSurgeCore.thumb.svg",
+      "quality": "ungraded",
+      "role": "unknown"
     },
   },
   "gcTaxi": {
@@ -44848,6 +48936,558 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
       "role": "vehicle"
     },
   },
+  "gdSfBrownstone": {
+    type: "model",
+    format: "glb",
+    url: "/aura-assets/gdSfBrownstone.349e4e91.glb",
+    hash: "sha256-349e4e912222f7059a31de9b5609b3c45397c547cd3618d1fa42a20a7c52ed22",
+    integrity: {
+      "version": 1,
+      "digest": "sha256-349e4e912222f7059a31de9b5609b3c45397c547cd3618d1fa42a20a7c52ed22"
+    },
+    bounds: [
+      1.639,
+      1.903,
+      1.234
+    ],
+    sizeBytes: 4381948,
+    metadata: {
+      "materials": [
+        "material-0"
+      ],
+      "animations": [],
+      "animationClips": [],
+      "animationMetadata": {
+        "clipCount": 0,
+        "clips": [],
+        "messages": [
+          "No embedded animation clips detected."
+        ]
+      },
+      "humanoid": false,
+      "humanoidStatus": "non-humanoid",
+      "humanoidConfidence": "low",
+      "skeleton": {
+        "skinCount": 0,
+        "jointCount": 0,
+        "skins": [],
+        "messages": [
+          "No skin/skeleton metadata detected."
+        ]
+      },
+      "morphTargets": {
+        "targetCount": 0,
+        "targetNames": [],
+        "meshes": [],
+        "messages": [
+          "No morph target metadata detected."
+        ]
+      },
+      "hierarchy": {
+        "nodeCount": 1,
+        "meshCount": 1,
+        "materialCount": 1,
+        "textureCount": 3,
+        "animationClipCount": 0,
+        "skinCount": 0,
+        "morphTargetCount": 0,
+        "rootNodeNames": [
+          "node-0"
+        ],
+        "maxDepth": 1,
+        "messages": [
+          "Detected 1 node across 1 root."
+        ]
+      },
+      "provenance": {
+        "sourcePath": "public/aura-assets/gdSfBrownstone.349e4e91.glb",
+        "license": "Proprietary",
+        "licenseName": "Meshy-6 generated output (via Kiro Prism)",
+        "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+        "sourceFamily": "meshy",
+        "retrievedAt": "2026-12-13T00:37:45.000Z",
+        "evidence": [
+          "Recorded in apps/showcase-teleoperator/src/meshy-assets.ts (commit d36f6811b, \"upgrade 20 Tier 1-3 showcase games with 86 Meshy-6 PBR 3D assets\"): license Proprietary, generator Meshy-6 via Prism, source ../A-LIVE/aura3d/apps/showcase-teleoperator/assets/meshy/gdSfBrownstone.glb."
+        ],
+        "checkedAt": "2026-12-13T00:37:45.000Z"
+      },
+      "modelInspection": {
+        "version": 1,
+        "status": "metadata-only"
+      },
+      "sourcePath": "public/aura-assets/gdSfBrownstone.349e4e91.glb",
+      "outputPath": "public/aura-assets/gdSfBrownstone.349e4e91.glb",
+      "license": "Proprietary",
+      "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+      "boundsMetadata": {
+        "min": [
+          -0.819,
+          0,
+          -0.617
+        ],
+        "max": [
+          0.819,
+          1.903,
+          0.617
+        ],
+        "size": [
+          1.639,
+          1.903,
+          1.234
+        ],
+        "center": [
+          0,
+          0.952,
+          0
+        ],
+        "maxDimension": 1.903,
+        "grounded": true
+      },
+      "materialMetadata": [
+        {
+          "name": "material-0",
+          "visible": true,
+          "readable": true,
+          "opacity": 1,
+          "reasons": []
+        }
+      ],
+      "orientation": {
+        "source": "gltf-extras",
+        "forwardAxis": "+z",
+        "upAxis": "+y",
+        "messages": [
+          "Orientation metadata detected with forwardAxis=+z and upAxis=+y."
+        ]
+      },
+      "nodeNames": [
+        "node-0"
+      ],
+      "textures": [
+        "image-0",
+        "image-1",
+        "image-2"
+      ],
+      "dependencies": [],
+      "thumbnailUrl": "/aura-assets/gdSfBrownstone.thumb.svg",
+      "quality": "ungraded",
+      "role": "unknown"
+    },
+  },
+  "gdSfOfficeTower": {
+    type: "model",
+    format: "glb",
+    url: "/aura-assets/gdSfOfficeTower.1ff7a566.glb",
+    hash: "sha256-1ff7a5660e3f2f80c0d3fc6209070fc749f8b69191fcede78822a4b94580ddb8",
+    integrity: {
+      "version": 1,
+      "digest": "sha256-1ff7a5660e3f2f80c0d3fc6209070fc749f8b69191fcede78822a4b94580ddb8"
+    },
+    bounds: [
+      1.162,
+      1.903,
+      1.163
+    ],
+    sizeBytes: 3459772,
+    metadata: {
+      "materials": [
+        "material-0"
+      ],
+      "animations": [],
+      "animationClips": [],
+      "animationMetadata": {
+        "clipCount": 0,
+        "clips": [],
+        "messages": [
+          "No embedded animation clips detected."
+        ]
+      },
+      "humanoid": false,
+      "humanoidStatus": "non-humanoid",
+      "humanoidConfidence": "low",
+      "skeleton": {
+        "skinCount": 0,
+        "jointCount": 0,
+        "skins": [],
+        "messages": [
+          "No skin/skeleton metadata detected."
+        ]
+      },
+      "morphTargets": {
+        "targetCount": 0,
+        "targetNames": [],
+        "meshes": [],
+        "messages": [
+          "No morph target metadata detected."
+        ]
+      },
+      "hierarchy": {
+        "nodeCount": 1,
+        "meshCount": 1,
+        "materialCount": 1,
+        "textureCount": 3,
+        "animationClipCount": 0,
+        "skinCount": 0,
+        "morphTargetCount": 0,
+        "rootNodeNames": [
+          "node-0"
+        ],
+        "maxDepth": 1,
+        "messages": [
+          "Detected 1 node across 1 root."
+        ]
+      },
+      "provenance": {
+        "sourcePath": "public/aura-assets/gdSfOfficeTower.1ff7a566.glb",
+        "license": "Proprietary",
+        "licenseName": "Meshy-6 generated output (via Kiro Prism)",
+        "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+        "sourceFamily": "meshy",
+        "retrievedAt": "2026-12-13T00:37:45.000Z",
+        "evidence": [
+          "Recorded in apps/showcase-teleoperator/src/meshy-assets.ts (commit d36f6811b, \"upgrade 20 Tier 1-3 showcase games with 86 Meshy-6 PBR 3D assets\"): license Proprietary, generator Meshy-6 via Prism, source ../A-LIVE/aura3d/apps/showcase-teleoperator/assets/meshy/gdSfOfficeTower.glb."
+        ],
+        "checkedAt": "2026-12-13T00:37:45.000Z"
+      },
+      "modelInspection": {
+        "version": 1,
+        "status": "metadata-only"
+      },
+      "sourcePath": "public/aura-assets/gdSfOfficeTower.1ff7a566.glb",
+      "outputPath": "public/aura-assets/gdSfOfficeTower.1ff7a566.glb",
+      "license": "Proprietary",
+      "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+      "boundsMetadata": {
+        "min": [
+          -0.581,
+          0,
+          -0.582
+        ],
+        "max": [
+          0.581,
+          1.903,
+          0.582
+        ],
+        "size": [
+          1.162,
+          1.903,
+          1.163
+        ],
+        "center": [
+          0,
+          0.952,
+          0
+        ],
+        "maxDimension": 1.903,
+        "grounded": true
+      },
+      "materialMetadata": [
+        {
+          "name": "material-0",
+          "visible": true,
+          "readable": true,
+          "opacity": 1,
+          "reasons": []
+        }
+      ],
+      "orientation": {
+        "source": "gltf-extras",
+        "forwardAxis": "+z",
+        "upAxis": "+y",
+        "messages": [
+          "Orientation metadata detected with forwardAxis=+z and upAxis=+y."
+        ]
+      },
+      "nodeNames": [
+        "node-0"
+      ],
+      "textures": [
+        "image-0",
+        "image-1",
+        "image-2"
+      ],
+      "dependencies": [],
+      "thumbnailUrl": "/aura-assets/gdSfOfficeTower.thumb.svg",
+      "quality": "ungraded",
+      "role": "unknown"
+    },
+  },
+  "gdSfPyramid": {
+    type: "model",
+    format: "glb",
+    url: "/aura-assets/gdSfPyramid.9db594ec.glb",
+    hash: "sha256-9db594ec1eabe613d7350fb22ad9788ceceec7bb6cb68fdd11a5b50366ec58f5",
+    integrity: {
+      "version": 1,
+      "digest": "sha256-9db594ec1eabe613d7350fb22ad9788ceceec7bb6cb68fdd11a5b50366ec58f5"
+    },
+    bounds: [
+      0.373,
+      1.902,
+      0.373
+    ],
+    sizeBytes: 2848800,
+    metadata: {
+      "materials": [
+        "material-0"
+      ],
+      "animations": [],
+      "animationClips": [],
+      "animationMetadata": {
+        "clipCount": 0,
+        "clips": [],
+        "messages": [
+          "No embedded animation clips detected."
+        ]
+      },
+      "humanoid": false,
+      "humanoidStatus": "non-humanoid",
+      "humanoidConfidence": "low",
+      "skeleton": {
+        "skinCount": 0,
+        "jointCount": 0,
+        "skins": [],
+        "messages": [
+          "No skin/skeleton metadata detected."
+        ]
+      },
+      "morphTargets": {
+        "targetCount": 0,
+        "targetNames": [],
+        "meshes": [],
+        "messages": [
+          "No morph target metadata detected."
+        ]
+      },
+      "hierarchy": {
+        "nodeCount": 1,
+        "meshCount": 1,
+        "materialCount": 1,
+        "textureCount": 3,
+        "animationClipCount": 0,
+        "skinCount": 0,
+        "morphTargetCount": 0,
+        "rootNodeNames": [
+          "node-0"
+        ],
+        "maxDepth": 1,
+        "messages": [
+          "Detected 1 node across 1 root."
+        ]
+      },
+      "provenance": {
+        "sourcePath": "public/aura-assets/gdSfPyramid.9db594ec.glb",
+        "license": "Proprietary",
+        "licenseName": "Meshy-6 generated output (via Kiro Prism)",
+        "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+        "sourceFamily": "meshy",
+        "retrievedAt": "2026-12-13T00:37:45.000Z",
+        "evidence": [
+          "Recorded in apps/showcase-teleoperator/src/meshy-assets.ts (commit d36f6811b, \"upgrade 20 Tier 1-3 showcase games with 86 Meshy-6 PBR 3D assets\"): license Proprietary, generator Meshy-6 via Prism, source ../A-LIVE/aura3d/apps/showcase-teleoperator/assets/meshy/gdSfPyramid.glb."
+        ],
+        "checkedAt": "2026-12-13T00:37:45.000Z"
+      },
+      "modelInspection": {
+        "version": 1,
+        "status": "metadata-only"
+      },
+      "sourcePath": "public/aura-assets/gdSfPyramid.9db594ec.glb",
+      "outputPath": "public/aura-assets/gdSfPyramid.9db594ec.glb",
+      "license": "Proprietary",
+      "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+      "boundsMetadata": {
+        "min": [
+          -0.186,
+          0,
+          -0.186
+        ],
+        "max": [
+          0.186,
+          1.902,
+          0.186
+        ],
+        "size": [
+          0.373,
+          1.902,
+          0.373
+        ],
+        "center": [
+          0,
+          0.951,
+          0
+        ],
+        "maxDimension": 1.902,
+        "grounded": true
+      },
+      "materialMetadata": [
+        {
+          "name": "material-0",
+          "visible": true,
+          "readable": true,
+          "opacity": 1,
+          "reasons": []
+        }
+      ],
+      "orientation": {
+        "source": "gltf-extras",
+        "forwardAxis": "+z",
+        "upAxis": "+y",
+        "messages": [
+          "Orientation metadata detected with forwardAxis=+z and upAxis=+y."
+        ]
+      },
+      "nodeNames": [
+        "node-0"
+      ],
+      "textures": [
+        "image-0",
+        "image-1",
+        "image-2"
+      ],
+      "dependencies": [],
+      "thumbnailUrl": "/aura-assets/gdSfPyramid.thumb.svg",
+      "quality": "ungraded",
+      "role": "unknown"
+    },
+  },
+  "gdSfVictorian": {
+    type: "model",
+    format: "glb",
+    url: "/aura-assets/gdSfVictorian.e731283f.glb",
+    hash: "sha256-e731283f046a0bda135cf7fba7e8947e2d58da94479dc19e884c79430dc0c9fa",
+    integrity: {
+      "version": 1,
+      "digest": "sha256-e731283f046a0bda135cf7fba7e8947e2d58da94479dc19e884c79430dc0c9fa"
+    },
+    bounds: [
+      0.903,
+      1.619,
+      1.903
+    ],
+    sizeBytes: 3279120,
+    metadata: {
+      "materials": [
+        "material-0"
+      ],
+      "animations": [],
+      "animationClips": [],
+      "animationMetadata": {
+        "clipCount": 0,
+        "clips": [],
+        "messages": [
+          "No embedded animation clips detected."
+        ]
+      },
+      "humanoid": false,
+      "humanoidStatus": "non-humanoid",
+      "humanoidConfidence": "low",
+      "skeleton": {
+        "skinCount": 0,
+        "jointCount": 0,
+        "skins": [],
+        "messages": [
+          "No skin/skeleton metadata detected."
+        ]
+      },
+      "morphTargets": {
+        "targetCount": 0,
+        "targetNames": [],
+        "meshes": [],
+        "messages": [
+          "No morph target metadata detected."
+        ]
+      },
+      "hierarchy": {
+        "nodeCount": 1,
+        "meshCount": 1,
+        "materialCount": 1,
+        "textureCount": 3,
+        "animationClipCount": 0,
+        "skinCount": 0,
+        "morphTargetCount": 0,
+        "rootNodeNames": [
+          "node-0"
+        ],
+        "maxDepth": 1,
+        "messages": [
+          "Detected 1 node across 1 root."
+        ]
+      },
+      "provenance": {
+        "sourcePath": "public/aura-assets/gdSfVictorian.e731283f.glb",
+        "license": "Proprietary",
+        "licenseName": "Meshy-6 generated output (via Kiro Prism)",
+        "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+        "sourceFamily": "meshy",
+        "retrievedAt": "2026-12-13T00:37:45.000Z",
+        "evidence": [
+          "Recorded in apps/showcase-teleoperator/src/meshy-assets.ts (commit d36f6811b, \"upgrade 20 Tier 1-3 showcase games with 86 Meshy-6 PBR 3D assets\"): license Proprietary, generator Meshy-6 via Prism, source ../A-LIVE/aura3d/apps/showcase-teleoperator/assets/meshy/gdSfVictorian.glb."
+        ],
+        "checkedAt": "2026-12-13T00:37:45.000Z"
+      },
+      "modelInspection": {
+        "version": 1,
+        "status": "metadata-only"
+      },
+      "sourcePath": "public/aura-assets/gdSfVictorian.e731283f.glb",
+      "outputPath": "public/aura-assets/gdSfVictorian.e731283f.glb",
+      "license": "Proprietary",
+      "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+      "boundsMetadata": {
+        "min": [
+          -0.452,
+          0,
+          -0.952
+        ],
+        "max": [
+          0.452,
+          1.619,
+          0.952
+        ],
+        "size": [
+          0.903,
+          1.619,
+          1.903
+        ],
+        "center": [
+          0,
+          0.809,
+          0
+        ],
+        "maxDimension": 1.903,
+        "grounded": true
+      },
+      "materialMetadata": [
+        {
+          "name": "material-0",
+          "visible": true,
+          "readable": true,
+          "opacity": 1,
+          "reasons": []
+        }
+      ],
+      "orientation": {
+        "source": "gltf-extras",
+        "forwardAxis": "+z",
+        "upAxis": "+y",
+        "messages": [
+          "Orientation metadata detected with forwardAxis=+z and upAxis=+y."
+        ]
+      },
+      "nodeNames": [
+        "node-0"
+      ],
+      "textures": [
+        "image-0",
+        "image-1",
+        "image-2"
+      ],
+      "dependencies": [],
+      "thumbnailUrl": "/aura-assets/gdSfVictorian.thumb.svg",
+      "quality": "ungraded",
+      "role": "unknown"
+    },
+  },
   "gdShuttleW": {
     type: "model",
     format: "glb",
@@ -48809,6 +53449,7 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
     ],
     sizeBytes: 18436,
     metadata: {
+      "materials": [],
       "animations": [],
       "animationClips": [],
       "animationClipDetails": [],
@@ -48838,6 +53479,7 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
         ]
       },
       "nodeNames": [],
+      "textures": [],
       "dependencies": [],
       "quality": "approved",
       "role": "unknown"
@@ -48859,6 +53501,7 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
     ],
     sizeBytes: 13148,
     metadata: {
+      "materials": [],
       "animations": [],
       "animationClips": [],
       "animationClipDetails": [],
@@ -48888,6 +53531,7 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
         ]
       },
       "nodeNames": [],
+      "textures": [],
       "dependencies": [],
       "quality": "approved",
       "role": "unknown"
@@ -48909,6 +53553,7 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
     ],
     sizeBytes: 33632,
     metadata: {
+      "materials": [],
       "animations": [],
       "animationClips": [],
       "animationClipDetails": [],
@@ -48938,6 +53583,7 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
         ]
       },
       "nodeNames": [],
+      "textures": [],
       "dependencies": [],
       "quality": "approved",
       "role": "unknown"
@@ -48959,6 +53605,7 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
     ],
     sizeBytes: 29888,
     metadata: {
+      "materials": [],
       "animations": [],
       "animationClips": [],
       "animationClipDetails": [],
@@ -48988,6 +53635,7 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
         ]
       },
       "nodeNames": [],
+      "textures": [],
       "dependencies": [],
       "quality": "approved",
       "role": "unknown"
@@ -49009,6 +53657,7 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
     ],
     sizeBytes: 475156,
     metadata: {
+      "materials": [],
       "animations": [],
       "animationClips": [],
       "animationClipDetails": [],
@@ -49038,6 +53687,7 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
         ]
       },
       "nodeNames": [],
+      "textures": [],
       "dependencies": [],
       "quality": "approved",
       "role": "unknown"
@@ -49059,6 +53709,7 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
     ],
     sizeBytes: 629432,
     metadata: {
+      "materials": [],
       "animations": [],
       "animationClips": [],
       "animationClipDetails": [],
@@ -49088,6 +53739,7 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
         ]
       },
       "nodeNames": [],
+      "textures": [],
       "dependencies": [],
       "quality": "approved",
       "role": "unknown"
@@ -49109,6 +53761,7 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
     ],
     sizeBytes: 526924,
     metadata: {
+      "materials": [],
       "animations": [],
       "animationClips": [],
       "animationClipDetails": [],
@@ -49138,6 +53791,7 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
         ]
       },
       "nodeNames": [],
+      "textures": [],
       "dependencies": [],
       "quality": "approved",
       "role": "unknown"
@@ -49159,6 +53813,7 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
     ],
     sizeBytes: 415004,
     metadata: {
+      "materials": [],
       "animations": [],
       "animationClips": [],
       "animationClipDetails": [],
@@ -49188,6 +53843,7 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
         ]
       },
       "nodeNames": [],
+      "textures": [],
       "dependencies": [],
       "quality": "approved",
       "role": "unknown"
@@ -49209,6 +53865,7 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
     ],
     sizeBytes: 613108,
     metadata: {
+      "materials": [],
       "animations": [],
       "animationClips": [],
       "animationClipDetails": [],
@@ -49238,6 +53895,7 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
         ]
       },
       "nodeNames": [],
+      "textures": [],
       "dependencies": [],
       "quality": "approved",
       "role": "unknown"
@@ -49259,6 +53917,7 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
     ],
     sizeBytes: 555468,
     metadata: {
+      "materials": [],
       "animations": [],
       "animationClips": [],
       "animationClipDetails": [],
@@ -49288,6 +53947,7 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
         ]
       },
       "nodeNames": [],
+      "textures": [],
       "dependencies": [],
       "quality": "approved",
       "role": "unknown"
@@ -49309,6 +53969,7 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
     ],
     sizeBytes: 627376,
     metadata: {
+      "materials": [],
       "animations": [],
       "animationClips": [],
       "animationClipDetails": [],
@@ -49338,6 +53999,7 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
         ]
       },
       "nodeNames": [],
+      "textures": [],
       "dependencies": [],
       "quality": "approved",
       "role": "unknown"
@@ -49359,6 +54021,7 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
     ],
     sizeBytes: 25264,
     metadata: {
+      "materials": [],
       "animations": [],
       "animationClips": [],
       "animationClipDetails": [],
@@ -49388,6 +54051,7 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
         ]
       },
       "nodeNames": [],
+      "textures": [],
       "dependencies": [],
       "quality": "approved",
       "role": "unknown"
@@ -49409,6 +54073,7 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
     ],
     sizeBytes: 38224,
     metadata: {
+      "materials": [],
       "animations": [],
       "animationClips": [],
       "animationClipDetails": [],
@@ -49438,6 +54103,7 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
         ]
       },
       "nodeNames": [],
+      "textures": [],
       "dependencies": [],
       "quality": "approved",
       "role": "unknown"
@@ -49459,6 +54125,7 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
     ],
     sizeBytes: 39476,
     metadata: {
+      "materials": [],
       "animations": [],
       "animationClips": [],
       "animationClipDetails": [],
@@ -49488,6 +54155,7 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
         ]
       },
       "nodeNames": [],
+      "textures": [],
       "dependencies": [],
       "quality": "approved",
       "role": "unknown"
@@ -49509,6 +54177,7 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
     ],
     sizeBytes: 9760,
     metadata: {
+      "materials": [],
       "animations": [],
       "animationClips": [],
       "animationClipDetails": [],
@@ -49538,6 +54207,7 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
         ]
       },
       "nodeNames": [],
+      "textures": [],
       "dependencies": [],
       "quality": "approved",
       "role": "unknown"
@@ -49559,6 +54229,7 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
     ],
     sizeBytes: 26784,
     metadata: {
+      "materials": [],
       "animations": [],
       "animationClips": [],
       "animationClipDetails": [],
@@ -49588,6 +54259,7 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
         ]
       },
       "nodeNames": [],
+      "textures": [],
       "dependencies": [],
       "quality": "approved",
       "role": "unknown"
@@ -49609,6 +54281,7 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
     ],
     sizeBytes: 30156,
     metadata: {
+      "materials": [],
       "animations": [],
       "animationClips": [],
       "animationClipDetails": [],
@@ -49638,6 +54311,7 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
         ]
       },
       "nodeNames": [],
+      "textures": [],
       "dependencies": [],
       "quality": "approved",
       "role": "unknown"
@@ -49659,6 +54333,7 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
     ],
     sizeBytes: 165320,
     metadata: {
+      "materials": [],
       "animations": [],
       "animationClips": [],
       "animationClipDetails": [],
@@ -49688,6 +54363,7 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
         ]
       },
       "nodeNames": [],
+      "textures": [],
       "dependencies": [],
       "quality": "approved",
       "role": "unknown"
@@ -49709,6 +54385,7 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
     ],
     sizeBytes: 27576,
     metadata: {
+      "materials": [],
       "animations": [],
       "animationClips": [],
       "animationClipDetails": [],
@@ -49738,6 +54415,7 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
         ]
       },
       "nodeNames": [],
+      "textures": [],
       "dependencies": [],
       "quality": "approved",
       "role": "unknown"
@@ -49759,6 +54437,7 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
     ],
     sizeBytes: 23000,
     metadata: {
+      "materials": [],
       "animations": [],
       "animationClips": [],
       "animationClipDetails": [],
@@ -49788,6 +54467,7 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
         ]
       },
       "nodeNames": [],
+      "textures": [],
       "dependencies": [],
       "quality": "approved",
       "role": "unknown"
@@ -49809,6 +54489,7 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
     ],
     sizeBytes: 23880,
     metadata: {
+      "materials": [],
       "animations": [],
       "animationClips": [],
       "animationClipDetails": [],
@@ -49838,6 +54519,7 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
         ]
       },
       "nodeNames": [],
+      "textures": [],
       "dependencies": [],
       "quality": "approved",
       "role": "unknown"
@@ -53507,6 +58189,420 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
       "thumbnailUrl": "/aura-assets/hoopsRimClankSfx.thumb.svg",
       "quality": "candidate",
       "role": "audio"
+    },
+  },
+  "hoopsScorerTable": {
+    type: "model",
+    format: "glb",
+    url: "/aura-assets/hoopsScorerTable.c409a558.glb",
+    hash: "sha256-c409a558a230f6236f7317988ed8d99c87457fcf2248e7a2d68f4cafdce85c9b",
+    integrity: {
+      "version": 1,
+      "digest": "sha256-c409a558a230f6236f7317988ed8d99c87457fcf2248e7a2d68f4cafdce85c9b"
+    },
+    bounds: [
+      1.904,
+      1.333,
+      0.776
+    ],
+    sizeBytes: 2751968,
+    metadata: {
+      "materials": [
+        "material-0"
+      ],
+      "animations": [],
+      "animationClips": [],
+      "animationMetadata": {
+        "clipCount": 0,
+        "clips": [],
+        "messages": [
+          "No embedded animation clips detected."
+        ]
+      },
+      "humanoid": false,
+      "humanoidStatus": "non-humanoid",
+      "humanoidConfidence": "low",
+      "skeleton": {
+        "skinCount": 0,
+        "jointCount": 0,
+        "skins": [],
+        "messages": [
+          "No skin/skeleton metadata detected."
+        ]
+      },
+      "morphTargets": {
+        "targetCount": 0,
+        "targetNames": [],
+        "meshes": [],
+        "messages": [
+          "No morph target metadata detected."
+        ]
+      },
+      "hierarchy": {
+        "nodeCount": 1,
+        "meshCount": 1,
+        "materialCount": 1,
+        "textureCount": 3,
+        "animationClipCount": 0,
+        "skinCount": 0,
+        "morphTargetCount": 0,
+        "rootNodeNames": [
+          "node-0"
+        ],
+        "maxDepth": 1,
+        "messages": [
+          "Detected 1 node across 1 root."
+        ]
+      },
+      "provenance": {
+        "sourcePath": "public/aura-assets/hoopsScorerTable.c409a558.glb",
+        "license": "Proprietary",
+        "licenseName": "Meshy-6 generated output (via Kiro Prism)",
+        "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+        "sourceFamily": "meshy",
+        "retrievedAt": "2026-12-13T00:37:45.000Z",
+        "evidence": [
+          "Recorded in apps/showcase-aura-hoops-3d/src/meshy-assets.ts (commit d36f6811b, \"upgrade 20 Tier 1-3 showcase games with 86 Meshy-6 PBR 3D assets\"): license Proprietary, generator Meshy-6 via Prism, source ../A-LIVE/aura3d/apps/showcase-aura-hoops-3d/assets/meshy/hoopsScorerTable.glb."
+        ],
+        "checkedAt": "2026-12-13T00:37:45.000Z"
+      },
+      "modelInspection": {
+        "version": 1,
+        "status": "metadata-only"
+      },
+      "sourcePath": "public/aura-assets/hoopsScorerTable.c409a558.glb",
+      "outputPath": "public/aura-assets/hoopsScorerTable.c409a558.glb",
+      "license": "Proprietary",
+      "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+      "boundsMetadata": {
+        "min": [
+          -0.952,
+          0,
+          -0.388
+        ],
+        "max": [
+          0.952,
+          1.333,
+          0.388
+        ],
+        "size": [
+          1.904,
+          1.333,
+          0.776
+        ],
+        "center": [
+          0,
+          0.666,
+          0
+        ],
+        "maxDimension": 1.904,
+        "grounded": true
+      },
+      "materialMetadata": [
+        {
+          "name": "material-0",
+          "visible": true,
+          "readable": true,
+          "opacity": 1,
+          "reasons": []
+        }
+      ],
+      "orientation": {
+        "source": "gltf-extras",
+        "forwardAxis": "+z",
+        "upAxis": "+y",
+        "messages": [
+          "Orientation metadata detected with forwardAxis=+z and upAxis=+y."
+        ]
+      },
+      "nodeNames": [
+        "node-0"
+      ],
+      "textures": [
+        "image-0",
+        "image-1",
+        "image-2"
+      ],
+      "dependencies": [],
+      "thumbnailUrl": "/aura-assets/hoopsScorerTable.thumb.svg",
+      "quality": "ungraded",
+      "role": "unknown"
+    },
+  },
+  "hoopsSpectatorA": {
+    type: "model",
+    format: "glb",
+    url: "/aura-assets/hoopsSpectatorA.ad6439a9.glb",
+    hash: "sha256-ad6439a9e5224fcdd59f42bdc697a1d1edbfc0722bddfda8cf50a6d1e8fe96dd",
+    integrity: {
+      "version": 1,
+      "digest": "sha256-ad6439a9e5224fcdd59f42bdc697a1d1edbfc0722bddfda8cf50a6d1e8fe96dd"
+    },
+    bounds: [
+      0.886,
+      1.902,
+      0.486
+    ],
+    sizeBytes: 1798360,
+    metadata: {
+      "materials": [
+        "material-0"
+      ],
+      "animations": [],
+      "animationClips": [],
+      "animationMetadata": {
+        "clipCount": 0,
+        "clips": [],
+        "messages": [
+          "No embedded animation clips detected."
+        ]
+      },
+      "humanoid": false,
+      "humanoidStatus": "non-humanoid",
+      "humanoidConfidence": "low",
+      "skeleton": {
+        "skinCount": 0,
+        "jointCount": 0,
+        "skins": [],
+        "messages": [
+          "No skin/skeleton metadata detected."
+        ]
+      },
+      "morphTargets": {
+        "targetCount": 0,
+        "targetNames": [],
+        "meshes": [],
+        "messages": [
+          "No morph target metadata detected."
+        ]
+      },
+      "hierarchy": {
+        "nodeCount": 1,
+        "meshCount": 1,
+        "materialCount": 1,
+        "textureCount": 3,
+        "animationClipCount": 0,
+        "skinCount": 0,
+        "morphTargetCount": 0,
+        "rootNodeNames": [
+          "node-0"
+        ],
+        "maxDepth": 1,
+        "messages": [
+          "Detected 1 node across 1 root."
+        ]
+      },
+      "provenance": {
+        "sourcePath": "public/aura-assets/hoopsSpectatorA.ad6439a9.glb",
+        "license": "Proprietary",
+        "licenseName": "Meshy-6 generated output (via Kiro Prism)",
+        "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+        "sourceFamily": "meshy",
+        "retrievedAt": "2026-12-13T00:37:45.000Z",
+        "evidence": [
+          "Recorded in apps/showcase-aura-hoops-3d/src/meshy-assets.ts (commit d36f6811b, \"upgrade 20 Tier 1-3 showcase games with 86 Meshy-6 PBR 3D assets\"): license Proprietary, generator Meshy-6 via Prism, source ../A-LIVE/aura3d/apps/showcase-aura-hoops-3d/assets/meshy/hoopsSpectatorA.glb."
+        ],
+        "checkedAt": "2026-12-13T00:37:45.000Z"
+      },
+      "modelInspection": {
+        "version": 1,
+        "status": "metadata-only"
+      },
+      "sourcePath": "public/aura-assets/hoopsSpectatorA.ad6439a9.glb",
+      "outputPath": "public/aura-assets/hoopsSpectatorA.ad6439a9.glb",
+      "license": "Proprietary",
+      "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+      "boundsMetadata": {
+        "min": [
+          -0.443,
+          0,
+          -0.243
+        ],
+        "max": [
+          0.443,
+          1.902,
+          0.243
+        ],
+        "size": [
+          0.886,
+          1.902,
+          0.486
+        ],
+        "center": [
+          0,
+          0.951,
+          0
+        ],
+        "maxDimension": 1.902,
+        "grounded": true
+      },
+      "materialMetadata": [
+        {
+          "name": "material-0",
+          "visible": true,
+          "readable": true,
+          "opacity": 1,
+          "reasons": []
+        }
+      ],
+      "orientation": {
+        "source": "gltf-extras",
+        "forwardAxis": "+z",
+        "upAxis": "+y",
+        "messages": [
+          "Orientation metadata detected with forwardAxis=+z and upAxis=+y."
+        ]
+      },
+      "nodeNames": [
+        "node-0"
+      ],
+      "textures": [
+        "image-0",
+        "image-1",
+        "image-2"
+      ],
+      "dependencies": [],
+      "thumbnailUrl": "/aura-assets/hoopsSpectatorA.thumb.svg",
+      "quality": "ungraded",
+      "role": "unknown"
+    },
+  },
+  "hoopsSpectatorB": {
+    type: "model",
+    format: "glb",
+    url: "/aura-assets/hoopsSpectatorB.ba59b4e0.glb",
+    hash: "sha256-ba59b4e085cc8d00a0afa064d5cb909fddb608691f97b4d167a4e5249d2cd5ea",
+    integrity: {
+      "version": 1,
+      "digest": "sha256-ba59b4e085cc8d00a0afa064d5cb909fddb608691f97b4d167a4e5249d2cd5ea"
+    },
+    bounds: [
+      1.142,
+      1.898,
+      1.03
+    ],
+    sizeBytes: 2604628,
+    metadata: {
+      "materials": [
+        "material-0"
+      ],
+      "animations": [],
+      "animationClips": [],
+      "animationMetadata": {
+        "clipCount": 0,
+        "clips": [],
+        "messages": [
+          "No embedded animation clips detected."
+        ]
+      },
+      "humanoid": false,
+      "humanoidStatus": "non-humanoid",
+      "humanoidConfidence": "low",
+      "skeleton": {
+        "skinCount": 0,
+        "jointCount": 0,
+        "skins": [],
+        "messages": [
+          "No skin/skeleton metadata detected."
+        ]
+      },
+      "morphTargets": {
+        "targetCount": 0,
+        "targetNames": [],
+        "meshes": [],
+        "messages": [
+          "No morph target metadata detected."
+        ]
+      },
+      "hierarchy": {
+        "nodeCount": 1,
+        "meshCount": 1,
+        "materialCount": 1,
+        "textureCount": 3,
+        "animationClipCount": 0,
+        "skinCount": 0,
+        "morphTargetCount": 0,
+        "rootNodeNames": [
+          "node-0"
+        ],
+        "maxDepth": 1,
+        "messages": [
+          "Detected 1 node across 1 root."
+        ]
+      },
+      "provenance": {
+        "sourcePath": "public/aura-assets/hoopsSpectatorB.ba59b4e0.glb",
+        "license": "Proprietary",
+        "licenseName": "Meshy-6 generated output (via Kiro Prism)",
+        "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+        "sourceFamily": "meshy",
+        "retrievedAt": "2026-12-13T00:37:45.000Z",
+        "evidence": [
+          "Recorded in apps/showcase-aura-hoops-3d/src/meshy-assets.ts (commit d36f6811b, \"upgrade 20 Tier 1-3 showcase games with 86 Meshy-6 PBR 3D assets\"): license Proprietary, generator Meshy-6 via Prism, source ../A-LIVE/aura3d/apps/showcase-aura-hoops-3d/assets/meshy/hoopsSpectatorB.glb."
+        ],
+        "checkedAt": "2026-12-13T00:37:45.000Z"
+      },
+      "modelInspection": {
+        "version": 1,
+        "status": "metadata-only"
+      },
+      "sourcePath": "public/aura-assets/hoopsSpectatorB.ba59b4e0.glb",
+      "outputPath": "public/aura-assets/hoopsSpectatorB.ba59b4e0.glb",
+      "license": "Proprietary",
+      "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+      "boundsMetadata": {
+        "min": [
+          -0.571,
+          0,
+          -0.515
+        ],
+        "max": [
+          0.571,
+          1.898,
+          0.515
+        ],
+        "size": [
+          1.142,
+          1.898,
+          1.03
+        ],
+        "center": [
+          0,
+          0.949,
+          0
+        ],
+        "maxDimension": 1.898,
+        "grounded": true
+      },
+      "materialMetadata": [
+        {
+          "name": "material-0",
+          "visible": true,
+          "readable": true,
+          "opacity": 1,
+          "reasons": []
+        }
+      ],
+      "orientation": {
+        "source": "gltf-extras",
+        "forwardAxis": "+z",
+        "upAxis": "+y",
+        "messages": [
+          "Orientation metadata detected with forwardAxis=+z and upAxis=+y."
+        ]
+      },
+      "nodeNames": [
+        "node-0"
+      ],
+      "textures": [
+        "image-0",
+        "image-1",
+        "image-2"
+      ],
+      "dependencies": [],
+      "thumbnailUrl": "/aura-assets/hoopsSpectatorB.thumb.svg",
+      "quality": "ungraded",
+      "role": "unknown"
     },
   },
   "hoopsStealSfx": {
@@ -66248,6 +71344,144 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
       "role": "backdrop"
     },
   },
+  "ioncCanyonArch": {
+    type: "model",
+    format: "glb",
+    url: "/aura-assets/ioncCanyonArch.9530ec01.glb",
+    hash: "sha256-9530ec01d31afb619afaa5d11190c4e52f251347e42d396c1430053a6f8186a6",
+    integrity: {
+      "version": 1,
+      "digest": "sha256-9530ec01d31afb619afaa5d11190c4e52f251347e42d396c1430053a6f8186a6"
+    },
+    bounds: [
+      1.905,
+      1.265,
+      0.487
+    ],
+    sizeBytes: 7145156,
+    metadata: {
+      "materials": [
+        "material-0"
+      ],
+      "animations": [],
+      "animationClips": [],
+      "animationMetadata": {
+        "clipCount": 0,
+        "clips": [],
+        "messages": [
+          "No embedded animation clips detected."
+        ]
+      },
+      "humanoid": false,
+      "humanoidStatus": "non-humanoid",
+      "humanoidConfidence": "low",
+      "skeleton": {
+        "skinCount": 0,
+        "jointCount": 0,
+        "skins": [],
+        "messages": [
+          "No skin/skeleton metadata detected."
+        ]
+      },
+      "morphTargets": {
+        "targetCount": 0,
+        "targetNames": [],
+        "meshes": [],
+        "messages": [
+          "No morph target metadata detected."
+        ]
+      },
+      "hierarchy": {
+        "nodeCount": 1,
+        "meshCount": 1,
+        "materialCount": 1,
+        "textureCount": 3,
+        "animationClipCount": 0,
+        "skinCount": 0,
+        "morphTargetCount": 0,
+        "rootNodeNames": [
+          "node-0"
+        ],
+        "maxDepth": 1,
+        "messages": [
+          "Detected 1 node across 1 root."
+        ]
+      },
+      "provenance": {
+        "sourcePath": "public/aura-assets/ioncCanyonArch.9530ec01.glb",
+        "license": "Proprietary",
+        "licenseName": "Meshy-6 generated output (via Kiro Prism)",
+        "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+        "sourceFamily": "meshy",
+        "retrievedAt": "2026-12-13T00:37:45.000Z",
+        "evidence": [
+          "Recorded in apps/showcase-heatsink-port/src/meshy-assets.ts (commit d36f6811b, \"upgrade 20 Tier 1-3 showcase games with 86 Meshy-6 PBR 3D assets\"): license Proprietary, generator Meshy-6 via Prism, source ../A-LIVE/aura3d/examples/heatsink-port/assets/meshy/ioncCanyonArch.glb."
+        ],
+        "checkedAt": "2026-12-13T00:37:45.000Z"
+      },
+      "modelInspection": {
+        "version": 1,
+        "status": "metadata-only"
+      },
+      "sourcePath": "public/aura-assets/ioncCanyonArch.9530ec01.glb",
+      "outputPath": "public/aura-assets/ioncCanyonArch.9530ec01.glb",
+      "license": "Proprietary",
+      "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+      "boundsMetadata": {
+        "min": [
+          -0.952,
+          0,
+          -0.244
+        ],
+        "max": [
+          0.952,
+          1.265,
+          0.244
+        ],
+        "size": [
+          1.905,
+          1.265,
+          0.487
+        ],
+        "center": [
+          0,
+          0.632,
+          0
+        ],
+        "maxDimension": 1.905,
+        "grounded": true
+      },
+      "materialMetadata": [
+        {
+          "name": "material-0",
+          "visible": true,
+          "readable": true,
+          "opacity": 1,
+          "reasons": []
+        }
+      ],
+      "orientation": {
+        "source": "gltf-extras",
+        "forwardAxis": "+z",
+        "upAxis": "+y",
+        "messages": [
+          "Orientation metadata detected with forwardAxis=+z and upAxis=+y."
+        ]
+      },
+      "nodeNames": [
+        "node-0"
+      ],
+      "textures": [
+        "image-0",
+        "image-1",
+        "image-2"
+      ],
+      "dependencies": [],
+      "thumbnailUrl": "/aura-assets/ioncCanyonArch.thumb.svg",
+      "quality": "ungraded",
+      "role": "unknown"
+    },
+  },
   "ioncCoolantTower": {
     type: "model",
     format: "glb",
@@ -66526,6 +71760,144 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
       "thumbnailUrl": "/aura-assets/ioncCryoVent.thumb.svg",
       "quality": "candidate",
       "role": "backdrop"
+    },
+  },
+  "ioncCrystalSpire": {
+    type: "model",
+    format: "glb",
+    url: "/aura-assets/ioncCrystalSpire.77c85b65.glb",
+    hash: "sha256-77c85b6556817b66f697deae3fa9b7d5c65e7409e2615955c2d911d1182c914d",
+    integrity: {
+      "version": 1,
+      "digest": "sha256-77c85b6556817b66f697deae3fa9b7d5c65e7409e2615955c2d911d1182c914d"
+    },
+    bounds: [
+      1.455,
+      1.903,
+      1.235
+    ],
+    sizeBytes: 1940524,
+    metadata: {
+      "materials": [
+        "material-0"
+      ],
+      "animations": [],
+      "animationClips": [],
+      "animationMetadata": {
+        "clipCount": 0,
+        "clips": [],
+        "messages": [
+          "No embedded animation clips detected."
+        ]
+      },
+      "humanoid": false,
+      "humanoidStatus": "non-humanoid",
+      "humanoidConfidence": "low",
+      "skeleton": {
+        "skinCount": 0,
+        "jointCount": 0,
+        "skins": [],
+        "messages": [
+          "No skin/skeleton metadata detected."
+        ]
+      },
+      "morphTargets": {
+        "targetCount": 0,
+        "targetNames": [],
+        "meshes": [],
+        "messages": [
+          "No morph target metadata detected."
+        ]
+      },
+      "hierarchy": {
+        "nodeCount": 1,
+        "meshCount": 1,
+        "materialCount": 1,
+        "textureCount": 3,
+        "animationClipCount": 0,
+        "skinCount": 0,
+        "morphTargetCount": 0,
+        "rootNodeNames": [
+          "node-0"
+        ],
+        "maxDepth": 1,
+        "messages": [
+          "Detected 1 node across 1 root."
+        ]
+      },
+      "provenance": {
+        "sourcePath": "public/aura-assets/ioncCrystalSpire.77c85b65.glb",
+        "license": "Proprietary",
+        "licenseName": "Meshy-6 generated output (via Kiro Prism)",
+        "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+        "sourceFamily": "meshy",
+        "retrievedAt": "2026-12-13T00:37:45.000Z",
+        "evidence": [
+          "Recorded in apps/showcase-heatsink-port/src/meshy-assets.ts (commit d36f6811b, \"upgrade 20 Tier 1-3 showcase games with 86 Meshy-6 PBR 3D assets\"): license Proprietary, generator Meshy-6 via Prism, source ../A-LIVE/aura3d/examples/heatsink-port/assets/meshy/ioncCrystalSpire.glb."
+        ],
+        "checkedAt": "2026-12-13T00:37:45.000Z"
+      },
+      "modelInspection": {
+        "version": 1,
+        "status": "metadata-only"
+      },
+      "sourcePath": "public/aura-assets/ioncCrystalSpire.77c85b65.glb",
+      "outputPath": "public/aura-assets/ioncCrystalSpire.77c85b65.glb",
+      "license": "Proprietary",
+      "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+      "boundsMetadata": {
+        "min": [
+          -0.728,
+          0,
+          -0.618
+        ],
+        "max": [
+          0.728,
+          1.903,
+          0.618
+        ],
+        "size": [
+          1.455,
+          1.903,
+          1.235
+        ],
+        "center": [
+          0,
+          0.951,
+          0
+        ],
+        "maxDimension": 1.903,
+        "grounded": true
+      },
+      "materialMetadata": [
+        {
+          "name": "material-0",
+          "visible": true,
+          "readable": true,
+          "opacity": 1,
+          "reasons": []
+        }
+      ],
+      "orientation": {
+        "source": "gltf-extras",
+        "forwardAxis": "+z",
+        "upAxis": "+y",
+        "messages": [
+          "Orientation metadata detected with forwardAxis=+z and upAxis=+y."
+        ]
+      },
+      "nodeNames": [
+        "node-0"
+      ],
+      "textures": [
+        "image-0",
+        "image-1",
+        "image-2"
+      ],
+      "dependencies": [],
+      "thumbnailUrl": "/aura-assets/ioncCrystalSpire.thumb.svg",
+      "quality": "ungraded",
+      "role": "unknown"
     },
   },
   "ioncDrone": {
@@ -66948,6 +72320,144 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
       "role": "enemy"
     },
   },
+  "ioncHoloBeacon": {
+    type: "model",
+    format: "glb",
+    url: "/aura-assets/ioncHoloBeacon.db0bed2e.glb",
+    hash: "sha256-db0bed2e249cc22707ca9275fcf887c4d08a8bf89fe2d0ee68b91d340305e979",
+    integrity: {
+      "version": 1,
+      "digest": "sha256-db0bed2e249cc22707ca9275fcf887c4d08a8bf89fe2d0ee68b91d340305e979"
+    },
+    bounds: [
+      1.254,
+      1.903,
+      1.252
+    ],
+    sizeBytes: 3458220,
+    metadata: {
+      "materials": [
+        "material-0"
+      ],
+      "animations": [],
+      "animationClips": [],
+      "animationMetadata": {
+        "clipCount": 0,
+        "clips": [],
+        "messages": [
+          "No embedded animation clips detected."
+        ]
+      },
+      "humanoid": false,
+      "humanoidStatus": "non-humanoid",
+      "humanoidConfidence": "low",
+      "skeleton": {
+        "skinCount": 0,
+        "jointCount": 0,
+        "skins": [],
+        "messages": [
+          "No skin/skeleton metadata detected."
+        ]
+      },
+      "morphTargets": {
+        "targetCount": 0,
+        "targetNames": [],
+        "meshes": [],
+        "messages": [
+          "No morph target metadata detected."
+        ]
+      },
+      "hierarchy": {
+        "nodeCount": 1,
+        "meshCount": 1,
+        "materialCount": 1,
+        "textureCount": 3,
+        "animationClipCount": 0,
+        "skinCount": 0,
+        "morphTargetCount": 0,
+        "rootNodeNames": [
+          "node-0"
+        ],
+        "maxDepth": 1,
+        "messages": [
+          "Detected 1 node across 1 root."
+        ]
+      },
+      "provenance": {
+        "sourcePath": "public/aura-assets/ioncHoloBeacon.db0bed2e.glb",
+        "license": "Proprietary",
+        "licenseName": "Meshy-6 generated output (via Kiro Prism)",
+        "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+        "sourceFamily": "meshy",
+        "retrievedAt": "2026-12-13T00:37:45.000Z",
+        "evidence": [
+          "Recorded in apps/showcase-heatsink-port/src/meshy-assets.ts (commit d36f6811b, \"upgrade 20 Tier 1-3 showcase games with 86 Meshy-6 PBR 3D assets\"): license Proprietary, generator Meshy-6 via Prism, source ../A-LIVE/aura3d/examples/heatsink-port/assets/meshy/ioncHoloBeacon.glb."
+        ],
+        "checkedAt": "2026-12-13T00:37:45.000Z"
+      },
+      "modelInspection": {
+        "version": 1,
+        "status": "metadata-only"
+      },
+      "sourcePath": "public/aura-assets/ioncHoloBeacon.db0bed2e.glb",
+      "outputPath": "public/aura-assets/ioncHoloBeacon.db0bed2e.glb",
+      "license": "Proprietary",
+      "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+      "boundsMetadata": {
+        "min": [
+          -0.627,
+          0,
+          -0.626
+        ],
+        "max": [
+          0.627,
+          1.903,
+          0.626
+        ],
+        "size": [
+          1.254,
+          1.903,
+          1.252
+        ],
+        "center": [
+          0,
+          0.952,
+          0
+        ],
+        "maxDimension": 1.903,
+        "grounded": true
+      },
+      "materialMetadata": [
+        {
+          "name": "material-0",
+          "visible": true,
+          "readable": true,
+          "opacity": 1,
+          "reasons": []
+        }
+      ],
+      "orientation": {
+        "source": "gltf-extras",
+        "forwardAxis": "+z",
+        "upAxis": "+y",
+        "messages": [
+          "Orientation metadata detected with forwardAxis=+z and upAxis=+y."
+        ]
+      },
+      "nodeNames": [
+        "node-0"
+      ],
+      "textures": [
+        "image-0",
+        "image-1",
+        "image-2"
+      ],
+      "dependencies": [],
+      "thumbnailUrl": "/aura-assets/ioncHoloBeacon.thumb.svg",
+      "quality": "ungraded",
+      "role": "unknown"
+    },
+  },
   "ioncMesa": {
     type: "model",
     format: "glb",
@@ -67086,6 +72596,144 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
       "thumbnailUrl": "/aura-assets/ioncMesa.thumb.svg",
       "quality": "candidate",
       "role": "backdrop"
+    },
+  },
+  "ioncMesaRock": {
+    type: "model",
+    format: "glb",
+    url: "/aura-assets/ioncMesaRock.be481ad5.glb",
+    hash: "sha256-be481ad574bf9d2fb91f9105e476ad814022fb69db3298a7090fcfd14cfff38f",
+    integrity: {
+      "version": 1,
+      "digest": "sha256-be481ad574bf9d2fb91f9105e476ad814022fb69db3298a7090fcfd14cfff38f"
+    },
+    bounds: [
+      1.481,
+      1.903,
+      1.098
+    ],
+    sizeBytes: 2168956,
+    metadata: {
+      "materials": [
+        "material-0"
+      ],
+      "animations": [],
+      "animationClips": [],
+      "animationMetadata": {
+        "clipCount": 0,
+        "clips": [],
+        "messages": [
+          "No embedded animation clips detected."
+        ]
+      },
+      "humanoid": false,
+      "humanoidStatus": "non-humanoid",
+      "humanoidConfidence": "low",
+      "skeleton": {
+        "skinCount": 0,
+        "jointCount": 0,
+        "skins": [],
+        "messages": [
+          "No skin/skeleton metadata detected."
+        ]
+      },
+      "morphTargets": {
+        "targetCount": 0,
+        "targetNames": [],
+        "meshes": [],
+        "messages": [
+          "No morph target metadata detected."
+        ]
+      },
+      "hierarchy": {
+        "nodeCount": 1,
+        "meshCount": 1,
+        "materialCount": 1,
+        "textureCount": 3,
+        "animationClipCount": 0,
+        "skinCount": 0,
+        "morphTargetCount": 0,
+        "rootNodeNames": [
+          "node-0"
+        ],
+        "maxDepth": 1,
+        "messages": [
+          "Detected 1 node across 1 root."
+        ]
+      },
+      "provenance": {
+        "sourcePath": "public/aura-assets/ioncMesaRock.be481ad5.glb",
+        "license": "Proprietary",
+        "licenseName": "Meshy-6 generated output (via Kiro Prism)",
+        "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+        "sourceFamily": "meshy",
+        "retrievedAt": "2026-12-13T00:37:45.000Z",
+        "evidence": [
+          "Recorded in apps/showcase-heatsink-port/src/meshy-assets.ts (commit d36f6811b, \"upgrade 20 Tier 1-3 showcase games with 86 Meshy-6 PBR 3D assets\"): license Proprietary, generator Meshy-6 via Prism, source ../A-LIVE/aura3d/examples/heatsink-port/assets/meshy/ioncMesaRock.glb."
+        ],
+        "checkedAt": "2026-12-13T00:37:45.000Z"
+      },
+      "modelInspection": {
+        "version": 1,
+        "status": "metadata-only"
+      },
+      "sourcePath": "public/aura-assets/ioncMesaRock.be481ad5.glb",
+      "outputPath": "public/aura-assets/ioncMesaRock.be481ad5.glb",
+      "license": "Proprietary",
+      "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+      "boundsMetadata": {
+        "min": [
+          -0.741,
+          0,
+          -0.549
+        ],
+        "max": [
+          0.741,
+          1.903,
+          0.549
+        ],
+        "size": [
+          1.481,
+          1.903,
+          1.098
+        ],
+        "center": [
+          0,
+          0.952,
+          0
+        ],
+        "maxDimension": 1.903,
+        "grounded": true
+      },
+      "materialMetadata": [
+        {
+          "name": "material-0",
+          "visible": true,
+          "readable": true,
+          "opacity": 1,
+          "reasons": []
+        }
+      ],
+      "orientation": {
+        "source": "gltf-extras",
+        "forwardAxis": "+z",
+        "upAxis": "+y",
+        "messages": [
+          "Orientation metadata detected with forwardAxis=+z and upAxis=+y."
+        ]
+      },
+      "nodeNames": [
+        "node-0"
+      ],
+      "textures": [
+        "image-0",
+        "image-1",
+        "image-2"
+      ],
+      "dependencies": [],
+      "thumbnailUrl": "/aura-assets/ioncMesaRock.thumb.svg",
+      "quality": "ungraded",
+      "role": "unknown"
     },
   },
   "ioncPickupRepair": {
@@ -67368,6 +73016,144 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
       "role": "prop"
     },
   },
+  "ioncReactorTower": {
+    type: "model",
+    format: "glb",
+    url: "/aura-assets/ioncReactorTower.a04215d5.glb",
+    hash: "sha256-a04215d573513a49d16c2af870b946129a95702e5d695dee399b9e32dd637a5e",
+    integrity: {
+      "version": 1,
+      "digest": "sha256-a04215d573513a49d16c2af870b946129a95702e5d695dee399b9e32dd637a5e"
+    },
+    bounds: [
+      1.474,
+      1.904,
+      1.33
+    ],
+    sizeBytes: 7157028,
+    metadata: {
+      "materials": [
+        "material-0"
+      ],
+      "animations": [],
+      "animationClips": [],
+      "animationMetadata": {
+        "clipCount": 0,
+        "clips": [],
+        "messages": [
+          "No embedded animation clips detected."
+        ]
+      },
+      "humanoid": false,
+      "humanoidStatus": "non-humanoid",
+      "humanoidConfidence": "low",
+      "skeleton": {
+        "skinCount": 0,
+        "jointCount": 0,
+        "skins": [],
+        "messages": [
+          "No skin/skeleton metadata detected."
+        ]
+      },
+      "morphTargets": {
+        "targetCount": 0,
+        "targetNames": [],
+        "meshes": [],
+        "messages": [
+          "No morph target metadata detected."
+        ]
+      },
+      "hierarchy": {
+        "nodeCount": 1,
+        "meshCount": 1,
+        "materialCount": 1,
+        "textureCount": 3,
+        "animationClipCount": 0,
+        "skinCount": 0,
+        "morphTargetCount": 0,
+        "rootNodeNames": [
+          "node-0"
+        ],
+        "maxDepth": 1,
+        "messages": [
+          "Detected 1 node across 1 root."
+        ]
+      },
+      "provenance": {
+        "sourcePath": "public/aura-assets/ioncReactorTower.a04215d5.glb",
+        "license": "Proprietary",
+        "licenseName": "Meshy-6 generated output (via Kiro Prism)",
+        "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+        "sourceFamily": "meshy",
+        "retrievedAt": "2026-12-13T00:37:45.000Z",
+        "evidence": [
+          "Recorded in apps/showcase-heatsink-port/src/meshy-assets.ts (commit d36f6811b, \"upgrade 20 Tier 1-3 showcase games with 86 Meshy-6 PBR 3D assets\"): license Proprietary, generator Meshy-6 via Prism, source ../A-LIVE/aura3d/examples/heatsink-port/assets/meshy/ioncReactorTower.glb."
+        ],
+        "checkedAt": "2026-12-13T00:37:45.000Z"
+      },
+      "modelInspection": {
+        "version": 1,
+        "status": "metadata-only"
+      },
+      "sourcePath": "public/aura-assets/ioncReactorTower.a04215d5.glb",
+      "outputPath": "public/aura-assets/ioncReactorTower.a04215d5.glb",
+      "license": "Proprietary",
+      "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+      "boundsMetadata": {
+        "min": [
+          -0.737,
+          0,
+          -0.665
+        ],
+        "max": [
+          0.737,
+          1.904,
+          0.665
+        ],
+        "size": [
+          1.474,
+          1.904,
+          1.33
+        ],
+        "center": [
+          0,
+          0.952,
+          0
+        ],
+        "maxDimension": 1.904,
+        "grounded": true
+      },
+      "materialMetadata": [
+        {
+          "name": "material-0",
+          "visible": true,
+          "readable": true,
+          "opacity": 1,
+          "reasons": []
+        }
+      ],
+      "orientation": {
+        "source": "gltf-extras",
+        "forwardAxis": "+z",
+        "upAxis": "+y",
+        "messages": [
+          "Orientation metadata detected with forwardAxis=+z and upAxis=+y."
+        ]
+      },
+      "nodeNames": [
+        "node-0"
+      ],
+      "textures": [
+        "image-0",
+        "image-1",
+        "image-2"
+      ],
+      "dependencies": [],
+      "thumbnailUrl": "/aura-assets/ioncReactorTower.thumb.svg",
+      "quality": "ungraded",
+      "role": "unknown"
+    },
+  },
   "ioncSentry": {
     type: "model",
     format: "glb",
@@ -67506,6 +73292,282 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
       "thumbnailUrl": "/aura-assets/ioncSentry.thumb.svg",
       "quality": "candidate",
       "role": "enemy"
+    },
+  },
+  "ioncShieldGate": {
+    type: "model",
+    format: "glb",
+    url: "/aura-assets/ioncShieldGate.a189828f.glb",
+    hash: "sha256-a189828f99177e13a782119012c0e5573866222df42267b3019855c37c39a14e",
+    integrity: {
+      "version": 1,
+      "digest": "sha256-a189828f99177e13a782119012c0e5573866222df42267b3019855c37c39a14e"
+    },
+    bounds: [
+      1.903,
+      1.866,
+      0.356
+    ],
+    sizeBytes: 2873532,
+    metadata: {
+      "materials": [
+        "material-0"
+      ],
+      "animations": [],
+      "animationClips": [],
+      "animationMetadata": {
+        "clipCount": 0,
+        "clips": [],
+        "messages": [
+          "No embedded animation clips detected."
+        ]
+      },
+      "humanoid": false,
+      "humanoidStatus": "non-humanoid",
+      "humanoidConfidence": "low",
+      "skeleton": {
+        "skinCount": 0,
+        "jointCount": 0,
+        "skins": [],
+        "messages": [
+          "No skin/skeleton metadata detected."
+        ]
+      },
+      "morphTargets": {
+        "targetCount": 0,
+        "targetNames": [],
+        "meshes": [],
+        "messages": [
+          "No morph target metadata detected."
+        ]
+      },
+      "hierarchy": {
+        "nodeCount": 1,
+        "meshCount": 1,
+        "materialCount": 1,
+        "textureCount": 3,
+        "animationClipCount": 0,
+        "skinCount": 0,
+        "morphTargetCount": 0,
+        "rootNodeNames": [
+          "node-0"
+        ],
+        "maxDepth": 1,
+        "messages": [
+          "Detected 1 node across 1 root."
+        ]
+      },
+      "provenance": {
+        "sourcePath": "public/aura-assets/ioncShieldGate.a189828f.glb",
+        "license": "Proprietary",
+        "licenseName": "Meshy-6 generated output (via Kiro Prism)",
+        "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+        "sourceFamily": "meshy",
+        "retrievedAt": "2026-12-13T00:37:45.000Z",
+        "evidence": [
+          "Recorded in apps/showcase-heatsink-port/src/meshy-assets.ts (commit d36f6811b, \"upgrade 20 Tier 1-3 showcase games with 86 Meshy-6 PBR 3D assets\"): license Proprietary, generator Meshy-6 via Prism, source ../A-LIVE/aura3d/examples/heatsink-port/assets/meshy/ioncShieldGate.glb."
+        ],
+        "checkedAt": "2026-12-13T00:37:45.000Z"
+      },
+      "modelInspection": {
+        "version": 1,
+        "status": "metadata-only"
+      },
+      "sourcePath": "public/aura-assets/ioncShieldGate.a189828f.glb",
+      "outputPath": "public/aura-assets/ioncShieldGate.a189828f.glb",
+      "license": "Proprietary",
+      "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+      "boundsMetadata": {
+        "min": [
+          -0.952,
+          0,
+          -0.178
+        ],
+        "max": [
+          0.952,
+          1.866,
+          0.178
+        ],
+        "size": [
+          1.903,
+          1.866,
+          0.356
+        ],
+        "center": [
+          0,
+          0.933,
+          0
+        ],
+        "maxDimension": 1.903,
+        "grounded": true
+      },
+      "materialMetadata": [
+        {
+          "name": "material-0",
+          "visible": true,
+          "readable": true,
+          "opacity": 1,
+          "reasons": []
+        }
+      ],
+      "orientation": {
+        "source": "gltf-extras",
+        "forwardAxis": "+z",
+        "upAxis": "+y",
+        "messages": [
+          "Orientation metadata detected with forwardAxis=+z and upAxis=+y."
+        ]
+      },
+      "nodeNames": [
+        "node-0"
+      ],
+      "textures": [
+        "image-0",
+        "image-1",
+        "image-2"
+      ],
+      "dependencies": [],
+      "thumbnailUrl": "/aura-assets/ioncShieldGate.thumb.svg",
+      "quality": "ungraded",
+      "role": "unknown"
+    },
+  },
+  "linksCypressTree": {
+    type: "model",
+    format: "glb",
+    url: "/aura-assets/linksCypressTree.ba06b90c.glb",
+    hash: "sha256-ba06b90c86b7282305dd9e2de9ab135d583d24272282555d83ffedf136d5ee78",
+    integrity: {
+      "version": 1,
+      "digest": "sha256-ba06b90c86b7282305dd9e2de9ab135d583d24272282555d83ffedf136d5ee78"
+    },
+    bounds: [
+      1.02,
+      1.897,
+      0.903
+    ],
+    sizeBytes: 8503064,
+    metadata: {
+      "materials": [
+        "material-0"
+      ],
+      "animations": [],
+      "animationClips": [],
+      "animationMetadata": {
+        "clipCount": 0,
+        "clips": [],
+        "messages": [
+          "No embedded animation clips detected."
+        ]
+      },
+      "humanoid": false,
+      "humanoidStatus": "non-humanoid",
+      "humanoidConfidence": "low",
+      "skeleton": {
+        "skinCount": 0,
+        "jointCount": 0,
+        "skins": [],
+        "messages": [
+          "No skin/skeleton metadata detected."
+        ]
+      },
+      "morphTargets": {
+        "targetCount": 0,
+        "targetNames": [],
+        "meshes": [],
+        "messages": [
+          "No morph target metadata detected."
+        ]
+      },
+      "hierarchy": {
+        "nodeCount": 1,
+        "meshCount": 1,
+        "materialCount": 1,
+        "textureCount": 3,
+        "animationClipCount": 0,
+        "skinCount": 0,
+        "morphTargetCount": 0,
+        "rootNodeNames": [
+          "node-0"
+        ],
+        "maxDepth": 1,
+        "messages": [
+          "Detected 1 node across 1 root."
+        ]
+      },
+      "provenance": {
+        "sourcePath": "public/aura-assets/linksCypressTree.ba06b90c.glb",
+        "license": "Proprietary",
+        "licenseName": "Meshy-6 generated output (via Kiro Prism)",
+        "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+        "sourceFamily": "meshy",
+        "retrievedAt": "2026-12-13T00:37:45.000Z",
+        "evidence": [
+          "Recorded in apps/showcase-aura-links-3d/src/meshy-assets.ts (commit d36f6811b, \"upgrade 20 Tier 1-3 showcase games with 86 Meshy-6 PBR 3D assets\"): license Proprietary, generator Meshy-6 via Prism, source ../A-LIVE/aura3d/apps/showcase-aura-links-3d/assets/meshy/linksCypressTree.glb."
+        ],
+        "checkedAt": "2026-12-13T00:37:45.000Z"
+      },
+      "modelInspection": {
+        "version": 1,
+        "status": "metadata-only"
+      },
+      "sourcePath": "public/aura-assets/linksCypressTree.ba06b90c.glb",
+      "outputPath": "public/aura-assets/linksCypressTree.ba06b90c.glb",
+      "license": "Proprietary",
+      "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+      "boundsMetadata": {
+        "min": [
+          -0.51,
+          0,
+          -0.451
+        ],
+        "max": [
+          0.51,
+          1.897,
+          0.451
+        ],
+        "size": [
+          1.02,
+          1.897,
+          0.903
+        ],
+        "center": [
+          0,
+          0.948,
+          0
+        ],
+        "maxDimension": 1.897,
+        "grounded": true
+      },
+      "materialMetadata": [
+        {
+          "name": "material-0",
+          "visible": true,
+          "readable": true,
+          "opacity": 1,
+          "reasons": []
+        }
+      ],
+      "orientation": {
+        "source": "gltf-extras",
+        "forwardAxis": "+z",
+        "upAxis": "+y",
+        "messages": [
+          "Orientation metadata detected with forwardAxis=+z and upAxis=+y."
+        ]
+      },
+      "nodeNames": [
+        "node-0"
+      ],
+      "textures": [
+        "image-0",
+        "image-1",
+        "image-2"
+      ],
+      "dependencies": [],
+      "thumbnailUrl": "/aura-assets/linksCypressTree.thumb.svg",
+      "quality": "ungraded",
+      "role": "unknown"
     },
   },
   "linksIdolBallWasher": {
@@ -71425,6 +77487,144 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
       "role": "prop"
     },
   },
+  "linksPineTree": {
+    type: "model",
+    format: "glb",
+    url: "/aura-assets/linksPineTree.7897a0bb.glb",
+    hash: "sha256-7897a0bb8de4c08c5fd47fcc712647786b4395f9ae7d73259cd13e06b17a805e",
+    integrity: {
+      "version": 1,
+      "digest": "sha256-7897a0bb8de4c08c5fd47fcc712647786b4395f9ae7d73259cd13e06b17a805e"
+    },
+    bounds: [
+      1.247,
+      1.895,
+      1.099
+    ],
+    sizeBytes: 10163864,
+    metadata: {
+      "materials": [
+        "material-0"
+      ],
+      "animations": [],
+      "animationClips": [],
+      "animationMetadata": {
+        "clipCount": 0,
+        "clips": [],
+        "messages": [
+          "No embedded animation clips detected."
+        ]
+      },
+      "humanoid": false,
+      "humanoidStatus": "non-humanoid",
+      "humanoidConfidence": "low",
+      "skeleton": {
+        "skinCount": 0,
+        "jointCount": 0,
+        "skins": [],
+        "messages": [
+          "No skin/skeleton metadata detected."
+        ]
+      },
+      "morphTargets": {
+        "targetCount": 0,
+        "targetNames": [],
+        "meshes": [],
+        "messages": [
+          "No morph target metadata detected."
+        ]
+      },
+      "hierarchy": {
+        "nodeCount": 1,
+        "meshCount": 1,
+        "materialCount": 1,
+        "textureCount": 3,
+        "animationClipCount": 0,
+        "skinCount": 0,
+        "morphTargetCount": 0,
+        "rootNodeNames": [
+          "node-0"
+        ],
+        "maxDepth": 1,
+        "messages": [
+          "Detected 1 node across 1 root."
+        ]
+      },
+      "provenance": {
+        "sourcePath": "public/aura-assets/linksPineTree.7897a0bb.glb",
+        "license": "Proprietary",
+        "licenseName": "Meshy-6 generated output (via Kiro Prism)",
+        "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+        "sourceFamily": "meshy",
+        "retrievedAt": "2026-12-13T00:37:45.000Z",
+        "evidence": [
+          "Recorded in apps/showcase-aura-links-3d/src/meshy-assets.ts (commit d36f6811b, \"upgrade 20 Tier 1-3 showcase games with 86 Meshy-6 PBR 3D assets\"): license Proprietary, generator Meshy-6 via Prism, source ../A-LIVE/aura3d/apps/showcase-aura-links-3d/assets/meshy/linksPineTree.glb."
+        ],
+        "checkedAt": "2026-12-13T00:37:45.000Z"
+      },
+      "modelInspection": {
+        "version": 1,
+        "status": "metadata-only"
+      },
+      "sourcePath": "public/aura-assets/linksPineTree.7897a0bb.glb",
+      "outputPath": "public/aura-assets/linksPineTree.7897a0bb.glb",
+      "license": "Proprietary",
+      "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+      "boundsMetadata": {
+        "min": [
+          -0.624,
+          0,
+          -0.549
+        ],
+        "max": [
+          0.624,
+          1.895,
+          0.549
+        ],
+        "size": [
+          1.247,
+          1.895,
+          1.099
+        ],
+        "center": [
+          0,
+          0.948,
+          0
+        ],
+        "maxDimension": 1.895,
+        "grounded": true
+      },
+      "materialMetadata": [
+        {
+          "name": "material-0",
+          "visible": true,
+          "readable": true,
+          "opacity": 1,
+          "reasons": []
+        }
+      ],
+      "orientation": {
+        "source": "gltf-extras",
+        "forwardAxis": "+z",
+        "upAxis": "+y",
+        "messages": [
+          "Orientation metadata detected with forwardAxis=+z and upAxis=+y."
+        ]
+      },
+      "nodeNames": [
+        "node-0"
+      ],
+      "textures": [
+        "image-0",
+        "image-1",
+        "image-2"
+      ],
+      "dependencies": [],
+      "thumbnailUrl": "/aura-assets/linksPineTree.thumb.svg",
+      "quality": "ungraded",
+      "role": "unknown"
+    },
+  },
   "llClockTower": {
     type: "model",
     format: "glb",
@@ -72685,6 +78885,144 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
       "thumbnailUrl": "/aura-assets/llFolk5.thumb.svg",
       "quality": "candidate",
       "role": "character"
+    },
+  },
+  "llHillBoulder": {
+    type: "model",
+    format: "glb",
+    url: "/aura-assets/llHillBoulder.4add57bd.glb",
+    hash: "sha256-4add57bdf6e6c879eacdbad444d28e2bb6e8595b211a446b2abcb3dddb71ac8f",
+    integrity: {
+      "version": 1,
+      "digest": "sha256-4add57bdf6e6c879eacdbad444d28e2bb6e8595b211a446b2abcb3dddb71ac8f"
+    },
+    bounds: [
+      1.897,
+      0.778,
+      0.955
+    ],
+    sizeBytes: 3780284,
+    metadata: {
+      "materials": [
+        "material-0"
+      ],
+      "animations": [],
+      "animationClips": [],
+      "animationMetadata": {
+        "clipCount": 0,
+        "clips": [],
+        "messages": [
+          "No embedded animation clips detected."
+        ]
+      },
+      "humanoid": false,
+      "humanoidStatus": "non-humanoid",
+      "humanoidConfidence": "low",
+      "skeleton": {
+        "skinCount": 0,
+        "jointCount": 0,
+        "skins": [],
+        "messages": [
+          "No skin/skeleton metadata detected."
+        ]
+      },
+      "morphTargets": {
+        "targetCount": 0,
+        "targetNames": [],
+        "meshes": [],
+        "messages": [
+          "No morph target metadata detected."
+        ]
+      },
+      "hierarchy": {
+        "nodeCount": 1,
+        "meshCount": 1,
+        "materialCount": 1,
+        "textureCount": 3,
+        "animationClipCount": 0,
+        "skinCount": 0,
+        "morphTargetCount": 0,
+        "rootNodeNames": [
+          "node-0"
+        ],
+        "maxDepth": 1,
+        "messages": [
+          "Detected 1 node across 1 root."
+        ]
+      },
+      "provenance": {
+        "sourcePath": "public/aura-assets/llHillBoulder.4add57bd.glb",
+        "license": "Proprietary",
+        "licenseName": "Meshy-6 generated output (via Kiro Prism)",
+        "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+        "sourceFamily": "meshy",
+        "retrievedAt": "2026-12-13T00:37:45.000Z",
+        "evidence": [
+          "Recorded in apps/showcase-last-train-port/src/meshy-assets.ts (commit d36f6811b, \"upgrade 20 Tier 1-3 showcase games with 86 Meshy-6 PBR 3D assets\"): license Proprietary, generator Meshy-6 via Prism, source ../A-LIVE/aura3d/examples/last-train-port/assets/meshy/llHillBoulder.glb."
+        ],
+        "checkedAt": "2026-12-13T00:37:45.000Z"
+      },
+      "modelInspection": {
+        "version": 1,
+        "status": "metadata-only"
+      },
+      "sourcePath": "public/aura-assets/llHillBoulder.4add57bd.glb",
+      "outputPath": "public/aura-assets/llHillBoulder.4add57bd.glb",
+      "license": "Proprietary",
+      "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+      "boundsMetadata": {
+        "min": [
+          -0.949,
+          0,
+          -0.478
+        ],
+        "max": [
+          0.949,
+          0.778,
+          0.478
+        ],
+        "size": [
+          1.897,
+          0.778,
+          0.955
+        ],
+        "center": [
+          0,
+          0.389,
+          0
+        ],
+        "maxDimension": 1.897,
+        "grounded": true
+      },
+      "materialMetadata": [
+        {
+          "name": "material-0",
+          "visible": true,
+          "readable": true,
+          "opacity": 1,
+          "reasons": []
+        }
+      ],
+      "orientation": {
+        "source": "gltf-extras",
+        "forwardAxis": "+z",
+        "upAxis": "+y",
+        "messages": [
+          "Orientation metadata detected with forwardAxis=+z and upAxis=+y."
+        ]
+      },
+      "nodeNames": [
+        "node-0"
+      ],
+      "textures": [
+        "image-0",
+        "image-1",
+        "image-2"
+      ],
+      "dependencies": [],
+      "thumbnailUrl": "/aura-assets/llHillBoulder.thumb.svg",
+      "quality": "ungraded",
+      "role": "unknown"
     },
   },
   "llHouse0": {
@@ -75101,6 +81439,420 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
       "thumbnailUrl": "/aura-assets/llPaxSleeper.thumb.svg",
       "quality": "candidate",
       "role": "character"
+    },
+  },
+  "llStoneViaduct": {
+    type: "model",
+    format: "glb",
+    url: "/aura-assets/llStoneViaduct.7002877d.glb",
+    hash: "sha256-7002877dd74c9cdead2877c7d3462c6337dfa69266739157dcb7c3a74e9ae8b0",
+    integrity: {
+      "version": 1,
+      "digest": "sha256-7002877dd74c9cdead2877c7d3462c6337dfa69266739157dcb7c3a74e9ae8b0"
+    },
+    bounds: [
+      1.904,
+      1.891,
+      1.77
+    ],
+    sizeBytes: 3350900,
+    metadata: {
+      "materials": [
+        "material-0"
+      ],
+      "animations": [],
+      "animationClips": [],
+      "animationMetadata": {
+        "clipCount": 0,
+        "clips": [],
+        "messages": [
+          "No embedded animation clips detected."
+        ]
+      },
+      "humanoid": false,
+      "humanoidStatus": "non-humanoid",
+      "humanoidConfidence": "low",
+      "skeleton": {
+        "skinCount": 0,
+        "jointCount": 0,
+        "skins": [],
+        "messages": [
+          "No skin/skeleton metadata detected."
+        ]
+      },
+      "morphTargets": {
+        "targetCount": 0,
+        "targetNames": [],
+        "meshes": [],
+        "messages": [
+          "No morph target metadata detected."
+        ]
+      },
+      "hierarchy": {
+        "nodeCount": 1,
+        "meshCount": 1,
+        "materialCount": 1,
+        "textureCount": 3,
+        "animationClipCount": 0,
+        "skinCount": 0,
+        "morphTargetCount": 0,
+        "rootNodeNames": [
+          "node-0"
+        ],
+        "maxDepth": 1,
+        "messages": [
+          "Detected 1 node across 1 root."
+        ]
+      },
+      "provenance": {
+        "sourcePath": "public/aura-assets/llStoneViaduct.7002877d.glb",
+        "license": "Proprietary",
+        "licenseName": "Meshy-6 generated output (via Kiro Prism)",
+        "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+        "sourceFamily": "meshy",
+        "retrievedAt": "2026-12-13T00:37:45.000Z",
+        "evidence": [
+          "Recorded in apps/showcase-last-train-port/src/meshy-assets.ts (commit d36f6811b, \"upgrade 20 Tier 1-3 showcase games with 86 Meshy-6 PBR 3D assets\"): license Proprietary, generator Meshy-6 via Prism, source ../A-LIVE/aura3d/examples/last-train-port/assets/meshy/llStoneViaduct.glb."
+        ],
+        "checkedAt": "2026-12-13T00:37:45.000Z"
+      },
+      "modelInspection": {
+        "version": 1,
+        "status": "metadata-only"
+      },
+      "sourcePath": "public/aura-assets/llStoneViaduct.7002877d.glb",
+      "outputPath": "public/aura-assets/llStoneViaduct.7002877d.glb",
+      "license": "Proprietary",
+      "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+      "boundsMetadata": {
+        "min": [
+          -0.952,
+          0,
+          -0.885
+        ],
+        "max": [
+          0.952,
+          1.891,
+          0.885
+        ],
+        "size": [
+          1.904,
+          1.891,
+          1.77
+        ],
+        "center": [
+          0,
+          0.945,
+          0
+        ],
+        "maxDimension": 1.904,
+        "grounded": true
+      },
+      "materialMetadata": [
+        {
+          "name": "material-0",
+          "visible": true,
+          "readable": true,
+          "opacity": 1,
+          "reasons": []
+        }
+      ],
+      "orientation": {
+        "source": "gltf-extras",
+        "forwardAxis": "+z",
+        "upAxis": "+y",
+        "messages": [
+          "Orientation metadata detected with forwardAxis=+z and upAxis=+y."
+        ]
+      },
+      "nodeNames": [
+        "node-0"
+      ],
+      "textures": [
+        "image-0",
+        "image-1",
+        "image-2"
+      ],
+      "dependencies": [],
+      "thumbnailUrl": "/aura-assets/llStoneViaduct.thumb.svg",
+      "quality": "ungraded",
+      "role": "unknown"
+    },
+  },
+  "llTownhouseA": {
+    type: "model",
+    format: "glb",
+    url: "/aura-assets/llTownhouseA.37b2fdbe.glb",
+    hash: "sha256-37b2fdbe9a56ccbc72fad78fd217565c4c2aed7675144d0d9067f86e083fb50e",
+    integrity: {
+      "version": 1,
+      "digest": "sha256-37b2fdbe9a56ccbc72fad78fd217565c4c2aed7675144d0d9067f86e083fb50e"
+    },
+    bounds: [
+      1.605,
+      1.896,
+      1.85
+    ],
+    sizeBytes: 5606888,
+    metadata: {
+      "materials": [
+        "material-0"
+      ],
+      "animations": [],
+      "animationClips": [],
+      "animationMetadata": {
+        "clipCount": 0,
+        "clips": [],
+        "messages": [
+          "No embedded animation clips detected."
+        ]
+      },
+      "humanoid": false,
+      "humanoidStatus": "non-humanoid",
+      "humanoidConfidence": "low",
+      "skeleton": {
+        "skinCount": 0,
+        "jointCount": 0,
+        "skins": [],
+        "messages": [
+          "No skin/skeleton metadata detected."
+        ]
+      },
+      "morphTargets": {
+        "targetCount": 0,
+        "targetNames": [],
+        "meshes": [],
+        "messages": [
+          "No morph target metadata detected."
+        ]
+      },
+      "hierarchy": {
+        "nodeCount": 1,
+        "meshCount": 1,
+        "materialCount": 1,
+        "textureCount": 3,
+        "animationClipCount": 0,
+        "skinCount": 0,
+        "morphTargetCount": 0,
+        "rootNodeNames": [
+          "node-0"
+        ],
+        "maxDepth": 1,
+        "messages": [
+          "Detected 1 node across 1 root."
+        ]
+      },
+      "provenance": {
+        "sourcePath": "public/aura-assets/llTownhouseA.37b2fdbe.glb",
+        "license": "Proprietary",
+        "licenseName": "Meshy-6 generated output (via Kiro Prism)",
+        "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+        "sourceFamily": "meshy",
+        "retrievedAt": "2026-12-13T00:37:45.000Z",
+        "evidence": [
+          "Recorded in apps/showcase-last-train-port/src/meshy-assets.ts (commit d36f6811b, \"upgrade 20 Tier 1-3 showcase games with 86 Meshy-6 PBR 3D assets\"): license Proprietary, generator Meshy-6 via Prism, source ../A-LIVE/aura3d/examples/last-train-port/assets/meshy/llTownhouseA.glb."
+        ],
+        "checkedAt": "2026-12-13T00:37:45.000Z"
+      },
+      "modelInspection": {
+        "version": 1,
+        "status": "metadata-only"
+      },
+      "sourcePath": "public/aura-assets/llTownhouseA.37b2fdbe.glb",
+      "outputPath": "public/aura-assets/llTownhouseA.37b2fdbe.glb",
+      "license": "Proprietary",
+      "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+      "boundsMetadata": {
+        "min": [
+          -0.803,
+          0,
+          -0.925
+        ],
+        "max": [
+          0.803,
+          1.896,
+          0.925
+        ],
+        "size": [
+          1.605,
+          1.896,
+          1.85
+        ],
+        "center": [
+          0,
+          0.948,
+          0
+        ],
+        "maxDimension": 1.896,
+        "grounded": true
+      },
+      "materialMetadata": [
+        {
+          "name": "material-0",
+          "visible": true,
+          "readable": true,
+          "opacity": 1,
+          "reasons": []
+        }
+      ],
+      "orientation": {
+        "source": "gltf-extras",
+        "forwardAxis": "+z",
+        "upAxis": "+y",
+        "messages": [
+          "Orientation metadata detected with forwardAxis=+z and upAxis=+y."
+        ]
+      },
+      "nodeNames": [
+        "node-0"
+      ],
+      "textures": [
+        "image-0",
+        "image-1",
+        "image-2"
+      ],
+      "dependencies": [],
+      "thumbnailUrl": "/aura-assets/llTownhouseA.thumb.svg",
+      "quality": "ungraded",
+      "role": "unknown"
+    },
+  },
+  "llTownhouseB": {
+    type: "model",
+    format: "glb",
+    url: "/aura-assets/llTownhouseB.2c34df9a.glb",
+    hash: "sha256-2c34df9a6ac0c8685cd369473f1cf078ae5dc4606a6be6c20d9183481c56fa47",
+    integrity: {
+      "version": 1,
+      "digest": "sha256-2c34df9a6ac0c8685cd369473f1cf078ae5dc4606a6be6c20d9183481c56fa47"
+    },
+    bounds: [
+      1.171,
+      1.903,
+      1.107
+    ],
+    sizeBytes: 3242628,
+    metadata: {
+      "materials": [
+        "material-0"
+      ],
+      "animations": [],
+      "animationClips": [],
+      "animationMetadata": {
+        "clipCount": 0,
+        "clips": [],
+        "messages": [
+          "No embedded animation clips detected."
+        ]
+      },
+      "humanoid": false,
+      "humanoidStatus": "non-humanoid",
+      "humanoidConfidence": "low",
+      "skeleton": {
+        "skinCount": 0,
+        "jointCount": 0,
+        "skins": [],
+        "messages": [
+          "No skin/skeleton metadata detected."
+        ]
+      },
+      "morphTargets": {
+        "targetCount": 0,
+        "targetNames": [],
+        "meshes": [],
+        "messages": [
+          "No morph target metadata detected."
+        ]
+      },
+      "hierarchy": {
+        "nodeCount": 1,
+        "meshCount": 1,
+        "materialCount": 1,
+        "textureCount": 3,
+        "animationClipCount": 0,
+        "skinCount": 0,
+        "morphTargetCount": 0,
+        "rootNodeNames": [
+          "node-0"
+        ],
+        "maxDepth": 1,
+        "messages": [
+          "Detected 1 node across 1 root."
+        ]
+      },
+      "provenance": {
+        "sourcePath": "public/aura-assets/llTownhouseB.2c34df9a.glb",
+        "license": "Proprietary",
+        "licenseName": "Meshy-6 generated output (via Kiro Prism)",
+        "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+        "sourceFamily": "meshy",
+        "retrievedAt": "2026-12-13T00:37:45.000Z",
+        "evidence": [
+          "Recorded in apps/showcase-last-train-port/src/meshy-assets.ts (commit d36f6811b, \"upgrade 20 Tier 1-3 showcase games with 86 Meshy-6 PBR 3D assets\"): license Proprietary, generator Meshy-6 via Prism, source ../A-LIVE/aura3d/examples/last-train-port/assets/meshy/llTownhouseB.glb."
+        ],
+        "checkedAt": "2026-12-13T00:37:45.000Z"
+      },
+      "modelInspection": {
+        "version": 1,
+        "status": "metadata-only"
+      },
+      "sourcePath": "public/aura-assets/llTownhouseB.2c34df9a.glb",
+      "outputPath": "public/aura-assets/llTownhouseB.2c34df9a.glb",
+      "license": "Proprietary",
+      "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+      "boundsMetadata": {
+        "min": [
+          -0.585,
+          0,
+          -0.553
+        ],
+        "max": [
+          0.585,
+          1.903,
+          0.553
+        ],
+        "size": [
+          1.171,
+          1.903,
+          1.107
+        ],
+        "center": [
+          0,
+          0.952,
+          0
+        ],
+        "maxDimension": 1.903,
+        "grounded": true
+      },
+      "materialMetadata": [
+        {
+          "name": "material-0",
+          "visible": true,
+          "readable": true,
+          "opacity": 1,
+          "reasons": []
+        }
+      ],
+      "orientation": {
+        "source": "gltf-extras",
+        "forwardAxis": "+z",
+        "upAxis": "+y",
+        "messages": [
+          "Orientation metadata detected with forwardAxis=+z and upAxis=+y."
+        ]
+      },
+      "nodeNames": [
+        "node-0"
+      ],
+      "textures": [
+        "image-0",
+        "image-1",
+        "image-2"
+      ],
+      "dependencies": [],
+      "thumbnailUrl": "/aura-assets/llTownhouseB.thumb.svg",
+      "quality": "ungraded",
+      "role": "unknown"
     },
   },
   "llTram": {
@@ -85344,6 +92096,282 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
       "role": "backdrop"
     },
   },
+  "nsBossGolem": {
+    type: "model",
+    format: "glb",
+    url: "/aura-assets/nsBossGolem.8b5df2a1.glb",
+    hash: "sha256-8b5df2a1c4181029f73be5bf46d502aeb2d7deb4adecfc55418742aefc4d81b1",
+    integrity: {
+      "version": 1,
+      "digest": "sha256-8b5df2a1c4181029f73be5bf46d502aeb2d7deb4adecfc55418742aefc4d81b1"
+    },
+    bounds: [
+      1.497,
+      1.903,
+      0.626
+    ],
+    sizeBytes: 5734936,
+    metadata: {
+      "materials": [
+        "material-0"
+      ],
+      "animations": [],
+      "animationClips": [],
+      "animationMetadata": {
+        "clipCount": 0,
+        "clips": [],
+        "messages": [
+          "No embedded animation clips detected."
+        ]
+      },
+      "humanoid": false,
+      "humanoidStatus": "non-humanoid",
+      "humanoidConfidence": "low",
+      "skeleton": {
+        "skinCount": 0,
+        "jointCount": 0,
+        "skins": [],
+        "messages": [
+          "No skin/skeleton metadata detected."
+        ]
+      },
+      "morphTargets": {
+        "targetCount": 0,
+        "targetNames": [],
+        "meshes": [],
+        "messages": [
+          "No morph target metadata detected."
+        ]
+      },
+      "hierarchy": {
+        "nodeCount": 1,
+        "meshCount": 1,
+        "materialCount": 1,
+        "textureCount": 3,
+        "animationClipCount": 0,
+        "skinCount": 0,
+        "morphTargetCount": 0,
+        "rootNodeNames": [
+          "node-0"
+        ],
+        "maxDepth": 1,
+        "messages": [
+          "Detected 1 node across 1 root."
+        ]
+      },
+      "provenance": {
+        "sourcePath": "public/aura-assets/nsBossGolem.8b5df2a1.glb",
+        "license": "Proprietary",
+        "licenseName": "Meshy-6 generated output (via Kiro Prism)",
+        "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+        "sourceFamily": "meshy",
+        "retrievedAt": "2026-12-13T00:37:45.000Z",
+        "evidence": [
+          "Recorded in apps/showcase-number-surge/src/meshy-assets.ts (commit d36f6811b, \"upgrade 20 Tier 1-3 showcase games with 86 Meshy-6 PBR 3D assets\"): license Proprietary, generator Meshy-6 via Prism, source ../A-LIVE/aura3d/apps/showcase-number-surge/assets/meshy/nsBossGolem.glb."
+        ],
+        "checkedAt": "2026-12-13T00:37:45.000Z"
+      },
+      "modelInspection": {
+        "version": 1,
+        "status": "metadata-only"
+      },
+      "sourcePath": "public/aura-assets/nsBossGolem.8b5df2a1.glb",
+      "outputPath": "public/aura-assets/nsBossGolem.8b5df2a1.glb",
+      "license": "Proprietary",
+      "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+      "boundsMetadata": {
+        "min": [
+          -0.749,
+          0,
+          -0.313
+        ],
+        "max": [
+          0.749,
+          1.903,
+          0.313
+        ],
+        "size": [
+          1.497,
+          1.903,
+          0.626
+        ],
+        "center": [
+          0,
+          0.951,
+          0
+        ],
+        "maxDimension": 1.903,
+        "grounded": true
+      },
+      "materialMetadata": [
+        {
+          "name": "material-0",
+          "visible": true,
+          "readable": true,
+          "opacity": 1,
+          "reasons": []
+        }
+      ],
+      "orientation": {
+        "source": "gltf-extras",
+        "forwardAxis": "+z",
+        "upAxis": "+y",
+        "messages": [
+          "Orientation metadata detected with forwardAxis=+z and upAxis=+y."
+        ]
+      },
+      "nodeNames": [
+        "node-0"
+      ],
+      "textures": [
+        "image-0",
+        "image-1",
+        "image-2"
+      ],
+      "dependencies": [],
+      "thumbnailUrl": "/aura-assets/nsBossGolem.thumb.svg",
+      "quality": "ungraded",
+      "role": "unknown"
+    },
+  },
+  "nsGatePillar": {
+    type: "model",
+    format: "glb",
+    url: "/aura-assets/nsGatePillar.3635247d.glb",
+    hash: "sha256-3635247dce94488460d01f0a91ad60fa653153ec88348f81ab1070921424bad7",
+    integrity: {
+      "version": 1,
+      "digest": "sha256-3635247dce94488460d01f0a91ad60fa653153ec88348f81ab1070921424bad7"
+    },
+    bounds: [
+      1.314,
+      1.904,
+      1.153
+    ],
+    sizeBytes: 3272916,
+    metadata: {
+      "materials": [
+        "material-0"
+      ],
+      "animations": [],
+      "animationClips": [],
+      "animationMetadata": {
+        "clipCount": 0,
+        "clips": [],
+        "messages": [
+          "No embedded animation clips detected."
+        ]
+      },
+      "humanoid": false,
+      "humanoidStatus": "non-humanoid",
+      "humanoidConfidence": "low",
+      "skeleton": {
+        "skinCount": 0,
+        "jointCount": 0,
+        "skins": [],
+        "messages": [
+          "No skin/skeleton metadata detected."
+        ]
+      },
+      "morphTargets": {
+        "targetCount": 0,
+        "targetNames": [],
+        "meshes": [],
+        "messages": [
+          "No morph target metadata detected."
+        ]
+      },
+      "hierarchy": {
+        "nodeCount": 1,
+        "meshCount": 1,
+        "materialCount": 1,
+        "textureCount": 3,
+        "animationClipCount": 0,
+        "skinCount": 0,
+        "morphTargetCount": 0,
+        "rootNodeNames": [
+          "node-0"
+        ],
+        "maxDepth": 1,
+        "messages": [
+          "Detected 1 node across 1 root."
+        ]
+      },
+      "provenance": {
+        "sourcePath": "public/aura-assets/nsGatePillar.3635247d.glb",
+        "license": "Proprietary",
+        "licenseName": "Meshy-6 generated output (via Kiro Prism)",
+        "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+        "sourceFamily": "meshy",
+        "retrievedAt": "2026-12-13T00:37:45.000Z",
+        "evidence": [
+          "Recorded in apps/showcase-number-surge/src/meshy-assets.ts (commit d36f6811b, \"upgrade 20 Tier 1-3 showcase games with 86 Meshy-6 PBR 3D assets\"): license Proprietary, generator Meshy-6 via Prism, source ../A-LIVE/aura3d/apps/showcase-number-surge/assets/meshy/nsGatePillar.glb."
+        ],
+        "checkedAt": "2026-12-13T00:37:45.000Z"
+      },
+      "modelInspection": {
+        "version": 1,
+        "status": "metadata-only"
+      },
+      "sourcePath": "public/aura-assets/nsGatePillar.3635247d.glb",
+      "outputPath": "public/aura-assets/nsGatePillar.3635247d.glb",
+      "license": "Proprietary",
+      "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+      "boundsMetadata": {
+        "min": [
+          -0.657,
+          0,
+          -0.577
+        ],
+        "max": [
+          0.657,
+          1.904,
+          0.577
+        ],
+        "size": [
+          1.314,
+          1.904,
+          1.153
+        ],
+        "center": [
+          0,
+          0.952,
+          0
+        ],
+        "maxDimension": 1.904,
+        "grounded": true
+      },
+      "materialMetadata": [
+        {
+          "name": "material-0",
+          "visible": true,
+          "readable": true,
+          "opacity": 1,
+          "reasons": []
+        }
+      ],
+      "orientation": {
+        "source": "gltf-extras",
+        "forwardAxis": "+z",
+        "upAxis": "+y",
+        "messages": [
+          "Orientation metadata detected with forwardAxis=+z and upAxis=+y."
+        ]
+      },
+      "nodeNames": [
+        "node-0"
+      ],
+      "textures": [
+        "image-0",
+        "image-1",
+        "image-2"
+      ],
+      "dependencies": [],
+      "thumbnailUrl": "/aura-assets/nsGatePillar.thumb.svg",
+      "quality": "ungraded",
+      "role": "unknown"
+    },
+  },
   "nsGuardRig": {
     type: "model",
     format: "glb",
@@ -85650,6 +92678,144 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
       "role": "character"
     },
   },
+  "nsHeroDroid": {
+    type: "model",
+    format: "glb",
+    url: "/aura-assets/nsHeroDroid.9fd6329e.glb",
+    hash: "sha256-9fd6329ed13b6415f344011a1372cae5c72249823323af40c19ca9044143ef8f",
+    integrity: {
+      "version": 1,
+      "digest": "sha256-9fd6329ed13b6415f344011a1372cae5c72249823323af40c19ca9044143ef8f"
+    },
+    bounds: [
+      1.903,
+      1.456,
+      1.322
+    ],
+    sizeBytes: 4105716,
+    metadata: {
+      "materials": [
+        "material-0"
+      ],
+      "animations": [],
+      "animationClips": [],
+      "animationMetadata": {
+        "clipCount": 0,
+        "clips": [],
+        "messages": [
+          "No embedded animation clips detected."
+        ]
+      },
+      "humanoid": false,
+      "humanoidStatus": "non-humanoid",
+      "humanoidConfidence": "low",
+      "skeleton": {
+        "skinCount": 0,
+        "jointCount": 0,
+        "skins": [],
+        "messages": [
+          "No skin/skeleton metadata detected."
+        ]
+      },
+      "morphTargets": {
+        "targetCount": 0,
+        "targetNames": [],
+        "meshes": [],
+        "messages": [
+          "No morph target metadata detected."
+        ]
+      },
+      "hierarchy": {
+        "nodeCount": 1,
+        "meshCount": 1,
+        "materialCount": 1,
+        "textureCount": 3,
+        "animationClipCount": 0,
+        "skinCount": 0,
+        "morphTargetCount": 0,
+        "rootNodeNames": [
+          "node-0"
+        ],
+        "maxDepth": 1,
+        "messages": [
+          "Detected 1 node across 1 root."
+        ]
+      },
+      "provenance": {
+        "sourcePath": "public/aura-assets/nsHeroDroid.9fd6329e.glb",
+        "license": "Proprietary",
+        "licenseName": "Meshy-6 generated output (via Kiro Prism)",
+        "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+        "sourceFamily": "meshy",
+        "retrievedAt": "2026-12-13T00:37:45.000Z",
+        "evidence": [
+          "Recorded in apps/showcase-number-surge/src/meshy-assets.ts (commit d36f6811b, \"upgrade 20 Tier 1-3 showcase games with 86 Meshy-6 PBR 3D assets\"): license Proprietary, generator Meshy-6 via Prism, source ../A-LIVE/aura3d/apps/showcase-number-surge/assets/meshy/nsHeroDroid.glb."
+        ],
+        "checkedAt": "2026-12-13T00:37:45.000Z"
+      },
+      "modelInspection": {
+        "version": 1,
+        "status": "metadata-only"
+      },
+      "sourcePath": "public/aura-assets/nsHeroDroid.9fd6329e.glb",
+      "outputPath": "public/aura-assets/nsHeroDroid.9fd6329e.glb",
+      "license": "Proprietary",
+      "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+      "boundsMetadata": {
+        "min": [
+          -0.951,
+          0,
+          -0.661
+        ],
+        "max": [
+          0.951,
+          1.456,
+          0.661
+        ],
+        "size": [
+          1.903,
+          1.456,
+          1.322
+        ],
+        "center": [
+          0,
+          0.728,
+          0
+        ],
+        "maxDimension": 1.903,
+        "grounded": true
+      },
+      "materialMetadata": [
+        {
+          "name": "material-0",
+          "visible": true,
+          "readable": true,
+          "opacity": 1,
+          "reasons": []
+        }
+      ],
+      "orientation": {
+        "source": "gltf-extras",
+        "forwardAxis": "+z",
+        "upAxis": "+y",
+        "messages": [
+          "Orientation metadata detected with forwardAxis=+z and upAxis=+y."
+        ]
+      },
+      "nodeNames": [
+        "node-0"
+      ],
+      "textures": [
+        "image-0",
+        "image-1",
+        "image-2"
+      ],
+      "dependencies": [],
+      "thumbnailUrl": "/aura-assets/nsHeroDroid.thumb.svg",
+      "quality": "ungraded",
+      "role": "unknown"
+    },
+  },
   "nsPalmTree": {
     type: "model",
     format: "glb",
@@ -85790,6 +92956,144 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
       "role": "backdrop"
     },
   },
+  "nsRoadArch": {
+    type: "model",
+    format: "glb",
+    url: "/aura-assets/nsRoadArch.ff871188.glb",
+    hash: "sha256-ff871188d8236479034425bd1fbb1877322207bc95e64e9dfc447216639b555a",
+    integrity: {
+      "version": 1,
+      "digest": "sha256-ff871188d8236479034425bd1fbb1877322207bc95e64e9dfc447216639b555a"
+    },
+    bounds: [
+      1.904,
+      1.082,
+      0.297
+    ],
+    sizeBytes: 3001880,
+    metadata: {
+      "materials": [
+        "material-0"
+      ],
+      "animations": [],
+      "animationClips": [],
+      "animationMetadata": {
+        "clipCount": 0,
+        "clips": [],
+        "messages": [
+          "No embedded animation clips detected."
+        ]
+      },
+      "humanoid": false,
+      "humanoidStatus": "non-humanoid",
+      "humanoidConfidence": "low",
+      "skeleton": {
+        "skinCount": 0,
+        "jointCount": 0,
+        "skins": [],
+        "messages": [
+          "No skin/skeleton metadata detected."
+        ]
+      },
+      "morphTargets": {
+        "targetCount": 0,
+        "targetNames": [],
+        "meshes": [],
+        "messages": [
+          "No morph target metadata detected."
+        ]
+      },
+      "hierarchy": {
+        "nodeCount": 1,
+        "meshCount": 1,
+        "materialCount": 1,
+        "textureCount": 3,
+        "animationClipCount": 0,
+        "skinCount": 0,
+        "morphTargetCount": 0,
+        "rootNodeNames": [
+          "node-0"
+        ],
+        "maxDepth": 1,
+        "messages": [
+          "Detected 1 node across 1 root."
+        ]
+      },
+      "provenance": {
+        "sourcePath": "public/aura-assets/nsRoadArch.ff871188.glb",
+        "license": "Proprietary",
+        "licenseName": "Meshy-6 generated output (via Kiro Prism)",
+        "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+        "sourceFamily": "meshy",
+        "retrievedAt": "2026-12-13T00:37:45.000Z",
+        "evidence": [
+          "Recorded in apps/showcase-number-surge/src/meshy-assets.ts (commit d36f6811b, \"upgrade 20 Tier 1-3 showcase games with 86 Meshy-6 PBR 3D assets\"): license Proprietary, generator Meshy-6 via Prism, source ../A-LIVE/aura3d/apps/showcase-number-surge/assets/meshy/nsRoadArch.glb."
+        ],
+        "checkedAt": "2026-12-13T00:37:45.000Z"
+      },
+      "modelInspection": {
+        "version": 1,
+        "status": "metadata-only"
+      },
+      "sourcePath": "public/aura-assets/nsRoadArch.ff871188.glb",
+      "outputPath": "public/aura-assets/nsRoadArch.ff871188.glb",
+      "license": "Proprietary",
+      "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+      "boundsMetadata": {
+        "min": [
+          -0.952,
+          0,
+          -0.149
+        ],
+        "max": [
+          0.952,
+          1.082,
+          0.149
+        ],
+        "size": [
+          1.904,
+          1.082,
+          0.297
+        ],
+        "center": [
+          0,
+          0.541,
+          0
+        ],
+        "maxDimension": 1.904,
+        "grounded": true
+      },
+      "materialMetadata": [
+        {
+          "name": "material-0",
+          "visible": true,
+          "readable": true,
+          "opacity": 1,
+          "reasons": []
+        }
+      ],
+      "orientation": {
+        "source": "gltf-extras",
+        "forwardAxis": "+z",
+        "upAxis": "+y",
+        "messages": [
+          "Orientation metadata detected with forwardAxis=+z and upAxis=+y."
+        ]
+      },
+      "nodeNames": [
+        "node-0"
+      ],
+      "textures": [
+        "image-0",
+        "image-1",
+        "image-2"
+      ],
+      "dependencies": [],
+      "thumbnailUrl": "/aura-assets/nsRoadArch.thumb.svg",
+      "quality": "ungraded",
+      "role": "unknown"
+    },
+  },
   "nsSkyIsland": {
     type: "model",
     format: "glb",
@@ -85928,6 +93232,420 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
       "thumbnailUrl": "/aura-assets/nsSkyIsland.thumb.svg",
       "quality": "candidate",
       "role": "backdrop"
+    },
+  },
+  "nsTowerCyan": {
+    type: "model",
+    format: "glb",
+    url: "/aura-assets/nsTowerCyan.72431c1e.glb",
+    hash: "sha256-72431c1efba532707d2c55485da94792a2fc2a61be378c0bc4f6fb428ef5bf35",
+    integrity: {
+      "version": 1,
+      "digest": "sha256-72431c1efba532707d2c55485da94792a2fc2a61be378c0bc4f6fb428ef5bf35"
+    },
+    bounds: [
+      0.621,
+      1.904,
+      0.518
+    ],
+    sizeBytes: 1808420,
+    metadata: {
+      "materials": [
+        "material-0"
+      ],
+      "animations": [],
+      "animationClips": [],
+      "animationMetadata": {
+        "clipCount": 0,
+        "clips": [],
+        "messages": [
+          "No embedded animation clips detected."
+        ]
+      },
+      "humanoid": false,
+      "humanoidStatus": "non-humanoid",
+      "humanoidConfidence": "low",
+      "skeleton": {
+        "skinCount": 0,
+        "jointCount": 0,
+        "skins": [],
+        "messages": [
+          "No skin/skeleton metadata detected."
+        ]
+      },
+      "morphTargets": {
+        "targetCount": 0,
+        "targetNames": [],
+        "meshes": [],
+        "messages": [
+          "No morph target metadata detected."
+        ]
+      },
+      "hierarchy": {
+        "nodeCount": 1,
+        "meshCount": 1,
+        "materialCount": 1,
+        "textureCount": 3,
+        "animationClipCount": 0,
+        "skinCount": 0,
+        "morphTargetCount": 0,
+        "rootNodeNames": [
+          "node-0"
+        ],
+        "maxDepth": 1,
+        "messages": [
+          "Detected 1 node across 1 root."
+        ]
+      },
+      "provenance": {
+        "sourcePath": "public/aura-assets/nsTowerCyan.72431c1e.glb",
+        "license": "Proprietary",
+        "licenseName": "Meshy-6 generated output (via Kiro Prism)",
+        "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+        "sourceFamily": "meshy",
+        "retrievedAt": "2026-12-13T00:37:45.000Z",
+        "evidence": [
+          "Recorded in apps/showcase-number-surge/src/meshy-assets.ts (commit d36f6811b, \"upgrade 20 Tier 1-3 showcase games with 86 Meshy-6 PBR 3D assets\"): license Proprietary, generator Meshy-6 via Prism, source ../A-LIVE/aura3d/apps/showcase-number-surge/assets/meshy/nsTowerCyan.glb."
+        ],
+        "checkedAt": "2026-12-13T00:37:45.000Z"
+      },
+      "modelInspection": {
+        "version": 1,
+        "status": "metadata-only"
+      },
+      "sourcePath": "public/aura-assets/nsTowerCyan.72431c1e.glb",
+      "outputPath": "public/aura-assets/nsTowerCyan.72431c1e.glb",
+      "license": "Proprietary",
+      "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+      "boundsMetadata": {
+        "min": [
+          -0.31,
+          0,
+          -0.259
+        ],
+        "max": [
+          0.31,
+          1.904,
+          0.259
+        ],
+        "size": [
+          0.621,
+          1.904,
+          0.518
+        ],
+        "center": [
+          0,
+          0.952,
+          0
+        ],
+        "maxDimension": 1.904,
+        "grounded": true
+      },
+      "materialMetadata": [
+        {
+          "name": "material-0",
+          "visible": true,
+          "readable": true,
+          "opacity": 1,
+          "reasons": []
+        }
+      ],
+      "orientation": {
+        "source": "gltf-extras",
+        "forwardAxis": "+z",
+        "upAxis": "+y",
+        "messages": [
+          "Orientation metadata detected with forwardAxis=+z and upAxis=+y."
+        ]
+      },
+      "nodeNames": [
+        "node-0"
+      ],
+      "textures": [
+        "image-0",
+        "image-1",
+        "image-2"
+      ],
+      "dependencies": [],
+      "thumbnailUrl": "/aura-assets/nsTowerCyan.thumb.svg",
+      "quality": "ungraded",
+      "role": "unknown"
+    },
+  },
+  "nsTowerMagenta": {
+    type: "model",
+    format: "glb",
+    url: "/aura-assets/nsTowerMagenta.531f99eb.glb",
+    hash: "sha256-531f99eb8bb7739f254a06c4d81f33ca8a99ef5416d8450dcfcee07c2bb2ce07",
+    integrity: {
+      "version": 1,
+      "digest": "sha256-531f99eb8bb7739f254a06c4d81f33ca8a99ef5416d8450dcfcee07c2bb2ce07"
+    },
+    bounds: [
+      0.625,
+      1.903,
+      0.509
+    ],
+    sizeBytes: 2189700,
+    metadata: {
+      "materials": [
+        "material-0"
+      ],
+      "animations": [],
+      "animationClips": [],
+      "animationMetadata": {
+        "clipCount": 0,
+        "clips": [],
+        "messages": [
+          "No embedded animation clips detected."
+        ]
+      },
+      "humanoid": false,
+      "humanoidStatus": "non-humanoid",
+      "humanoidConfidence": "low",
+      "skeleton": {
+        "skinCount": 0,
+        "jointCount": 0,
+        "skins": [],
+        "messages": [
+          "No skin/skeleton metadata detected."
+        ]
+      },
+      "morphTargets": {
+        "targetCount": 0,
+        "targetNames": [],
+        "meshes": [],
+        "messages": [
+          "No morph target metadata detected."
+        ]
+      },
+      "hierarchy": {
+        "nodeCount": 1,
+        "meshCount": 1,
+        "materialCount": 1,
+        "textureCount": 3,
+        "animationClipCount": 0,
+        "skinCount": 0,
+        "morphTargetCount": 0,
+        "rootNodeNames": [
+          "node-0"
+        ],
+        "maxDepth": 1,
+        "messages": [
+          "Detected 1 node across 1 root."
+        ]
+      },
+      "provenance": {
+        "sourcePath": "public/aura-assets/nsTowerMagenta.531f99eb.glb",
+        "license": "Proprietary",
+        "licenseName": "Meshy-6 generated output (via Kiro Prism)",
+        "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+        "sourceFamily": "meshy",
+        "retrievedAt": "2026-12-13T00:37:45.000Z",
+        "evidence": [
+          "Recorded in apps/showcase-number-surge/src/meshy-assets.ts (commit d36f6811b, \"upgrade 20 Tier 1-3 showcase games with 86 Meshy-6 PBR 3D assets\"): license Proprietary, generator Meshy-6 via Prism, source ../A-LIVE/aura3d/apps/showcase-number-surge/assets/meshy/nsTowerMagenta.glb."
+        ],
+        "checkedAt": "2026-12-13T00:37:45.000Z"
+      },
+      "modelInspection": {
+        "version": 1,
+        "status": "metadata-only"
+      },
+      "sourcePath": "public/aura-assets/nsTowerMagenta.531f99eb.glb",
+      "outputPath": "public/aura-assets/nsTowerMagenta.531f99eb.glb",
+      "license": "Proprietary",
+      "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+      "boundsMetadata": {
+        "min": [
+          -0.313,
+          0,
+          -0.254
+        ],
+        "max": [
+          0.313,
+          1.903,
+          0.254
+        ],
+        "size": [
+          0.625,
+          1.903,
+          0.509
+        ],
+        "center": [
+          0,
+          0.951,
+          0
+        ],
+        "maxDimension": 1.903,
+        "grounded": true
+      },
+      "materialMetadata": [
+        {
+          "name": "material-0",
+          "visible": true,
+          "readable": true,
+          "opacity": 1,
+          "reasons": []
+        }
+      ],
+      "orientation": {
+        "source": "gltf-extras",
+        "forwardAxis": "+z",
+        "upAxis": "+y",
+        "messages": [
+          "Orientation metadata detected with forwardAxis=+z and upAxis=+y."
+        ]
+      },
+      "nodeNames": [
+        "node-0"
+      ],
+      "textures": [
+        "image-0",
+        "image-1",
+        "image-2"
+      ],
+      "dependencies": [],
+      "thumbnailUrl": "/aura-assets/nsTowerMagenta.thumb.svg",
+      "quality": "ungraded",
+      "role": "unknown"
+    },
+  },
+  "nsTowerStepped": {
+    type: "model",
+    format: "glb",
+    url: "/aura-assets/nsTowerStepped.55f3fa36.glb",
+    hash: "sha256-55f3fa367f91a5e3183f7f00fb3bf3ff7958204b13bbe58366042db2e77ce0af",
+    integrity: {
+      "version": 1,
+      "digest": "sha256-55f3fa367f91a5e3183f7f00fb3bf3ff7958204b13bbe58366042db2e77ce0af"
+    },
+    bounds: [
+      1.552,
+      1.903,
+      1.222
+    ],
+    sizeBytes: 3486316,
+    metadata: {
+      "materials": [
+        "material-0"
+      ],
+      "animations": [],
+      "animationClips": [],
+      "animationMetadata": {
+        "clipCount": 0,
+        "clips": [],
+        "messages": [
+          "No embedded animation clips detected."
+        ]
+      },
+      "humanoid": false,
+      "humanoidStatus": "non-humanoid",
+      "humanoidConfidence": "low",
+      "skeleton": {
+        "skinCount": 0,
+        "jointCount": 0,
+        "skins": [],
+        "messages": [
+          "No skin/skeleton metadata detected."
+        ]
+      },
+      "morphTargets": {
+        "targetCount": 0,
+        "targetNames": [],
+        "meshes": [],
+        "messages": [
+          "No morph target metadata detected."
+        ]
+      },
+      "hierarchy": {
+        "nodeCount": 1,
+        "meshCount": 1,
+        "materialCount": 1,
+        "textureCount": 3,
+        "animationClipCount": 0,
+        "skinCount": 0,
+        "morphTargetCount": 0,
+        "rootNodeNames": [
+          "node-0"
+        ],
+        "maxDepth": 1,
+        "messages": [
+          "Detected 1 node across 1 root."
+        ]
+      },
+      "provenance": {
+        "sourcePath": "public/aura-assets/nsTowerStepped.55f3fa36.glb",
+        "license": "Proprietary",
+        "licenseName": "Meshy-6 generated output (via Kiro Prism)",
+        "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+        "sourceFamily": "meshy",
+        "retrievedAt": "2026-12-13T00:37:45.000Z",
+        "evidence": [
+          "Recorded in apps/showcase-number-surge/src/meshy-assets.ts (commit d36f6811b, \"upgrade 20 Tier 1-3 showcase games with 86 Meshy-6 PBR 3D assets\"): license Proprietary, generator Meshy-6 via Prism, source ../A-LIVE/aura3d/apps/showcase-number-surge/assets/meshy/nsTowerStepped.glb."
+        ],
+        "checkedAt": "2026-12-13T00:37:45.000Z"
+      },
+      "modelInspection": {
+        "version": 1,
+        "status": "metadata-only"
+      },
+      "sourcePath": "public/aura-assets/nsTowerStepped.55f3fa36.glb",
+      "outputPath": "public/aura-assets/nsTowerStepped.55f3fa36.glb",
+      "license": "Proprietary",
+      "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+      "boundsMetadata": {
+        "min": [
+          -0.776,
+          0,
+          -0.611
+        ],
+        "max": [
+          0.776,
+          1.903,
+          0.611
+        ],
+        "size": [
+          1.552,
+          1.903,
+          1.222
+        ],
+        "center": [
+          0,
+          0.952,
+          0
+        ],
+        "maxDimension": 1.903,
+        "grounded": true
+      },
+      "materialMetadata": [
+        {
+          "name": "material-0",
+          "visible": true,
+          "readable": true,
+          "opacity": 1,
+          "reasons": []
+        }
+      ],
+      "orientation": {
+        "source": "gltf-extras",
+        "forwardAxis": "+z",
+        "upAxis": "+y",
+        "messages": [
+          "Orientation metadata detected with forwardAxis=+z and upAxis=+y."
+        ]
+      },
+      "nodeNames": [
+        "node-0"
+      ],
+      "textures": [
+        "image-0",
+        "image-1",
+        "image-2"
+      ],
+      "dependencies": [],
+      "thumbnailUrl": "/aura-assets/nsTowerStepped.thumb.svg",
+      "quality": "ungraded",
+      "role": "unknown"
     },
   },
   "patrolWingDroneA": {
@@ -91981,6 +99699,282 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
       "role": "backdrop"
     },
   },
+  "poFluxArch": {
+    type: "model",
+    format: "glb",
+    url: "/aura-assets/poFluxArch.e412b8cb.glb",
+    hash: "sha256-e412b8cb06024418b94ecac1d029d2064165870bc54e2dccebc8c45901cba258",
+    integrity: {
+      "version": 1,
+      "digest": "sha256-e412b8cb06024418b94ecac1d029d2064165870bc54e2dccebc8c45901cba258"
+    },
+    bounds: [
+      1.61,
+      1.444,
+      1.904
+    ],
+    sizeBytes: 4909108,
+    metadata: {
+      "materials": [
+        "material-0"
+      ],
+      "animations": [],
+      "animationClips": [],
+      "animationMetadata": {
+        "clipCount": 0,
+        "clips": [],
+        "messages": [
+          "No embedded animation clips detected."
+        ]
+      },
+      "humanoid": false,
+      "humanoidStatus": "non-humanoid",
+      "humanoidConfidence": "low",
+      "skeleton": {
+        "skinCount": 0,
+        "jointCount": 0,
+        "skins": [],
+        "messages": [
+          "No skin/skeleton metadata detected."
+        ]
+      },
+      "morphTargets": {
+        "targetCount": 0,
+        "targetNames": [],
+        "meshes": [],
+        "messages": [
+          "No morph target metadata detected."
+        ]
+      },
+      "hierarchy": {
+        "nodeCount": 1,
+        "meshCount": 1,
+        "materialCount": 1,
+        "textureCount": 3,
+        "animationClipCount": 0,
+        "skinCount": 0,
+        "morphTargetCount": 0,
+        "rootNodeNames": [
+          "node-0"
+        ],
+        "maxDepth": 1,
+        "messages": [
+          "Detected 1 node across 1 root."
+        ]
+      },
+      "provenance": {
+        "sourcePath": "public/aura-assets/poFluxArch.e412b8cb.glb",
+        "license": "Proprietary",
+        "licenseName": "Meshy-6 generated output (via Kiro Prism)",
+        "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+        "sourceFamily": "meshy",
+        "retrievedAt": "2026-12-13T00:37:45.000Z",
+        "evidence": [
+          "Recorded in apps/showcase-polarity-orbs/src/meshy-assets.ts (commit d36f6811b, \"upgrade 20 Tier 1-3 showcase games with 86 Meshy-6 PBR 3D assets\"): license Proprietary, generator Meshy-6 via Prism, source ../A-LIVE/aura3d/apps/showcase-polarity-orbs/assets/meshy/poFluxArch.glb."
+        ],
+        "checkedAt": "2026-12-13T00:37:45.000Z"
+      },
+      "modelInspection": {
+        "version": 1,
+        "status": "metadata-only"
+      },
+      "sourcePath": "public/aura-assets/poFluxArch.e412b8cb.glb",
+      "outputPath": "public/aura-assets/poFluxArch.e412b8cb.glb",
+      "license": "Proprietary",
+      "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+      "boundsMetadata": {
+        "min": [
+          -0.805,
+          0,
+          -0.952
+        ],
+        "max": [
+          0.805,
+          1.444,
+          0.952
+        ],
+        "size": [
+          1.61,
+          1.444,
+          1.904
+        ],
+        "center": [
+          0,
+          0.722,
+          0
+        ],
+        "maxDimension": 1.904,
+        "grounded": true
+      },
+      "materialMetadata": [
+        {
+          "name": "material-0",
+          "visible": true,
+          "readable": true,
+          "opacity": 1,
+          "reasons": []
+        }
+      ],
+      "orientation": {
+        "source": "gltf-extras",
+        "forwardAxis": "+z",
+        "upAxis": "+y",
+        "messages": [
+          "Orientation metadata detected with forwardAxis=+z and upAxis=+y."
+        ]
+      },
+      "nodeNames": [
+        "node-0"
+      ],
+      "textures": [
+        "image-0",
+        "image-1",
+        "image-2"
+      ],
+      "dependencies": [],
+      "thumbnailUrl": "/aura-assets/poFluxArch.thumb.svg",
+      "quality": "ungraded",
+      "role": "unknown"
+    },
+  },
+  "poHeroCore": {
+    type: "model",
+    format: "glb",
+    url: "/aura-assets/poHeroCore.296dd895.glb",
+    hash: "sha256-296dd89558120b915f9fee05580ab370fc3ad8747966ced417536df93c3c7377",
+    integrity: {
+      "version": 1,
+      "digest": "sha256-296dd89558120b915f9fee05580ab370fc3ad8747966ced417536df93c3c7377"
+    },
+    bounds: [
+      1.8,
+      1.903,
+      1.428
+    ],
+    sizeBytes: 6151980,
+    metadata: {
+      "materials": [
+        "material-0"
+      ],
+      "animations": [],
+      "animationClips": [],
+      "animationMetadata": {
+        "clipCount": 0,
+        "clips": [],
+        "messages": [
+          "No embedded animation clips detected."
+        ]
+      },
+      "humanoid": false,
+      "humanoidStatus": "non-humanoid",
+      "humanoidConfidence": "low",
+      "skeleton": {
+        "skinCount": 0,
+        "jointCount": 0,
+        "skins": [],
+        "messages": [
+          "No skin/skeleton metadata detected."
+        ]
+      },
+      "morphTargets": {
+        "targetCount": 0,
+        "targetNames": [],
+        "meshes": [],
+        "messages": [
+          "No morph target metadata detected."
+        ]
+      },
+      "hierarchy": {
+        "nodeCount": 1,
+        "meshCount": 1,
+        "materialCount": 1,
+        "textureCount": 3,
+        "animationClipCount": 0,
+        "skinCount": 0,
+        "morphTargetCount": 0,
+        "rootNodeNames": [
+          "node-0"
+        ],
+        "maxDepth": 1,
+        "messages": [
+          "Detected 1 node across 1 root."
+        ]
+      },
+      "provenance": {
+        "sourcePath": "public/aura-assets/poHeroCore.296dd895.glb",
+        "license": "Proprietary",
+        "licenseName": "Meshy-6 generated output (via Kiro Prism)",
+        "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+        "sourceFamily": "meshy",
+        "retrievedAt": "2026-12-13T00:37:45.000Z",
+        "evidence": [
+          "Recorded in apps/showcase-polarity-orbs/src/meshy-assets.ts (commit d36f6811b, \"upgrade 20 Tier 1-3 showcase games with 86 Meshy-6 PBR 3D assets\"): license Proprietary, generator Meshy-6 via Prism, source ../A-LIVE/aura3d/apps/showcase-polarity-orbs/assets/meshy/poHeroCore.glb."
+        ],
+        "checkedAt": "2026-12-13T00:37:45.000Z"
+      },
+      "modelInspection": {
+        "version": 1,
+        "status": "metadata-only"
+      },
+      "sourcePath": "public/aura-assets/poHeroCore.296dd895.glb",
+      "outputPath": "public/aura-assets/poHeroCore.296dd895.glb",
+      "license": "Proprietary",
+      "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+      "boundsMetadata": {
+        "min": [
+          -0.9,
+          0,
+          -0.714
+        ],
+        "max": [
+          0.9,
+          1.903,
+          0.714
+        ],
+        "size": [
+          1.8,
+          1.903,
+          1.428
+        ],
+        "center": [
+          0,
+          0.952,
+          0
+        ],
+        "maxDimension": 1.903,
+        "grounded": true
+      },
+      "materialMetadata": [
+        {
+          "name": "material-0",
+          "visible": true,
+          "readable": true,
+          "opacity": 1,
+          "reasons": []
+        }
+      ],
+      "orientation": {
+        "source": "gltf-extras",
+        "forwardAxis": "+z",
+        "upAxis": "+y",
+        "messages": [
+          "Orientation metadata detected with forwardAxis=+z and upAxis=+y."
+        ]
+      },
+      "nodeNames": [
+        "node-0"
+      ],
+      "textures": [
+        "image-0",
+        "image-1",
+        "image-2"
+      ],
+      "dependencies": [],
+      "thumbnailUrl": "/aura-assets/poHeroCore.thumb.svg",
+      "quality": "ungraded",
+      "role": "unknown"
+    },
+  },
   "poHorseshoeMagnet": {
     type: "model",
     format: "glb",
@@ -92261,6 +100255,282 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
       "role": "backdrop"
     },
   },
+  "poIslandCrystalA": {
+    type: "model",
+    format: "glb",
+    url: "/aura-assets/poIslandCrystalA.32e77dcc.glb",
+    hash: "sha256-32e77dcc18b2cc8efe20ffdced83aef318cbb68cfa480633b94c1e02590e349e",
+    integrity: {
+      "version": 1,
+      "digest": "sha256-32e77dcc18b2cc8efe20ffdced83aef318cbb68cfa480633b94c1e02590e349e"
+    },
+    bounds: [
+      1.588,
+      1.904,
+      1.037
+    ],
+    sizeBytes: 2627172,
+    metadata: {
+      "materials": [
+        "material-0"
+      ],
+      "animations": [],
+      "animationClips": [],
+      "animationMetadata": {
+        "clipCount": 0,
+        "clips": [],
+        "messages": [
+          "No embedded animation clips detected."
+        ]
+      },
+      "humanoid": false,
+      "humanoidStatus": "non-humanoid",
+      "humanoidConfidence": "low",
+      "skeleton": {
+        "skinCount": 0,
+        "jointCount": 0,
+        "skins": [],
+        "messages": [
+          "No skin/skeleton metadata detected."
+        ]
+      },
+      "morphTargets": {
+        "targetCount": 0,
+        "targetNames": [],
+        "meshes": [],
+        "messages": [
+          "No morph target metadata detected."
+        ]
+      },
+      "hierarchy": {
+        "nodeCount": 1,
+        "meshCount": 1,
+        "materialCount": 1,
+        "textureCount": 3,
+        "animationClipCount": 0,
+        "skinCount": 0,
+        "morphTargetCount": 0,
+        "rootNodeNames": [
+          "node-0"
+        ],
+        "maxDepth": 1,
+        "messages": [
+          "Detected 1 node across 1 root."
+        ]
+      },
+      "provenance": {
+        "sourcePath": "public/aura-assets/poIslandCrystalA.32e77dcc.glb",
+        "license": "Proprietary",
+        "licenseName": "Meshy-6 generated output (via Kiro Prism)",
+        "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+        "sourceFamily": "meshy",
+        "retrievedAt": "2026-12-13T00:37:45.000Z",
+        "evidence": [
+          "Recorded in apps/showcase-polarity-orbs/src/meshy-assets.ts (commit d36f6811b, \"upgrade 20 Tier 1-3 showcase games with 86 Meshy-6 PBR 3D assets\"): license Proprietary, generator Meshy-6 via Prism, source ../A-LIVE/aura3d/apps/showcase-polarity-orbs/assets/meshy/poIslandCrystalA.glb."
+        ],
+        "checkedAt": "2026-12-13T00:37:45.000Z"
+      },
+      "modelInspection": {
+        "version": 1,
+        "status": "metadata-only"
+      },
+      "sourcePath": "public/aura-assets/poIslandCrystalA.32e77dcc.glb",
+      "outputPath": "public/aura-assets/poIslandCrystalA.32e77dcc.glb",
+      "license": "Proprietary",
+      "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+      "boundsMetadata": {
+        "min": [
+          -0.794,
+          0,
+          -0.518
+        ],
+        "max": [
+          0.794,
+          1.904,
+          0.518
+        ],
+        "size": [
+          1.588,
+          1.904,
+          1.037
+        ],
+        "center": [
+          0,
+          0.952,
+          0
+        ],
+        "maxDimension": 1.904,
+        "grounded": true
+      },
+      "materialMetadata": [
+        {
+          "name": "material-0",
+          "visible": true,
+          "readable": true,
+          "opacity": 1,
+          "reasons": []
+        }
+      ],
+      "orientation": {
+        "source": "gltf-extras",
+        "forwardAxis": "+z",
+        "upAxis": "+y",
+        "messages": [
+          "Orientation metadata detected with forwardAxis=+z and upAxis=+y."
+        ]
+      },
+      "nodeNames": [
+        "node-0"
+      ],
+      "textures": [
+        "image-0",
+        "image-1",
+        "image-2"
+      ],
+      "dependencies": [],
+      "thumbnailUrl": "/aura-assets/poIslandCrystalA.thumb.svg",
+      "quality": "ungraded",
+      "role": "unknown"
+    },
+  },
+  "poIslandCrystalB": {
+    type: "model",
+    format: "glb",
+    url: "/aura-assets/poIslandCrystalB.0f946837.glb",
+    hash: "sha256-0f946837a44a0aee91e3624d5d89e0eab574957aaba5c32a242d811bf5f64faa",
+    integrity: {
+      "version": 1,
+      "digest": "sha256-0f946837a44a0aee91e3624d5d89e0eab574957aaba5c32a242d811bf5f64faa"
+    },
+    bounds: [
+      1.641,
+      1.905,
+      1.213
+    ],
+    sizeBytes: 2562060,
+    metadata: {
+      "materials": [
+        "material-0"
+      ],
+      "animations": [],
+      "animationClips": [],
+      "animationMetadata": {
+        "clipCount": 0,
+        "clips": [],
+        "messages": [
+          "No embedded animation clips detected."
+        ]
+      },
+      "humanoid": false,
+      "humanoidStatus": "non-humanoid",
+      "humanoidConfidence": "low",
+      "skeleton": {
+        "skinCount": 0,
+        "jointCount": 0,
+        "skins": [],
+        "messages": [
+          "No skin/skeleton metadata detected."
+        ]
+      },
+      "morphTargets": {
+        "targetCount": 0,
+        "targetNames": [],
+        "meshes": [],
+        "messages": [
+          "No morph target metadata detected."
+        ]
+      },
+      "hierarchy": {
+        "nodeCount": 1,
+        "meshCount": 1,
+        "materialCount": 1,
+        "textureCount": 3,
+        "animationClipCount": 0,
+        "skinCount": 0,
+        "morphTargetCount": 0,
+        "rootNodeNames": [
+          "node-0"
+        ],
+        "maxDepth": 1,
+        "messages": [
+          "Detected 1 node across 1 root."
+        ]
+      },
+      "provenance": {
+        "sourcePath": "public/aura-assets/poIslandCrystalB.0f946837.glb",
+        "license": "Proprietary",
+        "licenseName": "Meshy-6 generated output (via Kiro Prism)",
+        "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+        "sourceFamily": "meshy",
+        "retrievedAt": "2026-12-13T00:37:45.000Z",
+        "evidence": [
+          "Recorded in apps/showcase-polarity-orbs/src/meshy-assets.ts (commit d36f6811b, \"upgrade 20 Tier 1-3 showcase games with 86 Meshy-6 PBR 3D assets\"): license Proprietary, generator Meshy-6 via Prism, source ../A-LIVE/aura3d/apps/showcase-polarity-orbs/assets/meshy/poIslandCrystalB.glb."
+        ],
+        "checkedAt": "2026-12-13T00:37:45.000Z"
+      },
+      "modelInspection": {
+        "version": 1,
+        "status": "metadata-only"
+      },
+      "sourcePath": "public/aura-assets/poIslandCrystalB.0f946837.glb",
+      "outputPath": "public/aura-assets/poIslandCrystalB.0f946837.glb",
+      "license": "Proprietary",
+      "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+      "boundsMetadata": {
+        "min": [
+          -0.82,
+          0,
+          -0.607
+        ],
+        "max": [
+          0.82,
+          1.905,
+          0.607
+        ],
+        "size": [
+          1.641,
+          1.905,
+          1.213
+        ],
+        "center": [
+          0,
+          0.953,
+          0
+        ],
+        "maxDimension": 1.905,
+        "grounded": true
+      },
+      "materialMetadata": [
+        {
+          "name": "material-0",
+          "visible": true,
+          "readable": true,
+          "opacity": 1,
+          "reasons": []
+        }
+      ],
+      "orientation": {
+        "source": "gltf-extras",
+        "forwardAxis": "+z",
+        "upAxis": "+y",
+        "messages": [
+          "Orientation metadata detected with forwardAxis=+z and upAxis=+y."
+        ]
+      },
+      "nodeNames": [
+        "node-0"
+      ],
+      "textures": [
+        "image-0",
+        "image-1",
+        "image-2"
+      ],
+      "dependencies": [],
+      "thumbnailUrl": "/aura-assets/poIslandCrystalB.thumb.svg",
+      "quality": "ungraded",
+      "role": "unknown"
+    },
+  },
   "poIslandWarm": {
     type: "model",
     format: "glb",
@@ -92401,6 +100671,282 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
       "role": "backdrop"
     },
   },
+  "poOrbBlue": {
+    type: "model",
+    format: "glb",
+    url: "/aura-assets/poOrbBlue.6cbadfee.glb",
+    hash: "sha256-6cbadfee6d93b9b36d5bdac6cf743793a62d2f6f6c07450cab63d4313e4243a7",
+    integrity: {
+      "version": 1,
+      "digest": "sha256-6cbadfee6d93b9b36d5bdac6cf743793a62d2f6f6c07450cab63d4313e4243a7"
+    },
+    bounds: [
+      1.842,
+      1.903,
+      1.733
+    ],
+    sizeBytes: 3032852,
+    metadata: {
+      "materials": [
+        "material-0"
+      ],
+      "animations": [],
+      "animationClips": [],
+      "animationMetadata": {
+        "clipCount": 0,
+        "clips": [],
+        "messages": [
+          "No embedded animation clips detected."
+        ]
+      },
+      "humanoid": false,
+      "humanoidStatus": "non-humanoid",
+      "humanoidConfidence": "low",
+      "skeleton": {
+        "skinCount": 0,
+        "jointCount": 0,
+        "skins": [],
+        "messages": [
+          "No skin/skeleton metadata detected."
+        ]
+      },
+      "morphTargets": {
+        "targetCount": 0,
+        "targetNames": [],
+        "meshes": [],
+        "messages": [
+          "No morph target metadata detected."
+        ]
+      },
+      "hierarchy": {
+        "nodeCount": 1,
+        "meshCount": 1,
+        "materialCount": 1,
+        "textureCount": 3,
+        "animationClipCount": 0,
+        "skinCount": 0,
+        "morphTargetCount": 0,
+        "rootNodeNames": [
+          "node-0"
+        ],
+        "maxDepth": 1,
+        "messages": [
+          "Detected 1 node across 1 root."
+        ]
+      },
+      "provenance": {
+        "sourcePath": "public/aura-assets/poOrbBlue.6cbadfee.glb",
+        "license": "Proprietary",
+        "licenseName": "Meshy-6 generated output (via Kiro Prism)",
+        "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+        "sourceFamily": "meshy",
+        "retrievedAt": "2026-12-13T00:37:45.000Z",
+        "evidence": [
+          "Recorded in apps/showcase-polarity-orbs/src/meshy-assets.ts (commit d36f6811b, \"upgrade 20 Tier 1-3 showcase games with 86 Meshy-6 PBR 3D assets\"): license Proprietary, generator Meshy-6 via Prism, source ../A-LIVE/aura3d/apps/showcase-polarity-orbs/assets/meshy/poOrbBlue.glb."
+        ],
+        "checkedAt": "2026-12-13T00:37:45.000Z"
+      },
+      "modelInspection": {
+        "version": 1,
+        "status": "metadata-only"
+      },
+      "sourcePath": "public/aura-assets/poOrbBlue.6cbadfee.glb",
+      "outputPath": "public/aura-assets/poOrbBlue.6cbadfee.glb",
+      "license": "Proprietary",
+      "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+      "boundsMetadata": {
+        "min": [
+          -0.921,
+          0,
+          -0.866
+        ],
+        "max": [
+          0.921,
+          1.903,
+          0.866
+        ],
+        "size": [
+          1.842,
+          1.903,
+          1.733
+        ],
+        "center": [
+          0,
+          0.951,
+          0
+        ],
+        "maxDimension": 1.903,
+        "grounded": true
+      },
+      "materialMetadata": [
+        {
+          "name": "material-0",
+          "visible": true,
+          "readable": true,
+          "opacity": 1,
+          "reasons": []
+        }
+      ],
+      "orientation": {
+        "source": "gltf-extras",
+        "forwardAxis": "+z",
+        "upAxis": "+y",
+        "messages": [
+          "Orientation metadata detected with forwardAxis=+z and upAxis=+y."
+        ]
+      },
+      "nodeNames": [
+        "node-0"
+      ],
+      "textures": [
+        "image-0",
+        "image-1",
+        "image-2"
+      ],
+      "dependencies": [],
+      "thumbnailUrl": "/aura-assets/poOrbBlue.thumb.svg",
+      "quality": "ungraded",
+      "role": "unknown"
+    },
+  },
+  "poOrbRed": {
+    type: "model",
+    format: "glb",
+    url: "/aura-assets/poOrbRed.0f8f71b4.glb",
+    hash: "sha256-0f8f71b4b61aaff8830271d7cf1e6e8354303f07d986a18c0fcc75d8dc8e1525",
+    integrity: {
+      "version": 1,
+      "digest": "sha256-0f8f71b4b61aaff8830271d7cf1e6e8354303f07d986a18c0fcc75d8dc8e1525"
+    },
+    bounds: [
+      1.741,
+      1.902,
+      1.707
+    ],
+    sizeBytes: 2985212,
+    metadata: {
+      "materials": [
+        "material-0"
+      ],
+      "animations": [],
+      "animationClips": [],
+      "animationMetadata": {
+        "clipCount": 0,
+        "clips": [],
+        "messages": [
+          "No embedded animation clips detected."
+        ]
+      },
+      "humanoid": false,
+      "humanoidStatus": "non-humanoid",
+      "humanoidConfidence": "low",
+      "skeleton": {
+        "skinCount": 0,
+        "jointCount": 0,
+        "skins": [],
+        "messages": [
+          "No skin/skeleton metadata detected."
+        ]
+      },
+      "morphTargets": {
+        "targetCount": 0,
+        "targetNames": [],
+        "meshes": [],
+        "messages": [
+          "No morph target metadata detected."
+        ]
+      },
+      "hierarchy": {
+        "nodeCount": 1,
+        "meshCount": 1,
+        "materialCount": 1,
+        "textureCount": 3,
+        "animationClipCount": 0,
+        "skinCount": 0,
+        "morphTargetCount": 0,
+        "rootNodeNames": [
+          "node-0"
+        ],
+        "maxDepth": 1,
+        "messages": [
+          "Detected 1 node across 1 root."
+        ]
+      },
+      "provenance": {
+        "sourcePath": "public/aura-assets/poOrbRed.0f8f71b4.glb",
+        "license": "Proprietary",
+        "licenseName": "Meshy-6 generated output (via Kiro Prism)",
+        "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+        "sourceFamily": "meshy",
+        "retrievedAt": "2026-12-13T00:37:45.000Z",
+        "evidence": [
+          "Recorded in apps/showcase-polarity-orbs/src/meshy-assets.ts (commit d36f6811b, \"upgrade 20 Tier 1-3 showcase games with 86 Meshy-6 PBR 3D assets\"): license Proprietary, generator Meshy-6 via Prism, source ../A-LIVE/aura3d/apps/showcase-polarity-orbs/assets/meshy/poOrbRed.glb."
+        ],
+        "checkedAt": "2026-12-13T00:37:45.000Z"
+      },
+      "modelInspection": {
+        "version": 1,
+        "status": "metadata-only"
+      },
+      "sourcePath": "public/aura-assets/poOrbRed.0f8f71b4.glb",
+      "outputPath": "public/aura-assets/poOrbRed.0f8f71b4.glb",
+      "license": "Proprietary",
+      "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+      "boundsMetadata": {
+        "min": [
+          -0.87,
+          0,
+          -0.854
+        ],
+        "max": [
+          0.87,
+          1.902,
+          0.854
+        ],
+        "size": [
+          1.741,
+          1.902,
+          1.707
+        ],
+        "center": [
+          0,
+          0.951,
+          0
+        ],
+        "maxDimension": 1.902,
+        "grounded": true
+      },
+      "materialMetadata": [
+        {
+          "name": "material-0",
+          "visible": true,
+          "readable": true,
+          "opacity": 1,
+          "reasons": []
+        }
+      ],
+      "orientation": {
+        "source": "gltf-extras",
+        "forwardAxis": "+z",
+        "upAxis": "+y",
+        "messages": [
+          "Orientation metadata detected with forwardAxis=+z and upAxis=+y."
+        ]
+      },
+      "nodeNames": [
+        "node-0"
+      ],
+      "textures": [
+        "image-0",
+        "image-1",
+        "image-2"
+      ],
+      "dependencies": [],
+      "thumbnailUrl": "/aura-assets/poOrbRed.thumb.svg",
+      "quality": "ungraded",
+      "role": "unknown"
+    },
+  },
   "poResonanceCoil": {
     type: "model",
     format: "glb",
@@ -92539,6 +101085,144 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
       "thumbnailUrl": "/aura-assets/poResonanceCoil.thumb.svg",
       "quality": "candidate",
       "role": "set-dressing"
+    },
+  },
+  "poTeslaPylon": {
+    type: "model",
+    format: "glb",
+    url: "/aura-assets/poTeslaPylon.093517ac.glb",
+    hash: "sha256-093517ace22582e3b3145b9439adbf601b25e6705179bd529f8dde7b8aa9aec4",
+    integrity: {
+      "version": 1,
+      "digest": "sha256-093517ace22582e3b3145b9439adbf601b25e6705179bd529f8dde7b8aa9aec4"
+    },
+    bounds: [
+      0.663,
+      1.901,
+      0.664
+    ],
+    sizeBytes: 3110920,
+    metadata: {
+      "materials": [
+        "material-0"
+      ],
+      "animations": [],
+      "animationClips": [],
+      "animationMetadata": {
+        "clipCount": 0,
+        "clips": [],
+        "messages": [
+          "No embedded animation clips detected."
+        ]
+      },
+      "humanoid": false,
+      "humanoidStatus": "non-humanoid",
+      "humanoidConfidence": "low",
+      "skeleton": {
+        "skinCount": 0,
+        "jointCount": 0,
+        "skins": [],
+        "messages": [
+          "No skin/skeleton metadata detected."
+        ]
+      },
+      "morphTargets": {
+        "targetCount": 0,
+        "targetNames": [],
+        "meshes": [],
+        "messages": [
+          "No morph target metadata detected."
+        ]
+      },
+      "hierarchy": {
+        "nodeCount": 1,
+        "meshCount": 1,
+        "materialCount": 1,
+        "textureCount": 3,
+        "animationClipCount": 0,
+        "skinCount": 0,
+        "morphTargetCount": 0,
+        "rootNodeNames": [
+          "node-0"
+        ],
+        "maxDepth": 1,
+        "messages": [
+          "Detected 1 node across 1 root."
+        ]
+      },
+      "provenance": {
+        "sourcePath": "public/aura-assets/poTeslaPylon.093517ac.glb",
+        "license": "Proprietary",
+        "licenseName": "Meshy-6 generated output (via Kiro Prism)",
+        "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+        "sourceFamily": "meshy",
+        "retrievedAt": "2026-12-13T00:37:45.000Z",
+        "evidence": [
+          "Recorded in apps/showcase-polarity-orbs/src/meshy-assets.ts (commit d36f6811b, \"upgrade 20 Tier 1-3 showcase games with 86 Meshy-6 PBR 3D assets\"): license Proprietary, generator Meshy-6 via Prism, source ../A-LIVE/aura3d/apps/showcase-polarity-orbs/assets/meshy/poTeslaPylon.glb."
+        ],
+        "checkedAt": "2026-12-13T00:37:45.000Z"
+      },
+      "modelInspection": {
+        "version": 1,
+        "status": "metadata-only"
+      },
+      "sourcePath": "public/aura-assets/poTeslaPylon.093517ac.glb",
+      "outputPath": "public/aura-assets/poTeslaPylon.093517ac.glb",
+      "license": "Proprietary",
+      "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+      "boundsMetadata": {
+        "min": [
+          -0.332,
+          0,
+          -0.332
+        ],
+        "max": [
+          0.332,
+          1.901,
+          0.332
+        ],
+        "size": [
+          0.663,
+          1.901,
+          0.664
+        ],
+        "center": [
+          0,
+          0.951,
+          0
+        ],
+        "maxDimension": 1.901,
+        "grounded": true
+      },
+      "materialMetadata": [
+        {
+          "name": "material-0",
+          "visible": true,
+          "readable": true,
+          "opacity": 1,
+          "reasons": []
+        }
+      ],
+      "orientation": {
+        "source": "gltf-extras",
+        "forwardAxis": "+z",
+        "upAxis": "+y",
+        "messages": [
+          "Orientation metadata detected with forwardAxis=+z and upAxis=+y."
+        ]
+      },
+      "nodeNames": [
+        "node-0"
+      ],
+      "textures": [
+        "image-0",
+        "image-1",
+        "image-2"
+      ],
+      "dependencies": [],
+      "thumbnailUrl": "/aura-assets/poTeslaPylon.thumb.svg",
+      "quality": "ungraded",
+      "role": "unknown"
     },
   },
   "propBoulder": {
@@ -95313,6 +103997,1386 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
           "height": 342
         }
       }
+    },
+  },
+  "pwCliffRock": {
+    type: "model",
+    format: "glb",
+    url: "/aura-assets/pwCliffRock.44e79409.glb",
+    hash: "sha256-44e79409c52cc93d8bb5acbe7ddd779b9cf687520611e81e68aa2a58f9c36ace",
+    integrity: {
+      "version": 1,
+      "digest": "sha256-44e79409c52cc93d8bb5acbe7ddd779b9cf687520611e81e68aa2a58f9c36ace"
+    },
+    bounds: [
+      1.901,
+      0.87,
+      1.363
+    ],
+    sizeBytes: 1665336,
+    metadata: {
+      "materials": [
+        "material-0"
+      ],
+      "animations": [],
+      "animationClips": [],
+      "animationMetadata": {
+        "clipCount": 0,
+        "clips": [],
+        "messages": [
+          "No embedded animation clips detected."
+        ]
+      },
+      "humanoid": false,
+      "humanoidStatus": "non-humanoid",
+      "humanoidConfidence": "low",
+      "skeleton": {
+        "skinCount": 0,
+        "jointCount": 0,
+        "skins": [],
+        "messages": [
+          "No skin/skeleton metadata detected."
+        ]
+      },
+      "morphTargets": {
+        "targetCount": 0,
+        "targetNames": [],
+        "meshes": [],
+        "messages": [
+          "No morph target metadata detected."
+        ]
+      },
+      "hierarchy": {
+        "nodeCount": 1,
+        "meshCount": 1,
+        "materialCount": 1,
+        "textureCount": 3,
+        "animationClipCount": 0,
+        "skinCount": 0,
+        "morphTargetCount": 0,
+        "rootNodeNames": [
+          "node-0"
+        ],
+        "maxDepth": 1,
+        "messages": [
+          "Detected 1 node across 1 root."
+        ]
+      },
+      "provenance": {
+        "sourcePath": "public/aura-assets/pwCliffRock.44e79409.glb",
+        "license": "Proprietary",
+        "licenseName": "Meshy-6 generated output (via Kiro Prism)",
+        "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+        "sourceFamily": "meshy",
+        "retrievedAt": "2026-12-13T00:37:45.000Z",
+        "evidence": [
+          "Recorded in apps/showcase-patrol-wing/src/meshy-assets.ts (commit d36f6811b, \"upgrade 20 Tier 1-3 showcase games with 86 Meshy-6 PBR 3D assets\"): license Proprietary, generator Meshy-6 via Prism, source ../A-LIVE/aura3d/apps/showcase-patrol-wing/assets/meshy/pwCliffRock.glb."
+        ],
+        "checkedAt": "2026-12-13T00:37:45.000Z"
+      },
+      "modelInspection": {
+        "version": 1,
+        "status": "metadata-only"
+      },
+      "sourcePath": "public/aura-assets/pwCliffRock.44e79409.glb",
+      "outputPath": "public/aura-assets/pwCliffRock.44e79409.glb",
+      "license": "Proprietary",
+      "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+      "boundsMetadata": {
+        "min": [
+          -0.951,
+          0,
+          -0.682
+        ],
+        "max": [
+          0.951,
+          0.87,
+          0.682
+        ],
+        "size": [
+          1.901,
+          0.87,
+          1.363
+        ],
+        "center": [
+          0,
+          0.435,
+          0
+        ],
+        "maxDimension": 1.901,
+        "grounded": true
+      },
+      "materialMetadata": [
+        {
+          "name": "material-0",
+          "visible": true,
+          "readable": true,
+          "opacity": 1,
+          "reasons": []
+        }
+      ],
+      "orientation": {
+        "source": "gltf-extras",
+        "forwardAxis": "+z",
+        "upAxis": "+y",
+        "messages": [
+          "Orientation metadata detected with forwardAxis=+z and upAxis=+y."
+        ]
+      },
+      "nodeNames": [
+        "node-0"
+      ],
+      "textures": [
+        "image-0",
+        "image-1",
+        "image-2"
+      ],
+      "dependencies": [],
+      "thumbnailUrl": "/aura-assets/pwCliffRock.thumb.svg",
+      "quality": "ungraded",
+      "role": "unknown"
+    },
+  },
+  "pwCottageA": {
+    type: "model",
+    format: "glb",
+    url: "/aura-assets/pwCottageA.15d62e04.glb",
+    hash: "sha256-15d62e04936b653c657a209ea52cd78026fbf8f21f16a0f2b108c7f5451edaab",
+    integrity: {
+      "version": 1,
+      "digest": "sha256-15d62e04936b653c657a209ea52cd78026fbf8f21f16a0f2b108c7f5451edaab"
+    },
+    bounds: [
+      1.902,
+      1.779,
+      1.653
+    ],
+    sizeBytes: 3608500,
+    metadata: {
+      "materials": [
+        "material-0"
+      ],
+      "animations": [],
+      "animationClips": [],
+      "animationMetadata": {
+        "clipCount": 0,
+        "clips": [],
+        "messages": [
+          "No embedded animation clips detected."
+        ]
+      },
+      "humanoid": false,
+      "humanoidStatus": "non-humanoid",
+      "humanoidConfidence": "low",
+      "skeleton": {
+        "skinCount": 0,
+        "jointCount": 0,
+        "skins": [],
+        "messages": [
+          "No skin/skeleton metadata detected."
+        ]
+      },
+      "morphTargets": {
+        "targetCount": 0,
+        "targetNames": [],
+        "meshes": [],
+        "messages": [
+          "No morph target metadata detected."
+        ]
+      },
+      "hierarchy": {
+        "nodeCount": 1,
+        "meshCount": 1,
+        "materialCount": 1,
+        "textureCount": 3,
+        "animationClipCount": 0,
+        "skinCount": 0,
+        "morphTargetCount": 0,
+        "rootNodeNames": [
+          "node-0"
+        ],
+        "maxDepth": 1,
+        "messages": [
+          "Detected 1 node across 1 root."
+        ]
+      },
+      "provenance": {
+        "sourcePath": "public/aura-assets/pwCottageA.15d62e04.glb",
+        "license": "Proprietary",
+        "licenseName": "Meshy-6 generated output (via Kiro Prism)",
+        "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+        "sourceFamily": "meshy",
+        "retrievedAt": "2026-12-13T00:37:45.000Z",
+        "evidence": [
+          "Recorded in apps/showcase-patrol-wing/src/meshy-assets.ts (commit d36f6811b, \"upgrade 20 Tier 1-3 showcase games with 86 Meshy-6 PBR 3D assets\"): license Proprietary, generator Meshy-6 via Prism, source ../A-LIVE/aura3d/apps/showcase-patrol-wing/assets/meshy/pwCottageA.glb."
+        ],
+        "checkedAt": "2026-12-13T00:37:45.000Z"
+      },
+      "modelInspection": {
+        "version": 1,
+        "status": "metadata-only"
+      },
+      "sourcePath": "public/aura-assets/pwCottageA.15d62e04.glb",
+      "outputPath": "public/aura-assets/pwCottageA.15d62e04.glb",
+      "license": "Proprietary",
+      "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+      "boundsMetadata": {
+        "min": [
+          -0.951,
+          0,
+          -0.827
+        ],
+        "max": [
+          0.951,
+          1.779,
+          0.827
+        ],
+        "size": [
+          1.902,
+          1.779,
+          1.653
+        ],
+        "center": [
+          0,
+          0.889,
+          0
+        ],
+        "maxDimension": 1.902,
+        "grounded": true
+      },
+      "materialMetadata": [
+        {
+          "name": "material-0",
+          "visible": true,
+          "readable": true,
+          "opacity": 1,
+          "reasons": []
+        }
+      ],
+      "orientation": {
+        "source": "gltf-extras",
+        "forwardAxis": "+z",
+        "upAxis": "+y",
+        "messages": [
+          "Orientation metadata detected with forwardAxis=+z and upAxis=+y."
+        ]
+      },
+      "nodeNames": [
+        "node-0"
+      ],
+      "textures": [
+        "image-0",
+        "image-1",
+        "image-2"
+      ],
+      "dependencies": [],
+      "thumbnailUrl": "/aura-assets/pwCottageA.thumb.svg",
+      "quality": "ungraded",
+      "role": "unknown"
+    },
+  },
+  "pwCottageB": {
+    type: "model",
+    format: "glb",
+    url: "/aura-assets/pwCottageB.f1f39d40.glb",
+    hash: "sha256-f1f39d407a109d7ade4b3cbc109ee93c2cd7e57db2208618934d4c457e7223c0",
+    integrity: {
+      "version": 1,
+      "digest": "sha256-f1f39d407a109d7ade4b3cbc109ee93c2cd7e57db2208618934d4c457e7223c0"
+    },
+    bounds: [
+      1.403,
+      1.904,
+      1.419
+    ],
+    sizeBytes: 3492084,
+    metadata: {
+      "materials": [
+        "material-0"
+      ],
+      "animations": [],
+      "animationClips": [],
+      "animationMetadata": {
+        "clipCount": 0,
+        "clips": [],
+        "messages": [
+          "No embedded animation clips detected."
+        ]
+      },
+      "humanoid": false,
+      "humanoidStatus": "non-humanoid",
+      "humanoidConfidence": "low",
+      "skeleton": {
+        "skinCount": 0,
+        "jointCount": 0,
+        "skins": [],
+        "messages": [
+          "No skin/skeleton metadata detected."
+        ]
+      },
+      "morphTargets": {
+        "targetCount": 0,
+        "targetNames": [],
+        "meshes": [],
+        "messages": [
+          "No morph target metadata detected."
+        ]
+      },
+      "hierarchy": {
+        "nodeCount": 1,
+        "meshCount": 1,
+        "materialCount": 1,
+        "textureCount": 3,
+        "animationClipCount": 0,
+        "skinCount": 0,
+        "morphTargetCount": 0,
+        "rootNodeNames": [
+          "node-0"
+        ],
+        "maxDepth": 1,
+        "messages": [
+          "Detected 1 node across 1 root."
+        ]
+      },
+      "provenance": {
+        "sourcePath": "public/aura-assets/pwCottageB.f1f39d40.glb",
+        "license": "Proprietary",
+        "licenseName": "Meshy-6 generated output (via Kiro Prism)",
+        "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+        "sourceFamily": "meshy",
+        "retrievedAt": "2026-12-13T00:37:45.000Z",
+        "evidence": [
+          "Recorded in apps/showcase-patrol-wing/src/meshy-assets.ts (commit d36f6811b, \"upgrade 20 Tier 1-3 showcase games with 86 Meshy-6 PBR 3D assets\"): license Proprietary, generator Meshy-6 via Prism, source ../A-LIVE/aura3d/apps/showcase-patrol-wing/assets/meshy/pwCottageB.glb."
+        ],
+        "checkedAt": "2026-12-13T00:37:45.000Z"
+      },
+      "modelInspection": {
+        "version": 1,
+        "status": "metadata-only"
+      },
+      "sourcePath": "public/aura-assets/pwCottageB.f1f39d40.glb",
+      "outputPath": "public/aura-assets/pwCottageB.f1f39d40.glb",
+      "license": "Proprietary",
+      "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+      "boundsMetadata": {
+        "min": [
+          -0.701,
+          0,
+          -0.709
+        ],
+        "max": [
+          0.701,
+          1.904,
+          0.709
+        ],
+        "size": [
+          1.403,
+          1.904,
+          1.419
+        ],
+        "center": [
+          0,
+          0.952,
+          0
+        ],
+        "maxDimension": 1.904,
+        "grounded": true
+      },
+      "materialMetadata": [
+        {
+          "name": "material-0",
+          "visible": true,
+          "readable": true,
+          "opacity": 1,
+          "reasons": []
+        }
+      ],
+      "orientation": {
+        "source": "gltf-extras",
+        "forwardAxis": "+z",
+        "upAxis": "+y",
+        "messages": [
+          "Orientation metadata detected with forwardAxis=+z and upAxis=+y."
+        ]
+      },
+      "nodeNames": [
+        "node-0"
+      ],
+      "textures": [
+        "image-0",
+        "image-1",
+        "image-2"
+      ],
+      "dependencies": [],
+      "thumbnailUrl": "/aura-assets/pwCottageB.thumb.svg",
+      "quality": "ungraded",
+      "role": "unknown"
+    },
+  },
+  "pwCottageC": {
+    type: "model",
+    format: "glb",
+    url: "/aura-assets/pwCottageC.9a3a41b8.glb",
+    hash: "sha256-9a3a41b84f22cee35dcd14bed3bdfc70eb79e5a4e914af7d846547cd1014d756",
+    integrity: {
+      "version": 1,
+      "digest": "sha256-9a3a41b84f22cee35dcd14bed3bdfc70eb79e5a4e914af7d846547cd1014d756"
+    },
+    bounds: [
+      1.18,
+      1.903,
+      1.863
+    ],
+    sizeBytes: 2987052,
+    metadata: {
+      "materials": [
+        "material-0"
+      ],
+      "animations": [],
+      "animationClips": [],
+      "animationMetadata": {
+        "clipCount": 0,
+        "clips": [],
+        "messages": [
+          "No embedded animation clips detected."
+        ]
+      },
+      "humanoid": false,
+      "humanoidStatus": "non-humanoid",
+      "humanoidConfidence": "low",
+      "skeleton": {
+        "skinCount": 0,
+        "jointCount": 0,
+        "skins": [],
+        "messages": [
+          "No skin/skeleton metadata detected."
+        ]
+      },
+      "morphTargets": {
+        "targetCount": 0,
+        "targetNames": [],
+        "meshes": [],
+        "messages": [
+          "No morph target metadata detected."
+        ]
+      },
+      "hierarchy": {
+        "nodeCount": 1,
+        "meshCount": 1,
+        "materialCount": 1,
+        "textureCount": 3,
+        "animationClipCount": 0,
+        "skinCount": 0,
+        "morphTargetCount": 0,
+        "rootNodeNames": [
+          "node-0"
+        ],
+        "maxDepth": 1,
+        "messages": [
+          "Detected 1 node across 1 root."
+        ]
+      },
+      "provenance": {
+        "sourcePath": "public/aura-assets/pwCottageC.9a3a41b8.glb",
+        "license": "Proprietary",
+        "licenseName": "Meshy-6 generated output (via Kiro Prism)",
+        "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+        "sourceFamily": "meshy",
+        "retrievedAt": "2026-12-13T00:37:45.000Z",
+        "evidence": [
+          "Recorded in apps/showcase-patrol-wing/src/meshy-assets.ts (commit d36f6811b, \"upgrade 20 Tier 1-3 showcase games with 86 Meshy-6 PBR 3D assets\"): license Proprietary, generator Meshy-6 via Prism, source ../A-LIVE/aura3d/apps/showcase-patrol-wing/assets/meshy/pwCottageC.glb."
+        ],
+        "checkedAt": "2026-12-13T00:37:45.000Z"
+      },
+      "modelInspection": {
+        "version": 1,
+        "status": "metadata-only"
+      },
+      "sourcePath": "public/aura-assets/pwCottageC.9a3a41b8.glb",
+      "outputPath": "public/aura-assets/pwCottageC.9a3a41b8.glb",
+      "license": "Proprietary",
+      "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+      "boundsMetadata": {
+        "min": [
+          -0.59,
+          0,
+          -0.932
+        ],
+        "max": [
+          0.59,
+          1.903,
+          0.932
+        ],
+        "size": [
+          1.18,
+          1.903,
+          1.863
+        ],
+        "center": [
+          0,
+          0.952,
+          0
+        ],
+        "maxDimension": 1.903,
+        "grounded": true
+      },
+      "materialMetadata": [
+        {
+          "name": "material-0",
+          "visible": true,
+          "readable": true,
+          "opacity": 1,
+          "reasons": []
+        }
+      ],
+      "orientation": {
+        "source": "gltf-extras",
+        "forwardAxis": "+z",
+        "upAxis": "+y",
+        "messages": [
+          "Orientation metadata detected with forwardAxis=+z and upAxis=+y."
+        ]
+      },
+      "nodeNames": [
+        "node-0"
+      ],
+      "textures": [
+        "image-0",
+        "image-1",
+        "image-2"
+      ],
+      "dependencies": [],
+      "thumbnailUrl": "/aura-assets/pwCottageC.thumb.svg",
+      "quality": "ungraded",
+      "role": "unknown"
+    },
+  },
+  "pwCypressTree": {
+    type: "model",
+    format: "glb",
+    url: "/aura-assets/pwCypressTree.af9bd2ff.glb",
+    hash: "sha256-af9bd2ff4808e2a5137657430c909e6ccd8c149d9c147b962f2ddcf7d3054157",
+    integrity: {
+      "version": 1,
+      "digest": "sha256-af9bd2ff4808e2a5137657430c909e6ccd8c149d9c147b962f2ddcf7d3054157"
+    },
+    bounds: [
+      0.41,
+      1.899,
+      0.401
+    ],
+    sizeBytes: 8179196,
+    metadata: {
+      "materials": [
+        "material-0"
+      ],
+      "animations": [],
+      "animationClips": [],
+      "animationMetadata": {
+        "clipCount": 0,
+        "clips": [],
+        "messages": [
+          "No embedded animation clips detected."
+        ]
+      },
+      "humanoid": false,
+      "humanoidStatus": "non-humanoid",
+      "humanoidConfidence": "low",
+      "skeleton": {
+        "skinCount": 0,
+        "jointCount": 0,
+        "skins": [],
+        "messages": [
+          "No skin/skeleton metadata detected."
+        ]
+      },
+      "morphTargets": {
+        "targetCount": 0,
+        "targetNames": [],
+        "meshes": [],
+        "messages": [
+          "No morph target metadata detected."
+        ]
+      },
+      "hierarchy": {
+        "nodeCount": 1,
+        "meshCount": 1,
+        "materialCount": 1,
+        "textureCount": 3,
+        "animationClipCount": 0,
+        "skinCount": 0,
+        "morphTargetCount": 0,
+        "rootNodeNames": [
+          "node-0"
+        ],
+        "maxDepth": 1,
+        "messages": [
+          "Detected 1 node across 1 root."
+        ]
+      },
+      "provenance": {
+        "sourcePath": "public/aura-assets/pwCypressTree.af9bd2ff.glb",
+        "license": "Proprietary",
+        "licenseName": "Meshy-6 generated output (via Kiro Prism)",
+        "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+        "sourceFamily": "meshy",
+        "retrievedAt": "2026-12-13T00:37:45.000Z",
+        "evidence": [
+          "Recorded in apps/showcase-patrol-wing/src/meshy-assets.ts (commit d36f6811b, \"upgrade 20 Tier 1-3 showcase games with 86 Meshy-6 PBR 3D assets\"): license Proprietary, generator Meshy-6 via Prism, source ../A-LIVE/aura3d/apps/showcase-patrol-wing/assets/meshy/pwCypressTree.glb."
+        ],
+        "checkedAt": "2026-12-13T00:37:45.000Z"
+      },
+      "modelInspection": {
+        "version": 1,
+        "status": "metadata-only"
+      },
+      "sourcePath": "public/aura-assets/pwCypressTree.af9bd2ff.glb",
+      "outputPath": "public/aura-assets/pwCypressTree.af9bd2ff.glb",
+      "license": "Proprietary",
+      "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+      "boundsMetadata": {
+        "min": [
+          -0.205,
+          0,
+          -0.201
+        ],
+        "max": [
+          0.205,
+          1.899,
+          0.201
+        ],
+        "size": [
+          0.41,
+          1.899,
+          0.401
+        ],
+        "center": [
+          0,
+          0.95,
+          0
+        ],
+        "maxDimension": 1.899,
+        "grounded": true
+      },
+      "materialMetadata": [
+        {
+          "name": "material-0",
+          "visible": true,
+          "readable": true,
+          "opacity": 1,
+          "reasons": []
+        }
+      ],
+      "orientation": {
+        "source": "gltf-extras",
+        "forwardAxis": "+z",
+        "upAxis": "+y",
+        "messages": [
+          "Orientation metadata detected with forwardAxis=+z and upAxis=+y."
+        ]
+      },
+      "nodeNames": [
+        "node-0"
+      ],
+      "textures": [
+        "image-0",
+        "image-1",
+        "image-2"
+      ],
+      "dependencies": [],
+      "thumbnailUrl": "/aura-assets/pwCypressTree.thumb.svg",
+      "quality": "ungraded",
+      "role": "unknown"
+    },
+  },
+  "pwFishingBoat": {
+    type: "model",
+    format: "glb",
+    url: "/aura-assets/pwFishingBoat.b47139b9.glb",
+    hash: "sha256-b47139b92b02f0eef6df458b8e741c1536d977c0f2b473c0c1b4fb7c2727a3a5",
+    integrity: {
+      "version": 1,
+      "digest": "sha256-b47139b92b02f0eef6df458b8e741c1536d977c0f2b473c0c1b4fb7c2727a3a5"
+    },
+    bounds: [
+      1.902,
+      1.613,
+      0.76
+    ],
+    sizeBytes: 3185352,
+    metadata: {
+      "materials": [
+        "material-0"
+      ],
+      "animations": [],
+      "animationClips": [],
+      "animationMetadata": {
+        "clipCount": 0,
+        "clips": [],
+        "messages": [
+          "No embedded animation clips detected."
+        ]
+      },
+      "humanoid": false,
+      "humanoidStatus": "non-humanoid",
+      "humanoidConfidence": "low",
+      "skeleton": {
+        "skinCount": 0,
+        "jointCount": 0,
+        "skins": [],
+        "messages": [
+          "No skin/skeleton metadata detected."
+        ]
+      },
+      "morphTargets": {
+        "targetCount": 0,
+        "targetNames": [],
+        "meshes": [],
+        "messages": [
+          "No morph target metadata detected."
+        ]
+      },
+      "hierarchy": {
+        "nodeCount": 1,
+        "meshCount": 1,
+        "materialCount": 1,
+        "textureCount": 3,
+        "animationClipCount": 0,
+        "skinCount": 0,
+        "morphTargetCount": 0,
+        "rootNodeNames": [
+          "node-0"
+        ],
+        "maxDepth": 1,
+        "messages": [
+          "Detected 1 node across 1 root."
+        ]
+      },
+      "provenance": {
+        "sourcePath": "public/aura-assets/pwFishingBoat.b47139b9.glb",
+        "license": "Proprietary",
+        "licenseName": "Meshy-6 generated output (via Kiro Prism)",
+        "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+        "sourceFamily": "meshy",
+        "retrievedAt": "2026-12-13T00:37:45.000Z",
+        "evidence": [
+          "Recorded in apps/showcase-patrol-wing/src/meshy-assets.ts (commit d36f6811b, \"upgrade 20 Tier 1-3 showcase games with 86 Meshy-6 PBR 3D assets\"): license Proprietary, generator Meshy-6 via Prism, source ../A-LIVE/aura3d/apps/showcase-patrol-wing/assets/meshy/pwFishingBoat.glb."
+        ],
+        "checkedAt": "2026-12-13T00:37:45.000Z"
+      },
+      "modelInspection": {
+        "version": 1,
+        "status": "metadata-only"
+      },
+      "sourcePath": "public/aura-assets/pwFishingBoat.b47139b9.glb",
+      "outputPath": "public/aura-assets/pwFishingBoat.b47139b9.glb",
+      "license": "Proprietary",
+      "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+      "boundsMetadata": {
+        "min": [
+          -0.951,
+          0,
+          -0.38
+        ],
+        "max": [
+          0.951,
+          1.613,
+          0.38
+        ],
+        "size": [
+          1.902,
+          1.613,
+          0.76
+        ],
+        "center": [
+          0,
+          0.807,
+          0
+        ],
+        "maxDimension": 1.902,
+        "grounded": true
+      },
+      "materialMetadata": [
+        {
+          "name": "material-0",
+          "visible": true,
+          "readable": true,
+          "opacity": 1,
+          "reasons": []
+        }
+      ],
+      "orientation": {
+        "source": "gltf-extras",
+        "forwardAxis": "+z",
+        "upAxis": "+y",
+        "messages": [
+          "Orientation metadata detected with forwardAxis=+z and upAxis=+y."
+        ]
+      },
+      "nodeNames": [
+        "node-0"
+      ],
+      "textures": [
+        "image-0",
+        "image-1",
+        "image-2"
+      ],
+      "dependencies": [],
+      "thumbnailUrl": "/aura-assets/pwFishingBoat.thumb.svg",
+      "quality": "ungraded",
+      "role": "unknown"
+    },
+  },
+  "pwLighthouse": {
+    type: "model",
+    format: "glb",
+    url: "/aura-assets/pwLighthouse.ff214823.glb",
+    hash: "sha256-ff214823b54f26e5c77578471c3d3a612c15192ca7af7e530bdcc61be2fe0e1b",
+    integrity: {
+      "version": 1,
+      "digest": "sha256-ff214823b54f26e5c77578471c3d3a612c15192ca7af7e530bdcc61be2fe0e1b"
+    },
+    bounds: [
+      0.936,
+      1.904,
+      0.808
+    ],
+    sizeBytes: 2653308,
+    metadata: {
+      "materials": [
+        "material-0"
+      ],
+      "animations": [],
+      "animationClips": [],
+      "animationMetadata": {
+        "clipCount": 0,
+        "clips": [],
+        "messages": [
+          "No embedded animation clips detected."
+        ]
+      },
+      "humanoid": false,
+      "humanoidStatus": "non-humanoid",
+      "humanoidConfidence": "low",
+      "skeleton": {
+        "skinCount": 0,
+        "jointCount": 0,
+        "skins": [],
+        "messages": [
+          "No skin/skeleton metadata detected."
+        ]
+      },
+      "morphTargets": {
+        "targetCount": 0,
+        "targetNames": [],
+        "meshes": [],
+        "messages": [
+          "No morph target metadata detected."
+        ]
+      },
+      "hierarchy": {
+        "nodeCount": 1,
+        "meshCount": 1,
+        "materialCount": 1,
+        "textureCount": 3,
+        "animationClipCount": 0,
+        "skinCount": 0,
+        "morphTargetCount": 0,
+        "rootNodeNames": [
+          "node-0"
+        ],
+        "maxDepth": 1,
+        "messages": [
+          "Detected 1 node across 1 root."
+        ]
+      },
+      "provenance": {
+        "sourcePath": "public/aura-assets/pwLighthouse.ff214823.glb",
+        "license": "Proprietary",
+        "licenseName": "Meshy-6 generated output (via Kiro Prism)",
+        "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+        "sourceFamily": "meshy",
+        "retrievedAt": "2026-12-13T00:37:45.000Z",
+        "evidence": [
+          "Recorded in apps/showcase-patrol-wing/src/meshy-assets.ts (commit d36f6811b, \"upgrade 20 Tier 1-3 showcase games with 86 Meshy-6 PBR 3D assets\"): license Proprietary, generator Meshy-6 via Prism, source ../A-LIVE/aura3d/apps/showcase-patrol-wing/assets/meshy/pwLighthouse.glb."
+        ],
+        "checkedAt": "2026-12-13T00:37:45.000Z"
+      },
+      "modelInspection": {
+        "version": 1,
+        "status": "metadata-only"
+      },
+      "sourcePath": "public/aura-assets/pwLighthouse.ff214823.glb",
+      "outputPath": "public/aura-assets/pwLighthouse.ff214823.glb",
+      "license": "Proprietary",
+      "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+      "boundsMetadata": {
+        "min": [
+          -0.468,
+          0,
+          -0.404
+        ],
+        "max": [
+          0.468,
+          1.904,
+          0.404
+        ],
+        "size": [
+          0.936,
+          1.904,
+          0.808
+        ],
+        "center": [
+          0,
+          0.952,
+          0
+        ],
+        "maxDimension": 1.904,
+        "grounded": true
+      },
+      "materialMetadata": [
+        {
+          "name": "material-0",
+          "visible": true,
+          "readable": true,
+          "opacity": 1,
+          "reasons": []
+        }
+      ],
+      "orientation": {
+        "source": "gltf-extras",
+        "forwardAxis": "+z",
+        "upAxis": "+y",
+        "messages": [
+          "Orientation metadata detected with forwardAxis=+z and upAxis=+y."
+        ]
+      },
+      "nodeNames": [
+        "node-0"
+      ],
+      "textures": [
+        "image-0",
+        "image-1",
+        "image-2"
+      ],
+      "dependencies": [],
+      "thumbnailUrl": "/aura-assets/pwLighthouse.thumb.svg",
+      "quality": "ungraded",
+      "role": "unknown"
+    },
+  },
+  "pwPineTree": {
+    type: "model",
+    format: "glb",
+    url: "/aura-assets/pwPineTree.5e564e07.glb",
+    hash: "sha256-5e564e070e52ef070b08293252eca64d967d531c4a2f3ffbd2fb4813d1c25355",
+    integrity: {
+      "version": 1,
+      "digest": "sha256-5e564e070e52ef070b08293252eca64d967d531c4a2f3ffbd2fb4813d1c25355"
+    },
+    bounds: [
+      1.399,
+      1.889,
+      0.845
+    ],
+    sizeBytes: 9735108,
+    metadata: {
+      "materials": [
+        "material-0"
+      ],
+      "animations": [],
+      "animationClips": [],
+      "animationMetadata": {
+        "clipCount": 0,
+        "clips": [],
+        "messages": [
+          "No embedded animation clips detected."
+        ]
+      },
+      "humanoid": false,
+      "humanoidStatus": "non-humanoid",
+      "humanoidConfidence": "low",
+      "skeleton": {
+        "skinCount": 0,
+        "jointCount": 0,
+        "skins": [],
+        "messages": [
+          "No skin/skeleton metadata detected."
+        ]
+      },
+      "morphTargets": {
+        "targetCount": 0,
+        "targetNames": [],
+        "meshes": [],
+        "messages": [
+          "No morph target metadata detected."
+        ]
+      },
+      "hierarchy": {
+        "nodeCount": 1,
+        "meshCount": 1,
+        "materialCount": 1,
+        "textureCount": 3,
+        "animationClipCount": 0,
+        "skinCount": 0,
+        "morphTargetCount": 0,
+        "rootNodeNames": [
+          "node-0"
+        ],
+        "maxDepth": 1,
+        "messages": [
+          "Detected 1 node across 1 root."
+        ]
+      },
+      "provenance": {
+        "sourcePath": "public/aura-assets/pwPineTree.5e564e07.glb",
+        "license": "Proprietary",
+        "licenseName": "Meshy-6 generated output (via Kiro Prism)",
+        "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+        "sourceFamily": "meshy",
+        "retrievedAt": "2026-12-13T00:37:45.000Z",
+        "evidence": [
+          "Recorded in apps/showcase-patrol-wing/src/meshy-assets.ts (commit d36f6811b, \"upgrade 20 Tier 1-3 showcase games with 86 Meshy-6 PBR 3D assets\"): license Proprietary, generator Meshy-6 via Prism, source ../A-LIVE/aura3d/apps/showcase-patrol-wing/assets/meshy/pwPineTree.glb."
+        ],
+        "checkedAt": "2026-12-13T00:37:45.000Z"
+      },
+      "modelInspection": {
+        "version": 1,
+        "status": "metadata-only"
+      },
+      "sourcePath": "public/aura-assets/pwPineTree.5e564e07.glb",
+      "outputPath": "public/aura-assets/pwPineTree.5e564e07.glb",
+      "license": "Proprietary",
+      "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+      "boundsMetadata": {
+        "min": [
+          -0.699,
+          0,
+          -0.422
+        ],
+        "max": [
+          0.699,
+          1.889,
+          0.422
+        ],
+        "size": [
+          1.399,
+          1.889,
+          0.845
+        ],
+        "center": [
+          0,
+          0.945,
+          0
+        ],
+        "maxDimension": 1.889,
+        "grounded": true
+      },
+      "materialMetadata": [
+        {
+          "name": "material-0",
+          "visible": true,
+          "readable": true,
+          "opacity": 1,
+          "reasons": []
+        }
+      ],
+      "orientation": {
+        "source": "gltf-extras",
+        "forwardAxis": "+z",
+        "upAxis": "+y",
+        "messages": [
+          "Orientation metadata detected with forwardAxis=+z and upAxis=+y."
+        ]
+      },
+      "nodeNames": [
+        "node-0"
+      ],
+      "textures": [
+        "image-0",
+        "image-1",
+        "image-2"
+      ],
+      "dependencies": [],
+      "thumbnailUrl": "/aura-assets/pwPineTree.thumb.svg",
+      "quality": "ungraded",
+      "role": "unknown"
+    },
+  },
+  "pwRadarBunker": {
+    type: "model",
+    format: "glb",
+    url: "/aura-assets/pwRadarBunker.c5258562.glb",
+    hash: "sha256-c525856273e7129ee8b1816df4a98b9aca22a67d31beb7035e5af8156e8b50a1",
+    integrity: {
+      "version": 1,
+      "digest": "sha256-c525856273e7129ee8b1816df4a98b9aca22a67d31beb7035e5af8156e8b50a1"
+    },
+    bounds: [
+      1.902,
+      1.837,
+      1.651
+    ],
+    sizeBytes: 4331708,
+    metadata: {
+      "materials": [
+        "material-0"
+      ],
+      "animations": [],
+      "animationClips": [],
+      "animationMetadata": {
+        "clipCount": 0,
+        "clips": [],
+        "messages": [
+          "No embedded animation clips detected."
+        ]
+      },
+      "humanoid": false,
+      "humanoidStatus": "non-humanoid",
+      "humanoidConfidence": "low",
+      "skeleton": {
+        "skinCount": 0,
+        "jointCount": 0,
+        "skins": [],
+        "messages": [
+          "No skin/skeleton metadata detected."
+        ]
+      },
+      "morphTargets": {
+        "targetCount": 0,
+        "targetNames": [],
+        "meshes": [],
+        "messages": [
+          "No morph target metadata detected."
+        ]
+      },
+      "hierarchy": {
+        "nodeCount": 1,
+        "meshCount": 1,
+        "materialCount": 1,
+        "textureCount": 3,
+        "animationClipCount": 0,
+        "skinCount": 0,
+        "morphTargetCount": 0,
+        "rootNodeNames": [
+          "node-0"
+        ],
+        "maxDepth": 1,
+        "messages": [
+          "Detected 1 node across 1 root."
+        ]
+      },
+      "provenance": {
+        "sourcePath": "public/aura-assets/pwRadarBunker.c5258562.glb",
+        "license": "Proprietary",
+        "licenseName": "Meshy-6 generated output (via Kiro Prism)",
+        "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+        "sourceFamily": "meshy",
+        "retrievedAt": "2026-12-13T00:37:45.000Z",
+        "evidence": [
+          "Recorded in apps/showcase-patrol-wing/src/meshy-assets.ts (commit d36f6811b, \"upgrade 20 Tier 1-3 showcase games with 86 Meshy-6 PBR 3D assets\"): license Proprietary, generator Meshy-6 via Prism, source ../A-LIVE/aura3d/apps/showcase-patrol-wing/assets/meshy/pwRadarBunker.glb."
+        ],
+        "checkedAt": "2026-12-13T00:37:45.000Z"
+      },
+      "modelInspection": {
+        "version": 1,
+        "status": "metadata-only"
+      },
+      "sourcePath": "public/aura-assets/pwRadarBunker.c5258562.glb",
+      "outputPath": "public/aura-assets/pwRadarBunker.c5258562.glb",
+      "license": "Proprietary",
+      "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+      "boundsMetadata": {
+        "min": [
+          -0.951,
+          0,
+          -0.825
+        ],
+        "max": [
+          0.951,
+          1.837,
+          0.825
+        ],
+        "size": [
+          1.902,
+          1.837,
+          1.651
+        ],
+        "center": [
+          0,
+          0.919,
+          0
+        ],
+        "maxDimension": 1.902,
+        "grounded": true
+      },
+      "materialMetadata": [
+        {
+          "name": "material-0",
+          "visible": true,
+          "readable": true,
+          "opacity": 1,
+          "reasons": []
+        }
+      ],
+      "orientation": {
+        "source": "gltf-extras",
+        "forwardAxis": "+z",
+        "upAxis": "+y",
+        "messages": [
+          "Orientation metadata detected with forwardAxis=+z and upAxis=+y."
+        ]
+      },
+      "nodeNames": [
+        "node-0"
+      ],
+      "textures": [
+        "image-0",
+        "image-1",
+        "image-2"
+      ],
+      "dependencies": [],
+      "thumbnailUrl": "/aura-assets/pwRadarBunker.thumb.svg",
+      "quality": "ungraded",
+      "role": "unknown"
+    },
+  },
+  "pwSailboat": {
+    type: "model",
+    format: "glb",
+    url: "/aura-assets/pwSailboat.5134576e.glb",
+    hash: "sha256-5134576ea2d7c8f9035836d820aa197e310fc4a2f921a8ff7d76733c6662a3a7",
+    integrity: {
+      "version": 1,
+      "digest": "sha256-5134576ea2d7c8f9035836d820aa197e310fc4a2f921a8ff7d76733c6662a3a7"
+    },
+    bounds: [
+      1.897,
+      1.867,
+      0.62
+    ],
+    sizeBytes: 2469428,
+    metadata: {
+      "materials": [
+        "material-0"
+      ],
+      "animations": [],
+      "animationClips": [],
+      "animationMetadata": {
+        "clipCount": 0,
+        "clips": [],
+        "messages": [
+          "No embedded animation clips detected."
+        ]
+      },
+      "humanoid": false,
+      "humanoidStatus": "non-humanoid",
+      "humanoidConfidence": "low",
+      "skeleton": {
+        "skinCount": 0,
+        "jointCount": 0,
+        "skins": [],
+        "messages": [
+          "No skin/skeleton metadata detected."
+        ]
+      },
+      "morphTargets": {
+        "targetCount": 0,
+        "targetNames": [],
+        "meshes": [],
+        "messages": [
+          "No morph target metadata detected."
+        ]
+      },
+      "hierarchy": {
+        "nodeCount": 1,
+        "meshCount": 1,
+        "materialCount": 1,
+        "textureCount": 3,
+        "animationClipCount": 0,
+        "skinCount": 0,
+        "morphTargetCount": 0,
+        "rootNodeNames": [
+          "node-0"
+        ],
+        "maxDepth": 1,
+        "messages": [
+          "Detected 1 node across 1 root."
+        ]
+      },
+      "provenance": {
+        "sourcePath": "public/aura-assets/pwSailboat.5134576e.glb",
+        "license": "Proprietary",
+        "licenseName": "Meshy-6 generated output (via Kiro Prism)",
+        "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+        "sourceFamily": "meshy",
+        "retrievedAt": "2026-12-13T00:37:45.000Z",
+        "evidence": [
+          "Recorded in apps/showcase-patrol-wing/src/meshy-assets.ts (commit d36f6811b, \"upgrade 20 Tier 1-3 showcase games with 86 Meshy-6 PBR 3D assets\"): license Proprietary, generator Meshy-6 via Prism, source ../A-LIVE/aura3d/apps/showcase-patrol-wing/assets/meshy/pwSailboat.glb."
+        ],
+        "checkedAt": "2026-12-13T00:37:45.000Z"
+      },
+      "modelInspection": {
+        "version": 1,
+        "status": "metadata-only"
+      },
+      "sourcePath": "public/aura-assets/pwSailboat.5134576e.glb",
+      "outputPath": "public/aura-assets/pwSailboat.5134576e.glb",
+      "license": "Proprietary",
+      "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+      "boundsMetadata": {
+        "min": [
+          -0.949,
+          0,
+          -0.31
+        ],
+        "max": [
+          0.949,
+          1.867,
+          0.31
+        ],
+        "size": [
+          1.897,
+          1.867,
+          0.62
+        ],
+        "center": [
+          0,
+          0.933,
+          0
+        ],
+        "maxDimension": 1.897,
+        "grounded": true
+      },
+      "materialMetadata": [
+        {
+          "name": "material-0",
+          "visible": true,
+          "readable": true,
+          "opacity": 1,
+          "reasons": []
+        }
+      ],
+      "orientation": {
+        "source": "gltf-extras",
+        "forwardAxis": "+z",
+        "upAxis": "+y",
+        "messages": [
+          "Orientation metadata detected with forwardAxis=+z and upAxis=+y."
+        ]
+      },
+      "nodeNames": [
+        "node-0"
+      ],
+      "textures": [
+        "image-0",
+        "image-1",
+        "image-2"
+      ],
+      "dependencies": [],
+      "thumbnailUrl": "/aura-assets/pwSailboat.thumb.svg",
+      "quality": "ungraded",
+      "role": "unknown"
     },
   },
   "robotcand": {
@@ -163068,6 +173132,696 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
       "role": "backdrop"
     },
   },
+  "sssConeBot": {
+    type: "model",
+    format: "glb",
+    url: "/aura-assets/sssConeBot.d5729686.glb",
+    hash: "sha256-d572968605827019b8f67a1a753be67ecb48ccb8baf52af3ba6b61f054375616",
+    integrity: {
+      "version": 1,
+      "digest": "sha256-d572968605827019b8f67a1a753be67ecb48ccb8baf52af3ba6b61f054375616"
+    },
+    bounds: [
+      1.449,
+      1.904,
+      1.182
+    ],
+    sizeBytes: 1425624,
+    metadata: {
+      "materials": [
+        "material-0"
+      ],
+      "animations": [],
+      "animationClips": [],
+      "animationMetadata": {
+        "clipCount": 0,
+        "clips": [],
+        "messages": [
+          "No embedded animation clips detected."
+        ]
+      },
+      "humanoid": false,
+      "humanoidStatus": "non-humanoid",
+      "humanoidConfidence": "low",
+      "skeleton": {
+        "skinCount": 0,
+        "jointCount": 0,
+        "skins": [],
+        "messages": [
+          "No skin/skeleton metadata detected."
+        ]
+      },
+      "morphTargets": {
+        "targetCount": 0,
+        "targetNames": [],
+        "meshes": [],
+        "messages": [
+          "No morph target metadata detected."
+        ]
+      },
+      "hierarchy": {
+        "nodeCount": 1,
+        "meshCount": 1,
+        "materialCount": 1,
+        "textureCount": 3,
+        "animationClipCount": 0,
+        "skinCount": 0,
+        "morphTargetCount": 0,
+        "rootNodeNames": [
+          "node-0"
+        ],
+        "maxDepth": 1,
+        "messages": [
+          "Detected 1 node across 1 root."
+        ]
+      },
+      "provenance": {
+        "sourcePath": "public/aura-assets/sssConeBot.d5729686.glb",
+        "license": "Proprietary",
+        "licenseName": "Meshy-6 generated output (via Kiro Prism)",
+        "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+        "sourceFamily": "meshy",
+        "retrievedAt": "2026-12-13T00:37:45.000Z",
+        "evidence": [
+          "Recorded in apps/showcase-shape-shift-sprint/src/meshy-assets.ts (commit d36f6811b, \"upgrade 20 Tier 1-3 showcase games with 86 Meshy-6 PBR 3D assets\"): license Proprietary, generator Meshy-6 via Prism, source ../A-LIVE/aura3d/apps/showcase-shape-shift-sprint/assets/meshy/sssConeBot.glb."
+        ],
+        "checkedAt": "2026-12-13T00:37:45.000Z"
+      },
+      "modelInspection": {
+        "version": 1,
+        "status": "metadata-only"
+      },
+      "sourcePath": "public/aura-assets/sssConeBot.d5729686.glb",
+      "outputPath": "public/aura-assets/sssConeBot.d5729686.glb",
+      "license": "Proprietary",
+      "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+      "boundsMetadata": {
+        "min": [
+          -0.725,
+          0,
+          -0.591
+        ],
+        "max": [
+          0.725,
+          1.904,
+          0.591
+        ],
+        "size": [
+          1.449,
+          1.904,
+          1.182
+        ],
+        "center": [
+          0,
+          0.952,
+          0
+        ],
+        "maxDimension": 1.904,
+        "grounded": true
+      },
+      "materialMetadata": [
+        {
+          "name": "material-0",
+          "visible": true,
+          "readable": true,
+          "opacity": 1,
+          "reasons": []
+        }
+      ],
+      "orientation": {
+        "source": "gltf-extras",
+        "forwardAxis": "+z",
+        "upAxis": "+y",
+        "messages": [
+          "Orientation metadata detected with forwardAxis=+z and upAxis=+y."
+        ]
+      },
+      "nodeNames": [
+        "node-0"
+      ],
+      "textures": [
+        "image-0",
+        "image-1",
+        "image-2"
+      ],
+      "dependencies": [],
+      "thumbnailUrl": "/aura-assets/sssConeBot.thumb.svg",
+      "quality": "ungraded",
+      "role": "unknown"
+    },
+  },
+  "sssCubeBot": {
+    type: "model",
+    format: "glb",
+    url: "/aura-assets/sssCubeBot.ff06a42d.glb",
+    hash: "sha256-ff06a42df6006b66e24ae2a2160761442986d0d5231259fccda442abb6a52ba6",
+    integrity: {
+      "version": 1,
+      "digest": "sha256-ff06a42df6006b66e24ae2a2160761442986d0d5231259fccda442abb6a52ba6"
+    },
+    bounds: [
+      1.71,
+      1.904,
+      0.855
+    ],
+    sizeBytes: 1676408,
+    metadata: {
+      "materials": [
+        "material-0"
+      ],
+      "animations": [],
+      "animationClips": [],
+      "animationMetadata": {
+        "clipCount": 0,
+        "clips": [],
+        "messages": [
+          "No embedded animation clips detected."
+        ]
+      },
+      "humanoid": false,
+      "humanoidStatus": "non-humanoid",
+      "humanoidConfidence": "low",
+      "skeleton": {
+        "skinCount": 0,
+        "jointCount": 0,
+        "skins": [],
+        "messages": [
+          "No skin/skeleton metadata detected."
+        ]
+      },
+      "morphTargets": {
+        "targetCount": 0,
+        "targetNames": [],
+        "meshes": [],
+        "messages": [
+          "No morph target metadata detected."
+        ]
+      },
+      "hierarchy": {
+        "nodeCount": 1,
+        "meshCount": 1,
+        "materialCount": 1,
+        "textureCount": 3,
+        "animationClipCount": 0,
+        "skinCount": 0,
+        "morphTargetCount": 0,
+        "rootNodeNames": [
+          "node-0"
+        ],
+        "maxDepth": 1,
+        "messages": [
+          "Detected 1 node across 1 root."
+        ]
+      },
+      "provenance": {
+        "sourcePath": "public/aura-assets/sssCubeBot.ff06a42d.glb",
+        "license": "Proprietary",
+        "licenseName": "Meshy-6 generated output (via Kiro Prism)",
+        "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+        "sourceFamily": "meshy",
+        "retrievedAt": "2026-12-13T00:37:45.000Z",
+        "evidence": [
+          "Recorded in apps/showcase-shape-shift-sprint/src/meshy-assets.ts (commit d36f6811b, \"upgrade 20 Tier 1-3 showcase games with 86 Meshy-6 PBR 3D assets\"): license Proprietary, generator Meshy-6 via Prism, source ../A-LIVE/aura3d/apps/showcase-shape-shift-sprint/assets/meshy/sssCubeBot.glb."
+        ],
+        "checkedAt": "2026-12-13T00:37:45.000Z"
+      },
+      "modelInspection": {
+        "version": 1,
+        "status": "metadata-only"
+      },
+      "sourcePath": "public/aura-assets/sssCubeBot.ff06a42d.glb",
+      "outputPath": "public/aura-assets/sssCubeBot.ff06a42d.glb",
+      "license": "Proprietary",
+      "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+      "boundsMetadata": {
+        "min": [
+          -0.855,
+          0,
+          -0.428
+        ],
+        "max": [
+          0.855,
+          1.904,
+          0.428
+        ],
+        "size": [
+          1.71,
+          1.904,
+          0.855
+        ],
+        "center": [
+          0,
+          0.952,
+          0
+        ],
+        "maxDimension": 1.904,
+        "grounded": true
+      },
+      "materialMetadata": [
+        {
+          "name": "material-0",
+          "visible": true,
+          "readable": true,
+          "opacity": 1,
+          "reasons": []
+        }
+      ],
+      "orientation": {
+        "source": "gltf-extras",
+        "forwardAxis": "+z",
+        "upAxis": "+y",
+        "messages": [
+          "Orientation metadata detected with forwardAxis=+z and upAxis=+y."
+        ]
+      },
+      "nodeNames": [
+        "node-0"
+      ],
+      "textures": [
+        "image-0",
+        "image-1",
+        "image-2"
+      ],
+      "dependencies": [],
+      "thumbnailUrl": "/aura-assets/sssCubeBot.thumb.svg",
+      "quality": "ungraded",
+      "role": "unknown"
+    },
+  },
+  "sssGatePillar": {
+    type: "model",
+    format: "glb",
+    url: "/aura-assets/sssGatePillar.343c909d.glb",
+    hash: "sha256-343c909d288ce7b563ceb3687b1f4dd7707e2c34c79d974d0927bc035bbf6b7f",
+    integrity: {
+      "version": 1,
+      "digest": "sha256-343c909d288ce7b563ceb3687b1f4dd7707e2c34c79d974d0927bc035bbf6b7f"
+    },
+    bounds: [
+      0.381,
+      1.903,
+      0.381
+    ],
+    sizeBytes: 2156112,
+    metadata: {
+      "materials": [
+        "material-0"
+      ],
+      "animations": [],
+      "animationClips": [],
+      "animationMetadata": {
+        "clipCount": 0,
+        "clips": [],
+        "messages": [
+          "No embedded animation clips detected."
+        ]
+      },
+      "humanoid": false,
+      "humanoidStatus": "non-humanoid",
+      "humanoidConfidence": "low",
+      "skeleton": {
+        "skinCount": 0,
+        "jointCount": 0,
+        "skins": [],
+        "messages": [
+          "No skin/skeleton metadata detected."
+        ]
+      },
+      "morphTargets": {
+        "targetCount": 0,
+        "targetNames": [],
+        "meshes": [],
+        "messages": [
+          "No morph target metadata detected."
+        ]
+      },
+      "hierarchy": {
+        "nodeCount": 1,
+        "meshCount": 1,
+        "materialCount": 1,
+        "textureCount": 3,
+        "animationClipCount": 0,
+        "skinCount": 0,
+        "morphTargetCount": 0,
+        "rootNodeNames": [
+          "node-0"
+        ],
+        "maxDepth": 1,
+        "messages": [
+          "Detected 1 node across 1 root."
+        ]
+      },
+      "provenance": {
+        "sourcePath": "public/aura-assets/sssGatePillar.343c909d.glb",
+        "license": "Proprietary",
+        "licenseName": "Meshy-6 generated output (via Kiro Prism)",
+        "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+        "sourceFamily": "meshy",
+        "retrievedAt": "2026-12-13T00:37:45.000Z",
+        "evidence": [
+          "Recorded in apps/showcase-shape-shift-sprint/src/meshy-assets.ts (commit d36f6811b, \"upgrade 20 Tier 1-3 showcase games with 86 Meshy-6 PBR 3D assets\"): license Proprietary, generator Meshy-6 via Prism, source ../A-LIVE/aura3d/apps/showcase-shape-shift-sprint/assets/meshy/sssGatePillar.glb."
+        ],
+        "checkedAt": "2026-12-13T00:37:45.000Z"
+      },
+      "modelInspection": {
+        "version": 1,
+        "status": "metadata-only"
+      },
+      "sourcePath": "public/aura-assets/sssGatePillar.343c909d.glb",
+      "outputPath": "public/aura-assets/sssGatePillar.343c909d.glb",
+      "license": "Proprietary",
+      "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+      "boundsMetadata": {
+        "min": [
+          -0.191,
+          0,
+          -0.191
+        ],
+        "max": [
+          0.191,
+          1.903,
+          0.191
+        ],
+        "size": [
+          0.381,
+          1.903,
+          0.381
+        ],
+        "center": [
+          0,
+          0.951,
+          0
+        ],
+        "maxDimension": 1.903,
+        "grounded": true
+      },
+      "materialMetadata": [
+        {
+          "name": "material-0",
+          "visible": true,
+          "readable": true,
+          "opacity": 1,
+          "reasons": []
+        }
+      ],
+      "orientation": {
+        "source": "gltf-extras",
+        "forwardAxis": "+z",
+        "upAxis": "+y",
+        "messages": [
+          "Orientation metadata detected with forwardAxis=+z and upAxis=+y."
+        ]
+      },
+      "nodeNames": [
+        "node-0"
+      ],
+      "textures": [
+        "image-0",
+        "image-1",
+        "image-2"
+      ],
+      "dependencies": [],
+      "thumbnailUrl": "/aura-assets/sssGatePillar.thumb.svg",
+      "quality": "ungraded",
+      "role": "unknown"
+    },
+  },
+  "sssIslandCandyB": {
+    type: "model",
+    format: "glb",
+    url: "/aura-assets/sssIslandCandyB.d1b82bbd.glb",
+    hash: "sha256-d1b82bbdad3058e3c44266ea2d4d76ec46193a6974a2a028119f25589f48e23b",
+    integrity: {
+      "version": 1,
+      "digest": "sha256-d1b82bbdad3058e3c44266ea2d4d76ec46193a6974a2a028119f25589f48e23b"
+    },
+    bounds: [
+      1.365,
+      1.902,
+      1.044
+    ],
+    sizeBytes: 2348636,
+    metadata: {
+      "materials": [
+        "material-0"
+      ],
+      "animations": [],
+      "animationClips": [],
+      "animationMetadata": {
+        "clipCount": 0,
+        "clips": [],
+        "messages": [
+          "No embedded animation clips detected."
+        ]
+      },
+      "humanoid": false,
+      "humanoidStatus": "non-humanoid",
+      "humanoidConfidence": "low",
+      "skeleton": {
+        "skinCount": 0,
+        "jointCount": 0,
+        "skins": [],
+        "messages": [
+          "No skin/skeleton metadata detected."
+        ]
+      },
+      "morphTargets": {
+        "targetCount": 0,
+        "targetNames": [],
+        "meshes": [],
+        "messages": [
+          "No morph target metadata detected."
+        ]
+      },
+      "hierarchy": {
+        "nodeCount": 1,
+        "meshCount": 1,
+        "materialCount": 1,
+        "textureCount": 3,
+        "animationClipCount": 0,
+        "skinCount": 0,
+        "morphTargetCount": 0,
+        "rootNodeNames": [
+          "node-0"
+        ],
+        "maxDepth": 1,
+        "messages": [
+          "Detected 1 node across 1 root."
+        ]
+      },
+      "provenance": {
+        "sourcePath": "public/aura-assets/sssIslandCandyB.d1b82bbd.glb",
+        "license": "Proprietary",
+        "licenseName": "Meshy-6 generated output (via Kiro Prism)",
+        "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+        "sourceFamily": "meshy",
+        "retrievedAt": "2026-12-13T00:37:45.000Z",
+        "evidence": [
+          "Recorded in apps/showcase-shape-shift-sprint/src/meshy-assets.ts (commit d36f6811b, \"upgrade 20 Tier 1-3 showcase games with 86 Meshy-6 PBR 3D assets\"): license Proprietary, generator Meshy-6 via Prism, source ../A-LIVE/aura3d/apps/showcase-shape-shift-sprint/assets/meshy/sssIslandCandyB.glb."
+        ],
+        "checkedAt": "2026-12-13T00:37:45.000Z"
+      },
+      "modelInspection": {
+        "version": 1,
+        "status": "metadata-only"
+      },
+      "sourcePath": "public/aura-assets/sssIslandCandyB.d1b82bbd.glb",
+      "outputPath": "public/aura-assets/sssIslandCandyB.d1b82bbd.glb",
+      "license": "Proprietary",
+      "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+      "boundsMetadata": {
+        "min": [
+          -0.683,
+          0,
+          -0.522
+        ],
+        "max": [
+          0.683,
+          1.902,
+          0.522
+        ],
+        "size": [
+          1.365,
+          1.902,
+          1.044
+        ],
+        "center": [
+          0,
+          0.951,
+          0
+        ],
+        "maxDimension": 1.902,
+        "grounded": true
+      },
+      "materialMetadata": [
+        {
+          "name": "material-0",
+          "visible": true,
+          "readable": true,
+          "opacity": 1,
+          "reasons": []
+        }
+      ],
+      "orientation": {
+        "source": "gltf-extras",
+        "forwardAxis": "+z",
+        "upAxis": "+y",
+        "messages": [
+          "Orientation metadata detected with forwardAxis=+z and upAxis=+y."
+        ]
+      },
+      "nodeNames": [
+        "node-0"
+      ],
+      "textures": [
+        "image-0",
+        "image-1",
+        "image-2"
+      ],
+      "dependencies": [],
+      "thumbnailUrl": "/aura-assets/sssIslandCandyB.thumb.svg",
+      "quality": "ungraded",
+      "role": "unknown"
+    },
+  },
+  "sssMorphToken": {
+    type: "model",
+    format: "glb",
+    url: "/aura-assets/sssMorphToken.c69f65cb.glb",
+    hash: "sha256-c69f65cbd5aa400170bc3961c6e304cb1ec6978dbb0ca5f878586f45341ed501",
+    integrity: {
+      "version": 1,
+      "digest": "sha256-c69f65cbd5aa400170bc3961c6e304cb1ec6978dbb0ca5f878586f45341ed501"
+    },
+    bounds: [
+      1.521,
+      1.903,
+      0.354
+    ],
+    sizeBytes: 1532480,
+    metadata: {
+      "materials": [
+        "material-0"
+      ],
+      "animations": [],
+      "animationClips": [],
+      "animationMetadata": {
+        "clipCount": 0,
+        "clips": [],
+        "messages": [
+          "No embedded animation clips detected."
+        ]
+      },
+      "humanoid": false,
+      "humanoidStatus": "non-humanoid",
+      "humanoidConfidence": "low",
+      "skeleton": {
+        "skinCount": 0,
+        "jointCount": 0,
+        "skins": [],
+        "messages": [
+          "No skin/skeleton metadata detected."
+        ]
+      },
+      "morphTargets": {
+        "targetCount": 0,
+        "targetNames": [],
+        "meshes": [],
+        "messages": [
+          "No morph target metadata detected."
+        ]
+      },
+      "hierarchy": {
+        "nodeCount": 1,
+        "meshCount": 1,
+        "materialCount": 1,
+        "textureCount": 3,
+        "animationClipCount": 0,
+        "skinCount": 0,
+        "morphTargetCount": 0,
+        "rootNodeNames": [
+          "node-0"
+        ],
+        "maxDepth": 1,
+        "messages": [
+          "Detected 1 node across 1 root."
+        ]
+      },
+      "provenance": {
+        "sourcePath": "public/aura-assets/sssMorphToken.c69f65cb.glb",
+        "license": "Proprietary",
+        "licenseName": "Meshy-6 generated output (via Kiro Prism)",
+        "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+        "sourceFamily": "meshy",
+        "retrievedAt": "2026-12-13T00:37:45.000Z",
+        "evidence": [
+          "Recorded in apps/showcase-shape-shift-sprint/src/meshy-assets.ts (commit d36f6811b, \"upgrade 20 Tier 1-3 showcase games with 86 Meshy-6 PBR 3D assets\"): license Proprietary, generator Meshy-6 via Prism, source ../A-LIVE/aura3d/apps/showcase-shape-shift-sprint/assets/meshy/sssMorphToken.glb."
+        ],
+        "checkedAt": "2026-12-13T00:37:45.000Z"
+      },
+      "modelInspection": {
+        "version": 1,
+        "status": "metadata-only"
+      },
+      "sourcePath": "public/aura-assets/sssMorphToken.c69f65cb.glb",
+      "outputPath": "public/aura-assets/sssMorphToken.c69f65cb.glb",
+      "license": "Proprietary",
+      "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+      "boundsMetadata": {
+        "min": [
+          -0.76,
+          0,
+          -0.177
+        ],
+        "max": [
+          0.76,
+          1.903,
+          0.177
+        ],
+        "size": [
+          1.521,
+          1.903,
+          0.354
+        ],
+        "center": [
+          0,
+          0.951,
+          0
+        ],
+        "maxDimension": 1.903,
+        "grounded": true
+      },
+      "materialMetadata": [
+        {
+          "name": "material-0",
+          "visible": true,
+          "readable": true,
+          "opacity": 1,
+          "reasons": []
+        }
+      ],
+      "orientation": {
+        "source": "gltf-extras",
+        "forwardAxis": "+z",
+        "upAxis": "+y",
+        "messages": [
+          "Orientation metadata detected with forwardAxis=+z and upAxis=+y."
+        ]
+      },
+      "nodeNames": [
+        "node-0"
+      ],
+      "textures": [
+        "image-0",
+        "image-1",
+        "image-2"
+      ],
+      "dependencies": [],
+      "thumbnailUrl": "/aura-assets/sssMorphToken.thumb.svg",
+      "quality": "ungraded",
+      "role": "unknown"
+    },
+  },
   "sssRivalCoupe": {
     type: "model",
     format: "glb",
@@ -163346,6 +174100,144 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
       "thumbnailUrl": "/aura-assets/sssRivalDrillBoat.thumb.svg",
       "quality": "candidate",
       "role": "vehicle"
+    },
+  },
+  "sssSphereBot": {
+    type: "model",
+    format: "glb",
+    url: "/aura-assets/sssSphereBot.f853dc00.glb",
+    hash: "sha256-f853dc00518fad24f7f66dc95646e1bb64681a067738daabf139d3371c16475a",
+    integrity: {
+      "version": 1,
+      "digest": "sha256-f853dc00518fad24f7f66dc95646e1bb64681a067738daabf139d3371c16475a"
+    },
+    bounds: [
+      1.903,
+      1.826,
+      1.469
+    ],
+    sizeBytes: 1822672,
+    metadata: {
+      "materials": [
+        "material-0"
+      ],
+      "animations": [],
+      "animationClips": [],
+      "animationMetadata": {
+        "clipCount": 0,
+        "clips": [],
+        "messages": [
+          "No embedded animation clips detected."
+        ]
+      },
+      "humanoid": false,
+      "humanoidStatus": "non-humanoid",
+      "humanoidConfidence": "low",
+      "skeleton": {
+        "skinCount": 0,
+        "jointCount": 0,
+        "skins": [],
+        "messages": [
+          "No skin/skeleton metadata detected."
+        ]
+      },
+      "morphTargets": {
+        "targetCount": 0,
+        "targetNames": [],
+        "meshes": [],
+        "messages": [
+          "No morph target metadata detected."
+        ]
+      },
+      "hierarchy": {
+        "nodeCount": 1,
+        "meshCount": 1,
+        "materialCount": 1,
+        "textureCount": 3,
+        "animationClipCount": 0,
+        "skinCount": 0,
+        "morphTargetCount": 0,
+        "rootNodeNames": [
+          "node-0"
+        ],
+        "maxDepth": 1,
+        "messages": [
+          "Detected 1 node across 1 root."
+        ]
+      },
+      "provenance": {
+        "sourcePath": "public/aura-assets/sssSphereBot.f853dc00.glb",
+        "license": "Proprietary",
+        "licenseName": "Meshy-6 generated output (via Kiro Prism)",
+        "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+        "sourceFamily": "meshy",
+        "retrievedAt": "2026-12-13T00:37:45.000Z",
+        "evidence": [
+          "Recorded in apps/showcase-shape-shift-sprint/src/meshy-assets.ts (commit d36f6811b, \"upgrade 20 Tier 1-3 showcase games with 86 Meshy-6 PBR 3D assets\"): license Proprietary, generator Meshy-6 via Prism, source ../A-LIVE/aura3d/apps/showcase-shape-shift-sprint/assets/meshy/sssSphereBot.glb."
+        ],
+        "checkedAt": "2026-12-13T00:37:45.000Z"
+      },
+      "modelInspection": {
+        "version": 1,
+        "status": "metadata-only"
+      },
+      "sourcePath": "public/aura-assets/sssSphereBot.f853dc00.glb",
+      "outputPath": "public/aura-assets/sssSphereBot.f853dc00.glb",
+      "license": "Proprietary",
+      "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+      "boundsMetadata": {
+        "min": [
+          -0.951,
+          0,
+          -0.734
+        ],
+        "max": [
+          0.951,
+          1.826,
+          0.734
+        ],
+        "size": [
+          1.903,
+          1.826,
+          1.469
+        ],
+        "center": [
+          0,
+          0.913,
+          0
+        ],
+        "maxDimension": 1.903,
+        "grounded": true
+      },
+      "materialMetadata": [
+        {
+          "name": "material-0",
+          "visible": true,
+          "readable": true,
+          "opacity": 1,
+          "reasons": []
+        }
+      ],
+      "orientation": {
+        "source": "gltf-extras",
+        "forwardAxis": "+z",
+        "upAxis": "+y",
+        "messages": [
+          "Orientation metadata detected with forwardAxis=+z and upAxis=+y."
+        ]
+      },
+      "nodeNames": [
+        "node-0"
+      ],
+      "textures": [
+        "image-0",
+        "image-1",
+        "image-2"
+      ],
+      "dependencies": [],
+      "thumbnailUrl": "/aura-assets/sssSphereBot.thumb.svg",
+      "quality": "ungraded",
+      "role": "unknown"
     },
   },
   "swBusShuttleP": {
@@ -164166,6 +175058,144 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
       "role": "vehicle"
     },
   },
+  "swLighthouse": {
+    type: "model",
+    format: "glb",
+    url: "/aura-assets/swLighthouse.659f6eca.glb",
+    hash: "sha256-659f6eca6fa789310b20ff6463bf92091fba0aca7365510e69713b522fc8056f",
+    integrity: {
+      "version": 1,
+      "digest": "sha256-659f6eca6fa789310b20ff6463bf92091fba0aca7365510e69713b522fc8056f"
+    },
+    bounds: [
+      1.586,
+      1.903,
+      1.626
+    ],
+    sizeBytes: 2678436,
+    metadata: {
+      "materials": [
+        "material-0"
+      ],
+      "animations": [],
+      "animationClips": [],
+      "animationMetadata": {
+        "clipCount": 0,
+        "clips": [],
+        "messages": [
+          "No embedded animation clips detected."
+        ]
+      },
+      "humanoid": false,
+      "humanoidStatus": "non-humanoid",
+      "humanoidConfidence": "low",
+      "skeleton": {
+        "skinCount": 0,
+        "jointCount": 0,
+        "skins": [],
+        "messages": [
+          "No skin/skeleton metadata detected."
+        ]
+      },
+      "morphTargets": {
+        "targetCount": 0,
+        "targetNames": [],
+        "meshes": [],
+        "messages": [
+          "No morph target metadata detected."
+        ]
+      },
+      "hierarchy": {
+        "nodeCount": 1,
+        "meshCount": 1,
+        "materialCount": 1,
+        "textureCount": 3,
+        "animationClipCount": 0,
+        "skinCount": 0,
+        "morphTargetCount": 0,
+        "rootNodeNames": [
+          "node-0"
+        ],
+        "maxDepth": 1,
+        "messages": [
+          "Detected 1 node across 1 root."
+        ]
+      },
+      "provenance": {
+        "sourcePath": "public/aura-assets/swLighthouse.659f6eca.glb",
+        "license": "Proprietary",
+        "licenseName": "Meshy-6 generated output (via Kiro Prism)",
+        "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+        "sourceFamily": "meshy",
+        "retrievedAt": "2026-12-13T00:37:45.000Z",
+        "evidence": [
+          "Recorded in apps/showcase-roadster-hours-port/src/meshy-assets.ts (commit d36f6811b, \"upgrade 20 Tier 1-3 showcase games with 86 Meshy-6 PBR 3D assets\"): license Proprietary, generator Meshy-6 via Prism, source ../A-LIVE/aura3d/examples/roadster-hours-port/assets/meshy/swLighthouse.glb."
+        ],
+        "checkedAt": "2026-12-13T00:37:45.000Z"
+      },
+      "modelInspection": {
+        "version": 1,
+        "status": "metadata-only"
+      },
+      "sourcePath": "public/aura-assets/swLighthouse.659f6eca.glb",
+      "outputPath": "public/aura-assets/swLighthouse.659f6eca.glb",
+      "license": "Proprietary",
+      "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+      "boundsMetadata": {
+        "min": [
+          -0.793,
+          0,
+          -0.813
+        ],
+        "max": [
+          0.793,
+          1.903,
+          0.813
+        ],
+        "size": [
+          1.586,
+          1.903,
+          1.626
+        ],
+        "center": [
+          0,
+          0.952,
+          0
+        ],
+        "maxDimension": 1.903,
+        "grounded": true
+      },
+      "materialMetadata": [
+        {
+          "name": "material-0",
+          "visible": true,
+          "readable": true,
+          "opacity": 1,
+          "reasons": []
+        }
+      ],
+      "orientation": {
+        "source": "gltf-extras",
+        "forwardAxis": "+z",
+        "upAxis": "+y",
+        "messages": [
+          "Orientation metadata detected with forwardAxis=+z and upAxis=+y."
+        ]
+      },
+      "nodeNames": [
+        "node-0"
+      ],
+      "textures": [
+        "image-0",
+        "image-1",
+        "image-2"
+      ],
+      "dependencies": [],
+      "thumbnailUrl": "/aura-assets/swLighthouse.thumb.svg",
+      "quality": "ungraded",
+      "role": "unknown"
+    },
+  },
   "swLighthouseB": {
     type: "model",
     format: "glb",
@@ -164446,6 +175476,144 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
       "role": "vehicle"
     },
   },
+  "swRelayArch": {
+    type: "model",
+    format: "glb",
+    url: "/aura-assets/swRelayArch.85d934be.glb",
+    hash: "sha256-85d934be9522974bf226ba674617122c9540b2845c804d890542fcce7c633e7b",
+    integrity: {
+      "version": 1,
+      "digest": "sha256-85d934be9522974bf226ba674617122c9540b2845c804d890542fcce7c633e7b"
+    },
+    bounds: [
+      1.903,
+      1.708,
+      0.458
+    ],
+    sizeBytes: 2543412,
+    metadata: {
+      "materials": [
+        "material-0"
+      ],
+      "animations": [],
+      "animationClips": [],
+      "animationMetadata": {
+        "clipCount": 0,
+        "clips": [],
+        "messages": [
+          "No embedded animation clips detected."
+        ]
+      },
+      "humanoid": false,
+      "humanoidStatus": "non-humanoid",
+      "humanoidConfidence": "low",
+      "skeleton": {
+        "skinCount": 0,
+        "jointCount": 0,
+        "skins": [],
+        "messages": [
+          "No skin/skeleton metadata detected."
+        ]
+      },
+      "morphTargets": {
+        "targetCount": 0,
+        "targetNames": [],
+        "meshes": [],
+        "messages": [
+          "No morph target metadata detected."
+        ]
+      },
+      "hierarchy": {
+        "nodeCount": 1,
+        "meshCount": 1,
+        "materialCount": 1,
+        "textureCount": 3,
+        "animationClipCount": 0,
+        "skinCount": 0,
+        "morphTargetCount": 0,
+        "rootNodeNames": [
+          "node-0"
+        ],
+        "maxDepth": 1,
+        "messages": [
+          "Detected 1 node across 1 root."
+        ]
+      },
+      "provenance": {
+        "sourcePath": "public/aura-assets/swRelayArch.85d934be.glb",
+        "license": "Proprietary",
+        "licenseName": "Meshy-6 generated output (via Kiro Prism)",
+        "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+        "sourceFamily": "meshy",
+        "retrievedAt": "2026-12-13T00:37:45.000Z",
+        "evidence": [
+          "Recorded in apps/showcase-roadster-hours-port/src/meshy-assets.ts (commit d36f6811b, \"upgrade 20 Tier 1-3 showcase games with 86 Meshy-6 PBR 3D assets\"): license Proprietary, generator Meshy-6 via Prism, source ../A-LIVE/aura3d/examples/roadster-hours-port/assets/meshy/swRelayArch.glb."
+        ],
+        "checkedAt": "2026-12-13T00:37:45.000Z"
+      },
+      "modelInspection": {
+        "version": 1,
+        "status": "metadata-only"
+      },
+      "sourcePath": "public/aura-assets/swRelayArch.85d934be.glb",
+      "outputPath": "public/aura-assets/swRelayArch.85d934be.glb",
+      "license": "Proprietary",
+      "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+      "boundsMetadata": {
+        "min": [
+          -0.951,
+          0,
+          -0.229
+        ],
+        "max": [
+          0.951,
+          1.708,
+          0.229
+        ],
+        "size": [
+          1.903,
+          1.708,
+          0.458
+        ],
+        "center": [
+          0,
+          0.854,
+          0
+        ],
+        "maxDimension": 1.903,
+        "grounded": true
+      },
+      "materialMetadata": [
+        {
+          "name": "material-0",
+          "visible": true,
+          "readable": true,
+          "opacity": 1,
+          "reasons": []
+        }
+      ],
+      "orientation": {
+        "source": "gltf-extras",
+        "forwardAxis": "+z",
+        "upAxis": "+y",
+        "messages": [
+          "Orientation metadata detected with forwardAxis=+z and upAxis=+y."
+        ]
+      },
+      "nodeNames": [
+        "node-0"
+      ],
+      "textures": [
+        "image-0",
+        "image-1",
+        "image-2"
+      ],
+      "dependencies": [],
+      "thumbnailUrl": "/aura-assets/swRelayArch.thumb.svg",
+      "quality": "ungraded",
+      "role": "unknown"
+    },
+  },
   "swRoadsterBodyB": {
     type: "model",
     format: "glb",
@@ -164584,6 +175752,144 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
       "thumbnailUrl": "/aura-assets/swRoadsterBodyB.thumb.svg",
       "quality": "candidate",
       "role": "hero"
+    },
+  },
+  "swSeaStack": {
+    type: "model",
+    format: "glb",
+    url: "/aura-assets/swSeaStack.f35c1bb9.glb",
+    hash: "sha256-f35c1bb9b031926fb385fb0e6090822d7b547f817d0cc9bc50b78de6d71c216a",
+    integrity: {
+      "version": 1,
+      "digest": "sha256-f35c1bb9b031926fb385fb0e6090822d7b547f817d0cc9bc50b78de6d71c216a"
+    },
+    bounds: [
+      1.068,
+      1.903,
+      0.977
+    ],
+    sizeBytes: 3100516,
+    metadata: {
+      "materials": [
+        "material-0"
+      ],
+      "animations": [],
+      "animationClips": [],
+      "animationMetadata": {
+        "clipCount": 0,
+        "clips": [],
+        "messages": [
+          "No embedded animation clips detected."
+        ]
+      },
+      "humanoid": false,
+      "humanoidStatus": "non-humanoid",
+      "humanoidConfidence": "low",
+      "skeleton": {
+        "skinCount": 0,
+        "jointCount": 0,
+        "skins": [],
+        "messages": [
+          "No skin/skeleton metadata detected."
+        ]
+      },
+      "morphTargets": {
+        "targetCount": 0,
+        "targetNames": [],
+        "meshes": [],
+        "messages": [
+          "No morph target metadata detected."
+        ]
+      },
+      "hierarchy": {
+        "nodeCount": 1,
+        "meshCount": 1,
+        "materialCount": 1,
+        "textureCount": 3,
+        "animationClipCount": 0,
+        "skinCount": 0,
+        "morphTargetCount": 0,
+        "rootNodeNames": [
+          "node-0"
+        ],
+        "maxDepth": 1,
+        "messages": [
+          "Detected 1 node across 1 root."
+        ]
+      },
+      "provenance": {
+        "sourcePath": "public/aura-assets/swSeaStack.f35c1bb9.glb",
+        "license": "Proprietary",
+        "licenseName": "Meshy-6 generated output (via Kiro Prism)",
+        "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+        "sourceFamily": "meshy",
+        "retrievedAt": "2026-12-13T00:37:45.000Z",
+        "evidence": [
+          "Recorded in apps/showcase-roadster-hours-port/src/meshy-assets.ts (commit d36f6811b, \"upgrade 20 Tier 1-3 showcase games with 86 Meshy-6 PBR 3D assets\"): license Proprietary, generator Meshy-6 via Prism, source ../A-LIVE/aura3d/examples/roadster-hours-port/assets/meshy/swSeaStack.glb."
+        ],
+        "checkedAt": "2026-12-13T00:37:45.000Z"
+      },
+      "modelInspection": {
+        "version": 1,
+        "status": "metadata-only"
+      },
+      "sourcePath": "public/aura-assets/swSeaStack.f35c1bb9.glb",
+      "outputPath": "public/aura-assets/swSeaStack.f35c1bb9.glb",
+      "license": "Proprietary",
+      "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+      "boundsMetadata": {
+        "min": [
+          -0.534,
+          0,
+          -0.488
+        ],
+        "max": [
+          0.534,
+          1.903,
+          0.488
+        ],
+        "size": [
+          1.068,
+          1.903,
+          0.977
+        ],
+        "center": [
+          0,
+          0.952,
+          0
+        ],
+        "maxDimension": 1.903,
+        "grounded": true
+      },
+      "materialMetadata": [
+        {
+          "name": "material-0",
+          "visible": true,
+          "readable": true,
+          "opacity": 1,
+          "reasons": []
+        }
+      ],
+      "orientation": {
+        "source": "gltf-extras",
+        "forwardAxis": "+z",
+        "upAxis": "+y",
+        "messages": [
+          "Orientation metadata detected with forwardAxis=+z and upAxis=+y."
+        ]
+      },
+      "nodeNames": [
+        "node-0"
+      ],
+      "textures": [
+        "image-0",
+        "image-1",
+        "image-2"
+      ],
+      "dependencies": [],
+      "thumbnailUrl": "/aura-assets/swSeaStack.thumb.svg",
+      "quality": "ungraded",
+      "role": "unknown"
     },
   },
   "swSedanBlueP": {
@@ -166122,6 +177428,696 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
       "thumbnailUrl": "/aura-assets/swVillaOchre.thumb.svg",
       "quality": "candidate",
       "role": "prop"
+    },
+  },
+  "swWindTurbine": {
+    type: "model",
+    format: "glb",
+    url: "/aura-assets/swWindTurbine.1161acc5.glb",
+    hash: "sha256-1161acc50cc29d754ebf5ca21cf941d3e4486600f6772c6288069c80e68dd0d7",
+    integrity: {
+      "version": 1,
+      "digest": "sha256-1161acc50cc29d754ebf5ca21cf941d3e4486600f6772c6288069c80e68dd0d7"
+    },
+    bounds: [
+      1.217,
+      1.903,
+      0.597
+    ],
+    sizeBytes: 1506092,
+    metadata: {
+      "materials": [
+        "material-0"
+      ],
+      "animations": [],
+      "animationClips": [],
+      "animationMetadata": {
+        "clipCount": 0,
+        "clips": [],
+        "messages": [
+          "No embedded animation clips detected."
+        ]
+      },
+      "humanoid": false,
+      "humanoidStatus": "non-humanoid",
+      "humanoidConfidence": "low",
+      "skeleton": {
+        "skinCount": 0,
+        "jointCount": 0,
+        "skins": [],
+        "messages": [
+          "No skin/skeleton metadata detected."
+        ]
+      },
+      "morphTargets": {
+        "targetCount": 0,
+        "targetNames": [],
+        "meshes": [],
+        "messages": [
+          "No morph target metadata detected."
+        ]
+      },
+      "hierarchy": {
+        "nodeCount": 1,
+        "meshCount": 1,
+        "materialCount": 1,
+        "textureCount": 3,
+        "animationClipCount": 0,
+        "skinCount": 0,
+        "morphTargetCount": 0,
+        "rootNodeNames": [
+          "node-0"
+        ],
+        "maxDepth": 1,
+        "messages": [
+          "Detected 1 node across 1 root."
+        ]
+      },
+      "provenance": {
+        "sourcePath": "public/aura-assets/swWindTurbine.1161acc5.glb",
+        "license": "Proprietary",
+        "licenseName": "Meshy-6 generated output (via Kiro Prism)",
+        "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+        "sourceFamily": "meshy",
+        "retrievedAt": "2026-12-13T00:37:45.000Z",
+        "evidence": [
+          "Recorded in apps/showcase-roadster-hours-port/src/meshy-assets.ts (commit d36f6811b, \"upgrade 20 Tier 1-3 showcase games with 86 Meshy-6 PBR 3D assets\"): license Proprietary, generator Meshy-6 via Prism, source ../A-LIVE/aura3d/examples/roadster-hours-port/assets/meshy/swWindTurbine.glb."
+        ],
+        "checkedAt": "2026-12-13T00:37:45.000Z"
+      },
+      "modelInspection": {
+        "version": 1,
+        "status": "metadata-only"
+      },
+      "sourcePath": "public/aura-assets/swWindTurbine.1161acc5.glb",
+      "outputPath": "public/aura-assets/swWindTurbine.1161acc5.glb",
+      "license": "Proprietary",
+      "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+      "boundsMetadata": {
+        "min": [
+          -0.608,
+          0,
+          -0.299
+        ],
+        "max": [
+          0.608,
+          1.903,
+          0.299
+        ],
+        "size": [
+          1.217,
+          1.903,
+          0.597
+        ],
+        "center": [
+          0,
+          0.951,
+          0
+        ],
+        "maxDimension": 1.903,
+        "grounded": true
+      },
+      "materialMetadata": [
+        {
+          "name": "material-0",
+          "visible": true,
+          "readable": true,
+          "opacity": 1,
+          "reasons": []
+        }
+      ],
+      "orientation": {
+        "source": "gltf-extras",
+        "forwardAxis": "+z",
+        "upAxis": "+y",
+        "messages": [
+          "Orientation metadata detected with forwardAxis=+z and upAxis=+y."
+        ]
+      },
+      "nodeNames": [
+        "node-0"
+      ],
+      "textures": [
+        "image-0",
+        "image-1",
+        "image-2"
+      ],
+      "dependencies": [],
+      "thumbnailUrl": "/aura-assets/swWindTurbine.thumb.svg",
+      "quality": "ungraded",
+      "role": "unknown"
+    },
+  },
+  "tbMeshyBuoy": {
+    type: "model",
+    format: "glb",
+    url: "/aura-assets/tbMeshyBuoy.2d67e9cc.glb",
+    hash: "sha256-2d67e9cc58f45499c14c361b9f6b2ffde704a1424fe3b6d47088e91ffb448861",
+    integrity: {
+      "version": 1,
+      "digest": "sha256-2d67e9cc58f45499c14c361b9f6b2ffde704a1424fe3b6d47088e91ffb448861"
+    },
+    bounds: [
+      0.931,
+      1.902,
+      0.93
+    ],
+    sizeBytes: 3574416,
+    metadata: {
+      "materials": [
+        "material-0"
+      ],
+      "animations": [],
+      "animationClips": [],
+      "animationMetadata": {
+        "clipCount": 0,
+        "clips": [],
+        "messages": [
+          "No embedded animation clips detected."
+        ]
+      },
+      "humanoid": false,
+      "humanoidStatus": "non-humanoid",
+      "humanoidConfidence": "low",
+      "skeleton": {
+        "skinCount": 0,
+        "jointCount": 0,
+        "skins": [],
+        "messages": [
+          "No skin/skeleton metadata detected."
+        ]
+      },
+      "morphTargets": {
+        "targetCount": 0,
+        "targetNames": [],
+        "meshes": [],
+        "messages": [
+          "No morph target metadata detected."
+        ]
+      },
+      "hierarchy": {
+        "nodeCount": 1,
+        "meshCount": 1,
+        "materialCount": 1,
+        "textureCount": 3,
+        "animationClipCount": 0,
+        "skinCount": 0,
+        "morphTargetCount": 0,
+        "rootNodeNames": [
+          "node-0"
+        ],
+        "maxDepth": 1,
+        "messages": [
+          "Detected 1 node across 1 root."
+        ]
+      },
+      "provenance": {
+        "sourcePath": "public/aura-assets/tbMeshyBuoy.2d67e9cc.glb",
+        "license": "Proprietary",
+        "licenseName": "Meshy-6 generated output (via Kiro Prism)",
+        "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+        "sourceFamily": "meshy",
+        "retrievedAt": "2026-12-13T00:37:45.000Z",
+        "evidence": [
+          "Recorded in apps/showcase-tidebound/src/meshy-extra-assets.ts (commit d36f6811b, \"upgrade 20 Tier 1-3 showcase games with 86 Meshy-6 PBR 3D assets\"): license Proprietary, generator Meshy-6 via Prism, source apps/showcase-tidebound/assets/meshy/tbMeshyBuoy.glb."
+        ],
+        "checkedAt": "2026-12-13T00:37:45.000Z"
+      },
+      "modelInspection": {
+        "version": 1,
+        "status": "metadata-only"
+      },
+      "sourcePath": "public/aura-assets/tbMeshyBuoy.2d67e9cc.glb",
+      "outputPath": "public/aura-assets/tbMeshyBuoy.2d67e9cc.glb",
+      "license": "Proprietary",
+      "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+      "boundsMetadata": {
+        "min": [
+          -0.466,
+          0,
+          -0.465
+        ],
+        "max": [
+          0.466,
+          1.902,
+          0.465
+        ],
+        "size": [
+          0.931,
+          1.902,
+          0.93
+        ],
+        "center": [
+          0,
+          0.951,
+          0
+        ],
+        "maxDimension": 1.902,
+        "grounded": true
+      },
+      "materialMetadata": [
+        {
+          "name": "material-0",
+          "visible": true,
+          "readable": true,
+          "opacity": 1,
+          "reasons": []
+        }
+      ],
+      "orientation": {
+        "source": "gltf-extras",
+        "forwardAxis": "+z",
+        "upAxis": "+y",
+        "messages": [
+          "Orientation metadata detected with forwardAxis=+z and upAxis=+y."
+        ]
+      },
+      "nodeNames": [
+        "node-0"
+      ],
+      "textures": [
+        "image-0",
+        "image-1",
+        "image-2"
+      ],
+      "dependencies": [],
+      "thumbnailUrl": "/aura-assets/tbMeshyBuoy.thumb.svg",
+      "quality": "ungraded",
+      "role": "unknown"
+    },
+  },
+  "tbMeshyFishGlow": {
+    type: "model",
+    format: "glb",
+    url: "/aura-assets/tbMeshyFishGlow.f793b015.glb",
+    hash: "sha256-f793b015dd2cc7bd6a85501413750560959880e0aca6654948b161a3485f6637",
+    integrity: {
+      "version": 1,
+      "digest": "sha256-f793b015dd2cc7bd6a85501413750560959880e0aca6654948b161a3485f6637"
+    },
+    bounds: [
+      0.638,
+      1.38,
+      1.903
+    ],
+    sizeBytes: 3022156,
+    metadata: {
+      "materials": [
+        "material-0"
+      ],
+      "animations": [],
+      "animationClips": [],
+      "animationMetadata": {
+        "clipCount": 0,
+        "clips": [],
+        "messages": [
+          "No embedded animation clips detected."
+        ]
+      },
+      "humanoid": false,
+      "humanoidStatus": "non-humanoid",
+      "humanoidConfidence": "low",
+      "skeleton": {
+        "skinCount": 0,
+        "jointCount": 0,
+        "skins": [],
+        "messages": [
+          "No skin/skeleton metadata detected."
+        ]
+      },
+      "morphTargets": {
+        "targetCount": 0,
+        "targetNames": [],
+        "meshes": [],
+        "messages": [
+          "No morph target metadata detected."
+        ]
+      },
+      "hierarchy": {
+        "nodeCount": 1,
+        "meshCount": 1,
+        "materialCount": 1,
+        "textureCount": 3,
+        "animationClipCount": 0,
+        "skinCount": 0,
+        "morphTargetCount": 0,
+        "rootNodeNames": [
+          "node-0"
+        ],
+        "maxDepth": 1,
+        "messages": [
+          "Detected 1 node across 1 root."
+        ]
+      },
+      "provenance": {
+        "sourcePath": "public/aura-assets/tbMeshyFishGlow.f793b015.glb",
+        "license": "Proprietary",
+        "licenseName": "Meshy-6 generated output (via Kiro Prism)",
+        "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+        "sourceFamily": "meshy",
+        "retrievedAt": "2026-12-13T00:37:45.000Z",
+        "evidence": [
+          "Recorded in apps/showcase-tidebound/src/meshy-extra-assets.ts (commit d36f6811b, \"upgrade 20 Tier 1-3 showcase games with 86 Meshy-6 PBR 3D assets\"): license Proprietary, generator Meshy-6 via Prism, source apps/showcase-tidebound/assets/meshy/tbMeshyFishGlow.glb."
+        ],
+        "checkedAt": "2026-12-13T00:37:45.000Z"
+      },
+      "modelInspection": {
+        "version": 1,
+        "status": "metadata-only"
+      },
+      "sourcePath": "public/aura-assets/tbMeshyFishGlow.f793b015.glb",
+      "outputPath": "public/aura-assets/tbMeshyFishGlow.f793b015.glb",
+      "license": "Proprietary",
+      "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+      "boundsMetadata": {
+        "min": [
+          -0.319,
+          0,
+          -0.951
+        ],
+        "max": [
+          0.319,
+          1.38,
+          0.951
+        ],
+        "size": [
+          0.638,
+          1.38,
+          1.903
+        ],
+        "center": [
+          0,
+          0.69,
+          0
+        ],
+        "maxDimension": 1.903,
+        "grounded": true
+      },
+      "materialMetadata": [
+        {
+          "name": "material-0",
+          "visible": true,
+          "readable": true,
+          "opacity": 1,
+          "reasons": []
+        }
+      ],
+      "orientation": {
+        "source": "gltf-extras",
+        "forwardAxis": "+z",
+        "upAxis": "+y",
+        "messages": [
+          "Orientation metadata detected with forwardAxis=+z and upAxis=+y."
+        ]
+      },
+      "nodeNames": [
+        "node-0"
+      ],
+      "textures": [
+        "image-0",
+        "image-1",
+        "image-2"
+      ],
+      "dependencies": [],
+      "thumbnailUrl": "/aura-assets/tbMeshyFishGlow.thumb.svg",
+      "quality": "ungraded",
+      "role": "unknown"
+    },
+  },
+  "tbMeshyFishSnapper": {
+    type: "model",
+    format: "glb",
+    url: "/aura-assets/tbMeshyFishSnapper.031d3922.glb",
+    hash: "sha256-031d39227560a9c609c9a25a8980f02669398745cb1c640c34f945579d1a950a",
+    integrity: {
+      "version": 1,
+      "digest": "sha256-031d39227560a9c609c9a25a8980f02669398745cb1c640c34f945579d1a950a"
+    },
+    bounds: [
+      0.552,
+      1.009,
+      1.904
+    ],
+    sizeBytes: 2526348,
+    metadata: {
+      "materials": [
+        "material-0"
+      ],
+      "animations": [],
+      "animationClips": [],
+      "animationMetadata": {
+        "clipCount": 0,
+        "clips": [],
+        "messages": [
+          "No embedded animation clips detected."
+        ]
+      },
+      "humanoid": false,
+      "humanoidStatus": "non-humanoid",
+      "humanoidConfidence": "low",
+      "skeleton": {
+        "skinCount": 0,
+        "jointCount": 0,
+        "skins": [],
+        "messages": [
+          "No skin/skeleton metadata detected."
+        ]
+      },
+      "morphTargets": {
+        "targetCount": 0,
+        "targetNames": [],
+        "meshes": [],
+        "messages": [
+          "No morph target metadata detected."
+        ]
+      },
+      "hierarchy": {
+        "nodeCount": 1,
+        "meshCount": 1,
+        "materialCount": 1,
+        "textureCount": 3,
+        "animationClipCount": 0,
+        "skinCount": 0,
+        "morphTargetCount": 0,
+        "rootNodeNames": [
+          "node-0"
+        ],
+        "maxDepth": 1,
+        "messages": [
+          "Detected 1 node across 1 root."
+        ]
+      },
+      "provenance": {
+        "sourcePath": "public/aura-assets/tbMeshyFishSnapper.031d3922.glb",
+        "license": "Proprietary",
+        "licenseName": "Meshy-6 generated output (via Kiro Prism)",
+        "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+        "sourceFamily": "meshy",
+        "retrievedAt": "2026-12-13T00:37:45.000Z",
+        "evidence": [
+          "Recorded in apps/showcase-tidebound/src/meshy-extra-assets.ts (commit d36f6811b, \"upgrade 20 Tier 1-3 showcase games with 86 Meshy-6 PBR 3D assets\"): license Proprietary, generator Meshy-6 via Prism, source apps/showcase-tidebound/assets/meshy/tbMeshyFishSnapper.glb."
+        ],
+        "checkedAt": "2026-12-13T00:37:45.000Z"
+      },
+      "modelInspection": {
+        "version": 1,
+        "status": "metadata-only"
+      },
+      "sourcePath": "public/aura-assets/tbMeshyFishSnapper.031d3922.glb",
+      "outputPath": "public/aura-assets/tbMeshyFishSnapper.031d3922.glb",
+      "license": "Proprietary",
+      "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+      "boundsMetadata": {
+        "min": [
+          -0.276,
+          0,
+          -0.952
+        ],
+        "max": [
+          0.276,
+          1.009,
+          0.952
+        ],
+        "size": [
+          0.552,
+          1.009,
+          1.904
+        ],
+        "center": [
+          0,
+          0.505,
+          0
+        ],
+        "maxDimension": 1.904,
+        "grounded": true
+      },
+      "materialMetadata": [
+        {
+          "name": "material-0",
+          "visible": true,
+          "readable": true,
+          "opacity": 1,
+          "reasons": []
+        }
+      ],
+      "orientation": {
+        "source": "gltf-extras",
+        "forwardAxis": "+z",
+        "upAxis": "+y",
+        "messages": [
+          "Orientation metadata detected with forwardAxis=+z and upAxis=+y."
+        ]
+      },
+      "nodeNames": [
+        "node-0"
+      ],
+      "textures": [
+        "image-0",
+        "image-1",
+        "image-2"
+      ],
+      "dependencies": [],
+      "thumbnailUrl": "/aura-assets/tbMeshyFishSnapper.thumb.svg",
+      "quality": "ungraded",
+      "role": "unknown"
+    },
+  },
+  "tbMeshyLagoonRock": {
+    type: "model",
+    format: "glb",
+    url: "/aura-assets/tbMeshyLagoonRock.0291e314.glb",
+    hash: "sha256-0291e3149cb1a9f8d69df166e5dc798c910da71541444337860493160e4562e3",
+    integrity: {
+      "version": 1,
+      "digest": "sha256-0291e3149cb1a9f8d69df166e5dc798c910da71541444337860493160e4562e3"
+    },
+    bounds: [
+      1.775,
+      1.9,
+      1.343
+    ],
+    sizeBytes: 5715008,
+    metadata: {
+      "materials": [
+        "material-0"
+      ],
+      "animations": [],
+      "animationClips": [],
+      "animationMetadata": {
+        "clipCount": 0,
+        "clips": [],
+        "messages": [
+          "No embedded animation clips detected."
+        ]
+      },
+      "humanoid": false,
+      "humanoidStatus": "non-humanoid",
+      "humanoidConfidence": "low",
+      "skeleton": {
+        "skinCount": 0,
+        "jointCount": 0,
+        "skins": [],
+        "messages": [
+          "No skin/skeleton metadata detected."
+        ]
+      },
+      "morphTargets": {
+        "targetCount": 0,
+        "targetNames": [],
+        "meshes": [],
+        "messages": [
+          "No morph target metadata detected."
+        ]
+      },
+      "hierarchy": {
+        "nodeCount": 1,
+        "meshCount": 1,
+        "materialCount": 1,
+        "textureCount": 3,
+        "animationClipCount": 0,
+        "skinCount": 0,
+        "morphTargetCount": 0,
+        "rootNodeNames": [
+          "node-0"
+        ],
+        "maxDepth": 1,
+        "messages": [
+          "Detected 1 node across 1 root."
+        ]
+      },
+      "provenance": {
+        "sourcePath": "public/aura-assets/tbMeshyLagoonRock.0291e314.glb",
+        "license": "Proprietary",
+        "licenseName": "Meshy-6 generated output (via Kiro Prism)",
+        "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+        "sourceFamily": "meshy",
+        "retrievedAt": "2026-12-13T00:37:45.000Z",
+        "evidence": [
+          "Recorded in apps/showcase-tidebound/src/meshy-extra-assets.ts (commit d36f6811b, \"upgrade 20 Tier 1-3 showcase games with 86 Meshy-6 PBR 3D assets\"): license Proprietary, generator Meshy-6 via Prism, source apps/showcase-tidebound/assets/meshy/tbMeshyLagoonRock.glb."
+        ],
+        "checkedAt": "2026-12-13T00:37:45.000Z"
+      },
+      "modelInspection": {
+        "version": 1,
+        "status": "metadata-only"
+      },
+      "sourcePath": "public/aura-assets/tbMeshyLagoonRock.0291e314.glb",
+      "outputPath": "public/aura-assets/tbMeshyLagoonRock.0291e314.glb",
+      "license": "Proprietary",
+      "author": "AuraOne (generated with Meshy-6 via Kiro Prism)",
+      "boundsMetadata": {
+        "min": [
+          -0.888,
+          0,
+          -0.671
+        ],
+        "max": [
+          0.888,
+          1.9,
+          0.671
+        ],
+        "size": [
+          1.775,
+          1.9,
+          1.343
+        ],
+        "center": [
+          0,
+          0.95,
+          0
+        ],
+        "maxDimension": 1.9,
+        "grounded": true
+      },
+      "materialMetadata": [
+        {
+          "name": "material-0",
+          "visible": true,
+          "readable": true,
+          "opacity": 1,
+          "reasons": []
+        }
+      ],
+      "orientation": {
+        "source": "gltf-extras",
+        "forwardAxis": "+z",
+        "upAxis": "+y",
+        "messages": [
+          "Orientation metadata detected with forwardAxis=+z and upAxis=+y."
+        ]
+      },
+      "nodeNames": [
+        "node-0"
+      ],
+      "textures": [
+        "image-0",
+        "image-1",
+        "image-2"
+      ],
+      "dependencies": [],
+      "thumbnailUrl": "/aura-assets/tbMeshyLagoonRock.thumb.svg",
+      "quality": "ungraded",
+      "role": "unknown"
     },
   },
   "tdBarrier": {

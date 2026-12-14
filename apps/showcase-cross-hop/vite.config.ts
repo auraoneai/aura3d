@@ -13,11 +13,11 @@ const baseAlias = Array.isArray(rootConfig.resolve?.alias) ? rootConfig.resolve.
 
 /**
  * Idol pass: the Idol GLBs are admitted into the repo-root catalog (public/aura-assets/<key>.<hash>.glb). This app keeps
- * its own small public/ tree, so the files listed in src/aura-assets.idol.ts are served from the root tree in dev and
+ * its own small public/ tree, so the files listed in src/aura-assets.route.ts are served from the root tree in dev and
  * preview, and emitted into dist/aura-assets/ at build time (no other root asset is copied).
  */
 function idolAssetFiles(): string[] {
-  const src = fs.readFileSync(path.resolve(appDir, "src/aura-assets.idol.ts"), "utf8");
+  const src = fs.readFileSync(path.resolve(appDir, "src/aura-assets.route.ts"), "utf8");
   return [...src.matchAll(/url: "\/aura-assets\/([^"]+)"/g)].map((m) => m[1]!);
 }
 const serveIdolAsset = (req: Connect.IncomingMessage, res: import("node:http").ServerResponse, next: () => void) => {

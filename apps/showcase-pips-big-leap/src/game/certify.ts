@@ -16,7 +16,7 @@ type GamePlatformerSceneBinding = ReturnType<typeof game.platformerSceneBinding>
 type PublicPlatformerGeometryContract = Parameters<typeof game.certifyPlatformerGeometry>[0];
 type PublicGameGeometryCertification = ReturnType<typeof game.certifyPlatformerGeometry>;
 type PresentationCertInput = Parameters<typeof game.certifyPlatformerPresentation>[0];
-import { assets } from "../aura-assets.js";
+import { unmountedAssetRecords } from "../aura-assets.js";
 import type { WorldMotion } from "./motion.js";
 import type { WorldSpec } from "./types.js";
 
@@ -56,7 +56,7 @@ export function certifyWorld(spec: WorldSpec, motion: WorldMotion): WorldCertifi
   const notes: string[] = [];
   try {
     const backdropKey = spec.backdrops[0]?.asset ?? "verdant";
-    const backdropAsset = assets.backdrop[backdropKey];
+    const backdropAsset = unmountedAssetRecords.backdrop[backdropKey];
     const worldAsset = backdropKey === "verdant" ? "showcaseKenneyVerdantPlatformerWorld" // borrowed-asset: ok (unmounted provenance record; never mounted in scene)
       : backdropKey === "cartoon" ? "showcaseCartoonPlatformWorld" // borrowed-asset: ok (unmounted provenance record; never mounted in scene)
       : backdropKey === "palace" ? "showcasePlatformerWorldLevel" // borrowed-asset: ok (unmounted provenance record; never mounted in scene)
