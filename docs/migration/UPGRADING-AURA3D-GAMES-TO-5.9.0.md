@@ -4,7 +4,7 @@ Baseline: `origin/main` at `7f54f20f2` (inventory first taken at `fe0ff1515`; th
 
 **Publication state (2026-12-14).** All 25 public packages (`@aura3d/engine`, `@aura3d/cli`, `@aura3d/physics-rapier`, `create-aura3d` and the rest) are published at **5.9.1** with the npm `latest` and `next` tags. 5.9.1 is a documentation patch on 5.9.0 with the same engine code. The `v5.9.0` and `v5.9.1` git tags exist and the GitHub release `v5.9.1` is the only release. `pnpm --dir marketing check:version --registry` passes. Release steps and caveats are in [section 5](#5-task-release-591-npm-and-github). A version in a source manifest, in marketing copy, or in a diagnostics label does not establish the version in a deployed bundle.
 
-**What 5.9.0 is.** A minor release with **0 breaking public-API changes** against 5.8.1 (`public-surface-diff`, #1442/#1445). It lands the PR-1414 parity work (#1419–#1453): material wireframe, Radiance HDR in every axis order, PBR displacement/alpha/light maps, cube-camera roughness blur and off-center probes, composable post chains with GTAO, batched-mesh sorting and per-instance morphs, the shared controls set, WebAudio `setContext`/Doppler, WebXR input APIs, and a much cheaper steady-state WebGL2 frame. In the published 5.9.0/5.9.1 packages almost all of that is **opt-in**, so a game that does not use a new option keeps its picture. **That is being reversed: every 5.9.0 capability becomes opt-out (on by default) in 5.10.0 — see [section 6](#6-task-make-590-opt-out-and-run-the-visual-uplift-pass).** The exceptions — places where an unchanged game renders, throws or starts differently — are listed in [section 2.D](#d-re-check-the-590-behaviour-changes-every-game-inherits) and flagged per game in section 3. The [parity checkpoint](../comparisons/threejs-r187-parity/plan/PR-1414-FULL-PARITY-AND-PRODUCTION.md#current-execution-status--remaining-work) still lists real-GPU P7 frames, XR hardware and the WP24 visual scoring as open; do not describe a game upgrade as a parity proof.
+**What 5.9.0 is.** A minor release with **0 breaking public-API changes** against 5.8.1 (`public-surface-diff`, #1442/#1445). It lands the PR-1414 parity work (#1419–#1453): material wireframe, Radiance HDR in every axis order, PBR displacement/alpha/light maps, cube-camera roughness blur and off-center probes, composable post chains with GTAO, batched-mesh sorting and per-instance morphs, the shared controls set, WebAudio `setContext`/Doppler, WebXR input APIs, and a much cheaper steady-state WebGL2 frame. In the published 5.9.0/5.9.1 packages almost all of that is **opt-in**, so a game that does not use a new option keeps its picture. **That is being reversed: every 5.9.0 capability becomes opt-out (on by default) in 6.0.0 — see [section 6](#6-task-make-590-opt-out-and-run-the-visual-uplift-pass).** The exceptions — places where an unchanged game renders, throws or starts differently — are listed in [section 2.D](#d-re-check-the-590-behaviour-changes-every-game-inherits) and flagged per game in section 3. The [parity checkpoint](../comparisons/threejs-r187-parity/plan/PR-1414-FULL-PARITY-AND-PRODUCTION.md#current-execution-status--remaining-work) still lists real-GPU P7 frames, XR hardware and the WP24 visual scoring as open; do not describe a game upgrade as a parity proof.
 
 ## 1. Scope and sources of truth
 
@@ -218,7 +218,10 @@ All eleven app wrappers declare **E**; none of the underlying example directorie
 
 **Owner directive (2026-12-14): everything created in 5.9.0 is opt-out, not opt-in.** A game gets every 5.9.0 capability without writing code for it; turning one off is the explicit act. The safe upgrade in sections 2–5 only moves games onto the 5.9 engine; this section is what makes the upgrade visible.
 
-### A. Engine defaults (5.10.0)
+### A. Engine defaults (6.0.0)
+
+This ships as **6.0.0**, a major release, because it changes the default picture and frame cost of every existing app. The `## 6.0.0` changelog entry carries a "Breaking changes in 6.0" list giving every changed default and the opt-out that restores 5.9 behaviour.
+
 
 Every row below must be on by default for `createAuraApp`, `createGame`, `looks.preset` and plain scenes, with one documented opt-out per feature, and an explicit app setting always wins. The runtime quality governor may step a feature down only after a measured frame-budget overrun, or on a device the probe classifies as low-end, and must report each step in `app.diagnostics()`. It must never leave a feature off on capable hardware. Content-dependent features switch on **automatically when the asset carries the data**. A map or glTF extension that is present but ignored unless a flag is set is a bug.
 
@@ -234,7 +237,7 @@ Every row below must be on by default for `createAuraApp`, `createGame`, `looks.
 | PBR displacement, alpha and light maps; UV sets 2 and 3 | opt-in slots | honoured | whenever the material or GLB provides the map |
 | Material-level wireframe | opt-in | opt-in (debug view, not a look) | n/a |
 
-The exact opt-out key and measured cost of each row come from the 5.10.0 implementation and are recorded here and in the `## 5.10.0` changelog entry before release. Release gate: a real-GPU before/after capture of all 37 routes. Every route must reach ready with 0 errors, hold at least 90% of its 5.9.1 frame rate on the same machine, and show the features in the frame.
+The exact opt-out key and measured cost of each row come from the 6.0.0 implementation and are recorded here and in the `## 6.0.0` changelog entry before release. Release gate: a real-GPU before/after capture of all 37 routes. Every route must reach ready with 0 errors, hold at least 90% of its 5.9.1 frame rate on the same machine, and show the features in the frame.
 
 ### B. Regressions that block the site deploy
 
@@ -247,7 +250,7 @@ Found by the real-GPU capture of 5.8.1 against 5.9.1 (Daytona M4 Pro, ANGLE Meta
 
 ### C. Per-game uplift requirements
 
-After A lands, every game is rebuilt and recaptured. Each row lists the **content** the game must add or fix so that the on-by-default features have something to work with, and the reason. Engine defaults alone cannot supply missing maps, glass thickness or authored materials. Each game is accepted with a matched before (5.9.1) and after (5.10.0) real-GPU capture at ready and after 8 s of `?autoplay=1`, 0 errors, and frame rate within section A's budget.
+After A lands, every game is rebuilt and recaptured. Each row lists the **content** the game must add or fix so that the on-by-default features have something to work with, and the reason. Engine defaults alone cannot supply missing maps, glass thickness or authored materials. Each game is accepted with a matched before (5.9.1) and after (6.0.0) real-GPU capture at ready and after 8 s of `?autoplay=1`, 0 errors, and frame rate within section A's budget.
 
 | Game | Required uplift |
 | --- | --- |
@@ -262,13 +265,13 @@ After A lands, every game is rebuilt and recaptured. Each row lists the **conten
 | Pip's Big Leap, Beat Hopper, Blockfall Reactor, Glint Courier | Stylized look preset kept; ambient occlusion and contact shadows; bloom on emissive pieces. |
 | Patrol Wing, Duneglide, The Bellkeeper's Walk, Ramayan | Terrain normal or displacement maps; atmospheric fog under the 5.9 fog model; ambient occlusion on buildings; frame-rate fixes from B first. |
 | Grid Dispatch, Lamplight Line, Slingshot Siege, Splat | Ambient occlusion and contact shadows; bloom on practical lights; Lamplight Line and Grid Dispatch keep night legibility. |
-| Ember Courier, Vesper GT, Relay Workcell | Built through the marketing alias: move the alias to the 5.10.0 package once published, then capture. Vesper GT must show car-paint clearcoat and transmission glass. |
+| Ember Courier, Vesper GT, Relay Workcell | Built through the marketing alias: move the alias to the 6.0.0 package once published, then capture. Vesper GT must show car-paint clearcoat and transmission glass. |
 
 ### D. Order of work
 
 1. [ ] Fix section B.
 2. [ ] Implement section A, run the focused tests, then the real-GPU gate on all 37 routes.
-3. [ ] Release 5.10.0 to npm and GitHub (same steps as section 5) and move the site alias to it.
+3. [ ] Release 6.0.0 to npm and GitHub (same steps as section 5) and move the site alias to it.
 4. [ ] Do section C game by game, recapturing each game against its 5.9.1 baseline.
 5. [ ] Build, preview, verify and deploy the site (section 4).
 
