@@ -75,6 +75,12 @@ export interface GtaoOptions {
   readonly fallbackStrength: number;
 }
 
+export function gtaoTargetSize(width: number, height: number, halfRes?: boolean): { width: number; height: number } {
+  return halfRes === false
+    ? { width, height }
+    : { width: Math.max(1, Math.floor(width / 2)), height: Math.max(1, Math.floor(height / 2)) };
+}
+
 /** §6.6 v2 bloom options. */
 export interface BloomOptionsV2 {
   /** Linear HDR threshold, [0, 64]. */
@@ -237,7 +243,7 @@ export const POST_STAGE_DESCRIPTORS: readonly PostStageDescriptor[] = [
   {
     id: "S3-ssr", space: "linear-hdr", inputs: ["color", "depth"],
     output: { format: "rgba16f", scale: 0.5 },
-    enabled: (o) => Boolean(o.ssr), phase: 3
+    enabled: (o) => Boolean(o.ssr), implemented: () => true, phase: 3
   },
   {
     id: "S4-god-rays", space: "linear-hdr", inputs: ["color", "depth"],
@@ -248,17 +254,17 @@ export const POST_STAGE_DESCRIPTORS: readonly PostStageDescriptor[] = [
   {
     id: "S5-taa", space: "linear-hdr", inputs: ["color", "velocity", "depth"],
     output: { format: "rgba16f", scale: 1 },
-    enabled: (o) => o.antiAliasing === "taa" || Boolean(o.taa), phase: 4
+    enabled: (o) => o.antiAliasing === "taa" || Boolean(o.taa), implemented: () => true, phase: 4
   },
   {
     id: "S6-dof", space: "linear-hdr", inputs: ["color", "depth"],
     output: { format: "rgba16f", scale: 0.5 },
-    enabled: (o) => Boolean(o.dof), phase: 4
+    enabled: (o) => Boolean(o.dof), implemented: () => true, phase: 4
   },
   {
     id: "S7-motion-blur", space: "linear-hdr", inputs: ["color", "velocity"],
     output: { format: "rgba16f", scale: 1 },
-    enabled: (o) => Boolean(o.motionBlur), phase: 4
+    enabled: (o) => Boolean(o.motionBlur), implemented: () => true, phase: 4
   },
   {
     id: "S8-auto-exposure", space: "linear-hdr", inputs: ["color"],
@@ -561,7 +567,8 @@ export function validatePostPassSpace(pass: Pick<PostPassDescriptor, "id" | "ins
   contractsValidatePostPassSpace(pass);
 }
 
-function stageSize(descriptor: PostStageDescriptor, frame: PostGraphFrame): { width: number; height: number } {
+function stageSize(descriptor: PostStageDescriptor, frame: PostGraphFrame, options: PostPipelineOptions): { width: number; height: number } {
+  if (descriptor.id === "S2-gtao") return gtaoTargetSize(frame.width, frame.height, (options.ao as GtaoOptions).halfRes);
   if (descriptor.fixedSize) return { width: descriptor.fixedSize[0], height: descriptor.fixedSize[1] };
   return {
     width: Math.max(1, Math.round(frame.width * descriptor.output.scale)),
@@ -596,7 +603,7 @@ export function planPostGraph(options: PostPipelineOptions, frame: PostGraphFram
   const tableIndex = new Map(POST_STAGE_DESCRIPTORS.map((descriptor, index) => [descriptor.id, index]));
   for (const [index, descriptor] of POST_STAGE_DESCRIPTORS.entries()) {
     if (!descriptor.enabled(options, frame)) continue;
-    const size = stageSize(descriptor, frame);
+    const size = stageSize(descriptor, frame, options);
     const implemented = descriptor.implemented ? descriptor.implemented(options) : descriptor.phase <= 2;
     entries.push({
       name: descriptor.id,

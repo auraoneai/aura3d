@@ -21,12 +21,12 @@ import {
 type Layout = { readonly descriptor: { readonly entries: readonly { readonly binding: number; readonly texture?: { readonly sampleType: string } }[] } };
 type Pipeline = { readonly descriptor: WebGPURenderPipelineDescriptorLike & { readonly layout?: unknown }; getBindGroupLayout(index: number): object };
 type Pass = { readonly descriptor: WebGPURenderPassDescriptorLike; pipeline?: Pipeline; group?: { readonly descriptor: { readonly entries: readonly { readonly binding: number; readonly resource: unknown }[] } }; draws: number };
-type View = { readonly resource: { readonly label?: string; readonly format?: string }; readonly viewDescriptor?: { readonly aspect?: string } };
+type View = { readonly resource: { readonly label?: string; readonly format?: string; readonly size?: unknown }; readonly viewDescriptor?: { readonly aspect?: string } };
 
 async function fixture() {
   const passes: Pass[] = [];
-  const texture = (descriptor: { readonly label?: string; readonly format?: string }) => {
-    const resource = { label: descriptor.label, format: descriptor.format, createView(viewDescriptor?: object) { return { resource, viewDescriptor }; }, destroy() {} };
+  const texture = (descriptor: { readonly label?: string; readonly format?: string; readonly size?: unknown }) => {
+    const resource = { ...descriptor, createView(viewDescriptor?: object) { return { resource, viewDescriptor }; }, destroy() {} };
     return resource;
   };
   const native = {
@@ -133,6 +133,26 @@ describe("native WebGPU ambient occlusion", () => {
       const layout = (linear!.pipeline!.descriptor.layout as { descriptor: { bindGroupLayouts: Layout[] } }).descriptor.bindGroupLayouts[0]!.descriptor.entries;
       expect(layout.find(item => item.binding === 2)?.texture).toEqual({ sampleType: "depth", viewDimension: "2d", multisampled: true });
       expect(draws.map(entry)).toContain("fs_ao_apply");
+    } finally { f.close(); }
+  });
+
+  it("runs full-resolution GTAO and denoise directly against the linear depth view", async () => {
+    const f = await fixture();
+    try {
+      const draws = f.render({ v2: true, pipeline: { ao: { halfRes: false, steps: 6 }, antiAliasing: "off", toneMapping: "aces", exposure: 1 },
+        toneMapping: { operator: "aces", outputColorSpace: "srgb" } });
+      const start = draws.findIndex(pass => entry(pass) === "fs_ao_linear_depth");
+      expect(start).toBeGreaterThan(0);
+      const [linear, trace, horizontal, vertical, apply] = draws.slice(start, start + 5);
+      expect([linear, trace, horizontal, vertical, apply].map(pass => entry(pass!))).toEqual(
+        ["fs_ao_linear_depth", "fs_gtao", "fs_ao_denoise", "fs_ao_denoise", "fs_ao_apply"]);
+      const outputView = (pass: Pass) => pass.descriptor.colorAttachments[0]!.view as View;
+      const linearView = outputView(linear!);
+      for (const pass of [trace!, horizontal!, vertical!]) {
+        expect(outputView(pass).resource.size).toEqual(linearView.resource.size);
+        expect(textureViews(pass)).toContain(linearView);
+      }
+      expect(textureViews(apply!).slice(2)).toEqual([linearView, linearView]);
     } finally { f.close(); }
   });
 });

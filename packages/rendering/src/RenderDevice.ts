@@ -530,6 +530,7 @@ export interface NativeAmbientOcclusionRequest {
     readonly falloff?: number;
     readonly directions?: number;
     readonly steps?: number;
+    readonly halfRes?: boolean;
     readonly multiBounce?: boolean;
     readonly fallbackStrength?: number;
   };

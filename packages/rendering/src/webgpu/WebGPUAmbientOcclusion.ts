@@ -456,9 +456,14 @@ fn fs_ao_apply(@builtin(position) position: vec4<f32>) -> @location(0) vec4<f32>
   let p = vec2<i32>(position.xy);
   var hdr = textureLoad(u_hdr, p, 0);
   let full_z = textureLoad(u_depth_full, p, 0).r;
-  let half_size = vec2<f32>(textureDimensions(u_ao));
-  let uv_half = position.xy / vec2<f32>(textureDimensions(u_hdr));
-  let ao = ao_upsample(uv_half, full_z, half_size);
+  let ao_size = textureDimensions(u_ao);
+  let hdr_size = textureDimensions(u_hdr);
+  var ao: f32;
+  if (all(ao_size == hdr_size)) {
+    ao = textureLoad(u_ao, p, 0).r;
+  } else {
+    ao = ao_upsample(position.xy / vec2<f32>(hdr_size), full_z, vec2<f32>(ao_size));
+  }
   let ao_mb = select(ao, ao_multi_bounce(ao), u_apply.multi_bounce > 0.5);
   let sky = step(u_apply.far * 0.999, full_z);
   var w: f32;

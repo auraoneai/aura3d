@@ -277,8 +277,9 @@ const chain = effects.chain({ name: "glow", passes: [
 
 Rules:
 
-- A saved output lives for one frame and is visible only to later passes of the same chain. A pass that reads a
-  name nothing saved that frame is skipped, and `post.skipped` lists
+- A saved output lives for one frame and is visible only to later passes of the same chain. Chain creation and
+  runtime edits reject a read if the chain declares that buffer but no earlier pass writes it. If a buffer isn't
+  saved during a frame (for example, because its writer is disabled), the reader is skipped, and `post.skipped` lists
   `POSTPROCESS_INPUT_UNAVAILABLE:<pass id>:buffer:<name>`.
 - `mask` blends the pass output over the pass input by the mask's red channel. It needs a pass without an authored
   `wgsl` fragment.

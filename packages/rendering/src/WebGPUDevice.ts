@@ -120,7 +120,7 @@ import { resolveNativeRenderState, applyNativeRenderDynamicState, validateNative
 import { MembershipVersionedSet, TextureOwnerMemo } from "./webgpu/TextureOwnerMemo";
 import { UniformArena, UniformArenaRegion } from "./webgpu/UniformArena";
 import { warmNativePipelineVariants, type NativePipelineWarmupJob, type NativePipelineWarmupOutcome } from "./webgpu/NativePipelineWarmup";
-import { PostViewHistory, type PostHistoryLease } from "./post/PostGraph";
+import { PostViewHistory, gtaoTargetSize, type PostHistoryLease } from "./post/PostGraph";
 import { WebGPUAutoExposure, normalizeWebGPUAutoExposure, type WebGPUExposureDraw, type WebGPUExposureResult } from "./post/WebGPUAutoExposure";
 import { createOutputWgsl } from "./output/ToneMappingOperators.wgsl";
 import { neutralToneCurve } from "./output/neutralToneCurve";
@@ -6428,7 +6428,7 @@ export class WebGPUDevice implements RenderDevice {
   }
 
   /**
-   * The v2 S2 GTAO stage on the linear source: linear depth, half-resolution
+   * The v2 S2 GTAO stage on the linear source: linear depth, optional half-resolution
    * min/max depth, horizon AO, H/V bilateral denoise and the joint-bilateral
    * apply. Returns a caller-owned target in the source's format.
    */
@@ -6454,7 +6454,8 @@ export class WebGPUDevice implements RenderDevice {
     } catch (error) {
       throw new RenderDeviceError(error instanceof Error ? error.message : String(error), "WEBGPU_AO_CAMERA_REQUIRED");
     }
-    const w = src.width, h = src.height, hw = Math.max(1, w >> 1), hh = Math.max(1, h >> 1);
+    const w = src.width, h = src.height;
+    const size = gtaoTargetSize(w, h, request.options.halfRes);
     const scratch: RenderTarget[] = [];
     const scratchTarget = (
       width: number,
@@ -6481,21 +6482,24 @@ export class WebGPUDevice implements RenderDevice {
       const linear = scratchTarget(w, h, "rgba32f", "a3d-webgpu-ao-linear-depth", "r32float");
       this.runWebGPUFullscreenPass({ label: "webgpu-ao-linear-depth", fragment: webgpuAoLinearDepthFragment(depth.multisampled), entryPoint: "fs_ao_linear_depth",
         uniforms: linearUniforms, views: [depth.view], target: linear, textureLoadBindings: true, ...(depth.multisampled ? { multisampledDepthViews: [0] } : {}) });
-      const minmax = scratchTarget(hw, hh, "rgba32f", "a3d-webgpu-ao-minmax-half", "rg32float");
-      this.runWebGPUFullscreenPass({ label: "webgpu-ao-minmax-half", fragment: WEBGPU_AO_MINMAX_HALF_FRAGMENT, entryPoint: "fs_ao_minmax_half",
-        uniforms: new Float32Array(4), views: [linear.nativeView], target: minmax, textureLoadBindings: true });
+      let aoDepth = linear;
+      if (request.options.halfRes !== false) {
+        aoDepth = scratchTarget(size.width, size.height, "rgba32f", "a3d-webgpu-ao-minmax-half", "rg32float");
+        this.runWebGPUFullscreenPass({ label: "webgpu-ao-minmax-half", fragment: WEBGPU_AO_MINMAX_HALF_FRAGMENT, entryPoint: "fs_ao_minmax_half",
+          uniforms: new Float32Array(4), views: [linear.nativeView], target: aoDepth, textureLoadBindings: true });
+      }
       if (diagnosticToken) recordPostStage("S1:depth-prep", diagnosticToken);
-      const aoRaw = scratchTarget(hw, hh, "rgba8", "a3d-webgpu-ao-raw");
+      const aoRaw = scratchTarget(size.width, size.height, "rgba8", "a3d-webgpu-ao-raw");
       this.runWebGPUFullscreenPass({ label: `webgpu-gtao-${options.directions}x${options.steps}`, fragment: webgpuGtaoFragment(options.directions, options.steps), entryPoint: "fs_gtao",
-        uniforms: gtaoUniforms, views: [minmax.nativeView], target: aoRaw, textureLoadBindings: true });
-      const aoHalf = scratchTarget(hw, hh, "rgba8", "a3d-webgpu-ao-denoise");
+        uniforms: gtaoUniforms, views: [aoDepth.nativeView], target: aoRaw, textureLoadBindings: true });
+      const denoised = scratchTarget(size.width, size.height, "rgba8", "a3d-webgpu-ao-denoise");
       this.runWebGPUFullscreenPass({ label: "webgpu-ao-denoise-h", fragment: WEBGPU_AO_DENOISE_FRAGMENT, entryPoint: "fs_ao_denoise",
-        uniforms: packWebGPUAoDenoiseUniforms(true), views: [aoRaw.nativeView, minmax.nativeView], target: aoHalf, textureLoadBindings: true });
+        uniforms: packWebGPUAoDenoiseUniforms(true), views: [aoRaw.nativeView, aoDepth.nativeView], target: denoised, textureLoadBindings: true });
       this.runWebGPUFullscreenPass({ label: "webgpu-ao-denoise-v", fragment: WEBGPU_AO_DENOISE_FRAGMENT, entryPoint: "fs_ao_denoise",
-        uniforms: packWebGPUAoDenoiseUniforms(false), views: [aoHalf.nativeView, minmax.nativeView], target: aoRaw, textureLoadBindings: true });
+        uniforms: packWebGPUAoDenoiseUniforms(false), views: [denoised.nativeView, aoDepth.nativeView], target: aoRaw, textureLoadBindings: true });
       this.runWebGPUFullscreenPass({ label: "webgpu-ao-apply", fragment: WEBGPU_AO_APPLY_FRAGMENT, entryPoint: "fs_ao_apply",
         uniforms: packWebGPUAoApplyUniforms(camera.far, options),
-        views: [src.nativeView, aoRaw.nativeView, linear.nativeView, minmax.nativeView], target: out, textureLoadBindings: true });
+        views: [src.nativeView, aoRaw.nativeView, linear.nativeView, aoDepth.nativeView], target: out, textureLoadBindings: true });
       if (diagnosticToken) recordPostStage(`S2:gtao-${options.directions}x${options.steps}`, diagnosticToken);
       this.nativeAmbientOcclusionPasses += 1;
       return out;

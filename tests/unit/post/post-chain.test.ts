@@ -179,6 +179,30 @@ describe("chain handle", () => {
     expect(live[3]!.reads).toEqual({ a3d_passMask: "fx:x" });
   });
 
+  it("rejects cyclic source, sampler, and mask dependencies before registration", () => {
+    expect(() => effects.chain({ name: "cycle", passes: [
+      simple("a", { source: "second", saveAs: "first" }), simple("b", { saveAs: "second", reads: { u_first: "first" } })
+    ] })).toThrow(/a.*second.*before it is saved/);
+    expect(() => effects.chain({ passes: [simple("masked", { mask: { buffer: "self" }, saveAs: "self" })] }))
+      .toThrow(/masked.*self.*before it is saved/);
+  });
+
+  it("keeps live registrations when an edit would move a read ahead of an MRT output", () => {
+    const { add, live, registrations } = recorder();
+    const handle = createPostChainHandle(effects.chain({ name: "fx", passes: [
+      simple("split", { saveAs: "primary", outputs: [{ name: "side", format: "rgba8" }] }),
+      simple("composite", { reads: { u_other: "side" } })
+    ] }), add);
+    const before = [...live];
+    expect(() => handle.move("split", { after: "composite" })).toThrow(/composite.*side.*before it is saved/);
+    expect(() => handle.insert(simple("early", { mask: { buffer: "side" } }), { before: "split" }))
+      .toThrow(/early.*side.*before it is saved/);
+    expect(handle.passes()).toEqual(["split", "composite"]);
+    expect(registrations()).toBe(2);
+    expect(live[0]).toBe(before[0]);
+    expect(live[1]).toBe(before[1]);
+  });
+
   it("refuses a chain whose last pass is not full size", () => {
     const { add, live } = recorder();
     expect(() => createPostChainHandle(createPostChain({ name: "fx", passes: [simple("small", { scale: 0.5 })] }), add)).toThrowError(/must render at full size/);
