@@ -115,11 +115,11 @@ export function createXRSceneHelpers(options: AuraXRSceneHelperOptions = {}): Au
 export function attachXRSceneHelpers(runtime: AuraXRRuntime, options: AuraXRSceneHelperOptions = {}): AuraXRSceneHelpers {
   const helpers = createXRSceneHelpers(options);
   // A runtime written against the earlier interface emits only "frame"; it still drives the helpers, once per sample.
-  let posed: WebXRFrameSample | null = null;
+  let poseTime: number | undefined;
   const removers = [
-    runtime.on("pose", ({ sample }) => { posed = sample; helpers.update(sample); }),
-    runtime.on("frame", ({ sample }) => { if (sample !== posed) helpers.update(sample); posed = null; }),
-    runtime.on("sessionend", () => helpers.clear()),
+    runtime.on("pose", ({ sample, time }) => { poseTime = time; helpers.update(sample); }),
+    runtime.on("frame", ({ sample, time }) => { if (time !== poseTime) helpers.update(sample); poseTime = undefined; }),
+    runtime.on("sessionend", () => { poseTime = undefined; helpers.clear(); }),
     runtime.on("reset", () => helpers.clear()),
     runtime.on("visibilitychange", ({ visibilityState }) => { if (visibilityState === "hidden") helpers.clear(); })
   ];
@@ -139,7 +139,7 @@ function removeMissing<K>(visuals: Map<K, AuraXRVisual>, active: ReadonlySet<K>,
   }
   return true;
 }
-function quaternionFromMatrix(m: readonly number[]): readonly [number, number, number, number] {
+export function quaternionFromMatrix(m: readonly number[]): readonly [number, number, number, number] {
   const trace = m[0]! + m[5]! + m[10]!;
   let x: number; let y: number; let z: number; let w: number;
   if (trace > 0) {
@@ -157,7 +157,7 @@ function quaternionFromMatrix(m: readonly number[]): readonly [number, number, n
   }
   return [x, y, z, w];
 }
-function quaternionToEuler(q: readonly [number, number, number, number]): readonly [number, number, number] {
+export function quaternionToEuler(q: readonly [number, number, number, number]): readonly [number, number, number] {
   const [x, y, z, w] = q;
   const sinY = Math.max(-1, Math.min(1, 2 * (w * y + z * x)));
   return [Math.atan2(2 * (w * x - y * z), 1 - 2 * (x * x + y * y)), Math.asin(sinY), Math.atan2(2 * (w * z - x * y), 1 - 2 * (y * y + z * z))];

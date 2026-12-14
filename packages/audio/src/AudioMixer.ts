@@ -42,7 +42,7 @@ export class AudioMixer {
   }
 
   /** @internal Rebuild a mixer's managed bus routes in another context. */
-  copyToContext(context: AudioContextLike): AudioMixer {
+  copyToContext(context: AudioContextLike, ports = new Map<AudioNode, AudioNode>()): AudioMixer {
     const managedPorts = new Set([this.context.destination, ...this.listBuses().flatMap((bus) => [bus.input, bus.output])]);
     for (const [bus, destination] of this.routes) {
       const destinationContext: object = destination.context;
@@ -51,11 +51,9 @@ export class AudioMixer {
       }
     }
     const replacement = new AudioMixer(context);
-    const ports = new Map<AudioNode, AudioNode>([
-      [this.context.destination, context.destination],
-      [this.master.input, replacement.master.input],
-      [this.master.output, replacement.master.output]
-    ]);
+    ports.set(this.context.destination, context.destination);
+    ports.set(this.master.input, replacement.master.input);
+    ports.set(this.master.output, replacement.master.output);
     try {
       replacement.master.setVolume(this.master.volume);
       replacement.master.mute(this.master.isMuted);

@@ -212,6 +212,7 @@ export { texture, TextureHandle } from "../agent-api/index.js";
 export type { AuraNativeTextureLoadOptions } from "../agent-api/index.js";
 // threejs-parity SC-04: WebXR entry points.
 export { xr } from "../agent-api/index.js";
+export type { AuraXRPlaneMeshOptions, AuraXRPoseEvent } from "../agent-api/index.js";
 export { gaussianSplat, gaussianSplatBackendDiagnostic } from "../agent-api/index.js";
 export type { AuraGaussianSplatBackendDiagnostic, AuraGaussianSplatColorSpace, AuraGaussianSplatFormat, AuraGaussianSplatNode, AuraGaussianSplatOptions } from "../agent-api/index.js";
 export { scalarVolume } from "../agent-api/index.js";
@@ -236,3 +237,5 @@ export type { AuraGodRaysLightSource, AuraGodRaysOptions, AuraVolumetricBeamOpti
 export type { AuraCausticsMaterialOptions, AuraLightBeamMaterialOptions, AuraStrataMaterialOptions, AuraStrataSlopeOptions } from "../agent-api/nodes/material.visual.js";
 export type { AuraClassicMaterialOptions, AuraClassicTexCoords, AuraClassicTexture, AuraClassicToonOptions, AuraLambertMaterialOptions, AuraPhongMaterialOptions, AuraShaderHook, AuraShaderHookChunk, AuraShaderHookSource, AuraShaderHookStages } from "../agent-api/nodes/material.classic.js";
 export type { AuraXRControllerModelOptions, AuraXRHandJointName, AuraXRHandModelOptions, AuraXRInputEvent, AuraXRInputRig, AuraXRInputRigOptions, AuraXRInputSlot, AuraXRInputSlotEventMap, AuraXRNodeRegistryLike, AuraXRPointerOptions } from "../agent-api/xr/XRInputRig.js";
+export type { AuraXRControllerProfile, AuraXRControllerResponse } from "../agent-api/xr/XRInputRig.js";
+export type { AuraXRHandSkin } from "../agent-api/xr/XRHandSkin.js";

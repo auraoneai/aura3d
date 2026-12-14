@@ -1,3 +1,5 @@
+import { replaceAudioContextRoutes, type AudioContextRouteChange } from "./audioContextRoutes";
+
 export type AudioContextState = "locked" | "running" | "suspended" | "closed";
 
 export interface AudioContextLike {
@@ -323,7 +325,7 @@ export class AudioContextManager {
   constructor(
     private readonly options: AudioContextManagerOptions = {},
     /** @internal Builds and installs an owning AudioSystem's replacement route. */
-    private readonly replaceManagedRoutes?: (context: AudioContextLike) => void
+    private readonly prepareManagedRoutes?: (context: AudioContextLike, ports: Map<AudioNode, AudioNode>) => AudioContextRouteChange
   ) {
     this.ensureAudioSession();
     this.contextRef = options.context;
@@ -386,9 +388,11 @@ export class AudioContextManager {
 
   /**
    * Replace the managed context with one supplied by the caller. State
-   * tracking and visibility handling move to the borrowed context. Nodes
-   * built on the previous context keep using it. On disposal, the manager
-   * closes any context it created and leaves supplied contexts with their callers.
+   * tracking, visibility handling, and Aura audio sources and emitters on
+   * the previous context move together. Incompatible borrowed nodes or
+   * media-element inputs reject the switch without changing the old graph.
+   * Raw Web Audio nodes cannot be moved; reacquire exposed Aura nodes after
+   * a successful switch. On disposal the manager closes only its own context.
    *
    * @example
    * import { AudioContextManager, type AudioContextLike } from "@aura3d/engine/audio";
@@ -403,7 +407,7 @@ export class AudioContextManager {
     if (!context || typeof context.createGain !== "function") throw new TypeError("setContext needs an audio context");
     if (context.state === "closed") throw new Error("Cannot adopt a closed audio context");
     if (this.contextRef === context) return;
-    this.replaceManagedRoutes?.(context);
+    replaceAudioContextRoutes(this.contextRef, context, this.prepareManagedRoutes);
     this.contextRef = context;
     this.bindContext(context);
     const running = context.state === "running";

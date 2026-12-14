@@ -3,6 +3,8 @@ import { createAuraXRRuntime } from "./xrRuntime.js";
 import { attachXRSceneHelpers, createXRSceneHelpers } from "./XRSceneHelpers.js";
 import { createXRInputRig, XR_HAND_JOINT_NAMES } from "./XRInputRig.js";
 import { attachXREstimatedLight, createXREstimatedLight } from "./XREstimatedLight.js";
+import { attachXRPlaneMeshes } from "./XRPlaneMeshes.js";
+import { readXRDepthMeters } from "./xrDepth.js";
 
 /**
  * threejs-parity SC-04: WebXR entry points. `xr.button()` is three's
@@ -15,6 +17,30 @@ export const xr = Object.freeze({
   createRuntime: createAuraXRRuntime,
   createSceneHelpers: createXRSceneHelpers,
   attachSceneHelpers: attachXRSceneHelpers,
+  /**
+   * Draw detected AR planes as mutable meshes, updated before the scene renders.
+   *
+   * @example
+   * import { createAuraApp, scene, xr } from "@aura3d/engine";
+   *
+   * const app = createAuraApp(document.querySelector("canvas")!, { scene: scene() });
+   * xr.attachPlaneMeshes(app.xr!, { nodes: app.nodes });
+   * await app.xr!.enter("immersive-ar", { planeDetection: true });
+   */
+  attachPlaneMeshes: attachXRPlaneMeshes,
+  /**
+   * Query calibrated CPU depth at normalized WebXR view coordinates (top-left origin).
+   * Returns null for invalid or missing samples, including GPU-only depth.
+   *
+   * @example
+   * import { createAuraApp, scene, xr } from "@aura3d/engine";
+   *
+   * const app = createAuraApp(document.querySelector("canvas")!, { scene: scene() });
+   * app.xr?.on("pose", ({ sample }) => {
+   *   for (const eye of sample.depth) console.log(eye.eye, xr.readDepthMeters(eye, 0.5, 0.5));
+   * });
+   */
+  readDepthMeters: readXRDepthMeters,
   /**
    * Scene nodes that follow the XR controllers and hands: a grip node and a
    * target-ray node per controller and 25 joint nodes per hand, with optional
@@ -71,11 +97,15 @@ export { createAuraXRRuntime } from "./xrRuntime.js";
 export type { AuraXRLayerConstructor, AuraXRLayerInit, AuraXRRuntimeOptions, AuraXRWebGLBindingConstructor } from "./xrRuntime.js";
 export { attachXRSceneHelpers, createXRSceneHelpers } from "./XRSceneHelpers.js";
 export type { AuraXRSceneHelperOptions, AuraXRSceneHelpers, AuraXRVisual } from "./XRSceneHelpers.js";
+export type { AuraXRPlaneMeshOptions } from "./XRPlaneMeshes.js";
+export type { AuraXRHandSkin } from "./XRHandSkin.js";
 export { createXRInputRig, XR_HAND_JOINT_NAMES } from "./XRInputRig.js";
 export { attachXREstimatedLight, createXREstimatedLight, resolveXRLightEstimate } from "./XREstimatedLight.js";
 export type { AuraXREstimatedLight, AuraXREstimatedLightOptions, AuraXRLightEstimate, AuraXRLightTarget } from "./XREstimatedLight.js";
 export type {
   AuraXRControllerModelOptions,
+  AuraXRControllerProfile,
+  AuraXRControllerResponse,
   AuraXRHandJointName,
   AuraXRHandModelOptions,
   AuraXRInputEvent,

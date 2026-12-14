@@ -1,5 +1,6 @@
 import type { AudioClip } from "./AudioClip";
 import type { AudioContextLike } from "./AudioContextManager";
+import { resolveAudioContextPort, trackAudioContextRoute, type AudioContextRouteChange } from "./audioContextRoutes";
 import { disconnectAudioLink, replaceAudioLinks, validateAudioFilter, type AudioLink } from "./audioGraphLinks";
 import {
   createMediaElementAudioSourceAdapter,
@@ -85,8 +86,9 @@ export interface AudioSourceOptions {
 /** A reusable decoded-buffer voice. It does not own or close its context, destination or clip. */
 export class AudioSource {
   clip?: AudioClip;
-  readonly gain: GainNode;
-  private readonly destination: AudioNode;
+  private gainRef: GainNode;
+  private destination: AudioNode;
+  private untrack?: () => void;
 
   private stateRef: AudioSourceState = "idle";
   private node?: AudioBufferSourceNode;
@@ -117,6 +119,7 @@ export class AudioSource {
   private rateAutomated = false;
   private filtersRef: AudioNode[] = [];
   private external?: AudioSourceAdapter;
+  private stream?: MediaStream;
   private inputKindRef: AudioSourceInputKind = "empty";
   /**
    * Start playing whenever a clip is assigned with `setClip`.
@@ -145,7 +148,7 @@ export class AudioSource {
    */
   onEnded?: () => void;
 
-  constructor(private readonly options: AudioSourceOptions) {
+  constructor(private options: AudioSourceOptions, trackContext = true) {
     this.clip = options.clip;
     this.loopRef = options.loop ?? false;
     this.loopStartRef = options.loopStart ?? 0;
@@ -153,7 +156,7 @@ export class AudioSource {
     validateLoop(this.loopStartRef, this.loopEndRef, this.clip?.duration);
     this.detuneRef = validateDetune(options.detune ?? 0);
     const volume = validateVolume(options.volume ?? 1);
-    this.gain = options.context.createGain();
+    this.gainRef = options.context.createGain();
     this.gain.gain.value = volume;
     this.destination = options.destination ?? options.listener?.getInput() ?? options.context.destination;
     this.gain.connect(this.destination);
@@ -163,10 +166,71 @@ export class AudioSource {
     try {
       if (options.filters && options.filters.length > 0) this.setFilters(options.filters);
       if (this.autoplay && this.clip) this.play();
+      if (trackContext) this.trackContext();
     } catch (error) {
       this.dispose();
       throw error;
     }
+  }
+
+  get gain(): GainNode { return this.gainRef; }
+
+  private trackContext(): void {
+    this.untrack = trackAudioContextRoute(this.options.context, (context, ports) => this.prepareContextChange(context, ports));
+  }
+
+  /** @internal Prepare a replacement voice without touching the current graph. */
+  prepareContextChange(context: AudioContextLike, ports: ReadonlyMap<AudioNode, AudioNode>, output?: AudioNode): AudioContextRouteChange {
+    if (this.external && !this.stream) throw new Error("Cannot replace audio context while a source uses a media element or external node");
+    const filters = this.filtersRef.map((node) => resolveAudioContextPort(context, ports, node));
+    const destination = output ?? resolveAudioContextPort(context, ports, this.destination);
+    const volume = this.volume;
+    const replacement = new AudioSource({
+      context, destination, filters, clip: this.clip, loop: this.loopRef,
+      loopStart: this.loopStartRef, loopEnd: this.loopEndRef, detune: this.detuneRef, volume: 0
+    }, false);
+    try {
+      replacement.playbackRateRef = this.playbackRateRef;
+      replacement.stateRef = this.stateRef;
+      const now = this.options.context.currentTime;
+      const position = this.positionAt(now);
+      replacement.offsetSeconds = position.position;
+      replacement.activeStarted = position.started;
+      replacement.loopEntered = position.loopEntered;
+      replacement.rateStart = this.stateRef === "paused" ? this.rateStart : this.rateAt(now);
+      replacement.rateTarget = this.rateTarget;
+      replacement.rateTimeConstant = this.rateTimeConstant;
+      replacement.spriteRemaining = this.spriteRemaining === undefined ? undefined : Math.max(0, this.spriteRemaining - position.consumed);
+      if (this.stream) {
+        replacement.setMediaStreamSource(this.stream);
+      } else if (this.stateRef === "playing" && this.activeClip) {
+        if (replacement.spriteRemaining === 0 || position.position >= this.activeClip.duration ||
+            (this.scheduledStop !== undefined && this.scheduledStop <= now)) {
+          replacement.stop();
+        } else {
+          replacement.stateRef = "paused";
+          replacement.clip = this.activeClip;
+          replacement.play(context.currentTime + Math.max(0, this.startedAt - now));
+          replacement.clip = this.clip;
+          if (this.scheduledStop !== undefined) replacement.stop(context.currentTime + this.scheduledStop - now);
+        }
+      }
+    } catch (error) {
+      replacement.dispose();
+      throw error;
+    }
+    return {
+      rollback: () => replacement.dispose(),
+      commit: () => {
+        const tracked = this.untrack !== undefined;
+        const { autoplay, onEnded } = this;
+        this.dispose();
+        Object.assign(this, replacement, { autoplay, onEnded });
+        if (this.node) this.bindEnded(this.node);
+        if (tracked) this.trackContext();
+        this.gain.gain.value = volume;
+      }
+    };
   }
 
   /**
@@ -353,6 +417,7 @@ export class AudioSource {
       stream,
       destination: this.chainHead()
     }));
+    this.stream = stream;
   }
 
   /**
@@ -521,19 +586,7 @@ export class AudioSource {
       this.rateStart = this.playbackRateRef;
     }
     this.scheduledStop = undefined;
-    source.onended = () => {
-      if (this.node !== source) return;
-      this.node = undefined;
-      this.rateAutomated = false;
-      source.onended = null;
-      source.disconnect();
-      this.activeClip = undefined;
-      this.scheduledStop = undefined;
-      this.stateRef = "stopped";
-      this.offsetSeconds = 0;
-      this.spriteRemaining = undefined;
-      this.onEnded?.();
-    };
+    this.bindEnded(source);
     this.node = source;
     this.stateRef = "playing";
     try {
@@ -645,6 +698,8 @@ export class AudioSource {
 
   dispose(): void {
     if (this.disposed) return;
+    this.untrack?.();
+    this.untrack = undefined;
     try {
       this.stop();
     } finally {
@@ -654,6 +709,22 @@ export class AudioSource {
       this.filtersRef = [];
       disconnectAudioLink([this.gain, this.destination]);
     }
+  }
+
+  private bindEnded(source: AudioBufferSourceNode): void {
+    source.onended = () => {
+      if (this.node !== source) return;
+      this.node = undefined;
+      this.rateAutomated = false;
+      source.onended = null;
+      source.disconnect();
+      this.activeClip = undefined;
+      this.scheduledStop = undefined;
+      this.stateRef = "stopped";
+      this.offsetSeconds = 0;
+      this.spriteRemaining = undefined;
+      this.onEnded?.();
+    };
   }
 
   /** First node of the path into the gain: the first filter, or the gain itself. */
@@ -683,6 +754,7 @@ export class AudioSource {
     const adapter = this.external;
     if (!adapter) return;
     this.external = undefined;
+    this.stream = undefined;
     this.inputKindRef = "empty";
     adapter.dispose();
   }

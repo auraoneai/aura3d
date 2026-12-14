@@ -362,6 +362,7 @@ export type {
   AuraXRLightTarget,
   AuraXRMode,
   AuraXRPoseEvent,
+  AuraXRPlaneMeshOptions,
   AuraXRRuntime,
   AuraXRSceneHelperOptions,
   AuraXRSceneHelpers,

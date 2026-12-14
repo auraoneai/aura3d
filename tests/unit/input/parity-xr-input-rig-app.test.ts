@@ -32,7 +32,7 @@ function hand(id: number, origin: Vec3): WebXRHandSample {
 function sample(controllers: WebXRControllerSample[], hands: WebXRHandSample[] = []): WebXRFrameSample {
   return {
     mode: "immersive-vr", referenceSpace: "local-floor", active: true, controllerCount: controllers.length, controllers,
-    hitTestCount: 0, hitTests: [], hands, planes: [], depth: [], light: null,
+    hitTestCount: 0, hitTests: [], hands, planes: [], anchors: [], depth: [], light: null,
     camera: { tracked: false, position: null, orientation: null, viewMatrix: null, projectionMatrix: null },
     capabilities: { handTracking: hands.length > 0, viewerPose: false, hitTest: false, haptics: false, referenceSpace: "local-floor",
       enabledFeatures: [], planeDetection: false, depthSensing: false, lightEstimation: false }

@@ -17,6 +17,7 @@ import { group, primitives, scene, xr } from "../../../packages/engine/src/publi
 import { createAuraRuntimeNodeRegistry } from "../../../packages/engine/src/agent-api/app/runtimeNodes";
 import { createAuraXRRuntime } from "../../../packages/engine/src/agent-api/xr/xrRuntime";
 import { createXRInputRig, XR_HAND_JOINT_NAMES, type AuraXRInputEvent } from "../../../packages/engine/src/agent-api/xr/XRInputRig";
+import { unsafeModelUrl } from "../../../packages/engine/src/agent-api/nodes/model";
 import type { AuraRuntimeNodeHandle, AuraSceneSnapshot } from "../../../packages/engine/src/agent-api/nodes/types";
 
 type Quat = readonly [number, number, number, number];
@@ -589,6 +590,87 @@ describe("xr input rig: hand joints", () => {
 });
 
 describe("xr input rig: default models", () => {
+  it("drives a skinned hand in parent-local bone space and drops the pose on joint loss", async () => {
+    const { session, runtime, nodes, frame } = setup({
+      handModels: true,
+      handSkins: { right: {
+        asset: unsafeModelUrl("/fixtures/hand.glb"),
+        bones: { wrist: { name: "Wrist" }, "index-finger-tip": { name: "IndexTip", parent: "wrist" } }
+      } }
+    });
+    const wrist = { position: [3, 1, 0] as Vec3, orientation: axisAngle([0, 0, 1], Math.PI / 2) };
+    const source = new Source({
+      handedness: "right", joints: { wrist, "index-finger-tip": { position: [3, 2, 0], orientation: wrist.orientation } }
+    });
+    session.inputSources = [source];
+    await runtime.enter();
+    frame();
+    const skin = nodes.require("xr-input/0/hand/skin");
+    const sphere = nodes.require("xr-input/0/hand/wrist/model");
+    expect(skin.kind).toBe("model");
+    expect(skin.visible).toBe(true);
+    expect(sphere.visible).toBe(false);
+    const bones = skin.animationPose()!.bones;
+    expect(bones.Wrist?.position).toEqual({ x: 3, y: 1, z: 0 });
+    expect(bones.IndexTip?.position?.x).toBeCloseTo(1);
+    expect(bones.IndexTip?.position?.y).toBeCloseTo(0);
+    expect(bones.IndexTip?.rotation?.w).toBeCloseTo(1);
+    source.setJoints({ wrist });
+    frame();
+    expect(skin.visible).toBe(false);
+    expect(skin.animationPose()).toBeUndefined();
+    expect(sphere.visible).toBe(true);
+    await runtime.exit();
+    expect(nodes.get("xr-input/0/hand/skin")).toBeUndefined();
+  });
+
+  it("selects and drives an authored controller profile without moving it to another slot on reorder", async () => {
+    const build = vi.fn((id: string) => group("profile", [
+      primitives.box({ name: "trigger" }).runtime({ id: `${id}/trigger` }),
+      primitives.box({ name: "indicator" }).runtime({ id: `${id}/indicator` })
+    ]));
+    const { session, runtime, nodes, rig, frame } = setup({
+      controllerModels: true,
+      controllerProfiles: {
+        "generic-trigger-squeeze": {
+          build,
+          responses: [
+            { node: "trigger", input: "button", index: 0, position: [[0, 0, 0], [0, 0, 1]] },
+            { node: "trigger", input: "axis", index: 1, rotation: [[-1, 0, 0], [1, 0, 0]] },
+            { node: "indicator", input: "pressed", index: 0, visibleWhenActive: true }
+          ]
+        }
+      }
+    });
+    const first = new Source({ handedness: "right", grip: { position: [4, 0, 0], orientation: IDENTITY } });
+    const second = new Source({ handedness: "left", grip: { position: [1, 0, 0], orientation: IDENTITY } });
+    second.profiles[0] = "unknown";
+    first.gamepad.buttons[0] = { pressed: true, value: 0.25 };
+    first.gamepad.axes[1] = 0.5;
+    session.inputSources = [first, second];
+    await runtime.enter();
+    frame();
+    const prefix = "xr-input/0/grip/profile";
+    expect(rig.slot(0).handedness).toBe("right");
+    expect(build).toHaveBeenCalledExactlyOnceWith(prefix, "right");
+    expect(nodes.require(`${prefix}/trigger`).getWorldPosition()).toEqual([4, 0, 0.25]);
+    expect(nodes.require(`${prefix}/trigger`).rotation).toEqual([0.5, 0, 0]);
+    expect(nodes.require(`${prefix}/indicator`).visible).toBe(true);
+    expect(nodes.require("xr-input/0/grip/model/trigger").visible).toBe(false);
+    expect(nodes.require("xr-input/1/grip/model/trigger").visible).toBe(true);
+    first.gamepad.buttons[0] = { pressed: false, value: 0 };
+    session.inputSources = [second, first];
+    frame();
+    expect(build).toHaveBeenCalledOnce();
+    expect(rig.slot(0).handedness).toBe("right");
+    expect(nodes.require(`${prefix}/indicator`).visible).toBe(false);
+    session.inputSources = [second];
+    frame();
+    expect(nodes.get(prefix)).toBeUndefined();
+    expect(rig.slot(1).handedness).toBe("left");
+    await runtime.exit();
+  });
+
   it("creates no model nodes unless asked", () => {
     const { nodes } = setup();
     expect(nodes.ids().filter((id) => id.includes("/model") || id.includes("/pointer"))).toEqual([]);
