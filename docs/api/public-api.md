@@ -16,135 +16,135 @@ pnpm verify:api-docs -- --candidate-plan path/to/candidate-plan.json
 
 | Package | Version | Entrypoint | Export declarations |
 |---|---:|---|---:|
-| `@aura3d/addons` | `5.8.1` | `./dist/index.d.ts` | 115 |
-| `@aura3d/addons/effects/AsciiOutput` | `5.8.1` | `./dist/effects/AsciiOutput.d.ts` | 5 |
-| `@aura3d/addons/effects/OutlineOutput` | `5.8.1` | `./dist/effects/OutlineOutput.d.ts` | 2 |
-| `@aura3d/addons/effects/StereoOutputs` | `5.8.1` | `./dist/effects/StereoOutputs.d.ts` | 8 |
-| `@aura3d/addons/generators/EnvironmentGenerators` | `5.8.1` | `./dist/generators/EnvironmentGenerators.d.ts` | 17 |
-| `@aura3d/addons/objects/MarchingCubes` | `5.8.1` | `./dist/objects/MarchingCubes.d.ts` | 8 |
-| `@aura3d/addons/objects/SpecializedObjects` | `5.8.1` | `./dist/objects/SpecializedObjects.d.ts` | 17 |
-| `@aura3d/addons/renderers/SpatialDOMRenderer` | `5.8.1` | `./dist/renderers/SpatialDOMRenderer.d.ts` | 6 |
-| `@aura3d/addons/renderers/VectorRenderer` | `5.8.1` | `./dist/renderers/VectorRenderer.d.ts` | 8 |
-| `@aura3d/addons/tools/Fracture` | `5.8.1` | `./dist/tools/Fracture.d.ts` | 9 |
-| `@aura3d/addons/tools/Sculptor` | `5.8.1` | `./dist/tools/Sculptor.d.ts` | 7 |
-| `@aura3d/addons/tools/TubePainter` | `5.8.1` | `./dist/tools/TubePainter.d.ts` | 4 |
-| `@aura3d/addons/utils/WorkerPool` | `5.8.1` | `./dist/utils/WorkerPool.d.ts` | 12 |
-| `@aura3d/animation` | `5.8.1` | `./dist/index.d.ts` | 530 |
-| `@aura3d/animation/contracts` | `5.8.1` | `./dist/contracts/index.d.ts` | 6 |
-| `@aura3d/animation/lanes` | `5.8.1` | `./dist/lanes/index.d.ts` | 190 |
-| `@aura3d/animation/pose` | `5.8.1` | `./dist/contracts/pose.d.ts` | 5 |
-| `@aura3d/apps` | `5.8.1` | `./dist/index.d.ts` | 10 |
-| `@aura3d/asset-index` | `5.8.1` | `./dist/index.d.ts` | 99 |
-| `@aura3d/assets` | `5.8.1` | `./dist/browser-index.d.ts, ./dist/index.d.ts` | 793 |
-| `@aura3d/assets/browser` | `5.8.1` | `./dist/browser-index.d.ts` | 545 |
-| `@aura3d/assets/exporters` | `5.8.1` | `./dist/exporters/index.d.ts` | 108 |
-| `@aura3d/assets/gltf-runtime` | `5.8.1` | `./dist/gltf-runtime.d.ts` | 198 |
-| `@aura3d/assets/importers` | `5.8.1` | `./dist/importers.d.ts` | 281 |
-| `@aura3d/assets/vite` | `5.8.1` | `./dist/vite/auraDecoders.d.ts` | 27 |
-| `@aura3d/assets/vite-client` | `5.8.1` | `./vite-client.d.ts` | 1 |
-| `@aura3d/audio` | `5.8.1` | `./dist/index.d.ts` | 314 |
-| `@aura3d/cli` | `5.8.1` | `./dist/index.d.ts` | 305 |
-| `@aura3d/controls` | `5.8.1` | `./dist/index.d.ts` | 220 |
-| `@aura3d/core` | `5.8.1` | `./dist/index.d.ts` | 76 |
-| `create-aura3d` | `5.8.1` | `./dist/index.d.ts` | 110 |
-| `@aura3d/debug` | `5.8.1` | `./dist/index.d.ts` | 201 |
-| `@aura3d/debug/helpers` | `5.8.1` | `./dist/helpers.d.ts` | 40 |
-| `@aura3d/ecs` | `5.8.1` | `./dist/index.d.ts` | 76 |
-| `@aura3d/editor-runtime` | `5.8.1` | `./dist/index.d.ts` | 331 |
-| `@aura3d/engine` | `5.8.1` | `./dist/engine/public/index.d.ts` | 11749 |
-| `@aura3d/engine/animation` | `5.8.1` | `./dist/animation/index.d.ts` | 530 |
-| `@aura3d/engine/assets` | `5.8.1` | `./dist/assets/browser-index.d.ts, ./dist/assets/index.d.ts` | 793 |
-| `@aura3d/engine/audio` | `5.8.1` | `./dist/audio/index.d.ts` | 314 |
-| `@aura3d/engine/controls` | `5.8.1` | `./dist/controls/index.d.ts` | 220 |
-| `@aura3d/engine/devtools` | `5.8.1` | `./dist/engine/public/devtools.d.ts` | 11371 |
-| `@aura3d/engine/ecs` | `5.8.1` | `./dist/ecs/index.d.ts` | 76 |
-| `@aura3d/engine/editor-runtime` | `5.8.1` | `./dist/editor-runtime/index.d.ts` | 331 |
-| `@aura3d/engine/game` | `5.8.1` | `./dist/game/index.d.ts` | 12223 |
-| `@aura3d/engine/game/art` | `5.8.1` | `./dist/game/art/index.d.ts` | 341 |
-| `@aura3d/engine/game/capture` | `5.8.1` | `./dist/game/capture/index.d.ts` | 11692 |
-| `@aura3d/engine/game/styles.css` | `5.8.1` | `non-code or disabled export` | 0 |
-| `@aura3d/engine/game/util` | `5.8.1` | `./dist/game/util/index.d.ts` | 2 |
-| `@aura3d/engine/geometry-tools` | `5.8.1` | `./dist/engine/public/geometry-tools.d.ts` | 113 |
-| `@aura3d/engine/input` | `5.8.1` | `./dist/input/index.d.ts` | 162 |
-| `@aura3d/engine/lighting` | `5.8.1` | `./dist/rendering/lighting/index.d.ts` | 61 |
-| `@aura3d/engine/math` | `5.8.1` | `./dist/math/index.d.ts` | 190 |
-| `@aura3d/engine/media-node` | `5.8.1` | `./dist/engine/agent-api/media-node.d.ts` | 91 |
-| `@aura3d/engine/physics` | `5.8.1` | `./dist/engine/public/browser-physics.d.ts, ./dist/physics/index.d.ts` | 283 |
-| `@aura3d/engine/physics/solverless` | `5.8.1` | `./dist/physics/solverless.d.ts` | 134 |
-| `@aura3d/engine/physics/world` | `5.8.1` | `./dist/physics/world.d.ts` | 16 |
-| `@aura3d/engine/procedural` | `5.8.1` | `./dist/engine/public/procedural.d.ts` | 76 |
-| `@aura3d/engine/renderer` | `5.8.1` | `./dist/engine/public/renderer.d.ts` | 11690 |
-| `@aura3d/engine/scatter` | `5.8.1` | `./dist/engine/agent-api/nodes/scatter.d.ts` | 13 |
-| `@aura3d/engine/scene` | `5.8.1` | `./dist/scene/index.d.ts` | 180 |
-| `@aura3d/engine/scene/math` | `5.8.1` | `./dist/scene/MathTypes.d.ts` | 36 |
-| `@aura3d/engine/scripting` | `5.8.1` | `./dist/scripting/index.d.ts` | 203 |
-| `@aura3d/engine/sculpt` | `5.8.1` | `./dist/engine/public/sculpt.d.ts` | 82 |
-| `@aura3d/engine/shader-graph-runtime` | `5.8.1` | `./dist/engine/public/shader-graph-runtime.d.ts` | 324 |
-| `@aura3d/engine/v5` | `5.8.1` | `./dist/engine/public/v5.d.ts` | 9162 |
-| `@aura3d/engine/v5/context` | `5.8.1` | `./dist/engine/public/v5-context.d.ts` | 9 |
-| `@aura3d/engine/v5/game` | `5.8.1` | `./dist/game/v5.d.ts` | 12219 |
-| `@aura3d/engine/v5/internal` | `5.8.1` | `./dist/engine/public/v5-internal.d.ts` | 453 |
-| `@aura3d/engine/v5/math/hull` | `5.8.1` | `./dist/math/independent/hull-entry.d.ts` | 11 |
-| `@aura3d/engine/worker` | `5.8.1` | `./dist/engine/public/worker.d.ts` | 88 |
-| `@aura3d/engine/workflows` | `5.8.1` | `./dist/workflows/index.d.ts` | 89 |
-| `@aura3d/input` | `5.8.1` | `./dist/index.d.ts` | 162 |
-| `@aura3d/math` | `5.8.1` | `./dist/index.d.ts` | 190 |
-| `@aura3d/math/three` | `5.8.1` | `./dist/three/index.d.ts` | 106 |
-| `@aura3d/navigation-recast` | `5.8.1` | `./dist/index.d.ts` | 16 |
-| `@aura3d/physics` | `5.8.1` | `./dist/index.d.ts` | 250 |
-| `@aura3d/physics-rapier` | `5.8.1` | `./dist/index.d.ts` | 38 |
-| `@aura3d/physics-rapier/runtime` | `5.8.1` | `./dist/runtime.d.ts` | 31 |
-| `@aura3d/physics/solverless` | `5.8.1` | `./dist/solverless.d.ts` | 134 |
-| `@aura3d/physics/world` | `5.8.1` | `./dist/world.d.ts` | 16 |
-| `@aura3d/product-studio` | `5.8.1` | `./dist/index.d.ts` | 51 |
-| `@aura3d/react` | `5.8.1` | `./dist/index.d.ts` | 51 |
-| `@aura3d/rendering` | `5.8.1` | `./dist/index.d.ts` | 4533 |
-| `@aura3d/rendering/contracts` | `5.8.1` | `./dist/contracts/index.d.ts` | 234 |
-| `@aura3d/rendering/contracts/atmosphere` | `5.8.1` | `./dist/contracts/atmosphere.d.ts` | 8 |
-| `@aura3d/rendering/contracts/blend` | `5.8.1` | `./dist/contracts/blend.d.ts` | 12 |
-| `@aura3d/rendering/contracts/core` | `5.8.1` | `./dist/contracts/core.d.ts` | 12 |
-| `@aura3d/rendering/contracts/deform` | `5.8.1` | `./dist/contracts/deform.d.ts` | 7 |
-| `@aura3d/rendering/contracts/device` | `5.8.1` | `./dist/contracts/device.d.ts` | 7 |
-| `@aura3d/rendering/contracts/environment` | `5.8.1` | `./dist/contracts/environment.d.ts` | 9 |
-| `@aura3d/rendering/contracts/flags.state` | `5.8.1` | `./dist/contracts/flags.state.d.ts` | 3 |
-| `@aura3d/rendering/contracts/frameGraph` | `5.8.1` | `./dist/contracts/frameGraph.d.ts` | 20 |
-| `@aura3d/rendering/contracts/frameUniforms` | `5.8.1` | `./dist/contracts/frameUniforms.d.ts` | 6 |
-| `@aura3d/rendering/contracts/geometry` | `5.8.1` | `./dist/contracts/geometry.d.ts` | 3 |
-| `@aura3d/rendering/contracts/index` | `5.8.1` | `./dist/contracts/index.d.ts` | 234 |
-| `@aura3d/rendering/contracts/materialLobes` | `5.8.1` | `./dist/contracts/materialLobes.d.ts` | 9 |
-| `@aura3d/rendering/contracts/output` | `5.8.1` | `./dist/contracts/output.d.ts` | 9 |
-| `@aura3d/rendering/contracts/particles` | `5.8.1` | `./dist/contracts/particles.d.ts` | 5 |
-| `@aura3d/rendering/contracts/post` | `5.8.1` | `./dist/contracts/post.d.ts` | 9 |
-| `@aura3d/rendering/contracts/program` | `5.8.1` | `./dist/contracts/program.d.ts` | 28 |
-| `@aura3d/rendering/contracts/quality` | `5.8.1` | `./dist/contracts/quality.d.ts` | 13 |
-| `@aura3d/rendering/contracts/rendererFactory` | `5.8.1` | `./dist/contracts/rendererFactory.d.ts` | 7 |
-| `@aura3d/rendering/contracts/renderItem` | `5.8.1` | `./dist/contracts/renderItem.d.ts` | 1 |
-| `@aura3d/rendering/contracts/renderSource` | `5.8.1` | `./dist/contracts/renderSource.d.ts` | 1 |
-| `@aura3d/rendering/contracts/sampling` | `5.8.1` | `./dist/contracts/sampling.d.ts` | 8 |
-| `@aura3d/rendering/contracts/shadows` | `5.8.1` | `./dist/contracts/shadows.d.ts` | 18 |
-| `@aura3d/rendering/contracts/structuralMemo` | `5.8.1` | `./dist/contracts/structuralMemo.d.ts` | 3 |
-| `@aura3d/rendering/contracts/testing/ChunkHarness` | `5.8.1` | `./dist/contracts/testing/ChunkHarness.d.ts` | 2 |
-| `@aura3d/rendering/contracts/textureFormats` | `5.8.1` | `./dist/contracts/textureFormats.d.ts` | 2 |
-| `@aura3d/rendering/contracts/velocity` | `5.8.1` | `./dist/contracts/velocity.d.ts` | 9 |
-| `@aura3d/rendering/extension-scalar-atlas` | `5.8.1` | `./dist/extension-scalar-atlas.d.ts` | 7 |
-| `@aura3d/rendering/lanes` | `5.8.1` | `./dist/lanes/index.d.ts` | 1080 |
-| `@aura3d/rendering/lighting` | `5.8.1` | `./dist/lighting/index.d.ts` | 61 |
-| `@aura3d/rendering/production-runtime` | `5.8.1` | `./dist/production-runtime/index.d.ts` | 419 |
-| `@aura3d/rendering/reference` | `5.8.1` | `./dist/reference/index.d.ts` | 115 |
-| `@aura3d/rendering/reflection-surfaces` | `5.8.1` | `./dist/reflection-surfaces.d.ts` | 17 |
-| `@aura3d/rendering/shader-graph` | `5.8.1` | `./dist/program/ShaderGraphCompiler.d.ts` | 24 |
-| `@aura3d/rendering/volumetrics` | `5.8.1` | `./dist/volumetrics.d.ts` | 50 |
-| `@aura3d/rendering/webgpu` | `5.8.1` | `./dist/webgpu.d.ts` | 225 |
-| `@aura3d/rendering/world` | `5.8.1` | `./dist/world/index.d.ts` | 174 |
-| `@aura3d/scene` | `5.8.1` | `./dist/index.d.ts` | 180 |
-| `@aura3d/scene/math` | `5.8.1` | `./dist/MathTypes.d.ts` | 36 |
-| `@aura3d/scripting` | `5.8.1` | `./dist/index.d.ts` | 203 |
-| `@aura3d/workflows` | `5.8.1` | `./dist/index.d.ts` | 89 |
+| `@aura3d/addons` | `5.9.0` | `./dist/index.d.ts` | 115 |
+| `@aura3d/addons/effects/AsciiOutput` | `5.9.0` | `./dist/effects/AsciiOutput.d.ts` | 5 |
+| `@aura3d/addons/effects/OutlineOutput` | `5.9.0` | `./dist/effects/OutlineOutput.d.ts` | 2 |
+| `@aura3d/addons/effects/StereoOutputs` | `5.9.0` | `./dist/effects/StereoOutputs.d.ts` | 8 |
+| `@aura3d/addons/generators/EnvironmentGenerators` | `5.9.0` | `./dist/generators/EnvironmentGenerators.d.ts` | 17 |
+| `@aura3d/addons/objects/MarchingCubes` | `5.9.0` | `./dist/objects/MarchingCubes.d.ts` | 8 |
+| `@aura3d/addons/objects/SpecializedObjects` | `5.9.0` | `./dist/objects/SpecializedObjects.d.ts` | 17 |
+| `@aura3d/addons/renderers/SpatialDOMRenderer` | `5.9.0` | `./dist/renderers/SpatialDOMRenderer.d.ts` | 6 |
+| `@aura3d/addons/renderers/VectorRenderer` | `5.9.0` | `./dist/renderers/VectorRenderer.d.ts` | 8 |
+| `@aura3d/addons/tools/Fracture` | `5.9.0` | `./dist/tools/Fracture.d.ts` | 9 |
+| `@aura3d/addons/tools/Sculptor` | `5.9.0` | `./dist/tools/Sculptor.d.ts` | 7 |
+| `@aura3d/addons/tools/TubePainter` | `5.9.0` | `./dist/tools/TubePainter.d.ts` | 4 |
+| `@aura3d/addons/utils/WorkerPool` | `5.9.0` | `./dist/utils/WorkerPool.d.ts` | 12 |
+| `@aura3d/animation` | `5.9.0` | `./dist/index.d.ts` | 530 |
+| `@aura3d/animation/contracts` | `5.9.0` | `./dist/contracts/index.d.ts` | 6 |
+| `@aura3d/animation/lanes` | `5.9.0` | `./dist/lanes/index.d.ts` | 190 |
+| `@aura3d/animation/pose` | `5.9.0` | `./dist/contracts/pose.d.ts` | 5 |
+| `@aura3d/apps` | `5.9.0` | `./dist/index.d.ts` | 10 |
+| `@aura3d/asset-index` | `5.9.0` | `./dist/index.d.ts` | 99 |
+| `@aura3d/assets` | `5.9.0` | `./dist/browser-index.d.ts, ./dist/index.d.ts` | 793 |
+| `@aura3d/assets/browser` | `5.9.0` | `./dist/browser-index.d.ts` | 545 |
+| `@aura3d/assets/exporters` | `5.9.0` | `./dist/exporters/index.d.ts` | 108 |
+| `@aura3d/assets/gltf-runtime` | `5.9.0` | `./dist/gltf-runtime.d.ts` | 198 |
+| `@aura3d/assets/importers` | `5.9.0` | `./dist/importers.d.ts` | 281 |
+| `@aura3d/assets/vite` | `5.9.0` | `./dist/vite/auraDecoders.d.ts` | 27 |
+| `@aura3d/assets/vite-client` | `5.9.0` | `./vite-client.d.ts` | 1 |
+| `@aura3d/audio` | `5.9.0` | `./dist/index.d.ts` | 314 |
+| `@aura3d/cli` | `5.9.0` | `./dist/index.d.ts` | 305 |
+| `@aura3d/controls` | `5.9.0` | `./dist/index.d.ts` | 220 |
+| `@aura3d/core` | `5.9.0` | `./dist/index.d.ts` | 76 |
+| `create-aura3d` | `5.9.0` | `./dist/index.d.ts` | 110 |
+| `@aura3d/debug` | `5.9.0` | `./dist/index.d.ts` | 201 |
+| `@aura3d/debug/helpers` | `5.9.0` | `./dist/helpers.d.ts` | 40 |
+| `@aura3d/ecs` | `5.9.0` | `./dist/index.d.ts` | 76 |
+| `@aura3d/editor-runtime` | `5.9.0` | `./dist/index.d.ts` | 331 |
+| `@aura3d/engine` | `5.9.0` | `./dist/engine/public/index.d.ts` | 11773 |
+| `@aura3d/engine/animation` | `5.9.0` | `./dist/animation/index.d.ts` | 530 |
+| `@aura3d/engine/assets` | `5.9.0` | `./dist/assets/browser-index.d.ts, ./dist/assets/index.d.ts` | 793 |
+| `@aura3d/engine/audio` | `5.9.0` | `./dist/audio/index.d.ts` | 314 |
+| `@aura3d/engine/controls` | `5.9.0` | `./dist/controls/index.d.ts` | 220 |
+| `@aura3d/engine/devtools` | `5.9.0` | `./dist/engine/public/devtools.d.ts` | 11395 |
+| `@aura3d/engine/ecs` | `5.9.0` | `./dist/ecs/index.d.ts` | 76 |
+| `@aura3d/engine/editor-runtime` | `5.9.0` | `./dist/editor-runtime/index.d.ts` | 331 |
+| `@aura3d/engine/game` | `5.9.0` | `./dist/game/index.d.ts` | 12247 |
+| `@aura3d/engine/game/art` | `5.9.0` | `./dist/game/art/index.d.ts` | 341 |
+| `@aura3d/engine/game/capture` | `5.9.0` | `./dist/game/capture/index.d.ts` | 11716 |
+| `@aura3d/engine/game/styles.css` | `5.9.0` | `non-code or disabled export` | 0 |
+| `@aura3d/engine/game/util` | `5.9.0` | `./dist/game/util/index.d.ts` | 2 |
+| `@aura3d/engine/geometry-tools` | `5.9.0` | `./dist/engine/public/geometry-tools.d.ts` | 113 |
+| `@aura3d/engine/input` | `5.9.0` | `./dist/input/index.d.ts` | 162 |
+| `@aura3d/engine/lighting` | `5.9.0` | `./dist/rendering/lighting/index.d.ts` | 61 |
+| `@aura3d/engine/math` | `5.9.0` | `./dist/math/index.d.ts` | 190 |
+| `@aura3d/engine/media-node` | `5.9.0` | `./dist/engine/agent-api/media-node.d.ts` | 91 |
+| `@aura3d/engine/physics` | `5.9.0` | `./dist/engine/public/browser-physics.d.ts, ./dist/physics/index.d.ts` | 283 |
+| `@aura3d/engine/physics/solverless` | `5.9.0` | `./dist/physics/solverless.d.ts` | 134 |
+| `@aura3d/engine/physics/world` | `5.9.0` | `./dist/physics/world.d.ts` | 16 |
+| `@aura3d/engine/procedural` | `5.9.0` | `./dist/engine/public/procedural.d.ts` | 76 |
+| `@aura3d/engine/renderer` | `5.9.0` | `./dist/engine/public/renderer.d.ts` | 11714 |
+| `@aura3d/engine/scatter` | `5.9.0` | `./dist/engine/agent-api/nodes/scatter.d.ts` | 13 |
+| `@aura3d/engine/scene` | `5.9.0` | `./dist/scene/index.d.ts` | 180 |
+| `@aura3d/engine/scene/math` | `5.9.0` | `./dist/scene/MathTypes.d.ts` | 36 |
+| `@aura3d/engine/scripting` | `5.9.0` | `./dist/scripting/index.d.ts` | 203 |
+| `@aura3d/engine/sculpt` | `5.9.0` | `./dist/engine/public/sculpt.d.ts` | 82 |
+| `@aura3d/engine/shader-graph-runtime` | `5.9.0` | `./dist/engine/public/shader-graph-runtime.d.ts` | 324 |
+| `@aura3d/engine/v5` | `5.9.0` | `./dist/engine/public/v5.d.ts` | 9186 |
+| `@aura3d/engine/v5/context` | `5.9.0` | `./dist/engine/public/v5-context.d.ts` | 9 |
+| `@aura3d/engine/v5/game` | `5.9.0` | `./dist/game/v5.d.ts` | 12243 |
+| `@aura3d/engine/v5/internal` | `5.9.0` | `./dist/engine/public/v5-internal.d.ts` | 453 |
+| `@aura3d/engine/v5/math/hull` | `5.9.0` | `./dist/math/independent/hull-entry.d.ts` | 11 |
+| `@aura3d/engine/worker` | `5.9.0` | `./dist/engine/public/worker.d.ts` | 88 |
+| `@aura3d/engine/workflows` | `5.9.0` | `./dist/workflows/index.d.ts` | 89 |
+| `@aura3d/input` | `5.9.0` | `./dist/index.d.ts` | 162 |
+| `@aura3d/math` | `5.9.0` | `./dist/index.d.ts` | 190 |
+| `@aura3d/math/three` | `5.9.0` | `./dist/three/index.d.ts` | 107 |
+| `@aura3d/navigation-recast` | `5.9.0` | `./dist/index.d.ts` | 16 |
+| `@aura3d/physics` | `5.9.0` | `./dist/index.d.ts` | 250 |
+| `@aura3d/physics-rapier` | `5.9.0` | `./dist/index.d.ts` | 38 |
+| `@aura3d/physics-rapier/runtime` | `5.9.0` | `./dist/runtime.d.ts` | 31 |
+| `@aura3d/physics/solverless` | `5.9.0` | `./dist/solverless.d.ts` | 134 |
+| `@aura3d/physics/world` | `5.9.0` | `./dist/world.d.ts` | 16 |
+| `@aura3d/product-studio` | `5.9.0` | `./dist/index.d.ts` | 51 |
+| `@aura3d/react` | `5.9.0` | `./dist/index.d.ts` | 51 |
+| `@aura3d/rendering` | `5.9.0` | `./dist/index.d.ts` | 4547 |
+| `@aura3d/rendering/contracts` | `5.9.0` | `./dist/contracts/index.d.ts` | 234 |
+| `@aura3d/rendering/contracts/atmosphere` | `5.9.0` | `./dist/contracts/atmosphere.d.ts` | 8 |
+| `@aura3d/rendering/contracts/blend` | `5.9.0` | `./dist/contracts/blend.d.ts` | 12 |
+| `@aura3d/rendering/contracts/core` | `5.9.0` | `./dist/contracts/core.d.ts` | 12 |
+| `@aura3d/rendering/contracts/deform` | `5.9.0` | `./dist/contracts/deform.d.ts` | 7 |
+| `@aura3d/rendering/contracts/device` | `5.9.0` | `./dist/contracts/device.d.ts` | 7 |
+| `@aura3d/rendering/contracts/environment` | `5.9.0` | `./dist/contracts/environment.d.ts` | 9 |
+| `@aura3d/rendering/contracts/flags.state` | `5.9.0` | `./dist/contracts/flags.state.d.ts` | 3 |
+| `@aura3d/rendering/contracts/frameGraph` | `5.9.0` | `./dist/contracts/frameGraph.d.ts` | 20 |
+| `@aura3d/rendering/contracts/frameUniforms` | `5.9.0` | `./dist/contracts/frameUniforms.d.ts` | 6 |
+| `@aura3d/rendering/contracts/geometry` | `5.9.0` | `./dist/contracts/geometry.d.ts` | 3 |
+| `@aura3d/rendering/contracts/index` | `5.9.0` | `./dist/contracts/index.d.ts` | 234 |
+| `@aura3d/rendering/contracts/materialLobes` | `5.9.0` | `./dist/contracts/materialLobes.d.ts` | 9 |
+| `@aura3d/rendering/contracts/output` | `5.9.0` | `./dist/contracts/output.d.ts` | 9 |
+| `@aura3d/rendering/contracts/particles` | `5.9.0` | `./dist/contracts/particles.d.ts` | 5 |
+| `@aura3d/rendering/contracts/post` | `5.9.0` | `./dist/contracts/post.d.ts` | 9 |
+| `@aura3d/rendering/contracts/program` | `5.9.0` | `./dist/contracts/program.d.ts` | 28 |
+| `@aura3d/rendering/contracts/quality` | `5.9.0` | `./dist/contracts/quality.d.ts` | 13 |
+| `@aura3d/rendering/contracts/rendererFactory` | `5.9.0` | `./dist/contracts/rendererFactory.d.ts` | 7 |
+| `@aura3d/rendering/contracts/renderItem` | `5.9.0` | `./dist/contracts/renderItem.d.ts` | 1 |
+| `@aura3d/rendering/contracts/renderSource` | `5.9.0` | `./dist/contracts/renderSource.d.ts` | 1 |
+| `@aura3d/rendering/contracts/sampling` | `5.9.0` | `./dist/contracts/sampling.d.ts` | 8 |
+| `@aura3d/rendering/contracts/shadows` | `5.9.0` | `./dist/contracts/shadows.d.ts` | 18 |
+| `@aura3d/rendering/contracts/structuralMemo` | `5.9.0` | `./dist/contracts/structuralMemo.d.ts` | 3 |
+| `@aura3d/rendering/contracts/testing/ChunkHarness` | `5.9.0` | `./dist/contracts/testing/ChunkHarness.d.ts` | 2 |
+| `@aura3d/rendering/contracts/textureFormats` | `5.9.0` | `./dist/contracts/textureFormats.d.ts` | 2 |
+| `@aura3d/rendering/contracts/velocity` | `5.9.0` | `./dist/contracts/velocity.d.ts` | 9 |
+| `@aura3d/rendering/extension-scalar-atlas` | `5.9.0` | `./dist/extension-scalar-atlas.d.ts` | 7 |
+| `@aura3d/rendering/lanes` | `5.9.0` | `./dist/lanes/index.d.ts` | 1082 |
+| `@aura3d/rendering/lighting` | `5.9.0` | `./dist/lighting/index.d.ts` | 61 |
+| `@aura3d/rendering/production-runtime` | `5.9.0` | `./dist/production-runtime/index.d.ts` | 419 |
+| `@aura3d/rendering/reference` | `5.9.0` | `./dist/reference/index.d.ts` | 115 |
+| `@aura3d/rendering/reflection-surfaces` | `5.9.0` | `./dist/reflection-surfaces.d.ts` | 17 |
+| `@aura3d/rendering/shader-graph` | `5.9.0` | `./dist/program/ShaderGraphCompiler.d.ts` | 24 |
+| `@aura3d/rendering/volumetrics` | `5.9.0` | `./dist/volumetrics.d.ts` | 50 |
+| `@aura3d/rendering/webgpu` | `5.9.0` | `./dist/webgpu.d.ts` | 225 |
+| `@aura3d/rendering/world` | `5.9.0` | `./dist/world/index.d.ts` | 174 |
+| `@aura3d/scene` | `5.9.0` | `./dist/index.d.ts` | 180 |
+| `@aura3d/scene/math` | `5.9.0` | `./dist/MathTypes.d.ts` | 36 |
+| `@aura3d/scripting` | `5.9.0` | `./dist/index.d.ts` | 203 |
+| `@aura3d/workflows` | `5.9.0` | `./dist/index.d.ts` | 89 |
 
 ## @aura3d/addons
 
-- Version: `5.8.1`
-- Packed identity: `archive:@aura3d/addons@5.8.1#contents-sha256=1029b1b212880bb1d2cdba5d6a0dab0d04a8d562c48ad8f689e41609c31bcb32`
+- Version: `5.9.0`
+- Packed identity: `archive:@aura3d/addons@5.9.0#contents-sha256=eddc72015c1d9e386c797e3d1226bd9a36dfe80d6014e809a5e87184099e4f9b`
 
 ### Export conditions
 
@@ -1273,8 +1273,8 @@ export declare function installWorkerPoolHandler<Task, Result>(port: WorkerPoolH
 
 ## @aura3d/addons/effects/AsciiOutput
 
-- Version: `5.8.1`
-- Packed identity: `archive:@aura3d/addons@5.8.1#contents-sha256=1029b1b212880bb1d2cdba5d6a0dab0d04a8d562c48ad8f689e41609c31bcb32`
+- Version: `5.9.0`
+- Packed identity: `archive:@aura3d/addons@5.9.0#contents-sha256=eddc72015c1d9e386c797e3d1226bd9a36dfe80d6014e809a5e87184099e4f9b`
 
 ### Export conditions
 
@@ -1350,8 +1350,8 @@ export declare class AsciiOutput {
 
 ## @aura3d/addons/effects/OutlineOutput
 
-- Version: `5.8.1`
-- Packed identity: `archive:@aura3d/addons@5.8.1#contents-sha256=1029b1b212880bb1d2cdba5d6a0dab0d04a8d562c48ad8f689e41609c31bcb32`
+- Version: `5.9.0`
+- Packed identity: `archive:@aura3d/addons@5.9.0#contents-sha256=eddc72015c1d9e386c797e3d1226bd9a36dfe80d6014e809a5e87184099e4f9b`
 
 ### Export conditions
 
@@ -1425,8 +1425,8 @@ export declare class OutlineOutput {
 
 ## @aura3d/addons/effects/StereoOutputs
 
-- Version: `5.8.1`
-- Packed identity: `archive:@aura3d/addons@5.8.1#contents-sha256=1029b1b212880bb1d2cdba5d6a0dab0d04a8d562c48ad8f689e41609c31bcb32`
+- Version: `5.9.0`
+- Packed identity: `archive:@aura3d/addons@5.9.0#contents-sha256=eddc72015c1d9e386c797e3d1226bd9a36dfe80d6014e809a5e87184099e4f9b`
 
 ### Export conditions
 
@@ -1548,8 +1548,8 @@ export declare class StereoOutput {
 
 ## @aura3d/addons/generators/EnvironmentGenerators
 
-- Version: `5.8.1`
-- Packed identity: `archive:@aura3d/addons@5.8.1#contents-sha256=1029b1b212880bb1d2cdba5d6a0dab0d04a8d562c48ad8f689e41609c31bcb32`
+- Version: `5.9.0`
+- Packed identity: `archive:@aura3d/addons@5.9.0#contents-sha256=eddc72015c1d9e386c797e3d1226bd9a36dfe80d6014e809a5e87184099e4f9b`
 
 ### Export conditions
 
@@ -1665,8 +1665,8 @@ export declare function generateStreetAssets(options: StreetAssetGeneratorOption
 
 ## @aura3d/addons/objects/MarchingCubes
 
-- Version: `5.8.1`
-- Packed identity: `archive:@aura3d/addons@5.8.1#contents-sha256=1029b1b212880bb1d2cdba5d6a0dab0d04a8d562c48ad8f689e41609c31bcb32`
+- Version: `5.9.0`
+- Packed identity: `archive:@aura3d/addons@5.9.0#contents-sha256=eddc72015c1d9e386c797e3d1226bd9a36dfe80d6014e809a5e87184099e4f9b`
 
 ### Export conditions
 
@@ -1762,8 +1762,8 @@ export declare function createMarchingCubes(options: MarchingCubesOptions): Marc
 
 ## @aura3d/addons/objects/SpecializedObjects
 
-- Version: `5.8.1`
-- Packed identity: `archive:@aura3d/addons@5.8.1#contents-sha256=1029b1b212880bb1d2cdba5d6a0dab0d04a8d562c48ad8f689e41609c31bcb32`
+- Version: `5.9.0`
+- Packed identity: `archive:@aura3d/addons@5.9.0#contents-sha256=eddc72015c1d9e386c797e3d1226bd9a36dfe80d6014e809a5e87184099e4f9b`
 
 ### Export conditions
 
@@ -1929,8 +1929,8 @@ export {};
 
 ## @aura3d/addons/renderers/SpatialDOMRenderer
 
-- Version: `5.8.1`
-- Packed identity: `archive:@aura3d/addons@5.8.1#contents-sha256=1029b1b212880bb1d2cdba5d6a0dab0d04a8d562c48ad8f689e41609c31bcb32`
+- Version: `5.9.0`
+- Packed identity: `archive:@aura3d/addons@5.9.0#contents-sha256=eddc72015c1d9e386c797e3d1226bd9a36dfe80d6014e809a5e87184099e4f9b`
 
 ### Export conditions
 
@@ -2022,8 +2022,8 @@ export declare class SpatialDOMRenderer {
 
 ## @aura3d/addons/renderers/VectorRenderer
 
-- Version: `5.8.1`
-- Packed identity: `archive:@aura3d/addons@5.8.1#contents-sha256=1029b1b212880bb1d2cdba5d6a0dab0d04a8d562c48ad8f689e41609c31bcb32`
+- Version: `5.9.0`
+- Packed identity: `archive:@aura3d/addons@5.9.0#contents-sha256=eddc72015c1d9e386c797e3d1226bd9a36dfe80d6014e809a5e87184099e4f9b`
 
 ### Export conditions
 
@@ -2137,8 +2137,8 @@ export {};
 
 ## @aura3d/addons/tools/Fracture
 
-- Version: `5.8.1`
-- Packed identity: `archive:@aura3d/addons@5.8.1#contents-sha256=1029b1b212880bb1d2cdba5d6a0dab0d04a8d562c48ad8f689e41609c31bcb32`
+- Version: `5.9.0`
+- Packed identity: `archive:@aura3d/addons@5.9.0#contents-sha256=eddc72015c1d9e386c797e3d1226bd9a36dfe80d6014e809a5e87184099e4f9b`
 
 ### Export conditions
 
@@ -2241,8 +2241,8 @@ export declare function fractureConvex(input: ConvexFractureInput, options?: Con
 
 ## @aura3d/addons/tools/Sculptor
 
-- Version: `5.8.1`
-- Packed identity: `archive:@aura3d/addons@5.8.1#contents-sha256=1029b1b212880bb1d2cdba5d6a0dab0d04a8d562c48ad8f689e41609c31bcb32`
+- Version: `5.9.0`
+- Packed identity: `archive:@aura3d/addons@5.9.0#contents-sha256=eddc72015c1d9e386c797e3d1226bd9a36dfe80d6014e809a5e87184099e4f9b`
 
 ### Export conditions
 
@@ -2342,8 +2342,8 @@ export declare class Sculptor {
 
 ## @aura3d/addons/tools/TubePainter
 
-- Version: `5.8.1`
-- Packed identity: `archive:@aura3d/addons@5.8.1#contents-sha256=1029b1b212880bb1d2cdba5d6a0dab0d04a8d562c48ad8f689e41609c31bcb32`
+- Version: `5.9.0`
+- Packed identity: `archive:@aura3d/addons@5.9.0#contents-sha256=eddc72015c1d9e386c797e3d1226bd9a36dfe80d6014e809a5e87184099e4f9b`
 
 ### Export conditions
 
@@ -2406,8 +2406,8 @@ export declare class TubePainter {
 
 ## @aura3d/addons/utils/WorkerPool
 
-- Version: `5.8.1`
-- Packed identity: `archive:@aura3d/addons@5.8.1#contents-sha256=1029b1b212880bb1d2cdba5d6a0dab0d04a8d562c48ad8f689e41609c31bcb32`
+- Version: `5.9.0`
+- Packed identity: `archive:@aura3d/addons@5.9.0#contents-sha256=eddc72015c1d9e386c797e3d1226bd9a36dfe80d6014e809a5e87184099e4f9b`
 
 ### Export conditions
 
@@ -2516,8 +2516,8 @@ export declare function installWorkerPoolHandler<Task, Result>(port: WorkerPoolH
 
 ## @aura3d/animation
 
-- Version: `5.8.1`
-- Packed identity: `archive:@aura3d/animation@5.8.1#contents-sha256=e80f4bdb429751e4edff1d6f8ba3034433dcb4141afe360ae656b7710c990b2b`
+- Version: `5.9.0`
+- Packed identity: `archive:@aura3d/animation@5.9.0#contents-sha256=10b7337f8de104eb3b0e039fa9d85748740e9767d2841d6bb008637ded14afbe`
 
 ### Export conditions
 
@@ -4867,11 +4867,8 @@ export declare function subclip(sourceClip: AnimationClip, name: string, startFr
  */
 export declare function trimClip(sourceClip: AnimationClip, start: number, end: number, name?: string): AnimationClip;
 /**
- * Remove interior keyframes
- * whose value equals both neighbors are redundant under linear/step
- * interpolation. Curved tracks and authored tangents are always preserved:
- * removing even a constant-valued key can change neighboring curves. The first and
- * last keys are always kept. Returns a new clip.
+ * Remove redundant interior keys from linear/step tracks. Curved tracks,
+ * authored tangents and custom interpolants are preserved. Returns a new clip.
  */
 export declare function optimize(clip: AnimationClip): AnimationClip;
 /**
@@ -5177,8 +5174,8 @@ export declare function trimTrack<T extends AnimationValue>(track: AnimationTrac
 export declare function validateTrack(track: AnimationTrack): boolean;
 /**
  * Removes keyframes that do not change the sampled curve: an interior key of a `linear` or `step`
- * track whose value equals both neighbours. Tracks with curved interpolation or authored tangents
- * are returned unchanged, because removing a key there changes the neighbouring segments.
+ * track whose value equals both neighbours. Tracks with curved interpolation, authored tangents
+ * or custom interpolants are returned unchanged.
  *
  * @example
  * import { AnimationTrack, optimizeTrack } from "@aura3d/engine/animation";
@@ -7911,8 +7908,8 @@ export declare function createThreeCompatAnimationDiagnostics(mixer: AnimationMi
 
 ## @aura3d/animation/contracts
 
-- Version: `5.8.1`
-- Packed identity: `archive:@aura3d/animation@5.8.1#contents-sha256=e80f4bdb429751e4edff1d6f8ba3034433dcb4141afe360ae656b7710c990b2b`
+- Version: `5.9.0`
+- Packed identity: `archive:@aura3d/animation@5.9.0#contents-sha256=10b7337f8de104eb3b0e039fa9d85748740e9767d2841d6bb008637ded14afbe`
 
 ### Export conditions
 
@@ -7958,8 +7955,8 @@ export declare function createPoseMixer(_options?: PoseMixerOptions): PoseMixer;
 
 ## @aura3d/animation/lanes
 
-- Version: `5.8.1`
-- Packed identity: `archive:@aura3d/animation@5.8.1#contents-sha256=e80f4bdb429751e4edff1d6f8ba3034433dcb4141afe360ae656b7710c990b2b`
+- Version: `5.9.0`
+- Packed identity: `archive:@aura3d/animation@5.9.0#contents-sha256=10b7337f8de104eb3b0e039fa9d85748740e9767d2841d6bb008637ded14afbe`
 
 ### Export conditions
 
@@ -9774,8 +9771,8 @@ export {};
 
 ## @aura3d/animation/pose
 
-- Version: `5.8.1`
-- Packed identity: `archive:@aura3d/animation@5.8.1#contents-sha256=e80f4bdb429751e4edff1d6f8ba3034433dcb4141afe360ae656b7710c990b2b`
+- Version: `5.9.0`
+- Packed identity: `archive:@aura3d/animation@5.9.0#contents-sha256=10b7337f8de104eb3b0e039fa9d85748740e9767d2841d6bb008637ded14afbe`
 
 ### Export conditions
 
@@ -9814,8 +9811,8 @@ export declare function createPoseMixer(_options?: PoseMixerOptions): PoseMixer;
 
 ## @aura3d/apps
 
-- Version: `5.8.1`
-- Packed identity: `archive:@aura3d/apps@5.8.1#contents-sha256=a52ada3ba1f535256aeae851acd6158fc2f6a482be85d82e2eb0d9559aa1dc97`
+- Version: `5.9.0`
+- Packed identity: `archive:@aura3d/apps@5.9.0#contents-sha256=d35075d142509f2bdacb9e08a7f2db13ed0d79e6164b8536e86ff885be922866`
 
 ### Export conditions
 
@@ -9879,8 +9876,8 @@ export declare function createA3DApp(options?: A3DAppOptions): Promise<A3DApp>;
 
 ## @aura3d/asset-index
 
-- Version: `5.8.1`
-- Packed identity: `archive:@aura3d/asset-index@5.8.1#contents-sha256=333b2177b2ed224b30d06a9f0277d31398315a1d16bb2426cc0fc6c67078b335`
+- Version: `5.9.0`
+- Packed identity: `archive:@aura3d/asset-index@5.9.0#contents-sha256=e21bb7d4ac91b537666216e3d943c2fae492b99fe23e257f903ee433c4d072c8`
 
 ### Export conditions
 
@@ -10617,8 +10614,8 @@ export declare function embeddingRanker(provider: EmbeddingProvider, query: stri
 
 ## @aura3d/assets
 
-- Version: `5.8.1`
-- Packed identity: `archive:@aura3d/assets@5.8.1#contents-sha256=23bfd62d579b92c0aa47d9161c97a6d2af0de08e96d6a08858217cde5b7704f7`
+- Version: `5.9.0`
+- Packed identity: `archive:@aura3d/assets@5.9.0#contents-sha256=75c06b59e984da062601a26944e7df60acc1833285772f8232f7779e6f7acc40`
 
 ### Export conditions
 
@@ -11751,6 +11748,10 @@ interface GLTFLight {
         readonly outerConeAngle?: number;
     };
 }
+/**
+ * The top-level object of a glTF 2.0 JSON document, as parsed from a `.gltf` file or the JSON chunk of a
+ * `.glb`. Indices refer to the arrays of the same document. Nothing in it has been validated.
+ */
 export interface GLTFJson {
     readonly asset?: {
         readonly version?: string;
@@ -11786,6 +11787,11 @@ export interface GLTFJson {
         };
     };
 }
+/**
+ * One glTF mesh primitive with its vertex data read into plain arrays, one row per vertex. Strips, fans and
+ * line loops are already expanded, so `indices`, when present, lists separate points, line segments or triangles.
+ * An attribute the primitive does not have is an empty array.
+ */
 export interface GLTFMeshAsset {
     /**
      * Key of this mesh primitive in the geometry, morph-target and skin lookups; distinct within one asset. It is the
@@ -11847,6 +11853,7 @@ export interface GLTFMorphTargetAsset {
     readonly normals: readonly (readonly [number, number, number])[];
     readonly tangents: readonly (readonly [number, number, number])[];
 }
+/** Size and local-space bounding box of one mesh primitive. `indexCount` is 0 for a primitive without indices. */
 export interface GLTFGeometryAsset {
     readonly vertexCount: number;
     readonly indexCount: number;
@@ -11855,6 +11862,11 @@ export interface GLTFGeometryAsset {
         readonly max: readonly [number, number, number];
     };
 }
+/**
+ * What a loaded document contains and what the loader could not use: feature tags, the extensions it
+ * declares, counts of meshes, vertices, materials, textures, animations and skins, and which compression
+ * schemes it uses. Check `unsupportedExtensions` and `unsupportedFeatures` before assuming the asset renders as authored.
+ */
 export interface GLTFLoaderDiagnostics {
     readonly schemaVersion: "gltf-loader-diagnostics";
     readonly features: readonly string[];
@@ -11924,6 +11936,21 @@ export declare function inspectRequiredEmissiveDefaultTrackLoss(lookup: GLTFAsse
     readonly pointer: string;
     readonly message: string;
 } | undefined;
+/**
+ * A loaded glTF document held as CPU data: images, materials, meshes, cameras, lights, skins and animation
+ * clips. It owns no GPU resources. `createScene()` builds a new scene graph from it each time, and the loader
+ * that produced it must `dispose` it, after which both methods throw.
+ *
+ * @example
+ * import { GLTFLoader, LoadContext, type GLTFAsset } from "@aura3d/engine/assets";
+ *
+ * const loader = new GLTFLoader();
+ * const asset: GLTFAsset = await loader.load({ url: "/models/shoe.glb" }, new LoadContext());
+ * console.log(asset.scenes.map((scene) => scene.name), asset.materialVariants.map((variant) => variant.name));
+ * const scene = asset.createScene({ materialVariant: asset.materialVariants[0]?.name });
+ * console.log(scene.root.children.length);
+ * loader.dispose(asset);
+ */
 export interface GLTFAsset {
     readonly url: string;
     readonly disposed: boolean;
@@ -11977,7 +12004,12 @@ export interface GLTFAsset {
     readonly animations: readonly AnimationClip[];
     /** @internal Images whose authored texture transforms have required pointer channels. */
     readonly requiredTextureAnimationTargets?: readonly GLTFRequiredTextureAnimationTarget[];
+    /**
+     * Build a new scene graph for one scene of the document. The caller owns the returned scene. Throws when the
+     * asset is disposed, the scene index or name does not exist, or the material variant is not defined.
+     */
     createScene(options?: GLTFSceneCreateOptions): Scene;
+    /** A JSON-safe copy of the asset, with image bytes replaced by their length. Throws when the asset is disposed. */
     toJSON(): SerializedGLTFAsset;
 }
 /** @internal Source identity needed to validate a required texture animation after decoding. */
@@ -11989,11 +12021,19 @@ export interface GLTFRequiredTextureAnimationTarget {
     readonly textureIndex: number;
     readonly imageIndex: number;
 }
+/**
+ * Which scene of the document to build and which material variant to apply. Without `sceneIndex` or
+ * `sceneName` the document's default scene is used. Passing both throws.
+ */
 export interface GLTFSceneCreateOptions {
     readonly materialVariant?: string;
     readonly sceneIndex?: number;
     readonly sceneName?: string;
 }
+/**
+ * One image of the document. `data` holds the encoded bytes for buffer-view and `data:` images, and for
+ * external images when the load had an integrity policy. Otherwise the image is fetched from `uri` when render resources are created.
+ */
 export interface GLTFImageAsset {
     readonly name: string;
     readonly uri?: string;
@@ -12004,22 +12044,29 @@ export interface GLTFImageAsset {
 export declare function gltfImageRequestOptions(asset: GLTFAsset, uri: string, overrides?: AssetRequestOptions): AssetRequestOptions;
 /** @internal Deferred image loads retain the document subscriber's progress callback. */
 export declare function gltfImageRequestProgress(asset: GLTFAsset): AssetLoadRequest["onProgress"];
+/** One glTF texture: the index of its image in `images`, the index of its sampler, and that sampler resolved to filter and wrap modes. */
 export interface GLTFTextureAsset {
     readonly name: string;
     readonly source: number;
     readonly sampler?: number;
     readonly samplerDescriptor?: GLTFSamplerAsset;
 }
+/** One scene of the document: its name (`scene-<index>` when unnamed) and the indices of its root nodes. */
 export interface GLTFSceneAsset {
     readonly name: string;
     readonly nodeIndices: readonly number[];
 }
+/** Filtering and wrapping of a texture. A sampler that omits a field gets trilinear minification, linear magnification and `"repeat"`. */
 export interface GLTFSamplerAsset {
     readonly minFilter: "nearest" | "linear" | "nearest-mipmap-nearest" | "linear-mipmap-nearest" | "nearest-mipmap-linear" | "linear-mipmap-linear";
     readonly magFilter: "nearest" | "linear";
     readonly addressU: "clamp-to-edge" | "repeat" | "mirror-repeat";
     readonly addressV: "clamp-to-edge" | "repeat" | "mirror-repeat";
 }
+/**
+ * One glTF material with every factor resolved to its value or the glTF default, and each texture reference
+ * resolved to texture, image and UV-set indices. Extension blocks are present only when the document has them.
+ */
 export interface GLTFMaterialAsset {
     /**
      * Unique within the asset. glTF material names are not unique (the Khronos
@@ -12071,15 +12118,18 @@ export interface GLTFDocumentMetadata {
     /** JSON extras as parsed from the document; consumers must treat it as untrusted data. */
     readonly extras?: unknown;
 }
+/** One `KHR_materials_variants` variant. Pass its `name` as `materialVariant` to `createScene`. */
 export interface GLTFMaterialVariantAsset {
     readonly name: string;
 }
+/** For one mesh primitive, the material it uses when a given variant is selected. */
 export interface GLTFMaterialVariantMappingAsset {
     readonly variantIndex: number;
     readonly variant: string;
     readonly materialIndex: number;
     readonly material: string;
 }
+/** `KHR_materials_clearcoat` values of a material: layer strength and roughness from 0 to 1, with optional textures. */
 export interface GLTFClearcoatMaterialExtension {
     readonly factor: number;
     readonly texture?: GLTFResolvedTextureInfo;
@@ -12099,6 +12149,7 @@ export interface GLTFBumpMaterialExtension {
     readonly factor: number;
     readonly texture?: GLTFResolvedTextureInfo;
 }
+/** `KHR_materials_transmission` values of a material: the fraction of light passing through, from 0 to 1. */
 export interface GLTFTransmissionMaterialExtension {
     readonly factor: number;
     readonly texture?: GLTFResolvedTextureInfo;
@@ -12109,18 +12160,21 @@ export interface GLTFDiffuseTransmissionMaterialExtension {
     readonly colorFactor: readonly [number, number, number];
     readonly colorTexture?: GLTFResolvedTextureInfo;
 }
+/** `KHR_materials_volume` values of a material: thickness, and the colour and distance of absorption inside the volume. */
 export interface GLTFVolumeMaterialExtension {
     readonly thicknessFactor: number;
     readonly thicknessTexture?: GLTFResolvedTextureInfo;
     readonly attenuationDistance: number;
     readonly attenuationColor: readonly [number, number, number];
 }
+/** `KHR_materials_specular` values of a material: specular strength from 0 to 1 and a linear RGB tint. */
 export interface GLTFSpecularMaterialExtension {
     readonly factor: number;
     readonly texture?: GLTFResolvedTextureInfo;
     readonly colorFactor: readonly [number, number, number];
     readonly colorTexture?: GLTFResolvedTextureInfo;
 }
+/** The archived `KHR_materials_pbrSpecularGlossiness` values of a material. The loader also converts them to a metallic-roughness material. */
 export interface GLTFPBRSpecularGlossinessMaterialExtension {
     readonly diffuseFactor: readonly [number, number, number, number];
     readonly diffuseTexture?: GLTFResolvedTextureInfo;
@@ -12128,6 +12182,7 @@ export interface GLTFPBRSpecularGlossinessMaterialExtension {
     readonly glossinessFactor: number;
     readonly specularGlossinessTexture?: GLTFResolvedTextureInfo;
 }
+/** `KHR_materials_sheen` values of a material: a linear RGB sheen colour and its roughness from 0 to 1. */
 export interface GLTFSheenMaterialExtension {
     readonly colorFactor: readonly [number, number, number];
     readonly colorTexture?: GLTFResolvedTextureInfo;
@@ -12147,6 +12202,11 @@ export interface GLTFIridescenceMaterialExtension {
     readonly thicknessMaximum: number;
     readonly thicknessTexture?: GLTFResolvedTextureInfo;
 }
+/**
+ * One `KHR_lights_punctual` light definition. `color` is linear RGB and `intensity` is as authored. For point
+ * and spot lights, `authoredRange` distinguishes an unlimited glTF light from the scene's fallback `range` of 10.
+ * Spot cone angles are in radians (defaults 0 inner and pi / 4 outer).
+ */
 export interface GLTFLightAsset {
     readonly name: string;
     readonly type: "directional" | "point" | "spot";
@@ -12171,6 +12231,7 @@ export interface GLTFLightAsset {
      */
     readonly authoredRange?: number;
 }
+/** One glTF camera definition. `yfov` is in radians. A perspective camera without `zfar` gets 1000 and without `aspectRatio` gets 1. */
 export interface GLTFCameraAsset {
     readonly name: string;
     readonly type: "perspective" | "orthographic";
@@ -12187,6 +12248,10 @@ export interface GLTFCameraAsset {
         readonly zfar: number;
     };
 }
+/**
+ * A material's reference to a texture: its index in `textures`, the index of that texture's image in
+ * `images`, the UV set it samples, and its `KHR_texture_transform` when present.
+ */
 export interface GLTFResolvedTextureInfo {
     readonly texture: number;
     readonly image: number;
@@ -12198,6 +12263,7 @@ export interface GLTFResolvedTextureTransform {
     readonly scale: readonly [number, number];
     readonly rotation: number;
 }
+/** One glTF skin: joint node indices and names in palette order, inverse bind matrices, and a `Skeleton` built from them. */
 export interface GLTFSkinAsset {
     readonly name: string;
     readonly joints: readonly number[];
@@ -12208,6 +12274,10 @@ export interface GLTFSkinAsset {
     readonly jointBindMatrices: readonly Mat4[];
     readonly skinningPalette?: SkinningPalette;
 }
+/**
+ * The JSON-safe form of a {@link GLTFAsset} returned by `toJSON()`. Image bytes are reduced to `byteLength`,
+ * skeletons to plain bone records and animation clips to their serialized form.
+ */
 export interface SerializedGLTFAsset {
     readonly url: string;
     readonly loaderDiagnostics: GLTFLoaderDiagnostics;
@@ -12242,6 +12312,7 @@ export interface SerializedGLTFAsset {
     }[];
     readonly animations: readonly SerializedAnimationClip[];
 }
+/** What the loader tells a meshopt decoder about one compressed buffer view: how many elements of `byteStride` bytes to produce, and the meshopt mode and filter. */
 export interface GLTFMeshoptDecodeDescriptor {
     readonly bufferViewIndex: number;
     readonly byteStride: number;
@@ -12249,22 +12320,45 @@ export interface GLTFMeshoptDecodeDescriptor {
     readonly mode: "ATTRIBUTES" | "TRIANGLES" | "INDICES";
     readonly filter: "NONE" | "OCTAHEDRAL" | "QUATERNION" | "EXPONENTIAL" | "COLOR";
 }
+/** Callback that decompresses one meshopt-compressed buffer view and returns exactly `count * byteStride` bytes. Build one with {@link createMeshoptDecoder}. */
 export type GLTFMeshoptDecoder = (source: Uint8Array, descriptor: GLTFMeshoptDecodeDescriptor) => ArrayBuffer | Uint8Array | Promise<ArrayBuffer | Uint8Array>;
+/** What the loader tells a Draco decoder about one compressed primitive: where it is in the document and the Draco attribute id of each glTF attribute. */
 export interface GLTFDracoDecodeDescriptor {
     readonly meshIndex: number;
     readonly primitiveIndex: number;
     readonly bufferViewIndex: number;
     readonly attributes: Readonly<Record<string, number>>;
 }
+/** A Draco decoder's output: one row of numbers per vertex for each requested attribute, and triangle indices when the mesh has faces. */
 export interface GLTFDracoDecodedPrimitive {
     readonly attributes: Readonly<Record<string, readonly (readonly number[])[]>>;
     readonly indices?: readonly number[];
 }
+/** Callback that decodes one `KHR_draco_mesh_compression` primitive. Build one with {@link createDracoDecoder}. */
 export type GLTFDracoDecoder = (source: Uint8Array, descriptor: GLTFDracoDecodeDescriptor) => GLTFDracoDecodedPrimitive | Promise<GLTFDracoDecodedPrimitive>;
+/** Decoders for compressed geometry. A document that uses meshopt or Draco compression fails to load unless the matching decoder is supplied. */
 export interface GLTFLoaderOptions {
     readonly meshoptDecoder?: GLTFMeshoptDecoder;
     readonly dracoDecoder?: GLTFDracoDecoder;
 }
+/**
+ * Asset loader of type `"gltf"` for `.gltf` and `.glb` URLs and `data:model/gltf` URIs. It reads glTF 2.x:
+ * all seven primitive modes, sparse accessors, skins, morph targets, animations, cameras and the extensions
+ * in {@link GLTF_SUPPORTED_EXTENSION_NAMES}. A required extension outside
+ * {@link GLTF_REQUIRED_ACCEPTED_EXTENSION_NAMES}, another glTF version or a malformed document rejects the
+ * load. Optional content it cannot use is listed in `loaderDiagnostics`. Call `dispose(asset)` when done.
+ *
+ * @example
+ * import { AssetManager, GLTFLoader, type GLTFAsset } from "@aura3d/engine/assets";
+ *
+ * const manager = new AssetManager({ credentials: "omit" });
+ * manager.register(new GLTFLoader());
+ * const robot = await manager.load<GLTFAsset>("/models/robot.glb");
+ * const scene = robot.value.createScene();
+ * console.log(robot.value.meshes.length, robot.value.animations.length, scene.root.children.length);
+ * console.log(robot.value.loaderDiagnostics.unsupportedFeatures);
+ * await robot.release(); // disposes the asset
+ */
 export declare class GLTFLoader implements AssetLoader<GLTFAsset> {
     private readonly options;
     readonly type = "gltf";
@@ -12288,14 +12382,33 @@ export interface GLTFMaterialVariantSceneState {
  * Save step: validate a variant switch against the loaded variant list and produce the
  * persisted scene-state JSON value. Throws naming the variant when it is not defined —
  * no silent no-ops.
+ *
+ * @example
+ * import { GLTFLoader, LoadContext, serializeMaterialVariantSelection } from "@aura3d/engine/assets";
+ *
+ * const asset = await new GLTFLoader().load({ url: "/models/shoe.glb" }, new LoadContext());
+ * const state = serializeMaterialVariantSelection("midnight", asset.materialVariants);
+ * localStorage.setItem("shoe-variant", JSON.stringify(state)); // {"schemaVersion":"gltf-material-variant-state","selectedVariant":"midnight"}
  */
 export declare function serializeMaterialVariantSelection(selectedVariant: string | undefined, materialVariants: readonly GLTFMaterialVariantAsset[]): GLTFMaterialVariantSceneState;
 /**
  * Reload step: parse persisted scene-state JSON back into a selection the loader's scene
  * options (`selectedVariant`) accept. Throws on schema mismatch or unknown variant names.
+ *
+ * @example
+ * import { GLTFLoader, LoadContext, parseMaterialVariantSelection } from "@aura3d/engine/assets";
+ *
+ * const asset = await new GLTFLoader().load({ url: "/models/shoe.glb" }, new LoadContext());
+ * const saved: unknown = JSON.parse(localStorage.getItem("shoe-variant") ?? '{"schemaVersion":"gltf-material-variant-state"}');
+ * const materialVariant = parseMaterialVariantSelection(saved, asset.materialVariants);
+ * const scene = asset.createScene({ materialVariant });
  */
 export declare function parseMaterialVariantSelection(state: unknown, materialVariants: readonly GLTFMaterialVariantAsset[]): string | undefined;
 declare const GLTF_MESHOPT_EXTENSION_NAMES: readonly ["EXT_meshopt_compression", "KHR_meshopt_compression"];
+/**
+ * Running totals that {@link normalizeSkinWeights} adds to: vertices bound rigidly to the first joint
+ * because their usable weights were effectively zero, and vertices whose weights were rescaled.
+ */
 export interface SkinWeightNormalizationStats {
     degenerate: number;
     rescaled: number;
@@ -12315,6 +12428,14 @@ export interface SkinWeightNormalizationStats {
  * Component proportions are preserved regardless of the source accessor
  * componentType (FLOAT 5126, or normalized UNSIGNED_BYTE 5121 / UNSIGNED_SHORT
  * 5123), so integer-encoded weights normalize correctly without extra handling.
+ *
+ * @example
+ * import { normalizeSkinWeights } from "@aura3d/engine/assets";
+ *
+ * const stats = { degenerate: 0, rescaled: 0 };
+ * normalizeSkinWeights([2, 2, 0, 0], stats); // [0.5, 0.5, 0, 0]
+ * normalizeSkinWeights([0, 0, 0, 0], stats); // [1, 0, 0, 0]
+ * console.log(stats); // { degenerate: 1, rescaled: 1 }
  */
 export declare function normalizeSkinWeights(weights: readonly [number, number, number, number], stats?: SkinWeightNormalizationStats): readonly [number, number, number, number];
 /**
@@ -12340,7 +12461,37 @@ export interface GLTFAnimationPointerBinding {
     readonly target: string;
     readonly valueType: TrackValueType;
 }
+/**
+ * Maps a `KHR_animation_pointer` JSON pointer to the animation track target the runtime uses, and the value
+ * type of that track. Returns `undefined` for a pointer outside the supported subset or one that names a
+ * missing node, material or light. It reads the document only and performs no I/O.
+ *
+ * @example
+ * import { resolveAnimationPointerBinding, type GLTFJson } from "@aura3d/engine/assets";
+ *
+ * const json: GLTFJson = { asset: { version: "2.0" }, nodes: [{ name: "door" }], materials: [{ name: "paint" }] };
+ * resolveAnimationPointerBinding(json, "/nodes/0/rotation");
+ * // { pointer: "/nodes/0/rotation", target: "door.rotation", valueType: "quaternion" }
+ * resolveAnimationPointerBinding(json, "/cameras/0/perspective/yfov"); // undefined
+ */
 export declare function resolveAnimationPointerBinding(json: GLTFJson, pointer: string): GLTFAnimationPointerBinding | undefined;
+/**
+ * Downloads a glTF document, buffer or image under the request's policy. Concurrent calls for the same URL
+ * with the same shareable request identity use one transport, and each caller receives its own copy of the
+ * bytes. An HTTP error rejects with `describeFailure(status)` as the message and a `status` property. A
+ * network failure is retried once with `cache: "no-store"`. Aborting rejects only that caller.
+ *
+ * @example
+ * import { fetchGltfBytesShared } from "@aura3d/engine/assets";
+ *
+ * const bytes = await fetchGltfBytesShared(
+ *   "https://cdn.example.com/models/robot.glb",
+ *   "document",
+ *   { url: "https://cdn.example.com/models/robot.glb", credentials: "omit", onProgress: (event) => console.log(event.loadedBytes) },
+ *   (status) => `robot.glb request failed with ${status}`
+ * );
+ * console.log(bytes.byteLength);
+ */
 export declare function fetchGltfBytesShared(url: string, phase: AssetLoadProgress["phase"], request: AssetLoadRequest, describeFailure: (status: number) => string): Promise<ArrayBuffer>;
 /**
  * Resolve a non-data glTF dependency URI against its document. Unparsable
@@ -12362,6 +12513,18 @@ export interface GLBDocumentInspection {
     readonly jsonChunkBytes: number;
     readonly byteLength: number;
 }
+/**
+ * Reads the header and JSON chunk of a binary glTF (GLB version 2) container. It throws when the buffer is
+ * shorter than 20 bytes, the magic or version is wrong, the declared length differs from the buffer length,
+ * or the chunk layout is malformed. It does not validate the glTF document or return its binary chunk. `url` is only a label.
+ *
+ * @example
+ * import { parseGlbDocument } from "@aura3d/engine/assets";
+ *
+ * const data = await (await fetch("/models/robot.glb")).arrayBuffer();
+ * const { json, version, jsonChunkBytes, byteLength } = parseGlbDocument(data, "/models/robot.glb");
+ * console.log(version, jsonChunkBytes, byteLength, json.meshes?.length, json.extensionsUsed);
+ */
 export declare function parseGlbDocument(data: ArrayBuffer, url?: string): GLBDocumentInspection;
 export declare function parseGLTFRuntimeMaterialKey(key: string): GLTFRuntimeMaterialKey;
 export {};
@@ -12720,8 +12883,19 @@ export {};
 ### `./dist/GLTFExtensionSupport.d.ts`
 
 ```ts
+/** The area of glTF an extension affects. */
 export type GLTFExtensionSupportFamily = "texture" | "geometry" | "material" | "animation" | "scene" | "compression";
+/**
+ * Overall support level of an extension: `"runtime-supported"` is supported beyond diagnostics, `"decoder-required"`
+ * needs a decoder, `"parsed-with-limits"` is read and mapped with the limits listed on
+ * its entry, `"diagnostic-only"` is recognised and reported, and `"unsupported"` is not known to the loader.
+ */
 export type GLTFExtensionSupportStatus = "runtime-supported" | "decoder-required" | "parsed-with-limits" | "diagnostic-only" | "unsupported";
+/**
+ * What the loader does with one glTF extension, stage by stage. `requiredAccepted` says whether a document
+ * that lists the extension under `extensionsRequired` still loads. `knownLimits` describes, in sentences,
+ * what is not covered.
+ */
 export interface GLTFExtensionSupportEntry {
     readonly name: string;
     readonly family: GLTFExtensionSupportFamily;
@@ -12738,6 +12912,10 @@ export interface GLTFExtensionSupportEntry {
     readonly decoder?: "draco" | "meshopt" | "ktx2-basis";
     readonly knownLimits: readonly string[];
 }
+/**
+ * The support entries for the extensions one document declares, grouped by status, plus the names that are
+ * not supported at all (`unsupportedUsed`) and the required ones that make the load fail (`unsupportedRequired`).
+ */
 export interface GLTFExtensionSupportEvaluation {
     readonly schemaVersion: "gltf-extension-support";
     readonly requested: readonly GLTFExtensionSupportEntry[];
@@ -12750,15 +12928,53 @@ export interface GLTFExtensionSupportEvaluation {
     readonly notAcceptedUsed: readonly string[];
     readonly decoderRequired: readonly GLTFExtensionSupportEntry[];
 }
+/**
+ * One entry per glTF extension the loader knows, with its support level at parse, runtime and render time
+ * and its known limits. An extension that is absent from this list is not supported.
+ *
+ * @example
+ * import { GLTF_EXTENSION_SUPPORT_MATRIX } from "@aura3d/engine/assets";
+ *
+ * const needDecoder = GLTF_EXTENSION_SUPPORT_MATRIX.filter((entry) => entry.decoder !== undefined);
+ * for (const entry of needDecoder) console.log(entry.name, entry.decoder, entry.knownLimits[0]);
+ */
 export declare const GLTF_EXTENSION_SUPPORT_MATRIX: readonly GLTFExtensionSupportEntry[];
 /** Recognized loader extensions; inclusion does not imply complete runtime or render support. */
 export declare const GLTF_SUPPORTED_EXTENSION_NAMES: string[];
+/** Names of the extensions whose status is `"runtime-supported"`. */
 export declare const GLTF_RUNTIME_SUPPORTED_EXTENSION_NAMES: readonly string[];
+/** Names of the extensions that need a Draco, meshopt or KTX2 decoder during loading or render-resource creation. */
 export declare const GLTF_DECODER_REQUIRED_EXTENSION_NAMES: readonly string[];
+/** Names of the extensions that are read and mapped to materials or animation with documented limits. */
 export declare const GLTF_PARSED_WITH_LIMITS_EXTENSION_NAMES: readonly string[];
+/** Names of the extensions that are recognised and reported but not applied. Empty when the matrix has no such entry. */
 export declare const GLTF_DIAGNOSTIC_ONLY_EXTENSION_NAMES: readonly string[];
+/** Names of the extensions a document may list under `extensionsRequired`. Any other required extension makes {@link GLTFLoader} reject the document. */
 export declare const GLTF_REQUIRED_ACCEPTED_EXTENSION_NAMES: string[];
+/**
+ * Looks up one extension by its exact name. An unknown name returns an entry with status `"unsupported"` and
+ * `requiredAccepted: false`, never `undefined`.
+ *
+ * @example
+ * import { getGLTFExtensionSupport } from "@aura3d/engine/assets";
+ *
+ * const basis = getGLTFExtensionSupport("KHR_texture_basisu");
+ * console.log(basis.status, basis.decoder); // "decoder-required" "ktx2-basis"
+ * console.log(getGLTFExtensionSupport("VENDOR_custom").status); // "unsupported"
+ */
 export declare function getGLTFExtensionSupport(name: string): GLTFExtensionSupportEntry;
+/**
+ * Classifies the `extensionsUsed` and `extensionsRequired` lists of a glTF document against the support
+ * matrix. {@link GLTFLoader} runs this on every load, rejects when `unsupportedRequired` is not empty, and
+ * puts the result in `loaderDiagnostics.extensionSupport`.
+ *
+ * @example
+ * import { evaluateGLTFExtensionSupport } from "@aura3d/engine/assets";
+ *
+ * const report = evaluateGLTFExtensionSupport(["KHR_draco_mesh_compression", "VENDOR_custom"], ["KHR_draco_mesh_compression"]);
+ * console.log(report.decoderRequired.map((entry) => entry.decoder)); // ["draco"]
+ * console.log(report.unsupportedUsed, report.unsupportedRequired);   // ["VENDOR_custom"] []
+ */
 export declare function evaluateGLTFExtensionSupport(extensionsUsed?: readonly string[], extensionsRequired?: readonly string[]): GLTFExtensionSupportEvaluation;
 //# sourceMappingURL=GLTFExtensionSupport.d.ts.map
 ```
@@ -17898,8 +18114,8 @@ export { HDRLoaderThreeCompat as HDRLoader } from "./loaders/HDRLoader.js";
 
 ## @aura3d/assets/browser
 
-- Version: `5.8.1`
-- Packed identity: `archive:@aura3d/assets@5.8.1#contents-sha256=23bfd62d579b92c0aa47d9161c97a6d2af0de08e96d6a08858217cde5b7704f7`
+- Version: `5.9.0`
+- Packed identity: `archive:@aura3d/assets@5.9.0#contents-sha256=75c06b59e984da062601a26944e7df60acc1833285772f8232f7779e6f7acc40`
 
 ### Export conditions
 
@@ -19030,6 +19246,10 @@ interface GLTFLight {
         readonly outerConeAngle?: number;
     };
 }
+/**
+ * The top-level object of a glTF 2.0 JSON document, as parsed from a `.gltf` file or the JSON chunk of a
+ * `.glb`. Indices refer to the arrays of the same document. Nothing in it has been validated.
+ */
 export interface GLTFJson {
     readonly asset?: {
         readonly version?: string;
@@ -19065,6 +19285,11 @@ export interface GLTFJson {
         };
     };
 }
+/**
+ * One glTF mesh primitive with its vertex data read into plain arrays, one row per vertex. Strips, fans and
+ * line loops are already expanded, so `indices`, when present, lists separate points, line segments or triangles.
+ * An attribute the primitive does not have is an empty array.
+ */
 export interface GLTFMeshAsset {
     /**
      * Key of this mesh primitive in the geometry, morph-target and skin lookups; distinct within one asset. It is the
@@ -19126,6 +19351,7 @@ export interface GLTFMorphTargetAsset {
     readonly normals: readonly (readonly [number, number, number])[];
     readonly tangents: readonly (readonly [number, number, number])[];
 }
+/** Size and local-space bounding box of one mesh primitive. `indexCount` is 0 for a primitive without indices. */
 export interface GLTFGeometryAsset {
     readonly vertexCount: number;
     readonly indexCount: number;
@@ -19134,6 +19360,11 @@ export interface GLTFGeometryAsset {
         readonly max: readonly [number, number, number];
     };
 }
+/**
+ * What a loaded document contains and what the loader could not use: feature tags, the extensions it
+ * declares, counts of meshes, vertices, materials, textures, animations and skins, and which compression
+ * schemes it uses. Check `unsupportedExtensions` and `unsupportedFeatures` before assuming the asset renders as authored.
+ */
 export interface GLTFLoaderDiagnostics {
     readonly schemaVersion: "gltf-loader-diagnostics";
     readonly features: readonly string[];
@@ -19203,6 +19434,21 @@ export declare function inspectRequiredEmissiveDefaultTrackLoss(lookup: GLTFAsse
     readonly pointer: string;
     readonly message: string;
 } | undefined;
+/**
+ * A loaded glTF document held as CPU data: images, materials, meshes, cameras, lights, skins and animation
+ * clips. It owns no GPU resources. `createScene()` builds a new scene graph from it each time, and the loader
+ * that produced it must `dispose` it, after which both methods throw.
+ *
+ * @example
+ * import { GLTFLoader, LoadContext, type GLTFAsset } from "@aura3d/engine/assets";
+ *
+ * const loader = new GLTFLoader();
+ * const asset: GLTFAsset = await loader.load({ url: "/models/shoe.glb" }, new LoadContext());
+ * console.log(asset.scenes.map((scene) => scene.name), asset.materialVariants.map((variant) => variant.name));
+ * const scene = asset.createScene({ materialVariant: asset.materialVariants[0]?.name });
+ * console.log(scene.root.children.length);
+ * loader.dispose(asset);
+ */
 export interface GLTFAsset {
     readonly url: string;
     readonly disposed: boolean;
@@ -19256,7 +19502,12 @@ export interface GLTFAsset {
     readonly animations: readonly AnimationClip[];
     /** @internal Images whose authored texture transforms have required pointer channels. */
     readonly requiredTextureAnimationTargets?: readonly GLTFRequiredTextureAnimationTarget[];
+    /**
+     * Build a new scene graph for one scene of the document. The caller owns the returned scene. Throws when the
+     * asset is disposed, the scene index or name does not exist, or the material variant is not defined.
+     */
     createScene(options?: GLTFSceneCreateOptions): Scene;
+    /** A JSON-safe copy of the asset, with image bytes replaced by their length. Throws when the asset is disposed. */
     toJSON(): SerializedGLTFAsset;
 }
 /** @internal Source identity needed to validate a required texture animation after decoding. */
@@ -19268,11 +19519,19 @@ export interface GLTFRequiredTextureAnimationTarget {
     readonly textureIndex: number;
     readonly imageIndex: number;
 }
+/**
+ * Which scene of the document to build and which material variant to apply. Without `sceneIndex` or
+ * `sceneName` the document's default scene is used. Passing both throws.
+ */
 export interface GLTFSceneCreateOptions {
     readonly materialVariant?: string;
     readonly sceneIndex?: number;
     readonly sceneName?: string;
 }
+/**
+ * One image of the document. `data` holds the encoded bytes for buffer-view and `data:` images, and for
+ * external images when the load had an integrity policy. Otherwise the image is fetched from `uri` when render resources are created.
+ */
 export interface GLTFImageAsset {
     readonly name: string;
     readonly uri?: string;
@@ -19283,22 +19542,29 @@ export interface GLTFImageAsset {
 export declare function gltfImageRequestOptions(asset: GLTFAsset, uri: string, overrides?: AssetRequestOptions): AssetRequestOptions;
 /** @internal Deferred image loads retain the document subscriber's progress callback. */
 export declare function gltfImageRequestProgress(asset: GLTFAsset): AssetLoadRequest["onProgress"];
+/** One glTF texture: the index of its image in `images`, the index of its sampler, and that sampler resolved to filter and wrap modes. */
 export interface GLTFTextureAsset {
     readonly name: string;
     readonly source: number;
     readonly sampler?: number;
     readonly samplerDescriptor?: GLTFSamplerAsset;
 }
+/** One scene of the document: its name (`scene-<index>` when unnamed) and the indices of its root nodes. */
 export interface GLTFSceneAsset {
     readonly name: string;
     readonly nodeIndices: readonly number[];
 }
+/** Filtering and wrapping of a texture. A sampler that omits a field gets trilinear minification, linear magnification and `"repeat"`. */
 export interface GLTFSamplerAsset {
     readonly minFilter: "nearest" | "linear" | "nearest-mipmap-nearest" | "linear-mipmap-nearest" | "nearest-mipmap-linear" | "linear-mipmap-linear";
     readonly magFilter: "nearest" | "linear";
     readonly addressU: "clamp-to-edge" | "repeat" | "mirror-repeat";
     readonly addressV: "clamp-to-edge" | "repeat" | "mirror-repeat";
 }
+/**
+ * One glTF material with every factor resolved to its value or the glTF default, and each texture reference
+ * resolved to texture, image and UV-set indices. Extension blocks are present only when the document has them.
+ */
 export interface GLTFMaterialAsset {
     /**
      * Unique within the asset. glTF material names are not unique (the Khronos
@@ -19350,15 +19616,18 @@ export interface GLTFDocumentMetadata {
     /** JSON extras as parsed from the document; consumers must treat it as untrusted data. */
     readonly extras?: unknown;
 }
+/** One `KHR_materials_variants` variant. Pass its `name` as `materialVariant` to `createScene`. */
 export interface GLTFMaterialVariantAsset {
     readonly name: string;
 }
+/** For one mesh primitive, the material it uses when a given variant is selected. */
 export interface GLTFMaterialVariantMappingAsset {
     readonly variantIndex: number;
     readonly variant: string;
     readonly materialIndex: number;
     readonly material: string;
 }
+/** `KHR_materials_clearcoat` values of a material: layer strength and roughness from 0 to 1, with optional textures. */
 export interface GLTFClearcoatMaterialExtension {
     readonly factor: number;
     readonly texture?: GLTFResolvedTextureInfo;
@@ -19378,6 +19647,7 @@ export interface GLTFBumpMaterialExtension {
     readonly factor: number;
     readonly texture?: GLTFResolvedTextureInfo;
 }
+/** `KHR_materials_transmission` values of a material: the fraction of light passing through, from 0 to 1. */
 export interface GLTFTransmissionMaterialExtension {
     readonly factor: number;
     readonly texture?: GLTFResolvedTextureInfo;
@@ -19388,18 +19658,21 @@ export interface GLTFDiffuseTransmissionMaterialExtension {
     readonly colorFactor: readonly [number, number, number];
     readonly colorTexture?: GLTFResolvedTextureInfo;
 }
+/** `KHR_materials_volume` values of a material: thickness, and the colour and distance of absorption inside the volume. */
 export interface GLTFVolumeMaterialExtension {
     readonly thicknessFactor: number;
     readonly thicknessTexture?: GLTFResolvedTextureInfo;
     readonly attenuationDistance: number;
     readonly attenuationColor: readonly [number, number, number];
 }
+/** `KHR_materials_specular` values of a material: specular strength from 0 to 1 and a linear RGB tint. */
 export interface GLTFSpecularMaterialExtension {
     readonly factor: number;
     readonly texture?: GLTFResolvedTextureInfo;
     readonly colorFactor: readonly [number, number, number];
     readonly colorTexture?: GLTFResolvedTextureInfo;
 }
+/** The archived `KHR_materials_pbrSpecularGlossiness` values of a material. The loader also converts them to a metallic-roughness material. */
 export interface GLTFPBRSpecularGlossinessMaterialExtension {
     readonly diffuseFactor: readonly [number, number, number, number];
     readonly diffuseTexture?: GLTFResolvedTextureInfo;
@@ -19407,6 +19680,7 @@ export interface GLTFPBRSpecularGlossinessMaterialExtension {
     readonly glossinessFactor: number;
     readonly specularGlossinessTexture?: GLTFResolvedTextureInfo;
 }
+/** `KHR_materials_sheen` values of a material: a linear RGB sheen colour and its roughness from 0 to 1. */
 export interface GLTFSheenMaterialExtension {
     readonly colorFactor: readonly [number, number, number];
     readonly colorTexture?: GLTFResolvedTextureInfo;
@@ -19426,6 +19700,11 @@ export interface GLTFIridescenceMaterialExtension {
     readonly thicknessMaximum: number;
     readonly thicknessTexture?: GLTFResolvedTextureInfo;
 }
+/**
+ * One `KHR_lights_punctual` light definition. `color` is linear RGB and `intensity` is as authored. For point
+ * and spot lights, `authoredRange` distinguishes an unlimited glTF light from the scene's fallback `range` of 10.
+ * Spot cone angles are in radians (defaults 0 inner and pi / 4 outer).
+ */
 export interface GLTFLightAsset {
     readonly name: string;
     readonly type: "directional" | "point" | "spot";
@@ -19450,6 +19729,7 @@ export interface GLTFLightAsset {
      */
     readonly authoredRange?: number;
 }
+/** One glTF camera definition. `yfov` is in radians. A perspective camera without `zfar` gets 1000 and without `aspectRatio` gets 1. */
 export interface GLTFCameraAsset {
     readonly name: string;
     readonly type: "perspective" | "orthographic";
@@ -19466,6 +19746,10 @@ export interface GLTFCameraAsset {
         readonly zfar: number;
     };
 }
+/**
+ * A material's reference to a texture: its index in `textures`, the index of that texture's image in
+ * `images`, the UV set it samples, and its `KHR_texture_transform` when present.
+ */
 export interface GLTFResolvedTextureInfo {
     readonly texture: number;
     readonly image: number;
@@ -19477,6 +19761,7 @@ export interface GLTFResolvedTextureTransform {
     readonly scale: readonly [number, number];
     readonly rotation: number;
 }
+/** One glTF skin: joint node indices and names in palette order, inverse bind matrices, and a `Skeleton` built from them. */
 export interface GLTFSkinAsset {
     readonly name: string;
     readonly joints: readonly number[];
@@ -19487,6 +19772,10 @@ export interface GLTFSkinAsset {
     readonly jointBindMatrices: readonly Mat4[];
     readonly skinningPalette?: SkinningPalette;
 }
+/**
+ * The JSON-safe form of a {@link GLTFAsset} returned by `toJSON()`. Image bytes are reduced to `byteLength`,
+ * skeletons to plain bone records and animation clips to their serialized form.
+ */
 export interface SerializedGLTFAsset {
     readonly url: string;
     readonly loaderDiagnostics: GLTFLoaderDiagnostics;
@@ -19521,6 +19810,7 @@ export interface SerializedGLTFAsset {
     }[];
     readonly animations: readonly SerializedAnimationClip[];
 }
+/** What the loader tells a meshopt decoder about one compressed buffer view: how many elements of `byteStride` bytes to produce, and the meshopt mode and filter. */
 export interface GLTFMeshoptDecodeDescriptor {
     readonly bufferViewIndex: number;
     readonly byteStride: number;
@@ -19528,22 +19818,45 @@ export interface GLTFMeshoptDecodeDescriptor {
     readonly mode: "ATTRIBUTES" | "TRIANGLES" | "INDICES";
     readonly filter: "NONE" | "OCTAHEDRAL" | "QUATERNION" | "EXPONENTIAL" | "COLOR";
 }
+/** Callback that decompresses one meshopt-compressed buffer view and returns exactly `count * byteStride` bytes. Build one with {@link createMeshoptDecoder}. */
 export type GLTFMeshoptDecoder = (source: Uint8Array, descriptor: GLTFMeshoptDecodeDescriptor) => ArrayBuffer | Uint8Array | Promise<ArrayBuffer | Uint8Array>;
+/** What the loader tells a Draco decoder about one compressed primitive: where it is in the document and the Draco attribute id of each glTF attribute. */
 export interface GLTFDracoDecodeDescriptor {
     readonly meshIndex: number;
     readonly primitiveIndex: number;
     readonly bufferViewIndex: number;
     readonly attributes: Readonly<Record<string, number>>;
 }
+/** A Draco decoder's output: one row of numbers per vertex for each requested attribute, and triangle indices when the mesh has faces. */
 export interface GLTFDracoDecodedPrimitive {
     readonly attributes: Readonly<Record<string, readonly (readonly number[])[]>>;
     readonly indices?: readonly number[];
 }
+/** Callback that decodes one `KHR_draco_mesh_compression` primitive. Build one with {@link createDracoDecoder}. */
 export type GLTFDracoDecoder = (source: Uint8Array, descriptor: GLTFDracoDecodeDescriptor) => GLTFDracoDecodedPrimitive | Promise<GLTFDracoDecodedPrimitive>;
+/** Decoders for compressed geometry. A document that uses meshopt or Draco compression fails to load unless the matching decoder is supplied. */
 export interface GLTFLoaderOptions {
     readonly meshoptDecoder?: GLTFMeshoptDecoder;
     readonly dracoDecoder?: GLTFDracoDecoder;
 }
+/**
+ * Asset loader of type `"gltf"` for `.gltf` and `.glb` URLs and `data:model/gltf` URIs. It reads glTF 2.x:
+ * all seven primitive modes, sparse accessors, skins, morph targets, animations, cameras and the extensions
+ * in {@link GLTF_SUPPORTED_EXTENSION_NAMES}. A required extension outside
+ * {@link GLTF_REQUIRED_ACCEPTED_EXTENSION_NAMES}, another glTF version or a malformed document rejects the
+ * load. Optional content it cannot use is listed in `loaderDiagnostics`. Call `dispose(asset)` when done.
+ *
+ * @example
+ * import { AssetManager, GLTFLoader, type GLTFAsset } from "@aura3d/engine/assets";
+ *
+ * const manager = new AssetManager({ credentials: "omit" });
+ * manager.register(new GLTFLoader());
+ * const robot = await manager.load<GLTFAsset>("/models/robot.glb");
+ * const scene = robot.value.createScene();
+ * console.log(robot.value.meshes.length, robot.value.animations.length, scene.root.children.length);
+ * console.log(robot.value.loaderDiagnostics.unsupportedFeatures);
+ * await robot.release(); // disposes the asset
+ */
 export declare class GLTFLoader implements AssetLoader<GLTFAsset> {
     private readonly options;
     readonly type = "gltf";
@@ -19567,14 +19880,33 @@ export interface GLTFMaterialVariantSceneState {
  * Save step: validate a variant switch against the loaded variant list and produce the
  * persisted scene-state JSON value. Throws naming the variant when it is not defined —
  * no silent no-ops.
+ *
+ * @example
+ * import { GLTFLoader, LoadContext, serializeMaterialVariantSelection } from "@aura3d/engine/assets";
+ *
+ * const asset = await new GLTFLoader().load({ url: "/models/shoe.glb" }, new LoadContext());
+ * const state = serializeMaterialVariantSelection("midnight", asset.materialVariants);
+ * localStorage.setItem("shoe-variant", JSON.stringify(state)); // {"schemaVersion":"gltf-material-variant-state","selectedVariant":"midnight"}
  */
 export declare function serializeMaterialVariantSelection(selectedVariant: string | undefined, materialVariants: readonly GLTFMaterialVariantAsset[]): GLTFMaterialVariantSceneState;
 /**
  * Reload step: parse persisted scene-state JSON back into a selection the loader's scene
  * options (`selectedVariant`) accept. Throws on schema mismatch or unknown variant names.
+ *
+ * @example
+ * import { GLTFLoader, LoadContext, parseMaterialVariantSelection } from "@aura3d/engine/assets";
+ *
+ * const asset = await new GLTFLoader().load({ url: "/models/shoe.glb" }, new LoadContext());
+ * const saved: unknown = JSON.parse(localStorage.getItem("shoe-variant") ?? '{"schemaVersion":"gltf-material-variant-state"}');
+ * const materialVariant = parseMaterialVariantSelection(saved, asset.materialVariants);
+ * const scene = asset.createScene({ materialVariant });
  */
 export declare function parseMaterialVariantSelection(state: unknown, materialVariants: readonly GLTFMaterialVariantAsset[]): string | undefined;
 declare const GLTF_MESHOPT_EXTENSION_NAMES: readonly ["EXT_meshopt_compression", "KHR_meshopt_compression"];
+/**
+ * Running totals that {@link normalizeSkinWeights} adds to: vertices bound rigidly to the first joint
+ * because their usable weights were effectively zero, and vertices whose weights were rescaled.
+ */
 export interface SkinWeightNormalizationStats {
     degenerate: number;
     rescaled: number;
@@ -19594,6 +19926,14 @@ export interface SkinWeightNormalizationStats {
  * Component proportions are preserved regardless of the source accessor
  * componentType (FLOAT 5126, or normalized UNSIGNED_BYTE 5121 / UNSIGNED_SHORT
  * 5123), so integer-encoded weights normalize correctly without extra handling.
+ *
+ * @example
+ * import { normalizeSkinWeights } from "@aura3d/engine/assets";
+ *
+ * const stats = { degenerate: 0, rescaled: 0 };
+ * normalizeSkinWeights([2, 2, 0, 0], stats); // [0.5, 0.5, 0, 0]
+ * normalizeSkinWeights([0, 0, 0, 0], stats); // [1, 0, 0, 0]
+ * console.log(stats); // { degenerate: 1, rescaled: 1 }
  */
 export declare function normalizeSkinWeights(weights: readonly [number, number, number, number], stats?: SkinWeightNormalizationStats): readonly [number, number, number, number];
 /**
@@ -19619,7 +19959,37 @@ export interface GLTFAnimationPointerBinding {
     readonly target: string;
     readonly valueType: TrackValueType;
 }
+/**
+ * Maps a `KHR_animation_pointer` JSON pointer to the animation track target the runtime uses, and the value
+ * type of that track. Returns `undefined` for a pointer outside the supported subset or one that names a
+ * missing node, material or light. It reads the document only and performs no I/O.
+ *
+ * @example
+ * import { resolveAnimationPointerBinding, type GLTFJson } from "@aura3d/engine/assets";
+ *
+ * const json: GLTFJson = { asset: { version: "2.0" }, nodes: [{ name: "door" }], materials: [{ name: "paint" }] };
+ * resolveAnimationPointerBinding(json, "/nodes/0/rotation");
+ * // { pointer: "/nodes/0/rotation", target: "door.rotation", valueType: "quaternion" }
+ * resolveAnimationPointerBinding(json, "/cameras/0/perspective/yfov"); // undefined
+ */
 export declare function resolveAnimationPointerBinding(json: GLTFJson, pointer: string): GLTFAnimationPointerBinding | undefined;
+/**
+ * Downloads a glTF document, buffer or image under the request's policy. Concurrent calls for the same URL
+ * with the same shareable request identity use one transport, and each caller receives its own copy of the
+ * bytes. An HTTP error rejects with `describeFailure(status)` as the message and a `status` property. A
+ * network failure is retried once with `cache: "no-store"`. Aborting rejects only that caller.
+ *
+ * @example
+ * import { fetchGltfBytesShared } from "@aura3d/engine/assets";
+ *
+ * const bytes = await fetchGltfBytesShared(
+ *   "https://cdn.example.com/models/robot.glb",
+ *   "document",
+ *   { url: "https://cdn.example.com/models/robot.glb", credentials: "omit", onProgress: (event) => console.log(event.loadedBytes) },
+ *   (status) => `robot.glb request failed with ${status}`
+ * );
+ * console.log(bytes.byteLength);
+ */
 export declare function fetchGltfBytesShared(url: string, phase: AssetLoadProgress["phase"], request: AssetLoadRequest, describeFailure: (status: number) => string): Promise<ArrayBuffer>;
 /**
  * Resolve a non-data glTF dependency URI against its document. Unparsable
@@ -19641,6 +20011,18 @@ export interface GLBDocumentInspection {
     readonly jsonChunkBytes: number;
     readonly byteLength: number;
 }
+/**
+ * Reads the header and JSON chunk of a binary glTF (GLB version 2) container. It throws when the buffer is
+ * shorter than 20 bytes, the magic or version is wrong, the declared length differs from the buffer length,
+ * or the chunk layout is malformed. It does not validate the glTF document or return its binary chunk. `url` is only a label.
+ *
+ * @example
+ * import { parseGlbDocument } from "@aura3d/engine/assets";
+ *
+ * const data = await (await fetch("/models/robot.glb")).arrayBuffer();
+ * const { json, version, jsonChunkBytes, byteLength } = parseGlbDocument(data, "/models/robot.glb");
+ * console.log(version, jsonChunkBytes, byteLength, json.meshes?.length, json.extensionsUsed);
+ */
 export declare function parseGlbDocument(data: ArrayBuffer, url?: string): GLBDocumentInspection;
 export declare function parseGLTFRuntimeMaterialKey(key: string): GLTFRuntimeMaterialKey;
 export {};
@@ -19999,8 +20381,19 @@ export {};
 ### `./dist/GLTFExtensionSupport.d.ts`
 
 ```ts
+/** The area of glTF an extension affects. */
 export type GLTFExtensionSupportFamily = "texture" | "geometry" | "material" | "animation" | "scene" | "compression";
+/**
+ * Overall support level of an extension: `"runtime-supported"` is supported beyond diagnostics, `"decoder-required"`
+ * needs a decoder, `"parsed-with-limits"` is read and mapped with the limits listed on
+ * its entry, `"diagnostic-only"` is recognised and reported, and `"unsupported"` is not known to the loader.
+ */
 export type GLTFExtensionSupportStatus = "runtime-supported" | "decoder-required" | "parsed-with-limits" | "diagnostic-only" | "unsupported";
+/**
+ * What the loader does with one glTF extension, stage by stage. `requiredAccepted` says whether a document
+ * that lists the extension under `extensionsRequired` still loads. `knownLimits` describes, in sentences,
+ * what is not covered.
+ */
 export interface GLTFExtensionSupportEntry {
     readonly name: string;
     readonly family: GLTFExtensionSupportFamily;
@@ -20017,6 +20410,10 @@ export interface GLTFExtensionSupportEntry {
     readonly decoder?: "draco" | "meshopt" | "ktx2-basis";
     readonly knownLimits: readonly string[];
 }
+/**
+ * The support entries for the extensions one document declares, grouped by status, plus the names that are
+ * not supported at all (`unsupportedUsed`) and the required ones that make the load fail (`unsupportedRequired`).
+ */
 export interface GLTFExtensionSupportEvaluation {
     readonly schemaVersion: "gltf-extension-support";
     readonly requested: readonly GLTFExtensionSupportEntry[];
@@ -20029,15 +20426,53 @@ export interface GLTFExtensionSupportEvaluation {
     readonly notAcceptedUsed: readonly string[];
     readonly decoderRequired: readonly GLTFExtensionSupportEntry[];
 }
+/**
+ * One entry per glTF extension the loader knows, with its support level at parse, runtime and render time
+ * and its known limits. An extension that is absent from this list is not supported.
+ *
+ * @example
+ * import { GLTF_EXTENSION_SUPPORT_MATRIX } from "@aura3d/engine/assets";
+ *
+ * const needDecoder = GLTF_EXTENSION_SUPPORT_MATRIX.filter((entry) => entry.decoder !== undefined);
+ * for (const entry of needDecoder) console.log(entry.name, entry.decoder, entry.knownLimits[0]);
+ */
 export declare const GLTF_EXTENSION_SUPPORT_MATRIX: readonly GLTFExtensionSupportEntry[];
 /** Recognized loader extensions; inclusion does not imply complete runtime or render support. */
 export declare const GLTF_SUPPORTED_EXTENSION_NAMES: string[];
+/** Names of the extensions whose status is `"runtime-supported"`. */
 export declare const GLTF_RUNTIME_SUPPORTED_EXTENSION_NAMES: readonly string[];
+/** Names of the extensions that need a Draco, meshopt or KTX2 decoder during loading or render-resource creation. */
 export declare const GLTF_DECODER_REQUIRED_EXTENSION_NAMES: readonly string[];
+/** Names of the extensions that are read and mapped to materials or animation with documented limits. */
 export declare const GLTF_PARSED_WITH_LIMITS_EXTENSION_NAMES: readonly string[];
+/** Names of the extensions that are recognised and reported but not applied. Empty when the matrix has no such entry. */
 export declare const GLTF_DIAGNOSTIC_ONLY_EXTENSION_NAMES: readonly string[];
+/** Names of the extensions a document may list under `extensionsRequired`. Any other required extension makes {@link GLTFLoader} reject the document. */
 export declare const GLTF_REQUIRED_ACCEPTED_EXTENSION_NAMES: string[];
+/**
+ * Looks up one extension by its exact name. An unknown name returns an entry with status `"unsupported"` and
+ * `requiredAccepted: false`, never `undefined`.
+ *
+ * @example
+ * import { getGLTFExtensionSupport } from "@aura3d/engine/assets";
+ *
+ * const basis = getGLTFExtensionSupport("KHR_texture_basisu");
+ * console.log(basis.status, basis.decoder); // "decoder-required" "ktx2-basis"
+ * console.log(getGLTFExtensionSupport("VENDOR_custom").status); // "unsupported"
+ */
 export declare function getGLTFExtensionSupport(name: string): GLTFExtensionSupportEntry;
+/**
+ * Classifies the `extensionsUsed` and `extensionsRequired` lists of a glTF document against the support
+ * matrix. {@link GLTFLoader} runs this on every load, rejects when `unsupportedRequired` is not empty, and
+ * puts the result in `loaderDiagnostics.extensionSupport`.
+ *
+ * @example
+ * import { evaluateGLTFExtensionSupport } from "@aura3d/engine/assets";
+ *
+ * const report = evaluateGLTFExtensionSupport(["KHR_draco_mesh_compression", "VENDOR_custom"], ["KHR_draco_mesh_compression"]);
+ * console.log(report.decoderRequired.map((entry) => entry.decoder)); // ["draco"]
+ * console.log(report.unsupportedUsed, report.unsupportedRequired);   // ["VENDOR_custom"] []
+ */
 export declare function evaluateGLTFExtensionSupport(extensionsUsed?: readonly string[], extensionsRequired?: readonly string[]): GLTFExtensionSupportEvaluation;
 //# sourceMappingURL=GLTFExtensionSupport.d.ts.map
 ```
@@ -23974,8 +24409,8 @@ export {};
 
 ## @aura3d/assets/exporters
 
-- Version: `5.8.1`
-- Packed identity: `archive:@aura3d/assets@5.8.1#contents-sha256=23bfd62d579b92c0aa47d9161c97a6d2af0de08e96d6a08858217cde5b7704f7`
+- Version: `5.9.0`
+- Packed identity: `archive:@aura3d/assets@5.9.0#contents-sha256=75c06b59e984da062601a26944e7df60acc1833285772f8232f7779e6f7acc40`
 
 ### Export conditions
 
@@ -24962,8 +25397,8 @@ export declare function encodeRgb9e5ProbeKTX2(mipLevels: readonly Rgb9e5ProbeLev
 
 ## @aura3d/assets/gltf-runtime
 
-- Version: `5.8.1`
-- Packed identity: `archive:@aura3d/assets@5.8.1#contents-sha256=23bfd62d579b92c0aa47d9161c97a6d2af0de08e96d6a08858217cde5b7704f7`
+- Version: `5.9.0`
+- Packed identity: `archive:@aura3d/assets@5.9.0#contents-sha256=75c06b59e984da062601a26944e7df60acc1833285772f8232f7779e6f7acc40`
 
 ### Export conditions
 
@@ -26241,6 +26676,10 @@ interface GLTFLight {
         readonly outerConeAngle?: number;
     };
 }
+/**
+ * The top-level object of a glTF 2.0 JSON document, as parsed from a `.gltf` file or the JSON chunk of a
+ * `.glb`. Indices refer to the arrays of the same document. Nothing in it has been validated.
+ */
 export interface GLTFJson {
     readonly asset?: {
         readonly version?: string;
@@ -26276,6 +26715,11 @@ export interface GLTFJson {
         };
     };
 }
+/**
+ * One glTF mesh primitive with its vertex data read into plain arrays, one row per vertex. Strips, fans and
+ * line loops are already expanded, so `indices`, when present, lists separate points, line segments or triangles.
+ * An attribute the primitive does not have is an empty array.
+ */
 export interface GLTFMeshAsset {
     /**
      * Key of this mesh primitive in the geometry, morph-target and skin lookups; distinct within one asset. It is the
@@ -26337,6 +26781,7 @@ export interface GLTFMorphTargetAsset {
     readonly normals: readonly (readonly [number, number, number])[];
     readonly tangents: readonly (readonly [number, number, number])[];
 }
+/** Size and local-space bounding box of one mesh primitive. `indexCount` is 0 for a primitive without indices. */
 export interface GLTFGeometryAsset {
     readonly vertexCount: number;
     readonly indexCount: number;
@@ -26345,6 +26790,11 @@ export interface GLTFGeometryAsset {
         readonly max: readonly [number, number, number];
     };
 }
+/**
+ * What a loaded document contains and what the loader could not use: feature tags, the extensions it
+ * declares, counts of meshes, vertices, materials, textures, animations and skins, and which compression
+ * schemes it uses. Check `unsupportedExtensions` and `unsupportedFeatures` before assuming the asset renders as authored.
+ */
 export interface GLTFLoaderDiagnostics {
     readonly schemaVersion: "gltf-loader-diagnostics";
     readonly features: readonly string[];
@@ -26414,6 +26864,21 @@ export declare function inspectRequiredEmissiveDefaultTrackLoss(lookup: GLTFAsse
     readonly pointer: string;
     readonly message: string;
 } | undefined;
+/**
+ * A loaded glTF document held as CPU data: images, materials, meshes, cameras, lights, skins and animation
+ * clips. It owns no GPU resources. `createScene()` builds a new scene graph from it each time, and the loader
+ * that produced it must `dispose` it, after which both methods throw.
+ *
+ * @example
+ * import { GLTFLoader, LoadContext, type GLTFAsset } from "@aura3d/engine/assets";
+ *
+ * const loader = new GLTFLoader();
+ * const asset: GLTFAsset = await loader.load({ url: "/models/shoe.glb" }, new LoadContext());
+ * console.log(asset.scenes.map((scene) => scene.name), asset.materialVariants.map((variant) => variant.name));
+ * const scene = asset.createScene({ materialVariant: asset.materialVariants[0]?.name });
+ * console.log(scene.root.children.length);
+ * loader.dispose(asset);
+ */
 export interface GLTFAsset {
     readonly url: string;
     readonly disposed: boolean;
@@ -26467,7 +26932,12 @@ export interface GLTFAsset {
     readonly animations: readonly AnimationClip[];
     /** @internal Images whose authored texture transforms have required pointer channels. */
     readonly requiredTextureAnimationTargets?: readonly GLTFRequiredTextureAnimationTarget[];
+    /**
+     * Build a new scene graph for one scene of the document. The caller owns the returned scene. Throws when the
+     * asset is disposed, the scene index or name does not exist, or the material variant is not defined.
+     */
     createScene(options?: GLTFSceneCreateOptions): Scene;
+    /** A JSON-safe copy of the asset, with image bytes replaced by their length. Throws when the asset is disposed. */
     toJSON(): SerializedGLTFAsset;
 }
 /** @internal Source identity needed to validate a required texture animation after decoding. */
@@ -26479,11 +26949,19 @@ export interface GLTFRequiredTextureAnimationTarget {
     readonly textureIndex: number;
     readonly imageIndex: number;
 }
+/**
+ * Which scene of the document to build and which material variant to apply. Without `sceneIndex` or
+ * `sceneName` the document's default scene is used. Passing both throws.
+ */
 export interface GLTFSceneCreateOptions {
     readonly materialVariant?: string;
     readonly sceneIndex?: number;
     readonly sceneName?: string;
 }
+/**
+ * One image of the document. `data` holds the encoded bytes for buffer-view and `data:` images, and for
+ * external images when the load had an integrity policy. Otherwise the image is fetched from `uri` when render resources are created.
+ */
 export interface GLTFImageAsset {
     readonly name: string;
     readonly uri?: string;
@@ -26494,22 +26972,29 @@ export interface GLTFImageAsset {
 export declare function gltfImageRequestOptions(asset: GLTFAsset, uri: string, overrides?: AssetRequestOptions): AssetRequestOptions;
 /** @internal Deferred image loads retain the document subscriber's progress callback. */
 export declare function gltfImageRequestProgress(asset: GLTFAsset): AssetLoadRequest["onProgress"];
+/** One glTF texture: the index of its image in `images`, the index of its sampler, and that sampler resolved to filter and wrap modes. */
 export interface GLTFTextureAsset {
     readonly name: string;
     readonly source: number;
     readonly sampler?: number;
     readonly samplerDescriptor?: GLTFSamplerAsset;
 }
+/** One scene of the document: its name (`scene-<index>` when unnamed) and the indices of its root nodes. */
 export interface GLTFSceneAsset {
     readonly name: string;
     readonly nodeIndices: readonly number[];
 }
+/** Filtering and wrapping of a texture. A sampler that omits a field gets trilinear minification, linear magnification and `"repeat"`. */
 export interface GLTFSamplerAsset {
     readonly minFilter: "nearest" | "linear" | "nearest-mipmap-nearest" | "linear-mipmap-nearest" | "nearest-mipmap-linear" | "linear-mipmap-linear";
     readonly magFilter: "nearest" | "linear";
     readonly addressU: "clamp-to-edge" | "repeat" | "mirror-repeat";
     readonly addressV: "clamp-to-edge" | "repeat" | "mirror-repeat";
 }
+/**
+ * One glTF material with every factor resolved to its value or the glTF default, and each texture reference
+ * resolved to texture, image and UV-set indices. Extension blocks are present only when the document has them.
+ */
 export interface GLTFMaterialAsset {
     /**
      * Unique within the asset. glTF material names are not unique (the Khronos
@@ -26561,15 +27046,18 @@ export interface GLTFDocumentMetadata {
     /** JSON extras as parsed from the document; consumers must treat it as untrusted data. */
     readonly extras?: unknown;
 }
+/** One `KHR_materials_variants` variant. Pass its `name` as `materialVariant` to `createScene`. */
 export interface GLTFMaterialVariantAsset {
     readonly name: string;
 }
+/** For one mesh primitive, the material it uses when a given variant is selected. */
 export interface GLTFMaterialVariantMappingAsset {
     readonly variantIndex: number;
     readonly variant: string;
     readonly materialIndex: number;
     readonly material: string;
 }
+/** `KHR_materials_clearcoat` values of a material: layer strength and roughness from 0 to 1, with optional textures. */
 export interface GLTFClearcoatMaterialExtension {
     readonly factor: number;
     readonly texture?: GLTFResolvedTextureInfo;
@@ -26589,6 +27077,7 @@ export interface GLTFBumpMaterialExtension {
     readonly factor: number;
     readonly texture?: GLTFResolvedTextureInfo;
 }
+/** `KHR_materials_transmission` values of a material: the fraction of light passing through, from 0 to 1. */
 export interface GLTFTransmissionMaterialExtension {
     readonly factor: number;
     readonly texture?: GLTFResolvedTextureInfo;
@@ -26599,18 +27088,21 @@ export interface GLTFDiffuseTransmissionMaterialExtension {
     readonly colorFactor: readonly [number, number, number];
     readonly colorTexture?: GLTFResolvedTextureInfo;
 }
+/** `KHR_materials_volume` values of a material: thickness, and the colour and distance of absorption inside the volume. */
 export interface GLTFVolumeMaterialExtension {
     readonly thicknessFactor: number;
     readonly thicknessTexture?: GLTFResolvedTextureInfo;
     readonly attenuationDistance: number;
     readonly attenuationColor: readonly [number, number, number];
 }
+/** `KHR_materials_specular` values of a material: specular strength from 0 to 1 and a linear RGB tint. */
 export interface GLTFSpecularMaterialExtension {
     readonly factor: number;
     readonly texture?: GLTFResolvedTextureInfo;
     readonly colorFactor: readonly [number, number, number];
     readonly colorTexture?: GLTFResolvedTextureInfo;
 }
+/** The archived `KHR_materials_pbrSpecularGlossiness` values of a material. The loader also converts them to a metallic-roughness material. */
 export interface GLTFPBRSpecularGlossinessMaterialExtension {
     readonly diffuseFactor: readonly [number, number, number, number];
     readonly diffuseTexture?: GLTFResolvedTextureInfo;
@@ -26618,6 +27110,7 @@ export interface GLTFPBRSpecularGlossinessMaterialExtension {
     readonly glossinessFactor: number;
     readonly specularGlossinessTexture?: GLTFResolvedTextureInfo;
 }
+/** `KHR_materials_sheen` values of a material: a linear RGB sheen colour and its roughness from 0 to 1. */
 export interface GLTFSheenMaterialExtension {
     readonly colorFactor: readonly [number, number, number];
     readonly colorTexture?: GLTFResolvedTextureInfo;
@@ -26637,6 +27130,11 @@ export interface GLTFIridescenceMaterialExtension {
     readonly thicknessMaximum: number;
     readonly thicknessTexture?: GLTFResolvedTextureInfo;
 }
+/**
+ * One `KHR_lights_punctual` light definition. `color` is linear RGB and `intensity` is as authored. For point
+ * and spot lights, `authoredRange` distinguishes an unlimited glTF light from the scene's fallback `range` of 10.
+ * Spot cone angles are in radians (defaults 0 inner and pi / 4 outer).
+ */
 export interface GLTFLightAsset {
     readonly name: string;
     readonly type: "directional" | "point" | "spot";
@@ -26661,6 +27159,7 @@ export interface GLTFLightAsset {
      */
     readonly authoredRange?: number;
 }
+/** One glTF camera definition. `yfov` is in radians. A perspective camera without `zfar` gets 1000 and without `aspectRatio` gets 1. */
 export interface GLTFCameraAsset {
     readonly name: string;
     readonly type: "perspective" | "orthographic";
@@ -26677,6 +27176,10 @@ export interface GLTFCameraAsset {
         readonly zfar: number;
     };
 }
+/**
+ * A material's reference to a texture: its index in `textures`, the index of that texture's image in
+ * `images`, the UV set it samples, and its `KHR_texture_transform` when present.
+ */
 export interface GLTFResolvedTextureInfo {
     readonly texture: number;
     readonly image: number;
@@ -26688,6 +27191,7 @@ export interface GLTFResolvedTextureTransform {
     readonly scale: readonly [number, number];
     readonly rotation: number;
 }
+/** One glTF skin: joint node indices and names in palette order, inverse bind matrices, and a `Skeleton` built from them. */
 export interface GLTFSkinAsset {
     readonly name: string;
     readonly joints: readonly number[];
@@ -26698,6 +27202,10 @@ export interface GLTFSkinAsset {
     readonly jointBindMatrices: readonly Mat4[];
     readonly skinningPalette?: SkinningPalette;
 }
+/**
+ * The JSON-safe form of a {@link GLTFAsset} returned by `toJSON()`. Image bytes are reduced to `byteLength`,
+ * skeletons to plain bone records and animation clips to their serialized form.
+ */
 export interface SerializedGLTFAsset {
     readonly url: string;
     readonly loaderDiagnostics: GLTFLoaderDiagnostics;
@@ -26732,6 +27240,7 @@ export interface SerializedGLTFAsset {
     }[];
     readonly animations: readonly SerializedAnimationClip[];
 }
+/** What the loader tells a meshopt decoder about one compressed buffer view: how many elements of `byteStride` bytes to produce, and the meshopt mode and filter. */
 export interface GLTFMeshoptDecodeDescriptor {
     readonly bufferViewIndex: number;
     readonly byteStride: number;
@@ -26739,22 +27248,45 @@ export interface GLTFMeshoptDecodeDescriptor {
     readonly mode: "ATTRIBUTES" | "TRIANGLES" | "INDICES";
     readonly filter: "NONE" | "OCTAHEDRAL" | "QUATERNION" | "EXPONENTIAL" | "COLOR";
 }
+/** Callback that decompresses one meshopt-compressed buffer view and returns exactly `count * byteStride` bytes. Build one with {@link createMeshoptDecoder}. */
 export type GLTFMeshoptDecoder = (source: Uint8Array, descriptor: GLTFMeshoptDecodeDescriptor) => ArrayBuffer | Uint8Array | Promise<ArrayBuffer | Uint8Array>;
+/** What the loader tells a Draco decoder about one compressed primitive: where it is in the document and the Draco attribute id of each glTF attribute. */
 export interface GLTFDracoDecodeDescriptor {
     readonly meshIndex: number;
     readonly primitiveIndex: number;
     readonly bufferViewIndex: number;
     readonly attributes: Readonly<Record<string, number>>;
 }
+/** A Draco decoder's output: one row of numbers per vertex for each requested attribute, and triangle indices when the mesh has faces. */
 export interface GLTFDracoDecodedPrimitive {
     readonly attributes: Readonly<Record<string, readonly (readonly number[])[]>>;
     readonly indices?: readonly number[];
 }
+/** Callback that decodes one `KHR_draco_mesh_compression` primitive. Build one with {@link createDracoDecoder}. */
 export type GLTFDracoDecoder = (source: Uint8Array, descriptor: GLTFDracoDecodeDescriptor) => GLTFDracoDecodedPrimitive | Promise<GLTFDracoDecodedPrimitive>;
+/** Decoders for compressed geometry. A document that uses meshopt or Draco compression fails to load unless the matching decoder is supplied. */
 export interface GLTFLoaderOptions {
     readonly meshoptDecoder?: GLTFMeshoptDecoder;
     readonly dracoDecoder?: GLTFDracoDecoder;
 }
+/**
+ * Asset loader of type `"gltf"` for `.gltf` and `.glb` URLs and `data:model/gltf` URIs. It reads glTF 2.x:
+ * all seven primitive modes, sparse accessors, skins, morph targets, animations, cameras and the extensions
+ * in {@link GLTF_SUPPORTED_EXTENSION_NAMES}. A required extension outside
+ * {@link GLTF_REQUIRED_ACCEPTED_EXTENSION_NAMES}, another glTF version or a malformed document rejects the
+ * load. Optional content it cannot use is listed in `loaderDiagnostics`. Call `dispose(asset)` when done.
+ *
+ * @example
+ * import { AssetManager, GLTFLoader, type GLTFAsset } from "@aura3d/engine/assets";
+ *
+ * const manager = new AssetManager({ credentials: "omit" });
+ * manager.register(new GLTFLoader());
+ * const robot = await manager.load<GLTFAsset>("/models/robot.glb");
+ * const scene = robot.value.createScene();
+ * console.log(robot.value.meshes.length, robot.value.animations.length, scene.root.children.length);
+ * console.log(robot.value.loaderDiagnostics.unsupportedFeatures);
+ * await robot.release(); // disposes the asset
+ */
 export declare class GLTFLoader implements AssetLoader<GLTFAsset> {
     private readonly options;
     readonly type = "gltf";
@@ -26778,14 +27310,33 @@ export interface GLTFMaterialVariantSceneState {
  * Save step: validate a variant switch against the loaded variant list and produce the
  * persisted scene-state JSON value. Throws naming the variant when it is not defined —
  * no silent no-ops.
+ *
+ * @example
+ * import { GLTFLoader, LoadContext, serializeMaterialVariantSelection } from "@aura3d/engine/assets";
+ *
+ * const asset = await new GLTFLoader().load({ url: "/models/shoe.glb" }, new LoadContext());
+ * const state = serializeMaterialVariantSelection("midnight", asset.materialVariants);
+ * localStorage.setItem("shoe-variant", JSON.stringify(state)); // {"schemaVersion":"gltf-material-variant-state","selectedVariant":"midnight"}
  */
 export declare function serializeMaterialVariantSelection(selectedVariant: string | undefined, materialVariants: readonly GLTFMaterialVariantAsset[]): GLTFMaterialVariantSceneState;
 /**
  * Reload step: parse persisted scene-state JSON back into a selection the loader's scene
  * options (`selectedVariant`) accept. Throws on schema mismatch or unknown variant names.
+ *
+ * @example
+ * import { GLTFLoader, LoadContext, parseMaterialVariantSelection } from "@aura3d/engine/assets";
+ *
+ * const asset = await new GLTFLoader().load({ url: "/models/shoe.glb" }, new LoadContext());
+ * const saved: unknown = JSON.parse(localStorage.getItem("shoe-variant") ?? '{"schemaVersion":"gltf-material-variant-state"}');
+ * const materialVariant = parseMaterialVariantSelection(saved, asset.materialVariants);
+ * const scene = asset.createScene({ materialVariant });
  */
 export declare function parseMaterialVariantSelection(state: unknown, materialVariants: readonly GLTFMaterialVariantAsset[]): string | undefined;
 declare const GLTF_MESHOPT_EXTENSION_NAMES: readonly ["EXT_meshopt_compression", "KHR_meshopt_compression"];
+/**
+ * Running totals that {@link normalizeSkinWeights} adds to: vertices bound rigidly to the first joint
+ * because their usable weights were effectively zero, and vertices whose weights were rescaled.
+ */
 export interface SkinWeightNormalizationStats {
     degenerate: number;
     rescaled: number;
@@ -26805,6 +27356,14 @@ export interface SkinWeightNormalizationStats {
  * Component proportions are preserved regardless of the source accessor
  * componentType (FLOAT 5126, or normalized UNSIGNED_BYTE 5121 / UNSIGNED_SHORT
  * 5123), so integer-encoded weights normalize correctly without extra handling.
+ *
+ * @example
+ * import { normalizeSkinWeights } from "@aura3d/engine/assets";
+ *
+ * const stats = { degenerate: 0, rescaled: 0 };
+ * normalizeSkinWeights([2, 2, 0, 0], stats); // [0.5, 0.5, 0, 0]
+ * normalizeSkinWeights([0, 0, 0, 0], stats); // [1, 0, 0, 0]
+ * console.log(stats); // { degenerate: 1, rescaled: 1 }
  */
 export declare function normalizeSkinWeights(weights: readonly [number, number, number, number], stats?: SkinWeightNormalizationStats): readonly [number, number, number, number];
 /**
@@ -26830,7 +27389,37 @@ export interface GLTFAnimationPointerBinding {
     readonly target: string;
     readonly valueType: TrackValueType;
 }
+/**
+ * Maps a `KHR_animation_pointer` JSON pointer to the animation track target the runtime uses, and the value
+ * type of that track. Returns `undefined` for a pointer outside the supported subset or one that names a
+ * missing node, material or light. It reads the document only and performs no I/O.
+ *
+ * @example
+ * import { resolveAnimationPointerBinding, type GLTFJson } from "@aura3d/engine/assets";
+ *
+ * const json: GLTFJson = { asset: { version: "2.0" }, nodes: [{ name: "door" }], materials: [{ name: "paint" }] };
+ * resolveAnimationPointerBinding(json, "/nodes/0/rotation");
+ * // { pointer: "/nodes/0/rotation", target: "door.rotation", valueType: "quaternion" }
+ * resolveAnimationPointerBinding(json, "/cameras/0/perspective/yfov"); // undefined
+ */
 export declare function resolveAnimationPointerBinding(json: GLTFJson, pointer: string): GLTFAnimationPointerBinding | undefined;
+/**
+ * Downloads a glTF document, buffer or image under the request's policy. Concurrent calls for the same URL
+ * with the same shareable request identity use one transport, and each caller receives its own copy of the
+ * bytes. An HTTP error rejects with `describeFailure(status)` as the message and a `status` property. A
+ * network failure is retried once with `cache: "no-store"`. Aborting rejects only that caller.
+ *
+ * @example
+ * import { fetchGltfBytesShared } from "@aura3d/engine/assets";
+ *
+ * const bytes = await fetchGltfBytesShared(
+ *   "https://cdn.example.com/models/robot.glb",
+ *   "document",
+ *   { url: "https://cdn.example.com/models/robot.glb", credentials: "omit", onProgress: (event) => console.log(event.loadedBytes) },
+ *   (status) => `robot.glb request failed with ${status}`
+ * );
+ * console.log(bytes.byteLength);
+ */
 export declare function fetchGltfBytesShared(url: string, phase: AssetLoadProgress["phase"], request: AssetLoadRequest, describeFailure: (status: number) => string): Promise<ArrayBuffer>;
 /**
  * Resolve a non-data glTF dependency URI against its document. Unparsable
@@ -26852,6 +27441,18 @@ export interface GLBDocumentInspection {
     readonly jsonChunkBytes: number;
     readonly byteLength: number;
 }
+/**
+ * Reads the header and JSON chunk of a binary glTF (GLB version 2) container. It throws when the buffer is
+ * shorter than 20 bytes, the magic or version is wrong, the declared length differs from the buffer length,
+ * or the chunk layout is malformed. It does not validate the glTF document or return its binary chunk. `url` is only a label.
+ *
+ * @example
+ * import { parseGlbDocument } from "@aura3d/engine/assets";
+ *
+ * const data = await (await fetch("/models/robot.glb")).arrayBuffer();
+ * const { json, version, jsonChunkBytes, byteLength } = parseGlbDocument(data, "/models/robot.glb");
+ * console.log(version, jsonChunkBytes, byteLength, json.meshes?.length, json.extensionsUsed);
+ */
 export declare function parseGlbDocument(data: ArrayBuffer, url?: string): GLBDocumentInspection;
 export declare function parseGLTFRuntimeMaterialKey(key: string): GLTFRuntimeMaterialKey;
 export {};
@@ -27687,8 +28288,8 @@ export declare function assertBuiltinModelFormatMetadata(entry: BuiltinModelForm
 
 ## @aura3d/assets/importers
 
-- Version: `5.8.1`
-- Packed identity: `archive:@aura3d/assets@5.8.1#contents-sha256=23bfd62d579b92c0aa47d9161c97a6d2af0de08e96d6a08858217cde5b7704f7`
+- Version: `5.9.0`
+- Packed identity: `archive:@aura3d/assets@5.9.0#contents-sha256=75c06b59e984da062601a26944e7df60acc1833285772f8232f7779e6f7acc40`
 
 ### Export conditions
 
@@ -29798,8 +30399,8 @@ export declare function admitNativeFormat(input: Uint8Array | ArrayBuffer, forma
 
 ## @aura3d/assets/vite
 
-- Version: `5.8.1`
-- Packed identity: `archive:@aura3d/assets@5.8.1#contents-sha256=23bfd62d579b92c0aa47d9161c97a6d2af0de08e96d6a08858217cde5b7704f7`
+- Version: `5.9.0`
+- Packed identity: `archive:@aura3d/assets@5.9.0#contents-sha256=75c06b59e984da062601a26944e7df60acc1833285772f8232f7779e6f7acc40`
 
 ### Export conditions
 
@@ -30105,8 +30706,8 @@ export {};
 
 ## @aura3d/assets/vite-client
 
-- Version: `5.8.1`
-- Packed identity: `archive:@aura3d/assets@5.8.1#contents-sha256=23bfd62d579b92c0aa47d9161c97a6d2af0de08e96d6a08858217cde5b7704f7`
+- Version: `5.9.0`
+- Packed identity: `archive:@aura3d/assets@5.9.0#contents-sha256=75c06b59e984da062601a26944e7df60acc1833285772f8232f7779e6f7acc40`
 
 ### Export conditions
 
@@ -30125,8 +30726,8 @@ declare module "virtual:aura3d-decoder-deployment" {
 
 ## @aura3d/audio
 
-- Version: `5.8.1`
-- Packed identity: `archive:@aura3d/audio@5.8.1#contents-sha256=a9be36d4fefed9b967d82850c7fdc52297c1302b7ee92eb9c1a962714cc76a11`
+- Version: `5.9.0`
+- Packed identity: `archive:@aura3d/audio@5.9.0#contents-sha256=81abba8b7e5ff679a8e4337c6ada1e32f4253b0cb031557ed5ff9176317243c2`
 
 ### Export conditions
 
@@ -31637,6 +32238,8 @@ export declare class PositionalEmitter {
     private lastAttenuation;
     private lastCone;
     private lastDoppler;
+    private authoredRate;
+    private appliedRate;
     constructor(options: PositionalEmitterOptions);
     /**
      * Direction of the cone axis.
@@ -31808,6 +32411,21 @@ export declare class PositionalEmitter {
      * headless.
      */
     update(listenerPosition: Vec3Like, listenerVelocity?: Vec3Like): PositionalEmitterEvidence;
+    /** The authored playback rate; with doppler enabled the voice runs at this rate times the last doppler shift. */
+    get playbackRate(): number;
+    /**
+     * Set the authored playback rate. With doppler enabled the voice gets this
+     * rate times the last doppler shift, and later updates keep scaling it.
+     *
+     * @example
+     * import { AudioContextManager, PositionalEmitter } from "@aura3d/engine/audio";
+     *
+     * const emitter = new PositionalEmitter({ context: AudioContextManager.shared().context, velocity: { x: -10, y: 0, z: 0 } });
+     * emitter.setPlaybackRate(1.5);
+     * emitter.update({ x: 0, y: 0, z: 0 }); // the voice runs at 1.5 × the doppler shift
+     * emitter.playbackRate; // 1.5
+     */
+    setPlaybackRate(rate: number, rampMs?: number): void;
     play(when?: number): void;
     stop(when?: number): void;
     evidence(): PositionalEmitterEvidence;
@@ -33484,8 +34102,8 @@ export interface SynthVoice {
 
 ## @aura3d/cli
 
-- Version: `5.8.1`
-- Packed identity: `archive:@aura3d/cli@5.8.1#contents-sha256=312c00c3ad22711a34c9c929d233ccab5ab64b8ae86199f4110fa18ee113c9bf`
+- Version: `5.9.0`
+- Packed identity: `archive:@aura3d/cli@5.9.0#contents-sha256=56e3b7951d79cb0b738ee8b9b3c6eb08cf7dd039caa7fef0e30dcd0bd392b973`
 
 ### Export conditions
 
@@ -35726,8 +36344,8 @@ export declare function canThumbnailAsset(asset: Pick<AuraCliAssetEntry, "id" | 
 
 ## @aura3d/controls
 
-- Version: `5.8.1`
-- Packed identity: `archive:@aura3d/controls@5.8.1#contents-sha256=c8a90e2ba20006e4465393c70176d6d6fb9ee8e85b7c4e053bbf6bf0a0e1d62f`
+- Version: `5.9.0`
+- Packed identity: `archive:@aura3d/controls@5.9.0#contents-sha256=768f9c0a3a737e775a91193fa436132b5173646afd6966b7624d7156fe240c90`
 
 ### Export conditions
 
@@ -36185,7 +36803,11 @@ export declare class OrbitControls extends Controls<OrbitCameraLike, OrbitContro
      */
     get zoom0(): number;
     /**
-     * The direction that counts as up for the orbit, set with the `up` option (default +Y).
+     * The direction that counts as up for the orbit (default +Y). Set it with the `up` option or
+     * assign it later: three fixes the orbit frame from `camera.up` at construction, so a scene
+     * whose up axis changes needs new controls there; here the orbit re-frames in place, keeping
+     * the camera where it is and `reset()` returning to the same view. A zero or non-finite
+     * vector is ignored.
      *
      * @example
      * import { type OrbitCameraLike, OrbitControls } from "@aura3d/engine/controls";
@@ -36193,8 +36815,10 @@ export declare class OrbitControls extends Controls<OrbitCameraLike, OrbitContro
      * declare const camera: OrbitCameraLike;
      * const controls = new OrbitControls(camera, { up: { x: 0, y: 0, z: 1 } }); // a Z-up scene
      * controls.up; // { x: 0, y: 0, z: 1 }
+     * controls.up = { x: 0, y: 1, z: 0 }; // back to a Y-up orbit
      */
     get up(): Readonly<Vector3Like>;
+    set up(value: Vector3Like);
     /**
      * Applies one key press: a pan, or a rotation with Ctrl, Meta or Shift held. Returns `true`
      * when the key is one of `keys` and was applied.
@@ -36582,7 +37206,7 @@ export declare class OrbitControls {
     private azimuth;
     private polar;
     private distance;
-    private readonly initial;
+    private initial;
     private disposed;
     private pendingAzimuth;
     private pendingPolar;
@@ -36813,8 +37437,8 @@ export declare class OrbitControls {
     private interacting;
     private lastPose;
     /** Rotation from the orbit's own Y-up frame to the world, and back. Undefined for a +Y up. */
-    private readonly fromOrbit;
-    private readonly toOrbit;
+    private fromOrbit;
+    private toOrbit;
     /**
      * See {@link OrbitControlsOptions.up}.
      *
@@ -36824,8 +37448,24 @@ export declare class OrbitControls {
      * declare const controls: OrbitControls;
      * const up = controls.up; // { x: 0, y: 1, z: 0 } by default
      */
-    readonly up: Readonly<Vec3Like>;
+    get up(): Readonly<Vec3Like>;
+    private upVector;
     constructor(camera: CameraTransformLike, options?: OrbitControlsOptions);
+    /**
+     * Changes the direction that counts as up after construction. The orbit angles are re-measured from the camera's current position
+     * in the new frame, so the camera does not jump (unless the polar limits now clamp it), and
+     * the saved state is carried over so `reset()` still returns to the same place. Pending
+     * rotation is dropped. Returns false (and changes nothing) for a zero or non-finite vector
+     * or an unchanged direction.
+     *
+     * @example
+     * import { OrbitControlsEngine as OrbitControls } from "@aura3d/engine/controls";
+     *
+     * declare const controls: OrbitControls;
+     * controls.setUp({ x: 0, y: 0, z: 1 }); // the scene turned out to be Z-up
+     */
+    setUp(up: Vec3Like): boolean;
+    private setOrbitFrame;
     /**
      * Subscribes to `change` (the camera moved), `start` (a gesture began) or `end` (it finished).
      * Returns a function that removes the listener.
@@ -37208,7 +37848,8 @@ export interface ArcballControlsOptions {
  */
 /**
  * Events of `ArcballControls`: `start` when a pointer goes down, `change` when the camera moved,
- * `end` when the last pointer is released.
+ * `end` when the last pointer is released or cancelled. A wheel step sends `start` and `end`
+ * around its `change`.
  *
  * @example
  * import { type ArcballControlsEventType } from "@aura3d/engine/controls";
@@ -37697,6 +38338,7 @@ import type { InputSnapshot } from "@aura3d/input";
 import { FirstPersonControls } from "./FirstPersonControls.js";
 import type { FlyCameraLike } from "./FlyControls.js";
 import { ControlVector3 } from "./NativeControlTypes.js";
+import type { ControlsElementLike } from "./Controls.js";
 /**
  * Events of pointer-lock controls: `lock` and `unlock` when the lock is gained or lost, `change`
  * when the view direction changed.
@@ -37715,6 +38357,13 @@ export type { PointerLockControlsOptions } from "./engine/PointerLockControls.js
 export declare class PointerLockControls extends FirstPersonControls {
     private readonly pointerLockDelegate;
     constructor(camera?: FlyCameraLike, options?: PointerLockControlsOptions);
+    /**
+     * `connect(element)` also makes `element` the lock target, as three's controls lock their
+     * `domElement`. A lock held on the previous target is released first.
+     */
+    protected onConnect(element: ControlsElementLike): void;
+    /** `disconnect()` releases the lock and stops listening to the target's document. */
+    protected onDisconnect(element: ControlsElementLike): void;
     /**
      * True while the pointer is locked to these controls. Same value as `locked`.
      *
@@ -37820,8 +38469,8 @@ export interface PointerLockControlsOptions extends FirstPersonControlsOptions {
  * gate and movement comes entirely from snapshots.
  */
 export declare class PointerLockControls extends FirstPersonControls {
-    private readonly element?;
-    private readonly doc?;
+    private element?;
+    private doc?;
     private readonly onLockChange?;
     private readonly onLockError?;
     private request?;
@@ -37842,6 +38491,23 @@ export declare class PointerLockControls extends FirstPersonControls {
      */
     pointerSpeed: number;
     constructor(camera: CameraTransformLike, options?: PointerLockControlsOptions);
+    /** The element whose pointer lock these controls request, if any. */
+    get lockTarget(): HTMLElement | undefined;
+    /**
+     * Moves the controls to another lock target, as three's `connect(element)` rebinds
+     * `domElement`. A lock held on the old element is released and a request still pending
+     * there is cancelled: should the browser grant it later, that lock is exited at once.
+     * `undefined` leaves only the snapshot-driven gate. No-op after `dispose()`.
+     *
+     * @example
+     * import { PointerLockControlsEngine as PointerLockControls } from "@aura3d/engine/controls";
+     *
+     * declare const controls: PointerLockControls;
+     * declare const canvas: HTMLCanvasElement;
+     * controls.setElement(canvas);
+     */
+    setElement(element: HTMLElement | undefined): void;
+    private bindElement;
     get locked(): boolean;
     set locked(value: boolean);
     lock(): void;
@@ -39357,8 +40023,8 @@ export declare class FirstPersonControls {
 
 ## @aura3d/core
 
-- Version: `5.8.1`
-- Packed identity: `archive:@aura3d/core@5.8.1#contents-sha256=cf115de57e456c4b417e6d77e4d7f7c3900026c8b5ccd58f4bc5e8db5a8e0afd`
+- Version: `5.9.0`
+- Packed identity: `archive:@aura3d/core@5.9.0#contents-sha256=613a44c1eb75c781d973ec1fabf38926def7d7ace98a9652cd76fe380cb2d179`
 
 ### Export conditions
 
@@ -39872,8 +40538,8 @@ export declare function currentWorkerAssets(): Readonly<AuraWorkerAssetUrls> | u
 
 ## create-aura3d
 
-- Version: `5.8.1`
-- Packed identity: `archive:create-aura3d@5.8.1#contents-sha256=6f33c204c6dffe922d5956e5f1c3d979cf132586899007f0e93b525795d7d47d`
+- Version: `5.9.0`
+- Packed identity: `archive:create-aura3d@5.9.0#contents-sha256=cc1466f05eb01b1956276b27305d171542d5a1003a69064eb95668e13a2dee0b`
 
 ### Export conditions
 
@@ -40642,8 +41308,8 @@ export declare function writeAgentSkills(options: WriteAgentSkillsOptions): Writ
 
 ## @aura3d/debug
 
-- Version: `5.8.1`
-- Packed identity: `archive:@aura3d/debug@5.8.1#contents-sha256=e3ace3b9072c61c75fb4bbbcb3708801768b23524537bf03306cda25de42e759`
+- Version: `5.9.0`
+- Packed identity: `archive:@aura3d/debug@5.9.0#contents-sha256=b9146e59c9aec535c71ddfe6afef61fe1a90928e13ca1fa6b06db9ccc70d9f7f`
 
 ### Export conditions
 
@@ -42022,8 +42688,8 @@ export declare function resolveQualitySwitches(options?: ResolveQualitySwitchesO
 
 ## @aura3d/debug/helpers
 
-- Version: `5.8.1`
-- Packed identity: `archive:@aura3d/debug@5.8.1#contents-sha256=e3ace3b9072c61c75fb4bbbcb3708801768b23524537bf03306cda25de42e759`
+- Version: `5.9.0`
+- Packed identity: `archive:@aura3d/debug@5.9.0#contents-sha256=b9146e59c9aec535c71ddfe6afef61fe1a90928e13ca1fa6b06db9ccc70d9f7f`
 
 ### Export conditions
 
@@ -42230,8 +42896,8 @@ export declare function buildTangentHelper(options: TangentHelperOptions): reado
 
 ## @aura3d/ecs
 
-- Version: `5.8.1`
-- Packed identity: `archive:@aura3d/ecs@5.8.1#contents-sha256=a781ee5d5cbf72fa6944132da26bbd15988f5d17b3d99ccc43689652a830bfd3`
+- Version: `5.9.0`
+- Packed identity: `archive:@aura3d/ecs@5.9.0#contents-sha256=e855c69f9bff5f870c3ee52944776cc7500c869a872cf911f44fd0d73d3fed0b`
 
 ### Export conditions
 
@@ -42898,8 +43564,8 @@ export declare class CameraSystem implements System {
 
 ## @aura3d/editor-runtime
 
-- Version: `5.8.1`
-- Packed identity: `archive:@aura3d/editor-runtime@5.8.1#contents-sha256=701a62765e43763a212c39d18c620ce28fce7a799829d9f7087e2e0b86017552`
+- Version: `5.9.0`
+- Packed identity: `archive:@aura3d/editor-runtime@5.9.0#contents-sha256=ad46b155228c89dd1a91bf84db866e95fc26f9b15d6716d0caff6f0dcf9632f6`
 
 ### Export conditions
 
@@ -45481,8 +46147,8 @@ export declare class TransformCommand implements Command {
 
 ## @aura3d/engine
 
-- Version: `5.8.1`
-- Packed identity: `archive:@aura3d/engine@5.8.1#contents-sha256=26dad906130cfb1f704a34327a2e33d4b999fdfa3bf1438dc330869b60ecc0b1`
+- Version: `5.9.0`
+- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=631689b7d1f5e66f5d638f7d49cad59f57213572835989b0b6ec76b2472b1b7b`
 
 ### Export conditions
 
@@ -45848,7 +46514,7 @@ export { clipping, AuraClipGroup } from "./nodes/clipping.js";
 export type { AuraClipPlane, AuraClipScope, AuraClipOptions, AuraGlobalClipOptions, AuraClipGroupSnapshot } from "./nodes/clipping.js";
 export { cameras } from "./nodes/cameras.js";
 export { xr } from "./xr/index.js";
-export type { AuraXRButtonHandle, AuraXRButtonOptions, AuraXRDeviceBridge, AuraXREnterResult, AuraXREventMap, AuraXREventName, AuraXRFrameEvent, AuraXRMode, AuraXRRuntime, AuraXRSceneHelperOptions, AuraXRSceneHelpers, AuraXRSessionInit, AuraXRSessionProvenance, AuraXRVisual } from "./xr/index.js";
+export type { AuraXRButtonHandle, AuraXRButtonOptions, AuraXRDeviceBridge, AuraXREnterResult, AuraXREventMap, AuraXREventName, AuraXREstimatedLight, AuraXREstimatedLightOptions, AuraXRFrameEvent, AuraXRLightEstimate, AuraXRLightTarget, AuraXRMode, AuraXRPoseEvent, AuraXRRuntime, AuraXRSceneHelperOptions, AuraXRSceneHelpers, AuraXRSessionInit, AuraXRSessionProvenance, AuraXRVisual } from "./xr/index.js";
 export type { AuraCubeCameraNode, AuraCubeCameraOptions } from "./nodes/cameras.js";
 export type { ChaseOptions, ChaseRig, ChasePose, ChaseTarget, ChaseOffset, ChaseLag, ChaseFovKick, ChaseShake, ChaseVec3 } from "./nodes/chaseCamera.js";
 export { surfaces } from "./nodes/surfaces.js";
@@ -49244,11 +49910,8 @@ export declare function subclip(sourceClip: AnimationClip, name: string, startFr
  */
 export declare function trimClip(sourceClip: AnimationClip, start: number, end: number, name?: string): AnimationClip;
 /**
- * Remove interior keyframes
- * whose value equals both neighbors are redundant under linear/step
- * interpolation. Curved tracks and authored tangents are always preserved:
- * removing even a constant-valued key can change neighboring curves. The first and
- * last keys are always kept. Returns a new clip.
+ * Remove redundant interior keys from linear/step tracks. Curved tracks,
+ * authored tangents and custom interpolants are preserved. Returns a new clip.
  */
 export declare function optimize(clip: AnimationClip): AnimationClip;
 /**
@@ -49554,8 +50217,8 @@ export declare function trimTrack<T extends AnimationValue>(track: AnimationTrac
 export declare function validateTrack(track: AnimationTrack): boolean;
 /**
  * Removes keyframes that do not change the sampled curve: an interior key of a `linear` or `step`
- * track whose value equals both neighbours. Tracks with curved interpolation or authored tangents
- * are returned unchanged, because removing a key there changes the neighbouring segments.
+ * track whose value equals both neighbours. Tracks with curved interpolation, authored tangents
+ * or custom interpolants are returned unchanged.
  *
  * @example
  * import { AnimationTrack, optimizeTrack } from "@aura3d/engine/animation";
@@ -65444,6 +66107,12 @@ export interface AuraMaterialSpec {
         readonly specularColor?: 0 | 1;
         readonly transmission?: 0 | 1;
         readonly thickness?: 0 | 1;
+        /** UV set of `displacementMap`, default 0. */
+        readonly displacementMap?: 0 | 1;
+        /** UV set of `alphaMap`, default 0. */
+        readonly alphaMap?: 0 | 1;
+        /** UV set of `lightMap`, default 1 (the second set). */
+        readonly lightMap?: 0 | 1;
     };
     /** Per-slot UV transforms, passed through to the native per-slot transform uniforms. */
     readonly texTransforms?: {
@@ -65541,6 +66210,92 @@ export interface AuraMaterialSpec {
     readonly flatShading?: boolean;
     /** Faces that cast this material's shadow: `"front"`, `"back"` or `"double"` (three.js `shadowSide`). Default: the faces the material shows. */
     readonly shadowSide?: import("./materialRenderOptions.js").AuraMaterialRenderOptions["shadowSide"];
+    /**
+     * `true` draws the edges of the mesh's triangles as lines and leaves the faces empty (three.js `wireframe`). The
+     * lines use the material's own colour, lighting and depth state, and can be switched on a live material with
+     * `handle.setMaterial`. Lines are one pixel wide: WebGL2 and WebGPU do not draw wider ones (use `lines.fat` for a
+     * thick outline). Shadows are still cast by the solid mesh. Default `false`.
+     *
+     * @example
+     * import { material, primitives, scene } from "@aura3d/engine";
+     *
+     * const cage = primitives.sphere({ size: 2, material: material.pbr({ color: "#7dd3fc", unlit: true, wireframe: true }) });
+     * scene().add(cage);
+     */
+    readonly wireframe?: boolean;
+    /**
+     * Height map that moves each vertex along its normal by `red * displacementScale + displacementBias` (three.js
+     * `displacementMap`). The mesh needs enough vertices to show it, and the shadow it casts follows the moved shape.
+     * Takes a texture handle. Lit materials only.
+     *
+     * @example
+     * ```ts
+     * import { material, primitives, texture } from "@aura3d/engine";
+     * const height = texture.data({ width: 2, height: 1, data: new Uint8Array([0, 0, 0, 255, 255, 255, 255, 255]) });
+     * const relief = primitives.plane({ params: { widthSegments: 64, heightSegments: 64 }, material: material.pbr({ displacementMap: height, displacementScale: 0.3 }) });
+     * ```
+     */
+    readonly displacementMap?: AuraTextureRef;
+    /**
+     * Distance in mesh units that a white `displacementMap` texel moves a vertex (three.js `displacementScale`). Default 1.
+     *
+     * @example
+     * ```ts
+     * import { material, texture } from "@aura3d/engine";
+     * const height = texture.data({ width: 1, height: 1, data: new Uint8Array([128, 128, 128, 255]) });
+     * const shallow = material.pbr({ displacementMap: height, displacementScale: 0.05 });
+     * ```
+     */
+    readonly displacementScale?: number;
+    /**
+     * Distance added to every displaced vertex, so a mid-grey map can leave the surface in place (three.js
+     * `displacementBias`). Default 0.
+     *
+     * @example
+     * ```ts
+     * import { material, texture } from "@aura3d/engine";
+     * const height = texture.data({ width: 1, height: 1, data: new Uint8Array([128, 128, 128, 255]) });
+     * const centred = material.pbr({ displacementMap: height, displacementScale: 0.2, displacementBias: -0.1 });
+     * ```
+     */
+    readonly displacementBias?: number;
+    /**
+     * Opacity map: its green channel multiplies the material's alpha (three.js `alphaMap`). It shows with blending
+     * (`opacity` below 1 or `alphaMode: "blend"`) or with an alpha cutoff. Takes a texture handle. Lit materials only.
+     *
+     * @example
+     * ```ts
+     * import { material, texture } from "@aura3d/engine";
+     * const mask = texture.data({ width: 2, height: 1, data: new Uint8Array([0, 255, 0, 255, 0, 0, 0, 255]) });
+     * const decal = material.pbr({ color: "#ff5533", alphaMap: mask, alphaMode: "blend" });
+     * ```
+     */
+    readonly alphaMap?: AuraTextureRef;
+    /**
+     * Baked lighting added to the surface's diffuse light (three.js `lightMap`). It reads the second UV set unless
+     * `texCoords: { lightMap: 0 }` says otherwise, and the first set on a mesh that has only one. Takes a texture
+     * handle. Lit materials only.
+     *
+     * @example
+     * ```ts
+     * import { material, texture } from "@aura3d/engine";
+     * const bake = texture.data({ width: 2, height: 1, data: new Uint8Array([255, 255, 255, 255, 0, 0, 0, 255]) });
+     * const wall = material.pbr({ color: "#cccccc", lightMap: bake, lightMapIntensity: 2 });
+     * ```
+     */
+    readonly lightMap?: AuraTextureRef;
+    /**
+     * Scale of `lightMap` (three.js `lightMapIntensity`). A white texel at intensity 1 adds `colour / pi` to a
+     * non-metal surface, as in three.js. Default 1.
+     *
+     * @example
+     * ```ts
+     * import { material, texture } from "@aura3d/engine";
+     * const bake = texture.data({ width: 1, height: 1, data: new Uint8Array([255, 255, 255, 255]) });
+     * const dim = material.pbr({ lightMap: bake, lightMapIntensity: 0.5 });
+     * ```
+     */
+    readonly lightMapIntensity?: number;
 }
 /**
  * GU47 E-D (PRD §3.1): `rim: { color, power?, intensity? }`. Adds `color * intensity * (1 - N·V)^power` to the
@@ -66091,6 +66846,8 @@ export interface AuraEffectNode extends AuraTransformSpec {
     readonly decay?: number;
     readonly density?: number;
     readonly color?: AuraColor;
+    /** Color of occluded silhouettes in a targeted outline. Requires scene depth. */
+    readonly hiddenInkColor?: AuraColor;
     readonly speed?: number;
     readonly wind?: AuraVec3;
     readonly particleCount?: number;
@@ -67794,7 +68551,7 @@ export interface AuraDiagnostics {
     readonly quality?: unknown;
     readonly appliedLook?: import("../../contracts/diagnostics.js").AppliedLookReport;
     readonly frameTiming?: unknown;
-    readonly look?: unknown;
+    readonly look?: import("../../contracts/looks.js").AuraLookDiagnostics;
     readonly degradations?: readonly import("../../contracts/compiler.js").AuraDegradation[];
     readonly compiledFeatures?: readonly string[];
     readonly qrFlags?: readonly string[];
@@ -68009,6 +68766,17 @@ export interface AuraCustomMaterialSpec {
     readonly blendEquation?: import("./materialRenderOptions.js").AuraMaterialRenderOptions["blendEquation"];
     /** Faces that cast this material's shadow: `"front"`, `"back"` or `"double"` (three.js `shadowSide`). Default: the faces `side` shows. */
     readonly shadowSide?: import("./materialRenderOptions.js").AuraMaterialRenderOptions["shadowSide"];
+    /**
+     * `true` draws the edges of the mesh's triangles as lines with this shader and leaves the faces empty (three.js
+     * `wireframe`). Lines are one pixel wide. Default `false`.
+     *
+     * @example
+     * import { material, primitives, scene } from "@aura3d/engine";
+     *
+     * const shader = { glsl: { fragment: "out vec4 outColor; void main() { outColor = vec4(0.2, 1.0, 0.6, 1.0); }" } };
+     * scene().add(primitives.box({ material: material.custom({ ...shader, wireframe: true }) }));
+     */
+    readonly wireframe?: boolean;
 }
 export type AuraIndexArray = Uint16Array | Uint32Array | readonly number[];
 export type AuraAttributeArray = Float32Array | readonly number[] | readonly AuraVec3[] | readonly (readonly [number, number])[];
@@ -70735,6 +71503,8 @@ export type { ConvexParityParams, ConvexPointInput } from "./geometry/Convex.js"
 export { edgesParityMesh } from "./geometry/Edges.js";
 export type { EdgesInput } from "./geometry/Edges.js";
 export { wireframeParityMesh } from "./geometry/Wireframe.js";
+export { wireframeGeometryBuildCount, wireframeGeometryFor, wireframeLineIndices } from "./geometry/WireframeGeometry.js";
+export { MATERIAL_WIREFRAME_PARAM, materialDrawsWireframe, setMaterialWireframe, wireframeRenderItem } from "./forward/WireframeDraw.js";
 export type { WireframeInput } from "./geometry/Wireframe.js";
 export { InstanceBuffer } from "./resources/InstanceBuffer.js";
 export { UniformBlock, FrameUniforms, layoutStd140, uniformBlockGlsl, AURA_FRAME_BINDING, AURA_LIGHTS_BINDING } from "./resources/UniformBlock.js";
@@ -71581,6 +72351,7 @@ export interface NativeAmbientOcclusionRequest {
         readonly falloff?: number;
         readonly directions?: number;
         readonly steps?: number;
+        readonly halfRes?: boolean;
         readonly multiBounce?: boolean;
         readonly fallbackStrength?: number;
     };
@@ -74415,7 +75186,7 @@ export declare class WebGPUDevice implements RenderDevice {
      */
     private executeNativeDofDisplayStage;
     /**
-     * The v2 S2 GTAO stage on the linear source: linear depth, half-resolution
+     * The v2 S2 GTAO stage on the linear source: linear depth, optional half-resolution
      * min/max depth, horizon AO, H/V bilateral denoise and the joint-bilateral
      * apply. Returns a caller-owned target in the source's format.
      */
@@ -76303,6 +77074,8 @@ export interface UVSphereGeometryOptions {
 }
 type LinePosition = readonly [number, number, number];
 type LineColor = readonly [number, number, number, number];
+/** Registers a callback that runs when any geometry is disposed, before it releases its buffers. */
+export declare function onGeometryDispose(hook: (geometry: Geometry) => void): void;
 /**
  * The vertex and index data of a drawable: one primary `VertexBuffer`, an optional `IndexBuffer`, a
  * topology (`"triangles"` by default) and local-space `bounds`, computed from the positions unless given.
@@ -79580,6 +80353,55 @@ export interface WireframeInput {
  */
 export declare function wireframeParityMesh(input: WireframeInput): ParityMesh;
 //# sourceMappingURL=Wireframe.d.ts.map
+```
+
+### `./dist/rendering/geometry/WireframeGeometry.d.ts`
+
+```ts
+import { Geometry } from "../Geometry.js";
+/** How many edge-line geometries have been built since the module loaded. */
+export declare function wireframeGeometryBuildCount(): number;
+/**
+ * The line indices of the triangle list `corners` (or of `vertexCount` sequential vertices): each undirected edge
+ * once, in first-encounter order. Edge identity is the pair of vertex indices, so two triangles that share an edge
+ * through the same two vertices draw it once; a seam that duplicates its vertices draws it once per side, on top of
+ * itself.
+ */
+export declare function wireframeLineIndices(corners: ArrayLike<number> | undefined, vertexCount: number): Uint32Array;
+/**
+ * The edge-line geometry of `source`, or `undefined` when `source` has no triangles to outline (it is already
+ * drawn as lines or points, or it is empty). The returned geometry shares the vertex streams of `source`.
+ */
+export declare function wireframeGeometryFor(source: Geometry): Geometry | undefined;
+/** Releases the edge-line geometry built for `source`, if any. The shared vertex streams stay with `source`. */
+export declare function releaseWireframeGeometry(source: Geometry): void;
+//# sourceMappingURL=WireframeGeometry.d.ts.map
+```
+
+### `./dist/rendering/forward/WireframeDraw.d.ts`
+
+```ts
+import type { Material, RenderState } from "../Material.js";
+import type { RenderItem } from "../ForwardPass.js";
+/** The material parameter that turns wireframe drawing on (1) or off (0 or unset). */
+export declare const MATERIAL_WIREFRAME_PARAM = "u_a3dWireframe";
+/** Turns wireframe drawing of `material` on or off. Returns true when the flag changed. */
+export declare function setMaterialWireframe(material: Material, wireframe: boolean): boolean;
+/** True when `material` (a material, or an instance of one) is drawn as wireframe. */
+export declare function materialDrawsWireframe(material: RenderItem["material"]): boolean;
+/**
+ * The render state the edge lines of a material are drawn with: the material's own state without culling (a line
+ * has no facing) and without polygon offset (it applies to filled triangles; WebGPU rejects a depth bias on lines).
+ * One state per material state, so the pipeline it selects is created once.
+ */
+export declare function wireframeLineState(state: RenderState): RenderState;
+/**
+ * The item to draw for `item`: `undefined` when its material does not ask for wireframe or its geometry has no
+ * triangles, else a copy of the item with the edge-line geometry. The copy is cached per source item while the
+ * edge-line geometry stays the same, so a steady frame allocates nothing.
+ */
+export declare function wireframeRenderItem(item: RenderItem): RenderItem | undefined;
+//# sourceMappingURL=WireframeDraw.d.ts.map
 ```
 
 ### `./dist/rendering/resources/InstanceBuffer.d.ts`
@@ -92740,7 +93562,7 @@ export interface RendererPostprocessPlanOptions {
     readonly ssr?: SSROptions | false;
     readonly taa?: TAAOptions | RendererTaaOptions | false;
     /** GU47 E-E: `targets` limits ink to the named nodes (read by `outlineTargetsOf`). */
-    readonly outline?: (OutlineOptions & Pick<OutlineTargetOptions, "targets">) | boolean;
+    readonly outline?: (OutlineOptions & Pick<OutlineTargetOptions, "targets" | "hiddenInkColor">) | boolean;
     readonly fxaa?: FXAAOptions | boolean;
     /** PRD-03 C-13: the assembled v2 pipeline bag (flag-on); also stamps `v2` on the transitional descriptors. */
     readonly pipeline?: unknown;
@@ -97083,13 +97905,13 @@ export interface PrefilterCubeSource {
 export interface PrefilterResult {
     readonly faceSize: number;
     readonly mipCount: number;
-    /** levels[0] is the source; levels[m] faceSize = max(PREFILTER_MIP_FLOOR, F >> m). */
+    /** levels[0] is the source; levels[m] faceSize = F >> m, down to the selected mip floor. */
     readonly levels: readonly {
         readonly faceSize: number;
         readonly faces: readonly Float32Array[];
     }[];
 }
-export declare function mipCountForFaceSize(faceSize: number): number;
+export declare function mipCountForFaceSize(faceSize: number, mipFloor?: number): number;
 /** (N−1)·r·(2−r), same curve three's PMREM uses for textureQueryLOD. */
 export declare function roughnessToLod(roughness: number, mipCount: number): number;
 export declare function lodToRoughness(lod: number, mipCount: number): number;
@@ -97113,6 +97935,7 @@ export declare function sampleCube(source: PrefilterCubeSource, dir: readonly [n
 export interface PrefilterOptions {
     /** Samples per output texel; 64 default (bake path uses 128). */
     readonly samples?: number;
+    readonly mipFloor?: number;
     readonly onProgress?: (level: number, face: number) => void;
 }
 /** Full chain: mip 0 = source copy; each later level is a GGX FIS integration from mip 0. */
@@ -97120,7 +97943,7 @@ export declare function prefilterCubeGGX(source: PrefilterCubeSource, options?: 
 /** One mip level: GGX FIS around each output direction, sampling the
  * source pyramid level whose texel footprint matches this roughness
  * (E3 parity gap; previously pointwise mip-0 nearest — see above). */
-export declare function prefilterLevelGGX(source: PrefilterCubeSource, size: number, roughness: number, samples: number, onFace?: (face: number) => void): Float32Array[];
+export declare function prefilterLevelGGX(source: PrefilterCubeSource, size: number, roughness: number, samples: number, onFace?: (face: number) => void, mipFloor?: number): Float32Array[];
 //# sourceMappingURL=cpuPrefilter.d.ts.map
 ```
 
@@ -97685,6 +98508,7 @@ export declare class Prd02ShadowSystem {
     /** One-time async warm-up so steady-state `programCompileCount` delta is 0. */
     precompile(frame: Omit<ShadowSystemFrame, "sun" | "localLights">): Promise<void>;
     get isPrecompiled(): boolean;
+    private fixedDirectionalDepthBatchSupported;
     /** T0-26: the sun cascade fits of the last `update` (bridge → legacy forward options). */
     cascadeFits(): readonly DirectionalCascadeFit[];
     /** Diagnostics for the C-31 `shadows` section (observed values only). */
@@ -98025,6 +98849,7 @@ export declare function depthUsesInstanceAttributes(item: {
     readonly shadowGeometry?: unknown;
     readonly drawRange?: unknown;
 }): boolean;
+export declare function withFixedDirectionalDepthBatch(item: RenderItem, key: ShadowCasterVariantKey, depthFeatures: readonly DepthVariantFeature[]): ShadowCasterVariantKey;
 export declare function registerPrd02DepthShader(library: ShaderLibrary): void;
 /**
  * Registers `prd02.depthInstancing`, `prd02.depthAlpha`, `prd02.depthSkinning`.
@@ -99347,6 +100172,10 @@ export interface GtaoOptions {
     /** §6.3: indirect-fraction fallback weight when `prd03.indirectFraction` is off. */
     readonly fallbackStrength: number;
 }
+export declare function gtaoTargetSize(width: number, height: number, halfRes?: boolean): {
+    width: number;
+    height: number;
+};
 /** §6.6 v2 bloom options. */
 export interface BloomOptionsV2 {
     /** Linear HDR threshold, [0, 64]. */
@@ -110065,6 +110894,7 @@ export declare function asRuntimeCompiled(compiled: CompiledScene): RuntimeCompi
  */
 import type { RegistryEntry } from "../../rendering/contracts/index.js";
 import type { AuraApp } from "../agent-api/nodes/types/runtime.js";
+import type { AuraRendererDiagnosticReport } from "../agent-api/nodes/types.js";
 /**
  * The look a mounted app is rendering with, as the engine assembles it for `app.diagnostics().appliedLook` when that
  * diagnostics section is enabled: exposure, tone mapping, environment intensity and background kind, the shadow
@@ -110099,7 +110929,7 @@ export interface ShadowReport {
 export interface DiagnosticsSection<T = unknown> extends RegistryEntry {
     readonly id: string;
     readonly key: AuraDiagnosticsSectionKey;
-    collect(app: AuraApp): T;
+    collect(app: AuraApp, renderer?: AuraRendererDiagnosticReport): T;
 }
 export type AuraDiagnosticsSectionKey = "output" | "resolution" | "programs" | "frameAllocations" | "lighting" | "shadows" | "post" | "exposure" | "materials" | "assets" | "animation" | "effects" | "atmosphere" | "camera" | "loop" | "game" | "world" | "frame" | "renderer.batching" | "quality" | "appliedLook" | "frameTiming" | "look" | "degradations" | "compiledFeatures" | "qrFlags";
 export declare function registerDiagnosticsSection<T>(section: DiagnosticsSection<T>): () => void;
@@ -111211,6 +112041,7 @@ export declare class StubLightingRuntime implements AuraLightingRuntime {
  */
 import type { PrdId } from "../../rendering/contracts/index.js";
 import type { AuraSceneSnapshot, AuraColor, AuraAssetRef } from "../agent-api/nodes/types.js";
+import type { AuraLookReport } from "../agent-api/looks/lookReport.js";
 import type { AuraBiomeId } from "./world.js";
 import type { AppliedLookReport } from "./diagnostics.js";
 import type { AuraDirectionalShadowOptions } from "./lighting.js";
@@ -111321,6 +112152,7 @@ export interface AuraLookDiagnostics {
     readonly expansion: "v1-contracts" | "v0-current-engine" | "none";
     readonly missingContracts: readonly ("world.biome" | "environments.preset" | "output.preset" | "quality.auto" | "lights.hemisphere")[];
     readonly lint: readonly AuraLookLintFinding[];
+    readonly report?: AuraLookReport;
 }
 export {};
 //# sourceMappingURL=looks.d.ts.map
@@ -111427,6 +112259,17 @@ export interface AuraModelMaterialOverride {
      * scene().add(model(rock, { materialOverrides: [{ flatShading: true }] }));
      */
     readonly flatShading?: boolean;
+    /**
+     * `true` draws the edges of the material's triangles as one-pixel lines (three.js `wireframe`). Like `flatShading`
+     * it can also be changed after load with `handle.materials.setMaterialOverrides`.
+     *
+     * @example
+     * import { model, scene, type AuraAssetRef } from "@aura3d/engine";
+     *
+     * declare const robot: AuraAssetRef<"model">;
+     * scene().add(model(robot, { materialOverrides: [{ target: "Shell", wireframe: true }] }));
+     */
+    readonly wireframe?: boolean;
 }
 export interface AuraResolvedMaterialInfo {
     readonly name: string;
@@ -114409,6 +115252,10 @@ interface GLTFLight {
         readonly outerConeAngle?: number;
     };
 }
+/**
+ * The top-level object of a glTF 2.0 JSON document, as parsed from a `.gltf` file or the JSON chunk of a
+ * `.glb`. Indices refer to the arrays of the same document. Nothing in it has been validated.
+ */
 export interface GLTFJson {
     readonly asset?: {
         readonly version?: string;
@@ -114444,6 +115291,11 @@ export interface GLTFJson {
         };
     };
 }
+/**
+ * One glTF mesh primitive with its vertex data read into plain arrays, one row per vertex. Strips, fans and
+ * line loops are already expanded, so `indices`, when present, lists separate points, line segments or triangles.
+ * An attribute the primitive does not have is an empty array.
+ */
 export interface GLTFMeshAsset {
     /**
      * Key of this mesh primitive in the geometry, morph-target and skin lookups; distinct within one asset. It is the
@@ -114505,6 +115357,7 @@ export interface GLTFMorphTargetAsset {
     readonly normals: readonly (readonly [number, number, number])[];
     readonly tangents: readonly (readonly [number, number, number])[];
 }
+/** Size and local-space bounding box of one mesh primitive. `indexCount` is 0 for a primitive without indices. */
 export interface GLTFGeometryAsset {
     readonly vertexCount: number;
     readonly indexCount: number;
@@ -114513,6 +115366,11 @@ export interface GLTFGeometryAsset {
         readonly max: readonly [number, number, number];
     };
 }
+/**
+ * What a loaded document contains and what the loader could not use: feature tags, the extensions it
+ * declares, counts of meshes, vertices, materials, textures, animations and skins, and which compression
+ * schemes it uses. Check `unsupportedExtensions` and `unsupportedFeatures` before assuming the asset renders as authored.
+ */
 export interface GLTFLoaderDiagnostics {
     readonly schemaVersion: "gltf-loader-diagnostics";
     readonly features: readonly string[];
@@ -114582,6 +115440,21 @@ export declare function inspectRequiredEmissiveDefaultTrackLoss(lookup: GLTFAsse
     readonly pointer: string;
     readonly message: string;
 } | undefined;
+/**
+ * A loaded glTF document held as CPU data: images, materials, meshes, cameras, lights, skins and animation
+ * clips. It owns no GPU resources. `createScene()` builds a new scene graph from it each time, and the loader
+ * that produced it must `dispose` it, after which both methods throw.
+ *
+ * @example
+ * import { GLTFLoader, LoadContext, type GLTFAsset } from "@aura3d/engine/assets";
+ *
+ * const loader = new GLTFLoader();
+ * const asset: GLTFAsset = await loader.load({ url: "/models/shoe.glb" }, new LoadContext());
+ * console.log(asset.scenes.map((scene) => scene.name), asset.materialVariants.map((variant) => variant.name));
+ * const scene = asset.createScene({ materialVariant: asset.materialVariants[0]?.name });
+ * console.log(scene.root.children.length);
+ * loader.dispose(asset);
+ */
 export interface GLTFAsset {
     readonly url: string;
     readonly disposed: boolean;
@@ -114635,7 +115508,12 @@ export interface GLTFAsset {
     readonly animations: readonly AnimationClip[];
     /** @internal Images whose authored texture transforms have required pointer channels. */
     readonly requiredTextureAnimationTargets?: readonly GLTFRequiredTextureAnimationTarget[];
+    /**
+     * Build a new scene graph for one scene of the document. The caller owns the returned scene. Throws when the
+     * asset is disposed, the scene index or name does not exist, or the material variant is not defined.
+     */
     createScene(options?: GLTFSceneCreateOptions): Scene;
+    /** A JSON-safe copy of the asset, with image bytes replaced by their length. Throws when the asset is disposed. */
     toJSON(): SerializedGLTFAsset;
 }
 /** @internal Source identity needed to validate a required texture animation after decoding. */
@@ -114647,11 +115525,19 @@ export interface GLTFRequiredTextureAnimationTarget {
     readonly textureIndex: number;
     readonly imageIndex: number;
 }
+/**
+ * Which scene of the document to build and which material variant to apply. Without `sceneIndex` or
+ * `sceneName` the document's default scene is used. Passing both throws.
+ */
 export interface GLTFSceneCreateOptions {
     readonly materialVariant?: string;
     readonly sceneIndex?: number;
     readonly sceneName?: string;
 }
+/**
+ * One image of the document. `data` holds the encoded bytes for buffer-view and `data:` images, and for
+ * external images when the load had an integrity policy. Otherwise the image is fetched from `uri` when render resources are created.
+ */
 export interface GLTFImageAsset {
     readonly name: string;
     readonly uri?: string;
@@ -114662,22 +115548,29 @@ export interface GLTFImageAsset {
 export declare function gltfImageRequestOptions(asset: GLTFAsset, uri: string, overrides?: AssetRequestOptions): AssetRequestOptions;
 /** @internal Deferred image loads retain the document subscriber's progress callback. */
 export declare function gltfImageRequestProgress(asset: GLTFAsset): AssetLoadRequest["onProgress"];
+/** One glTF texture: the index of its image in `images`, the index of its sampler, and that sampler resolved to filter and wrap modes. */
 export interface GLTFTextureAsset {
     readonly name: string;
     readonly source: number;
     readonly sampler?: number;
     readonly samplerDescriptor?: GLTFSamplerAsset;
 }
+/** One scene of the document: its name (`scene-<index>` when unnamed) and the indices of its root nodes. */
 export interface GLTFSceneAsset {
     readonly name: string;
     readonly nodeIndices: readonly number[];
 }
+/** Filtering and wrapping of a texture. A sampler that omits a field gets trilinear minification, linear magnification and `"repeat"`. */
 export interface GLTFSamplerAsset {
     readonly minFilter: "nearest" | "linear" | "nearest-mipmap-nearest" | "linear-mipmap-nearest" | "nearest-mipmap-linear" | "linear-mipmap-linear";
     readonly magFilter: "nearest" | "linear";
     readonly addressU: "clamp-to-edge" | "repeat" | "mirror-repeat";
     readonly addressV: "clamp-to-edge" | "repeat" | "mirror-repeat";
 }
+/**
+ * One glTF material with every factor resolved to its value or the glTF default, and each texture reference
+ * resolved to texture, image and UV-set indices. Extension blocks are present only when the document has them.
+ */
 export interface GLTFMaterialAsset {
     /**
      * Unique within the asset. glTF material names are not unique (the Khronos
@@ -114729,15 +115622,18 @@ export interface GLTFDocumentMetadata {
     /** JSON extras as parsed from the document; consumers must treat it as untrusted data. */
     readonly extras?: unknown;
 }
+/** One `KHR_materials_variants` variant. Pass its `name` as `materialVariant` to `createScene`. */
 export interface GLTFMaterialVariantAsset {
     readonly name: string;
 }
+/** For one mesh primitive, the material it uses when a given variant is selected. */
 export interface GLTFMaterialVariantMappingAsset {
     readonly variantIndex: number;
     readonly variant: string;
     readonly materialIndex: number;
     readonly material: string;
 }
+/** `KHR_materials_clearcoat` values of a material: layer strength and roughness from 0 to 1, with optional textures. */
 export interface GLTFClearcoatMaterialExtension {
     readonly factor: number;
     readonly texture?: GLTFResolvedTextureInfo;
@@ -114757,6 +115653,7 @@ export interface GLTFBumpMaterialExtension {
     readonly factor: number;
     readonly texture?: GLTFResolvedTextureInfo;
 }
+/** `KHR_materials_transmission` values of a material: the fraction of light passing through, from 0 to 1. */
 export interface GLTFTransmissionMaterialExtension {
     readonly factor: number;
     readonly texture?: GLTFResolvedTextureInfo;
@@ -114767,18 +115664,21 @@ export interface GLTFDiffuseTransmissionMaterialExtension {
     readonly colorFactor: readonly [number, number, number];
     readonly colorTexture?: GLTFResolvedTextureInfo;
 }
+/** `KHR_materials_volume` values of a material: thickness, and the colour and distance of absorption inside the volume. */
 export interface GLTFVolumeMaterialExtension {
     readonly thicknessFactor: number;
     readonly thicknessTexture?: GLTFResolvedTextureInfo;
     readonly attenuationDistance: number;
     readonly attenuationColor: readonly [number, number, number];
 }
+/** `KHR_materials_specular` values of a material: specular strength from 0 to 1 and a linear RGB tint. */
 export interface GLTFSpecularMaterialExtension {
     readonly factor: number;
     readonly texture?: GLTFResolvedTextureInfo;
     readonly colorFactor: readonly [number, number, number];
     readonly colorTexture?: GLTFResolvedTextureInfo;
 }
+/** The archived `KHR_materials_pbrSpecularGlossiness` values of a material. The loader also converts them to a metallic-roughness material. */
 export interface GLTFPBRSpecularGlossinessMaterialExtension {
     readonly diffuseFactor: readonly [number, number, number, number];
     readonly diffuseTexture?: GLTFResolvedTextureInfo;
@@ -114786,6 +115686,7 @@ export interface GLTFPBRSpecularGlossinessMaterialExtension {
     readonly glossinessFactor: number;
     readonly specularGlossinessTexture?: GLTFResolvedTextureInfo;
 }
+/** `KHR_materials_sheen` values of a material: a linear RGB sheen colour and its roughness from 0 to 1. */
 export interface GLTFSheenMaterialExtension {
     readonly colorFactor: readonly [number, number, number];
     readonly colorTexture?: GLTFResolvedTextureInfo;
@@ -114805,6 +115706,11 @@ export interface GLTFIridescenceMaterialExtension {
     readonly thicknessMaximum: number;
     readonly thicknessTexture?: GLTFResolvedTextureInfo;
 }
+/**
+ * One `KHR_lights_punctual` light definition. `color` is linear RGB and `intensity` is as authored. For point
+ * and spot lights, `authoredRange` distinguishes an unlimited glTF light from the scene's fallback `range` of 10.
+ * Spot cone angles are in radians (defaults 0 inner and pi / 4 outer).
+ */
 export interface GLTFLightAsset {
     readonly name: string;
     readonly type: "directional" | "point" | "spot";
@@ -114829,6 +115735,7 @@ export interface GLTFLightAsset {
      */
     readonly authoredRange?: number;
 }
+/** One glTF camera definition. `yfov` is in radians. A perspective camera without `zfar` gets 1000 and without `aspectRatio` gets 1. */
 export interface GLTFCameraAsset {
     readonly name: string;
     readonly type: "perspective" | "orthographic";
@@ -114845,6 +115752,10 @@ export interface GLTFCameraAsset {
         readonly zfar: number;
     };
 }
+/**
+ * A material's reference to a texture: its index in `textures`, the index of that texture's image in
+ * `images`, the UV set it samples, and its `KHR_texture_transform` when present.
+ */
 export interface GLTFResolvedTextureInfo {
     readonly texture: number;
     readonly image: number;
@@ -114856,6 +115767,7 @@ export interface GLTFResolvedTextureTransform {
     readonly scale: readonly [number, number];
     readonly rotation: number;
 }
+/** One glTF skin: joint node indices and names in palette order, inverse bind matrices, and a `Skeleton` built from them. */
 export interface GLTFSkinAsset {
     readonly name: string;
     readonly joints: readonly number[];
@@ -114866,6 +115778,10 @@ export interface GLTFSkinAsset {
     readonly jointBindMatrices: readonly Mat4[];
     readonly skinningPalette?: SkinningPalette;
 }
+/**
+ * The JSON-safe form of a {@link GLTFAsset} returned by `toJSON()`. Image bytes are reduced to `byteLength`,
+ * skeletons to plain bone records and animation clips to their serialized form.
+ */
 export interface SerializedGLTFAsset {
     readonly url: string;
     readonly loaderDiagnostics: GLTFLoaderDiagnostics;
@@ -114900,6 +115816,7 @@ export interface SerializedGLTFAsset {
     }[];
     readonly animations: readonly SerializedAnimationClip[];
 }
+/** What the loader tells a meshopt decoder about one compressed buffer view: how many elements of `byteStride` bytes to produce, and the meshopt mode and filter. */
 export interface GLTFMeshoptDecodeDescriptor {
     readonly bufferViewIndex: number;
     readonly byteStride: number;
@@ -114907,22 +115824,45 @@ export interface GLTFMeshoptDecodeDescriptor {
     readonly mode: "ATTRIBUTES" | "TRIANGLES" | "INDICES";
     readonly filter: "NONE" | "OCTAHEDRAL" | "QUATERNION" | "EXPONENTIAL" | "COLOR";
 }
+/** Callback that decompresses one meshopt-compressed buffer view and returns exactly `count * byteStride` bytes. Build one with {@link createMeshoptDecoder}. */
 export type GLTFMeshoptDecoder = (source: Uint8Array, descriptor: GLTFMeshoptDecodeDescriptor) => ArrayBuffer | Uint8Array | Promise<ArrayBuffer | Uint8Array>;
+/** What the loader tells a Draco decoder about one compressed primitive: where it is in the document and the Draco attribute id of each glTF attribute. */
 export interface GLTFDracoDecodeDescriptor {
     readonly meshIndex: number;
     readonly primitiveIndex: number;
     readonly bufferViewIndex: number;
     readonly attributes: Readonly<Record<string, number>>;
 }
+/** A Draco decoder's output: one row of numbers per vertex for each requested attribute, and triangle indices when the mesh has faces. */
 export interface GLTFDracoDecodedPrimitive {
     readonly attributes: Readonly<Record<string, readonly (readonly number[])[]>>;
     readonly indices?: readonly number[];
 }
+/** Callback that decodes one `KHR_draco_mesh_compression` primitive. Build one with {@link createDracoDecoder}. */
 export type GLTFDracoDecoder = (source: Uint8Array, descriptor: GLTFDracoDecodeDescriptor) => GLTFDracoDecodedPrimitive | Promise<GLTFDracoDecodedPrimitive>;
+/** Decoders for compressed geometry. A document that uses meshopt or Draco compression fails to load unless the matching decoder is supplied. */
 export interface GLTFLoaderOptions {
     readonly meshoptDecoder?: GLTFMeshoptDecoder;
     readonly dracoDecoder?: GLTFDracoDecoder;
 }
+/**
+ * Asset loader of type `"gltf"` for `.gltf` and `.glb` URLs and `data:model/gltf` URIs. It reads glTF 2.x:
+ * all seven primitive modes, sparse accessors, skins, morph targets, animations, cameras and the extensions
+ * in {@link GLTF_SUPPORTED_EXTENSION_NAMES}. A required extension outside
+ * {@link GLTF_REQUIRED_ACCEPTED_EXTENSION_NAMES}, another glTF version or a malformed document rejects the
+ * load. Optional content it cannot use is listed in `loaderDiagnostics`. Call `dispose(asset)` when done.
+ *
+ * @example
+ * import { AssetManager, GLTFLoader, type GLTFAsset } from "@aura3d/engine/assets";
+ *
+ * const manager = new AssetManager({ credentials: "omit" });
+ * manager.register(new GLTFLoader());
+ * const robot = await manager.load<GLTFAsset>("/models/robot.glb");
+ * const scene = robot.value.createScene();
+ * console.log(robot.value.meshes.length, robot.value.animations.length, scene.root.children.length);
+ * console.log(robot.value.loaderDiagnostics.unsupportedFeatures);
+ * await robot.release(); // disposes the asset
+ */
 export declare class GLTFLoader implements AssetLoader<GLTFAsset> {
     private readonly options;
     readonly type = "gltf";
@@ -114946,14 +115886,33 @@ export interface GLTFMaterialVariantSceneState {
  * Save step: validate a variant switch against the loaded variant list and produce the
  * persisted scene-state JSON value. Throws naming the variant when it is not defined —
  * no silent no-ops.
+ *
+ * @example
+ * import { GLTFLoader, LoadContext, serializeMaterialVariantSelection } from "@aura3d/engine/assets";
+ *
+ * const asset = await new GLTFLoader().load({ url: "/models/shoe.glb" }, new LoadContext());
+ * const state = serializeMaterialVariantSelection("midnight", asset.materialVariants);
+ * localStorage.setItem("shoe-variant", JSON.stringify(state)); // {"schemaVersion":"gltf-material-variant-state","selectedVariant":"midnight"}
  */
 export declare function serializeMaterialVariantSelection(selectedVariant: string | undefined, materialVariants: readonly GLTFMaterialVariantAsset[]): GLTFMaterialVariantSceneState;
 /**
  * Reload step: parse persisted scene-state JSON back into a selection the loader's scene
  * options (`selectedVariant`) accept. Throws on schema mismatch or unknown variant names.
+ *
+ * @example
+ * import { GLTFLoader, LoadContext, parseMaterialVariantSelection } from "@aura3d/engine/assets";
+ *
+ * const asset = await new GLTFLoader().load({ url: "/models/shoe.glb" }, new LoadContext());
+ * const saved: unknown = JSON.parse(localStorage.getItem("shoe-variant") ?? '{"schemaVersion":"gltf-material-variant-state"}');
+ * const materialVariant = parseMaterialVariantSelection(saved, asset.materialVariants);
+ * const scene = asset.createScene({ materialVariant });
  */
 export declare function parseMaterialVariantSelection(state: unknown, materialVariants: readonly GLTFMaterialVariantAsset[]): string | undefined;
 declare const GLTF_MESHOPT_EXTENSION_NAMES: readonly ["EXT_meshopt_compression", "KHR_meshopt_compression"];
+/**
+ * Running totals that {@link normalizeSkinWeights} adds to: vertices bound rigidly to the first joint
+ * because their usable weights were effectively zero, and vertices whose weights were rescaled.
+ */
 export interface SkinWeightNormalizationStats {
     degenerate: number;
     rescaled: number;
@@ -114973,6 +115932,14 @@ export interface SkinWeightNormalizationStats {
  * Component proportions are preserved regardless of the source accessor
  * componentType (FLOAT 5126, or normalized UNSIGNED_BYTE 5121 / UNSIGNED_SHORT
  * 5123), so integer-encoded weights normalize correctly without extra handling.
+ *
+ * @example
+ * import { normalizeSkinWeights } from "@aura3d/engine/assets";
+ *
+ * const stats = { degenerate: 0, rescaled: 0 };
+ * normalizeSkinWeights([2, 2, 0, 0], stats); // [0.5, 0.5, 0, 0]
+ * normalizeSkinWeights([0, 0, 0, 0], stats); // [1, 0, 0, 0]
+ * console.log(stats); // { degenerate: 1, rescaled: 1 }
  */
 export declare function normalizeSkinWeights(weights: readonly [number, number, number, number], stats?: SkinWeightNormalizationStats): readonly [number, number, number, number];
 /**
@@ -114998,7 +115965,37 @@ export interface GLTFAnimationPointerBinding {
     readonly target: string;
     readonly valueType: TrackValueType;
 }
+/**
+ * Maps a `KHR_animation_pointer` JSON pointer to the animation track target the runtime uses, and the value
+ * type of that track. Returns `undefined` for a pointer outside the supported subset or one that names a
+ * missing node, material or light. It reads the document only and performs no I/O.
+ *
+ * @example
+ * import { resolveAnimationPointerBinding, type GLTFJson } from "@aura3d/engine/assets";
+ *
+ * const json: GLTFJson = { asset: { version: "2.0" }, nodes: [{ name: "door" }], materials: [{ name: "paint" }] };
+ * resolveAnimationPointerBinding(json, "/nodes/0/rotation");
+ * // { pointer: "/nodes/0/rotation", target: "door.rotation", valueType: "quaternion" }
+ * resolveAnimationPointerBinding(json, "/cameras/0/perspective/yfov"); // undefined
+ */
 export declare function resolveAnimationPointerBinding(json: GLTFJson, pointer: string): GLTFAnimationPointerBinding | undefined;
+/**
+ * Downloads a glTF document, buffer or image under the request's policy. Concurrent calls for the same URL
+ * with the same shareable request identity use one transport, and each caller receives its own copy of the
+ * bytes. An HTTP error rejects with `describeFailure(status)` as the message and a `status` property. A
+ * network failure is retried once with `cache: "no-store"`. Aborting rejects only that caller.
+ *
+ * @example
+ * import { fetchGltfBytesShared } from "@aura3d/engine/assets";
+ *
+ * const bytes = await fetchGltfBytesShared(
+ *   "https://cdn.example.com/models/robot.glb",
+ *   "document",
+ *   { url: "https://cdn.example.com/models/robot.glb", credentials: "omit", onProgress: (event) => console.log(event.loadedBytes) },
+ *   (status) => `robot.glb request failed with ${status}`
+ * );
+ * console.log(bytes.byteLength);
+ */
 export declare function fetchGltfBytesShared(url: string, phase: AssetLoadProgress["phase"], request: AssetLoadRequest, describeFailure: (status: number) => string): Promise<ArrayBuffer>;
 /**
  * Resolve a non-data glTF dependency URI against its document. Unparsable
@@ -115020,6 +116017,18 @@ export interface GLBDocumentInspection {
     readonly jsonChunkBytes: number;
     readonly byteLength: number;
 }
+/**
+ * Reads the header and JSON chunk of a binary glTF (GLB version 2) container. It throws when the buffer is
+ * shorter than 20 bytes, the magic or version is wrong, the declared length differs from the buffer length,
+ * or the chunk layout is malformed. It does not validate the glTF document or return its binary chunk. `url` is only a label.
+ *
+ * @example
+ * import { parseGlbDocument } from "@aura3d/engine/assets";
+ *
+ * const data = await (await fetch("/models/robot.glb")).arrayBuffer();
+ * const { json, version, jsonChunkBytes, byteLength } = parseGlbDocument(data, "/models/robot.glb");
+ * console.log(version, jsonChunkBytes, byteLength, json.meshes?.length, json.extensionsUsed);
+ */
 export declare function parseGlbDocument(data: ArrayBuffer, url?: string): GLBDocumentInspection;
 export declare function parseGLTFRuntimeMaterialKey(key: string): GLTFRuntimeMaterialKey;
 export {};
@@ -115378,8 +116387,19 @@ export {};
 ### `./dist/assets/GLTFExtensionSupport.d.ts`
 
 ```ts
+/** The area of glTF an extension affects. */
 export type GLTFExtensionSupportFamily = "texture" | "geometry" | "material" | "animation" | "scene" | "compression";
+/**
+ * Overall support level of an extension: `"runtime-supported"` is supported beyond diagnostics, `"decoder-required"`
+ * needs a decoder, `"parsed-with-limits"` is read and mapped with the limits listed on
+ * its entry, `"diagnostic-only"` is recognised and reported, and `"unsupported"` is not known to the loader.
+ */
 export type GLTFExtensionSupportStatus = "runtime-supported" | "decoder-required" | "parsed-with-limits" | "diagnostic-only" | "unsupported";
+/**
+ * What the loader does with one glTF extension, stage by stage. `requiredAccepted` says whether a document
+ * that lists the extension under `extensionsRequired` still loads. `knownLimits` describes, in sentences,
+ * what is not covered.
+ */
 export interface GLTFExtensionSupportEntry {
     readonly name: string;
     readonly family: GLTFExtensionSupportFamily;
@@ -115396,6 +116416,10 @@ export interface GLTFExtensionSupportEntry {
     readonly decoder?: "draco" | "meshopt" | "ktx2-basis";
     readonly knownLimits: readonly string[];
 }
+/**
+ * The support entries for the extensions one document declares, grouped by status, plus the names that are
+ * not supported at all (`unsupportedUsed`) and the required ones that make the load fail (`unsupportedRequired`).
+ */
 export interface GLTFExtensionSupportEvaluation {
     readonly schemaVersion: "gltf-extension-support";
     readonly requested: readonly GLTFExtensionSupportEntry[];
@@ -115408,15 +116432,53 @@ export interface GLTFExtensionSupportEvaluation {
     readonly notAcceptedUsed: readonly string[];
     readonly decoderRequired: readonly GLTFExtensionSupportEntry[];
 }
+/**
+ * One entry per glTF extension the loader knows, with its support level at parse, runtime and render time
+ * and its known limits. An extension that is absent from this list is not supported.
+ *
+ * @example
+ * import { GLTF_EXTENSION_SUPPORT_MATRIX } from "@aura3d/engine/assets";
+ *
+ * const needDecoder = GLTF_EXTENSION_SUPPORT_MATRIX.filter((entry) => entry.decoder !== undefined);
+ * for (const entry of needDecoder) console.log(entry.name, entry.decoder, entry.knownLimits[0]);
+ */
 export declare const GLTF_EXTENSION_SUPPORT_MATRIX: readonly GLTFExtensionSupportEntry[];
 /** Recognized loader extensions; inclusion does not imply complete runtime or render support. */
 export declare const GLTF_SUPPORTED_EXTENSION_NAMES: string[];
+/** Names of the extensions whose status is `"runtime-supported"`. */
 export declare const GLTF_RUNTIME_SUPPORTED_EXTENSION_NAMES: readonly string[];
+/** Names of the extensions that need a Draco, meshopt or KTX2 decoder during loading or render-resource creation. */
 export declare const GLTF_DECODER_REQUIRED_EXTENSION_NAMES: readonly string[];
+/** Names of the extensions that are read and mapped to materials or animation with documented limits. */
 export declare const GLTF_PARSED_WITH_LIMITS_EXTENSION_NAMES: readonly string[];
+/** Names of the extensions that are recognised and reported but not applied. Empty when the matrix has no such entry. */
 export declare const GLTF_DIAGNOSTIC_ONLY_EXTENSION_NAMES: readonly string[];
+/** Names of the extensions a document may list under `extensionsRequired`. Any other required extension makes {@link GLTFLoader} reject the document. */
 export declare const GLTF_REQUIRED_ACCEPTED_EXTENSION_NAMES: string[];
+/**
+ * Looks up one extension by its exact name. An unknown name returns an entry with status `"unsupported"` and
+ * `requiredAccepted: false`, never `undefined`.
+ *
+ * @example
+ * import { getGLTFExtensionSupport } from "@aura3d/engine/assets";
+ *
+ * const basis = getGLTFExtensionSupport("KHR_texture_basisu");
+ * console.log(basis.status, basis.decoder); // "decoder-required" "ktx2-basis"
+ * console.log(getGLTFExtensionSupport("VENDOR_custom").status); // "unsupported"
+ */
 export declare function getGLTFExtensionSupport(name: string): GLTFExtensionSupportEntry;
+/**
+ * Classifies the `extensionsUsed` and `extensionsRequired` lists of a glTF document against the support
+ * matrix. {@link GLTFLoader} runs this on every load, rejects when `unsupportedRequired` is not empty, and
+ * puts the result in `loaderDiagnostics.extensionSupport`.
+ *
+ * @example
+ * import { evaluateGLTFExtensionSupport } from "@aura3d/engine/assets";
+ *
+ * const report = evaluateGLTFExtensionSupport(["KHR_draco_mesh_compression", "VENDOR_custom"], ["KHR_draco_mesh_compression"]);
+ * console.log(report.decoderRequired.map((entry) => entry.decoder)); // ["draco"]
+ * console.log(report.unsupportedUsed, report.unsupportedRequired);   // ["VENDOR_custom"] []
+ */
 export declare function evaluateGLTFExtensionSupport(extensionsUsed?: readonly string[], extensionsRequired?: readonly string[]): GLTFExtensionSupportEvaluation;
 //# sourceMappingURL=GLTFExtensionSupport.d.ts.map
 ```
@@ -123418,6 +124480,10 @@ export interface TypedGLBActorMaterialOverride {
     readonly sheenRoughness?: number;
     /** r187 parity (s04b): the flat-normal program variant (`u_flatShading`), on lit generated-program materials. */
     readonly flatShading?: boolean;
+    /** r187 parity (s04b): draw the triangle edges as lines (three.js `wireframe`). */
+    readonly wireframe?: boolean;
+    /** The model material spec supplying the displacement, alpha and light maps. */
+    readonly standardSlots?: AuraMaterialSpec;
 }
 /** `rim: { color, power?, intensity? }` → linear colour, power 0.1..16 (default 3), intensity 0..16 (default 1). */
 export declare function lowerMaterialRim(rim: AuraMaterialRimSpec | undefined): LoweredMaterialRim | undefined;
@@ -124723,9 +125789,9 @@ export interface SceneRaycastOptions {
      */
     readonly unsupported?: "skip" | "error" | ((exclusion: SceneQueryExclusion) => void);
     /**
-     * Mesh mode: include line nodes within this many world units of a segment. For fat lines with
-     * `worldUnits: true`, the hit radius is the stroke's half width plus this threshold.
-     * Use this option to include thin and world-unit lines.
+     * Mesh mode: include thin lines within this many world units of a segment.
+     * World-unit strokes are picked at their half width; this threshold adds
+     * extra world-space tolerance.
      *
      * @example
      * ```ts
@@ -128089,6 +129155,8 @@ export declare class PositionalEmitter {
     private lastAttenuation;
     private lastCone;
     private lastDoppler;
+    private authoredRate;
+    private appliedRate;
     constructor(options: PositionalEmitterOptions);
     /**
      * Direction of the cone axis.
@@ -128260,6 +129328,21 @@ export declare class PositionalEmitter {
      * headless.
      */
     update(listenerPosition: Vec3Like, listenerVelocity?: Vec3Like): PositionalEmitterEvidence;
+    /** The authored playback rate; with doppler enabled the voice runs at this rate times the last doppler shift. */
+    get playbackRate(): number;
+    /**
+     * Set the authored playback rate. With doppler enabled the voice gets this
+     * rate times the last doppler shift, and later updates keep scaling it.
+     *
+     * @example
+     * import { AudioContextManager, PositionalEmitter } from "@aura3d/engine/audio";
+     *
+     * const emitter = new PositionalEmitter({ context: AudioContextManager.shared().context, velocity: { x: -10, y: 0, z: 0 } });
+     * emitter.setPlaybackRate(1.5);
+     * emitter.update({ x: 0, y: 0, z: 0 }); // the voice runs at 1.5 × the doppler shift
+     * emitter.playbackRate; // 1.5
+     */
+    setPlaybackRate(rate: number, rampMs?: number): void;
     play(when?: number): void;
     stop(when?: number): void;
     evidence(): PositionalEmitterEvidence;
@@ -140805,6 +141888,7 @@ import { createXRButton } from "./xrButton.js";
 import { createAuraXRRuntime } from "./xrRuntime.js";
 import { attachXRSceneHelpers, createXRSceneHelpers } from "./XRSceneHelpers.js";
 import { createXRInputRig } from "./XRInputRig.js";
+import { attachXREstimatedLight, createXREstimatedLight } from "./XREstimatedLight.js";
 /**
  * threejs-parity SC-04: WebXR entry points. `xr.button()` is three's
  * `VRButton`/`ARButton`; `app.xr` is the session runtime. The unit suite uses fake
@@ -140841,17 +141925,44 @@ export declare const xr: Readonly<{
      * const fingertips = xr.handJointNames.filter((name) => name.endsWith("-tip")); // five names
      */
     handJointNames: readonly ["wrist", "thumb-metacarpal", "thumb-phalanx-proximal", "thumb-phalanx-distal", "thumb-tip", "index-finger-metacarpal", "index-finger-phalanx-proximal", "index-finger-phalanx-intermediate", "index-finger-phalanx-distal", "index-finger-tip", "middle-finger-metacarpal", "middle-finger-phalanx-proximal", "middle-finger-phalanx-intermediate", "middle-finger-phalanx-distal", "middle-finger-tip", "ring-finger-metacarpal", "ring-finger-phalanx-proximal", "ring-finger-phalanx-intermediate", "ring-finger-phalanx-distal", "ring-finger-tip", "pinky-finger-metacarpal", "pinky-finger-phalanx-proximal", "pinky-finger-phalanx-intermediate", "pinky-finger-phalanx-distal", "pinky-finger-tip"];
+    /**
+     * three's `XREstimatedLight`: applies the AR light estimate to a directional
+     * and an ambient light target and restores the authored values when the
+     * estimate is lost. See `createXREstimatedLight`.
+     *
+     * @example
+     * import { xr } from "@aura3d/engine";
+     *
+     * declare const sun: { setLight?(patch: { intensity?: number; color?: string }): void };
+     * const light = xr.createEstimatedLight({ directional: sun, authored: { directional: { intensity: 1 } } });
+     * light.update({ direction: [0, 1, 0], intensity: [2, 2, 2], sphericalHarmonics: [] });
+     */
+    createEstimatedLight: typeof createXREstimatedLight;
+    /**
+     * Drives `xr.createEstimatedLight` from `app.xr`: estimates on each pose and
+     * restores on reset, hidden visibility and session end.
+     *
+     * @example
+     * import { createAuraApp, scene, xr } from "@aura3d/engine";
+     *
+     * const app = createAuraApp(document.querySelector("canvas")!, { scene: scene() });
+     * const light = xr.attachEstimatedLight(app.xr, { authored: { directional: { intensity: 1 } } });
+     * light.dispose();
+     */
+    attachEstimatedLight: typeof attachXREstimatedLight;
 }>;
 export { createAuraXRRuntime } from "./xrRuntime.js";
 export type { AuraXRLayerConstructor, AuraXRLayerInit, AuraXRRuntimeOptions, AuraXRWebGLBindingConstructor } from "./xrRuntime.js";
 export { attachXRSceneHelpers, createXRSceneHelpers } from "./XRSceneHelpers.js";
 export type { AuraXRSceneHelperOptions, AuraXRSceneHelpers, AuraXRVisual } from "./XRSceneHelpers.js";
 export { createXRInputRig, XR_HAND_JOINT_NAMES } from "./XRInputRig.js";
+export { attachXREstimatedLight, createXREstimatedLight, resolveXRLightEstimate } from "./XREstimatedLight.js";
+export type { AuraXREstimatedLight, AuraXREstimatedLightOptions, AuraXRLightEstimate, AuraXRLightTarget } from "./XREstimatedLight.js";
 export type { AuraXRControllerModelOptions, AuraXRHandJointName, AuraXRHandModelOptions, AuraXRInputEvent, AuraXRInputRig, AuraXRInputRigOptions, AuraXRInputSlot, AuraXRInputSlotEventMap, AuraXRNodeRegistryLike, AuraXRPointerOptions } from "./XRInputRig.js";
 export { createXRButton } from "./xrButton.js";
 export type { AuraXRButtonDocumentLike, AuraXRButtonElementLike, AuraXRButtonHandle, AuraXRButtonLabels, AuraXRButtonOptions, AuraXRButtonState } from "./xrButton.js";
 export { applyXRViewOverride, getXRViewCamera, setXRViewCamera } from "./xrViewOverride.js";
-export type { AuraXRDeviceBridge, AuraXREnterResult, AuraXREventMap, AuraXREventName, AuraXRFrameEvent, AuraXRMode, AuraXRRuntime, AuraXRSessionInit, AuraXRSessionProvenance, AuraXRViewCamera } from "./types.js";
+export type { AuraXRDeviceBridge, AuraXREnterResult, AuraXREventMap, AuraXREventName, AuraXRFrameEvent, AuraXRMode, AuraXRPoseEvent, AuraXRRuntime, AuraXRSessionInit, AuraXRSessionProvenance, AuraXRViewCamera } from "./types.js";
 //# sourceMappingURL=index.d.ts.map
 ```
 
@@ -140969,7 +142080,11 @@ export interface AuraXRSceneHelpers {
  * hardware support when an injected session was used.
  */
 export declare function createXRSceneHelpers(options?: AuraXRSceneHelperOptions): AuraXRSceneHelpers;
-/** Clear old-space visuals on reset; a subsequent frame recreates tracked visuals. */
+/**
+ * Update visuals on each pose (before the app simulates and before either eye
+ * draws) and clear old-space visuals on reset, hidden visibility and session
+ * end; a subsequent pose recreates tracked visuals.
+ */
 export declare function attachXRSceneHelpers(runtime: AuraXRRuntime, options?: AuraXRSceneHelperOptions): AuraXRSceneHelpers;
 //# sourceMappingURL=XRSceneHelpers.d.ts.map
 ```
@@ -141248,6 +142363,75 @@ export declare function createXRInputRig(options: AuraXRInputRigOptions): AuraXR
 //# sourceMappingURL=XRInputRig.d.ts.map
 ```
 
+### `./dist/engine/agent-api/xr/XREstimatedLight.d.ts`
+
+```ts
+import type { WebXRLightSample } from "../../../input/index.js";
+import type { AuraLightPatch } from "../nodes/types/runtime.js";
+import type { AuraXRRuntime } from "./types.js";
+/** Anything that can be retuned with a light patch, such as a light node handle from `app.nodes`. */
+export interface AuraXRLightTarget {
+    setLight?(patch: AuraLightPatch): unknown;
+}
+export interface AuraXREstimatedLightOptions {
+    /** Receives the primary light: aim direction, colour and intensity. */
+    readonly directional?: AuraXRLightTarget;
+    /** Receives the uniform (band 0) irradiance of the spherical harmonics as colour and intensity. */
+    readonly ambient?: AuraXRLightTarget;
+    /** Values written back when the estimate is lost, the reference space resets, the session ends or the helper is disposed. */
+    readonly authored?: {
+        readonly directional?: AuraLightPatch;
+        readonly ambient?: AuraLightPatch;
+    };
+    readonly onEstimationStart?: () => void;
+    readonly onEstimationEnd?: () => void;
+}
+/** A light estimate converted to the units a light patch takes. Colours are sRGB hex strings. */
+export interface AuraXRLightEstimate {
+    /** Unit vector the primary light shines along (from the light towards the scene); null when the device reports none. */
+    readonly direction: readonly [number, number, number] | null;
+    readonly color: string | null;
+    readonly intensity: number | null;
+    readonly ambientColor: string | null;
+    readonly ambientIntensity: number | null;
+    /** The nine RGB coefficients (27 numbers) as the device reported them. */
+    readonly sphericalHarmonics: readonly number[];
+}
+export interface AuraXREstimatedLight {
+    /** True while the latest frame carried a usable estimate. */
+    readonly estimating: boolean;
+    readonly estimate: AuraXRLightEstimate | null;
+    update(light: WebXRLightSample | null): void;
+    /** Write the authored values back and stop estimating until the next estimate. */
+    restore(): void;
+    dispose(): void;
+}
+/**
+ * three.js `XREstimatedLight` conversion: the intensity is the largest RGB
+ * channel (at least 1) and the colour is the RGB divided by it, so a bright
+ * estimate keeps its hue. The WebXR direction points from the scene to the
+ * light, so the aim is its negation.
+ */
+export declare function resolveXRLightEstimate(light: WebXRLightSample): AuraXRLightEstimate | null;
+/**
+ * Applies the AR light estimate of each frame to light targets and restores
+ * the authored values when the estimate goes away. Use `attachXREstimatedLight`
+ * to drive it from `app.xr`.
+ *
+ * @example
+ * import { xr } from "@aura3d/engine";
+ *
+ * declare const sun: { setLight?(patch: { intensity?: number; color?: string; direction?: readonly [number, number, number] }): void };
+ * const light = xr.createEstimatedLight({ directional: sun, authored: { directional: { intensity: 1, color: "#ffffff" } } });
+ * light.update({ direction: [0, 1, 0], intensity: [2, 2, 1], sphericalHarmonics: [] }); // sun aims straight down
+ * light.update(null); // estimate lost: the sun is restored
+ */
+export declare function createXREstimatedLight(options?: AuraXREstimatedLightOptions): AuraXREstimatedLight;
+/** Drive an estimated light from a runtime: estimate on each pose, restore on reset, hidden visibility and session end. */
+export declare function attachXREstimatedLight(runtime: AuraXRRuntime, options?: AuraXREstimatedLightOptions): AuraXREstimatedLight;
+//# sourceMappingURL=XREstimatedLight.d.ts.map
+```
+
 ### `./dist/engine/agent-api/xr/xrButton.d.ts`
 
 ```ts
@@ -141439,6 +142623,18 @@ export interface AuraXRFrameEvent {
     readonly sample: WebXRFrameSample;
     readonly provenance: AuraXRSessionProvenance;
 }
+/**
+ * Emitted once per XR frame after the input poses are sampled and before app
+ * simulation advances or either eye is drawn, so pose-driven nodes (the input
+ * rig, scene helpers) are current when the frame renders. A listener that
+ * exits or resets the reference space cancels the rest of that frame.
+ */
+export interface AuraXRPoseEvent {
+    /** XR high-resolution time in milliseconds. */
+    readonly time: number;
+    readonly sample: WebXRFrameSample;
+    readonly provenance: AuraXRSessionProvenance;
+}
 export interface AuraXREventMap {
     readonly sessionstart: {
         readonly mode: AuraXRMode;
@@ -141447,6 +142643,7 @@ export interface AuraXREventMap {
     readonly sessionend: {
         readonly mode: AuraXRMode;
     };
+    readonly pose: AuraXRPoseEvent;
     readonly frame: AuraXRFrameEvent;
     readonly error: {
         readonly code: string;
@@ -143510,7 +144707,7 @@ export declare class AuraBatchedMeshHandle extends AuraNodeBuilder<AuraBatchedNo
     deleteInstance(index: AuraBatchedMemberTarget): this;
     get count(): number;
     /** three.js `instanceMatrix.needsUpdate`-style explicit flush (uploads are per-frame already). */
-    set needsUpdate(_v: boolean);
+    set needsUpdate(v: boolean);
     /** Union bounding sphere over live instances (three.js `computeBoundingSphere`). */
     computeBoundingSphere(): {
         readonly center: readonly [number, number, number];
@@ -143856,6 +145053,8 @@ export declare class BatchedMeshState {
     setMatrixAt(target: AuraBatchedMemberTarget, matrix: Float32Array | readonly number[] | {
         readonly elements: ArrayLike<number>;
     }): void;
+    /** Publish direct edits of the dense matrix buffer. */
+    markInstanceMatricesUpdated(): void;
     getMatrixAt(reference: AuraBatchedMemberTarget, out?: Float32Array | number[]): Float32Array | number[];
     setColorAt(target: AuraBatchedMemberTarget, color: AuraColor | readonly number[]): void;
     getColorAt(reference: AuraBatchedMemberTarget, out?: number[]): number[];
@@ -143986,7 +145185,7 @@ export declare class AuraInstancedMeshHandle extends AuraNodeBuilder<AuraBatched
     getColorAt(index: number, out?: number[]): number[];
     setVisibleAt(index: number, visible: boolean): this;
     /** three.js-style explicit flush — uploads are per-frame; bumps the store version. */
-    set needsUpdate(_v: boolean);
+    set needsUpdate(v: boolean);
     /** Union bounding sphere: geometry bounds transformed by each live instance matrix. */
     computeBoundingSphere(): AuraInstancedMeshBoundingSphere;
     get boundingSphere(): AuraInstancedMeshBoundingSphere;
@@ -144422,10 +145621,10 @@ export interface AuraShadowMaterialOptions {
 /** `material.matcap`: also takes the per-material render-state options (see `AuraCarriedMaterialOptions`). */
 export declare function matcapMaterial(options: AuraMatcapMaterialOptions & AuraCarriedMaterialOptions): AuraMaterialSpec;
 /** Create an immutable native preview spec, not a custom-shader alias. */
-export declare function depthPreviewMaterial(options?: AuraDepthPreviewMaterialOptions & Pick<AuraMaterialRenderOptions, "polygonOffset" | "colorWrite" | "stencil">): AuraMaterialSpec;
+export declare function depthPreviewMaterial(options?: AuraDepthPreviewMaterialOptions & Pick<AuraMaterialRenderOptions, "polygonOffset" | "colorWrite" | "stencil"> & Pick<AuraCarriedMaterialOptions, "wireframe">): AuraMaterialSpec;
 export declare function normalMaterial(options?: AuraNormalMaterialOptions & AuraCarriedMaterialOptions): AuraMaterialSpec;
 export declare function distanceMaterial(options?: AuraDistanceMaterialOptions & AuraCarriedMaterialOptions): AuraMaterialSpec;
-export declare function shadowMaterial(options?: AuraShadowMaterialOptions & AuraMaterialRenderOptions): AuraMaterialSpec;
+export declare function shadowMaterial(options?: AuraShadowMaterialOptions & AuraMaterialRenderOptions & Pick<AuraCarriedMaterialOptions, "wireframe">): AuraMaterialSpec;
 export declare const material: {
     /**
      * threejs-parity SH-02 (L1): three-style custom shader material. `spec.glsl`
@@ -144445,7 +145644,7 @@ export declare const material: {
     /** Lane 514: lit floor with an animated water-caustic pattern (`AuraCausticsMaterialOptions`). */
     readonly caustics: (options?: Parameters<typeof causticsMaterial>[0] & AuraCarriedMaterialOptions) => AuraMaterialSpec;
     /** Lane 514: soft additive beam shader for a cone or cylinder (`AuraLightBeamMaterialOptions`). */
-    readonly lightBeam: (options?: Parameters<typeof lightBeamMaterial>[0] & AuraMaterialRenderOptions) => AuraMaterialSpec;
+    readonly lightBeam: (options?: Parameters<typeof lightBeamMaterial>[0] & AuraMaterialRenderOptions & Pick<AuraCarriedMaterialOptions, "wireframe">) => AuraMaterialSpec;
     /**
      * An unlit material that takes its whole look from one "material capture" image: each pixel is coloured by
      * looking up the surface normal, as seen from the camera, in `map`. Scene lights do not affect it. `map` is
@@ -144502,7 +145701,7 @@ export declare const material: {
      */
     readonly shadow: typeof shadowMaterial;
     /** Node material from a persistent graph or the existing TSL expression API. */
-    readonly node: (options: TslMaterialNodeOptions | ShaderGraphMaterialOptions) => AuraMaterialSpec;
+    readonly node: (options: (TslMaterialNodeOptions | ShaderGraphMaterialOptions) & Pick<AuraCarriedMaterialOptions, "wireframe">) => AuraMaterialSpec;
     /**
      * The general lit material: `color`, `roughness` (0 mirror-like to 1 matte, default 0.55) and `metalness` (0 or
      * 1 for most real surfaces, default 0; `metallic` is the same value). Defaults to a light grey (`#d7dee8`).
@@ -149583,8 +150782,8 @@ export declare function classicToonMaterial(options?: AuraClassicToonOptions): A
 
 ## @aura3d/engine/animation
 
-- Version: `5.8.1`
-- Packed identity: `archive:@aura3d/engine@5.8.1#contents-sha256=26dad906130cfb1f704a34327a2e33d4b999fdfa3bf1438dc330869b60ecc0b1`
+- Version: `5.9.0`
+- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=631689b7d1f5e66f5d638f7d49cad59f57213572835989b0b6ec76b2472b1b7b`
 
 ### Export conditions
 
@@ -151933,11 +153132,8 @@ export declare function subclip(sourceClip: AnimationClip, name: string, startFr
  */
 export declare function trimClip(sourceClip: AnimationClip, start: number, end: number, name?: string): AnimationClip;
 /**
- * Remove interior keyframes
- * whose value equals both neighbors are redundant under linear/step
- * interpolation. Curved tracks and authored tangents are always preserved:
- * removing even a constant-valued key can change neighboring curves. The first and
- * last keys are always kept. Returns a new clip.
+ * Remove redundant interior keys from linear/step tracks. Curved tracks,
+ * authored tangents and custom interpolants are preserved. Returns a new clip.
  */
 export declare function optimize(clip: AnimationClip): AnimationClip;
 /**
@@ -152243,8 +153439,8 @@ export declare function trimTrack<T extends AnimationValue>(track: AnimationTrac
 export declare function validateTrack(track: AnimationTrack): boolean;
 /**
  * Removes keyframes that do not change the sampled curve: an interior key of a `linear` or `step`
- * track whose value equals both neighbours. Tracks with curved interpolation or authored tangents
- * are returned unchanged, because removing a key there changes the neighbouring segments.
+ * track whose value equals both neighbours. Tracks with curved interpolation, authored tangents
+ * or custom interpolants are returned unchanged.
  *
  * @example
  * import { AnimationTrack, optimizeTrack } from "@aura3d/engine/animation";
@@ -154977,8 +156173,8 @@ export declare function createThreeCompatAnimationDiagnostics(mixer: AnimationMi
 
 ## @aura3d/engine/assets
 
-- Version: `5.8.1`
-- Packed identity: `archive:@aura3d/engine@5.8.1#contents-sha256=26dad906130cfb1f704a34327a2e33d4b999fdfa3bf1438dc330869b60ecc0b1`
+- Version: `5.9.0`
+- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=631689b7d1f5e66f5d638f7d49cad59f57213572835989b0b6ec76b2472b1b7b`
 
 ### Export conditions
 
@@ -156112,6 +157308,10 @@ interface GLTFLight {
         readonly outerConeAngle?: number;
     };
 }
+/**
+ * The top-level object of a glTF 2.0 JSON document, as parsed from a `.gltf` file or the JSON chunk of a
+ * `.glb`. Indices refer to the arrays of the same document. Nothing in it has been validated.
+ */
 export interface GLTFJson {
     readonly asset?: {
         readonly version?: string;
@@ -156147,6 +157347,11 @@ export interface GLTFJson {
         };
     };
 }
+/**
+ * One glTF mesh primitive with its vertex data read into plain arrays, one row per vertex. Strips, fans and
+ * line loops are already expanded, so `indices`, when present, lists separate points, line segments or triangles.
+ * An attribute the primitive does not have is an empty array.
+ */
 export interface GLTFMeshAsset {
     /**
      * Key of this mesh primitive in the geometry, morph-target and skin lookups; distinct within one asset. It is the
@@ -156208,6 +157413,7 @@ export interface GLTFMorphTargetAsset {
     readonly normals: readonly (readonly [number, number, number])[];
     readonly tangents: readonly (readonly [number, number, number])[];
 }
+/** Size and local-space bounding box of one mesh primitive. `indexCount` is 0 for a primitive without indices. */
 export interface GLTFGeometryAsset {
     readonly vertexCount: number;
     readonly indexCount: number;
@@ -156216,6 +157422,11 @@ export interface GLTFGeometryAsset {
         readonly max: readonly [number, number, number];
     };
 }
+/**
+ * What a loaded document contains and what the loader could not use: feature tags, the extensions it
+ * declares, counts of meshes, vertices, materials, textures, animations and skins, and which compression
+ * schemes it uses. Check `unsupportedExtensions` and `unsupportedFeatures` before assuming the asset renders as authored.
+ */
 export interface GLTFLoaderDiagnostics {
     readonly schemaVersion: "gltf-loader-diagnostics";
     readonly features: readonly string[];
@@ -156285,6 +157496,21 @@ export declare function inspectRequiredEmissiveDefaultTrackLoss(lookup: GLTFAsse
     readonly pointer: string;
     readonly message: string;
 } | undefined;
+/**
+ * A loaded glTF document held as CPU data: images, materials, meshes, cameras, lights, skins and animation
+ * clips. It owns no GPU resources. `createScene()` builds a new scene graph from it each time, and the loader
+ * that produced it must `dispose` it, after which both methods throw.
+ *
+ * @example
+ * import { GLTFLoader, LoadContext, type GLTFAsset } from "@aura3d/engine/assets";
+ *
+ * const loader = new GLTFLoader();
+ * const asset: GLTFAsset = await loader.load({ url: "/models/shoe.glb" }, new LoadContext());
+ * console.log(asset.scenes.map((scene) => scene.name), asset.materialVariants.map((variant) => variant.name));
+ * const scene = asset.createScene({ materialVariant: asset.materialVariants[0]?.name });
+ * console.log(scene.root.children.length);
+ * loader.dispose(asset);
+ */
 export interface GLTFAsset {
     readonly url: string;
     readonly disposed: boolean;
@@ -156338,7 +157564,12 @@ export interface GLTFAsset {
     readonly animations: readonly AnimationClip[];
     /** @internal Images whose authored texture transforms have required pointer channels. */
     readonly requiredTextureAnimationTargets?: readonly GLTFRequiredTextureAnimationTarget[];
+    /**
+     * Build a new scene graph for one scene of the document. The caller owns the returned scene. Throws when the
+     * asset is disposed, the scene index or name does not exist, or the material variant is not defined.
+     */
     createScene(options?: GLTFSceneCreateOptions): Scene;
+    /** A JSON-safe copy of the asset, with image bytes replaced by their length. Throws when the asset is disposed. */
     toJSON(): SerializedGLTFAsset;
 }
 /** @internal Source identity needed to validate a required texture animation after decoding. */
@@ -156350,11 +157581,19 @@ export interface GLTFRequiredTextureAnimationTarget {
     readonly textureIndex: number;
     readonly imageIndex: number;
 }
+/**
+ * Which scene of the document to build and which material variant to apply. Without `sceneIndex` or
+ * `sceneName` the document's default scene is used. Passing both throws.
+ */
 export interface GLTFSceneCreateOptions {
     readonly materialVariant?: string;
     readonly sceneIndex?: number;
     readonly sceneName?: string;
 }
+/**
+ * One image of the document. `data` holds the encoded bytes for buffer-view and `data:` images, and for
+ * external images when the load had an integrity policy. Otherwise the image is fetched from `uri` when render resources are created.
+ */
 export interface GLTFImageAsset {
     readonly name: string;
     readonly uri?: string;
@@ -156365,22 +157604,29 @@ export interface GLTFImageAsset {
 export declare function gltfImageRequestOptions(asset: GLTFAsset, uri: string, overrides?: AssetRequestOptions): AssetRequestOptions;
 /** @internal Deferred image loads retain the document subscriber's progress callback. */
 export declare function gltfImageRequestProgress(asset: GLTFAsset): AssetLoadRequest["onProgress"];
+/** One glTF texture: the index of its image in `images`, the index of its sampler, and that sampler resolved to filter and wrap modes. */
 export interface GLTFTextureAsset {
     readonly name: string;
     readonly source: number;
     readonly sampler?: number;
     readonly samplerDescriptor?: GLTFSamplerAsset;
 }
+/** One scene of the document: its name (`scene-<index>` when unnamed) and the indices of its root nodes. */
 export interface GLTFSceneAsset {
     readonly name: string;
     readonly nodeIndices: readonly number[];
 }
+/** Filtering and wrapping of a texture. A sampler that omits a field gets trilinear minification, linear magnification and `"repeat"`. */
 export interface GLTFSamplerAsset {
     readonly minFilter: "nearest" | "linear" | "nearest-mipmap-nearest" | "linear-mipmap-nearest" | "nearest-mipmap-linear" | "linear-mipmap-linear";
     readonly magFilter: "nearest" | "linear";
     readonly addressU: "clamp-to-edge" | "repeat" | "mirror-repeat";
     readonly addressV: "clamp-to-edge" | "repeat" | "mirror-repeat";
 }
+/**
+ * One glTF material with every factor resolved to its value or the glTF default, and each texture reference
+ * resolved to texture, image and UV-set indices. Extension blocks are present only when the document has them.
+ */
 export interface GLTFMaterialAsset {
     /**
      * Unique within the asset. glTF material names are not unique (the Khronos
@@ -156432,15 +157678,18 @@ export interface GLTFDocumentMetadata {
     /** JSON extras as parsed from the document; consumers must treat it as untrusted data. */
     readonly extras?: unknown;
 }
+/** One `KHR_materials_variants` variant. Pass its `name` as `materialVariant` to `createScene`. */
 export interface GLTFMaterialVariantAsset {
     readonly name: string;
 }
+/** For one mesh primitive, the material it uses when a given variant is selected. */
 export interface GLTFMaterialVariantMappingAsset {
     readonly variantIndex: number;
     readonly variant: string;
     readonly materialIndex: number;
     readonly material: string;
 }
+/** `KHR_materials_clearcoat` values of a material: layer strength and roughness from 0 to 1, with optional textures. */
 export interface GLTFClearcoatMaterialExtension {
     readonly factor: number;
     readonly texture?: GLTFResolvedTextureInfo;
@@ -156460,6 +157709,7 @@ export interface GLTFBumpMaterialExtension {
     readonly factor: number;
     readonly texture?: GLTFResolvedTextureInfo;
 }
+/** `KHR_materials_transmission` values of a material: the fraction of light passing through, from 0 to 1. */
 export interface GLTFTransmissionMaterialExtension {
     readonly factor: number;
     readonly texture?: GLTFResolvedTextureInfo;
@@ -156470,18 +157720,21 @@ export interface GLTFDiffuseTransmissionMaterialExtension {
     readonly colorFactor: readonly [number, number, number];
     readonly colorTexture?: GLTFResolvedTextureInfo;
 }
+/** `KHR_materials_volume` values of a material: thickness, and the colour and distance of absorption inside the volume. */
 export interface GLTFVolumeMaterialExtension {
     readonly thicknessFactor: number;
     readonly thicknessTexture?: GLTFResolvedTextureInfo;
     readonly attenuationDistance: number;
     readonly attenuationColor: readonly [number, number, number];
 }
+/** `KHR_materials_specular` values of a material: specular strength from 0 to 1 and a linear RGB tint. */
 export interface GLTFSpecularMaterialExtension {
     readonly factor: number;
     readonly texture?: GLTFResolvedTextureInfo;
     readonly colorFactor: readonly [number, number, number];
     readonly colorTexture?: GLTFResolvedTextureInfo;
 }
+/** The archived `KHR_materials_pbrSpecularGlossiness` values of a material. The loader also converts them to a metallic-roughness material. */
 export interface GLTFPBRSpecularGlossinessMaterialExtension {
     readonly diffuseFactor: readonly [number, number, number, number];
     readonly diffuseTexture?: GLTFResolvedTextureInfo;
@@ -156489,6 +157742,7 @@ export interface GLTFPBRSpecularGlossinessMaterialExtension {
     readonly glossinessFactor: number;
     readonly specularGlossinessTexture?: GLTFResolvedTextureInfo;
 }
+/** `KHR_materials_sheen` values of a material: a linear RGB sheen colour and its roughness from 0 to 1. */
 export interface GLTFSheenMaterialExtension {
     readonly colorFactor: readonly [number, number, number];
     readonly colorTexture?: GLTFResolvedTextureInfo;
@@ -156508,6 +157762,11 @@ export interface GLTFIridescenceMaterialExtension {
     readonly thicknessMaximum: number;
     readonly thicknessTexture?: GLTFResolvedTextureInfo;
 }
+/**
+ * One `KHR_lights_punctual` light definition. `color` is linear RGB and `intensity` is as authored. For point
+ * and spot lights, `authoredRange` distinguishes an unlimited glTF light from the scene's fallback `range` of 10.
+ * Spot cone angles are in radians (defaults 0 inner and pi / 4 outer).
+ */
 export interface GLTFLightAsset {
     readonly name: string;
     readonly type: "directional" | "point" | "spot";
@@ -156532,6 +157791,7 @@ export interface GLTFLightAsset {
      */
     readonly authoredRange?: number;
 }
+/** One glTF camera definition. `yfov` is in radians. A perspective camera without `zfar` gets 1000 and without `aspectRatio` gets 1. */
 export interface GLTFCameraAsset {
     readonly name: string;
     readonly type: "perspective" | "orthographic";
@@ -156548,6 +157808,10 @@ export interface GLTFCameraAsset {
         readonly zfar: number;
     };
 }
+/**
+ * A material's reference to a texture: its index in `textures`, the index of that texture's image in
+ * `images`, the UV set it samples, and its `KHR_texture_transform` when present.
+ */
 export interface GLTFResolvedTextureInfo {
     readonly texture: number;
     readonly image: number;
@@ -156559,6 +157823,7 @@ export interface GLTFResolvedTextureTransform {
     readonly scale: readonly [number, number];
     readonly rotation: number;
 }
+/** One glTF skin: joint node indices and names in palette order, inverse bind matrices, and a `Skeleton` built from them. */
 export interface GLTFSkinAsset {
     readonly name: string;
     readonly joints: readonly number[];
@@ -156569,6 +157834,10 @@ export interface GLTFSkinAsset {
     readonly jointBindMatrices: readonly Mat4[];
     readonly skinningPalette?: SkinningPalette;
 }
+/**
+ * The JSON-safe form of a {@link GLTFAsset} returned by `toJSON()`. Image bytes are reduced to `byteLength`,
+ * skeletons to plain bone records and animation clips to their serialized form.
+ */
 export interface SerializedGLTFAsset {
     readonly url: string;
     readonly loaderDiagnostics: GLTFLoaderDiagnostics;
@@ -156603,6 +157872,7 @@ export interface SerializedGLTFAsset {
     }[];
     readonly animations: readonly SerializedAnimationClip[];
 }
+/** What the loader tells a meshopt decoder about one compressed buffer view: how many elements of `byteStride` bytes to produce, and the meshopt mode and filter. */
 export interface GLTFMeshoptDecodeDescriptor {
     readonly bufferViewIndex: number;
     readonly byteStride: number;
@@ -156610,22 +157880,45 @@ export interface GLTFMeshoptDecodeDescriptor {
     readonly mode: "ATTRIBUTES" | "TRIANGLES" | "INDICES";
     readonly filter: "NONE" | "OCTAHEDRAL" | "QUATERNION" | "EXPONENTIAL" | "COLOR";
 }
+/** Callback that decompresses one meshopt-compressed buffer view and returns exactly `count * byteStride` bytes. Build one with {@link createMeshoptDecoder}. */
 export type GLTFMeshoptDecoder = (source: Uint8Array, descriptor: GLTFMeshoptDecodeDescriptor) => ArrayBuffer | Uint8Array | Promise<ArrayBuffer | Uint8Array>;
+/** What the loader tells a Draco decoder about one compressed primitive: where it is in the document and the Draco attribute id of each glTF attribute. */
 export interface GLTFDracoDecodeDescriptor {
     readonly meshIndex: number;
     readonly primitiveIndex: number;
     readonly bufferViewIndex: number;
     readonly attributes: Readonly<Record<string, number>>;
 }
+/** A Draco decoder's output: one row of numbers per vertex for each requested attribute, and triangle indices when the mesh has faces. */
 export interface GLTFDracoDecodedPrimitive {
     readonly attributes: Readonly<Record<string, readonly (readonly number[])[]>>;
     readonly indices?: readonly number[];
 }
+/** Callback that decodes one `KHR_draco_mesh_compression` primitive. Build one with {@link createDracoDecoder}. */
 export type GLTFDracoDecoder = (source: Uint8Array, descriptor: GLTFDracoDecodeDescriptor) => GLTFDracoDecodedPrimitive | Promise<GLTFDracoDecodedPrimitive>;
+/** Decoders for compressed geometry. A document that uses meshopt or Draco compression fails to load unless the matching decoder is supplied. */
 export interface GLTFLoaderOptions {
     readonly meshoptDecoder?: GLTFMeshoptDecoder;
     readonly dracoDecoder?: GLTFDracoDecoder;
 }
+/**
+ * Asset loader of type `"gltf"` for `.gltf` and `.glb` URLs and `data:model/gltf` URIs. It reads glTF 2.x:
+ * all seven primitive modes, sparse accessors, skins, morph targets, animations, cameras and the extensions
+ * in {@link GLTF_SUPPORTED_EXTENSION_NAMES}. A required extension outside
+ * {@link GLTF_REQUIRED_ACCEPTED_EXTENSION_NAMES}, another glTF version or a malformed document rejects the
+ * load. Optional content it cannot use is listed in `loaderDiagnostics`. Call `dispose(asset)` when done.
+ *
+ * @example
+ * import { AssetManager, GLTFLoader, type GLTFAsset } from "@aura3d/engine/assets";
+ *
+ * const manager = new AssetManager({ credentials: "omit" });
+ * manager.register(new GLTFLoader());
+ * const robot = await manager.load<GLTFAsset>("/models/robot.glb");
+ * const scene = robot.value.createScene();
+ * console.log(robot.value.meshes.length, robot.value.animations.length, scene.root.children.length);
+ * console.log(robot.value.loaderDiagnostics.unsupportedFeatures);
+ * await robot.release(); // disposes the asset
+ */
 export declare class GLTFLoader implements AssetLoader<GLTFAsset> {
     private readonly options;
     readonly type = "gltf";
@@ -156649,14 +157942,33 @@ export interface GLTFMaterialVariantSceneState {
  * Save step: validate a variant switch against the loaded variant list and produce the
  * persisted scene-state JSON value. Throws naming the variant when it is not defined —
  * no silent no-ops.
+ *
+ * @example
+ * import { GLTFLoader, LoadContext, serializeMaterialVariantSelection } from "@aura3d/engine/assets";
+ *
+ * const asset = await new GLTFLoader().load({ url: "/models/shoe.glb" }, new LoadContext());
+ * const state = serializeMaterialVariantSelection("midnight", asset.materialVariants);
+ * localStorage.setItem("shoe-variant", JSON.stringify(state)); // {"schemaVersion":"gltf-material-variant-state","selectedVariant":"midnight"}
  */
 export declare function serializeMaterialVariantSelection(selectedVariant: string | undefined, materialVariants: readonly GLTFMaterialVariantAsset[]): GLTFMaterialVariantSceneState;
 /**
  * Reload step: parse persisted scene-state JSON back into a selection the loader's scene
  * options (`selectedVariant`) accept. Throws on schema mismatch or unknown variant names.
+ *
+ * @example
+ * import { GLTFLoader, LoadContext, parseMaterialVariantSelection } from "@aura3d/engine/assets";
+ *
+ * const asset = await new GLTFLoader().load({ url: "/models/shoe.glb" }, new LoadContext());
+ * const saved: unknown = JSON.parse(localStorage.getItem("shoe-variant") ?? '{"schemaVersion":"gltf-material-variant-state"}');
+ * const materialVariant = parseMaterialVariantSelection(saved, asset.materialVariants);
+ * const scene = asset.createScene({ materialVariant });
  */
 export declare function parseMaterialVariantSelection(state: unknown, materialVariants: readonly GLTFMaterialVariantAsset[]): string | undefined;
 declare const GLTF_MESHOPT_EXTENSION_NAMES: readonly ["EXT_meshopt_compression", "KHR_meshopt_compression"];
+/**
+ * Running totals that {@link normalizeSkinWeights} adds to: vertices bound rigidly to the first joint
+ * because their usable weights were effectively zero, and vertices whose weights were rescaled.
+ */
 export interface SkinWeightNormalizationStats {
     degenerate: number;
     rescaled: number;
@@ -156676,6 +157988,14 @@ export interface SkinWeightNormalizationStats {
  * Component proportions are preserved regardless of the source accessor
  * componentType (FLOAT 5126, or normalized UNSIGNED_BYTE 5121 / UNSIGNED_SHORT
  * 5123), so integer-encoded weights normalize correctly without extra handling.
+ *
+ * @example
+ * import { normalizeSkinWeights } from "@aura3d/engine/assets";
+ *
+ * const stats = { degenerate: 0, rescaled: 0 };
+ * normalizeSkinWeights([2, 2, 0, 0], stats); // [0.5, 0.5, 0, 0]
+ * normalizeSkinWeights([0, 0, 0, 0], stats); // [1, 0, 0, 0]
+ * console.log(stats); // { degenerate: 1, rescaled: 1 }
  */
 export declare function normalizeSkinWeights(weights: readonly [number, number, number, number], stats?: SkinWeightNormalizationStats): readonly [number, number, number, number];
 /**
@@ -156701,7 +158021,37 @@ export interface GLTFAnimationPointerBinding {
     readonly target: string;
     readonly valueType: TrackValueType;
 }
+/**
+ * Maps a `KHR_animation_pointer` JSON pointer to the animation track target the runtime uses, and the value
+ * type of that track. Returns `undefined` for a pointer outside the supported subset or one that names a
+ * missing node, material or light. It reads the document only and performs no I/O.
+ *
+ * @example
+ * import { resolveAnimationPointerBinding, type GLTFJson } from "@aura3d/engine/assets";
+ *
+ * const json: GLTFJson = { asset: { version: "2.0" }, nodes: [{ name: "door" }], materials: [{ name: "paint" }] };
+ * resolveAnimationPointerBinding(json, "/nodes/0/rotation");
+ * // { pointer: "/nodes/0/rotation", target: "door.rotation", valueType: "quaternion" }
+ * resolveAnimationPointerBinding(json, "/cameras/0/perspective/yfov"); // undefined
+ */
 export declare function resolveAnimationPointerBinding(json: GLTFJson, pointer: string): GLTFAnimationPointerBinding | undefined;
+/**
+ * Downloads a glTF document, buffer or image under the request's policy. Concurrent calls for the same URL
+ * with the same shareable request identity use one transport, and each caller receives its own copy of the
+ * bytes. An HTTP error rejects with `describeFailure(status)` as the message and a `status` property. A
+ * network failure is retried once with `cache: "no-store"`. Aborting rejects only that caller.
+ *
+ * @example
+ * import { fetchGltfBytesShared } from "@aura3d/engine/assets";
+ *
+ * const bytes = await fetchGltfBytesShared(
+ *   "https://cdn.example.com/models/robot.glb",
+ *   "document",
+ *   { url: "https://cdn.example.com/models/robot.glb", credentials: "omit", onProgress: (event) => console.log(event.loadedBytes) },
+ *   (status) => `robot.glb request failed with ${status}`
+ * );
+ * console.log(bytes.byteLength);
+ */
 export declare function fetchGltfBytesShared(url: string, phase: AssetLoadProgress["phase"], request: AssetLoadRequest, describeFailure: (status: number) => string): Promise<ArrayBuffer>;
 /**
  * Resolve a non-data glTF dependency URI against its document. Unparsable
@@ -156723,6 +158073,18 @@ export interface GLBDocumentInspection {
     readonly jsonChunkBytes: number;
     readonly byteLength: number;
 }
+/**
+ * Reads the header and JSON chunk of a binary glTF (GLB version 2) container. It throws when the buffer is
+ * shorter than 20 bytes, the magic or version is wrong, the declared length differs from the buffer length,
+ * or the chunk layout is malformed. It does not validate the glTF document or return its binary chunk. `url` is only a label.
+ *
+ * @example
+ * import { parseGlbDocument } from "@aura3d/engine/assets";
+ *
+ * const data = await (await fetch("/models/robot.glb")).arrayBuffer();
+ * const { json, version, jsonChunkBytes, byteLength } = parseGlbDocument(data, "/models/robot.glb");
+ * console.log(version, jsonChunkBytes, byteLength, json.meshes?.length, json.extensionsUsed);
+ */
 export declare function parseGlbDocument(data: ArrayBuffer, url?: string): GLBDocumentInspection;
 export declare function parseGLTFRuntimeMaterialKey(key: string): GLTFRuntimeMaterialKey;
 export {};
@@ -157081,8 +158443,19 @@ export {};
 ### `./dist/assets/GLTFExtensionSupport.d.ts`
 
 ```ts
+/** The area of glTF an extension affects. */
 export type GLTFExtensionSupportFamily = "texture" | "geometry" | "material" | "animation" | "scene" | "compression";
+/**
+ * Overall support level of an extension: `"runtime-supported"` is supported beyond diagnostics, `"decoder-required"`
+ * needs a decoder, `"parsed-with-limits"` is read and mapped with the limits listed on
+ * its entry, `"diagnostic-only"` is recognised and reported, and `"unsupported"` is not known to the loader.
+ */
 export type GLTFExtensionSupportStatus = "runtime-supported" | "decoder-required" | "parsed-with-limits" | "diagnostic-only" | "unsupported";
+/**
+ * What the loader does with one glTF extension, stage by stage. `requiredAccepted` says whether a document
+ * that lists the extension under `extensionsRequired` still loads. `knownLimits` describes, in sentences,
+ * what is not covered.
+ */
 export interface GLTFExtensionSupportEntry {
     readonly name: string;
     readonly family: GLTFExtensionSupportFamily;
@@ -157099,6 +158472,10 @@ export interface GLTFExtensionSupportEntry {
     readonly decoder?: "draco" | "meshopt" | "ktx2-basis";
     readonly knownLimits: readonly string[];
 }
+/**
+ * The support entries for the extensions one document declares, grouped by status, plus the names that are
+ * not supported at all (`unsupportedUsed`) and the required ones that make the load fail (`unsupportedRequired`).
+ */
 export interface GLTFExtensionSupportEvaluation {
     readonly schemaVersion: "gltf-extension-support";
     readonly requested: readonly GLTFExtensionSupportEntry[];
@@ -157111,15 +158488,53 @@ export interface GLTFExtensionSupportEvaluation {
     readonly notAcceptedUsed: readonly string[];
     readonly decoderRequired: readonly GLTFExtensionSupportEntry[];
 }
+/**
+ * One entry per glTF extension the loader knows, with its support level at parse, runtime and render time
+ * and its known limits. An extension that is absent from this list is not supported.
+ *
+ * @example
+ * import { GLTF_EXTENSION_SUPPORT_MATRIX } from "@aura3d/engine/assets";
+ *
+ * const needDecoder = GLTF_EXTENSION_SUPPORT_MATRIX.filter((entry) => entry.decoder !== undefined);
+ * for (const entry of needDecoder) console.log(entry.name, entry.decoder, entry.knownLimits[0]);
+ */
 export declare const GLTF_EXTENSION_SUPPORT_MATRIX: readonly GLTFExtensionSupportEntry[];
 /** Recognized loader extensions; inclusion does not imply complete runtime or render support. */
 export declare const GLTF_SUPPORTED_EXTENSION_NAMES: string[];
+/** Names of the extensions whose status is `"runtime-supported"`. */
 export declare const GLTF_RUNTIME_SUPPORTED_EXTENSION_NAMES: readonly string[];
+/** Names of the extensions that need a Draco, meshopt or KTX2 decoder during loading or render-resource creation. */
 export declare const GLTF_DECODER_REQUIRED_EXTENSION_NAMES: readonly string[];
+/** Names of the extensions that are read and mapped to materials or animation with documented limits. */
 export declare const GLTF_PARSED_WITH_LIMITS_EXTENSION_NAMES: readonly string[];
+/** Names of the extensions that are recognised and reported but not applied. Empty when the matrix has no such entry. */
 export declare const GLTF_DIAGNOSTIC_ONLY_EXTENSION_NAMES: readonly string[];
+/** Names of the extensions a document may list under `extensionsRequired`. Any other required extension makes {@link GLTFLoader} reject the document. */
 export declare const GLTF_REQUIRED_ACCEPTED_EXTENSION_NAMES: string[];
+/**
+ * Looks up one extension by its exact name. An unknown name returns an entry with status `"unsupported"` and
+ * `requiredAccepted: false`, never `undefined`.
+ *
+ * @example
+ * import { getGLTFExtensionSupport } from "@aura3d/engine/assets";
+ *
+ * const basis = getGLTFExtensionSupport("KHR_texture_basisu");
+ * console.log(basis.status, basis.decoder); // "decoder-required" "ktx2-basis"
+ * console.log(getGLTFExtensionSupport("VENDOR_custom").status); // "unsupported"
+ */
 export declare function getGLTFExtensionSupport(name: string): GLTFExtensionSupportEntry;
+/**
+ * Classifies the `extensionsUsed` and `extensionsRequired` lists of a glTF document against the support
+ * matrix. {@link GLTFLoader} runs this on every load, rejects when `unsupportedRequired` is not empty, and
+ * puts the result in `loaderDiagnostics.extensionSupport`.
+ *
+ * @example
+ * import { evaluateGLTFExtensionSupport } from "@aura3d/engine/assets";
+ *
+ * const report = evaluateGLTFExtensionSupport(["KHR_draco_mesh_compression", "VENDOR_custom"], ["KHR_draco_mesh_compression"]);
+ * console.log(report.decoderRequired.map((entry) => entry.decoder)); // ["draco"]
+ * console.log(report.unsupportedUsed, report.unsupportedRequired);   // ["VENDOR_custom"] []
+ */
 export declare function evaluateGLTFExtensionSupport(extensionsUsed?: readonly string[], extensionsRequired?: readonly string[]): GLTFExtensionSupportEvaluation;
 //# sourceMappingURL=GLTFExtensionSupport.d.ts.map
 ```
@@ -162259,8 +163674,8 @@ export { HDRLoaderThreeCompat as HDRLoader } from "./loaders/HDRLoader.js";
 
 ## @aura3d/engine/audio
 
-- Version: `5.8.1`
-- Packed identity: `archive:@aura3d/engine@5.8.1#contents-sha256=26dad906130cfb1f704a34327a2e33d4b999fdfa3bf1438dc330869b60ecc0b1`
+- Version: `5.9.0`
+- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=631689b7d1f5e66f5d638f7d49cad59f57213572835989b0b6ec76b2472b1b7b`
 
 ### Export conditions
 
@@ -163770,6 +165185,8 @@ export declare class PositionalEmitter {
     private lastAttenuation;
     private lastCone;
     private lastDoppler;
+    private authoredRate;
+    private appliedRate;
     constructor(options: PositionalEmitterOptions);
     /**
      * Direction of the cone axis.
@@ -163941,6 +165358,21 @@ export declare class PositionalEmitter {
      * headless.
      */
     update(listenerPosition: Vec3Like, listenerVelocity?: Vec3Like): PositionalEmitterEvidence;
+    /** The authored playback rate; with doppler enabled the voice runs at this rate times the last doppler shift. */
+    get playbackRate(): number;
+    /**
+     * Set the authored playback rate. With doppler enabled the voice gets this
+     * rate times the last doppler shift, and later updates keep scaling it.
+     *
+     * @example
+     * import { AudioContextManager, PositionalEmitter } from "@aura3d/engine/audio";
+     *
+     * const emitter = new PositionalEmitter({ context: AudioContextManager.shared().context, velocity: { x: -10, y: 0, z: 0 } });
+     * emitter.setPlaybackRate(1.5);
+     * emitter.update({ x: 0, y: 0, z: 0 }); // the voice runs at 1.5 × the doppler shift
+     * emitter.playbackRate; // 1.5
+     */
+    setPlaybackRate(rate: number, rampMs?: number): void;
     play(when?: number): void;
     stop(when?: number): void;
     evidence(): PositionalEmitterEvidence;
@@ -165617,8 +167049,8 @@ export interface SynthVoice {
 
 ## @aura3d/engine/controls
 
-- Version: `5.8.1`
-- Packed identity: `archive:@aura3d/engine@5.8.1#contents-sha256=26dad906130cfb1f704a34327a2e33d4b999fdfa3bf1438dc330869b60ecc0b1`
+- Version: `5.9.0`
+- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=631689b7d1f5e66f5d638f7d49cad59f57213572835989b0b6ec76b2472b1b7b`
 
 ### Export conditions
 
@@ -166075,7 +167507,11 @@ export declare class OrbitControls extends Controls<OrbitCameraLike, OrbitContro
      */
     get zoom0(): number;
     /**
-     * The direction that counts as up for the orbit, set with the `up` option (default +Y).
+     * The direction that counts as up for the orbit (default +Y). Set it with the `up` option or
+     * assign it later: three fixes the orbit frame from `camera.up` at construction, so a scene
+     * whose up axis changes needs new controls there; here the orbit re-frames in place, keeping
+     * the camera where it is and `reset()` returning to the same view. A zero or non-finite
+     * vector is ignored.
      *
      * @example
      * import { type OrbitCameraLike, OrbitControls } from "@aura3d/engine/controls";
@@ -166083,8 +167519,10 @@ export declare class OrbitControls extends Controls<OrbitCameraLike, OrbitContro
      * declare const camera: OrbitCameraLike;
      * const controls = new OrbitControls(camera, { up: { x: 0, y: 0, z: 1 } }); // a Z-up scene
      * controls.up; // { x: 0, y: 0, z: 1 }
+     * controls.up = { x: 0, y: 1, z: 0 }; // back to a Y-up orbit
      */
     get up(): Readonly<Vector3Like>;
+    set up(value: Vector3Like);
     /**
      * Applies one key press: a pan, or a rotation with Ctrl, Meta or Shift held. Returns `true`
      * when the key is one of `keys` and was applied.
@@ -166472,7 +167910,7 @@ export declare class OrbitControls {
     private azimuth;
     private polar;
     private distance;
-    private readonly initial;
+    private initial;
     private disposed;
     private pendingAzimuth;
     private pendingPolar;
@@ -166703,8 +168141,8 @@ export declare class OrbitControls {
     private interacting;
     private lastPose;
     /** Rotation from the orbit's own Y-up frame to the world, and back. Undefined for a +Y up. */
-    private readonly fromOrbit;
-    private readonly toOrbit;
+    private fromOrbit;
+    private toOrbit;
     /**
      * See {@link OrbitControlsOptions.up}.
      *
@@ -166714,8 +168152,24 @@ export declare class OrbitControls {
      * declare const controls: OrbitControls;
      * const up = controls.up; // { x: 0, y: 1, z: 0 } by default
      */
-    readonly up: Readonly<Vec3Like>;
+    get up(): Readonly<Vec3Like>;
+    private upVector;
     constructor(camera: CameraTransformLike, options?: OrbitControlsOptions);
+    /**
+     * Changes the direction that counts as up after construction. The orbit angles are re-measured from the camera's current position
+     * in the new frame, so the camera does not jump (unless the polar limits now clamp it), and
+     * the saved state is carried over so `reset()` still returns to the same place. Pending
+     * rotation is dropped. Returns false (and changes nothing) for a zero or non-finite vector
+     * or an unchanged direction.
+     *
+     * @example
+     * import { OrbitControlsEngine as OrbitControls } from "@aura3d/engine/controls";
+     *
+     * declare const controls: OrbitControls;
+     * controls.setUp({ x: 0, y: 0, z: 1 }); // the scene turned out to be Z-up
+     */
+    setUp(up: Vec3Like): boolean;
+    private setOrbitFrame;
     /**
      * Subscribes to `change` (the camera moved), `start` (a gesture began) or `end` (it finished).
      * Returns a function that removes the listener.
@@ -167098,7 +168552,8 @@ export interface ArcballControlsOptions {
  */
 /**
  * Events of `ArcballControls`: `start` when a pointer goes down, `change` when the camera moved,
- * `end` when the last pointer is released.
+ * `end` when the last pointer is released or cancelled. A wheel step sends `start` and `end`
+ * around its `change`.
  *
  * @example
  * import { type ArcballControlsEventType } from "@aura3d/engine/controls";
@@ -167587,6 +169042,7 @@ import type { InputSnapshot } from "../input/index.js";
 import { FirstPersonControls } from "./FirstPersonControls.js";
 import type { FlyCameraLike } from "./FlyControls.js";
 import { ControlVector3 } from "./NativeControlTypes.js";
+import type { ControlsElementLike } from "./Controls.js";
 /**
  * Events of pointer-lock controls: `lock` and `unlock` when the lock is gained or lost, `change`
  * when the view direction changed.
@@ -167605,6 +169061,13 @@ export type { PointerLockControlsOptions } from "./engine/PointerLockControls.js
 export declare class PointerLockControls extends FirstPersonControls {
     private readonly pointerLockDelegate;
     constructor(camera?: FlyCameraLike, options?: PointerLockControlsOptions);
+    /**
+     * `connect(element)` also makes `element` the lock target, as three's controls lock their
+     * `domElement`. A lock held on the previous target is released first.
+     */
+    protected onConnect(element: ControlsElementLike): void;
+    /** `disconnect()` releases the lock and stops listening to the target's document. */
+    protected onDisconnect(element: ControlsElementLike): void;
     /**
      * True while the pointer is locked to these controls. Same value as `locked`.
      *
@@ -167710,8 +169173,8 @@ export interface PointerLockControlsOptions extends FirstPersonControlsOptions {
  * gate and movement comes entirely from snapshots.
  */
 export declare class PointerLockControls extends FirstPersonControls {
-    private readonly element?;
-    private readonly doc?;
+    private element?;
+    private doc?;
     private readonly onLockChange?;
     private readonly onLockError?;
     private request?;
@@ -167732,6 +169195,23 @@ export declare class PointerLockControls extends FirstPersonControls {
      */
     pointerSpeed: number;
     constructor(camera: CameraTransformLike, options?: PointerLockControlsOptions);
+    /** The element whose pointer lock these controls request, if any. */
+    get lockTarget(): HTMLElement | undefined;
+    /**
+     * Moves the controls to another lock target, as three's `connect(element)` rebinds
+     * `domElement`. A lock held on the old element is released and a request still pending
+     * there is cancelled: should the browser grant it later, that lock is exited at once.
+     * `undefined` leaves only the snapshot-driven gate. No-op after `dispose()`.
+     *
+     * @example
+     * import { PointerLockControlsEngine as PointerLockControls } from "@aura3d/engine/controls";
+     *
+     * declare const controls: PointerLockControls;
+     * declare const canvas: HTMLCanvasElement;
+     * controls.setElement(canvas);
+     */
+    setElement(element: HTMLElement | undefined): void;
+    private bindElement;
     get locked(): boolean;
     set locked(value: boolean);
     lock(): void;
@@ -169247,8 +170727,8 @@ export declare class FirstPersonControls {
 
 ## @aura3d/engine/devtools
 
-- Version: `5.8.1`
-- Packed identity: `archive:@aura3d/engine@5.8.1#contents-sha256=26dad906130cfb1f704a34327a2e33d4b999fdfa3bf1438dc330869b60ecc0b1`
+- Version: `5.9.0`
+- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=631689b7d1f5e66f5d638f7d49cad59f57213572835989b0b6ec76b2472b1b7b`
 
 ### Export conditions
 
@@ -169785,7 +171265,7 @@ export { clipping, AuraClipGroup } from "./nodes/clipping.js";
 export type { AuraClipPlane, AuraClipScope, AuraClipOptions, AuraGlobalClipOptions, AuraClipGroupSnapshot } from "./nodes/clipping.js";
 export { cameras } from "./nodes/cameras.js";
 export { xr } from "./xr/index.js";
-export type { AuraXRButtonHandle, AuraXRButtonOptions, AuraXRDeviceBridge, AuraXREnterResult, AuraXREventMap, AuraXREventName, AuraXRFrameEvent, AuraXRMode, AuraXRRuntime, AuraXRSceneHelperOptions, AuraXRSceneHelpers, AuraXRSessionInit, AuraXRSessionProvenance, AuraXRVisual } from "./xr/index.js";
+export type { AuraXRButtonHandle, AuraXRButtonOptions, AuraXRDeviceBridge, AuraXREnterResult, AuraXREventMap, AuraXREventName, AuraXREstimatedLight, AuraXREstimatedLightOptions, AuraXRFrameEvent, AuraXRLightEstimate, AuraXRLightTarget, AuraXRMode, AuraXRPoseEvent, AuraXRRuntime, AuraXRSceneHelperOptions, AuraXRSceneHelpers, AuraXRSessionInit, AuraXRSessionProvenance, AuraXRVisual } from "./xr/index.js";
 export type { AuraCubeCameraNode, AuraCubeCameraOptions } from "./nodes/cameras.js";
 export type { ChaseOptions, ChaseRig, ChasePose, ChaseTarget, ChaseOffset, ChaseLag, ChaseFovKick, ChaseShake, ChaseVec3 } from "./nodes/chaseCamera.js";
 export { surfaces } from "./nodes/surfaces.js";
@@ -173181,11 +174661,8 @@ export declare function subclip(sourceClip: AnimationClip, name: string, startFr
  */
 export declare function trimClip(sourceClip: AnimationClip, start: number, end: number, name?: string): AnimationClip;
 /**
- * Remove interior keyframes
- * whose value equals both neighbors are redundant under linear/step
- * interpolation. Curved tracks and authored tangents are always preserved:
- * removing even a constant-valued key can change neighboring curves. The first and
- * last keys are always kept. Returns a new clip.
+ * Remove redundant interior keys from linear/step tracks. Curved tracks,
+ * authored tangents and custom interpolants are preserved. Returns a new clip.
  */
 export declare function optimize(clip: AnimationClip): AnimationClip;
 /**
@@ -173491,8 +174968,8 @@ export declare function trimTrack<T extends AnimationValue>(track: AnimationTrac
 export declare function validateTrack(track: AnimationTrack): boolean;
 /**
  * Removes keyframes that do not change the sampled curve: an interior key of a `linear` or `step`
- * track whose value equals both neighbours. Tracks with curved interpolation or authored tangents
- * are returned unchanged, because removing a key there changes the neighbouring segments.
+ * track whose value equals both neighbours. Tracks with curved interpolation, authored tangents
+ * or custom interpolants are returned unchanged.
  *
  * @example
  * import { AnimationTrack, optimizeTrack } from "@aura3d/engine/animation";
@@ -189381,6 +190858,12 @@ export interface AuraMaterialSpec {
         readonly specularColor?: 0 | 1;
         readonly transmission?: 0 | 1;
         readonly thickness?: 0 | 1;
+        /** UV set of `displacementMap`, default 0. */
+        readonly displacementMap?: 0 | 1;
+        /** UV set of `alphaMap`, default 0. */
+        readonly alphaMap?: 0 | 1;
+        /** UV set of `lightMap`, default 1 (the second set). */
+        readonly lightMap?: 0 | 1;
     };
     /** Per-slot UV transforms, passed through to the native per-slot transform uniforms. */
     readonly texTransforms?: {
@@ -189478,6 +190961,92 @@ export interface AuraMaterialSpec {
     readonly flatShading?: boolean;
     /** Faces that cast this material's shadow: `"front"`, `"back"` or `"double"` (three.js `shadowSide`). Default: the faces the material shows. */
     readonly shadowSide?: import("./materialRenderOptions.js").AuraMaterialRenderOptions["shadowSide"];
+    /**
+     * `true` draws the edges of the mesh's triangles as lines and leaves the faces empty (three.js `wireframe`). The
+     * lines use the material's own colour, lighting and depth state, and can be switched on a live material with
+     * `handle.setMaterial`. Lines are one pixel wide: WebGL2 and WebGPU do not draw wider ones (use `lines.fat` for a
+     * thick outline). Shadows are still cast by the solid mesh. Default `false`.
+     *
+     * @example
+     * import { material, primitives, scene } from "@aura3d/engine";
+     *
+     * const cage = primitives.sphere({ size: 2, material: material.pbr({ color: "#7dd3fc", unlit: true, wireframe: true }) });
+     * scene().add(cage);
+     */
+    readonly wireframe?: boolean;
+    /**
+     * Height map that moves each vertex along its normal by `red * displacementScale + displacementBias` (three.js
+     * `displacementMap`). The mesh needs enough vertices to show it, and the shadow it casts follows the moved shape.
+     * Takes a texture handle. Lit materials only.
+     *
+     * @example
+     * ```ts
+     * import { material, primitives, texture } from "@aura3d/engine";
+     * const height = texture.data({ width: 2, height: 1, data: new Uint8Array([0, 0, 0, 255, 255, 255, 255, 255]) });
+     * const relief = primitives.plane({ params: { widthSegments: 64, heightSegments: 64 }, material: material.pbr({ displacementMap: height, displacementScale: 0.3 }) });
+     * ```
+     */
+    readonly displacementMap?: AuraTextureRef;
+    /**
+     * Distance in mesh units that a white `displacementMap` texel moves a vertex (three.js `displacementScale`). Default 1.
+     *
+     * @example
+     * ```ts
+     * import { material, texture } from "@aura3d/engine";
+     * const height = texture.data({ width: 1, height: 1, data: new Uint8Array([128, 128, 128, 255]) });
+     * const shallow = material.pbr({ displacementMap: height, displacementScale: 0.05 });
+     * ```
+     */
+    readonly displacementScale?: number;
+    /**
+     * Distance added to every displaced vertex, so a mid-grey map can leave the surface in place (three.js
+     * `displacementBias`). Default 0.
+     *
+     * @example
+     * ```ts
+     * import { material, texture } from "@aura3d/engine";
+     * const height = texture.data({ width: 1, height: 1, data: new Uint8Array([128, 128, 128, 255]) });
+     * const centred = material.pbr({ displacementMap: height, displacementScale: 0.2, displacementBias: -0.1 });
+     * ```
+     */
+    readonly displacementBias?: number;
+    /**
+     * Opacity map: its green channel multiplies the material's alpha (three.js `alphaMap`). It shows with blending
+     * (`opacity` below 1 or `alphaMode: "blend"`) or with an alpha cutoff. Takes a texture handle. Lit materials only.
+     *
+     * @example
+     * ```ts
+     * import { material, texture } from "@aura3d/engine";
+     * const mask = texture.data({ width: 2, height: 1, data: new Uint8Array([0, 255, 0, 255, 0, 0, 0, 255]) });
+     * const decal = material.pbr({ color: "#ff5533", alphaMap: mask, alphaMode: "blend" });
+     * ```
+     */
+    readonly alphaMap?: AuraTextureRef;
+    /**
+     * Baked lighting added to the surface's diffuse light (three.js `lightMap`). It reads the second UV set unless
+     * `texCoords: { lightMap: 0 }` says otherwise, and the first set on a mesh that has only one. Takes a texture
+     * handle. Lit materials only.
+     *
+     * @example
+     * ```ts
+     * import { material, texture } from "@aura3d/engine";
+     * const bake = texture.data({ width: 2, height: 1, data: new Uint8Array([255, 255, 255, 255, 0, 0, 0, 255]) });
+     * const wall = material.pbr({ color: "#cccccc", lightMap: bake, lightMapIntensity: 2 });
+     * ```
+     */
+    readonly lightMap?: AuraTextureRef;
+    /**
+     * Scale of `lightMap` (three.js `lightMapIntensity`). A white texel at intensity 1 adds `colour / pi` to a
+     * non-metal surface, as in three.js. Default 1.
+     *
+     * @example
+     * ```ts
+     * import { material, texture } from "@aura3d/engine";
+     * const bake = texture.data({ width: 1, height: 1, data: new Uint8Array([255, 255, 255, 255]) });
+     * const dim = material.pbr({ lightMap: bake, lightMapIntensity: 0.5 });
+     * ```
+     */
+    readonly lightMapIntensity?: number;
 }
 /**
  * GU47 E-D (PRD §3.1): `rim: { color, power?, intensity? }`. Adds `color * intensity * (1 - N·V)^power` to the
@@ -190028,6 +191597,8 @@ export interface AuraEffectNode extends AuraTransformSpec {
     readonly decay?: number;
     readonly density?: number;
     readonly color?: AuraColor;
+    /** Color of occluded silhouettes in a targeted outline. Requires scene depth. */
+    readonly hiddenInkColor?: AuraColor;
     readonly speed?: number;
     readonly wind?: AuraVec3;
     readonly particleCount?: number;
@@ -191731,7 +193302,7 @@ export interface AuraDiagnostics {
     readonly quality?: unknown;
     readonly appliedLook?: import("../../contracts/diagnostics.js").AppliedLookReport;
     readonly frameTiming?: unknown;
-    readonly look?: unknown;
+    readonly look?: import("../../contracts/looks.js").AuraLookDiagnostics;
     readonly degradations?: readonly import("../../contracts/compiler.js").AuraDegradation[];
     readonly compiledFeatures?: readonly string[];
     readonly qrFlags?: readonly string[];
@@ -191946,6 +193517,17 @@ export interface AuraCustomMaterialSpec {
     readonly blendEquation?: import("./materialRenderOptions.js").AuraMaterialRenderOptions["blendEquation"];
     /** Faces that cast this material's shadow: `"front"`, `"back"` or `"double"` (three.js `shadowSide`). Default: the faces `side` shows. */
     readonly shadowSide?: import("./materialRenderOptions.js").AuraMaterialRenderOptions["shadowSide"];
+    /**
+     * `true` draws the edges of the mesh's triangles as lines with this shader and leaves the faces empty (three.js
+     * `wireframe`). Lines are one pixel wide. Default `false`.
+     *
+     * @example
+     * import { material, primitives, scene } from "@aura3d/engine";
+     *
+     * const shader = { glsl: { fragment: "out vec4 outColor; void main() { outColor = vec4(0.2, 1.0, 0.6, 1.0); }" } };
+     * scene().add(primitives.box({ material: material.custom({ ...shader, wireframe: true }) }));
+     */
+    readonly wireframe?: boolean;
 }
 export type AuraIndexArray = Uint16Array | Uint32Array | readonly number[];
 export type AuraAttributeArray = Float32Array | readonly number[] | readonly AuraVec3[] | readonly (readonly [number, number])[];
@@ -194672,6 +196254,8 @@ export type { ConvexParityParams, ConvexPointInput } from "./geometry/Convex.js"
 export { edgesParityMesh } from "./geometry/Edges.js";
 export type { EdgesInput } from "./geometry/Edges.js";
 export { wireframeParityMesh } from "./geometry/Wireframe.js";
+export { wireframeGeometryBuildCount, wireframeGeometryFor, wireframeLineIndices } from "./geometry/WireframeGeometry.js";
+export { MATERIAL_WIREFRAME_PARAM, materialDrawsWireframe, setMaterialWireframe, wireframeRenderItem } from "./forward/WireframeDraw.js";
 export type { WireframeInput } from "./geometry/Wireframe.js";
 export { InstanceBuffer } from "./resources/InstanceBuffer.js";
 export { UniformBlock, FrameUniforms, layoutStd140, uniformBlockGlsl, AURA_FRAME_BINDING, AURA_LIGHTS_BINDING } from "./resources/UniformBlock.js";
@@ -195518,6 +197102,7 @@ export interface NativeAmbientOcclusionRequest {
         readonly falloff?: number;
         readonly directions?: number;
         readonly steps?: number;
+        readonly halfRes?: boolean;
         readonly multiBounce?: boolean;
         readonly fallbackStrength?: number;
     };
@@ -198352,7 +199937,7 @@ export declare class WebGPUDevice implements RenderDevice {
      */
     private executeNativeDofDisplayStage;
     /**
-     * The v2 S2 GTAO stage on the linear source: linear depth, half-resolution
+     * The v2 S2 GTAO stage on the linear source: linear depth, optional half-resolution
      * min/max depth, horizon AO, H/V bilateral denoise and the joint-bilateral
      * apply. Returns a caller-owned target in the source's format.
      */
@@ -200240,6 +201825,8 @@ export interface UVSphereGeometryOptions {
 }
 type LinePosition = readonly [number, number, number];
 type LineColor = readonly [number, number, number, number];
+/** Registers a callback that runs when any geometry is disposed, before it releases its buffers. */
+export declare function onGeometryDispose(hook: (geometry: Geometry) => void): void;
 /**
  * The vertex and index data of a drawable: one primary `VertexBuffer`, an optional `IndexBuffer`, a
  * topology (`"triangles"` by default) and local-space `bounds`, computed from the positions unless given.
@@ -203517,6 +205104,55 @@ export interface WireframeInput {
  */
 export declare function wireframeParityMesh(input: WireframeInput): ParityMesh;
 //# sourceMappingURL=Wireframe.d.ts.map
+```
+
+### `./dist/rendering/geometry/WireframeGeometry.d.ts`
+
+```ts
+import { Geometry } from "../Geometry.js";
+/** How many edge-line geometries have been built since the module loaded. */
+export declare function wireframeGeometryBuildCount(): number;
+/**
+ * The line indices of the triangle list `corners` (or of `vertexCount` sequential vertices): each undirected edge
+ * once, in first-encounter order. Edge identity is the pair of vertex indices, so two triangles that share an edge
+ * through the same two vertices draw it once; a seam that duplicates its vertices draws it once per side, on top of
+ * itself.
+ */
+export declare function wireframeLineIndices(corners: ArrayLike<number> | undefined, vertexCount: number): Uint32Array;
+/**
+ * The edge-line geometry of `source`, or `undefined` when `source` has no triangles to outline (it is already
+ * drawn as lines or points, or it is empty). The returned geometry shares the vertex streams of `source`.
+ */
+export declare function wireframeGeometryFor(source: Geometry): Geometry | undefined;
+/** Releases the edge-line geometry built for `source`, if any. The shared vertex streams stay with `source`. */
+export declare function releaseWireframeGeometry(source: Geometry): void;
+//# sourceMappingURL=WireframeGeometry.d.ts.map
+```
+
+### `./dist/rendering/forward/WireframeDraw.d.ts`
+
+```ts
+import type { Material, RenderState } from "../Material.js";
+import type { RenderItem } from "../ForwardPass.js";
+/** The material parameter that turns wireframe drawing on (1) or off (0 or unset). */
+export declare const MATERIAL_WIREFRAME_PARAM = "u_a3dWireframe";
+/** Turns wireframe drawing of `material` on or off. Returns true when the flag changed. */
+export declare function setMaterialWireframe(material: Material, wireframe: boolean): boolean;
+/** True when `material` (a material, or an instance of one) is drawn as wireframe. */
+export declare function materialDrawsWireframe(material: RenderItem["material"]): boolean;
+/**
+ * The render state the edge lines of a material are drawn with: the material's own state without culling (a line
+ * has no facing) and without polygon offset (it applies to filled triangles; WebGPU rejects a depth bias on lines).
+ * One state per material state, so the pipeline it selects is created once.
+ */
+export declare function wireframeLineState(state: RenderState): RenderState;
+/**
+ * The item to draw for `item`: `undefined` when its material does not ask for wireframe or its geometry has no
+ * triangles, else a copy of the item with the edge-line geometry. The copy is cached per source item while the
+ * edge-line geometry stays the same, so a steady frame allocates nothing.
+ */
+export declare function wireframeRenderItem(item: RenderItem): RenderItem | undefined;
+//# sourceMappingURL=WireframeDraw.d.ts.map
 ```
 
 ### `./dist/rendering/resources/InstanceBuffer.d.ts`
@@ -216677,7 +218313,7 @@ export interface RendererPostprocessPlanOptions {
     readonly ssr?: SSROptions | false;
     readonly taa?: TAAOptions | RendererTaaOptions | false;
     /** GU47 E-E: `targets` limits ink to the named nodes (read by `outlineTargetsOf`). */
-    readonly outline?: (OutlineOptions & Pick<OutlineTargetOptions, "targets">) | boolean;
+    readonly outline?: (OutlineOptions & Pick<OutlineTargetOptions, "targets" | "hiddenInkColor">) | boolean;
     readonly fxaa?: FXAAOptions | boolean;
     /** PRD-03 C-13: the assembled v2 pipeline bag (flag-on); also stamps `v2` on the transitional descriptors. */
     readonly pipeline?: unknown;
@@ -221020,13 +222656,13 @@ export interface PrefilterCubeSource {
 export interface PrefilterResult {
     readonly faceSize: number;
     readonly mipCount: number;
-    /** levels[0] is the source; levels[m] faceSize = max(PREFILTER_MIP_FLOOR, F >> m). */
+    /** levels[0] is the source; levels[m] faceSize = F >> m, down to the selected mip floor. */
     readonly levels: readonly {
         readonly faceSize: number;
         readonly faces: readonly Float32Array[];
     }[];
 }
-export declare function mipCountForFaceSize(faceSize: number): number;
+export declare function mipCountForFaceSize(faceSize: number, mipFloor?: number): number;
 /** (N−1)·r·(2−r), same curve three's PMREM uses for textureQueryLOD. */
 export declare function roughnessToLod(roughness: number, mipCount: number): number;
 export declare function lodToRoughness(lod: number, mipCount: number): number;
@@ -221050,6 +222686,7 @@ export declare function sampleCube(source: PrefilterCubeSource, dir: readonly [n
 export interface PrefilterOptions {
     /** Samples per output texel; 64 default (bake path uses 128). */
     readonly samples?: number;
+    readonly mipFloor?: number;
     readonly onProgress?: (level: number, face: number) => void;
 }
 /** Full chain: mip 0 = source copy; each later level is a GGX FIS integration from mip 0. */
@@ -221057,7 +222694,7 @@ export declare function prefilterCubeGGX(source: PrefilterCubeSource, options?: 
 /** One mip level: GGX FIS around each output direction, sampling the
  * source pyramid level whose texel footprint matches this roughness
  * (E3 parity gap; previously pointwise mip-0 nearest — see above). */
-export declare function prefilterLevelGGX(source: PrefilterCubeSource, size: number, roughness: number, samples: number, onFace?: (face: number) => void): Float32Array[];
+export declare function prefilterLevelGGX(source: PrefilterCubeSource, size: number, roughness: number, samples: number, onFace?: (face: number) => void, mipFloor?: number): Float32Array[];
 //# sourceMappingURL=cpuPrefilter.d.ts.map
 ```
 
@@ -221622,6 +223259,7 @@ export declare class Prd02ShadowSystem {
     /** One-time async warm-up so steady-state `programCompileCount` delta is 0. */
     precompile(frame: Omit<ShadowSystemFrame, "sun" | "localLights">): Promise<void>;
     get isPrecompiled(): boolean;
+    private fixedDirectionalDepthBatchSupported;
     /** T0-26: the sun cascade fits of the last `update` (bridge → legacy forward options). */
     cascadeFits(): readonly DirectionalCascadeFit[];
     /** Diagnostics for the C-31 `shadows` section (observed values only). */
@@ -221962,6 +223600,7 @@ export declare function depthUsesInstanceAttributes(item: {
     readonly shadowGeometry?: unknown;
     readonly drawRange?: unknown;
 }): boolean;
+export declare function withFixedDirectionalDepthBatch(item: RenderItem, key: ShadowCasterVariantKey, depthFeatures: readonly DepthVariantFeature[]): ShadowCasterVariantKey;
 export declare function registerPrd02DepthShader(library: ShaderLibrary): void;
 /**
  * Registers `prd02.depthInstancing`, `prd02.depthAlpha`, `prd02.depthSkinning`.
@@ -223284,6 +224923,10 @@ export interface GtaoOptions {
     /** §6.3: indirect-fraction fallback weight when `prd03.indirectFraction` is off. */
     readonly fallbackStrength: number;
 }
+export declare function gtaoTargetSize(width: number, height: number, halfRes?: boolean): {
+    width: number;
+    height: number;
+};
 /** §6.6 v2 bloom options. */
 export interface BloomOptionsV2 {
     /** Linear HDR threshold, [0, 64]. */
@@ -234002,6 +235645,7 @@ export declare function asRuntimeCompiled(compiled: CompiledScene): RuntimeCompi
  */
 import type { RegistryEntry } from "../../rendering/contracts/index.js";
 import type { AuraApp } from "../agent-api/nodes/types/runtime.js";
+import type { AuraRendererDiagnosticReport } from "../agent-api/nodes/types.js";
 /**
  * The look a mounted app is rendering with, as the engine assembles it for `app.diagnostics().appliedLook` when that
  * diagnostics section is enabled: exposure, tone mapping, environment intensity and background kind, the shadow
@@ -234036,7 +235680,7 @@ export interface ShadowReport {
 export interface DiagnosticsSection<T = unknown> extends RegistryEntry {
     readonly id: string;
     readonly key: AuraDiagnosticsSectionKey;
-    collect(app: AuraApp): T;
+    collect(app: AuraApp, renderer?: AuraRendererDiagnosticReport): T;
 }
 export type AuraDiagnosticsSectionKey = "output" | "resolution" | "programs" | "frameAllocations" | "lighting" | "shadows" | "post" | "exposure" | "materials" | "assets" | "animation" | "effects" | "atmosphere" | "camera" | "loop" | "game" | "world" | "frame" | "renderer.batching" | "quality" | "appliedLook" | "frameTiming" | "look" | "degradations" | "compiledFeatures" | "qrFlags";
 export declare function registerDiagnosticsSection<T>(section: DiagnosticsSection<T>): () => void;
@@ -235148,6 +236792,7 @@ export declare class StubLightingRuntime implements AuraLightingRuntime {
  */
 import type { PrdId } from "../../rendering/contracts/index.js";
 import type { AuraSceneSnapshot, AuraColor, AuraAssetRef } from "../agent-api/nodes/types.js";
+import type { AuraLookReport } from "../agent-api/looks/lookReport.js";
 import type { AuraBiomeId } from "./world.js";
 import type { AppliedLookReport } from "./diagnostics.js";
 import type { AuraDirectionalShadowOptions } from "./lighting.js";
@@ -235258,6 +236903,7 @@ export interface AuraLookDiagnostics {
     readonly expansion: "v1-contracts" | "v0-current-engine" | "none";
     readonly missingContracts: readonly ("world.biome" | "environments.preset" | "output.preset" | "quality.auto" | "lights.hemisphere")[];
     readonly lint: readonly AuraLookLintFinding[];
+    readonly report?: AuraLookReport;
 }
 export {};
 //# sourceMappingURL=looks.d.ts.map
@@ -235364,6 +237010,17 @@ export interface AuraModelMaterialOverride {
      * scene().add(model(rock, { materialOverrides: [{ flatShading: true }] }));
      */
     readonly flatShading?: boolean;
+    /**
+     * `true` draws the edges of the material's triangles as one-pixel lines (three.js `wireframe`). Like `flatShading`
+     * it can also be changed after load with `handle.materials.setMaterialOverrides`.
+     *
+     * @example
+     * import { model, scene, type AuraAssetRef } from "@aura3d/engine";
+     *
+     * declare const robot: AuraAssetRef<"model">;
+     * scene().add(model(robot, { materialOverrides: [{ target: "Shell", wireframe: true }] }));
+     */
+    readonly wireframe?: boolean;
 }
 export interface AuraResolvedMaterialInfo {
     readonly name: string;
@@ -238236,6 +239893,10 @@ interface GLTFLight {
         readonly outerConeAngle?: number;
     };
 }
+/**
+ * The top-level object of a glTF 2.0 JSON document, as parsed from a `.gltf` file or the JSON chunk of a
+ * `.glb`. Indices refer to the arrays of the same document. Nothing in it has been validated.
+ */
 export interface GLTFJson {
     readonly asset?: {
         readonly version?: string;
@@ -238271,6 +239932,11 @@ export interface GLTFJson {
         };
     };
 }
+/**
+ * One glTF mesh primitive with its vertex data read into plain arrays, one row per vertex. Strips, fans and
+ * line loops are already expanded, so `indices`, when present, lists separate points, line segments or triangles.
+ * An attribute the primitive does not have is an empty array.
+ */
 export interface GLTFMeshAsset {
     /**
      * Key of this mesh primitive in the geometry, morph-target and skin lookups; distinct within one asset. It is the
@@ -238332,6 +239998,7 @@ export interface GLTFMorphTargetAsset {
     readonly normals: readonly (readonly [number, number, number])[];
     readonly tangents: readonly (readonly [number, number, number])[];
 }
+/** Size and local-space bounding box of one mesh primitive. `indexCount` is 0 for a primitive without indices. */
 export interface GLTFGeometryAsset {
     readonly vertexCount: number;
     readonly indexCount: number;
@@ -238340,6 +240007,11 @@ export interface GLTFGeometryAsset {
         readonly max: readonly [number, number, number];
     };
 }
+/**
+ * What a loaded document contains and what the loader could not use: feature tags, the extensions it
+ * declares, counts of meshes, vertices, materials, textures, animations and skins, and which compression
+ * schemes it uses. Check `unsupportedExtensions` and `unsupportedFeatures` before assuming the asset renders as authored.
+ */
 export interface GLTFLoaderDiagnostics {
     readonly schemaVersion: "gltf-loader-diagnostics";
     readonly features: readonly string[];
@@ -238409,6 +240081,21 @@ export declare function inspectRequiredEmissiveDefaultTrackLoss(lookup: GLTFAsse
     readonly pointer: string;
     readonly message: string;
 } | undefined;
+/**
+ * A loaded glTF document held as CPU data: images, materials, meshes, cameras, lights, skins and animation
+ * clips. It owns no GPU resources. `createScene()` builds a new scene graph from it each time, and the loader
+ * that produced it must `dispose` it, after which both methods throw.
+ *
+ * @example
+ * import { GLTFLoader, LoadContext, type GLTFAsset } from "@aura3d/engine/assets";
+ *
+ * const loader = new GLTFLoader();
+ * const asset: GLTFAsset = await loader.load({ url: "/models/shoe.glb" }, new LoadContext());
+ * console.log(asset.scenes.map((scene) => scene.name), asset.materialVariants.map((variant) => variant.name));
+ * const scene = asset.createScene({ materialVariant: asset.materialVariants[0]?.name });
+ * console.log(scene.root.children.length);
+ * loader.dispose(asset);
+ */
 export interface GLTFAsset {
     readonly url: string;
     readonly disposed: boolean;
@@ -238462,7 +240149,12 @@ export interface GLTFAsset {
     readonly animations: readonly AnimationClip[];
     /** @internal Images whose authored texture transforms have required pointer channels. */
     readonly requiredTextureAnimationTargets?: readonly GLTFRequiredTextureAnimationTarget[];
+    /**
+     * Build a new scene graph for one scene of the document. The caller owns the returned scene. Throws when the
+     * asset is disposed, the scene index or name does not exist, or the material variant is not defined.
+     */
     createScene(options?: GLTFSceneCreateOptions): Scene;
+    /** A JSON-safe copy of the asset, with image bytes replaced by their length. Throws when the asset is disposed. */
     toJSON(): SerializedGLTFAsset;
 }
 /** @internal Source identity needed to validate a required texture animation after decoding. */
@@ -238474,11 +240166,19 @@ export interface GLTFRequiredTextureAnimationTarget {
     readonly textureIndex: number;
     readonly imageIndex: number;
 }
+/**
+ * Which scene of the document to build and which material variant to apply. Without `sceneIndex` or
+ * `sceneName` the document's default scene is used. Passing both throws.
+ */
 export interface GLTFSceneCreateOptions {
     readonly materialVariant?: string;
     readonly sceneIndex?: number;
     readonly sceneName?: string;
 }
+/**
+ * One image of the document. `data` holds the encoded bytes for buffer-view and `data:` images, and for
+ * external images when the load had an integrity policy. Otherwise the image is fetched from `uri` when render resources are created.
+ */
 export interface GLTFImageAsset {
     readonly name: string;
     readonly uri?: string;
@@ -238489,22 +240189,29 @@ export interface GLTFImageAsset {
 export declare function gltfImageRequestOptions(asset: GLTFAsset, uri: string, overrides?: AssetRequestOptions): AssetRequestOptions;
 /** @internal Deferred image loads retain the document subscriber's progress callback. */
 export declare function gltfImageRequestProgress(asset: GLTFAsset): AssetLoadRequest["onProgress"];
+/** One glTF texture: the index of its image in `images`, the index of its sampler, and that sampler resolved to filter and wrap modes. */
 export interface GLTFTextureAsset {
     readonly name: string;
     readonly source: number;
     readonly sampler?: number;
     readonly samplerDescriptor?: GLTFSamplerAsset;
 }
+/** One scene of the document: its name (`scene-<index>` when unnamed) and the indices of its root nodes. */
 export interface GLTFSceneAsset {
     readonly name: string;
     readonly nodeIndices: readonly number[];
 }
+/** Filtering and wrapping of a texture. A sampler that omits a field gets trilinear minification, linear magnification and `"repeat"`. */
 export interface GLTFSamplerAsset {
     readonly minFilter: "nearest" | "linear" | "nearest-mipmap-nearest" | "linear-mipmap-nearest" | "nearest-mipmap-linear" | "linear-mipmap-linear";
     readonly magFilter: "nearest" | "linear";
     readonly addressU: "clamp-to-edge" | "repeat" | "mirror-repeat";
     readonly addressV: "clamp-to-edge" | "repeat" | "mirror-repeat";
 }
+/**
+ * One glTF material with every factor resolved to its value or the glTF default, and each texture reference
+ * resolved to texture, image and UV-set indices. Extension blocks are present only when the document has them.
+ */
 export interface GLTFMaterialAsset {
     /**
      * Unique within the asset. glTF material names are not unique (the Khronos
@@ -238556,15 +240263,18 @@ export interface GLTFDocumentMetadata {
     /** JSON extras as parsed from the document; consumers must treat it as untrusted data. */
     readonly extras?: unknown;
 }
+/** One `KHR_materials_variants` variant. Pass its `name` as `materialVariant` to `createScene`. */
 export interface GLTFMaterialVariantAsset {
     readonly name: string;
 }
+/** For one mesh primitive, the material it uses when a given variant is selected. */
 export interface GLTFMaterialVariantMappingAsset {
     readonly variantIndex: number;
     readonly variant: string;
     readonly materialIndex: number;
     readonly material: string;
 }
+/** `KHR_materials_clearcoat` values of a material: layer strength and roughness from 0 to 1, with optional textures. */
 export interface GLTFClearcoatMaterialExtension {
     readonly factor: number;
     readonly texture?: GLTFResolvedTextureInfo;
@@ -238584,6 +240294,7 @@ export interface GLTFBumpMaterialExtension {
     readonly factor: number;
     readonly texture?: GLTFResolvedTextureInfo;
 }
+/** `KHR_materials_transmission` values of a material: the fraction of light passing through, from 0 to 1. */
 export interface GLTFTransmissionMaterialExtension {
     readonly factor: number;
     readonly texture?: GLTFResolvedTextureInfo;
@@ -238594,18 +240305,21 @@ export interface GLTFDiffuseTransmissionMaterialExtension {
     readonly colorFactor: readonly [number, number, number];
     readonly colorTexture?: GLTFResolvedTextureInfo;
 }
+/** `KHR_materials_volume` values of a material: thickness, and the colour and distance of absorption inside the volume. */
 export interface GLTFVolumeMaterialExtension {
     readonly thicknessFactor: number;
     readonly thicknessTexture?: GLTFResolvedTextureInfo;
     readonly attenuationDistance: number;
     readonly attenuationColor: readonly [number, number, number];
 }
+/** `KHR_materials_specular` values of a material: specular strength from 0 to 1 and a linear RGB tint. */
 export interface GLTFSpecularMaterialExtension {
     readonly factor: number;
     readonly texture?: GLTFResolvedTextureInfo;
     readonly colorFactor: readonly [number, number, number];
     readonly colorTexture?: GLTFResolvedTextureInfo;
 }
+/** The archived `KHR_materials_pbrSpecularGlossiness` values of a material. The loader also converts them to a metallic-roughness material. */
 export interface GLTFPBRSpecularGlossinessMaterialExtension {
     readonly diffuseFactor: readonly [number, number, number, number];
     readonly diffuseTexture?: GLTFResolvedTextureInfo;
@@ -238613,6 +240327,7 @@ export interface GLTFPBRSpecularGlossinessMaterialExtension {
     readonly glossinessFactor: number;
     readonly specularGlossinessTexture?: GLTFResolvedTextureInfo;
 }
+/** `KHR_materials_sheen` values of a material: a linear RGB sheen colour and its roughness from 0 to 1. */
 export interface GLTFSheenMaterialExtension {
     readonly colorFactor: readonly [number, number, number];
     readonly colorTexture?: GLTFResolvedTextureInfo;
@@ -238632,6 +240347,11 @@ export interface GLTFIridescenceMaterialExtension {
     readonly thicknessMaximum: number;
     readonly thicknessTexture?: GLTFResolvedTextureInfo;
 }
+/**
+ * One `KHR_lights_punctual` light definition. `color` is linear RGB and `intensity` is as authored. For point
+ * and spot lights, `authoredRange` distinguishes an unlimited glTF light from the scene's fallback `range` of 10.
+ * Spot cone angles are in radians (defaults 0 inner and pi / 4 outer).
+ */
 export interface GLTFLightAsset {
     readonly name: string;
     readonly type: "directional" | "point" | "spot";
@@ -238656,6 +240376,7 @@ export interface GLTFLightAsset {
      */
     readonly authoredRange?: number;
 }
+/** One glTF camera definition. `yfov` is in radians. A perspective camera without `zfar` gets 1000 and without `aspectRatio` gets 1. */
 export interface GLTFCameraAsset {
     readonly name: string;
     readonly type: "perspective" | "orthographic";
@@ -238672,6 +240393,10 @@ export interface GLTFCameraAsset {
         readonly zfar: number;
     };
 }
+/**
+ * A material's reference to a texture: its index in `textures`, the index of that texture's image in
+ * `images`, the UV set it samples, and its `KHR_texture_transform` when present.
+ */
 export interface GLTFResolvedTextureInfo {
     readonly texture: number;
     readonly image: number;
@@ -238683,6 +240408,7 @@ export interface GLTFResolvedTextureTransform {
     readonly scale: readonly [number, number];
     readonly rotation: number;
 }
+/** One glTF skin: joint node indices and names in palette order, inverse bind matrices, and a `Skeleton` built from them. */
 export interface GLTFSkinAsset {
     readonly name: string;
     readonly joints: readonly number[];
@@ -238693,6 +240419,10 @@ export interface GLTFSkinAsset {
     readonly jointBindMatrices: readonly Mat4[];
     readonly skinningPalette?: SkinningPalette;
 }
+/**
+ * The JSON-safe form of a {@link GLTFAsset} returned by `toJSON()`. Image bytes are reduced to `byteLength`,
+ * skeletons to plain bone records and animation clips to their serialized form.
+ */
 export interface SerializedGLTFAsset {
     readonly url: string;
     readonly loaderDiagnostics: GLTFLoaderDiagnostics;
@@ -238727,6 +240457,7 @@ export interface SerializedGLTFAsset {
     }[];
     readonly animations: readonly SerializedAnimationClip[];
 }
+/** What the loader tells a meshopt decoder about one compressed buffer view: how many elements of `byteStride` bytes to produce, and the meshopt mode and filter. */
 export interface GLTFMeshoptDecodeDescriptor {
     readonly bufferViewIndex: number;
     readonly byteStride: number;
@@ -238734,22 +240465,45 @@ export interface GLTFMeshoptDecodeDescriptor {
     readonly mode: "ATTRIBUTES" | "TRIANGLES" | "INDICES";
     readonly filter: "NONE" | "OCTAHEDRAL" | "QUATERNION" | "EXPONENTIAL" | "COLOR";
 }
+/** Callback that decompresses one meshopt-compressed buffer view and returns exactly `count * byteStride` bytes. Build one with {@link createMeshoptDecoder}. */
 export type GLTFMeshoptDecoder = (source: Uint8Array, descriptor: GLTFMeshoptDecodeDescriptor) => ArrayBuffer | Uint8Array | Promise<ArrayBuffer | Uint8Array>;
+/** What the loader tells a Draco decoder about one compressed primitive: where it is in the document and the Draco attribute id of each glTF attribute. */
 export interface GLTFDracoDecodeDescriptor {
     readonly meshIndex: number;
     readonly primitiveIndex: number;
     readonly bufferViewIndex: number;
     readonly attributes: Readonly<Record<string, number>>;
 }
+/** A Draco decoder's output: one row of numbers per vertex for each requested attribute, and triangle indices when the mesh has faces. */
 export interface GLTFDracoDecodedPrimitive {
     readonly attributes: Readonly<Record<string, readonly (readonly number[])[]>>;
     readonly indices?: readonly number[];
 }
+/** Callback that decodes one `KHR_draco_mesh_compression` primitive. Build one with {@link createDracoDecoder}. */
 export type GLTFDracoDecoder = (source: Uint8Array, descriptor: GLTFDracoDecodeDescriptor) => GLTFDracoDecodedPrimitive | Promise<GLTFDracoDecodedPrimitive>;
+/** Decoders for compressed geometry. A document that uses meshopt or Draco compression fails to load unless the matching decoder is supplied. */
 export interface GLTFLoaderOptions {
     readonly meshoptDecoder?: GLTFMeshoptDecoder;
     readonly dracoDecoder?: GLTFDracoDecoder;
 }
+/**
+ * Asset loader of type `"gltf"` for `.gltf` and `.glb` URLs and `data:model/gltf` URIs. It reads glTF 2.x:
+ * all seven primitive modes, sparse accessors, skins, morph targets, animations, cameras and the extensions
+ * in {@link GLTF_SUPPORTED_EXTENSION_NAMES}. A required extension outside
+ * {@link GLTF_REQUIRED_ACCEPTED_EXTENSION_NAMES}, another glTF version or a malformed document rejects the
+ * load. Optional content it cannot use is listed in `loaderDiagnostics`. Call `dispose(asset)` when done.
+ *
+ * @example
+ * import { AssetManager, GLTFLoader, type GLTFAsset } from "@aura3d/engine/assets";
+ *
+ * const manager = new AssetManager({ credentials: "omit" });
+ * manager.register(new GLTFLoader());
+ * const robot = await manager.load<GLTFAsset>("/models/robot.glb");
+ * const scene = robot.value.createScene();
+ * console.log(robot.value.meshes.length, robot.value.animations.length, scene.root.children.length);
+ * console.log(robot.value.loaderDiagnostics.unsupportedFeatures);
+ * await robot.release(); // disposes the asset
+ */
 export declare class GLTFLoader implements AssetLoader<GLTFAsset> {
     private readonly options;
     readonly type = "gltf";
@@ -238773,14 +240527,33 @@ export interface GLTFMaterialVariantSceneState {
  * Save step: validate a variant switch against the loaded variant list and produce the
  * persisted scene-state JSON value. Throws naming the variant when it is not defined —
  * no silent no-ops.
+ *
+ * @example
+ * import { GLTFLoader, LoadContext, serializeMaterialVariantSelection } from "@aura3d/engine/assets";
+ *
+ * const asset = await new GLTFLoader().load({ url: "/models/shoe.glb" }, new LoadContext());
+ * const state = serializeMaterialVariantSelection("midnight", asset.materialVariants);
+ * localStorage.setItem("shoe-variant", JSON.stringify(state)); // {"schemaVersion":"gltf-material-variant-state","selectedVariant":"midnight"}
  */
 export declare function serializeMaterialVariantSelection(selectedVariant: string | undefined, materialVariants: readonly GLTFMaterialVariantAsset[]): GLTFMaterialVariantSceneState;
 /**
  * Reload step: parse persisted scene-state JSON back into a selection the loader's scene
  * options (`selectedVariant`) accept. Throws on schema mismatch or unknown variant names.
+ *
+ * @example
+ * import { GLTFLoader, LoadContext, parseMaterialVariantSelection } from "@aura3d/engine/assets";
+ *
+ * const asset = await new GLTFLoader().load({ url: "/models/shoe.glb" }, new LoadContext());
+ * const saved: unknown = JSON.parse(localStorage.getItem("shoe-variant") ?? '{"schemaVersion":"gltf-material-variant-state"}');
+ * const materialVariant = parseMaterialVariantSelection(saved, asset.materialVariants);
+ * const scene = asset.createScene({ materialVariant });
  */
 export declare function parseMaterialVariantSelection(state: unknown, materialVariants: readonly GLTFMaterialVariantAsset[]): string | undefined;
 declare const GLTF_MESHOPT_EXTENSION_NAMES: readonly ["EXT_meshopt_compression", "KHR_meshopt_compression"];
+/**
+ * Running totals that {@link normalizeSkinWeights} adds to: vertices bound rigidly to the first joint
+ * because their usable weights were effectively zero, and vertices whose weights were rescaled.
+ */
 export interface SkinWeightNormalizationStats {
     degenerate: number;
     rescaled: number;
@@ -238800,6 +240573,14 @@ export interface SkinWeightNormalizationStats {
  * Component proportions are preserved regardless of the source accessor
  * componentType (FLOAT 5126, or normalized UNSIGNED_BYTE 5121 / UNSIGNED_SHORT
  * 5123), so integer-encoded weights normalize correctly without extra handling.
+ *
+ * @example
+ * import { normalizeSkinWeights } from "@aura3d/engine/assets";
+ *
+ * const stats = { degenerate: 0, rescaled: 0 };
+ * normalizeSkinWeights([2, 2, 0, 0], stats); // [0.5, 0.5, 0, 0]
+ * normalizeSkinWeights([0, 0, 0, 0], stats); // [1, 0, 0, 0]
+ * console.log(stats); // { degenerate: 1, rescaled: 1 }
  */
 export declare function normalizeSkinWeights(weights: readonly [number, number, number, number], stats?: SkinWeightNormalizationStats): readonly [number, number, number, number];
 /**
@@ -238825,7 +240606,37 @@ export interface GLTFAnimationPointerBinding {
     readonly target: string;
     readonly valueType: TrackValueType;
 }
+/**
+ * Maps a `KHR_animation_pointer` JSON pointer to the animation track target the runtime uses, and the value
+ * type of that track. Returns `undefined` for a pointer outside the supported subset or one that names a
+ * missing node, material or light. It reads the document only and performs no I/O.
+ *
+ * @example
+ * import { resolveAnimationPointerBinding, type GLTFJson } from "@aura3d/engine/assets";
+ *
+ * const json: GLTFJson = { asset: { version: "2.0" }, nodes: [{ name: "door" }], materials: [{ name: "paint" }] };
+ * resolveAnimationPointerBinding(json, "/nodes/0/rotation");
+ * // { pointer: "/nodes/0/rotation", target: "door.rotation", valueType: "quaternion" }
+ * resolveAnimationPointerBinding(json, "/cameras/0/perspective/yfov"); // undefined
+ */
 export declare function resolveAnimationPointerBinding(json: GLTFJson, pointer: string): GLTFAnimationPointerBinding | undefined;
+/**
+ * Downloads a glTF document, buffer or image under the request's policy. Concurrent calls for the same URL
+ * with the same shareable request identity use one transport, and each caller receives its own copy of the
+ * bytes. An HTTP error rejects with `describeFailure(status)` as the message and a `status` property. A
+ * network failure is retried once with `cache: "no-store"`. Aborting rejects only that caller.
+ *
+ * @example
+ * import { fetchGltfBytesShared } from "@aura3d/engine/assets";
+ *
+ * const bytes = await fetchGltfBytesShared(
+ *   "https://cdn.example.com/models/robot.glb",
+ *   "document",
+ *   { url: "https://cdn.example.com/models/robot.glb", credentials: "omit", onProgress: (event) => console.log(event.loadedBytes) },
+ *   (status) => `robot.glb request failed with ${status}`
+ * );
+ * console.log(bytes.byteLength);
+ */
 export declare function fetchGltfBytesShared(url: string, phase: AssetLoadProgress["phase"], request: AssetLoadRequest, describeFailure: (status: number) => string): Promise<ArrayBuffer>;
 /**
  * Resolve a non-data glTF dependency URI against its document. Unparsable
@@ -238847,6 +240658,18 @@ export interface GLBDocumentInspection {
     readonly jsonChunkBytes: number;
     readonly byteLength: number;
 }
+/**
+ * Reads the header and JSON chunk of a binary glTF (GLB version 2) container. It throws when the buffer is
+ * shorter than 20 bytes, the magic or version is wrong, the declared length differs from the buffer length,
+ * or the chunk layout is malformed. It does not validate the glTF document or return its binary chunk. `url` is only a label.
+ *
+ * @example
+ * import { parseGlbDocument } from "@aura3d/engine/assets";
+ *
+ * const data = await (await fetch("/models/robot.glb")).arrayBuffer();
+ * const { json, version, jsonChunkBytes, byteLength } = parseGlbDocument(data, "/models/robot.glb");
+ * console.log(version, jsonChunkBytes, byteLength, json.meshes?.length, json.extensionsUsed);
+ */
 export declare function parseGlbDocument(data: ArrayBuffer, url?: string): GLBDocumentInspection;
 export declare function parseGLTFRuntimeMaterialKey(key: string): GLTFRuntimeMaterialKey;
 export {};
@@ -239205,8 +241028,19 @@ export {};
 ### `./dist/assets/GLTFExtensionSupport.d.ts`
 
 ```ts
+/** The area of glTF an extension affects. */
 export type GLTFExtensionSupportFamily = "texture" | "geometry" | "material" | "animation" | "scene" | "compression";
+/**
+ * Overall support level of an extension: `"runtime-supported"` is supported beyond diagnostics, `"decoder-required"`
+ * needs a decoder, `"parsed-with-limits"` is read and mapped with the limits listed on
+ * its entry, `"diagnostic-only"` is recognised and reported, and `"unsupported"` is not known to the loader.
+ */
 export type GLTFExtensionSupportStatus = "runtime-supported" | "decoder-required" | "parsed-with-limits" | "diagnostic-only" | "unsupported";
+/**
+ * What the loader does with one glTF extension, stage by stage. `requiredAccepted` says whether a document
+ * that lists the extension under `extensionsRequired` still loads. `knownLimits` describes, in sentences,
+ * what is not covered.
+ */
 export interface GLTFExtensionSupportEntry {
     readonly name: string;
     readonly family: GLTFExtensionSupportFamily;
@@ -239223,6 +241057,10 @@ export interface GLTFExtensionSupportEntry {
     readonly decoder?: "draco" | "meshopt" | "ktx2-basis";
     readonly knownLimits: readonly string[];
 }
+/**
+ * The support entries for the extensions one document declares, grouped by status, plus the names that are
+ * not supported at all (`unsupportedUsed`) and the required ones that make the load fail (`unsupportedRequired`).
+ */
 export interface GLTFExtensionSupportEvaluation {
     readonly schemaVersion: "gltf-extension-support";
     readonly requested: readonly GLTFExtensionSupportEntry[];
@@ -239235,15 +241073,53 @@ export interface GLTFExtensionSupportEvaluation {
     readonly notAcceptedUsed: readonly string[];
     readonly decoderRequired: readonly GLTFExtensionSupportEntry[];
 }
+/**
+ * One entry per glTF extension the loader knows, with its support level at parse, runtime and render time
+ * and its known limits. An extension that is absent from this list is not supported.
+ *
+ * @example
+ * import { GLTF_EXTENSION_SUPPORT_MATRIX } from "@aura3d/engine/assets";
+ *
+ * const needDecoder = GLTF_EXTENSION_SUPPORT_MATRIX.filter((entry) => entry.decoder !== undefined);
+ * for (const entry of needDecoder) console.log(entry.name, entry.decoder, entry.knownLimits[0]);
+ */
 export declare const GLTF_EXTENSION_SUPPORT_MATRIX: readonly GLTFExtensionSupportEntry[];
 /** Recognized loader extensions; inclusion does not imply complete runtime or render support. */
 export declare const GLTF_SUPPORTED_EXTENSION_NAMES: string[];
+/** Names of the extensions whose status is `"runtime-supported"`. */
 export declare const GLTF_RUNTIME_SUPPORTED_EXTENSION_NAMES: readonly string[];
+/** Names of the extensions that need a Draco, meshopt or KTX2 decoder during loading or render-resource creation. */
 export declare const GLTF_DECODER_REQUIRED_EXTENSION_NAMES: readonly string[];
+/** Names of the extensions that are read and mapped to materials or animation with documented limits. */
 export declare const GLTF_PARSED_WITH_LIMITS_EXTENSION_NAMES: readonly string[];
+/** Names of the extensions that are recognised and reported but not applied. Empty when the matrix has no such entry. */
 export declare const GLTF_DIAGNOSTIC_ONLY_EXTENSION_NAMES: readonly string[];
+/** Names of the extensions a document may list under `extensionsRequired`. Any other required extension makes {@link GLTFLoader} reject the document. */
 export declare const GLTF_REQUIRED_ACCEPTED_EXTENSION_NAMES: string[];
+/**
+ * Looks up one extension by its exact name. An unknown name returns an entry with status `"unsupported"` and
+ * `requiredAccepted: false`, never `undefined`.
+ *
+ * @example
+ * import { getGLTFExtensionSupport } from "@aura3d/engine/assets";
+ *
+ * const basis = getGLTFExtensionSupport("KHR_texture_basisu");
+ * console.log(basis.status, basis.decoder); // "decoder-required" "ktx2-basis"
+ * console.log(getGLTFExtensionSupport("VENDOR_custom").status); // "unsupported"
+ */
 export declare function getGLTFExtensionSupport(name: string): GLTFExtensionSupportEntry;
+/**
+ * Classifies the `extensionsUsed` and `extensionsRequired` lists of a glTF document against the support
+ * matrix. {@link GLTFLoader} runs this on every load, rejects when `unsupportedRequired` is not empty, and
+ * puts the result in `loaderDiagnostics.extensionSupport`.
+ *
+ * @example
+ * import { evaluateGLTFExtensionSupport } from "@aura3d/engine/assets";
+ *
+ * const report = evaluateGLTFExtensionSupport(["KHR_draco_mesh_compression", "VENDOR_custom"], ["KHR_draco_mesh_compression"]);
+ * console.log(report.decoderRequired.map((entry) => entry.decoder)); // ["draco"]
+ * console.log(report.unsupportedUsed, report.unsupportedRequired);   // ["VENDOR_custom"] []
+ */
 export declare function evaluateGLTFExtensionSupport(extensionsUsed?: readonly string[], extensionsRequired?: readonly string[]): GLTFExtensionSupportEvaluation;
 //# sourceMappingURL=GLTFExtensionSupport.d.ts.map
 ```
@@ -247245,6 +249121,10 @@ export interface TypedGLBActorMaterialOverride {
     readonly sheenRoughness?: number;
     /** r187 parity (s04b): the flat-normal program variant (`u_flatShading`), on lit generated-program materials. */
     readonly flatShading?: boolean;
+    /** r187 parity (s04b): draw the triangle edges as lines (three.js `wireframe`). */
+    readonly wireframe?: boolean;
+    /** The model material spec supplying the displacement, alpha and light maps. */
+    readonly standardSlots?: AuraMaterialSpec;
 }
 /** `rim: { color, power?, intensity? }` → linear colour, power 0.1..16 (default 3), intensity 0..16 (default 1). */
 export declare function lowerMaterialRim(rim: AuraMaterialRimSpec | undefined): LoweredMaterialRim | undefined;
@@ -248550,9 +250430,9 @@ export interface SceneRaycastOptions {
      */
     readonly unsupported?: "skip" | "error" | ((exclusion: SceneQueryExclusion) => void);
     /**
-     * Mesh mode: include line nodes within this many world units of a segment. For fat lines with
-     * `worldUnits: true`, the hit radius is the stroke's half width plus this threshold.
-     * Use this option to include thin and world-unit lines.
+     * Mesh mode: include thin lines within this many world units of a segment.
+     * World-unit strokes are picked at their half width; this threshold adds
+     * extra world-space tolerance.
      *
      * @example
      * ```ts
@@ -251916,6 +253796,8 @@ export declare class PositionalEmitter {
     private lastAttenuation;
     private lastCone;
     private lastDoppler;
+    private authoredRate;
+    private appliedRate;
     constructor(options: PositionalEmitterOptions);
     /**
      * Direction of the cone axis.
@@ -252087,6 +253969,21 @@ export declare class PositionalEmitter {
      * headless.
      */
     update(listenerPosition: Vec3Like, listenerVelocity?: Vec3Like): PositionalEmitterEvidence;
+    /** The authored playback rate; with doppler enabled the voice runs at this rate times the last doppler shift. */
+    get playbackRate(): number;
+    /**
+     * Set the authored playback rate. With doppler enabled the voice gets this
+     * rate times the last doppler shift, and later updates keep scaling it.
+     *
+     * @example
+     * import { AudioContextManager, PositionalEmitter } from "@aura3d/engine/audio";
+     *
+     * const emitter = new PositionalEmitter({ context: AudioContextManager.shared().context, velocity: { x: -10, y: 0, z: 0 } });
+     * emitter.setPlaybackRate(1.5);
+     * emitter.update({ x: 0, y: 0, z: 0 }); // the voice runs at 1.5 × the doppler shift
+     * emitter.playbackRate; // 1.5
+     */
+    setPlaybackRate(rate: number, rampMs?: number): void;
     play(when?: number): void;
     stop(when?: number): void;
     evidence(): PositionalEmitterEvidence;
@@ -264632,6 +266529,7 @@ import { createXRButton } from "./xrButton.js";
 import { createAuraXRRuntime } from "./xrRuntime.js";
 import { attachXRSceneHelpers, createXRSceneHelpers } from "./XRSceneHelpers.js";
 import { createXRInputRig } from "./XRInputRig.js";
+import { attachXREstimatedLight, createXREstimatedLight } from "./XREstimatedLight.js";
 /**
  * threejs-parity SC-04: WebXR entry points. `xr.button()` is three's
  * `VRButton`/`ARButton`; `app.xr` is the session runtime. The unit suite uses fake
@@ -264668,17 +266566,44 @@ export declare const xr: Readonly<{
      * const fingertips = xr.handJointNames.filter((name) => name.endsWith("-tip")); // five names
      */
     handJointNames: readonly ["wrist", "thumb-metacarpal", "thumb-phalanx-proximal", "thumb-phalanx-distal", "thumb-tip", "index-finger-metacarpal", "index-finger-phalanx-proximal", "index-finger-phalanx-intermediate", "index-finger-phalanx-distal", "index-finger-tip", "middle-finger-metacarpal", "middle-finger-phalanx-proximal", "middle-finger-phalanx-intermediate", "middle-finger-phalanx-distal", "middle-finger-tip", "ring-finger-metacarpal", "ring-finger-phalanx-proximal", "ring-finger-phalanx-intermediate", "ring-finger-phalanx-distal", "ring-finger-tip", "pinky-finger-metacarpal", "pinky-finger-phalanx-proximal", "pinky-finger-phalanx-intermediate", "pinky-finger-phalanx-distal", "pinky-finger-tip"];
+    /**
+     * three's `XREstimatedLight`: applies the AR light estimate to a directional
+     * and an ambient light target and restores the authored values when the
+     * estimate is lost. See `createXREstimatedLight`.
+     *
+     * @example
+     * import { xr } from "@aura3d/engine";
+     *
+     * declare const sun: { setLight?(patch: { intensity?: number; color?: string }): void };
+     * const light = xr.createEstimatedLight({ directional: sun, authored: { directional: { intensity: 1 } } });
+     * light.update({ direction: [0, 1, 0], intensity: [2, 2, 2], sphericalHarmonics: [] });
+     */
+    createEstimatedLight: typeof createXREstimatedLight;
+    /**
+     * Drives `xr.createEstimatedLight` from `app.xr`: estimates on each pose and
+     * restores on reset, hidden visibility and session end.
+     *
+     * @example
+     * import { createAuraApp, scene, xr } from "@aura3d/engine";
+     *
+     * const app = createAuraApp(document.querySelector("canvas")!, { scene: scene() });
+     * const light = xr.attachEstimatedLight(app.xr, { authored: { directional: { intensity: 1 } } });
+     * light.dispose();
+     */
+    attachEstimatedLight: typeof attachXREstimatedLight;
 }>;
 export { createAuraXRRuntime } from "./xrRuntime.js";
 export type { AuraXRLayerConstructor, AuraXRLayerInit, AuraXRRuntimeOptions, AuraXRWebGLBindingConstructor } from "./xrRuntime.js";
 export { attachXRSceneHelpers, createXRSceneHelpers } from "./XRSceneHelpers.js";
 export type { AuraXRSceneHelperOptions, AuraXRSceneHelpers, AuraXRVisual } from "./XRSceneHelpers.js";
 export { createXRInputRig, XR_HAND_JOINT_NAMES } from "./XRInputRig.js";
+export { attachXREstimatedLight, createXREstimatedLight, resolveXRLightEstimate } from "./XREstimatedLight.js";
+export type { AuraXREstimatedLight, AuraXREstimatedLightOptions, AuraXRLightEstimate, AuraXRLightTarget } from "./XREstimatedLight.js";
 export type { AuraXRControllerModelOptions, AuraXRHandJointName, AuraXRHandModelOptions, AuraXRInputEvent, AuraXRInputRig, AuraXRInputRigOptions, AuraXRInputSlot, AuraXRInputSlotEventMap, AuraXRNodeRegistryLike, AuraXRPointerOptions } from "./XRInputRig.js";
 export { createXRButton } from "./xrButton.js";
 export type { AuraXRButtonDocumentLike, AuraXRButtonElementLike, AuraXRButtonHandle, AuraXRButtonLabels, AuraXRButtonOptions, AuraXRButtonState } from "./xrButton.js";
 export { applyXRViewOverride, getXRViewCamera, setXRViewCamera } from "./xrViewOverride.js";
-export type { AuraXRDeviceBridge, AuraXREnterResult, AuraXREventMap, AuraXREventName, AuraXRFrameEvent, AuraXRMode, AuraXRRuntime, AuraXRSessionInit, AuraXRSessionProvenance, AuraXRViewCamera } from "./types.js";
+export type { AuraXRDeviceBridge, AuraXREnterResult, AuraXREventMap, AuraXREventName, AuraXRFrameEvent, AuraXRMode, AuraXRPoseEvent, AuraXRRuntime, AuraXRSessionInit, AuraXRSessionProvenance, AuraXRViewCamera } from "./types.js";
 //# sourceMappingURL=index.d.ts.map
 ```
 
@@ -264796,7 +266721,11 @@ export interface AuraXRSceneHelpers {
  * hardware support when an injected session was used.
  */
 export declare function createXRSceneHelpers(options?: AuraXRSceneHelperOptions): AuraXRSceneHelpers;
-/** Clear old-space visuals on reset; a subsequent frame recreates tracked visuals. */
+/**
+ * Update visuals on each pose (before the app simulates and before either eye
+ * draws) and clear old-space visuals on reset, hidden visibility and session
+ * end; a subsequent pose recreates tracked visuals.
+ */
 export declare function attachXRSceneHelpers(runtime: AuraXRRuntime, options?: AuraXRSceneHelperOptions): AuraXRSceneHelpers;
 //# sourceMappingURL=XRSceneHelpers.d.ts.map
 ```
@@ -265075,6 +267004,75 @@ export declare function createXRInputRig(options: AuraXRInputRigOptions): AuraXR
 //# sourceMappingURL=XRInputRig.d.ts.map
 ```
 
+### `./dist/engine/agent-api/xr/XREstimatedLight.d.ts`
+
+```ts
+import type { WebXRLightSample } from "../../../input/index.js";
+import type { AuraLightPatch } from "../nodes/types/runtime.js";
+import type { AuraXRRuntime } from "./types.js";
+/** Anything that can be retuned with a light patch, such as a light node handle from `app.nodes`. */
+export interface AuraXRLightTarget {
+    setLight?(patch: AuraLightPatch): unknown;
+}
+export interface AuraXREstimatedLightOptions {
+    /** Receives the primary light: aim direction, colour and intensity. */
+    readonly directional?: AuraXRLightTarget;
+    /** Receives the uniform (band 0) irradiance of the spherical harmonics as colour and intensity. */
+    readonly ambient?: AuraXRLightTarget;
+    /** Values written back when the estimate is lost, the reference space resets, the session ends or the helper is disposed. */
+    readonly authored?: {
+        readonly directional?: AuraLightPatch;
+        readonly ambient?: AuraLightPatch;
+    };
+    readonly onEstimationStart?: () => void;
+    readonly onEstimationEnd?: () => void;
+}
+/** A light estimate converted to the units a light patch takes. Colours are sRGB hex strings. */
+export interface AuraXRLightEstimate {
+    /** Unit vector the primary light shines along (from the light towards the scene); null when the device reports none. */
+    readonly direction: readonly [number, number, number] | null;
+    readonly color: string | null;
+    readonly intensity: number | null;
+    readonly ambientColor: string | null;
+    readonly ambientIntensity: number | null;
+    /** The nine RGB coefficients (27 numbers) as the device reported them. */
+    readonly sphericalHarmonics: readonly number[];
+}
+export interface AuraXREstimatedLight {
+    /** True while the latest frame carried a usable estimate. */
+    readonly estimating: boolean;
+    readonly estimate: AuraXRLightEstimate | null;
+    update(light: WebXRLightSample | null): void;
+    /** Write the authored values back and stop estimating until the next estimate. */
+    restore(): void;
+    dispose(): void;
+}
+/**
+ * three.js `XREstimatedLight` conversion: the intensity is the largest RGB
+ * channel (at least 1) and the colour is the RGB divided by it, so a bright
+ * estimate keeps its hue. The WebXR direction points from the scene to the
+ * light, so the aim is its negation.
+ */
+export declare function resolveXRLightEstimate(light: WebXRLightSample): AuraXRLightEstimate | null;
+/**
+ * Applies the AR light estimate of each frame to light targets and restores
+ * the authored values when the estimate goes away. Use `attachXREstimatedLight`
+ * to drive it from `app.xr`.
+ *
+ * @example
+ * import { xr } from "@aura3d/engine";
+ *
+ * declare const sun: { setLight?(patch: { intensity?: number; color?: string; direction?: readonly [number, number, number] }): void };
+ * const light = xr.createEstimatedLight({ directional: sun, authored: { directional: { intensity: 1, color: "#ffffff" } } });
+ * light.update({ direction: [0, 1, 0], intensity: [2, 2, 1], sphericalHarmonics: [] }); // sun aims straight down
+ * light.update(null); // estimate lost: the sun is restored
+ */
+export declare function createXREstimatedLight(options?: AuraXREstimatedLightOptions): AuraXREstimatedLight;
+/** Drive an estimated light from a runtime: estimate on each pose, restore on reset, hidden visibility and session end. */
+export declare function attachXREstimatedLight(runtime: AuraXRRuntime, options?: AuraXREstimatedLightOptions): AuraXREstimatedLight;
+//# sourceMappingURL=XREstimatedLight.d.ts.map
+```
+
 ### `./dist/engine/agent-api/xr/xrButton.d.ts`
 
 ```ts
@@ -265266,6 +267264,18 @@ export interface AuraXRFrameEvent {
     readonly sample: WebXRFrameSample;
     readonly provenance: AuraXRSessionProvenance;
 }
+/**
+ * Emitted once per XR frame after the input poses are sampled and before app
+ * simulation advances or either eye is drawn, so pose-driven nodes (the input
+ * rig, scene helpers) are current when the frame renders. A listener that
+ * exits or resets the reference space cancels the rest of that frame.
+ */
+export interface AuraXRPoseEvent {
+    /** XR high-resolution time in milliseconds. */
+    readonly time: number;
+    readonly sample: WebXRFrameSample;
+    readonly provenance: AuraXRSessionProvenance;
+}
 export interface AuraXREventMap {
     readonly sessionstart: {
         readonly mode: AuraXRMode;
@@ -265274,6 +267284,7 @@ export interface AuraXREventMap {
     readonly sessionend: {
         readonly mode: AuraXRMode;
     };
+    readonly pose: AuraXRPoseEvent;
     readonly frame: AuraXRFrameEvent;
     readonly error: {
         readonly code: string;
@@ -267165,7 +269176,7 @@ export declare class AuraBatchedMeshHandle extends AuraNodeBuilder<AuraBatchedNo
     deleteInstance(index: AuraBatchedMemberTarget): this;
     get count(): number;
     /** three.js `instanceMatrix.needsUpdate`-style explicit flush (uploads are per-frame already). */
-    set needsUpdate(_v: boolean);
+    set needsUpdate(v: boolean);
     /** Union bounding sphere over live instances (three.js `computeBoundingSphere`). */
     computeBoundingSphere(): {
         readonly center: readonly [number, number, number];
@@ -267511,6 +269522,8 @@ export declare class BatchedMeshState {
     setMatrixAt(target: AuraBatchedMemberTarget, matrix: Float32Array | readonly number[] | {
         readonly elements: ArrayLike<number>;
     }): void;
+    /** Publish direct edits of the dense matrix buffer. */
+    markInstanceMatricesUpdated(): void;
     getMatrixAt(reference: AuraBatchedMemberTarget, out?: Float32Array | number[]): Float32Array | number[];
     setColorAt(target: AuraBatchedMemberTarget, color: AuraColor | readonly number[]): void;
     getColorAt(reference: AuraBatchedMemberTarget, out?: number[]): number[];
@@ -267641,7 +269654,7 @@ export declare class AuraInstancedMeshHandle extends AuraNodeBuilder<AuraBatched
     getColorAt(index: number, out?: number[]): number[];
     setVisibleAt(index: number, visible: boolean): this;
     /** three.js-style explicit flush — uploads are per-frame; bumps the store version. */
-    set needsUpdate(_v: boolean);
+    set needsUpdate(v: boolean);
     /** Union bounding sphere: geometry bounds transformed by each live instance matrix. */
     computeBoundingSphere(): AuraInstancedMeshBoundingSphere;
     get boundingSphere(): AuraInstancedMeshBoundingSphere;
@@ -268077,10 +270090,10 @@ export interface AuraShadowMaterialOptions {
 /** `material.matcap`: also takes the per-material render-state options (see `AuraCarriedMaterialOptions`). */
 export declare function matcapMaterial(options: AuraMatcapMaterialOptions & AuraCarriedMaterialOptions): AuraMaterialSpec;
 /** Create an immutable native preview spec, not a custom-shader alias. */
-export declare function depthPreviewMaterial(options?: AuraDepthPreviewMaterialOptions & Pick<AuraMaterialRenderOptions, "polygonOffset" | "colorWrite" | "stencil">): AuraMaterialSpec;
+export declare function depthPreviewMaterial(options?: AuraDepthPreviewMaterialOptions & Pick<AuraMaterialRenderOptions, "polygonOffset" | "colorWrite" | "stencil"> & Pick<AuraCarriedMaterialOptions, "wireframe">): AuraMaterialSpec;
 export declare function normalMaterial(options?: AuraNormalMaterialOptions & AuraCarriedMaterialOptions): AuraMaterialSpec;
 export declare function distanceMaterial(options?: AuraDistanceMaterialOptions & AuraCarriedMaterialOptions): AuraMaterialSpec;
-export declare function shadowMaterial(options?: AuraShadowMaterialOptions & AuraMaterialRenderOptions): AuraMaterialSpec;
+export declare function shadowMaterial(options?: AuraShadowMaterialOptions & AuraMaterialRenderOptions & Pick<AuraCarriedMaterialOptions, "wireframe">): AuraMaterialSpec;
 export declare const material: {
     /**
      * threejs-parity SH-02 (L1): three-style custom shader material. `spec.glsl`
@@ -268100,7 +270113,7 @@ export declare const material: {
     /** Lane 514: lit floor with an animated water-caustic pattern (`AuraCausticsMaterialOptions`). */
     readonly caustics: (options?: Parameters<typeof causticsMaterial>[0] & AuraCarriedMaterialOptions) => AuraMaterialSpec;
     /** Lane 514: soft additive beam shader for a cone or cylinder (`AuraLightBeamMaterialOptions`). */
-    readonly lightBeam: (options?: Parameters<typeof lightBeamMaterial>[0] & AuraMaterialRenderOptions) => AuraMaterialSpec;
+    readonly lightBeam: (options?: Parameters<typeof lightBeamMaterial>[0] & AuraMaterialRenderOptions & Pick<AuraCarriedMaterialOptions, "wireframe">) => AuraMaterialSpec;
     /**
      * An unlit material that takes its whole look from one "material capture" image: each pixel is coloured by
      * looking up the surface normal, as seen from the camera, in `map`. Scene lights do not affect it. `map` is
@@ -268157,7 +270170,7 @@ export declare const material: {
      */
     readonly shadow: typeof shadowMaterial;
     /** Node material from a persistent graph or the existing TSL expression API. */
-    readonly node: (options: TslMaterialNodeOptions | ShaderGraphMaterialOptions) => AuraMaterialSpec;
+    readonly node: (options: (TslMaterialNodeOptions | ShaderGraphMaterialOptions) & Pick<AuraCarriedMaterialOptions, "wireframe">) => AuraMaterialSpec;
     /**
      * The general lit material: `color`, `roughness` (0 mirror-like to 1 matte, default 0.55) and `metalness` (0 or
      * 1 for most real surfaces, default 0; `metallic` is the same value). Defaults to a light grey (`#d7dee8`).
@@ -269467,8 +271480,8 @@ export declare const sky: {
 
 ## @aura3d/engine/ecs
 
-- Version: `5.8.1`
-- Packed identity: `archive:@aura3d/engine@5.8.1#contents-sha256=26dad906130cfb1f704a34327a2e33d4b999fdfa3bf1438dc330869b60ecc0b1`
+- Version: `5.9.0`
+- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=631689b7d1f5e66f5d638f7d49cad59f57213572835989b0b6ec76b2472b1b7b`
 
 ### Export conditions
 
@@ -270134,8 +272147,8 @@ export declare class CameraSystem implements System {
 
 ## @aura3d/engine/editor-runtime
 
-- Version: `5.8.1`
-- Packed identity: `archive:@aura3d/engine@5.8.1#contents-sha256=26dad906130cfb1f704a34327a2e33d4b999fdfa3bf1438dc330869b60ecc0b1`
+- Version: `5.9.0`
+- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=631689b7d1f5e66f5d638f7d49cad59f57213572835989b0b6ec76b2472b1b7b`
 
 ### Export conditions
 
@@ -272716,8 +274729,8 @@ export declare class TransformCommand implements Command {
 
 ## @aura3d/engine/game
 
-- Version: `5.8.1`
-- Packed identity: `archive:@aura3d/engine@5.8.1#contents-sha256=26dad906130cfb1f704a34327a2e33d4b999fdfa3bf1438dc330869b60ecc0b1`
+- Version: `5.9.0`
+- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=631689b7d1f5e66f5d638f7d49cad59f57213572835989b0b6ec76b2472b1b7b`
 
 ### Export conditions
 
@@ -273802,6 +275815,8 @@ export type { ConvexParityParams, ConvexPointInput } from "./geometry/Convex.js"
 export { edgesParityMesh } from "./geometry/Edges.js";
 export type { EdgesInput } from "./geometry/Edges.js";
 export { wireframeParityMesh } from "./geometry/Wireframe.js";
+export { wireframeGeometryBuildCount, wireframeGeometryFor, wireframeLineIndices } from "./geometry/WireframeGeometry.js";
+export { MATERIAL_WIREFRAME_PARAM, materialDrawsWireframe, setMaterialWireframe, wireframeRenderItem } from "./forward/WireframeDraw.js";
 export type { WireframeInput } from "./geometry/Wireframe.js";
 export { InstanceBuffer } from "./resources/InstanceBuffer.js";
 export { UniformBlock, FrameUniforms, layoutStd140, uniformBlockGlsl, AURA_FRAME_BINDING, AURA_LIGHTS_BINDING } from "./resources/UniformBlock.js";
@@ -274648,6 +276663,7 @@ export interface NativeAmbientOcclusionRequest {
         readonly falloff?: number;
         readonly directions?: number;
         readonly steps?: number;
+        readonly halfRes?: boolean;
         readonly multiBounce?: boolean;
         readonly fallbackStrength?: number;
     };
@@ -277482,7 +279498,7 @@ export declare class WebGPUDevice implements RenderDevice {
      */
     private executeNativeDofDisplayStage;
     /**
-     * The v2 S2 GTAO stage on the linear source: linear depth, half-resolution
+     * The v2 S2 GTAO stage on the linear source: linear depth, optional half-resolution
      * min/max depth, horizon AO, H/V bilateral denoise and the joint-bilateral
      * apply. Returns a caller-owned target in the source's format.
      */
@@ -279370,6 +281386,8 @@ export interface UVSphereGeometryOptions {
 }
 type LinePosition = readonly [number, number, number];
 type LineColor = readonly [number, number, number, number];
+/** Registers a callback that runs when any geometry is disposed, before it releases its buffers. */
+export declare function onGeometryDispose(hook: (geometry: Geometry) => void): void;
 /**
  * The vertex and index data of a drawable: one primary `VertexBuffer`, an optional `IndexBuffer`, a
  * topology (`"triangles"` by default) and local-space `bounds`, computed from the positions unless given.
@@ -282647,6 +284665,55 @@ export interface WireframeInput {
  */
 export declare function wireframeParityMesh(input: WireframeInput): ParityMesh;
 //# sourceMappingURL=Wireframe.d.ts.map
+```
+
+### `./dist/rendering/geometry/WireframeGeometry.d.ts`
+
+```ts
+import { Geometry } from "../Geometry.js";
+/** How many edge-line geometries have been built since the module loaded. */
+export declare function wireframeGeometryBuildCount(): number;
+/**
+ * The line indices of the triangle list `corners` (or of `vertexCount` sequential vertices): each undirected edge
+ * once, in first-encounter order. Edge identity is the pair of vertex indices, so two triangles that share an edge
+ * through the same two vertices draw it once; a seam that duplicates its vertices draws it once per side, on top of
+ * itself.
+ */
+export declare function wireframeLineIndices(corners: ArrayLike<number> | undefined, vertexCount: number): Uint32Array;
+/**
+ * The edge-line geometry of `source`, or `undefined` when `source` has no triangles to outline (it is already
+ * drawn as lines or points, or it is empty). The returned geometry shares the vertex streams of `source`.
+ */
+export declare function wireframeGeometryFor(source: Geometry): Geometry | undefined;
+/** Releases the edge-line geometry built for `source`, if any. The shared vertex streams stay with `source`. */
+export declare function releaseWireframeGeometry(source: Geometry): void;
+//# sourceMappingURL=WireframeGeometry.d.ts.map
+```
+
+### `./dist/rendering/forward/WireframeDraw.d.ts`
+
+```ts
+import type { Material, RenderState } from "../Material.js";
+import type { RenderItem } from "../ForwardPass.js";
+/** The material parameter that turns wireframe drawing on (1) or off (0 or unset). */
+export declare const MATERIAL_WIREFRAME_PARAM = "u_a3dWireframe";
+/** Turns wireframe drawing of `material` on or off. Returns true when the flag changed. */
+export declare function setMaterialWireframe(material: Material, wireframe: boolean): boolean;
+/** True when `material` (a material, or an instance of one) is drawn as wireframe. */
+export declare function materialDrawsWireframe(material: RenderItem["material"]): boolean;
+/**
+ * The render state the edge lines of a material are drawn with: the material's own state without culling (a line
+ * has no facing) and without polygon offset (it applies to filled triangles; WebGPU rejects a depth bias on lines).
+ * One state per material state, so the pipeline it selects is created once.
+ */
+export declare function wireframeLineState(state: RenderState): RenderState;
+/**
+ * The item to draw for `item`: `undefined` when its material does not ask for wireframe or its geometry has no
+ * triangles, else a copy of the item with the edge-line geometry. The copy is cached per source item while the
+ * edge-line geometry stays the same, so a steady frame allocates nothing.
+ */
+export declare function wireframeRenderItem(item: RenderItem): RenderItem | undefined;
+//# sourceMappingURL=WireframeDraw.d.ts.map
 ```
 
 ### `./dist/rendering/resources/InstanceBuffer.d.ts`
@@ -295807,7 +297874,7 @@ export interface RendererPostprocessPlanOptions {
     readonly ssr?: SSROptions | false;
     readonly taa?: TAAOptions | RendererTaaOptions | false;
     /** GU47 E-E: `targets` limits ink to the named nodes (read by `outlineTargetsOf`). */
-    readonly outline?: (OutlineOptions & Pick<OutlineTargetOptions, "targets">) | boolean;
+    readonly outline?: (OutlineOptions & Pick<OutlineTargetOptions, "targets" | "hiddenInkColor">) | boolean;
     readonly fxaa?: FXAAOptions | boolean;
     /** PRD-03 C-13: the assembled v2 pipeline bag (flag-on); also stamps `v2` on the transitional descriptors. */
     readonly pipeline?: unknown;
@@ -300150,13 +302217,13 @@ export interface PrefilterCubeSource {
 export interface PrefilterResult {
     readonly faceSize: number;
     readonly mipCount: number;
-    /** levels[0] is the source; levels[m] faceSize = max(PREFILTER_MIP_FLOOR, F >> m). */
+    /** levels[0] is the source; levels[m] faceSize = F >> m, down to the selected mip floor. */
     readonly levels: readonly {
         readonly faceSize: number;
         readonly faces: readonly Float32Array[];
     }[];
 }
-export declare function mipCountForFaceSize(faceSize: number): number;
+export declare function mipCountForFaceSize(faceSize: number, mipFloor?: number): number;
 /** (N−1)·r·(2−r), same curve three's PMREM uses for textureQueryLOD. */
 export declare function roughnessToLod(roughness: number, mipCount: number): number;
 export declare function lodToRoughness(lod: number, mipCount: number): number;
@@ -300180,6 +302247,7 @@ export declare function sampleCube(source: PrefilterCubeSource, dir: readonly [n
 export interface PrefilterOptions {
     /** Samples per output texel; 64 default (bake path uses 128). */
     readonly samples?: number;
+    readonly mipFloor?: number;
     readonly onProgress?: (level: number, face: number) => void;
 }
 /** Full chain: mip 0 = source copy; each later level is a GGX FIS integration from mip 0. */
@@ -300187,7 +302255,7 @@ export declare function prefilterCubeGGX(source: PrefilterCubeSource, options?: 
 /** One mip level: GGX FIS around each output direction, sampling the
  * source pyramid level whose texel footprint matches this roughness
  * (E3 parity gap; previously pointwise mip-0 nearest — see above). */
-export declare function prefilterLevelGGX(source: PrefilterCubeSource, size: number, roughness: number, samples: number, onFace?: (face: number) => void): Float32Array[];
+export declare function prefilterLevelGGX(source: PrefilterCubeSource, size: number, roughness: number, samples: number, onFace?: (face: number) => void, mipFloor?: number): Float32Array[];
 //# sourceMappingURL=cpuPrefilter.d.ts.map
 ```
 
@@ -300752,6 +302820,7 @@ export declare class Prd02ShadowSystem {
     /** One-time async warm-up so steady-state `programCompileCount` delta is 0. */
     precompile(frame: Omit<ShadowSystemFrame, "sun" | "localLights">): Promise<void>;
     get isPrecompiled(): boolean;
+    private fixedDirectionalDepthBatchSupported;
     /** T0-26: the sun cascade fits of the last `update` (bridge → legacy forward options). */
     cascadeFits(): readonly DirectionalCascadeFit[];
     /** Diagnostics for the C-31 `shadows` section (observed values only). */
@@ -301092,6 +303161,7 @@ export declare function depthUsesInstanceAttributes(item: {
     readonly shadowGeometry?: unknown;
     readonly drawRange?: unknown;
 }): boolean;
+export declare function withFixedDirectionalDepthBatch(item: RenderItem, key: ShadowCasterVariantKey, depthFeatures: readonly DepthVariantFeature[]): ShadowCasterVariantKey;
 export declare function registerPrd02DepthShader(library: ShaderLibrary): void;
 /**
  * Registers `prd02.depthInstancing`, `prd02.depthAlpha`, `prd02.depthSkinning`.
@@ -302414,6 +304484,10 @@ export interface GtaoOptions {
     /** §6.3: indirect-fraction fallback weight when `prd03.indirectFraction` is off. */
     readonly fallbackStrength: number;
 }
+export declare function gtaoTargetSize(width: number, height: number, halfRes?: boolean): {
+    width: number;
+    height: number;
+};
 /** §6.6 v2 bloom options. */
 export interface BloomOptionsV2 {
     /** Linear HDR threshold, [0, 64]. */
@@ -310762,6 +312836,10 @@ interface GLTFLight {
         readonly outerConeAngle?: number;
     };
 }
+/**
+ * The top-level object of a glTF 2.0 JSON document, as parsed from a `.gltf` file or the JSON chunk of a
+ * `.glb`. Indices refer to the arrays of the same document. Nothing in it has been validated.
+ */
 export interface GLTFJson {
     readonly asset?: {
         readonly version?: string;
@@ -310797,6 +312875,11 @@ export interface GLTFJson {
         };
     };
 }
+/**
+ * One glTF mesh primitive with its vertex data read into plain arrays, one row per vertex. Strips, fans and
+ * line loops are already expanded, so `indices`, when present, lists separate points, line segments or triangles.
+ * An attribute the primitive does not have is an empty array.
+ */
 export interface GLTFMeshAsset {
     /**
      * Key of this mesh primitive in the geometry, morph-target and skin lookups; distinct within one asset. It is the
@@ -310858,6 +312941,7 @@ export interface GLTFMorphTargetAsset {
     readonly normals: readonly (readonly [number, number, number])[];
     readonly tangents: readonly (readonly [number, number, number])[];
 }
+/** Size and local-space bounding box of one mesh primitive. `indexCount` is 0 for a primitive without indices. */
 export interface GLTFGeometryAsset {
     readonly vertexCount: number;
     readonly indexCount: number;
@@ -310866,6 +312950,11 @@ export interface GLTFGeometryAsset {
         readonly max: readonly [number, number, number];
     };
 }
+/**
+ * What a loaded document contains and what the loader could not use: feature tags, the extensions it
+ * declares, counts of meshes, vertices, materials, textures, animations and skins, and which compression
+ * schemes it uses. Check `unsupportedExtensions` and `unsupportedFeatures` before assuming the asset renders as authored.
+ */
 export interface GLTFLoaderDiagnostics {
     readonly schemaVersion: "gltf-loader-diagnostics";
     readonly features: readonly string[];
@@ -310935,6 +313024,21 @@ export declare function inspectRequiredEmissiveDefaultTrackLoss(lookup: GLTFAsse
     readonly pointer: string;
     readonly message: string;
 } | undefined;
+/**
+ * A loaded glTF document held as CPU data: images, materials, meshes, cameras, lights, skins and animation
+ * clips. It owns no GPU resources. `createScene()` builds a new scene graph from it each time, and the loader
+ * that produced it must `dispose` it, after which both methods throw.
+ *
+ * @example
+ * import { GLTFLoader, LoadContext, type GLTFAsset } from "@aura3d/engine/assets";
+ *
+ * const loader = new GLTFLoader();
+ * const asset: GLTFAsset = await loader.load({ url: "/models/shoe.glb" }, new LoadContext());
+ * console.log(asset.scenes.map((scene) => scene.name), asset.materialVariants.map((variant) => variant.name));
+ * const scene = asset.createScene({ materialVariant: asset.materialVariants[0]?.name });
+ * console.log(scene.root.children.length);
+ * loader.dispose(asset);
+ */
 export interface GLTFAsset {
     readonly url: string;
     readonly disposed: boolean;
@@ -310988,7 +313092,12 @@ export interface GLTFAsset {
     readonly animations: readonly AnimationClip[];
     /** @internal Images whose authored texture transforms have required pointer channels. */
     readonly requiredTextureAnimationTargets?: readonly GLTFRequiredTextureAnimationTarget[];
+    /**
+     * Build a new scene graph for one scene of the document. The caller owns the returned scene. Throws when the
+     * asset is disposed, the scene index or name does not exist, or the material variant is not defined.
+     */
     createScene(options?: GLTFSceneCreateOptions): Scene;
+    /** A JSON-safe copy of the asset, with image bytes replaced by their length. Throws when the asset is disposed. */
     toJSON(): SerializedGLTFAsset;
 }
 /** @internal Source identity needed to validate a required texture animation after decoding. */
@@ -311000,11 +313109,19 @@ export interface GLTFRequiredTextureAnimationTarget {
     readonly textureIndex: number;
     readonly imageIndex: number;
 }
+/**
+ * Which scene of the document to build and which material variant to apply. Without `sceneIndex` or
+ * `sceneName` the document's default scene is used. Passing both throws.
+ */
 export interface GLTFSceneCreateOptions {
     readonly materialVariant?: string;
     readonly sceneIndex?: number;
     readonly sceneName?: string;
 }
+/**
+ * One image of the document. `data` holds the encoded bytes for buffer-view and `data:` images, and for
+ * external images when the load had an integrity policy. Otherwise the image is fetched from `uri` when render resources are created.
+ */
 export interface GLTFImageAsset {
     readonly name: string;
     readonly uri?: string;
@@ -311015,22 +313132,29 @@ export interface GLTFImageAsset {
 export declare function gltfImageRequestOptions(asset: GLTFAsset, uri: string, overrides?: AssetRequestOptions): AssetRequestOptions;
 /** @internal Deferred image loads retain the document subscriber's progress callback. */
 export declare function gltfImageRequestProgress(asset: GLTFAsset): AssetLoadRequest["onProgress"];
+/** One glTF texture: the index of its image in `images`, the index of its sampler, and that sampler resolved to filter and wrap modes. */
 export interface GLTFTextureAsset {
     readonly name: string;
     readonly source: number;
     readonly sampler?: number;
     readonly samplerDescriptor?: GLTFSamplerAsset;
 }
+/** One scene of the document: its name (`scene-<index>` when unnamed) and the indices of its root nodes. */
 export interface GLTFSceneAsset {
     readonly name: string;
     readonly nodeIndices: readonly number[];
 }
+/** Filtering and wrapping of a texture. A sampler that omits a field gets trilinear minification, linear magnification and `"repeat"`. */
 export interface GLTFSamplerAsset {
     readonly minFilter: "nearest" | "linear" | "nearest-mipmap-nearest" | "linear-mipmap-nearest" | "nearest-mipmap-linear" | "linear-mipmap-linear";
     readonly magFilter: "nearest" | "linear";
     readonly addressU: "clamp-to-edge" | "repeat" | "mirror-repeat";
     readonly addressV: "clamp-to-edge" | "repeat" | "mirror-repeat";
 }
+/**
+ * One glTF material with every factor resolved to its value or the glTF default, and each texture reference
+ * resolved to texture, image and UV-set indices. Extension blocks are present only when the document has them.
+ */
 export interface GLTFMaterialAsset {
     /**
      * Unique within the asset. glTF material names are not unique (the Khronos
@@ -311082,15 +313206,18 @@ export interface GLTFDocumentMetadata {
     /** JSON extras as parsed from the document; consumers must treat it as untrusted data. */
     readonly extras?: unknown;
 }
+/** One `KHR_materials_variants` variant. Pass its `name` as `materialVariant` to `createScene`. */
 export interface GLTFMaterialVariantAsset {
     readonly name: string;
 }
+/** For one mesh primitive, the material it uses when a given variant is selected. */
 export interface GLTFMaterialVariantMappingAsset {
     readonly variantIndex: number;
     readonly variant: string;
     readonly materialIndex: number;
     readonly material: string;
 }
+/** `KHR_materials_clearcoat` values of a material: layer strength and roughness from 0 to 1, with optional textures. */
 export interface GLTFClearcoatMaterialExtension {
     readonly factor: number;
     readonly texture?: GLTFResolvedTextureInfo;
@@ -311110,6 +313237,7 @@ export interface GLTFBumpMaterialExtension {
     readonly factor: number;
     readonly texture?: GLTFResolvedTextureInfo;
 }
+/** `KHR_materials_transmission` values of a material: the fraction of light passing through, from 0 to 1. */
 export interface GLTFTransmissionMaterialExtension {
     readonly factor: number;
     readonly texture?: GLTFResolvedTextureInfo;
@@ -311120,18 +313248,21 @@ export interface GLTFDiffuseTransmissionMaterialExtension {
     readonly colorFactor: readonly [number, number, number];
     readonly colorTexture?: GLTFResolvedTextureInfo;
 }
+/** `KHR_materials_volume` values of a material: thickness, and the colour and distance of absorption inside the volume. */
 export interface GLTFVolumeMaterialExtension {
     readonly thicknessFactor: number;
     readonly thicknessTexture?: GLTFResolvedTextureInfo;
     readonly attenuationDistance: number;
     readonly attenuationColor: readonly [number, number, number];
 }
+/** `KHR_materials_specular` values of a material: specular strength from 0 to 1 and a linear RGB tint. */
 export interface GLTFSpecularMaterialExtension {
     readonly factor: number;
     readonly texture?: GLTFResolvedTextureInfo;
     readonly colorFactor: readonly [number, number, number];
     readonly colorTexture?: GLTFResolvedTextureInfo;
 }
+/** The archived `KHR_materials_pbrSpecularGlossiness` values of a material. The loader also converts them to a metallic-roughness material. */
 export interface GLTFPBRSpecularGlossinessMaterialExtension {
     readonly diffuseFactor: readonly [number, number, number, number];
     readonly diffuseTexture?: GLTFResolvedTextureInfo;
@@ -311139,6 +313270,7 @@ export interface GLTFPBRSpecularGlossinessMaterialExtension {
     readonly glossinessFactor: number;
     readonly specularGlossinessTexture?: GLTFResolvedTextureInfo;
 }
+/** `KHR_materials_sheen` values of a material: a linear RGB sheen colour and its roughness from 0 to 1. */
 export interface GLTFSheenMaterialExtension {
     readonly colorFactor: readonly [number, number, number];
     readonly colorTexture?: GLTFResolvedTextureInfo;
@@ -311158,6 +313290,11 @@ export interface GLTFIridescenceMaterialExtension {
     readonly thicknessMaximum: number;
     readonly thicknessTexture?: GLTFResolvedTextureInfo;
 }
+/**
+ * One `KHR_lights_punctual` light definition. `color` is linear RGB and `intensity` is as authored. For point
+ * and spot lights, `authoredRange` distinguishes an unlimited glTF light from the scene's fallback `range` of 10.
+ * Spot cone angles are in radians (defaults 0 inner and pi / 4 outer).
+ */
 export interface GLTFLightAsset {
     readonly name: string;
     readonly type: "directional" | "point" | "spot";
@@ -311182,6 +313319,7 @@ export interface GLTFLightAsset {
      */
     readonly authoredRange?: number;
 }
+/** One glTF camera definition. `yfov` is in radians. A perspective camera without `zfar` gets 1000 and without `aspectRatio` gets 1. */
 export interface GLTFCameraAsset {
     readonly name: string;
     readonly type: "perspective" | "orthographic";
@@ -311198,6 +313336,10 @@ export interface GLTFCameraAsset {
         readonly zfar: number;
     };
 }
+/**
+ * A material's reference to a texture: its index in `textures`, the index of that texture's image in
+ * `images`, the UV set it samples, and its `KHR_texture_transform` when present.
+ */
 export interface GLTFResolvedTextureInfo {
     readonly texture: number;
     readonly image: number;
@@ -311209,6 +313351,7 @@ export interface GLTFResolvedTextureTransform {
     readonly scale: readonly [number, number];
     readonly rotation: number;
 }
+/** One glTF skin: joint node indices and names in palette order, inverse bind matrices, and a `Skeleton` built from them. */
 export interface GLTFSkinAsset {
     readonly name: string;
     readonly joints: readonly number[];
@@ -311219,6 +313362,10 @@ export interface GLTFSkinAsset {
     readonly jointBindMatrices: readonly Mat4[];
     readonly skinningPalette?: SkinningPalette;
 }
+/**
+ * The JSON-safe form of a {@link GLTFAsset} returned by `toJSON()`. Image bytes are reduced to `byteLength`,
+ * skeletons to plain bone records and animation clips to their serialized form.
+ */
 export interface SerializedGLTFAsset {
     readonly url: string;
     readonly loaderDiagnostics: GLTFLoaderDiagnostics;
@@ -311253,6 +313400,7 @@ export interface SerializedGLTFAsset {
     }[];
     readonly animations: readonly SerializedAnimationClip[];
 }
+/** What the loader tells a meshopt decoder about one compressed buffer view: how many elements of `byteStride` bytes to produce, and the meshopt mode and filter. */
 export interface GLTFMeshoptDecodeDescriptor {
     readonly bufferViewIndex: number;
     readonly byteStride: number;
@@ -311260,22 +313408,45 @@ export interface GLTFMeshoptDecodeDescriptor {
     readonly mode: "ATTRIBUTES" | "TRIANGLES" | "INDICES";
     readonly filter: "NONE" | "OCTAHEDRAL" | "QUATERNION" | "EXPONENTIAL" | "COLOR";
 }
+/** Callback that decompresses one meshopt-compressed buffer view and returns exactly `count * byteStride` bytes. Build one with {@link createMeshoptDecoder}. */
 export type GLTFMeshoptDecoder = (source: Uint8Array, descriptor: GLTFMeshoptDecodeDescriptor) => ArrayBuffer | Uint8Array | Promise<ArrayBuffer | Uint8Array>;
+/** What the loader tells a Draco decoder about one compressed primitive: where it is in the document and the Draco attribute id of each glTF attribute. */
 export interface GLTFDracoDecodeDescriptor {
     readonly meshIndex: number;
     readonly primitiveIndex: number;
     readonly bufferViewIndex: number;
     readonly attributes: Readonly<Record<string, number>>;
 }
+/** A Draco decoder's output: one row of numbers per vertex for each requested attribute, and triangle indices when the mesh has faces. */
 export interface GLTFDracoDecodedPrimitive {
     readonly attributes: Readonly<Record<string, readonly (readonly number[])[]>>;
     readonly indices?: readonly number[];
 }
+/** Callback that decodes one `KHR_draco_mesh_compression` primitive. Build one with {@link createDracoDecoder}. */
 export type GLTFDracoDecoder = (source: Uint8Array, descriptor: GLTFDracoDecodeDescriptor) => GLTFDracoDecodedPrimitive | Promise<GLTFDracoDecodedPrimitive>;
+/** Decoders for compressed geometry. A document that uses meshopt or Draco compression fails to load unless the matching decoder is supplied. */
 export interface GLTFLoaderOptions {
     readonly meshoptDecoder?: GLTFMeshoptDecoder;
     readonly dracoDecoder?: GLTFDracoDecoder;
 }
+/**
+ * Asset loader of type `"gltf"` for `.gltf` and `.glb` URLs and `data:model/gltf` URIs. It reads glTF 2.x:
+ * all seven primitive modes, sparse accessors, skins, morph targets, animations, cameras and the extensions
+ * in {@link GLTF_SUPPORTED_EXTENSION_NAMES}. A required extension outside
+ * {@link GLTF_REQUIRED_ACCEPTED_EXTENSION_NAMES}, another glTF version or a malformed document rejects the
+ * load. Optional content it cannot use is listed in `loaderDiagnostics`. Call `dispose(asset)` when done.
+ *
+ * @example
+ * import { AssetManager, GLTFLoader, type GLTFAsset } from "@aura3d/engine/assets";
+ *
+ * const manager = new AssetManager({ credentials: "omit" });
+ * manager.register(new GLTFLoader());
+ * const robot = await manager.load<GLTFAsset>("/models/robot.glb");
+ * const scene = robot.value.createScene();
+ * console.log(robot.value.meshes.length, robot.value.animations.length, scene.root.children.length);
+ * console.log(robot.value.loaderDiagnostics.unsupportedFeatures);
+ * await robot.release(); // disposes the asset
+ */
 export declare class GLTFLoader implements AssetLoader<GLTFAsset> {
     private readonly options;
     readonly type = "gltf";
@@ -311299,14 +313470,33 @@ export interface GLTFMaterialVariantSceneState {
  * Save step: validate a variant switch against the loaded variant list and produce the
  * persisted scene-state JSON value. Throws naming the variant when it is not defined —
  * no silent no-ops.
+ *
+ * @example
+ * import { GLTFLoader, LoadContext, serializeMaterialVariantSelection } from "@aura3d/engine/assets";
+ *
+ * const asset = await new GLTFLoader().load({ url: "/models/shoe.glb" }, new LoadContext());
+ * const state = serializeMaterialVariantSelection("midnight", asset.materialVariants);
+ * localStorage.setItem("shoe-variant", JSON.stringify(state)); // {"schemaVersion":"gltf-material-variant-state","selectedVariant":"midnight"}
  */
 export declare function serializeMaterialVariantSelection(selectedVariant: string | undefined, materialVariants: readonly GLTFMaterialVariantAsset[]): GLTFMaterialVariantSceneState;
 /**
  * Reload step: parse persisted scene-state JSON back into a selection the loader's scene
  * options (`selectedVariant`) accept. Throws on schema mismatch or unknown variant names.
+ *
+ * @example
+ * import { GLTFLoader, LoadContext, parseMaterialVariantSelection } from "@aura3d/engine/assets";
+ *
+ * const asset = await new GLTFLoader().load({ url: "/models/shoe.glb" }, new LoadContext());
+ * const saved: unknown = JSON.parse(localStorage.getItem("shoe-variant") ?? '{"schemaVersion":"gltf-material-variant-state"}');
+ * const materialVariant = parseMaterialVariantSelection(saved, asset.materialVariants);
+ * const scene = asset.createScene({ materialVariant });
  */
 export declare function parseMaterialVariantSelection(state: unknown, materialVariants: readonly GLTFMaterialVariantAsset[]): string | undefined;
 declare const GLTF_MESHOPT_EXTENSION_NAMES: readonly ["EXT_meshopt_compression", "KHR_meshopt_compression"];
+/**
+ * Running totals that {@link normalizeSkinWeights} adds to: vertices bound rigidly to the first joint
+ * because their usable weights were effectively zero, and vertices whose weights were rescaled.
+ */
 export interface SkinWeightNormalizationStats {
     degenerate: number;
     rescaled: number;
@@ -311326,6 +313516,14 @@ export interface SkinWeightNormalizationStats {
  * Component proportions are preserved regardless of the source accessor
  * componentType (FLOAT 5126, or normalized UNSIGNED_BYTE 5121 / UNSIGNED_SHORT
  * 5123), so integer-encoded weights normalize correctly without extra handling.
+ *
+ * @example
+ * import { normalizeSkinWeights } from "@aura3d/engine/assets";
+ *
+ * const stats = { degenerate: 0, rescaled: 0 };
+ * normalizeSkinWeights([2, 2, 0, 0], stats); // [0.5, 0.5, 0, 0]
+ * normalizeSkinWeights([0, 0, 0, 0], stats); // [1, 0, 0, 0]
+ * console.log(stats); // { degenerate: 1, rescaled: 1 }
  */
 export declare function normalizeSkinWeights(weights: readonly [number, number, number, number], stats?: SkinWeightNormalizationStats): readonly [number, number, number, number];
 /**
@@ -311351,7 +313549,37 @@ export interface GLTFAnimationPointerBinding {
     readonly target: string;
     readonly valueType: TrackValueType;
 }
+/**
+ * Maps a `KHR_animation_pointer` JSON pointer to the animation track target the runtime uses, and the value
+ * type of that track. Returns `undefined` for a pointer outside the supported subset or one that names a
+ * missing node, material or light. It reads the document only and performs no I/O.
+ *
+ * @example
+ * import { resolveAnimationPointerBinding, type GLTFJson } from "@aura3d/engine/assets";
+ *
+ * const json: GLTFJson = { asset: { version: "2.0" }, nodes: [{ name: "door" }], materials: [{ name: "paint" }] };
+ * resolveAnimationPointerBinding(json, "/nodes/0/rotation");
+ * // { pointer: "/nodes/0/rotation", target: "door.rotation", valueType: "quaternion" }
+ * resolveAnimationPointerBinding(json, "/cameras/0/perspective/yfov"); // undefined
+ */
 export declare function resolveAnimationPointerBinding(json: GLTFJson, pointer: string): GLTFAnimationPointerBinding | undefined;
+/**
+ * Downloads a glTF document, buffer or image under the request's policy. Concurrent calls for the same URL
+ * with the same shareable request identity use one transport, and each caller receives its own copy of the
+ * bytes. An HTTP error rejects with `describeFailure(status)` as the message and a `status` property. A
+ * network failure is retried once with `cache: "no-store"`. Aborting rejects only that caller.
+ *
+ * @example
+ * import { fetchGltfBytesShared } from "@aura3d/engine/assets";
+ *
+ * const bytes = await fetchGltfBytesShared(
+ *   "https://cdn.example.com/models/robot.glb",
+ *   "document",
+ *   { url: "https://cdn.example.com/models/robot.glb", credentials: "omit", onProgress: (event) => console.log(event.loadedBytes) },
+ *   (status) => `robot.glb request failed with ${status}`
+ * );
+ * console.log(bytes.byteLength);
+ */
 export declare function fetchGltfBytesShared(url: string, phase: AssetLoadProgress["phase"], request: AssetLoadRequest, describeFailure: (status: number) => string): Promise<ArrayBuffer>;
 /**
  * Resolve a non-data glTF dependency URI against its document. Unparsable
@@ -311373,6 +313601,18 @@ export interface GLBDocumentInspection {
     readonly jsonChunkBytes: number;
     readonly byteLength: number;
 }
+/**
+ * Reads the header and JSON chunk of a binary glTF (GLB version 2) container. It throws when the buffer is
+ * shorter than 20 bytes, the magic or version is wrong, the declared length differs from the buffer length,
+ * or the chunk layout is malformed. It does not validate the glTF document or return its binary chunk. `url` is only a label.
+ *
+ * @example
+ * import { parseGlbDocument } from "@aura3d/engine/assets";
+ *
+ * const data = await (await fetch("/models/robot.glb")).arrayBuffer();
+ * const { json, version, jsonChunkBytes, byteLength } = parseGlbDocument(data, "/models/robot.glb");
+ * console.log(version, jsonChunkBytes, byteLength, json.meshes?.length, json.extensionsUsed);
+ */
 export declare function parseGlbDocument(data: ArrayBuffer, url?: string): GLBDocumentInspection;
 export declare function parseGLTFRuntimeMaterialKey(key: string): GLTFRuntimeMaterialKey;
 export {};
@@ -311731,8 +313971,19 @@ export {};
 ### `./dist/assets/GLTFExtensionSupport.d.ts`
 
 ```ts
+/** The area of glTF an extension affects. */
 export type GLTFExtensionSupportFamily = "texture" | "geometry" | "material" | "animation" | "scene" | "compression";
+/**
+ * Overall support level of an extension: `"runtime-supported"` is supported beyond diagnostics, `"decoder-required"`
+ * needs a decoder, `"parsed-with-limits"` is read and mapped with the limits listed on
+ * its entry, `"diagnostic-only"` is recognised and reported, and `"unsupported"` is not known to the loader.
+ */
 export type GLTFExtensionSupportStatus = "runtime-supported" | "decoder-required" | "parsed-with-limits" | "diagnostic-only" | "unsupported";
+/**
+ * What the loader does with one glTF extension, stage by stage. `requiredAccepted` says whether a document
+ * that lists the extension under `extensionsRequired` still loads. `knownLimits` describes, in sentences,
+ * what is not covered.
+ */
 export interface GLTFExtensionSupportEntry {
     readonly name: string;
     readonly family: GLTFExtensionSupportFamily;
@@ -311749,6 +314000,10 @@ export interface GLTFExtensionSupportEntry {
     readonly decoder?: "draco" | "meshopt" | "ktx2-basis";
     readonly knownLimits: readonly string[];
 }
+/**
+ * The support entries for the extensions one document declares, grouped by status, plus the names that are
+ * not supported at all (`unsupportedUsed`) and the required ones that make the load fail (`unsupportedRequired`).
+ */
 export interface GLTFExtensionSupportEvaluation {
     readonly schemaVersion: "gltf-extension-support";
     readonly requested: readonly GLTFExtensionSupportEntry[];
@@ -311761,15 +314016,53 @@ export interface GLTFExtensionSupportEvaluation {
     readonly notAcceptedUsed: readonly string[];
     readonly decoderRequired: readonly GLTFExtensionSupportEntry[];
 }
+/**
+ * One entry per glTF extension the loader knows, with its support level at parse, runtime and render time
+ * and its known limits. An extension that is absent from this list is not supported.
+ *
+ * @example
+ * import { GLTF_EXTENSION_SUPPORT_MATRIX } from "@aura3d/engine/assets";
+ *
+ * const needDecoder = GLTF_EXTENSION_SUPPORT_MATRIX.filter((entry) => entry.decoder !== undefined);
+ * for (const entry of needDecoder) console.log(entry.name, entry.decoder, entry.knownLimits[0]);
+ */
 export declare const GLTF_EXTENSION_SUPPORT_MATRIX: readonly GLTFExtensionSupportEntry[];
 /** Recognized loader extensions; inclusion does not imply complete runtime or render support. */
 export declare const GLTF_SUPPORTED_EXTENSION_NAMES: string[];
+/** Names of the extensions whose status is `"runtime-supported"`. */
 export declare const GLTF_RUNTIME_SUPPORTED_EXTENSION_NAMES: readonly string[];
+/** Names of the extensions that need a Draco, meshopt or KTX2 decoder during loading or render-resource creation. */
 export declare const GLTF_DECODER_REQUIRED_EXTENSION_NAMES: readonly string[];
+/** Names of the extensions that are read and mapped to materials or animation with documented limits. */
 export declare const GLTF_PARSED_WITH_LIMITS_EXTENSION_NAMES: readonly string[];
+/** Names of the extensions that are recognised and reported but not applied. Empty when the matrix has no such entry. */
 export declare const GLTF_DIAGNOSTIC_ONLY_EXTENSION_NAMES: readonly string[];
+/** Names of the extensions a document may list under `extensionsRequired`. Any other required extension makes {@link GLTFLoader} reject the document. */
 export declare const GLTF_REQUIRED_ACCEPTED_EXTENSION_NAMES: string[];
+/**
+ * Looks up one extension by its exact name. An unknown name returns an entry with status `"unsupported"` and
+ * `requiredAccepted: false`, never `undefined`.
+ *
+ * @example
+ * import { getGLTFExtensionSupport } from "@aura3d/engine/assets";
+ *
+ * const basis = getGLTFExtensionSupport("KHR_texture_basisu");
+ * console.log(basis.status, basis.decoder); // "decoder-required" "ktx2-basis"
+ * console.log(getGLTFExtensionSupport("VENDOR_custom").status); // "unsupported"
+ */
 export declare function getGLTFExtensionSupport(name: string): GLTFExtensionSupportEntry;
+/**
+ * Classifies the `extensionsUsed` and `extensionsRequired` lists of a glTF document against the support
+ * matrix. {@link GLTFLoader} runs this on every load, rejects when `unsupportedRequired` is not empty, and
+ * puts the result in `loaderDiagnostics.extensionSupport`.
+ *
+ * @example
+ * import { evaluateGLTFExtensionSupport } from "@aura3d/engine/assets";
+ *
+ * const report = evaluateGLTFExtensionSupport(["KHR_draco_mesh_compression", "VENDOR_custom"], ["KHR_draco_mesh_compression"]);
+ * console.log(report.decoderRequired.map((entry) => entry.decoder)); // ["draco"]
+ * console.log(report.unsupportedUsed, report.unsupportedRequired);   // ["VENDOR_custom"] []
+ */
 export declare function evaluateGLTFExtensionSupport(extensionsUsed?: readonly string[], extensionsRequired?: readonly string[]): GLTFExtensionSupportEvaluation;
 //# sourceMappingURL=GLTFExtensionSupport.d.ts.map
 ```
@@ -319078,7 +321371,7 @@ export { clipping, AuraClipGroup } from "./nodes/clipping.js";
 export type { AuraClipPlane, AuraClipScope, AuraClipOptions, AuraGlobalClipOptions, AuraClipGroupSnapshot } from "./nodes/clipping.js";
 export { cameras } from "./nodes/cameras.js";
 export { xr } from "./xr/index.js";
-export type { AuraXRButtonHandle, AuraXRButtonOptions, AuraXRDeviceBridge, AuraXREnterResult, AuraXREventMap, AuraXREventName, AuraXRFrameEvent, AuraXRMode, AuraXRRuntime, AuraXRSceneHelperOptions, AuraXRSceneHelpers, AuraXRSessionInit, AuraXRSessionProvenance, AuraXRVisual } from "./xr/index.js";
+export type { AuraXRButtonHandle, AuraXRButtonOptions, AuraXRDeviceBridge, AuraXREnterResult, AuraXREventMap, AuraXREventName, AuraXREstimatedLight, AuraXREstimatedLightOptions, AuraXRFrameEvent, AuraXRLightEstimate, AuraXRLightTarget, AuraXRMode, AuraXRPoseEvent, AuraXRRuntime, AuraXRSceneHelperOptions, AuraXRSceneHelpers, AuraXRSessionInit, AuraXRSessionProvenance, AuraXRVisual } from "./xr/index.js";
 export type { AuraCubeCameraNode, AuraCubeCameraOptions } from "./nodes/cameras.js";
 export type { ChaseOptions, ChaseRig, ChasePose, ChaseTarget, ChaseOffset, ChaseLag, ChaseFovKick, ChaseShake, ChaseVec3 } from "./nodes/chaseCamera.js";
 export { surfaces } from "./nodes/surfaces.js";
@@ -322474,11 +324767,8 @@ export declare function subclip(sourceClip: AnimationClip, name: string, startFr
  */
 export declare function trimClip(sourceClip: AnimationClip, start: number, end: number, name?: string): AnimationClip;
 /**
- * Remove interior keyframes
- * whose value equals both neighbors are redundant under linear/step
- * interpolation. Curved tracks and authored tangents are always preserved:
- * removing even a constant-valued key can change neighboring curves. The first and
- * last keys are always kept. Returns a new clip.
+ * Remove redundant interior keys from linear/step tracks. Curved tracks,
+ * authored tangents and custom interpolants are preserved. Returns a new clip.
  */
 export declare function optimize(clip: AnimationClip): AnimationClip;
 /**
@@ -322784,8 +325074,8 @@ export declare function trimTrack<T extends AnimationValue>(track: AnimationTrac
 export declare function validateTrack(track: AnimationTrack): boolean;
 /**
  * Removes keyframes that do not change the sampled curve: an interior key of a `linear` or `step`
- * track whose value equals both neighbours. Tracks with curved interpolation or authored tangents
- * are returned unchanged, because removing a key there changes the neighbouring segments.
+ * track whose value equals both neighbours. Tracks with curved interpolation, authored tangents
+ * or custom interpolants are returned unchanged.
  *
  * @example
  * import { AnimationTrack, optimizeTrack } from "@aura3d/engine/animation";
@@ -338674,6 +340964,12 @@ export interface AuraMaterialSpec {
         readonly specularColor?: 0 | 1;
         readonly transmission?: 0 | 1;
         readonly thickness?: 0 | 1;
+        /** UV set of `displacementMap`, default 0. */
+        readonly displacementMap?: 0 | 1;
+        /** UV set of `alphaMap`, default 0. */
+        readonly alphaMap?: 0 | 1;
+        /** UV set of `lightMap`, default 1 (the second set). */
+        readonly lightMap?: 0 | 1;
     };
     /** Per-slot UV transforms, passed through to the native per-slot transform uniforms. */
     readonly texTransforms?: {
@@ -338771,6 +341067,92 @@ export interface AuraMaterialSpec {
     readonly flatShading?: boolean;
     /** Faces that cast this material's shadow: `"front"`, `"back"` or `"double"` (three.js `shadowSide`). Default: the faces the material shows. */
     readonly shadowSide?: import("./materialRenderOptions.js").AuraMaterialRenderOptions["shadowSide"];
+    /**
+     * `true` draws the edges of the mesh's triangles as lines and leaves the faces empty (three.js `wireframe`). The
+     * lines use the material's own colour, lighting and depth state, and can be switched on a live material with
+     * `handle.setMaterial`. Lines are one pixel wide: WebGL2 and WebGPU do not draw wider ones (use `lines.fat` for a
+     * thick outline). Shadows are still cast by the solid mesh. Default `false`.
+     *
+     * @example
+     * import { material, primitives, scene } from "@aura3d/engine";
+     *
+     * const cage = primitives.sphere({ size: 2, material: material.pbr({ color: "#7dd3fc", unlit: true, wireframe: true }) });
+     * scene().add(cage);
+     */
+    readonly wireframe?: boolean;
+    /**
+     * Height map that moves each vertex along its normal by `red * displacementScale + displacementBias` (three.js
+     * `displacementMap`). The mesh needs enough vertices to show it, and the shadow it casts follows the moved shape.
+     * Takes a texture handle. Lit materials only.
+     *
+     * @example
+     * ```ts
+     * import { material, primitives, texture } from "@aura3d/engine";
+     * const height = texture.data({ width: 2, height: 1, data: new Uint8Array([0, 0, 0, 255, 255, 255, 255, 255]) });
+     * const relief = primitives.plane({ params: { widthSegments: 64, heightSegments: 64 }, material: material.pbr({ displacementMap: height, displacementScale: 0.3 }) });
+     * ```
+     */
+    readonly displacementMap?: AuraTextureRef;
+    /**
+     * Distance in mesh units that a white `displacementMap` texel moves a vertex (three.js `displacementScale`). Default 1.
+     *
+     * @example
+     * ```ts
+     * import { material, texture } from "@aura3d/engine";
+     * const height = texture.data({ width: 1, height: 1, data: new Uint8Array([128, 128, 128, 255]) });
+     * const shallow = material.pbr({ displacementMap: height, displacementScale: 0.05 });
+     * ```
+     */
+    readonly displacementScale?: number;
+    /**
+     * Distance added to every displaced vertex, so a mid-grey map can leave the surface in place (three.js
+     * `displacementBias`). Default 0.
+     *
+     * @example
+     * ```ts
+     * import { material, texture } from "@aura3d/engine";
+     * const height = texture.data({ width: 1, height: 1, data: new Uint8Array([128, 128, 128, 255]) });
+     * const centred = material.pbr({ displacementMap: height, displacementScale: 0.2, displacementBias: -0.1 });
+     * ```
+     */
+    readonly displacementBias?: number;
+    /**
+     * Opacity map: its green channel multiplies the material's alpha (three.js `alphaMap`). It shows with blending
+     * (`opacity` below 1 or `alphaMode: "blend"`) or with an alpha cutoff. Takes a texture handle. Lit materials only.
+     *
+     * @example
+     * ```ts
+     * import { material, texture } from "@aura3d/engine";
+     * const mask = texture.data({ width: 2, height: 1, data: new Uint8Array([0, 255, 0, 255, 0, 0, 0, 255]) });
+     * const decal = material.pbr({ color: "#ff5533", alphaMap: mask, alphaMode: "blend" });
+     * ```
+     */
+    readonly alphaMap?: AuraTextureRef;
+    /**
+     * Baked lighting added to the surface's diffuse light (three.js `lightMap`). It reads the second UV set unless
+     * `texCoords: { lightMap: 0 }` says otherwise, and the first set on a mesh that has only one. Takes a texture
+     * handle. Lit materials only.
+     *
+     * @example
+     * ```ts
+     * import { material, texture } from "@aura3d/engine";
+     * const bake = texture.data({ width: 2, height: 1, data: new Uint8Array([255, 255, 255, 255, 0, 0, 0, 255]) });
+     * const wall = material.pbr({ color: "#cccccc", lightMap: bake, lightMapIntensity: 2 });
+     * ```
+     */
+    readonly lightMap?: AuraTextureRef;
+    /**
+     * Scale of `lightMap` (three.js `lightMapIntensity`). A white texel at intensity 1 adds `colour / pi` to a
+     * non-metal surface, as in three.js. Default 1.
+     *
+     * @example
+     * ```ts
+     * import { material, texture } from "@aura3d/engine";
+     * const bake = texture.data({ width: 1, height: 1, data: new Uint8Array([255, 255, 255, 255]) });
+     * const dim = material.pbr({ lightMap: bake, lightMapIntensity: 0.5 });
+     * ```
+     */
+    readonly lightMapIntensity?: number;
 }
 /**
  * GU47 E-D (PRD §3.1): `rim: { color, power?, intensity? }`. Adds `color * intensity * (1 - N·V)^power` to the
@@ -339321,6 +341703,8 @@ export interface AuraEffectNode extends AuraTransformSpec {
     readonly decay?: number;
     readonly density?: number;
     readonly color?: AuraColor;
+    /** Color of occluded silhouettes in a targeted outline. Requires scene depth. */
+    readonly hiddenInkColor?: AuraColor;
     readonly speed?: number;
     readonly wind?: AuraVec3;
     readonly particleCount?: number;
@@ -341024,7 +343408,7 @@ export interface AuraDiagnostics {
     readonly quality?: unknown;
     readonly appliedLook?: import("../../contracts/diagnostics.js").AppliedLookReport;
     readonly frameTiming?: unknown;
-    readonly look?: unknown;
+    readonly look?: import("../../contracts/looks.js").AuraLookDiagnostics;
     readonly degradations?: readonly import("../../contracts/compiler.js").AuraDegradation[];
     readonly compiledFeatures?: readonly string[];
     readonly qrFlags?: readonly string[];
@@ -341239,6 +343623,17 @@ export interface AuraCustomMaterialSpec {
     readonly blendEquation?: import("./materialRenderOptions.js").AuraMaterialRenderOptions["blendEquation"];
     /** Faces that cast this material's shadow: `"front"`, `"back"` or `"double"` (three.js `shadowSide`). Default: the faces `side` shows. */
     readonly shadowSide?: import("./materialRenderOptions.js").AuraMaterialRenderOptions["shadowSide"];
+    /**
+     * `true` draws the edges of the mesh's triangles as lines with this shader and leaves the faces empty (three.js
+     * `wireframe`). Lines are one pixel wide. Default `false`.
+     *
+     * @example
+     * import { material, primitives, scene } from "@aura3d/engine";
+     *
+     * const shader = { glsl: { fragment: "out vec4 outColor; void main() { outColor = vec4(0.2, 1.0, 0.6, 1.0); }" } };
+     * scene().add(primitives.box({ material: material.custom({ ...shader, wireframe: true }) }));
+     */
+    readonly wireframe?: boolean;
 }
 export type AuraIndexArray = Uint16Array | Uint32Array | readonly number[];
 export type AuraAttributeArray = Float32Array | readonly number[] | readonly AuraVec3[] | readonly (readonly [number, number])[];
@@ -347368,6 +349763,7 @@ export declare function asRuntimeCompiled(compiled: CompiledScene): RuntimeCompi
  */
 import type { RegistryEntry } from "../../rendering/contracts/index.js";
 import type { AuraApp } from "../agent-api/nodes/types/runtime.js";
+import type { AuraRendererDiagnosticReport } from "../agent-api/nodes/types.js";
 /**
  * The look a mounted app is rendering with, as the engine assembles it for `app.diagnostics().appliedLook` when that
  * diagnostics section is enabled: exposure, tone mapping, environment intensity and background kind, the shadow
@@ -347402,7 +349798,7 @@ export interface ShadowReport {
 export interface DiagnosticsSection<T = unknown> extends RegistryEntry {
     readonly id: string;
     readonly key: AuraDiagnosticsSectionKey;
-    collect(app: AuraApp): T;
+    collect(app: AuraApp, renderer?: AuraRendererDiagnosticReport): T;
 }
 export type AuraDiagnosticsSectionKey = "output" | "resolution" | "programs" | "frameAllocations" | "lighting" | "shadows" | "post" | "exposure" | "materials" | "assets" | "animation" | "effects" | "atmosphere" | "camera" | "loop" | "game" | "world" | "frame" | "renderer.batching" | "quality" | "appliedLook" | "frameTiming" | "look" | "degradations" | "compiledFeatures" | "qrFlags";
 export declare function registerDiagnosticsSection<T>(section: DiagnosticsSection<T>): () => void;
@@ -348514,6 +350910,7 @@ export declare class StubLightingRuntime implements AuraLightingRuntime {
  */
 import type { PrdId } from "../../rendering/contracts/index.js";
 import type { AuraSceneSnapshot, AuraColor, AuraAssetRef } from "../agent-api/nodes/types.js";
+import type { AuraLookReport } from "../agent-api/looks/lookReport.js";
 import type { AuraBiomeId } from "./world.js";
 import type { AppliedLookReport } from "./diagnostics.js";
 import type { AuraDirectionalShadowOptions } from "./lighting.js";
@@ -348624,6 +351021,7 @@ export interface AuraLookDiagnostics {
     readonly expansion: "v1-contracts" | "v0-current-engine" | "none";
     readonly missingContracts: readonly ("world.biome" | "environments.preset" | "output.preset" | "quality.auto" | "lights.hemisphere")[];
     readonly lint: readonly AuraLookLintFinding[];
+    readonly report?: AuraLookReport;
 }
 export {};
 //# sourceMappingURL=looks.d.ts.map
@@ -348730,6 +351128,17 @@ export interface AuraModelMaterialOverride {
      * scene().add(model(rock, { materialOverrides: [{ flatShading: true }] }));
      */
     readonly flatShading?: boolean;
+    /**
+     * `true` draws the edges of the material's triangles as one-pixel lines (three.js `wireframe`). Like `flatShading`
+     * it can also be changed after load with `handle.materials.setMaterialOverrides`.
+     *
+     * @example
+     * import { model, scene, type AuraAssetRef } from "@aura3d/engine";
+     *
+     * declare const robot: AuraAssetRef<"model">;
+     * scene().add(model(robot, { materialOverrides: [{ target: "Shell", wireframe: true }] }));
+     */
+    readonly wireframe?: boolean;
 }
 export interface AuraResolvedMaterialInfo {
     readonly name: string;
@@ -353751,6 +356160,10 @@ export interface TypedGLBActorMaterialOverride {
     readonly sheenRoughness?: number;
     /** r187 parity (s04b): the flat-normal program variant (`u_flatShading`), on lit generated-program materials. */
     readonly flatShading?: boolean;
+    /** r187 parity (s04b): draw the triangle edges as lines (three.js `wireframe`). */
+    readonly wireframe?: boolean;
+    /** The model material spec supplying the displacement, alpha and light maps. */
+    readonly standardSlots?: AuraMaterialSpec;
 }
 /** `rim: { color, power?, intensity? }` → linear colour, power 0.1..16 (default 3), intensity 0..16 (default 1). */
 export declare function lowerMaterialRim(rim: AuraMaterialRimSpec | undefined): LoweredMaterialRim | undefined;
@@ -355056,9 +357469,9 @@ export interface SceneRaycastOptions {
      */
     readonly unsupported?: "skip" | "error" | ((exclusion: SceneQueryExclusion) => void);
     /**
-     * Mesh mode: include line nodes within this many world units of a segment. For fat lines with
-     * `worldUnits: true`, the hit radius is the stroke's half width plus this threshold.
-     * Use this option to include thin and world-unit lines.
+     * Mesh mode: include thin lines within this many world units of a segment.
+     * World-unit strokes are picked at their half width; this threshold adds
+     * extra world-space tolerance.
      *
      * @example
      * ```ts
@@ -358422,6 +360835,8 @@ export declare class PositionalEmitter {
     private lastAttenuation;
     private lastCone;
     private lastDoppler;
+    private authoredRate;
+    private appliedRate;
     constructor(options: PositionalEmitterOptions);
     /**
      * Direction of the cone axis.
@@ -358593,6 +361008,21 @@ export declare class PositionalEmitter {
      * headless.
      */
     update(listenerPosition: Vec3Like, listenerVelocity?: Vec3Like): PositionalEmitterEvidence;
+    /** The authored playback rate; with doppler enabled the voice runs at this rate times the last doppler shift. */
+    get playbackRate(): number;
+    /**
+     * Set the authored playback rate. With doppler enabled the voice gets this
+     * rate times the last doppler shift, and later updates keep scaling it.
+     *
+     * @example
+     * import { AudioContextManager, PositionalEmitter } from "@aura3d/engine/audio";
+     *
+     * const emitter = new PositionalEmitter({ context: AudioContextManager.shared().context, velocity: { x: -10, y: 0, z: 0 } });
+     * emitter.setPlaybackRate(1.5);
+     * emitter.update({ x: 0, y: 0, z: 0 }); // the voice runs at 1.5 × the doppler shift
+     * emitter.playbackRate; // 1.5
+     */
+    setPlaybackRate(rate: number, rampMs?: number): void;
     play(when?: number): void;
     stop(when?: number): void;
     evidence(): PositionalEmitterEvidence;
@@ -370633,6 +373063,7 @@ import { createXRButton } from "./xrButton.js";
 import { createAuraXRRuntime } from "./xrRuntime.js";
 import { attachXRSceneHelpers, createXRSceneHelpers } from "./XRSceneHelpers.js";
 import { createXRInputRig } from "./XRInputRig.js";
+import { attachXREstimatedLight, createXREstimatedLight } from "./XREstimatedLight.js";
 /**
  * threejs-parity SC-04: WebXR entry points. `xr.button()` is three's
  * `VRButton`/`ARButton`; `app.xr` is the session runtime. The unit suite uses fake
@@ -370669,17 +373100,44 @@ export declare const xr: Readonly<{
      * const fingertips = xr.handJointNames.filter((name) => name.endsWith("-tip")); // five names
      */
     handJointNames: readonly ["wrist", "thumb-metacarpal", "thumb-phalanx-proximal", "thumb-phalanx-distal", "thumb-tip", "index-finger-metacarpal", "index-finger-phalanx-proximal", "index-finger-phalanx-intermediate", "index-finger-phalanx-distal", "index-finger-tip", "middle-finger-metacarpal", "middle-finger-phalanx-proximal", "middle-finger-phalanx-intermediate", "middle-finger-phalanx-distal", "middle-finger-tip", "ring-finger-metacarpal", "ring-finger-phalanx-proximal", "ring-finger-phalanx-intermediate", "ring-finger-phalanx-distal", "ring-finger-tip", "pinky-finger-metacarpal", "pinky-finger-phalanx-proximal", "pinky-finger-phalanx-intermediate", "pinky-finger-phalanx-distal", "pinky-finger-tip"];
+    /**
+     * three's `XREstimatedLight`: applies the AR light estimate to a directional
+     * and an ambient light target and restores the authored values when the
+     * estimate is lost. See `createXREstimatedLight`.
+     *
+     * @example
+     * import { xr } from "@aura3d/engine";
+     *
+     * declare const sun: { setLight?(patch: { intensity?: number; color?: string }): void };
+     * const light = xr.createEstimatedLight({ directional: sun, authored: { directional: { intensity: 1 } } });
+     * light.update({ direction: [0, 1, 0], intensity: [2, 2, 2], sphericalHarmonics: [] });
+     */
+    createEstimatedLight: typeof createXREstimatedLight;
+    /**
+     * Drives `xr.createEstimatedLight` from `app.xr`: estimates on each pose and
+     * restores on reset, hidden visibility and session end.
+     *
+     * @example
+     * import { createAuraApp, scene, xr } from "@aura3d/engine";
+     *
+     * const app = createAuraApp(document.querySelector("canvas")!, { scene: scene() });
+     * const light = xr.attachEstimatedLight(app.xr, { authored: { directional: { intensity: 1 } } });
+     * light.dispose();
+     */
+    attachEstimatedLight: typeof attachXREstimatedLight;
 }>;
 export { createAuraXRRuntime } from "./xrRuntime.js";
 export type { AuraXRLayerConstructor, AuraXRLayerInit, AuraXRRuntimeOptions, AuraXRWebGLBindingConstructor } from "./xrRuntime.js";
 export { attachXRSceneHelpers, createXRSceneHelpers } from "./XRSceneHelpers.js";
 export type { AuraXRSceneHelperOptions, AuraXRSceneHelpers, AuraXRVisual } from "./XRSceneHelpers.js";
 export { createXRInputRig, XR_HAND_JOINT_NAMES } from "./XRInputRig.js";
+export { attachXREstimatedLight, createXREstimatedLight, resolveXRLightEstimate } from "./XREstimatedLight.js";
+export type { AuraXREstimatedLight, AuraXREstimatedLightOptions, AuraXRLightEstimate, AuraXRLightTarget } from "./XREstimatedLight.js";
 export type { AuraXRControllerModelOptions, AuraXRHandJointName, AuraXRHandModelOptions, AuraXRInputEvent, AuraXRInputRig, AuraXRInputRigOptions, AuraXRInputSlot, AuraXRInputSlotEventMap, AuraXRNodeRegistryLike, AuraXRPointerOptions } from "./XRInputRig.js";
 export { createXRButton } from "./xrButton.js";
 export type { AuraXRButtonDocumentLike, AuraXRButtonElementLike, AuraXRButtonHandle, AuraXRButtonLabels, AuraXRButtonOptions, AuraXRButtonState } from "./xrButton.js";
 export { applyXRViewOverride, getXRViewCamera, setXRViewCamera } from "./xrViewOverride.js";
-export type { AuraXRDeviceBridge, AuraXREnterResult, AuraXREventMap, AuraXREventName, AuraXRFrameEvent, AuraXRMode, AuraXRRuntime, AuraXRSessionInit, AuraXRSessionProvenance, AuraXRViewCamera } from "./types.js";
+export type { AuraXRDeviceBridge, AuraXREnterResult, AuraXREventMap, AuraXREventName, AuraXRFrameEvent, AuraXRMode, AuraXRPoseEvent, AuraXRRuntime, AuraXRSessionInit, AuraXRSessionProvenance, AuraXRViewCamera } from "./types.js";
 //# sourceMappingURL=index.d.ts.map
 ```
 
@@ -370797,7 +373255,11 @@ export interface AuraXRSceneHelpers {
  * hardware support when an injected session was used.
  */
 export declare function createXRSceneHelpers(options?: AuraXRSceneHelperOptions): AuraXRSceneHelpers;
-/** Clear old-space visuals on reset; a subsequent frame recreates tracked visuals. */
+/**
+ * Update visuals on each pose (before the app simulates and before either eye
+ * draws) and clear old-space visuals on reset, hidden visibility and session
+ * end; a subsequent pose recreates tracked visuals.
+ */
 export declare function attachXRSceneHelpers(runtime: AuraXRRuntime, options?: AuraXRSceneHelperOptions): AuraXRSceneHelpers;
 //# sourceMappingURL=XRSceneHelpers.d.ts.map
 ```
@@ -371076,6 +373538,75 @@ export declare function createXRInputRig(options: AuraXRInputRigOptions): AuraXR
 //# sourceMappingURL=XRInputRig.d.ts.map
 ```
 
+### `./dist/engine/agent-api/xr/XREstimatedLight.d.ts`
+
+```ts
+import type { WebXRLightSample } from "../../../input/index.js";
+import type { AuraLightPatch } from "../nodes/types/runtime.js";
+import type { AuraXRRuntime } from "./types.js";
+/** Anything that can be retuned with a light patch, such as a light node handle from `app.nodes`. */
+export interface AuraXRLightTarget {
+    setLight?(patch: AuraLightPatch): unknown;
+}
+export interface AuraXREstimatedLightOptions {
+    /** Receives the primary light: aim direction, colour and intensity. */
+    readonly directional?: AuraXRLightTarget;
+    /** Receives the uniform (band 0) irradiance of the spherical harmonics as colour and intensity. */
+    readonly ambient?: AuraXRLightTarget;
+    /** Values written back when the estimate is lost, the reference space resets, the session ends or the helper is disposed. */
+    readonly authored?: {
+        readonly directional?: AuraLightPatch;
+        readonly ambient?: AuraLightPatch;
+    };
+    readonly onEstimationStart?: () => void;
+    readonly onEstimationEnd?: () => void;
+}
+/** A light estimate converted to the units a light patch takes. Colours are sRGB hex strings. */
+export interface AuraXRLightEstimate {
+    /** Unit vector the primary light shines along (from the light towards the scene); null when the device reports none. */
+    readonly direction: readonly [number, number, number] | null;
+    readonly color: string | null;
+    readonly intensity: number | null;
+    readonly ambientColor: string | null;
+    readonly ambientIntensity: number | null;
+    /** The nine RGB coefficients (27 numbers) as the device reported them. */
+    readonly sphericalHarmonics: readonly number[];
+}
+export interface AuraXREstimatedLight {
+    /** True while the latest frame carried a usable estimate. */
+    readonly estimating: boolean;
+    readonly estimate: AuraXRLightEstimate | null;
+    update(light: WebXRLightSample | null): void;
+    /** Write the authored values back and stop estimating until the next estimate. */
+    restore(): void;
+    dispose(): void;
+}
+/**
+ * three.js `XREstimatedLight` conversion: the intensity is the largest RGB
+ * channel (at least 1) and the colour is the RGB divided by it, so a bright
+ * estimate keeps its hue. The WebXR direction points from the scene to the
+ * light, so the aim is its negation.
+ */
+export declare function resolveXRLightEstimate(light: WebXRLightSample): AuraXRLightEstimate | null;
+/**
+ * Applies the AR light estimate of each frame to light targets and restores
+ * the authored values when the estimate goes away. Use `attachXREstimatedLight`
+ * to drive it from `app.xr`.
+ *
+ * @example
+ * import { xr } from "@aura3d/engine";
+ *
+ * declare const sun: { setLight?(patch: { intensity?: number; color?: string; direction?: readonly [number, number, number] }): void };
+ * const light = xr.createEstimatedLight({ directional: sun, authored: { directional: { intensity: 1, color: "#ffffff" } } });
+ * light.update({ direction: [0, 1, 0], intensity: [2, 2, 1], sphericalHarmonics: [] }); // sun aims straight down
+ * light.update(null); // estimate lost: the sun is restored
+ */
+export declare function createXREstimatedLight(options?: AuraXREstimatedLightOptions): AuraXREstimatedLight;
+/** Drive an estimated light from a runtime: estimate on each pose, restore on reset, hidden visibility and session end. */
+export declare function attachXREstimatedLight(runtime: AuraXRRuntime, options?: AuraXREstimatedLightOptions): AuraXREstimatedLight;
+//# sourceMappingURL=XREstimatedLight.d.ts.map
+```
+
 ### `./dist/engine/agent-api/xr/xrButton.d.ts`
 
 ```ts
@@ -371267,6 +373798,18 @@ export interface AuraXRFrameEvent {
     readonly sample: WebXRFrameSample;
     readonly provenance: AuraXRSessionProvenance;
 }
+/**
+ * Emitted once per XR frame after the input poses are sampled and before app
+ * simulation advances or either eye is drawn, so pose-driven nodes (the input
+ * rig, scene helpers) are current when the frame renders. A listener that
+ * exits or resets the reference space cancels the rest of that frame.
+ */
+export interface AuraXRPoseEvent {
+    /** XR high-resolution time in milliseconds. */
+    readonly time: number;
+    readonly sample: WebXRFrameSample;
+    readonly provenance: AuraXRSessionProvenance;
+}
 export interface AuraXREventMap {
     readonly sessionstart: {
         readonly mode: AuraXRMode;
@@ -371275,6 +373818,7 @@ export interface AuraXREventMap {
     readonly sessionend: {
         readonly mode: AuraXRMode;
     };
+    readonly pose: AuraXRPoseEvent;
     readonly frame: AuraXRFrameEvent;
     readonly error: {
         readonly code: string;
@@ -373338,7 +375882,7 @@ export declare class AuraBatchedMeshHandle extends AuraNodeBuilder<AuraBatchedNo
     deleteInstance(index: AuraBatchedMemberTarget): this;
     get count(): number;
     /** three.js `instanceMatrix.needsUpdate`-style explicit flush (uploads are per-frame already). */
-    set needsUpdate(_v: boolean);
+    set needsUpdate(v: boolean);
     /** Union bounding sphere over live instances (three.js `computeBoundingSphere`). */
     computeBoundingSphere(): {
         readonly center: readonly [number, number, number];
@@ -373684,6 +376228,8 @@ export declare class BatchedMeshState {
     setMatrixAt(target: AuraBatchedMemberTarget, matrix: Float32Array | readonly number[] | {
         readonly elements: ArrayLike<number>;
     }): void;
+    /** Publish direct edits of the dense matrix buffer. */
+    markInstanceMatricesUpdated(): void;
     getMatrixAt(reference: AuraBatchedMemberTarget, out?: Float32Array | number[]): Float32Array | number[];
     setColorAt(target: AuraBatchedMemberTarget, color: AuraColor | readonly number[]): void;
     getColorAt(reference: AuraBatchedMemberTarget, out?: number[]): number[];
@@ -373814,7 +376360,7 @@ export declare class AuraInstancedMeshHandle extends AuraNodeBuilder<AuraBatched
     getColorAt(index: number, out?: number[]): number[];
     setVisibleAt(index: number, visible: boolean): this;
     /** three.js-style explicit flush — uploads are per-frame; bumps the store version. */
-    set needsUpdate(_v: boolean);
+    set needsUpdate(v: boolean);
     /** Union bounding sphere: geometry bounds transformed by each live instance matrix. */
     computeBoundingSphere(): AuraInstancedMeshBoundingSphere;
     get boundingSphere(): AuraInstancedMeshBoundingSphere;
@@ -374250,10 +376796,10 @@ export interface AuraShadowMaterialOptions {
 /** `material.matcap`: also takes the per-material render-state options (see `AuraCarriedMaterialOptions`). */
 export declare function matcapMaterial(options: AuraMatcapMaterialOptions & AuraCarriedMaterialOptions): AuraMaterialSpec;
 /** Create an immutable native preview spec, not a custom-shader alias. */
-export declare function depthPreviewMaterial(options?: AuraDepthPreviewMaterialOptions & Pick<AuraMaterialRenderOptions, "polygonOffset" | "colorWrite" | "stencil">): AuraMaterialSpec;
+export declare function depthPreviewMaterial(options?: AuraDepthPreviewMaterialOptions & Pick<AuraMaterialRenderOptions, "polygonOffset" | "colorWrite" | "stencil"> & Pick<AuraCarriedMaterialOptions, "wireframe">): AuraMaterialSpec;
 export declare function normalMaterial(options?: AuraNormalMaterialOptions & AuraCarriedMaterialOptions): AuraMaterialSpec;
 export declare function distanceMaterial(options?: AuraDistanceMaterialOptions & AuraCarriedMaterialOptions): AuraMaterialSpec;
-export declare function shadowMaterial(options?: AuraShadowMaterialOptions & AuraMaterialRenderOptions): AuraMaterialSpec;
+export declare function shadowMaterial(options?: AuraShadowMaterialOptions & AuraMaterialRenderOptions & Pick<AuraCarriedMaterialOptions, "wireframe">): AuraMaterialSpec;
 export declare const material: {
     /**
      * threejs-parity SH-02 (L1): three-style custom shader material. `spec.glsl`
@@ -374273,7 +376819,7 @@ export declare const material: {
     /** Lane 514: lit floor with an animated water-caustic pattern (`AuraCausticsMaterialOptions`). */
     readonly caustics: (options?: Parameters<typeof causticsMaterial>[0] & AuraCarriedMaterialOptions) => AuraMaterialSpec;
     /** Lane 514: soft additive beam shader for a cone or cylinder (`AuraLightBeamMaterialOptions`). */
-    readonly lightBeam: (options?: Parameters<typeof lightBeamMaterial>[0] & AuraMaterialRenderOptions) => AuraMaterialSpec;
+    readonly lightBeam: (options?: Parameters<typeof lightBeamMaterial>[0] & AuraMaterialRenderOptions & Pick<AuraCarriedMaterialOptions, "wireframe">) => AuraMaterialSpec;
     /**
      * An unlit material that takes its whole look from one "material capture" image: each pixel is coloured by
      * looking up the surface normal, as seen from the camera, in `map`. Scene lights do not affect it. `map` is
@@ -374330,7 +376876,7 @@ export declare const material: {
      */
     readonly shadow: typeof shadowMaterial;
     /** Node material from a persistent graph or the existing TSL expression API. */
-    readonly node: (options: TslMaterialNodeOptions | ShaderGraphMaterialOptions) => AuraMaterialSpec;
+    readonly node: (options: (TslMaterialNodeOptions | ShaderGraphMaterialOptions) & Pick<AuraCarriedMaterialOptions, "wireframe">) => AuraMaterialSpec;
     /**
      * The general lit material: `color`, `roughness` (0 mirror-like to 1 matte, default 0.55) and `metalness` (0 or
      * 1 for most real surfaces, default 0; `metallic` is the same value). Defaults to a light grey (`#d7dee8`).
@@ -382101,8 +384647,8 @@ export declare function createBindingStore(options: BindingStoreOptions): Bindin
 
 ## @aura3d/engine/game/art
 
-- Version: `5.8.1`
-- Packed identity: `archive:@aura3d/engine@5.8.1#contents-sha256=26dad906130cfb1f704a34327a2e33d4b999fdfa3bf1438dc330869b60ecc0b1`
+- Version: `5.9.0`
+- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=631689b7d1f5e66f5d638f7d49cad59f57213572835989b0b6ec76b2472b1b7b`
 
 ### Export conditions
 
@@ -383277,6 +385823,17 @@ export interface AuraModelMaterialOverride {
      * scene().add(model(rock, { materialOverrides: [{ flatShading: true }] }));
      */
     readonly flatShading?: boolean;
+    /**
+     * `true` draws the edges of the material's triangles as one-pixel lines (three.js `wireframe`). Like `flatShading`
+     * it can also be changed after load with `handle.materials.setMaterialOverrides`.
+     *
+     * @example
+     * import { model, scene, type AuraAssetRef } from "@aura3d/engine";
+     *
+     * declare const robot: AuraAssetRef<"model">;
+     * scene().add(model(robot, { materialOverrides: [{ target: "Shell", wireframe: true }] }));
+     */
+    readonly wireframe?: boolean;
 }
 export interface AuraResolvedMaterialInfo {
     readonly name: string;
@@ -384998,6 +387555,7 @@ export declare const worldQueriesSlot: ContractSlot<(app: AuraApp) => AuraWorldQ
  */
 import type { RegistryEntry } from "../../rendering/contracts/index.js";
 import type { AuraApp } from "../agent-api/nodes/types/runtime.js";
+import type { AuraRendererDiagnosticReport } from "../agent-api/nodes/types.js";
 /**
  * The look a mounted app is rendering with, as the engine assembles it for `app.diagnostics().appliedLook` when that
  * diagnostics section is enabled: exposure, tone mapping, environment intensity and background kind, the shadow
@@ -385032,7 +387590,7 @@ export interface ShadowReport {
 export interface DiagnosticsSection<T = unknown> extends RegistryEntry {
     readonly id: string;
     readonly key: AuraDiagnosticsSectionKey;
-    collect(app: AuraApp): T;
+    collect(app: AuraApp, renderer?: AuraRendererDiagnosticReport): T;
 }
 export type AuraDiagnosticsSectionKey = "output" | "resolution" | "programs" | "frameAllocations" | "lighting" | "shadows" | "post" | "exposure" | "materials" | "assets" | "animation" | "effects" | "atmosphere" | "camera" | "loop" | "game" | "world" | "frame" | "renderer.batching" | "quality" | "appliedLook" | "frameTiming" | "look" | "degradations" | "compiledFeatures" | "qrFlags";
 export declare function registerDiagnosticsSection<T>(section: DiagnosticsSection<T>): () => void;
@@ -385050,6 +387608,7 @@ export declare function diagnosticsSectionsAll(): readonly DiagnosticsSection<un
  */
 import type { PrdId } from "../../rendering/contracts/index.js";
 import type { AuraSceneSnapshot, AuraColor, AuraAssetRef } from "../agent-api/nodes/types.js";
+import type { AuraLookReport } from "../agent-api/looks/lookReport.js";
 import type { AuraBiomeId } from "./world.js";
 import type { AppliedLookReport } from "./diagnostics.js";
 import type { AuraDirectionalShadowOptions } from "./lighting.js";
@@ -385160,6 +387719,7 @@ export interface AuraLookDiagnostics {
     readonly expansion: "v1-contracts" | "v0-current-engine" | "none";
     readonly missingContracts: readonly ("world.biome" | "environments.preset" | "output.preset" | "quality.auto" | "lights.hemisphere")[];
     readonly lint: readonly AuraLookLintFinding[];
+    readonly report?: AuraLookReport;
 }
 export {};
 //# sourceMappingURL=looks.d.ts.map
@@ -386040,8 +388600,8 @@ export declare function canvasBlankCheck(rgba: Uint8ClampedArray, width: number,
 
 ## @aura3d/engine/game/capture
 
-- Version: `5.8.1`
-- Packed identity: `archive:@aura3d/engine@5.8.1#contents-sha256=26dad906130cfb1f704a34327a2e33d4b999fdfa3bf1438dc330869b60ecc0b1`
+- Version: `5.9.0`
+- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=631689b7d1f5e66f5d638f7d49cad59f57213572835989b0b6ec76b2472b1b7b`
 
 ### Export conditions
 
@@ -386835,6 +389395,8 @@ export type { ConvexParityParams, ConvexPointInput } from "./geometry/Convex.js"
 export { edgesParityMesh } from "./geometry/Edges.js";
 export type { EdgesInput } from "./geometry/Edges.js";
 export { wireframeParityMesh } from "./geometry/Wireframe.js";
+export { wireframeGeometryBuildCount, wireframeGeometryFor, wireframeLineIndices } from "./geometry/WireframeGeometry.js";
+export { MATERIAL_WIREFRAME_PARAM, materialDrawsWireframe, setMaterialWireframe, wireframeRenderItem } from "./forward/WireframeDraw.js";
 export type { WireframeInput } from "./geometry/Wireframe.js";
 export { InstanceBuffer } from "./resources/InstanceBuffer.js";
 export { UniformBlock, FrameUniforms, layoutStd140, uniformBlockGlsl, AURA_FRAME_BINDING, AURA_LIGHTS_BINDING } from "./resources/UniformBlock.js";
@@ -387681,6 +390243,7 @@ export interface NativeAmbientOcclusionRequest {
         readonly falloff?: number;
         readonly directions?: number;
         readonly steps?: number;
+        readonly halfRes?: boolean;
         readonly multiBounce?: boolean;
         readonly fallbackStrength?: number;
     };
@@ -390515,7 +393078,7 @@ export declare class WebGPUDevice implements RenderDevice {
      */
     private executeNativeDofDisplayStage;
     /**
-     * The v2 S2 GTAO stage on the linear source: linear depth, half-resolution
+     * The v2 S2 GTAO stage on the linear source: linear depth, optional half-resolution
      * min/max depth, horizon AO, H/V bilateral denoise and the joint-bilateral
      * apply. Returns a caller-owned target in the source's format.
      */
@@ -392403,6 +394966,8 @@ export interface UVSphereGeometryOptions {
 }
 type LinePosition = readonly [number, number, number];
 type LineColor = readonly [number, number, number, number];
+/** Registers a callback that runs when any geometry is disposed, before it releases its buffers. */
+export declare function onGeometryDispose(hook: (geometry: Geometry) => void): void;
 /**
  * The vertex and index data of a drawable: one primary `VertexBuffer`, an optional `IndexBuffer`, a
  * topology (`"triangles"` by default) and local-space `bounds`, computed from the positions unless given.
@@ -395680,6 +398245,55 @@ export interface WireframeInput {
  */
 export declare function wireframeParityMesh(input: WireframeInput): ParityMesh;
 //# sourceMappingURL=Wireframe.d.ts.map
+```
+
+### `./dist/rendering/geometry/WireframeGeometry.d.ts`
+
+```ts
+import { Geometry } from "../Geometry.js";
+/** How many edge-line geometries have been built since the module loaded. */
+export declare function wireframeGeometryBuildCount(): number;
+/**
+ * The line indices of the triangle list `corners` (or of `vertexCount` sequential vertices): each undirected edge
+ * once, in first-encounter order. Edge identity is the pair of vertex indices, so two triangles that share an edge
+ * through the same two vertices draw it once; a seam that duplicates its vertices draws it once per side, on top of
+ * itself.
+ */
+export declare function wireframeLineIndices(corners: ArrayLike<number> | undefined, vertexCount: number): Uint32Array;
+/**
+ * The edge-line geometry of `source`, or `undefined` when `source` has no triangles to outline (it is already
+ * drawn as lines or points, or it is empty). The returned geometry shares the vertex streams of `source`.
+ */
+export declare function wireframeGeometryFor(source: Geometry): Geometry | undefined;
+/** Releases the edge-line geometry built for `source`, if any. The shared vertex streams stay with `source`. */
+export declare function releaseWireframeGeometry(source: Geometry): void;
+//# sourceMappingURL=WireframeGeometry.d.ts.map
+```
+
+### `./dist/rendering/forward/WireframeDraw.d.ts`
+
+```ts
+import type { Material, RenderState } from "../Material.js";
+import type { RenderItem } from "../ForwardPass.js";
+/** The material parameter that turns wireframe drawing on (1) or off (0 or unset). */
+export declare const MATERIAL_WIREFRAME_PARAM = "u_a3dWireframe";
+/** Turns wireframe drawing of `material` on or off. Returns true when the flag changed. */
+export declare function setMaterialWireframe(material: Material, wireframe: boolean): boolean;
+/** True when `material` (a material, or an instance of one) is drawn as wireframe. */
+export declare function materialDrawsWireframe(material: RenderItem["material"]): boolean;
+/**
+ * The render state the edge lines of a material are drawn with: the material's own state without culling (a line
+ * has no facing) and without polygon offset (it applies to filled triangles; WebGPU rejects a depth bias on lines).
+ * One state per material state, so the pipeline it selects is created once.
+ */
+export declare function wireframeLineState(state: RenderState): RenderState;
+/**
+ * The item to draw for `item`: `undefined` when its material does not ask for wireframe or its geometry has no
+ * triangles, else a copy of the item with the edge-line geometry. The copy is cached per source item while the
+ * edge-line geometry stays the same, so a steady frame allocates nothing.
+ */
+export declare function wireframeRenderItem(item: RenderItem): RenderItem | undefined;
+//# sourceMappingURL=WireframeDraw.d.ts.map
 ```
 
 ### `./dist/rendering/resources/InstanceBuffer.d.ts`
@@ -408840,7 +411454,7 @@ export interface RendererPostprocessPlanOptions {
     readonly ssr?: SSROptions | false;
     readonly taa?: TAAOptions | RendererTaaOptions | false;
     /** GU47 E-E: `targets` limits ink to the named nodes (read by `outlineTargetsOf`). */
-    readonly outline?: (OutlineOptions & Pick<OutlineTargetOptions, "targets">) | boolean;
+    readonly outline?: (OutlineOptions & Pick<OutlineTargetOptions, "targets" | "hiddenInkColor">) | boolean;
     readonly fxaa?: FXAAOptions | boolean;
     /** PRD-03 C-13: the assembled v2 pipeline bag (flag-on); also stamps `v2` on the transitional descriptors. */
     readonly pipeline?: unknown;
@@ -413183,13 +415797,13 @@ export interface PrefilterCubeSource {
 export interface PrefilterResult {
     readonly faceSize: number;
     readonly mipCount: number;
-    /** levels[0] is the source; levels[m] faceSize = max(PREFILTER_MIP_FLOOR, F >> m). */
+    /** levels[0] is the source; levels[m] faceSize = F >> m, down to the selected mip floor. */
     readonly levels: readonly {
         readonly faceSize: number;
         readonly faces: readonly Float32Array[];
     }[];
 }
-export declare function mipCountForFaceSize(faceSize: number): number;
+export declare function mipCountForFaceSize(faceSize: number, mipFloor?: number): number;
 /** (N−1)·r·(2−r), same curve three's PMREM uses for textureQueryLOD. */
 export declare function roughnessToLod(roughness: number, mipCount: number): number;
 export declare function lodToRoughness(lod: number, mipCount: number): number;
@@ -413213,6 +415827,7 @@ export declare function sampleCube(source: PrefilterCubeSource, dir: readonly [n
 export interface PrefilterOptions {
     /** Samples per output texel; 64 default (bake path uses 128). */
     readonly samples?: number;
+    readonly mipFloor?: number;
     readonly onProgress?: (level: number, face: number) => void;
 }
 /** Full chain: mip 0 = source copy; each later level is a GGX FIS integration from mip 0. */
@@ -413220,7 +415835,7 @@ export declare function prefilterCubeGGX(source: PrefilterCubeSource, options?: 
 /** One mip level: GGX FIS around each output direction, sampling the
  * source pyramid level whose texel footprint matches this roughness
  * (E3 parity gap; previously pointwise mip-0 nearest — see above). */
-export declare function prefilterLevelGGX(source: PrefilterCubeSource, size: number, roughness: number, samples: number, onFace?: (face: number) => void): Float32Array[];
+export declare function prefilterLevelGGX(source: PrefilterCubeSource, size: number, roughness: number, samples: number, onFace?: (face: number) => void, mipFloor?: number): Float32Array[];
 //# sourceMappingURL=cpuPrefilter.d.ts.map
 ```
 
@@ -413785,6 +416400,7 @@ export declare class Prd02ShadowSystem {
     /** One-time async warm-up so steady-state `programCompileCount` delta is 0. */
     precompile(frame: Omit<ShadowSystemFrame, "sun" | "localLights">): Promise<void>;
     get isPrecompiled(): boolean;
+    private fixedDirectionalDepthBatchSupported;
     /** T0-26: the sun cascade fits of the last `update` (bridge → legacy forward options). */
     cascadeFits(): readonly DirectionalCascadeFit[];
     /** Diagnostics for the C-31 `shadows` section (observed values only). */
@@ -414125,6 +416741,7 @@ export declare function depthUsesInstanceAttributes(item: {
     readonly shadowGeometry?: unknown;
     readonly drawRange?: unknown;
 }): boolean;
+export declare function withFixedDirectionalDepthBatch(item: RenderItem, key: ShadowCasterVariantKey, depthFeatures: readonly DepthVariantFeature[]): ShadowCasterVariantKey;
 export declare function registerPrd02DepthShader(library: ShaderLibrary): void;
 /**
  * Registers `prd02.depthInstancing`, `prd02.depthAlpha`, `prd02.depthSkinning`.
@@ -415447,6 +418064,10 @@ export interface GtaoOptions {
     /** §6.3: indirect-fraction fallback weight when `prd03.indirectFraction` is off. */
     readonly fallbackStrength: number;
 }
+export declare function gtaoTargetSize(width: number, height: number, halfRes?: boolean): {
+    width: number;
+    height: number;
+};
 /** §6.6 v2 bloom options. */
 export interface BloomOptionsV2 {
     /** Linear HDR threshold, [0, 64]. */
@@ -423795,6 +426416,10 @@ interface GLTFLight {
         readonly outerConeAngle?: number;
     };
 }
+/**
+ * The top-level object of a glTF 2.0 JSON document, as parsed from a `.gltf` file or the JSON chunk of a
+ * `.glb`. Indices refer to the arrays of the same document. Nothing in it has been validated.
+ */
 export interface GLTFJson {
     readonly asset?: {
         readonly version?: string;
@@ -423830,6 +426455,11 @@ export interface GLTFJson {
         };
     };
 }
+/**
+ * One glTF mesh primitive with its vertex data read into plain arrays, one row per vertex. Strips, fans and
+ * line loops are already expanded, so `indices`, when present, lists separate points, line segments or triangles.
+ * An attribute the primitive does not have is an empty array.
+ */
 export interface GLTFMeshAsset {
     /**
      * Key of this mesh primitive in the geometry, morph-target and skin lookups; distinct within one asset. It is the
@@ -423891,6 +426521,7 @@ export interface GLTFMorphTargetAsset {
     readonly normals: readonly (readonly [number, number, number])[];
     readonly tangents: readonly (readonly [number, number, number])[];
 }
+/** Size and local-space bounding box of one mesh primitive. `indexCount` is 0 for a primitive without indices. */
 export interface GLTFGeometryAsset {
     readonly vertexCount: number;
     readonly indexCount: number;
@@ -423899,6 +426530,11 @@ export interface GLTFGeometryAsset {
         readonly max: readonly [number, number, number];
     };
 }
+/**
+ * What a loaded document contains and what the loader could not use: feature tags, the extensions it
+ * declares, counts of meshes, vertices, materials, textures, animations and skins, and which compression
+ * schemes it uses. Check `unsupportedExtensions` and `unsupportedFeatures` before assuming the asset renders as authored.
+ */
 export interface GLTFLoaderDiagnostics {
     readonly schemaVersion: "gltf-loader-diagnostics";
     readonly features: readonly string[];
@@ -423968,6 +426604,21 @@ export declare function inspectRequiredEmissiveDefaultTrackLoss(lookup: GLTFAsse
     readonly pointer: string;
     readonly message: string;
 } | undefined;
+/**
+ * A loaded glTF document held as CPU data: images, materials, meshes, cameras, lights, skins and animation
+ * clips. It owns no GPU resources. `createScene()` builds a new scene graph from it each time, and the loader
+ * that produced it must `dispose` it, after which both methods throw.
+ *
+ * @example
+ * import { GLTFLoader, LoadContext, type GLTFAsset } from "@aura3d/engine/assets";
+ *
+ * const loader = new GLTFLoader();
+ * const asset: GLTFAsset = await loader.load({ url: "/models/shoe.glb" }, new LoadContext());
+ * console.log(asset.scenes.map((scene) => scene.name), asset.materialVariants.map((variant) => variant.name));
+ * const scene = asset.createScene({ materialVariant: asset.materialVariants[0]?.name });
+ * console.log(scene.root.children.length);
+ * loader.dispose(asset);
+ */
 export interface GLTFAsset {
     readonly url: string;
     readonly disposed: boolean;
@@ -424021,7 +426672,12 @@ export interface GLTFAsset {
     readonly animations: readonly AnimationClip[];
     /** @internal Images whose authored texture transforms have required pointer channels. */
     readonly requiredTextureAnimationTargets?: readonly GLTFRequiredTextureAnimationTarget[];
+    /**
+     * Build a new scene graph for one scene of the document. The caller owns the returned scene. Throws when the
+     * asset is disposed, the scene index or name does not exist, or the material variant is not defined.
+     */
     createScene(options?: GLTFSceneCreateOptions): Scene;
+    /** A JSON-safe copy of the asset, with image bytes replaced by their length. Throws when the asset is disposed. */
     toJSON(): SerializedGLTFAsset;
 }
 /** @internal Source identity needed to validate a required texture animation after decoding. */
@@ -424033,11 +426689,19 @@ export interface GLTFRequiredTextureAnimationTarget {
     readonly textureIndex: number;
     readonly imageIndex: number;
 }
+/**
+ * Which scene of the document to build and which material variant to apply. Without `sceneIndex` or
+ * `sceneName` the document's default scene is used. Passing both throws.
+ */
 export interface GLTFSceneCreateOptions {
     readonly materialVariant?: string;
     readonly sceneIndex?: number;
     readonly sceneName?: string;
 }
+/**
+ * One image of the document. `data` holds the encoded bytes for buffer-view and `data:` images, and for
+ * external images when the load had an integrity policy. Otherwise the image is fetched from `uri` when render resources are created.
+ */
 export interface GLTFImageAsset {
     readonly name: string;
     readonly uri?: string;
@@ -424048,22 +426712,29 @@ export interface GLTFImageAsset {
 export declare function gltfImageRequestOptions(asset: GLTFAsset, uri: string, overrides?: AssetRequestOptions): AssetRequestOptions;
 /** @internal Deferred image loads retain the document subscriber's progress callback. */
 export declare function gltfImageRequestProgress(asset: GLTFAsset): AssetLoadRequest["onProgress"];
+/** One glTF texture: the index of its image in `images`, the index of its sampler, and that sampler resolved to filter and wrap modes. */
 export interface GLTFTextureAsset {
     readonly name: string;
     readonly source: number;
     readonly sampler?: number;
     readonly samplerDescriptor?: GLTFSamplerAsset;
 }
+/** One scene of the document: its name (`scene-<index>` when unnamed) and the indices of its root nodes. */
 export interface GLTFSceneAsset {
     readonly name: string;
     readonly nodeIndices: readonly number[];
 }
+/** Filtering and wrapping of a texture. A sampler that omits a field gets trilinear minification, linear magnification and `"repeat"`. */
 export interface GLTFSamplerAsset {
     readonly minFilter: "nearest" | "linear" | "nearest-mipmap-nearest" | "linear-mipmap-nearest" | "nearest-mipmap-linear" | "linear-mipmap-linear";
     readonly magFilter: "nearest" | "linear";
     readonly addressU: "clamp-to-edge" | "repeat" | "mirror-repeat";
     readonly addressV: "clamp-to-edge" | "repeat" | "mirror-repeat";
 }
+/**
+ * One glTF material with every factor resolved to its value or the glTF default, and each texture reference
+ * resolved to texture, image and UV-set indices. Extension blocks are present only when the document has them.
+ */
 export interface GLTFMaterialAsset {
     /**
      * Unique within the asset. glTF material names are not unique (the Khronos
@@ -424115,15 +426786,18 @@ export interface GLTFDocumentMetadata {
     /** JSON extras as parsed from the document; consumers must treat it as untrusted data. */
     readonly extras?: unknown;
 }
+/** One `KHR_materials_variants` variant. Pass its `name` as `materialVariant` to `createScene`. */
 export interface GLTFMaterialVariantAsset {
     readonly name: string;
 }
+/** For one mesh primitive, the material it uses when a given variant is selected. */
 export interface GLTFMaterialVariantMappingAsset {
     readonly variantIndex: number;
     readonly variant: string;
     readonly materialIndex: number;
     readonly material: string;
 }
+/** `KHR_materials_clearcoat` values of a material: layer strength and roughness from 0 to 1, with optional textures. */
 export interface GLTFClearcoatMaterialExtension {
     readonly factor: number;
     readonly texture?: GLTFResolvedTextureInfo;
@@ -424143,6 +426817,7 @@ export interface GLTFBumpMaterialExtension {
     readonly factor: number;
     readonly texture?: GLTFResolvedTextureInfo;
 }
+/** `KHR_materials_transmission` values of a material: the fraction of light passing through, from 0 to 1. */
 export interface GLTFTransmissionMaterialExtension {
     readonly factor: number;
     readonly texture?: GLTFResolvedTextureInfo;
@@ -424153,18 +426828,21 @@ export interface GLTFDiffuseTransmissionMaterialExtension {
     readonly colorFactor: readonly [number, number, number];
     readonly colorTexture?: GLTFResolvedTextureInfo;
 }
+/** `KHR_materials_volume` values of a material: thickness, and the colour and distance of absorption inside the volume. */
 export interface GLTFVolumeMaterialExtension {
     readonly thicknessFactor: number;
     readonly thicknessTexture?: GLTFResolvedTextureInfo;
     readonly attenuationDistance: number;
     readonly attenuationColor: readonly [number, number, number];
 }
+/** `KHR_materials_specular` values of a material: specular strength from 0 to 1 and a linear RGB tint. */
 export interface GLTFSpecularMaterialExtension {
     readonly factor: number;
     readonly texture?: GLTFResolvedTextureInfo;
     readonly colorFactor: readonly [number, number, number];
     readonly colorTexture?: GLTFResolvedTextureInfo;
 }
+/** The archived `KHR_materials_pbrSpecularGlossiness` values of a material. The loader also converts them to a metallic-roughness material. */
 export interface GLTFPBRSpecularGlossinessMaterialExtension {
     readonly diffuseFactor: readonly [number, number, number, number];
     readonly diffuseTexture?: GLTFResolvedTextureInfo;
@@ -424172,6 +426850,7 @@ export interface GLTFPBRSpecularGlossinessMaterialExtension {
     readonly glossinessFactor: number;
     readonly specularGlossinessTexture?: GLTFResolvedTextureInfo;
 }
+/** `KHR_materials_sheen` values of a material: a linear RGB sheen colour and its roughness from 0 to 1. */
 export interface GLTFSheenMaterialExtension {
     readonly colorFactor: readonly [number, number, number];
     readonly colorTexture?: GLTFResolvedTextureInfo;
@@ -424191,6 +426870,11 @@ export interface GLTFIridescenceMaterialExtension {
     readonly thicknessMaximum: number;
     readonly thicknessTexture?: GLTFResolvedTextureInfo;
 }
+/**
+ * One `KHR_lights_punctual` light definition. `color` is linear RGB and `intensity` is as authored. For point
+ * and spot lights, `authoredRange` distinguishes an unlimited glTF light from the scene's fallback `range` of 10.
+ * Spot cone angles are in radians (defaults 0 inner and pi / 4 outer).
+ */
 export interface GLTFLightAsset {
     readonly name: string;
     readonly type: "directional" | "point" | "spot";
@@ -424215,6 +426899,7 @@ export interface GLTFLightAsset {
      */
     readonly authoredRange?: number;
 }
+/** One glTF camera definition. `yfov` is in radians. A perspective camera without `zfar` gets 1000 and without `aspectRatio` gets 1. */
 export interface GLTFCameraAsset {
     readonly name: string;
     readonly type: "perspective" | "orthographic";
@@ -424231,6 +426916,10 @@ export interface GLTFCameraAsset {
         readonly zfar: number;
     };
 }
+/**
+ * A material's reference to a texture: its index in `textures`, the index of that texture's image in
+ * `images`, the UV set it samples, and its `KHR_texture_transform` when present.
+ */
 export interface GLTFResolvedTextureInfo {
     readonly texture: number;
     readonly image: number;
@@ -424242,6 +426931,7 @@ export interface GLTFResolvedTextureTransform {
     readonly scale: readonly [number, number];
     readonly rotation: number;
 }
+/** One glTF skin: joint node indices and names in palette order, inverse bind matrices, and a `Skeleton` built from them. */
 export interface GLTFSkinAsset {
     readonly name: string;
     readonly joints: readonly number[];
@@ -424252,6 +426942,10 @@ export interface GLTFSkinAsset {
     readonly jointBindMatrices: readonly Mat4[];
     readonly skinningPalette?: SkinningPalette;
 }
+/**
+ * The JSON-safe form of a {@link GLTFAsset} returned by `toJSON()`. Image bytes are reduced to `byteLength`,
+ * skeletons to plain bone records and animation clips to their serialized form.
+ */
 export interface SerializedGLTFAsset {
     readonly url: string;
     readonly loaderDiagnostics: GLTFLoaderDiagnostics;
@@ -424286,6 +426980,7 @@ export interface SerializedGLTFAsset {
     }[];
     readonly animations: readonly SerializedAnimationClip[];
 }
+/** What the loader tells a meshopt decoder about one compressed buffer view: how many elements of `byteStride` bytes to produce, and the meshopt mode and filter. */
 export interface GLTFMeshoptDecodeDescriptor {
     readonly bufferViewIndex: number;
     readonly byteStride: number;
@@ -424293,22 +426988,45 @@ export interface GLTFMeshoptDecodeDescriptor {
     readonly mode: "ATTRIBUTES" | "TRIANGLES" | "INDICES";
     readonly filter: "NONE" | "OCTAHEDRAL" | "QUATERNION" | "EXPONENTIAL" | "COLOR";
 }
+/** Callback that decompresses one meshopt-compressed buffer view and returns exactly `count * byteStride` bytes. Build one with {@link createMeshoptDecoder}. */
 export type GLTFMeshoptDecoder = (source: Uint8Array, descriptor: GLTFMeshoptDecodeDescriptor) => ArrayBuffer | Uint8Array | Promise<ArrayBuffer | Uint8Array>;
+/** What the loader tells a Draco decoder about one compressed primitive: where it is in the document and the Draco attribute id of each glTF attribute. */
 export interface GLTFDracoDecodeDescriptor {
     readonly meshIndex: number;
     readonly primitiveIndex: number;
     readonly bufferViewIndex: number;
     readonly attributes: Readonly<Record<string, number>>;
 }
+/** A Draco decoder's output: one row of numbers per vertex for each requested attribute, and triangle indices when the mesh has faces. */
 export interface GLTFDracoDecodedPrimitive {
     readonly attributes: Readonly<Record<string, readonly (readonly number[])[]>>;
     readonly indices?: readonly number[];
 }
+/** Callback that decodes one `KHR_draco_mesh_compression` primitive. Build one with {@link createDracoDecoder}. */
 export type GLTFDracoDecoder = (source: Uint8Array, descriptor: GLTFDracoDecodeDescriptor) => GLTFDracoDecodedPrimitive | Promise<GLTFDracoDecodedPrimitive>;
+/** Decoders for compressed geometry. A document that uses meshopt or Draco compression fails to load unless the matching decoder is supplied. */
 export interface GLTFLoaderOptions {
     readonly meshoptDecoder?: GLTFMeshoptDecoder;
     readonly dracoDecoder?: GLTFDracoDecoder;
 }
+/**
+ * Asset loader of type `"gltf"` for `.gltf` and `.glb` URLs and `data:model/gltf` URIs. It reads glTF 2.x:
+ * all seven primitive modes, sparse accessors, skins, morph targets, animations, cameras and the extensions
+ * in {@link GLTF_SUPPORTED_EXTENSION_NAMES}. A required extension outside
+ * {@link GLTF_REQUIRED_ACCEPTED_EXTENSION_NAMES}, another glTF version or a malformed document rejects the
+ * load. Optional content it cannot use is listed in `loaderDiagnostics`. Call `dispose(asset)` when done.
+ *
+ * @example
+ * import { AssetManager, GLTFLoader, type GLTFAsset } from "@aura3d/engine/assets";
+ *
+ * const manager = new AssetManager({ credentials: "omit" });
+ * manager.register(new GLTFLoader());
+ * const robot = await manager.load<GLTFAsset>("/models/robot.glb");
+ * const scene = robot.value.createScene();
+ * console.log(robot.value.meshes.length, robot.value.animations.length, scene.root.children.length);
+ * console.log(robot.value.loaderDiagnostics.unsupportedFeatures);
+ * await robot.release(); // disposes the asset
+ */
 export declare class GLTFLoader implements AssetLoader<GLTFAsset> {
     private readonly options;
     readonly type = "gltf";
@@ -424332,14 +427050,33 @@ export interface GLTFMaterialVariantSceneState {
  * Save step: validate a variant switch against the loaded variant list and produce the
  * persisted scene-state JSON value. Throws naming the variant when it is not defined —
  * no silent no-ops.
+ *
+ * @example
+ * import { GLTFLoader, LoadContext, serializeMaterialVariantSelection } from "@aura3d/engine/assets";
+ *
+ * const asset = await new GLTFLoader().load({ url: "/models/shoe.glb" }, new LoadContext());
+ * const state = serializeMaterialVariantSelection("midnight", asset.materialVariants);
+ * localStorage.setItem("shoe-variant", JSON.stringify(state)); // {"schemaVersion":"gltf-material-variant-state","selectedVariant":"midnight"}
  */
 export declare function serializeMaterialVariantSelection(selectedVariant: string | undefined, materialVariants: readonly GLTFMaterialVariantAsset[]): GLTFMaterialVariantSceneState;
 /**
  * Reload step: parse persisted scene-state JSON back into a selection the loader's scene
  * options (`selectedVariant`) accept. Throws on schema mismatch or unknown variant names.
+ *
+ * @example
+ * import { GLTFLoader, LoadContext, parseMaterialVariantSelection } from "@aura3d/engine/assets";
+ *
+ * const asset = await new GLTFLoader().load({ url: "/models/shoe.glb" }, new LoadContext());
+ * const saved: unknown = JSON.parse(localStorage.getItem("shoe-variant") ?? '{"schemaVersion":"gltf-material-variant-state"}');
+ * const materialVariant = parseMaterialVariantSelection(saved, asset.materialVariants);
+ * const scene = asset.createScene({ materialVariant });
  */
 export declare function parseMaterialVariantSelection(state: unknown, materialVariants: readonly GLTFMaterialVariantAsset[]): string | undefined;
 declare const GLTF_MESHOPT_EXTENSION_NAMES: readonly ["EXT_meshopt_compression", "KHR_meshopt_compression"];
+/**
+ * Running totals that {@link normalizeSkinWeights} adds to: vertices bound rigidly to the first joint
+ * because their usable weights were effectively zero, and vertices whose weights were rescaled.
+ */
 export interface SkinWeightNormalizationStats {
     degenerate: number;
     rescaled: number;
@@ -424359,6 +427096,14 @@ export interface SkinWeightNormalizationStats {
  * Component proportions are preserved regardless of the source accessor
  * componentType (FLOAT 5126, or normalized UNSIGNED_BYTE 5121 / UNSIGNED_SHORT
  * 5123), so integer-encoded weights normalize correctly without extra handling.
+ *
+ * @example
+ * import { normalizeSkinWeights } from "@aura3d/engine/assets";
+ *
+ * const stats = { degenerate: 0, rescaled: 0 };
+ * normalizeSkinWeights([2, 2, 0, 0], stats); // [0.5, 0.5, 0, 0]
+ * normalizeSkinWeights([0, 0, 0, 0], stats); // [1, 0, 0, 0]
+ * console.log(stats); // { degenerate: 1, rescaled: 1 }
  */
 export declare function normalizeSkinWeights(weights: readonly [number, number, number, number], stats?: SkinWeightNormalizationStats): readonly [number, number, number, number];
 /**
@@ -424384,7 +427129,37 @@ export interface GLTFAnimationPointerBinding {
     readonly target: string;
     readonly valueType: TrackValueType;
 }
+/**
+ * Maps a `KHR_animation_pointer` JSON pointer to the animation track target the runtime uses, and the value
+ * type of that track. Returns `undefined` for a pointer outside the supported subset or one that names a
+ * missing node, material or light. It reads the document only and performs no I/O.
+ *
+ * @example
+ * import { resolveAnimationPointerBinding, type GLTFJson } from "@aura3d/engine/assets";
+ *
+ * const json: GLTFJson = { asset: { version: "2.0" }, nodes: [{ name: "door" }], materials: [{ name: "paint" }] };
+ * resolveAnimationPointerBinding(json, "/nodes/0/rotation");
+ * // { pointer: "/nodes/0/rotation", target: "door.rotation", valueType: "quaternion" }
+ * resolveAnimationPointerBinding(json, "/cameras/0/perspective/yfov"); // undefined
+ */
 export declare function resolveAnimationPointerBinding(json: GLTFJson, pointer: string): GLTFAnimationPointerBinding | undefined;
+/**
+ * Downloads a glTF document, buffer or image under the request's policy. Concurrent calls for the same URL
+ * with the same shareable request identity use one transport, and each caller receives its own copy of the
+ * bytes. An HTTP error rejects with `describeFailure(status)` as the message and a `status` property. A
+ * network failure is retried once with `cache: "no-store"`. Aborting rejects only that caller.
+ *
+ * @example
+ * import { fetchGltfBytesShared } from "@aura3d/engine/assets";
+ *
+ * const bytes = await fetchGltfBytesShared(
+ *   "https://cdn.example.com/models/robot.glb",
+ *   "document",
+ *   { url: "https://cdn.example.com/models/robot.glb", credentials: "omit", onProgress: (event) => console.log(event.loadedBytes) },
+ *   (status) => `robot.glb request failed with ${status}`
+ * );
+ * console.log(bytes.byteLength);
+ */
 export declare function fetchGltfBytesShared(url: string, phase: AssetLoadProgress["phase"], request: AssetLoadRequest, describeFailure: (status: number) => string): Promise<ArrayBuffer>;
 /**
  * Resolve a non-data glTF dependency URI against its document. Unparsable
@@ -424406,6 +427181,18 @@ export interface GLBDocumentInspection {
     readonly jsonChunkBytes: number;
     readonly byteLength: number;
 }
+/**
+ * Reads the header and JSON chunk of a binary glTF (GLB version 2) container. It throws when the buffer is
+ * shorter than 20 bytes, the magic or version is wrong, the declared length differs from the buffer length,
+ * or the chunk layout is malformed. It does not validate the glTF document or return its binary chunk. `url` is only a label.
+ *
+ * @example
+ * import { parseGlbDocument } from "@aura3d/engine/assets";
+ *
+ * const data = await (await fetch("/models/robot.glb")).arrayBuffer();
+ * const { json, version, jsonChunkBytes, byteLength } = parseGlbDocument(data, "/models/robot.glb");
+ * console.log(version, jsonChunkBytes, byteLength, json.meshes?.length, json.extensionsUsed);
+ */
 export declare function parseGlbDocument(data: ArrayBuffer, url?: string): GLBDocumentInspection;
 export declare function parseGLTFRuntimeMaterialKey(key: string): GLTFRuntimeMaterialKey;
 export {};
@@ -424764,8 +427551,19 @@ export {};
 ### `./dist/assets/GLTFExtensionSupport.d.ts`
 
 ```ts
+/** The area of glTF an extension affects. */
 export type GLTFExtensionSupportFamily = "texture" | "geometry" | "material" | "animation" | "scene" | "compression";
+/**
+ * Overall support level of an extension: `"runtime-supported"` is supported beyond diagnostics, `"decoder-required"`
+ * needs a decoder, `"parsed-with-limits"` is read and mapped with the limits listed on
+ * its entry, `"diagnostic-only"` is recognised and reported, and `"unsupported"` is not known to the loader.
+ */
 export type GLTFExtensionSupportStatus = "runtime-supported" | "decoder-required" | "parsed-with-limits" | "diagnostic-only" | "unsupported";
+/**
+ * What the loader does with one glTF extension, stage by stage. `requiredAccepted` says whether a document
+ * that lists the extension under `extensionsRequired` still loads. `knownLimits` describes, in sentences,
+ * what is not covered.
+ */
 export interface GLTFExtensionSupportEntry {
     readonly name: string;
     readonly family: GLTFExtensionSupportFamily;
@@ -424782,6 +427580,10 @@ export interface GLTFExtensionSupportEntry {
     readonly decoder?: "draco" | "meshopt" | "ktx2-basis";
     readonly knownLimits: readonly string[];
 }
+/**
+ * The support entries for the extensions one document declares, grouped by status, plus the names that are
+ * not supported at all (`unsupportedUsed`) and the required ones that make the load fail (`unsupportedRequired`).
+ */
 export interface GLTFExtensionSupportEvaluation {
     readonly schemaVersion: "gltf-extension-support";
     readonly requested: readonly GLTFExtensionSupportEntry[];
@@ -424794,15 +427596,53 @@ export interface GLTFExtensionSupportEvaluation {
     readonly notAcceptedUsed: readonly string[];
     readonly decoderRequired: readonly GLTFExtensionSupportEntry[];
 }
+/**
+ * One entry per glTF extension the loader knows, with its support level at parse, runtime and render time
+ * and its known limits. An extension that is absent from this list is not supported.
+ *
+ * @example
+ * import { GLTF_EXTENSION_SUPPORT_MATRIX } from "@aura3d/engine/assets";
+ *
+ * const needDecoder = GLTF_EXTENSION_SUPPORT_MATRIX.filter((entry) => entry.decoder !== undefined);
+ * for (const entry of needDecoder) console.log(entry.name, entry.decoder, entry.knownLimits[0]);
+ */
 export declare const GLTF_EXTENSION_SUPPORT_MATRIX: readonly GLTFExtensionSupportEntry[];
 /** Recognized loader extensions; inclusion does not imply complete runtime or render support. */
 export declare const GLTF_SUPPORTED_EXTENSION_NAMES: string[];
+/** Names of the extensions whose status is `"runtime-supported"`. */
 export declare const GLTF_RUNTIME_SUPPORTED_EXTENSION_NAMES: readonly string[];
+/** Names of the extensions that need a Draco, meshopt or KTX2 decoder during loading or render-resource creation. */
 export declare const GLTF_DECODER_REQUIRED_EXTENSION_NAMES: readonly string[];
+/** Names of the extensions that are read and mapped to materials or animation with documented limits. */
 export declare const GLTF_PARSED_WITH_LIMITS_EXTENSION_NAMES: readonly string[];
+/** Names of the extensions that are recognised and reported but not applied. Empty when the matrix has no such entry. */
 export declare const GLTF_DIAGNOSTIC_ONLY_EXTENSION_NAMES: readonly string[];
+/** Names of the extensions a document may list under `extensionsRequired`. Any other required extension makes {@link GLTFLoader} reject the document. */
 export declare const GLTF_REQUIRED_ACCEPTED_EXTENSION_NAMES: string[];
+/**
+ * Looks up one extension by its exact name. An unknown name returns an entry with status `"unsupported"` and
+ * `requiredAccepted: false`, never `undefined`.
+ *
+ * @example
+ * import { getGLTFExtensionSupport } from "@aura3d/engine/assets";
+ *
+ * const basis = getGLTFExtensionSupport("KHR_texture_basisu");
+ * console.log(basis.status, basis.decoder); // "decoder-required" "ktx2-basis"
+ * console.log(getGLTFExtensionSupport("VENDOR_custom").status); // "unsupported"
+ */
 export declare function getGLTFExtensionSupport(name: string): GLTFExtensionSupportEntry;
+/**
+ * Classifies the `extensionsUsed` and `extensionsRequired` lists of a glTF document against the support
+ * matrix. {@link GLTFLoader} runs this on every load, rejects when `unsupportedRequired` is not empty, and
+ * puts the result in `loaderDiagnostics.extensionSupport`.
+ *
+ * @example
+ * import { evaluateGLTFExtensionSupport } from "@aura3d/engine/assets";
+ *
+ * const report = evaluateGLTFExtensionSupport(["KHR_draco_mesh_compression", "VENDOR_custom"], ["KHR_draco_mesh_compression"]);
+ * console.log(report.decoderRequired.map((entry) => entry.decoder)); // ["draco"]
+ * console.log(report.unsupportedUsed, report.unsupportedRequired);   // ["VENDOR_custom"] []
+ */
 export declare function evaluateGLTFExtensionSupport(extensionsUsed?: readonly string[], extensionsRequired?: readonly string[]): GLTFExtensionSupportEvaluation;
 //# sourceMappingURL=GLTFExtensionSupport.d.ts.map
 ```
@@ -432111,7 +434951,7 @@ export { clipping, AuraClipGroup } from "./nodes/clipping.js";
 export type { AuraClipPlane, AuraClipScope, AuraClipOptions, AuraGlobalClipOptions, AuraClipGroupSnapshot } from "./nodes/clipping.js";
 export { cameras } from "./nodes/cameras.js";
 export { xr } from "./xr/index.js";
-export type { AuraXRButtonHandle, AuraXRButtonOptions, AuraXRDeviceBridge, AuraXREnterResult, AuraXREventMap, AuraXREventName, AuraXRFrameEvent, AuraXRMode, AuraXRRuntime, AuraXRSceneHelperOptions, AuraXRSceneHelpers, AuraXRSessionInit, AuraXRSessionProvenance, AuraXRVisual } from "./xr/index.js";
+export type { AuraXRButtonHandle, AuraXRButtonOptions, AuraXRDeviceBridge, AuraXREnterResult, AuraXREventMap, AuraXREventName, AuraXREstimatedLight, AuraXREstimatedLightOptions, AuraXRFrameEvent, AuraXRLightEstimate, AuraXRLightTarget, AuraXRMode, AuraXRPoseEvent, AuraXRRuntime, AuraXRSceneHelperOptions, AuraXRSceneHelpers, AuraXRSessionInit, AuraXRSessionProvenance, AuraXRVisual } from "./xr/index.js";
 export type { AuraCubeCameraNode, AuraCubeCameraOptions } from "./nodes/cameras.js";
 export type { ChaseOptions, ChaseRig, ChasePose, ChaseTarget, ChaseOffset, ChaseLag, ChaseFovKick, ChaseShake, ChaseVec3 } from "./nodes/chaseCamera.js";
 export { surfaces } from "./nodes/surfaces.js";
@@ -435507,11 +438347,8 @@ export declare function subclip(sourceClip: AnimationClip, name: string, startFr
  */
 export declare function trimClip(sourceClip: AnimationClip, start: number, end: number, name?: string): AnimationClip;
 /**
- * Remove interior keyframes
- * whose value equals both neighbors are redundant under linear/step
- * interpolation. Curved tracks and authored tangents are always preserved:
- * removing even a constant-valued key can change neighboring curves. The first and
- * last keys are always kept. Returns a new clip.
+ * Remove redundant interior keys from linear/step tracks. Curved tracks,
+ * authored tangents and custom interpolants are preserved. Returns a new clip.
  */
 export declare function optimize(clip: AnimationClip): AnimationClip;
 /**
@@ -435817,8 +438654,8 @@ export declare function trimTrack<T extends AnimationValue>(track: AnimationTrac
 export declare function validateTrack(track: AnimationTrack): boolean;
 /**
  * Removes keyframes that do not change the sampled curve: an interior key of a `linear` or `step`
- * track whose value equals both neighbours. Tracks with curved interpolation or authored tangents
- * are returned unchanged, because removing a key there changes the neighbouring segments.
+ * track whose value equals both neighbours. Tracks with curved interpolation, authored tangents
+ * or custom interpolants are returned unchanged.
  *
  * @example
  * import { AnimationTrack, optimizeTrack } from "@aura3d/engine/animation";
@@ -451707,6 +454544,12 @@ export interface AuraMaterialSpec {
         readonly specularColor?: 0 | 1;
         readonly transmission?: 0 | 1;
         readonly thickness?: 0 | 1;
+        /** UV set of `displacementMap`, default 0. */
+        readonly displacementMap?: 0 | 1;
+        /** UV set of `alphaMap`, default 0. */
+        readonly alphaMap?: 0 | 1;
+        /** UV set of `lightMap`, default 1 (the second set). */
+        readonly lightMap?: 0 | 1;
     };
     /** Per-slot UV transforms, passed through to the native per-slot transform uniforms. */
     readonly texTransforms?: {
@@ -451804,6 +454647,92 @@ export interface AuraMaterialSpec {
     readonly flatShading?: boolean;
     /** Faces that cast this material's shadow: `"front"`, `"back"` or `"double"` (three.js `shadowSide`). Default: the faces the material shows. */
     readonly shadowSide?: import("./materialRenderOptions.js").AuraMaterialRenderOptions["shadowSide"];
+    /**
+     * `true` draws the edges of the mesh's triangles as lines and leaves the faces empty (three.js `wireframe`). The
+     * lines use the material's own colour, lighting and depth state, and can be switched on a live material with
+     * `handle.setMaterial`. Lines are one pixel wide: WebGL2 and WebGPU do not draw wider ones (use `lines.fat` for a
+     * thick outline). Shadows are still cast by the solid mesh. Default `false`.
+     *
+     * @example
+     * import { material, primitives, scene } from "@aura3d/engine";
+     *
+     * const cage = primitives.sphere({ size: 2, material: material.pbr({ color: "#7dd3fc", unlit: true, wireframe: true }) });
+     * scene().add(cage);
+     */
+    readonly wireframe?: boolean;
+    /**
+     * Height map that moves each vertex along its normal by `red * displacementScale + displacementBias` (three.js
+     * `displacementMap`). The mesh needs enough vertices to show it, and the shadow it casts follows the moved shape.
+     * Takes a texture handle. Lit materials only.
+     *
+     * @example
+     * ```ts
+     * import { material, primitives, texture } from "@aura3d/engine";
+     * const height = texture.data({ width: 2, height: 1, data: new Uint8Array([0, 0, 0, 255, 255, 255, 255, 255]) });
+     * const relief = primitives.plane({ params: { widthSegments: 64, heightSegments: 64 }, material: material.pbr({ displacementMap: height, displacementScale: 0.3 }) });
+     * ```
+     */
+    readonly displacementMap?: AuraTextureRef;
+    /**
+     * Distance in mesh units that a white `displacementMap` texel moves a vertex (three.js `displacementScale`). Default 1.
+     *
+     * @example
+     * ```ts
+     * import { material, texture } from "@aura3d/engine";
+     * const height = texture.data({ width: 1, height: 1, data: new Uint8Array([128, 128, 128, 255]) });
+     * const shallow = material.pbr({ displacementMap: height, displacementScale: 0.05 });
+     * ```
+     */
+    readonly displacementScale?: number;
+    /**
+     * Distance added to every displaced vertex, so a mid-grey map can leave the surface in place (three.js
+     * `displacementBias`). Default 0.
+     *
+     * @example
+     * ```ts
+     * import { material, texture } from "@aura3d/engine";
+     * const height = texture.data({ width: 1, height: 1, data: new Uint8Array([128, 128, 128, 255]) });
+     * const centred = material.pbr({ displacementMap: height, displacementScale: 0.2, displacementBias: -0.1 });
+     * ```
+     */
+    readonly displacementBias?: number;
+    /**
+     * Opacity map: its green channel multiplies the material's alpha (three.js `alphaMap`). It shows with blending
+     * (`opacity` below 1 or `alphaMode: "blend"`) or with an alpha cutoff. Takes a texture handle. Lit materials only.
+     *
+     * @example
+     * ```ts
+     * import { material, texture } from "@aura3d/engine";
+     * const mask = texture.data({ width: 2, height: 1, data: new Uint8Array([0, 255, 0, 255, 0, 0, 0, 255]) });
+     * const decal = material.pbr({ color: "#ff5533", alphaMap: mask, alphaMode: "blend" });
+     * ```
+     */
+    readonly alphaMap?: AuraTextureRef;
+    /**
+     * Baked lighting added to the surface's diffuse light (three.js `lightMap`). It reads the second UV set unless
+     * `texCoords: { lightMap: 0 }` says otherwise, and the first set on a mesh that has only one. Takes a texture
+     * handle. Lit materials only.
+     *
+     * @example
+     * ```ts
+     * import { material, texture } from "@aura3d/engine";
+     * const bake = texture.data({ width: 2, height: 1, data: new Uint8Array([255, 255, 255, 255, 0, 0, 0, 255]) });
+     * const wall = material.pbr({ color: "#cccccc", lightMap: bake, lightMapIntensity: 2 });
+     * ```
+     */
+    readonly lightMap?: AuraTextureRef;
+    /**
+     * Scale of `lightMap` (three.js `lightMapIntensity`). A white texel at intensity 1 adds `colour / pi` to a
+     * non-metal surface, as in three.js. Default 1.
+     *
+     * @example
+     * ```ts
+     * import { material, texture } from "@aura3d/engine";
+     * const bake = texture.data({ width: 1, height: 1, data: new Uint8Array([255, 255, 255, 255]) });
+     * const dim = material.pbr({ lightMap: bake, lightMapIntensity: 0.5 });
+     * ```
+     */
+    readonly lightMapIntensity?: number;
 }
 /**
  * GU47 E-D (PRD §3.1): `rim: { color, power?, intensity? }`. Adds `color * intensity * (1 - N·V)^power` to the
@@ -452354,6 +455283,8 @@ export interface AuraEffectNode extends AuraTransformSpec {
     readonly decay?: number;
     readonly density?: number;
     readonly color?: AuraColor;
+    /** Color of occluded silhouettes in a targeted outline. Requires scene depth. */
+    readonly hiddenInkColor?: AuraColor;
     readonly speed?: number;
     readonly wind?: AuraVec3;
     readonly particleCount?: number;
@@ -454057,7 +456988,7 @@ export interface AuraDiagnostics {
     readonly quality?: unknown;
     readonly appliedLook?: import("../../contracts/diagnostics.js").AppliedLookReport;
     readonly frameTiming?: unknown;
-    readonly look?: unknown;
+    readonly look?: import("../../contracts/looks.js").AuraLookDiagnostics;
     readonly degradations?: readonly import("../../contracts/compiler.js").AuraDegradation[];
     readonly compiledFeatures?: readonly string[];
     readonly qrFlags?: readonly string[];
@@ -454272,6 +457203,17 @@ export interface AuraCustomMaterialSpec {
     readonly blendEquation?: import("./materialRenderOptions.js").AuraMaterialRenderOptions["blendEquation"];
     /** Faces that cast this material's shadow: `"front"`, `"back"` or `"double"` (three.js `shadowSide`). Default: the faces `side` shows. */
     readonly shadowSide?: import("./materialRenderOptions.js").AuraMaterialRenderOptions["shadowSide"];
+    /**
+     * `true` draws the edges of the mesh's triangles as lines with this shader and leaves the faces empty (three.js
+     * `wireframe`). Lines are one pixel wide. Default `false`.
+     *
+     * @example
+     * import { material, primitives, scene } from "@aura3d/engine";
+     *
+     * const shader = { glsl: { fragment: "out vec4 outColor; void main() { outColor = vec4(0.2, 1.0, 0.6, 1.0); }" } };
+     * scene().add(primitives.box({ material: material.custom({ ...shader, wireframe: true }) }));
+     */
+    readonly wireframe?: boolean;
 }
 export type AuraIndexArray = Uint16Array | Uint32Array | readonly number[];
 export type AuraAttributeArray = Float32Array | readonly number[] | readonly AuraVec3[] | readonly (readonly [number, number])[];
@@ -460401,6 +463343,7 @@ export declare function asRuntimeCompiled(compiled: CompiledScene): RuntimeCompi
  */
 import type { RegistryEntry } from "../../rendering/contracts/index.js";
 import type { AuraApp } from "../agent-api/nodes/types/runtime.js";
+import type { AuraRendererDiagnosticReport } from "../agent-api/nodes/types.js";
 /**
  * The look a mounted app is rendering with, as the engine assembles it for `app.diagnostics().appliedLook` when that
  * diagnostics section is enabled: exposure, tone mapping, environment intensity and background kind, the shadow
@@ -460435,7 +463378,7 @@ export interface ShadowReport {
 export interface DiagnosticsSection<T = unknown> extends RegistryEntry {
     readonly id: string;
     readonly key: AuraDiagnosticsSectionKey;
-    collect(app: AuraApp): T;
+    collect(app: AuraApp, renderer?: AuraRendererDiagnosticReport): T;
 }
 export type AuraDiagnosticsSectionKey = "output" | "resolution" | "programs" | "frameAllocations" | "lighting" | "shadows" | "post" | "exposure" | "materials" | "assets" | "animation" | "effects" | "atmosphere" | "camera" | "loop" | "game" | "world" | "frame" | "renderer.batching" | "quality" | "appliedLook" | "frameTiming" | "look" | "degradations" | "compiledFeatures" | "qrFlags";
 export declare function registerDiagnosticsSection<T>(section: DiagnosticsSection<T>): () => void;
@@ -461547,6 +464490,7 @@ export declare class StubLightingRuntime implements AuraLightingRuntime {
  */
 import type { PrdId } from "../../rendering/contracts/index.js";
 import type { AuraSceneSnapshot, AuraColor, AuraAssetRef } from "../agent-api/nodes/types.js";
+import type { AuraLookReport } from "../agent-api/looks/lookReport.js";
 import type { AuraBiomeId } from "./world.js";
 import type { AppliedLookReport } from "./diagnostics.js";
 import type { AuraDirectionalShadowOptions } from "./lighting.js";
@@ -461657,6 +464601,7 @@ export interface AuraLookDiagnostics {
     readonly expansion: "v1-contracts" | "v0-current-engine" | "none";
     readonly missingContracts: readonly ("world.biome" | "environments.preset" | "output.preset" | "quality.auto" | "lights.hemisphere")[];
     readonly lint: readonly AuraLookLintFinding[];
+    readonly report?: AuraLookReport;
 }
 export {};
 //# sourceMappingURL=looks.d.ts.map
@@ -461763,6 +464708,17 @@ export interface AuraModelMaterialOverride {
      * scene().add(model(rock, { materialOverrides: [{ flatShading: true }] }));
      */
     readonly flatShading?: boolean;
+    /**
+     * `true` draws the edges of the material's triangles as one-pixel lines (three.js `wireframe`). Like `flatShading`
+     * it can also be changed after load with `handle.materials.setMaterialOverrides`.
+     *
+     * @example
+     * import { model, scene, type AuraAssetRef } from "@aura3d/engine";
+     *
+     * declare const robot: AuraAssetRef<"model">;
+     * scene().add(model(robot, { materialOverrides: [{ target: "Shell", wireframe: true }] }));
+     */
+    readonly wireframe?: boolean;
 }
 export interface AuraResolvedMaterialInfo {
     readonly name: string;
@@ -466784,6 +469740,10 @@ export interface TypedGLBActorMaterialOverride {
     readonly sheenRoughness?: number;
     /** r187 parity (s04b): the flat-normal program variant (`u_flatShading`), on lit generated-program materials. */
     readonly flatShading?: boolean;
+    /** r187 parity (s04b): draw the triangle edges as lines (three.js `wireframe`). */
+    readonly wireframe?: boolean;
+    /** The model material spec supplying the displacement, alpha and light maps. */
+    readonly standardSlots?: AuraMaterialSpec;
 }
 /** `rim: { color, power?, intensity? }` → linear colour, power 0.1..16 (default 3), intensity 0..16 (default 1). */
 export declare function lowerMaterialRim(rim: AuraMaterialRimSpec | undefined): LoweredMaterialRim | undefined;
@@ -468089,9 +471049,9 @@ export interface SceneRaycastOptions {
      */
     readonly unsupported?: "skip" | "error" | ((exclusion: SceneQueryExclusion) => void);
     /**
-     * Mesh mode: include line nodes within this many world units of a segment. For fat lines with
-     * `worldUnits: true`, the hit radius is the stroke's half width plus this threshold.
-     * Use this option to include thin and world-unit lines.
+     * Mesh mode: include thin lines within this many world units of a segment.
+     * World-unit strokes are picked at their half width; this threshold adds
+     * extra world-space tolerance.
      *
      * @example
      * ```ts
@@ -471455,6 +474415,8 @@ export declare class PositionalEmitter {
     private lastAttenuation;
     private lastCone;
     private lastDoppler;
+    private authoredRate;
+    private appliedRate;
     constructor(options: PositionalEmitterOptions);
     /**
      * Direction of the cone axis.
@@ -471626,6 +474588,21 @@ export declare class PositionalEmitter {
      * headless.
      */
     update(listenerPosition: Vec3Like, listenerVelocity?: Vec3Like): PositionalEmitterEvidence;
+    /** The authored playback rate; with doppler enabled the voice runs at this rate times the last doppler shift. */
+    get playbackRate(): number;
+    /**
+     * Set the authored playback rate. With doppler enabled the voice gets this
+     * rate times the last doppler shift, and later updates keep scaling it.
+     *
+     * @example
+     * import { AudioContextManager, PositionalEmitter } from "@aura3d/engine/audio";
+     *
+     * const emitter = new PositionalEmitter({ context: AudioContextManager.shared().context, velocity: { x: -10, y: 0, z: 0 } });
+     * emitter.setPlaybackRate(1.5);
+     * emitter.update({ x: 0, y: 0, z: 0 }); // the voice runs at 1.5 × the doppler shift
+     * emitter.playbackRate; // 1.5
+     */
+    setPlaybackRate(rate: number, rampMs?: number): void;
     play(when?: number): void;
     stop(when?: number): void;
     evidence(): PositionalEmitterEvidence;
@@ -483666,6 +486643,7 @@ import { createXRButton } from "./xrButton.js";
 import { createAuraXRRuntime } from "./xrRuntime.js";
 import { attachXRSceneHelpers, createXRSceneHelpers } from "./XRSceneHelpers.js";
 import { createXRInputRig } from "./XRInputRig.js";
+import { attachXREstimatedLight, createXREstimatedLight } from "./XREstimatedLight.js";
 /**
  * threejs-parity SC-04: WebXR entry points. `xr.button()` is three's
  * `VRButton`/`ARButton`; `app.xr` is the session runtime. The unit suite uses fake
@@ -483702,17 +486680,44 @@ export declare const xr: Readonly<{
      * const fingertips = xr.handJointNames.filter((name) => name.endsWith("-tip")); // five names
      */
     handJointNames: readonly ["wrist", "thumb-metacarpal", "thumb-phalanx-proximal", "thumb-phalanx-distal", "thumb-tip", "index-finger-metacarpal", "index-finger-phalanx-proximal", "index-finger-phalanx-intermediate", "index-finger-phalanx-distal", "index-finger-tip", "middle-finger-metacarpal", "middle-finger-phalanx-proximal", "middle-finger-phalanx-intermediate", "middle-finger-phalanx-distal", "middle-finger-tip", "ring-finger-metacarpal", "ring-finger-phalanx-proximal", "ring-finger-phalanx-intermediate", "ring-finger-phalanx-distal", "ring-finger-tip", "pinky-finger-metacarpal", "pinky-finger-phalanx-proximal", "pinky-finger-phalanx-intermediate", "pinky-finger-phalanx-distal", "pinky-finger-tip"];
+    /**
+     * three's `XREstimatedLight`: applies the AR light estimate to a directional
+     * and an ambient light target and restores the authored values when the
+     * estimate is lost. See `createXREstimatedLight`.
+     *
+     * @example
+     * import { xr } from "@aura3d/engine";
+     *
+     * declare const sun: { setLight?(patch: { intensity?: number; color?: string }): void };
+     * const light = xr.createEstimatedLight({ directional: sun, authored: { directional: { intensity: 1 } } });
+     * light.update({ direction: [0, 1, 0], intensity: [2, 2, 2], sphericalHarmonics: [] });
+     */
+    createEstimatedLight: typeof createXREstimatedLight;
+    /**
+     * Drives `xr.createEstimatedLight` from `app.xr`: estimates on each pose and
+     * restores on reset, hidden visibility and session end.
+     *
+     * @example
+     * import { createAuraApp, scene, xr } from "@aura3d/engine";
+     *
+     * const app = createAuraApp(document.querySelector("canvas")!, { scene: scene() });
+     * const light = xr.attachEstimatedLight(app.xr, { authored: { directional: { intensity: 1 } } });
+     * light.dispose();
+     */
+    attachEstimatedLight: typeof attachXREstimatedLight;
 }>;
 export { createAuraXRRuntime } from "./xrRuntime.js";
 export type { AuraXRLayerConstructor, AuraXRLayerInit, AuraXRRuntimeOptions, AuraXRWebGLBindingConstructor } from "./xrRuntime.js";
 export { attachXRSceneHelpers, createXRSceneHelpers } from "./XRSceneHelpers.js";
 export type { AuraXRSceneHelperOptions, AuraXRSceneHelpers, AuraXRVisual } from "./XRSceneHelpers.js";
 export { createXRInputRig, XR_HAND_JOINT_NAMES } from "./XRInputRig.js";
+export { attachXREstimatedLight, createXREstimatedLight, resolveXRLightEstimate } from "./XREstimatedLight.js";
+export type { AuraXREstimatedLight, AuraXREstimatedLightOptions, AuraXRLightEstimate, AuraXRLightTarget } from "./XREstimatedLight.js";
 export type { AuraXRControllerModelOptions, AuraXRHandJointName, AuraXRHandModelOptions, AuraXRInputEvent, AuraXRInputRig, AuraXRInputRigOptions, AuraXRInputSlot, AuraXRInputSlotEventMap, AuraXRNodeRegistryLike, AuraXRPointerOptions } from "./XRInputRig.js";
 export { createXRButton } from "./xrButton.js";
 export type { AuraXRButtonDocumentLike, AuraXRButtonElementLike, AuraXRButtonHandle, AuraXRButtonLabels, AuraXRButtonOptions, AuraXRButtonState } from "./xrButton.js";
 export { applyXRViewOverride, getXRViewCamera, setXRViewCamera } from "./xrViewOverride.js";
-export type { AuraXRDeviceBridge, AuraXREnterResult, AuraXREventMap, AuraXREventName, AuraXRFrameEvent, AuraXRMode, AuraXRRuntime, AuraXRSessionInit, AuraXRSessionProvenance, AuraXRViewCamera } from "./types.js";
+export type { AuraXRDeviceBridge, AuraXREnterResult, AuraXREventMap, AuraXREventName, AuraXRFrameEvent, AuraXRMode, AuraXRPoseEvent, AuraXRRuntime, AuraXRSessionInit, AuraXRSessionProvenance, AuraXRViewCamera } from "./types.js";
 //# sourceMappingURL=index.d.ts.map
 ```
 
@@ -483830,7 +486835,11 @@ export interface AuraXRSceneHelpers {
  * hardware support when an injected session was used.
  */
 export declare function createXRSceneHelpers(options?: AuraXRSceneHelperOptions): AuraXRSceneHelpers;
-/** Clear old-space visuals on reset; a subsequent frame recreates tracked visuals. */
+/**
+ * Update visuals on each pose (before the app simulates and before either eye
+ * draws) and clear old-space visuals on reset, hidden visibility and session
+ * end; a subsequent pose recreates tracked visuals.
+ */
 export declare function attachXRSceneHelpers(runtime: AuraXRRuntime, options?: AuraXRSceneHelperOptions): AuraXRSceneHelpers;
 //# sourceMappingURL=XRSceneHelpers.d.ts.map
 ```
@@ -484109,6 +487118,75 @@ export declare function createXRInputRig(options: AuraXRInputRigOptions): AuraXR
 //# sourceMappingURL=XRInputRig.d.ts.map
 ```
 
+### `./dist/engine/agent-api/xr/XREstimatedLight.d.ts`
+
+```ts
+import type { WebXRLightSample } from "../../../input/index.js";
+import type { AuraLightPatch } from "../nodes/types/runtime.js";
+import type { AuraXRRuntime } from "./types.js";
+/** Anything that can be retuned with a light patch, such as a light node handle from `app.nodes`. */
+export interface AuraXRLightTarget {
+    setLight?(patch: AuraLightPatch): unknown;
+}
+export interface AuraXREstimatedLightOptions {
+    /** Receives the primary light: aim direction, colour and intensity. */
+    readonly directional?: AuraXRLightTarget;
+    /** Receives the uniform (band 0) irradiance of the spherical harmonics as colour and intensity. */
+    readonly ambient?: AuraXRLightTarget;
+    /** Values written back when the estimate is lost, the reference space resets, the session ends or the helper is disposed. */
+    readonly authored?: {
+        readonly directional?: AuraLightPatch;
+        readonly ambient?: AuraLightPatch;
+    };
+    readonly onEstimationStart?: () => void;
+    readonly onEstimationEnd?: () => void;
+}
+/** A light estimate converted to the units a light patch takes. Colours are sRGB hex strings. */
+export interface AuraXRLightEstimate {
+    /** Unit vector the primary light shines along (from the light towards the scene); null when the device reports none. */
+    readonly direction: readonly [number, number, number] | null;
+    readonly color: string | null;
+    readonly intensity: number | null;
+    readonly ambientColor: string | null;
+    readonly ambientIntensity: number | null;
+    /** The nine RGB coefficients (27 numbers) as the device reported them. */
+    readonly sphericalHarmonics: readonly number[];
+}
+export interface AuraXREstimatedLight {
+    /** True while the latest frame carried a usable estimate. */
+    readonly estimating: boolean;
+    readonly estimate: AuraXRLightEstimate | null;
+    update(light: WebXRLightSample | null): void;
+    /** Write the authored values back and stop estimating until the next estimate. */
+    restore(): void;
+    dispose(): void;
+}
+/**
+ * three.js `XREstimatedLight` conversion: the intensity is the largest RGB
+ * channel (at least 1) and the colour is the RGB divided by it, so a bright
+ * estimate keeps its hue. The WebXR direction points from the scene to the
+ * light, so the aim is its negation.
+ */
+export declare function resolveXRLightEstimate(light: WebXRLightSample): AuraXRLightEstimate | null;
+/**
+ * Applies the AR light estimate of each frame to light targets and restores
+ * the authored values when the estimate goes away. Use `attachXREstimatedLight`
+ * to drive it from `app.xr`.
+ *
+ * @example
+ * import { xr } from "@aura3d/engine";
+ *
+ * declare const sun: { setLight?(patch: { intensity?: number; color?: string; direction?: readonly [number, number, number] }): void };
+ * const light = xr.createEstimatedLight({ directional: sun, authored: { directional: { intensity: 1, color: "#ffffff" } } });
+ * light.update({ direction: [0, 1, 0], intensity: [2, 2, 1], sphericalHarmonics: [] }); // sun aims straight down
+ * light.update(null); // estimate lost: the sun is restored
+ */
+export declare function createXREstimatedLight(options?: AuraXREstimatedLightOptions): AuraXREstimatedLight;
+/** Drive an estimated light from a runtime: estimate on each pose, restore on reset, hidden visibility and session end. */
+export declare function attachXREstimatedLight(runtime: AuraXRRuntime, options?: AuraXREstimatedLightOptions): AuraXREstimatedLight;
+//# sourceMappingURL=XREstimatedLight.d.ts.map
+```
+
 ### `./dist/engine/agent-api/xr/xrButton.d.ts`
 
 ```ts
@@ -484300,6 +487378,18 @@ export interface AuraXRFrameEvent {
     readonly sample: WebXRFrameSample;
     readonly provenance: AuraXRSessionProvenance;
 }
+/**
+ * Emitted once per XR frame after the input poses are sampled and before app
+ * simulation advances or either eye is drawn, so pose-driven nodes (the input
+ * rig, scene helpers) are current when the frame renders. A listener that
+ * exits or resets the reference space cancels the rest of that frame.
+ */
+export interface AuraXRPoseEvent {
+    /** XR high-resolution time in milliseconds. */
+    readonly time: number;
+    readonly sample: WebXRFrameSample;
+    readonly provenance: AuraXRSessionProvenance;
+}
 export interface AuraXREventMap {
     readonly sessionstart: {
         readonly mode: AuraXRMode;
@@ -484308,6 +487398,7 @@ export interface AuraXREventMap {
     readonly sessionend: {
         readonly mode: AuraXRMode;
     };
+    readonly pose: AuraXRPoseEvent;
     readonly frame: AuraXRFrameEvent;
     readonly error: {
         readonly code: string;
@@ -486371,7 +489462,7 @@ export declare class AuraBatchedMeshHandle extends AuraNodeBuilder<AuraBatchedNo
     deleteInstance(index: AuraBatchedMemberTarget): this;
     get count(): number;
     /** three.js `instanceMatrix.needsUpdate`-style explicit flush (uploads are per-frame already). */
-    set needsUpdate(_v: boolean);
+    set needsUpdate(v: boolean);
     /** Union bounding sphere over live instances (three.js `computeBoundingSphere`). */
     computeBoundingSphere(): {
         readonly center: readonly [number, number, number];
@@ -486717,6 +489808,8 @@ export declare class BatchedMeshState {
     setMatrixAt(target: AuraBatchedMemberTarget, matrix: Float32Array | readonly number[] | {
         readonly elements: ArrayLike<number>;
     }): void;
+    /** Publish direct edits of the dense matrix buffer. */
+    markInstanceMatricesUpdated(): void;
     getMatrixAt(reference: AuraBatchedMemberTarget, out?: Float32Array | number[]): Float32Array | number[];
     setColorAt(target: AuraBatchedMemberTarget, color: AuraColor | readonly number[]): void;
     getColorAt(reference: AuraBatchedMemberTarget, out?: number[]): number[];
@@ -486847,7 +489940,7 @@ export declare class AuraInstancedMeshHandle extends AuraNodeBuilder<AuraBatched
     getColorAt(index: number, out?: number[]): number[];
     setVisibleAt(index: number, visible: boolean): this;
     /** three.js-style explicit flush — uploads are per-frame; bumps the store version. */
-    set needsUpdate(_v: boolean);
+    set needsUpdate(v: boolean);
     /** Union bounding sphere: geometry bounds transformed by each live instance matrix. */
     computeBoundingSphere(): AuraInstancedMeshBoundingSphere;
     get boundingSphere(): AuraInstancedMeshBoundingSphere;
@@ -487283,10 +490376,10 @@ export interface AuraShadowMaterialOptions {
 /** `material.matcap`: also takes the per-material render-state options (see `AuraCarriedMaterialOptions`). */
 export declare function matcapMaterial(options: AuraMatcapMaterialOptions & AuraCarriedMaterialOptions): AuraMaterialSpec;
 /** Create an immutable native preview spec, not a custom-shader alias. */
-export declare function depthPreviewMaterial(options?: AuraDepthPreviewMaterialOptions & Pick<AuraMaterialRenderOptions, "polygonOffset" | "colorWrite" | "stencil">): AuraMaterialSpec;
+export declare function depthPreviewMaterial(options?: AuraDepthPreviewMaterialOptions & Pick<AuraMaterialRenderOptions, "polygonOffset" | "colorWrite" | "stencil"> & Pick<AuraCarriedMaterialOptions, "wireframe">): AuraMaterialSpec;
 export declare function normalMaterial(options?: AuraNormalMaterialOptions & AuraCarriedMaterialOptions): AuraMaterialSpec;
 export declare function distanceMaterial(options?: AuraDistanceMaterialOptions & AuraCarriedMaterialOptions): AuraMaterialSpec;
-export declare function shadowMaterial(options?: AuraShadowMaterialOptions & AuraMaterialRenderOptions): AuraMaterialSpec;
+export declare function shadowMaterial(options?: AuraShadowMaterialOptions & AuraMaterialRenderOptions & Pick<AuraCarriedMaterialOptions, "wireframe">): AuraMaterialSpec;
 export declare const material: {
     /**
      * threejs-parity SH-02 (L1): three-style custom shader material. `spec.glsl`
@@ -487306,7 +490399,7 @@ export declare const material: {
     /** Lane 514: lit floor with an animated water-caustic pattern (`AuraCausticsMaterialOptions`). */
     readonly caustics: (options?: Parameters<typeof causticsMaterial>[0] & AuraCarriedMaterialOptions) => AuraMaterialSpec;
     /** Lane 514: soft additive beam shader for a cone or cylinder (`AuraLightBeamMaterialOptions`). */
-    readonly lightBeam: (options?: Parameters<typeof lightBeamMaterial>[0] & AuraMaterialRenderOptions) => AuraMaterialSpec;
+    readonly lightBeam: (options?: Parameters<typeof lightBeamMaterial>[0] & AuraMaterialRenderOptions & Pick<AuraCarriedMaterialOptions, "wireframe">) => AuraMaterialSpec;
     /**
      * An unlit material that takes its whole look from one "material capture" image: each pixel is coloured by
      * looking up the surface normal, as seen from the camera, in `map`. Scene lights do not affect it. `map` is
@@ -487363,7 +490456,7 @@ export declare const material: {
      */
     readonly shadow: typeof shadowMaterial;
     /** Node material from a persistent graph or the existing TSL expression API. */
-    readonly node: (options: TslMaterialNodeOptions | ShaderGraphMaterialOptions) => AuraMaterialSpec;
+    readonly node: (options: (TslMaterialNodeOptions | ShaderGraphMaterialOptions) & Pick<AuraCarriedMaterialOptions, "wireframe">) => AuraMaterialSpec;
     /**
      * The general lit material: `color`, `roughness` (0 mirror-like to 1 matte, default 0.55) and `metalness` (0 or
      * 1 for most real surfaces, default 0; `metallic` is the same value). Defaults to a light grey (`#d7dee8`).
@@ -488918,8 +492011,8 @@ export {};
 
 ## @aura3d/engine/game/styles.css
 
-- Version: `5.8.1`
-- Packed identity: `archive:@aura3d/engine@5.8.1#contents-sha256=26dad906130cfb1f704a34327a2e33d4b999fdfa3bf1438dc330869b60ecc0b1`
+- Version: `5.9.0`
+- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=631689b7d1f5e66f5d638f7d49cad59f57213572835989b0b6ec76b2472b1b7b`
 
 ### Export conditions
 
@@ -488929,8 +492022,8 @@ This export has no TypeScript declaration (non-code or explicitly blocked target
 
 ## @aura3d/engine/game/util
 
-- Version: `5.8.1`
-- Packed identity: `archive:@aura3d/engine@5.8.1#contents-sha256=26dad906130cfb1f704a34327a2e33d4b999fdfa3bf1438dc330869b60ecc0b1`
+- Version: `5.9.0`
+- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=631689b7d1f5e66f5d638f7d49cad59f57213572835989b0b6ec76b2472b1b7b`
 
 ### Export conditions
 
@@ -488983,8 +492076,8 @@ export declare function nowSeconds(): number;
 
 ## @aura3d/engine/geometry-tools
 
-- Version: `5.8.1`
-- Packed identity: `archive:@aura3d/engine@5.8.1#contents-sha256=26dad906130cfb1f704a34327a2e33d4b999fdfa3bf1438dc330869b60ecc0b1`
+- Version: `5.9.0`
+- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=631689b7d1f5e66f5d638f7d49cad59f57213572835989b0b6ec76b2472b1b7b`
 
 ### Export conditions
 
@@ -490744,8 +493837,8 @@ export declare function createAuraTextGeometry(text: string, font: AuraTypeface,
 
 ## @aura3d/engine/input
 
-- Version: `5.8.1`
-- Packed identity: `archive:@aura3d/engine@5.8.1#contents-sha256=26dad906130cfb1f704a34327a2e33d4b999fdfa3bf1438dc330869b60ecc0b1`
+- Version: `5.9.0`
+- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=631689b7d1f5e66f5d638f7d49cad59f57213572835989b0b6ec76b2472b1b7b`
 
 ### Export conditions
 
@@ -492060,8 +495153,8 @@ export type { Gesture } from "./GestureRecognizer.js";
 
 ## @aura3d/engine/lighting
 
-- Version: `5.8.1`
-- Packed identity: `archive:@aura3d/engine@5.8.1#contents-sha256=26dad906130cfb1f704a34327a2e33d4b999fdfa3bf1438dc330869b60ecc0b1`
+- Version: `5.9.0`
+- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=631689b7d1f5e66f5d638f7d49cad59f57213572835989b0b6ec76b2472b1b7b`
 
 ### Export conditions
 
@@ -493025,8 +496118,8 @@ export declare function advancedLightingItemBinding(item: RenderItem, frame?: Ad
 
 ## @aura3d/engine/math
 
-- Version: `5.8.1`
-- Packed identity: `archive:@aura3d/engine@5.8.1#contents-sha256=26dad906130cfb1f704a34327a2e33d4b999fdfa3bf1438dc330869b60ecc0b1`
+- Version: `5.9.0`
+- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=631689b7d1f5e66f5d638f7d49cad59f57213572835989b0b6ec76b2472b1b7b`
 
 ### Export conditions
 
@@ -495909,8 +499002,8 @@ export declare class NURBSVolume {
 
 ## @aura3d/engine/media-node
 
-- Version: `5.8.1`
-- Packed identity: `archive:@aura3d/engine@5.8.1#contents-sha256=26dad906130cfb1f704a34327a2e33d4b999fdfa3bf1438dc330869b60ecc0b1`
+- Version: `5.9.0`
+- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=631689b7d1f5e66f5d638f7d49cad59f57213572835989b0b6ec76b2472b1b7b`
 
 ### Export conditions
 
@@ -496534,8 +499627,8 @@ export declare function createCloudRenderAdapter(options?: CreateCloudRenderAdap
 
 ## @aura3d/engine/physics
 
-- Version: `5.8.1`
-- Packed identity: `archive:@aura3d/engine@5.8.1#contents-sha256=26dad906130cfb1f704a34327a2e33d4b999fdfa3bf1438dc330869b60ecc0b1`
+- Version: `5.9.0`
+- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=631689b7d1f5e66f5d638f7d49cad59f57213572835989b0b6ec76b2472b1b7b`
 
 ### Export conditions
 
@@ -499190,8 +502283,8 @@ export {};
 
 ## @aura3d/engine/physics/solverless
 
-- Version: `5.8.1`
-- Packed identity: `archive:@aura3d/engine@5.8.1#contents-sha256=26dad906130cfb1f704a34327a2e33d4b999fdfa3bf1438dc330869b60ecc0b1`
+- Version: `5.9.0`
+- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=631689b7d1f5e66f5d638f7d49cad59f57213572835989b0b6ec76b2472b1b7b`
 
 ### Export conditions
 
@@ -500442,8 +503535,8 @@ export declare class PhysicsWorld {
 
 ## @aura3d/engine/physics/world
 
-- Version: `5.8.1`
-- Packed identity: `archive:@aura3d/engine@5.8.1#contents-sha256=26dad906130cfb1f704a34327a2e33d4b999fdfa3bf1438dc330869b60ecc0b1`
+- Version: `5.9.0`
+- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=631689b7d1f5e66f5d638f7d49cad59f57213572835989b0b6ec76b2472b1b7b`
 
 ### Export conditions
 
@@ -500705,8 +503798,8 @@ export declare const physicsLoadMode: "eager" | "on-demand" | "stripped";
 
 ## @aura3d/engine/procedural
 
-- Version: `5.8.1`
-- Packed identity: `archive:@aura3d/engine@5.8.1#contents-sha256=26dad906130cfb1f704a34327a2e33d4b999fdfa3bf1438dc330869b60ecc0b1`
+- Version: `5.9.0`
+- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=631689b7d1f5e66f5d638f7d49cad59f57213572835989b0b6ec76b2472b1b7b`
 
 ### Export conditions
 
@@ -501770,8 +504863,8 @@ export declare function rgbToHsv(r: number, g: number, b: number): {
 
 ## @aura3d/engine/renderer
 
-- Version: `5.8.1`
-- Packed identity: `archive:@aura3d/engine@5.8.1#contents-sha256=26dad906130cfb1f704a34327a2e33d4b999fdfa3bf1438dc330869b60ecc0b1`
+- Version: `5.9.0`
+- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=631689b7d1f5e66f5d638f7d49cad59f57213572835989b0b6ec76b2472b1b7b`
 
 ### Export conditions
 
@@ -501894,6 +504987,8 @@ export type { ConvexParityParams, ConvexPointInput } from "./geometry/Convex.js"
 export { edgesParityMesh } from "./geometry/Edges.js";
 export type { EdgesInput } from "./geometry/Edges.js";
 export { wireframeParityMesh } from "./geometry/Wireframe.js";
+export { wireframeGeometryBuildCount, wireframeGeometryFor, wireframeLineIndices } from "./geometry/WireframeGeometry.js";
+export { MATERIAL_WIREFRAME_PARAM, materialDrawsWireframe, setMaterialWireframe, wireframeRenderItem } from "./forward/WireframeDraw.js";
 export type { WireframeInput } from "./geometry/Wireframe.js";
 export { InstanceBuffer } from "./resources/InstanceBuffer.js";
 export { UniformBlock, FrameUniforms, layoutStd140, uniformBlockGlsl, AURA_FRAME_BINDING, AURA_LIGHTS_BINDING } from "./resources/UniformBlock.js";
@@ -502740,6 +505835,7 @@ export interface NativeAmbientOcclusionRequest {
         readonly falloff?: number;
         readonly directions?: number;
         readonly steps?: number;
+        readonly halfRes?: boolean;
         readonly multiBounce?: boolean;
         readonly fallbackStrength?: number;
     };
@@ -505574,7 +508670,7 @@ export declare class WebGPUDevice implements RenderDevice {
      */
     private executeNativeDofDisplayStage;
     /**
-     * The v2 S2 GTAO stage on the linear source: linear depth, half-resolution
+     * The v2 S2 GTAO stage on the linear source: linear depth, optional half-resolution
      * min/max depth, horizon AO, H/V bilateral denoise and the joint-bilateral
      * apply. Returns a caller-owned target in the source's format.
      */
@@ -507462,6 +510558,8 @@ export interface UVSphereGeometryOptions {
 }
 type LinePosition = readonly [number, number, number];
 type LineColor = readonly [number, number, number, number];
+/** Registers a callback that runs when any geometry is disposed, before it releases its buffers. */
+export declare function onGeometryDispose(hook: (geometry: Geometry) => void): void;
 /**
  * The vertex and index data of a drawable: one primary `VertexBuffer`, an optional `IndexBuffer`, a
  * topology (`"triangles"` by default) and local-space `bounds`, computed from the positions unless given.
@@ -510739,6 +513837,55 @@ export interface WireframeInput {
  */
 export declare function wireframeParityMesh(input: WireframeInput): ParityMesh;
 //# sourceMappingURL=Wireframe.d.ts.map
+```
+
+### `./dist/rendering/geometry/WireframeGeometry.d.ts`
+
+```ts
+import { Geometry } from "../Geometry.js";
+/** How many edge-line geometries have been built since the module loaded. */
+export declare function wireframeGeometryBuildCount(): number;
+/**
+ * The line indices of the triangle list `corners` (or of `vertexCount` sequential vertices): each undirected edge
+ * once, in first-encounter order. Edge identity is the pair of vertex indices, so two triangles that share an edge
+ * through the same two vertices draw it once; a seam that duplicates its vertices draws it once per side, on top of
+ * itself.
+ */
+export declare function wireframeLineIndices(corners: ArrayLike<number> | undefined, vertexCount: number): Uint32Array;
+/**
+ * The edge-line geometry of `source`, or `undefined` when `source` has no triangles to outline (it is already
+ * drawn as lines or points, or it is empty). The returned geometry shares the vertex streams of `source`.
+ */
+export declare function wireframeGeometryFor(source: Geometry): Geometry | undefined;
+/** Releases the edge-line geometry built for `source`, if any. The shared vertex streams stay with `source`. */
+export declare function releaseWireframeGeometry(source: Geometry): void;
+//# sourceMappingURL=WireframeGeometry.d.ts.map
+```
+
+### `./dist/rendering/forward/WireframeDraw.d.ts`
+
+```ts
+import type { Material, RenderState } from "../Material.js";
+import type { RenderItem } from "../ForwardPass.js";
+/** The material parameter that turns wireframe drawing on (1) or off (0 or unset). */
+export declare const MATERIAL_WIREFRAME_PARAM = "u_a3dWireframe";
+/** Turns wireframe drawing of `material` on or off. Returns true when the flag changed. */
+export declare function setMaterialWireframe(material: Material, wireframe: boolean): boolean;
+/** True when `material` (a material, or an instance of one) is drawn as wireframe. */
+export declare function materialDrawsWireframe(material: RenderItem["material"]): boolean;
+/**
+ * The render state the edge lines of a material are drawn with: the material's own state without culling (a line
+ * has no facing) and without polygon offset (it applies to filled triangles; WebGPU rejects a depth bias on lines).
+ * One state per material state, so the pipeline it selects is created once.
+ */
+export declare function wireframeLineState(state: RenderState): RenderState;
+/**
+ * The item to draw for `item`: `undefined` when its material does not ask for wireframe or its geometry has no
+ * triangles, else a copy of the item with the edge-line geometry. The copy is cached per source item while the
+ * edge-line geometry stays the same, so a steady frame allocates nothing.
+ */
+export declare function wireframeRenderItem(item: RenderItem): RenderItem | undefined;
+//# sourceMappingURL=WireframeDraw.d.ts.map
 ```
 
 ### `./dist/rendering/resources/InstanceBuffer.d.ts`
@@ -523899,7 +527046,7 @@ export interface RendererPostprocessPlanOptions {
     readonly ssr?: SSROptions | false;
     readonly taa?: TAAOptions | RendererTaaOptions | false;
     /** GU47 E-E: `targets` limits ink to the named nodes (read by `outlineTargetsOf`). */
-    readonly outline?: (OutlineOptions & Pick<OutlineTargetOptions, "targets">) | boolean;
+    readonly outline?: (OutlineOptions & Pick<OutlineTargetOptions, "targets" | "hiddenInkColor">) | boolean;
     readonly fxaa?: FXAAOptions | boolean;
     /** PRD-03 C-13: the assembled v2 pipeline bag (flag-on); also stamps `v2` on the transitional descriptors. */
     readonly pipeline?: unknown;
@@ -528242,13 +531389,13 @@ export interface PrefilterCubeSource {
 export interface PrefilterResult {
     readonly faceSize: number;
     readonly mipCount: number;
-    /** levels[0] is the source; levels[m] faceSize = max(PREFILTER_MIP_FLOOR, F >> m). */
+    /** levels[0] is the source; levels[m] faceSize = F >> m, down to the selected mip floor. */
     readonly levels: readonly {
         readonly faceSize: number;
         readonly faces: readonly Float32Array[];
     }[];
 }
-export declare function mipCountForFaceSize(faceSize: number): number;
+export declare function mipCountForFaceSize(faceSize: number, mipFloor?: number): number;
 /** (N−1)·r·(2−r), same curve three's PMREM uses for textureQueryLOD. */
 export declare function roughnessToLod(roughness: number, mipCount: number): number;
 export declare function lodToRoughness(lod: number, mipCount: number): number;
@@ -528272,6 +531419,7 @@ export declare function sampleCube(source: PrefilterCubeSource, dir: readonly [n
 export interface PrefilterOptions {
     /** Samples per output texel; 64 default (bake path uses 128). */
     readonly samples?: number;
+    readonly mipFloor?: number;
     readonly onProgress?: (level: number, face: number) => void;
 }
 /** Full chain: mip 0 = source copy; each later level is a GGX FIS integration from mip 0. */
@@ -528279,7 +531427,7 @@ export declare function prefilterCubeGGX(source: PrefilterCubeSource, options?: 
 /** One mip level: GGX FIS around each output direction, sampling the
  * source pyramid level whose texel footprint matches this roughness
  * (E3 parity gap; previously pointwise mip-0 nearest — see above). */
-export declare function prefilterLevelGGX(source: PrefilterCubeSource, size: number, roughness: number, samples: number, onFace?: (face: number) => void): Float32Array[];
+export declare function prefilterLevelGGX(source: PrefilterCubeSource, size: number, roughness: number, samples: number, onFace?: (face: number) => void, mipFloor?: number): Float32Array[];
 //# sourceMappingURL=cpuPrefilter.d.ts.map
 ```
 
@@ -528844,6 +531992,7 @@ export declare class Prd02ShadowSystem {
     /** One-time async warm-up so steady-state `programCompileCount` delta is 0. */
     precompile(frame: Omit<ShadowSystemFrame, "sun" | "localLights">): Promise<void>;
     get isPrecompiled(): boolean;
+    private fixedDirectionalDepthBatchSupported;
     /** T0-26: the sun cascade fits of the last `update` (bridge → legacy forward options). */
     cascadeFits(): readonly DirectionalCascadeFit[];
     /** Diagnostics for the C-31 `shadows` section (observed values only). */
@@ -529184,6 +532333,7 @@ export declare function depthUsesInstanceAttributes(item: {
     readonly shadowGeometry?: unknown;
     readonly drawRange?: unknown;
 }): boolean;
+export declare function withFixedDirectionalDepthBatch(item: RenderItem, key: ShadowCasterVariantKey, depthFeatures: readonly DepthVariantFeature[]): ShadowCasterVariantKey;
 export declare function registerPrd02DepthShader(library: ShaderLibrary): void;
 /**
  * Registers `prd02.depthInstancing`, `prd02.depthAlpha`, `prd02.depthSkinning`.
@@ -530506,6 +533656,10 @@ export interface GtaoOptions {
     /** §6.3: indirect-fraction fallback weight when `prd03.indirectFraction` is off. */
     readonly fallbackStrength: number;
 }
+export declare function gtaoTargetSize(width: number, height: number, halfRes?: boolean): {
+    width: number;
+    height: number;
+};
 /** §6.6 v2 bloom options. */
 export interface BloomOptionsV2 {
     /** Linear HDR threshold, [0, 64]. */
@@ -541711,7 +544865,7 @@ export { clipping, AuraClipGroup } from "./nodes/clipping.js";
 export type { AuraClipPlane, AuraClipScope, AuraClipOptions, AuraGlobalClipOptions, AuraClipGroupSnapshot } from "./nodes/clipping.js";
 export { cameras } from "./nodes/cameras.js";
 export { xr } from "./xr/index.js";
-export type { AuraXRButtonHandle, AuraXRButtonOptions, AuraXRDeviceBridge, AuraXREnterResult, AuraXREventMap, AuraXREventName, AuraXRFrameEvent, AuraXRMode, AuraXRRuntime, AuraXRSceneHelperOptions, AuraXRSceneHelpers, AuraXRSessionInit, AuraXRSessionProvenance, AuraXRVisual } from "./xr/index.js";
+export type { AuraXRButtonHandle, AuraXRButtonOptions, AuraXRDeviceBridge, AuraXREnterResult, AuraXREventMap, AuraXREventName, AuraXREstimatedLight, AuraXREstimatedLightOptions, AuraXRFrameEvent, AuraXRLightEstimate, AuraXRLightTarget, AuraXRMode, AuraXRPoseEvent, AuraXRRuntime, AuraXRSceneHelperOptions, AuraXRSceneHelpers, AuraXRSessionInit, AuraXRSessionProvenance, AuraXRVisual } from "./xr/index.js";
 export type { AuraCubeCameraNode, AuraCubeCameraOptions } from "./nodes/cameras.js";
 export type { ChaseOptions, ChaseRig, ChasePose, ChaseTarget, ChaseOffset, ChaseLag, ChaseFovKick, ChaseShake, ChaseVec3 } from "./nodes/chaseCamera.js";
 export { surfaces } from "./nodes/surfaces.js";
@@ -545107,11 +548261,8 @@ export declare function subclip(sourceClip: AnimationClip, name: string, startFr
  */
 export declare function trimClip(sourceClip: AnimationClip, start: number, end: number, name?: string): AnimationClip;
 /**
- * Remove interior keyframes
- * whose value equals both neighbors are redundant under linear/step
- * interpolation. Curved tracks and authored tangents are always preserved:
- * removing even a constant-valued key can change neighboring curves. The first and
- * last keys are always kept. Returns a new clip.
+ * Remove redundant interior keys from linear/step tracks. Curved tracks,
+ * authored tangents and custom interpolants are preserved. Returns a new clip.
  */
 export declare function optimize(clip: AnimationClip): AnimationClip;
 /**
@@ -545417,8 +548568,8 @@ export declare function trimTrack<T extends AnimationValue>(track: AnimationTrac
 export declare function validateTrack(track: AnimationTrack): boolean;
 /**
  * Removes keyframes that do not change the sampled curve: an interior key of a `linear` or `step`
- * track whose value equals both neighbours. Tracks with curved interpolation or authored tangents
- * are returned unchanged, because removing a key there changes the neighbouring segments.
+ * track whose value equals both neighbours. Tracks with curved interpolation, authored tangents
+ * or custom interpolants are returned unchanged.
  *
  * @example
  * import { AnimationTrack, optimizeTrack } from "@aura3d/engine/animation";
@@ -561238,6 +564389,12 @@ export interface AuraMaterialSpec {
         readonly specularColor?: 0 | 1;
         readonly transmission?: 0 | 1;
         readonly thickness?: 0 | 1;
+        /** UV set of `displacementMap`, default 0. */
+        readonly displacementMap?: 0 | 1;
+        /** UV set of `alphaMap`, default 0. */
+        readonly alphaMap?: 0 | 1;
+        /** UV set of `lightMap`, default 1 (the second set). */
+        readonly lightMap?: 0 | 1;
     };
     /** Per-slot UV transforms, passed through to the native per-slot transform uniforms. */
     readonly texTransforms?: {
@@ -561335,6 +564492,92 @@ export interface AuraMaterialSpec {
     readonly flatShading?: boolean;
     /** Faces that cast this material's shadow: `"front"`, `"back"` or `"double"` (three.js `shadowSide`). Default: the faces the material shows. */
     readonly shadowSide?: import("./materialRenderOptions.js").AuraMaterialRenderOptions["shadowSide"];
+    /**
+     * `true` draws the edges of the mesh's triangles as lines and leaves the faces empty (three.js `wireframe`). The
+     * lines use the material's own colour, lighting and depth state, and can be switched on a live material with
+     * `handle.setMaterial`. Lines are one pixel wide: WebGL2 and WebGPU do not draw wider ones (use `lines.fat` for a
+     * thick outline). Shadows are still cast by the solid mesh. Default `false`.
+     *
+     * @example
+     * import { material, primitives, scene } from "@aura3d/engine";
+     *
+     * const cage = primitives.sphere({ size: 2, material: material.pbr({ color: "#7dd3fc", unlit: true, wireframe: true }) });
+     * scene().add(cage);
+     */
+    readonly wireframe?: boolean;
+    /**
+     * Height map that moves each vertex along its normal by `red * displacementScale + displacementBias` (three.js
+     * `displacementMap`). The mesh needs enough vertices to show it, and the shadow it casts follows the moved shape.
+     * Takes a texture handle. Lit materials only.
+     *
+     * @example
+     * ```ts
+     * import { material, primitives, texture } from "@aura3d/engine";
+     * const height = texture.data({ width: 2, height: 1, data: new Uint8Array([0, 0, 0, 255, 255, 255, 255, 255]) });
+     * const relief = primitives.plane({ params: { widthSegments: 64, heightSegments: 64 }, material: material.pbr({ displacementMap: height, displacementScale: 0.3 }) });
+     * ```
+     */
+    readonly displacementMap?: AuraTextureRef;
+    /**
+     * Distance in mesh units that a white `displacementMap` texel moves a vertex (three.js `displacementScale`). Default 1.
+     *
+     * @example
+     * ```ts
+     * import { material, texture } from "@aura3d/engine";
+     * const height = texture.data({ width: 1, height: 1, data: new Uint8Array([128, 128, 128, 255]) });
+     * const shallow = material.pbr({ displacementMap: height, displacementScale: 0.05 });
+     * ```
+     */
+    readonly displacementScale?: number;
+    /**
+     * Distance added to every displaced vertex, so a mid-grey map can leave the surface in place (three.js
+     * `displacementBias`). Default 0.
+     *
+     * @example
+     * ```ts
+     * import { material, texture } from "@aura3d/engine";
+     * const height = texture.data({ width: 1, height: 1, data: new Uint8Array([128, 128, 128, 255]) });
+     * const centred = material.pbr({ displacementMap: height, displacementScale: 0.2, displacementBias: -0.1 });
+     * ```
+     */
+    readonly displacementBias?: number;
+    /**
+     * Opacity map: its green channel multiplies the material's alpha (three.js `alphaMap`). It shows with blending
+     * (`opacity` below 1 or `alphaMode: "blend"`) or with an alpha cutoff. Takes a texture handle. Lit materials only.
+     *
+     * @example
+     * ```ts
+     * import { material, texture } from "@aura3d/engine";
+     * const mask = texture.data({ width: 2, height: 1, data: new Uint8Array([0, 255, 0, 255, 0, 0, 0, 255]) });
+     * const decal = material.pbr({ color: "#ff5533", alphaMap: mask, alphaMode: "blend" });
+     * ```
+     */
+    readonly alphaMap?: AuraTextureRef;
+    /**
+     * Baked lighting added to the surface's diffuse light (three.js `lightMap`). It reads the second UV set unless
+     * `texCoords: { lightMap: 0 }` says otherwise, and the first set on a mesh that has only one. Takes a texture
+     * handle. Lit materials only.
+     *
+     * @example
+     * ```ts
+     * import { material, texture } from "@aura3d/engine";
+     * const bake = texture.data({ width: 2, height: 1, data: new Uint8Array([255, 255, 255, 255, 0, 0, 0, 255]) });
+     * const wall = material.pbr({ color: "#cccccc", lightMap: bake, lightMapIntensity: 2 });
+     * ```
+     */
+    readonly lightMap?: AuraTextureRef;
+    /**
+     * Scale of `lightMap` (three.js `lightMapIntensity`). A white texel at intensity 1 adds `colour / pi` to a
+     * non-metal surface, as in three.js. Default 1.
+     *
+     * @example
+     * ```ts
+     * import { material, texture } from "@aura3d/engine";
+     * const bake = texture.data({ width: 1, height: 1, data: new Uint8Array([255, 255, 255, 255]) });
+     * const dim = material.pbr({ lightMap: bake, lightMapIntensity: 0.5 });
+     * ```
+     */
+    readonly lightMapIntensity?: number;
 }
 /**
  * GU47 E-D (PRD §3.1): `rim: { color, power?, intensity? }`. Adds `color * intensity * (1 - N·V)^power` to the
@@ -561885,6 +565128,8 @@ export interface AuraEffectNode extends AuraTransformSpec {
     readonly decay?: number;
     readonly density?: number;
     readonly color?: AuraColor;
+    /** Color of occluded silhouettes in a targeted outline. Requires scene depth. */
+    readonly hiddenInkColor?: AuraColor;
     readonly speed?: number;
     readonly wind?: AuraVec3;
     readonly particleCount?: number;
@@ -563588,7 +566833,7 @@ export interface AuraDiagnostics {
     readonly quality?: unknown;
     readonly appliedLook?: import("../../contracts/diagnostics.js").AppliedLookReport;
     readonly frameTiming?: unknown;
-    readonly look?: unknown;
+    readonly look?: import("../../contracts/looks.js").AuraLookDiagnostics;
     readonly degradations?: readonly import("../../contracts/compiler.js").AuraDegradation[];
     readonly compiledFeatures?: readonly string[];
     readonly qrFlags?: readonly string[];
@@ -563803,6 +567048,17 @@ export interface AuraCustomMaterialSpec {
     readonly blendEquation?: import("./materialRenderOptions.js").AuraMaterialRenderOptions["blendEquation"];
     /** Faces that cast this material's shadow: `"front"`, `"back"` or `"double"` (three.js `shadowSide`). Default: the faces `side` shows. */
     readonly shadowSide?: import("./materialRenderOptions.js").AuraMaterialRenderOptions["shadowSide"];
+    /**
+     * `true` draws the edges of the mesh's triangles as lines with this shader and leaves the faces empty (three.js
+     * `wireframe`). Lines are one pixel wide. Default `false`.
+     *
+     * @example
+     * import { material, primitives, scene } from "@aura3d/engine";
+     *
+     * const shader = { glsl: { fragment: "out vec4 outColor; void main() { outColor = vec4(0.2, 1.0, 0.6, 1.0); }" } };
+     * scene().add(primitives.box({ material: material.custom({ ...shader, wireframe: true }) }));
+     */
+    readonly wireframe?: boolean;
 }
 export type AuraIndexArray = Uint16Array | Uint32Array | readonly number[];
 export type AuraAttributeArray = Float32Array | readonly number[] | readonly AuraVec3[] | readonly (readonly [number, number])[];
@@ -568729,6 +571985,7 @@ export declare function asRuntimeCompiled(compiled: CompiledScene): RuntimeCompi
  */
 import type { RegistryEntry } from "../../rendering/contracts/index.js";
 import type { AuraApp } from "../agent-api/nodes/types/runtime.js";
+import type { AuraRendererDiagnosticReport } from "../agent-api/nodes/types.js";
 /**
  * The look a mounted app is rendering with, as the engine assembles it for `app.diagnostics().appliedLook` when that
  * diagnostics section is enabled: exposure, tone mapping, environment intensity and background kind, the shadow
@@ -568763,7 +572020,7 @@ export interface ShadowReport {
 export interface DiagnosticsSection<T = unknown> extends RegistryEntry {
     readonly id: string;
     readonly key: AuraDiagnosticsSectionKey;
-    collect(app: AuraApp): T;
+    collect(app: AuraApp, renderer?: AuraRendererDiagnosticReport): T;
 }
 export type AuraDiagnosticsSectionKey = "output" | "resolution" | "programs" | "frameAllocations" | "lighting" | "shadows" | "post" | "exposure" | "materials" | "assets" | "animation" | "effects" | "atmosphere" | "camera" | "loop" | "game" | "world" | "frame" | "renderer.batching" | "quality" | "appliedLook" | "frameTiming" | "look" | "degradations" | "compiledFeatures" | "qrFlags";
 export declare function registerDiagnosticsSection<T>(section: DiagnosticsSection<T>): () => void;
@@ -569875,6 +573132,7 @@ export declare class StubLightingRuntime implements AuraLightingRuntime {
  */
 import type { PrdId } from "../../rendering/contracts/index.js";
 import type { AuraSceneSnapshot, AuraColor, AuraAssetRef } from "../agent-api/nodes/types.js";
+import type { AuraLookReport } from "../agent-api/looks/lookReport.js";
 import type { AuraBiomeId } from "./world.js";
 import type { AppliedLookReport } from "./diagnostics.js";
 import type { AuraDirectionalShadowOptions } from "./lighting.js";
@@ -569985,6 +573243,7 @@ export interface AuraLookDiagnostics {
     readonly expansion: "v1-contracts" | "v0-current-engine" | "none";
     readonly missingContracts: readonly ("world.biome" | "environments.preset" | "output.preset" | "quality.auto" | "lights.hemisphere")[];
     readonly lint: readonly AuraLookLintFinding[];
+    readonly report?: AuraLookReport;
 }
 export {};
 //# sourceMappingURL=looks.d.ts.map
@@ -570091,6 +573350,17 @@ export interface AuraModelMaterialOverride {
      * scene().add(model(rock, { materialOverrides: [{ flatShading: true }] }));
      */
     readonly flatShading?: boolean;
+    /**
+     * `true` draws the edges of the material's triangles as one-pixel lines (three.js `wireframe`). Like `flatShading`
+     * it can also be changed after load with `handle.materials.setMaterialOverrides`.
+     *
+     * @example
+     * import { model, scene, type AuraAssetRef } from "@aura3d/engine";
+     *
+     * declare const robot: AuraAssetRef<"model">;
+     * scene().add(model(robot, { materialOverrides: [{ target: "Shell", wireframe: true }] }));
+     */
+    readonly wireframe?: boolean;
 }
 export interface AuraResolvedMaterialInfo {
     readonly name: string;
@@ -573073,6 +576343,10 @@ interface GLTFLight {
         readonly outerConeAngle?: number;
     };
 }
+/**
+ * The top-level object of a glTF 2.0 JSON document, as parsed from a `.gltf` file or the JSON chunk of a
+ * `.glb`. Indices refer to the arrays of the same document. Nothing in it has been validated.
+ */
 export interface GLTFJson {
     readonly asset?: {
         readonly version?: string;
@@ -573108,6 +576382,11 @@ export interface GLTFJson {
         };
     };
 }
+/**
+ * One glTF mesh primitive with its vertex data read into plain arrays, one row per vertex. Strips, fans and
+ * line loops are already expanded, so `indices`, when present, lists separate points, line segments or triangles.
+ * An attribute the primitive does not have is an empty array.
+ */
 export interface GLTFMeshAsset {
     /**
      * Key of this mesh primitive in the geometry, morph-target and skin lookups; distinct within one asset. It is the
@@ -573169,6 +576448,7 @@ export interface GLTFMorphTargetAsset {
     readonly normals: readonly (readonly [number, number, number])[];
     readonly tangents: readonly (readonly [number, number, number])[];
 }
+/** Size and local-space bounding box of one mesh primitive. `indexCount` is 0 for a primitive without indices. */
 export interface GLTFGeometryAsset {
     readonly vertexCount: number;
     readonly indexCount: number;
@@ -573177,6 +576457,11 @@ export interface GLTFGeometryAsset {
         readonly max: readonly [number, number, number];
     };
 }
+/**
+ * What a loaded document contains and what the loader could not use: feature tags, the extensions it
+ * declares, counts of meshes, vertices, materials, textures, animations and skins, and which compression
+ * schemes it uses. Check `unsupportedExtensions` and `unsupportedFeatures` before assuming the asset renders as authored.
+ */
 export interface GLTFLoaderDiagnostics {
     readonly schemaVersion: "gltf-loader-diagnostics";
     readonly features: readonly string[];
@@ -573246,6 +576531,21 @@ export declare function inspectRequiredEmissiveDefaultTrackLoss(lookup: GLTFAsse
     readonly pointer: string;
     readonly message: string;
 } | undefined;
+/**
+ * A loaded glTF document held as CPU data: images, materials, meshes, cameras, lights, skins and animation
+ * clips. It owns no GPU resources. `createScene()` builds a new scene graph from it each time, and the loader
+ * that produced it must `dispose` it, after which both methods throw.
+ *
+ * @example
+ * import { GLTFLoader, LoadContext, type GLTFAsset } from "@aura3d/engine/assets";
+ *
+ * const loader = new GLTFLoader();
+ * const asset: GLTFAsset = await loader.load({ url: "/models/shoe.glb" }, new LoadContext());
+ * console.log(asset.scenes.map((scene) => scene.name), asset.materialVariants.map((variant) => variant.name));
+ * const scene = asset.createScene({ materialVariant: asset.materialVariants[0]?.name });
+ * console.log(scene.root.children.length);
+ * loader.dispose(asset);
+ */
 export interface GLTFAsset {
     readonly url: string;
     readonly disposed: boolean;
@@ -573299,7 +576599,12 @@ export interface GLTFAsset {
     readonly animations: readonly AnimationClip[];
     /** @internal Images whose authored texture transforms have required pointer channels. */
     readonly requiredTextureAnimationTargets?: readonly GLTFRequiredTextureAnimationTarget[];
+    /**
+     * Build a new scene graph for one scene of the document. The caller owns the returned scene. Throws when the
+     * asset is disposed, the scene index or name does not exist, or the material variant is not defined.
+     */
     createScene(options?: GLTFSceneCreateOptions): Scene;
+    /** A JSON-safe copy of the asset, with image bytes replaced by their length. Throws when the asset is disposed. */
     toJSON(): SerializedGLTFAsset;
 }
 /** @internal Source identity needed to validate a required texture animation after decoding. */
@@ -573311,11 +576616,19 @@ export interface GLTFRequiredTextureAnimationTarget {
     readonly textureIndex: number;
     readonly imageIndex: number;
 }
+/**
+ * Which scene of the document to build and which material variant to apply. Without `sceneIndex` or
+ * `sceneName` the document's default scene is used. Passing both throws.
+ */
 export interface GLTFSceneCreateOptions {
     readonly materialVariant?: string;
     readonly sceneIndex?: number;
     readonly sceneName?: string;
 }
+/**
+ * One image of the document. `data` holds the encoded bytes for buffer-view and `data:` images, and for
+ * external images when the load had an integrity policy. Otherwise the image is fetched from `uri` when render resources are created.
+ */
 export interface GLTFImageAsset {
     readonly name: string;
     readonly uri?: string;
@@ -573326,22 +576639,29 @@ export interface GLTFImageAsset {
 export declare function gltfImageRequestOptions(asset: GLTFAsset, uri: string, overrides?: AssetRequestOptions): AssetRequestOptions;
 /** @internal Deferred image loads retain the document subscriber's progress callback. */
 export declare function gltfImageRequestProgress(asset: GLTFAsset): AssetLoadRequest["onProgress"];
+/** One glTF texture: the index of its image in `images`, the index of its sampler, and that sampler resolved to filter and wrap modes. */
 export interface GLTFTextureAsset {
     readonly name: string;
     readonly source: number;
     readonly sampler?: number;
     readonly samplerDescriptor?: GLTFSamplerAsset;
 }
+/** One scene of the document: its name (`scene-<index>` when unnamed) and the indices of its root nodes. */
 export interface GLTFSceneAsset {
     readonly name: string;
     readonly nodeIndices: readonly number[];
 }
+/** Filtering and wrapping of a texture. A sampler that omits a field gets trilinear minification, linear magnification and `"repeat"`. */
 export interface GLTFSamplerAsset {
     readonly minFilter: "nearest" | "linear" | "nearest-mipmap-nearest" | "linear-mipmap-nearest" | "nearest-mipmap-linear" | "linear-mipmap-linear";
     readonly magFilter: "nearest" | "linear";
     readonly addressU: "clamp-to-edge" | "repeat" | "mirror-repeat";
     readonly addressV: "clamp-to-edge" | "repeat" | "mirror-repeat";
 }
+/**
+ * One glTF material with every factor resolved to its value or the glTF default, and each texture reference
+ * resolved to texture, image and UV-set indices. Extension blocks are present only when the document has them.
+ */
 export interface GLTFMaterialAsset {
     /**
      * Unique within the asset. glTF material names are not unique (the Khronos
@@ -573393,15 +576713,18 @@ export interface GLTFDocumentMetadata {
     /** JSON extras as parsed from the document; consumers must treat it as untrusted data. */
     readonly extras?: unknown;
 }
+/** One `KHR_materials_variants` variant. Pass its `name` as `materialVariant` to `createScene`. */
 export interface GLTFMaterialVariantAsset {
     readonly name: string;
 }
+/** For one mesh primitive, the material it uses when a given variant is selected. */
 export interface GLTFMaterialVariantMappingAsset {
     readonly variantIndex: number;
     readonly variant: string;
     readonly materialIndex: number;
     readonly material: string;
 }
+/** `KHR_materials_clearcoat` values of a material: layer strength and roughness from 0 to 1, with optional textures. */
 export interface GLTFClearcoatMaterialExtension {
     readonly factor: number;
     readonly texture?: GLTFResolvedTextureInfo;
@@ -573421,6 +576744,7 @@ export interface GLTFBumpMaterialExtension {
     readonly factor: number;
     readonly texture?: GLTFResolvedTextureInfo;
 }
+/** `KHR_materials_transmission` values of a material: the fraction of light passing through, from 0 to 1. */
 export interface GLTFTransmissionMaterialExtension {
     readonly factor: number;
     readonly texture?: GLTFResolvedTextureInfo;
@@ -573431,18 +576755,21 @@ export interface GLTFDiffuseTransmissionMaterialExtension {
     readonly colorFactor: readonly [number, number, number];
     readonly colorTexture?: GLTFResolvedTextureInfo;
 }
+/** `KHR_materials_volume` values of a material: thickness, and the colour and distance of absorption inside the volume. */
 export interface GLTFVolumeMaterialExtension {
     readonly thicknessFactor: number;
     readonly thicknessTexture?: GLTFResolvedTextureInfo;
     readonly attenuationDistance: number;
     readonly attenuationColor: readonly [number, number, number];
 }
+/** `KHR_materials_specular` values of a material: specular strength from 0 to 1 and a linear RGB tint. */
 export interface GLTFSpecularMaterialExtension {
     readonly factor: number;
     readonly texture?: GLTFResolvedTextureInfo;
     readonly colorFactor: readonly [number, number, number];
     readonly colorTexture?: GLTFResolvedTextureInfo;
 }
+/** The archived `KHR_materials_pbrSpecularGlossiness` values of a material. The loader also converts them to a metallic-roughness material. */
 export interface GLTFPBRSpecularGlossinessMaterialExtension {
     readonly diffuseFactor: readonly [number, number, number, number];
     readonly diffuseTexture?: GLTFResolvedTextureInfo;
@@ -573450,6 +576777,7 @@ export interface GLTFPBRSpecularGlossinessMaterialExtension {
     readonly glossinessFactor: number;
     readonly specularGlossinessTexture?: GLTFResolvedTextureInfo;
 }
+/** `KHR_materials_sheen` values of a material: a linear RGB sheen colour and its roughness from 0 to 1. */
 export interface GLTFSheenMaterialExtension {
     readonly colorFactor: readonly [number, number, number];
     readonly colorTexture?: GLTFResolvedTextureInfo;
@@ -573469,6 +576797,11 @@ export interface GLTFIridescenceMaterialExtension {
     readonly thicknessMaximum: number;
     readonly thicknessTexture?: GLTFResolvedTextureInfo;
 }
+/**
+ * One `KHR_lights_punctual` light definition. `color` is linear RGB and `intensity` is as authored. For point
+ * and spot lights, `authoredRange` distinguishes an unlimited glTF light from the scene's fallback `range` of 10.
+ * Spot cone angles are in radians (defaults 0 inner and pi / 4 outer).
+ */
 export interface GLTFLightAsset {
     readonly name: string;
     readonly type: "directional" | "point" | "spot";
@@ -573493,6 +576826,7 @@ export interface GLTFLightAsset {
      */
     readonly authoredRange?: number;
 }
+/** One glTF camera definition. `yfov` is in radians. A perspective camera without `zfar` gets 1000 and without `aspectRatio` gets 1. */
 export interface GLTFCameraAsset {
     readonly name: string;
     readonly type: "perspective" | "orthographic";
@@ -573509,6 +576843,10 @@ export interface GLTFCameraAsset {
         readonly zfar: number;
     };
 }
+/**
+ * A material's reference to a texture: its index in `textures`, the index of that texture's image in
+ * `images`, the UV set it samples, and its `KHR_texture_transform` when present.
+ */
 export interface GLTFResolvedTextureInfo {
     readonly texture: number;
     readonly image: number;
@@ -573520,6 +576858,7 @@ export interface GLTFResolvedTextureTransform {
     readonly scale: readonly [number, number];
     readonly rotation: number;
 }
+/** One glTF skin: joint node indices and names in palette order, inverse bind matrices, and a `Skeleton` built from them. */
 export interface GLTFSkinAsset {
     readonly name: string;
     readonly joints: readonly number[];
@@ -573530,6 +576869,10 @@ export interface GLTFSkinAsset {
     readonly jointBindMatrices: readonly Mat4[];
     readonly skinningPalette?: SkinningPalette;
 }
+/**
+ * The JSON-safe form of a {@link GLTFAsset} returned by `toJSON()`. Image bytes are reduced to `byteLength`,
+ * skeletons to plain bone records and animation clips to their serialized form.
+ */
 export interface SerializedGLTFAsset {
     readonly url: string;
     readonly loaderDiagnostics: GLTFLoaderDiagnostics;
@@ -573564,6 +576907,7 @@ export interface SerializedGLTFAsset {
     }[];
     readonly animations: readonly SerializedAnimationClip[];
 }
+/** What the loader tells a meshopt decoder about one compressed buffer view: how many elements of `byteStride` bytes to produce, and the meshopt mode and filter. */
 export interface GLTFMeshoptDecodeDescriptor {
     readonly bufferViewIndex: number;
     readonly byteStride: number;
@@ -573571,22 +576915,45 @@ export interface GLTFMeshoptDecodeDescriptor {
     readonly mode: "ATTRIBUTES" | "TRIANGLES" | "INDICES";
     readonly filter: "NONE" | "OCTAHEDRAL" | "QUATERNION" | "EXPONENTIAL" | "COLOR";
 }
+/** Callback that decompresses one meshopt-compressed buffer view and returns exactly `count * byteStride` bytes. Build one with {@link createMeshoptDecoder}. */
 export type GLTFMeshoptDecoder = (source: Uint8Array, descriptor: GLTFMeshoptDecodeDescriptor) => ArrayBuffer | Uint8Array | Promise<ArrayBuffer | Uint8Array>;
+/** What the loader tells a Draco decoder about one compressed primitive: where it is in the document and the Draco attribute id of each glTF attribute. */
 export interface GLTFDracoDecodeDescriptor {
     readonly meshIndex: number;
     readonly primitiveIndex: number;
     readonly bufferViewIndex: number;
     readonly attributes: Readonly<Record<string, number>>;
 }
+/** A Draco decoder's output: one row of numbers per vertex for each requested attribute, and triangle indices when the mesh has faces. */
 export interface GLTFDracoDecodedPrimitive {
     readonly attributes: Readonly<Record<string, readonly (readonly number[])[]>>;
     readonly indices?: readonly number[];
 }
+/** Callback that decodes one `KHR_draco_mesh_compression` primitive. Build one with {@link createDracoDecoder}. */
 export type GLTFDracoDecoder = (source: Uint8Array, descriptor: GLTFDracoDecodeDescriptor) => GLTFDracoDecodedPrimitive | Promise<GLTFDracoDecodedPrimitive>;
+/** Decoders for compressed geometry. A document that uses meshopt or Draco compression fails to load unless the matching decoder is supplied. */
 export interface GLTFLoaderOptions {
     readonly meshoptDecoder?: GLTFMeshoptDecoder;
     readonly dracoDecoder?: GLTFDracoDecoder;
 }
+/**
+ * Asset loader of type `"gltf"` for `.gltf` and `.glb` URLs and `data:model/gltf` URIs. It reads glTF 2.x:
+ * all seven primitive modes, sparse accessors, skins, morph targets, animations, cameras and the extensions
+ * in {@link GLTF_SUPPORTED_EXTENSION_NAMES}. A required extension outside
+ * {@link GLTF_REQUIRED_ACCEPTED_EXTENSION_NAMES}, another glTF version or a malformed document rejects the
+ * load. Optional content it cannot use is listed in `loaderDiagnostics`. Call `dispose(asset)` when done.
+ *
+ * @example
+ * import { AssetManager, GLTFLoader, type GLTFAsset } from "@aura3d/engine/assets";
+ *
+ * const manager = new AssetManager({ credentials: "omit" });
+ * manager.register(new GLTFLoader());
+ * const robot = await manager.load<GLTFAsset>("/models/robot.glb");
+ * const scene = robot.value.createScene();
+ * console.log(robot.value.meshes.length, robot.value.animations.length, scene.root.children.length);
+ * console.log(robot.value.loaderDiagnostics.unsupportedFeatures);
+ * await robot.release(); // disposes the asset
+ */
 export declare class GLTFLoader implements AssetLoader<GLTFAsset> {
     private readonly options;
     readonly type = "gltf";
@@ -573610,14 +576977,33 @@ export interface GLTFMaterialVariantSceneState {
  * Save step: validate a variant switch against the loaded variant list and produce the
  * persisted scene-state JSON value. Throws naming the variant when it is not defined —
  * no silent no-ops.
+ *
+ * @example
+ * import { GLTFLoader, LoadContext, serializeMaterialVariantSelection } from "@aura3d/engine/assets";
+ *
+ * const asset = await new GLTFLoader().load({ url: "/models/shoe.glb" }, new LoadContext());
+ * const state = serializeMaterialVariantSelection("midnight", asset.materialVariants);
+ * localStorage.setItem("shoe-variant", JSON.stringify(state)); // {"schemaVersion":"gltf-material-variant-state","selectedVariant":"midnight"}
  */
 export declare function serializeMaterialVariantSelection(selectedVariant: string | undefined, materialVariants: readonly GLTFMaterialVariantAsset[]): GLTFMaterialVariantSceneState;
 /**
  * Reload step: parse persisted scene-state JSON back into a selection the loader's scene
  * options (`selectedVariant`) accept. Throws on schema mismatch or unknown variant names.
+ *
+ * @example
+ * import { GLTFLoader, LoadContext, parseMaterialVariantSelection } from "@aura3d/engine/assets";
+ *
+ * const asset = await new GLTFLoader().load({ url: "/models/shoe.glb" }, new LoadContext());
+ * const saved: unknown = JSON.parse(localStorage.getItem("shoe-variant") ?? '{"schemaVersion":"gltf-material-variant-state"}');
+ * const materialVariant = parseMaterialVariantSelection(saved, asset.materialVariants);
+ * const scene = asset.createScene({ materialVariant });
  */
 export declare function parseMaterialVariantSelection(state: unknown, materialVariants: readonly GLTFMaterialVariantAsset[]): string | undefined;
 declare const GLTF_MESHOPT_EXTENSION_NAMES: readonly ["EXT_meshopt_compression", "KHR_meshopt_compression"];
+/**
+ * Running totals that {@link normalizeSkinWeights} adds to: vertices bound rigidly to the first joint
+ * because their usable weights were effectively zero, and vertices whose weights were rescaled.
+ */
 export interface SkinWeightNormalizationStats {
     degenerate: number;
     rescaled: number;
@@ -573637,6 +577023,14 @@ export interface SkinWeightNormalizationStats {
  * Component proportions are preserved regardless of the source accessor
  * componentType (FLOAT 5126, or normalized UNSIGNED_BYTE 5121 / UNSIGNED_SHORT
  * 5123), so integer-encoded weights normalize correctly without extra handling.
+ *
+ * @example
+ * import { normalizeSkinWeights } from "@aura3d/engine/assets";
+ *
+ * const stats = { degenerate: 0, rescaled: 0 };
+ * normalizeSkinWeights([2, 2, 0, 0], stats); // [0.5, 0.5, 0, 0]
+ * normalizeSkinWeights([0, 0, 0, 0], stats); // [1, 0, 0, 0]
+ * console.log(stats); // { degenerate: 1, rescaled: 1 }
  */
 export declare function normalizeSkinWeights(weights: readonly [number, number, number, number], stats?: SkinWeightNormalizationStats): readonly [number, number, number, number];
 /**
@@ -573662,7 +577056,37 @@ export interface GLTFAnimationPointerBinding {
     readonly target: string;
     readonly valueType: TrackValueType;
 }
+/**
+ * Maps a `KHR_animation_pointer` JSON pointer to the animation track target the runtime uses, and the value
+ * type of that track. Returns `undefined` for a pointer outside the supported subset or one that names a
+ * missing node, material or light. It reads the document only and performs no I/O.
+ *
+ * @example
+ * import { resolveAnimationPointerBinding, type GLTFJson } from "@aura3d/engine/assets";
+ *
+ * const json: GLTFJson = { asset: { version: "2.0" }, nodes: [{ name: "door" }], materials: [{ name: "paint" }] };
+ * resolveAnimationPointerBinding(json, "/nodes/0/rotation");
+ * // { pointer: "/nodes/0/rotation", target: "door.rotation", valueType: "quaternion" }
+ * resolveAnimationPointerBinding(json, "/cameras/0/perspective/yfov"); // undefined
+ */
 export declare function resolveAnimationPointerBinding(json: GLTFJson, pointer: string): GLTFAnimationPointerBinding | undefined;
+/**
+ * Downloads a glTF document, buffer or image under the request's policy. Concurrent calls for the same URL
+ * with the same shareable request identity use one transport, and each caller receives its own copy of the
+ * bytes. An HTTP error rejects with `describeFailure(status)` as the message and a `status` property. A
+ * network failure is retried once with `cache: "no-store"`. Aborting rejects only that caller.
+ *
+ * @example
+ * import { fetchGltfBytesShared } from "@aura3d/engine/assets";
+ *
+ * const bytes = await fetchGltfBytesShared(
+ *   "https://cdn.example.com/models/robot.glb",
+ *   "document",
+ *   { url: "https://cdn.example.com/models/robot.glb", credentials: "omit", onProgress: (event) => console.log(event.loadedBytes) },
+ *   (status) => `robot.glb request failed with ${status}`
+ * );
+ * console.log(bytes.byteLength);
+ */
 export declare function fetchGltfBytesShared(url: string, phase: AssetLoadProgress["phase"], request: AssetLoadRequest, describeFailure: (status: number) => string): Promise<ArrayBuffer>;
 /**
  * Resolve a non-data glTF dependency URI against its document. Unparsable
@@ -573684,6 +577108,18 @@ export interface GLBDocumentInspection {
     readonly jsonChunkBytes: number;
     readonly byteLength: number;
 }
+/**
+ * Reads the header and JSON chunk of a binary glTF (GLB version 2) container. It throws when the buffer is
+ * shorter than 20 bytes, the magic or version is wrong, the declared length differs from the buffer length,
+ * or the chunk layout is malformed. It does not validate the glTF document or return its binary chunk. `url` is only a label.
+ *
+ * @example
+ * import { parseGlbDocument } from "@aura3d/engine/assets";
+ *
+ * const data = await (await fetch("/models/robot.glb")).arrayBuffer();
+ * const { json, version, jsonChunkBytes, byteLength } = parseGlbDocument(data, "/models/robot.glb");
+ * console.log(version, jsonChunkBytes, byteLength, json.meshes?.length, json.extensionsUsed);
+ */
 export declare function parseGlbDocument(data: ArrayBuffer, url?: string): GLBDocumentInspection;
 export declare function parseGLTFRuntimeMaterialKey(key: string): GLTFRuntimeMaterialKey;
 export {};
@@ -574042,8 +577478,19 @@ export {};
 ### `./dist/assets/GLTFExtensionSupport.d.ts`
 
 ```ts
+/** The area of glTF an extension affects. */
 export type GLTFExtensionSupportFamily = "texture" | "geometry" | "material" | "animation" | "scene" | "compression";
+/**
+ * Overall support level of an extension: `"runtime-supported"` is supported beyond diagnostics, `"decoder-required"`
+ * needs a decoder, `"parsed-with-limits"` is read and mapped with the limits listed on
+ * its entry, `"diagnostic-only"` is recognised and reported, and `"unsupported"` is not known to the loader.
+ */
 export type GLTFExtensionSupportStatus = "runtime-supported" | "decoder-required" | "parsed-with-limits" | "diagnostic-only" | "unsupported";
+/**
+ * What the loader does with one glTF extension, stage by stage. `requiredAccepted` says whether a document
+ * that lists the extension under `extensionsRequired` still loads. `knownLimits` describes, in sentences,
+ * what is not covered.
+ */
 export interface GLTFExtensionSupportEntry {
     readonly name: string;
     readonly family: GLTFExtensionSupportFamily;
@@ -574060,6 +577507,10 @@ export interface GLTFExtensionSupportEntry {
     readonly decoder?: "draco" | "meshopt" | "ktx2-basis";
     readonly knownLimits: readonly string[];
 }
+/**
+ * The support entries for the extensions one document declares, grouped by status, plus the names that are
+ * not supported at all (`unsupportedUsed`) and the required ones that make the load fail (`unsupportedRequired`).
+ */
 export interface GLTFExtensionSupportEvaluation {
     readonly schemaVersion: "gltf-extension-support";
     readonly requested: readonly GLTFExtensionSupportEntry[];
@@ -574072,15 +577523,53 @@ export interface GLTFExtensionSupportEvaluation {
     readonly notAcceptedUsed: readonly string[];
     readonly decoderRequired: readonly GLTFExtensionSupportEntry[];
 }
+/**
+ * One entry per glTF extension the loader knows, with its support level at parse, runtime and render time
+ * and its known limits. An extension that is absent from this list is not supported.
+ *
+ * @example
+ * import { GLTF_EXTENSION_SUPPORT_MATRIX } from "@aura3d/engine/assets";
+ *
+ * const needDecoder = GLTF_EXTENSION_SUPPORT_MATRIX.filter((entry) => entry.decoder !== undefined);
+ * for (const entry of needDecoder) console.log(entry.name, entry.decoder, entry.knownLimits[0]);
+ */
 export declare const GLTF_EXTENSION_SUPPORT_MATRIX: readonly GLTFExtensionSupportEntry[];
 /** Recognized loader extensions; inclusion does not imply complete runtime or render support. */
 export declare const GLTF_SUPPORTED_EXTENSION_NAMES: string[];
+/** Names of the extensions whose status is `"runtime-supported"`. */
 export declare const GLTF_RUNTIME_SUPPORTED_EXTENSION_NAMES: readonly string[];
+/** Names of the extensions that need a Draco, meshopt or KTX2 decoder during loading or render-resource creation. */
 export declare const GLTF_DECODER_REQUIRED_EXTENSION_NAMES: readonly string[];
+/** Names of the extensions that are read and mapped to materials or animation with documented limits. */
 export declare const GLTF_PARSED_WITH_LIMITS_EXTENSION_NAMES: readonly string[];
+/** Names of the extensions that are recognised and reported but not applied. Empty when the matrix has no such entry. */
 export declare const GLTF_DIAGNOSTIC_ONLY_EXTENSION_NAMES: readonly string[];
+/** Names of the extensions a document may list under `extensionsRequired`. Any other required extension makes {@link GLTFLoader} reject the document. */
 export declare const GLTF_REQUIRED_ACCEPTED_EXTENSION_NAMES: string[];
+/**
+ * Looks up one extension by its exact name. An unknown name returns an entry with status `"unsupported"` and
+ * `requiredAccepted: false`, never `undefined`.
+ *
+ * @example
+ * import { getGLTFExtensionSupport } from "@aura3d/engine/assets";
+ *
+ * const basis = getGLTFExtensionSupport("KHR_texture_basisu");
+ * console.log(basis.status, basis.decoder); // "decoder-required" "ktx2-basis"
+ * console.log(getGLTFExtensionSupport("VENDOR_custom").status); // "unsupported"
+ */
 export declare function getGLTFExtensionSupport(name: string): GLTFExtensionSupportEntry;
+/**
+ * Classifies the `extensionsUsed` and `extensionsRequired` lists of a glTF document against the support
+ * matrix. {@link GLTFLoader} runs this on every load, rejects when `unsupportedRequired` is not empty, and
+ * puts the result in `loaderDiagnostics.extensionSupport`.
+ *
+ * @example
+ * import { evaluateGLTFExtensionSupport } from "@aura3d/engine/assets";
+ *
+ * const report = evaluateGLTFExtensionSupport(["KHR_draco_mesh_compression", "VENDOR_custom"], ["KHR_draco_mesh_compression"]);
+ * console.log(report.decoderRequired.map((entry) => entry.decoder)); // ["draco"]
+ * console.log(report.unsupportedUsed, report.unsupportedRequired);   // ["VENDOR_custom"] []
+ */
 export declare function evaluateGLTFExtensionSupport(extensionsUsed?: readonly string[], extensionsRequired?: readonly string[]): GLTFExtensionSupportEvaluation;
 //# sourceMappingURL=GLTFExtensionSupport.d.ts.map
 ```
@@ -582082,6 +585571,10 @@ export interface TypedGLBActorMaterialOverride {
     readonly sheenRoughness?: number;
     /** r187 parity (s04b): the flat-normal program variant (`u_flatShading`), on lit generated-program materials. */
     readonly flatShading?: boolean;
+    /** r187 parity (s04b): draw the triangle edges as lines (three.js `wireframe`). */
+    readonly wireframe?: boolean;
+    /** The model material spec supplying the displacement, alpha and light maps. */
+    readonly standardSlots?: AuraMaterialSpec;
 }
 /** `rim: { color, power?, intensity? }` → linear colour, power 0.1..16 (default 3), intensity 0..16 (default 1). */
 export declare function lowerMaterialRim(rim: AuraMaterialRimSpec | undefined): LoweredMaterialRim | undefined;
@@ -583387,9 +586880,9 @@ export interface SceneRaycastOptions {
      */
     readonly unsupported?: "skip" | "error" | ((exclusion: SceneQueryExclusion) => void);
     /**
-     * Mesh mode: include line nodes within this many world units of a segment. For fat lines with
-     * `worldUnits: true`, the hit radius is the stroke's half width plus this threshold.
-     * Use this option to include thin and world-unit lines.
+     * Mesh mode: include thin lines within this many world units of a segment.
+     * World-unit strokes are picked at their half width; this threshold adds
+     * extra world-space tolerance.
      *
      * @example
      * ```ts
@@ -586753,6 +590246,8 @@ export declare class PositionalEmitter {
     private lastAttenuation;
     private lastCone;
     private lastDoppler;
+    private authoredRate;
+    private appliedRate;
     constructor(options: PositionalEmitterOptions);
     /**
      * Direction of the cone axis.
@@ -586924,6 +590419,21 @@ export declare class PositionalEmitter {
      * headless.
      */
     update(listenerPosition: Vec3Like, listenerVelocity?: Vec3Like): PositionalEmitterEvidence;
+    /** The authored playback rate; with doppler enabled the voice runs at this rate times the last doppler shift. */
+    get playbackRate(): number;
+    /**
+     * Set the authored playback rate. With doppler enabled the voice gets this
+     * rate times the last doppler shift, and later updates keep scaling it.
+     *
+     * @example
+     * import { AudioContextManager, PositionalEmitter } from "@aura3d/engine/audio";
+     *
+     * const emitter = new PositionalEmitter({ context: AudioContextManager.shared().context, velocity: { x: -10, y: 0, z: 0 } });
+     * emitter.setPlaybackRate(1.5);
+     * emitter.update({ x: 0, y: 0, z: 0 }); // the voice runs at 1.5 × the doppler shift
+     * emitter.playbackRate; // 1.5
+     */
+    setPlaybackRate(rate: number, rampMs?: number): void;
     play(when?: number): void;
     stop(when?: number): void;
     evidence(): PositionalEmitterEvidence;
@@ -599469,6 +602979,7 @@ import { createXRButton } from "./xrButton.js";
 import { createAuraXRRuntime } from "./xrRuntime.js";
 import { attachXRSceneHelpers, createXRSceneHelpers } from "./XRSceneHelpers.js";
 import { createXRInputRig } from "./XRInputRig.js";
+import { attachXREstimatedLight, createXREstimatedLight } from "./XREstimatedLight.js";
 /**
  * threejs-parity SC-04: WebXR entry points. `xr.button()` is three's
  * `VRButton`/`ARButton`; `app.xr` is the session runtime. The unit suite uses fake
@@ -599505,17 +603016,44 @@ export declare const xr: Readonly<{
      * const fingertips = xr.handJointNames.filter((name) => name.endsWith("-tip")); // five names
      */
     handJointNames: readonly ["wrist", "thumb-metacarpal", "thumb-phalanx-proximal", "thumb-phalanx-distal", "thumb-tip", "index-finger-metacarpal", "index-finger-phalanx-proximal", "index-finger-phalanx-intermediate", "index-finger-phalanx-distal", "index-finger-tip", "middle-finger-metacarpal", "middle-finger-phalanx-proximal", "middle-finger-phalanx-intermediate", "middle-finger-phalanx-distal", "middle-finger-tip", "ring-finger-metacarpal", "ring-finger-phalanx-proximal", "ring-finger-phalanx-intermediate", "ring-finger-phalanx-distal", "ring-finger-tip", "pinky-finger-metacarpal", "pinky-finger-phalanx-proximal", "pinky-finger-phalanx-intermediate", "pinky-finger-phalanx-distal", "pinky-finger-tip"];
+    /**
+     * three's `XREstimatedLight`: applies the AR light estimate to a directional
+     * and an ambient light target and restores the authored values when the
+     * estimate is lost. See `createXREstimatedLight`.
+     *
+     * @example
+     * import { xr } from "@aura3d/engine";
+     *
+     * declare const sun: { setLight?(patch: { intensity?: number; color?: string }): void };
+     * const light = xr.createEstimatedLight({ directional: sun, authored: { directional: { intensity: 1 } } });
+     * light.update({ direction: [0, 1, 0], intensity: [2, 2, 2], sphericalHarmonics: [] });
+     */
+    createEstimatedLight: typeof createXREstimatedLight;
+    /**
+     * Drives `xr.createEstimatedLight` from `app.xr`: estimates on each pose and
+     * restores on reset, hidden visibility and session end.
+     *
+     * @example
+     * import { createAuraApp, scene, xr } from "@aura3d/engine";
+     *
+     * const app = createAuraApp(document.querySelector("canvas")!, { scene: scene() });
+     * const light = xr.attachEstimatedLight(app.xr, { authored: { directional: { intensity: 1 } } });
+     * light.dispose();
+     */
+    attachEstimatedLight: typeof attachXREstimatedLight;
 }>;
 export { createAuraXRRuntime } from "./xrRuntime.js";
 export type { AuraXRLayerConstructor, AuraXRLayerInit, AuraXRRuntimeOptions, AuraXRWebGLBindingConstructor } from "./xrRuntime.js";
 export { attachXRSceneHelpers, createXRSceneHelpers } from "./XRSceneHelpers.js";
 export type { AuraXRSceneHelperOptions, AuraXRSceneHelpers, AuraXRVisual } from "./XRSceneHelpers.js";
 export { createXRInputRig, XR_HAND_JOINT_NAMES } from "./XRInputRig.js";
+export { attachXREstimatedLight, createXREstimatedLight, resolveXRLightEstimate } from "./XREstimatedLight.js";
+export type { AuraXREstimatedLight, AuraXREstimatedLightOptions, AuraXRLightEstimate, AuraXRLightTarget } from "./XREstimatedLight.js";
 export type { AuraXRControllerModelOptions, AuraXRHandJointName, AuraXRHandModelOptions, AuraXRInputEvent, AuraXRInputRig, AuraXRInputRigOptions, AuraXRInputSlot, AuraXRInputSlotEventMap, AuraXRNodeRegistryLike, AuraXRPointerOptions } from "./XRInputRig.js";
 export { createXRButton } from "./xrButton.js";
 export type { AuraXRButtonDocumentLike, AuraXRButtonElementLike, AuraXRButtonHandle, AuraXRButtonLabels, AuraXRButtonOptions, AuraXRButtonState } from "./xrButton.js";
 export { applyXRViewOverride, getXRViewCamera, setXRViewCamera } from "./xrViewOverride.js";
-export type { AuraXRDeviceBridge, AuraXREnterResult, AuraXREventMap, AuraXREventName, AuraXRFrameEvent, AuraXRMode, AuraXRRuntime, AuraXRSessionInit, AuraXRSessionProvenance, AuraXRViewCamera } from "./types.js";
+export type { AuraXRDeviceBridge, AuraXREnterResult, AuraXREventMap, AuraXREventName, AuraXRFrameEvent, AuraXRMode, AuraXRPoseEvent, AuraXRRuntime, AuraXRSessionInit, AuraXRSessionProvenance, AuraXRViewCamera } from "./types.js";
 //# sourceMappingURL=index.d.ts.map
 ```
 
@@ -599633,7 +603171,11 @@ export interface AuraXRSceneHelpers {
  * hardware support when an injected session was used.
  */
 export declare function createXRSceneHelpers(options?: AuraXRSceneHelperOptions): AuraXRSceneHelpers;
-/** Clear old-space visuals on reset; a subsequent frame recreates tracked visuals. */
+/**
+ * Update visuals on each pose (before the app simulates and before either eye
+ * draws) and clear old-space visuals on reset, hidden visibility and session
+ * end; a subsequent pose recreates tracked visuals.
+ */
 export declare function attachXRSceneHelpers(runtime: AuraXRRuntime, options?: AuraXRSceneHelperOptions): AuraXRSceneHelpers;
 //# sourceMappingURL=XRSceneHelpers.d.ts.map
 ```
@@ -599912,6 +603454,75 @@ export declare function createXRInputRig(options: AuraXRInputRigOptions): AuraXR
 //# sourceMappingURL=XRInputRig.d.ts.map
 ```
 
+### `./dist/engine/agent-api/xr/XREstimatedLight.d.ts`
+
+```ts
+import type { WebXRLightSample } from "../../../input/index.js";
+import type { AuraLightPatch } from "../nodes/types/runtime.js";
+import type { AuraXRRuntime } from "./types.js";
+/** Anything that can be retuned with a light patch, such as a light node handle from `app.nodes`. */
+export interface AuraXRLightTarget {
+    setLight?(patch: AuraLightPatch): unknown;
+}
+export interface AuraXREstimatedLightOptions {
+    /** Receives the primary light: aim direction, colour and intensity. */
+    readonly directional?: AuraXRLightTarget;
+    /** Receives the uniform (band 0) irradiance of the spherical harmonics as colour and intensity. */
+    readonly ambient?: AuraXRLightTarget;
+    /** Values written back when the estimate is lost, the reference space resets, the session ends or the helper is disposed. */
+    readonly authored?: {
+        readonly directional?: AuraLightPatch;
+        readonly ambient?: AuraLightPatch;
+    };
+    readonly onEstimationStart?: () => void;
+    readonly onEstimationEnd?: () => void;
+}
+/** A light estimate converted to the units a light patch takes. Colours are sRGB hex strings. */
+export interface AuraXRLightEstimate {
+    /** Unit vector the primary light shines along (from the light towards the scene); null when the device reports none. */
+    readonly direction: readonly [number, number, number] | null;
+    readonly color: string | null;
+    readonly intensity: number | null;
+    readonly ambientColor: string | null;
+    readonly ambientIntensity: number | null;
+    /** The nine RGB coefficients (27 numbers) as the device reported them. */
+    readonly sphericalHarmonics: readonly number[];
+}
+export interface AuraXREstimatedLight {
+    /** True while the latest frame carried a usable estimate. */
+    readonly estimating: boolean;
+    readonly estimate: AuraXRLightEstimate | null;
+    update(light: WebXRLightSample | null): void;
+    /** Write the authored values back and stop estimating until the next estimate. */
+    restore(): void;
+    dispose(): void;
+}
+/**
+ * three.js `XREstimatedLight` conversion: the intensity is the largest RGB
+ * channel (at least 1) and the colour is the RGB divided by it, so a bright
+ * estimate keeps its hue. The WebXR direction points from the scene to the
+ * light, so the aim is its negation.
+ */
+export declare function resolveXRLightEstimate(light: WebXRLightSample): AuraXRLightEstimate | null;
+/**
+ * Applies the AR light estimate of each frame to light targets and restores
+ * the authored values when the estimate goes away. Use `attachXREstimatedLight`
+ * to drive it from `app.xr`.
+ *
+ * @example
+ * import { xr } from "@aura3d/engine";
+ *
+ * declare const sun: { setLight?(patch: { intensity?: number; color?: string; direction?: readonly [number, number, number] }): void };
+ * const light = xr.createEstimatedLight({ directional: sun, authored: { directional: { intensity: 1, color: "#ffffff" } } });
+ * light.update({ direction: [0, 1, 0], intensity: [2, 2, 1], sphericalHarmonics: [] }); // sun aims straight down
+ * light.update(null); // estimate lost: the sun is restored
+ */
+export declare function createXREstimatedLight(options?: AuraXREstimatedLightOptions): AuraXREstimatedLight;
+/** Drive an estimated light from a runtime: estimate on each pose, restore on reset, hidden visibility and session end. */
+export declare function attachXREstimatedLight(runtime: AuraXRRuntime, options?: AuraXREstimatedLightOptions): AuraXREstimatedLight;
+//# sourceMappingURL=XREstimatedLight.d.ts.map
+```
+
 ### `./dist/engine/agent-api/xr/xrButton.d.ts`
 
 ```ts
@@ -600103,6 +603714,18 @@ export interface AuraXRFrameEvent {
     readonly sample: WebXRFrameSample;
     readonly provenance: AuraXRSessionProvenance;
 }
+/**
+ * Emitted once per XR frame after the input poses are sampled and before app
+ * simulation advances or either eye is drawn, so pose-driven nodes (the input
+ * rig, scene helpers) are current when the frame renders. A listener that
+ * exits or resets the reference space cancels the rest of that frame.
+ */
+export interface AuraXRPoseEvent {
+    /** XR high-resolution time in milliseconds. */
+    readonly time: number;
+    readonly sample: WebXRFrameSample;
+    readonly provenance: AuraXRSessionProvenance;
+}
 export interface AuraXREventMap {
     readonly sessionstart: {
         readonly mode: AuraXRMode;
@@ -600111,6 +603734,7 @@ export interface AuraXREventMap {
     readonly sessionend: {
         readonly mode: AuraXRMode;
     };
+    readonly pose: AuraXRPoseEvent;
     readonly frame: AuraXRFrameEvent;
     readonly error: {
         readonly code: string;
@@ -602174,7 +605798,7 @@ export declare class AuraBatchedMeshHandle extends AuraNodeBuilder<AuraBatchedNo
     deleteInstance(index: AuraBatchedMemberTarget): this;
     get count(): number;
     /** three.js `instanceMatrix.needsUpdate`-style explicit flush (uploads are per-frame already). */
-    set needsUpdate(_v: boolean);
+    set needsUpdate(v: boolean);
     /** Union bounding sphere over live instances (three.js `computeBoundingSphere`). */
     computeBoundingSphere(): {
         readonly center: readonly [number, number, number];
@@ -602520,6 +606144,8 @@ export declare class BatchedMeshState {
     setMatrixAt(target: AuraBatchedMemberTarget, matrix: Float32Array | readonly number[] | {
         readonly elements: ArrayLike<number>;
     }): void;
+    /** Publish direct edits of the dense matrix buffer. */
+    markInstanceMatricesUpdated(): void;
     getMatrixAt(reference: AuraBatchedMemberTarget, out?: Float32Array | number[]): Float32Array | number[];
     setColorAt(target: AuraBatchedMemberTarget, color: AuraColor | readonly number[]): void;
     getColorAt(reference: AuraBatchedMemberTarget, out?: number[]): number[];
@@ -602650,7 +606276,7 @@ export declare class AuraInstancedMeshHandle extends AuraNodeBuilder<AuraBatched
     getColorAt(index: number, out?: number[]): number[];
     setVisibleAt(index: number, visible: boolean): this;
     /** three.js-style explicit flush — uploads are per-frame; bumps the store version. */
-    set needsUpdate(_v: boolean);
+    set needsUpdate(v: boolean);
     /** Union bounding sphere: geometry bounds transformed by each live instance matrix. */
     computeBoundingSphere(): AuraInstancedMeshBoundingSphere;
     get boundingSphere(): AuraInstancedMeshBoundingSphere;
@@ -603086,10 +606712,10 @@ export interface AuraShadowMaterialOptions {
 /** `material.matcap`: also takes the per-material render-state options (see `AuraCarriedMaterialOptions`). */
 export declare function matcapMaterial(options: AuraMatcapMaterialOptions & AuraCarriedMaterialOptions): AuraMaterialSpec;
 /** Create an immutable native preview spec, not a custom-shader alias. */
-export declare function depthPreviewMaterial(options?: AuraDepthPreviewMaterialOptions & Pick<AuraMaterialRenderOptions, "polygonOffset" | "colorWrite" | "stencil">): AuraMaterialSpec;
+export declare function depthPreviewMaterial(options?: AuraDepthPreviewMaterialOptions & Pick<AuraMaterialRenderOptions, "polygonOffset" | "colorWrite" | "stencil"> & Pick<AuraCarriedMaterialOptions, "wireframe">): AuraMaterialSpec;
 export declare function normalMaterial(options?: AuraNormalMaterialOptions & AuraCarriedMaterialOptions): AuraMaterialSpec;
 export declare function distanceMaterial(options?: AuraDistanceMaterialOptions & AuraCarriedMaterialOptions): AuraMaterialSpec;
-export declare function shadowMaterial(options?: AuraShadowMaterialOptions & AuraMaterialRenderOptions): AuraMaterialSpec;
+export declare function shadowMaterial(options?: AuraShadowMaterialOptions & AuraMaterialRenderOptions & Pick<AuraCarriedMaterialOptions, "wireframe">): AuraMaterialSpec;
 export declare const material: {
     /**
      * threejs-parity SH-02 (L1): three-style custom shader material. `spec.glsl`
@@ -603109,7 +606735,7 @@ export declare const material: {
     /** Lane 514: lit floor with an animated water-caustic pattern (`AuraCausticsMaterialOptions`). */
     readonly caustics: (options?: Parameters<typeof causticsMaterial>[0] & AuraCarriedMaterialOptions) => AuraMaterialSpec;
     /** Lane 514: soft additive beam shader for a cone or cylinder (`AuraLightBeamMaterialOptions`). */
-    readonly lightBeam: (options?: Parameters<typeof lightBeamMaterial>[0] & AuraMaterialRenderOptions) => AuraMaterialSpec;
+    readonly lightBeam: (options?: Parameters<typeof lightBeamMaterial>[0] & AuraMaterialRenderOptions & Pick<AuraCarriedMaterialOptions, "wireframe">) => AuraMaterialSpec;
     /**
      * An unlit material that takes its whole look from one "material capture" image: each pixel is coloured by
      * looking up the surface normal, as seen from the camera, in `map`. Scene lights do not affect it. `map` is
@@ -603166,7 +606792,7 @@ export declare const material: {
      */
     readonly shadow: typeof shadowMaterial;
     /** Node material from a persistent graph or the existing TSL expression API. */
-    readonly node: (options: TslMaterialNodeOptions | ShaderGraphMaterialOptions) => AuraMaterialSpec;
+    readonly node: (options: (TslMaterialNodeOptions | ShaderGraphMaterialOptions) & Pick<AuraCarriedMaterialOptions, "wireframe">) => AuraMaterialSpec;
     /**
      * The general lit material: `color`, `roughness` (0 mirror-like to 1 matte, default 0.55) and `metalness` (0 or
      * 1 for most real surfaces, default 0; `metallic` is the same value). Defaults to a light grey (`#d7dee8`).
@@ -605893,8 +609519,8 @@ export declare function gamePresetMeasuredPasses(preset: GameRenderPreset): read
 
 ## @aura3d/engine/scatter
 
-- Version: `5.8.1`
-- Packed identity: `archive:@aura3d/engine@5.8.1#contents-sha256=26dad906130cfb1f704a34327a2e33d4b999fdfa3bf1438dc330869b60ecc0b1`
+- Version: `5.9.0`
+- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=631689b7d1f5e66f5d638f7d49cad59f57213572835989b0b6ec76b2472b1b7b`
 
 ### Export conditions
 
@@ -606124,8 +609750,8 @@ export {};
 
 ## @aura3d/engine/scene
 
-- Version: `5.8.1`
-- Packed identity: `archive:@aura3d/engine@5.8.1#contents-sha256=26dad906130cfb1f704a34327a2e33d4b999fdfa3bf1438dc330869b60ecc0b1`
+- Version: `5.9.0`
+- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=631689b7d1f5e66f5d638f7d49cad59f57213572835989b0b6ec76b2472b1b7b`
 
 ### Export conditions
 
@@ -608387,8 +612013,8 @@ export {};
 
 ## @aura3d/engine/scene/math
 
-- Version: `5.8.1`
-- Packed identity: `archive:@aura3d/engine@5.8.1#contents-sha256=26dad906130cfb1f704a34327a2e33d4b999fdfa3bf1438dc330869b60ecc0b1`
+- Version: `5.9.0`
+- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=631689b7d1f5e66f5d638f7d49cad59f57213572835989b0b6ec76b2472b1b7b`
 
 ### Export conditions
 
@@ -608471,8 +612097,8 @@ export declare function decomposeMat4(matrix: Readonly<Mat4>): {
 
 ## @aura3d/engine/scripting
 
-- Version: `5.8.1`
-- Packed identity: `archive:@aura3d/engine@5.8.1#contents-sha256=26dad906130cfb1f704a34327a2e33d4b999fdfa3bf1438dc330869b60ecc0b1`
+- Version: `5.9.0`
+- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=631689b7d1f5e66f5d638f7d49cad59f57213572835989b0b6ec76b2472b1b7b`
 
 ### Export conditions
 
@@ -609651,8 +613277,8 @@ export declare function validateNode(node: VisualNode): readonly string[];
 
 ## @aura3d/engine/sculpt
 
-- Version: `5.8.1`
-- Packed identity: `archive:@aura3d/engine@5.8.1#contents-sha256=26dad906130cfb1f704a34327a2e33d4b999fdfa3bf1438dc330869b60ecc0b1`
+- Version: `5.9.0`
+- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=631689b7d1f5e66f5d638f7d49cad59f57213572835989b0b6ec76b2472b1b7b`
 
 ### Export conditions
 
@@ -611053,8 +614679,8 @@ export declare function sculptPaintedLimbChain(chain: SdfLimbChain, hexByTag: Re
 
 ## @aura3d/engine/shader-graph-runtime
 
-- Version: `5.8.1`
-- Packed identity: `archive:@aura3d/engine@5.8.1#contents-sha256=26dad906130cfb1f704a34327a2e33d4b999fdfa3bf1438dc330869b60ecc0b1`
+- Version: `5.9.0`
+- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=631689b7d1f5e66f5d638f7d49cad59f57213572835989b0b6ec76b2472b1b7b`
 
 ### Export conditions
 
@@ -611544,6 +615170,12 @@ export interface AuraMaterialSpec {
         readonly specularColor?: 0 | 1;
         readonly transmission?: 0 | 1;
         readonly thickness?: 0 | 1;
+        /** UV set of `displacementMap`, default 0. */
+        readonly displacementMap?: 0 | 1;
+        /** UV set of `alphaMap`, default 0. */
+        readonly alphaMap?: 0 | 1;
+        /** UV set of `lightMap`, default 1 (the second set). */
+        readonly lightMap?: 0 | 1;
     };
     /** Per-slot UV transforms, passed through to the native per-slot transform uniforms. */
     readonly texTransforms?: {
@@ -611641,6 +615273,92 @@ export interface AuraMaterialSpec {
     readonly flatShading?: boolean;
     /** Faces that cast this material's shadow: `"front"`, `"back"` or `"double"` (three.js `shadowSide`). Default: the faces the material shows. */
     readonly shadowSide?: import("./materialRenderOptions.js").AuraMaterialRenderOptions["shadowSide"];
+    /**
+     * `true` draws the edges of the mesh's triangles as lines and leaves the faces empty (three.js `wireframe`). The
+     * lines use the material's own colour, lighting and depth state, and can be switched on a live material with
+     * `handle.setMaterial`. Lines are one pixel wide: WebGL2 and WebGPU do not draw wider ones (use `lines.fat` for a
+     * thick outline). Shadows are still cast by the solid mesh. Default `false`.
+     *
+     * @example
+     * import { material, primitives, scene } from "@aura3d/engine";
+     *
+     * const cage = primitives.sphere({ size: 2, material: material.pbr({ color: "#7dd3fc", unlit: true, wireframe: true }) });
+     * scene().add(cage);
+     */
+    readonly wireframe?: boolean;
+    /**
+     * Height map that moves each vertex along its normal by `red * displacementScale + displacementBias` (three.js
+     * `displacementMap`). The mesh needs enough vertices to show it, and the shadow it casts follows the moved shape.
+     * Takes a texture handle. Lit materials only.
+     *
+     * @example
+     * ```ts
+     * import { material, primitives, texture } from "@aura3d/engine";
+     * const height = texture.data({ width: 2, height: 1, data: new Uint8Array([0, 0, 0, 255, 255, 255, 255, 255]) });
+     * const relief = primitives.plane({ params: { widthSegments: 64, heightSegments: 64 }, material: material.pbr({ displacementMap: height, displacementScale: 0.3 }) });
+     * ```
+     */
+    readonly displacementMap?: AuraTextureRef;
+    /**
+     * Distance in mesh units that a white `displacementMap` texel moves a vertex (three.js `displacementScale`). Default 1.
+     *
+     * @example
+     * ```ts
+     * import { material, texture } from "@aura3d/engine";
+     * const height = texture.data({ width: 1, height: 1, data: new Uint8Array([128, 128, 128, 255]) });
+     * const shallow = material.pbr({ displacementMap: height, displacementScale: 0.05 });
+     * ```
+     */
+    readonly displacementScale?: number;
+    /**
+     * Distance added to every displaced vertex, so a mid-grey map can leave the surface in place (three.js
+     * `displacementBias`). Default 0.
+     *
+     * @example
+     * ```ts
+     * import { material, texture } from "@aura3d/engine";
+     * const height = texture.data({ width: 1, height: 1, data: new Uint8Array([128, 128, 128, 255]) });
+     * const centred = material.pbr({ displacementMap: height, displacementScale: 0.2, displacementBias: -0.1 });
+     * ```
+     */
+    readonly displacementBias?: number;
+    /**
+     * Opacity map: its green channel multiplies the material's alpha (three.js `alphaMap`). It shows with blending
+     * (`opacity` below 1 or `alphaMode: "blend"`) or with an alpha cutoff. Takes a texture handle. Lit materials only.
+     *
+     * @example
+     * ```ts
+     * import { material, texture } from "@aura3d/engine";
+     * const mask = texture.data({ width: 2, height: 1, data: new Uint8Array([0, 255, 0, 255, 0, 0, 0, 255]) });
+     * const decal = material.pbr({ color: "#ff5533", alphaMap: mask, alphaMode: "blend" });
+     * ```
+     */
+    readonly alphaMap?: AuraTextureRef;
+    /**
+     * Baked lighting added to the surface's diffuse light (three.js `lightMap`). It reads the second UV set unless
+     * `texCoords: { lightMap: 0 }` says otherwise, and the first set on a mesh that has only one. Takes a texture
+     * handle. Lit materials only.
+     *
+     * @example
+     * ```ts
+     * import { material, texture } from "@aura3d/engine";
+     * const bake = texture.data({ width: 2, height: 1, data: new Uint8Array([255, 255, 255, 255, 0, 0, 0, 255]) });
+     * const wall = material.pbr({ color: "#cccccc", lightMap: bake, lightMapIntensity: 2 });
+     * ```
+     */
+    readonly lightMap?: AuraTextureRef;
+    /**
+     * Scale of `lightMap` (three.js `lightMapIntensity`). A white texel at intensity 1 adds `colour / pi` to a
+     * non-metal surface, as in three.js. Default 1.
+     *
+     * @example
+     * ```ts
+     * import { material, texture } from "@aura3d/engine";
+     * const bake = texture.data({ width: 1, height: 1, data: new Uint8Array([255, 255, 255, 255]) });
+     * const dim = material.pbr({ lightMap: bake, lightMapIntensity: 0.5 });
+     * ```
+     */
+    readonly lightMapIntensity?: number;
 }
 /**
  * GU47 E-D (PRD §3.1): `rim: { color, power?, intensity? }`. Adds `color * intensity * (1 - N·V)^power` to the
@@ -612191,6 +615909,8 @@ export interface AuraEffectNode extends AuraTransformSpec {
     readonly decay?: number;
     readonly density?: number;
     readonly color?: AuraColor;
+    /** Color of occluded silhouettes in a targeted outline. Requires scene depth. */
+    readonly hiddenInkColor?: AuraColor;
     readonly speed?: number;
     readonly wind?: AuraVec3;
     readonly particleCount?: number;
@@ -613894,7 +617614,7 @@ export interface AuraDiagnostics {
     readonly quality?: unknown;
     readonly appliedLook?: import("../../contracts/diagnostics.js").AppliedLookReport;
     readonly frameTiming?: unknown;
-    readonly look?: unknown;
+    readonly look?: import("../../contracts/looks.js").AuraLookDiagnostics;
     readonly degradations?: readonly import("../../contracts/compiler.js").AuraDegradation[];
     readonly compiledFeatures?: readonly string[];
     readonly qrFlags?: readonly string[];
@@ -614109,6 +617829,17 @@ export interface AuraCustomMaterialSpec {
     readonly blendEquation?: import("./materialRenderOptions.js").AuraMaterialRenderOptions["blendEquation"];
     /** Faces that cast this material's shadow: `"front"`, `"back"` or `"double"` (three.js `shadowSide`). Default: the faces `side` shows. */
     readonly shadowSide?: import("./materialRenderOptions.js").AuraMaterialRenderOptions["shadowSide"];
+    /**
+     * `true` draws the edges of the mesh's triangles as lines with this shader and leaves the faces empty (three.js
+     * `wireframe`). Lines are one pixel wide. Default `false`.
+     *
+     * @example
+     * import { material, primitives, scene } from "@aura3d/engine";
+     *
+     * const shader = { glsl: { fragment: "out vec4 outColor; void main() { outColor = vec4(0.2, 1.0, 0.6, 1.0); }" } };
+     * scene().add(primitives.box({ material: material.custom({ ...shader, wireframe: true }) }));
+     */
+    readonly wireframe?: boolean;
 }
 export type AuraIndexArray = Uint16Array | Uint32Array | readonly number[];
 export type AuraAttributeArray = Float32Array | readonly number[] | readonly AuraVec3[] | readonly (readonly [number, number])[];
@@ -615903,9 +619634,10 @@ export type ShaderGraphBuiltin = "positionLocal" | "positionWorld" | "normalLoca
 /**
  * The operation a graph node performs: reading a value (`constant`, `input`, `uniform`, `textureSample`,
  * `storageLoad`), building or taking apart a value (`construct`, `swizzle`, `structField`, `arrayIndex`),
- * calling a graph function (`call`), or a math operation named after its GLSL counterpart.
+ * calling a graph function (`call`), or a math operation named after its GLSL counterpart. The screen-space
+ * derivatives `dFdx` and `dFdy` point right and up and are only available in fragment output initializers.
  */
-export type ShaderGraphOperation = "constant" | "input" | "uniform" | "local" | "output" | "construct" | "swizzle" | "textureSample" | "storageLoad" | "textureLoad" | "structConstruct" | "structField" | "arrayIndex" | "parameter" | "call" | "noise" | "add" | "sub" | "mul" | "div" | "mod" | "min" | "max" | "pow" | "dot" | "cross" | "distance" | "atan2" | "step" | "sin" | "cos" | "tan" | "abs" | "sign" | "sqrt" | "exp" | "log" | "fract" | "floor" | "ceil" | "saturate" | "oneMinus" | "negate" | "normalize" | "length" | "mix" | "smoothstep" | "clamp" | "select" | "less" | "greater" | "equal";
+export type ShaderGraphOperation = "constant" | "input" | "uniform" | "local" | "output" | "construct" | "swizzle" | "textureSample" | "storageLoad" | "textureLoad" | "structConstruct" | "structField" | "arrayIndex" | "parameter" | "call" | "noise" | "add" | "sub" | "mul" | "div" | "mod" | "min" | "max" | "pow" | "dot" | "cross" | "distance" | "atan2" | "step" | "sin" | "cos" | "tan" | "abs" | "sign" | "sqrt" | "exp" | "log" | "fract" | "floor" | "ceil" | "saturate" | "oneMinus" | "negate" | "normalize" | "length" | "mix" | "smoothstep" | "clamp" | "select" | "less" | "greater" | "equal" | "dFdx" | "dFdy";
 /**
  * One node of a shader graph: an `id` other nodes refer to, the operation, the type of its result and,
  * depending on the operation, the ids of its inputs, a constant `value`, a `name` or a `resource`.
@@ -616206,8 +619938,8 @@ export declare function compileShaderGraph(graph: ShaderGraphDocument, target: S
 
 ## @aura3d/engine/v5
 
-- Version: `5.8.1`
-- Packed identity: `archive:@aura3d/engine@5.8.1#contents-sha256=26dad906130cfb1f704a34327a2e33d4b999fdfa3bf1438dc330869b60ecc0b1`
+- Version: `5.9.0`
+- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=631689b7d1f5e66f5d638f7d49cad59f57213572835989b0b6ec76b2472b1b7b`
 
 ### Export conditions
 
@@ -617161,6 +620893,7 @@ export type LooksApi = typeof looks;
  */
 import type { PrdId } from "../../rendering/contracts/index.js";
 import type { AuraSceneSnapshot, AuraColor, AuraAssetRef } from "../agent-api/nodes/types.js";
+import type { AuraLookReport } from "../agent-api/looks/lookReport.js";
 import type { AuraBiomeId } from "./world.js";
 import type { AppliedLookReport } from "./diagnostics.js";
 import type { AuraDirectionalShadowOptions } from "./lighting.js";
@@ -617271,6 +621004,7 @@ export interface AuraLookDiagnostics {
     readonly expansion: "v1-contracts" | "v0-current-engine" | "none";
     readonly missingContracts: readonly ("world.biome" | "environments.preset" | "output.preset" | "quality.auto" | "lights.hemisphere")[];
     readonly lint: readonly AuraLookLintFinding[];
+    readonly report?: AuraLookReport;
 }
 export {};
 //# sourceMappingURL=looks.d.ts.map
@@ -619487,10 +623221,10 @@ export interface AuraShadowMaterialOptions {
 /** `material.matcap`: also takes the per-material render-state options (see `AuraCarriedMaterialOptions`). */
 export declare function matcapMaterial(options: AuraMatcapMaterialOptions & AuraCarriedMaterialOptions): AuraMaterialSpec;
 /** Create an immutable native preview spec, not a custom-shader alias. */
-export declare function depthPreviewMaterial(options?: AuraDepthPreviewMaterialOptions & Pick<AuraMaterialRenderOptions, "polygonOffset" | "colorWrite" | "stencil">): AuraMaterialSpec;
+export declare function depthPreviewMaterial(options?: AuraDepthPreviewMaterialOptions & Pick<AuraMaterialRenderOptions, "polygonOffset" | "colorWrite" | "stencil"> & Pick<AuraCarriedMaterialOptions, "wireframe">): AuraMaterialSpec;
 export declare function normalMaterial(options?: AuraNormalMaterialOptions & AuraCarriedMaterialOptions): AuraMaterialSpec;
 export declare function distanceMaterial(options?: AuraDistanceMaterialOptions & AuraCarriedMaterialOptions): AuraMaterialSpec;
-export declare function shadowMaterial(options?: AuraShadowMaterialOptions & AuraMaterialRenderOptions): AuraMaterialSpec;
+export declare function shadowMaterial(options?: AuraShadowMaterialOptions & AuraMaterialRenderOptions & Pick<AuraCarriedMaterialOptions, "wireframe">): AuraMaterialSpec;
 export declare const material: {
     /**
      * threejs-parity SH-02 (L1): three-style custom shader material. `spec.glsl`
@@ -619510,7 +623244,7 @@ export declare const material: {
     /** Lane 514: lit floor with an animated water-caustic pattern (`AuraCausticsMaterialOptions`). */
     readonly caustics: (options?: Parameters<typeof causticsMaterial>[0] & AuraCarriedMaterialOptions) => AuraMaterialSpec;
     /** Lane 514: soft additive beam shader for a cone or cylinder (`AuraLightBeamMaterialOptions`). */
-    readonly lightBeam: (options?: Parameters<typeof lightBeamMaterial>[0] & AuraMaterialRenderOptions) => AuraMaterialSpec;
+    readonly lightBeam: (options?: Parameters<typeof lightBeamMaterial>[0] & AuraMaterialRenderOptions & Pick<AuraCarriedMaterialOptions, "wireframe">) => AuraMaterialSpec;
     /**
      * An unlit material that takes its whole look from one "material capture" image: each pixel is coloured by
      * looking up the surface normal, as seen from the camera, in `map`. Scene lights do not affect it. `map` is
@@ -619567,7 +623301,7 @@ export declare const material: {
      */
     readonly shadow: typeof shadowMaterial;
     /** Node material from a persistent graph or the existing TSL expression API. */
-    readonly node: (options: TslMaterialNodeOptions | ShaderGraphMaterialOptions) => AuraMaterialSpec;
+    readonly node: (options: (TslMaterialNodeOptions | ShaderGraphMaterialOptions) & Pick<AuraCarriedMaterialOptions, "wireframe">) => AuraMaterialSpec;
     /**
      * The general lit material: `color`, `roughness` (0 mirror-like to 1 matte, default 0.55) and `metalness` (0 or
      * 1 for most real surfaces, default 0; `metallic` is the same value). Defaults to a light grey (`#d7dee8`).
@@ -620916,7 +624650,7 @@ export declare class AuraBatchedMeshHandle extends AuraNodeBuilder<AuraBatchedNo
     deleteInstance(index: AuraBatchedMemberTarget): this;
     get count(): number;
     /** three.js `instanceMatrix.needsUpdate`-style explicit flush (uploads are per-frame already). */
-    set needsUpdate(_v: boolean);
+    set needsUpdate(v: boolean);
     /** Union bounding sphere over live instances (three.js `computeBoundingSphere`). */
     computeBoundingSphere(): {
         readonly center: readonly [number, number, number];
@@ -621262,6 +624996,8 @@ export declare class BatchedMeshState {
     setMatrixAt(target: AuraBatchedMemberTarget, matrix: Float32Array | readonly number[] | {
         readonly elements: ArrayLike<number>;
     }): void;
+    /** Publish direct edits of the dense matrix buffer. */
+    markInstanceMatricesUpdated(): void;
     getMatrixAt(reference: AuraBatchedMemberTarget, out?: Float32Array | number[]): Float32Array | number[];
     setColorAt(target: AuraBatchedMemberTarget, color: AuraColor | readonly number[]): void;
     getColorAt(reference: AuraBatchedMemberTarget, out?: number[]): number[];
@@ -621364,6 +625100,8 @@ export type { ConvexParityParams, ConvexPointInput } from "./geometry/Convex.js"
 export { edgesParityMesh } from "./geometry/Edges.js";
 export type { EdgesInput } from "./geometry/Edges.js";
 export { wireframeParityMesh } from "./geometry/Wireframe.js";
+export { wireframeGeometryBuildCount, wireframeGeometryFor, wireframeLineIndices } from "./geometry/WireframeGeometry.js";
+export { MATERIAL_WIREFRAME_PARAM, materialDrawsWireframe, setMaterialWireframe, wireframeRenderItem } from "./forward/WireframeDraw.js";
 export type { WireframeInput } from "./geometry/Wireframe.js";
 export { InstanceBuffer } from "./resources/InstanceBuffer.js";
 export { UniformBlock, FrameUniforms, layoutStd140, uniformBlockGlsl, AURA_FRAME_BINDING, AURA_LIGHTS_BINDING } from "./resources/UniformBlock.js";
@@ -622210,6 +625948,7 @@ export interface NativeAmbientOcclusionRequest {
         readonly falloff?: number;
         readonly directions?: number;
         readonly steps?: number;
+        readonly halfRes?: boolean;
         readonly multiBounce?: boolean;
         readonly fallbackStrength?: number;
     };
@@ -625044,7 +628783,7 @@ export declare class WebGPUDevice implements RenderDevice {
      */
     private executeNativeDofDisplayStage;
     /**
-     * The v2 S2 GTAO stage on the linear source: linear depth, half-resolution
+     * The v2 S2 GTAO stage on the linear source: linear depth, optional half-resolution
      * min/max depth, horizon AO, H/V bilateral denoise and the joint-bilateral
      * apply. Returns a caller-owned target in the source's format.
      */
@@ -626932,6 +630671,8 @@ export interface UVSphereGeometryOptions {
 }
 type LinePosition = readonly [number, number, number];
 type LineColor = readonly [number, number, number, number];
+/** Registers a callback that runs when any geometry is disposed, before it releases its buffers. */
+export declare function onGeometryDispose(hook: (geometry: Geometry) => void): void;
 /**
  * The vertex and index data of a drawable: one primary `VertexBuffer`, an optional `IndexBuffer`, a
  * topology (`"triangles"` by default) and local-space `bounds`, computed from the positions unless given.
@@ -630209,6 +633950,55 @@ export interface WireframeInput {
  */
 export declare function wireframeParityMesh(input: WireframeInput): ParityMesh;
 //# sourceMappingURL=Wireframe.d.ts.map
+```
+
+### `./dist/rendering/geometry/WireframeGeometry.d.ts`
+
+```ts
+import { Geometry } from "../Geometry.js";
+/** How many edge-line geometries have been built since the module loaded. */
+export declare function wireframeGeometryBuildCount(): number;
+/**
+ * The line indices of the triangle list `corners` (or of `vertexCount` sequential vertices): each undirected edge
+ * once, in first-encounter order. Edge identity is the pair of vertex indices, so two triangles that share an edge
+ * through the same two vertices draw it once; a seam that duplicates its vertices draws it once per side, on top of
+ * itself.
+ */
+export declare function wireframeLineIndices(corners: ArrayLike<number> | undefined, vertexCount: number): Uint32Array;
+/**
+ * The edge-line geometry of `source`, or `undefined` when `source` has no triangles to outline (it is already
+ * drawn as lines or points, or it is empty). The returned geometry shares the vertex streams of `source`.
+ */
+export declare function wireframeGeometryFor(source: Geometry): Geometry | undefined;
+/** Releases the edge-line geometry built for `source`, if any. The shared vertex streams stay with `source`. */
+export declare function releaseWireframeGeometry(source: Geometry): void;
+//# sourceMappingURL=WireframeGeometry.d.ts.map
+```
+
+### `./dist/rendering/forward/WireframeDraw.d.ts`
+
+```ts
+import type { Material, RenderState } from "../Material.js";
+import type { RenderItem } from "../ForwardPass.js";
+/** The material parameter that turns wireframe drawing on (1) or off (0 or unset). */
+export declare const MATERIAL_WIREFRAME_PARAM = "u_a3dWireframe";
+/** Turns wireframe drawing of `material` on or off. Returns true when the flag changed. */
+export declare function setMaterialWireframe(material: Material, wireframe: boolean): boolean;
+/** True when `material` (a material, or an instance of one) is drawn as wireframe. */
+export declare function materialDrawsWireframe(material: RenderItem["material"]): boolean;
+/**
+ * The render state the edge lines of a material are drawn with: the material's own state without culling (a line
+ * has no facing) and without polygon offset (it applies to filled triangles; WebGPU rejects a depth bias on lines).
+ * One state per material state, so the pipeline it selects is created once.
+ */
+export declare function wireframeLineState(state: RenderState): RenderState;
+/**
+ * The item to draw for `item`: `undefined` when its material does not ask for wireframe or its geometry has no
+ * triangles, else a copy of the item with the edge-line geometry. The copy is cached per source item while the
+ * edge-line geometry stays the same, so a steady frame allocates nothing.
+ */
+export declare function wireframeRenderItem(item: RenderItem): RenderItem | undefined;
+//# sourceMappingURL=WireframeDraw.d.ts.map
 ```
 
 ### `./dist/rendering/resources/InstanceBuffer.d.ts`
@@ -643369,7 +647159,7 @@ export interface RendererPostprocessPlanOptions {
     readonly ssr?: SSROptions | false;
     readonly taa?: TAAOptions | RendererTaaOptions | false;
     /** GU47 E-E: `targets` limits ink to the named nodes (read by `outlineTargetsOf`). */
-    readonly outline?: (OutlineOptions & Pick<OutlineTargetOptions, "targets">) | boolean;
+    readonly outline?: (OutlineOptions & Pick<OutlineTargetOptions, "targets" | "hiddenInkColor">) | boolean;
     readonly fxaa?: FXAAOptions | boolean;
     /** PRD-03 C-13: the assembled v2 pipeline bag (flag-on); also stamps `v2` on the transitional descriptors. */
     readonly pipeline?: unknown;
@@ -647712,13 +651502,13 @@ export interface PrefilterCubeSource {
 export interface PrefilterResult {
     readonly faceSize: number;
     readonly mipCount: number;
-    /** levels[0] is the source; levels[m] faceSize = max(PREFILTER_MIP_FLOOR, F >> m). */
+    /** levels[0] is the source; levels[m] faceSize = F >> m, down to the selected mip floor. */
     readonly levels: readonly {
         readonly faceSize: number;
         readonly faces: readonly Float32Array[];
     }[];
 }
-export declare function mipCountForFaceSize(faceSize: number): number;
+export declare function mipCountForFaceSize(faceSize: number, mipFloor?: number): number;
 /** (N−1)·r·(2−r), same curve three's PMREM uses for textureQueryLOD. */
 export declare function roughnessToLod(roughness: number, mipCount: number): number;
 export declare function lodToRoughness(lod: number, mipCount: number): number;
@@ -647742,6 +651532,7 @@ export declare function sampleCube(source: PrefilterCubeSource, dir: readonly [n
 export interface PrefilterOptions {
     /** Samples per output texel; 64 default (bake path uses 128). */
     readonly samples?: number;
+    readonly mipFloor?: number;
     readonly onProgress?: (level: number, face: number) => void;
 }
 /** Full chain: mip 0 = source copy; each later level is a GGX FIS integration from mip 0. */
@@ -647749,7 +651540,7 @@ export declare function prefilterCubeGGX(source: PrefilterCubeSource, options?: 
 /** One mip level: GGX FIS around each output direction, sampling the
  * source pyramid level whose texel footprint matches this roughness
  * (E3 parity gap; previously pointwise mip-0 nearest — see above). */
-export declare function prefilterLevelGGX(source: PrefilterCubeSource, size: number, roughness: number, samples: number, onFace?: (face: number) => void): Float32Array[];
+export declare function prefilterLevelGGX(source: PrefilterCubeSource, size: number, roughness: number, samples: number, onFace?: (face: number) => void, mipFloor?: number): Float32Array[];
 //# sourceMappingURL=cpuPrefilter.d.ts.map
 ```
 
@@ -648314,6 +652105,7 @@ export declare class Prd02ShadowSystem {
     /** One-time async warm-up so steady-state `programCompileCount` delta is 0. */
     precompile(frame: Omit<ShadowSystemFrame, "sun" | "localLights">): Promise<void>;
     get isPrecompiled(): boolean;
+    private fixedDirectionalDepthBatchSupported;
     /** T0-26: the sun cascade fits of the last `update` (bridge → legacy forward options). */
     cascadeFits(): readonly DirectionalCascadeFit[];
     /** Diagnostics for the C-31 `shadows` section (observed values only). */
@@ -648654,6 +652446,7 @@ export declare function depthUsesInstanceAttributes(item: {
     readonly shadowGeometry?: unknown;
     readonly drawRange?: unknown;
 }): boolean;
+export declare function withFixedDirectionalDepthBatch(item: RenderItem, key: ShadowCasterVariantKey, depthFeatures: readonly DepthVariantFeature[]): ShadowCasterVariantKey;
 export declare function registerPrd02DepthShader(library: ShaderLibrary): void;
 /**
  * Registers `prd02.depthInstancing`, `prd02.depthAlpha`, `prd02.depthSkinning`.
@@ -649976,6 +653769,10 @@ export interface GtaoOptions {
     /** §6.3: indirect-fraction fallback weight when `prd03.indirectFraction` is off. */
     readonly fallbackStrength: number;
 }
+export declare function gtaoTargetSize(width: number, height: number, halfRes?: boolean): {
+    width: number;
+    height: number;
+};
 /** §6.6 v2 bloom options. */
 export interface BloomOptionsV2 {
     /** Linear HDR threshold, [0, 64]. */
@@ -659291,6 +663088,7 @@ import { createXRButton } from "./xrButton.js";
 import { createAuraXRRuntime } from "./xrRuntime.js";
 import { attachXRSceneHelpers, createXRSceneHelpers } from "./XRSceneHelpers.js";
 import { createXRInputRig } from "./XRInputRig.js";
+import { attachXREstimatedLight, createXREstimatedLight } from "./XREstimatedLight.js";
 /**
  * threejs-parity SC-04: WebXR entry points. `xr.button()` is three's
  * `VRButton`/`ARButton`; `app.xr` is the session runtime. The unit suite uses fake
@@ -659327,17 +663125,44 @@ export declare const xr: Readonly<{
      * const fingertips = xr.handJointNames.filter((name) => name.endsWith("-tip")); // five names
      */
     handJointNames: readonly ["wrist", "thumb-metacarpal", "thumb-phalanx-proximal", "thumb-phalanx-distal", "thumb-tip", "index-finger-metacarpal", "index-finger-phalanx-proximal", "index-finger-phalanx-intermediate", "index-finger-phalanx-distal", "index-finger-tip", "middle-finger-metacarpal", "middle-finger-phalanx-proximal", "middle-finger-phalanx-intermediate", "middle-finger-phalanx-distal", "middle-finger-tip", "ring-finger-metacarpal", "ring-finger-phalanx-proximal", "ring-finger-phalanx-intermediate", "ring-finger-phalanx-distal", "ring-finger-tip", "pinky-finger-metacarpal", "pinky-finger-phalanx-proximal", "pinky-finger-phalanx-intermediate", "pinky-finger-phalanx-distal", "pinky-finger-tip"];
+    /**
+     * three's `XREstimatedLight`: applies the AR light estimate to a directional
+     * and an ambient light target and restores the authored values when the
+     * estimate is lost. See `createXREstimatedLight`.
+     *
+     * @example
+     * import { xr } from "@aura3d/engine";
+     *
+     * declare const sun: { setLight?(patch: { intensity?: number; color?: string }): void };
+     * const light = xr.createEstimatedLight({ directional: sun, authored: { directional: { intensity: 1 } } });
+     * light.update({ direction: [0, 1, 0], intensity: [2, 2, 2], sphericalHarmonics: [] });
+     */
+    createEstimatedLight: typeof createXREstimatedLight;
+    /**
+     * Drives `xr.createEstimatedLight` from `app.xr`: estimates on each pose and
+     * restores on reset, hidden visibility and session end.
+     *
+     * @example
+     * import { createAuraApp, scene, xr } from "@aura3d/engine";
+     *
+     * const app = createAuraApp(document.querySelector("canvas")!, { scene: scene() });
+     * const light = xr.attachEstimatedLight(app.xr, { authored: { directional: { intensity: 1 } } });
+     * light.dispose();
+     */
+    attachEstimatedLight: typeof attachXREstimatedLight;
 }>;
 export { createAuraXRRuntime } from "./xrRuntime.js";
 export type { AuraXRLayerConstructor, AuraXRLayerInit, AuraXRRuntimeOptions, AuraXRWebGLBindingConstructor } from "./xrRuntime.js";
 export { attachXRSceneHelpers, createXRSceneHelpers } from "./XRSceneHelpers.js";
 export type { AuraXRSceneHelperOptions, AuraXRSceneHelpers, AuraXRVisual } from "./XRSceneHelpers.js";
 export { createXRInputRig, XR_HAND_JOINT_NAMES } from "./XRInputRig.js";
+export { attachXREstimatedLight, createXREstimatedLight, resolveXRLightEstimate } from "./XREstimatedLight.js";
+export type { AuraXREstimatedLight, AuraXREstimatedLightOptions, AuraXRLightEstimate, AuraXRLightTarget } from "./XREstimatedLight.js";
 export type { AuraXRControllerModelOptions, AuraXRHandJointName, AuraXRHandModelOptions, AuraXRInputEvent, AuraXRInputRig, AuraXRInputRigOptions, AuraXRInputSlot, AuraXRInputSlotEventMap, AuraXRNodeRegistryLike, AuraXRPointerOptions } from "./XRInputRig.js";
 export { createXRButton } from "./xrButton.js";
 export type { AuraXRButtonDocumentLike, AuraXRButtonElementLike, AuraXRButtonHandle, AuraXRButtonLabels, AuraXRButtonOptions, AuraXRButtonState } from "./xrButton.js";
 export { applyXRViewOverride, getXRViewCamera, setXRViewCamera } from "./xrViewOverride.js";
-export type { AuraXRDeviceBridge, AuraXREnterResult, AuraXREventMap, AuraXREventName, AuraXRFrameEvent, AuraXRMode, AuraXRRuntime, AuraXRSessionInit, AuraXRSessionProvenance, AuraXRViewCamera } from "./types.js";
+export type { AuraXRDeviceBridge, AuraXREnterResult, AuraXREventMap, AuraXREventName, AuraXRFrameEvent, AuraXRMode, AuraXRPoseEvent, AuraXRRuntime, AuraXRSessionInit, AuraXRSessionProvenance, AuraXRViewCamera } from "./types.js";
 //# sourceMappingURL=index.d.ts.map
 ```
 
@@ -659455,7 +663280,11 @@ export interface AuraXRSceneHelpers {
  * hardware support when an injected session was used.
  */
 export declare function createXRSceneHelpers(options?: AuraXRSceneHelperOptions): AuraXRSceneHelpers;
-/** Clear old-space visuals on reset; a subsequent frame recreates tracked visuals. */
+/**
+ * Update visuals on each pose (before the app simulates and before either eye
+ * draws) and clear old-space visuals on reset, hidden visibility and session
+ * end; a subsequent pose recreates tracked visuals.
+ */
 export declare function attachXRSceneHelpers(runtime: AuraXRRuntime, options?: AuraXRSceneHelperOptions): AuraXRSceneHelpers;
 //# sourceMappingURL=XRSceneHelpers.d.ts.map
 ```
@@ -659734,6 +663563,75 @@ export declare function createXRInputRig(options: AuraXRInputRigOptions): AuraXR
 //# sourceMappingURL=XRInputRig.d.ts.map
 ```
 
+### `./dist/engine/agent-api/xr/XREstimatedLight.d.ts`
+
+```ts
+import type { WebXRLightSample } from "../../../input/index.js";
+import type { AuraLightPatch } from "../nodes/types/runtime.js";
+import type { AuraXRRuntime } from "./types.js";
+/** Anything that can be retuned with a light patch, such as a light node handle from `app.nodes`. */
+export interface AuraXRLightTarget {
+    setLight?(patch: AuraLightPatch): unknown;
+}
+export interface AuraXREstimatedLightOptions {
+    /** Receives the primary light: aim direction, colour and intensity. */
+    readonly directional?: AuraXRLightTarget;
+    /** Receives the uniform (band 0) irradiance of the spherical harmonics as colour and intensity. */
+    readonly ambient?: AuraXRLightTarget;
+    /** Values written back when the estimate is lost, the reference space resets, the session ends or the helper is disposed. */
+    readonly authored?: {
+        readonly directional?: AuraLightPatch;
+        readonly ambient?: AuraLightPatch;
+    };
+    readonly onEstimationStart?: () => void;
+    readonly onEstimationEnd?: () => void;
+}
+/** A light estimate converted to the units a light patch takes. Colours are sRGB hex strings. */
+export interface AuraXRLightEstimate {
+    /** Unit vector the primary light shines along (from the light towards the scene); null when the device reports none. */
+    readonly direction: readonly [number, number, number] | null;
+    readonly color: string | null;
+    readonly intensity: number | null;
+    readonly ambientColor: string | null;
+    readonly ambientIntensity: number | null;
+    /** The nine RGB coefficients (27 numbers) as the device reported them. */
+    readonly sphericalHarmonics: readonly number[];
+}
+export interface AuraXREstimatedLight {
+    /** True while the latest frame carried a usable estimate. */
+    readonly estimating: boolean;
+    readonly estimate: AuraXRLightEstimate | null;
+    update(light: WebXRLightSample | null): void;
+    /** Write the authored values back and stop estimating until the next estimate. */
+    restore(): void;
+    dispose(): void;
+}
+/**
+ * three.js `XREstimatedLight` conversion: the intensity is the largest RGB
+ * channel (at least 1) and the colour is the RGB divided by it, so a bright
+ * estimate keeps its hue. The WebXR direction points from the scene to the
+ * light, so the aim is its negation.
+ */
+export declare function resolveXRLightEstimate(light: WebXRLightSample): AuraXRLightEstimate | null;
+/**
+ * Applies the AR light estimate of each frame to light targets and restores
+ * the authored values when the estimate goes away. Use `attachXREstimatedLight`
+ * to drive it from `app.xr`.
+ *
+ * @example
+ * import { xr } from "@aura3d/engine";
+ *
+ * declare const sun: { setLight?(patch: { intensity?: number; color?: string; direction?: readonly [number, number, number] }): void };
+ * const light = xr.createEstimatedLight({ directional: sun, authored: { directional: { intensity: 1, color: "#ffffff" } } });
+ * light.update({ direction: [0, 1, 0], intensity: [2, 2, 1], sphericalHarmonics: [] }); // sun aims straight down
+ * light.update(null); // estimate lost: the sun is restored
+ */
+export declare function createXREstimatedLight(options?: AuraXREstimatedLightOptions): AuraXREstimatedLight;
+/** Drive an estimated light from a runtime: estimate on each pose, restore on reset, hidden visibility and session end. */
+export declare function attachXREstimatedLight(runtime: AuraXRRuntime, options?: AuraXREstimatedLightOptions): AuraXREstimatedLight;
+//# sourceMappingURL=XREstimatedLight.d.ts.map
+```
+
 ### `./dist/engine/agent-api/xr/xrButton.d.ts`
 
 ```ts
@@ -659925,6 +663823,18 @@ export interface AuraXRFrameEvent {
     readonly sample: WebXRFrameSample;
     readonly provenance: AuraXRSessionProvenance;
 }
+/**
+ * Emitted once per XR frame after the input poses are sampled and before app
+ * simulation advances or either eye is drawn, so pose-driven nodes (the input
+ * rig, scene helpers) are current when the frame renders. A listener that
+ * exits or resets the reference space cancels the rest of that frame.
+ */
+export interface AuraXRPoseEvent {
+    /** XR high-resolution time in milliseconds. */
+    readonly time: number;
+    readonly sample: WebXRFrameSample;
+    readonly provenance: AuraXRSessionProvenance;
+}
 export interface AuraXREventMap {
     readonly sessionstart: {
         readonly mode: AuraXRMode;
@@ -659933,6 +663843,7 @@ export interface AuraXREventMap {
     readonly sessionend: {
         readonly mode: AuraXRMode;
     };
+    readonly pose: AuraXRPoseEvent;
     readonly frame: AuraXRFrameEvent;
     readonly error: {
         readonly code: string;
@@ -662991,11 +666902,8 @@ export declare function subclip(sourceClip: AnimationClip, name: string, startFr
  */
 export declare function trimClip(sourceClip: AnimationClip, start: number, end: number, name?: string): AnimationClip;
 /**
- * Remove interior keyframes
- * whose value equals both neighbors are redundant under linear/step
- * interpolation. Curved tracks and authored tangents are always preserved:
- * removing even a constant-valued key can change neighboring curves. The first and
- * last keys are always kept. Returns a new clip.
+ * Remove redundant interior keys from linear/step tracks. Curved tracks,
+ * authored tangents and custom interpolants are preserved. Returns a new clip.
  */
 export declare function optimize(clip: AnimationClip): AnimationClip;
 /**
@@ -663301,8 +667209,8 @@ export declare function trimTrack<T extends AnimationValue>(track: AnimationTrac
 export declare function validateTrack(track: AnimationTrack): boolean;
 /**
  * Removes keyframes that do not change the sampled curve: an interior key of a `linear` or `step`
- * track whose value equals both neighbours. Tracks with curved interpolation or authored tangents
- * are returned unchanged, because removing a key there changes the neighbouring segments.
+ * track whose value equals both neighbours. Tracks with curved interpolation, authored tangents
+ * or custom interpolants are returned unchanged.
  *
  * @example
  * import { AnimationTrack, optimizeTrack } from "@aura3d/engine/animation";
@@ -669699,9 +673607,9 @@ export interface SceneRaycastOptions {
      */
     readonly unsupported?: "skip" | "error" | ((exclusion: SceneQueryExclusion) => void);
     /**
-     * Mesh mode: include line nodes within this many world units of a segment. For fat lines with
-     * `worldUnits: true`, the hit radius is the stroke's half width plus this threshold.
-     * Use this option to include thin and world-unit lines.
+     * Mesh mode: include thin lines within this many world units of a segment.
+     * World-unit strokes are picked at their half width; this threshold adds
+     * extra world-space tolerance.
      *
      * @example
      * ```ts
@@ -682507,6 +686415,7 @@ export { resolveCameraFrame } from "../agent-api/compiler/camera.js";
  */
 import type { RegistryEntry } from "../../rendering/contracts/index.js";
 import type { AuraApp } from "../agent-api/nodes/types/runtime.js";
+import type { AuraRendererDiagnosticReport } from "../agent-api/nodes/types.js";
 /**
  * The look a mounted app is rendering with, as the engine assembles it for `app.diagnostics().appliedLook` when that
  * diagnostics section is enabled: exposure, tone mapping, environment intensity and background kind, the shadow
@@ -682541,7 +686450,7 @@ export interface ShadowReport {
 export interface DiagnosticsSection<T = unknown> extends RegistryEntry {
     readonly id: string;
     readonly key: AuraDiagnosticsSectionKey;
-    collect(app: AuraApp): T;
+    collect(app: AuraApp, renderer?: AuraRendererDiagnosticReport): T;
 }
 export type AuraDiagnosticsSectionKey = "output" | "resolution" | "programs" | "frameAllocations" | "lighting" | "shadows" | "post" | "exposure" | "materials" | "assets" | "animation" | "effects" | "atmosphere" | "camera" | "loop" | "game" | "world" | "frame" | "renderer.batching" | "quality" | "appliedLook" | "frameTiming" | "look" | "degradations" | "compiledFeatures" | "qrFlags";
 export declare function registerDiagnosticsSection<T>(section: DiagnosticsSection<T>): () => void;
@@ -683838,6 +687747,17 @@ export interface AuraModelMaterialOverride {
      * scene().add(model(rock, { materialOverrides: [{ flatShading: true }] }));
      */
     readonly flatShading?: boolean;
+    /**
+     * `true` draws the edges of the material's triangles as one-pixel lines (three.js `wireframe`). Like `flatShading`
+     * it can also be changed after load with `handle.materials.setMaterialOverrides`.
+     *
+     * @example
+     * import { model, scene, type AuraAssetRef } from "@aura3d/engine";
+     *
+     * declare const robot: AuraAssetRef<"model">;
+     * scene().add(model(robot, { materialOverrides: [{ target: "Shell", wireframe: true }] }));
+     */
+    readonly wireframe?: boolean;
 }
 export interface AuraResolvedMaterialInfo {
     readonly name: string;
@@ -687109,6 +691029,10 @@ interface GLTFLight {
         readonly outerConeAngle?: number;
     };
 }
+/**
+ * The top-level object of a glTF 2.0 JSON document, as parsed from a `.gltf` file or the JSON chunk of a
+ * `.glb`. Indices refer to the arrays of the same document. Nothing in it has been validated.
+ */
 export interface GLTFJson {
     readonly asset?: {
         readonly version?: string;
@@ -687144,6 +691068,11 @@ export interface GLTFJson {
         };
     };
 }
+/**
+ * One glTF mesh primitive with its vertex data read into plain arrays, one row per vertex. Strips, fans and
+ * line loops are already expanded, so `indices`, when present, lists separate points, line segments or triangles.
+ * An attribute the primitive does not have is an empty array.
+ */
 export interface GLTFMeshAsset {
     /**
      * Key of this mesh primitive in the geometry, morph-target and skin lookups; distinct within one asset. It is the
@@ -687205,6 +691134,7 @@ export interface GLTFMorphTargetAsset {
     readonly normals: readonly (readonly [number, number, number])[];
     readonly tangents: readonly (readonly [number, number, number])[];
 }
+/** Size and local-space bounding box of one mesh primitive. `indexCount` is 0 for a primitive without indices. */
 export interface GLTFGeometryAsset {
     readonly vertexCount: number;
     readonly indexCount: number;
@@ -687213,6 +691143,11 @@ export interface GLTFGeometryAsset {
         readonly max: readonly [number, number, number];
     };
 }
+/**
+ * What a loaded document contains and what the loader could not use: feature tags, the extensions it
+ * declares, counts of meshes, vertices, materials, textures, animations and skins, and which compression
+ * schemes it uses. Check `unsupportedExtensions` and `unsupportedFeatures` before assuming the asset renders as authored.
+ */
 export interface GLTFLoaderDiagnostics {
     readonly schemaVersion: "gltf-loader-diagnostics";
     readonly features: readonly string[];
@@ -687282,6 +691217,21 @@ export declare function inspectRequiredEmissiveDefaultTrackLoss(lookup: GLTFAsse
     readonly pointer: string;
     readonly message: string;
 } | undefined;
+/**
+ * A loaded glTF document held as CPU data: images, materials, meshes, cameras, lights, skins and animation
+ * clips. It owns no GPU resources. `createScene()` builds a new scene graph from it each time, and the loader
+ * that produced it must `dispose` it, after which both methods throw.
+ *
+ * @example
+ * import { GLTFLoader, LoadContext, type GLTFAsset } from "@aura3d/engine/assets";
+ *
+ * const loader = new GLTFLoader();
+ * const asset: GLTFAsset = await loader.load({ url: "/models/shoe.glb" }, new LoadContext());
+ * console.log(asset.scenes.map((scene) => scene.name), asset.materialVariants.map((variant) => variant.name));
+ * const scene = asset.createScene({ materialVariant: asset.materialVariants[0]?.name });
+ * console.log(scene.root.children.length);
+ * loader.dispose(asset);
+ */
 export interface GLTFAsset {
     readonly url: string;
     readonly disposed: boolean;
@@ -687335,7 +691285,12 @@ export interface GLTFAsset {
     readonly animations: readonly AnimationClip[];
     /** @internal Images whose authored texture transforms have required pointer channels. */
     readonly requiredTextureAnimationTargets?: readonly GLTFRequiredTextureAnimationTarget[];
+    /**
+     * Build a new scene graph for one scene of the document. The caller owns the returned scene. Throws when the
+     * asset is disposed, the scene index or name does not exist, or the material variant is not defined.
+     */
     createScene(options?: GLTFSceneCreateOptions): Scene;
+    /** A JSON-safe copy of the asset, with image bytes replaced by their length. Throws when the asset is disposed. */
     toJSON(): SerializedGLTFAsset;
 }
 /** @internal Source identity needed to validate a required texture animation after decoding. */
@@ -687347,11 +691302,19 @@ export interface GLTFRequiredTextureAnimationTarget {
     readonly textureIndex: number;
     readonly imageIndex: number;
 }
+/**
+ * Which scene of the document to build and which material variant to apply. Without `sceneIndex` or
+ * `sceneName` the document's default scene is used. Passing both throws.
+ */
 export interface GLTFSceneCreateOptions {
     readonly materialVariant?: string;
     readonly sceneIndex?: number;
     readonly sceneName?: string;
 }
+/**
+ * One image of the document. `data` holds the encoded bytes for buffer-view and `data:` images, and for
+ * external images when the load had an integrity policy. Otherwise the image is fetched from `uri` when render resources are created.
+ */
 export interface GLTFImageAsset {
     readonly name: string;
     readonly uri?: string;
@@ -687362,22 +691325,29 @@ export interface GLTFImageAsset {
 export declare function gltfImageRequestOptions(asset: GLTFAsset, uri: string, overrides?: AssetRequestOptions): AssetRequestOptions;
 /** @internal Deferred image loads retain the document subscriber's progress callback. */
 export declare function gltfImageRequestProgress(asset: GLTFAsset): AssetLoadRequest["onProgress"];
+/** One glTF texture: the index of its image in `images`, the index of its sampler, and that sampler resolved to filter and wrap modes. */
 export interface GLTFTextureAsset {
     readonly name: string;
     readonly source: number;
     readonly sampler?: number;
     readonly samplerDescriptor?: GLTFSamplerAsset;
 }
+/** One scene of the document: its name (`scene-<index>` when unnamed) and the indices of its root nodes. */
 export interface GLTFSceneAsset {
     readonly name: string;
     readonly nodeIndices: readonly number[];
 }
+/** Filtering and wrapping of a texture. A sampler that omits a field gets trilinear minification, linear magnification and `"repeat"`. */
 export interface GLTFSamplerAsset {
     readonly minFilter: "nearest" | "linear" | "nearest-mipmap-nearest" | "linear-mipmap-nearest" | "nearest-mipmap-linear" | "linear-mipmap-linear";
     readonly magFilter: "nearest" | "linear";
     readonly addressU: "clamp-to-edge" | "repeat" | "mirror-repeat";
     readonly addressV: "clamp-to-edge" | "repeat" | "mirror-repeat";
 }
+/**
+ * One glTF material with every factor resolved to its value or the glTF default, and each texture reference
+ * resolved to texture, image and UV-set indices. Extension blocks are present only when the document has them.
+ */
 export interface GLTFMaterialAsset {
     /**
      * Unique within the asset. glTF material names are not unique (the Khronos
@@ -687429,15 +691399,18 @@ export interface GLTFDocumentMetadata {
     /** JSON extras as parsed from the document; consumers must treat it as untrusted data. */
     readonly extras?: unknown;
 }
+/** One `KHR_materials_variants` variant. Pass its `name` as `materialVariant` to `createScene`. */
 export interface GLTFMaterialVariantAsset {
     readonly name: string;
 }
+/** For one mesh primitive, the material it uses when a given variant is selected. */
 export interface GLTFMaterialVariantMappingAsset {
     readonly variantIndex: number;
     readonly variant: string;
     readonly materialIndex: number;
     readonly material: string;
 }
+/** `KHR_materials_clearcoat` values of a material: layer strength and roughness from 0 to 1, with optional textures. */
 export interface GLTFClearcoatMaterialExtension {
     readonly factor: number;
     readonly texture?: GLTFResolvedTextureInfo;
@@ -687457,6 +691430,7 @@ export interface GLTFBumpMaterialExtension {
     readonly factor: number;
     readonly texture?: GLTFResolvedTextureInfo;
 }
+/** `KHR_materials_transmission` values of a material: the fraction of light passing through, from 0 to 1. */
 export interface GLTFTransmissionMaterialExtension {
     readonly factor: number;
     readonly texture?: GLTFResolvedTextureInfo;
@@ -687467,18 +691441,21 @@ export interface GLTFDiffuseTransmissionMaterialExtension {
     readonly colorFactor: readonly [number, number, number];
     readonly colorTexture?: GLTFResolvedTextureInfo;
 }
+/** `KHR_materials_volume` values of a material: thickness, and the colour and distance of absorption inside the volume. */
 export interface GLTFVolumeMaterialExtension {
     readonly thicknessFactor: number;
     readonly thicknessTexture?: GLTFResolvedTextureInfo;
     readonly attenuationDistance: number;
     readonly attenuationColor: readonly [number, number, number];
 }
+/** `KHR_materials_specular` values of a material: specular strength from 0 to 1 and a linear RGB tint. */
 export interface GLTFSpecularMaterialExtension {
     readonly factor: number;
     readonly texture?: GLTFResolvedTextureInfo;
     readonly colorFactor: readonly [number, number, number];
     readonly colorTexture?: GLTFResolvedTextureInfo;
 }
+/** The archived `KHR_materials_pbrSpecularGlossiness` values of a material. The loader also converts them to a metallic-roughness material. */
 export interface GLTFPBRSpecularGlossinessMaterialExtension {
     readonly diffuseFactor: readonly [number, number, number, number];
     readonly diffuseTexture?: GLTFResolvedTextureInfo;
@@ -687486,6 +691463,7 @@ export interface GLTFPBRSpecularGlossinessMaterialExtension {
     readonly glossinessFactor: number;
     readonly specularGlossinessTexture?: GLTFResolvedTextureInfo;
 }
+/** `KHR_materials_sheen` values of a material: a linear RGB sheen colour and its roughness from 0 to 1. */
 export interface GLTFSheenMaterialExtension {
     readonly colorFactor: readonly [number, number, number];
     readonly colorTexture?: GLTFResolvedTextureInfo;
@@ -687505,6 +691483,11 @@ export interface GLTFIridescenceMaterialExtension {
     readonly thicknessMaximum: number;
     readonly thicknessTexture?: GLTFResolvedTextureInfo;
 }
+/**
+ * One `KHR_lights_punctual` light definition. `color` is linear RGB and `intensity` is as authored. For point
+ * and spot lights, `authoredRange` distinguishes an unlimited glTF light from the scene's fallback `range` of 10.
+ * Spot cone angles are in radians (defaults 0 inner and pi / 4 outer).
+ */
 export interface GLTFLightAsset {
     readonly name: string;
     readonly type: "directional" | "point" | "spot";
@@ -687529,6 +691512,7 @@ export interface GLTFLightAsset {
      */
     readonly authoredRange?: number;
 }
+/** One glTF camera definition. `yfov` is in radians. A perspective camera without `zfar` gets 1000 and without `aspectRatio` gets 1. */
 export interface GLTFCameraAsset {
     readonly name: string;
     readonly type: "perspective" | "orthographic";
@@ -687545,6 +691529,10 @@ export interface GLTFCameraAsset {
         readonly zfar: number;
     };
 }
+/**
+ * A material's reference to a texture: its index in `textures`, the index of that texture's image in
+ * `images`, the UV set it samples, and its `KHR_texture_transform` when present.
+ */
 export interface GLTFResolvedTextureInfo {
     readonly texture: number;
     readonly image: number;
@@ -687556,6 +691544,7 @@ export interface GLTFResolvedTextureTransform {
     readonly scale: readonly [number, number];
     readonly rotation: number;
 }
+/** One glTF skin: joint node indices and names in palette order, inverse bind matrices, and a `Skeleton` built from them. */
 export interface GLTFSkinAsset {
     readonly name: string;
     readonly joints: readonly number[];
@@ -687566,6 +691555,10 @@ export interface GLTFSkinAsset {
     readonly jointBindMatrices: readonly Mat4[];
     readonly skinningPalette?: SkinningPalette;
 }
+/**
+ * The JSON-safe form of a {@link GLTFAsset} returned by `toJSON()`. Image bytes are reduced to `byteLength`,
+ * skeletons to plain bone records and animation clips to their serialized form.
+ */
 export interface SerializedGLTFAsset {
     readonly url: string;
     readonly loaderDiagnostics: GLTFLoaderDiagnostics;
@@ -687600,6 +691593,7 @@ export interface SerializedGLTFAsset {
     }[];
     readonly animations: readonly SerializedAnimationClip[];
 }
+/** What the loader tells a meshopt decoder about one compressed buffer view: how many elements of `byteStride` bytes to produce, and the meshopt mode and filter. */
 export interface GLTFMeshoptDecodeDescriptor {
     readonly bufferViewIndex: number;
     readonly byteStride: number;
@@ -687607,22 +691601,45 @@ export interface GLTFMeshoptDecodeDescriptor {
     readonly mode: "ATTRIBUTES" | "TRIANGLES" | "INDICES";
     readonly filter: "NONE" | "OCTAHEDRAL" | "QUATERNION" | "EXPONENTIAL" | "COLOR";
 }
+/** Callback that decompresses one meshopt-compressed buffer view and returns exactly `count * byteStride` bytes. Build one with {@link createMeshoptDecoder}. */
 export type GLTFMeshoptDecoder = (source: Uint8Array, descriptor: GLTFMeshoptDecodeDescriptor) => ArrayBuffer | Uint8Array | Promise<ArrayBuffer | Uint8Array>;
+/** What the loader tells a Draco decoder about one compressed primitive: where it is in the document and the Draco attribute id of each glTF attribute. */
 export interface GLTFDracoDecodeDescriptor {
     readonly meshIndex: number;
     readonly primitiveIndex: number;
     readonly bufferViewIndex: number;
     readonly attributes: Readonly<Record<string, number>>;
 }
+/** A Draco decoder's output: one row of numbers per vertex for each requested attribute, and triangle indices when the mesh has faces. */
 export interface GLTFDracoDecodedPrimitive {
     readonly attributes: Readonly<Record<string, readonly (readonly number[])[]>>;
     readonly indices?: readonly number[];
 }
+/** Callback that decodes one `KHR_draco_mesh_compression` primitive. Build one with {@link createDracoDecoder}. */
 export type GLTFDracoDecoder = (source: Uint8Array, descriptor: GLTFDracoDecodeDescriptor) => GLTFDracoDecodedPrimitive | Promise<GLTFDracoDecodedPrimitive>;
+/** Decoders for compressed geometry. A document that uses meshopt or Draco compression fails to load unless the matching decoder is supplied. */
 export interface GLTFLoaderOptions {
     readonly meshoptDecoder?: GLTFMeshoptDecoder;
     readonly dracoDecoder?: GLTFDracoDecoder;
 }
+/**
+ * Asset loader of type `"gltf"` for `.gltf` and `.glb` URLs and `data:model/gltf` URIs. It reads glTF 2.x:
+ * all seven primitive modes, sparse accessors, skins, morph targets, animations, cameras and the extensions
+ * in {@link GLTF_SUPPORTED_EXTENSION_NAMES}. A required extension outside
+ * {@link GLTF_REQUIRED_ACCEPTED_EXTENSION_NAMES}, another glTF version or a malformed document rejects the
+ * load. Optional content it cannot use is listed in `loaderDiagnostics`. Call `dispose(asset)` when done.
+ *
+ * @example
+ * import { AssetManager, GLTFLoader, type GLTFAsset } from "@aura3d/engine/assets";
+ *
+ * const manager = new AssetManager({ credentials: "omit" });
+ * manager.register(new GLTFLoader());
+ * const robot = await manager.load<GLTFAsset>("/models/robot.glb");
+ * const scene = robot.value.createScene();
+ * console.log(robot.value.meshes.length, robot.value.animations.length, scene.root.children.length);
+ * console.log(robot.value.loaderDiagnostics.unsupportedFeatures);
+ * await robot.release(); // disposes the asset
+ */
 export declare class GLTFLoader implements AssetLoader<GLTFAsset> {
     private readonly options;
     readonly type = "gltf";
@@ -687646,14 +691663,33 @@ export interface GLTFMaterialVariantSceneState {
  * Save step: validate a variant switch against the loaded variant list and produce the
  * persisted scene-state JSON value. Throws naming the variant when it is not defined —
  * no silent no-ops.
+ *
+ * @example
+ * import { GLTFLoader, LoadContext, serializeMaterialVariantSelection } from "@aura3d/engine/assets";
+ *
+ * const asset = await new GLTFLoader().load({ url: "/models/shoe.glb" }, new LoadContext());
+ * const state = serializeMaterialVariantSelection("midnight", asset.materialVariants);
+ * localStorage.setItem("shoe-variant", JSON.stringify(state)); // {"schemaVersion":"gltf-material-variant-state","selectedVariant":"midnight"}
  */
 export declare function serializeMaterialVariantSelection(selectedVariant: string | undefined, materialVariants: readonly GLTFMaterialVariantAsset[]): GLTFMaterialVariantSceneState;
 /**
  * Reload step: parse persisted scene-state JSON back into a selection the loader's scene
  * options (`selectedVariant`) accept. Throws on schema mismatch or unknown variant names.
+ *
+ * @example
+ * import { GLTFLoader, LoadContext, parseMaterialVariantSelection } from "@aura3d/engine/assets";
+ *
+ * const asset = await new GLTFLoader().load({ url: "/models/shoe.glb" }, new LoadContext());
+ * const saved: unknown = JSON.parse(localStorage.getItem("shoe-variant") ?? '{"schemaVersion":"gltf-material-variant-state"}');
+ * const materialVariant = parseMaterialVariantSelection(saved, asset.materialVariants);
+ * const scene = asset.createScene({ materialVariant });
  */
 export declare function parseMaterialVariantSelection(state: unknown, materialVariants: readonly GLTFMaterialVariantAsset[]): string | undefined;
 declare const GLTF_MESHOPT_EXTENSION_NAMES: readonly ["EXT_meshopt_compression", "KHR_meshopt_compression"];
+/**
+ * Running totals that {@link normalizeSkinWeights} adds to: vertices bound rigidly to the first joint
+ * because their usable weights were effectively zero, and vertices whose weights were rescaled.
+ */
 export interface SkinWeightNormalizationStats {
     degenerate: number;
     rescaled: number;
@@ -687673,6 +691709,14 @@ export interface SkinWeightNormalizationStats {
  * Component proportions are preserved regardless of the source accessor
  * componentType (FLOAT 5126, or normalized UNSIGNED_BYTE 5121 / UNSIGNED_SHORT
  * 5123), so integer-encoded weights normalize correctly without extra handling.
+ *
+ * @example
+ * import { normalizeSkinWeights } from "@aura3d/engine/assets";
+ *
+ * const stats = { degenerate: 0, rescaled: 0 };
+ * normalizeSkinWeights([2, 2, 0, 0], stats); // [0.5, 0.5, 0, 0]
+ * normalizeSkinWeights([0, 0, 0, 0], stats); // [1, 0, 0, 0]
+ * console.log(stats); // { degenerate: 1, rescaled: 1 }
  */
 export declare function normalizeSkinWeights(weights: readonly [number, number, number, number], stats?: SkinWeightNormalizationStats): readonly [number, number, number, number];
 /**
@@ -687698,7 +691742,37 @@ export interface GLTFAnimationPointerBinding {
     readonly target: string;
     readonly valueType: TrackValueType;
 }
+/**
+ * Maps a `KHR_animation_pointer` JSON pointer to the animation track target the runtime uses, and the value
+ * type of that track. Returns `undefined` for a pointer outside the supported subset or one that names a
+ * missing node, material or light. It reads the document only and performs no I/O.
+ *
+ * @example
+ * import { resolveAnimationPointerBinding, type GLTFJson } from "@aura3d/engine/assets";
+ *
+ * const json: GLTFJson = { asset: { version: "2.0" }, nodes: [{ name: "door" }], materials: [{ name: "paint" }] };
+ * resolveAnimationPointerBinding(json, "/nodes/0/rotation");
+ * // { pointer: "/nodes/0/rotation", target: "door.rotation", valueType: "quaternion" }
+ * resolveAnimationPointerBinding(json, "/cameras/0/perspective/yfov"); // undefined
+ */
 export declare function resolveAnimationPointerBinding(json: GLTFJson, pointer: string): GLTFAnimationPointerBinding | undefined;
+/**
+ * Downloads a glTF document, buffer or image under the request's policy. Concurrent calls for the same URL
+ * with the same shareable request identity use one transport, and each caller receives its own copy of the
+ * bytes. An HTTP error rejects with `describeFailure(status)` as the message and a `status` property. A
+ * network failure is retried once with `cache: "no-store"`. Aborting rejects only that caller.
+ *
+ * @example
+ * import { fetchGltfBytesShared } from "@aura3d/engine/assets";
+ *
+ * const bytes = await fetchGltfBytesShared(
+ *   "https://cdn.example.com/models/robot.glb",
+ *   "document",
+ *   { url: "https://cdn.example.com/models/robot.glb", credentials: "omit", onProgress: (event) => console.log(event.loadedBytes) },
+ *   (status) => `robot.glb request failed with ${status}`
+ * );
+ * console.log(bytes.byteLength);
+ */
 export declare function fetchGltfBytesShared(url: string, phase: AssetLoadProgress["phase"], request: AssetLoadRequest, describeFailure: (status: number) => string): Promise<ArrayBuffer>;
 /**
  * Resolve a non-data glTF dependency URI against its document. Unparsable
@@ -687720,6 +691794,18 @@ export interface GLBDocumentInspection {
     readonly jsonChunkBytes: number;
     readonly byteLength: number;
 }
+/**
+ * Reads the header and JSON chunk of a binary glTF (GLB version 2) container. It throws when the buffer is
+ * shorter than 20 bytes, the magic or version is wrong, the declared length differs from the buffer length,
+ * or the chunk layout is malformed. It does not validate the glTF document or return its binary chunk. `url` is only a label.
+ *
+ * @example
+ * import { parseGlbDocument } from "@aura3d/engine/assets";
+ *
+ * const data = await (await fetch("/models/robot.glb")).arrayBuffer();
+ * const { json, version, jsonChunkBytes, byteLength } = parseGlbDocument(data, "/models/robot.glb");
+ * console.log(version, jsonChunkBytes, byteLength, json.meshes?.length, json.extensionsUsed);
+ */
 export declare function parseGlbDocument(data: ArrayBuffer, url?: string): GLBDocumentInspection;
 export declare function parseGLTFRuntimeMaterialKey(key: string): GLTFRuntimeMaterialKey;
 export {};
@@ -688078,8 +692164,19 @@ export {};
 ### `./dist/assets/GLTFExtensionSupport.d.ts`
 
 ```ts
+/** The area of glTF an extension affects. */
 export type GLTFExtensionSupportFamily = "texture" | "geometry" | "material" | "animation" | "scene" | "compression";
+/**
+ * Overall support level of an extension: `"runtime-supported"` is supported beyond diagnostics, `"decoder-required"`
+ * needs a decoder, `"parsed-with-limits"` is read and mapped with the limits listed on
+ * its entry, `"diagnostic-only"` is recognised and reported, and `"unsupported"` is not known to the loader.
+ */
 export type GLTFExtensionSupportStatus = "runtime-supported" | "decoder-required" | "parsed-with-limits" | "diagnostic-only" | "unsupported";
+/**
+ * What the loader does with one glTF extension, stage by stage. `requiredAccepted` says whether a document
+ * that lists the extension under `extensionsRequired` still loads. `knownLimits` describes, in sentences,
+ * what is not covered.
+ */
 export interface GLTFExtensionSupportEntry {
     readonly name: string;
     readonly family: GLTFExtensionSupportFamily;
@@ -688096,6 +692193,10 @@ export interface GLTFExtensionSupportEntry {
     readonly decoder?: "draco" | "meshopt" | "ktx2-basis";
     readonly knownLimits: readonly string[];
 }
+/**
+ * The support entries for the extensions one document declares, grouped by status, plus the names that are
+ * not supported at all (`unsupportedUsed`) and the required ones that make the load fail (`unsupportedRequired`).
+ */
 export interface GLTFExtensionSupportEvaluation {
     readonly schemaVersion: "gltf-extension-support";
     readonly requested: readonly GLTFExtensionSupportEntry[];
@@ -688108,15 +692209,53 @@ export interface GLTFExtensionSupportEvaluation {
     readonly notAcceptedUsed: readonly string[];
     readonly decoderRequired: readonly GLTFExtensionSupportEntry[];
 }
+/**
+ * One entry per glTF extension the loader knows, with its support level at parse, runtime and render time
+ * and its known limits. An extension that is absent from this list is not supported.
+ *
+ * @example
+ * import { GLTF_EXTENSION_SUPPORT_MATRIX } from "@aura3d/engine/assets";
+ *
+ * const needDecoder = GLTF_EXTENSION_SUPPORT_MATRIX.filter((entry) => entry.decoder !== undefined);
+ * for (const entry of needDecoder) console.log(entry.name, entry.decoder, entry.knownLimits[0]);
+ */
 export declare const GLTF_EXTENSION_SUPPORT_MATRIX: readonly GLTFExtensionSupportEntry[];
 /** Recognized loader extensions; inclusion does not imply complete runtime or render support. */
 export declare const GLTF_SUPPORTED_EXTENSION_NAMES: string[];
+/** Names of the extensions whose status is `"runtime-supported"`. */
 export declare const GLTF_RUNTIME_SUPPORTED_EXTENSION_NAMES: readonly string[];
+/** Names of the extensions that need a Draco, meshopt or KTX2 decoder during loading or render-resource creation. */
 export declare const GLTF_DECODER_REQUIRED_EXTENSION_NAMES: readonly string[];
+/** Names of the extensions that are read and mapped to materials or animation with documented limits. */
 export declare const GLTF_PARSED_WITH_LIMITS_EXTENSION_NAMES: readonly string[];
+/** Names of the extensions that are recognised and reported but not applied. Empty when the matrix has no such entry. */
 export declare const GLTF_DIAGNOSTIC_ONLY_EXTENSION_NAMES: readonly string[];
+/** Names of the extensions a document may list under `extensionsRequired`. Any other required extension makes {@link GLTFLoader} reject the document. */
 export declare const GLTF_REQUIRED_ACCEPTED_EXTENSION_NAMES: string[];
+/**
+ * Looks up one extension by its exact name. An unknown name returns an entry with status `"unsupported"` and
+ * `requiredAccepted: false`, never `undefined`.
+ *
+ * @example
+ * import { getGLTFExtensionSupport } from "@aura3d/engine/assets";
+ *
+ * const basis = getGLTFExtensionSupport("KHR_texture_basisu");
+ * console.log(basis.status, basis.decoder); // "decoder-required" "ktx2-basis"
+ * console.log(getGLTFExtensionSupport("VENDOR_custom").status); // "unsupported"
+ */
 export declare function getGLTFExtensionSupport(name: string): GLTFExtensionSupportEntry;
+/**
+ * Classifies the `extensionsUsed` and `extensionsRequired` lists of a glTF document against the support
+ * matrix. {@link GLTFLoader} runs this on every load, rejects when `unsupportedRequired` is not empty, and
+ * puts the result in `loaderDiagnostics.extensionSupport`.
+ *
+ * @example
+ * import { evaluateGLTFExtensionSupport } from "@aura3d/engine/assets";
+ *
+ * const report = evaluateGLTFExtensionSupport(["KHR_draco_mesh_compression", "VENDOR_custom"], ["KHR_draco_mesh_compression"]);
+ * console.log(report.decoderRequired.map((entry) => entry.decoder)); // ["draco"]
+ * console.log(report.unsupportedUsed, report.unsupportedRequired);   // ["VENDOR_custom"] []
+ */
 export declare function evaluateGLTFExtensionSupport(extensionsUsed?: readonly string[], extensionsRequired?: readonly string[]): GLTFExtensionSupportEvaluation;
 //# sourceMappingURL=GLTFExtensionSupport.d.ts.map
 ```
@@ -692759,6 +696898,12 @@ export interface AuraMaterialSpec {
         readonly specularColor?: 0 | 1;
         readonly transmission?: 0 | 1;
         readonly thickness?: 0 | 1;
+        /** UV set of `displacementMap`, default 0. */
+        readonly displacementMap?: 0 | 1;
+        /** UV set of `alphaMap`, default 0. */
+        readonly alphaMap?: 0 | 1;
+        /** UV set of `lightMap`, default 1 (the second set). */
+        readonly lightMap?: 0 | 1;
     };
     /** Per-slot UV transforms, passed through to the native per-slot transform uniforms. */
     readonly texTransforms?: {
@@ -692856,6 +697001,92 @@ export interface AuraMaterialSpec {
     readonly flatShading?: boolean;
     /** Faces that cast this material's shadow: `"front"`, `"back"` or `"double"` (three.js `shadowSide`). Default: the faces the material shows. */
     readonly shadowSide?: import("./materialRenderOptions.js").AuraMaterialRenderOptions["shadowSide"];
+    /**
+     * `true` draws the edges of the mesh's triangles as lines and leaves the faces empty (three.js `wireframe`). The
+     * lines use the material's own colour, lighting and depth state, and can be switched on a live material with
+     * `handle.setMaterial`. Lines are one pixel wide: WebGL2 and WebGPU do not draw wider ones (use `lines.fat` for a
+     * thick outline). Shadows are still cast by the solid mesh. Default `false`.
+     *
+     * @example
+     * import { material, primitives, scene } from "@aura3d/engine";
+     *
+     * const cage = primitives.sphere({ size: 2, material: material.pbr({ color: "#7dd3fc", unlit: true, wireframe: true }) });
+     * scene().add(cage);
+     */
+    readonly wireframe?: boolean;
+    /**
+     * Height map that moves each vertex along its normal by `red * displacementScale + displacementBias` (three.js
+     * `displacementMap`). The mesh needs enough vertices to show it, and the shadow it casts follows the moved shape.
+     * Takes a texture handle. Lit materials only.
+     *
+     * @example
+     * ```ts
+     * import { material, primitives, texture } from "@aura3d/engine";
+     * const height = texture.data({ width: 2, height: 1, data: new Uint8Array([0, 0, 0, 255, 255, 255, 255, 255]) });
+     * const relief = primitives.plane({ params: { widthSegments: 64, heightSegments: 64 }, material: material.pbr({ displacementMap: height, displacementScale: 0.3 }) });
+     * ```
+     */
+    readonly displacementMap?: AuraTextureRef;
+    /**
+     * Distance in mesh units that a white `displacementMap` texel moves a vertex (three.js `displacementScale`). Default 1.
+     *
+     * @example
+     * ```ts
+     * import { material, texture } from "@aura3d/engine";
+     * const height = texture.data({ width: 1, height: 1, data: new Uint8Array([128, 128, 128, 255]) });
+     * const shallow = material.pbr({ displacementMap: height, displacementScale: 0.05 });
+     * ```
+     */
+    readonly displacementScale?: number;
+    /**
+     * Distance added to every displaced vertex, so a mid-grey map can leave the surface in place (three.js
+     * `displacementBias`). Default 0.
+     *
+     * @example
+     * ```ts
+     * import { material, texture } from "@aura3d/engine";
+     * const height = texture.data({ width: 1, height: 1, data: new Uint8Array([128, 128, 128, 255]) });
+     * const centred = material.pbr({ displacementMap: height, displacementScale: 0.2, displacementBias: -0.1 });
+     * ```
+     */
+    readonly displacementBias?: number;
+    /**
+     * Opacity map: its green channel multiplies the material's alpha (three.js `alphaMap`). It shows with blending
+     * (`opacity` below 1 or `alphaMode: "blend"`) or with an alpha cutoff. Takes a texture handle. Lit materials only.
+     *
+     * @example
+     * ```ts
+     * import { material, texture } from "@aura3d/engine";
+     * const mask = texture.data({ width: 2, height: 1, data: new Uint8Array([0, 255, 0, 255, 0, 0, 0, 255]) });
+     * const decal = material.pbr({ color: "#ff5533", alphaMap: mask, alphaMode: "blend" });
+     * ```
+     */
+    readonly alphaMap?: AuraTextureRef;
+    /**
+     * Baked lighting added to the surface's diffuse light (three.js `lightMap`). It reads the second UV set unless
+     * `texCoords: { lightMap: 0 }` says otherwise, and the first set on a mesh that has only one. Takes a texture
+     * handle. Lit materials only.
+     *
+     * @example
+     * ```ts
+     * import { material, texture } from "@aura3d/engine";
+     * const bake = texture.data({ width: 2, height: 1, data: new Uint8Array([255, 255, 255, 255, 0, 0, 0, 255]) });
+     * const wall = material.pbr({ color: "#cccccc", lightMap: bake, lightMapIntensity: 2 });
+     * ```
+     */
+    readonly lightMap?: AuraTextureRef;
+    /**
+     * Scale of `lightMap` (three.js `lightMapIntensity`). A white texel at intensity 1 adds `colour / pi` to a
+     * non-metal surface, as in three.js. Default 1.
+     *
+     * @example
+     * ```ts
+     * import { material, texture } from "@aura3d/engine";
+     * const bake = texture.data({ width: 1, height: 1, data: new Uint8Array([255, 255, 255, 255]) });
+     * const dim = material.pbr({ lightMap: bake, lightMapIntensity: 0.5 });
+     * ```
+     */
+    readonly lightMapIntensity?: number;
 }
 /**
  * GU47 E-D (PRD §3.1): `rim: { color, power?, intensity? }`. Adds `color * intensity * (1 - N·V)^power` to the
@@ -693406,6 +697637,8 @@ export interface AuraEffectNode extends AuraTransformSpec {
     readonly decay?: number;
     readonly density?: number;
     readonly color?: AuraColor;
+    /** Color of occluded silhouettes in a targeted outline. Requires scene depth. */
+    readonly hiddenInkColor?: AuraColor;
     readonly speed?: number;
     readonly wind?: AuraVec3;
     readonly particleCount?: number;
@@ -695109,7 +699342,7 @@ export interface AuraDiagnostics {
     readonly quality?: unknown;
     readonly appliedLook?: import("../../contracts/diagnostics.js").AppliedLookReport;
     readonly frameTiming?: unknown;
-    readonly look?: unknown;
+    readonly look?: import("../../contracts/looks.js").AuraLookDiagnostics;
     readonly degradations?: readonly import("../../contracts/compiler.js").AuraDegradation[];
     readonly compiledFeatures?: readonly string[];
     readonly qrFlags?: readonly string[];
@@ -695324,6 +699557,17 @@ export interface AuraCustomMaterialSpec {
     readonly blendEquation?: import("./materialRenderOptions.js").AuraMaterialRenderOptions["blendEquation"];
     /** Faces that cast this material's shadow: `"front"`, `"back"` or `"double"` (three.js `shadowSide`). Default: the faces `side` shows. */
     readonly shadowSide?: import("./materialRenderOptions.js").AuraMaterialRenderOptions["shadowSide"];
+    /**
+     * `true` draws the edges of the mesh's triangles as lines with this shader and leaves the faces empty (three.js
+     * `wireframe`). Lines are one pixel wide. Default `false`.
+     *
+     * @example
+     * import { material, primitives, scene } from "@aura3d/engine";
+     *
+     * const shader = { glsl: { fragment: "out vec4 outColor; void main() { outColor = vec4(0.2, 1.0, 0.6, 1.0); }" } };
+     * scene().add(primitives.box({ material: material.custom({ ...shader, wireframe: true }) }));
+     */
+    readonly wireframe?: boolean;
 }
 export type AuraIndexArray = Uint16Array | Uint32Array | readonly number[];
 export type AuraAttributeArray = Float32Array | readonly number[] | readonly AuraVec3[] | readonly (readonly [number, number])[];
@@ -697089,7 +701333,7 @@ export declare class AuraInstancedMeshHandle extends AuraNodeBuilder<AuraBatched
     getColorAt(index: number, out?: number[]): number[];
     setVisibleAt(index: number, visible: boolean): this;
     /** three.js-style explicit flush — uploads are per-frame; bumps the store version. */
-    set needsUpdate(_v: boolean);
+    set needsUpdate(v: boolean);
     /** Union bounding sphere: geometry bounds transformed by each live instance matrix. */
     computeBoundingSphere(): AuraInstancedMeshBoundingSphere;
     get boundingSphere(): AuraInstancedMeshBoundingSphere;
@@ -700903,8 +705147,8 @@ export declare function bindFeelSound(app: AuraApp, sound: FeelSoundListener | F
 
 ## @aura3d/engine/v5/context
 
-- Version: `5.8.1`
-- Packed identity: `archive:@aura3d/engine@5.8.1#contents-sha256=26dad906130cfb1f704a34327a2e33d4b999fdfa3bf1438dc330869b60ecc0b1`
+- Version: `5.9.0`
+- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=631689b7d1f5e66f5d638f7d49cad59f57213572835989b0b6ec76b2472b1b7b`
 
 ### Export conditions
 
@@ -701149,8 +705393,8 @@ export { createGameAppWithPhysicsWorldAccess };
 
 ## @aura3d/engine/v5/game
 
-- Version: `5.8.1`
-- Packed identity: `archive:@aura3d/engine@5.8.1#contents-sha256=26dad906130cfb1f704a34327a2e33d4b999fdfa3bf1438dc330869b60ecc0b1`
+- Version: `5.9.0`
+- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=631689b7d1f5e66f5d638f7d49cad59f57213572835989b0b6ec76b2472b1b7b`
 
 ### Export conditions
 
@@ -702073,6 +706317,8 @@ export type { ConvexParityParams, ConvexPointInput } from "./geometry/Convex.js"
 export { edgesParityMesh } from "./geometry/Edges.js";
 export type { EdgesInput } from "./geometry/Edges.js";
 export { wireframeParityMesh } from "./geometry/Wireframe.js";
+export { wireframeGeometryBuildCount, wireframeGeometryFor, wireframeLineIndices } from "./geometry/WireframeGeometry.js";
+export { MATERIAL_WIREFRAME_PARAM, materialDrawsWireframe, setMaterialWireframe, wireframeRenderItem } from "./forward/WireframeDraw.js";
 export type { WireframeInput } from "./geometry/Wireframe.js";
 export { InstanceBuffer } from "./resources/InstanceBuffer.js";
 export { UniformBlock, FrameUniforms, layoutStd140, uniformBlockGlsl, AURA_FRAME_BINDING, AURA_LIGHTS_BINDING } from "./resources/UniformBlock.js";
@@ -702919,6 +707165,7 @@ export interface NativeAmbientOcclusionRequest {
         readonly falloff?: number;
         readonly directions?: number;
         readonly steps?: number;
+        readonly halfRes?: boolean;
         readonly multiBounce?: boolean;
         readonly fallbackStrength?: number;
     };
@@ -705753,7 +710000,7 @@ export declare class WebGPUDevice implements RenderDevice {
      */
     private executeNativeDofDisplayStage;
     /**
-     * The v2 S2 GTAO stage on the linear source: linear depth, half-resolution
+     * The v2 S2 GTAO stage on the linear source: linear depth, optional half-resolution
      * min/max depth, horizon AO, H/V bilateral denoise and the joint-bilateral
      * apply. Returns a caller-owned target in the source's format.
      */
@@ -707641,6 +711888,8 @@ export interface UVSphereGeometryOptions {
 }
 type LinePosition = readonly [number, number, number];
 type LineColor = readonly [number, number, number, number];
+/** Registers a callback that runs when any geometry is disposed, before it releases its buffers. */
+export declare function onGeometryDispose(hook: (geometry: Geometry) => void): void;
 /**
  * The vertex and index data of a drawable: one primary `VertexBuffer`, an optional `IndexBuffer`, a
  * topology (`"triangles"` by default) and local-space `bounds`, computed from the positions unless given.
@@ -710918,6 +715167,55 @@ export interface WireframeInput {
  */
 export declare function wireframeParityMesh(input: WireframeInput): ParityMesh;
 //# sourceMappingURL=Wireframe.d.ts.map
+```
+
+### `./dist/rendering/geometry/WireframeGeometry.d.ts`
+
+```ts
+import { Geometry } from "../Geometry.js";
+/** How many edge-line geometries have been built since the module loaded. */
+export declare function wireframeGeometryBuildCount(): number;
+/**
+ * The line indices of the triangle list `corners` (or of `vertexCount` sequential vertices): each undirected edge
+ * once, in first-encounter order. Edge identity is the pair of vertex indices, so two triangles that share an edge
+ * through the same two vertices draw it once; a seam that duplicates its vertices draws it once per side, on top of
+ * itself.
+ */
+export declare function wireframeLineIndices(corners: ArrayLike<number> | undefined, vertexCount: number): Uint32Array;
+/**
+ * The edge-line geometry of `source`, or `undefined` when `source` has no triangles to outline (it is already
+ * drawn as lines or points, or it is empty). The returned geometry shares the vertex streams of `source`.
+ */
+export declare function wireframeGeometryFor(source: Geometry): Geometry | undefined;
+/** Releases the edge-line geometry built for `source`, if any. The shared vertex streams stay with `source`. */
+export declare function releaseWireframeGeometry(source: Geometry): void;
+//# sourceMappingURL=WireframeGeometry.d.ts.map
+```
+
+### `./dist/rendering/forward/WireframeDraw.d.ts`
+
+```ts
+import type { Material, RenderState } from "../Material.js";
+import type { RenderItem } from "../ForwardPass.js";
+/** The material parameter that turns wireframe drawing on (1) or off (0 or unset). */
+export declare const MATERIAL_WIREFRAME_PARAM = "u_a3dWireframe";
+/** Turns wireframe drawing of `material` on or off. Returns true when the flag changed. */
+export declare function setMaterialWireframe(material: Material, wireframe: boolean): boolean;
+/** True when `material` (a material, or an instance of one) is drawn as wireframe. */
+export declare function materialDrawsWireframe(material: RenderItem["material"]): boolean;
+/**
+ * The render state the edge lines of a material are drawn with: the material's own state without culling (a line
+ * has no facing) and without polygon offset (it applies to filled triangles; WebGPU rejects a depth bias on lines).
+ * One state per material state, so the pipeline it selects is created once.
+ */
+export declare function wireframeLineState(state: RenderState): RenderState;
+/**
+ * The item to draw for `item`: `undefined` when its material does not ask for wireframe or its geometry has no
+ * triangles, else a copy of the item with the edge-line geometry. The copy is cached per source item while the
+ * edge-line geometry stays the same, so a steady frame allocates nothing.
+ */
+export declare function wireframeRenderItem(item: RenderItem): RenderItem | undefined;
+//# sourceMappingURL=WireframeDraw.d.ts.map
 ```
 
 ### `./dist/rendering/resources/InstanceBuffer.d.ts`
@@ -724078,7 +728376,7 @@ export interface RendererPostprocessPlanOptions {
     readonly ssr?: SSROptions | false;
     readonly taa?: TAAOptions | RendererTaaOptions | false;
     /** GU47 E-E: `targets` limits ink to the named nodes (read by `outlineTargetsOf`). */
-    readonly outline?: (OutlineOptions & Pick<OutlineTargetOptions, "targets">) | boolean;
+    readonly outline?: (OutlineOptions & Pick<OutlineTargetOptions, "targets" | "hiddenInkColor">) | boolean;
     readonly fxaa?: FXAAOptions | boolean;
     /** PRD-03 C-13: the assembled v2 pipeline bag (flag-on); also stamps `v2` on the transitional descriptors. */
     readonly pipeline?: unknown;
@@ -728421,13 +732719,13 @@ export interface PrefilterCubeSource {
 export interface PrefilterResult {
     readonly faceSize: number;
     readonly mipCount: number;
-    /** levels[0] is the source; levels[m] faceSize = max(PREFILTER_MIP_FLOOR, F >> m). */
+    /** levels[0] is the source; levels[m] faceSize = F >> m, down to the selected mip floor. */
     readonly levels: readonly {
         readonly faceSize: number;
         readonly faces: readonly Float32Array[];
     }[];
 }
-export declare function mipCountForFaceSize(faceSize: number): number;
+export declare function mipCountForFaceSize(faceSize: number, mipFloor?: number): number;
 /** (N−1)·r·(2−r), same curve three's PMREM uses for textureQueryLOD. */
 export declare function roughnessToLod(roughness: number, mipCount: number): number;
 export declare function lodToRoughness(lod: number, mipCount: number): number;
@@ -728451,6 +732749,7 @@ export declare function sampleCube(source: PrefilterCubeSource, dir: readonly [n
 export interface PrefilterOptions {
     /** Samples per output texel; 64 default (bake path uses 128). */
     readonly samples?: number;
+    readonly mipFloor?: number;
     readonly onProgress?: (level: number, face: number) => void;
 }
 /** Full chain: mip 0 = source copy; each later level is a GGX FIS integration from mip 0. */
@@ -728458,7 +732757,7 @@ export declare function prefilterCubeGGX(source: PrefilterCubeSource, options?: 
 /** One mip level: GGX FIS around each output direction, sampling the
  * source pyramid level whose texel footprint matches this roughness
  * (E3 parity gap; previously pointwise mip-0 nearest — see above). */
-export declare function prefilterLevelGGX(source: PrefilterCubeSource, size: number, roughness: number, samples: number, onFace?: (face: number) => void): Float32Array[];
+export declare function prefilterLevelGGX(source: PrefilterCubeSource, size: number, roughness: number, samples: number, onFace?: (face: number) => void, mipFloor?: number): Float32Array[];
 //# sourceMappingURL=cpuPrefilter.d.ts.map
 ```
 
@@ -729023,6 +733322,7 @@ export declare class Prd02ShadowSystem {
     /** One-time async warm-up so steady-state `programCompileCount` delta is 0. */
     precompile(frame: Omit<ShadowSystemFrame, "sun" | "localLights">): Promise<void>;
     get isPrecompiled(): boolean;
+    private fixedDirectionalDepthBatchSupported;
     /** T0-26: the sun cascade fits of the last `update` (bridge → legacy forward options). */
     cascadeFits(): readonly DirectionalCascadeFit[];
     /** Diagnostics for the C-31 `shadows` section (observed values only). */
@@ -729363,6 +733663,7 @@ export declare function depthUsesInstanceAttributes(item: {
     readonly shadowGeometry?: unknown;
     readonly drawRange?: unknown;
 }): boolean;
+export declare function withFixedDirectionalDepthBatch(item: RenderItem, key: ShadowCasterVariantKey, depthFeatures: readonly DepthVariantFeature[]): ShadowCasterVariantKey;
 export declare function registerPrd02DepthShader(library: ShaderLibrary): void;
 /**
  * Registers `prd02.depthInstancing`, `prd02.depthAlpha`, `prd02.depthSkinning`.
@@ -730685,6 +734986,10 @@ export interface GtaoOptions {
     /** §6.3: indirect-fraction fallback weight when `prd03.indirectFraction` is off. */
     readonly fallbackStrength: number;
 }
+export declare function gtaoTargetSize(width: number, height: number, halfRes?: boolean): {
+    width: number;
+    height: number;
+};
 /** §6.6 v2 bloom options. */
 export interface BloomOptionsV2 {
     /** Linear HDR threshold, [0, 64]. */
@@ -739033,6 +743338,10 @@ interface GLTFLight {
         readonly outerConeAngle?: number;
     };
 }
+/**
+ * The top-level object of a glTF 2.0 JSON document, as parsed from a `.gltf` file or the JSON chunk of a
+ * `.glb`. Indices refer to the arrays of the same document. Nothing in it has been validated.
+ */
 export interface GLTFJson {
     readonly asset?: {
         readonly version?: string;
@@ -739068,6 +743377,11 @@ export interface GLTFJson {
         };
     };
 }
+/**
+ * One glTF mesh primitive with its vertex data read into plain arrays, one row per vertex. Strips, fans and
+ * line loops are already expanded, so `indices`, when present, lists separate points, line segments or triangles.
+ * An attribute the primitive does not have is an empty array.
+ */
 export interface GLTFMeshAsset {
     /**
      * Key of this mesh primitive in the geometry, morph-target and skin lookups; distinct within one asset. It is the
@@ -739129,6 +743443,7 @@ export interface GLTFMorphTargetAsset {
     readonly normals: readonly (readonly [number, number, number])[];
     readonly tangents: readonly (readonly [number, number, number])[];
 }
+/** Size and local-space bounding box of one mesh primitive. `indexCount` is 0 for a primitive without indices. */
 export interface GLTFGeometryAsset {
     readonly vertexCount: number;
     readonly indexCount: number;
@@ -739137,6 +743452,11 @@ export interface GLTFGeometryAsset {
         readonly max: readonly [number, number, number];
     };
 }
+/**
+ * What a loaded document contains and what the loader could not use: feature tags, the extensions it
+ * declares, counts of meshes, vertices, materials, textures, animations and skins, and which compression
+ * schemes it uses. Check `unsupportedExtensions` and `unsupportedFeatures` before assuming the asset renders as authored.
+ */
 export interface GLTFLoaderDiagnostics {
     readonly schemaVersion: "gltf-loader-diagnostics";
     readonly features: readonly string[];
@@ -739206,6 +743526,21 @@ export declare function inspectRequiredEmissiveDefaultTrackLoss(lookup: GLTFAsse
     readonly pointer: string;
     readonly message: string;
 } | undefined;
+/**
+ * A loaded glTF document held as CPU data: images, materials, meshes, cameras, lights, skins and animation
+ * clips. It owns no GPU resources. `createScene()` builds a new scene graph from it each time, and the loader
+ * that produced it must `dispose` it, after which both methods throw.
+ *
+ * @example
+ * import { GLTFLoader, LoadContext, type GLTFAsset } from "@aura3d/engine/assets";
+ *
+ * const loader = new GLTFLoader();
+ * const asset: GLTFAsset = await loader.load({ url: "/models/shoe.glb" }, new LoadContext());
+ * console.log(asset.scenes.map((scene) => scene.name), asset.materialVariants.map((variant) => variant.name));
+ * const scene = asset.createScene({ materialVariant: asset.materialVariants[0]?.name });
+ * console.log(scene.root.children.length);
+ * loader.dispose(asset);
+ */
 export interface GLTFAsset {
     readonly url: string;
     readonly disposed: boolean;
@@ -739259,7 +743594,12 @@ export interface GLTFAsset {
     readonly animations: readonly AnimationClip[];
     /** @internal Images whose authored texture transforms have required pointer channels. */
     readonly requiredTextureAnimationTargets?: readonly GLTFRequiredTextureAnimationTarget[];
+    /**
+     * Build a new scene graph for one scene of the document. The caller owns the returned scene. Throws when the
+     * asset is disposed, the scene index or name does not exist, or the material variant is not defined.
+     */
     createScene(options?: GLTFSceneCreateOptions): Scene;
+    /** A JSON-safe copy of the asset, with image bytes replaced by their length. Throws when the asset is disposed. */
     toJSON(): SerializedGLTFAsset;
 }
 /** @internal Source identity needed to validate a required texture animation after decoding. */
@@ -739271,11 +743611,19 @@ export interface GLTFRequiredTextureAnimationTarget {
     readonly textureIndex: number;
     readonly imageIndex: number;
 }
+/**
+ * Which scene of the document to build and which material variant to apply. Without `sceneIndex` or
+ * `sceneName` the document's default scene is used. Passing both throws.
+ */
 export interface GLTFSceneCreateOptions {
     readonly materialVariant?: string;
     readonly sceneIndex?: number;
     readonly sceneName?: string;
 }
+/**
+ * One image of the document. `data` holds the encoded bytes for buffer-view and `data:` images, and for
+ * external images when the load had an integrity policy. Otherwise the image is fetched from `uri` when render resources are created.
+ */
 export interface GLTFImageAsset {
     readonly name: string;
     readonly uri?: string;
@@ -739286,22 +743634,29 @@ export interface GLTFImageAsset {
 export declare function gltfImageRequestOptions(asset: GLTFAsset, uri: string, overrides?: AssetRequestOptions): AssetRequestOptions;
 /** @internal Deferred image loads retain the document subscriber's progress callback. */
 export declare function gltfImageRequestProgress(asset: GLTFAsset): AssetLoadRequest["onProgress"];
+/** One glTF texture: the index of its image in `images`, the index of its sampler, and that sampler resolved to filter and wrap modes. */
 export interface GLTFTextureAsset {
     readonly name: string;
     readonly source: number;
     readonly sampler?: number;
     readonly samplerDescriptor?: GLTFSamplerAsset;
 }
+/** One scene of the document: its name (`scene-<index>` when unnamed) and the indices of its root nodes. */
 export interface GLTFSceneAsset {
     readonly name: string;
     readonly nodeIndices: readonly number[];
 }
+/** Filtering and wrapping of a texture. A sampler that omits a field gets trilinear minification, linear magnification and `"repeat"`. */
 export interface GLTFSamplerAsset {
     readonly minFilter: "nearest" | "linear" | "nearest-mipmap-nearest" | "linear-mipmap-nearest" | "nearest-mipmap-linear" | "linear-mipmap-linear";
     readonly magFilter: "nearest" | "linear";
     readonly addressU: "clamp-to-edge" | "repeat" | "mirror-repeat";
     readonly addressV: "clamp-to-edge" | "repeat" | "mirror-repeat";
 }
+/**
+ * One glTF material with every factor resolved to its value or the glTF default, and each texture reference
+ * resolved to texture, image and UV-set indices. Extension blocks are present only when the document has them.
+ */
 export interface GLTFMaterialAsset {
     /**
      * Unique within the asset. glTF material names are not unique (the Khronos
@@ -739353,15 +743708,18 @@ export interface GLTFDocumentMetadata {
     /** JSON extras as parsed from the document; consumers must treat it as untrusted data. */
     readonly extras?: unknown;
 }
+/** One `KHR_materials_variants` variant. Pass its `name` as `materialVariant` to `createScene`. */
 export interface GLTFMaterialVariantAsset {
     readonly name: string;
 }
+/** For one mesh primitive, the material it uses when a given variant is selected. */
 export interface GLTFMaterialVariantMappingAsset {
     readonly variantIndex: number;
     readonly variant: string;
     readonly materialIndex: number;
     readonly material: string;
 }
+/** `KHR_materials_clearcoat` values of a material: layer strength and roughness from 0 to 1, with optional textures. */
 export interface GLTFClearcoatMaterialExtension {
     readonly factor: number;
     readonly texture?: GLTFResolvedTextureInfo;
@@ -739381,6 +743739,7 @@ export interface GLTFBumpMaterialExtension {
     readonly factor: number;
     readonly texture?: GLTFResolvedTextureInfo;
 }
+/** `KHR_materials_transmission` values of a material: the fraction of light passing through, from 0 to 1. */
 export interface GLTFTransmissionMaterialExtension {
     readonly factor: number;
     readonly texture?: GLTFResolvedTextureInfo;
@@ -739391,18 +743750,21 @@ export interface GLTFDiffuseTransmissionMaterialExtension {
     readonly colorFactor: readonly [number, number, number];
     readonly colorTexture?: GLTFResolvedTextureInfo;
 }
+/** `KHR_materials_volume` values of a material: thickness, and the colour and distance of absorption inside the volume. */
 export interface GLTFVolumeMaterialExtension {
     readonly thicknessFactor: number;
     readonly thicknessTexture?: GLTFResolvedTextureInfo;
     readonly attenuationDistance: number;
     readonly attenuationColor: readonly [number, number, number];
 }
+/** `KHR_materials_specular` values of a material: specular strength from 0 to 1 and a linear RGB tint. */
 export interface GLTFSpecularMaterialExtension {
     readonly factor: number;
     readonly texture?: GLTFResolvedTextureInfo;
     readonly colorFactor: readonly [number, number, number];
     readonly colorTexture?: GLTFResolvedTextureInfo;
 }
+/** The archived `KHR_materials_pbrSpecularGlossiness` values of a material. The loader also converts them to a metallic-roughness material. */
 export interface GLTFPBRSpecularGlossinessMaterialExtension {
     readonly diffuseFactor: readonly [number, number, number, number];
     readonly diffuseTexture?: GLTFResolvedTextureInfo;
@@ -739410,6 +743772,7 @@ export interface GLTFPBRSpecularGlossinessMaterialExtension {
     readonly glossinessFactor: number;
     readonly specularGlossinessTexture?: GLTFResolvedTextureInfo;
 }
+/** `KHR_materials_sheen` values of a material: a linear RGB sheen colour and its roughness from 0 to 1. */
 export interface GLTFSheenMaterialExtension {
     readonly colorFactor: readonly [number, number, number];
     readonly colorTexture?: GLTFResolvedTextureInfo;
@@ -739429,6 +743792,11 @@ export interface GLTFIridescenceMaterialExtension {
     readonly thicknessMaximum: number;
     readonly thicknessTexture?: GLTFResolvedTextureInfo;
 }
+/**
+ * One `KHR_lights_punctual` light definition. `color` is linear RGB and `intensity` is as authored. For point
+ * and spot lights, `authoredRange` distinguishes an unlimited glTF light from the scene's fallback `range` of 10.
+ * Spot cone angles are in radians (defaults 0 inner and pi / 4 outer).
+ */
 export interface GLTFLightAsset {
     readonly name: string;
     readonly type: "directional" | "point" | "spot";
@@ -739453,6 +743821,7 @@ export interface GLTFLightAsset {
      */
     readonly authoredRange?: number;
 }
+/** One glTF camera definition. `yfov` is in radians. A perspective camera without `zfar` gets 1000 and without `aspectRatio` gets 1. */
 export interface GLTFCameraAsset {
     readonly name: string;
     readonly type: "perspective" | "orthographic";
@@ -739469,6 +743838,10 @@ export interface GLTFCameraAsset {
         readonly zfar: number;
     };
 }
+/**
+ * A material's reference to a texture: its index in `textures`, the index of that texture's image in
+ * `images`, the UV set it samples, and its `KHR_texture_transform` when present.
+ */
 export interface GLTFResolvedTextureInfo {
     readonly texture: number;
     readonly image: number;
@@ -739480,6 +743853,7 @@ export interface GLTFResolvedTextureTransform {
     readonly scale: readonly [number, number];
     readonly rotation: number;
 }
+/** One glTF skin: joint node indices and names in palette order, inverse bind matrices, and a `Skeleton` built from them. */
 export interface GLTFSkinAsset {
     readonly name: string;
     readonly joints: readonly number[];
@@ -739490,6 +743864,10 @@ export interface GLTFSkinAsset {
     readonly jointBindMatrices: readonly Mat4[];
     readonly skinningPalette?: SkinningPalette;
 }
+/**
+ * The JSON-safe form of a {@link GLTFAsset} returned by `toJSON()`. Image bytes are reduced to `byteLength`,
+ * skeletons to plain bone records and animation clips to their serialized form.
+ */
 export interface SerializedGLTFAsset {
     readonly url: string;
     readonly loaderDiagnostics: GLTFLoaderDiagnostics;
@@ -739524,6 +743902,7 @@ export interface SerializedGLTFAsset {
     }[];
     readonly animations: readonly SerializedAnimationClip[];
 }
+/** What the loader tells a meshopt decoder about one compressed buffer view: how many elements of `byteStride` bytes to produce, and the meshopt mode and filter. */
 export interface GLTFMeshoptDecodeDescriptor {
     readonly bufferViewIndex: number;
     readonly byteStride: number;
@@ -739531,22 +743910,45 @@ export interface GLTFMeshoptDecodeDescriptor {
     readonly mode: "ATTRIBUTES" | "TRIANGLES" | "INDICES";
     readonly filter: "NONE" | "OCTAHEDRAL" | "QUATERNION" | "EXPONENTIAL" | "COLOR";
 }
+/** Callback that decompresses one meshopt-compressed buffer view and returns exactly `count * byteStride` bytes. Build one with {@link createMeshoptDecoder}. */
 export type GLTFMeshoptDecoder = (source: Uint8Array, descriptor: GLTFMeshoptDecodeDescriptor) => ArrayBuffer | Uint8Array | Promise<ArrayBuffer | Uint8Array>;
+/** What the loader tells a Draco decoder about one compressed primitive: where it is in the document and the Draco attribute id of each glTF attribute. */
 export interface GLTFDracoDecodeDescriptor {
     readonly meshIndex: number;
     readonly primitiveIndex: number;
     readonly bufferViewIndex: number;
     readonly attributes: Readonly<Record<string, number>>;
 }
+/** A Draco decoder's output: one row of numbers per vertex for each requested attribute, and triangle indices when the mesh has faces. */
 export interface GLTFDracoDecodedPrimitive {
     readonly attributes: Readonly<Record<string, readonly (readonly number[])[]>>;
     readonly indices?: readonly number[];
 }
+/** Callback that decodes one `KHR_draco_mesh_compression` primitive. Build one with {@link createDracoDecoder}. */
 export type GLTFDracoDecoder = (source: Uint8Array, descriptor: GLTFDracoDecodeDescriptor) => GLTFDracoDecodedPrimitive | Promise<GLTFDracoDecodedPrimitive>;
+/** Decoders for compressed geometry. A document that uses meshopt or Draco compression fails to load unless the matching decoder is supplied. */
 export interface GLTFLoaderOptions {
     readonly meshoptDecoder?: GLTFMeshoptDecoder;
     readonly dracoDecoder?: GLTFDracoDecoder;
 }
+/**
+ * Asset loader of type `"gltf"` for `.gltf` and `.glb` URLs and `data:model/gltf` URIs. It reads glTF 2.x:
+ * all seven primitive modes, sparse accessors, skins, morph targets, animations, cameras and the extensions
+ * in {@link GLTF_SUPPORTED_EXTENSION_NAMES}. A required extension outside
+ * {@link GLTF_REQUIRED_ACCEPTED_EXTENSION_NAMES}, another glTF version or a malformed document rejects the
+ * load. Optional content it cannot use is listed in `loaderDiagnostics`. Call `dispose(asset)` when done.
+ *
+ * @example
+ * import { AssetManager, GLTFLoader, type GLTFAsset } from "@aura3d/engine/assets";
+ *
+ * const manager = new AssetManager({ credentials: "omit" });
+ * manager.register(new GLTFLoader());
+ * const robot = await manager.load<GLTFAsset>("/models/robot.glb");
+ * const scene = robot.value.createScene();
+ * console.log(robot.value.meshes.length, robot.value.animations.length, scene.root.children.length);
+ * console.log(robot.value.loaderDiagnostics.unsupportedFeatures);
+ * await robot.release(); // disposes the asset
+ */
 export declare class GLTFLoader implements AssetLoader<GLTFAsset> {
     private readonly options;
     readonly type = "gltf";
@@ -739570,14 +743972,33 @@ export interface GLTFMaterialVariantSceneState {
  * Save step: validate a variant switch against the loaded variant list and produce the
  * persisted scene-state JSON value. Throws naming the variant when it is not defined —
  * no silent no-ops.
+ *
+ * @example
+ * import { GLTFLoader, LoadContext, serializeMaterialVariantSelection } from "@aura3d/engine/assets";
+ *
+ * const asset = await new GLTFLoader().load({ url: "/models/shoe.glb" }, new LoadContext());
+ * const state = serializeMaterialVariantSelection("midnight", asset.materialVariants);
+ * localStorage.setItem("shoe-variant", JSON.stringify(state)); // {"schemaVersion":"gltf-material-variant-state","selectedVariant":"midnight"}
  */
 export declare function serializeMaterialVariantSelection(selectedVariant: string | undefined, materialVariants: readonly GLTFMaterialVariantAsset[]): GLTFMaterialVariantSceneState;
 /**
  * Reload step: parse persisted scene-state JSON back into a selection the loader's scene
  * options (`selectedVariant`) accept. Throws on schema mismatch or unknown variant names.
+ *
+ * @example
+ * import { GLTFLoader, LoadContext, parseMaterialVariantSelection } from "@aura3d/engine/assets";
+ *
+ * const asset = await new GLTFLoader().load({ url: "/models/shoe.glb" }, new LoadContext());
+ * const saved: unknown = JSON.parse(localStorage.getItem("shoe-variant") ?? '{"schemaVersion":"gltf-material-variant-state"}');
+ * const materialVariant = parseMaterialVariantSelection(saved, asset.materialVariants);
+ * const scene = asset.createScene({ materialVariant });
  */
 export declare function parseMaterialVariantSelection(state: unknown, materialVariants: readonly GLTFMaterialVariantAsset[]): string | undefined;
 declare const GLTF_MESHOPT_EXTENSION_NAMES: readonly ["EXT_meshopt_compression", "KHR_meshopt_compression"];
+/**
+ * Running totals that {@link normalizeSkinWeights} adds to: vertices bound rigidly to the first joint
+ * because their usable weights were effectively zero, and vertices whose weights were rescaled.
+ */
 export interface SkinWeightNormalizationStats {
     degenerate: number;
     rescaled: number;
@@ -739597,6 +744018,14 @@ export interface SkinWeightNormalizationStats {
  * Component proportions are preserved regardless of the source accessor
  * componentType (FLOAT 5126, or normalized UNSIGNED_BYTE 5121 / UNSIGNED_SHORT
  * 5123), so integer-encoded weights normalize correctly without extra handling.
+ *
+ * @example
+ * import { normalizeSkinWeights } from "@aura3d/engine/assets";
+ *
+ * const stats = { degenerate: 0, rescaled: 0 };
+ * normalizeSkinWeights([2, 2, 0, 0], stats); // [0.5, 0.5, 0, 0]
+ * normalizeSkinWeights([0, 0, 0, 0], stats); // [1, 0, 0, 0]
+ * console.log(stats); // { degenerate: 1, rescaled: 1 }
  */
 export declare function normalizeSkinWeights(weights: readonly [number, number, number, number], stats?: SkinWeightNormalizationStats): readonly [number, number, number, number];
 /**
@@ -739622,7 +744051,37 @@ export interface GLTFAnimationPointerBinding {
     readonly target: string;
     readonly valueType: TrackValueType;
 }
+/**
+ * Maps a `KHR_animation_pointer` JSON pointer to the animation track target the runtime uses, and the value
+ * type of that track. Returns `undefined` for a pointer outside the supported subset or one that names a
+ * missing node, material or light. It reads the document only and performs no I/O.
+ *
+ * @example
+ * import { resolveAnimationPointerBinding, type GLTFJson } from "@aura3d/engine/assets";
+ *
+ * const json: GLTFJson = { asset: { version: "2.0" }, nodes: [{ name: "door" }], materials: [{ name: "paint" }] };
+ * resolveAnimationPointerBinding(json, "/nodes/0/rotation");
+ * // { pointer: "/nodes/0/rotation", target: "door.rotation", valueType: "quaternion" }
+ * resolveAnimationPointerBinding(json, "/cameras/0/perspective/yfov"); // undefined
+ */
 export declare function resolveAnimationPointerBinding(json: GLTFJson, pointer: string): GLTFAnimationPointerBinding | undefined;
+/**
+ * Downloads a glTF document, buffer or image under the request's policy. Concurrent calls for the same URL
+ * with the same shareable request identity use one transport, and each caller receives its own copy of the
+ * bytes. An HTTP error rejects with `describeFailure(status)` as the message and a `status` property. A
+ * network failure is retried once with `cache: "no-store"`. Aborting rejects only that caller.
+ *
+ * @example
+ * import { fetchGltfBytesShared } from "@aura3d/engine/assets";
+ *
+ * const bytes = await fetchGltfBytesShared(
+ *   "https://cdn.example.com/models/robot.glb",
+ *   "document",
+ *   { url: "https://cdn.example.com/models/robot.glb", credentials: "omit", onProgress: (event) => console.log(event.loadedBytes) },
+ *   (status) => `robot.glb request failed with ${status}`
+ * );
+ * console.log(bytes.byteLength);
+ */
 export declare function fetchGltfBytesShared(url: string, phase: AssetLoadProgress["phase"], request: AssetLoadRequest, describeFailure: (status: number) => string): Promise<ArrayBuffer>;
 /**
  * Resolve a non-data glTF dependency URI against its document. Unparsable
@@ -739644,6 +744103,18 @@ export interface GLBDocumentInspection {
     readonly jsonChunkBytes: number;
     readonly byteLength: number;
 }
+/**
+ * Reads the header and JSON chunk of a binary glTF (GLB version 2) container. It throws when the buffer is
+ * shorter than 20 bytes, the magic or version is wrong, the declared length differs from the buffer length,
+ * or the chunk layout is malformed. It does not validate the glTF document or return its binary chunk. `url` is only a label.
+ *
+ * @example
+ * import { parseGlbDocument } from "@aura3d/engine/assets";
+ *
+ * const data = await (await fetch("/models/robot.glb")).arrayBuffer();
+ * const { json, version, jsonChunkBytes, byteLength } = parseGlbDocument(data, "/models/robot.glb");
+ * console.log(version, jsonChunkBytes, byteLength, json.meshes?.length, json.extensionsUsed);
+ */
 export declare function parseGlbDocument(data: ArrayBuffer, url?: string): GLBDocumentInspection;
 export declare function parseGLTFRuntimeMaterialKey(key: string): GLTFRuntimeMaterialKey;
 export {};
@@ -740002,8 +744473,19 @@ export {};
 ### `./dist/assets/GLTFExtensionSupport.d.ts`
 
 ```ts
+/** The area of glTF an extension affects. */
 export type GLTFExtensionSupportFamily = "texture" | "geometry" | "material" | "animation" | "scene" | "compression";
+/**
+ * Overall support level of an extension: `"runtime-supported"` is supported beyond diagnostics, `"decoder-required"`
+ * needs a decoder, `"parsed-with-limits"` is read and mapped with the limits listed on
+ * its entry, `"diagnostic-only"` is recognised and reported, and `"unsupported"` is not known to the loader.
+ */
 export type GLTFExtensionSupportStatus = "runtime-supported" | "decoder-required" | "parsed-with-limits" | "diagnostic-only" | "unsupported";
+/**
+ * What the loader does with one glTF extension, stage by stage. `requiredAccepted` says whether a document
+ * that lists the extension under `extensionsRequired` still loads. `knownLimits` describes, in sentences,
+ * what is not covered.
+ */
 export interface GLTFExtensionSupportEntry {
     readonly name: string;
     readonly family: GLTFExtensionSupportFamily;
@@ -740020,6 +744502,10 @@ export interface GLTFExtensionSupportEntry {
     readonly decoder?: "draco" | "meshopt" | "ktx2-basis";
     readonly knownLimits: readonly string[];
 }
+/**
+ * The support entries for the extensions one document declares, grouped by status, plus the names that are
+ * not supported at all (`unsupportedUsed`) and the required ones that make the load fail (`unsupportedRequired`).
+ */
 export interface GLTFExtensionSupportEvaluation {
     readonly schemaVersion: "gltf-extension-support";
     readonly requested: readonly GLTFExtensionSupportEntry[];
@@ -740032,15 +744518,53 @@ export interface GLTFExtensionSupportEvaluation {
     readonly notAcceptedUsed: readonly string[];
     readonly decoderRequired: readonly GLTFExtensionSupportEntry[];
 }
+/**
+ * One entry per glTF extension the loader knows, with its support level at parse, runtime and render time
+ * and its known limits. An extension that is absent from this list is not supported.
+ *
+ * @example
+ * import { GLTF_EXTENSION_SUPPORT_MATRIX } from "@aura3d/engine/assets";
+ *
+ * const needDecoder = GLTF_EXTENSION_SUPPORT_MATRIX.filter((entry) => entry.decoder !== undefined);
+ * for (const entry of needDecoder) console.log(entry.name, entry.decoder, entry.knownLimits[0]);
+ */
 export declare const GLTF_EXTENSION_SUPPORT_MATRIX: readonly GLTFExtensionSupportEntry[];
 /** Recognized loader extensions; inclusion does not imply complete runtime or render support. */
 export declare const GLTF_SUPPORTED_EXTENSION_NAMES: string[];
+/** Names of the extensions whose status is `"runtime-supported"`. */
 export declare const GLTF_RUNTIME_SUPPORTED_EXTENSION_NAMES: readonly string[];
+/** Names of the extensions that need a Draco, meshopt or KTX2 decoder during loading or render-resource creation. */
 export declare const GLTF_DECODER_REQUIRED_EXTENSION_NAMES: readonly string[];
+/** Names of the extensions that are read and mapped to materials or animation with documented limits. */
 export declare const GLTF_PARSED_WITH_LIMITS_EXTENSION_NAMES: readonly string[];
+/** Names of the extensions that are recognised and reported but not applied. Empty when the matrix has no such entry. */
 export declare const GLTF_DIAGNOSTIC_ONLY_EXTENSION_NAMES: readonly string[];
+/** Names of the extensions a document may list under `extensionsRequired`. Any other required extension makes {@link GLTFLoader} reject the document. */
 export declare const GLTF_REQUIRED_ACCEPTED_EXTENSION_NAMES: string[];
+/**
+ * Looks up one extension by its exact name. An unknown name returns an entry with status `"unsupported"` and
+ * `requiredAccepted: false`, never `undefined`.
+ *
+ * @example
+ * import { getGLTFExtensionSupport } from "@aura3d/engine/assets";
+ *
+ * const basis = getGLTFExtensionSupport("KHR_texture_basisu");
+ * console.log(basis.status, basis.decoder); // "decoder-required" "ktx2-basis"
+ * console.log(getGLTFExtensionSupport("VENDOR_custom").status); // "unsupported"
+ */
 export declare function getGLTFExtensionSupport(name: string): GLTFExtensionSupportEntry;
+/**
+ * Classifies the `extensionsUsed` and `extensionsRequired` lists of a glTF document against the support
+ * matrix. {@link GLTFLoader} runs this on every load, rejects when `unsupportedRequired` is not empty, and
+ * puts the result in `loaderDiagnostics.extensionSupport`.
+ *
+ * @example
+ * import { evaluateGLTFExtensionSupport } from "@aura3d/engine/assets";
+ *
+ * const report = evaluateGLTFExtensionSupport(["KHR_draco_mesh_compression", "VENDOR_custom"], ["KHR_draco_mesh_compression"]);
+ * console.log(report.decoderRequired.map((entry) => entry.decoder)); // ["draco"]
+ * console.log(report.unsupportedUsed, report.unsupportedRequired);   // ["VENDOR_custom"] []
+ */
 export declare function evaluateGLTFExtensionSupport(extensionsUsed?: readonly string[], extensionsRequired?: readonly string[]): GLTFExtensionSupportEvaluation;
 //# sourceMappingURL=GLTFExtensionSupport.d.ts.map
 ```
@@ -747349,7 +751873,7 @@ export { clipping, AuraClipGroup } from "./nodes/clipping.js";
 export type { AuraClipPlane, AuraClipScope, AuraClipOptions, AuraGlobalClipOptions, AuraClipGroupSnapshot } from "./nodes/clipping.js";
 export { cameras } from "./nodes/cameras.js";
 export { xr } from "./xr/index.js";
-export type { AuraXRButtonHandle, AuraXRButtonOptions, AuraXRDeviceBridge, AuraXREnterResult, AuraXREventMap, AuraXREventName, AuraXRFrameEvent, AuraXRMode, AuraXRRuntime, AuraXRSceneHelperOptions, AuraXRSceneHelpers, AuraXRSessionInit, AuraXRSessionProvenance, AuraXRVisual } from "./xr/index.js";
+export type { AuraXRButtonHandle, AuraXRButtonOptions, AuraXRDeviceBridge, AuraXREnterResult, AuraXREventMap, AuraXREventName, AuraXREstimatedLight, AuraXREstimatedLightOptions, AuraXRFrameEvent, AuraXRLightEstimate, AuraXRLightTarget, AuraXRMode, AuraXRPoseEvent, AuraXRRuntime, AuraXRSceneHelperOptions, AuraXRSceneHelpers, AuraXRSessionInit, AuraXRSessionProvenance, AuraXRVisual } from "./xr/index.js";
 export type { AuraCubeCameraNode, AuraCubeCameraOptions } from "./nodes/cameras.js";
 export type { ChaseOptions, ChaseRig, ChasePose, ChaseTarget, ChaseOffset, ChaseLag, ChaseFovKick, ChaseShake, ChaseVec3 } from "./nodes/chaseCamera.js";
 export { surfaces } from "./nodes/surfaces.js";
@@ -750745,11 +755269,8 @@ export declare function subclip(sourceClip: AnimationClip, name: string, startFr
  */
 export declare function trimClip(sourceClip: AnimationClip, start: number, end: number, name?: string): AnimationClip;
 /**
- * Remove interior keyframes
- * whose value equals both neighbors are redundant under linear/step
- * interpolation. Curved tracks and authored tangents are always preserved:
- * removing even a constant-valued key can change neighboring curves. The first and
- * last keys are always kept. Returns a new clip.
+ * Remove redundant interior keys from linear/step tracks. Curved tracks,
+ * authored tangents and custom interpolants are preserved. Returns a new clip.
  */
 export declare function optimize(clip: AnimationClip): AnimationClip;
 /**
@@ -751055,8 +755576,8 @@ export declare function trimTrack<T extends AnimationValue>(track: AnimationTrac
 export declare function validateTrack(track: AnimationTrack): boolean;
 /**
  * Removes keyframes that do not change the sampled curve: an interior key of a `linear` or `step`
- * track whose value equals both neighbours. Tracks with curved interpolation or authored tangents
- * are returned unchanged, because removing a key there changes the neighbouring segments.
+ * track whose value equals both neighbours. Tracks with curved interpolation, authored tangents
+ * or custom interpolants are returned unchanged.
  *
  * @example
  * import { AnimationTrack, optimizeTrack } from "@aura3d/engine/animation";
@@ -766945,6 +771466,12 @@ export interface AuraMaterialSpec {
         readonly specularColor?: 0 | 1;
         readonly transmission?: 0 | 1;
         readonly thickness?: 0 | 1;
+        /** UV set of `displacementMap`, default 0. */
+        readonly displacementMap?: 0 | 1;
+        /** UV set of `alphaMap`, default 0. */
+        readonly alphaMap?: 0 | 1;
+        /** UV set of `lightMap`, default 1 (the second set). */
+        readonly lightMap?: 0 | 1;
     };
     /** Per-slot UV transforms, passed through to the native per-slot transform uniforms. */
     readonly texTransforms?: {
@@ -767042,6 +771569,92 @@ export interface AuraMaterialSpec {
     readonly flatShading?: boolean;
     /** Faces that cast this material's shadow: `"front"`, `"back"` or `"double"` (three.js `shadowSide`). Default: the faces the material shows. */
     readonly shadowSide?: import("./materialRenderOptions.js").AuraMaterialRenderOptions["shadowSide"];
+    /**
+     * `true` draws the edges of the mesh's triangles as lines and leaves the faces empty (three.js `wireframe`). The
+     * lines use the material's own colour, lighting and depth state, and can be switched on a live material with
+     * `handle.setMaterial`. Lines are one pixel wide: WebGL2 and WebGPU do not draw wider ones (use `lines.fat` for a
+     * thick outline). Shadows are still cast by the solid mesh. Default `false`.
+     *
+     * @example
+     * import { material, primitives, scene } from "@aura3d/engine";
+     *
+     * const cage = primitives.sphere({ size: 2, material: material.pbr({ color: "#7dd3fc", unlit: true, wireframe: true }) });
+     * scene().add(cage);
+     */
+    readonly wireframe?: boolean;
+    /**
+     * Height map that moves each vertex along its normal by `red * displacementScale + displacementBias` (three.js
+     * `displacementMap`). The mesh needs enough vertices to show it, and the shadow it casts follows the moved shape.
+     * Takes a texture handle. Lit materials only.
+     *
+     * @example
+     * ```ts
+     * import { material, primitives, texture } from "@aura3d/engine";
+     * const height = texture.data({ width: 2, height: 1, data: new Uint8Array([0, 0, 0, 255, 255, 255, 255, 255]) });
+     * const relief = primitives.plane({ params: { widthSegments: 64, heightSegments: 64 }, material: material.pbr({ displacementMap: height, displacementScale: 0.3 }) });
+     * ```
+     */
+    readonly displacementMap?: AuraTextureRef;
+    /**
+     * Distance in mesh units that a white `displacementMap` texel moves a vertex (three.js `displacementScale`). Default 1.
+     *
+     * @example
+     * ```ts
+     * import { material, texture } from "@aura3d/engine";
+     * const height = texture.data({ width: 1, height: 1, data: new Uint8Array([128, 128, 128, 255]) });
+     * const shallow = material.pbr({ displacementMap: height, displacementScale: 0.05 });
+     * ```
+     */
+    readonly displacementScale?: number;
+    /**
+     * Distance added to every displaced vertex, so a mid-grey map can leave the surface in place (three.js
+     * `displacementBias`). Default 0.
+     *
+     * @example
+     * ```ts
+     * import { material, texture } from "@aura3d/engine";
+     * const height = texture.data({ width: 1, height: 1, data: new Uint8Array([128, 128, 128, 255]) });
+     * const centred = material.pbr({ displacementMap: height, displacementScale: 0.2, displacementBias: -0.1 });
+     * ```
+     */
+    readonly displacementBias?: number;
+    /**
+     * Opacity map: its green channel multiplies the material's alpha (three.js `alphaMap`). It shows with blending
+     * (`opacity` below 1 or `alphaMode: "blend"`) or with an alpha cutoff. Takes a texture handle. Lit materials only.
+     *
+     * @example
+     * ```ts
+     * import { material, texture } from "@aura3d/engine";
+     * const mask = texture.data({ width: 2, height: 1, data: new Uint8Array([0, 255, 0, 255, 0, 0, 0, 255]) });
+     * const decal = material.pbr({ color: "#ff5533", alphaMap: mask, alphaMode: "blend" });
+     * ```
+     */
+    readonly alphaMap?: AuraTextureRef;
+    /**
+     * Baked lighting added to the surface's diffuse light (three.js `lightMap`). It reads the second UV set unless
+     * `texCoords: { lightMap: 0 }` says otherwise, and the first set on a mesh that has only one. Takes a texture
+     * handle. Lit materials only.
+     *
+     * @example
+     * ```ts
+     * import { material, texture } from "@aura3d/engine";
+     * const bake = texture.data({ width: 2, height: 1, data: new Uint8Array([255, 255, 255, 255, 0, 0, 0, 255]) });
+     * const wall = material.pbr({ color: "#cccccc", lightMap: bake, lightMapIntensity: 2 });
+     * ```
+     */
+    readonly lightMap?: AuraTextureRef;
+    /**
+     * Scale of `lightMap` (three.js `lightMapIntensity`). A white texel at intensity 1 adds `colour / pi` to a
+     * non-metal surface, as in three.js. Default 1.
+     *
+     * @example
+     * ```ts
+     * import { material, texture } from "@aura3d/engine";
+     * const bake = texture.data({ width: 1, height: 1, data: new Uint8Array([255, 255, 255, 255]) });
+     * const dim = material.pbr({ lightMap: bake, lightMapIntensity: 0.5 });
+     * ```
+     */
+    readonly lightMapIntensity?: number;
 }
 /**
  * GU47 E-D (PRD §3.1): `rim: { color, power?, intensity? }`. Adds `color * intensity * (1 - N·V)^power` to the
@@ -767592,6 +772205,8 @@ export interface AuraEffectNode extends AuraTransformSpec {
     readonly decay?: number;
     readonly density?: number;
     readonly color?: AuraColor;
+    /** Color of occluded silhouettes in a targeted outline. Requires scene depth. */
+    readonly hiddenInkColor?: AuraColor;
     readonly speed?: number;
     readonly wind?: AuraVec3;
     readonly particleCount?: number;
@@ -769295,7 +773910,7 @@ export interface AuraDiagnostics {
     readonly quality?: unknown;
     readonly appliedLook?: import("../../contracts/diagnostics.js").AppliedLookReport;
     readonly frameTiming?: unknown;
-    readonly look?: unknown;
+    readonly look?: import("../../contracts/looks.js").AuraLookDiagnostics;
     readonly degradations?: readonly import("../../contracts/compiler.js").AuraDegradation[];
     readonly compiledFeatures?: readonly string[];
     readonly qrFlags?: readonly string[];
@@ -769510,6 +774125,17 @@ export interface AuraCustomMaterialSpec {
     readonly blendEquation?: import("./materialRenderOptions.js").AuraMaterialRenderOptions["blendEquation"];
     /** Faces that cast this material's shadow: `"front"`, `"back"` or `"double"` (three.js `shadowSide`). Default: the faces `side` shows. */
     readonly shadowSide?: import("./materialRenderOptions.js").AuraMaterialRenderOptions["shadowSide"];
+    /**
+     * `true` draws the edges of the mesh's triangles as lines with this shader and leaves the faces empty (three.js
+     * `wireframe`). Lines are one pixel wide. Default `false`.
+     *
+     * @example
+     * import { material, primitives, scene } from "@aura3d/engine";
+     *
+     * const shader = { glsl: { fragment: "out vec4 outColor; void main() { outColor = vec4(0.2, 1.0, 0.6, 1.0); }" } };
+     * scene().add(primitives.box({ material: material.custom({ ...shader, wireframe: true }) }));
+     */
+    readonly wireframe?: boolean;
 }
 export type AuraIndexArray = Uint16Array | Uint32Array | readonly number[];
 export type AuraAttributeArray = Float32Array | readonly number[] | readonly AuraVec3[] | readonly (readonly [number, number])[];
@@ -775639,6 +780265,7 @@ export declare function asRuntimeCompiled(compiled: CompiledScene): RuntimeCompi
  */
 import type { RegistryEntry } from "../../rendering/contracts/index.js";
 import type { AuraApp } from "../agent-api/nodes/types/runtime.js";
+import type { AuraRendererDiagnosticReport } from "../agent-api/nodes/types.js";
 /**
  * The look a mounted app is rendering with, as the engine assembles it for `app.diagnostics().appliedLook` when that
  * diagnostics section is enabled: exposure, tone mapping, environment intensity and background kind, the shadow
@@ -775673,7 +780300,7 @@ export interface ShadowReport {
 export interface DiagnosticsSection<T = unknown> extends RegistryEntry {
     readonly id: string;
     readonly key: AuraDiagnosticsSectionKey;
-    collect(app: AuraApp): T;
+    collect(app: AuraApp, renderer?: AuraRendererDiagnosticReport): T;
 }
 export type AuraDiagnosticsSectionKey = "output" | "resolution" | "programs" | "frameAllocations" | "lighting" | "shadows" | "post" | "exposure" | "materials" | "assets" | "animation" | "effects" | "atmosphere" | "camera" | "loop" | "game" | "world" | "frame" | "renderer.batching" | "quality" | "appliedLook" | "frameTiming" | "look" | "degradations" | "compiledFeatures" | "qrFlags";
 export declare function registerDiagnosticsSection<T>(section: DiagnosticsSection<T>): () => void;
@@ -776785,6 +781412,7 @@ export declare class StubLightingRuntime implements AuraLightingRuntime {
  */
 import type { PrdId } from "../../rendering/contracts/index.js";
 import type { AuraSceneSnapshot, AuraColor, AuraAssetRef } from "../agent-api/nodes/types.js";
+import type { AuraLookReport } from "../agent-api/looks/lookReport.js";
 import type { AuraBiomeId } from "./world.js";
 import type { AppliedLookReport } from "./diagnostics.js";
 import type { AuraDirectionalShadowOptions } from "./lighting.js";
@@ -776895,6 +781523,7 @@ export interface AuraLookDiagnostics {
     readonly expansion: "v1-contracts" | "v0-current-engine" | "none";
     readonly missingContracts: readonly ("world.biome" | "environments.preset" | "output.preset" | "quality.auto" | "lights.hemisphere")[];
     readonly lint: readonly AuraLookLintFinding[];
+    readonly report?: AuraLookReport;
 }
 export {};
 //# sourceMappingURL=looks.d.ts.map
@@ -777001,6 +781630,17 @@ export interface AuraModelMaterialOverride {
      * scene().add(model(rock, { materialOverrides: [{ flatShading: true }] }));
      */
     readonly flatShading?: boolean;
+    /**
+     * `true` draws the edges of the material's triangles as one-pixel lines (three.js `wireframe`). Like `flatShading`
+     * it can also be changed after load with `handle.materials.setMaterialOverrides`.
+     *
+     * @example
+     * import { model, scene, type AuraAssetRef } from "@aura3d/engine";
+     *
+     * declare const robot: AuraAssetRef<"model">;
+     * scene().add(model(robot, { materialOverrides: [{ target: "Shell", wireframe: true }] }));
+     */
+    readonly wireframe?: boolean;
 }
 export interface AuraResolvedMaterialInfo {
     readonly name: string;
@@ -782022,6 +786662,10 @@ export interface TypedGLBActorMaterialOverride {
     readonly sheenRoughness?: number;
     /** r187 parity (s04b): the flat-normal program variant (`u_flatShading`), on lit generated-program materials. */
     readonly flatShading?: boolean;
+    /** r187 parity (s04b): draw the triangle edges as lines (three.js `wireframe`). */
+    readonly wireframe?: boolean;
+    /** The model material spec supplying the displacement, alpha and light maps. */
+    readonly standardSlots?: AuraMaterialSpec;
 }
 /** `rim: { color, power?, intensity? }` → linear colour, power 0.1..16 (default 3), intensity 0..16 (default 1). */
 export declare function lowerMaterialRim(rim: AuraMaterialRimSpec | undefined): LoweredMaterialRim | undefined;
@@ -783327,9 +787971,9 @@ export interface SceneRaycastOptions {
      */
     readonly unsupported?: "skip" | "error" | ((exclusion: SceneQueryExclusion) => void);
     /**
-     * Mesh mode: include line nodes within this many world units of a segment. For fat lines with
-     * `worldUnits: true`, the hit radius is the stroke's half width plus this threshold.
-     * Use this option to include thin and world-unit lines.
+     * Mesh mode: include thin lines within this many world units of a segment.
+     * World-unit strokes are picked at their half width; this threshold adds
+     * extra world-space tolerance.
      *
      * @example
      * ```ts
@@ -786693,6 +791337,8 @@ export declare class PositionalEmitter {
     private lastAttenuation;
     private lastCone;
     private lastDoppler;
+    private authoredRate;
+    private appliedRate;
     constructor(options: PositionalEmitterOptions);
     /**
      * Direction of the cone axis.
@@ -786864,6 +791510,21 @@ export declare class PositionalEmitter {
      * headless.
      */
     update(listenerPosition: Vec3Like, listenerVelocity?: Vec3Like): PositionalEmitterEvidence;
+    /** The authored playback rate; with doppler enabled the voice runs at this rate times the last doppler shift. */
+    get playbackRate(): number;
+    /**
+     * Set the authored playback rate. With doppler enabled the voice gets this
+     * rate times the last doppler shift, and later updates keep scaling it.
+     *
+     * @example
+     * import { AudioContextManager, PositionalEmitter } from "@aura3d/engine/audio";
+     *
+     * const emitter = new PositionalEmitter({ context: AudioContextManager.shared().context, velocity: { x: -10, y: 0, z: 0 } });
+     * emitter.setPlaybackRate(1.5);
+     * emitter.update({ x: 0, y: 0, z: 0 }); // the voice runs at 1.5 × the doppler shift
+     * emitter.playbackRate; // 1.5
+     */
+    setPlaybackRate(rate: number, rampMs?: number): void;
     play(when?: number): void;
     stop(when?: number): void;
     evidence(): PositionalEmitterEvidence;
@@ -798904,6 +803565,7 @@ import { createXRButton } from "./xrButton.js";
 import { createAuraXRRuntime } from "./xrRuntime.js";
 import { attachXRSceneHelpers, createXRSceneHelpers } from "./XRSceneHelpers.js";
 import { createXRInputRig } from "./XRInputRig.js";
+import { attachXREstimatedLight, createXREstimatedLight } from "./XREstimatedLight.js";
 /**
  * threejs-parity SC-04: WebXR entry points. `xr.button()` is three's
  * `VRButton`/`ARButton`; `app.xr` is the session runtime. The unit suite uses fake
@@ -798940,17 +803602,44 @@ export declare const xr: Readonly<{
      * const fingertips = xr.handJointNames.filter((name) => name.endsWith("-tip")); // five names
      */
     handJointNames: readonly ["wrist", "thumb-metacarpal", "thumb-phalanx-proximal", "thumb-phalanx-distal", "thumb-tip", "index-finger-metacarpal", "index-finger-phalanx-proximal", "index-finger-phalanx-intermediate", "index-finger-phalanx-distal", "index-finger-tip", "middle-finger-metacarpal", "middle-finger-phalanx-proximal", "middle-finger-phalanx-intermediate", "middle-finger-phalanx-distal", "middle-finger-tip", "ring-finger-metacarpal", "ring-finger-phalanx-proximal", "ring-finger-phalanx-intermediate", "ring-finger-phalanx-distal", "ring-finger-tip", "pinky-finger-metacarpal", "pinky-finger-phalanx-proximal", "pinky-finger-phalanx-intermediate", "pinky-finger-phalanx-distal", "pinky-finger-tip"];
+    /**
+     * three's `XREstimatedLight`: applies the AR light estimate to a directional
+     * and an ambient light target and restores the authored values when the
+     * estimate is lost. See `createXREstimatedLight`.
+     *
+     * @example
+     * import { xr } from "@aura3d/engine";
+     *
+     * declare const sun: { setLight?(patch: { intensity?: number; color?: string }): void };
+     * const light = xr.createEstimatedLight({ directional: sun, authored: { directional: { intensity: 1 } } });
+     * light.update({ direction: [0, 1, 0], intensity: [2, 2, 2], sphericalHarmonics: [] });
+     */
+    createEstimatedLight: typeof createXREstimatedLight;
+    /**
+     * Drives `xr.createEstimatedLight` from `app.xr`: estimates on each pose and
+     * restores on reset, hidden visibility and session end.
+     *
+     * @example
+     * import { createAuraApp, scene, xr } from "@aura3d/engine";
+     *
+     * const app = createAuraApp(document.querySelector("canvas")!, { scene: scene() });
+     * const light = xr.attachEstimatedLight(app.xr, { authored: { directional: { intensity: 1 } } });
+     * light.dispose();
+     */
+    attachEstimatedLight: typeof attachXREstimatedLight;
 }>;
 export { createAuraXRRuntime } from "./xrRuntime.js";
 export type { AuraXRLayerConstructor, AuraXRLayerInit, AuraXRRuntimeOptions, AuraXRWebGLBindingConstructor } from "./xrRuntime.js";
 export { attachXRSceneHelpers, createXRSceneHelpers } from "./XRSceneHelpers.js";
 export type { AuraXRSceneHelperOptions, AuraXRSceneHelpers, AuraXRVisual } from "./XRSceneHelpers.js";
 export { createXRInputRig, XR_HAND_JOINT_NAMES } from "./XRInputRig.js";
+export { attachXREstimatedLight, createXREstimatedLight, resolveXRLightEstimate } from "./XREstimatedLight.js";
+export type { AuraXREstimatedLight, AuraXREstimatedLightOptions, AuraXRLightEstimate, AuraXRLightTarget } from "./XREstimatedLight.js";
 export type { AuraXRControllerModelOptions, AuraXRHandJointName, AuraXRHandModelOptions, AuraXRInputEvent, AuraXRInputRig, AuraXRInputRigOptions, AuraXRInputSlot, AuraXRInputSlotEventMap, AuraXRNodeRegistryLike, AuraXRPointerOptions } from "./XRInputRig.js";
 export { createXRButton } from "./xrButton.js";
 export type { AuraXRButtonDocumentLike, AuraXRButtonElementLike, AuraXRButtonHandle, AuraXRButtonLabels, AuraXRButtonOptions, AuraXRButtonState } from "./xrButton.js";
 export { applyXRViewOverride, getXRViewCamera, setXRViewCamera } from "./xrViewOverride.js";
-export type { AuraXRDeviceBridge, AuraXREnterResult, AuraXREventMap, AuraXREventName, AuraXRFrameEvent, AuraXRMode, AuraXRRuntime, AuraXRSessionInit, AuraXRSessionProvenance, AuraXRViewCamera } from "./types.js";
+export type { AuraXRDeviceBridge, AuraXREnterResult, AuraXREventMap, AuraXREventName, AuraXRFrameEvent, AuraXRMode, AuraXRPoseEvent, AuraXRRuntime, AuraXRSessionInit, AuraXRSessionProvenance, AuraXRViewCamera } from "./types.js";
 //# sourceMappingURL=index.d.ts.map
 ```
 
@@ -799068,7 +803757,11 @@ export interface AuraXRSceneHelpers {
  * hardware support when an injected session was used.
  */
 export declare function createXRSceneHelpers(options?: AuraXRSceneHelperOptions): AuraXRSceneHelpers;
-/** Clear old-space visuals on reset; a subsequent frame recreates tracked visuals. */
+/**
+ * Update visuals on each pose (before the app simulates and before either eye
+ * draws) and clear old-space visuals on reset, hidden visibility and session
+ * end; a subsequent pose recreates tracked visuals.
+ */
 export declare function attachXRSceneHelpers(runtime: AuraXRRuntime, options?: AuraXRSceneHelperOptions): AuraXRSceneHelpers;
 //# sourceMappingURL=XRSceneHelpers.d.ts.map
 ```
@@ -799347,6 +804040,75 @@ export declare function createXRInputRig(options: AuraXRInputRigOptions): AuraXR
 //# sourceMappingURL=XRInputRig.d.ts.map
 ```
 
+### `./dist/engine/agent-api/xr/XREstimatedLight.d.ts`
+
+```ts
+import type { WebXRLightSample } from "../../../input/index.js";
+import type { AuraLightPatch } from "../nodes/types/runtime.js";
+import type { AuraXRRuntime } from "./types.js";
+/** Anything that can be retuned with a light patch, such as a light node handle from `app.nodes`. */
+export interface AuraXRLightTarget {
+    setLight?(patch: AuraLightPatch): unknown;
+}
+export interface AuraXREstimatedLightOptions {
+    /** Receives the primary light: aim direction, colour and intensity. */
+    readonly directional?: AuraXRLightTarget;
+    /** Receives the uniform (band 0) irradiance of the spherical harmonics as colour and intensity. */
+    readonly ambient?: AuraXRLightTarget;
+    /** Values written back when the estimate is lost, the reference space resets, the session ends or the helper is disposed. */
+    readonly authored?: {
+        readonly directional?: AuraLightPatch;
+        readonly ambient?: AuraLightPatch;
+    };
+    readonly onEstimationStart?: () => void;
+    readonly onEstimationEnd?: () => void;
+}
+/** A light estimate converted to the units a light patch takes. Colours are sRGB hex strings. */
+export interface AuraXRLightEstimate {
+    /** Unit vector the primary light shines along (from the light towards the scene); null when the device reports none. */
+    readonly direction: readonly [number, number, number] | null;
+    readonly color: string | null;
+    readonly intensity: number | null;
+    readonly ambientColor: string | null;
+    readonly ambientIntensity: number | null;
+    /** The nine RGB coefficients (27 numbers) as the device reported them. */
+    readonly sphericalHarmonics: readonly number[];
+}
+export interface AuraXREstimatedLight {
+    /** True while the latest frame carried a usable estimate. */
+    readonly estimating: boolean;
+    readonly estimate: AuraXRLightEstimate | null;
+    update(light: WebXRLightSample | null): void;
+    /** Write the authored values back and stop estimating until the next estimate. */
+    restore(): void;
+    dispose(): void;
+}
+/**
+ * three.js `XREstimatedLight` conversion: the intensity is the largest RGB
+ * channel (at least 1) and the colour is the RGB divided by it, so a bright
+ * estimate keeps its hue. The WebXR direction points from the scene to the
+ * light, so the aim is its negation.
+ */
+export declare function resolveXRLightEstimate(light: WebXRLightSample): AuraXRLightEstimate | null;
+/**
+ * Applies the AR light estimate of each frame to light targets and restores
+ * the authored values when the estimate goes away. Use `attachXREstimatedLight`
+ * to drive it from `app.xr`.
+ *
+ * @example
+ * import { xr } from "@aura3d/engine";
+ *
+ * declare const sun: { setLight?(patch: { intensity?: number; color?: string; direction?: readonly [number, number, number] }): void };
+ * const light = xr.createEstimatedLight({ directional: sun, authored: { directional: { intensity: 1, color: "#ffffff" } } });
+ * light.update({ direction: [0, 1, 0], intensity: [2, 2, 1], sphericalHarmonics: [] }); // sun aims straight down
+ * light.update(null); // estimate lost: the sun is restored
+ */
+export declare function createXREstimatedLight(options?: AuraXREstimatedLightOptions): AuraXREstimatedLight;
+/** Drive an estimated light from a runtime: estimate on each pose, restore on reset, hidden visibility and session end. */
+export declare function attachXREstimatedLight(runtime: AuraXRRuntime, options?: AuraXREstimatedLightOptions): AuraXREstimatedLight;
+//# sourceMappingURL=XREstimatedLight.d.ts.map
+```
+
 ### `./dist/engine/agent-api/xr/xrButton.d.ts`
 
 ```ts
@@ -799538,6 +804300,18 @@ export interface AuraXRFrameEvent {
     readonly sample: WebXRFrameSample;
     readonly provenance: AuraXRSessionProvenance;
 }
+/**
+ * Emitted once per XR frame after the input poses are sampled and before app
+ * simulation advances or either eye is drawn, so pose-driven nodes (the input
+ * rig, scene helpers) are current when the frame renders. A listener that
+ * exits or resets the reference space cancels the rest of that frame.
+ */
+export interface AuraXRPoseEvent {
+    /** XR high-resolution time in milliseconds. */
+    readonly time: number;
+    readonly sample: WebXRFrameSample;
+    readonly provenance: AuraXRSessionProvenance;
+}
 export interface AuraXREventMap {
     readonly sessionstart: {
         readonly mode: AuraXRMode;
@@ -799546,6 +804320,7 @@ export interface AuraXREventMap {
     readonly sessionend: {
         readonly mode: AuraXRMode;
     };
+    readonly pose: AuraXRPoseEvent;
     readonly frame: AuraXRFrameEvent;
     readonly error: {
         readonly code: string;
@@ -801609,7 +806384,7 @@ export declare class AuraBatchedMeshHandle extends AuraNodeBuilder<AuraBatchedNo
     deleteInstance(index: AuraBatchedMemberTarget): this;
     get count(): number;
     /** three.js `instanceMatrix.needsUpdate`-style explicit flush (uploads are per-frame already). */
-    set needsUpdate(_v: boolean);
+    set needsUpdate(v: boolean);
     /** Union bounding sphere over live instances (three.js `computeBoundingSphere`). */
     computeBoundingSphere(): {
         readonly center: readonly [number, number, number];
@@ -801955,6 +806730,8 @@ export declare class BatchedMeshState {
     setMatrixAt(target: AuraBatchedMemberTarget, matrix: Float32Array | readonly number[] | {
         readonly elements: ArrayLike<number>;
     }): void;
+    /** Publish direct edits of the dense matrix buffer. */
+    markInstanceMatricesUpdated(): void;
     getMatrixAt(reference: AuraBatchedMemberTarget, out?: Float32Array | number[]): Float32Array | number[];
     setColorAt(target: AuraBatchedMemberTarget, color: AuraColor | readonly number[]): void;
     getColorAt(reference: AuraBatchedMemberTarget, out?: number[]): number[];
@@ -802085,7 +806862,7 @@ export declare class AuraInstancedMeshHandle extends AuraNodeBuilder<AuraBatched
     getColorAt(index: number, out?: number[]): number[];
     setVisibleAt(index: number, visible: boolean): this;
     /** three.js-style explicit flush — uploads are per-frame; bumps the store version. */
-    set needsUpdate(_v: boolean);
+    set needsUpdate(v: boolean);
     /** Union bounding sphere: geometry bounds transformed by each live instance matrix. */
     computeBoundingSphere(): AuraInstancedMeshBoundingSphere;
     get boundingSphere(): AuraInstancedMeshBoundingSphere;
@@ -802521,10 +807298,10 @@ export interface AuraShadowMaterialOptions {
 /** `material.matcap`: also takes the per-material render-state options (see `AuraCarriedMaterialOptions`). */
 export declare function matcapMaterial(options: AuraMatcapMaterialOptions & AuraCarriedMaterialOptions): AuraMaterialSpec;
 /** Create an immutable native preview spec, not a custom-shader alias. */
-export declare function depthPreviewMaterial(options?: AuraDepthPreviewMaterialOptions & Pick<AuraMaterialRenderOptions, "polygonOffset" | "colorWrite" | "stencil">): AuraMaterialSpec;
+export declare function depthPreviewMaterial(options?: AuraDepthPreviewMaterialOptions & Pick<AuraMaterialRenderOptions, "polygonOffset" | "colorWrite" | "stencil"> & Pick<AuraCarriedMaterialOptions, "wireframe">): AuraMaterialSpec;
 export declare function normalMaterial(options?: AuraNormalMaterialOptions & AuraCarriedMaterialOptions): AuraMaterialSpec;
 export declare function distanceMaterial(options?: AuraDistanceMaterialOptions & AuraCarriedMaterialOptions): AuraMaterialSpec;
-export declare function shadowMaterial(options?: AuraShadowMaterialOptions & AuraMaterialRenderOptions): AuraMaterialSpec;
+export declare function shadowMaterial(options?: AuraShadowMaterialOptions & AuraMaterialRenderOptions & Pick<AuraCarriedMaterialOptions, "wireframe">): AuraMaterialSpec;
 export declare const material: {
     /**
      * threejs-parity SH-02 (L1): three-style custom shader material. `spec.glsl`
@@ -802544,7 +807321,7 @@ export declare const material: {
     /** Lane 514: lit floor with an animated water-caustic pattern (`AuraCausticsMaterialOptions`). */
     readonly caustics: (options?: Parameters<typeof causticsMaterial>[0] & AuraCarriedMaterialOptions) => AuraMaterialSpec;
     /** Lane 514: soft additive beam shader for a cone or cylinder (`AuraLightBeamMaterialOptions`). */
-    readonly lightBeam: (options?: Parameters<typeof lightBeamMaterial>[0] & AuraMaterialRenderOptions) => AuraMaterialSpec;
+    readonly lightBeam: (options?: Parameters<typeof lightBeamMaterial>[0] & AuraMaterialRenderOptions & Pick<AuraCarriedMaterialOptions, "wireframe">) => AuraMaterialSpec;
     /**
      * An unlit material that takes its whole look from one "material capture" image: each pixel is coloured by
      * looking up the surface normal, as seen from the camera, in `map`. Scene lights do not affect it. `map` is
@@ -802601,7 +807378,7 @@ export declare const material: {
      */
     readonly shadow: typeof shadowMaterial;
     /** Node material from a persistent graph or the existing TSL expression API. */
-    readonly node: (options: TslMaterialNodeOptions | ShaderGraphMaterialOptions) => AuraMaterialSpec;
+    readonly node: (options: (TslMaterialNodeOptions | ShaderGraphMaterialOptions) & Pick<AuraCarriedMaterialOptions, "wireframe">) => AuraMaterialSpec;
     /**
      * The general lit material: `color`, `roughness` (0 mirror-like to 1 matte, default 0.55) and `metalness` (0 or
      * 1 for most real surfaces, default 0; `metallic` is the same value). Defaults to a light grey (`#d7dee8`).
@@ -810477,8 +815254,8 @@ export declare function createBindingStore(options: BindingStoreOptions): Bindin
 
 ## @aura3d/engine/v5/internal
 
-- Version: `5.8.1`
-- Packed identity: `archive:@aura3d/engine@5.8.1#contents-sha256=26dad906130cfb1f704a34327a2e33d4b999fdfa3bf1438dc330869b60ecc0b1`
+- Version: `5.9.0`
+- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=631689b7d1f5e66f5d638f7d49cad59f57213572835989b0b6ec76b2472b1b7b`
 
 ### Export conditions
 
@@ -811419,10 +816196,10 @@ export interface AuraShadowMaterialOptions {
 /** `material.matcap`: also takes the per-material render-state options (see `AuraCarriedMaterialOptions`). */
 export declare function matcapMaterial(options: AuraMatcapMaterialOptions & AuraCarriedMaterialOptions): AuraMaterialSpec;
 /** Create an immutable native preview spec, not a custom-shader alias. */
-export declare function depthPreviewMaterial(options?: AuraDepthPreviewMaterialOptions & Pick<AuraMaterialRenderOptions, "polygonOffset" | "colorWrite" | "stencil">): AuraMaterialSpec;
+export declare function depthPreviewMaterial(options?: AuraDepthPreviewMaterialOptions & Pick<AuraMaterialRenderOptions, "polygonOffset" | "colorWrite" | "stencil"> & Pick<AuraCarriedMaterialOptions, "wireframe">): AuraMaterialSpec;
 export declare function normalMaterial(options?: AuraNormalMaterialOptions & AuraCarriedMaterialOptions): AuraMaterialSpec;
 export declare function distanceMaterial(options?: AuraDistanceMaterialOptions & AuraCarriedMaterialOptions): AuraMaterialSpec;
-export declare function shadowMaterial(options?: AuraShadowMaterialOptions & AuraMaterialRenderOptions): AuraMaterialSpec;
+export declare function shadowMaterial(options?: AuraShadowMaterialOptions & AuraMaterialRenderOptions & Pick<AuraCarriedMaterialOptions, "wireframe">): AuraMaterialSpec;
 export declare const material: {
     /**
      * threejs-parity SH-02 (L1): three-style custom shader material. `spec.glsl`
@@ -811442,7 +816219,7 @@ export declare const material: {
     /** Lane 514: lit floor with an animated water-caustic pattern (`AuraCausticsMaterialOptions`). */
     readonly caustics: (options?: Parameters<typeof causticsMaterial>[0] & AuraCarriedMaterialOptions) => AuraMaterialSpec;
     /** Lane 514: soft additive beam shader for a cone or cylinder (`AuraLightBeamMaterialOptions`). */
-    readonly lightBeam: (options?: Parameters<typeof lightBeamMaterial>[0] & AuraMaterialRenderOptions) => AuraMaterialSpec;
+    readonly lightBeam: (options?: Parameters<typeof lightBeamMaterial>[0] & AuraMaterialRenderOptions & Pick<AuraCarriedMaterialOptions, "wireframe">) => AuraMaterialSpec;
     /**
      * An unlit material that takes its whole look from one "material capture" image: each pixel is coloured by
      * looking up the surface normal, as seen from the camera, in `map`. Scene lights do not affect it. `map` is
@@ -811499,7 +816276,7 @@ export declare const material: {
      */
     readonly shadow: typeof shadowMaterial;
     /** Node material from a persistent graph or the existing TSL expression API. */
-    readonly node: (options: TslMaterialNodeOptions | ShaderGraphMaterialOptions) => AuraMaterialSpec;
+    readonly node: (options: (TslMaterialNodeOptions | ShaderGraphMaterialOptions) & Pick<AuraCarriedMaterialOptions, "wireframe">) => AuraMaterialSpec;
     /**
      * The general lit material: `color`, `roughness` (0 mirror-like to 1 matte, default 0.55) and `metalness` (0 or
      * 1 for most real surfaces, default 0; `metallic` is the same value). Defaults to a light grey (`#d7dee8`).
@@ -814592,6 +819369,12 @@ export interface AuraMaterialSpec {
         readonly specularColor?: 0 | 1;
         readonly transmission?: 0 | 1;
         readonly thickness?: 0 | 1;
+        /** UV set of `displacementMap`, default 0. */
+        readonly displacementMap?: 0 | 1;
+        /** UV set of `alphaMap`, default 0. */
+        readonly alphaMap?: 0 | 1;
+        /** UV set of `lightMap`, default 1 (the second set). */
+        readonly lightMap?: 0 | 1;
     };
     /** Per-slot UV transforms, passed through to the native per-slot transform uniforms. */
     readonly texTransforms?: {
@@ -814689,6 +819472,92 @@ export interface AuraMaterialSpec {
     readonly flatShading?: boolean;
     /** Faces that cast this material's shadow: `"front"`, `"back"` or `"double"` (three.js `shadowSide`). Default: the faces the material shows. */
     readonly shadowSide?: import("./materialRenderOptions.js").AuraMaterialRenderOptions["shadowSide"];
+    /**
+     * `true` draws the edges of the mesh's triangles as lines and leaves the faces empty (three.js `wireframe`). The
+     * lines use the material's own colour, lighting and depth state, and can be switched on a live material with
+     * `handle.setMaterial`. Lines are one pixel wide: WebGL2 and WebGPU do not draw wider ones (use `lines.fat` for a
+     * thick outline). Shadows are still cast by the solid mesh. Default `false`.
+     *
+     * @example
+     * import { material, primitives, scene } from "@aura3d/engine";
+     *
+     * const cage = primitives.sphere({ size: 2, material: material.pbr({ color: "#7dd3fc", unlit: true, wireframe: true }) });
+     * scene().add(cage);
+     */
+    readonly wireframe?: boolean;
+    /**
+     * Height map that moves each vertex along its normal by `red * displacementScale + displacementBias` (three.js
+     * `displacementMap`). The mesh needs enough vertices to show it, and the shadow it casts follows the moved shape.
+     * Takes a texture handle. Lit materials only.
+     *
+     * @example
+     * ```ts
+     * import { material, primitives, texture } from "@aura3d/engine";
+     * const height = texture.data({ width: 2, height: 1, data: new Uint8Array([0, 0, 0, 255, 255, 255, 255, 255]) });
+     * const relief = primitives.plane({ params: { widthSegments: 64, heightSegments: 64 }, material: material.pbr({ displacementMap: height, displacementScale: 0.3 }) });
+     * ```
+     */
+    readonly displacementMap?: AuraTextureRef;
+    /**
+     * Distance in mesh units that a white `displacementMap` texel moves a vertex (three.js `displacementScale`). Default 1.
+     *
+     * @example
+     * ```ts
+     * import { material, texture } from "@aura3d/engine";
+     * const height = texture.data({ width: 1, height: 1, data: new Uint8Array([128, 128, 128, 255]) });
+     * const shallow = material.pbr({ displacementMap: height, displacementScale: 0.05 });
+     * ```
+     */
+    readonly displacementScale?: number;
+    /**
+     * Distance added to every displaced vertex, so a mid-grey map can leave the surface in place (three.js
+     * `displacementBias`). Default 0.
+     *
+     * @example
+     * ```ts
+     * import { material, texture } from "@aura3d/engine";
+     * const height = texture.data({ width: 1, height: 1, data: new Uint8Array([128, 128, 128, 255]) });
+     * const centred = material.pbr({ displacementMap: height, displacementScale: 0.2, displacementBias: -0.1 });
+     * ```
+     */
+    readonly displacementBias?: number;
+    /**
+     * Opacity map: its green channel multiplies the material's alpha (three.js `alphaMap`). It shows with blending
+     * (`opacity` below 1 or `alphaMode: "blend"`) or with an alpha cutoff. Takes a texture handle. Lit materials only.
+     *
+     * @example
+     * ```ts
+     * import { material, texture } from "@aura3d/engine";
+     * const mask = texture.data({ width: 2, height: 1, data: new Uint8Array([0, 255, 0, 255, 0, 0, 0, 255]) });
+     * const decal = material.pbr({ color: "#ff5533", alphaMap: mask, alphaMode: "blend" });
+     * ```
+     */
+    readonly alphaMap?: AuraTextureRef;
+    /**
+     * Baked lighting added to the surface's diffuse light (three.js `lightMap`). It reads the second UV set unless
+     * `texCoords: { lightMap: 0 }` says otherwise, and the first set on a mesh that has only one. Takes a texture
+     * handle. Lit materials only.
+     *
+     * @example
+     * ```ts
+     * import { material, texture } from "@aura3d/engine";
+     * const bake = texture.data({ width: 2, height: 1, data: new Uint8Array([255, 255, 255, 255, 0, 0, 0, 255]) });
+     * const wall = material.pbr({ color: "#cccccc", lightMap: bake, lightMapIntensity: 2 });
+     * ```
+     */
+    readonly lightMap?: AuraTextureRef;
+    /**
+     * Scale of `lightMap` (three.js `lightMapIntensity`). A white texel at intensity 1 adds `colour / pi` to a
+     * non-metal surface, as in three.js. Default 1.
+     *
+     * @example
+     * ```ts
+     * import { material, texture } from "@aura3d/engine";
+     * const bake = texture.data({ width: 1, height: 1, data: new Uint8Array([255, 255, 255, 255]) });
+     * const dim = material.pbr({ lightMap: bake, lightMapIntensity: 0.5 });
+     * ```
+     */
+    readonly lightMapIntensity?: number;
 }
 /**
  * GU47 E-D (PRD §3.1): `rim: { color, power?, intensity? }`. Adds `color * intensity * (1 - N·V)^power` to the
@@ -815239,6 +820108,8 @@ export interface AuraEffectNode extends AuraTransformSpec {
     readonly decay?: number;
     readonly density?: number;
     readonly color?: AuraColor;
+    /** Color of occluded silhouettes in a targeted outline. Requires scene depth. */
+    readonly hiddenInkColor?: AuraColor;
     readonly speed?: number;
     readonly wind?: AuraVec3;
     readonly particleCount?: number;
@@ -816942,7 +821813,7 @@ export interface AuraDiagnostics {
     readonly quality?: unknown;
     readonly appliedLook?: import("../../contracts/diagnostics.js").AppliedLookReport;
     readonly frameTiming?: unknown;
-    readonly look?: unknown;
+    readonly look?: import("../../contracts/looks.js").AuraLookDiagnostics;
     readonly degradations?: readonly import("../../contracts/compiler.js").AuraDegradation[];
     readonly compiledFeatures?: readonly string[];
     readonly qrFlags?: readonly string[];
@@ -817157,6 +822028,17 @@ export interface AuraCustomMaterialSpec {
     readonly blendEquation?: import("./materialRenderOptions.js").AuraMaterialRenderOptions["blendEquation"];
     /** Faces that cast this material's shadow: `"front"`, `"back"` or `"double"` (three.js `shadowSide`). Default: the faces `side` shows. */
     readonly shadowSide?: import("./materialRenderOptions.js").AuraMaterialRenderOptions["shadowSide"];
+    /**
+     * `true` draws the edges of the mesh's triangles as lines with this shader and leaves the faces empty (three.js
+     * `wireframe`). Lines are one pixel wide. Default `false`.
+     *
+     * @example
+     * import { material, primitives, scene } from "@aura3d/engine";
+     *
+     * const shader = { glsl: { fragment: "out vec4 outColor; void main() { outColor = vec4(0.2, 1.0, 0.6, 1.0); }" } };
+     * scene().add(primitives.box({ material: material.custom({ ...shader, wireframe: true }) }));
+     */
+    readonly wireframe?: boolean;
 }
 export type AuraIndexArray = Uint16Array | Uint32Array | readonly number[];
 export type AuraAttributeArray = Float32Array | readonly number[] | readonly AuraVec3[] | readonly (readonly [number, number])[];
@@ -817476,8 +822358,8 @@ export declare function createGameAppRuntime<TApp extends AuraAppHandle>(app: TA
 
 ## @aura3d/engine/v5/math/hull
 
-- Version: `5.8.1`
-- Packed identity: `archive:@aura3d/engine@5.8.1#contents-sha256=26dad906130cfb1f704a34327a2e33d4b999fdfa3bf1438dc330869b60ecc0b1`
+- Version: `5.9.0`
+- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=631689b7d1f5e66f5d638f7d49cad59f57213572835989b0b6ec76b2472b1b7b`
 
 ### Export conditions
 
@@ -818164,8 +823046,8 @@ export declare class ConvexHull {
 
 ## @aura3d/engine/worker
 
-- Version: `5.8.1`
-- Packed identity: `archive:@aura3d/engine@5.8.1#contents-sha256=26dad906130cfb1f704a34327a2e33d4b999fdfa3bf1438dc330869b60ecc0b1`
+- Version: `5.9.0`
+- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=631689b7d1f5e66f5d638f7d49cad59f57213572835989b0b6ec76b2472b1b7b`
 
 ### Export conditions
 
@@ -819130,8 +824012,8 @@ export declare function createWorkerFrameScheduler<Input>(options: WorkerFrameSc
 
 ## @aura3d/engine/workflows
 
-- Version: `5.8.1`
-- Packed identity: `archive:@aura3d/engine@5.8.1#contents-sha256=26dad906130cfb1f704a34327a2e33d4b999fdfa3bf1438dc330869b60ecc0b1`
+- Version: `5.9.0`
+- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=631689b7d1f5e66f5d638f7d49cad59f57213572835989b0b6ec76b2472b1b7b`
 
 ### Export conditions
 
@@ -819588,8 +824470,8 @@ export declare function createWorkflowDiagnosticsSummary(): WorkflowDiagnosticsS
 
 ## @aura3d/input
 
-- Version: `5.8.1`
-- Packed identity: `archive:@aura3d/input@5.8.1#contents-sha256=30f51dce7480b013eb8fd2e8034e3453363e7c885bdc650b99ad3c3b19d288de`
+- Version: `5.9.0`
+- Packed identity: `archive:@aura3d/input@5.9.0#contents-sha256=ae0546e1645f4451b7d14c95e0ca065e2b6b3f456a6098bda183222238f417a7`
 
 ### Export conditions
 
@@ -820905,8 +825787,8 @@ export type { Gesture } from "./GestureRecognizer.js";
 
 ## @aura3d/math
 
-- Version: `5.8.1`
-- Packed identity: `archive:@aura3d/math@5.8.1#contents-sha256=bbb049d103c8892a8b2e069a925d58b26e951bffdd69f92872a92fa31e9edf9c`
+- Version: `5.9.0`
+- Packed identity: `archive:@aura3d/math@5.9.0#contents-sha256=4844407c51ed7efbe4e9ba3fbb3c97c52650fc2161a8503cda411090d15b2b3d`
 
 ### Export conditions
 
@@ -823786,8 +828668,8 @@ export declare class NURBSVolume {
 
 ## @aura3d/math/three
 
-- Version: `5.8.1`
-- Packed identity: `archive:@aura3d/math@5.8.1#contents-sha256=bbb049d103c8892a8b2e069a925d58b26e951bffdd69f92872a92fa31e9edf9c`
+- Version: `5.9.0`
+- Packed identity: `archive:@aura3d/math@5.9.0#contents-sha256=4844407c51ed7efbe4e9ba3fbb3c97c52650fc2161a8503cda411090d15b2b3d`
 
 ### Export conditions
 
@@ -826134,9 +831016,19 @@ export interface FrustumArrayView {
     /** Aura3D scene cameras name the inverse world matrix `viewMatrix`. */
     readonly viewMatrix?: MatrixSource;
 }
-/** A camera made of several views, such as the two eyes of a headset. */
+/**
+ * An entry of an Aura3D array camera (`createArrayCamera` in `@aura3d/scene`): a camera and the
+ * rectangle it fills. Only the camera is read.
+ */
+export interface FrustumArrayCameraEntry {
+    readonly camera: FrustumArrayView;
+}
+/**
+ * A camera made of several views, such as the two eyes of a headset. An Aura3D `ArrayCamera`
+ * fits as it is: its entries carry the view in `camera`.
+ */
 export interface FrustumArrayCameraLike {
-    readonly cameras: readonly FrustumArrayView[];
+    readonly cameras: readonly (FrustumArrayView | FrustumArrayCameraEntry)[];
     /** Clip-space convention of the projection matrices; overrides `FrustumArray.coordinateSystem` when set. */
     readonly coordinateSystem?: number;
     readonly reversedDepth?: boolean;
@@ -826312,8 +831204,8 @@ export {};
 
 ## @aura3d/navigation-recast
 
-- Version: `5.8.1`
-- Packed identity: `archive:@aura3d/navigation-recast@5.8.1#contents-sha256=f5ce70c533ce204abff2241a63681848109987836b58cb9559fb1c83af9fbd2b`
+- Version: `5.9.0`
+- Packed identity: `archive:@aura3d/navigation-recast@5.9.0#contents-sha256=96d539bd2078d75905fd44e06403c3b8a0a1cd6fb170d9f68dd58e003106cbae`
 
 ### Export conditions
 
@@ -826443,8 +831335,8 @@ export declare function createRecastNavigation({ moduleLoader, generatorLoader }
 
 ## @aura3d/physics
 
-- Version: `5.8.1`
-- Packed identity: `archive:@aura3d/physics@5.8.1#contents-sha256=b7d0606d56d65a595b4929dd2596c2068e59b678b6f35c7a9ba6bae1bc09b341`
+- Version: `5.9.0`
+- Packed identity: `archive:@aura3d/physics@5.9.0#contents-sha256=1e7e729010012f4fc983bc00682252864398a003e2f2cc721bb4fd4cd1d2ee9b`
 
 ### Export conditions
 
@@ -828667,8 +833559,8 @@ export {};
 
 ## @aura3d/physics-rapier
 
-- Version: `5.8.1`
-- Packed identity: `archive:@aura3d/physics-rapier@5.8.1#contents-sha256=2fcd362981f0cd94d5203c72c9230537425e56fcfa74088fc8499f8e7e4329a4`
+- Version: `5.9.0`
+- Packed identity: `archive:@aura3d/physics-rapier@5.9.0#contents-sha256=9be784de417b4a4f32b4db21df052978a2ee3453d724254bacf95ced40fcfb9c`
 
 ### Export conditions
 
@@ -829142,8 +834034,8 @@ export declare function createCollidersFromSidecar(world: RapierPhysicsWorld, so
 
 ## @aura3d/physics-rapier/runtime
 
-- Version: `5.8.1`
-- Packed identity: `archive:@aura3d/physics-rapier@5.8.1#contents-sha256=2fcd362981f0cd94d5203c72c9230537425e56fcfa74088fc8499f8e7e4329a4`
+- Version: `5.9.0`
+- Packed identity: `archive:@aura3d/physics-rapier@5.9.0#contents-sha256=9be784de417b4a4f32b4db21df052978a2ee3453d724254bacf95ced40fcfb9c`
 
 ### Export conditions
 
@@ -829572,8 +834464,8 @@ export declare function createRapierPhysicsSync(options?: Omit<RapierPhysicsOpti
 
 ## @aura3d/physics/solverless
 
-- Version: `5.8.1`
-- Packed identity: `archive:@aura3d/physics@5.8.1#contents-sha256=b7d0606d56d65a595b4929dd2596c2068e59b678b6f35c7a9ba6bae1bc09b341`
+- Version: `5.9.0`
+- Packed identity: `archive:@aura3d/physics@5.9.0#contents-sha256=1e7e729010012f4fc983bc00682252864398a003e2f2cc721bb4fd4cd1d2ee9b`
 
 ### Export conditions
 
@@ -830825,8 +835717,8 @@ export declare class PhysicsWorld {
 
 ## @aura3d/physics/world
 
-- Version: `5.8.1`
-- Packed identity: `archive:@aura3d/physics@5.8.1#contents-sha256=b7d0606d56d65a595b4929dd2596c2068e59b678b6f35c7a9ba6bae1bc09b341`
+- Version: `5.9.0`
+- Packed identity: `archive:@aura3d/physics@5.9.0#contents-sha256=1e7e729010012f4fc983bc00682252864398a003e2f2cc721bb4fd4cd1d2ee9b`
 
 ### Export conditions
 
@@ -831089,8 +835981,8 @@ export declare const physicsLoadMode: "eager" | "on-demand" | "stripped";
 
 ## @aura3d/product-studio
 
-- Version: `5.8.1`
-- Packed identity: `archive:@aura3d/product-studio@5.8.1#contents-sha256=a6ccde261e9b40a67496b614b0970209a9d75bafc8b30b6c64eff824c9d5dfeb`
+- Version: `5.9.0`
+- Packed identity: `archive:@aura3d/product-studio@5.9.0#contents-sha256=2e54ee77f0e3430b65be10cb8a887cd200ecc01bbd321d2eb925b3e656cd406b`
 
 ### Export conditions
 
@@ -831371,8 +836263,8 @@ export interface ProductStudio {
 
 ## @aura3d/react
 
-- Version: `5.8.1`
-- Packed identity: `archive:@aura3d/react@5.8.1#contents-sha256=5eedad273b5a13fd955ce611c396b81726fa1b7f945a1359b7819c3fbb84ed72`
+- Version: `5.9.0`
+- Packed identity: `archive:@aura3d/react@5.9.0#contents-sha256=3df2e6c0666a7dc03f649640808b00dddea2af110b58c2186b553972dd76292b`
 
 ### Export conditions
 
@@ -831773,8 +836665,8 @@ export {};
 
 ## @aura3d/rendering
 
-- Version: `5.8.1`
-- Packed identity: `archive:@aura3d/rendering@5.8.1#contents-sha256=f2ad87e9fe9f6a3ea9a8fb2b951e248885c28f99c498b3172e9dcdaa12a57a2c`
+- Version: `5.9.0`
+- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=82e6110cd2d04bb8592910c58cc948270ba13812a505ae9aa07a36863e2b9e53`
 
 ### Export conditions
 
@@ -831841,6 +836733,8 @@ export type { ConvexParityParams, ConvexPointInput } from "./geometry/Convex.js"
 export { edgesParityMesh } from "./geometry/Edges.js";
 export type { EdgesInput } from "./geometry/Edges.js";
 export { wireframeParityMesh } from "./geometry/Wireframe.js";
+export { wireframeGeometryBuildCount, wireframeGeometryFor, wireframeLineIndices } from "./geometry/WireframeGeometry.js";
+export { MATERIAL_WIREFRAME_PARAM, materialDrawsWireframe, setMaterialWireframe, wireframeRenderItem } from "./forward/WireframeDraw.js";
 export type { WireframeInput } from "./geometry/Wireframe.js";
 export { InstanceBuffer } from "./resources/InstanceBuffer.js";
 export { UniformBlock, FrameUniforms, layoutStd140, uniformBlockGlsl, AURA_FRAME_BINDING, AURA_LIGHTS_BINDING } from "./resources/UniformBlock.js";
@@ -832687,6 +837581,7 @@ export interface NativeAmbientOcclusionRequest {
         readonly falloff?: number;
         readonly directions?: number;
         readonly steps?: number;
+        readonly halfRes?: boolean;
         readonly multiBounce?: boolean;
         readonly fallbackStrength?: number;
     };
@@ -835521,7 +840416,7 @@ export declare class WebGPUDevice implements RenderDevice {
      */
     private executeNativeDofDisplayStage;
     /**
-     * The v2 S2 GTAO stage on the linear source: linear depth, half-resolution
+     * The v2 S2 GTAO stage on the linear source: linear depth, optional half-resolution
      * min/max depth, horizon AO, H/V bilateral denoise and the joint-bilateral
      * apply. Returns a caller-owned target in the source's format.
      */
@@ -837409,6 +842304,8 @@ export interface UVSphereGeometryOptions {
 }
 type LinePosition = readonly [number, number, number];
 type LineColor = readonly [number, number, number, number];
+/** Registers a callback that runs when any geometry is disposed, before it releases its buffers. */
+export declare function onGeometryDispose(hook: (geometry: Geometry) => void): void;
 /**
  * The vertex and index data of a drawable: one primary `VertexBuffer`, an optional `IndexBuffer`, a
  * topology (`"triangles"` by default) and local-space `bounds`, computed from the positions unless given.
@@ -840686,6 +845583,55 @@ export interface WireframeInput {
  */
 export declare function wireframeParityMesh(input: WireframeInput): ParityMesh;
 //# sourceMappingURL=Wireframe.d.ts.map
+```
+
+### `./dist/geometry/WireframeGeometry.d.ts`
+
+```ts
+import { Geometry } from "../Geometry.js";
+/** How many edge-line geometries have been built since the module loaded. */
+export declare function wireframeGeometryBuildCount(): number;
+/**
+ * The line indices of the triangle list `corners` (or of `vertexCount` sequential vertices): each undirected edge
+ * once, in first-encounter order. Edge identity is the pair of vertex indices, so two triangles that share an edge
+ * through the same two vertices draw it once; a seam that duplicates its vertices draws it once per side, on top of
+ * itself.
+ */
+export declare function wireframeLineIndices(corners: ArrayLike<number> | undefined, vertexCount: number): Uint32Array;
+/**
+ * The edge-line geometry of `source`, or `undefined` when `source` has no triangles to outline (it is already
+ * drawn as lines or points, or it is empty). The returned geometry shares the vertex streams of `source`.
+ */
+export declare function wireframeGeometryFor(source: Geometry): Geometry | undefined;
+/** Releases the edge-line geometry built for `source`, if any. The shared vertex streams stay with `source`. */
+export declare function releaseWireframeGeometry(source: Geometry): void;
+//# sourceMappingURL=WireframeGeometry.d.ts.map
+```
+
+### `./dist/forward/WireframeDraw.d.ts`
+
+```ts
+import type { Material, RenderState } from "../Material.js";
+import type { RenderItem } from "../ForwardPass.js";
+/** The material parameter that turns wireframe drawing on (1) or off (0 or unset). */
+export declare const MATERIAL_WIREFRAME_PARAM = "u_a3dWireframe";
+/** Turns wireframe drawing of `material` on or off. Returns true when the flag changed. */
+export declare function setMaterialWireframe(material: Material, wireframe: boolean): boolean;
+/** True when `material` (a material, or an instance of one) is drawn as wireframe. */
+export declare function materialDrawsWireframe(material: RenderItem["material"]): boolean;
+/**
+ * The render state the edge lines of a material are drawn with: the material's own state without culling (a line
+ * has no facing) and without polygon offset (it applies to filled triangles; WebGPU rejects a depth bias on lines).
+ * One state per material state, so the pipeline it selects is created once.
+ */
+export declare function wireframeLineState(state: RenderState): RenderState;
+/**
+ * The item to draw for `item`: `undefined` when its material does not ask for wireframe or its geometry has no
+ * triangles, else a copy of the item with the edge-line geometry. The copy is cached per source item while the
+ * edge-line geometry stays the same, so a steady frame allocates nothing.
+ */
+export declare function wireframeRenderItem(item: RenderItem): RenderItem | undefined;
+//# sourceMappingURL=WireframeDraw.d.ts.map
 ```
 
 ### `./dist/resources/InstanceBuffer.d.ts`
@@ -853846,7 +858792,7 @@ export interface RendererPostprocessPlanOptions {
     readonly ssr?: SSROptions | false;
     readonly taa?: TAAOptions | RendererTaaOptions | false;
     /** GU47 E-E: `targets` limits ink to the named nodes (read by `outlineTargetsOf`). */
-    readonly outline?: (OutlineOptions & Pick<OutlineTargetOptions, "targets">) | boolean;
+    readonly outline?: (OutlineOptions & Pick<OutlineTargetOptions, "targets" | "hiddenInkColor">) | boolean;
     readonly fxaa?: FXAAOptions | boolean;
     /** PRD-03 C-13: the assembled v2 pipeline bag (flag-on); also stamps `v2` on the transitional descriptors. */
     readonly pipeline?: unknown;
@@ -858189,13 +863135,13 @@ export interface PrefilterCubeSource {
 export interface PrefilterResult {
     readonly faceSize: number;
     readonly mipCount: number;
-    /** levels[0] is the source; levels[m] faceSize = max(PREFILTER_MIP_FLOOR, F >> m). */
+    /** levels[0] is the source; levels[m] faceSize = F >> m, down to the selected mip floor. */
     readonly levels: readonly {
         readonly faceSize: number;
         readonly faces: readonly Float32Array[];
     }[];
 }
-export declare function mipCountForFaceSize(faceSize: number): number;
+export declare function mipCountForFaceSize(faceSize: number, mipFloor?: number): number;
 /** (N−1)·r·(2−r), same curve three's PMREM uses for textureQueryLOD. */
 export declare function roughnessToLod(roughness: number, mipCount: number): number;
 export declare function lodToRoughness(lod: number, mipCount: number): number;
@@ -858219,6 +863165,7 @@ export declare function sampleCube(source: PrefilterCubeSource, dir: readonly [n
 export interface PrefilterOptions {
     /** Samples per output texel; 64 default (bake path uses 128). */
     readonly samples?: number;
+    readonly mipFloor?: number;
     readonly onProgress?: (level: number, face: number) => void;
 }
 /** Full chain: mip 0 = source copy; each later level is a GGX FIS integration from mip 0. */
@@ -858226,7 +863173,7 @@ export declare function prefilterCubeGGX(source: PrefilterCubeSource, options?: 
 /** One mip level: GGX FIS around each output direction, sampling the
  * source pyramid level whose texel footprint matches this roughness
  * (E3 parity gap; previously pointwise mip-0 nearest — see above). */
-export declare function prefilterLevelGGX(source: PrefilterCubeSource, size: number, roughness: number, samples: number, onFace?: (face: number) => void): Float32Array[];
+export declare function prefilterLevelGGX(source: PrefilterCubeSource, size: number, roughness: number, samples: number, onFace?: (face: number) => void, mipFloor?: number): Float32Array[];
 //# sourceMappingURL=cpuPrefilter.d.ts.map
 ```
 
@@ -858791,6 +863738,7 @@ export declare class Prd02ShadowSystem {
     /** One-time async warm-up so steady-state `programCompileCount` delta is 0. */
     precompile(frame: Omit<ShadowSystemFrame, "sun" | "localLights">): Promise<void>;
     get isPrecompiled(): boolean;
+    private fixedDirectionalDepthBatchSupported;
     /** T0-26: the sun cascade fits of the last `update` (bridge → legacy forward options). */
     cascadeFits(): readonly DirectionalCascadeFit[];
     /** Diagnostics for the C-31 `shadows` section (observed values only). */
@@ -859131,6 +864079,7 @@ export declare function depthUsesInstanceAttributes(item: {
     readonly shadowGeometry?: unknown;
     readonly drawRange?: unknown;
 }): boolean;
+export declare function withFixedDirectionalDepthBatch(item: RenderItem, key: ShadowCasterVariantKey, depthFeatures: readonly DepthVariantFeature[]): ShadowCasterVariantKey;
 export declare function registerPrd02DepthShader(library: ShaderLibrary): void;
 /**
  * Registers `prd02.depthInstancing`, `prd02.depthAlpha`, `prd02.depthSkinning`.
@@ -860453,6 +865402,10 @@ export interface GtaoOptions {
     /** §6.3: indirect-fraction fallback weight when `prd03.indirectFraction` is off. */
     readonly fallbackStrength: number;
 }
+export declare function gtaoTargetSize(width: number, height: number, halfRes?: boolean): {
+    width: number;
+    height: number;
+};
 /** §6.6 v2 bloom options. */
 export interface BloomOptionsV2 {
     /** Linear HDR threshold, [0, 64]. */
@@ -867679,8 +872632,8 @@ export declare function getWebGPUErrorMessage(): HTMLElement;
 
 ## @aura3d/rendering/contracts
 
-- Version: `5.8.1`
-- Packed identity: `archive:@aura3d/rendering@5.8.1#contents-sha256=f2ad87e9fe9f6a3ea9a8fb2b951e248885c28f99c498b3172e9dcdaa12a57a2c`
+- Version: `5.9.0`
+- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=82e6110cd2d04bb8592910c58cc948270ba13812a505ae9aa07a36863e2b9e53`
 
 ### Export conditions
 
@@ -869476,8 +874429,8 @@ export declare function warmNativePipelineVariants<T>(device: object, jobs: read
 
 ## @aura3d/rendering/contracts/atmosphere
 
-- Version: `5.8.1`
-- Packed identity: `archive:@aura3d/rendering@5.8.1#contents-sha256=f2ad87e9fe9f6a3ea9a8fb2b951e248885c28f99c498b3172e9dcdaa12a57a2c`
+- Version: `5.9.0`
+- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=82e6110cd2d04bb8592910c58cc948270ba13812a505ae9aa07a36863e2b9e53`
 
 ### Export conditions
 
@@ -869521,8 +874474,8 @@ export {};
 
 ## @aura3d/rendering/contracts/blend
 
-- Version: `5.8.1`
-- Packed identity: `archive:@aura3d/rendering@5.8.1#contents-sha256=f2ad87e9fe9f6a3ea9a8fb2b951e248885c28f99c498b3172e9dcdaa12a57a2c`
+- Version: `5.9.0`
+- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=82e6110cd2d04bb8592910c58cc948270ba13812a505ae9aa07a36863e2b9e53`
 
 ### Export conditions
 
@@ -869566,8 +874519,8 @@ export declare function renderStateKey(state: RenderCommandState): number;
 
 ## @aura3d/rendering/contracts/core
 
-- Version: `5.8.1`
-- Packed identity: `archive:@aura3d/rendering@5.8.1#contents-sha256=f2ad87e9fe9f6a3ea9a8fb2b951e248885c28f99c498b3172e9dcdaa12a57a2c`
+- Version: `5.9.0`
+- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=82e6110cd2d04bb8592910c58cc948270ba13812a505ae9aa07a36863e2b9e53`
 
 ### Export conditions
 
@@ -869637,8 +874590,8 @@ export declare function createRegistry<E extends RegistryEntry>(name: string): R
 
 ## @aura3d/rendering/contracts/deform
 
-- Version: `5.8.1`
-- Packed identity: `archive:@aura3d/rendering@5.8.1#contents-sha256=f2ad87e9fe9f6a3ea9a8fb2b951e248885c28f99c498b3172e9dcdaa12a57a2c`
+- Version: `5.9.0`
+- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=82e6110cd2d04bb8592910c58cc948270ba13812a505ae9aa07a36863e2b9e53`
 
 ### Export conditions
 
@@ -869690,8 +874643,8 @@ export declare function buildMorphTargetTexture(item: import("./renderItem.js").
 
 ## @aura3d/rendering/contracts/device
 
-- Version: `5.8.1`
-- Packed identity: `archive:@aura3d/rendering@5.8.1#contents-sha256=f2ad87e9fe9f6a3ea9a8fb2b951e248885c28f99c498b3172e9dcdaa12a57a2c`
+- Version: `5.9.0`
+- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=82e6110cd2d04bb8592910c58cc948270ba13812a505ae9aa07a36863e2b9e53`
 
 ### Export conditions
 
@@ -869776,8 +874729,8 @@ export declare const renderTargetPoolSlot: ContractSlot<(device: RenderDevice) =
 
 ## @aura3d/rendering/contracts/environment
 
-- Version: `5.8.1`
-- Packed identity: `archive:@aura3d/rendering@5.8.1#contents-sha256=f2ad87e9fe9f6a3ea9a8fb2b951e248885c28f99c498b3172e9dcdaa12a57a2c`
+- Version: `5.9.0`
+- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=82e6110cd2d04bb8592910c58cc948270ba13812a505ae9aa07a36863e2b9e53`
 
 ### Export conditions
 
@@ -869849,8 +874802,8 @@ export declare const PRD02_IBL_FEATURE: "prd02.ibl";
 
 ## @aura3d/rendering/contracts/flags.state
 
-- Version: `5.8.1`
-- Packed identity: `archive:@aura3d/rendering@5.8.1#contents-sha256=f2ad87e9fe9f6a3ea9a8fb2b951e248885c28f99c498b3172e9dcdaa12a57a2c`
+- Version: `5.9.0`
+- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=82e6110cd2d04bb8592910c58cc948270ba13812a505ae9aa07a36863e2b9e53`
 
 ### Export conditions
 
@@ -869879,8 +874832,8 @@ export declare const REMOVED_QR_FLAGS: readonly QrFlagName[];
 
 ## @aura3d/rendering/contracts/frameGraph
 
-- Version: `5.8.1`
-- Packed identity: `archive:@aura3d/rendering@5.8.1#contents-sha256=f2ad87e9fe9f6a3ea9a8fb2b951e248885c28f99c498b3172e9dcdaa12a57a2c`
+- Version: `5.9.0`
+- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=82e6110cd2d04bb8592910c58cc948270ba13812a505ae9aa07a36863e2b9e53`
 
 ### Export conditions
 
@@ -870023,8 +874976,8 @@ export {};
 
 ## @aura3d/rendering/contracts/frameUniforms
 
-- Version: `5.8.1`
-- Packed identity: `archive:@aura3d/rendering@5.8.1#contents-sha256=f2ad87e9fe9f6a3ea9a8fb2b951e248885c28f99c498b3172e9dcdaa12a57a2c`
+- Version: `5.9.0`
+- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=82e6110cd2d04bb8592910c58cc948270ba13812a505ae9aa07a36863e2b9e53`
 
 ### Export conditions
 
@@ -870081,8 +875034,8 @@ export declare const frameUniformsSlot: ContractSlot<(device: RenderDevice) => F
 
 ## @aura3d/rendering/contracts/geometry
 
-- Version: `5.8.1`
-- Packed identity: `archive:@aura3d/rendering@5.8.1#contents-sha256=f2ad87e9fe9f6a3ea9a8fb2b951e248885c28f99c498b3172e9dcdaa12a57a2c`
+- Version: `5.9.0`
+- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=82e6110cd2d04bb8592910c58cc948270ba13812a505ae9aa07a36863e2b9e53`
 
 ### Export conditions
 
@@ -870129,8 +875082,8 @@ export declare const instanceBufferSlot: ContractSlot<(device: RenderDevice, cap
 
 ## @aura3d/rendering/contracts/index
 
-- Version: `5.8.1`
-- Packed identity: `archive:@aura3d/rendering@5.8.1#contents-sha256=f2ad87e9fe9f6a3ea9a8fb2b951e248885c28f99c498b3172e9dcdaa12a57a2c`
+- Version: `5.9.0`
+- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=82e6110cd2d04bb8592910c58cc948270ba13812a505ae9aa07a36863e2b9e53`
 
 ### Export conditions
 
@@ -871926,8 +876879,8 @@ export declare function warmNativePipelineVariants<T>(device: object, jobs: read
 
 ## @aura3d/rendering/contracts/materialLobes
 
-- Version: `5.8.1`
-- Packed identity: `archive:@aura3d/rendering@5.8.1#contents-sha256=f2ad87e9fe9f6a3ea9a8fb2b951e248885c28f99c498b3172e9dcdaa12a57a2c`
+- Version: `5.9.0`
+- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=82e6110cd2d04bb8592910c58cc948270ba13812a505ae9aa07a36863e2b9e53`
 
 ### Export conditions
 
@@ -871986,8 +876939,8 @@ export declare function potentiallyActiveMaterialLobes(flags: QrFlags): readonly
 
 ## @aura3d/rendering/contracts/output
 
-- Version: `5.8.1`
-- Packed identity: `archive:@aura3d/rendering@5.8.1#contents-sha256=f2ad87e9fe9f6a3ea9a8fb2b951e248885c28f99c498b3172e9dcdaa12a57a2c`
+- Version: `5.9.0`
+- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=82e6110cd2d04bb8592910c58cc948270ba13812a505ae9aa07a36863e2b9e53`
 
 ### Export conditions
 
@@ -872077,8 +877030,8 @@ export declare function probeHdrTargetFormat(device: RenderDevice): HdrTargetFor
 
 ## @aura3d/rendering/contracts/particles
 
-- Version: `5.8.1`
-- Packed identity: `archive:@aura3d/rendering@5.8.1#contents-sha256=f2ad87e9fe9f6a3ea9a8fb2b951e248885c28f99c498b3172e9dcdaa12a57a2c`
+- Version: `5.9.0`
+- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=82e6110cd2d04bb8592910c58cc948270ba13812a505ae9aa07a36863e2b9e53`
 
 ### Export conditions
 
@@ -872134,8 +877087,8 @@ export declare const PARTICLE_PROGRAM_DEFINES: readonly ["PARTICLE_SOURCE", "STR
 
 ## @aura3d/rendering/contracts/post
 
-- Version: `5.8.1`
-- Packed identity: `archive:@aura3d/rendering@5.8.1#contents-sha256=f2ad87e9fe9f6a3ea9a8fb2b951e248885c28f99c498b3172e9dcdaa12a57a2c`
+- Version: `5.9.0`
+- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=82e6110cd2d04bb8592910c58cc948270ba13812a505ae9aa07a36863e2b9e53`
 
 ### Export conditions
 
@@ -872285,8 +877238,8 @@ export interface PostPipelineOptions {
 
 ## @aura3d/rendering/contracts/program
 
-- Version: `5.8.1`
-- Packed identity: `archive:@aura3d/rendering@5.8.1#contents-sha256=f2ad87e9fe9f6a3ea9a8fb2b951e248885c28f99c498b3172e9dcdaa12a57a2c`
+- Version: `5.9.0`
+- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=82e6110cd2d04bb8592910c58cc948270ba13812a505ae9aa07a36863e2b9e53`
 
 ### Export conditions
 
@@ -872491,8 +877444,8 @@ export declare const programCacheSlot: ContractSlot<(device: RenderDevice, o?: P
 
 ## @aura3d/rendering/contracts/quality
 
-- Version: `5.8.1`
-- Packed identity: `archive:@aura3d/rendering@5.8.1#contents-sha256=f2ad87e9fe9f6a3ea9a8fb2b951e248885c28f99c498b3172e9dcdaa12a57a2c`
+- Version: `5.9.0`
+- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=82e6110cd2d04bb8592910c58cc948270ba13812a505ae9aa07a36863e2b9e53`
 
 ### Export conditions
 
@@ -872620,8 +877573,8 @@ export declare class StubQualityController implements AuraQualityController {
 
 ## @aura3d/rendering/contracts/rendererFactory
 
-- Version: `5.8.1`
-- Packed identity: `archive:@aura3d/rendering@5.8.1#contents-sha256=f2ad87e9fe9f6a3ea9a8fb2b951e248885c28f99c498b3172e9dcdaa12a57a2c`
+- Version: `5.9.0`
+- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=82e6110cd2d04bb8592910c58cc948270ba13812a505ae9aa07a36863e2b9e53`
 
 ### Export conditions
 
@@ -872708,8 +877661,8 @@ export declare const resourceRegistrySlot: ContractSlot<() => ResourceRegistryLi
 
 ## @aura3d/rendering/contracts/renderItem
 
-- Version: `5.8.1`
-- Packed identity: `archive:@aura3d/rendering@5.8.1#contents-sha256=f2ad87e9fe9f6a3ea9a8fb2b951e248885c28f99c498b3172e9dcdaa12a57a2c`
+- Version: `5.9.0`
+- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=82e6110cd2d04bb8592910c58cc948270ba13812a505ae9aa07a36863e2b9e53`
 
 ### Export conditions
 
@@ -872855,8 +877808,8 @@ export interface RenderItem {
 
 ## @aura3d/rendering/contracts/renderSource
 
-- Version: `5.8.1`
-- Packed identity: `archive:@aura3d/rendering@5.8.1#contents-sha256=f2ad87e9fe9f6a3ea9a8fb2b951e248885c28f99c498b3172e9dcdaa12a57a2c`
+- Version: `5.9.0`
+- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=82e6110cd2d04bb8592910c58cc948270ba13812a505ae9aa07a36863e2b9e53`
 
 ### Export conditions
 
@@ -872977,8 +877930,8 @@ export interface RenderSource {
 
 ## @aura3d/rendering/contracts/sampling
 
-- Version: `5.8.1`
-- Packed identity: `archive:@aura3d/rendering@5.8.1#contents-sha256=f2ad87e9fe9f6a3ea9a8fb2b951e248885c28f99c498b3172e9dcdaa12a57a2c`
+- Version: `5.9.0`
+- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=82e6110cd2d04bb8592910c58cc948270ba13812a505ae9aa07a36863e2b9e53`
 
 ### Export conditions
 
@@ -873038,8 +877991,8 @@ export declare const LIGHTING_SAMPLER_DROP_ORDER: readonly ["contact-shadow", "i
 
 ## @aura3d/rendering/contracts/shadows
 
-- Version: `5.8.1`
-- Packed identity: `archive:@aura3d/rendering@5.8.1#contents-sha256=f2ad87e9fe9f6a3ea9a8fb2b951e248885c28f99c498b3172e9dcdaa12a57a2c`
+- Version: `5.9.0`
+- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=82e6110cd2d04bb8592910c58cc948270ba13812a505ae9aa07a36863e2b9e53`
 
 ### Export conditions
 
@@ -873116,8 +878069,8 @@ export declare function skinnedWorldBounds(item: RenderItem): Float32Array | nul
 
 ## @aura3d/rendering/contracts/structuralMemo
 
-- Version: `5.8.1`
-- Packed identity: `archive:@aura3d/rendering@5.8.1#contents-sha256=f2ad87e9fe9f6a3ea9a8fb2b951e248885c28f99c498b3172e9dcdaa12a57a2c`
+- Version: `5.9.0`
+- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=82e6110cd2d04bb8592910c58cc948270ba13812a505ae9aa07a36863e2b9e53`
 
 ### Export conditions
 
@@ -873155,8 +878108,8 @@ export declare class StructuralMemo<V> {
 
 ## @aura3d/rendering/contracts/testing/ChunkHarness
 
-- Version: `5.8.1`
-- Packed identity: `archive:@aura3d/rendering@5.8.1#contents-sha256=f2ad87e9fe9f6a3ea9a8fb2b951e248885c28f99c498b3172e9dcdaa12a57a2c`
+- Version: `5.9.0`
+- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=82e6110cd2d04bb8592910c58cc948270ba13812a505ae9aa07a36863e2b9e53`
 
 ### Export conditions
 
@@ -873188,8 +878141,8 @@ export declare function buildChunkHarnessProgram(chunks: readonly ShaderChunk[],
 
 ## @aura3d/rendering/contracts/textureFormats
 
-- Version: `5.8.1`
-- Packed identity: `archive:@aura3d/rendering@5.8.1#contents-sha256=f2ad87e9fe9f6a3ea9a8fb2b951e248885c28f99c498b3172e9dcdaa12a57a2c`
+- Version: `5.9.0`
+- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=82e6110cd2d04bb8592910c58cc948270ba13812a505ae9aa07a36863e2b9e53`
 
 ### Export conditions
 
@@ -873221,8 +878174,8 @@ export declare function resolveCompressedTextureFormatSlot(): ContractSlot<(form
 
 ## @aura3d/rendering/contracts/velocity
 
-- Version: `5.8.1`
-- Packed identity: `archive:@aura3d/rendering@5.8.1#contents-sha256=f2ad87e9fe9f6a3ea9a8fb2b951e248885c28f99c498b3172e9dcdaa12a57a2c`
+- Version: `5.9.0`
+- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=82e6110cd2d04bb8592910c58cc948270ba13812a505ae9aa07a36863e2b9e53`
 
 ### Export conditions
 
@@ -873293,8 +878246,8 @@ export declare function resetTemporalHistory(reason: TemporalResetReason, target
 
 ## @aura3d/rendering/extension-scalar-atlas
 
-- Version: `5.8.1`
-- Packed identity: `archive:@aura3d/rendering@5.8.1#contents-sha256=f2ad87e9fe9f6a3ea9a8fb2b951e248885c28f99c498b3172e9dcdaa12a57a2c`
+- Version: `5.9.0`
+- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=82e6110cd2d04bb8592910c58cc948270ba13812a505ae9aa07a36863e2b9e53`
 
 ### Export conditions
 
@@ -873334,8 +878287,8 @@ export declare function createExtensionScalarAtlas(inputs: Readonly<Partial<Reco
 
 ## @aura3d/rendering/lanes
 
-- Version: `5.8.1`
-- Packed identity: `archive:@aura3d/rendering@5.8.1#contents-sha256=f2ad87e9fe9f6a3ea9a8fb2b951e248885c28f99c498b3172e9dcdaa12a57a2c`
+- Version: `5.9.0`
+- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=82e6110cd2d04bb8592910c58cc948270ba13812a505ae9aa07a36863e2b9e53`
 
 ### Export conditions
 
@@ -873633,13 +878586,13 @@ export interface PrefilterCubeSource {
 export interface PrefilterResult {
     readonly faceSize: number;
     readonly mipCount: number;
-    /** levels[0] is the source; levels[m] faceSize = max(PREFILTER_MIP_FLOOR, F >> m). */
+    /** levels[0] is the source; levels[m] faceSize = F >> m, down to the selected mip floor. */
     readonly levels: readonly {
         readonly faceSize: number;
         readonly faces: readonly Float32Array[];
     }[];
 }
-export declare function mipCountForFaceSize(faceSize: number): number;
+export declare function mipCountForFaceSize(faceSize: number, mipFloor?: number): number;
 /** (N−1)·r·(2−r), same curve three's PMREM uses for textureQueryLOD. */
 export declare function roughnessToLod(roughness: number, mipCount: number): number;
 export declare function lodToRoughness(lod: number, mipCount: number): number;
@@ -873663,6 +878616,7 @@ export declare function sampleCube(source: PrefilterCubeSource, dir: readonly [n
 export interface PrefilterOptions {
     /** Samples per output texel; 64 default (bake path uses 128). */
     readonly samples?: number;
+    readonly mipFloor?: number;
     readonly onProgress?: (level: number, face: number) => void;
 }
 /** Full chain: mip 0 = source copy; each later level is a GGX FIS integration from mip 0. */
@@ -873670,7 +878624,7 @@ export declare function prefilterCubeGGX(source: PrefilterCubeSource, options?: 
 /** One mip level: GGX FIS around each output direction, sampling the
  * source pyramid level whose texel footprint matches this roughness
  * (E3 parity gap; previously pointwise mip-0 nearest — see above). */
-export declare function prefilterLevelGGX(source: PrefilterCubeSource, size: number, roughness: number, samples: number, onFace?: (face: number) => void): Float32Array[];
+export declare function prefilterLevelGGX(source: PrefilterCubeSource, size: number, roughness: number, samples: number, onFace?: (face: number) => void, mipFloor?: number): Float32Array[];
 //# sourceMappingURL=cpuPrefilter.d.ts.map
 ```
 
@@ -874284,6 +879238,7 @@ export declare class Prd02ShadowSystem {
     /** One-time async warm-up so steady-state `programCompileCount` delta is 0. */
     precompile(frame: Omit<ShadowSystemFrame, "sun" | "localLights">): Promise<void>;
     get isPrecompiled(): boolean;
+    private fixedDirectionalDepthBatchSupported;
     /** T0-26: the sun cascade fits of the last `update` (bridge → legacy forward options). */
     cascadeFits(): readonly DirectionalCascadeFit[];
     /** Diagnostics for the C-31 `shadows` section (observed values only). */
@@ -874624,6 +879579,7 @@ export declare function depthUsesInstanceAttributes(item: {
     readonly shadowGeometry?: unknown;
     readonly drawRange?: unknown;
 }): boolean;
+export declare function withFixedDirectionalDepthBatch(item: RenderItem, key: ShadowCasterVariantKey, depthFeatures: readonly DepthVariantFeature[]): ShadowCasterVariantKey;
 export declare function registerPrd02DepthShader(library: ShaderLibrary): void;
 /**
  * Registers `prd02.depthInstancing`, `prd02.depthAlpha`, `prd02.depthSkinning`.
@@ -876098,6 +881054,10 @@ export interface GtaoOptions {
     /** §6.3: indirect-fraction fallback weight when `prd03.indirectFraction` is off. */
     readonly fallbackStrength: number;
 }
+export declare function gtaoTargetSize(width: number, height: number, halfRes?: boolean): {
+    width: number;
+    height: number;
+};
 /** §6.6 v2 bloom options. */
 export interface BloomOptionsV2 {
     /** Linear HDR threshold, [0, 64]. */
@@ -880777,8 +885737,8 @@ export {};
 
 ## @aura3d/rendering/lighting
 
-- Version: `5.8.1`
-- Packed identity: `archive:@aura3d/rendering@5.8.1#contents-sha256=f2ad87e9fe9f6a3ea9a8fb2b951e248885c28f99c498b3172e9dcdaa12a57a2c`
+- Version: `5.9.0`
+- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=82e6110cd2d04bb8592910c58cc948270ba13812a505ae9aa07a36863e2b9e53`
 
 ### Export conditions
 
@@ -881742,8 +886702,8 @@ export declare function advancedLightingItemBinding(item: RenderItem, frame?: Ad
 
 ## @aura3d/rendering/production-runtime
 
-- Version: `5.8.1`
-- Packed identity: `archive:@aura3d/rendering@5.8.1#contents-sha256=f2ad87e9fe9f6a3ea9a8fb2b951e248885c28f99c498b3172e9dcdaa12a57a2c`
+- Version: `5.9.0`
+- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=82e6110cd2d04bb8592910c58cc948270ba13812a505ae9aa07a36863e2b9e53`
 
 ### Export conditions
 
@@ -885569,8 +890529,8 @@ export declare function createNativeFrameGraphBindings(options: NativeFrameGraph
 
 ## @aura3d/rendering/reference
 
-- Version: `5.8.1`
-- Packed identity: `archive:@aura3d/rendering@5.8.1#contents-sha256=f2ad87e9fe9f6a3ea9a8fb2b951e248885c28f99c498b3172e9dcdaa12a57a2c`
+- Version: `5.9.0`
+- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=82e6110cd2d04bb8592910c58cc948270ba13812a505ae9aa07a36863e2b9e53`
 
 ### Export conditions
 
@@ -886302,8 +891262,8 @@ export declare function createCinematicDepthHazePass(options?: Partial<Omit<Cine
 
 ## @aura3d/rendering/reflection-surfaces
 
-- Version: `5.8.1`
-- Packed identity: `archive:@aura3d/rendering@5.8.1#contents-sha256=f2ad87e9fe9f6a3ea9a8fb2b951e248885c28f99c498b3172e9dcdaa12a57a2c`
+- Version: `5.9.0`
+- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=82e6110cd2d04bb8592910c58cc948270ba13812a505ae9aa07a36863e2b9e53`
 
 ### Export conditions
 
@@ -886437,8 +891397,8 @@ export declare function listReflectionSurfaceKinds(): readonly ReflectionSurface
 
 ## @aura3d/rendering/shader-graph
 
-- Version: `5.8.1`
-- Packed identity: `archive:@aura3d/rendering@5.8.1#contents-sha256=f2ad87e9fe9f6a3ea9a8fb2b951e248885c28f99c498b3172e9dcdaa12a57a2c`
+- Version: `5.9.0`
+- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=82e6110cd2d04bb8592910c58cc948270ba13812a505ae9aa07a36863e2b9e53`
 
 ### Export conditions
 
@@ -886473,9 +891433,10 @@ export type ShaderGraphBuiltin = "positionLocal" | "positionWorld" | "normalLoca
 /**
  * The operation a graph node performs: reading a value (`constant`, `input`, `uniform`, `textureSample`,
  * `storageLoad`), building or taking apart a value (`construct`, `swizzle`, `structField`, `arrayIndex`),
- * calling a graph function (`call`), or a math operation named after its GLSL counterpart.
+ * calling a graph function (`call`), or a math operation named after its GLSL counterpart. The screen-space
+ * derivatives `dFdx` and `dFdy` point right and up and are only available in fragment output initializers.
  */
-export type ShaderGraphOperation = "constant" | "input" | "uniform" | "local" | "output" | "construct" | "swizzle" | "textureSample" | "storageLoad" | "textureLoad" | "structConstruct" | "structField" | "arrayIndex" | "parameter" | "call" | "noise" | "add" | "sub" | "mul" | "div" | "mod" | "min" | "max" | "pow" | "dot" | "cross" | "distance" | "atan2" | "step" | "sin" | "cos" | "tan" | "abs" | "sign" | "sqrt" | "exp" | "log" | "fract" | "floor" | "ceil" | "saturate" | "oneMinus" | "negate" | "normalize" | "length" | "mix" | "smoothstep" | "clamp" | "select" | "less" | "greater" | "equal";
+export type ShaderGraphOperation = "constant" | "input" | "uniform" | "local" | "output" | "construct" | "swizzle" | "textureSample" | "storageLoad" | "textureLoad" | "structConstruct" | "structField" | "arrayIndex" | "parameter" | "call" | "noise" | "add" | "sub" | "mul" | "div" | "mod" | "min" | "max" | "pow" | "dot" | "cross" | "distance" | "atan2" | "step" | "sin" | "cos" | "tan" | "abs" | "sign" | "sqrt" | "exp" | "log" | "fract" | "floor" | "ceil" | "saturate" | "oneMinus" | "negate" | "normalize" | "length" | "mix" | "smoothstep" | "clamp" | "select" | "less" | "greater" | "equal" | "dFdx" | "dFdy";
 /**
  * One node of a shader graph: an `id` other nodes refer to, the operation, the type of its result and,
  * depending on the operation, the ids of its inputs, a constant `value`, a `name` or a `resource`.
@@ -886776,8 +891737,8 @@ export declare function compileShaderGraph(graph: ShaderGraphDocument, target: S
 
 ## @aura3d/rendering/volumetrics
 
-- Version: `5.8.1`
-- Packed identity: `archive:@aura3d/rendering@5.8.1#contents-sha256=f2ad87e9fe9f6a3ea9a8fb2b951e248885c28f99c498b3172e9dcdaa12a57a2c`
+- Version: `5.9.0`
+- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=82e6110cd2d04bb8592910c58cc948270ba13812a505ae9aa07a36863e2b9e53`
 
 ### Export conditions
 
@@ -887332,8 +892293,8 @@ export {};
 
 ## @aura3d/rendering/webgpu
 
-- Version: `5.8.1`
-- Packed identity: `archive:@aura3d/rendering@5.8.1#contents-sha256=f2ad87e9fe9f6a3ea9a8fb2b951e248885c28f99c498b3172e9dcdaa12a57a2c`
+- Version: `5.9.0`
+- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=82e6110cd2d04bb8592910c58cc948270ba13812a505ae9aa07a36863e2b9e53`
 
 ### Export conditions
 
@@ -888485,7 +893446,7 @@ export declare class WebGPUDevice implements RenderDevice {
      */
     private executeNativeDofDisplayStage;
     /**
-     * The v2 S2 GTAO stage on the linear source: linear depth, half-resolution
+     * The v2 S2 GTAO stage on the linear source: linear depth, optional half-resolution
      * min/max depth, horizon AO, H/V bilateral denoise and the joint-bilateral
      * apply. Returns a caller-owned target in the source's format.
      */
@@ -890386,8 +895347,8 @@ export declare class GaussianSplatRenderer {
 
 ## @aura3d/rendering/world
 
-- Version: `5.8.1`
-- Packed identity: `archive:@aura3d/rendering@5.8.1#contents-sha256=f2ad87e9fe9f6a3ea9a8fb2b951e248885c28f99c498b3172e9dcdaa12a57a2c`
+- Version: `5.9.0`
+- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=82e6110cd2d04bb8592910c58cc948270ba13812a505ae9aa07a36863e2b9e53`
 
 ### Export conditions
 
@@ -891500,8 +896461,8 @@ export declare function meanLinearLuma(data: Float32Array, pixelCount: number): 
 
 ## @aura3d/scene
 
-- Version: `5.8.1`
-- Packed identity: `archive:@aura3d/scene@5.8.1#contents-sha256=29247742613162df208b82580c82ec61a820011f1dc9678d3892453f1fce3240`
+- Version: `5.9.0`
+- Packed identity: `archive:@aura3d/scene@5.9.0#contents-sha256=32f0276805da7450cc241a262ba31cb8a3d89705190d96016244c0ecd891313f`
 
 ### Export conditions
 
@@ -893764,8 +898725,8 @@ export {};
 
 ## @aura3d/scene/math
 
-- Version: `5.8.1`
-- Packed identity: `archive:@aura3d/scene@5.8.1#contents-sha256=29247742613162df208b82580c82ec61a820011f1dc9678d3892453f1fce3240`
+- Version: `5.9.0`
+- Packed identity: `archive:@aura3d/scene@5.9.0#contents-sha256=32f0276805da7450cc241a262ba31cb8a3d89705190d96016244c0ecd891313f`
 
 ### Export conditions
 
@@ -893849,8 +898810,8 @@ export declare function decomposeMat4(matrix: Readonly<Mat4>): {
 
 ## @aura3d/scripting
 
-- Version: `5.8.1`
-- Packed identity: `archive:@aura3d/scripting@5.8.1#contents-sha256=30594b162bd5bab346e7d196e00d6f740cc4b03ca59d7d16e3942eac32974d9f`
+- Version: `5.9.0`
+- Packed identity: `archive:@aura3d/scripting@5.9.0#contents-sha256=2b0d6de93f04dc80b390dca4ec0ce731eb9015d8361b27e43b24974f8e0ed5d5`
 
 ### Export conditions
 
@@ -895030,8 +899991,8 @@ export declare function validateNode(node: VisualNode): readonly string[];
 
 ## @aura3d/workflows
 
-- Version: `5.8.1`
-- Packed identity: `archive:@aura3d/workflows@5.8.1#contents-sha256=21bdb3e6195e9fd32b4da8d1defe2f21225070699d38d431bdc225133a4e8f3e`
+- Version: `5.9.0`
+- Packed identity: `archive:@aura3d/workflows@5.9.0#contents-sha256=4e9fb468bd62c1ef00aeb32084b4a2a18ced1723948d4e4f0e3be16b8f5cc9a0`
 
 ### Export conditions
 

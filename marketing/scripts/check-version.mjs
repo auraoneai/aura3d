@@ -29,7 +29,12 @@ check(
   canonical
 );
 
-check("showcase renderer release", rootManifest.devDependencies["@aura3d/showcase-engine"], `npm:@aura3d/engine@${canonical}`);
+const showcaseRenderer = rootManifest.devDependencies?.["@aura3d/showcase-engine"];
+const showcaseVersion = /^npm:@aura3d\/engine@(\d+\.\d+\.\d+)$/.exec(showcaseRenderer ?? "")?.[1];
+// The showcase builds against a published engine until the candidate is promoted.
+const expectedShowcaseVersion = !registry && showcaseVersion
+  && showcaseVersion.localeCompare(canonical, "en", { numeric: true }) < 0 ? showcaseVersion : canonical;
+check("showcase renderer release", showcaseRenderer, `npm:@aura3d/engine@${expectedShowcaseVersion}`);
 
 const schemaVersion = html.match(/"softwareVersion"\s*:\s*"([^"]+)"/)?.[1] ?? null;
 check("JSON-LD softwareVersion", schemaVersion, canonical);
