@@ -55,6 +55,7 @@ interface FlyControlsDelegate {
   rollSpeed?: number;
   dragToLook?: boolean;
   autoForward?: boolean;
+  freeTumble?: boolean;
 }
 
 /**
@@ -76,7 +77,7 @@ export class FlyControls extends Controls<FlyCameraLike, FlyControlsEventType> {
   private readonly boundKeys = new KeyboardDevice();
   private readonly boundPointer = new PointerDevice();
   private readonly capturedPointers = new Set<number>();
-  private pointerSurface: { getBoundingClientRect(): { left: number; top: number; width: number; height: number } } | undefined;
+  private pointerSurface: ReturnType<FlyControls["makePointerSurface"]> | undefined;
   private keyTarget: ControlsElementLike | null = null;
   private changeReported = false;
 
@@ -94,7 +95,8 @@ export class FlyControls extends Controls<FlyCameraLike, FlyControlsEventType> {
       lookSpeed: options.lookSpeed,
       rollSpeed: options.rollSpeed,
       dragToLook: options.dragToLook,
-      autoForward: options.autoForward
+      autoForward: options.autoForward,
+      freeTumble: options.freeTumble
     });
     this.syncState();
     if (options.element) this.connect(options.element);
@@ -138,6 +140,9 @@ export class FlyControls extends Controls<FlyCameraLike, FlyControlsEventType> {
    */
   get autoForward(): boolean { return this.delegate.autoForward ?? false; }
   set autoForward(value: boolean) { if ("autoForward" in this.delegate) this.delegate.autoForward = value; }
+
+  get freeTumble(): boolean { return this.delegate.freeTumble ?? false; }
+  set freeTumble(value: boolean) { if ("freeTumble" in this.delegate) this.delegate.freeTumble = value; }
 
   /** True for every instance: even the no-camera form owns a delegated state camera. */
   get isDelegated(): true {
@@ -216,9 +221,7 @@ export class FlyControls extends Controls<FlyCameraLike, FlyControlsEventType> {
   }
 
   protected override onConnect(element: ControlsElementLike): void {
-    this.pointerSurface = {
-      getBoundingClientRect: () => element.getBoundingClientRect?.() ?? { left: 0, top: 0, width: 0, height: 0 }
-    };
+    this.pointerSurface = this.makePointerSurface(element);
     element.addEventListener("pointerdown", this.onPointerDown);
     element.addEventListener("pointermove", this.onPointerMove);
     element.addEventListener("pointerup", this.onPointerUp);
@@ -230,6 +233,20 @@ export class FlyControls extends Controls<FlyCameraLike, FlyControlsEventType> {
     this.keyTarget.addEventListener("keydown", this.onKeyDown);
     this.keyTarget.addEventListener("keyup", this.onKeyUp);
     this.keyTarget.addEventListener("blur", this.onBlur);
+  }
+
+  protected pointerRect(element: ControlsElementLike): { left: number; top: number; width: number; height: number } {
+    return element.getBoundingClientRect?.() ?? { left: 0, top: 0, width: 0, height: 0 };
+  }
+
+  protected makePointerSurface(element: ControlsElementLike): {
+    readonly width?: number; readonly height?: number; getBoundingClientRect(): ReturnType<FlyControls["pointerRect"]>;
+  } {
+    return { getBoundingClientRect: () => this.pointerRect(element) };
+  }
+
+  protected isBoundButtonDown(button: number): boolean {
+    return this.boundPointer.snapshotData().pointer.buttons.get(button)?.down ?? false;
   }
 
   protected override onDisconnect(element: ControlsElementLike): void {
@@ -389,7 +406,7 @@ export class FlyControls extends Controls<FlyCameraLike, FlyControlsEventType> {
     this.syncState();
   }
 
-  private syncState(): void {
+  protected syncState(): void {
     const { position, rotation } = this.controlledCamera;
     this.state.position.copy(position);
     if (rotation) this.state.rotation.copy(rotation);

@@ -54,6 +54,7 @@ export function createSceneCameraControlAdapter(camera: Camera): SceneCameraCont
     }
   };
   const rotation = {
+    order: "YXZ" as const,
     get x(): number {
       return euler.x;
     },

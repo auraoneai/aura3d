@@ -10,6 +10,7 @@ export { ArcballControls } from "./ArcballControls";
 export type { ArcballCameraLike, ArcballControlsOptions, ArcballViewport, ArcballRay, ArcballPointer } from "./ArcballControls";
 export type { ArcballControlsEventType } from "./ArcballControls";
 export { TrackballControls } from "./TrackballControls";
+export type { TrackballControlsOptions, TrackballKey } from "./TrackballControls";
 export { FlyControls } from "./FlyControls";
 export type { FlyCameraLike, FlyControlsOptions } from "./FlyControls";
 export type { FlyControlsEventType } from "./FlyControls";

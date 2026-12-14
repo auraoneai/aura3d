@@ -1,7 +1,8 @@
 import type { InputSnapshot } from "@aura3d/input";
-import { clamp, type CameraTransformLike } from "./ControlTypes";
+import { clamp, type CameraTransformLike, type Vec3Like } from "./ControlTypes";
 
 export interface FirstPersonControlsOptions {
+  readonly activeLook?: boolean;
   readonly moveSpeed?: number;
   readonly lookSpeed?: number;
   readonly minPitch?: number;
@@ -99,6 +100,9 @@ export interface FirstPersonControlsOptions {
 }
 
 export class FirstPersonControls {
+  activeLook: boolean;
+  private dragging = false;
+  get mouseDragOn(): boolean { return this.enabled && this.dragging; }
   enabled = true;
 
   private yaw = 0;
@@ -230,10 +234,12 @@ export class FirstPersonControls {
       set: (value: boolean) => {
         if (enabled === value) return;
         enabled = value;
+        if (!enabled) this.dragging = false;
         this.onEnabledChange(value);
       }
     });
     this.moveSpeed = options.moveSpeed ?? 1;
+    this.activeLook = options.activeLook ?? true;
     this.lookSpeed = options.lookSpeed ?? 0.002;
     this.minPitch = options.minPitch ?? -Math.PI / 2 + 0.001;
     this.maxPitch = options.maxPitch ?? Math.PI / 2 - 0.001;
@@ -253,22 +259,43 @@ export class FirstPersonControls {
   /** Allows subclasses to discard transient input when control is disabled. */
   protected onEnabledChange(_enabled: boolean): void {}
 
+  clearDrag(): void { this.dragging = false; }
+
+  lookByRadians(yaw: number, pitch: number): void {
+    this.yaw += yaw;
+    const lowest = this.constrainVertical ? Math.max(this.minPitch, Math.PI / 2 - this.verticalMax) : this.minPitch;
+    const highest = this.constrainVertical ? Math.min(this.maxPitch, Math.PI / 2 - this.verticalMin) : this.maxPitch;
+    this.pitch = clamp(this.pitch + (this.lookVertical ? pitch : 0), lowest, Math.max(lowest, highest));
+    if (this.camera.rotation) {
+      this.camera.rotation.x = this.pitch;
+      this.camera.rotation.y = this.yaw;
+    }
+  }
+
+  lookAt(target: Vec3Like | number, y?: number, z?: number): void {
+    const point = typeof target === "number" ? { x: target, y: y ?? 0, z: z ?? 0 } : target;
+    const { position, rotation } = this.camera;
+    const dx = point.x - position.x, dy = point.y - position.y, dz = point.z - position.z;
+    const horizontal = Math.hypot(dx, dz);
+    if (!Number.isFinite(Math.hypot(horizontal, dy)) || (horizontal === 0 && dy === 0)) return;
+    if (horizontal > 0) this.yaw = Math.atan2(-dx, -dz) + 0;
+    this.pitch = Math.atan2(dy, horizontal);
+    this.camera.lookAt?.(point);
+    if (rotation) {
+      rotation.x = this.pitch;
+      rotation.y = this.yaw;
+      rotation.z = 0;
+    }
+  }
+
   update(snapshot: InputSnapshot, deltaSeconds: number): void {
     if (!this.enabled) {
       return;
     }
 
-    if (snapshot.button(0).down) {
-      this.yaw -= snapshot.pointer.deltaX * this.lookSpeed;
-      // With constrainVertical the tilt stays between two angles measured from straight up.
-      const lowest = this.constrainVertical ? Math.max(this.minPitch, Math.PI / 2 - this.verticalMax) : this.minPitch;
-      const highest = this.constrainVertical ? Math.min(this.maxPitch, Math.PI / 2 - this.verticalMin) : this.maxPitch;
-      const tilt = this.lookVertical ? snapshot.pointer.deltaY * this.lookSpeed : 0;
-      this.pitch = clamp(this.pitch - tilt, lowest, Math.max(lowest, highest));
-      if (this.camera.rotation) {
-        this.camera.rotation.x = this.pitch;
-        this.camera.rotation.y = this.yaw;
-      }
+    this.dragging = snapshot.button(0).down;
+    if (this.activeLook && this.dragging && (snapshot.pointer.deltaX !== 0 || snapshot.pointer.deltaY !== 0)) {
+      this.lookByRadians(-snapshot.pointer.deltaX * this.lookSpeed, -snapshot.pointer.deltaY * this.lookSpeed);
     }
 
     const backward = snapshot.key("KeyS").down;

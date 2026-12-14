@@ -452,7 +452,8 @@ function earlierThan(event: PointerEvent, gesture: SelectionBoxPending): boolean
 export function forEachSceneBound(
   root: SceneNode,
   options: Pick<SelectionBoxOptions, "includeInvisible" | "filter" | "bounds">,
-  visit: (object: SceneNode, bounds: SelectionBoxBounds, worldMatrix: Mat4, instanceId: number | undefined) => void
+  visit: (object: SceneNode, bounds: SelectionBoxBounds, worldMatrix: Mat4, instanceId: number | undefined) => void,
+  recursive = true
 ): void {
   let ancestor = root;
   while (ancestor.parent) ancestor = ancestor.parent;
@@ -475,7 +476,7 @@ export function forEachSceneBound(
         append(index, multiplyMat4(node.transform.worldMatrix, instance));
       }
     } else append(undefined, node.transform.worldMatrix);
-    for (const child of node.children) walk(child, visible);
+    if (recursive || node === root) for (const child of node.children) walk(child, visible);
   };
   walk(root, true);
 }
