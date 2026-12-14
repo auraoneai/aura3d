@@ -1500,7 +1500,7 @@
         },
         {
           "path": "packages/engine/src/agent-api/compiler/renderer.ts",
-          "sha256": "59907f02addc378bbcdc4c968c636cc7d0813458e9bfa30445e5d86e2f4c9a16"
+          "sha256": "74417de346f6ce52a8f6794722aa59331b8f2dde5dddd964c387580c8b0d4882"
         },
         {
           "path": "packages/engine/src/agent-api/compiler/compileScene.ts",
