@@ -1615,8 +1615,8 @@ function boot(): void {
         sceneCtx.variant === "gu47"
           ? isCap
             ? isHardHelmet
-              ? material.clearcoatPaint({ color, roughness: CAP_ROUGHNESS, clearcoat: 0.86, clearcoatRoughness: 0.12 })
-              : material.fabric({ color, roughness: 0.60, clearcoat: 0, envMapIntensity: 0.10, sheen: 0.36, sheenRoughness: 0.56 })
+              ? material.clearcoatPaint({ color, roughness: CAP_ROUGHNESS, clearcoat: 1, clearcoatRoughness: 0.06 })
+              : material.fabric({ color, roughness: 0.60, clearcoat: 0, envMapIntensity: 0.10, sheen: 0.58, sheenRoughness: 0.5 })
             : material.physical({ color, roughness: 0.56, clearcoat: 0, envMapIntensity: 0.12 })
           : material.pbr({ color, roughness: isCap && !isHardHelmet ? 0.60 : CAP_ROUGHNESS });
       uniformCache.set(key, m);
@@ -1628,7 +1628,7 @@ function boot(): void {
     const key = `${color}:accent`;
     let m = uniformCache.get(key);
     if (!m) {
-      m = material.fabric({ color, roughness: 0.60, clearcoat: 0, envMapIntensity: 0.10, sheen: 0.42, sheenRoughness: 0.52 });
+      m = material.fabric({ color, roughness: 0.60, clearcoat: 0, envMapIntensity: 0.10, sheen: 0.6, sheenRoughness: 0.48 });
       uniformCache.set(key, m);
     }
     return m;
