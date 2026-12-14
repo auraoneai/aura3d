@@ -34,6 +34,8 @@ declare global {
       faceDrawCalls?: readonly number[];
       faceMaxChannels?: readonly number[];
       reflected?: readonly number[];
+      roughReflected?: readonly number[];
+      mipCount?: number;
       errors?: readonly string[];
       failure?: string;
     };
@@ -116,25 +118,31 @@ async function readPresented(app: Pick<ReturnType<typeof createAuraApp>, "screen
 }
 
 async function authoredCubeCapture(): Promise<void> {
+  const probePosition = [12, 3, -2] as const;
   const positions = [[4, 0, 0], [-4, 0, 0], [0, 4, 0], [0, -4, 0], [0, 0, 4], [0, 0, -4]] as const;
   const colors = ["#ff0000", "#00ff00", "#0000ff", "#ffff00", "#ff00ff", "#00ffff"] as const;
   const faceColor = (color: string) => material.basic({ color });
+  const reflector = (roughness: number) => material.pbr({
+    color: "#ffffff", metallic: 1, roughness, envMap: { cubeCamera: "wall-cube" }
+  });
   const stage = document.createElement("canvas");
   stage.width = stage.height = 96;
   document.body.append(stage);
   const authored = base().add(environments.none())
-    .add(cameras.cube({ name: "wall-cube", resolution: 16, updateEvery: 2 }))
+    .add(cameras.cube({ name: "wall-cube", position: probePosition, far: 8, resolution: 16, updateEvery: 2 }))
     .add(primitives.sphere({
       size: 1.4,
-      material: material.pbr({ color: "#ffffff", metallic: 1, roughness: 0.05, envMap: { cubeCamera: "wall-cube" } })
-    }));
+      material: reflector(0.05)
+    }).runtime({ id: "cube-reflector" }));
   positions.forEach(([x, y, z], index) => {
     const id = `cube-wall-${index}`;
-    authored.add(primitives.box({ name: id, size: [1.5, 1.5, 1.5], material: faceColor(colors[index]!) }).position(x, y, z).runtime({ id }));
+    authored.add(primitives.box({ name: id, size: [1.5, 1.5, 1.5], material: faceColor(colors[index]!) })
+      .position(probePosition[0] + x, probePosition[1] + y, probePosition[2] + z).runtime({ id }));
   });
   const samples: number[][][] = [];
   let faceMaxChannels: number[] = [];
   const faceDrawCalls: number[] = [];
+  let mipCount = 0;
   const renderProbeFace = Renderer.prototype.renderProbeFace;
   Renderer.prototype.renderProbeFace = function (...args) {
     const diagnostics = renderProbeFace.apply(this, args);
@@ -145,6 +153,7 @@ async function authoredCubeCapture(): Promise<void> {
   CubeCameraReflectionCapture.prototype.captureAsync = async function (...args) {
     const result = await original.apply(this, args);
     if (result.probe.id === "wall-cube") {
+      mipCount = result.texture.mipLevelCount;
       faceMaxChannels = [];
       samples.push(result.texture.cubeFaces.map((face) => {
         const mip = face.mipLevels[0]!;
@@ -184,14 +193,24 @@ async function authoredCubeCapture(): Promise<void> {
       const held = samples.length === count;
       await app.stepAsync(1 / 60);
       if (!held || samples.length !== count + 1 || !before) throw new Error("The cube did not follow its two-frame capture interval");
-      const presented = await readPresented(app);
-      const center = ((presented.height >> 1) * presented.width + (presented.width >> 1)) * 4;
+      const centerPixel = async () => {
+        const presented = await readPresented(app);
+        const center = ((presented.height >> 1) * presented.width + (presented.width >> 1)) * 4;
+        return Array.from(presented.data.subarray(center, center + 3));
+      };
+      const reflected = await centerPixel();
+      app.nodes.require("cube-reflector").setMaterial(reflector(1));
+      await app.stepAsync(1 / 60);
+      if (samples.length !== count + 1) throw new Error("The roughness comparison must use the same cube capture");
+      const roughReflected = await centerPixel();
       window.__R187_AUTHORED_CUBE__ = {
         backend: String(app.backend),
         samples: [before, samples.at(-1)!],
         faceDrawCalls,
         faceMaxChannels,
-        reflected: Array.from(presented.data.subarray(center, center + 3)),
+        reflected,
+        roughReflected,
+        mipCount,
         errors: app.diagnostics().errors
       };
     } finally {

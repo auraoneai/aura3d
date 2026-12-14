@@ -20,14 +20,14 @@ export interface PrefilterCubeSource {
 export interface PrefilterResult {
   readonly faceSize: number;
   readonly mipCount: number;
-  /** levels[0] is the source; levels[m] faceSize = max(PREFILTER_MIP_FLOOR, F >> m). */
+  /** levels[0] is the source; levels[m] faceSize = F >> m, down to the selected mip floor. */
   readonly levels: readonly { readonly faceSize: number; readonly faces: readonly Float32Array[] }[];
 }
 
-export function mipCountForFaceSize(faceSize: number): number {
+export function mipCountForFaceSize(faceSize: number, mipFloor = PREFILTER_MIP_FLOOR): number {
   let count = 1;
   let size = faceSize;
-  while ((size >> 1) >= PREFILTER_MIP_FLOOR) {
+  while ((size >> 1) >= Math.max(1, mipFloor)) {
     count += 1;
     size >>= 1;
   }
@@ -98,7 +98,7 @@ export function faceUvToDir(face: number, u: number, v: number): [number, number
  * move; baked presets pick this up on their next `environments bake`.
  */
 interface CubePyramidLevel { readonly faceSize: number; readonly faces: readonly Float32Array[] }
-const sourcePyramids = new WeakMap<PrefilterCubeSource, readonly CubePyramidLevel[]>();
+const sourcePyramids = new WeakMap<PrefilterCubeSource, Map<number, readonly CubePyramidLevel[]>>();
 
 function downsampleFace2x2(face: Float32Array, size: number): Float32Array {
   const half = size >> 1;
@@ -115,19 +115,25 @@ function downsampleFace2x2(face: Float32Array, size: number): Float32Array {
   return out;
 }
 
-function sourcePyramid(source: PrefilterCubeSource): readonly CubePyramidLevel[] {
-  const cached = sourcePyramids.get(source);
+function sourcePyramid(source: PrefilterCubeSource, mipFloor: number): readonly CubePyramidLevel[] {
+  let pyramids = sourcePyramids.get(source);
+  if (!pyramids) {
+    pyramids = new Map();
+    sourcePyramids.set(source, pyramids);
+  }
+  const cached = pyramids.get(mipFloor);
   if (cached) return cached;
   const levels: CubePyramidLevel[] = [{ faceSize: source.faceSize, faces: source.faces }];
   let current = levels[0]!;
   // One octave below the output mip floor: the roughest output level
   // samples one level coarser than its own scale (see prefilterLevelGGX).
-  while ((current.faceSize >> 1) >= PREFILTER_MIP_FLOOR / 2) {
+  while ((current.faceSize >> 1) >= Math.max(1, mipFloor >> 1)) {
     const size = current.faceSize >> 1;
-    current = { faceSize: size, faces: current.faces.map((face) => downsampleFace2x2(face, size * 2)) };
+    const previousSize = current.faceSize;
+    current = { faceSize: size, faces: current.faces.map((face) => downsampleFace2x2(face, previousSize)) };
     levels.push(current);
   }
-  sourcePyramids.set(source, levels);
+  pyramids.set(mipFloor, levels);
   return levels;
 }
 
@@ -240,19 +246,21 @@ function tangentBasis(n: readonly [number, number, number]): [[number, number, n
 export interface PrefilterOptions {
   /** Samples per output texel; 64 default (bake path uses 128). */
   readonly samples?: number;
+  readonly mipFloor?: number;
   readonly onProgress?: (level: number, face: number) => void;
 }
 
 /** Full chain: mip 0 = source copy; each later level is a GGX FIS integration from mip 0. */
 export function prefilterCubeGGX(source: PrefilterCubeSource, options: PrefilterOptions = {}): PrefilterResult {
-  const mipCount = mipCountForFaceSize(source.faceSize);
+  const mipFloor = options.mipFloor ?? PREFILTER_MIP_FLOOR;
+  const mipCount = mipCountForFaceSize(source.faceSize, mipFloor);
   const levels: { faceSize: number; faces: Float32Array[] }[] = [
     { faceSize: source.faceSize, faces: source.faces.map((f) => f.slice()) }
   ];
   for (let level = 1; level < mipCount; level += 1) {
-    const size = Math.max(PREFILTER_MIP_FLOOR, source.faceSize >> level);
+    const size = source.faceSize >> level;
     const roughness = mipRoughness(level, mipCount);
-    const faces = prefilterLevelGGX(source, size, roughness, options.samples ?? 64, (face) => options.onProgress?.(level, face));
+    const faces = prefilterLevelGGX(source, size, roughness, options.samples ?? 64, (face) => options.onProgress?.(level, face), mipFloor);
     levels.push({ faceSize: size, faces });
   }
   return { faceSize: source.faceSize, mipCount, levels };
@@ -266,11 +274,12 @@ export function prefilterLevelGGX(
   size: number,
   roughness: number,
   samples: number,
-  onFace?: (face: number) => void
+  onFace?: (face: number) => void,
+  mipFloor = PREFILTER_MIP_FLOOR
 ): Float32Array[] {
   const faces: Float32Array[] = [];
   const effectiveRoughness = Math.max(1e-3, roughness);
-  const pyramid = sourcePyramid(source);
+  const pyramid = sourcePyramid(source, mipFloor);
   // Footprint one octave coarser than the output mip's own scale (the
   // lod curve over the *output* chain, +1 into the pyramid): a GGX kernel
   // at this roughness integrates over a solid angle wider than one output
@@ -278,7 +287,7 @@ export function prefilterLevelGGX(
   // Sampling at the output scale alone left the roughest level's neighbor
   // delta at 26% of mean (measured); the extra octave pre-averages the
   // bright panels that dominate the Monte Carlo variance.
-  const outputLod = Math.round(roughnessToLod(effectiveRoughness, mipCountForFaceSize(source.faceSize)));
+  const outputLod = Math.round(roughnessToLod(effectiveRoughness, mipCountForFaceSize(source.faceSize, mipFloor)));
   const footprint = pyramid[Math.min(pyramid.length - 1, outputLod + 1)]!;
   const fSize = footprint.faceSize;
   const fFaces = footprint.faces;
