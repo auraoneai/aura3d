@@ -9,7 +9,10 @@ type DeviceCounters = {
   readonly drawCalls?: number;
   readonly gpuTargetBytes?: number;
   readonly nativeTextureUploads?: number;
-  readonly gpuTargets?: readonly { readonly label: string; readonly bytes: number }[];
+  readonly nativeRenderPasses?: number;
+  readonly nativeTextureReadbacks?: number;
+  readonly readPixelsCalls?: number;
+  readonly gpuTargets?: readonly { readonly label: string; readonly bytes: number; readonly owner?: string }[];
 };
 type RendererPhase = {
   readonly phase: "ibl-start" | "ibl-ready" | "frame-start";
@@ -44,7 +47,8 @@ export function createStartupFailure(report: (message: string) => void) {
 export function observeStartupModels(
   loading: Pick<AuraAppLoading, "items" | "subscribe"> | undefined,
   log: (line: string) => void,
-  readUsedJSHeapSize: () => number | undefined
+  readUsedJSHeapSize: () => number | undefined,
+  clock: Pick<Performance, "now" | "timeOrigin"> = performance
 ) {
   const loaded = new Set<string>();
   const checks = new Set<StartupCheckPhase>();
@@ -57,13 +61,20 @@ export function observeStartupModels(
     const usedJSHeapSize = readUsedJSHeapSize();
     let counters: DeviceCounters | undefined;
     try { counters = readDevice?.(); } catch { /* Still emit the phase if diagnostics are unavailable. */ }
+    const showTargets = event.phase.startsWith("ibl-") || event.phase === "capture-start" ||
+      event.phase === "first-draw-presented" || event.phase === "route-setup-start" || event.phase === "route-ready-start";
+    const targets = showTargets ? counters?.gpuTargets : undefined;
+    const gpuTargetBytesByOwner = targets?.reduce<Record<string, number>>((totals, { owner = "unknown", bytes }) => {
+      totals[owner] = (totals[owner] ?? 0) + bytes;
+      return totals;
+    }, {});
     log(`BZ_STARTUP progress ${JSON.stringify({
-      ...event, cumulativeBytes, usedJSHeapSize, textureBytes: counters?.textureBytes,
+      ...event, navMs: clock.now(), timeOriginMs: clock.timeOrigin, cumulativeBytes, usedJSHeapSize, textureBytes: counters?.textureBytes,
       bufferBytes: counters?.bufferBytes, drawCalls: counters?.drawCalls,
       gpuTargetBytes: counters?.gpuTargetBytes, nativeTextureUploads: counters?.nativeTextureUploads,
-      ...(event.phase.startsWith("ibl-") || event.phase === "capture-start"
-        ? { largestGpuTargets: counters?.gpuTargets?.slice().sort((a, b) => b.bytes - a.bytes).slice(0, 5).map(({ label, bytes }) => ({ label, bytes })) }
-        : {})
+      nativeRenderPasses: counters?.nativeRenderPasses, nativeTextureReadbacks: counters?.nativeTextureReadbacks,
+      readPixelsCalls: counters?.readPixelsCalls, gpuTargetBytesByOwner,
+      largestGpuTargets: targets?.slice().sort((a, b) => b.bytes - a.bytes).slice(0, 5).map(({ label, bytes }) => ({ label, bytes }))
     })}`);
   };
   const reportLoaded = () => {

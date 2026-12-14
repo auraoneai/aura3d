@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
+import { performance as specClock } from "node:perf_hooks";
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import type { AuraApp } from "@aura3d/engine";
 import type { StartupCheckPhase } from "../../../apps/showcase-bunker-zero/src/startup";
@@ -31,6 +32,43 @@ type LiveAppWindow = Window & {
   __BZ_STARTUP_CHECK__?: (phase: StartupCheckPhase) => void;
   __BZ_HDRI_NEXT_LOG_MS__?: number;
 };
+
+function startupTiming(name: string) {
+  let startedAt = specClock.now();
+  let timeOriginMs: number | undefined;
+  const stamp = () => {
+    const now = specClock.now();
+    return {
+      specWallMs: Math.round(now - startedAt),
+      navMs: timeOriginMs === undefined ? null : Math.round(specClock.timeOrigin + now - timeOriginMs)
+    };
+  };
+  return {
+    startNavigation() { startedAt = specClock.now(); timeOriginMs = undefined; },
+    forward(prefix: string, payload: string, qualifier = "") {
+      const event = JSON.parse(payload) as { timeOriginMs: number };
+      timeOriginMs = event.timeOriginMs;
+      log(`${prefix} ${name} ${qualifier}${JSON.stringify({ ...stamp(), ...event })}`);
+    },
+    async step<T>(step: string, run: () => Promise<T>): Promise<T> {
+      const start = specClock.now();
+      const report = (status: string) => log(`BZ_STEP ${name} ${JSON.stringify({
+        step, status, ...stamp(), durationMs: Math.round(specClock.now() - start)
+      })}`);
+      report("start");
+      try {
+        const result = await run();
+        report("done");
+        return result;
+      } catch (error) {
+        report("error");
+        throw error;
+      }
+    }
+  };
+}
+
+type StartupTiming = ReturnType<typeof startupTiming>;
 
 /** Luma stats of a PNG plus a JPEG re-encode made in the page, so each shot costs one screenshot (software GL makes each one slow). */
 async function lumaStats(page: Page, png: Buffer, jpegQuality: number) {
@@ -92,13 +130,18 @@ async function gameInfo(page: Page) {
   });
 }
 
-async function grab(page: Page, target: string, id: string, extra: Record<string, unknown> = {}, withHud = false, beforeCapture?: () => Promise<void>): Promise<void> {
+async function grab(page: Page, target: string, id: string, extra: Record<string, unknown> = {}, withHud = false, capture?: {
+  before: () => Promise<void>;
+  timing: StartupTiming;
+}): Promise<void> {
   const handle = withHud ? null : await page.addStyleTag({ content: CANVAS_ONLY });
   await page.waitForTimeout(250);
-  await beforeCapture?.();
-  const png = await page.screenshot({ type: "png" });
+  const screenshot = () => page.screenshot({ type: "png" });
+  if (capture) await capture.timing.step("capture-frame", capture.before);
+  const png = await (capture ? capture.timing.step("screenshot", screenshot) : screenshot());
   await handle?.evaluate((el) => { el.parentNode?.removeChild(el); });
-  const { jpg, ...stats } = await lumaStats(page, png, withHud ? 0.84 : 0.72);
+  const measure = () => lumaStats(page, png, withHud ? 0.84 : 0.72);
+  const { jpg, ...stats } = await (capture ? capture.timing.step("capture-luma", measure) : measure());
   log(`GL_META ${JSON.stringify({ target, id, hud: withHud, ...extra, ...stats, ...(await gameInfo(page)) })}`);
   const b64 = jpg;
   const n = Math.ceil(b64.length / CHUNK);
@@ -118,7 +161,7 @@ async function serveAppAssets(page: Page): Promise<void> {
   });
 }
 
-async function open(page: Page, server: ExampleDevServer, name: string, url: string, viewport: { width: number; height: number }, scale = 1, verifyStartup?: () => Promise<void>): Promise<number> {
+async function open(page: Page, server: ExampleDevServer, name: string, url: string, viewport: { width: number; height: number }, scale = 1, verifyStartup?: () => Promise<void>, timing = startupTiming(name)): Promise<number> {
   await serveAppAssets(page);
   page.on("pageerror", (e) => log(`GL_ERR ${name} pageerror ${e.message.slice(0, 300)}`));
   let lastProgress: string | undefined;
@@ -134,9 +177,11 @@ async function open(page: Page, server: ExampleDevServer, name: string, url: str
   void crashed.catch(() => undefined);
   page.on("console", (m) => {
     const line = m.text();
-    if (line.startsWith("BZ_STARTUP progress ")) lastProgress = line;
-    if (line.startsWith("BZ_STARTUP ")) log(`BZ_STARTUP ${name} ${line.slice("BZ_STARTUP ".length)}`);
-    else if (line.startsWith("BZ_HDRI_WAIT ")) log(line);
+    if (line.startsWith("BZ_STARTUP progress ")) {
+      lastProgress = line;
+      timing.forward("BZ_STARTUP", line.slice("BZ_STARTUP progress ".length), "progress ");
+    } else if (line.startsWith("BZ_STARTUP ")) log(`BZ_STARTUP ${name} ${line.slice("BZ_STARTUP ".length)}`);
+    else if (line.startsWith("BZ_HDRI_WAIT ")) timing.forward("BZ_HDRI_WAIT", line.slice("BZ_HDRI_WAIT ".length));
     else if (m.type() === "error" || m.type() === "warning") log(`GL_CONSOLE ${name} ${m.type()} ${line.slice(0, 240)}`);
   });
   page.on("response", (response) => {
@@ -144,13 +189,14 @@ async function open(page: Page, server: ExampleDevServer, name: string, url: str
   });
   await page.setViewportSize(viewport);
   void scale;
-  const navigation = await Promise.race([crashed, page.goto(`${server.origin}${url}`, { waitUntil: "domcontentloaded" })]);
+  timing.startNavigation();
+  const navigation = await timing.step("goto", () => Promise.race([crashed, page.goto(`${server.origin}${url}`, { waitUntil: "domcontentloaded" })]));
   expect(navigation?.ok(), `Bunker Zero route returned HTTP ${navigation?.status()} at ${url}`).toBe(true);
   try {
-    await Promise.race([crashed, page.waitForFunction(
+    await timing.step("readiness-wait", () => Promise.race([crashed, page.waitForFunction(
       `(window.__BZ_STARTUP_CHECK__?.("readiness-check-start"), (${READY}) || document.getElementById("render-error"))`,
       undefined, { timeout: 420_000, polling: 500 }
-    )]);
+    )]));
   } catch (error) {
     if (crashError) throw crashError;
     const startup = await page.evaluate(() => {
@@ -180,7 +226,7 @@ async function open(page: Page, server: ExampleDevServer, name: string, url: str
   }
   const startupError = await page.locator("#render-error").allTextContents();
   expect(startupError, `Bunker Zero startup: ${startupError.join("\n")}`).toEqual([]);
-  if (verifyStartup) await Promise.race([crashed, verifyStartup()]);
+  if (verifyStartup) await timing.step("hdri-wait", () => Promise.race([crashed, verifyStartup()]));
   // the onboarding card (C27) pauses a first visit; close it so before and after builds both run the sim
   await page.evaluate(() => (globalThis as any).__AURA_BUNKER_ZERO_QA__?.dismissIntro?.());
   // phones: a first touch shows the touch layer even where (pointer: coarse) does not match in the emulated context
@@ -228,6 +274,7 @@ test.describe("bunker zero audit-fix", () => {
 
   for (const backend of ["auto", "webgl2", "webgpu"] as const) test(`bz-desktop-hdri ${backend} @f1 @f1-${backend}`, async ({ page }) => {
     const name = `desktop-hdri-${backend}`;
+    const timing = startupTiming(name);
     const hdrResponse = page.waitForResponse((response) =>
       new URL(response.url()).pathname === "/hdri/hangar_interior_1k.hdr" && response.ok(),
       { timeout: 420_000 }).then(async (response) => {
@@ -239,27 +286,27 @@ test.describe("bunker zero audit-fix", () => {
     const route = backend === "auto" ? `${APP}?warm=0` : `${APP}?warm=0&backend=${backend}`;
     await Promise.all([hdrResponse, open(page, server, name, route, DESKTOP, 1, async () => {
       await hdrResponse;
-      await page.waitForFunction((name) => {
+      await page.waitForFunction(() => {
         const liveWindow = window as LiveAppWindow;
         liveWindow.__BZ_STARTUP_CHECK__?.("readiness-evaluated");
         const environment = liveWindow.__AURA3D_LIVE_APPS__?.all()[0]?.diagnostics().renderer?.environment;
         const now = performance.now();
         if (now >= (liveWindow.__BZ_HDRI_NEXT_LOG_MS__ ?? 0)) {
           liveWindow.__BZ_HDRI_NEXT_LOG_MS__ = now + 10_000;
-          console.info(`BZ_HDRI_WAIT ${name} ${JSON.stringify(environment ?? null)}`);
+          console.info(`BZ_HDRI_WAIT ${JSON.stringify({ ...environment, navMs: now, timeOriginMs: performance.timeOrigin })}`);
         }
         return environment?.hdriStatus === "ready" && environment.iblPixelBacked;
-      }, name, { timeout: 180_000 });
-    })]);
-    const diagnostics = await page.evaluate(() => {
+      }, undefined, { timeout: 180_000 });
+    }, timing)]);
+    const diagnostics = await timing.step("report", () => page.evaluate(() => {
       const liveWindow = window as LiveAppWindow;
       liveWindow.__BZ_STARTUP_CHECK__?.("readiness-report-start");
       const diagnostics = liveWindow.__AURA3D_LIVE_APPS__?.all()[0]?.diagnostics();
       return { backend: diagnostics?.backend, ...diagnostics?.renderer?.environment };
-    });
+    }));
     if (backend !== "auto") expect(diagnostics.backend).toBe(backend);
     log(`BZ_HDRI_RESULT ${JSON.stringify(diagnostics)}`);
-    await grab(page, name, "probe-ready", {}, false, () => page.evaluate(async () => {
+    await timing.step("capture", () => grab(page, name, "probe-ready", {}, false, { timing, before: () => page.evaluate(async () => {
       const liveWindow = window as LiveAppWindow;
       const app = liveWindow.__AURA3D_LIVE_APPS__?.all()[0];
       if (!app) throw new Error("Bunker Zero app unavailable before HDRI capture");
@@ -267,7 +314,7 @@ test.describe("bunker zero audit-fix", () => {
       await app.stepAsync(0);
       liveWindow.__BZ_STARTUP_CHECK__?.("ibl-settled");
       liveWindow.__BZ_STARTUP_CHECK__?.("capture-start");
-    }));
+    }) }));
   });
 
   // ---- steady-state luma (LIGHT-03, RH-03, C24, RP-05) -----------------------------------------------------------

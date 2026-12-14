@@ -55,7 +55,7 @@ it("reports each unique completed model's encoded bytes separately from first dr
       return stop;
     }
   };
-  const observer = observeStartupModels(loading, log, () => 1234);
+  const observer = observeStartupModels(loading, log, () => 1234, { now: () => 42, timeOrigin: 1000 });
   const item = { url: model.url, assetId: model.id } as const;
   items.push({ ...item, status: "loading" });
   onProgress?.(model.url, 0, items.length);
@@ -65,8 +65,8 @@ it("reports each unique completed model's encoded bytes separately from first dr
   observer.presented();
   observer.stop();
   expect(log.mock.calls.map(([line]) => JSON.parse(line.slice("BZ_STARTUP progress ".length)))).toEqual([
-    { phase: "model-loaded", modelId: model.id, cumulativeBytes: model.sizeBytes, usedJSHeapSize: 1234 },
-    { phase: "first-draw-presented", uniqueModelsLoaded: 1, cumulativeBytes: model.sizeBytes, usedJSHeapSize: 1234 }
+    { phase: "model-loaded", modelId: model.id, cumulativeBytes: model.sizeBytes, usedJSHeapSize: 1234, navMs: 42, timeOriginMs: 1000 },
+    { phase: "first-draw-presented", uniqueModelsLoaded: 1, cumulativeBytes: model.sizeBytes, usedJSHeapSize: 1234, navMs: 42, timeOriginMs: 1000 }
   ]);
   expect(stop).toHaveBeenCalledOnce();
 });
@@ -96,8 +96,8 @@ it("traces one extra capture frame and reports the settled device counters", () 
   const log = vi.fn();
   let textureBytes = 100;
   const readDevice = () => ({
-    textureBytes, gpuTargetBytes: 50, nativeTextureUploads: 3,
-    gpuTargets: [{ label: "small", bytes: 10 }, { label: "large", bytes: 40 }]
+    textureBytes, gpuTargetBytes: 50, nativeTextureUploads: 3, nativeRenderPasses: 6, readPixelsCalls: 0,
+    gpuTargets: [{ label: "small", bytes: 10, owner: "post" }, { label: "large", bytes: 40, owner: "scene" }]
   });
   const observer = observeStartupModels(undefined, log, () => undefined);
   observer.presented();
@@ -111,7 +111,8 @@ it("traces one extra capture frame and reports the settled device counters", () 
   expect(events).toHaveLength(14);
   expect(events.slice(-2)).toMatchObject([
     { phase: "frame-start", capture: true, textureBytes: 100 },
-    { phase: "ibl-settled", textureBytes: 70, gpuTargetBytes: 50, nativeTextureUploads: 3,
+    { phase: "ibl-settled", textureBytes: 70, gpuTargetBytes: 50, nativeTextureUploads: 3, nativeRenderPasses: 6, readPixelsCalls: 0,
+      gpuTargetBytesByOwner: { post: 10, scene: 40 },
       largestGpuTargets: [{ label: "large", bytes: 40 }, { label: "small", bytes: 10 }] }
   ]);
 });

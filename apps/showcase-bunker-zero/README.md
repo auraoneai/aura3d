@@ -8,6 +8,8 @@ Startup tracing records `ibl-start` before prefiltering and `ibl-ready` when eac
 
 The HDRI spec logs `BZ_HDRI_WAIT` with the environment diagnostics every ten seconds while waiting for pixel-backed lighting. Before capture it submits a zero-delta frame and logs `ibl-settled` with the latest texture bytes, upload count, and largest live render targets. The route uses shadowed practical spotlights and ambient occlusion rather than the directional-light-only contact shadow effect.
 
+`BZ_STARTUP progress` and `BZ_HDRI_WAIT` report `navMs` from the page's monotonic clock and `specWallMs` when the spec receives the line. `BZ_STEP` reports start, completion, or error for navigation, readiness, HDRI wait, diagnostics, and capture. Its `navMs` is estimated from the page's time origin and is null until the first page timing line; its `durationMs` comes from the spec clock. Capture separately times frame submission, the browser screenshot, and luma processing. Live target bytes by owner describe the target inventory, not a partition of the texture ledger; that ledger includes sampled textures and may still charge retired WebGPU allocations.
+
 Idol GLBs are public and fetched without credentials. This allows repeated actors to share the same GLB parse and built-in decodes of embedded JPEG textures while retaining the catalog's integrity checks and independently cancellable loads.
 
 ### Embedded GLB texture footprint
