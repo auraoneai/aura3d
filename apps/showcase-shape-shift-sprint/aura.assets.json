@@ -15,6 +15,19 @@
       "sizeBytes": 41492,
       "metadata": {
         "license": "GT Walsheim Bold, AuraOne licensed font library (see public/aura-assets/PROVENANCE.md)"
+      },
+      "provenance": {
+        "sourcePath": "public/aura-assets/GT-Walsheim-Bold.woff2",
+        "license": "LicenseRef-AuraOne-licensed-font-library",
+        "licenseName": "AuraOne licensed font library (commercial web cut; self-hosting on AuraOne-served pages only)",
+        "author": "Grilli Type",
+        "attribution": "GT Walsheim Bold (Grilli Type), from the AuraOne licensed font library",
+        "sourceFamily": "auraone-font-library",
+        "retrievedAt": "2026-10-23T15:19:24.000Z",
+        "evidence": [
+          "public/aura-assets/PROVENANCE.md: byte copy of examples/splat-rush-port/assets/GT-Walsheim-Bold.woff2 (sha256 d5ab0311…, 41492 bytes), first committed in a958dcbca (2026-10-23).",
+          "packages/game/src/fonts/NOTICE.txt: AuraOne licensed font library terms (GT Walsheim, Grilli Type; web self-hosting on AuraOne-served routes only, no redistribution)."
+        ]
       }
     }
   ]
