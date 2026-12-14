@@ -17,6 +17,7 @@ import { postSkippedReasons, resetPostSkipped } from "../../../packages/renderin
 import type { RenderTarget } from "../../../packages/rendering/src/RenderDevice";
 import type { PostTargetLease, PostResources } from "../../../packages/rendering/src/post/PostResources";
 import { referenceVibranceBytes, vibranceSwatches } from "../../browser/r187-vibrance-reference";
+import { referenceRcas } from "../../browser/r187-sharpen-reference";
 
 /*
  * three.js r187 parity (s10): the composable post chain (`effects.chain`, `app.post.addChain`) and the ready-made
@@ -468,7 +469,7 @@ describe("effects.pass library", () => {
     effects.pass.film(), effects.pass.mirror(), effects.pass.kaleidoscope(), effects.pass.crt(), effects.pass.lut({ texture: image() }),
     effects.pass.lut({ texture: image(), layout: "strip", size: 16 }), effects.pass.toneMap({ glsl: "vec3 toneMap(vec3 color) { return color / (1.0 + color); }" }),
     ...effects.pass.bloom({ levels: 3 }), ...effects.pass.convolutionBloom(), effects.pass.lensDirt({ texture: image(), light: "bloom.level0" }),
-    effects.pass.normalFromHeight({ texture: image() })
+    effects.pass.normalFromHeight({ texture: image() }), effects.pass.sharpen({ mode: "adaptive" })
   ];
 
   it("every pass is GLSL the WGSL generator accepts, and declares each uniform it is given", () => {
@@ -530,6 +531,17 @@ describe("effects.pass library", () => {
       expect(() => effects.pass.normalFromHeight({ texture: height, texelSize: [0, 1] })).toThrowError(/texelSize/);
       expect(() => effects.pass.normalFromHeight({ texture: height, scale: Infinity })).toThrowError(/scale/);
     } finally { height.dispose(); }
+  });
+
+  it("keeps unsharp and adaptive sharpening independent", () => {
+    expect(effects.pass.sharpen().uniforms).toEqual({ u_strength: 0.5 });
+    expect(effects.pass.sharpen({ mode: "adaptive" }).uniforms).toEqual({ u_sharpness: 0.2 });
+    expect(() => effects.pass.sharpen({ mode: "adaptive", sharpness: 2.01 })).toThrowError(/sharpness/);
+    const center = [76, 76, 76, 255];
+    const ring = [[68, 68, 68, 255], [90, 90, 90, 255], center, center];
+    expect(referenceRcas(center, ring, 0.2).rgb[0]).toBeCloseTo(73.178, 2);
+    expect(referenceRcas(center, ring, 2)).toEqual({ rgb: [76, 76, 76], lobe: 0 });
+    expect(referenceRcas(center, Array.from({ length: 4 }, () => [255, 0, 255, 0]), 0).rgb).toEqual([76, 76, 76]);
   });
 
   it("opts in to three.js r187 linear vibrance without changing the default display anchor (668)", () => {

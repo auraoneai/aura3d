@@ -2,6 +2,7 @@ import type {} from "./r187-rgb-shift";
 import { expect, test } from "@playwright/test";
 import { startExampleDevServer, type ExampleDevServer } from "./example-dev-server";
 import { referenceVibranceBytes, vibranceSwatches } from "./r187-vibrance-reference";
+import { referenceRcas, sharpenRamp } from "./r187-sharpen-reference";
 
 test.use({
   launchOptions: {
@@ -67,6 +68,37 @@ test.describe("R187-670 RGB shift and radial aberration", () => {
         expect(bars).toEqual(effect === "shift"
           ? [span(62, 190), span(64, 192), span(66, 194)]
           : [span(43, 213), span(64, 192), span(77, 179)]);
+      }
+    });
+
+    test(`R187-671 adaptive sharpening on ${backend}`, async ({ page }, testInfo) => {
+      test.setTimeout(180_000);
+      const source = (x: number) => {
+        if (x === 144) return [255, 0, 0, 0];
+        if (x >= 128) return [77, 102, 128, 255];
+        if (x >= 115) return [0, 0, 255, 255];
+        if (x >= 100) return [255, 0, 0, 255];
+        const v = sharpenRamp[Math.min(7, Math.max(0, x - 80))]!;
+        return [v, v, v, 255];
+      };
+      for (const amount of [0.2, 2]) {
+        await page.goto(`${server.origin}/tests/browser/r187-rgb-shift.html?backend=${backend}&effect=adaptive-sharpen&amount=${amount}`);
+        await page.waitForFunction(() => typeof window.r187RgbShift !== "undefined");
+        const receipt = await page.evaluate(() => window.r187RgbShift);
+        await testInfo.attach(`adaptive-sharpen-${amount}`, { body: JSON.stringify(receipt), contentType: "application/json" });
+        expect(receipt.backend).toBe(backend);
+        expect(receipt.errors).toEqual([]);
+        expect(receipt.shaderFailures).toEqual([]);
+        expect(receipt.stages).toContainEqual(expect.stringContaining(".sharpen"));
+        for (const x of [81, 82, 83, 84, 85, 114, 115, 143, 145]) {
+          const c = source(x);
+          const reference = referenceRcas(c, [c, source(x - 1), source(x + 1), c], amount);
+          reference.rgb.forEach((v, i) => expect(Math.abs(receipt.row[x * 4 + i]! - v)).toBeLessThanOrEqual(2));
+        }
+        if (amount === 0.2) {
+          expect(Math.abs(receipt.row[83 * 4]! - source(83)[0]!)).toBeGreaterThan(1);
+          expect(receipt.row[114 * 4]).toBe(255);
+        }
       }
     });
   }

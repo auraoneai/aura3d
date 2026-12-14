@@ -284,6 +284,34 @@ void main() {
   outColor = vec4(clamp(sharpened, lowest, highest), e.a);
 }`;
 
+const ADAPTIVE_SHARPEN_GLSL = `
+uniform float u_sharpness;
+vec3 visibleNeighbor(vec4 neighbor, vec3 center) {
+  return mix(center, clamp(neighbor.rgb, 0.0, 1.0), clamp(neighbor.a, 0.0, 1.0));
+}
+void main() {
+  ivec2 size = textureSize(u_color, 0);
+  ivec2 bound = size - ivec2(1);
+  ivec2 p = clamp(ivec2(floor(v_uv * vec2(size))), ivec2(0), bound);
+  vec4 center = texelFetch(u_color, p, 0);
+  if (u_sharpness == 2.0 || center.a <= 0.0) {
+    outColor = center;
+    return;
+  }
+  vec3 e = clamp(center.rgb, 0.0, 1.0);
+  vec3 b = visibleNeighbor(texelFetch(u_color, max(p - ivec2(0, 1), ivec2(0)), 0), e);
+  vec3 d = visibleNeighbor(texelFetch(u_color, max(p - ivec2(1, 0), ivec2(0)), 0), e);
+  vec3 f = visibleNeighbor(texelFetch(u_color, min(p + ivec2(1, 0), bound), 0), e);
+  vec3 h = visibleNeighbor(texelFetch(u_color, min(p + ivec2(0, 1), bound), 0), e);
+  vec3 mn = min(min(b, d), min(f, h));
+  vec3 mx = max(max(b, d), max(f, h));
+  vec3 low = -min(mn, e) / max(4.0 * mx, vec3(0.000001));
+  vec3 high = -(vec3(1.0) - max(mx, e)) / max(4.0 * (vec3(1.0) - mn), vec3(0.000001));
+  vec3 limit = max(low, high);
+  float lobe = clamp(max(limit.r, max(limit.g, limit.b)), -0.1875, 0.0) * exp2(-u_sharpness);
+  outColor = vec4(clamp((e + lobe * (b + d + f + h)) / (1.0 + 4.0 * lobe), 0.0, 1.0), center.a);
+}`;
+
 /** Filter: 0 greyscale, 1 sepia, 2 technicolor, 3 bleach bypass, 4 colorify. */
 const FILTER_GLSL = `${LUMA}
 uniform int u_filter;
@@ -740,16 +768,23 @@ export const postPassLibrary = {
   },
 
   /**
-   * Sharpen with an unsharp mask clamped to the range of each pixel and its four neighbours, so a blurred edge
-   * gets steeper and nothing rings. `strength` 0 to 4. Works without temporal anti-aliasing.
+   * The default unsharp mask takes `strength` in [0,4]. Adaptive mode takes r187 RCAS `sharpness` in [0,2]
+   * (0 strongest, default 0.2, 2 bypass), works on normalized display RGB, and weights neighbors by coverage.
    *
    * @example
    * import { effects } from "@aura3d/engine";
    *
    * effects.pass.sharpen({ strength: 0.5 });
    */
-  sharpen: (options: AuraPostPassCommonOptions & { readonly strength?: number } = {}): AuraCustomPostPass =>
-    pass("sharpen", options, SHARPEN_GLSL, { u_strength: num(options.strength, 0.5, "sharpen strength", 0, 4) }),
+  sharpen: (options: AuraPostPassCommonOptions & (
+    { readonly mode?: "unsharp"; readonly strength?: number } | { readonly mode: "adaptive"; readonly sharpness?: number }
+  ) = {}): AuraCustomPostPass => {
+    if (options.mode === "adaptive") return pass("sharpen", options, ADAPTIVE_SHARPEN_GLSL, {
+      u_sharpness: num(options.sharpness, 0.2, "sharpen sharpness", 0, 2)
+    });
+    if (options.mode !== undefined && options.mode !== "unsharp") fail("effects.pass.sharpen mode must be unsharp or adaptive");
+    return pass("sharpen", options, SHARPEN_GLSL, { u_strength: num(options.strength, 0.5, "sharpen strength", 0, 4) });
+  },
 
   /**
    * Greyscale by Rec. 709 luminance. `amount` 0 to 1.
