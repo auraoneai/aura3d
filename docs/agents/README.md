@@ -1,6 +1,6 @@
 # Aura3D agent map
 
-Aura3D is a complete engine for browser games and interactive 3D apps, built for coding agents: one `@aura3d/engine` import for rendering (WebGPU and WebGL2 from the same code), physics, animation and game kits, plus an asset CLI that finds, converts, generates and admits typed models, templates, diagnostics and a deploy checker. Describe the scene, bring or generate the model, own the TypeScript. The 30 live games on aura3d.auraone.ai are built on it. This page tells an agent what to read and in what order; read only the tier you need.
+Aura3D is a complete engine for browser games and interactive 3D apps, built for coding agents: one `@aura3d/engine` import for rendering (WebGPU and WebGL2 from the same code), physics, animation and game kits, plus an asset CLI that finds, converts, generates and admits typed models, templates, diagnostics and a deploy checker. Describe the scene, bring or generate the model, own the TypeScript. The 36 live games on aura3d.auraone.ai are built on it. This page tells an agent what to read and in what order; read only the tier you need.
 
 ## Tier 0: five minutes (read all four)
 
@@ -9,11 +9,13 @@ Aura3D is a complete engine for browser games and interactive 3D apps, built for
 2. [`claims-and-boundaries.md`](claims-and-boundaries.md): forbidden patterns and claim labels (root safe API, production-runtime, rendering internals, CLI pipeline, template scaffold, prototype, roadmap).
 3. [`../../llms.txt`](../../llms.txt): index of everything else.
 
+6.0 defaults (details in [`docs/migration/5-to-6.md`](../migration/5-to-6.md)): ambient occlusion, screen-space reflections, contact-hardening sun shadows, bloom and a filmic grade are on by default per quality tier, and transmission glass works on any material. Do not add them by hand to get them; author one only to tune it (it replaces the default), and turn one off with `effects: { ambientOcclusion: false }` (or `screenSpaceReflections`, `contactHardeningShadows`, `bloom`, `grade`), or all with `effects: false`. `app.diagnostics().visualDefaults` says what is on.
+
 Hard rules (details in claims-and-boundaries): hero subjects are typed GLBs (`model(assets.x)` from the generated `src/aura-assets.ts`, never a string id or URL); no `three`, `GLTFLoader` or CSS fake effects; every scene starts from `looks.preset(id)`; a compiling app is not done until you have looked at the first frame; never name an export you have not seen in the installed type declarations.
 
 ## Tier 1: build one thing
 
-Building or reworking a game? Read [`new-game-checklist.md`](new-game-checklist.md) (one page, with the check command) and skim [`lessons-learned.md`](lessons-learned.md) (every mistake the shipped games taught us, with the API or check that prevents it) before you start. The 30 live games, their routes and final screenshots are listed in `docs/workflows/game-names.md`; each supports `?autoplay=1`, and a game is accepted on a real GPU with a full autoplay run.
+Building or reworking a game? Read [`new-game-checklist.md`](new-game-checklist.md) (one page, with the check command) and skim [`lessons-learned.md`](lessons-learned.md) (every mistake the shipped games taught us, with the API or check that prevents it) before you start. The 36 live games, their routes and final screenshots are listed in `docs/workflows/game-names.md`; each supports `?autoplay=1`, and a game is accepted on a real GPU with a full autoplay run.
 
 | You are building | Read |
 | --- | --- |
@@ -24,7 +26,7 @@ Building or reworking a game? Read [`new-game-checklist.md`](new-game-checklist.
 | Retargeting mocap or HY-Motion clips onto a rig (5.6.0) | `docs/api/humanoid-motion.md`, `aura3d animation import` |
 | Game kits to use instead of hand-rolling (5.7.0): autoplay, render interpolation, humanoid clip player, hit feel, VFX sheets, painted sky, soft or boxed sun shadows, transparent canvas | [`recipes.md`](recipes.md) recipe 18, [`new-game-checklist.md`](new-game-checklist.md) section 1, `docs/api/game-autoplay.md`, `motion-snapshot-interpolator.md`, `humanoid-motion.md`, `game-feel.md`, `game-vfx-sheets.md`, `sky-gradient.md`, `shadow-softness.md`, `transparent-canvas.md` |
 | A lifelike model or motion clip nothing in the catalog covers (5.6.0, paid fal.ai) | [`asset-workflow.md`](asset-workflow.md) section 4: `aura3d assets generate` (Idol), `aura3d animation generate` (HY-Motion) |
-| Upgrading a project to 5.9.0 | [5.9.0 changelog](../../CHANGELOG.md#590-2026-12-14), [`api-surface.md`](api-surface.md) |
+| Upgrading a project to 6.0 (AO, SSR, contact-hardening shadows, bloom, grade and transmission on by default; opt-out keys; readiness on the first complete frame) | [`docs/migration/5-to-6.md`](../migration/5-to-6.md), [6.0 changelog](../../CHANGELOG.md#600-unreleased), [`api-surface.md`](api-surface.md) |
 | Upgrading from before 5.8.0 (cone width, direct render path, SMAA, non-glTF loading, post-pass timing) | [`docs/migration/games-update-threejs-parity.md`](../migration/games-update-threejs-parity.md), `aura3d codemod cone-radius` |
 | An FBX, OBJ, USD, PLY, STL or BVH file to bring in | `aura3d assets convert`, then `assets normalize` and `assets add` ([`asset-workflow.md`](asset-workflow.md) section 3) |
 | Which template to start from (26 shipped) | [`templates.md`](templates.md) |

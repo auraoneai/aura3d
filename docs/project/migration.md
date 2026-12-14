@@ -34,9 +34,11 @@ Migration wording and public-release notes are governed by `docs/project/product
 
 Low-level WebGPU post-process shader builders and option normalizers import from `@aura3d/rendering/webgpu`. `runWebGPURenderToTextureProof` remains available from the root rendering package. This keeps optional WebGPU shader source off WebGL and template startup graphs while preserving the supported WebGPU escape hatch.
 
-## 6.0.0: visual defaults are opt-out
+## 6.0: visual defaults are opt-out
 
-6.0.0 (unreleased) is a major release because existing scenes render differently with no code change. The 5.8/5.9 visual capabilities are on by default, chosen per quality tier (the app's `renderer.quality`, else `medium` on a coarse pointer and `high` elsewhere), and the runtime quality governor steps them down only on a measured frame-budget overrun. An explicit app setting always wins.
+Upgrading an Aura3D 5.x app: read [docs/migration/5-to-6.md](../migration/5-to-6.md) (every changed default, every opt-out key, readiness and governor changes, upgrade steps).
+
+6.0 is a major release because existing scenes render differently with no code change. The 5.8/5.9 visual capabilities are on by default, chosen per quality tier (the app's `renderer.quality`, else `medium` on a coarse pointer and `high` elsewhere), and the runtime quality governor steps them down only on a measured frame-budget overrun. An explicit app setting always wins.
 
 | Feature | 5.9.1 | 6.0.0 | Restore 5.9 |
 | --- | --- | --- | --- |
@@ -50,4 +52,4 @@ Low-level WebGPU post-process shader builders and option normalizers import from
 | Runtime decals | dropped | drawn | `qualityRebuild: { flags: { A3D_QR_VFX_DECALS: false } }` |
 | glTF `MSFT_lod` | LOD0 only | distance LOD | `qualityRebuild: { flags: { A3D_QR_ASSETS_LOD: false } }` |
 
-Re-check per game with a same-build A/B (`?aura3d-defaults=off` against the default URL): frame time on the slowest target device (`app.diagnostics().visualDefaults.steppedDown` shows what the governor dropped), dark creases from AO on hand-baked AO textures (opt out of AO), reflections on matte floors (opt out of SSR), and penumbra width on tuned sun shadows (opt out of contact hardening, or set `lightSize`). The full list is in the [CHANGELOG](../../CHANGELOG.md#600-unreleased).
+Re-check per game with a same-build A/B (`?aura3d-defaults=off` against the default URL): frame time on the slowest target device (`app.diagnostics().visualDefaults.steppedDown` shows what the governor dropped), dark creases from AO on hand-baked AO textures (opt out of AO), reflections on matte floors (opt out of SSR), and penumbra width on tuned sun shadows (opt out of contact hardening, or set `lightSize`). The full list is in the [CHANGELOG](../../CHANGELOG.md#600-unreleased) and the [5-to-6 guide](../migration/5-to-6.md).
