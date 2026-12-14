@@ -6,7 +6,7 @@ Public claims and release wording are governed by `docs/project/product-studio-c
 
 ## Unreleased
 
-**Version decision pending.** If the standard browser entry continues to require preloading before synchronous physics use, that change requires a major release. Custom `AuraComputeSurface` implementations may omit indirect dispatch, and resolved environment backgrounds retain a numeric `rotation`. See the [r187 API migration notes](docs/migration/r187-public-api.md) for upgrade steps and source evidence. No version has been bumped.
+**Version recommendation: 6.0.0 (major), pending the release decision.** The standard browser entry now requires preloading before synchronous physics use. The packed API review also found new cases for exhaustive geometry and fog readers, and new string-literal types for two exported GLSL chunks. Custom `AuraComputeSurface` implementations may omit indirect dispatch, and resolved environment backgrounds retain a numeric `rotation`. See the [r187 API migration notes](docs/migration/r187-public-api.md) for upgrade steps and source evidence. No version has been bumped.
 
 ## 5.8.0 (2026-11-30)
 
