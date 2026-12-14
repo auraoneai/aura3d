@@ -87,7 +87,22 @@ export const THREE_COMPAT_CODEMOD_IMPORTS: Readonly<Record<string, string>> = {
   "three/addons/environments/RoomEnvironment.js": "environments.neutral()",
   "three/examples/jsm/environments/RoomEnvironment.js": "environments.neutral()",
   "three/addons/csm/CSM.js": "lights.directional({ shadow: { cascades } })",
-  "three/examples/jsm/csm/CSM.js": "lights.directional({ shadow: { cascades } })"
+  "three/examples/jsm/csm/CSM.js": "lights.directional({ shadow: { cascades } })",
+  // AD-04 formats `aura3d assets convert` imports: no runtime decode, convert to GLB and load with model().
+  "three/addons/loaders/FBXLoader.js": "aura3d assets convert → model(assets.<key>) (FBX)",
+  "three/examples/jsm/loaders/FBXLoader.js": "aura3d assets convert → model(assets.<key>) (FBX)",
+  "three/addons/loaders/PLYLoader.js": "aura3d assets convert → model(assets.<key>) (PLY)",
+  "three/examples/jsm/loaders/PLYLoader.js": "aura3d assets convert → model(assets.<key>) (PLY)",
+  "three/addons/loaders/STLLoader.js": "aura3d assets convert → model(assets.<key>) (STL)",
+  "three/examples/jsm/loaders/STLLoader.js": "aura3d assets convert → model(assets.<key>) (STL)",
+  "three/addons/loaders/USDZLoader.js": "aura3d assets convert → model(assets.<key>) (USDZ)",
+  "three/examples/jsm/loaders/USDZLoader.js": "aura3d assets convert → model(assets.<key>) (USDZ)",
+  "three/addons/loaders/3MFLoader.js": "aura3d assets convert → model(assets.<key>) (3MF)",
+  "three/examples/jsm/loaders/3MFLoader.js": "aura3d assets convert → model(assets.<key>) (3MF)",
+  "three/addons/loaders/VOXLoader.js": "aura3d assets convert → model(assets.<key>) (VOX)",
+  "three/examples/jsm/loaders/VOXLoader.js": "aura3d assets convert → model(assets.<key>) (VOX)",
+  "three/addons/loaders/ColladaLoader.js": "aura3d assets convert → model(assets.<key>) (Collada)",
+  "three/examples/jsm/loaders/ColladaLoader.js": "aura3d assets convert → model(assets.<key>) (Collada)"
 };
 
 /**
@@ -95,28 +110,15 @@ export const THREE_COMPAT_CODEMOD_IMPORTS: Readonly<Record<string, string>> = {
  * codemod reports them as `none` rows and drops `a3d:` comments; the
  * specifier-rewriter leaves them so the build fails loudly at the import.
  *
- * AD-04: no FBX/MMD/PLY/STL/USDZ/3MF/VOX/Collada/3DS/AMF/IFC decode ships —
- * convert to GLB offline (`aura3d assets add`).
+ * AD-04: no MMD/3DS/AMF/IFC decode or converter ships — convert to GLB with
+ * other tools. FBX, PLY, STL, USDZ, 3MF, VOX and Collada are in
+ * THREE_COMPAT_CODEMOD_IMPORTS: `aura3d assets convert` turns them into GLB.
  * AD-05: no exporters — baking is an offline concern.
  */
 export const THREE_COMPAT_EXCLUDED_THREE_IMPORTS: Readonly<Record<string, string>> = {
   // ── AD-04 loader exclusions ────────────────────────────────────────────
-  "three/addons/loaders/FBXLoader.js": "excluded (AD-04): convert FBX to GLB offline",
-  "three/examples/jsm/loaders/FBXLoader.js": "excluded (AD-04): convert FBX to GLB offline",
   "three/addons/loaders/MMDLoader.js": "excluded (AD-04): convert MMD to GLB offline",
   "three/examples/jsm/loaders/MMDLoader.js": "excluded (AD-04): convert MMD to GLB offline",
-  "three/addons/loaders/PLYLoader.js": "excluded (AD-04): convert PLY to GLB offline",
-  "three/examples/jsm/loaders/PLYLoader.js": "excluded (AD-04): convert PLY to GLB offline",
-  "three/addons/loaders/STLLoader.js": "excluded (AD-04): convert STL to GLB offline",
-  "three/examples/jsm/loaders/STLLoader.js": "excluded (AD-04): convert STL to GLB offline",
-  "three/addons/loaders/USDZLoader.js": "excluded (AD-04): convert USDZ to GLB offline",
-  "three/examples/jsm/loaders/USDZLoader.js": "excluded (AD-04): convert USDZ to GLB offline",
-  "three/addons/loaders/3MFLoader.js": "excluded (AD-04): convert 3MF to GLB offline",
-  "three/examples/jsm/loaders/3MFLoader.js": "excluded (AD-04): convert 3MF to GLB offline",
-  "three/addons/loaders/VOXLoader.js": "excluded (AD-04): convert VOX to GLB offline",
-  "three/examples/jsm/loaders/VOXLoader.js": "excluded (AD-04): convert VOX to GLB offline",
-  "three/addons/loaders/ColladaLoader.js": "excluded (AD-04): convert Collada to GLB offline",
-  "three/examples/jsm/loaders/ColladaLoader.js": "excluded (AD-04): convert Collada to GLB offline",
   "three/addons/loaders/TDSLoader.js": "excluded (AD-04): convert 3DS to GLB offline",
   "three/examples/jsm/loaders/TDSLoader.js": "excluded (AD-04): convert 3DS to GLB offline",
   "three/addons/loaders/AMFLoader.js": "excluded (AD-04): convert AMF to GLB offline",

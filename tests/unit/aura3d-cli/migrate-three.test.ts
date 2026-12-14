@@ -121,14 +121,37 @@ describe("aura3d migrate three", () => {
     MeshBasicNodeMaterial: { source: `new THREE.MeshBasicNodeMaterial()`, expectContains: ["a3d: MeshBasicNodeMaterial → material.node", "unlit"], mapping: "approximate" },
     MeshStandardNodeMaterial: { source: `new THREE.MeshStandardNodeMaterial()`, expectContains: ["a3d: MeshStandardNodeMaterial → material.node", "scene-light"], mapping: "approximate" },
     Layers: { source: `const l = new THREE.Layers();`, expectContains: ["a3d: Layers → layers", "camera-side layer mask is not yet public"], mapping: "approximate" },
-    PlaneHelper: { source: `new THREE.PlaneHelper(plane)`, expectContains: ["a3d: PlaneHelper —", "draw it by hand"], mapping: "none" },
+
+    // ── stale `none` rows whose targets are public now ──────────────────
+    PlaneHelper: { source: `new THREE.PlaneHelper(plane)`, expectContains: ["a3d: PlaneHelper → helpers.plane", "plane.constant"], mapping: "approximate" },
+    HemisphereLightHelper: { source: `new THREE.HemisphereLightHelper(light, 1)`, expectContains: ["a3d: HemisphereLightHelper → helpers.hemisphereLight", "helpers.lightOf"], mapping: "approximate" },
+    MeshNormalMaterial: { source: `new THREE.MeshNormalMaterial()`, expectContains: ["material.normal()"], mapping: "approximate" },
+    MaskPass: { source: `new MaskPass(maskScene, camera)`, expectContains: ["a3d: MaskPass → effects.mask", "effects.clearMask()"], mapping: "approximate" },
+    ClearMaskPass: { source: `new ClearMaskPass()`, expectContains: ["effects.clearMask()"], mapping: "approximate" },
+    DotScreenPass: { source: `new DotScreenPass(center, 0.5, 0.8)`, expectContains: ["effects.dotScreen()", "map args (center, 0.5, 0.8)"], mapping: "approximate" },
+    HalftonePass: { source: `new HalftonePass(w, h, params)`, expectContains: ["effects.halftone()"], mapping: "approximate" },
+    GlitchPass: { source: `new GlitchPass()`, expectContains: ["effects.glitch()", "seed"], mapping: "approximate" },
+    AfterimagePass: { source: `new AfterimagePass(0.9)`, expectContains: ["effects.afterimage()", "decay"], mapping: "approximate" },
+    TexturePass: { source: `new TexturePass(overlay, 0.5)`, expectContains: ["a3d: TexturePass → effects.shaderPass", "textures: { u_map: texture }"], mapping: "approximate" },
+    SavePass: { source: `new SavePass()`, expectContains: ["a3d: SavePass → effects.shaderPass", "saveAs"], mapping: "approximate" },
+    CopyPass: { source: `new CopyPass()`, expectContains: ["a3d: CopyPass → effects.shaderPass", "drop the pass"], mapping: "approximate" },
+    FontLoader: { source: `const loader = new FontLoader();`, expectContains: ["a3d: FontLoader → parseTypeface", "createAuraTextGeometry", `from "@aura3d/engine/geometry-tools"`], mapping: "approximate" },
+
+    // ── AD-04 formats `aura3d assets convert` imports: convert, then model() ──
+    FBXLoader: { source: `new THREE.FBXLoader()`, expectContains: ["a3d: FBXLoader → model", "aura3d assets convert walk.fbx --out walk.glb"], mapping: "approximate" },
+    "FBXLoader.load": { source: `const f = new FBXLoader();\nf.load("walk.fbx");`, expectContains: ["a3d: FBXLoader.load → model", "aura3d assets convert"], mapping: "approximate" },
+    STLLoader: { source: `new STLLoader()`, expectContains: ["a3d: STLLoader → model", "aura3d assets convert part.stl"], mapping: "approximate" },
+    "convertible loader import specifier": {
+      source: `import { FBXLoader } from "three/addons/loaders/FBXLoader.js";`,
+      expectContains: ["a3d:drop", "aura3d assets convert walk.fbx"],
+      mapping: "approximate"
+    },
 
     // ── L10: deliberate exclusions (AD-04 loaders, AD-05 exporters) ──────
-    FBXLoader: { source: `new THREE.FBXLoader()`, expectContains: ["a3d: FBXLoader — excluded (AD-04)"], mapping: "none" },
-    "FBXLoader.load": { source: `const f = new FBXLoader();\nf.load("walk.fbx");`, expectContains: ["a3d: FBXLoader.load — excluded (AD-04)"], mapping: "none" },
+    MMDLoader: { source: `new THREE.MMDLoader()`, expectContains: ["a3d: MMDLoader — excluded (AD-04)"], mapping: "none" },
     GLTFExporter: { source: `new THREE.GLTFExporter()`, expectContains: ["a3d: GLTFExporter — excluded (AD-05)"], mapping: "none" },
     "excluded import specifier": {
-      source: `import { FBXLoader } from "three/addons/loaders/FBXLoader.js";`,
+      source: `import { MMDLoader } from "three/addons/loaders/MMDLoader.js";`,
       expectContains: ["a3d:drop", "excluded (AD-04)"],
       mapping: "none"
     },
@@ -162,12 +185,12 @@ describe("aura3d migrate three", () => {
   });
 
   it("report carries {construct,line,mapping,note} rows and counts", () => {
-    const { rows } = emitMigratedSource(`import * as THREE from "three";\nnew THREE.Scene();\nnew THREE.CSS3DRenderer()\nnew THREE.PlaneHelper(plane)`);
+    const { rows } = emitMigratedSource(`import * as THREE from "three";\nnew THREE.Scene();\nnew THREE.CSS3DRenderer()\nnew THREE.MMDLoader()`);
     const report = buildMigrateReport(rows);
     expect(report.counts.none).toBe(2);
     expect(report.counts.pending).toBe(0);
     expect(report.rows.some((r) => r.construct === "CSS3DRenderer" && r.line === 3)).toBe(true);
-    expect(report.rows.some((r) => r.construct === "PlaneHelper" && r.mapping === "none")).toBe(true);
+    expect(report.rows.some((r) => r.construct === "MMDLoader" && r.mapping === "none")).toBe(true);
   });
 
   // ── Golden: a Crayon-style module shaped like Strange Orbit ────────────
