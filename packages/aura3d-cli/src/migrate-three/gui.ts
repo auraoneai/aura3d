@@ -52,12 +52,25 @@ export function migrateTuneGui(source: string) {
     }
   }
   const decl = ctor.parent;
-  if (!ts.isVariableDeclaration(decl) || decl.initializer !== ctor || !ts.isIdentifier(decl.name)) return;
-  const panel = decl.name;
-  const list = decl.parent;
-  if (!ts.isVariableDeclarationList(list) || list.declarations.length !== 1 || !(list.flags & ts.NodeFlags.Const)) return;
-  const declaration = list.parent;
-  if (!ts.isVariableStatement(declaration) || declaration.modifiers?.length) return;
+  let panel: ts.Identifier;
+  let declaration: ts.Statement;
+  let uninitialized: ts.Identifier | undefined;
+  if (ts.isVariableDeclaration(decl) && decl.initializer === ctor && ts.isIdentifier(decl.name)) {
+    const list = decl.parent;
+    if (!ts.isVariableDeclarationList(list) || list.declarations.length !== 1 || !(list.flags & ts.NodeFlags.Const) ||
+        !ts.isVariableStatement(list.parent) || list.parent.modifiers?.length) return;
+    panel = decl.name;
+    declaration = list.parent;
+  } else if (ts.isBinaryExpression(decl) && decl.operatorToken.kind === ts.SyntaxKind.EqualsToken &&
+      decl.right === ctor && ts.isIdentifier(decl.left) && ts.isExpressionStatement(decl.parent)) {
+    panel = decl.left;
+    declaration = decl.parent;
+    const definitions = file.statements.filter(ts.isVariableStatement).flatMap((st) =>
+      st.declarationList.flags & ts.NodeFlags.Let && !st.modifiers?.length && st.getStart(file) < declaration.getStart(file) ?
+        st.declarationList.declarations.filter((d) => ts.isIdentifier(d.name) && d.name.text === panel.text && !d.initializer && !d.type) : []);
+    if (definitions.length !== 1) return;
+    uninitialized = definitions[0]!.name as ts.Identifier;
+  } else return;
   const scope = declaration.parent;
   if (!ts.isBlock(scope) && !ts.isSourceFile(scope)) return;
   const numeric = (node: ts.Expression) =>
@@ -106,9 +119,20 @@ export function migrateTuneGui(source: string) {
     return value;
   };
   const stringChoices = (options: ts.Expression, initial: ts.Expression | undefined): string | undefined => {
-    if (ts.isArrayLiteralExpression(options)) {
-      if (!initial || !ts.isStringLiteral(initial) || !options.elements.every(ts.isStringLiteral)) return;
-      const values = options.elements.filter(ts.isStringLiteral).map((option) => option.text);
+    let array: ts.Expression | undefined = options;
+    if (ts.isIdentifier(options)) {
+      const uses = identifiers.filter((id) => id.text === options.text && id !== options);
+      const definition = uses[0]?.parent;
+      if (uses.length !== 1 || !definition || !ts.isVariableDeclaration(definition) || definition.name !== uses[0] ||
+          !ts.isVariableDeclarationList(definition.parent) || !(definition.parent.flags & ts.NodeFlags.Const) ||
+          !ts.isVariableStatement(definition.parent.parent) ||
+          (definition.parent.parent.parent !== scope && definition.parent.parent.parent !== file) ||
+          definition.getStart(file) >= options.getStart(file)) return;
+      array = definition.initializer;
+    }
+    if (array && ts.isArrayLiteralExpression(array)) {
+      if (!initial || !ts.isStringLiteral(initial) || !array.elements.every(ts.isStringLiteral)) return;
+      const values = array.elements.filter(ts.isStringLiteral).map((option) => option.text);
       if (values.length < 2 || new Set(values).size !== values.length || !values.includes(initial.text)) return;
       return options.getText(file);
     }
@@ -170,6 +194,7 @@ export function migrateTuneGui(source: string) {
   });
   const keys = new Set<string>();
   const handled = new Set<ts.Node>([panel]);
+  if (uninitialized) handled.add(uninitialized);
   const schema: string[] = [];
   const handlers: string[] = [];
   const extras: string[] = [];
@@ -181,6 +206,20 @@ export function migrateTuneGui(source: string) {
   let lastController: { node: ts.Node; replacement: string } | undefined;
   let visibility: "open" | "close" | undefined;
   for (const node of scope.statements.slice(scope.statements.indexOf(declaration) + 1)) {
+    if (!edits.length && ts.isExpressionStatement(node) && ts.isBinaryExpression(node.expression)) {
+      const { left, operatorToken, right } = node.expression;
+      if (operatorToken.kind === ts.SyntaxKind.EqualsToken && ts.isPropertyAccessExpression(left) &&
+          !left.questionDotToken && ts.isIdentifier(left.expression) && left.expression.text === panel.text &&
+          left.name.text === "width" && ts.isNumericLiteral(right)) {
+        const width = Number(right.text);
+        if (!Number.isFinite(width) || width <= 0) return;
+        panelWidth = width;
+        handled.add(left.expression);
+        edits.push({ node, replacement: "" });
+        record(node, "GUI.width");
+        continue;
+      }
+    }
     const folderDeclaration = ts.isVariableStatement(node) && !node.modifiers?.length &&
       (node.declarationList.flags & ts.NodeFlags.Const) && node.declarationList.declarations.length === 1 ?
       node.declarationList.declarations[0] : undefined;
@@ -199,7 +238,7 @@ export function migrateTuneGui(source: string) {
       record(node, "GUI.addFolder", FOLDER_NOTE);
       continue;
     }
-    if (!edits.length && ts.isVariableStatement(node) && (node.declarationList.flags & ts.NodeFlags.Const)) continue;
+    if (!lastController && !folders.size && ts.isVariableStatement(node) && (node.declarationList.flags & ts.NodeFlags.Const)) continue;
     if (!ts.isExpressionStatement(node)) break;
     const open = asCall(node.expression, "open");
     const visibilityCall = open ?? asCall(node.expression, "close");
@@ -309,11 +348,12 @@ export function migrateTuneGui(source: string) {
     handled.add(add.receiver);
     record(node, "GUI.add");
   }
-  if (!lastController || !schema.length || identifiers.some((id) => (id.text === panel.text || folders.has(id.text)) && !handled.has(id))) return;
+  if (!lastController || identifiers.some((id) => (id.text === panel.text || folders.has(id.text)) && !handled.has(id))) return;
   if (visibility && (panelWidth !== undefined || panelTitle !== undefined)) return;
   const last = lastController;
   const toggle = visibility === "close" ? ', toggleKey: "Backquote", hideHint: false' : ", toggleKey: false";
-  last.replacement += ` const ${panel.text} = ${factory}({ id: ${JSON.stringify(panel.text)}, schema: { ${schema.join(", ")} }, onChange: (${change}) => { switch (${change}.key) { ${handlers.join(" ")} } }${toggle}, autoOpenParam: false, storage: null, eventTarget: null });${visibility ? "" : ` ${panel.text}.open();`}`;
+  const onChange = handlers.length ? `, onChange: (${change}) => { switch (${change}.key) { ${handlers.join(" ")} } }` : "";
+  last.replacement += ` ${uninitialized ? "" : "const "}${panel.text} = ${factory}({ id: ${JSON.stringify(panel.text)}, schema: { ${schema.join(", ")} }${onChange}${toggle}, autoOpenParam: false, storage: null, eventTarget: null });${visibility ? "" : ` ${panel.text}.open();`}`;
   if (extras.length && visibility) last.replacement += ` ${panel.text}.open();`;
   if (panelWidth !== undefined || panelTitle !== undefined || extras.length) {
     last.replacement += ` const ${element} = ${panel.text}.element; if (${element}) {`;

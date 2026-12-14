@@ -305,6 +305,63 @@ gui.add(params, "radius", 2, 6);`;
     expect(emitMigratedSource(source.replace("width: 350", "width: getWidth()")).code).toContain("lil-gui.module");
   });
 
+  it.each([false, true])("ports a single panel assignment and its literal width write (nested: %s)", (nested) => {
+    const source = `import { GUI } from "three/addons/libs/lil-gui.module.min.js";
+let gui;
+${nested ? "setup(); function setup() {" : ""}
+  gui = new GUI();
+  gui.width = 350;
+  const params = { strength: 0.5 };
+  gui.add(params, "strength", 0, 1);
+${nested ? "}" : ""}`;
+    const { code, rows } = emitMigratedSource(source);
+    expect(code).not.toContain("lil-gui.module");
+    expect(rows).toContainEqual(expect.objectContaining({ construct: "GUI.width", mapping: "approximate" }));
+    const element = { style: { width: "" } };
+    const overlay = vi.fn(() => ({ element, open() {} }));
+    new Function("a3d_tuneOverlay", code.replace(/^import .*\n/, ""))(overlay);
+    expect(element.style.width).toBe("350px");
+    expect(overlay).toHaveBeenCalledWith(expect.objectContaining({ schema: { strength: { value: 0.5, min: 0, max: 1, step: 0.001 } } }));
+    expect(emitMigratedSource(source + "\nread(gui);").code).toContain("lil-gui.module");
+  });
+
+  it("retains a named constant string choice list and its source-model writeback", () => {
+    const source = `import { GUI } from "three/addons/libs/lil-gui.module.min.js";
+const modes = ["Soft", "Hard"];
+const params = { mode: "Soft" };
+const gui = new GUI();
+gui.add(params, "mode", modes);
+check(params);`;
+    const { code } = emitMigratedSource(source);
+    expect(code).not.toContain("lil-gui.module");
+    const overlay = ({ schema, onChange }: { schema: unknown; onChange: (event: unknown) => void }) => {
+      expect(schema).toEqual({ mode: { value: "Soft", options: ["Soft", "Hard"] } });
+      return { open: () => onChange({ key: "mode", value: "Hard" }) };
+    };
+    const check = vi.fn();
+    new Function("a3d_tuneOverlay", "check", code.replace(/^import .*\n/, ""))(overlay, check);
+    expect(check).toHaveBeenCalledWith({ mode: "Hard" });
+    expect(emitMigratedSource(source.replace("const params", 'modes.push("Rounded"); const params')).code).toContain("lil-gui.module");
+  });
+
+  it("ports a panel with actions and no sliders or choices", () => {
+    const { code } = emitMigratedSource(`import { GUI } from "three/addons/libs/lil-gui.module.min.js";
+const params = { reset: () => record() };
+const gui = new GUI();
+gui.add(params, "reset");
+gui.open();`);
+    expect(code).not.toContain("lil-gui.module");
+    const record = vi.fn();
+    const button = { addEventListener: vi.fn(), textContent: "" };
+    const element = { ownerDocument: { createElement: () => button }, append: vi.fn() };
+    const overlay = vi.fn(() => ({ element, open() {} }));
+    new Function("a3d_tuneOverlay", "record", code.replace(/^import .*\n/, ""))(overlay, record);
+    expect(overlay).toHaveBeenCalledWith(expect.objectContaining({ schema: {} }));
+    expect(button.textContent).toBe("reset");
+    button.addEventListener.mock.calls[0]![1]();
+    expect(record).toHaveBeenCalledOnce();
+  });
+
   it("ports a slider that uses an earlier numeric constant as a bound", () => {
     const source = `import { GUI } from "three/addons/libs/lil-gui.module.min.js";
 const maxCount = 50000;
