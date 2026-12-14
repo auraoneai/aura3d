@@ -42,6 +42,7 @@ const E22 = 0.429043;       // (π/4) · Y22
 export class SphericalHarmonics3 {
   readonly isSphericalHarmonics3 = true;
   coefficients: Vector3[];
+  readonly #scratch = new Array<number>(9);
 
   constructor() {
     this.coefficients = [];
@@ -114,7 +115,7 @@ export class SphericalHarmonics3 {
    * probe.getAt(new Vector3(0, 0, 1), new Vector3());
    */
   getAt(normal: Vector3Like, target: Vector3): Vector3 {
-    const basis = SphericalHarmonics3.getBasisAt(normal, new Array<number>(9));
+    const basis = SphericalHarmonics3.getBasisAt(normal, this.#scratch);
     let r = 0, g = 0, b = 0;
     for (let i = 0; i < 9; i += 1) {
       const c = this.coefficients[i]!;
@@ -136,11 +137,16 @@ export class SphericalHarmonics3 {
    */
   getIrradianceAt(normal: Vector3Like, target: Vector3): Vector3 {
     const x = normal.x, y = normal.y, z = normal.z;
-    const weights = [
-      E0,
-      E1 * y, E1 * z, E1 * x,
-      E2A * x * y, E2A * y * z, E20_ZZ * z * z - E20, E2A * x * z, E22 * (x * x - y * y)
-    ];
+    const weights = this.#scratch;
+    weights[0] = E0;
+    weights[1] = E1 * y;
+    weights[2] = E1 * z;
+    weights[3] = E1 * x;
+    weights[4] = E2A * x * y;
+    weights[5] = E2A * y * z;
+    weights[6] = E20_ZZ * z * z - E20;
+    weights[7] = E2A * x * z;
+    weights[8] = E22 * (x * x - y * y);
     let r = 0, g = 0, b = 0;
     for (let i = 0; i < 9; i += 1) {
       const c = this.coefficients[i]!;

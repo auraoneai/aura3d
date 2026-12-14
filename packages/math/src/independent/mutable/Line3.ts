@@ -220,8 +220,8 @@ export class Line3 {
   /**
    * Squared distance between this segment and `line`. When given, `c1` and
    * `c2` receive the closest points on this segment and on `line`. For
-   * parallel segments one closest pair is returned. Degenerate (zero-length)
-   * segments are treated as points.
+   * parallel segments one closest pair is returned. Segments with squared length
+   * at most 1e-16 are treated as points at their start.
    *
    * @example
    * import { Line3, Vector3 } from "@aura3d/math/three";

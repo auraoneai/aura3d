@@ -79,6 +79,7 @@ export abstract class Interpolant<TSettings extends object = Record<string, neve
     resultBuffer?: InterpolantBuffer
   ) {
     if (!Number.isInteger(sampleSize) || sampleSize < 1) throw new RangeError("Interpolant sample size must be a positive integer");
+    if (resultBuffer && resultBuffer.length < sampleSize) throw new RangeError("Interpolant result buffer is smaller than the sample size");
     this.parameterPositions = parameterPositions;
     this.sampleValues = sampleValues;
     this.valueSize = sampleSize;
@@ -376,6 +377,36 @@ export class CubicInterpolant extends Interpolant<CubicInterpolantSettings> {
  * turn.evaluate(1); // [0, 0.3827, 0, 0.9239]: 45 degrees about +Y
  */
 export class QuaternionLinearInterpolant extends Interpolant {
+  /** Normalize each source group before interpolation and at endpoints.
+   * A zero quaternion denotes identity. Source keys are never rewritten. */
+  private readUnit(offset: number, target: Float64Array): void {
+    const values = this.sampleValues;
+    const x = values[offset]!, y = values[offset + 1]!, z = values[offset + 2]!, w = values[offset + 3]!;
+    const scale = Math.max(Math.abs(x), Math.abs(y), Math.abs(z), Math.abs(w));
+    if (!Number.isFinite(scale)) throw new RangeError("Quaternion keys must be finite");
+    if (!scale) {
+      target.fill(0);
+      target[3] = 1;
+      return;
+    }
+    const length = Math.hypot(x / scale, y / scale, z / scale, w / scale);
+    target[0] = x / scale / length;
+    target[1] = y / scale / length;
+    target[2] = z / scale / length;
+    target[3] = w / scale / length;
+  }
+
+  private readonly left = new Float64Array(4);
+  private readonly right = new Float64Array(4);
+
+  override copySampleValue(index: number): InterpolantBuffer {
+    for (let group = 0; group < this.valueSize; group += 4) {
+      this.readUnit(index * this.valueSize + group, this.left);
+      for (let i = 0; i < 4; i++) this.resultBuffer[group + i] = this.left[i]!;
+    }
+    return this.resultBuffer;
+  }
+
   constructor(
     parameterPositions: InterpolantSamples,
     sampleValues: InterpolantSamples,
@@ -387,12 +418,14 @@ export class QuaternionLinearInterpolant extends Interpolant {
   }
 
   protected interpolate(i1: number, t0: number, t: number, t1: number): InterpolantBuffer {
-    const size = this.valueSize, values = this.sampleValues, result = this.resultBuffer;
+    const size = this.valueSize, result = this.resultBuffer;
     const alpha = (t - t0) / (t1 - t0);
     for (let group = 0; group < size; group += 4) {
       const a = (i1 - 1) * size + group, b = i1 * size + group;
-      const ax = values[a]!, ay = values[a + 1]!, az = values[a + 2]!, aw = values[a + 3]!;
-      let bx = values[b]!, by = values[b + 1]!, bz = values[b + 2]!, bw = values[b + 3]!;
+      this.readUnit(a, this.left);
+      this.readUnit(b, this.right);
+      const ax = this.left[0]!, ay = this.left[1]!, az = this.left[2]!, aw = this.left[3]!;
+      let bx = this.right[0]!, by = this.right[1]!, bz = this.right[2]!, bw = this.right[3]!;
       let cosine = ax * bx + ay * by + az * bz + aw * bw;
       // q and -q are the same rotation: flip one end to travel the shorter arc.
       if (cosine < 0) { cosine = -cosine; bx = -bx; by = -by; bz = -bz; bw = -bw; }
@@ -420,8 +453,18 @@ export class QuaternionLinearInterpolant extends Interpolant {
   }
 }
 
+export interface BezierHandleAdjustment {
+  readonly key: number;
+  readonly component: number;
+  readonly handle: "in" | "out";
+  readonly time: number;
+  readonly adjustedTime: number;
+}
+
 /** The two control-point arrays of `BezierInterpolant`. */
 export interface BezierInterpolantTangents {
+  /** Out-of-segment handle times are clamped by default. */
+  readonly handlePolicy?: "clamp" | "reject";
   /** Incoming handle of every key and component as `(time, value)` pairs: `keys * sampleSize * 2` numbers. */
   readonly inTangents?: InterpolantSamples;
   /** Outgoing handle of every key and component as `(time, value)` pairs: `keys * sampleSize * 2` numbers. */
@@ -455,6 +498,9 @@ export interface BezierInterpolantTangents {
  * ease.evaluate(0.25)[0]; // about 1.35: slower than the linear 2.5
  */
 export class BezierInterpolant extends Interpolant {
+  readonly handlePolicy: "clamp" | "reject";
+  /** Adjustments detected at import or most recent invalidate(). */
+  readonly adjustments: BezierHandleAdjustment[] = [];
   /** Incoming handles; see the class description for the layout. */
   inTangents?: InterpolantSamples;
   /** Outgoing handles; see the class description for the layout. */
@@ -470,6 +516,34 @@ export class BezierInterpolant extends Interpolant {
     super(parameterPositions, sampleValues, sampleSize, resultBuffer);
     this.inTangents = tangents.inTangents;
     this.outTangents = tangents.outTangents;
+    this.handlePolicy = tangents.handlePolicy ?? "clamp";
+    this.checkHandles();
+  }
+
+  override invalidate(): void {
+    super.invalidate();
+    this.checkHandles();
+  }
+
+  private checkHandles(): void {
+    this.adjustments.length = 0;
+    if (!this.inTangents || !this.outTangents) return;
+    const keys = this.parameterPositions;
+    for (let i = 1; i < keys.length; i++) {
+      for (const handle of ["in", "out"] as const) {
+        const key = handle === "in" ? i : i - 1;
+        const data = handle === "in" ? this.inTangents : this.outTangents;
+        for (let component = 0; component < this.valueSize; component++) {
+          const offset = 2 * (key * this.valueSize + component);
+          const time = data[offset]!;
+          if (!Number.isFinite(time) || !Number.isFinite(data[offset + 1])) throw new RangeError("Bezier handles must be finite pairs");
+          const adjustedTime = Math.min(keys[i]!, Math.max(keys[i - 1]!, time));
+          if (time === adjustedTime) continue;
+          if (this.handlePolicy === "reject") throw new RangeError(`Bezier ${handle} handle outside segment at key ${key}, component ${component}`);
+          this.adjustments.push({ key, component, handle, time, adjustedTime });
+        }
+      }
+    }
   }
 
   protected interpolate(i1: number, t0: number, t: number, t1: number): InterpolantBuffer {
@@ -488,7 +562,7 @@ export class BezierInterpolant extends Interpolant {
       // Clamping the handle times makes the time coordinate monotonic, so exactly one curve point has time t.
       const c1t = Math.min(t1, Math.max(t0, outTangents[out]!));
       const c2t = Math.min(t1, Math.max(t0, inTangents[into]!));
-      const u = solveBezierParameter(t0, c1t, c2t, t1, t, linear);
+      const u = solveBezierParameter(0, (c1t - t0) / span, (c2t - t0) / span, 1, linear, linear);
       const w = 1 - u;
       result[i] = w * w * w * v0 + 3 * w * w * u * outTangents[out + 1]! + 3 * w * u * u * inTangents[into + 1]! + u * u * u * v1;
     }

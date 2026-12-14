@@ -76,10 +76,13 @@ export class NURBSSurface {
     const tangentV = derivatives[0]![1]!;
     const scaleU = Math.max(Math.abs(tangentU.x), Math.abs(tangentU.y), Math.abs(tangentU.z));
     const scaleV = Math.max(Math.abs(tangentV.x), Math.abs(tangentV.y), Math.abs(tangentV.z));
-    if (scaleU === 0 || scaleV === 0) return Vector3.zero.clone();
+    if (scaleU === 0 || scaleV === 0) throw new RangeError("Degenerate surface normal at a zero tangent.");
     // Normalize the input magnitudes before the cross product; even finite
     // tangents can otherwise overflow or underflow when multiplied together.
-    return tangentU.divideScalar(scaleU).cross(tangentV.divideScalar(scaleV)).normalize();
+    const normal = tangentU.divideScalar(scaleU).cross(tangentV.divideScalar(scaleV));
+    const length = Math.hypot(normal.x, normal.y, normal.z);
+    if (!length) throw new RangeError("Degenerate surface normal at parallel tangents.");
+    return normal.divideScalar(length);
   }
 
   clone(): NURBSSurface {

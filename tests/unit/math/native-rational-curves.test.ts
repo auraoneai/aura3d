@@ -275,6 +275,6 @@ describe("native rational splines", () => {
     expect(() => new NURBSSurface(1, 1, linear, linear, [[point(0, 0, 0)], [point(0, 0, 0), point(0, 0, 0)]])).toThrow(/rectangular/i);
     expect(() => new NURBSVolume(1, 1, 1, linear, linear, linear, [[[point(0, 0, 0)]], []])).toThrow(/rectangular/i);
     const flat = new NURBSSurface(1, 1, linear, linear, [[point(1, 1, 1), point(1, 1, 1)], [point(1, 1, 1), point(1, 1, 1)]]);
-    expectVector(flat.getNormal(0.5, 0.5), [0, 0, 0]);
+    expect(() => flat.getNormal(0.5, 0.5)).toThrow(/degenerate/i);
   });
 });

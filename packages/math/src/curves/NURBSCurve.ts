@@ -94,11 +94,17 @@ function checkOrder(order: number): void {
 function sampleAxis(axis: RationalAxis, t: number, order: number): number[][] {
   checkOrder(order);
   if (!Number.isFinite(t)) throw new RangeError("Parameters must be finite.");
-  const { knots, degree, count, range } = axis;
+  const { range } = axis;
   const clamped = Math.max(0, Math.min(1, t));
   const span = range[1] - range[0];
   const u = clamped === 1 ? range[1] : Math.min(range[1], range[0] + clamped * span);
 
+  return basisAt(axis, u, order, span);
+}
+
+function spanAt(axis: RationalAxis, u: number): number {
+  const { knots, degree, count, range } = axis;
+  if (!Number.isFinite(u) || u < range[0] || u > range[1]) throw new RangeError("Parameter outside active knot domain");
   // Select a right-hand interval at interior knots. At the clipped endpoint,
   // evaluate the left-hand limit, including where it coincides with a knot.
   let interval = degree;
@@ -108,6 +114,12 @@ function sampleAxis(axis: RationalAxis, t: number, order: number): number[][] {
   } else {
     while (interval < count && knots[interval + 1]! <= u) interval += 1;
   }
+  return interval;
+}
+
+function basisAt(axis: RationalAxis, u: number, order: number, span: number): number[][] {
+  const { knots, degree, count } = axis;
+  const interval = spanAt(axis, u);
   const baseLength = knots.length - 1;
   let previous: number[][] = Array.from({ length: order + 1 }, () => Array<number>(baseLength).fill(0));
   previous[0]![interval] = 1;
@@ -134,6 +146,48 @@ function sampleAxis(axis: RationalAxis, t: number, order: number): number[][] {
   return previous.map((row) => row.slice(0, count));
 }
 
+/** Span index at a native knot parameter. Interior knots use the right limit. */
+export function findSpan(degree: number, u: number, knots: readonly number[]): number {
+  return spanAt(createRationalAxis(degree, knots, knots.length - degree - 1), u);
+}
+
+/** Rows 0..order contain derivatives in knot units for the degree + 1 local basis functions. */
+export function calcBasisFunctionDerivatives(span: number, u: number, degree: number, order: number, knots: readonly number[]): number[][] {
+  checkOrder(order);
+  const axis = createRationalAxis(degree, knots, knots.length - degree - 1);
+  if (span !== spanAt(axis, u)) throw new RangeError("Span does not contain the requested knot parameter");
+  return basisAt(axis, u, order, 1).map(row => row.slice(span - degree, span + 1));
+}
+
+export function calcBasisFunctions(span: number, u: number, degree: number, knots: readonly number[]): number[] {
+  return calcBasisFunctionDerivatives(span, u, degree, 0, knots)[0]!;
+}
+
+/** Homogeneous point (wx, wy, wz, w) before division by the rational denominator. */
+export function calcBSplinePoint(degree: number, knots: readonly number[], points: readonly RationalControlPoint[], u: number): RationalControlPoint {
+  const axis = createRationalAxis(degree, knots, points.length);
+  const basis = basisAt(axis, u, 0, 1)[0]!;
+  let x = 0, y = 0, z = 0, w = 0;
+  for (const [i, point] of copyRationalPoints(points).entries()) {
+    const weight = basis[i]! * point.w;
+    x += weight * point.x;
+    y += weight * point.y;
+    z += weight * point.z;
+    w += weight;
+  }
+  if (![x, y, z, w].every(Number.isFinite)) throw new RangeError("Homogeneous point exceeded finite numeric limits");
+  return { x, y, z, w };
+}
+
+/** Rational curve derivatives in native knot units, including the point at index 0. */
+export function calcNURBSDerivatives(degree: number, knots: readonly number[], points: readonly RationalControlPoint[], u: number, order: number): Vector3[] {
+  const axis = createRationalAxis(degree, knots, points.length);
+  checkOrder(order);
+  return evaluateRational([axis], copyRationalPoints(points), [u], [order], true).map(row => row[0]![0]!);
+}
+
+export const NURBSUtils = Object.freeze({ findSpan, calcBasisFunctions, calcBasisFunctionDerivatives, calcBSplinePoint, calcNURBSDerivatives });
+
 function binomial(n: number, k: number): number {
   let result = 1;
   for (let i = 1; i <= k; i += 1) result = result * (n - i + 1) / i;
@@ -149,9 +203,10 @@ export function evaluateRational(
   axes: readonly RationalAxis[],
   points: readonly RationalControlPoint[],
   parameters: readonly number[],
-  orders: readonly number[]
+  orders: readonly number[],
+  nativeUnits = false
 ): Vector3[][][] {
-  const basis = axes.map((axis, i) => sampleAxis(axis, parameters[i]!, orders[i]!));
+  const basis = axes.map((axis, i) => nativeUnits ? basisAt(axis, parameters[i]!, orders[i]!, 1) : sampleAxis(axis, parameters[i]!, orders[i]!));
   while (basis.length < 3) basis.push([[1]]);
   const [bu, bv, bw] = basis as [number[][], number[][], number[][]];
   const nu = axes[0]!.count;
@@ -237,6 +292,14 @@ export function evaluateRational(
   return result;
 }
 
+export interface NURBSCurveJSON {
+  readonly version: 1;
+  readonly degree: number;
+  readonly knots: readonly number[];
+  readonly range: RationalParameterRange;
+  readonly controlPoints: readonly RationalControlPoint[];
+}
+
 /**
  * A non-uniform rational B-spline curve in 3D. Parameters passed to `getPoint`
  * and its derivatives are normalized to [0, 1] and clamped; the optional
@@ -278,6 +341,17 @@ export class NURBSCurve extends CurveBase<Vector3> {
 
   getTangent(t: number): Vector3 {
     return this.getDerivative(t).normalize();
+  }
+
+  toJSON(): NURBSCurveJSON {
+    return { version: 1, degree: this.degree, knots: [...this.knots], range: [...this.range], controlPoints: this.controlPoints.map(point => ({ ...point })) };
+  }
+
+  static fromJSON(value: unknown): NURBSCurve {
+    const data = value as Partial<NURBSCurveJSON> | null;
+    if (!data || data.version !== 1 || typeof data.degree !== "number" || !Array.isArray(data.knots) ||
+      !Array.isArray(data.controlPoints) || !Array.isArray(data.range)) throw new RangeError("Invalid or unsupported NURBSCurve JSON version or fields");
+    return new NURBSCurve(data.degree, data.knots, data.controlPoints, { range: data.range });
   }
 
   clone(): this {

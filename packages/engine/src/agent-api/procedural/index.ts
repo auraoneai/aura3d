@@ -1,6 +1,6 @@
 export { seededRandom } from "./random.js";
-export { createSimplexNoise2D, createSimplexNoise3D, createFbm2D, createFbm3D } from "./noise.js";
-export type { Noise2D, Noise3D, FbmOptions } from "./noise.js";
+export { createSimplexNoise2D, createSimplexNoise3D, createSimplexNoise4D, createFbm2D, createFbm3D } from "./noise.js";
+export type { Noise2D, Noise3D, Noise4D, FbmOptions } from "./noise.js";
 export { Path2D, path2d } from "./path2d.js";
 export type { Path2DPointsOptions } from "./path2d.js";
 export { polylineCurve, catmullRomCurve, cubicBezierCurve, sampleCurve } from "./curves.js";

@@ -213,3 +213,47 @@ export function createFbm3D(seed = 0, options: FbmOptions = {}): Noise3D {
     return Math.max(-1, Math.min(1, sum / norm));
   };
 }
+
+/** A scalar field with four independent coordinates. */
+export type Noise4D = (x: number, y: number, z: number, w: number) => number;
+
+/**
+ * Seeded four-dimensional simplex noise. For a seamless animated 2D field,
+ * sample (x, y, cos(time), sin(time)) over one turn.
+ */
+export function createSimplexNoise4D(seed = 0): Noise4D {
+  const perm = permutation(seed);
+  const skew = (Math.sqrt(5) - 1) / 4;
+  const unskew = (1 - 1 / Math.sqrt(5)) / 4;
+  // Sine and cosine can miss an integer by a few ulps at full turns.
+  // Canonicalize those inputs before deciding simplex boundary ties.
+  const snap = (value: number) => Math.abs(value - Math.round(value)) <= 4 * Number.EPSILON ? Math.round(value) : value;
+  return (x, y, z, w) => {
+    x = snap(x); y = snap(y); z = snap(z); w = snap(w);
+    const s = skew * (x + y + z + w);
+    const i = Math.floor(x + s), j = Math.floor(y + s), k = Math.floor(z + s), l = Math.floor(w + s);
+    const t = unskew * (i + j + k + l);
+    const a = x - i + t, b = y - j + t, c = z - k + t, d = w - l + t;
+    // Ranks break ties in axis order. Each step advances one lattice axis.
+    const ra = +(a > b) + +(a > c) + +(a > d);
+    const rb = +(b >= a) + +(b > c) + +(b > d);
+    const rc = +(c >= a) + +(c >= b) + +(c > d);
+    const rd = 6 - ra - rb - rc;
+    let sum = 0;
+    for (let step = 0; step <= 4; step++) {
+      const threshold = 4 - step;
+      const di = +(ra >= threshold), dj = +(rb >= threshold), dk = +(rc >= threshold), dl = +(rd >= threshold);
+      const offset = step * unskew;
+      const dx = a - di + offset, dy = b - dj + offset, dz = c - dk + offset, dw = d - dl + offset;
+      const falloff = 0.6 - dx * dx - dy * dy - dz * dz - dw * dw;
+      if (falloff <= 0) continue;
+      const hash = perm[(i & 255) + di + perm[(j & 255) + dj + perm[(k & 255) + dk + perm[(l & 255) + dl]!]!]!]!;
+      // The 32 gradients are permutations of (0, ±1, ±1, ±1).
+      const omit = (hash >> 3) & 3;
+      const first = omit === 0 ? dy : dx, second = omit <= 1 ? dz : dy, third = omit <= 2 ? dw : dz;
+      const dot = (hash & 4 ? -first : first) + (hash & 2 ? -second : second) + (hash & 1 ? -third : third);
+      sum += falloff ** 4 * dot;
+    }
+    return 27 * sum;
+  };
+}

@@ -154,6 +154,8 @@ export class Box3 {
     return this.expandByVector({ x: scalar, y: scalar, z: scalar });
   }
 
+  /** Precise mode transforms individual mesh vertices. Instances always use
+   * refreshed aggregate bounds, which can overestimate rotated geometry. */
   expandByObject(object: Box3ObjectLike, precise = false): this {
     object.updateWorldMatrix(true, false);
     const geometry = object.geometry;
@@ -172,7 +174,7 @@ export class Box3 {
     } else {
       let box: Box3Like | null | undefined;
       if (object.boundingBox !== undefined) {
-        if (object.boundingBox === null) object.computeBoundingBox?.();
+        if (object.isInstancedMesh || object.boundingBox === null) object.computeBoundingBox?.();
         box = object.boundingBox;
       }
       if (!box && geometry) {
