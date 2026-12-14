@@ -2809,7 +2809,7 @@ export function createAuraAppWithPhysicsWorldAccess(
         ? { ...report, renderer: { ...report.renderer, outputColorSpace: "unknown" as const } }
         : report;
       for (const section of diagnosticsSectionsAll()) {
-        const collected = sanitizeDiagnosticValue(section.collect(app));
+        const collected = sanitizeDiagnosticValue(section.collect(app, outputUnavailable || rendererSnapshot.backendSelection?.deviceLost ? undefined : rendererSnapshot));
         // A queued async step can be busy before the device has a frame token.
         // Do not let the output section expose its prior canvas/pass as current
         // when the main renderer report has already masked that observation.

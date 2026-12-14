@@ -45,6 +45,17 @@ describe("H0: the v2 field allowlist admits outline targets", () => {
 });
 
 describe("H1: the compiled outline carries the target match keys", () => {
+  test("hidden ink is opt-in and lowers CSS alpha on the strict v2 chain", () => {
+    recordAuthoredPostContext({ flags: resolveQrFlags({ options: ["post"] }), options: {} });
+    const authored = { targets: ["rider"], hiddenInkColor: "rgba(17, 34, 51, 0.5)" };
+    expect(validatePostEffectNode(outlineOf(authored))).toEqual([]);
+    const options = createProductionRuntimePostprocess(targetScene(authored), [], 64, 64);
+    expect(options.outline).toMatchObject({ targets: ["rider"], hiddenInkColor: [17, 34, 51, 128] });
+    expect(validatePostEffectNode(outlineOf({ hiddenInkColor: "#123456" }))).toContainEqual(
+      expect.objectContaining({ code: "POST_FIELD_UNSUPPORTED", field: "hiddenInkColor" })
+    );
+  });
+
   test("targets compile to node names plus model ids, flag-on and flag-off", () => {
     recordAuthoredPostContext({ flags: resolveQrFlags({ options: ["post"] }), options: {} });
     const v2 = createProductionRuntimePostprocess(targetScene({ width: 2, targets: ["rider", "hero"] }), [], 64, 64);

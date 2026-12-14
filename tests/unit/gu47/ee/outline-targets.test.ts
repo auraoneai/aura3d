@@ -121,6 +121,23 @@ describe("GU47 E-E outline targets: the mask holds only target items", () => {
     expect(record).toMatchObject({ inked: false, maskItems: [] });
   });
 
+  it("binds hidden ink on the existing draw only when scene depth is available", () => {
+    const device = new MockRenderDevice();
+    const pass = new OutlineTargetPass(device);
+    const target = device.createRenderTarget({ width: 8, height: 8, depth: "texture" });
+    const inputs = {
+      items: SCENE, targets: ["rider"], viewProjectionMatrix: IDENTITY, width: 8, height: 8,
+      hiddenInkColor: [0, 255, 0, 128] as const, opacity: 0.5, output: null
+    };
+    device.beginFrame(8, 8);
+    expect(pass.execute({ ...inputs, sceneDepth: target.depthTexture }).occlusion).toBe("scene-depth");
+    const ink = device.drawCommands.at(-1)!;
+    expect(ink.uniforms!.get("u_outlineHiddenColor")).toEqual([0, 1, 0, 64 / 255]);
+    expect(pass.execute(inputs).occlusion).toBe("none");
+    expect(device.drawCommands.at(-1)!.uniforms!.get("u_outlineHiddenColor")).toEqual([0, 1, 0, 0]);
+    device.endFrame();
+  });
+
   it("the ink program carries its marker, samples the mask and the scene depth, and loops at most 6 px", () => {
     expect(OUTLINE_TARGET_MASK_LABEL).toBe("a3d.gu47.outlineTargetMask");
     for (const source of [OUTLINE_TARGET_SHADER_SOURCES.vertex, OUTLINE_TARGET_SHADER_SOURCES.fragment]) {

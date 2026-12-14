@@ -13,6 +13,7 @@ import { resolveQrFlags } from "../../contracts/flags.js";
 import type { AuraLookDiagnostics, AuraLookLintContext } from "../../contracts/looks.js";
 import { lookLint } from "../../contracts/looks.js";
 import { looks, resolveLookExpansion } from "./looks.js";
+import { createLookReport } from "./lookReport.js";
 
 const EMPTY_LOOK_DIAGNOSTICS: AuraLookDiagnostics = {
   id: null,
@@ -33,7 +34,7 @@ export const lookDiagnosticsSection: DiagnosticsSection<AuraLookDiagnostics> = {
   owner: "prd13",
   flag: "A3D_QR_LOOKS",
 
-  collect(app: AuraApp): AuraLookDiagnostics {
+  collect(app: AuraApp, renderer): AuraLookDiagnostics {
     const flags = sectionFlags();
     if (!flags.on("A3D_QR_LOOKS")) return EMPTY_LOOK_DIAGNOSTICS;
     const snapshot = app.scene;
@@ -53,7 +54,8 @@ export const lookDiagnosticsSection: DiagnosticsSection<AuraLookDiagnostics> = {
       id: looks.resolveDefault(snapshot).id,
       expansion,
       missingContracts,
-      lint: lookLint(snapshot, lintContext)
+      lint: lookLint(snapshot, lintContext),
+      report: createLookReport(snapshot, renderer?.environment)
     };
   }
 };

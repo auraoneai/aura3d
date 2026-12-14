@@ -48,6 +48,7 @@ export interface LookCaptureResult {
   readonly outDir: string;
   readonly pngs: readonly string[];
   readonly appliedLookPath?: string;
+  readonly lookReportPath?: string;
   readonly lintPath?: string;
   readonly lintErrors: number;
   readonly error?: string;
@@ -111,9 +112,10 @@ function collectPngs(dir: string): string[] {
  * writes lint findings into the report), then any lint.json/appLook.json the
  * artifact already carried.
  */
-function emitLookReports(outDir: string): { appliedLookPath?: string; lintPath?: string; lintErrors: number } {
+function emitLookReports(outDir: string): { appliedLookPath?: string; lookReportPath?: string; lintPath?: string; lintErrors: number } {
   let appliedLook: unknown;
   let lint: unknown;
+  let lookReport: unknown;
   const screenshotJson = join(outDir, "screenshot.json");
   if (existsSync(screenshotJson)) {
     try {
@@ -121,6 +123,7 @@ function emitLookReports(outDir: string): { appliedLookPath?: string; lintPath?:
       const profile = report.profile ?? {};
       appliedLook = profile.appliedLook ?? profile.look;
       lint = profile.lint;
+      lookReport = (profile.look as { report?: unknown } | undefined)?.report;
     } catch { /* tolerate malformed report; emit empty files below */ }
   }
   for (const name of ["appliedLook.json", "applied-look.json"]) {
@@ -137,9 +140,12 @@ function emitLookReports(outDir: string): { appliedLookPath?: string; lintPath?:
   writeFileSync(appliedLookPath, `${JSON.stringify(appliedLook ?? {}, null, 2)}\n`);
   const lintPath = join(outDir, "lint.json");
   writeFileSync(lintPath, `${JSON.stringify(lint ?? { findings: [] }, null, 2)}\n`);
+  const lookReportPath = (lookReport as { schema?: string } | undefined)?.schema === "aura3d.look-report/1"
+    ? join(outDir, "lookReport.json") : undefined;
+  if (lookReportPath) writeFileSync(lookReportPath, `${JSON.stringify(lookReport, null, 2)}\n`);
   const findings = (lint as { findings?: { severity?: string }[] } | undefined)?.findings ?? [];
   const lintErrors = findings.filter((finding) => finding.severity === "error").length;
-  return { appliedLookPath, lintPath, lintErrors };
+  return { appliedLookPath, ...(lookReportPath ? { lookReportPath } : {}), lintPath, lintErrors };
 }
 
 export async function runLookCapture(argv: readonly string[], io: { readonly cwd: string; stdout(s: string): void; stderr(s: string): void }, deps: LookCaptureDeps = {}): Promise<number> {
@@ -169,6 +175,7 @@ export async function runLookCapture(argv: readonly string[], io: { readonly cwd
       if (!result.ok) io.stderr(result.error ?? "capture failed");
       for (const png of result.pngs) io.stdout(`png: ${png}`);
       if (result.appliedLookPath) io.stdout(`appliedLook: ${result.appliedLookPath}`);
+      if (result.lookReportPath) io.stdout(`lookReport: ${result.lookReportPath}`);
       if (result.lintPath) io.stdout(`lint: ${result.lintPath} (${result.lintErrors} error findings — reported, not gating)`);
     }
     // Spec: exit 0 on completed capture even when lint has errors.

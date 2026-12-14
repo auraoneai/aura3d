@@ -91,6 +91,15 @@ describe("lookLint §6.2 rules (T1.4)", () => {
     expect(codes(snap([dir(), env()]), { ...CTX, appliedLook: appliedLook({ environment: { specularIntensity: 0, diffuseIntensity: 0, background: "color" } }) })).toContain("look/no-ibl");
   });
 
+  it("look/no-ibl separates missing authoring from unverified runtime and accepts diffuse-only lighting", () => {
+    expect(lookLint(snap([dir()]), CTX)).toContainEqual(expect.objectContaining({
+      code: "look/no-ibl", message: expect.stringContaining("runtime image-based lighting is unverified")
+    }));
+    expect(codes(snap([dir(), lookNode("outdoor-day")]))).not.toContain("look/no-ibl");
+    const diffuseOnly = appliedLook({ environment: { specularIntensity: 0, diffuseIntensity: 1, background: "hdri" } });
+    expect(codes(snap([dir(), env()]), { ...CTX, appliedLook: diffuseOnly })).not.toContain("look/no-ibl");
+  });
+
   it("look/weak-shadow fires without a shadow caster, quiet with shadow:true", () => {
     expect(codes(snap([dir(false), env()]))).toContain("look/weak-shadow");
     expect(codes(snap([dir(true), env()]))).not.toContain("look/weak-shadow");

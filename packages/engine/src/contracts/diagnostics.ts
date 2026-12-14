@@ -6,6 +6,7 @@
 import type { RegistryEntry } from "@aura3d/rendering/contracts";
 import { createRegistry } from "@aura3d/rendering/contracts";
 import type { AuraApp } from "../agent-api/nodes/types/runtime.js";
+import type { AuraRendererDiagnosticReport } from "../agent-api/nodes/types.js";
 import type { AuraPostPresetId } from "./post";
 
 /**
@@ -21,7 +22,7 @@ export interface AppliedLookReport { readonly exposure: number; readonly toneMap
  * name or label of the shadow caster. `strength` is always `null` in the report the engine builds.
  */
 export interface ShadowReport { readonly mapRendered: boolean; readonly mapSampled: boolean; readonly mapSize: number | null; readonly strength: number | null; readonly casterName: string | null; }
-export interface DiagnosticsSection<T = unknown> extends RegistryEntry { readonly id: string; readonly key: AuraDiagnosticsSectionKey; collect(app: AuraApp): T; }
+export interface DiagnosticsSection<T = unknown> extends RegistryEntry { readonly id: string; readonly key: AuraDiagnosticsSectionKey; collect(app: AuraApp, renderer?: AuraRendererDiagnosticReport): T; }
 export type AuraDiagnosticsSectionKey =
   | "output" | "resolution" | "programs" | "frameAllocations"            // PRD 01
   | "lighting" | "shadows"                                               // PRD 02
