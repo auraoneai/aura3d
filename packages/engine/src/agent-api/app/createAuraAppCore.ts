@@ -2184,7 +2184,14 @@ export function createAuraAppWithPhysicsWorldAccess(
           if (rendererBackend) readiness.renderer.settle({ state: "ready", stage: "renderer", backend: rendererBackend });
           if (firstFrameBackend) readiness.firstFrame.settle({ state: "ready", stage: "first-frame", backend: firstFrameBackend });
           settleMount();
-          markRouteReady(snapshot, diagnosticsState);
+          // 6.0: the page-level route marker (`data-aura3d-ready`, `__AURA3D_ROUTE_READY__`) means "a complete frame is
+          // on screen", not "mount finished". The frame loop settles first-frame only after a frame with no pending
+          // draws (or its 15 s cap), so a cold shader cache no longer publishes ready over a black canvas.
+          void readiness.firstFrame.promise.then((outcome) => {
+            if (mountReadiness !== readiness) return;
+            if (outcome.state === "ready") markRouteReady(snapshot, diagnosticsState);
+            else if (outcome.state === "failed") markRouteError(snapshot, diagnosticsState);
+          });
         })
         .catch((error: unknown) => {
           markTiming("a3d:mount:catch");

@@ -12,6 +12,7 @@ A major release for one deliberate default change: the visual capabilities added
 
 Every default that changed, with the opt-out that restores the 5.9 picture. An explicit app setting always wins over a default.
 
+- **Readiness means a complete frame.** `app.readiness({ stage: "first-frame" })`, `game.ready()` and the page-level route marker (`data-aura3d-ready`, `window.__AURA3D_ROUTE_READY__`) settle only after a frame with no draws pending on shader compilation, capped at 15 s. In 5.9, a cold shader cache could publish ready over a black canvas (Bank Shot). Code that read the marker as "mount finished" should await `app.ready()` instead.
 | Feature | 5.9.1 default | 6.0 default | Opt-out (restores 5.9) |
 | --- | --- | --- | --- |
 | Screen-space ambient occlusion (GTAO, post stage S2; intensity 0.6, radius 0.5 m) | Off unless `effects.ambientOcclusion()` or a look | On from the `medium` tier (2 directions, half resolution), `high` (4 directions, half resolution), `ultra` (full resolution, temporal). Off on `low` and `quality: "safe-basic"` | `effects: { ambientOcclusion: false }` |

@@ -111,6 +111,8 @@ describe("a frame with draws waiting on programs is not the first presented fram
     await ticks();
     expect(firstFrame).toBeUndefined();
     expect(app.diagnostics().drawCalls).toBe(0);
+    // 6.0: the page-level route marker waits for the first complete frame too.
+    expect((window as unknown as { __AURA3D_ROUTE_READY__?: unknown }).__AURA3D_ROUTE_READY__).toBeUndefined();
 
     renderer.incomplete = false;
     renderer.frames.push(() => 40);
@@ -118,6 +120,7 @@ describe("a frame with draws waiting on programs is not the first presented fram
     await ticks();
     expect(firstFrame).toMatchObject({ state: "ready", stage: "first-frame" });
     expect(app.diagnostics().drawCalls).toBe(40);
+    expect((window as unknown as { __AURA3D_ROUTE_READY__?: { status: string } }).__AURA3D_ROUTE_READY__).toMatchObject({ status: "ready" });
 
     // After the first complete frame, a later frame that pops in a new program keeps its real draw count.
     renderer.incomplete = true;
