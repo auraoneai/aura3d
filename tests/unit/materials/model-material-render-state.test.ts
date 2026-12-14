@@ -7,6 +7,7 @@
 import { describe, expect, it } from "vitest";
 import { model } from "../../../packages/engine/src/agent-api/nodes/model";
 import { material } from "../../../packages/engine/src/agent-api/nodes/material";
+import { texture } from "../../../packages/engine/src/agent-api/nodes/texture";
 import { applyModelTintBridge } from "../../../packages/engine/src/agent-api/compiler/modelMaterials";
 import { modelRenderStateOverrides } from "../../../packages/engine/src/agent-api/compiler/modelRenderState";
 import { applyMaterialOverrides, lowerModelMaterialOverrides, snapshotMaterials, type TypedGLBActorMaterialOverride } from "../../../packages/engine/src/production-runtime/ModelMaterialOverrides";
@@ -32,6 +33,17 @@ const loadedState = (name: string, options: Parameters<typeof model>[1], extra: 
   validateRenderState({ ...DEFAULT_RENDER_STATE, ...renderStateForGLTFMaterial(gltfMaterial(name, extra), loaderOverrides(options)) });
 
 describe("imported models: render-state options on the whole model", () => {
+  it("enables blending for an alpha map without replacing named render-state options", () => {
+    const alphaMap = texture.data({ width: 1, height: 1, data: new Uint8Array([0, 128, 0, 255]) });
+    const options = {
+      material: material.pbr({ alphaMap }),
+      materialOverrides: [{ target: "Decal", depthWrite: true, side: "double" }]
+    } as const;
+    expect(loadedState("Body", options)).toMatchObject({ blend: true, depthWrite: false, cullMode: "back" });
+    expect(loadedState("Decal", options)).toMatchObject({ blend: true, depthWrite: true, cullMode: "none" });
+    expect(loadedState("Body", { material: { alphaMap, unlit: true } })).toMatchObject({ blend: false, depthWrite: true });
+  });
+
   it("a model without the options hands the loader no render-state override", () => {
     expect(loaderOverrides({})).toEqual([]);
     expect(loaderOverrides({ material: material.pbr({ color: "#ff0000", roughness: 0.4 }) })).toEqual([]);

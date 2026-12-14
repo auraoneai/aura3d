@@ -24,7 +24,7 @@ const OPTION_REASON = "model material render-state option";
 const EVERY_MATERIAL = /^/;
 
 /** A source of render-state options: an entry of `materialOverrides`, or the model's own `material` spec. */
-type ModelRenderOptionSource = MaterialRenderOptionSource & { readonly opacity?: number };
+type ModelRenderOptionSource = MaterialRenderOptionSource & Pick<AuraMaterialSpec, "opacity" | "alphaMap" | "unlit">;
 
 /**
  * Lower the explicitly authored state. Opacity remains separate until the
@@ -42,7 +42,7 @@ function modelRenderStateFor(
     : authored;
   const patch = lowerMaterialRenderOptions(source, owner, "triangles", true);
   const state: Record<string, unknown> = { ...patch };
-  if (patch.blendMode !== undefined) state.blend = true;
+  if (patch.blendMode !== undefined || (source.alphaMap !== undefined && source.unlit !== true)) state.blend = true;
   if (source.depthWrite !== undefined) {
     if (typeof source.depthWrite !== "boolean") throw new RangeError(`${owner}: depthWrite must be a boolean`);
     state.depthWrite = source.depthWrite;
