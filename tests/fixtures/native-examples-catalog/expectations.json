@@ -1500,7 +1500,7 @@
         },
         {
           "path": "packages/engine/src/agent-api/compiler/renderer.ts",
-          "sha256": "20207a40e808a40cda31772ca61f0e3d7605469048c284706d65577227d7236f"
+          "sha256": "59907f02addc378bbcdc4c968c636cc7d0813458e9bfa30445e5d86e2f4c9a16"
         },
         {
           "path": "packages/engine/src/agent-api/compiler/compileScene.ts",
@@ -3089,7 +3089,7 @@
       },
       "source": {
         "path": "apps/showcase-bunker-zero/src/main.ts",
-        "sha256": "0b343aa686deafa1821e2df45385ae51157c928007d31bb75e863b3c60301748"
+        "sha256": "73fc27a98dedbe1edb9b39cdfc70a87f1903f4cd3ca50e4776543fe4dfeb2d93"
       },
       "sourceDependencies": [
         {
@@ -3098,7 +3098,7 @@
         },
         {
           "path": "apps/showcase-bunker-zero/src/art/look.ts",
-          "sha256": "4cf84a73130b7a90ca59c81578236329796ea26033463d04947e0ec2e4062553"
+          "sha256": "86f6770eb44ee2728ee7cf9155fc009135f3a3023ba891e185f634725972532e"
         },
         {
           "path": "apps/showcase-bunker-zero/src/art/motion.ts",

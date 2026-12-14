@@ -1669,6 +1669,10 @@ export async function createProductionRuntimeSceneRenderer(
       deviceLost() {
         return productionRenderer.isDeviceLost();
       },
+      presentationIncomplete() {
+        const pending = latestDeviceDiagnostics.pendingProgramDraws;
+        return !disposed && pending !== undefined && (pending.presentationHeld === true || pending.count > 0);
+      },
       onResourceChange(listener) {
         if (disposed) return () => {};
         const notify = (): void => { if (!disposed) { invalidateBenchmarkFrame(); listener(); } };
