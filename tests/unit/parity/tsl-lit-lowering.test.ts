@@ -26,7 +26,7 @@ function operations(node: Node, seen = new Set<string>(), visited = new Set<Node
 /** The operations the shader graph adapter has (packages/engine/src/agent-api/nodes/shaderGraph.ts, TSL_OP). */
 const GRAPH_OPERATIONS = new Set(["add", "sub", "mul", "div", "min", "max", "pow", "dot", "cross", "distance", "atan2", "step", "mod", "sin", "cos", "tan", "abs",
   "sign", "sqrt", "exp", "log", "fract", "floor", "ceil", "saturate", "oneMinus", "negate", "normalize", "length", "mix", "smoothstep", "clamp", "select",
-  "lessThan", "greaterThan", "equal"]);
+  "lessThan", "greaterThan", "equal", "dFdx", "dFdy"]);
 
 describe("tsl rewrite for the shader graph", () => {
   const scalar: readonly [string, (value: Node) => Node, number, number][] = [
@@ -175,6 +175,22 @@ describe("lit node materials accept the rewritten functions", () => {
     }
   });
 
+  it("lowers lit fwidth to the sum of absolute derivatives on both backends", () => {
+    const width = tsl.fwidth(u());
+    expect(operations(lowered(width))).toEqual(new Set(["add", "abs", "dFdx", "dFdy"]));
+    const spec = lit("roughnessNode", width);
+    expect(spec.custom?.glsl.fragment).toMatch(/abs\(dFdx\(.+\)\) \+ abs\(dFdy\(/);
+    expect(spec.custom?.wgsl?.fragment).toMatch(/abs\(dpdx\(.+\)\) \+ abs\(\(-dpdy\(/);
+  });
+
+  it("uses screen-space derivatives for the tangent frame of a lit normal map", () => {
+    const spec = lit("normalNode", tsl.normalMap(tsl.vec3(0.5, 0.5, 1)));
+    expect(spec.custom?.glsl.fragment).toContain("dFdx(auraGraph_positionWorld)");
+    expect(spec.custom?.glsl.fragment).toContain("dFdy(auraGraph_uv0)");
+    expect(spec.custom?.wgsl?.fragment).toContain("dpdx(auraGraph_positionWorld)");
+    expect(spec.custom?.wgsl?.fragment).toContain("(-dpdy(auraGraph_uv0))");
+  });
+
   it("still names what a lit material cannot express", () => {
     const failure = (slot: string, node: unknown): string => {
       try { lit(slot, node); } catch (error) { return `${(error as Error).name}: ${(error as Error).message.split("\n")[0]}`; }
@@ -182,8 +198,6 @@ describe("lit node materials accept the rewritten functions", () => {
     };
     expect(failure("roughnessNode", tsl.hash(u()))).toMatch(/^ShaderGraphError: legacy-unsupported: TSL operation hash/);
     expect(failure("roughnessNode", tsl.noise(tsl.uv()))).toMatch(/^ShaderGraphError: legacy-unsupported: TSL operation hash/);
-    expect(failure("roughnessNode", tsl.dFdx(u()))).toMatch(/^ShaderGraphError: legacy-unsupported: TSL operation dFdx/);
-    expect(failure("normalNode", tsl.normalMap(tsl.vec3(0.5, 0.5, 1)))).toMatch(/^ShaderGraphError: legacy-unsupported/);
     expect(failure("emissiveNode", tsl.mat3(u()).mul(tsl.vec3(1, 1, 1)))).toMatch(/^ShaderGraphError: legacy-unsupported: node type mat3/);
     expect(failure("emissiveNode", tsl.vec3(tsl.screenUV, 0))).toMatch(/^ShaderGraphError: legacy-unsupported: TSL accessor screenCoordinate/);
     expect(failure("emissiveNode", tsl.vertexColor().rgb)).toMatch(/^ShaderGraphError: legacy-unsupported: TSL accessor vertexColor/);
