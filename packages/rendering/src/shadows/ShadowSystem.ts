@@ -532,7 +532,8 @@ export class Prd02ShadowSystem {
     viewProjection: Float32Array,
     cameraPosition: readonly [number, number, number] | undefined,
     timeSeconds: number | undefined,
-    scissor?: { x: number; y: number; width: number; height: number }
+    scissor?: { x: number; y: number; width: number; height: number },
+    cullFixedShadowInstances = false
   ) {
     return {
       casters,
@@ -544,6 +545,7 @@ export class Prd02ShadowSystem {
       variantResolver: resolve,
       depthVariantFeatures: this.depthFeatures,
       shadowCasterSide: true,
+      cullFixedShadowInstances,
       ...(scissor ? { scissor } : {})
     };
   }
@@ -583,8 +585,9 @@ export class Prd02ShadowSystem {
     const cascades = new Map<number, PreparedShadowDraw>();
     const tiles: PreparedShadowDraw[] = [];
     const all: PreparedShadowDraw[] = [];
-    const prepare = (passCasters: readonly RenderItem[], viewProjection: Float32Array, size: number, scissor?: AtlasTile["scissor"]): PreparedShadowDraw => {
-      const pass = new DepthPass(this.depthPassOptions(passCasters, resolve, viewProjection, cameraPosition, timeSeconds, scissor));
+    const prepare = (passCasters: readonly RenderItem[], viewProjection: Float32Array, size: number, scissor?: AtlasTile["scissor"],
+      cullFixedShadowInstances = false): PreparedShadowDraw => {
+      const pass = new DepthPass(this.depthPassOptions(passCasters, resolve, viewProjection, cameraPosition, timeSeconds, scissor, cullFixedShadowInstances));
       const context = { device: this.device, width: size, height: size };
       const plan = pass.prepare(context);
       const draw = { pass, plan, context };
@@ -595,7 +598,8 @@ export class Prd02ShadowSystem {
     try {
       for (const fit of fits) {
         const fitCasters = cascadeCasterLists.get(fit.index) ?? casters;
-        cascades.set(fit.index, prepare(fitCasters, fit.drawViewProjection, this.config.mapSize));
+        cascades.set(fit.index, prepare(fitCasters, fit.drawViewProjection, this.config.mapSize, undefined,
+          this.device.kind === "webgl2" && this.config.fit?.depth !== undefined));
       }
       for (const [index, tile] of this.lastTiles.entries()) tiles.push(prepare(this.lastTileCasters?.[index] ?? casters, tile.drawViewProjection, this.lastAtlasSize, tile.scissor));
       // A later preparation can invalidate an earlier plan through shared
@@ -636,7 +640,8 @@ export class Prd02ShadowSystem {
         else {
           const fitCasters = cascadeCasterLists.get(fit.index) ?? casters;
           if (fitCasters.length > 0) {
-            new DepthPass(this.depthPassOptions(fitCasters, resolve, fit.drawViewProjection, cameraPosition, timeSeconds))
+            new DepthPass(this.depthPassOptions(fitCasters, resolve, fit.drawViewProjection, cameraPosition, timeSeconds, undefined,
+              this.device.kind === "webgl2" && this.config.fit?.depth !== undefined))
               .execute({ device: this.device, width: this.config.mapSize, height: this.config.mapSize });
           }
         }

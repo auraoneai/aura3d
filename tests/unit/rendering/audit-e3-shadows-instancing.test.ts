@@ -336,7 +336,7 @@ describe("SI-6: dense depth draws keep one instance buffer per caster", () => {
   const library = createLeanCoreShaderLibrary();
   registerPrd02DepthShader(library);
 
-  function drawCascades(device: MockRenderDevice, casters: readonly RenderItem[], cascades: number): void {
+  function drawCascades(device: MockRenderDevice, casters: readonly RenderItem[], cascades: number, cullFixedShadowInstances = false): void {
     device.beginFrame(64, 64);
     for (let c = 0; c < cascades; c += 1) {
       new DepthPass({
@@ -344,7 +344,8 @@ describe("SI-6: dense depth draws keep one instance buffer per caster", () => {
         shaderLibrary: library,
         viewProjectionMatrix: Float32Array.from(identityMat4()),
         variantResolver: variant,
-        depthVariantFeatures: prd02DepthFeatures()
+        depthVariantFeatures: prd02DepthFeatures(),
+        cullFixedShadowInstances
       }).execute({ device, width: 64, height: 64 } as never);
     }
     device.endFrame();
@@ -357,6 +358,15 @@ describe("SI-6: dense depth draws keep one instance buffer per caster", () => {
     label: `forest-${offset}`,
     castShadow: true
   }) as unknown as RenderItem;
+
+  it("keeps a compacted fixed shadow draw instanced, even below the uniform batch size", () => {
+    const device = new MockRenderDevice();
+    const caster = forest(2000);
+    drawCascades(device, [caster, { ...forest(2000, 10), frustumCulled: false }, forest(2000, 20)], 1, true);
+    expect(device.drawCommands.map(({ instanceCount }) => instanceCount)).toEqual([2, 2000]);
+    expect(device.drawCommands[0]!.instanceAttributes).toHaveLength(4);
+    expect(caster.instanceTransforms).toHaveLength(2000 * 16);
+  });
 
   it("three cascades over five frames create one buffer and upload once", () => {
     const device = new MockRenderDevice();

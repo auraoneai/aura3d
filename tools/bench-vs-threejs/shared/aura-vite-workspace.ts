@@ -40,7 +40,8 @@ const extra: Array<[string, string]> = [
   ["@aura3d/engine/game", "./packages/game/src/index.ts"],
   ["@aura3d/game", "./packages/game/src/index.ts"]
 ];
-const entries = [...extra.filter(([find]) => !generated.some(([f]) => f === find)), ...generated];
+const entries = [...extra.filter(([find]) => !generated.some(([f]) => f === find)), ...generated]
+  .sort(([a], [b]) => b.length - a.length);
 
 export default defineConfig({
   plugins: [nodeBuiltinStubs(), decoders()],

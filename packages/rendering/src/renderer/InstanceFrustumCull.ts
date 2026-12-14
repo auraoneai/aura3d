@@ -1,5 +1,5 @@
 /**
- * Per-instance frustum culling for large instanced draws (forward pass, main camera only).
+ * Per-instance frustum culling for large instanced draws.
  *
  * A 10,000-instance forest submits every instance to the GPU even though a third of them are behind or beside the camera; on a software
  * rasteriser the vertex stage alone for those instances dominates the frame. This compacts the instance matrices (and colours) to the ones
@@ -198,8 +198,64 @@ export function cullInstancesToFrustum(input: InstanceFrustumCullInput): Instanc
   }
   for (let k = 0; k < kept; k += 1) {
     const i = keepScratch[k]!;
-    outTransforms.set(transforms.subarray(i * 16, i * 16 + 16), k * 16);
-    if (outColors !== undefined && colors !== undefined) outColors.set(colors.subarray(i * 4, i * 4 + 4), k * 4);
+    for (let j = 0; j < 16; j += 1) outTransforms[k * 16 + j] = transforms[i * 16 + j]!;
+    if (outColors !== undefined && colors !== undefined) {
+      for (let j = 0; j < 4; j += 1) outColors[k * 4 + j] = colors[i * 4 + j]!;
+    }
   }
   return { transforms: outTransforms, ...(outColors ? { colors: outColors } : {}), count: kept, total };
+}
+
+/**
+ * Compacts matrix-only draws against a fixed GL shadow box. Project the
+ * support interval of the geometry's AABB onto each clip axis, in instance
+ * space, so even non-uniform scales and shear cannot clip a visible caster.
+ * The result is borrowed until the next instance cull.
+ */
+export function cullInstancesToShadowBox(
+  transforms: Float32Array,
+  bounds: InstanceFrustumCullInput["bounds"],
+  mvp: ArrayLike<number>,
+  geometryMatrix: ArrayLike<number>
+): Float32Array {
+  const affine = (m: ArrayLike<number>, o: number): boolean =>
+    m[o + 3] === 0 && m[o + 7] === 0 && m[o + 11] === 0 && m[o + 15] === 1;
+  if (!affine(mvp, 0) || !affine(geometryMatrix, 0) || transforms.length % 16 !== 0) return transforms;
+  const x = (bounds.min[0]! + bounds.max[0]!) * 0.5;
+  const y = (bounds.min[1]! + bounds.max[1]!) * 0.5;
+  const z = (bounds.min[2]! + bounds.max[2]!) * 0.5;
+  const hx = (bounds.max[0]! - bounds.min[0]!) * 0.5;
+  const hy = (bounds.max[1]! - bounds.min[1]!) * 0.5;
+  const hz = (bounds.max[2]! - bounds.min[2]!) * 0.5;
+  if (!(hx >= 0 && hy >= 0 && hz >= 0)) return transforms;
+  const g = geometryMatrix;
+  const count = transforms.length / 16;
+  if (keepScratch.length < count) keepScratch = new Uint32Array(count);
+  let kept = 0;
+  for (let i = 0; i < count; i += 1) {
+    const o = i * 16;
+    let outside = false;
+    if (affine(transforms, o)) for (let axis = 0; axis < 3; axis += 1) {
+      const a = mvp[axis]!, b = mvp[axis + 4]!, c = mvp[axis + 8]!;
+      const r0 = a * transforms[o]! + b * transforms[o + 1]! + c * transforms[o + 2]!;
+      const r1 = a * transforms[o + 4]! + b * transforms[o + 5]! + c * transforms[o + 6]!;
+      const r2 = a * transforms[o + 8]! + b * transforms[o + 9]! + c * transforms[o + 10]!;
+      const tx = r0 * g[0]! + r1 * g[1]! + r2 * g[2]!;
+      const ty = r0 * g[4]! + r1 * g[5]! + r2 * g[6]!;
+      const tz = r0 * g[8]! + r1 * g[9]! + r2 * g[10]!;
+      const center = tx * x + ty * y + tz * z + r0 * g[12]! + r1 * g[13]! + r2 * g[14]!
+        + a * transforms[o + 12]! + b * transforms[o + 13]! + c * transforms[o + 14]! + mvp[axis + 12]!;
+      const radius = Math.abs(tx) * hx + Math.abs(ty) * hy + Math.abs(tz) * hz;
+      // Keep a clip-space guard band for rounding in the GPU's matrix multiplication.
+      if (Number.isFinite(center + radius) && Math.abs(center) - radius > 1.001) { outside = true; break; }
+    }
+    if (!outside) keepScratch[kept++] = i;
+  }
+  if (kept === count) return transforms;
+  transformScratch = grown(transformScratch, kept * 16);
+  for (let i = 0; i < kept; i += 1) {
+    const offset = keepScratch[i]! * 16;
+    for (let j = 0; j < 16; j += 1) transformScratch[i * 16 + j] = transforms[offset + j]!;
+  }
+  return transformScratch.subarray(0, kept * 16);
 }
