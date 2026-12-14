@@ -81,14 +81,14 @@ describe("migrate three: specialized material guidance (WP-30)", () => {
     const source = [
       `import * as THREE from "three";`,
       ...cases.map(({ construct }) => `new THREE.${construct}();`),
-      "new THREE.PlaneHelper(plane);"
+      "new THREE.MMDLoader();"
     ].join("\n");
     const { code, rows, rewrittenConstructs } = emitMigratedSource(source);
     const report = buildMigrateReport(rows);
     expect(report.counts).toEqual({ exact: 0, approximate: 5, none: 1, pending: 0 });
-    expect(rows.map(({ construct }) => construct)).toEqual([...cases.map(({ construct }) => construct), "PlaneHelper"]);
-    expect(rows.at(-1)).toMatchObject({ construct: "PlaneHelper", line: 7, mapping: "none" });
-    expect(code).toContain("new THREE.PlaneHelper(plane)");
+    expect(rows.map(({ construct }) => construct)).toEqual([...cases.map(({ construct }) => construct), "MMDLoader"]);
+    expect(rows.at(-1)).toMatchObject({ construct: "MMDLoader", line: 7, mapping: "none" });
+    expect(code).toContain("new THREE.MMDLoader()");
     expect(rewrittenConstructs).toBe(5);
   });
 

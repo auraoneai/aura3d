@@ -4,7 +4,7 @@ Version: 5.6.0
 
 The capability-by-capability comparison against three.js 0.187.0 (r187) is the [parity matrix](../comparisons/threejs-r187-parity/README.md): 301 of 798 capabilities equivalent, 364 weaker, 86 missing, 47 not applicable, all measured on software rendering.
 
-Three.js is a rendering library; Aura3D is the complete engine around the renderer. Porting moves a project from hand-wired renderer code to a typed scene with assets, looks, effects, physics, a game kit and deploy checks built in. The codemod table (`packages/aura3d-cli/src/migrate-three/mappings.ts`) has 245 rows: 37 exact, 166 approximate, 42 none, 0 pending. The benchmark notes below were recorded on 2026-10-24.
+Three.js is a rendering library; Aura3D is the complete engine around the renderer. Porting moves a project from hand-wired renderer code to a typed scene with assets, looks, effects, physics, a game kit and deploy checks built in. The codemod table (`packages/aura3d-cli/src/migrate-three/mappings.ts`) has 256 rows: 37 exact, 205 approximate, 14 none, 0 pending. The benchmark notes below were recorded on 2026-10-24.
 
 ## What you get with Aura3D
 
@@ -63,7 +63,7 @@ Verdicts come straight from `mappings.ts`. `exact` means the target behaves the 
 | 13 | `MeshPhysicalMaterial` | `material.physical(...)` | approximate | |
 | 14 | `MeshBasicMaterial`, `MeshLambertMaterial`, `MeshPhongMaterial` | `material.pbr(...)` | approximate | Shading model changes (Phong specular becomes GGX): write the delta down |
 | 15 | `MeshToonMaterial`, `MeshMatcapMaterial`, `MeshDepthMaterial` | `material.toon`, `material.matcap`, `material.depth` | approximate | Manual alternatives with backend and target limits; see below |
-| — | `MeshNormalMaterial` | none | none | This codemod row is not mapped; inspect the public material APIs separately |
+| — | `MeshNormalMaterial` | `material.normal()` | approximate | Normal-debug material; check which options carry across |
 | 16 | `ShaderMaterial` / `RawShaderMaterial` | `material.custom({ glsl, uniforms })` | approximate | Uniforms auto-declared; prelude names are documented in examples |
 | 17 | `DirectionalLight` | `lights.directional({ shadow: true })` | approximate | Shadow camera extents are derived |
 | 18 | `PointLight` / `SpotLight` | `lights.point` / `lights.spot` | approximate | |
@@ -89,9 +89,9 @@ Verdicts come straight from `mappings.ts`. `exact` means the target behaves the 
 | 37 | `Clock` | `Clock` from `@aura3d/engine` | exact | For game loops prefer `createFixedStepLoop` |
 | 38 | `MathUtils`, `CatmullRomCurve3`, `Shape`, `Path` | same names, from `@aura3d/engine/math` | exact | |
 | 39 | `Raycaster` | `raycast` | approximate | |
-| 40 | `FBXLoader`, `STLLoader`, `PLYLoader`, `ColladaLoader` and other non-glTF loaders | none | none | glTF is the interchange format: `aura3d assets convert` brings FBX, OBJ, DAE, USD, PLY, STL, 3MF, VOX and BVH files to GLB |
+| 40 | `FBXLoader`, `STLLoader`, `PLYLoader`, `ColladaLoader`, `USDZLoader`, `ThreeMFLoader`, `VOXLoader` | `model(assets.x)` after `aura3d assets convert` | approximate | glTF is the interchange format: convert once to GLB (bounded importers; read the diagnostics), then `aura3d assets add`. `MMDLoader`, `TDSLoader`, `AMFLoader` and `IFCLoader` stay `none` |
 
-Also `none`: `GlitchPass`, `HalftonePass`, `AfterimagePass`, `MaskPass`, `GPUComputationRenderer` and the exporters. `Layers` is `approximate`: node specs take `layers` bitmasks.
+`GlitchPass`, `HalftonePass`, `DotScreenPass`, `AfterimagePass`, `MaskPass` and `ClearMaskPass` map to the native `effects.glitch`, `effects.halftone`, `effects.dotScreen`, `effects.afterimage`, `effects.mask` and `effects.clearMask` passes (approximate). `TexturePass`, `SavePass` and `CopyPass` become `effects.shaderPass` (`textures`, `saveAs`). `HemisphereLightHelper` and `PlaneHelper` map to `helpers.hemisphereLight` and `helpers.plane`; `FontLoader` maps to `parseTypeface` on `@aura3d/engine/geometry-tools`. Still `none`: `GPUComputationRenderer`, TSL `compute` and the exporters. `Layers` is `approximate`: node specs take `layers` bitmasks.
 
 ### Off-center orthographic cameras
 
