@@ -4,7 +4,7 @@ Baseline: `origin/main` at `7f54f20f2` (inventory first taken at `fe0ff1515`; th
 
 **Publication state (2026-12-14).** `@aura3d/engine`, `@aura3d/cli`, `@aura3d/physics-rapier` and `create-aura3d` are published at **5.9.0** with the npm `latest` tag, and versions `<5.9.0` are deprecated on npm ("Superseded by @aura3d/engine@5.9.0"). There is no `v5.9.0` git tag or GitHub release yet, and [the changelog](../../CHANGELOG.md) still labels the entry "unreleased". The root manifest was bumped to **5.9.1** in #1458 to republish the npm README. At 2026-12-14 12:26 UTC the registry still had no 5.9.1 for `@aura3d/engine`, `@aura3d/cli`, `@aura3d/physics-rapier` or `create-aura3d` (`latest` = 5.9.0). The engine tarball can take up to about an hour to appear after `npm publish`, so re-check against the live registry rather than a cached packument: `curl -s "https://registry.npmjs.org/@aura3d%2fengine?t=$(date +%s)" | jq '{tags: ."dist-tags", has591: (.versions | has("5.9.1"))}'`. Until 5.9.1 appears, `pnpm --dir marketing check:version` currently fails four checks because the marketing dependency, homepage JSON-LD `softwareVersion` and scaffold command still say 5.9.0. Either publish 5.9.1 and move those three to it, or return the root to 5.9.0 until 5.9.1 ships. A version in a source manifest, in marketing copy, or in a diagnostics label does not establish the version in a deployed bundle.
 
-**What 5.9.0 is.** A minor release with **0 breaking public-API changes** against 5.8.1 (`public-surface-diff`, #1442/#1445). It lands the PR-1414 parity work (#1419–#1453): material wireframe, Radiance HDR in every axis order, PBR displacement/alpha/light maps, cube-camera roughness blur and off-center probes, composable post chains with GTAO, batched-mesh sorting and per-instance morphs, the shared controls set, WebAudio `setContext`/Doppler, WebXR input APIs, and a much cheaper steady-state WebGL2 frame. Almost all of that is **opt-in**: a game that does not use a new option keeps its picture. The exceptions — places where an unchanged game renders, throws or starts differently — are listed in [section 2.D](#d-re-check-the-590-behaviour-changes-every-game-inherits) and flagged per game in section 3. The [parity checkpoint](../comparisons/threejs-r187-parity/plan/PR-1414-FULL-PARITY-AND-PRODUCTION.md#current-execution-status--remaining-work) still lists real-GPU P7 frames, XR hardware and the WP24 visual scoring as open; do not describe a game upgrade as a parity proof.
+**What 5.9.0 is.** A minor release with **0 breaking public-API changes** against 5.8.1 (`public-surface-diff`, #1442/#1445). It lands the PR-1414 parity work (#1419–#1453): material wireframe, Radiance HDR in every axis order, PBR displacement/alpha/light maps, cube-camera roughness blur and off-center probes, composable post chains with GTAO, batched-mesh sorting and per-instance morphs, the shared controls set, WebAudio `setContext`/Doppler, WebXR input APIs, and a much cheaper steady-state WebGL2 frame. In the published 5.9.0/5.9.1 packages almost all of that is **opt-in**, so a game that does not use a new option keeps its picture. **That is being reversed: every 5.9.0 capability becomes opt-out (on by default) in 5.10.0 — see [section 6](#6-task-make-590-opt-out-and-run-the-visual-uplift-pass).** The exceptions — places where an unchanged game renders, throws or starts differently — are listed in [section 2.D](#d-re-check-the-590-behaviour-changes-every-game-inherits) and flagged per game in section 3. The [parity checkpoint](../comparisons/threejs-r187-parity/plan/PR-1414-FULL-PARITY-AND-PRODUCTION.md#current-execution-status--remaining-work) still lists real-GPU P7 frames, XR hardware and the WP24 visual scoring as open; do not describe a game upgrade as a parity proof.
 
 ## 1. Scope and sources of truth
 
@@ -213,3 +213,62 @@ All eleven app wrappers declare **E**; none of the underlying example directorie
 - [x] Tag `v5.9.1` (`b1a413794`) and `v5.9.0` (`2bfebae91`, the 5.9.0 tarball source); create the GitHub release `v5.9.1` with install, upgrade, 5.9.1 and 5.9.0 notes; back up older releases to `~/.local/state/aura3d-gh-release-backup/releases-2026-12-14.json` and delete them, so only v5.9.1 remains; push the tags to the GitLab mirror with `-o ci.skip`. Versions `<5.9.0` were already deprecated. 5.9.0 is deprecated for 23 packages; it stays undeprecated for `@aura3d/engine` and `@aura3d/assets` because the registry's engine 5.9.1 templates pin those 5.9.0 versions.
 - [x] Move the root `@aura3d/showcase-engine` alias to `npm:@aura3d/engine@5.9.1`, run `pnpm install --no-frozen-lockfile`, and rerun `check-version --registry` (passes; the check now parses npm 12's array output).
 - [ ] Rebuild and deploy the site (section 4). This ends the mixed-version state for Ember Courier, Vesper GT and Relay Workcell.
+
+## 6. Task: make 5.9.0 opt-out and run the visual uplift pass
+
+**Owner directive (2026-12-14): everything created in 5.9.0 is opt-out, not opt-in.** A game gets every 5.9.0 capability without writing code for it; turning one off is the explicit act. The safe upgrade in sections 2–5 only moves games onto the 5.9 engine; this section is what makes the upgrade visible.
+
+### A. Engine defaults (5.10.0)
+
+Every row below must be on by default for `createAuraApp`, `createGame`, `looks.preset` and plain scenes, with one documented opt-out per feature, and an explicit app setting always wins. The runtime quality governor may step a feature down only after a measured frame-budget overrun, or on a device the probe classifies as low-end, and must report each step in `app.diagnostics()`. It must never leave a feature off on capable hardware. Content-dependent features switch on **automatically when the asset carries the data**. A map or glTF extension that is present but ignored unless a flag is set is a bug.
+
+| Feature (5.9.0 work) | 5.9.1 default | Required default | Activation |
+| --- | --- | --- | --- |
+| Ambient occlusion (GTAO) in the post chain | off | on | always; governor may halve resolution first |
+| Contact-hardening sun shadows | off | on | every shadowed directional light |
+| Roughness-blurred, off-center reflection probes (cube camera) | off | on | scenes with an environment or reflective materials |
+| Composable cinematic post (bloom, grade, subtle depth of field where the look implies it) | look-dependent | on | every look; plain scenes get the neutral cinematic chain |
+| Temporal and specular anti-aliasing | off | on | always |
+| Transmission, dispersion, thickness and attenuation on ordinary material builders | ignored outside `studioGlass` | honoured | whenever the material sets them |
+| glTF material extensions (transmission, volume, dispersion, clearcoat, sheen, iridescence, anisotropy) | partial | honoured | whenever the GLB carries them |
+| PBR displacement, alpha and light maps; UV sets 2 and 3 | opt-in slots | honoured | whenever the material or GLB provides the map |
+| Material-level wireframe | opt-in | opt-in (debug view, not a look) | n/a |
+
+The exact opt-out key and measured cost of each row come from the 5.10.0 implementation and are recorded here and in the `## 5.10.0` changelog entry before release. Release gate: a real-GPU before/after capture of all 37 routes. Every route must reach ready with 0 errors, hold at least 90% of its 5.9.1 frame rate on the same machine, and show the features in the frame.
+
+### B. Regressions that block the site deploy
+
+Found by the real-GPU capture of 5.8.1 against 5.9.1 (Daytona M4 Pro, ANGLE Metal; evidence `/tmp/aura3d-591-gpu/`). All 37 routes reach ready with 0 errors on both builds, but:
+
+- [ ] **Bank Shot:** the frame is black at ready on 5.9.1 (D10); after ~8 s the cloth reads brighter and flatter (D1, `decay: 1.6`). Fix the readiness/first-frame cause and retune the table light.
+- [ ] **Bunker Zero:** the real HDRI now loads (D4) and mean luminance fell from 63 to 25; enemies read as silhouettes. Re-grade to the 5.8.1 readability while keeping the HDRI.
+- [ ] **Patrol Wing:** 54.5 → 6.5 fps (p95 33 → 267 ms). Find and fix the cause.
+- [ ] **Cumulus Dash** 60 → 39.8 fps (and ready fires while the loading overlay is up), **The Bellkeeper's Walk** 59.4 → 35.2, **Aura Links** 57 → 44.8. Confirm with a repeat run, then fix.
+
+### C. Per-game uplift requirements
+
+After A lands, every game is rebuilt and recaptured. Each row lists the **content** the game must add or fix so that the on-by-default features have something to work with, and the reason. Engine defaults alone cannot supply missing maps, glass thickness or authored materials. Each game is accepted with a matched before (5.9.1) and after (5.10.0) real-GPU capture at ready and after 8 s of `?autoplay=1`, 0 errors, and frame rate within section A's budget.
+
+| Game | Required uplift |
+| --- | --- |
+| Bunker Zero | Ambient occlusion and contact shadows in corridors; normal and roughness maps on walls and crates; HDRI re-grade from B. |
+| Iron Crown | Ambient occlusion and contact shadows on the ring and fighters; clearcoat or sheen on fighter costumes where the GLBs carry them; post chain bloom on special-move effects. |
+| Tidebound: Echo Lagoon | Water refraction and dispersion through the 5.9 transmission path; reflection probe at the skiff; caustics kept from 5.8.1. |
+| Vault Breakers | Refractive glass on the playfield cover and bumper caps (thickness and attenuation); reflection probe over the table; ambient occlusion in the lanes. |
+| Bank Shot | Clearcoat on balls, sheen on the cloth, ambient occlusion under the rails, retuned table light (B). |
+| Runners (Shadowstep Gauntlet, Cumulus Dash, Serpentine Sky Run, Number Surge, Shape Shift Sprint, Splat Turf, Polarity Orbs, Cross Hop) | Displacement or normal-mapped road and terrain where the material has height data; contact shadows on the runner; custom road shaders must take the shared shadow and lighting include (field finding F5) so contact hardening reaches them. |
+| Racers (Apex Overdrive, Saltwind Highway, Gridlock Courier, Craterline GP, Ion Circuit, Thermal Drift) | Car paint clearcoat and flake through the glTF clearcoat path; glass windows with transmission; reflection probes along the track; motion blur and bloom from the cinematic chain. |
+| Sports (Aura Slam 3D, Aura Hoops 3D, Aura Diamond 3D, Aura FC 3D, Aura Links 3D) | Ambient occlusion and contact shadows under players and the ball; stadium bloom; roughness-blurred floor reflections in arenas (Hoops); grass with normal maps. |
+| Pip's Big Leap, Beat Hopper, Blockfall Reactor, Glint Courier | Stylized look preset kept; ambient occlusion and contact shadows; bloom on emissive pieces. |
+| Patrol Wing, Duneglide, The Bellkeeper's Walk, Ramayan | Terrain normal or displacement maps; atmospheric fog under the 5.9 fog model; ambient occlusion on buildings; frame-rate fixes from B first. |
+| Grid Dispatch, Lamplight Line, Slingshot Siege, Splat | Ambient occlusion and contact shadows; bloom on practical lights; Lamplight Line and Grid Dispatch keep night legibility. |
+| Ember Courier, Vesper GT, Relay Workcell | Built through the marketing alias: move the alias to the 5.10.0 package once published, then capture. Vesper GT must show car-paint clearcoat and transmission glass. |
+
+### D. Order of work
+
+1. [ ] Fix section B.
+2. [ ] Implement section A, run the focused tests, then the real-GPU gate on all 37 routes.
+3. [ ] Release 5.10.0 to npm and GitHub (same steps as section 5) and move the site alias to it.
+4. [ ] Do section C game by game, recapturing each game against its 5.9.1 baseline.
+5. [ ] Build, preview, verify and deploy the site (section 4).
+
