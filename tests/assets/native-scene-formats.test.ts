@@ -513,6 +513,29 @@ Connections: {
     await expect(parseModel3MF(archive(modelXml.replace('objectid="2" transform=', 'objectid="3" transform=')))).rejects.toThrow(/cycle/i);
     await expect(parseModel3MF(archive(modelXml.replace('<model ', '<model xmlns:x="urn:unknown" requiredextensions="x" ')))).rejects.toThrow(/3MF_REQUIRED_EXTENSION/);
   });
+  it("preserves nested 3MF beam dimensions and metallic display factors within the generation budget", async () => {
+    const xml = modelXml
+      .replace('unit="millimeter"', 'unit="millimeter" xmlns:b="http://schemas.microsoft.com/3dmanufacturing/beamlattice/2017/02" requiredextensions="m b"')
+      .replace('<base name="red"', '<base displaypropertiesid="4" name="red"')
+      .replace('</resources>', '<m:pbmetallicdisplayproperties id="4"><m:pbmetallic name="metal" metallicness="0.8" roughness="0.3"/></m:pbmetallicdisplayproperties></resources>')
+      .replace('</mesh>', '<b:beamlattice radius="0.25" cap="butt"><b:beams><b:beam v1="0" v2="1" r2="0.5"/></b:beams></b:beamlattice></mesh>');
+    const bytes = archive(xml);
+    const loader = new Model3MFLoader();
+    const asset = await loader.load({ url: `data:model/3mf;base64,${bytes.toString("base64")}` }, new LoadContext());
+    try {
+      expect(asset.model3mf.objects[0]!.beamLattice?.beams).toEqual([{ vertices: [0, 1], radii: [0.25, 0.5] }]);
+      expect(asset.materials[0]).toMatchObject({ name: "red", metallicFactor: 0.8, roughnessFactor: 0.3 });
+      const beam = asset.meshes[1]!;
+      expect(beam.indices).toHaveLength(8 * 4 * 3);
+      const { min, max } = beam.geometry.bounds;
+      const expected = [[0.010, 0.0045, -0.0005], [0.011, 0.0055, 0.0005]];
+      [min, max].forEach((bound, i) => bound.forEach((value, axis) => {
+        expect(Math.abs(value - expected[i]![axis]!)).toBeLessThan(0.000001);
+      }));
+    } finally { loader.dispose(asset); }
+    await expect(parseModel3MF(bytes, { maxTriangles: 32 })).rejects.toThrow(/expanded triangles/);
+    await expect(parseModel3MF(archive(xml.replace('v2="1" r2', 'v2="900" r2')))).rejects.toThrow(/lattice vertex index/);
+  });
   it("loads Collada through the explicit format registry, builds resources and disposes the lease", async () => {
     const source = `<COLLADA version="1.4.1"><library_geometries><geometry id="g"><mesh>
       <source id="p"><float_array id="a" count="9">0 0 0 1 0 0 0 1 0</float_array><technique_common><accessor source="#a" count="3" stride="3"/></technique_common></source>
