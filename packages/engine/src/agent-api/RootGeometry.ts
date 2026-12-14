@@ -108,6 +108,8 @@ export interface AuraCustomGeometrySpec {
    * from its faces.
    */
   readonly normals?: AuraVec3Attribute;
+  /** Optional packed xyzw tangents for normal mapping. The w component is the handedness sign. */
+  readonly tangents?: Float32Array | readonly number[];
   /** Optional UVs (one per position) — the decal batch path samples pages with them. */
   readonly uvs?: AuraVec2Attribute;
   /** Optional second UV channel, for example lightmap coordinates. */
@@ -233,6 +235,7 @@ export function defineAuraCustomGeometry(spec: Omit<AuraCustomGeometrySpec, "kin
     kind: "aura-custom-geometry",
     positions: spec.positions,
     ...(spec.normals ? { normals: spec.normals } : {}),
+    ...(normalized.tangents ? { tangents: normalized.tangents } : {}),
     ...(spec.uvs ? { uvs: spec.uvs } : {}),
     ...(spec.uv1s ? { uv1s: spec.uv1s } : {}),
     ...(spec.colors ? { colors: spec.colors } : {}),
@@ -336,6 +339,7 @@ export interface NormalizedGeometryAttributes {
   readonly vertexCount: number;
   readonly custom: readonly NormalizedCustomVertexAttribute[];
   readonly normals?: Float32Array;
+  readonly tangents?: Float32Array;
   readonly uvs?: Float32Array;
   readonly uv1s?: Float32Array;
   readonly colors?: Float32Array;
@@ -399,7 +403,7 @@ function readVec2Attribute(value: AuraVec2Attribute | undefined, label: string):
 // Unknown top-level fields can be vertex streams. Deindexing would otherwise
 // retain their old layout and merging would silently discard them.
 const SUPPORTED_GEOMETRY_FIELDS: ReadonlySet<string> = new Set([
-  "kind", "positions", "normals", "uvs", "uv1s", "colors", "indices", "attributes",
+  "kind", "positions", "normals", "tangents", "uvs", "uv1s", "colors", "indices", "attributes",
   "bounds", "groups", "drawRange", "morphTargets", "topology", "dynamic"
 ]);
 
@@ -416,6 +420,7 @@ function assertSupportedGeometryFields(spec: object): void {
 export function normalizeGeometryAttributes(spec: {
   readonly positions: AuraVec3Attribute;
   readonly normals?: AuraVec3Attribute;
+  readonly tangents?: AuraCustomGeometrySpec["tangents"];
   readonly uvs?: AuraVec2Attribute;
   readonly uv1s?: AuraVec2Attribute;
   readonly colors?: Float32Array | readonly number[] | readonly AuraColor[];
@@ -428,6 +433,20 @@ export function normalizeGeometryAttributes(spec: {
   const vertexCount = positions.length / 3;
   const normals = readVec3Attribute(spec.normals, "normals");
   if (normals && normals.length !== positions.length) throw new Error("Aura3D geometry normals must match the position count.");
+  let tangents: Float32Array | undefined;
+  if (spec.tangents !== undefined) {
+    const source = spec.tangents;
+    if (!isFlatAttributeArray(source) || source.length !== vertexCount * 4) {
+      throw new Error("Aura3D geometry tangents must contain four finite components per vertex.");
+    }
+    for (const value of source) {
+      if (!Number.isFinite(value)) throw new Error("Aura3D geometry tangents must contain four finite components per vertex.");
+    }
+    tangents = source instanceof Float32Array ? source : Float32Array.from(source);
+    if (tangents !== source && !tangents.every(Number.isFinite)) {
+      throw new Error("Aura3D geometry tangents must contain finite float32 values.");
+    }
+  }
   const uvs = readVec2Attribute(spec.uvs, "uvs");
   if (uvs && uvs.length !== vertexCount * 2) throw new Error("Aura3D geometry uvs must match the position count.");
   const uv1s = readVec2Attribute(spec.uv1s, "uv1s");
@@ -488,7 +507,7 @@ export function normalizeGeometryAttributes(spec: {
       }
     }
   }
-  return { positions, vertexCount, custom: normalizeCustomVertexAttributes(spec.attributes, vertexCount), normals, uvs, uv1s, colors, indices };
+  return { positions, vertexCount, custom: normalizeCustomVertexAttributes(spec.attributes, vertexCount), normals, tangents, uvs, uv1s, colors, indices };
 }
 
 function geometryOperationError(code: string, field: string, message: string): Error {
@@ -552,6 +571,7 @@ function srgbToLinear(value: number): number {
 export function defineAuraDynamicGeometry(spec: {
   readonly positions: AuraVec3Attribute;
   readonly normals?: AuraVec3Attribute;
+  readonly tangents?: AuraCustomGeometrySpec["tangents"];
   readonly uvs?: AuraVec2Attribute;
   readonly uv1s?: AuraVec2Attribute;
   readonly colors?: Float32Array | readonly number[] | readonly AuraColor[];
@@ -576,6 +596,7 @@ export function defineAuraDynamicGeometry(spec: {
     kind: "aura-custom-geometry",
     positions: normalized.positions,
     ...(spec.normals !== undefined ? { normals: normalized.normals! } : {}),
+    ...(normalized.tangents ? { tangents: normalized.tangents } : {}),
     ...(spec.uvs !== undefined ? { uvs: normalized.uvs! } : {}),
     ...(spec.uv1s !== undefined ? { uv1s: normalized.uv1s! } : {}),
     ...(spec.colors !== undefined ? { colors: normalized.colors! } : {}),
@@ -651,17 +672,28 @@ export function computeAuraGeometryNormals(spec: { readonly positions: AuraVec3A
   return normals;
 }
 
-/** three's `BufferGeometry.computeBoundingBox` — finite min/max over positions. */
-export function computeAuraGeometryBounds(spec: { readonly positions: AuraVec3Attribute }): { readonly min: AuraRootVec3; readonly max: AuraRootVec3 } {
+/** Local bounds for the base positions and independent relative morph weights in [0, 1]. */
+export function computeAuraGeometryBounds(spec: Pick<AuraCustomGeometrySpec, "positions" | "morphTargets">): { readonly min: AuraRootVec3; readonly max: AuraRootVec3 } {
   const positions = readVec3Attribute(spec.positions, "positions")!;
   if (positions.length === 0) throw geometryOperationError("AURA_GEOMETRY_INVALID", "positions", "Computing bounds requires non-empty positions.");
+  assertGeometryMorphChannels(spec.morphTargets, positions.length / 3, (code, field, message) => {
+    throw geometryOperationError(code, field, message);
+  });
   const min: [number, number, number] = [Infinity, Infinity, Infinity];
   const max: [number, number, number] = [-Infinity, -Infinity, -Infinity];
+  const targets = spec.morphTargets ?? [];
   for (let i = 0; i < positions.length; i += 3) {
     for (let axis = 0; axis < 3; axis += 1) {
-      const v = positions[i + axis]!;
-      if (v < min[axis]!) min[axis] = v;
-      if (v > max[axis]!) max[axis] = v;
+      const component = i + axis;
+      let lower = positions[component]!;
+      let upper = lower;
+      for (let target = 0; target < targets.length; target += 1) {
+        const delta = targets[target]!.positions[component]!;
+        if (delta < 0) lower += delta;
+        if (delta > 0) upper += delta;
+      }
+      if (lower < min[axis]!) min[axis] = lower;
+      if (upper > max[axis]!) max[axis] = upper;
     }
   }
   return { min, max };
@@ -681,7 +713,7 @@ export function applyAuraGeometryMatrix4(spec: AuraCustomGeometrySpec, matrix: r
     if (target.normals !== undefined && !normalized.normals) {
       throw geometryOperationError("AURA_GEOMETRY_INCOMPATIBLE", `morphTargets[${index}].normals`, "Transforming morph normal deltas requires authored base normals.");
     }
-    if (target.tangents !== undefined) {
+    if (target.tangents !== undefined && !normalized.tangents) {
       throw geometryOperationError("AURA_GEOMETRY_INCOMPATIBLE", `morphTargets[${index}].tangents`, "Transforming morph tangent deltas requires a base tangent stream.");
     }
   }
@@ -692,8 +724,8 @@ export function applyAuraGeometryMatrix4(spec: AuraCustomGeometrySpec, matrix: r
   const c10 = a02 * a21 - a01 * a22, c11 = a00 * a22 - a02 * a20, c12 = a01 * a20 - a00 * a21;
   const c20 = a01 * a12 - a02 * a11, c21 = a02 * a10 - a00 * a12, c22 = a00 * a11 - a01 * a10;
   const det = a00 * c00 + a01 * c01 + a02 * c02;
-  if (normalized.normals && (!Number.isFinite(det) || det === 0)) {
-    throw geometryOperationError("AURA_GEOMETRY_SINGULAR_MATRIX", "matrix", "Cannot transform normals with a singular matrix.");
+  if ((normalized.normals || normalized.tangents) && (!Number.isFinite(det) || det === 0)) {
+    throw geometryOperationError("AURA_GEOMETRY_SINGULAR_MATRIX", "matrix", "Cannot transform normal or tangent directions with a singular matrix.");
   }
   const transformPositions = (source: ArrayLike<number>, translate: boolean): Float32Array => {
     const result = new Float32Array(source.length);
@@ -764,14 +796,50 @@ export function applyAuraGeometryMatrix4(spec: AuraCustomGeometrySpec, matrix: r
     }
     return result;
   };
+  let tangents: Float32Array | undefined;
+  let transformedTangentLengths: Float64Array | undefined;
+  if (normalized.tangents) {
+    tangents = new Float32Array(normalized.tangents.length);
+    transformedTangentLengths = new Float64Array(normalized.vertexCount);
+    const handedness = Math.sign(det);
+    for (let i = 0; i < tangents.length; i += 4) {
+      const x = normalized.tangents[i]!, y = normalized.tangents[i + 1]!, z = normalized.tangents[i + 2]!;
+      const tx = a00 * x + a01 * y + a02 * z;
+      const ty = a10 * x + a11 * y + a12 * z;
+      const tz = a20 * x + a21 * y + a22 * z;
+      const length = Math.hypot(tx, ty, tz) || 1;
+      if (!Number.isFinite(length)) throw geometryOperationError("AURA_GEOMETRY_INVALID_MATRIX", "matrix", "Geometry transform produced a non-finite tangent.");
+      transformedTangentLengths[i / 4] = length;
+      tangents[i] = tx / length;
+      tangents[i + 1] = ty / length;
+      tangents[i + 2] = tz / length;
+      tangents[i + 3] = normalized.tangents[i + 3]! * handedness;
+    }
+  }
+  const transformMorphTangents = (source: ArrayLike<number>): Float32Array => {
+    const result = new Float32Array(source.length);
+    for (let i = 0; i < source.length; i += 3) {
+      const x = source[i]!, y = source[i + 1]!, z = source[i + 2]!;
+      const length = transformedTangentLengths![i / 3]!;
+      result[i] = (a00 * x + a01 * y + a02 * z) / length;
+      result[i + 1] = (a10 * x + a11 * y + a12 * z) / length;
+      result[i + 2] = (a20 * x + a21 * y + a22 * z) / length;
+      if (!Number.isFinite(result[i]) || !Number.isFinite(result[i + 1]) || !Number.isFinite(result[i + 2])) {
+        throw geometryOperationError("AURA_GEOMETRY_INVALID_MATRIX", "matrix", "Geometry transform produced a non-finite morph tangent delta.");
+      }
+    }
+    return result;
+  };
   return {
     ...spec,
     positions,
     ...(normals ? { normals } : {}),
+    ...(tangents ? { tangents } : {}),
     ...(spec.morphTargets ? { morphTargets: spec.morphTargets.map((target) => ({
       ...target,
       positions: transformPositions(target.positions, false),
-      ...(target.normals !== undefined ? { normals: transformMorphNormals(target.normals) } : {})
+      ...(target.normals !== undefined ? { normals: transformMorphNormals(target.normals) } : {}),
+      ...(target.tangents !== undefined ? { tangents: transformMorphTangents(target.tangents) } : {})
     })) } : {}),
     bounds
   };
@@ -825,6 +893,7 @@ export function auraGeometryToNonIndexed(spec: AuraCustomGeometrySpec): AuraCust
     ...spec,
     positions: expand(normalized.positions, 3)!,
     ...(normalized.normals ? { normals: expand(normalized.normals, 3)! } : {}),
+    ...(normalized.tangents ? { tangents: expand(normalized.tangents, 4)! } : {}),
     ...(normalized.uvs ? { uvs: expand(normalized.uvs, 2)! } : {}),
     ...(normalized.uv1s ? { uv1s: expand(normalized.uv1s, 2)! } : {}),
     ...(normalized.colors ? { colors: expand(normalized.colors, 4)! } : {}),
@@ -855,7 +924,7 @@ export function mergeAuraGeometries(specs: readonly AuraCustomGeometrySpec[]): A
     if ((spec.topology ?? "triangles") !== topology) throw geometryOperationError("AURA_GEOMETRY_INCOMPATIBLE", "topology", "mergeAuraGeometries requires matching topology.");
     const primitiveSize = topology === "triangles" ? 3 : topology === "lines" ? 2 : 1;
     if ((entry.indices?.length ?? entry.vertexCount) % primitiveSize !== 0) throw geometryOperationError("AURA_GEOMETRY_INCOMPATIBLE", "topology", "mergeAuraGeometries requires complete primitives in each source.");
-    for (const key of ["normals", "uvs", "uv1s", "colors"] as const) {
+    for (const key of ["normals", "tangents", "uvs", "uv1s", "colors"] as const) {
       if ((entry[key] !== undefined) !== (first[key] !== undefined)) throw geometryOperationError("AURA_GEOMETRY_INCOMPATIBLE", key, `mergeAuraGeometries requires every geometry to carry the same ${key} attribute.`);
     }
     if (entry.custom.length !== customNames.length || entry.custom.some((attribute, i) => attribute.name !== customNames[i] || attribute.itemSize !== first.custom[i]!.itemSize)) {
@@ -881,6 +950,7 @@ export function mergeAuraGeometries(specs: readonly AuraCustomGeometrySpec[]): A
   const totalVertices = normalized.reduce((sum, entry) => sum + entry.vertexCount, 0);
   const positions = new Float32Array(totalVertices * 3);
   const normals = first.normals ? new Float32Array(totalVertices * 3) : undefined;
+  const tangents = first.tangents ? new Float32Array(totalVertices * 4) : undefined;
   const uvs = first.uvs ? new Float32Array(totalVertices * 2) : undefined;
   const uv1s = first.uv1s ? new Float32Array(totalVertices * 2) : undefined;
   const colors = first.colors ? new Float32Array(totalVertices * 4) : undefined;
@@ -905,6 +975,7 @@ export function mergeAuraGeometries(specs: readonly AuraCustomGeometrySpec[]): A
     const spec = specs[index]!, entry = normalized[index]!;
     positions.set(entry.positions, vertexCursor * 3);
     if (normals) normals.set(entry.normals!, vertexCursor * 3);
+    if (tangents) tangents.set(entry.tangents!, vertexCursor * 4);
     if (uvs) uvs.set(entry.uvs!, vertexCursor * 2);
     if (uv1s) uv1s.set(entry.uv1s!, vertexCursor * 2);
     if (colors) colors.set(entry.colors!, vertexCursor * 4);
@@ -958,6 +1029,7 @@ export function mergeAuraGeometries(specs: readonly AuraCustomGeometrySpec[]): A
   return {
     kind: "aura-custom-geometry", positions,
     ...(normals ? { normals } : {}), ...(uvs ? { uvs } : {}), ...(uv1s ? { uv1s } : {}), ...(colors ? { colors } : {}),
+    ...(tangents ? { tangents } : {}),
     ...(customNames.length ? { attributes } : {}),
     indices: withIndex ? (totalVertices > 65536 ? Uint32Array.from(indices) : Uint16Array.from(indices)) : [],
     ...(includeGroups ? { groups } : {}), ...(drawRange ? { drawRange } : {}), ...(morphTargets ? { morphTargets } : {}),

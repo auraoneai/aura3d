@@ -453,6 +453,8 @@ Validate package exports, side-effects metadata, tree shaking, types and worker/
 
 **Packing regression.** Extend the clean consumer matrix to the exact esbuild probe above. Record the module edges for recast-navigation, node builtins and Rapier. Verify unused backends and physics require no resolver aliases for a plain cube, no node polyfill and zero optional requests. Use the existing Vite profiles as separate controls.
 
+Run the source build check with `pnpm pack:check --r187-esbuild --candidate-plan <path>`. The check uses esbuild 0.25.11 and runs the four documented listings with their historical flags, plus a root-import WebGL2 cube with stock resolution. It retains the consumer lockfile and build report under `tests/reports/r187-esbuild/<commit>/`. The report records diagnostics, dependency edges, output hashes and compressed sizes. Add `--retain-r187-cube` for the browser check. On the remote Playwright runner, run `pnpm exec tsx tools/packed-consumer-check/r187-cube-browser.ts tests/reports/r187-esbuild/<commit>/build.json` with the build report, consumer lockfile, and retained bundle in that directory. The probe verifies the hashes and saves the Chromium version, startup requests, and rendered cube screenshot alongside the build report.
+
 ### WP05 — Complete materials and shading
 
 Own all 58 recorded unresolved material rows, including the low-priority material and utility families. Reconcile existing fixes against [material-option documentation](https://github.com/auraoneai/aura3d/blob/c7d895c65ee35769b586fd5b36d8b44c42505ad3/docs/api/parity-material-options.md) and [shading-model documentation](https://github.com/auraoneai/aura3d/blob/c7d895c65ee35769b586fd5b36d8b44c42505ad3/docs/api/parity-shading-models.md) before adding code.

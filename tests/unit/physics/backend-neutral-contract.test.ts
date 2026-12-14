@@ -45,7 +45,7 @@ describe("the public physics contract does not name its backend", () => {
   });
 
   it("imports the solver in exactly one file", () => {
-    const importers = sourceFiles().filter((file) => /^\s*import[\s\S]*?from\s+"@aura3d\/physics-rapier"/m.test(read(file)));
+    const importers = sourceFiles().filter((file) => /^\s*import[\s\S]*?from\s+"@aura3d\/physics-rapier(?:\/[^"]+)?"/m.test(read(file)));
     expect(importers).toEqual([SOLVER_IMPORT_OWNER]);
   });
 

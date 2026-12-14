@@ -1,6 +1,8 @@
 import { Vector2 } from "../Vector2.js";
 import { Color } from "../Color.js";
 import { isClockWise } from "../independent/PolygonTriangulation.js";
+import { Box2 } from "../independent/mutable/Box2.js";
+import { LineCurve } from "./LineCurve.js";
 import { Path } from "./Path.js";
 import { Shape } from "./Shape.js";
 
@@ -14,11 +16,11 @@ function insidePolygon(point: Vector2, polygon: readonly Vector2[]): boolean {
   return inside;
 }
 
-/** Absolute area of a closed polygon. */
+/** Signed area of a closed polygon, positive for counter-clockwise winding. */
 function polygonArea(points: readonly Vector2[]): number {
   let twice = 0;
   for (let i = 0, j = points.length - 1; i < points.length; j = i, i += 1) twice += points[j]!.x * points[i]!.y - points[i]!.x * points[j]!.y;
-  return Math.abs(twice) / 2;
+  return twice / 2;
 }
 
 /** A sampled outline without a repeated closing point. */
@@ -26,6 +28,77 @@ function outlineOf(path: Path): Vector2[] {
   const points = path.getPoints();
   if (points.length > 1 && points[0]!.x === points[points.length - 1]!.x && points[0]!.y === points[points.length - 1]!.y) points.pop();
   return points;
+}
+
+function shapeFromPath(path: Path): Shape {
+  const shape = new Shape();
+  shape.curves.push(...path.curves);
+  shape.currentPoint = path.currentPoint.clone();
+  shape.autoClose = path.autoClose;
+  return shape;
+}
+
+function interiorPoint(points: readonly Vector2[], bounds: Box2): Vector2 {
+  const center = new Vector2((bounds.min.x + bounds.max.x) / 2, (bounds.min.y + bounds.max.y) / 2);
+  if (insidePolygon(center, points)) return center;
+  // The center of a concave outline's bounds can miss the polygon. Pick the
+  // midpoint of the first filled span of its horizontal scanline.
+  const crossings: number[] = [];
+  for (let i = 0, j = points.length - 1; i < points.length; j = i, i += 1) {
+    const a = points[j]!, b = points[i]!;
+    if ((a.y > center.y) !== (b.y > center.y)) {
+      crossings.push(a.x + (center.y - a.y) * (b.x - a.x) / (b.y - a.y));
+    }
+  }
+  crossings.sort((a, b) => a - b);
+  return crossings.length >= 2 ? new Vector2((crossings[0]! + crossings[1]!) / 2, center.y) : center;
+}
+
+interface SampledPath {
+  path: Path;
+  points: Vector2[];
+  area: number;
+}
+
+function shapesByFillRule(sampled: SampledPath[], fillRule: "nonzero" | "evenodd"): Shape[] {
+  type Boundary = { shape: Shape; isHole: boolean };
+  type FillEntry = SampledPath & { bounds: Box2; winding: number; boundary?: Boundary };
+  const entries = sampled.sort((a, b) => Math.abs(b.area) - Math.abs(a.area)).map((entry): FillEntry => ({
+    ...entry,
+    bounds: new Box2().setFromPoints(entry.points),
+    winding: Math.sign(entry.area),
+  }));
+  const filled = fillRule === "evenodd" ? (winding: number) => winding % 2 !== 0 : (winding: number) => winding !== 0;
+  const shapes: Shape[] = [];
+  for (let i = 0; i < entries.length; i += 1) {
+    const entry = entries[i]!;
+    const point = interiorPoint(entry.points, entry.bounds);
+    let outsideWinding = 0;
+    // Area ordering lets us visit the innermost enclosing path first.
+    for (let j = i - 1; j >= 0; j -= 1) {
+      const candidate = entries[j]!;
+      if (!candidate.bounds.containsPoint(point)) continue;
+      // Polygon bounds are exact for straight outlines. Samples of curved outlines
+      // can miss their extrema, so classify them by the interior probe.
+      if (!candidate.bounds.containsBox(entry.bounds) && candidate.path.curves.every((curve) => curve instanceof LineCurve)) continue;
+      if (!insidePolygon(point, candidate.points)) continue;
+      outsideWinding = candidate.winding;
+      entry.boundary = candidate.boundary;
+      break;
+    }
+    entry.winding += outsideWinding;
+    const insideFilled = filled(entry.winding);
+    if (insideFilled === filled(outsideWinding)) continue;
+    if (insideFilled) {
+      const shape = shapeFromPath(entry.path);
+      entry.boundary = { shape, isHole: false };
+      shapes.push(shape);
+    } else if (entry.boundary && !entry.boundary.isHole) {
+      entry.boundary.shape.holes.push(entry.path);
+      entry.boundary = { shape: entry.boundary.shape, isHole: true };
+    }
+  }
+  return shapes;
 }
 
 /**
@@ -100,6 +173,8 @@ export class ShapePath {
    * smallest outline that contains it. A path with a single sub-path is always one shape, whichever way
    * it is drawn. A hole that lies inside no outline becomes a shape of its own, so nothing drawn is lost.
    * Sub-paths with fewer than three distinct points are ignored.
+   * Pass `{ fillRule: "nonzero" }` or `{ fillRule: "evenodd" }` to classify nested simple outlines
+   * by their accumulated winding, as in three.js r187.
    *
    * @example
    * ```ts
@@ -111,29 +186,27 @@ export class ShapePath {
    * console.log(path.toShapes().length); // 2
    * ```
    */
-  toShapes(isCCW = false): Shape[] {
+  toShapes(isCCW: boolean | { readonly fillRule: "nonzero" | "evenodd" } = false): Shape[] {
     const sampled = this.subPaths
-      .map((path) => ({ path, points: outlineOf(path) }))
-      .filter((entry) => entry.points.length >= 3 && polygonArea(entry.points) > 0);
-    const toShape = (path: Path): Shape => {
-      const shape = new Shape();
-      shape.curves.push(...path.curves);
-      shape.currentPoint = path.currentPoint.clone();
-      return shape;
-    };
+      .map((path) => {
+        const points = outlineOf(path);
+        return { path, points, area: polygonArea(points) };
+      })
+      .filter((entry) => entry.points.length >= 3 && Math.abs(entry.area) > 0);
+    if (typeof isCCW !== "boolean") return shapesByFillRule(sampled, isCCW.fillRule);
     if (sampled.length === 0) return [];
-    if (sampled.length === 1) return [toShape(sampled[0]!.path)];
+    if (sampled.length === 1) return [shapeFromPath(sampled[0]!.path)];
 
     const outlines: { shape: Shape; points: Vector2[]; area: number }[] = [];
     const holes: { path: Path; points: Vector2[] }[] = [];
     for (const entry of sampled) {
       // isClockWise reads the signed area with y up; an outline is clockwise unless `isCCW`.
       const clockwise = isClockWise(entry.points);
-      if (clockwise !== isCCW) outlines.push({ shape: toShape(entry.path), points: entry.points, area: polygonArea(entry.points) });
+      if (clockwise !== isCCW) outlines.push({ shape: shapeFromPath(entry.path), points: entry.points, area: Math.abs(entry.area) });
       else holes.push({ path: entry.path, points: entry.points });
     }
     // Every sub-path runs the same way: there are no holes to place.
-    if (outlines.length === 0) return holes.map((hole) => toShape(hole.path));
+    if (outlines.length === 0) return holes.map((hole) => shapeFromPath(hole.path));
 
     const strays: Shape[] = [];
     for (const hole of holes) {
@@ -146,7 +219,7 @@ export class ShapePath {
         if (insideCount * 2 > hole.points.length && (!owner || outline.area < owner.area)) owner = outline;
       }
       if (owner) owner.shape.holes.push(hole.path);
-      else strays.push(toShape(hole.path));
+      else strays.push(shapeFromPath(hole.path));
     }
     return [...outlines.map((outline) => outline.shape), ...strays];
   }

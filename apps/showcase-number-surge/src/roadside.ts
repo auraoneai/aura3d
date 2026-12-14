@@ -182,10 +182,10 @@ function kindSpecs(kind: RoadsideKind): {
   }
 }
 
-interface MutableTransform extends AuraTransformSpec {
+interface MutableTransform<TScale extends AuraTransformSpec["scale"] = number> extends AuraTransformSpec {
   position: [number, number, number];
   rotation: [number, number, number];
-  scale: number;
+  scale: TScale;
 }
 
 const allocTransform = (): MutableTransform => ({
@@ -313,10 +313,10 @@ export function addRoadside(builder: Scene): { bind(node: (id: string) => NodeHa
   });
 
   const archItems = [0, 45, 90, 135].map((z0) => ({ z0 }));
-  const archScratch: MutableTransform[] = archItems.map((it) => ({
+  const archScratch: MutableTransform<[number, number, number]>[] = archItems.map((it) => ({
     position: [0, 0, NEAR - it.z0],
     rotation: [0, 0, 0],
-    scale: [7.4, 6.2, 5.5] as [number, number, number]
+    scale: [7.4, 6.2, 5.5]
   }));
   builder.add(
     instances

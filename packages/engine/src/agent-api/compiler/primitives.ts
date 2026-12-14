@@ -770,7 +770,7 @@ export async function upgradeProductionEnvironmentHdri(
   };
 }
 
-import { Geometry, IndexBuffer, InstancedPBRMaterial, PBRMaterial, VertexBuffer, VertexFormat, assignCustomAttributeLocations, customAttributeSemantic, type VertexAttributeDescriptor, type VertexAttributeType } from "@aura3d/rendering";
+import { Geometry, IndexBuffer, InstancedPBRMaterial, PBRMaterial, VertexBuffer, VertexFormat, assignCustomAttributeLocations, computeBounds, customAttributeSemantic, type VertexAttributeDescriptor, type VertexAttributeType } from "@aura3d/rendering";
 import { computeAuraGeometryBounds, computeAuraGeometryNormals, defineAuraCustomGeometry, normalizeGeometryAttributes } from "../RootGeometry.js";
 import type { AuraCustomGeometrySpec } from "../RootGeometry.js";
 import { instances } from "../nodes/instances.js";
@@ -1327,6 +1327,7 @@ function createProductionGeometryFromCustomSpec(spec: AuraCustomGeometrySpec): G
     { semantic: "normal", components: 3, offset: 12 }
   ];
   let cursor = 24;
+  if (normalized.tangents) { attributes.push({ semantic: "tangent", components: 4, offset: cursor }); cursor += 16; }
   if (normalized.uvs) { attributes.push({ semantic: "uv", components: 2, offset: cursor }); cursor += 8; }
   if (normalized.uv1s) { attributes.push({ semantic: "uv1", components: 2, offset: cursor }); cursor += 8; }
   if (normalized.colors) { attributes.push({ semantic: "color", components: 4, offset: cursor }); cursor += 16; }
@@ -1354,6 +1355,7 @@ function createProductionGeometryFromCustomSpec(spec: AuraCustomGeometrySpec): G
     for (let index = 0; index < vertexCount; index += 1) {
       vertices.setAttribute(index, "position", [normalized.positions[index * 3]!, normalized.positions[index * 3 + 1]!, normalized.positions[index * 3 + 2]!]);
       vertices.setAttribute(index, "normal", [normals[index * 3]!, normals[index * 3 + 1]!, normals[index * 3 + 2]!]);
+      if (normalized.tangents) writeCustomGeometryTangent(vertices, index, normalized.tangents);
       if (normalized.uvs) vertices.setAttribute(index, "uv", [normalized.uvs[index * 2]!, normalized.uvs[index * 2 + 1]!]);
       if (normalized.uv1s) vertices.setAttribute(index, "uv1", [normalized.uv1s[index * 2]!, normalized.uv1s[index * 2 + 1]!]);
       if (normalized.colors) vertices.setAttribute(index, "color", [normalized.colors[index * 4]!, normalized.colors[index * 4 + 1]!, normalized.colors[index * 4 + 2]!, normalized.colors[index * 4 + 3]!]);
@@ -1361,7 +1363,9 @@ function createProductionGeometryFromCustomSpec(spec: AuraCustomGeometrySpec): G
     for (const entry of normalized.custom) writeCustomAttribute(vertices, entry, spec.attributes![entry.name]!);
     const indexBuffer = normalized.indices ? new IndexBuffer(Array.from(normalized.indices), vertexCount) : null;
     if (indexBuffer) own(() => { if (!geometry) indexBuffer.dispose(); });
-    geometry = new Geometry(vertices, indexBuffer, spec.topology === "lines" ? "lines" : spec.topology === "points" ? "points" : "triangles", customGeometryBounds(spec));
+    const bounds = customGeometryBounds(spec);
+    const renderBounds = customGeometryRenderBounds(spec, normalized.positions, bounds);
+    geometry = new Geometry(vertices, indexBuffer, spec.topology === "lines" ? "lines" : spec.topology === "points" ? "points" : "triangles", renderBounds);
     if (spec.groups) geometry.groups = [...spec.groups];
     if (spec.drawRange) geometry.drawRange = { ...spec.drawRange };
     if (spec.morphTargets) geometry.morphTargets = spec.morphTargets.map((target) => ({ ...target }));
@@ -1380,6 +1384,11 @@ function resolveSpecNormals(spec: AuraCustomGeometrySpec, normalized: ReturnType
   return computeAuraGeometryNormals({ positions: normalized.positions, indices: normalized.indices });
 }
 
+function writeCustomGeometryTangent(vertices: VertexBuffer, vertex: number, tangents: Float32Array): void {
+  const offset = vertex * 4;
+  vertices.setAttribute(vertex, "tangent", [tangents[offset]!, tangents[offset + 1]!, tangents[offset + 2]!, tangents[offset + 3]!]);
+}
+
 const customGeometryBoundsCache = new WeakMap<AuraCustomGeometrySpec, GltfBounds>();
 
 function customGeometryBounds(spec: AuraCustomGeometrySpec): GltfBounds {
@@ -1391,6 +1400,15 @@ function customGeometryBounds(spec: AuraCustomGeometrySpec): GltfBounds {
     customGeometryBoundsCache.set(spec, cached);
   }
   return cached;
+}
+
+function customGeometryRenderBounds(spec: AuraCustomGeometrySpec, positions: Float32Array, bounds: GltfBounds): GltfBounds {
+  if (!spec.morphTargets?.length) return bounds;
+  const envelope = computeAuraGeometryBounds({ positions, morphTargets: spec.morphTargets });
+  return {
+    min: [Math.min(bounds.min[0], envelope.min[0]), Math.min(bounds.min[1], envelope.min[1]), Math.min(bounds.min[2], envelope.min[2])],
+    max: [Math.max(bounds.max[0], envelope.max[0]), Math.max(bounds.max[1], envelope.max[1]), Math.max(bounds.max[2], envelope.max[2])]
+  };
 }
 
 function createProductionGeometryFromPrimitiveMesh(mesh: ProductionPrimitiveMesh): Geometry {
@@ -1499,9 +1517,10 @@ function syncRuntimePrimitiveGeometry(
     }
     if (needsBoundsRefresh) {
       // Authored bounds describe the original positions, not subsequent writes.
-      // Derive new bounds from all current vertices so culling and matrix caches
-      // receive the same result as the actual buffer, including partial edits.
-      tracked.bounds = resource.geometry.refreshBounds();
+      const geometry = resource.geometry;
+      const renderBounds = geometry.refreshBounds();
+      // Keep the primitive's pivot relative to the current base vertices.
+      tracked.bounds = geometry.morphTargets?.length ? computeBounds(geometry.getAttributeBuffer("position")) : renderBounds;
     }
   }
 }
@@ -1522,10 +1541,12 @@ function applyDynamicGeometrySpec(resource: ProductionRuntimePrimitiveResource, 
     && customFootprintMatches(vertexBuffer, normalized.custom, spec)
     && geometry.topology === (spec.topology ?? "triangles")
     && vertexBuffer.format.hasAttribute("normal")
-    && !has("tangent");
+    && has("tangent") === (normalized.tangents !== undefined);
   const normals = resolveSpecNormals(spec, normalized);
 
   if (sameFootprint) {
+    const bounds = spec.bounds ?? computeAuraGeometryBounds({ positions: normalized.positions });
+    const renderBounds = customGeometryRenderBounds(spec, normalized.positions, bounds);
     // In-place path (L2-04): attribute writes mark byte ranges dirty; the next
     // upload() flushes only those ranges. Detach first when a peer owns the
     // same storage, so a node-local edit cannot alter another scene resource.
@@ -1538,6 +1559,7 @@ function applyDynamicGeometrySpec(resource: ProductionRuntimePrimitiveResource, 
     for (let index = 0; index < normalized.vertexCount; index += 1) {
       vertexBuffer.setAttribute(index, "position", [normalized.positions[index * 3]!, normalized.positions[index * 3 + 1]!, normalized.positions[index * 3 + 2]!]);
       vertexBuffer.setAttribute(index, "normal", [normals[index * 3]!, normals[index * 3 + 1]!, normals[index * 3 + 2]!]);
+      if (normalized.tangents) writeCustomGeometryTangent(vertexBuffer, index, normalized.tangents);
       if (normalized.uvs) vertexBuffer.setAttribute(index, "uv", [normalized.uvs[index * 2]!, normalized.uvs[index * 2 + 1]!]);
       if (normalized.uv1s) vertexBuffer.setAttribute(index, "uv1", [normalized.uv1s[index * 2]!, normalized.uv1s[index * 2 + 1]!]);
       if (normalized.colors) vertexBuffer.setAttribute(index, "color", [normalized.colors[index * 4]!, normalized.colors[index * 4 + 1]!, normalized.colors[index * 4 + 2]!, normalized.colors[index * 4 + 3]!]);
@@ -1561,8 +1583,7 @@ function applyDynamicGeometrySpec(resource: ProductionRuntimePrimitiveResource, 
     } else if (geometry.indexBuffer) {
       geometry.replaceIndexBuffer(null);
     }
-    const bounds = spec.bounds ? { min: spec.bounds.min, max: spec.bounds.max } : computeAuraGeometryBounds({ positions: normalized.positions });
-    (geometry as { bounds: GltfBounds }).bounds = { min: [...bounds.min] as AuraVec3, max: [...bounds.max] as AuraVec3 };
+    (geometry as { bounds: GltfBounds }).bounds = { min: [...renderBounds.min] as AuraVec3, max: [...renderBounds.max] as AuraVec3 };
     geometry.groups = spec.groups ? [...spec.groups] : undefined;
     geometry.drawRange = spec.drawRange ? { ...spec.drawRange } : undefined;
     geometry.morphTargets = spec.morphTargets ? spec.morphTargets.map((target) => ({ ...target })) : undefined;
@@ -1572,9 +1593,10 @@ function applyDynamicGeometrySpec(resource: ProductionRuntimePrimitiveResource, 
 
   // Realloc path: different vertex count, attribute footprint, or topology.
   const next = createProductionGeometryFromCustomSpec(spec);
+  const bounds = customGeometryBounds(spec);
   geometry.dispose();
   tracked.geometry = next;
-  tracked.bounds = { min: [...next.bounds.min] as AuraVec3, max: [...next.bounds.max] as AuraVec3 };
+  tracked.bounds = { min: [...bounds.min] as AuraVec3, max: [...bounds.max] as AuraVec3 };
 }
 
 type CustomVertexEntry = ReturnType<typeof normalizeGeometryAttributes>["custom"][number];
@@ -1898,6 +1920,10 @@ export function customGeometryContentKey(spec: AuraCustomGeometrySpec): string {
   if (spec.drawRange) {
     hashFnvString(hash, `${spec.drawRange.start}:${spec.drawRange.count}`);
   }
+  if (normalized.tangents) {
+    hashFnvString(hash, "tangent");
+    hashFnvBytes(hash, normalized.tangents);
+  }
   const key = `custom|${topology}|${normalized.vertexCount}|${normalized.indices?.length ?? 0}|${hash.h1.toString(16).padStart(8, "0")}${hash.h2.toString(16).padStart(8, "0")}`;
   if (!spec.dynamic) {
     staticCustomGeometryKeyCache.set(spec, key);
@@ -2135,4 +2161,3 @@ function materialPoolForMount(scope: object): ProductionMaterialPool {
   }
   return pool;
 }
-

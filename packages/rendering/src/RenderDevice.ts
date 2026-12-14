@@ -744,8 +744,23 @@ export interface RenderDeviceInfo {
  * `textures` and `renderTargets` are the numbers of live GPU resources; the byte fields estimate their
  * memory. Most other fields are set only by the back end or feature they describe.
  */
+export interface PendingProgramDraw {
+  readonly programKey: string;
+  readonly pass: string;
+  readonly material: string;
+  readonly nodeId?: string;
+  readonly label?: string;
+}
+
 export interface RenderDeviceDiagnostics {
   readonly drawCalls: number;
+  /** Forward draws skipped in the authored frame while their programs compiled. */
+  readonly pendingProgramDraws?: {
+    readonly count: number;
+    readonly draws: readonly (PendingProgramDraw & { readonly viewId: string | number })[];
+    /** The renderer left the destination untouched because an offscreen pass missed a draw. */
+    readonly presentationHeld?: true;
+  };
   readonly drawingPath?: {
     readonly requested: "forward" | "deferred" | "meshlet" | "visibility";
     readonly active: "forward" | "deferred" | "meshlet" | "visibility";

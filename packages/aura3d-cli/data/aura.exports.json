@@ -23,7 +23,8 @@
       "source": "packages/controls/src/index.ts"
     },
     "./physics": {
-      "source": "packages/physics/src/index.ts"
+      "source": "packages/physics/src/index.ts",
+      "browser": "packages/engine/src/public/browser-physics.ts"
     },
     "./physics/solverless": {
       "source": "packages/physics/src/solverless.ts"
@@ -534,8 +535,13 @@
       "packages/physics-rapier/src/index.ts"
     ],
     [
+      "@aura3d/physics-rapier/runtime",
+      "packages/physics-rapier/src/runtime.ts"
+    ],
+    [
       "@aura3d/physics",
-      "packages/physics/src/index.ts"
+      "packages/physics/src/index.ts",
+      { "browser": "packages/physics/src/index.ts" }
     ],
     [
       "@aura3d/navigation-recast",
@@ -651,7 +657,8 @@
     ],
     [
       "@aura3d/engine/physics",
-      "packages/physics/src/index.ts"
+      "packages/physics/src/index.ts",
+      { "browser": "packages/physics/src/index.ts" }
     ],
     [
       "@aura3d/engine/animation",
@@ -1023,6 +1030,9 @@
     "packages/physics-rapier": {
       ".": {
         "source": "src/index.ts"
+      },
+      "./runtime": {
+        "source": "src/runtime.ts"
       }
     },
     "packages/product-studio": {

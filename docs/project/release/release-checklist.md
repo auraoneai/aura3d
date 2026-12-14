@@ -1,6 +1,6 @@
 # Aura3D Release Checklist
 
-Version: 5.8.0
+Version: 5.8.1
 
 Public claims and release wording are governed by `docs/project/product-studio-claim-registry.md`.
 

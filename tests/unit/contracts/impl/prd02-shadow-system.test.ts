@@ -181,6 +181,24 @@ describe("Prd02ShadowSystem", () => {
     expect(system.isPrecompiled).toBe(true);
     system.dispose();
   });
+
+  it("reports a local light rejected by atlas packing even below the receiver slot limit", () => {
+    const device = new MockRenderDevice();
+    const system = new Prd02ShadowSystem(device, CONFIG);
+    device.beginFrame(512, 512);
+    system.update({
+      camera: plainCamera(),
+      casters: [CASTER],
+      localLights: [0, 1].map((shadowIndex) => ({
+        shadowIndex, kind: "spot", size: 1024, position: [0, 4, shadowIndex], direction: [0, -1, 0], range: 10
+      })),
+      flags: FLAGS_ON,
+      tier: TIER
+    });
+    expect(system.diagnostics()).toMatchObject({ tiles: 1, droppedFeatures: ["shadow.localLight:1"] });
+    device.endFrame();
+    system.dispose();
+  });
 });
 
 describe("contributor + binding", () => {

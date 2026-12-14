@@ -4,6 +4,7 @@ import {
   createCornerFramedCamera,
   deserializeScene,
   frameCorners,
+  OrthographicCamera,
   PerspectiveCamera,
   Scene,
   serializeScene,
@@ -21,6 +22,22 @@ function project(camera: { viewProjectionMatrix: ArrayLike<number> }, point: rea
     (m[2]! * x + m[6]! * y + m[10]! * z + m[14]!) / w
   ];
 }
+
+describe("OrthographicCamera off-center zoom", () => {
+  it("zooms around the authored center and then crops the zoomed window to a tile", () => {
+    const camera = new OrthographicCamera({ left: 2, right: 6, bottom: 4, top: 8, zoom: 2 });
+    expect(project(camera, [4, 6, -5])[0]).toBeCloseTo(0, 12);
+    expect(project(camera, [4, 6, -5])[1]).toBeCloseTo(0, 12);
+    expect(project(camera, [3, 5, -5])[0]).toBeCloseTo(-1, 12);
+    expect(project(camera, [5, 7, -5])[0]).toBeCloseTo(1, 12);
+
+    camera.setViewOffset(800, 800, 400, 0, 400, 400);
+    expect(project(camera, [4, 6, -5])[0]).toBeCloseTo(-1, 12);
+    expect(project(camera, [4, 6, -5])[1]).toBeCloseTo(-1, 12);
+    expect(project(camera, [5, 7, -5])[0]).toBeCloseTo(1, 12);
+    expect(project(camera, [5, 7, -5])[1]).toBeCloseTo(1, 12);
+  });
+});
 
 describe("PerspectiveCamera zoom", () => {
   it("defaults to 1 and leaves the projection matrix exactly as it was", () => {
@@ -49,13 +66,30 @@ describe("PerspectiveCamera zoom", () => {
     expect(project(camera, [10, 0, -10])[0]).toBeCloseTo(1, 12); // tan(45 deg) * 10 * aspect 2 = 20 wide half; zoom 2 -> 10
   });
 
-  it("keeps lens shift and view offsets proportional under zoom", () => {
+  it("crops the zoomed window to the specified view offset", () => {
     const tile = { fullWidth: 800, fullHeight: 400, x: 400, y: 0, width: 400, height: 400 };
     const camera = new PerspectiveCamera({ fovYRadians: Math.PI / 2, aspect: 2, near: 1, far: 100, viewOffset: tile, zoom: 2 });
     // The full picture is 2 x 1 at distance 1 after zoom; the right tile shows x in [0, 1].
     expect(project(camera, [0, 0, -1])[0]).toBeCloseTo(-1, 12);
     expect(project(camera, [1, 0, -1])[0]).toBeCloseTo(1, 12);
     expect(project(camera, [0.5, 0.5, -1])[1]).toBeCloseTo(1, 12);
+  });
+
+  it("keeps the r187 film shift fixed as zoom changes and scales it for a portrait tile", () => {
+    const camera = new PerspectiveCamera({
+      near: 1, far: 100, focalLength: 50, filmGauge: 35, filmOffset: 3.5, filmOffsetMode: "film"
+    });
+    for (const zoom of [1, 2]) {
+      camera.zoom = zoom;
+      camera.updateCameraMatrices();
+      expect(project(camera, [0.1, 0, -1])[0]).toBeCloseTo(0, 12);
+    }
+    camera.setViewOffset(400, 800, 200, 0, 200, 400);
+    const { min, max } = camera.getViewBounds(1);
+    expect(min[0]).toBeCloseTo(0.2, 12);
+    expect(max[0]).toBeCloseTo(0.2875, 12);
+    expect(project(camera, [min[0], min[1], -1]).slice(0, 2)).toEqual([expect.closeTo(-1, 12), expect.closeTo(-1, 12)]);
+    expect(project(camera, [max[0], max[1], -1]).slice(0, 2)).toEqual([expect.closeTo(1, 12), expect.closeTo(1, 12)]);
   });
 
   it("rejects a zoom that is zero, negative or not finite", () => {
@@ -203,6 +237,45 @@ describe("frameCorners", () => {
     // The rectangle itself is on the near plane; something between it and the eye is clipped.
     expect(project(camera, [0, 1, 0])[2]).toBeCloseTo(-1, 9);
     expect(project(camera, [0, 1, 2])[2]).toBeLessThan(-1);
+  });
+
+  it("estimates the r187 field of view while retaining the foreground and exact framing", () => {
+    const camera = createCornerFramedCamera({ near: 0.1, far: 100 });
+    camera.aspect = 0.75;
+    camera.transform.setPosition(0.75, 1.5, 4);
+    frameCorners(camera, bottomLeft, bottomRight, topLeft, { estimateViewFrustum: true });
+    expect(camera.near).toBe(0.1);
+    expect(camera.fovYRadians).toBeCloseTo(Math.atan(4 / Math.hypot(1.75, 1.5, 4)) / 0.75, 12);
+    expectFramed(camera);
+    expect(project(camera, [0.375, 1.25, 2])[2]).toBeGreaterThan(-1);
+    expect(project(camera, [0.375, 1.25, 2])[2]).toBeLessThan(1);
+    const bounds = camera.getViewBounds(4);
+    expect(bounds.min[0]).toBeCloseTo(-1.75, 12);
+    expect(bounds.min[1]).toBeCloseTo(-1.5, 12);
+    expect(bounds.max[0]).toBeCloseTo(0.25, 12);
+    expect(bounds.max[1]).toBeCloseTo(0.5, 12);
+  });
+
+  it("can explicitly clip foreground objects without updating the authored field of view", () => {
+    const camera = createCornerFramedCamera({ near: 0.1, far: 100 });
+    const fov = camera.fovYRadians;
+    camera.transform.setPosition(0.75, 1.5, 4);
+    frameCorners(camera, bottomLeft, bottomRight, topLeft, { clipToRectangle: true });
+    expect(camera.near).toBe(4);
+    expect(camera.fovYRadians).toBe(fov);
+    expectFramed(camera);
+    expect(project(camera, [0.375, 1.25, 2])[2]).toBeLessThan(-1);
+  });
+
+  it("keeps portrait FOV metadata valid and wide enough for an off-axis portal", () => {
+    const camera = createCornerFramedCamera({ near: 0.1, far: 100 });
+    camera.aspect = 0.2;
+    camera.transform.setPosition(0.75, 1.5, 4);
+    frameCorners(camera, bottomLeft, bottomRight, topLeft, { estimateViewFrustum: true });
+    expect(camera.fovYRadians).toBeLessThan(Math.PI);
+    expect(4 * Math.tan(camera.fovYRadians / 2) * camera.aspect).toBeCloseTo(1.75, 10);
+    expect(camera.near).toBe(0.1);
+    expectFramed(camera);
   });
 
   it("works for a camera inside a transformed parent", () => {

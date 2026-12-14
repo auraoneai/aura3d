@@ -822,7 +822,9 @@ void main() {
       // range window, decay-only attenuation. Legacy ranges are always > 0.
       float rangeFalloff = positionRange.w <= 0.0 ? 1.0 : clamp(1.0 - pow(distanceToLight / max(positionRange.w, 0.0001), 4.0), 0.0, 1.0);
       rangeFalloff *= rangeFalloff;
-      attenuation = rangeFalloff / max(distanceToLight * distanceToLight, 1.0);
+      float decay = areaRight.x;
+      float distancePower = decay == 2.0 ? distanceToLight * distanceToLight : pow(max(distanceToLight, 0.0001), decay);
+      attenuation = rangeFalloff / max(distancePower, 1.0);
     }
     if (kind > 1.5) {
       vec3 lightToFragment = normalize(v_worldPosition - positionRange.xyz);
@@ -985,6 +987,7 @@ uniform float u_environmentBackgroundProjection;
 uniform float u_environmentBackgroundRotation;
 uniform float u_environmentBackgroundIntensity;
 uniform float u_environmentBackgroundEncoding;
+uniform float u_environmentBackgroundLod;
 uniform float u_outputColorSpace;
 uniform mat4 u_environmentBackgroundInverseViewProjection;
 in vec2 v_backgroundNdc;
@@ -1034,7 +1037,9 @@ void main() {
   vec3 direction = a3dRotateBackgroundDirection(a3dBackgroundDirectionFromNdc(v_backgroundNdc), u_environmentBackgroundRotation);
   vec4 encodedSample = vec4(0.0, 0.0, 0.0, 1.0);
   if (u_environmentBackgroundProjection > 1.5) {
-    encodedSample = texture(u_environmentBackgroundCubeTexture, direction);
+    encodedSample = u_environmentBackgroundLod > 0.0
+      ? textureLod(u_environmentBackgroundCubeTexture, direction, u_environmentBackgroundLod)
+      : texture(u_environmentBackgroundCubeTexture, direction);
   } else {
     encodedSample = texture(u_environmentBackgroundTexture, a3dBackgroundEquirectUv(direction));
   }

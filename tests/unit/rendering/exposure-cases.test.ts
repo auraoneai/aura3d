@@ -18,7 +18,7 @@
 import { readFileSync } from "node:fs";
 import * as ts from "typescript";
 import { describe, expect, it } from "vitest";
-import { scene } from "@aura3d/engine";
+import { environments, scene } from "@aura3d/engine";
 import type { AuraSceneSnapshot } from "@aura3d/engine";
 import { createProductionRuntimeEnvironment, explicitEnvironmentResolution, prd02ProbeBindIntensities } from "../../../packages/engine/src/agent-api/compiler/environment";
 import { qrPrimitiveMeshFor } from "../../../packages/engine/src/agent-api/compiler/primitives";
@@ -320,7 +320,7 @@ describe("cube: ambient only (lights.ambient 1 on #d86a3a)", () => {
 describe("PBR viewer: HDRI environment + directional light", () => {
   const hdr = decodeHdrEquirect(new Uint8Array(readFileSync(new URL("../../../fixtures/environment-corpus/hdri/studio_small_08_1k.hdr", import.meta.url))));
   const flags = { on: (name: string) => name === "A3D_QR_COMPILER" || name === "A3D_QR_LIGHTING" };
-  const hdriEnv = (intensity: number) => createProductionRuntimeEnvironment(snapshot([{ kind: "environment", environment: "hdri", name: "env", intensity, background: false }]), flags, { implicitFill: false });
+  const hdriEnv = (intensity: number) => createProductionRuntimeEnvironment(snapshot([environments.hdri({ url: "/env.hdr", intensity, background: false }).toJSON()]), flags, { implicitFill: false });
 
   /** Cosine-weighted mean radiance of the HDRI about +Y: what three's irradiance lookup returns for an up-facing normal, divided by PI. */
   function diffuseRadianceUp(): Vec3 {
@@ -388,10 +388,10 @@ describe("PBR viewer: HDRI environment + directional light", () => {
   });
 
   // Cause (the PBR viewer's measured 91.1): the Aura bench source never loads its HDRI.
-  it("a bare { type, format, url } texture is not an HDRI source: the node falls through to the neutral room, an asset ref loads", () => {
+  it("rejects a bare { type, format, url } HDRI texture and resolves a serialized asset ref", () => {
     const bare = { kind: "environment", environment: "hdri", name: "env", intensity: 0.7, texture: { type: "texture", format: "hdr", url: "/env.hdr" } };
     const ref = { ...bare, texture: { kind: "aura-asset-ref", id: "env", type: "texture", format: "hdr", url: "/env.hdr" } };
-    expect(explicitEnvironmentResolution(bare as never, null)).toBeUndefined();
+    expect(() => explicitEnvironmentResolution(bare as never, null)).toThrow("HDRI_TEXTURE_INVALID");
     expect(explicitEnvironmentResolution(ref as never, null)?.probe).toEqual({ hdri: "/env.hdr" });
   });
 

@@ -5,7 +5,7 @@
 // A live line is an ordinary `lines.segments` node carrying one unique runtime tag. Each frame the line
 // compiler asks the binding registered under that tag for new segment data and rewrites the node's
 // retained vertex buffer; nothing is added to or removed from the scene, so no GPU buffer is created
-// after the first frame unless the segment count outgrows the buffer.
+// after the first frame unless the segment count outgrows the buffer or the stroke switches layouts.
 
 import type { AuraVec3 } from "../agent-api/nodes/types.js";
 
@@ -16,12 +16,16 @@ export type LiveLineColor = readonly [number, number, number, number];
 export interface LiveLineData {
   readonly positions: readonly AuraVec3[];
   readonly colors?: readonly LiveLineColor[];
+  readonly width?: number | undefined;
+  readonly worldUnits?: boolean | undefined;
 }
 
 /** Where the line compiler mounted a live line (opaque to the builders). */
 export interface LiveLineMount {
   readonly node: object;
   readonly ctx: object;
+  /** The centerline and stroke style currently applied to the draw. */
+  readonly readStroke: () => (LiveLineData & { readonly indices?: readonly number[] }) | undefined;
 }
 
 export interface LiveLineBinding {

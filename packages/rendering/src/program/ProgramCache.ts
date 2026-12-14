@@ -1034,15 +1034,14 @@ export class ProgramCache implements ProgramCacheLike {
     const prepared: { readonly key: string; readonly base: CacheEntry; readonly sources: ShaderSources; readonly optional: boolean }[] = [];
     const candidates = new Map<string, boolean>();
     for (const key of this.frameOrdinaryKeys) candidates.set(key, false);
-    // Renderer warmup omits the legacy fog axis and per-item environment-cube
-    // override. Match previous ordinary *draw* variants ignoring only those
-    // axes; all other feature values must still match an ordinary warm key.
+    // Renderer warmup omits the per-item environment-cube override. Match
+    // previous ordinary *draw* variants with that override erased.
     // Their exact draw-time keys are checked again before they can be used.
     const warmShapes = new Set<string>();
     for (const key of this.frameOrdinaryKeys) {
       try {
         const record = JSON.parse(key) as ProgramFeatures;
-        warmShapes.add(programKey({ ...record, fog: "none", environment: "none" }));
+        warmShapes.add(programKey({ ...record, environment: "none" }));
       } catch {
         // The required candidate below will decline an unusable record.
       }
@@ -1053,7 +1052,7 @@ export class ProgramCache implements ProgramCacheLike {
       if (!entry || entry.status !== "ready" || !entry.ordinarySelectiveSafe) continue;
       try {
         const record = JSON.parse(key) as ProgramFeatures;
-        if (warmShapes.has(programKey({ ...record, fog: "none", environment: "none" }))) candidates.set(key, true);
+        if (warmShapes.has(programKey({ ...record, environment: "none" }))) candidates.set(key, true);
       } catch {
         // Unusual ordinary records remain available normally, never here.
       }

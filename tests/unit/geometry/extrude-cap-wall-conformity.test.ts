@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { Path } from "@aura3d/math";
 import { extrudeParityMesh, type ExtrudeParityParams } from "../../../packages/rendering/src/index";
 import { primitives } from "../../../packages/engine/src/agent-api/nodes/primitives";
 import { scene } from "../../../packages/engine/src/agent-api/nodes/scene";
@@ -105,6 +106,20 @@ function signedCapAreas(mesh: Mesh): number[] {
 }
 
 describe("extruded caps conform to their walls", () => {
+  it.each([Infinity, NaN, -1, 65_537])("rejects outline sampling of %s before invoking the shape", (curveSegments) => {
+    const extractPoints = vi.fn(() => ({ shape: [[0, 0], [1, 0], [0, 1]], holes: [] }));
+    expect(() => publicMesh({ shape: { extractPoints }, curveSegments })).toThrow(/curveSegments/);
+    expect(extractPoints).not.toHaveBeenCalled();
+  });
+
+  it("uses the authored sampling resolution for a Path outline", () => {
+    const shape = new Path().moveTo(0, 0).quadraticCurveTo(2, 4, 4, 0).quadraticCurveTo(2, -4, 0, 0);
+    const low = publicMesh({ shape, curveSegments: 4, bevelEnabled: false });
+    const high = publicMesh({ shape, curveSegments: 8, bevelEnabled: false });
+    expect(low.groups?.[1]?.count).toBe(8 * 6);
+    expect(high.groups?.[1]?.count).toBe(16 * 6);
+  });
+
   it("closes the homepage ribbon seam when the straight run carries collinear points", () => {
     const mesh = publicMesh(bevelled(collinearRibbon));
     expect(seams(mesh)).toEqual({ openEdges: 0, overusedEdges: 0, tJunctions: 0 });

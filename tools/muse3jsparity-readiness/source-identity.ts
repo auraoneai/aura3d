@@ -15,6 +15,8 @@ export function artifact(root: string, path: string): Artifact {
 export const isSourceInput = (path: string): boolean => !!path
   && !/(^|\/)(node_modules|dist|coverage|test-results)(\/|$)/.test(path)
   && !/^(tests\/reports\/|release-artifacts\/|\.goal(?:\/|$)|\.orchestrate(?:\/|$))/.test(path)
+  // r187 receipts and the ledger are generated after the source is frozen.
+  && !/^evidence\/vs-threejs\/[a-f0-9]{40}(?:\/|$)/.test(path)
   // Scratch fixtures written by the deletion-safety calibration suite. They are created and
   // removed inside a single test run, so hashing them made source identity change while a
   // producer was executing its own named suite: the producer then wrote exitCode 1 with

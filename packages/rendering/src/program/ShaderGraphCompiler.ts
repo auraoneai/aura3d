@@ -1589,7 +1589,9 @@ vec3 auraGraphDirect(vec3 n, vec3 v, vec3 base, float rough, float metal, vec3 w
       l = distanceToLight > 0.0001 ? delta / distanceToLight : l;
       float ratio = distanceToLight / max(p.w, 0.0001);
       float range = p.w <= 0.0 ? 1.0 : clamp(1.0 - ratio * ratio * ratio * ratio, 0.0, 1.0);
-      attenuation = range * range / max(distanceToLight * distanceToLight, 1.0);
+      float decay = right.x;
+      float distancePower = decay == 2.0 ? distanceToLight * distanceToLight : pow(max(distanceToLight, 0.0001), decay);
+      attenuation = range * range / max(distancePower, 1.0);
     }
     if (d.w > 1.5) {
       vec3 fromLight = world - p.xyz;
@@ -1872,7 +1874,9 @@ fn auraGraphDirect(n: vec3<f32>, v: vec3<f32>, base: vec3<f32>, rough: f32, meta
       if (distanceToLight > 0.0001) { l = delta / distanceToLight; }
       let ratio = distanceToLight / max(p.w, 0.0001);
       let range = select(clamp(1.0 - ratio * ratio * ratio * ratio, 0.0, 1.0), 1.0, p.w <= 0.0);
-      attenuation = range * range / max(distanceToLight * distanceToLight, 1.0);
+      var distancePower = distanceToLight * distanceToLight;
+      if (right.x != 2.0) { distancePower = pow(max(distanceToLight, 0.0001), right.x); }
+      attenuation = range * range / max(distancePower, 1.0);
     }
     if (d.w > 1.5) {
       let fromLight = world - p.xyz;
@@ -2083,14 +2087,17 @@ fn auraGraphVolumeBlend(globalIrradiance: vec3<f32>, world: vec3<f32>, normal: v
 const GRAPH_FOG_WGSL = `
 fn auraGraphFog(color: vec3<f32>, world: vec3<f32>, screen: vec2<f32>) -> vec3<f32> {
   if (aura.u_environmentFogEnabled < 0.5) { return color; }
-  let distanceToCamera = length(aura.u_cameraPosition - world);
+  var fogDepth = length(aura.u_cameraPosition - world);
+  if (any(aura.u_a3dFogDepthPlane.xyz != vec3f(0.0))) {
+    fogDepth = dot(aura.u_a3dFogDepthPlane, vec4f(world, 1.0));
+  }
   var factor = 0.0;
   if (aura.u_environmentFogMode < 1.5) {
-    factor = (distanceToCamera - aura.u_environmentFogNear) / max(aura.u_environmentFogFar - aura.u_environmentFogNear, 0.000001);
+    factor = smoothstep(aura.u_environmentFogNear, aura.u_environmentFogFar, fogDepth);
   } else if (aura.u_environmentFogMode < 2.5) {
-    factor = 1.0 - exp(-max(aura.u_environmentFogDensity, 0.0) * distanceToCamera);
+    factor = 1.0 - exp(-max(aura.u_environmentFogDensity, 0.0) * max(fogDepth, 0.0));
   } else {
-    let density = max(aura.u_environmentFogDensity, 0.0) * distanceToCamera;
+    let density = max(aura.u_environmentFogDensity, 0.0) * fogDepth;
     factor = 1.0 - exp(-density * density);
   }
   var height = 1.0;
@@ -2100,7 +2107,8 @@ fn auraGraphFog(color: vec3<f32>, world: vec3<f32>, screen: vec2<f32>) -> vec3<f
   factor = clamp(factor * height, 0.0, 1.0) * clamp(aura.u_environmentFogMaxOpacity, 0.0, 1.0);
   var fogged = mix(color, aura.u_environmentFogColor, factor);
   if (aura.u_volumetricIntensity > 0.0) {
-    let view = (aura.u_cameraPosition - world) / max(distanceToCamera, 0.000001);
+    let toCamera = aura.u_cameraPosition - world;
+    let view = toCamera / max(length(toCamera), 0.000001);
     let lobe = pow(max(dot(view, aura.u_volumetricLightDirection), 0.0), 6.0);
     let inscatter = aura.u_volumetricIntensity * height * lobe * aura.u_volumetricLightColor * (0.15 + 0.85 * factor);
     let dither = fract(sin(dot(screen, vec2<f32>(12.9898, 78.233))) * 43758.5453) - 0.5;

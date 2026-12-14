@@ -2,6 +2,7 @@
 /* Static source metrics per app: scene LOC, chars, words, tokens, distinct import modules and API symbols.
    Usage: node static-metrics.mjs <benchRoot> <out.json> [tokenizerModuleDir] */
 import { readFileSync, existsSync, writeFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
 import { createRequire } from "node:module";
 import { join } from "node:path";
 
@@ -43,6 +44,9 @@ const metrics = (file) => {
   };
 };
 const result = { tokenizer, loc: "non-blank, non-comment lines of the scene.ts file (shared neutral glue excluded)", apps: {} };
+const git = (args) => spawnSync("git", args, { cwd: benchRoot, encoding: "utf8" });
+const head = git(["rev-parse", "HEAD"]);
+if (head.status === 0 && git(["diff", "--quiet", "HEAD", "--", "."]).status === 0) result.gitSha = head.stdout.trim();
 for (const scene of SCENES) for (const lib of ["three", "aura"]) {
   const dir = join(benchRoot, scene, lib);
   const entry = { scene: metrics(join(dir, "scene.ts")), extraFiles: {} };

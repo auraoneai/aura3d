@@ -62,10 +62,9 @@ export const RUNNER_SHADOW_FIT = {
 
 export function lightRig(o: RigOptions) {
   if (o.mode === "original") {
+    const fill = { name: "sky ibl", intensity: 0.7, background: false };
     return [
-      // The "sky ibl" texture is a plain object, not an asset ref, so the engine never loads this HDRI (the pre-GU47
-      // look, kept for `?look=original`): the scene lights through the neutral room. `?ibl=hdri` loads it for real.
-      environments.hdri({ name: "sky ibl", intensity: 0.7, background: false, texture: (o.originalHdri ? SKY_ASSETS.autumn : { type: "texture", format: "hdr", url: "/hdri/autumn_field_puresky_1k.hdr" }) as never }),
+      o.originalHdri ? environments.hdri({ ...fill, texture: SKY_ASSETS.autumn }) : environments.neutral(fill),
       lights.directional({ name: "sun", position: [-40, 67, 56], target: [0, 0, 0], intensity: 2.8, color: "#ffe3b1", shadow: (o.shadow ? { cascades: 2, maxDistance: 90 } : false) as never }),
       lights.hemisphere({ name: "sky fill", skyColor: "#d3ebf3", groundColor: "#80715b", intensity: 0.5 }),
       lights.directional({ name: "cool rim", position: [30, 20, -40], intensity: 0.4, color: "#bcd9ff" })

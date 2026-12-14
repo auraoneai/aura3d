@@ -278,7 +278,7 @@ describe("worker app node patches, host frames and picking (K1-K3)", () => {
     stale.setPosition(5, 5, 5);
     app.setScene(boxScene());
     await app.readyStrict();
-    stale.setPosition(6, 6, 6); // an old-scene handle no longer records
+    expect(() => stale.setPosition(6, 6, 6)).toThrow(/RUNTIME_NODE_RETIRED/);
     app.nodes.require("other").setPosition(1, 1, 1);
     await app.stepAsync(0);
     expect(f.mounted.nodes!.require("mover").position).toEqual([0, 0, 0]);

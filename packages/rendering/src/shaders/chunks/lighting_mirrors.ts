@@ -14,7 +14,7 @@ export function a3dDistanceFalloff(lightDistance: number, cutoffDistance: number
     const remaining = Math.max(0, Math.min(1, 1 - ratio2 * ratio2));
     window = remaining * remaining;
   }
-  return window / Math.max(0.01, Math.pow(d, Math.max(0, decayExponent)));
+  return window / Math.max(0.01, Math.pow(Math.max(d, 0.0001), decayExponent));
 }
 
 const normalize = (v: Vec3Tuple): Vec3Tuple => {

@@ -11,6 +11,7 @@ import { DirectionalLight, identityMat4, PerspectiveCamera } from "@aura3d/scene
 import { Renderer } from "../../../packages/rendering/src/Renderer";
 import { Geometry } from "../../../packages/rendering/src/Geometry";
 import { PBRMaterial } from "../../../packages/rendering/src/PBRMaterial";
+import type { RenderShaderProgram, ShaderSources } from "../../../packages/rendering/src/RenderDevice";
 import { rendererProgramCache } from "../../../packages/rendering/src/renderer/qrSubFlags";
 
 const FLAGS = resolveQrFlags({ options: { A3D_QR_CORE: true, A3D_QR_LIGHTING: true } });
@@ -39,7 +40,7 @@ function camera() {
   return cam;
 }
 
-interface Key { readonly pass: string; readonly shadows: { readonly cascades: number } }
+interface Key { readonly pass: string; readonly fog: string; readonly shadows: { readonly cascades: number }; readonly lights: { readonly dir: number; readonly point: number } }
 
 async function withRenderer<T>(fn: (renderer: Renderer) => Promise<T>): Promise<T> {
   const renderer = await Renderer.create({ backend: "mock", width: 320, height: 180, qrFlags: FLAGS });
@@ -70,5 +71,62 @@ describe("generated program warm", () => {
     const all = programs(renderer);
     expect(all.length).toBeGreaterThan(0);
     expect(all.filter((p) => p.pass !== "forward")).toEqual([]);
+  }));
+
+  it("warms the authored fog program and the per-material opt-out", () => withRenderer(async (renderer) => {
+    const { renderItems } = scene();
+    const source = {
+      renderItems: [renderItems[0]!, { ...renderItems[1]!, material: new PBRMaterial({ fog: false }) }],
+      environmentFog: { mode: "exponential" as const, color: [0, 0, 0] as const, density: 0.2, near: 2, far: 10 }
+    };
+    await renderer.precompile(source, camera());
+    expect(new Set(programs(renderer).map((program) => program.fog))).toEqual(new Set(["exp", "none"]));
+  }));
+
+  it("precompiles anticipated direct-light buckets within the per-view budget", () => withRenderer(async (renderer) => {
+    const source = scene();
+    const viewCamera = camera();
+    const anticipatedDirectLights = [{ directional: 1, point: 1 }, { directional: 1, point: 2 }];
+    await expect(renderer.precompile(source as never, viewCamera, {
+      anticipatedDirectLights,
+      maxGeneratedVariantsPerView: 1
+    })).rejects.toMatchObject({ code: "PRECOMPILE_VARIANT_BUDGET_EXCEEDED" });
+    expect(programs(renderer)).toHaveLength(0);
+    await expect(renderer.precompile(source as never, viewCamera, {
+      anticipatedDirectLights: [{ directional: 1, point: 16 }]
+    })).rejects.toMatchObject({ code: "PRECOMPILE_LIGHT_CAPACITY_INVALID" });
+    await renderer.precompile(source as never, viewCamera, { anticipatedDirectLights });
+    expect(programs(renderer).map(({ lights }) => lights)).toEqual(expect.arrayContaining([
+      expect.objectContaining({ dir: 1, point: 0 }),
+      expect.objectContaining({ dir: 1, point: 1 }),
+      expect.objectContaining({ dir: 1, point: 2 })
+    ]));
+  }));
+
+  it("times out on a slow shader without losing the program when the compile finishes", () => withRenderer(async (renderer) => {
+    const finishCompiles: (() => void)[] = [];
+    Object.assign(renderer.device, {
+      probe: { parallelShaderCompile: true },
+      compileAsync(sources: ShaderSources) {
+        return new Promise<RenderShaderProgram>((resolve) => {
+          finishCompiles.push(() => resolve(renderer.device.createShaderProgram(sources)));
+        });
+      }
+    });
+    const source = scene();
+    const viewCamera = camera();
+    await expect(renderer.precompile(source as never, viewCamera, { timeoutMs: 0 }))
+      .rejects.toMatchObject({ code: "PRECOMPILE_TIMEOUT_INVALID" });
+    expect(finishCompiles).toHaveLength(0);
+    await expect(renderer.precompile(source as never, viewCamera, { timeoutMs: 10 }))
+      .rejects.toMatchObject({ code: "PRECOMPILE_TIMEOUT" });
+    const firstRequests = finishCompiles.length;
+    expect(firstRequests).toBeGreaterThan(0);
+    const retry = renderer.precompile(source as never, viewCamera);
+    for (const finish of finishCompiles) finish();
+    await retry;
+    expect(finishCompiles).toHaveLength(firstRequests);
+    const cache = rendererProgramCache(renderer.device, FLAGS);
+    expect(cache.stats()).toMatchObject({ compiled: firstRequests, pending: 0, failed: 0 });
   }));
 });

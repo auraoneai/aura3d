@@ -31,7 +31,7 @@ export interface MaterialRenderStatePatch {
   depthTest?: boolean;
   depthCompare?: "always" | "less-equal";
   depthCompareV2?: AuraDepthFunc;
-  polygonOffset?: { readonly factor: number; readonly units: number };
+  polygonOffset?: RenderState["polygonOffset"];
   colorWrite?: readonly [boolean, boolean, boolean, boolean];
   stencil?: NonNullable<RenderState["stencil"]>;
   blendMode?: BlendMode;
@@ -115,11 +115,13 @@ function lowerBlendEquation(owner: string, spec: AuraBlendEquationSpec): { blend
  * Validates the render-state options of `options` and returns the low-level fields they decide. `owner` names the
  * builder in error messages. `topology` is the topology the material is drawn with: polygon offset applies to filled
  * triangles only (as in WebGL), so it is left out for lines and points, where a WebGPU depth bias is not allowed.
+ * Set `includeDefaults` when layering author options over an earlier override.
  */
 export function lowerMaterialRenderOptions(
   options: AuraMaterialRenderOptions,
   owner = "material",
-  topology: "triangles" | "lines" | "points" = "triangles"
+  topology: "triangles" | "lines" | "points" = "triangles",
+  includeDefaults = false
 ): MaterialRenderStatePatch {
   const patch: MaterialRenderStatePatch = {};
   if (options.depthTest !== undefined) {
@@ -133,15 +135,18 @@ export function lowerMaterialRenderOptions(
       // The two-value legacy field cannot express the function. "always" keeps render paths that only read the
       // legacy field (and assume "less-equal") from treating this material as a default-depth draw.
       patch.depthCompare = "always";
+    } else if (includeDefaults) {
+      patch.depthCompareV2 = func;
+      patch.depthCompare = func;
     }
   }
   if (options.polygonOffset !== undefined) {
     const offset = lowerPolygonOffset(owner, options.polygonOffset);
-    if (offset && topology === "triangles") patch.polygonOffset = offset;
+    if (topology === "triangles" && (offset || includeDefaults)) patch.polygonOffset = offset ?? null;
   }
   if (options.colorWrite !== undefined) {
     const mask = lowerColorWrite(owner, options.colorWrite);
-    if (!mask.every(Boolean)) patch.colorWrite = mask;
+    if (includeDefaults || !mask.every(Boolean)) patch.colorWrite = mask;
   }
   if (options.stencil !== undefined) patch.stencil = lowerStencil(owner, options.stencil);
   if (options.blendEquation !== undefined) {

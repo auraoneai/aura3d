@@ -74,14 +74,22 @@ describe("PRD-04 P3-1 programFeatures()", () => {
 			["iridescence", () => ({ ...baseDescriptor(), iridescence: { factor: 1, ior: 1.3, thicknessMin: 100, thicknessMax: 400 } })],
 			["anisotropy", () => ({ ...baseDescriptor(), anisotropy: { strength: 1, rotation: 0 } })],
 			["transmission", () => ({ ...baseDescriptor(), transmission: { factor: 1 } })],
-			["volume", () => ({ ...baseDescriptor(), volume: { thicknessFactor: 1, attenuationDistance: 1, attenuationColor: [1, 1, 1] } })],
-			["dispersion", () => ({ ...baseDescriptor(), dispersion: 0.02 })],
 			["emissive-strength", () => ({ ...baseDescriptor(), emissiveStrength: 3 })],
 			["unlit", () => ({ ...baseDescriptor(), unlit: true })]
 		];
 		for (const [name, make] of toggles) {
 			expect(key(make()), `${name} changes the program key`).not.toBe(base);
 		}
+	});
+
+	it("activates volume and dispersion only when their factors and transmission are active", () => {
+		const volume = { thicknessFactor: 1, attenuationDistance: 1, attenuationColor: [1, 1, 1] as const };
+		const opaque = baseDescriptor();
+		const glass = { ...opaque, transmission: { factor: 1 } };
+		expect(key({ ...opaque, transmission: { factor: 0 }, volume, dispersion: 0.02 })).toBe(key(opaque));
+		expect(key({ ...glass, volume: { ...volume, thicknessFactor: 0 }, dispersion: 0 })).toBe(key(glass));
+		expect(key({ ...glass, volume })).not.toBe(key(glass));
+		expect(key({ ...glass, dispersion: 0.02 })).not.toBe(key(glass));
 	});
 
 	it("flags off yields no extension features", () => {

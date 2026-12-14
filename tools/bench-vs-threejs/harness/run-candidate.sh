@@ -21,11 +21,13 @@ PREFIX="${1:-cand-$(date -u +%Y%m%dT%H%M%SZ)}"
 SPEC=tests/browser/bench-vs-threejs.spec.ts
 MARKER=tools/bench-vs-threejs/candidate.json
 line() { grep -n "test(\"group $1:" "$SPEC" | head -1 | cut -d: -f1; }
+[ ! -e "$MARKER" ] || { echo "FATAL: benchmark marker already exists." >&2; exit 2; }
+checkout_commit="$(node tools/bench-vs-threejs/harness/checkout.mjs)"
 trap 'rm -f "$MARKER"' EXIT INT TERM
 if [ -n "${BENCH_AURA_VERSION:-}" ]; then
-  printf '{ "candidate": true, "published": "%s", "gitSha": "%s" }\n' "$BENCH_AURA_VERSION" "$(git rev-parse HEAD)" > "$MARKER"
+  printf '{ "candidate": true, "published": "%s", "gitSha": "%s" }\n' "$BENCH_AURA_VERSION" "$checkout_commit" > "$MARKER"
 else
-  printf '{ "candidate": true, "gitSha": "%s" }\n' "$(git rev-parse HEAD)" > "$MARKER"
+  printf '{ "candidate": true, "gitSha": "%s" }\n' "$checkout_commit" > "$MARKER"
 fi
 export EXTRA_DIRS="fixtures/environment-corpus/hdri"
 

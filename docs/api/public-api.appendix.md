@@ -96,6 +96,15 @@ covered by ST-05.
 Fixtures: `tests/unit/parity/texture.test.ts`, `exr.test.ts`,
 `gltf-decoders.test.ts`.
 
+Authored PBR primitives multiply `roughness` by the green channel of
+`roughnessMap` and `metalness` by the blue channel of `metalnessMap`.
+An omitted map leaves its scalar unchanged. `texTransforms.metallicRoughness`
+sets the shared UV transform for both channels of the packed texture.
+
+Imported glTF normal and clearcoat normal maps use their authored minification,
+magnification, and wrap modes. The loader requests anisotropy for trilinear
+samplers with linear magnification.
+
 For sampled, CPU-backed 2D RGBA8 textures, the native WebGPU source path can
 generate missing mip levels when mip generation is enabled. Supplied levels
 and explicit overrides take precedence. sRGB color is filtered in linear
@@ -185,6 +194,9 @@ scene().background(color | { texture, intensity?, rotation? } |
 ```
 
 Fixture: `tests/unit/parity/runtime.test.ts`.
+
+An orthographic camera loaded from glTF uses `[-xmag, xmag]` and
+`[-ymag, ymag]` for its camera-space bounds. Its near plane can be zero.
 
 ### Custom materials and shader passes — SH-02/03, SH-10 (lane L1 — LIVE)
 
@@ -287,7 +299,7 @@ app.info: AuraRendererInfo          // render{calls,triangles,points,lines,
                                     // approximateGpuMemoryBytes?
 app.setPixelRatio(ratio)            // applies on the next frame
 app.setClearColor(color, alpha?)
-app.precompile(snapshot?): Promise<{ compiledPrograms, durationMs }>
+app.precompile(snapshotOrOptions?): Promise<{ compiledPrograms, durationMs }>
 
 new Clock({ now?, autoStart? })     // SR-06 — getDelta / getElapsedTime /
                                     // start / stop / running / elapsedTime
@@ -322,6 +334,36 @@ renderer.render({ source, camera?, target? })   // render into a target at
 "agx" | "neutral" | "cineon"` — all six operators map to shipped GLSL
 chunks, including Cineon (landed L7).
 Fixture: `tests/unit/parity/runtime.test.ts`.
+
+Warm a scene that normally has one directional light and can spawn one or
+two point lights. The mounted configuration is always included.
+Import `AuraPrecompileOptions` from `@aura3d/engine/renderer` to type a reusable options object.
+
+```ts
+await app.precompile?.({
+  anticipatedDirectLights: [{ directional: 1, point: 1 }, { directional: 1, point: 2 }],
+  maxGeneratedVariantsPerView: 128
+});
+```
+
+Each configuration specifies total light counts and accepts up to 16 direct
+lights. Warmup uses the mounted scene's generated forward materials, shadows,
+and effect settings. The budget counts distinct generated program keys per
+view and defaults to 128 when anticipated lights are supplied. Exceeding it
+raises `PRECOMPILE_VARIANT_BUDGET_EXCEEDED` before compiling that view.
+
+Set `timeoutMs` to bound asynchronous waits from the start of the call,
+including renderer mount and time in the frame queue. Expiry rejects with
+`PRECOMPILE_TIMEOUT`. A shader compile already issued to the GPU can finish
+later and a subsequent call can reuse the program.
+
+When a generated forward program is still compiling and no compatible program
+is ready, renderer diagnostics expose `pendingProgramDraws`. The report contains
+the total number of skipped draws and up to 32 entries with the program key,
+pass, material, view, and authored node ID when available.
+For offscreen frames with postprocess, OutputPass, or multiview compositing,
+`presentationHeld` reports that the renderer skipped output and left the
+destination intact. A held frame does not advance temporal history.
 
 ### Animation — SA-01/02/03/04/05/06, SM-03 (lane L8 — LIVE)
 

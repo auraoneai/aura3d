@@ -104,6 +104,8 @@ const app = createAuraApp(document.querySelector("canvas")!, { scene: scene().ad
 await app.ready();
 ```
 
+Required `EXT_meshopt_compression` and `KHR_meshopt_compression` streams can omit the uncompressed fallback bytes in both JSON glTF and GLB. Every view into an omitted buffer needs a compressed source for a required extension. Separate EXT and KHR views can share an unmarked fallback buffer. The loader also skips unused buffers marked as fallbacks for a required extension when their bytes are omitted.
+
 ### Draco and KTX2/Basis still need their decoder files deployed
 
 These two decoders are WebAssembly files loaded by URL. Add the plugin and they are served in development and copied on build. This is the same requirement three.js has (it needs the files hosted and a decoder path set).
@@ -121,6 +123,8 @@ Without the files, the load fails with a named error and nothing is drawn. It do
 ```text
 AssetDecoderUnavailable:draco:/aura-decoders/draco/draco_decoder.js
 ```
+
+The standalone `transcodeKTX2BasisTexture` API also accepts 2D raw RGBA8 KTX2 textures with plain or Zstandard-compressed levels. It returns `format: "rgba8"` with the authored mip chain and applies `maxDimension` when selecting the largest output level. Basis textures continue to use the requested transcode target.
 
 ### The plugin and a relative Vite base (`base: "./"`)
 
@@ -160,7 +164,8 @@ A stock `vite build` of an app that imports `@aura3d/engine` succeeds against th
 - Rendered, software WebGL2: `tests/browser/parity-loading-decoders.spec.ts` (3 tests). With every request under `/aura-decoders/` answered 404, `meshopt-spheres.glb` renders an orange sphere (more than 400 subject pixels of 9216) and reports no error. Under the same condition `draco-spheres.glb` draws nothing and reports the named error. With the decoder directory served, `draco-spheres.glb` and `ktx2-spheres.glb` both render.
 - A stock Vite 7.3.2 production build of a one-file app (no plugin, no stubs, built against `dist`) rendered `meshopt-spheres.glb` on software WebGL2 (1707 subject pixels, no errors). This check was run by hand and is not a repository test.
 - Rendered, software WebGPU: `tests/browser/parity-loading-decoders-webgpu.spec.ts` (3 tests, the same three cases with fallback refused). `meshopt-spheres.glb` renders with no decoder deployed (1701 orange pixels of 9216, same bounding box as WebGL2), `draco-spheres.glb` reports the same named error and draws nothing, and with the decoder directory served `draco-spheres.glb` and `ktx2-spheres.glb` both render.
-- Not verified: a real GPU; `KHR_meshopt_compression` (no fixture with that extension name is in the repository); a Basis-compressed KTX2 texture in a browser (`ktx2-spheres.glb` holds an uncompressed RGBA KTX2 image).
+- Unit: `tests/assets/gltf-compression-decoders.test.ts` encodes and decodes Meshopt v0 and v1 triangles in JSON glTF and GLB with and without uncompressed fallback bytes. It also checks v1 color and index streams.
+- Not verified: a real GPU; `KHR_meshopt_compression` through the installed browser decoder; a Basis-compressed KTX2 texture in a browser (`ktx2-spheres.glb` holds an uncompressed RGBA KTX2 image).
 
 ## Loading manager: `createAuraApp({ loading })` and `app.loading`
 
@@ -245,6 +250,13 @@ A load that is cancelled because the app was disposed or the scene was replaced 
 - Unit: `tests/unit/loading/app-loading-manager.test.ts` (14 tests): counts and event order, one `onLoad` per batch, cancelled items, base path and modifier rules, redaction, request defaults, the model request rewrite with the asset's own settings and hash preserved, listener isolation, silence after the app closes, `track`, and `app.loading` on a real `createAuraApp`.
 - Rendered, software WebGL2: `tests/browser/parity-loading-manager.spec.ts` (2 tests). Two models declared as `first.glb` and `props/second.glb` are fetched from `/fixtures/parity-loading/manager/...?rev=7` with the configured header on every request, the counts end at 2 of 2 with one `onLoad`, and the models draw (more than 600 red pixels of 9216). With one URL answering 404, that item ends as `error`, `onError` names it and `onLoad` still fires.
 - Not verified: WebGPU; the worker renderer.
+
+## Audio decoding
+
+Import `AudioLoader` from `@aura3d/assets` and pass the Web Audio context
+that should decode the file. Importing the loader leaves audio context
+creation to the caller. If a request is cancelled during decoding, the load
+rejects with the abort reason and discards the late decoded buffer.
 
 ## HDR images from a URL
 
@@ -369,6 +381,10 @@ const sky = await app.loading!.track("/sky/", texture.loadCube(faces, { app, col
 Failure behaviour: a wrong number of URLs is rejected before anything is fetched. When one face fails to load, or the faces differ in size, the promise rejects, one error event names the failing URL, and the faces that did load are released.
 
 To show six images as the scene background, `scene().background({ cube: { faces: [...] } })` already takes URLs directly and needs no loader call.
+Use `cube.rotation` in radians for a yaw around +Y. The same units apply to `rotation` on an equirectangular background.
+Once the image loads, it takes precedence over the visible environment backdrop. The environment continues to light the scene.
+When using the probe itself as the backdrop, its `background.intensity` and `background.blurriness` control only the image behind the scene.
+Set `background.rotation` in radians to rotate that image independently, or omit it to follow the lighting rotation.
 
 ### Verified
 
@@ -386,10 +402,17 @@ import { createAuraApp, model, scene } from "@aura3d/engine";
 // A material variant is chosen when the model is declared (KHR_materials_variants).
 const shoe = model.unverifiedUrl("/models/shoe.glb");
 const app = createAuraApp(document.querySelector("canvas")!, {
-  scene: scene().add(model(shoe, { name: "shoe", variant: "midnight" }))
+  qualityRebuild: { flags: { A3D_QR_MATERIALS: true } },
+  scene: scene().add(model(shoe, { name: "shoe", variant: "midnight" }).runtime({ id: "shoe" }))
 });
 await app.ready();
+const result = await app.nodes.require("shoe").materials?.selectMaterialVariant?.(null);
 ```
+
+Pass `null` to restore the glTF's base materials. The main-thread materials handle reports `applied`,
+`variant-unknown`, `superseded`, `disposed`, or `unavailable` while the model loads. A resource error
+rejects the promise and leaves the previous binding in use.
+World models with selectable variants keep their individual mesh draws so those material bindings can update.
 
 | Extension or feature | What the loader and renderer do | Status |
 |---|---|---|
@@ -398,7 +421,8 @@ await app.ready();
 | `KHR_materials_unlit` | The base colour and base colour texture are drawn unchanged by lights. | Works on rigid meshes on both backends. A skinned unlit mesh draws on WebGL2 only. |
 | `KHR_mesh_quantization` | BYTE, UNSIGNED_BYTE, SHORT and UNSIGNED_SHORT positions, normals, tangents, texture coordinates and morph-target displacements, normalized or not. | Works. |
 | `EXT_mesh_gpu_instancing` | `TRANSLATION`, `ROTATION`, `SCALE` and a per-instance `_COLOR_0`. | Works for those four attributes. Any other attribute makes the file fail to load. |
-| `KHR_materials_variants` | `model(asset, { variant })` draws the mapped material. | Works at declaration. Switching at run time through the node handle has no effect. |
+| `MSFT_lod` with skinned meshes | Four- and eight-influence levels on the same skin use the level geometry's joint streams and share the animated joint palette. | Draw and shader selection covered by the imported-model unit tests in both transition directions. |
+| `KHR_materials_variants` | `model(asset, { variant })` selects the initial material. `selectMaterialVariant` switches the live model. | Live selection requires the model's materials handle. |
 | `EXT_texture_webp`, `EXT_texture_avif` | The extension image is decoded by the browser and drawn. | Works where the browser decodes the format. There is no fallback to the texture's plain source. |
 | `KHR_lights_punctual` | Ignored unless the model opts in with `embeddedLights: true`; then directional, point and spot lights light the scene. | Works on opt-in. See the next section. |
 | `KHR_animation_pointer` | A clip can drive material properties, including extension properties such as `emissiveStrength`. | Works for the pointers on the loader's allow-list. |
@@ -441,8 +465,8 @@ All files are synthetic: each is built in the test from a few triangles and the 
 
 - A glTF sampler that asks for NEAREST filtering is drawn with linear filtering on WebGL2 (the loader gives every sampler an anisotropy of 8, which replaces nearest filtering there). WebGPU draws it with nearest filtering. Not changed, because the fix changes how existing models look; see the record file `docs/comparisons/threejs-r187-parity/updates/s05-loading-games.md`.
 - A skinned mesh samples every texture from TEXCOORD_0, and a skinned mesh with an unlit material does not mount on WebGPU.
+- For lit skinned meshes, the loader preserves `JOINTS_1` and `WEIGHTS_1` when present and normalizes the weights across both sets. Four-influence meshes retain their original vertex layout.
 - `EXT_mesh_gpu_instancing` rejects a file that carries an instance attribute other than `TRANSLATION`, `ROTATION`, `SCALE` and `_COLOR_0`.
-- Run-time variant switching through `app.nodes.require(id).materials.setMaterialVariant(name)` has no effect in a `createAuraApp` scene.
 
 ## Lights inside a model: `model(asset, { embeddedLights: true })`
 
@@ -543,4 +567,3 @@ if (xmp) {
 three.js `GLTFLoader` has no handler for this extension; an application reads `gltf.parser.json` itself. Verified by `tests/unit/loading/gltf-xmp-metadata.test.ts` (6 tests; 4 fail without the loader change). No rendering is involved.
 
 The legacy glTF 1.0 binary container (`KHR_binary_glTF`, container version 1) is not read: such a file is rejected with "Unsupported GLB version: 1". three.js r187 rejects it too.
-

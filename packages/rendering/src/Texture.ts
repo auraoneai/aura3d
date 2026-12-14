@@ -203,7 +203,7 @@ export class Texture {
     this.height = descriptor.height;
     this.dimension = descriptor.dimension ?? (descriptor.cubeFaces ? "cube" : "2d");
     this.format = descriptor.format ?? "rgba8";
-    this.colorSpace = descriptor.colorSpace ?? "linear";
+    this.colorSpace = descriptor.colorSpace ?? (this.format === "rgba8-srgb" ? "srgb" : "linear");
     this.label = descriptor.label ?? "texture";
     if (!["2d", "cube", "2d-array", "3d"].includes(this.dimension)) throw new Error(`Unsupported texture dimension: ${this.dimension}`);
     if (!["rgba8", "rgba16f", "rgba32f", "r32f", "depth24"].includes(this.format) && !isCompressedTextureFormat(this.format) && !textureFormatInfo(this.format)) throw new Error(`Unsupported texture format: ${this.format}`);

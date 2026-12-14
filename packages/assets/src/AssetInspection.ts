@@ -699,10 +699,10 @@ function createGLTFInspectionWarnings(
       const labels = renderResources.materialFidelityDiagnostics
         .filter((diagnostic) => diagnostic.issue === "generated-tangent-uv-mismatch")
         .slice(0, 6)
-        .map((diagnostic) => `${diagnostic.nodeName}:${diagnostic.slot}:TEXCOORD_${diagnostic.texCoord}`);
+        .map((diagnostic) => `${diagnostic.nodeName}:${diagnostic.slot}:TEXCOORD_${diagnostic.renderedTexCoord}`);
       push(
         "GLTF_RENDER_RESOURCE_TANGENT_UV_MISMATCH",
-        `Render resources generated tangent space from TEXCOORD_0 for ${renderResources.generatedTangentUvMismatchDrawItems} draw item(s) with normal-map slots on another coordinate set: ${labels.join(", ")}.`,
+        `Render resources generated tangents from a different coordinate set than the sampled normal map for ${renderResources.generatedTangentUvMismatchDrawItems} draw item(s): ${labels.join(", ")}.`,
         "Use authored tangents or generate tangents from the sampled normal-map coordinate set before treating the normal/clearcoat normal response as faithful."
       );
     }

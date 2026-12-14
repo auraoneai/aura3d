@@ -58,6 +58,7 @@ Verdicts come straight from `mappings.ts`. `exact` means the target behaves the 
 | 9 | `PlaneGeometry` | `primitives.plane` | approximate | three's plane faces +Z; Aura's lies in XZ. For vertex displacement, build the grid with `geometry.dynamic` |
 | 10 | `CylinderGeometry` | `primitives.cylinder` | approximate | Unit cylinder; radii and height map through `size` |
 | 11 | `BufferGeometry` / attributes | `geometry.dynamic(spec)` | approximate | Typed-array attributes and indices |
+| — | `Line2` / `LineSegments2` | `lines.fat` / `lines.segments` | manual | Use an ordered polyline for `Line2` and independent endpoint pairs for `LineSegments2`. Rename `linewidth` to `width` and carry over `worldUnits`, colors and dash settings. |
 | 12 | `MeshStandardMaterial` | `material.pbr(...)` | approximate | |
 | 13 | `MeshPhysicalMaterial` | `material.physical(...)` | approximate | |
 | 14 | `MeshBasicMaterial`, `MeshLambertMaterial`, `MeshPhongMaterial` | `material.pbr(...)` | approximate | Shading model changes (Phong specular becomes GGX): write the delta down |
@@ -68,15 +69,16 @@ Verdicts come straight from `mappings.ts`. `exact` means the target behaves the 
 | 18 | `PointLight` / `SpotLight` | `lights.point` / `lights.spot` | approximate | |
 | 19 | `AmbientLight` / `HemisphereLight` | `lights.ambient` | approximate | Hemisphere collapses to ambient |
 | 20 | `GLTFLoader.load` | `model(assets.x, { targetHeight })` | approximate | Needs a typed asset with sha256; raw URLs are rejected |
-| 21 | `RGBELoader.load` + `PMREMGenerator` | `environments.hdri({ texture })` | approximate | Loader and PMREM collapse into one node |
+| 21 | `HDRLoader` / `RGBELoader` and `PMREMGenerator` | `environments.hdri({ texture })` or `environments.hdri({ url })` | approximate | Add an environment node for lighting. Use `await texture.load(url)` for standalone texture sampling. |
 | 22 | `TextureLoader.load` | typed texture asset | approximate | |
 | 23 | `OrbitControls` | `camera.orbit(...)` / `interactions.orbit({ target })` | approximate | `target` is a node name, not a point |
 | 24 | `EffectComposer` | `effects.*` scene nodes | approximate | No composer object; passes become nodes |
 | 25 | `UnrealBloomPass` | `effects.bloom({ intensity, threshold, radius })` | approximate | |
+| — | `SMAAPass` | `effects.antiAlias({ mode: "smaa" })` | approximate | Add the emitted node to the scene and compare rendered edges. |
 | 26 | `OutputPass` | `createAuraApp({ output })` | approximate | Output stage is built in |
 | 27 | `ShaderPass` | `app.addPostPass` / `effects.shaderPass({ glsl })` | approximate | |
 | 28 | `SSAOPass` / `GTAOPass` | `effects.ambientOcclusion` | approximate | Depth and quality differ |
-| 29 | `Fog` / `FogExp2` | `effects.fog` / `effects.depthFog` | approximate | |
+| 29 | `Fog` / `FogExp2` | `effects.fog({ mode: "linear", color, near, far })` / `effects.fog({ mode: "exp2", color, density })` | approximate | Replace the `scene.fog` assignment with `scene.add(...)` and enable `A3D_QR_VFX_FOG` if disabled. Set `fog: false` on materials that opt out. |
 | 30 | `InstancedMesh` | `instances.box` / `instances.mesh` | approximate | Transforms and colours are declarative |
 | 31 | `SkinnedMesh`, `Bone`, `Skeleton` | `model(assets.x)` + `AnimationController` | approximate | Skeleton rides inside the GLB |
 | 32 | `AnimationMixer` | `AnimationController` | approximate | Play clips by name with a crossfade option |
@@ -90,6 +92,19 @@ Verdicts come straight from `mappings.ts`. `exact` means the target behaves the 
 | 40 | `FBXLoader`, `STLLoader`, `PLYLoader`, `ColladaLoader` and other non-glTF loaders | none | none | glTF is the interchange format: `aura3d assets convert` brings FBX, OBJ, DAE, USD, PLY, STL, 3MF, VOX and BVH files to GLB |
 
 Also `none`: `GlitchPass`, `HalftonePass`, `AfterimagePass`, `MaskPass`, `GPUComputationRenderer` and the exporters. `Layers` is `approximate`: node specs take `layers` bitmasks.
+
+### Off-center orthographic cameras
+
+For a manual port with explicit bounds, import `OrthographicCamera` from `@aura3d/engine/renderer` and pass
+`left`, `right`, `bottom`, `top` and `zoom` as constructor options. Zoom preserves the midpoint of the authored
+bounds. A `viewOffset` crops the zoomed window. A camera with horizontal bounds 2 to 6 and zoom 2 displays
+3 to 5 before cropping. For a native scene that used zoom to move the center, adjust the authored bounds
+to the intended center and keep their width and height.
+
+For a manual port of a Three.js r187 `PerspectiveCamera` with lens shift, use
+`PerspectiveCamera` from the same subpath with `filmOffsetMode: "film"`. Carry across the
+film gauge and offset in millimetres and convert an explicit vertical FOV to radians.
+The native default is `filmOffsetMode: "frustum"`, where the shift scales with the visible width.
 
 ### Specialized materials: manual alternatives
 

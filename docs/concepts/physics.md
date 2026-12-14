@@ -17,8 +17,7 @@ the library had four hardcoded genre kits and no path to a fifth.
 
 ## Install the Rapier backend
 
-Physics runs on `@dimforge/rapier3d-compat`, an optional peer of `@aura3d/engine`. It is not installed with the engine, so a project that
-never installs it never ships it; once it is installed, every app in the project loads it at startup unless it is built with the Aura3D Vite plugin (see the costs and the two modes below). Install it once in any project that calls `.physics({...})`, `app.physics`, `preloadPhysics()` or
+Physics runs on `@dimforge/rapier3d-compat`, an optional peer of `@aura3d/engine`. Install it once in any project that calls `.physics({...})`, `app.physics`, `preloadPhysics()` or
 `new PhysicsWorld()`:
 
 ```bash
@@ -34,10 +33,8 @@ If it is missing, the failure is typed and immediate rather than an anonymous st
 
 ### What installing Rapier costs, and how to pay it only when you use physics
 
-Once `@dimforge/rapier3d-compat` is resolvable from your project, the engine's physics world module initialises it with a top-level
-`await`; that is what makes `app.physics` and `new PhysicsWorld()` usable synchronously the moment `createAuraApp` returns. Without
-help from the build, that means **every** app that imports `@aura3d/engine` downloads and initialises Rapier at startup, including
-an app that never touches physics. The Aura3D Vite plugin removes that cost in two ways:
+Eager builds initialize Rapier with top-level `await`. That makes `app.physics` and `new PhysicsWorld()` usable synchronously as
+soon as the engine is imported. The Aura3D Vite plugin supports two ways to avoid loading Rapier for apps that do not use it.
 
 ```ts
 // vite.config.ts
@@ -73,19 +70,26 @@ export default defineConfig({ plugins: [aura3d()] }); // physics: "auto" (defaul
   `createJoint`, `bodies.*`, `queries.*`, `gravity()`, ...) throws a typed error with `error.code === "PHYSICS_NOT_READY"` that tells
   you to `await app.physics.ready?.()` (`ready` is optional in the `AuraPhysicsRuntime` type so the 5.2.0 addition stays non-breaking; the engine always provides it) or `await app.ready()`, which also waits for a load in flight. After that, `app.physics` is the
   same object and behaves exactly like the eager build. Code that calls `app.physics.createBody(...)` right after `createAuraApp(...)`
-  therefore needs one `await app.physics.ready?.()` first; that is why this mode is opt-in. The same semantics are available without
-  the plugin through `createAuraApp(target, { physics: { load: "on-demand" } })` (Rapier is then already downloaded by an eager
-  build, but the API behaves identically, so dev and prod agree), and for non-Vite bundlers through the `aura3d-physics-on-demand`
-  package condition. Genre kits and `createGame` construct their worlds synchronously: in a lazy build, `await ensurePhysics()` (from
-  `@aura3d/engine/physics`) before creating them, as in the `aura3d-no-tla` build.
+  therefore needs one `await app.physics.ready?.()` first. In this plugin mode, await `ensurePhysics()` from
+  `@aura3d/engine/physics` before calling a genre kit or `createGame` that constructs worlds synchronously.
 
-Measured in a clean Vite 8 consumer (the npm dependency tree of `@aura3d/engine@5.0.2` with Rapier installed, engine replaced by the
-packed tarball), gzip at level 9, scripts fetched by headless Chrome with the real GPU:
+The packed root `@aura3d/engine` defers Rapier in standard browser builds without the Vite plugin. Scenes with
+declared bodies start loading the solver during mount. Await `app.ready()` after mounting such a scene, or
+`app.physics.ready?.()` before using imperative app physics. For standalone worlds and genre kits, call
+`await preloadPhysics()` from `@aura3d/engine` before the first synchronous construction. You can also use
+`await physics.worldAsync(options)` when you want to create a standalone world and load the solver in one step.
+The existing `await ensurePhysics()` from `@aura3d/engine/physics` also prepares the browser root for synchronous
+construction, including apps that explicitly select `physics: { load: "eager" }`.
+Node and Vite plugin builds using `physics: "auto"` or `physics: true` keep eager initialization for apps that use
+physics. Other bundlers can select `aura3d-physics-eager` if they need the same synchronous startup.
+
+Historical measurements used a clean Vite 8 consumer with Rapier installed, the `@aura3d/engine@5.0.2` dependency tree,
+gzip at level 9, and scripts fetched by headless Chrome with the real GPU.
 
 | App | Build | JS emitted | gzip | Rapier chunk | Rapier fetched |
 | --- | --- | --- | --- | --- | --- |
 | one lit box, no physics | 5.0.2 (npm), no plugin | 9.40 MB | 3.01 MB | 2.85 MB (1.08 MB gzip) | at startup |
-| one lit box, no physics | this engine, no plugin | 9.41 MB | 3.01 MB | 2.85 MB (1.08 MB gzip) | at startup |
+| one lit box, no physics | historical packed candidate, no plugin | 9.41 MB | 3.01 MB | 2.85 MB (1.08 MB gzip) | at startup |
 | one lit box, no physics | `aura3d()` (auto) | **6.55 MB** | **1.93 MB** | **none** | never |
 | one lit box, no physics | `aura3d({ physics: "lazy" })` | 9.41 MB | 3.01 MB | 2.85 MB (1.08 MB gzip) | never (not used) |
 | recipe 16 (physics at startup) | `aura3d()` (auto: kept) | 9.41 MB | 3.01 MB | 2.85 MB (1.08 MB gzip) | at startup |
@@ -95,10 +99,7 @@ The physics app's output with `aura3d()` is byte-identical to the build without 
 after 140 fixed steps in every configuration (eager, `auto`, `lazy`, 5.0.2: `solidHits 109`, `firstCrateHitStep 78`, identical body
 positions) with byte-identical frames. The numbers, chunk lists and network timelines are in `evidence/physics-519/`.
 
-Without the plugin nothing changes, and the rest still applies:
-
-- Do not install Rapier in a project that does not use physics, not even "just in case", unless you build with `aura3d()`.
-  Installing `@aura3d/physics` or `@aura3d/physics-rapier` from npm also installs it (they list it as a dependency).
+- Installing `@aura3d/physics` or `@aura3d/physics-rapier` from npm also installs Rapier through their dependencies.
 - The `aura3d-no-tla` condition (see "Bundler targets and top-level await" below) does not avoid the download: it only moves the WASM
   initialisation off the import path, and that module still starts loading Rapier as soon as it is evaluated.
 - Rapier's separate-`.wasm` build (`@dimforge/rapier3d`, not `-compat`) would be smaller on the wire (measured for 0.20.0: a 2.02 MB
@@ -313,9 +314,8 @@ Not covered by the receipt: mesh and heightfield colliders, joints, vehicles, an
 
 ## Bundler targets and top-level await
 
-The default build initialises the Rapier solver with a top-level `await`, so `app.physics` and `new PhysicsWorld()` are live
-synchronously. That needs an ES2022+ module build: esbuild with `target: "es2020"` (or any iife/cjs output), Vite with
-`build.target: "es2020"` and Rollup `iife` fail with "Top-level await is not available".
+The eager Rapier initializer uses top-level `await` and needs an ES2022+ module build. esbuild with `target: "es2020"` or
+IIFE/CJS output, Vite with `build.target: "es2020"`, and Rollup IIFE fail with "Top-level await is not available".
 
 Consumers who must bundle that way opt in to the lazy solver with the `aura3d-no-tla` condition and initialise it first:
 

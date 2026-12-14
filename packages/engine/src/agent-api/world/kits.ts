@@ -269,7 +269,7 @@ export function defineKit(definition: AuraKitDefinition): AuraKit {
           ...(light.color ? { color: light.color } : {}),
           ...(light.power ? { power: light.power } : {}),
           ...(light.distance ? { distance: light.distance } : {}),
-          ...(light.decay ? { decay: light.decay } : {}),
+          ...(light.decay !== undefined ? { decay: light.decay } : {}),
           ...(light.shadow ? { shadow: light.shadow } : {})
         });
       }

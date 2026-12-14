@@ -8,8 +8,8 @@ import { describe, expect, it } from "vitest";
 import { model } from "../../../packages/engine/src/agent-api/nodes/model";
 import { material } from "../../../packages/engine/src/agent-api/nodes/material";
 import { applyModelTintBridge } from "../../../packages/engine/src/agent-api/compiler/modelMaterials";
-import { modelRenderStateFor, modelRenderStateOverrides } from "../../../packages/engine/src/agent-api/compiler/modelRenderState";
-import { applyMaterialOverrides, lowerModelMaterialOverrides, snapshotMaterials } from "../../../packages/engine/src/production-runtime/ModelMaterialOverrides";
+import { modelRenderStateOverrides } from "../../../packages/engine/src/agent-api/compiler/modelRenderState";
+import { applyMaterialOverrides, lowerModelMaterialOverrides, snapshotMaterials, type TypedGLBActorMaterialOverride } from "../../../packages/engine/src/production-runtime/ModelMaterialOverrides";
 import { renderStateForGLTFMaterial, type GLTFMaterialRenderStateOverride } from "../../../packages/assets/src/GLTFRenderResources";
 import type { GLTFMaterialAsset } from "../../../packages/assets/src/GLTFLoader";
 import { Material, type RenderState } from "../../../packages/rendering/src/Material";
@@ -69,7 +69,7 @@ describe("imported models: render-state options on the whole model", () => {
   });
 
   it("keeps the alpha blending opacity below 1 asked for, and adds the options to it", () => {
-    expect(loaderOverrides({ material: material.pbr({ opacity: 0.5 }) })).toEqual([{ materialName: /^/, renderState: { blend: true, depthWrite: false }, reason: "model opacity < 1" }]);
+    expect(loadedState("Body", { material: material.pbr({ opacity: 0.5 }) })).toMatchObject({ blend: true, depthWrite: false });
     const state = loadedState("Body", { material: material.pbr({ opacity: 0.5, depthFunc: "always" }) });
     expect(state).toMatchObject({ blend: true, depthWrite: false, depthCompareV2: "always" });
   });
@@ -77,7 +77,7 @@ describe("imported models: render-state options on the whole model", () => {
   it("leaves out the options a preset filled in itself: they describe the preset, not the imported surface", () => {
     // material.glass() defaults to a double-sided, transmissive look; only what the app authors reaches the model.
     const preset = material.glass();
-    expect(modelRenderStateFor(preset, "probe") ?? {}).not.toHaveProperty("cullMode");
+    expect(loadedState("Body", { material: preset }).cullMode).toBe("back");
     expect(loadedState("Body", { material: material.glass({ depthFunc: "always" }) }).depthCompareV2).toBe("always");
   });
 });
@@ -117,6 +117,89 @@ describe("imported models: render-state options per material name", () => {
     expect(loadedState("Anything", { materialOverrides: [{ depthFunc: "never" }] }).depthCompareV2).toBe("never");
     const states = modelRenderStateOverrides(undefined, [{ target: /Glass/g, colorWrite: false }], "probe");
     for (const name of ["Glass", "Glass", "Glass"]) expect(renderStateForGLTFMaterial(gltfMaterial(name), states).colorWrite).toEqual([false, false, false, false]);
+  });
+
+  it("lets named trim restore the default color writes, depth comparison and polygon offset", () => {
+    const options = {
+      material: material.pbr({ colorWrite: false, depthFunc: "always", polygonOffset: { factor: -1, units: -1 } }),
+      materialOverrides: [{ target: "Trim", colorWrite: true, depthFunc: "less-equal", polygonOffset: {} }]
+    } as const;
+    expect(loadedState("Trim", options)).toMatchObject({
+      colorWrite: [true, true, true, true], depthCompare: "less-equal", depthCompareV2: "less-equal", polygonOffset: null
+    });
+    expect(loadedState("Body", options)).toMatchObject({
+      colorWrite: [false, false, false, false], depthCompareV2: "always", polygonOffset: { factor: -1, units: -1 }
+    });
+  });
+
+  it("keeps the blending of a matching opacity rule when another rule restores color writes", () => {
+    const options = {
+      material: material.pbr({ colorWrite: false }),
+      materialOverrides: [{ target: /^Trim/, opacity: 0.5 }, { target: "TrimFront", colorWrite: true }]
+    } as const;
+    expect(loadedState("TrimFront", options)).toMatchObject({
+      blend: true, depthWrite: false, colorWrite: [true, true, true, true]
+    });
+    expect(loadedState("TrimBack", options)).toMatchObject({
+      blend: true, depthWrite: false, colorWrite: [false, false, false, false]
+    });
+    expect(loadedState("Body", options)).toMatchObject({ blend: false, depthWrite: true });
+  });
+
+  it("preserves first-match precedence for standalone glTF overrides", () => {
+    const state = renderStateForGLTFMaterial(gltfMaterial("Trim"), [
+      { materialName: "Trim", renderState: { colorWrite: [false, false, false, false] } },
+      { materialName: /^Trim/, renderState: { blend: true, depthWrite: false } }
+    ]);
+    expect(state).toMatchObject({ blend: false, depthWrite: true, colorWrite: [false, false, false, false] });
+  });
+
+  it("allows an explicit depth write on a material blended by an earlier rule", () => {
+    const materialOverrides = [
+      { target: "*", opacity: 0.5 },
+      { target: "Trim", depthWrite: true }
+    ] as const;
+    expect(loadedState("Trim", { materialOverrides })).toMatchObject({
+      blend: true, depthWrite: true, blendedDepthWrite: "allow"
+    });
+  });
+
+  it("restores the file's blend and depth defaults when a later match sets opacity to 1", () => {
+    const options = {
+      material: material.pbr({ opacity: 0.5 }),
+      materialOverrides: [{ target: /^Trim/, opacity: 0.25 }, { target: "TrimFront", opacity: 1 }]
+    } as const;
+    expect(loadedState("TrimFront", options)).toMatchObject({ blend: false, depthWrite: true });
+    expect(loadedState("TrimFront", options, { alphaMode: "BLEND", baseColorFactor: [1, 1, 1, 0.4] }))
+      .toMatchObject({ blend: true, depthWrite: false });
+    expect(loadedState("TrimBack", options)).toMatchObject({ blend: true, depthWrite: false });
+    expect(loadedState("Body", options)).toMatchObject({ blend: true, depthWrite: false });
+  });
+
+  it("retains a matching custom blend equation when opacity is restored", () => {
+    const materialOverrides = [
+      { target: "*", opacity: 0.5, blendEquation: { src: "one", dst: "one" }, depthWrite: true },
+      { target: "Trim", opacity: 1 }
+    ] as const;
+    expect(loadedState("Trim", { materialOverrides })).toMatchObject({
+      blend: true, depthWrite: true, blendedDepthWrite: "allow", blendMode: { kind: "custom" }
+    });
+  });
+
+  it.each([{ target: "*" }, { target: ["unmatched", "*"] }] as const)("uses the same wildcard for opacity and blending ($target)", ({ target }) => {
+    const options = {
+      material: material.pbr({ opacity: 0.5 }),
+      materialOverrides: [{ target, opacity: 1 }]
+    };
+    const renderState = loadedState("Body", options);
+    const surface = new Material({
+      name: "Body", shaderKey: "unused", renderState, parameters: { u_baseColor: [1, 1, 1, 1] }
+    });
+    const lowered = (applyModelTintBridge(node(options)).materialOverrides ?? []) as readonly (TypedGLBActorMaterialOverride | GLTFMaterialRenderStateOverride)[];
+    applyMaterialOverrides(snapshotMaterials([surface]), [surface], lowered.filter((entry): entry is TypedGLBActorMaterialOverride => !("renderState" in entry)));
+    expect(surface.getParameter("u_baseColor")).toEqual([1, 1, 1, 1]);
+    expect(surface.renderState).toMatchObject({ blend: false, depthWrite: true });
+    surface.dispose();
   });
 
   it("validates the options when the node is compiled and names the entry", () => {

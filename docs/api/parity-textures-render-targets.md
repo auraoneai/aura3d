@@ -209,9 +209,9 @@ const density = texture.data3d({ width: 32, height: 32, depth: 32, format: "r8",
 
 Each format takes its own typed array: `Uint8Array` for 8-bit, `Uint16Array` half floats for `*16f` (build them with `texture.toHalfFloat`), `Float32Array` for `*32f`, `Int8Array` / `Int16Array` / `Int32Array` for signed integers, `Uint32Array` for 32-bit unsigned and for the packed formats. The wrong class or byte length throws `AuraRuntimeError` with code `unsupported-texture`.
 
-`format: "r8"` without `expand: false` keeps its earlier behaviour: the channel is copied into red, green and blue of an RGBA8 texture.
+`format: "r8"` without `expand: false` copies the channel into red, green and blue of an RGBA8 texture. Replace that copy with `handle.update(rgbaBytes)`. To edit the source array directly, use `expand: false`, mutate the array, then set `handle.needsUpdate = true`. Expanded RGB8 data also takes RGBA8 bytes when replaced.
 
-Integer textures cannot be filtered. Bind them with nearest filters, to an integer sampler: `usampler2D` / `isampler2D` in GLSL, and a WGSL binding declared with `sampleType: "uint"` or `"sint"`, read with `textureLoad`.
+Integer textures default to nearest filtering. Bind them to an integer sampler such as `usampler2D` or `isampler2D` in GLSL. In WGSL, declare the binding with `sampleType: "uint"` or `"sint"` and read with `textureLoad`. The `rgba8-srgb` format defaults to sRGB, and float cube faces default to linear.
 
 Verified on both back ends: every texel uploaded in `r8`, `rg8`, `r16f`, `rg16f`, `rg32f`, `rgb10a2`, `r11f_g11f_b10f`, `rgb9e5`, `r8ui`, `rgba16ui`, `r32ui` (4000000000 exactly), `rgba8i` and `rg16i` is what a shader fetches, in 2D, array and 3D textures. `tests/browser/parity-data-texture-map.spec.ts` uses `r8`, `rg8`, `r16f`, `rg16f`, `rgb10a2` and `r11f_g11f_b10f` textures as the colour map of an ordinary material.
 
@@ -287,7 +287,7 @@ const app = createAuraApp(document.querySelector("canvas")!, {
 // After the scene is unmounted: studio.dispose();
 ```
 
-Sources: plain float data (`{ width, height, data }` for an equirect, `{ faceSize, faces }` for a cube), or a `texture.data` / `texture.cube` handle with `rgba32f` (or an `rgba16f` cube) texels. A scene is captured through a renderer:
+Use plain float data (`{ width, height, data }` for an equirect, `{ faceSize, faces }` for a cube), or a `texture.data` or `texture.cube` handle with linear `rgba16f` or `rgba32f` texels. Plain equirectangular data starts with the top row (+Y). Equirectangular texture handles use their usual bottom-first row order, so a Radiance HDR handle from `texture.load()` can go directly into `fromEquirectangular()` and retain its orientation and values above 1. Capture a scene through a renderer.
 
 ```ts
 import { createPmremGenerator } from "@aura3d/engine/renderer";

@@ -86,6 +86,29 @@ function pool(points: readonly (readonly [number, number, number])[], model = Fl
 const SPREAD = Array.from({ length: 63 }, (_, i) => [((i * 37) % 80) - 40, 0, -(20.5 + i * 1.9)] as const);
 
 describe("SI-1: instanced items select the cascade from their instances", () => {
+  it("selects the cascade from the current shape after refreshing a morph envelope", () => {
+    const geometry = Geometry.litCube(1);
+    const material = new PBRMaterial();
+    try {
+      const positions = Array.from({ length: geometry.vertexBuffer.vertexCount }, () => [0, 0, -50] as const);
+      geometry.morphTargets = [{ positions: positions.flat() }];
+      expect(geometry.refreshBounds().min[2]).toBeLessThan(-50);
+      const item: RenderItem = {
+        geometry,
+        material,
+        modelMatrix: translation(0, 0, -5)
+      };
+      for (const instanced of [item, { ...item, instanceTransforms: instancesAt([[0, 0, 0]]) }]) {
+        expect(pickedTag(instanced)).toBe(0);
+        expect(pickedTag({ ...instanced, morphTargets: [{ positions }], morphWeights: [0] })).toBe(0);
+        expect(pickedTag({ ...instanced, morphTargets: [{ positions }], morphWeights: [1] })).toBe(2);
+      }
+    } finally {
+      material.dispose();
+      geometry.dispose();
+    }
+  });
+
   it("a pool centred on the origin but spread over 20-140 m samples the cascade that holds it, not cascade 0", () => {
     const item = pool(SPREAD);
     // The old rule: the node centre (origin) has view depth ~0, so cascade 0 (0-13.4 m) — none of the instances is inside it.
@@ -202,7 +225,10 @@ describe("SI-1 and SI-5 in a real Renderer frame (mock device, bridged prd02 cas
         const texture = uniforms.get("u_shadowMapTexture") as { texture?: { label?: string } } | undefined;
         bound.set(draw.label ?? "", texture?.texture?.label ?? "");
       }
-      return { bound, cleared, diagnostics: prd02ShadowDiagnostics() };
+      const diagnostics = prd02ShadowDiagnostics(device);
+      expect(diagnostics).toBe(prd02ShadowDiagnostics());
+      expect(prd02ShadowDiagnostics(new MockRenderDevice())).toBeNull();
+      return { bound, cleared, diagnostics };
     } finally {
       renderer.dispose();
     }

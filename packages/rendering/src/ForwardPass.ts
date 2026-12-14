@@ -27,7 +27,7 @@ import { MAX_UNIFORM_SKINNING_JOINTS as SHADER_MAX_UNIFORM_SKINNING_JOINTS } fro
 import { type SkinningCpuFallbackReason } from "./WebGPUSkinningLimits";
 import { ShaderModule } from "./ShaderModule";
 import { announceShaderFailure, formatShaderFailure, isShaderFailureError, reportShaderFailure, resolveShaderFailureMode, shaderFailureStoreFor, type ShaderFailureMode } from "./ShaderFailures";
-import { createLeanCoreShaderLibrary, DEFAULT_SCREEN_SPACE_LINE_SHADER_NAME, DEFAULT_UNLIT_SHADER_NAME, type ShaderLibrary } from "./ShaderLibraryCore";
+import { createLeanCoreShaderLibrary, DEFAULT_SCREEN_SPACE_LINE_SHADER_NAME, DEFAULT_SKINNED_LIT_EIGHT_INFLUENCE_SHADER_NAME, DEFAULT_SKINNED_LIT_SHADER_NAME, DEFAULT_UNLIT_SHADER_NAME, type ShaderLibrary } from "./ShaderLibraryCore";
 import { type ShadowFilterKernel } from "./ShadowMap";
 import type { ShadowPcfTapTier } from "./shadows/ShadowFilterTier";
 import type { ForwardSpotShadowMapOptions } from "./shadows/SpotShadowMaps";
@@ -40,7 +40,8 @@ import { resolveBloomWeight, SELECTIVE_BLOOM_FEATURE } from "./postprocess/Nativ
 import { registeredVelocityFeature } from "./post/chunks/velocity.glsl";
 import { blendQueueForState, blendStateIsTransparent } from "./BlendModes";
 import { renderStateKey } from "./contracts/blend";
-import type { RenderCommandState } from "./RenderDevice";
+import { MAX_LOCAL_SHADOW_LIGHTS } from "./contracts/shadows";
+import type { PendingProgramDraw, RenderCommandState } from "./RenderDevice";
 import { type RenderItem } from "./contracts/renderItem";
 import { hasPotentiallyActiveFrameContributors, type FrameContributorContext } from "./contracts/frameGraph";
 import { instanceBufferSlot, type InstanceBufferLike } from "./contracts/geometry";
@@ -48,7 +49,7 @@ import { VertexFormat } from "./VertexFormat";
 import { MAX_LIGHTS_PER_CLUSTER, type ClusteredForwardLightingResources, type ClusteredForwardTexturePool } from "./ClusteredForwardLighting";
 import { allShaderFeatures, potentiallyActiveShaderFeatures, programCacheSlot, shaderFeaturesFor, type ProgramCacheLike, type ProgramFeatures, type ShaderFeature } from "./contracts/program";
 import { materialLobes, potentiallyActiveMaterialLobes } from "./contracts/materialLobes";
-import { SHADOW_CONTACT_HARDENING_FEATURE } from "./program/ProgramFeatures";
+import { SHADOW_CONTACT_HARDENING_FEATURE, directLightLoopBound, totalLightCount } from "./program/ProgramFeatures";
 import { normalizeProgramFeatures, PROGRAM_CLIPPING_FEATURE, PROGRAM_LOG_DEPTH_FEATURE, PROGRAM_REVERSED_FOG_DEPTH_FEATURE, PROGRAM_OUTPUT_SRGB_FEATURE, PROGRAM_TRANSPARENCY_FEATURE, NATIVE_PROBE_GRID_FEATURE, NATIVE_VOXEL_INDIRECT_FEATURE, NATIVE_BAKED_LIGHTMAP_FEATURE, LEGACY_POINT_SHADOW_FEATURE, LEGACY_SPOT_SHADOW_FEATURE, PHOTOMETRIC_PROFILE_FEATURE, PROJECTED_SPOT_FEATURE, DEPTH_COVERAGE_FEATURE } from "./program/ProgramFeatures";
 import { weightedTransparencyIneligibility, type WeightedTransparencyBindings, type WeightedTransparencyPhase } from "./transparency/WeightedTransparency";
 import { featuresForGeometry, geometryHasSkin, materialFeatureWarning, materialRoutesToGeneratedProgram, withLiveAlphaCutoff } from "./program/MaterialFeatures";
@@ -937,6 +938,8 @@ export function selectiveItemsDecline(items: readonly RenderItem[]): string | nu
 
 export interface ForwardPassOptions {
   readonly items: readonly RenderItem[];
+  /** @internal Report an actual forward draw skipped while a generated program is pending. */
+  readonly onPendingProgramDraw?: (draw: PendingProgramDraw) => void;
   /** @internal Sorting camera when it differs from the shading camera. */
   readonly sortCameraPosition?: readonly [number, number, number];
   /** @internal Renderer-owned weighted accumulation or revealage submission. */
@@ -1154,7 +1157,7 @@ export interface ForwardShadowMapOptions {
 }
 
 /** Most PRD-02 local-light atlas tiles a frame binds (`shadows/ShadowSystem.ts` MAX_LOCAL_TILES). */
-export const MAX_FORWARD_LOCAL_SHADOW_TILES = 6;
+export const MAX_FORWARD_LOCAL_SHADOW_TILES = MAX_LOCAL_SHADOW_LIGHTS;
 
 /** PRD-02 local-light shadow tiles for the forward pass (GU47 eint EB-3). */
 export interface ForwardLocalShadowOptions {
@@ -2182,6 +2185,7 @@ export class ForwardPass extends BaseRenderPass {
       if (advancedLighting) throw new RenderDeviceError("The generated advanced-lighting program is not ready", "ADVANCED_LIGHTING_PROGRAM_PENDING", {});
       if (projected?.active) this.projectedSpotUnsupported("shader-pending", "The projected-spot program is not ready; this draw was skipped.");
       if (selective?.enabled) invalidateSelectiveBloomFrame(selective, "program-pending");
+      if (!combined) this.reportPendingProgramDraw(item, baseMaterial);
       return; // A3D_QR_CORE_GENERATOR async-skip (C-02 §A.2)
     }
     if (photometric?.active && (this.lastProgramFeatures?.features[PHOTOMETRIC_PROFILE_FEATURE] !== true ||
@@ -2189,14 +2193,14 @@ export class ForwardPass extends BaseRenderPass {
       this.photometricUnsupported("shader-contract", "The selected shader cannot bind photometric profiles; scalar lighting is used.");
       photometric.active = false;
       shader = this.getShader(baseMaterial, device, item, clipping, photometric, projected);
-      if (!shader) return;
+      if (!shader) return this.reportPendingProgramDraw(item, baseMaterial);
     }
     if (projected?.active && (this.lastProgramFeatures?.features[PROJECTED_SPOT_FEATURE] !== true ||
         PROJECTED_SPOT_UNIFORMS.some((name) => !shader!.reflection.uniforms.has(name)) || !projectedSamplerBudgetAvailable(device, shader))) {
       this.projectedSpotUnsupported("shader-contract", "The projected-spot shader or sampler budget is unavailable; scalar lighting is used.");
       projected.active = false;
       shader = this.getShader(baseMaterial, device, item, clipping, photometric, projected);
-      if (!shader) return;
+      if (!shader) return this.reportPendingProgramDraw(item, baseMaterial);
     }
     const localShadowAtlas = this.options.shadowMap?.localShadows;
     const activeLocalShadows = localShadowAtlas !== undefined && localShadowAtlas.strength !== 0
@@ -2297,7 +2301,8 @@ export class ForwardPass extends BaseRenderPass {
           }
         }
       }
-      return hasNonFlat ? this.materialBinding.bindRecursive(material, currentShader) : this.materialBinding.bind(material, currentShader);
+      const requiredAttributes = legacyRequiredAttributes(baseMaterial, item);
+      return hasNonFlat ? this.materialBinding.bindRecursive(material, currentShader, requiredAttributes) : this.materialBinding.bind(material, currentShader, requiredAttributes);
     };
     try {
       binding = generated
@@ -2314,7 +2319,7 @@ export class ForwardPass extends BaseRenderPass {
           projected.active = false;
         }
         shader = this.getShader(baseMaterial, device, item, clipping, photometric, projected);
-        if (!shader) return;
+        if (!shader) return this.reportPendingProgramDraw(item, baseMaterial);
         generated = this.lastProgramFeatures !== undefined;
         uniforms = generated ? this.acquireUniformPacket(device) : new Map<string, UniformValue>();
         binding = generated
@@ -2416,7 +2421,7 @@ export class ForwardPass extends BaseRenderPass {
     // threejs-parity L7/SR-02: three's `material.fog === false` — the draw
     // binds fog-disabled uniforms while other scene materials keep fog.
     const itemFog = baseMaterial.fog === false ? false : this.options.environmentFog;
-    applyEnvironmentFogUniforms(itemFog, item, shader, uniforms);
+    applyEnvironmentFogUniforms(itemFog, this.options.cameraViewMatrix, item, shader, uniforms);
     if (generated) applyGeneratedFogUniforms(itemFog, shader, uniforms);
     const selectedShadow = selectForwardShadowMap(this.options.shadowMap, item, this.options.cameraViewMatrix, this.options.cameraPosition);
     const effectiveShadow = selectedShadow && this.options.shadowMap && selectedShadow !== this.options.shadowMap
@@ -2988,10 +2993,23 @@ export class ForwardPass extends BaseRenderPass {
     return mode;
   }
 
+  private reportPendingProgramDraw(item: RenderItem, material: Material): void {
+    if (this.lastPendingProgramKey !== undefined) {
+      this.options.onPendingProgramDraw?.({
+        programKey: this.lastPendingProgramKey,
+        pass: this.name,
+        material: material.name,
+        nodeId: item.diagnosticNodeId,
+        label: item.label
+      });
+    }
+  }
+
   private getShader(material: Material, device: RenderDevice, item?: RenderItem, clipping?: ClippingBinding, photometric?: ForwardPhotometricBinding,
     projected?: ForwardProjectedSpotBinding, staticCapture?: StaticUnlitCapture): RenderShaderProgram | undefined {
     const flags = rendererQrFlags(device);
     this.lastProgramFeatures = undefined;
+    this.lastPendingProgramKey = undefined;
     if (clipping && clipping.groups.length > 0 && material instanceof ScreenSpaceLineMaterial) {
       const cache = getForwardPassShaderCache(device, this.shaderLibrary);
       const key = `${DEFAULT_SCREEN_SPACE_LINE_SHADER_NAME}:clipped`;
@@ -3136,8 +3154,8 @@ export class ForwardPass extends BaseRenderPass {
         }
         // A pending variant whose only difference from a ready one is the direct-light bucket (a transient VFX
         // point light entering/leaving changes `lights.point`) keeps drawing with the ready program until the new
-        // one compiles: the light loop still breaks at the live `u_lightCount`, so at worst a just-added light is
-        // unshaded for a few frames instead of the mesh vanishing (Duneglide "empty world", Diamond black outfield).
+        // one compiles. The borrowed program must have enough room for the
+        // requested packet, and its loop still breaks at the live `u_lightCount`.
         if (!photometric?.active && !projected?.active && !this.options.weightedTransparency && !this.options.nativeDepthCoverage
           && this.lastProgramFeatures.features[SELECTIVE_BLOOM_FEATURE] !== true) {
           const fallback = readyLightVariantFallback(this.programCache(device), material, this.lastProgramFeatures);
@@ -3148,6 +3166,7 @@ export class ForwardPass extends BaseRenderPass {
         }
         // async-skip: a not-yet-ready program with no ready light-bucket sibling skips the draw this frame
         // (C-02 §A.2 semantics; warm-then-block warmup renders them ready up front).
+        this.lastPendingProgramKey = handle.key;
         return undefined;
       }
     }
@@ -3189,6 +3208,7 @@ export class ForwardPass extends BaseRenderPass {
 
   /** Feature record for the program `getShader` most recently resolved (C-02). */
   private lastProgramFeatures: ProgramFeatures | undefined;
+  private lastPendingProgramKey: string | undefined;
 
   private programCache(device: RenderDevice): ProgramCacheLike {
     this.generatorProgramCache ??= rendererProgramCache(device, rendererQrFlags(device));
@@ -3405,7 +3425,7 @@ export class ForwardPass extends BaseRenderPass {
           ? baseMaterial.requiredAttributes.filter((attribute) =>
               !["a_uv", "a_uv1", "a_color", "a_tangent", "a_joints", "a_weights", "a_joints1", "a_weights1"].includes(attribute)
               || geometry.vertexBuffer.format.attributes.some((a) => a.semantic === attribute || a.shaderName === attribute))
-          : baseMaterial.requiredAttributes
+          : legacyRequiredAttributes(baseMaterial, item)
       });
       cache.set(key, pipeline);
     }
@@ -3531,14 +3551,9 @@ const READY_LIGHT_VARIANTS_PER_MATERIAL = 8;
 const readyLightVariants = new WeakMap<ProgramCacheLike, WeakMap<Material, ReadyLightVariant[]>>();
 
 /** Program key with the per-kind direct-light buckets erased (keeps clustered/hemisphere, rect presence, any-light). */
-function directLightTotal(features: ProgramFeatures): number {
-  const lights = features.lights;
-  return lights.dir + lights.point + lights.spot + lights.rect;
-}
-
 function lightFamilyKey(features: ProgramFeatures): string {
   const lights = features.lights;
-  const total = lights.dir + lights.point + lights.spot + lights.rect;
+  const total = totalLightCount(lights);
   return programKey({ ...features, lights: { ...lights, dir: total > 0 ? 1 : 0, point: 0, spot: 0, rect: lights.rect > 0 ? 1 : 0 } });
 }
 
@@ -3562,22 +3577,40 @@ function readyLightVariantFallback(cache: ProgramCacheLike, material: Material, 
   if (!list || list.length === 0) return undefined;
   let family: string;
   try { family = lightFamilyKey(features); } catch { return undefined; }
-  // A ready sibling may only stand in when it was built for AT LEAST as many direct lights as are packed now: a
-  // program with a smaller light bound rejects the packet on WebGPU (WEBGPU_PBR_LIGHT_LAYOUT_MISMATCH broke Ion
-  // Circuit's load) and would read past its light array on WebGL. A light leaving is covered; a light arriving skips
-  // the draw until its variant compiles (games warm transient-light variants up front).
-  const needed = directLightTotal(features);
+  // Check the compiled packet capacity. The light buckets can differ even
+  // when both shaders compile for the full direct-light packet.
+  const needed = directLightLoopBound(features.lights);
   for (let i = list.length - 1; i >= 0; i -= 1) {
     const candidate = list[i]!;
     if (candidate.program.disposed) { list.splice(i, 1); continue; }
     try { candidate.family ??= lightFamilyKey(candidate.features); } catch { continue; }
-    if (candidate.family === family && directLightTotal(candidate.features) >= needed) return candidate;
+    if (candidate.family === family && directLightLoopBound(candidate.features.lights) >= needed) return candidate;
   }
   return undefined;
 }
 
 function lightBucket(count: number, max: 4 | 8 = 8): 0 | 1 | 2 | 4 | 8 {
   return count <= 0 ? 0 : count === 1 ? 1 : count === 2 ? 2 : count <= 4 ? 4 : max;
+}
+
+export function forwardLightBuckets(
+  directional: number, point: number, spot: number, rect: number, clustered: boolean, hemisphere: boolean
+): ProgramFeatures["lights"] {
+  return {
+    dir: lightBucket(directional),
+    point: lightBucket(point),
+    spot: lightBucket(spot),
+    rect: lightBucket(rect, 4) as 0 | 1 | 2 | 4,
+    clustered: clustered || directional + point + spot + rect > FORWARD_DIRECT_LIGHT_CAPACITY,
+    hemisphere
+  };
+}
+
+export function forwardFogMode(fog: ForwardPassOptions["environmentFog"]): ProgramFeatures["fog"] {
+  if (!fog) return "none";
+  if (fog.mode === "linear") return "linear";
+  if (fog.mode === "exponential") return "exp";
+  return (fog.heightFalloff ?? 0) > 0 ? "height" : "exp2";
 }
 
 /**
@@ -3599,26 +3632,9 @@ export function forwardPassFeatureAxes(
     else if (light.kind === "spot") spot += 1;
     else rect += 1;
   }
-  const fog = options.environmentFog;
-  const fogMode = fog === undefined || fog === false
-    ? "none"
-    : fog.mode === "linear"
-      ? "linear"
-      : fog.heightFalloff !== undefined
-        ? "height"
-        : "exp2";
   const env = options.environmentLighting;
   return {
-    lights: {
-      dir: lightBucket(directional),
-      point: lightBucket(point),
-      spot: lightBucket(spot),
-      rect: lightBucket(rect, 4) as 0 | 1 | 2 | 4,
-      // #1140: mirrors resolveForwardClusteredLighting (clusters above the
-      // u_lightData capacity), not the per-kind key bucket.
-      clustered: clustered || directional + point + spot + rect > FORWARD_DIRECT_LIGHT_CAPACITY,
-      hemisphere: env?.proceduralMap !== undefined
-    },
+    lights: forwardLightBuckets(directional, point, spot, rect, clustered, env?.proceduralMap !== undefined),
     shadows: options.shadowMap
       ? {
           cascades: Math.max(1, Math.min(4, options.shadowMap.cascades?.length ?? 1)) as 0 | 1 | 2 | 3 | 4,
@@ -3638,7 +3654,7 @@ export function forwardPassFeatureAxes(
         : env?.environmentMapTexture?.texture !== undefined
           ? "equirect"
           : "none",
-    fog: fogMode
+    fog: forwardFogMode(options.environmentFog)
   };
 }
 
@@ -3688,7 +3704,7 @@ function applyOutputColorSpaceUniform(
 /**
  * C-02 generated-program fog. `fog_default` declares `u_fogColor`,
  * `u_fogRange`, `u_fogDensity` and `u_fogHeightFalloff` under FOG_LINEAR /
- * FOG_EXP2 / FOG_HEIGHT, and `forwardProgramFeatures` selects those defines
+ * FOG_EXP / FOG_EXP2 / FOG_HEIGHT, and `forwardProgramFeatures` selects those defines
  * whenever the frame has fog. Nothing bound them, so every uniform read 0:
  * the exp2 factor was 1 - exp(0) = 0 and generated programs drew no fog at all
  * (scenes 09/17/18 under A3D_QR_CORE: distant surfaces kept their own colour
@@ -3731,6 +3747,7 @@ export function applyGeneratedFogUniforms(
 
 function applyEnvironmentFogUniforms(
   fog: ForwardEnvironmentFogOptions | false | undefined,
+  cameraView: Float32Array | readonly number[] | undefined,
   item: RenderItem,
   shader: RenderShaderProgram,
   uniforms: Map<string, UniformValue>
@@ -3748,6 +3765,13 @@ function applyEnvironmentFogUniforms(
   ];
   if (!requiredUniforms.every((uniform) => shader.reflection.uniforms.has(uniform))) {
     return;
+  }
+  if (shader.reflection.uniforms.has("u_a3dFogDepthPlane")) {
+    // The negative Z row maps world positions to eye depth. A camera that
+    // supplies only view-projection retains the distance-based fallback.
+    uniforms.set("u_a3dFogDepthPlane", fog && cameraView
+      ? [-cameraView[2]!, -cameraView[6]!, -cameraView[10]!, -cameraView[14]!]
+      : [0, 0, 0, 0]);
   }
   if (!fog) {
     uniforms.set("u_environmentFogEnabled", 0);
@@ -3853,7 +3877,7 @@ function fogModeUniform(mode: ForwardEnvironmentFogMode, label: string | undefin
 }
 
 function validateMaterialGeometryContract(item: RenderItem, material: Material, geometry: Geometry): void {
-  const missing = material.requiredAttributes.filter((attribute) => !geometryHasAttribute(geometry, attribute));
+  const missing = legacyRequiredAttributes(material, item).filter((attribute) => !geometryHasAttribute(geometry, attribute));
   if (missing.length === 0) {
     return;
   }
@@ -3864,6 +3888,19 @@ function validateMaterialGeometryContract(item: RenderItem, material: Material, 
     vertexFormat: geometry.vertexBuffer.format.attributes.map((attribute) => attribute.shaderName),
     missingAttributes: missing
   });
+}
+
+function lodSkinningShaderKey(material: Material, item: RenderItem): string | undefined {
+  if (!item.lodLevel || !item.skinning || !(material instanceof SkinnedLitMaterial)
+    || material.extraInfluences === (item.skinning.extraInfluences === true)) return undefined;
+  return item.skinning.extraInfluences ? DEFAULT_SKINNED_LIT_EIGHT_INFLUENCE_SHADER_NAME : DEFAULT_SKINNED_LIT_SHADER_NAME;
+}
+
+function legacyRequiredAttributes(material: Material, item: RenderItem): readonly string[] {
+  const key = lodSkinningShaderKey(material, item);
+  if (!key) return material.requiredAttributes;
+  if (key === DEFAULT_SKINNED_LIT_EIGHT_INFLUENCE_SHADER_NAME) return [...material.requiredAttributes, "a_joints1", "a_weights1"];
+  return material.requiredAttributes.filter((attribute) => attribute !== "a_joints1" && attribute !== "a_weights1");
 }
 
 function resolveDrawRange(geometry: Geometry, range: RenderItemDrawRange | undefined): { readonly start: number; readonly count: number } {
@@ -4440,7 +4477,7 @@ function applyGraphCascadeUniforms(options: ForwardPassOptions, item: RenderItem
       || !texture.texture || !texture.validate().ok || texture.texture.dimension !== "2d" || texture.sampler.compare !== undefined
       || (device.kind === "webgpu" && texture.texture.format === "depth24")
       || !Number.isFinite(strength) || strength < 0 || strength > 1
-      || !Number.isFinite(bias) || bias < 0 || !Number.isFinite(slopeBias) || slopeBias < 0 || !Number.isFinite(normalBias) || normalBias < 0
+      || !Number.isFinite(bias) || !Number.isFinite(slopeBias) || slopeBias < 0 || !Number.isFinite(normalBias) || normalBias < 0
       || texel.length !== 2 || !texel.every((value) => Number.isFinite(value) && value > 0)) {
       throw new RenderDeviceError("Invalid graph cascade shadow binding", "GRAPH_CASCADE_CONTRACT", { index, material: item.label });
     }
@@ -4570,7 +4607,7 @@ function graphSkinningShaderKey(material: Material, item: RenderItem, device: Re
 
 /** Graph shadows are per-draw variants so inactive resources consume no slots. */
 function graphDrawShaderKey(material: Material, item: RenderItem, device: RenderDevice, shadow: ForwardShadowMapOptions | undefined, lights: readonly CollectedLight[], environment: EnvironmentLightingOptions | undefined, contactMaskScope?: ContactShadowMaskScope): string {
-  const base = graphSkinningShaderKey(material, item, device);
+  const base = lodSkinningShaderKey(material, item) ?? graphSkinningShaderKey(material, item, device);
   if (!(material instanceof PortableShaderMaterial) || material.graphLightingModel !== "metallic-roughness") return base;
   let mask = 0;
   if (item.receiveShadow !== false && shadow) {

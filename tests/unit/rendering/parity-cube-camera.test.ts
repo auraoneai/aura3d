@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { MockRenderDevice, createCubeCamera, type RenderItem, type RenderSource } from "../../../packages/rendering/src";
+import { multiplyPlanarMatrices } from "../../../packages/rendering/src/PlanarReflection";
+import type { CubeCameraReflectionFace } from "../../../packages/rendering/src/ReflectionProbe";
 
 const FACE_AXES = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]] as const;
+type FaceCamera = Pick<CubeCameraReflectionFace, "viewProjectionMatrix" | "viewMatrix" | "projectionMatrix">;
 
 /**
  * A stand-in renderer over the mock device. For each face render it records what it was asked to
@@ -10,13 +13,13 @@ const FACE_AXES = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 
  */
 function standInRenderer(object: { position: readonly [number, number, number] }) {
   const device = new MockRenderDevice();
-  const calls: { source: RenderSource; viewProjection: Float32Array }[] = [];
+  const calls: { source: RenderSource; camera: FaceCamera }[] = [];
   return {
     device,
     calls,
-    render(source: RenderSource, camera?: { readonly viewProjectionMatrix: Float32Array }) {
-      calls.push({ source, viewProjection: camera!.viewProjectionMatrix });
-      const m = camera!.viewProjectionMatrix;
+    render(source: RenderSource, camera: FaceCamera) {
+      calls.push({ source, camera });
+      const m = camera.viewProjectionMatrix;
       const [x, y, z] = object.position;
       const w = m[3]! * x + m[7]! * y + m[11]! * z + m[15]!;
       const ndcX = (m[0]! * x + m[4]! * y + m[8]! * z + m[12]!) / w;
@@ -54,7 +57,12 @@ describe("createCubeCamera", () => {
       // A point one unit along this face's axis from the cube camera is dead centre of the face,
       // and a point at 45 degrees to the side is exactly on its edge (a 90 degree lens).
       const axis = FACE_AXES[index]!;
-      const m = call.viewProjection;
+      const { viewProjectionMatrix: m, viewMatrix, projectionMatrix } = call.camera;
+      const composed = multiplyPlanarMatrices(projectionMatrix, viewMatrix);
+      composed.forEach((value, i) => expect(value).toBeCloseTo(m[i]!, 6));
+      const [x, y, z] = [5, 2, 3];
+      const depth = -(viewMatrix[2]! * x + viewMatrix[6]! * y + viewMatrix[10]! * z + viewMatrix[14]!);
+      expect(depth).toBeCloseTo(5 * axis[0], 6);
       const project = (p: readonly [number, number, number]) => {
         const w = m[3]! * p[0] + m[7]! * p[1] + m[11]! * p[2] + m[15]!;
         return [(m[0]! * p[0] + m[4]! * p[1] + m[8]! * p[2] + m[12]!) / w, (m[1]! * p[0] + m[5]! * p[1] + m[9]! * p[2] + m[13]!) / w, w];

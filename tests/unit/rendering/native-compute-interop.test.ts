@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { createComputeContext } from "../../../packages/rendering/src/compute/ComputeContext";
 import type { ComputeGPUDeviceLike, ComputeRenderOwner } from "../../../packages/rendering/src/compute/types";
+import { COMPUTE_BUFFER_USAGE } from "../../../packages/rendering/src/compute/types";
 import type { RenderBuffer } from "../../../packages/rendering/src/RenderDevice";
 import { Texture } from "../../../packages/rendering/src/Texture";
 import { WebGPUDevice } from "../../../packages/rendering/src/WebGPUDevice";
@@ -362,6 +363,7 @@ describe("compute and rendering shared resources", () => {
       const renderBuffer = buffer.asRenderBuffer();
       const native = buffer.native as unknown as { readonly bytes: ArrayBuffer; destroyed: number };
       expect(owner.getNativeStorageBuffer(renderBuffer)).toBe(native);
+      expect(buffer.native.usage! & COMPUTE_BUFFER_USAGE.INDIRECT).toBe(0);
       expect((native as { label?: string }).label).toBe("shared-values");
       expect(new Float32Array(native.bytes)[0]).toBe(0.5);
       expect(() => other.getNativeStorageBuffer(renderBuffer)).toThrow(/not created|foreign/i);
@@ -382,6 +384,10 @@ describe("compute and rendering shared resources", () => {
       borrowed.dispose();
       expect(external.disposed).toBe(false);
       expect(owner.getNativeStorageBuffer(external)).toBeDefined();
+      const args = surface.buffer({ size: 12, indirect: true });
+      const nativeArgs = owner.getNativeStorageBuffer(args.asRenderBuffer());
+      expect(args.native).toBe(nativeArgs);
+      expect(nativeArgs.usage & COMPUTE_BUFFER_USAGE.INDIRECT).toBe(COMPUTE_BUFFER_USAGE.INDIRECT);
       const uniform = surface.buffer({ size: 16, usage: "uniform" });
       expect(() => uniform.asRenderBuffer()).toThrow(/storage buffer/);
       const standalone = createComputeContext(harness().device);

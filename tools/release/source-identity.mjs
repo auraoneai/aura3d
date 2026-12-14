@@ -8,6 +8,8 @@ import { execFileSync } from 'node:child_process';
 // change the candidate code identity; their bytes are still verified.
 const excludedSegments = new Set(['.git', 'node_modules', 'dist', 'dist-examples', 'coverage', 'test-results', '.cache', '.pnpm-store', '.goal', '.orchestrate', '.vercel', '.wrangler']);
 const administrativePaths = new Set(['docs/prds/aura3d-native-capability-ledger.json', 'docs/prds/aura3d-native-acceptance.md']);
+// r187 receipts and the ledger are created after the candidate is packed.
+export const isR187ClosureOutput = path => /^evidence\/vs-threejs\/[a-f0-9]{40}(?:\/|$)/.test(path);
 const excludedPaths = new Set([
   '.native-source-manifest.json', 'BUNDLE_SIZES.md',
   'muse3jsparity-3.0.1-PRD.md', 'muse3jsparity-3.0.1-FINISH-PLAN.md',
@@ -21,7 +23,7 @@ export const isSourceInput = path => {
   const parts = path.split('/');
   if (parts.some(part => !part || part === '.' || part === '..' || excludedSegments.has(part))) return false;
   const name = parts.at(-1);
-  if (excludedPaths.has(path) || isAdministrativeSource(path)
+  if (excludedPaths.has(path) || isAdministrativeSource(path) || isR187ClosureOutput(path)
     || /^(tests\/reports|release-artifacts|tests\/tooling-calibration)(\/|$)/.test(path)
     || ['.npmrc', '.pypirc', '.DS_Store'].includes(name)
     || (/^\.env(?:\.|$)/.test(name) && name !== '.env.example' && name !== '.env.sample')
@@ -116,7 +118,8 @@ function walk(root, dir = root, found = []) {
     const absolute = resolve(dir, entry.name);
     const path = relative(root, absolute).split(sep).join('/');
     if (entry.isDirectory()) {
-      if (!excludedSegments.has(entry.name) && !/^(tests\/reports|release-artifacts|tests\/tooling-calibration)$/.test(path)) walk(root, absolute, found);
+      if (!excludedSegments.has(entry.name) && !isR187ClosureOutput(path)
+        && !/^(tests\/reports|release-artifacts|tests\/tooling-calibration)$/.test(path)) walk(root, absolute, found);
     } else if (isSourceInput(path) || isAdministrativeSource(path)) found.push(path);
   }
   return found;

@@ -49,7 +49,7 @@ export { texture } from "./nodes/texture.js";
 export type { AuraNativeTextureLoadOptions } from "./nodes/loadNativeTexture.js";
 export type { AuraReadinessOptions, AuraReadyOutcome, AuraRenderTermination } from "./nodes/types/runtime.js";
 // 5.2.0 additive (engine API gap pass): the renderer counters type `app.info` returns and the `app.precompile()` result.
-export type { AuraRendererInfo, AuraPrecompileResult } from "./nodes/types/runtime.js";
+export type { AuraRendererInfo, AuraPrecompileOptions, AuraPrecompileResult } from "./nodes/types/runtime.js";
 export { AuraClipGroup, clipping } from "./nodes/clipping.js";
 export { postPresets } from "../contracts/post.js";
 export { shadows } from "./nodes/shadows.js";
@@ -236,7 +236,7 @@ export type { FightingGameSnapshot } from "./game-kits/fighting.js";
 export type { RacketBallState, RacketBallStepEvents, RacketSportsGameKit, RacketSurfacePhysicsOptions } from "./game-kits/racketSports.js";
 export type { GameArcadeVehicle, GameArcadeVehicleInput, GameArcadeVehicleState, GameCombatEvent, GameCombatMove, GameCombatWorld, GameCombatWorldSnapshot, GameEffectsController, GameInputController, GameInputReplayEvent, GameInputReplayPlan } from "./GameRuntimeCore.js";
 export type { AuraBatchedMeshHandle, AuraBatchedMeshOptions } from "./nodes/batched.js";
-export type { AuraComputeBuffer, AuraComputeBufferSpec, AuraComputeDeviceSource, AuraComputeDispatchInput, AuraComputeDispatchResult, AuraComputePipeline, AuraComputePipelineSpec, AuraComputeSurface } from "./nodes/compute.js";
+export type { AuraComputeBuffer, AuraComputeBufferSpec, AuraComputeDeviceSource, AuraComputeDispatchInput, AuraComputeDispatchResult, AuraComputeIndirectDispatchInput, AuraComputePipeline, AuraComputePipelineSpec, AuraComputeSurface } from "./nodes/compute.js";
 export type { AuraDynamicHelper, AuraDynamicHelperOptions, AuraHelperBaseOptions } from "./nodes/helpers.js";
 // three.js r187 parity, helpers: live helpers bound to a scene object (docs/api/parity-geometry-addons-helpers.md).
 export type { AuraBoxHelperOptions, AuraCameraHelperMatrix, AuraCameraHelperOptions, AuraCameraHelperPose, AuraLightHelperOptions, AuraLiveHelper, AuraLiveHelperOptions, AuraSkeletonHelperOptions } from "./nodes/helpers.js";

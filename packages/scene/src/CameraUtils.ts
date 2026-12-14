@@ -1,7 +1,7 @@
 import { ValidationError } from "@aura3d/core";
 import { Quaternion, Matrix4 } from "@aura3d/math";
 import { frustumMat4, type Vec3 } from "./MathTypes.js";
-import { PerspectiveCamera } from "./PerspectiveCamera.js";
+import { PerspectiveCamera, type PerspectiveViewBounds } from "./PerspectiveCamera.js";
 
 const sub = (a: Readonly<Vec3>, b: Readonly<Vec3>): Vec3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const dot = (a: Readonly<Vec3>, b: Readonly<Vec3>): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
@@ -26,6 +26,21 @@ export class CornerFramedPerspectiveCamera extends PerspectiveCamera {
     if (!window) return super.computeProjectionMatrix();
     return frustumMat4(window[0], window[1], window[2], window[3], this.near, this.far, this.depth);
   }
+
+  override getViewBounds(distance: number): PerspectiveViewBounds {
+    const window = this.framedWindow;
+    if (!window || !Number.isFinite(distance)) return super.getViewBounds(distance);
+    const scale = distance / this.near;
+    return { min: [window[0] * scale, window[2] * scale], max: [window[1] * scale, window[3] * scale] };
+  }
+}
+
+/** Controls clipping and field-of-view metadata independently of the off-axis framing. */
+export interface FrameCornersOptions {
+  /** Estimates the authored vertical FOV as in Three.js r187, with a finite fallback for narrow views. */
+  readonly estimateViewFrustum?: boolean;
+  /** Places the near plane on the rectangle, clipping objects between it and the eye. */
+  readonly clipToRectangle?: boolean;
 }
 
 /**
@@ -46,8 +61,9 @@ export function createCornerFramedCamera(options: { readonly near?: number; read
  * turned to face the rectangle squarely and gets an off-axis projection, so the rectangle's edges
  * land on the edges of the picture. Use it for portals, mirrors and screens that show a view.
  *
- * `camera` must come from {@link createCornerFramedCamera}. With `estimateViewFrustum` the near
- * plane is moved onto the rectangle, so nothing between the camera and the rectangle is drawn.
+ * `camera` must come from {@link createCornerFramedCamera}. Use `{ estimateViewFrustum: true }`
+ * to update the authored FOV while keeping the near plane. Use `{ clipToRectangle: true }`
+ * to move the near plane onto the rectangle. A legacy boolean `true` still clips to the rectangle.
  *
  * @example
  * import { createCornerFramedCamera, frameCorners } from "@aura3d/engine/scene";
@@ -62,7 +78,7 @@ export function frameCorners(
   bottomLeftCorner: Readonly<Vec3>,
   bottomRightCorner: Readonly<Vec3>,
   topLeftCorner: Readonly<Vec3>,
-  estimateViewFrustum = false
+  options: boolean | FrameCornersOptions = false
 ): void {
   if (!(camera instanceof CornerFramedPerspectiveCamera)) {
     throw new ValidationError("CAMERA_FRAME_CORNERS", "frameCorners: the camera must be created with createCornerFramedCamera().");
@@ -86,9 +102,31 @@ export function frameCorners(
   if (!(distance > 1e-9)) {
     throw new ValidationError("CAMERA_FRAME_CORNERS", "frameCorners: the camera must be in front of the rectangle (on the side its corners wind counter-clockwise).");
   }
-  const near = estimateViewFrustum ? distance : camera.near;
+  const clipToRectangle = typeof options === "boolean" ? options : options.clipToRectangle;
+  const near = clipToRectangle ? distance : camera.near;
   if (!(near < camera.far)) throw new ValidationError("CAMERA_FRAME_CORNERS", "frameCorners: the rectangle is beyond the camera's far plane.");
   const scale = near / distance;
+  const window = [
+    dot(right, toBottomLeft) * scale, dot(right, toBottomRight) * scale,
+    dot(up, toBottomLeft) * scale, dot(up, toTopLeft) * scale
+  ] as const;
+  if (typeof options === "object" && options.estimateViewFrustum) {
+    if (!Number.isFinite(camera.aspect) || camera.aspect <= 0) {
+      throw new ValidationError("CAMERA_FRAME_CORNERS", "frameCorners: the camera must have a finite positive aspect ratio.");
+    }
+    const width = Math.hypot(...sub(bottomRightCorner, bottomLeftCorner));
+    const height = Math.hypot(...sub(topLeftCorner, bottomLeftCorner));
+    const referenceEstimate = Math.atan((width + height) / Math.hypot(...toBottomLeft)) / Math.min(1, camera.aspect);
+    if (referenceEstimate < Math.PI) {
+      camera.fovYRadians = referenceEstimate;
+    } else {
+      const [left, right, bottom, top] = window;
+      const halfWidth = Math.max(-left, right) / camera.aspect;
+      const halfHeight = Math.max(-bottom, top);
+      // Fit a centered frustum around the off-axis window when r187's estimate exceeds 180 degrees.
+      camera.fovYRadians = Math.min(2 * Math.atan2(Math.max(halfWidth, halfHeight), near), Math.PI - 2 * Number.EPSILON);
+    }
+  }
   // Face the rectangle: the camera's x, y and z axes become right, up and the normal.
   const rotation = Quaternion.fromRotationMatrix(new Matrix4([
     right[0], right[1], right[2], 0,
@@ -107,10 +145,7 @@ export function frameCorners(
     camera.transform.setRotation(rotation.x, rotation.y, rotation.z, rotation.w);
   }
   camera.near = near;
-  camera.framedWindow = [
-    dot(right, toBottomLeft) * scale, dot(right, toBottomRight) * scale,
-    dot(up, toBottomLeft) * scale, dot(up, toTopLeft) * scale
-  ];
+  camera.framedWindow = window;
   camera.updateCameraMatrices();
 }
 

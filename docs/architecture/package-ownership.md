@@ -43,7 +43,7 @@ and fails the gate.
 | 3 | Subsystems composing other subsystems | `assets`, `controls`, `debug`, `editor-runtime` |
 | 4 | Product surfaces | `product-studio`, `apps`, `workflows` |
 | 5 | Aggregate runtime and optional add-on modules | `engine`, `game`, `addons` |
-| 6 | Consumers of the aggregate / standalone tools | `react`, `aura3d-cli`, `create-aura3d` |
+| 6 | Consumers of the aggregate / standalone tools | `react`, `aura3d-cli`, `aura3d-mcp`, `create-aura3d` |
 
 Nothing may depend on tier 5 or 6 except tier 6.
 
@@ -56,7 +56,7 @@ Nothing may depend on tier 5 or 6 except tier 6.
 | `math` | 0 | 6,309 | `@aura3d/math` | vectors, matrices, quaternions, curves | — |
 | `navigation-recast` | 0 | 317 | `@aura3d/navigation-recast` | optional Recast/Detour navmesh, path-query, crowd, and tile-cache adapter | — |
 | `physics` | 0 | 7,339 | `@aura3d/physics` | compatibility contract over Rapier plus explicitly non-physical authored arcade motion | `physics-rapier` |
-| `physics-rapier` | 0 | 875 | `@aura3d/physics-rapier` | optional async Rapier physical-simulation adapter; separate WASM | — |
+| `physics-rapier` | 0 | 875 | `@aura3d/physics-rapier` | optional Rapier simulation adapter. The physics world imports `@aura3d/physics-rapier/runtime`. GLB collider-sidecar decoding is available from the adapter's root entry | — |
 | `scripting` | 0 | 4,123 | `@aura3d/scripting` | compatibility-only GOAP / HTN / behaviour trees / utility AI | — |
 | `asset-index` | 0 | 3,983 | `@aura3d/asset-index` | asset catalogue index and search | — |
 | `core` | 1 | 1,186 | `@aura3d/core` | base object model. **Transitive dep of `engine`, `scene`, `ecs`, `apps`** | — |
@@ -77,7 +77,8 @@ Nothing may depend on tier 5 or 6 except tier 6.
 | `addons` | 5 | 4,048 | `@aura3d/addons` and its per-module subpaths (`/renderers/*`, `/effects/*`, `/objects/*`, `/generators/*`, `/tools/*`, `/utils/WorkerPool`) | optional spatial DOM/vector output, alternative visual outputs, procedural objects and generators, editable geometry tools, bounded worker tasks | `engine`, `rendering`, `scene` |
 | `game` | 5 | 6,815 | `@aura3d/game`, `@aura3d/engine/game`, `/game/art`, `@aura3d/engine/game/capture`, `@aura3d/engine/game/util` | genre kits, game runtime implementation, HUD/evidence, juice, capture, art-direction, util | `audio`, `engine`, `input`, `math`, `rendering` |
 | `react` | 6 | 567 | `@aura3d/react` | React bindings | `engine` |
-| `aura3d-cli` | 6 | 19,885 | `@aura3d/cli` | asset pipeline CLI | `asset-index`, `assets`, `audio`, `rendering` |
+| `aura3d-cli` | 6 | 19,885 | `@aura3d/cli` | asset pipeline CLI | `animation`, `asset-index`, `assets`, `audio`, `rendering` |
+| `aura3d-mcp` | 6 | 1,139 | — (private workspace package) | stdio MCP server for Aura3D documentation and public API lookup | — |
 | `create-aura3d` | 6 | 9,069 | `create-aura3d` | project scaffolding | `asset-index` |
 
 ## Over-declarations (weight, not failures)

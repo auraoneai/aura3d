@@ -849,6 +849,8 @@ describe("Renderer", () => {
 
   it("binds renderer-level environment fog uniforms to direct PBR render sources", async () => {
     const renderer = await Renderer.create({ backend: "mock", width: 4, height: 4 });
+    const camera = new PerspectiveCamera({ aspect: 1 });
+    camera.transform.setPosition(1, 2, 3);
 
     renderer.render({
       renderItems: [{
@@ -867,11 +869,16 @@ describe("Renderer", () => {
         heightReference: -1,
         maxOpacity: 0.74
       }
-    });
+    }, camera);
 
     const command = (renderer.device as MockRenderDevice).drawCommands[0];
     expect(command?.shader?.reflection.uniforms.has("u_environmentFogEnabled")).toBe(true);
     expect(command?.uniforms?.get("u_environmentFogEnabled")).toBe(1);
+    const depthPlane = command?.uniforms?.get("u_a3dFogDepthPlane") as readonly number[];
+    expect(depthPlane[0]).toBeCloseTo(0);
+    expect(depthPlane[1]).toBeCloseTo(0);
+    expect(depthPlane[2]).toBeCloseTo(-1);
+    expect(depthPlane[3]).toBeCloseTo(3);
     expect(command?.uniforms?.get("u_environmentFogMode")).toBe(3);
     expect(command?.uniforms?.get("u_environmentFogColor")).toEqual([0.18, 0.24, 0.36]);
     expect(command?.uniforms?.get("u_environmentFogNear")).toBe(2);

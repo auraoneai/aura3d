@@ -11,7 +11,7 @@
 // once the Q-15-1 compile seam forwards tier settings.
 
 import type { RenderItem } from "@aura3d/rendering";
-import type { ProductionGLTFRenderPipeline } from "@aura3d/assets/gltf-runtime";
+import { gltfRuntimeMaterialKey, type ProductionGLTFRenderPipeline } from "@aura3d/assets/gltf-runtime";
 import type { SceneNode } from "@aura3d/scene";
 import type { TypedGLBActor } from "../TypedGLBActor";
 import { registerTypedGLBActorExtension } from "./extensions";
@@ -152,7 +152,13 @@ function buildChains(pipeline: ProductionGLTFRenderPipeline): readonly LodChain[
       }
       const overflow = lodMeshes.slice(baseGeometry.length).flatMap((mesh) => {
         const lodGeometry = pipeline.resources.geometryLibrary.get(mesh.name);
-        const material = pipeline.resources.materialLibrary.get(mesh.material);
+        const template = baseRenderables[0];
+        const key = gltfRuntimeMaterialKey(mesh.material, {
+          skinned: Boolean(template?.skinning),
+          extraInfluences: Boolean(template?.skinning && mesh.weights1?.length),
+          instanced: Boolean(template?.instanceTransforms)
+        }, true);
+        const material = pipeline.resources.materialLibrary.get(key);
         return lodGeometry ? [{ geometry: lodGeometry, ...(material ? { material } : {}) }] : [];
       });
       levels.push({ geometry, overflow });
@@ -180,6 +186,15 @@ function lodTemporalKey(chain: LodChain, identity: NonNullable<RenderItem["tempo
   return key;
 }
 
+function lodSkinning(item: RenderItem, geometry: RenderItem["geometry"]): RenderItem["skinning"] {
+  const skinning = item.skinning;
+  if (!skinning) return undefined;
+  const format = geometry.vertexBuffer.format;
+  const extraInfluences = format.hasAttribute("joints1") && format.hasAttribute("weights1");
+  // Keep the live animated matrices from the holder, but select the level's influence count.
+  return extraInfluences === (skinning.extraInfluences === true) ? skinning : { ...skinning, extraInfluences };
+}
+
 /** Swap a base item's geometry to `level` (0 = base); `undefined` drops the primitive. */
 function remapItem(item: RenderItem, chain: LodChain, level: number): RenderItem | undefined {
   const entry = chain.levels[level - 1];
@@ -187,7 +202,7 @@ function remapItem(item: RenderItem, chain: LodChain, level: number): RenderItem
   if (level === 0 || !entry) return { ...item, temporalObjectKey };
   const geometry = entry.geometry.get(item.geometry);
   if (!geometry) return undefined;
-  return { ...item, geometry, temporalObjectKey };
+  return { ...item, geometry, skinning: lodSkinning(item, geometry), temporalObjectKey };
 }
 
 function collectChainItems(chain: LodChain, baseItems: readonly RenderItem[], level: number): RenderItem[] {
@@ -198,6 +213,7 @@ function collectChainItems(chain: LodChain, baseItems: readonly RenderItem[], le
     const template = baseItems[0];
     for (const extra of chain.levels[level - 1]?.overflow ?? []) {
       if (template) items.push({ ...template, geometry: extra.geometry,
+        skinning: lodSkinning(template, extra.geometry),
         temporalObjectKey: lodTemporalKey(chain, extra, level),
         ...(extra.material ? { material: extra.material } : {}) });
     }

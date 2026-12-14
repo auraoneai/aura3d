@@ -3582,7 +3582,7 @@ export function mountProceduralAnimatedActors(
         model(MESHY_ASSETS.bkKite, {
           name: "kite-meshy",
           targetHeight: 1.45,
-          role: "prop",
+          role: "setDressing",
           castShadow: false,
           receiveShadow: false
         }).position(0, -0.72, 0)

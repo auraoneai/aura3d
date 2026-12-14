@@ -18,7 +18,7 @@
  * produced items/bindings are fresh for the frame that consumes them.
  */
 
-import type { Renderer, RenderItem, RenderSource, RendererView, TextureBinding } from "@aura3d/rendering";
+import type { CubeCameraReflectionFaceRenderer, Renderer, RenderItem, RenderSource, RendererView, TextureBinding } from "@aura3d/rendering";
 import { CubeCameraReflectionCapture, Geometry, GlassRefractionCapture, PlanarReflectionCapture, TexturedUnlitMaterial, createReflectionProbe } from "@aura3d/rendering";
 import type { AuraCameraSpec, AuraRuntimeNodeRegistry, AuraSceneSnapshot } from "../nodes/types.js";
 import { groups } from "../nodes/groups.js";
@@ -45,6 +45,7 @@ export interface ProductionParitySurfaces {
     aspect: number,
     size?: { readonly width: number; readonly height: number }
   ): RenderSource;
+  prepareAsync(...args: Parameters<ProductionParitySurfaces["prepare"]>): Promise<RenderSource>;
   /** Validate and lower authored views without capturing or submitting a frame. */
   prepareViews(
     snapshot: AuraSceneSnapshot,
@@ -79,7 +80,12 @@ export function glassPaneViewProjection(
   centre: readonly [number, number, number],
   size: readonly [number, number],
   far = 1000
-): { readonly viewProjection: Float32Array; readonly facing: 1 | -1 } | undefined {
+): {
+  readonly viewProjection: Float32Array;
+  readonly viewMatrix: Mat4;
+  readonly projectionMatrix: Mat4;
+  readonly facing: 1 | -1;
+} | undefined {
   const offset = eye[2] - centre[2];
   if (!Number.isFinite(offset) || Math.abs(offset) < 1e-4) return undefined;
   const facing: 1 | -1 = offset > 0 ? 1 : -1;
@@ -94,7 +100,12 @@ export function glassPaneViewProjection(
   const bottom = (dy - halfH) * scale, top = (dy + halfH) * scale;
   const projection = frustumMat4(left, right, bottom, top, near, Math.max(far, distance + 1));
   const view = lookAtMat4([eye[0], eye[1], eye[2]], [eye[0], eye[1], eye[2] - facing], [0, 1, 0]);
-  return { viewProjection: Float32Array.from(multiplyMat4(projection, view)), facing };
+  return {
+    viewProjection: Float32Array.from(multiplyMat4(projection, view)),
+    viewMatrix: view,
+    projectionMatrix: projection,
+    facing
+  };
 }
 
 interface CubeCameraState {
@@ -170,7 +181,8 @@ const cubeCameraPosition = (node: AuraCubeCameraNode, runtimeNodes: AuraRuntimeN
 
 export function createProductionParitySurfaces(
   renderer: Renderer,
-  warn: (message: string) => void
+  warn: (message: string) => void,
+  signal?: AbortSignal
 ): ProductionParitySurfaces {
   const mirrors = new Map<string, MirrorState>();
   const glasses = new Map<string, GlassState>();
@@ -208,6 +220,7 @@ export function createProductionParitySurfaces(
     if (state && state.position.some((component, index) => Math.abs(component - position[index]!) > 1e-6)) {
       state.capture.dispose();
       cubeCameras.delete(key);
+      cubeBindings.delete(key);
       state = undefined;
     }
     if (!state) {
@@ -296,68 +309,93 @@ export function createProductionParitySurfaces(
     };
   };
 
-  return {
-    prepareViews(snapshot, runtimeNodes, time, size) {
-      return disposed ? undefined : preflightViews(snapshot, runtimeNodes, time, size).views;
-    },
-    prepare(source, snapshot, runtimeNodes, time, aspect, size) {
-      if (disposed) return source;
-      const flattened = groups.flatten(snapshot.nodes);
-      const mirrorNodes = flattened.filter(isAuraMirrorSurfaceNode);
-      const glassNodes = flattened.filter(isAuraGlassSurfaceNode);
-      const cubeNodes = flattened.filter(isAuraCubeCameraNode);
-      if (source.views !== undefined && flattened.some((node) => isAuraCameraArrayNode(node) || isAuraCameraStereoNode(node))) {
-        throw new RangeError("CAMERA_VIEWS_SOURCE_CONFLICT: authored camera groups cannot replace existing source views");
-      }
-      const preparedViews = preflightViews(snapshot, runtimeNodes, time, size, flattened);
-      const { views } = preparedViews;
-      const withViews = (result: RenderSource): RenderSource => {
-        const prepared = views ? { ...result, views } : result;
-        preparedViews.commit();
-        return prepared;
-      };
-      if (mirrorNodes.length === 0 && cubeNodes.length === 0 && glassNodes.length === 0) return withViews(source);
+  type PrepareArgs = Parameters<ProductionParitySurfaces["prepare"]>;
+  function prepareFrame(asynchronous: false, ...args: PrepareArgs): RenderSource;
+  function prepareFrame(asynchronous: true, ...args: PrepareArgs): RenderSource | Promise<RenderSource>;
+  function prepareFrame(asynchronous: boolean, ...[source, snapshot, runtimeNodes, time, aspect, size]: PrepareArgs): RenderSource | Promise<RenderSource> {
+    if (disposed) return source;
+    const flattened = groups.flatten(snapshot.nodes);
+    const mirrorNodes = flattened.filter(isAuraMirrorSurfaceNode);
+    const glassNodes = flattened.filter(isAuraGlassSurfaceNode);
+    const cubeNodes = flattened.filter(isAuraCubeCameraNode);
+    if (source.views !== undefined && flattened.some((node) => isAuraCameraArrayNode(node) || isAuraCameraStereoNode(node))) {
+      throw new RangeError("CAMERA_VIEWS_SOURCE_CONFLICT: authored camera groups cannot replace existing source views");
+    }
+    const preparedViews = preflightViews(snapshot, runtimeNodes, time, size, flattened);
+    const { views } = preparedViews;
+    const withViews = (result: RenderSource): RenderSource => {
+      const prepared = views ? { ...result, views } : result;
+      preparedViews.commit();
+      return prepared;
+    };
+    if (mirrorNodes.length === 0 && cubeNodes.length === 0 && glassNodes.length === 0) return withViews(source);
 
-      const baseItems = (): readonly RenderItem[] => [
-        ...(source.collectRenderItems?.() ?? source.renderItems ?? [])
-      ];
-      const { eye, target } = resolveCameraFrame(snapshot, snapshot.camera, time, runtimeNodes);
-      // Cube and mirror captures own their targets and render with standard depth
-      // through renderProbeFace/render; x/y match the frame projection.
-      const projection = createCameraProjection(standardDepthCamera(resolveProductionCameraDepth(snapshot.camera).projectionCamera), aspect);
-      const extraItems: RenderItem[] = [];
+    const webgpuCubeCapture = renderer.device.kind === "webgpu" && cubeNodes.length > 0;
+    if (webgpuCubeCapture && !asynchronous) {
+      throw new Error("WEBGPU_PROBE_CAPTURE_ASYNC_REQUIRED: configure frameMode as async for cube camera capture");
+    }
+    const baseItems = (): readonly RenderItem[] => [
+      ...(source.collectRenderItems?.() ?? source.renderItems ?? [])
+    ];
+    const { eye, target } = resolveCameraFrame(snapshot, snapshot.camera, time, runtimeNodes);
+    // Cube and mirror captures use standard depth; x/y match the frame projection.
+    const projection = createCameraProjection(standardDepthCamera(resolveProductionCameraDepth(snapshot.camera).projectionCamera), aspect);
+    const extraItems: RenderItem[] = [];
 
-      // SC-01: six-face cube captures feed `material.*({ envMap })` items.
+    function* dueCubeCameras() {
       for (const node of cubeNodes) {
         const state = ensureCubeCamera(node, cubeCameraPosition(node, runtimeNodes));
-        const due = state.framesSinceCapture + 1 >= Math.max(1, node.updateEvery);
-        if (due) {
+        state.framesSinceCapture += 1;
+        if (state.framesSinceCapture >= Math.max(1, node.updateEvery)) {
           state.framesSinceCapture = 0;
-          try {
-            const result = state.capture.capture((face) => {
-              renderer.renderProbeFace(
-                {
-                  renderItems: baseItems(),
-                  cameraPolicy: "require",
-                  cameraPosition: [...face.position] as [number, number, number],
-                  environmentLighting: source.environmentLighting,
-                  environmentFog: source.environmentFog,
-                  frustumCulling: source.frustumCulling
-                },
-                face.index as 0 | 1 | 2 | 3 | 4 | 5,
-                face.renderTarget,
-                face.viewProjectionMatrix
-              );
-            });
-            cubeBindings.set(cubeKey(node), result.binding);
-          } catch (error) {
-            warn(`cube camera "${cubeKey(node)}" capture failed (${error instanceof Error ? error.message : String(error)})`);
-          }
-        } else {
-          state.framesSinceCapture += 1;
+          yield { key: cubeKey(node), state };
         }
       }
+    }
+    const renderCubeFace = (key: string): CubeCameraReflectionFaceRenderer => {
+      const items = baseItems().filter((item) => item.cubeCameraEnvMap !== key);
+      return (face) => {
+        renderer.renderProbeFace({
+          renderItems: items,
+          cameraPolicy: "require",
+          collectedLights: source.collectedLights,
+          environmentLighting: source.environmentLighting,
+          environmentFog: source.environmentFog,
+          frustumCulling: source.frustumCulling
+        }, face.index as 0 | 1 | 2 | 3 | 4 | 5, face.renderTarget, face.viewProjectionMatrix, {
+          cameraPosition: face.position,
+          cameraMatrices: face
+        });
+      };
+    };
+    const reportCubeFailure = (key: string, error: unknown): void =>
+      warn(`cube camera "${key}" capture failed (${error instanceof Error ? error.message : String(error)})`);
+    if (webgpuCubeCapture) {
+      return (async () => {
+        for (const { key, state } of dueCubeCameras()) {
+          try {
+            const result = await state.capture.captureAsync(renderCubeFace(key), signal);
+            if (!disposed && cubeCameras.get(key) === state) cubeBindings.set(key, result.binding);
+          } catch (error) {
+            if (disposed) return source;
+            signal?.throwIfAborted();
+            reportCubeFailure(key, error);
+          }
+        }
+        signal?.throwIfAborted();
+        return disposed ? source : finish();
+      })();
+    }
+    for (const { key, state } of dueCubeCameras()) {
+      try {
+        cubeBindings.set(key, state.capture.capture(renderCubeFace(key)).binding);
+      } catch (error) {
+        reportCubeFailure(key, error);
+      }
+    }
+    return finish();
 
+    function finish(): RenderSource {
       // AD-15: planar mirror capture + reflector item appended to the frame.
       for (const node of mirrorNodes) {
         const state = ensureMirror(node);
@@ -387,7 +425,11 @@ export function createProductionParitySurfaces(
                   environmentFog: source.environmentFog,
                   frustumCulling: source.frustumCulling
                 },
-                { viewProjectionMatrix: frame.viewProjectionMatrix }
+                {
+                  viewProjectionMatrix: frame.viewProjectionMatrix,
+                  viewMatrix: frame.viewMatrix,
+                  projectionMatrix: frame.oblique.projectionMatrix
+                }
               );
             },
             eye,
@@ -457,7 +499,11 @@ export function createProductionParitySurfaces(
                 environmentFog: source.environmentFog,
                 frustumCulling: source.frustumCulling
               },
-              { viewProjectionMatrix: pane.viewProjection }
+              {
+                viewProjectionMatrix: pane.viewProjection,
+                viewMatrix: pane.viewMatrix,
+                projectionMatrix: pane.projectionMatrix
+              }
             );
           }, { thickness: node.thickness, roughness: node.roughness });
           const tint = node.tint !== undefined ? colorToLinearRgba(node.tint) : undefined;
@@ -495,8 +541,19 @@ export function createProductionParitySurfaces(
           ...extraItems
         ]
       });
-    },
+    }
+  }
 
+  return {
+    prepareViews(snapshot, runtimeNodes, time, size) {
+      return disposed ? undefined : preflightViews(snapshot, runtimeNodes, time, size).views;
+    },
+    prepare(...args) {
+      return prepareFrame(false, ...args);
+    },
+    async prepareAsync(...args) {
+      return prepareFrame(true, ...args);
+    },
     cubeBindings() {
       return cubeBindings;
     },

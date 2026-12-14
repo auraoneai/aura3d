@@ -322,10 +322,10 @@ function countDuplicateOwnership(): { readonly count: number; readonly rows: rea
       present:
         countPhysicsBackends() !== 1
         || !exists("packages/physics-rapier/src/index.ts")
-        || !contains("packages/physics/src/PhysicsWorld.ts", "from \"@aura3d/physics-rapier\"")
-        || !contains("packages/physics-rapier/src/index.ts", "@dimforge/rapier3d-compat")
+        || !contains("packages/physics/src/PhysicsWorld.ts", "from \"@aura3d/physics-rapier/runtime\"")
+        || !contains("packages/physics-rapier/src/runtime.ts", "@dimforge/rapier3d-compat")
         || contains("packages/physics/package.json", "cannon-es"),
-      detail: `PhysicsBackend declares ${countPhysicsBackends()} selectable solver(s); PhysicsWorld ${contains("packages/physics/src/PhysicsWorld.ts", "from \"@aura3d/physics-rapier\"") ? "delegates" : "does not delegate"} through the selected Rapier adapter, and the legacy solver dependency ${contains("packages/physics/package.json", "cannon-es") ? "remains" : "is absent"}.`
+      detail: `PhysicsBackend declares ${countPhysicsBackends()} selectable solver(s); PhysicsWorld ${contains("packages/physics/src/PhysicsWorld.ts", "from \"@aura3d/physics-rapier/runtime\"") ? "delegates" : "does not delegate"} through the selected Rapier adapter, and the legacy solver dependency ${contains("packages/physics/package.json", "cannon-es") ? "remains" : "is absent"}.`
     },
     {
       /*

@@ -48,6 +48,7 @@ const MAX_RENDERABLE_SKIN_JOINTS = 1024;
 interface GLTFBuffer {
   readonly uri?: string;
   readonly byteLength: number;
+  readonly extensions?: Partial<Record<typeof GLTF_MESHOPT_EXTENSION_NAMES[number], { readonly fallback?: boolean }>>;
 }
 
 interface GLTFBufferView {
@@ -442,6 +443,7 @@ export interface GLTFSkinBindingProvenance {
 export interface GLTFRuntimeMaterialContract {
   readonly skinned?: boolean;
   readonly instanced?: boolean;
+  readonly extraInfluences?: boolean;
 }
 
 export interface GLTFRuntimeMaterialKey {
@@ -1056,7 +1058,10 @@ export class GLTFLoader implements AssetLoader<GLTFAsset> {
       throw new Error(`Unsupported required glTF extensions: ${unsupportedRequiredExtensions.join(", ")}`);
     }
 
-    const rawBuffers = await Promise.all((json.buffers ?? []).map((buffer, index) => loadBuffer(buffer, index, document, effectiveRequest, dependencyContext)));
+    const placeholders = meshoptFallbackPlaceholders(document);
+    const rawBuffers = await Promise.all((json.buffers ?? []).map((buffer, index) =>
+      placeholders.has(index) ? new ArrayBuffer(0) : loadBuffer(buffer, index, document, effectiveRequest, dependencyContext)
+    ));
     const prepared = await prepareBufferViews(json, rawBuffers, this.options.meshoptDecoder);
     const buffers = prepared.buffers;
     json = prepared.json;
@@ -1116,6 +1121,9 @@ export class GLTFLoader implements AssetLoader<GLTFAsset> {
             `glTF mesh ${meshIndex} primitive ${primitiveIndex} declares only one of JOINTS_1/WEIGHTS_1; both are required for eight-influence skinning`
           );
         }
+        if (weights1.length > 0 && (joints.length === 0 || weights.length === 0)) {
+          throw new Error(`glTF mesh ${meshIndex} primitive ${primitiveIndex} requires JOINTS_0/WEIGHTS_0 before JOINTS_1/WEIGHTS_1`);
+        }
         const primitiveMaterialIndex = resolvePrimitiveMaterialIndex(primitive, materials, meshIndex, primitiveIndex);
         const primitiveMaterial = primitiveMaterialIndex === undefined ? undefined : materials[primitiveMaterialIndex];
         const primitiveMaterialVariants = resolvePrimitiveMaterialVariants(primitive, materialVariants, materials, meshIndex, primitiveIndex);
@@ -1129,18 +1137,19 @@ export class GLTFLoader implements AssetLoader<GLTFAsset> {
         const typedColors = colors.map((color) => [color[0] ?? 1, color[1] ?? 1, color[2] ?? 1, color[3] ?? 1] as const);
         const typedJoints = joints.map((joint) => [joint[0] ?? 0, joint[1] ?? 0, joint[2] ?? 0, joint[3] ?? 0] as const);
         const weightNormalization: SkinWeightNormalizationStats = { degenerate: 0, rescaled: 0 };
-        const typedWeights = weights.map((weight) => normalizeSkinWeights([
-          weight[0] ?? 0,
-          weight[1] ?? 0,
-          weight[2] ?? 0,
-          weight[3] ?? 0
-        ], weightNormalization));
-        reportSkinWeightNormalization(meshIndex, primitiveIndex, weightNormalization);
+        const typedWeights1: (readonly [number, number, number, number])[] = [];
+        const typedWeights = weights.map((weight, vertex) => {
+          const primary = [weight[0] ?? 0, weight[1] ?? 0, weight[2] ?? 0, weight[3] ?? 0] as const;
+          const secondary = weights1[vertex];
+          if (!secondary) return normalizeSkinWeights(primary, weightNormalization);
+          const [a, b, c, d, e, f, g, h] = normalizeSkinWeightComponents([
+            ...primary, secondary[0] ?? 0, secondary[1] ?? 0, secondary[2] ?? 0, secondary[3] ?? 0
+          ] as [number, number, number, number, number, number, number, number], weightNormalization);
+          typedWeights1.push([e, f, g, h]);
+          return [a, b, c, d] as const;
+        });
+        reportSkinWeightNormalization(meshIndex, primitiveIndex, weightNormalization, typedWeights1.length > 0);
         const typedJoints1 = joints1.map((joint) => [joint[0] ?? 0, joint[1] ?? 0, joint[2] ?? 0, joint[3] ?? 0] as const);
-        // The second set is intentionally NOT independently renormalized: glTF weights
-        // are normalized across all influences together, so rescaling one half in
-        // isolation would corrupt the combined sum.
-        const typedWeights1 = weights1.map((weight) => [weight[0] ?? 0, weight[1] ?? 0, weight[2] ?? 0, weight[3] ?? 0] as const);
         const morphTargets = readMorphTargets(json, buffers, primitive, positions.length, meshIndex, primitiveIndex, accessorCache, readMorphTargetNames(mesh));
         const resolvedPrimitive = resolvePrimitiveMode(primitive, indices?.map((index) => index[0] ?? 0), positions.length, meshIndex, primitiveIndex);
         const geometry = createGeometryAsset(typedPositions, resolvedPrimitive.indices);
@@ -2424,48 +2433,51 @@ export function normalizeSkinWeights(
   weights: readonly [number, number, number, number],
   stats?: SkinWeightNormalizationStats
 ): readonly [number, number, number, number] {
-  const sanitized: [number, number, number, number] = [
-    Number.isFinite(weights[0]) && weights[0] > 0 ? weights[0] : 0,
-    Number.isFinite(weights[1]) && weights[1] > 0 ? weights[1] : 0,
-    Number.isFinite(weights[2]) && weights[2] > 0 ? weights[2] : 0,
-    Number.isFinite(weights[3]) && weights[3] > 0 ? weights[3] : 0
-  ];
-  const sum = sanitized[0] + sanitized[1] + sanitized[2] + sanitized[3];
+  const copy: [number, number, number, number] = [...weights];
+  return normalizeSkinWeightComponents(copy, stats);
+}
+
+function normalizeSkinWeightComponents<T extends number[]>(weights: T, stats?: SkinWeightNormalizationStats): T {
+  let sum = 0;
+  for (let index = 0; index < weights.length; index += 1) {
+    const weight = weights[index]!;
+    const sanitized = Number.isFinite(weight) && weight > 0 ? weight : 0;
+    weights[index] = sanitized;
+    sum += sanitized;
+  }
   if (sum < SKIN_WEIGHT_DEGENERATE_EPSILON) {
     if (stats) stats.degenerate += 1;
-    return [1, 0, 0, 0] as const;
+    weights.fill(0);
+    weights[0] = 1;
+    return weights;
   }
-  if (Math.abs(sum - 1) <= 1e-5) {
-    return sanitized as readonly [number, number, number, number];
-  }
+  if (Math.abs(sum - 1) <= 1e-5) return weights;
   if (stats) {
     if (Math.abs(sum - 1) <= SKIN_WEIGHT_QUANTIZATION_TOLERANCE) stats.withinTolerance = (stats.withinTolerance ?? 0) + 1;
     else stats.rescaled += 1;
   }
-  return [
-    sanitized[0] / sum,
-    sanitized[1] / sum,
-    sanitized[2] / sum,
-    sanitized[3] / sum
-  ] as const;
+  for (let index = 0; index < weights.length; index += 1) weights[index] = weights[index]! / sum;
+  return weights;
 }
 
 function reportSkinWeightNormalization(
   meshIndex: number,
   primitiveIndex: number,
-  stats: SkinWeightNormalizationStats
+  stats: SkinWeightNormalizationStats,
+  extraInfluences: boolean
 ): void {
+  const attributes = extraInfluences ? "WEIGHTS_0/WEIGHTS_1" : "WEIGHTS_0";
   if (stats.degenerate === 0 && stats.rescaled === 0) {
     // Rounding noise only (sum within 5% of 1): debug level, never a console warning.
     if ((stats.withinTolerance ?? 0) > 0 && typeof console !== "undefined" && typeof console.debug === "function") {
-      console.debug(`glTF mesh ${meshIndex} primitive ${primitiveIndex} WEIGHTS_0: ${stats.withinTolerance} vertex(es) within 5% of sum 1 renormalized`);
+      console.debug(`glTF mesh ${meshIndex} primitive ${primitiveIndex} ${attributes}: ${stats.withinTolerance} vertex(es) within 5% of sum 1 renormalized`);
     }
     return;
   }
   if (typeof console === "undefined" || typeof console.warn !== "function") return;
   console.warn(
-    `glTF mesh ${meshIndex} primitive ${primitiveIndex} WEIGHTS_0 normalized: ` +
-      `${stats.degenerate} degenerate vertex(es) set to [1,0,0,0], ${stats.rescaled} rescaled to sum 1`
+    `glTF mesh ${meshIndex} primitive ${primitiveIndex} ${attributes} normalized: ` +
+      `${stats.degenerate} degenerate vertex(es) fully bound to the first joint, ${stats.rescaled} rescaled to sum 1`
   );
 }
 
@@ -2499,7 +2511,7 @@ function createCameraAssets(json: GLTFJson): readonly GLTFCameraAsset[] {
       }
       const xmag = resolveCameraPositive(camera.orthographic.xmag, `camera ${index} orthographic.xmag`);
       const ymag = resolveCameraPositive(camera.orthographic.ymag, `camera ${index} orthographic.ymag`);
-      const znear = resolveCameraPositive(camera.orthographic.znear, `camera ${index} orthographic.znear`);
+      const znear = resolveNonNegative(camera.orthographic.znear, NaN, `camera ${index} orthographic.znear`);
       const zfar = resolveCameraPositive(camera.orthographic.zfar, `camera ${index} orthographic.zfar`);
       if (zfar <= znear) {
         throw new RangeError(`glTF camera ${index} orthographic.zfar must be greater than znear`);
@@ -4135,6 +4147,55 @@ async function loadDocument(request: AssetLoadRequest): Promise<GLTFDocument> {
   }
 }
 
+function meshoptFallbackPlaceholders(document: GLTFDocument): ReadonlySet<number> {
+  const { json } = document;
+  const missing = new Set<number>();
+  for (const [index, buffer] of (json.buffers ?? []).entries()) {
+    if (buffer.uri === undefined && !(index === 0 && document.binaryChunk)) missing.add(index);
+  }
+  if (missing.size === 0) return missing;
+
+  const placeholders = new Set<number>();
+  for (const [viewIndex, view] of (json.bufferViews ?? []).entries()) {
+    const isFallback = missing.has(view.buffer);
+    for (const name of GLTF_MESHOPT_EXTENSION_NAMES) {
+      const extension = view.extensions?.[name];
+      if (extension && missing.has(extension.buffer)) {
+        throw new Error(`glTF bufferView ${viewIndex} ${name} sources bytes from unavailable buffer ${extension.buffer}`);
+      }
+    }
+    if (!isFallback) continue;
+    const meshopt = resolveMeshoptCompressionExtension(view);
+    if (!meshopt || !json.extensionsRequired?.includes(meshopt.name)) {
+      throw new Error(`glTF buffer ${view.buffer} is missing a uri and no GLB BIN chunk is available for bufferView ${viewIndex}, which has no required meshopt fallback`);
+    }
+    const { name, extension } = meshopt;
+    const buffer = json.buffers![view.buffer]!;
+    validateBufferDescriptor(view.buffer, buffer);
+    validateBufferViewDescriptor(viewIndex, view);
+    if ((view.byteOffset ?? 0) + view.byteLength > buffer.byteLength || view.byteLength !== extension.count * extension.byteStride) {
+      throw new Error(`glTF bufferView ${viewIndex} ${name} has an invalid fallback byte range`);
+    }
+    const other = GLTF_MESHOPT_EXTENSION_NAMES.find((candidate) => candidate !== name)!;
+    if (buffer.extensions?.[other]?.fallback === true || view.extensions?.[other]) {
+      throw new Error(`glTF buffer ${view.buffer} has conflicting meshopt fallback extensions`);
+    }
+    placeholders.add(view.buffer);
+  }
+  // A tagged fallback can be retained by an exporter even after its last view is removed.
+  for (const index of missing) {
+    if (placeholders.has(index)) continue;
+    const buffer = json.buffers![index]!;
+    const tagged = GLTF_MESHOPT_EXTENSION_NAMES.filter((name) => buffer.extensions?.[name]?.fallback === true);
+    if (tagged.length > 1) throw new Error(`glTF buffer ${index} has conflicting meshopt fallback extensions`);
+    if (tagged.length === 1 && json.extensionsRequired?.includes(tagged[0]!)) {
+      validateBufferDescriptor(index, buffer);
+      placeholders.add(index);
+    }
+  }
+  return placeholders;
+}
+
 async function loadBuffer(
   buffer: GLTFBuffer,
   index: number,
@@ -4151,17 +4212,6 @@ async function loadBuffer(
       return buffer.byteLength === document.binaryChunk.byteLength
         ? document.binaryChunk
         : document.binaryChunk.slice(0, buffer.byteLength);
-    }
-    // gltf-transform writes EXT_meshopt_compression payloads with a second
-    // `fallback`-marked buffer whose uncompressed bytes are declared but not
-    // shipped — the required-extension contract means every accessor reaches
-    // its data through the compressed views in buffer 0. Decoders-capable
-    // readers (prepareBufferViews rewires them) never dereference the stub.
-    const meshoptFallback = (buffer as GLTFBuffer & {
-      extensions?: Record<string, { fallback?: boolean } | undefined>;
-    }).extensions?.EXT_meshopt_compression?.fallback === true;
-    if (index > 0 && document.binaryChunk && meshoptFallback) {
-      return new ArrayBuffer(buffer.byteLength);
     }
     throw new Error(`glTF buffer ${index} is missing a uri and no GLB BIN chunk is available`);
   }
@@ -4338,7 +4388,7 @@ async function prepareBufferViews(
     const decoded = toOwnedArrayBuffer(await meshoptDecoder(source, descriptor));
     const expectedByteLength = extension.count * extension.byteStride;
     if (decoded.byteLength !== expectedByteLength) {
-      throw new Error(`glTF bufferView ${index} EXT_meshopt_compression decoded ${decoded.byteLength} bytes but expected ${expectedByteLength}`);
+      throw new Error(`glTF bufferView ${index} ${name} decoded ${decoded.byteLength} bytes but expected ${expectedByteLength}`);
     }
     const decodedBufferIndex = preparedBuffers.length;
     preparedBuffers.push(decoded);
@@ -5246,7 +5296,7 @@ function attachMeshPrimitives(
   }
 }
 
-function skinningForMesh(mesh: GLTFMeshAsset, skins: readonly GLTFSkinAsset[], nodeSkinIndex?: number, nodeWorldMatrix?: Mat4): { readonly jointCount: number; readonly matrices: Float32Array } | undefined {
+function skinningForMesh(mesh: GLTFMeshAsset, skins: readonly GLTFSkinAsset[], nodeSkinIndex?: number, nodeWorldMatrix?: Mat4): Renderable["skinning"] {
   const skinIndex = nodeSkinIndex;
   if (skinIndex === undefined) return undefined;
   if (mesh.joints.length === 0 || mesh.weights.length === 0) {
@@ -5259,13 +5309,16 @@ function skinningForMesh(mesh: GLTFMeshAsset, skins: readonly GLTFSkinAsset[], n
   if (skin.joints.length > MAX_RENDERABLE_SKIN_JOINTS) {
     return undefined;
   }
-  if (!nodeWorldMatrix) return skin.skinningPalette;
+  const extra = mesh.weights1?.length ? { extraInfluences: true } : {};
+  if (!nodeWorldMatrix) {
+    return skin.skinningPalette && { ...skin.skinningPalette, ...extra };
+  }
   const inverseMeshWorld = invertLoaderMat4(nodeWorldMatrix);
   const matrices = new Float32Array(skin.jointBindMatrices.length * 16);
   for (let index = 0; index < skin.jointBindMatrices.length; index += 1) {
     matrices.set(multiplyLoaderMat4(inverseMeshWorld, skin.jointBindMatrices[index]!), index * 16);
   }
-  return { jointCount: skin.jointBindMatrices.length, matrices };
+  return { jointCount: skin.jointBindMatrices.length, matrices, ...extra };
 }
 
 function composeLoaderMat4(translation: Vec3, rotation: Quat, scale: Vec3): Mat4 {
@@ -5284,9 +5337,9 @@ function invertLoaderMat4(matrix: Mat4): Mat4 {
   return invertMat4([...matrix] as SceneMat4) as unknown as Mat4;
 }
 
-export function gltfRuntimeMaterialKey(material: string, contract: GLTFRuntimeMaterialContract): string {
+export function gltfRuntimeMaterialKey(material: string, contract: GLTFRuntimeMaterialContract, qualifyBase = false): string {
   const signature = runtimeMaterialSignature(contract);
-  return signature === "base" ? material : `${material}${RUNTIME_MATERIAL_KEY_MARKER}${signature}`;
+  return signature === "base" && !qualifyBase ? material : `${material}${RUNTIME_MATERIAL_KEY_MARKER}${signature}`;
 }
 
 /**
@@ -5353,16 +5406,18 @@ function createRuntimeMaterialKeyResolver(
 }
 
 function runtimeMaterialContract(
-  skinning: { readonly jointCount: number; readonly matrices: Float32Array } | undefined,
+  skinning: Renderable["skinning"],
   instanceTransforms: Float32Array | undefined
 ): GLTFRuntimeMaterialContract {
   return {
     ...(skinning ? { skinned: true } : {}),
+    ...(skinning?.extraInfluences ? { extraInfluences: true } : {}),
     ...(instanceTransforms ? { instanced: true } : {})
   };
 }
 
 function runtimeMaterialSignature(contract: GLTFRuntimeMaterialContract): string {
+  if (contract.skinned && contract.extraInfluences) return contract.instanced ? "skinned8+instanced" : "skinned8";
   if (contract.skinned && contract.instanced) return "skinned+instanced";
   if (contract.skinned) return "skinned";
   if (contract.instanced) return "instanced";
@@ -5370,6 +5425,8 @@ function runtimeMaterialSignature(contract: GLTFRuntimeMaterialContract): string
 }
 
 function runtimeMaterialContractFromSignature(signature: string): GLTFRuntimeMaterialContract | undefined {
+  if (signature === "skinned8+instanced") return { skinned: true, extraInfluences: true, instanced: true };
+  if (signature === "skinned8") return { skinned: true, extraInfluences: true };
   if (signature === "skinned+instanced") return { skinned: true, instanced: true };
   if (signature === "skinned") return { skinned: true };
   if (signature === "instanced") return { instanced: true };
@@ -5466,10 +5523,10 @@ function createCameraNodeForGLTFNode(
   const orthographic = camera.orthographic!;
   return scene.createOrthographicCamera({
     name: nodeName,
-    left: -orthographic.xmag / 2,
-    right: orthographic.xmag / 2,
-    bottom: -orthographic.ymag / 2,
-    top: orthographic.ymag / 2,
+    left: -orthographic.xmag,
+    right: orthographic.xmag,
+    bottom: -orthographic.ymag,
+    top: orthographic.ymag,
     near: orthographic.znear,
     far: orthographic.zfar
   });

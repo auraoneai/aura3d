@@ -6,7 +6,7 @@ import { DirectionalLight } from "./DirectionalLight.js";
 import { normalizeQuat, type Mat4, type Quat, type Vec3 } from "./MathTypes.js";
 import { Group, InstancedMesh, Mesh, Object3D, SkinnedMesh } from "./Object3D.js";
 import { OrthographicCamera } from "./OrthographicCamera.js";
-import { PerspectiveCamera } from "./PerspectiveCamera.js";
+import { PerspectiveCamera, type PerspectiveCameraOptions } from "./PerspectiveCamera.js";
 import { PointLight } from "./PointLight.js";
 import { MAX_RENDERABLE_SKINNING_JOINTS, Renderable } from "./Renderable.js";
 import { RectAreaLight } from "./RectAreaLight.js";
@@ -62,6 +62,7 @@ export interface SerializedSceneNode {
     skinning?: {
       jointCount: number;
       matrices: readonly number[];
+      extraInfluences?: boolean;
       negativeZero?: readonly number[];
     };
     morphWeights?: readonly number[];
@@ -81,6 +82,7 @@ export interface SerializedSceneNode {
     focalLength?: number;
     filmGauge?: number;
     filmOffset?: number;
+    filmOffsetMode?: PerspectiveCameraOptions["filmOffsetMode"];
     viewOffset?: CameraViewOffset;
     depth?: ProjectionOptions;
     left?: number;
@@ -103,6 +105,7 @@ export interface SerializedSceneNode {
     intensity: number;
     castsShadow: boolean;
     range?: number;
+    decay?: number;
     angle?: number;
     penumbra?: number;
     width?: number;
@@ -883,6 +886,7 @@ function deserializeNode(data: SerializedSceneNode, context: DeserializationCont
       id: data.id, name: data.name, fovYRadians: projection?.authoredFovYRadians ?? data.camera?.fovYRadians,
       aspect: data.camera?.aspect, near: data.camera?.near, far,
       focalLength: projection?.focalLength, filmGauge: projection?.filmGauge, filmOffset: projection?.filmOffset,
+      filmOffsetMode: projection?.filmOffsetMode,
       viewOffset: projection?.viewOffset, depth: projection?.depth, zoom: readPerspectiveZoom(data.camera?.zoom),
       focus: readPerspectiveZoom(data.camera?.focus, "focus")
     }) :
@@ -911,6 +915,7 @@ function deserializeNode(data: SerializedSceneNode, context: DeserializationCont
     node.castsShadow = data.light!.castsShadow;
   }
   if (data.light?.range !== undefined && (node instanceof PointLight || node instanceof SpotLight || node instanceof RectAreaLight)) node.range = data.light.range;
+  if (data.light?.decay !== undefined && (node instanceof PointLight || node instanceof SpotLight)) node.decay = data.light.decay;
   if (data.light?.angle !== undefined && node instanceof SpotLight) node.angle = data.light.angle;
   if (data.light?.penumbra !== undefined && node instanceof SpotLight) node.penumbra = data.light.penumbra;
   if (data.light?.width !== undefined && node instanceof RectAreaLight) node.width = data.light.width;
@@ -973,8 +978,8 @@ const RENDERABLE_PROPERTIES: ReadonlySet<PropertyKey> = new Set([
 const SERIALIZED_RENDERABLE_PROPERTIES: ReadonlySet<PropertyKey> = new Set([
   ...RENDERABLE_PROPERTIES, "sharedId", "negativeZero"
 ]);
-const SKINNING_PROPERTIES: ReadonlySet<PropertyKey> = new Set(["jointCount", "matrices", "paletteKey"]);
-const SERIALIZED_SKINNING_PROPERTIES: ReadonlySet<PropertyKey> = new Set(["jointCount", "matrices", "negativeZero"]);
+const SKINNING_PROPERTIES: ReadonlySet<PropertyKey> = new Set(["jointCount", "matrices", "paletteKey", "extraInfluences"]);
+const SERIALIZED_SKINNING_PROPERTIES: ReadonlySet<PropertyKey> = new Set(["jointCount", "matrices", "negativeZero", "extraInfluences"]);
 
 /** Reject extra state, including non-enumerable/accessor state, without invoking getters. */
 function assertKnownProperties(value: object, allowed: ReadonlySet<PropertyKey>, path: string, code: string): void {
@@ -1000,7 +1005,7 @@ function assertKnownNodeProperties(node: SceneNode): void {
     ]) allowed.add(name);
   }
   if (node instanceof PerspectiveCamera) {
-    for (const name of ["authoredFovYRadians", "aspect", "focalLength", "filmGauge", "filmOffset", "zoom", "focus"]) allowed.add(name);
+    for (const name of ["authoredFovYRadians", "aspect", "focalLength", "filmGauge", "filmOffset", "filmOffsetMode", "zoom", "focus"]) allowed.add(name);
   }
   if (node instanceof OrthographicCamera) {
     for (const name of ["left", "right", "bottom", "top", "zoom", "resizeMode"]) allowed.add(name);
@@ -1009,6 +1014,7 @@ function assertKnownNodeProperties(node: SceneNode): void {
     for (const name of ["kind", "color", "castsShadow", "currentIntensity"]) allowed.add(name);
   }
   if (node instanceof PointLight || node instanceof SpotLight || node instanceof RectAreaLight) allowed.add("currentRange");
+  if (node instanceof PointLight || node instanceof SpotLight) allowed.add("currentDecay");
   if (node instanceof SpotLight) {
     allowed.add("currentAngle");
     allowed.add("currentPenumbra");
@@ -1379,7 +1385,9 @@ function serializeSkinning(value: NonNullable<Renderable["skinning"]>): Serializ
   const skinning = deserializeSkinning(value, true);
   const matrices = Array.from(skinning.matrices);
   const negativeZero = matrices.flatMap((entry, index) => Object.is(entry, -0) ? [index] : []);
-  return { jointCount: skinning.jointCount, matrices, ...(negativeZero.length ? { negativeZero } : {}) };
+  return { jointCount: skinning.jointCount, matrices,
+    ...(skinning.extraInfluences ? { extraInfluences: true } : {}),
+    ...(negativeZero.length ? { negativeZero } : {}) };
 }
 
 function deserializeSkinning(value: unknown, runtime = false): NonNullable<Renderable["skinning"]> {
@@ -1397,7 +1405,12 @@ function deserializeSkinning(value: unknown, runtime = false): NonNullable<Rende
       throw new ValidationError("SCENE_SKINNING", "Scene renderable.skinning.paletteKey must be an object cache identity.");
     }
   }
-  const { jointCount, matrices, negativeZero } = value as { jointCount?: unknown; matrices?: unknown; negativeZero?: unknown };
+  const { jointCount, matrices, negativeZero, extraInfluences } = value as {
+    jointCount?: unknown; matrices?: unknown; negativeZero?: unknown; extraInfluences?: unknown;
+  };
+  if (extraInfluences !== undefined && typeof extraInfluences !== "boolean") {
+    throw new ValidationError("SCENE_SKINNING", "Scene skinning extraInfluences must be a boolean.");
+  }
   if (typeof jointCount !== "number" || !Number.isInteger(jointCount) || jointCount <= 0 || jointCount > MAX_RENDERABLE_SKINNING_JOINTS) {
     throw new ValidationError("SCENE_SKINNING", `Scene skinning jointCount must be an integer in [1, ${MAX_RENDERABLE_SKINNING_JOINTS}].`);
   }
@@ -1423,14 +1436,14 @@ function deserializeSkinning(value: unknown, runtime = false): NonNullable<Rende
   if (!palette.every(Number.isFinite)) {
     throw new ValidationError("SCENE_SKINNING", "Scene skinning matrices must be representable as finite float32 values.");
   }
-  return { jointCount, matrices: palette };
+  return { jointCount, matrices: palette, ...(extraInfluences ? { extraInfluences } : {}) };
 }
 
 function serializeCamera(node: SceneNode): SerializedSceneNode["camera"] {
   if (node instanceof PerspectiveCamera) {
     const projection = readCameraProjectionFields({
       viewOffset: node.viewOffset, depth: node.depth, focalLength: node.focalLength,
-      filmGauge: node.filmGauge, filmOffset: node.filmOffset,
+      filmGauge: node.filmGauge, filmOffset: node.filmOffset, filmOffsetMode: node.filmOffsetMode,
       ...(node.focalLength !== undefined ? { authoredFovYRadians: node.getAuthoredFieldOfView() } : {})
     }, true);
     return {
@@ -1503,7 +1516,7 @@ function readCameraFar(camera: SerializedCamera | undefined, perspective: boolea
 }
 
 type CameraProjectionFields = Pick<NonNullable<SerializedSceneNode["camera"]>,
-  "viewOffset" | "depth" | "focalLength" | "filmGauge" | "filmOffset" | "authoredFovYRadians">;
+  "viewOffset" | "depth" | "focalLength" | "filmGauge" | "filmOffset" | "filmOffsetMode" | "authoredFovYRadians">;
 
 /** Validate new fields independently of legacy optional camera fields. */
 function readCameraProjectionFields(camera: Partial<CameraProjectionFields> | undefined, perspective: boolean): CameraProjectionFields {
@@ -1522,6 +1535,10 @@ function readCameraProjectionFields(camera: Partial<CameraProjectionFields> | un
   const focalLength = optionalNumber("focalLength", camera.focalLength, "a positive finite number", (value) => value > 0);
   const filmGauge = optionalNumber("filmGauge", camera.filmGauge, "a positive finite number", (value) => value > 0);
   const filmOffset = optionalNumber("filmOffset", camera.filmOffset, "a finite number", () => true);
+  const { filmOffsetMode } = camera;
+  if (filmOffsetMode !== undefined && filmOffsetMode !== "film" && filmOffsetMode !== "frustum") {
+    throw new ValidationError("SCENE_CAMERA_PROJECTION", "Camera filmOffsetMode must be 'film' or 'frustum'.");
+  }
   // A focal length overrides the authored FOV. Retain even an out-of-range
   // finite inactive FOV, just as the camera constructor does; it becomes
   // subject to FOV validation if the lens override is later removed.
@@ -1529,7 +1546,8 @@ function readCameraProjectionFields(camera: Partial<CameraProjectionFields> | un
   if (authoredFovYRadians !== undefined && focalLength === undefined && (authoredFovYRadians <= 0 || authoredFovYRadians >= Math.PI)) {
     throw new ValidationError("SCENE_CAMERA_PROJECTION", "Camera authoredFovYRadians must be in (0, PI) without a focal length.");
   }
-  if (!perspective && (focalLength !== undefined || filmGauge !== undefined || filmOffset !== undefined || authoredFovYRadians !== undefined)) {
+  if (!perspective && (focalLength !== undefined || filmGauge !== undefined || filmOffset !== undefined ||
+      filmOffsetMode !== undefined || authoredFovYRadians !== undefined)) {
     throw new ValidationError("SCENE_CAMERA_PROJECTION", "Physical lens options require a perspective camera.");
   }
 
@@ -1560,7 +1578,8 @@ function readCameraProjectionFields(camera: Partial<CameraProjectionFields> | un
   return {
     ...(viewOffset !== undefined ? { viewOffset } : {}), ...(depth !== undefined ? { depth } : {}),
     ...(focalLength !== undefined ? { focalLength } : {}), ...(filmGauge !== undefined ? { filmGauge } : {}),
-    ...(filmOffset !== undefined ? { filmOffset } : {}), ...(authoredFovYRadians !== undefined ? { authoredFovYRadians } : {})
+    ...(filmOffset !== undefined ? { filmOffset } : {}), ...(filmOffsetMode !== undefined ? { filmOffsetMode } : {}),
+    ...(authoredFovYRadians !== undefined ? { authoredFovYRadians } : {})
   };
 }
 
@@ -1582,7 +1601,8 @@ function serializedCameraProjectionFields(fields: CameraProjectionFields): Camer
     ...(fields.focalLength !== undefined ? { focalLength: fields.focalLength } : {}),
     ...(fields.authoredFovYRadians !== undefined ? { authoredFovYRadians: fields.authoredFovYRadians } : {}),
     ...(fields.filmGauge !== undefined && fields.filmGauge !== 35 ? { filmGauge: fields.filmGauge } : {}),
-    ...(fields.filmOffset !== undefined && fields.filmOffset !== 0 ? { filmOffset: fields.filmOffset } : {})
+    ...(fields.filmOffset !== undefined && fields.filmOffset !== 0 ? { filmOffset: fields.filmOffset } : {}),
+    ...(fields.filmOffsetMode === "film" ? { filmOffsetMode: fields.filmOffsetMode } : {})
   };
 }
 
@@ -1594,6 +1614,7 @@ function serializeLight(node: SceneNode): SerializedSceneNode["light"] {
       intensity: node.intensity,
       castsShadow: node.castsShadow,
       ...(node instanceof PointLight || node instanceof SpotLight || node instanceof RectAreaLight ? { range: node.range } : {}),
+      ...((node instanceof PointLight || node instanceof SpotLight) && node.decay !== 2 ? { decay: node.decay } : {}),
       ...(node instanceof SpotLight ? { angle: node.angle, penumbra: node.penumbra } : {}),
       ...(node instanceof RectAreaLight ? { width: node.width, height: node.height, ...(node.twoSided ? { twoSided: true } : {}) } : {})
     };

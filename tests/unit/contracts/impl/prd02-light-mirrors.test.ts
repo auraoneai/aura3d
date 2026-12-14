@@ -1,7 +1,7 @@
 /**
  * PRD-02 item 1911 — CPU mirrors match three r185 within 1e-6:
  *   - `a3dDistanceFalloff` vs `getDistanceAttenuation`,
- *     d ∈ {0.05, 0.3, 1, 5, 20} m, decay ∈ {0, 1, 2}
+ *     d ∈ {0.05, 0.3, 1, 5, 20} m, decay ∈ {-1, 0, 1, 1.5, 2}
  *   - `a3dHemisphereIrradiance` vs `getHemisphereLightIrradiance`,
  *     default +Y direction and `position: [1, 0, 0]`.
  * three formulas transcribed from node_modules/three@0.185.1
@@ -45,7 +45,7 @@ const threeHemisphereIrradiance = (
 describe("PRD-02 §8 CPU mirrors vs three r185 (≤1e-6)", () => {
   it("a3dDistanceFalloff == getDistanceAttenuation for the spec grid", () => {
     for (const d of [0.05, 0.3, 1, 5, 20]) {
-      for (const decay of [0, 1, 2]) {
+      for (const decay of [-1, 0, 1, 1.5, 2]) {
         // Infinite range (cutoff 0) and a finite 4 m cutoff both covered.
         for (const cutoff of [0, 4]) {
           expect(a3dDistanceFalloff(d, cutoff, decay)).toBeCloseTo(

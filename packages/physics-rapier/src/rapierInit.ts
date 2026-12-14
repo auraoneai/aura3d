@@ -5,7 +5,11 @@
 // select `rapierInit.lazy.ts` instead through the `aura3d-no-tla` condition (see `imports` in package.json).
 type RapierModule = typeof import("@dimforge/rapier3d-compat");
 
-let loaded = (await import("@dimforge/rapier3d-compat").catch(() => null)) as RapierModule | null;
+let loaded: RapierModule | null = null;
+// An awaited import in this try block lets stock browser bundlers defer an
+// absent optional peer to runtime while still resolving it when installed.
+try { loaded = await import("@dimforge/rapier3d-compat"); }
+catch { /* Only an explicit physics request needs the optional backend. */ }
 let initializationError: { readonly cause: unknown } | null = null;
 const init = (loaded as unknown as { init?: (input?: unknown) => Promise<unknown> } | null)?.init;
 if (loaded && init) {

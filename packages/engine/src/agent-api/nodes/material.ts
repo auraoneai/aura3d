@@ -241,7 +241,10 @@ fn a3dDirect(N: vec3<f32>, V: vec3<f32>, albedo: vec3<f32>, roughness: f32, worl
       let ratio2 = ratio * ratio;
       var rangeFalloff = select(clamp(1.0 - ratio2 * ratio2, 0.0, 1.0), 1.0, positionRange.w <= 0.0);
       rangeFalloff = rangeFalloff * rangeFalloff;
-      attenuation = rangeFalloff / max(distanceToLight * distanceToLight, 1.0);
+      let decay = areaRight.x;
+      var distancePower = distanceToLight * distanceToLight;
+      if (decay != 2.0) { distancePower = pow(max(distanceToLight, 0.0001), decay); }
+      attenuation = rangeFalloff / max(distancePower, 1.0);
     }
     if (kind > 1.5) {
       let fromLight = worldPos - positionRange.xyz;
@@ -270,14 +273,17 @@ ${hasRim ? `fn a3dRim(n: vec3<f32>, v: vec3<f32>, color: vec3<f32>, power: f32, 
 }` : ""}
 fn a3dEnvironmentFogFactor(worldPosition: vec3<f32>) -> f32 {
   if (aura.u_environmentFogEnabled < 0.5) { return 0.0; }
-  let distanceToCamera = length(aura.u_cameraPosition - worldPosition);
+  var fogDepth = length(aura.u_cameraPosition - worldPosition);
+  if (any(aura.u_a3dFogDepthPlane.xyz != vec3f(0.0))) {
+    fogDepth = dot(aura.u_a3dFogDepthPlane, vec4f(worldPosition, 1.0));
+  }
   var factor = 0.0;
   if (aura.u_environmentFogMode < 1.5) {
-    factor = (distanceToCamera - aura.u_environmentFogNear) / max(aura.u_environmentFogFar - aura.u_environmentFogNear, 0.000001);
+    factor = smoothstep(aura.u_environmentFogNear, aura.u_environmentFogFar, fogDepth);
   } else if (aura.u_environmentFogMode < 2.5) {
-    factor = 1.0 - exp(-max(aura.u_environmentFogDensity, 0.0) * distanceToCamera);
+    factor = 1.0 - exp(-max(aura.u_environmentFogDensity, 0.0) * max(fogDepth, 0.0));
   } else {
-    let scaledDensity = max(aura.u_environmentFogDensity, 0.0) * distanceToCamera;
+    let scaledDensity = max(aura.u_environmentFogDensity, 0.0) * fogDepth;
     factor = 1.0 - exp(-(scaledDensity * scaledDensity));
   }
   var heightMultiplier = 1.0;

@@ -61,13 +61,21 @@ const ADDON_IMPORT_ACTIONS: Readonly<Record<string, AddonImportAction>> = {
   "controls/DragControls.js": { kind: "rewrite", to: CONTROLS_SUBPATH },
   "controls/TransformControls.js": { kind: "rewrite", to: CONTROLS_SUBPATH },
   "loaders/GLTFLoader.js": { kind: "rewrite", to: ENGINE_ROOT },
-  "loaders/RGBELoader.js": { kind: "comment", note: "RGBELoader + PMREMGenerator collapses into environments.hdri({ texture: assets.<hdrKey> }); register the .hdr via `aura3d assets add`." },
+  "loaders/HDRLoader.js": { kind: "comment", note: "Use environments.hdri for lighting or texture.load for standalone texture sampling." },
+  "loaders/RGBELoader.js": { kind: "comment", note: "Use environments.hdri for lighting or texture.load for standalone texture sampling." },
+  "lines/Line2.js": { kind: "comment", note: "Use lines.fat for the ordered polyline." },
+  "lines/webgpu/Line2.js": { kind: "comment", note: "Use lines.fat for the ordered polyline on WebGPU." },
+  "lines/LineSegments2.js": { kind: "comment", note: "Use lines.segments with width for independent endpoint pairs." },
+  "lines/webgpu/LineSegments2.js": { kind: "comment", note: "Use lines.segments with width for independent endpoint pairs on WebGPU." },
+  "lines/LineGeometry.js": { kind: "comment", note: "Pass the positions and colors to lines.fat." },
+  "lines/LineSegmentsGeometry.js": { kind: "comment", note: "Pass the endpoint pairs and colors to lines.segments." },
+  "lines/LineMaterial.js": { kind: "comment", note: "Carry linewidth as width and preserve worldUnits and the dash settings." },
   "environments/RoomEnvironment.js": { kind: "comment", note: "RoomEnvironment maps to environments.neutral() (generated room probe)." },
   "postprocessing/EffectComposer.js": { kind: "comment", note: "no composer object: the scene renders through the v2 post graph — express passes as effects.* scene nodes or app.addPostPass for custom GLSL." },
   "postprocessing/RenderPass.js": { kind: "comment", note: "the base render pass is implicit — carry scene+camera into createAuraApp; no pass object is needed." },
   "postprocessing/UnrealBloomPass.js": { kind: "comment", note: "UnrealBloomPass constructs rewrite to effects.bloom() — drop the import." },
   "postprocessing/BloomPass.js": { kind: "comment", note: "BloomPass constructs rewrite to effects.bloom() — drop the import." },
-  "postprocessing/SMAAPass.js": { kind: "comment", note: "SMAAPass constructs rewrite to effects.antiAlias({}) — fxaa is the live mode (no smaa mode); drop the import." },
+  "postprocessing/SMAAPass.js": { kind: "comment", note: "Add the emitted effects.antiAlias({ mode: \"smaa\" }) node to the scene." },
   "postprocessing/TAARenderPass.js": { kind: "comment", note: "TAARenderPass constructs rewrite to effects.antiAlias({ mode: \"taa\" }) — drop the import." },
   "postprocessing/SSAARenderPass.js": { kind: "comment", note: "SSAARenderPass constructs rewrite to effects.antiAlias({}) — MSAA is a framebuffer mode (createAuraApp antialias), not a post mode; drop the import." },
   "postprocessing/BokehPass.js": { kind: "comment", note: "BokehPass constructs rewrite to effects.depthOfField() — drop the import." },
@@ -281,7 +289,7 @@ function mapStandardMaterialArgs(target: string, extra: readonly (readonly [stri
     }
     const fields: string[] = extra.map(([k, v]) => `${k}: ${v}`);
     const dropped: string[] = [];
-    const passthrough = new Set(["roughness", "metalness", "metallic", "opacity", "transparent", "emissiveIntensity", "envMapIntensity", "clearcoat", "clearcoatRoughness", "transmission", "ior", "sheen", "flatShading", "side", "alphaTest"]);
+    const passthrough = new Set(["roughness", "metalness", "metallic", "opacity", "transparent", "emissiveIntensity", "envMapIntensity", "clearcoat", "clearcoatRoughness", "transmission", "ior", "sheen", "flatShading", "side", "alphaTest", "fog"]);
     for (const part of splitArgs(body)) {
       const colon = part.indexOf(":");
       if (colon < 0) {
@@ -354,8 +362,8 @@ function mapPostPassArgs(construct: string, target: string): EmitArgs {
       }
       case "SMAAPass":
         return {
-          call: `${target}({})`,
-          comment: `a3d: SMAA has no native mode — antiAlias mode is "fxaa" (default) | "taa" | "off"; smaa is not implemented on the live path`
+          call: `${target}({ mode: "smaa" })`,
+          comment: "a3d: add this node to the scene and verify rendered edges against the source"
         };
       case "TAARenderPass":
         return { call: `${target}({ mode: "taa" })` };
@@ -373,16 +381,18 @@ function mapPostPassArgs(construct: string, target: string): EmitArgs {
           call: `${target}({})`,
           comment: "a3d: the (scene, camera, size) args are dropped — the post graph owns them; tune effects.ambientOcclusion intensity/radius"
         };
-      case "Fog": {
-        const spec = specPairs(construct, [["color", mapColorArg(a[0])]]);
-        return {
-          call: `${target}(${spec?.call ?? "{}"})`,
-          comment: a[1] !== undefined || a[2] !== undefined ? `a3d: near ${a[1] ?? "…"}/far ${a[2] ?? "…"} linear fog — Aura fog is density/height based; retune into density` : undefined
-        };
-      }
+      case "Fog":
       case "FogExp2": {
-        const spec = specPairs(construct, [["color", mapColorArg(a[0])], ["density", a[1]]]);
-        return { call: `${target}(${spec?.call ?? "{}"})` };
+        const withDefault = (arg: string | undefined, fallback: string): string =>
+          arg === undefined || arg === "undefined" ? fallback : arg;
+        const color = withDefault(mapColorArg(a[0]), '"#ffffff"');
+        const spec = construct === "Fog"
+          ? `{ mode: "linear", color: ${color}, near: ${withDefault(a[1], "1")}, far: ${withDefault(a[2], "1000")} }`
+          : `{ mode: "exp2", color: ${color}, density: ${withDefault(a[1], "0.00025")} }`;
+        return {
+          call: `${target}(${spec})`,
+          comment: "a3d: add the fog node with scene.add(...); replace any scene.fog assignment and enable A3D_QR_VFX_FOG if disabled"
+        };
       }
       case "InstancedMesh": {
         const count = a[2];
@@ -541,7 +551,7 @@ const EMIT_ARGS: Readonly<Record<string, EmitArgs>> = {
   GTAOPass: mapPostPassArgs("GTAOPass", "effects.ambientOcclusion"),
   BokehPass: mapPostPassArgs("BokehPass", "effects.depthOfField"),
   Fog: mapPostPassArgs("Fog", "effects.fog"),
-  FogExp2: mapPostPassArgs("FogExp2", "effects.depthFog"),
+  FogExp2: mapPostPassArgs("FogExp2", "effects.fog"),
   InstancedMesh: mapPostPassArgs("InstancedMesh", "instances.box"),
   OrbitControls: mapPostPassArgs("OrbitControls", "camera.orbit"),
   WebGLRenderer: mapPostPassArgs("WebGLRenderer", "createAuraApp"),
@@ -803,7 +813,7 @@ export function emitMigratedSource(source: string): MigrateResult {
           // Drop the import line in place (commented out) when it sits alone on
           // its line — the emitted code no longer needs it and leaving a live
           // `from "three/…"` specifier would break the build.
-          const original = code.split("\n")[c.line - 1];
+          const original = code.split("\n")[toEmittedLine(c.line) - 1];
           const escapedSpec = spec.replaceAll(/[.*+?^$()|[\]\\]/g, "\\$&");
           const singleLine = original !== undefined && new RegExp(`^\\s*import\\b.*from\\s*["']${escapedSpec}["']\\s*;?\\s*$`).test(original);
           if (singleLine) {

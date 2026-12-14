@@ -53,7 +53,7 @@ const VALID: GameArtDirection = {
 };
 
 const CLEAN_SNAPSHOT: ArtDirectionSnapshot = {
-  lights: [{ type: "directional", shadow: true, intensity: 2.2 }],
+  lights: [{ type: "spot", shadow: true, intensity: 2.2 }],
   hasAmbient: false,
   environment: { kind: "hdri", background: true },
   models: [
@@ -143,7 +143,10 @@ describe("T1.1 auditArtDirection scene rules", () => {
         { type: "directional", shadow: true, intensity: 0.9 }
       ]
     };
-    const violations = auditArtDirection(VALID, snapshot);
+    const direction: GameArtDirection = {
+      ...VALID, lighting: { ...VALID.lighting, key: { ...VALID.lighting.key, type: "directional" } }
+    };
+    const violations = auditArtDirection(direction, snapshot);
     expect(violations.map((v) => v.rule)).toContain("too-many-practicals");
   });
 

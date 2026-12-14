@@ -31,7 +31,7 @@ float a3d_rangeWindow(float d, float range) {
 // Inverse-power falloff, bounded at the emitter, with a finite-range window.
 float a3dDistanceFalloff(float d, float range, float decay) {
   float distanceToLight = max(d, 0.0);
-  float power = decay <= 0.0 ? 1.0 : pow(distanceToLight, decay);
+  float power = pow(max(distanceToLight, 0.0001), decay);
   float inversePower = 1.0 / max(power, 0.01);
   return inversePower * a3d_rangeWindow(distanceToLight, range);
 }

@@ -151,12 +151,14 @@ describe('immutable producer lineage', () => {
       'src/app.ts', 'docs/guide.md', 'node_modules/x/index.js', 'dist/out.js', 'coverage/lcov.info', 'test-results/x.json',
       '.goal/state.json', '.orchestrate/run.json', 'tests/reports/new.json', 'release-artifacts/plan.json',
       'tests/tooling-calibration/scratch.json', 'muse3jsparity-3.0.1-PRD.md', 'muse3jsparity-3.0.1-FINISH-PLAN.md',
+      `evidence/vs-threejs/${'a'.repeat(40)}/receipts/test.json`, 'evidence/vs-threejs/candidate/fixture.json',
       'muse3jsparity-3.0.1-CLOSEOUT-PLAN.md', 'docs/project/release-artifacts.json', 'BUNDLE_SIZES.md',
       'docs/project/reviews/muse3jsparity-301-combined-source-dispositions.json',
       'benchmark/context/muse3jsparity-r185-matrix.json'];
     for (const file of cases) expect(js.isSourceInput(file), file).toBe(isSourceInput(file));
   });
-  it('keeps administrative checklist edits outside runtime identity while code and lockfile edits invalidate it', () => {
+  it('keeps administrative edits and r187 receipts outside runtime identity while source changes invalidate it', async () => {
+    const releaseIdentity = await import('../../../tools/release/source-identity.mjs');
     const repo = mkdtempSync(join(tmpdir(), 'muse301-source-identity-'));
     try {
       mkdirSync(join(repo, 'src'));
@@ -172,11 +174,23 @@ describe('immutable producer lineage', () => {
       git('init'); git('config', 'user.email', 'source-identity@example.invalid'); git('config', 'user.name', 'Source Identity Test');
       git('add', '.'); git('commit', '-m', 'fixture');
       const initial = sourceIdentity(repo);
+      const initialRelease = releaseIdentity.sourceIdentity(repo);
+      const receipts = join(repo, 'evidence/vs-threejs', initial.commit, 'receipts');
+      mkdirSync(receipts, { recursive: true });
+      writeFileSync(join(receipts, 'test.json'), '{"status":"pass"}\n');
       writeFileSync(join(repo, 'muse3jsparity-3.0.1-PRD.md'), '- [x] requirement\n');
       writeFileSync(join(repo, 'BUNDLE_SIZES.md'), '# Regenerated on another runtime\n');
       writeFileSync(join(repo, 'docs/project/release-artifacts.json'), '{"version":"3.0.1"}\n');
       writeFileSync(join(repo, 'docs/project/reviews/muse3jsparity-301-combined-source-dispositions.json'), '{"dispositions":[{"reviewed":true}]}\n');
       expect(sourceIdentity(repo)).toEqual(initial);
+      expect(releaseIdentity.sourceIdentity(repo)).toEqual(initialRelease);
+      releaseIdentity.assertCommittedReleaseSource(repo);
+      const otherEvidence = join(repo, 'evidence/vs-threejs/candidate');
+      mkdirSync(otherEvidence);
+      writeFileSync(join(otherEvidence, 'fixture.json'), '{}');
+      expect(releaseIdentity.sourceIdentity(repo).fingerprint).not.toBe(initialRelease.fingerprint);
+      expect(() => releaseIdentity.assertCommittedReleaseSource(repo)).toThrow('uncommitted source');
+      rmSync(otherEvidence, { recursive: true });
       writeFileSync(join(repo, 'src/index.ts'), 'export const value = 2;\n');
       const codeChanged = sourceIdentity(repo);
       expect(codeChanged.fingerprint).not.toBe(initial.fingerprint);

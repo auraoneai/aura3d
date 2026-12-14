@@ -69,6 +69,7 @@ export interface AuraLightingOptions { readonly model?: AuraLightingModel; reado
 export interface AuraShadowOptions {
   readonly intensity?: number;
   readonly mapSize?: 512 | 1024 | 2048 | 4096;
+  /** Signed offset subtracted from receiver depth. For a three.js depth bias, invert its sign. */
   readonly bias?: number;
   readonly normalBias?: number;
   /**
@@ -187,6 +188,8 @@ export interface AuraLightingDiagnostics {
    * caster also has a `local-<i>` row in `shadows`.
    */
   readonly localShadowLights: number;
+  /** Local shadow GPU time in milliseconds when measured by a timer query. */
+  readonly localShadowGpuMs?: number;
   /**
    * Shadow map update counters of the renderer since it first drew shadows: `autoUpdate` is the mode of the last
    * shadowed frame, `renders` the frames that drew the shadow maps and `reuses` the frames that kept the maps of an

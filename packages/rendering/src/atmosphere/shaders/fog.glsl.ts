@@ -5,7 +5,7 @@
 // 5 absorption, 6 legacy-parity.
 //
 // Mode-6 slot aliasing (parity rule, §6.6): while forward geometry is on the
-// legacy path this chunk evaluates a3dEnvironmentFogFactor verbatim, reading
+// legacy path this chunk evaluates the original distance-based fog, reading
 // the packLegacy layout written into the same uniforms:
 //   u_fogA = (legacyDensity, heightFalloff, heightReference, legacyMode)
 //   u_fogB = (near, far, maxOpacity, 0)
@@ -20,9 +20,9 @@ export const PRD07_FOG_CHUNK_GLSL = `
 uniform vec4 u_fogA;   // σ_d, σ_h, b, h0 — mode 6: density, heightFalloff, heightReference, legacyMode
 uniform vec4 u_fogB;   // start, maxOpacity, sunInscatter, anisotropy g — mode 6: near, far, maxOpacity, 0
 // #880: the C-02 generator's fog_default chunk already declares u_fogColor
-// (same meaning) under FOG_LINEAR / FOG_EXP2 / FOG_HEIGHT and is emitted
+// (same meaning) under FOG_LINEAR / FOG_EXP / FOG_EXP2 / FOG_HEIGHT and is emitted
 // before feature declarations, so share it instead of redeclaring.
-#if !defined(FOG_LINEAR) && !defined(FOG_EXP2) && !defined(FOG_HEIGHT)
+#if !defined(FOG_LINEAR) && !defined(FOG_EXP) && !defined(FOG_EXP2) && !defined(FOG_HEIGHT)
 uniform vec3 u_fogColor;
 #endif
 uniform vec3 u_fogAbsorption; uniform float u_fogMode;  // 0 off,1 height,2 exp,3 exp2,4 linear,5 absorption,6 legacy-parity
@@ -93,7 +93,7 @@ float a3dFogVolumesTau(vec3 c, vec3 v, float d) {
 }
 
 float a3dLegacyFogFactor(vec3 worldPosition) {
-  // u_fogMode == 6.0 — verbatim a3dEnvironmentFogFactor over the aliased slots.
+  // u_fogMode == 6.0 — distance-based fog over the aliased slots.
   float distanceToCamera = length(u_cameraPosition - worldPosition);
   float factor = 0.0;
   float legacyMode = u_fogA.w;
@@ -111,16 +111,23 @@ float a3dLegacyFogFactor(vec3 worldPosition) {
   return clamp(factor * heightMultiplier, 0.0, 1.0) * clamp(u_fogB.z, 0.0, 1.0);
 }
 
-float a3dFogAmount(vec3 worldPos) {
+float a3dFogAmount(vec3 worldPos, float viewDepth) {
   if (u_fogMode == 6.0) return a3dLegacyFogFactor(worldPos);
   vec3 r = worldPos - u_cameraPosition; float d = length(r); vec3 v = r / max(d, 1e-5);
+  float depth = viewDepth >= 0.0 ? viewDepth : d;
   float tau = (u_fogMode == 1.0) ? a3dHeightFogTau(u_cameraPosition, v, d)
-            : (u_fogMode == 2.0) ? u_fogA.x * d
-            : (u_fogMode == 3.0) ? (u_fogA.x * d) * (u_fogA.x * d) : 0.0;
+            : (u_fogMode == 2.0) ? u_fogA.x * depth
+            : (u_fogMode == 3.0) ? (u_fogA.x * depth) * (u_fogA.x * depth) : 0.0;
   tau += a3dFogVolumesTau(u_cameraPosition, v, d);
-  float f = (u_fogMode == 4.0) ? clamp((d - u_fogNear) / (u_fogFar - u_fogNear), 0.0, 1.0) : 1.0 - exp(-tau);
+  float f = 1.0 - exp(-tau);
+  if (u_fogMode == 4.0) {
+    f = viewDepth >= 0.0 ? smoothstep(u_fogNear, u_fogFar, depth)
+      : clamp((d - u_fogNear) / (u_fogFar - u_fogNear), 0.0, 1.0);
+  }
   return min(f, u_fogB.y);
 }
+
+float a3dFogAmount(vec3 worldPos) { return a3dFogAmount(worldPos, -1.0); }
 
 vec3 a3dFogInscatter(vec3 v) {
   float g = u_fogB.w; float mu = dot(v, u_sunDirection);
@@ -128,7 +135,7 @@ vec3 a3dFogInscatter(vec3 v) {
   return u_fogColor + u_sunColor * hg * u_fogB.z;
 }
 
-vec3 a3dApplyFog(vec3 color, vec3 worldPos) {                  // stable entry point (PRD 10)
+vec3 a3dApplyFogAtDepth(vec3 color, vec3 worldPos, float viewDepth) {
   if (u_fogMode == 0.0) return color;
   vec3 r = worldPos - u_cameraPosition; vec3 v = normalize(r);
   if (u_fogMode == 5.0) { vec3 T = exp(-u_fogAbsorption * length(r)); return color * T + u_fogColor * (1.0 - T); }
@@ -139,12 +146,13 @@ vec3 a3dApplyFog(vec3 color, vec3 worldPos) {                  // stable entry p
   vec4 s = a3dSampleFroxel(worldPos);                          // rgb inscatter, a transmittance
   color = color * s.a + s.rgb;                                 // near part from the volume
 #endif
-  float f = a3dFogAmount(worldPos);
+  float f = a3dFogAmount(worldPos, viewDepth);
   // Mode 6 (legacy parity): the legacy formula has no sun inscatter — u_fogB.z
   // is maxOpacity, NOT sunInscatter. Blend to the plain fog colour.
   vec3 fogged = (u_fogMode == 6.0) ? u_fogColor : a3dFogInscatter(v);
   return mix(color, fogged, f);
 }
+vec3 a3dApplyFog(vec3 color, vec3 worldPos) { return a3dApplyFogAtDepth(color, worldPos, -1.0); }
 #endif // A3D_PRD07_FOG_CHUNK
 `;
 
@@ -158,6 +166,7 @@ export const PRD07_FOG_SHADER_MARKER = "a3d_prd07_fog_v2";
  */
 export const PRD07_FOG_APPLY_CHUNK_GLSL = `
 #ifdef A3D_FOG
-  a3dColor = a3dApplyFog(a3dColor, v_worldPosition);
+  float a3dViewDepth = max(-(u_view * vec4(v_worldPosition, 1.0)).z, 0.0);
+  a3dColor = a3dApplyFogAtDepth(a3dColor, v_worldPosition, a3dViewDepth);
 #endif
 `;

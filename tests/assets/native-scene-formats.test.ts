@@ -357,6 +357,26 @@ Connections: {
       await expect(loader.load({url:root,type:"usd",...options,integrity:{...options.integrity,dependencies:{}}},new LoadContext())).rejects.toThrow(/integrity/i);
     } finally { globalThis.fetch=oldFetch; }
   });
+  it("preserves COLLADA orthographic view spans when importing a camera", async () => {
+    const source = `<COLLADA version="1.4.1">
+      <asset><unit meter="0.5"/></asset>
+      <library_cameras><camera id="ortho"><optics><technique_common><orthographic>
+        <xmag>16</xmag><aspect_ratio>2</aspect_ratio><znear>1</znear><zfar>100</zfar>
+      </orthographic></technique_common></optics></camera></library_cameras>
+      <library_visual_scenes><visual_scene id="scene"><node id="camera"><instance_camera url="#ortho"/></node></visual_scene></library_visual_scenes>
+      <scene><instance_visual_scene url="#scene"/></scene>
+    </COLLADA>`;
+    const loader = new ColladaLoader();
+    const asset = await loader.parse(source);
+    try {
+      expect(asset.createScene().findByName("camera")[0]).toMatchObject({
+        left: -4, right: 4, bottom: -2, top: 2, near: 0.5, far: 50
+      });
+    } finally {
+      loader.dispose(asset);
+    }
+  });
+
   it("converts Collada hierarchy, units, materials, skin and animation, with integrity and disposal", async () => {
     const url = "https://assets.example/scenes/model.dae";
     const parsed = parseCollada(colladaSource, { baseUrl: url });

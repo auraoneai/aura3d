@@ -9,7 +9,6 @@
 
 import type { GLTFMaterialRenderStateOverride } from "@aura3d/assets/browser";
 import type { RenderState } from "@aura3d/rendering";
-import { modelOpacityIsTranslucent } from "../../production-runtime/ModelMaterialOverrides.js";
 import type { AuraModelMaterialOverride } from "../../contracts/materials.js";
 import type { AuraMaterialSpec } from "../nodes/types.js";
 import { lowerMaterialRenderOptions, materialCullMode, type MaterialRenderOptionSource } from "./materialRenderState.js";
@@ -19,45 +18,44 @@ export const MODEL_RENDER_STATE_KEYS = ["depthTest", "depthFunc", "depthWrite", 
 
 /** A preset builder records the options it filled in itself here; only authored options reach an imported model. */
 const PRESET_DEFAULTS = Symbol.for("aura3d.presetDefaults");
-const OPACITY_REASON = "model opacity < 1";
+const OPACITY_REASON = "model opacity override";
 const OPTION_REASON = "model material render-state option";
 
 const EVERY_MATERIAL = /^/;
-const TRANSLUCENT = { blend: true, depthWrite: false } as const;
 
 /** A source of render-state options: an entry of `materialOverrides`, or the model's own `material` spec. */
 type ModelRenderOptionSource = MaterialRenderOptionSource & { readonly opacity?: number };
 
 /**
- * The load-time render state `source` asks for, or `undefined` when it sets none. `opacity` below 1 switches the
- * material to alpha blending, as it did before; the other options are applied on top of that.
+ * Lower the explicitly authored state. Opacity remains separate until the
+ * loader knows which entry supplied the final opacity for a material.
  */
-export function modelRenderStateFor(authored: ModelRenderOptionSource, owner: string): Partial<RenderState> | undefined {
+function modelRenderStateFor(
+  authored: ModelRenderOptionSource,
+  owner: string
+): Pick<GLTFMaterialRenderStateOverride, "renderState" | "modelOpacity"> {
   // `material.glass()` and the other presets fill in options of their own (`doubleSided`, `depthWrite`...). Those
   // describe the preset's surface, not the imported one, so they are left out, as the scalar overrides leave them out.
   const defaulted = (authored as { [PRESET_DEFAULTS]?: ReadonlySet<string> })[PRESET_DEFAULTS];
   const source: ModelRenderOptionSource = defaulted
     ? Object.fromEntries(Object.entries(authored).filter(([key]) => key === "opacity" || !defaulted.has(key)))
     : authored;
-  const patch = lowerMaterialRenderOptions(source, owner);
-  const state: Record<string, unknown> = { ...(modelOpacityIsTranslucent(source.opacity) ? TRANSLUCENT : {}), ...patch };
-  if (patch.blendMode !== undefined) {
-    // A custom blend equation makes the material blended; depth write then follows the blended default.
-    state.blend = true;
-    state.depthWrite = source.depthWrite ?? false;
-    if (source.depthWrite === true) state.blendedDepthWrite = "allow";
-  } else if (source.depthWrite !== undefined) {
+  const patch = lowerMaterialRenderOptions(source, owner, "triangles", true);
+  const state: Record<string, unknown> = { ...patch };
+  if (patch.blendMode !== undefined) state.blend = true;
+  if (source.depthWrite !== undefined) {
     if (typeof source.depthWrite !== "boolean") throw new RangeError(`${owner}: depthWrite must be a boolean`);
     state.depthWrite = source.depthWrite;
-    // Asking a see-through material to write depth is a deliberate choice (a sorted decal, a hair card).
-    if (source.depthWrite && state.blend === true) state.blendedDepthWrite = "allow";
   }
   if (source.side !== undefined && source.side !== "front" && source.side !== "back" && source.side !== "double") {
     throw new RangeError(`${owner}: side must be front, back, or double`);
   }
   if (source.doubleSided === true || source.side === "double") state.cullMode = "none";
   else if (source.side !== undefined) state.cullMode = materialCullMode(source, "back");
-  return Object.keys(state).length > 0 ? (state as Partial<RenderState>) : undefined;
+  return {
+    renderState: state as Partial<RenderState>,
+    ...(typeof source.opacity === "number" && Number.isFinite(source.opacity) ? { modelOpacity: source.opacity } : {})
+  };
 }
 
 /** A target of a `materialOverrides` entry as the loader matches it: an exact name or a pattern. */
@@ -74,30 +72,28 @@ function loaderTargets(target: AuraModelMaterialOverride["target"]): readonly (s
 }
 
 /**
- * The load-time render-state overrides of a model node. The loader applies the first entry that matches a material,
- * so the entries are ordered from the most specific intent to the least: later `materialOverrides` entries first
- * (they win for the scalar fields too), then earlier ones, then the model's own `material` spec for every material.
- * Each entry carries the whole-model state underneath its own, so a per-material override adds to it.
+ * The load-time render-state overrides of a model node. Later matching entries take precedence per field,
+ * then earlier matches fill in omitted fields, then the model's own `material` spec supplies any remaining options.
  */
 export function modelRenderStateOverrides(
   material: AuraMaterialSpec | undefined,
   overrides: readonly AuraModelMaterialOverride[] | undefined,
   owner: string
 ): GLTFMaterialRenderStateOverride[] {
-  const whole = material ? modelRenderStateFor(material as ModelRenderOptionSource, `${owner}.material`) : undefined;
-  const reasonFor = (state: Partial<RenderState>): string =>
-    Object.keys(state).length === 2 && state.blend === true && state.depthWrite === false && state.blendMode === undefined ? OPACITY_REASON : OPTION_REASON;
   const states: GLTFMaterialRenderStateOverride[] = [];
+  const add = (options: ModelRenderOptionSource, targets: readonly (string | RegExp)[], path: string): void => {
+    const entry = modelRenderStateFor(options, path);
+    const hasRenderState = Object.keys(entry.renderState).length > 0;
+    if (!hasRenderState && entry.modelOpacity === undefined) return;
+    for (const materialName of targets) {
+      states.push({ ...entry, materialName, reason: hasRenderState ? OPTION_REASON : OPACITY_REASON, inheritMatchingOverrides: true });
+    }
+  };
   const list = overrides ?? [];
   for (let index = list.length - 1; index >= 0; index -= 1) {
     const override = list[index]!;
-    const own = modelRenderStateFor(override as ModelRenderOptionSource, `${owner}.materialOverrides[${index}]`);
-    if (!own) continue;
-    const renderState = whole ? { ...whole, ...own } : own;
-    for (const materialName of loaderTargets(override.target)) {
-      states.push({ materialName, renderState, reason: reasonFor(renderState) });
-    }
+    add(override, loaderTargets(override.target), `${owner}.materialOverrides[${index}]`);
   }
-  if (whole) states.push({ materialName: EVERY_MATERIAL, renderState: whole, reason: reasonFor(whole) });
+  if (material) add(material as ModelRenderOptionSource, [EVERY_MATERIAL], `${owner}.material`);
   return states;
 }

@@ -3,6 +3,7 @@ import type { AudioClip } from "./AudioClip";
 import type { AudioContextLike } from "./AudioContextManager";
 import type { Vec3Like } from "./AudioListener";
 import { SpatialAudio } from "./SpatialAudio";
+import { disconnectAudioLink } from "./audioGraphLinks";
 
 export type DistanceAttenuationModel = "inverse" | "linear" | "exponential";
 
@@ -219,6 +220,8 @@ export interface PositionalEmitterEvidence {
   readonly state: AudioSourceState;
   /** False when the context cannot build the panner/filter graph — math is still reported, never faked. */
   readonly connected: boolean;
+  /** Failure to build the native panner or occlusion filter, when software attenuation is active. */
+  readonly spatializationError?: string;
 }
 
 const ZERO_VELOCITY: Vec3Like = { x: 0, y: 0, z: 0 };
@@ -232,6 +235,7 @@ export class PositionalEmitter {
   readonly source: AudioSource;
   readonly spatial: SpatialAudio | undefined;
   private readonly filter: BiquadFilterNode | undefined;
+  private readonly spatializationError?: string;
   private readonly baseVolume: number;
   private positionRef: Vec3Like;
   private velocityRef: Vec3Like;
@@ -277,20 +281,27 @@ export class PositionalEmitter {
       filter.type = "lowpass";
       filter.frequency.value = 20_000;
       filter.connect(spatial.panner);
-    } catch {
+    } catch (error) {
+      spatial?.dispose();
       spatial = undefined;
       filter = undefined;
+      this.spatializationError = error instanceof Error ? error.message : String(error);
     }
     this.spatial = spatial;
     this.filter = filter;
-    this.source = new AudioSource({
-      context: options.context,
-      destination: filter ?? spatial?.panner ?? output,
-      clip: options.clip,
-      loop: options.loop,
-      volume: this.baseVolume,
-      filters: options.filters
-    });
+    try {
+      this.source = new AudioSource({
+        context: options.context,
+        destination: filter ?? output,
+        clip: options.clip,
+        loop: options.loop,
+        volume: this.baseVolume,
+        filters: options.filters
+      });
+    } catch (error) {
+      this.disposeSpatialRoute();
+      throw error;
+    }
   }
 
   /**
@@ -504,6 +515,11 @@ export class PositionalEmitter {
     return { ...this.positionRef };
   }
 
+  /** Resolved world-space pose after any scene attachment update. */
+  get pose(): { readonly position: Vec3Like; readonly orientation: Vec3Like; readonly velocity: Vec3Like } {
+    return { position: this.position, orientation: this.orientation, velocity: { ...this.velocityRef } };
+  }
+
   get occlusion(): number {
     return this.occlusionRef;
   }
@@ -564,7 +580,7 @@ export class PositionalEmitter {
     this.lastDoppler = this.dopplerEnabled
       ? computeDopplerShift(this.positionRef, this.velocityRef, listenerPosition, listenerVelocity, this.dopplerOptions)
       : 1;
-    this.source.setPlaybackRate(this.lastDoppler, 50);
+    if (this.dopplerEnabled) this.source.setPlaybackRate(this.lastDoppler, 50);
     this.applyGain();
     return this.evidence();
   }
@@ -587,13 +603,21 @@ export class PositionalEmitter {
       dopplerShift: this.lastDoppler,
       occlusion: this.occlusionRef,
       state: this.source.state,
-      connected: this.connected
+      connected: this.connected,
+      ...(this.spatializationError === undefined ? {} : { spatializationError: this.spatializationError })
     };
   }
 
   dispose(): void {
-    this.source.dispose();
-    this.filter?.disconnect();
+    try {
+      this.source.dispose();
+    } finally {
+      this.disposeSpatialRoute();
+    }
+  }
+
+  private disposeSpatialRoute(): void {
+    if (this.filter && this.spatial) disconnectAudioLink([this.filter, this.spatial.panner]);
     this.spatial?.dispose();
   }
 

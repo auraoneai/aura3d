@@ -83,7 +83,7 @@ assertNoBareWorkspaceImports(rootDist, packageNames.map((name) => join(rootDist,
 
 // Solver initialisation is selected through the package `imports` map so bundlers that cannot emit top-level
 // await can opt into the lazy variant with the `aura3d-no-tla` condition (docs/agents/lessons-learned.md).
-for (const file of [join(rootDist, "physics-rapier", "index.js"), join(packageRoot, "physics-rapier", "dist", "index.js")]) {
+for (const file of [join(rootDist, "physics-rapier", "runtime.js"), join(packageRoot, "physics-rapier", "dist", "runtime.js")]) {
   if (!existsSync(file)) continue;
   const source = readFileSync(file, "utf8");
   const rewritten = source.replace('from "./rapierInit.js"', 'from "#aura3d/rapier-init"');
@@ -307,6 +307,9 @@ function rewriteSpecifier(file: string, distRoot: string, specifier: string, rew
     // emitted mirror: `dist/<pkg>/...` for the root bundle pass,
     // `packages/<pkg>/dist/...` for the local package-dist pass.
     const resolved = join(dirname(file), specifier);
+    if (rewriteWorkspacePackages && file.endsWith(".js") && resolved === join(distRoot, "engine", "public", "legacy-physics-access.js")) {
+      return "#aura3d/legacy-physics-access";
+    }
     const crossMatch = /(?:^|\/)([a-z0-9-]+)\/src\/(.+)$/i.exec(resolved);
     // Only when the specifier leaves the file's own package: for the root pass
     // that's `dist/<pkg>/`; for the local pass, `packages/<pkg>/dist`.

@@ -756,7 +756,7 @@ export function customFragmentOutputName(source: string): string | undefined {
 
 /**
  * GU47 E-D: `fog: true` applies the scene fog. The author's `main` is renamed `a3dAuthorMain` and a wrapper `main` runs it,
- * then mixes the fog the built-in lit programs apply (`environment_fog_common`: linear / exp / exp2 by distance, height
+ * then mixes the fog the built-in lit programs apply (`environment_fog_common`: linear / exp / exp2 by view depth, height
  * falloff, max opacity, volumetric inscatter; bound per draw by the forward pass, off when the scene has no fog or the
  * material sets `fog: false`) into the author's colour output, at the fragment's reconstructed world position. Returns
  * the source unchanged (and `applied: false`) when the stage has no `void main()` or no `out vec4` to fog.

@@ -271,6 +271,11 @@ sphere.computeTangents();                         // xyz + handedness in w, from
 ```
 
 `computeTangents` needs `normal` and `uv`. The handedness is -1 where the UV mapping is mirrored.
+When geometry contains relative position morphs, both bounds include all combinations of target
+weights between 0 and 1. Recompute the bounds after editing the position or morph data.
+The public `geometry.computeBounds` and `geometry.computeBoundingSphere` helpers include the
+same envelope when given a custom geometry spec. Compiled custom meshes also retain any
+additional padding specified in the authored bounds.
 
 ### Transform, merge, expand and copy
 
@@ -287,9 +292,11 @@ const copy = frame.clone();                        // own buffers
 frame.applyMatrix4([1, 0, 0, 0,  0, 1, 0, 0,  0, 0, 1, 0,  5, 0, 0, 1]);
 ```
 
-Positions are transformed by the matrix, normals by its inverse transpose (so they stay perpendicular
-under a non-uniform scale), tangents and morph deltas by its linear part. The matrix must be
-invertible. `Geometry.merge` needs the same topology and the same attributes in every source.
+Positions are transformed by the matrix. Normals and their morph deltas use its inverse transpose.
+Tangents and position and tangent morph deltas use its linear part. Direction deltas share the
+normalization of their base normal or tangent so the transformed geometry retains its morph behavior
+at intermediate weights. Use an invertible affine matrix for geometry with morph targets.
+`Geometry.merge` needs the same topology and the same attributes in every source.
 
 `setFromPoints` replaces the positions with a list of points. When the count changes, the other
 per-vertex attributes, the index, groups, draw range and morph targets are dropped, because they
@@ -329,10 +336,13 @@ const quad = geometry.define({
   indices: [0, 1, 2, 0, 2, 3]
 });
 
-const placed = geometry.translate(geometry.rotate(geometry.scale(quad, [2, 1, 1]), "x", -Math.PI / 2), [0, 0.01, 0]);
 const centred = geometry.center(quad);
 const bound = geometry.computeBoundingSphere(quad);       // { center: [0.5, 0.5, 0], radius: 0.707 }
 const tangents = geometry.computeTangents(quad);          // Float32Array, xyzw per vertex
+const withTangents = geometry.define({
+  positions: quad.positions, uvs: quad.uvs, indices: quad.indices, tangents
+});
+const placed = geometry.translate(geometry.rotate(geometry.scale(withTangents, [2, 1, 1]), "x", -Math.PI / 2), [0, 0.01, 0]);
 const halves = geometry.addGroup(geometry.addGroup(quad, 0, 3, 0), 3, 3, 1);
 const firstHalf = geometry.setDrawRange(quad, 0, 3);
 const stars = geometry.fromPoints([[0, 0, 0], [1, 2, 0], [-1, 1, 3]]);
@@ -342,8 +352,7 @@ const world = scene()
   .add(geometry.multiMaterial(halves, [material.pbr({ color: "#a33" }), material.pbr({ color: "#33a" })], { name: "two-tone" }));
 ```
 
-`geometry.applyMatrix4`, `geometry.computeNormals`, `geometry.computeBounds`, `geometry.merge` and
-`geometry.toNonIndexed` already existed and are unchanged. On a mounted node,
+On a mounted node,
 `handle.updateAttribute(name, { array, offset })` rewrites part of an attribute and
 `handle.setGeometry(spec)` replaces the geometry.
 
@@ -584,8 +593,9 @@ answers with the picture on the WebGL2 and the WebGPU backend.
 
 ### Lines and points: a threshold
 
-A line or a point has no surface, so a ray hits it when it passes within a distance you choose, in
-world units. Lines and points are only tested when you give that distance.
+A ray can select a line or point within a world-space threshold. Use `lineThreshold` for lines
+and `pointsThreshold` for points. A camera query can also select pixel-width strokes through
+`lineViewport`.
 
 ```ts
 import { lines, points, raycast } from "@aura3d/engine";
@@ -611,21 +621,24 @@ A line or points hit carries:
 | `distance` | Distance along the ray to the closest approach. |
 | `point` | The point on the ray at that distance. |
 | `pointOnObject` | The closest point on the line, or the point itself. |
-| `distanceToRay` | How far the ray passed from the line or point. Always at most the threshold. |
+| `distanceToRay` | How far the ray passed from the line center or point. |
 
-To pick what the user sees, convert pixels to world units at the object's distance. Under a
-perspective camera one pixel at view depth `d` is `2 * d * tan(fov / 2) / viewportHeight` world units:
+For `lines.fat` and `lines.segments` with `worldUnits: true`, the hit radius is half the stroke
+width plus `lineThreshold`. Pass `width` to `lines.segments` for a wide stroke on each independent
+pair, including edges from `geometry.wireframe`. World-space tolerance rounds each segment
+endpoint. For pixel-width strokes, pass the
+current viewport size in CSS pixels through `lineViewport` with a camera and NDC. This tests the
+projected stroke width at any depth and device pixel ratio. Dash gaps remain selectable.
 
 ```ts
 import { lines, raycastFirst } from "@aura3d/engine";
 
 const view = { position: [0, 0, 10], target: [0, 0, 0], fov: 50, aspect: 16 / 9 } as const;
-const viewportHeight = 720;
-const pixel = (2 * 10 * Math.tan((view.fov * Math.PI) / 360)) / viewportHeight; // world units per pixel at depth 10
 const route = lines.fat({ name: "route", points: [[-3, 0, 0], [3, 0, 0]], width: 6 }).toJSON();
 
-// A 6 px line: accept a ray within 3 px of its centre, plus 2 px of slack for the pointer.
-const picked = raycastFirst({ camera: view, ndc: [0.1, 0.005] }, { nodes: [route], mode: "mesh", lineThreshold: 5 * pixel });
+const picked = raycastFirst({ camera: view, ndc: [0.1, 0.005] }, {
+  nodes: [route], mode: "mesh", lineViewport: [1280, 720]
+});
 ```
 
 ### Sprites: the camera they face
@@ -674,6 +687,7 @@ is never reused after a member is deleted.
 Pass node handles instead of authored nodes to query a running app at its current transforms. A hidden
 node, or a node under a hidden parent, is skipped. A line or points handle is tested against its
 current positions, including ones replaced with `setGeometry` or written with `updateAttribute`.
+For indexed line geometry, raycasts follow the index buffer and report the hit segment in draw order.
 
 ```ts
 import { createAuraApp, lines, points, raycast, scene } from "@aura3d/engine";
@@ -847,6 +861,10 @@ The flat shape is 3 by 4 units with the hole cut out. An extrusion adds a bevel 
 makes the solid slightly larger than the outline (0.1 on each side); `bevelEnabled: false` keeps the
 exact outline.
 
+To sweep the outline along a 3D curve, provide either `params.path` or `params.extrudePath`.
+`params.steps` controls sampling along the sweep, and `params.curveSegments` controls sampling
+along curves in the outline. The outline defaults to 12 segments per curve.
+
 How sub-paths are sorted:
 
 - Direction decides. A sub-path drawn clockwise (with y up) is an outline and one drawn
@@ -856,6 +874,11 @@ How sub-paths are sorted:
 - A path with one sub-path is always one shape, whichever way it is drawn.
 - A hole that is inside no outline is kept as a shape of its own.
 - Sub-paths with fewer than three distinct points, or with no area, are ignored.
+
+For the Three.js r187 fill rules on nested simple outlines, use
+`toShapes({ fillRule: "nonzero" })` or `toShapes({ fillRule: "evenodd" })`. With nonzero fill,
+two concentric outlines drawn in the same direction fill the center. With even-odd fill,
+the inner outline cuts out a hole. Cloning a shape also clones its outline and holes.
 
 Sub-paths can be curved: `quadraticCurveTo`, `bezierCurveTo` and `splineThru` work as on `Path`.
 
@@ -890,4 +913,3 @@ const z = CubicBezier(0.5, 0, 0, 8, 8);     // 4: start, two controls, end
   to self-intersecting or overlapping sub-paths, which three.js's SVG loader handles separately.
 - The triangulator behind `primitives.shape` stops with an error on very complex input (more than
   4096 holes, or beyond its work budget) instead of returning a partial result.
-

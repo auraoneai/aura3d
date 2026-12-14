@@ -234,6 +234,9 @@ export async function measureSlice(root: string, project: NativeConsumerProject,
     bundle: true,
     format: "esm",
     platform: "browser",
+    // Keep this retained-byte control on the documented synchronous route.
+    // The r187 stock esbuild profile checks the standard browser startup graph.
+    conditions: ["aura3d-physics-eager", "module"],
     target: "es2022",
     minify: true,
     splitting: true,

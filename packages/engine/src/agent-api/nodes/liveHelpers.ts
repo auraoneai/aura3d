@@ -6,7 +6,7 @@
 // whole line node whenever its reader returns different data. The helpers here are mounted once as a
 // single `lines.segments` node and rewrite that node's vertex buffer in place, at the point of the
 // frame where node transforms, animation poses and light values are final. No GPU resource is created
-// after the first frame unless the segment count outgrows the buffer, and `dispose()` removes the node
+// after the first frame unless the segment count outgrows the buffer or the stroke switches layouts. `dispose()` removes the node
 // and its buffer.
 
 import { parseAuraColor } from "../color.js";
@@ -19,7 +19,7 @@ import {
   boxGlyph, cameraGlyphOf, createGlyphSink, directionalLightGlyph, glyphNormalize, hemisphereLightGlyph, pointLightGlyph,
   rectLightGlyph, skeletonGlyph, spotLightGlyph, type CameraGlyphMatrix, type CameraGlyphPose, type GlyphSink
 } from "./helperGlyphs.js";
-import { normalizeLinePositions } from "./lines.js";
+import { normalizeLinePositions, validateLineStrokeOptions } from "./lines.js";
 import type { AuraApp, AuraColor, AuraLightNode, AuraLineNode, AuraRuntimeNodeHandle, AuraVec3 } from "./types.js";
 
 /**
@@ -93,7 +93,8 @@ function linear(color: AuraColor): LiveLineColor {
 }
 
 function sameData(a: LiveLineData | undefined, b: LiveLineData): boolean {
-  if (!a || a.positions.length !== b.positions.length || (a.colors === undefined) !== (b.colors === undefined)) return false;
+  if (!a || a.width !== b.width || a.worldUnits !== b.worldUnits ||
+      a.positions.length !== b.positions.length || (a.colors === undefined) !== (b.colors === undefined)) return false;
   for (let i = 0; i < a.positions.length; i += 1) {
     const p = a.positions[i]!, q = b.positions[i]!;
     if (p[0] !== q[0] || p[1] !== q[1] || p[2] !== q[2]) return false;
@@ -247,7 +248,7 @@ function sinkData(sink: LiveSink): LiveLineData {
 /**
  * Mount a helper built by any `helpers.*` builder (or `lines.segments`) and re-read it every rendered
  * frame, rewriting one retained line buffer in place. The in-place form of `helpers.dynamic`: the node
- * is never replaced, so its GPU buffer is created once.
+ * is never replaced. Switching between thin and expanded strokes changes its buffer layout.
  *
  * `read` runs after the frame's node transforms and poses are final. Positions are world coordinates;
  * the builder's own `position`, `rotation` and `scale` are not applied.
@@ -274,11 +275,16 @@ export function live(
     const supplied = read();
     const value = supplied instanceof AuraNodeBuilder ? supplied.toJSON() : supplied;
     if (!value || value.kind !== "line" || value.line !== "segments") throw new Error("helpers.live requires a line-segments helper.");
+    validateLineStrokeOptions(value, "helpers.live");
+    if (value.worldUnits !== undefined && typeof value.worldUnits !== "boolean") throw new TypeError("helpers.live worldUnits must be boolean.");
     const positions = normalizeLinePositions(value.positions, 2, "helpers.live");
     if (value.colors !== undefined && value.colors.length !== positions.length) throw new Error("helpers.live colors must match the position count.");
     const tint = value.material?.color === undefined ? undefined : linear(value.material.color);
     const white: LiveLineColor = tint ?? [1, 1, 1, 1];
-    return { positions, colors: value.colors ? value.colors.map(linear) : positions.map(() => white) };
+    return {
+      positions, colors: value.colors ? value.colors.map(linear) : positions.map(() => white),
+      width: value.width, worldUnits: value.worldUnits
+    };
   });
 }
 

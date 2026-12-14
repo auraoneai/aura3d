@@ -36,7 +36,7 @@ export type AuraPostChainEntry = AuraCustomPostPass | readonly AuraCustomPostPas
 export interface AuraPostChainOptions {
   /** Unique name of the chain. Pass names and saved-output names are scoped by it. */
   readonly name?: string;
-  /** Where the chain runs in the built-in stage order. Default `after-tonemap` (display-referred colour). */
+  /** Where the chain runs. Falls back to the passes' authored anchor, then `after-tonemap`. */
   readonly insertAt?: PostInsertAt;
   /** Passes in execution order. */
   readonly passes: readonly AuraPostChainEntry[];
@@ -123,6 +123,26 @@ const fail = (message: string): never => { throw new AuraRuntimeError("invalid-m
 const NAME = /^[A-Za-z_][\w.-]*$/;
 const UNIFORM = /^[A-Za-z_]\w*$/;
 const ANCHORS: readonly PostInsertAt[] = ["after-depth", "before-taa", "after-taa", "before-tonemap", "after-tonemap"];
+const defaultPassAnchor = Symbol("defaultPostPassAnchor");
+type PostPassWithDefaultAnchor = AuraCustomPostPass & { readonly [defaultPassAnchor]?: PostInsertAt };
+
+export function withDefaultPostPassAnchor(pass: AuraCustomPostPass): AuraCustomPostPass {
+  return Object.assign(pass, { [defaultPassAnchor]: pass.insertAt });
+}
+
+function resolveChainAnchor(name: string, passes: readonly PostPassWithDefaultAnchor[], requested?: PostInsertAt): PostInsertAt {
+  if (requested !== undefined && !ANCHORS.includes(requested)) fail(`effects.chain insertAt ${String(requested)} is not a post anchor`);
+  let anchor = requested;
+  for (const pass of passes) {
+    if (pass.insertAt === undefined || pass.insertAt === pass[defaultPassAnchor]) continue;
+    if (!ANCHORS.includes(pass.insertAt)) fail(`chain "${name}": pass "${pass.name}" has an invalid post anchor`);
+    if (anchor !== undefined && anchor !== pass.insertAt) {
+      fail(`chain "${name}": pass "${pass.name}" requires "${pass.insertAt}", but the chain runs at "${anchor}"`);
+    }
+    anchor = pass.insertAt;
+  }
+  return anchor ?? "after-tonemap";
+}
 
 /**
  * Validate the chain fields of a pass (`saveAs`, `source`, `reads`, `swap`, `scale`, `mask`) and return the ones
@@ -226,11 +246,10 @@ export function createPostChain(options: AuraPostChainOptions): AuraPostChain {
   if (typeof options !== "object" || options === null || !Array.isArray(options.passes)) fail("effects.chain requires { passes: [...] }");
   const name = options.name ?? `chain-${++chainSequence}`;
   if (!NAME.test(name)) fail(`effects.chain name "${name}" must start with a letter and contain letters, digits, ".", "_" or "-"`);
-  const insertAt = options.insertAt ?? "after-tonemap";
-  if (!ANCHORS.includes(insertAt)) fail(`effects.chain insertAt ${String(insertAt)} is not a post anchor`);
   if (options.order !== undefined && !Number.isFinite(options.order)) fail("effects.chain order must be a finite number");
   const passes = flatten(options.passes);
   assertUniqueNames(name, passes);
+  const insertAt = resolveChainAnchor(name, passes, options.insertAt);
   return { kind: "aura-post-chain", name, insertAt, passes, ...(options.order !== undefined ? { order: options.order } : {}), enabled: options.enabled !== false };
 }
 
@@ -275,6 +294,7 @@ let handleSequence = 0;
  */
 export function createPostChainHandle(chain: AuraPostChain, addPass: (pass: AuraCustomPostPass) => () => void): AuraPostChainHandle {
   if (!chain || chain.kind !== "aura-post-chain") fail("addChain expects a chain built by effects.chain(...)");
+  const insertAt = resolveChainAnchor(chain.name, chain.passes, chain.insertAt);
   const baseOrder = chain.order ?? CHAIN_ORDER_BASE + (handleSequence++) * 4096;
   const live: LivePass[] = chain.passes.map(toLive);
   let chainEnabled = chain.enabled;
@@ -303,7 +323,7 @@ export function createPostChainHandle(chain: AuraPostChain, addPass: (pass: Aura
         const lowered = lowerPostPassMask({
           ...authored,
           name: `${chain.name}.${entry.name}`,
-          insertAt: chain.insertAt,
+          insertAt,
           order: baseOrder + index,
           ...(saveAs ? { saveAs } : {}),
           ...(authored.source !== undefined ? { source: scoped(authored.source) } : {}),
@@ -370,6 +390,7 @@ export function createPostChainHandle(chain: AuraPostChain, addPass: (pass: Aura
       assertLive();
       const added = flatten([entry]);
       assertUniqueNames(chain.name, [...live.map((item) => item.authored), ...added]);
+      resolveChainAnchor(chain.name, added, insertAt);
       const before = [...live];
       live.splice(indexFor(position), 0, ...added.map(toLive));
       try { register(); } catch (error) { live.splice(0, live.length, ...before); register(); throw error; }

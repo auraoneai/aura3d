@@ -1,6 +1,6 @@
 # Support policy
 
-Version: 5.8.0
+Version: 5.8.1
 
 Current release: Aura3D 5.8.0, the major release carrying the
 native-capability work ([4.x to 5.0 migration guide](../migration/4-to-5.md)).

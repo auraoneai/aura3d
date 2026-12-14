@@ -7,6 +7,7 @@ import { resolveCameraFrame } from "../compiler/camera.js";
 import { createSceneLabelLayer, createSceneLabelOcclusionTest, worldLabelsFromSnapshot } from "../compiler/labels.js";
 import { collectLabelTelemetry, summarizeTextBuckets } from "../LabelTelemetry.js";
 import { createInitialDiagnostics, snapshotDiagnostics, validateSceneAssets } from "../diagnostics.js";
+import { validateHdriNode } from "../nodes/assets.js";
 import { groups } from "../nodes/groups.js";
 import { normalizeSceneSnapshot } from "../sceneMath.js";
 import { formatDiagnosticError, sanitizeDiagnosticText } from "../sanitizeDiagnostics.js";
@@ -122,6 +123,7 @@ function validateWorkerScene(snapshot: AuraSceneSnapshot, diagnostics: AuraCreat
     throw new AuraWorkerError("Worker scene must be an Aura3D scene snapshot.", "invalid-scene");
   }
   validateWorkerSceneGroups(snapshot);
+  for (const node of snapshot.nodes) validateHdriNode(node);
   if (snapshot.physics) unsupported("Scene physics", "Run physics on the main thread.");
   const overlayOff = diagnostics === false || (typeof diagnostics === "object" && diagnostics !== null && (diagnostics as { overlay?: unknown }).overlay === false);
   if (snapshot.diagnostics?.enabled && !overlayOff) {

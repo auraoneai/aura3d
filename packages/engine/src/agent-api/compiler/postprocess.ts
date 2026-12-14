@@ -199,10 +199,8 @@ export function createProductionRuntimePostprocess(
   let options: RendererPostProcessOptions = {
     // Tone mapping requires unclamped linear input. RGBA8 quantized dark clear
     // colors and clipped highlights before ACES, which produced washed-out output.
-    // T0-17/FLAG-ON-3: `output.toneMapping:'none'` drops the tone pass — an
-    // rgba16f target with no tone pass throws WEBGL_LDR_POSTPROCESS_FORMAT_
-    // UNSUPPORTED (and HDR_BLOOM_TONEMAPPING_REQUIRED with bloom) every
-    // frame, so the legacy route presents LDR instead.
+    // The renderer can promote the no-tone v2 route to float when its native
+    // output stage and the device support a final linear-to-display transfer.
     targetFormat: postFlagOn && authoredPostContext?.output?.toneMapping === "none" ? "rgba8" : "rgba16f",
     ...(temporalRequested ? {
       temporal: { sceneKey, ...(attach?.frameTime !== undefined ? { frameTime: attach.frameTime } : {}) },

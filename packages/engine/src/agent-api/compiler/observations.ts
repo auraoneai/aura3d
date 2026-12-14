@@ -18,7 +18,7 @@ import { flattenNodesWithLineWorldMatrices } from "./sceneGraph.js";
 import { authoredRectTwoSided, bindAuthoredLight, collectPrd02Lights, createProductionRuntimeCollectedLight, createProductionRuntimeFallbackLights, createProductionRuntimeStudioLightDescriptors, prd02DescriptorNode, prd02LightingOn } from "./lights.js";
 import { describeTextureStreamingResidency } from "./primitives.js";
 import { mediaMatches } from "../platform.js";
-import { QUALITY_TIERS, type AuraQualityTier } from "@aura3d/rendering/contracts";
+import { MAX_LOCAL_SHADOW_LIGHTS, QUALITY_TIERS, type AuraQualityTier } from "@aura3d/rendering/contracts";
 
 interface AuraProductionBridgeEligibility {
   readonly eligible: boolean;
@@ -304,9 +304,6 @@ export function withLocalShadowLightBudget<T>(budget: number | undefined, collec
     scopedLocalShadowLightBudget = previous;
   }
 }
-
-/** Most local (spot / point) shadow casters a frame samples: the receivers bind six local shadow slots. */
-export const MAX_LOCAL_SHADOW_LIGHTS = 6;
 
 /**
  * `lighting.maxShadowedLights` validated: unset stays unset, a whole number >= 0 passes and is capped at 6 (the option

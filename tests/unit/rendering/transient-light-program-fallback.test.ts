@@ -4,17 +4,21 @@
  * per-frame sync bound), the forward pass must keep drawing lit meshes with their last ready program instead of
  * skipping them (Duneglide turbo "empty world", Diamond one-frame black outfield, Hoops white flash).
  */
-import { afterEach, describe, expect, it } from "vitest";
-import { DirectionalLight, PointLight } from "@aura3d/scene";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { DirectionalLight, PointLight, identityMat4 } from "@aura3d/scene";
 import "../../../packages/rendering/src/lanes/prd01";
 import { ForwardPass, type RenderItem } from "../../../packages/rendering/src/ForwardPass";
 import { Geometry } from "../../../packages/rendering/src/Geometry";
 import { PBRMaterial } from "../../../packages/rendering/src/PBRMaterial";
+import { Renderer, type RendererPostProcessOptions } from "../../../packages/rendering/src/Renderer";
+import { TemporalHistory } from "../../../packages/rendering/src/TemporalHistory";
+import { createDefaultShaderLibrary } from "../../../packages/rendering/src/ShaderLibrary";
 import { collectLight } from "../../../packages/rendering/src/LightCollector";
 import { MockRenderDevice, type RenderShaderProgram, type ShaderSources } from "../../../packages/rendering/src/RenderDevice";
 import type { DeviceProbe } from "../../../packages/rendering/src/contracts/device";
 import { setRendererQrFlags } from "../../../packages/rendering/src/renderer/FrameGraph";
 import { rendererProgramCachePeek } from "../../../packages/rendering/src/renderer/qrSubFlags";
+import { markPostV2Presented, markTaaHistoryWritten } from "../../../packages/rendering/src/renderer/postSkipped";
 import { resolveQrFlags } from "../../../packages/engine/src/contracts/flags";
 
 const V2 = resolveQrFlags({ env: { A3D_QR_CORE: "v2" } });
@@ -109,6 +113,167 @@ describe("transient light program fallback", () => {
     device.dispose();
   });
 
+  it("reports the program and affected draws when an authored frame misses a light variant", async () => {
+    const device = new ParallelCompileDevice();
+    const renderer = new Renderer(device, {
+      backend: "mock", width: 16, height: 16, qrFlags: V2, shaderLibrary: createDefaultShaderLibrary()
+    }, new TemporalHistory());
+    const { items, sun, flash } = lit();
+    const renderItems = items.map(item => ({ ...item, diagnosticNodeId: `fixture-${item.label}` }));
+    const steady = { renderItems, collectedLights: [sun] };
+    const changed = { renderItems, collectedLights: [sun, flash] };
+    try {
+      await renderer.precompile(steady);
+      expect(renderer.render(steady).pendingProgramDraws).toBeUndefined();
+      device.hold = true;
+      const missed = renderer.render(changed).pendingProgramDraws;
+      expect(missed).toMatchObject({
+        count: 2,
+        draws: [
+          { programKey: expect.any(String), nodeId: "fixture-ground", pass: expect.any(String) },
+          { programKey: expect.any(String), nodeId: "fixture-kart", pass: expect.any(String) }
+        ]
+      });
+      device.hold = false;
+      device.release();
+      await flush();
+      expect(renderer.render(changed).pendingProgramDraws).toBeUndefined();
+      expect(missed?.count).toBe(2);
+    } finally {
+      device.release();
+      renderer.dispose();
+      for (const item of items) {
+        item.geometry.dispose();
+        (item.material as PBRMaterial).dispose();
+      }
+    }
+  });
+
+  it("leaves the previous multiview destination untouched until every view can draw", async () => {
+    const device = new ParallelCompileDevice();
+    const history = new TemporalHistory();
+    const renderer = new Renderer(device, {
+      backend: "mock", width: 16, height: 16, qrFlags: V2, shaderLibrary: createDefaultShaderLibrary()
+    }, history);
+    renderer.device.presentLdrPostprocess = () => undefined;
+    const commit = vi.spyOn(history, "commit");
+    const prepare = vi.spyOn(history, "prepare");
+    const post = vi.spyOn(renderer as unknown as { executePostprocess(options: RendererPostProcessOptions): void },
+      "executePostprocess").mockImplementation(options => {
+      const frame = options.postFrameContext!;
+      markTaaHistoryWritten(frame.scopeId, frame.viewId, frame.frameId);
+      markPostV2Presented(frame.scopeId, frame.viewId, frame.frameId);
+    });
+    const { items, sun, flash } = lit();
+    const target = device.createRenderTarget({ width: 16, height: 16 });
+    const camera = { viewProjectionMatrix: identityMat4() };
+    const views = [
+      { id: "left", camera, viewport: { x: 0, y: 0, width: 8, height: 16 } },
+      { id: "right", camera, viewport: { x: 8, y: 0, width: 8, height: 16 } }
+    ];
+    const clear = device.clear.bind(device);
+    const destinationCleared = vi.fn();
+    vi.spyOn(device, "clear").mockImplementation(color => {
+      if (device.getRenderTarget() === target) destinationCleared();
+      clear(color);
+    });
+    const postprocess: RendererPostProcessOptions = { execution: "auto", toneMapping: { operator: "linear" }, temporal: { sceneKey: "transient-lights" }, taa: { blend: .9 } };
+    const steady = { target, views, source: { renderItems: items, collectedLights: [sun], postprocess } };
+    const changed = { ...steady, source: { ...steady.source, collectedLights: [sun, flash] } };
+    try {
+      await renderer.precompile(steady);
+      expect(renderer.render(steady).pendingProgramDraws).toBeUndefined();
+      expect(destinationCleared).toHaveBeenCalledTimes(1);
+      expect(post).toHaveBeenCalledTimes(2);
+      expect(commit).toHaveBeenCalledTimes(2);
+      device.hold = true;
+      const result = renderer.render(changed);
+      expect(result.pendingProgramDraws).toMatchObject({ count: 4, presentationHeld: true });
+      expect(result.pendingProgramDraws?.draws.map(draw => draw.viewId)).toEqual(["left", "left", "right", "right"]);
+      expect(destinationCleared).toHaveBeenCalledTimes(1);
+      expect(post).toHaveBeenCalledTimes(2);
+      expect(commit).toHaveBeenCalledTimes(2);
+      device.hold = false;
+      device.release();
+      await flush();
+      expect(renderer.render(changed).pendingProgramDraws).toBeUndefined();
+      expect(destinationCleared).toHaveBeenCalledTimes(2);
+      expect(post).toHaveBeenCalledTimes(4);
+      expect(commit).toHaveBeenCalledTimes(4);
+      expect(prepare.mock.results.at(-1)?.value.history).toBe(prepare.mock.results[1]?.value.historyOutput);
+
+      const { host } = renderer as unknown as { host: import("../../../packages/rendering/src/renderer/RendererHost").RendererHost };
+      const historyWrite = { commit: vi.fn(), abort: vi.fn() };
+      post.mockImplementation(() => { host.deferViewPostHistory?.(historyWrite); });
+      const state = renderer as unknown as {
+        readonly activeTemporalReportId: string;
+        recordPendingProgramDraw(draw: import("../../../packages/rendering/src/RenderDevice").PendingProgramDraw): void;
+      };
+      const rightMiss = {
+        ...steady,
+        source: { ...steady.source, renderItems: items.map((item, index) => index === 0 ? {
+          ...item,
+          onBeforeRender: () => {
+            if (state.activeTemporalReportId === "right") {
+              state.recordPendingProgramDraw({ programKey: "right-program", pass: "forward", material: "right-material" });
+            }
+          }
+        } : item)
+        }
+      };
+      device.hold = true;
+      expect(renderer.render(rightMiss).pendingProgramDraws).toMatchObject({
+        count: 1, presentationHeld: true, draws: [{ viewId: "right" }]
+      });
+      expect(historyWrite.commit).not.toHaveBeenCalled();
+      expect(historyWrite.abort).toHaveBeenCalledTimes(1);
+      expect(destinationCleared).toHaveBeenCalledTimes(2);
+    } finally {
+      device.release();
+      renderer.dispose();
+      target.dispose();
+      for (const item of items) {
+        item.geometry.dispose();
+        (item.material as PBRMaterial).dispose();
+      }
+    }
+  });
+
+  it("presents a complete pass to a separate target after a miss in the same authored frame", async () => {
+    const device = new ParallelCompileDevice();
+    const renderer = new Renderer(device, {
+      backend: "mock", width: 16, height: 16, qrFlags: V2, shaderLibrary: createDefaultShaderLibrary()
+    }, new TemporalHistory());
+    const post = vi.spyOn(renderer as unknown as {
+      executePostprocess(options: RendererPostProcessOptions, ownedTargets: unknown[], outputTarget: unknown): void;
+    }, "executePostprocess").mockImplementation(() => {});
+    const { items, sun, flash } = lit();
+    const heldTarget = device.createRenderTarget({ width: 16, height: 16 });
+    const readyTarget = device.createRenderTarget({ width: 16, height: 16 });
+    const postprocess: RendererPostProcessOptions = { execution: "auto", toneMapping: { operator: "linear" } };
+    const steady = { renderItems: items, collectedLights: [sun], postprocess };
+    const changed = { ...steady, collectedLights: [sun, flash] };
+    try {
+      await renderer.precompile(steady);
+      device.hold = true;
+      expect(renderer.render({ source: changed, target: heldTarget, frameId: 1 }).pendingProgramDraws)
+        .toMatchObject({ count: 2, presentationHeld: true });
+      expect(post).not.toHaveBeenCalled();
+      renderer.render({ source: steady, target: readyTarget, frameId: 1 });
+      expect(post).toHaveBeenCalledExactlyOnceWith(expect.any(Object), expect.any(Array), readyTarget);
+      renderer.finishTemporalFrame(1);
+    } finally {
+      device.release();
+      renderer.dispose();
+      heldTarget.dispose();
+      readyTarget.dispose();
+      for (const item of items) {
+        item.geometry.dispose();
+        (item.material as PBRMaterial).dispose();
+      }
+    }
+  });
+
   it("a material with no ready sibling still waits for its first program (no wrong-variant draw)", async () => {
     setRendererQrFlags(V2);
     const device = new ParallelCompileDevice();
@@ -122,6 +287,29 @@ describe("transient light program fallback", () => {
     device.release();
     await flush();
     expect(frame(device, items, [sun])).toBe(1);
+    device.dispose();
+  });
+
+  it("keeps drawing when both point-light buckets compile for the full direct-light packet", async () => {
+    setRendererQrFlags(V2);
+    const device = new ParallelCompileDevice();
+    const { items, sun } = lit();
+    const points = Array.from({ length: 7 }, (_, i) => {
+      const light = new PointLight(`flash-${i}`);
+      light.transform.updateWorld(undefined, true);
+      return collectLight(light);
+    });
+    const warmLights = [sun, ...points.slice(0, 4)];
+    frame(device, items, warmLights);
+    await flush();
+    expect(frame(device, items, warmLights)).toBe(items.length);
+
+    device.hold = true;
+    expect(frame(device, items, [sun, ...points])).toBe(items.length);
+    expect(rendererProgramCachePeek(device, V2)?.stats().pending ?? 0).toBeGreaterThan(0);
+    device.release();
+    await flush();
+    expect(frame(device, items, [sun, ...points])).toBe(items.length);
     device.dispose();
   });
 });

@@ -22,14 +22,9 @@ export const ENVIRONMENT_BACKGROUND_PORTABLE_BINDINGS: readonly PortableShaderBi
   { name: "u_environmentBackgroundEncoding", kind: "float" },
   { name: "u_outputColorSpace", kind: "float" },
   { name: "u_environmentBackgroundInverseViewProjection", kind: "mat4" },
+  { name: "u_environmentBackgroundLod", kind: "float" },
   { name: "u_environmentBackgroundTexture", kind: "texture2d", required: false },
   { name: "u_environmentBackgroundCubeTexture", kind: "texture-cube", required: false }
-];
-
-export const ENVIRONMENT_BACKGROUND_LOD_PORTABLE_BINDINGS: readonly PortableShaderBinding[] = [
-  ...ENVIRONMENT_BACKGROUND_PORTABLE_BINDINGS.slice(0, 6),
-  { name: "u_environmentBackgroundLod", kind: "float" },
-  ...ENVIRONMENT_BACKGROUND_PORTABLE_BINDINGS.slice(6)
 ];
 
 const VERTEX = /* wgsl */ `
@@ -46,13 +41,17 @@ struct EnvironmentBackgroundVertex {
   return out;
 }`;
 
-function fragment(lod: boolean): string {
-  // Lean GLSL uses texture() (implicit LOD); PRD-02 uses textureLod with the
-  // CPU blur level for cubes and level 0 for the equirect panorama.
-  const cubeSample = lod
-    ? "textureSampleLevel(u_environmentBackgroundCubeTextureTexture, u_environmentBackgroundCubeTextureSampler, direction, aura.u_environmentBackgroundLod)"
-    : "textureSample(u_environmentBackgroundCubeTextureTexture, u_environmentBackgroundCubeTextureSampler, direction)";
-  const equirectSample = lod
+function fragment(explicitLod: boolean): string {
+  const cubeLevel = "textureSampleLevel(u_environmentBackgroundCubeTextureTexture, u_environmentBackgroundCubeTextureSampler, direction, aura.u_environmentBackgroundLod)";
+  const cubeSample = explicitLod
+    ? `let cubeSample = ${cubeLevel};`
+    : `var cubeSample: vec4<f32>;
+  if (aura.u_environmentBackgroundLod > 0.0) {
+    cubeSample = ${cubeLevel};
+  } else {
+    cubeSample = textureSample(u_environmentBackgroundCubeTextureTexture, u_environmentBackgroundCubeTextureSampler, direction);
+  }`;
+  const equirectSample = explicitLod
     ? "textureSampleLevel(u_environmentBackgroundTextureTexture, u_environmentBackgroundTextureSampler, equirectUv, 0.0)"
     : "textureSample(u_environmentBackgroundTextureTexture, u_environmentBackgroundTextureSampler, equirectUv)";
   return /* wgsl */ `
@@ -105,7 +104,7 @@ fn a3dBackgroundEncodeOutput(linearColor: vec3<f32>) -> vec3<f32> {
   let equirectUv = a3dBackgroundEquirectUv(direction);
   // Both samples run in uniform control flow (implicit-LOD sampling needs it);
   // the projection uniform selects the result.
-  let cubeSample = ${cubeSample};
+  ${cubeSample}
   let equirectSample = ${equirectSample};
   let encodedSample = select(equirectSample, cubeSample, aura.u_environmentBackgroundProjection > 1.5);
   let color = a3dBackgroundDecode(encodedSample) * max(aura.u_environmentBackgroundIntensity, 0.0);
@@ -113,7 +112,7 @@ fn a3dBackgroundEncodeOutput(linearColor: vec3<f32>) -> vec3<f32> {
 }`;
 }
 
-/** Lean library program (implicit-LOD sampling, no blur level). */
+/** Lean library program with implicit LOD when no cubemap blur is requested. */
 export const ENVIRONMENT_BACKGROUND_WGSL: NativeShaderStages = { vertex: VERTEX, fragment: fragment(false) };
 
 /** PRD-02 library program (explicit cube blur LOD, equirect at level 0). */

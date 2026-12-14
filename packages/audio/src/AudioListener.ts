@@ -1,4 +1,5 @@
 import type { AudioContextLike } from "./AudioContextManager";
+import { replaceAudioLinks, validateAudioFilter, type AudioLink } from "./audioGraphLinks";
 import { syncListener, type ListenerLike } from "./game-sound/listenerSync";
 
 export interface Vec3Like {
@@ -151,17 +152,12 @@ export class AudioListener {
       throw new TypeError("Audio listener filter must be an audio node");
     }
     if (!this.context) throw new Error("AudioListener needs a context to route a filter");
+    const destination = this.context.destination;
+    validateAudioFilter(filter, destination.context ?? this.context);
     const input = this.getInput();
     if (this.masterFilter === filter) return;
-    if (this.masterFilter) {
-      input.disconnect(this.masterFilter);
-      this.masterFilter.disconnect(this.context.destination);
-    } else {
-      input.disconnect(this.context.destination);
-    }
+    replaceAudioLinks(this.filterLinks(input, destination), [[input, filter], [filter, destination]]);
     this.masterFilter = filter;
-    input.connect(filter);
-    filter.connect(this.context.destination);
   }
 
   /**
@@ -176,10 +172,9 @@ export class AudioListener {
    */
   removeFilter(): void {
     if (!this.masterFilter || !this.context || !this.masterGain) return;
-    this.masterGain.disconnect(this.masterFilter);
-    this.masterFilter.disconnect(this.context.destination);
+    const destination = this.context.destination;
+    replaceAudioLinks(this.filterLinks(this.masterGain, destination), [[this.masterGain, destination]]);
     this.masterFilter = undefined;
-    this.masterGain.connect(this.context.destination);
   }
 
   /**
@@ -211,12 +206,14 @@ export class AudioListener {
    * listener.dispose();
    */
   dispose(): void {
-    if (this.masterGain) {
-      this.masterGain.disconnect();
-      if (this.masterFilter && this.context) this.masterFilter.disconnect(this.context.destination);
-    }
+    if (this.masterGain && this.context) replaceAudioLinks(this.filterLinks(this.masterGain, this.context.destination), []);
     this.masterGain = undefined;
     this.masterFilter = undefined;
+  }
+
+  private filterLinks(input: AudioNode, destination: AudioNode): AudioLink[] {
+    const filter = this.masterFilter;
+    return filter ? [[input, filter], [filter, destination]] : [[input, destination]];
   }
 
   /** The native `ctx.listener` this pose writes into, when a context is bound. */

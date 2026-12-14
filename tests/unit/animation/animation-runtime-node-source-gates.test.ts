@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 describe("animation runtime-node source gates", () => {
   it("keeps runtime-node clip playback bound through public node handles", () => {
     const agentApi = readSourceDir("packages/engine/src/agent-api");
+    const appCore = readSource("packages/engine/src/agent-api/app/createAuraAppCore.ts");
     const shotTimeline = readSource("packages/engine/src/agent-api/ShotTimeline.ts");
 
     expectIncludesAll(agentApi, [
@@ -13,11 +14,10 @@ describe("animation runtime-node source gates", () => {
       "setAnimation(animation: AuraAnimationSpec | undefined): this",
       "node.animation = { ...options, clip };",
       "node.animation = animation;",
-      "animation: node.animation,",
-      // 5.0: AuraRuntimeNodeRegistry.reset(snapshot, authoredSnapshot?) also receives the authored snapshot
-      // (packages/engine/src/agent-api/app/runtimeNodes.ts); the render snapshot is still the first, bound argument.
-      "runtimeNodes.reset(renderSnapshot, snapshot);"
+      "animation: node.animation,"
     ]);
+    // Scene replacement binds the render snapshot and authored snapshot while retiring replaced node handles.
+    expect(appCore).toContain("runtimeNodes.reset(renderSnapshot, snapshot, replacedRuntimeIds);");
     expectIncludesAll(shotTimeline, [
       "export interface ShotPlaybackRuntimeNodeHandle",
       "play?(clip: string",

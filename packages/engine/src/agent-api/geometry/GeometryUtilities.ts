@@ -175,6 +175,7 @@ export function estimateAuraGeometryMemory(spec: AuraCustomGeometrySpec): AuraGe
 
   record(spec.positions, "positions", "vector");
   if (spec.normals !== undefined) record(spec.normals, "normals", "vector");
+  if (spec.tangents !== undefined) record(spec.tangents, "tangents", "numeric");
   if (spec.uvs !== undefined) record(spec.uvs, "uvs", "vector");
   if (spec.uv1s !== undefined) record(spec.uv1s, "uv1s", "vector");
   if (spec.colors !== undefined) record(spec.colors, "colors", "color");
@@ -259,7 +260,7 @@ export function estimateAuraGeometryMemory(spec: AuraCustomGeometrySpec): AuraGe
   // Match createProductionGeometryFromCustomSpec/customAttributeLayout: the
   // renderer repacks the source, and only normalized 8/16-bit vec2/vec4
   // attributes keep their integer format. Other custom fields become floats.
-  let vertexStrideBytes = 24 + (normalized.uvs ? 8 : 0) + (normalized.uv1s ? 8 : 0) + (normalized.colors ? 16 : 0);
+  let vertexStrideBytes = 24 + (normalized.uvs ? 8 : 0) + (normalized.uv1s ? 8 : 0) + (normalized.colors ? 16 : 0) + (normalized.tangents ? 16 : 0);
   for (const entry of normalized.custom) {
     const source = spec.attributes![entry.name]!;
     const raw = source.data;
@@ -524,6 +525,7 @@ export function remapAuraGeometryVertices(spec: AuraCustomGeometrySpec, newToOld
     ...spec,
     positions,
     normals: normalized.normals ? copyPacked(normalized.normals, 3, newToOld) : undefined,
+    ...(normalized.tangents ? { tangents: copyPacked(normalized.tangents, 4, newToOld) } : {}),
     uvs: normalized.uvs ? copyPacked(normalized.uvs, 2, newToOld) : undefined,
     uv1s: normalized.uv1s ? copyPacked(normalized.uv1s, 2, newToOld) : undefined,
     colors: normalized.colors ? copyPacked(normalized.colors, 4, newToOld) : undefined,
@@ -571,6 +573,7 @@ export function weldAuraGeometry(spec: AuraCustomGeometrySpec, tolerance = 1e-6)
   boundsOf(normalized.positions);
   const extra: { data: ArrayLike<number>; itemSize: number; stride: number; offset: number }[] = [];
   if (normalized.normals) extra.push({ data: normalized.normals, itemSize: 3, stride: 3, offset: 0 });
+  if (normalized.tangents) extra.push({ data: normalized.tangents, itemSize: 4, stride: 4, offset: 0 });
   if (normalized.uvs) extra.push({ data: normalized.uvs, itemSize: 2, stride: 2, offset: 0 });
   if (normalized.uv1s) extra.push({ data: normalized.uv1s, itemSize: 2, stride: 2, offset: 0 });
   if (normalized.colors) extra.push({ data: normalized.colors, itemSize: 4, stride: 4, offset: 0 });
@@ -734,10 +737,58 @@ export function evaluateAuraMorphPositions(spec: AuraCustomGeometrySpec, weights
   return packed;
 }
 
+function creaseVertexRoots(positions: ArrayLike<number>, indices: readonly number[], faces: readonly (readonly number[])[]): readonly number[] {
+  const roots = Array.from({ length: positions.length / 3 }, (_, index) => index);
+  const positionIds = new Map<string, number>();
+  const positionAt = roots.map((vertex) => {
+    const offset = vertex * 3;
+    const key = `${positions[offset]},${positions[offset + 1]},${positions[offset + 2]}`;
+    const existing = positionIds.get(key);
+    if (existing !== undefined) return existing;
+    positionIds.set(key, vertex);
+    return vertex;
+  });
+  if (positionIds.size === roots.length) return roots;
+  const rootOf = (vertex: number): number => {
+    while (roots[vertex] !== vertex) {
+      roots[vertex] = roots[roots[vertex]];
+      vertex = roots[vertex];
+    }
+    return vertex;
+  };
+  const edges = new Map<string, [number, number, number][]>();
+  faces.forEach((face, faceIndex) => {
+    if (face.every((component) => component === 0)) return;
+    const offset = faceIndex * 3;
+    for (let corner = 0; corner < 3; corner += 1) {
+      const start = indices[offset + corner];
+      const end = indices[offset + (corner + 1) % 3];
+      const opposite = indices[offset + (corner + 2) % 3];
+      const startId = positionAt[start];
+      const endId = positionAt[end];
+      const key = startId < endId ? `${startId}:${endId}` : `${endId}:${startId}`;
+      const uses = edges.get(key);
+      if (uses) uses.push([start, end, opposite]);
+      else edges.set(key, [[start, end, opposite]]);
+    }
+  });
+  for (const uses of edges.values()) {
+    if (uses.length !== 2) continue;
+    const [[start, end, opposite], [otherStart, otherEnd, otherOpposite]] = uses;
+    // Pair only unambiguous edges with opposite winding and distinct faces.
+    if (positionAt[start] !== positionAt[otherEnd] || positionAt[opposite] === positionAt[otherOpposite]) continue;
+    roots[rootOf(start)] = rootOf(otherEnd);
+    roots[rootOf(end)] = rootOf(otherStart);
+  }
+  return roots.map((_, vertex) => rootOf(vertex));
+}
+
 /**
- * Calculate area-weighted normals at each triangle corner. A corner averages only faces incident on the same
- * source vertex and within `creaseAngle` radians (`0` to pi) of its own face, so sharper edges shade hard and
- * gentler ones stay smooth. The output duplicates corners, retaining groups, attributes and morphs, so its
+ * Calculate area-weighted normals at each triangle corner. A corner averages faces within
+ * `creaseAngle` radians (`0` to pi) that share its source vertex or meet it through a seam
+ * with matching edge endpoints and opposite winding. Pass `{ smoothAcrossSeams: false }` to
+ * keep coincident disconnected shells separate when they share an edge's positions.
+ * The output duplicates corners, retaining groups, UV splits, other attributes and morphs, so its
  * vertex count equals the index count. Throws when a morph target carries normal or tangent deltas, which
  * cannot be kept.
  *
@@ -754,7 +805,11 @@ export function evaluateAuraMorphPositions(spec: AuraCustomGeometrySpec, weights
  * const creased = computeAuraCreasedNormals(corner, Math.PI / 6);
  * // creased has 12 vertices: one per triangle corner.
  */
-export function computeAuraCreasedNormals(spec: AuraCustomGeometrySpec, creaseAngle: number): AuraCustomGeometrySpec {
+export function computeAuraCreasedNormals(
+  spec: AuraCustomGeometrySpec,
+  creaseAngle: number,
+  options: { readonly smoothAcrossSeams?: boolean } = {}
+): AuraCustomGeometrySpec {
   if (!Number.isFinite(creaseAngle) || creaseAngle < 0 || creaseAngle > Math.PI) throw new Error("Crease angle must be between zero and pi radians.");
   if (spec.topology && spec.topology !== "triangles") throw new Error("Creased normals require triangle geometry.");
   const normalized = normalizeGeometryAttributes(spec);
@@ -765,14 +820,18 @@ export function computeAuraCreasedNormals(spec: AuraCustomGeometrySpec, creaseAn
   const indices = indexStream(spec, normalized.vertexCount);
   if (indices.length % 3 !== 0) throw new Error("Triangle index count must be divisible by three.");
   const faces: [number, number, number][] = [];
-  const incident: number[][] = Array.from({ length: normalized.vertexCount }, () => []);
   for (let i = 0; i < indices.length; i += 3) {
     const [a, b, c] = [indices[i], indices[i + 1], indices[i + 2]];
     const p = normalized.positions;
     const ab = [p[b * 3] - p[a * 3], p[b * 3 + 1] - p[a * 3 + 1], p[b * 3 + 2] - p[a * 3 + 2]];
     const ac = [p[c * 3] - p[a * 3], p[c * 3 + 1] - p[a * 3 + 1], p[c * 3 + 2] - p[a * 3 + 2]];
     faces.push([ab[1] * ac[2] - ab[2] * ac[1], ab[2] * ac[0] - ab[0] * ac[2], ab[0] * ac[1] - ab[1] * ac[0]]);
-    for (const vertex of new Set([a, b, c])) incident[vertex].push(i / 3);
+  }
+  const roots = options.smoothAcrossSeams === false ? undefined : creaseVertexRoots(normalized.positions, indices, faces);
+  const incident: number[][] = Array.from({ length: normalized.vertexCount }, () => []);
+  for (let i = 0; i < indices.length; i += 3) {
+    const vertices = indices.slice(i, i + 3).map((index) => roots?.[index] ?? index);
+    for (const vertex of new Set(vertices)) incident[vertex].push(i / 3);
   }
   const cosine = Math.cos(creaseAngle) - 1e-12;
   const normals = new Float32Array(indices.length * 3);
@@ -780,7 +839,7 @@ export function computeAuraCreasedNormals(spec: AuraCustomGeometrySpec, creaseAn
     const face = faces[Math.floor(i / 3)];
     const faceLength = Math.hypot(...face);
     let x = 0, y = 0, z = 0;
-    if (faceLength > 0) for (const neighborIndex of incident[indices[i]]) {
+    if (faceLength > 0) for (const neighborIndex of incident[roots?.[indices[i]] ?? indices[i]]) {
       const neighbor = faces[neighborIndex];
       const length = Math.hypot(...neighbor);
       if (length > 0 && (face[0] * neighbor[0] + face[1] * neighbor[1] + face[2] * neighbor[2]) / (faceLength * length) >= cosine) {

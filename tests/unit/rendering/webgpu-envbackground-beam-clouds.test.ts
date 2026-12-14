@@ -99,7 +99,7 @@ describe("WebGPU environment background", () => {
         expect(fragment).toContain("var u_environmentBackgroundCubeTextureTexture: texture_cube<f32>");
         expect(fragment).toContain("@aura3d-shader:environment-background");
         expect(fragment).not.toContain("@aura3d-bindings");
-        expect(fragment.includes("aura.u_environmentBackgroundLod")).toBe(name === "prd02");
+        expect(fragment).toContain("textureSampleLevel(u_environmentBackgroundCubeTextureTexture, u_environmentBackgroundCubeTextureSampler, direction, aura.u_environmentBackgroundLod)");
         // uniform buffer + (sampler, view) for each of the two textures
         expect(recorded[0]!.group!.entries.map(entry => entry.binding)).toEqual([0, 1, 2, 3, 4]);
         // The unused cube slot of the equirect draw is a 1x1 six-layer fallback.
@@ -117,8 +117,11 @@ describe("WebGPU environment background", () => {
     device.createShaderProgram = (source: ShaderSources) => { sources.push(source); return create(source); };
     try {
       device.beginFrame(2, 2);
-      new EnvironmentBackgroundPass({ ...equirect(), inverseViewProjectionMatrix: IDENTITY }).execute({ device, width: 2, height: 2 } as RenderPassContext);
+      new EnvironmentBackgroundPass({
+        ...equirect(), inverseViewProjectionMatrix: IDENTITY, shaderLibrary: createLeanCoreShaderLibrary()
+      }).execute({ device, width: 2, height: 2 } as RenderPassContext);
       expect(sources[0]!.vertex).toContain("#version 300 es");
+      expect(sources[0]!.fragment).toContain("textureLod(u_environmentBackgroundCubeTexture, direction, u_environmentBackgroundLod)");
       expect(device.drawCommands).toHaveLength(1);
     } finally {
       device.dispose();

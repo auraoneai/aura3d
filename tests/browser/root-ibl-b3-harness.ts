@@ -22,12 +22,12 @@ import {
  */
 
 const hdriAssets = defineAuraAssets({
-  studioSmall: { type: "texture", format: "hdr", url: "/fixtures/environment-corpus/hdri/studio_small_08_1k.hdr", hash: "f6a989f89432eb4e" },
-  kloppenheim: { type: "texture", format: "hdr", url: "/fixtures/environment-corpus/hdri/kloppenheim_06_puresky_1k.hdr", hash: "206c67e3a1b99228" },
-  missing: { type: "texture", format: "hdr", url: "/fixtures/environment-corpus/hdri/b3-does-not-exist.hdr", hash: "b3missing00000000" }
+  studioSmall: { type: "texture", format: "hdr", url: "/fixtures/environment-corpus/hdri/studio_small_08_1k.hdr", hash: "f6a989f89432eb4eee3191364a9c1ceed195c4ec3544173a3c04fd96cb91d0ba" },
+  kloppenheim: { type: "texture", format: "hdr", url: "/fixtures/environment-corpus/hdri/kloppenheim_06_puresky_1k.hdr", hash: "206c67e3a1b992282821cf06662bdd69bbb4915c1c4444a66338a40d6a7d4e34" },
+  missing: { type: "texture", format: "hdr", url: "/fixtures/environment-corpus/hdri/b3-does-not-exist.hdr" }
 });
 
-type B3VariantId = "baseline" | "hdri" | "hdriFallback" | "dualProbe" | "envDim";
+export type B3VariantId = "baseline" | "hdri" | "hdriFallback" | "dualProbe" | "envDim" | "typedHidden" | "urlHidden";
 
 interface B3Environment {
   readonly preset: string | undefined;
@@ -36,12 +36,13 @@ interface B3Environment {
   readonly dualProbe?: boolean;
 }
 
-interface B3Capture {
+export interface B3Capture {
   readonly id: B3VariantId;
   readonly environment: B3Environment;
   readonly warnings: readonly string[];
   readonly drawCalls: number;
   readonly pixels: readonly number[];
+  readonly png?: string;
   readonly width: number;
   readonly height: number;
 }
@@ -55,7 +56,7 @@ declare global {
   }
 }
 
-const variantIds: readonly B3VariantId[] = ["baseline", "hdri", "hdriFallback", "dualProbe", "envDim"];
+const variantIds: readonly B3VariantId[] = ["baseline", "hdri", "hdriFallback", "dualProbe", "envDim", "typedHidden", "urlHidden"];
 
 void run().catch((error: unknown) => {
   window.__AURA3D_B3_ERROR__ =
@@ -77,16 +78,18 @@ async function renderVariant(id: B3VariantId): Promise<B3Capture> {
   const app = createAuraApp(stage, {
     pixelRatio: 1,
     resize: false,
-    renderer: { mode: "production", qualityProfile: "production", fallback: "safe-basic" },
+    preserveDrawingBuffer: true,
+    quality: "production",
+    renderer: { backend: "webgl2" },
     scene: sceneForVariant(id)
   });
   try {
     await waitForAppDraw(app);
-    if (id === "hdri" || id === "dualProbe" || id === "envDim") {
+    if (id !== "baseline" && id !== "hdriFallback") {
       await waitForIblPixelBacked(app);
     }
     if (id === "hdriFallback") {
-      await waitForWarning(app, "HDRI upgrade failed");
+      await waitForHdriFallback(app);
     }
     const canvas = app.canvas;
     if (!canvas) throw new Error("Aura app did not expose a canvas for the B3 probe.");
@@ -104,11 +107,10 @@ async function renderVariant(id: B3VariantId): Promise<B3Capture> {
         hdriStatus: environment?.hdriStatus ?? "unknown",
         ...(environment?.dualProbe === undefined ? {} : { dualProbe: environment.dualProbe })
       },
-      // B3: runtime upgrade warnings live in the renderer report, not the
-      // app-level static warnings.
-      warnings: [...(diagnostics.renderer?.warnings ?? [])],
+      warnings: [...(diagnostics.renderer?.runtime.warnings ?? [])],
       drawCalls: diagnostics.drawCalls,
       pixels: Array.from(pixels),
+      ...(["hdri", "dualProbe", "envDim"].includes(id) ? { png: canvas.toDataURL("image/png").split(",")[1] } : {}),
       width: canvas.width,
       height: canvas.height
     };
@@ -118,6 +120,8 @@ async function renderVariant(id: B3VariantId): Promise<B3Capture> {
 }
 
 function environmentForVariant(id: B3VariantId) {
+  if (id === "typedHidden") return environments.hdri({ texture: hdriAssets.studioSmall, background: false });
+  if (id === "urlHidden") return environments.hdri({ url: hdriAssets.studioSmall.url, background: false });
   if (id === "hdri" || id === "envDim") {
     return environments.hdri({ texture: hdriAssets.studioSmall, intensity: 1 });
   }
@@ -173,25 +177,29 @@ async function waitForAppDraw(app: ReturnType<typeof createAuraApp>): Promise<vo
 async function waitForIblPixelBacked(app: ReturnType<typeof createAuraApp>): Promise<void> {
   const started = performance.now();
   while (performance.now() - started < 240_000) {
-    if (app.diagnostics().renderer?.environment?.iblPixelBacked) break;
+    const environment = app.diagnostics().renderer?.environment;
+    if (environment?.iblPixelBacked || environment?.hdriStatus === "fallback") break;
     await new Promise((resolve) => setTimeout(resolve, 100));
   }
   const environment = app.diagnostics().renderer?.environment;
   if (!environment?.iblPixelBacked) {
-    throw new Error(`B3 HDRI upgrade never landed: ${JSON.stringify(environment)} warnings=${JSON.stringify(app.diagnostics().warnings)}`);
+    throw new Error(`B3 HDRI upgrade never landed: ${JSON.stringify(environment)} warnings=${JSON.stringify(app.diagnostics().renderer?.runtime.warnings)}`);
   }
   await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
   app.step(1 / 60);
   await new Promise((resolve) => requestAnimationFrame(resolve));
 }
 
-async function waitForWarning(app: ReturnType<typeof createAuraApp>, fragment: string): Promise<void> {
+async function waitForHdriFallback(app: ReturnType<typeof createAuraApp>): Promise<void> {
   const started = performance.now();
   while (performance.now() - started < 30_000) {
-    if ((app.diagnostics().renderer?.warnings ?? []).join(" ").includes(fragment)) return;
+    const renderer = app.diagnostics().renderer;
+    if (renderer?.environment.hdriStatus === "fallback" &&
+        renderer.runtime.warnings.some((warning) => warning.includes("HDRI upgrade failed"))) return;
     await new Promise((resolve) => setTimeout(resolve, 100));
   }
-  throw new Error(`B3 HDRI fallback warning never surfaced: ${JSON.stringify(app.diagnostics().renderer?.warnings)}`);
+  const renderer = app.diagnostics().renderer;
+  throw new Error(`B3 HDRI fallback never surfaced: ${JSON.stringify(renderer?.environment)} warnings=${JSON.stringify(renderer?.runtime.warnings)}`);
 }
 
 function requiredElement(id: string): HTMLElement {

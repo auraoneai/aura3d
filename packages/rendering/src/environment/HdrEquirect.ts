@@ -162,9 +162,9 @@ export function sampleEquirect(img: HdrImage, dir: readonly [number, number, num
   const u = (phi / (2 * Math.PI)) + 0.5;
   const v = theta / Math.PI;
   const px = Math.min(img.width - 1, u * img.width - 0.5);
-  const py = Math.min(img.height - 1, v * img.height - 0.5);
+  const py = Math.max(0, Math.min(img.height - 1, v * img.height - 0.5));
   const x0 = Math.max(0, Math.floor(px)), x1 = Math.min(img.width - 1, x0 + 1);
-  const y0 = Math.max(0, Math.floor(py)), y1 = Math.min(img.height - 1, y0 + 1);
+  const y0 = Math.floor(py), y1 = Math.min(img.height - 1, y0 + 1);
   const fx = px - x0, fy = py - y0;
   const at = (xx: number, yy: number, c: number): number => img.data[(yy * img.width + xx) * 3 + c]!;
   const out: [number, number, number] = [0, 0, 0];

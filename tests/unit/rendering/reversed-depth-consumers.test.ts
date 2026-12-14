@@ -225,12 +225,17 @@ describe("6. material.custom a3dFragWorldPosition under reversed depth", () => {
 
 describe("7. generated-program default fog under reversed depth", () => {
   const fragment = (features: Record<string, boolean>) => generateProgramImpl(normalizeProgramFeatures({ lighting: "unlit", fog: "linear", features })).fragment;
-  it("reads the fog distance from standard window depth only when the reversed feature is selected", () => {
+  it("uses the same fog equation while keeping standard window depth available to hooks", () => {
     const standard = fragment({});
     expect(standard).toContain("float a3dDepth = gl_FragCoord.z / gl_FragCoord.w;");
     expect(standard).not.toContain("1.0 - gl_FragCoord.z");
     const reversed = fragment({ [PROGRAM_REVERSED_FOG_DEPTH_FEATURE]: true });
     expect(reversed).toContain("float a3dDepth = (1.0 - gl_FragCoord.z) / gl_FragCoord.w;");
     expect(reversed).not.toContain("float a3dDepth = gl_FragCoord.z / gl_FragCoord.w;");
+    for (const source of [standard, reversed]) {
+      expect(source).toContain("a3dApplyFog(a3dColor, a3dFogDepth, v_worldPosition)");
+      expect(source).toContain("float a3dFogDepth = -(u_view * vec4(v_worldPosition, 1.0)).z;");
+      expect(source).toContain("smoothstep(0.0, 1.0, (depth - u_fogRange.x)");
+    }
   });
 });

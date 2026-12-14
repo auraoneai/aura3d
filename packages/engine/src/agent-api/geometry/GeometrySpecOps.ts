@@ -51,11 +51,14 @@ export function centerAuraGeometry(spec: AuraCustomGeometrySpec): AuraCustomGeom
   return translateAuraGeometry(spec, [-(min[0] + max[0]) / 2, -(min[1] + max[1]) / 2, -(min[2] + max[2]) / 2]);
 }
 
-/** Bounding sphere: centred on the middle of the bounding box, radius of the farthest vertex. */
-export function computeAuraGeometryBoundingSphere(spec: { readonly positions: AuraCustomGeometrySpec["positions"] }): { readonly center: AuraRootVec3; readonly radius: number } {
+/** Bounding sphere for static vertices or the full relative morph envelope. */
+export function computeAuraGeometryBoundingSphere(spec: Pick<AuraCustomGeometrySpec, "positions" | "morphTargets">): { readonly center: AuraRootVec3; readonly radius: number } {
   const positions = normalizeGeometryAttributes({ positions: spec.positions }).positions;
-  const { min, max } = computeAuraGeometryBounds({ positions });
+  const { min, max } = computeAuraGeometryBounds({ positions, morphTargets: spec.morphTargets });
   const center: AuraRootVec3 = [(min[0] + max[0]) / 2, (min[1] + max[1]) / 2, (min[2] + max[2]) / 2];
+  if (spec.morphTargets?.some((target) => target.positions.some((value) => value !== 0))) {
+    return { center, radius: Math.hypot(max[0] - center[0], max[1] - center[1], max[2] - center[2]) };
+  }
   let radiusSq = 0;
   for (let i = 0; i + 2 < positions.length; i += 3) {
     const dx = positions[i]! - center[0], dy = positions[i + 1]! - center[1], dz = positions[i + 2]! - center[2];

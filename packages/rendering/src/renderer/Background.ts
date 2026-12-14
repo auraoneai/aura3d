@@ -33,6 +33,12 @@ type RenderSourceWithProbe = RenderSource & {
    * floor and `background: false` resolutions).
    */
   readonly environmentProbeBackground?: boolean;
+  readonly environmentProbeBackgroundOptions?: {
+    readonly blurriness: number;
+    readonly intensity: number;
+    /** Independent background yaw in radians. Omit to follow the IBL yaw. */
+    readonly rotation?: number;
+  };
   /** Resolution intensities for the probe's IBL terms (defaults 1). */
   readonly environmentProbeDiffuseIntensity?: number;
   readonly environmentProbeSpecularIntensity?: number;
@@ -62,6 +68,8 @@ function environmentProbeRotationTurns(source: RenderSource): number | undefined
  */
 function probeBackgroundRotation(source: RenderSource, explicit: RenderSource["environmentBackground"]): number | undefined {
   if (typeof explicit === "object" && explicit.rotation !== undefined) return explicit.rotation;
+  const radians = (source as RenderSourceWithProbe).environmentProbeBackgroundOptions?.rotation;
+  if (radians !== undefined) return radians / (2 * Math.PI);
   return environmentProbeRotationTurns(source) ?? (typeof explicit === "object" ? undefined : 0);
 }
 
@@ -114,15 +122,20 @@ export function collectEnvironmentBackground(source: RenderSource | Iterable<Ren
 export function resolvePrd02EnvironmentBackground(
   source: RenderSource
 ): EnvironmentBackgroundOptions | undefined {
-  const probe = (source as RenderSourceWithProbe).environmentProbe;
+  const meta = source as RenderSourceWithProbe;
+  const probe = meta.environmentProbe;
   if (!probe) return undefined;
   // A probe bound only for IBL (neutral-room floor, `background: false`)
   // keeps the authored solid/sky background instead of painting the room.
-  if ((source as RenderSourceWithProbe).environmentProbeBackground === false) return undefined;
+  if (meta.environmentProbeBackground === false) return undefined;
   const explicit = source.environmentBackground;
-  const blurriness = (source as RenderSourceWithProbe).backgroundBlurriness
-    ?? (typeof explicit === "object" ? explicit.blurriness : 0)
+  const blurriness = meta.backgroundBlurriness
+    ?? (typeof explicit === "object" ? explicit.blurriness : undefined)
+    ?? meta.environmentProbeBackgroundOptions?.blurriness
     ?? 0;
+  const intensity = (typeof explicit === "object" ? explicit.intensity : undefined)
+    ?? meta.environmentProbeBackgroundOptions?.intensity
+    ?? 1;
   // E3 parity gap (conjunction only): an HDRI probe's `background` is the
   // raw rgba32f decode intermediate (GPUPMREMGenerator.fromEquirect). RGBA32F
   // is not linear-filterable in core WebGL2 (OES_texture_float_linear), and
@@ -141,7 +154,7 @@ export function resolvePrd02EnvironmentBackground(
     return {
       projection: "equirect",
       texture: new TextureBinding({ name: "u_environmentBackgroundTexture", texture: probe.background, required: true }),
-      intensity: typeof explicit === "object" ? explicit.intensity : 1,
+      intensity,
       rotation,
       inverseViewProjectionMatrix: typeof explicit === "object" ? explicit.inverseViewProjectionMatrix : undefined
     };
@@ -154,7 +167,7 @@ export function resolvePrd02EnvironmentBackground(
       required: true,
       sampler: PRD02_BACKGROUND_SAMPLER
     }),
-    intensity: typeof explicit === "object" ? explicit.intensity : 1,
+    intensity,
     rotation,
     blurriness,
     mipCount: probe.mipCount,

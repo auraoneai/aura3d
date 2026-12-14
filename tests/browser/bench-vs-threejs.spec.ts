@@ -204,15 +204,24 @@ async function openApp(browser: Browser, origin: string, scene: string, lib: str
   await context.addInitScript(GL_HOOK);
   const page: Page = await context.newPage();
   const requests: Req[] = [];
-  const consoleMessages: Array<{ type: string; text: string }> = [];
-  page.on("console", (m) => { if (m.type() === "error" || m.type() === "warning") consoleMessages.push({ type: m.type(), text: m.text().slice(0, 400) }); });
+  const consoleMessages: Array<{ type: string; text: string; source?: "page" | "browser" }> = [];
+  page.on("console", (m) => {
+    if (m.type() === "error" || m.type() === "warning") {
+      consoleMessages.push({ type: m.type(), text: m.text().slice(0, 400), source: m.location().url ? "page" : "browser" });
+    }
+  });
   page.on("pageerror", (e) => consoleMessages.push({ type: "pageerror", text: String(e.message).slice(0, 400) }));
   page.on("response", (r) => {
     const u = new URL(r.url());
     requests.push({ path: u.pathname, status: r.status(), bytes: Number(r.headers()["content-length"] ?? 0) });
   });
-  await page.goto(`${origin}/index.html`, { waitUntil: "domcontentloaded" });
-  await page.waitForFunction(() => Boolean((window as BenchWin).__BENCH__), undefined, { timeout: scene === "forest" ? FOREST_READY_MS : 120_000 });
+  try {
+    await page.goto(`${origin}/index.html`, { waitUntil: "domcontentloaded" });
+    await page.waitForFunction(() => Boolean((window as BenchWin).__BENCH__), undefined, { timeout: scene === "forest" ? FOREST_READY_MS : 120_000 });
+  } catch (error) {
+    await context.close().catch(() => undefined);
+    throw error;
+  }
   return { context, page, requests, consoleMessages, scene, lib };
 }
 
@@ -235,16 +244,17 @@ async function runGroup(browser: Browser, scenes: readonly string[], libs: reado
       const { server, origin } = await serve(root);
       try {
         const ttff: number[] = [];
+        const consoleMessages: Awaited<ReturnType<typeof openApp>>["consoleMessages"] = [];
         const libStart = Date.now();
         let record: Record<string, unknown> = {};
         for (let load = 0; load < plan.loads; load++) {
-          const app = await openApp(browser, origin, scene, lib).catch((error: unknown) => { record = { failed: true, errors: [`open failed: ${String(error).slice(0, 300)}`], console: [], requests: [] }; return null; });
+          const app = await openApp(browser, origin, scene, lib).catch((error: unknown) => { record = { failed: true, errors: [`open failed: ${String(error).slice(0, 300)}`], requests: [] }; return null; });
           if (!app) break;
           const { page } = app;
           try {
             await page.waitForFunction(() => Boolean((window as BenchWin).__BENCH__?.ready) || ((window as BenchWin).__BENCH__?.errors.length ?? 0) > 0, undefined, { timeout: scene === "forest" ? FOREST_READY_MS : 120_000 });
             const first = await page.evaluate(() => ({ ready: (window as BenchWin).__BENCH__!.ready, ms: (window as BenchWin).__BENCH__!.firstFrameMs, errors: (window as BenchWin).__BENCH__!.errors }));
-            if (!first.ready) { record = { failed: true, errors: first.errors, console: app.consoleMessages, requests: app.requests }; break; }
+            if (!first.ready) { record = { failed: true, errors: first.errors, requests: app.requests }; break; }
             ttff.push(first.ms);
             if (load > 0) continue;
             const firstLoad = firstLoadJs(root, app.requests);
@@ -286,16 +296,17 @@ async function runGroup(browser: Browser, scenes: readonly string[], libs: reado
               : null;
             const state = await page.evaluate(() => (window as BenchWin).__BENCH__!.state());
             const sessionJs = firstLoadJs(root, app.requests);
-            record = { perFrame, temporalDiffMeanLuma: temporalDiff, cpuMs: stats(timing.cpuMs), totalMs: stats(timing.totalMs), memory, firstLoadJs: firstLoad, sessionJs, replay, state, requests: app.requests, console: app.consoleMessages };
+            record = { perFrame, temporalDiffMeanLuma: temporalDiff, cpuMs: stats(timing.cpuMs), totalMs: stats(timing.totalMs), memory, firstLoadJs: firstLoad, sessionJs, replay, state, requests: app.requests };
           } catch (error) {
-            record = { failed: true, errors: [`measure failed: ${String(error).slice(0, 300)}`], console: app.consoleMessages, requests: app.requests };
+            record = { failed: true, errors: [`measure failed: ${String(error).slice(0, 300)}`], requests: app.requests };
             break;
           } finally {
             await app.context.close();
+            consoleMessages.push(...app.consoleMessages);
           }
         }
         // wallMs: wall-clock for this app's whole measurement (all loads, captures, timing); the forest completion gate (P6) reads it.
-        results[lib] = { ...record, wallMs: Date.now() - libStart, ttffMs: ttff.length ? { samples: ttff, median: stats(ttff).median } : null, build: build.apps[key] };
+        results[lib] = { ...record, console: consoleMessages, wallMs: Date.now() - libStart, ttffMs: ttff.length ? { samples: ttff, median: stats(ttff).median } : null, build: build.apps[key] };
       } finally {
         server.close();
       }

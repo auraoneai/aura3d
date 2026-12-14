@@ -1,6 +1,6 @@
 # Contributing Guide
 
-Version: 5.8.0
+Version: 5.8.1
 
 Current release: Aura3D 5.8.0.
 

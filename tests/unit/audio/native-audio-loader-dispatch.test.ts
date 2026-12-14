@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AssetManager } from "../../../packages/assets/src/AssetManager";
-import { AudioLoader, type AudioAsset } from "../../../packages/assets/src/AudioLoader";
+import { AudioLoader, type AudioAsset } from "../../../packages/assets/src/browser-index";
 
 afterEach(() => vi.unstubAllGlobals());
 

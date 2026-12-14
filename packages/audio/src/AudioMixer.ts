@@ -4,6 +4,7 @@ import type { AudioContextLike } from "./AudioContextManager";
 export class AudioMixer {
   readonly master: AudioBus;
   private readonly buses = new Map<string, AudioBus>();
+  private readonly routes = new Map<AudioBus, AudioNode>();
 
   constructor(private readonly context: AudioContextLike) {
     this.master = new AudioBus("master", context);
@@ -16,6 +17,7 @@ export class AudioMixer {
     }
     const bus = new AudioBus(name, this.context, destination);
     this.buses.set(name, bus);
+    this.routes.set(bus, destination);
     return bus;
   }
 
@@ -39,11 +41,44 @@ export class AudioMixer {
     return createAudioMixerEvidence(this, options);
   }
 
+  /** @internal Rebuild a mixer's managed bus routes in another context. */
+  copyToContext(context: AudioContextLike): AudioMixer {
+    const managedPorts = new Set([this.context.destination, ...this.listBuses().flatMap((bus) => [bus.input, bus.output])]);
+    for (const [bus, destination] of this.routes) {
+      const destinationContext: object = destination.context;
+      if (!managedPorts.has(destination) && destinationContext !== context) {
+        throw new Error(`Cannot replace audio context while bus "${bus.name}" routes to a node from another context`);
+      }
+    }
+    const replacement = new AudioMixer(context);
+    const ports = new Map<AudioNode, AudioNode>([
+      [this.context.destination, context.destination],
+      [this.master.input, replacement.master.input],
+      [this.master.output, replacement.master.output]
+    ]);
+    try {
+      replacement.master.setVolume(this.master.volume);
+      replacement.master.mute(this.master.isMuted);
+      for (const [bus, destination] of this.routes) {
+        const nextBus = replacement.createBus(bus.name, ports.get(destination) ?? destination);
+        nextBus.setVolume(bus.volume);
+        nextBus.mute(bus.isMuted);
+        ports.set(bus.input, nextBus.input);
+        ports.set(bus.output, nextBus.output);
+      }
+      return replacement;
+    } catch (error) {
+      replacement.dispose();
+      throw error;
+    }
+  }
+
   dispose(): void {
     for (const bus of [...this.buses.values()].reverse()) {
       bus.dispose();
     }
     this.buses.clear();
+    this.routes.clear();
   }
 }
 

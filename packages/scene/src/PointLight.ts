@@ -23,6 +23,7 @@ import { Light } from "./Light.js";
  */
 export class PointLight extends Light {
   private currentRange = 10;
+  private currentDecay = 2;
 
   constructor(name = "PointLight", id?: string) {
     super("point", name, id);
@@ -35,6 +36,16 @@ export class PointLight extends Light {
   set range(value: number) {
     if (!(value > 0) || !Number.isFinite(value)) throw new ValidationError("POINT_LIGHT_RANGE", "Point light range must be positive.");
     this.currentRange = value;
+  }
+
+  /** Inverse-power distance falloff exponent. Defaults to 2. */
+  get decay(): number {
+    return this.currentDecay;
+  }
+
+  set decay(value: number) {
+    if (!Number.isFinite(Math.fround(value))) throw new ValidationError("POINT_LIGHT_DECAY", "Point light decay must be finite.");
+    this.currentDecay = value;
   }
 
   getWorldBounds(): Bounds3 {

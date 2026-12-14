@@ -70,6 +70,13 @@ export function packedLocalShadowSlot(light: CollectedLight): number {
   return slot !== undefined && Number.isInteger(slot) && slot >= 0 ? slot + 1 : 0;
 }
 
+/** The point/spot exponent and the rectangular emitter's right axis share the same packed slot. */
+export function packedLightRightX(light: CollectedLight): number {
+  if (light.kind !== "point" && light.kind !== "spot") return light.right?.[0] ?? 1;
+  const decay = Math.fround(light.decay ?? 2);
+  return Number.isFinite(decay) ? decay : 2;
+}
+
 export class LightUniforms {
   static readonly floatsPerLight = 24;
   static readonly vec4sPerLight = LightUniforms.floatsPerLight / 4;
@@ -129,7 +136,7 @@ export class LightUniforms {
       data[offset + 14] = forwardShadowSupported && light.kind !== "rect-area" ? 1 : 0;
       data[offset + 15] = light.layerMask;
       const right = light.right;
-      data[offset + 16] = right ? right[0] : 1;
+      data[offset + 16] = packedLightRightX(light);
       data[offset + 17] = right ? right[1] : 0;
       data[offset + 18] = right ? right[2] : 0;
       data[offset + 19] = packedLocalShadowSlot(light);
@@ -365,6 +372,7 @@ function stableLightKey(light: CollectedLight): string {
     light.right,
     light.up,
     light.range,
+    light.decay ?? 2,
     light.width,
     light.height,
     light.spotAngle,

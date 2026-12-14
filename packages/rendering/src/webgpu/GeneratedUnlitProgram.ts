@@ -42,7 +42,7 @@ export interface GeneratedUnlitProgram {
   readonly logarithmicDepth: boolean;
   /** MASK coverage is written to output alpha for pipeline alpha-to-coverage instead of a hard discard. */
   readonly alphaToCoverage: boolean;
-  readonly fog: "none" | "linear" | "exp2" | "height";
+  readonly fog: "none" | "linear" | "exp" | "exp2" | "height";
   /** Native PRD-07 forward fog (`prd07.fog`), replacing the default fog body. */
   readonly prd07Fog: boolean;
   readonly requiresFloatColorAttachment: boolean;
@@ -164,7 +164,7 @@ export function createGeneratedUnlitProgram(descriptor: GeneratedPbrDescriptor):
   if (isPoint && f.instancing) unsupported("instancing", "instanced point quads");
   if (f.backgroundCoverage || f.extensions.length || descriptor.activeExtensions.length) unsupported("material", "coverage attachments or extension lobes");
   if (!["opaque", "mask", "blend"].includes(f.alphaMode)) unsupported("alphaMode", `alpha mode ${String(f.alphaMode)}`);
-  if (!["none", "linear", "exp2", "height"].includes(f.fog)) unsupported("fog", `fog ${f.fog}`);
+  if (!["none", "linear", "exp", "exp2", "height"].includes(f.fog)) unsupported("fog", `fog ${f.fog}`);
   for (const [name, map] of Object.entries(f.maps)) {
     if (map && (name !== "baseColor" && name !== "emissive" || (map.uvSet !== 0 && map.uvSet !== 1))) unsupported(`maps.${name}`, `map ${name}`);
   }
@@ -218,7 +218,7 @@ export function createGeneratedUnlitProgram(descriptor: GeneratedPbrDescriptor):
     A3D_NEED_UV0: uv0, A3D_NEED_UV1: uv1, A3D_NEED_NORMAL: f.flatShading,
     ALPHA_MASK: f.alphaMode === "mask", ALPHA_BLEND: f.alphaMode === "blend", DOUBLE_SIDED: f.doubleSided,
     FLAT_SHADING: f.flatShading, DIFFUSE_BURLEY: f.diffuseModel === "burley", SPECULAR_AA: f.specularAntialiasing,
-    FOG_LINEAR: f.fog === "linear", FOG_EXP2: f.fog === "exp2" || f.fog === "height", FOG_HEIGHT: f.fog === "height",
+    FOG_LINEAR: f.fog === "linear", FOG_EXP: f.fog === "exp", FOG_EXP2: f.fog === "exp2" || f.fog === "height", FOG_HEIGHT: f.fog === "height",
     A3D_FOG: prd07Fog !== undefined, A3D_FOG_FROXEL_TIER: prd07Fog === "volumetric",
     A3D_PRD02_IBL: ibl, A3D_INDIRECT_FRACTION: fraction, A3D_PACKED_LOOP_COLOR: packedLoopColor,
     ENVMAP_TYPE_EQUIRECT: f.environment === "equirect", ENVMAP_TYPE_CUBE_UV: f.environment === "pmrem-cube",
@@ -278,9 +278,11 @@ ${logDepth && !writesDepthCoverage ? "struct GeneratedLogDepthOutput { @location
   ${point?.round ? "if (!a3dPointInRoundFootprint(input.pointCoord)) { discard; }" : ""}
   ${alphaToCoverage ? GENERATED_ALPHA_TO_COVERAGE_WGSL("base.a", "material.alphaControls.x") : f.alphaMode === "mask" ? "if (base.a < material.alphaControls.x) { discard; }" : ""}
   let ${f.fog === "none" && !prd07Fog ? "color" : "unfogged"} = max(base.rgb + material.emissive.rgb * material.emissive.a${emissiveMap ? " * emissiveSample" : ""}, vec3f(0.0));
-  ${prd07Fog ? "let color = a3dPrd07ApplyFog(unfogged, input.world);" : ""}
-  ${f.fog !== "none" && !prd07Fog ? `let fogDepth = select(input.position.z, 1.0 - input.position.z, frame.projection[2][2] > 0.0) / input.position.w;
-  ${f.fog === "linear" ? "let fogAmount = clamp((fogDepth - material.fogParams.x) / max(material.fogParams.y - material.fogParams.x, 0.0001), 0.0, 1.0);" : `let density = material.fogParams.z${f.fog === "height" ? " * exp(-max(input.world.y, 0.0) * material.fogParams.w)" : ""}; let distance = density * fogDepth; let fogAmount = clamp(1.0 - exp(-distance * distance), 0.0, 1.0);`}
+  ${prd07Fog ? "let color = a3dPrd07ApplyFog(unfogged, input.world, max(-(frame.view * vec4f(input.world, 1.0)).z, 0.0));" : ""}
+  ${f.fog !== "none" && !prd07Fog ? `let fogDepth = -(frame.view * vec4f(input.world, 1.0)).z;
+  ${f.fog === "linear" ? "let fogAmount = smoothstep(0.0, 1.0, (fogDepth - material.fogParams.x) / max(material.fogParams.y - material.fogParams.x, 0.0001));" : `let density = material.fogParams.z${f.fog === "height" || f.fog === "exp" ? " * exp(-max(input.world.y, 0.0) * material.fogParams.w)" : ""};
+  let distance = density * fogDepth;
+  let fogAmount = ${f.fog === "exp" ? "1.0 - exp(-max(distance, 0.0))" : "clamp(1.0 - exp(-distance * distance), 0.0, 1.0)"};`}
   let color = mix(unfogged, material.fogColor.rgb, fogAmount);` : ""}
   ${clipping ? `if (!generatedUnlitClipRetains(${sprite ? "input.v_worldPos" : "input.world"}, input.local)) { discard; }` : ""}
   ${writesDepthCoverage

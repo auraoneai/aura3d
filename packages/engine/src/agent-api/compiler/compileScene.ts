@@ -1446,6 +1446,7 @@ export class CompiledSceneImpl implements CompiledScene {
             asset: modelNode.asset,
             id: modelNode.runtime?.id ?? modelNode.asset.id ?? `added-model-${index + 1}`,
             name: modelNode.name ?? modelNode.asset.id ?? `added-model-${index + 1}`,
+            bindRuntimeNode: modelNode.runtime !== undefined,
             runtimeOwner: ctx.runtimeOwner, request: ctx.request, formatRegistry: ctx.formatRegistry,
             ...(ctx.textureResidency ? { retainTextureResidencySources: true } : {}),
             width: ctx.canvas.width, height: ctx.canvas.height,
@@ -1873,6 +1874,7 @@ async function compileSceneReal(snapshot: AuraSceneSnapshot, ctx: SceneCompileCo
             asset: node.asset,
             id: node.runtime?.id ?? node.asset.id ?? `model-${index + 1}`,
             name: node.name ?? node.asset.id ?? `model-${index + 1}`,
+            bindRuntimeNode: node.runtime !== undefined,
             runtimeOwner: mount.runtimeOwner,
             request: mount.request,
             formatRegistry: mount.formatRegistry,
@@ -2189,6 +2191,8 @@ function updateCompiledSceneReal(
           environmentProbeAmbient?: { readonly color: readonly [number, number, number]; readonly intensity: number } | null;
           environmentProbeHemisphere?: AuraEnvironmentSourceResolution["hemisphere"];
           environmentProbeBackground?: boolean;
+          environmentProbeBackgroundOptions?: Exclude<AuraEnvironmentSourceResolution["background"], false>;
+          environmentProbeRotation?: number;
         };
         // E3 stage-2b (step 3): capture the stage-2a knob object BEFORE it
         // is discarded below — under the conjunction it, not the resolution,
@@ -2201,10 +2205,12 @@ function updateCompiledSceneReal(
         // procedural object would early-return `collectEnvironmentLighting`.
         probed.environmentLighting = undefined;
         probed.environmentProbe = impl.environmentProbe;
+        if (resolution.rotation !== 0) probed.environmentProbeRotation ??= resolution.rotation;
         // The resolution decides whether the probe is also the background: the
         // neutral-room floor (`background: false`) lights the scene but must not
         // paint a grey room over the authored `scene().background(colour)`.
         probed.environmentProbeBackground = resolution.background !== false && resolution.background.visible;
+        if (resolution.background !== false) probed.environmentProbeBackgroundOptions = resolution.background;
         const probeIntensities = prd02ProbeBindIntensities(knobLighting, resolution, ctx.flags.on("A3D_QR_COMPILER"));
         probed.environmentProbeDiffuseIntensity = probeIntensities.diffuseIntensity * environmentScale;
         probed.environmentProbeSpecularIntensity = probeIntensities.specularIntensity * environmentScale;

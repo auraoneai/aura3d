@@ -61,7 +61,12 @@
     "./scene/math": "./dist/scene/MathTypes.js",
     "./ecs": "./dist/ecs/index.js",
     "./controls": "./dist/controls/index.js",
-    "./physics": "./dist/physics/index.js",
+    "./physics": {
+      "types": "./dist/physics/index.d.ts",
+      "browser": "./dist/engine/public/browser-physics.js",
+      "import": "./dist/physics/index.js",
+      "default": "./dist/physics/index.js"
+    },
     "./physics/solverless": "./dist/physics/solverless.js",
     "./physics/world": "./dist/physics/world.js",
     "./animation": "./dist/animation/index.js",
@@ -191,6 +196,13 @@
     "./media-node": "./dist/engine/agent-api/media-node.js"
   },
   "imports": {
+    "#aura3d/legacy-physics-access": {
+      "aura3d-physics-on-demand": "./dist/engine/public/legacy-physics-access.js",
+      "aura3d-no-tla": "./dist/engine/public/legacy-physics-access.js",
+      "aura3d-physics-eager": "./dist/engine/public/legacy-physics-access.js",
+      "browser": "./dist/engine/public/browser-physics-access.js",
+      "default": "./dist/engine/public/legacy-physics-access.js"
+    },
     "#aura3d/rapier-init": {
       "aura3d-physics-on-demand": "./dist/physics-rapier/rapierInit.ondemand.js",
       "aura3d-no-tla": "./dist/physics-rapier/rapierInit.lazy.js",

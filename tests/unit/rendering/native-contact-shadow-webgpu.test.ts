@@ -15,6 +15,8 @@ import { Renderer } from "../../../packages/rendering/src/Renderer";
 import { TemporalHistory } from "../../../packages/rendering/src/TemporalHistory";
 import { createDefaultShaderLibrary } from "../../../packages/rendering/src/ShaderLibrary";
 import { setRendererQrFlags } from "../../../packages/rendering/src/renderer/FrameGraph";
+import { rendererProgramCache } from "../../../packages/rendering/src/renderer/qrSubFlags";
+import { ProgramCache } from "../../../packages/rendering/src/program/ProgramCache";
 import { registerFrameContributor, type FrameContributorContext } from "../../../packages/rendering/src/contracts/frameGraph";
 import { QUALITY_TIERS } from "../../../packages/rendering/src/contracts/quality";
 import { createTrustedQrFlags } from "../../../packages/rendering/src/contracts/core";
@@ -349,6 +351,27 @@ describe("contact-aware renderer program warmup", () => {
 });
 
 describe("public renderer contact route", () => {
+  it("warms point-only lighting alongside a mounted directional contact shadow", async () => {
+    const f = await fixture();
+    const flags = createTrustedQrFlags({ A3D_QR_CORE: true, A3D_QR_CORE_GENERATOR: true, A3D_QR_LIGHTING: true, A3D_QR_CORE_OUTPUT: false });
+    const renderer = new Renderer(f.device, { backend: "webgpu", width: 32, height: 24, canvas: f.canvas, qrFlags: flags,
+      shaderLibrary: createDefaultShaderLibrary() }, new TemporalHistory());
+    const geometry = Geometry.litCube(1), material = new PBRMaterial();
+    const camera = new PerspectiveCamera({ fovYRadians: Math.PI / 3, aspect: 32 / 24, near: 0.1, far: 50 });
+    camera.transform.setPosition(0, 3, 8); camera.updateCameraMatrices();
+    const sun = new DirectionalLight("sun"); sun.castsShadow = true; sun.transform.updateWorld(undefined, true);
+    const source = { renderItems: [{ geometry, material }], collectedLights: [collectLight(sun)], shadow: { enabled: false, prd02Contact: {} } };
+    try {
+      await renderer.precompile(source, camera, { anticipatedDirectLights: [{ point: 1 }] });
+      const cache = rendererProgramCache(f.device, flags);
+      const keys = cache instanceof ProgramCache ? cache.keys() : [];
+      expect(keys.map(key => JSON.parse(key))).toEqual(expect.arrayContaining([
+        expect.objectContaining({ lights: expect.objectContaining({ dir: 1 }), shadows: expect.objectContaining({ contact: true }) }),
+        expect.objectContaining({ lights: expect.objectContaining({ dir: 0, point: 1 }), shadows: expect.objectContaining({ contact: false }) })
+      ]));
+    } finally { renderer.dispose(); geometry.dispose(); material.dispose(); }
+  });
+
   it.each([false, true])("keeps the contact mask when other contributors add passes, strict or not (async=%s)", async asynchronous => {
     const f = await fixture();
     const flags = createTrustedQrFlags({ A3D_QR_CORE: true, A3D_QR_CORE_GENERATOR: true, A3D_QR_LIGHTING: true, A3D_QR_STRICT: true, A3D_QR_CORE_OUTPUT: false });

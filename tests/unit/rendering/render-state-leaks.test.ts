@@ -233,8 +233,18 @@ describe("WebGL2 render-state isolation", () => {
     expect(gl.state.textureUploads.map((upload) => upload.internalFormat)).toEqual([gl.SRGB8_ALPHA8, gl.RGBA]);
   });
 
-  it("preserves mipmap-aware sampler min filters when binding texture uniforms", () => {
+  it.each([
+    { min: "linear-mipmap-linear", mag: "linear", glMin: "LINEAR_MIPMAP_LINEAR", glMag: "LINEAR", anisotropy: 8 },
+    { min: "nearest-mipmap-linear", mag: "nearest", glMin: "NEAREST_MIPMAP_LINEAR", glMag: "NEAREST", anisotropy: undefined },
+    { min: "linear-mipmap-nearest", mag: "linear", glMin: "LINEAR_MIPMAP_NEAREST", glMag: "LINEAR", anisotropy: undefined }
+  ] as const)("binds $min/$mag with compatible anisotropy", ({ min, mag, glMin, glMag, anisotropy }) => {
     const { canvas, gl } = createFakeWebGL2Canvas();
+    const extension = { TEXTURE_MAX_ANISOTROPY_EXT: 0x84fe, MAX_TEXTURE_MAX_ANISOTROPY_EXT: 0x84ff };
+    const getParameter = gl.getParameter.bind(gl);
+    Object.assign(gl, {
+      getExtension: (name: string) => name === "EXT_texture_filter_anisotropic" ? extension : null,
+      getParameter: (parameter: number) => parameter === extension.MAX_TEXTURE_MAX_ANISOTROPY_EXT ? 16 : getParameter(parameter)
+    });
     const device = WebGL2Device.create({ canvas });
     const geometry = Geometry.triangle();
     const vertexBuffer = geometry.vertexBuffer.upload(device);
@@ -269,14 +279,15 @@ describe("WebGL2 render-state isolation", () => {
         ["u_albedo", new TextureBinding({
           name: "u_albedo",
           texture,
-          sampler: new Sampler({ minFilter: "linear-mipmap-linear", magFilter: "linear" })
+          sampler: new Sampler({ minFilter: min, magFilter: mag, maxAnisotropy: 8 })
         })]
       ])
     });
     device.endFrame();
 
-    expect(gl.state.samplerParameters).toContainEqual({ parameter: gl.TEXTURE_MIN_FILTER, value: gl.LINEAR_MIPMAP_LINEAR });
-    expect(gl.state.samplerParameters).toContainEqual({ parameter: gl.TEXTURE_MAG_FILTER, value: gl.LINEAR });
+    expect(gl.state.samplerParameters).toContainEqual({ parameter: gl.TEXTURE_MIN_FILTER, value: gl[glMin] });
+    expect(gl.state.samplerParameters).toContainEqual({ parameter: gl.TEXTURE_MAG_FILTER, value: gl[glMag] });
+    expect(gl.state.samplerParameters.find(entry => entry.parameter === extension.TEXTURE_MAX_ANISOTROPY_EXT)?.value).toBe(anisotropy);
   });
 
   it("does not leak active texture state while allocating render targets", () => {

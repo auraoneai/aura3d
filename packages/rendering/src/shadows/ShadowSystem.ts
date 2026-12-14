@@ -21,7 +21,7 @@ import type { RenderPassContext } from "../RenderPass";
 import type { Texture } from "../Texture";
 import type { RenderItem } from "../contracts/renderItem";
 import type { ShadowCasterVariantKey, ShadowFrameUniforms } from "../contracts/shadows";
-import { shadowCasterVariantId, type DepthVariantFeature } from "../contracts/shadows";
+import { MAX_LOCAL_SHADOW_LIGHTS, shadowCasterVariantId, type DepthVariantFeature } from "../contracts/shadows";
 import type { FrameCamera } from "../contracts/frameGraph";
 import type { QrFlags } from "../contracts/core";
 import type { AuraQualityTierSettings } from "../contracts/quality";
@@ -145,7 +145,8 @@ export interface Prd02ShadowFrameUniforms extends ShadowFrameUniforms {
 
 const ATLAS_SIZE = 1024;
 const MAX_CASCADE_TEXTURES = 4;
-const MAX_LOCAL_TILES = 6;
+// The tile atlas uses one receiver slot per face. The block atlas uses one per light.
+const MAX_LOCAL_TILES = MAX_LOCAL_SHADOW_LIGHTS;
 /** Largest local atlas edge the block plan grows to, px. */
 const MAX_LOCAL_BLOCK_ATLAS_SIZE = 4096;
 /** Face edge of a block-plan point light and tile edge of a block-plan spot light without an authored size, px. */
@@ -280,7 +281,7 @@ export class Prd02ShadowSystem {
     this.lastDropped = [];
     for (const item of oversize) this.lastDropped.push(`shadow.caster.oversize:${item.label ?? "unnamed"}`);
     for (const lightIndex of blockPlan?.dropped ?? []) this.lastDropped.push(`shadow.localLight:${lightIndex}`);
-    if (plannedTiles.length > this.lastTiles.length) {
+    if (!blockPlan && this.lastTiles.length < localRequests.reduce((count, light) => count + (light.kind === "point" ? 6 : 1), 0)) {
       const keptCounts = new Map<number, number>();
       for (const tile of this.lastTiles) {
         keptCounts.set(tile.lightIndex, (keptCounts.get(tile.lightIndex) ?? 0) + 1);

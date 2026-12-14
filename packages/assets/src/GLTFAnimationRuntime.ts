@@ -782,7 +782,7 @@ interface RuntimeSkinningBinding {
   };
   jointNodes?: (SceneNode | undefined)[];
   /** §13: persistent palette view — `matrices` is rewritten in place per frame. */
-  paletteView?: { readonly jointCount: number; readonly matrices: Float32Array; paletteKey?: object };
+  paletteView?: NonNullable<Renderable["skinning"]> & { paletteKey?: object };
   /**
    * PRD-06 T0.11: the persistent joint palette buffer — allocated once at bind,
    * written in place every frame. The binding object itself is also the C-18
@@ -2207,7 +2207,11 @@ export class GLTFSceneAnimationRuntime {
           continue;
         }
         node.renderable = Object.assign(Object.create(Object.getPrototypeOf(renderable)) as Renderable, renderable, {
-          ...(renderable.skinning ? { skinning: { jointCount: renderable.skinning.jointCount, matrices: new Float32Array(renderable.skinning.matrices) } } : {}),
+          ...(renderable.skinning ? { skinning: {
+            jointCount: renderable.skinning.jointCount,
+            matrices: new Float32Array(renderable.skinning.matrices),
+            ...(renderable.skinning.extraInfluences ? { extraInfluences: true } : {})
+          } } : {}),
           morphWeights: [...renderable.morphWeights]
         });
       }
@@ -2861,7 +2865,8 @@ export class GLTFSceneAnimationRuntime {
       if (!skinningPalette) {
         skinningPalette = {
           jointCount: binding.skin.joints.length,
-          matrices
+          matrices,
+          ...(binding.mesh.weights1?.length ? { extraInfluences: true } : {})
         };
         binding.paletteView = skinningPalette;
       }

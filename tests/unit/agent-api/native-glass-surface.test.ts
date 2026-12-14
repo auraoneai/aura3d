@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { Geometry } from "../../../packages/rendering/src/Geometry";
 import { PBRMaterial } from "../../../packages/rendering/src/PBRMaterial";
 import { Renderer } from "../../../packages/rendering/src/Renderer";
+import { multiplyPlanarMatrices } from "../../../packages/rendering/src/PlanarReflection";
 import { TexturedUnlitMaterial } from "../../../packages/rendering/src/TexturedUnlitMaterial";
 import type { RenderItem } from "../../../packages/rendering/src/ForwardPass";
 import { createProductionParitySurfaces, glassPaneViewProjection } from "../../../packages/engine/src/agent-api/compiler/paritySurfaces";
@@ -66,6 +67,10 @@ describe("surfaces.glass (refractor) self-captures its background", () => {
       expect(captureSource.renderTarget).toBeDefined();
       expect(captureSource.renderItems).toEqual([behind]);
       const viewProjection = (captureOptions as { viewProjectionMatrix: Float32Array }).viewProjectionMatrix;
+      const { viewMatrix, projectionMatrix } = captureOptions!;
+      expect(viewMatrix?.[14]).toBeCloseTo(-6);
+      multiplyPlanarMatrices(projectionMatrix!, viewMatrix!).forEach((value, index) =>
+        expect(viewProjection[index]).toBeCloseTo(value, 5));
       ndc(viewProjection, [-1, 0.5, 0]).forEach((value) => expect(value).toBeCloseTo(-1, 5));
       ndc(viewProjection, [1, 1.5, 0]).forEach((value) => expect(value).toBeCloseTo(1, 5));
 
@@ -80,6 +85,34 @@ describe("surfaces.glass (refractor) self-captures its background", () => {
       expect(texture.label).toMatch(/window-glass-refraction-r1/);
       parity.dispose();
     } finally {
+      renderer.dispose();
+    }
+  });
+
+  it("submits the reflected eye pose and oblique projection together for fog", async () => {
+    const renderer = await Renderer.create({ backend: "mock", width: 32, height: 32 });
+    const warnings: string[] = [];
+    const parity = createProductionParitySurfaces(renderer, (message) => warnings.push(message));
+    try {
+      const snapshot = scene()
+        .camera(camera.perspective({ position: [0, 2, 6], target: [0, 1, 0], fov: 40 }))
+        .add(surfaces.mirror({ name: "pond", position: [0, 0, 0], resolution: 16 }))
+        .toJSON();
+      const render = vi.spyOn(renderer, "render");
+      parity.prepare({
+        renderItems: [],
+        environmentFog: { mode: "linear", color: [0, 0, 0], near: 2, far: 10, density: 0.2 }
+      }, snapshot as never, undefined, 0, 1);
+      expect(warnings).toEqual([]);
+      expect(render).toHaveBeenCalledTimes(1);
+      const { viewMatrix, projectionMatrix, viewProjectionMatrix } = render.mock.calls[0]![1]!;
+      expect(viewMatrix?.[14]).toBeLessThan(-5);
+      const eyeDepth = viewMatrix![6]! * -2 + viewMatrix![10]! * 6 + viewMatrix![14]!;
+      expect(eyeDepth).toBeCloseTo(0);
+      multiplyPlanarMatrices(projectionMatrix!, viewMatrix!).forEach((value, index) =>
+        expect(viewProjectionMatrix![index]).toBeCloseTo(value, 5));
+    } finally {
+      parity.dispose();
       renderer.dispose();
     }
   });

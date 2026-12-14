@@ -57,6 +57,7 @@ const packageEntryPoints = new Map<string, string>([
   ["@aura3d/product-studio", "/packages/product-studio/src/index.ts"],
   ["@aura3d/physics", "/packages/physics/src/index.ts"],
   ["@aura3d/physics-rapier", "/packages/physics-rapier/src/index.ts"],
+  ["@aura3d/physics-rapier/runtime", "/packages/physics-rapier/src/runtime.ts"],
   ["@aura3d/navigation-recast", "/packages/navigation-recast/src/index.ts"],
   /*
    * WS-2.2/2.3 subpaths. Without these, any harness importing the public entry fails at runtime with
@@ -323,15 +324,23 @@ export function moduleUrlPath(root: string, file: string): string {
 }
 
 /**
- * Injected CSS lands in a `<style>` element, where a relative `url()` resolves against the page instead of the
- * stylesheet (apps/showcase-pulse-tunnel loading ../../showcase-port-shared/hud-tokens.css requested its Whitney
- * fonts at /apps/showcase-pulse-tunnel/fonts/ and 404ed). Vite rewrites them against the CSS file; do the same.
+ * Injected CSS lands in a `<style>` element, where relative asset and import URLs resolve against the page.
+ * Resolve them against the source stylesheet so shared HUD imports and fonts keep their original base.
  */
 export function rewriteCssUrls(css: string, cssUrlPath: string): string {
-  return css.replace(/url\(\s*(["']?)([^"')]+)\1\s*\)/g, (match, quote: string, ref: string) => {
-    if (/^(?:[a-z][a-z0-9+.-]*:|\/|#)/i.test(ref)) return match;
-    return `url(${quote}${new URL(ref, new URL(cssUrlPath, "http://x")).pathname}${quote})`;
-  });
+  const base = new URL(cssUrlPath, "http://x");
+  const resolveRef = (ref: string): string => {
+    if (/^(?:[a-z][a-z0-9+.-]*:|\/|#)/i.test(ref)) return ref;
+    const url = new URL(ref, base);
+    return url.pathname + url.search + url.hash;
+  };
+  return css
+    .replace(/url\(\s*(["']?)([^"')]+)\1\s*\)/gi, (match, quote: string, ref: string) => {
+      const resolved = resolveRef(ref);
+      return resolved === ref ? match : `url(${quote}${resolved}${quote})`;
+    })
+    .replace(/(@import\s+)(["'])([^"']+)\2/gi,
+      (_match, prefix: string, quote: string, ref: string) => `${prefix}${quote}${resolveRef(ref)}${quote}`);
 }
 
 function injectCssModule(root: string, cssPath: string): string {

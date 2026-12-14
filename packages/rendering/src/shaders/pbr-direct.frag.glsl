@@ -555,16 +555,19 @@ in vec3 v_normal;
 in vec3 v_worldPosition;
 in vec4 v_vertexColor;
 out vec4 outColor;
+uniform vec4 u_a3dFogDepthPlane;
 float a3dEnvironmentFogFactor(vec3 worldPosition) {
   if (u_environmentFogEnabled < 0.5) return 0.0;
-  float distanceToCamera = length(u_cameraPosition - worldPosition);
+  float fogDepth = any(notEqual(u_a3dFogDepthPlane.xyz, vec3(0.0)))
+    ? dot(u_a3dFogDepthPlane, vec4(worldPosition, 1.0))
+    : length(u_cameraPosition - worldPosition);
   float factor = 0.0;
   if (u_environmentFogMode < 1.5) {
-    factor = (distanceToCamera - u_environmentFogNear) / max(u_environmentFogFar - u_environmentFogNear, 0.000001);
+    factor = smoothstep(u_environmentFogNear, u_environmentFogFar, fogDepth);
   } else if (u_environmentFogMode < 2.5) {
-    factor = 1.0 - exp(-max(u_environmentFogDensity, 0.0) * distanceToCamera);
+    factor = 1.0 - exp(-max(u_environmentFogDensity, 0.0) * max(fogDepth, 0.0));
   } else {
-    float scaledDensity = max(u_environmentFogDensity, 0.0) * distanceToCamera;
+    float scaledDensity = max(u_environmentFogDensity, 0.0) * fogDepth;
     factor = 1.0 - exp(-(scaledDensity * scaledDensity));
   }
   float heightMultiplier = u_environmentFogHeightFalloff > 0.0
@@ -899,7 +902,9 @@ void main() {
       // range window, decay-only attenuation. Legacy ranges are always > 0.
       float rangeFalloff = positionRange.w <= 0.0 ? 1.0 : clamp(1.0 - pow(distanceToLight / max(positionRange.w, 0.0001), 4.0), 0.0, 1.0);
       rangeFalloff *= rangeFalloff;
-      attenuation = rangeFalloff / max(distanceToLight * distanceToLight, 1.0);
+      float decay = areaRight.x;
+      float distancePower = decay == 2.0 ? distanceToLight * distanceToLight : pow(max(distanceToLight, 0.0001), decay);
+      attenuation = rangeFalloff / max(distancePower, 1.0);
     }
     if (kind > 1.5) {
       vec3 lightToFragment = normalize(v_worldPosition - positionRange.xyz);

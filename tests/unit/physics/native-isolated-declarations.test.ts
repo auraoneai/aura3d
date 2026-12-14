@@ -9,7 +9,7 @@ const physicsSource = join(root, "packages/physics/src");
 const solverlessSource = join(physicsSource, "solverless.ts");
 const accessSource = join(root, "packages/engine/src/agent-api/physics/PhysicsWorldAccess.ts");
 const providerSource = join(root, "packages/engine/src/agent-api/physics/PhysicsWorldProvider.ts");
-const forbidden = new Set(["@aura3d/physics-rapier", "@dimforge/rapier3d-compat"]);
+const forbidden = /^(?:@aura3d\/physics-rapier|@dimforge\/rapier3d-compat)(?:\/|$)/;
 
 function diagnosticsText(diagnostics: readonly ts.Diagnostic[]): string {
   return ts.formatDiagnosticsWithColorAndContext(diagnostics, {
@@ -79,7 +79,7 @@ function checkConsumer(directory: string, source: string): { diagnostics: string
   const resolved: string[] = [];
   host.resolveModuleNameLiterals = (names, containingFile, redirectedReference, compilerOptions, containingSourceFile) => names.map((name) => {
     resolved.push(name.text);
-    if (forbidden.has(name.text)) throw new Error(`Forbidden optional backend resolution: ${name.text}`);
+    if (forbidden.test(name.text)) throw new Error(`Forbidden optional backend resolution: ${name.text}`);
     const mode = ts.getModeForUsageLocation(containingSourceFile, name, compilerOptions);
     return ts.resolveModuleName(name.text, containingFile, compilerOptions, host, undefined, redirectedReference, mode);
   });
@@ -171,11 +171,11 @@ describe("physics declaration isolation", () => {
       expect(result.diagnostics).toBe("");
       expect(result.resolved).toContain("@aura3d/physics/solverless");
       expect(result.resolved).not.toContain("@aura3d/physics/world");
-      expect(result.resolved.filter((name) => forbidden.has(name))).toEqual([]);
+      expect(result.resolved.filter((name) => forbidden.test(name))).toEqual([]);
 
       // A root-barrel consumer must trip the same guard through ensure.d.ts.
       expect(() => checkConsumer(directory, 'import type { PhysicsWorld } from "@aura3d/physics"; export type T = PhysicsWorld;'))
-        .toThrow("Forbidden optional backend resolution: @aura3d/physics-rapier");
+        .toThrow("Forbidden optional backend resolution: @aura3d/physics-rapier/runtime");
       // Test the second guard even if the adapter itself is missing.
       expect(() => checkConsumer(directory, 'import type * as Rapier from "@dimforge/rapier3d-compat"; export type T = typeof Rapier;'))
         .toThrow("Forbidden optional backend resolution: @dimforge/rapier3d-compat");
@@ -183,7 +183,7 @@ describe("physics declaration isolation", () => {
       // structurally (ensureOpaque.ts), so the engine's declarations stay solver-free for strict consumers without the optional peer.
       const loader = checkConsumer(directory, 'import type { PhysicsWorldModule } from "./engine-physics/PhysicsWorldProvider.js"; export type T = PhysicsWorldModule;');
       expect(loader.diagnostics).toBe("");
-      expect(loader.resolved.filter((name) => forbidden.has(name))).toEqual([]);
+      expect(loader.resolved.filter((name) => forbidden.test(name))).toEqual([]);
     } finally {
       rmSync(directory, { recursive: true, force: true });
     }
@@ -334,7 +334,7 @@ describe("physics declaration isolation", () => {
           App, Return, typeof valid, typeof invalid];
       `);
       expect(result.diagnostics).toBe("");
-      expect(result.resolved.filter((name) => forbidden.has(name))).toEqual([]);
+      expect(result.resolved.filter((name) => forbidden.test(name))).toEqual([]);
 
       // Unused imports in these type modules used to lead source graph walkers
       // to the legacy physics/game entries, even though declarations need none.

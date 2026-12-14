@@ -7,6 +7,7 @@
 
 import type { ArtDirectionSnapshot } from "./snapshot";
 import type { GameArtDirection } from "./define";
+import { MAX_LOCAL_SHADOW_LIGHTS, QUALITY_TIERS, type AuraQualityTier } from "@aura3d/rendering/contracts";
 
 /**
  * The name of an art-direction rule a scene can break, used as `ArtDirectionViolation.rule`. `auditArtDirection`
@@ -32,14 +33,17 @@ export interface AuditArtDirectionOptions {
    *  `games.json` `budgets.drawCalls[tier]`). When provided, enables the
    *  `draws-over-tier-budget` rule. */
   readonly drawCallsBudget?: number;
+  /** Quality tier used by the renderer's shadow pass. Omit for an audit against the renderer ceiling. */
+  readonly shadowTier?: AuraQualityTier;
+  /** The route's explicit `lighting.maxShadowedLights` setting, if any. */
+  readonly maxShadowedLights?: number;
 }
 
 const SHADOWED_SPOT_GENRES: readonly string[] = ["stealth", "underwater-salvage"];
 
 /**
  * Compares the art direction with the mounted-scene snapshot.
- * Returns one violation per broken rule, each naming the assets or lights involved, or an empty list when the
- * scene complies. Pure: it reads the two arguments and nothing else.
+ * Returns a violation for each failed check, or an empty list when the scene complies.
  * @example
  * ```ts
  * import { createAuraApp, primitives, scene } from "@aura3d/engine";
@@ -71,22 +75,46 @@ export function auditArtDirection(
     fail("missing-environment", "scene mounts no environment node (hdri or preset required)");
   }
   const shadowed = snapshot.lights.filter((light) => light.shadow);
-  const maxShadowed = SHADOWED_SPOT_GENRES.includes(direction.genre) && direction.lighting.key.type === "spot" ? 3 : 1;
-  if (shadowed.length === 0) {
-    fail("no-shadowed-key", "scene mounts no shadowed light; the art direction key light must cast");
-  } else if (shadowed.length > maxShadowed) {
+  const keyType = direction.lighting.key.type;
+  const key = shadowed.find((light) => light.type === keyType);
+  if (!key) {
+    fail("no-shadowed-key", `scene mounts no shadowed ${keyType} light for the art direction key`);
+  }
+  const nonLocalPracticals = shadowed.filter((light) => light !== key && light.type !== "spot" && light.type !== "point");
+  if (nonLocalPracticals.length > 0) {
     fail(
       "too-many-practicals",
-      `scene mounts ${shadowed.length} shadowed lights; at most ${maxShadowed} allowed for genre "${direction.genre}"`,
-      shadowed.map((light) => light.type)
+      "only point and spot practicals can cast shadows alongside the key",
+      nonLocalPracticals.map((light) => light.type)
     );
   }
-  const nonKey = snapshot.lights.length - 1;
-  if (nonKey > direction.lighting.practicals) {
+  const local = shadowed.filter((light) => light.type === "spot" || light.type === "point");
+  const tierBudget = options.shadowTier === undefined ? MAX_LOCAL_SHADOW_LIGHTS : QUALITY_TIERS[options.shadowTier].shadow.localShadowLights;
+  const localSlots = Math.min(options.maxShadowedLights ?? tierBudget, MAX_LOCAL_SHADOW_LIGHTS);
+  // The renderer keeps one primary caster even when the tier has no local slots.
+  const localBudget = Math.max(keyType === "spot" && key ? 1 : 0, localSlots);
+  if (local.length > localBudget) {
+    fail("too-many-practicals", `scene requests ${local.length} local shadow casters; the renderer budget is ${localBudget}`, local.map((light) => light.type));
+  }
+  const usesBlockAtlas = options.maxShadowedLights !== undefined || local.some((light) => light.shadowCamera);
+  if (!usesBlockAtlas) {
+    const faces = local.reduce((count, light) => count + (light.type === "point" ? 6 : 1), 0);
+    if (faces > MAX_LOCAL_SHADOW_LIGHTS) {
+      fail("too-many-practicals", `scene requests ${faces} local shadow faces; the tile atlas can sample ${MAX_LOCAL_SHADOW_LIGHTS}`, local.map((light) => light.type));
+    }
+  }
+  if (keyType === "spot" && SHADOWED_SPOT_GENRES.includes(direction.genre) && local.length > 3) {
+    fail("too-many-practicals", `genre "${direction.genre}" allows up to three local shadow casters with a spot key`, local.map((light) => light.type));
+  }
+  if (snapshot.droppedLocalShadows?.length) {
+    fail("too-many-practicals", "the renderer dropped local shadow allocations", snapshot.droppedLocalShadows);
+  }
+  const practicals = snapshot.lights.filter((light) => light !== key);
+  if (practicals.length > direction.lighting.practicals) {
     fail(
       "too-many-practicals",
-      `scene mounts ${nonKey} non-key lights; the art direction allows ${direction.lighting.practicals} practicals`,
-      snapshot.lights.slice(1).map((light) => light.type)
+      `scene mounts ${practicals.length} non-key lights; the art direction allows ${direction.lighting.practicals} practicals`,
+      practicals.map((light) => light.type)
     );
   }
 

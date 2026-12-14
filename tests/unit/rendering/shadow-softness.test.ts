@@ -64,7 +64,7 @@ const sun = {
 
 const caster = { geometry: Geometry.triangle(), modelMatrix: identityMat4(), label: "caster" } as RenderItem;
 
-function bridgedSamples(prd02Shadows: Record<string, unknown>): { samples: Float32Array; count: number } {
+function bridgedSamples(prd02Shadows: Record<string, unknown>) {
   const device = new MockRenderDevice();
   device.beginFrame(256, 256);
   const map = executePrd02BridgedShadowMap({
@@ -80,7 +80,11 @@ function bridgedSamples(prd02Shadows: Record<string, unknown>): { samples: Float
     "u_shadowMapSlopeBias", "u_shadowMapTexelSize", "u_shadowPcfSampleCount", "u_shadowPcfSamples", "u_shadowMapNormalBias"];
   const uniforms = new Map<string, UniformValue>();
   applyForwardShadowMapUniforms(map, { label: "floor" } as RenderItem, { reflection: { uniforms: new Set(names) } } as never, uniforms);
-  return { samples: uniforms.get("u_shadowPcfSamples") as Float32Array, count: uniforms.get("u_shadowPcfSampleCount") as number };
+  return {
+    samples: uniforms.get("u_shadowPcfSamples") as Float32Array,
+    count: uniforms.get("u_shadowPcfSampleCount") as number,
+    bias: uniforms.get("u_shadowMapBias")
+  };
 }
 
 function rms(samples: readonly { readonly x: number; readonly y: number }[]): number {
@@ -118,6 +122,23 @@ describe("compiler: shadow.softness and an explicit shadow.filter (resolveShadow
 });
 
 describe("renderer: bridge config and kernel", () => {
+  it("passes a signed sun bias to the forward receiver", () => {
+    const authored = resolveShadowSystemConfig(SNAPSHOT, sunWith({ bias: -0.002 }), "high");
+    expect(bridgedSamples({ ...authored }).bias).toBe(-0.002);
+    expect(bridgedSamples(PRD02_SHADOWS).bias).toBe(0.001);
+  });
+
+  it.each(["point", "spot"] as const)("does not borrow the %s shadow settings for the sun", (kind) => {
+    const local = { kind, shadowRequested: true, shadowOptions: { bias: -0.01, mapSize: 1024 } };
+    const direction = { kind: "directional", shadowRequested: true, shadowOptions: { bias: -0.002, mapSize: 2048 } } as const;
+    const authored = resolveShadowSystemConfig(SNAPSHOT, [local, direction], "high");
+    expect(authored.mapSize).toBe(2048);
+    expect(bridgedSamples({ ...authored }).bias).toBe(-0.002);
+    const implicit = resolveShadowSystemConfig(SNAPSHOT, [local], "high");
+    expect(implicit.enabled).toBe(true);
+    expect(implicit.bias).toBe(0);
+  });
+
   it("prd02ShadowConfig carries softness only when the compiler set it", () => {
     expect("softness" in prd02ShadowConfig({ shadow: { prd02Shadows: PRD02_SHADOWS } }, FLAGS_ON, QUALITY_TIERS.high, 60)).toBe(false);
     expect(prd02ShadowConfig({ shadow: { prd02Shadows: { ...PRD02_SHADOWS, softness: 3 } } }, FLAGS_ON, QUALITY_TIERS.high, 60).softness).toBe(3);

@@ -652,9 +652,11 @@ lens.zoom = 1;                        // change it later, then refresh the matri
 lens.updateCameraMatrices();
 ```
 
-Film gauge, focal length, lens shift and view offsets are unchanged: `getFilmWidth()`,
-`getFilmHeight()`, `getFocalLength()`, `setFocalLength(mm)`, `setViewOffset(...)`,
-`clearViewOffset()`. The orthographic camera already had `zoom`.
+Use `filmOffsetMode: "film"` when porting an r187 camera that uses `filmOffset`.
+At the near plane, the lens shift is `near * filmOffset / getFilmWidth()` at every zoom level.
+Native cameras default to `"frustum"`, which scales the shift with the visible width.
+When a camera uses a view offset, the film width comes from the full image aspect.
+Orthographic zoom keeps the center of the authored bounds fixed before cropping to a view offset.
 
 ### Several cameras in one picture
 
@@ -726,6 +728,10 @@ liveProbe.environmentLighting;      // ready to pass to render()
 
 In a declarative scene, `cameras.cube({ name, resolution })` from
 `@aura3d/engine` with `envMap: { cubeCamera: name }` on a material does the same.
+WebGPU captures faces during asynchronous frames. With `frameMode` unset, the app
+adopts asynchronous frames when it encounters the cube camera. For a manually
+stepped app, use `await app.stepAsync(dt)` to wait for capture and presentation.
+A binding is published when all six face reads succeed.
 
 ### Stereo pair
 
@@ -775,12 +781,15 @@ portalCamera.transform.setPosition(0.7, 1.6, 3);
 // Bottom-left, bottom-right and top-left corners of the portal, in world space.
 frameCorners(portalCamera, [-1, 0, 0], [1, 0, 0], [-1, 2, 0]);
 
-// Pass true to put the near plane on the rectangle, so nothing in front of the portal is drawn.
-frameCorners(portalCamera, [-1, 0, 0], [1, 0, 0], [-1, 2, 0], true);
+// Match Three.js r187's field-of-view estimate while keeping foreground objects visible.
+frameCorners(portalCamera, [-1, 0, 0], [1, 0, 0], [-1, 2, 0], { estimateViewFrustum: true });
+
+// Place the near plane on the rectangle to clip foreground objects.
+frameCorners(portalCamera, [-1, 0, 0], [1, 0, 0], [-1, 2, 0], { clipToRectangle: true });
 ```
 
 Call it again whenever the viewer or the rectangle moves. The corners must wind
-counter-clockwise as seen from the camera.
+counter-clockwise as seen from the camera. The legacy boolean `true` also clips to the rectangle.
 
 ## Pointer-lock controls
 

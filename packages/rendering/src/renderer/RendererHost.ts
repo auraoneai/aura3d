@@ -7,6 +7,11 @@ import type { FusedLdrPostProcessScratch } from "../PostProcessPass";
 import type { RendererPostprocessPipeline } from "./PostprocessExecution";
 import type { RendererShadowOrchestrator } from "./ShadowOrchestration";
 
+export interface PostHistoryCompletion {
+  commit(): void;
+  abort(): void;
+}
+
 export interface RendererHost {
   device: RenderDevice;
   width: number;
@@ -23,6 +28,7 @@ export interface RendererHost {
   shadowDepthTarget: RenderTarget | null;
   /** Monotonic submitted-frame counter for the C-01 frame context. */
   frameIndex: number;
+  deferViewPostHistory?: (completion: PostHistoryCompletion) => void;
   post: RendererPostprocessPipeline;
   shadows: RendererShadowOrchestrator;
 }

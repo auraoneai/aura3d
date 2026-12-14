@@ -18,7 +18,9 @@ interface CaseResult { readonly backend: string; readonly frames: Readonly<Recor
 interface Run { readonly frames: Readonly<Record<string, Buffer>>; readonly metrics: Readonly<Record<string, Metrics>> }
 
 const SIZE = 256;
-const SHOTS = process.env.S09_SHOT_DIR ?? join(tmpdir(), "parity-s09-lights", "shots");
+const SHOTS = process.env.S09_SHOT_DIR ?? (process.env.AURA3D_RUN_ID
+  ? join("tests", "reports", "parity-s09-lights")
+  : join(tmpdir(), "parity-s09-lights", "shots"));
 
 /** Mean of red, green and blue at a pixel. */
 const luma = (frame: Buffer, x: number, y: number): number => {
@@ -120,6 +122,8 @@ export function defineLightsShadowsTests(backend: Backend): void {
       expect(budget.right).toBeGreaterThan(left.right * 0.9);
       expect(metrics.budget!.dropped).toBe(1);
       expect(metrics.both!.dropped).toBe(0);
+      expect(metrics.budget!.auditDropped).toBe(1);
+      expect(metrics.both!.auditDropped).toBe(0);
       expect(metrics.both!.localShadowLights).toBe(2);
       // Cost: a face draws only the casters that reach it, so each light adds 2 draws here (the post spans two cube
       // faces), where the six-tile plan adds 6 for its one light.
@@ -334,7 +338,7 @@ export function defineLightsShadowsTests(backend: Backend): void {
       return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
     };
 
-    test(`a point light falls off with the inverse square, is cut off at its distance, and power sets its intensity`, async ({ page }) => {
+    test(`a point light falls off with the inverse square, is cut off at its distance, and power sets its intensity @punctual-falloff`, async ({ page }) => {
       const { frames } = await run(page, server.origin, "pointFalloff", backend);
       const base = [0, 1, 2, 3].map((units) => falloffAt(frames.base!, units));
       // The light is 1 unit above the floor: at x units along the floor the irradiance is cos / d^2 = (1 + x^2)^-1.5
@@ -356,14 +360,55 @@ export function defineLightsShadowsTests(backend: Backend): void {
       for (const units of [0, 1, 2, 3]) expect(Math.abs(falloffAt(frames.power!, units) - base[units]!)).toBeLessThan(0.004);
     });
 
-    test(`a point light's decay exponent changes its falloff`, async ({ page }) => {
-      // Known gap, measured on both back ends: `decay` is collected (CollectedLight.decay) and never reaches the
-      // forward shaders, which use the exponent 2, so `decay: 1` renders exactly like the default. This check is
-      // marked as an expected failure so it reports as soon as the option is honoured; remove the mark then.
-      test.fail(true, "lights.point({ decay }) is not read by the forward shaders on WebGL2 or WebGPU");
-      const { frames } = await run(page, server.origin, "pointFalloff", backend);
-      // With decay 1 the light at 3 units along the floor (3.16 from the light) is 3.16 times the inverse-square value.
-      expect(falloffAt(frames.decay1!, 3)).toBeGreaterThan(2 * falloffAt(frames.base!, 3));
+    test(`point and spot decay change direct and clustered falloff @punctual-falloff`, async ({ page }) => {
+      const { frames } = await run(page, server.origin, "punctualDecay", backend);
+      const samples = Object.fromEntries(Object.entries(frames).map(([name, shot]) => [name, falloffAt(shot, 3)]));
+      writeFileSync(join(SHOTS, `${backend}-punctualDecay-samples.json`), `${JSON.stringify(samples, null, 2)}\n`);
+      console.log(`[s09] ${backend} point and spot decay samples: ${JSON.stringify(samples)}`);
+      for (const kind of ["point", "spot"]) {
+        for (const mode of ["direct", "clustered"]) {
+          const value = (decay: number) => samples[`${kind}-${mode}-${decay}`]!;
+          const base = value(2);
+          expect(base, `${kind} ${mode}`).toBeGreaterThan(0.005);
+          // The floor sample is sqrt(10) units from the light. Relative to
+          // inverse-square, linear decay is sqrt(10) brighter and zero decay is 10x.
+          expect(value(1) / base).toBeGreaterThan(2.8);
+          expect(value(1) / base).toBeLessThan(3.6);
+          expect(value(0) / base).toBeGreaterThan(8.8);
+          expect(value(0) / base).toBeLessThan(11.2);
+        }
+      }
+    });
+
+    test("scene fog uses the same view depth across a wide wall", async ({ page }) => {
+      const { frames } = await run(page, server.origin, "fogViewDepth", backend);
+      const t = (4 - 2) / (10 - 2);
+      const weights = { linear: 1 - t * t * (3 - 2 * t), exp: Math.exp(-0.8), exp2: Math.exp(-0.64) };
+      const samples: Record<string, number[]> = {};
+      for (const material of ["basic", "standard", "classic", "node"]) {
+        for (const mode of ["none", "linear", "exp", "exp2"] as const) {
+          const name = `${material}-${mode}`;
+          samples[name] = [20, 128, 235].flatMap(x => [64, 128].map(y => meanLuma(frames[name]!, x, y)));
+        }
+      }
+      console.log(`SCENE_FOG_R187 ${JSON.stringify({ backend, samples })}`);
+      for (const material of ["basic", "standard", "classic", "node"]) {
+        const clear = samples[`${material}-none`]!;
+        for (const channel of clear) {
+          expect(channel, `${material} control`).toBeGreaterThan(180);
+          if (material === "standard") expect(channel, "unclipped PBR control").toBeLessThan(210);
+        }
+        // Decode the unclipped control before applying the fog weight. PBR
+        // includes reflected light as well as the wall's authored emission.
+        for (const [mode, weight] of Object.entries(weights)) {
+          const name = `${material}-${mode}`;
+          for (const [i, channel] of samples[name]!.entries()) {
+            const linear = ((clear[i]! / 255 + 0.055) / 1.055) ** 2.4;
+            const value = 255 * (1.055 * (linear * weight) ** (1 / 2.4) - 0.055);
+            expect(Math.abs(channel - value), `${name} sample ${i}`).toBeLessThanOrEqual(2);
+          }
+        }
+      }
     });
 
     test(`a material with fog: false is drawn without the scene fog`, async ({ page }) => {

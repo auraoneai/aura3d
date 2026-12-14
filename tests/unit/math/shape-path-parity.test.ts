@@ -2,7 +2,8 @@
  * ShapePath (sub-paths sorted into shapes and holes) and the public scalar interpolation helpers.
  */
 import { describe, expect, it } from "vitest";
-import { CatmullRom, CubicBezier, QuadraticBezier, ShapePath, Vector2, isClockWise, triangulateShape } from "@aura3d/math";
+import { ArcCurve, CatmullRom, CubicBezier, Path, QuadraticBezier, Shape, ShapePath, Vector2, isClockWise, triangulateShape } from "@aura3d/math";
+import { extrudeParityMesh } from "../../../packages/rendering/src/geometry/Extrude";
 import { shapeParityMesh } from "../../../packages/rendering/src/geometry/Shape";
 
 /** Closed square from (x, y) with the given side, drawn clockwise (y up) or counter-clockwise. */
@@ -88,6 +89,91 @@ describe("ShapePath.toShapes", () => {
     // Default convention: both are "holes" with no outline to sit in, so both are kept as shapes.
     expect(path.toShapes().map(filledArea).map((area) => Math.round(area))).toEqual([16, 4]);
     expect(path.toShapes(true).map(filledArea).map((area) => Math.round(area))).toEqual([16, 4]);
+  });
+
+  it("applies each fill rule to nested outlines with identical winding", () => {
+    const path = new ShapePath();
+    square(path, 3, 3, 4, true);
+    square(path, 0, 0, 10, true);
+    square(path, 2, 2, 6, true);
+    expect(path.toShapes({ fillRule: "nonzero" }).map(filledArea)).toEqual([100]);
+    expect(path.toShapes({ fillRule: "evenodd" }).map(filledArea)).toEqual([64, 16]);
+    expect(path.toShapes().map(filledArea)).toEqual([16, 100, 36]);
+  });
+
+  it("accumulates winding through outlines that do not change the fill", () => {
+    const path = new ShapePath();
+    square(path, 0, 0, 10, false);
+    square(path, 1, 1, 8, false);
+    square(path, 2, 2, 6, true);
+    square(path, 3, 3, 4, true);
+    square(path, 4, 4, 2, false);
+    const shapes = path.toShapes({ fillRule: "nonzero" });
+    expect(shapes.map(filledArea)).toEqual([84, 4]);
+    expect(shapes[0]?.holes).toEqual([path.subPaths[3]]);
+  });
+
+  it("finds the interior of a concave outline with a bounding-box center in its cutout", () => {
+    const path = new ShapePath();
+    path.moveTo(0, 0).lineTo(10, 0).lineTo(10, 2).lineTo(2, 2)
+      .lineTo(2, 8).lineTo(10, 8).lineTo(10, 10).lineTo(0, 10).lineTo(0, 0);
+    path.moveTo(0.5, 0.5).lineTo(9.5, 0.5).lineTo(9.5, 1.5).lineTo(1.5, 1.5)
+      .lineTo(1.5, 8.5).lineTo(9.5, 8.5).lineTo(9.5, 9.5).lineTo(0.5, 9.5).lineTo(0.5, 0.5);
+    square(path, 4, 4, 2, false);
+    expect(path.toShapes({ fillRule: "nonzero" }).map(filledArea)).toEqual([52, 4]);
+    expect(path.toShapes({ fillRule: "evenodd" }).map(filledArea)).toEqual([27, 4]);
+  });
+
+  it("keeps a thin circular hole when the outer samples miss its extrema", () => {
+    const path = new ShapePath();
+    const angle = Math.PI / 24;
+    path.moveTo(Math.cos(angle), Math.sin(angle));
+    path.currentPath!.absarc(0, 0, 1, angle, angle + 2 * Math.PI);
+    path.moveTo(0.999, 0);
+    path.currentPath!.absarc(0, 0, 0.999, 0, 2 * Math.PI);
+    const shapes = path.toShapes({ fillRule: "evenodd" });
+    expect(shapes).toHaveLength(1);
+    expect(shapes[0]?.holes).toEqual([path.subPaths[1]]);
+    expect(path.toShapes({ fillRule: "nonzero" })[0]?.holes).toEqual([]);
+  });
+
+  it("preserves curve sampling in the outline and holes of a clone", () => {
+    const shape = new Shape().absellipse(0, 0, 3, 2, 0, 2 * Math.PI);
+    const hole = new Path().absellipse(0, 0, 1, 0.5, 0, 2 * Math.PI);
+    shape.holes.push(hole);
+    const curve = shape.curves[0]!;
+    const holeCurve = hole.curves[0]!;
+    curve.arcLengthDivisions = 8;
+    holeCurve.arcLengthDivisions = 11;
+    const copy = shape.clone();
+    const copiedCurve = copy.curves[0]!;
+    const copiedHole = copy.holes[0]!.curves[0]!;
+    expect(copiedCurve.arcLengthDivisions).toBe(8);
+    expect(copiedHole.arcLengthDivisions).toBe(11);
+    expect(copiedCurve.getLength()).toBe(curve.getLength());
+    expect(copiedHole.getLength()).toBe(holeCurve.getLength());
+  });
+
+  it("clones shapes, holes, and circular arcs without changing the cap or wall", () => {
+    const shape = new Shape();
+    shape.add(new ArcCurve(0, 0, 3, 0, Math.PI * 2, true));
+    shape.autoClose = true;
+    const hole = new Path();
+    hole.add(new ArcCurve(0, 0, 1));
+    hole.autoClose = true;
+    shape.holes.push(hole);
+    const copy = shape.clone();
+    expect(copy).toBeInstanceOf(Shape);
+    expect(copy.uuid).not.toBe(shape.uuid);
+    expect(copy.holes[0]).not.toBe(hole);
+    expect(copy.curves[0]).toBeInstanceOf(ArcCurve);
+    expect(copy.holes[0]?.curves[0]).toBeInstanceOf(ArcCurve);
+    expect(copy.holes[0]?.curves[0]).not.toBe(hole.curves[0]);
+    expect(copy.extractPoints(12)).toEqual(shape.extractPoints(12));
+    const params = { bevelEnabled: false, depth: 2, curveSegments: 12 };
+    expect(extrudeParityMesh({ ...params, shape: copy })).toEqual(extrudeParityMesh({ ...params, shape }));
+    copy.holes.length = 0;
+    expect(shape.holes).toHaveLength(1);
   });
 
   it("samples curved sub-paths and ignores degenerate ones", () => {

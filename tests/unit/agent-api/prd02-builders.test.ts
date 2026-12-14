@@ -5,7 +5,7 @@
 // scene-kit path swaps ambient → preset + shadowed sun (R7).
 
 import { describe, expect, it } from "vitest";
-import { environments, effects, lights, shadows } from "@aura3d/engine";
+import { defineAuraAssets, environments, effects, lights, shadows } from "@aura3d/engine";
 import {
   prd02EnvironmentBuilders, prd02KitLighting, probes, resolveShadowSystemConfig,
   type AuraEnvironmentNodeV2
@@ -46,8 +46,9 @@ describe("prd02 environments.* builders (§11)", () => {
   });
 
   it("hdri keeps its texture fields; background option honoured", () => {
-    const node = envNode(envBuilders.hdri!({ texture: { kind: "aura-asset-ref", url: "x.hdr" } as never }));
-    expect(node.environment).toBe("hdri");
+    const { sky } = defineAuraAssets({ sky: { type: "texture", format: "hdr", url: "x.hdr" } });
+    const node = envNode(environments.hdri({ texture: sky, background: false }));
+    expect(node).toMatchObject({ environment: "hdri", texture: sky, background: false });
   });
 });
 

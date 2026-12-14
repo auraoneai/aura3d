@@ -132,6 +132,40 @@ describe("SG-05 dynamic geometry spec + normalization", () => {
 });
 
 describe("geometry helpers preserve geometry and metadata", () => {
+  it("includes simultaneous relative morph targets in public bounds and the compiled mesh", () => {
+    const spec = geometry.define({
+      positions: [0, 0, 0, 1, 0, 0, 0, 1, 0],
+      indices: [0, 1, 2],
+      bounds: { min: [-6, 0, 0], max: [1, 1, 0] },
+      morphTargets: [
+        { positions: [-3, 0, 0, 4, 0, 0, 0, 0, 0] },
+        { positions: [-2, 0, 0, 2, 0, 0, 0, 0, 0] }
+      ]
+    });
+    expect(geometry.computeBounds(spec)).toEqual({ min: [-5, 0, 0], max: [7, 1, 0] });
+    const sphere = geometry.computeBoundingSphere(spec);
+    expect(sphere.center).toEqual([1, 0.5, 0]);
+    expect(sphere.radius).toBeCloseTo(Math.hypot(6, 0.5));
+    const compiled = createProductionPrimitiveGeometry(geometry.custom(spec).toJSON());
+    try {
+      expect(compiled.bounds).toEqual({ min: [-6, 0, 0], max: [7, 1, 0] });
+    } finally {
+      compiled.dispose();
+    }
+  });
+
+  it("keeps the base sphere when only morph normals change", () => {
+    const positions = [2, 0, 0, 0, 1, 0, -2, 0, 0, 0, -1, 0];
+    const directions = [0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1];
+    const spec = geometry.define({
+      positions,
+      indices: [0, 1, 2, 0, 2, 3],
+      normals: directions,
+      morphTargets: [{ positions: new Float32Array(positions.length), normals: directions }]
+    });
+    expect(geometry.computeBoundingSphere(spec)).toEqual({ center: [0, 0, 0], radius: 2 });
+  });
+
   it("computes area-weighted indexed normals and finite bounds", () => {
     // The shared vertex touches a large +Z face (cross length 4) and a small
     // +Y face (cross length 1). Their weighted sum is [0, 1, 4].
@@ -359,6 +393,61 @@ describe("L2-04 runtime setGeometry/updateAttribute — no realloc on stable ver
     expect(next.geometry.vertexBuffer).not.toBe(firstBuffer);
     expect(next.geometry.vertexBuffer.vertexCount).toBe(256);
     expect(positions.length / 3).toBe(64);
+  });
+
+  it("updates and clears morph bounds without reallocating the vertex buffer", () => {
+    const { node, positions, uvs, indices } = dynamicNode(8);
+    const registry = createAuraRuntimeNodeRegistry(snap(node));
+    const [entry] = createProductionRuntimePrimitiveEntries([node]);
+    const sync = () => selectProductionPrimitiveResource(
+      entry!, resolveProductionPrimitiveRuntimeState(entry!, registry).node, [0, 0, 10]
+    );
+    const resource = sync();
+    const buffer = resource.geometry.vertexBuffer;
+    const baseBounds = resource.geometry.bounds;
+    const deltas = new Float32Array(positions.length);
+    deltas[deltas.length - 3] = 6;
+    const handle = registry.get("dyn")!;
+    handle.setGeometry!({ positions, uvs, indices, morphTargets: [{ positions: deltas }] });
+
+    expect(sync().geometry.vertexBuffer).toBe(buffer);
+    expect(resource.geometry.bounds.max[0]).toBe(10);
+    expect(resource.bounds).toEqual(baseBounds);
+
+    handle.updateAttribute!("position", { array: [5, 0, 0], offset: positions.length / 3 - 1 });
+    expect(sync().geometry.bounds.max[0]).toBe(11);
+    expect(resource.bounds.max[0]).toBe(5);
+
+    handle.setGeometry!({ positions, uvs, indices });
+    expect(sync().geometry.vertexBuffer).toBe(buffer);
+    expect(resource.geometry.bounds).toEqual(baseBounds);
+  });
+
+  it("rebuilds for a new tangent stream, then keeps its buffer for whole and partial updates", () => {
+    const { node, positions, uvs, indices } = dynamicNode(8);
+    const registry = createAuraRuntimeNodeRegistry(snap(node));
+    const [entry] = createProductionRuntimePrimitiveEntries([node]);
+    const sync = () => selectProductionPrimitiveResource(
+      entry!, resolveProductionPrimitiveRuntimeState(entry!, registry).node, [0, 0, 10]
+    ).geometry.vertexBuffer;
+    const first = sync();
+    const handle = registry.get("dyn")!;
+    const tangents = Float32Array.from({ length: 32 }, (_, index) => index % 4 === 0 || index % 4 === 3 ? 1 : 0);
+    handle.setGeometry!({ positions, uvs, indices, tangents });
+    const withTangents = sync();
+    expect(withTangents).not.toBe(first);
+    expect(withTangents.getAttribute(1, "tangent")).toEqual([1, 0, 0, 1]);
+
+    const mirrored = tangents.slice();
+    mirrored[7] = -1;
+    handle.setGeometry!({ positions, uvs, indices, tangents: mirrored });
+    expect(sync()).toBe(withTangents);
+    expect(withTangents.getAttribute(1, "tangent")).toEqual([1, 0, 0, -1]);
+
+    handle.updateAttribute!("tangents", { array: Float32Array.of(0, 1, 0, -1), offset: 2 });
+    expect(sync()).toBe(withTangents);
+    expect(withTangents.getAttribute(2, "tangent")).toEqual([0, 1, 0, -1]);
+    expect(mirrored[11]).toBe(1);
   });
 
   it("updateAttribute writes a partial range into the live vertex buffer", () => {

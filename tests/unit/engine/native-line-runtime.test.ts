@@ -13,6 +13,7 @@ import { scene } from "../../../packages/engine/src/agent-api/nodes/scene.js";
 import { resolveQrFlags } from "../../../packages/engine/src/contracts/flags.js";
 import { bindRuntimeCompiled } from "../../../packages/engine/src/contracts/compiler.js";
 import { MockRenderDevice } from "../../../packages/rendering/src/RenderDevice.js";
+import { ScreenSpaceLineMaterial } from "../../../packages/rendering/src/ScreenSpaceLineMaterial.js";
 import type { Material } from "../../../packages/rendering/src/Material.js";
 import type { RenderItem } from "../../../packages/rendering/src/contracts/renderItem.js";
 import type { RenderSource } from "../../../packages/rendering/src/contracts/renderSource.js";
@@ -37,6 +38,30 @@ const sink = () => {
 };
 
 describe("live line geometry and world transforms", () => {
+  it("expands only the indexed pairs of a wide segments line", () => {
+    const node = lines.segments({ points: [], width: 0.25, worldUnits: true, runtime: { id: "wide" } }).toJSON();
+    const registry = createAuraRuntimeNodeRegistry({ nodes: [node] } as unknown as AuraSceneSnapshot);
+    const handle = registry.require("wide");
+    const out = sink();
+    lineNodeHandler.compile(node, context, out as never);
+    try {
+      handle.setGeometry!({
+        positions: [[-1, 0, 0], [1, 0, 0], [-2, 0, 0], [2, 0, 0]], indices: [2, 0, 3, 1]
+      });
+      lineNodeHandler.update!(node, handle, context, out as never, 0);
+      const item = out.items[0]!;
+      expect(item.material).toBeInstanceOf(ScreenSpaceLineMaterial);
+      expect((item.material as ScreenSpaceLineMaterial).width).toBe(0.25);
+      expect(item.geometry.drawRange?.count).toBe(12);
+      expect(item.geometry.vertexBuffer.getAttribute(0, "lineStart")).toEqual([-2, 0, 0]);
+      expect(item.geometry.vertexBuffer.getAttribute(0, "lineEnd")).toEqual([-1, 0, 0]);
+      expect(item.geometry.vertexBuffer.getAttribute(4, "lineStart")).toEqual([2, 0, 0]);
+      expect(item.geometry.vertexBuffer.getAttribute(4, "lineEnd")).toEqual([1, 0, 0]);
+    } finally {
+      lineNodeHandler.dispose!(node);
+    }
+  });
+
   it("uses the full flattened world matrix for anonymous lines, including shear", () => {
     const node = lines.line({ points: [[0, 0, 0], [1, 0, 0]], position: [1, 0, 0], rotation: [0, 0, Math.PI / 4] }).toJSON();
     const group = { kind: "group", position: [3, 0, 0], rotation: [0, 0, Math.PI / 2], scale: [2, 1, 1], children: [node] };

@@ -72,6 +72,152 @@ describe("glTF compression decoder hooks", () => {
     await expect(decode(new Uint8Array([0, 1, 2]), descriptor)).rejects.toThrow(/glTF Meshopt bufferView 7: decode failed/);
   });
 
+  const meshoptFormats = [
+    { extension: "EXT_meshopt_compression", version: 0 },
+    { extension: "KHR_meshopt_compression", version: 1 }
+  ] as const;
+
+  async function meshoptTriangle(extension: typeof meshoptFormats[number]["extension"], version: number) {
+    await MeshoptEncoder.ready;
+    const positions = new Uint8Array(new Float32Array([-1, -1, 0, 1, -1, 0, 0, 1, 0]).buffer);
+    const compressed = MeshoptEncoder.encodeGltfBuffer(positions, 3, 12, "ATTRIBUTES", version);
+    expect(compressed[0]).toBe(0xa0 | version);
+    const json = {
+      asset: { version: "2.0" },
+      extensionsUsed: [extension],
+      extensionsRequired: [extension],
+      buffers: [{ byteLength: compressed.byteLength }, { byteLength: positions.byteLength }],
+      bufferViews: [{
+        buffer: 1, byteLength: positions.byteLength, extensions: {
+          [extension]: { buffer: 0, byteLength: compressed.byteLength, count: 3, byteStride: 12, mode: "ATTRIBUTES" }
+        }
+      }],
+      accessors: [{ bufferView: 0, componentType: 5126, count: 3, type: "VEC3" }],
+      meshes: [{ primitives: [{ attributes: { POSITION: 0 } }] }]
+    };
+    return { json, compressed, positions };
+  }
+
+  it("rewires genuine KHR Meshopt COLOR and TRIANGLES streams on a marked fallback", async () => {
+    const extension = "KHR_meshopt_compression";
+    const { json, compressed: positionBytes } = await meshoptTriangle(extension, 1);
+    const colorValues = new Float32Array([1, 0, 0, 1, 0, 1, 0, 1, 0, 0, 1, 1]);
+    const colorBytes = MeshoptEncoder.encodeGltfBuffer(MeshoptEncoder.encodeFilterColor(colorValues, 3, 4, 8), 3, 4, "ATTRIBUTES", 1);
+    const indexBytes = MeshoptEncoder.encodeGltfBuffer(new Uint8Array(new Uint16Array([0, 2, 1]).buffer), 3, 2, "TRIANGLES");
+    const compressed = Buffer.concat([positionBytes, colorBytes, indexBytes]);
+    const decoded = createMeshoptDecoder(MeshoptDecoder);
+    const document = {
+      ...json,
+      buffers: [
+        { byteLength: compressed.length },
+        { byteLength: 54, extensions: { [extension]: { fallback: true } } }
+      ],
+      bufferViews: [
+        json.bufferViews[0],
+        { buffer: 1, byteOffset: 36, byteLength: 12, extensions: { [extension]: {
+          buffer: 0, byteOffset: positionBytes.length, byteLength: colorBytes.length, count: 3, byteStride: 4, mode: "ATTRIBUTES", filter: "COLOR"
+        } } },
+        { buffer: 1, byteOffset: 48, byteLength: 6, extensions: { [extension]: {
+          buffer: 0, byteOffset: positionBytes.length + colorBytes.length, byteLength: indexBytes.length, count: 3, byteStride: 2, mode: "TRIANGLES"
+        } } }
+      ],
+      accessors: [
+        ...json.accessors,
+        { bufferView: 1, componentType: 5121, count: 3, type: "VEC4", normalized: true },
+        { bufferView: 2, componentType: 5123, count: 3, type: "SCALAR" }
+      ],
+      meshes: [{ primitives: [{ attributes: { POSITION: 0, COLOR_0: 1 }, indices: 2 }] }]
+    };
+    const asset = await new GLTFLoader({ meshoptDecoder: decoded }).load({ url: dataGLB(document, compressed) }, context());
+    const colors = asset.meshes[0]!.colors.flat();
+    expect(colors).toHaveLength(colorValues.length);
+    for (const [index, expected] of colorValues.entries()) {
+      expect(Math.abs(Math.round(colors[index]! * 255) - expected * 255)).toBeLessThanOrEqual(1);
+    }
+    expect(asset.meshes[0]?.indices).toEqual([0, 2, 1]);
+  });
+
+  for (const { extension, version } of meshoptFormats) {
+    it.each([
+      { glb: false, fallback: false }, { glb: false, fallback: true },
+      { glb: true, fallback: false }, { glb: true, fallback: true }
+    ])(`decodes ${extension} glb=$glb populated fallback=$fallback`, async ({ glb, fallback }) => {
+      const { json, compressed, positions } = await meshoptTriangle(extension, version);
+      const buffers = [
+        { byteLength: compressed.length, ...(glb ? {} : { uri: dataBuffer(compressed) }) },
+        { byteLength: fallback ? positions.length : 1024 ** 3, ...(fallback ? { uri: dataBuffer(positions) } : {}) }
+      ];
+      const meshoptDecoder = vi.fn(createMeshoptDecoder(MeshoptDecoder));
+      const doc = { ...json, buffers };
+      const url = glb ? dataGLB(doc, compressed) : dataGLTF(doc);
+      const asset = await new GLTFLoader({ meshoptDecoder }).load({ url }, context());
+      expect(meshoptDecoder).toHaveBeenCalledExactlyOnceWith(compressed, {
+        bufferViewIndex: 0, count: 3, byteStride: 12, mode: "ATTRIBUTES", filter: "NONE"
+      });
+      expect(asset.meshes[0]?.positions).toEqual([[-1, -1, 0], [1, -1, 0], [0, 1, 0]]);
+    });
+
+    it(`skips an unused URI-less fallback marked for required ${extension}`, async () => {
+      const { json, compressed } = await meshoptTriangle(extension, version);
+      const document = {
+        ...json,
+        buffers: [...json.buffers, { byteLength: 1024 ** 3, extensions: { [extension]: { fallback: true } } }]
+      };
+      const meshoptDecoder = vi.fn(createMeshoptDecoder(MeshoptDecoder));
+      const asset = await new GLTFLoader({ meshoptDecoder }).load({ url: dataGLB(document, compressed) }, context());
+      expect(meshoptDecoder).toHaveBeenCalledTimes(1);
+      expect(asset.meshes[0]?.positions).toEqual([[-1, -1, 0], [1, -1, 0], [0, 1, 0]]);
+    });
+  }
+
+  it("decodes separate EXT and KHR views sharing an unmarked fallback buffer", async () => {
+    const ext = await meshoptTriangle("EXT_meshopt_compression", 0);
+    const khr = await meshoptTriangle("KHR_meshopt_compression", 1);
+    const compressed = Buffer.concat([ext.compressed, khr.compressed]);
+    const extensions = [...ext.json.extensionsUsed, ...khr.json.extensionsUsed];
+    const view = khr.json.bufferViews[0]!;
+    const extension = view.extensions.KHR_meshopt_compression!;
+    const document = {
+      ...ext.json,
+      extensionsUsed: extensions,
+      extensionsRequired: extensions,
+      buffers: [{ byteLength: compressed.length }, { byteLength: 72 }],
+      bufferViews: [
+        ext.json.bufferViews[0],
+        { ...view, byteOffset: 36, extensions: { KHR_meshopt_compression: { ...extension, byteOffset: ext.compressed.length } } }
+      ],
+      accessors: [...ext.json.accessors, { ...khr.json.accessors[0]!, bufferView: 1 }],
+      meshes: [{ primitives: [{ attributes: { POSITION: 0 } }, { attributes: { POSITION: 1 } }] }]
+    };
+    const meshoptDecoder = vi.fn(createMeshoptDecoder(MeshoptDecoder));
+    const asset = await new GLTFLoader({ meshoptDecoder }).load({ url: dataGLB(document, compressed) }, context());
+    expect(meshoptDecoder).toHaveBeenCalledTimes(2);
+    expect(asset.meshes.map((mesh) => mesh.positions)).toEqual([
+      [[-1, -1, 0], [1, -1, 0], [0, 1, 0]],
+      [[-1, -1, 0], [1, -1, 0], [0, 1, 0]]
+    ]);
+  });
+
+  it("rejects unavailable Meshopt buffers unless every view has a valid required compressed source", async () => {
+    const extension = "KHR_meshopt_compression";
+    const { json, compressed } = await meshoptTriangle(extension, 1);
+    const meshoptDecoder = vi.fn(createMeshoptDecoder(MeshoptDecoder));
+    const loader = new GLTFLoader({ meshoptDecoder });
+    const view = json.bufferViews[0]!;
+    const load = (doc: unknown) => loader.load({ url: dataGLB(doc, compressed) }, context());
+    await expect(load({ ...json, extensionsRequired: [] })).rejects.toThrow(/no required meshopt fallback/);
+    await expect(load({ ...json, bufferViews: [view, { buffer: 1, byteLength: 4 }] })).rejects.toThrow(/no required meshopt fallback/);
+    await expect(load({ ...json, bufferViews: [{ ...view, byteOffset: 4 }] })).rejects.toThrow(/invalid fallback byte range/);
+    const compressedView = view.extensions[extension]!;
+    await expect(load({
+      ...json, bufferViews: [{ ...view, extensions: { [extension]: { ...compressedView, buffer: 1 } } }]
+    })).rejects.toThrow(/sources bytes from unavailable buffer 1/);
+    await expect(load({
+      ...json, buffers: [json.buffers[0], { byteLength: 36, extensions: { EXT_meshopt_compression: { fallback: true } } }]
+    })).rejects.toThrow(/conflicting meshopt fallback extensions/);
+    expect(meshoptDecoder).not.toHaveBeenCalled();
+  });
+
   it("names unsupported, failed readiness and invalid Meshopt descriptors", async () => {
     const descriptor = { bufferViewIndex: 9, count: 3, byteStride: 12, mode: "ATTRIBUTES" as const, filter: "NONE" as const };
     const source = new Uint8Array([1, 2, 3]);
@@ -540,6 +686,28 @@ describe("glTF compression decoder hooks", () => {
 
 function dataGLTF(gltf: unknown): string {
   return `data:model/gltf+json,${encodeURIComponent(JSON.stringify(gltf))}`;
+}
+
+function dataBuffer(bytes: Uint8Array): string {
+  return `data:application/octet-stream;base64,${Buffer.from(bytes).toString("base64")}`;
+}
+
+function dataGLB(json: unknown, binary: Uint8Array): string {
+  const jsonBytes = Buffer.from(JSON.stringify(json));
+  const jsonSize = Math.ceil(jsonBytes.length / 4) * 4;
+  const binSize = Math.ceil(binary.length / 4) * 4;
+  const glb = Buffer.alloc(28 + jsonSize + binSize);
+  glb.writeUInt32LE(0x46546c67, 0);
+  glb.writeUInt32LE(2, 4);
+  glb.writeUInt32LE(glb.length, 8);
+  glb.writeUInt32LE(jsonSize, 12);
+  glb.writeUInt32LE(0x4e4f534a, 16);
+  glb.fill(0x20, 20, 20 + jsonSize);
+  jsonBytes.copy(glb, 20);
+  glb.writeUInt32LE(binSize, 20 + jsonSize);
+  glb.writeUInt32LE(0x004e4942, 24 + jsonSize);
+  glb.set(binary, 28 + jsonSize);
+  return `data:model/gltf-binary;base64,${glb.toString("base64")}`;
 }
 
 function context() {

@@ -17,7 +17,7 @@ import { NATIVE_PROBE_WGSL } from "../shaders/advanced-lighting/native-probe.wgs
 import { NATIVE_VOXEL_WGSL } from "../shaders/advanced-lighting/native-voxel.wgsl";
 import { NATIVE_LIGHTMAP_WGSL } from "../shaders/advanced-lighting/native-lightmap.wgsl";
 import { PHOTOMETRIC_PROFILE_WGSL } from "../lighting/shaders/PhotometricProfile.wgsl";
-import { DEPTH_COVERAGE_FEATURE, PHOTOMETRIC_PROFILE_FEATURE, PROGRAM_LOG_DEPTH_FEATURE, depthCoverageUnsupportedReason } from "../program/ProgramFeatures";
+import { DEPTH_COVERAGE_FEATURE, PHOTOMETRIC_PROFILE_FEATURE, PROGRAM_LOG_DEPTH_FEATURE, depthCoverageUnsupportedReason, directLightLoopBound } from "../program/ProgramFeatures";
 import { PHYSICAL_LIGHTING_WGSL } from "./PhysicalLighting.wgsl";
 import { PRD07_WETNESS_WGSL } from "../atmosphere/shaders/wetness.wgsl";
 import { PRD07_FOG_WGSL_FIELDS, packPrd07FogWgslFields, prd07FogWgsl } from "../atmosphere/shaders/fog.wgsl";
@@ -129,7 +129,7 @@ export interface GeneratedPbrProgram {
   readonly diffuseTransmission: boolean;
   readonly diffuseTransmissionMap: boolean;
   readonly diffuseTransmissionColorMap: boolean;
-  readonly fog: "none" | "linear" | "exp2" | "height";
+  readonly fog: "none" | "linear" | "exp" | "exp2" | "height";
   readonly clipping: boolean;
   /** Staged per-member loop color; does not authorize batched execution. */
   readonly packedLoopColor: boolean;
@@ -273,7 +273,7 @@ function validateDescriptor(descriptor: GeneratedPbrDescriptor): { baseMap: bool
     unsupported("instancing", "invalid instance metadata or per-instance emissive color");
   }
   if (f.backgroundCoverage) unsupported("backgroundCoverage", "multiple output attachments");
-  if (f.fog !== "none" && f.fog !== "linear" && f.fog !== "exp2" && f.fog !== "height") unsupported("fog", `fog ${f.fog}`);
+  if (f.fog !== "none" && f.fog !== "linear" && f.fog !== "exp" && f.fog !== "exp2" && f.fog !== "height") unsupported("fog", `fog ${f.fog}`);
   if (f.diffuseModel !== "lambert" && f.diffuseModel !== "burley") unsupported("diffuseModel", `diffuse model ${f.diffuseModel}`);
   for (const [name, count] of Object.entries({ dir: f.lights.dir, point: f.lights.point, spot: f.lights.spot })) {
     if (![0, 1, 2, 4, 8].includes(count)) unsupported(`lights.${name}`, `invalid ${name} light bucket`);
@@ -466,9 +466,7 @@ function validateDescriptor(descriptor: GeneratedPbrDescriptor): { baseMap: bool
   const uv0 = Object.values(f.maps).some((map) => map?.uvSet === 0) || Object.values(lobeMaps).includes(0) || (advanced === "lightmap" && lightmapUv === 0) || standardSlotsUseUvSet(slots, 0);
   const uv1 = Object.values(f.maps).some((map) => map?.uvSet === 1) || Object.values(lobeMaps).includes(1) || (advanced === "lightmap" && lightmapUv === 1) || standardSlotsUseUvSet(slots, 1);
   const procedural = f.lights.hemisphere;
-  const totalLights = f.lights.dir + f.lights.point + f.lights.spot + f.lights.rect;
-  // Rectangle bucket 4 is capped and also represents any larger rect count.
-  const directBound = f.lights.clustered ? 0 : f.lights.rect === 4 || totalLights > 4 ? 16 : totalLights;
+  const directBound = directLightLoopBound(f.lights);
   if (ibl !== descriptor.lighting.iblReplacesIndirect || (ibl && (!descriptor.lighting.compilerLightingConjunction || active.get("prd02.ibl") !== true))) unsupported("lighting", "inconsistent IBL contributor metadata");
   if (ibl && f.environment !== "pmrem-cube") unsupported("environment", `environment ${f.environment} with the probe path`);
   if (!["none", "pmrem-cube", "equirect"].includes(f.environment)) unsupported("environment", `environment ${String(f.environment)}`);
@@ -490,7 +488,7 @@ function validateDescriptor(descriptor: GeneratedPbrDescriptor): { baseMap: bool
     USE_OCCLUSION_MAP: occlusionMap, USE_OCCLUSION_MAP_UV1: f.maps.occlusion?.uvSet === 1, USE_OCCLUSION_MAP_TRANSFORM: Boolean(f.maps.occlusion?.transform),
     USE_EMISSIVE_MAP: emissiveMap, USE_EMISSIVE_MAP_UV1: f.maps.emissive?.uvSet === 1, USE_EMISSIVE_MAP_TRANSFORM: Boolean(f.maps.emissive?.transform),
     DOUBLE_SIDED: f.doubleSided, SPECULAR_AA: f.specularAntialiasing, SHADOW_CONTACT: f.shadows.contact,
-    FOG_LINEAR: f.fog === "linear", FOG_EXP2: f.fog === "exp2" || f.fog === "height", FOG_HEIGHT: f.fog === "height", A3D_CLIPPING: f.features["a3d.clipping"] === true,
+    FOG_LINEAR: f.fog === "linear", FOG_EXP: f.fog === "exp", FOG_EXP2: f.fog === "exp2" || f.fog === "height", FOG_HEIGHT: f.fog === "height", A3D_CLIPPING: f.features["a3d.clipping"] === true,
     A3D_PHOTOMETRIC_PROFILE: photometric, A3D_DEPTH_COVERAGE: writesDepthCoverage, A3D_WETNESS: wetness,
     A3D_FOG: prd07Fog !== undefined, A3D_FOG_FROXEL_TIER: prd07Fog === "volumetric", A3D_PRD10_WIND: wind, A3D_PRD04_RIM: rim,
     A3D_INSTANCE_COLOR_EMISSIVE: instanceColorTarget, A3D_INSTANCE_EMISSIVE_ATTRIBUTE: emissiveTarget,
@@ -592,18 +590,14 @@ fn generatedSheenDirect(n: vec3f, v: vec3f, l: vec3f, color: vec3f, roughness: f
 }`;
 
 const DIRECT_LIGHT_WGSL = `struct GeneratedDirectLight { direction: vec3f, radiance: vec3f, };
-fn generatedDirectLight(colorIntensity: vec4f, positionRange: vec4f, directionKind: vec4f, spot: vec4f, twoSided: bool, world: vec3f) -> GeneratedDirectLight {
+fn generatedDirectLight(colorIntensity: vec4f, positionRange: vec4f, directionKind: vec4f, spot: vec4f, decay: f32, twoSided: bool, world: vec3f) -> GeneratedDirectLight {
   var light: GeneratedDirectLight;
   if (directionKind.w < 0.5) {
     light.direction = -directionKind.xyz; light.radiance = colorIntensity.rgb * colorIntensity.a; return light;
   }
   let offset = positionRange.xyz - world; let distanceToLight = max(length(offset), 0.0001);
   light.direction = offset / distanceToLight;
-  var attenuation = 1.0 / max(distanceToLight * distanceToLight, 0.01);
-  if (positionRange.w > 0.0) {
-    let window = clamp(1.0 - pow(distanceToLight / positionRange.w, 4.0), 0.0, 1.0);
-    attenuation *= window * window;
-  }
+  var attenuation = a3dPhysicalDistanceFalloff(distanceToLight, positionRange.w, decay);
   if (directionKind.w > 1.5) {
     let facing = dot(normalize(directionKind.xyz), normalize(world - positionRange.xyz));
     let cone = select(facing, abs(facing), twoSided);
@@ -1136,11 +1130,11 @@ fn generatedSkin4(joints: vec4f, weights: vec4f) -> mat4x4f {
     + generatedBone(joints.z) * weights.z + generatedBone(joints.w) * weights.w;
 }` : "";
   const morphWgsl = mode.morph ? `@group(0) @binding(49) var u_morphTextureTexture: texture_2d_array<f32>;
-fn generatedMorphFetch(vertex: u32, target: i32, attribute: i32) -> vec3f {
+fn generatedMorphFetch(vertex: u32, targetLayer: i32, attributeOffset: i32) -> vec3f {
   let width = i32(material.morph.y + 0.5);
-  let index = i32(vertex) * i32(material.morph.x + 0.5) + attribute;
+  let index = i32(vertex) * i32(material.morph.x + 0.5) + attributeOffset;
   let y = index / width; let x = index - y * width;
-  return textureLoad(u_morphTextureTexture, vec2i(x, y), target, 0).xyz;
+  return textureLoad(u_morphTextureTexture, vec2i(x, y), targetLayer, 0).xyz;
 }` : "";
   const vertex = `${MATERIAL_STRUCT}\n${FRAME_STRUCT}\n${ZERO_TO_ONE_PROJECTION_WGSL}\n${skinningWgsl}\n${morphWgsl}\n${mode.wind ? GENERATED_WIND_WGSL : ""}${standardSlotVertexDeclarationsWgsl(slots)}
 struct VertexOutput { @builtin(position) position: vec4f, @location(0) worldPosition: vec3f, @location(1) normal: vec3f, ${mode.uv0 ? "@location(2) uv: vec2f," : ""} ${mode.uv1 ? "@location(3) uv1: vec2f," : ""} ${mode.anisotropy || mode.tangent ? "@location(4) tangent: vec4f," : ""} ${instanceStream ? "@location(5) instanceColor: vec4f," : ""} ${instanceVolumeVaryings} ${f.vertexColors ? "@location(9) color: vec4f," : ""} ${clipping ? "@location(10) clipLocal: vec3f," : ""} };
@@ -1162,11 +1156,11 @@ fn generatedWorldNormal(normal: vec3f, transform: mat4x4f) -> vec3f {
   ${mode.tangent ? "var deformedTangent = tangent;" : ""}
   ${mode.morph ? `for (var i = 0u; i < ${mode.morph.maxActive}u; i += 1u) {
     if (i >= u32(material.morph.z)) { break; }
-    let target = i32(material.morphIndices[i / 4u][i % 4u] + 0.5);
+    let targetLayer = i32(material.morphIndices[i / 4u][i % 4u] + 0.5);
     let weight = material.morphWeights[i / 4u][i % 4u];
-    deformedPosition += generatedMorphFetch(vertexIndex, target, 0) * weight;
-    ${mode.morph.normals ? "deformedNormal += generatedMorphFetch(vertexIndex, target, 1) * weight;" : ""}
-    ${mode.morph.tangents ? "deformedTangent = vec4f(deformedTangent.xyz + generatedMorphFetch(vertexIndex, target, 2) * weight, deformedTangent.w);" : ""}
+    deformedPosition += generatedMorphFetch(vertexIndex, targetLayer, 0) * weight;
+    ${mode.morph.normals ? "deformedNormal += generatedMorphFetch(vertexIndex, targetLayer, 1) * weight;" : ""}
+    ${mode.morph.tangents ? "deformedTangent = vec4f(deformedTangent.xyz + generatedMorphFetch(vertexIndex, targetLayer, 2) * weight, deformedTangent.w);" : ""}
   }` : ""}
   ${mode.skinning ? `let weightSum = dot(weights, vec4f(1.0))${mode.skinning === 8 ? " + dot(weights1, vec4f(1.0))" : ""};
   if (weightSum > 0.0001) {
@@ -1450,24 +1444,26 @@ ${logDepth && !writesDepthCoverage ? "struct GeneratedLogDepthOutput { @location
     let positionRange = textureLoad(u_clusterLightDataTexture, vec2i(1, i32(index)), 0);
     let directionKind = textureLoad(u_clusterLightDataTexture, vec2i(2, i32(index)), 0);
     let spot = textureLoad(u_clusterLightDataTexture, vec2i(3, i32(index)), 0);
-    ${f.shadows.localShadows || f.lights.rect ? "let areaRight = textureLoad(u_clusterLightDataTexture, vec2i(4, i32(index)), 0);" : ""}
+    let areaRight = textureLoad(u_clusterLightDataTexture, vec2i(4, i32(index)), 0);
     let areaUp = textureLoad(u_clusterLightDataTexture, vec2i(5, i32(index)), 0);` : `if (f32(slot) >= material.direct.x) { break; }
     let index = slot; let colorIntensity = material.lights[index * 6u]; let positionRange = material.lights[index * 6u + 1u];
     let directionKind = material.lights[index * 6u + 2u]; let spot = material.lights[index * 6u + 3u];
-    ${f.shadows.localShadows || f.lights.rect ? "let areaRight = material.lights[index * 6u + 4u];" : ""}
+    let areaRight = material.lights[index * 6u + 4u];
     let areaUp = material.lights[index * 6u + 5u];`}
-    ${photometricProfile ? `var effectiveColorIntensity = colorIntensity;
+    ${photometricProfile ? `var decay = select(areaRight.x, 2.0, directionKind.w > 2.5);
+    var effectiveColorIntensity = colorIntensity;
     let photoOffsets = material.photometricOffsets[index];
     let photoMeta = material.photometricMeta[index];
     if (photoOffsets.w > 0.0) {
+      decay = 2.0;
       effectiveColorIntensity.a = a3dPhotometricCandela(u_a3dPhotometricAtlasTexture, vec4i(photoOffsets), vec2i(photoMeta.xy),
         photoMeta.zw, input.worldPosition - positionRange.xyz, directionKind.xyz);
-    }` : ""}
+    }` : "let decay = select(areaRight.x, 2.0, directionKind.w > 2.5);"}
     ${f.lights.rect ? `let sampleCount = select(1u, 4u, directionKind.w > 2.5);
     for (var sampleIndex = 0u; sampleIndex < sampleCount; sampleIndex += 1u) {
     var light: GeneratedDirectLight;
     if (directionKind.w > 2.5) { light = generatedRectLight(colorIntensity, positionRange, directionKind, spot, areaRight, areaUp, sampleIndex, input.worldPosition); }
-    else { light = generatedDirectLight(${photometricProfile ? "effectiveColorIntensity" : "colorIntensity"}, positionRange, directionKind, spot, areaUp.w > 0.5, input.worldPosition); }` : `var light = generatedDirectLight(${photometricProfile ? "effectiveColorIntensity" : "colorIntensity"}, positionRange, directionKind, spot, areaUp.w > 0.5, input.worldPosition);`}
+    else { light = generatedDirectLight(${photometricProfile ? "effectiveColorIntensity" : "colorIntensity"}, positionRange, directionKind, spot, decay, areaUp.w > 0.5, input.worldPosition); }` : `var light = generatedDirectLight(${photometricProfile ? "effectiveColorIntensity" : "colorIntensity"}, positionRange, directionKind, spot, decay, areaUp.w > 0.5, input.worldPosition);`}
     ${f.shadows.cascades || f.shadows.contact || pointShadow || spotShadow ? `let shadowKind = directionKind.w;
     let castsShadow = spot.z;` : ""}
     ${f.shadows.cascades ? `
@@ -1648,11 +1644,11 @@ ${logDepth && !writesDepthCoverage ? "struct GeneratedLogDepthOutput { @location
   indirectDiffuse = mix(directDiffuse + indirectDiffuse, transmitted, clamp(material.transmission.x${mode.lobeMaps.transmission !== undefined ? " * transmissionSample" : ""}, 0.0, 1.0));
   directDiffuse = vec3f(0.0);` : ""}${standardSlotLightMapWgsl(slots, physicalIndirect, packedArgument, mode.occlusionMap)}
   let ${f.fog === "none" && !mode.prd07Fog ? "color" : "unfoggedColor"} = clamp(directDiffuse + directSpecular + indirectDiffuse + indirectSpecular + ${mode.instanceEmissive ? "(" : ""}material.emissive.rgb * material.emissive.a${mode.emissiveMap ? " * emissiveSample" : ""}${mode.rim ? " + material.rim.rgb * (material.rim.a * pow(1.0 - clamp(dot(n, view), 0.0, 1.0), max(material.rimParams.x, 0.01)))" : ""}${mode.instanceEmissive ? ") * input.instanceColor.rgb" : ""}, vec3f(0.0), vec3f(65504.0));
-  ${mode.prd07Fog ? "let color = a3dPrd07ApplyFog(unfoggedColor, input.worldPosition);" : ""}
-  ${f.fog !== "none" && !mode.prd07Fog ? `let fogDepth = select(input.position.z, 1.0 - input.position.z, frame.projection[2][2] > 0.0) / input.position.w; // reversed depth (P22 > 0) keeps the standard reading, as a3d.reversedFogDepth does on WebGL2
-  ${f.fog === "linear" ? "let fogAmount = clamp((fogDepth - material.fogParams.x) / max(material.fogParams.y - material.fogParams.x, 0.0001), 0.0, 1.0);" : `let fogDensity = material.fogParams.z${f.fog === "height" ? " * exp(-max(input.worldPosition.y, 0.0) * material.fogParams.w)" : ""};
+  ${mode.prd07Fog ? "let color = a3dPrd07ApplyFog(unfoggedColor, input.worldPosition, max(-(frame.view * vec4f(input.worldPosition, 1.0)).z, 0.0));" : ""}
+  ${f.fog !== "none" && !mode.prd07Fog ? `let fogDepth = -(frame.view * vec4f(input.worldPosition, 1.0)).z;
+  ${f.fog === "linear" ? "let fogAmount = smoothstep(0.0, 1.0, (fogDepth - material.fogParams.x) / max(material.fogParams.y - material.fogParams.x, 0.0001));" : `let fogDensity = material.fogParams.z${f.fog === "height" || f.fog === "exp" ? " * exp(-max(input.worldPosition.y, 0.0) * material.fogParams.w)" : ""};
   let fogDistance = fogDensity * fogDepth;
-  let fogAmount = clamp(1.0 - exp(-fogDistance * fogDistance), 0.0, 1.0);`}
+  let fogAmount = ${f.fog === "exp" ? "1.0 - exp(-max(fogDistance, 0.0))" : "clamp(1.0 - exp(-fogDistance * fogDistance), 0.0, 1.0)"};`}
   let color = mix(unfoggedColor, material.fogColor.rgb, fogAmount);` : ""}
   ${fraction ? "let luma = vec3f(0.2126, 0.7152, 0.0722); let alpha = 2.0 + clamp(dot(indirectDiffuse + indirectSpecular, luma) / max(dot(clamp(color, vec3f(0.0), vec3f(65504.0)), luma), 0.0001), 0.0, 1.0);" : `let alpha = ${f.alphaMode === "blend" ? "base.a" : mode.alphaToCoverage ? "a3dCoverage" : "1.0"};`}
   ${clipping ? "if (!generatedClipRetains(input.worldPosition, input.clipLocal)) { discard; }" : ""}

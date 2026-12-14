@@ -14,4 +14,10 @@ export class ArcCurve extends EllipseCurve {
   ) {
     super(aX, aY, aRadius, aRadius, aStartAngle, aEndAngle, aClockwise);
   }
+
+  override clone(): this {
+    const copy = new ArcCurve(this.aX, this.aY, this.xRadius, this.aStartAngle, this.aEndAngle, this.aClockwise);
+    copy.arcLengthDivisions = this.arcLengthDivisions;
+    return copy as this;
+  }
 }

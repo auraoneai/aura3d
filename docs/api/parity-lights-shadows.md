@@ -60,8 +60,8 @@ By default the quality tier decides how many spot and point lights cast a shadow
 
 `lighting.maxShadowedLights` (a whole number, capped at 6) replaces that budget. Each shadowed spot or point light then gets its own block
 of the atlas. A point light's six cube faces share one block, so six lights fit, and the atlas grows from 1024 px up
-to 4096 px as needed. Lights beyond the budget, or lights that do not fit in a 4096 px atlas, render unshadowed and
-are listed in `app.lighting.diagnostics().droppedFeatures`.
+to 4096 px as needed. Lights beyond the caster budget render unshadowed. For selected casters, the active renderer
+reports atlas allocation failures as `shadow.localLight:<index>` in `app.lighting.diagnostics().droppedFeatures`.
 
 ```ts
 import { createAuraApp, lights, material, primitives, scene } from "@aura3d/engine";
@@ -208,6 +208,10 @@ Limit: it cannot be set on the materials of a loaded model.
 
 ## Contact-hardening soft shadows: `shadow.contactHardening`
 
+For directional shadows on the forward renderer, a nonzero `shadow.bias` is a signed offset
+subtracted from the receiver's normalized depth before comparison. Invert the sign when porting
+a three.js directional shadow bias. Omit the option or use `0` for Aura3D's automatic offset.
+
 A fixed filter kernel makes a shadow equally soft everywhere. With `contactHardening: true` on a directional light,
 each receiver searches the shadow map for the occluders around it and filters with a radius proportional to their
 distance. The shadow is sharp where the caster touches the receiver and soft far from it.
@@ -273,6 +277,12 @@ Limits: directional lights only. `material.pbr` and its presets are the receiver
 
 ## Per-material fog opt-out: `fog: false`
 
+Linear, exponential and exponential-squared forward fog use camera-space depth in supported material
+programs. Linear fog eases between `near` and `far` with the r187 smoothstep response. Fog is mixed
+in scene-linear color before Aura3D's output transform. Explicit `linear`, `exp`, and `exp2`
+scene fog modes default to zero height falloff. Set `heightFalloff` to author a height multiplier
+on the legacy environment fog path.
+
 `fog: false` keeps a material out of the scene fog (three.js `material.fog = false`). It already worked on the
 classic materials and on `material.custom`; it now also works on `material.pbr` and its presets, where the scene fog
 of `effects.fog` used to be applied regardless.
@@ -290,17 +300,18 @@ Measured on WebGL2 and WebGPU with dense red fog over two white boxes: the box t
 and the box with `fog: false` reads rgb(209, 209, 209), the same as in the scene without fog. A material that opts
 out draws with the fog-free program, so the option adds no cost.
 
-## Point-light falloff: what was checked, and one known gap
+## Point and spot falloff
 
-This step added no falloff option, but it rendered the existing ones on both back ends:
+The point-light fixture measures these controls on WebGL2 and WebGPU:
 
 | Option of `lights.point` | Result |
 |---|---|
 | default falloff | Inverse square. At 1, 2 and 3 world units along a floor 1 unit below the light, the floor receives 0.35, 0.09 and 0.03 of the value under the light |
 | `distance` | The cutoff: with `distance: 2` the floor 2 units along is black |
 | `power` (lumens) | Sets the intensity and wins over `intensity`: `power: 8 * Math.PI` renders the same frame as `intensity: 2` |
-| `decay` | Not read. `decay: 1` renders exactly like the default on WebGL2 and on WebGPU |
+| `decay` | Sets the distance exponent. Use `2` for inverse square, `1` for inverse distance, and `0` for the range window alone |
 
-`decay` is accepted by `lights.point` and `lights.spot` and has no effect. It was left that way here because 14
-lights in this repository's games and examples set a `decay` other than 2 and would change brightness. Use
-`distance` and `intensity` to shape a light's reach.
+`lights.point`, `lights.spot`, and the scene-level `PointLight` and `SpotLight` use the authored exponent.
+Generated shaders keep inverse-square attenuation when they sample a photometric profile in absolute candelas.
+Older scenes that relied on the previous fixed falloff can set `decay: 2` to restore it. To keep an authored
+exponent, retune intensity at the intended subject distance and check nearby and distant surfaces in the same shot.

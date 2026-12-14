@@ -16,6 +16,8 @@ export interface PerspectiveCameraOptions {
   filmGauge?: number;
   /** Horizontal lens shift in millimetres. */
   filmOffset?: number;
+  /** "film" applies the r187 near-plane shift. "frustum" preserves native framing and is the default. */
+  filmOffsetMode?: "film" | "frustum";
   depth?: ProjectionOptions;
   viewOffset?: CameraViewOffset;
   /** Magnification of the picture: 2 shows half the width and height. Defaults to 1. */
@@ -67,6 +69,7 @@ export class PerspectiveCamera extends Camera {
   focalLength?: number;
   filmGauge: number;
   filmOffset: number;
+  filmOffsetMode: NonNullable<PerspectiveCameraOptions["filmOffsetMode"]>;
   /**
    * Magnification of the picture. 2 shows half the width and height of the scene, so objects
    * look twice as large; the field of view you set is not changed. Call `updateCameraMatrices()`
@@ -106,6 +109,7 @@ export class PerspectiveCamera extends Camera {
     this.focalLength = options.focalLength;
     this.filmGauge = options.filmGauge ?? 35;
     this.filmOffset = options.filmOffset ?? 0;
+    this.filmOffsetMode = options.filmOffsetMode ?? "frustum";
     this.zoom = options.zoom ?? 1;
     this.focus = options.focus ?? 10;
     this.updateCameraMatrices();
@@ -149,13 +153,24 @@ export class PerspectiveCamera extends Camera {
     const fovYRadians = this.fovYRadians;
     validatePerspectiveProjection(fovYRadians, aspect, this.near, this.far, this.depth.mode);
     if (!Number.isFinite(this.zoom) || !(this.zoom > 0)) throw new ValidationError("CAMERA_ZOOM", "Perspective zoom must be finite and positive.");
-    const top = this.near * Math.tan(fovYRadians / 2) / this.zoom;
+    const [left, right, bottom, top] = this.viewWindow(this.near, fovYRadians, aspect);
+    return frustumMat4(left, right, bottom, top, this.near, this.far, this.depth);
+  }
+
+  private viewWindow(distance: number, fovYRadians: number, aspect: number): [number, number, number, number] {
+    if (this.filmOffsetMode !== "film" && this.filmOffsetMode !== "frustum") {
+      throw new ValidationError("CAMERA_FILM", "Perspective film offset mode must be 'film' or 'frustum'.");
+    }
+    const top = distance * Math.tan(fovYRadians / 2) / this.zoom;
     const halfWidth = top * aspect;
-    // Lens shift is a fraction of the physical film width, scaled to the
-    // width of the near-plane window (equivalently near * offset / focal).
-    const shift = 2 * halfWidth * this.filmOffset / this.getFilmWidth();
-    const [left, right, bottom, croppedTop] = applyCameraViewOffset(-halfWidth + shift, halfWidth + shift, -top, top, this.viewOffset);
-    return frustumMat4(left, right, bottom, croppedTop, this.near, this.far, this.depth);
+    const filmWidth = this.filmGauge * Math.min(aspect, 1);
+    if (this.filmOffsetMode === "film") {
+      const [left, right, bottom, croppedTop] = applyCameraViewOffset(-halfWidth, halfWidth, -top, top, this.viewOffset);
+      const shift = distance * this.filmOffset / filmWidth;
+      return [left + shift, right + shift, bottom, croppedTop];
+    }
+    const shift = 2 * halfWidth * this.filmOffset / filmWidth;
+    return applyCameraViewOffset(-halfWidth + shift, halfWidth + shift, -top, top, this.viewOffset);
   }
 
   /** Film dimensions describe the same physical aperture in landscape and portrait views. */
@@ -209,11 +224,7 @@ export class PerspectiveCamera extends Camera {
    */
   getViewBounds(distance: number): PerspectiveViewBounds {
     if (!Number.isFinite(distance)) throw new ValidationError("CAMERA_VIEW_DISTANCE", "View distance must be finite.");
-    const aspect = this.projectionAspect();
-    const top = Math.tan(this.fovYRadians / 2) / this.zoom;
-    const halfWidth = top * aspect;
-    const shift = 2 * halfWidth * this.filmOffset / this.getFilmWidth();
-    const [left, right, bottom, croppedTop] = applyCameraViewOffset(-halfWidth + shift, halfWidth + shift, -top, top, this.viewOffset);
+    const [left, right, bottom, croppedTop] = this.viewWindow(1, this.fovYRadians, this.projectionAspect());
     return { min: [left * distance, bottom * distance], max: [right * distance, croppedTop * distance] };
   }
 

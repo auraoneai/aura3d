@@ -8,7 +8,7 @@
  * The assertions are about the node graph and parameter values that Web Audio
  * would then render. No sound was played or measured.
  */
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { Scene } from "@aura3d/scene";
 import {
   AudioAnalyser,
@@ -16,6 +16,7 @@ import {
   AudioContextManager,
   AudioListener,
   AudioSource,
+  AudioSystem,
   PositionalEmitter,
   SceneAudioBridge,
   computeConeGain,
@@ -135,6 +136,44 @@ describe("AudioSource filters", () => {
     expect(voices).toHaveLength(2);
     expect(voices[0]!.outputs).toEqual([]);
     expect(pathsToDestination(voices[1]!, context.destination)).toEqual([["buffer-source", "low", "gain", "destination"]]);
+  });
+
+  it("rolls back newly connected filters if a later connection fails during playback", () => {
+    const context = new GraphContext();
+    const old = labelled(context, "old");
+    const staged = labelled(context, "staged");
+    const incompatible = labelled(new GraphContext(), "incompatible");
+    vi.spyOn(incompatible, "connect").mockImplementation(() => { throw new Error("different context"); });
+    const source = new AudioSource({ context: context.like, clip: clip(), filters: [asNode(old)] });
+    source.play();
+    const voice = context.ofKind<GraphBufferSource>("buffer-source")[0]!;
+    expect(() => source.setFilters([asNode(staged), asNode(incompatible)])).toThrow("different context");
+    expect(source.getFilters()).toEqual([old]);
+    expect(pathsToDestination(voice, context.destination)).toEqual([["buffer-source", "old", "gain", "destination"]]);
+    expect(staged.outputs).toEqual([]);
+    expect(voice.stopped).toBe(0);
+  });
+
+  it("rejects incompatible filters before touching caller-owned connections", () => {
+    const context = new GraphContext();
+    const first = labelled(context, "first");
+    const second = labelled(context, "second");
+    first.connect(second);
+    const connect = vi.spyOn(first, "connect");
+    const foreignContext = new GraphContext();
+    const foreign = Object.assign(labelled(foreignContext, "foreign"), { context: foreignContext });
+    vi.spyOn(second, "connect").mockImplementationOnce(() => { throw new DOMException("different context", "InvalidAccessError"); });
+    const sink = Object.assign(new GraphNode("sink"), { numberOfOutputs: 0 });
+    const source = new AudioSource({ context: context.like, clip: clip() });
+    source.play();
+
+    expect(() => source.setFilters([asNode(first), asNode(second), asNode(foreign)])).toThrow(/different context/);
+    expect(first.outputs).toEqual([second]);
+    expect(() => source.setFilters([asNode(first), asNode(second), asNode(sink)])).toThrow(/input and output/);
+    expect(connect).not.toHaveBeenCalled();
+    expect(first.outputs).toEqual([second]);
+    const voice = context.ofKind<GraphBufferSource>("buffer-source")[0]!;
+    expect(pathsToDestination(voice, context.destination)).toEqual([["buffer-source", "gain", "destination"]]);
   });
 
   it("keeps a filter's other connections: only the links the source made are removed", () => {
@@ -405,6 +444,23 @@ describe("AudioListener master volume and filter", () => {
     expect(new AudioListener().timeDelta).toBe(0);
   });
 
+  it("keeps the active master filter if its replacement cannot reach the destination", () => {
+    const context = new GraphContext();
+    const listener = new AudioListener({ context: context.like });
+    const input = listener.getInput() as unknown as GraphGain;
+    const meter = new GraphNode("meter");
+    input.connect(meter);
+    const current = labelled(context, "current");
+    const incompatible = labelled(new GraphContext(), "incompatible");
+    vi.spyOn(incompatible, "connect").mockImplementation(() => { throw new Error("different context"); });
+    listener.setFilter(asNode(current));
+    expect(() => listener.setFilter(asNode(incompatible))).toThrow("different context");
+    expect(listener.getFilter()).toBe(current);
+    expect(pathsToDestination(input, context.destination)).toEqual([["gain", "current", "destination"]]);
+    listener.dispose();
+    expect(input.outputs).toEqual([meter]);
+  });
+
   it("dispose disconnects the master path and keeps the pose API usable", () => {
     const context = new GraphContext();
     const listener = new AudioListener({ context: context.like });
@@ -513,6 +569,20 @@ describe("PositionalEmitter parameter setters", () => {
       ["buffer-source", "gain", "biquad", "panner", "gain", "destination"]
     ]);
   });
+
+  it("reports a partial spatialization failure and keeps the authored rate with Doppler disabled", () => {
+    const context = new GraphContext();
+    vi.spyOn(context, "createBiquadFilter").mockImplementation(() => { throw new Error("filter unavailable"); });
+    const emitter = new PositionalEmitter({ context: context.like, clip: clip(), doppler: { enabled: false } });
+    emitter.source.playbackRate = 1.5;
+    emitter.play();
+    const evidence = emitter.update({ x: 5, y: 0, z: 0 });
+    expect(evidence).toMatchObject({ connected: false, spatializationError: "filter unavailable", dopplerShift: 1 });
+    expect(emitter.source.playbackRate).toBe(1.5);
+    expect(context.ofKind<GraphBufferSource>("buffer-source")[0]!.playbackRate.value).toBe(1.5);
+    expect(context.ofKind<GraphPanner>("panner")[0]!.outputs).toEqual([]);
+    emitter.dispose();
+  });
 });
 
 describe("SceneAudioBridge.bindEmitter", () => {
@@ -536,6 +606,8 @@ describe("SceneAudioBridge.bindEmitter", () => {
     const panner = context.ofKind<GraphPanner>("panner")[0]!;
     expect([panner.positionX.value, panner.positionY.value, panner.positionZ.value]).toEqual([10, 2, 0]);
     expect(emitter.position).toEqual({ x: 10, y: 2, z: 0 });
+    expect(emitter.pose.position).toEqual({ x: 10, y: 2, z: 0 });
+    expect(emitter.pose.orientation.x).toBeCloseTo(-1, 12);
     expect(panner.orientationX.value).toBeCloseTo(-1, 12);
     expect(panner.orientationY.value).toBeCloseTo(0, 12);
     expect(panner.orientationZ.value).toBeCloseTo(0, 12);
@@ -572,6 +644,65 @@ describe("SceneAudioBridge.bindEmitter", () => {
 });
 
 describe("AudioContextManager context getter and setter", () => {
+  it("moves the managed mixer routes to the replacement context and keeps unrelated edges", async () => {
+    const first = new GraphContext();
+    const second = new GraphContext();
+    const system = new AudioSystem({ context: first.like, airplayKeepalive: false, audioSessionType: false });
+    const original = system.mixer;
+    const sfx = original.createBus("sfx");
+    original.createBus("voice", sfx.input).setVolume(0.4);
+    original.createBus("monitor", sfx.output);
+    original.master.mute();
+    const originalOutput = sfx.output as unknown as GraphNode;
+    const otherSink = new GraphNode("caller-tap");
+    originalOutput.connect(otherSink);
+
+    system.contextManager.setContext(second.like);
+    const replacement = system.mixer;
+    const voice = replacement.getBus("voice");
+    expect(replacement).not.toBe(original);
+    expect(replacement.master.isMuted).toBe(true);
+    expect(voice.volume).toBe(0.4);
+    expect(pathsToDestination(voice.input as unknown as GraphNode, second.destination)).toEqual([
+      ["gain", "gain", "gain", "gain", "gain", "gain", "destination"]
+    ]);
+    expect(pathsToDestination(replacement.getBus("monitor").input as unknown as GraphNode, second.destination)).toEqual([
+      ["gain", "gain", "gain", "gain", "gain", "destination"]
+    ]);
+    expect(originalOutput.outputs).toEqual([otherSink]);
+    expect(pathsToDestination(original.master.input as unknown as GraphNode, first.destination)).toEqual([]);
+    await system.dispose();
+    expect(first.state).toBe("running");
+    expect(second.state).toBe("running");
+  });
+
+  it("keeps the previous mixer active when the replacement cannot build its routes", async () => {
+    const first = new GraphContext();
+    const second = new GraphContext();
+    const system = new AudioSystem({ context: first.like, airplayKeepalive: false, audioSessionType: false });
+    const mixer = system.mixer;
+    const bus = mixer.createBus("voice");
+    const replacementInput = new GraphGain();
+    vi.spyOn(second, "createGain")
+      .mockImplementationOnce(() => replacementInput)
+      .mockImplementationOnce(() => new GraphGain())
+      .mockImplementationOnce(() => { throw new Error("create gain failed"); });
+    expect(() => system.contextManager.setContext(second.like)).toThrow(/create gain failed/);
+    expect(system.contextManager.context).toBe(first);
+    expect(first.stateListenerCount).toBe(1);
+    expect(second.stateListenerCount).toBe(0);
+    expect(system.mixer).toBe(mixer);
+    expect(pathsToDestination(bus.input as unknown as GraphNode, first.destination)).toHaveLength(1);
+    expect(replacementInput.outputs).toEqual([]);
+
+    const borrowedDestination = first.createGain();
+    mixer.createBus("external", asNode(borrowedDestination));
+    expect(() => system.contextManager.setContext(second.like)).toThrow(/bus "external"/);
+    expect(system.mixer).toBe(mixer);
+    expect(system.contextManager.context).toBe(first);
+    await system.dispose();
+  });
+
   it("setContext adopts a caller-owned context without closing the previous one", async () => {
     const first = new GraphContext();
     const second = new GraphContext();
@@ -597,8 +728,25 @@ describe("AudioContextManager context getter and setter", () => {
     expect(second.state).toBe("suspended");
     expect(manager.state).toBe("suspended");
     await manager.dispose();
-    expect(second.state).toBe("closed");
+    expect(second.state).toBe("suspended");
+    expect(second.stateListenerCount).toBe(0);
     expect(first.state).toBe("closed");
+    expect(manager.state).toBe("closed");
+  });
+
+  it("closes its own context exactly once after swapping to a borrowed context", async () => {
+    const created = new GraphContext();
+    const borrowed = new GraphContext();
+    const close = vi.spyOn(created, "close");
+    const manager = new AudioContextManager({ createContext: () => created.like, airplayKeepalive: false, audioSessionType: false });
+    expect(manager.context).toBe(created);
+    manager.setContext(borrowed.like);
+    expect(created.state).toBe("running");
+    await Promise.all([manager.dispose(), manager.dispose()]);
+    expect(close).toHaveBeenCalledTimes(1);
+    expect(created.state).toBe("closed");
+    expect(borrowed.state).toBe("running");
+    expect(() => manager.context).toThrow(/disposed/);
   });
 
   it("reports a suspended adopted context as locked and rejects closed or invalid ones", async () => {
@@ -615,6 +763,32 @@ describe("AudioContextManager context getter and setter", () => {
     expect(() => manager.setContext({} as never)).toThrow(/audio context/);
     expect(manager.context).toBe(suspended);
     await manager.dispose();
+  });
+
+  it("resumes when the tab becomes visible before the background suspend finishes", async () => {
+    const document = new EventTarget() as EventTarget & { hidden: boolean };
+    document.hidden = false;
+    vi.stubGlobal("document", document);
+    const context = new GraphContext();
+    let completeSuspension!: () => void;
+    vi.spyOn(context, "suspend").mockImplementation(() => new Promise((resolve) => {
+      completeSuspension = () => { context.setState("suspended"); resolve(); };
+    }));
+    const resume = vi.spyOn(context, "resume");
+    const manager = new AudioContextManager({ context: context.like, airplayKeepalive: false, audioSessionType: false });
+    try {
+      document.hidden = true;
+      document.dispatchEvent(new Event("visibilitychange"));
+      document.hidden = false;
+      document.dispatchEvent(new Event("visibilitychange"));
+      expect(resume).not.toHaveBeenCalled();
+      completeSuspension();
+      expect(resume).toHaveBeenCalledOnce();
+      expect(context.state).toBe("running");
+    } finally {
+      await manager.dispose();
+      vi.unstubAllGlobals();
+    }
   });
 
   it("the static getter and setter share one context across the page", async () => {
@@ -676,7 +850,14 @@ describe("AudioContextManager context getter and setter", () => {
     expect([added, removed]).toEqual([1, 1]);
     expect(() => manager.unlockOnGesture(undefined)()).not.toThrow();
     expect(context.state).toBe("suspended");
+    const removeOnDispose = manager.unlockOnGesture({
+      addEventListener: () => { added += 1; },
+      removeEventListener: () => { removed += 1; }
+    }, ["keydown"]);
     await manager.dispose();
+    expect([added, removed]).toEqual([2, 2]);
+    removeOnDispose();
+    expect(removed).toBe(2);
   });
 });
 

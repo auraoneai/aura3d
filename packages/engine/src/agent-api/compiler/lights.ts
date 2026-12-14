@@ -8,7 +8,7 @@ import { parseHrefCached } from "../../contracts/urlCache.js";
 import { colorToLinearRgb, multiplyRgb } from "../colorUtils.js";
 import { parseAuraColor } from "../color.js";
 import { clampNumber, normalizedDirection, productionRuntimeLightDirection, quaternionFromForwardDirection } from "../compiler/observations.js";
-import { normalize3 } from "../sceneMath.js";
+import { normalize3, rectBasisFromDirection } from "../sceneMath.js";
 import { runtimeNodeEffectiveVisibility, runtimeNodeHandleForSceneNode } from "../app/runtimeNodes.js";
 import { sourceSceneNodeOf } from "./sceneGraph.js";
 import { setLiveLightReader } from "./liveLines.js";
@@ -172,6 +172,8 @@ export function createProductionRuntimeCollectedLight(
   source.transform.setPosition(...descriptor.position);
   if (source instanceof PointLight || source instanceof SpotLight) {
     source.range = Math.max(0.001, descriptor.range);
+    const decay = descriptor.decay ?? 2;
+    if (Number.isFinite(Math.fround(decay))) source.decay = decay;
   }
   if (source instanceof RectAreaLight) {
     source.width = descriptor.authoredWidth ?? 1;
@@ -1291,24 +1293,4 @@ function updateEnvironmentLightNode(
   state.shown = { ...state.shown, color, intensity };
   mutable.intensity = handle.visible === false ? 0 : intensity;
   mutable.color = state.color ? rgbToHex(color) : state.nodeBase.color;
-}
-
-/** Orthonormal (right, up) spanning the plane ⊥ direction (default up +Y). */
-function rectBasisFromDirection(direction: readonly [number, number, number]): {
-  readonly right: readonly [number, number, number];
-  readonly up: readonly [number, number, number];
-} {
-  const [dx, dy, dz] = normalize3(direction);
-  const refY: readonly [number, number, number] = Math.abs(dy) > 0.999 ? [1, 0, 0] : [0, 1, 0];
-  const right = normalize3([
-    refY[1] * dz - refY[2] * dy,
-    refY[2] * dx - refY[0] * dz,
-    refY[0] * dy - refY[1] * dx
-  ]);
-  const up = normalize3([
-    dy * right[2] - dz * right[1],
-    dz * right[0] - dx * right[2],
-    dx * right[1] - dy * right[0]
-  ]);
-  return { right, up };
 }

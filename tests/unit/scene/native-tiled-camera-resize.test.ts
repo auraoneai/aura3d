@@ -127,35 +127,35 @@ describe("orthographic full-image tile aspect", () => {
     const options = { left: -5, right: 3, bottom: -2, top: 2, near: 0, far: 20, zoom: 2 };
     const camera = new OrthographicCamera({ ...options, viewOffset: leftTile });
     expect([camera.left, camera.right, camera.bottom, camera.top]).toEqual([-5, 3, -2, 2]);
-    expect(project(camera.projectionMatrix, -2.5, 0, -1)[0]).toBeCloseTo(-1, 7);
-    expect(project(camera.projectionMatrix, -0.5, 0, -1)[0]).toBeCloseTo(1, 7);
+    expect(project(camera.projectionMatrix, -3, 0, -1)[0]).toBeCloseTo(-1, 7);
+    expect(project(camera.projectionMatrix, -1, 0, -1)[0]).toBeCloseTo(1, 7);
     camera.clearViewOffset();
-    expect(project(camera.projectionMatrix, -2.5, 0, -1)[0]).toBeCloseTo(-1, 7);
-    expect(project(camera.projectionMatrix, 1.5, 0, -1)[0]).toBeCloseTo(1, 7);
+    expect(project(camera.projectionMatrix, -3, 0, -1)[0]).toBeCloseTo(-1, 7);
+    expect(project(camera.projectionMatrix, 1, 0, -1)[0]).toBeCloseTo(1, 7);
     camera.setViewOffset(rightTile);
-    expect(project(camera.projectionMatrix, -0.5, 0, -1)[0]).toBeCloseTo(-1, 7);
-    expect(project(camera.projectionMatrix, 1.5, 0, -1)[0]).toBeCloseTo(1, 7);
+    expect(project(camera.projectionMatrix, -1, 0, -1)[0]).toBeCloseTo(-1, 7);
+    expect(project(camera.projectionMatrix, 1, 0, -1)[0]).toBeCloseTo(1, 7);
     expect([camera.left, camera.right, camera.bottom, camera.top]).toEqual([-5, 3, -2, 2]);
   });
 
   it.each([
-    { mode: "fit-vertical" as const, bounds: [-1, 3, -1, 1], edge: -0.5, seam: 0.5 },
-    { mode: "fit-horizontal" as const, bounds: [-2, 4, -1.5, 1.5], edge: -1, seam: 0.5 },
-    { mode: "preserve-frustum" as const, bounds: [-2, 4, -1.5, 1.5], edge: -1, seam: 0.5 }
-  ])("fits the full frustum before a tile crop for $mode", ({ mode, bounds, edge, seam }) => {
+    { mode: "fit-vertical" as const, bounds: [-1, 3, -1, 1], edge: 0, farEdge: 2 },
+    { mode: "fit-horizontal" as const, bounds: [-2, 4, -1.5, 1.5], edge: -0.5, farEdge: 2.5 },
+    { mode: "preserve-frustum" as const, bounds: [-2, 4, -1.5, 1.5], edge: -0.5, farEdge: 2.5 }
+  ])("fits the full frustum before a tile crop for $mode", ({ mode, bounds, edge, farEdge }) => {
     const camera = new OrthographicCamera({ left: -2, right: 4, bottom: -1, top: 1, near: 0, far: 20,
       zoom: 2, resizeMode: mode, viewOffset: leftTile });
     camera.resize(400, 400);
     expect([camera.left, camera.right, camera.bottom, camera.top]).toEqual(bounds);
     expect(project(camera.projectionMatrix, edge, 0, -1)[0]).toBeCloseTo(-1, 7);
-    expect(project(camera.projectionMatrix, seam, 0, -1)[0]).toBeCloseTo(1, 7);
+    expect(project(camera.projectionMatrix, 1, 0, -1)[0]).toBeCloseTo(1, 7);
     expectIdentityProduct(camera.projectionMatrix, camera.projectionMatrixInverse);
     camera.resize(1000, 1000);
     expect([camera.left, camera.right, camera.bottom, camera.top]).toEqual(bounds);
     camera.clearViewOffset();
     expect([camera.left, camera.right, camera.bottom, camera.top]).toEqual(bounds);
-    expect(project(camera.projectionMatrix, bounds[0]! / 2, 0, -1)[0]).toBeCloseTo(-1, 7);
-    expect(project(camera.projectionMatrix, bounds[1]! / 2, 0, -1)[0]).toBeCloseTo(1, 7);
+    expect(project(camera.projectionMatrix, edge, 0, -1)[0]).toBeCloseTo(-1, 7);
+    expect(project(camera.projectionMatrix, farEdge, 0, -1)[0]).toBeCloseTo(1, 7);
   });
 
   it.each([

@@ -67,6 +67,8 @@ export abstract class Interpolant<TSettings extends object = Record<string, neve
   /** Settings used for every field `settings` leaves out. */
   defaultSettings: TSettings = {} as TSettings;
 
+  /** Optional evaluation keys and their indices into the original samples. */
+  protected evaluationKeys?: { readonly positions: readonly number[]; readonly indices: readonly number[] };
   private cachedIndex = 0;
   private preparedIndex = -1;
 
@@ -94,14 +96,15 @@ export abstract class Interpolant<TSettings extends object = Record<string, neve
    * const position = [value[0], value[1], value[2]]; // [2, 4, 6]
    */
   evaluate(t: number): InterpolantBuffer {
-    const positions = this.parameterPositions;
+    const keys = this.evaluationKeys;
+    const positions = keys?.positions ?? this.parameterPositions;
     const count = positions.length;
     if (count === 0) throw new RangeError("Interpolant has no keys");
     // i1 is the first key strictly after t, so key i1 - 1 is the last key at or before t.
-    const i1 = this.upperBound(t, count);
+    const i1 = this.upperBound(t, positions);
     this.cachedIndex = i1;
-    if (i1 === 0) return this.copySampleValue(0);
-    if (i1 === count) return this.copySampleValue(count - 1);
+    if (i1 === 0) return this.copySampleValue(keys?.indices[0] ?? 0);
+    if (i1 === count) return this.copySampleValue(keys?.indices[count - 1] ?? count - 1);
     const t0 = positions[i1 - 1]!, t1 = positions[i1]!;
     if (i1 !== this.preparedIndex) {
       this.preparedIndex = i1;
@@ -155,8 +158,8 @@ export abstract class Interpolant<TSettings extends object = Record<string, neve
   }
 
   /**
-   * Blend the samples of keys `i1 - 1` and `i1` for `t0 <= t < t1` into
-   * `resultBuffer`. Subclasses implement the interpolation here.
+   * Blend the samples of evaluation keys `i1 - 1` and `i1` for `t0 <= t < t1`
+   * into `resultBuffer`. Unless overridden via `evaluationKeys`, these are the original keys.
    */
   protected abstract interpolate(i1: number, t0: number, t: number, t1: number): InterpolantBuffer;
 
@@ -165,8 +168,8 @@ export abstract class Interpolant<TSettings extends object = Record<string, neve
     // Nothing to prepare by default.
   }
 
-  private upperBound(t: number, count: number): number {
-    const positions = this.parameterPositions;
+  private upperBound(t: number, positions: InterpolantSamples): number {
+    const count = positions.length;
     // Playback usually stays in the interval of the previous call or moves to the next one.
     const cached = this.cachedIndex;
     if (cached > 0 && cached < count && positions[cached - 1]! <= t) {
@@ -243,7 +246,8 @@ interface TangentTerm {
 }
 
 /**
- * Smooth cubic spline through every key. Between two keys it is the cubic
+ * Smooth cubic spline through every distinct key position. Each run of equal
+ * positions contributes its last sample. Between two keys it is the cubic
  * Hermite curve whose tangent at each key is the average of the slopes of the
  * two segments meeting there, so the first derivative is continuous across
  * keys. The tangent at the first and last key follows `settings.endingStart`
@@ -262,6 +266,7 @@ interface TangentTerm {
 export class CubicInterpolant extends Interpolant<CubicInterpolantSettings> {
   private readonly startTerm: TangentTerm = { key: 0, origin: 0, span: 1, weight: 0 };
   private readonly endTerm: TangentTerm = { key: 0, origin: 0, span: 1, weight: 0 };
+  private indexedPositions: InterpolantSamples;
 
   constructor(
     parameterPositions: InterpolantSamples,
@@ -271,10 +276,41 @@ export class CubicInterpolant extends Interpolant<CubicInterpolantSettings> {
   ) {
     super(parameterPositions, sampleValues, sampleSize, resultBuffer);
     this.defaultSettings = { endingStart: "zero-curvature", endingEnd: "zero-curvature" };
+    this.indexedPositions = parameterPositions;
+    this.indexDistinctKeys();
+  }
+
+  override evaluate(t: number): InterpolantBuffer {
+    if (this.indexedPositions !== this.parameterPositions) this.invalidate();
+    return super.evaluate(t);
+  }
+
+  override invalidate(): void {
+    super.invalidate();
+    this.indexDistinctKeys();
+  }
+
+  private indexDistinctKeys(): void {
+    const positions = this.indexedPositions = this.parameterPositions;
+    this.evaluationKeys = undefined;
+    for (let i = 1; i < positions.length; i += 1) {
+      if (positions[i] !== positions[i - 1]) continue;
+
+      // Keep the original sample storage and allocate an index only for duplicate keys.
+      const distinct: number[] = [], indices: number[] = [];
+      for (let key = 0; key < positions.length; key += 1) {
+        const position = positions[key]!;
+        if (key + 1 < positions.length && position === positions[key + 1]) continue;
+        distinct.push(position);
+        indices.push(key);
+      }
+      this.evaluationKeys = { positions: distinct, indices };
+      return;
+    }
   }
 
   protected intervalChanged(i1: number, t0: number, t1: number): void {
-    const positions = this.parameterPositions;
+    const positions = this.evaluationKeys?.positions ?? this.parameterPositions;
     const last = positions.length - 1;
     const settings = this.getSettings();
     const i0 = i1 - 1;
@@ -306,14 +342,16 @@ export class CubicInterpolant extends Interpolant<CubicInterpolantSettings> {
 
   protected interpolate(i1: number, t0: number, t: number, t1: number): InterpolantBuffer {
     const size = this.valueSize, values = this.sampleValues, result = this.resultBuffer;
-    const offset1 = i1 * size, offset0 = offset1 - size;
+    const indices = this.evaluationKeys?.indices;
+    const i0 = i1 - 1;
+    const offset1 = (indices?.[i1] ?? i1) * size, offset0 = (indices?.[i0] ?? i0) * size;
     const span = t1 - t0;
     const s = (t - t0) / span, s2 = s * s, s3 = s2 * s;
     // Cubic Hermite basis on the unit interval.
     const h00 = 2 * s3 - 3 * s2 + 1, h10 = s3 - 2 * s2 + s, h01 = -2 * s3 + 3 * s2, h11 = s3 - s2;
     const start = this.startTerm, end = this.endTerm;
-    const startKey = start.key * size, startOrigin = start.origin * size;
-    const endKey = end.key * size, endOrigin = end.origin * size;
+    const startKey = (indices?.[start.key] ?? start.key) * size, startOrigin = (indices?.[start.origin] ?? start.origin) * size;
+    const endKey = (indices?.[end.key] ?? end.key) * size, endOrigin = (indices?.[end.origin] ?? end.origin) * size;
     for (let i = 0; i < size; i += 1) {
       const v0 = values[offset0 + i]!, v1 = values[offset1 + i]!;
       const halfSlope = 0.5 * (v1 - v0) / span;

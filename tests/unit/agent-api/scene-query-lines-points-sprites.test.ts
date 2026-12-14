@@ -65,6 +65,70 @@ describe("raycast: lines", () => {
     expect(() => raycast(down, { nodes: [wire()], mode: "mesh", lineThreshold: -1 })).toThrow(/lineThreshold/);
     expect(() => raycast(down, { nodes: [wire()], mode: "mesh", pointsThreshold: Number.NaN })).toThrow(/pointsThreshold/);
   });
+
+  it("uses world-space stroke width plus the threshold for fat lines", () => {
+    const cast = (width: number, y: number) => raycastFirst(
+      { origin: [0, y, 0], direction: [0, 0, -1] },
+      { nodes: [lines.fat({ points: [[-1, 0, 0], [1, 0, 0]], width, worldUnits: true }).scale(2).position(0, 0, -5).toJSON()],
+        mode: "mesh", lineThreshold: 0.01 }
+    );
+    expect(cast(0.2, 0.25)).toBeUndefined();
+    expect(cast(2, 0.25)).toMatchObject({ distance: 5, distanceToRay: 0.25, index: 0 });
+    expect(cast(2, 1.005)?.index).toBe(0);
+    expect(cast(2, 1.02)).toBeUndefined();
+  });
+
+  it("picks expanded segment pairs away from their centerlines and skips the gap", () => {
+    const node = lines.segments({
+      points: [[-3, 0, -5], [-1, 0, -5], [1, 0, -5], [3, 0, -5]], width: 1, worldUnits: true
+    }).toJSON();
+    const cast = (x: number) => raycastFirst(
+      { origin: [x, 0.45, 0], direction: [0, 0, -1] },
+      { nodes: [node], mode: "mesh", lineThreshold: 0.01 }
+    );
+    expect(cast(-2)?.index).toBe(0);
+    expect(cast(0)).toBeUndefined();
+    expect(cast(2)?.index).toBe(1);
+  });
+
+  it.each([{ fov: 90 }, { orthographicSize: 4 }])("picks a CSS-pixel stroke through a %j camera", (projection) => {
+    const camera = { ...projection, position: [0, 0, 0], target: [0, 0, -1], aspect: 2 } as const;
+    const node = lines.segments({
+      points: [[-4, 0, -4], [-1, 0, -4], [1, 0, -8], [4, 0, -8]], width: 8
+    }).toJSON();
+    const options = { nodes: [node], mode: "mesh", lineViewport: [400, 200] } as const;
+    expect(raycastFirst({ camera, ndc: [-0.2, 0.035] }, options)?.index).toBe(0);
+    expect(raycastFirst({ camera, ndc: [0.2, 0.035] }, options)?.index).toBe(1);
+    expect(raycastFirst({ camera, ndc: [0.2, 0.045] }, options)).toBeUndefined();
+    expect(raycastFirst({ camera, ndc: [0, 0] }, options)).toBeUndefined();
+    expect(() => raycast(down, options)).toThrow(/lineViewport/);
+  });
+
+  it("clips projected strokes to the camera depth range before testing width", () => {
+    const camera = { position: [0, 0, 0], target: [0, 0, -1], fov: 90, near: 1, far: 10 } as const;
+    const node = lines.fat({ points: [[0, 0, 1], [2, 0, -3]], width: 8 }).toJSON();
+    const options = { nodes: [node], mode: "mesh", lineViewport: [200, 200] } as const;
+    expect(raycastFirst({ camera, ndc: [0.8, 0.02] }, options)?.index).toBe(0);
+    expect(raycastFirst({ camera, ndc: [0.5, 0.02] }, options)).toBeUndefined();
+    expect(raycastFirst({ camera: { ...camera, far: 2 }, ndc: [0.7, 0.02] }, options)).toBeUndefined();
+  });
+
+  it("sorts a receding stroke by its raster depth where it overlaps the pointer", () => {
+    const camera = { position: [0, 0, 0], target: [0, 0, -1], fov: 90, near: 0.1 } as const;
+    const stroke = lines.fat({ name: "stroke", points: [[-0.1, 0.35, -1], [0.8, 2.8, -8]], width: 80 }).toJSON();
+    const occluder = primitives.box({ name: "occluder", size: 0.2 }).position(0, 0, -1.5).toJSON();
+    const ray = { camera, ndc: [0, 0] } as const;
+    const options = { nodes: [stroke, occluder], mode: "mesh", lineViewport: [200, 200] } as const;
+    const hits = raycast(ray, options);
+    expect(hits[0]?.nodeName).toBe("occluder");
+    const strokeHit = hits.find((hit) => hit.nodeName === "stroke")!;
+    expect(strokeHit.distance).toBeCloseTo(16 / 9);
+    close(strokeHit.pointOnObject, [0, 0.35 * 16 / 9, -16 / 9]);
+    expect(raycast(ray, { ...options, nodes: [stroke], near: 1.6, far: 1.9 })).toHaveLength(1);
+    const limited = { ...options, nodes: [stroke], far: 1.5 };
+    expect(raycastFirst(ray, limited)).toBeUndefined();
+    expect(raycastFirst(ray, { ...limited, lineThreshold: 0.4 })?.distance).toBe(1);
+  });
 });
 
 describe("raycast: points", () => {
@@ -149,6 +213,33 @@ describe("raycast: mounted handles", () => {
 });
 
 describe("raycast: positions changed at run time", () => {
+  it.each(["line", "loop", "segments", "fat"] as const)("uses the indexed draw order for a mounted %s line", (mode) => {
+    const app = createAuraApp(null, {
+      autoStart: false,
+      scene: scene().add(lines[mode]({ points: [], runtime: game.runtimeNode("wire") }))
+    });
+    try {
+      const handle = app.nodes.require("wire");
+      handle.setGeometry!({
+        positions: [[-2, 0, -5], [2, 0, -5], [2, 4, -5], [-2, 4, -5]],
+        indices: new Uint16Array([3, 2, 1, 0])
+      });
+      const cast = (x: number, y: number) => raycastFirst(
+        { origin: [x, y, 0], direction: [0, 0, -1] },
+        { handles: [handle], mode: "mesh", lineThreshold: 0.05 }
+      );
+      expect(cast(0, 4)?.index).toBe(0);
+      expect(cast(0, 0)?.index).toBe(mode === "segments" ? 1 : 2);
+      expect(cast(2, 2)?.index).toBe(mode === "segments" ? undefined : 1);
+      expect(cast(-2, 2)?.index).toBe(mode === "loop" ? 3 : undefined);
+      handle.updateAttribute!("position", { offset: 3, array: [-2, 6, -5] });
+      expect(cast(0, 4)).toBeUndefined();
+      expect(cast(0, 5)?.index).toBe(0);
+    } finally {
+      app.dispose();
+    }
+  });
+
   const build = () => createAuraApp(null, {
     autoStart: false,
     scene: scene()
@@ -159,6 +250,20 @@ describe("raycast: positions changed at run time", () => {
     handles: [app.nodes.require("wire"), app.nodes.require("cloud")], mode: "mesh", lineThreshold: 0.05, pointsThreshold: 0.05
   } as const);
   const up = { origin: [0, 4, 0], direction: [0, 0, -1] } as const;
+
+  it("queries a mounted line in vertex order after replacing its indices with an empty array", () => {
+    const app = build();
+    try {
+      const handle = app.nodes.require("wire");
+      const positions = [[-2, 4, -5], [2, 4, -5], [3, 4, -5]] as const;
+      handle.setGeometry!({ positions, indices: [1, 2] });
+      expect(raycast(up, options(app))).toEqual([]);
+      handle.setGeometry!({ positions, indices: new Uint16Array(0) });
+      expect(raycast(up, options(app))).toMatchObject([{ nodeId: "wire", index: 0 }]);
+    } finally {
+      app.dispose();
+    }
+  });
 
   it("queries the positions set with handle.setGeometry, not the ones the node was created with", () => {
     const app = build();

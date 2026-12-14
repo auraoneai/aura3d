@@ -366,7 +366,9 @@ function lightLoopGlsl(accumulate: readonly string[]): string[] {
     "      float ratio = distanceToLight / max(positionRange.w, 0.0001);",
     "      float ratio2 = ratio * ratio;",
     "      float rangeFalloff = positionRange.w <= 0.0 ? 1.0 : clamp(1.0 - ratio2 * ratio2, 0.0, 1.0);",
-    "      attenuation = rangeFalloff * rangeFalloff / max(distanceToLight * distanceToLight, 1.0);",
+    "      float decay = u_lightData[base + 4].x;",
+    "      float distancePower = decay == 2.0 ? distanceToLight * distanceToLight : pow(max(distanceToLight, 0.0001), decay);",
+    "      attenuation = rangeFalloff * rangeFalloff / max(distancePower, 1.0);",
     "    }",
     "    if (kind > 1.5) {",
     "      vec3 fromLight = worldPosition - positionRange.xyz;",
@@ -668,14 +670,17 @@ fn a3dEnvDiffuse(N: vec3<f32>) -> vec3<f32> {
 /** Scene fog, the WGSL form of `environment_fog_common`. */
 const WGSL_FOG = `fn a3dEnvironmentFogFactor(worldPosition: vec3<f32>) -> f32 {
   if (aura.u_environmentFogEnabled < 0.5) { return 0.0; }
-  let distanceToCamera = length(aura.u_cameraPosition - worldPosition);
+  var fogDepth = length(aura.u_cameraPosition - worldPosition);
+  if (any(aura.u_a3dFogDepthPlane.xyz != vec3f(0.0))) {
+    fogDepth = dot(aura.u_a3dFogDepthPlane, vec4f(worldPosition, 1.0));
+  }
   var factor = 0.0;
   if (aura.u_environmentFogMode < 1.5) {
-    factor = (distanceToCamera - aura.u_environmentFogNear) / max(aura.u_environmentFogFar - aura.u_environmentFogNear, 0.000001);
+    factor = smoothstep(aura.u_environmentFogNear, aura.u_environmentFogFar, fogDepth);
   } else if (aura.u_environmentFogMode < 2.5) {
-    factor = 1.0 - exp(-max(aura.u_environmentFogDensity, 0.0) * distanceToCamera);
+    factor = 1.0 - exp(-max(aura.u_environmentFogDensity, 0.0) * max(fogDepth, 0.0));
   } else {
-    let scaledDensity = max(aura.u_environmentFogDensity, 0.0) * distanceToCamera;
+    let scaledDensity = max(aura.u_environmentFogDensity, 0.0) * fogDepth;
     factor = 1.0 - exp(-(scaledDensity * scaledDensity));
   }
   var heightMultiplier = 1.0;
@@ -724,7 +729,10 @@ function lightLoopWgsl(accumulate: readonly string[]): string[] {
     "      let ratio = distanceToLight / max(positionRange.w, 0.0001);",
     "      let ratio2 = ratio * ratio;",
     "      let rangeFalloff = select(clamp(1.0 - ratio2 * ratio2, 0.0, 1.0), 1.0, positionRange.w <= 0.0);",
-    "      attenuation = rangeFalloff * rangeFalloff / max(distanceToLight * distanceToLight, 1.0);",
+    "      let decay = aura.u_lightData[base + 4u].x;",
+    "      var distancePower = distanceToLight * distanceToLight;",
+    "      if (decay != 2.0) { distancePower = pow(max(distanceToLight, 0.0001), decay); }",
+    "      attenuation = rangeFalloff * rangeFalloff / max(distancePower, 1.0);",
     "    }",
     "    if (kind > 1.5) {",
     "      let fromLight = worldPosition - positionRange.xyz;",

@@ -27,4 +27,10 @@ export class Shape extends Path {
       holes: this.getPointsHoles(divisions)
     };
   }
+
+  override clone(): this {
+    const copy = super.clone();
+    for (const hole of this.holes) copy.holes.push(hole.clone());
+    return copy;
+  }
 }

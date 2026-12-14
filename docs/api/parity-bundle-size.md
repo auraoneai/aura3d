@@ -212,9 +212,9 @@ also work and is a breaking change.
 
 ### The Rapier solver
 
-The default build evaluates `physics-rapier/src/rapierInit.ts`, which loads and initialises Rapier with a
-top-level `await import()`. That keeps `app.physics` usable synchronously right after `createAuraApp`, so
-it stays eager. It is 36% of the gzip bytes a default one-cube build fetches.
+The eager build measured here evaluates `physics-rapier/src/rapierInit.ts`, which loads and initializes Rapier with
+top-level `await`. It accounted for 36% of the gzip bytes the measured one-cube build fetched. The packed browser
+root now defers Rapier until use. See [physics loading](../concepts/physics.md) for the supported preload paths.
 
 `docs/concepts/physics.md` documents the existing Vite plugin for this. `physics: "auto"`, its default,
 strips Rapier from a build whose app never mentions physics, and `physics: "lazy"` fetches it on first

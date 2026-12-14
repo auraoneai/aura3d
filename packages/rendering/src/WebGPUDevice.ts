@@ -159,7 +159,8 @@ const BUFFER_USAGE = {
   INDEX: 0x0010,
   VERTEX: 0x0020,
   UNIFORM: 0x0040,
-  STORAGE: 0x0080
+  STORAGE: 0x0080,
+  INDIRECT: 0x0100
 } as const;
 const MAP_MODE = {
   READ: 0x0001
@@ -550,6 +551,7 @@ export interface WebGPUSamplerDescriptorLike {
   readonly minFilter?: "nearest" | "linear";
   readonly magFilter?: "nearest" | "linear";
   readonly mipmapFilter?: "nearest" | "linear";
+  readonly lodMaxClamp?: number;
   readonly addressModeU?: "clamp-to-edge" | "repeat" | "mirror-repeat";
   readonly addressModeV?: "clamp-to-edge" | "repeat" | "mirror-repeat";
   readonly addressModeW?: "clamp-to-edge" | "repeat" | "mirror-repeat";
@@ -3278,6 +3280,14 @@ export class WebGPUDevice implements RenderDevice {
   }
 
   createBuffer(usage: BufferUsage, byteLength: number, initialData?: ArrayBufferView, _usageHint?: BufferUsageHint): RenderBuffer {
+    return this.allocateBuffer(usage, byteLength, initialData, bufferUsageFlags(usage));
+  }
+
+  createIndirectStorageBuffer(byteLength: number): RenderBuffer {
+    return this.allocateBuffer("storage", byteLength, undefined, bufferUsageFlags("storage") | BUFFER_USAGE.INDIRECT);
+  }
+
+  private allocateBuffer(usage: BufferUsage, byteLength: number, initialData: ArrayBufferView | undefined, nativeUsage: number): RenderBuffer {
     this.assertAlive();
     if (byteLength <= 0 || !Number.isInteger(byteLength)) {
       throw new RenderDeviceError("Buffer byteLength must be a positive integer", "INVALID_BUFFER_SIZE", { byteLength });
@@ -3292,7 +3302,7 @@ export class WebGPUDevice implements RenderDevice {
     const handle = this.device.createBuffer({
       label: `aura3d-${usage}-${this.nextId}`,
       size: alignTo(byteLength, 4),
-      usage: bufferUsageFlags(usage)
+      usage: nativeUsage
     });
     let registered = false;
     try {
@@ -6930,9 +6940,9 @@ export class WebGPUDevice implements RenderDevice {
       }
       const camNear = options.cameraFrame?.near ?? options.depthRange?.near ?? options.nativeAmbientOcclusion?.camera.near ?? options.nativeSceneDepthOfField?.camera.near;
       const camFar = options.cameraFrame?.far ?? options.depthRange?.far ?? options.nativeAmbientOcclusion?.camera.far ?? options.nativeSceneDepthOfField?.camera.far ?? options.nativeDepthOfField?.frame.skyDepthMeters;
-      const near = typeof camNear === "number" && Number.isFinite(camNear) && camNear > 0 ? camNear : 0.1;
-      const far = typeof camFar === "number" && Number.isFinite(camFar) && camFar > near ? camFar : 1000;
       const ortho = (options.cameraFrame?.projection === "orthographic" ? true : options.cameraFrame?.projection === "perspective" ? false : undefined) ?? options.nativeAmbientOcclusion?.camera.orthographic ?? options.nativeSceneDepthOfField?.camera.orthographic ?? false;
+      const near = typeof camNear === "number" && Number.isFinite(camNear) && (ortho || camNear > 0) ? camNear : 0.1;
+      const far = typeof camFar === "number" && Number.isFinite(camFar) && camFar > near ? camFar : 1000;
       const reversed = this.depthConvention.mode === "reversed";
       const multisampled = postSource.sampleCount === 4;
       const linearUniforms = packWebGPUAoLinearDepthUniforms({ near, far, orthographic: ortho, reversed });
@@ -9994,14 +10004,18 @@ export class WebGPUDevice implements RenderDevice {
     )) {
       throw new RenderDeviceError("WebGPU PBR requires a selected standalone shadow receiver", "WEBGPU_PUNCTUAL_SHADOW_UNSUPPORTED");
     }
-    if (shader.nativeUniformLayout.includes("pbr") && !shader.generatedPbr?.transmissionDegraded && (
-      (activePbrMap("u_transmissionTexture") && !shader.generatedPbr?.transmissionMap)
-      || (activePbrMap("u_volumeThicknessTexture") && !shader.generatedPbr?.thicknessMap)
-      || (uniformNumber(command.uniforms?.get("u_volumeThicknessFactor"), 0) > 0 && !shader.generatedPbr?.materialVolume)
-      || (uniformNumber(command.uniforms?.get("u_dispersion"), 0) > 0 && !shader.generatedPbr?.dispersion)
-      || (uniformNumber(command.uniforms?.get("u_transmissionFactor"), 0) > 0 && !shader.generatedPbr?.transmission)
-    )) {
-      throw new RenderDeviceError("WebGPU PBR does not yet support refractive transmission", "WEBGPU_TRANSMISSION_UNSUPPORTED");
+    if (shader.nativeUniformLayout.includes("pbr") && !shader.generatedPbr?.transmissionDegraded) {
+      const transmissionMap = activePbrMap("u_transmissionTexture");
+      const transmission = transmissionMap || uniformNumber(command.uniforms?.get("u_transmissionFactor"), 0) > 0;
+      const volume = transmission && uniformNumber(command.uniforms?.get("u_volumeThicknessFactor"), 0) > 0;
+      const dispersion = transmission && uniformNumber(command.uniforms?.get("u_dispersion"), 0) > 0;
+      if ((transmission && !shader.generatedPbr?.transmission) ||
+        (transmissionMap && !shader.generatedPbr?.transmissionMap) ||
+        (volume && (!shader.generatedPbr?.materialVolume ||
+          (activePbrMap("u_volumeThicknessTexture") && !shader.generatedPbr?.thicknessMap))) ||
+        (dispersion && !shader.generatedPbr?.dispersion)) {
+        throw new RenderDeviceError("WebGPU PBR does not yet support refractive transmission", "WEBGPU_TRANSMISSION_UNSUPPORTED");
+      }
     }
     let frameBuffer: WebGPURenderBuffer | undefined;
     let jointKinds: readonly ("float" | "uint" | "sint")[] = [];
@@ -13021,7 +13035,9 @@ function webgpuSamplerDescriptor(sampler: Sampler): WebGPUSamplerDescriptorLike 
   const descriptor: WebGPUSamplerDescriptorLike = {
     minFilter,
     magFilter,
-    ...(mipmapFilter ? { mipmapFilter } : {}),
+    // Nearest mip selection at a fractional LOD stays on mip 0 while
+    // allowing Vulkan to choose minFilter when samples are minified.
+    ...(mipmapFilter ? { mipmapFilter } : { mipmapFilter: "nearest", lodMaxClamp: 0.25 }),
     addressModeU: sampler.addressU,
     addressModeV: sampler.addressV,
     ...(sampler.addressW ? { addressModeW: sampler.addressW } : {})
@@ -14211,7 +14227,10 @@ fn shadePbr(normalInput: vec3<f32>, tangentFrame: vec4<f32>, uv: vec2<f32>, worl
         clusteredDirection = select(clusteredDirection, toLight / max(distanceToLight, 0.0001), distanceToLight > 0.0001);
         // range <= 0 means infinite (physical descriptors, PRD-02 §6.3).
         let rangeFalloff = select(clamp(1.0 - pow(distanceToLight / max(positionRange.w, 0.0001), 4.0), 0.0, 1.0), 1.0, positionRange.w <= 0.0);
-        attenuation = rangeFalloff * rangeFalloff / max(distanceToLight * distanceToLight, 1.0);
+        let decay = select(textureLoad(u_clusterLightData, vec2<i32>(4, lightIndex), 0).x, 2.0, directionKind.w > 2.5);
+        var distancePower = distanceToLight * distanceToLight;
+        if (decay != 2.0) { distancePower = pow(max(distanceToLight, 0.0001), decay); }
+        attenuation = rangeFalloff * rangeFalloff / max(distancePower, 1.0);
       }
       let clusteredNdotL = max(dot(normal, clusteredDirection), 0.0);
       clusteredDirect = clusteredDirect + baseColor * colorIntensity.rgb * colorIntensity.a * attenuation * clusteredNdotL;

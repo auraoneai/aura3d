@@ -22,6 +22,12 @@ const join64 = (map) => [...map.entries()].sort((a, b) => a[0] - b[0]).map((e) =
 const merged = { scenes: {}, env: null, installed: null };
 for (const [key, chunks] of parts) {
   const part = JSON.parse(Buffer.from(join64(chunks), "base64").toString("utf8"));
+  if (merged.installed && !["aura", "three", "vite", "gitSha", "fixtureCommit"].every((field) => merged.installed[field] === part.installed?.[field])) {
+    throw new Error(`cannot merge benchmark parts with different installed inputs: ${key}`);
+  }
+  if (merged.env && merged.env.renderer !== part.env?.renderer) {
+    throw new Error(`cannot merge benchmark parts with different renderers: ${key}`);
+  }
   const have = merged.scenes[part.scene];
   if (have) {
     Object.assign(have.results, part.results);

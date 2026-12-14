@@ -1289,8 +1289,6 @@ export async function upgradeProductionPrimitiveResource(
       const base = roughnessSource ?? metalnessSource;
       const refSize = roughnessRefPixels ?? metalnessRefPixels;
       const size = base ? { width: base.width, height: base.height } : { width: refSize!.width, height: refSize!.height };
-      const rScalar = spec?.roughness ?? 0.58;
-      const mScalar = spec?.metallic ?? spec?.metalness ?? 0;
       const buildCompositedTexture = (): Texture => {
         const readPixels = (bitmap: ProductionTextureImage | undefined): Uint8Array | undefined => {
           if (!bitmap) return undefined;
@@ -1312,15 +1310,13 @@ export async function upgradeProductionPrimitiveResource(
         const composited = compositeMetallicRoughnessPixels(
           readPixels(roughnessSource) ?? readRefPixels(roughnessRefPixels),
           readPixels(metalnessSource) ?? readRefPixels(metalnessRefPixels),
-          size.width * size.height,
-          rScalar,
-          mScalar
+          size.width * size.height
         );
         return new Texture({ width: size.width, height: size.height, data: composited, colorSpace: "linear", label: `${resource.name}-metallicroughness` });
       };
       metallicRoughnessTexture = (!roughnessRefBinding && !metalnessRefBinding)
         ? ownShared(
-          `bmp-mr:${getBitmapSourceId(roughnessSource)}:${getBitmapSourceId(metalnessSource)}:${size.width}x${size.height}:${Math.round(rScalar * 1000)}:${Math.round(mScalar * 1000)}`,
+          `bmp-mr:${getBitmapSourceId(roughnessSource)}:${getBitmapSourceId(metalnessSource)}:${size.width}x${size.height}`,
           buildCompositedTexture
         )
         : own(buildCompositedTexture());
@@ -1401,16 +1397,12 @@ export async function upgradeProductionPrimitiveResource(
       const proceduralMetalness = proceduralSources.metalnessMap;
       if (!metallicRoughnessTexture && (proceduralRoughness ?? proceduralMetalness)) {
         const gen = proceduralRoughness ?? proceduralMetalness!;
-        const rScalar = spec?.roughness ?? 0.58;
-        const mScalar = spec?.metallic ?? spec?.metalness ?? 0;
-        const mrKey = `mr:${proceduralKeys.roughnessMap ?? "-"}:${proceduralKeys.metalnessMap ?? "-"}:${Math.round(rScalar * 1000)}:${Math.round(mScalar * 1000)}`;
+        const mrKey = `mr:${proceduralKeys.roughnessMap ?? "-"}:${proceduralKeys.metalnessMap ?? "-"}`;
         metallicRoughnessTexture = ownShared(mrKey, () => {
           const composited = compositeMetallicRoughnessPixels(
             proceduralRoughness?.data,
             proceduralMetalness?.data,
-            gen.width * gen.height,
-            rScalar,
-            mScalar
+            gen.width * gen.height
           );
           return new Texture({ width: gen.width, height: gen.height, data: composited, colorSpace: "linear", label: "shared-procedural-metallicroughness" });
         });
@@ -1492,6 +1484,7 @@ export async function upgradeProductionPrimitiveResource(
     }) : new TexturedPBRMaterial({
       name: productionPrimitiveMaterialLabel("a3d-production-textured-primitive", node, resource.name),
       ...(qrMaterials ? { hardwareWrap: true } : {}),
+      fog: spec?.fog,
       baseColor: [scalars.baseColor[0], scalars.baseColor[1], scalars.baseColor[2], scalars.opacity],
       metallic: clamp01(spec?.metallic ?? spec?.metalness ?? 0),
       roughness: clamp01(spec?.roughness ?? 0.58),
@@ -1541,7 +1534,11 @@ export async function upgradeProductionPrimitiveResource(
         ...(mergedTransform(slotWarn, "normal", spec?.texTransforms?.normal, normalRefBinding?.transform)
           ? { normalTextureTransform: mergedTransform(slotWarn, "normal", spec?.texTransforms?.normal, normalRefBinding?.transform)! } : {})
       } : {}),
-      ...(metallicRoughnessTexture ? { metallicRoughnessTexture, metallicRoughnessSampler: slotSamplerFor("metallicRoughness") } : {}),
+      ...(metallicRoughnessTexture ? {
+        metallicRoughnessTexture,
+        metallicRoughnessSampler: slotSamplerFor("metallicRoughness"),
+        metallicRoughnessTextureTransform: spec?.texTransforms?.metallicRoughness
+      } : {}),
       ...(occlusionTexture ? {
         occlusionTexture,
         occlusionSampler: occlusionRefBinding?.sampler ?? slotSamplerFor("occlusion"),
@@ -1604,8 +1601,9 @@ export function compositeMetallicRoughnessPixels(
   rough: Uint8Array | undefined,
   metal: Uint8Array | undefined,
   pixelCount: number,
-  roughnessScalar: number,
-  metalnessScalar: number
+  // The packed map supplies multipliers. Callers that bake their own factors can still pass explicit fills.
+  roughnessScalar = 1,
+  metalnessScalar = 1
 ): Uint8Array {
   const out = new Uint8Array(pixelCount * 4);
   const fallbackG = Math.round(clamp01(roughnessScalar) * 255);

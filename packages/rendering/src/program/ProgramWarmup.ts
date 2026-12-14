@@ -11,6 +11,7 @@
  */
 
 import type { ProgramFeatures, ProgramCacheLike } from "../contracts/program";
+import { RenderDeviceError } from "../RenderDevice";
 import { nextLowerTier, QUALITY_TIERS, type AuraQualityTier } from "../contracts/quality";
 import { normalizeProgramFeatures } from "./ProgramFeatures";
 import { programKey } from "./ProgramKey";
@@ -35,13 +36,16 @@ function tierShadowSettings(tier: AuraQualityTier): ProgramFeatures["shadows"] {
   return { cascades: shadow.cascades, pcfTaps: Math.min(9, width * width) as 1 | 4 | 9, localShadows: shadow.localShadowLights, contact: shadow.contact };
 }
 
-export function collectWarmupFeatures(input: WarmupInput, tier: AuraQualityTier): ProgramFeatures[] {
+export function collectWarmupFeatures(input: WarmupInput, tier: AuraQualityTier, maxVariants?: number): ProgramFeatures[] {
   const seen = new Set<string>();
   const out: ProgramFeatures[] = [];
   const push = (partial: Partial<ProgramFeatures>) => {
     const normalized = normalizeProgramFeatures(partial);
     const key = programKey(normalized);
     if (seen.has(key)) return;
+    if (maxVariants !== undefined && out.length >= maxVariants) {
+      throw new RenderDeviceError(`Precompile requires more than ${maxVariants} generated program variants for a view`, "PRECOMPILE_VARIANT_BUDGET_EXCEEDED");
+    }
     seen.add(key);
     out.push(normalized);
   };
@@ -66,10 +70,12 @@ export function collectWarmupFeatures(input: WarmupInput, tier: AuraQualityTier)
     for (const lights of lightBuckets) {
       for (const environment of environments) {
         for (const shadows of shadowSets) {
-          const base: Partial<ProgramFeatures> = { ...material, lights, shadows, environment, pass: "forward" };
+          // The forward receiver can only bind a contact mask from a directional light.
+          const receiverShadows = shadows.contact && lights.dir === 0 ? { ...shadows, contact: false } : shadows;
+          const base: Partial<ProgramFeatures> = { ...material, lights, shadows: receiverShadows, environment, pass: "forward" };
           push(base);
           if (input.includeDepth !== false && material.lighting !== "unlit") {
-            push({ ...material, lights, shadows, environment: "none", pass: "depth", fog: "none", lighting: "unlit" });
+            push({ ...base, environment: "none", pass: "depth", fog: "none", lighting: "unlit" });
           }
         }
       }
@@ -88,8 +94,8 @@ export class ProgramWarmup {
   constructor(private readonly cache: ProgramCacheLike) {}
 
   /** Kick precompile for a material set at the current tier (includes next-lower). */
-  warm(input: WarmupInput, tier: AuraQualityTier): Promise<void> {
-    return this.cache.precompile(collectWarmupFeatures(input, tier));
+  warm(input: WarmupInput, tier: AuraQualityTier, maxVariants?: number): Promise<void> {
+    return this.cache.precompile(collectWarmupFeatures(input, tier, maxVariants));
   }
 
   result(): WarmupResult {

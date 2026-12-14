@@ -80,6 +80,19 @@ function foldedStrip(step: number): UVAtlasGeometry {
 }
 
 describe("bounded projected UV charts", () => {
+  it("invalidates the old tangent frame only when replacing the primary UVs", () => {
+    const input = { ...bent(), tangents: [0, 1, 0, -1, 0, 1, 0, -1, 0, 1, 0, -1, 0, 1, 0, -1] };
+    const primary = buildUVAtlas(input, options({ destination: "uvs", overwrite: true })).geometry;
+    expect(primary.tangents).toBeUndefined();
+    expect(primary.morphTargets![0]!.tangents).toBeUndefined();
+    expect(primary.morphTargets![0]!.normals).toBeDefined();
+    const secondary = buildUVAtlas(input, options());
+    expect(Array.from(secondary.geometry.tangents!)).toEqual(
+      Array.from(secondary.vertexRemap).flatMap((vertex) => input.tangents.slice(vertex * 4, vertex * 4 + 4))
+    );
+    expect(secondary.geometry.morphTargets![0]!.tangents).toBeDefined();
+  });
+
   it("keeps the default planar result unchanged and joins a gently bent pair only when opted in", () => {
     const input = bent();
     const planarOptions: UVAtlasOptions = { destination: "uv1s", width: 128, height: 128, gutter: 2, texelDensity: 20, planeTolerance: 0.11 };

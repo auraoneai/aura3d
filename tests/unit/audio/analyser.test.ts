@@ -7,6 +7,7 @@
 import { describe, expect, it } from "vitest";
 import { AudioAnalyser, createAudioAnalyser } from "../../../packages/audio/src";
 import { FakeAnalyser, FakeContext, FakeNode } from "./fake-context";
+import { asNode, GraphContext, GraphNode } from "./parity-graph-context";
 
 describe("createAudioAnalyser", () => {
   it("creates an analyser on the given context and taps the source", () => {
@@ -74,6 +75,17 @@ describe("AudioAnalyser data round trip", () => {
     const analyser = ctx.ofKind<FakeAnalyser>("analyser")[0];
     analyser.fillFrequency = (target) => target.fill(0);
     expect(tap.getAverageFrequency()).toBe(0);
+  });
+
+  it("detaches only its source tap when disconnected repeatedly", () => {
+    const context = new GraphContext();
+    const source = new GraphNode("source");
+    source.connect(context.destination);
+    const tap = createAudioAnalyser(asNode(source), { context: context.like });
+    expect(source.outputs).toEqual([context.destination, tap.analyser]);
+    tap.disconnect();
+    tap.disconnect();
+    expect(source.outputs).toEqual([context.destination]);
   });
 });
 

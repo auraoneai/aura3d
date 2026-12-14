@@ -6,8 +6,9 @@
  * The environment is one bright strip light on a dark sky, so a mirror-smooth sphere shows a thin sharp reflection of
  * it and a rough sphere shows a wide soft one. There are no other lights: with no environment the sphere is black.
  */
-import { camera, createAuraApp, environments, material, primitives, scene, type AuraSceneBuilder } from "@aura3d/engine";
+import { camera, cameras, createAuraApp, environments, material, primitives, scene, type AuraSceneBuilder } from "@aura3d/engine";
 import { Geometry, PBRMaterial, Renderer, createPmremGenerator, type PrefilteredEnvironment } from "@aura3d/engine/renderer";
+import { CubeCameraReflectionCapture } from "@aura3d/rendering";
 
 const SIZE = 128;
 
@@ -25,7 +26,18 @@ interface CaseResult {
 }
 
 declare global {
-  interface Window { __PARITY_S11_PMREM__?: Record<string, unknown> }
+  interface Window {
+    __PARITY_S11_PMREM__?: Record<string, unknown>;
+    __R187_AUTHORED_CUBE__?: {
+      backend?: string;
+      samples?: readonly (readonly number[][])[];
+      faceDrawCalls?: readonly number[];
+      faceMaxChannels?: readonly number[];
+      reflected?: readonly number[];
+      errors?: readonly string[];
+      failure?: string;
+    };
+  }
 }
 
 const requested = new URLSearchParams(location.search).get("backend") === "webgpu" ? "webgpu" : "webgl2";
@@ -86,9 +98,10 @@ const base = (): AuraSceneBuilder => scene()
   .background("#000000")
   .camera(camera.perspective({ position: [0, 0, 3.2], target: [0, 0, 0], fov: 40, near: 0.1, far: 20 }));
 
-const sphere = (roughness: number) => primitives.sphere({ name: "ball", radius: 1, material: material.pbr({ color: "#ffffff", metallic: 1, roughness }) });
+const sphere = (roughness: number) => primitives.sphere({ name: "ball", material: material.pbr({ color: "#ffffff", metallic: 1, roughness }) });
 
-async function readPresented(app: { screenshotAsync(): Promise<{ readonly dataUrl: string; readonly width: number; readonly height: number }> }) {
+async function readPresented(app: Pick<ReturnType<typeof createAuraApp>, "screenshotAsync">) {
+  if (!app.screenshotAsync) throw new Error("Asynchronous screenshot is unavailable.");
   const shot = await app.screenshotAsync();
   const image = new Image();
   image.src = shot.dataUrl;
@@ -100,6 +113,95 @@ async function readPresented(app: { screenshotAsync(): Promise<{ readonly dataUr
   if (!context) throw new Error("2D context is required to read the presented frame");
   context.drawImage(image, 0, 0);
   return { data: context.getImageData(0, 0, shot.width, shot.height).data, width: shot.width, height: shot.height, dataUrl: shot.dataUrl };
+}
+
+async function authoredCubeCapture(): Promise<void> {
+  const positions = [[4, 0, 0], [-4, 0, 0], [0, 4, 0], [0, -4, 0], [0, 0, 4], [0, 0, -4]] as const;
+  const colors = ["#ff0000", "#00ff00", "#0000ff", "#ffff00", "#ff00ff", "#00ffff"] as const;
+  const faceColor = (color: string) => material.basic({ color });
+  const stage = document.createElement("canvas");
+  stage.width = stage.height = 96;
+  document.body.append(stage);
+  const authored = base().add(environments.none())
+    .add(cameras.cube({ name: "wall-cube", resolution: 16, updateEvery: 2 }))
+    .add(primitives.sphere({
+      size: 1.4,
+      material: material.pbr({ color: "#ffffff", metallic: 1, roughness: 0.05, envMap: { cubeCamera: "wall-cube" } })
+    }));
+  positions.forEach(([x, y, z], index) => {
+    const id = `cube-wall-${index}`;
+    authored.add(primitives.box({ name: id, size: [1.5, 1.5, 1.5], material: faceColor(colors[index]!) }).position(x, y, z).runtime({ id }));
+  });
+  const samples: number[][][] = [];
+  let faceMaxChannels: number[] = [];
+  const faceDrawCalls: number[] = [];
+  const renderProbeFace = Renderer.prototype.renderProbeFace;
+  Renderer.prototype.renderProbeFace = function (...args) {
+    const diagnostics = renderProbeFace.apply(this, args);
+    if (args[2].label.startsWith("wall-cube-cube-")) faceDrawCalls[args[1]] = diagnostics.drawCalls;
+    return diagnostics;
+  };
+  const original = CubeCameraReflectionCapture.prototype.captureAsync;
+  CubeCameraReflectionCapture.prototype.captureAsync = async function (...args) {
+    const result = await original.apply(this, args);
+    if (result.probe.id === "wall-cube") {
+      faceMaxChannels = [];
+      samples.push(result.texture.cubeFaces.map((face) => {
+        const mip = face.mipLevels[0]!;
+        const data = mip.data as Uint8Array;
+        let maxChannel = 0;
+        for (let pixel = 0; pixel < data.length; pixel += 4) {
+          maxChannel = Math.max(maxChannel, data[pixel]!, data[pixel + 1]!, data[pixel + 2]!);
+        }
+        faceMaxChannels.push(maxChannel);
+        const offset = ((mip.height >> 1) * mip.width + (mip.width >> 1)) * 4;
+        return Array.from(data.subarray(offset, offset + 3));
+      }));
+    }
+    return result;
+  };
+  try {
+    const app = createAuraApp(stage, {
+      scene: authored,
+      autoStart: false,
+      resize: false,
+      pixelRatio: 1,
+      renderer: { backend: "webgpu", allowFallback: false, qualityProfile: "production", output: { toneMapping: "none", dither: false } }
+    });
+    try {
+      await app.ready();
+      for (let frame = 0; frame < 7; frame += 1) await app.stepAsync(1 / 60);
+      const warmCaptures = samples.length;
+      for (let frame = 0; frame < 2 && samples.length === warmCaptures; frame += 1) await app.stepAsync(1 / 60);
+      const before = samples.at(-1);
+      positions.forEach((_, index) => {
+        const wall = app.nodes.get(`cube-wall-${index}`);
+        if (!wall) throw new Error(`Missing wall ${index}`);
+        wall.setMaterial(faceColor(colors[(index + 1) % colors.length]!));
+      });
+      const count = samples.length;
+      await app.stepAsync(1 / 60);
+      const held = samples.length === count;
+      await app.stepAsync(1 / 60);
+      if (!held || samples.length !== count + 1 || !before) throw new Error("The cube did not follow its two-frame capture interval");
+      const presented = await readPresented(app);
+      const center = ((presented.height >> 1) * presented.width + (presented.width >> 1)) * 4;
+      window.__R187_AUTHORED_CUBE__ = {
+        backend: String(app.backend),
+        samples: [before, samples.at(-1)!],
+        faceDrawCalls,
+        faceMaxChannels,
+        reflected: Array.from(presented.data.subarray(center, center + 3)),
+        errors: app.diagnostics().errors
+      };
+    } finally {
+      await app.disposeAsync();
+    }
+  } finally {
+    Renderer.prototype.renderProbeFace = renderProbeFace;
+    CubeCameraReflectionCapture.prototype.captureAsync = original;
+    stage.remove();
+  }
 }
 
 async function renderCase(id: string, build: () => AuraSceneBuilder): Promise<CaseResult> {
@@ -179,6 +281,10 @@ async function main(): Promise<void> {
   window.__PARITY_S11_PMREM__ = { status: "ready", requested, backend: cases[0]?.backend ?? "none", environment, cases, capture, disposed: [strip.disposed, strip.texture.disposed] };
 }
 
-void main().catch((error: unknown) => {
+if (new URLSearchParams(location.search).has("cube")) {
+  void authoredCubeCapture().catch((error: unknown) => {
+    window.__R187_AUTHORED_CUBE__ = { failure: error instanceof Error ? error.stack ?? error.message : String(error) };
+  });
+} else void main().catch((error: unknown) => {
   window.__PARITY_S11_PMREM__ = { status: "error", error: error instanceof Error ? `${error.message}\n${error.stack ?? ""}` : String(error) };
 });

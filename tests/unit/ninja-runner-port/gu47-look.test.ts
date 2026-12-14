@@ -36,6 +36,17 @@ function eveningSnapshot(quality: "low" | "high") {
 }
 
 describe("ninja-runner-port art direction (GU47 NR-21)", () => {
+  it("uses neutral room lighting for the original look and loads the HDRI only on opt-in", () => {
+    const options = { mode: "original", quality: "high", shadow: true } as const;
+    expect(lightRig(options)[0]?.toJSON()).toMatchObject({
+      kind: "environment", environment: "neutral", intensity: 0.7, background: false
+    });
+    expect(lightRig({ ...options, originalHdri: true })[0]?.toJSON()).toMatchObject({
+      kind: "environment", environment: "hdri", intensity: 0.7, background: false,
+      texture: { kind: "aura-asset-ref", id: "autumn" }
+    });
+  });
+
   it("passes auditArtDirection on the evening rig and writes the audit record", () => {
     const snapshot = eveningSnapshot("high");
     const violations = auditArtDirection(direction, snapshot);

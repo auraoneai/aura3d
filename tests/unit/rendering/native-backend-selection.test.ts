@@ -1388,6 +1388,23 @@ describe("portable float32 texture sampling", () => {
     rgba.dispose(); f.device.endFrame(); f.device.dispose();
   });
 
+  it("restricts non-mipmapped glTF filters to the base level", async () => {
+    const f = await fixture(true);
+    try {
+      for (const minFilter of [9728, 9729, 9984]) {
+        f.draw(f.uniforms(Sampler.fromGLTF({ minFilter, magFilter: 9728 })));
+      }
+      expect(f.samplers).toHaveLength(3);
+      expect(f.samplers[0].descriptor).toMatchObject({ minFilter: "nearest", magFilter: "nearest", mipmapFilter: "nearest", lodMaxClamp: 0.25 });
+      expect(f.samplers[1].descriptor).toMatchObject({ minFilter: "linear", magFilter: "nearest", mipmapFilter: "nearest", lodMaxClamp: 0.25 });
+      expect(f.samplers[2].descriptor).toMatchObject({ minFilter: "nearest", magFilter: "nearest", mipmapFilter: "nearest" });
+      expect(f.samplers[2].descriptor.lodMaxClamp).toBeUndefined();
+    } finally {
+      f.device.endFrame();
+      f.device.dispose();
+    }
+  });
+
   it("keeps requested linear filtering when the feature is enabled", async () => {
     const f = await fixture(true);
     f.draw(f.uniforms(new Sampler({ minFilter: "linear-mipmap-linear", magFilter: "linear", maxAnisotropy: 4 })));

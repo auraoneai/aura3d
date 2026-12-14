@@ -245,8 +245,10 @@ chain?.dispose();                                                   // remove it
 | `ShaderPass(shader)` | `effects.shaderPass({ glsl, uniforms, textures })` |
 | A pass that writes a `WebGLRenderTarget` with `count` attachments | `outputs` on a pass |
 
-A chain runs at `after-tonemap` by default, where colour is display-referred in 0 to 1 and targets are `rgba8`.
+A chain uses the anchor authored by its passes or the chain's `insertAt` option. Those anchors must agree.
+A chain with no authored anchor runs at `after-tonemap`, where colour is display-referred in 0 to 1 and targets are `rgba8`.
 Use `insertAt: "before-tonemap"` (or an earlier anchor) for linear HDR passes on `rgba16f` targets.
+`effects.pass.toneMap()` already specifies `before-tonemap`. A chain keeps its resolved anchor when edited at runtime.
 
 ### Saved buffers, side buffers and masks
 

@@ -6,6 +6,9 @@ import { GLTFSharedTextureCache } from "../../../packages/assets/src/GLTFSharedT
 import { LoadContext } from "../../../packages/assets/src/LoadContext";
 import { createTypedGLBActor } from "../../../packages/engine/src/production-runtime/TypedGLBActor";
 import { setTypedGLBActorQrFlags } from "../../../packages/engine/src/production-runtime/actor/extensions";
+import { registerPrd04TypedGLBActorMaterials } from "../../../packages/engine/src/production-runtime/actor/TypedGLBActorMaterials";
+import { nodeHandleExtensionFor } from "../../../packages/engine/src/contracts/runtimeNodes";
+import type { AuraApp, AuraRuntimeNodeHandle } from "../../../packages/engine/src/agent-api/nodes/types/runtime";
 import { resolveQrFlags } from "../../../packages/engine/src/contracts/flags";
 import { InstancedUnlitMaterial } from "../../../packages/rendering/src/InstancedUnlitMaterial";
 import { Material } from "../../../packages/rendering/src/Material";
@@ -305,6 +308,93 @@ describe("material variant lifecycle", () => {
 });
 
 describe("typed actor variant lifecycle", () => {
+  it("updates the drawn material when a static world has selectable variants", async () => {
+    const actor = await createTypedGLBActor({
+      id: "static-world-variant", asset: { url: variantUrl() }, width: 64, height: 64,
+      consolidateStaticMeshes: true, materialVariant: "detail",
+      imageDecoder: () => image(), shareTextures: false
+    });
+    try {
+      expect(actor.collectRenderItems()[0]?.material).toBe(actor.pipeline.resources.materialLibrary.get("detail"));
+      await expect(actor.setMaterialVariant(null)).resolves.toBe("applied");
+      expect(actor.collectRenderItems()[0]?.material).toBe(actor.pipeline.resources.materialLibrary.get("base"));
+      await expect(actor.setMaterialVariant("detail")).resolves.toBe("applied");
+      expect(actor.collectRenderItems()[0]?.material).toBe(actor.pipeline.resources.materialLibrary.get("detail"));
+    } finally {
+      actor.dispose();
+    }
+  });
+
+  it("resolves a captured handle against its app and reports the live selection result", async () => {
+    const unregister = registerPrd04TypedGLBActorMaterials();
+    const node = { id: "live-variant", kind: "model" } as AuraRuntimeNodeHandle;
+    const app = { nodes: { get: () => node } } as unknown as AuraApp;
+    const materials = nodeHandleExtensionFor("materials")!.create(node, app);
+    const options = { id: node.id, asset: { url: variantUrl() }, width: 64, height: 64,
+      imageDecoder: () => image(), shareTextures: false };
+    let actor: Awaited<ReturnType<typeof createTypedGLBActor>> | undefined;
+    let other: typeof actor;
+    try {
+      await expect(materials.selectMaterialVariant!("detail")).resolves.toBe("unavailable");
+      actor = await createTypedGLBActor({ ...options, runtimeOwner: app, materialVariant: "detail" });
+      other = await createTypedGLBActor({ ...options, runtimeOwner: {} });
+      const renderable = actor.pipeline.resources.scene.collectRenderables()[0]!.renderable;
+      const otherRenderable = other.pipeline.resources.scene.collectRenderables()[0]!.renderable;
+      expect(renderable.material).toBe("detail");
+      expect(materials.materialVariants()).toEqual(["detail"]);
+      const reset = materials.selectMaterialVariant!(null);
+      const select = materials.selectMaterialVariant!("detail");
+      await expect(reset).resolves.toBe("superseded");
+      await expect(select).resolves.toBe("applied");
+      await expect(materials.selectMaterialVariant!("missing")).resolves.toBe("variant-unknown");
+      expect(renderable.material).toBe("detail");
+      const failure = new Error("variant build failed");
+      vi.spyOn(actor.pipeline.resources, "setMaterialVariant").mockRejectedValueOnce(failure);
+      await expect(materials.selectMaterialVariant!(null)).rejects.toBe(failure);
+      expect(renderable.material).toBe("detail");
+      await expect(materials.selectMaterialVariant!(null)).resolves.toBe("applied");
+      expect(renderable.material).toBe("base");
+      expect(otherRenderable.material).toBe("base");
+      const pending = materials.selectMaterialVariant!("detail");
+      actor.dispose();
+      await expect(pending).resolves.toBe("disposed");
+    } finally {
+      actor?.dispose();
+      other?.dispose();
+      unregister();
+    }
+  });
+
+  it.each([true, false])("keeps a runtime handle separate from an untagged copy loaded first: %s", async (untaggedFirst) => {
+    const unregister = registerPrd04TypedGLBActorMaterials();
+    const node = { id: "shared-model-id", kind: "model" } as AuraRuntimeNodeHandle;
+    const app = { nodes: { get: () => node } } as unknown as AuraApp;
+    const materials = nodeHandleExtensionFor("materials")!.create(node, app);
+    const options = {
+      id: node.id, asset: { id: node.id, url: variantUrl() }, width: 64, height: 64,
+      imageDecoder: () => image(), shareTextures: false, runtimeOwner: app
+    };
+    let tagged: Awaited<ReturnType<typeof createTypedGLBActor>> | undefined;
+    let untagged: typeof tagged;
+    try {
+      if (untaggedFirst) {
+        untagged = await createTypedGLBActor({ ...options, bindRuntimeNode: false });
+        await expect(materials.selectMaterialVariant!("detail")).resolves.toBe("unavailable");
+      }
+      tagged = await createTypedGLBActor(options);
+      untagged ??= await createTypedGLBActor({ ...options, bindRuntimeNode: false });
+      await expect(materials.selectMaterialVariant!("detail")).resolves.toBe("applied");
+      expect(tagged.collectRenderItems()[0]?.material).toBe(tagged.pipeline.resources.materialLibrary.get("detail"));
+      expect(untagged.collectRenderItems()[0]?.material).toBe(untagged.pipeline.resources.materialLibrary.get("base"));
+      untagged.dispose();
+      await expect(materials.selectMaterialVariant!(null)).resolves.toBe("applied");
+    } finally {
+      untagged?.dispose();
+      tagged?.dispose();
+      unregister();
+    }
+  });
+
   it("keeps authored snapshots stable across selections and override removal", async () => {
     const actor = await createTypedGLBActor({ id: "variant-overrides", asset: { url: variantUrl() }, width: 64, height: 64,
       imageDecoder: () => image(), shareTextures: false });

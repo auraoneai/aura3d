@@ -640,7 +640,7 @@ describe("E3 parity gap: numeric binds per environment kind + probe background f
   // environment kind and the background bind that replaced it.
   const hdriEnv = {
     kind: "environment", environment: "hdri", intensity: 1, background: true,
-    texture: { kind: "aura-asset-ref", url: "/studio_small_08_1k.hdr" }
+    texture: { kind: "aura-asset-ref", id: "studio", type: "texture", format: "hdr", url: "/studio_small_08_1k.hdr" }
   };
 
   it("hdri (06/13 class): knob -> resolution -> probe bind -> pack are all exactly 1", () => {
@@ -654,7 +654,7 @@ describe("E3 parity gap: numeric binds per environment kind + probe background f
     const resolution = explicitEnvironmentResolution(hdriEnv as never, null)!;
     expect(resolution.diffuseIntensity).toBe(1);
     expect(resolution.specularIntensity).toBe(1);
-    expect(resolution.background).toEqual({ visible: true, blurriness: 0, intensity: 1, rotation: 0 });
+    expect(resolution.background).toEqual({ visible: true, blurriness: 0, intensity: 1 });
     expect(prd02ProbeBindIntensities(lighting, resolution, true)).toEqual({ diffuseIntensity: 1, specularIntensity: 1 });
 
     const probe = buildNeutralRoomLegacyProbe();

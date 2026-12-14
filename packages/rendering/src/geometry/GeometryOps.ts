@@ -201,9 +201,13 @@ export function setGeometryDrawRange(geometry: Geometry, start: number, count: n
 // ── bounds ───────────────────────────────────────────────────────────────
 
 export function computeGeometryBoundingSphere(geometry: Geometry): BoundingSphere3 {
-  const positions = readVec(geometry, "position")!;
   const box = geometry.refreshBounds();
   const center: [number, number, number] = [(box.min[0] + box.max[0]) / 2, (box.min[1] + box.max[1]) / 2, (box.min[2] + box.max[2]) / 2];
+  if (geometry.morphTargets?.some((target) => target.positions.some((value) => value !== 0))) {
+    const radius = Math.hypot(box.max[0] - center[0], box.max[1] - center[1], box.max[2] - center[2]);
+    return { center, radius };
+  }
+  const positions = readVec(geometry, "position")!;
   let radiusSq = 0;
   for (let i = 0; i + 2 < positions.length; i += 3) {
     const dx = positions[i]! - center[0], dy = positions[i + 1]! - center[1], dz = positions[i + 2]! - center[2];
@@ -311,13 +315,36 @@ function normalMatrixOf(m: Mat4): number[] {
   ];
 }
 
+function transformMorphDeltas(source: ArrayLike<number>, rows: readonly number[], baseLengths?: Float64Array): Float32Array {
+  const result = Float32Array.from(source);
+  for (let i = 0; i + 2 < source.length; i += 3) {
+    const x = source[i]!, y = source[i + 1]!, z = source[i + 2]!;
+    // The shader adds each delta to the normalized base direction before normalizing again.
+    // Divide by the same base length to preserve that direction at every weight.
+    const length = baseLengths?.[i / 3] ?? 1;
+    result[i] = (rows[0]! * x + rows[1]! * y + rows[2]! * z) / length;
+    result[i + 1] = (rows[3]! * x + rows[4]! * y + rows[5]! * z) / length;
+    result[i + 2] = (rows[6]! * x + rows[7]! * y + rows[8]! * z) / length;
+  }
+  return result;
+}
+
 export function applyGeometryMatrix4(geometry: Geometry, matrix: Mat4): void {
   assertMatrix(matrix);
   const m = matrix;
   const format = geometry.vertexBuffer.format;
+  const morphTargets = geometry.morphTargets;
+  if (morphTargets?.length && (m[3] !== 0 || m[7] !== 0 || m[11] !== 0 || m[15] !== 1)) {
+    throw new RangeError("Geometry.applyMatrix4 requires an affine matrix for morph deltas");
+  }
   const hasNormal = format.hasAttribute("normal");
   const hasTangent = format.hasAttribute("tangent");
-  const normalMatrix = hasNormal ? normalMatrixOf(m) : undefined;
+  const hasMorphNormals = morphTargets?.some((target) => target.normals !== undefined);
+  const hasMorphTangents = morphTargets?.some((target) => target.tangents !== undefined);
+  const normalMatrix = hasNormal || hasMorphNormals ? normalMatrixOf(m) : undefined;
+  const linearMatrix = [m[0]!, m[4]!, m[8]!, m[1]!, m[5]!, m[9]!, m[2]!, m[6]!, m[10]!];
+  let normalLengths: Float64Array | undefined;
+  let tangentLengths: Float64Array | undefined;
   const writable = geometry.ensureWritableBuffers({ vertex: true });
   void writable;
 
@@ -335,13 +362,16 @@ export function applyGeometryMatrix4(geometry: Geometry, matrix: Mat4): void {
 
   if (hasNormal && normalMatrix) {
     const attribute = geometry.getAttribute("normal")!;
+    const size = attribute.itemSize;
     const normals = attribute.toArray();
-    for (let i = 0; i + 2 < normals.length; i += 3) {
+    if (hasMorphNormals) normalLengths = new Float64Array(normals.length / size);
+    for (let i = 0; i + 2 < normals.length; i += size) {
       const x = normals[i]!, y = normals[i + 1]!, z = normals[i + 2]!;
       const nx = normalMatrix[0]! * x + normalMatrix[1]! * y + normalMatrix[2]! * z;
       const ny = normalMatrix[3]! * x + normalMatrix[4]! * y + normalMatrix[5]! * z;
       const nz = normalMatrix[6]! * x + normalMatrix[7]! * y + normalMatrix[8]! * z;
       const length = Math.hypot(nx, ny, nz) || 1;
+      if (normalLengths) normalLengths[i / size] = length;
       normals[i] = nx / length; normals[i + 1] = ny / length; normals[i + 2] = nz / length;
     }
     attribute.set(normals);
@@ -350,6 +380,7 @@ export function applyGeometryMatrix4(geometry: Geometry, matrix: Mat4): void {
     const attribute = geometry.getAttribute("tangent")!;
     const size = attribute.itemSize;
     const tangents = attribute.toArray();
+    if (hasMorphTangents) tangentLengths = new Float64Array(tangents.length / size);
     // A mirroring matrix flips the handedness stored in w.
     const determinant = m[0]! * (m[5]! * m[10]! - m[6]! * m[9]!) - m[4]! * (m[1]! * m[10]! - m[2]! * m[9]!) + m[8]! * (m[1]! * m[6]! - m[2]! * m[5]!);
     for (let i = 0; i + 2 < tangents.length; i += size) {
@@ -358,23 +389,19 @@ export function applyGeometryMatrix4(geometry: Geometry, matrix: Mat4): void {
       const ty = m[1]! * x + m[5]! * y + m[9]! * z;
       const tz = m[2]! * x + m[6]! * y + m[10]! * z;
       const length = Math.hypot(tx, ty, tz) || 1;
+      if (tangentLengths) tangentLengths[i / size] = length;
       tangents[i] = tx / length; tangents[i + 1] = ty / length; tangents[i + 2] = tz / length;
       if (size === 4 && determinant < 0) tangents[i + 3] = -tangents[i + 3]!;
     }
     attribute.set(tangents);
   }
-  if (geometry.morphTargets?.length) {
-    // Morph deltas are directions: they take the linear part, without the translation.
-    geometry.morphTargets = geometry.morphTargets.map((target) => {
-      const moved = Float32Array.from(target.positions);
-      for (let i = 0; i + 2 < moved.length; i += 3) {
-        const x = moved[i]!, y = moved[i + 1]!, z = moved[i + 2]!;
-        moved[i] = m[0]! * x + m[4]! * y + m[8]! * z;
-        moved[i + 1] = m[1]! * x + m[5]! * y + m[9]! * z;
-        moved[i + 2] = m[2]! * x + m[6]! * y + m[10]! * z;
-      }
-      return { ...target, positions: moved };
-    });
+  if (morphTargets?.length) {
+    geometry.morphTargets = morphTargets.map((target) => ({
+      ...target,
+      positions: transformMorphDeltas(target.positions, linearMatrix),
+      ...(target.normals && normalMatrix ? { normals: transformMorphDeltas(target.normals, normalMatrix, normalLengths) } : {}),
+      ...(target.tangents ? { tangents: transformMorphDeltas(target.tangents, linearMatrix, tangentLengths) } : {})
+    }));
   }
   geometry.refreshBounds();
 }

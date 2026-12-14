@@ -191,6 +191,16 @@ Notes:
 - `array([...]).element(i)` picks at authoring time for a number and selects at run time for an int node.
 - `Switch(value).Case(a, b, () => { ... }).Default(() => { ... })` is a statement, valid inside `Fn`. It has no fall-through.
 
+## Compute dispatch
+
+Use `app.compute.dispatch` with CPU-provided sizes. To dispatch from a GPU-produced
+size, allocate a storage buffer with `app.compute.buffer({ size: 12, indirect: true })`.
+A producer dispatch can write three consecutive `u32` workgroup counts. Submit the
+producer before calling `app.compute.dispatchIndirect` with `indirect: { buffer }`
+and an optional four-byte-aligned byte `offset`. The GPU reads the counts without
+a CPU readback. Both dispatch methods require WebGPU.
+The optional named input type `AuraComputeIndirectDispatchInput` is exported by `@aura3d/engine/renderer`.
+
 ## Not supported
 
 These three.js TSL names and behaviours are not available. Reading one of the `tsl` names below throws `tsl-unsupported-node`. The two rows that behave differently say so.
@@ -203,7 +213,7 @@ These three.js TSL names and behaviours are not available. Reading one of the `t
 | Core nodes | `property`, `context`, `bypass`, `cache`, `overloadingFn`, `struct`, `code` / `wgslFn` / `glslFn` (raw shader text), ivec / uvec / bvec vector types, non-square matrices, `mat` uniforms. |
 | Textures | `cubeTexture`, `texture3D`, `triplanarTexture`, `pmremTexture`, explicit level or bias on `texture`, `textureSize`, `textureLoad`. |
 | Lighting | Node lights, lighting models, shadows and environment maps as nodes. Aura3D lights a node material through its own lit path. |
-| Compute | `compute`, `storage`, `workgroup`, atomics. Compute is written as WGSL through `compute.*`. |
+| Compute | TSL's `compute`, `storage`, `workgroup` and atomic nodes. Use `app.compute` for GPU dispatch. |
 | Other | MaterialX nodes, post-processing nodes (`pass`, `bloom` ...: use `effects.*`), the GLSL to TSL transpiler, node material loaders, line / point / sprite / volume node materials. |
 
 On WebGPU, a texture sampled inside an `If` or `Loop` body reads mip level 0, because WGSL allows implicit-derivative sampling only in uniform control flow. Sample before the block to keep mip selection.

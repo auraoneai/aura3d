@@ -485,7 +485,7 @@ export function buildLook(world: { blocks: readonly Block[]; buildings: readonly
   const towerBTransforms: { position: [number, number, number]; rotation: [number, number, number]; scale: [number, number, number] }[] = [];
   for (const blk of world.blocks) {
     if (blk.park || blk.plaza) continue;
-    const h = blk.district === "downtown" ? 34 : blk.district === "midtown" ? 26 : 19;
+    const h = blk.district === "core" ? 34 : blk.district === "midtown" ? 26 : 19;
     const w = 13.5;
     const yaw = ((Math.abs(blk.i * 3 + blk.j * 7)) % 4) * (Math.PI / 2);
     const xf = { position: [blk.x, 0, blk.z] as [number, number, number], rotation: [0, yaw, 0] as [number, number, number], scale: [w, h, w] as [number, number, number] };

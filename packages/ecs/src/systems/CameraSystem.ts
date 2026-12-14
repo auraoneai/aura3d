@@ -29,14 +29,7 @@ export class CameraSystem implements System {
       const projection =
         cam.kind === "perspective"
           ? Matrix4.perspective(cam.fovYRadians, cam.aspect, cam.near, cam.far)
-          : Matrix4.orthographic(
-              cam.left / cam.zoom,
-              cam.right / cam.zoom,
-              cam.bottom / cam.zoom,
-              cam.top / cam.zoom,
-              cam.near,
-              cam.far
-            );
+          : orthographicProjection(cam);
 
       // viewMatrix = inverse(worldMatrix)
       const worldMat = new Matrix4(wt.worldMatrix as unknown as Matrix4["elements"]);
@@ -47,4 +40,14 @@ export class CameraSystem implements System {
       (cam.viewProjectionMatrix as Float32Array).set(projection.multiply(view).elements);
     }
   }
+}
+
+function orthographicProjection(camera: CameraComponent): Matrix4 {
+  const centerX = camera.left / 2 + camera.right / 2;
+  const centerY = camera.bottom / 2 + camera.top / 2;
+  const halfWidth = (camera.right / 2 - camera.left / 2) / camera.zoom;
+  const halfHeight = (camera.top / 2 - camera.bottom / 2) / camera.zoom;
+  return Matrix4.orthographic(
+    centerX - halfWidth, centerX + halfWidth, centerY - halfHeight, centerY + halfHeight, camera.near, camera.far
+  );
 }

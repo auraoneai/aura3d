@@ -1253,6 +1253,29 @@ describe("PBR material and direct light contracts", () => {
     ]);
   });
 
+  it("preserves point and spot decay in uniform and clustered packets", () => {
+    const scene = new Scene();
+    const point = scene.createLight("point", "point") as PointLight;
+    const spot = scene.createLight("spot", "spot") as SpotLight;
+    const fallback = scene.createLight("point", "default");
+    point.decay = 0;
+    spot.decay = 1.5;
+    scene.root.addChild(point);
+    scene.root.addChild(spot);
+    scene.root.addChild(fallback);
+    const collected = new LightCollector().collect(scene);
+    const direct = LightUniforms.pack(collected).data;
+    const clustered = createClusteredForwardLighting(collected, 64, 64);
+    try {
+      const tiled = clustered.lightData.texture!.textureLevels[0]!.data as Float32Array;
+      const decaySlot = (index: number) => index * LightUniforms.floatsPerLight + 16;
+      expect([0, 1, 2].map(index => direct[decaySlot(index)])).toEqual([0, 1.5, 2]);
+      expect([0, 1, 2].map(index => tiled[decaySlot(index)])).toEqual([0, 1.5, 2]);
+    } finally {
+      clustered.dispose();
+    }
+  });
+
   it("collects rectangular emitters with finite dimensions and orientation data", () => {
     const scene = new Scene();
     const panel = scene.createLight("rect-area", "key-panel") as RectAreaLight;
@@ -1492,6 +1515,28 @@ describe("PBR material and direct light contracts", () => {
     expect(indices[64 * 4 + 1]).toBe(0);
     expect(Array.from(indices.slice(128 * 4, 128 * 4 + 8))).toEqual([1, 1, 0, 0, 0, 0, 0, 0]);
     clustered.dispose();
+  });
+
+  it("indexes unlimited point and spot lights even when their emitters are offscreen", () => {
+    const scene = new Scene();
+    for (const kind of ["point", "spot"] as const) {
+      const light = scene.createLight(kind, kind);
+      light.transform.setPosition(-3, 0, 0);
+      scene.root.addChild(light);
+    }
+    const lights = new LightCollector().collect(scene);
+    const clustered = createClusteredForwardLighting(
+      lights.map(light => ({ ...light, range: 0 })),
+      192,
+      64,
+      new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1])
+    );
+    try {
+      expect(clustered.diagnostics.indexedPerCluster).toEqual([2, 2, 2]);
+      expect(clustered.diagnostics.culledLightCount).toBe(0);
+    } finally {
+      clustered.dispose();
+    }
   });
 
   it("filters disabled and layer-mismatched lights while enforcing max light ordering", () => {

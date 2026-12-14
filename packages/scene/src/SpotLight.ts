@@ -24,6 +24,7 @@ export class SpotLight extends Light {
   private currentAngle = Math.PI / 4;
   private currentPenumbra = 0;
   private currentRange = 10;
+  private currentDecay = 2;
 
   constructor(name = "SpotLight", id?: string) {
     super("spot", name, id);
@@ -54,5 +55,15 @@ export class SpotLight extends Light {
   set range(value: number) {
     if (!(value > 0) || !Number.isFinite(value)) throw new ValidationError("SPOT_LIGHT_RANGE", "Spot light range must be positive.");
     this.currentRange = value;
+  }
+
+  /** Inverse-power distance falloff exponent. Defaults to 2. */
+  get decay(): number {
+    return this.currentDecay;
+  }
+
+  set decay(value: number) {
+    if (!Number.isFinite(Math.fround(value))) throw new ValidationError("SPOT_LIGHT_DECAY", "Spot light decay must be finite.");
+    this.currentDecay = value;
   }
 }

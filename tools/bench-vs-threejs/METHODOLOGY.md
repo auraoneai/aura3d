@@ -10,7 +10,7 @@ Applies to every results file from the 4.3.7 re-measure onward. The sections fro
 | Both sides tuned | Aura3D at its production profile, three.js at defaults | three.js gets what its docs recommend for the scene (`powerPreference: "high-performance"`, `preserveDrawingBuffer: false`, no composer pass the scene does not need); Aura3D is reported twice, at `quality: "auto"` (the default from 4.5.0) and `quality: "production"`, with nothing hand-disabled. The constants live in `EQUAL_WORK` in `shared/arms.mjs` and are copied into each results file |
 | Authors | One author who knew three.js far better than Aura3D | Three independent fresh-agent authors per scene per library (`shared/authors/`), median reported. Each is a separate run with its own sandbox and Prism session, no shell and no network, the docs-only Aura3D arm of `tools/agent-eval` |
 | Hardware | Software WebGL2 only | Software WebGL2 on the remote runner **and** a real-GPU column. The GPU column is filled only from a results file whose renderer string is not a software rasteriser (`classifyRenderer`); a software file passed as GPU is refused |
-| Decision | A tally printed in prose | `gate.mjs` prints PASS / FAIL / NO-DATA for P1 to P7, Q1, Q2, D1 to D3, C1, M1 and T1 and exits non-zero when T1 fails or a claimed target is not PASS |
+| Decision | A tally printed in prose | `gate.mjs` prints PASS / FAIL / NO-DATA for every target. The checked-in `required-targets.json` defines the mandatory set |
 
 Unchanged: 640x360, device pixel ratio 1, ACES tone mapping, 10 warm-up frames, 60 measured frames, 3 cold loads (forest keeps its reduced plan), `window.__BENCH__` glue, the verdict rule (lower is better, within 5% is a tie, a missing side is unmeasurable) and the row set counted by the tally. Re-scoring the 4.1.2 file with `harness/tally.mjs` gives the published 18 / 76 / 10 / 20 over 124 rows, so a 4.3.7 tally is comparable.
 
@@ -20,21 +20,24 @@ Unchanged: 640x360, device pixel ratio 1, ACES tone mapping, 10 warm-up frames, 
 
 ## Claim rules the gate enforces
 
-- A target counts as claimed only if it is listed in `--claim`; the exit code is 1 when a claimed target is not PASS (NO-DATA is not a pass).
-- T1 (three.js better in at most 30 numeric rows) always gates: no "beats three.js" wording ships while it fails.
+- The exit code is 1 when any mandatory target fails or lacks data. Use `--claim` to mark the targets cited in release copy.
+- T1 requires all scored numeric rows and limits three.js wins to 30. The historical descriptive correctness rows are reported separately from mandatory numeric coverage.
 - P1 to P6 are labelled with the renderer they were taken on (`software WebGL2` for the remote runner). P7 is the only target that reads GPU numbers and it is NO-DATA until a real-GPU results file exists. Until then every speed statement keeps the software-GL qualifier.
-- Q2 counts Aura3D warnings and errors on the five bench scenes. Chrome's own `GL Driver Message ... ReadPixels` notices come from the harness's `gl.readPixels` and are excluded; everything else counts.
-- D3 comes from the option-coverage test (`--extra '{"silentNoOps": n}'`), C1 from the capability audit tables (a partial or experimental row is resolved only when marked "removed from public copy", or when its label becomes `shipped`), M1 from `mapping:` / `fidelity:` fields in the codemod table.
+- Q2 requires completed Aura3D runs and console records for all five scenes. It counts warnings, errors and page exceptions. The exact Chromium performance warning for the harness's `gl.readPixels` is exempt when the browser is the recorded source.
+- D3 reads the option-coverage count from the JSON file passed with `--extra`. C1 counts every partial or experimental entry in the capability audit, including entries removed from public copy. M1 reads the `mapping:` / `fidelity:` fields in the codemod table.
+- E1 checks `--candidate` against the build identity in both result files and each required scene. It also checks the commit of the static and option-coverage inputs and requires Three.js 0.187.0. Record `gitSha` alongside `silentNoOps` in the option-coverage input. A checkout used to exercise registry packages identifies the fixtures and cannot attest to the package commit.
 
 ## Commands
 
 ```sh
-# score a results file (software WebGL2 run), claim two targets
+# replay historical data and annotate two targets (incomplete release evidence exits 1)
 node tools/bench-vs-threejs/gate.mjs --results evidence/vs-threejs/results.json \
   --static evidence/vs-threejs/static-metrics.json --extra extra.json --claim P1,T1
 
-# add real-GPU numbers once an owner run exists
-node tools/bench-vs-threejs/gate.mjs ... --gpu-results evidence/real-gpu/<date>/results.json --claim P7
+# evaluate a candidate with matching software and real-GPU inputs
+node tools/bench-vs-threejs/gate.mjs --candidate "$(git rev-parse HEAD)" \
+  --results software-results.json --gpu-results gpu-results.json \
+  --static static-metrics.json --extra option-coverage.json --claim P7
 
 # three authors per scene per library (offline plan, then paid run)
 node tools/bench-vs-threejs/shared/authors/run-authors.mjs --dry-run
@@ -45,6 +48,27 @@ node tools/bench-vs-threejs/shared/authors/run-authors.mjs --summarize evidence/
 # tests
 pnpm exec vitest run tests/unit/bench-vs-threejs
 ```
+
+## r187 capability closure
+
+The benchmark gate evaluates the comparison thresholds. The separate closure validator checks the 798 original capability rows against independently registered child requirements and backend/platform cells. It also checks the candidate, artifact hashes and evidence metadata. The seed starts every capability as `unresolved`.
+
+```sh
+sha=$(git rev-parse HEAD)
+mkdir -p "evidence/vs-threejs/$sha"
+node tools/bench-vs-threejs/visual/coverage.mjs --seed --candidate "$sha" \
+  --ledger "evidence/vs-threejs/$sha/closure.json"
+node tools/bench-vs-threejs/visual/coverage.mjs \
+  --ledger "evidence/vs-threejs/$sha/closure.json" \
+  --requirements "evidence/vs-threejs/$sha/requirements.json" \
+  --candidate-plan release-artifacts/release-plan.json
+```
+
+The requirements file is an array keyed by the frozen row IDs. Each record has `children` and `requiredCells`. List every required child by `id`, `requirement` and `requiredCells`. Prefix each child ID with its parent ID and a slash, such as `R187-002/positionLocal`. A cell has a `backend` and `platform`. Independent scope review must register all applicable children and cells before closing a row.
+
+Use the plan and archives from the exact pack-only release run. Store generated closure evidence under `evidence/vs-threejs/$sha/`. This directory is excluded from the release source fingerprint so receipts can be written after packing. The validator checks the plan against the current Git commit and pnpm lockfile and verifies every planned archive. The `tarballSetSha256` is the SHA-256 of the compact JSON array of `[name, version, sha256]` tuples sorted by package name. A closed row records its public API, implementation commit, test IDs, documentation, migration links and disposition. The closing dispositions are `existing-verified`, `implemented-verified` and `audit-corrected`. An audit correction needs an explanation and evidence for the pinned behavior.
+
+Each evidence entry includes its cell, candidate identity, comparator, test ID, status, command, fixture SHA-256, browser, OS, GPU, driver, viewport and DPR, quality, timestamp, and a repository-relative artifact path and SHA-256. The artifact is a JSON test receipt emitted by the run with those same fields and a `requirementId` for the row or child it covers. Every required cell needs a passing entry backed by a matching receipt. An out-of-scope unsupported cell can include an explicit reason.
 
 ## Baseline versions (from the r187 re-baseline)
 

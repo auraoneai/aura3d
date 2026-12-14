@@ -153,6 +153,22 @@ describe("parity: classic shading models", () => {
     expect(uniformNames(basic)).toEqual(["clColor", "clOpacity"]);
   });
 
+  it("uses packed point and spot decay in classic and legacy visual materials", () => {
+    for (const spec of [material.lambert(), material.phong(), material.toon({ gradientMap: handle("ramp") })]) {
+      const shader = custom(spec);
+      expect(shader.glsl.fragment).toContain("float decay = u_lightData[base + 4].x;");
+      expect(shader.wgsl!.fragment).toContain("let decay = aura.u_lightData[base + 4u].x;");
+      expect(shader.glsl.fragment).toContain("rangeFalloff * rangeFalloff / max(distancePower, 1.0)");
+      expect(shader.wgsl!.fragment).toContain("rangeFalloff * rangeFalloff / max(distancePower, 1.0)");
+    }
+    for (const spec of [material.toon({ shadowColor: "#101830" }), material.strata(), material.caustics()]) {
+      const fragment = custom(spec).wgsl!.fragment;
+      expect(fragment).toContain("let decay = areaRight.x;");
+      expect(fragment).toContain("pow(max(distanceToLight, 0.0001), decay)");
+      expect(fragment).toContain("rangeFalloff / max(distancePower, 1.0)");
+    }
+  });
+
   it("normalMapType object reads object-space normals through the normal matrix, without a tangent frame", () => {
     const spec = custom(material.lambert({ normalMap: handle("n"), normalMapType: "object" }));
     expect(uniformNames(spec)).toEqual(["clColor", "clNormalMap", "clOpacity"]);

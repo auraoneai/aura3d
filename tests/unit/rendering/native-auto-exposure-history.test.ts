@@ -8,6 +8,7 @@ import { adaptEv } from "../../../packages/rendering/src/post/shaders/exposure.g
 import type { PostPipelineOptions } from "../../../packages/rendering/src/contracts/post";
 import type { PostPassDescriptor } from "../../../packages/rendering/src/contracts/post";
 import { postDiagnostics, type PostDiagnosticToken } from "../../../packages/rendering/src/renderer/PostDiagnosticsScope";
+import type { PostHistoryCompletion } from "../../../packages/rendering/src/renderer/RendererHost";
 
 const pipeline = { antiAliasing: "off", autoExposure: {}, depthRange: { near: .1, far: 100, projection: "perspective" },
   exposure: 1, toneMapping: "aces", dither: false } as PostPipelineOptions;
@@ -22,6 +23,7 @@ function fixture() {
   const shaderSources: string[] = [];
   const ev = new Map<object, number>();
   const draws: { hasPrevious: boolean; previous: object; output: object; value: number }[] = [];
+  const afterimageReads: boolean[] = [];
   let activeUnit = 0, currentTarget: unknown, previousTexture: object, luminance = .18, failAdapt = false, failPresent = false;
   let lastPresented: RenderTarget | undefined;
   let uniforms: Record<string, number> = {};
@@ -41,6 +43,7 @@ function fixture() {
     uniform1i: (name, value) => { uniforms[name] = value; },
     uniform1f: (name, value) => { uniforms[name] = value; },
     drawArrays: () => {
+      if (uniforms.u_hasHistory !== undefined) afterimageReads.push(uniforms.u_hasHistory === 1);
       if (uniforms.u_hasPrev !== undefined) {
         if (failAdapt) throw new Error("adapt failed");
         const output = outputByFramebuffer.get(currentTarget)!;
@@ -72,7 +75,7 @@ function fixture() {
       return draws.at(-1)!;
     } finally { input.dispose(); }
   };
-  return { device, host, draws, targets, shaderSources, source, context, run,
+  return { device, host, draws, afterimageReads, targets, shaderSources, source, context, run,
     lastPresented: () => lastPresented,
     setLight: (value: number) => { luminance = value; },
     setAdaptFailure: (value: boolean) => { failAdapt = value; },
@@ -146,6 +149,32 @@ describe("auto-exposure history ownership", () => {
       await render(false); expect(released).toEqual(["single"]);
       await render(true); expect(released).toEqual(["single"]);
     } finally { renderer.dispose(); }
+  });
+
+  it("promotes exposure and afterimage history only when the composite owner commits", () => {
+    const f = fixture(), scope = {}, input = f.source();
+    const render = (frameId: number, presented: boolean) => {
+      const pending: PostHistoryCompletion[] = [];
+      executePostGraphWebGL2(f.host, input, {
+        pipeline: { ...pipeline, nativeEffects: [{ kind: "afterimage", decay: .8 }] },
+        v2,
+        passes: [{ name: "fxaa", options: {} }],
+        frameContext: f.context(scope, "left", frameId),
+        deferHistory: completion => { pending.push(completion); }
+      });
+      expect(pending).toHaveLength(2);
+      for (const completion of pending) {
+        if (presented) completion.commit();
+        else completion.abort();
+      }
+    };
+    try {
+      render(1, true);
+      render(2, false);
+      render(3, true);
+      expect(f.draws.map(draw => draw.hasPrevious)).toEqual([false, true, false]);
+      expect(f.afterimageReads).toEqual([false, true, false]);
+    } finally { input.dispose(); f.dispose(); }
   });
 
   it("shares custom-pass data only within the exact renderer, view and frame", () => {

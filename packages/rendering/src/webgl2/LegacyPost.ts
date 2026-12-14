@@ -3336,6 +3336,7 @@ export function executePostGraphWebGL2(
     };
     /** Phase 4: flag-on TemporalHistory bindings (C-14 matrices + surfaces). */
     readonly temporal?: import("../TemporalHistory").TemporalGpuBindings;
+    readonly deferHistory?: (completion: import("../renderer/RendererHost").PostHistoryCompletion) => void;
     readonly outputTarget?: RenderTarget;
     readonly depthRange?: { readonly near: number; readonly far: number };
   }
@@ -3374,7 +3375,10 @@ export function executePostGraphWebGL2(
     && source.colorTexture.format !== "rgba8";
   let afterBloomStage: import("../post/v2Entry").DeferredAfterBloomStage | undefined;
   let workSourceLease: import("../post/PostResources").PostTargetLease | undefined;
-  let exposureCompletion: { readonly commit: () => void; readonly abort: () => void } | undefined;
+  const historyCompletions: import("../renderer/RendererHost").PostHistoryCompletion[] = [];
+  const deferTailHistory = request.deferHistory
+    ? (completion: import("../renderer/RendererHost").PostHistoryCompletion) => historyCompletions.push(completion)
+    : undefined;
   let afterBloomRan = false;
   if (v2) {
     const hdrResult = v2.runV2HdrStages(
@@ -3384,7 +3388,7 @@ export function executePostGraphWebGL2(
     workSource = hdrResult.target;
     workSourceLease = hdrResult.outputLease;
     afterBloomStage = hdrResult.afterBloom;
-    exposureCompletion = hdrResult.exposureCompletion;
+    if (hdrResult.exposureCompletion) historyCompletions.push(hdrResult.exposureCompletion);
   }
   const selectiveBloom = selectiveRequested && Boolean(v2) && workSource === source &&
     (source.sampleCount === 1 || (source instanceof WebGL2RenderTarget && source.selectiveMultisampleAttachments)) &&
@@ -3545,7 +3549,7 @@ export function executePostGraphWebGL2(
       for (const lease of owned) lease.release();
     }
     if (ldrTailTarget) {
-      v2.runV2LdrTail(host, ldrTailTarget, tailPipeline, request.outputTarget, request.frameContext, encodedSurface);
+      v2.runV2LdrTail(host, ldrTailTarget, tailPipeline, request.outputTarget, request.frameContext, encodedSurface, deferTailHistory);
       tailOutputScope?.assertCurrent();
     }
     host.device.setRenderTarget(request.outputTarget ?? null);
@@ -3605,7 +3609,7 @@ export function executePostGraphWebGL2(
       recordPostSkipped("POSTPROCESS_AFTER_BLOOM_UNUSED:before-tonemap-custom-passes", request.frameContext?.diagnosticToken);
     }
   if (ldrTailTarget && v2) {
-    v2.runV2LdrTail(host, ldrTailTarget, tailPipeline, request.outputTarget, request.frameContext, encodedSurface);
+    v2.runV2LdrTail(host, ldrTailTarget, tailPipeline, request.outputTarget, request.frameContext, encodedSurface, deferTailHistory);
     tailOutputScope?.assertCurrent();
   }
   } catch (error) {
@@ -3624,9 +3628,14 @@ export function executePostGraphWebGL2(
   };
   try {
     present();
-    exposureCompletion?.commit();
+    for (const completion of historyCompletions) {
+      if (request.deferHistory) request.deferHistory(completion);
+      else completion.commit();
+    }
   } catch (error) {
-    try { exposureCompletion?.abort(); } catch { /* Preserve the original presentation failure. */ }
+    for (const completion of historyCompletions) {
+      try { completion.abort(); } catch { /* Preserve the original presentation failure. */ }
+    }
     throw error;
   }
 }

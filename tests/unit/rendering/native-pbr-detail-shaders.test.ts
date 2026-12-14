@@ -43,9 +43,10 @@ import { PRD02_ITEM_PROBE_BINDINGS, PRD02_LOCAL_PROBE_FEATURE } from "../../../p
 import { clearCapturedTransmissionTarget, publishCapturedTransmissionTarget } from "../../../packages/rendering/src/forward/transmissionTargetStore";
 import { createContactShadowMaskTarget, setContactShadowMask } from "../../../packages/rendering/src/forward/contactShadowMaskStore";
 import type { FrameContributorContext } from "../../../packages/rendering/src/contracts/frameGraph";
-import { createProductionPrimitiveMaterial, createProductionRuntimePrimitiveEntries } from "../../../packages/engine/src/agent-api/compiler/primitives";
+import { createProductionPrimitiveGeometry, createProductionPrimitiveMaterial, createProductionRuntimePrimitiveEntries } from "../../../packages/engine/src/agent-api/compiler/primitives";
 import { createProductionPrimitiveTextureIntent, mergedTransform, upgradeProductionPrimitiveTextures } from "../../../packages/engine/src/agent-api/compiler/textures";
 import { primitives } from "../../../packages/engine/src/agent-api/nodes/primitives";
+import { geometry as customGeometry } from "../../../packages/engine/src/agent-api/nodes/geometry";
 import { TextureHandle } from "../../../packages/engine/src/agent-api/nodes/texture";
 import { defineAuraAssets } from "../../../packages/engine/src/agent-api/nodes/assets";
 import type { AuraTextureTransform } from "../../../packages/engine/src/agent-api/nodes/types";
@@ -251,7 +252,7 @@ describe("PBR detail shader integration", () => {
       const samples = Array.from({ length: grid }, (_, tile) => tile * CLUSTER_TILE_SIZE + 0.5);
       const lights = samples.flatMap((y, row) => samples.map((x, column) => ({ kind: "point" as const,
         color: [1, 1, 1] as const, intensity: 1, position: [2 * x / size - 1, 2 * y / size - 1, 0] as const,
-        direction: [0, 0, -1] as const, range: 0, spotAngle: 0, penumbra: 0, castsShadow: false,
+        direction: [0, 0, -1] as const, range: 0.5 / size, spotAngle: 0, penumbra: 0, castsShadow: false,
         layerMask: 0xffffffff, source: new PointLight(`tile-${row}-${column}`) })));
       const clustered = createClusteredForwardLighting(lights, size, size, matrix);
       try {
@@ -1108,12 +1109,17 @@ describe("PBR detail shader integration", () => {
 
   it("selects authored tangent data only when the geometry supplies it", () => {
     const on = { values: { A3D_QR_MATERIALS: true }, on: (name: string) => name === "A3D_QR_MATERIALS" };
-    const material = new PBRMaterial({ anisotropyStrength: 0.5 });
-    const record = { ...material.programFeatures({ flags: on, tier: QUALITY_TIERS.high }), features: { "prd04.tangentFrame": true } };
-    const tangent = featuresForGeometry(record, (attribute) => attribute === "a_tangent");
-    const fallback = featuresForGeometry(record, () => false);
-    const withTangent = generateProgramImpl(normalizeProgramFeatures(tangent), { flags: on });
-    const withoutTangent = generateProgramImpl(normalizeProgramFeatures(fallback), { flags: on });
+    const normalMap = pixel();
+    const material = new TexturedPBRMaterial({ normalTexture: normalMap });
+    const context = { flags: on, tier: QUALITY_TIERS.high };
+    const record = { ...material.programFeatures(context), features: { "prd04.tangentFrame": true } };
+    const tri = customGeometry.define({ positions: [0, 0, 0, 1, 0, 0, 0, 1, 0], uvs: [0, 0, 1, 0, 0, 1], indices: [] });
+    const compiled = [tri, { ...tri, tangents: customGeometry.computeTangents(tri) }].map((spec) =>
+      createProductionPrimitiveGeometry(customGeometry.custom(spec).toJSON()));
+    const [fallback, tangent] = compiled.map((mesh) =>
+      featuresForGeometry(record, (attribute) => mesh.vertexBuffer.format.attributes.some((entry) => entry.shaderName === attribute)));
+    const withTangent = generateProgramImpl(normalizeProgramFeatures(tangent!), { flags: on });
+    const withoutTangent = generateProgramImpl(normalizeProgramFeatures(fallback!), { flags: on });
     expect(withTangent.descriptor?.features.features["prd04.geometryTangent"]).toBe(true);
     expect(withTangent.defines.A3D_HAS_TANGENT).toBe(true);
     expect(withTangent.vertex).toContain("layout(location = 3) in vec4 a_tangent;");
@@ -1121,7 +1127,9 @@ describe("PBR detail shader integration", () => {
     expect(withTangent.vertex).toContain("mat3( u_modelMatrix ) * mat3( instanceMatrix ) * mat3( u_geometryMatrix )");
     expect(withoutTangent.defines.A3D_HAS_TANGENT).toBeUndefined();
     expect(withoutTangent.key).not.toBe(withTangent.key);
+    for (const mesh of compiled) mesh.dispose();
     material.dispose();
+    normalMap.dispose();
   });
   it("samples selected physical lobe maps with independent UVs, transforms, and channels", () => {
     const texture = pixel();

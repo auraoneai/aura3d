@@ -150,6 +150,8 @@ export type {
 } from "./GLTFRenderResources";
 export { LoadContext } from "./LoadContext";
 export type { LoadContextOptions } from "./LoadContext";
+export { AudioLoader } from "./AudioLoader";
+export type { AudioAsset, AudioDecodeContext } from "./AudioLoader";
 export { TextureLoader } from "./TextureLoader";
 export type { TextureDescriptorAsset } from "./TextureLoader";
 export { DataTextureLoader } from "./DataTextureLoader";

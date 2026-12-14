@@ -250,9 +250,9 @@ describe("glTF asset inspection", () => {
     }
   });
 
-  it("reports render-resource material fidelity limits for unsupported texcoords and generated tangent UV mismatches", async () => {
+  it.each([false, true])("reports actual generated tangent UV mismatches (clearcoat normal: %s)", async (clearcoat) => {
     const asset = await new GLTFLoader().load(
-      { url: createMaterialFidelityTexcoordGltfUrl(), type: "gltf" },
+      { url: createMaterialFidelityTexcoordGltfUrl(clearcoat), type: "gltf" },
       new LoadContext()
     );
     const resources = await createGLTFRenderResources(asset, {
@@ -270,7 +270,7 @@ describe("glTF asset inspection", () => {
       expect(report.renderResources).toMatchObject({
         drawItems: 1,
         unsupportedTexCoordDrawItems: 1,
-        generatedTangentUvMismatchDrawItems: 1
+        generatedTangentUvMismatchDrawItems: clearcoat ? 1 : 0
       });
       expect(report.renderResources!.materialFidelityDiagnostics).toEqual(expect.arrayContaining([
         expect.objectContaining({
@@ -281,28 +281,28 @@ describe("glTF asset inspection", () => {
           nodeName: "material-fidelity-node",
           geometryKey: "material-fidelity-mesh",
           materialKey: "material-fidelity-material"
-        }),
-        expect.objectContaining({
-          issue: "generated-tangent-uv-mismatch",
-          slot: "normal",
-          texCoord: 1,
-          renderedTexCoord: 1,
-          nodeName: "material-fidelity-node",
-          geometryKey: "material-fidelity-mesh",
-          materialKey: "material-fidelity-material"
         })
       ]));
-      expect(report.warnings.map((warning) => warning.code)).toEqual(expect.arrayContaining([
+      const mismatches = report.renderResources!.materialFidelityDiagnostics
+        .filter((diagnostic) => diagnostic.issue === "generated-tangent-uv-mismatch");
+      expect(mismatches).toEqual(clearcoat ? [expect.objectContaining({
+        slot: "clearcoatNormal",
+        texCoord: 0,
+        renderedTexCoord: 0,
+        detail: expect.stringContaining("generated tangents are derived from TEXCOORD_1")
+      })] : []);
+      const warningCodes = report.warnings.map((warning) => warning.code);
+      expect(warningCodes).toEqual(expect.arrayContaining([
         "ASSET_VIEWER_MULTI_UV_RENDER_FALLBACK",
-        "GLTF_RENDER_RESOURCE_TEXCOORD_DOWNGRADED",
-        "GLTF_RENDER_RESOURCE_TANGENT_UV_MISMATCH"
+        "GLTF_RENDER_RESOURCE_TEXCOORD_DOWNGRADED"
       ]));
+      expect(warningCodes.includes("GLTF_RENDER_RESOURCE_TANGENT_UV_MISMATCH")).toBe(clearcoat);
     } finally {
       resources.dispose();
     }
   });
 
-  it("preserves glossy clearcoat roughness and authored normal strength while smoothing nearest normal-map samplers", async () => {
+  it("preserves glossy clearcoat roughness and the authored normal strength and filters", async () => {
     const asset = await new GLTFLoader().load(
       { url: createGlossyClearcoatNormalGltfUrl(), type: "gltf" },
       new LoadContext()
@@ -323,8 +323,9 @@ describe("glTF asset inspection", () => {
       expect(material?.getParameter("u_clearcoatRoughnessFactor")).toBe(0);
       expect(normalTexture).toMatchObject({
         sampler: {
-          minFilter: "linear-mipmap-linear",
-          magFilter: "linear",
+          minFilter: "nearest-mipmap-linear",
+          magFilter: "nearest",
+          maxAnisotropy: 1,
           addressU: "repeat",
           addressV: "repeat"
         }
@@ -689,7 +690,7 @@ function createTexturedMorphAnimationGltfUrl(): string {
   return `data:model/gltf+json,${encodeURIComponent(JSON.stringify(gltf))}`;
 }
 
-function createMaterialFidelityTexcoordGltfUrl(): string {
+function createMaterialFidelityTexcoordGltfUrl(clearcoat: boolean): string {
   const positions = floatBytes([-0.5, -0.5, 0, 0.5, -0.5, 0, 0, 0.5, 0]);
   const texcoords0 = floatBytes([0, 1, 1, 1, 0.5, 0]);
   const texcoords1 = floatBytes([0, 0, 0.75, 0, 0.25, 0.75]);
@@ -700,6 +701,7 @@ function createMaterialFidelityTexcoordGltfUrl(): string {
   const imageDataUri = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPj/HwAEAQH/0bRJsgAAAABJRU5ErkJggg==";
   const gltf = {
     asset: { version: "2.0", generator: "Aura3D material fidelity texcoord fixture" },
+    ...(clearcoat ? { extensionsUsed: ["KHR_materials_clearcoat"] } : {}),
     buffers: [{ uri: bytesDataUri(buffer), byteLength: buffer.byteLength }],
     bufferViews: [
       { buffer: 0, byteOffset: offsets[0], byteLength: positions.byteLength },
@@ -724,7 +726,10 @@ function createMaterialFidelityTexcoordGltfUrl(): string {
         metallicFactor: 0,
         roughnessFactor: 1
       },
-      normalTexture: { index: 0, texCoord: 1, scale: 1 }
+      normalTexture: { index: 0, texCoord: 1, scale: 1 },
+      ...(clearcoat ? { extensions: { KHR_materials_clearcoat: {
+        clearcoatFactor: 1, clearcoatNormalTexture: { index: 0, texCoord: 0 }
+      } } } : {})
     }],
     meshes: [{
       name: "material-fidelity-mesh",

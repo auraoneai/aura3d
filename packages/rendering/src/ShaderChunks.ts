@@ -498,16 +498,19 @@ float a3dShadowVisibility(float currentDepth, float shadowDepth, float bias) {
   {
     name: "environment_fog_common",
     source: `
+uniform vec4 u_a3dFogDepthPlane;
 float a3dEnvironmentFogFactor(vec3 worldPosition) {
   if (u_environmentFogEnabled < 0.5) return 0.0;
-  float distanceToCamera = length(u_cameraPosition - worldPosition);
+  float fogDepth = any(notEqual(u_a3dFogDepthPlane.xyz, vec3(0.0)))
+    ? dot(u_a3dFogDepthPlane, vec4(worldPosition, 1.0))
+    : length(u_cameraPosition - worldPosition);
   float factor = 0.0;
   if (u_environmentFogMode < 1.5) {
-    factor = (distanceToCamera - u_environmentFogNear) / max(u_environmentFogFar - u_environmentFogNear, 0.000001);
+    factor = smoothstep(u_environmentFogNear, u_environmentFogFar, fogDepth);
   } else if (u_environmentFogMode < 2.5) {
-    factor = 1.0 - exp(-max(u_environmentFogDensity, 0.0) * distanceToCamera);
+    factor = 1.0 - exp(-max(u_environmentFogDensity, 0.0) * max(fogDepth, 0.0));
   } else {
-    float scaledDensity = max(u_environmentFogDensity, 0.0) * distanceToCamera;
+    float scaledDensity = max(u_environmentFogDensity, 0.0) * fogDepth;
     factor = 1.0 - exp(-(scaledDensity * scaledDensity));
   }
   float heightMultiplier = u_environmentFogHeightFalloff > 0.0

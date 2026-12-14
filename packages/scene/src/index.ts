@@ -8,7 +8,7 @@ export * from "./Hierarchy.js";
 export * from "./Camera.js";
 export * from "./PerspectiveCamera.js";
 export * from "./OrthographicCamera.js";
-export { CameraUtils, createCornerFramedCamera, frameCorners } from "./CameraUtils.js";
+export { CameraUtils, createCornerFramedCamera, frameCorners, type FrameCornersOptions } from "./CameraUtils.js";
 export { createArrayCamera } from "./ArrayCamera.js";
 export type { ArrayCamera, ArrayCameraEntry, ArrayCameraView, ArrayCameraViewport } from "./ArrayCamera.js";
 export { createStereoCamera } from "./StereoCamera.js";

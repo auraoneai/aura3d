@@ -25,6 +25,8 @@ export interface ComputeRenderOwner {
   };
   /** Create a renderer-owned allocation so graph draws can borrow the same buffer. */
   createBuffer(usage: "storage", byteLength: number): RenderBuffer;
+  /** Create a renderer-owned storage buffer that can also supply indirect dispatch counts. */
+  createIndirectStorageBuffer?(byteLength: number): RenderBuffer;
   getNativeStorageBuffer(buffer: RenderBuffer): { readonly size: number; readonly usage: number; destroy(): void };
   /** Legacy owners must make pending writes/clears visible before returning a texture. */
   getNativeTexture(texture: Texture): ComputeNativeTexture;
@@ -44,6 +46,7 @@ export interface ComputeNativeTexture {
 
 export interface ComputeGPUBufferLike {
   readonly size?: number;
+  readonly usage?: number;
   destroy(): void;
   mapAsync(mode: number, offset?: number, size?: number): Promise<void>;
   getMappedRange(offset?: number, size?: number): ArrayBuffer;
@@ -54,6 +57,7 @@ export interface ComputeGPUPassLike {
   setPipeline(pipeline: unknown): void;
   setBindGroup(index: number, group: unknown): void;
   dispatchWorkgroups(x: number, y?: number, z?: number): void;
+  dispatchWorkgroupsIndirect?(buffer: ComputeGPUBufferLike, offset: number): void;
   end(): void;
 }
 
@@ -88,7 +92,8 @@ export const COMPUTE_BUFFER_USAGE = {
   COPY_SRC: 0x0004,
   COPY_DST: 0x0008,
   UNIFORM: 0x0040,
-  STORAGE: 0x0080
+  STORAGE: 0x0080,
+  INDIRECT: 0x0100
 } as const;
 
 export const COMPUTE_MAP_MODE_READ = 1;
@@ -166,6 +171,8 @@ export interface ComputeBufferSpec {
   readonly data?: ArrayBufferView | ArrayBuffer;
   /** Default `"storage"`. */
   readonly usage?: ComputeBufferUsage;
+  /** Allow this storage buffer to supply GPU-authored indirect dispatch counts. */
+  readonly indirect?: boolean;
   readonly label?: string;
 }
 
@@ -184,12 +191,19 @@ interface ComputeDispatchOptions {
   readonly items?: readonly [number, number?, number?];
 }
 
-export type ComputeDispatchInput = ComputeDispatchOptions & (
+type ComputeDispatchBindings =
   /** Numeric maps address group 0; arrays can address arbitrary groups explicitly. */
   | { readonly bindings: Readonly<Record<number, unknown>> | readonly ComputeDispatchResource[]; readonly graphBindings?: never }
   /** Graph resources by name. Color textures use `{ texture, sampler }`; other resources are supplied directly. */
-  | { readonly graphBindings: Readonly<Record<string, unknown>>; readonly bindings?: never }
-);
+  | { readonly graphBindings: Readonly<Record<string, unknown>>; readonly bindings?: never };
+
+export type ComputeDispatchInput = ComputeDispatchOptions & ComputeDispatchBindings;
+
+export type ComputeIndirectDispatchInput = ComputeDispatchBindings & {
+  readonly pipeline: unknown;
+  /** The buffer stores three consecutive u32 workgroup counts at a four-byte-aligned offset. */
+  readonly indirect: { readonly buffer: unknown; readonly offset?: number };
+};
 
 export interface ComputeDispatchResult {
   readonly workgroups: readonly [number, number, number];

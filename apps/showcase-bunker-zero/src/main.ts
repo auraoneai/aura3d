@@ -265,7 +265,7 @@ function buildScene() {
     ...buildLightRig({ lights, runtimeNode: game.runtimeNode }, boot),
     environments.hdri({
       name: "bunker ibl", intensity: boot.environmentIntensity, background: false,
-      texture: { type: "texture", format: "hdr", url: BZ_HDRI_URL } as never
+      url: BZ_HDRI_URL
     })
   ];
 

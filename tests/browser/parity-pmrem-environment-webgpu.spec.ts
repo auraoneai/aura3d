@@ -1,4 +1,4 @@
-import { test } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import { startExampleDevServer, type ExampleDevServer } from "./example-dev-server";
 import { assertPmrem, runPmremHarness } from "./parity-pmrem-environment-cases";
 
@@ -43,5 +43,32 @@ test.describe("r187 parity s11: a prefiltered environment lights a scene on WebG
     test.skip(adapter === null, "this browser returns no WebGPU adapter; the WebGPU side is then covered by the unit tests only");
     test.info().annotations.push({ type: "webgpu-adapter", description: JSON.stringify(adapter) });
     assertPmrem(await runPmremHarness(page, server.origin, "webgpu"), "webgpu");
+  });
+
+  test("WebGPU: an authored cube publishes oriented face colors at the configured interval", async ({ page }) => {
+    test.setTimeout(120_000);
+    const consoleIssues: string[] = [];
+    page.on("console", message => {
+      if (consoleIssues.length < 12 && (message.type() === "error" || message.type() === "warning")) {
+        consoleIssues.push(message.text());
+      }
+    });
+    await page.goto(`${server.origin}/tests/browser/parity-pmrem-environment-harness.html?cube`, { waitUntil: "domcontentloaded" });
+    await page.waitForFunction(() => Boolean(window.__R187_AUTHORED_CUBE__), undefined, { timeout: 100_000 });
+    const result = await page.evaluate(() => window.__R187_AUTHORED_CUBE__);
+    console.log(`R187_AUTHORED_CUBE ${JSON.stringify({ ...result, consoleIssues })}`);
+    expect(result?.failure ?? "").toBe("");
+    expect(result).toMatchObject({ backend: "webgpu", errors: [] });
+    const colors = [[255, 0, 0], [0, 255, 0], [0, 0, 255], [255, 255, 0], [255, 0, 255], [0, 255, 255]];
+    expect(result?.samples).toHaveLength(2);
+    for (const [frame, faces] of result!.samples!.entries()) {
+      expect(faces).toHaveLength(6);
+      faces.forEach((sample, face) => sample.forEach((value, channel) => {
+        expect(Math.abs(value - colors[(face + frame) % colors.length]![channel]!), `frame ${frame} face ${face} channel ${channel}`).toBeLessThanOrEqual(3);
+      }));
+    }
+    expect(result?.reflected?.[0]).toBeLessThan(20);
+    expect(result?.reflected?.[1]).toBeGreaterThan(100);
+    expect(result?.reflected?.[2]).toBeGreaterThan(100);
   });
 });

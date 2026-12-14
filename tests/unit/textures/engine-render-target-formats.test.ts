@@ -122,6 +122,32 @@ describe("texture.data formats", () => {
     const volume = texture.data3d({ width: 2, height: 2, depth: 2, format: "r8", data: new Uint8Array(8) });
     expect([volume.texture.format, volume.texture.dimension, volume.texture.depth]).toEqual(["r8", "3d", 2]);
   });
+
+  it("uses sRGB for sRGB data, linear for float cubes and nearest for integer textures", () => {
+    const size = { width: 1, height: 1, depth: 1 };
+    const srgb = { ...size, format: "rgba8-srgb" as const, data: new Uint8Array(4) };
+    expect(texture.data(srgb).colorSpace).toBe("srgb");
+    expect(texture.dataArray({ ...srgb, colorSpace: "srgb" }).colorSpace).toBe("srgb");
+    expect(texture.data3d(srgb).colorSpace).toBe("srgb");
+    expect(texture.cube(Array.from({ length: 6 }, () => new Float32Array([3, 1.5, 0.75, 1]))).colorSpace).toBe("linear");
+    const integer = { ...size, format: "r32ui" as const, data: new Uint32Array([7]) };
+    for (const handle of [texture.data(integer), texture.dataArray(integer), texture.data3d(integer)]) {
+      expect([handle.minFilter, handle.magFilter]).toEqual(["nearest", "nearest"]);
+    }
+  });
+
+  it("lets callers update expanded R8 copies and retain native R8 input by reference", () => {
+    const source = new Uint8Array([22]);
+    const options = { width: 1, height: 1, format: "r8" as const, data: source };
+    const expanded = texture.data(options);
+    const native = texture.data({ ...options, expand: false });
+    source[0] = 55;
+    native.needsUpdate = true;
+    expect(native.texture.getMipLevel(0)!.data).toEqual(new Uint8Array([55]));
+    expect(expanded.texture.getMipLevel(0)!.data).toEqual(new Uint8Array([22, 22, 22, 255]));
+    expanded.update(new Uint8Array([55, 55, 55, 255]));
+    expect(expanded.texture.getMipLevel(0)!.data).toEqual(new Uint8Array([55, 55, 55, 255]));
+  });
 });
 
 describe("TextureHandle.update (partial updates)", () => {

@@ -59,6 +59,39 @@ describe("declaration closure bounds", () => {
     expect(declarationClosure(a.checker, a.root, budget)).toBe(declarationClosure(b.checker, b.root, budget));
     expect(declarationClosure(a.checker, a.root, budget)).not.toBe(declarationClosure(c.checker, c.root, budget));
   });
+
+  it("ignores an extracted module's comparison side while retaining its resolved path and text", () => {
+    const location = "/virtual/api-diff";
+    const declaration = "export declare const control: { enabled: boolean };";
+    const modules = new Map([
+      [`${location}/before/node_modules/example/ops.d.ts`, declaration],
+      [`${location}/after/node_modules/example/ops.d.ts`, declaration],
+      [`${location}/after/node_modules/example/other.d.ts`, declaration]
+    ]);
+    const options: ts.CompilerOptions = { noLib: true, noEmit: true };
+    const host = ts.createCompilerHost(options);
+    host.getSourceFile = (path, target) => {
+      const contents = modules.get(path);
+      return contents === undefined ? undefined : ts.createSourceFile(path, contents, target, true);
+    };
+    const program = ts.createProgram([...modules.keys()], options, host);
+    const checker = program.getTypeChecker();
+    const budget = createDeclarationClosureBudget(modules.size);
+    const cache = createDeclarationClosureCache(location);
+    const [before, after, other] = [...modules.keys()].map(path => declarationClosure(
+      checker, checker.getSymbolAtLocation(program.getSourceFile(path)!)!, budget, path, cache
+    ));
+    expect(before).toBe(after);
+    expect(before).not.toBe(other);
+
+    // Replace the candidate module at its original path in a new program.
+    const candidatePath = `${location}/after/node_modules/example/ops.d.ts`;
+    modules.set(candidatePath, declaration.replace("boolean", "number"));
+    const changed = ts.createProgram([candidatePath], options, host);
+    const changedChecker = changed.getTypeChecker();
+    const changedSymbol = changedChecker.getSymbolAtLocation(changed.getSourceFile(candidatePath)!)!;
+    expect(declarationClosure(changedChecker, changedSymbol, budget, candidatePath, cache)).not.toBe(before);
+  });
 });
 
 /** Many exported roots that all reach one shared chain, in a file under `<temp>/after/` as the attributed closure expects. */

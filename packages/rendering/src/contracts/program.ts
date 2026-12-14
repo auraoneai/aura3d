@@ -29,7 +29,7 @@ export interface ProgramFeatures {
   readonly lights: { readonly dir: 0 | 1 | 2 | 4 | 8; readonly point: 0 | 1 | 2 | 4 | 8; readonly spot: 0 | 1 | 2 | 4 | 8; readonly rect: 0 | 1 | 2 | 4; readonly clustered: boolean; readonly hemisphere: boolean };
   readonly shadows: ShadowReceiveFeature;                           // C-11
   readonly environment: "none" | "pmrem-cube" | "equirect";          // C-09
-  readonly fog: "none" | "linear" | "exp2" | "height" | "volumetric"; // C-21
+  readonly fog: "none" | "linear" | "exp" | "exp2" | "height" | "volumetric"; // C-21
   readonly diffuseModel: "lambert" | "burley";
   readonly specularAntialiasing: boolean;
   readonly backgroundCoverage: boolean;

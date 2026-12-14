@@ -182,7 +182,7 @@ export { effects } from "./nodes/effects.composite.js";
 export { interactions } from "./nodes/interactions.js";
 // SH-04 / L1-12: public WebGPU-only compute surface (WGSL required).
 export { compute, createComputeSurface } from "./nodes/compute.js";
-export type { AuraComputeBuffer, AuraComputeBufferSpec, AuraComputeDeviceSource, AuraComputeDispatchInput, AuraComputeDispatchResult, AuraComputePipeline, AuraComputePipelineSpec, AuraComputeSurface } from "./nodes/compute.js";
+export type { AuraComputeBuffer, AuraComputeBufferSpec, AuraComputeDeviceSource, AuraComputeDispatchInput, AuraComputeDispatchResult, AuraComputeIndirectDispatchInput, AuraComputePipeline, AuraComputePipelineSpec, AuraComputeSurface } from "./nodes/compute.js";
 export type { AuraPointsOptions } from "./nodes/points.js";
 export type { AuraPointStreamColorFormat, AuraPointStreamControls, AuraPointStreamDirtyRange, AuraPointStreamHandle, AuraPointStreamLease, AuraPointStreamNodeSpec, AuraPointStreamSpec, AuraPointStreamStats, AuraPointStreamWriteOptions } from "./nodes/pointStream.js";
 export { pointStreamOf } from "./nodes/pointStream.js";
@@ -193,7 +193,7 @@ export { model, unsafeModelUrl, builtInCharacterAssets } from "./nodes/model.js"
 export type { AuraUnverifiedModelUrlOptions } from "./nodes/model.js";
 export type { AuraAppLoading, AuraLoadingHandlers, AuraLoadingItem, AuraLoadingOptions } from "./loading/appLoading.js";
 export type { AuraHdriBuilder, AuraHdriUrlOptions } from "./nodes/environments.js";
-export { physics, createRuntimeScenePhysics, eulerToQuat, resolveNodePhysicsShape } from "./nodes/physics.js";
+export { physics, createRuntimeScenePhysics, eulerToQuat, preloadPhysics, resolveNodePhysicsShape } from "./nodes/physics.js";
 export { createGameRacingTopDownCamera } from "./nodes/prefabs/gamePresentation.js";
 export { prefabs } from "./nodes/prefabs/index.js";
 export { primitive, primitives } from "./nodes/primitives.js";

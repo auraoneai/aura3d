@@ -38,7 +38,7 @@ import { runtimeMaterialRevision, type RuntimeMaterialChange } from "../app/runt
 import { createAppTextureResidency, type AppTextureResidency } from "./textureResidency.js";
 import { createAdvancedLightingBridge, type AdvancedLightingBridge } from "./advancedLightingBridge.js";
 import { qrCoreGeneratorOn } from "@aura3d/rendering";
-import { programCacheSlot } from "@aura3d/rendering/contracts";
+import { assertWarmupActive, programCacheSlot } from "@aura3d/rendering/contracts";
 import { materialRoutesToGeneratedProgram } from "@aura3d/rendering";
 import { createProductionRuntimeShadowOptions, describeProductionSpotShadow } from "./shadows.js";
 import { seedRuntimeShadowAutoUpdate } from "./shadowUpdate.js";
@@ -573,6 +573,7 @@ export async function createProductionRuntimeSceneRenderer(
             asset: node.asset,
             id: node.runtime?.id ?? node.asset.id ?? `model-${index + 1}`,
             name: node.name ?? node.asset.id ?? `model-${index + 1}`,
+            bindRuntimeNode: node.runtime !== undefined,
             runtimeOwner,
             request,
             ...(residencyBudget !== undefined ? { retainTextureResidencySources: true } : {}),
@@ -1081,14 +1082,14 @@ export async function createProductionRuntimeSceneRenderer(
     // threejs-parity L7/SC-01+AD-15: `cameras.cube`/`surfaces.mirror` captures.
     const paritySurfaces = createProductionParitySurfaces(productionRenderer, (message) => {
       runtimeWarnings.add(message);
-    });
+    }, mountAbort.signal);
     // threejs-parity AD-15 (P2): `lights.lensFlare` additive flare sprites, chained after the surfaces.
     const lensFlares = createProductionLensFlares((message) => {
       runtimeWarnings.add(message);
     });
-    const prepareParitySurfaces = (source: ProductionRendererInput["source"], time: number): ProductionRendererInput["source"] =>
+    const prepareLensFlares = (source: ProductionRendererInput["source"], time: number): ProductionRendererInput["source"] =>
       lensFlares.prepare(
-        paritySurfaces.prepare(source, snapshot, runtimeNodes, time, canvas.width / Math.max(1, canvas.height), { width: canvas.width, height: canvas.height }),
+        source,
         snapshot,
         runtimeNodes,
         time,
@@ -1243,7 +1244,9 @@ export async function createProductionRuntimeSceneRenderer(
           + (residencyObservation ? `raise renderer.textureResidency.budgetBytes to fund more mip data` : `raise renderer.textureBudgetBytes above ${texturesObservation.requestedBytes} bytes or move textures closer`)]
         : [];
       // backendSelection first: the sanitizer's node budget truncates late keys of a large report.
-      return { backendSelection: { ...backendSelection, deviceLost }, ...createRendererDiagnosticReport(
+      return { backendSelection: { ...backendSelection, deviceLost },
+        ...(!deviceLost && latestDeviceDiagnostics?.pendingProgramDraws ? { pendingProgramDraws: latestDeviceDiagnostics.pendingProgramDraws } : {}),
+        ...createRendererDiagnosticReport(
         snapshot,
         {
           mounted: true,
@@ -1351,7 +1354,7 @@ export async function createProductionRuntimeSceneRenderer(
         // A resolved authored image background replaces the compiled/legacy
         // source's environmentBackground; unset → the frame flows unchanged.
         if (!background) return input;
-        const source = { ...input.source, environmentBackground: background };
+        const source = { ...input.source, environmentBackground: background, environmentProbeBackground: false };
         inheritCompiledBatchFrame(input.source, source);
         inheritBuiltinGlyphFrame(input.source, source);
         return { ...input, source };
@@ -1549,7 +1552,9 @@ export async function createProductionRuntimeSceneRenderer(
               validateFrameInput(input);
               // threejs-parity SC-04: while an XR eye is installed on this canvas, render with its matrices and eye position.
               const xrFrame = applyXRViewOverride(canvas, input);
-              const baseSource = prepareParitySurfaces(xrFrame.source, time);
+              const baseSource = prepareLensFlares(paritySurfaces.prepare(
+                xrFrame.source, snapshot, runtimeNodes, time, canvas.width / Math.max(1, canvas.height), canvas
+              ), time);
               const source = advancedLightingBridge?.wrapSource(baseSource) ?? baseSource;
               assertRendererOpen();
               latestDeviceDiagnostics = renderProductionSourceWithProbesInFrame(productionRenderer, source, xrFrame.camera as typeof input.camera, flags, runtimeNodes ?? productionRenderer.device);
@@ -1560,7 +1565,8 @@ export async function createProductionRuntimeSceneRenderer(
               latestFeatures = rendererInteractiveFeatureReport(productionRenderer, latestDeviceDiagnostics, input);
               benchmarkWidth = canvas.width;
               benchmarkHeight = canvas.height;
-              benchmarkFrameReady = !disposed && benchmarkBusy === 1 && benchmarkVersion === benchmarkInvalidation;
+              benchmarkFrameReady = !disposed && !latestDeviceDiagnostics.pendingProgramDraws &&
+                benchmarkBusy === 1 && benchmarkVersion === benchmarkInvalidation;
               return latestDeviceDiagnostics.drawCalls;
             } finally { frame?.release(); }
           });
@@ -1583,7 +1589,11 @@ export async function createProductionRuntimeSceneRenderer(
               const input = frame.input;
               validateFrameInput(input);
               const xrFrame = applyXRViewOverride(canvas, input);
-              const baseSource = prepareParitySurfaces(xrFrame.source, time);
+              const preparedSource = await paritySurfaces.prepareAsync(
+                xrFrame.source, snapshot, runtimeNodes, time, canvas.width / Math.max(1, canvas.height), canvas
+              );
+              assertRendererOpen();
+              const baseSource = prepareLensFlares(preparedSource, time);
               const source = advancedLightingBridge?.wrapSource(baseSource) ?? baseSource;
               assertRendererOpen();
               // The lock is already held around source preparation and submission.
@@ -1596,7 +1606,8 @@ export async function createProductionRuntimeSceneRenderer(
                 latestFeatures = rendererInteractiveFeatureReport(productionRenderer, latestDeviceDiagnostics, input);
                 benchmarkWidth = canvas.width;
                 benchmarkHeight = canvas.height;
-                benchmarkFrameReady = benchmarkBusy === 1 && benchmarkVersion === benchmarkInvalidation;
+                benchmarkFrameReady = !latestDeviceDiagnostics.pendingProgramDraws &&
+                  benchmarkBusy === 1 && benchmarkVersion === benchmarkInvalidation;
               }
               return latestDeviceDiagnostics.drawCalls;
             } finally { try { frame?.release(); } finally { endOperation(); } }
@@ -1608,10 +1619,11 @@ export async function createProductionRuntimeSceneRenderer(
       },
       // threejs-parity L7/SR-07: `app.precompile` — compiles the generated
       // programs this frame's draw records need, without presenting pixels.
-      async precompile(time = 0) {
+      async precompile(time = 0, options) {
         assertRendererOpen();
         invalidateBenchmarkFrame();
         return withPrd07RendererCanvasLock(productionRenderer, () => withPrd02ProbeFrameLock(productionRenderer.device, async () => {
+          assertWarmupActive([options?.signal]);
           if (disposed) throw new Error("Renderer was disposed before precompile");
           const endOperation = beginOperation();
           try {
@@ -1627,7 +1639,7 @@ export async function createProductionRuntimeSceneRenderer(
               const views = paritySurfaces.prepareViews(snapshot, runtimeNodes, time, { width: canvas.width, height: canvas.height });
               const source = advancedLightingBridge?.wrapSource(input.source) ?? input.source;
               assertRendererOpen();
-              return await productionRenderer.precompile(views ? { source, views } : source, input.camera);
+              return await productionRenderer.precompile(views ? { source, views } : source, input.camera, options);
             }
             finally { release(); }
           } finally { setRendererQrFlags(previous, productionRenderer.device); }

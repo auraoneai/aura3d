@@ -60,6 +60,20 @@ describe("native mesh modifiers", () => {
     expect(result.diagnostics.some((d) => d.code === "target-unreachable")).toBe(true);
   });
 
+  it("invalidates authored tangents when splitting a right-angle vertex fan", () => {
+    const input: AuraCustomGeometrySpec = {
+      kind: "aura-custom-geometry",
+      positions: [0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+      indices: [0, 1, 2, 0, 3, 1],
+      uvs: [0, 0, 1, 1, 0, 1, 1, 0],
+      tangents: Array.from({ length: 4 }, () => [1, -1, 1, 1]).flat()
+    };
+    const { geometry, stats } = splitAuraMeshEdges(input, { creaseAngle: Math.PI / 4 });
+    expect(stats.outputVertices).toBe(6);
+    expect(geometry.uvs).toBeDefined();
+    expect(geometry.tangents).toBeUndefined();
+  });
+
   it("splits a right-angle vertex fan and preserves attributes and morphs", () => {
     const input: AuraCustomGeometrySpec = {
       kind: "aura-custom-geometry", positions: [0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1],
@@ -106,6 +120,29 @@ describe("native mesh modifiers", () => {
     expect(input.positions).toEqual([16_777_216, 0, 0, 16_777_218, 0, 0, 16_777_216, 1, 0]);
   });
 
+  it("keeps base and morph tangents when tessellation fills in implicit normals", () => {
+    const input: AuraCustomGeometrySpec = {
+      kind: "aura-custom-geometry",
+      positions: [0, 0, 0, 2, 0, 0, 0, 1, 0], indices: [0, 1, 2],
+      tangents: [1, 0, 0, -1, 1, 0, 0, -1, 1, 0, 0, -1],
+      morphTargets: [{ positions: Array(9).fill(0), tangents: [0, 0, 0, 0, 2, 0, 0, 4, 0] }]
+    };
+    const { geometry } = tessellateAuraMesh(input, { maxEdgeLength: 2, maxOperations: 1 });
+    expect(geometry.normals).toHaveLength(12);
+    expect(Array.from(geometry.tangents!)).toEqual([...input.tangents!, 1, 0, 0, -1]);
+    const morph = geometry.morphTargets![0]!.tangents!;
+    const vertices = Array.from({ length: 4 }, (_, i) => ({
+      position: Array.from(geometry.positions as Float32Array).slice(i * 3, i * 3 + 3),
+      delta: Array.from(morph).slice(i * 3, i * 3 + 3)
+    }));
+    expect(vertices).toEqual(expect.arrayContaining([
+      { position: [0, 0, 0], delta: [0, 0, 0] },
+      { position: [2, 0, 0], delta: [0, 2, 0] },
+      { position: [0, 1, 0], delta: [0, 4, 0] },
+      { position: [1, 0.5, 0], delta: [0, 3, 0] }
+    ]));
+  });
+
   it("keeps implicit smooth normals stable when subdivision changes face areas", () => {
     const input: AuraCustomGeometrySpec = {
       kind: "aura-custom-geometry",
@@ -137,6 +174,28 @@ describe("native mesh modifiers", () => {
     expect(createMeshSurfaceSampler(input, { weightAttribute: "weight" }).sample().attributes.weight![0]).toBeGreaterThan(0);
   });
 
+  it("transforms authored tangent frames by the curve's longitudinal stretch", () => {
+    const input: AuraCustomGeometrySpec = {
+      kind: "aura-custom-geometry",
+      positions: [0, 0, 0, 0, 0, 1, 1, 1, 0],
+      normals: Array.from({ length: 3 }, () => [1, 1, -2]).flat(),
+      tangents: Array.from({ length: 3 }, () => [1, 1, 1, -1]).flat(),
+      indices: [0, 1, 2]
+    };
+    const { geometry } = deformAuraMeshAlongCurve(input, {
+      curve: { getPoint: (t) => [0, 0, 3 * t], getTangent: () => [0, 0, 1] }
+    });
+    for (let i = 0; i < 3; i++) {
+      expect(geometry.tangents![i * 4]).toBeCloseTo(1 / Math.sqrt(11));
+      expect(geometry.tangents![i * 4 + 1]).toBeCloseTo(1 / Math.sqrt(11));
+      expect(geometry.tangents![i * 4 + 2]).toBeCloseTo(3 / Math.sqrt(11));
+      expect(geometry.tangents![i * 4 + 3]).toBe(-1);
+    }
+    expect(geometry.normals![0]).toBeCloseTo(3 / Math.sqrt(22));
+    expect(geometry.normals![1]).toBeCloseTo(3 / Math.sqrt(22));
+    expect(geometry.normals![2]).toBeCloseTo(-2 / Math.sqrt(22));
+  });
+
   it("deforms positions and relative morphs along a curve, and rejects a zero-length domain", () => {
     const input: AuraCustomGeometrySpec = { kind: "aura-custom-geometry", positions: [-0.2, 0, 0, 0.2, 0, 0, 0, 0, 1], normals: [0, 1, 0, 0, 1, 0, 0, 1, 0], indices: [0, 1, 2], morphTargets: [{ positions: [0, 0, 0.1, 0, 0, 0.1, 0, 0, 0] }] };
     const result = deformAuraMeshAlongCurve(input, { axis: "z", morphMode: "relative", curve: { getPoint: (t) => [2 * t, 0, 0], getTangent: () => [1, 0, 0] } });
@@ -146,6 +205,20 @@ describe("native mesh modifiers", () => {
     expect((result.geometry.morphTargets![0]!.positions as Float32Array)[0]).toBeCloseTo(0.2);
     expect(result.diagnostics.some((d) => d.code === "normals-approximated")).toBe(true);
     expect(() => deformAuraMeshAlongCurve(input, { axis: "y", curve: { getPoint: (t) => [t, 0, 0] } })).toThrow(/range/);
+  });
+
+  it("keeps transverse tangents on a clamped end cap", () => {
+    const input: AuraCustomGeometrySpec = {
+      kind: "aura-custom-geometry",
+      positions: [0, 0, -1, 1, 0, -1, 0, 1, -1], indices: [0, 1, 2],
+      normals: [0, 0, 1, 0, 0, 1, 0, 0, 1],
+      tangents: [1, 0, 0, -1, 1, 0, 0, -1, 1, 0, 0, -1]
+    };
+    const { geometry } = deformAuraMeshAlongCurve(input, {
+      range: [0, 1], curve: { getPoint: (t) => [0, 0, t], getTangent: () => [0, 0, 1] }
+    });
+    expect(Array.from(geometry.positions as Float32Array)).toEqual([0, 0, 0, 1, 0, 0, 0, 1, 0]);
+    expect(Array.from(geometry.tangents!)).toEqual(input.tangents);
   });
 
   it("keeps a straight z-axis mesh and its normals unchanged when the curve has matching scale", () => {
@@ -313,6 +386,38 @@ describe("native geometry utilities", () => {
     expect(creased.morphTargets![0]!.positions).toHaveLength(18);
     expect(creased.groups).toEqual(source.groups);
     expect(Array.from(creased.normals as Float32Array)).toEqual(Array.from({ length: 18 }, (_, i) => i % 3 === 2 ? 1 : 0));
+  });
+
+  it("smooths the same crease across shared indices and duplicated UV corners", () => {
+    const source: AuraCustomGeometrySpec = {
+      kind: "aura-custom-geometry",
+      positions: [0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+      indices: [0, 1, 2, 1, 0, 3],
+      uvs: [0, 0, 1, 0, 0, 1, 1, 1]
+    };
+    const split = { ...remapAuraGeometryVertices(source, [0, 1, 2, 1, 0, 3], [0, 1, 2, 3, 4, 5]), uvs: [0, 0, 1, 0, 0, 1, 0.75, 0, 0.25, 0, 1, 1] };
+    const shared = computeAuraCreasedNormals(source, 2);
+    const smoothed = computeAuraCreasedNormals(split, 2);
+    expect(smoothed.normals).toEqual(shared.normals);
+    expect(smoothed.normals![1]).toBeCloseTo(Math.SQRT1_2);
+    expect(smoothed.normals![2]).toBeCloseTo(Math.SQRT1_2);
+    expect(smoothed.uvs).toEqual(Float32Array.from(split.uvs));
+    const hard = computeAuraCreasedNormals(split, 1);
+    const separate = computeAuraCreasedNormals(split, 2, { smoothAcrossSeams: false });
+    expect(hard.normals).toEqual(separate.normals);
+    expect(hard.normals?.slice(0, 3)).toEqual(Float32Array.of(0, 0, 1));
+    expect(hard.normals?.slice(9, 12)).toEqual(Float32Array.of(0, 1, 0));
+  });
+
+  it("keeps disconnected faces hard when only one corner touches", () => {
+    const source: AuraCustomGeometrySpec = {
+      kind: "aura-custom-geometry",
+      positions: [0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1, 0, 1, 1],
+      indices: [0, 1, 2, 3, 4, 5]
+    };
+    const result = computeAuraCreasedNormals(source, Math.PI);
+    expect(result.normals?.slice(0, 3)).toEqual(Float32Array.of(0, 0, 1));
+    expect(result.normals?.slice(9, 12)).toEqual(Float32Array.of(-1, 0, 0));
   });
 
   it("does not return non-finite float32 morph evaluations", () => {

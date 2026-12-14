@@ -1,4 +1,5 @@
 import type { AudioContextLike } from "./AudioContextManager";
+import { disconnectAudioLink } from "./audioGraphLinks";
 import type { Vec3Like } from "./AudioListener";
 
 /** The Web Audio PannerNode default orientation (unit +X) when none is authored. */
@@ -30,6 +31,7 @@ export interface SpatialAudioOptions {
 
 export class SpatialAudio {
   readonly panner: PannerNode;
+  private readonly destination: AudioNode;
   private orientationRef: Vec3Like = { ...DEFAULT_ORIENTATION };
 
   constructor(options: SpatialAudioOptions) {
@@ -42,11 +44,12 @@ export class SpatialAudio {
     this.panner.coneInnerAngle = options.coneInnerAngle ?? 360;
     this.panner.coneOuterAngle = options.coneOuterAngle ?? 360;
     this.panner.coneOuterGain = options.coneOuterGain ?? 0;
-    this.panner.connect(options.destination ?? options.context.destination);
     this.setPosition(options.position ?? { x: 0, y: 0, z: 0 });
     if (options.orientation) {
       this.setOrientation(options.orientation);
     }
+    this.destination = options.destination ?? options.context.destination;
+    this.panner.connect(this.destination);
   }
 
   get orientation(): Vec3Like {
@@ -80,6 +83,6 @@ export class SpatialAudio {
   }
 
   dispose(): void {
-    this.panner.disconnect();
+    disconnectAudioLink([this.panner, this.destination]);
   }
 }

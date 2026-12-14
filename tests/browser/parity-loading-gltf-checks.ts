@@ -398,6 +398,64 @@ export function defineGltfExtensionTests(backend: Backend): void {
       }
     });
 
+    test("KHR_materials_variants: await a live world selection without repainting an untagged copy", async ({ page }) => {
+      const result = await page.evaluate(async ({ engineUrl, backend, size, unit }) => {
+        const { camera, createAuraApp, model, scene } = await import(engineUrl) as typeof import("../../packages/engine/src/public/index");
+        const canvas = document.createElement("canvas");
+        canvas.width = canvas.height = size;
+        document.body.append(canvas);
+        const asset = model.unverifiedUrl("/fixtures/parity-gltf/variants.gltf", { id: "subject" });
+        const subject = model(asset, {
+          name: "subject", role: "primaryWorld", scaleMode: "world", variant: "green"
+        }).runtime({ id: "subject" });
+        const untagged = model(asset, { name: "untagged", scaleMode: "world", position: [0, 1.5, 0] });
+        const app = createAuraApp(canvas, {
+          autoStart: false, resize: false, pixelRatio: 1,
+          qualityRebuild: { flags: { A3D_QR_MATERIALS: true } },
+          renderer: { backend, allowFallback: false },
+          output: { toneMapping: "none", dither: false },
+          scene: scene().background("#000000")
+            .camera(camera.perspective({ position: [0, 0, 4], target: [0, 0, 0], fov: 45 })).add(subject).add(untagged)
+        });
+        try {
+          const node = app.nodes.require("subject");
+          const materials = node.materials!;
+          await app.ready();
+          const surface = new OffscreenCanvas(size, size);
+          const context = surface.getContext("2d")!;
+          const samples = [];
+          for (const [x, variant] of [[-0.5, undefined], [0.5, "blue"], [-0.5, "missing"], [0.5, null]] as const) {
+            node.setPosition(x, 0, 0);
+            const selection = variant === undefined ? undefined : await materials.selectMaterialVariant!(variant);
+            for (let frame = 0; frame < 4; frame += 1) await app.stepAsync(1 / 60);
+            const capture = await app.capture!({ type: "image-bitmap" });
+            const bitmap = capture instanceof Blob ? await createImageBitmap(capture) : capture;
+            context.drawImage(bitmap, 0, 0);
+            bitmap.close();
+            const foreground = Math.round(size / 2 + 0.75 * x * 2 * unit);
+            const background = size - foreground - 1;
+            const pixel = (column: number, row = size / 2) => Array.from(context.getImageData(column, row, 1, 1).data.slice(0, 3));
+            samples.push({
+              selection, color: pixel(foreground), opposite: pixel(background),
+              untagged: pixel(size / 2, Math.round(size / 2 - 1.5 * unit))
+            });
+          }
+          return { backend: app.backend, errors: app.diagnostics().errors, samples };
+        } finally {
+          await app.disposeAsync();
+          canvas.remove();
+        }
+      }, { engineUrl: `${server.origin}/packages/engine/src/public/index.ts`, backend, size: SIZE, unit: UNIT });
+      expect(result.backend).toBe(backend);
+      expect(result.errors ?? []).toEqual([]);
+      expect(result.samples.map(({ selection }) => selection)).toEqual([undefined, "applied", "variant-unknown", "applied"]);
+      for (const [index, color] of [GREEN, BLUE, BLUE, RED].entries()) {
+        expect(result.samples[index]!.color).toEqual(color);
+        expect(result.samples[index]!.opposite).toEqual([0, 0, 0]);
+        expect(result.samples[index]!.untagged).toEqual(RED);
+      }
+    });
+
     test("EXT_texture_webp and EXT_texture_avif: the extension image is decoded and drawn, not the fallback source", async ({ page }) => {
       // The plain `source` of each texture is solid magenta; the quadrants exist only in the WebP or AVIF image.
       expectQuadrants(await render(page, server.origin, backend, "webp"), "EXT_texture_webp", identity);

@@ -136,7 +136,8 @@ describe("ShaderLibrary", () => {
       // PRD-02 §6.3: range <= 0 is infinite (decay only); positive ranges keep
       // the windowed inverse-square falloff.
       expect(compiled.fragment).toContain("float rangeFalloff = positionRange.w <= 0.0 ? 1.0 : clamp(1.0 - pow(distanceToLight / max(positionRange.w, 0.0001), 4.0), 0.0, 1.0);");
-    expect(compiled.fragment).toContain("attenuation = rangeFalloff / max(distanceToLight * distanceToLight, 1.0);");
+    expect(compiled.fragment).toContain("float decay = areaRight.x;");
+    expect(compiled.fragment).toContain("attenuation = rangeFalloff / max(distancePower, 1.0);");
     expect(compiled.fragment).not.toContain("attenuation = clamp(1.0 - distanceToLight / range");
     expect(compiled.fragment).not.toContain("normalize(-v_worldPosition)");
   });
@@ -205,7 +206,9 @@ describe("ShaderLibrary", () => {
       expect(compiled.fragment).toContain("float a3dEnvironmentFogFactor(vec3 worldPosition)");
       expect(compiled.fragment).toContain("vec3 a3dApplyEnvironmentFog(vec3 linearColor, vec3 worldPosition)");
       expect(compiled.fragment).toContain("length(u_cameraPosition - worldPosition)");
-      expect(compiled.fragment).toContain("1.0 - exp(-max(u_environmentFogDensity, 0.0) * distanceToCamera)");
+      expect(compiled.fragment).toContain("dot(u_a3dFogDepthPlane, vec4(worldPosition, 1.0))");
+      expect(compiled.fragment).toContain("smoothstep(u_environmentFogNear, u_environmentFogFar, fogDepth)");
+      expect(compiled.fragment).toContain("1.0 - exp(-max(u_environmentFogDensity, 0.0) * max(fogDepth, 0.0))");
       expect(compiled.fragment).toContain("vec3 fogged = a3dApplyEnvironmentFog(max(shaded, vec3(0.0)), v_worldPosition);");
       expect(compiled.fragment).not.toContain("outColor = vec4(a3dPbrEncodeOutput(max(shaded, vec3(0.0))),");
     }
@@ -309,7 +312,7 @@ describe("ShaderLibrary", () => {
       expect(compiled.fragment).toContain("uniform float u_environmentIntensity;");
       expect(compiled.fragment).toContain("u_shadowMapTexture");
       expect(compiled.fragment).toContain("u_shadowPcfSamples[32]");
-      expect(compiled.fragment).toContain("attenuation = rangeFalloff / max(distanceToLight * distanceToLight, 1.0);");
+      expect(compiled.fragment).toContain("attenuation = rangeFalloff / max(distancePower, 1.0);");
       expect(compiled.fragment).not.toContain("attenuation = clamp(1.0 - distanceToLight / range");
       expect(compiled.fragment).not.toContain("a3dLambert(mappedNormal");
       expect(compiled.fragment).not.toContain("a3dLambert(normal");
@@ -421,7 +424,7 @@ describe("ShaderLibrary", () => {
     expect(fragmentSource).toContain("shaded += a3dPbrExtensionEnvironmentLight(");
     expect(fragmentSource).toContain("shaded += a3dPbrExtensionDirectLight(");
     expect(fragmentSource).toContain("float rangeFalloff = positionRange.w <= 0.0 ? 1.0 : clamp(1.0 - pow(distanceToLight / max(positionRange.w, 0.0001), 4.0), 0.0, 1.0);");
-    expect(fragmentSource).toContain("attenuation = rangeFalloff / max(distanceToLight * distanceToLight, 1.0);");
+    expect(fragmentSource).toContain("attenuation = rangeFalloff / max(distancePower, 1.0);");
     expect(fragmentSource).not.toContain("shaded += a3dLambert(");
     expect(fragmentSource).not.toContain("attenuation = clamp(1.0 - distanceToLight / range");
     expect(fragmentSource).not.toContain("mix(1.0, 0.9, clamp(u_metallic");

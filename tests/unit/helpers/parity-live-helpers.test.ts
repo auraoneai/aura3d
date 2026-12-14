@@ -1,12 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { group, helpers, lights, primitives, scene } from "../../../packages/engine/src/agent-api/index.js";
+import { group, helpers, lights, lines, primitives, raycastFirst, scene } from "../../../packages/engine/src/agent-api/index.js";
 import type { AuraApp, AuraLineNode, AuraRuntimeNodeHandle, AuraVec3 } from "../../../packages/engine/src/agent-api/nodes/types.js";
 import { lineNodeHandler } from "../../../packages/engine/src/agent-api/compiler/lines.js";
+import { descriptorToAuraLightData, physicalLightDescriptor } from "../../../packages/engine/src/agent-api/compiler/lights.js";
 import { publishActorPose, publishFrameCollected, type ActorPoseNode, type ActorPoseSource, type LiveRenderItem } from "../../../packages/engine/src/agent-api/compiler/liveLines.js";
 import { createAuraRuntimeNodeRegistry, runtimeNodeQueryState } from "../../../packages/engine/src/agent-api/app/runtimeNodes.js";
 import { resolveQrFlags } from "../../../packages/engine/src/contracts/flags.js";
 import type { SceneCompileContext } from "../../../packages/engine/src/contracts/compiler.js";
-import { MockRenderDevice, type Geometry } from "../../../packages/rendering/src";
+import { MockRenderDevice, ScreenSpaceLineMaterial, type Geometry } from "../../../packages/rendering/src";
 
 // three.js r187 parity, helpers: a helper bound to a scene object follows it, rewrites one retained
 // line buffer in place and releases that buffer when removed.
@@ -208,6 +209,25 @@ describe("live helpers: in-place updates and resource lifetime", () => {
     expect(bones.positions).toEqual([]);
   });
 
+  it.each([0.9, 0.98, 1])("aligns a rectangular light helper with its rendered width and height axes at y = %s", (y) => {
+    const panel = lights.rect({
+      position: [0, 0, 0], target: [0, y, Math.sqrt(1 - y * y)], width: 4, height: 1
+    }).runtime({ id: "panel" });
+    const descriptor = physicalLightDescriptor(panel.toJSON(), "panel")!;
+    const packed = descriptorToAuraLightData(descriptor);
+    const h = harness(scene().add(panel));
+    const helper = helpers.lightOf(h.app, "panel");
+    try {
+      const projectedLength = (edge: number, axis: AuraVec3) => Math.abs(
+        axis.reduce((sum, value, i) => sum + value * (helper.positions[edge + 1]![i]! - helper.positions[edge]![i]!), 0)
+      );
+      expect(projectedLength(0, packed.right!)).toBeCloseTo(4, 6);
+      expect(projectedLength(2, packed.up!)).toBeCloseTo(1, 6);
+    } finally {
+      helper.dispose();
+    }
+  });
+
   it("lightOf draws the glyph of the light's kind and follows the light", () => {
     const h = harness(scene()
       .add(lights.spot({ position: [0, 4, 0], target: [0, 0, 0], angle: Math.PI / 4, distance: 4 }).runtime({ id: "spot" }))
@@ -358,6 +378,51 @@ describe("live helpers: in-place updates and resource lifetime", () => {
     grown.dispose();
     h.release(node);
     h.release(grownNode);
+    expect(h.device.getDiagnostics().buffers).toBe(0);
+  });
+
+  it("retains a live wide stroke and applies later changes to its units and width", () => {
+    const h = harness(scene());
+    let width: number | undefined = 0.25;
+    let worldUnits = true;
+    let end = 1;
+    const helper = helpers.live(h.app, () => lines.segments({
+      points: [[0, 0, 0], [end, 0, 0]], width, ...(width === undefined ? {} : { worldUnits })
+    }));
+    const node = h.nodeOf(helper.handle!);
+    const first = h.frame([helper.handle])[0]!;
+    expect(first.geometry.topology).toBe("triangles");
+    expect(first.material).toBeInstanceOf(ScreenSpaceLineMaterial);
+    const material = first.material as ScreenSpaceLineMaterial;
+    expect(material.width).toBe(0.25);
+    expect(material.getParameter("u_lineWorldUnits")).toBe(1);
+    const camera = { position: [0, 0, 4], target: [0, 0, 0], fov: 90 } as const;
+    const pick = (ndc: readonly [number, number], lineThreshold?: number) => raycastFirst({ camera, ndc }, {
+      handles: [helper.handle!], mode: "mesh", lineViewport: [200, 200],
+      ...(lineThreshold === undefined ? {} : { lineThreshold })
+    });
+    expect(pick([0.125, 0.02], 0)?.index).toBe(0);
+    expect(pick([0.375, 0.02], 0)).toBeUndefined();
+
+    width = 6;
+    worldUnits = false;
+    end = 2;
+    const second = h.frame([helper.handle])[0]!;
+    expect(second.geometry).toBe(first.geometry);
+    expect(second.material).toBe(material);
+    expect(material.width).toBe(6);
+    expect(material.getParameter("u_lineWorldUnits")).toBe(0);
+    expect(second.geometry.vertexBuffer.getAttribute(0, "lineEnd")[0]).toBe(2);
+    expect(pick([0.375, 0.02])?.nodeId).toBe(helper.id);
+    expect(pick([0.375, 0.04])).toBeUndefined();
+
+    width = undefined;
+    h.frame([helper.handle]);
+    expect(h.frame([helper.handle])[0]!.geometry.topology).toBe("lines");
+    expect(pick([0.375, 0.02])).toBeUndefined();
+    expect(first.geometry.disposed).toBe(true);
+    helper.dispose();
+    h.release(node);
     expect(h.device.getDiagnostics().buffers).toBe(0);
   });
 

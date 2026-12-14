@@ -1,5 +1,6 @@
 import type { AudioClip } from "./AudioClip";
 import type { AudioContextLike } from "./AudioContextManager";
+import { disconnectAudioLink, replaceAudioLinks, validateAudioFilter, type AudioLink } from "./audioGraphLinks";
 import {
   createMediaElementAudioSourceAdapter,
   createMediaStreamAudioSourceAdapter,
@@ -85,6 +86,7 @@ export interface AudioSourceOptions {
 export class AudioSource {
   clip?: AudioClip;
   readonly gain: GainNode;
+  private readonly destination: AudioNode;
 
   private stateRef: AudioSourceState = "idle";
   private node?: AudioBufferSourceNode;
@@ -153,12 +155,18 @@ export class AudioSource {
     const volume = validateVolume(options.volume ?? 1);
     this.gain = options.context.createGain();
     this.gain.gain.value = volume;
-    this.gain.connect(options.destination ?? options.listener?.getInput() ?? options.context.destination);
+    this.destination = options.destination ?? options.listener?.getInput() ?? options.context.destination;
+    this.gain.connect(this.destination);
     this.autoplay = options.autoplay ?? false;
     this.onEnded = options.onEnded;
     if (this.clip) this.inputKindRef = "buffer";
-    if (options.filters && options.filters.length > 0) this.setFilters(options.filters);
-    if (this.autoplay && this.clip) this.play();
+    try {
+      if (options.filters && options.filters.length > 0) this.setFilters(options.filters);
+      if (this.autoplay && this.clip) this.play();
+    } catch (error) {
+      this.dispose();
+      throw error;
+    }
   }
 
   /**
@@ -243,11 +251,12 @@ export class AudioSource {
       if (!filter || typeof filter.connect !== "function" || typeof filter.disconnect !== "function") {
         throw new TypeError("Audio source filters must be audio nodes");
       }
+      validateAudioFilter(filter, this.gain.context ?? this.options.context);
     }
     if (new Set(filters).size !== filters.length) throw new TypeError("Audio source filters must not repeat a node");
-    this.unwireChain();
-    this.filtersRef = [...filters];
-    this.wireChain();
+    const next = [...filters];
+    replaceAudioLinks(this.filterLinks(this.filtersRef), this.filterLinks(next));
+    this.filtersRef = next;
   }
 
   /**
@@ -641,9 +650,9 @@ export class AudioSource {
     } finally {
       this.disposed = true;
       try { this.releaseExternal(); } catch { /* the input owner already detached it */ }
-      try { this.unwireChain(); } catch { /* a borrowed filter was already disconnected */ }
+      replaceAudioLinks(this.filterLinks(this.filtersRef), []);
       this.filtersRef = [];
-      this.gain.disconnect();
+      disconnectAudioLink([this.gain, this.destination]);
     }
   }
 
@@ -652,25 +661,11 @@ export class AudioSource {
     return this.filtersRef[0] ?? this.gain;
   }
 
-  /** Detach the live input and every filter link; only connections this source made are removed. */
-  private unwireChain(): void {
-    const head = this.chainHead();
-    if (this.node) this.node.disconnect();
-    this.external?.disconnect(head);
-    for (let index = 0; index < this.filtersRef.length; index += 1) {
-      // Web Audio throws when the link no longer exists, which happens when the
-      // filter's owner disconnected it; the chain is being replaced either way.
-      try { this.filtersRef[index]!.disconnect(this.filtersRef[index + 1] ?? this.gain); } catch { /* link already removed */ }
-    }
-  }
-
-  private wireChain(): void {
-    for (let index = 0; index < this.filtersRef.length; index += 1) {
-      this.filtersRef[index]!.connect(this.filtersRef[index + 1] ?? this.gain);
-    }
-    const head = this.chainHead();
-    if (this.node) this.node.connect(head);
-    this.external?.connect(head);
+  private filterLinks(filters: readonly AudioNode[]): AudioLink[] {
+    const links = filters.map((filter, index): AudioLink => [filter, filters[index + 1] ?? this.gain]);
+    const input = this.node ?? this.external;
+    if (input) links.push([input, filters[0] ?? this.gain]);
+    return links;
   }
 
   private adoptExternal(kind: AudioSourceInputKind, create: () => AudioSourceAdapter): void {

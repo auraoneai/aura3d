@@ -36,12 +36,24 @@ declare global { interface Window { __FRAME_COST__?: FrameCostApi } }
 
 interface FrameStats { width: number; height: number; meanRgb: [number, number, number]; nonBlack: number; lumaMean: number; litMeanRgb: [number, number, number]; litPixels: number }
 
+function readCanvasPixels(gl: WebGL2RenderingContext, width: number, height: number, pixels: Uint8Array): void {
+  const previous = gl.getParameter(gl.READ_FRAMEBUFFER_BINDING) as WebGLFramebuffer | null;
+  // Post-processing can leave a multisampled offscreen target bound for reads.
+  // Sample the presented canvas and restore the renderer's read state.
+  gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null);
+  try {
+    gl.readPixels(0, 0, width, height, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+  } finally {
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, previous);
+  }
+}
+
 /** Statistics over the whole drawing buffer. "Lit" pixels are those that differ from the buffer's corner pixel (the clear colour). */
 function readFirstFrame(gl: WebGL2RenderingContext): FrameStats {
   const width = gl.drawingBufferWidth;
   const height = gl.drawingBufferHeight;
   const px = new Uint8Array(width * height * 4);
-  gl.readPixels(0, 0, width, height, gl.RGBA, gl.UNSIGNED_BYTE, px);
+  readCanvasPixels(gl, width, height, px);
   const bg = [px[0]!, px[1]!, px[2]!];
   const sum = [0, 0, 0];
   const litSum = [0, 0, 0];
@@ -174,7 +186,7 @@ async function main(): Promise<void> {
     const gl = canvas.getContext("webgl2") as WebGL2RenderingContext;
     const sink = new Uint8Array(4);
     // readPixels blocks until the (software) GPU has executed everything submitted.
-    const finish = (): void => { gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, sink); };
+    const finish = (): void => { readCanvasPixels(gl, 1, 1, sink); };
     let yaw = 0;
     // A setScene() remount replaces the node handles; re-resolve when the cached one stops working.
     const frame = (): void => {
@@ -225,7 +237,7 @@ async function main(): Promise<void> {
         const height = gl.drawingBufferHeight;
         const pixels = new Uint8Array(width * height * 4);
         // Read in the task that rendered: the drawing buffer is only guaranteed until the page composites.
-        gl.readPixels(0, 0, width, height, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+        readCanvasPixels(gl, width, height, pixels);
         let binary = "";
         for (let i = 0; i < pixels.length; i += 0x8000) binary += String.fromCharCode(...pixels.subarray(i, i + 0x8000));
         return { width, height, rgbaBase64: btoa(binary) };

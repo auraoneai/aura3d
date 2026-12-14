@@ -21,7 +21,10 @@ export type UVAtlasGeometry = AuraCustomGeometrySpec & { readonly uv1s?: AuraVec
  * const lightmapUVs = buildUVAtlas(quad, options).geometry.uv1s;
  */
 export interface UVAtlasOptions {
-  /** The caller must choose a channel; an existing channel is never replaced implicitly. */
+  /**
+   * An existing channel is never replaced implicitly. Generating primary UVs clears
+   * base and morph tangents authored for that channel.
+   */
   readonly destination: UVAtlasDestination;
   /** Atlas width in pixels, an integer from 1 to 16384. Default 1024. */
   readonly width?: number;
@@ -754,10 +757,13 @@ function packCharts(charts: Chart[], width: number, height: number, gutter: numb
 }
 
 function remapGeometry(input: UVAtlasGeometry, remap: Uint32Array, indices: number[], destination: UVAtlasDestination, generatedUVs: Float32Array, vertexCount: number): UVAtlasGeometry {
+  const { tangents, ...sourceGeometry } = input;
+  const preserveTangents = destination === "uv1s";
   const out: UVAtlasGeometry = {
-    ...input,
+    ...sourceGeometry,
     positions: copyVertexData(input.positions, 3, remap, vertexCount) as AuraCustomGeometrySpec["positions"],
     ...(input.normals !== undefined ? { normals: copyVertexData(input.normals, 3, remap, vertexCount) as AuraCustomGeometrySpec["normals"] } : {}),
+    ...(preserveTangents && tangents !== undefined ? { tangents: copyVertexData(tangents, 4, remap, vertexCount) as AuraCustomGeometrySpec["tangents"] } : {}),
     ...(input.uvs !== undefined ? { uvs: copyVertexData(input.uvs, 2, remap, vertexCount) as AuraCustomGeometrySpec["uvs"] } : {}),
     ...(input.uv1s !== undefined ? { uv1s: copyVertexData(input.uv1s, 2, remap, vertexCount) as AuraVec2Attribute } : {}),
     ...(input.colors !== undefined ? { colors: copyColors(input.colors, remap, vertexCount) as AuraCustomGeometrySpec["colors"] } : {}),
@@ -765,11 +771,11 @@ function remapGeometry(input: UVAtlasGeometry, remap: Uint32Array, indices: numb
     ...(input.groups ? { groups: input.groups.map((group) => ({ ...group })) } : {}),
     ...(input.drawRange ? { drawRange: { ...input.drawRange } } : {}),
     ...(input.bounds ? { bounds: { min: [...input.bounds.min] as [number, number, number], max: [...input.bounds.max] as [number, number, number] } } : {}),
-    ...(input.morphTargets ? { morphTargets: input.morphTargets.map((target) => ({
+    ...(input.morphTargets ? { morphTargets: input.morphTargets.map(({ tangents, ...target }) => ({
       ...target,
       positions: copyVertexData(target.positions, 3, remap, vertexCount) as Float32Array | readonly number[],
       ...(target.normals !== undefined ? { normals: copyVertexData(target.normals, 3, remap, vertexCount) as Float32Array | readonly number[] } : {}),
-      ...(target.tangents !== undefined ? { tangents: copyVertexData(target.tangents, 3, remap, vertexCount) as Float32Array | readonly number[] } : {})
+      ...(preserveTangents && tangents !== undefined ? { tangents: copyVertexData(tangents, 3, remap, vertexCount) as Float32Array | readonly number[] } : {})
     })) } : {}),
     ...(input.attributes ? { attributes: Object.fromEntries(Object.entries(input.attributes).map(([name, attribute]) => {
       const source = attribute as typeof attribute & { readonly stride?: number; readonly offset?: number };

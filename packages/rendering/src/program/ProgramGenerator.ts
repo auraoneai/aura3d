@@ -64,7 +64,7 @@ import { DEPTH_CHUNK_GLSL, DISTANCE_CHUNK_PARS_GLSL } from "./chunks/depth.glsl"
 import { ACES_FILMIC_GLSL } from "../output/ToneMappingOperators.glsl";
 import { OUTPUT_SRGB_NEUTRAL_CHUNK_GLSL, PROGRAM_OUTPUT_TONE_FEATURE } from "../output/directOutputTone";
 import { SHADOW_CONTACT_HARDENING_FEATURE } from "./ProgramFeatures";
-import { normalizeProgramFeatures, totalLightCount, MAP_DEFINES, PROGRAM_OUTPUT_SRGB_FEATURE, PROGRAM_CLIPPING_FEATURE, PROGRAM_LOG_DEPTH_FEATURE, PROGRAM_REVERSED_FOG_DEPTH_FEATURE, PROGRAM_TRANSPARENCY_FEATURE, NATIVE_PROBE_GRID_FEATURE, NATIVE_VOXEL_INDIRECT_FEATURE, NATIVE_BAKED_LIGHTMAP_FEATURE, NATIVE_LIGHTMAP_UV_FEATURE, LEGACY_POINT_SHADOW_FEATURE, LEGACY_SPOT_SHADOW_FEATURE, PHOTOMETRIC_PROFILE_FEATURE, PROJECTED_SPOT_FEATURE, DEPTH_COVERAGE_FEATURE, depthCoverageUnsupportedReason, type ProgramGraphFeatures } from "./ProgramFeatures";
+import { normalizeProgramFeatures, directLightLoopBound, MAP_DEFINES, PROGRAM_OUTPUT_SRGB_FEATURE, PROGRAM_CLIPPING_FEATURE, PROGRAM_LOG_DEPTH_FEATURE, PROGRAM_REVERSED_FOG_DEPTH_FEATURE, PROGRAM_TRANSPARENCY_FEATURE, NATIVE_PROBE_GRID_FEATURE, NATIVE_VOXEL_INDIRECT_FEATURE, NATIVE_BAKED_LIGHTMAP_FEATURE, NATIVE_LIGHTMAP_UV_FEATURE, LEGACY_POINT_SHADOW_FEATURE, LEGACY_SPOT_SHADOW_FEATURE, PHOTOMETRIC_PROFILE_FEATURE, PROJECTED_SPOT_FEATURE, DEPTH_COVERAGE_FEATURE, depthCoverageUnsupportedReason, type ProgramGraphFeatures } from "./ProgramFeatures";
 import type { ShaderGraphBuiltin, ShaderGraphValueType } from "./ShaderGraphCompiler";
 import { programKey } from "./ProgramKey";
 import { PRD02_IBL_FEATURE } from "../contracts/environment";
@@ -208,7 +208,7 @@ function definesFor(f: ProgramFeatures, contributions: readonly Contribution[]):
   // may loop over with `a3dLegacyLightRadiance` (0 on the clustered path).
   d.A3D_GENERATED_PROGRAM = true;
   if (f.pass === "forward" && f.lighting === "lit") d.A3D_LIT = true;
-  d.A3D_NUM_DIRECT_LIGHTS = directLightLoopBound(f);
+  d.A3D_NUM_DIRECT_LIGHTS = directLightLoopBound(f.lights);
   if (f.instancing) {
     d.USE_INSTANCING = true;
     if (f.instancing.color) d.USE_INSTANCING_COLOR = true;
@@ -250,6 +250,7 @@ function definesFor(f: ProgramFeatures, contributions: readonly Contribution[]):
   // default indirect body and C-03 lobe IBL calls guard on this.
   if (f.environment !== "none") d.A3D_ENV_SAMPLE = true;
   if (f.fog === "linear") d.FOG_LINEAR = true;
+  if (f.fog === "exp") d.FOG_EXP = true;
   if (f.fog === "exp2" || f.fog === "height") d.FOG_EXP2 = true;
   if (f.fog === "height") d.FOG_HEIGHT = true;
   if (f.skinning) d.USE_SKINNING = true;
@@ -834,22 +835,6 @@ vec4 a3dWeightedAccumulation(vec3 color, float alpha, float fragmentDepth) {
   return vec4(clamp(straight, vec3(-32.0), vec3(32.0)) * a * weight, a * weight);
 }`;
 
-/** u_lightData capacity (LightUniforms.pack MAX_DIRECT_LIGHTS, `u_lightData[96]` = 16 × 6 vec4). */
-const MAX_PACKED_DIRECT_LIGHTS = 16;
-
-/**
- * Compile-time bound of the `u_lightData` loop (#1140). Buckets {0,1,2,4}
- * are exact upper bounds except the rectangle bucket, where 4 means "4 or
- * more". That bucket and any total above 4 compile the full packed capacity. The loop also breaks at
- * the runtime `u_lightCount`, so unused slots are never shaded. Clustered
- * programs read lights from the cluster textures only.
- */
-function directLightLoopBound(f: ProgramFeatures): number {
-  if (f.lights.clustered) return 0;
-  const total = totalLightCount(f.lights);
-  return total <= 4 && f.lights.rect < 4 ? total : MAX_PACKED_DIRECT_LIGHTS;
-}
-
 /** #1225: the draw carries a forward shadow map (`ForwardPass` sets cascades > 0). */
 function forwardShadowReceive(f: ProgramFeatures): boolean {
   return f.lighting === "lit" && f.pass === "forward" && f.shadows.cascades > 0;
@@ -913,7 +898,7 @@ function defaultLightsBody(f: ProgramFeatures, lobeDirect: readonly string[] = [
     "      continue;",
     "    }"
   ];
-  const bound = directLightLoopBound(f);
+  const bound = directLightLoopBound(f.lights);
   if (bound > 0) {
     lines.push(`  for (int i = 0; i < ${bound}; ++i) {  // bucketed light count (bound; breaks at u_lightCount)`);
     lines.push("    if (i >= int(u_lightCount)) break;");
@@ -1195,14 +1180,15 @@ function forwardFragmentSource(f: ProgramFeatures, contributions: readonly Contr
     body.push("  vec3 a3dColor = a3dBaseColor.rgb + a3dEmissive;");
   }
   if (!weighted) body.push("  a3dColor = max(a3dColor, vec3(0.0));");
-  // Reversed depth stores 1 - standard window depth; the fog distance keeps the standard reading.
+  // Preserve the window-depth value exposed to contributor hooks.
   body.push(f.features[PROGRAM_REVERSED_FOG_DEPTH_FEATURE] === true
     ? "  float a3dDepth = (1.0 - gl_FragCoord.z) / gl_FragCoord.w;"
     : "  float a3dDepth = gl_FragCoord.z / gl_FragCoord.w;");
   if (fogHooks.length > 0) {
     body.push(...fogHooks.map((s) => indent(s)));
   } else if (f.fog !== "none") {
-    body.push("  a3dColor = a3dApplyFog(a3dColor, a3dDepth, v_worldPosition.y);");
+    body.push("  float a3dFogDepth = -(u_view * vec4(v_worldPosition, 1.0)).z;");
+    body.push("  a3dColor = a3dApplyFog(a3dColor, a3dFogDepth, v_worldPosition);");
   }
   if (endHooks.length > 0) body.push(...endHooks.map((s) => indent(s)));
   if (outputSrgb) body.push("  a3dColor = a3dEncodeForCanvas(a3dColor);");

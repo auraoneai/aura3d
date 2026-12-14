@@ -61,6 +61,18 @@ describe("Geometry named attributes", () => {
     expect(descriptor.offset % 4).toBe(0);
   });
 
+  it("reads the new stride the first time a retained attribute sees a layout change", () => {
+    const geometry = quad();
+    geometry.deleteAttribute("normal");
+    geometry.deleteAttribute("uv");
+    const position = geometry.getAttribute("position")!;
+    expect(position.interleaved).toBe(false);
+    geometry.setAttribute("color", { data: new Float32Array(16), itemSize: 4 });
+    expect(position.interleaved).toBe(true);
+    geometry.deleteAttribute("color");
+    expect(position.interleaved).toBe(false);
+  });
+
   it("rejects data that does not fit the vertex count and leaves the geometry unchanged", () => {
     const geometry = quad();
     expect(() => geometry.setAttribute("color", { data: new Float32Array(12), itemSize: 4 })).toThrow(/4 vertices/);
@@ -466,6 +478,63 @@ describe("Geometry transforms", () => {
     geometry.morphTargets = [{ name: "lift", positions: [0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0] }];
     geometry.applyMatrix4([2, 0, 0, 0, 0, 3, 0, 0, 0, 0, 1, 0, 10, 10, 10, 1]);
     close(Array.from(geometry.morphTargets![0]!.positions).slice(0, 3), [0, 3, 0]);
+  });
+
+  it("bounds simultaneous relative morphs and retains the envelope through position edits", () => {
+    const geometry = quad();
+    geometry.morphTargets = [
+      { positions: [10, 0, 0, -2, 0, 0, 0, 0, 0, 0, 0, 0] },
+      { positions: [5, 0, 3, -4, 0, -6, 0, 0, 0, 0, 0, 0] }
+    ];
+    expect(geometry.computeBoundingBox()).toEqual({ min: [-5, 0, -6], max: [15, 1, 3] });
+    const { center, radius } = geometry.computeBoundingSphere();
+    for (const [x, y, z] of [[15, 0, 3], [-5, 0, -6], [1, 1, 0]] as const) {
+      expect(Math.hypot(x - center[0], y - center[1], z - center[2])).toBeLessThanOrEqual(radius);
+    }
+    geometry.getAttribute("position")!.setX(0, 1);
+    expect(geometry.refreshBounds().max).toEqual([16, 1, 3]);
+    geometry.morphTargets = undefined;
+    expect(geometry.computeBoundingBox()).toEqual({ min: [0, 0, 0], max: [1, 1, 0] });
+  });
+
+  it("keeps the farthest-vertex sphere for morphs that only change directions", () => {
+    const geometry = quad();
+    try {
+      const position = geometry.getAttribute("position")!;
+      position.setXYZ(0, 2, 0, 0);
+      position.setXYZ(1, 0, 1, 0);
+      position.setXYZ(2, -2, 0, 0);
+      position.setXYZ(3, 0, -1, 0);
+      const sphere = geometry.computeBoundingSphere();
+      expect(sphere).toEqual({ center: [0, 0, 0], radius: 2 });
+      geometry.morphTargets = [{ positions: new Float32Array(12), normals: new Float32Array(12).fill(1) }];
+      expect(geometry.computeBoundingSphere()).toEqual(sphere);
+    } finally {
+      geometry.dispose();
+    }
+  });
+
+  it("transforms morph directions relative to each renormalized base direction", () => {
+    const geometry = quad();
+    geometry.computeTangents();
+    const delta = Array.from({ length: 4 }, () => [0, 1, 0]).flat();
+    geometry.morphTargets = [{ positions: delta, normals: delta, tangents: delta }];
+    geometry.applyMatrix4([-2, 0, 0, 0, 0, 4, 0, 0, 0, 0, 3, 0, 10, 0, 0, 1]);
+    const morph = geometry.morphTargets![0]!;
+    close(morph.positions.slice(0, 3), [0, 4, 0]);
+    close(morph.normals!.slice(0, 3), [0, 0.75, 0]);
+    close(morph.tangents!.slice(0, 3), [0, 2, 0]);
+    close(geometry.getAttribute("tangent")!.toArray().slice(0, 4), [-1, 0, 0, -1]);
+    expect(delta.slice(0, 3)).toEqual([0, 1, 0]);
+  });
+
+  it("rejects a projective transform before changing a geometry with morph deltas", () => {
+    const geometry = quad();
+    geometry.morphTargets = [{ positions: Float32Array.from({ length: 12 }, () => 1) }];
+    const position = geometry.getAttribute("position")!;
+    const before = position.toArray();
+    expect(() => geometry.applyMatrix4([1, 0, 0, 0.5, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1])).toThrow(/affine/);
+    expect(position.toArray()).toEqual(before);
   });
 });
 

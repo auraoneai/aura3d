@@ -15,6 +15,7 @@ import { TemporalHistory } from "../../../packages/rendering/src/TemporalHistory
 import { VolumeRenderer } from "../../../packages/rendering/src/volumetrics";
 import { createTrustedQrFlags } from "../../../packages/rendering/src/contracts/core";
 import { batchPlanCacheFor } from "../../../packages/rendering/src/renderer/CullingBatching";
+import { withPrd02ProbeFrameLock } from "../../../packages/rendering/src/probes/Prd02ProbesContributor";
 
 // The app, frame loop, scene compiler and renderer are real. Only the canvas,
 // native device and a volume adapter are synthetic; no browser or network runs.
@@ -303,13 +304,52 @@ describe("public app retirement with real mock-device ownership", () => {
     expect(nodesDispose).toHaveBeenCalledTimes(1);
   });
 
+  it("applies the public precompile timeout while the renderer mounts", async () => {
+    const mount = deferred();
+    const create = vi.mocked(Renderer.create);
+    const original = create.getMockImplementation()!;
+    create.mockImplementationOnce(async (options) => {
+      await mount.promise;
+      return original(options);
+    });
+    const app = makeApp();
+    try {
+      await expect(app.precompile!({ timeoutMs: 0 })).rejects.toMatchObject({ code: "PRECOMPILE_TIMEOUT_INVALID" });
+      await expect(app.precompile!({ timeoutMs: 10 })).rejects.toMatchObject({ code: "PRECOMPILE_TIMEOUT" });
+      expect(renderers).toHaveLength(0);
+    } finally {
+      mount.resolve();
+    }
+    await app.readyStrict();
+    const precompile = vi.spyOn(renderers[0]!, "precompile");
+    await expect(app.precompile!(app.scene)).resolves.toMatchObject({ compiledPrograms: 0 });
+    expect(precompile.mock.calls[0]?.[2]).toBeUndefined();
+  });
+
+  it("times out behind a busy frame and cancels the queued precompile", async () => {
+    const app = makeApp();
+    await app.readyStrict();
+    const precompile = vi.spyOn(renderers[0]!, "precompile");
+    const release = deferred();
+    const frame = withPrd02ProbeFrameLock(device, () => release.promise);
+    try {
+      await expect(app.precompile!({ timeoutMs: 10 })).rejects.toMatchObject({ code: "PRECOMPILE_TIMEOUT" });
+      expect(precompile).not.toHaveBeenCalled();
+    } finally {
+      release.resolve();
+      await frame;
+    }
+    await expect(app.precompile!()).resolves.toMatchObject({ compiledPrograms: 0 });
+    expect(precompile).toHaveBeenCalledTimes(1);
+  });
+
   it("settles an active precompile before retiring or retrying its renderer", async () => {
     const app = makeApp();
     await app.readyStrict();
     const renderer = renderers[0]!;
     const entered = deferred(), release = deferred();
     const failure = new Error("deferred device cleanup");
-    vi.spyOn(renderer, "precompile").mockImplementation(async () => {
+    const precompile = vi.spyOn(renderer, "precompile").mockImplementation(async () => {
       entered.resolve();
       await release.promise;
       return { compiledPrograms: 0, durationMs: 0 };
@@ -320,8 +360,10 @@ describe("public app retirement with real mock-device ownership", () => {
       if (fail) { fail = false; throw failure; }
       original();
     });
-    const work = app.precompile!();
+    const options = { anticipatedDirectLights: [{ directional: 1, point: 2 }], maxGeneratedVariantsPerView: 32 };
+    const work = app.precompile!(options);
     await entered.promise;
+    expect(precompile.mock.calls[0]?.[2]).toBe(options);
     const first = rejected(app.disposeAsync());
     expect(deviceDispose).not.toHaveBeenCalled();
     expect(() => app.step(0)).toThrow(/disposed/i);

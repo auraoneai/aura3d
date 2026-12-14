@@ -128,7 +128,7 @@ describe("audio characterization: packages/audio", () => {
     await manager.resume();
     expect(context.resumeCount).toBe(2);
     await manager.dispose();
-    expect(context.closeCount, "dispose closes the context rather than leaking it").toBe(1);
+    expect(context.closeCount, "the caller owns its supplied context").toBe(0);
     expect(manager.state).toBe("closed");
   });
 
@@ -141,7 +141,7 @@ describe("audio characterization: packages/audio", () => {
 
   it("disposes the mixer and the context together", async () => {
     const context = audioContext();
-    const system = new AudioSystem({ context });
+    const system = new AudioSystem({ createContext: () => context });
     void system.mixer;
     await system.dispose();
     expect(context.closeCount).toBe(1);

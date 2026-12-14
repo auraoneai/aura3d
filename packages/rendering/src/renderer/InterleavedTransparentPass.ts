@@ -75,7 +75,12 @@ export class InterleavedTransparentPass extends BaseRenderPass {
     const segments = mergeTransparentSegments(this.engineItems, this.queues);
     for (const segment of segments) {
       if (segment.engine) {
-        new ForwardPass({ ...this.forwardOptions, items: segment.engine }).execute(context);
+        const report = this.forwardOptions.onPendingProgramDraw;
+        new ForwardPass({
+          ...this.forwardOptions,
+          items: segment.engine,
+          onPendingProgramDraw: report && (draw => report({ ...draw, pass: this.name }))
+        }).execute(context);
       } else if (segment.queue) {
         segment.queue.draw(this.contributorContext);
       }

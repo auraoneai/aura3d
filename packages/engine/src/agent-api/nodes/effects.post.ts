@@ -3,7 +3,7 @@
 import type { AuraEffectNode, AuraTextureRef } from "../nodes/types.js";
 import { AuraNodeBuilder } from "../nodes/builder.js";
 import type { AuraAntiAliasMode, AuraCustomPostPass, AuraPostPassMask, AuraPostPassOrder, AuraPostPassOutput } from "../../contracts/post.js";
-import { validatedPostChainFields } from "../post/postChain.js";
+import { validatedPostChainFields, withDefaultPostPassAnchor } from "../post/postChain.js";
 import type { PostInsertAt } from "@aura3d/rendering/contracts";
 import { AuraRuntimeError } from "../compiler/errors.js";
 
@@ -390,7 +390,7 @@ export const postEffectBuilders = {
         }
       }
     }
-    return {
+    const pass: AuraCustomPostPass = {
       name: options.name ?? `shader-pass-${customShaderPassSequence++}`,
       insertAt,
       fragment: { glsl, ...(wgsl !== undefined ? { wgsl } : {}) },
@@ -401,6 +401,7 @@ export const postEffectBuilders = {
       ...(textures ? { textures } : {}),
       ...validatedPostChainFields(options)
     };
+    return options.insertAt === undefined && typeof order !== "string" ? withDefaultPostPassAnchor(pass) : pass;
   },
 };
 

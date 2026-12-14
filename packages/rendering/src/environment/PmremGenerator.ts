@@ -243,6 +243,34 @@ function isTexture(value: unknown): value is Texture {
   return typeof value === "object" && value !== null && "dimension" in value && "format" in value;
 }
 
+function equirectangularTexturePixels(texture: Texture): PmremEquirectSource {
+  const { width, height, dimension, colorSpace, format } = texture;
+  const pixels = texture.getMipLevel(0)?.data;
+  if (dimension !== "2d" || colorSpace !== "linear") {
+    invalid("fromEquirectangular needs a linear 2D texture", { dimension, colorSpace });
+  }
+  const half = format === "rgba16f" && pixels instanceof Uint16Array;
+  const full = format === "rgba32f" && pixels instanceof Float32Array;
+  if ((!half && !full) || pixels.length !== width * height * 4) {
+    invalid("fromEquirectangular needs rgba32f or rgba16f texture pixels", { format });
+  }
+  // Textures store the bottom row first. The equirectangular sampler takes
+  // top-first RGB, as do the plain float inputs.
+  const data = new Float32Array(width * height * 3);
+  const stride = width * 4;
+  let target = 0;
+  for (let y = height - 1; y >= 0; y -= 1) {
+    const rowEnd = (y + 1) * stride;
+    for (let source = y * stride; source < rowEnd; source += 4) {
+      const r = pixels[source]!, g = pixels[source + 1]!, b = pixels[source + 2]!;
+      data[target++] = half ? halfToFloat(r) : r;
+      data[target++] = half ? halfToFloat(g) : g;
+      data[target++] = half ? halfToFloat(b) : b;
+    }
+  }
+  return { width, height, data };
+}
+
 /** Bilinear resample of six cube faces to another face size (each face on its own; used only to match the requested size). */
 function resizeCubeFaces(faces: readonly Float32Array[], from: number, to: number): Float32Array[] {
   if (from === to) return faces.map((face) => face);
@@ -367,7 +395,7 @@ export function createPmremGenerator(defaults: PmremOptions = {}): PmremGenerato
       assertAlive();
       const faceSize = requireFaceSize(options?.faceSize ?? defaults.faceSize, 256);
       const image = isTexture(source)
-        ? (source.data instanceof Float32Array ? { width: source.width, height: source.height, data: source.data } : invalid("fromEquirectangular needs a texture that carries Float32 RGBA texels (rgba32f)", { format: source.format }))
+        ? equirectangularTexturePixels(source)
         : source;
       if (!Number.isInteger(image.width) || !Number.isInteger(image.height) || image.width < 2 || image.height < 1 || !(image.data instanceof Float32Array)
         || (image.data.length !== image.width * image.height * 3 && image.data.length !== image.width * image.height * 4)) {

@@ -13,6 +13,8 @@ import type { RenderItem } from "../contracts/renderItem.js";
 import type { ForwardSpotShadowMapOptions } from "../shadows/SpotShadowMaps.js";
 import { rendererQrFlags } from "../renderer/FrameGraph.js";
 import { applyContactShadowMaskUniforms, type ContactShadowMaskScope } from "./contactShadowMaskStore.js";
+import { computeBounds } from "../Geometry.js";
+import { computeMorphTargetWeightedBounds } from "../MorphTarget.js";
 
 /** PRD-02 §6.3: flag-on default is full-strength shadowing (1.0), not 0.65. */
 export function prd02ShadowStrengthDefault(): number {
@@ -80,12 +82,7 @@ export function forwardInstanceCascadeCoverage(
   if (!transforms || transforms.length < 16) return undefined;
   if (lightMatrices.some((matrix) => !matrix || matrix.length < 16)) return undefined;
   const total = Math.floor(transforms.length / 16);
-  const bounds = item.geometry.bounds;
-  const local = item.boundingBoxCenter ?? [
-    (bounds.min[0] + bounds.max[0]) / 2,
-    (bounds.min[1] + bounds.max[1]) / 2,
-    (bounds.min[2] + bounds.max[2]) / 2
-  ];
+  const local = renderItemLocalCenter(item);
   const lx = local[0]!, ly = local[1]!, lz = local[2]!;
   const model = item.modelMatrix && item.modelMatrix.length >= 16 ? item.modelMatrix : undefined;
   const counts = new Array<number>(lightMatrices.length).fill(0);
@@ -230,8 +227,8 @@ export function applyForwardShadowMapUniforms(
       strength
     });
   }
-  if (!Number.isFinite(bias) || bias < 0) {
-    throw new RenderDeviceError("Forward shadow-map bias must be finite and non-negative", "FORWARD_SHADOW_MAP_CONTRACT", {
+  if (!Number.isFinite(bias)) {
+    throw new RenderDeviceError("Forward shadow-map bias must be finite", "FORWARD_SHADOW_MAP_CONTRACT", {
       label: item.label,
       bias
     });
@@ -629,12 +626,21 @@ export function validatePointShadowFaceRects(faceRects: Float32Array, label: str
 
 export const DEFAULT_FORWARD_SHADOW_FILTER_KERNEL = createShadowFilterKernel({ filter: "pcf", pcfRadius: 1, pcfSamples: 9 });
 
+function renderItemLocalCenter(item: RenderItem): readonly [number, number, number] {
+  if (item.boundingBoxCenter) return item.boundingBoxCenter;
+  const { geometry, morphTargets, morphWeights } = item;
+  let bounds = geometry.bounds;
+  // The geometry envelope includes shapes the current draw may never occupy.
+  if (geometry.morphTargets?.length && geometry.vertexBuffer.format.hasAttribute("position")) {
+    bounds = morphTargets?.length && morphWeights?.some((weight) => weight !== 0)
+      ? computeMorphTargetWeightedBounds(geometry, morphTargets, morphWeights)
+      : computeBounds(geometry.getAttributeBuffer("position"));
+  }
+  return [(bounds.min[0] + bounds.max[0]) / 2, (bounds.min[1] + bounds.max[1]) / 2, (bounds.min[2] + bounds.max[2]) / 2];
+}
+
 export function renderItemWorldCenter(item: RenderItem): readonly [number, number, number] {
-  const local = item.boundingBoxCenter ?? [
-    (item.geometry.bounds.min[0] + item.geometry.bounds.max[0]) / 2,
-    (item.geometry.bounds.min[1] + item.geometry.bounds.max[1]) / 2,
-    (item.geometry.bounds.min[2] + item.geometry.bounds.max[2]) / 2
-  ] as const;
+  const local = renderItemLocalCenter(item);
   const matrix = item.modelMatrix;
   if (!matrix || matrix.length < 16) return local;
   return [

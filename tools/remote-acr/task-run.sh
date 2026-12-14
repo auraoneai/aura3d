@@ -113,14 +113,14 @@ esac
 if [ "$AURA3D_NATIVE_ACCEPTANCE" != 1 ]; then
   LEGACY_SPEC_COUNT=0
   for selector in $AURA3D_SPECS; do
-    case "$selector" in */native-*|tests/browser/resource-soak-u1.spec.ts) AURA3D_NATIVE_ACCEPTANCE=1;; esac
+    case "${selector%%:*}" in */native-*|tests/browser/resource-soak-u1.spec.ts) AURA3D_NATIVE_ACCEPTANCE=1;; esac
     case "$selector" in
       @headed-xvfb|@env-GL_*|--grep|--grep=*|@g[0-9]*) continue;;
       tests/browser/*.spec.ts|tests/visual/*.spec.ts|tests/browser/*.spec.ts:[0-9]*|tests/visual/*.spec.ts:[0-9]*)
         LEGACY_SPEC_COUNT=$((LEGACY_SPEC_COUNT + 1))
         case "$selector" in *'*'*|*'?'*|*'['*)
           for match in $selector; do
-            case "$match" in *'*'*|*'?'*|*'['*|*/native-*) AURA3D_NATIVE_ACCEPTANCE=1;; esac
+            case "${match%%:*}" in *'*'*|*'?'*|*'['*|*/native-*|tests/browser/resource-soak-u1.spec.ts) AURA3D_NATIVE_ACCEPTANCE=1;; esac
           done;;
         esac;;
       # The 4.x ACR path passed other Playwright selectors/args (for example a

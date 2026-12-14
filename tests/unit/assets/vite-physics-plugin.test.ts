@@ -167,6 +167,7 @@ describe("rapier-init request matching", () => {
     ["#aura3d/rapier-init", undefined, true],
     ["./rapierInit.js", "/mono/packages/physics-rapier/src/index.ts", true],
     ["./rapierInit.js", "/mono/packages/physics-rapier/dist/index.js", true],
+    ["./rapierInit.js", "/mono/packages/physics-rapier/src/runtime.ts", true],
     ["./rapierInit.js", "/mono/packages/other/src/index.ts", false],
     ["./rapierInit.js", undefined, false],
     ["@dimforge/rapier3d-compat", "/mono/packages/physics-rapier/src/index.ts", false]
@@ -243,9 +244,11 @@ describe("aura3d({ physics }) resolveId / load hooks", () => {
     configure(plugin, "serve");
     const source = path.resolve("packages/physics-rapier/src/rapierInit.ts");
     const context = pluginContext({}, [], source);
-    expect(await resolveWith(plugin, context, "./rapierInit.js", path.resolve("packages/physics-rapier/src/index.ts")))
+    expect(await resolveWith(plugin, context, "./rapierInit.js", path.resolve("packages/physics-rapier/src/runtime.ts")))
       .toBe(path.resolve("packages/physics-rapier/src/rapierInit.ondemand.ts"));
-    expect(auraPhysicsPlugin().config({})).toBeNull();
+    expect(auraPhysicsPlugin().config({})).toEqual({
+      resolve: { conditions: ["aura3d-physics-eager", "module", "browser", "development|production"] }
+    });
   });
 
   it("rejects an unknown mode", () => {

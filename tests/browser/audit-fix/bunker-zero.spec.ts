@@ -1,10 +1,12 @@
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
-import { test, type Browser, type Page } from "@playwright/test";
+import { expect, test, type Browser, type Page } from "@playwright/test";
+import type { AuraApp } from "@aura3d/engine";
 import { startExampleDevServer, type ExampleDevServer } from "../example-dev-server";
 
 /**
- * Bunker Zero audit-fix captures (lane G11). Remote only (tools/remote-acr/run.sh); the ACR run has no artifact egress, so
+ * Bunker Zero audit-fix captures (lane G11). Run through tools/remote-acr/run.sh with
+ * EXTRA_DIRS=apps/showcase-bunker-zero to stage the route and its public assets. The legacy ACR run has no artifact egress, so
  * everything goes to the log, in the format of tests/browser/game-luma-capture.spec.ts:
  *   GL_META <json>                         luma stats, game evidence and engine diagnostics per shot
  *   GL_JPG  <target> <shot> <i>/<n> <b64>  canvas-only JPEG (or the full page for HUD and screen shots), chunked
@@ -23,6 +25,7 @@ const APP = "/apps/showcase-bunker-zero/";
 const DESKTOP = { width: 1280, height: 720 };
 const PHONE = { width: 390, height: 844 };
 const CARD = { width: 1440, height: 900 };
+type LiveAppWindow = Window & { __AURA3D_LIVE_APPS__?: { all(): readonly AuraApp[] } };
 
 /** Luma stats of a PNG plus a JPEG re-encode made in the page, so each shot costs one screenshot (software GL makes each one slow). */
 async function lumaStats(page: Page, png: Buffer, jpegQuality: number) {
@@ -88,7 +91,7 @@ async function grab(page: Page, target: string, id: string, extra: Record<string
   const handle = withHud ? null : await page.addStyleTag({ content: CANVAS_ONLY });
   await page.waitForTimeout(250);
   const png = await page.screenshot({ type: "png" });
-  await handle?.evaluate((el) => el.remove());
+  await handle?.evaluate((el) => { el.parentNode?.removeChild(el); });
   const { jpg, ...stats } = await lumaStats(page, png, withHud ? 0.84 : 0.72);
   log(`GL_META ${JSON.stringify({ target, id, hud: withHud, ...extra, ...stats, ...(await gameInfo(page)) })}`);
   const b64 = jpg;
@@ -113,10 +116,42 @@ async function open(page: Page, server: ExampleDevServer, name: string, url: str
   await serveAppAssets(page);
   page.on("pageerror", (e) => log(`GL_ERR ${name} pageerror ${e.message.slice(0, 300)}`));
   page.on("console", (m) => { if (m.type() === "error" || m.type() === "warning") log(`GL_CONSOLE ${name} ${m.type()} ${m.text().slice(0, 240)}`); });
+  page.on("response", (response) => {
+    if (response.status() >= 400) log(`GL_HTTP ${name} ${response.status()} ${response.url()}`);
+  });
   await page.setViewportSize(viewport);
   void scale;
-  await page.goto(`${server.origin}${url}`, { waitUntil: "domcontentloaded" });
-  await page.waitForFunction(READY, undefined, { timeout: 420_000, polling: 500 });
+  const navigation = await page.goto(`${server.origin}${url}`, { waitUntil: "domcontentloaded" });
+  expect(navigation?.ok(), `Bunker Zero route returned HTTP ${navigation?.status()} at ${url}`).toBe(true);
+  try {
+    await page.waitForFunction(`(${READY}) || document.getElementById("render-error")`, undefined, { timeout: 420_000, polling: 500 });
+  } catch (error) {
+    const startup = await page.evaluate(() => {
+      const liveWindow = window as LiveAppWindow;
+      const app = liveWindow.__AURA3D_LIVE_APPS__?.all()[0];
+      const diagnostics = app?.diagnostics();
+      const loading = app?.loading;
+      return {
+        visibility: document.visibilityState,
+        loadingLabel: document.querySelector(".a3g-loading-label")?.textContent,
+        canvas: Boolean(document.querySelector("#app canvas")),
+        backend: diagnostics?.backend,
+        drawCalls: diagnostics?.drawCalls,
+        errors: diagnostics?.errors.slice(0, 5),
+        pendingPrograms: diagnostics?.renderer?.pendingProgramDraws?.count,
+        hdriStatus: diagnostics?.renderer?.environment?.hdriStatus,
+        assets: loading && {
+          loaded: loading.itemsLoaded,
+          total: loading.itemsTotal,
+          failed: loading.itemsFailed
+        }
+      };
+    }).catch(() => null);
+    log(`BZ_STARTUP ${name} ${JSON.stringify(startup)}`);
+    throw error;
+  }
+  const startupError = await page.locator("#render-error").allTextContents();
+  expect(startupError, `Bunker Zero startup: ${startupError.join("\n")}`).toEqual([]);
   // the onboarding card (C27) pauses a first visit; close it so before and after builds both run the sim
   await page.evaluate(() => (globalThis as any).__AURA_BUNKER_ZERO_QA__?.dismissIntro?.());
   // phones: a first touch shows the touch layer even where (pointer: coarse) does not match in the emulated context
@@ -161,6 +196,33 @@ test.describe("bunker zero audit-fix", () => {
   let server: ExampleDevServer;
   test.beforeAll(async () => { server = await startExampleDevServer(); });
   test.afterAll(async () => { await server.close(); });
+
+  for (const backend of ["auto", "webgl2"] as const) test(`bz-desktop-hdri ${backend} @f1 @f1-${backend}`, async ({ page }) => {
+    const name = `desktop-hdri-${backend}`;
+    const hdrResponse = page.waitForResponse((response) =>
+      new URL(response.url()).pathname === "/hdri/hangar_interior_1k.hdr" && response.ok(),
+      { timeout: 420_000 }).then(async (response) => {
+      const header = (await response.body()).subarray(0, 10).toString();
+      log(`BZ_HDRI_HTTP ${name} ${response.status()} ${header}`);
+      expect(header).toBe("#?RADIANCE");
+    });
+    // Exercise the live HDRI load without the separate gameplay shader/texture prewarm sweep.
+    const route = backend === "auto" ? `${APP}?warm=0` : `${APP}?warm=0&backend=${backend}`;
+    await Promise.all([hdrResponse, open(page, server, name, route, DESKTOP)]);
+    await page.waitForFunction(() => {
+      const liveWindow = window as LiveAppWindow;
+      const environment = liveWindow.__AURA3D_LIVE_APPS__?.all()[0]?.diagnostics().renderer?.environment;
+      return environment?.hdriStatus === "ready" && environment.iblPixelBacked;
+    }, undefined, { timeout: 180_000 });
+    const diagnostics = await page.evaluate(() => {
+      const liveWindow = window as LiveAppWindow;
+      const diagnostics = liveWindow.__AURA3D_LIVE_APPS__?.all()[0]?.diagnostics();
+      return { backend: diagnostics?.backend, ...diagnostics?.renderer?.environment };
+    });
+    if (backend === "webgl2") expect(diagnostics.backend).toBe(backend);
+    log(`BZ_HDRI_RESULT ${JSON.stringify(diagnostics)}`);
+    await grab(page, name, "probe-ready");
+  });
 
   // ---- steady-state luma (LIGHT-03, RH-03, C24, RP-05) -----------------------------------------------------------
   test("bz-desktop-f1 @luma", async ({ page }) => {

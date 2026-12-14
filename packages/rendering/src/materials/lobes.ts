@@ -35,6 +35,9 @@ const vec3 = (p: Params, key: string, fallback: readonly number[]): readonly num
 
 const tex = (t: Textures, slot: string): Texture | undefined => t[slot];
 
+const transmissionActive = (p: Params, t: Textures): boolean =>
+  num(p, "transmissionFactor") > 0 || tex(t, "transmission") !== undefined;
+
 /** Slots actually bound, intersected with the lobe's sampler slots. */
 const boundSlots = (t: Textures, slots: readonly string[]): readonly string[] =>
   slots.filter((slot) => t[slot] !== undefined);
@@ -216,7 +219,7 @@ export const PRD04_MATERIAL_LOBES: readonly MaterialLobe[] = [
     glTFExtension: "KHR_materials_transmission",
     chunks: { pars: "a3d_prd04_transmission_pars", fragment: "a3d_prd04_transmission_call", ibl: "a3d_prd04_transmission_ibl_call" },
     samplerSlots: ["transmission"],
-    active: (p, t) => num(p, "transmissionFactor") > 0 || tex(t, "transmission") !== undefined,
+    active: transmissionActive,
     bits: (p, t) => ({ map: tex(t, "transmission") !== undefined }),
     bind: (p, set) => set("u_transmissionFactor", num(p, "transmissionFactor"))
   }),
@@ -225,8 +228,7 @@ export const PRD04_MATERIAL_LOBES: readonly MaterialLobe[] = [
     glTFExtension: "KHR_materials_volume",
     chunks: { pars: "a3d_prd04_volume_pars", fragment: "a3d_prd04_volume_call" },
     samplerSlots: ["volumeThickness"],
-    active: (p, t) =>
-      p.volumeThicknessFactor !== undefined || tex(t, "volumeThickness") !== undefined,
+    active: (p, t) => transmissionActive(p, t) && num(p, "volumeThicknessFactor") > 0,
     bits: (p, t) => ({ thicknessMap: tex(t, "volumeThickness") !== undefined }),
     bind: (p, set) => {
       set("u_volumeThicknessFactor", num(p, "volumeThicknessFactor"));
@@ -239,7 +241,7 @@ export const PRD04_MATERIAL_LOBES: readonly MaterialLobe[] = [
     glTFExtension: "KHR_materials_dispersion",
     chunks: { pars: "a3d_prd04_dispersion_pars", fragment: "a3d_prd04_dispersion_call" },
     samplerSlots: [],
-    active: (p) => num(p, "dispersion") > 0,
+    active: (p, t) => transmissionActive(p, t) && num(p, "dispersion") > 0,
     bind: (p, set) => set("u_dispersion", num(p, "dispersion"))
   }),
   lobe({

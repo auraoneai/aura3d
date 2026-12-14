@@ -84,6 +84,7 @@ function auraSourceAlias(): Plugin {
     ["@aura3d/physics/solverless", "packages/physics/src/solverless.ts"],
     ["@aura3d/physics/world", "packages/physics/src/world.ts"],
     ["@aura3d/physics-rapier", "packages/physics-rapier/src/index.ts"],
+    ["@aura3d/physics-rapier/runtime", "packages/physics-rapier/src/runtime.ts"],
     ["@aura3d/navigation-recast", "packages/navigation-recast/src/index.ts"],
     ["@aura3d/product-studio", "packages/product-studio/src/index.ts"],
     ["@aura3d/apps", "packages/apps/src/index.ts"],

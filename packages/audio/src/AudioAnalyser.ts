@@ -1,4 +1,5 @@
 import type { AudioContextLike } from "./AudioContextManager";
+import { disconnectAudioLink } from "./audioGraphLinks";
 
 export interface AudioAnalyserOptions {
   /**
@@ -25,7 +26,7 @@ export class AudioAnalyser {
   private frequencyBins: Uint8Array<ArrayBuffer>;
   private timeDomainBins: Uint8Array<ArrayBuffer>;
 
-  constructor(source: AudioNode, options: AudioAnalyserOptions = {}) {
+  constructor(private readonly source: AudioNode, options: AudioAnalyserOptions = {}) {
     const context = options.context ?? contextOfNode(source);
     const create = context?.createAnalyser;
     if (!context || typeof create !== "function") {
@@ -78,6 +79,7 @@ export class AudioAnalyser {
   }
 
   disconnect(): void {
+    disconnectAudioLink([this.source, this.analyser]);
     this.analyser.disconnect();
   }
 }

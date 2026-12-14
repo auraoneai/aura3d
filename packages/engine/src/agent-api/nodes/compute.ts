@@ -24,6 +24,7 @@ import type {
   ComputeDispatchInput,
   ComputeDispatchResult,
   ComputeGPUDeviceLike,
+  ComputeIndirectDispatchInput,
   ComputePipelineSpec,
   ComputeRenderOwner,
   ComputeSamplerSpec
@@ -34,6 +35,7 @@ export type AuraComputePipelineSpec = ComputePipelineSpec;
 export type AuraComputeBufferSpec = ComputeBufferSpec;
 export type AuraComputeDispatchInput = ComputeDispatchInput;
 export type AuraComputeDispatchResult = ComputeDispatchResult;
+export type AuraComputeIndirectDispatchInput = ComputeIndirectDispatchInput;
 export type AuraComputePipeline = ComputePipeline;
 export type AuraComputeBuffer = ComputeBuffer;
 export type AuraComputeSampler = ComputeSampler;
@@ -64,6 +66,8 @@ export interface AuraComputeSurface {
   sampler(spec?: AuraComputeSamplerSpec): AuraComputeSampler;
   /** Encode and submit one compute pass. */
   dispatch(input: AuraComputeDispatchInput): AuraComputeDispatchResult;
+  /** Dispatch with three u32 workgroup counts already resident in a GPU buffer. */
+  dispatchIndirect(input: AuraComputeIndirectDispatchInput): void;
   /** Resolves when all submitted compute work has finished. */
   idle(): Promise<void>;
   /** Destroy every buffer and retire every pipeline. Safe to call when nothing was ever bound. */
@@ -282,6 +286,7 @@ export function createComputeSurface(
     borrowBuffer: (buffer) => wrap(() => requireContext("borrowBuffer").borrowRenderBuffer(buffer)),
     sampler: (spec) => wrap(() => requireContext("sampler").createSampler(spec)),
     dispatch: (input) => wrap(() => requireContext("dispatch").dispatch(input)),
+    dispatchIndirect: (input) => wrap(() => requireContext("dispatchIndirect").dispatchIndirect(input)),
     idle: async () => {
       const bound = requireContext("idle");
       try {

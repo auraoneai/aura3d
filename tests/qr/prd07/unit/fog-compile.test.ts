@@ -68,6 +68,7 @@ describe("P4-T4 carved compiler/fog.ts", () => {
     const resolved = resolvePrd07FogSpec({ density: 0.03, color: "#9fb7d9" });
     expect(resolved.mode).toBe("exp2");
     expect(resolved.maxOpacity).toBe(1);
+    expect(resolved.heightFalloff).toBe(0.2);
   });
 
   it("flag on → bare fog node resolves to height mode with C-21 σ values", () => {
@@ -98,6 +99,24 @@ describe("P4-T4 carved compiler/fog.ts", () => {
       expect(fog.far).toBe(1);
     } finally {
       bindPrd07FogRuntime(null);
+    }
+  });
+
+  it("applies height falloff to forward fog only in height mode or when authored", () => {
+    const atmosphere = new LiveAtmosphere();
+    const owner = {};
+    const unbind = bindPrd07FogRuntime({ flags: resolveQrFlags({ options: ["vfx.fog"] }), atmosphere }, owner);
+    try {
+      for (const mode of ["linear", "exp", "exp2", "height"] as const) {
+        atmosphere.setFog({ mode });
+        const output = createProductionRuntimeEnvironmentFog(snapshotWithFog({}), [], 1280, 720, owner);
+        expect(output).toMatchObject({ heightFalloff: mode === "height" ? 0.2 : 0 });
+      }
+      atmosphere.setFog({ mode: "exp2", heightFalloff: 0.4 });
+      expect(createProductionRuntimeEnvironmentFog(snapshotWithFog({}), [], 1280, 720, owner))
+        .toMatchObject({ heightFalloff: 0.4 });
+    } finally {
+      unbind();
     }
   });
 });

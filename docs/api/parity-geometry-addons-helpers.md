@@ -247,6 +247,10 @@ const discs = controller.axes(128); // where to draw each axis end in a 128 px s
 
 ## MikkTSpace tangents
 
+When recomputing both normals and tangents, call `computeAuraCreasedNormals` first. It smooths
+matching crease edges across duplicated vertices while keeping their UVs separate. Use
+`{ smoothAcrossSeams: false }` when disconnected shells share the same edge positions.
+
 MikkTSpace is the tangent basis glTF, Blender and most texture bakers assume. The glTF importer
 already generates it for assets without tangents; `computeAuraMikkTSpaceTangents` does the same for
 geometry built in code. As in three.js, the MikkTSpace implementation is passed in (the `mikktspace`
@@ -267,15 +271,16 @@ const quad = {
 };
 const { geometry, tangents } = computeAuraMikkTSpaceTangents(quad, mikk);
 // 6 corners, tangents.length === 24, every tangent is +X.
-const withTangents = { ...geometry, attributes: { tangentFrame: { itemSize: 4 as const, data: tangents } } };
+const withTangents = { ...geometry, tangents };
 ```
 
 The geometry is converted to a non-indexed triangle list first, because MikkTSpace assigns tangents
 per triangle corner. `negateSign` defaults to `true` (the glTF UV convention), as in three.js.
 
-The result is data. Custom geometry has no built-in tangent stream that the lit materials read, so
-the tangents reach a shader as a named attribute of a `material.custom` shader. A lit material on
-custom geometry still derives its normal-map basis in the shader.
+Attach the returned `tangents` to the expanded geometry to use them with a standard normal-mapped
+material. Each corner has four finite float32 components, with handedness in `w`. Omit `tangents`
+to derive the normal-map basis in the shader. You can also bind the array as a named attribute for
+a `material.custom` shader.
 
 ## Extruded text from a font
 

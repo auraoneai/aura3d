@@ -12,6 +12,42 @@ import { buildMigrateReport } from "../../../packages/aura3d-cli/src/migrate-thr
 // report `pending` + a `parityPending` TODO naming the landing lane.
 
 describe("aura3d migrate three", () => {
+  it("preserves independent endpoint pairs in the wide-line migration guidance", () => {
+    const result = emitMigratedSource([
+      'import { LineSegments2 } from "three/addons/lines/webgpu/LineSegments2.js";',
+      'import { LineSegmentsGeometry } from "three/addons/lines/LineSegmentsGeometry.js";',
+      "const geometry = new LineSegmentsGeometry();",
+      "const wires = new LineSegments2(geometry, material);"
+    ].join("\n"));
+    expect(result.code).toContain("lines.segments({ positions, width, worldUnits })");
+    expect(result.code).toContain("independent endpoint pairs");
+    expect(result.rows.map((row) => row.mapping)).toEqual(["approximate", "approximate", "approximate", "approximate"]);
+  });
+
+  it("replaces an r187 SMAA add-on import and emits the public SMAA mode", () => {
+    const result = emitMigratedSource([
+      'import { SMAAPass } from "three/addons/postprocessing/SMAAPass.js";',
+      "export const aa = new SMAAPass();"
+    ].join("\n"));
+    expect(result.code).toContain('import { effects } from "@aura3d/engine";');
+    expect(result.code).toContain('export const aa = effects.antiAlias({ mode: "smaa" })');
+    expect(result.code).not.toMatch(/^\s*import .*from "three/m);
+    expect(result.rows.map((row) => row.mapping)).toEqual(["approximate", "approximate"]);
+  });
+
+  it.each(["HDRLoader", "RGBELoader"])("gives manual environment and texture routes for %s", (loader) => {
+    const result = emitMigratedSource([
+      `import { ${loader} } from "three/addons/loaders/${loader}.js";`,
+      `const loader = new ${loader}();`,
+      'const hdr = await loader.loadAsync("room.hdr");'
+    ].join("\n"));
+    expect(result.code).toContain("environments.hdri({ texture: assets.<hdrKey> })");
+    expect(result.code).toContain("await texture.load(url)");
+    expect(result.rows).toEqual(expect.arrayContaining([
+      expect.objectContaining({ construct: `${loader}.loadAsync`, mapping: "approximate" })
+    ]));
+  });
+
   const cases: Readonly<Record<string, { readonly source: string; readonly expectContains: string[]; readonly mapping: string }>> = {
     Scene: { source: `import * as THREE from "three";\nconst s = new THREE.Scene();`, expectContains: ["scene()", "@aura3d/engine"], mapping: "approximate" },
     PerspectiveCamera: { source: `import * as THREE from "three";\nconst c = new THREE.PerspectiveCamera(50, 1.6, 0.1, 100);`, expectContains: ["camera.perspective({ fov: 50, near: 0.1, far: 100 })", "aspect 1.6"], mapping: "approximate" },
@@ -23,7 +59,7 @@ describe("aura3d migrate three", () => {
     TorusGeometry: { source: `new THREE.TorusGeometry(1, 0.3)`, expectContains: ["primitives.torus({ size: 1 / 0.43, params: { tube: 0.3 / (1 / 0.43) } })"], mapping: "approximate" },
     MeshStandardMaterial: { source: `new THREE.MeshStandardMaterial({ color: 0xff0000 })`, expectContains: [`material.pbr({ color: "#ff0000" })`], mapping: "approximate" },
     MeshPhysicalMaterial: { source: `new THREE.MeshPhysicalMaterial({ clearcoat: 1, transmission: 0.9, sheen: 0.5 })`, expectContains: ["material.physical"], mapping: "approximate" },
-    MeshBasicMaterial: { source: `new THREE.MeshBasicMaterial({ color: 0xffaa00 })`, expectContains: [`material.pbr({ unlit: true, color: "#ffaa00" })`], mapping: "approximate" },
+    MeshBasicMaterial: { source: `new THREE.MeshBasicMaterial({ color: 0xffaa00, fog: false })`, expectContains: [`material.pbr({ unlit: true, color: "#ffaa00", fog: false })`], mapping: "approximate" },
     DirectionalLight: { source: `new THREE.DirectionalLight(0xffffff, 2)`, expectContains: [`lights.directional({ color: "#ffffff", intensity: 2 })`], mapping: "approximate" },
     PointLight: { source: `new THREE.PointLight(0xffaa00, 1, 10)`, expectContains: [`lights.point({ color: "#ffaa00", intensity: 1, distance: 10 })`], mapping: "approximate" },
     SpotLight: { source: `new THREE.SpotLight(0xffffff, 4)`, expectContains: [`lights.spot({ color: "#ffffff", intensity: 4 })`], mapping: "approximate" },
@@ -35,14 +71,15 @@ describe("aura3d migrate three", () => {
     InstancedMesh: { source: `new THREE.InstancedMesh(geo, mat, 100)`, expectContains: ["instances.box({ transforms: [] })", "100 instances"], mapping: "approximate" },
     "Euler XYZ order": { source: `const e = new THREE.Euler(0.1, 0.2, 0.3, "XYZ");`, expectContains: [`new Euler(0.1, 0.2, 0.3, "XYZ")`, `from "@aura3d/math/three"`, "[e.x, e.y, e.z]"], mapping: "exact" },
     WebGLRenderer: { source: `const r = new THREE.WebGLRenderer({ antialias: true });`, expectContains: ["createAuraApp({ resize: true })"], mapping: "approximate" },
-    Fog: { source: `scene.fog = new THREE.Fog(0x87ceeb, 20, 120);`, expectContains: [`effects.fog({ color: "#87ceeb" })`, "near 20/far 120"], mapping: "approximate" },
+    Fog: { source: `scene.fog = new THREE.Fog(0x87ceeb, 20, 120);`, expectContains: [`effects.fog({ mode: "linear", color: "#87ceeb", near: 20, far: 120 })`, "replace any scene.fog assignment"], mapping: "approximate" },
+    FogExp2: { source: `scene.fog = new THREE.FogExp2(0x87ceeb, hazeDensity);`, expectContains: [`effects.fog({ mode: "exp2", color: "#87ceeb", density: hazeDensity })`, "replace any scene.fog assignment"], mapping: "approximate" },
     Color: { source: `const c = new THREE.Color(0x334455);`, expectContains: ["new Color(0x334455)", `from "@aura3d/math/three"`, "getHexString()"], mapping: "exact" },
 
     // ── L10: newly honest rows (real GPU-backed public targets) ──────────
     PMREMGenerator: { source: `const p = new THREE.PMREMGenerator(renderer);`, expectContains: ["a3d: PMREMGenerator → environments.capture", "SH-07"], mapping: "approximate" },
     RoomEnvironment: { source: `const e = new RoomEnvironment();`, expectContains: ["environments.neutral()"], mapping: "approximate" },
     UnrealBloomPass: { source: `new UnrealBloomPass(new THREE.Vector2(800, 600), 0.9, 0.35, 0.8)`, expectContains: ["effects.bloom({ intensity: 0.9, radius: 0.35, threshold: 0.8 })", "resolution"], mapping: "approximate" },
-    SMAAPass: { source: `new SMAAPass(800, 600)`, expectContains: ["effects.antiAlias({})", "smaa is not implemented"], mapping: "approximate" },
+    SMAAPass: { source: `new SMAAPass()`, expectContains: ['effects.antiAlias({ mode: "smaa" })', "verify rendered edges"], mapping: "approximate" },
     BokehPass: { source: `new BokehPass(scene, camera, { focus: 5, aperture: 0.001, maxblur: 0.01 })`, expectContains: ["effects.depthOfField({ focus: 5, aperture: 0.001, maxBlur: 0.01 })"], mapping: "approximate" },
     OutputPass: { source: `new OutputPass()`, expectContains: ["a3d: OutputPass → output"], mapping: "approximate" },
     ShaderPass: { source: `new ShaderPass(MyShader)`, expectContains: ["a3d: ShaderPass → app.addPostPass"], mapping: "approximate" },
@@ -227,7 +264,7 @@ renderer.render(world, cam);
     // lights + fog
     expect(code).toContain(`lights.directional({ color: "#ffffff", intensity: 2.2 })`);
     expect(code).toContain("lights.ambient(");
-    expect(code).toContain(`effects.fog({ color: "#87ceeb" })`);
+    expect(code).toContain(`effects.fog({ mode: "linear", color: "#87ceeb", near: 20, far: 120 })`);
 
     // geometry / material / instancing
     expect(code).toContain("primitives.sphere({ size: 8, params: { widthSegments: 48, heightSegments: 48 } })");

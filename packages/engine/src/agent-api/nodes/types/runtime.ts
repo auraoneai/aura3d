@@ -12,6 +12,7 @@ import type { GameAppRuntimeOptions } from "../../GameAppRuntime";
 import type { createGameInput, GameInputOptions } from "../../GameRuntimeCore";
 import type { SdfTextOcclusionPolicy, Geometry, InstancedPBRMaterial, InstancedUnlitMaterial, PBRMaterial, PortableShaderMaterial, TexturedPBRMaterial, TexturedUnlitMaterial, UnlitMaterial, CollectedLight } from "@aura3d/rendering";
 import type { TypedGLBActor, TypedGLBActorEvidence } from "../../../production-runtime/TypedGLBActor.js";
+import type { AuraModelMaterialHandle } from "../../../contracts/materials.js";
 import type { animation } from "../animation.js";
 import type { effects } from "../effects.composite.js";
 import type { geometry } from "../geometry.js";
@@ -220,6 +221,8 @@ export interface AuraRuntimeNodeHandle {
   setLight?(patch: AuraLightPatch, opts?: AuraLightTransitionOptions): void;
   /** GU47 (declared by E-B, implemented by E-H): a named part of a model node as its own handle. */
   part?(name: string): AuraRuntimeNodeHandle | undefined;
+  /** Authored material controls on main-thread models when the materials feature is enabled. */
+  readonly materials?: AuraModelMaterialHandle;
   setInstances(transforms: readonly AuraTransformSpec[], colors?: readonly AuraColor[]): this;
   /**
    * Dense per-frame instance write: `matrices` holds `count` column-major mat4s (T·R·S per instance, without the
@@ -784,7 +787,7 @@ export interface AuraApp {
   setPassUniform?(passName: string, key: string, value: number | readonly number[]): void;
   setQualityTier?(t: import("@aura3d/rendering/contracts").AuraQualityTier | "auto"): void;
   cutCamera?(): void;
-  precompile?(snapshot?: AuraSceneSnapshot): Promise<AuraPrecompileResult>;
+  precompile?(snapshotOrOptions?: AuraSceneSnapshot | AuraPrecompileOptions): Promise<AuraPrecompileResult>;
   // ── threejs-parity (§5.0, task B-01) — frozen app members; optional until L7 lands them.
   /** SR-05 (L7): three's WebGLRenderer.info — render counters + resource memory. */
   readonly info?: AuraRendererInfo;
@@ -956,6 +959,9 @@ export interface AuraPrecompileResult {
   readonly durationMs: number;
 }
 
+/** Warm generated forward programs for the current scene and anticipated light configurations. */
+export type AuraPrecompileOptions = import("@aura3d/rendering").RendererPrecompileOptions;
+
 export interface AuraCreateGameAppOptions extends AuraCreateAppOptions {
   /**
    * K2: render the game in a worker while its loop, input and frame callbacks stay on the main thread. Node changes
@@ -1033,7 +1039,7 @@ export interface WebGLRenderController {
    * threejs-parity L7/SR-07: `app.precompile` — warms generated programs for
    * the current frame's draw records without presenting pixels.
    */
-  precompile?(time?: number): Promise<AuraPrecompileResult>;
+  precompile?(time?: number, options?: AuraPrecompileOptions): Promise<AuraPrecompileResult>;
   /** PRD-01 C-05 seam (Q-15-1): the lane Renderer, forwarded from WebGLSceneRenderer.auraRenderer. */
   readonly auraRenderer?: unknown;
 }
@@ -1179,7 +1185,7 @@ export interface WebGLSceneRenderer {
    * for a frame's draw records without presenting pixels. Forwarded from the
    * renderer itself, not the compiled controller's frame path.
    */
-  precompile?(time?: number): Promise<AuraPrecompileResult>;
+  precompile?(time?: number, options?: AuraPrecompileOptions): Promise<AuraPrecompileResult>;
   /**
    * WS-2.6 — device-loss hooks, when this renderer is backed by a real WebGL2 device.
    *

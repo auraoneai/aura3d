@@ -81,10 +81,23 @@ test.describe("root WebGPU render and compute", () => {
         const dispatch = app.compute.dispatch({ pipeline, bindings: { 0: buffer }, workgroups: [1] });
         await app.compute.idle();
         const value = new Uint32Array(await buffer.read())[0];
+        const args = app.compute.buffer({ size: 16, indirect: true });
+        const writeArgs = app.compute.pipeline({
+          wgsl: "@group(0) @binding(0) var<storage, read_write> args: array<u32>; @compute @workgroup_size(1) fn main() { args[1] = 2u; args[2] = 1u; args[3] = 1u; }",
+          bindings: [{ binding: 0, type: "storage" }]
+        });
+        const indirectOutput = app.compute.buffer({ size: 12 });
+        const indirectPipeline = app.compute.pipeline({
+          wgsl: "@group(0) @binding(0) var<storage, read_write> values: array<u32>; @compute @workgroup_size(1) fn main(@builtin(global_invocation_id) id: vec3<u32>) { values[id.x] = 37u + id.x; }",
+          bindings: [{ binding: 0, type: "storage" }]
+        });
+        app.compute.dispatch({ pipeline: writeArgs, bindings: { 0: args }, workgroups: [1] });
+        app.compute.dispatchIndirect({ pipeline: indirectPipeline, bindings: { 0: indirectOutput }, indirect: { buffer: args, offset: 4 } });
+        const indirectValues = [...new Uint32Array(await indirectOutput.read())];
         const diagnostics = app.diagnostics();
         (window as unknown as { __nativeGpuApp: unknown }).__nativeGpuApp = app;
         return {
-          unsupported: "", error: "", backend: app.backend, sharedDevice, value,
+          unsupported: "", error: "", backend: app.backend, sharedDevice, value, indirectValues,
           invocations: dispatch.invocations,
           adapter: renderer?.device?.info?.renderer,
           backendSelection: diagnostics.renderer?.backendSelection,
@@ -100,6 +113,7 @@ test.describe("root WebGPU render and compute", () => {
     expect(result.adapter).toBeTruthy();
     expect(result.sharedDevice).toBe(true);
     expect(result.value).toBe(37);
+    expect(result.indirectValues).toEqual([37, 38, 0]);
     expect(result.invocations).toBe(1);
     expect(result.backendSelection).toMatchObject({ requested: "webgpu", active: "webgpu", deviceLost: false });
     expect(result.deviceDiagnostics?.nativeSubmissions).toBeGreaterThan(0);

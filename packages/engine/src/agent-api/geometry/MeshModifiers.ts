@@ -159,7 +159,7 @@ export interface AuraMeshDeformOptions {
 }
 
 interface Stream {
-  readonly kind: "position" | "normal" | "uv" | "uv1" | "color" | "custom" | "morph" | "morph-normal" | "morph-tangent";
+  readonly kind: "position" | "normal" | "tangent" | "uv" | "uv1" | "color" | "custom" | "morph" | "morph-normal" | "morph-tangent";
   readonly name: string;
   readonly size: number;
   readonly targetIndex?: number;
@@ -190,6 +190,7 @@ function readMesh(source: AuraCustomGeometrySpec): Mesh {
   if (indices.length === 0 || indices.length % 3 !== 0) throw new Error("Mesh modifiers require complete, nonempty triangles.");
   const streams: Stream[] = [{ kind: "position", name: "position", size: 3, values: Array.from(data.positions) }];
   if (data.normals) streams.push({ kind: "normal", name: "normal", size: 3, values: Array.from(data.normals) });
+  if (data.tangents) streams.push({ kind: "tangent", name: "tangent", size: 4, values: Array.from(data.tangents) });
   if (data.uvs) streams.push({ kind: "uv", name: "uv", size: 2, values: Array.from(data.uvs) });
   if (data.uv1s) streams.push({ kind: "uv1", name: "uv1", size: 2, values: Array.from(data.uv1s) });
   if (data.colors) streams.push({ kind: "color", name: "color", size: 4, values: Array.from(data.colors) });
@@ -270,7 +271,11 @@ function interpolatedVertex(mesh: Mesh, a: number, b: number): number {
   let interpolatedNormalLength = 0;
   for (const stream of mesh.streams) {
     for (let c = 0; c < stream.size; c += 1) {
-      stream.values.push(stream.kind === "position" ? position[c]! : (stream.values[a * stream.size + c]! + stream.values[b * stream.size + c]!) * 0.5);
+      const first = stream.values[a * stream.size + c]!;
+      const second = stream.values[b * stream.size + c]!;
+      // Handedness is discrete. On a split edge the new corner keeps the first vertex's sign.
+      const value = stream.kind === "position" ? position[c]! : stream.kind === "tangent" && c === 3 ? first : (first + second) * 0.5;
+      stream.values.push(value);
     }
     if (stream.kind === "normal") {
       const offset = index * 3;
@@ -305,6 +310,10 @@ function copyVertex(mesh: Mesh, source: number): number {
   const index = mesh.vertexCount++;
   for (const stream of mesh.streams) for (let c = 0; c < stream.size; c += 1) stream.values.push(stream.values[source * stream.size + c]!);
   return index;
+}
+function invalidateTangents(mesh: Mesh): void {
+  const tangentIndex = mesh.streams.findIndex((stream) => stream.kind === "tangent");
+  if (tangentIndex !== -1) mesh.streams.splice(tangentIndex, 1);
 }
 function recomputeNormals(mesh: Mesh, message = "Vertex normals were regenerated from the output faces."): void {
   let normal = mesh.streams.find((s) => s.kind === "normal");
@@ -388,12 +397,13 @@ function finish(mesh: Mesh, compact = false): AuraMeshModifierResult {
   });
   mesh.diagnostics.push({ code: "indices-rebuilt", message: compact ? "Indices and vertex order were rebuilt and unused vertices removed." : "The triangle index buffer was copied; non-indexed input becomes indexed." });
   mesh.diagnostics.push({ code: "bounds-recomputed", message: "Bounds were recalculated from the output base positions; morph extents are not included." });
-  const normals = stream("normal"), uvs = stream("uv"), uv1s = stream("uv1"), colors = stream("color");
+  const normals = stream("normal"), tangents = stream("tangent"), uvs = stream("uv"), uv1s = stream("uv1"), colors = stream("color");
   let maxIndex = 0;
   for (const index of indexValues) maxIndex = Math.max(maxIndex, index);
   const geometry: AuraCustomGeometrySpec = {
     kind: "aura-custom-geometry", positions,
     ...(normals ? { normals } : {}),
+    ...(tangents ? { tangents } : {}),
     ...(uvs ? { uvs } : {}),
     ...(uv1s ? { uv1s } : {}),
     ...(colors ? { colors } : {}),
@@ -414,8 +424,9 @@ function finish(mesh: Mesh, compact = false): AuraMeshModifierResult {
  * edge merge at their midpoint, shortest edge first, until `targetTriangleCount` is reached or no safe merge
  * is left. A merge is skipped when it would flip or flatten a face or pinch an open border, so the result can
  * stay above the target; a `"target-unreachable"` or `"operation-limit"` diagnostic says so. Attributes at
- * merged points are averaged and normals recomputed. Every merge rescans the whole mesh, so time grows with
- * the square of the triangle count: keep inputs to a few thousand triangles and run it at load time.
+ * merged points are averaged, normals are recomputed, and authored base tangents are cleared. Every merge
+ * rescans the whole mesh, so time grows with the square of the triangle count: keep inputs to a few
+ * thousand triangles and run it at load time.
  *
  * @example
  * import { simplifyAuraMesh } from "@aura3d/engine/geometry-tools";
@@ -499,6 +510,7 @@ export function simplifyAuraMesh(source: AuraCustomGeometrySpec, options: AuraMe
   if (operations) {
     mesh.diagnostics.push({ code: "topology-reduced", message: `Collapsed ${operations} edges; input triangles and geometric detail were removed.` });
     mesh.diagnostics.push({ code: "attributes-interpolated", message: "Collapsed-edge positions, attributes and morphs were averaged; discrete attributes may require repair." });
+    invalidateTangents(mesh);
     recomputeNormals(mesh);
   }
   if (mesh.faces.length > options.targetTriangleCount) mesh.diagnostics.push({ code: operations >= limit ? "operation-limit" : "target-unreachable", message: `Stopped at ${mesh.faces.length} triangles without crossing topology or material boundaries.` });
@@ -509,8 +521,8 @@ export function simplifyAuraMesh(source: AuraCustomGeometrySpec, options: AuraMe
  * Split vertex fans at edges whose adjacent faces differ by more than `creaseAngle` (radians, `0` to pi), so
  * each side of a sharp edge gets its own vertices and normal. Faces in different material groups, or on
  * different sides of the draw range, are always separated, and all normals are recomputed. A box with shared
- * corners goes from 8 to 24 vertices at a 30 degree threshold. Throws when the geometry has morph normal or
- * tangent deltas.
+ * corners goes from 8 to 24 vertices at a 30 degree threshold. Authored base tangents are cleared when
+ * normals are regenerated. Throws when the geometry has morph normal or tangent deltas.
  *
  * @example
  * import { splitAuraMeshEdges, type AuraCustomGeometrySpec } from "@aura3d/engine/geometry-tools";
@@ -557,6 +569,7 @@ export function splitAuraMeshEdges(source: AuraCustomGeometrySpec, options: Aura
     }
   }
   if (mesh.vertexCount > originalCount) mesh.diagnostics.push({ code: "vertices-split", message: "Vertices were duplicated to separate crease, material or draw boundaries." });
+  invalidateTangents(mesh);
   recomputeNormals(mesh);
   return finish(mesh, true);
 }
@@ -652,9 +665,9 @@ function vector(value: AuraCurveVector): Vec3 {
  * picks a position along the curve, from `t = 0` at the low end of `range` to `t = 1` at the high end, and
  * its other two coordinates are carried sideways in a frame built from the curve direction and `up`. Curve
  * parameters are clamped to [0,1], so vertices outside `range` land in the cross-section at the nearer curve
- * end. Give the mesh enough segments along its length to bend smoothly; normals are rotated with the frame,
- * which is approximate on tight bends. Throws when the mesh has no length on `axis` or the curve direction is
- * zero at a vertex.
+ * end. Give the mesh enough segments along its length to bend smoothly. Authored tangent frames follow
+ * the local deformation, including longitudinal scaling. Without tangents, normals rotate with the curve
+ * frame. Throws when the mesh has no length on `axis` or the curve direction is zero at a vertex.
  *
  * @example
  * import { geometry, material } from "@aura3d/engine";
@@ -688,8 +701,9 @@ export function deformAuraMeshAlongCurve(source: AuraCustomGeometrySpec, options
   if (!Number.isFinite(min) || !Number.isFinite(max) || max <= min) throw new Error("Curve deformation needs a finite non-zero input range.");
   const up = vector(options.up ?? [0, 1, 0]);
   if (Math.hypot(...up) === 0) throw new Error("Curve deformation up vector must be nonzero.");
-  const map = (p: Vec3): { p: Vec3; normal: Vec3; binormal: Vec3; tangent: Vec3 } => {
-    const t = Math.max(0, Math.min(1, (p[axisIndex] - min) / (max - min)));
+  const parameter = (p: Vec3): number => (p[axisIndex] - min) / (max - min);
+  const clampParameter = (t: number): number => Math.max(0, Math.min(1, t));
+  const mapAt = (p: Vec3, t: number): { p: Vec3; normal: Vec3; binormal: Vec3; tangent: Vec3 } => {
     const origin = vector(options.curve.getPoint(t));
     const tangent = unit(options.curve.getTangent ? vector(options.curve.getTangent(t)) : sub(vector(options.curve.getPoint(Math.min(1, t + 1e-4))), vector(options.curve.getPoint(Math.max(0, t - 1e-4)))));
     if (Math.hypot(...tangent) === 0) throw new Error("Curve has a zero tangent at a sampled vertex.");
@@ -705,19 +719,47 @@ export function deformAuraMeshAlongCurve(source: AuraCustomGeometrySpec, options
     const b = axis === "z" ? p[1] : p[2];
     return { p: [origin[0] + first[0] * a + second[0] * b, origin[1] + first[1] * a + second[1] * b, origin[2] + first[2] * a + second[2] * b], normal: first, binormal: second, tangent };
   };
+  const map = (p: Vec3) => mapAt(p, clampParameter(parameter(p)));
   const bases = Array.from({ length: mesh.vertexCount }, (_, i): Vec3 => [position[i * 3]!, position[i * 3 + 1]!, position[i * 3 + 2]!]);
   const mapped = bases.map(map);
+  const hasTangents = mesh.streams.some(({ kind }) => kind === "tangent");
+  const longitudinal = hasTangents ? bases.map((base): Vec3 => {
+    const t = parameter(base);
+    if (t < 0 || t > 1) return [0, 0, 0];
+    const lower = clampParameter(t - 1e-4);
+    const upper = clampParameter(t + 1e-4);
+    const distance = (upper - lower) * (max - min);
+    return sub(mapAt(base, upper).p, mapAt(base, lower).p).map((component) => component / distance) as Vec3;
+  }) : undefined;
   for (let i = 0; i < mesh.vertexCount; i += 1) position.splice(i * 3, 3, ...mapped[i]!.p);
-  const normal = mesh.streams.find((s) => s.kind === "normal");
-  if (normal) {
+  for (const stream of mesh.streams.filter((s) => s.kind === "normal" || s.kind === "tangent")) {
     for (let i = 0; i < mesh.vertexCount; i += 1) {
-      const n: Vec3 = [normal.values[i * 3]!, normal.values[i * 3 + 1]!, normal.values[i * 3 + 2]!];
-      const a = axis === "x" ? n[1] : n[0]; const b = axis === "z" ? n[1] : n[2]; const along = n[axisIndex];
+      const offset = i * stream.size;
+      const direction: Vec3 = [stream.values[offset]!, stream.values[offset + 1]!, stream.values[offset + 2]!];
+      const a = axis === "x" ? direction[1] : direction[0];
+      const b = axis === "z" ? direction[1] : direction[2];
+      const along = direction[axisIndex];
       const frame = mapped[i]!;
-      const transformed = unit([0, 1, 2].map((c) => frame.normal[c]! * a + frame.binormal[c]! * b + frame.tangent[c]! * along) as Vec3);
-      normal.values.splice(i * 3, 3, ...transformed);
+      const stretch = longitudinal?.[i];
+      let first = frame.normal, second = frame.binormal, third = frame.tangent;
+      let normalSign = 1;
+      if (stretch) {
+        const orientation = dot(stretch, frame.tangent);
+        if (stream.kind === "tangent") {
+          third = stretch;
+          if (orientation < 0) stream.values[offset + 3]! *= -1;
+        } else if (orientation !== 0) {
+          // Inverse-transpose of the position differential, up to a positive scale.
+          normalSign = Math.sign(dot(cross(first, second), stretch));
+          [first, second, third] = [cross(second, stretch), cross(stretch, first), cross(first, second)];
+        }
+      }
+      const transformed = unit([0, 1, 2].map((c) => normalSign * (first[c]! * a + second[c]! * b + third[c]! * along)) as Vec3);
+      stream.values.splice(offset, 3, ...transformed);
     }
-    mesh.diagnostics.push({ code: "normals-approximated", message: "Normals follow the local curve frame; curvature and longitudinal scaling are not included in the normal transform." });
+    if (stream.kind === "normal") mesh.diagnostics.push({ code: "normals-approximated", message: hasTangents
+      ? "Normals follow the sampled deformation differential where it is invertible."
+      : "Normals follow the local curve frame; curvature and longitudinal scaling are not included in the normal transform." });
   }
   for (const morph of mesh.streams.filter((s) => s.kind === "morph")) {
     for (let i = 0; i < mesh.vertexCount; i += 1) {

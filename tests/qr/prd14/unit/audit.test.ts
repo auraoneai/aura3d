@@ -94,4 +94,49 @@ describe("T1.3 auditArtDirection", () => {
     expect(auditArtDirection(DIRECTION, snapshot)).toEqual([]);
     expect(auditArtDirection(DIRECTION, snapshot, { drawCallsBudget: 300 }).map((v) => v.rule)).toEqual(["draws-over-tier-budget"]);
   });
+
+  it("uses the renderer tier or explicit override for three spot casters in billiards", () => {
+    const direction: GameArtDirection = {
+      ...DIRECTION,
+      lighting: { ...DIRECTION.lighting, key: { type: "spot", colorTemperatureK: 3200, shadow: true }, practicals: 2 }
+    };
+    const snapshot: ArtDirectionSnapshot = {
+      lights: [3, 2, 1].map((intensity) => ({ type: "spot", shadow: true, intensity })),
+      hasAmbient: false, environment: { kind: "hdri", background: true }, models: [], drawCalls: 3
+    };
+    expect(auditArtDirection(direction, snapshot, { shadowTier: "high" })[0]?.message).toContain("budget is 2");
+    expect(auditArtDirection(direction, snapshot, { shadowTier: "ultra" })).toEqual([]);
+    expect(auditArtDirection(direction, snapshot, { shadowTier: "high", maxShadowedLights: 3 })).toEqual([]);
+    expect(auditArtDirection(direction, { ...snapshot, lights: snapshot.lights.slice(0, 1) }, { shadowTier: "low" })).toEqual([]);
+  });
+
+  it("audits six-face points and renderer drops independently of the local light count", () => {
+    const snapshot: ArtDirectionSnapshot = {
+      lights: [
+        { type: "spot", shadow: true, intensity: 3 },
+        { type: "point", shadow: true, intensity: 2 }
+      ],
+      hasAmbient: false, environment: { kind: "hdri", background: true }, models: [], drawCalls: 3
+    };
+    const direction: GameArtDirection = {
+      ...DIRECTION, lighting: { ...DIRECTION.lighting, key: { type: "spot", colorTemperatureK: 3200, shadow: true } }
+    };
+    expect(auditArtDirection(direction, snapshot, { shadowTier: "high" })[0]?.message).toContain("7 local shadow faces");
+    expect(auditArtDirection(direction, snapshot, { maxShadowedLights: 2 })).toEqual([]);
+    expect(auditArtDirection(direction, { ...snapshot, droppedLocalShadows: ["shadow.localLight:0"] }, { maxShadowedLights: 2 })[0]?.nodes)
+      .toEqual(["shadow.localLight:0"]);
+    expect(auditArtDirection(DIRECTION, snapshot).map((v) => v.rule)).toContain("no-shadowed-key");
+  });
+
+  it("retains the three-shadow art cap for stealth with a spot key", () => {
+    const direction: GameArtDirection = {
+      ...DIRECTION, genre: "stealth",
+      lighting: { ...DIRECTION.lighting, key: { type: "spot", colorTemperatureK: 3200, shadow: true }, practicals: 3 }
+    };
+    const snapshot: ArtDirectionSnapshot = {
+      lights: [4, 3, 2, 1].map((intensity) => ({ type: "spot", shadow: true, intensity })),
+      hasAmbient: false, environment: { kind: "hdri", background: true }, models: [], drawCalls: 4
+    };
+    expect(auditArtDirection(direction, snapshot, { shadowTier: "ultra" })[0]?.message).toContain('genre "stealth"');
+  });
 });

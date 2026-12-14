@@ -8,6 +8,7 @@
 import { prd02SourcesState } from "./environmentSourcesState.js";
 import type { AuraAssetRef, AuraColor, AuraEnvironmentNode, AuraLightNode, AuraSceneSnapshot } from "../nodes/types.js";
 import type { AuraEnvironmentNodeV2, AuraEnvironmentPresetName } from "../nodes/environments.js";
+import { requireHdriTexture } from "../nodes/assets.js";
 import { registerEnvironmentSource, type AuraEnvironmentSourceResolution } from "../../contracts/environment.js";
 import { colorToLinearRgb } from "../colorUtils.js";
 import { nonNegativeFinite } from "../compiler/observations.js";
@@ -138,15 +139,9 @@ export function createProductionRuntimeEnvironment(
     const singleKnob = flags?.on("A3D_QR_COMPILER") === true;
     const proceduralMap = bundle.lighting.proceduralMap;
     const hdriAsset = authoredEnvironment.environment === "hdri"
-      && typeof authoredEnvironment.texture === "object"
-      && (authoredEnvironment.texture as { kind?: string }).kind === "aura-asset-ref"
-      ? authoredEnvironment.texture as AuraAssetRef<"texture">
-      : undefined;
-    const hdriReflectionAsset = authoredEnvironment.environment === "hdri"
-      && typeof authoredEnvironment.reflectionTexture === "object"
-      && (authoredEnvironment.reflectionTexture as { kind?: string }).kind === "aura-asset-ref"
-      ? authoredEnvironment.reflectionTexture as AuraAssetRef<"texture">
-      : undefined;
+      ? requireHdriTexture(authoredEnvironment.texture, "texture") : undefined;
+    const hdriReflectionAsset = hdriAsset && authoredEnvironment.reflectionTexture !== undefined
+      ? requireHdriTexture(authoredEnvironment.reflectionTexture, "reflectionTexture") : undefined;
     const hdriUrl = hdriAsset?.url;
     const hdriReflectionUrl = hdriReflectionAsset?.url;
     const hdriRotation = authoredEnvironment.environment === "hdri" && authoredEnvironment.rotation !== undefined
@@ -446,13 +441,13 @@ function resolveBackgroundOption(
   const opt = node.background;
   if (opt === false) return false;
   if (opt === true || opt === undefined) {
-    return { visible: opt === undefined ? defaultVisible : true, blurriness: 0, intensity: 1, rotation: 0 };
+    return { visible: opt === undefined ? defaultVisible : true, blurriness: 0, intensity: 1 };
   }
   return {
     visible: opt.visible ?? defaultVisible,
     blurriness: opt.blurriness ?? 0,
     intensity: opt.intensity ?? 1,
-    rotation: opt.rotation ?? 0
+    ...(opt.rotation !== undefined ? { rotation: opt.rotation } : {})
   };
 }
 
@@ -502,14 +497,9 @@ export function explicitEnvironmentResolution(
       };
     }
     case "hdri": {
-      const asset = typeof node.texture === "object" && node.texture !== null && node.texture.kind === "aura-asset-ref"
-        ? node.texture
-        : undefined;
-      const reflection = typeof node.reflectionTexture === "object" && node.reflectionTexture !== null && node.reflectionTexture.kind === "aura-asset-ref"
-        ? node.reflectionTexture
-        : undefined;
-      if (!asset?.url) return undefined; // malformed hdri node: fall through to neutral-room
-      const probe = { hdri: asset.url, ...(reflection?.url ? { reflection: reflection.url } : {}) };
+      const asset = requireHdriTexture(node.texture, "texture");
+      const reflection = node.reflectionTexture === undefined ? undefined : requireHdriTexture(node.reflectionTexture, "reflectionTexture");
+      const probe = { hdri: asset.url, ...(reflection ? { reflection: reflection.url } : {}) };
       environmentProbeAssets.set(probe, { illumination: asset, ...(reflection ? { reflection } : {}) });
       return { ...base, probe, background: resolveBackgroundOption(node, true) };
     }
@@ -619,11 +609,7 @@ export interface RuntimeEnvironmentSwapOptions {
 
 /** The `.hdr` url of a texture asset ref, validated (throws on anything else). */
 export function runtimeEnvironmentTextureUrl(texture: AuraAssetRef<"texture">): string {
-  const ref = texture as { readonly kind?: string; readonly url?: string } | null | undefined;
-  if (!ref || ref.kind !== "aura-asset-ref" || typeof ref.url !== "string" || ref.url.length === 0) {
-    throw new TypeError("setEnvironment expects a texture asset ref with a url (an .hdr from the asset table).");
-  }
-  return ref.url;
+  return requireHdriTexture(texture, "texture").url;
 }
 
 /**

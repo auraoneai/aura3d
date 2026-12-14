@@ -20,6 +20,8 @@
  *   --skip-build        run install + tsc only (no vite build)
  *   --keep-tmp          keep the temp dir for debugging
  *   --candidate-plan    use validated candidate archives, without repacking
+ *   --r187-esbuild      run the candidate-only r187 esbuild profiles
+ *   --retain-r187-cube   retain the stock cube outputs for the remote browser probe
  */
 
 import { execFileSync } from "node:child_process";
@@ -40,6 +42,7 @@ import { tmpdir } from "node:os";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { loadValidatedReleasePlan } from "../release/exact-release-plan.mjs";
+import { checkR187Esbuild } from "./r187-esbuild";
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 
@@ -366,6 +369,7 @@ function main(): void {
   const only = args.includes("--only") ? args[args.indexOf("--only") + 1] : undefined;
   const skipBuild = args.includes("--skip-build");
   const keepTmp = args.includes("--keep-tmp");
+  const retainCube = args.includes("--retain-r187-cube");
 
   const extraDirs: string[] = [];
   const extraPkgs: string[] = [];
@@ -374,13 +378,21 @@ function main(): void {
     if (args[i] === "--extra-pkg") extraPkgs.push(args[++i]!);
   }
 
-  const templates = [...collectTemplateDirs(), ...extraDirs].filter((t) => !only || basename(t).includes(only));
-  const tmp = mkdtempSync(join(tmpdir(), "a3d-pack-check-"));
-  console.log(`packed-consumer-check: ${templates.length} templates, temp dir ${tmp}`);
-
   const planIndex = args.indexOf("--candidate-plan");
   if (planIndex >= 0 && !args[planIndex + 1]) throw new Error("--candidate-plan requires a validated release plan path");
   const candidatePath = planIndex >= 0 ? args[planIndex + 1] : process.env.A3D_RELEASE_PLAN;
+  if (args.includes("--r187-esbuild")) {
+    if (!candidatePath || only || skipBuild || keepTmp || extraDirs.length || extraPkgs.length) {
+      throw new Error("--r187-esbuild requires a candidate plan and runs separately from the Vite template controls");
+    }
+    checkR187Esbuild(REPO_ROOT, candidatePath, retainCube);
+    return;
+  }
+  if (retainCube) throw new Error("--retain-r187-cube requires --r187-esbuild");
+
+  const templates = [...collectTemplateDirs(), ...extraDirs].filter((t) => !only || basename(t).includes(only));
+  const tmp = mkdtempSync(join(tmpdir(), "a3d-pack-check-"));
+  console.log(`packed-consumer-check: ${templates.length} templates, temp dir ${tmp}`);
   const candidate = candidatePath ? loadValidatedReleasePlan(REPO_ROOT, candidatePath) : null;
   const engine = candidate?.packages.find((item) => item.name === ENGINE_PACKAGE);
   if (candidate && !engine) throw new Error(`Candidate plan does not contain ${ENGINE_PACKAGE}`);

@@ -17,7 +17,7 @@
  * - `physics: "lazy"`: keep physics but load Rapier on demand (the `aura3d-physics-on-demand` condition); see
  *   `physics: { load: "on-demand" }` on `createAuraApp` for the runtime semantics.
  *
- * Without this plugin nothing changes.
+ * A standard packed browser build without this plugin defers the physics backend until first use.
  */
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
@@ -34,6 +34,7 @@ export interface AuraPhysicsPluginOptions {
 export const PHYSICS_STRIPPED_MESSAGE = "physics was stripped at build time because no physics usage was found; set aura3d({ physics: true }) in vite.config";
 /** Package `imports` condition that selects the on-demand Rapier initialisation. */
 export const PHYSICS_ON_DEMAND_CONDITION = "aura3d-physics-on-demand";
+const PHYSICS_EAGER_CONDITION = "aura3d-physics-eager";
 /**
  * Any match keeps physics. Deliberately broad (case-insensitive, comments and strings included): a false "keep" costs
  * only the download every app pays today, a false "strip" breaks the app. Covers `.physics(`, `app.physics`,
@@ -113,7 +114,7 @@ function cleanId(id: string): string {
 export function isRapierInitRequest(source: string, importer: string | undefined): boolean {
   if (source === RAPIER_INIT_SPECIFIER) return true;
   if (!importer || !/^\.\/rapierInit(?:\.lazy|\.ondemand)?(?:\.[cm]?[jt]s)?$/.test(source)) return false;
-  return /[\\/]physics-rapier[\\/](?:src[\\/]|dist[\\/])?index\.[cm]?[jt]sx?$/.test(cleanId(importer));
+  return /[\\/]physics-rapier[\\/](?:src[\\/]|dist[\\/])?(?:index|runtime)\.[cm]?[jt]sx?$/.test(cleanId(importer));
 }
 
 /** Source of the stub that replaces the Rapier initialisation module in a stripped build (no Rapier import). */
@@ -275,10 +276,10 @@ export function auraPhysicsPlugin(options: AuraPhysicsPluginOptions = {}) {
     name: "aura3d-physics",
     enforce: "pre" as const,
     config(config: { resolve?: { conditions?: readonly string[] } }) {
-      if (mode !== "lazy") return null;
-      // Selects rapierInit.ondemand.js through the package `imports` map, in `vite dev` (dependency pre-bundling) and
-      // `vite build` alike. A user-supplied condition list is extended rather than replaced.
-      const conditions = config.resolve?.conditions ? [PHYSICS_ON_DEMAND_CONDITION] : [PHYSICS_ON_DEMAND_CONDITION, ...DEFAULT_CLIENT_CONDITIONS];
+      // Keep Vite's physics behavior through the packed package's imports map
+      // in dev and build. A user-supplied condition list is extended.
+      const condition = mode === "lazy" ? PHYSICS_ON_DEMAND_CONDITION : PHYSICS_EAGER_CONDITION;
+      const conditions = config.resolve?.conditions ? [condition] : [condition, ...DEFAULT_CLIENT_CONDITIONS];
       return { resolve: { conditions } };
     },
     configResolved(config: { command?: "build" | "serve"; logger?: { info(message: string): void } }) {

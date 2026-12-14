@@ -6,7 +6,7 @@ import {
   type RapierPhysicsWorld,
   type RapierVehicleControllerHandle,
   type RapierCharacterControllerHandle
-} from "@aura3d/physics-rapier";
+} from "@aura3d/physics-rapier/runtime";
 import { Collider, type ColliderDescriptor } from "./Collider.js";
 import { CollisionEventQueue, type CollisionEvent, type Contact } from "./CollisionEvents.js";
 import { Constraint, type ConstraintDescriptor } from "./Constraint.js";

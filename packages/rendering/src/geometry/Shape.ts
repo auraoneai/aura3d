@@ -5,7 +5,7 @@
  * adapters in `Support.ts` were independently replaced on 2026-11-02 (record:
  * docs/prds/aura3d-native-provenance-record.json).
  */
-import type { ParityMesh } from "./Support";
+import { validateCurveSegments, type ParityMesh } from "./Support";
 import { normalizeIndependentShapeRings, triangulateIndependentShape, type IndependentShapePoint } from "./IndependentShapeTriangulation";
 
 export interface ShapeParityParams {
@@ -109,9 +109,7 @@ function assertFloat32TriangleFidelity(positions: readonly number[], indices: re
 /** Build an indexed XY surface with +Z normals and planar UV coordinates. */
 export function shapeParityMesh(params: ShapeParityParams): ParityMesh {
   const curveSegments = params.curveSegments ?? 12;
-  if (!Number.isFinite(curveSegments) || curveSegments < 0 || curveSegments > 65_536) {
-    throw new RangeError("curveSegments must be finite and between 0 and 65536.");
-  }
+  validateCurveSegments(curveSegments);
   const sampled = extractShape(params.shape, curveSegments);
   // Preserve the established public vertex ordering: clockwise outer contour,
   // counter-clockwise holes, with an optional closing point removed.

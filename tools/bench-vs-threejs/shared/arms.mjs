@@ -3,6 +3,8 @@
 // Methodology v2 (see ../METHODOLOGY.md): every comparison is made between arms that do the same
 // amount of work, and a speed number is only ever labelled "gpu" when the renderer string says so.
 
+export const THREE_R187_VERSION = "0.187.0";
+
 /** results.json keys under scenes.<scene>.results. The 4.1.2 file only has `three`, `aura`, `three-msaa`. */
 export const ARM_KEYS = {
   /** three.js with default WebGLRenderer settings (no antialiasing). */

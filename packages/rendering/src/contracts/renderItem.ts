@@ -43,6 +43,8 @@ export interface RenderItem {
    */
   readonly bloomWeight?: number;
   readonly label?: string;
+  /** Authored runtime node ID for draw diagnostics, when available. */
+  readonly diagnosticNodeId?: string;
   /** Stable identity of this logical draw across frames, scoped by its producer's lifetime. */
   readonly temporalObjectKey?: TemporalIdentity;
   readonly drawRange?: RenderItemDrawRange;

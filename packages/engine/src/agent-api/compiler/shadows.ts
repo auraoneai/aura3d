@@ -369,13 +369,16 @@ export function sceneShadowRadius(snapshot: AuraSceneSnapshot): number {
  */
 export function resolveShadowSystemConfig(
   snapshot: AuraSceneSnapshot,
-  descriptors: readonly { readonly shadowRequested: boolean; readonly shadowDisabled?: boolean; readonly shadowOptions?: { readonly cascades?: number | "auto"; readonly maxDistance?: number; readonly splitLambda?: number; readonly blend?: number; readonly mapSize?: number; readonly filter?: "hard" | "pcf" | "pcss"; readonly bias?: number; readonly normalBias?: number; readonly softness?: number; readonly fit?: unknown; readonly contactHardening?: unknown; readonly lightSize?: unknown } }[],
+  descriptors: readonly { readonly kind?: string; readonly shadowRequested: boolean; readonly shadowDisabled?: boolean; readonly shadowOptions?: { readonly cascades?: number | "auto"; readonly maxDistance?: number; readonly splitLambda?: number; readonly blend?: number; readonly mapSize?: number; readonly filter?: "hard" | "pcf" | "pcss"; readonly bias?: number; readonly normalBias?: number; readonly softness?: number; readonly fit?: unknown; readonly contactHardening?: unknown; readonly lightSize?: unknown } }[],
   tier: AuraQualityTier,
   options: { readonly cameraFar?: number } = {}
 ): ShadowSystemConfig {
   const settings = QUALITY_TIERS[tier];
   const radius = sceneShadowRadius(snapshot);
-  const sunOptions = descriptors.find((d) => d.shadowRequested && !d.shadowDisabled)?.shadowOptions;
+  // Legacy callers may provide directional settings without a light kind.
+  const sunOptions = descriptors.find((d) =>
+    (d.kind === "directional" || d.kind === undefined) && d.shadowRequested && !d.shadowDisabled
+  )?.shadowOptions;
   const cascadesOpt = sunOptions?.cascades;
   const denseBudget = denseShadowBudgetEnabled();
   // The cascade-cap kill switch (__A3D_DENSE_SHADOWS__) controls only the cascade cap; the tap tier always sees the real caster count.

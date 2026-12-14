@@ -1,5 +1,5 @@
 import { type CollectedLight } from "./LightCollector";
-import { packedLocalShadowSlot } from "./LightUniforms";
+import { packedLightRightX, packedLocalShadowSlot } from "./LightUniforms";
 import { Sampler } from "./Sampler";
 import { Texture } from "./Texture";
 import { TextureBinding } from "./TextureBinding";
@@ -197,14 +197,15 @@ export function createClusteredForwardLighting(
       light.layerMask
     ], offset + 12);
     // GU47 eint (EB-3): right.w carries the light's first PRD-02 local shadow tile + 1 (0 = none), as in LightUniforms.pack.
-    lightPixels.set([...(light.right ?? [1, 0, 0]), packedLocalShadowSlot(light)], offset + 16);
+    lightPixels.set([packedLightRightX(light), light.right?.[1] ?? 0, light.right?.[2] ?? 0, packedLocalShadowSlot(light)], offset + 16);
     lightPixels.set([...(light.up ?? [0, 1, 0]), light.twoSided === true ? 1 : 0], offset + 20);
   }
   const indexPixels = new Float32Array(MAX_LIGHTS_PER_CLUSTER * clusterCount * 4);
   const clusterLists = Array.from({ length: clusterCount }, () => [] as number[]);
   const culledLights = new Set<number>();
   for (const [lightIndex, light] of lights.entries()) {
-    const bounds = light.kind === "directional" || !viewProjectionMatrix
+    // A nonpositive range disables the distance cutoff in the shaders.
+    const bounds = light.kind === "directional" || light.range <= 0 || !viewProjectionMatrix
       ? { minX: 0, maxX: gridWidth - 1, minY: 0, maxY: gridHeight - 1 }
       : projectedLightTileBounds(light, viewProjectionMatrix, viewportWidth, viewportHeight, gridWidth, gridHeight);
     if (!bounds) {

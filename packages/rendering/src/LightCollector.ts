@@ -46,12 +46,7 @@ export interface CollectedLight {
   readonly twoSided?: boolean;
   readonly spotAngle: number;
   readonly penumbra: number;
-  /**
-   * Physical inverse-power exponent (PRD-02 §6.3) when the descriptor came
-   * from the physical path; undefined = legacy (shader's hardcoded decay 2).
-   * Recorded now (Live Fix E3 stage 1); the legacy packer/shader twins do
-   * not read it yet — stage 2 packs it and the chunks apply it.
-   */
+  /** Point and spot lights use this inverse-power exponent. The default is 2. */
   readonly decay?: number;
   /** Enumerable profile metadata retained across per-frame light copies. */
   readonly photometricProfile?: CollectedPhotometricProfile;
@@ -143,6 +138,7 @@ export function collectLight(light: Light): CollectedLight {
     right,
     up,
     range,
+    ...(light instanceof PointLight || light instanceof SpotLight ? { decay: light.decay } : {}),
     width,
     height,
     ...(light instanceof RectAreaLight && light.twoSided ? { twoSided: true } : {}),

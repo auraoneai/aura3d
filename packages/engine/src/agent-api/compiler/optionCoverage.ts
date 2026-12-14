@@ -762,6 +762,7 @@ export const OPTION_COVERAGE_ROWS: OptionCoverageRow[] = [
   instanced("instances.cylinder", "wind", false, true, "consumer.instanceWindLabel"),
   customGeometry("geometry.define", "uvs", [[0, 0], [1, 0], [1, 1], [0, 1]], [[0, 0], [0.5, 0], [0.5, 1], [0, 1]], "consumer.customGeometry.vertexData"),
   customGeometry("geometry.define", "uv1s", [[0, 0], [1, 0], [1, 1], [0, 1]], [[0, 0], [0.5, 0], [0.5, 1], [0, 1]], "consumer.customGeometry.vertexData"),
+  customGeometry("geometry.define", "tangents", [1, 0, 0, 1, 1, 0, 0, 1, 1, 0, 0, 1, 1, 0, 0, 1], [1, 0, 0, -1, 1, 0, 0, -1, 1, 0, 0, -1, 1, 0, 0, -1], "consumer.customGeometry.tangents"),
   customGeometry("geometry.define", "colors", ["#ff0000", "#ff0000", "#ff0000", "#ff0000"], ["#00ff00", "#00ff00", "#00ff00", "#00ff00"], "consumer.customGeometry.vertexData"),
   customGeometry("geometry.define", "attributes", { weight: { itemSize: 1, data: [0, 0.25, 0.5, 1] } }, { weight: { itemSize: 1, data: [1, 0.5, 0.25, 0] } }, "consumer.customGeometry.vertexData"),
   customGeometry("geometry.define", "drawRange", { start: 0, count: 3 }, { start: 3, count: 3 }, "consumer.customGeometry.drawRange"),

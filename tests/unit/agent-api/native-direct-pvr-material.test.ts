@@ -1,7 +1,7 @@
 import { createHash, webcrypto } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AssetRequestOptions } from "@aura3d/assets/browser";
-import { createAuraApp, defineAuraAssets, material, primitives, scene, texture } from "../../../packages/engine/src/public/index";
+import { createAuraApp, defineAuraAssets, effects, material, primitives, scene, texture } from "../../../packages/engine/src/public/index";
 import type { AuraApp, AuraAssetRef } from "../../../packages/engine/src/agent-api/nodes/types";
 import { MockRenderDevice, type DrawCommand } from "../../../packages/rendering/src/RenderDevice";
 import { Renderer } from "../../../packages/rendering/src/Renderer";
@@ -207,6 +207,48 @@ describe("direct admitted PVR material assets", () => {
         expect(Array.from(bound!.mipLevels[0]!.data)).toEqual(Array.from(BASE_PIXELS));
       }
       expect(createImageBitmap).not.toHaveBeenCalled();
+    } finally { await app.disposeAsync(); }
+  });
+
+  it("keeps scalar roughness and metalness linear when only the other channel has a map", async () => {
+    const bytes = pvr(BASE_PIXELS, COARSE_PIXEL, "linear");
+    vi.stubGlobal("fetch", vi.fn(async () => response(bytes)));
+    const map = asset("single-channel", bytes);
+    const transform = { offset: [0.125, 0.25], scale: [2, 3], rotation: Math.PI / 4 } as const;
+    const spec = { roughness: 0.5, metallic: 0.75, texTransforms: { metallicRoughness: transform } };
+    const { app, device } = await harness(scene()
+      .add(primitives.box({ name: "metal-only", material: material.pbr({ ...spec, metalnessMap: map }) }))
+      .add(primitives.box({ name: "rough-only", material: material.pbr({ ...spec, roughnessMap: map }) })));
+    try {
+      for (const [name, packed] of [
+        ["metal-only", [255, 255, 30, 255, 255, 255, 60, 255, 255, 255, 90, 255, 255, 255, 120, 255]],
+        ["rough-only", [255, 20, 255, 255, 255, 50, 255, 255, 255, 80, 255, 255, 255, 110, 255, 255]]
+      ] as const) {
+        await waitStatus(app, name, "textured", ["metallicRoughness"]);
+        const submitted = draw(app, device(), name);
+        expect(Array.from(submitted.textures.get("u_metallicRoughnessMap")!.data!)).toEqual(packed);
+        expect(submitted.uniforms?.get("u_roughness")).toBe(0.5);
+        expect(submitted.uniforms?.get("u_metallic")).toBe(0.75);
+        expect(submitted.uniforms?.get("u_metallicRoughnessTextureOffset")).toEqual(transform.offset);
+        expect(submitted.uniforms?.get("u_metallicRoughnessTextureScale")).toEqual(transform.scale);
+        expect(submitted.uniforms?.get("u_metallicRoughnessTextureRotation")).toBe(transform.rotation);
+      }
+    } finally { await app.disposeAsync(); }
+  });
+
+  it("preserves the fog opt-out when the production material gains a texture", async () => {
+    const bytes = pvr(BASE_PIXELS, COARSE_PIXEL, "linear");
+    vi.stubGlobal("fetch", vi.fn(async () => response(bytes)));
+    const roughnessMap = asset("fog-test-roughness", bytes);
+    const { app, device } = await harness(scene()
+      .add(effects.fog({ density: 0.15 }))
+      .add(primitives.box({ name: "fogged", material: material.pbr({ roughnessMap }) }))
+      .add(primitives.box({ name: "fog-free", material: material.pbr({ roughnessMap, fog: false }) })));
+    try {
+      await waitStatus(app, "fogged", "textured", ["metallicRoughness"]);
+      await waitStatus(app, "fog-free", "textured", ["metallicRoughness"]);
+      expect(draw(app, device(), "fogged").uniforms?.get("u_fogDensity")).toBe(0.15);
+      expect(draw(app, device(), "fog-free").uniforms?.has("u_fogDensity")).toBe(false);
     } finally { await app.disposeAsync(); }
   });
 

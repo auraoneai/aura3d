@@ -7,7 +7,7 @@ import { startExampleDevServer, type ExampleDevServer } from "./example-dev-serv
  * environment (`environments.hdri({ url })`).
  *
  * The Radiance file is authored in memory and served by route interception; nothing is downloaded.
- * Renderer: software WebGL2 (SwiftShader). This is not evidence for a real GPU or for WebGPU.
+ * Runs the URL loader on software WebGL2 and the background-control sweep on WebGL2 and WebGPU.
  */
 function rgbe(r: number, g: number, b: number): [number, number, number, number] {
   const peak = Math.max(r, g, b);
@@ -17,15 +17,18 @@ function rgbe(r: number, g: number, b: number): [number, number, number, number]
   return [Math.min(255, Math.floor(r * scale)), Math.min(255, Math.floor(g * scale)), Math.min(255, Math.floor(b * scale)), exponent + 128];
 }
 
-/** A flat Radiance equirectangular image of one colour, 16x8. */
-function uniformRadiance(color: readonly [number, number, number]): Buffer {
+function radianceImage(colorAt: (column: number) => readonly [number, number, number]): Buffer {
   const width = 16;
   const height = 8;
   const header = Buffer.from(`#?RADIANCE\nFORMAT=32-bit_rle_rgbe\n\n-Y ${height} +X ${width}\n`, "ascii");
   const pixels = Buffer.alloc(width * height * 4);
-  const encoded = rgbe(color[0], color[1], color[2]);
-  for (let index = 0; index < width * height; index += 1) pixels.set(encoded, index * 4);
+  const row = Array.from({ length: width }, (_, column) => rgbe(...colorAt(column)));
+  for (let index = 0; index < width * height; index += 1) pixels.set(row[index % width]!, index * 4);
   return Buffer.concat([header, pixels]);
+}
+
+function uniformRadiance(color: readonly [number, number, number]): Buffer {
+  return radianceImage(() => color);
 }
 
 const OUTPUT_DIR = "/tmp/parity-s05-loading";
@@ -171,4 +174,86 @@ test.describe("parity loading: HDR from a URL", () => {
     expect(blue.center[2]).toBeGreaterThan(2 * blue.center[0]!);
     expect(pageErrors).toEqual([]);
   });
+
+  for (const backend of ["webgl2", "webgpu"] as const) {
+    test(`${backend} separates HDRI background controls from sphere lighting`, async ({ page }, testInfo) => {
+      test.setTimeout(240_000);
+      const url = "/fixtures/parity-loading/hdr/hemispheres.hdr";
+      await page.route(`**${url}`, (route) => route.fulfill({
+        contentType: "image/vnd.radiance",
+        body: radianceImage((column) => column < 8 ? [1, 0.04, 0.04] : [0.04, 0.04, 1])
+      }));
+      const errors: string[] = [];
+      page.on("pageerror", (error) => errors.push(error.message));
+      await page.goto(`${server.origin}${HARNESS}?a3d-cold-start-look=0`, { waitUntil: "domcontentloaded" });
+
+      const result = await page.evaluate(async ({ url, backend }) => {
+        const enginePath = "/packages/engine/src/public/index.ts";
+        const { camera, createAuraApp, environments, material, primitives, scene } =
+          await import(enginePath) as typeof import("../../packages/engine/src/public/index.js");
+        const render = async (background: { intensity: number; rotation: number; blurriness: number }) => {
+          const canvas = document.createElement("canvas");
+          canvas.width = canvas.height = 96;
+          document.body.append(canvas);
+          const app = createAuraApp(canvas, {
+            scene: scene()
+              .camera(camera.perspective({ position: [0, 0, 4], target: [0, 0, 0], fov: 55 }))
+              .add(primitives.sphere({ size: 1, material: material.pbr({ color: "#fff", roughness: 1 }) }))
+              .add(environments.hdri({ url, rotation: Math.PI / 2, background })),
+            autoStart: false, resize: false, pixelRatio: 1, strict: true,
+            renderer: { backend, allowFallback: false },
+            qualityRebuild: { flags: { A3D_QR_COMPILER: true, A3D_QR_LIGHTING: true }, allowUrlFlags: false }
+          });
+          try {
+            await app.readyStrict({ signal: AbortSignal.timeout(30_000) });
+            const deadline = performance.now() + 45_000;
+            do {
+              await app.stepAsync(1 / 60);
+              if (app.diagnostics().renderer?.environment.hdriStatus === "ready") break;
+              await new Promise((resolve) => setTimeout(resolve, 50));
+            } while (performance.now() < deadline);
+            const bitmap = await app.capture!({ type: "image-bitmap" }) as ImageBitmap;
+            const image = new OffscreenCanvas(bitmap.width, bitmap.height).getContext("2d")!;
+            image.drawImage(bitmap, 0, 0);
+            bitmap.close();
+            const pixel = (x: number, y: number) => Array.from(image.getImageData(x, y, 1, 1).data).slice(0, 3);
+            const diagnostics = app.diagnostics();
+            return {
+              status: diagnostics.renderer?.environment.hdriStatus,
+              backend: app.backend, errors: diagnostics.errors,
+              left: pixel(12, 48), right: pixel(84, 48), sphere: pixel(48, 48)
+            };
+          } finally {
+            await app.disposeAsync();
+            canvas.remove();
+          }
+        };
+        // Put the hemisphere boundary through the center of the camera's field of view.
+        const base = { intensity: 1, rotation: Math.PI / 2, blurriness: 0 };
+        return {
+          base: await render(base),
+          rotated: await render({ ...base, rotation: base.rotation + Math.PI }),
+          dark: await render({ ...base, intensity: 0 }),
+          blurred: await render({ ...base, blurriness: 1 })
+        };
+      }, { url, backend });
+
+      console.log(`HDRI_BACKGROUND_CONTROLS ${JSON.stringify(result)}`);
+      await testInfo.attach("hdri-background-controls", { body: JSON.stringify(result), contentType: "application/json" });
+      expect(errors).toEqual([]);
+      for (const sample of Object.values(result)) {
+        expect(sample.status).toBe("ready");
+        expect(sample.backend).toBe(backend);
+        expect(sample.errors).toEqual([]);
+        sample.sphere.forEach((value, channel) => expect(Math.abs(value - result.base.sphere[channel]!)).toBeLessThanOrEqual(2));
+      }
+      expect(Math.max(...result.base.sphere)).toBeGreaterThan(30);
+      expect(Math.max(...result.dark.left, ...result.dark.right)).toBeLessThan(5);
+      const redMinusBlue = (rgb: readonly number[]) => rgb[0]! - rgb[2]!;
+      const contrast = (sample: typeof result.base) => redMinusBlue(sample.left) - redMinusBlue(sample.right);
+      expect(Math.abs(contrast(result.base))).toBeGreaterThan(50);
+      expect(contrast(result.base) * contrast(result.rotated)).toBeLessThan(-2500);
+      expect(Math.abs(contrast(result.blurred))).toBeLessThan(Math.abs(contrast(result.base)) * 0.9);
+    });
+  }
 });

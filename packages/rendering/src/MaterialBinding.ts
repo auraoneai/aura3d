@@ -68,14 +68,14 @@ export interface MaterialBindingResult<T extends RecursiveUniformValue = Uniform
 
 export class MaterialBinding {
   /** Bind schema-validated recursive values for an explicitly capable portable backend. */
-  bindRecursive(materialLike: Material<RecursiveUniformValue> | MaterialInstance, shader: RenderShaderProgram): MaterialBindingResult<RecursiveUniformValue> {
+  bindRecursive(materialLike: Material<RecursiveUniformValue> | MaterialInstance, shader: RenderShaderProgram, requiredAttributes?: readonly string[]): MaterialBindingResult<RecursiveUniformValue> {
     const material = materialLike instanceof MaterialInstance ? materialLike.baseMaterial : materialLike;
     const uniforms = new Map(materialLike.getRecursiveParameters());
     const diagnostics: string[] = [];
     const warnings: string[] = [];
 
     const unusedAttributes: string[] = [];
-    for (const attribute of material.requiredAttributes) {
+    for (const attribute of requiredAttributes ?? material.requiredAttributes) {
       if (!shader.reflection.attributes.has(attribute)) {
         // A custom shader may declare a vertex attribute it never reads; the GL
         // compiler drops it from the active set, exactly like three.js ignores it.
@@ -148,8 +148,8 @@ export class MaterialBinding {
   }
 
   /** The established flat binding contract; reject rather than flatten portable data. */
-  bind(materialLike: Material<RecursiveUniformValue> | MaterialInstance, shader: RenderShaderProgram): MaterialBindingResult {
-    const result = this.bindRecursive(materialLike, shader);
+  bind(materialLike: Material<RecursiveUniformValue> | MaterialInstance, shader: RenderShaderProgram, requiredAttributes?: readonly string[]): MaterialBindingResult {
+    const result = this.bindRecursive(materialLike, shader, requiredAttributes);
     const material = materialLike instanceof MaterialInstance ? materialLike.baseMaterial : materialLike;
     const data = material instanceof PortableShaderMaterial
       ? material.uniformSchema.find((uniform) => uniform.kind === "data") : undefined;

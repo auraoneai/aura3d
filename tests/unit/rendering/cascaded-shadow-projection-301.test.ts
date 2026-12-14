@@ -1,11 +1,29 @@
 import { describe, expect, it } from "vitest";
 import { CascadedShadowMaps, shadowCameraFitViewProjectionMatrix } from "../../../packages/rendering/src/CascadedShadowMaps";
+import { createCornerFramedCamera, frameCorners } from "../../../packages/scene/src/CameraUtils";
 
 type V = readonly [number, number, number];
 const project = (matrix: Float32Array, p: V): number[] => [0, 1, 2].map(row =>
   matrix[row]! * p[0] + matrix[4 + row]! * p[1] + matrix[8 + row]! * p[2] + matrix[12 + row]!);
 
 describe("cascaded shadow projection signed depth bounds", () => {
+  it("fits cascades with the field of view estimated for a narrow portrait portal", () => {
+    const position = [0.75, 1.5, 4] as const;
+    const camera = createCornerFramedCamera({ near: 0.1, far: 40 });
+    camera.aspect = 0.2;
+    camera.transform.setPosition(...position);
+    frameCorners(camera, [-1, 0, 0], [1, 0, 0], [-1, 2, 0], { estimateViewFrustum: true });
+    const maps = new CascadedShadowMaps({ cascadeCount: 4, near: camera.near, far: camera.far, size: 512 });
+    try {
+      const fits = maps.computeStableCameraFits({
+        camera: { position, target: [0.75, 1.5, 0], fovYRadians: camera.fovYRadians, aspect: camera.aspect },
+        lightDirection: [-4, -8, -5], casters: []
+      });
+      expect(fits).toHaveLength(4);
+      expect(fits.every((fit) => Number.isFinite(fit.texelSize))).toBe(true);
+    } finally { maps.dispose(); }
+  });
+
   it.each<V>([[0, 7, 10], [120, -43, 210], [-200, 80, -130]])(
     "keeps every fitted frustum corner in clip space at camera %j", (...position) => {
       const maps = new CascadedShadowMaps({ cascadeCount: 4, near: .1, far: 40, size: 512, lambda: .6 });

@@ -127,13 +127,13 @@ describe("generated native PBR program contract", () => {
     expect(instancedSkin8.vertex).toContain("@location(14) instanceColor: vec4f");
     const morph = createGeneratedPbrProgram(generateProgramImpl(normalizeProgramFeatures({ ...features, features: { "prd06.deform": "skin4|morph4n|k8" } }), { flags }).descriptor!);
     expect(morph.morph).toEqual({ bucket: 4, normals: true, tangents: false, maxActive: 8 });
-    expect(morph.vertex.indexOf("generatedMorphFetch(vertexIndex, target, 0) * weight")).toBeLessThan(morph.vertex.indexOf("generatedSkin4(vec4f(joints), weights)"));
-    expect(morph.vertex).toContain("generatedMorphFetch(vertexIndex, target, 1) * weight");
+    expect(morph.vertex).toMatch(/deformedPosition \+= generatedMorphFetch[\s\S]*generatedSkin4\(vec4f\(joints\), weights\)/);
+    expect(morph.vertex).toContain("deformedNormal += generatedMorphFetch(");
     const tangentMorph = createGeneratedPbrProgram(generateProgramImpl(normalizeProgramFeatures({ ...features, features: { "prd06.deform": "morph4t|k8" } }), { flags }).descriptor!);
     expect(tangentMorph.morph).toEqual({ bucket: 4, normals: false, tangents: true, maxActive: 8 });
     expect(tangentMorph.requiredVertexLocations).toEqual([0, 1, 3]);
-    expect(tangentMorph.vertex).toContain("generatedMorphFetch(vertexIndex, target, 2) * weight");
-    expect(tangentMorph.vertex).not.toContain("generatedMorphFetch(vertexIndex, target, 1) * weight");
+    expect(tangentMorph.vertex).toContain("deformedTangent.xyz + generatedMorphFetch(");
+    expect(tangentMorph.vertex).not.toContain("deformedNormal += generatedMorphFetch(");
   });
 
   it("specializes instance transforms and optional instance color using producer metadata", () => {
@@ -383,6 +383,8 @@ describe("generated native PBR program contract", () => {
     expect(program.resources.map(({ uniform }) => uniform)).toEqual(["u_baseColorMap", "u_dfgLut"]);
     expect(program.fragment).toContain("slot < 3u");
     expect(program.fragment).toContain("let spot = material.lights[index * 6u + 3u]");
+    expect(program.fragment).toContain("let decay = select(areaRight.x, 2.0, directionKind.w > 2.5);");
+    expect(program.fragment).toContain("a3dPhysicalDistanceFalloff(distanceToLight, positionRange.w, decay)");
     expect(program.fragment).toContain("attenuation *= smoothstep(outer, inner, cone)");
     expect(program.fragment).toContain("a3dPhysicalDirect(n, view, light.direction, light.radiance, pbr, viewDfg, lightDfg)");
     expect(program.fragment).toContain("generatedSheenDirect(n, view, light.direction");
@@ -415,6 +417,7 @@ describe("generated native PBR program contract", () => {
     expect(program.fragment).toContain("floor(clusterPixel / 64.0)");
     expect(program.fragment).toContain("textureLoad(u_clusterLightIndicesTexture, vec2i(i32(slot), cluster), 0).r");
     expect(program.fragment).toContain("textureLoad(u_clusterLightDataTexture, vec2i(4, i32(index)), 0)");
+    expect(program.fragment).toContain("let decay = select(areaRight.x, 2.0, directionKind.w > 2.5);");
     expect(program.fragment).not.toContain("material.lights[index * 6u");
     expect(program.fragment).toContain("f32(index) == material.contactShadow.w");
     expect(program.fragment).toContain("generatedForwardShadow(input.worldPosition, n, light.direction)");
@@ -630,8 +633,8 @@ describe("generated native PBR program contract", () => {
     }));
     const linear = make("linear");
     expect(linear.fog).toBe("linear");
-    expect(linear.fragment).toContain("let fogDepth = select(input.position.z, 1.0 - input.position.z, frame.projection[2][2] > 0.0) / input.position.w");
-    expect(linear.fragment).toContain("(fogDepth - material.fogParams.x) / max(material.fogParams.y - material.fogParams.x, 0.0001)");
+    expect(linear.fragment).toContain("let fogDepth = -(frame.view * vec4f(input.worldPosition, 1.0)).z;");
+    expect(linear.fragment).toContain("smoothstep(0.0, 1.0, (fogDepth - material.fogParams.x)");
     expect(linear.fragment.indexOf("let color = mix(unfoggedColor, material.fogColor.rgb, fogAmount)"))
       .toBeLessThan(linear.fragment.indexOf("generatedEncodeOutput(color)"));
     const exp2 = make("exp2");
@@ -1772,6 +1775,8 @@ describe("offline generated PBR shader validation", () => {
       ] })),
       createGeneratedPbrProgram(descriptor({ lights: { ...lights, dir: 1 }, environment: "none", features: {}, shadows: { ...shadow, contact: true } })),
       createGeneratedPbrProgram(descriptor({ lights: { ...lights, point: 1 }, environment: "none", features: {}, shadows: { ...shadow, localShadows: 6 } })),
+      ...["skin4|morph4n|k8", "morph4t|k8", "skin8|morph4n|k8"].map(deformation =>
+        createGeneratedPbrProgram(descriptor({ lights: { ...lights, dir: 1 }, environment: "none", features: { "prd06.deform": deformation } }))),
       createGeneratedPbrProgram(descriptor({ lights: { ...lights, dir: 1 }, environment: "none", vertexColors: true, features: { "prd06.deform": "skin8|morph4nt|k8", "a3d.clipping": true }, instancing: { color: true } })),
       createGeneratedPbrProgram(descriptor({ environment: "none", fog: "height", vertexColors: true, flatShading: true,
         diffuseModel: "burley", lights: { ...lights, dir: 1 }, features: {} })),

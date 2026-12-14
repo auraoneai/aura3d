@@ -1,4 +1,5 @@
-import { camera, createAuraApp, effects, geometry, lights, material, primitives, scene } from "@aura3d/engine";
+import { camera, createAuraApp, effects, geometry, lights, material, primitives, scene, tsl } from "@aura3d/engine";
+import { snapshotForAudit } from "@aura3d/game/art";
 
 /**
  * three.js r187 parity, step 9: renders each lights-and-shadows capability on a requested backend and returns the
@@ -25,7 +26,7 @@ interface Session {
   dispose(): void;
 }
 
-async function mount(backend: Backend, nodes: readonly unknown[], options: { readonly camera?: unknown; readonly background?: string; readonly lighting?: unknown } = {}): Promise<Session> {
+async function mount(backend: Backend, nodes: readonly unknown[], options: { readonly camera?: unknown; readonly background?: string; readonly lighting?: unknown; readonly authoredFog?: true } = {}): Promise<Session> {
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = SIZE;
   document.body.append(canvas);
@@ -36,6 +37,7 @@ async function mount(backend: Backend, nodes: readonly unknown[], options: { rea
     autoStart: false, resize: false, pixelRatio: 1, strict: true,
     renderer: { qualityProfile: "production", backend, allowFallback: false, shaderFailures: "throw" },
     output: { toneMapping: "none", dither: false },
+    ...(options.authoredFog ? { qualityRebuild: { flags: { A3D_QR_VFX_FOG: true }, allowUrlFlags: false } } : {}),
     ...(options.lighting ? { lighting: options.lighting } : {}),
     scene: builder
   } as never);
@@ -49,6 +51,7 @@ async function mount(backend: Backend, nodes: readonly unknown[], options: { rea
     app,
     async shot(frames = 3) {
       for (let i = 0; i < frames; i += 1) await app.stepAsync!(1 / 60);
+      if (app.backend !== backend) throw new Error(`BACKEND_MISMATCH:${backend}:${String(app.backend)}`);
       const diagnostics = app.diagnostics() as { drawCalls: number; errors?: readonly unknown[] };
       const blob = await app.capture?.({ type: "png-blob" });
       if (!(blob instanceof Blob)) throw new Error("CAPTURE_MISSING");
@@ -119,7 +122,13 @@ const CASES: Record<string, (backend: Backend) => Promise<Record<string, Shot>>>
         floor(),
         primitives.box({ name: "post", size: [0.6, 2, 0.6], material: white(), castShadow: true }).position(0, 1, 0)
       ], { lighting });
-      try { return await session.shot(); } finally { session.dispose(); }
+      try {
+        const shot = await session.shot();
+        const snapshot = snapshotForAudit(session.app, { assets: {} });
+        return { ...shot, metrics: { ...shot.metrics, auditDropped: snapshot.droppedLocalShadows?.length ?? 0 } };
+      } finally {
+        session.dispose();
+      }
     };
     const perLight = { maxShadowedLights: 4 };
     return {
@@ -332,9 +341,30 @@ const CASES: Record<string, (backend: Backend) => Promise<Record<string, Shot>>>
       base: await run({}),
       distance: await run({ distance: 2 }),
       // 8 pi lumens is 2 candela for a point light; the authored intensity must lose to it.
-      power: await run({ power: 8 * Math.PI, intensity: 99 }),
-      decay1: await run({ decay: 1 })
+      power: await run({ power: 8 * Math.PI, intensity: 99 })
     };
+  }
+  ,
+  async punctualDecay(backend) {
+    const darkLights = Array.from({ length: 16 }, (_, i) => lights.directional({ name: `dark-${i}`, intensity: 0 }));
+    const run = async (kind: "point" | "spot", decay: number, clustered: boolean): Promise<Shot> => {
+      const options = { position: [0, 1, 0] as const, intensity: 2, distance: 0, decay };
+      const light = kind === "point" ? lights.point(options)
+        : lights.spot({ ...options, target: [0, 0, 0], angle: 1.45, penumbra: 0.1 });
+      const session = await mount(backend, [light, ...(clustered ? darkLights : []), floor()], {
+        camera: camera.orthographic({ position: [0, 20, 0.001], target: [0, 0, 0], orthographicSize: 4 })
+      });
+      try { return await session.shot(); } finally { session.dispose(); }
+    };
+    const shots: Record<string, Shot> = {};
+    for (const kind of ["point", "spot"] as const) {
+      for (const clustered of [false, true]) {
+        for (const decay of [0, 1, 2]) {
+          shots[`${kind}-${clustered ? "clustered" : "direct"}-${decay}`] = await run(kind, decay, clustered);
+        }
+      }
+    }
+    return shots;
   }
   ,
   /**
@@ -360,6 +390,31 @@ const CASES: Record<string, (backend: Backend) => Promise<Record<string, Shot>>>
       lambertClear: await run("lambert", false),
       lambertFog: await run("lambert", true)
     };
+  },
+  async fogViewDepth(backend) {
+    const surfaces = {
+      basic: material.basic({ color: "#ffffff" }),
+      standard: material.pbr({ color: "#000000", emissive: "#ffffff", emissiveIntensity: 0.5 }),
+      classic: material.lambert({ color: "#000000", emissive: "#ffffff", emissiveIntensity: 1 }),
+      node: material.node({ colorNode: tsl.vec3(1, 1, 1), fog: true })
+    };
+    const frames: Record<string, Shot> = {};
+    const view = camera.perspective({ position: [0, 0, 4], target: [0, 0, 0], fov: 105 });
+    for (const [name, surface] of Object.entries(surfaces)) {
+      for (const mode of ["none", "linear", "exp", "exp2"] as const) {
+        const wall = primitives.box({ size: [20, 20, 0.02], material: surface, castShadow: false }).position(0, 0, -0.01);
+        const nodes = mode === "none"
+          ? [wall]
+          : [wall, effects.fog({ mode, near: 2, far: 10, density: 0.2, color: "#000000" })];
+        const session = await mount(backend, nodes, { camera: view, authoredFog: true });
+        try {
+          frames[`${name}-${mode}`] = await session.shot();
+        } finally {
+          session.dispose();
+        }
+      }
+    }
+    return frames;
   }
 };
 
