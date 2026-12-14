@@ -4,12 +4,35 @@ import { defineAuraAssets } from "@aura3d/engine";
 import type { AuraAssetDefinition, AuraAssetMap } from "@aura3d/engine";
 
 type AuraGeneratedRouteAssetDefinitions = {
-  readonly "nsGuardRig": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly sizeBytes: number; readonly bounds: readonly [number, number, number]; readonly requiredDecoders?: readonly ("meshopt" | "draco" | "ktx2")[]; readonly lods?: readonly { readonly level: number; readonly triangles: number; readonly screenCoverage: number }[]; readonly colliderUrl?: string; readonly budget?: { readonly triangles: number; readonly gpuBytesHigh: number }; readonly variants?: { readonly source?: string; readonly mobile?: string }; };
-  readonly "nsPalmTree": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly sizeBytes: number; readonly bounds: readonly [number, number, number]; readonly requiredDecoders?: readonly ("meshopt" | "draco" | "ktx2")[]; readonly lods?: readonly { readonly level: number; readonly triangles: number; readonly screenCoverage: number }[]; readonly colliderUrl?: string; readonly budget?: { readonly triangles: number; readonly gpuBytesHigh: number }; readonly variants?: { readonly source?: string; readonly mobile?: string }; };
-  readonly "nsSkyIsland": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly sizeBytes: number; readonly bounds: readonly [number, number, number]; readonly requiredDecoders?: readonly ("meshopt" | "draco" | "ktx2")[]; readonly lods?: readonly { readonly level: number; readonly triangles: number; readonly screenCoverage: number }[]; readonly colliderUrl?: string; readonly budget?: { readonly triangles: number; readonly gpuBytesHigh: number }; readonly variants?: { readonly source?: string; readonly mobile?: string }; };
+  readonly "nsBossGolem": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly sizeBytes: number; readonly bounds: readonly [number, number, number]; readonly requiredDecoders?: readonly ("meshopt" | "draco" | "ktx2")[]; readonly lods?: readonly { readonly level: number; readonly triangles: number; readonly screenCoverage: number }[]; readonly colliderUrl?: string; readonly budget?: { readonly triangles: number; readonly gpuBytesHigh: number }; readonly variants?: { readonly source?: string; readonly mobile?: string }; readonly animations?: readonly string[]; };
+  readonly "nsGatePillar": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly sizeBytes: number; readonly bounds: readonly [number, number, number]; readonly requiredDecoders?: readonly ("meshopt" | "draco" | "ktx2")[]; readonly lods?: readonly { readonly level: number; readonly triangles: number; readonly screenCoverage: number }[]; readonly colliderUrl?: string; readonly budget?: { readonly triangles: number; readonly gpuBytesHigh: number }; readonly variants?: { readonly source?: string; readonly mobile?: string }; readonly animations?: readonly string[]; };
+  readonly "nsGuardRig": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly sizeBytes: number; readonly bounds: readonly [number, number, number]; readonly requiredDecoders?: readonly ("meshopt" | "draco" | "ktx2")[]; readonly lods?: readonly { readonly level: number; readonly triangles: number; readonly screenCoverage: number }[]; readonly colliderUrl?: string; readonly budget?: { readonly triangles: number; readonly gpuBytesHigh: number }; readonly variants?: { readonly source?: string; readonly mobile?: string }; readonly animations?: readonly string[]; };
+  readonly "nsHeroDroid": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly sizeBytes: number; readonly bounds: readonly [number, number, number]; readonly requiredDecoders?: readonly ("meshopt" | "draco" | "ktx2")[]; readonly lods?: readonly { readonly level: number; readonly triangles: number; readonly screenCoverage: number }[]; readonly colliderUrl?: string; readonly budget?: { readonly triangles: number; readonly gpuBytesHigh: number }; readonly variants?: { readonly source?: string; readonly mobile?: string }; readonly animations?: readonly string[]; };
+  readonly "nsPalmTree": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly sizeBytes: number; readonly bounds: readonly [number, number, number]; readonly requiredDecoders?: readonly ("meshopt" | "draco" | "ktx2")[]; readonly lods?: readonly { readonly level: number; readonly triangles: number; readonly screenCoverage: number }[]; readonly colliderUrl?: string; readonly budget?: { readonly triangles: number; readonly gpuBytesHigh: number }; readonly variants?: { readonly source?: string; readonly mobile?: string }; readonly animations?: readonly string[]; };
+  readonly "nsRoadArch": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly sizeBytes: number; readonly bounds: readonly [number, number, number]; readonly requiredDecoders?: readonly ("meshopt" | "draco" | "ktx2")[]; readonly lods?: readonly { readonly level: number; readonly triangles: number; readonly screenCoverage: number }[]; readonly colliderUrl?: string; readonly budget?: { readonly triangles: number; readonly gpuBytesHigh: number }; readonly variants?: { readonly source?: string; readonly mobile?: string }; readonly animations?: readonly string[]; };
+  readonly "nsSkyIsland": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly sizeBytes: number; readonly bounds: readonly [number, number, number]; readonly requiredDecoders?: readonly ("meshopt" | "draco" | "ktx2")[]; readonly lods?: readonly { readonly level: number; readonly triangles: number; readonly screenCoverage: number }[]; readonly colliderUrl?: string; readonly budget?: { readonly triangles: number; readonly gpuBytesHigh: number }; readonly variants?: { readonly source?: string; readonly mobile?: string }; readonly animations?: readonly string[]; };
+  readonly "nsTowerCyan": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly sizeBytes: number; readonly bounds: readonly [number, number, number]; readonly requiredDecoders?: readonly ("meshopt" | "draco" | "ktx2")[]; readonly lods?: readonly { readonly level: number; readonly triangles: number; readonly screenCoverage: number }[]; readonly colliderUrl?: string; readonly budget?: { readonly triangles: number; readonly gpuBytesHigh: number }; readonly variants?: { readonly source?: string; readonly mobile?: string }; readonly animations?: readonly string[]; };
+  readonly "nsTowerMagenta": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly sizeBytes: number; readonly bounds: readonly [number, number, number]; readonly requiredDecoders?: readonly ("meshopt" | "draco" | "ktx2")[]; readonly lods?: readonly { readonly level: number; readonly triangles: number; readonly screenCoverage: number }[]; readonly colliderUrl?: string; readonly budget?: { readonly triangles: number; readonly gpuBytesHigh: number }; readonly variants?: { readonly source?: string; readonly mobile?: string }; readonly animations?: readonly string[]; };
+  readonly "nsTowerStepped": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly sizeBytes: number; readonly bounds: readonly [number, number, number]; readonly requiredDecoders?: readonly ("meshopt" | "draco" | "ktx2")[]; readonly lods?: readonly { readonly level: number; readonly triangles: number; readonly screenCoverage: number }[]; readonly colliderUrl?: string; readonly budget?: { readonly triangles: number; readonly gpuBytesHigh: number }; readonly variants?: { readonly source?: string; readonly mobile?: string }; readonly animations?: readonly string[]; };
 };
 
 export const assets: AuraAssetMap<AuraGeneratedRouteAssetDefinitions> = defineAuraAssets({
+  "nsBossGolem": {
+    type: "model",
+    format: "glb",
+    url: "/aura-assets/nsBossGolem.8b5df2a1.glb",
+    hash: "sha256-8b5df2a1c4181029f73be5bf46d502aeb2d7deb4adecfc55418742aefc4d81b1",
+    bounds: [1.497,1.903,0.626],
+    sizeBytes: 5734936,
+  },
+  "nsGatePillar": {
+    type: "model",
+    format: "glb",
+    url: "/aura-assets/nsGatePillar.3635247d.glb",
+    hash: "sha256-3635247dce94488460d01f0a91ad60fa653153ec88348f81ab1070921424bad7",
+    bounds: [1.314,1.904,1.153],
+    sizeBytes: 3272916,
+  },
   "nsGuardRig": {
     type: "model",
     format: "glb",
@@ -17,6 +40,15 @@ export const assets: AuraAssetMap<AuraGeneratedRouteAssetDefinitions> = defineAu
     hash: "sha256-9cea81ed61cb9fdeef81c9a1cd0f008646241934aca8b05a8a9c691b3569e958",
     bounds: [0.256,0.998,1.002],
     sizeBytes: 4028128,
+    animations: ["idle","run"],
+  },
+  "nsHeroDroid": {
+    type: "model",
+    format: "glb",
+    url: "/aura-assets/nsHeroDroid.9fd6329e.glb",
+    hash: "sha256-9fd6329ed13b6415f344011a1372cae5c72249823323af40c19ca9044143ef8f",
+    bounds: [1.903,1.456,1.322],
+    sizeBytes: 4105716,
   },
   "nsPalmTree": {
     type: "model",
@@ -26,6 +58,14 @@ export const assets: AuraAssetMap<AuraGeneratedRouteAssetDefinitions> = defineAu
     bounds: [12.868,14.6,12.44],
     sizeBytes: 3648088,
   },
+  "nsRoadArch": {
+    type: "model",
+    format: "glb",
+    url: "/aura-assets/nsRoadArch.ff871188.glb",
+    hash: "sha256-ff871188d8236479034425bd1fbb1877322207bc95e64e9dfc447216639b555a",
+    bounds: [1.904,1.082,0.297],
+    sizeBytes: 3001880,
+  },
   "nsSkyIsland": {
     type: "model",
     format: "glb",
@@ -33,6 +73,30 @@ export const assets: AuraAssetMap<AuraGeneratedRouteAssetDefinitions> = defineAu
     hash: "sha256-9f130a2fa29ef71306777304e2af1865b3ea6e8b635368d8d081701539fb079e",
     bounds: [6.883,8.08,6.51],
     sizeBytes: 4388404,
+  },
+  "nsTowerCyan": {
+    type: "model",
+    format: "glb",
+    url: "/aura-assets/nsTowerCyan.72431c1e.glb",
+    hash: "sha256-72431c1efba532707d2c55485da94792a2fc2a61be378c0bc4f6fb428ef5bf35",
+    bounds: [0.621,1.904,0.518],
+    sizeBytes: 1808420,
+  },
+  "nsTowerMagenta": {
+    type: "model",
+    format: "glb",
+    url: "/aura-assets/nsTowerMagenta.531f99eb.glb",
+    hash: "sha256-531f99eb8bb7739f254a06c4d81f33ca8a99ef5416d8450dcfcee07c2bb2ce07",
+    bounds: [0.625,1.903,0.509],
+    sizeBytes: 2189700,
+  },
+  "nsTowerStepped": {
+    type: "model",
+    format: "glb",
+    url: "/aura-assets/nsTowerStepped.55f3fa36.glb",
+    hash: "sha256-55f3fa367f91a5e3183f7f00fb3bf3ff7958204b13bbe58366042db2e77ce0af",
+    bounds: [1.552,1.903,1.222],
+    sizeBytes: 3486316,
   },
 } as const);
 

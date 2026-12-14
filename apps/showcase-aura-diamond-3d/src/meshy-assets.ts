@@ -1,39 +1,9 @@
-// Auto-generated typed Meshy-6 PBR asset manifest for showcase-aura-diamond-3d.
-import { defineAuraAssets } from "@aura3d/engine";
+// Meshy-6 PBR models for showcase-aura-diamond-3d. Each one is admitted in the repo-root aura.assets.json (hash, size, bounds,
+// licence and commit evidence); the typed entries come from ./aura-assets.route.ts, which
+// `aura3d assets typegen --route apps/showcase-aura-diamond-3d` regenerates from the `assets.<id>` references below.
+import { assets } from "./aura-assets.route";
 
-export const MESHY_ASSETS = defineAuraAssets({
-  "diaBleacherFan": {
-    "type": "model",
-    "format": "glb",
-    "url": "/aura-assets/diaBleacherFan.1cc5d1ca.glb",
-    "hash": "sha256-1cc5d1caf994aa226889a6cb5ec5b2a7a48adf16512fd8979e638c1dc32b228d",
-    "sizeBytes": 2254400,
-    "bounds": [
-      1.056,
-      1.903,
-      1.024
-    ],
-    "metadata": {
-      "license": "Proprietary",
-      "sourcePath": "../A-LIVE/aura3d/apps/showcase-aura-diamond-3d/assets/meshy/diaBleacherFan.glb",
-      "generator": "Meshy-6 via Prism"
-    }
-  },
-  "diaStadiumArch": {
-    "type": "model",
-    "format": "glb",
-    "url": "/aura-assets/diaStadiumArch.b71a704c.glb",
-    "hash": "sha256-b71a704ca5297d1bb94b153991ca52589b4b7780ecf047c6423897d9ebc54128",
-    "sizeBytes": 2446644,
-    "bounds": [
-      1.902,
-      1.049,
-      0.319
-    ],
-    "metadata": {
-      "license": "Proprietary",
-      "sourcePath": "../A-LIVE/aura3d/apps/showcase-aura-diamond-3d/assets/meshy/diaStadiumArch.glb",
-      "generator": "Meshy-6 via Prism"
-    }
-  }
-} as const);
+export const MESHY_ASSETS = {
+  diaBleacherFan: assets.diaBleacherFan,
+  diaStadiumArch: assets.diaStadiumArch,
+} as const;

@@ -1,22 +1,8 @@
-// Auto-generated typed Meshy-6 PBR asset manifest for showcase-cloud-runner-port.
-import { defineAuraAssets } from "@aura3d/engine";
+// Meshy-6 PBR models for showcase-cloud-runner-port. Each one is admitted in the repo-root aura.assets.json (hash, size, bounds,
+// licence and commit evidence); the typed entries come from ./aura-assets.route.ts, which
+// `aura3d assets typegen --route apps/showcase-cloud-runner-port` regenerates from the `assets.<id>` references below.
+import { assets } from "./aura-assets.route";
 
-export const MESHY_ASSETS = defineAuraAssets({
-  "cdLushBush": {
-    "type": "model",
-    "format": "glb",
-    "url": "/aura-assets/cdLushBush.43fd4cf4.glb",
-    "hash": "sha256-43fd4cf4962a38463f21dfb7c5159917da1670b9f1309671e20464ccbf0162aa",
-    "sizeBytes": 9069968,
-    "bounds": [
-      1,
-      1,
-      1
-    ],
-    "metadata": {
-      "license": "Proprietary",
-      "sourcePath": "../A-LIVE/aura3d/examples/kid-goku-beyond-the-clouds-port/assets/meshy/cdLushBush.glb",
-      "generator": "Meshy-6 via Prism"
-    }
-  }
-} as const);
+export const MESHY_ASSETS = {
+  cdLushBush: assets.cdLushBush,
+} as const;
