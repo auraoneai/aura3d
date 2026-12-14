@@ -14,7 +14,7 @@ export type Gu47PostVariant =
   | "wb-neutral" | "wb-warm"
   | "lut-off" | "lut-teal-orange"
   | "god-off" | "god-on" | "god-density-half"
-  | "ssr-off" | "ssr-on"
+  | "ssr-off" | "ssr-default" | "ssr-on"
   | "mb-off" | "mb-on"
   | "bloom-off" | "bloom-selective"
   | "all-effects";
@@ -84,6 +84,7 @@ function variantScene(id: Gu47PostVariant) {
     case "god-off": return body();
     case "god-on": return body().add(effects.volumetricFog({ density: 0.2, intensity: 0.9, lightPosition: GOD_RAY_LIGHT }));
     case "god-density-half": return body().add(effects.volumetricFog({ density: 0.2, intensity: 0.9, lightPosition: GOD_RAY_LIGHT, godRayDensity: 0.5 } as never));
+    case "ssr-default":
     case "ssr-off": return body({ glossyFloor: true });
     case "ssr-on": return body({ glossyFloor: true }).add(effects.screenSpaceReflections({ intensity: 1 }));
     case "mb-off": return body({ mover: true });
@@ -162,7 +163,11 @@ async function capture(app: App, key: string): Promise<Gu47Frame> {
 
 async function render(id: Gu47PostVariant): Promise<Gu47Frame> {
   if (id.startsWith("lut-") || id === "all-effects") await fetch(LUT_URL); // warm the cache the bridge fetches from
-  const app = createAuraApp(stage(), { pixelRatio: 1, resize: false, renderer: { qualityProfile: "production" }, scene: variantScene(id) } as never);
+  const app = createAuraApp(stage(), { pixelRatio: 1, resize: false, renderer: { qualityProfile: "production" },
+    // Glossy scenes opt into automatic SSR on high tiers. Isolate the authored
+    // node from that default without changing any other effect in the pair.
+    ...(id === "ssr-off" || id === "ssr-on" ? { effects: { screenSpaceReflections: false } } : {}),
+    scene: variantScene(id) } as never);
   try {
     await waitForDraw(app, id);
     await postV2ModulesReady();
