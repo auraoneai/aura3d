@@ -51,6 +51,7 @@ import {
   batchedIdentityMatrix,
   BatchedMeshState,
   batchedStateForNode,
+  geometryMorphTargetsToDeltas,
   registerBatchedColorConverter,
   registerBatchedGeometryResolver,
   registerBatchedNodeSeeder,
@@ -63,9 +64,32 @@ export {
   batchedStateForNode,
   registerBatchedState
 } from "./batchedState.js";
-export type { AuraBatchedGeometryInput, AuraBatchedMemberReference, AuraBatchedMemberTarget, AuraBatchedMeshMode } from "./batchedState.js";
+export type {
+  AuraBatchedGeometryInput,
+  AuraBatchedMemberReference,
+  AuraBatchedMemberTarget,
+  AuraBatchedMeshMode,
+  AuraBatchedSortCamera,
+  AuraBatchedSortEntry,
+  AuraBatchedSortFunction,
+  AuraInstanceLodConfig,
+  AuraInstanceLodLevel,
+  AuraInstanceMorphInput,
+  AuraInstanceMorphOutput,
+  AuraResolvedInstanceLodLevel
+} from "./batchedState.js";
 export { registerBatchedDrawShader } from "@aura3d/rendering";
-import type { AuraBatchedGeometryInput, AuraBatchedMemberTarget, AuraBatchedMeshMode } from "./batchedState.js";
+import type {
+  AuraBatchedGeometryInput,
+  AuraBatchedMemberTarget,
+  AuraBatchedMeshMode,
+  AuraBatchedSortCamera,
+  AuraBatchedSortFunction,
+  AuraInstanceLodConfig,
+  AuraInstanceMorphInput,
+  AuraInstanceMorphOutput,
+  AuraResolvedInstanceLodLevel
+} from "./batchedState.js";
 
 // Injected impls for the leaf module (see batchedState.ts header): geometry
 // resolution needs `compiler/primitives`, authored-node seeding needs
@@ -257,6 +281,29 @@ export function resolveBatchedMode(state: BatchedMeshState, node: AuraBatchedNod
  * caller owns the returned lease until all backend work has completed, or must
  * release it immediately when the items are discarded or submission fails.
  */
+function isBatchedMaterialTransparent(spec: AuraMaterialSpec | undefined): boolean {
+  if (!spec) return false;
+  const record = spec as unknown as Record<string, unknown>;
+  if (record.transparent === true || record.alphaMode === "blend") return true;
+  if (typeof record.opacity === "number" && record.opacity < 1) return true;
+  return false;
+}
+
+function resolveSortCamera(node: AuraBatchedNode, ctx: SceneCompileContext, nodeModel: Float32Array): AuraBatchedSortCamera | undefined {
+  const transparent = isBatchedMaterialTransparent(node.material);
+  const ctxCam = (ctx as SceneCompileContext & {
+    readonly auraBatchSortCamera?: AuraBatchedSortCamera;
+  }).auraBatchSortCamera;
+  if (ctxCam) {
+    return {
+      ...ctxCam,
+      nodeWorldMatrix: nodeModel,
+      transparent: ctxCam.transparent ?? transparent
+    };
+  }
+  return { nodeWorldMatrix: nodeModel, transparent };
+}
+
 export function createBatchedLoopItems(
   state: BatchedMeshState,
   node: AuraBatchedNode,
@@ -265,13 +312,20 @@ export function createBatchedLoopItems(
   mountOwner?: object,
   readLiveNodeWorld?: () => ArrayLike<number> | undefined,
   allowUnpackedFallback = false,
-  submissionIntent: "loop" | "multi-draw" = "loop"
+  submissionIntent: "loop" | "multi-draw" = "loop",
+  sortCamera?: AuraBatchedSortCamera
 ): { readonly items: readonly RenderItem[]; readonly lease?: PackedGeometryLease; release(): void } {
-  const members = state.captureLoopMembers(nodeWorld, node.runtime?.id, node, mountOwner, readLiveNodeWorld)
+  const members = state.captureLoopMembers(nodeWorld, node.runtime?.id, node, mountOwner, readLiveNodeWorld, sortCamera)
     .filter((member) => member.sourceRange.count > 0);
   if (!members.length) return { items: Object.freeze([]), release() {} };
   const materialClipping = getMaterialClipping(node.material);
   const items = members.map((member): RenderItem => {
+      const slotMorph = state.morphInfluencesAt(member.batchMemberSlot);
+      const hasMorph = Boolean(slotMorph && member.sourceGeometry.morphTargets?.length && slotMorph.some((w) => w !== 0));
+      const morphTargets = hasMorph ? geometryMorphTargetsToDeltas(member.sourceGeometry) : undefined;
+      const morphWeights = hasMorph && morphTargets
+        ? morphTargets.map((_, idx) => slotMorph![idx] ?? 0)
+        : undefined;
       const logical: RenderItem & { readonly temporalObjectKey: object } = {
         geometry: member.sourceGeometry,
         material,
@@ -281,6 +335,7 @@ export function createBatchedLoopItems(
         ...(member.sourceDrawRange === undefined ? {} : { drawRange: member.sourceRange }),
         ...(materialClipping ? { materialClipping } : {}),
         ...(node.name === undefined ? {} : { label: node.name }),
+        ...(morphTargets && morphWeights ? { morphTargets, morphWeights } : {}),
         modelMatrix: Float32Array.from(member.modelMatrix),
         instanceTransforms: Float32Array.from(batchedIdentityMatrix),
         instanceColors: Float32Array.from(member.color),
@@ -353,22 +408,42 @@ function emitBatchedItems(
   const bounds = state.boundingBox();
   const nodeModel = worldMatrix ?? batchedNodeModelMatrix(node, bounds, time);
   const materialClipping = getMaterialClipping(node.material);
+  const sortCamera = resolveSortCamera(node, ctx, nodeModel);
+  if (sortCamera?.position && state.lodLevels.length > 0) {
+    state.updateLodForCamera(sortCamera.position, nodeModel);
+  }
+  const orderedSlots = state.orderedLiveSlots(sortCamera);
+  if (orderedSlots.length === 0) {
+    return { mode, geometries: state.geometryCount, instances: 0, draws: 0, ...(fallbackReason ? { fallbackReason } : {}) };
+  }
 
   if (mode === "instanced") {
-    // One item per geometry bucket; dense slices ride the C-07 instance path.
-    const buckets = new Map<number, number[]>();
-    for (const slot of slots) {
+    // One item per (geometry, morph-weight-signature) bucket; unmorphed instances stay single-draw.
+    const buckets = new Map<string, { readonly gid: number; readonly weights: readonly number[] | undefined; readonly slots: number[] }>();
+    for (const slot of orderedSlots) {
       const gid = state.geometryIdAt(slot);
-      const list = buckets.get(gid) ?? [];
-      list.push(slot);
-      buckets.set(gid, list);
+      const geometry = state.geometryAt(gid);
+      const rawWeights = state.morphInfluencesAt(slot);
+      const targetCount = geometry?.morphTargets?.length ?? 0;
+      const activeWeights = targetCount > 0 && rawWeights && rawWeights.some((w) => w !== 0)
+        ? Array.from({ length: targetCount }, (_, i) => rawWeights[i] ?? 0)
+        : undefined;
+      const key = activeWeights ? `${gid}:${activeWeights.join(",")}` : String(gid);
+      let bucket = buckets.get(key);
+      if (!bucket) {
+        bucket = { gid, weights: activeWeights, slots: [] };
+        buckets.set(key, bucket);
+      }
+      bucket.slots.push(slot);
     }
     const items: RenderItem[] = [];
     const pseudo = pseudoNodeFor(node, [{}]);
     const materialKey = node.material ?? SHARED_DEFAULT_MATERIAL;
-    for (const [gid, list] of buckets) {
+    const distinctGeometries = new Set<number>();
+    for (const { gid, weights, slots: list } of buckets.values()) {
       const geometry = state.geometryAt(gid);
       if (!geometry) continue;
+      distinctGeometries.add(gid);
       const transforms = new Float32Array(list.length * 16);
       const colors = new Float32Array(list.length * 4);
       list.forEach((slot, i) => {
@@ -377,10 +452,12 @@ function emitBatchedItems(
       });
       const scalarMaterial = state.materialFor(materialKey, () => createProductionPrimitiveMaterial(pseudo));
       const material = batchedTexturedMaterial(state, node, state.firstGeometry, scalarMaterial);
+      const morphTargets = weights ? geometryMorphTargetsToDeltas(geometry) : undefined;
       const item = {
         geometry,
         material: material as RenderItem["material"],
         ...(materialClipping ? { materialClipping } : {}),
+        ...(morphTargets && weights ? { morphTargets, morphWeights: weights } : {}),
         modelMatrix: nodeModel,
         instanceTransforms: transforms,
         instanceColors: colors,
@@ -392,14 +469,14 @@ function emitBatchedItems(
       items.push(state.instanced ? item : createEngineBatchInstanceItem(item));
     }
     out.addItems(items);
-    return { mode, geometries: buckets.size, instances: slots.length, draws: items.length, ...(fallbackReason ? { fallbackReason } : {}) };
+    return { mode, geometries: distinctGeometries.size, instances: orderedSlots.length, draws: items.length, ...(fallbackReason ? { fallbackReason } : {}) };
   }
 
   // The compiled frame owns this lease until consumers finish or discard it.
   const pseudo = pseudoNodeFor(node, undefined);
   const scalarMaterial = state.materialFor(node.material ?? SHARED_DEFAULT_MATERIAL, () => createProductionPrimitiveMaterial(pseudo));
   const material = batchedTexturedMaterial(state, node, state.firstGeometry, scalarMaterial) as RenderItem["material"];
-  const prepared = createBatchedLoopItems(state, node, nodeModel, material, mountOwner, readLiveNodeWorld, true, mode);
+  const prepared = createBatchedLoopItems(state, node, nodeModel, material, mountOwner, readLiveNodeWorld, true, mode, sortCamera);
   // Each public marker retains one logical member. It is expanded before
   // culling or observers and does not itself authorize a native draw.
   const emitted = mode === "multi-draw" && prepared.lease ? prepared.items.map((logical, index) => {
@@ -484,6 +561,10 @@ export interface AuraBatchedMeshOptions {
   readonly material?: AuraMaterialSpec;
   /** "auto" uses combined WebGL2 when eligible and falls back on unsupported inputs. */
   readonly multiDraw?: AuraBatchedMeshMode;
+  /** Whether live members are sorted before submission (three.js `BatchedMesh.sortObjects`, default `true`). */
+  readonly sortObjects?: boolean;
+  /** Whether each member is frustum-culled individually (three.js `BatchedMesh.perObjectFrustumCulled`, default `true`). */
+  readonly perObjectFrustumCulled?: boolean;
   readonly name?: string;
   readonly geometries?: readonly AuraBatchedGeometryInput[];
 }
@@ -694,6 +775,44 @@ export class AuraBatchedMeshHandle extends AuraNodeBuilder<AuraBatchedNode> {
     return this;
   }
 
+  /** Set per-instance morph target influences. */
+  setMorphAt(index: AuraBatchedMemberTarget, morph: AuraInstanceMorphInput): this {
+    this.state.setMorphAt(index, morph);
+    return this;
+  }
+
+  /** Read per-instance morph target influences. */
+  getMorphAt(index: AuraBatchedMemberTarget, out?: AuraInstanceMorphOutput): Float32Array | number[] | undefined {
+    return this.state.getMorphAt(index, out);
+  }
+
+  /** Configure per-instance LOD geometry levels and optional hysteresis. */
+  setLodLevels(config: AuraInstanceLodConfig | null): this {
+    this.state.setLodLevels(config);
+    return this;
+  }
+
+  /** Configured per-instance LOD levels sorted by ascending `maxDistance`. */
+  get lodLevels(): readonly AuraResolvedInstanceLodLevel[] {
+    return this.state.lodLevels;
+  }
+
+  /** Assign a specific LOD level index to a live member. */
+  setLodAt(index: AuraBatchedMemberTarget, levelIndex: number): this {
+    this.state.setLodAt(index, levelIndex);
+    return this;
+  }
+
+  /** Read the active LOD level index for a live member. */
+  getLodAt(index: AuraBatchedMemberTarget): number {
+    return this.state.getLodAt(index);
+  }
+
+  /** Update every live member's LOD level based on distance to `cameraPosition`. */
+  updateLodForCamera(cameraPosition: readonly [number, number, number], nodeWorldMatrix?: ArrayLike<number>): number {
+    return this.state.updateLodForCamera(cameraPosition, nodeWorldMatrix);
+  }
+
   deleteInstance(index: AuraBatchedMemberTarget): this {
     this.state.deleteInstance(index);
     return this;
@@ -701,6 +820,40 @@ export class AuraBatchedMeshHandle extends AuraNodeBuilder<AuraBatchedNode> {
 
   get count(): number {
     return this.state.count;
+  }
+
+  /** Whether live members are sorted before submission (three.js `BatchedMesh.sortObjects`). */
+  get sortObjects(): boolean {
+    return this.state.sortObjects;
+  }
+  set sortObjects(value: boolean) {
+    this.state.sortObjects = Boolean(value);
+    this.state.version += 1;
+  }
+
+  /** Whether each member is frustum-culled individually (three.js `BatchedMesh.perObjectFrustumCulled`). */
+  get perObjectFrustumCulled(): boolean {
+    return this.state.perObjectFrustumCulled;
+  }
+  set perObjectFrustumCulled(value: boolean) {
+    this.state.perObjectFrustumCulled = Boolean(value);
+    this.state.version += 1;
+  }
+
+  /** Active custom member sort function, or `null` for default depth sorting. */
+  get customSort(): AuraBatchedSortFunction | null {
+    return this.state.customSort;
+  }
+
+  /** Set or clear a custom in-place member sort function (three.js `BatchedMesh.setCustomSort`). */
+  setCustomSort(fn: AuraBatchedSortFunction | null): this {
+    this.state.setCustomSort(fn);
+    return this;
+  }
+
+  /** Return live member slots in their resolved cull + sort order for the given camera/view. */
+  getSortedSlots(camera?: AuraBatchedSortCamera): number[] {
+    return this.state.orderedLiveSlots(camera);
   }
 
   /** three.js `instanceMatrix.needsUpdate`-style explicit flush (uploads are per-frame already). */
@@ -737,7 +890,9 @@ function batchedMesh(options: AuraBatchedMeshOptions): AuraBatchedMeshHandle {
     capacity: options.maxInstances,
     ...(options.maxVertices !== undefined ? { maxVertices: options.maxVertices } : {}),
     ...(options.maxIndices !== undefined ? { maxIndices: options.maxIndices } : {}),
-    ...(options.multiDraw !== undefined ? { mode: options.multiDraw } : {})
+    ...(options.multiDraw !== undefined ? { mode: options.multiDraw } : {}),
+    ...(options.sortObjects !== undefined ? { sortObjects: options.sortObjects } : {}),
+    ...(options.perObjectFrustumCulled !== undefined ? { perObjectFrustumCulled: options.perObjectFrustumCulled } : {})
   });
   for (const input of options.geometries ?? []) state.addGeometry(input);
   const node: AuraBatchedNode = {
@@ -748,6 +903,8 @@ function batchedMesh(options: AuraBatchedMeshOptions): AuraBatchedMeshHandle {
     ...(options.maxIndices !== undefined ? { maxIndices: options.maxIndices } : {}),
     ...(options.material !== undefined ? { material: options.material } : {}),
     ...(options.multiDraw !== undefined ? { multiDraw: options.multiDraw } : {}),
+    ...(options.sortObjects !== undefined ? { sortObjects: options.sortObjects } : {}),
+    ...(options.perObjectFrustumCulled !== undefined ? { perObjectFrustumCulled: options.perObjectFrustumCulled } : {}),
     ...(options.name !== undefined ? { name: options.name } : {})
   };
   registerBatchedState(state);

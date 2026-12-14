@@ -111,12 +111,12 @@ describe("custom geometry morph normal and tangent channels", () => {
   });
 
   it("rejects an unknown untyped morph channel instead of silently discarding it", () => {
-    const target = { positions: positionDeltas, colors: new Float32Array(16) } as unknown as AuraGeometryMorphTargetSpec;
+    const target = { positions: positionDeltas, unknownChannel: new Float32Array(16) } as unknown as AuraGeometryMorphTargetSpec;
     for (const build of [defineAuraCustomGeometry, defineAuraDynamicGeometry]) {
       expectGeometryError(
         () => build({ positions: vertices, indices, morphTargets: [target] }),
         "AURA_GEOMETRY_INCOMPATIBLE",
-        "morphTargets[0].colors"
+        "morphTargets[0].unknownChannel"
       );
     }
   });

@@ -17,7 +17,11 @@ import {
   registerBatchedColorConverter,
   registerBatchedGeometryResolver,
   registerInstancedMeshFactory,
-  type AuraBatchedGeometryInput
+  type AuraBatchedGeometryInput,
+  type AuraInstanceLodConfig,
+  type AuraInstanceMorphInput,
+  type AuraInstanceMorphOutput,
+  type AuraResolvedInstanceLodLevel
 } from "./batchedState.js";
 import { createProductionPrimitiveGeometry } from "../compiler/primitives.js";
 import { colorToRgba } from "../colorUtils.js";
@@ -141,6 +145,44 @@ export class AuraInstancedMeshHandle extends AuraNodeBuilder<AuraBatchedNode> {
   setVisibleAt(index: number, visible: boolean): this {
     this.state.setVisibleAt(index, visible);
     return this;
+  }
+
+  /** Set per-instance morph target influences (three.js `InstancedMesh.setMorphAt`). */
+  setMorphAt(index: number, morph: AuraInstanceMorphInput): this {
+    this.state.setMorphAt(index, morph);
+    return this;
+  }
+
+  /** Read per-instance morph target influences (three.js `InstancedMesh.getMorphAt`). */
+  getMorphAt(index: number, out?: AuraInstanceMorphOutput): Float32Array | number[] | undefined {
+    return this.state.getMorphAt(index, out);
+  }
+
+  /** Configure per-instance LOD geometry levels and optional hysteresis. */
+  setLodLevels(config: AuraInstanceLodConfig | null): this {
+    this.state.setLodLevels(config);
+    return this;
+  }
+
+  /** Configured per-instance LOD levels sorted by ascending `maxDistance`. */
+  get lodLevels(): readonly AuraResolvedInstanceLodLevel[] {
+    return this.state.lodLevels;
+  }
+
+  /** Assign a specific LOD level index to an instance. */
+  setLodAt(index: number, levelIndex: number): this {
+    this.state.setLodAt(index, levelIndex);
+    return this;
+  }
+
+  /** Read the active LOD level index for an instance. */
+  getLodAt(index: number): number {
+    return this.state.getLodAt(index);
+  }
+
+  /** Update every live instance's LOD level based on distance to `cameraPosition`. */
+  updateLodForCamera(cameraPosition: readonly [number, number, number], nodeWorldMatrix?: ArrayLike<number>): number {
+    return this.state.updateLodForCamera(cameraPosition, nodeWorldMatrix);
   }
 
   /** three.js-style explicit flush — uploads are per-frame; bumps the store version. */

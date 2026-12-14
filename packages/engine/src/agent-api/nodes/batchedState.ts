@@ -12,8 +12,8 @@
 // injected by `batched.ts` at module eval; `instancedMesh.ts` registers its
 // factory the same way.
 
-import { BatchedGeometryPool, DrawDataTexture, Geometry, PackedLoopProducerState, registerPackedLoopProducerSnapshot } from "@aura3d/rendering";
-import type { Bounds3, PackedGeometryEntry } from "@aura3d/rendering";
+import { BatchedGeometryPool, DrawDataTexture, Geometry, PackedLoopProducerState, computeMorphTargetWeightedBounds, registerPackedLoopProducerSnapshot } from "@aura3d/rendering";
+import type { Bounds3, MorphTargetDelta, PackedGeometryEntry } from "@aura3d/rendering";
 import type { AuraBatchedNode, AuraBuiltinPrimitive, AuraColor, AuraMaterialSpec, AuraPrimitiveNode, AuraPrimitiveParams } from "./types.js";
 import type { AuraCustomGeometrySpec } from "../RootGeometry.js";
 
@@ -40,6 +40,68 @@ export type AuraBatchedGeometryInput =
 
 export type AuraBatchedMeshMode = "auto" | "multi-draw" | "loop" | "instanced";
 
+/** Camera/view descriptor passed to `BatchedMeshState.orderedLiveSlots` and custom sort callbacks. */
+export interface AuraBatchedSortCamera {
+  readonly position?: readonly [number, number, number];
+  /** Column-major 4x4 view matrix (world → view). */
+  readonly viewMatrix?: ArrayLike<number>;
+  /** Column-major 4x4 view-projection matrix (world → clip), used for per-object frustum culling. */
+  readonly viewProjectionMatrix?: ArrayLike<number>;
+  /** Optional parent node world matrix (column-major 4x4) composed before member local matrices. */
+  readonly nodeWorldMatrix?: ArrayLike<number>;
+  /** When `true`, default sort orders back-to-front (transparent); otherwise front-to-back (opaque). */
+  readonly transparent?: boolean;
+}
+
+/** Sortable member record matching three.js `BatchedMesh.setCustomSort` entry shape. */
+export interface AuraBatchedSortEntry {
+  /** Public instance slot index returned by `addInstance`. */
+  readonly id: number;
+  /** Never-reused lifetime member identity. */
+  readonly memberId: number;
+  /** Registered geometry ID for this member. */
+  readonly geometryId: number;
+  /** View-space depth (positive = farther) or squared camera distance; writable by custom sorters. */
+  z: number;
+}
+
+/** In-place member sorter matching three.js `BatchedMesh.setCustomSort(fn)`. */
+export type AuraBatchedSortFunction = (
+  list: AuraBatchedSortEntry[],
+  camera: AuraBatchedSortCamera
+) => void;
+
+/** Input for `setMorphAt`: a weight array, a three.js-like `{ morphTargetInfluences }` object, or `null` to clear. */
+export type AuraInstanceMorphInput =
+  | readonly number[]
+  | Float32Array
+  | { readonly morphTargetInfluences?: readonly number[] | Float32Array | null }
+  | null;
+
+/** Output target for `getMorphAt`: a mutable array, a `Float32Array`, or a three.js-like `{ morphTargetInfluences }` object. */
+export type AuraInstanceMorphOutput =
+  | Float32Array
+  | number[]
+  | { morphTargetInfluences?: number[] };
+
+/** One per-instance LOD level: geometry and maximum camera distance (inclusive). */
+export interface AuraInstanceLodLevel {
+  readonly geometry: AuraBatchedGeometryInput;
+  readonly maxDistance: number;
+}
+
+/** Per-instance LOD configuration with optional hysteresis band (world units) to prevent popping. */
+export interface AuraInstanceLodConfig {
+  readonly levels: readonly AuraInstanceLodLevel[];
+  readonly hysteresis?: number;
+}
+
+/** Resolved per-instance LOD level stored inside `BatchedMeshState`. */
+export interface AuraResolvedInstanceLodLevel {
+  readonly geometryId: number;
+  readonly maxDistance: number;
+}
+
 /** 5.4: plain-data copy of a `BatchedMeshState` sent to a render worker (see `BatchedMeshState.toWorkerSnapshot`). */
 export interface BatchedMeshStateSnapshot {
   readonly kind: "aura-worker-batched-state";
@@ -59,6 +121,12 @@ export interface BatchedMeshStateSnapshot {
   readonly alive: Uint8Array;
   readonly visible: Uint8Array;
   readonly count: number;
+  readonly sortObjects?: boolean;
+  readonly perObjectFrustumCulled?: boolean;
+  readonly morphInfluences?: readonly (Float32Array | null)[];
+  readonly lodLevelIndices?: Int32Array;
+  readonly lodHysteresis?: number;
+  readonly lodLevels?: readonly AuraResolvedInstanceLodLevel[];
 }
 
 /**
@@ -136,7 +204,7 @@ function copyLoopBounds(bounds: Bounds3): Bounds3 {
   });
 }
 
-function loopWorldBounds(bounds: Bounds3, model: readonly number[]): Bounds3 {
+function loopWorldBounds(bounds: Bounds3, model: ArrayLike<number>): Bounds3 {
   const min = [Infinity, Infinity, Infinity];
   const max = [-Infinity, -Infinity, -Infinity];
   for (let corner = 0; corner < 8; corner += 1) {
@@ -150,6 +218,76 @@ function loopWorldBounds(bounds: Bounds3, model: readonly number[]): Bounds3 {
     }
   }
   return copyLoopBounds({ min: [min[0]!, min[1]!, min[2]!], max: [max[0]!, max[1]!, max[2]!] });
+}
+
+function multiplyMat4(left: ArrayLike<number>, right: ArrayLike<number>): Float32Array {
+  const out = new Float32Array(16);
+  for (let column = 0; column < 4; column += 1) {
+    const c = column * 4;
+    for (let row = 0; row < 4; row += 1) {
+      out[c + row] = left[row]! * right[c]!
+        + left[row + 4]! * right[c + 1]!
+        + left[row + 8]! * right[c + 2]!
+        + left[row + 12]! * right[c + 3]!;
+    }
+  }
+  return out;
+}
+
+type FrustumPlane = readonly [number, number, number, number];
+
+function extractFrustumPlanes(m: ArrayLike<number>): readonly FrustumPlane[] {
+  return [
+    [m[3]! + m[0]!, m[7]! + m[4]!, m[11]! + m[8]!, m[15]! + m[12]!], // left
+    [m[3]! - m[0]!, m[7]! - m[4]!, m[11]! - m[8]!, m[15]! - m[12]!], // right
+    [m[3]! + m[1]!, m[7]! + m[5]!, m[11]! + m[9]!, m[15]! + m[13]!], // bottom
+    [m[3]! - m[1]!, m[7]! - m[5]!, m[11]! - m[9]!, m[15]! - m[13]!], // top
+    [m[3]! + m[2]!, m[7]! + m[6]!, m[11]! + m[10]!, m[15]! + m[14]!], // near
+    [m[3]! - m[2]!, m[7]! - m[6]!, m[11]! - m[10]!, m[15]! - m[14]!]  // far
+  ];
+}
+
+function boundsIntersectsFrustum(box: Bounds3, planes: readonly FrustumPlane[]): boolean {
+  for (const [a, b, c, d] of planes) {
+    const px = a >= 0 ? box.max[0] : box.min[0];
+    const py = b >= 0 ? box.max[1] : box.min[1];
+    const pz = c >= 0 ? box.max[2] : box.min[2];
+    if (a * px + b * py + c * pz + d < 0) return false;
+  }
+  return true;
+}
+
+/** Convert packed flat `Geometry.morphTargets` channels into `MorphTargetDelta[]` for rendering/bounds. */
+export function geometryMorphTargetsToDeltas(geometry: Geometry): readonly MorphTargetDelta[] {
+  const targets = geometry.morphTargets;
+  if (!targets || targets.length === 0) return [];
+  const toVec3 = (flat: Float32Array | readonly number[] | undefined): readonly (readonly [number, number, number])[] | undefined => {
+    if (!flat || flat.length === 0) return undefined;
+    const out: [number, number, number][] = [];
+    for (let i = 0; i + 2 < flat.length; i += 3) {
+      out.push([flat[i]!, flat[i + 1]!, flat[i + 2]!]);
+    }
+    return out;
+  };
+  const toColor = (flat: Float32Array | readonly number[] | undefined): readonly (readonly [number, number, number] | readonly [number, number, number, number])[] | undefined => {
+    if (!flat || flat.length === 0) return undefined;
+    const vertexCount = geometry.vertexBuffer.vertexCount;
+    const stride = vertexCount > 0 && flat.length === vertexCount * 4 ? 4 : 3;
+    const out: ([number, number, number] | [number, number, number, number])[] = [];
+    for (let i = 0; i + stride - 1 < flat.length; i += stride) {
+      out.push(stride === 4
+        ? [flat[i]!, flat[i + 1]!, flat[i + 2]!, flat[i + 3]!]
+        : [flat[i]!, flat[i + 1]!, flat[i + 2]!]);
+    }
+    return out;
+  };
+  return targets.map((target) => ({
+    ...(target.name !== undefined ? { name: target.name } : {}),
+    positions: toVec3(target.positions),
+    ...(target.normals ? { normals: toVec3(target.normals) } : {}),
+    ...(target.tangents ? { tangents: toVec3(target.tangents) } : {}),
+    ...(target.colors ? { colors: toColor(target.colors) } : {})
+  }));
 }
 
 function loopSourceRange(geometry: Geometry, range: Geometry["drawRange"]): { readonly start: number; readonly count: number } {
@@ -303,6 +441,11 @@ export class BatchedMeshState {
   private readonly queryMemberIds: Array<number | undefined>;
   private readonly queryMemberSlots = new Map<number, number>();
   private readonly loopMemberIds = new WeakMap<object, number>();
+  private readonly morphInfluences: Array<Float32Array | undefined>;
+  private readonly lodLevelIndices: Int32Array;
+  private readonly baseGeometryIds: Int32Array;
+  private lodTable: AuraResolvedInstanceLodLevel[] = [];
+  private lodHysteresisValue = 0;
   private readonly firstQueryMemberId: number;
   private readonly defaultLoopOwner = {};
   private readonly loopProducer: PackedLoopProducerState;
@@ -337,6 +480,11 @@ export class BatchedMeshState {
   private boundsCache: { box: Bounds3; sources: ReadonlyMap<Geometry, Bounds3> } | null = null;
   private materialCache = new WeakMap<object, unknown>();
   private isDisposed = false;
+  /** Whether live members are sorted before submission (three.js `BatchedMesh.sortObjects`). */
+  sortObjects = true;
+  /** Whether each member is frustum-culled individually (three.js `BatchedMesh.perObjectFrustumCulled`). */
+  perObjectFrustumCulled = true;
+  private customSortFn: AuraBatchedSortFunction | null = null;
   /** Textured-material upgrade owned by this state (see batched.ts `batchedTexturedMaterial`). */
   textureUpgrade: unknown = undefined;
   private readonly disposers: Array<() => void> = [];
@@ -348,6 +496,8 @@ export class BatchedMeshState {
     readonly mode?: AuraBatchedMeshMode;
     readonly maxVertices?: number;
     readonly maxIndices?: number;
+    readonly sortObjects?: boolean;
+    readonly perObjectFrustumCulled?: boolean;
   }) {
     if (!Number.isInteger(options.capacity) || options.capacity <= 0) {
       throw new RangeError(`batched capacity must be a positive integer, got ${options.capacity}.`);
@@ -358,6 +508,8 @@ export class BatchedMeshState {
     this.mode = options.mode ?? "auto";
     this.maxVertices = options.maxVertices;
     this.maxIndices = options.maxIndices;
+    this.sortObjects = options.sortObjects ?? true;
+    this.perObjectFrustumCulled = options.perObjectFrustumCulled ?? true;
     this.loopProducer = new PackedLoopProducerState(this.id, options.capacity, this.geometrySlots as Geometry[], options.capacity);
     this.matrices = this.loopProducer.matrices;
     this.colors = this.loopProducer.colors;
@@ -367,6 +519,9 @@ export class BatchedMeshState {
     this.slotLifetimes = this.loopProducer.slotLifetimes;
     this.slotEverAllocated = new Uint8Array(options.capacity);
     this.queryMemberIds = new Array(options.capacity);
+    this.morphInfluences = new Array(options.capacity);
+    this.lodLevelIndices = new Int32Array(options.capacity);
+    this.baseGeometryIds = new Int32Array(options.capacity);
     this.firstQueryMemberId = reserveMemberIds(this.id, options.capacity);
     this.instancedCount = this.instanced ? options.capacity : 0;
     for (let i = 0; i < options.capacity; i += 1) {
@@ -396,7 +551,14 @@ export class BatchedMeshState {
       geometries: this.geometryInputs.map((input) => (input === undefined ? null : typeof input === "string" ? input : structuredClone(input))) as (Exclude<AuraBatchedGeometryInput, Geometry> | null)[],
       geometryRevisions: this.geometryRevisions.slice(),
       matrices: this.matrices.slice(), colors: this.colors.slice(), geometryIds: this.geometryIds.slice(),
-      alive: this.alive.slice(), visible: this.visible.slice(), count: this.count
+      alive: this.alive.slice(), visible: this.visible.slice(), count: this.count,
+      sortObjects: this.sortObjects, perObjectFrustumCulled: this.perObjectFrustumCulled,
+      ...(this.hasAnyMorphInfluences() ? { morphInfluences: this.morphInfluences.map((w) => (w ? w.slice() : null)) } : {}),
+      ...(this.lodTable.length > 0 ? {
+        lodLevels: this.lodTable.map((level) => ({ ...level })),
+        lodLevelIndices: this.lodLevelIndices.slice(),
+        lodHysteresis: this.lodHysteresisValue
+      } : {})
     };
   }
 
@@ -405,7 +567,9 @@ export class BatchedMeshState {
     const state = new BatchedMeshState({
       id: snapshot.id, capacity: snapshot.capacity, instanced: snapshot.instanced, mode: snapshot.mode,
       ...(snapshot.maxVertices !== undefined ? { maxVertices: snapshot.maxVertices } : {}),
-      ...(snapshot.maxIndices !== undefined ? { maxIndices: snapshot.maxIndices } : {})
+      ...(snapshot.maxIndices !== undefined ? { maxIndices: snapshot.maxIndices } : {}),
+      ...(snapshot.sortObjects !== undefined ? { sortObjects: snapshot.sortObjects } : {}),
+      ...(snapshot.perObjectFrustumCulled !== undefined ? { perObjectFrustumCulled: snapshot.perObjectFrustumCulled } : {})
     });
     try {
       snapshot.geometries.forEach((input, index) => state.restoreGeometry(index, input, snapshot.geometryRevisions?.[index]));
@@ -422,6 +586,22 @@ export class BatchedMeshState {
       }
       state.matrices.set(snapshot.matrices.subarray(0, state.matrices.length));
       state.colors.set(snapshot.colors.subarray(0, state.colors.length));
+      if (snapshot.lodLevels?.length) {
+        state.lodTable = snapshot.lodLevels.map((level) => ({ ...level }));
+        state.lodHysteresisValue = snapshot.lodHysteresis ?? 0;
+        if (snapshot.lodLevelIndices) {
+          state.lodLevelIndices.set(snapshot.lodLevelIndices.subarray(0, state.capacity));
+        }
+        for (let slot = 0; slot < snapshot.capacity; slot += 1) {
+          if (state.alive[slot] === 1) state.geometryIds[slot] = snapshot.geometryIds[slot] ?? 0;
+        }
+      }
+      if (snapshot.morphInfluences) {
+        for (let slot = 0; slot < Math.min(snapshot.capacity, snapshot.morphInfluences.length); slot += 1) {
+          const weights = snapshot.morphInfluences[slot];
+          if (weights && state.alive[slot] === 1) state.morphInfluences[slot] = weights.slice();
+        }
+      }
       for (let slot = 0; slot < snapshot.capacity; slot += 1) {
         if (state.alive[slot] === 1 && snapshot.visible[slot] !== 1) state.setVisibleAt(slot, false);
       }
@@ -559,6 +739,22 @@ export class BatchedMeshState {
     this.queryMemberIds[index] = undefined;
   }
 
+  /** Active custom sort callback, or `null` when using the default depth sort. */
+  get customSort(): AuraBatchedSortFunction | null {
+    return this.customSortFn;
+  }
+
+  /** Set or clear a custom in-place member sort function (three.js `BatchedMesh.setCustomSort`). */
+  setCustomSort(fn: AuraBatchedSortFunction | null): this {
+    this.assertLive();
+    if (fn !== null && typeof fn !== "function") {
+      throw new TypeError("BatchedMesh customSort must be a function or null.");
+    }
+    this.customSortFn = fn;
+    this.version += 1;
+    return this;
+  }
+
   /** Live, visible slot indices in submission order (draw rows in packed mode). */
   liveSlots(): number[] {
     const limit = this.instanced ? this.instancedCount : this.capacity;
@@ -570,6 +766,89 @@ export class BatchedMeshState {
   }
 
   /**
+   * Live, visible slot indices after optional per-object frustum culling and
+   * sorting (`sortObjects` / `customSort` / default depth order).
+   */
+  orderedLiveSlots(camera?: AuraBatchedSortCamera): number[] {
+    const rawSlots = this.liveSlots();
+    if (rawSlots.length <= 1 && !(this.perObjectFrustumCulled && camera?.viewProjectionMatrix)) {
+      return rawSlots;
+    }
+    const vp = this.perObjectFrustumCulled && camera?.viewProjectionMatrix && camera.viewProjectionMatrix.length >= 16
+      ? extractFrustumPlanes(camera.viewProjectionMatrix)
+      : undefined;
+    const nodeWorld = camera?.nodeWorldMatrix && camera.nodeWorldMatrix.length >= 16 ? camera.nodeWorldMatrix : undefined;
+    const view = camera?.viewMatrix && camera.viewMatrix.length >= 16 ? camera.viewMatrix : undefined;
+    const camPos = camera?.position;
+    const entries: Array<AuraBatchedSortEntry & { readonly order: number }> = [];
+    for (let index = 0; index < rawSlots.length; index += 1) {
+      const slot = rawSlots[index]!;
+      const geometryId = this.geometryIdAt(slot);
+      const geometry = this.geometrySlots[geometryId];
+      const offset = slot * 16;
+      const local = this.matrices.subarray(offset, offset + 16);
+      const composed = nodeWorld ? multiplyMat4(nodeWorld, local) : local;
+      if (vp && geometry) {
+        const worldBox = loopWorldBounds(geometry.bounds, composed);
+        if (!boundsIntersectsFrustum(worldBox, vp)) continue;
+      }
+      const center = geometry
+        ? [
+          (geometry.bounds.min[0] + geometry.bounds.max[0]) * 0.5,
+          (geometry.bounds.min[1] + geometry.bounds.max[1]) * 0.5,
+          (geometry.bounds.min[2] + geometry.bounds.max[2]) * 0.5
+        ] as const
+        : ([0, 0, 0] as const);
+      const wx = composed[0]! * center[0] + composed[4]! * center[1] + composed[8]! * center[2] + composed[12]!;
+      const wy = composed[1]! * center[0] + composed[5]! * center[1] + composed[9]! * center[2] + composed[13]!;
+      const wz = composed[2]! * center[0] + composed[6]! * center[1] + composed[10]! * center[2] + composed[14]!;
+      let z = index;
+      if (view) {
+        // Positive depth = farther along the camera's -Z view axis.
+        z = -(view[2]! * wx + view[6]! * wy + view[10]! * wz + view[14]!);
+      } else if (camPos) {
+        const dx = wx - camPos[0];
+        const dy = wy - camPos[1];
+        const dz = wz - camPos[2];
+        z = dx * dx + dy * dy + dz * dz;
+      }
+      entries.push({
+        id: slot,
+        memberId: this.queryMemberIdAt(slot) ?? slot,
+        geometryId,
+        z,
+        order: index
+      });
+    }
+    if (!this.sortObjects || entries.length <= 1) {
+      return entries.map((entry) => entry.id);
+    }
+    if (this.customSortFn !== null) {
+      const allowed = new Set(entries.map((entry) => entry.id));
+      const mutableList: AuraBatchedSortEntry[] = entries.map(({ id, memberId, geometryId, z }) => ({ id, memberId, geometryId, z }));
+      this.customSortFn(mutableList, camera ?? {});
+      const out: number[] = [];
+      const seen = new Set<number>();
+      for (const entry of mutableList) {
+        if (!entry || !allowed.has(entry.id) || seen.has(entry.id)) continue;
+        seen.add(entry.id);
+        out.push(entry.id);
+      }
+      return out;
+    }
+    if (!view && !camPos) {
+      return entries.map((entry) => entry.id);
+    }
+    const transparent = camera?.transparent === true;
+    entries.sort((left, right) => {
+      const delta = transparent ? right.z - left.z : left.z - right.z;
+      if (delta !== 0 && Number.isFinite(delta)) return delta;
+      return left.order - right.order;
+    });
+    return entries.map((entry) => entry.id);
+  }
+
+  /**
    * Capture the logical inputs of a future synchronous loop before sorting,
    * callbacks or pool selection. Geometries remain borrowed and mutable;
    * consumers must check the recorded buffers, revisions, range and bounds
@@ -578,20 +857,26 @@ export class BatchedMeshState {
    * so consumers also need to compare the captured member values.
    */
   captureLoopMembers(nodeWorld: ArrayLike<number>, nodeId?: string, node?: BatchedLoopNodeMetadata, mountOwner: object = this.defaultLoopOwner,
-    readLiveNodeWorld?: () => ArrayLike<number> | undefined): readonly BatchedLoopMemberSnapshot[] {
+    readLiveNodeWorld?: () => ArrayLike<number> | undefined, sortCamera?: AuraBatchedSortCamera): readonly BatchedLoopMemberSnapshot[] {
     if (nodeWorld.length < 16) throw new RangeError("A batched loop node matrix requires 16 values.");
     const nodeMatrix = Array.from({ length: 16 }, (_, index) => nodeWorld[index]!);
     if (!nodeMatrix.every(Number.isFinite)) throw new RangeError("BATCH_LOOP_TRANSFORM_NONFINITE: node matrix must be finite.");
+    const effectiveFrustumCulled = node?.frustumCulled ?? (this.perObjectFrustumCulled ? undefined : false);
     const nodeMetadata = {
       castShadow: node?.castShadow ?? true,
       ...(node?.renderOrder === undefined ? {} : { renderOrder: node.renderOrder }),
-      ...(node?.frustumCulled === undefined ? {} : { frustumCulled: node.frustumCulled }),
+      ...(effectiveFrustumCulled === undefined ? {} : { frustumCulled: effectiveFrustumCulled }),
       ...(node?.layers === undefined ? {} : { layerMask: node.layers }),
       ...(node?.userData === undefined ? {} : { userData: node.userData })
     };
     const stateVersion = this.version;
+    const rawSlots = this.liveSlots();
+    const rawDrawIndexBySlot = new Map<number, number>();
+    rawSlots.forEach((slot, idx) => rawDrawIndexBySlot.set(slot, idx));
+    const effectiveSortCamera = sortCamera ? { ...sortCamera, nodeWorldMatrix: nodeMatrix } : (this.sortObjects && this.customSortFn ? { nodeWorldMatrix: nodeMatrix } : undefined);
+    const orderedSlots = effectiveSortCamera ? this.orderedLiveSlots(effectiveSortCamera) : rawSlots;
     const members: BatchedLoopMemberSnapshot[] = [];
-    for (const slot of this.liveSlots()) {
+    for (const slot of orderedSlots) {
       const geometryId = this.geometryIdAt(slot);
       const geometry = this.geometrySlots[geometryId];
       if (!geometry) continue;
@@ -637,7 +922,7 @@ export class BatchedMeshState {
         batchMemberLifetimeId,
         temporalObjectKey,
         geometryId,
-        drawIndex: members.length,
+        drawIndex: rawDrawIndexBySlot.get(slot) ?? members.length,
         sourceGeometry: geometry,
         sourceRange,
         sourceDrawRange,
@@ -654,10 +939,11 @@ export class BatchedMeshState {
       }));
     }
     const stateChanged = (): boolean => {
-      const currentSlots = this.liveSlots().filter((slot) => this.geometrySlots[this.geometryIdAt(slot)] !== undefined);
-      return this.version !== stateVersion || currentSlots.length !== members.length || members.some((member, index) => {
+      const expectedSlots = orderedSlots.filter((slot) => this.alive[slot] === 1 && this.visible[slot] === 1 && this.geometrySlots[this.geometryIdAt(slot)] !== undefined);
+      const currentLive = this.liveSlots().filter((slot) => this.geometrySlots[this.geometryIdAt(slot)] !== undefined);
+      return this.version !== stateVersion || expectedSlots.length !== members.length || (!effectiveSortCamera && currentLive.length !== members.length) || members.some((member, index) => {
         const slot = member.batchMemberSlot;
-        return currentSlots[index] !== slot || this.geometryIdAt(slot) !== member.geometryId || this.geometrySlots[member.geometryId] !== member.sourceGeometry
+        return expectedSlots[index] !== slot || this.geometryIdAt(slot) !== member.geometryId || this.geometrySlots[member.geometryId] !== member.sourceGeometry
           || this.queryMemberIdAt(slot) !== member.batchMemberLifetimeId || this.slotLifetimes[slot] === undefined
           || this.loopProducer.temporalKey(slot, mountOwner) !== member.temporalObjectKey
           || member.localMatrix.some((value, element) => !Object.is(value, this.matrices[slot * 16 + element]))
@@ -945,6 +1231,9 @@ export class BatchedMeshState {
     this.visible[slot] = 1;
     this.slotLifetimes[slot] = Object.freeze({});
     this.geometryIds[slot] = geometryId;
+    this.baseGeometryIds[slot] = geometryId;
+    this.lodLevelIndices[slot] = 0;
+    this.morphInfluences[slot] = undefined;
     this.matrices.set(IDENTITY_MATRIX, slot * 16);
     this.colors.set([1, 1, 1, 1], slot * 4);
     this.liveCount += 1;
@@ -961,6 +1250,8 @@ export class BatchedMeshState {
     if (this.alive[index] === 1) {
       this.alive[index] = 0;
       this.slotLifetimes[index] = undefined;
+      this.morphInfluences[index] = undefined;
+      this.lodLevelIndices[index] = 0;
       this.releaseQueryMemberId(index);
       this.liveCount -= 1;
       this.version += 1;
@@ -1042,6 +1333,220 @@ export class BatchedMeshState {
     this.visible[index] = visible ? 1 : 0;
     this.version += 1;
     this.boundsCache = null;
+  }
+
+  /* ---- per-instance morphing (R187-411) ---- */
+
+  /** True when at least one live slot has non-empty per-instance morph weights. */
+  hasAnyMorphInfluences(): boolean {
+    const limit = this.instanced ? this.instancedCount : this.capacity;
+    for (let i = 0; i < limit; i += 1) {
+      if (this.alive[i] === 1 && this.morphInfluences[i] !== undefined) return true;
+    }
+    return false;
+  }
+
+  /**
+   * Set per-instance morph target influences (three.js `InstancedMesh.setMorphAt`).
+   * Accepts a weight array, `{ morphTargetInfluences }`, or `null` to clear.
+   */
+  setMorphAt(target: AuraBatchedMemberTarget, input: AuraInstanceMorphInput): void {
+    const index = this.requireSlot(target);
+    const lifetime = this.instanced ? undefined : this.slotLifetimes[index];
+    const raw = input === null
+      ? null
+      : (Array.isArray(input) || input instanceof Float32Array)
+        ? (input as ArrayLike<number>)
+        : "morphTargetInfluences" in input
+          ? (input.morphTargetInfluences ?? null)
+          : (input as ArrayLike<number>);
+    if (raw === null || raw.length === 0) {
+      if (lifetime !== undefined) this.assertMemberStillLive(index, lifetime);
+      this.morphInfluences[index] = undefined;
+      this.boundsCache = null;
+      this.version += 1;
+      return;
+    }
+    const weights = new Float32Array(raw.length);
+    for (let i = 0; i < raw.length; i += 1) {
+      const value = Number(raw[i]);
+      if (!Number.isFinite(value)) {
+        throw new RangeError(`setMorphAt weight[${i}] must be finite, got ${String(raw[i])}.`);
+      }
+      weights[i] = value;
+    }
+    if (lifetime !== undefined) this.assertMemberStillLive(index, lifetime);
+    this.morphInfluences[index] = weights;
+    this.boundsCache = null;
+    this.version += 1;
+  }
+
+  /**
+   * Read per-instance morph target influences (three.js `InstancedMesh.getMorphAt`).
+   * When `out` is `{ morphTargetInfluences }`, writes into `out.morphTargetInfluences`.
+   */
+  getMorphAt(reference: AuraBatchedMemberTarget, out?: AuraInstanceMorphOutput): Float32Array | number[] | undefined {
+    const index = this.requireSlot(reference);
+    const lifetime = this.instanced ? undefined : this.slotLifetimes[index];
+    const stored = this.morphInfluences[index];
+    if (lifetime !== undefined) this.assertMemberStillLive(index, lifetime);
+    if (!stored) {
+      if (out === undefined) return undefined;
+      if (Array.isArray(out)) {
+        out.length = 0;
+        return out;
+      }
+      if (out instanceof Float32Array) {
+        out.fill(0);
+        return out;
+      }
+      out.morphTargetInfluences = [];
+      return out.morphTargetInfluences;
+    }
+    if (out === undefined) return stored.slice();
+    if (out instanceof Float32Array) {
+      out.set(stored.subarray(0, Math.min(stored.length, out.length)));
+      if (stored.length < out.length) out.fill(0, stored.length);
+      return out;
+    }
+    if (Array.isArray(out)) {
+      out.length = stored.length;
+      for (let i = 0; i < stored.length; i += 1) out[i] = stored[i]!;
+      return out;
+    }
+    const arr = Array.from(stored);
+    out.morphTargetInfluences = arr;
+    return arr;
+  }
+
+  /** Internal fast-path accessor for per-slot morph weights (read-only view). */
+  morphInfluencesAt(slot: number): Float32Array | undefined {
+    return this.morphInfluences[slot];
+  }
+
+  /* ---- per-instance LOD (R187-411) ---- */
+
+  /** Configured per-instance LOD levels sorted by ascending `maxDistance`. */
+  get lodLevels(): readonly AuraResolvedInstanceLodLevel[] {
+    return this.lodTable;
+  }
+
+  /**
+   * Configure per-instance LOD levels. Each level registers its geometry in this
+   * batch's pool; `updateLodForCamera` (or explicit `setLodAt`) switches each
+   * instance's active `geometryId` independently. Pass `null` to clear LOD.
+   */
+  setLodLevels(config: AuraInstanceLodConfig | null): this {
+    this.assertLive();
+    if (config === null || config.levels.length === 0) {
+      this.lodTable = [];
+      this.lodHysteresisValue = 0;
+      for (let slot = 0; slot < this.capacity; slot += 1) {
+        this.lodLevelIndices[slot] = 0;
+        if (this.alive[slot] === 1) {
+          this.geometryIds[slot] = this.baseGeometryIds[slot] ?? 0;
+        }
+      }
+      this.boundsCache = null;
+      this.version += 1;
+      return this;
+    }
+    const hysteresis = config.hysteresis ?? 0;
+    if (!Number.isFinite(hysteresis) || hysteresis < 0) {
+      throw new RangeError(`LOD hysteresis must be a non-negative finite number, got ${String(hysteresis)}.`);
+    }
+    const sorted = [...config.levels].map((level, index) => {
+      if (typeof level.maxDistance !== "number" || Number.isNaN(level.maxDistance) || level.maxDistance < 0) {
+        throw new RangeError(`LOD level ${index} maxDistance must be a non-negative number (or Infinity).`);
+      }
+      return level;
+    }).sort((a, b) => a.maxDistance - b.maxDistance);
+    const resolved: AuraResolvedInstanceLodLevel[] = [];
+    for (let i = 0; i < sorted.length; i += 1) {
+      const level = sorted[i]!;
+      const geometryId = i === 0 && this.instanced && this.geometrySlots[0] !== undefined
+        ? (this.setGeometryAt(0, level.geometry), 0)
+        : this.addGeometry(level.geometry);
+      resolved.push(Object.freeze({ geometryId, maxDistance: level.maxDistance }));
+    }
+    this.lodTable = resolved;
+    this.lodHysteresisValue = hysteresis;
+    for (let slot = 0; slot < this.capacity; slot += 1) {
+      if (this.alive[slot] === 1) {
+        this.lodLevelIndices[slot] = 0;
+        this.geometryIds[slot] = resolved[0]!.geometryId;
+      }
+    }
+    this.boundsCache = null;
+    this.version += 1;
+    return this;
+  }
+
+  /** Explicitly assign a live instance to a configured LOD level index. */
+  setLodAt(target: AuraBatchedMemberTarget, levelIndex: number): void {
+    const index = this.requireSlot(target);
+    if (this.lodTable.length === 0) {
+      throw new RangeError("setLodAt requires LOD levels configured via setLodLevels.");
+    }
+    if (!Number.isInteger(levelIndex) || levelIndex < 0 || levelIndex >= this.lodTable.length) {
+      throw new RangeError(`LOD level index ${levelIndex} out of range 0..${this.lodTable.length - 1}.`);
+    }
+    this.lodLevelIndices[index] = levelIndex;
+    this.geometryIds[index] = this.lodTable[levelIndex]!.geometryId;
+    this.boundsCache = null;
+    this.version += 1;
+  }
+
+  /** Current LOD level index for a live instance (0 when no LOD table is configured). */
+  getLodAt(reference: AuraBatchedMemberTarget): number {
+    const index = this.requireSlot(reference);
+    return this.lodLevelIndices[index] ?? 0;
+  }
+
+  /**
+   * Select each live instance's LOD level based on its world distance to
+   * `cameraPosition`, applying the configured hysteresis band. Returns the
+   * number of instances whose LOD level changed.
+   */
+  updateLodForCamera(cameraPosition: readonly [number, number, number], nodeWorldMatrix?: ArrayLike<number>): number {
+    this.assertLive();
+    if (this.lodTable.length === 0) return 0;
+    const nodeWorld = nodeWorldMatrix && nodeWorldMatrix.length >= 16 ? nodeWorldMatrix : undefined;
+    const hysteresis = this.lodHysteresisValue;
+    const limit = this.instanced ? this.instancedCount : this.capacity;
+    let changed = 0;
+    for (let slot = 0; slot < limit; slot += 1) {
+      if (this.alive[slot] !== 1) continue;
+      const offset = slot * 16;
+      const local = this.matrices.subarray(offset, offset + 16);
+      const composed = nodeWorld ? multiplyMat4(nodeWorld, local) : local;
+      const dx = composed[12]! - cameraPosition[0];
+      const dy = composed[13]! - cameraPosition[1];
+      const dz = composed[14]! - cameraPosition[2];
+      const distance = Math.hypot(dx, dy, dz);
+      const previous = Math.min(this.lodLevelIndices[slot] ?? 0, this.lodTable.length - 1);
+      let next = this.lodTable.length - 1;
+      for (let level = 0; level < this.lodTable.length; level += 1) {
+        const threshold = this.lodTable[level]!.maxDistance;
+        // Hysteresis: stepping down in detail requires exceeding threshold + h;
+        // stepping up in detail requires dropping below threshold - h.
+        const effectiveThreshold = level >= previous ? threshold + hysteresis : Math.max(0, threshold - hysteresis);
+        if (distance <= effectiveThreshold) {
+          next = level;
+          break;
+        }
+      }
+      if (next !== previous || this.geometryIds[slot] !== this.lodTable[next]!.geometryId) {
+        this.lodLevelIndices[slot] = next;
+        this.geometryIds[slot] = this.lodTable[next]!.geometryId;
+        changed += 1;
+      }
+    }
+    if (changed > 0) {
+      this.boundsCache = null;
+      this.version += 1;
+    }
+    return changed;
   }
 
   /** three.js `InstancedMesh.count` setter — clamps the instanced draw bound. */
@@ -1190,8 +1695,11 @@ export class BatchedMeshState {
       if (!geometry) continue;
       const m = this.matrices;
       const o = slot * 16;
-      const bounds = geometry.bounds;
-      sources.set(geometry, bounds);
+      const slotMorph = this.morphInfluences[slot];
+      const bounds = slotMorph && geometry.morphTargets?.length
+        ? computeMorphTargetWeightedBounds(geometry, geometryMorphTargetsToDeltas(geometry), Array.from(slotMorph))
+        : geometry.bounds;
+      sources.set(geometry, geometry.bounds);
       const { min: gMin, max: gMax } = bounds;
       for (let cx = 0; cx < 8; cx += 1) {
         const x = (cx & 1) ? gMax[0] : gMin[0];
@@ -1222,6 +1730,9 @@ export class BatchedMeshState {
     this.alive.fill(0);
     this.visible.fill(0);
     this.slotLifetimes.fill(undefined);
+    this.morphInfluences.fill(undefined);
+    this.lodLevelIndices.fill(0);
+    this.lodTable = [];
     this.queryMemberIds.fill(undefined);
     this.queryMemberSlots.clear();
     this.liveCount = 0;
@@ -1299,7 +1810,9 @@ export function batchedStateForNode(node: AuraBatchedNode): BatchedMeshState {
     capacity: node.maxInstances,
     ...(node.maxVertices !== undefined ? { maxVertices: node.maxVertices } : {}),
     ...(node.maxIndices !== undefined ? { maxIndices: node.maxIndices } : {}),
-    ...(node.multiDraw !== undefined ? { mode: node.multiDraw } : {})
+    ...(node.multiDraw !== undefined ? { mode: node.multiDraw } : {}),
+    ...(node.sortObjects !== undefined ? { sortObjects: node.sortObjects } : {}),
+    ...(node.perObjectFrustumCulled !== undefined ? { perObjectFrustumCulled: node.perObjectFrustumCulled } : {})
   });
   for (const input of node.geometries ?? []) state.addGeometry(input);
   if (state.geometryCount === 0) state.addGeometry("box");

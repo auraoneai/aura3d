@@ -124,11 +124,12 @@ export function clearPrimitiveGeometryCache(): void {
 /** Copy all present packed channels; a cached template must never alias its source. */
 function copyTemplateMorphTarget(target: GeometryMorphTarget, vertexCount: number): GeometryMorphTarget {
   if (!target || typeof target !== "object") throw new TypeError("Primitive template has an invalid morph target.");
-  const copy = (channel: GeometryMorphTarget["positions"], label: string): Float32Array | number[] => {
+  const copy = (channel: GeometryMorphTarget["positions"], label: string, allowVec4 = false): Float32Array | number[] => {
     if (!(channel instanceof Float32Array) && !Array.isArray(channel)) {
       throw new TypeError(`Primitive template morph ${label} must be a packed float array.`);
     }
-    if (channel.length !== vertexCount * 3) {
+    const validLength = channel.length === vertexCount * 3 || (allowVec4 && channel.length === vertexCount * 4);
+    if (!validLength) {
       throw new Error(`Primitive template morph ${label} count does not match the vertex count.`);
     }
     const result = channel instanceof Float32Array ? new Float32Array(channel.length) : new Array<number>(channel.length);
@@ -141,12 +142,13 @@ function copyTemplateMorphTarget(target: GeometryMorphTarget, vertexCount: numbe
     }
     return result;
   };
-  const { positions: sourcePositions, normals: sourceNormals, tangents: sourceTangents, ...metadata } = target;
+  const { positions: sourcePositions, normals: sourceNormals, tangents: sourceTangents, colors: sourceColors, ...metadata } = target;
   return {
     ...metadata,
     positions: copy(sourcePositions, "position"),
     ...(sourceNormals === undefined ? {} : { normals: copy(sourceNormals, "normal") }),
-    ...(sourceTangents === undefined ? {} : { tangents: copy(sourceTangents, "tangent") })
+    ...(sourceTangents === undefined ? {} : { tangents: copy(sourceTangents, "tangent") }),
+    ...(sourceColors === undefined ? {} : { colors: copy(sourceColors, "color", true) })
   };
 }
 
@@ -177,7 +179,8 @@ function snapshotTemplate(source: Geometry): PrimitiveTemplate {
     + attributes.length * 128 + streams.length * 64 + (groups?.length ?? 0) * 32
     + (morphTargets?.reduce((sum, target) => sum + 64 + morphChannelBytes(target.positions)
       + (target.normals === undefined ? 0 : morphChannelBytes(target.normals))
-      + (target.tangents === undefined ? 0 : morphChannelBytes(target.tangents)), 0) ?? 0) + 256;
+      + (target.tangents === undefined ? 0 : morphChannelBytes(target.tangents))
+      + (target.colors === undefined ? 0 : morphChannelBytes(target.colors)), 0) ?? 0) + 256;
   return { attributes, streams, vertexStreams, indices, topology: source.topology, bounds, groups, drawRange, morphTargets, byteSize };
 }
 

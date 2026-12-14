@@ -466,6 +466,8 @@ export interface GLTFMorphTargetAsset {
   readonly positions: readonly (readonly [number, number, number])[];
   readonly normals: readonly (readonly [number, number, number])[];
   readonly tangents: readonly (readonly [number, number, number])[];
+  /** Per-vertex RGB or RGBA color deltas (`COLOR_0` morph target attribute). */
+  readonly colors?: readonly (readonly [number, number, number] | readonly [number, number, number, number])[];
 }
 
 /** Size and local-space bounding box of one mesh primitive. `indexCount` is 0 for a primitive without indices. */
@@ -1972,6 +1974,7 @@ function readMorphTargets(
     const positions = readOptionalAccessor(json, buffers, target.POSITION, accessorCache);
     const normals = readOptionalAccessor(json, buffers, target.NORMAL, accessorCache);
     const tangents = readOptionalAccessor(json, buffers, target.TANGENT, accessorCache);
+    const colors = readOptionalAccessor(json, buffers, target.COLOR_0, accessorCache);
     if (positions.length > 0 && positions.length !== vertexCount) {
       throw new Error(`glTF mesh ${meshIndex} primitive ${primitiveIndex} morph target ${targetIndex} POSITION count mismatch`);
     }
@@ -1981,12 +1984,21 @@ function readMorphTargets(
     if (tangents.length > 0 && tangents.length !== vertexCount) {
       throw new Error(`glTF mesh ${meshIndex} primitive ${primitiveIndex} morph target ${targetIndex} TANGENT count mismatch`);
     }
+    if (colors.length > 0 && colors.length !== vertexCount) {
+      throw new Error(`glTF mesh ${meshIndex} primitive ${primitiveIndex} morph target ${targetIndex} COLOR_0 count mismatch`);
+    }
     const name = targetNames[targetIndex];
+    const mappedColors = colors.length > 0
+      ? colors.map((color) => (color.length >= 4
+        ? [color[0] ?? 0, color[1] ?? 0, color[2] ?? 0, color[3] ?? 0] as const
+        : [color[0] ?? 0, color[1] ?? 0, color[2] ?? 0] as const))
+      : undefined;
     return {
       ...(typeof name === "string" && name.length > 0 ? { name } : {}),
       positions: positions.map((position) => [position[0] ?? 0, position[1] ?? 0, position[2] ?? 0] as const),
       normals: normals.map((normal) => [normal[0] ?? 0, normal[1] ?? 0, normal[2] ?? 0] as const),
-      tangents: tangents.map((tangent) => [tangent[0] ?? 0, tangent[1] ?? 0, tangent[2] ?? 0] as const)
+      tangents: tangents.map((tangent) => [tangent[0] ?? 0, tangent[1] ?? 0, tangent[2] ?? 0] as const),
+      ...(mappedColors ? { colors: mappedColors } : {})
     };
   });
 }
@@ -2012,7 +2024,7 @@ function validateMorphTargetDescriptor(
     throw new Error(`glTF mesh ${meshIndex} primitive ${primitiveIndex} morph target ${targetIndex} must be an object`);
   }
   for (const key of Object.keys(target)) {
-    if (key !== "POSITION" && key !== "NORMAL" && key !== "TANGENT") {
+    if (key !== "POSITION" && key !== "NORMAL" && key !== "TANGENT" && key !== "COLOR_0") {
       throw new Error(`glTF mesh ${meshIndex} primitive ${primitiveIndex} morph target ${targetIndex} attribute ${key} is unsupported`);
     }
     const accessorIndex = target[key];

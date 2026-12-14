@@ -855,8 +855,14 @@ function queryNodeMesh(node: AuraSceneNode, world: Float32Array, origin: AuraVec
       const batchMemberId = batch.queryMemberIdAt(slot);
       if (!batch.instanced && batchMemberId === undefined) continue;
       const matrix = combine(world, batch.matrices.slice(slot * 16, slot * 16 + 16));
+      const slotMorph = batch.morphInfluencesAt(slot);
+      const morph = slotMorph && geometry.morphTargets?.length && slotMorph.some((w) => w !== 0)
+        ? geometry.morphTargets.map((target) => ({ positions: target.positions }))
+        : undefined;
+      const morphWeights = morph ? geometry.morphTargets!.map((_, idx) => slotMorph![idx] ?? 0) : undefined;
       hits.push(...intersectGeometry(geometry, matrix, origin, direction, near, far, {
         nodeName: node.name, nodeId, side: sideForMatrix(side, matrix),
+        ...(morph && morphWeights ? { morph, morphWeights } : {}),
         ...(batch.instanced ? { instanceId: slot } : {
           batchId: batch.id, batchMemberId, batchStateToken: batch.memberReferenceToken, batchMemberSlot: slot
         })

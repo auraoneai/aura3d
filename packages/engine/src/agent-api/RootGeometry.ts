@@ -32,6 +32,8 @@ export interface AuraGeometryMorphTargetSpec {
   readonly normals?: Float32Array | readonly number[];
   /** Optional per-vertex tangent deltas, packed as xyz components. */
   readonly tangents?: Float32Array | readonly number[];
+  /** Optional per-vertex RGB (3 per vertex) or RGBA (4 per vertex) color deltas. */
+  readonly colors?: Float32Array | readonly number[];
 }
 
 /** Typed components accepted for a custom vertex attribute. */
@@ -839,7 +841,8 @@ export function applyAuraGeometryMatrix4(spec: AuraCustomGeometrySpec, matrix: r
       ...target,
       positions: transformPositions(target.positions, false),
       ...(target.normals !== undefined ? { normals: transformMorphNormals(target.normals) } : {}),
-      ...(target.tangents !== undefined ? { tangents: transformMorphTangents(target.tangents) } : {})
+      ...(target.tangents !== undefined ? { tangents: transformMorphTangents(target.tangents) } : {}),
+      ...(target.colors !== undefined ? { colors: Float32Array.from(target.colors) } : {})
     })) } : {}),
     bounds
   };
@@ -898,12 +901,16 @@ export function auraGeometryToNonIndexed(spec: AuraCustomGeometrySpec): AuraCust
     ...(normalized.uv1s ? { uv1s: expand(normalized.uv1s, 2)! } : {}),
     ...(normalized.colors ? { colors: expand(normalized.colors, 4)! } : {}),
     ...(attributes ? { attributes } : {}),
-    ...(spec.morphTargets ? { morphTargets: spec.morphTargets.map((target) => ({
-      ...target,
-      positions: expand(target.positions, 3)!,
-      ...(target.normals !== undefined ? { normals: expand(target.normals, 3)! } : {}),
-      ...(target.tangents !== undefined ? { tangents: expand(target.tangents, 3)! } : {})
-    })) } : {}),
+    ...(spec.morphTargets ? { morphTargets: spec.morphTargets.map((target) => {
+      const colorStride = target.colors && normalized.vertexCount > 0 && target.colors.length === normalized.vertexCount * 4 ? 4 : 3;
+      return {
+        ...target,
+        positions: expand(target.positions, 3)!,
+        ...(target.normals !== undefined ? { normals: expand(target.normals, 3)! } : {}),
+        ...(target.tangents !== undefined ? { tangents: expand(target.tangents, 3)! } : {}),
+        ...(target.colors !== undefined ? { colors: expand(target.colors, colorStride)! } : {})
+      };
+    }) } : {}),
     indices: []
   };
 }
@@ -940,9 +947,18 @@ export function mergeAuraGeometries(specs: readonly AuraCustomGeometrySpec[]): A
       throw geometryOperationError("AURA_GEOMETRY_INCOMPATIBLE", "morphTargets", "mergeAuraGeometries requires matching morph target counts and names.");
     }
     for (let target = 0; target < targetCount; target += 1) {
-      for (const key of ["normals", "tangents"] as const) {
+      for (const key of ["normals", "tangents", "colors"] as const) {
         if ((spec.morphTargets![target]![key] !== undefined) !== (specs[0]!.morphTargets![target]![key] !== undefined)) {
           throw geometryOperationError("AURA_GEOMETRY_INCOMPATIBLE", `morphTargets[${target}].${key}`, `mergeAuraGeometries requires matching morph ${key} channels.`);
+        }
+      }
+      const firstColors = specs[0]!.morphTargets![target]!.colors;
+      const specColors = spec.morphTargets![target]!.colors;
+      if (firstColors && specColors) {
+        const firstStride = firstColors.length / first.vertexCount;
+        const specStride = specColors.length / entry.vertexCount;
+        if (firstStride !== specStride) {
+          throw geometryOperationError("AURA_GEOMETRY_INCOMPATIBLE", `morphTargets[${target}].colors`, "mergeAuraGeometries requires matching morph color component counts (RGB vs RGBA).");
         }
       }
     }
@@ -959,12 +975,16 @@ export function mergeAuraGeometries(specs: readonly AuraCustomGeometrySpec[]): A
     const entry = specs[0]!.attributes![name]!;
     attributes[name] = { itemSize: entry.itemSize, data: allocateCustomData(entry.data, totalVertices * entry.itemSize), ...(entry.normalized !== undefined ? { normalized: entry.normalized } : {}) };
   }
-  const morphTargets = specs[0]!.morphTargets?.map((target) => ({
-    ...(target.name !== undefined ? { name: target.name } : {}),
-    positions: new Float32Array(totalVertices * 3),
-    ...(target.normals !== undefined ? { normals: new Float32Array(totalVertices * 3) } : {}),
-    ...(target.tangents !== undefined ? { tangents: new Float32Array(totalVertices * 3) } : {})
-  }));
+  const morphTargets = specs[0]!.morphTargets?.map((target) => {
+    const colorStride = target.colors && first.vertexCount > 0 && target.colors.length === first.vertexCount * 4 ? 4 : 3;
+    return {
+      ...(target.name !== undefined ? { name: target.name } : {}),
+      positions: new Float32Array(totalVertices * 3),
+      ...(target.normals !== undefined ? { normals: new Float32Array(totalVertices * 3) } : {}),
+      ...(target.tangents !== undefined ? { tangents: new Float32Array(totalVertices * 3) } : {}),
+      ...(target.colors !== undefined ? { colors: new Float32Array(totalVertices * colorStride) } : {})
+    };
+  });
   const withIndex = normalized.some((entry) => entry.indices !== undefined);
   const indices: number[] = [];
   const groups: AuraGeometryGroupSpec[] = [];
@@ -987,6 +1007,10 @@ export function mergeAuraGeometries(specs: readonly AuraCustomGeometrySpec[]): A
       destination.positions.set(source.positions, vertexCursor * 3);
       if (destination.normals) destination.normals.set(source.normals!, vertexCursor * 3);
       if (destination.tangents) destination.tangents.set(source.tangents!, vertexCursor * 3);
+      if (destination.colors) {
+        const colorStride = destination.colors.length / totalVertices;
+        destination.colors.set(source.colors!, vertexCursor * colorStride);
+      }
     }
     const count = entry.indices?.length ?? entry.vertexCount;
     if (withIndex) {

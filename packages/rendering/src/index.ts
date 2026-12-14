@@ -463,6 +463,7 @@ export { sortRenderItems, sortRenderQueueItems } from "./performance/RenderItemS
 export type {
   SortableRenderItem,
   RenderQueueBucket,
+  RenderQueueComparator,
   RenderQueuePlan,
   RenderQueueSortDiagnostics,
   RenderQueueSortItem,

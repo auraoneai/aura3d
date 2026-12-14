@@ -13,6 +13,7 @@ export interface MorphTargetBase {
   readonly positions: Float32Array | readonly number[];
   readonly normals?: Float32Array | readonly number[];
   readonly tangents?: Float32Array | readonly number[];
+  readonly colors?: Float32Array | readonly number[];
 }
 
 function combine(
@@ -32,7 +33,8 @@ function convert(base: MorphTargetBase, targets: readonly GeometryMorphTarget[],
     ...(target.name === undefined ? {} : { name: target.name }),
     positions: combine("positions", target.positions, base.positions, sign, index),
     ...(target.normals === undefined ? {} : { normals: combine("normals", target.normals, base.normals, sign, index) }),
-    ...(target.tangents === undefined ? {} : { tangents: combine("tangents", target.tangents, base.tangents, sign, index) })
+    ...(target.tangents === undefined ? {} : { tangents: combine("tangents", target.tangents, base.tangents, sign, index) }),
+    ...(target.colors === undefined ? {} : { colors: combine("colors", target.colors, base.colors, sign, index) })
   }));
 }
 

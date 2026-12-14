@@ -1130,11 +1130,14 @@ fn generatedSkin4(joints: vec4f, weights: vec4f) -> mat4x4f {
     + generatedBone(joints.z) * weights.z + generatedBone(joints.w) * weights.w;
 }` : "";
   const morphWgsl = mode.morph ? `@group(0) @binding(49) var u_morphTextureTexture: texture_2d_array<f32>;
-fn generatedMorphFetch(vertex: u32, targetLayer: i32, attributeOffset: i32) -> vec3f {
+fn generatedMorphFetch4(vertex: u32, targetLayer: i32, attributeOffset: i32) -> vec4f {
   let width = i32(material.morph.y + 0.5);
   let index = i32(vertex) * i32(material.morph.x + 0.5) + attributeOffset;
   let y = index / width; let x = index - y * width;
-  return textureLoad(u_morphTextureTexture, vec2i(x, y), targetLayer, 0).xyz;
+  return textureLoad(u_morphTextureTexture, vec2i(x, y), targetLayer, 0);
+}
+fn generatedMorphFetch(vertex: u32, targetLayer: i32, attributeOffset: i32) -> vec3f {
+  return generatedMorphFetch4(vertex, targetLayer, attributeOffset).xyz;
 }` : "";
   const vertex = `${MATERIAL_STRUCT}\n${FRAME_STRUCT}\n${ZERO_TO_ONE_PROJECTION_WGSL}\n${skinningWgsl}\n${morphWgsl}\n${mode.wind ? GENERATED_WIND_WGSL : ""}${standardSlotVertexDeclarationsWgsl(slots)}
 struct VertexOutput { @builtin(position) position: vec4f, @location(0) worldPosition: vec3f, @location(1) normal: vec3f, ${mode.uv0 ? "@location(2) uv: vec2f," : ""} ${mode.uv1 ? "@location(3) uv1: vec2f," : ""} ${mode.anisotropy || mode.tangent ? "@location(4) tangent: vec4f," : ""} ${instanceStream ? "@location(5) instanceColor: vec4f," : ""} ${instanceVolumeVaryings} ${f.vertexColors ? "@location(9) color: vec4f," : ""} ${clipping ? "@location(10) clipLocal: vec3f," : ""} };
@@ -1154,6 +1157,7 @@ fn generatedWorldNormal(normal: vec3f, transform: mat4x4f) -> vec3f {
   var output: VertexOutput;
   var deformedPosition = position; var deformedNormal = normal;
   ${mode.tangent ? "var deformedTangent = tangent;" : ""}
+  ${f.vertexColors ? "var deformedColor = color;" : ""}
   ${mode.morph ? `for (var i = 0u; i < ${mode.morph.maxActive}u; i += 1u) {
     if (i >= u32(material.morph.z)) { break; }
     let targetLayer = i32(material.morphIndices[i / 4u][i % 4u] + 0.5);
@@ -1161,6 +1165,7 @@ fn generatedWorldNormal(normal: vec3f, transform: mat4x4f) -> vec3f {
     deformedPosition += generatedMorphFetch(vertexIndex, targetLayer, 0) * weight;
     ${mode.morph.normals ? "deformedNormal += generatedMorphFetch(vertexIndex, targetLayer, 1) * weight;" : ""}
     ${mode.morph.tangents ? "deformedTangent = vec4f(deformedTangent.xyz + generatedMorphFetch(vertexIndex, targetLayer, 2) * weight, deformedTangent.w);" : ""}
+    ${f.vertexColors ? "if (material.morph.x > 3.5) { deformedColor += generatedMorphFetch4(vertexIndex, targetLayer, 3) * weight; }" : ""}
   }` : ""}
   ${mode.skinning ? `let weightSum = dot(weights, vec4f(1.0))${mode.skinning === 8 ? " + dot(weights1, vec4f(1.0))" : ""};
   if (weightSum > 0.0001) {
@@ -1179,7 +1184,7 @@ fn generatedWorldNormal(normal: vec3f, transform: mat4x4f) -> vec3f {
   ${clipping ? "output.clipLocal = (material.geometry * vec4f(deformedPosition, 1.0)).xyz;" : ""}
   output.normal = generatedWorldNormal(deformedNormal, localTransform);
   ${mode.uv0 ? "output.uv = uv;" : ""} ${mode.uv1 ? "output.uv1 = uv1;" : ""}
-  ${f.vertexColors ? "output.color = color;" : ""}
+  ${f.vertexColors ? "output.color = deformedColor;" : ""}
   ${instanceStream ? "output.instanceColor = instanceColor;" : ""}
   ${instanceVolume ? "let volumeWorld = material.model * localTransform; output.volume0 = volumeWorld[0].xyz; output.volume1 = volumeWorld[1].xyz; output.volume2 = volumeWorld[2].xyz;" : ""}
   ${mode.anisotropy || mode.tangent ? mode.tangent ? `let tangentMatrix = material.model * localTransform;

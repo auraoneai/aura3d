@@ -30,6 +30,8 @@ export interface GeometryMorphTarget {
   readonly positions: Float32Array | readonly number[];
   readonly normals?: Float32Array | readonly number[];
   readonly tangents?: Float32Array | readonly number[];
+  /** Per-vertex RGB (3 * vertexCount) or RGBA (4 * vertexCount) color deltas. */
+  readonly colors?: Float32Array | readonly number[];
 }
 
 export interface CylinderGeometryOptions {

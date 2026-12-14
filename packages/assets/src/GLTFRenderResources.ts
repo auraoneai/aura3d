@@ -882,7 +882,8 @@ export async function createGLTFRenderResources(
           ...(target.name ? { name: target.name } : {}),
           positions: target.positions,
           normals: target.normals,
-          tangents: target.tangents
+          tangents: target.tangents,
+          ...(target.colors && target.colors.length > 0 ? { colors: target.colors } : {})
         })));
       }
     }

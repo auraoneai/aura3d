@@ -12,10 +12,21 @@ export interface RenderQueueSortItem<T = unknown> {
   readonly blendRank?: number;
 }
 
-export interface RenderQueueSortOptions {
+export type RenderQueueComparator<T = unknown> = (
+  left: RenderQueueSortItem<T>,
+  right: RenderQueueSortItem<T>
+) => number;
+
+export interface RenderQueueSortOptions<T = unknown> {
   readonly transparentBackToFront?: boolean;
   readonly opaqueFrontToBack?: boolean;
   readonly groupOpaqueByPipeline?: boolean;
+  /** When `false`, preserve submission order instead of sorting (three.js `renderer.sortObjects`). Defaults to `true`. */
+  readonly sortObjects?: boolean;
+  /** Custom comparator for non-transparent buckets (three.js `setOpaqueSort`). Ties fall back to submission order. */
+  readonly opaqueSort?: RenderQueueComparator<T> | null;
+  /** Custom comparator for the transparent bucket (three.js `setTransparentSort`). Ties fall back to submission order. */
+  readonly transparentSort?: RenderQueueComparator<T> | null;
 }
 
 export interface RenderQueuePlan<T = unknown> {
@@ -46,51 +57,67 @@ export interface RenderQueueSortDiagnostics {
  */
 export function sortRenderQueueItems<T>(
   items: readonly RenderQueueSortItem<T>[],
-  options: RenderQueueSortOptions = {}
+  options: RenderQueueSortOptions<T> = {}
 ): RenderQueuePlan<T> {
+  const sortObjects = options.sortObjects ?? true;
   const opaqueFrontToBack = options.opaqueFrontToBack ?? true;
   const transparentBackToFront = options.transparentBackToFront ?? true;
   const groupOpaqueByPipeline = options.groupOpaqueByPipeline ?? false;
+  const opaqueSort = options.opaqueSort ?? null;
+  const transparentSort = options.transparentSort ?? null;
   const decorated = items.map((entry, index) => {
     validateRenderQueueItem(entry, index);
     return { ...entry, index };
   });
 
-  decorated.sort((left, right) => {
-    const orderDelta = (left.renderOrder ?? 0) - (right.renderOrder ?? 0);
-    if (orderDelta !== 0) return orderDelta;
+  if (sortObjects) {
+    decorated.sort((left, right) => {
+      const orderDelta = (left.renderOrder ?? 0) - (right.renderOrder ?? 0);
+      if (orderDelta !== 0) return orderDelta;
 
-    const bucketDelta = bucketRank(left.bucket) - bucketRank(right.bucket);
-    if (bucketDelta !== 0) return bucketDelta;
+      const bucketDelta = bucketRank(left.bucket) - bucketRank(right.bucket);
+      if (bucketDelta !== 0) return bucketDelta;
 
-    if (left.bucket === "transparent" || right.bucket === "transparent") {
-      // C-04: additive/multiply draw after the back-to-front alpha group.
-      const rankDelta = (left.blendRank ?? 0) - (right.blendRank ?? 0);
-      if (rankDelta !== 0) return rankDelta;
-      if (transparentBackToFront && (left.blendRank ?? 0) === 0) {
-        const depthDelta = right.depth - left.depth;
+      if (left.bucket === "transparent" || right.bucket === "transparent") {
+        if (transparentSort) {
+          const customDelta = transparentSort(left, right);
+          if (Number.isFinite(customDelta) && customDelta !== 0) return customDelta;
+          return left.index - right.index;
+        }
+        // C-04: additive/multiply draw after the back-to-front alpha group.
+        const rankDelta = (left.blendRank ?? 0) - (right.blendRank ?? 0);
+        if (rankDelta !== 0) return rankDelta;
+        if (transparentBackToFront && (left.blendRank ?? 0) === 0) {
+          const depthDelta = right.depth - left.depth;
+          if (depthDelta !== 0) return depthDelta;
+        }
+        return left.index - right.index;
+      }
+
+      if (opaqueSort) {
+        const customDelta = opaqueSort(left, right);
+        if (Number.isFinite(customDelta) && customDelta !== 0) return customDelta;
+        return left.index - right.index;
+      }
+
+      if (groupOpaqueByPipeline) {
+        const pipelineDelta = pipelineKey(left).localeCompare(pipelineKey(right));
+        if (pipelineDelta !== 0) return pipelineDelta;
+      }
+
+      if (opaqueFrontToBack) {
+        const depthDelta = left.depth - right.depth;
         if (depthDelta !== 0) return depthDelta;
       }
+
+      if (!groupOpaqueByPipeline && opaqueFrontToBack) {
+        const pipelineDelta = pipelineKey(left).localeCompare(pipelineKey(right));
+        if (pipelineDelta !== 0 && left.depth === right.depth) return pipelineDelta;
+      }
+
       return left.index - right.index;
-    }
-
-    if (groupOpaqueByPipeline) {
-      const pipelineDelta = pipelineKey(left).localeCompare(pipelineKey(right));
-      if (pipelineDelta !== 0) return pipelineDelta;
-    }
-
-    if (opaqueFrontToBack) {
-      const depthDelta = left.depth - right.depth;
-      if (depthDelta !== 0) return depthDelta;
-    }
-
-    if (!groupOpaqueByPipeline && opaqueFrontToBack) {
-      const pipelineDelta = pipelineKey(left).localeCompare(pipelineKey(right));
-      if (pipelineDelta !== 0 && left.depth === right.depth) return pipelineDelta;
-    }
-
-    return left.index - right.index;
-  });
+    });
+  }
 
   return {
     items: decorated.map((entry) => entry.item),
