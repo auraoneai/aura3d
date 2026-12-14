@@ -10,6 +10,7 @@ import type { ComputeGPUDeviceLike } from "../../../packages/rendering/src/compu
 import { AuraRuntimeError } from "../../../packages/engine/src/agent-api/compiler/errors";
 import { compute, createAuraApp, createComputeSurface, scene } from "../../../packages/engine/src/agent-api/index";
 import { compute as publicCompute } from "../../../packages/engine/src/public/index";
+import type { AuraComputeSurface } from "../../../packages/engine/src/public/index";
 
 class FakeBuffer {
   destroyed = 0;
@@ -396,6 +397,13 @@ describe("SH-04 compute: context lifecycle", () => {
 });
 
 describe("SH-04 compute: engine surface (WebGPU-only, never a silent no-op)", () => {
+  it("accepts a custom compute surface without indirect dispatch", () => {
+    const { dispatchIndirect, ...customSurface } = createComputeSurface();
+    const compatible: AuraComputeSurface = customSurface;
+    expect(dispatchIndirect).toBeTypeOf("function");
+    expect(compatible.dispatchIndirect).toBeUndefined();
+  });
+
   it("every working call fails with compute-requires-webgpu until a WebGPU device is bound", async () => {
     const surface = createComputeSurface(() => "webgl2");
     expect(surface.available).toBe(false);
@@ -403,7 +411,10 @@ describe("SH-04 compute: engine surface (WebGPU-only, never a silent no-op)", ()
       () => surface.pipeline({ wgsl: WGSL }),
       () => surface.buffer({ size: 4 }),
       () => surface.dispatch({ pipeline: {}, bindings: {}, workgroups: [1] }),
-      () => surface.dispatchIndirect({ pipeline: {}, bindings: {}, indirect: { buffer: {} } })
+      () => {
+        if (!surface.dispatchIndirect) throw new Error("Built-in compute surface is missing indirect dispatch");
+        return surface.dispatchIndirect({ pipeline: {}, bindings: {}, indirect: { buffer: {} } });
+      }
     ]) {
       let error: unknown;
       try { call(); } catch (e) { error = e; }

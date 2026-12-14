@@ -64,6 +64,7 @@ function runIndirectDispatch(page: Page) {
         }
       ` });
       app.compute.dispatch({ pipeline: producer, bindings: { 0: args }, workgroups: [1] });
+      if (!app.compute.dispatchIndirect) throw new Error("Built-in compute surface is missing indirect dispatch");
       app.compute.dispatchIndirect({ pipeline: consumer, bindings: { 0: output }, indirect: { buffer: args, offset: 4 } });
       const renderer = (app as unknown as Record<symbol, { device?: { info?: { renderer?: string } } }>)[Symbol.for("a3d.prd01.renderer")];
       return {

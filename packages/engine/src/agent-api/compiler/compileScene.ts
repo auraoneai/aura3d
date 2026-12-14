@@ -68,7 +68,7 @@ import type { AuraSkySpecLike } from "@aura3d/rendering";
 import type { TypedGLBActor, TypedGLBActorOptions } from "../../production-runtime/TypedGLBActor.js";
 import { environmentProbeFactorySlot, isEnvironmentProbeFactoryPending } from "@aura3d/rendering/contracts";
 import { EnvironmentCache, defaultProbeLoader } from "@aura3d/rendering";
-import { bindPrd02EnvironmentProbe, prd02EnvironmentProbeRequestKey, prd02ProbeBindIntensities, runtimeEnvironmentIntensity, scaleEnvironmentLighting } from "./environment.js";
+import { bindPrd02EnvironmentProbe, environmentProbeBackgroundOptions, prd02EnvironmentProbeRequestKey, prd02ProbeBindIntensities, runtimeEnvironmentIntensity, scaleEnvironmentLighting } from "./environment.js";
 import { resolveEnvironment, type AuraEnvironmentSourceResolution } from "../../contracts/environment.js";
 import { prd02LightingOn, updateRuntimePhotometricLights, usePhotometricWorldPose } from "./lights.js";
 import { colorToLinearRgb } from "../colorUtils.js";
@@ -2191,7 +2191,7 @@ function updateCompiledSceneReal(
           environmentProbeAmbient?: { readonly color: readonly [number, number, number]; readonly intensity: number } | null;
           environmentProbeHemisphere?: AuraEnvironmentSourceResolution["hemisphere"];
           environmentProbeBackground?: boolean;
-          environmentProbeBackgroundOptions?: Exclude<AuraEnvironmentSourceResolution["background"], false>;
+          environmentProbeBackgroundOptions?: ReturnType<typeof environmentProbeBackgroundOptions>;
           environmentProbeRotation?: number;
         };
         // E3 stage-2b (step 3): capture the stage-2a knob object BEFORE it
@@ -2210,7 +2210,7 @@ function updateCompiledSceneReal(
         // neutral-room floor (`background: false`) lights the scene but must not
         // paint a grey room over the authored `scene().background(colour)`.
         probed.environmentProbeBackground = resolution.background !== false && resolution.background.visible;
-        if (resolution.background !== false) probed.environmentProbeBackgroundOptions = resolution.background;
+        if (resolution.background !== false) probed.environmentProbeBackgroundOptions = environmentProbeBackgroundOptions(resolution.background);
         const probeIntensities = prd02ProbeBindIntensities(knobLighting, resolution, ctx.flags.on("A3D_QR_COMPILER"));
         probed.environmentProbeDiffuseIntensity = probeIntensities.diffuseIntensity * environmentScale;
         probed.environmentProbeSpecularIntensity = probeIntensities.specularIntensity * environmentScale;

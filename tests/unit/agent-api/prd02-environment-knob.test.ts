@@ -15,6 +15,7 @@ import { resolveQrFlags } from "@aura3d/engine-runtime/contracts";
 import type { AuraSceneSnapshot } from "@aura3d/engine";
 import {
   createProductionRuntimeEnvironment,
+  environmentProbeBackgroundOptions,
   explicitEnvironmentResolution,
   prd02AmbientTerm,
   prd02ProbeBindIntensities
@@ -78,6 +79,18 @@ describe("authored environment IBL knob (E3-1)", () => {
 });
 
 describe("C-09 ambient additivity pin (F-02-01)", () => {
+  it("defaults resolved background rotation to zero without overriding renderer yaw", () => {
+    const node = { kind: "environment", environment: "preset", intensity: 1 } as const;
+    for (const background of [undefined, true, {}, { rotation: 0 }, { rotation: 0.25 }] as const) {
+      const resolved = explicitEnvironmentResolution({ ...node, background }, null)?.background;
+      if (!resolved) throw new Error("Expected a resolved probe background");
+      const rotation: number = resolved.rotation;
+      const authored = typeof background === "object" && "rotation" in background ? background.rotation : undefined;
+      expect(rotation).toBe(authored ?? 0);
+      expect(environmentProbeBackgroundOptions(resolved).rotation).toBe(authored);
+    }
+  });
+
   it("authored ambient survives environments.none() while IBL zeroes", () => {
     const snap = snapshot([ambientLight]);
     const ambient = prd02AmbientTerm(snap);
@@ -654,7 +667,7 @@ describe("E3 parity gap: numeric binds per environment kind + probe background f
     const resolution = explicitEnvironmentResolution(hdriEnv as never, null)!;
     expect(resolution.diffuseIntensity).toBe(1);
     expect(resolution.specularIntensity).toBe(1);
-    expect(resolution.background).toEqual({ visible: true, blurriness: 0, intensity: 1 });
+    expect(resolution.background).toEqual({ visible: true, blurriness: 0, intensity: 1, rotation: 0 });
     expect(prd02ProbeBindIntensities(lighting, resolution, true)).toEqual({ diffuseIntensity: 1, specularIntensity: 1 });
 
     const probe = buildNeutralRoomLegacyProbe();

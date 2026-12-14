@@ -434,21 +434,30 @@ export function prd02EnvironmentProbeRequestKey(probe: AuraEnvironmentSourceReso
   return `${JSON.stringify(probe)}${assets ? `:${environmentAssetId(assets.illumination)}:${assets.reflection ? environmentAssetId(assets.reflection) : ""}` : ""}`;
 }
 
+type ResolvedBackground = Exclude<AuraEnvironmentSourceResolution["background"], false>;
+const defaultBackgroundRotations = new WeakSet<ResolvedBackground>();
+
+export function environmentProbeBackgroundOptions(background: ResolvedBackground): Omit<ResolvedBackground, "rotation"> & { readonly rotation?: number } {
+  if (!defaultBackgroundRotations.has(background)) return background;
+  const { visible, blurriness, intensity } = background;
+  return { visible, blurriness, intensity };
+}
+
 function resolveBackgroundOption(
   node: AuraEnvironmentNodeV2,
   defaultVisible: boolean
 ): AuraEnvironmentSourceResolution["background"] {
   const opt = node.background;
   if (opt === false) return false;
-  if (opt === true || opt === undefined) {
-    return { visible: opt === undefined ? defaultVisible : true, blurriness: 0, intensity: 1 };
-  }
-  return {
-    visible: opt.visible ?? defaultVisible,
-    blurriness: opt.blurriness ?? 0,
-    intensity: opt.intensity ?? 1,
-    ...(opt.rotation !== undefined ? { rotation: opt.rotation } : {})
+  const options = opt === true || opt === undefined ? undefined : opt;
+  const background = {
+    visible: options?.visible ?? (opt === true || defaultVisible),
+    blurriness: options?.blurriness ?? 0,
+    intensity: options?.intensity ?? 1,
+    rotation: options?.rotation ?? 0
   };
+  if (options?.rotation === undefined) defaultBackgroundRotations.add(background);
+  return background;
 }
 
 export function explicitEnvironmentResolution(

@@ -66,8 +66,8 @@ export interface AuraComputeSurface {
   sampler(spec?: AuraComputeSamplerSpec): AuraComputeSampler;
   /** Encode and submit one compute pass. */
   dispatch(input: AuraComputeDispatchInput): AuraComputeDispatchResult;
-  /** Dispatch with three u32 workgroup counts already resident in a GPU buffer. */
-  dispatchIndirect(input: AuraComputeIndirectDispatchInput): void;
+  /** Dispatch with three u32 workgroup counts already in a GPU buffer, if supported by this surface. */
+  dispatchIndirect?(input: AuraComputeIndirectDispatchInput): void;
   /** Resolves when all submitted compute work has finished. */
   idle(): Promise<void>;
   /** Destroy every buffer and retire every pipeline. Safe to call when nothing was ever bound. */
