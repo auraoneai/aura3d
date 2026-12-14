@@ -21,6 +21,8 @@ export interface AuraToonOptions {
   readonly edgeEnd?: number;
   /** Render-target size in device px; sets `u_texel`. Update on resize with `toonTexel`. */
   readonly size?: readonly [number, number];
+  /** Display-pixel sampling radius for the ink. Supply the display size via size. Default 1. */
+  readonly outlineWidthPx?: number;
   readonly order?: AuraPostPassOrder;
   /**
    * GU47 E-E: edge source for the ink. `"color"` (default) is the luma Sobel on the image; `"depth"` inks
@@ -126,6 +128,7 @@ uniform vec2 u_edge;
 uniform vec2 u_ink_mix;
 uniform vec2 u_depth_edge;
 uniform vec2 u_fade;
+uniform vec2 u_depth_texel;
 float lum(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
 float viewZ(ivec2 p) {
   ivec2 size = textureSize(u_depthLinear, 0);
@@ -154,11 +157,12 @@ void main() {
   bool hasDepth = zc > 0.0;
   float edgeDepth = 0.0;
   if (hasDepth) {
+    ivec2 offset = max(ivec2(1), ivec2(round(u_depth_texel * vec2(textureSize(u_depthLinear, 0)))));
     float wc = invZ(zc);
-    float wl = invZ(viewZ(p + ivec2(-1, 0)));
-    float wr = invZ(viewZ(p + ivec2(1, 0)));
-    float wt = invZ(viewZ(p + ivec2(0, 1)));
-    float wb = invZ(viewZ(p + ivec2(0, -1)));
+    float wl = invZ(viewZ(p - ivec2(offset.x, 0)));
+    float wr = invZ(viewZ(p + ivec2(offset.x, 0)));
+    float wt = invZ(viewZ(p + ivec2(0, offset.y)));
+    float wb = invZ(viewZ(p - ivec2(0, offset.y)));
     float lap = max(abs(wl + wr - 2.0 * wc), abs(wt + wb - 2.0 * wc)) / wc;
     edgeDepth = smoothstep(u_depth_edge.x, u_depth_edge.y, lap);
   }
@@ -170,12 +174,12 @@ void main() {
 
 /**
  * WGSL twin of {@link TOON_INK_FRAGMENT} for `executeWebGPUCustomPass` / `runWebGPUFullscreenPass`:
- * `@binding(0)` uniform array (`values[0]` = `[1/w, 1/h, time, 0]`, `values[1..9]` = `u_texel`, `u_bands`,
- * `u_band_mix`, `u_outline`, `u_ink`, `u_edge`, `u_ink_mix`, `u_depth_edge`, `u_fade`), `@binding(1)` linear sampler,
+ * `@binding(0)` uniform array (`values[0]` = `[1/w, 1/h, time, 0]`, `values[1..10]` = `u_texel`, `u_bands`,
+ * `u_band_mix`, `u_outline`, `u_ink`, `u_edge`, `u_ink_mix`, `u_depth_edge`, `u_fade`, `u_depth_texel`), `@binding(1)` linear sampler,
  * `@binding(2)` `u_color`, and `@binding(3)` `u_depthLinear` (linear view-space depth in metres).
  */
 export const TOON_INK_FRAGMENT_WGSL = /* wgsl */ `
-struct ToonInkUniforms { values: array<vec4<f32>, 10>, };
+struct ToonInkUniforms { values: array<vec4<f32>, 11>, };
 @group(0) @binding(0) var<uniform> u_toon: ToonInkUniforms;
 @group(0) @binding(1) var u_sampler: sampler;
 @group(0) @binding(2) var u_color: texture_2d<f32>;
@@ -219,11 +223,12 @@ fn invZ(z: f32) -> f32 { return 1.0 / max(z, 0.0001); }
   let hasDepth = zc > 0.0;
   var edgeDepth = 0.0;
   if (hasDepth) {
+    let offset = max(vec2<i32>(1), vec2<i32>(round(u_toon.values[10].xy * vec2<f32>(textureDimensions(u_depthLinear, 0)))));
     let wc = invZ(zc);
-    let wl = invZ(viewZ(p + vec2<i32>(-1, 0)));
-    let wr = invZ(viewZ(p + vec2<i32>(1, 0)));
-    let wt = invZ(viewZ(p + vec2<i32>(0, 1)));
-    let wb = invZ(viewZ(p + vec2<i32>(0, -1)));
+    let wl = invZ(viewZ(p - vec2<i32>(offset.x, 0)));
+    let wr = invZ(viewZ(p + vec2<i32>(offset.x, 0)));
+    let wt = invZ(viewZ(p + vec2<i32>(0, offset.y)));
+    let wb = invZ(viewZ(p - vec2<i32>(0, offset.y)));
     let lap = max(abs(wl + wr - 2.0 * wc), abs(wt + wb - 2.0 * wc)) / wc;
     edgeDepth = smoothstep(depthEdge.x, depthEdge.y, lap);
   }
@@ -302,6 +307,8 @@ export function resolveToonPass(options: AuraToonOptions = {}): ResolvedToonPass
   const edgeEnd = finiteIn("edgeEnd", options.edgeEnd ?? 0.6, 0, 4);
   if (edgeEnd <= edgeStart) throw new AuraRuntimeError("invalid-material-spec", "effects.toon edgeEnd must be greater than edgeStart");
   const size = options.size ?? [1280, 720];
+  const width = finiteIn("outlineWidthPx", options.outlineWidthPx ?? 1, 1, 16);
+  const texel = toonTexel(size[0], size[1]).map((step) => step * width);
   const order = options.order ?? "after-tonemap";
   const inkSource = options.inkSource ?? "color";
   if (!INK_SOURCES.includes(inkSource)) {
@@ -310,7 +317,7 @@ export function resolveToonPass(options: AuraToonOptions = {}): ResolvedToonPass
   const fadeDistance = options.fadeDistance === undefined ? undefined : finiteIn("fadeDistance", options.fadeDistance, 0.001, 1e7);
   const inkRgb = options.inkColor === undefined ? [...ink] : toonInkColor(options.inkColor, order !== "after-tonemap");
   const uniforms: Record<string, number | readonly number[]> = {
-    u_texel: toonTexel(size[0], size[1]),
+    u_texel: texel,
     u_bands: bands,
     u_band_mix: bandMix,
     u_outline: outline,
@@ -326,7 +333,8 @@ export function resolveToonPass(options: AuraToonOptions = {}): ResolvedToonPass
       ...uniforms,
       u_ink_mix: toonInkMix(inkSource),
       u_depth_edge: [...TOON_DEPTH_EDGE_DEFAULT],
-      u_fade: toonFadeRange(fadeDistance)
+      u_fade: toonFadeRange(fadeDistance),
+      u_depth_texel: options.outlineWidthPx === undefined ? [0, 0] : texel
     },
     usesDepth,
     order
@@ -362,15 +370,18 @@ export function toonInkWeights(frame: ToonInkFrame, options: AuraToonOptions = {
   const inkMix = resolved.usesDepth ? (u.u_ink_mix as readonly number[]) : [1, 0];
   const depthEdge = resolved.usesDepth ? (u.u_depth_edge as readonly number[]) : [0, 1];
   const fadeRange = resolved.usesDepth ? (u.u_fade as readonly number[]) : [0, 0];
+  const radius = options.outlineWidthPx ?? 1;
+  const dx = Math.max(1, Math.round(radius * width / (options.size?.[0] ?? width)));
+  const dy = Math.max(1, Math.round(radius * height / (options.size?.[1] ?? height)));
   const at = (values: ArrayLike<number>, x: number, y: number): number =>
     values[Math.min(height - 1, Math.max(0, y)) * width + Math.min(width - 1, Math.max(0, x))] ?? 0;
   const out = new Float32Array(width * height);
   const depth = resolved.usesDepth ? frame.viewZ ?? null : null;
   for (let y = 0; y < height; y += 1) {
     for (let x = 0; x < width; x += 1) {
-      const tl = at(luma, x - 1, y + 1), t = at(luma, x, y + 1), tr = at(luma, x + 1, y + 1);
-      const lf = at(luma, x - 1, y), rt = at(luma, x + 1, y);
-      const bl = at(luma, x - 1, y - 1), b = at(luma, x, y - 1), br = at(luma, x + 1, y - 1);
+      const tl = at(luma, x - dx, y + dy), t = at(luma, x, y + dy), tr = at(luma, x + dx, y + dy);
+      const lf = at(luma, x - dx, y), rt = at(luma, x + dx, y);
+      const bl = at(luma, x - dx, y - dy), b = at(luma, x, y - dy), br = at(luma, x + dx, y - dy);
       const gx = (tr + 2 * rt + br) - (tl + 2 * lf + bl);
       const gy = (tl + 2 * t + tr) - (bl + 2 * b + br);
       const edgeColor = smoothstep(edge[0]!, edge[1]!, Math.sqrt(gx * gx + gy * gy));
@@ -378,11 +389,13 @@ export function toonInkWeights(frame: ToonInkFrame, options: AuraToonOptions = {
       const hasDepth = zc > 0;
       let edgeDepth = 0;
       if (hasDepth && depth) {
+        const depthDx = options.outlineWidthPx === undefined ? 1 : dx;
+        const depthDy = options.outlineWidthPx === undefined ? 1 : dy;
         const inv = (z: number): number => 1 / Math.max(z, 0.0001);
         const wc = inv(zc);
         const lap = Math.max(
-          Math.abs(inv(at(depth, x - 1, y)) + inv(at(depth, x + 1, y)) - 2 * wc),
-          Math.abs(inv(at(depth, x, y + 1)) + inv(at(depth, x, y - 1)) - 2 * wc)
+          Math.abs(inv(at(depth, x - depthDx, y)) + inv(at(depth, x + depthDx, y)) - 2 * wc),
+          Math.abs(inv(at(depth, x, y + depthDy)) + inv(at(depth, x, y - depthDy)) - 2 * wc)
         ) / wc;
         edgeDepth = smoothstep(depthEdge[0]!, depthEdge[1]!, lap);
       }

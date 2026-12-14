@@ -942,6 +942,16 @@ export function productionPrimitiveSpecularOptions(spec: AuraPrimitiveNode["mate
   };
 }
 
+export function productionPrimitiveDiffuseTransmissionOptions(spec: AuraPrimitiveNode["material"]): {
+  diffuseTransmissionFactor: number; diffuseTransmissionColorFactor?: readonly [number, number, number];
+} | undefined {
+  if (spec?.diffuseTransmission === undefined && spec?.diffuseTransmissionColor === undefined) return undefined;
+  return {
+    diffuseTransmissionFactor: clamp01(spec?.diffuseTransmission ?? 0),
+    ...(spec.diffuseTransmissionColor === undefined ? {} : { diffuseTransmissionColorFactor: spec.diffuseTransmissionColor })
+  };
+}
+
 /** glTF MASK semantics: `alphaCutoff` (default 0.5) discards below it; `alphaCutoff` alone implies mask. */
 export function productionPrimitiveAlphaCutoff(node: AuraPrimitiveNode): number {
   const spec = node.material;
@@ -1033,6 +1043,7 @@ export function createProductionPrimitiveMaterial(node: AuraPrimitiveNode): PBRM
       ...(thicknessRange ? { iridescenceThicknessMinimum: thicknessRange[0], iridescenceThicknessMaximum: thicknessRange[1] } : {}),
       ...(materialSpec?.ior === undefined ? {} : { ior: Math.max(1, materialSpec.ior) }),
       ...productionPrimitiveSpecularOptions(materialSpec),
+      ...productionPrimitiveDiffuseTransmissionOptions(materialSpec),
       environmentIntensity,
       envMapIntensity,
       // threejs-parity L7/SR-02: forward the frozen `AuraMaterialSpec.fog` opt-out.
@@ -1068,6 +1079,7 @@ export function createProductionPrimitiveMaterial(node: AuraPrimitiveNode): PBRM
     ...(materialSpec?.attenuationColor ? { volumeAttenuationColor: colorToLinearRgb(materialSpec.attenuationColor) } : {}),
     ...(materialSpec?.attenuationDistance === undefined ? {} : { volumeAttenuationDistance: Math.max(0, materialSpec.attenuationDistance) }),
     ...productionPrimitiveSpecularOptions(materialSpec),
+    ...productionPrimitiveDiffuseTransmissionOptions(materialSpec),
     environmentIntensity,
     envMapIntensity,
     // threejs-parity L7/SR-02: forward the frozen `AuraMaterialSpec.fog` opt-out.
@@ -2091,6 +2103,7 @@ export function productionPrimitiveMaterialPoolKey(node: AuraPrimitiveNode): str
     attenuationColor,
     materialSpec?.attenuationDistance === undefined ? null : Math.max(0, materialSpec.attenuationDistance),
     specular,
+    productionPrimitiveDiffuseTransmissionOptions(materialSpec) ?? null,
     environmentIntensity,
     envMapIntensity,
     materialSpec?.fog ?? null,

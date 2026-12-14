@@ -19,7 +19,7 @@ import { createProductionRuntimeCollectedLights, createProductionRuntimePostproc
 import { createProductionTextObservation } from "./text.js";
 import { getRootPerformanceQuality, getRootRenderSource } from "../RootRuntimeSupport.js";
 import { createProductionRuntimePostprocess } from "./postprocess.js";
-import { Renderer, RenderDeviceError, webGL2MaxTextureSize, bindShaderFailureStore, shaderFailureStoreFor, subscribeProgramReadiness, type RendererOptions, type ProductionRendererFeature, type ProductionRendererInput, type RenderDeviceDiagnostics } from "@aura3d/rendering";
+import { Renderer, RenderDeviceError, webGL2MaxTextureSize, bindShaderFailureStore, shaderFailureStoreFor, subscribeProgramReadiness, runtimeQualityStateFor, type RendererOptions, type ProductionRendererFeature, type ProductionRendererInput, type RenderDeviceDiagnostics } from "@aura3d/rendering";
 import { rendererFeatureReport, rendererInteractiveFeatureReport, validateProductionRendererInput } from "../rendererReports.js";
 import { normalizeTextureBudgetBytes, normalizeTextureBudgetPolicy, resolveBackendOptions, resolveDrawingPathOptions, resolvePhotometricProfilesOption, resolveProjectedSpotImagesOption, type ResolvedBackendOptions } from "../app/rendererOptions.js";
 import { createProductionRuntimeEnvironment, environmentKnobKey } from "./environment.js";
@@ -1244,8 +1244,10 @@ export async function createProductionRuntimeSceneRenderer(
           + (residencyObservation ? `raise renderer.textureResidency.budgetBytes to fund more mip data` : `raise renderer.textureBudgetBytes above ${texturesObservation.requestedBytes} bytes or move textures closer`)]
         : [];
       // backendSelection first: the sanitizer's node budget truncates late keys of a large report.
+      const quality = runtimeQualityStateFor(htmlCanvas);
       return { backendSelection: { ...backendSelection, deviceLost },
         ...(!deviceLost && latestDeviceDiagnostics?.pendingProgramDraws ? { pendingProgramDraws: latestDeviceDiagnostics.pendingProgramDraws } : {}),
+        ...(quality ? { runtimeQuality: { rung: quality.rung, decisions: quality.decisions ?? [] } } : {}),
         ...createRendererDiagnosticReport(
         snapshot,
         {

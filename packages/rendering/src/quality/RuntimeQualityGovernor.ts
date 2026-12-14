@@ -100,7 +100,17 @@ export const RUNTIME_QUALITY_LADDER: readonly [
   }
 ] as const;
 
+const P95_LADDER: readonly RuntimeQualityRungAllocation[] = [
+  RUNTIME_QUALITY_LADDER[0],
+  { ...RUNTIME_QUALITY_LADDER[0], rung: 1 },
+  { ...RUNTIME_QUALITY_LADDER[0], rung: 2, maxPostTier: "medium" },
+  { ...RUNTIME_QUALITY_LADDER[0], rung: 3, maxPostTier: "medium", renderScale: 0.85, resolutionScale: 0.85 },
+  { ...RUNTIME_QUALITY_LADDER[0], rung: 4, maxPostTier: "medium", renderScale: 0.85, resolutionScale: 0.85, maxShadowMapSize: 2048 }
+];
+
 export interface RuntimeQualityGovernorOptions {
+  /** Budgeted moving p95 policy, or the original thermal policy if omitted. */
+  readonly policy?: "p95";
   /** Initial tier resolved at mount (`"ultra" | "high" | "medium" | "low"`). Default `"high"`. */
   readonly mountTier?: AuraQualityTier;
   /** Target frame budget in ms. Default `16.67` (`60 fps`, including mobile). */
@@ -145,10 +155,20 @@ export interface RuntimeQualityStepResult {
   readonly effectivePostTier: AuraQualityTier;
 }
 
+export interface RuntimeQualityDecision {
+  readonly timeMs: number;
+  readonly p95Ms: number;
+  readonly budgetMs: number;
+  readonly from: RuntimeQualityRung;
+  readonly to: RuntimeQualityRung;
+}
+
 const SHORT_WINDOW = 30;
 const LONG_WINDOW = 180;
 const POST_STEP_SETTLE_FRAMES = 4;
 const RESUME_SKIP_FRAMES = 5;
+const P95_WINDOW = 120;
+const P95_STRIDE = 30;
 
 function percentileSorted(sorted: readonly number[], q: number): number {
   if (sorted.length === 0) return 0;
@@ -173,6 +193,12 @@ export class RuntimeQualityGovernor {
   private readonly stepUpCooldownMs: number;
   private readonly bounceWindowMs: number;
   private readonly firstBounceLockMs: number;
+  private readonly usesP95: boolean;
+  private readonly targetFrameMs: number;
+  private p95Samples = 0;
+  private overWindows = 0;
+  private underWindows = 0;
+  private readonly decisionLog: RuntimeQualityDecision[] = [];
 
   private currentRung: RuntimeQualityRung = 0;
   private mountStartMs: number | null = null;
@@ -197,7 +223,9 @@ export class RuntimeQualityGovernor {
 
   constructor(options: RuntimeQualityGovernorOptions = {}) {
     this.mountTier = options.mountTier ?? "high";
-    const targetFrameMs = options.targetFrameMs !== undefined && options.targetFrameMs > 0 ? options.targetFrameMs : 16.67;
+    const targetFrameMs = options.targetFrameMs !== undefined && Number.isFinite(options.targetFrameMs) && options.targetFrameMs > 0 ? options.targetFrameMs : 16.67;
+    this.targetFrameMs = targetFrameMs;
+    this.usesP95 = options.policy === "p95";
     this.budgetScale = targetFrameMs / 16.67;
     this.stepDownThresholdMs = 18.5 * this.budgetScale;
     this.stepUpP75Ms = 12.5 * this.budgetScale;
@@ -220,8 +248,10 @@ export class RuntimeQualityGovernor {
   }
 
   get allocation(): RuntimeQualityRungAllocation {
-    return RUNTIME_QUALITY_LADDER[this.currentRung];
+    return this.usesP95 ? P95_LADDER[this.currentRung]! : RUNTIME_QUALITY_LADDER[this.currentRung];
   }
+
+  get decisions(): readonly RuntimeQualityDecision[] { return this.decisionLog.slice(); }
 
   get effectivePostTier(): AuraQualityTier {
     return clampPostTier(this.mountTier, this.allocation.maxPostTier);
@@ -238,6 +268,41 @@ export class RuntimeQualityGovernor {
     this.shortFrameMs.length = 0;
     this.shortRafMs.length = 0;
     this.shortCpuMs.length = 0;
+    if (this.usesP95) this.resetBudgetWindows();
+  }
+
+  private resetBudgetWindows(): void {
+    this.longFrameMs.length = 0;
+    this.p95Samples = 0;
+    this.overWindows = 0;
+    this.underWindows = 0;
+  }
+
+  private sampleBudgetWindow(nowMs: number): RuntimeQualityStepResult {
+    this.p95Samples += 1;
+    if (this.p95Samples < P95_WINDOW || (this.p95Samples - P95_WINDOW) % P95_STRIDE !== 0) return this.unchangedResult(nowMs);
+    const p95Ms = [...this.longFrameMs].sort((a, b) => a - b)[Math.ceil(P95_WINDOW * 0.95) - 1]!;
+    this.overWindows = p95Ms > this.targetFrameMs ? this.overWindows + 1 : 0;
+    this.underWindows = p95Ms < this.targetFrameMs * 0.8 ? this.underWindows + 1 : 0;
+    const previousRung = this.currentRung;
+    const direction = previousRung < 4 && this.overWindows >= 3 && nowMs - this.lastStepMs >= this.stepDownCooldownMs ? "down"
+      : previousRung > this.effectiveCeilingRung(nowMs) && this.underWindows >= 6 && nowMs - this.lastStepMs >= this.stepUpCooldownMs ? "up"
+        : null;
+    if (direction === null) return this.unchangedResult(nowMs);
+
+    this.currentRung = (previousRung + (direction === "down" ? 1 : -1)) as RuntimeQualityRung;
+    if (direction === "down" && this.lastStepDirection === "up") {
+      this.bounceCount += 1;
+      this.lockedCeilingRung = this.currentRung;
+      this.ceilingLockUntilMs = this.bounceCount >= 2 ? Number.POSITIVE_INFINITY : nowMs + this.firstBounceLockMs;
+    }
+    this.lastStepMs = nowMs;
+    this.lastStepDirection = direction;
+    this.settleFramesRemaining = POST_STEP_SETTLE_FRAMES;
+    this.resetBudgetWindows();
+    if (this.decisionLog.length === 64) this.decisionLog.shift();
+    this.decisionLog.push({ timeMs: nowMs, p95Ms, budgetMs: this.targetFrameMs, from: previousRung, to: this.currentRung });
+    return { ...this.unchangedResult(nowMs), changed: true, direction, previousRung };
   }
 
   private unchangedResult(nowMs: number): RuntimeQualityStepResult {
@@ -275,6 +340,7 @@ export class RuntimeQualityGovernor {
         this.shortFrameMs.length = 0;
         this.shortRafMs.length = 0;
         this.shortCpuMs.length = 0;
+        if (this.usesP95) this.resetBudgetWindows();
       }
       return this.unchangedResult(nowMs);
     }
@@ -310,7 +376,7 @@ export class RuntimeQualityGovernor {
     if (this.shortCpuMs.length > SHORT_WINDOW) this.shortCpuMs.shift();
 
     this.longFrameMs.push(effectiveMs);
-    if (this.longFrameMs.length > LONG_WINDOW) this.longFrameMs.shift();
+    if (this.longFrameMs.length > (this.usesP95 ? P95_WINDOW : LONG_WINDOW)) this.longFrameMs.shift();
 
     // 4. iOS Low Power Mode 30 Hz VSync Lock Guard:
     // When GPU timestamps are unavailable, Low Power Mode caps rAF to 30 Hz (~33.33 ms)
@@ -344,8 +410,10 @@ export class RuntimeQualityGovernor {
     }
 
     if (this.vsyncLocked) {
+      if (this.usesP95) this.resetBudgetWindows();
       return this.unchangedResult(nowMs);
     }
+    if (this.usesP95) return this.sampleBudgetWindow(nowMs);
 
     // 5. Step-down check: p75(last 30) > 18.5 ms AND >= 20/30 frames over budget, 1.5 s settle.
     if (
@@ -432,6 +500,7 @@ export class RuntimeQualityGovernor {
  */
 export interface RuntimeQualityCanvasState {
   rung: RuntimeQualityRung;
+  decisions?: readonly RuntimeQualityDecision[];
   pinnedSampleCount?: 1 | 4;
   postTier?: AuraQualityTier;
   renderScale?: number;

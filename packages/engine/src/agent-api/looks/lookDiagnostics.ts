@@ -55,7 +55,7 @@ export const lookDiagnosticsSection: DiagnosticsSection<AuraLookDiagnostics> = {
       expansion,
       missingContracts,
       lint: lookLint(snapshot, lintContext),
-      report: createLookReport(snapshot, renderer?.environment)
+      report: createLookReport(snapshot, renderer?.environment, renderer?.pendingProgramDraws)
     };
   }
 };
