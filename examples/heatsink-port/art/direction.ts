@@ -59,6 +59,15 @@ export default defineArtDirection({
     )),
     ...(["ioncBarrel", "ioncPickupShield", "ioncPickupRepair"] as const).map((assetKey) => (
       { role: "prop" as const, assetKey, kit: "K2" as const, maxTriangles: 20000, textureSet: "BC+N+ORM" as const, maxTextureSize: 1024 as const }
+    )),
+    // Meshy-6 PBR pass (apps/showcase-heatsink-port/src/meshy-assets.ts): instanced canyon scenery pools mounted by
+    // idolSceneryNodes in art/idolModels.ts. Measured GLB triangles: ioncMesaRock 43,154, ioncCrystalSpire 30,636,
+    // ioncHoloBeacon 45,546, ioncReactorTower 106,234, ioncCanyonArch 108,866; 1024 px BC+N+ORM maps.
+    ...(["ioncMesaRock", "ioncCrystalSpire", "ioncHoloBeacon"] as const).map((assetKey) => (
+      { role: "set-dressing" as const, assetKey, maxTriangles: 60000, textureSet: "BC+N+ORM" as const, maxTextureSize: 1024 as const }
+    )),
+    ...(["ioncReactorTower", "ioncCanyonArch"] as const).map((assetKey) => (
+      { role: "set-dressing" as const, assetKey, maxTriangles: 120000, textureSet: "BC+N+ORM" as const, maxTextureSize: 1024 as const }
     ))
   ],
   vfx: [
