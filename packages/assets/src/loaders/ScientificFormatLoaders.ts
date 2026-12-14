@@ -29,6 +29,10 @@ export interface ScientificImportOptions {
   readonly gcodeLayerZ?: number;
   /** Overrides the unspecified unit of numeric XYZ point lists. */
   readonly xyzUnits?: string;
+  /** Select one PDB MODEL serial. Omit to retain all models. */
+  readonly pdbModel?: number;
+  /** Linear RGB for the PDB bond primitive. Atom colors are per element. */
+  readonly pdbBondColor?: readonly [number, number, number];
   /** Optional detached NRRD bytes; the loader applies the dependency integrity policy to them. */
   readonly detachedData?: Uint8Array | ArrayBuffer;
 }
@@ -295,16 +299,29 @@ export function parseXYZ(input: string | Uint8Array | ArrayBuffer, options: Scie
 }
 
 /** PDB fixed-column ATOM/HETATM, MODEL and CONECT records; coordinates are Ångström. */
+const PDB_ELEMENT_COLORS: Readonly<Record<string, number>> = {
+  H: 0xffffff, C: 0x909090, N: 0x3050f8, O: 0xff0d0d, F: 0x90e050, P: 0xff8000, S: 0xffff30,
+  CL: 0x1ff01f, FE: 0xe06633, ZN: 0x7d80b0, BR: 0xa62929, I: 0x940094, NA: 0xab5cf2, CA: 0x3dff00
+};
+
 export function parsePDB(input: string | Uint8Array | ArrayBuffer, options: ScientificImportOptions = {}): ScientificPointCloud {
   const lim = limits(options), lines = utf8(checkedInput(input, options)).split(/\r?\n/);
+  const selected = options.pdbModel;
+  if (selected !== undefined && (!Number.isSafeInteger(selected) || selected < 1 || selected > 9999))
+    fail("SCIENTIFIC_MALFORMED", "pdbModel must be a positive PDB model serial");
   const positions: number[] = [], occupancy: number[] = [], temperature: number[] = [], models: number[] = [], atoms: Record<string, unknown>[] = [];
-  const serialToIndex = new Map<string, number>(), serialModels = new Map<string, number[]>(), connections: Array<[string, string]> = [], diagnostics: ScientificDiagnostic[] = [];
+  const colors: number[] = [];
+  const serialToIndex = new Map<string, number>(), serialModels = new Map<string, number[]>();
+  const connections: Array<[string, string, number | undefined]> = [], diagnostics: ScientificDiagnostic[] = [];
   let model = 1;
+  let modelScope: number | undefined;
   for (const line of lines) {
     const record = line.slice(0, 6).trim();
-    if (record === "MODEL") model = int(line.slice(10, 14).trim(), "PDB MODEL");
+    if (record === "MODEL") modelScope = model = int(line.slice(10, 14).trim(), "PDB MODEL");
+    else if (record === "ENDMDL") modelScope = undefined;
     if (record === "ATOM" || record === "HETATM") {
-      if (atoms.length >= lim.elements || (atoms.length + 1) * 36 > lim.output) fail("SCIENTIFIC_ALLOCATION_LIMIT", "PDB atom count exceeds limit");
+      if (selected !== undefined && model !== selected) continue;
+      if (atoms.length >= lim.elements || (atoms.length + 1) * 39 > lim.output) fail("SCIENTIFIC_ALLOCATION_LIMIT", "PDB atom count exceeds limit");
       if (line.length < 54) fail("SCIENTIFIC_TRUNCATED", "PDB atom coordinates are truncated");
       const serial = line.slice(6, 11).trim();
       if (!serial) fail("SCIENTIFIC_MALFORMED", "PDB atom serial missing");
@@ -317,33 +334,36 @@ export function parsePDB(input: string | Uint8Array | ArrayBuffer, options: Scie
       occupancy.push(line.slice(54, 60).trim() ? num(line.slice(54, 60), "PDB occupancy") : 1);
       temperature.push(line.slice(60, 66).trim() ? num(line.slice(60, 66), "PDB temperature") : 0);
       models.push(model);
-      atoms.push({ serial, name: line.slice(12, 16).trim(), alternate: line.slice(16, 17).trim(), residue: line.slice(17, 20).trim(), chain: line.slice(21, 22).trim(), residueNumber: line.slice(22, 26).trim(), element: line.slice(76, 78).trim() });
+      const element = line.slice(76, 78).trim();
+      const color = PDB_ELEMENT_COLORS[element.toUpperCase()] ?? 0xff1493;
+      colors.push(color >> 16, (color >> 8) & 255, color & 255);
+      atoms.push({ serial, model, name: line.slice(12, 16).trim(), alternate: line.slice(16, 17).trim(), residue: line.slice(17, 20).trim(), chain: line.slice(21, 22).trim(), residueNumber: line.slice(22, 26).trim(), element });
     } else if (record === "CONECT") {
+      if (selected !== undefined && modelScope !== undefined && modelScope !== selected) continue;
       const source = line.slice(6, 11).trim();
       for (let p = 11; p < line.length; p += 5) { const target = line.slice(p, p + 5).trim(); if (target) {
         if (connections.length >= lim.elements) fail("SCIENTIFIC_ALLOCATION_LIMIT", "PDB bond records exceed limit");
-        connections.push([source, target]);
+        connections.push([source, target, modelScope]);
       } }
     }
   }
-  if (!atoms.length) fail("SCIENTIFIC_MALFORMED", "PDB has no ATOM or HETATM records");
-  sizeProduct([atoms.length, 32], lim.output, "PDB decoded bytes");
+  if (!atoms.length) fail("SCIENTIFIC_MALFORMED", selected === undefined ? "PDB has no ATOM or HETATM records" : `PDB model ${selected} contains no atoms`);
   const unique = new Set<string>(), checkedConnections = new Set<string>(), bonds: number[] = [];
   let checks = 0;
-  for (const [a, b] of connections) {
-    const connectionKey = a < b ? `${a}:${b}` : `${b}:${a}`;
+  for (const [a, b, scope] of connections) {
+    const connectionKey = `${scope ?? "*"}:${a < b ? `${a}:${b}` : `${b}:${a}`}`;
     if (checkedConnections.has(connectionKey)) continue;
     checkedConnections.add(connectionKey);
     let found = false;
     const aModels = serialModels.get(a) ?? [], bModels = serialModels.get(b) ?? [];
-    for (const id of aModels.length < bModels.length ? aModels : bModels) {
+    for (const id of scope !== undefined ? [scope] : aModels.length < bModels.length ? aModels : bModels) {
       if (++checks > Math.min(lim.elements * 16, 10_000_000)) fail("SCIENTIFIC_ALLOCATION_LIMIT", "PDB bond resolution exceeds work limit");
       const x = serialToIndex.get(`${id}:${a}`), y = serialToIndex.get(`${id}:${b}`);
       if (x === undefined || y === undefined) continue;
       found = true;
       const key = `${Math.min(x, y)}:${Math.max(x, y)}`;
       if (x !== y && !unique.has(key)) {
-        if ((bonds.length + 2) * 4 + atoms.length * 36 > lim.output) fail("SCIENTIFIC_ALLOCATION_LIMIT", "PDB bonds exceed output limit");
+        if ((bonds.length + 2) * 4 + atoms.length * 39 > lim.output) fail("SCIENTIFIC_ALLOCATION_LIMIT", "PDB bonds exceed output limit");
         unique.add(key); bonds.push(x, y);
       }
     }
@@ -352,7 +372,7 @@ export function parsePDB(input: string | Uint8Array | ArrayBuffer, options: Scie
   const occupancyData = new Float32Array(occupancy.length), temperatureData = new Float32Array(temperature.length);
   occupancy.forEach((value, index) => assignScalar(occupancyData, index, value, "f32"));
   temperature.forEach((value, index) => assignScalar(temperatureData, index, value, "f32"));
-  return { format: "pdb", kind: "points", units: "angstrom", positions: new Float64Array(positions), attributes: { occupancy: { components: 1, data: occupancyData }, temperatureFactor: { components: 1, data: temperatureData }, model: { components: 1, data: new Int32Array(models) } }, metadata: { atoms }, bonds: new Uint32Array(bonds), diagnostics };
+  return { format: "pdb", kind: "points", units: "angstrom", positions: new Float64Array(positions), attributes: { occupancy: { components: 1, data: occupancyData }, temperatureFactor: { components: 1, data: temperatureData }, model: { components: 1, data: new Int32Array(models) }, elementColor: { components: 3, data: new Uint8Array(colors) } }, metadata: { atoms }, bonds: new Uint32Array(bonds), diagnostics };
 }
 
 const vtkTypes: Record<string, ScalarName> = { char: "i8", signed_char: "i8", unsigned_char: "u8", short: "i16", unsigned_short: "u16", int: "i32", unsigned_int: "u32", float: "f32", double: "f64" };
@@ -884,16 +904,33 @@ function createScientificGLTF(asset: ScientificAsset, options: ScientificImportO
   if (asset.kind === "volume") fail("SCIENTIFIC_UNSUPPORTED", "Volume rendering requires a volume resource adapter");
   const lim = limits(options), maxBinary = Math.min(Math.floor(lim.output / 4), 64 * 1024 * 1024);
   const positions = asset.positions;
+  const pdb = asset.kind === "points" && asset.format === "pdb" ? asset : undefined;
+  const elementColors = pdb?.attributes.elementColor?.data;
+  const bondColor = pdb ? options.pdbBondColor ?? [0.45, 0.45, 0.45] : undefined;
+  if (bondColor && (bondColor.length !== 3 || !bondColor.every(value => Number.isFinite(value) && value >= 0 && value <= 1)))
+    fail("SCIENTIFIC_MALFORMED", "pdbBondColor must be three finite linear RGB values in [0, 1]");
+  const vertexBytes = positions.length * 4;
   if (!positions.length || positions.length % 3) fail("SCIENTIFIC_MALFORMED", "Renderable scientific geometry needs XYZ positions");
   const vertexCount = positions.length / 3;
-  if (vertexCount > lim.elements || positions.length * 4 > maxBinary) fail("SCIENTIFIC_ALLOCATION_LIMIT", "Scientific render geometry exceeds limit");
+  if (vertexCount > lim.elements || vertexBytes > maxBinary) fail("SCIENTIFIC_ALLOCATION_LIMIT", "Scientific render geometry exceeds limit");
   const pointIndices: number[] = [], lineIndices: number[] = [], triangleIndices: number[] = [];
+  const atomsByColor = new Map<number, number[]>();
+  const atomIndexCount = elementColors ? vertexCount : 0;
   const extrusionIndices: number[] = [];
   const push = (out: number[], ...values: number[]): void => {
-    if ((pointIndices.length + lineIndices.length + triangleIndices.length + extrusionIndices.length + values.length) * 4 + positions.length * 4 > maxBinary) fail("SCIENTIFIC_ALLOCATION_LIMIT", "Scientific render indices exceed limit");
+    if ((atomIndexCount + pointIndices.length + lineIndices.length + triangleIndices.length + extrusionIndices.length + values.length) * 4 + vertexBytes > maxBinary) fail("SCIENTIFIC_ALLOCATION_LIMIT", "Scientific render indices exceed limit");
     for (const value of values) out.push(value);
   };
   if (asset.kind === "points") {
+    if (elementColors) {
+      if (vertexBytes + atomIndexCount * 4 > maxBinary) fail("SCIENTIFIC_ALLOCATION_LIMIT", "Scientific atom indices exceed limit");
+      for (let i = 0; i < vertexCount; i++) {
+        const color = (elementColors[i * 3]! << 16) | (elementColors[i * 3 + 1]! << 8) | elementColors[i * 3 + 2]!;
+        const indices = atomsByColor.get(color);
+        if (indices) indices.push(i);
+        else atomsByColor.set(color, [i]);
+      }
+    }
     if (asset.bonds) for (let i = 0; i < asset.bonds.length; i += 2) push(lineIndices, asset.bonds[i]!, asset.bonds[i + 1]!);
   } else if (asset.kind === "mesh") {
     let globalCell = 0;
@@ -922,13 +959,16 @@ function createScientificGLTF(asset: ScientificAsset, options: ScientificImportO
     }
   }
   const primitives: Array<{ mode: number; indices?: number[]; material?: number }> = [];
-  if (asset.kind === "points") primitives.push({ mode: 0 });
+  if (asset.kind === "points") {
+    if (elementColors) for (const indices of atomsByColor.values()) primitives.push({ mode: 0, indices, material: primitives.length + 1 });
+    else primitives.push({ mode: 0 });
+  }
   if (pointIndices.length) primitives.push({ mode: 0, indices: pointIndices });
   if (lineIndices.length) primitives.push({ mode: 1, indices: lineIndices });
   if (triangleIndices.length) primitives.push({ mode: 4, indices: triangleIndices });
   if (extrusionIndices.length) primitives.push({ mode: 1, indices: extrusionIndices, material: 1 });
   if (!primitives.length) fail("SCIENTIFIC_MALFORMED", "Scientific data does not contain a renderable primitive");
-  const byteLength = positions.length * 4 + (pointIndices.length + lineIndices.length + triangleIndices.length + extrusionIndices.length) * 4;
+  const byteLength = vertexBytes + (atomIndexCount + pointIndices.length + lineIndices.length + triangleIndices.length + extrusionIndices.length) * 4;
   const bytes = new Uint8Array(byteLength), view = byteView(bytes);
   const min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity];
   for (let i = 0; i < positions.length; i++) {
@@ -955,9 +995,20 @@ function createScientificGLTF(asset: ScientificAsset, options: ScientificImportO
   const materials = asset.kind === "toolpath"
     ? [{ name: "travel", pbrMetallicRoughness: { baseColorFactor: [0.38, 0.38, 0.38, 1] } },
       { name: "extrusion", pbrMetallicRoughness: { baseColorFactor: [0.12, 0.7, 0.9, 1] } }]
+    : bondColor ? [
+      { name: "bonds", extensions: { KHR_materials_unlit: {} }, pbrMetallicRoughness: { baseColorFactor: [...bondColor, 1] } },
+      ...Array.from(atomsByColor.keys(), (color) => ({
+        name: `atoms-${color.toString(16).padStart(6, "0")}`,
+        extensions: { KHR_materials_unlit: {} },
+        pbrMetallicRoughness: { baseColorFactor: [...[16, 8, 0].map(shift => {
+          const srgb = ((color >> shift) & 255) / 255;
+          return srgb <= 0.04045 ? srgb / 12.92 : ((srgb + 0.055) / 1.055) ** 2.4;
+        }), 1] }
+      }))
+    ]
     : [{ name: "scientific-data", pbrMetallicRoughness: { baseColorFactor: [0.8, 0.8, 0.8, 1], metallicFactor: 0, roughnessFactor: 1 }, doubleSided: true }];
-  const gltf = { asset: { version: "2.0", generator: "Aura3D scientific import" }, buffers: [{ uri: `data:application/octet-stream;base64,${btoa(binary)}`, byteLength }], bufferViews, accessors, materials, meshes: [{ primitives: gltfPrimitives }], nodes: [{ mesh: 0 }], scenes: [{ nodes: [0] }], scene: 0 };
-  const losses: ScientificDiagnostic[] = [{ code: "SCIENTIFIC_RENDER_ATTRIBUTE_LOSS", message: "Source attributes, units and metadata remain in scientific data but are not mapped to rendered material or geometry." }];
+  const gltf = { asset: { version: "2.0", generator: "Aura3D scientific import" }, ...(pdb ? { extensionsUsed: ["KHR_materials_unlit"] } : {}), buffers: [{ uri: `data:application/octet-stream;base64,${btoa(binary)}`, byteLength }], bufferViews, accessors, materials, meshes: [{ primitives: gltfPrimitives }], nodes: [{ mesh: 0 }], scenes: [{ nodes: [0] }], scene: 0 };
+  const losses: ScientificDiagnostic[] = [{ code: "SCIENTIFIC_RENDER_ATTRIBUTE_LOSS", message: "Unmapped source attributes, units and metadata remain in scientific data." }];
   return { url: `data:model/gltf+json,${encodeURIComponent(JSON.stringify(gltf))}`, losses };
 }
 

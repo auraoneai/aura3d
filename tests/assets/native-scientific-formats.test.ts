@@ -123,6 +123,35 @@ describe("scientific format imports", () => {
     expect(() => parsePDB(`${atom(1, 0, 0, 0, "C")}\n${atom(1, 1, 1, 1, "C")}`)).toThrow(/Duplicate PDB atom serial/);
   });
 
+  it("selects a PDB model and maps element colors independently of model-local bonds", async () => {
+    const pdb = ["MODEL        1", atom(1, 0, 0, 0, "C"), atom(2, 1, 0, 0, "O"),
+      "CONECT    1    2", "ENDMDL", "MODEL        2", atom(1, 0, 1, 0, "N"), atom(2, 1, 1, 0, "O"),
+      atom(3, 0, 1, 1, "S"), "CONECT    1    3", "ENDMDL"].join("\n");
+    expect([...parsePDB(pdb).bonds!]).toEqual([0, 1, 2, 4]);
+    expect([...parsePDB(pdb, { pdbModel: 1 }).bonds!]).toEqual([0, 1]);
+    expect(() => parsePDB(pdb, { pdbModel: 3 })).toThrow(/model 3 contains no atoms/);
+
+    const loader = new ScientificRenderableLoader("pdb", { pdbModel: 2, pdbBondColor: [0.25, 0.5, 0.75] });
+    const asset = await loader.load({ url: `data:chemical/x-pdb,${encodeURIComponent(pdb)}` }, new LoadContext());
+    try {
+      if (asset.scientific.kind !== "points") throw new Error("Expected a PDB point cloud");
+      expect(asset.scientific.metadata.atoms).toMatchObject([
+        { serial: "1", model: 2, element: "N" }, { serial: "2", model: 2, element: "O" }, { serial: "3", model: 2, element: "S" }
+      ]);
+      const [nitrogen, oxygen, sulfur, lines] = asset.meshes;
+      expect(nitrogen).toMatchObject({ topology: "points", indices: [0], positions: [[0, 1, 0], [1, 1, 0], [0, 1, 1]] });
+      expect(oxygen).toMatchObject({ topology: "points", indices: [1] });
+      expect(sulfur).toMatchObject({ topology: "points", indices: [2] });
+      expect(asset.materials[nitrogen!.materialIndex!]!.baseColorFactor[2]).toBeGreaterThan(0.9);
+      const oxygenColor = asset.materials[oxygen!.materialIndex!]!.baseColorFactor;
+      expect(oxygenColor[0]).toBe(1);
+      expect(oxygenColor[2]).toBeLessThan(0.01);
+      expect(asset.materials[sulfur!.materialIndex!]!.baseColorFactor.slice(0, 2)).toEqual([1, 1]);
+      expect(lines).toMatchObject({ topology: "lines", indices: [0, 2], material: "bonds" });
+      expect(asset.materials[lines!.materialIndex!]!.baseColorFactor).toEqual([0.25, 0.5, 0.75, 1]);
+    } finally { loader.dispose(asset); }
+  });
+
   it("decodes VTK ASCII geometry and big-endian binary connectivity and attributes", () => {
     const ascii = "# vtk DataFile Version 3.0\ntri\nASCII\nDATASET POLYDATA\nPOINTS 3 float\n0 0 0  1 0 0  0 1 0\nPOLYGONS 1 4\n3 0 1 2\nPOINT_DATA 3\nSCALARS t float\nLOOKUP_TABLE default\n1 2 3\n";
     const result = parseVTK(ascii);

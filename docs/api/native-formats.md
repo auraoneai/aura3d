@@ -419,6 +419,8 @@ Rows are source-level contracts; rendered and device evidence is tracked in
 | `3dl` | .3dl | lut | built-in | Autodesk/Lustre lattice, optional Mesh header | integer output range (outputMax or Mesh depth) | blue-fastest by default | none | non-cubic lattices are rejected |
 | `materialx` | .mtlx | material | built-in | 1.38; 1.39 | unitless | texture coordinates per node | xi:include documents and image files | unsupported nodes and shading models produce explicit diagnostics |
 
+For PDB, `ScientificImportOptions.pdbModel` selects a MODEL serial; by default all models are retained. Atom metadata includes the source serial, model and element. A CONECT record inside MODEL/ENDMDL applies only to that model; a record outside those blocks applies wherever both serials exist in the same model. `pdbBondColor` sets the bond material's linear RGB independently of the per-element point colors.
+
 ## Interchange export and loss
 
 The export catalog under development is glTF/GLB, OBJ, PLY, STL, USDZ,
