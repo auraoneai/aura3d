@@ -1,4 +1,4 @@
-import type { A3DXRDepthSensingOptions, A3DXRInputSourceLike, A3DXRTransformLike, WebXRFrameSample } from "@aura3d/input";
+import type { A3DXRDepthSensingOptions, A3DXRInputSourceLike, A3DXRTransformLike, WebXRAnchorHandle, WebXRFrameSample, WebXRHitTestSample } from "@aura3d/input";
 
 export type AuraXRMode = "inline" | "immersive-vr" | "immersive-ar";
 
@@ -11,12 +11,18 @@ export interface AuraXRSessionInit {
   readonly referenceSpace?: "viewer" | "local" | "local-floor" | "bounded-floor" | "unbounded";
   /** Whether to request a hit-test source in viewer space. */
   readonly hitTest?: boolean;
+  /** Request detected plane polygons and poses. */
+  readonly planeDetection?: boolean;
+  /** Request native anchors. Also request hitTest to place anchors from a hit. */
+  readonly anchors?: boolean;
   /** Whether to request an estimated-light probe. */
   readonly lightEstimation?: boolean;
   /** Requested fixed foveation, between 0 and 1. Unavailable support is reported as a warning. */
   readonly foveation?: number;
   /** Request WebXR Layers composition when the renderer supports it. */
   readonly layers?: boolean;
+  /** Preferred presentation path. Unsupported preferences retain WebGL stereo or the existing flat renderer. */
+  readonly presentation?: "webgl-stereo" | "webgl-multiview" | "webgpu";
   /** Requests depth sensing with an explicit CPU/GPU usage and data-format preference. */
   readonly depthSensing?: A3DXRDepthSensingOptions;
 }
@@ -72,12 +78,18 @@ export interface AuraXREnterResult {
   readonly message?: string;
   readonly warnings: readonly string[];
   readonly provenance?: AuraXRSessionProvenance;
+  readonly presentation?: {
+    readonly requested: NonNullable<AuraXRSessionInit["presentation"]>;
+    readonly active: "webgl-stereo" | "flat";
+    readonly fallbackReason?: string;
+  };
   readonly capabilities?: {
     readonly hitTest: boolean;
     readonly lightEstimation: boolean;
     readonly foveation: boolean;
     readonly layers: boolean;
     readonly depthSensing: "not-requested" | "unavailable" | "unknown" | "cpu-optimized" | "gpu-optimized";
+    readonly enabledFeatures?: readonly string[];
   };
 }
 
@@ -85,6 +97,7 @@ export interface AuraXRFrameEvent {
   /** XR high-resolution time in milliseconds. */
   readonly time: number;
   readonly viewCount: number;
+  /** Completion sample, without borrowed GPU depth textures. */
   readonly sample: WebXRFrameSample;
   readonly provenance: AuraXRSessionProvenance;
 }
@@ -98,8 +111,11 @@ export interface AuraXRFrameEvent {
 export interface AuraXRPoseEvent {
   /** XR high-resolution time in milliseconds. */
   readonly time: number;
+  /** Native GPU depth textures are borrowed only during this synchronous event. */
   readonly sample: WebXRFrameSample;
   readonly provenance: AuraXRSessionProvenance;
+  /** Call synchronously from the pose handler with a hit from this sample. The result's id matches subsequent anchor poses. */
+  readonly createAnchor?: (hit: WebXRHitTestSample) => Promise<WebXRAnchorHandle>;
 }
 
 export interface AuraXREventMap {
@@ -122,7 +138,7 @@ export interface AuraXREventMap {
 export interface AuraXRRuntime {
   readonly isPresenting: boolean;
   readonly mode: AuraXRMode | null;
-  /** The most recent frame's controller, hand and pose sample; null before the first frame and after a reference-space reset until a new frame is sampled. */
+  /** Latest controller, hand and pose sample (without borrowed GPU textures). Null before the first frame or after a reference-space reset. */
   readonly lastSample: WebXRFrameSample | null;
   isSupported(mode?: AuraXRMode): Promise<boolean>;
   enter(mode?: AuraXRMode, init?: AuraXRSessionInit): Promise<AuraXREnterResult>;

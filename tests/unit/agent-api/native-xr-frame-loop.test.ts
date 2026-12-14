@@ -111,6 +111,20 @@ beforeEach(() => {
 });
 afterEach(() => { vi.unstubAllGlobals(); });
 
+it.each(["webgl-multiview", "webgpu"] as const)("reports the stereo fallback for %s", async (presentation) => {
+  const runtime = createAuraXRRuntime({
+    key: {}, getGL: () => recording.gl, getDevice: () => recording.device, renderFrame: vi.fn()
+  });
+  const result = await runtime.enter("immersive-vr", { presentation });
+  expect(result.started).toBe(true);
+  expect(result.presentation).toEqual({ requested: presentation, active: "webgl-stereo", fallbackReason: expect.any(String) });
+  const flat = createAuraXRRuntime({ key: {}, getGL: vi.fn(), getDevice: () => undefined, renderFrame: vi.fn() });
+  expect(await flat.enter("immersive-vr", { presentation })).toMatchObject({
+    started: false, reason: "render-path-unavailable", presentation: { requested: presentation, active: "flat" }
+  });
+  await runtime.exit();
+});
+
 async function mountedApp() {
   const app = createAuraApp(new FakeCanvas() as unknown as HTMLCanvasElement, {
     scene: scene().add(primitives.box({ name: "xr-clock" })), resize: false, diagnostics: false

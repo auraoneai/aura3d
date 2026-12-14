@@ -5,6 +5,8 @@ import {
 } from "../../../packages/input/src/WebXRSessionController";
 import { createAuraXRRuntime } from "../../../packages/engine/src/agent-api/xr/xrRuntime";
 import { xr } from "../../../packages/engine/src/agent-api/xr/index";
+import { createAuraRuntimeNodeRegistry } from "../../../packages/engine/src/agent-api/app/runtimeNodes";
+import { scene } from "../../../packages/engine/src/agent-api/nodes/scene";
 
 const identity = () => new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
 const matrixAt = (x: number, y: number, z: number) => { const m = identity(); m[12] = x; m[13] = y; m[14] = z; return m; };
@@ -28,6 +30,7 @@ class Session extends Target implements A3DXRSessionLike {
   readonly inputSources: NonNullable<A3DXRSessionLike["inputSources"]> = [];
   readonly enabledFeatures = ["hit-test", "hand-tracking", "light-estimation"];
   depthUsage?: "cpu-optimized" | "gpu-optimized";
+  depthDataFormat?: A3DXRSessionLike["depthDataFormat"];
   visibilityState = "visible";
   readonly cancel = vi.fn();
   readonly hitSource = { cancel: this.cancel };
@@ -629,11 +632,103 @@ describe("native WebXR frame contracts (browser-shaped mocks; no device session)
     const entered = await runtime.enter("immersive-ar", { depthSensing });
     expect(entered.capabilities?.depthSensing).toBe("gpu-optimized");
     expect(xr.requestSession).toHaveBeenCalledWith("immersive-ar", expect.objectContaining({ optionalFeatures: ["depth-sensing"], depthSensing }));
+    const live = vi.fn();
+    const completed = vi.fn();
+    runtime.on("pose", ({ sample }) => live(sample.depth[0]));
+    runtime.on("frame", ({ sample }) => completed(sample.depth[0]));
     const view = { eye: "left" as const, projectionMatrix: identity(), transform: { matrix: identity(), inverse: { matrix: identity() } } };
     session.requestAnimationFrame.mock.calls[0]![0](100, { getViewerPose: () => ({ views: [view] }) });
-    expect(runtime.lastSample?.depth[0]).toMatchObject({ eye: "left", width: 8, height: 4, texture, textureType: "texture", imageIndex: 0 });
+    expect(live).toHaveBeenCalledWith(expect.objectContaining({ eye: "left", width: 8, height: 4, texture, textureType: "texture", imageIndex: 0 }));
+    expect(completed).toHaveBeenCalledWith(expect.objectContaining({ texture: null }));
+    expect(runtime.lastSample?.depth[0]).toMatchObject({ eye: "left", width: 8, height: 4, texture: null, textureType: "texture", imageIndex: 0 });
     expect(runtime.lastSample?.capabilities.depthSensing).toBe(true);
     await runtime.exit();
+  });
+
+  it("turns native plane polygons into stable scene nodes and removes them on tracking loss", async () => {
+    const session = new Session();
+    session.enabledFeatures.push("plane-detection");
+    const { runtime, xr: system } = rig(session);
+    const nodes = createAuraRuntimeNodeRegistry(scene().toJSON());
+    const helper = xr.attachPlaneMeshes(runtime, { nodes });
+    const entered = await runtime.enter("immersive-ar", { planeDetection: true });
+    expect(entered.capabilities?.enabledFeatures).toContain("plane-detection");
+    expect(system.requestSession).toHaveBeenCalledWith("immersive-ar", expect.objectContaining({ optionalFeatures: ["plane-detection"] }));
+    const plane = {
+      planeSpace: {}, lastChangedTime: 1,
+      polygon: [point(0, 0, 0), point(2, 0, 0), point(1, 0, 1), point(2, 0, 2), point(0, 0, 2)]
+    };
+    const draw = (frame: A3DXRFrameLike) => session.requestAnimationFrame.mock.lastCall![0](100, frame);
+    draw({ detectedPlanes: [plane], getPose: () => ({ transform: { matrix: matrixAt(1, 2, 3) } }) });
+    const mesh = nodes.get("xr-plane/1")!;
+    expect(mesh.kind).toBe("primitive");
+    expect(mesh.position).toEqual([1, 2, 3]);
+    expect(mesh.visible).toBe(true);
+    plane.polygon = [point(0, 0, 0), point(2, 0, 0), point(0, 0, 2)];
+    plane.lastChangedTime = 2;
+    const updateGeometry = vi.spyOn(mesh, "setGeometry");
+    draw({ detectedPlanes: [plane] });
+    expect(nodes.get("xr-plane/1")).toBe(mesh);
+    expect(updateGeometry).toHaveBeenCalledWith(expect.objectContaining({ indices: expect.any(Uint32Array) }));
+    expect(mesh.visible).toBe(false);
+    draw({ detectedPlanes: [] });
+    expect(nodes.get("xr-plane/1")).toBeUndefined();
+    helper.dispose();
+    await runtime.exit();
+  });
+
+  it("places native hit anchors only within their pose event and deletes late arrivals", async () => {
+    const session = new Session();
+    session.enabledFeatures.push("anchors");
+    const { runtime } = rig(session);
+    await runtime.enter("immersive-ar", { hitTest: true, anchors: true });
+    const anchor = { anchorSpace: {}, delete: vi.fn() };
+    const late = { anchorSpace: {}, delete: vi.fn() };
+    const waiting = deferred<typeof late>();
+    const hit = { getPose: () => ({ transform: { matrix: matrixAt(1, 2, 3) } }), createAnchor: vi.fn().mockResolvedValueOnce(anchor).mockReturnValueOnce(waiting.promise) };
+    const draw = (frame: A3DXRFrameLike) => session.requestAnimationFrame.mock.lastCall![0](100, frame);
+    let pending: Promise<unknown> | undefined;
+    let stale: (() => Promise<unknown>) | undefined;
+    const off = runtime.on("pose", ({ sample, createAnchor }) => {
+      const current = sample.hitTests[0]!;
+      expect(current.matrix?.slice(12, 15)).toEqual([1, 2, 3]);
+      pending = createAnchor!(current);
+      stale = () => createAnchor!(current);
+    });
+    draw({ getHitTestResults: () => [hit] });
+    const handle = await pending as { id: number; delete(): void };
+    await expect(stale!()).rejects.toThrow(/pose event/);
+    off();
+    draw({ trackedAnchors: [anchor], getPose: () => ({ transform: { matrix: matrixAt(4, 5, 6) } }) });
+    expect(runtime.lastSample?.anchors).toEqual([{ id: handle.id, matrix: Array.from(matrixAt(4, 5, 6)) }]);
+    runtime.on("pose", ({ sample, createAnchor }) => { pending = createAnchor!(sample.hitTests[0]!); });
+    draw({ getHitTestResults: () => [hit] });
+    await runtime.exit();
+    waiting.resolve(late);
+    await expect(pending).rejects.toThrow(/session ended/);
+    expect(anchor.delete).toHaveBeenCalledOnce();
+    expect(late.delete).toHaveBeenCalledOnce();
+    handle.delete();
+    expect(anchor.delete).toHaveBeenCalledOnce();
+  });
+
+  it("reads CPU depth through the view transform, typed-array offset, and negotiated format", async () => {
+    const session = new Session();
+    session.depthDataFormat = "unsigned-short";
+    const controller = new WebXRSessionController({ xr: { requestSession: async () => session } });
+    await controller.start();
+    const depth = controller.sampleFrame({
+      getViewerPose: () => ({ views: [{ eye: "right" }] }),
+      getDepthInformation: () => ({
+        width: 2, height: 1, rawValueToMeters: 0.001, data: new Uint16Array([0, 1000, 2000]).subarray(1),
+        normDepthBufferFromNormView: { matrix: matrixAt(0.5, 0, 0) }
+      })
+    }).depth[0]!;
+    expect(depth.eye).toBe("right");
+    expect(xr.readDepthMeters(depth, 0, 0.5)).toBe(2);
+    expect(xr.readDepthMeters(depth, 0.75, 0.5)).toBeNull();
+    expect(xr.readDepthMeters({ ...depth, rawValueToMeters: 2, dataFormat: "float32", data: new Float32Array([4, 1.5]) }, 0, 0.5)).toBe(3);
+    await controller.end();
   });
 
   it("creates, updates and disposes optional hand/controller visuals with frame and session lifecycle", async () => {

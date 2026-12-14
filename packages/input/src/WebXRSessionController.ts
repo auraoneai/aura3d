@@ -106,6 +106,7 @@ export interface A3DXRFrameLike {
   getJointPose?(joint: unknown, baseSpace: unknown): (A3DXRPoseLike & { readonly radius?: number }) | null | undefined;
   getViewerPose?(referenceSpace: unknown): A3DXRViewerPoseLike | null | undefined;
   readonly detectedPlanes?: Iterable<A3DXRPlaneLike>;
+  readonly trackedAnchors?: Iterable<A3DXRAnchorLike>;
   getDepthInformation?(view: A3DXRViewLike): A3DXRDepthInformationLike | null | undefined;
   getLightEstimate?(probe: unknown): A3DXRLightEstimateLike | null | undefined;
 }
@@ -118,6 +119,11 @@ export interface A3DXRHitTestResultLike {
   readonly position?: A3DXRPointLike;
   readonly normal?: A3DXRPointLike;
   getPose?(baseSpace: unknown): A3DXRPoseLike | null | undefined;
+  createAnchor?(): Promise<A3DXRAnchorLike>;
+}
+export interface A3DXRAnchorLike {
+  readonly anchorSpace: unknown;
+  delete(): void;
 }
 export interface A3DXRPoseLike {
   readonly transform?: A3DXRTransformLike;
@@ -166,6 +172,7 @@ export interface WebXRControllerSample {
   readonly triggerPressed: boolean;
   readonly squeezePressed: boolean;
   readonly primaryValue: number;
+  readonly buttons?: readonly { readonly value: number; readonly pressed: boolean; readonly touched: boolean }[];
   readonly axes: readonly number[];
   readonly targetRayMatrix: readonly number[] | null;
   readonly gripMatrix: readonly number[] | null;
@@ -220,7 +227,13 @@ export interface WebXRControllerSample {
    */
   readonly gripAngularVelocity?: readonly [number, number, number];
 }
-export interface WebXRHitTestSample { readonly position: readonly [number, number, number]; readonly normal: readonly [number, number, number] }
+export interface WebXRHitTestSample {
+  readonly position: readonly [number, number, number];
+  readonly normal: readonly [number, number, number];
+  readonly matrix?: readonly number[];
+}
+export interface WebXRAnchorHandle { readonly id: number; delete(): void }
+export interface WebXRAnchorSample { readonly id: number; readonly matrix: readonly number[] | null }
 export interface WebXRJointSample {
   readonly position: readonly [number, number, number] | null;
   readonly orientation: readonly [number, number, number, number] | null;
@@ -252,6 +265,7 @@ export interface WebXRDepthSample {
   readonly texture: unknown | null;
   readonly textureType: string | null;
   readonly imageIndex: number | null;
+  readonly dataFormat?: A3DXRSessionLike["depthDataFormat"];
 }
 export interface WebXRLightSample {
   readonly direction: readonly [number, number, number] | null;
@@ -280,6 +294,7 @@ export interface WebXRFrameSample {
   readonly hands: readonly WebXRHandSample[];
   readonly camera: WebXRCameraSample;
   readonly planes: readonly WebXRPlaneSample[];
+  readonly anchors?: readonly WebXRAnchorSample[];
   readonly depth: readonly WebXRDepthSample[];
   readonly light: WebXRLightSample | null;
   readonly capabilities: WebXRCapabilityReport;
@@ -314,6 +329,9 @@ export class WebXRSessionController {
   private nextSourceId = 1;
   private readonly planeIds = new WeakMap<object, number>();
   private nextPlaneId = 1;
+  private nextAnchorId = 1;
+  private readonly anchors = new Map<number, A3DXRAnchorLike>();
+  private readonly hits = new Map<WebXRHitTestSample, A3DXRHitTestResultLike>();
   private generation = 0;
   private starting = false;
   private disposed = false;
@@ -499,10 +517,31 @@ export class WebXRSessionController {
     cancelSource(this.hitTestSource);
     this.hitTestSource = null;
     this.lightProbe = null;
+    this.hits.clear();
+    for (const [id, anchor] of this.anchors) this.deleteAnchor(id, anchor);
     this.session = null;
     this.referenceSpace = null;
     this.activeReferenceSpaceType = this.referenceSpaceType;
   }
+  private deleteAnchor(id: number, anchor: A3DXRAnchorLike): void {
+    if (this.anchors.delete(id)) safe(() => anchor.delete(), undefined);
+  }
+
+  /** Create an anchor from a hit on the current native frame, while the frame is active. */
+  async createAnchor(hit: WebXRHitTestSample): Promise<WebXRAnchorHandle> {
+    const session = this.session;
+    const nativeHit = this.hits.get(hit);
+    if (!session || !nativeHit?.createAnchor) throw new Error("XR anchors are unavailable for this hit");
+    const anchor = await nativeHit.createAnchor();
+    if (this.session !== session) {
+      safe(() => anchor.delete(), undefined);
+      throw new Error("XR session ended before the anchor was created");
+    }
+    const id = this.nextAnchorId++;
+    this.anchors.set(id, anchor);
+    return { id, delete: () => this.deleteAnchor(id, anchor) };
+  }
+
   sampleFrame(
     frame?: A3DXRFrameLike,
     hitTestSource?: unknown,
@@ -514,32 +553,39 @@ export class WebXRSessionController {
     const controllers = sources.map((source) => sampleInputSource(id(source), source, frame, referenceSpace));
     const hands = sources.filter((source) => source.hand != null).map((source) => sampleHand(id(source), source.handedness ?? "none", source.hand, frame, referenceSpace));
     const source = hitTestSource ?? this.hitTestSource;
+    this.hits.clear();
     const hitTests = source && frame?.getHitTestResults ? safe(() => frame.getHitTestResults!(source), []).flatMap((hit) => {
       const sampled = sampleHitTest(hit, referenceSpace);
+      if (sampled && hit.createAnchor) this.hits.set(sampled, hit);
       return sampled ? [sampled] : [];
     }) : [];
     const pose = safe(() => frame?.getViewerPose?.(referenceSpace), undefined);
     const camera = sampleViewerPose(pose);
-    const planes = Array.from(frame?.detectedPlanes ?? [], (plane) => {
+    const detectedPlanes = safe(() => frame?.detectedPlanes, undefined);
+    const planes = Array.from(detectedPlanes ?? [], (plane) => {
       let planeId = this.planeIds.get(plane);
       if (planeId === undefined) { planeId = this.nextPlaneId++; this.planeIds.set(plane, planeId); }
       return samplePlane(planeId, plane, frame, referenceSpace);
     });
     const depth = (pose?.views ?? []).flatMap((view) => {
       const value = safe(() => frame?.getDepthInformation?.(view), undefined) ?? safe(() => gpuDepth?.(view), undefined);
-      return value ? [sampleDepth(view, value)] : [];
+      return value ? [sampleDepth(view, value, this.session?.depthDataFormat)] : [];
     });
+    const trackedAnchors = new Set(safe(() => frame?.trackedAnchors, undefined));
+    const anchors = Array.from(this.anchors, ([id, anchor]) => ({
+      id, matrix: trackedAnchors.has(anchor) ? samplePoseMatrix(frame, anchor.anchorSpace, referenceSpace) : null
+    }));
     const lightEstimate = this.lightProbe ? safe(() => frame?.getLightEstimate?.(this.lightProbe), undefined) : undefined;
     const light = lightEstimate ? sampleLight(lightEstimate) : null;
     const enabledFeatures = Array.from(this.session?.enabledFeatures ?? []);
     return {
       mode: this.mode, referenceSpace: this.activeReferenceSpaceType, active: this.active,
-      controllerCount: controllers.length, controllers, hitTestCount: hitTests.length, hitTests, hands, camera, planes, depth, light,
+      controllerCount: controllers.length, controllers, hitTestCount: hitTests.length, hitTests, hands, camera, planes, anchors, depth, light,
       capabilities: {
         handTracking: hands.some((hand) => hand.tracked), viewerPose: camera.tracked,
         hitTest: Boolean(frame?.getHitTestResults && source), haptics: controllers.some((controller) => controller.hapticActuatorCount > 0),
         referenceSpace: this.activeReferenceSpaceType, enabledFeatures,
-        planeDetection: frame?.detectedPlanes !== undefined, depthSensing: depth.length > 0, lightEstimation: light !== null
+        planeDetection: detectedPlanes !== undefined, depthSensing: depth.length > 0, lightEstimation: light !== null
       }
     };
   }
@@ -647,6 +693,9 @@ function sampleInputSource(id: number, source: A3DXRInputSourceLike, frame: A3DX
   return {
     id, handedness: source.handedness ?? "none", targetRayMode: source.targetRayMode ?? "tracked-pointer", profiles: source.profiles ?? [],
     triggerPressed: Boolean(trigger?.pressed), squeezePressed: Boolean(source.gamepad?.buttons?.[1]?.pressed), primaryValue: finiteOrZero(trigger?.value),
+    ...(source.gamepad?.buttons ? { buttons: Array.from(source.gamepad.buttons, (button) => ({
+      value: finiteOrZero(button.value), pressed: Boolean(button.pressed), touched: Boolean(button.touched)
+    })) } : {}),
     axes: (source.gamepad?.axes ?? []).map(finiteOrZero), targetRayMatrix: matrix(safe(() => targetRay?.transform?.matrix, undefined)),
     gripMatrix: matrix(safe(() => grip?.transform?.matrix, undefined)), hapticActuatorCount: source.gamepad?.hapticActuators?.length ?? 0,
     ...(targetRayLinear ? { targetRayLinearVelocity: targetRayLinear } : {}),
@@ -684,12 +733,12 @@ function sampleViewerPose(pose: A3DXRViewerPoseLike | null | undefined): WebXRCa
 }
 function sampleHitTest(hit: A3DXRHitTestResultLike, referenceSpace: A3DXRReferenceSpaceLike): WebXRHitTestSample | null {
   const pose = safe(() => hit.getPose?.(referenceSpace), undefined);
-  const position = vector3(pose?.transform?.position ?? hit.position);
+  const m = matrix(pose?.transform?.matrix);
+  const position = vector3(pose?.transform?.position ?? hit.position) ?? (m ? [m[12]!, m[13]!, m[14]!] as const : null);
   if (!position) return null;
   const rotation = quaternion(pose?.transform?.orientation);
-  const m = matrix(pose?.transform?.matrix);
   const normal = vector3(hit.normal) ?? (m ? [m[4]!, m[5]!, m[6]!] as const : rotation ? rotateUp(rotation) : [0, 1, 0] as const);
-  return { position, normal };
+  return m ? { position, normal, matrix: m } : { position, normal };
 }
 function samplePlane(id: number, plane: A3DXRPlaneLike, frame: A3DXRFrameLike | undefined, base: A3DXRReferenceSpaceLike): WebXRPlaneSample {
   return {
@@ -699,10 +748,10 @@ function samplePlane(id: number, plane: A3DXRPlaneLike, frame: A3DXRFrameLike | 
     lastChangedTime: Number.isFinite(plane.lastChangedTime) ? plane.lastChangedTime! : null
   };
 }
-function sampleDepth(view: A3DXRViewLike, depth: A3DXRDepthInformationLike): WebXRDepthSample {
+function sampleDepth(view: A3DXRViewLike, depth: A3DXRDepthInformationLike, dataFormat: A3DXRSessionLike["depthDataFormat"]): WebXRDepthSample {
   return { eye: view.eye ?? "none", width: depth.width, height: depth.height, rawValueToMeters: depth.rawValueToMeters,
     transform: matrix(depth.normDepthBufferFromNormView?.matrix), data: depth.data ?? null, texture: depth.texture ?? null,
-    textureType: depth.textureType ?? null, imageIndex: depth.imageIndex ?? null };
+    textureType: depth.textureType ?? null, imageIndex: depth.imageIndex ?? null, ...(dataFormat ? { dataFormat } : {}) };
 }
 function sampleLight(value: A3DXRLightEstimateLike): WebXRLightSample {
   return { direction: vector3(value.primaryLightDirection), intensity: vector3(value.primaryLightIntensity),

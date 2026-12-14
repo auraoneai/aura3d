@@ -1,6 +1,7 @@
 import { AudioSource, type AudioSourceState } from "./AudioSource";
 import type { AudioClip } from "./AudioClip";
 import type { AudioContextLike } from "./AudioContextManager";
+import { resolveAudioContextPort, trackAudioContextRoute } from "./audioContextRoutes";
 import type { Vec3Like } from "./AudioListener";
 import { SpatialAudio } from "./SpatialAudio";
 import { disconnectAudioLink } from "./audioGraphLinks";
@@ -233,9 +234,10 @@ const ZERO_VELOCITY: Vec3Like = { x: 0, y: 0, z: 0 };
  */
 export class PositionalEmitter {
   readonly source: AudioSource;
-  readonly spatial: SpatialAudio | undefined;
-  private readonly filter: BiquadFilterNode | undefined;
-  private readonly spatializationError?: string;
+  private spatialRef: SpatialAudio | undefined;
+  private filter: BiquadFilterNode | undefined;
+  private spatializationError?: string;
+  private untrack?: () => void;
   private readonly baseVolume: number;
   private positionRef: Vec3Like;
   private velocityRef: Vec3Like;
@@ -261,16 +263,41 @@ export class PositionalEmitter {
     this.coneOptions = { ...(options.cone ?? {}) };
     this.dopplerOptions = { ...(options.doppler ?? {}) };
     this.dopplerEnabled = options.doppler?.enabled ?? true;
-    const output = options.destination ?? options.listener?.getInput();
+    const output = options.destination ?? options.listener?.getInput() ?? options.context.destination;
+    const route = this.createSpatialRoute(options.context, output);
+    this.spatialRef = route.spatial;
+    this.filter = route.filter;
+    this.spatializationError = route.error;
+    try {
+      this.source = new AudioSource({
+        context: options.context,
+        destination: this.filter ?? output,
+        clip: options.clip,
+        loop: options.loop,
+        volume: this.baseVolume,
+        filters: options.filters
+      }, false);
+    } catch (error) {
+      this.disposeSpatialRoute(this.spatial, this.filter);
+      throw error;
+    }
+    this.trackContext(options.context, output);
+  }
+
+  get spatial(): SpatialAudio | undefined { return this.spatialRef; }
+
+  private createSpatialRoute(context: AudioContextLike, output: AudioNode): {
+    spatial?: SpatialAudio; filter?: BiquadFilterNode; error?: string;
+  } {
     let spatial: SpatialAudio | undefined;
     let filter: BiquadFilterNode | undefined;
     try {
       spatial = new SpatialAudio({
-        context: options.context,
+        context,
         destination: output,
         position: this.positionRef,
         orientation: this.orientationRef,
-        panningModel: options.panningModel,
+        panningModel: this.spatial?.panner.panningModel ?? this.options.panningModel,
         distanceModel: this.attenuationOptions.model,
         maxDistance: this.attenuationOptions.maxDistance,
         refDistance: this.attenuationOptions.refDistance,
@@ -279,31 +306,42 @@ export class PositionalEmitter {
         coneOuterAngle: this.coneOptions.outerAngle,
         coneOuterGain: this.coneOptions.outerGain
       });
-      filter = options.context.createBiquadFilter();
+      filter = context.createBiquadFilter();
       filter.type = "lowpass";
-      filter.frequency.value = 20_000;
+      filter.frequency.value = this.filter?.frequency.value ?? 20_000;
       filter.connect(spatial.panner);
+      return { spatial, filter };
     } catch (error) {
-      spatial?.dispose();
-      spatial = undefined;
-      filter = undefined;
-      this.spatializationError = error instanceof Error ? error.message : String(error);
+      this.disposeSpatialRoute(spatial, filter);
+      return { error: error instanceof Error ? error.message : String(error) };
     }
-    this.spatial = spatial;
-    this.filter = filter;
-    try {
-      this.source = new AudioSource({
-        context: options.context,
-        destination: filter ?? output,
-        clip: options.clip,
-        loop: options.loop,
-        volume: this.baseVolume,
-        filters: options.filters
-      });
-    } catch (error) {
-      this.disposeSpatialRoute();
-      throw error;
-    }
+  }
+
+  private trackContext(context: AudioContextLike, output: AudioNode): void {
+    this.untrack = trackAudioContextRoute(context, (nextContext, ports) => {
+      const nextOutput = resolveAudioContextPort(nextContext, ports, output);
+      const { spatial, filter, error } = this.createSpatialRoute(nextContext, nextOutput);
+      if (this.spatial && !spatial) throw new Error(`Cannot migrate positional audio: ${error}`);
+      const cleanup = () => this.disposeSpatialRoute(spatial, filter);
+      try {
+        const voice = this.source.prepareContextChange(nextContext, ports, filter ?? nextOutput);
+        return {
+          rollback: () => { try { voice.rollback(); } finally { cleanup(); } },
+          commit: () => {
+            voice.commit();
+            this.disposeSpatialRoute(this.spatial, this.filter);
+            this.spatialRef = spatial;
+            this.filter = filter;
+            this.spatializationError = error;
+            this.untrack?.();
+            this.trackContext(nextContext, nextOutput);
+          }
+        };
+      } catch (failure) {
+        cleanup();
+        throw failure;
+      }
+    });
   }
 
   /**
@@ -641,16 +679,18 @@ export class PositionalEmitter {
   }
 
   dispose(): void {
+    this.untrack?.();
+    this.untrack = undefined;
     try {
       this.source.dispose();
     } finally {
-      this.disposeSpatialRoute();
+      this.disposeSpatialRoute(this.spatial, this.filter);
     }
   }
 
-  private disposeSpatialRoute(): void {
-    if (this.filter && this.spatial) disconnectAudioLink([this.filter, this.spatial.panner]);
-    this.spatial?.dispose();
+  private disposeSpatialRoute(spatial: SpatialAudio | undefined, filter: BiquadFilterNode | undefined): void {
+    if (filter && spatial) disconnectAudioLink([filter, spatial.panner]);
+    spatial?.dispose();
   }
 
   private refreshAttenuation(): void {

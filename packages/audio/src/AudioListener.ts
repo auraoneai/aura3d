@@ -1,4 +1,5 @@
 import type { AudioContextLike } from "./AudioContextManager";
+import { resolveAudioContextPort, trackAudioContextRoute } from "./audioContextRoutes";
 import { replaceAudioLinks, validateAudioFilter, type AudioLink } from "./audioGraphLinks";
 import { syncListener, type ListenerLike } from "./game-sound/listenerSync";
 
@@ -39,7 +40,8 @@ export class AudioListener {
   forward: Vec3Like = { x: 0, y: 0, z: -1 };
   up: Vec3Like = { x: 0, y: 1, z: 0 };
 
-  private readonly context?: AudioContextLike;
+  private context?: AudioContextLike;
+  private untrack?: () => void;
   private masterGain?: GainNode;
   private masterVolumeRef = 1;
   private masterFilter?: AudioNode;
@@ -49,6 +51,40 @@ export class AudioListener {
   constructor(options: AudioListenerOptions = {}) {
     this.context = options.context;
     if (options.masterVolume !== undefined) this.masterVolumeRef = validateMasterVolume(options.masterVolume);
+    this.trackContext();
+  }
+
+  private trackContext(): void {
+    if (!this.context || this.untrack) return;
+    const previous = this.context;
+    this.untrack = trackAudioContextRoute(previous, (context, ports) => {
+      const oldGain = this.masterGain;
+      const nextFilter = this.masterFilter && resolveAudioContextPort(context, ports, this.masterFilter);
+      const gain = oldGain && context.createGain();
+      const nextLinks: AudioLink[] = gain ? (nextFilter
+        ? [[gain, nextFilter], [nextFilter, context.destination]]
+        : [[gain, context.destination]]) : [];
+      if (gain && oldGain) {
+        gain.gain.value = this.masterVolumeRef;
+        replaceAudioLinks([], nextLinks);
+        ports.set(oldGain, gain);
+      }
+      return {
+        rollback: () => replaceAudioLinks(nextLinks, []),
+        commit: () => {
+          if (oldGain) replaceAudioLinks(this.filterLinks(oldGain, previous.destination), []);
+          this.context = context;
+          this.masterGain = gain;
+          this.masterFilter = nextFilter;
+          this.lastTransformTime = undefined;
+          this.timeDeltaRef = 0;
+          this.untrack?.();
+          this.untrack = undefined;
+          this.trackContext();
+          this.sync();
+        }
+      };
+    }, true);
   }
 
   /**
@@ -67,6 +103,7 @@ export class AudioListener {
    * const source = new AudioSource({ context, clip, destination: listener.getInput() });
    */
   getInput(): GainNode {
+    this.trackContext();
     if (!this.masterGain) {
       if (!this.context) throw new Error("AudioListener needs a context to create its master input");
       const gain = this.context.createGain();
@@ -206,6 +243,8 @@ export class AudioListener {
    * listener.dispose();
    */
   dispose(): void {
+    this.untrack?.();
+    this.untrack = undefined;
     if (this.masterGain && this.context) replaceAudioLinks(this.filterLinks(this.masterGain, this.context.destination), []);
     this.masterGain = undefined;
     this.masterFilter = undefined;
@@ -224,6 +263,7 @@ export class AudioListener {
   }
 
   setTransform(position: Vec3Like, forward: Vec3Like = this.forward, up: Vec3Like = this.up): void {
+    this.trackContext();
     this.position = { ...position };
     this.forward = { ...forward };
     this.up = { ...up };

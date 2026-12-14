@@ -644,6 +644,72 @@ describe("SceneAudioBridge.bindEmitter", () => {
 });
 
 describe("AudioContextManager context getter and setter", () => {
+  it("moves a live sprite and a paused positional voice through replacement mixer and listener routes", async () => {
+    const first = new GraphContext();
+    const second = new GraphContext();
+    const system = new AudioSystem({ context: first.like, airplayKeepalive: false });
+    const listener = new AudioListener({ context: first.like, masterVolume: 0.4 });
+    const bus = system.mixer.createBus("voices");
+    const onEnded = vi.fn();
+    const source = new AudioSource({ context: first.like, destination: bus.input, clip: clip(), volume: 0.7, onEnded });
+    const emitter = new PositionalEmitter({ context: first.like, listener, clip: clip(), doppler: { enabled: false } });
+    emitter.setPosition({ x: 4, y: 2, z: 1 });
+    emitter.setOcclusion(0.5);
+    emitter.setPlaybackRate(2);
+    emitter.play();
+    source.playSprite(2, 6);
+    first.currentTime = 1;
+    emitter.source.pause();
+    second.currentTime = 20;
+
+    system.contextManager.setContext(second.like);
+    expect(first.ofKind<GraphBufferSource>("buffer-source").map((voice) => voice.outputs)).toEqual([[], []]);
+    expect(first.ofKind<GraphPanner>("panner")[0]!.outputs).toEqual([]);
+    const voice = second.ofKind<GraphBufferSource>("buffer-source")[0]!;
+    expect(voice.started).toEqual([{ when: 20, offset: 3, duration: 5 }]);
+    expect(pathsToDestination(voice, second.destination)).toEqual([["buffer-source", "gain", "gain", "gain", "gain", "gain", "destination"]]);
+    expect(source.volume).toBe(0.7);
+    voice.finish();
+    expect(onEnded).toHaveBeenCalledOnce();
+    expect(emitter.source.state).toBe("paused");
+    expect(emitter.source.positionSeconds).toBe(2);
+    expect(emitter.playbackRate).toBe(2);
+    emitter.source.resume();
+    expect(pathsToDestination(second.ofKind<GraphBufferSource>("buffer-source")[1]!, second.destination)).toEqual([
+      ["buffer-source", "gain", "biquad", "panner", "gain", "destination"]
+    ]);
+    expect(second.ofKind<GraphPanner>("panner")[0]!.positionX.value).toBe(4);
+    expect(listener.getInput().gain.value).toBe(0.4);
+    source.dispose();
+    emitter.dispose();
+    listener.dispose();
+    await system.dispose();
+  });
+
+  it("rebuilds borrowed stream routing and rolls back all staged routes for a borrowed node", () => {
+    const first = new GraphContext();
+    const second = new GraphContext();
+    const manager = new AudioContextManager({ context: first.like });
+    const stream = new AudioSource({ context: first.like });
+    const stop = vi.fn();
+    stream.setMediaStreamSource({ getTracks: () => [{ stop }] } as unknown as MediaStream);
+    const source = new AudioSource({ context: first.like });
+    const borrowed = new GraphNode("borrowed");
+    source.setNodeSource(asNode(borrowed));
+    const original = stream.gain;
+    expect(() => manager.setContext(second.like)).toThrow(/external node/);
+    expect(manager.context).toBe(first.like);
+    expect(stream.gain).toBe(original);
+    expect(second.created.every((node) => node.outputs.length === 0)).toBe(true);
+    source.dispose();
+    manager.setContext(second.like);
+    expect(stream.inputKind).toBe("media-stream");
+    expect((original as unknown as GraphNode).outputs).toEqual([]);
+    expect(second.created.some((node) => pathsToDestination(node, second.destination).length > 0)).toBe(true);
+    stream.dispose();
+    expect(stop).not.toHaveBeenCalled();
+  });
+
   it("moves the managed mixer routes to the replacement context and keeps unrelated edges", async () => {
     const first = new GraphContext();
     const second = new GraphContext();

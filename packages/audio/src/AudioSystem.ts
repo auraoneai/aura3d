@@ -6,11 +6,13 @@ export class AudioSystem {
   private mixerRef?: AudioMixer;
 
   constructor(options: AudioContextManagerOptions = {}) {
-    this.contextManager = new AudioContextManager(options, (context) => {
-      if (!this.mixerRef) return;
-      const replacement = this.mixerRef.copyToContext(context);
-      this.mixerRef.dispose();
-      this.mixerRef = replacement;
+    this.contextManager = new AudioContextManager(options, (context, ports) => {
+      const previous = this.mixerRef;
+      const replacement = previous?.copyToContext(context, ports);
+      return {
+        commit: () => { previous?.dispose(); this.mixerRef = replacement; },
+        rollback: () => replacement?.dispose()
+      };
     });
   }
 
