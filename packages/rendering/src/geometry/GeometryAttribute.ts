@@ -205,8 +205,8 @@ export function readGeometryAttributeRecords(geometry: Geometry): GeometryAttrib
   });
 }
 
-/** Build a packed record from an authored attribute source. `slot` is filled in by `layoutGeometryAttributes`. */
-export function geometryAttributeRecordFromSource(name: string, source: GeometryAttributeSource): GeometryAttributeRecord {
+/** Validate a source without allocating the packed GPU stream. */
+export function validateAttributeShape(name: string, source: GeometryAttributeSource): VertexAttributeType {
   if (!source || typeof source !== "object") throw new TypeError(`Geometry attribute "${name}" requires { data, itemSize }`);
   const { data, itemSize } = source;
   if (![1, 2, 3, 4].includes(itemSize)) throw new RangeError(`Geometry attribute "${name}" itemSize must be 1, 2, 3 or 4`);
@@ -214,6 +214,13 @@ export function geometryAttributeRecordFromSource(name: string, source: Geometry
   if (data.length === 0 || data.length % itemSize !== 0) {
     throw new RangeError(`Geometry attribute "${name}" data length ${data.length} must be a positive multiple of itemSize ${itemSize}`);
   }
+  return type;
+}
+
+/** Build a packed record from an authored attribute source. `slot` is filled in by `layoutGeometryAttributes`. */
+export function geometryAttributeRecordFromSource(name: string, source: GeometryAttributeSource): GeometryAttributeRecord {
+  const type = validateAttributeShape(name, source);
+  const { data, itemSize } = source;
   const normalized = source.normalized === true && type !== "float32";
   const integer = source.integer === true;
   if (integer && (type === "float32" || normalized)) throw new Error(`Geometry attribute "${name}" integer input requires unnormalized integer storage`);

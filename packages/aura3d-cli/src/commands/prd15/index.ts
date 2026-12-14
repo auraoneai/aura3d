@@ -1,3 +1,4 @@
+import { resolve } from "node:path";
 /**
  * C-39 lane command registrations — PRD 15.
  *
@@ -96,9 +97,9 @@ registerCliCommand({
   }
 });
 
-import { globSync as globSyncMigrate } from "node:fs";
-import { readFileSync as readMigrateFile, writeFileSync as writeMigrateFile } from "node:fs";
-import { emitMigratedSource } from "../../migrate-three/emit.js";
+import { createHash } from "node:crypto";
+
+import { portThreeModule } from "../../migrate-three/portModule.js";
 import { buildMigrateReport, formatMigrateReport } from "../../migrate-three/report.js";
 
 registerCliCommand({
@@ -113,16 +114,29 @@ registerCliCommand({
       return 2;
     }
     const write = argv.includes("--write");
-    const files = globSyncMigrate(glob, { cwd: io.cwd, exclude: (p) => p.includes("node_modules") }).filter((f) => f.endsWith(".ts") || f.endsWith(".js") || f.endsWith(".tsx") || f.endsWith(".jsx"));
+    const files = globSync(glob, { cwd: io.cwd, exclude: (p) => p.includes("node_modules") }).filter((f) => f.endsWith(".ts") || f.endsWith(".js") || f.endsWith(".tsx") || f.endsWith(".jsx"));
     const allRows: import("../../migrate-three/emit.js").MigrateRow[] = [];
     let changed = 0;
     for (const file of files) {
-      const source = readMigrateFile(file, "utf8");
-      const { code, rows } = emitMigratedSource(source);
-      allRows.push(...rows.map((r) => ({ ...r })));
+      const path = resolve(io.cwd, file);
+      const source = readFileSync(path, "utf8");
+      const { code, rows } = portThreeModule(source, file);
+      allRows.push(...rows.map((r) => ({ ...r, file })));
       if (code !== source) {
         changed++;
-        if (write) writeMigrateFile(file, code);
+        if (write) {
+          // A second migration after a user edit must never replace the first backup.
+          const digest = createHash("sha256").update(source).digest("hex");
+          const backup = `${path}.${digest}.three.bak`;
+          try {
+            writeFileSync(backup, source, { flag: "wx", mode: 0o600 });
+          } catch (error) {
+            if ((error as NodeJS.ErrnoException).code !== "EEXIST" || readFileSync(backup, "utf8") !== source) throw error;
+          }
+          if (readFileSync(path, "utf8") !== source) throw new Error(`Source changed during migration: ${file}`);
+          io.stderr(`migrate-three: original saved to ${backup}`);
+          writeFileSync(path, code);
+        }
       }
     }
     const report = buildMigrateReport(allRows);

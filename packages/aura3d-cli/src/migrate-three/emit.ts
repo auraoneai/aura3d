@@ -90,13 +90,13 @@ const ADDON_IMPORT_ACTIONS: Readonly<Record<string, AddonImportAction>> = {
   "postprocessing/ShaderPass.js": { kind: "comment", note: "a GLSL ShaderPass maps to app.addPostPass({ name, insertAt, fragment: { glsl } }) — real GPU path today; effects.shaderPass lands with lane L1 (SH-03)." },
   "csm/CSM.js": { kind: "comment", note: "CSM collapses into lights.directional({ shadow: { cascades } }) — CascadedShadowMaps is wired in ShadowOrchestration (AD-12)." },
   // AD-04: no runtime decode, but `aura3d assets convert` turns these formats into GLB.
-  "loaders/FBXLoader.js": { kind: "comment", note: "no runtime FBX decode (AD-04): `aura3d assets convert walk.fbx --out walk.glb`, `aura3d assets add walk.glb`, then model(assets.<key>)." },
-  "loaders/PLYLoader.js": { kind: "comment", note: "no runtime PLY decode (AD-04): `aura3d assets convert scan.ply --out scan.glb`, `aura3d assets add scan.glb`, then model(assets.<key>)." },
-  "loaders/STLLoader.js": { kind: "comment", note: "no runtime STL decode (AD-04): `aura3d assets convert part.stl --out part.glb`, `aura3d assets add part.glb`, then model(assets.<key>)." },
-  "loaders/USDZLoader.js": { kind: "comment", note: "no runtime USDZ decode (AD-04): `aura3d assets convert scene.usdz --out scene.glb`, `aura3d assets add scene.glb`, then model(assets.<key>)." },
-  "loaders/3MFLoader.js": { kind: "comment", note: "no runtime 3MF decode (AD-04): `aura3d assets convert part.3mf --out part.glb`, `aura3d assets add part.glb`, then model(assets.<key>)." },
-  "loaders/VOXLoader.js": { kind: "comment", note: "no runtime VOX decode (AD-04): `aura3d assets convert model.vox --out model.glb`, `aura3d assets add model.glb`, then model(assets.<key>)." },
-  "loaders/ColladaLoader.js": { kind: "comment", note: "no runtime Collada decode (AD-04): `aura3d assets convert scene.dae --out scene.glb`, `aura3d assets add scene.glb`, then model(assets.<key>)." },
+  "loaders/FBXLoader.js": { kind: "comment", note: "Use native FBX decode for supported assets. For a GLB workflow (AD-04): `aura3d assets convert walk.fbx --out walk.glb`, `aura3d assets add walk.glb`, then model(assets.<key>)." },
+  "loaders/PLYLoader.js": { kind: "comment", note: "Use native PLY decode for supported assets. For a GLB workflow (AD-04): `aura3d assets convert scan.ply --out scan.glb`, `aura3d assets add scan.glb`, then model(assets.<key>)." },
+  "loaders/STLLoader.js": { kind: "comment", note: "Use native STL decode for supported assets. For a GLB workflow (AD-04): `aura3d assets convert part.stl --out part.glb`, `aura3d assets add part.glb`, then model(assets.<key>)." },
+  "loaders/USDZLoader.js": { kind: "comment", note: "Use native USDZ decode for supported assets. For a GLB workflow (AD-04): `aura3d assets convert scene.usdz --out scene.glb`, `aura3d assets add scene.glb`, then model(assets.<key>)." },
+  "loaders/3MFLoader.js": { kind: "comment", note: "Use native 3MF decode for supported assets. For a GLB workflow (AD-04): `aura3d assets convert part.3mf --out part.glb`, `aura3d assets add part.glb`, then model(assets.<key>)." },
+  "loaders/VOXLoader.js": { kind: "comment", note: "Use native VOX decode for supported assets. For a GLB workflow (AD-04): `aura3d assets convert model.vox --out model.glb`, `aura3d assets add model.glb`, then model(assets.<key>)." },
+  "loaders/ColladaLoader.js": { kind: "comment", note: "Use native Collada decode for supported assets. For a GLB workflow (AD-04): `aura3d assets convert scene.dae --out scene.glb`, `aura3d assets add scene.glb`, then model(assets.<key>)." },
   // AD-04 deliberate exclusions.
   "loaders/MMDLoader.js": { kind: "excluded", note: "MMD is excluded (AD-04): convert to GLB offline." },
   "loaders/TDSLoader.js": { kind: "excluded", note: "3DS is excluded (AD-04): convert to GLB offline." },
@@ -165,7 +165,7 @@ const div = (a: string, b: string): string =>
 const hex = (raw: string): string | null => {
   // 0xRRGGBB → "#rrggbb"; "#rrggbb" / quoted strings pass through as strings.
   const m = /^0x([0-9a-fA-F]{1,8})$/.exec(raw.trim());
-  if (m) return `"#${m[1].padStart(6, "0")}"`;
+  if (m) return `"#${m[1]!.padStart(6, "0")}"`;
   if (/^["']#?[0-9a-zA-Z]+["']$/.test(raw.trim())) return raw.trim().replace(/^'|'$/g, '"');
   return null;
 };
@@ -630,7 +630,11 @@ export function emitMigratedSource(source: string): MigrateResult {
     if (c.specifier === "bare" && UNSAFE_BARE_NAME.test(c.construct)) continue;
     // `new Audio(src)` is the browser's HTMLAudioElement unless three's Audio was imported by name.
     if (c.specifier === "bare" && c.construct === "Audio" && !THREE_NAMED_AUDIO_IMPORT.test(source)) continue;
-    const mapping = threeMappingFor(c.construct);
+    const entry = threeMappingFor(c.construct);
+    // Advisory output can describe incomplete ports but is never used for --write.
+    const mapping: ThreeMapping | undefined = entry?.preview
+      ? { ...entry.preview, construct: entry.construct, mapping: "approximate" }
+      : entry;
     if (c.specifier === "bare" && !mapping) continue; // not a THREE name — don't report local ctors
 
     const row = rowFor(c, mapping);

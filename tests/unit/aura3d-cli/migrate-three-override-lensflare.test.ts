@@ -31,7 +31,7 @@ describe("codemod: Lensflare / overrideMaterial rows", () => {
   it("are honestly approximate and name their engine targets", () => {
     expect(row("Scene.overrideMaterial")).toMatchObject({ mapping: "approximate", target: "scene().overrideMaterial" });
     expect(row("Lensflare")).toMatchObject({ mapping: "approximate", target: "lights.lensFlare", engineImport: "lights" });
-    expect(row("LensflareElement")).toMatchObject({ mapping: "approximate", target: "lights.lensFlare", engineImport: "lights" });
+    expect(row("LensflareElement")).toMatchObject({ mapping: "exact", target: "lights.lensFlare", engineImport: "" });
   });
 
   it("state the occlusion difference from three instead of hiding it", () => {

@@ -358,3 +358,6 @@ export { loaderUtils } from "./LoaderUtils";
 // KHR_xmp_json_ld metadata packets of a glTF document; see docs/api/parity-loading.md.
 export { readGLTFXmpMetadata } from "./GLTFXmpMetadata";
 export type { GLTFXmpMetadata, GLTFXmpPacket, GLTFXmpReference, GLTFXmpSource, GLTFXmpTargetKind } from "./GLTFXmpMetadata";
+
+export { MigratedLoadingManager, MigratedFileLoader, MigratedImageBitmapLoader, MigratedAudioLoader } from "./MigrationLoaders";
+export { MigratedPLYLoader, MigratedSTLLoader } from "./MigrationMeshLoaders";

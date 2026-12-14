@@ -17,6 +17,8 @@ export type TrackballKey =
 
 export interface TrackballControlsOptions extends OrbitControlsBindingOptions {
   readonly noRoll?: boolean;
+  /** Restore the caller's authored up vector on reset, even when it is not orthogonal to the view. */
+  readonly restoreAuthoredUp?: boolean;
 }
 
 export class TrackballControls extends OrbitControls {
@@ -24,13 +26,17 @@ export class TrackballControls extends OrbitControls {
   keyRollSpeed = 0.06;
   noRoll: boolean;
 
+  private readonly savedUp?: { x: number; y: number; z: number };
   private rotationVelocity = { x: 0, y: 0, z: 0 };
   private panVelocity = { x: 0, y: 0 };
   private dollyVelocity = 0;
   private orientation = Quaternion.identity;
 
   constructor(camera?: OrbitCameraLike, options: TrackballControlsOptions = {}) {
+    const up = options.restoreAuthoredUp && camera?.up;
+    const saved = up ? { x: up.x, y: up.y, z: up.z } : undefined;
     super(camera, options, true);
+    this.savedUp = saved;
     this.enableDamping = options.enableDamping ?? false;
     this.dampingFactor = options.dampingFactor ?? 0.08;
     this.noRoll = options.noRoll ?? false;
@@ -129,6 +135,7 @@ export class TrackballControls extends OrbitControls {
     if (this.isDisposed) return;
     this.clearVelocity();
     super.reset();
+    if (this.savedUp && this.object?.up) Object.assign(this.object.up, this.savedUp);
   }
 
   private clearVelocity(): void {

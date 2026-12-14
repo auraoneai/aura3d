@@ -1,6 +1,6 @@
 // Before/after fixtures for the three.js -> @aura3d/engine codemod table
 // (PRD beat-three.js, contract 3.6). Each case is the SAME source run twice: once
-// against real three.js r185 (goldens.json is generated from it by generate.mjs)
+// against real three.js r187 (goldens.json is generated from it by generate.mjs)
 // and once against the Aura3D surface the mapping row names (fidelity.test.ts).
 // A row may be labelled `exact` only when its case here reproduces the three.js
 // golden within the stated tolerance. `lib` is the namespace of the target

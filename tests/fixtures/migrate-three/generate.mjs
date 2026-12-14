@@ -2,9 +2,9 @@
 // three is NOT a repo dependency (Aura3D ships no three), so install the pinned
 // version into a scratch directory and point THREE_DIR at it:
 //
-//   mkdir /tmp/three-golden && cd /tmp/three-golden && npm init -y && npm install --save-exact three@0.185.1
+//   mkdir /tmp/three-golden && cd /tmp/three-golden && npm init -y && npm install --save-exact three@0.187.0
 //   THREE_DIR=/tmp/three-golden node tests/fixtures/migrate-three/generate.mjs
-import { createRequire } from "node:module";
+import { portFixtures } from "./ports.mjs";
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -13,10 +13,10 @@ import { extraCases } from "./cases.extra.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const threeDir = process.env.THREE_DIR;
-if (!threeDir) throw new Error("set THREE_DIR to a directory with three@0.185.1 installed");
-const require = createRequire(resolve(threeDir, "package.json"));
+if (!threeDir) throw new Error("set THREE_DIR to a directory with three@0.187.0 installed");
 const pkg = JSON.parse(readFileSync(resolve(threeDir, "node_modules/three/package.json"), "utf8"));
-const THREE = await import(pathToFileURL(require.resolve("three")).href);
+if (pkg.version !== "0.187.0") throw new Error(`Expected three@0.187.0, got ${pkg.version}`);
+const THREE = await import(pathToFileURL(resolve(threeDir, "node_modules/three/build/three.module.js")).href);
 
 const addonUrl = (rel) => pathToFileURL(resolve(threeDir, "node_modules/three/examples/jsm", rel)).href;
 const { Octree } = await import(addonUrl("math/Octree.js"));
@@ -36,7 +36,7 @@ for (const name of [...METHOD_CLASSES, "Octree"]) {
 
 // The method-level math cases (`Class#method`, cases.math.mjs) are not generated here: their expected values come
 // from the independent reference (tests/support/independent-math-reference.mjs, S5-WP29-05).
-const goldens = { three: pkg.version, generatedBy: "tests/fixtures/migrate-three/generate.mjs", methods, values: {} };
+const goldens = { three: pkg.version, generatedBy: "tests/fixtures/migrate-three/generate.mjs", methods, values: {}, ports: {} };
 for (const [name, run] of Object.entries(cases)) {
   if (name.includes("#")) continue;
   goldens.values[name] = run(L);
@@ -44,5 +44,13 @@ for (const [name, run] of Object.entries(cases)) {
 for (const [name, def] of Object.entries(extraCases)) {
   goldens.values[name] = await def.three({ THREE: L, addons: { RoundedBoxGeometry } });
 }
+for (const [family, entries] of Object.entries(portFixtures)) {
+  for (const [name, probe] of Object.entries(entries)) {
+    if (Object.hasOwn(goldens.ports, name)) throw new Error(`Duplicate port fixture ${family}/${name}`);
+    const result = await probe.three({ THREE: L, addon: (rel) => import(addonUrl(rel)) });
+    if (!Array.isArray(result) || !result.length || !result.every(Number.isFinite)) throw new Error(`Invalid reference ${family}/${name}`);
+    goldens.ports[name] = result;
+  }
+}
 writeFileSync(resolve(here, "goldens.json"), `${JSON.stringify(goldens)}\n`);
-console.log(`wrote ${Object.keys(goldens.values).length} goldens from three ${pkg.version}`);
+console.log(`wrote ${Object.keys(goldens.values).length} goldens and ${Object.keys(goldens.ports).length} port fixtures from three ${pkg.version}`);

@@ -25,3 +25,4 @@ export * from "./SceneQuery.js";
 export * from "./SceneMetadata.js";
 export * from "./Scene.js";
 export * from "./SceneSerializer.js";
+export { MigrationArrayCamera, MigrationGroup, MigrationLayers, MigrationObject3D, MigrationOrthographicCamera, MigrationPerspectiveCamera, MigrationStereoCamera } from "./MigrationCamera.js";

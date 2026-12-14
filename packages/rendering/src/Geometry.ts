@@ -2,7 +2,7 @@ import { IndexBuffer } from "./IndexBuffer";
 import { type PrimitiveTopology, type RenderBuffer, type RenderDevice } from "./RenderDevice";
 import { VertexBuffer } from "./VertexBuffer";
 import { VertexFormat, type VertexAttributeSemantic } from "./VertexFormat";
-import { GeometryAttribute, geometryAttributeSemantic, type GeometryAttributeSource } from "./geometry/GeometryAttribute";
+import { GeometryAttribute, geometryAttributeSemantic, validateAttributeShape, type GeometryAttributeSource } from "./geometry/GeometryAttribute";
 import * as ops from "./geometry/GeometryOps";
 import type { BoundingSphere3, GeometryInternals, GeometryJSON } from "./geometry/GeometryOps";
 
@@ -515,6 +515,24 @@ export class Geometry {
   getAttribute(name: string): GeometryAttribute | undefined {
     this.assertAlive();
     return this.vertexBuffer.format.hasAttribute(geometryAttributeSemantic(name)) ? new GeometryAttribute(this, name) : undefined;
+  }
+
+  /**
+   * Describe a vertex stream for setAttribute. Retains the input array until attachment,
+   * when setAttribute packs the values into the geometry. Integer normalization affects
+   * shader reads only. Data must contain one or more whole vectors of 1–4 components.
+   *
+   * @example
+   * ```ts
+   * import { Geometry } from "@aura3d/engine/renderer";
+   * const heat = Geometry.attribute(new Uint8Array([0, 127, 255]), 1, true);
+   * const mesh = Geometry.triangle().setAttribute("heat", heat);
+   * ```
+   */
+  static attribute(data: GeometryAttributeSource["data"], itemSize: GeometryAttributeSource["itemSize"], normalized = false): GeometryAttributeSource {
+    const source = { data, itemSize, normalized };
+    validateAttributeShape("source", source);
+    return source;
   }
 
   /**

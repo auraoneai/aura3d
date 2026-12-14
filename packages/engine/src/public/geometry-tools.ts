@@ -66,3 +66,4 @@ export type { AuraMikkTSpaceModule, AuraMikkTSpaceOptions, AuraMikkTSpaceResult 
 // three.js r187 parity: FontLoader, Font.generateShapes and TextGeometry for typeface.json fonts.
 export { createAuraTextGeometry, parseTypeface } from "../agent-api/geometry/TypefaceText.js";
 export type { AuraTextGeometryOptions, AuraTextGeometryResult, AuraTextLayoutOptions, AuraTextShape, AuraTypeface, AuraTypefaceData } from "../agent-api/geometry/TypefaceText.js";
+export { importedGeometry } from "../agent-api/geometry/ImportedGeometry.js";
