@@ -471,6 +471,45 @@ gui.add(params, "radius", 2, 6);`;
     expect(emitMigratedSource(source.replace("width: 350", "width: getWidth()")).code).toContain("lil-gui.module");
   });
 
+  it("parses spaced negative slider bounds without emitting NaN", () => {
+    const source = `import { GUI } from "three/addons/libs/lil-gui.module.min.js";
+const limit = - /* degrees */ 180;
+const gui = new GUI();
+const model = { azimuth: 0 };
+gui.add(model, "azimuth", limit, 180, 0.1);
+gui.add(model, "relative", - 90, 90, 0.1);`;
+    const { code } = emitMigratedSource(source);
+    expect(code).not.toMatch(/lil-gui\.module|NaN/);
+    expect(code).toContain("min: a3d_tuneBound_0_0, max: 180, step: 0.1");
+    expect(code).toContain("min: -90, max: 90, step: 0.1");
+  });
+
+  it("keeps separate folder sliders for the same property on different nested objects", () => {
+    const source = `import { GUI } from "three/addons/libs/lil-gui.module.min.js";
+const model = { speed: { value: 0.2 }, strength: { value: 0.8 } };
+const gui = new GUI();
+const inputs = gui.addFolder("Inputs");
+inputs.add(model.speed, "value", 0, 1).name("Speed");
+const strength = model.strength;
+const results = gui.addFolder("Results");
+results.add(strength, "value", 0, 1).name("Strength").onChange(record);
+read(model);`;
+    const { code } = emitMigratedSource(source);
+    expect(code).not.toContain("lil-gui.module");
+    const record = vi.fn();
+    const read = vi.fn();
+    const overlay = ({ schema, onChange }: { schema: unknown; onChange: (event: unknown) => void }) => {
+      expect(schema).toEqual({
+        value: { value: 0.2, min: 0, max: 1, step: 0.001, label: "Inputs / Speed" },
+        a3d_control_1: { value: 0.8, min: 0, max: 1, step: 0.001, label: "Results / Strength" },
+      });
+      return { open() { onChange({ key: "a3d_control_1", value: 0.5 }); } };
+    };
+    new Function("a3d_tuneOverlay", "record", "read", code.replace(/^import .*\n/, ""))(overlay, record, read);
+    expect(read).toHaveBeenCalledWith({ speed: { value: 0.2 }, strength: { value: 0.5 } });
+    expect(record).toHaveBeenCalledWith(0.5);
+  });
+
   it.each([false, true])("ports a single panel assignment and its literal width write (nested: %s)", (nested) => {
     const source = `import { GUI } from "three/addons/libs/lil-gui.module.min.js";
 let gui;
