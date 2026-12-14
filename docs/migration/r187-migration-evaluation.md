@@ -44,7 +44,7 @@ and version, retains every emitted module and successful bundle, and writes
 
 ## Results
 
-Measured Aura3D commit: `ed77430539fcea0c62d586e099dad0d7a0ab9706` (batch 34 after merging main).
+Measured Aura3D commit: `16b5029c7fd2ab828b66e5c93befc0d30cc102c2` (batch 35).
 [Summary](./r187-evaluation-summary.json) ·
 [All 100 per-port receipts](./r187-evaluation-results.jsonl) (one JSON object per line).
 
@@ -52,7 +52,7 @@ Measured Aura3D commit: `ed77430539fcea0c62d586e099dad0d7a0ab9706` (batch 34 aft
 | --- | ---: | ---: | ---: | ---: |
 | Existing M1 counter | 37 | 177 (+77) | 40 (+20) | 0 |
 | Expanded mapping table (including generated rows) | 37 | 181 (+81) | 40 (+20) | 0 |
-| Occurrences in the 100 port reports | 149 | 2,217 (+2,117) | 236 (+216) | 0 |
+| Occurrences in the 100 port reports | 149 | 2,245 (+2,145) | 234 (+214) | 0 |
 
 M1 counts table rows, not occurrences. The corpus totals count repeat
 occurrences in different call sites and programs; they are reported separately
@@ -403,6 +403,14 @@ Bundle, static and M1 counts are unchanged.
 The full evaluation on merge commit `ed77430539fcea0c62d586e099dad0d7a0ab9706`
 reproduced the pre-merge batch results from `c16fabbcc927fa08f42c6b9f2a88cbc024d0c6b7`.
 
+### Batch 35: nested booleans and constructor-initialized color controls
+
+The tuning overlay recognizes nested literal boolean properties and
+static colors assigned by a parameterless model constructor. This removes
+lil-gui from `webgl_clipping_stencil` and `webgl_postprocessing_outline`,
+which still retain other Three.js dependencies. Bundle, static and M1 counts
+are unchanged.
+
 ## Remaining gaps and public routes
 
 The counts above are not all missing engine features. Some constructs have
@@ -415,7 +423,7 @@ Neither kind of gap is counted as resolved.
 | `WebGLRenderer`, `WebGPURenderer`, renderer sizing, frame loops, and render calls | Use `createAuraApp`, a sized mount host, and `app.onFrame` or `app.step`. A drop-in rewrite would need an imperative renderer API that accepts mutable scenes/cameras and preserves render-loop ownership. |
 | `Mesh`, `Scene`, cameras, controls, and live materials | Use scene builders, primitive/model nodes, camera specs and runtime handles. Whole-scene automation must pair construction with downstream transforms, resize, material changes and control events; substituting only the constructors does not preserve behavior. |
 | stats.js FPS/MS panels, click-to-cycle, and explicit `begin/end` spans (37 imports) | The coordinated lifecycle supports `diagnostics: { overlay: true }`. The 37 remaining panels still use unmigrated Three renderer setups. Exact click-to-cycle/manual span behavior would need caller-driven timing and UI controls. |
-| lil-gui controllers still present (18 imports) | The overlay supports numeric sliders and string choices; its public element hosts static hex pickers and model action buttons via the DOM. Dynamic colors and reset parity need a typed color picker schema; collapsible folders need grouped controls and open/close state; live controller changes need observation, per-controller enable/disable, and schema updates. There is a public `host` option for custom hosts but no automated custom placement route yet. |
+| lil-gui controllers still present (16 imports) | The overlay supports numeric sliders and string choices; its public element hosts static hex pickers and model action buttons via the DOM. Dynamic colors and reset parity need a typed color picker schema; collapsible folders need grouped controls and open/close state; live controller changes need observation, per-controller enable/disable, and schema updates. There is a public `host` option for custom hosts but no automated custom placement route yet. |
 | Inspector (16 imports) | Aura diagnostics and tuning overlays cover individual roles. A direct replacement needs a renderer-attached inspector with renderer lifecycle, GPU timing and parameter-panel integration. |
 | `three/tsl`, `RenderPipeline`, and display nodes | Use `tsl` with `material.node` for supported material graphs, or author a post pass with `app.addPostPass`. The remaining graphs need scene-pass and MRT attachment values, screen sampling and reflection, material references, compute/storage graphs, and composable temporal history, depth-aware filters and lighting passes. Rewriting an import cannot supply those semantics. |
 | `GPUComputationRenderer`, compute nodes, `ReadbackBuffer` | Use WGSL with `compute.pipeline`, `compute.buffer`, dispatch and async buffer `read()`. Direct ports of the original graph/programs need GLSL texture ping-pong or TSL compute lowering and compatible storage bindings; a raw buffer read alone is not enough. |
