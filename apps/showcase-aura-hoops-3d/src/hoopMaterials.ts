@@ -30,7 +30,7 @@ export const HOOP_MATERIALS: HoopMaterialSet = {
   // Breakaway orange lacquer over powder-coat dielectric base
   rim: [{ color: "#e04f16", colorMode: "replace", replaceTextures: true, roughness: 0.44, metallic: 0.14, clearcoat: 0.88, clearcoatRoughness: 0.14, envMapIntensity: 1.05 }],
   // Pebbled composite leather basketball: preserves seam map, adds leather micro-sheen
-  ball: [{ roughness: 0.64, metallic: 0, clearcoat: 0.18, clearcoatRoughness: 0.52, sheen: 0.16, envMapIntensity: 0.88 }]
+  ball: [{ roughness: 0.58, metallic: 0, clearcoat: 0.36, clearcoatRoughness: 0.38, sheen: 0.34, envMapIntensity: 0.95 }]
 };
 
 export const hoopMaterials = (original: boolean): HoopMaterialSet => (original ? ORIGINAL_HOOP_MATERIALS : HOOP_MATERIALS);

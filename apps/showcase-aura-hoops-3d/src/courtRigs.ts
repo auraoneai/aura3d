@@ -207,13 +207,15 @@ export const COURT_RIGS: Readonly<Record<CourtId, CourtRig>> = {
     key: { color: "#ff9e64", intensity: 2.4 },
     // GU47 phase 2: +0.9 EV for H47-L1 p95 >= 215 (after-capture p95 151-165 under the height-fog wash).
     // GU47 phase 3: the haze is gone, so the extra stop would only lift the black point: 1.0 -> 0.6.
-    exposureEv: 0.6,
+    // 6.0 uplift: +0.1 EV so the players pop over the deeper AO/grade blacks (round 1: luma 71 -> 61; +0.2 clipped the key).
+    exposureEv: 0.7,
     fog: { color: "#273b5c", near: 195, far: 540 },
     post: "cinematic-film",
-    grade: { contrast: 1.12, saturation: 0.92, temperature: -0.08, tint: 0.02 },
+    grade: { contrast: 1.22, saturation: 1.06, temperature: -0.06, tint: 0.02 },
     // GU47 phase 3: 0.6 / 0.8 bloomed the sodium heads and the sunset sky into a veil over the left half of the frame
     // (the 4.6.2 cinematic-film bloom is far lower); only the lamp heads cross 1.1 now.
-    bloom: { intensity: 0.22, threshold: 1.1 },
+    // 6.0 uplift: the sodium heads, stanchion lamps and scoreboard LEDs glow (antiBlowout keeps the sky from veiling).
+    bloom: { intensity: 0.5, threshold: 1.1 },
     night: true,
     grain: true,
     // H47-L2: four sodium spots. The PRD casts the two behind the hoop (sun + local-0 + local-1 = 3 shadow rows on
@@ -248,7 +250,7 @@ export const COURT_RIGS: Readonly<Record<CourtId, CourtRig>> = {
     exposureEv: 0.42,
     fog: { color: "#e6b489", near: 205, far: 560 },
     post: "daylight-outdoor",
-    grade: { contrast: 1.06, saturation: 1.1, temperature: 0.18, tint: 0.01 },
+    grade: { contrast: 1.18, saturation: 1.14, temperature: 0.18, tint: 0.01 },
     bloom: { intensity: 0.85, threshold: 1.1 },
     night: false,
     grain: false,
@@ -281,10 +283,10 @@ export const COURT_RIGS: Readonly<Record<CourtId, CourtRig>> = {
     fog: { color: "#cee1f2", near: 210, far: 580 },
     fogOff: true,
     post: "daylight-outdoor",
-    grade: { contrast: 1.16, saturation: 0.86, temperature: 0.02, tint: 0 },
+    grade: { contrast: 1.22, saturation: 1.0, temperature: 0.03, tint: 0 },
     // GU47 phase 3: the fog-off capture still drew a white-out; at noon the 0.85 bloom spreads the sky over the court
     // (the 4.6.2 daylight-outdoor bloom is 0.08). Bloom stays just above it, and the Preetham sky is off below.
-    bloom: { intensity: 0.12, threshold: 1.5 },
+    bloom: { intensity: 0.22, threshold: 1.35 },
     night: false,
     grain: false,
     practicals: [],
@@ -316,8 +318,8 @@ export const COURT_RIGS: Readonly<Record<CourtId, CourtRig>> = {
     exposureEv: 0.7,
     fog: { color: "#233044", near: 190, far: 520 },
     post: "cinematic-film",
-    grade: { contrast: 1.08, saturation: 0.95, temperature: 0.22, tint: 0.01 },
-    bloom: { intensity: 0.6, threshold: 0.8 },
+    grade: { contrast: 1.2, saturation: 1.06, temperature: 0.22, tint: 0.01 },
+    bloom: { intensity: 0.8, threshold: 0.75 },
     night: true,
     grain: true,
     practicals: [0, 1, 2, 3, 4, 5].map(manilaBulbLight),
@@ -351,8 +353,8 @@ export const COURT_RIGS: Readonly<Record<CourtId, CourtRig>> = {
     exposureEv: 0.55,
     fog: { color: "#14243b", near: 195, far: 540 },
     post: "neon-night",
-    grade: { contrast: 1.06, saturation: 1.15, temperature: -0.15, tint: 0.05 },
-    bloom: { intensity: 0.5, threshold: 1.0 },
+    grade: { contrast: 1.16, saturation: 1.18, temperature: -0.15, tint: 0.05 },
+    bloom: { intensity: 0.75, threshold: 0.85 },
     night: true,
     grain: false,
     // H47-L3: sign rect lights replace the two neon point fills; left cyan and right magenta keep the columns apart.
@@ -391,9 +393,9 @@ export const COURT_RIGS: Readonly<Record<CourtId, CourtRig>> = {
     exposureEv: 0.9,
     fog: { color: "#0b1428", near: 240, far: 680 },
     post: "space",
-    grade: { contrast: 1.1, saturation: 0.9, temperature: -0.12, tint: 0 },
+    grade: { contrast: 1.2, saturation: 1.02, temperature: -0.12, tint: 0 },
     // GU47 phase 3: lower bloom so the rib strips glow without veiling the deck.
-    bloom: { intensity: 0.35, threshold: 1.0 },
+    bloom: { intensity: 0.55, threshold: 0.88 },
     night: true,
     grain: false,
     // H47-L3: station rib rect lights replace the orbit point fill.
@@ -447,28 +449,31 @@ export const KEY_MIN_ELEVATION_DEG = 12;
  * every court, so the HDRI never showed in it; `ssr` adds screen-space reflections where the floor is glossy enough
  * (below the S3 0.5 cutoff): Manila's polished concrete, Shanghai's wet asphalt, Orbit's composite deck.
  */
-export const COURT_FLOOR_FINISH: Readonly<Record<CourtId, { readonly roughness: number; readonly paintRoughness: number; readonly ssr: number }>> = {
-  rucker: { roughness: 0.34, paintRoughness: 0.28, ssr: 0.12 },
-  venice: { roughness: 0.56, paintRoughness: 0.5, ssr: 0 },
-  athens: { roughness: 0.5, paintRoughness: 0.44, ssr: 0 },
-  // phase 7 + WP-07 + WP-6: realistic hardwood/deck SSR (`intensity <= 0.24`, `roughness >= 0.28`) without line bleed on jerseys.
-  manila: { roughness: 0.3, paintRoughness: 0.28, ssr: 0.2 },
-  // WP-02: Voronoi wet asphalt + realistic capped SSR (`<= 0.24`, `roughness >= 0.28`)
-  shanghai: { roughness: 0.28, paintRoughness: 0.28, ssr: 0.24 },
-  orbit: { roughness: 0.28, paintRoughness: 0.28, ssr: 0.22 }
+export const COURT_FLOOR_FINISH: Readonly<Record<CourtId, { readonly roughness: number; readonly paintRoughness: number; readonly ssr: number; readonly ssrRoughness: number }>> = {
+  // 6.0 uplift: production-strength floor reflections. Rucker's sealed blacktop and lacquered key now mirror the sodium
+  // floods and the players (blurred, roughness hint 0.34); Manila/Orbit read as polished hardwood / composite deck
+  // (sharper, 0.22-0.24); Shanghai's wet asphalt is the sharpest (0.16). The matte acrylic courts keep no SSR.
+  rucker: { roughness: 0.3, paintRoughness: 0.36, ssr: 0.42, ssrRoughness: 0.34 },
+  venice: { roughness: 0.56, paintRoughness: 0.5, ssr: 0, ssrRoughness: 0.3 },
+  athens: { roughness: 0.5, paintRoughness: 0.44, ssr: 0, ssrRoughness: 0.3 },
+  manila: { roughness: 0.24, paintRoughness: 0.22, ssr: 0.5, ssrRoughness: 0.24 },
+  shanghai: { roughness: 0.28, paintRoughness: 0.28, ssr: 0.55, ssrRoughness: 0.16 },
+  orbit: { roughness: 0.22, paintRoughness: 0.2, ssr: 0.5, ssrRoughness: 0.2 }
 };
 
 /**
  * GU47 phase 7 (e6 handoff): the S3 trace takes `roughness` as the surface roughness of every pixel (no per-pixel
- * channel yet), full strength at 0.35 or less, zero at 0.5. 0.3 keeps the gate fully open on the glossy courts.
+ * channel yet), full strength at 0.35 or less, zero at 0.5. Every court's hint stays at or below this cap so the gate
+ * stays fully open; the per-court hint (COURT_FLOOR_FINISH.ssrRoughness) sets how blurred the reflection reads.
  */
-export const COURT_SSR_ROUGHNESS = 0.3;
+export const COURT_SSR_ROUGHNESS = 0.35;
 
 /** GU47 phase 4: screen-space reflections on the glossy courts (none on the matte outdoor ones). */
 export function courtReflectionNodes(rig: CourtRig): AuraNodeBuilder<AuraSceneNode>[] {
   const ssr = COURT_FLOOR_FINISH[rig.id].ssr;
   if (ssr <= 0) return [];
-  return [effects.screenSpaceReflections({ name: `${rig.id} floor reflections`, intensity: ssr, maxDistance: 28, roughness: COURT_SSR_ROUGHNESS, thickness: 0.6 }) as AuraNodeBuilder<AuraSceneNode>];
+  const roughness = Math.min(COURT_FLOOR_FINISH[rig.id].ssrRoughness, COURT_SSR_ROUGHNESS);
+  return [effects.screenSpaceReflections({ name: `${rig.id} floor reflections`, intensity: ssr, maxDistance: 34, roughness, thickness: 0.6 }) as AuraNodeBuilder<AuraSceneNode>];
 }
 
 /** The look overrides of one court (E-A): catalogue HDRI, key, fog to the horizon, grade, post preset and bloom. */
@@ -517,10 +522,36 @@ export function courtLookNodes(rig: CourtRig, options: { readonly ao?: boolean }
     );
   }) as AuraNodeBuilder<AuraSceneNode>[];
   if (!rig.fogOff) nodes.push(courtFogNode(rig));
-  if (options.ao !== false) nodes.push(effects.ambientOcclusion({ name: "court ambient occlusion", intensity: 0.85, radius: 0.55 }) as AuraNodeBuilder<AuraSceneNode>);
+  if (options.ao !== false) nodes.push(effects.ambientOcclusion({ name: "court ambient occlusion", intensity: COURT_AO.intensity, radius: COURT_AO.radius }) as AuraNodeBuilder<AuraSceneNode>);
   nodes.push(effects.cinematicBloom({ name: "court bloom", color: "#ffffff", intensity: rig.bloom.intensity, threshold: rig.bloom.threshold, antiBlowout: true }) as AuraNodeBuilder<AuraSceneNode>);
+  nodes.push(courtBroadcastGradeNode(rig));
   if (rig.grain) nodes.push(effects.filmGrain({ name: "court film grain", intensity: 0.045 } as Parameters<typeof effects.filmGrain>[0]) as AuraNodeBuilder<AuraSceneNode>);
   return nodes;
+}
+
+/** 6.0 uplift: production-strength GTAO sized to an athlete (feet, ball, bleacher rows and the stanchion base read grounded). */
+export const COURT_AO = { intensity: 1.35, radius: 0.95 } as const;
+
+/**
+ * 6.0 uplift: broadcast filmic grade. The court's contrast/saturation/temperature/tint plus a teal-shadow / warm-highlight
+ * split (stronger on the night courts) and a little vibrance, authored next to the look so it merges field by field over
+ * the look's grade (lookGrade.ts) and keeps the look's exposure.
+ */
+export function courtBroadcastGrade(rig: CourtRig): { contrast: number; saturation: number; temperature: number; tint: number; vibrance: number; shadows: [number, number, number]; highlights: [number, number, number] } {
+  const split = rig.night ? 0.06 : 0.035;
+  return {
+    contrast: rig.grade.contrast,
+    saturation: rig.grade.saturation,
+    temperature: rig.grade.temperature,
+    tint: rig.grade.tint,
+    vibrance: 0.16,
+    shadows: [1 - split, 1 - split * 0.2, 1 + split],
+    highlights: [1 + split, 1, 1 - split]
+  };
+}
+
+export function courtBroadcastGradeNode(rig: CourtRig): AuraNodeBuilder<AuraSceneNode> {
+  return effects.colorGrade({ name: "court broadcast grade", ...courtBroadcastGrade(rig) } as Parameters<typeof effects.colorGrade>[0]) as AuraNodeBuilder<AuraSceneNode>;
 }
 
 /** exp2 density that reaches 98 % at `far` (the renderer's linear-to-exp2 equivalent): the flag-off fallback path. */

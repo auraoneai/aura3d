@@ -775,7 +775,7 @@ function buildCourtSurfaces(v: VenueSpec): any[] {
     }));
   const keyMat = LOOK_ORIGINAL
     ? material.pbr({ color: v.paint, roughness: finish.paintRoughness })
-    : material.physical({ color: v.paint, roughness: finish.paintRoughness, clearcoat: v.id === "shanghai" ? 0.82 : 0.44, clearcoatRoughness: 0.22 });
+    : material.physical({ color: v.paint, roughness: finish.paintRoughness, clearcoat: v.id === "shanghai" ? 0.9 : v.id === "rucker" ? 0.4 : 0.72, clearcoatRoughness: v.id === "rucker" ? 0.3 : 0.12 });
 
   nodes.push(
     // Apron + playable floor + painted key + center disc (size = XYZ scale on unit geometry)
@@ -1069,7 +1069,7 @@ function buildVenueDressing(v: VenueSpec): any[] {
     }
     nodes.push(
       buildScoreboardGantryNode(),
-      primitives.box({ name: "scoreboard-glow", size: [6.4, 2.2, 0.24], castShadow: false, material: material.emissive({ color: "#1a0f04", emissive: "#ff7a1a", emissiveIntensity: 0.5 }) } as any).position(0, 5.4, -12.3).runtime(game.runtimeNode("scoreboard-glow"))
+      primitives.box({ name: "scoreboard-glow", size: [6.4, 2.2, 0.24], castShadow: false, material: material.emissive({ color: "#1a0f04", emissive: "#ff7a1a", emissiveIntensity: LOOK_ORIGINAL ? 0.5 : 1.25 }) } as any).position(0, 5.4, -12.3).runtime(game.runtimeNode("scoreboard-glow"))
     );
     // H47-H1: SDF score on the scoreboard rig, rebuilt by syncHud when the score changes.
     if (!LOOK_ORIGINAL) {
@@ -1174,9 +1174,10 @@ function buildScene(v: VenueSpec): any {
     s.addMany(courtReflectionNodes(rig));
   }
   // GU47 phase 4 + WP-02: contact shadows along the shadowed key (feet and ball read grounded); ?look=original keeps 4.6's.
-  s.add(LOOK_ORIGINAL ? effects.contactShadows({ intensity: 0.7, length: 0.28 }) : effects.contactShadows({ intensity: 0.88, length: 0.42, thickness: 0.07, steps: 12, lights: "shadowed" } as any));
+  s.add(LOOK_ORIGINAL ? effects.contactShadows({ intensity: 0.7, length: 0.28 }) : effects.contactShadows({ intensity: 1, length: 0.6, thickness: 0.08, steps: 16, lights: "shadowed" } as any));
   s
-    .add(effects.vignette({ intensity: 0.16, smoothness: 0.7 }))
+    // 6.0 uplift: broadcast vignette (0.16 -> 0.26 on the new look) pulls the eye to the court centre.
+    .add(effects.vignette({ intensity: LOOK_ORIGINAL ? 0.16 : 0.26, smoothness: 0.72 }))
     .camera(camera.perspective({ ...labCameraOptions(readLabFlags(), "reversed"), position: [0, 9.2, 17.4], target: [0, 1.4, 2.4], fov: 34, far: v.orbit ? 900 : 420 }))
     .addMany(buildCourtSurfaces(v))
     .addMany(buildHoopNodes())

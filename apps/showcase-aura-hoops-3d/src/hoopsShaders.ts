@@ -158,7 +158,7 @@ void main() {
     albedo *= mix(0.82, 1.0, seam);
     rough = clamp(rough * mix(0.88, 1.08, boardId), 0.12, 0.55);
     clearcoatWeight = 0.62;
-    N = normalize(N + vec3((fx - 0.5) * (1.0 - seam) * 0.16, 0.0, 0.0));
+    N = normalize(N + vec3((fx - 0.5) * (1.0 - seam) * 0.24, 0.0, (fiber - 0.5) * 0.08));
   } else if (surfaceParams.x < 1.5) {
     // Outdoor silica-acrylic / streetball asphalt aggregate + subtle wear
     float grit = vnoise(wp * 16.0) * 0.65 + vnoise(wp * 43.0) * 0.35;
@@ -168,7 +168,7 @@ void main() {
     albedo = mix(albedo, albedo * 0.68, crack * 0.35);
     rough = clamp(rough * mix(0.92, 1.06, grit), 0.22, 0.92);
     clearcoatWeight = clamp(1.0 - rough, 0.08, 0.45);
-    N = normalize(N + vec3((grit - 0.5) * 0.08, 0.0, (patchMask - 0.5) * 0.06));
+    N = normalize(N + vec3((grit - 0.5) * 0.1, 0.0, (patchMask - 0.5) * 0.07));
   } else {
     // Voronoi micro-puddle mask + animated raindrop ripple normals
     float grit = vnoise(wp * 18.0);
@@ -250,7 +250,7 @@ fn hoopsVoronoiPuddle(p: vec2<f32>) -> f32 {
     albedo = albedo * mix(0.82, 1.0, seam);
     rough = clamp(rough * mix(0.88, 1.08, boardId), 0.12, 0.55);
     clearcoatWeight = 0.62;
-    N = normalize(N + vec3<f32>((fx - 0.5) * (1.0 - seam) * 0.16, 0.0, 0.0));
+    N = normalize(N + vec3<f32>((fx - 0.5) * (1.0 - seam) * 0.24, 0.0, (fiber - 0.5) * 0.08));
   } else if (aura.u_surfaceParams.x < 1.5) {
     let grit = a3dValueNoise2(wp * 16.0) * 0.65 + a3dValueNoise2(wp * 43.0) * 0.35;
     let patchMask = a3dValueNoise2(wp * 0.42 + vec2<f32>(4.2, -1.7));
@@ -259,7 +259,7 @@ fn hoopsVoronoiPuddle(p: vec2<f32>) -> f32 {
     albedo = mix(albedo, albedo * 0.68, crack * 0.35);
     rough = clamp(rough * mix(0.92, 1.06, grit), 0.22, 0.92);
     clearcoatWeight = clamp(1.0 - rough, 0.08, 0.45);
-    N = normalize(N + vec3<f32>((grit - 0.5) * 0.08, 0.0, (patchMask - 0.5) * 0.06));
+    N = normalize(N + vec3<f32>((grit - 0.5) * 0.1, 0.0, (patchMask - 0.5) * 0.07));
   } else {
     let grit = a3dValueNoise2(wp * 18.0);
     let vCell = hoopsVoronoiPuddle(wp * 0.38);
