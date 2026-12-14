@@ -629,6 +629,7 @@ describe("parity L7 — cube-camera reflection reaches the shader (SC-01, R-08)"
       expect(warnings).toEqual([]);
       const ball = device.drawCommands.find((command) => command.label?.includes("ball"))!.uniforms!;
       expect(ball.get("u_environmentCubeMap")).toBeInstanceOf(TextureBinding);
+      expect(ball.get("u_environmentMapMaxLod")).toBe(1);
       expect(ball.get("u_environmentMapIntensity") as number).toBeCloseTo(1, 6);
     } finally {
       renderer.dispose();

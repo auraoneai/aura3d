@@ -45,7 +45,7 @@ test.describe("r187 parity s11: a prefiltered environment lights a scene on WebG
     assertPmrem(await runPmremHarness(page, server.origin, "webgpu"), "webgpu");
   });
 
-  test("WebGPU: an authored cube publishes oriented face colors at the configured interval", async ({ page }) => {
+  test("WebGPU: an off-center authored cube publishes oriented faces and blurs rough reflections", async ({ page }) => {
     test.setTimeout(120_000);
     const consoleIssues: string[] = [];
     page.on("console", message => {
@@ -70,5 +70,10 @@ test.describe("r187 parity s11: a prefiltered environment lights a scene on WebG
     expect(result?.reflected?.[0]).toBeLessThan(20);
     expect(result?.reflected?.[1]).toBeGreaterThan(100);
     expect(result?.reflected?.[2]).toBeGreaterThan(100);
+    expect(result?.mipCount).toBeGreaterThan(1);
+    expect(result?.roughReflected).toHaveLength(3);
+    // A rough reflection picks up red from neighboring faces. A simple
+    // reduction in the sharp cyan reflection's brightness cannot add red.
+    expect(result!.roughReflected![0]).toBeGreaterThan(result!.reflected![0]! + 5);
   });
 });

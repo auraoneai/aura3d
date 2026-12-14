@@ -176,7 +176,7 @@ const mirrorPosition = (node: AuraMirrorSurfaceNode, runtimeNodes: AuraRuntimeNo
 const cubeCameraPosition = (node: AuraCubeCameraNode, runtimeNodes: AuraRuntimeNodeRegistry | undefined): readonly [number, number, number] => {
   const id = node.runtime?.id;
   const handle = id ? runtimeNodes?.get(id) : undefined;
-  return (handle?.position ?? node.position ?? [0, 0, 0]) as readonly [number, number, number];
+  return handle?.getWorldPosition() ?? node.position ?? [0, 0, 0];
 };
 
 export function createProductionParitySurfaces(
@@ -536,7 +536,9 @@ export function createProductionParitySurfaces(
           ...baseItems().map((item) => {
             const ref = item.cubeCameraEnvMap;
             const binding = ref ? bindings.get(ref) : undefined;
-            return binding && item.environmentCube !== binding ? { ...item, environmentCube: binding } : item;
+            return binding && item.environmentCube !== binding
+              ? { ...item, environmentCube: binding, environmentCubeMip: binding.texture?.mipLevelCount }
+              : item;
           }),
           ...extraItems
         ]

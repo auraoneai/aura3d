@@ -3,7 +3,7 @@ import type { RenderDevice, RenderTarget } from "./RenderDevice";
 import { Sampler } from "./Sampler";
 import { Texture, type TextureCubeFace } from "./Texture";
 import { TextureBinding } from "./TextureBinding";
-import { rendererQrFlags } from "./renderer/FrameGraph";
+import { PREFILTER_MIP_FLOOR, prefilterCubeGGX } from "./environment/workers/cpuPrefilter";
 
 export interface ReflectionProbe {
   readonly id: string;
@@ -204,6 +204,13 @@ export class CubeCameraReflectionCapture {
       : hashes.reduce((count, hash, index) => count + (hash === this.previousFacePixelHashes[index] ? 0 : 1), 0);
     this.previousFacePixelHashes = hashes;
     this.revision += 1;
+    const mipFloor = Math.max(1, Math.min(PREFILTER_MIP_FLOOR, this.resolution >> 1));
+    const roughMips = this.resolution > 1
+      ? prefilterCubeGGX({
+        faceSize: this.resolution,
+        faces: facePixels.map((pixels) => Float32Array.from(pixels, (value) => value / 255))
+      }, { mipFloor }).levels.slice(1)
+      : [];
     this.texture?.dispose();
     this.texture = new Texture({
       width: this.resolution,
@@ -214,16 +221,21 @@ export class CubeCameraReflectionCapture {
       label: `${this.probe.id}-cube-capture-r${this.revision}`,
       cubeFaces: CUBE_CAMERA_FACES.map(({ face }, index) => ({
         face,
-        mipLevels: [{ width: this.resolution, height: this.resolution, data: facePixels[index]! }]
+        mipLevels: [
+          { width: this.resolution, height: this.resolution, data: facePixels[index]! },
+          ...roughMips.map((mip) => ({
+            width: mip.faceSize,
+            height: mip.faceSize,
+            data: Uint8Array.from(mip.faces[index]!, (value) => Math.round(value * 255))
+          }))
+        ]
       }))
     });
     const binding = new TextureBinding({
       name: "u_environmentCubeMapTexture",
       texture: this.texture,
       sampler: new Sampler({
-        // PRD-02/C-12: probe bindings go mip-mapped under the flag; single-level
-        // captures still downgrade to LINEAR in the sampler registry.
-        minFilter: rendererQrFlags().on("A3D_QR_LIGHTING") ? "linear-mipmap-linear" : "linear",
+        minFilter: roughMips.length > 0 ? "linear-mipmap-linear" : "linear",
         magFilter: "linear",
         addressU: "clamp-to-edge",
         addressV: "clamp-to-edge"
@@ -239,7 +251,7 @@ export class CubeCameraReflectionCapture {
       environmentCubeMapTexture: binding,
       environmentMapIntensity: this.probe.intensity,
       environmentMapSpecularIntensity: this.probe.intensity,
-      environmentMapMipCount: 1,
+      environmentMapMipCount: this.texture.mipLevelCount,
       environmentMapEncoding: "linear"
     };
     return {
