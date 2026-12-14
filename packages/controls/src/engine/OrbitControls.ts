@@ -1,5 +1,5 @@
 import type { InputSnapshot } from "@aura3d/input";
-import { Quaternion, Vector3 } from "@aura3d/math";
+import { Euler, Matrix4, Quaternion, Vector3 } from "@aura3d/math";
 import { clamp, type CameraTransformLike, type Vec3Like } from "./ControlTypes";
 
 export const DEFAULT_ORBIT_MAX_POLAR = Math.PI * 0.37;
@@ -293,6 +293,9 @@ export class OrbitControls {
   private initial: { target: Vec3Like; azimuth: number; polar: number; distance: number; zoom: number };
   private disposed = false;
   private pendingAzimuth = 0;
+  private pendingRoll = 0;
+  private ballFrame: Quaternion | undefined;
+  private initialBallFrame: Quaternion | undefined;
   private pendingPolar = 0;
   private pendingPan = { x: 0, y: 0, z: 0 };
   private previousTouches: InputSnapshot["pointer"]["touches"] = [];
@@ -535,7 +538,7 @@ export class OrbitControls {
   get up(): Readonly<Vec3Like> { return this.upVector; }
   private upVector: Readonly<Vec3Like> = Object.freeze({ x: 0, y: 1, z: 0 });
 
-  constructor(private readonly camera: CameraTransformLike, options: OrbitControlsOptions = {}) {
+  constructor(private readonly camera: CameraTransformLike, options: OrbitControlsOptions = {}, trackball = false) {
     this.options = options;
     this.enableDamping = options.enableDamping ?? false;
     this.dampingFactor = options.dampingFactor ?? 0.05;
@@ -577,6 +580,18 @@ export class OrbitControls {
     this.distance = clamp(options.distance ?? current.distance, this.minDistance, this.maxDistance);
     this.azimuth = this.clampAzimuth(current.azimuth, 0);
     this.polar = clamp(current.polar, this.minPolar, this.maxPolar);
+    if (trackball) {
+      const cameraUp = (camera as OrbitCameraTransformLike & { up?: Vec3Like }).up;
+      const normal = normalizedUp(cameraUp ?? up) ?? up;
+      const eye = new Vector3(camera.position.x - this.target.x, camera.position.y - this.target.y, camera.position.z - this.target.z);
+      const back = eye.lengthSquared() > 0 ? eye.normalize() : new Vector3(0, 0, 1);
+      const hint = new Vector3(normal.x, normal.y, normal.z);
+      const right = (Math.abs(back.dot(hint)) < 0.999999 ? hint : Math.abs(back.x) < 0.9 ? new Vector3(1, 0, 0) : Vector3.up).cross(back).normalize();
+      const vertical = back.cross(right);
+      this.initialBallFrame = this.ballFrame = Quaternion.fromRotationMatrix(new Matrix4([
+        right.x, right.y, right.z, 0, vertical.x, vertical.y, vertical.z, 0, back.x, back.y, back.z, 0, 0, 0, 0, 1
+      ]));
+    }
     this.initial = {
       target: { ...this.target },
       azimuth: this.azimuth,
@@ -709,7 +724,7 @@ export class OrbitControls {
    */
   getSavedState(): { readonly target: Vec3Like; readonly position: Vec3Like; readonly zoom: number } {
     const { target, azimuth, polar, distance, zoom } = this.initial;
-    const offset = this.rotate(this.fromOrbit, {
+    const offset = this.initialBallFrame?.rotateVector(new Vector3(0, 0, distance)) ?? this.rotate(this.fromOrbit, {
       x: distance * Math.sin(polar) * Math.sin(azimuth), y: distance * Math.cos(polar), z: distance * Math.sin(polar) * Math.cos(azimuth)
     });
     return { target: { ...target }, position: { x: target.x + offset.x, y: target.y + offset.y, z: target.z + offset.z }, zoom };
@@ -729,6 +744,16 @@ export class OrbitControls {
     this.pendingAzimuth -= finite(deltaX) * this.rotateSpeed;
     this.pendingPolar -= finite(deltaY) * this.rotateSpeed;
     this.integrate(deltaSeconds, false);
+  }
+
+  rollBy(angle: number): void {
+    if (!this.ballFrame || !this.enabled || this.disposed || !this.enableRotate) return;
+    this.pendingRoll += finite(angle);
+    this.integrate(1 / 60, false);
+  }
+
+  get trackballRotation(): Euler | undefined {
+    return this.ballFrame && Euler.fromQuaternion(this.ballFrame);
   }
 
   /**
@@ -784,7 +809,9 @@ export class OrbitControls {
 
   private pose(): readonly number[] {
     const camera = this.camera as OrbitCameraTransformLike;
-    return [camera.position.x, camera.position.y, camera.position.z, this.target.x, this.target.y, this.target.z, camera.zoom ?? 1];
+    const frame = this.ballFrame;
+    return [camera.position.x, camera.position.y, camera.position.z, this.target.x, this.target.y, this.target.z, camera.zoom ?? 1,
+      frame?.x ?? 0, frame?.y ?? 0, frame?.z ?? 0, frame?.w ?? 1];
   }
 
   private emitChange(): void {
@@ -832,7 +859,7 @@ export class OrbitControls {
     const dx = finite(snapshot.pointer.deltaX);
     const dy = finite(snapshot.pointer.deltaY);
     const touching = snapshot.pointer.touches.length > 0;
-    if (!this.enableRotate) this.pendingAzimuth = this.pendingPolar = 0;
+    if (!this.enableRotate) this.pendingAzimuth = this.pendingPolar = this.pendingRoll = 0;
     if (!this.enablePan) this.pendingPan = { x: 0, y: 0, z: 0 };
     let rotating = false, panning = false, dollying = false;
     for (const [button, mapped] of [[leftButton, this.mouseButtons.left], [middleButton, this.mouseButtons.middle], [rightButton, this.mouseButtons.right]] as const) {
@@ -860,7 +887,9 @@ export class OrbitControls {
 
     this.touch(snapshot);
     if (this.autoRotate && advanceTime && !active && !wheeling) {
-      this.azimuth -= 2 * Math.PI / 60 * finite(this.autoRotateSpeed) * deltaSeconds;
+      const angle = -2 * Math.PI / 60 * finite(this.autoRotateSpeed) * deltaSeconds;
+      if (this.ballFrame) this.ballFrame = this.ballFrame.multiply(Quaternion.fromEuler(0, angle, 0)).normalize();
+      else this.azimuth += angle;
     }
     this.integrate(deltaSeconds, this.enableZoom && wheeling, snapshot);
     if (!active && (this.interacting || wheeling)) this.emit("end");
@@ -871,8 +900,14 @@ export class OrbitControls {
     const factor = this.enableDamping
       ? 1 - Math.pow(1 - clamp(finite(this.dampingFactor), 0.000001, 1), deltaSeconds * 60)
       : 1;
-    this.azimuth = this.clampAzimuth(this.azimuth, this.pendingAzimuth * factor);
-    this.polar = clamp(this.polar + this.pendingPolar * factor, this.minPolar, this.maxPolar);
+    if (this.ballFrame) {
+      const pitch = -this.pendingPolar * factor, yaw = this.pendingAzimuth * factor, roll = this.pendingRoll * factor;
+      if (pitch || yaw || roll) this.ballFrame = this.ballFrame.multiply(Quaternion.fromEuler(pitch, yaw, roll, "YXZ")).normalize();
+      this.pendingRoll *= 1 - factor;
+    } else {
+      this.azimuth = this.clampAzimuth(this.azimuth, this.pendingAzimuth * factor);
+      this.polar = clamp(this.polar + this.pendingPolar * factor, this.minPolar, this.maxPolar);
+    }
     for (const axis of ["x", "y", "z"] as const) {
       this.target[axis] += this.pendingPan[axis] * factor;
       this.pendingPan[axis] *= 1 - factor;
@@ -909,6 +944,7 @@ export class OrbitControls {
     this.initial.polar = this.polar;
     this.initial.distance = this.distance;
     this.initial.zoom = (this.camera as OrbitCameraTransformLike).zoom ?? 1;
+    this.initialBallFrame = this.ballFrame;
   }
 
   reset(): void {
@@ -920,6 +956,7 @@ export class OrbitControls {
     this.azimuth = this.initial.azimuth;
     this.polar = this.initial.polar;
     this.distance = this.initial.distance;
+    this.ballFrame = this.initialBallFrame;
     const camera = this.camera as OrbitCameraTransformLike;
     if (camera.isOrthographicCamera) {
       camera.zoom = this.initial.zoom;
@@ -937,7 +974,7 @@ export class OrbitControls {
   }
 
   private clearPending(): void {
-    this.pendingAzimuth = this.pendingPolar = 0;
+    this.pendingAzimuth = this.pendingPolar = this.pendingRoll = 0;
     this.pendingPan = { x: 0, y: 0, z: 0 };
     this.previousTouches = [];
   }
@@ -949,6 +986,11 @@ export class OrbitControls {
       // projection one pixel of drag is one pixel of scene travel at the target's depth.
       const perPixel = this.worldUnitsPerPixel();
       const unit = perPixel === undefined ? scale : perPixel * (this.panSpeed / DEFAULT_PAN_SPEED);
+      if (this.ballFrame) {
+        const offset = this.ballFrame.rotateVector(new Vector3(-deltaX * unit, deltaY * unit, 0));
+        this.pendingPan.x += offset.x; this.pendingPan.y += offset.y; this.pendingPan.z += offset.z;
+        return;
+      }
       const c = Math.cos(this.azimuth), s = Math.sin(this.azimuth);
       const cp = Math.cos(this.polar), sp = Math.sin(this.polar);
       this.queuePan((-deltaX * c - deltaY * cp * s) * unit, deltaY * sp * unit, (deltaX * s - deltaY * cp * c) * unit);
@@ -1016,6 +1058,7 @@ export class OrbitControls {
       horizontal = nx * halfHeight * (cam.aspect ?? viewport.width / viewport.height);
       vertical = ny * halfHeight;
     }
+    if (this.ballFrame) return this.ballFrame.rotateVector(new Vector3(horizontal, vertical, 0));
     const c = Math.cos(this.azimuth), s = Math.sin(this.azimuth);
     const cp = Math.cos(this.polar), sp = Math.sin(this.polar);
     return this.rotate(this.fromOrbit, { x: horizontal * c - vertical * cp * s, y: vertical * sp, z: -horizontal * s - vertical * cp * c });
@@ -1065,6 +1108,21 @@ export class OrbitControls {
       }
     }
     this.distance = clamp(this.distance, this.minDistance, this.maxDistance);
+    if (this.ballFrame) {
+      const offset = this.ballFrame.rotateVector(new Vector3(0, 0, this.distance));
+      const up = this.ballFrame.rotateVector(Vector3.up);
+      const camera = this.camera as OrbitCameraTransformLike & { up?: Vec3Like; lookAt?(target: Vec3Like, up?: Vec3Like): void };
+      camera.position.x = this.target.x + offset.x;
+      camera.position.y = this.target.y + offset.y;
+      camera.position.z = this.target.z + offset.z;
+      if (camera.up) Object.assign(camera.up, up);
+      else camera.up = { x: up.x, y: up.y, z: up.z };
+      camera.lookAt?.(this.target, up);
+      const angles = orbitStateFromOffset(this.rotate(this.toOrbit, offset));
+      this.azimuth = angles.azimuth;
+      this.polar = angles.polar;
+      return;
+    }
     this.polar = clamp(this.polar, this.minPolar, this.maxPolar);
     const sinPolar = Math.sin(this.polar);
     const offset = this.rotate(this.fromOrbit, {

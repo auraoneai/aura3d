@@ -1,4 +1,5 @@
-import { OrbitControls } from "./OrbitControls";
+import { Euler, Quaternion } from "@aura3d/math";
+import { OrbitControls, type OrbitCameraLike, type OrbitControlsBindingOptions } from "./OrbitControls";
 
 export type TrackballKey =
   | "ArrowUp"
@@ -14,40 +15,69 @@ export type TrackballKey =
   | "="
   | "_";
 
+export interface TrackballControlsOptions extends OrbitControlsBindingOptions {
+  readonly noRoll?: boolean;
+}
+
 export class TrackballControls extends OrbitControls {
-  override enableDamping = false;
-  override dampingFactor = 0.08;
-  keyPanSpeed = 0.12;
+  override keyPanSpeed = 0.12;
   keyRollSpeed = 0.06;
+  noRoll: boolean;
 
   private rotationVelocity = { x: 0, y: 0, z: 0 };
   private panVelocity = { x: 0, y: 0 };
   private dollyVelocity = 0;
+  private orientation = Quaternion.identity;
+
+  constructor(camera?: OrbitCameraLike, options: TrackballControlsOptions = {}) {
+    super(camera, options, true);
+    this.enableDamping = options.enableDamping ?? false;
+    this.dampingFactor = options.dampingFactor ?? 0.08;
+    this.noRoll = options.noRoll ?? false;
+  }
 
   roll(delta: number): void {
-    if (this.isDisposed || !this.state.enabled || !this.enableRotate) return;
-    this.state.rotation.z += delta;
-    this.rotationVelocity.z += delta;
+    if (this.isDisposed || !this.state.enabled || !this.enableRotate || this.noRoll || !Number.isFinite(delta)) return;
+    if (this.isCameraAttached) {
+      this.rollAttached(delta);
+      return;
+    }
+    this.tumble(0, 0, delta);
+    if (this.enableDamping) this.rotationVelocity.z += delta;
   }
 
   override rotate(deltaX: number, deltaY: number): void {
-    if (this.isDisposed || !this.state.enabled || !this.enableRotate) return;
-    super.rotate(deltaX, deltaY);
-    this.rotationVelocity.x += deltaY;
-    this.rotationVelocity.y += deltaX;
+    if (this.isDisposed || !this.state.enabled || !this.enableRotate || !Number.isFinite(deltaX) || !Number.isFinite(deltaY)) return;
+    if (this.isCameraAttached) {
+      super.rotate(deltaX, deltaY);
+      return;
+    }
+    this.tumble(deltaY, deltaX, 0);
+    if (this.enableDamping) {
+      this.rotationVelocity.x += deltaY;
+      this.rotationVelocity.y += deltaX;
+    }
+  }
+
+  private tumble(pitch: number, yaw: number, roll: number): void {
+    if (!(pitch || yaw || roll)) return;
+    this.orientation = this.orientation.multiply(Quaternion.fromEuler(pitch, yaw, roll, "YXZ")).normalize();
+    this.state.rotation.copy(Euler.fromQuaternion(this.orientation));
   }
 
   override pan(deltaX: number, deltaY: number): void {
     if (this.isDisposed || !this.state.enabled || !this.enablePan) return;
     super.pan(deltaX, deltaY);
-    this.panVelocity.x += deltaX;
-    this.panVelocity.y += deltaY;
+    if (!this.isCameraAttached && this.enableDamping && Number.isFinite(deltaX) && Number.isFinite(deltaY)) {
+      this.panVelocity.x += deltaX;
+      this.panVelocity.y += deltaY;
+    }
   }
 
   override dolly(scale: number): void {
     if (this.isDisposed || !this.state.enabled || !this.enableZoom) return;
     super.dolly(scale);
-    this.dollyVelocity += scale - 1;
+    if (!this.isCameraAttached && this.enableDamping && Number.isFinite(scale) && scale > 0) this.dollyVelocity += scale - 1;
   }
 
   handleKey(code: TrackballKey): void {
@@ -92,14 +122,27 @@ export class TrackballControls extends OrbitControls {
   override dispose(): void {
     if (this.isDisposed) return;
     super.dispose();
+    this.clearVelocity();
+  }
+
+  override reset(): void {
+    if (this.isDisposed) return;
+    this.clearVelocity();
+    super.reset();
+  }
+
+  private clearVelocity(): void {
     this.rotationVelocity = { x: 0, y: 0, z: 0 };
     this.panVelocity = { x: 0, y: 0 };
     this.dollyVelocity = 0;
   }
 
   override update(deltaSeconds = 1 / 60): boolean {
-    if (this.isCameraAttached) return super.update(deltaSeconds);
-    if (this.isDisposed || !this.enableDamping) {
+    if (this.isCameraAttached) {
+      const before = this.state.rotation.clone();
+      return super.update(deltaSeconds) || before.x !== this.state.rotation.x || before.y !== this.state.rotation.y || before.z !== this.state.rotation.z;
+    }
+    if (this.isDisposed || !this.state.enabled || !this.enableDamping || !Number.isFinite(deltaSeconds)) {
       return false;
     }
     const damping = Math.max(0, Math.min(1, this.dampingFactor * deltaSeconds * 60));
@@ -113,9 +156,7 @@ export class TrackballControls extends OrbitControls {
       y: this.panVelocity.y * damping
     };
     const dollyStep = this.dollyVelocity * damping;
-    this.state.rotation.x += rotationStep.x;
-    this.state.rotation.y += rotationStep.y;
-    this.state.rotation.z += rotationStep.z;
+    if (this.enableRotate) this.tumble(rotationStep.x, rotationStep.y, this.noRoll ? 0 : rotationStep.z);
     this.state.target.x += panStep.x;
     this.state.target.y += panStep.y;
     this.state.position.z *= 1 + dollyStep;

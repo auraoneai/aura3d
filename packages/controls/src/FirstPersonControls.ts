@@ -5,6 +5,7 @@ import {
 import type { InputSnapshot } from "@aura3d/input";
 import type { ControlsElementLike } from "./Controls";
 import { FlyControls, type FlyCameraLike } from "./FlyControls";
+import type { Vector3Like } from "./NativeControlTypes";
 
 export type { FirstPersonControlsOptions };
 
@@ -32,6 +33,7 @@ export interface FirstPersonControlsBindingOptions extends FirstPersonControlsOp
  */
 export class FirstPersonControls extends FlyControls {
   private walkDelegate: InputFirstPersonControls | undefined;
+  private viewport: { width: number; height: number } | undefined;
   private readonly height = { enabled: false, coef: 1, min: 0, max: 1 };
 
   constructor(camera?: FlyCameraLike, options: FirstPersonControlsBindingOptions = {}) {
@@ -59,6 +61,50 @@ export class FirstPersonControls extends FlyControls {
         options.lookSpeed ?? 0.002
       );
     }
+  }
+
+  get activeLook(): boolean { return this.walkDelegate?.activeLook ?? true; }
+  set activeLook(value: boolean) { if (this.walkDelegate) this.walkDelegate.activeLook = value; }
+
+  get mouseDragOn(): boolean {
+    if (this.isDisposed || !this.enabled) return false;
+    return this.domElement ? this.isBoundButtonDown(0) : this.walkDelegate?.mouseDragOn ?? false;
+  }
+
+  lookAt(target: Vector3Like | number, y?: number, z?: number): void {
+    if (this.isDisposed || !this.walkDelegate) return;
+    const before = this.state.rotation.clone();
+    this.walkDelegate.lookAt(target, y, z);
+    this.syncState();
+    const { x, y: nextY, z: nextZ } = this.state.rotation;
+    if (x !== before.x || nextY !== before.y || nextZ !== before.z) this.reportChange();
+  }
+
+  handleResize(): void {
+    if (!this.domElement) return;
+    const { width, height } = super.pointerRect(this.domElement);
+    this.viewport = width > 0 && height > 0 ? { width, height } : undefined;
+  }
+
+  protected override onConnect(element: ControlsElementLike): void {
+    super.onConnect(element);
+    this.handleResize();
+  }
+
+  protected override onDisconnect(element: ControlsElementLike): void {
+    this.viewport = undefined;
+    this.walkDelegate?.clearDrag();
+    super.onDisconnect(element);
+  }
+
+  protected override pointerRect(element: ControlsElementLike): { left: number; top: number; width: number; height: number } {
+    return { ...super.pointerRect(element), ...this.viewport };
+  }
+
+  protected override makePointerSurface(element: ControlsElementLike): ReturnType<FlyControls["makePointerSurface"]> {
+    const surface = super.makePointerSurface(element);
+    const canvas = element as ControlsElementLike & { width?: number; height?: number };
+    return Object.assign(surface, { width: canvas.width, height: canvas.height });
   }
 
   /**
@@ -174,6 +220,13 @@ export class FirstPersonControls extends FlyControls {
   }
 
   look(deltaX: number, deltaY: number): void {
-    this.lookByRadians(deltaX, deltaY, 0);
+    if (!this.walkDelegate) {
+      this.lookByRadians(deltaX, deltaY, 0);
+      return;
+    }
+    if (!Number.isFinite(deltaX) || !Number.isFinite(deltaY)) throw new RangeError("FirstPersonControls look deltas must be finite.");
+    if (this.isDisposed || !this.enabled || (deltaX === 0 && deltaY === 0)) return;
+    this.walkDelegate.lookByRadians(deltaX, deltaY);
+    this.syncState();
   }
 }

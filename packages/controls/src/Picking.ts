@@ -45,6 +45,7 @@ export type ExactScenePickQuery = (
 ) => readonly ExactScenePickHit[];
 
 export interface PickingOptions {
+  readonly recursive?: boolean;
   /** Sphere approximation remains the default for existing callers. */
   readonly mode?: "approximate" | "exact";
   readonly query?: ExactScenePickQuery;
@@ -178,7 +179,7 @@ export class Picking {
           metadata: instances.length > 1 ? { ...metadata, instanceId } : metadata
         });
       }
-    });
+    }, options.recursive);
 
     hits.sort(compareHits);
     const hit = hits[0] ?? null;
@@ -233,6 +234,7 @@ export class Picking {
       if (!object || !objects.has(object)) {
         throw new Error(`Picking could not uniquely resolve exact scene hit ${raw.nodeId ?? raw.nodeName ?? "without an identity"}; provide resolveObject.`);
       }
+      if (options.recursive === false && object !== root && !root.children?.includes(object)) continue;
       if (!visibility.get(object) && options.includeInvisible !== true) {
         skippedInvisible += 1;
         continue;
@@ -351,7 +353,7 @@ function resolvePickRadius(object: ControlObject3DLike, metadata: ControlPickMet
 }
 
 /** Traverse authored objects with inherited transforms, including default-origin nodes. */
-function visitHierarchy(root: ControlObject3DLike, visit: (object: ControlObject3DLike, world: Mat4, visible: boolean) => void): void {
+function visitHierarchy(root: ControlObject3DLike, visit: (object: ControlObject3DLike, world: Mat4, visible: boolean) => void, recursive = true): void {
   const walk = (object: ControlObject3DLike, parent?: Mat4, parentVisible = true, descend = true): void => {
     const position = object.position;
     const rotation = object.rotation ?? { x: 0, y: 0, z: 0 };
@@ -362,9 +364,9 @@ function visitHierarchy(root: ControlObject3DLike, visit: (object: ControlObject
     const world = elements?.length === 16 ? Array.from(elements) as Mat4 : parent ? multiplyMat4(parent, local) : local;
     const visible = parentVisible && object.visible !== false;
     visit(object, world, visible);
-    if (descend) for (const child of object.children ?? []) walk(child, world, visible);
+    if (descend && (recursive || object === root)) for (const child of object.children ?? []) walk(child, world, visible);
   };
-  if (root.children === undefined && root.traverse) {
+  if (recursive && root.children === undefined && root.traverse) {
     // A traversal-only provider does not expose a hierarchy; preserve its
     // existing contract while using any world matrices it supplies.
     traverseControlObject(root, (object) => walk(object, undefined, true, false));

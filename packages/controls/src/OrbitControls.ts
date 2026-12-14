@@ -68,6 +68,7 @@ type DomKeyEvent = { readonly code: string; readonly shiftKey?: boolean; readonl
 
 export interface OrbitCameraLike {
   position: Vector3Like;
+  up?: Vector3Like;
   readonly fov?: number;
   readonly aspect?: number;
   readonly isOrthographicCamera?: boolean;
@@ -163,7 +164,7 @@ export class OrbitControls extends Controls<OrbitCameraLike, OrbitControlsEventT
     if (style && style.cursor !== cursor) style.cursor = cursor;
   }
 
-  constructor(camera?: OrbitCameraLike, options: OrbitControlsBindingOptions = {}) {
+  constructor(camera?: OrbitCameraLike, options: OrbitControlsBindingOptions = {}, trackball = false) {
     super(camera);
     if (!camera) return;
     const { element, ...engineOptions } = options;
@@ -171,7 +172,7 @@ export class OrbitControls extends Controls<OrbitCameraLike, OrbitControlsEventT
       ...engineOptions,
       // Bound to an element, cursor zoom and screen-space panning use its CSS-pixel rectangle.
       viewport: engineOptions.viewport ?? (() => this.elementViewport())
-    });
+    }, trackball);
     for (const type of ["change", "start", "end"] as const) {
       this.engine.addEventListener(type, () => this.dispatchEvent(type));
     }
@@ -768,6 +769,13 @@ export class OrbitControls extends Controls<OrbitCameraLike, OrbitControlsEventT
     this.state.rotation.y += deltaX;
   }
 
+  protected rollAttached(angle: number): void {
+    if (!this.engine || this.disposed || !this.state.enabled) return;
+    this.pushFlags(this.engine);
+    this.engine.rollBy(angle);
+    this.syncState();
+  }
+
   pan(deltaX: number, deltaY: number): void {
     if (this.disposed || !this.enablePan) return;
     if (this.engine) {
@@ -873,7 +881,9 @@ export class OrbitControls extends Controls<OrbitCameraLike, OrbitControlsEventT
       this.state.position.set(source.position.x, source.position.y, source.position.z);
     }
     this.state.target.set(engine.target.x, engine.target.y, engine.target.z);
-    this.state.rotation.set(engine.getPolarAngle(), engine.getAzimuthalAngle(), this.state.rotation.z);
+    const rotation = engine.trackballRotation;
+    if (rotation) this.state.rotation.copy(rotation);
+    else this.state.rotation.set(engine.getPolarAngle(), engine.getAzimuthalAngle(), this.state.rotation.z);
     this.attachedCamera = source;
   }
 }

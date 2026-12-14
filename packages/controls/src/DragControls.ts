@@ -1,4 +1,5 @@
 import { pickingRayFromCamera } from "@aura3d/input";
+import { Euler, Quaternion, Vector3 } from "@aura3d/math";
 import { composeMat4, invertMat4, multiplyMat4, quatFromEulerXYZ, type Camera, type Mat4, type SceneNode } from "@aura3d/scene";
 import { forEachSceneBound, type SelectionBoxBoundsProvider } from "./SelectionBox";
 import { Picking, type ExactScenePickHit, type PickingOptions } from "./Picking";
@@ -39,6 +40,10 @@ export interface DragEvent<T extends DragObject = DragObject> {
 }
 export type DragListener<T extends DragObject = DragObject> = (event: DragEvent<T>) => void;
 export interface DragControlsOptions<T extends DragObject = ControlObject3DLike> {
+  readonly mode?: "translate" | "rotate";
+  readonly rotateSpeed?: number;
+  readonly transformGroup?: boolean;
+  readonly recursive?: boolean;
   readonly transforms?: TransformControls;
   readonly element?: HTMLElement;
   readonly root?: T;
@@ -58,6 +63,9 @@ export interface DragControlsOptions<T extends DragObject = ControlObject3DLike>
 }
 
 interface ActiveDrag<T extends DragObject> {
+  readonly mode: "translate" | "rotate";
+  pointerX: number;
+  pointerY: number;
   readonly pointerId: number;
   readonly object: T;
   readonly planePoint: Vector3Like;
@@ -76,6 +84,10 @@ interface ActiveDrag<T extends DragObject> {
  * Legacy explicit `start`/`drag`/`end` calls continue to work.
  */
 export class DragControls<T extends DragObject = ControlObject3DLike> extends Controls<T | undefined, DragEventType> {
+  mode: "translate" | "rotate";
+  rotateSpeed: number;
+  transformGroup: boolean;
+  recursive: boolean;
   dragging: T | null = null;
   readonly transforms: TransformControls;
   private enabledValue = true;
@@ -96,6 +108,10 @@ export class DragControls<T extends DragObject = ControlObject3DLike> extends Co
 
   constructor(readonly options: DragControlsOptions<T> = {}) {
     super(options.root);
+    this.mode = options.mode ?? "translate";
+    this.rotateSpeed = options.rotateSpeed ?? 1;
+    this.transformGroup = options.transformGroup ?? false;
+    this.recursive = options.recursive ?? true;
     this.transforms = options.transforms ?? new TransformControls();
     this.ownsTransforms = options.transforms === undefined;
     this.picking = options.picking ?? new Picking();
@@ -200,19 +216,27 @@ export class DragControls<T extends DragObject = ControlObject3DLike> extends Co
     this.moving.clear();
     if (this.active.size) this.finishAll("dragcancel");
     if (this.disposed) return;
+    object = this.dragTarget(object);
     this.dragging = object;
     if (!isSceneNode(object)) {
       this.transforms.attach(object);
-      this.transforms.setMode("translate");
+      this.transforms.setMode(this.mode);
     }
   }
 
   drag(delta: Vector3Like): void {
     if (this.disposed || !this.dragging) return;
     if (isSceneNode(this.dragging)) {
+      if (this.mode === "rotate") {
+        rotateTarget(this.dragging, Quaternion.fromEuler(delta.x, delta.y, delta.z));
+        return;
+      }
       const position = this.dragging.transform.position;
       this.dragging.transform.setPosition(position[0] + delta.x, position[1] + delta.y, position[2] + delta.z);
-    } else this.transforms.apply(delta);
+    } else {
+      if (this.transforms.mode !== this.mode) this.transforms.setMode(this.mode);
+      this.transforms.apply(delta);
+    }
   }
 
   end(): void {
@@ -281,9 +305,10 @@ export class DragControls<T extends DragObject = ControlObject3DLike> extends Co
     try {
       const ray = this.ray(event);
       if (!current()) return;
-      const hit = this.hit(ray, event);
+      const picked = this.hit(ray, event);
       if (!current()) return;
-      this.setHover(pointerId, hit?.object, event);
+      this.setHover(pointerId, picked?.object, event);
+      const hit = picked && this.transformGroup ? { ...picked, object: this.dragTarget(picked.object), instanceId: undefined } : picked;
       if (!current() || !hit || !validTarget(hit.object, hit.instanceId) || this.ownedTarget(hit.object, hit.instanceId)) return;
       const normal = normalize(this.options.planeNormal?.(hit, ray) ?? ray.direction);
       if (!current()) return;
@@ -294,6 +319,7 @@ export class DragControls<T extends DragObject = ControlObject3DLike> extends Co
       const instanceTransforms = isSceneNode(hit.object) && hit.instanceId !== undefined
         ? hit.object.renderable?.instanceTransforms : undefined;
       const active: ActiveDrag<T> = {
+        mode: this.mode, pointerX: event.clientX, pointerY: event.clientY,
         pointerId, object: hit.object, planePoint: copy(hit.point), planeNormal: normal,
         startPoint: point, worldPosition, instanceId: hit.instanceId, instanceTransforms, started: false
       };
@@ -351,11 +377,15 @@ export class DragControls<T extends DragObject = ControlObject3DLike> extends Co
           return;
         }
         const point = intersectPlane(ray, active.planePoint, active.planeNormal);
-        if (!point) return;
-        const world = { x: active.worldPosition.x + point.x - active.startPoint.x, y: active.worldPosition.y + point.y - active.startPoint.y, z: active.worldPosition.z + point.z - active.startPoint.z };
+        if (!point && active.mode === "translate") return;
         let moved: boolean;
         try {
-          moved = setWorldPosition(active.object, world, active.instanceId, active.instanceTransforms);
+          if (active.mode === "rotate") {
+            moved = this.rotateDrag(active, event);
+          } else {
+            const world = { x: active.worldPosition.x + point!.x - active.startPoint.x, y: active.worldPosition.y + point!.y - active.startPoint.y, z: active.worldPosition.z + point!.z - active.startPoint.z };
+            moved = setWorldPosition(active.object, world, active.instanceId, active.instanceTransforms);
+          }
         } catch (error) {
           if (current()) {
             try { this.terminatePointer(event, "dragcancel"); } catch {}
@@ -396,6 +426,50 @@ export class DragControls<T extends DragObject = ControlObject3DLike> extends Co
     return this.active.values().next().value;
   }
 
+  private dragTarget(object: T): T {
+    if (!this.transformGroup) return object;
+    if (this.options.root) return this.options.root;
+    let target: DragObject = object;
+    for (let parent = dragParent(target); parent; parent = dragParent(parent)) {
+      if (isSceneNode(parent) ? !parent.renderable : parent.type?.toLowerCase() === "group") target = parent;
+    }
+    return target as T;
+  }
+
+  private rotateDrag(active: ActiveDrag<T>, event: PointerEvent): boolean {
+    const scale = this.rotateSpeed * 0.01;
+    const dx = (event.clientX - active.pointerX) * scale;
+    const dy = (event.clientY - active.pointerY) * scale;
+    if (!Number.isFinite(dx) || !Number.isFinite(dy)) return false;
+    active.pointerX = event.clientX;
+    active.pointerY = event.clientY;
+    if (dx === 0 && dy === 0) return true;
+    const camera = this.options.camera;
+    let right = new Vector3(1, 0, 0), up = new Vector3(0, 1, 0);
+    if (camera) {
+      refresh(camera);
+      const matrix = camera.transform.worldMatrix;
+      right = new Vector3(matrix[0], matrix[1], matrix[2]);
+      up = new Vector3(matrix[4], matrix[5], matrix[6]);
+    }
+    const parent = dragParent(active.object);
+    if (active.instanceId !== undefined && isSceneNode(active.object)) refresh(active.object);
+    if (parent && isSceneNode(parent)) refresh(parent);
+    const frame = active.instanceId !== undefined && isSceneNode(active.object)
+      ? active.object.transform.worldMatrix
+      : parent && isSceneNode(parent) ? parent.transform.worldMatrix
+      : !isSceneNode(active.object) ? parentMatrix(active.object) : undefined;
+    if (frame) {
+      let inverse: Mat4;
+      try { inverse = invertMat4(frame); } catch { return false; }
+      const localRight = applyPoint(inverse, right, 0), localUp = applyPoint(inverse, up, 0);
+      right = new Vector3(localRight.x, localRight.y, localRight.z);
+      up = new Vector3(localUp.x, localUp.y, localUp.z);
+    }
+    const rotation = Quaternion.fromAxisAngle(up, dx).multiply(Quaternion.fromAxisAngle(right, dy));
+    return rotateTarget(active.object, rotation, active.instanceId);
+  }
+
   private ownedTarget(object: T, instanceId?: number): boolean {
     for (const active of this.active.values()) {
       if (active.object === object && (active.instanceId === undefined || instanceId === undefined || active.instanceId === instanceId)) return true;
@@ -409,7 +483,7 @@ export class DragControls<T extends DragObject = ControlObject3DLike> extends Co
     if (next === previous) return;
     if (next && !this.disposed && !isSceneNode(next.object)) {
       this.transforms.attach(next.object);
-      if (this.primary() === next && !this.disposed) this.transforms.setMode("translate");
+      if (this.primary() === next && !this.disposed) this.transforms.setMode(next.mode);
     } else if (previous || this.transforms.object) {
       this.transforms.detach();
     }
@@ -552,15 +626,43 @@ export class DragControls<T extends DragObject = ControlObject3DLike> extends Co
     const root = this.options.root;
     if (!root) return undefined;
     if (isSceneNode(root)) return (this.options.pickOptions?.mode === "exact"
-      ? pickSceneExact(root, ray, this.options.pickOptions as NonNullable<DragControlsOptions<SceneNode>["pickOptions"]>)
-      : pickSceneBounds(root, ray, this.options.bounds)) as DragHit<T> | undefined;
-    const hit = this.picking.pick(root, ray.origin, ray.direction, this.options.pickOptions as PickingOptions | undefined);
+      ? pickSceneExact(root, ray, this.options.pickOptions as NonNullable<DragControlsOptions<SceneNode>["pickOptions"]>, this.recursive)
+      : pickSceneBounds(root, ray, this.options.bounds, this.recursive)) as DragHit<T> | undefined;
+    const hit = this.picking.pick(root, ray.origin, ray.direction, { ...this.options.pickOptions, recursive: this.recursive } as PickingOptions);
     return hit ? { object: hit.object as T, point: hit.point, distance: hit.distance, instanceId: hit.instanceId ?? hit.metadata?.instanceId } : undefined;
   }
 }
 
 function isSceneNode(object: DragObject): object is SceneNode {
   return "transform" in object && "updateWorldTransform" in object;
+}
+function dragParent(object: DragObject): DragObject | null | undefined {
+  return (object as DragObject & { parent?: DragObject | null }).parent;
+}
+function rotateTarget(object: DragObject, delta: Quaternion, instanceId?: number): boolean {
+  if (isSceneNode(object)) {
+    const transform = object.transform;
+    const instances = object.renderable?.instanceTransforms;
+    if (instanceId !== undefined && !instances) return false;
+    if (instanceId !== undefined || !transform.matrixAutoUpdate) {
+      const offset = (instanceId ?? 0) * 16;
+      const matrix = instanceId === undefined ? [...transform.localMatrix] as Mat4 : Array.from(instances!.subarray(offset, offset + 16)) as Mat4;
+      const next = multiplyMat4(composeMat4([0, 0, 0], [delta.x, delta.y, delta.z, delta.w], [1, 1, 1]), matrix);
+      next[12] = matrix[12]; next[13] = matrix[13]; next[14] = matrix[14];
+      if (instanceId === undefined) transform.setLocalMatrix(next, { matrixAutoUpdate: false });
+      else instances!.set(next, offset);
+    } else {
+      const next = delta.multiply(new Quaternion(...transform.rotation));
+      transform.setRotation(next.x, next.y, next.z, next.w);
+    }
+  } else {
+    const rotation = object.rotation;
+    if (!rotation) return false;
+    const order = (rotation as Vector3Like & { order?: Euler["order"] }).order;
+    const next = Euler.fromQuaternion(delta.multiply(Quaternion.fromEuler(rotation.x, rotation.y, rotation.z, order)), order);
+    rotation.x = next.x; rotation.y = next.y; rotation.z = next.z;
+  }
+  return true;
 }
 function validTarget(object: DragObject, instanceId?: number): boolean {
   if (!isSceneNode(object)) return instanceId === undefined;
@@ -691,7 +793,7 @@ function applyPoint(matrix: Mat4, point: Vector3Like, w: number): Vector3Like {
 }
 
 /** Resolve exact query identities within the native subtree, never its bounds. */
-function pickSceneExact(root: SceneNode, ray: DragRay, options: NonNullable<DragControlsOptions<SceneNode>["pickOptions"]>): DragHit<SceneNode> | undefined {
+function pickSceneExact(root: SceneNode, ray: DragRay, options: NonNullable<DragControlsOptions<SceneNode>["pickOptions"]>, recursive: boolean): DragHit<SceneNode> | undefined {
   const range = (value: number, label: string, minimum: number): number => {
     if (label === "far" && value === Infinity) return value;
     if (!Number.isFinite(value) || value < minimum) throw new RangeError(`Picking ${label} must be finite and >= ${minimum}.`);
@@ -730,7 +832,7 @@ function pickSceneExact(root: SceneNode, ray: DragRay, options: NonNullable<Drag
       throw new Error(`Picking could not uniquely resolve exact scene hit ${raw.nodeId ?? raw.nodeName ?? "without an identity"}; provide resolveObject.`);
     }
     const node = candidate as SceneNode;
-    if (node.disposed || (!visibility.get(node) && !options.includeInvisible)) continue;
+    if ((!recursive && node !== root && node.parent !== root) || node.disposed || (!visibility.get(node) && !options.includeInvisible)) continue;
     const authored = node.userData.a3dPicking ?? node.userData.picking;
     const metadata = options.metadata?.(node)
       ?? (authored && typeof authored === "object" ? authored as ControlPickMetadata : undefined);
@@ -747,7 +849,7 @@ function pickSceneExact(root: SceneNode, ray: DragRay, options: NonNullable<Drag
   return hits[0]?.hit;
 }
 
-function pickSceneBounds(root: SceneNode, ray: DragRay, bounds?: SelectionBoxBoundsProvider): DragHit | undefined {
+function pickSceneBounds(root: SceneNode, ray: DragRay, bounds: SelectionBoxBoundsProvider | undefined, recursive: boolean): DragHit | undefined {
   let nearest: DragHit | undefined;
   forEachSceneBound(root, { bounds }, (object, box, matrix, instanceId) => {
     let inverse: Mat4;
@@ -769,6 +871,6 @@ function pickSceneBounds(root: SceneNode, ray: DragRay, bounds?: SelectionBoxBou
       if (near > far) return;
     }
     if (!nearest || near < nearest.distance) nearest = { object, distance: near, point: { x: ray.origin.x + near * ray.direction.x, y: ray.origin.y + near * ray.direction.y, z: ray.origin.z + near * ray.direction.z }, instanceId };
-  });
+  }, recursive);
   return nearest;
 }
