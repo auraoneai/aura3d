@@ -25,7 +25,11 @@ const APP = "/apps/showcase-bunker-zero/";
 const DESKTOP = { width: 1280, height: 720 };
 const PHONE = { width: 390, height: 844 };
 const CARD = { width: 1440, height: 900 };
-type LiveAppWindow = Window & { __AURA3D_LIVE_APPS__?: { all(): readonly AuraApp[] } };
+type LiveAppWindow = Window & {
+  __AURA3D_LIVE_APPS__?: { all(): readonly AuraApp[] };
+  __AURA3D_ROUTE_READY__?: unknown;
+  __bzStartup?: unknown;
+};
 
 /** Luma stats of a PNG plus a JPEG re-encode made in the page, so each shot costs one screenshot (software GL makes each one slow). */
 async function lumaStats(page: Page, png: Buffer, jpegQuality: number) {
@@ -114,6 +118,7 @@ async function serveAppAssets(page: Page): Promise<void> {
 
 async function open(page: Page, server: ExampleDevServer, name: string, url: string, viewport: { width: number; height: number }, scale = 1): Promise<number> {
   await serveAppAssets(page);
+  page.on("crash", () => log(`GL_ERR ${name} pagecrash`));
   page.on("pageerror", (e) => log(`GL_ERR ${name} pageerror ${e.message.slice(0, 300)}`));
   page.on("console", (m) => { if (m.type() === "error" || m.type() === "warning") log(`GL_CONSOLE ${name} ${m.type()} ${m.text().slice(0, 240)}`); });
   page.on("response", (response) => {
@@ -128,16 +133,29 @@ async function open(page: Page, server: ExampleDevServer, name: string, url: str
   } catch (error) {
     const startup = await page.evaluate(() => {
       const liveWindow = window as LiveAppWindow;
-      const app = liveWindow.__AURA3D_LIVE_APPS__?.all()[0];
-      const diagnostics = app?.diagnostics();
+      const liveApps = liveWindow.__AURA3D_LIVE_APPS__?.all() ?? [];
+      const app = liveApps[0];
+      let diagnostics: ReturnType<AuraApp["diagnostics"]> | undefined;
+      let diagnosticsError: string | undefined;
+      try {
+        diagnostics = app?.diagnostics();
+      } catch (diagErr) {
+        diagnosticsError = diagErr instanceof Error ? diagErr.message : String(diagErr);
+      }
       const loading = app?.loading;
       return {
+        bzStartup: liveWindow.__bzStartup ?? null,
+        aura3dReady: document.body.dataset.aura3dReady ?? null,
+        routeReady: liveWindow.__AURA3D_ROUTE_READY__ ?? null,
+        renderError: document.getElementById("render-error")?.textContent ?? null,
         visibility: document.visibilityState,
-        loadingLabel: document.querySelector(".a3g-loading-label")?.textContent,
+        loadingLabel: document.querySelector(".a3g-loading-label")?.textContent ?? null,
         canvas: Boolean(document.querySelector("#app canvas")),
+        liveApps: liveApps.length,
         backend: diagnostics?.backend,
         drawCalls: diagnostics?.drawCalls,
-        errors: diagnostics?.errors.slice(0, 5),
+        errors: diagnostics?.errors?.slice(0, 5),
+        diagnosticsError,
         pendingPrograms: diagnostics?.renderer?.pendingProgramDraws?.count,
         hdriStatus: diagnostics?.renderer?.environment?.hdriStatus,
         assets: loading && {
@@ -146,7 +164,9 @@ async function open(page: Page, server: ExampleDevServer, name: string, url: str
           failed: loading.itemsFailed
         }
       };
-    }).catch(() => null);
+    }).catch((evaluateError: unknown) => ({
+      evaluateError: evaluateError instanceof Error ? evaluateError.message : String(evaluateError)
+    }));
     log(`BZ_STARTUP ${name} ${JSON.stringify(startup)}`);
     throw error;
   }
@@ -207,7 +227,7 @@ test.describe("bunker zero audit-fix", () => {
       expect(header).toBe("#?RADIANCE");
     });
     // Exercise the live HDRI load without the separate gameplay shader/texture prewarm sweep.
-    const route = backend === "auto" ? `${APP}?warm=0` : `${APP}?warm=0&backend=${backend}`;
+    const route = backend === "auto" ? `${APP}?warm=0&deferfloors=1` : `${APP}?warm=0&deferfloors=1&backend=${backend}`;
     await Promise.all([hdrResponse, open(page, server, name, route, DESKTOP)]);
     await page.waitForFunction(() => {
       const liveWindow = window as LiveAppWindow;
