@@ -59,12 +59,15 @@ const MANIFEST = Object.fromEntries([
     file === "index.html" ? "/docs/" : `/docs/${file.slice(0, -5)}`,
     { source: `marketing/docs/${file}` },
   ]),
-  ["/apps/showcase-index/", { source: "apps/showcase-index/index.html" }],
-  ...interactiveExamples.map(({ slug }) => [`/apps/${slug}/`, { source: `apps/${slug}/index.html` }]),
+  ["/apps/showcase-index/", { source: "apps/showcase-index/index.html", lastmodPath: "apps/showcase-index" }],
+  ...interactiveExamples.map(({ slug }) => [
+    `/apps/${slug}/`,
+    { source: `apps/${slug}/index.html`, lastmodPath: `apps/${slug}` },
+  ]),
   ...catalog.games.flatMap((game) => {
     const guide = gameGuidePath(game);
     return [
-      [game.url, { source: `apps/${game.appFolder}/index.html` }],
+      [game.url, { source: `apps/${game.appFolder}/index.html`, lastmodPath: `apps/${game.appFolder}` }],
       [guide, { source: `marketing/public${guide}index.html` }],
     ];
   }),
@@ -126,7 +129,7 @@ function gitLastmod(repoRelativeFile) {
 
 const maxIso = (a, b) => (a >= b ? a : b);
 const LASTMOD = Object.fromEntries(
-  Object.entries(MANIFEST).map(([route, { source }]) => [route, gitLastmod(source)]),
+  Object.entries(MANIFEST).map(([route, { source, lastmodPath }]) => [route, gitLastmod(lastmodPath ?? source)]),
 );
 const LASTMOD_MAX = Object.values(LASTMOD).reduce(maxIso);
 

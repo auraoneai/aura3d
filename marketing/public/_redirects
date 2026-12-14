@@ -1,13 +1,21 @@
+# Cloudflare Pages `_redirects` for https://aura3d.auraone.ai
+# IMPORTANT: Keep ALL static rules BEFORE ALL dynamic (`*`) rules.
+# Cloudflare Pages enforces a 2,000-static + 100-dynamic rule limit and counts
+# every rule from the first wildcard onward toward the 100-dynamic budget.
+# Placing static rules first guarantees every `-v2`, retired-route, `-port`
+# alias, and build-generated asset rewrite is honored at the edge.
+
+# ============================================================================
+# 1. Static 301 Redirects (must stay above all wildcard rules)
+# ============================================================================
+
 # Retired public scenes lead to their current example or the examples hub.
 /apps/wow-concept-car-cinema /apps/vesper-gt/ 301
 /apps/wow-concept-car-cinema/ /apps/vesper-gt/ 301
-/apps/wow-concept-car-cinema/* /apps/vesper-gt/ 301
 /apps/wow-damaged-helmet-pbr-detail /docs/#examples 301
 /apps/wow-damaged-helmet-pbr-detail/ /docs/#examples 301
-/apps/wow-damaged-helmet-pbr-detail/* /docs/#examples 301
 /apps/aura-prism-observatory /docs/#examples 301
 /apps/aura-prism-observatory/ /docs/#examples 301
-/apps/aura-prism-observatory/* /docs/#examples 301
 
 # Public routes for former build paths and the game catalog.
 /marketing / 301
@@ -16,12 +24,10 @@
 /marketing/index.html / 301
 /marketing/docs /docs/ 301
 /marketing/docs/ /docs/ 301
-/marketing/docs/* /docs/:splat 301
 /games /apps/showcase-index/ 301
 /games/ /apps/showcase-index/ 301
 
-# 301 Permanent Redirects
-# The docs hub lives at /docs/ (the header Docs link points there); old index URLs land on it.
+# Docs hub and gallery indexes.
 /docs /docs/ 301
 /docs/index /docs/ 301
 /docs/index.html /docs/ 301
@@ -31,116 +37,81 @@
 # Aura Clash docs pages removed (dead product): consolidate on the homepage.
 /docs/aura-clash / 301
 /docs/aura-clash/ / 301
-/docs/aura-clash/* / 301
 /docs/aura-clash-showcase / 301
 /docs/aura-clash-showcase/ / 301
-/docs/aura-clash-showcase/* / 301
 
-# Lifted to the top: these rules were not honored when placed mid-file (Pages quirk).
+# Retired examples and legacy Aura Clash showcase routes.
 /apps/controls-trackball /apps/showcase-index/ 301
 /apps/controls-trackball/ /apps/showcase-index/ 301
-/apps/controls-trackball/* /apps/showcase-index/ 301
 /apps/geometry-drawrange /apps/showcase-index/ 301
 /apps/geometry-drawrange/ /apps/showcase-index/ 301
-/apps/geometry-drawrange/* /apps/showcase-index/ 301
 /apps/interactive-picking /apps/showcase-index/ 301
 /apps/interactive-picking/ /apps/showcase-index/ 301
-/apps/interactive-picking/* /apps/showcase-index/ 301
 /apps/camera-multiple-views /apps/showcase-index/ 301
 /apps/camera-multiple-views/ /apps/showcase-index/ 301
-/apps/camera-multiple-views/* /apps/showcase-index/ 301
 /apps/webxr-interactions /apps/showcase-index/ 301
 /apps/webxr-interactions/ /apps/showcase-index/ 301
-/apps/webxr-interactions/* /apps/showcase-index/ 301
 /examples/neon-corridor-strike /apps/showcase-index/ 301
 /examples/neon-corridor-strike/ /apps/showcase-index/ 301
-/examples/neon-corridor-strike/* /apps/showcase-index/ 301
 /showcase/aura-clash /apps/showcase-index/ 301
 /showcase/aura-clash/ /apps/showcase-index/ 301
-/showcase/aura-clash/* /apps/showcase-index/ 301
 /playable /apps/showcase-index/ 301
 /playable/ /apps/showcase-index/ 301
-/playable/* /apps/showcase-index/ 301
 /apps/aura-clash /apps/showcase-index/ 301
 /apps/aura-clash/ /apps/showcase-index/ 301
-/apps/aura-clash/* /apps/showcase-index/ 301
 
 # Retired prototypes and superseded routes: real 301s to the gallery so the
 # meta-refresh stubs the builder writes stay unreachable by crawlers.
 /apps/showcase-turbo-ball /apps/showcase-index/ 301
 /apps/showcase-turbo-ball/ /apps/showcase-index/ 301
-/apps/showcase-turbo-ball/* /apps/showcase-index/ 301
 /apps/showcase-bean-brawl-race /apps/showcase-index/ 301
 /apps/showcase-bean-brawl-race/ /apps/showcase-index/ 301
-/apps/showcase-bean-brawl-race/* /apps/showcase-index/ 301
 /apps/showcase-kart-havoc /apps/showcase-index/ 301
 /apps/showcase-kart-havoc/ /apps/showcase-index/ 301
-/apps/showcase-kart-havoc/* /apps/showcase-index/ 301
 /apps/showcase-product-configurator /apps/showcase-index/ 301
 /apps/showcase-product-configurator/ /apps/showcase-index/ 301
-/apps/showcase-product-configurator/* /apps/showcase-index/ 301
 /apps/showcase-smart-city-control /apps/showcase-index/ 301
 /apps/showcase-smart-city-control/ /apps/showcase-index/ 301
-/apps/showcase-smart-city-control/* /apps/showcase-index/ 301
 /apps/showcase-cinematic-architecture /apps/showcase-index/ 301
 /apps/showcase-cinematic-architecture/ /apps/showcase-index/ 301
-/apps/showcase-cinematic-architecture/* /apps/showcase-index/ 301
 /apps/showcase-digital-twin-ops /apps/showcase-index/ 301
 /apps/showcase-digital-twin-ops/ /apps/showcase-index/ 301
-/apps/showcase-digital-twin-ops/* /apps/showcase-index/ 301
 /apps/showcase-data-galaxy /apps/showcase-index/ 301
 /apps/showcase-data-galaxy/ /apps/showcase-index/ 301
-/apps/showcase-data-galaxy/* /apps/showcase-index/ 301
 /apps/showcase-webgpu-particle-lab /apps/showcase-index/ 301
 /apps/showcase-webgpu-particle-lab/ /apps/showcase-index/ 301
-/apps/showcase-webgpu-particle-lab/* /apps/showcase-index/ 301
 /apps/showcase-siege-golf /apps/showcase-index/ 301
 /apps/showcase-siege-golf/ /apps/showcase-index/ 301
-/apps/showcase-siege-golf/* /apps/showcase-index/ 301
 /apps/showcase-orbital-defense /apps/showcase-index/ 301
 /apps/showcase-orbital-defense/ /apps/showcase-index/ 301
-/apps/showcase-orbital-defense/* /apps/showcase-index/ 301
 /apps/showcase-material-asset-inspector /apps/showcase-index/ 301
 /apps/showcase-material-asset-inspector/ /apps/showcase-index/ 301
-/apps/showcase-material-asset-inspector/* /apps/showcase-index/ 301
 /apps/showcase-public-racing-presentation-proof /apps/showcase-index/ 301
 /apps/showcase-public-racing-presentation-proof/ /apps/showcase-index/ 301
-/apps/showcase-public-racing-presentation-proof/* /apps/showcase-index/ 301
 /apps/showcase-public-platformer-presentation-proof /apps/showcase-index/ 301
 /apps/showcase-public-platformer-presentation-proof/ /apps/showcase-index/ 301
-/apps/showcase-public-platformer-presentation-proof/* /apps/showcase-index/ 301
 /apps/loader-gltf-variants /apps/showcase-index/ 301
 /apps/loader-gltf-variants/ /apps/showcase-index/ 301
-/apps/loader-gltf-variants/* /apps/showcase-index/ 301
 /apps/loader-obj /apps/showcase-index/ 301
 /apps/loader-obj/ /apps/showcase-index/ 301
-/apps/loader-obj/* /apps/showcase-index/ 301
 /apps/texture-anisotropy /apps/showcase-index/ 301
 /apps/texture-anisotropy/ /apps/showcase-index/ 301
-/apps/texture-anisotropy/* /apps/showcase-index/ 301
 /apps/postprocessing-depth-outline /apps/showcase-index/ 301
 /apps/postprocessing-depth-outline/ /apps/showcase-index/ 301
-/apps/postprocessing-depth-outline/* /apps/showcase-index/ 301
 
-# Legacy Aura Clash showcase paths: the app is retired, so the old 200 rewrites
-# become permanent redirects to the gallery.
-
-# Versioned re-releases and retired one-offs
+# Versioned re-releases and retired one-offs.
 /apps/showcase-roadster-rush-v2 /apps/showcase-roadster-rush/ 301
 /apps/showcase-roadster-rush-v2/ /apps/showcase-roadster-rush/ 301
-/apps/showcase-roadster-rush-v2/* /apps/showcase-roadster-rush/ 301
 /apps/showcase-heatsink-v2 /apps/showcase-heatsink/ 301
 /apps/showcase-heatsink-v2/ /apps/showcase-heatsink/ 301
-/apps/showcase-heatsink-v2/* /apps/showcase-heatsink/ 301
 /apps/showcase-teleoperator-v2 /apps/showcase-teleoperator/ 301
 /apps/showcase-teleoperator-v2/ /apps/showcase-teleoperator/ 301
-/apps/showcase-teleoperator-v2/* /apps/showcase-teleoperator/ 301
 /apps/showcase-top-tennis-v2 /apps/showcase-top-tennis/ 301
 /apps/showcase-top-tennis-v2/ /apps/showcase-top-tennis/ 301
-/apps/showcase-top-tennis-v2/* /apps/showcase-top-tennis/ 301
 /apps/showcase-red-zone-3d / 301
 /apps/showcase-red-zone-3d/ / 301
-/apps/showcase-red-zone-3d/* / 301
+
+# Renamed canonical showcase game aliases (source port routes -> canonical URLs).
 /apps/showcase-strange-orbit-port /apps/craterline-gp/ 301
 /apps/showcase-strange-orbit-port/ /apps/craterline-gp/ 301
 /apps/showcase-splat-rush-port /apps/chroma-roll/ 301
@@ -163,3 +134,46 @@
 /apps/showcase-silt-and-signal-port/ /apps/duneglide/ 301
 /apps/showcase-cloud-runner-port /apps/cumulus-dash/ 301
 /apps/showcase-cloud-runner-port/ /apps/cumulus-dash/ 301
+
+# ============================================================================
+# 2. Dynamic Wildcard 301 Redirects (38 rules — stays within CF Pages 100-rule
+#    dynamic budget together with build-generated alias rewrites below)
+# ============================================================================
+/apps/wow-concept-car-cinema/* /apps/vesper-gt/ 301
+/apps/wow-damaged-helmet-pbr-detail/* /docs/#examples 301
+/apps/aura-prism-observatory/* /docs/#examples 301
+/marketing/docs/* /docs/:splat 301
+/docs/aura-clash/* / 301
+/docs/aura-clash-showcase/* / 301
+/apps/controls-trackball/* /apps/showcase-index/ 301
+/apps/geometry-drawrange/* /apps/showcase-index/ 301
+/apps/interactive-picking/* /apps/showcase-index/ 301
+/apps/camera-multiple-views/* /apps/showcase-index/ 301
+/apps/webxr-interactions/* /apps/showcase-index/ 301
+/examples/neon-corridor-strike/* /apps/showcase-index/ 301
+/showcase/aura-clash/* /apps/showcase-index/ 301
+/playable/* /apps/showcase-index/ 301
+/apps/aura-clash/* /apps/showcase-index/ 301
+/apps/showcase-turbo-ball/* /apps/showcase-index/ 301
+/apps/showcase-bean-brawl-race/* /apps/showcase-index/ 301
+/apps/showcase-kart-havoc/* /apps/showcase-index/ 301
+/apps/showcase-product-configurator/* /apps/showcase-index/ 301
+/apps/showcase-smart-city-control/* /apps/showcase-index/ 301
+/apps/showcase-cinematic-architecture/* /apps/showcase-index/ 301
+/apps/showcase-digital-twin-ops/* /apps/showcase-index/ 301
+/apps/showcase-data-galaxy/* /apps/showcase-index/ 301
+/apps/showcase-webgpu-particle-lab/* /apps/showcase-index/ 301
+/apps/showcase-siege-golf/* /apps/showcase-index/ 301
+/apps/showcase-orbital-defense/* /apps/showcase-index/ 301
+/apps/showcase-material-asset-inspector/* /apps/showcase-index/ 301
+/apps/showcase-public-racing-presentation-proof/* /apps/showcase-index/ 301
+/apps/showcase-public-platformer-presentation-proof/* /apps/showcase-index/ 301
+/apps/loader-gltf-variants/* /apps/showcase-index/ 301
+/apps/loader-obj/* /apps/showcase-index/ 301
+/apps/texture-anisotropy/* /apps/showcase-index/ 301
+/apps/postprocessing-depth-outline/* /apps/showcase-index/ 301
+/apps/showcase-roadster-rush-v2/* /apps/showcase-roadster-rush/ 301
+/apps/showcase-heatsink-v2/* /apps/showcase-heatsink/ 301
+/apps/showcase-teleoperator-v2/* /apps/showcase-teleoperator/ 301
+/apps/showcase-top-tennis-v2/* /apps/showcase-top-tennis/ 301
+/apps/showcase-red-zone-3d/* / 301

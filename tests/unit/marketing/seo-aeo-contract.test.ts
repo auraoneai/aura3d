@@ -268,5 +268,21 @@ describe("Aura3D Marketing SEO + AEO + Content-Engine Contracts", () => {
     expect(indexNow.keyLocation).toBe(`${ORIGIN}/${indexNow.key}.txt`);
     expect(readFileSync(join(PUBLIC_DIR, "indexnow-key.txt"), "utf8").trim()).toBe(indexNow.key);
     expect(readFileSync(join(PUBLIC_DIR, `${indexNow.key}.txt`), "utf8").trim()).toBe(indexNow.key);
+
+    // Cloudflare Pages counts every rule from the first wildcard onward toward its
+    // 100-dynamic-rule limit; keep static rules before dynamic rules so no -v2 or
+    // renamed-port redirect is silently dropped at the edge.
+    const redirectRules = readFileSync(join(PUBLIC_DIR, "_redirects"), "utf8")
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .filter((line) => line && !line.startsWith("#"));
+    const isDynamic = (rule: string) => /[*:]/.test(rule.split(/\s+/)[0] ?? "");
+    const firstDynamicIdx = redirectRules.findIndex(isDynamic);
+    expect(firstDynamicIdx).toBeGreaterThan(0);
+    for (let i = firstDynamicIdx; i < redirectRules.length; i++) {
+      expect(isDynamic(redirectRules[i]!), `static rule after wildcard at index ${i}: ${redirectRules[i]}`).toBe(true);
+    }
+    const dynamicCount = redirectRules.length - firstDynamicIdx;
+    expect(dynamicCount).toBeLessThanOrEqual(45);
   });
 });

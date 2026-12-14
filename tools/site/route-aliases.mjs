@@ -191,11 +191,20 @@ export function planAliasRedirects(aliases, entriesByApp, existingRedirects = ""
     throw new Error("Existing _redirects rule conflicts with shared Aura assets");
   }
 
-  // Pages has a separate, much smaller limit for wildcard/placeholder rules.
+  // Cloudflare Pages caps static redirects at 2,000 and dynamic redirects at 100.
+  // Because Pages evaluates rules top-to-bottom, every rule starting at the first
+  // wildcard/placeholder counts against the 100 dynamic-rule budget, so static
+  // rules in marketing/public/_redirects must precede wildcard rules.
   const all = [...existing, ...generated];
-  const dynamic = all.filter((rule) => /[\\*:]/.test(rule.source)).length;
-  if (dynamic > 100 || all.length - dynamic > 2000) {
-    throw new Error(`Cloudflare Pages _redirects rule limit exceeded (${dynamic} dynamic, ${all.length - dynamic} static)`);
+  const isDynamic = (rule) => /[*:]/.test(rule.source);
+  const dynamic = all.filter(isDynamic).length;
+  const firstDynamicIndex = all.findIndex(isDynamic);
+  const effectiveDynamic = firstDynamicIndex === -1 ? 0 : all.length - firstDynamicIndex;
+  const effectiveStatic = all.length - effectiveDynamic;
+  if (dynamic > 100 || effectiveDynamic > 100 || effectiveStatic > 2000) {
+    throw new Error(
+      `Cloudflare Pages _redirects rule limit exceeded (${dynamic} wildcard, ${effectiveDynamic} effective dynamic from first wildcard, ${effectiveStatic} static)`,
+    );
   }
   if (!aliases.length) return { text: base, previous, rules: generated };
   const block = [
