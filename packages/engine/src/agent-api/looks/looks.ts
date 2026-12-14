@@ -659,7 +659,7 @@ function v0Children(preset: AuraLookPreset, overrides: AuraLookOverrides | undef
   if (rig.effects.includes("ambientOcclusion")) {
     children.push(effects.ambientOcclusion({ name: "look ambient occlusion" }).toJSON());
   }
-  if (rig.effects.includes("bloom") && rig.bloom !== false) {
+  if (rig.bloom !== false && (rig.effects.includes("bloom") || rig.bloom !== undefined)) {
     const bloom = rig.bloom;
     const color = bloom?.color ?? overrides?.accent;
     const node = effects.bloom({
@@ -715,7 +715,8 @@ export function lookOutputPreset(nodes: readonly AuraSceneNode[]): AuraPostPrese
       if (raw.kind === "look" && typeof raw.look === "string" && Object.prototype.hasOwnProperty.call(lookPresets, raw.look)) {
         // Same rule as the v0 child (a valid `post` id override, else the preset's post), without expanding the look.
         const post = raw.overrides?.post;
-        found = typeof post === "string" && Object.prototype.hasOwnProperty.call(LOOK_POST_PRESET_IDS, post) ? post : lookPresets[raw.look].post;
+        const resolved = typeof post === "string" && Object.prototype.hasOwnProperty.call(LOOK_POST_PRESET_IDS, post) ? post : lookPresets[raw.look].post;
+        if (resolved !== undefined) found = resolved;
       } else if (raw.kind === "group") {
         if (raw.lookOutput === true && raw.output?.preset !== undefined) found = raw.output.preset;
         visit(raw.children ?? []);

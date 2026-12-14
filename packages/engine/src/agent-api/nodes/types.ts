@@ -230,6 +230,10 @@ export interface AuraMaterialSpec {
    */
   readonly side?: "front" | "back" | "double";
   readonly transmission?: number;
+  /** Diffuse backlighting, independent from specular transmission (0..1). */
+  readonly diffuseTransmission?: number;
+  /** Linear RGB tint of the light scattered through the surface. */
+  readonly diffuseTransmissionColor?: readonly [number, number, number];
   readonly clearcoat?: number;
   readonly clearcoatRoughness?: number;
   readonly thickness?: number;
@@ -1595,6 +1599,7 @@ export interface AuraRendererDiagnosticReport {
   readonly backendSelection?: AuraBackendSelectionDiagnostics;
   /** Skipped forward draws from the latest render, with a bounded list of the affected draws. */
   readonly pendingProgramDraws?: RenderDeviceDiagnostics["pendingProgramDraws"];
+  readonly runtimeQuality?: Pick<import("@aura3d/rendering").RuntimeQualityCanvasState, "rung" | "decisions">;
   /** Latest whole-frame CPU/GPU timing from the mounted renderer's inspector. */
   readonly frameTiming?: AuraRendererFrameTiming;
   /**

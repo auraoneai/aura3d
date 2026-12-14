@@ -218,7 +218,7 @@ export async function startProductionRender(
     return typeof rate === "number" && Number.isFinite(rate) && rate > 0 ? 1000 / rate : 16.67;
   })();
   const runtimeGovernor = runtimeGovernorEnabled
-    ? new RuntimeQualityGovernor({ mountTier: mountQuality.tier, targetFrameMs: runtimeTargetFrameMs })
+    ? new RuntimeQualityGovernor({ mountTier: mountQuality.tier, targetFrameMs: runtimeTargetFrameMs, policy: "p95" })
     : null;
   const auraRendererDevice = () =>
     (renderer.auraRenderer as { readonly device?: { counters?: () => { readonly programCompiles?: number } } } | undefined)?.device;
@@ -593,6 +593,7 @@ export async function startProductionRender(
       });
       if (step.changed) {
         runtimeQualityState.rung = step.rung;
+        runtimeQualityState.decisions = runtimeGovernor.decisions;
         runtimeQualityState.postTier = step.effectivePostTier;
         runtimeQualityState.renderScale = step.allocation.renderScale;
         runtimeQualityState.maxPixelRatioCap = step.allocation.maxPixelRatioCap;
@@ -600,12 +601,11 @@ export async function startProductionRender(
         runtimeQualityState.maxShadowMapSize = step.allocation.maxShadowMapSize;
         bindRuntimeQualityDevice(auraRendererDevice(), runtimeQualityState);
         if (!userLockedPerformanceQuality) {
-          const particleScale = step.rung === 0 ? 1 : step.rung === 1 ? 0.9 : step.rung === 2 ? 0.75 : step.rung === 3 ? 0.6 : 0.5;
-          const lodBias = step.rung === 0 ? 1 : step.rung === 1 ? 1.2 : step.rung === 2 ? 1.5 : step.rung === 3 ? 2 : 2.5;
+          const particleScale = step.rung === 0 ? 1 : 0.75;
           setRootPerformanceQuality(canvas, {
             resolutionScale: step.allocation.resolutionScale,
             particleScale,
-            lodBias,
+            lodBias: 1,
             shadowSize: step.allocation.maxShadowMapSize
           });
           applyRootParticleQuality(canvas, particleScale);

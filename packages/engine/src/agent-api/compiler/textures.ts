@@ -17,7 +17,7 @@ export { decodeProductionImageFallback, PRIMITIVE_TEXTURE_DECODE_FALLBACK_MS, pr
 import type { AssetRequestOptions } from "@aura3d/assets/browser";
 import { AuraRuntimeError } from "./errors.js";
 import { colorToLinearRgb, colorToLinearRgba } from "../colorUtils.js";
-import { createProductionPrimitiveMaterial, productionPrimitiveAlphaCutoff, productionPrimitiveMaterialLabel, productionPrimitiveRenderState, productionPrimitiveSpecularOptions, resolveProductionPrimitiveScalars } from "../compiler/primitives.js";
+import { createProductionPrimitiveMaterial, productionPrimitiveAlphaCutoff, productionPrimitiveDiffuseTransmissionOptions, productionPrimitiveMaterialLabel, productionPrimitiveRenderState, productionPrimitiveSpecularOptions, resolveProductionPrimitiveScalars } from "../compiler/primitives.js";
 import { primitiveCarriesSheen } from "./sheenOptions.js";
 import { primitive } from "../nodes/primitives.js";
 import { assertSdfTextMaterialSupported, rootSdfFontAtlas, text3D } from "../nodes/text3d.js";
@@ -1513,6 +1513,7 @@ export async function upgradeProductionPrimitiveResource(
       ...(spec?.attenuationColor ? { volumeAttenuationColor: colorToLinearRgb(spec.attenuationColor) } : {}),
       ...(spec?.attenuationDistance === undefined ? {} : { volumeAttenuationDistance: Math.max(0, spec.attenuationDistance) }),
       ...productionPrimitiveSpecularOptions(spec),
+      ...productionPrimitiveDiffuseTransmissionOptions(spec),
       environmentIntensity: scalars.environmentIntensity,
       envMapIntensity: scalars.envMapIntensity,
       renderState: productionPrimitiveRenderState(node, scalars.opacity),

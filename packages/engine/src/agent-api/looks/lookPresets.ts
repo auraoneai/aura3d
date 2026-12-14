@@ -1,6 +1,5 @@
-// PRD-13 T1.1 — v0 look presets (PRD §7.1 / §7.1.1). Data module only: the 15
-// AuraLookPreset entries (11 C-26 AuraBiomeId pass-throughs + 4 C-34
-// AuraStudioLookId) with their current-engine v0 expansion values, set by this
+// PRD-13 T1.1 — v0 look presets (PRD §7.1 / §7.1.1). Data module only:
+// AuraLookPreset entries with their current-engine v0 expansion values, set by this
 // lane. Types come only from PR 0a contract files so this compiles with every
 // provider still a stub. v1 expansion (C-36 NodeHandler) lands in T1.13.
 
@@ -39,11 +38,12 @@ export interface AuraLookV0Expansion {
 /** §7.1 — one look preset record. Frozen; agents can print it via describe(). */
 export interface AuraLookPreset {
   readonly id: AuraLookId;
+  readonly version: 1;
   readonly category: "outdoor" | "interior" | "studio" | "night" | "space" | "underwater";
   /** Non-null → v1 delegates entirely to the C-26 biome rig. */
   readonly biome: AuraBiomeId | null;
   /** Used only when the biome rig has no post spec. */
-  readonly post: AuraPostPresetId;
+  readonly post?: AuraPostPresetId;
   readonly framing: { readonly subjectHeightFraction: readonly [number, number] };
   readonly palette: { readonly base: readonly [AuraColor, AuraColor, AuraColor]; readonly accent: AuraColor };
   /** §7.1: solid dark background allowed (space, interior-* and dark-night looks). */
@@ -77,7 +77,7 @@ function preset(entry: {
   id: AuraLookId;
   category: AuraLookPreset["category"];
   biome: AuraBiomeId | null;
-  post: AuraPostPresetId;
+  post?: AuraPostPresetId;
   framing?: readonly [number, number];
   palette: readonly [AuraColor, AuraColor, AuraColor];
   accent: AuraColor;
@@ -87,9 +87,10 @@ function preset(entry: {
 }): AuraLookPreset {
   return {
     id: entry.id,
+    version: 1,
     category: entry.category,
     biome: entry.biome,
-    post: entry.post,
+    ...(entry.post === undefined ? {} : { post: entry.post }),
     framing: { subjectHeightFraction: entry.framing ?? [0.18, 0.6] },
     palette: { base: entry.palette, accent: entry.accent },
     backgroundException: entry.backgroundException ?? false,
@@ -102,7 +103,7 @@ function frozenPreset(entry: Parameters<typeof preset>[0]): AuraLookPreset {
 }
 
 /**
- * The 15 v0 looks. Lane-chosen v0 values (T1.1): outdoor ids use
+ * Lane-chosen v0 values (T1.1): outdoor ids use
  * autumn_field_puresky_1k, key elevation 48° azimuth 35°, shadow on, fog colour
  * = horizon; golden-hour uses kloppenheim_06_puresky_1k at 12°; studio ids use
  * studio_small_08_1k; night-city/space/underwater/polar-night have hdri null and
@@ -366,6 +367,38 @@ export const lookPresets = {
       fog: { color: "#12151c", near: 60, far: 320 },
       background: "#12151c",
       grade: { contrast: 1.15, saturation: 1.15, temperature: -0.1 }
+    }
+  }),
+  portrait: frozenPreset({
+    id: "portrait", category: "studio", biome: null, framing: [0.55, 0.9],
+    palette: ["#484048", "#302d35", "#c9af9e"], accent: "#ecc4a1",
+    v0: {
+      hdri: null, environmentIntensity: 0, fill: { preset: "neutral", intensity: 0.55 },
+      key: { position: sunPosition(40, 38), intensity: 1.9, color: "#fff1e5", shadow: true },
+      rim: { position: sunPosition(28, 205), intensity: 0.85, color: "#dae5ff" },
+      background: "#484048", grade: { contrast: 0.96, saturation: 0.95, temperature: 0.04 },
+      effects: ["colorGrade", "antiAlias-msaa"]
+    }
+  }),
+  cinematic: frozenPreset({
+    id: "cinematic", category: "studio", biome: null, post: "cinematic-film", framing: [0.25, 0.72],
+    palette: ["#303942", "#161e29", "#d3a475"], accent: "#f2b483",
+    v0: {
+      hdri: null, environmentIntensity: 0, fill: { preset: "neutral", intensity: 0.32 },
+      key: { position: sunPosition(30, 55), intensity: 2.3, color: "#ffe0c0", shadow: true },
+      rim: { position: sunPosition(25, 215), intensity: 1.2, color: "#a9caff" },
+      background: "#303942", grade: { contrast: 1.12, saturation: 0.9, temperature: -0.05 },
+      effects: ["colorGrade", "antiAlias-msaa"]
+    }
+  }),
+  illustrated: frozenPreset({
+    id: "illustrated", category: "studio", biome: null, framing: [0.3, 0.75],
+    palette: ["#7094a1", "#435b73", "#efe1c0"], accent: "#e18c62",
+    v0: {
+      hdri: null, environmentIntensity: 0, fill: { preset: "neutral", intensity: 0.75 },
+      key: { position: sunPosition(55, 28), intensity: 1.75, color: "#fff4d5", shadow: true },
+      background: "#7094a1", grade: { contrast: 1.05, saturation: 1.16, temperature: 0.06 },
+      effects: ["colorGrade", "antiAlias-msaa"]
     }
   })
 } satisfies Record<AuraLookId, AuraLookPreset>;

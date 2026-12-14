@@ -21,8 +21,8 @@ import type {
   AuraStudioLookId
 } from "../../../packages/engine/src";
 
-// T1.1 — the 15 v0 look presets. §7.1 requires the id set to equal the C-26
-// AuraBiomeId union (11) plus the C-34 AuraStudioLookId union (4); the
+// §7.1 requires the id set to equal the C-26
+// AuraBiomeId union plus the C-34 AuraStudioLookId union; the
 // satisfies Record<AuraLookId, AuraLookPreset> in lookPresets.ts is the
 // compile-time half of this check.
 const EXPECTED_BIOME_IDS: readonly AuraBiomeId[] = [
@@ -42,7 +42,10 @@ const EXPECTED_STUDIO_IDS: readonly AuraStudioLookId[] = [
   "product-studio",
   "character-showcase",
   "arena-fight",
-  "neon-arcade"
+  "neon-arcade",
+  "portrait",
+  "cinematic",
+  "illustrated"
 ];
 
 // Same channel weights as agent-api/index.ts:3544 (linear sRGB luma).
@@ -54,13 +57,25 @@ function luma(hex: string): number {
 }
 
 describe("lookPresets (T1.1)", () => {
-  it("exposes exactly the C-26 AuraBiomeId ∪ C-34 AuraStudioLookId union (15 ids)", () => {
+  it("exposes exactly the C-26 AuraBiomeId ∪ C-34 AuraStudioLookId union", () => {
     const expected = [...EXPECTED_BIOME_IDS, ...EXPECTED_STUDIO_IDS].sort();
     expect([...lookPresetIds].sort()).toEqual(expected);
     for (const id of EXPECTED_BIOME_IDS) {
       const preset = lookPresets[id] as AuraLookPreset;
       expect(preset.biome, `${id} is a biome pass-through`).toBe(id);
     }
+  });
+
+  it("exposes distinct versioned portrait, cinematic and illustrated recipes", () => {
+    const ids = ["portrait", "cinematic", "illustrated"] as const;
+    expect(new Set(ids.map((id) => looks.describe(id).v0.grade.saturation)).size).toBe(ids.length);
+    for (const id of ids) {
+      expect(looks.describe(id).version).toBe(1);
+      expect(presetGroup(id).children.some((node) => "name" in node && node.name === "look ambient occlusion")).toBe(false);
+    }
+    expect(presetGroup("portrait").children).not.toContainEqual(expect.objectContaining({ effect: "bloom" }));
+    expect(presetGroup("portrait", { post: { bloom: { intensity: 0.25 } } }).children)
+      .toContainEqual(expect.objectContaining({ effect: "bloom", intensity: 0.25 }));
   });
 
   it("never emits an ambient light in the v0 expansion", () => {

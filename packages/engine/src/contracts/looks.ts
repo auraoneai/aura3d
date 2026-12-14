@@ -11,7 +11,7 @@ import type { AuraDirectionalShadowOptions } from "./lighting";
 import type { AuraHeightFogSpec } from "./atmosphere";
 import type { AuraPostPresetId } from "./post";
 
-export type AuraStudioLookId = "product-studio" | "character-showcase" | "arena-fight" | "neon-arcade";
+export type AuraStudioLookId = "product-studio" | "character-showcase" | "arena-fight" | "neon-arcade" | "portrait" | "cinematic" | "illustrated";
 export type AuraLookId = AuraBiomeId | AuraStudioLookId;
 
 /**
