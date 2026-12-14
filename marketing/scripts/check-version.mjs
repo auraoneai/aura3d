@@ -82,13 +82,16 @@ checks.push({
 });
 
 if (registry) {
-  const npmLatest = (packageName) =>
-    execFileSync("npm", ["view", packageName, "dist-tags.latest", "--json"], {
-      cwd: repoRoot,
-      encoding: "utf8"
-    })
-      .trim()
-      .replace(/^"|"$/g, "");
+  // npm 12 prints a one-element array for `npm view <pkg> <field> --json`; older npm prints a string.
+  const npmLatest = (packageName) => {
+    const parsed = JSON.parse(
+      execFileSync("npm", ["view", packageName, "dist-tags.latest", "--json"], {
+        cwd: repoRoot,
+        encoding: "utf8"
+      })
+    );
+    return Array.isArray(parsed) ? parsed.at(-1) : parsed;
+  };
   for (const packageName of ["@aura3d/engine", "@aura3d/cli", "create-aura3d"]) {
     check(`npm latest ${packageName}`, npmLatest(packageName), canonical);
   }
