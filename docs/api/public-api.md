@@ -44,50 +44,50 @@ pnpm verify:api-docs -- --candidate-plan path/to/candidate-plan.json
 | `@aura3d/assets/vite-client` | `5.9.0` | `./vite-client.d.ts` | 1 |
 | `@aura3d/audio` | `5.9.0` | `./dist/index.d.ts` | 314 |
 | `@aura3d/cli` | `5.9.0` | `./dist/index.d.ts` | 305 |
-| `@aura3d/controls` | `5.9.0` | `./dist/index.d.ts` | 220 |
+| `@aura3d/controls` | `5.9.0` | `./dist/index.d.ts` | 222 |
 | `@aura3d/core` | `5.9.0` | `./dist/index.d.ts` | 76 |
 | `create-aura3d` | `5.9.0` | `./dist/index.d.ts` | 110 |
 | `@aura3d/debug` | `5.9.0` | `./dist/index.d.ts` | 201 |
 | `@aura3d/debug/helpers` | `5.9.0` | `./dist/helpers.d.ts` | 40 |
 | `@aura3d/ecs` | `5.9.0` | `./dist/index.d.ts` | 76 |
 | `@aura3d/editor-runtime` | `5.9.0` | `./dist/index.d.ts` | 331 |
-| `@aura3d/engine` | `5.9.0` | `./dist/engine/public/index.d.ts` | 11773 |
+| `@aura3d/engine` | `5.9.0` | `./dist/engine/public/index.d.ts` | 11806 |
 | `@aura3d/engine/animation` | `5.9.0` | `./dist/animation/index.d.ts` | 530 |
 | `@aura3d/engine/assets` | `5.9.0` | `./dist/assets/browser-index.d.ts, ./dist/assets/index.d.ts` | 793 |
 | `@aura3d/engine/audio` | `5.9.0` | `./dist/audio/index.d.ts` | 314 |
-| `@aura3d/engine/controls` | `5.9.0` | `./dist/controls/index.d.ts` | 220 |
-| `@aura3d/engine/devtools` | `5.9.0` | `./dist/engine/public/devtools.d.ts` | 11395 |
+| `@aura3d/engine/controls` | `5.9.0` | `./dist/controls/index.d.ts` | 222 |
+| `@aura3d/engine/devtools` | `5.9.0` | `./dist/engine/public/devtools.d.ts` | 11425 |
 | `@aura3d/engine/ecs` | `5.9.0` | `./dist/ecs/index.d.ts` | 76 |
 | `@aura3d/engine/editor-runtime` | `5.9.0` | `./dist/editor-runtime/index.d.ts` | 331 |
-| `@aura3d/engine/game` | `5.9.0` | `./dist/game/index.d.ts` | 12247 |
+| `@aura3d/engine/game` | `5.9.0` | `./dist/game/index.d.ts` | 12277 |
 | `@aura3d/engine/game/art` | `5.9.0` | `./dist/game/art/index.d.ts` | 341 |
-| `@aura3d/engine/game/capture` | `5.9.0` | `./dist/game/capture/index.d.ts` | 11716 |
+| `@aura3d/engine/game/capture` | `5.9.0` | `./dist/game/capture/index.d.ts` | 11746 |
 | `@aura3d/engine/game/styles.css` | `5.9.0` | `non-code or disabled export` | 0 |
 | `@aura3d/engine/game/util` | `5.9.0` | `./dist/game/util/index.d.ts` | 2 |
 | `@aura3d/engine/geometry-tools` | `5.9.0` | `./dist/engine/public/geometry-tools.d.ts` | 113 |
-| `@aura3d/engine/input` | `5.9.0` | `./dist/input/index.d.ts` | 162 |
+| `@aura3d/engine/input` | `5.9.0` | `./dist/input/index.d.ts` | 165 |
 | `@aura3d/engine/lighting` | `5.9.0` | `./dist/rendering/lighting/index.d.ts` | 61 |
 | `@aura3d/engine/math` | `5.9.0` | `./dist/math/index.d.ts` | 190 |
 | `@aura3d/engine/media-node` | `5.9.0` | `./dist/engine/agent-api/media-node.d.ts` | 91 |
-| `@aura3d/engine/physics` | `5.9.0` | `./dist/engine/public/browser-physics.d.ts, ./dist/physics/index.d.ts` | 283 |
+| `@aura3d/engine/physics` | `5.9.0` | `./dist/physics/index.d.ts` | 281 |
 | `@aura3d/engine/physics/solverless` | `5.9.0` | `./dist/physics/solverless.d.ts` | 134 |
 | `@aura3d/engine/physics/world` | `5.9.0` | `./dist/physics/world.d.ts` | 16 |
 | `@aura3d/engine/procedural` | `5.9.0` | `./dist/engine/public/procedural.d.ts` | 76 |
-| `@aura3d/engine/renderer` | `5.9.0` | `./dist/engine/public/renderer.d.ts` | 11714 |
+| `@aura3d/engine/renderer` | `5.9.0` | `./dist/engine/public/renderer.d.ts` | 11744 |
 | `@aura3d/engine/scatter` | `5.9.0` | `./dist/engine/agent-api/nodes/scatter.d.ts` | 13 |
 | `@aura3d/engine/scene` | `5.9.0` | `./dist/scene/index.d.ts` | 180 |
 | `@aura3d/engine/scene/math` | `5.9.0` | `./dist/scene/MathTypes.d.ts` | 36 |
 | `@aura3d/engine/scripting` | `5.9.0` | `./dist/scripting/index.d.ts` | 203 |
 | `@aura3d/engine/sculpt` | `5.9.0` | `./dist/engine/public/sculpt.d.ts` | 82 |
 | `@aura3d/engine/shader-graph-runtime` | `5.9.0` | `./dist/engine/public/shader-graph-runtime.d.ts` | 324 |
-| `@aura3d/engine/v5` | `5.9.0` | `./dist/engine/public/v5.d.ts` | 9186 |
+| `@aura3d/engine/v5` | `5.9.0` | `./dist/engine/public/v5.d.ts` | 9212 |
 | `@aura3d/engine/v5/context` | `5.9.0` | `./dist/engine/public/v5-context.d.ts` | 9 |
-| `@aura3d/engine/v5/game` | `5.9.0` | `./dist/game/v5.d.ts` | 12243 |
+| `@aura3d/engine/v5/game` | `5.9.0` | `./dist/game/v5.d.ts` | 12273 |
 | `@aura3d/engine/v5/internal` | `5.9.0` | `./dist/engine/public/v5-internal.d.ts` | 453 |
 | `@aura3d/engine/v5/math/hull` | `5.9.0` | `./dist/math/independent/hull-entry.d.ts` | 11 |
 | `@aura3d/engine/worker` | `5.9.0` | `./dist/engine/public/worker.d.ts` | 88 |
 | `@aura3d/engine/workflows` | `5.9.0` | `./dist/workflows/index.d.ts` | 89 |
-| `@aura3d/input` | `5.9.0` | `./dist/index.d.ts` | 162 |
+| `@aura3d/input` | `5.9.0` | `./dist/index.d.ts` | 165 |
 | `@aura3d/math` | `5.9.0` | `./dist/index.d.ts` | 190 |
 | `@aura3d/math/three` | `5.9.0` | `./dist/three/index.d.ts` | 107 |
 | `@aura3d/navigation-recast` | `5.9.0` | `./dist/index.d.ts` | 16 |
@@ -98,7 +98,7 @@ pnpm verify:api-docs -- --candidate-plan path/to/candidate-plan.json
 | `@aura3d/physics/world` | `5.9.0` | `./dist/world.d.ts` | 16 |
 | `@aura3d/product-studio` | `5.9.0` | `./dist/index.d.ts` | 51 |
 | `@aura3d/react` | `5.9.0` | `./dist/index.d.ts` | 51 |
-| `@aura3d/rendering` | `5.9.0` | `./dist/index.d.ts` | 4547 |
+| `@aura3d/rendering` | `5.9.0` | `./dist/index.d.ts` | 4554 |
 | `@aura3d/rendering/contracts` | `5.9.0` | `./dist/contracts/index.d.ts` | 234 |
 | `@aura3d/rendering/contracts/atmosphere` | `5.9.0` | `./dist/contracts/atmosphere.d.ts` | 8 |
 | `@aura3d/rendering/contracts/blend` | `5.9.0` | `./dist/contracts/blend.d.ts` | 12 |
@@ -127,7 +127,7 @@ pnpm verify:api-docs -- --candidate-plan path/to/candidate-plan.json
 | `@aura3d/rendering/contracts/textureFormats` | `5.9.0` | `./dist/contracts/textureFormats.d.ts` | 2 |
 | `@aura3d/rendering/contracts/velocity` | `5.9.0` | `./dist/contracts/velocity.d.ts` | 9 |
 | `@aura3d/rendering/extension-scalar-atlas` | `5.9.0` | `./dist/extension-scalar-atlas.d.ts` | 7 |
-| `@aura3d/rendering/lanes` | `5.9.0` | `./dist/lanes/index.d.ts` | 1082 |
+| `@aura3d/rendering/lanes` | `5.9.0` | `./dist/lanes/index.d.ts` | 1085 |
 | `@aura3d/rendering/lighting` | `5.9.0` | `./dist/lighting/index.d.ts` | 61 |
 | `@aura3d/rendering/production-runtime` | `5.9.0` | `./dist/production-runtime/index.d.ts` | 419 |
 | `@aura3d/rendering/reference` | `5.9.0` | `./dist/reference/index.d.ts` | 115 |
@@ -10615,7 +10615,7 @@ export declare function embeddingRanker(provider: EmbeddingProvider, query: stri
 ## @aura3d/assets
 
 - Version: `5.9.0`
-- Packed identity: `archive:@aura3d/assets@5.9.0#contents-sha256=75c06b59e984da062601a26944e7df60acc1833285772f8232f7779e6f7acc40`
+- Packed identity: `archive:@aura3d/assets@5.9.0#contents-sha256=36a327415173d8f95380633476d71c4dd20ac196dd920576707899f3d96129c4`
 
 ### Export conditions
 
@@ -11852,6 +11852,8 @@ export interface GLTFMorphTargetAsset {
     readonly positions: readonly (readonly [number, number, number])[];
     readonly normals: readonly (readonly [number, number, number])[];
     readonly tangents: readonly (readonly [number, number, number])[];
+    /** Per-vertex RGB or RGBA color deltas (`COLOR_0` morph target attribute). */
+    readonly colors?: readonly (readonly [number, number, number] | readonly [number, number, number, number])[];
 }
 /** Size and local-space bounding box of one mesh primitive. `indexCount` is 0 for a primitive without indices. */
 export interface GLTFGeometryAsset {
@@ -18115,7 +18117,7 @@ export { HDRLoaderThreeCompat as HDRLoader } from "./loaders/HDRLoader.js";
 ## @aura3d/assets/browser
 
 - Version: `5.9.0`
-- Packed identity: `archive:@aura3d/assets@5.9.0#contents-sha256=75c06b59e984da062601a26944e7df60acc1833285772f8232f7779e6f7acc40`
+- Packed identity: `archive:@aura3d/assets@5.9.0#contents-sha256=36a327415173d8f95380633476d71c4dd20ac196dd920576707899f3d96129c4`
 
 ### Export conditions
 
@@ -19350,6 +19352,8 @@ export interface GLTFMorphTargetAsset {
     readonly positions: readonly (readonly [number, number, number])[];
     readonly normals: readonly (readonly [number, number, number])[];
     readonly tangents: readonly (readonly [number, number, number])[];
+    /** Per-vertex RGB or RGBA color deltas (`COLOR_0` morph target attribute). */
+    readonly colors?: readonly (readonly [number, number, number] | readonly [number, number, number, number])[];
 }
 /** Size and local-space bounding box of one mesh primitive. `indexCount` is 0 for a primitive without indices. */
 export interface GLTFGeometryAsset {
@@ -24410,7 +24414,7 @@ export {};
 ## @aura3d/assets/exporters
 
 - Version: `5.9.0`
-- Packed identity: `archive:@aura3d/assets@5.9.0#contents-sha256=75c06b59e984da062601a26944e7df60acc1833285772f8232f7779e6f7acc40`
+- Packed identity: `archive:@aura3d/assets@5.9.0#contents-sha256=36a327415173d8f95380633476d71c4dd20ac196dd920576707899f3d96129c4`
 
 ### Export conditions
 
@@ -25398,7 +25402,7 @@ export declare function encodeRgb9e5ProbeKTX2(mipLevels: readonly Rgb9e5ProbeLev
 ## @aura3d/assets/gltf-runtime
 
 - Version: `5.9.0`
-- Packed identity: `archive:@aura3d/assets@5.9.0#contents-sha256=75c06b59e984da062601a26944e7df60acc1833285772f8232f7779e6f7acc40`
+- Packed identity: `archive:@aura3d/assets@5.9.0#contents-sha256=36a327415173d8f95380633476d71c4dd20ac196dd920576707899f3d96129c4`
 
 ### Export conditions
 
@@ -26780,6 +26784,8 @@ export interface GLTFMorphTargetAsset {
     readonly positions: readonly (readonly [number, number, number])[];
     readonly normals: readonly (readonly [number, number, number])[];
     readonly tangents: readonly (readonly [number, number, number])[];
+    /** Per-vertex RGB or RGBA color deltas (`COLOR_0` morph target attribute). */
+    readonly colors?: readonly (readonly [number, number, number] | readonly [number, number, number, number])[];
 }
 /** Size and local-space bounding box of one mesh primitive. `indexCount` is 0 for a primitive without indices. */
 export interface GLTFGeometryAsset {
@@ -28289,7 +28295,7 @@ export declare function assertBuiltinModelFormatMetadata(entry: BuiltinModelForm
 ## @aura3d/assets/importers
 
 - Version: `5.9.0`
-- Packed identity: `archive:@aura3d/assets@5.9.0#contents-sha256=75c06b59e984da062601a26944e7df60acc1833285772f8232f7779e6f7acc40`
+- Packed identity: `archive:@aura3d/assets@5.9.0#contents-sha256=36a327415173d8f95380633476d71c4dd20ac196dd920576707899f3d96129c4`
 
 ### Export conditions
 
@@ -30400,7 +30406,7 @@ export declare function admitNativeFormat(input: Uint8Array | ArrayBuffer, forma
 ## @aura3d/assets/vite
 
 - Version: `5.9.0`
-- Packed identity: `archive:@aura3d/assets@5.9.0#contents-sha256=75c06b59e984da062601a26944e7df60acc1833285772f8232f7779e6f7acc40`
+- Packed identity: `archive:@aura3d/assets@5.9.0#contents-sha256=36a327415173d8f95380633476d71c4dd20ac196dd920576707899f3d96129c4`
 
 ### Export conditions
 
@@ -30707,7 +30713,7 @@ export {};
 ## @aura3d/assets/vite-client
 
 - Version: `5.9.0`
-- Packed identity: `archive:@aura3d/assets@5.9.0#contents-sha256=75c06b59e984da062601a26944e7df60acc1833285772f8232f7779e6f7acc40`
+- Packed identity: `archive:@aura3d/assets@5.9.0#contents-sha256=36a327415173d8f95380633476d71c4dd20ac196dd920576707899f3d96129c4`
 
 ### Export conditions
 
@@ -30727,7 +30733,7 @@ declare module "virtual:aura3d-decoder-deployment" {
 ## @aura3d/audio
 
 - Version: `5.9.0`
-- Packed identity: `archive:@aura3d/audio@5.9.0#contents-sha256=81abba8b7e5ff679a8e4337c6ada1e32f4253b0cb031557ed5ff9176317243c2`
+- Packed identity: `archive:@aura3d/audio@5.9.0#contents-sha256=371578344280de740f824d59bd8e74e04761b21fd2d8064f8c60416b4e3dd457`
 
 ### Export conditions
 
@@ -31243,6 +31249,7 @@ export declare function audioWaveformPeakRange(waveform: AudioWaveformData): {
 ### `./dist/AudioContextManager.d.ts`
 
 ```ts
+import { type AudioContextRouteChange } from "./audioContextRoutes.js";
 export type AudioContextState = "locked" | "running" | "suspended" | "closed";
 export interface AudioContextLike {
     readonly state: AudioContextState | string;
@@ -31294,7 +31301,7 @@ export interface AirplayKeepaliveBridge {
 export declare class AudioContextManager {
     private readonly options;
     /** @internal Builds and installs an owning AudioSystem's replacement route. */
-    private readonly replaceManagedRoutes?;
+    private readonly prepareManagedRoutes?;
     private static sharedInstance;
     /** Shared page-wide `AudioContextManager` so multiple SFX/music subsystems share one `AudioContext`. */
     static shared(options?: AudioContextManagerOptions): AudioContextManager;
@@ -31340,7 +31347,7 @@ export declare class AudioContextManager {
     private readonly handleStateChange;
     constructor(options?: AudioContextManagerOptions, 
     /** @internal Builds and installs an owning AudioSystem's replacement route. */
-    replaceManagedRoutes?: ((context: AudioContextLike) => void) | undefined);
+    prepareManagedRoutes?: ((context: AudioContextLike, ports: Map<AudioNode, AudioNode>) => AudioContextRouteChange) | undefined);
     private ensureAudioSession;
     private ensurePlaybackRouting;
     private pauseAirplayBridge;
@@ -31348,9 +31355,11 @@ export declare class AudioContextManager {
     get context(): AudioContextLike;
     /**
      * Replace the managed context with one supplied by the caller. State
-     * tracking and visibility handling move to the borrowed context. Nodes
-     * built on the previous context keep using it. On disposal, the manager
-     * closes any context it created and leaves supplied contexts with their callers.
+     * tracking, visibility handling, and Aura audio sources and emitters on
+     * the previous context move together. Incompatible borrowed nodes or
+     * media-element inputs reject the switch without changing the old graph.
+     * Raw Web Audio nodes cannot be moved; reacquire exposed Aura nodes after
+     * a successful switch. On disposal the manager closes only its own context.
      *
      * @example
      * import { AudioContextManager, type AudioContextLike } from "@aura3d/engine/audio";
@@ -31442,13 +31451,15 @@ export declare class AudioListener {
     position: Vec3Like;
     forward: Vec3Like;
     up: Vec3Like;
-    private readonly context?;
+    private context?;
+    private untrack?;
     private masterGain?;
     private masterVolumeRef;
     private masterFilter?;
     private lastTransformTime?;
     private timeDeltaRef;
     constructor(options?: AudioListenerOptions);
+    private trackContext;
     /**
      * The master input: connect sounds here (or pass `listener` to `AudioSource`
      * / `PositionalEmitter`) so the master volume and master filter apply to
@@ -31632,7 +31643,7 @@ export declare class AudioMixer {
         readonly errors?: readonly string[];
     }): AudioMixerEvidence;
     /** @internal Rebuild a mixer's managed bus routes in another context. */
-    copyToContext(context: AudioContextLike): AudioMixer;
+    copyToContext(context: AudioContextLike, ports?: Map<AudioNode, AudioNode>): AudioMixer;
     dispose(): void;
 }
 export interface AudioMixerBusEvidence {
@@ -31680,6 +31691,7 @@ export declare function createAudioMixerEvidence(mixer: AudioMixer, options?: {
 ```ts
 import type { AudioClip } from "./AudioClip.js";
 import type { AudioContextLike } from "./AudioContextManager.js";
+import { type AudioContextRouteChange } from "./audioContextRoutes.js";
 /** What feeds an `AudioSource`: a decoded clip, or an input the source does not transport. */
 export type AudioSourceInputKind = "empty" | "buffer" | "media-element" | "media-stream" | "node";
 export type AudioSourceState = "idle" | "playing" | "paused" | "stopped";
@@ -31755,10 +31767,11 @@ export interface AudioSourceOptions {
 }
 /** A reusable decoded-buffer voice. It does not own or close its context, destination or clip. */
 export declare class AudioSource {
-    private readonly options;
+    private options;
     clip?: AudioClip;
-    readonly gain: GainNode;
-    private readonly destination;
+    private gainRef;
+    private destination;
+    private untrack?;
     private stateRef;
     private node?;
     private activeClip?;
@@ -31786,6 +31799,7 @@ export declare class AudioSource {
     private rateAutomated;
     private filtersRef;
     private external?;
+    private stream?;
     private inputKindRef;
     /**
      * Start playing whenever a clip is assigned with `setClip`.
@@ -31813,7 +31827,11 @@ export declare class AudioSource {
      * source.onEnded = () => nextTrack();
      */
     onEnded?: () => void;
-    constructor(options: AudioSourceOptions);
+    constructor(options: AudioSourceOptions, trackContext?: boolean);
+    get gain(): GainNode;
+    private trackContext;
+    /** @internal Prepare a replacement voice without touching the current graph. */
+    prepareContextChange(context: AudioContextLike, ports: ReadonlyMap<AudioNode, AudioNode>, output?: AudioNode): AudioContextRouteChange;
     /**
      * False when the input is a media element, a media stream or an external
      * node: `play()`, `pause()` and `stop()` then leave the input alone, because
@@ -31992,6 +32010,7 @@ export declare class AudioSource {
     fade(from: number, to: number, durationSeconds: number): void;
     setVolume(value: number): void;
     dispose(): void;
+    private bindEnded;
     /** First node of the path into the gain: the first filter, or the gain itself. */
     private chainHead;
     private filterLinks;
@@ -32222,9 +32241,10 @@ export interface PositionalEmitterEvidence {
 export declare class PositionalEmitter {
     private readonly options;
     readonly source: AudioSource;
-    readonly spatial: SpatialAudio | undefined;
-    private readonly filter;
-    private readonly spatializationError?;
+    private spatialRef;
+    private filter;
+    private spatializationError?;
+    private untrack?;
     private readonly baseVolume;
     private positionRef;
     private velocityRef;
@@ -32241,6 +32261,9 @@ export declare class PositionalEmitter {
     private authoredRate;
     private appliedRate;
     constructor(options: PositionalEmitterOptions);
+    get spatial(): SpatialAudio | undefined;
+    private createSpatialRoute;
+    private trackContext;
     /**
      * Direction of the cone axis.
      *
@@ -36345,7 +36368,7 @@ export declare function canThumbnailAsset(asset: Pick<AuraCliAssetEntry, "id" | 
 ## @aura3d/controls
 
 - Version: `5.9.0`
-- Packed identity: `archive:@aura3d/controls@5.9.0#contents-sha256=768f9c0a3a737e775a91193fa436132b5173646afd6966b7624d7156fe240c90`
+- Packed identity: `archive:@aura3d/controls@5.9.0#contents-sha256=b26c1f433a60bfc742d8831229d3ed77bfe482325a24bf7f40967142de0e5c79`
 
 ### Export conditions
 
@@ -36364,6 +36387,7 @@ export { ArcballControls } from "./ArcballControls.js";
 export type { ArcballCameraLike, ArcballControlsOptions, ArcballViewport, ArcballRay, ArcballPointer } from "./ArcballControls.js";
 export type { ArcballControlsEventType } from "./ArcballControls.js";
 export { TrackballControls } from "./TrackballControls.js";
+export type { TrackballControlsOptions, TrackballKey } from "./TrackballControls.js";
 export { FlyControls } from "./FlyControls.js";
 export type { FlyCameraLike, FlyControlsOptions } from "./FlyControls.js";
 export type { FlyControlsEventType } from "./FlyControls.js";
@@ -36444,6 +36468,7 @@ export interface OrbitControlsBindingOptions extends OrbitControlsOptions {
 }
 export interface OrbitCameraLike {
     position: Vector3Like;
+    up?: Vector3Like;
     readonly fov?: number;
     readonly aspect?: number;
     readonly isOrthographicCamera?: boolean;
@@ -36515,7 +36540,7 @@ export declare class OrbitControls extends Controls<OrbitCameraLike, OrbitContro
     get cursorStyle(): "auto" | "grab";
     set cursorStyle(value: "auto" | "grab");
     private showCursor;
-    constructor(camera?: OrbitCameraLike, options?: OrbitControlsBindingOptions);
+    constructor(camera?: OrbitCameraLike, options?: OrbitControlsBindingOptions, trackball?: boolean);
     private get tuning();
     /**
      * When `false` the controls ignore input and `update` does nothing. Same flag as `state.enabled`.
@@ -36886,6 +36911,7 @@ export declare class OrbitControls extends Controls<OrbitCameraLike, OrbitContro
     /** Tick residual camera motion when no fresh input snapshot is available. */
     update(deltaSeconds?: number): boolean;
     rotate(deltaX: number, deltaY: number): void;
+    protected rollAttached(angle: number): void;
     pan(deltaX: number, deltaY: number): void;
     dolly(scale: number): void;
     /** Camera-attached only; returns 0 when detached. */
@@ -36921,6 +36947,7 @@ export declare class OrbitControls extends Controls<OrbitCameraLike, OrbitContro
 
 ```ts
 import type { InputSnapshot } from "@aura3d/input";
+import { Euler } from "@aura3d/math";
 import { type CameraTransformLike, type Vec3Like } from "./ControlTypes.js";
 export declare const DEFAULT_ORBIT_MAX_POLAR: number;
 export interface OrbitControlsOptions {
@@ -37209,6 +37236,9 @@ export declare class OrbitControls {
     private initial;
     private disposed;
     private pendingAzimuth;
+    private pendingRoll;
+    private ballFrame;
+    private initialBallFrame;
     private pendingPolar;
     private pendingPan;
     private previousTouches;
@@ -37450,7 +37480,7 @@ export declare class OrbitControls {
      */
     get up(): Readonly<Vec3Like>;
     private upVector;
-    constructor(camera: CameraTransformLike, options?: OrbitControlsOptions);
+    constructor(camera: CameraTransformLike, options?: OrbitControlsOptions, trackball?: boolean);
     /**
      * Changes the direction that counts as up after construction. The orbit angles are re-measured from the camera's current position
      * in the new frame, so the camera does not jump (unless the polar limits now clamp it), and
@@ -37529,6 +37559,8 @@ export declare class OrbitControls {
      * controls.rotateBy(40, 0);
      */
     rotateBy(deltaX: number, deltaY: number, deltaSeconds?: number): void;
+    rollBy(angle: number): void;
+    get trackballRotation(): Euler | undefined;
     /**
      * Pans as a drag of `deltaX`, `deltaY` pixels would, in the current `panMode`.
      *
@@ -37983,18 +38015,23 @@ export declare class ArcballControls extends Controls<ArcballCameraLike, Arcball
 ### `./dist/TrackballControls.d.ts`
 
 ```ts
-import { OrbitControls } from "./OrbitControls.js";
+import { OrbitControls, type OrbitCameraLike, type OrbitControlsBindingOptions } from "./OrbitControls.js";
 export type TrackballKey = "ArrowUp" | "ArrowDown" | "ArrowLeft" | "ArrowRight" | "KeyQ" | "KeyE" | "NumpadAdd" | "NumpadSubtract" | "+" | "-" | "=" | "_";
+export interface TrackballControlsOptions extends OrbitControlsBindingOptions {
+    readonly noRoll?: boolean;
+}
 export declare class TrackballControls extends OrbitControls {
-    enableDamping: boolean;
-    dampingFactor: number;
     keyPanSpeed: number;
     keyRollSpeed: number;
+    noRoll: boolean;
     private rotationVelocity;
     private panVelocity;
     private dollyVelocity;
+    private orientation;
+    constructor(camera?: OrbitCameraLike, options?: TrackballControlsOptions);
     roll(delta: number): void;
     rotate(deltaX: number, deltaY: number): void;
+    private tumble;
     pan(deltaX: number, deltaY: number): void;
     dolly(scale: number): void;
     handleKey(code: TrackballKey): void;
@@ -38005,6 +38042,8 @@ export declare class TrackballControls extends OrbitControls {
      * Idempotent.
      */
     dispose(): void;
+    reset(): void;
+    private clearVelocity;
     update(deltaSeconds?: number): boolean;
 }
 //# sourceMappingURL=TrackballControls.d.ts.map
@@ -38060,6 +38099,7 @@ interface FlyControlsDelegate {
     rollSpeed?: number;
     dragToLook?: boolean;
     autoForward?: boolean;
+    freeTumble?: boolean;
 }
 /**
  * Fly navigation backed by `@aura3d/input`'s real editor-fly implementation.
@@ -38119,6 +38159,8 @@ export declare class FlyControls extends Controls<FlyCameraLike, FlyControlsEven
      */
     get autoForward(): boolean;
     set autoForward(value: boolean);
+    get freeTumble(): boolean;
+    set freeTumble(value: boolean);
     /** True for every instance: even the no-camera form owns a delegated state camera. */
     get isDelegated(): true;
     /** True after `dispose()`; every mutator is a no-op past this point. */
@@ -38149,6 +38191,18 @@ export declare class FlyControls extends Controls<FlyCameraLike, FlyControlsEven
     private clearBoundInput;
     private releaseCaptures;
     protected onConnect(element: ControlsElementLike): void;
+    protected pointerRect(element: ControlsElementLike): {
+        left: number;
+        top: number;
+        width: number;
+        height: number;
+    };
+    protected makePointerSurface(element: ControlsElementLike): {
+        readonly width?: number;
+        readonly height?: number;
+        getBoundingClientRect(): ReturnType<FlyControls["pointerRect"]>;
+    };
+    protected isBoundButtonDown(button: number): boolean;
     protected onDisconnect(element: ControlsElementLike): void;
     private readonly onKeyDown;
     private readonly onKeyUp;
@@ -38173,7 +38227,7 @@ export declare class FlyControls extends Controls<FlyCameraLike, FlyControlsEven
     protected replaceDelegate(delegate: FlyControlsDelegate, pointerLookSpeed: number): void;
     protected lookByRadians(deltaYaw: number, deltaPitch: number, button: number): void;
     protected updateDelegate(snapshot: InputSnapshot, deltaSeconds: number): void;
-    private syncState;
+    protected syncState(): void;
 }
 export {};
 //# sourceMappingURL=FlyControls.d.ts.map
@@ -38186,6 +38240,7 @@ import { type FirstPersonControlsOptions } from "./engine/FirstPersonControls.js
 import type { InputSnapshot } from "@aura3d/input";
 import type { ControlsElementLike } from "./Controls.js";
 import { FlyControls, type FlyCameraLike } from "./FlyControls.js";
+import type { Vector3Like } from "./NativeControlTypes.js";
 export type { FirstPersonControlsOptions };
 /**
  * `FirstPersonControls` options plus the element to listen on.
@@ -38210,8 +38265,23 @@ export interface FirstPersonControlsBindingOptions extends FirstPersonControlsOp
  */
 export declare class FirstPersonControls extends FlyControls {
     private walkDelegate;
+    private viewport;
     private readonly height;
     constructor(camera?: FlyCameraLike, options?: FirstPersonControlsBindingOptions);
+    get activeLook(): boolean;
+    set activeLook(value: boolean);
+    get mouseDragOn(): boolean;
+    lookAt(target: Vector3Like | number, y?: number, z?: number): void;
+    handleResize(): void;
+    protected onConnect(element: ControlsElementLike): void;
+    protected onDisconnect(element: ControlsElementLike): void;
+    protected pointerRect(element: ControlsElementLike): {
+        left: number;
+        top: number;
+        width: number;
+        height: number;
+    };
+    protected makePointerSurface(element: ControlsElementLike): ReturnType<FlyControls["makePointerSurface"]>;
     /**
      * Let vertical pointer movement tilt the view. Default `true`.
      *
@@ -38571,6 +38641,10 @@ export interface DragEvent<T extends DragObject = DragObject> {
 }
 export type DragListener<T extends DragObject = DragObject> = (event: DragEvent<T>) => void;
 export interface DragControlsOptions<T extends DragObject = ControlObject3DLike> {
+    readonly mode?: "translate" | "rotate";
+    readonly rotateSpeed?: number;
+    readonly transformGroup?: boolean;
+    readonly recursive?: boolean;
     readonly transforms?: TransformControls;
     readonly element?: HTMLElement;
     readonly root?: T;
@@ -38596,6 +38670,10 @@ export interface DragControlsOptions<T extends DragObject = ControlObject3DLike>
  */
 export declare class DragControls<T extends DragObject = ControlObject3DLike> extends Controls<T | undefined, DragEventType> {
     readonly options: DragControlsOptions<T>;
+    mode: "translate" | "rotate";
+    rotateSpeed: number;
+    transformGroup: boolean;
+    recursive: boolean;
     dragging: T | null;
     readonly transforms: TransformControls;
     private enabledValue;
@@ -38659,6 +38737,8 @@ export declare class DragControls<T extends DragObject = ControlObject3DLike> ex
     private readonly handleLeave;
     private readonly handleBlur;
     private primary;
+    private dragTarget;
+    private rotateDrag;
     private ownedTarget;
     private updatePrimary;
     private finish;
@@ -39028,7 +39108,7 @@ export declare class SelectionBox {
     private emit;
 }
 /** Internal traversal shared with InteractiveGroup's native bounds query. */
-export declare function forEachSceneBound(root: SceneNode, options: Pick<SelectionBoxOptions, "includeInvisible" | "filter" | "bounds">, visit: (object: SceneNode, bounds: SelectionBoxBounds, worldMatrix: Mat4, instanceId: number | undefined) => void): void;
+export declare function forEachSceneBound(root: SceneNode, options: Pick<SelectionBoxOptions, "includeInvisible" | "filter" | "bounds">, visit: (object: SceneNode, bounds: SelectionBoxBounds, worldMatrix: Mat4, instanceId: number | undefined) => void, recursive?: boolean): void;
 //# sourceMappingURL=SelectionBox.d.ts.map
 ```
 
@@ -39342,6 +39422,7 @@ export type ExactScenePickQuery = (ray: {
     readonly firstHitOnly: false;
 }) => readonly ExactScenePickHit[];
 export interface PickingOptions {
+    readonly recursive?: boolean;
     /** Sphere approximation remains the default for existing callers. */
     readonly mode?: "approximate" | "exact";
     readonly query?: ExactScenePickQuery;
@@ -39659,6 +39740,7 @@ export declare function clamp(value: number, min: number, max: number): number;
 import type { InputSnapshot } from "@aura3d/input";
 import { type CameraTransformLike } from "./ControlTypes.js";
 export interface EditorFlyControlsOptions {
+    readonly freeTumble?: boolean;
     readonly baseSpeed?: number;
     readonly fastMultiplier?: number;
     readonly lookSpeed?: number;
@@ -39697,6 +39779,8 @@ export interface EditorFlyControlsOptions {
 export declare class EditorFlyControls {
     private readonly camera;
     enabled: boolean;
+    freeTumble: boolean;
+    private orientation;
     private yaw;
     private pitch;
     private readonly baseSpeed;
@@ -39798,8 +39882,9 @@ export declare class ThirdPersonFollowControls {
 
 ```ts
 import type { InputSnapshot } from "@aura3d/input";
-import { type CameraTransformLike } from "./ControlTypes.js";
+import { type CameraTransformLike, type Vec3Like } from "./ControlTypes.js";
 export interface FirstPersonControlsOptions {
+    readonly activeLook?: boolean;
     readonly moveSpeed?: number;
     readonly lookSpeed?: number;
     readonly minPitch?: number;
@@ -39897,6 +39982,9 @@ export interface FirstPersonControlsOptions {
 }
 export declare class FirstPersonControls {
     private readonly camera;
+    activeLook: boolean;
+    private dragging;
+    get mouseDragOn(): boolean;
     enabled: boolean;
     private yaw;
     private pitch;
@@ -40015,6 +40103,9 @@ export declare class FirstPersonControls {
     constructor(camera: CameraTransformLike, options?: FirstPersonControlsOptions);
     /** Allows subclasses to discard transient input when control is disabled. */
     protected onEnabledChange(_enabled: boolean): void;
+    clearDrag(): void;
+    lookByRadians(yaw: number, pitch: number): void;
+    lookAt(target: Vec3Like | number, y?: number, z?: number): void;
     update(snapshot: InputSnapshot, deltaSeconds: number): void;
     dispose(): void;
 }
@@ -46148,7 +46239,7 @@ export declare class TransformCommand implements Command {
 ## @aura3d/engine
 
 - Version: `5.9.0`
-- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=631689b7d1f5e66f5d638f7d49cad59f57213572835989b0b6ec76b2472b1b7b`
+- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=e13f4f1bb19329f5bfa5e8672597cd316b2aed7a12269f11b5990b3befce7acb`
 
 ### Export conditions
 
@@ -46266,6 +46357,7 @@ export type { AuraWeatherEffectOptions } from "../agent-api/nodes/effects.js";
 export { texture, TextureHandle } from "../agent-api/index.js";
 export type { AuraNativeTextureLoadOptions } from "../agent-api/index.js";
 export { xr } from "../agent-api/index.js";
+export type { AuraXRPlaneMeshOptions, AuraXRPoseEvent } from "../agent-api/index.js";
 export { gaussianSplat, gaussianSplatBackendDiagnostic } from "../agent-api/index.js";
 export type { AuraGaussianSplatBackendDiagnostic, AuraGaussianSplatColorSpace, AuraGaussianSplatFormat, AuraGaussianSplatNode, AuraGaussianSplatOptions } from "../agent-api/index.js";
 export { scalarVolume } from "../agent-api/index.js";
@@ -46287,6 +46379,8 @@ export type { AuraGodRaysLightSource, AuraGodRaysOptions, AuraVolumetricBeamOpti
 export type { AuraCausticsMaterialOptions, AuraLightBeamMaterialOptions, AuraStrataMaterialOptions, AuraStrataSlopeOptions } from "../agent-api/nodes/material.visual.js";
 export type { AuraClassicMaterialOptions, AuraClassicTexCoords, AuraClassicTexture, AuraClassicToonOptions, AuraLambertMaterialOptions, AuraPhongMaterialOptions, AuraShaderHook, AuraShaderHookChunk, AuraShaderHookSource, AuraShaderHookStages } from "../agent-api/nodes/material.classic.js";
 export type { AuraXRControllerModelOptions, AuraXRHandJointName, AuraXRHandModelOptions, AuraXRInputEvent, AuraXRInputRig, AuraXRInputRigOptions, AuraXRInputSlot, AuraXRInputSlotEventMap, AuraXRNodeRegistryLike, AuraXRPointerOptions } from "../agent-api/xr/XRInputRig.js";
+export type { AuraXRControllerProfile, AuraXRControllerResponse } from "../agent-api/xr/XRInputRig.js";
+export type { AuraXRHandSkin } from "../agent-api/xr/XRHandSkin.js";
 //# sourceMappingURL=index.d.ts.map
 ```
 
@@ -46514,7 +46608,7 @@ export { clipping, AuraClipGroup } from "./nodes/clipping.js";
 export type { AuraClipPlane, AuraClipScope, AuraClipOptions, AuraGlobalClipOptions, AuraClipGroupSnapshot } from "./nodes/clipping.js";
 export { cameras } from "./nodes/cameras.js";
 export { xr } from "./xr/index.js";
-export type { AuraXRButtonHandle, AuraXRButtonOptions, AuraXRDeviceBridge, AuraXREnterResult, AuraXREventMap, AuraXREventName, AuraXREstimatedLight, AuraXREstimatedLightOptions, AuraXRFrameEvent, AuraXRLightEstimate, AuraXRLightTarget, AuraXRMode, AuraXRPoseEvent, AuraXRRuntime, AuraXRSceneHelperOptions, AuraXRSceneHelpers, AuraXRSessionInit, AuraXRSessionProvenance, AuraXRVisual } from "./xr/index.js";
+export type { AuraXRButtonHandle, AuraXRButtonOptions, AuraXRDeviceBridge, AuraXREnterResult, AuraXREventMap, AuraXREventName, AuraXREstimatedLight, AuraXREstimatedLightOptions, AuraXRFrameEvent, AuraXRLightEstimate, AuraXRLightTarget, AuraXRMode, AuraXRPoseEvent, AuraXRPlaneMeshOptions, AuraXRRuntime, AuraXRSceneHelperOptions, AuraXRSceneHelpers, AuraXRSessionInit, AuraXRSessionProvenance, AuraXRVisual } from "./xr/index.js";
 export type { AuraCubeCameraNode, AuraCubeCameraOptions } from "./nodes/cameras.js";
 export type { ChaseOptions, ChaseRig, ChasePose, ChaseTarget, ChaseOffset, ChaseLag, ChaseFovKick, ChaseShake, ChaseVec3 } from "./nodes/chaseCamera.js";
 export { surfaces } from "./nodes/surfaces.js";
@@ -65692,7 +65786,7 @@ export interface AuraComputeSurface {
     /** Encode and submit one compute pass. */
     dispatch(input: AuraComputeDispatchInput): AuraComputeDispatchResult;
     /** Dispatch with three u32 workgroup counts already resident in a GPU buffer. */
-    dispatchIndirect(input: AuraComputeIndirectDispatchInput): void;
+    dispatchIndirect?(input: AuraComputeIndirectDispatchInput): void;
     /** Resolves when all submitted compute work has finished. */
     idle(): Promise<void>;
     /** Destroy every buffer and retire every pipeline. Safe to call when nothing was ever bound. */
@@ -65702,9 +65796,9 @@ export interface AuraComputeSurface {
  * Build a compute surface. `backend` is read lazily so the message can name the
  * backend an app is actually running on.
  */
-export declare function createComputeSurface(backend?: () => string, selectedDevice?: () => AuraComputeDeviceSource | undefined): AuraComputeSurface;
+export declare function createComputeSurface(backend?: () => string, selectedDevice?: () => AuraComputeDeviceSource | undefined): AuraComputeSurface & Required<Pick<AuraComputeSurface, "dispatchIndirect">>;
 /** Module-level surface (`import { compute } from "@aura3d/engine"`); bind a WebGPU device before use. */
-export declare const compute: AuraComputeSurface;
+export declare const compute: AuraComputeSurface & Required<Pick<AuraComputeSurface, "dispatchIndirect">>;
 //# sourceMappingURL=compute.d.ts.map
 ```
 
@@ -66024,6 +66118,10 @@ export interface AuraMaterialSpec {
      */
     readonly side?: "front" | "back" | "double";
     readonly transmission?: number;
+    /** Diffuse backlighting, independent from specular transmission (0..1). */
+    readonly diffuseTransmission?: number;
+    /** Linear RGB tint of the light scattered through the surface. */
+    readonly diffuseTransmissionColor?: readonly [number, number, number];
     readonly clearcoat?: number;
     readonly clearcoatRoughness?: number;
     readonly thickness?: number;
@@ -67220,6 +67318,7 @@ export interface AuraRendererDiagnosticReport {
     readonly backendSelection?: AuraBackendSelectionDiagnostics;
     /** Skipped forward draws from the latest render, with a bounded list of the affected draws. */
     readonly pendingProgramDraws?: RenderDeviceDiagnostics["pendingProgramDraws"];
+    readonly runtimeQuality?: Pick<import("../../../rendering/index.js").RuntimeQualityCanvasState, "rung" | "decisions">;
     /** Latest whole-frame CPU/GPU timing from the mounted renderer's inspector. */
     readonly frameTiming?: AuraRendererFrameTiming;
     /**
@@ -68551,7 +68650,8 @@ export interface AuraDiagnostics {
     readonly quality?: unknown;
     readonly appliedLook?: import("../../contracts/diagnostics.js").AppliedLookReport;
     readonly frameTiming?: unknown;
-    readonly look?: import("../../contracts/looks.js").AuraLookDiagnostics;
+    readonly look?: unknown;
+    readonly lookDiagnostics?: import("../../contracts/looks.js").AuraLookDiagnostics;
     readonly degradations?: readonly import("../../contracts/compiler.js").AuraDegradation[];
     readonly compiledFeatures?: readonly string[];
     readonly qrFlags?: readonly string[];
@@ -68913,6 +69013,10 @@ export interface AuraBatchedNode extends AuraTransformSpec {
     readonly geometries?: readonly (AuraBuiltinPrimitive | AuraCustomGeometrySpec)[];
     readonly instances?: readonly AuraTransformSpec[];
     readonly instanceColors?: readonly AuraColor[];
+    /** Whether live batch members are sorted before submission (three.js `BatchedMesh.sortObjects`, default `true`). */
+    readonly sortObjects?: boolean;
+    /** Whether each member is frustum-culled individually (three.js `BatchedMesh.perObjectFrustumCulled`, default `true`). */
+    readonly perObjectFrustumCulled?: boolean;
     readonly visible?: boolean;
     readonly runtime?: AuraRuntimeNodeSpec;
 }
@@ -69689,7 +69793,7 @@ export interface AuraApp {
     setPassUniform?(passName: string, key: string, value: number | readonly number[]): void;
     setQualityTier?(t: import("../../../../rendering/contracts/index.js").AuraQualityTier | "auto"): void;
     cutCamera?(): void;
-    precompile?(snapshotOrOptions?: AuraSceneSnapshot | AuraPrecompileOptions): Promise<AuraPrecompileResult>;
+    precompile?(snapshot?: AuraSceneSnapshot, options?: AuraPrecompileOptions): Promise<AuraPrecompileResult>;
     /** SR-05 (L7): three's WebGLRenderer.info — render counters + resource memory. */
     readonly info?: AuraRendererInfo;
     /** SC-04: WebXR session runtime (enter/exit, events, per-eye rendering). See `xr.button()`. */
@@ -71602,7 +71706,7 @@ export type { RendererStats, RendererStatsInput } from "./performance/RendererSt
 export { evaluateResourceBudget } from "./performance/ResourceBudget.js";
 export type { ResourceBudget, ResourceBudgetReport, ResourceBudgetUsage } from "./performance/ResourceBudget.js";
 export { sortRenderItems, sortRenderQueueItems } from "./performance/RenderItemSorting.js";
-export type { SortableRenderItem, RenderQueueBucket, RenderQueuePlan, RenderQueueSortDiagnostics, RenderQueueSortItem, RenderQueueSortOptions } from "./performance/RenderItemSorting.js";
+export type { SortableRenderItem, RenderQueueBucket, RenderQueueComparator, RenderQueuePlan, RenderQueueSortDiagnostics, RenderQueueSortItem, RenderQueueSortOptions } from "./performance/RenderItemSorting.js";
 export { createDefaultPerformanceLodLevels, selectPerformanceLodLevel } from "./performance/LOD.js";
 export type { PerformanceLodLevel } from "./performance/LOD.js";
 export type { BrdfLutDescriptor, DiffuseIrradianceGenerationOptions, EnvironmentColorSpace, EnvironmentHdrEncodeOptions, EnvironmentInputEncoding, EnvironmentMapResourceInput, EnvironmentMapResourceSet, EnvironmentMipGenerationOptions, EnvironmentResourceSetOptions, EnvironmentToneMappingOperator, LinearHdrEnvironmentMapSource, Rgba8EnvironmentMapSource, RgbeEnvironmentMapSource } from "./EnvironmentMapResources.js";
@@ -77007,6 +77111,8 @@ export interface GeometryMorphTarget {
     readonly positions: Float32Array | readonly number[];
     readonly normals?: Float32Array | readonly number[];
     readonly tangents?: Float32Array | readonly number[];
+    /** Per-vertex RGB (3 * vertexCount) or RGBA (4 * vertexCount) color deltas. */
+    readonly colors?: Float32Array | readonly number[];
 }
 export interface CylinderGeometryOptions {
     /** Legacy shorthand: sets both radii. `radiusTop`/`radiusBottom` win when set. */
@@ -79904,6 +80010,7 @@ export interface GeometryJSON {
         readonly positions: readonly number[];
         readonly normals?: readonly number[];
         readonly tangents?: readonly number[];
+        readonly colors?: readonly number[];
     }[];
 }
 export declare function geometryToJSON(geometry: Geometry): GeometryJSON;
@@ -80911,7 +81018,14 @@ export interface WarmupInput {
     /** Include `pass:"depth"` variants for shadow casters (default true). */
     readonly includeDepth?: boolean;
 }
+type LegacyWarmupFeatures = ProgramFeatures & {
+    readonly fog: Exclude<ProgramFeatures["fog"], "exp">;
+};
+type LegacyWarmupInput = WarmupInput & {
+    readonly materials: readonly Partial<LegacyWarmupFeatures>[];
+};
 export declare function collectWarmupFeatures(input: WarmupInput, tier: AuraQualityTier, maxVariants?: number): ProgramFeatures[];
+export declare function collectWarmupFeatures(input: LegacyWarmupInput, tier: AuraQualityTier, maxVariants?: number): LegacyWarmupFeatures[];
 export interface WarmupResult {
     readonly compiled: number;
     readonly pending: number;
@@ -80924,6 +81038,7 @@ export declare class ProgramWarmup {
     warm(input: WarmupInput, tier: AuraQualityTier, maxVariants?: number): Promise<void>;
     result(): WarmupResult;
 }
+export {};
 //# sourceMappingURL=ProgramWarmup.d.ts.map
 ```
 
@@ -81562,6 +81677,8 @@ export interface MorphTargetDelta {
     readonly positions?: readonly (readonly [number, number, number])[];
     readonly normals?: readonly (readonly [number, number, number])[];
     readonly tangents?: readonly (readonly [number, number, number])[];
+    /** Per-vertex RGB or RGBA color deltas (glTF morph `COLOR_0` / three.js `morphColors`). */
+    readonly colors?: readonly (readonly [number, number, number] | readonly [number, number, number, number])[];
 }
 export declare function applyMorphTargets(geometry: Geometry, targets: readonly MorphTargetDelta[], weights: readonly number[]): Geometry;
 /** Allocate independent streams for a CPU morph result, promoting morphed integer
@@ -81591,6 +81708,7 @@ export interface MorphTargetBase {
     readonly positions: Float32Array | readonly number[];
     readonly normals?: Float32Array | readonly number[];
     readonly tangents?: Float32Array | readonly number[];
+    readonly colors?: Float32Array | readonly number[];
 }
 /**
  * Converts morph targets given as complete shapes (the position, normal and tangent of every
@@ -84133,10 +84251,17 @@ export interface RenderQueueSortItem<T = unknown> {
     /** C-04 (§6.8): sub-order inside the transparent bucket — 0 = sorted back-to-front group (alpha/premultiplied/custom), 1 = unordered group drawn after it (additive/multiply). */
     readonly blendRank?: number;
 }
-export interface RenderQueueSortOptions {
+export type RenderQueueComparator<T = unknown> = (left: RenderQueueSortItem<T>, right: RenderQueueSortItem<T>) => number;
+export interface RenderQueueSortOptions<T = unknown> {
     readonly transparentBackToFront?: boolean;
     readonly opaqueFrontToBack?: boolean;
     readonly groupOpaqueByPipeline?: boolean;
+    /** When `false`, preserve submission order instead of sorting (three.js `renderer.sortObjects`). Defaults to `true`. */
+    readonly sortObjects?: boolean;
+    /** Custom comparator for non-transparent buckets (three.js `setOpaqueSort`). Ties fall back to submission order. */
+    readonly opaqueSort?: RenderQueueComparator<T> | null;
+    /** Custom comparator for the transparent bucket (three.js `setTransparentSort`). Ties fall back to submission order. */
+    readonly transparentSort?: RenderQueueComparator<T> | null;
 }
 export interface RenderQueuePlan<T = unknown> {
     readonly items: readonly T[];
@@ -84162,7 +84287,7 @@ export interface RenderQueueSortDiagnostics {
  * Sort one queue with renderOrder first. A renderer that partitions the queue
  * into frame phases cannot honor an order that crosses those phase barriers.
  */
-export declare function sortRenderQueueItems<T>(items: readonly RenderQueueSortItem<T>[], options?: RenderQueueSortOptions): RenderQueuePlan<T>;
+export declare function sortRenderQueueItems<T>(items: readonly RenderQueueSortItem<T>[], options?: RenderQueueSortOptions<T>): RenderQueuePlan<T>;
 export interface SortableRenderItem {
     readonly id: string;
     readonly materialBucket: RenderQueueBucket;
@@ -87992,6 +88117,8 @@ export declare class RenderGraph {
     execute(context: RenderPassContext): void;
     executeAsync(context: RenderPassContext): Promise<void>;
 }
+/** @internal Shared by graph execution and the instrumented renderer path. */
+export declare function guardRenderPassTarget({ device }: RenderPassContext, passName: string): (failed: boolean) => void;
 //# sourceMappingURL=RenderGraph.d.ts.map
 ```
 
@@ -97652,7 +97779,7 @@ import "../program/ProgramGenerator.js";
 ```ts
 import { SH9_CHUNK_GLSL } from "../shaders/chunks/sh9.glsl.js";
 import { LIGHTING_IBL_CHUNK_GLSL, LIGHTING_IBL_CALL_GLSL } from "../shaders/chunks/lighting_ibl.glsl.js";
-import { LIGHTING_PUNCTUAL_CHUNK_GLSL } from "../shaders/chunks/lighting_punctual.glsl.js";
+import { LIGHTING_PUNCTUAL_CHUNK_GLSL, LIGHTING_PUNCTUAL_PARITY_CHUNK_GLSL } from "../shaders/chunks/lighting_punctual.glsl.js";
 import { SHADOW_RECEIVE_CHUNK_GLSL } from "../shaders/chunks/shadow_receive.glsl.js";
 import { SHADOW_CASTER_CHUNK_GLSL } from "../shaders/chunks/shadow_caster.glsl.js";
 import { CONTACT_SHADOW_CHUNK_GLSL } from "../shaders/chunks/contact_shadow.glsl.js";
@@ -97699,7 +97826,7 @@ export { prd02ItemIrradianceBindings } from "../probes/ProbeBoxProjection.js";
 export { auraLightsCounters, auraLightsLastFrame, type AuraLightData } from "../LightUniforms.js";
 export type { PhotometricProfileTable } from "../lighting/PhotometricProfileAtlas.js";
 export { fetchLtcLutTextures, gaussLegendreRectDiffuse, rectDiffuseReference, LTC_LUT_SIZE, LTC_LUT_BYTES, LTC_LUT_SOURCE_URL, type LtcLutTextures, type LtcLutLoader } from "../probes/LtcLuts.js";
-export { SH9_CHUNK_GLSL, LIGHTING_IBL_CHUNK_GLSL, LIGHTING_IBL_CALL_GLSL, LIGHTING_PUNCTUAL_CHUNK_GLSL, SHADOW_RECEIVE_CHUNK_GLSL, SHADOW_CASTER_CHUNK_GLSL, CONTACT_SHADOW_CHUNK_GLSL, PRD02_CHUNKS };
+export { SH9_CHUNK_GLSL, LIGHTING_IBL_CHUNK_GLSL, LIGHTING_IBL_CALL_GLSL, LIGHTING_PUNCTUAL_CHUNK_GLSL, LIGHTING_PUNCTUAL_PARITY_CHUNK_GLSL, SHADOW_RECEIVE_CHUNK_GLSL, SHADOW_CASTER_CHUNK_GLSL, CONTACT_SHADOW_CHUNK_GLSL, PRD02_CHUNKS };
 //# sourceMappingURL=prd02.d.ts.map
 ```
 
@@ -101880,7 +102007,8 @@ export type MorphTargetCountBucket = (typeof MORPH_TARGET_COUNT_BUCKETS)[number]
 export declare const MORPH_LAYER_POSITION = 0;
 export declare const MORPH_LAYER_NORMAL = 1;
 export declare const MORPH_LAYER_TANGENT = 2;
-export declare const MORPH_MAX_TEXTURE_LAYERS = 3;
+export declare const MORPH_LAYER_COLOR = 3;
+export declare const MORPH_MAX_TEXTURE_LAYERS = 4;
 export interface MorphTextureLimits {
     readonly maxTextureSize: number;
     readonly maxArrayLayers: number;
@@ -101890,7 +102018,8 @@ export type MorphTargetTextureResult = {
     readonly targetCount: number;
     readonly hasNormals: boolean;
     readonly hasTangents: boolean;
-    /** Texels per vertex: 1 = positions, 2 = +normals, 3 = +tangents (normal slot may be empty). */
+    readonly hasColors: boolean;
+    /** Texels per vertex: 1 = positions, 2 = +normals, 3 = +tangents, 4 = +colors (intermediate slots zero-filled). */
     readonly stride: number;
     readonly bucket: MorphTargetCountBucket;
     /** Targets actually packed, preserving the full input and its index order. */
@@ -101905,6 +102034,7 @@ export type MorphTargetTextureLayout = {
     readonly bucket: MorphTargetCountBucket;
     readonly hasNormals: boolean;
     readonly hasTangents: boolean;
+    readonly hasColors: boolean;
     readonly stride: number;
     readonly width: number;
     readonly height: number;
@@ -101939,7 +102069,7 @@ export { PRD07_FOG_DEFAULTS, FOG_MODE, resolvePrd07FogSpec, heightFogTau, fogTau
 export type { Prd07FogSpec, LegacyFogUniforms, PackedLegacyFog, PackedFogUniforms } from "../atmosphere/HeightFog.js";
 export { A3D_MAX_FOG_VOLUMES, rayBoxSegment, rayEllipsoidSegment, rayVolumeSegmentLength, fogVolumesTau, packFogVolumes } from "../atmosphere/FogVolumes.js";
 export type { Prd07FogVolume } from "../atmosphere/FogVolumes.js";
-export { PRD07_FOG_CHUNK_GLSL } from "../atmosphere/shaders/fog.glsl.js";
+export { PRD07_FOG_CHUNK_GLSL, PRD07_VIEW_DEPTH_FOG_CHUNK_GLSL } from "../atmosphere/shaders/fog.glsl.js";
 export { ParticleGpuSim, particleGpuSimAvailable, gpuSimCpuStep, gpuSimEmit, a3dValueNoise, a3dCurlNoise } from "../vfx/ParticleGpuSim.js";
 export type { GpuSimSpec, GpuSimEmitterSpec, ParticleGpuSimState } from "../vfx/ParticleGpuSim.js";
 export { PRD07_GPU_SIM_MARKER, gpuSimVertexSource, gpuSimPositionFragmentSource, gpuSimVelocityFragmentSource } from "../vfx/shaders/gpu-sim.glsl.js";
@@ -102620,7 +102750,9 @@ export declare function packFogVolumes(volumes: readonly Prd07FogVolume[]): Floa
 ### `./dist/rendering/atmosphere/shaders/fog.glsl.d.ts`
 
 ```ts
-export declare const PRD07_FOG_CHUNK_GLSL = "\n#ifndef A3D_PRD07_FOG_CHUNK\n#define A3D_PRD07_FOG_CHUNK\n#ifndef A3D_MAX_FOG_VOLUMES\n#define A3D_MAX_FOG_VOLUMES 8\n#endif\nuniform vec4 u_fogA;   // \u03C3_d, \u03C3_h, b, h0 \u2014 mode 6: density, heightFalloff, heightReference, legacyMode\nuniform vec4 u_fogB;   // start, maxOpacity, sunInscatter, anisotropy g \u2014 mode 6: near, far, maxOpacity, 0\n// #880: the C-02 generator's fog_default chunk already declares u_fogColor\n// (same meaning) under FOG_LINEAR / FOG_EXP / FOG_EXP2 / FOG_HEIGHT and is emitted\n// before feature declarations, so share it instead of redeclaring.\n#if !defined(FOG_LINEAR) && !defined(FOG_EXP) && !defined(FOG_EXP2) && !defined(FOG_HEIGHT)\nuniform vec3 u_fogColor;\n#endif\nuniform vec3 u_fogAbsorption; uniform float u_fogMode;  // 0 off,1 height,2 exp,3 exp2,4 linear,5 absorption,6 legacy-parity\nuniform float u_fogNear; uniform float u_fogFar;                               // linear (mode 4) + legacy-parity distances\nuniform vec4 u_fogVolumes[2 * A3D_MAX_FOG_VOLUMES];             // centre.xyz+shape, halfSize.xyz+density\n#ifndef A3D_PRD07_FOG_ENV_UNIFORMS\n#define A3D_PRD07_FOG_ENV_UNIFORMS\nuniform vec3 u_cameraPosition;\nuniform vec3 u_sunDirection;\nuniform vec3 u_sunColor;\n#endif\n\nfloat a3dHeightFogTau(vec3 c, vec3 v, float d) {\n  float dd = max(d - u_fogB.x, 0.0);\n  float tau = u_fogA.x * dd;\n  float k = u_fogA.z * v.y * dd;\n  float line = abs(k) < 1e-4 ? 1.0 : (1.0 - exp(-k)) / k;\n  tau += u_fogA.y * exp(-u_fogA.z * (c.y - u_fogA.w)) * dd * line;\n  return tau;\n}\n\nfloat a3dFogVolumesTau(vec3 c, vec3 v, float d) {\n  float tau = 0.0;\n  for (int i = 0; i < A3D_MAX_FOG_VOLUMES; i++) {\n    vec4 a = u_fogVolumes[i * 2];\n    vec4 b = u_fogVolumes[i * 2 + 1];\n    if (b.w <= 0.0) continue;\n    vec3 lo = a.xyz - b.xyz;\n    vec3 hi = a.xyz + b.xyz;\n    float t0 = 0.0;\n    float t1 = d;\n    bool hit = true;\n    for (int axis = 0; axis < 3; axis++) {\n      float o = c[axis] - a.xyz[axis];\n      float dv = v[axis];\n      float half_ = b.xyz[axis];\n      if (abs(dv) < 1e-9) {\n        if (abs(o) > half_) { hit = false; }\n        continue;\n      }\n      float ta = (-half_ - o) / dv;\n      float tb = (half_ - o) / dv;\n      t0 = max(t0, min(ta, tb));\n      t1 = min(t1, max(ta, tb));\n    }\n    if (a.w > 0.5) {\n      // ellipsoid \u2192 unit-sphere quadratic\n      vec3 os = (c - a.xyz) / max(b.xyz, vec3(1e-9));\n      vec3 vs = v / max(b.xyz, vec3(1e-9));\n      float qa = dot(vs, vs);\n      if (qa < 1e-12) { hit = false; }\n      float qb = dot(os, vs);\n      float qc = dot(os, os) - 1.0;\n      float qd = qb * qb - qa * qc;\n      if (qd < 0.0 || !hit) { hit = false; }\n      else {\n        float qr = sqrt(qd);\n        t0 = max((-qb - qr) / qa, 0.0);\n        t1 = min((-qb + qr) / qa, d);\n      }\n    } else {\n      t0 = max(t0, 0.0);\n      t1 = min(t1, d);\n    }\n    if (hit && t1 > t0) tau += (t1 - t0) * b.w;\n  }\n  return tau;\n}\n\nfloat a3dLegacyFogFactor(vec3 worldPosition) {\n  // u_fogMode == 6.0 \u2014 distance-based fog over the aliased slots.\n  float distanceToCamera = length(u_cameraPosition - worldPosition);\n  float factor = 0.0;\n  float legacyMode = u_fogA.w;\n  if (legacyMode < 1.5) {\n    factor = (distanceToCamera - u_fogB.x) / max(u_fogB.y - u_fogB.x, 0.000001);\n  } else if (legacyMode < 2.5) {\n    factor = 1.0 - exp(-max(u_fogA.x, 0.0) * distanceToCamera);\n  } else {\n    float scaledDensity = max(u_fogA.x, 0.0) * distanceToCamera;\n    factor = 1.0 - exp(-(scaledDensity * scaledDensity));\n  }\n  float heightMultiplier = u_fogA.y > 0.0\n    ? exp(-max(0.0, worldPosition.y - u_fogA.z) * u_fogA.y)\n    : 1.0;\n  return clamp(factor * heightMultiplier, 0.0, 1.0) * clamp(u_fogB.z, 0.0, 1.0);\n}\n\nfloat a3dFogAmount(vec3 worldPos, float viewDepth) {\n  if (u_fogMode == 6.0) return a3dLegacyFogFactor(worldPos);\n  vec3 r = worldPos - u_cameraPosition; float d = length(r); vec3 v = r / max(d, 1e-5);\n  float depth = viewDepth >= 0.0 ? viewDepth : d;\n  float tau = (u_fogMode == 1.0) ? a3dHeightFogTau(u_cameraPosition, v, d)\n            : (u_fogMode == 2.0) ? u_fogA.x * depth\n            : (u_fogMode == 3.0) ? (u_fogA.x * depth) * (u_fogA.x * depth) : 0.0;\n  tau += a3dFogVolumesTau(u_cameraPosition, v, d);\n  float f = 1.0 - exp(-tau);\n  if (u_fogMode == 4.0) {\n    f = viewDepth >= 0.0 ? smoothstep(u_fogNear, u_fogFar, depth)\n      : clamp((d - u_fogNear) / (u_fogFar - u_fogNear), 0.0, 1.0);\n  }\n  return min(f, u_fogB.y);\n}\n\nfloat a3dFogAmount(vec3 worldPos) { return a3dFogAmount(worldPos, -1.0); }\n\nvec3 a3dFogInscatter(vec3 v) {\n  float g = u_fogB.w; float mu = dot(v, u_sunDirection);\n  float hg = (1.0 - g * g) / (12.5663706 * pow(1.0 + g * g - 2.0 * g * mu, 1.5));\n  return u_fogColor + u_sunColor * hg * u_fogB.z;\n}\n\nvec3 a3dApplyFogAtDepth(vec3 color, vec3 worldPos, float viewDepth) {\n  if (u_fogMode == 0.0) return color;\n  vec3 r = worldPos - u_cameraPosition; vec3 v = normalize(r);\n  if (u_fogMode == 5.0) { vec3 T = exp(-u_fogAbsorption * length(r)); return color * T + u_fogColor * (1.0 - T); }\n#if defined(FOG_VOLUMETRIC)\n  // Consumer contract: a FOG_VOLUMETRIC program defines a3dSampleFroxel()\n  // before this chunk. Forward programs never set FOG_VOLUMETRIC; the froxel\n  // volume is composited there by VolumetricFogPass apply (\u00A78.7).\n  vec4 s = a3dSampleFroxel(worldPos);                          // rgb inscatter, a transmittance\n  color = color * s.a + s.rgb;                                 // near part from the volume\n#endif\n  float f = a3dFogAmount(worldPos, viewDepth);\n  // Mode 6 (legacy parity): the legacy formula has no sun inscatter \u2014 u_fogB.z\n  // is maxOpacity, NOT sunInscatter. Blend to the plain fog colour.\n  vec3 fogged = (u_fogMode == 6.0) ? u_fogColor : a3dFogInscatter(v);\n  return mix(color, fogged, f);\n}\nvec3 a3dApplyFog(vec3 color, vec3 worldPos) { return a3dApplyFogAtDepth(color, worldPos, -1.0); }\n#endif // A3D_PRD07_FOG_CHUNK\n";
+/** The shader source shipped in 5.8.1. */
+export declare const PRD07_FOG_CHUNK_GLSL: "\n#ifndef A3D_PRD07_FOG_CHUNK\n#define A3D_PRD07_FOG_CHUNK\n#ifndef A3D_MAX_FOG_VOLUMES\n#define A3D_MAX_FOG_VOLUMES 8\n#endif\nuniform vec4 u_fogA;   // σ_d, σ_h, b, h0 — mode 6: density, heightFalloff, heightReference, legacyMode\nuniform vec4 u_fogB;   // start, maxOpacity, sunInscatter, anisotropy g — mode 6: near, far, maxOpacity, 0\n// #880: the C-02 generator's fog_default chunk already declares u_fogColor\n// (same meaning) under FOG_LINEAR / FOG_EXP2 / FOG_HEIGHT and is emitted\n// before feature declarations, so share it instead of redeclaring.\n#if !defined(FOG_LINEAR) && !defined(FOG_EXP2) && !defined(FOG_HEIGHT)\nuniform vec3 u_fogColor;\n#endif\nuniform vec3 u_fogAbsorption; uniform float u_fogMode;  // 0 off,1 height,2 exp,3 exp2,4 linear,5 absorption,6 legacy-parity\nuniform float u_fogNear; uniform float u_fogFar;                               // linear (mode 4) + legacy-parity distances\nuniform vec4 u_fogVolumes[2 * A3D_MAX_FOG_VOLUMES];             // centre.xyz+shape, halfSize.xyz+density\n#ifndef A3D_PRD07_FOG_ENV_UNIFORMS\n#define A3D_PRD07_FOG_ENV_UNIFORMS\nuniform vec3 u_cameraPosition;\nuniform vec3 u_sunDirection;\nuniform vec3 u_sunColor;\n#endif\n\nfloat a3dHeightFogTau(vec3 c, vec3 v, float d) {\n  float dd = max(d - u_fogB.x, 0.0);\n  float tau = u_fogA.x * dd;\n  float k = u_fogA.z * v.y * dd;\n  float line = abs(k) < 1e-4 ? 1.0 : (1.0 - exp(-k)) / k;\n  tau += u_fogA.y * exp(-u_fogA.z * (c.y - u_fogA.w)) * dd * line;\n  return tau;\n}\n\nfloat a3dFogVolumesTau(vec3 c, vec3 v, float d) {\n  float tau = 0.0;\n  for (int i = 0; i < A3D_MAX_FOG_VOLUMES; i++) {\n    vec4 a = u_fogVolumes[i * 2];\n    vec4 b = u_fogVolumes[i * 2 + 1];\n    if (b.w <= 0.0) continue;\n    vec3 lo = a.xyz - b.xyz;\n    vec3 hi = a.xyz + b.xyz;\n    float t0 = 0.0;\n    float t1 = d;\n    bool hit = true;\n    for (int axis = 0; axis < 3; axis++) {\n      float o = c[axis] - a.xyz[axis];\n      float dv = v[axis];\n      float half_ = b.xyz[axis];\n      if (abs(dv) < 1e-9) {\n        if (abs(o) > half_) { hit = false; }\n        continue;\n      }\n      float ta = (-half_ - o) / dv;\n      float tb = (half_ - o) / dv;\n      t0 = max(t0, min(ta, tb));\n      t1 = min(t1, max(ta, tb));\n    }\n    if (a.w > 0.5) {\n      // ellipsoid → unit-sphere quadratic\n      vec3 os = (c - a.xyz) / max(b.xyz, vec3(1e-9));\n      vec3 vs = v / max(b.xyz, vec3(1e-9));\n      float qa = dot(vs, vs);\n      if (qa < 1e-12) { hit = false; }\n      float qb = dot(os, vs);\n      float qc = dot(os, os) - 1.0;\n      float qd = qb * qb - qa * qc;\n      if (qd < 0.0 || !hit) { hit = false; }\n      else {\n        float qr = sqrt(qd);\n        t0 = max((-qb - qr) / qa, 0.0);\n        t1 = min((-qb + qr) / qa, d);\n      }\n    } else {\n      t0 = max(t0, 0.0);\n      t1 = min(t1, d);\n    }\n    if (hit && t1 > t0) tau += (t1 - t0) * b.w;\n  }\n  return tau;\n}\n\nfloat a3dLegacyFogFactor(vec3 worldPosition) {\n  // u_fogMode == 6.0 — verbatim a3dEnvironmentFogFactor over the aliased slots.\n  float distanceToCamera = length(u_cameraPosition - worldPosition);\n  float factor = 0.0;\n  float legacyMode = u_fogA.w;\n  if (legacyMode < 1.5) {\n    factor = (distanceToCamera - u_fogB.x) / max(u_fogB.y - u_fogB.x, 0.000001);\n  } else if (legacyMode < 2.5) {\n    factor = 1.0 - exp(-max(u_fogA.x, 0.0) * distanceToCamera);\n  } else {\n    float scaledDensity = max(u_fogA.x, 0.0) * distanceToCamera;\n    factor = 1.0 - exp(-(scaledDensity * scaledDensity));\n  }\n  float heightMultiplier = u_fogA.y > 0.0\n    ? exp(-max(0.0, worldPosition.y - u_fogA.z) * u_fogA.y)\n    : 1.0;\n  return clamp(factor * heightMultiplier, 0.0, 1.0) * clamp(u_fogB.z, 0.0, 1.0);\n}\n\nfloat a3dFogAmount(vec3 worldPos) {\n  if (u_fogMode == 6.0) return a3dLegacyFogFactor(worldPos);\n  vec3 r = worldPos - u_cameraPosition; float d = length(r); vec3 v = r / max(d, 1e-5);\n  float tau = (u_fogMode == 1.0) ? a3dHeightFogTau(u_cameraPosition, v, d)\n            : (u_fogMode == 2.0) ? u_fogA.x * d\n            : (u_fogMode == 3.0) ? (u_fogA.x * d) * (u_fogA.x * d) : 0.0;\n  tau += a3dFogVolumesTau(u_cameraPosition, v, d);\n  float f = (u_fogMode == 4.0) ? clamp((d - u_fogNear) / (u_fogFar - u_fogNear), 0.0, 1.0) : 1.0 - exp(-tau);\n  return min(f, u_fogB.y);\n}\n\nvec3 a3dFogInscatter(vec3 v) {\n  float g = u_fogB.w; float mu = dot(v, u_sunDirection);\n  float hg = (1.0 - g * g) / (12.5663706 * pow(1.0 + g * g - 2.0 * g * mu, 1.5));\n  return u_fogColor + u_sunColor * hg * u_fogB.z;\n}\n\nvec3 a3dApplyFog(vec3 color, vec3 worldPos) {                  // stable entry point (PRD 10)\n  if (u_fogMode == 0.0) return color;\n  vec3 r = worldPos - u_cameraPosition; vec3 v = normalize(r);\n  if (u_fogMode == 5.0) { vec3 T = exp(-u_fogAbsorption * length(r)); return color * T + u_fogColor * (1.0 - T); }\n#if defined(FOG_VOLUMETRIC)\n  // Consumer contract: a FOG_VOLUMETRIC program defines a3dSampleFroxel()\n  // before this chunk. Forward programs never set FOG_VOLUMETRIC; the froxel\n  // volume is composited there by VolumetricFogPass apply (§8.7).\n  vec4 s = a3dSampleFroxel(worldPos);                          // rgb inscatter, a transmittance\n  color = color * s.a + s.rgb;                                 // near part from the volume\n#endif\n  float f = a3dFogAmount(worldPos);\n  // Mode 6 (legacy parity): the legacy formula has no sun inscatter — u_fogB.z\n  // is maxOpacity, NOT sunInscatter. Blend to the plain fog colour.\n  vec3 fogged = (u_fogMode == 6.0) ? u_fogColor : a3dFogInscatter(v);\n  return mix(color, fogged, f);\n}\n#endif // A3D_PRD07_FOG_CHUNK\n";
+export declare const PRD07_VIEW_DEPTH_FOG_CHUNK_GLSL: "\n#ifndef A3D_PRD07_FOG_CHUNK\n#define A3D_PRD07_FOG_CHUNK\n#ifndef A3D_MAX_FOG_VOLUMES\n#define A3D_MAX_FOG_VOLUMES 8\n#endif\nuniform vec4 u_fogA;   // σ_d, σ_h, b, h0 — mode 6: density, heightFalloff, heightReference, legacyMode\nuniform vec4 u_fogB;   // start, maxOpacity, sunInscatter, anisotropy g — mode 6: near, far, maxOpacity, 0\n// #880: the C-02 generator's fog_default chunk already declares u_fogColor\n// (same meaning) under FOG_LINEAR / FOG_EXP / FOG_EXP2 / FOG_HEIGHT and is emitted\n// before feature declarations, so share it instead of redeclaring.\n#if !defined(FOG_LINEAR) && !defined(FOG_EXP) && !defined(FOG_EXP2) && !defined(FOG_HEIGHT)\nuniform vec3 u_fogColor;\n#endif\nuniform vec3 u_fogAbsorption; uniform float u_fogMode;  // 0 off,1 height,2 exp,3 exp2,4 linear,5 absorption,6 legacy-parity\nuniform float u_fogNear; uniform float u_fogFar;                               // linear (mode 4) + legacy-parity distances\nuniform vec4 u_fogVolumes[2 * A3D_MAX_FOG_VOLUMES];             // centre.xyz+shape, halfSize.xyz+density\n#ifndef A3D_PRD07_FOG_ENV_UNIFORMS\n#define A3D_PRD07_FOG_ENV_UNIFORMS\nuniform vec3 u_cameraPosition;\nuniform vec3 u_sunDirection;\nuniform vec3 u_sunColor;\n#endif\n\nfloat a3dHeightFogTau(vec3 c, vec3 v, float d) {\n  float dd = max(d - u_fogB.x, 0.0);\n  float tau = u_fogA.x * dd;\n  float k = u_fogA.z * v.y * dd;\n  float line = abs(k) < 1e-4 ? 1.0 : (1.0 - exp(-k)) / k;\n  tau += u_fogA.y * exp(-u_fogA.z * (c.y - u_fogA.w)) * dd * line;\n  return tau;\n}\n\nfloat a3dFogVolumesTau(vec3 c, vec3 v, float d) {\n  float tau = 0.0;\n  for (int i = 0; i < A3D_MAX_FOG_VOLUMES; i++) {\n    vec4 a = u_fogVolumes[i * 2];\n    vec4 b = u_fogVolumes[i * 2 + 1];\n    if (b.w <= 0.0) continue;\n    vec3 lo = a.xyz - b.xyz;\n    vec3 hi = a.xyz + b.xyz;\n    float t0 = 0.0;\n    float t1 = d;\n    bool hit = true;\n    for (int axis = 0; axis < 3; axis++) {\n      float o = c[axis] - a.xyz[axis];\n      float dv = v[axis];\n      float half_ = b.xyz[axis];\n      if (abs(dv) < 1e-9) {\n        if (abs(o) > half_) { hit = false; }\n        continue;\n      }\n      float ta = (-half_ - o) / dv;\n      float tb = (half_ - o) / dv;\n      t0 = max(t0, min(ta, tb));\n      t1 = min(t1, max(ta, tb));\n    }\n    if (a.w > 0.5) {\n      // ellipsoid → unit-sphere quadratic\n      vec3 os = (c - a.xyz) / max(b.xyz, vec3(1e-9));\n      vec3 vs = v / max(b.xyz, vec3(1e-9));\n      float qa = dot(vs, vs);\n      if (qa < 1e-12) { hit = false; }\n      float qb = dot(os, vs);\n      float qc = dot(os, os) - 1.0;\n      float qd = qb * qb - qa * qc;\n      if (qd < 0.0 || !hit) { hit = false; }\n      else {\n        float qr = sqrt(qd);\n        t0 = max((-qb - qr) / qa, 0.0);\n        t1 = min((-qb + qr) / qa, d);\n      }\n    } else {\n      t0 = max(t0, 0.0);\n      t1 = min(t1, d);\n    }\n    if (hit && t1 > t0) tau += (t1 - t0) * b.w;\n  }\n  return tau;\n}\n\nfloat a3dLegacyFogFactor(vec3 worldPosition) {\n  // u_fogMode == 6.0 — distance-based fog over the aliased slots.\n  float distanceToCamera = length(u_cameraPosition - worldPosition);\n  float factor = 0.0;\n  float legacyMode = u_fogA.w;\n  if (legacyMode < 1.5) {\n    factor = (distanceToCamera - u_fogB.x) / max(u_fogB.y - u_fogB.x, 0.000001);\n  } else if (legacyMode < 2.5) {\n    factor = 1.0 - exp(-max(u_fogA.x, 0.0) * distanceToCamera);\n  } else {\n    float scaledDensity = max(u_fogA.x, 0.0) * distanceToCamera;\n    factor = 1.0 - exp(-(scaledDensity * scaledDensity));\n  }\n  float heightMultiplier = u_fogA.y > 0.0\n    ? exp(-max(0.0, worldPosition.y - u_fogA.z) * u_fogA.y)\n    : 1.0;\n  return clamp(factor * heightMultiplier, 0.0, 1.0) * clamp(u_fogB.z, 0.0, 1.0);\n}\n\nfloat a3dFogAmount(vec3 worldPos, float viewDepth) {\n  if (u_fogMode == 6.0) return a3dLegacyFogFactor(worldPos);\n  vec3 r = worldPos - u_cameraPosition; float d = length(r); vec3 v = r / max(d, 1e-5);\n  float depth = viewDepth >= 0.0 ? viewDepth : d;\n  float tau = (u_fogMode == 1.0) ? a3dHeightFogTau(u_cameraPosition, v, d)\n            : (u_fogMode == 2.0) ? u_fogA.x * depth\n            : (u_fogMode == 3.0) ? (u_fogA.x * depth) * (u_fogA.x * depth) : 0.0;\n  tau += a3dFogVolumesTau(u_cameraPosition, v, d);\n  float f = 1.0 - exp(-tau);\n  if (u_fogMode == 4.0) {\n    f = viewDepth >= 0.0 ? smoothstep(u_fogNear, u_fogFar, depth)\n      : clamp((d - u_fogNear) / (u_fogFar - u_fogNear), 0.0, 1.0);\n  }\n  return min(f, u_fogB.y);\n}\n\nfloat a3dFogAmount(vec3 worldPos) { return a3dFogAmount(worldPos, -1.0); }\n\nvec3 a3dFogInscatter(vec3 v) {\n  float g = u_fogB.w; float mu = dot(v, u_sunDirection);\n  float hg = (1.0 - g * g) / (12.5663706 * pow(1.0 + g * g - 2.0 * g * mu, 1.5));\n  return u_fogColor + u_sunColor * hg * u_fogB.z;\n}\n\nvec3 a3dApplyFogAtDepth(vec3 color, vec3 worldPos, float viewDepth) {\n  if (u_fogMode == 0.0) return color;\n  vec3 r = worldPos - u_cameraPosition; vec3 v = normalize(r);\n  if (u_fogMode == 5.0) { vec3 T = exp(-u_fogAbsorption * length(r)); return color * T + u_fogColor * (1.0 - T); }\n#if defined(FOG_VOLUMETRIC)\n  // Consumer contract: a FOG_VOLUMETRIC program defines a3dSampleFroxel()\n  // before this chunk. Forward programs never set FOG_VOLUMETRIC; the froxel\n  // volume is composited there by VolumetricFogPass apply (§8.7).\n  vec4 s = a3dSampleFroxel(worldPos);                          // rgb inscatter, a transmittance\n  color = color * s.a + s.rgb;                                 // near part from the volume\n#endif\n  float f = a3dFogAmount(worldPos, viewDepth);\n  // Mode 6 (legacy parity): the legacy formula has no sun inscatter — u_fogB.z\n  // is maxOpacity, NOT sunInscatter. Blend to the plain fog colour.\n  vec3 fogged = (u_fogMode == 6.0) ? u_fogColor : a3dFogInscatter(v);\n  return mix(color, fogged, f);\n}\nvec3 a3dApplyFog(vec3 color, vec3 worldPos) { return a3dApplyFogAtDepth(color, worldPos, -1.0); }\n#endif // A3D_PRD07_FOG_CHUNK\n";
 export declare const PRD07_FOG_SHADER_MARKER = "a3d_prd07_fog_v2";
 /**
  * #880 / T0-05 — `fragment:fog` call chunk (statements only, inside `main()`).
@@ -104206,6 +104338,8 @@ export declare const RUNTIME_QUALITY_LADDER: readonly [
     RuntimeQualityRungAllocation
 ];
 export interface RuntimeQualityGovernorOptions {
+    /** Budgeted moving p95 policy, or the original thermal policy if omitted. */
+    readonly policy?: "p95";
     /** Initial tier resolved at mount (`"ultra" | "high" | "medium" | "low"`). Default `"high"`. */
     readonly mountTier?: AuraQualityTier;
     /** Target frame budget in ms. Default `16.67` (`60 fps`, including mobile). */
@@ -104247,6 +104381,13 @@ export interface RuntimeQualityStepResult {
     readonly allocation: RuntimeQualityRungAllocation;
     readonly effectivePostTier: AuraQualityTier;
 }
+export interface RuntimeQualityDecision {
+    readonly timeMs: number;
+    readonly p95Ms: number;
+    readonly budgetMs: number;
+    readonly from: RuntimeQualityRung;
+    readonly to: RuntimeQualityRung;
+}
 export declare class RuntimeQualityGovernor {
     private readonly mountTier;
     private readonly budgetScale;
@@ -104260,6 +104401,12 @@ export declare class RuntimeQualityGovernor {
     private readonly stepUpCooldownMs;
     private readonly bounceWindowMs;
     private readonly firstBounceLockMs;
+    private readonly usesP95;
+    private readonly targetFrameMs;
+    private p95Samples;
+    private overWindows;
+    private underWindows;
+    private readonly decisionLog;
     private currentRung;
     private mountStartMs;
     private framesSeen;
@@ -104282,10 +104429,13 @@ export declare class RuntimeQualityGovernor {
     get rung(): RuntimeQualityRung;
     get vsyncLocked30Hz(): boolean;
     get allocation(): RuntimeQualityRungAllocation;
+    get decisions(): readonly RuntimeQualityDecision[];
     get effectivePostTier(): AuraQualityTier;
     effectiveCeilingRung(nowMs: number): RuntimeQualityRung;
     /** Notify the governor that page visibility resumed so resumption spikes are ignored. */
     notifyVisibilityResume(): void;
+    private resetBudgetWindows;
+    private sampleBudgetWindow;
     private unchangedResult;
     sample(input: RuntimeQualitySample): RuntimeQualityStepResult;
 }
@@ -104295,6 +104445,7 @@ export declare class RuntimeQualityGovernor {
  */
 export interface RuntimeQualityCanvasState {
     rung: RuntimeQualityRung;
+    decisions?: readonly RuntimeQualityDecision[];
     pinnedSampleCount?: 1 | 4;
     postTier?: AuraQualityTier;
     renderScale?: number;
@@ -112047,7 +112198,7 @@ import type { AppliedLookReport } from "./diagnostics.js";
 import type { AuraDirectionalShadowOptions } from "./lighting.js";
 import type { AuraHeightFogSpec } from "./atmosphere.js";
 import type { AuraPostPresetId } from "./post.js";
-export type AuraStudioLookId = "product-studio" | "character-showcase" | "arena-fight" | "neon-arcade";
+export type AuraStudioLookId = "product-studio" | "character-showcase" | "arena-fight" | "neon-arcade" | "portrait" | "cinematic" | "illustrated";
 export type AuraLookId = AuraBiomeId | AuraStudioLookId;
 /**
  * GU47 E-A: the typed HDRI catalogue. Each id is the corpus or library file stem without its size suffix and ships as
@@ -115356,6 +115507,8 @@ export interface GLTFMorphTargetAsset {
     readonly positions: readonly (readonly [number, number, number])[];
     readonly normals: readonly (readonly [number, number, number])[];
     readonly tangents: readonly (readonly [number, number, number])[];
+    /** Per-vertex RGB or RGBA color deltas (`COLOR_0` morph target attribute). */
+    readonly colors?: readonly (readonly [number, number, number] | readonly [number, number, number, number])[];
 }
 /** Size and local-space bounding box of one mesh primitive. `indexCount` is 0 for a primitive without indices. */
 export interface GLTFGeometryAsset {
@@ -123178,11 +123331,12 @@ export interface AuraLookV0Expansion {
 /** §7.1 — one look preset record. Frozen; agents can print it via describe(). */
 export interface AuraLookPreset {
     readonly id: AuraLookId;
+    readonly version: 1;
     readonly category: "outdoor" | "interior" | "studio" | "night" | "space" | "underwater";
     /** Non-null → v1 delegates entirely to the C-26 biome rig. */
     readonly biome: AuraBiomeId | null;
     /** Used only when the biome rig has no post spec. */
-    readonly post: AuraPostPresetId;
+    readonly post?: AuraPostPresetId;
     readonly framing: {
         readonly subjectHeightFraction: readonly [number, number];
     };
@@ -123195,7 +123349,7 @@ export interface AuraLookPreset {
     readonly v0: AuraLookV0Expansion;
 }
 /**
- * The 15 v0 looks. Lane-chosen v0 values (T1.1): outdoor ids use
+ * Lane-chosen v0 values (T1.1): outdoor ids use
  * autumn_field_puresky_1k, key elevation 48° azimuth 35°, shadow on, fog colour
  * = horizon; golden-hour uses kloppenheim_06_puresky_1k at 12°; studio ids use
  * studio_small_08_1k; night-city/space/underwater/polar-night have hdri null and
@@ -123217,6 +123371,9 @@ export declare const lookPresets: {
     "character-showcase": AuraLookPreset;
     "arena-fight": AuraLookPreset;
     "neon-arcade": AuraLookPreset;
+    portrait: AuraLookPreset;
+    cinematic: AuraLookPreset;
+    illustrated: AuraLookPreset;
 };
 export declare const lookPresetIds: readonly AuraLookId[];
 //# sourceMappingURL=lookPresets.d.ts.map
@@ -125052,6 +125209,8 @@ export interface AuraGeometryMorphTargetSpec {
     readonly normals?: Float32Array | readonly number[];
     /** Optional per-vertex tangent deltas, packed as xyz components. */
     readonly tangents?: Float32Array | readonly number[];
+    /** Optional per-vertex RGB (3 per vertex) or RGBA (4 per vertex) color deltas. */
+    readonly colors?: Float32Array | readonly number[];
 }
 /** Typed components accepted for a custom vertex attribute. */
 export type AuraCustomVertexAttributeData = Float32Array | Int8Array | Uint8Array | Int16Array | Uint16Array | Int32Array | Uint32Array | readonly number[];
@@ -128160,6 +128319,7 @@ export declare function audioWaveformPeakRange(waveform: AudioWaveformData): {
 ### `./dist/audio/AudioContextManager.d.ts`
 
 ```ts
+import { type AudioContextRouteChange } from "./audioContextRoutes.js";
 export type AudioContextState = "locked" | "running" | "suspended" | "closed";
 export interface AudioContextLike {
     readonly state: AudioContextState | string;
@@ -128211,7 +128371,7 @@ export interface AirplayKeepaliveBridge {
 export declare class AudioContextManager {
     private readonly options;
     /** @internal Builds and installs an owning AudioSystem's replacement route. */
-    private readonly replaceManagedRoutes?;
+    private readonly prepareManagedRoutes?;
     private static sharedInstance;
     /** Shared page-wide `AudioContextManager` so multiple SFX/music subsystems share one `AudioContext`. */
     static shared(options?: AudioContextManagerOptions): AudioContextManager;
@@ -128257,7 +128417,7 @@ export declare class AudioContextManager {
     private readonly handleStateChange;
     constructor(options?: AudioContextManagerOptions, 
     /** @internal Builds and installs an owning AudioSystem's replacement route. */
-    replaceManagedRoutes?: ((context: AudioContextLike) => void) | undefined);
+    prepareManagedRoutes?: ((context: AudioContextLike, ports: Map<AudioNode, AudioNode>) => AudioContextRouteChange) | undefined);
     private ensureAudioSession;
     private ensurePlaybackRouting;
     private pauseAirplayBridge;
@@ -128265,9 +128425,11 @@ export declare class AudioContextManager {
     get context(): AudioContextLike;
     /**
      * Replace the managed context with one supplied by the caller. State
-     * tracking and visibility handling move to the borrowed context. Nodes
-     * built on the previous context keep using it. On disposal, the manager
-     * closes any context it created and leaves supplied contexts with their callers.
+     * tracking, visibility handling, and Aura audio sources and emitters on
+     * the previous context move together. Incompatible borrowed nodes or
+     * media-element inputs reject the switch without changing the old graph.
+     * Raw Web Audio nodes cannot be moved; reacquire exposed Aura nodes after
+     * a successful switch. On disposal the manager closes only its own context.
      *
      * @example
      * import { AudioContextManager, type AudioContextLike } from "@aura3d/engine/audio";
@@ -128359,13 +128521,15 @@ export declare class AudioListener {
     position: Vec3Like;
     forward: Vec3Like;
     up: Vec3Like;
-    private readonly context?;
+    private context?;
+    private untrack?;
     private masterGain?;
     private masterVolumeRef;
     private masterFilter?;
     private lastTransformTime?;
     private timeDeltaRef;
     constructor(options?: AudioListenerOptions);
+    private trackContext;
     /**
      * The master input: connect sounds here (or pass `listener` to `AudioSource`
      * / `PositionalEmitter`) so the master volume and master filter apply to
@@ -128549,7 +128713,7 @@ export declare class AudioMixer {
         readonly errors?: readonly string[];
     }): AudioMixerEvidence;
     /** @internal Rebuild a mixer's managed bus routes in another context. */
-    copyToContext(context: AudioContextLike): AudioMixer;
+    copyToContext(context: AudioContextLike, ports?: Map<AudioNode, AudioNode>): AudioMixer;
     dispose(): void;
 }
 export interface AudioMixerBusEvidence {
@@ -128597,6 +128761,7 @@ export declare function createAudioMixerEvidence(mixer: AudioMixer, options?: {
 ```ts
 import type { AudioClip } from "./AudioClip.js";
 import type { AudioContextLike } from "./AudioContextManager.js";
+import { type AudioContextRouteChange } from "./audioContextRoutes.js";
 /** What feeds an `AudioSource`: a decoded clip, or an input the source does not transport. */
 export type AudioSourceInputKind = "empty" | "buffer" | "media-element" | "media-stream" | "node";
 export type AudioSourceState = "idle" | "playing" | "paused" | "stopped";
@@ -128672,10 +128837,11 @@ export interface AudioSourceOptions {
 }
 /** A reusable decoded-buffer voice. It does not own or close its context, destination or clip. */
 export declare class AudioSource {
-    private readonly options;
+    private options;
     clip?: AudioClip;
-    readonly gain: GainNode;
-    private readonly destination;
+    private gainRef;
+    private destination;
+    private untrack?;
     private stateRef;
     private node?;
     private activeClip?;
@@ -128703,6 +128869,7 @@ export declare class AudioSource {
     private rateAutomated;
     private filtersRef;
     private external?;
+    private stream?;
     private inputKindRef;
     /**
      * Start playing whenever a clip is assigned with `setClip`.
@@ -128730,7 +128897,11 @@ export declare class AudioSource {
      * source.onEnded = () => nextTrack();
      */
     onEnded?: () => void;
-    constructor(options: AudioSourceOptions);
+    constructor(options: AudioSourceOptions, trackContext?: boolean);
+    get gain(): GainNode;
+    private trackContext;
+    /** @internal Prepare a replacement voice without touching the current graph. */
+    prepareContextChange(context: AudioContextLike, ports: ReadonlyMap<AudioNode, AudioNode>, output?: AudioNode): AudioContextRouteChange;
     /**
      * False when the input is a media element, a media stream or an external
      * node: `play()`, `pause()` and `stop()` then leave the input alone, because
@@ -128909,6 +129080,7 @@ export declare class AudioSource {
     fade(from: number, to: number, durationSeconds: number): void;
     setVolume(value: number): void;
     dispose(): void;
+    private bindEnded;
     /** First node of the path into the gain: the first filter, or the gain itself. */
     private chainHead;
     private filterLinks;
@@ -129139,9 +129311,10 @@ export interface PositionalEmitterEvidence {
 export declare class PositionalEmitter {
     private readonly options;
     readonly source: AudioSource;
-    readonly spatial: SpatialAudio | undefined;
-    private readonly filter;
-    private readonly spatializationError?;
+    private spatialRef;
+    private filter;
+    private spatializationError?;
+    private untrack?;
     private readonly baseVolume;
     private positionRef;
     private velocityRef;
@@ -129158,6 +129331,9 @@ export declare class PositionalEmitter {
     private authoredRate;
     private appliedRate;
     constructor(options: PositionalEmitterOptions);
+    get spatial(): SpatialAudio | undefined;
+    private createSpatialRoute;
+    private trackContext;
     /**
      * Direction of the cone axis.
      *
@@ -134131,7 +134307,7 @@ export type { PointerCaptureTargetLike, TouchActionStyleLike, TouchActionTargetL
 export { VirtualTouchJoystick, sampleVirtualTouchJoystickFixture } from "./VirtualTouchControls.js";
 export type { VirtualJoystickConfig, VirtualTouchJoystickSnapshot, VirtualTouchPoint } from "./VirtualTouchControls.js";
 export { WebXRSessionController } from "./WebXRSessionController.js";
-export type { A3DXRFrameLike, A3DXRDepthSensingOptions, A3DXRDepthInformationLike, A3DXREventLike, A3DXRHandedness, A3DXRHandLike, A3DXRHitTestResultLike, A3DXRHitTestSourceLike, A3DXRInputSourceLike, A3DXRJointSample, A3DXRLightEstimateLike, A3DXRNumericArray, A3DXRPlaneLike, A3DXRPointLike, A3DXRPoseLike, A3DXRReferenceSpaceLike, A3DXRReferenceSpaceType, A3DXRSessionInit, A3DXRSessionLike, A3DXRSessionMode, A3DXRSystemLike, A3DXRTransformLike, A3DXRViewerPoseLike, A3DXRViewLike, A3DXRViewportLike, A3DXRWebGLLayerLike, WebXRCameraSample, WebXRCapabilityReport, WebXRControllerSample, WebXRDepthSample, WebXRFrameSample, WebXRHandSample, WebXRHitTestSample, WebXRJointSample, WebXRLightSample, WebXRPlaneSample, WebXRSessionControllerOptions, WebXRSessionStartResult } from "./WebXRSessionController.js";
+export type { A3DXRFrameLike, A3DXRDepthSensingOptions, A3DXRDepthInformationLike, A3DXREventLike, A3DXRHandedness, A3DXRHandLike, A3DXRHitTestResultLike, A3DXRHitTestSourceLike, A3DXRInputSourceLike, A3DXRJointSample, A3DXRLightEstimateLike, A3DXRNumericArray, A3DXRPlaneLike, A3DXRPointLike, A3DXRPoseLike, A3DXRReferenceSpaceLike, A3DXRReferenceSpaceType, A3DXRSessionInit, A3DXRSessionLike, A3DXRSessionMode, A3DXRSystemLike, A3DXRTransformLike, A3DXRViewerPoseLike, A3DXRViewLike, A3DXRViewportLike, A3DXRWebGLLayerLike, WebXRCameraSample, A3DXRAnchorLike, WebXRAnchorHandle, WebXRAnchorSample, WebXRCapabilityReport, WebXRControllerSample, WebXRDepthSample, WebXRFrameSample, WebXRHandSample, WebXRHitTestSample, WebXRJointSample, WebXRLightSample, WebXRPlaneSample, WebXRSessionControllerOptions, WebXRSessionStartResult } from "./WebXRSessionController.js";
 export * from "./GamepadInput.js";
 export * from "./GestureControls.js";
 //# sourceMappingURL=index.d.ts.map
@@ -135124,6 +135300,7 @@ export interface A3DXRFrameLike {
     }) | null | undefined;
     getViewerPose?(referenceSpace: unknown): A3DXRViewerPoseLike | null | undefined;
     readonly detectedPlanes?: Iterable<A3DXRPlaneLike>;
+    readonly trackedAnchors?: Iterable<A3DXRAnchorLike>;
     getDepthInformation?(view: A3DXRViewLike): A3DXRDepthInformationLike | null | undefined;
     getLightEstimate?(probe: unknown): A3DXRLightEstimateLike | null | undefined;
 }
@@ -135136,6 +135313,11 @@ export interface A3DXRHitTestResultLike {
     readonly position?: A3DXRPointLike;
     readonly normal?: A3DXRPointLike;
     getPose?(baseSpace: unknown): A3DXRPoseLike | null | undefined;
+    createAnchor?(): Promise<A3DXRAnchorLike>;
+}
+export interface A3DXRAnchorLike {
+    readonly anchorSpace: unknown;
+    delete(): void;
 }
 export interface A3DXRPoseLike {
     readonly transform?: A3DXRTransformLike;
@@ -135184,6 +135366,11 @@ export interface WebXRControllerSample {
     readonly triggerPressed: boolean;
     readonly squeezePressed: boolean;
     readonly primaryValue: number;
+    readonly buttons?: readonly {
+        readonly value: number;
+        readonly pressed: boolean;
+        readonly touched: boolean;
+    }[];
     readonly axes: readonly number[];
     readonly targetRayMatrix: readonly number[] | null;
     readonly gripMatrix: readonly number[] | null;
@@ -135241,6 +135428,15 @@ export interface WebXRControllerSample {
 export interface WebXRHitTestSample {
     readonly position: readonly [number, number, number];
     readonly normal: readonly [number, number, number];
+    readonly matrix?: readonly number[];
+}
+export interface WebXRAnchorHandle {
+    readonly id: number;
+    delete(): void;
+}
+export interface WebXRAnchorSample {
+    readonly id: number;
+    readonly matrix: readonly number[] | null;
 }
 export interface WebXRJointSample {
     readonly position: readonly [number, number, number] | null;
@@ -135279,6 +135475,7 @@ export interface WebXRDepthSample {
     readonly texture: unknown | null;
     readonly textureType: string | null;
     readonly imageIndex: number | null;
+    readonly dataFormat?: A3DXRSessionLike["depthDataFormat"];
 }
 export interface WebXRLightSample {
     readonly direction: readonly [number, number, number] | null;
@@ -135307,6 +135504,7 @@ export interface WebXRFrameSample {
     readonly hands: readonly WebXRHandSample[];
     readonly camera: WebXRCameraSample;
     readonly planes: readonly WebXRPlaneSample[];
+    readonly anchors?: readonly WebXRAnchorSample[];
     readonly depth: readonly WebXRDepthSample[];
     readonly light: WebXRLightSample | null;
     readonly capabilities: WebXRCapabilityReport;
@@ -135341,6 +135539,9 @@ export declare class WebXRSessionController {
     private nextSourceId;
     private readonly planeIds;
     private nextPlaneId;
+    private nextAnchorId;
+    private readonly anchors;
+    private readonly hits;
     private generation;
     private starting;
     private disposed;
@@ -135377,6 +135578,9 @@ export declare class WebXRSessionController {
     private releaseLease;
     start(): Promise<WebXRSessionStartResult>;
     private clearOwned;
+    private deleteAnchor;
+    /** Create an anchor from a hit on the current native frame, while the frame is active. */
+    createAnchor(hit: WebXRHitTestSample): Promise<WebXRAnchorHandle>;
     sampleFrame(frame?: A3DXRFrameLike, hitTestSource?: unknown, gpuDepth?: (view: A3DXRViewLike) => A3DXRDepthInformationLike | null | undefined): WebXRFrameSample;
     end(): Promise<void>;
     dispose(): Promise<void>;
@@ -139245,6 +139449,10 @@ export declare function productionPrimitiveSpecularOptions(spec: AuraPrimitiveNo
     specularColorFactor?: readonly [number, number, number];
     dispersion?: number;
 } | undefined;
+export declare function productionPrimitiveDiffuseTransmissionOptions(spec: AuraPrimitiveNode["material"]): {
+    diffuseTransmissionFactor: number;
+    diffuseTransmissionColorFactor?: readonly [number, number, number];
+} | undefined;
 /** glTF MASK semantics: `alphaCutoff` (default 0.5) discards below it; `alphaCutoff` alone implies mask. */
 export declare function productionPrimitiveAlphaCutoff(node: AuraPrimitiveNode): number;
 /**
@@ -141889,6 +142097,8 @@ import { createAuraXRRuntime } from "./xrRuntime.js";
 import { attachXRSceneHelpers, createXRSceneHelpers } from "./XRSceneHelpers.js";
 import { createXRInputRig } from "./XRInputRig.js";
 import { attachXREstimatedLight, createXREstimatedLight } from "./XREstimatedLight.js";
+import { attachXRPlaneMeshes } from "./XRPlaneMeshes.js";
+import { readXRDepthMeters } from "./xrDepth.js";
 /**
  * threejs-parity SC-04: WebXR entry points. `xr.button()` is three's
  * `VRButton`/`ARButton`; `app.xr` is the session runtime. The unit suite uses fake
@@ -141900,6 +142110,31 @@ export declare const xr: Readonly<{
     createRuntime: typeof createAuraXRRuntime;
     createSceneHelpers: typeof createXRSceneHelpers;
     attachSceneHelpers: typeof attachXRSceneHelpers;
+    /**
+     * Draw detected AR planes as mutable meshes, updated before the scene renders.
+     *
+     * @example
+     * import { createAuraApp, scene, xr } from "@aura3d/engine";
+     *
+     * const app = createAuraApp(document.querySelector("canvas")!, { scene: scene() });
+     * xr.attachPlaneMeshes(app.xr!, { nodes: app.nodes });
+     * await app.xr!.enter("immersive-ar", { planeDetection: true });
+     */
+    attachPlaneMeshes: typeof attachXRPlaneMeshes;
+    /**
+     * Query calibrated CPU depth at normalized WebXR view coordinates (top-left origin).
+     * Returns null for invalid or missing samples, including GPU-only depth.
+     *
+     * @example
+     * import { createAuraApp, scene, xr } from "@aura3d/engine";
+     *
+     * const app = createAuraApp(document.querySelector("canvas")!, { scene: scene() });
+     * app.xr?.on("pose", (event) => {
+     *   if (!event) return;
+     *   for (const eye of event.sample.depth) console.log(eye.eye, xr.readDepthMeters(eye, 0.5, 0.5));
+     * });
+     */
+    readDepthMeters: typeof readXRDepthMeters;
     /**
      * Scene nodes that follow the XR controllers and hands: a grip node and a
      * target-ray node per controller and 25 joint nodes per hand, with optional
@@ -141955,10 +142190,12 @@ export { createAuraXRRuntime } from "./xrRuntime.js";
 export type { AuraXRLayerConstructor, AuraXRLayerInit, AuraXRRuntimeOptions, AuraXRWebGLBindingConstructor } from "./xrRuntime.js";
 export { attachXRSceneHelpers, createXRSceneHelpers } from "./XRSceneHelpers.js";
 export type { AuraXRSceneHelperOptions, AuraXRSceneHelpers, AuraXRVisual } from "./XRSceneHelpers.js";
+export type { AuraXRPlaneMeshOptions } from "./XRPlaneMeshes.js";
+export type { AuraXRHandSkin } from "./XRHandSkin.js";
 export { createXRInputRig, XR_HAND_JOINT_NAMES } from "./XRInputRig.js";
 export { attachXREstimatedLight, createXREstimatedLight, resolveXRLightEstimate } from "./XREstimatedLight.js";
 export type { AuraXREstimatedLight, AuraXREstimatedLightOptions, AuraXRLightEstimate, AuraXRLightTarget } from "./XREstimatedLight.js";
-export type { AuraXRControllerModelOptions, AuraXRHandJointName, AuraXRHandModelOptions, AuraXRInputEvent, AuraXRInputRig, AuraXRInputRigOptions, AuraXRInputSlot, AuraXRInputSlotEventMap, AuraXRNodeRegistryLike, AuraXRPointerOptions } from "./XRInputRig.js";
+export type { AuraXRControllerModelOptions, AuraXRControllerProfile, AuraXRControllerResponse, AuraXRHandJointName, AuraXRHandModelOptions, AuraXRInputEvent, AuraXRInputRig, AuraXRInputRigOptions, AuraXRInputSlot, AuraXRInputSlotEventMap, AuraXRNodeRegistryLike, AuraXRPointerOptions } from "./XRInputRig.js";
 export { createXRButton } from "./xrButton.js";
 export type { AuraXRButtonDocumentLike, AuraXRButtonElementLike, AuraXRButtonHandle, AuraXRButtonLabels, AuraXRButtonOptions, AuraXRButtonState } from "./xrButton.js";
 export { applyXRViewOverride, getXRViewCamera, setXRViewCamera } from "./xrViewOverride.js";
@@ -142086,16 +142323,55 @@ export declare function createXRSceneHelpers(options?: AuraXRSceneHelperOptions)
  * end; a subsequent pose recreates tracked visuals.
  */
 export declare function attachXRSceneHelpers(runtime: AuraXRRuntime, options?: AuraXRSceneHelperOptions): AuraXRSceneHelpers;
+export declare function quaternionFromMatrix(m: readonly number[]): readonly [number, number, number, number];
+export declare function quaternionToEuler(q: readonly [number, number, number, number]): readonly [number, number, number];
 //# sourceMappingURL=XRSceneHelpers.d.ts.map
+```
+
+### `./dist/engine/agent-api/xr/XRPlaneMeshes.d.ts`
+
+```ts
+import type { AuraMaterialSpec } from "../nodes/types.js";
+import type { AuraXRNodeRegistryLike } from "./XRInputRig.js";
+import { type AuraXRSceneHelpers } from "./XRSceneHelpers.js";
+import type { AuraXRRuntime } from "./types.js";
+export interface AuraXRPlaneMeshOptions {
+    readonly nodes: AuraXRNodeRegistryLike;
+    readonly id?: string;
+    readonly material?: AuraMaterialSpec;
+}
+export declare function attachXRPlaneMeshes(runtime: AuraXRRuntime, options: AuraXRPlaneMeshOptions): AuraXRSceneHelpers;
+//# sourceMappingURL=XRPlaneMeshes.d.ts.map
+```
+
+### `./dist/engine/agent-api/xr/XRHandSkin.d.ts`
+
+```ts
+import type { AnimationPose } from "../../../animation/index.js";
+import type { WebXRHandSample } from "../../../input/index.js";
+import type { AuraAssetRef } from "../nodes/types.js";
+import type { AuraXRHandJointName } from "./XRInputRig.js";
+export interface AuraXRHandSkin {
+    /** A metre-scale skinned GLB in the XR hand joint coordinate convention. */
+    readonly asset: AuraAssetRef<"model">;
+    /** Exact GLB bone names and their parent joint. Omit parent for a bone rooted in reference space. */
+    readonly bones: Readonly<Partial<Record<AuraXRHandJointName, {
+        readonly name: string;
+        readonly parent?: AuraXRHandJointName;
+    }>>>;
+}
+export declare function resolveXRHandSkinPose(skin: AuraXRHandSkin, hand: WebXRHandSample): AnimationPose | undefined;
+//# sourceMappingURL=XRHandSkin.d.ts.map
 ```
 
 ### `./dist/engine/agent-api/xr/XRInputRig.d.ts`
 
 ```ts
 import type { A3DXRHandedness, A3DXRInputSourceLike, WebXRControllerSample, WebXRFrameSample } from "../../../input/index.js";
-import type { AuraNodeBuilder } from "../nodes/builder.js";
-import type { AuraColor, AuraRuntimeNodeHandle, AuraSceneNode } from "../nodes/types.js";
+import { AuraNodeBuilder } from "../nodes/builder.js";
+import type { AuraColor, AuraRuntimeNodeHandle, AuraSceneNode, AuraVec3 } from "../nodes/types.js";
 import type { AuraXRRuntime } from "./types.js";
+import { type AuraXRHandSkin } from "./XRHandSkin.js";
 /**
  * The 25 hand joints of the WebXR Hand Input specification, in specification order.
  * Also available as `xr.handJointNames`.
@@ -142190,6 +142466,20 @@ export interface AuraXRInputSlotEventMap {
 export interface AuraXRControllerModelOptions {
     readonly color?: AuraColor;
 }
+export interface AuraXRControllerProfile {
+    /** Build a scene subtree from admitted assets. Give its response nodes runtime ids derived from id. */
+    readonly build: (id: string, handedness: A3DXRHandedness) => AuraSceneNode | AuraNodeBuilder<AuraSceneNode>;
+    readonly responses?: readonly AuraXRControllerResponse[];
+}
+export interface AuraXRControllerResponse {
+    /** Suffix of the response node id, relative to the profile model id. Omit to target the model root. */
+    readonly node?: string;
+    readonly input: "axis" | "button" | "pressed" | "touched";
+    readonly index: number;
+    readonly position?: readonly [AuraVec3, AuraVec3];
+    readonly rotation?: readonly [AuraVec3, AuraVec3];
+    readonly visibleWhenActive?: boolean;
+}
 /**
  * Choices for the default pointer ray.
  *
@@ -142243,10 +142533,14 @@ export interface AuraXRInputRigOptions {
      * the user's actual device. Defaults to false.
      */
     readonly controllerModels?: boolean | AuraXRControllerModelOptions;
+    /** Authored models keyed by WebXR profile id, matched in the browser's preference order. */
+    readonly controllerProfiles?: Readonly<Record<string, AuraXRControllerProfile>>;
     /** Put a thin ray along -Z under each target-ray node. Defaults to false. */
     readonly pointers?: boolean | AuraXRPointerOptions;
     /** Put a sphere on every hand joint, sized by the joint's reported radius. Defaults to false. */
     readonly handModels?: boolean | AuraXRHandModelOptions;
+    /** Optional skinned GLBs driven by local joint transforms. Sphere models remain a fallback when enabled. */
+    readonly handSkins?: Readonly<Partial<Record<"left" | "right", AuraXRHandSkin>>>;
     /** Distance in metres between thumb tip and index finger tip below which a pinch starts. Defaults to 0.015. */
     readonly pinchDistance?: number;
 }
@@ -142533,7 +142827,7 @@ export declare function resolveXRView(view: A3DXRViewLike, viewport: {
 ### `./dist/engine/agent-api/xr/types.d.ts`
 
 ```ts
-import type { A3DXRDepthSensingOptions, A3DXRInputSourceLike, A3DXRTransformLike, WebXRFrameSample } from "../../../input/index.js";
+import type { A3DXRDepthSensingOptions, A3DXRInputSourceLike, A3DXRTransformLike, WebXRAnchorHandle, WebXRFrameSample, WebXRHitTestSample } from "../../../input/index.js";
 export type AuraXRMode = "inline" | "immersive-vr" | "immersive-ar";
 export type AuraXREventName = keyof AuraXREventMap;
 export type AuraXRSessionProvenance = "injected" | "navigator";
@@ -142543,12 +142837,18 @@ export interface AuraXRSessionInit {
     readonly referenceSpace?: "viewer" | "local" | "local-floor" | "bounded-floor" | "unbounded";
     /** Whether to request a hit-test source in viewer space. */
     readonly hitTest?: boolean;
+    /** Request detected plane polygons and poses. */
+    readonly planeDetection?: boolean;
+    /** Request native anchors. Also request hitTest to place anchors from a hit. */
+    readonly anchors?: boolean;
     /** Whether to request an estimated-light probe. */
     readonly lightEstimation?: boolean;
     /** Requested fixed foveation, between 0 and 1. Unavailable support is reported as a warning. */
     readonly foveation?: number;
     /** Request WebXR Layers composition when the renderer supports it. */
     readonly layers?: boolean;
+    /** Preferred presentation path. Unsupported preferences retain WebGL stereo or the existing flat renderer. */
+    readonly presentation?: "webgl-stereo" | "webgl-multiview" | "webgpu";
     /** Requests depth sensing with an explicit CPU/GPU usage and data-format preference. */
     readonly depthSensing?: A3DXRDepthSensingOptions;
 }
@@ -142608,18 +142908,25 @@ export interface AuraXREnterResult {
     readonly message?: string;
     readonly warnings: readonly string[];
     readonly provenance?: AuraXRSessionProvenance;
+    readonly presentation?: {
+        readonly requested: NonNullable<AuraXRSessionInit["presentation"]>;
+        readonly active: "webgl-stereo" | "flat";
+        readonly fallbackReason?: string;
+    };
     readonly capabilities?: {
         readonly hitTest: boolean;
         readonly lightEstimation: boolean;
         readonly foveation: boolean;
         readonly layers: boolean;
         readonly depthSensing: "not-requested" | "unavailable" | "unknown" | "cpu-optimized" | "gpu-optimized";
+        readonly enabledFeatures?: readonly string[];
     };
 }
 export interface AuraXRFrameEvent {
     /** XR high-resolution time in milliseconds. */
     readonly time: number;
     readonly viewCount: number;
+    /** Completion sample, without borrowed GPU depth textures. */
     readonly sample: WebXRFrameSample;
     readonly provenance: AuraXRSessionProvenance;
 }
@@ -142632,8 +142939,11 @@ export interface AuraXRFrameEvent {
 export interface AuraXRPoseEvent {
     /** XR high-resolution time in milliseconds. */
     readonly time: number;
+    /** Native GPU depth textures are borrowed only during this synchronous event. */
     readonly sample: WebXRFrameSample;
     readonly provenance: AuraXRSessionProvenance;
+    /** Call synchronously from the pose handler with a hit from this sample. The result's id matches subsequent anchor poses. */
+    readonly createAnchor?: (hit: WebXRHitTestSample) => Promise<WebXRAnchorHandle>;
 }
 export interface AuraXREventMap {
     readonly sessionstart: {
@@ -142643,7 +142953,7 @@ export interface AuraXREventMap {
     readonly sessionend: {
         readonly mode: AuraXRMode;
     };
-    readonly pose: AuraXRPoseEvent;
+    readonly pose?: AuraXRPoseEvent;
     readonly frame: AuraXRFrameEvent;
     readonly error: {
         readonly code: string;
@@ -142681,7 +142991,7 @@ export interface AuraXREventMap {
 export interface AuraXRRuntime {
     readonly isPresenting: boolean;
     readonly mode: AuraXRMode | null;
-    /** The most recent frame's controller, hand and pose sample; null before the first frame and after a reference-space reset until a new frame is sampled. */
+    /** Latest controller, hand and pose sample (without borrowed GPU textures). Null before the first frame or after a reference-space reset. */
     readonly lastSample: WebXRFrameSample | null;
     isSupported(mode?: AuraXRMode): Promise<boolean>;
     enter(mode?: AuraXRMode, init?: AuraXRSessionInit): Promise<AuraXREnterResult>;
@@ -144516,9 +144826,9 @@ import { AuraNodeBuilder } from "./builder.js";
 import type { AuraBatchedNode, AuraColor, AuraMaterialSpec, AuraRuntimeNodeHandle } from "./types.js";
 import { BatchedMeshState } from "./batchedState.js";
 export { BatchedMeshState, batchedStateFor, batchedStateForNode, registerBatchedState } from "./batchedState.js";
-export type { AuraBatchedGeometryInput, AuraBatchedMemberReference, AuraBatchedMemberTarget, AuraBatchedMeshMode } from "./batchedState.js";
+export type { AuraBatchedGeometryInput, AuraBatchedMemberReference, AuraBatchedMemberTarget, AuraBatchedMeshMode, AuraBatchedSortCamera, AuraBatchedSortEntry, AuraBatchedSortFunction, AuraInstanceLodConfig, AuraInstanceLodLevel, AuraInstanceMorphInput, AuraInstanceMorphOutput, AuraResolvedInstanceLodLevel } from "./batchedState.js";
 export { registerBatchedDrawShader } from "../../../rendering/index.js";
-import type { AuraBatchedGeometryInput, AuraBatchedMemberTarget, AuraBatchedMeshMode } from "./batchedState.js";
+import type { AuraBatchedGeometryInput, AuraBatchedMemberTarget, AuraBatchedMeshMode, AuraBatchedSortCamera, AuraBatchedSortFunction, AuraInstanceLodConfig, AuraInstanceMorphInput, AuraInstanceMorphOutput, AuraResolvedInstanceLodLevel } from "./batchedState.js";
 export interface AuraBatchedEmitReport {
     readonly mode: "multi-draw" | "loop" | "instanced";
     readonly geometries: number;
@@ -144532,12 +144842,7 @@ export declare function resolveBatchedMode(state: BatchedMeshState, node: AuraBa
     readonly mode: "multi-draw" | "loop" | "instanced";
     readonly fallbackReason?: string;
 };
-/**
- * Build logical items and keep the optional packed generation alive. The
- * caller owns the returned lease until all backend work has completed, or must
- * release it immediately when the items are discarded or submission fails.
- */
-export declare function createBatchedLoopItems(state: BatchedMeshState, node: AuraBatchedNode, nodeWorld: ArrayLike<number>, material: RenderItem["material"], mountOwner?: object, readLiveNodeWorld?: () => ArrayLike<number> | undefined, allowUnpackedFallback?: boolean, submissionIntent?: "loop" | "multi-draw"): {
+export declare function createBatchedLoopItems(state: BatchedMeshState, node: AuraBatchedNode, nodeWorld: ArrayLike<number>, material: RenderItem["material"], mountOwner?: object, readLiveNodeWorld?: () => ArrayLike<number> | undefined, allowUnpackedFallback?: boolean, submissionIntent?: "loop" | "multi-draw", sortCamera?: AuraBatchedSortCamera): {
     readonly items: readonly RenderItem[];
     readonly lease?: PackedGeometryLease;
     release(): void;
@@ -144557,6 +144862,10 @@ export interface AuraBatchedMeshOptions {
     readonly material?: AuraMaterialSpec;
     /** "auto" uses combined WebGL2 when eligible and falls back on unsupported inputs. */
     readonly multiDraw?: AuraBatchedMeshMode;
+    /** Whether live members are sorted before submission (three.js `BatchedMesh.sortObjects`, default `true`). */
+    readonly sortObjects?: boolean;
+    /** Whether each member is frustum-culled individually (three.js `BatchedMesh.perObjectFrustumCulled`, default `true`). */
+    readonly perObjectFrustumCulled?: boolean;
     readonly name?: string;
     readonly geometries?: readonly AuraBatchedGeometryInput[];
 }
@@ -144704,8 +145013,34 @@ export declare class AuraBatchedMeshHandle extends AuraNodeBuilder<AuraBatchedNo
     setColorAt(index: AuraBatchedMemberTarget, color: AuraColor | readonly number[]): this;
     getColorAt(index: AuraBatchedMemberTarget, out?: number[]): number[];
     setVisibleAt(index: AuraBatchedMemberTarget, visible: boolean): this;
+    /** Set per-instance morph target influences. */
+    setMorphAt(index: AuraBatchedMemberTarget, morph: AuraInstanceMorphInput): this;
+    /** Read per-instance morph target influences. */
+    getMorphAt(index: AuraBatchedMemberTarget, out?: AuraInstanceMorphOutput): Float32Array | number[] | undefined;
+    /** Configure per-instance LOD geometry levels and optional hysteresis. */
+    setLodLevels(config: AuraInstanceLodConfig | null): this;
+    /** Configured per-instance LOD levels sorted by ascending `maxDistance`. */
+    get lodLevels(): readonly AuraResolvedInstanceLodLevel[];
+    /** Assign a specific LOD level index to a live member. */
+    setLodAt(index: AuraBatchedMemberTarget, levelIndex: number): this;
+    /** Read the active LOD level index for a live member. */
+    getLodAt(index: AuraBatchedMemberTarget): number;
+    /** Update every live member's LOD level based on distance to `cameraPosition`. */
+    updateLodForCamera(cameraPosition: readonly [number, number, number], nodeWorldMatrix?: ArrayLike<number>): number;
     deleteInstance(index: AuraBatchedMemberTarget): this;
     get count(): number;
+    /** Whether live members are sorted before submission (three.js `BatchedMesh.sortObjects`). */
+    get sortObjects(): boolean;
+    set sortObjects(value: boolean);
+    /** Whether each member is frustum-culled individually (three.js `BatchedMesh.perObjectFrustumCulled`). */
+    get perObjectFrustumCulled(): boolean;
+    set perObjectFrustumCulled(value: boolean);
+    /** Active custom member sort function, or `null` for default depth sorting. */
+    get customSort(): AuraBatchedSortFunction | null;
+    /** Set or clear a custom in-place member sort function (three.js `BatchedMesh.setCustomSort`). */
+    setCustomSort(fn: AuraBatchedSortFunction | null): this;
+    /** Return live member slots in their resolved cull + sort order for the given camera/view. */
+    getSortedSlots(camera?: AuraBatchedSortCamera): number[];
     /** three.js `instanceMatrix.needsUpdate`-style explicit flush (uploads are per-frame already). */
     set needsUpdate(v: boolean);
     /** Union bounding sphere over live instances (three.js `computeBoundingSphere`). */
@@ -144731,7 +145066,7 @@ export declare const batched: {
 
 ```ts
 import { BatchedGeometryPool, DrawDataTexture, Geometry } from "../../../rendering/index.js";
-import type { Bounds3, PackedGeometryEntry } from "../../../rendering/index.js";
+import type { Bounds3, MorphTargetDelta, PackedGeometryEntry } from "../../../rendering/index.js";
 import type { AuraBatchedNode, AuraBuiltinPrimitive, AuraColor, AuraMaterialSpec, AuraPrimitiveParams } from "./types.js";
 import type { AuraCustomGeometrySpec } from "../RootGeometry.js";
 /**
@@ -144754,6 +145089,54 @@ export type AuraBatchedGeometryInput = Geometry | AuraBuiltinPrimitive | AuraCus
     readonly params?: AuraPrimitiveParams;
 };
 export type AuraBatchedMeshMode = "auto" | "multi-draw" | "loop" | "instanced";
+/** Camera/view descriptor passed to `BatchedMeshState.orderedLiveSlots` and custom sort callbacks. */
+export interface AuraBatchedSortCamera {
+    readonly position?: readonly [number, number, number];
+    /** Column-major 4x4 view matrix (world → view). */
+    readonly viewMatrix?: ArrayLike<number>;
+    /** Column-major 4x4 view-projection matrix (world → clip), used for per-object frustum culling. */
+    readonly viewProjectionMatrix?: ArrayLike<number>;
+    /** Optional parent node world matrix (column-major 4x4) composed before member local matrices. */
+    readonly nodeWorldMatrix?: ArrayLike<number>;
+    /** When `true`, default sort orders back-to-front (transparent); otherwise front-to-back (opaque). */
+    readonly transparent?: boolean;
+}
+/** Sortable member record matching three.js `BatchedMesh.setCustomSort` entry shape. */
+export interface AuraBatchedSortEntry {
+    /** Public instance slot index returned by `addInstance`. */
+    readonly id: number;
+    /** Never-reused lifetime member identity. */
+    readonly memberId: number;
+    /** Registered geometry ID for this member. */
+    readonly geometryId: number;
+    /** View-space depth (positive = farther) or squared camera distance; writable by custom sorters. */
+    z: number;
+}
+/** In-place member sorter matching three.js `BatchedMesh.setCustomSort(fn)`. */
+export type AuraBatchedSortFunction = (list: AuraBatchedSortEntry[], camera: AuraBatchedSortCamera) => void;
+/** Input for `setMorphAt`: a weight array, a three.js-like `{ morphTargetInfluences }` object, or `null` to clear. */
+export type AuraInstanceMorphInput = readonly number[] | Float32Array | {
+    readonly morphTargetInfluences?: readonly number[] | Float32Array | null;
+} | null;
+/** Output target for `getMorphAt`: a mutable array, a `Float32Array`, or a three.js-like `{ morphTargetInfluences }` object. */
+export type AuraInstanceMorphOutput = Float32Array | number[] | {
+    morphTargetInfluences?: number[];
+};
+/** One per-instance LOD level: geometry and maximum camera distance (inclusive). */
+export interface AuraInstanceLodLevel {
+    readonly geometry: AuraBatchedGeometryInput;
+    readonly maxDistance: number;
+}
+/** Per-instance LOD configuration with optional hysteresis band (world units) to prevent popping. */
+export interface AuraInstanceLodConfig {
+    readonly levels: readonly AuraInstanceLodLevel[];
+    readonly hysteresis?: number;
+}
+/** Resolved per-instance LOD level stored inside `BatchedMeshState`. */
+export interface AuraResolvedInstanceLodLevel {
+    readonly geometryId: number;
+    readonly maxDistance: number;
+}
 /** 5.4: plain-data copy of a `BatchedMeshState` sent to a render worker (see `BatchedMeshState.toWorkerSnapshot`). */
 export interface BatchedMeshStateSnapshot {
     readonly kind: "aura-worker-batched-state";
@@ -144773,6 +145156,12 @@ export interface BatchedMeshStateSnapshot {
     readonly alive: Uint8Array;
     readonly visible: Uint8Array;
     readonly count: number;
+    readonly sortObjects?: boolean;
+    readonly perObjectFrustumCulled?: boolean;
+    readonly morphInfluences?: readonly (Float32Array | null)[];
+    readonly lodLevelIndices?: Int32Array;
+    readonly lodHysteresis?: number;
+    readonly lodLevels?: readonly AuraResolvedInstanceLodLevel[];
 }
 /**
  * Member identity has two layers (5.0 contract, BatchedMesh parity):
@@ -144848,6 +145237,8 @@ export interface BatchedLoopMemberSnapshot {
     readonly indexBuffer: Geometry["indexBuffer"];
     readonly indexRevision?: number;
 }
+/** Convert packed flat `Geometry.morphTargets` channels into `MorphTargetDelta[]` for rendering/bounds. */
+export declare function geometryMorphTargetsToDeltas(geometry: Geometry): readonly MorphTargetDelta[];
 /** Allocate a batch ID that has not already belonged to an authored or registered state. */
 export declare function allocBatchedStateId(): string;
 /** Shared identity row — also used by the batched emit path for the node-model slot. */
@@ -144910,6 +145301,11 @@ export declare class BatchedMeshState {
     private readonly queryMemberIds;
     private readonly queryMemberSlots;
     private readonly loopMemberIds;
+    private readonly morphInfluences;
+    private readonly lodLevelIndices;
+    private readonly baseGeometryIds;
+    private lodTable;
+    private lodHysteresisValue;
     private readonly firstQueryMemberId;
     private readonly defaultLoopOwner;
     private readonly loopProducer;
@@ -144944,6 +145340,11 @@ export declare class BatchedMeshState {
     private boundsCache;
     private materialCache;
     private isDisposed;
+    /** Whether live members are sorted before submission (three.js `BatchedMesh.sortObjects`). */
+    sortObjects: boolean;
+    /** Whether each member is frustum-culled individually (three.js `BatchedMesh.perObjectFrustumCulled`). */
+    perObjectFrustumCulled: boolean;
+    private customSortFn;
     /** Textured-material upgrade owned by this state (see batched.ts `batchedTexturedMaterial`). */
     textureUpgrade: unknown;
     private readonly disposers;
@@ -144954,6 +145355,8 @@ export declare class BatchedMeshState {
         readonly mode?: AuraBatchedMeshMode;
         readonly maxVertices?: number;
         readonly maxIndices?: number;
+        readonly sortObjects?: boolean;
+        readonly perObjectFrustumCulled?: boolean;
     });
     /**
      * 5.4 worker transfer: a plain-data copy of this state (geometry inputs, slot liveness, matrices, colours, visibility),
@@ -144990,8 +145393,17 @@ export declare class BatchedMeshState {
     getMemberIdForLoopKey(key: object | undefined): number | undefined;
     private allocateQueryMemberId;
     private releaseQueryMemberId;
+    /** Active custom sort callback, or `null` when using the default depth sort. */
+    get customSort(): AuraBatchedSortFunction | null;
+    /** Set or clear a custom in-place member sort function (three.js `BatchedMesh.setCustomSort`). */
+    setCustomSort(fn: AuraBatchedSortFunction | null): this;
     /** Live, visible slot indices in submission order (draw rows in packed mode). */
     liveSlots(): number[];
+    /**
+     * Live, visible slot indices after optional per-object frustum culling and
+     * sorting (`sortObjects` / `customSort` / default depth order).
+     */
+    orderedLiveSlots(camera?: AuraBatchedSortCamera): number[];
     /**
      * Capture the logical inputs of a future synchronous loop before sorting,
      * callbacks or pool selection. Geometries remain borrowed and mutable;
@@ -145000,7 +145412,7 @@ export declare class BatchedMeshState {
      * state version is only an invalidation hint: the dense arrays are writable,
      * so consumers also need to compare the captured member values.
      */
-    captureLoopMembers(nodeWorld: ArrayLike<number>, nodeId?: string, node?: BatchedLoopNodeMetadata, mountOwner?: object, readLiveNodeWorld?: () => ArrayLike<number> | undefined): readonly BatchedLoopMemberSnapshot[];
+    captureLoopMembers(nodeWorld: ArrayLike<number>, nodeId?: string, node?: BatchedLoopNodeMetadata, mountOwner?: object, readLiveNodeWorld?: () => ArrayLike<number> | undefined, sortCamera?: AuraBatchedSortCamera): readonly BatchedLoopMemberSnapshot[];
     /** Number of registered geometries (deleted ids are not counted). */
     get geometryCount(): number;
     /** The registered geometry with the lowest id, or `undefined` when there is none. */
@@ -145059,6 +145471,38 @@ export declare class BatchedMeshState {
     setColorAt(target: AuraBatchedMemberTarget, color: AuraColor | readonly number[]): void;
     getColorAt(reference: AuraBatchedMemberTarget, out?: number[]): number[];
     setVisibleAt(target: AuraBatchedMemberTarget, visible: boolean): void;
+    /** True when at least one live slot has non-empty per-instance morph weights. */
+    hasAnyMorphInfluences(): boolean;
+    /**
+     * Set per-instance morph target influences (three.js `InstancedMesh.setMorphAt`).
+     * Accepts a weight array, `{ morphTargetInfluences }`, or `null` to clear.
+     */
+    setMorphAt(target: AuraBatchedMemberTarget, input: AuraInstanceMorphInput): void;
+    /**
+     * Read per-instance morph target influences (three.js `InstancedMesh.getMorphAt`).
+     * When `out` is `{ morphTargetInfluences }`, writes into `out.morphTargetInfluences`.
+     */
+    getMorphAt(reference: AuraBatchedMemberTarget, out?: AuraInstanceMorphOutput): Float32Array | number[] | undefined;
+    /** Internal fast-path accessor for per-slot morph weights (read-only view). */
+    morphInfluencesAt(slot: number): Float32Array | undefined;
+    /** Configured per-instance LOD levels sorted by ascending `maxDistance`. */
+    get lodLevels(): readonly AuraResolvedInstanceLodLevel[];
+    /**
+     * Configure per-instance LOD levels. Each level registers its geometry in this
+     * batch's pool; `updateLodForCamera` (or explicit `setLodAt`) switches each
+     * instance's active `geometryId` independently. Pass `null` to clear LOD.
+     */
+    setLodLevels(config: AuraInstanceLodConfig | null): this;
+    /** Explicitly assign a live instance to a configured LOD level index. */
+    setLodAt(target: AuraBatchedMemberTarget, levelIndex: number): void;
+    /** Current LOD level index for a live instance (0 when no LOD table is configured). */
+    getLodAt(reference: AuraBatchedMemberTarget): number;
+    /**
+     * Select each live instance's LOD level based on its world distance to
+     * `cameraPosition`, applying the configured hysteresis band. Returns the
+     * number of instances whose LOD level changed.
+     */
+    updateLodForCamera(cameraPosition: readonly [number, number, number], nodeWorldMatrix?: ArrayLike<number>): number;
     /** three.js `InstancedMesh.count` setter — clamps the instanced draw bound. */
     setCount(count: number): void;
     /**
@@ -145113,7 +145557,7 @@ export declare function batchedStateForNode(node: AuraBatchedNode): BatchedMeshS
  * bounds transformed by every live instance matrix.
  */
 import { AuraNodeBuilder } from "./builder.js";
-import { BatchedMeshState, type AuraBatchedGeometryInput } from "./batchedState.js";
+import { BatchedMeshState, type AuraBatchedGeometryInput, type AuraInstanceLodConfig, type AuraInstanceMorphInput, type AuraInstanceMorphOutput, type AuraResolvedInstanceLodLevel } from "./batchedState.js";
 import type { AuraBatchedNode, AuraColor, AuraMaterialSpec } from "./types.js";
 /** `instances.mesh` geometry input: pooled `Geometry`, builtin name, or custom spec. */
 export type AuraInstancedGeometryInput = AuraBatchedGeometryInput;
@@ -145184,6 +145628,20 @@ export declare class AuraInstancedMeshHandle extends AuraNodeBuilder<AuraBatched
     setColorAt(index: number, color: AuraColor | readonly number[]): this;
     getColorAt(index: number, out?: number[]): number[];
     setVisibleAt(index: number, visible: boolean): this;
+    /** Set per-instance morph target influences (three.js `InstancedMesh.setMorphAt`). */
+    setMorphAt(index: number, morph: AuraInstanceMorphInput): this;
+    /** Read per-instance morph target influences (three.js `InstancedMesh.getMorphAt`). */
+    getMorphAt(index: number, out?: AuraInstanceMorphOutput): Float32Array | number[] | undefined;
+    /** Configure per-instance LOD geometry levels and optional hysteresis. */
+    setLodLevels(config: AuraInstanceLodConfig | null): this;
+    /** Configured per-instance LOD levels sorted by ascending `maxDistance`. */
+    get lodLevels(): readonly AuraResolvedInstanceLodLevel[];
+    /** Assign a specific LOD level index to an instance. */
+    setLodAt(index: number, levelIndex: number): this;
+    /** Read the active LOD level index for an instance. */
+    getLodAt(index: number): number;
+    /** Update every live instance's LOD level based on distance to `cameraPosition`. */
+    updateLodForCamera(cameraPosition: readonly [number, number, number], nodeWorldMatrix?: ArrayLike<number>): number;
     /** three.js-style explicit flush — uploads are per-frame; bumps the store version. */
     set needsUpdate(v: boolean);
     /** Union bounding sphere: geometry bounds transformed by each live instance matrix. */
@@ -145881,6 +146339,15 @@ export declare const material: {
      * ```
      */
     readonly fabric: (options?: AuraMaterialSpec) => AuraMaterialSpec;
+    /** Bounded skin backlighting approximation, not screen-space diffusion. Optical distances are in millimetres. */
+    readonly skin: (options?: AuraMaterialSpec & {
+        readonly thicknessMm?: number;
+        readonly diffusionRadiusMm?: readonly [number, number, number];
+    }) => AuraMaterialSpec;
+    /** Directional highlight along the card tangent, with a separate soft sheen and masked depth writes. */
+    readonly hairCards: (options?: AuraMaterialSpec) => AuraMaterialSpec;
+    /** Directional weave response with grazing fuzz. Set anisotropyRotation in radians to orient the weave. */
+    readonly textile: (options?: AuraMaterialSpec) => AuraMaterialSpec;
     /**
      * A mirror-bright metal: `material.metal` with `roughness` 0.018, a near-white colour and `envMapIntensity` 2.
      * It shows almost nothing but reflections, so it needs an environment to reflect.
@@ -150783,7 +151250,7 @@ export declare function classicToonMaterial(options?: AuraClassicToonOptions): A
 ## @aura3d/engine/animation
 
 - Version: `5.9.0`
-- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=631689b7d1f5e66f5d638f7d49cad59f57213572835989b0b6ec76b2472b1b7b`
+- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=e13f4f1bb19329f5bfa5e8672597cd316b2aed7a12269f11b5990b3befce7acb`
 
 ### Export conditions
 
@@ -156174,7 +156641,7 @@ export declare function createThreeCompatAnimationDiagnostics(mixer: AnimationMi
 ## @aura3d/engine/assets
 
 - Version: `5.9.0`
-- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=631689b7d1f5e66f5d638f7d49cad59f57213572835989b0b6ec76b2472b1b7b`
+- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=e13f4f1bb19329f5bfa5e8672597cd316b2aed7a12269f11b5990b3befce7acb`
 
 ### Export conditions
 
@@ -157412,6 +157879,8 @@ export interface GLTFMorphTargetAsset {
     readonly positions: readonly (readonly [number, number, number])[];
     readonly normals: readonly (readonly [number, number, number])[];
     readonly tangents: readonly (readonly [number, number, number])[];
+    /** Per-vertex RGB or RGBA color deltas (`COLOR_0` morph target attribute). */
+    readonly colors?: readonly (readonly [number, number, number] | readonly [number, number, number, number])[];
 }
 /** Size and local-space bounding box of one mesh primitive. `indexCount` is 0 for a primitive without indices. */
 export interface GLTFGeometryAsset {
@@ -163675,7 +164144,7 @@ export { HDRLoaderThreeCompat as HDRLoader } from "./loaders/HDRLoader.js";
 ## @aura3d/engine/audio
 
 - Version: `5.9.0`
-- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=631689b7d1f5e66f5d638f7d49cad59f57213572835989b0b6ec76b2472b1b7b`
+- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=e13f4f1bb19329f5bfa5e8672597cd316b2aed7a12269f11b5990b3befce7acb`
 
 ### Export conditions
 
@@ -164190,6 +164659,7 @@ export declare function audioWaveformPeakRange(waveform: AudioWaveformData): {
 ### `./dist/audio/AudioContextManager.d.ts`
 
 ```ts
+import { type AudioContextRouteChange } from "./audioContextRoutes.js";
 export type AudioContextState = "locked" | "running" | "suspended" | "closed";
 export interface AudioContextLike {
     readonly state: AudioContextState | string;
@@ -164241,7 +164711,7 @@ export interface AirplayKeepaliveBridge {
 export declare class AudioContextManager {
     private readonly options;
     /** @internal Builds and installs an owning AudioSystem's replacement route. */
-    private readonly replaceManagedRoutes?;
+    private readonly prepareManagedRoutes?;
     private static sharedInstance;
     /** Shared page-wide `AudioContextManager` so multiple SFX/music subsystems share one `AudioContext`. */
     static shared(options?: AudioContextManagerOptions): AudioContextManager;
@@ -164287,7 +164757,7 @@ export declare class AudioContextManager {
     private readonly handleStateChange;
     constructor(options?: AudioContextManagerOptions, 
     /** @internal Builds and installs an owning AudioSystem's replacement route. */
-    replaceManagedRoutes?: ((context: AudioContextLike) => void) | undefined);
+    prepareManagedRoutes?: ((context: AudioContextLike, ports: Map<AudioNode, AudioNode>) => AudioContextRouteChange) | undefined);
     private ensureAudioSession;
     private ensurePlaybackRouting;
     private pauseAirplayBridge;
@@ -164295,9 +164765,11 @@ export declare class AudioContextManager {
     get context(): AudioContextLike;
     /**
      * Replace the managed context with one supplied by the caller. State
-     * tracking and visibility handling move to the borrowed context. Nodes
-     * built on the previous context keep using it. On disposal, the manager
-     * closes any context it created and leaves supplied contexts with their callers.
+     * tracking, visibility handling, and Aura audio sources and emitters on
+     * the previous context move together. Incompatible borrowed nodes or
+     * media-element inputs reject the switch without changing the old graph.
+     * Raw Web Audio nodes cannot be moved; reacquire exposed Aura nodes after
+     * a successful switch. On disposal the manager closes only its own context.
      *
      * @example
      * import { AudioContextManager, type AudioContextLike } from "@aura3d/engine/audio";
@@ -164389,13 +164861,15 @@ export declare class AudioListener {
     position: Vec3Like;
     forward: Vec3Like;
     up: Vec3Like;
-    private readonly context?;
+    private context?;
+    private untrack?;
     private masterGain?;
     private masterVolumeRef;
     private masterFilter?;
     private lastTransformTime?;
     private timeDeltaRef;
     constructor(options?: AudioListenerOptions);
+    private trackContext;
     /**
      * The master input: connect sounds here (or pass `listener` to `AudioSource`
      * / `PositionalEmitter`) so the master volume and master filter apply to
@@ -164579,7 +165053,7 @@ export declare class AudioMixer {
         readonly errors?: readonly string[];
     }): AudioMixerEvidence;
     /** @internal Rebuild a mixer's managed bus routes in another context. */
-    copyToContext(context: AudioContextLike): AudioMixer;
+    copyToContext(context: AudioContextLike, ports?: Map<AudioNode, AudioNode>): AudioMixer;
     dispose(): void;
 }
 export interface AudioMixerBusEvidence {
@@ -164627,6 +165101,7 @@ export declare function createAudioMixerEvidence(mixer: AudioMixer, options?: {
 ```ts
 import type { AudioClip } from "./AudioClip.js";
 import type { AudioContextLike } from "./AudioContextManager.js";
+import { type AudioContextRouteChange } from "./audioContextRoutes.js";
 /** What feeds an `AudioSource`: a decoded clip, or an input the source does not transport. */
 export type AudioSourceInputKind = "empty" | "buffer" | "media-element" | "media-stream" | "node";
 export type AudioSourceState = "idle" | "playing" | "paused" | "stopped";
@@ -164702,10 +165177,11 @@ export interface AudioSourceOptions {
 }
 /** A reusable decoded-buffer voice. It does not own or close its context, destination or clip. */
 export declare class AudioSource {
-    private readonly options;
+    private options;
     clip?: AudioClip;
-    readonly gain: GainNode;
-    private readonly destination;
+    private gainRef;
+    private destination;
+    private untrack?;
     private stateRef;
     private node?;
     private activeClip?;
@@ -164733,6 +165209,7 @@ export declare class AudioSource {
     private rateAutomated;
     private filtersRef;
     private external?;
+    private stream?;
     private inputKindRef;
     /**
      * Start playing whenever a clip is assigned with `setClip`.
@@ -164760,7 +165237,11 @@ export declare class AudioSource {
      * source.onEnded = () => nextTrack();
      */
     onEnded?: () => void;
-    constructor(options: AudioSourceOptions);
+    constructor(options: AudioSourceOptions, trackContext?: boolean);
+    get gain(): GainNode;
+    private trackContext;
+    /** @internal Prepare a replacement voice without touching the current graph. */
+    prepareContextChange(context: AudioContextLike, ports: ReadonlyMap<AudioNode, AudioNode>, output?: AudioNode): AudioContextRouteChange;
     /**
      * False when the input is a media element, a media stream or an external
      * node: `play()`, `pause()` and `stop()` then leave the input alone, because
@@ -164939,6 +165420,7 @@ export declare class AudioSource {
     fade(from: number, to: number, durationSeconds: number): void;
     setVolume(value: number): void;
     dispose(): void;
+    private bindEnded;
     /** First node of the path into the gain: the first filter, or the gain itself. */
     private chainHead;
     private filterLinks;
@@ -165169,9 +165651,10 @@ export interface PositionalEmitterEvidence {
 export declare class PositionalEmitter {
     private readonly options;
     readonly source: AudioSource;
-    readonly spatial: SpatialAudio | undefined;
-    private readonly filter;
-    private readonly spatializationError?;
+    private spatialRef;
+    private filter;
+    private spatializationError?;
+    private untrack?;
     private readonly baseVolume;
     private positionRef;
     private velocityRef;
@@ -165188,6 +165671,9 @@ export declare class PositionalEmitter {
     private authoredRate;
     private appliedRate;
     constructor(options: PositionalEmitterOptions);
+    get spatial(): SpatialAudio | undefined;
+    private createSpatialRoute;
+    private trackContext;
     /**
      * Direction of the cone axis.
      *
@@ -167050,7 +167536,7 @@ export interface SynthVoice {
 ## @aura3d/engine/controls
 
 - Version: `5.9.0`
-- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=631689b7d1f5e66f5d638f7d49cad59f57213572835989b0b6ec76b2472b1b7b`
+- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=e13f4f1bb19329f5bfa5e8672597cd316b2aed7a12269f11b5990b3befce7acb`
 
 ### Export conditions
 
@@ -167068,6 +167554,7 @@ export { ArcballControls } from "./ArcballControls.js";
 export type { ArcballCameraLike, ArcballControlsOptions, ArcballViewport, ArcballRay, ArcballPointer } from "./ArcballControls.js";
 export type { ArcballControlsEventType } from "./ArcballControls.js";
 export { TrackballControls } from "./TrackballControls.js";
+export type { TrackballControlsOptions, TrackballKey } from "./TrackballControls.js";
 export { FlyControls } from "./FlyControls.js";
 export type { FlyCameraLike, FlyControlsOptions } from "./FlyControls.js";
 export type { FlyControlsEventType } from "./FlyControls.js";
@@ -167148,6 +167635,7 @@ export interface OrbitControlsBindingOptions extends OrbitControlsOptions {
 }
 export interface OrbitCameraLike {
     position: Vector3Like;
+    up?: Vector3Like;
     readonly fov?: number;
     readonly aspect?: number;
     readonly isOrthographicCamera?: boolean;
@@ -167219,7 +167707,7 @@ export declare class OrbitControls extends Controls<OrbitCameraLike, OrbitContro
     get cursorStyle(): "auto" | "grab";
     set cursorStyle(value: "auto" | "grab");
     private showCursor;
-    constructor(camera?: OrbitCameraLike, options?: OrbitControlsBindingOptions);
+    constructor(camera?: OrbitCameraLike, options?: OrbitControlsBindingOptions, trackball?: boolean);
     private get tuning();
     /**
      * When `false` the controls ignore input and `update` does nothing. Same flag as `state.enabled`.
@@ -167590,6 +168078,7 @@ export declare class OrbitControls extends Controls<OrbitCameraLike, OrbitContro
     /** Tick residual camera motion when no fresh input snapshot is available. */
     update(deltaSeconds?: number): boolean;
     rotate(deltaX: number, deltaY: number): void;
+    protected rollAttached(angle: number): void;
     pan(deltaX: number, deltaY: number): void;
     dolly(scale: number): void;
     /** Camera-attached only; returns 0 when detached. */
@@ -167625,6 +168114,7 @@ export declare class OrbitControls extends Controls<OrbitCameraLike, OrbitContro
 
 ```ts
 import type { InputSnapshot } from "../../input/index.js";
+import { Euler } from "../../math/index.js";
 import { type CameraTransformLike, type Vec3Like } from "./ControlTypes.js";
 export declare const DEFAULT_ORBIT_MAX_POLAR: number;
 export interface OrbitControlsOptions {
@@ -167913,6 +168403,9 @@ export declare class OrbitControls {
     private initial;
     private disposed;
     private pendingAzimuth;
+    private pendingRoll;
+    private ballFrame;
+    private initialBallFrame;
     private pendingPolar;
     private pendingPan;
     private previousTouches;
@@ -168154,7 +168647,7 @@ export declare class OrbitControls {
      */
     get up(): Readonly<Vec3Like>;
     private upVector;
-    constructor(camera: CameraTransformLike, options?: OrbitControlsOptions);
+    constructor(camera: CameraTransformLike, options?: OrbitControlsOptions, trackball?: boolean);
     /**
      * Changes the direction that counts as up after construction. The orbit angles are re-measured from the camera's current position
      * in the new frame, so the camera does not jump (unless the polar limits now clamp it), and
@@ -168233,6 +168726,8 @@ export declare class OrbitControls {
      * controls.rotateBy(40, 0);
      */
     rotateBy(deltaX: number, deltaY: number, deltaSeconds?: number): void;
+    rollBy(angle: number): void;
+    get trackballRotation(): Euler | undefined;
     /**
      * Pans as a drag of `deltaX`, `deltaY` pixels would, in the current `panMode`.
      *
@@ -168687,18 +169182,23 @@ export declare class ArcballControls extends Controls<ArcballCameraLike, Arcball
 ### `./dist/controls/TrackballControls.d.ts`
 
 ```ts
-import { OrbitControls } from "./OrbitControls.js";
+import { OrbitControls, type OrbitCameraLike, type OrbitControlsBindingOptions } from "./OrbitControls.js";
 export type TrackballKey = "ArrowUp" | "ArrowDown" | "ArrowLeft" | "ArrowRight" | "KeyQ" | "KeyE" | "NumpadAdd" | "NumpadSubtract" | "+" | "-" | "=" | "_";
+export interface TrackballControlsOptions extends OrbitControlsBindingOptions {
+    readonly noRoll?: boolean;
+}
 export declare class TrackballControls extends OrbitControls {
-    enableDamping: boolean;
-    dampingFactor: number;
     keyPanSpeed: number;
     keyRollSpeed: number;
+    noRoll: boolean;
     private rotationVelocity;
     private panVelocity;
     private dollyVelocity;
+    private orientation;
+    constructor(camera?: OrbitCameraLike, options?: TrackballControlsOptions);
     roll(delta: number): void;
     rotate(deltaX: number, deltaY: number): void;
+    private tumble;
     pan(deltaX: number, deltaY: number): void;
     dolly(scale: number): void;
     handleKey(code: TrackballKey): void;
@@ -168709,6 +169209,8 @@ export declare class TrackballControls extends OrbitControls {
      * Idempotent.
      */
     dispose(): void;
+    reset(): void;
+    private clearVelocity;
     update(deltaSeconds?: number): boolean;
 }
 //# sourceMappingURL=TrackballControls.d.ts.map
@@ -168764,6 +169266,7 @@ interface FlyControlsDelegate {
     rollSpeed?: number;
     dragToLook?: boolean;
     autoForward?: boolean;
+    freeTumble?: boolean;
 }
 /**
  * Fly navigation backed by `@aura3d/input`'s real editor-fly implementation.
@@ -168823,6 +169326,8 @@ export declare class FlyControls extends Controls<FlyCameraLike, FlyControlsEven
      */
     get autoForward(): boolean;
     set autoForward(value: boolean);
+    get freeTumble(): boolean;
+    set freeTumble(value: boolean);
     /** True for every instance: even the no-camera form owns a delegated state camera. */
     get isDelegated(): true;
     /** True after `dispose()`; every mutator is a no-op past this point. */
@@ -168853,6 +169358,18 @@ export declare class FlyControls extends Controls<FlyCameraLike, FlyControlsEven
     private clearBoundInput;
     private releaseCaptures;
     protected onConnect(element: ControlsElementLike): void;
+    protected pointerRect(element: ControlsElementLike): {
+        left: number;
+        top: number;
+        width: number;
+        height: number;
+    };
+    protected makePointerSurface(element: ControlsElementLike): {
+        readonly width?: number;
+        readonly height?: number;
+        getBoundingClientRect(): ReturnType<FlyControls["pointerRect"]>;
+    };
+    protected isBoundButtonDown(button: number): boolean;
     protected onDisconnect(element: ControlsElementLike): void;
     private readonly onKeyDown;
     private readonly onKeyUp;
@@ -168877,7 +169394,7 @@ export declare class FlyControls extends Controls<FlyCameraLike, FlyControlsEven
     protected replaceDelegate(delegate: FlyControlsDelegate, pointerLookSpeed: number): void;
     protected lookByRadians(deltaYaw: number, deltaPitch: number, button: number): void;
     protected updateDelegate(snapshot: InputSnapshot, deltaSeconds: number): void;
-    private syncState;
+    protected syncState(): void;
 }
 export {};
 //# sourceMappingURL=FlyControls.d.ts.map
@@ -168890,6 +169407,7 @@ import { type FirstPersonControlsOptions } from "./engine/FirstPersonControls.js
 import type { InputSnapshot } from "../input/index.js";
 import type { ControlsElementLike } from "./Controls.js";
 import { FlyControls, type FlyCameraLike } from "./FlyControls.js";
+import type { Vector3Like } from "./NativeControlTypes.js";
 export type { FirstPersonControlsOptions };
 /**
  * `FirstPersonControls` options plus the element to listen on.
@@ -168914,8 +169432,23 @@ export interface FirstPersonControlsBindingOptions extends FirstPersonControlsOp
  */
 export declare class FirstPersonControls extends FlyControls {
     private walkDelegate;
+    private viewport;
     private readonly height;
     constructor(camera?: FlyCameraLike, options?: FirstPersonControlsBindingOptions);
+    get activeLook(): boolean;
+    set activeLook(value: boolean);
+    get mouseDragOn(): boolean;
+    lookAt(target: Vector3Like | number, y?: number, z?: number): void;
+    handleResize(): void;
+    protected onConnect(element: ControlsElementLike): void;
+    protected onDisconnect(element: ControlsElementLike): void;
+    protected pointerRect(element: ControlsElementLike): {
+        left: number;
+        top: number;
+        width: number;
+        height: number;
+    };
+    protected makePointerSurface(element: ControlsElementLike): ReturnType<FlyControls["makePointerSurface"]>;
     /**
      * Let vertical pointer movement tilt the view. Default `true`.
      *
@@ -169275,6 +169808,10 @@ export interface DragEvent<T extends DragObject = DragObject> {
 }
 export type DragListener<T extends DragObject = DragObject> = (event: DragEvent<T>) => void;
 export interface DragControlsOptions<T extends DragObject = ControlObject3DLike> {
+    readonly mode?: "translate" | "rotate";
+    readonly rotateSpeed?: number;
+    readonly transformGroup?: boolean;
+    readonly recursive?: boolean;
     readonly transforms?: TransformControls;
     readonly element?: HTMLElement;
     readonly root?: T;
@@ -169300,6 +169837,10 @@ export interface DragControlsOptions<T extends DragObject = ControlObject3DLike>
  */
 export declare class DragControls<T extends DragObject = ControlObject3DLike> extends Controls<T | undefined, DragEventType> {
     readonly options: DragControlsOptions<T>;
+    mode: "translate" | "rotate";
+    rotateSpeed: number;
+    transformGroup: boolean;
+    recursive: boolean;
     dragging: T | null;
     readonly transforms: TransformControls;
     private enabledValue;
@@ -169363,6 +169904,8 @@ export declare class DragControls<T extends DragObject = ControlObject3DLike> ex
     private readonly handleLeave;
     private readonly handleBlur;
     private primary;
+    private dragTarget;
+    private rotateDrag;
     private ownedTarget;
     private updatePrimary;
     private finish;
@@ -169732,7 +170275,7 @@ export declare class SelectionBox {
     private emit;
 }
 /** Internal traversal shared with InteractiveGroup's native bounds query. */
-export declare function forEachSceneBound(root: SceneNode, options: Pick<SelectionBoxOptions, "includeInvisible" | "filter" | "bounds">, visit: (object: SceneNode, bounds: SelectionBoxBounds, worldMatrix: Mat4, instanceId: number | undefined) => void): void;
+export declare function forEachSceneBound(root: SceneNode, options: Pick<SelectionBoxOptions, "includeInvisible" | "filter" | "bounds">, visit: (object: SceneNode, bounds: SelectionBoxBounds, worldMatrix: Mat4, instanceId: number | undefined) => void, recursive?: boolean): void;
 //# sourceMappingURL=SelectionBox.d.ts.map
 ```
 
@@ -170046,6 +170589,7 @@ export type ExactScenePickQuery = (ray: {
     readonly firstHitOnly: false;
 }) => readonly ExactScenePickHit[];
 export interface PickingOptions {
+    readonly recursive?: boolean;
     /** Sphere approximation remains the default for existing callers. */
     readonly mode?: "approximate" | "exact";
     readonly query?: ExactScenePickQuery;
@@ -170363,6 +170907,7 @@ export declare function clamp(value: number, min: number, max: number): number;
 import type { InputSnapshot } from "../../input/index.js";
 import { type CameraTransformLike } from "./ControlTypes.js";
 export interface EditorFlyControlsOptions {
+    readonly freeTumble?: boolean;
     readonly baseSpeed?: number;
     readonly fastMultiplier?: number;
     readonly lookSpeed?: number;
@@ -170401,6 +170946,8 @@ export interface EditorFlyControlsOptions {
 export declare class EditorFlyControls {
     private readonly camera;
     enabled: boolean;
+    freeTumble: boolean;
+    private orientation;
     private yaw;
     private pitch;
     private readonly baseSpeed;
@@ -170502,8 +171049,9 @@ export declare class ThirdPersonFollowControls {
 
 ```ts
 import type { InputSnapshot } from "../../input/index.js";
-import { type CameraTransformLike } from "./ControlTypes.js";
+import { type CameraTransformLike, type Vec3Like } from "./ControlTypes.js";
 export interface FirstPersonControlsOptions {
+    readonly activeLook?: boolean;
     readonly moveSpeed?: number;
     readonly lookSpeed?: number;
     readonly minPitch?: number;
@@ -170601,6 +171149,9 @@ export interface FirstPersonControlsOptions {
 }
 export declare class FirstPersonControls {
     private readonly camera;
+    activeLook: boolean;
+    private dragging;
+    get mouseDragOn(): boolean;
     enabled: boolean;
     private yaw;
     private pitch;
@@ -170719,6 +171270,9 @@ export declare class FirstPersonControls {
     constructor(camera: CameraTransformLike, options?: FirstPersonControlsOptions);
     /** Allows subclasses to discard transient input when control is disabled. */
     protected onEnabledChange(_enabled: boolean): void;
+    clearDrag(): void;
+    lookByRadians(yaw: number, pitch: number): void;
+    lookAt(target: Vec3Like | number, y?: number, z?: number): void;
     update(snapshot: InputSnapshot, deltaSeconds: number): void;
     dispose(): void;
 }
@@ -170728,7 +171282,7 @@ export declare class FirstPersonControls {
 ## @aura3d/engine/devtools
 
 - Version: `5.9.0`
-- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=631689b7d1f5e66f5d638f7d49cad59f57213572835989b0b6ec76b2472b1b7b`
+- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=e13f4f1bb19329f5bfa5e8672597cd316b2aed7a12269f11b5990b3befce7acb`
 
 ### Export conditions
 
@@ -171265,7 +171819,7 @@ export { clipping, AuraClipGroup } from "./nodes/clipping.js";
 export type { AuraClipPlane, AuraClipScope, AuraClipOptions, AuraGlobalClipOptions, AuraClipGroupSnapshot } from "./nodes/clipping.js";
 export { cameras } from "./nodes/cameras.js";
 export { xr } from "./xr/index.js";
-export type { AuraXRButtonHandle, AuraXRButtonOptions, AuraXRDeviceBridge, AuraXREnterResult, AuraXREventMap, AuraXREventName, AuraXREstimatedLight, AuraXREstimatedLightOptions, AuraXRFrameEvent, AuraXRLightEstimate, AuraXRLightTarget, AuraXRMode, AuraXRPoseEvent, AuraXRRuntime, AuraXRSceneHelperOptions, AuraXRSceneHelpers, AuraXRSessionInit, AuraXRSessionProvenance, AuraXRVisual } from "./xr/index.js";
+export type { AuraXRButtonHandle, AuraXRButtonOptions, AuraXRDeviceBridge, AuraXREnterResult, AuraXREventMap, AuraXREventName, AuraXREstimatedLight, AuraXREstimatedLightOptions, AuraXRFrameEvent, AuraXRLightEstimate, AuraXRLightTarget, AuraXRMode, AuraXRPoseEvent, AuraXRPlaneMeshOptions, AuraXRRuntime, AuraXRSceneHelperOptions, AuraXRSceneHelpers, AuraXRSessionInit, AuraXRSessionProvenance, AuraXRVisual } from "./xr/index.js";
 export type { AuraCubeCameraNode, AuraCubeCameraOptions } from "./nodes/cameras.js";
 export type { ChaseOptions, ChaseRig, ChasePose, ChaseTarget, ChaseOffset, ChaseLag, ChaseFovKick, ChaseShake, ChaseVec3 } from "./nodes/chaseCamera.js";
 export { surfaces } from "./nodes/surfaces.js";
@@ -190443,7 +190997,7 @@ export interface AuraComputeSurface {
     /** Encode and submit one compute pass. */
     dispatch(input: AuraComputeDispatchInput): AuraComputeDispatchResult;
     /** Dispatch with three u32 workgroup counts already resident in a GPU buffer. */
-    dispatchIndirect(input: AuraComputeIndirectDispatchInput): void;
+    dispatchIndirect?(input: AuraComputeIndirectDispatchInput): void;
     /** Resolves when all submitted compute work has finished. */
     idle(): Promise<void>;
     /** Destroy every buffer and retire every pipeline. Safe to call when nothing was ever bound. */
@@ -190453,9 +191007,9 @@ export interface AuraComputeSurface {
  * Build a compute surface. `backend` is read lazily so the message can name the
  * backend an app is actually running on.
  */
-export declare function createComputeSurface(backend?: () => string, selectedDevice?: () => AuraComputeDeviceSource | undefined): AuraComputeSurface;
+export declare function createComputeSurface(backend?: () => string, selectedDevice?: () => AuraComputeDeviceSource | undefined): AuraComputeSurface & Required<Pick<AuraComputeSurface, "dispatchIndirect">>;
 /** Module-level surface (`import { compute } from "@aura3d/engine"`); bind a WebGPU device before use. */
-export declare const compute: AuraComputeSurface;
+export declare const compute: AuraComputeSurface & Required<Pick<AuraComputeSurface, "dispatchIndirect">>;
 //# sourceMappingURL=compute.d.ts.map
 ```
 
@@ -190775,6 +191329,10 @@ export interface AuraMaterialSpec {
      */
     readonly side?: "front" | "back" | "double";
     readonly transmission?: number;
+    /** Diffuse backlighting, independent from specular transmission (0..1). */
+    readonly diffuseTransmission?: number;
+    /** Linear RGB tint of the light scattered through the surface. */
+    readonly diffuseTransmissionColor?: readonly [number, number, number];
     readonly clearcoat?: number;
     readonly clearcoatRoughness?: number;
     readonly thickness?: number;
@@ -191971,6 +192529,7 @@ export interface AuraRendererDiagnosticReport {
     readonly backendSelection?: AuraBackendSelectionDiagnostics;
     /** Skipped forward draws from the latest render, with a bounded list of the affected draws. */
     readonly pendingProgramDraws?: RenderDeviceDiagnostics["pendingProgramDraws"];
+    readonly runtimeQuality?: Pick<import("../../../rendering/index.js").RuntimeQualityCanvasState, "rung" | "decisions">;
     /** Latest whole-frame CPU/GPU timing from the mounted renderer's inspector. */
     readonly frameTiming?: AuraRendererFrameTiming;
     /**
@@ -193302,7 +193861,8 @@ export interface AuraDiagnostics {
     readonly quality?: unknown;
     readonly appliedLook?: import("../../contracts/diagnostics.js").AppliedLookReport;
     readonly frameTiming?: unknown;
-    readonly look?: import("../../contracts/looks.js").AuraLookDiagnostics;
+    readonly look?: unknown;
+    readonly lookDiagnostics?: import("../../contracts/looks.js").AuraLookDiagnostics;
     readonly degradations?: readonly import("../../contracts/compiler.js").AuraDegradation[];
     readonly compiledFeatures?: readonly string[];
     readonly qrFlags?: readonly string[];
@@ -193664,6 +194224,10 @@ export interface AuraBatchedNode extends AuraTransformSpec {
     readonly geometries?: readonly (AuraBuiltinPrimitive | AuraCustomGeometrySpec)[];
     readonly instances?: readonly AuraTransformSpec[];
     readonly instanceColors?: readonly AuraColor[];
+    /** Whether live batch members are sorted before submission (three.js `BatchedMesh.sortObjects`, default `true`). */
+    readonly sortObjects?: boolean;
+    /** Whether each member is frustum-culled individually (three.js `BatchedMesh.perObjectFrustumCulled`, default `true`). */
+    readonly perObjectFrustumCulled?: boolean;
     readonly visible?: boolean;
     readonly runtime?: AuraRuntimeNodeSpec;
 }
@@ -194440,7 +195004,7 @@ export interface AuraApp {
     setPassUniform?(passName: string, key: string, value: number | readonly number[]): void;
     setQualityTier?(t: import("../../../../rendering/contracts/index.js").AuraQualityTier | "auto"): void;
     cutCamera?(): void;
-    precompile?(snapshotOrOptions?: AuraSceneSnapshot | AuraPrecompileOptions): Promise<AuraPrecompileResult>;
+    precompile?(snapshot?: AuraSceneSnapshot, options?: AuraPrecompileOptions): Promise<AuraPrecompileResult>;
     /** SR-05 (L7): three's WebGLRenderer.info — render counters + resource memory. */
     readonly info?: AuraRendererInfo;
     /** SC-04: WebXR session runtime (enter/exit, events, per-eye rendering). See `xr.button()`. */
@@ -196353,7 +196917,7 @@ export type { RendererStats, RendererStatsInput } from "./performance/RendererSt
 export { evaluateResourceBudget } from "./performance/ResourceBudget.js";
 export type { ResourceBudget, ResourceBudgetReport, ResourceBudgetUsage } from "./performance/ResourceBudget.js";
 export { sortRenderItems, sortRenderQueueItems } from "./performance/RenderItemSorting.js";
-export type { SortableRenderItem, RenderQueueBucket, RenderQueuePlan, RenderQueueSortDiagnostics, RenderQueueSortItem, RenderQueueSortOptions } from "./performance/RenderItemSorting.js";
+export type { SortableRenderItem, RenderQueueBucket, RenderQueueComparator, RenderQueuePlan, RenderQueueSortDiagnostics, RenderQueueSortItem, RenderQueueSortOptions } from "./performance/RenderItemSorting.js";
 export { createDefaultPerformanceLodLevels, selectPerformanceLodLevel } from "./performance/LOD.js";
 export type { PerformanceLodLevel } from "./performance/LOD.js";
 export type { BrdfLutDescriptor, DiffuseIrradianceGenerationOptions, EnvironmentColorSpace, EnvironmentHdrEncodeOptions, EnvironmentInputEncoding, EnvironmentMapResourceInput, EnvironmentMapResourceSet, EnvironmentMipGenerationOptions, EnvironmentResourceSetOptions, EnvironmentToneMappingOperator, LinearHdrEnvironmentMapSource, Rgba8EnvironmentMapSource, RgbeEnvironmentMapSource } from "./EnvironmentMapResources.js";
@@ -201758,6 +202322,8 @@ export interface GeometryMorphTarget {
     readonly positions: Float32Array | readonly number[];
     readonly normals?: Float32Array | readonly number[];
     readonly tangents?: Float32Array | readonly number[];
+    /** Per-vertex RGB (3 * vertexCount) or RGBA (4 * vertexCount) color deltas. */
+    readonly colors?: Float32Array | readonly number[];
 }
 export interface CylinderGeometryOptions {
     /** Legacy shorthand: sets both radii. `radiusTop`/`radiusBottom` win when set. */
@@ -204655,6 +205221,7 @@ export interface GeometryJSON {
         readonly positions: readonly number[];
         readonly normals?: readonly number[];
         readonly tangents?: readonly number[];
+        readonly colors?: readonly number[];
     }[];
 }
 export declare function geometryToJSON(geometry: Geometry): GeometryJSON;
@@ -205662,7 +206229,14 @@ export interface WarmupInput {
     /** Include `pass:"depth"` variants for shadow casters (default true). */
     readonly includeDepth?: boolean;
 }
+type LegacyWarmupFeatures = ProgramFeatures & {
+    readonly fog: Exclude<ProgramFeatures["fog"], "exp">;
+};
+type LegacyWarmupInput = WarmupInput & {
+    readonly materials: readonly Partial<LegacyWarmupFeatures>[];
+};
 export declare function collectWarmupFeatures(input: WarmupInput, tier: AuraQualityTier, maxVariants?: number): ProgramFeatures[];
+export declare function collectWarmupFeatures(input: LegacyWarmupInput, tier: AuraQualityTier, maxVariants?: number): LegacyWarmupFeatures[];
 export interface WarmupResult {
     readonly compiled: number;
     readonly pending: number;
@@ -205675,6 +206249,7 @@ export declare class ProgramWarmup {
     warm(input: WarmupInput, tier: AuraQualityTier, maxVariants?: number): Promise<void>;
     result(): WarmupResult;
 }
+export {};
 //# sourceMappingURL=ProgramWarmup.d.ts.map
 ```
 
@@ -206313,6 +206888,8 @@ export interface MorphTargetDelta {
     readonly positions?: readonly (readonly [number, number, number])[];
     readonly normals?: readonly (readonly [number, number, number])[];
     readonly tangents?: readonly (readonly [number, number, number])[];
+    /** Per-vertex RGB or RGBA color deltas (glTF morph `COLOR_0` / three.js `morphColors`). */
+    readonly colors?: readonly (readonly [number, number, number] | readonly [number, number, number, number])[];
 }
 export declare function applyMorphTargets(geometry: Geometry, targets: readonly MorphTargetDelta[], weights: readonly number[]): Geometry;
 /** Allocate independent streams for a CPU morph result, promoting morphed integer
@@ -206342,6 +206919,7 @@ export interface MorphTargetBase {
     readonly positions: Float32Array | readonly number[];
     readonly normals?: Float32Array | readonly number[];
     readonly tangents?: Float32Array | readonly number[];
+    readonly colors?: Float32Array | readonly number[];
 }
 /**
  * Converts morph targets given as complete shapes (the position, normal and tangent of every
@@ -208884,10 +209462,17 @@ export interface RenderQueueSortItem<T = unknown> {
     /** C-04 (§6.8): sub-order inside the transparent bucket — 0 = sorted back-to-front group (alpha/premultiplied/custom), 1 = unordered group drawn after it (additive/multiply). */
     readonly blendRank?: number;
 }
-export interface RenderQueueSortOptions {
+export type RenderQueueComparator<T = unknown> = (left: RenderQueueSortItem<T>, right: RenderQueueSortItem<T>) => number;
+export interface RenderQueueSortOptions<T = unknown> {
     readonly transparentBackToFront?: boolean;
     readonly opaqueFrontToBack?: boolean;
     readonly groupOpaqueByPipeline?: boolean;
+    /** When `false`, preserve submission order instead of sorting (three.js `renderer.sortObjects`). Defaults to `true`. */
+    readonly sortObjects?: boolean;
+    /** Custom comparator for non-transparent buckets (three.js `setOpaqueSort`). Ties fall back to submission order. */
+    readonly opaqueSort?: RenderQueueComparator<T> | null;
+    /** Custom comparator for the transparent bucket (three.js `setTransparentSort`). Ties fall back to submission order. */
+    readonly transparentSort?: RenderQueueComparator<T> | null;
 }
 export interface RenderQueuePlan<T = unknown> {
     readonly items: readonly T[];
@@ -208913,7 +209498,7 @@ export interface RenderQueueSortDiagnostics {
  * Sort one queue with renderOrder first. A renderer that partitions the queue
  * into frame phases cannot honor an order that crosses those phase barriers.
  */
-export declare function sortRenderQueueItems<T>(items: readonly RenderQueueSortItem<T>[], options?: RenderQueueSortOptions): RenderQueuePlan<T>;
+export declare function sortRenderQueueItems<T>(items: readonly RenderQueueSortItem<T>[], options?: RenderQueueSortOptions<T>): RenderQueuePlan<T>;
 export interface SortableRenderItem {
     readonly id: string;
     readonly materialBucket: RenderQueueBucket;
@@ -212743,6 +213328,8 @@ export declare class RenderGraph {
     execute(context: RenderPassContext): void;
     executeAsync(context: RenderPassContext): Promise<void>;
 }
+/** @internal Shared by graph execution and the instrumented renderer path. */
+export declare function guardRenderPassTarget({ device }: RenderPassContext, passName: string): (failed: boolean) => void;
 //# sourceMappingURL=RenderGraph.d.ts.map
 ```
 
@@ -222403,7 +222990,7 @@ import "../program/ProgramGenerator.js";
 ```ts
 import { SH9_CHUNK_GLSL } from "../shaders/chunks/sh9.glsl.js";
 import { LIGHTING_IBL_CHUNK_GLSL, LIGHTING_IBL_CALL_GLSL } from "../shaders/chunks/lighting_ibl.glsl.js";
-import { LIGHTING_PUNCTUAL_CHUNK_GLSL } from "../shaders/chunks/lighting_punctual.glsl.js";
+import { LIGHTING_PUNCTUAL_CHUNK_GLSL, LIGHTING_PUNCTUAL_PARITY_CHUNK_GLSL } from "../shaders/chunks/lighting_punctual.glsl.js";
 import { SHADOW_RECEIVE_CHUNK_GLSL } from "../shaders/chunks/shadow_receive.glsl.js";
 import { SHADOW_CASTER_CHUNK_GLSL } from "../shaders/chunks/shadow_caster.glsl.js";
 import { CONTACT_SHADOW_CHUNK_GLSL } from "../shaders/chunks/contact_shadow.glsl.js";
@@ -222450,7 +223037,7 @@ export { prd02ItemIrradianceBindings } from "../probes/ProbeBoxProjection.js";
 export { auraLightsCounters, auraLightsLastFrame, type AuraLightData } from "../LightUniforms.js";
 export type { PhotometricProfileTable } from "../lighting/PhotometricProfileAtlas.js";
 export { fetchLtcLutTextures, gaussLegendreRectDiffuse, rectDiffuseReference, LTC_LUT_SIZE, LTC_LUT_BYTES, LTC_LUT_SOURCE_URL, type LtcLutTextures, type LtcLutLoader } from "../probes/LtcLuts.js";
-export { SH9_CHUNK_GLSL, LIGHTING_IBL_CHUNK_GLSL, LIGHTING_IBL_CALL_GLSL, LIGHTING_PUNCTUAL_CHUNK_GLSL, SHADOW_RECEIVE_CHUNK_GLSL, SHADOW_CASTER_CHUNK_GLSL, CONTACT_SHADOW_CHUNK_GLSL, PRD02_CHUNKS };
+export { SH9_CHUNK_GLSL, LIGHTING_IBL_CHUNK_GLSL, LIGHTING_IBL_CALL_GLSL, LIGHTING_PUNCTUAL_CHUNK_GLSL, LIGHTING_PUNCTUAL_PARITY_CHUNK_GLSL, SHADOW_RECEIVE_CHUNK_GLSL, SHADOW_CASTER_CHUNK_GLSL, CONTACT_SHADOW_CHUNK_GLSL, PRD02_CHUNKS };
 //# sourceMappingURL=prd02.d.ts.map
 ```
 
@@ -226631,7 +227218,8 @@ export type MorphTargetCountBucket = (typeof MORPH_TARGET_COUNT_BUCKETS)[number]
 export declare const MORPH_LAYER_POSITION = 0;
 export declare const MORPH_LAYER_NORMAL = 1;
 export declare const MORPH_LAYER_TANGENT = 2;
-export declare const MORPH_MAX_TEXTURE_LAYERS = 3;
+export declare const MORPH_LAYER_COLOR = 3;
+export declare const MORPH_MAX_TEXTURE_LAYERS = 4;
 export interface MorphTextureLimits {
     readonly maxTextureSize: number;
     readonly maxArrayLayers: number;
@@ -226641,7 +227229,8 @@ export type MorphTargetTextureResult = {
     readonly targetCount: number;
     readonly hasNormals: boolean;
     readonly hasTangents: boolean;
-    /** Texels per vertex: 1 = positions, 2 = +normals, 3 = +tangents (normal slot may be empty). */
+    readonly hasColors: boolean;
+    /** Texels per vertex: 1 = positions, 2 = +normals, 3 = +tangents, 4 = +colors (intermediate slots zero-filled). */
     readonly stride: number;
     readonly bucket: MorphTargetCountBucket;
     /** Targets actually packed, preserving the full input and its index order. */
@@ -226656,6 +227245,7 @@ export type MorphTargetTextureLayout = {
     readonly bucket: MorphTargetCountBucket;
     readonly hasNormals: boolean;
     readonly hasTangents: boolean;
+    readonly hasColors: boolean;
     readonly stride: number;
     readonly width: number;
     readonly height: number;
@@ -226690,7 +227280,7 @@ export { PRD07_FOG_DEFAULTS, FOG_MODE, resolvePrd07FogSpec, heightFogTau, fogTau
 export type { Prd07FogSpec, LegacyFogUniforms, PackedLegacyFog, PackedFogUniforms } from "../atmosphere/HeightFog.js";
 export { A3D_MAX_FOG_VOLUMES, rayBoxSegment, rayEllipsoidSegment, rayVolumeSegmentLength, fogVolumesTau, packFogVolumes } from "../atmosphere/FogVolumes.js";
 export type { Prd07FogVolume } from "../atmosphere/FogVolumes.js";
-export { PRD07_FOG_CHUNK_GLSL } from "../atmosphere/shaders/fog.glsl.js";
+export { PRD07_FOG_CHUNK_GLSL, PRD07_VIEW_DEPTH_FOG_CHUNK_GLSL } from "../atmosphere/shaders/fog.glsl.js";
 export { ParticleGpuSim, particleGpuSimAvailable, gpuSimCpuStep, gpuSimEmit, a3dValueNoise, a3dCurlNoise } from "../vfx/ParticleGpuSim.js";
 export type { GpuSimSpec, GpuSimEmitterSpec, ParticleGpuSimState } from "../vfx/ParticleGpuSim.js";
 export { PRD07_GPU_SIM_MARKER, gpuSimVertexSource, gpuSimPositionFragmentSource, gpuSimVelocityFragmentSource } from "../vfx/shaders/gpu-sim.glsl.js";
@@ -227371,7 +227961,9 @@ export declare function packFogVolumes(volumes: readonly Prd07FogVolume[]): Floa
 ### `./dist/rendering/atmosphere/shaders/fog.glsl.d.ts`
 
 ```ts
-export declare const PRD07_FOG_CHUNK_GLSL = "\n#ifndef A3D_PRD07_FOG_CHUNK\n#define A3D_PRD07_FOG_CHUNK\n#ifndef A3D_MAX_FOG_VOLUMES\n#define A3D_MAX_FOG_VOLUMES 8\n#endif\nuniform vec4 u_fogA;   // \u03C3_d, \u03C3_h, b, h0 \u2014 mode 6: density, heightFalloff, heightReference, legacyMode\nuniform vec4 u_fogB;   // start, maxOpacity, sunInscatter, anisotropy g \u2014 mode 6: near, far, maxOpacity, 0\n// #880: the C-02 generator's fog_default chunk already declares u_fogColor\n// (same meaning) under FOG_LINEAR / FOG_EXP / FOG_EXP2 / FOG_HEIGHT and is emitted\n// before feature declarations, so share it instead of redeclaring.\n#if !defined(FOG_LINEAR) && !defined(FOG_EXP) && !defined(FOG_EXP2) && !defined(FOG_HEIGHT)\nuniform vec3 u_fogColor;\n#endif\nuniform vec3 u_fogAbsorption; uniform float u_fogMode;  // 0 off,1 height,2 exp,3 exp2,4 linear,5 absorption,6 legacy-parity\nuniform float u_fogNear; uniform float u_fogFar;                               // linear (mode 4) + legacy-parity distances\nuniform vec4 u_fogVolumes[2 * A3D_MAX_FOG_VOLUMES];             // centre.xyz+shape, halfSize.xyz+density\n#ifndef A3D_PRD07_FOG_ENV_UNIFORMS\n#define A3D_PRD07_FOG_ENV_UNIFORMS\nuniform vec3 u_cameraPosition;\nuniform vec3 u_sunDirection;\nuniform vec3 u_sunColor;\n#endif\n\nfloat a3dHeightFogTau(vec3 c, vec3 v, float d) {\n  float dd = max(d - u_fogB.x, 0.0);\n  float tau = u_fogA.x * dd;\n  float k = u_fogA.z * v.y * dd;\n  float line = abs(k) < 1e-4 ? 1.0 : (1.0 - exp(-k)) / k;\n  tau += u_fogA.y * exp(-u_fogA.z * (c.y - u_fogA.w)) * dd * line;\n  return tau;\n}\n\nfloat a3dFogVolumesTau(vec3 c, vec3 v, float d) {\n  float tau = 0.0;\n  for (int i = 0; i < A3D_MAX_FOG_VOLUMES; i++) {\n    vec4 a = u_fogVolumes[i * 2];\n    vec4 b = u_fogVolumes[i * 2 + 1];\n    if (b.w <= 0.0) continue;\n    vec3 lo = a.xyz - b.xyz;\n    vec3 hi = a.xyz + b.xyz;\n    float t0 = 0.0;\n    float t1 = d;\n    bool hit = true;\n    for (int axis = 0; axis < 3; axis++) {\n      float o = c[axis] - a.xyz[axis];\n      float dv = v[axis];\n      float half_ = b.xyz[axis];\n      if (abs(dv) < 1e-9) {\n        if (abs(o) > half_) { hit = false; }\n        continue;\n      }\n      float ta = (-half_ - o) / dv;\n      float tb = (half_ - o) / dv;\n      t0 = max(t0, min(ta, tb));\n      t1 = min(t1, max(ta, tb));\n    }\n    if (a.w > 0.5) {\n      // ellipsoid \u2192 unit-sphere quadratic\n      vec3 os = (c - a.xyz) / max(b.xyz, vec3(1e-9));\n      vec3 vs = v / max(b.xyz, vec3(1e-9));\n      float qa = dot(vs, vs);\n      if (qa < 1e-12) { hit = false; }\n      float qb = dot(os, vs);\n      float qc = dot(os, os) - 1.0;\n      float qd = qb * qb - qa * qc;\n      if (qd < 0.0 || !hit) { hit = false; }\n      else {\n        float qr = sqrt(qd);\n        t0 = max((-qb - qr) / qa, 0.0);\n        t1 = min((-qb + qr) / qa, d);\n      }\n    } else {\n      t0 = max(t0, 0.0);\n      t1 = min(t1, d);\n    }\n    if (hit && t1 > t0) tau += (t1 - t0) * b.w;\n  }\n  return tau;\n}\n\nfloat a3dLegacyFogFactor(vec3 worldPosition) {\n  // u_fogMode == 6.0 \u2014 distance-based fog over the aliased slots.\n  float distanceToCamera = length(u_cameraPosition - worldPosition);\n  float factor = 0.0;\n  float legacyMode = u_fogA.w;\n  if (legacyMode < 1.5) {\n    factor = (distanceToCamera - u_fogB.x) / max(u_fogB.y - u_fogB.x, 0.000001);\n  } else if (legacyMode < 2.5) {\n    factor = 1.0 - exp(-max(u_fogA.x, 0.0) * distanceToCamera);\n  } else {\n    float scaledDensity = max(u_fogA.x, 0.0) * distanceToCamera;\n    factor = 1.0 - exp(-(scaledDensity * scaledDensity));\n  }\n  float heightMultiplier = u_fogA.y > 0.0\n    ? exp(-max(0.0, worldPosition.y - u_fogA.z) * u_fogA.y)\n    : 1.0;\n  return clamp(factor * heightMultiplier, 0.0, 1.0) * clamp(u_fogB.z, 0.0, 1.0);\n}\n\nfloat a3dFogAmount(vec3 worldPos, float viewDepth) {\n  if (u_fogMode == 6.0) return a3dLegacyFogFactor(worldPos);\n  vec3 r = worldPos - u_cameraPosition; float d = length(r); vec3 v = r / max(d, 1e-5);\n  float depth = viewDepth >= 0.0 ? viewDepth : d;\n  float tau = (u_fogMode == 1.0) ? a3dHeightFogTau(u_cameraPosition, v, d)\n            : (u_fogMode == 2.0) ? u_fogA.x * depth\n            : (u_fogMode == 3.0) ? (u_fogA.x * depth) * (u_fogA.x * depth) : 0.0;\n  tau += a3dFogVolumesTau(u_cameraPosition, v, d);\n  float f = 1.0 - exp(-tau);\n  if (u_fogMode == 4.0) {\n    f = viewDepth >= 0.0 ? smoothstep(u_fogNear, u_fogFar, depth)\n      : clamp((d - u_fogNear) / (u_fogFar - u_fogNear), 0.0, 1.0);\n  }\n  return min(f, u_fogB.y);\n}\n\nfloat a3dFogAmount(vec3 worldPos) { return a3dFogAmount(worldPos, -1.0); }\n\nvec3 a3dFogInscatter(vec3 v) {\n  float g = u_fogB.w; float mu = dot(v, u_sunDirection);\n  float hg = (1.0 - g * g) / (12.5663706 * pow(1.0 + g * g - 2.0 * g * mu, 1.5));\n  return u_fogColor + u_sunColor * hg * u_fogB.z;\n}\n\nvec3 a3dApplyFogAtDepth(vec3 color, vec3 worldPos, float viewDepth) {\n  if (u_fogMode == 0.0) return color;\n  vec3 r = worldPos - u_cameraPosition; vec3 v = normalize(r);\n  if (u_fogMode == 5.0) { vec3 T = exp(-u_fogAbsorption * length(r)); return color * T + u_fogColor * (1.0 - T); }\n#if defined(FOG_VOLUMETRIC)\n  // Consumer contract: a FOG_VOLUMETRIC program defines a3dSampleFroxel()\n  // before this chunk. Forward programs never set FOG_VOLUMETRIC; the froxel\n  // volume is composited there by VolumetricFogPass apply (\u00A78.7).\n  vec4 s = a3dSampleFroxel(worldPos);                          // rgb inscatter, a transmittance\n  color = color * s.a + s.rgb;                                 // near part from the volume\n#endif\n  float f = a3dFogAmount(worldPos, viewDepth);\n  // Mode 6 (legacy parity): the legacy formula has no sun inscatter \u2014 u_fogB.z\n  // is maxOpacity, NOT sunInscatter. Blend to the plain fog colour.\n  vec3 fogged = (u_fogMode == 6.0) ? u_fogColor : a3dFogInscatter(v);\n  return mix(color, fogged, f);\n}\nvec3 a3dApplyFog(vec3 color, vec3 worldPos) { return a3dApplyFogAtDepth(color, worldPos, -1.0); }\n#endif // A3D_PRD07_FOG_CHUNK\n";
+/** The shader source shipped in 5.8.1. */
+export declare const PRD07_FOG_CHUNK_GLSL: "\n#ifndef A3D_PRD07_FOG_CHUNK\n#define A3D_PRD07_FOG_CHUNK\n#ifndef A3D_MAX_FOG_VOLUMES\n#define A3D_MAX_FOG_VOLUMES 8\n#endif\nuniform vec4 u_fogA;   // σ_d, σ_h, b, h0 — mode 6: density, heightFalloff, heightReference, legacyMode\nuniform vec4 u_fogB;   // start, maxOpacity, sunInscatter, anisotropy g — mode 6: near, far, maxOpacity, 0\n// #880: the C-02 generator's fog_default chunk already declares u_fogColor\n// (same meaning) under FOG_LINEAR / FOG_EXP2 / FOG_HEIGHT and is emitted\n// before feature declarations, so share it instead of redeclaring.\n#if !defined(FOG_LINEAR) && !defined(FOG_EXP2) && !defined(FOG_HEIGHT)\nuniform vec3 u_fogColor;\n#endif\nuniform vec3 u_fogAbsorption; uniform float u_fogMode;  // 0 off,1 height,2 exp,3 exp2,4 linear,5 absorption,6 legacy-parity\nuniform float u_fogNear; uniform float u_fogFar;                               // linear (mode 4) + legacy-parity distances\nuniform vec4 u_fogVolumes[2 * A3D_MAX_FOG_VOLUMES];             // centre.xyz+shape, halfSize.xyz+density\n#ifndef A3D_PRD07_FOG_ENV_UNIFORMS\n#define A3D_PRD07_FOG_ENV_UNIFORMS\nuniform vec3 u_cameraPosition;\nuniform vec3 u_sunDirection;\nuniform vec3 u_sunColor;\n#endif\n\nfloat a3dHeightFogTau(vec3 c, vec3 v, float d) {\n  float dd = max(d - u_fogB.x, 0.0);\n  float tau = u_fogA.x * dd;\n  float k = u_fogA.z * v.y * dd;\n  float line = abs(k) < 1e-4 ? 1.0 : (1.0 - exp(-k)) / k;\n  tau += u_fogA.y * exp(-u_fogA.z * (c.y - u_fogA.w)) * dd * line;\n  return tau;\n}\n\nfloat a3dFogVolumesTau(vec3 c, vec3 v, float d) {\n  float tau = 0.0;\n  for (int i = 0; i < A3D_MAX_FOG_VOLUMES; i++) {\n    vec4 a = u_fogVolumes[i * 2];\n    vec4 b = u_fogVolumes[i * 2 + 1];\n    if (b.w <= 0.0) continue;\n    vec3 lo = a.xyz - b.xyz;\n    vec3 hi = a.xyz + b.xyz;\n    float t0 = 0.0;\n    float t1 = d;\n    bool hit = true;\n    for (int axis = 0; axis < 3; axis++) {\n      float o = c[axis] - a.xyz[axis];\n      float dv = v[axis];\n      float half_ = b.xyz[axis];\n      if (abs(dv) < 1e-9) {\n        if (abs(o) > half_) { hit = false; }\n        continue;\n      }\n      float ta = (-half_ - o) / dv;\n      float tb = (half_ - o) / dv;\n      t0 = max(t0, min(ta, tb));\n      t1 = min(t1, max(ta, tb));\n    }\n    if (a.w > 0.5) {\n      // ellipsoid → unit-sphere quadratic\n      vec3 os = (c - a.xyz) / max(b.xyz, vec3(1e-9));\n      vec3 vs = v / max(b.xyz, vec3(1e-9));\n      float qa = dot(vs, vs);\n      if (qa < 1e-12) { hit = false; }\n      float qb = dot(os, vs);\n      float qc = dot(os, os) - 1.0;\n      float qd = qb * qb - qa * qc;\n      if (qd < 0.0 || !hit) { hit = false; }\n      else {\n        float qr = sqrt(qd);\n        t0 = max((-qb - qr) / qa, 0.0);\n        t1 = min((-qb + qr) / qa, d);\n      }\n    } else {\n      t0 = max(t0, 0.0);\n      t1 = min(t1, d);\n    }\n    if (hit && t1 > t0) tau += (t1 - t0) * b.w;\n  }\n  return tau;\n}\n\nfloat a3dLegacyFogFactor(vec3 worldPosition) {\n  // u_fogMode == 6.0 — verbatim a3dEnvironmentFogFactor over the aliased slots.\n  float distanceToCamera = length(u_cameraPosition - worldPosition);\n  float factor = 0.0;\n  float legacyMode = u_fogA.w;\n  if (legacyMode < 1.5) {\n    factor = (distanceToCamera - u_fogB.x) / max(u_fogB.y - u_fogB.x, 0.000001);\n  } else if (legacyMode < 2.5) {\n    factor = 1.0 - exp(-max(u_fogA.x, 0.0) * distanceToCamera);\n  } else {\n    float scaledDensity = max(u_fogA.x, 0.0) * distanceToCamera;\n    factor = 1.0 - exp(-(scaledDensity * scaledDensity));\n  }\n  float heightMultiplier = u_fogA.y > 0.0\n    ? exp(-max(0.0, worldPosition.y - u_fogA.z) * u_fogA.y)\n    : 1.0;\n  return clamp(factor * heightMultiplier, 0.0, 1.0) * clamp(u_fogB.z, 0.0, 1.0);\n}\n\nfloat a3dFogAmount(vec3 worldPos) {\n  if (u_fogMode == 6.0) return a3dLegacyFogFactor(worldPos);\n  vec3 r = worldPos - u_cameraPosition; float d = length(r); vec3 v = r / max(d, 1e-5);\n  float tau = (u_fogMode == 1.0) ? a3dHeightFogTau(u_cameraPosition, v, d)\n            : (u_fogMode == 2.0) ? u_fogA.x * d\n            : (u_fogMode == 3.0) ? (u_fogA.x * d) * (u_fogA.x * d) : 0.0;\n  tau += a3dFogVolumesTau(u_cameraPosition, v, d);\n  float f = (u_fogMode == 4.0) ? clamp((d - u_fogNear) / (u_fogFar - u_fogNear), 0.0, 1.0) : 1.0 - exp(-tau);\n  return min(f, u_fogB.y);\n}\n\nvec3 a3dFogInscatter(vec3 v) {\n  float g = u_fogB.w; float mu = dot(v, u_sunDirection);\n  float hg = (1.0 - g * g) / (12.5663706 * pow(1.0 + g * g - 2.0 * g * mu, 1.5));\n  return u_fogColor + u_sunColor * hg * u_fogB.z;\n}\n\nvec3 a3dApplyFog(vec3 color, vec3 worldPos) {                  // stable entry point (PRD 10)\n  if (u_fogMode == 0.0) return color;\n  vec3 r = worldPos - u_cameraPosition; vec3 v = normalize(r);\n  if (u_fogMode == 5.0) { vec3 T = exp(-u_fogAbsorption * length(r)); return color * T + u_fogColor * (1.0 - T); }\n#if defined(FOG_VOLUMETRIC)\n  // Consumer contract: a FOG_VOLUMETRIC program defines a3dSampleFroxel()\n  // before this chunk. Forward programs never set FOG_VOLUMETRIC; the froxel\n  // volume is composited there by VolumetricFogPass apply (§8.7).\n  vec4 s = a3dSampleFroxel(worldPos);                          // rgb inscatter, a transmittance\n  color = color * s.a + s.rgb;                                 // near part from the volume\n#endif\n  float f = a3dFogAmount(worldPos);\n  // Mode 6 (legacy parity): the legacy formula has no sun inscatter — u_fogB.z\n  // is maxOpacity, NOT sunInscatter. Blend to the plain fog colour.\n  vec3 fogged = (u_fogMode == 6.0) ? u_fogColor : a3dFogInscatter(v);\n  return mix(color, fogged, f);\n}\n#endif // A3D_PRD07_FOG_CHUNK\n";
+export declare const PRD07_VIEW_DEPTH_FOG_CHUNK_GLSL: "\n#ifndef A3D_PRD07_FOG_CHUNK\n#define A3D_PRD07_FOG_CHUNK\n#ifndef A3D_MAX_FOG_VOLUMES\n#define A3D_MAX_FOG_VOLUMES 8\n#endif\nuniform vec4 u_fogA;   // σ_d, σ_h, b, h0 — mode 6: density, heightFalloff, heightReference, legacyMode\nuniform vec4 u_fogB;   // start, maxOpacity, sunInscatter, anisotropy g — mode 6: near, far, maxOpacity, 0\n// #880: the C-02 generator's fog_default chunk already declares u_fogColor\n// (same meaning) under FOG_LINEAR / FOG_EXP / FOG_EXP2 / FOG_HEIGHT and is emitted\n// before feature declarations, so share it instead of redeclaring.\n#if !defined(FOG_LINEAR) && !defined(FOG_EXP) && !defined(FOG_EXP2) && !defined(FOG_HEIGHT)\nuniform vec3 u_fogColor;\n#endif\nuniform vec3 u_fogAbsorption; uniform float u_fogMode;  // 0 off,1 height,2 exp,3 exp2,4 linear,5 absorption,6 legacy-parity\nuniform float u_fogNear; uniform float u_fogFar;                               // linear (mode 4) + legacy-parity distances\nuniform vec4 u_fogVolumes[2 * A3D_MAX_FOG_VOLUMES];             // centre.xyz+shape, halfSize.xyz+density\n#ifndef A3D_PRD07_FOG_ENV_UNIFORMS\n#define A3D_PRD07_FOG_ENV_UNIFORMS\nuniform vec3 u_cameraPosition;\nuniform vec3 u_sunDirection;\nuniform vec3 u_sunColor;\n#endif\n\nfloat a3dHeightFogTau(vec3 c, vec3 v, float d) {\n  float dd = max(d - u_fogB.x, 0.0);\n  float tau = u_fogA.x * dd;\n  float k = u_fogA.z * v.y * dd;\n  float line = abs(k) < 1e-4 ? 1.0 : (1.0 - exp(-k)) / k;\n  tau += u_fogA.y * exp(-u_fogA.z * (c.y - u_fogA.w)) * dd * line;\n  return tau;\n}\n\nfloat a3dFogVolumesTau(vec3 c, vec3 v, float d) {\n  float tau = 0.0;\n  for (int i = 0; i < A3D_MAX_FOG_VOLUMES; i++) {\n    vec4 a = u_fogVolumes[i * 2];\n    vec4 b = u_fogVolumes[i * 2 + 1];\n    if (b.w <= 0.0) continue;\n    vec3 lo = a.xyz - b.xyz;\n    vec3 hi = a.xyz + b.xyz;\n    float t0 = 0.0;\n    float t1 = d;\n    bool hit = true;\n    for (int axis = 0; axis < 3; axis++) {\n      float o = c[axis] - a.xyz[axis];\n      float dv = v[axis];\n      float half_ = b.xyz[axis];\n      if (abs(dv) < 1e-9) {\n        if (abs(o) > half_) { hit = false; }\n        continue;\n      }\n      float ta = (-half_ - o) / dv;\n      float tb = (half_ - o) / dv;\n      t0 = max(t0, min(ta, tb));\n      t1 = min(t1, max(ta, tb));\n    }\n    if (a.w > 0.5) {\n      // ellipsoid → unit-sphere quadratic\n      vec3 os = (c - a.xyz) / max(b.xyz, vec3(1e-9));\n      vec3 vs = v / max(b.xyz, vec3(1e-9));\n      float qa = dot(vs, vs);\n      if (qa < 1e-12) { hit = false; }\n      float qb = dot(os, vs);\n      float qc = dot(os, os) - 1.0;\n      float qd = qb * qb - qa * qc;\n      if (qd < 0.0 || !hit) { hit = false; }\n      else {\n        float qr = sqrt(qd);\n        t0 = max((-qb - qr) / qa, 0.0);\n        t1 = min((-qb + qr) / qa, d);\n      }\n    } else {\n      t0 = max(t0, 0.0);\n      t1 = min(t1, d);\n    }\n    if (hit && t1 > t0) tau += (t1 - t0) * b.w;\n  }\n  return tau;\n}\n\nfloat a3dLegacyFogFactor(vec3 worldPosition) {\n  // u_fogMode == 6.0 — distance-based fog over the aliased slots.\n  float distanceToCamera = length(u_cameraPosition - worldPosition);\n  float factor = 0.0;\n  float legacyMode = u_fogA.w;\n  if (legacyMode < 1.5) {\n    factor = (distanceToCamera - u_fogB.x) / max(u_fogB.y - u_fogB.x, 0.000001);\n  } else if (legacyMode < 2.5) {\n    factor = 1.0 - exp(-max(u_fogA.x, 0.0) * distanceToCamera);\n  } else {\n    float scaledDensity = max(u_fogA.x, 0.0) * distanceToCamera;\n    factor = 1.0 - exp(-(scaledDensity * scaledDensity));\n  }\n  float heightMultiplier = u_fogA.y > 0.0\n    ? exp(-max(0.0, worldPosition.y - u_fogA.z) * u_fogA.y)\n    : 1.0;\n  return clamp(factor * heightMultiplier, 0.0, 1.0) * clamp(u_fogB.z, 0.0, 1.0);\n}\n\nfloat a3dFogAmount(vec3 worldPos, float viewDepth) {\n  if (u_fogMode == 6.0) return a3dLegacyFogFactor(worldPos);\n  vec3 r = worldPos - u_cameraPosition; float d = length(r); vec3 v = r / max(d, 1e-5);\n  float depth = viewDepth >= 0.0 ? viewDepth : d;\n  float tau = (u_fogMode == 1.0) ? a3dHeightFogTau(u_cameraPosition, v, d)\n            : (u_fogMode == 2.0) ? u_fogA.x * depth\n            : (u_fogMode == 3.0) ? (u_fogA.x * depth) * (u_fogA.x * depth) : 0.0;\n  tau += a3dFogVolumesTau(u_cameraPosition, v, d);\n  float f = 1.0 - exp(-tau);\n  if (u_fogMode == 4.0) {\n    f = viewDepth >= 0.0 ? smoothstep(u_fogNear, u_fogFar, depth)\n      : clamp((d - u_fogNear) / (u_fogFar - u_fogNear), 0.0, 1.0);\n  }\n  return min(f, u_fogB.y);\n}\n\nfloat a3dFogAmount(vec3 worldPos) { return a3dFogAmount(worldPos, -1.0); }\n\nvec3 a3dFogInscatter(vec3 v) {\n  float g = u_fogB.w; float mu = dot(v, u_sunDirection);\n  float hg = (1.0 - g * g) / (12.5663706 * pow(1.0 + g * g - 2.0 * g * mu, 1.5));\n  return u_fogColor + u_sunColor * hg * u_fogB.z;\n}\n\nvec3 a3dApplyFogAtDepth(vec3 color, vec3 worldPos, float viewDepth) {\n  if (u_fogMode == 0.0) return color;\n  vec3 r = worldPos - u_cameraPosition; vec3 v = normalize(r);\n  if (u_fogMode == 5.0) { vec3 T = exp(-u_fogAbsorption * length(r)); return color * T + u_fogColor * (1.0 - T); }\n#if defined(FOG_VOLUMETRIC)\n  // Consumer contract: a FOG_VOLUMETRIC program defines a3dSampleFroxel()\n  // before this chunk. Forward programs never set FOG_VOLUMETRIC; the froxel\n  // volume is composited there by VolumetricFogPass apply (§8.7).\n  vec4 s = a3dSampleFroxel(worldPos);                          // rgb inscatter, a transmittance\n  color = color * s.a + s.rgb;                                 // near part from the volume\n#endif\n  float f = a3dFogAmount(worldPos, viewDepth);\n  // Mode 6 (legacy parity): the legacy formula has no sun inscatter — u_fogB.z\n  // is maxOpacity, NOT sunInscatter. Blend to the plain fog colour.\n  vec3 fogged = (u_fogMode == 6.0) ? u_fogColor : a3dFogInscatter(v);\n  return mix(color, fogged, f);\n}\nvec3 a3dApplyFog(vec3 color, vec3 worldPos) { return a3dApplyFogAtDepth(color, worldPos, -1.0); }\n#endif // A3D_PRD07_FOG_CHUNK\n";
 export declare const PRD07_FOG_SHADER_MARKER = "a3d_prd07_fog_v2";
 /**
  * #880 / T0-05 — `fragment:fog` call chunk (statements only, inside `main()`).
@@ -228957,6 +229549,8 @@ export declare const RUNTIME_QUALITY_LADDER: readonly [
     RuntimeQualityRungAllocation
 ];
 export interface RuntimeQualityGovernorOptions {
+    /** Budgeted moving p95 policy, or the original thermal policy if omitted. */
+    readonly policy?: "p95";
     /** Initial tier resolved at mount (`"ultra" | "high" | "medium" | "low"`). Default `"high"`. */
     readonly mountTier?: AuraQualityTier;
     /** Target frame budget in ms. Default `16.67` (`60 fps`, including mobile). */
@@ -228998,6 +229592,13 @@ export interface RuntimeQualityStepResult {
     readonly allocation: RuntimeQualityRungAllocation;
     readonly effectivePostTier: AuraQualityTier;
 }
+export interface RuntimeQualityDecision {
+    readonly timeMs: number;
+    readonly p95Ms: number;
+    readonly budgetMs: number;
+    readonly from: RuntimeQualityRung;
+    readonly to: RuntimeQualityRung;
+}
 export declare class RuntimeQualityGovernor {
     private readonly mountTier;
     private readonly budgetScale;
@@ -229011,6 +229612,12 @@ export declare class RuntimeQualityGovernor {
     private readonly stepUpCooldownMs;
     private readonly bounceWindowMs;
     private readonly firstBounceLockMs;
+    private readonly usesP95;
+    private readonly targetFrameMs;
+    private p95Samples;
+    private overWindows;
+    private underWindows;
+    private readonly decisionLog;
     private currentRung;
     private mountStartMs;
     private framesSeen;
@@ -229033,10 +229640,13 @@ export declare class RuntimeQualityGovernor {
     get rung(): RuntimeQualityRung;
     get vsyncLocked30Hz(): boolean;
     get allocation(): RuntimeQualityRungAllocation;
+    get decisions(): readonly RuntimeQualityDecision[];
     get effectivePostTier(): AuraQualityTier;
     effectiveCeilingRung(nowMs: number): RuntimeQualityRung;
     /** Notify the governor that page visibility resumed so resumption spikes are ignored. */
     notifyVisibilityResume(): void;
+    private resetBudgetWindows;
+    private sampleBudgetWindow;
     private unchangedResult;
     sample(input: RuntimeQualitySample): RuntimeQualityStepResult;
 }
@@ -229046,6 +229656,7 @@ export declare class RuntimeQualityGovernor {
  */
 export interface RuntimeQualityCanvasState {
     rung: RuntimeQualityRung;
+    decisions?: readonly RuntimeQualityDecision[];
     pinnedSampleCount?: 1 | 4;
     postTier?: AuraQualityTier;
     renderScale?: number;
@@ -236798,7 +237409,7 @@ import type { AppliedLookReport } from "./diagnostics.js";
 import type { AuraDirectionalShadowOptions } from "./lighting.js";
 import type { AuraHeightFogSpec } from "./atmosphere.js";
 import type { AuraPostPresetId } from "./post.js";
-export type AuraStudioLookId = "product-studio" | "character-showcase" | "arena-fight" | "neon-arcade";
+export type AuraStudioLookId = "product-studio" | "character-showcase" | "arena-fight" | "neon-arcade" | "portrait" | "cinematic" | "illustrated";
 export type AuraLookId = AuraBiomeId | AuraStudioLookId;
 /**
  * GU47 E-A: the typed HDRI catalogue. Each id is the corpus or library file stem without its size suffix and ships as
@@ -239997,6 +240608,8 @@ export interface GLTFMorphTargetAsset {
     readonly positions: readonly (readonly [number, number, number])[];
     readonly normals: readonly (readonly [number, number, number])[];
     readonly tangents: readonly (readonly [number, number, number])[];
+    /** Per-vertex RGB or RGBA color deltas (`COLOR_0` morph target attribute). */
+    readonly colors?: readonly (readonly [number, number, number] | readonly [number, number, number, number])[];
 }
 /** Size and local-space bounding box of one mesh primitive. `indexCount` is 0 for a primitive without indices. */
 export interface GLTFGeometryAsset {
@@ -247819,11 +248432,12 @@ export interface AuraLookV0Expansion {
 /** §7.1 — one look preset record. Frozen; agents can print it via describe(). */
 export interface AuraLookPreset {
     readonly id: AuraLookId;
+    readonly version: 1;
     readonly category: "outdoor" | "interior" | "studio" | "night" | "space" | "underwater";
     /** Non-null → v1 delegates entirely to the C-26 biome rig. */
     readonly biome: AuraBiomeId | null;
     /** Used only when the biome rig has no post spec. */
-    readonly post: AuraPostPresetId;
+    readonly post?: AuraPostPresetId;
     readonly framing: {
         readonly subjectHeightFraction: readonly [number, number];
     };
@@ -247836,7 +248450,7 @@ export interface AuraLookPreset {
     readonly v0: AuraLookV0Expansion;
 }
 /**
- * The 15 v0 looks. Lane-chosen v0 values (T1.1): outdoor ids use
+ * Lane-chosen v0 values (T1.1): outdoor ids use
  * autumn_field_puresky_1k, key elevation 48° azimuth 35°, shadow on, fog colour
  * = horizon; golden-hour uses kloppenheim_06_puresky_1k at 12°; studio ids use
  * studio_small_08_1k; night-city/space/underwater/polar-night have hdri null and
@@ -247858,6 +248472,9 @@ export declare const lookPresets: {
     "character-showcase": AuraLookPreset;
     "arena-fight": AuraLookPreset;
     "neon-arcade": AuraLookPreset;
+    portrait: AuraLookPreset;
+    cinematic: AuraLookPreset;
+    illustrated: AuraLookPreset;
 };
 export declare const lookPresetIds: readonly AuraLookId[];
 //# sourceMappingURL=lookPresets.d.ts.map
@@ -249693,6 +250310,8 @@ export interface AuraGeometryMorphTargetSpec {
     readonly normals?: Float32Array | readonly number[];
     /** Optional per-vertex tangent deltas, packed as xyz components. */
     readonly tangents?: Float32Array | readonly number[];
+    /** Optional per-vertex RGB (3 per vertex) or RGBA (4 per vertex) color deltas. */
+    readonly colors?: Float32Array | readonly number[];
 }
 /** Typed components accepted for a custom vertex attribute. */
 export type AuraCustomVertexAttributeData = Float32Array | Int8Array | Uint8Array | Int16Array | Uint16Array | Int32Array | Uint32Array | readonly number[];
@@ -252801,6 +253420,7 @@ export declare function audioWaveformPeakRange(waveform: AudioWaveformData): {
 ### `./dist/audio/AudioContextManager.d.ts`
 
 ```ts
+import { type AudioContextRouteChange } from "./audioContextRoutes.js";
 export type AudioContextState = "locked" | "running" | "suspended" | "closed";
 export interface AudioContextLike {
     readonly state: AudioContextState | string;
@@ -252852,7 +253472,7 @@ export interface AirplayKeepaliveBridge {
 export declare class AudioContextManager {
     private readonly options;
     /** @internal Builds and installs an owning AudioSystem's replacement route. */
-    private readonly replaceManagedRoutes?;
+    private readonly prepareManagedRoutes?;
     private static sharedInstance;
     /** Shared page-wide `AudioContextManager` so multiple SFX/music subsystems share one `AudioContext`. */
     static shared(options?: AudioContextManagerOptions): AudioContextManager;
@@ -252898,7 +253518,7 @@ export declare class AudioContextManager {
     private readonly handleStateChange;
     constructor(options?: AudioContextManagerOptions, 
     /** @internal Builds and installs an owning AudioSystem's replacement route. */
-    replaceManagedRoutes?: ((context: AudioContextLike) => void) | undefined);
+    prepareManagedRoutes?: ((context: AudioContextLike, ports: Map<AudioNode, AudioNode>) => AudioContextRouteChange) | undefined);
     private ensureAudioSession;
     private ensurePlaybackRouting;
     private pauseAirplayBridge;
@@ -252906,9 +253526,11 @@ export declare class AudioContextManager {
     get context(): AudioContextLike;
     /**
      * Replace the managed context with one supplied by the caller. State
-     * tracking and visibility handling move to the borrowed context. Nodes
-     * built on the previous context keep using it. On disposal, the manager
-     * closes any context it created and leaves supplied contexts with their callers.
+     * tracking, visibility handling, and Aura audio sources and emitters on
+     * the previous context move together. Incompatible borrowed nodes or
+     * media-element inputs reject the switch without changing the old graph.
+     * Raw Web Audio nodes cannot be moved; reacquire exposed Aura nodes after
+     * a successful switch. On disposal the manager closes only its own context.
      *
      * @example
      * import { AudioContextManager, type AudioContextLike } from "@aura3d/engine/audio";
@@ -253000,13 +253622,15 @@ export declare class AudioListener {
     position: Vec3Like;
     forward: Vec3Like;
     up: Vec3Like;
-    private readonly context?;
+    private context?;
+    private untrack?;
     private masterGain?;
     private masterVolumeRef;
     private masterFilter?;
     private lastTransformTime?;
     private timeDeltaRef;
     constructor(options?: AudioListenerOptions);
+    private trackContext;
     /**
      * The master input: connect sounds here (or pass `listener` to `AudioSource`
      * / `PositionalEmitter`) so the master volume and master filter apply to
@@ -253190,7 +253814,7 @@ export declare class AudioMixer {
         readonly errors?: readonly string[];
     }): AudioMixerEvidence;
     /** @internal Rebuild a mixer's managed bus routes in another context. */
-    copyToContext(context: AudioContextLike): AudioMixer;
+    copyToContext(context: AudioContextLike, ports?: Map<AudioNode, AudioNode>): AudioMixer;
     dispose(): void;
 }
 export interface AudioMixerBusEvidence {
@@ -253238,6 +253862,7 @@ export declare function createAudioMixerEvidence(mixer: AudioMixer, options?: {
 ```ts
 import type { AudioClip } from "./AudioClip.js";
 import type { AudioContextLike } from "./AudioContextManager.js";
+import { type AudioContextRouteChange } from "./audioContextRoutes.js";
 /** What feeds an `AudioSource`: a decoded clip, or an input the source does not transport. */
 export type AudioSourceInputKind = "empty" | "buffer" | "media-element" | "media-stream" | "node";
 export type AudioSourceState = "idle" | "playing" | "paused" | "stopped";
@@ -253313,10 +253938,11 @@ export interface AudioSourceOptions {
 }
 /** A reusable decoded-buffer voice. It does not own or close its context, destination or clip. */
 export declare class AudioSource {
-    private readonly options;
+    private options;
     clip?: AudioClip;
-    readonly gain: GainNode;
-    private readonly destination;
+    private gainRef;
+    private destination;
+    private untrack?;
     private stateRef;
     private node?;
     private activeClip?;
@@ -253344,6 +253970,7 @@ export declare class AudioSource {
     private rateAutomated;
     private filtersRef;
     private external?;
+    private stream?;
     private inputKindRef;
     /**
      * Start playing whenever a clip is assigned with `setClip`.
@@ -253371,7 +253998,11 @@ export declare class AudioSource {
      * source.onEnded = () => nextTrack();
      */
     onEnded?: () => void;
-    constructor(options: AudioSourceOptions);
+    constructor(options: AudioSourceOptions, trackContext?: boolean);
+    get gain(): GainNode;
+    private trackContext;
+    /** @internal Prepare a replacement voice without touching the current graph. */
+    prepareContextChange(context: AudioContextLike, ports: ReadonlyMap<AudioNode, AudioNode>, output?: AudioNode): AudioContextRouteChange;
     /**
      * False when the input is a media element, a media stream or an external
      * node: `play()`, `pause()` and `stop()` then leave the input alone, because
@@ -253550,6 +254181,7 @@ export declare class AudioSource {
     fade(from: number, to: number, durationSeconds: number): void;
     setVolume(value: number): void;
     dispose(): void;
+    private bindEnded;
     /** First node of the path into the gain: the first filter, or the gain itself. */
     private chainHead;
     private filterLinks;
@@ -253780,9 +254412,10 @@ export interface PositionalEmitterEvidence {
 export declare class PositionalEmitter {
     private readonly options;
     readonly source: AudioSource;
-    readonly spatial: SpatialAudio | undefined;
-    private readonly filter;
-    private readonly spatializationError?;
+    private spatialRef;
+    private filter;
+    private spatializationError?;
+    private untrack?;
     private readonly baseVolume;
     private positionRef;
     private velocityRef;
@@ -253799,6 +254432,9 @@ export declare class PositionalEmitter {
     private authoredRate;
     private appliedRate;
     constructor(options: PositionalEmitterOptions);
+    get spatial(): SpatialAudio | undefined;
+    private createSpatialRoute;
+    private trackContext;
     /**
      * Direction of the cone axis.
      *
@@ -258772,7 +259408,7 @@ export type { PointerCaptureTargetLike, TouchActionStyleLike, TouchActionTargetL
 export { VirtualTouchJoystick, sampleVirtualTouchJoystickFixture } from "./VirtualTouchControls.js";
 export type { VirtualJoystickConfig, VirtualTouchJoystickSnapshot, VirtualTouchPoint } from "./VirtualTouchControls.js";
 export { WebXRSessionController } from "./WebXRSessionController.js";
-export type { A3DXRFrameLike, A3DXRDepthSensingOptions, A3DXRDepthInformationLike, A3DXREventLike, A3DXRHandedness, A3DXRHandLike, A3DXRHitTestResultLike, A3DXRHitTestSourceLike, A3DXRInputSourceLike, A3DXRJointSample, A3DXRLightEstimateLike, A3DXRNumericArray, A3DXRPlaneLike, A3DXRPointLike, A3DXRPoseLike, A3DXRReferenceSpaceLike, A3DXRReferenceSpaceType, A3DXRSessionInit, A3DXRSessionLike, A3DXRSessionMode, A3DXRSystemLike, A3DXRTransformLike, A3DXRViewerPoseLike, A3DXRViewLike, A3DXRViewportLike, A3DXRWebGLLayerLike, WebXRCameraSample, WebXRCapabilityReport, WebXRControllerSample, WebXRDepthSample, WebXRFrameSample, WebXRHandSample, WebXRHitTestSample, WebXRJointSample, WebXRLightSample, WebXRPlaneSample, WebXRSessionControllerOptions, WebXRSessionStartResult } from "./WebXRSessionController.js";
+export type { A3DXRFrameLike, A3DXRDepthSensingOptions, A3DXRDepthInformationLike, A3DXREventLike, A3DXRHandedness, A3DXRHandLike, A3DXRHitTestResultLike, A3DXRHitTestSourceLike, A3DXRInputSourceLike, A3DXRJointSample, A3DXRLightEstimateLike, A3DXRNumericArray, A3DXRPlaneLike, A3DXRPointLike, A3DXRPoseLike, A3DXRReferenceSpaceLike, A3DXRReferenceSpaceType, A3DXRSessionInit, A3DXRSessionLike, A3DXRSessionMode, A3DXRSystemLike, A3DXRTransformLike, A3DXRViewerPoseLike, A3DXRViewLike, A3DXRViewportLike, A3DXRWebGLLayerLike, WebXRCameraSample, A3DXRAnchorLike, WebXRAnchorHandle, WebXRAnchorSample, WebXRCapabilityReport, WebXRControllerSample, WebXRDepthSample, WebXRFrameSample, WebXRHandSample, WebXRHitTestSample, WebXRJointSample, WebXRLightSample, WebXRPlaneSample, WebXRSessionControllerOptions, WebXRSessionStartResult } from "./WebXRSessionController.js";
 export * from "./GamepadInput.js";
 export * from "./GestureControls.js";
 //# sourceMappingURL=index.d.ts.map
@@ -259765,6 +260401,7 @@ export interface A3DXRFrameLike {
     }) | null | undefined;
     getViewerPose?(referenceSpace: unknown): A3DXRViewerPoseLike | null | undefined;
     readonly detectedPlanes?: Iterable<A3DXRPlaneLike>;
+    readonly trackedAnchors?: Iterable<A3DXRAnchorLike>;
     getDepthInformation?(view: A3DXRViewLike): A3DXRDepthInformationLike | null | undefined;
     getLightEstimate?(probe: unknown): A3DXRLightEstimateLike | null | undefined;
 }
@@ -259777,6 +260414,11 @@ export interface A3DXRHitTestResultLike {
     readonly position?: A3DXRPointLike;
     readonly normal?: A3DXRPointLike;
     getPose?(baseSpace: unknown): A3DXRPoseLike | null | undefined;
+    createAnchor?(): Promise<A3DXRAnchorLike>;
+}
+export interface A3DXRAnchorLike {
+    readonly anchorSpace: unknown;
+    delete(): void;
 }
 export interface A3DXRPoseLike {
     readonly transform?: A3DXRTransformLike;
@@ -259825,6 +260467,11 @@ export interface WebXRControllerSample {
     readonly triggerPressed: boolean;
     readonly squeezePressed: boolean;
     readonly primaryValue: number;
+    readonly buttons?: readonly {
+        readonly value: number;
+        readonly pressed: boolean;
+        readonly touched: boolean;
+    }[];
     readonly axes: readonly number[];
     readonly targetRayMatrix: readonly number[] | null;
     readonly gripMatrix: readonly number[] | null;
@@ -259882,6 +260529,15 @@ export interface WebXRControllerSample {
 export interface WebXRHitTestSample {
     readonly position: readonly [number, number, number];
     readonly normal: readonly [number, number, number];
+    readonly matrix?: readonly number[];
+}
+export interface WebXRAnchorHandle {
+    readonly id: number;
+    delete(): void;
+}
+export interface WebXRAnchorSample {
+    readonly id: number;
+    readonly matrix: readonly number[] | null;
 }
 export interface WebXRJointSample {
     readonly position: readonly [number, number, number] | null;
@@ -259920,6 +260576,7 @@ export interface WebXRDepthSample {
     readonly texture: unknown | null;
     readonly textureType: string | null;
     readonly imageIndex: number | null;
+    readonly dataFormat?: A3DXRSessionLike["depthDataFormat"];
 }
 export interface WebXRLightSample {
     readonly direction: readonly [number, number, number] | null;
@@ -259948,6 +260605,7 @@ export interface WebXRFrameSample {
     readonly hands: readonly WebXRHandSample[];
     readonly camera: WebXRCameraSample;
     readonly planes: readonly WebXRPlaneSample[];
+    readonly anchors?: readonly WebXRAnchorSample[];
     readonly depth: readonly WebXRDepthSample[];
     readonly light: WebXRLightSample | null;
     readonly capabilities: WebXRCapabilityReport;
@@ -259982,6 +260640,9 @@ export declare class WebXRSessionController {
     private nextSourceId;
     private readonly planeIds;
     private nextPlaneId;
+    private nextAnchorId;
+    private readonly anchors;
+    private readonly hits;
     private generation;
     private starting;
     private disposed;
@@ -260018,6 +260679,9 @@ export declare class WebXRSessionController {
     private releaseLease;
     start(): Promise<WebXRSessionStartResult>;
     private clearOwned;
+    private deleteAnchor;
+    /** Create an anchor from a hit on the current native frame, while the frame is active. */
+    createAnchor(hit: WebXRHitTestSample): Promise<WebXRAnchorHandle>;
     sampleFrame(frame?: A3DXRFrameLike, hitTestSource?: unknown, gpuDepth?: (view: A3DXRViewLike) => A3DXRDepthInformationLike | null | undefined): WebXRFrameSample;
     end(): Promise<void>;
     dispose(): Promise<void>;
@@ -263886,6 +264550,10 @@ export declare function productionPrimitiveSpecularOptions(spec: AuraPrimitiveNo
     specularColorFactor?: readonly [number, number, number];
     dispersion?: number;
 } | undefined;
+export declare function productionPrimitiveDiffuseTransmissionOptions(spec: AuraPrimitiveNode["material"]): {
+    diffuseTransmissionFactor: number;
+    diffuseTransmissionColorFactor?: readonly [number, number, number];
+} | undefined;
 /** glTF MASK semantics: `alphaCutoff` (default 0.5) discards below it; `alphaCutoff` alone implies mask. */
 export declare function productionPrimitiveAlphaCutoff(node: AuraPrimitiveNode): number;
 /**
@@ -266530,6 +267198,8 @@ import { createAuraXRRuntime } from "./xrRuntime.js";
 import { attachXRSceneHelpers, createXRSceneHelpers } from "./XRSceneHelpers.js";
 import { createXRInputRig } from "./XRInputRig.js";
 import { attachXREstimatedLight, createXREstimatedLight } from "./XREstimatedLight.js";
+import { attachXRPlaneMeshes } from "./XRPlaneMeshes.js";
+import { readXRDepthMeters } from "./xrDepth.js";
 /**
  * threejs-parity SC-04: WebXR entry points. `xr.button()` is three's
  * `VRButton`/`ARButton`; `app.xr` is the session runtime. The unit suite uses fake
@@ -266541,6 +267211,31 @@ export declare const xr: Readonly<{
     createRuntime: typeof createAuraXRRuntime;
     createSceneHelpers: typeof createXRSceneHelpers;
     attachSceneHelpers: typeof attachXRSceneHelpers;
+    /**
+     * Draw detected AR planes as mutable meshes, updated before the scene renders.
+     *
+     * @example
+     * import { createAuraApp, scene, xr } from "@aura3d/engine";
+     *
+     * const app = createAuraApp(document.querySelector("canvas")!, { scene: scene() });
+     * xr.attachPlaneMeshes(app.xr!, { nodes: app.nodes });
+     * await app.xr!.enter("immersive-ar", { planeDetection: true });
+     */
+    attachPlaneMeshes: typeof attachXRPlaneMeshes;
+    /**
+     * Query calibrated CPU depth at normalized WebXR view coordinates (top-left origin).
+     * Returns null for invalid or missing samples, including GPU-only depth.
+     *
+     * @example
+     * import { createAuraApp, scene, xr } from "@aura3d/engine";
+     *
+     * const app = createAuraApp(document.querySelector("canvas")!, { scene: scene() });
+     * app.xr?.on("pose", (event) => {
+     *   if (!event) return;
+     *   for (const eye of event.sample.depth) console.log(eye.eye, xr.readDepthMeters(eye, 0.5, 0.5));
+     * });
+     */
+    readDepthMeters: typeof readXRDepthMeters;
     /**
      * Scene nodes that follow the XR controllers and hands: a grip node and a
      * target-ray node per controller and 25 joint nodes per hand, with optional
@@ -266596,10 +267291,12 @@ export { createAuraXRRuntime } from "./xrRuntime.js";
 export type { AuraXRLayerConstructor, AuraXRLayerInit, AuraXRRuntimeOptions, AuraXRWebGLBindingConstructor } from "./xrRuntime.js";
 export { attachXRSceneHelpers, createXRSceneHelpers } from "./XRSceneHelpers.js";
 export type { AuraXRSceneHelperOptions, AuraXRSceneHelpers, AuraXRVisual } from "./XRSceneHelpers.js";
+export type { AuraXRPlaneMeshOptions } from "./XRPlaneMeshes.js";
+export type { AuraXRHandSkin } from "./XRHandSkin.js";
 export { createXRInputRig, XR_HAND_JOINT_NAMES } from "./XRInputRig.js";
 export { attachXREstimatedLight, createXREstimatedLight, resolveXRLightEstimate } from "./XREstimatedLight.js";
 export type { AuraXREstimatedLight, AuraXREstimatedLightOptions, AuraXRLightEstimate, AuraXRLightTarget } from "./XREstimatedLight.js";
-export type { AuraXRControllerModelOptions, AuraXRHandJointName, AuraXRHandModelOptions, AuraXRInputEvent, AuraXRInputRig, AuraXRInputRigOptions, AuraXRInputSlot, AuraXRInputSlotEventMap, AuraXRNodeRegistryLike, AuraXRPointerOptions } from "./XRInputRig.js";
+export type { AuraXRControllerModelOptions, AuraXRControllerProfile, AuraXRControllerResponse, AuraXRHandJointName, AuraXRHandModelOptions, AuraXRInputEvent, AuraXRInputRig, AuraXRInputRigOptions, AuraXRInputSlot, AuraXRInputSlotEventMap, AuraXRNodeRegistryLike, AuraXRPointerOptions } from "./XRInputRig.js";
 export { createXRButton } from "./xrButton.js";
 export type { AuraXRButtonDocumentLike, AuraXRButtonElementLike, AuraXRButtonHandle, AuraXRButtonLabels, AuraXRButtonOptions, AuraXRButtonState } from "./xrButton.js";
 export { applyXRViewOverride, getXRViewCamera, setXRViewCamera } from "./xrViewOverride.js";
@@ -266727,16 +267424,55 @@ export declare function createXRSceneHelpers(options?: AuraXRSceneHelperOptions)
  * end; a subsequent pose recreates tracked visuals.
  */
 export declare function attachXRSceneHelpers(runtime: AuraXRRuntime, options?: AuraXRSceneHelperOptions): AuraXRSceneHelpers;
+export declare function quaternionFromMatrix(m: readonly number[]): readonly [number, number, number, number];
+export declare function quaternionToEuler(q: readonly [number, number, number, number]): readonly [number, number, number];
 //# sourceMappingURL=XRSceneHelpers.d.ts.map
+```
+
+### `./dist/engine/agent-api/xr/XRPlaneMeshes.d.ts`
+
+```ts
+import type { AuraMaterialSpec } from "../nodes/types.js";
+import type { AuraXRNodeRegistryLike } from "./XRInputRig.js";
+import { type AuraXRSceneHelpers } from "./XRSceneHelpers.js";
+import type { AuraXRRuntime } from "./types.js";
+export interface AuraXRPlaneMeshOptions {
+    readonly nodes: AuraXRNodeRegistryLike;
+    readonly id?: string;
+    readonly material?: AuraMaterialSpec;
+}
+export declare function attachXRPlaneMeshes(runtime: AuraXRRuntime, options: AuraXRPlaneMeshOptions): AuraXRSceneHelpers;
+//# sourceMappingURL=XRPlaneMeshes.d.ts.map
+```
+
+### `./dist/engine/agent-api/xr/XRHandSkin.d.ts`
+
+```ts
+import type { AnimationPose } from "../../../animation/index.js";
+import type { WebXRHandSample } from "../../../input/index.js";
+import type { AuraAssetRef } from "../nodes/types.js";
+import type { AuraXRHandJointName } from "./XRInputRig.js";
+export interface AuraXRHandSkin {
+    /** A metre-scale skinned GLB in the XR hand joint coordinate convention. */
+    readonly asset: AuraAssetRef<"model">;
+    /** Exact GLB bone names and their parent joint. Omit parent for a bone rooted in reference space. */
+    readonly bones: Readonly<Partial<Record<AuraXRHandJointName, {
+        readonly name: string;
+        readonly parent?: AuraXRHandJointName;
+    }>>>;
+}
+export declare function resolveXRHandSkinPose(skin: AuraXRHandSkin, hand: WebXRHandSample): AnimationPose | undefined;
+//# sourceMappingURL=XRHandSkin.d.ts.map
 ```
 
 ### `./dist/engine/agent-api/xr/XRInputRig.d.ts`
 
 ```ts
 import type { A3DXRHandedness, A3DXRInputSourceLike, WebXRControllerSample, WebXRFrameSample } from "../../../input/index.js";
-import type { AuraNodeBuilder } from "../nodes/builder.js";
-import type { AuraColor, AuraRuntimeNodeHandle, AuraSceneNode } from "../nodes/types.js";
+import { AuraNodeBuilder } from "../nodes/builder.js";
+import type { AuraColor, AuraRuntimeNodeHandle, AuraSceneNode, AuraVec3 } from "../nodes/types.js";
 import type { AuraXRRuntime } from "./types.js";
+import { type AuraXRHandSkin } from "./XRHandSkin.js";
 /**
  * The 25 hand joints of the WebXR Hand Input specification, in specification order.
  * Also available as `xr.handJointNames`.
@@ -266831,6 +267567,20 @@ export interface AuraXRInputSlotEventMap {
 export interface AuraXRControllerModelOptions {
     readonly color?: AuraColor;
 }
+export interface AuraXRControllerProfile {
+    /** Build a scene subtree from admitted assets. Give its response nodes runtime ids derived from id. */
+    readonly build: (id: string, handedness: A3DXRHandedness) => AuraSceneNode | AuraNodeBuilder<AuraSceneNode>;
+    readonly responses?: readonly AuraXRControllerResponse[];
+}
+export interface AuraXRControllerResponse {
+    /** Suffix of the response node id, relative to the profile model id. Omit to target the model root. */
+    readonly node?: string;
+    readonly input: "axis" | "button" | "pressed" | "touched";
+    readonly index: number;
+    readonly position?: readonly [AuraVec3, AuraVec3];
+    readonly rotation?: readonly [AuraVec3, AuraVec3];
+    readonly visibleWhenActive?: boolean;
+}
 /**
  * Choices for the default pointer ray.
  *
@@ -266884,10 +267634,14 @@ export interface AuraXRInputRigOptions {
      * the user's actual device. Defaults to false.
      */
     readonly controllerModels?: boolean | AuraXRControllerModelOptions;
+    /** Authored models keyed by WebXR profile id, matched in the browser's preference order. */
+    readonly controllerProfiles?: Readonly<Record<string, AuraXRControllerProfile>>;
     /** Put a thin ray along -Z under each target-ray node. Defaults to false. */
     readonly pointers?: boolean | AuraXRPointerOptions;
     /** Put a sphere on every hand joint, sized by the joint's reported radius. Defaults to false. */
     readonly handModels?: boolean | AuraXRHandModelOptions;
+    /** Optional skinned GLBs driven by local joint transforms. Sphere models remain a fallback when enabled. */
+    readonly handSkins?: Readonly<Partial<Record<"left" | "right", AuraXRHandSkin>>>;
     /** Distance in metres between thumb tip and index finger tip below which a pinch starts. Defaults to 0.015. */
     readonly pinchDistance?: number;
 }
@@ -267174,7 +267928,7 @@ export declare function resolveXRView(view: A3DXRViewLike, viewport: {
 ### `./dist/engine/agent-api/xr/types.d.ts`
 
 ```ts
-import type { A3DXRDepthSensingOptions, A3DXRInputSourceLike, A3DXRTransformLike, WebXRFrameSample } from "../../../input/index.js";
+import type { A3DXRDepthSensingOptions, A3DXRInputSourceLike, A3DXRTransformLike, WebXRAnchorHandle, WebXRFrameSample, WebXRHitTestSample } from "../../../input/index.js";
 export type AuraXRMode = "inline" | "immersive-vr" | "immersive-ar";
 export type AuraXREventName = keyof AuraXREventMap;
 export type AuraXRSessionProvenance = "injected" | "navigator";
@@ -267184,12 +267938,18 @@ export interface AuraXRSessionInit {
     readonly referenceSpace?: "viewer" | "local" | "local-floor" | "bounded-floor" | "unbounded";
     /** Whether to request a hit-test source in viewer space. */
     readonly hitTest?: boolean;
+    /** Request detected plane polygons and poses. */
+    readonly planeDetection?: boolean;
+    /** Request native anchors. Also request hitTest to place anchors from a hit. */
+    readonly anchors?: boolean;
     /** Whether to request an estimated-light probe. */
     readonly lightEstimation?: boolean;
     /** Requested fixed foveation, between 0 and 1. Unavailable support is reported as a warning. */
     readonly foveation?: number;
     /** Request WebXR Layers composition when the renderer supports it. */
     readonly layers?: boolean;
+    /** Preferred presentation path. Unsupported preferences retain WebGL stereo or the existing flat renderer. */
+    readonly presentation?: "webgl-stereo" | "webgl-multiview" | "webgpu";
     /** Requests depth sensing with an explicit CPU/GPU usage and data-format preference. */
     readonly depthSensing?: A3DXRDepthSensingOptions;
 }
@@ -267249,18 +268009,25 @@ export interface AuraXREnterResult {
     readonly message?: string;
     readonly warnings: readonly string[];
     readonly provenance?: AuraXRSessionProvenance;
+    readonly presentation?: {
+        readonly requested: NonNullable<AuraXRSessionInit["presentation"]>;
+        readonly active: "webgl-stereo" | "flat";
+        readonly fallbackReason?: string;
+    };
     readonly capabilities?: {
         readonly hitTest: boolean;
         readonly lightEstimation: boolean;
         readonly foveation: boolean;
         readonly layers: boolean;
         readonly depthSensing: "not-requested" | "unavailable" | "unknown" | "cpu-optimized" | "gpu-optimized";
+        readonly enabledFeatures?: readonly string[];
     };
 }
 export interface AuraXRFrameEvent {
     /** XR high-resolution time in milliseconds. */
     readonly time: number;
     readonly viewCount: number;
+    /** Completion sample, without borrowed GPU depth textures. */
     readonly sample: WebXRFrameSample;
     readonly provenance: AuraXRSessionProvenance;
 }
@@ -267273,8 +268040,11 @@ export interface AuraXRFrameEvent {
 export interface AuraXRPoseEvent {
     /** XR high-resolution time in milliseconds. */
     readonly time: number;
+    /** Native GPU depth textures are borrowed only during this synchronous event. */
     readonly sample: WebXRFrameSample;
     readonly provenance: AuraXRSessionProvenance;
+    /** Call synchronously from the pose handler with a hit from this sample. The result's id matches subsequent anchor poses. */
+    readonly createAnchor?: (hit: WebXRHitTestSample) => Promise<WebXRAnchorHandle>;
 }
 export interface AuraXREventMap {
     readonly sessionstart: {
@@ -267284,7 +268054,7 @@ export interface AuraXREventMap {
     readonly sessionend: {
         readonly mode: AuraXRMode;
     };
-    readonly pose: AuraXRPoseEvent;
+    readonly pose?: AuraXRPoseEvent;
     readonly frame: AuraXRFrameEvent;
     readonly error: {
         readonly code: string;
@@ -267322,7 +268092,7 @@ export interface AuraXREventMap {
 export interface AuraXRRuntime {
     readonly isPresenting: boolean;
     readonly mode: AuraXRMode | null;
-    /** The most recent frame's controller, hand and pose sample; null before the first frame and after a reference-space reset until a new frame is sampled. */
+    /** Latest controller, hand and pose sample (without borrowed GPU textures). Null before the first frame or after a reference-space reset. */
     readonly lastSample: WebXRFrameSample | null;
     isSupported(mode?: AuraXRMode): Promise<boolean>;
     enter(mode?: AuraXRMode, init?: AuraXRSessionInit): Promise<AuraXREnterResult>;
@@ -268985,9 +269755,9 @@ import { AuraNodeBuilder } from "./builder.js";
 import type { AuraBatchedNode, AuraColor, AuraMaterialSpec, AuraRuntimeNodeHandle } from "./types.js";
 import { BatchedMeshState } from "./batchedState.js";
 export { BatchedMeshState, batchedStateFor, batchedStateForNode, registerBatchedState } from "./batchedState.js";
-export type { AuraBatchedGeometryInput, AuraBatchedMemberReference, AuraBatchedMemberTarget, AuraBatchedMeshMode } from "./batchedState.js";
+export type { AuraBatchedGeometryInput, AuraBatchedMemberReference, AuraBatchedMemberTarget, AuraBatchedMeshMode, AuraBatchedSortCamera, AuraBatchedSortEntry, AuraBatchedSortFunction, AuraInstanceLodConfig, AuraInstanceLodLevel, AuraInstanceMorphInput, AuraInstanceMorphOutput, AuraResolvedInstanceLodLevel } from "./batchedState.js";
 export { registerBatchedDrawShader } from "../../../rendering/index.js";
-import type { AuraBatchedGeometryInput, AuraBatchedMemberTarget, AuraBatchedMeshMode } from "./batchedState.js";
+import type { AuraBatchedGeometryInput, AuraBatchedMemberTarget, AuraBatchedMeshMode, AuraBatchedSortCamera, AuraBatchedSortFunction, AuraInstanceLodConfig, AuraInstanceMorphInput, AuraInstanceMorphOutput, AuraResolvedInstanceLodLevel } from "./batchedState.js";
 export interface AuraBatchedEmitReport {
     readonly mode: "multi-draw" | "loop" | "instanced";
     readonly geometries: number;
@@ -269001,12 +269771,7 @@ export declare function resolveBatchedMode(state: BatchedMeshState, node: AuraBa
     readonly mode: "multi-draw" | "loop" | "instanced";
     readonly fallbackReason?: string;
 };
-/**
- * Build logical items and keep the optional packed generation alive. The
- * caller owns the returned lease until all backend work has completed, or must
- * release it immediately when the items are discarded or submission fails.
- */
-export declare function createBatchedLoopItems(state: BatchedMeshState, node: AuraBatchedNode, nodeWorld: ArrayLike<number>, material: RenderItem["material"], mountOwner?: object, readLiveNodeWorld?: () => ArrayLike<number> | undefined, allowUnpackedFallback?: boolean, submissionIntent?: "loop" | "multi-draw"): {
+export declare function createBatchedLoopItems(state: BatchedMeshState, node: AuraBatchedNode, nodeWorld: ArrayLike<number>, material: RenderItem["material"], mountOwner?: object, readLiveNodeWorld?: () => ArrayLike<number> | undefined, allowUnpackedFallback?: boolean, submissionIntent?: "loop" | "multi-draw", sortCamera?: AuraBatchedSortCamera): {
     readonly items: readonly RenderItem[];
     readonly lease?: PackedGeometryLease;
     release(): void;
@@ -269026,6 +269791,10 @@ export interface AuraBatchedMeshOptions {
     readonly material?: AuraMaterialSpec;
     /** "auto" uses combined WebGL2 when eligible and falls back on unsupported inputs. */
     readonly multiDraw?: AuraBatchedMeshMode;
+    /** Whether live members are sorted before submission (three.js `BatchedMesh.sortObjects`, default `true`). */
+    readonly sortObjects?: boolean;
+    /** Whether each member is frustum-culled individually (three.js `BatchedMesh.perObjectFrustumCulled`, default `true`). */
+    readonly perObjectFrustumCulled?: boolean;
     readonly name?: string;
     readonly geometries?: readonly AuraBatchedGeometryInput[];
 }
@@ -269173,8 +269942,34 @@ export declare class AuraBatchedMeshHandle extends AuraNodeBuilder<AuraBatchedNo
     setColorAt(index: AuraBatchedMemberTarget, color: AuraColor | readonly number[]): this;
     getColorAt(index: AuraBatchedMemberTarget, out?: number[]): number[];
     setVisibleAt(index: AuraBatchedMemberTarget, visible: boolean): this;
+    /** Set per-instance morph target influences. */
+    setMorphAt(index: AuraBatchedMemberTarget, morph: AuraInstanceMorphInput): this;
+    /** Read per-instance morph target influences. */
+    getMorphAt(index: AuraBatchedMemberTarget, out?: AuraInstanceMorphOutput): Float32Array | number[] | undefined;
+    /** Configure per-instance LOD geometry levels and optional hysteresis. */
+    setLodLevels(config: AuraInstanceLodConfig | null): this;
+    /** Configured per-instance LOD levels sorted by ascending `maxDistance`. */
+    get lodLevels(): readonly AuraResolvedInstanceLodLevel[];
+    /** Assign a specific LOD level index to a live member. */
+    setLodAt(index: AuraBatchedMemberTarget, levelIndex: number): this;
+    /** Read the active LOD level index for a live member. */
+    getLodAt(index: AuraBatchedMemberTarget): number;
+    /** Update every live member's LOD level based on distance to `cameraPosition`. */
+    updateLodForCamera(cameraPosition: readonly [number, number, number], nodeWorldMatrix?: ArrayLike<number>): number;
     deleteInstance(index: AuraBatchedMemberTarget): this;
     get count(): number;
+    /** Whether live members are sorted before submission (three.js `BatchedMesh.sortObjects`). */
+    get sortObjects(): boolean;
+    set sortObjects(value: boolean);
+    /** Whether each member is frustum-culled individually (three.js `BatchedMesh.perObjectFrustumCulled`). */
+    get perObjectFrustumCulled(): boolean;
+    set perObjectFrustumCulled(value: boolean);
+    /** Active custom member sort function, or `null` for default depth sorting. */
+    get customSort(): AuraBatchedSortFunction | null;
+    /** Set or clear a custom in-place member sort function (three.js `BatchedMesh.setCustomSort`). */
+    setCustomSort(fn: AuraBatchedSortFunction | null): this;
+    /** Return live member slots in their resolved cull + sort order for the given camera/view. */
+    getSortedSlots(camera?: AuraBatchedSortCamera): number[];
     /** three.js `instanceMatrix.needsUpdate`-style explicit flush (uploads are per-frame already). */
     set needsUpdate(v: boolean);
     /** Union bounding sphere over live instances (three.js `computeBoundingSphere`). */
@@ -269200,7 +269995,7 @@ export declare const batched: {
 
 ```ts
 import { BatchedGeometryPool, DrawDataTexture, Geometry } from "../../../rendering/index.js";
-import type { Bounds3, PackedGeometryEntry } from "../../../rendering/index.js";
+import type { Bounds3, MorphTargetDelta, PackedGeometryEntry } from "../../../rendering/index.js";
 import type { AuraBatchedNode, AuraBuiltinPrimitive, AuraColor, AuraMaterialSpec, AuraPrimitiveParams } from "./types.js";
 import type { AuraCustomGeometrySpec } from "../RootGeometry.js";
 /**
@@ -269223,6 +270018,54 @@ export type AuraBatchedGeometryInput = Geometry | AuraBuiltinPrimitive | AuraCus
     readonly params?: AuraPrimitiveParams;
 };
 export type AuraBatchedMeshMode = "auto" | "multi-draw" | "loop" | "instanced";
+/** Camera/view descriptor passed to `BatchedMeshState.orderedLiveSlots` and custom sort callbacks. */
+export interface AuraBatchedSortCamera {
+    readonly position?: readonly [number, number, number];
+    /** Column-major 4x4 view matrix (world → view). */
+    readonly viewMatrix?: ArrayLike<number>;
+    /** Column-major 4x4 view-projection matrix (world → clip), used for per-object frustum culling. */
+    readonly viewProjectionMatrix?: ArrayLike<number>;
+    /** Optional parent node world matrix (column-major 4x4) composed before member local matrices. */
+    readonly nodeWorldMatrix?: ArrayLike<number>;
+    /** When `true`, default sort orders back-to-front (transparent); otherwise front-to-back (opaque). */
+    readonly transparent?: boolean;
+}
+/** Sortable member record matching three.js `BatchedMesh.setCustomSort` entry shape. */
+export interface AuraBatchedSortEntry {
+    /** Public instance slot index returned by `addInstance`. */
+    readonly id: number;
+    /** Never-reused lifetime member identity. */
+    readonly memberId: number;
+    /** Registered geometry ID for this member. */
+    readonly geometryId: number;
+    /** View-space depth (positive = farther) or squared camera distance; writable by custom sorters. */
+    z: number;
+}
+/** In-place member sorter matching three.js `BatchedMesh.setCustomSort(fn)`. */
+export type AuraBatchedSortFunction = (list: AuraBatchedSortEntry[], camera: AuraBatchedSortCamera) => void;
+/** Input for `setMorphAt`: a weight array, a three.js-like `{ morphTargetInfluences }` object, or `null` to clear. */
+export type AuraInstanceMorphInput = readonly number[] | Float32Array | {
+    readonly morphTargetInfluences?: readonly number[] | Float32Array | null;
+} | null;
+/** Output target for `getMorphAt`: a mutable array, a `Float32Array`, or a three.js-like `{ morphTargetInfluences }` object. */
+export type AuraInstanceMorphOutput = Float32Array | number[] | {
+    morphTargetInfluences?: number[];
+};
+/** One per-instance LOD level: geometry and maximum camera distance (inclusive). */
+export interface AuraInstanceLodLevel {
+    readonly geometry: AuraBatchedGeometryInput;
+    readonly maxDistance: number;
+}
+/** Per-instance LOD configuration with optional hysteresis band (world units) to prevent popping. */
+export interface AuraInstanceLodConfig {
+    readonly levels: readonly AuraInstanceLodLevel[];
+    readonly hysteresis?: number;
+}
+/** Resolved per-instance LOD level stored inside `BatchedMeshState`. */
+export interface AuraResolvedInstanceLodLevel {
+    readonly geometryId: number;
+    readonly maxDistance: number;
+}
 /** 5.4: plain-data copy of a `BatchedMeshState` sent to a render worker (see `BatchedMeshState.toWorkerSnapshot`). */
 export interface BatchedMeshStateSnapshot {
     readonly kind: "aura-worker-batched-state";
@@ -269242,6 +270085,12 @@ export interface BatchedMeshStateSnapshot {
     readonly alive: Uint8Array;
     readonly visible: Uint8Array;
     readonly count: number;
+    readonly sortObjects?: boolean;
+    readonly perObjectFrustumCulled?: boolean;
+    readonly morphInfluences?: readonly (Float32Array | null)[];
+    readonly lodLevelIndices?: Int32Array;
+    readonly lodHysteresis?: number;
+    readonly lodLevels?: readonly AuraResolvedInstanceLodLevel[];
 }
 /**
  * Member identity has two layers (5.0 contract, BatchedMesh parity):
@@ -269317,6 +270166,8 @@ export interface BatchedLoopMemberSnapshot {
     readonly indexBuffer: Geometry["indexBuffer"];
     readonly indexRevision?: number;
 }
+/** Convert packed flat `Geometry.morphTargets` channels into `MorphTargetDelta[]` for rendering/bounds. */
+export declare function geometryMorphTargetsToDeltas(geometry: Geometry): readonly MorphTargetDelta[];
 /** Allocate a batch ID that has not already belonged to an authored or registered state. */
 export declare function allocBatchedStateId(): string;
 /** Shared identity row — also used by the batched emit path for the node-model slot. */
@@ -269379,6 +270230,11 @@ export declare class BatchedMeshState {
     private readonly queryMemberIds;
     private readonly queryMemberSlots;
     private readonly loopMemberIds;
+    private readonly morphInfluences;
+    private readonly lodLevelIndices;
+    private readonly baseGeometryIds;
+    private lodTable;
+    private lodHysteresisValue;
     private readonly firstQueryMemberId;
     private readonly defaultLoopOwner;
     private readonly loopProducer;
@@ -269413,6 +270269,11 @@ export declare class BatchedMeshState {
     private boundsCache;
     private materialCache;
     private isDisposed;
+    /** Whether live members are sorted before submission (three.js `BatchedMesh.sortObjects`). */
+    sortObjects: boolean;
+    /** Whether each member is frustum-culled individually (three.js `BatchedMesh.perObjectFrustumCulled`). */
+    perObjectFrustumCulled: boolean;
+    private customSortFn;
     /** Textured-material upgrade owned by this state (see batched.ts `batchedTexturedMaterial`). */
     textureUpgrade: unknown;
     private readonly disposers;
@@ -269423,6 +270284,8 @@ export declare class BatchedMeshState {
         readonly mode?: AuraBatchedMeshMode;
         readonly maxVertices?: number;
         readonly maxIndices?: number;
+        readonly sortObjects?: boolean;
+        readonly perObjectFrustumCulled?: boolean;
     });
     /**
      * 5.4 worker transfer: a plain-data copy of this state (geometry inputs, slot liveness, matrices, colours, visibility),
@@ -269459,8 +270322,17 @@ export declare class BatchedMeshState {
     getMemberIdForLoopKey(key: object | undefined): number | undefined;
     private allocateQueryMemberId;
     private releaseQueryMemberId;
+    /** Active custom sort callback, or `null` when using the default depth sort. */
+    get customSort(): AuraBatchedSortFunction | null;
+    /** Set or clear a custom in-place member sort function (three.js `BatchedMesh.setCustomSort`). */
+    setCustomSort(fn: AuraBatchedSortFunction | null): this;
     /** Live, visible slot indices in submission order (draw rows in packed mode). */
     liveSlots(): number[];
+    /**
+     * Live, visible slot indices after optional per-object frustum culling and
+     * sorting (`sortObjects` / `customSort` / default depth order).
+     */
+    orderedLiveSlots(camera?: AuraBatchedSortCamera): number[];
     /**
      * Capture the logical inputs of a future synchronous loop before sorting,
      * callbacks or pool selection. Geometries remain borrowed and mutable;
@@ -269469,7 +270341,7 @@ export declare class BatchedMeshState {
      * state version is only an invalidation hint: the dense arrays are writable,
      * so consumers also need to compare the captured member values.
      */
-    captureLoopMembers(nodeWorld: ArrayLike<number>, nodeId?: string, node?: BatchedLoopNodeMetadata, mountOwner?: object, readLiveNodeWorld?: () => ArrayLike<number> | undefined): readonly BatchedLoopMemberSnapshot[];
+    captureLoopMembers(nodeWorld: ArrayLike<number>, nodeId?: string, node?: BatchedLoopNodeMetadata, mountOwner?: object, readLiveNodeWorld?: () => ArrayLike<number> | undefined, sortCamera?: AuraBatchedSortCamera): readonly BatchedLoopMemberSnapshot[];
     /** Number of registered geometries (deleted ids are not counted). */
     get geometryCount(): number;
     /** The registered geometry with the lowest id, or `undefined` when there is none. */
@@ -269528,6 +270400,38 @@ export declare class BatchedMeshState {
     setColorAt(target: AuraBatchedMemberTarget, color: AuraColor | readonly number[]): void;
     getColorAt(reference: AuraBatchedMemberTarget, out?: number[]): number[];
     setVisibleAt(target: AuraBatchedMemberTarget, visible: boolean): void;
+    /** True when at least one live slot has non-empty per-instance morph weights. */
+    hasAnyMorphInfluences(): boolean;
+    /**
+     * Set per-instance morph target influences (three.js `InstancedMesh.setMorphAt`).
+     * Accepts a weight array, `{ morphTargetInfluences }`, or `null` to clear.
+     */
+    setMorphAt(target: AuraBatchedMemberTarget, input: AuraInstanceMorphInput): void;
+    /**
+     * Read per-instance morph target influences (three.js `InstancedMesh.getMorphAt`).
+     * When `out` is `{ morphTargetInfluences }`, writes into `out.morphTargetInfluences`.
+     */
+    getMorphAt(reference: AuraBatchedMemberTarget, out?: AuraInstanceMorphOutput): Float32Array | number[] | undefined;
+    /** Internal fast-path accessor for per-slot morph weights (read-only view). */
+    morphInfluencesAt(slot: number): Float32Array | undefined;
+    /** Configured per-instance LOD levels sorted by ascending `maxDistance`. */
+    get lodLevels(): readonly AuraResolvedInstanceLodLevel[];
+    /**
+     * Configure per-instance LOD levels. Each level registers its geometry in this
+     * batch's pool; `updateLodForCamera` (or explicit `setLodAt`) switches each
+     * instance's active `geometryId` independently. Pass `null` to clear LOD.
+     */
+    setLodLevels(config: AuraInstanceLodConfig | null): this;
+    /** Explicitly assign a live instance to a configured LOD level index. */
+    setLodAt(target: AuraBatchedMemberTarget, levelIndex: number): void;
+    /** Current LOD level index for a live instance (0 when no LOD table is configured). */
+    getLodAt(reference: AuraBatchedMemberTarget): number;
+    /**
+     * Select each live instance's LOD level based on its world distance to
+     * `cameraPosition`, applying the configured hysteresis band. Returns the
+     * number of instances whose LOD level changed.
+     */
+    updateLodForCamera(cameraPosition: readonly [number, number, number], nodeWorldMatrix?: ArrayLike<number>): number;
     /** three.js `InstancedMesh.count` setter — clamps the instanced draw bound. */
     setCount(count: number): void;
     /**
@@ -269582,7 +270486,7 @@ export declare function batchedStateForNode(node: AuraBatchedNode): BatchedMeshS
  * bounds transformed by every live instance matrix.
  */
 import { AuraNodeBuilder } from "./builder.js";
-import { BatchedMeshState, type AuraBatchedGeometryInput } from "./batchedState.js";
+import { BatchedMeshState, type AuraBatchedGeometryInput, type AuraInstanceLodConfig, type AuraInstanceMorphInput, type AuraInstanceMorphOutput, type AuraResolvedInstanceLodLevel } from "./batchedState.js";
 import type { AuraBatchedNode, AuraColor, AuraMaterialSpec } from "./types.js";
 /** `instances.mesh` geometry input: pooled `Geometry`, builtin name, or custom spec. */
 export type AuraInstancedGeometryInput = AuraBatchedGeometryInput;
@@ -269653,6 +270557,20 @@ export declare class AuraInstancedMeshHandle extends AuraNodeBuilder<AuraBatched
     setColorAt(index: number, color: AuraColor | readonly number[]): this;
     getColorAt(index: number, out?: number[]): number[];
     setVisibleAt(index: number, visible: boolean): this;
+    /** Set per-instance morph target influences (three.js `InstancedMesh.setMorphAt`). */
+    setMorphAt(index: number, morph: AuraInstanceMorphInput): this;
+    /** Read per-instance morph target influences (three.js `InstancedMesh.getMorphAt`). */
+    getMorphAt(index: number, out?: AuraInstanceMorphOutput): Float32Array | number[] | undefined;
+    /** Configure per-instance LOD geometry levels and optional hysteresis. */
+    setLodLevels(config: AuraInstanceLodConfig | null): this;
+    /** Configured per-instance LOD levels sorted by ascending `maxDistance`. */
+    get lodLevels(): readonly AuraResolvedInstanceLodLevel[];
+    /** Assign a specific LOD level index to an instance. */
+    setLodAt(index: number, levelIndex: number): this;
+    /** Read the active LOD level index for an instance. */
+    getLodAt(index: number): number;
+    /** Update every live instance's LOD level based on distance to `cameraPosition`. */
+    updateLodForCamera(cameraPosition: readonly [number, number, number], nodeWorldMatrix?: ArrayLike<number>): number;
     /** three.js-style explicit flush — uploads are per-frame; bumps the store version. */
     set needsUpdate(v: boolean);
     /** Union bounding sphere: geometry bounds transformed by each live instance matrix. */
@@ -270350,6 +271268,15 @@ export declare const material: {
      * ```
      */
     readonly fabric: (options?: AuraMaterialSpec) => AuraMaterialSpec;
+    /** Bounded skin backlighting approximation, not screen-space diffusion. Optical distances are in millimetres. */
+    readonly skin: (options?: AuraMaterialSpec & {
+        readonly thicknessMm?: number;
+        readonly diffusionRadiusMm?: readonly [number, number, number];
+    }) => AuraMaterialSpec;
+    /** Directional highlight along the card tangent, with a separate soft sheen and masked depth writes. */
+    readonly hairCards: (options?: AuraMaterialSpec) => AuraMaterialSpec;
+    /** Directional weave response with grazing fuzz. Set anisotropyRotation in radians to orient the weave. */
+    readonly textile: (options?: AuraMaterialSpec) => AuraMaterialSpec;
     /**
      * A mirror-bright metal: `material.metal` with `roughness` 0.018, a near-white colour and `envMapIntensity` 2.
      * It shows almost nothing but reflections, so it needs an environment to reflect.
@@ -271481,7 +272408,7 @@ export declare const sky: {
 ## @aura3d/engine/ecs
 
 - Version: `5.9.0`
-- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=631689b7d1f5e66f5d638f7d49cad59f57213572835989b0b6ec76b2472b1b7b`
+- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=e13f4f1bb19329f5bfa5e8672597cd316b2aed7a12269f11b5990b3befce7acb`
 
 ### Export conditions
 
@@ -272148,7 +273075,7 @@ export declare class CameraSystem implements System {
 ## @aura3d/engine/editor-runtime
 
 - Version: `5.9.0`
-- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=631689b7d1f5e66f5d638f7d49cad59f57213572835989b0b6ec76b2472b1b7b`
+- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=e13f4f1bb19329f5bfa5e8672597cd316b2aed7a12269f11b5990b3befce7acb`
 
 ### Export conditions
 
@@ -274730,7 +275657,7 @@ export declare class TransformCommand implements Command {
 ## @aura3d/engine/game
 
 - Version: `5.9.0`
-- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=631689b7d1f5e66f5d638f7d49cad59f57213572835989b0b6ec76b2472b1b7b`
+- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=e13f4f1bb19329f5bfa5e8672597cd316b2aed7a12269f11b5990b3befce7acb`
 
 ### Export conditions
 
@@ -275914,7 +276841,7 @@ export type { RendererStats, RendererStatsInput } from "./performance/RendererSt
 export { evaluateResourceBudget } from "./performance/ResourceBudget.js";
 export type { ResourceBudget, ResourceBudgetReport, ResourceBudgetUsage } from "./performance/ResourceBudget.js";
 export { sortRenderItems, sortRenderQueueItems } from "./performance/RenderItemSorting.js";
-export type { SortableRenderItem, RenderQueueBucket, RenderQueuePlan, RenderQueueSortDiagnostics, RenderQueueSortItem, RenderQueueSortOptions } from "./performance/RenderItemSorting.js";
+export type { SortableRenderItem, RenderQueueBucket, RenderQueueComparator, RenderQueuePlan, RenderQueueSortDiagnostics, RenderQueueSortItem, RenderQueueSortOptions } from "./performance/RenderItemSorting.js";
 export { createDefaultPerformanceLodLevels, selectPerformanceLodLevel } from "./performance/LOD.js";
 export type { PerformanceLodLevel } from "./performance/LOD.js";
 export type { BrdfLutDescriptor, DiffuseIrradianceGenerationOptions, EnvironmentColorSpace, EnvironmentHdrEncodeOptions, EnvironmentInputEncoding, EnvironmentMapResourceInput, EnvironmentMapResourceSet, EnvironmentMipGenerationOptions, EnvironmentResourceSetOptions, EnvironmentToneMappingOperator, LinearHdrEnvironmentMapSource, Rgba8EnvironmentMapSource, RgbeEnvironmentMapSource } from "./EnvironmentMapResources.js";
@@ -281319,6 +282246,8 @@ export interface GeometryMorphTarget {
     readonly positions: Float32Array | readonly number[];
     readonly normals?: Float32Array | readonly number[];
     readonly tangents?: Float32Array | readonly number[];
+    /** Per-vertex RGB (3 * vertexCount) or RGBA (4 * vertexCount) color deltas. */
+    readonly colors?: Float32Array | readonly number[];
 }
 export interface CylinderGeometryOptions {
     /** Legacy shorthand: sets both radii. `radiusTop`/`radiusBottom` win when set. */
@@ -284216,6 +285145,7 @@ export interface GeometryJSON {
         readonly positions: readonly number[];
         readonly normals?: readonly number[];
         readonly tangents?: readonly number[];
+        readonly colors?: readonly number[];
     }[];
 }
 export declare function geometryToJSON(geometry: Geometry): GeometryJSON;
@@ -285223,7 +286153,14 @@ export interface WarmupInput {
     /** Include `pass:"depth"` variants for shadow casters (default true). */
     readonly includeDepth?: boolean;
 }
+type LegacyWarmupFeatures = ProgramFeatures & {
+    readonly fog: Exclude<ProgramFeatures["fog"], "exp">;
+};
+type LegacyWarmupInput = WarmupInput & {
+    readonly materials: readonly Partial<LegacyWarmupFeatures>[];
+};
 export declare function collectWarmupFeatures(input: WarmupInput, tier: AuraQualityTier, maxVariants?: number): ProgramFeatures[];
+export declare function collectWarmupFeatures(input: LegacyWarmupInput, tier: AuraQualityTier, maxVariants?: number): LegacyWarmupFeatures[];
 export interface WarmupResult {
     readonly compiled: number;
     readonly pending: number;
@@ -285236,6 +286173,7 @@ export declare class ProgramWarmup {
     warm(input: WarmupInput, tier: AuraQualityTier, maxVariants?: number): Promise<void>;
     result(): WarmupResult;
 }
+export {};
 //# sourceMappingURL=ProgramWarmup.d.ts.map
 ```
 
@@ -285874,6 +286812,8 @@ export interface MorphTargetDelta {
     readonly positions?: readonly (readonly [number, number, number])[];
     readonly normals?: readonly (readonly [number, number, number])[];
     readonly tangents?: readonly (readonly [number, number, number])[];
+    /** Per-vertex RGB or RGBA color deltas (glTF morph `COLOR_0` / three.js `morphColors`). */
+    readonly colors?: readonly (readonly [number, number, number] | readonly [number, number, number, number])[];
 }
 export declare function applyMorphTargets(geometry: Geometry, targets: readonly MorphTargetDelta[], weights: readonly number[]): Geometry;
 /** Allocate independent streams for a CPU morph result, promoting morphed integer
@@ -285903,6 +286843,7 @@ export interface MorphTargetBase {
     readonly positions: Float32Array | readonly number[];
     readonly normals?: Float32Array | readonly number[];
     readonly tangents?: Float32Array | readonly number[];
+    readonly colors?: Float32Array | readonly number[];
 }
 /**
  * Converts morph targets given as complete shapes (the position, normal and tangent of every
@@ -288445,10 +289386,17 @@ export interface RenderQueueSortItem<T = unknown> {
     /** C-04 (§6.8): sub-order inside the transparent bucket — 0 = sorted back-to-front group (alpha/premultiplied/custom), 1 = unordered group drawn after it (additive/multiply). */
     readonly blendRank?: number;
 }
-export interface RenderQueueSortOptions {
+export type RenderQueueComparator<T = unknown> = (left: RenderQueueSortItem<T>, right: RenderQueueSortItem<T>) => number;
+export interface RenderQueueSortOptions<T = unknown> {
     readonly transparentBackToFront?: boolean;
     readonly opaqueFrontToBack?: boolean;
     readonly groupOpaqueByPipeline?: boolean;
+    /** When `false`, preserve submission order instead of sorting (three.js `renderer.sortObjects`). Defaults to `true`. */
+    readonly sortObjects?: boolean;
+    /** Custom comparator for non-transparent buckets (three.js `setOpaqueSort`). Ties fall back to submission order. */
+    readonly opaqueSort?: RenderQueueComparator<T> | null;
+    /** Custom comparator for the transparent bucket (three.js `setTransparentSort`). Ties fall back to submission order. */
+    readonly transparentSort?: RenderQueueComparator<T> | null;
 }
 export interface RenderQueuePlan<T = unknown> {
     readonly items: readonly T[];
@@ -288474,7 +289422,7 @@ export interface RenderQueueSortDiagnostics {
  * Sort one queue with renderOrder first. A renderer that partitions the queue
  * into frame phases cannot honor an order that crosses those phase barriers.
  */
-export declare function sortRenderQueueItems<T>(items: readonly RenderQueueSortItem<T>[], options?: RenderQueueSortOptions): RenderQueuePlan<T>;
+export declare function sortRenderQueueItems<T>(items: readonly RenderQueueSortItem<T>[], options?: RenderQueueSortOptions<T>): RenderQueuePlan<T>;
 export interface SortableRenderItem {
     readonly id: string;
     readonly materialBucket: RenderQueueBucket;
@@ -292304,6 +293252,8 @@ export declare class RenderGraph {
     execute(context: RenderPassContext): void;
     executeAsync(context: RenderPassContext): Promise<void>;
 }
+/** @internal Shared by graph execution and the instrumented renderer path. */
+export declare function guardRenderPassTarget({ device }: RenderPassContext, passName: string): (failed: boolean) => void;
 //# sourceMappingURL=RenderGraph.d.ts.map
 ```
 
@@ -301964,7 +302914,7 @@ import "../program/ProgramGenerator.js";
 ```ts
 import { SH9_CHUNK_GLSL } from "../shaders/chunks/sh9.glsl.js";
 import { LIGHTING_IBL_CHUNK_GLSL, LIGHTING_IBL_CALL_GLSL } from "../shaders/chunks/lighting_ibl.glsl.js";
-import { LIGHTING_PUNCTUAL_CHUNK_GLSL } from "../shaders/chunks/lighting_punctual.glsl.js";
+import { LIGHTING_PUNCTUAL_CHUNK_GLSL, LIGHTING_PUNCTUAL_PARITY_CHUNK_GLSL } from "../shaders/chunks/lighting_punctual.glsl.js";
 import { SHADOW_RECEIVE_CHUNK_GLSL } from "../shaders/chunks/shadow_receive.glsl.js";
 import { SHADOW_CASTER_CHUNK_GLSL } from "../shaders/chunks/shadow_caster.glsl.js";
 import { CONTACT_SHADOW_CHUNK_GLSL } from "../shaders/chunks/contact_shadow.glsl.js";
@@ -302011,7 +302961,7 @@ export { prd02ItemIrradianceBindings } from "../probes/ProbeBoxProjection.js";
 export { auraLightsCounters, auraLightsLastFrame, type AuraLightData } from "../LightUniforms.js";
 export type { PhotometricProfileTable } from "../lighting/PhotometricProfileAtlas.js";
 export { fetchLtcLutTextures, gaussLegendreRectDiffuse, rectDiffuseReference, LTC_LUT_SIZE, LTC_LUT_BYTES, LTC_LUT_SOURCE_URL, type LtcLutTextures, type LtcLutLoader } from "../probes/LtcLuts.js";
-export { SH9_CHUNK_GLSL, LIGHTING_IBL_CHUNK_GLSL, LIGHTING_IBL_CALL_GLSL, LIGHTING_PUNCTUAL_CHUNK_GLSL, SHADOW_RECEIVE_CHUNK_GLSL, SHADOW_CASTER_CHUNK_GLSL, CONTACT_SHADOW_CHUNK_GLSL, PRD02_CHUNKS };
+export { SH9_CHUNK_GLSL, LIGHTING_IBL_CHUNK_GLSL, LIGHTING_IBL_CALL_GLSL, LIGHTING_PUNCTUAL_CHUNK_GLSL, LIGHTING_PUNCTUAL_PARITY_CHUNK_GLSL, SHADOW_RECEIVE_CHUNK_GLSL, SHADOW_CASTER_CHUNK_GLSL, CONTACT_SHADOW_CHUNK_GLSL, PRD02_CHUNKS };
 //# sourceMappingURL=prd02.d.ts.map
 ```
 
@@ -306192,7 +307142,8 @@ export type MorphTargetCountBucket = (typeof MORPH_TARGET_COUNT_BUCKETS)[number]
 export declare const MORPH_LAYER_POSITION = 0;
 export declare const MORPH_LAYER_NORMAL = 1;
 export declare const MORPH_LAYER_TANGENT = 2;
-export declare const MORPH_MAX_TEXTURE_LAYERS = 3;
+export declare const MORPH_LAYER_COLOR = 3;
+export declare const MORPH_MAX_TEXTURE_LAYERS = 4;
 export interface MorphTextureLimits {
     readonly maxTextureSize: number;
     readonly maxArrayLayers: number;
@@ -306202,7 +307153,8 @@ export type MorphTargetTextureResult = {
     readonly targetCount: number;
     readonly hasNormals: boolean;
     readonly hasTangents: boolean;
-    /** Texels per vertex: 1 = positions, 2 = +normals, 3 = +tangents (normal slot may be empty). */
+    readonly hasColors: boolean;
+    /** Texels per vertex: 1 = positions, 2 = +normals, 3 = +tangents, 4 = +colors (intermediate slots zero-filled). */
     readonly stride: number;
     readonly bucket: MorphTargetCountBucket;
     /** Targets actually packed, preserving the full input and its index order. */
@@ -306217,6 +307169,7 @@ export type MorphTargetTextureLayout = {
     readonly bucket: MorphTargetCountBucket;
     readonly hasNormals: boolean;
     readonly hasTangents: boolean;
+    readonly hasColors: boolean;
     readonly stride: number;
     readonly width: number;
     readonly height: number;
@@ -306251,7 +307204,7 @@ export { PRD07_FOG_DEFAULTS, FOG_MODE, resolvePrd07FogSpec, heightFogTau, fogTau
 export type { Prd07FogSpec, LegacyFogUniforms, PackedLegacyFog, PackedFogUniforms } from "../atmosphere/HeightFog.js";
 export { A3D_MAX_FOG_VOLUMES, rayBoxSegment, rayEllipsoidSegment, rayVolumeSegmentLength, fogVolumesTau, packFogVolumes } from "../atmosphere/FogVolumes.js";
 export type { Prd07FogVolume } from "../atmosphere/FogVolumes.js";
-export { PRD07_FOG_CHUNK_GLSL } from "../atmosphere/shaders/fog.glsl.js";
+export { PRD07_FOG_CHUNK_GLSL, PRD07_VIEW_DEPTH_FOG_CHUNK_GLSL } from "../atmosphere/shaders/fog.glsl.js";
 export { ParticleGpuSim, particleGpuSimAvailable, gpuSimCpuStep, gpuSimEmit, a3dValueNoise, a3dCurlNoise } from "../vfx/ParticleGpuSim.js";
 export type { GpuSimSpec, GpuSimEmitterSpec, ParticleGpuSimState } from "../vfx/ParticleGpuSim.js";
 export { PRD07_GPU_SIM_MARKER, gpuSimVertexSource, gpuSimPositionFragmentSource, gpuSimVelocityFragmentSource } from "../vfx/shaders/gpu-sim.glsl.js";
@@ -306932,7 +307885,9 @@ export declare function packFogVolumes(volumes: readonly Prd07FogVolume[]): Floa
 ### `./dist/rendering/atmosphere/shaders/fog.glsl.d.ts`
 
 ```ts
-export declare const PRD07_FOG_CHUNK_GLSL = "\n#ifndef A3D_PRD07_FOG_CHUNK\n#define A3D_PRD07_FOG_CHUNK\n#ifndef A3D_MAX_FOG_VOLUMES\n#define A3D_MAX_FOG_VOLUMES 8\n#endif\nuniform vec4 u_fogA;   // \u03C3_d, \u03C3_h, b, h0 \u2014 mode 6: density, heightFalloff, heightReference, legacyMode\nuniform vec4 u_fogB;   // start, maxOpacity, sunInscatter, anisotropy g \u2014 mode 6: near, far, maxOpacity, 0\n// #880: the C-02 generator's fog_default chunk already declares u_fogColor\n// (same meaning) under FOG_LINEAR / FOG_EXP / FOG_EXP2 / FOG_HEIGHT and is emitted\n// before feature declarations, so share it instead of redeclaring.\n#if !defined(FOG_LINEAR) && !defined(FOG_EXP) && !defined(FOG_EXP2) && !defined(FOG_HEIGHT)\nuniform vec3 u_fogColor;\n#endif\nuniform vec3 u_fogAbsorption; uniform float u_fogMode;  // 0 off,1 height,2 exp,3 exp2,4 linear,5 absorption,6 legacy-parity\nuniform float u_fogNear; uniform float u_fogFar;                               // linear (mode 4) + legacy-parity distances\nuniform vec4 u_fogVolumes[2 * A3D_MAX_FOG_VOLUMES];             // centre.xyz+shape, halfSize.xyz+density\n#ifndef A3D_PRD07_FOG_ENV_UNIFORMS\n#define A3D_PRD07_FOG_ENV_UNIFORMS\nuniform vec3 u_cameraPosition;\nuniform vec3 u_sunDirection;\nuniform vec3 u_sunColor;\n#endif\n\nfloat a3dHeightFogTau(vec3 c, vec3 v, float d) {\n  float dd = max(d - u_fogB.x, 0.0);\n  float tau = u_fogA.x * dd;\n  float k = u_fogA.z * v.y * dd;\n  float line = abs(k) < 1e-4 ? 1.0 : (1.0 - exp(-k)) / k;\n  tau += u_fogA.y * exp(-u_fogA.z * (c.y - u_fogA.w)) * dd * line;\n  return tau;\n}\n\nfloat a3dFogVolumesTau(vec3 c, vec3 v, float d) {\n  float tau = 0.0;\n  for (int i = 0; i < A3D_MAX_FOG_VOLUMES; i++) {\n    vec4 a = u_fogVolumes[i * 2];\n    vec4 b = u_fogVolumes[i * 2 + 1];\n    if (b.w <= 0.0) continue;\n    vec3 lo = a.xyz - b.xyz;\n    vec3 hi = a.xyz + b.xyz;\n    float t0 = 0.0;\n    float t1 = d;\n    bool hit = true;\n    for (int axis = 0; axis < 3; axis++) {\n      float o = c[axis] - a.xyz[axis];\n      float dv = v[axis];\n      float half_ = b.xyz[axis];\n      if (abs(dv) < 1e-9) {\n        if (abs(o) > half_) { hit = false; }\n        continue;\n      }\n      float ta = (-half_ - o) / dv;\n      float tb = (half_ - o) / dv;\n      t0 = max(t0, min(ta, tb));\n      t1 = min(t1, max(ta, tb));\n    }\n    if (a.w > 0.5) {\n      // ellipsoid \u2192 unit-sphere quadratic\n      vec3 os = (c - a.xyz) / max(b.xyz, vec3(1e-9));\n      vec3 vs = v / max(b.xyz, vec3(1e-9));\n      float qa = dot(vs, vs);\n      if (qa < 1e-12) { hit = false; }\n      float qb = dot(os, vs);\n      float qc = dot(os, os) - 1.0;\n      float qd = qb * qb - qa * qc;\n      if (qd < 0.0 || !hit) { hit = false; }\n      else {\n        float qr = sqrt(qd);\n        t0 = max((-qb - qr) / qa, 0.0);\n        t1 = min((-qb + qr) / qa, d);\n      }\n    } else {\n      t0 = max(t0, 0.0);\n      t1 = min(t1, d);\n    }\n    if (hit && t1 > t0) tau += (t1 - t0) * b.w;\n  }\n  return tau;\n}\n\nfloat a3dLegacyFogFactor(vec3 worldPosition) {\n  // u_fogMode == 6.0 \u2014 distance-based fog over the aliased slots.\n  float distanceToCamera = length(u_cameraPosition - worldPosition);\n  float factor = 0.0;\n  float legacyMode = u_fogA.w;\n  if (legacyMode < 1.5) {\n    factor = (distanceToCamera - u_fogB.x) / max(u_fogB.y - u_fogB.x, 0.000001);\n  } else if (legacyMode < 2.5) {\n    factor = 1.0 - exp(-max(u_fogA.x, 0.0) * distanceToCamera);\n  } else {\n    float scaledDensity = max(u_fogA.x, 0.0) * distanceToCamera;\n    factor = 1.0 - exp(-(scaledDensity * scaledDensity));\n  }\n  float heightMultiplier = u_fogA.y > 0.0\n    ? exp(-max(0.0, worldPosition.y - u_fogA.z) * u_fogA.y)\n    : 1.0;\n  return clamp(factor * heightMultiplier, 0.0, 1.0) * clamp(u_fogB.z, 0.0, 1.0);\n}\n\nfloat a3dFogAmount(vec3 worldPos, float viewDepth) {\n  if (u_fogMode == 6.0) return a3dLegacyFogFactor(worldPos);\n  vec3 r = worldPos - u_cameraPosition; float d = length(r); vec3 v = r / max(d, 1e-5);\n  float depth = viewDepth >= 0.0 ? viewDepth : d;\n  float tau = (u_fogMode == 1.0) ? a3dHeightFogTau(u_cameraPosition, v, d)\n            : (u_fogMode == 2.0) ? u_fogA.x * depth\n            : (u_fogMode == 3.0) ? (u_fogA.x * depth) * (u_fogA.x * depth) : 0.0;\n  tau += a3dFogVolumesTau(u_cameraPosition, v, d);\n  float f = 1.0 - exp(-tau);\n  if (u_fogMode == 4.0) {\n    f = viewDepth >= 0.0 ? smoothstep(u_fogNear, u_fogFar, depth)\n      : clamp((d - u_fogNear) / (u_fogFar - u_fogNear), 0.0, 1.0);\n  }\n  return min(f, u_fogB.y);\n}\n\nfloat a3dFogAmount(vec3 worldPos) { return a3dFogAmount(worldPos, -1.0); }\n\nvec3 a3dFogInscatter(vec3 v) {\n  float g = u_fogB.w; float mu = dot(v, u_sunDirection);\n  float hg = (1.0 - g * g) / (12.5663706 * pow(1.0 + g * g - 2.0 * g * mu, 1.5));\n  return u_fogColor + u_sunColor * hg * u_fogB.z;\n}\n\nvec3 a3dApplyFogAtDepth(vec3 color, vec3 worldPos, float viewDepth) {\n  if (u_fogMode == 0.0) return color;\n  vec3 r = worldPos - u_cameraPosition; vec3 v = normalize(r);\n  if (u_fogMode == 5.0) { vec3 T = exp(-u_fogAbsorption * length(r)); return color * T + u_fogColor * (1.0 - T); }\n#if defined(FOG_VOLUMETRIC)\n  // Consumer contract: a FOG_VOLUMETRIC program defines a3dSampleFroxel()\n  // before this chunk. Forward programs never set FOG_VOLUMETRIC; the froxel\n  // volume is composited there by VolumetricFogPass apply (\u00A78.7).\n  vec4 s = a3dSampleFroxel(worldPos);                          // rgb inscatter, a transmittance\n  color = color * s.a + s.rgb;                                 // near part from the volume\n#endif\n  float f = a3dFogAmount(worldPos, viewDepth);\n  // Mode 6 (legacy parity): the legacy formula has no sun inscatter \u2014 u_fogB.z\n  // is maxOpacity, NOT sunInscatter. Blend to the plain fog colour.\n  vec3 fogged = (u_fogMode == 6.0) ? u_fogColor : a3dFogInscatter(v);\n  return mix(color, fogged, f);\n}\nvec3 a3dApplyFog(vec3 color, vec3 worldPos) { return a3dApplyFogAtDepth(color, worldPos, -1.0); }\n#endif // A3D_PRD07_FOG_CHUNK\n";
+/** The shader source shipped in 5.8.1. */
+export declare const PRD07_FOG_CHUNK_GLSL: "\n#ifndef A3D_PRD07_FOG_CHUNK\n#define A3D_PRD07_FOG_CHUNK\n#ifndef A3D_MAX_FOG_VOLUMES\n#define A3D_MAX_FOG_VOLUMES 8\n#endif\nuniform vec4 u_fogA;   // σ_d, σ_h, b, h0 — mode 6: density, heightFalloff, heightReference, legacyMode\nuniform vec4 u_fogB;   // start, maxOpacity, sunInscatter, anisotropy g — mode 6: near, far, maxOpacity, 0\n// #880: the C-02 generator's fog_default chunk already declares u_fogColor\n// (same meaning) under FOG_LINEAR / FOG_EXP2 / FOG_HEIGHT and is emitted\n// before feature declarations, so share it instead of redeclaring.\n#if !defined(FOG_LINEAR) && !defined(FOG_EXP2) && !defined(FOG_HEIGHT)\nuniform vec3 u_fogColor;\n#endif\nuniform vec3 u_fogAbsorption; uniform float u_fogMode;  // 0 off,1 height,2 exp,3 exp2,4 linear,5 absorption,6 legacy-parity\nuniform float u_fogNear; uniform float u_fogFar;                               // linear (mode 4) + legacy-parity distances\nuniform vec4 u_fogVolumes[2 * A3D_MAX_FOG_VOLUMES];             // centre.xyz+shape, halfSize.xyz+density\n#ifndef A3D_PRD07_FOG_ENV_UNIFORMS\n#define A3D_PRD07_FOG_ENV_UNIFORMS\nuniform vec3 u_cameraPosition;\nuniform vec3 u_sunDirection;\nuniform vec3 u_sunColor;\n#endif\n\nfloat a3dHeightFogTau(vec3 c, vec3 v, float d) {\n  float dd = max(d - u_fogB.x, 0.0);\n  float tau = u_fogA.x * dd;\n  float k = u_fogA.z * v.y * dd;\n  float line = abs(k) < 1e-4 ? 1.0 : (1.0 - exp(-k)) / k;\n  tau += u_fogA.y * exp(-u_fogA.z * (c.y - u_fogA.w)) * dd * line;\n  return tau;\n}\n\nfloat a3dFogVolumesTau(vec3 c, vec3 v, float d) {\n  float tau = 0.0;\n  for (int i = 0; i < A3D_MAX_FOG_VOLUMES; i++) {\n    vec4 a = u_fogVolumes[i * 2];\n    vec4 b = u_fogVolumes[i * 2 + 1];\n    if (b.w <= 0.0) continue;\n    vec3 lo = a.xyz - b.xyz;\n    vec3 hi = a.xyz + b.xyz;\n    float t0 = 0.0;\n    float t1 = d;\n    bool hit = true;\n    for (int axis = 0; axis < 3; axis++) {\n      float o = c[axis] - a.xyz[axis];\n      float dv = v[axis];\n      float half_ = b.xyz[axis];\n      if (abs(dv) < 1e-9) {\n        if (abs(o) > half_) { hit = false; }\n        continue;\n      }\n      float ta = (-half_ - o) / dv;\n      float tb = (half_ - o) / dv;\n      t0 = max(t0, min(ta, tb));\n      t1 = min(t1, max(ta, tb));\n    }\n    if (a.w > 0.5) {\n      // ellipsoid → unit-sphere quadratic\n      vec3 os = (c - a.xyz) / max(b.xyz, vec3(1e-9));\n      vec3 vs = v / max(b.xyz, vec3(1e-9));\n      float qa = dot(vs, vs);\n      if (qa < 1e-12) { hit = false; }\n      float qb = dot(os, vs);\n      float qc = dot(os, os) - 1.0;\n      float qd = qb * qb - qa * qc;\n      if (qd < 0.0 || !hit) { hit = false; }\n      else {\n        float qr = sqrt(qd);\n        t0 = max((-qb - qr) / qa, 0.0);\n        t1 = min((-qb + qr) / qa, d);\n      }\n    } else {\n      t0 = max(t0, 0.0);\n      t1 = min(t1, d);\n    }\n    if (hit && t1 > t0) tau += (t1 - t0) * b.w;\n  }\n  return tau;\n}\n\nfloat a3dLegacyFogFactor(vec3 worldPosition) {\n  // u_fogMode == 6.0 — verbatim a3dEnvironmentFogFactor over the aliased slots.\n  float distanceToCamera = length(u_cameraPosition - worldPosition);\n  float factor = 0.0;\n  float legacyMode = u_fogA.w;\n  if (legacyMode < 1.5) {\n    factor = (distanceToCamera - u_fogB.x) / max(u_fogB.y - u_fogB.x, 0.000001);\n  } else if (legacyMode < 2.5) {\n    factor = 1.0 - exp(-max(u_fogA.x, 0.0) * distanceToCamera);\n  } else {\n    float scaledDensity = max(u_fogA.x, 0.0) * distanceToCamera;\n    factor = 1.0 - exp(-(scaledDensity * scaledDensity));\n  }\n  float heightMultiplier = u_fogA.y > 0.0\n    ? exp(-max(0.0, worldPosition.y - u_fogA.z) * u_fogA.y)\n    : 1.0;\n  return clamp(factor * heightMultiplier, 0.0, 1.0) * clamp(u_fogB.z, 0.0, 1.0);\n}\n\nfloat a3dFogAmount(vec3 worldPos) {\n  if (u_fogMode == 6.0) return a3dLegacyFogFactor(worldPos);\n  vec3 r = worldPos - u_cameraPosition; float d = length(r); vec3 v = r / max(d, 1e-5);\n  float tau = (u_fogMode == 1.0) ? a3dHeightFogTau(u_cameraPosition, v, d)\n            : (u_fogMode == 2.0) ? u_fogA.x * d\n            : (u_fogMode == 3.0) ? (u_fogA.x * d) * (u_fogA.x * d) : 0.0;\n  tau += a3dFogVolumesTau(u_cameraPosition, v, d);\n  float f = (u_fogMode == 4.0) ? clamp((d - u_fogNear) / (u_fogFar - u_fogNear), 0.0, 1.0) : 1.0 - exp(-tau);\n  return min(f, u_fogB.y);\n}\n\nvec3 a3dFogInscatter(vec3 v) {\n  float g = u_fogB.w; float mu = dot(v, u_sunDirection);\n  float hg = (1.0 - g * g) / (12.5663706 * pow(1.0 + g * g - 2.0 * g * mu, 1.5));\n  return u_fogColor + u_sunColor * hg * u_fogB.z;\n}\n\nvec3 a3dApplyFog(vec3 color, vec3 worldPos) {                  // stable entry point (PRD 10)\n  if (u_fogMode == 0.0) return color;\n  vec3 r = worldPos - u_cameraPosition; vec3 v = normalize(r);\n  if (u_fogMode == 5.0) { vec3 T = exp(-u_fogAbsorption * length(r)); return color * T + u_fogColor * (1.0 - T); }\n#if defined(FOG_VOLUMETRIC)\n  // Consumer contract: a FOG_VOLUMETRIC program defines a3dSampleFroxel()\n  // before this chunk. Forward programs never set FOG_VOLUMETRIC; the froxel\n  // volume is composited there by VolumetricFogPass apply (§8.7).\n  vec4 s = a3dSampleFroxel(worldPos);                          // rgb inscatter, a transmittance\n  color = color * s.a + s.rgb;                                 // near part from the volume\n#endif\n  float f = a3dFogAmount(worldPos);\n  // Mode 6 (legacy parity): the legacy formula has no sun inscatter — u_fogB.z\n  // is maxOpacity, NOT sunInscatter. Blend to the plain fog colour.\n  vec3 fogged = (u_fogMode == 6.0) ? u_fogColor : a3dFogInscatter(v);\n  return mix(color, fogged, f);\n}\n#endif // A3D_PRD07_FOG_CHUNK\n";
+export declare const PRD07_VIEW_DEPTH_FOG_CHUNK_GLSL: "\n#ifndef A3D_PRD07_FOG_CHUNK\n#define A3D_PRD07_FOG_CHUNK\n#ifndef A3D_MAX_FOG_VOLUMES\n#define A3D_MAX_FOG_VOLUMES 8\n#endif\nuniform vec4 u_fogA;   // σ_d, σ_h, b, h0 — mode 6: density, heightFalloff, heightReference, legacyMode\nuniform vec4 u_fogB;   // start, maxOpacity, sunInscatter, anisotropy g — mode 6: near, far, maxOpacity, 0\n// #880: the C-02 generator's fog_default chunk already declares u_fogColor\n// (same meaning) under FOG_LINEAR / FOG_EXP / FOG_EXP2 / FOG_HEIGHT and is emitted\n// before feature declarations, so share it instead of redeclaring.\n#if !defined(FOG_LINEAR) && !defined(FOG_EXP) && !defined(FOG_EXP2) && !defined(FOG_HEIGHT)\nuniform vec3 u_fogColor;\n#endif\nuniform vec3 u_fogAbsorption; uniform float u_fogMode;  // 0 off,1 height,2 exp,3 exp2,4 linear,5 absorption,6 legacy-parity\nuniform float u_fogNear; uniform float u_fogFar;                               // linear (mode 4) + legacy-parity distances\nuniform vec4 u_fogVolumes[2 * A3D_MAX_FOG_VOLUMES];             // centre.xyz+shape, halfSize.xyz+density\n#ifndef A3D_PRD07_FOG_ENV_UNIFORMS\n#define A3D_PRD07_FOG_ENV_UNIFORMS\nuniform vec3 u_cameraPosition;\nuniform vec3 u_sunDirection;\nuniform vec3 u_sunColor;\n#endif\n\nfloat a3dHeightFogTau(vec3 c, vec3 v, float d) {\n  float dd = max(d - u_fogB.x, 0.0);\n  float tau = u_fogA.x * dd;\n  float k = u_fogA.z * v.y * dd;\n  float line = abs(k) < 1e-4 ? 1.0 : (1.0 - exp(-k)) / k;\n  tau += u_fogA.y * exp(-u_fogA.z * (c.y - u_fogA.w)) * dd * line;\n  return tau;\n}\n\nfloat a3dFogVolumesTau(vec3 c, vec3 v, float d) {\n  float tau = 0.0;\n  for (int i = 0; i < A3D_MAX_FOG_VOLUMES; i++) {\n    vec4 a = u_fogVolumes[i * 2];\n    vec4 b = u_fogVolumes[i * 2 + 1];\n    if (b.w <= 0.0) continue;\n    vec3 lo = a.xyz - b.xyz;\n    vec3 hi = a.xyz + b.xyz;\n    float t0 = 0.0;\n    float t1 = d;\n    bool hit = true;\n    for (int axis = 0; axis < 3; axis++) {\n      float o = c[axis] - a.xyz[axis];\n      float dv = v[axis];\n      float half_ = b.xyz[axis];\n      if (abs(dv) < 1e-9) {\n        if (abs(o) > half_) { hit = false; }\n        continue;\n      }\n      float ta = (-half_ - o) / dv;\n      float tb = (half_ - o) / dv;\n      t0 = max(t0, min(ta, tb));\n      t1 = min(t1, max(ta, tb));\n    }\n    if (a.w > 0.5) {\n      // ellipsoid → unit-sphere quadratic\n      vec3 os = (c - a.xyz) / max(b.xyz, vec3(1e-9));\n      vec3 vs = v / max(b.xyz, vec3(1e-9));\n      float qa = dot(vs, vs);\n      if (qa < 1e-12) { hit = false; }\n      float qb = dot(os, vs);\n      float qc = dot(os, os) - 1.0;\n      float qd = qb * qb - qa * qc;\n      if (qd < 0.0 || !hit) { hit = false; }\n      else {\n        float qr = sqrt(qd);\n        t0 = max((-qb - qr) / qa, 0.0);\n        t1 = min((-qb + qr) / qa, d);\n      }\n    } else {\n      t0 = max(t0, 0.0);\n      t1 = min(t1, d);\n    }\n    if (hit && t1 > t0) tau += (t1 - t0) * b.w;\n  }\n  return tau;\n}\n\nfloat a3dLegacyFogFactor(vec3 worldPosition) {\n  // u_fogMode == 6.0 — distance-based fog over the aliased slots.\n  float distanceToCamera = length(u_cameraPosition - worldPosition);\n  float factor = 0.0;\n  float legacyMode = u_fogA.w;\n  if (legacyMode < 1.5) {\n    factor = (distanceToCamera - u_fogB.x) / max(u_fogB.y - u_fogB.x, 0.000001);\n  } else if (legacyMode < 2.5) {\n    factor = 1.0 - exp(-max(u_fogA.x, 0.0) * distanceToCamera);\n  } else {\n    float scaledDensity = max(u_fogA.x, 0.0) * distanceToCamera;\n    factor = 1.0 - exp(-(scaledDensity * scaledDensity));\n  }\n  float heightMultiplier = u_fogA.y > 0.0\n    ? exp(-max(0.0, worldPosition.y - u_fogA.z) * u_fogA.y)\n    : 1.0;\n  return clamp(factor * heightMultiplier, 0.0, 1.0) * clamp(u_fogB.z, 0.0, 1.0);\n}\n\nfloat a3dFogAmount(vec3 worldPos, float viewDepth) {\n  if (u_fogMode == 6.0) return a3dLegacyFogFactor(worldPos);\n  vec3 r = worldPos - u_cameraPosition; float d = length(r); vec3 v = r / max(d, 1e-5);\n  float depth = viewDepth >= 0.0 ? viewDepth : d;\n  float tau = (u_fogMode == 1.0) ? a3dHeightFogTau(u_cameraPosition, v, d)\n            : (u_fogMode == 2.0) ? u_fogA.x * depth\n            : (u_fogMode == 3.0) ? (u_fogA.x * depth) * (u_fogA.x * depth) : 0.0;\n  tau += a3dFogVolumesTau(u_cameraPosition, v, d);\n  float f = 1.0 - exp(-tau);\n  if (u_fogMode == 4.0) {\n    f = viewDepth >= 0.0 ? smoothstep(u_fogNear, u_fogFar, depth)\n      : clamp((d - u_fogNear) / (u_fogFar - u_fogNear), 0.0, 1.0);\n  }\n  return min(f, u_fogB.y);\n}\n\nfloat a3dFogAmount(vec3 worldPos) { return a3dFogAmount(worldPos, -1.0); }\n\nvec3 a3dFogInscatter(vec3 v) {\n  float g = u_fogB.w; float mu = dot(v, u_sunDirection);\n  float hg = (1.0 - g * g) / (12.5663706 * pow(1.0 + g * g - 2.0 * g * mu, 1.5));\n  return u_fogColor + u_sunColor * hg * u_fogB.z;\n}\n\nvec3 a3dApplyFogAtDepth(vec3 color, vec3 worldPos, float viewDepth) {\n  if (u_fogMode == 0.0) return color;\n  vec3 r = worldPos - u_cameraPosition; vec3 v = normalize(r);\n  if (u_fogMode == 5.0) { vec3 T = exp(-u_fogAbsorption * length(r)); return color * T + u_fogColor * (1.0 - T); }\n#if defined(FOG_VOLUMETRIC)\n  // Consumer contract: a FOG_VOLUMETRIC program defines a3dSampleFroxel()\n  // before this chunk. Forward programs never set FOG_VOLUMETRIC; the froxel\n  // volume is composited there by VolumetricFogPass apply (§8.7).\n  vec4 s = a3dSampleFroxel(worldPos);                          // rgb inscatter, a transmittance\n  color = color * s.a + s.rgb;                                 // near part from the volume\n#endif\n  float f = a3dFogAmount(worldPos, viewDepth);\n  // Mode 6 (legacy parity): the legacy formula has no sun inscatter — u_fogB.z\n  // is maxOpacity, NOT sunInscatter. Blend to the plain fog colour.\n  vec3 fogged = (u_fogMode == 6.0) ? u_fogColor : a3dFogInscatter(v);\n  return mix(color, fogged, f);\n}\nvec3 a3dApplyFog(vec3 color, vec3 worldPos) { return a3dApplyFogAtDepth(color, worldPos, -1.0); }\n#endif // A3D_PRD07_FOG_CHUNK\n";
 export declare const PRD07_FOG_SHADER_MARKER = "a3d_prd07_fog_v2";
 /**
  * #880 / T0-05 — `fragment:fog` call chunk (statements only, inside `main()`).
@@ -308518,6 +309473,8 @@ export declare const RUNTIME_QUALITY_LADDER: readonly [
     RuntimeQualityRungAllocation
 ];
 export interface RuntimeQualityGovernorOptions {
+    /** Budgeted moving p95 policy, or the original thermal policy if omitted. */
+    readonly policy?: "p95";
     /** Initial tier resolved at mount (`"ultra" | "high" | "medium" | "low"`). Default `"high"`. */
     readonly mountTier?: AuraQualityTier;
     /** Target frame budget in ms. Default `16.67` (`60 fps`, including mobile). */
@@ -308559,6 +309516,13 @@ export interface RuntimeQualityStepResult {
     readonly allocation: RuntimeQualityRungAllocation;
     readonly effectivePostTier: AuraQualityTier;
 }
+export interface RuntimeQualityDecision {
+    readonly timeMs: number;
+    readonly p95Ms: number;
+    readonly budgetMs: number;
+    readonly from: RuntimeQualityRung;
+    readonly to: RuntimeQualityRung;
+}
 export declare class RuntimeQualityGovernor {
     private readonly mountTier;
     private readonly budgetScale;
@@ -308572,6 +309536,12 @@ export declare class RuntimeQualityGovernor {
     private readonly stepUpCooldownMs;
     private readonly bounceWindowMs;
     private readonly firstBounceLockMs;
+    private readonly usesP95;
+    private readonly targetFrameMs;
+    private p95Samples;
+    private overWindows;
+    private underWindows;
+    private readonly decisionLog;
     private currentRung;
     private mountStartMs;
     private framesSeen;
@@ -308594,10 +309564,13 @@ export declare class RuntimeQualityGovernor {
     get rung(): RuntimeQualityRung;
     get vsyncLocked30Hz(): boolean;
     get allocation(): RuntimeQualityRungAllocation;
+    get decisions(): readonly RuntimeQualityDecision[];
     get effectivePostTier(): AuraQualityTier;
     effectiveCeilingRung(nowMs: number): RuntimeQualityRung;
     /** Notify the governor that page visibility resumed so resumption spikes are ignored. */
     notifyVisibilityResume(): void;
+    private resetBudgetWindows;
+    private sampleBudgetWindow;
     private unchangedResult;
     sample(input: RuntimeQualitySample): RuntimeQualityStepResult;
 }
@@ -308607,6 +309580,7 @@ export declare class RuntimeQualityGovernor {
  */
 export interface RuntimeQualityCanvasState {
     rung: RuntimeQualityRung;
+    decisions?: readonly RuntimeQualityDecision[];
     pinnedSampleCount?: 1 | 4;
     postTier?: AuraQualityTier;
     renderScale?: number;
@@ -312940,6 +313914,8 @@ export interface GLTFMorphTargetAsset {
     readonly positions: readonly (readonly [number, number, number])[];
     readonly normals: readonly (readonly [number, number, number])[];
     readonly tangents: readonly (readonly [number, number, number])[];
+    /** Per-vertex RGB or RGBA color deltas (`COLOR_0` morph target attribute). */
+    readonly colors?: readonly (readonly [number, number, number] | readonly [number, number, number, number])[];
 }
 /** Size and local-space bounding box of one mesh primitive. `indexCount` is 0 for a primitive without indices. */
 export interface GLTFGeometryAsset {
@@ -320285,7 +321261,7 @@ export declare function createCornerFramedCamera(options?: {
  * frameCorners(portalCamera, [-1, 0, 0], [1, 0, 0], [-1, 2, 0]);
  * // Render the scene with portalCamera into the portal's texture.
  */
-export declare function frameCorners(camera: PerspectiveCamera, bottomLeftCorner: Readonly<Vec3>, bottomRightCorner: Readonly<Vec3>, topLeftCorner: Readonly<Vec3>, options?: boolean | FrameCornersOptions): void;
+export declare function frameCorners(camera: Pick<PerspectiveCamera, "near" | "far" | "aspect" | "fovYRadians" | "getViewBounds">, bottomLeftCorner: Readonly<Vec3>, bottomRightCorner: Readonly<Vec3>, topLeftCorner: Readonly<Vec3>, options?: boolean | FrameCornersOptions): void;
 /**
  * Camera helpers gathered in one object.
  *
@@ -321371,7 +322347,7 @@ export { clipping, AuraClipGroup } from "./nodes/clipping.js";
 export type { AuraClipPlane, AuraClipScope, AuraClipOptions, AuraGlobalClipOptions, AuraClipGroupSnapshot } from "./nodes/clipping.js";
 export { cameras } from "./nodes/cameras.js";
 export { xr } from "./xr/index.js";
-export type { AuraXRButtonHandle, AuraXRButtonOptions, AuraXRDeviceBridge, AuraXREnterResult, AuraXREventMap, AuraXREventName, AuraXREstimatedLight, AuraXREstimatedLightOptions, AuraXRFrameEvent, AuraXRLightEstimate, AuraXRLightTarget, AuraXRMode, AuraXRPoseEvent, AuraXRRuntime, AuraXRSceneHelperOptions, AuraXRSceneHelpers, AuraXRSessionInit, AuraXRSessionProvenance, AuraXRVisual } from "./xr/index.js";
+export type { AuraXRButtonHandle, AuraXRButtonOptions, AuraXRDeviceBridge, AuraXREnterResult, AuraXREventMap, AuraXREventName, AuraXREstimatedLight, AuraXREstimatedLightOptions, AuraXRFrameEvent, AuraXRLightEstimate, AuraXRLightTarget, AuraXRMode, AuraXRPoseEvent, AuraXRPlaneMeshOptions, AuraXRRuntime, AuraXRSceneHelperOptions, AuraXRSceneHelpers, AuraXRSessionInit, AuraXRSessionProvenance, AuraXRVisual } from "./xr/index.js";
 export type { AuraCubeCameraNode, AuraCubeCameraOptions } from "./nodes/cameras.js";
 export type { ChaseOptions, ChaseRig, ChasePose, ChaseTarget, ChaseOffset, ChaseLag, ChaseFovKick, ChaseShake, ChaseVec3 } from "./nodes/chaseCamera.js";
 export { surfaces } from "./nodes/surfaces.js";
@@ -340549,7 +341525,7 @@ export interface AuraComputeSurface {
     /** Encode and submit one compute pass. */
     dispatch(input: AuraComputeDispatchInput): AuraComputeDispatchResult;
     /** Dispatch with three u32 workgroup counts already resident in a GPU buffer. */
-    dispatchIndirect(input: AuraComputeIndirectDispatchInput): void;
+    dispatchIndirect?(input: AuraComputeIndirectDispatchInput): void;
     /** Resolves when all submitted compute work has finished. */
     idle(): Promise<void>;
     /** Destroy every buffer and retire every pipeline. Safe to call when nothing was ever bound. */
@@ -340559,9 +341535,9 @@ export interface AuraComputeSurface {
  * Build a compute surface. `backend` is read lazily so the message can name the
  * backend an app is actually running on.
  */
-export declare function createComputeSurface(backend?: () => string, selectedDevice?: () => AuraComputeDeviceSource | undefined): AuraComputeSurface;
+export declare function createComputeSurface(backend?: () => string, selectedDevice?: () => AuraComputeDeviceSource | undefined): AuraComputeSurface & Required<Pick<AuraComputeSurface, "dispatchIndirect">>;
 /** Module-level surface (`import { compute } from "@aura3d/engine"`); bind a WebGPU device before use. */
-export declare const compute: AuraComputeSurface;
+export declare const compute: AuraComputeSurface & Required<Pick<AuraComputeSurface, "dispatchIndirect">>;
 //# sourceMappingURL=compute.d.ts.map
 ```
 
@@ -340881,6 +341857,10 @@ export interface AuraMaterialSpec {
      */
     readonly side?: "front" | "back" | "double";
     readonly transmission?: number;
+    /** Diffuse backlighting, independent from specular transmission (0..1). */
+    readonly diffuseTransmission?: number;
+    /** Linear RGB tint of the light scattered through the surface. */
+    readonly diffuseTransmissionColor?: readonly [number, number, number];
     readonly clearcoat?: number;
     readonly clearcoatRoughness?: number;
     readonly thickness?: number;
@@ -342077,6 +343057,7 @@ export interface AuraRendererDiagnosticReport {
     readonly backendSelection?: AuraBackendSelectionDiagnostics;
     /** Skipped forward draws from the latest render, with a bounded list of the affected draws. */
     readonly pendingProgramDraws?: RenderDeviceDiagnostics["pendingProgramDraws"];
+    readonly runtimeQuality?: Pick<import("../../../rendering/index.js").RuntimeQualityCanvasState, "rung" | "decisions">;
     /** Latest whole-frame CPU/GPU timing from the mounted renderer's inspector. */
     readonly frameTiming?: AuraRendererFrameTiming;
     /**
@@ -343408,7 +344389,8 @@ export interface AuraDiagnostics {
     readonly quality?: unknown;
     readonly appliedLook?: import("../../contracts/diagnostics.js").AppliedLookReport;
     readonly frameTiming?: unknown;
-    readonly look?: import("../../contracts/looks.js").AuraLookDiagnostics;
+    readonly look?: unknown;
+    readonly lookDiagnostics?: import("../../contracts/looks.js").AuraLookDiagnostics;
     readonly degradations?: readonly import("../../contracts/compiler.js").AuraDegradation[];
     readonly compiledFeatures?: readonly string[];
     readonly qrFlags?: readonly string[];
@@ -343770,6 +344752,10 @@ export interface AuraBatchedNode extends AuraTransformSpec {
     readonly geometries?: readonly (AuraBuiltinPrimitive | AuraCustomGeometrySpec)[];
     readonly instances?: readonly AuraTransformSpec[];
     readonly instanceColors?: readonly AuraColor[];
+    /** Whether live batch members are sorted before submission (three.js `BatchedMesh.sortObjects`, default `true`). */
+    readonly sortObjects?: boolean;
+    /** Whether each member is frustum-culled individually (three.js `BatchedMesh.perObjectFrustumCulled`, default `true`). */
+    readonly perObjectFrustumCulled?: boolean;
     readonly visible?: boolean;
     readonly runtime?: AuraRuntimeNodeSpec;
 }
@@ -344546,7 +345532,7 @@ export interface AuraApp {
     setPassUniform?(passName: string, key: string, value: number | readonly number[]): void;
     setQualityTier?(t: import("../../../../rendering/contracts/index.js").AuraQualityTier | "auto"): void;
     cutCamera?(): void;
-    precompile?(snapshotOrOptions?: AuraSceneSnapshot | AuraPrecompileOptions): Promise<AuraPrecompileResult>;
+    precompile?(snapshot?: AuraSceneSnapshot, options?: AuraPrecompileOptions): Promise<AuraPrecompileResult>;
     /** SR-05 (L7): three's WebGLRenderer.info — render counters + resource memory. */
     readonly info?: AuraRendererInfo;
     /** SC-04: WebXR session runtime (enter/exit, events, per-eye rendering). See `xr.button()`. */
@@ -350916,7 +351902,7 @@ import type { AppliedLookReport } from "./diagnostics.js";
 import type { AuraDirectionalShadowOptions } from "./lighting.js";
 import type { AuraHeightFogSpec } from "./atmosphere.js";
 import type { AuraPostPresetId } from "./post.js";
-export type AuraStudioLookId = "product-studio" | "character-showcase" | "arena-fight" | "neon-arcade";
+export type AuraStudioLookId = "product-studio" | "character-showcase" | "arena-fight" | "neon-arcade" | "portrait" | "cinematic" | "illustrated";
 export type AuraLookId = AuraBiomeId | AuraStudioLookId;
 /**
  * GU47 E-A: the typed HDRI catalogue. Each id is the corpus or library file stem without its size suffix and ships as
@@ -354858,11 +355844,12 @@ export interface AuraLookV0Expansion {
 /** §7.1 — one look preset record. Frozen; agents can print it via describe(). */
 export interface AuraLookPreset {
     readonly id: AuraLookId;
+    readonly version: 1;
     readonly category: "outdoor" | "interior" | "studio" | "night" | "space" | "underwater";
     /** Non-null → v1 delegates entirely to the C-26 biome rig. */
     readonly biome: AuraBiomeId | null;
     /** Used only when the biome rig has no post spec. */
-    readonly post: AuraPostPresetId;
+    readonly post?: AuraPostPresetId;
     readonly framing: {
         readonly subjectHeightFraction: readonly [number, number];
     };
@@ -354875,7 +355862,7 @@ export interface AuraLookPreset {
     readonly v0: AuraLookV0Expansion;
 }
 /**
- * The 15 v0 looks. Lane-chosen v0 values (T1.1): outdoor ids use
+ * Lane-chosen v0 values (T1.1): outdoor ids use
  * autumn_field_puresky_1k, key elevation 48° azimuth 35°, shadow on, fog colour
  * = horizon; golden-hour uses kloppenheim_06_puresky_1k at 12°; studio ids use
  * studio_small_08_1k; night-city/space/underwater/polar-night have hdri null and
@@ -354897,6 +355884,9 @@ export declare const lookPresets: {
     "character-showcase": AuraLookPreset;
     "arena-fight": AuraLookPreset;
     "neon-arcade": AuraLookPreset;
+    portrait: AuraLookPreset;
+    cinematic: AuraLookPreset;
+    illustrated: AuraLookPreset;
 };
 export declare const lookPresetIds: readonly AuraLookId[];
 //# sourceMappingURL=lookPresets.d.ts.map
@@ -356732,6 +357722,8 @@ export interface AuraGeometryMorphTargetSpec {
     readonly normals?: Float32Array | readonly number[];
     /** Optional per-vertex tangent deltas, packed as xyz components. */
     readonly tangents?: Float32Array | readonly number[];
+    /** Optional per-vertex RGB (3 per vertex) or RGBA (4 per vertex) color deltas. */
+    readonly colors?: Float32Array | readonly number[];
 }
 /** Typed components accepted for a custom vertex attribute. */
 export type AuraCustomVertexAttributeData = Float32Array | Int8Array | Uint8Array | Int16Array | Uint16Array | Int32Array | Uint32Array | readonly number[];
@@ -359840,6 +360832,7 @@ export declare function audioWaveformPeakRange(waveform: AudioWaveformData): {
 ### `./dist/audio/AudioContextManager.d.ts`
 
 ```ts
+import { type AudioContextRouteChange } from "./audioContextRoutes.js";
 export type AudioContextState = "locked" | "running" | "suspended" | "closed";
 export interface AudioContextLike {
     readonly state: AudioContextState | string;
@@ -359891,7 +360884,7 @@ export interface AirplayKeepaliveBridge {
 export declare class AudioContextManager {
     private readonly options;
     /** @internal Builds and installs an owning AudioSystem's replacement route. */
-    private readonly replaceManagedRoutes?;
+    private readonly prepareManagedRoutes?;
     private static sharedInstance;
     /** Shared page-wide `AudioContextManager` so multiple SFX/music subsystems share one `AudioContext`. */
     static shared(options?: AudioContextManagerOptions): AudioContextManager;
@@ -359937,7 +360930,7 @@ export declare class AudioContextManager {
     private readonly handleStateChange;
     constructor(options?: AudioContextManagerOptions, 
     /** @internal Builds and installs an owning AudioSystem's replacement route. */
-    replaceManagedRoutes?: ((context: AudioContextLike) => void) | undefined);
+    prepareManagedRoutes?: ((context: AudioContextLike, ports: Map<AudioNode, AudioNode>) => AudioContextRouteChange) | undefined);
     private ensureAudioSession;
     private ensurePlaybackRouting;
     private pauseAirplayBridge;
@@ -359945,9 +360938,11 @@ export declare class AudioContextManager {
     get context(): AudioContextLike;
     /**
      * Replace the managed context with one supplied by the caller. State
-     * tracking and visibility handling move to the borrowed context. Nodes
-     * built on the previous context keep using it. On disposal, the manager
-     * closes any context it created and leaves supplied contexts with their callers.
+     * tracking, visibility handling, and Aura audio sources and emitters on
+     * the previous context move together. Incompatible borrowed nodes or
+     * media-element inputs reject the switch without changing the old graph.
+     * Raw Web Audio nodes cannot be moved; reacquire exposed Aura nodes after
+     * a successful switch. On disposal the manager closes only its own context.
      *
      * @example
      * import { AudioContextManager, type AudioContextLike } from "@aura3d/engine/audio";
@@ -360039,13 +361034,15 @@ export declare class AudioListener {
     position: Vec3Like;
     forward: Vec3Like;
     up: Vec3Like;
-    private readonly context?;
+    private context?;
+    private untrack?;
     private masterGain?;
     private masterVolumeRef;
     private masterFilter?;
     private lastTransformTime?;
     private timeDeltaRef;
     constructor(options?: AudioListenerOptions);
+    private trackContext;
     /**
      * The master input: connect sounds here (or pass `listener` to `AudioSource`
      * / `PositionalEmitter`) so the master volume and master filter apply to
@@ -360229,7 +361226,7 @@ export declare class AudioMixer {
         readonly errors?: readonly string[];
     }): AudioMixerEvidence;
     /** @internal Rebuild a mixer's managed bus routes in another context. */
-    copyToContext(context: AudioContextLike): AudioMixer;
+    copyToContext(context: AudioContextLike, ports?: Map<AudioNode, AudioNode>): AudioMixer;
     dispose(): void;
 }
 export interface AudioMixerBusEvidence {
@@ -360277,6 +361274,7 @@ export declare function createAudioMixerEvidence(mixer: AudioMixer, options?: {
 ```ts
 import type { AudioClip } from "./AudioClip.js";
 import type { AudioContextLike } from "./AudioContextManager.js";
+import { type AudioContextRouteChange } from "./audioContextRoutes.js";
 /** What feeds an `AudioSource`: a decoded clip, or an input the source does not transport. */
 export type AudioSourceInputKind = "empty" | "buffer" | "media-element" | "media-stream" | "node";
 export type AudioSourceState = "idle" | "playing" | "paused" | "stopped";
@@ -360352,10 +361350,11 @@ export interface AudioSourceOptions {
 }
 /** A reusable decoded-buffer voice. It does not own or close its context, destination or clip. */
 export declare class AudioSource {
-    private readonly options;
+    private options;
     clip?: AudioClip;
-    readonly gain: GainNode;
-    private readonly destination;
+    private gainRef;
+    private destination;
+    private untrack?;
     private stateRef;
     private node?;
     private activeClip?;
@@ -360383,6 +361382,7 @@ export declare class AudioSource {
     private rateAutomated;
     private filtersRef;
     private external?;
+    private stream?;
     private inputKindRef;
     /**
      * Start playing whenever a clip is assigned with `setClip`.
@@ -360410,7 +361410,11 @@ export declare class AudioSource {
      * source.onEnded = () => nextTrack();
      */
     onEnded?: () => void;
-    constructor(options: AudioSourceOptions);
+    constructor(options: AudioSourceOptions, trackContext?: boolean);
+    get gain(): GainNode;
+    private trackContext;
+    /** @internal Prepare a replacement voice without touching the current graph. */
+    prepareContextChange(context: AudioContextLike, ports: ReadonlyMap<AudioNode, AudioNode>, output?: AudioNode): AudioContextRouteChange;
     /**
      * False when the input is a media element, a media stream or an external
      * node: `play()`, `pause()` and `stop()` then leave the input alone, because
@@ -360589,6 +361593,7 @@ export declare class AudioSource {
     fade(from: number, to: number, durationSeconds: number): void;
     setVolume(value: number): void;
     dispose(): void;
+    private bindEnded;
     /** First node of the path into the gain: the first filter, or the gain itself. */
     private chainHead;
     private filterLinks;
@@ -360819,9 +361824,10 @@ export interface PositionalEmitterEvidence {
 export declare class PositionalEmitter {
     private readonly options;
     readonly source: AudioSource;
-    readonly spatial: SpatialAudio | undefined;
-    private readonly filter;
-    private readonly spatializationError?;
+    private spatialRef;
+    private filter;
+    private spatializationError?;
+    private untrack?;
     private readonly baseVolume;
     private positionRef;
     private velocityRef;
@@ -360838,6 +361844,9 @@ export declare class PositionalEmitter {
     private authoredRate;
     private appliedRate;
     constructor(options: PositionalEmitterOptions);
+    get spatial(): SpatialAudio | undefined;
+    private createSpatialRoute;
+    private trackContext;
     /**
      * Direction of the cone axis.
      *
@@ -365306,7 +366315,7 @@ export type { PointerCaptureTargetLike, TouchActionStyleLike, TouchActionTargetL
 export { VirtualTouchJoystick, sampleVirtualTouchJoystickFixture } from "./VirtualTouchControls.js";
 export type { VirtualJoystickConfig, VirtualTouchJoystickSnapshot, VirtualTouchPoint } from "./VirtualTouchControls.js";
 export { WebXRSessionController } from "./WebXRSessionController.js";
-export type { A3DXRFrameLike, A3DXRDepthSensingOptions, A3DXRDepthInformationLike, A3DXREventLike, A3DXRHandedness, A3DXRHandLike, A3DXRHitTestResultLike, A3DXRHitTestSourceLike, A3DXRInputSourceLike, A3DXRJointSample, A3DXRLightEstimateLike, A3DXRNumericArray, A3DXRPlaneLike, A3DXRPointLike, A3DXRPoseLike, A3DXRReferenceSpaceLike, A3DXRReferenceSpaceType, A3DXRSessionInit, A3DXRSessionLike, A3DXRSessionMode, A3DXRSystemLike, A3DXRTransformLike, A3DXRViewerPoseLike, A3DXRViewLike, A3DXRViewportLike, A3DXRWebGLLayerLike, WebXRCameraSample, WebXRCapabilityReport, WebXRControllerSample, WebXRDepthSample, WebXRFrameSample, WebXRHandSample, WebXRHitTestSample, WebXRJointSample, WebXRLightSample, WebXRPlaneSample, WebXRSessionControllerOptions, WebXRSessionStartResult } from "./WebXRSessionController.js";
+export type { A3DXRFrameLike, A3DXRDepthSensingOptions, A3DXRDepthInformationLike, A3DXREventLike, A3DXRHandedness, A3DXRHandLike, A3DXRHitTestResultLike, A3DXRHitTestSourceLike, A3DXRInputSourceLike, A3DXRJointSample, A3DXRLightEstimateLike, A3DXRNumericArray, A3DXRPlaneLike, A3DXRPointLike, A3DXRPoseLike, A3DXRReferenceSpaceLike, A3DXRReferenceSpaceType, A3DXRSessionInit, A3DXRSessionLike, A3DXRSessionMode, A3DXRSystemLike, A3DXRTransformLike, A3DXRViewerPoseLike, A3DXRViewLike, A3DXRViewportLike, A3DXRWebGLLayerLike, WebXRCameraSample, A3DXRAnchorLike, WebXRAnchorHandle, WebXRAnchorSample, WebXRCapabilityReport, WebXRControllerSample, WebXRDepthSample, WebXRFrameSample, WebXRHandSample, WebXRHitTestSample, WebXRJointSample, WebXRLightSample, WebXRPlaneSample, WebXRSessionControllerOptions, WebXRSessionStartResult } from "./WebXRSessionController.js";
 export * from "./GamepadInput.js";
 export * from "./GestureControls.js";
 //# sourceMappingURL=index.d.ts.map
@@ -366299,6 +367308,7 @@ export interface A3DXRFrameLike {
     }) | null | undefined;
     getViewerPose?(referenceSpace: unknown): A3DXRViewerPoseLike | null | undefined;
     readonly detectedPlanes?: Iterable<A3DXRPlaneLike>;
+    readonly trackedAnchors?: Iterable<A3DXRAnchorLike>;
     getDepthInformation?(view: A3DXRViewLike): A3DXRDepthInformationLike | null | undefined;
     getLightEstimate?(probe: unknown): A3DXRLightEstimateLike | null | undefined;
 }
@@ -366311,6 +367321,11 @@ export interface A3DXRHitTestResultLike {
     readonly position?: A3DXRPointLike;
     readonly normal?: A3DXRPointLike;
     getPose?(baseSpace: unknown): A3DXRPoseLike | null | undefined;
+    createAnchor?(): Promise<A3DXRAnchorLike>;
+}
+export interface A3DXRAnchorLike {
+    readonly anchorSpace: unknown;
+    delete(): void;
 }
 export interface A3DXRPoseLike {
     readonly transform?: A3DXRTransformLike;
@@ -366359,6 +367374,11 @@ export interface WebXRControllerSample {
     readonly triggerPressed: boolean;
     readonly squeezePressed: boolean;
     readonly primaryValue: number;
+    readonly buttons?: readonly {
+        readonly value: number;
+        readonly pressed: boolean;
+        readonly touched: boolean;
+    }[];
     readonly axes: readonly number[];
     readonly targetRayMatrix: readonly number[] | null;
     readonly gripMatrix: readonly number[] | null;
@@ -366416,6 +367436,15 @@ export interface WebXRControllerSample {
 export interface WebXRHitTestSample {
     readonly position: readonly [number, number, number];
     readonly normal: readonly [number, number, number];
+    readonly matrix?: readonly number[];
+}
+export interface WebXRAnchorHandle {
+    readonly id: number;
+    delete(): void;
+}
+export interface WebXRAnchorSample {
+    readonly id: number;
+    readonly matrix: readonly number[] | null;
 }
 export interface WebXRJointSample {
     readonly position: readonly [number, number, number] | null;
@@ -366454,6 +367483,7 @@ export interface WebXRDepthSample {
     readonly texture: unknown | null;
     readonly textureType: string | null;
     readonly imageIndex: number | null;
+    readonly dataFormat?: A3DXRSessionLike["depthDataFormat"];
 }
 export interface WebXRLightSample {
     readonly direction: readonly [number, number, number] | null;
@@ -366482,6 +367512,7 @@ export interface WebXRFrameSample {
     readonly hands: readonly WebXRHandSample[];
     readonly camera: WebXRCameraSample;
     readonly planes: readonly WebXRPlaneSample[];
+    readonly anchors?: readonly WebXRAnchorSample[];
     readonly depth: readonly WebXRDepthSample[];
     readonly light: WebXRLightSample | null;
     readonly capabilities: WebXRCapabilityReport;
@@ -366516,6 +367547,9 @@ export declare class WebXRSessionController {
     private nextSourceId;
     private readonly planeIds;
     private nextPlaneId;
+    private nextAnchorId;
+    private readonly anchors;
+    private readonly hits;
     private generation;
     private starting;
     private disposed;
@@ -366552,6 +367586,9 @@ export declare class WebXRSessionController {
     private releaseLease;
     start(): Promise<WebXRSessionStartResult>;
     private clearOwned;
+    private deleteAnchor;
+    /** Create an anchor from a hit on the current native frame, while the frame is active. */
+    createAnchor(hit: WebXRHitTestSample): Promise<WebXRAnchorHandle>;
     sampleFrame(frame?: A3DXRFrameLike, hitTestSource?: unknown, gpuDepth?: (view: A3DXRViewLike) => A3DXRDepthInformationLike | null | undefined): WebXRFrameSample;
     end(): Promise<void>;
     dispose(): Promise<void>;
@@ -370420,6 +371457,10 @@ export declare function productionPrimitiveSpecularOptions(spec: AuraPrimitiveNo
     specularColorFactor?: readonly [number, number, number];
     dispersion?: number;
 } | undefined;
+export declare function productionPrimitiveDiffuseTransmissionOptions(spec: AuraPrimitiveNode["material"]): {
+    diffuseTransmissionFactor: number;
+    diffuseTransmissionColorFactor?: readonly [number, number, number];
+} | undefined;
 /** glTF MASK semantics: `alphaCutoff` (default 0.5) discards below it; `alphaCutoff` alone implies mask. */
 export declare function productionPrimitiveAlphaCutoff(node: AuraPrimitiveNode): number;
 /**
@@ -373064,6 +374105,8 @@ import { createAuraXRRuntime } from "./xrRuntime.js";
 import { attachXRSceneHelpers, createXRSceneHelpers } from "./XRSceneHelpers.js";
 import { createXRInputRig } from "./XRInputRig.js";
 import { attachXREstimatedLight, createXREstimatedLight } from "./XREstimatedLight.js";
+import { attachXRPlaneMeshes } from "./XRPlaneMeshes.js";
+import { readXRDepthMeters } from "./xrDepth.js";
 /**
  * threejs-parity SC-04: WebXR entry points. `xr.button()` is three's
  * `VRButton`/`ARButton`; `app.xr` is the session runtime. The unit suite uses fake
@@ -373075,6 +374118,31 @@ export declare const xr: Readonly<{
     createRuntime: typeof createAuraXRRuntime;
     createSceneHelpers: typeof createXRSceneHelpers;
     attachSceneHelpers: typeof attachXRSceneHelpers;
+    /**
+     * Draw detected AR planes as mutable meshes, updated before the scene renders.
+     *
+     * @example
+     * import { createAuraApp, scene, xr } from "@aura3d/engine";
+     *
+     * const app = createAuraApp(document.querySelector("canvas")!, { scene: scene() });
+     * xr.attachPlaneMeshes(app.xr!, { nodes: app.nodes });
+     * await app.xr!.enter("immersive-ar", { planeDetection: true });
+     */
+    attachPlaneMeshes: typeof attachXRPlaneMeshes;
+    /**
+     * Query calibrated CPU depth at normalized WebXR view coordinates (top-left origin).
+     * Returns null for invalid or missing samples, including GPU-only depth.
+     *
+     * @example
+     * import { createAuraApp, scene, xr } from "@aura3d/engine";
+     *
+     * const app = createAuraApp(document.querySelector("canvas")!, { scene: scene() });
+     * app.xr?.on("pose", (event) => {
+     *   if (!event) return;
+     *   for (const eye of event.sample.depth) console.log(eye.eye, xr.readDepthMeters(eye, 0.5, 0.5));
+     * });
+     */
+    readDepthMeters: typeof readXRDepthMeters;
     /**
      * Scene nodes that follow the XR controllers and hands: a grip node and a
      * target-ray node per controller and 25 joint nodes per hand, with optional
@@ -373130,10 +374198,12 @@ export { createAuraXRRuntime } from "./xrRuntime.js";
 export type { AuraXRLayerConstructor, AuraXRLayerInit, AuraXRRuntimeOptions, AuraXRWebGLBindingConstructor } from "./xrRuntime.js";
 export { attachXRSceneHelpers, createXRSceneHelpers } from "./XRSceneHelpers.js";
 export type { AuraXRSceneHelperOptions, AuraXRSceneHelpers, AuraXRVisual } from "./XRSceneHelpers.js";
+export type { AuraXRPlaneMeshOptions } from "./XRPlaneMeshes.js";
+export type { AuraXRHandSkin } from "./XRHandSkin.js";
 export { createXRInputRig, XR_HAND_JOINT_NAMES } from "./XRInputRig.js";
 export { attachXREstimatedLight, createXREstimatedLight, resolveXRLightEstimate } from "./XREstimatedLight.js";
 export type { AuraXREstimatedLight, AuraXREstimatedLightOptions, AuraXRLightEstimate, AuraXRLightTarget } from "./XREstimatedLight.js";
-export type { AuraXRControllerModelOptions, AuraXRHandJointName, AuraXRHandModelOptions, AuraXRInputEvent, AuraXRInputRig, AuraXRInputRigOptions, AuraXRInputSlot, AuraXRInputSlotEventMap, AuraXRNodeRegistryLike, AuraXRPointerOptions } from "./XRInputRig.js";
+export type { AuraXRControllerModelOptions, AuraXRControllerProfile, AuraXRControllerResponse, AuraXRHandJointName, AuraXRHandModelOptions, AuraXRInputEvent, AuraXRInputRig, AuraXRInputRigOptions, AuraXRInputSlot, AuraXRInputSlotEventMap, AuraXRNodeRegistryLike, AuraXRPointerOptions } from "./XRInputRig.js";
 export { createXRButton } from "./xrButton.js";
 export type { AuraXRButtonDocumentLike, AuraXRButtonElementLike, AuraXRButtonHandle, AuraXRButtonLabels, AuraXRButtonOptions, AuraXRButtonState } from "./xrButton.js";
 export { applyXRViewOverride, getXRViewCamera, setXRViewCamera } from "./xrViewOverride.js";
@@ -373261,16 +374331,55 @@ export declare function createXRSceneHelpers(options?: AuraXRSceneHelperOptions)
  * end; a subsequent pose recreates tracked visuals.
  */
 export declare function attachXRSceneHelpers(runtime: AuraXRRuntime, options?: AuraXRSceneHelperOptions): AuraXRSceneHelpers;
+export declare function quaternionFromMatrix(m: readonly number[]): readonly [number, number, number, number];
+export declare function quaternionToEuler(q: readonly [number, number, number, number]): readonly [number, number, number];
 //# sourceMappingURL=XRSceneHelpers.d.ts.map
+```
+
+### `./dist/engine/agent-api/xr/XRPlaneMeshes.d.ts`
+
+```ts
+import type { AuraMaterialSpec } from "../nodes/types.js";
+import type { AuraXRNodeRegistryLike } from "./XRInputRig.js";
+import { type AuraXRSceneHelpers } from "./XRSceneHelpers.js";
+import type { AuraXRRuntime } from "./types.js";
+export interface AuraXRPlaneMeshOptions {
+    readonly nodes: AuraXRNodeRegistryLike;
+    readonly id?: string;
+    readonly material?: AuraMaterialSpec;
+}
+export declare function attachXRPlaneMeshes(runtime: AuraXRRuntime, options: AuraXRPlaneMeshOptions): AuraXRSceneHelpers;
+//# sourceMappingURL=XRPlaneMeshes.d.ts.map
+```
+
+### `./dist/engine/agent-api/xr/XRHandSkin.d.ts`
+
+```ts
+import type { AnimationPose } from "../../../animation/index.js";
+import type { WebXRHandSample } from "../../../input/index.js";
+import type { AuraAssetRef } from "../nodes/types.js";
+import type { AuraXRHandJointName } from "./XRInputRig.js";
+export interface AuraXRHandSkin {
+    /** A metre-scale skinned GLB in the XR hand joint coordinate convention. */
+    readonly asset: AuraAssetRef<"model">;
+    /** Exact GLB bone names and their parent joint. Omit parent for a bone rooted in reference space. */
+    readonly bones: Readonly<Partial<Record<AuraXRHandJointName, {
+        readonly name: string;
+        readonly parent?: AuraXRHandJointName;
+    }>>>;
+}
+export declare function resolveXRHandSkinPose(skin: AuraXRHandSkin, hand: WebXRHandSample): AnimationPose | undefined;
+//# sourceMappingURL=XRHandSkin.d.ts.map
 ```
 
 ### `./dist/engine/agent-api/xr/XRInputRig.d.ts`
 
 ```ts
 import type { A3DXRHandedness, A3DXRInputSourceLike, WebXRControllerSample, WebXRFrameSample } from "../../../input/index.js";
-import type { AuraNodeBuilder } from "../nodes/builder.js";
-import type { AuraColor, AuraRuntimeNodeHandle, AuraSceneNode } from "../nodes/types.js";
+import { AuraNodeBuilder } from "../nodes/builder.js";
+import type { AuraColor, AuraRuntimeNodeHandle, AuraSceneNode, AuraVec3 } from "../nodes/types.js";
 import type { AuraXRRuntime } from "./types.js";
+import { type AuraXRHandSkin } from "./XRHandSkin.js";
 /**
  * The 25 hand joints of the WebXR Hand Input specification, in specification order.
  * Also available as `xr.handJointNames`.
@@ -373365,6 +374474,20 @@ export interface AuraXRInputSlotEventMap {
 export interface AuraXRControllerModelOptions {
     readonly color?: AuraColor;
 }
+export interface AuraXRControllerProfile {
+    /** Build a scene subtree from admitted assets. Give its response nodes runtime ids derived from id. */
+    readonly build: (id: string, handedness: A3DXRHandedness) => AuraSceneNode | AuraNodeBuilder<AuraSceneNode>;
+    readonly responses?: readonly AuraXRControllerResponse[];
+}
+export interface AuraXRControllerResponse {
+    /** Suffix of the response node id, relative to the profile model id. Omit to target the model root. */
+    readonly node?: string;
+    readonly input: "axis" | "button" | "pressed" | "touched";
+    readonly index: number;
+    readonly position?: readonly [AuraVec3, AuraVec3];
+    readonly rotation?: readonly [AuraVec3, AuraVec3];
+    readonly visibleWhenActive?: boolean;
+}
 /**
  * Choices for the default pointer ray.
  *
@@ -373418,10 +374541,14 @@ export interface AuraXRInputRigOptions {
      * the user's actual device. Defaults to false.
      */
     readonly controllerModels?: boolean | AuraXRControllerModelOptions;
+    /** Authored models keyed by WebXR profile id, matched in the browser's preference order. */
+    readonly controllerProfiles?: Readonly<Record<string, AuraXRControllerProfile>>;
     /** Put a thin ray along -Z under each target-ray node. Defaults to false. */
     readonly pointers?: boolean | AuraXRPointerOptions;
     /** Put a sphere on every hand joint, sized by the joint's reported radius. Defaults to false. */
     readonly handModels?: boolean | AuraXRHandModelOptions;
+    /** Optional skinned GLBs driven by local joint transforms. Sphere models remain a fallback when enabled. */
+    readonly handSkins?: Readonly<Partial<Record<"left" | "right", AuraXRHandSkin>>>;
     /** Distance in metres between thumb tip and index finger tip below which a pinch starts. Defaults to 0.015. */
     readonly pinchDistance?: number;
 }
@@ -373708,7 +374835,7 @@ export declare function resolveXRView(view: A3DXRViewLike, viewport: {
 ### `./dist/engine/agent-api/xr/types.d.ts`
 
 ```ts
-import type { A3DXRDepthSensingOptions, A3DXRInputSourceLike, A3DXRTransformLike, WebXRFrameSample } from "../../../input/index.js";
+import type { A3DXRDepthSensingOptions, A3DXRInputSourceLike, A3DXRTransformLike, WebXRAnchorHandle, WebXRFrameSample, WebXRHitTestSample } from "../../../input/index.js";
 export type AuraXRMode = "inline" | "immersive-vr" | "immersive-ar";
 export type AuraXREventName = keyof AuraXREventMap;
 export type AuraXRSessionProvenance = "injected" | "navigator";
@@ -373718,12 +374845,18 @@ export interface AuraXRSessionInit {
     readonly referenceSpace?: "viewer" | "local" | "local-floor" | "bounded-floor" | "unbounded";
     /** Whether to request a hit-test source in viewer space. */
     readonly hitTest?: boolean;
+    /** Request detected plane polygons and poses. */
+    readonly planeDetection?: boolean;
+    /** Request native anchors. Also request hitTest to place anchors from a hit. */
+    readonly anchors?: boolean;
     /** Whether to request an estimated-light probe. */
     readonly lightEstimation?: boolean;
     /** Requested fixed foveation, between 0 and 1. Unavailable support is reported as a warning. */
     readonly foveation?: number;
     /** Request WebXR Layers composition when the renderer supports it. */
     readonly layers?: boolean;
+    /** Preferred presentation path. Unsupported preferences retain WebGL stereo or the existing flat renderer. */
+    readonly presentation?: "webgl-stereo" | "webgl-multiview" | "webgpu";
     /** Requests depth sensing with an explicit CPU/GPU usage and data-format preference. */
     readonly depthSensing?: A3DXRDepthSensingOptions;
 }
@@ -373783,18 +374916,25 @@ export interface AuraXREnterResult {
     readonly message?: string;
     readonly warnings: readonly string[];
     readonly provenance?: AuraXRSessionProvenance;
+    readonly presentation?: {
+        readonly requested: NonNullable<AuraXRSessionInit["presentation"]>;
+        readonly active: "webgl-stereo" | "flat";
+        readonly fallbackReason?: string;
+    };
     readonly capabilities?: {
         readonly hitTest: boolean;
         readonly lightEstimation: boolean;
         readonly foveation: boolean;
         readonly layers: boolean;
         readonly depthSensing: "not-requested" | "unavailable" | "unknown" | "cpu-optimized" | "gpu-optimized";
+        readonly enabledFeatures?: readonly string[];
     };
 }
 export interface AuraXRFrameEvent {
     /** XR high-resolution time in milliseconds. */
     readonly time: number;
     readonly viewCount: number;
+    /** Completion sample, without borrowed GPU depth textures. */
     readonly sample: WebXRFrameSample;
     readonly provenance: AuraXRSessionProvenance;
 }
@@ -373807,8 +374947,11 @@ export interface AuraXRFrameEvent {
 export interface AuraXRPoseEvent {
     /** XR high-resolution time in milliseconds. */
     readonly time: number;
+    /** Native GPU depth textures are borrowed only during this synchronous event. */
     readonly sample: WebXRFrameSample;
     readonly provenance: AuraXRSessionProvenance;
+    /** Call synchronously from the pose handler with a hit from this sample. The result's id matches subsequent anchor poses. */
+    readonly createAnchor?: (hit: WebXRHitTestSample) => Promise<WebXRAnchorHandle>;
 }
 export interface AuraXREventMap {
     readonly sessionstart: {
@@ -373818,7 +374961,7 @@ export interface AuraXREventMap {
     readonly sessionend: {
         readonly mode: AuraXRMode;
     };
-    readonly pose: AuraXRPoseEvent;
+    readonly pose?: AuraXRPoseEvent;
     readonly frame: AuraXRFrameEvent;
     readonly error: {
         readonly code: string;
@@ -373856,7 +374999,7 @@ export interface AuraXREventMap {
 export interface AuraXRRuntime {
     readonly isPresenting: boolean;
     readonly mode: AuraXRMode | null;
-    /** The most recent frame's controller, hand and pose sample; null before the first frame and after a reference-space reset until a new frame is sampled. */
+    /** Latest controller, hand and pose sample (without borrowed GPU textures). Null before the first frame or after a reference-space reset. */
     readonly lastSample: WebXRFrameSample | null;
     isSupported(mode?: AuraXRMode): Promise<boolean>;
     enter(mode?: AuraXRMode, init?: AuraXRSessionInit): Promise<AuraXREnterResult>;
@@ -375691,9 +376834,9 @@ import { AuraNodeBuilder } from "./builder.js";
 import type { AuraBatchedNode, AuraColor, AuraMaterialSpec, AuraRuntimeNodeHandle } from "./types.js";
 import { BatchedMeshState } from "./batchedState.js";
 export { BatchedMeshState, batchedStateFor, batchedStateForNode, registerBatchedState } from "./batchedState.js";
-export type { AuraBatchedGeometryInput, AuraBatchedMemberReference, AuraBatchedMemberTarget, AuraBatchedMeshMode } from "./batchedState.js";
+export type { AuraBatchedGeometryInput, AuraBatchedMemberReference, AuraBatchedMemberTarget, AuraBatchedMeshMode, AuraBatchedSortCamera, AuraBatchedSortEntry, AuraBatchedSortFunction, AuraInstanceLodConfig, AuraInstanceLodLevel, AuraInstanceMorphInput, AuraInstanceMorphOutput, AuraResolvedInstanceLodLevel } from "./batchedState.js";
 export { registerBatchedDrawShader } from "../../../rendering/index.js";
-import type { AuraBatchedGeometryInput, AuraBatchedMemberTarget, AuraBatchedMeshMode } from "./batchedState.js";
+import type { AuraBatchedGeometryInput, AuraBatchedMemberTarget, AuraBatchedMeshMode, AuraBatchedSortCamera, AuraBatchedSortFunction, AuraInstanceLodConfig, AuraInstanceMorphInput, AuraInstanceMorphOutput, AuraResolvedInstanceLodLevel } from "./batchedState.js";
 export interface AuraBatchedEmitReport {
     readonly mode: "multi-draw" | "loop" | "instanced";
     readonly geometries: number;
@@ -375707,12 +376850,7 @@ export declare function resolveBatchedMode(state: BatchedMeshState, node: AuraBa
     readonly mode: "multi-draw" | "loop" | "instanced";
     readonly fallbackReason?: string;
 };
-/**
- * Build logical items and keep the optional packed generation alive. The
- * caller owns the returned lease until all backend work has completed, or must
- * release it immediately when the items are discarded or submission fails.
- */
-export declare function createBatchedLoopItems(state: BatchedMeshState, node: AuraBatchedNode, nodeWorld: ArrayLike<number>, material: RenderItem["material"], mountOwner?: object, readLiveNodeWorld?: () => ArrayLike<number> | undefined, allowUnpackedFallback?: boolean, submissionIntent?: "loop" | "multi-draw"): {
+export declare function createBatchedLoopItems(state: BatchedMeshState, node: AuraBatchedNode, nodeWorld: ArrayLike<number>, material: RenderItem["material"], mountOwner?: object, readLiveNodeWorld?: () => ArrayLike<number> | undefined, allowUnpackedFallback?: boolean, submissionIntent?: "loop" | "multi-draw", sortCamera?: AuraBatchedSortCamera): {
     readonly items: readonly RenderItem[];
     readonly lease?: PackedGeometryLease;
     release(): void;
@@ -375732,6 +376870,10 @@ export interface AuraBatchedMeshOptions {
     readonly material?: AuraMaterialSpec;
     /** "auto" uses combined WebGL2 when eligible and falls back on unsupported inputs. */
     readonly multiDraw?: AuraBatchedMeshMode;
+    /** Whether live members are sorted before submission (three.js `BatchedMesh.sortObjects`, default `true`). */
+    readonly sortObjects?: boolean;
+    /** Whether each member is frustum-culled individually (three.js `BatchedMesh.perObjectFrustumCulled`, default `true`). */
+    readonly perObjectFrustumCulled?: boolean;
     readonly name?: string;
     readonly geometries?: readonly AuraBatchedGeometryInput[];
 }
@@ -375879,8 +377021,34 @@ export declare class AuraBatchedMeshHandle extends AuraNodeBuilder<AuraBatchedNo
     setColorAt(index: AuraBatchedMemberTarget, color: AuraColor | readonly number[]): this;
     getColorAt(index: AuraBatchedMemberTarget, out?: number[]): number[];
     setVisibleAt(index: AuraBatchedMemberTarget, visible: boolean): this;
+    /** Set per-instance morph target influences. */
+    setMorphAt(index: AuraBatchedMemberTarget, morph: AuraInstanceMorphInput): this;
+    /** Read per-instance morph target influences. */
+    getMorphAt(index: AuraBatchedMemberTarget, out?: AuraInstanceMorphOutput): Float32Array | number[] | undefined;
+    /** Configure per-instance LOD geometry levels and optional hysteresis. */
+    setLodLevels(config: AuraInstanceLodConfig | null): this;
+    /** Configured per-instance LOD levels sorted by ascending `maxDistance`. */
+    get lodLevels(): readonly AuraResolvedInstanceLodLevel[];
+    /** Assign a specific LOD level index to a live member. */
+    setLodAt(index: AuraBatchedMemberTarget, levelIndex: number): this;
+    /** Read the active LOD level index for a live member. */
+    getLodAt(index: AuraBatchedMemberTarget): number;
+    /** Update every live member's LOD level based on distance to `cameraPosition`. */
+    updateLodForCamera(cameraPosition: readonly [number, number, number], nodeWorldMatrix?: ArrayLike<number>): number;
     deleteInstance(index: AuraBatchedMemberTarget): this;
     get count(): number;
+    /** Whether live members are sorted before submission (three.js `BatchedMesh.sortObjects`). */
+    get sortObjects(): boolean;
+    set sortObjects(value: boolean);
+    /** Whether each member is frustum-culled individually (three.js `BatchedMesh.perObjectFrustumCulled`). */
+    get perObjectFrustumCulled(): boolean;
+    set perObjectFrustumCulled(value: boolean);
+    /** Active custom member sort function, or `null` for default depth sorting. */
+    get customSort(): AuraBatchedSortFunction | null;
+    /** Set or clear a custom in-place member sort function (three.js `BatchedMesh.setCustomSort`). */
+    setCustomSort(fn: AuraBatchedSortFunction | null): this;
+    /** Return live member slots in their resolved cull + sort order for the given camera/view. */
+    getSortedSlots(camera?: AuraBatchedSortCamera): number[];
     /** three.js `instanceMatrix.needsUpdate`-style explicit flush (uploads are per-frame already). */
     set needsUpdate(v: boolean);
     /** Union bounding sphere over live instances (three.js `computeBoundingSphere`). */
@@ -375906,7 +377074,7 @@ export declare const batched: {
 
 ```ts
 import { BatchedGeometryPool, DrawDataTexture, Geometry } from "../../../rendering/index.js";
-import type { Bounds3, PackedGeometryEntry } from "../../../rendering/index.js";
+import type { Bounds3, MorphTargetDelta, PackedGeometryEntry } from "../../../rendering/index.js";
 import type { AuraBatchedNode, AuraBuiltinPrimitive, AuraColor, AuraMaterialSpec, AuraPrimitiveParams } from "./types.js";
 import type { AuraCustomGeometrySpec } from "../RootGeometry.js";
 /**
@@ -375929,6 +377097,54 @@ export type AuraBatchedGeometryInput = Geometry | AuraBuiltinPrimitive | AuraCus
     readonly params?: AuraPrimitiveParams;
 };
 export type AuraBatchedMeshMode = "auto" | "multi-draw" | "loop" | "instanced";
+/** Camera/view descriptor passed to `BatchedMeshState.orderedLiveSlots` and custom sort callbacks. */
+export interface AuraBatchedSortCamera {
+    readonly position?: readonly [number, number, number];
+    /** Column-major 4x4 view matrix (world → view). */
+    readonly viewMatrix?: ArrayLike<number>;
+    /** Column-major 4x4 view-projection matrix (world → clip), used for per-object frustum culling. */
+    readonly viewProjectionMatrix?: ArrayLike<number>;
+    /** Optional parent node world matrix (column-major 4x4) composed before member local matrices. */
+    readonly nodeWorldMatrix?: ArrayLike<number>;
+    /** When `true`, default sort orders back-to-front (transparent); otherwise front-to-back (opaque). */
+    readonly transparent?: boolean;
+}
+/** Sortable member record matching three.js `BatchedMesh.setCustomSort` entry shape. */
+export interface AuraBatchedSortEntry {
+    /** Public instance slot index returned by `addInstance`. */
+    readonly id: number;
+    /** Never-reused lifetime member identity. */
+    readonly memberId: number;
+    /** Registered geometry ID for this member. */
+    readonly geometryId: number;
+    /** View-space depth (positive = farther) or squared camera distance; writable by custom sorters. */
+    z: number;
+}
+/** In-place member sorter matching three.js `BatchedMesh.setCustomSort(fn)`. */
+export type AuraBatchedSortFunction = (list: AuraBatchedSortEntry[], camera: AuraBatchedSortCamera) => void;
+/** Input for `setMorphAt`: a weight array, a three.js-like `{ morphTargetInfluences }` object, or `null` to clear. */
+export type AuraInstanceMorphInput = readonly number[] | Float32Array | {
+    readonly morphTargetInfluences?: readonly number[] | Float32Array | null;
+} | null;
+/** Output target for `getMorphAt`: a mutable array, a `Float32Array`, or a three.js-like `{ morphTargetInfluences }` object. */
+export type AuraInstanceMorphOutput = Float32Array | number[] | {
+    morphTargetInfluences?: number[];
+};
+/** One per-instance LOD level: geometry and maximum camera distance (inclusive). */
+export interface AuraInstanceLodLevel {
+    readonly geometry: AuraBatchedGeometryInput;
+    readonly maxDistance: number;
+}
+/** Per-instance LOD configuration with optional hysteresis band (world units) to prevent popping. */
+export interface AuraInstanceLodConfig {
+    readonly levels: readonly AuraInstanceLodLevel[];
+    readonly hysteresis?: number;
+}
+/** Resolved per-instance LOD level stored inside `BatchedMeshState`. */
+export interface AuraResolvedInstanceLodLevel {
+    readonly geometryId: number;
+    readonly maxDistance: number;
+}
 /** 5.4: plain-data copy of a `BatchedMeshState` sent to a render worker (see `BatchedMeshState.toWorkerSnapshot`). */
 export interface BatchedMeshStateSnapshot {
     readonly kind: "aura-worker-batched-state";
@@ -375948,6 +377164,12 @@ export interface BatchedMeshStateSnapshot {
     readonly alive: Uint8Array;
     readonly visible: Uint8Array;
     readonly count: number;
+    readonly sortObjects?: boolean;
+    readonly perObjectFrustumCulled?: boolean;
+    readonly morphInfluences?: readonly (Float32Array | null)[];
+    readonly lodLevelIndices?: Int32Array;
+    readonly lodHysteresis?: number;
+    readonly lodLevels?: readonly AuraResolvedInstanceLodLevel[];
 }
 /**
  * Member identity has two layers (5.0 contract, BatchedMesh parity):
@@ -376023,6 +377245,8 @@ export interface BatchedLoopMemberSnapshot {
     readonly indexBuffer: Geometry["indexBuffer"];
     readonly indexRevision?: number;
 }
+/** Convert packed flat `Geometry.morphTargets` channels into `MorphTargetDelta[]` for rendering/bounds. */
+export declare function geometryMorphTargetsToDeltas(geometry: Geometry): readonly MorphTargetDelta[];
 /** Allocate a batch ID that has not already belonged to an authored or registered state. */
 export declare function allocBatchedStateId(): string;
 /** Shared identity row — also used by the batched emit path for the node-model slot. */
@@ -376085,6 +377309,11 @@ export declare class BatchedMeshState {
     private readonly queryMemberIds;
     private readonly queryMemberSlots;
     private readonly loopMemberIds;
+    private readonly morphInfluences;
+    private readonly lodLevelIndices;
+    private readonly baseGeometryIds;
+    private lodTable;
+    private lodHysteresisValue;
     private readonly firstQueryMemberId;
     private readonly defaultLoopOwner;
     private readonly loopProducer;
@@ -376119,6 +377348,11 @@ export declare class BatchedMeshState {
     private boundsCache;
     private materialCache;
     private isDisposed;
+    /** Whether live members are sorted before submission (three.js `BatchedMesh.sortObjects`). */
+    sortObjects: boolean;
+    /** Whether each member is frustum-culled individually (three.js `BatchedMesh.perObjectFrustumCulled`). */
+    perObjectFrustumCulled: boolean;
+    private customSortFn;
     /** Textured-material upgrade owned by this state (see batched.ts `batchedTexturedMaterial`). */
     textureUpgrade: unknown;
     private readonly disposers;
@@ -376129,6 +377363,8 @@ export declare class BatchedMeshState {
         readonly mode?: AuraBatchedMeshMode;
         readonly maxVertices?: number;
         readonly maxIndices?: number;
+        readonly sortObjects?: boolean;
+        readonly perObjectFrustumCulled?: boolean;
     });
     /**
      * 5.4 worker transfer: a plain-data copy of this state (geometry inputs, slot liveness, matrices, colours, visibility),
@@ -376165,8 +377401,17 @@ export declare class BatchedMeshState {
     getMemberIdForLoopKey(key: object | undefined): number | undefined;
     private allocateQueryMemberId;
     private releaseQueryMemberId;
+    /** Active custom sort callback, or `null` when using the default depth sort. */
+    get customSort(): AuraBatchedSortFunction | null;
+    /** Set or clear a custom in-place member sort function (three.js `BatchedMesh.setCustomSort`). */
+    setCustomSort(fn: AuraBatchedSortFunction | null): this;
     /** Live, visible slot indices in submission order (draw rows in packed mode). */
     liveSlots(): number[];
+    /**
+     * Live, visible slot indices after optional per-object frustum culling and
+     * sorting (`sortObjects` / `customSort` / default depth order).
+     */
+    orderedLiveSlots(camera?: AuraBatchedSortCamera): number[];
     /**
      * Capture the logical inputs of a future synchronous loop before sorting,
      * callbacks or pool selection. Geometries remain borrowed and mutable;
@@ -376175,7 +377420,7 @@ export declare class BatchedMeshState {
      * state version is only an invalidation hint: the dense arrays are writable,
      * so consumers also need to compare the captured member values.
      */
-    captureLoopMembers(nodeWorld: ArrayLike<number>, nodeId?: string, node?: BatchedLoopNodeMetadata, mountOwner?: object, readLiveNodeWorld?: () => ArrayLike<number> | undefined): readonly BatchedLoopMemberSnapshot[];
+    captureLoopMembers(nodeWorld: ArrayLike<number>, nodeId?: string, node?: BatchedLoopNodeMetadata, mountOwner?: object, readLiveNodeWorld?: () => ArrayLike<number> | undefined, sortCamera?: AuraBatchedSortCamera): readonly BatchedLoopMemberSnapshot[];
     /** Number of registered geometries (deleted ids are not counted). */
     get geometryCount(): number;
     /** The registered geometry with the lowest id, or `undefined` when there is none. */
@@ -376234,6 +377479,38 @@ export declare class BatchedMeshState {
     setColorAt(target: AuraBatchedMemberTarget, color: AuraColor | readonly number[]): void;
     getColorAt(reference: AuraBatchedMemberTarget, out?: number[]): number[];
     setVisibleAt(target: AuraBatchedMemberTarget, visible: boolean): void;
+    /** True when at least one live slot has non-empty per-instance morph weights. */
+    hasAnyMorphInfluences(): boolean;
+    /**
+     * Set per-instance morph target influences (three.js `InstancedMesh.setMorphAt`).
+     * Accepts a weight array, `{ morphTargetInfluences }`, or `null` to clear.
+     */
+    setMorphAt(target: AuraBatchedMemberTarget, input: AuraInstanceMorphInput): void;
+    /**
+     * Read per-instance morph target influences (three.js `InstancedMesh.getMorphAt`).
+     * When `out` is `{ morphTargetInfluences }`, writes into `out.morphTargetInfluences`.
+     */
+    getMorphAt(reference: AuraBatchedMemberTarget, out?: AuraInstanceMorphOutput): Float32Array | number[] | undefined;
+    /** Internal fast-path accessor for per-slot morph weights (read-only view). */
+    morphInfluencesAt(slot: number): Float32Array | undefined;
+    /** Configured per-instance LOD levels sorted by ascending `maxDistance`. */
+    get lodLevels(): readonly AuraResolvedInstanceLodLevel[];
+    /**
+     * Configure per-instance LOD levels. Each level registers its geometry in this
+     * batch's pool; `updateLodForCamera` (or explicit `setLodAt`) switches each
+     * instance's active `geometryId` independently. Pass `null` to clear LOD.
+     */
+    setLodLevels(config: AuraInstanceLodConfig | null): this;
+    /** Explicitly assign a live instance to a configured LOD level index. */
+    setLodAt(target: AuraBatchedMemberTarget, levelIndex: number): void;
+    /** Current LOD level index for a live instance (0 when no LOD table is configured). */
+    getLodAt(reference: AuraBatchedMemberTarget): number;
+    /**
+     * Select each live instance's LOD level based on its world distance to
+     * `cameraPosition`, applying the configured hysteresis band. Returns the
+     * number of instances whose LOD level changed.
+     */
+    updateLodForCamera(cameraPosition: readonly [number, number, number], nodeWorldMatrix?: ArrayLike<number>): number;
     /** three.js `InstancedMesh.count` setter — clamps the instanced draw bound. */
     setCount(count: number): void;
     /**
@@ -376288,7 +377565,7 @@ export declare function batchedStateForNode(node: AuraBatchedNode): BatchedMeshS
  * bounds transformed by every live instance matrix.
  */
 import { AuraNodeBuilder } from "./builder.js";
-import { BatchedMeshState, type AuraBatchedGeometryInput } from "./batchedState.js";
+import { BatchedMeshState, type AuraBatchedGeometryInput, type AuraInstanceLodConfig, type AuraInstanceMorphInput, type AuraInstanceMorphOutput, type AuraResolvedInstanceLodLevel } from "./batchedState.js";
 import type { AuraBatchedNode, AuraColor, AuraMaterialSpec } from "./types.js";
 /** `instances.mesh` geometry input: pooled `Geometry`, builtin name, or custom spec. */
 export type AuraInstancedGeometryInput = AuraBatchedGeometryInput;
@@ -376359,6 +377636,20 @@ export declare class AuraInstancedMeshHandle extends AuraNodeBuilder<AuraBatched
     setColorAt(index: number, color: AuraColor | readonly number[]): this;
     getColorAt(index: number, out?: number[]): number[];
     setVisibleAt(index: number, visible: boolean): this;
+    /** Set per-instance morph target influences (three.js `InstancedMesh.setMorphAt`). */
+    setMorphAt(index: number, morph: AuraInstanceMorphInput): this;
+    /** Read per-instance morph target influences (three.js `InstancedMesh.getMorphAt`). */
+    getMorphAt(index: number, out?: AuraInstanceMorphOutput): Float32Array | number[] | undefined;
+    /** Configure per-instance LOD geometry levels and optional hysteresis. */
+    setLodLevels(config: AuraInstanceLodConfig | null): this;
+    /** Configured per-instance LOD levels sorted by ascending `maxDistance`. */
+    get lodLevels(): readonly AuraResolvedInstanceLodLevel[];
+    /** Assign a specific LOD level index to an instance. */
+    setLodAt(index: number, levelIndex: number): this;
+    /** Read the active LOD level index for an instance. */
+    getLodAt(index: number): number;
+    /** Update every live instance's LOD level based on distance to `cameraPosition`. */
+    updateLodForCamera(cameraPosition: readonly [number, number, number], nodeWorldMatrix?: ArrayLike<number>): number;
     /** three.js-style explicit flush — uploads are per-frame; bumps the store version. */
     set needsUpdate(v: boolean);
     /** Union bounding sphere: geometry bounds transformed by each live instance matrix. */
@@ -377056,6 +378347,15 @@ export declare const material: {
      * ```
      */
     readonly fabric: (options?: AuraMaterialSpec) => AuraMaterialSpec;
+    /** Bounded skin backlighting approximation, not screen-space diffusion. Optical distances are in millimetres. */
+    readonly skin: (options?: AuraMaterialSpec & {
+        readonly thicknessMm?: number;
+        readonly diffusionRadiusMm?: readonly [number, number, number];
+    }) => AuraMaterialSpec;
+    /** Directional highlight along the card tangent, with a separate soft sheen and masked depth writes. */
+    readonly hairCards: (options?: AuraMaterialSpec) => AuraMaterialSpec;
+    /** Directional weave response with grazing fuzz. Set anisotropyRotation in radians to orient the weave. */
+    readonly textile: (options?: AuraMaterialSpec) => AuraMaterialSpec;
     /**
      * A mirror-bright metal: `material.metal` with `roughness` 0.018, a near-white colour and `envMapIntensity` 2.
      * It shows almost nothing but reflections, so it needs an environment to reflect.
@@ -384648,7 +385948,7 @@ export declare function createBindingStore(options: BindingStoreOptions): Bindin
 ## @aura3d/engine/game/art
 
 - Version: `5.9.0`
-- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=631689b7d1f5e66f5d638f7d49cad59f57213572835989b0b6ec76b2472b1b7b`
+- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=e13f4f1bb19329f5bfa5e8672597cd316b2aed7a12269f11b5990b3befce7acb`
 
 ### Export conditions
 
@@ -387614,7 +388914,7 @@ import type { AppliedLookReport } from "./diagnostics.js";
 import type { AuraDirectionalShadowOptions } from "./lighting.js";
 import type { AuraHeightFogSpec } from "./atmosphere.js";
 import type { AuraPostPresetId } from "./post.js";
-export type AuraStudioLookId = "product-studio" | "character-showcase" | "arena-fight" | "neon-arcade";
+export type AuraStudioLookId = "product-studio" | "character-showcase" | "arena-fight" | "neon-arcade" | "portrait" | "cinematic" | "illustrated";
 export type AuraLookId = AuraBiomeId | AuraStudioLookId;
 /**
  * GU47 E-A: the typed HDRI catalogue. Each id is the corpus or library file stem without its size suffix and ships as
@@ -388601,7 +389901,7 @@ export declare function canvasBlankCheck(rgba: Uint8ClampedArray, width: number,
 ## @aura3d/engine/game/capture
 
 - Version: `5.9.0`
-- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=631689b7d1f5e66f5d638f7d49cad59f57213572835989b0b6ec76b2472b1b7b`
+- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=e13f4f1bb19329f5bfa5e8672597cd316b2aed7a12269f11b5990b3befce7acb`
 
 ### Export conditions
 
@@ -389494,7 +390794,7 @@ export type { RendererStats, RendererStatsInput } from "./performance/RendererSt
 export { evaluateResourceBudget } from "./performance/ResourceBudget.js";
 export type { ResourceBudget, ResourceBudgetReport, ResourceBudgetUsage } from "./performance/ResourceBudget.js";
 export { sortRenderItems, sortRenderQueueItems } from "./performance/RenderItemSorting.js";
-export type { SortableRenderItem, RenderQueueBucket, RenderQueuePlan, RenderQueueSortDiagnostics, RenderQueueSortItem, RenderQueueSortOptions } from "./performance/RenderItemSorting.js";
+export type { SortableRenderItem, RenderQueueBucket, RenderQueueComparator, RenderQueuePlan, RenderQueueSortDiagnostics, RenderQueueSortItem, RenderQueueSortOptions } from "./performance/RenderItemSorting.js";
 export { createDefaultPerformanceLodLevels, selectPerformanceLodLevel } from "./performance/LOD.js";
 export type { PerformanceLodLevel } from "./performance/LOD.js";
 export type { BrdfLutDescriptor, DiffuseIrradianceGenerationOptions, EnvironmentColorSpace, EnvironmentHdrEncodeOptions, EnvironmentInputEncoding, EnvironmentMapResourceInput, EnvironmentMapResourceSet, EnvironmentMipGenerationOptions, EnvironmentResourceSetOptions, EnvironmentToneMappingOperator, LinearHdrEnvironmentMapSource, Rgba8EnvironmentMapSource, RgbeEnvironmentMapSource } from "./EnvironmentMapResources.js";
@@ -394899,6 +396199,8 @@ export interface GeometryMorphTarget {
     readonly positions: Float32Array | readonly number[];
     readonly normals?: Float32Array | readonly number[];
     readonly tangents?: Float32Array | readonly number[];
+    /** Per-vertex RGB (3 * vertexCount) or RGBA (4 * vertexCount) color deltas. */
+    readonly colors?: Float32Array | readonly number[];
 }
 export interface CylinderGeometryOptions {
     /** Legacy shorthand: sets both radii. `radiusTop`/`radiusBottom` win when set. */
@@ -397796,6 +399098,7 @@ export interface GeometryJSON {
         readonly positions: readonly number[];
         readonly normals?: readonly number[];
         readonly tangents?: readonly number[];
+        readonly colors?: readonly number[];
     }[];
 }
 export declare function geometryToJSON(geometry: Geometry): GeometryJSON;
@@ -398803,7 +400106,14 @@ export interface WarmupInput {
     /** Include `pass:"depth"` variants for shadow casters (default true). */
     readonly includeDepth?: boolean;
 }
+type LegacyWarmupFeatures = ProgramFeatures & {
+    readonly fog: Exclude<ProgramFeatures["fog"], "exp">;
+};
+type LegacyWarmupInput = WarmupInput & {
+    readonly materials: readonly Partial<LegacyWarmupFeatures>[];
+};
 export declare function collectWarmupFeatures(input: WarmupInput, tier: AuraQualityTier, maxVariants?: number): ProgramFeatures[];
+export declare function collectWarmupFeatures(input: LegacyWarmupInput, tier: AuraQualityTier, maxVariants?: number): LegacyWarmupFeatures[];
 export interface WarmupResult {
     readonly compiled: number;
     readonly pending: number;
@@ -398816,6 +400126,7 @@ export declare class ProgramWarmup {
     warm(input: WarmupInput, tier: AuraQualityTier, maxVariants?: number): Promise<void>;
     result(): WarmupResult;
 }
+export {};
 //# sourceMappingURL=ProgramWarmup.d.ts.map
 ```
 
@@ -399454,6 +400765,8 @@ export interface MorphTargetDelta {
     readonly positions?: readonly (readonly [number, number, number])[];
     readonly normals?: readonly (readonly [number, number, number])[];
     readonly tangents?: readonly (readonly [number, number, number])[];
+    /** Per-vertex RGB or RGBA color deltas (glTF morph `COLOR_0` / three.js `morphColors`). */
+    readonly colors?: readonly (readonly [number, number, number] | readonly [number, number, number, number])[];
 }
 export declare function applyMorphTargets(geometry: Geometry, targets: readonly MorphTargetDelta[], weights: readonly number[]): Geometry;
 /** Allocate independent streams for a CPU morph result, promoting morphed integer
@@ -399483,6 +400796,7 @@ export interface MorphTargetBase {
     readonly positions: Float32Array | readonly number[];
     readonly normals?: Float32Array | readonly number[];
     readonly tangents?: Float32Array | readonly number[];
+    readonly colors?: Float32Array | readonly number[];
 }
 /**
  * Converts morph targets given as complete shapes (the position, normal and tangent of every
@@ -402025,10 +403339,17 @@ export interface RenderQueueSortItem<T = unknown> {
     /** C-04 (§6.8): sub-order inside the transparent bucket — 0 = sorted back-to-front group (alpha/premultiplied/custom), 1 = unordered group drawn after it (additive/multiply). */
     readonly blendRank?: number;
 }
-export interface RenderQueueSortOptions {
+export type RenderQueueComparator<T = unknown> = (left: RenderQueueSortItem<T>, right: RenderQueueSortItem<T>) => number;
+export interface RenderQueueSortOptions<T = unknown> {
     readonly transparentBackToFront?: boolean;
     readonly opaqueFrontToBack?: boolean;
     readonly groupOpaqueByPipeline?: boolean;
+    /** When `false`, preserve submission order instead of sorting (three.js `renderer.sortObjects`). Defaults to `true`. */
+    readonly sortObjects?: boolean;
+    /** Custom comparator for non-transparent buckets (three.js `setOpaqueSort`). Ties fall back to submission order. */
+    readonly opaqueSort?: RenderQueueComparator<T> | null;
+    /** Custom comparator for the transparent bucket (three.js `setTransparentSort`). Ties fall back to submission order. */
+    readonly transparentSort?: RenderQueueComparator<T> | null;
 }
 export interface RenderQueuePlan<T = unknown> {
     readonly items: readonly T[];
@@ -402054,7 +403375,7 @@ export interface RenderQueueSortDiagnostics {
  * Sort one queue with renderOrder first. A renderer that partitions the queue
  * into frame phases cannot honor an order that crosses those phase barriers.
  */
-export declare function sortRenderQueueItems<T>(items: readonly RenderQueueSortItem<T>[], options?: RenderQueueSortOptions): RenderQueuePlan<T>;
+export declare function sortRenderQueueItems<T>(items: readonly RenderQueueSortItem<T>[], options?: RenderQueueSortOptions<T>): RenderQueuePlan<T>;
 export interface SortableRenderItem {
     readonly id: string;
     readonly materialBucket: RenderQueueBucket;
@@ -405884,6 +407205,8 @@ export declare class RenderGraph {
     execute(context: RenderPassContext): void;
     executeAsync(context: RenderPassContext): Promise<void>;
 }
+/** @internal Shared by graph execution and the instrumented renderer path. */
+export declare function guardRenderPassTarget({ device }: RenderPassContext, passName: string): (failed: boolean) => void;
 //# sourceMappingURL=RenderGraph.d.ts.map
 ```
 
@@ -415544,7 +416867,7 @@ import "../program/ProgramGenerator.js";
 ```ts
 import { SH9_CHUNK_GLSL } from "../shaders/chunks/sh9.glsl.js";
 import { LIGHTING_IBL_CHUNK_GLSL, LIGHTING_IBL_CALL_GLSL } from "../shaders/chunks/lighting_ibl.glsl.js";
-import { LIGHTING_PUNCTUAL_CHUNK_GLSL } from "../shaders/chunks/lighting_punctual.glsl.js";
+import { LIGHTING_PUNCTUAL_CHUNK_GLSL, LIGHTING_PUNCTUAL_PARITY_CHUNK_GLSL } from "../shaders/chunks/lighting_punctual.glsl.js";
 import { SHADOW_RECEIVE_CHUNK_GLSL } from "../shaders/chunks/shadow_receive.glsl.js";
 import { SHADOW_CASTER_CHUNK_GLSL } from "../shaders/chunks/shadow_caster.glsl.js";
 import { CONTACT_SHADOW_CHUNK_GLSL } from "../shaders/chunks/contact_shadow.glsl.js";
@@ -415591,7 +416914,7 @@ export { prd02ItemIrradianceBindings } from "../probes/ProbeBoxProjection.js";
 export { auraLightsCounters, auraLightsLastFrame, type AuraLightData } from "../LightUniforms.js";
 export type { PhotometricProfileTable } from "../lighting/PhotometricProfileAtlas.js";
 export { fetchLtcLutTextures, gaussLegendreRectDiffuse, rectDiffuseReference, LTC_LUT_SIZE, LTC_LUT_BYTES, LTC_LUT_SOURCE_URL, type LtcLutTextures, type LtcLutLoader } from "../probes/LtcLuts.js";
-export { SH9_CHUNK_GLSL, LIGHTING_IBL_CHUNK_GLSL, LIGHTING_IBL_CALL_GLSL, LIGHTING_PUNCTUAL_CHUNK_GLSL, SHADOW_RECEIVE_CHUNK_GLSL, SHADOW_CASTER_CHUNK_GLSL, CONTACT_SHADOW_CHUNK_GLSL, PRD02_CHUNKS };
+export { SH9_CHUNK_GLSL, LIGHTING_IBL_CHUNK_GLSL, LIGHTING_IBL_CALL_GLSL, LIGHTING_PUNCTUAL_CHUNK_GLSL, LIGHTING_PUNCTUAL_PARITY_CHUNK_GLSL, SHADOW_RECEIVE_CHUNK_GLSL, SHADOW_CASTER_CHUNK_GLSL, CONTACT_SHADOW_CHUNK_GLSL, PRD02_CHUNKS };
 //# sourceMappingURL=prd02.d.ts.map
 ```
 
@@ -419772,7 +421095,8 @@ export type MorphTargetCountBucket = (typeof MORPH_TARGET_COUNT_BUCKETS)[number]
 export declare const MORPH_LAYER_POSITION = 0;
 export declare const MORPH_LAYER_NORMAL = 1;
 export declare const MORPH_LAYER_TANGENT = 2;
-export declare const MORPH_MAX_TEXTURE_LAYERS = 3;
+export declare const MORPH_LAYER_COLOR = 3;
+export declare const MORPH_MAX_TEXTURE_LAYERS = 4;
 export interface MorphTextureLimits {
     readonly maxTextureSize: number;
     readonly maxArrayLayers: number;
@@ -419782,7 +421106,8 @@ export type MorphTargetTextureResult = {
     readonly targetCount: number;
     readonly hasNormals: boolean;
     readonly hasTangents: boolean;
-    /** Texels per vertex: 1 = positions, 2 = +normals, 3 = +tangents (normal slot may be empty). */
+    readonly hasColors: boolean;
+    /** Texels per vertex: 1 = positions, 2 = +normals, 3 = +tangents, 4 = +colors (intermediate slots zero-filled). */
     readonly stride: number;
     readonly bucket: MorphTargetCountBucket;
     /** Targets actually packed, preserving the full input and its index order. */
@@ -419797,6 +421122,7 @@ export type MorphTargetTextureLayout = {
     readonly bucket: MorphTargetCountBucket;
     readonly hasNormals: boolean;
     readonly hasTangents: boolean;
+    readonly hasColors: boolean;
     readonly stride: number;
     readonly width: number;
     readonly height: number;
@@ -419831,7 +421157,7 @@ export { PRD07_FOG_DEFAULTS, FOG_MODE, resolvePrd07FogSpec, heightFogTau, fogTau
 export type { Prd07FogSpec, LegacyFogUniforms, PackedLegacyFog, PackedFogUniforms } from "../atmosphere/HeightFog.js";
 export { A3D_MAX_FOG_VOLUMES, rayBoxSegment, rayEllipsoidSegment, rayVolumeSegmentLength, fogVolumesTau, packFogVolumes } from "../atmosphere/FogVolumes.js";
 export type { Prd07FogVolume } from "../atmosphere/FogVolumes.js";
-export { PRD07_FOG_CHUNK_GLSL } from "../atmosphere/shaders/fog.glsl.js";
+export { PRD07_FOG_CHUNK_GLSL, PRD07_VIEW_DEPTH_FOG_CHUNK_GLSL } from "../atmosphere/shaders/fog.glsl.js";
 export { ParticleGpuSim, particleGpuSimAvailable, gpuSimCpuStep, gpuSimEmit, a3dValueNoise, a3dCurlNoise } from "../vfx/ParticleGpuSim.js";
 export type { GpuSimSpec, GpuSimEmitterSpec, ParticleGpuSimState } from "../vfx/ParticleGpuSim.js";
 export { PRD07_GPU_SIM_MARKER, gpuSimVertexSource, gpuSimPositionFragmentSource, gpuSimVelocityFragmentSource } from "../vfx/shaders/gpu-sim.glsl.js";
@@ -420512,7 +421838,9 @@ export declare function packFogVolumes(volumes: readonly Prd07FogVolume[]): Floa
 ### `./dist/rendering/atmosphere/shaders/fog.glsl.d.ts`
 
 ```ts
-export declare const PRD07_FOG_CHUNK_GLSL = "\n#ifndef A3D_PRD07_FOG_CHUNK\n#define A3D_PRD07_FOG_CHUNK\n#ifndef A3D_MAX_FOG_VOLUMES\n#define A3D_MAX_FOG_VOLUMES 8\n#endif\nuniform vec4 u_fogA;   // \u03C3_d, \u03C3_h, b, h0 \u2014 mode 6: density, heightFalloff, heightReference, legacyMode\nuniform vec4 u_fogB;   // start, maxOpacity, sunInscatter, anisotropy g \u2014 mode 6: near, far, maxOpacity, 0\n// #880: the C-02 generator's fog_default chunk already declares u_fogColor\n// (same meaning) under FOG_LINEAR / FOG_EXP / FOG_EXP2 / FOG_HEIGHT and is emitted\n// before feature declarations, so share it instead of redeclaring.\n#if !defined(FOG_LINEAR) && !defined(FOG_EXP) && !defined(FOG_EXP2) && !defined(FOG_HEIGHT)\nuniform vec3 u_fogColor;\n#endif\nuniform vec3 u_fogAbsorption; uniform float u_fogMode;  // 0 off,1 height,2 exp,3 exp2,4 linear,5 absorption,6 legacy-parity\nuniform float u_fogNear; uniform float u_fogFar;                               // linear (mode 4) + legacy-parity distances\nuniform vec4 u_fogVolumes[2 * A3D_MAX_FOG_VOLUMES];             // centre.xyz+shape, halfSize.xyz+density\n#ifndef A3D_PRD07_FOG_ENV_UNIFORMS\n#define A3D_PRD07_FOG_ENV_UNIFORMS\nuniform vec3 u_cameraPosition;\nuniform vec3 u_sunDirection;\nuniform vec3 u_sunColor;\n#endif\n\nfloat a3dHeightFogTau(vec3 c, vec3 v, float d) {\n  float dd = max(d - u_fogB.x, 0.0);\n  float tau = u_fogA.x * dd;\n  float k = u_fogA.z * v.y * dd;\n  float line = abs(k) < 1e-4 ? 1.0 : (1.0 - exp(-k)) / k;\n  tau += u_fogA.y * exp(-u_fogA.z * (c.y - u_fogA.w)) * dd * line;\n  return tau;\n}\n\nfloat a3dFogVolumesTau(vec3 c, vec3 v, float d) {\n  float tau = 0.0;\n  for (int i = 0; i < A3D_MAX_FOG_VOLUMES; i++) {\n    vec4 a = u_fogVolumes[i * 2];\n    vec4 b = u_fogVolumes[i * 2 + 1];\n    if (b.w <= 0.0) continue;\n    vec3 lo = a.xyz - b.xyz;\n    vec3 hi = a.xyz + b.xyz;\n    float t0 = 0.0;\n    float t1 = d;\n    bool hit = true;\n    for (int axis = 0; axis < 3; axis++) {\n      float o = c[axis] - a.xyz[axis];\n      float dv = v[axis];\n      float half_ = b.xyz[axis];\n      if (abs(dv) < 1e-9) {\n        if (abs(o) > half_) { hit = false; }\n        continue;\n      }\n      float ta = (-half_ - o) / dv;\n      float tb = (half_ - o) / dv;\n      t0 = max(t0, min(ta, tb));\n      t1 = min(t1, max(ta, tb));\n    }\n    if (a.w > 0.5) {\n      // ellipsoid \u2192 unit-sphere quadratic\n      vec3 os = (c - a.xyz) / max(b.xyz, vec3(1e-9));\n      vec3 vs = v / max(b.xyz, vec3(1e-9));\n      float qa = dot(vs, vs);\n      if (qa < 1e-12) { hit = false; }\n      float qb = dot(os, vs);\n      float qc = dot(os, os) - 1.0;\n      float qd = qb * qb - qa * qc;\n      if (qd < 0.0 || !hit) { hit = false; }\n      else {\n        float qr = sqrt(qd);\n        t0 = max((-qb - qr) / qa, 0.0);\n        t1 = min((-qb + qr) / qa, d);\n      }\n    } else {\n      t0 = max(t0, 0.0);\n      t1 = min(t1, d);\n    }\n    if (hit && t1 > t0) tau += (t1 - t0) * b.w;\n  }\n  return tau;\n}\n\nfloat a3dLegacyFogFactor(vec3 worldPosition) {\n  // u_fogMode == 6.0 \u2014 distance-based fog over the aliased slots.\n  float distanceToCamera = length(u_cameraPosition - worldPosition);\n  float factor = 0.0;\n  float legacyMode = u_fogA.w;\n  if (legacyMode < 1.5) {\n    factor = (distanceToCamera - u_fogB.x) / max(u_fogB.y - u_fogB.x, 0.000001);\n  } else if (legacyMode < 2.5) {\n    factor = 1.0 - exp(-max(u_fogA.x, 0.0) * distanceToCamera);\n  } else {\n    float scaledDensity = max(u_fogA.x, 0.0) * distanceToCamera;\n    factor = 1.0 - exp(-(scaledDensity * scaledDensity));\n  }\n  float heightMultiplier = u_fogA.y > 0.0\n    ? exp(-max(0.0, worldPosition.y - u_fogA.z) * u_fogA.y)\n    : 1.0;\n  return clamp(factor * heightMultiplier, 0.0, 1.0) * clamp(u_fogB.z, 0.0, 1.0);\n}\n\nfloat a3dFogAmount(vec3 worldPos, float viewDepth) {\n  if (u_fogMode == 6.0) return a3dLegacyFogFactor(worldPos);\n  vec3 r = worldPos - u_cameraPosition; float d = length(r); vec3 v = r / max(d, 1e-5);\n  float depth = viewDepth >= 0.0 ? viewDepth : d;\n  float tau = (u_fogMode == 1.0) ? a3dHeightFogTau(u_cameraPosition, v, d)\n            : (u_fogMode == 2.0) ? u_fogA.x * depth\n            : (u_fogMode == 3.0) ? (u_fogA.x * depth) * (u_fogA.x * depth) : 0.0;\n  tau += a3dFogVolumesTau(u_cameraPosition, v, d);\n  float f = 1.0 - exp(-tau);\n  if (u_fogMode == 4.0) {\n    f = viewDepth >= 0.0 ? smoothstep(u_fogNear, u_fogFar, depth)\n      : clamp((d - u_fogNear) / (u_fogFar - u_fogNear), 0.0, 1.0);\n  }\n  return min(f, u_fogB.y);\n}\n\nfloat a3dFogAmount(vec3 worldPos) { return a3dFogAmount(worldPos, -1.0); }\n\nvec3 a3dFogInscatter(vec3 v) {\n  float g = u_fogB.w; float mu = dot(v, u_sunDirection);\n  float hg = (1.0 - g * g) / (12.5663706 * pow(1.0 + g * g - 2.0 * g * mu, 1.5));\n  return u_fogColor + u_sunColor * hg * u_fogB.z;\n}\n\nvec3 a3dApplyFogAtDepth(vec3 color, vec3 worldPos, float viewDepth) {\n  if (u_fogMode == 0.0) return color;\n  vec3 r = worldPos - u_cameraPosition; vec3 v = normalize(r);\n  if (u_fogMode == 5.0) { vec3 T = exp(-u_fogAbsorption * length(r)); return color * T + u_fogColor * (1.0 - T); }\n#if defined(FOG_VOLUMETRIC)\n  // Consumer contract: a FOG_VOLUMETRIC program defines a3dSampleFroxel()\n  // before this chunk. Forward programs never set FOG_VOLUMETRIC; the froxel\n  // volume is composited there by VolumetricFogPass apply (\u00A78.7).\n  vec4 s = a3dSampleFroxel(worldPos);                          // rgb inscatter, a transmittance\n  color = color * s.a + s.rgb;                                 // near part from the volume\n#endif\n  float f = a3dFogAmount(worldPos, viewDepth);\n  // Mode 6 (legacy parity): the legacy formula has no sun inscatter \u2014 u_fogB.z\n  // is maxOpacity, NOT sunInscatter. Blend to the plain fog colour.\n  vec3 fogged = (u_fogMode == 6.0) ? u_fogColor : a3dFogInscatter(v);\n  return mix(color, fogged, f);\n}\nvec3 a3dApplyFog(vec3 color, vec3 worldPos) { return a3dApplyFogAtDepth(color, worldPos, -1.0); }\n#endif // A3D_PRD07_FOG_CHUNK\n";
+/** The shader source shipped in 5.8.1. */
+export declare const PRD07_FOG_CHUNK_GLSL: "\n#ifndef A3D_PRD07_FOG_CHUNK\n#define A3D_PRD07_FOG_CHUNK\n#ifndef A3D_MAX_FOG_VOLUMES\n#define A3D_MAX_FOG_VOLUMES 8\n#endif\nuniform vec4 u_fogA;   // σ_d, σ_h, b, h0 — mode 6: density, heightFalloff, heightReference, legacyMode\nuniform vec4 u_fogB;   // start, maxOpacity, sunInscatter, anisotropy g — mode 6: near, far, maxOpacity, 0\n// #880: the C-02 generator's fog_default chunk already declares u_fogColor\n// (same meaning) under FOG_LINEAR / FOG_EXP2 / FOG_HEIGHT and is emitted\n// before feature declarations, so share it instead of redeclaring.\n#if !defined(FOG_LINEAR) && !defined(FOG_EXP2) && !defined(FOG_HEIGHT)\nuniform vec3 u_fogColor;\n#endif\nuniform vec3 u_fogAbsorption; uniform float u_fogMode;  // 0 off,1 height,2 exp,3 exp2,4 linear,5 absorption,6 legacy-parity\nuniform float u_fogNear; uniform float u_fogFar;                               // linear (mode 4) + legacy-parity distances\nuniform vec4 u_fogVolumes[2 * A3D_MAX_FOG_VOLUMES];             // centre.xyz+shape, halfSize.xyz+density\n#ifndef A3D_PRD07_FOG_ENV_UNIFORMS\n#define A3D_PRD07_FOG_ENV_UNIFORMS\nuniform vec3 u_cameraPosition;\nuniform vec3 u_sunDirection;\nuniform vec3 u_sunColor;\n#endif\n\nfloat a3dHeightFogTau(vec3 c, vec3 v, float d) {\n  float dd = max(d - u_fogB.x, 0.0);\n  float tau = u_fogA.x * dd;\n  float k = u_fogA.z * v.y * dd;\n  float line = abs(k) < 1e-4 ? 1.0 : (1.0 - exp(-k)) / k;\n  tau += u_fogA.y * exp(-u_fogA.z * (c.y - u_fogA.w)) * dd * line;\n  return tau;\n}\n\nfloat a3dFogVolumesTau(vec3 c, vec3 v, float d) {\n  float tau = 0.0;\n  for (int i = 0; i < A3D_MAX_FOG_VOLUMES; i++) {\n    vec4 a = u_fogVolumes[i * 2];\n    vec4 b = u_fogVolumes[i * 2 + 1];\n    if (b.w <= 0.0) continue;\n    vec3 lo = a.xyz - b.xyz;\n    vec3 hi = a.xyz + b.xyz;\n    float t0 = 0.0;\n    float t1 = d;\n    bool hit = true;\n    for (int axis = 0; axis < 3; axis++) {\n      float o = c[axis] - a.xyz[axis];\n      float dv = v[axis];\n      float half_ = b.xyz[axis];\n      if (abs(dv) < 1e-9) {\n        if (abs(o) > half_) { hit = false; }\n        continue;\n      }\n      float ta = (-half_ - o) / dv;\n      float tb = (half_ - o) / dv;\n      t0 = max(t0, min(ta, tb));\n      t1 = min(t1, max(ta, tb));\n    }\n    if (a.w > 0.5) {\n      // ellipsoid → unit-sphere quadratic\n      vec3 os = (c - a.xyz) / max(b.xyz, vec3(1e-9));\n      vec3 vs = v / max(b.xyz, vec3(1e-9));\n      float qa = dot(vs, vs);\n      if (qa < 1e-12) { hit = false; }\n      float qb = dot(os, vs);\n      float qc = dot(os, os) - 1.0;\n      float qd = qb * qb - qa * qc;\n      if (qd < 0.0 || !hit) { hit = false; }\n      else {\n        float qr = sqrt(qd);\n        t0 = max((-qb - qr) / qa, 0.0);\n        t1 = min((-qb + qr) / qa, d);\n      }\n    } else {\n      t0 = max(t0, 0.0);\n      t1 = min(t1, d);\n    }\n    if (hit && t1 > t0) tau += (t1 - t0) * b.w;\n  }\n  return tau;\n}\n\nfloat a3dLegacyFogFactor(vec3 worldPosition) {\n  // u_fogMode == 6.0 — verbatim a3dEnvironmentFogFactor over the aliased slots.\n  float distanceToCamera = length(u_cameraPosition - worldPosition);\n  float factor = 0.0;\n  float legacyMode = u_fogA.w;\n  if (legacyMode < 1.5) {\n    factor = (distanceToCamera - u_fogB.x) / max(u_fogB.y - u_fogB.x, 0.000001);\n  } else if (legacyMode < 2.5) {\n    factor = 1.0 - exp(-max(u_fogA.x, 0.0) * distanceToCamera);\n  } else {\n    float scaledDensity = max(u_fogA.x, 0.0) * distanceToCamera;\n    factor = 1.0 - exp(-(scaledDensity * scaledDensity));\n  }\n  float heightMultiplier = u_fogA.y > 0.0\n    ? exp(-max(0.0, worldPosition.y - u_fogA.z) * u_fogA.y)\n    : 1.0;\n  return clamp(factor * heightMultiplier, 0.0, 1.0) * clamp(u_fogB.z, 0.0, 1.0);\n}\n\nfloat a3dFogAmount(vec3 worldPos) {\n  if (u_fogMode == 6.0) return a3dLegacyFogFactor(worldPos);\n  vec3 r = worldPos - u_cameraPosition; float d = length(r); vec3 v = r / max(d, 1e-5);\n  float tau = (u_fogMode == 1.0) ? a3dHeightFogTau(u_cameraPosition, v, d)\n            : (u_fogMode == 2.0) ? u_fogA.x * d\n            : (u_fogMode == 3.0) ? (u_fogA.x * d) * (u_fogA.x * d) : 0.0;\n  tau += a3dFogVolumesTau(u_cameraPosition, v, d);\n  float f = (u_fogMode == 4.0) ? clamp((d - u_fogNear) / (u_fogFar - u_fogNear), 0.0, 1.0) : 1.0 - exp(-tau);\n  return min(f, u_fogB.y);\n}\n\nvec3 a3dFogInscatter(vec3 v) {\n  float g = u_fogB.w; float mu = dot(v, u_sunDirection);\n  float hg = (1.0 - g * g) / (12.5663706 * pow(1.0 + g * g - 2.0 * g * mu, 1.5));\n  return u_fogColor + u_sunColor * hg * u_fogB.z;\n}\n\nvec3 a3dApplyFog(vec3 color, vec3 worldPos) {                  // stable entry point (PRD 10)\n  if (u_fogMode == 0.0) return color;\n  vec3 r = worldPos - u_cameraPosition; vec3 v = normalize(r);\n  if (u_fogMode == 5.0) { vec3 T = exp(-u_fogAbsorption * length(r)); return color * T + u_fogColor * (1.0 - T); }\n#if defined(FOG_VOLUMETRIC)\n  // Consumer contract: a FOG_VOLUMETRIC program defines a3dSampleFroxel()\n  // before this chunk. Forward programs never set FOG_VOLUMETRIC; the froxel\n  // volume is composited there by VolumetricFogPass apply (§8.7).\n  vec4 s = a3dSampleFroxel(worldPos);                          // rgb inscatter, a transmittance\n  color = color * s.a + s.rgb;                                 // near part from the volume\n#endif\n  float f = a3dFogAmount(worldPos);\n  // Mode 6 (legacy parity): the legacy formula has no sun inscatter — u_fogB.z\n  // is maxOpacity, NOT sunInscatter. Blend to the plain fog colour.\n  vec3 fogged = (u_fogMode == 6.0) ? u_fogColor : a3dFogInscatter(v);\n  return mix(color, fogged, f);\n}\n#endif // A3D_PRD07_FOG_CHUNK\n";
+export declare const PRD07_VIEW_DEPTH_FOG_CHUNK_GLSL: "\n#ifndef A3D_PRD07_FOG_CHUNK\n#define A3D_PRD07_FOG_CHUNK\n#ifndef A3D_MAX_FOG_VOLUMES\n#define A3D_MAX_FOG_VOLUMES 8\n#endif\nuniform vec4 u_fogA;   // σ_d, σ_h, b, h0 — mode 6: density, heightFalloff, heightReference, legacyMode\nuniform vec4 u_fogB;   // start, maxOpacity, sunInscatter, anisotropy g — mode 6: near, far, maxOpacity, 0\n// #880: the C-02 generator's fog_default chunk already declares u_fogColor\n// (same meaning) under FOG_LINEAR / FOG_EXP / FOG_EXP2 / FOG_HEIGHT and is emitted\n// before feature declarations, so share it instead of redeclaring.\n#if !defined(FOG_LINEAR) && !defined(FOG_EXP) && !defined(FOG_EXP2) && !defined(FOG_HEIGHT)\nuniform vec3 u_fogColor;\n#endif\nuniform vec3 u_fogAbsorption; uniform float u_fogMode;  // 0 off,1 height,2 exp,3 exp2,4 linear,5 absorption,6 legacy-parity\nuniform float u_fogNear; uniform float u_fogFar;                               // linear (mode 4) + legacy-parity distances\nuniform vec4 u_fogVolumes[2 * A3D_MAX_FOG_VOLUMES];             // centre.xyz+shape, halfSize.xyz+density\n#ifndef A3D_PRD07_FOG_ENV_UNIFORMS\n#define A3D_PRD07_FOG_ENV_UNIFORMS\nuniform vec3 u_cameraPosition;\nuniform vec3 u_sunDirection;\nuniform vec3 u_sunColor;\n#endif\n\nfloat a3dHeightFogTau(vec3 c, vec3 v, float d) {\n  float dd = max(d - u_fogB.x, 0.0);\n  float tau = u_fogA.x * dd;\n  float k = u_fogA.z * v.y * dd;\n  float line = abs(k) < 1e-4 ? 1.0 : (1.0 - exp(-k)) / k;\n  tau += u_fogA.y * exp(-u_fogA.z * (c.y - u_fogA.w)) * dd * line;\n  return tau;\n}\n\nfloat a3dFogVolumesTau(vec3 c, vec3 v, float d) {\n  float tau = 0.0;\n  for (int i = 0; i < A3D_MAX_FOG_VOLUMES; i++) {\n    vec4 a = u_fogVolumes[i * 2];\n    vec4 b = u_fogVolumes[i * 2 + 1];\n    if (b.w <= 0.0) continue;\n    vec3 lo = a.xyz - b.xyz;\n    vec3 hi = a.xyz + b.xyz;\n    float t0 = 0.0;\n    float t1 = d;\n    bool hit = true;\n    for (int axis = 0; axis < 3; axis++) {\n      float o = c[axis] - a.xyz[axis];\n      float dv = v[axis];\n      float half_ = b.xyz[axis];\n      if (abs(dv) < 1e-9) {\n        if (abs(o) > half_) { hit = false; }\n        continue;\n      }\n      float ta = (-half_ - o) / dv;\n      float tb = (half_ - o) / dv;\n      t0 = max(t0, min(ta, tb));\n      t1 = min(t1, max(ta, tb));\n    }\n    if (a.w > 0.5) {\n      // ellipsoid → unit-sphere quadratic\n      vec3 os = (c - a.xyz) / max(b.xyz, vec3(1e-9));\n      vec3 vs = v / max(b.xyz, vec3(1e-9));\n      float qa = dot(vs, vs);\n      if (qa < 1e-12) { hit = false; }\n      float qb = dot(os, vs);\n      float qc = dot(os, os) - 1.0;\n      float qd = qb * qb - qa * qc;\n      if (qd < 0.0 || !hit) { hit = false; }\n      else {\n        float qr = sqrt(qd);\n        t0 = max((-qb - qr) / qa, 0.0);\n        t1 = min((-qb + qr) / qa, d);\n      }\n    } else {\n      t0 = max(t0, 0.0);\n      t1 = min(t1, d);\n    }\n    if (hit && t1 > t0) tau += (t1 - t0) * b.w;\n  }\n  return tau;\n}\n\nfloat a3dLegacyFogFactor(vec3 worldPosition) {\n  // u_fogMode == 6.0 — distance-based fog over the aliased slots.\n  float distanceToCamera = length(u_cameraPosition - worldPosition);\n  float factor = 0.0;\n  float legacyMode = u_fogA.w;\n  if (legacyMode < 1.5) {\n    factor = (distanceToCamera - u_fogB.x) / max(u_fogB.y - u_fogB.x, 0.000001);\n  } else if (legacyMode < 2.5) {\n    factor = 1.0 - exp(-max(u_fogA.x, 0.0) * distanceToCamera);\n  } else {\n    float scaledDensity = max(u_fogA.x, 0.0) * distanceToCamera;\n    factor = 1.0 - exp(-(scaledDensity * scaledDensity));\n  }\n  float heightMultiplier = u_fogA.y > 0.0\n    ? exp(-max(0.0, worldPosition.y - u_fogA.z) * u_fogA.y)\n    : 1.0;\n  return clamp(factor * heightMultiplier, 0.0, 1.0) * clamp(u_fogB.z, 0.0, 1.0);\n}\n\nfloat a3dFogAmount(vec3 worldPos, float viewDepth) {\n  if (u_fogMode == 6.0) return a3dLegacyFogFactor(worldPos);\n  vec3 r = worldPos - u_cameraPosition; float d = length(r); vec3 v = r / max(d, 1e-5);\n  float depth = viewDepth >= 0.0 ? viewDepth : d;\n  float tau = (u_fogMode == 1.0) ? a3dHeightFogTau(u_cameraPosition, v, d)\n            : (u_fogMode == 2.0) ? u_fogA.x * depth\n            : (u_fogMode == 3.0) ? (u_fogA.x * depth) * (u_fogA.x * depth) : 0.0;\n  tau += a3dFogVolumesTau(u_cameraPosition, v, d);\n  float f = 1.0 - exp(-tau);\n  if (u_fogMode == 4.0) {\n    f = viewDepth >= 0.0 ? smoothstep(u_fogNear, u_fogFar, depth)\n      : clamp((d - u_fogNear) / (u_fogFar - u_fogNear), 0.0, 1.0);\n  }\n  return min(f, u_fogB.y);\n}\n\nfloat a3dFogAmount(vec3 worldPos) { return a3dFogAmount(worldPos, -1.0); }\n\nvec3 a3dFogInscatter(vec3 v) {\n  float g = u_fogB.w; float mu = dot(v, u_sunDirection);\n  float hg = (1.0 - g * g) / (12.5663706 * pow(1.0 + g * g - 2.0 * g * mu, 1.5));\n  return u_fogColor + u_sunColor * hg * u_fogB.z;\n}\n\nvec3 a3dApplyFogAtDepth(vec3 color, vec3 worldPos, float viewDepth) {\n  if (u_fogMode == 0.0) return color;\n  vec3 r = worldPos - u_cameraPosition; vec3 v = normalize(r);\n  if (u_fogMode == 5.0) { vec3 T = exp(-u_fogAbsorption * length(r)); return color * T + u_fogColor * (1.0 - T); }\n#if defined(FOG_VOLUMETRIC)\n  // Consumer contract: a FOG_VOLUMETRIC program defines a3dSampleFroxel()\n  // before this chunk. Forward programs never set FOG_VOLUMETRIC; the froxel\n  // volume is composited there by VolumetricFogPass apply (§8.7).\n  vec4 s = a3dSampleFroxel(worldPos);                          // rgb inscatter, a transmittance\n  color = color * s.a + s.rgb;                                 // near part from the volume\n#endif\n  float f = a3dFogAmount(worldPos, viewDepth);\n  // Mode 6 (legacy parity): the legacy formula has no sun inscatter — u_fogB.z\n  // is maxOpacity, NOT sunInscatter. Blend to the plain fog colour.\n  vec3 fogged = (u_fogMode == 6.0) ? u_fogColor : a3dFogInscatter(v);\n  return mix(color, fogged, f);\n}\nvec3 a3dApplyFog(vec3 color, vec3 worldPos) { return a3dApplyFogAtDepth(color, worldPos, -1.0); }\n#endif // A3D_PRD07_FOG_CHUNK\n";
 export declare const PRD07_FOG_SHADER_MARKER = "a3d_prd07_fog_v2";
 /**
  * #880 / T0-05 — `fragment:fog` call chunk (statements only, inside `main()`).
@@ -422098,6 +423426,8 @@ export declare const RUNTIME_QUALITY_LADDER: readonly [
     RuntimeQualityRungAllocation
 ];
 export interface RuntimeQualityGovernorOptions {
+    /** Budgeted moving p95 policy, or the original thermal policy if omitted. */
+    readonly policy?: "p95";
     /** Initial tier resolved at mount (`"ultra" | "high" | "medium" | "low"`). Default `"high"`. */
     readonly mountTier?: AuraQualityTier;
     /** Target frame budget in ms. Default `16.67` (`60 fps`, including mobile). */
@@ -422139,6 +423469,13 @@ export interface RuntimeQualityStepResult {
     readonly allocation: RuntimeQualityRungAllocation;
     readonly effectivePostTier: AuraQualityTier;
 }
+export interface RuntimeQualityDecision {
+    readonly timeMs: number;
+    readonly p95Ms: number;
+    readonly budgetMs: number;
+    readonly from: RuntimeQualityRung;
+    readonly to: RuntimeQualityRung;
+}
 export declare class RuntimeQualityGovernor {
     private readonly mountTier;
     private readonly budgetScale;
@@ -422152,6 +423489,12 @@ export declare class RuntimeQualityGovernor {
     private readonly stepUpCooldownMs;
     private readonly bounceWindowMs;
     private readonly firstBounceLockMs;
+    private readonly usesP95;
+    private readonly targetFrameMs;
+    private p95Samples;
+    private overWindows;
+    private underWindows;
+    private readonly decisionLog;
     private currentRung;
     private mountStartMs;
     private framesSeen;
@@ -422174,10 +423517,13 @@ export declare class RuntimeQualityGovernor {
     get rung(): RuntimeQualityRung;
     get vsyncLocked30Hz(): boolean;
     get allocation(): RuntimeQualityRungAllocation;
+    get decisions(): readonly RuntimeQualityDecision[];
     get effectivePostTier(): AuraQualityTier;
     effectiveCeilingRung(nowMs: number): RuntimeQualityRung;
     /** Notify the governor that page visibility resumed so resumption spikes are ignored. */
     notifyVisibilityResume(): void;
+    private resetBudgetWindows;
+    private sampleBudgetWindow;
     private unchangedResult;
     sample(input: RuntimeQualitySample): RuntimeQualityStepResult;
 }
@@ -422187,6 +423533,7 @@ export declare class RuntimeQualityGovernor {
  */
 export interface RuntimeQualityCanvasState {
     rung: RuntimeQualityRung;
+    decisions?: readonly RuntimeQualityDecision[];
     pinnedSampleCount?: 1 | 4;
     postTier?: AuraQualityTier;
     renderScale?: number;
@@ -426520,6 +427867,8 @@ export interface GLTFMorphTargetAsset {
     readonly positions: readonly (readonly [number, number, number])[];
     readonly normals: readonly (readonly [number, number, number])[];
     readonly tangents: readonly (readonly [number, number, number])[];
+    /** Per-vertex RGB or RGBA color deltas (`COLOR_0` morph target attribute). */
+    readonly colors?: readonly (readonly [number, number, number] | readonly [number, number, number, number])[];
 }
 /** Size and local-space bounding box of one mesh primitive. `indexCount` is 0 for a primitive without indices. */
 export interface GLTFGeometryAsset {
@@ -433865,7 +435214,7 @@ export declare function createCornerFramedCamera(options?: {
  * frameCorners(portalCamera, [-1, 0, 0], [1, 0, 0], [-1, 2, 0]);
  * // Render the scene with portalCamera into the portal's texture.
  */
-export declare function frameCorners(camera: PerspectiveCamera, bottomLeftCorner: Readonly<Vec3>, bottomRightCorner: Readonly<Vec3>, topLeftCorner: Readonly<Vec3>, options?: boolean | FrameCornersOptions): void;
+export declare function frameCorners(camera: Pick<PerspectiveCamera, "near" | "far" | "aspect" | "fovYRadians" | "getViewBounds">, bottomLeftCorner: Readonly<Vec3>, bottomRightCorner: Readonly<Vec3>, topLeftCorner: Readonly<Vec3>, options?: boolean | FrameCornersOptions): void;
 /**
  * Camera helpers gathered in one object.
  *
@@ -434951,7 +436300,7 @@ export { clipping, AuraClipGroup } from "./nodes/clipping.js";
 export type { AuraClipPlane, AuraClipScope, AuraClipOptions, AuraGlobalClipOptions, AuraClipGroupSnapshot } from "./nodes/clipping.js";
 export { cameras } from "./nodes/cameras.js";
 export { xr } from "./xr/index.js";
-export type { AuraXRButtonHandle, AuraXRButtonOptions, AuraXRDeviceBridge, AuraXREnterResult, AuraXREventMap, AuraXREventName, AuraXREstimatedLight, AuraXREstimatedLightOptions, AuraXRFrameEvent, AuraXRLightEstimate, AuraXRLightTarget, AuraXRMode, AuraXRPoseEvent, AuraXRRuntime, AuraXRSceneHelperOptions, AuraXRSceneHelpers, AuraXRSessionInit, AuraXRSessionProvenance, AuraXRVisual } from "./xr/index.js";
+export type { AuraXRButtonHandle, AuraXRButtonOptions, AuraXRDeviceBridge, AuraXREnterResult, AuraXREventMap, AuraXREventName, AuraXREstimatedLight, AuraXREstimatedLightOptions, AuraXRFrameEvent, AuraXRLightEstimate, AuraXRLightTarget, AuraXRMode, AuraXRPoseEvent, AuraXRPlaneMeshOptions, AuraXRRuntime, AuraXRSceneHelperOptions, AuraXRSceneHelpers, AuraXRSessionInit, AuraXRSessionProvenance, AuraXRVisual } from "./xr/index.js";
 export type { AuraCubeCameraNode, AuraCubeCameraOptions } from "./nodes/cameras.js";
 export type { ChaseOptions, ChaseRig, ChasePose, ChaseTarget, ChaseOffset, ChaseLag, ChaseFovKick, ChaseShake, ChaseVec3 } from "./nodes/chaseCamera.js";
 export { surfaces } from "./nodes/surfaces.js";
@@ -454129,7 +455478,7 @@ export interface AuraComputeSurface {
     /** Encode and submit one compute pass. */
     dispatch(input: AuraComputeDispatchInput): AuraComputeDispatchResult;
     /** Dispatch with three u32 workgroup counts already resident in a GPU buffer. */
-    dispatchIndirect(input: AuraComputeIndirectDispatchInput): void;
+    dispatchIndirect?(input: AuraComputeIndirectDispatchInput): void;
     /** Resolves when all submitted compute work has finished. */
     idle(): Promise<void>;
     /** Destroy every buffer and retire every pipeline. Safe to call when nothing was ever bound. */
@@ -454139,9 +455488,9 @@ export interface AuraComputeSurface {
  * Build a compute surface. `backend` is read lazily so the message can name the
  * backend an app is actually running on.
  */
-export declare function createComputeSurface(backend?: () => string, selectedDevice?: () => AuraComputeDeviceSource | undefined): AuraComputeSurface;
+export declare function createComputeSurface(backend?: () => string, selectedDevice?: () => AuraComputeDeviceSource | undefined): AuraComputeSurface & Required<Pick<AuraComputeSurface, "dispatchIndirect">>;
 /** Module-level surface (`import { compute } from "@aura3d/engine"`); bind a WebGPU device before use. */
-export declare const compute: AuraComputeSurface;
+export declare const compute: AuraComputeSurface & Required<Pick<AuraComputeSurface, "dispatchIndirect">>;
 //# sourceMappingURL=compute.d.ts.map
 ```
 
@@ -454461,6 +455810,10 @@ export interface AuraMaterialSpec {
      */
     readonly side?: "front" | "back" | "double";
     readonly transmission?: number;
+    /** Diffuse backlighting, independent from specular transmission (0..1). */
+    readonly diffuseTransmission?: number;
+    /** Linear RGB tint of the light scattered through the surface. */
+    readonly diffuseTransmissionColor?: readonly [number, number, number];
     readonly clearcoat?: number;
     readonly clearcoatRoughness?: number;
     readonly thickness?: number;
@@ -455657,6 +457010,7 @@ export interface AuraRendererDiagnosticReport {
     readonly backendSelection?: AuraBackendSelectionDiagnostics;
     /** Skipped forward draws from the latest render, with a bounded list of the affected draws. */
     readonly pendingProgramDraws?: RenderDeviceDiagnostics["pendingProgramDraws"];
+    readonly runtimeQuality?: Pick<import("../../../rendering/index.js").RuntimeQualityCanvasState, "rung" | "decisions">;
     /** Latest whole-frame CPU/GPU timing from the mounted renderer's inspector. */
     readonly frameTiming?: AuraRendererFrameTiming;
     /**
@@ -456988,7 +458342,8 @@ export interface AuraDiagnostics {
     readonly quality?: unknown;
     readonly appliedLook?: import("../../contracts/diagnostics.js").AppliedLookReport;
     readonly frameTiming?: unknown;
-    readonly look?: import("../../contracts/looks.js").AuraLookDiagnostics;
+    readonly look?: unknown;
+    readonly lookDiagnostics?: import("../../contracts/looks.js").AuraLookDiagnostics;
     readonly degradations?: readonly import("../../contracts/compiler.js").AuraDegradation[];
     readonly compiledFeatures?: readonly string[];
     readonly qrFlags?: readonly string[];
@@ -457350,6 +458705,10 @@ export interface AuraBatchedNode extends AuraTransformSpec {
     readonly geometries?: readonly (AuraBuiltinPrimitive | AuraCustomGeometrySpec)[];
     readonly instances?: readonly AuraTransformSpec[];
     readonly instanceColors?: readonly AuraColor[];
+    /** Whether live batch members are sorted before submission (three.js `BatchedMesh.sortObjects`, default `true`). */
+    readonly sortObjects?: boolean;
+    /** Whether each member is frustum-culled individually (three.js `BatchedMesh.perObjectFrustumCulled`, default `true`). */
+    readonly perObjectFrustumCulled?: boolean;
     readonly visible?: boolean;
     readonly runtime?: AuraRuntimeNodeSpec;
 }
@@ -458126,7 +459485,7 @@ export interface AuraApp {
     setPassUniform?(passName: string, key: string, value: number | readonly number[]): void;
     setQualityTier?(t: import("../../../../rendering/contracts/index.js").AuraQualityTier | "auto"): void;
     cutCamera?(): void;
-    precompile?(snapshotOrOptions?: AuraSceneSnapshot | AuraPrecompileOptions): Promise<AuraPrecompileResult>;
+    precompile?(snapshot?: AuraSceneSnapshot, options?: AuraPrecompileOptions): Promise<AuraPrecompileResult>;
     /** SR-05 (L7): three's WebGLRenderer.info — render counters + resource memory. */
     readonly info?: AuraRendererInfo;
     /** SC-04: WebXR session runtime (enter/exit, events, per-eye rendering). See `xr.button()`. */
@@ -464496,7 +465855,7 @@ import type { AppliedLookReport } from "./diagnostics.js";
 import type { AuraDirectionalShadowOptions } from "./lighting.js";
 import type { AuraHeightFogSpec } from "./atmosphere.js";
 import type { AuraPostPresetId } from "./post.js";
-export type AuraStudioLookId = "product-studio" | "character-showcase" | "arena-fight" | "neon-arcade";
+export type AuraStudioLookId = "product-studio" | "character-showcase" | "arena-fight" | "neon-arcade" | "portrait" | "cinematic" | "illustrated";
 export type AuraLookId = AuraBiomeId | AuraStudioLookId;
 /**
  * GU47 E-A: the typed HDRI catalogue. Each id is the corpus or library file stem without its size suffix and ships as
@@ -468438,11 +469797,12 @@ export interface AuraLookV0Expansion {
 /** §7.1 — one look preset record. Frozen; agents can print it via describe(). */
 export interface AuraLookPreset {
     readonly id: AuraLookId;
+    readonly version: 1;
     readonly category: "outdoor" | "interior" | "studio" | "night" | "space" | "underwater";
     /** Non-null → v1 delegates entirely to the C-26 biome rig. */
     readonly biome: AuraBiomeId | null;
     /** Used only when the biome rig has no post spec. */
-    readonly post: AuraPostPresetId;
+    readonly post?: AuraPostPresetId;
     readonly framing: {
         readonly subjectHeightFraction: readonly [number, number];
     };
@@ -468455,7 +469815,7 @@ export interface AuraLookPreset {
     readonly v0: AuraLookV0Expansion;
 }
 /**
- * The 15 v0 looks. Lane-chosen v0 values (T1.1): outdoor ids use
+ * Lane-chosen v0 values (T1.1): outdoor ids use
  * autumn_field_puresky_1k, key elevation 48° azimuth 35°, shadow on, fog colour
  * = horizon; golden-hour uses kloppenheim_06_puresky_1k at 12°; studio ids use
  * studio_small_08_1k; night-city/space/underwater/polar-night have hdri null and
@@ -468477,6 +469837,9 @@ export declare const lookPresets: {
     "character-showcase": AuraLookPreset;
     "arena-fight": AuraLookPreset;
     "neon-arcade": AuraLookPreset;
+    portrait: AuraLookPreset;
+    cinematic: AuraLookPreset;
+    illustrated: AuraLookPreset;
 };
 export declare const lookPresetIds: readonly AuraLookId[];
 //# sourceMappingURL=lookPresets.d.ts.map
@@ -470312,6 +471675,8 @@ export interface AuraGeometryMorphTargetSpec {
     readonly normals?: Float32Array | readonly number[];
     /** Optional per-vertex tangent deltas, packed as xyz components. */
     readonly tangents?: Float32Array | readonly number[];
+    /** Optional per-vertex RGB (3 per vertex) or RGBA (4 per vertex) color deltas. */
+    readonly colors?: Float32Array | readonly number[];
 }
 /** Typed components accepted for a custom vertex attribute. */
 export type AuraCustomVertexAttributeData = Float32Array | Int8Array | Uint8Array | Int16Array | Uint16Array | Int32Array | Uint32Array | readonly number[];
@@ -473420,6 +474785,7 @@ export declare function audioWaveformPeakRange(waveform: AudioWaveformData): {
 ### `./dist/audio/AudioContextManager.d.ts`
 
 ```ts
+import { type AudioContextRouteChange } from "./audioContextRoutes.js";
 export type AudioContextState = "locked" | "running" | "suspended" | "closed";
 export interface AudioContextLike {
     readonly state: AudioContextState | string;
@@ -473471,7 +474837,7 @@ export interface AirplayKeepaliveBridge {
 export declare class AudioContextManager {
     private readonly options;
     /** @internal Builds and installs an owning AudioSystem's replacement route. */
-    private readonly replaceManagedRoutes?;
+    private readonly prepareManagedRoutes?;
     private static sharedInstance;
     /** Shared page-wide `AudioContextManager` so multiple SFX/music subsystems share one `AudioContext`. */
     static shared(options?: AudioContextManagerOptions): AudioContextManager;
@@ -473517,7 +474883,7 @@ export declare class AudioContextManager {
     private readonly handleStateChange;
     constructor(options?: AudioContextManagerOptions, 
     /** @internal Builds and installs an owning AudioSystem's replacement route. */
-    replaceManagedRoutes?: ((context: AudioContextLike) => void) | undefined);
+    prepareManagedRoutes?: ((context: AudioContextLike, ports: Map<AudioNode, AudioNode>) => AudioContextRouteChange) | undefined);
     private ensureAudioSession;
     private ensurePlaybackRouting;
     private pauseAirplayBridge;
@@ -473525,9 +474891,11 @@ export declare class AudioContextManager {
     get context(): AudioContextLike;
     /**
      * Replace the managed context with one supplied by the caller. State
-     * tracking and visibility handling move to the borrowed context. Nodes
-     * built on the previous context keep using it. On disposal, the manager
-     * closes any context it created and leaves supplied contexts with their callers.
+     * tracking, visibility handling, and Aura audio sources and emitters on
+     * the previous context move together. Incompatible borrowed nodes or
+     * media-element inputs reject the switch without changing the old graph.
+     * Raw Web Audio nodes cannot be moved; reacquire exposed Aura nodes after
+     * a successful switch. On disposal the manager closes only its own context.
      *
      * @example
      * import { AudioContextManager, type AudioContextLike } from "@aura3d/engine/audio";
@@ -473619,13 +474987,15 @@ export declare class AudioListener {
     position: Vec3Like;
     forward: Vec3Like;
     up: Vec3Like;
-    private readonly context?;
+    private context?;
+    private untrack?;
     private masterGain?;
     private masterVolumeRef;
     private masterFilter?;
     private lastTransformTime?;
     private timeDeltaRef;
     constructor(options?: AudioListenerOptions);
+    private trackContext;
     /**
      * The master input: connect sounds here (or pass `listener` to `AudioSource`
      * / `PositionalEmitter`) so the master volume and master filter apply to
@@ -473809,7 +475179,7 @@ export declare class AudioMixer {
         readonly errors?: readonly string[];
     }): AudioMixerEvidence;
     /** @internal Rebuild a mixer's managed bus routes in another context. */
-    copyToContext(context: AudioContextLike): AudioMixer;
+    copyToContext(context: AudioContextLike, ports?: Map<AudioNode, AudioNode>): AudioMixer;
     dispose(): void;
 }
 export interface AudioMixerBusEvidence {
@@ -473857,6 +475227,7 @@ export declare function createAudioMixerEvidence(mixer: AudioMixer, options?: {
 ```ts
 import type { AudioClip } from "./AudioClip.js";
 import type { AudioContextLike } from "./AudioContextManager.js";
+import { type AudioContextRouteChange } from "./audioContextRoutes.js";
 /** What feeds an `AudioSource`: a decoded clip, or an input the source does not transport. */
 export type AudioSourceInputKind = "empty" | "buffer" | "media-element" | "media-stream" | "node";
 export type AudioSourceState = "idle" | "playing" | "paused" | "stopped";
@@ -473932,10 +475303,11 @@ export interface AudioSourceOptions {
 }
 /** A reusable decoded-buffer voice. It does not own or close its context, destination or clip. */
 export declare class AudioSource {
-    private readonly options;
+    private options;
     clip?: AudioClip;
-    readonly gain: GainNode;
-    private readonly destination;
+    private gainRef;
+    private destination;
+    private untrack?;
     private stateRef;
     private node?;
     private activeClip?;
@@ -473963,6 +475335,7 @@ export declare class AudioSource {
     private rateAutomated;
     private filtersRef;
     private external?;
+    private stream?;
     private inputKindRef;
     /**
      * Start playing whenever a clip is assigned with `setClip`.
@@ -473990,7 +475363,11 @@ export declare class AudioSource {
      * source.onEnded = () => nextTrack();
      */
     onEnded?: () => void;
-    constructor(options: AudioSourceOptions);
+    constructor(options: AudioSourceOptions, trackContext?: boolean);
+    get gain(): GainNode;
+    private trackContext;
+    /** @internal Prepare a replacement voice without touching the current graph. */
+    prepareContextChange(context: AudioContextLike, ports: ReadonlyMap<AudioNode, AudioNode>, output?: AudioNode): AudioContextRouteChange;
     /**
      * False when the input is a media element, a media stream or an external
      * node: `play()`, `pause()` and `stop()` then leave the input alone, because
@@ -474169,6 +475546,7 @@ export declare class AudioSource {
     fade(from: number, to: number, durationSeconds: number): void;
     setVolume(value: number): void;
     dispose(): void;
+    private bindEnded;
     /** First node of the path into the gain: the first filter, or the gain itself. */
     private chainHead;
     private filterLinks;
@@ -474399,9 +475777,10 @@ export interface PositionalEmitterEvidence {
 export declare class PositionalEmitter {
     private readonly options;
     readonly source: AudioSource;
-    readonly spatial: SpatialAudio | undefined;
-    private readonly filter;
-    private readonly spatializationError?;
+    private spatialRef;
+    private filter;
+    private spatializationError?;
+    private untrack?;
     private readonly baseVolume;
     private positionRef;
     private velocityRef;
@@ -474418,6 +475797,9 @@ export declare class PositionalEmitter {
     private authoredRate;
     private appliedRate;
     constructor(options: PositionalEmitterOptions);
+    get spatial(): SpatialAudio | undefined;
+    private createSpatialRoute;
+    private trackContext;
     /**
      * Direction of the cone axis.
      *
@@ -478886,7 +480268,7 @@ export type { PointerCaptureTargetLike, TouchActionStyleLike, TouchActionTargetL
 export { VirtualTouchJoystick, sampleVirtualTouchJoystickFixture } from "./VirtualTouchControls.js";
 export type { VirtualJoystickConfig, VirtualTouchJoystickSnapshot, VirtualTouchPoint } from "./VirtualTouchControls.js";
 export { WebXRSessionController } from "./WebXRSessionController.js";
-export type { A3DXRFrameLike, A3DXRDepthSensingOptions, A3DXRDepthInformationLike, A3DXREventLike, A3DXRHandedness, A3DXRHandLike, A3DXRHitTestResultLike, A3DXRHitTestSourceLike, A3DXRInputSourceLike, A3DXRJointSample, A3DXRLightEstimateLike, A3DXRNumericArray, A3DXRPlaneLike, A3DXRPointLike, A3DXRPoseLike, A3DXRReferenceSpaceLike, A3DXRReferenceSpaceType, A3DXRSessionInit, A3DXRSessionLike, A3DXRSessionMode, A3DXRSystemLike, A3DXRTransformLike, A3DXRViewerPoseLike, A3DXRViewLike, A3DXRViewportLike, A3DXRWebGLLayerLike, WebXRCameraSample, WebXRCapabilityReport, WebXRControllerSample, WebXRDepthSample, WebXRFrameSample, WebXRHandSample, WebXRHitTestSample, WebXRJointSample, WebXRLightSample, WebXRPlaneSample, WebXRSessionControllerOptions, WebXRSessionStartResult } from "./WebXRSessionController.js";
+export type { A3DXRFrameLike, A3DXRDepthSensingOptions, A3DXRDepthInformationLike, A3DXREventLike, A3DXRHandedness, A3DXRHandLike, A3DXRHitTestResultLike, A3DXRHitTestSourceLike, A3DXRInputSourceLike, A3DXRJointSample, A3DXRLightEstimateLike, A3DXRNumericArray, A3DXRPlaneLike, A3DXRPointLike, A3DXRPoseLike, A3DXRReferenceSpaceLike, A3DXRReferenceSpaceType, A3DXRSessionInit, A3DXRSessionLike, A3DXRSessionMode, A3DXRSystemLike, A3DXRTransformLike, A3DXRViewerPoseLike, A3DXRViewLike, A3DXRViewportLike, A3DXRWebGLLayerLike, WebXRCameraSample, A3DXRAnchorLike, WebXRAnchorHandle, WebXRAnchorSample, WebXRCapabilityReport, WebXRControllerSample, WebXRDepthSample, WebXRFrameSample, WebXRHandSample, WebXRHitTestSample, WebXRJointSample, WebXRLightSample, WebXRPlaneSample, WebXRSessionControllerOptions, WebXRSessionStartResult } from "./WebXRSessionController.js";
 export * from "./GamepadInput.js";
 export * from "./GestureControls.js";
 //# sourceMappingURL=index.d.ts.map
@@ -479879,6 +481261,7 @@ export interface A3DXRFrameLike {
     }) | null | undefined;
     getViewerPose?(referenceSpace: unknown): A3DXRViewerPoseLike | null | undefined;
     readonly detectedPlanes?: Iterable<A3DXRPlaneLike>;
+    readonly trackedAnchors?: Iterable<A3DXRAnchorLike>;
     getDepthInformation?(view: A3DXRViewLike): A3DXRDepthInformationLike | null | undefined;
     getLightEstimate?(probe: unknown): A3DXRLightEstimateLike | null | undefined;
 }
@@ -479891,6 +481274,11 @@ export interface A3DXRHitTestResultLike {
     readonly position?: A3DXRPointLike;
     readonly normal?: A3DXRPointLike;
     getPose?(baseSpace: unknown): A3DXRPoseLike | null | undefined;
+    createAnchor?(): Promise<A3DXRAnchorLike>;
+}
+export interface A3DXRAnchorLike {
+    readonly anchorSpace: unknown;
+    delete(): void;
 }
 export interface A3DXRPoseLike {
     readonly transform?: A3DXRTransformLike;
@@ -479939,6 +481327,11 @@ export interface WebXRControllerSample {
     readonly triggerPressed: boolean;
     readonly squeezePressed: boolean;
     readonly primaryValue: number;
+    readonly buttons?: readonly {
+        readonly value: number;
+        readonly pressed: boolean;
+        readonly touched: boolean;
+    }[];
     readonly axes: readonly number[];
     readonly targetRayMatrix: readonly number[] | null;
     readonly gripMatrix: readonly number[] | null;
@@ -479996,6 +481389,15 @@ export interface WebXRControllerSample {
 export interface WebXRHitTestSample {
     readonly position: readonly [number, number, number];
     readonly normal: readonly [number, number, number];
+    readonly matrix?: readonly number[];
+}
+export interface WebXRAnchorHandle {
+    readonly id: number;
+    delete(): void;
+}
+export interface WebXRAnchorSample {
+    readonly id: number;
+    readonly matrix: readonly number[] | null;
 }
 export interface WebXRJointSample {
     readonly position: readonly [number, number, number] | null;
@@ -480034,6 +481436,7 @@ export interface WebXRDepthSample {
     readonly texture: unknown | null;
     readonly textureType: string | null;
     readonly imageIndex: number | null;
+    readonly dataFormat?: A3DXRSessionLike["depthDataFormat"];
 }
 export interface WebXRLightSample {
     readonly direction: readonly [number, number, number] | null;
@@ -480062,6 +481465,7 @@ export interface WebXRFrameSample {
     readonly hands: readonly WebXRHandSample[];
     readonly camera: WebXRCameraSample;
     readonly planes: readonly WebXRPlaneSample[];
+    readonly anchors?: readonly WebXRAnchorSample[];
     readonly depth: readonly WebXRDepthSample[];
     readonly light: WebXRLightSample | null;
     readonly capabilities: WebXRCapabilityReport;
@@ -480096,6 +481500,9 @@ export declare class WebXRSessionController {
     private nextSourceId;
     private readonly planeIds;
     private nextPlaneId;
+    private nextAnchorId;
+    private readonly anchors;
+    private readonly hits;
     private generation;
     private starting;
     private disposed;
@@ -480132,6 +481539,9 @@ export declare class WebXRSessionController {
     private releaseLease;
     start(): Promise<WebXRSessionStartResult>;
     private clearOwned;
+    private deleteAnchor;
+    /** Create an anchor from a hit on the current native frame, while the frame is active. */
+    createAnchor(hit: WebXRHitTestSample): Promise<WebXRAnchorHandle>;
     sampleFrame(frame?: A3DXRFrameLike, hitTestSource?: unknown, gpuDepth?: (view: A3DXRViewLike) => A3DXRDepthInformationLike | null | undefined): WebXRFrameSample;
     end(): Promise<void>;
     dispose(): Promise<void>;
@@ -484000,6 +485410,10 @@ export declare function productionPrimitiveSpecularOptions(spec: AuraPrimitiveNo
     specularColorFactor?: readonly [number, number, number];
     dispersion?: number;
 } | undefined;
+export declare function productionPrimitiveDiffuseTransmissionOptions(spec: AuraPrimitiveNode["material"]): {
+    diffuseTransmissionFactor: number;
+    diffuseTransmissionColorFactor?: readonly [number, number, number];
+} | undefined;
 /** glTF MASK semantics: `alphaCutoff` (default 0.5) discards below it; `alphaCutoff` alone implies mask. */
 export declare function productionPrimitiveAlphaCutoff(node: AuraPrimitiveNode): number;
 /**
@@ -486644,6 +488058,8 @@ import { createAuraXRRuntime } from "./xrRuntime.js";
 import { attachXRSceneHelpers, createXRSceneHelpers } from "./XRSceneHelpers.js";
 import { createXRInputRig } from "./XRInputRig.js";
 import { attachXREstimatedLight, createXREstimatedLight } from "./XREstimatedLight.js";
+import { attachXRPlaneMeshes } from "./XRPlaneMeshes.js";
+import { readXRDepthMeters } from "./xrDepth.js";
 /**
  * threejs-parity SC-04: WebXR entry points. `xr.button()` is three's
  * `VRButton`/`ARButton`; `app.xr` is the session runtime. The unit suite uses fake
@@ -486655,6 +488071,31 @@ export declare const xr: Readonly<{
     createRuntime: typeof createAuraXRRuntime;
     createSceneHelpers: typeof createXRSceneHelpers;
     attachSceneHelpers: typeof attachXRSceneHelpers;
+    /**
+     * Draw detected AR planes as mutable meshes, updated before the scene renders.
+     *
+     * @example
+     * import { createAuraApp, scene, xr } from "@aura3d/engine";
+     *
+     * const app = createAuraApp(document.querySelector("canvas")!, { scene: scene() });
+     * xr.attachPlaneMeshes(app.xr!, { nodes: app.nodes });
+     * await app.xr!.enter("immersive-ar", { planeDetection: true });
+     */
+    attachPlaneMeshes: typeof attachXRPlaneMeshes;
+    /**
+     * Query calibrated CPU depth at normalized WebXR view coordinates (top-left origin).
+     * Returns null for invalid or missing samples, including GPU-only depth.
+     *
+     * @example
+     * import { createAuraApp, scene, xr } from "@aura3d/engine";
+     *
+     * const app = createAuraApp(document.querySelector("canvas")!, { scene: scene() });
+     * app.xr?.on("pose", (event) => {
+     *   if (!event) return;
+     *   for (const eye of event.sample.depth) console.log(eye.eye, xr.readDepthMeters(eye, 0.5, 0.5));
+     * });
+     */
+    readDepthMeters: typeof readXRDepthMeters;
     /**
      * Scene nodes that follow the XR controllers and hands: a grip node and a
      * target-ray node per controller and 25 joint nodes per hand, with optional
@@ -486710,10 +488151,12 @@ export { createAuraXRRuntime } from "./xrRuntime.js";
 export type { AuraXRLayerConstructor, AuraXRLayerInit, AuraXRRuntimeOptions, AuraXRWebGLBindingConstructor } from "./xrRuntime.js";
 export { attachXRSceneHelpers, createXRSceneHelpers } from "./XRSceneHelpers.js";
 export type { AuraXRSceneHelperOptions, AuraXRSceneHelpers, AuraXRVisual } from "./XRSceneHelpers.js";
+export type { AuraXRPlaneMeshOptions } from "./XRPlaneMeshes.js";
+export type { AuraXRHandSkin } from "./XRHandSkin.js";
 export { createXRInputRig, XR_HAND_JOINT_NAMES } from "./XRInputRig.js";
 export { attachXREstimatedLight, createXREstimatedLight, resolveXRLightEstimate } from "./XREstimatedLight.js";
 export type { AuraXREstimatedLight, AuraXREstimatedLightOptions, AuraXRLightEstimate, AuraXRLightTarget } from "./XREstimatedLight.js";
-export type { AuraXRControllerModelOptions, AuraXRHandJointName, AuraXRHandModelOptions, AuraXRInputEvent, AuraXRInputRig, AuraXRInputRigOptions, AuraXRInputSlot, AuraXRInputSlotEventMap, AuraXRNodeRegistryLike, AuraXRPointerOptions } from "./XRInputRig.js";
+export type { AuraXRControllerModelOptions, AuraXRControllerProfile, AuraXRControllerResponse, AuraXRHandJointName, AuraXRHandModelOptions, AuraXRInputEvent, AuraXRInputRig, AuraXRInputRigOptions, AuraXRInputSlot, AuraXRInputSlotEventMap, AuraXRNodeRegistryLike, AuraXRPointerOptions } from "./XRInputRig.js";
 export { createXRButton } from "./xrButton.js";
 export type { AuraXRButtonDocumentLike, AuraXRButtonElementLike, AuraXRButtonHandle, AuraXRButtonLabels, AuraXRButtonOptions, AuraXRButtonState } from "./xrButton.js";
 export { applyXRViewOverride, getXRViewCamera, setXRViewCamera } from "./xrViewOverride.js";
@@ -486841,16 +488284,55 @@ export declare function createXRSceneHelpers(options?: AuraXRSceneHelperOptions)
  * end; a subsequent pose recreates tracked visuals.
  */
 export declare function attachXRSceneHelpers(runtime: AuraXRRuntime, options?: AuraXRSceneHelperOptions): AuraXRSceneHelpers;
+export declare function quaternionFromMatrix(m: readonly number[]): readonly [number, number, number, number];
+export declare function quaternionToEuler(q: readonly [number, number, number, number]): readonly [number, number, number];
 //# sourceMappingURL=XRSceneHelpers.d.ts.map
+```
+
+### `./dist/engine/agent-api/xr/XRPlaneMeshes.d.ts`
+
+```ts
+import type { AuraMaterialSpec } from "../nodes/types.js";
+import type { AuraXRNodeRegistryLike } from "./XRInputRig.js";
+import { type AuraXRSceneHelpers } from "./XRSceneHelpers.js";
+import type { AuraXRRuntime } from "./types.js";
+export interface AuraXRPlaneMeshOptions {
+    readonly nodes: AuraXRNodeRegistryLike;
+    readonly id?: string;
+    readonly material?: AuraMaterialSpec;
+}
+export declare function attachXRPlaneMeshes(runtime: AuraXRRuntime, options: AuraXRPlaneMeshOptions): AuraXRSceneHelpers;
+//# sourceMappingURL=XRPlaneMeshes.d.ts.map
+```
+
+### `./dist/engine/agent-api/xr/XRHandSkin.d.ts`
+
+```ts
+import type { AnimationPose } from "../../../animation/index.js";
+import type { WebXRHandSample } from "../../../input/index.js";
+import type { AuraAssetRef } from "../nodes/types.js";
+import type { AuraXRHandJointName } from "./XRInputRig.js";
+export interface AuraXRHandSkin {
+    /** A metre-scale skinned GLB in the XR hand joint coordinate convention. */
+    readonly asset: AuraAssetRef<"model">;
+    /** Exact GLB bone names and their parent joint. Omit parent for a bone rooted in reference space. */
+    readonly bones: Readonly<Partial<Record<AuraXRHandJointName, {
+        readonly name: string;
+        readonly parent?: AuraXRHandJointName;
+    }>>>;
+}
+export declare function resolveXRHandSkinPose(skin: AuraXRHandSkin, hand: WebXRHandSample): AnimationPose | undefined;
+//# sourceMappingURL=XRHandSkin.d.ts.map
 ```
 
 ### `./dist/engine/agent-api/xr/XRInputRig.d.ts`
 
 ```ts
 import type { A3DXRHandedness, A3DXRInputSourceLike, WebXRControllerSample, WebXRFrameSample } from "../../../input/index.js";
-import type { AuraNodeBuilder } from "../nodes/builder.js";
-import type { AuraColor, AuraRuntimeNodeHandle, AuraSceneNode } from "../nodes/types.js";
+import { AuraNodeBuilder } from "../nodes/builder.js";
+import type { AuraColor, AuraRuntimeNodeHandle, AuraSceneNode, AuraVec3 } from "../nodes/types.js";
 import type { AuraXRRuntime } from "./types.js";
+import { type AuraXRHandSkin } from "./XRHandSkin.js";
 /**
  * The 25 hand joints of the WebXR Hand Input specification, in specification order.
  * Also available as `xr.handJointNames`.
@@ -486945,6 +488427,20 @@ export interface AuraXRInputSlotEventMap {
 export interface AuraXRControllerModelOptions {
     readonly color?: AuraColor;
 }
+export interface AuraXRControllerProfile {
+    /** Build a scene subtree from admitted assets. Give its response nodes runtime ids derived from id. */
+    readonly build: (id: string, handedness: A3DXRHandedness) => AuraSceneNode | AuraNodeBuilder<AuraSceneNode>;
+    readonly responses?: readonly AuraXRControllerResponse[];
+}
+export interface AuraXRControllerResponse {
+    /** Suffix of the response node id, relative to the profile model id. Omit to target the model root. */
+    readonly node?: string;
+    readonly input: "axis" | "button" | "pressed" | "touched";
+    readonly index: number;
+    readonly position?: readonly [AuraVec3, AuraVec3];
+    readonly rotation?: readonly [AuraVec3, AuraVec3];
+    readonly visibleWhenActive?: boolean;
+}
 /**
  * Choices for the default pointer ray.
  *
@@ -486998,10 +488494,14 @@ export interface AuraXRInputRigOptions {
      * the user's actual device. Defaults to false.
      */
     readonly controllerModels?: boolean | AuraXRControllerModelOptions;
+    /** Authored models keyed by WebXR profile id, matched in the browser's preference order. */
+    readonly controllerProfiles?: Readonly<Record<string, AuraXRControllerProfile>>;
     /** Put a thin ray along -Z under each target-ray node. Defaults to false. */
     readonly pointers?: boolean | AuraXRPointerOptions;
     /** Put a sphere on every hand joint, sized by the joint's reported radius. Defaults to false. */
     readonly handModels?: boolean | AuraXRHandModelOptions;
+    /** Optional skinned GLBs driven by local joint transforms. Sphere models remain a fallback when enabled. */
+    readonly handSkins?: Readonly<Partial<Record<"left" | "right", AuraXRHandSkin>>>;
     /** Distance in metres between thumb tip and index finger tip below which a pinch starts. Defaults to 0.015. */
     readonly pinchDistance?: number;
 }
@@ -487288,7 +488788,7 @@ export declare function resolveXRView(view: A3DXRViewLike, viewport: {
 ### `./dist/engine/agent-api/xr/types.d.ts`
 
 ```ts
-import type { A3DXRDepthSensingOptions, A3DXRInputSourceLike, A3DXRTransformLike, WebXRFrameSample } from "../../../input/index.js";
+import type { A3DXRDepthSensingOptions, A3DXRInputSourceLike, A3DXRTransformLike, WebXRAnchorHandle, WebXRFrameSample, WebXRHitTestSample } from "../../../input/index.js";
 export type AuraXRMode = "inline" | "immersive-vr" | "immersive-ar";
 export type AuraXREventName = keyof AuraXREventMap;
 export type AuraXRSessionProvenance = "injected" | "navigator";
@@ -487298,12 +488798,18 @@ export interface AuraXRSessionInit {
     readonly referenceSpace?: "viewer" | "local" | "local-floor" | "bounded-floor" | "unbounded";
     /** Whether to request a hit-test source in viewer space. */
     readonly hitTest?: boolean;
+    /** Request detected plane polygons and poses. */
+    readonly planeDetection?: boolean;
+    /** Request native anchors. Also request hitTest to place anchors from a hit. */
+    readonly anchors?: boolean;
     /** Whether to request an estimated-light probe. */
     readonly lightEstimation?: boolean;
     /** Requested fixed foveation, between 0 and 1. Unavailable support is reported as a warning. */
     readonly foveation?: number;
     /** Request WebXR Layers composition when the renderer supports it. */
     readonly layers?: boolean;
+    /** Preferred presentation path. Unsupported preferences retain WebGL stereo or the existing flat renderer. */
+    readonly presentation?: "webgl-stereo" | "webgl-multiview" | "webgpu";
     /** Requests depth sensing with an explicit CPU/GPU usage and data-format preference. */
     readonly depthSensing?: A3DXRDepthSensingOptions;
 }
@@ -487363,18 +488869,25 @@ export interface AuraXREnterResult {
     readonly message?: string;
     readonly warnings: readonly string[];
     readonly provenance?: AuraXRSessionProvenance;
+    readonly presentation?: {
+        readonly requested: NonNullable<AuraXRSessionInit["presentation"]>;
+        readonly active: "webgl-stereo" | "flat";
+        readonly fallbackReason?: string;
+    };
     readonly capabilities?: {
         readonly hitTest: boolean;
         readonly lightEstimation: boolean;
         readonly foveation: boolean;
         readonly layers: boolean;
         readonly depthSensing: "not-requested" | "unavailable" | "unknown" | "cpu-optimized" | "gpu-optimized";
+        readonly enabledFeatures?: readonly string[];
     };
 }
 export interface AuraXRFrameEvent {
     /** XR high-resolution time in milliseconds. */
     readonly time: number;
     readonly viewCount: number;
+    /** Completion sample, without borrowed GPU depth textures. */
     readonly sample: WebXRFrameSample;
     readonly provenance: AuraXRSessionProvenance;
 }
@@ -487387,8 +488900,11 @@ export interface AuraXRFrameEvent {
 export interface AuraXRPoseEvent {
     /** XR high-resolution time in milliseconds. */
     readonly time: number;
+    /** Native GPU depth textures are borrowed only during this synchronous event. */
     readonly sample: WebXRFrameSample;
     readonly provenance: AuraXRSessionProvenance;
+    /** Call synchronously from the pose handler with a hit from this sample. The result's id matches subsequent anchor poses. */
+    readonly createAnchor?: (hit: WebXRHitTestSample) => Promise<WebXRAnchorHandle>;
 }
 export interface AuraXREventMap {
     readonly sessionstart: {
@@ -487398,7 +488914,7 @@ export interface AuraXREventMap {
     readonly sessionend: {
         readonly mode: AuraXRMode;
     };
-    readonly pose: AuraXRPoseEvent;
+    readonly pose?: AuraXRPoseEvent;
     readonly frame: AuraXRFrameEvent;
     readonly error: {
         readonly code: string;
@@ -487436,7 +488952,7 @@ export interface AuraXREventMap {
 export interface AuraXRRuntime {
     readonly isPresenting: boolean;
     readonly mode: AuraXRMode | null;
-    /** The most recent frame's controller, hand and pose sample; null before the first frame and after a reference-space reset until a new frame is sampled. */
+    /** Latest controller, hand and pose sample (without borrowed GPU textures). Null before the first frame or after a reference-space reset. */
     readonly lastSample: WebXRFrameSample | null;
     isSupported(mode?: AuraXRMode): Promise<boolean>;
     enter(mode?: AuraXRMode, init?: AuraXRSessionInit): Promise<AuraXREnterResult>;
@@ -489271,9 +490787,9 @@ import { AuraNodeBuilder } from "./builder.js";
 import type { AuraBatchedNode, AuraColor, AuraMaterialSpec, AuraRuntimeNodeHandle } from "./types.js";
 import { BatchedMeshState } from "./batchedState.js";
 export { BatchedMeshState, batchedStateFor, batchedStateForNode, registerBatchedState } from "./batchedState.js";
-export type { AuraBatchedGeometryInput, AuraBatchedMemberReference, AuraBatchedMemberTarget, AuraBatchedMeshMode } from "./batchedState.js";
+export type { AuraBatchedGeometryInput, AuraBatchedMemberReference, AuraBatchedMemberTarget, AuraBatchedMeshMode, AuraBatchedSortCamera, AuraBatchedSortEntry, AuraBatchedSortFunction, AuraInstanceLodConfig, AuraInstanceLodLevel, AuraInstanceMorphInput, AuraInstanceMorphOutput, AuraResolvedInstanceLodLevel } from "./batchedState.js";
 export { registerBatchedDrawShader } from "../../../rendering/index.js";
-import type { AuraBatchedGeometryInput, AuraBatchedMemberTarget, AuraBatchedMeshMode } from "./batchedState.js";
+import type { AuraBatchedGeometryInput, AuraBatchedMemberTarget, AuraBatchedMeshMode, AuraBatchedSortCamera, AuraBatchedSortFunction, AuraInstanceLodConfig, AuraInstanceMorphInput, AuraInstanceMorphOutput, AuraResolvedInstanceLodLevel } from "./batchedState.js";
 export interface AuraBatchedEmitReport {
     readonly mode: "multi-draw" | "loop" | "instanced";
     readonly geometries: number;
@@ -489287,12 +490803,7 @@ export declare function resolveBatchedMode(state: BatchedMeshState, node: AuraBa
     readonly mode: "multi-draw" | "loop" | "instanced";
     readonly fallbackReason?: string;
 };
-/**
- * Build logical items and keep the optional packed generation alive. The
- * caller owns the returned lease until all backend work has completed, or must
- * release it immediately when the items are discarded or submission fails.
- */
-export declare function createBatchedLoopItems(state: BatchedMeshState, node: AuraBatchedNode, nodeWorld: ArrayLike<number>, material: RenderItem["material"], mountOwner?: object, readLiveNodeWorld?: () => ArrayLike<number> | undefined, allowUnpackedFallback?: boolean, submissionIntent?: "loop" | "multi-draw"): {
+export declare function createBatchedLoopItems(state: BatchedMeshState, node: AuraBatchedNode, nodeWorld: ArrayLike<number>, material: RenderItem["material"], mountOwner?: object, readLiveNodeWorld?: () => ArrayLike<number> | undefined, allowUnpackedFallback?: boolean, submissionIntent?: "loop" | "multi-draw", sortCamera?: AuraBatchedSortCamera): {
     readonly items: readonly RenderItem[];
     readonly lease?: PackedGeometryLease;
     release(): void;
@@ -489312,6 +490823,10 @@ export interface AuraBatchedMeshOptions {
     readonly material?: AuraMaterialSpec;
     /** "auto" uses combined WebGL2 when eligible and falls back on unsupported inputs. */
     readonly multiDraw?: AuraBatchedMeshMode;
+    /** Whether live members are sorted before submission (three.js `BatchedMesh.sortObjects`, default `true`). */
+    readonly sortObjects?: boolean;
+    /** Whether each member is frustum-culled individually (three.js `BatchedMesh.perObjectFrustumCulled`, default `true`). */
+    readonly perObjectFrustumCulled?: boolean;
     readonly name?: string;
     readonly geometries?: readonly AuraBatchedGeometryInput[];
 }
@@ -489459,8 +490974,34 @@ export declare class AuraBatchedMeshHandle extends AuraNodeBuilder<AuraBatchedNo
     setColorAt(index: AuraBatchedMemberTarget, color: AuraColor | readonly number[]): this;
     getColorAt(index: AuraBatchedMemberTarget, out?: number[]): number[];
     setVisibleAt(index: AuraBatchedMemberTarget, visible: boolean): this;
+    /** Set per-instance morph target influences. */
+    setMorphAt(index: AuraBatchedMemberTarget, morph: AuraInstanceMorphInput): this;
+    /** Read per-instance morph target influences. */
+    getMorphAt(index: AuraBatchedMemberTarget, out?: AuraInstanceMorphOutput): Float32Array | number[] | undefined;
+    /** Configure per-instance LOD geometry levels and optional hysteresis. */
+    setLodLevels(config: AuraInstanceLodConfig | null): this;
+    /** Configured per-instance LOD levels sorted by ascending `maxDistance`. */
+    get lodLevels(): readonly AuraResolvedInstanceLodLevel[];
+    /** Assign a specific LOD level index to a live member. */
+    setLodAt(index: AuraBatchedMemberTarget, levelIndex: number): this;
+    /** Read the active LOD level index for a live member. */
+    getLodAt(index: AuraBatchedMemberTarget): number;
+    /** Update every live member's LOD level based on distance to `cameraPosition`. */
+    updateLodForCamera(cameraPosition: readonly [number, number, number], nodeWorldMatrix?: ArrayLike<number>): number;
     deleteInstance(index: AuraBatchedMemberTarget): this;
     get count(): number;
+    /** Whether live members are sorted before submission (three.js `BatchedMesh.sortObjects`). */
+    get sortObjects(): boolean;
+    set sortObjects(value: boolean);
+    /** Whether each member is frustum-culled individually (three.js `BatchedMesh.perObjectFrustumCulled`). */
+    get perObjectFrustumCulled(): boolean;
+    set perObjectFrustumCulled(value: boolean);
+    /** Active custom member sort function, or `null` for default depth sorting. */
+    get customSort(): AuraBatchedSortFunction | null;
+    /** Set or clear a custom in-place member sort function (three.js `BatchedMesh.setCustomSort`). */
+    setCustomSort(fn: AuraBatchedSortFunction | null): this;
+    /** Return live member slots in their resolved cull + sort order for the given camera/view. */
+    getSortedSlots(camera?: AuraBatchedSortCamera): number[];
     /** three.js `instanceMatrix.needsUpdate`-style explicit flush (uploads are per-frame already). */
     set needsUpdate(v: boolean);
     /** Union bounding sphere over live instances (three.js `computeBoundingSphere`). */
@@ -489486,7 +491027,7 @@ export declare const batched: {
 
 ```ts
 import { BatchedGeometryPool, DrawDataTexture, Geometry } from "../../../rendering/index.js";
-import type { Bounds3, PackedGeometryEntry } from "../../../rendering/index.js";
+import type { Bounds3, MorphTargetDelta, PackedGeometryEntry } from "../../../rendering/index.js";
 import type { AuraBatchedNode, AuraBuiltinPrimitive, AuraColor, AuraMaterialSpec, AuraPrimitiveParams } from "./types.js";
 import type { AuraCustomGeometrySpec } from "../RootGeometry.js";
 /**
@@ -489509,6 +491050,54 @@ export type AuraBatchedGeometryInput = Geometry | AuraBuiltinPrimitive | AuraCus
     readonly params?: AuraPrimitiveParams;
 };
 export type AuraBatchedMeshMode = "auto" | "multi-draw" | "loop" | "instanced";
+/** Camera/view descriptor passed to `BatchedMeshState.orderedLiveSlots` and custom sort callbacks. */
+export interface AuraBatchedSortCamera {
+    readonly position?: readonly [number, number, number];
+    /** Column-major 4x4 view matrix (world → view). */
+    readonly viewMatrix?: ArrayLike<number>;
+    /** Column-major 4x4 view-projection matrix (world → clip), used for per-object frustum culling. */
+    readonly viewProjectionMatrix?: ArrayLike<number>;
+    /** Optional parent node world matrix (column-major 4x4) composed before member local matrices. */
+    readonly nodeWorldMatrix?: ArrayLike<number>;
+    /** When `true`, default sort orders back-to-front (transparent); otherwise front-to-back (opaque). */
+    readonly transparent?: boolean;
+}
+/** Sortable member record matching three.js `BatchedMesh.setCustomSort` entry shape. */
+export interface AuraBatchedSortEntry {
+    /** Public instance slot index returned by `addInstance`. */
+    readonly id: number;
+    /** Never-reused lifetime member identity. */
+    readonly memberId: number;
+    /** Registered geometry ID for this member. */
+    readonly geometryId: number;
+    /** View-space depth (positive = farther) or squared camera distance; writable by custom sorters. */
+    z: number;
+}
+/** In-place member sorter matching three.js `BatchedMesh.setCustomSort(fn)`. */
+export type AuraBatchedSortFunction = (list: AuraBatchedSortEntry[], camera: AuraBatchedSortCamera) => void;
+/** Input for `setMorphAt`: a weight array, a three.js-like `{ morphTargetInfluences }` object, or `null` to clear. */
+export type AuraInstanceMorphInput = readonly number[] | Float32Array | {
+    readonly morphTargetInfluences?: readonly number[] | Float32Array | null;
+} | null;
+/** Output target for `getMorphAt`: a mutable array, a `Float32Array`, or a three.js-like `{ morphTargetInfluences }` object. */
+export type AuraInstanceMorphOutput = Float32Array | number[] | {
+    morphTargetInfluences?: number[];
+};
+/** One per-instance LOD level: geometry and maximum camera distance (inclusive). */
+export interface AuraInstanceLodLevel {
+    readonly geometry: AuraBatchedGeometryInput;
+    readonly maxDistance: number;
+}
+/** Per-instance LOD configuration with optional hysteresis band (world units) to prevent popping. */
+export interface AuraInstanceLodConfig {
+    readonly levels: readonly AuraInstanceLodLevel[];
+    readonly hysteresis?: number;
+}
+/** Resolved per-instance LOD level stored inside `BatchedMeshState`. */
+export interface AuraResolvedInstanceLodLevel {
+    readonly geometryId: number;
+    readonly maxDistance: number;
+}
 /** 5.4: plain-data copy of a `BatchedMeshState` sent to a render worker (see `BatchedMeshState.toWorkerSnapshot`). */
 export interface BatchedMeshStateSnapshot {
     readonly kind: "aura-worker-batched-state";
@@ -489528,6 +491117,12 @@ export interface BatchedMeshStateSnapshot {
     readonly alive: Uint8Array;
     readonly visible: Uint8Array;
     readonly count: number;
+    readonly sortObjects?: boolean;
+    readonly perObjectFrustumCulled?: boolean;
+    readonly morphInfluences?: readonly (Float32Array | null)[];
+    readonly lodLevelIndices?: Int32Array;
+    readonly lodHysteresis?: number;
+    readonly lodLevels?: readonly AuraResolvedInstanceLodLevel[];
 }
 /**
  * Member identity has two layers (5.0 contract, BatchedMesh parity):
@@ -489603,6 +491198,8 @@ export interface BatchedLoopMemberSnapshot {
     readonly indexBuffer: Geometry["indexBuffer"];
     readonly indexRevision?: number;
 }
+/** Convert packed flat `Geometry.morphTargets` channels into `MorphTargetDelta[]` for rendering/bounds. */
+export declare function geometryMorphTargetsToDeltas(geometry: Geometry): readonly MorphTargetDelta[];
 /** Allocate a batch ID that has not already belonged to an authored or registered state. */
 export declare function allocBatchedStateId(): string;
 /** Shared identity row — also used by the batched emit path for the node-model slot. */
@@ -489665,6 +491262,11 @@ export declare class BatchedMeshState {
     private readonly queryMemberIds;
     private readonly queryMemberSlots;
     private readonly loopMemberIds;
+    private readonly morphInfluences;
+    private readonly lodLevelIndices;
+    private readonly baseGeometryIds;
+    private lodTable;
+    private lodHysteresisValue;
     private readonly firstQueryMemberId;
     private readonly defaultLoopOwner;
     private readonly loopProducer;
@@ -489699,6 +491301,11 @@ export declare class BatchedMeshState {
     private boundsCache;
     private materialCache;
     private isDisposed;
+    /** Whether live members are sorted before submission (three.js `BatchedMesh.sortObjects`). */
+    sortObjects: boolean;
+    /** Whether each member is frustum-culled individually (three.js `BatchedMesh.perObjectFrustumCulled`). */
+    perObjectFrustumCulled: boolean;
+    private customSortFn;
     /** Textured-material upgrade owned by this state (see batched.ts `batchedTexturedMaterial`). */
     textureUpgrade: unknown;
     private readonly disposers;
@@ -489709,6 +491316,8 @@ export declare class BatchedMeshState {
         readonly mode?: AuraBatchedMeshMode;
         readonly maxVertices?: number;
         readonly maxIndices?: number;
+        readonly sortObjects?: boolean;
+        readonly perObjectFrustumCulled?: boolean;
     });
     /**
      * 5.4 worker transfer: a plain-data copy of this state (geometry inputs, slot liveness, matrices, colours, visibility),
@@ -489745,8 +491354,17 @@ export declare class BatchedMeshState {
     getMemberIdForLoopKey(key: object | undefined): number | undefined;
     private allocateQueryMemberId;
     private releaseQueryMemberId;
+    /** Active custom sort callback, or `null` when using the default depth sort. */
+    get customSort(): AuraBatchedSortFunction | null;
+    /** Set or clear a custom in-place member sort function (three.js `BatchedMesh.setCustomSort`). */
+    setCustomSort(fn: AuraBatchedSortFunction | null): this;
     /** Live, visible slot indices in submission order (draw rows in packed mode). */
     liveSlots(): number[];
+    /**
+     * Live, visible slot indices after optional per-object frustum culling and
+     * sorting (`sortObjects` / `customSort` / default depth order).
+     */
+    orderedLiveSlots(camera?: AuraBatchedSortCamera): number[];
     /**
      * Capture the logical inputs of a future synchronous loop before sorting,
      * callbacks or pool selection. Geometries remain borrowed and mutable;
@@ -489755,7 +491373,7 @@ export declare class BatchedMeshState {
      * state version is only an invalidation hint: the dense arrays are writable,
      * so consumers also need to compare the captured member values.
      */
-    captureLoopMembers(nodeWorld: ArrayLike<number>, nodeId?: string, node?: BatchedLoopNodeMetadata, mountOwner?: object, readLiveNodeWorld?: () => ArrayLike<number> | undefined): readonly BatchedLoopMemberSnapshot[];
+    captureLoopMembers(nodeWorld: ArrayLike<number>, nodeId?: string, node?: BatchedLoopNodeMetadata, mountOwner?: object, readLiveNodeWorld?: () => ArrayLike<number> | undefined, sortCamera?: AuraBatchedSortCamera): readonly BatchedLoopMemberSnapshot[];
     /** Number of registered geometries (deleted ids are not counted). */
     get geometryCount(): number;
     /** The registered geometry with the lowest id, or `undefined` when there is none. */
@@ -489814,6 +491432,38 @@ export declare class BatchedMeshState {
     setColorAt(target: AuraBatchedMemberTarget, color: AuraColor | readonly number[]): void;
     getColorAt(reference: AuraBatchedMemberTarget, out?: number[]): number[];
     setVisibleAt(target: AuraBatchedMemberTarget, visible: boolean): void;
+    /** True when at least one live slot has non-empty per-instance morph weights. */
+    hasAnyMorphInfluences(): boolean;
+    /**
+     * Set per-instance morph target influences (three.js `InstancedMesh.setMorphAt`).
+     * Accepts a weight array, `{ morphTargetInfluences }`, or `null` to clear.
+     */
+    setMorphAt(target: AuraBatchedMemberTarget, input: AuraInstanceMorphInput): void;
+    /**
+     * Read per-instance morph target influences (three.js `InstancedMesh.getMorphAt`).
+     * When `out` is `{ morphTargetInfluences }`, writes into `out.morphTargetInfluences`.
+     */
+    getMorphAt(reference: AuraBatchedMemberTarget, out?: AuraInstanceMorphOutput): Float32Array | number[] | undefined;
+    /** Internal fast-path accessor for per-slot morph weights (read-only view). */
+    morphInfluencesAt(slot: number): Float32Array | undefined;
+    /** Configured per-instance LOD levels sorted by ascending `maxDistance`. */
+    get lodLevels(): readonly AuraResolvedInstanceLodLevel[];
+    /**
+     * Configure per-instance LOD levels. Each level registers its geometry in this
+     * batch's pool; `updateLodForCamera` (or explicit `setLodAt`) switches each
+     * instance's active `geometryId` independently. Pass `null` to clear LOD.
+     */
+    setLodLevels(config: AuraInstanceLodConfig | null): this;
+    /** Explicitly assign a live instance to a configured LOD level index. */
+    setLodAt(target: AuraBatchedMemberTarget, levelIndex: number): void;
+    /** Current LOD level index for a live instance (0 when no LOD table is configured). */
+    getLodAt(reference: AuraBatchedMemberTarget): number;
+    /**
+     * Select each live instance's LOD level based on its world distance to
+     * `cameraPosition`, applying the configured hysteresis band. Returns the
+     * number of instances whose LOD level changed.
+     */
+    updateLodForCamera(cameraPosition: readonly [number, number, number], nodeWorldMatrix?: ArrayLike<number>): number;
     /** three.js `InstancedMesh.count` setter — clamps the instanced draw bound. */
     setCount(count: number): void;
     /**
@@ -489868,7 +491518,7 @@ export declare function batchedStateForNode(node: AuraBatchedNode): BatchedMeshS
  * bounds transformed by every live instance matrix.
  */
 import { AuraNodeBuilder } from "./builder.js";
-import { BatchedMeshState, type AuraBatchedGeometryInput } from "./batchedState.js";
+import { BatchedMeshState, type AuraBatchedGeometryInput, type AuraInstanceLodConfig, type AuraInstanceMorphInput, type AuraInstanceMorphOutput, type AuraResolvedInstanceLodLevel } from "./batchedState.js";
 import type { AuraBatchedNode, AuraColor, AuraMaterialSpec } from "./types.js";
 /** `instances.mesh` geometry input: pooled `Geometry`, builtin name, or custom spec. */
 export type AuraInstancedGeometryInput = AuraBatchedGeometryInput;
@@ -489939,6 +491589,20 @@ export declare class AuraInstancedMeshHandle extends AuraNodeBuilder<AuraBatched
     setColorAt(index: number, color: AuraColor | readonly number[]): this;
     getColorAt(index: number, out?: number[]): number[];
     setVisibleAt(index: number, visible: boolean): this;
+    /** Set per-instance morph target influences (three.js `InstancedMesh.setMorphAt`). */
+    setMorphAt(index: number, morph: AuraInstanceMorphInput): this;
+    /** Read per-instance morph target influences (three.js `InstancedMesh.getMorphAt`). */
+    getMorphAt(index: number, out?: AuraInstanceMorphOutput): Float32Array | number[] | undefined;
+    /** Configure per-instance LOD geometry levels and optional hysteresis. */
+    setLodLevels(config: AuraInstanceLodConfig | null): this;
+    /** Configured per-instance LOD levels sorted by ascending `maxDistance`. */
+    get lodLevels(): readonly AuraResolvedInstanceLodLevel[];
+    /** Assign a specific LOD level index to an instance. */
+    setLodAt(index: number, levelIndex: number): this;
+    /** Read the active LOD level index for an instance. */
+    getLodAt(index: number): number;
+    /** Update every live instance's LOD level based on distance to `cameraPosition`. */
+    updateLodForCamera(cameraPosition: readonly [number, number, number], nodeWorldMatrix?: ArrayLike<number>): number;
     /** three.js-style explicit flush — uploads are per-frame; bumps the store version. */
     set needsUpdate(v: boolean);
     /** Union bounding sphere: geometry bounds transformed by each live instance matrix. */
@@ -490636,6 +492300,15 @@ export declare const material: {
      * ```
      */
     readonly fabric: (options?: AuraMaterialSpec) => AuraMaterialSpec;
+    /** Bounded skin backlighting approximation, not screen-space diffusion. Optical distances are in millimetres. */
+    readonly skin: (options?: AuraMaterialSpec & {
+        readonly thicknessMm?: number;
+        readonly diffusionRadiusMm?: readonly [number, number, number];
+    }) => AuraMaterialSpec;
+    /** Directional highlight along the card tangent, with a separate soft sheen and masked depth writes. */
+    readonly hairCards: (options?: AuraMaterialSpec) => AuraMaterialSpec;
+    /** Directional weave response with grazing fuzz. Set anisotropyRotation in radians to orient the weave. */
+    readonly textile: (options?: AuraMaterialSpec) => AuraMaterialSpec;
     /**
      * A mirror-bright metal: `material.metal` with `roughness` 0.018, a near-white colour and `envMapIntensity` 2.
      * It shows almost nothing but reflections, so it needs an environment to reflect.
@@ -492012,7 +493685,7 @@ export {};
 ## @aura3d/engine/game/styles.css
 
 - Version: `5.9.0`
-- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=631689b7d1f5e66f5d638f7d49cad59f57213572835989b0b6ec76b2472b1b7b`
+- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=e13f4f1bb19329f5bfa5e8672597cd316b2aed7a12269f11b5990b3befce7acb`
 
 ### Export conditions
 
@@ -492023,7 +493696,7 @@ This export has no TypeScript declaration (non-code or explicitly blocked target
 ## @aura3d/engine/game/util
 
 - Version: `5.9.0`
-- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=631689b7d1f5e66f5d638f7d49cad59f57213572835989b0b6ec76b2472b1b7b`
+- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=e13f4f1bb19329f5bfa5e8672597cd316b2aed7a12269f11b5990b3befce7acb`
 
 ### Export conditions
 
@@ -492077,7 +493750,7 @@ export declare function nowSeconds(): number;
 ## @aura3d/engine/geometry-tools
 
 - Version: `5.9.0`
-- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=631689b7d1f5e66f5d638f7d49cad59f57213572835989b0b6ec76b2472b1b7b`
+- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=e13f4f1bb19329f5bfa5e8672597cd316b2aed7a12269f11b5990b3befce7acb`
 
 ### Export conditions
 
@@ -493329,6 +495002,8 @@ export interface AuraGeometryMorphTargetSpec {
     readonly normals?: Float32Array | readonly number[];
     /** Optional per-vertex tangent deltas, packed as xyz components. */
     readonly tangents?: Float32Array | readonly number[];
+    /** Optional per-vertex RGB (3 per vertex) or RGBA (4 per vertex) color deltas. */
+    readonly colors?: Float32Array | readonly number[];
 }
 /** Typed components accepted for a custom vertex attribute. */
 export type AuraCustomVertexAttributeData = Float32Array | Int8Array | Uint8Array | Int16Array | Uint16Array | Int32Array | Uint32Array | readonly number[];
@@ -493838,7 +495513,7 @@ export declare function createAuraTextGeometry(text: string, font: AuraTypeface,
 ## @aura3d/engine/input
 
 - Version: `5.9.0`
-- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=631689b7d1f5e66f5d638f7d49cad59f57213572835989b0b6ec76b2472b1b7b`
+- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=e13f4f1bb19329f5bfa5e8672597cd316b2aed7a12269f11b5990b3befce7acb`
 
 ### Export conditions
 
@@ -493880,7 +495555,7 @@ export type { PointerCaptureTargetLike, TouchActionStyleLike, TouchActionTargetL
 export { VirtualTouchJoystick, sampleVirtualTouchJoystickFixture } from "./VirtualTouchControls.js";
 export type { VirtualJoystickConfig, VirtualTouchJoystickSnapshot, VirtualTouchPoint } from "./VirtualTouchControls.js";
 export { WebXRSessionController } from "./WebXRSessionController.js";
-export type { A3DXRFrameLike, A3DXRDepthSensingOptions, A3DXRDepthInformationLike, A3DXREventLike, A3DXRHandedness, A3DXRHandLike, A3DXRHitTestResultLike, A3DXRHitTestSourceLike, A3DXRInputSourceLike, A3DXRJointSample, A3DXRLightEstimateLike, A3DXRNumericArray, A3DXRPlaneLike, A3DXRPointLike, A3DXRPoseLike, A3DXRReferenceSpaceLike, A3DXRReferenceSpaceType, A3DXRSessionInit, A3DXRSessionLike, A3DXRSessionMode, A3DXRSystemLike, A3DXRTransformLike, A3DXRViewerPoseLike, A3DXRViewLike, A3DXRViewportLike, A3DXRWebGLLayerLike, WebXRCameraSample, WebXRCapabilityReport, WebXRControllerSample, WebXRDepthSample, WebXRFrameSample, WebXRHandSample, WebXRHitTestSample, WebXRJointSample, WebXRLightSample, WebXRPlaneSample, WebXRSessionControllerOptions, WebXRSessionStartResult } from "./WebXRSessionController.js";
+export type { A3DXRFrameLike, A3DXRDepthSensingOptions, A3DXRDepthInformationLike, A3DXREventLike, A3DXRHandedness, A3DXRHandLike, A3DXRHitTestResultLike, A3DXRHitTestSourceLike, A3DXRInputSourceLike, A3DXRJointSample, A3DXRLightEstimateLike, A3DXRNumericArray, A3DXRPlaneLike, A3DXRPointLike, A3DXRPoseLike, A3DXRReferenceSpaceLike, A3DXRReferenceSpaceType, A3DXRSessionInit, A3DXRSessionLike, A3DXRSessionMode, A3DXRSystemLike, A3DXRTransformLike, A3DXRViewerPoseLike, A3DXRViewLike, A3DXRViewportLike, A3DXRWebGLLayerLike, WebXRCameraSample, A3DXRAnchorLike, WebXRAnchorHandle, WebXRAnchorSample, WebXRCapabilityReport, WebXRControllerSample, WebXRDepthSample, WebXRFrameSample, WebXRHandSample, WebXRHitTestSample, WebXRJointSample, WebXRLightSample, WebXRPlaneSample, WebXRSessionControllerOptions, WebXRSessionStartResult } from "./WebXRSessionController.js";
 export * from "./GamepadInput.js";
 export * from "./GestureControls.js";
 //# sourceMappingURL=index.d.ts.map
@@ -494873,6 +496548,7 @@ export interface A3DXRFrameLike {
     }) | null | undefined;
     getViewerPose?(referenceSpace: unknown): A3DXRViewerPoseLike | null | undefined;
     readonly detectedPlanes?: Iterable<A3DXRPlaneLike>;
+    readonly trackedAnchors?: Iterable<A3DXRAnchorLike>;
     getDepthInformation?(view: A3DXRViewLike): A3DXRDepthInformationLike | null | undefined;
     getLightEstimate?(probe: unknown): A3DXRLightEstimateLike | null | undefined;
 }
@@ -494885,6 +496561,11 @@ export interface A3DXRHitTestResultLike {
     readonly position?: A3DXRPointLike;
     readonly normal?: A3DXRPointLike;
     getPose?(baseSpace: unknown): A3DXRPoseLike | null | undefined;
+    createAnchor?(): Promise<A3DXRAnchorLike>;
+}
+export interface A3DXRAnchorLike {
+    readonly anchorSpace: unknown;
+    delete(): void;
 }
 export interface A3DXRPoseLike {
     readonly transform?: A3DXRTransformLike;
@@ -494933,6 +496614,11 @@ export interface WebXRControllerSample {
     readonly triggerPressed: boolean;
     readonly squeezePressed: boolean;
     readonly primaryValue: number;
+    readonly buttons?: readonly {
+        readonly value: number;
+        readonly pressed: boolean;
+        readonly touched: boolean;
+    }[];
     readonly axes: readonly number[];
     readonly targetRayMatrix: readonly number[] | null;
     readonly gripMatrix: readonly number[] | null;
@@ -494990,6 +496676,15 @@ export interface WebXRControllerSample {
 export interface WebXRHitTestSample {
     readonly position: readonly [number, number, number];
     readonly normal: readonly [number, number, number];
+    readonly matrix?: readonly number[];
+}
+export interface WebXRAnchorHandle {
+    readonly id: number;
+    delete(): void;
+}
+export interface WebXRAnchorSample {
+    readonly id: number;
+    readonly matrix: readonly number[] | null;
 }
 export interface WebXRJointSample {
     readonly position: readonly [number, number, number] | null;
@@ -495028,6 +496723,7 @@ export interface WebXRDepthSample {
     readonly texture: unknown | null;
     readonly textureType: string | null;
     readonly imageIndex: number | null;
+    readonly dataFormat?: A3DXRSessionLike["depthDataFormat"];
 }
 export interface WebXRLightSample {
     readonly direction: readonly [number, number, number] | null;
@@ -495056,6 +496752,7 @@ export interface WebXRFrameSample {
     readonly hands: readonly WebXRHandSample[];
     readonly camera: WebXRCameraSample;
     readonly planes: readonly WebXRPlaneSample[];
+    readonly anchors?: readonly WebXRAnchorSample[];
     readonly depth: readonly WebXRDepthSample[];
     readonly light: WebXRLightSample | null;
     readonly capabilities: WebXRCapabilityReport;
@@ -495090,6 +496787,9 @@ export declare class WebXRSessionController {
     private nextSourceId;
     private readonly planeIds;
     private nextPlaneId;
+    private nextAnchorId;
+    private readonly anchors;
+    private readonly hits;
     private generation;
     private starting;
     private disposed;
@@ -495126,6 +496826,9 @@ export declare class WebXRSessionController {
     private releaseLease;
     start(): Promise<WebXRSessionStartResult>;
     private clearOwned;
+    private deleteAnchor;
+    /** Create an anchor from a hit on the current native frame, while the frame is active. */
+    createAnchor(hit: WebXRHitTestSample): Promise<WebXRAnchorHandle>;
     sampleFrame(frame?: A3DXRFrameLike, hitTestSource?: unknown, gpuDepth?: (view: A3DXRViewLike) => A3DXRDepthInformationLike | null | undefined): WebXRFrameSample;
     end(): Promise<void>;
     dispose(): Promise<void>;
@@ -495154,7 +496857,7 @@ export type { Gesture } from "./GestureRecognizer.js";
 ## @aura3d/engine/lighting
 
 - Version: `5.9.0`
-- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=631689b7d1f5e66f5d638f7d49cad59f57213572835989b0b6ec76b2472b1b7b`
+- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=e13f4f1bb19329f5bfa5e8672597cd316b2aed7a12269f11b5990b3befce7acb`
 
 ### Export conditions
 
@@ -496119,7 +497822,7 @@ export declare function advancedLightingItemBinding(item: RenderItem, frame?: Ad
 ## @aura3d/engine/math
 
 - Version: `5.9.0`
-- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=631689b7d1f5e66f5d638f7d49cad59f57213572835989b0b6ec76b2472b1b7b`
+- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=e13f4f1bb19329f5bfa5e8672597cd316b2aed7a12269f11b5990b3befce7acb`
 
 ### Export conditions
 
@@ -499003,7 +500706,7 @@ export declare class NURBSVolume {
 ## @aura3d/engine/media-node
 
 - Version: `5.9.0`
-- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=631689b7d1f5e66f5d638f7d49cad59f57213572835989b0b6ec76b2472b1b7b`
+- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=e13f4f1bb19329f5bfa5e8672597cd316b2aed7a12269f11b5990b3befce7acb`
 
 ### Export conditions
 
@@ -499628,24 +501331,11 @@ export declare function createCloudRenderAdapter(options?: CreateCloudRenderAdap
 ## @aura3d/engine/physics
 
 - Version: `5.9.0`
-- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=631689b7d1f5e66f5d638f7d49cad59f57213572835989b0b6ec76b2472b1b7b`
+- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=e13f4f1bb19329f5bfa5e8672597cd316b2aed7a12269f11b5990b3befce7acb`
 
 ### Export conditions
 
-- `types`: `./dist/physics/index.d.ts`
-- `browser`: `./dist/engine/public/browser-physics.js`
-- `import`: `./dist/physics/index.js`
 - `default`: `./dist/physics/index.js`
-
-### `./dist/engine/public/browser-physics.d.ts`
-
-```ts
-import { ensurePhysics as ensureSolver } from "../../physics/index.js";
-export * from "../../physics/index.js";
-/** Initialize the solver and publish readiness to the packed browser root. */
-export declare function ensurePhysics(): ReturnType<typeof ensureSolver>;
-//# sourceMappingURL=browser-physics.d.ts.map
-```
 
 ### `./dist/physics/index.d.ts`
 
@@ -502284,7 +503974,7 @@ export {};
 ## @aura3d/engine/physics/solverless
 
 - Version: `5.9.0`
-- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=631689b7d1f5e66f5d638f7d49cad59f57213572835989b0b6ec76b2472b1b7b`
+- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=e13f4f1bb19329f5bfa5e8672597cd316b2aed7a12269f11b5990b3befce7acb`
 
 ### Export conditions
 
@@ -503536,7 +505226,7 @@ export declare class PhysicsWorld {
 ## @aura3d/engine/physics/world
 
 - Version: `5.9.0`
-- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=631689b7d1f5e66f5d638f7d49cad59f57213572835989b0b6ec76b2472b1b7b`
+- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=e13f4f1bb19329f5bfa5e8672597cd316b2aed7a12269f11b5990b3befce7acb`
 
 ### Export conditions
 
@@ -503799,7 +505489,7 @@ export declare const physicsLoadMode: "eager" | "on-demand" | "stripped";
 ## @aura3d/engine/procedural
 
 - Version: `5.9.0`
-- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=631689b7d1f5e66f5d638f7d49cad59f57213572835989b0b6ec76b2472b1b7b`
+- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=e13f4f1bb19329f5bfa5e8672597cd316b2aed7a12269f11b5990b3befce7acb`
 
 ### Export conditions
 
@@ -504864,7 +506554,7 @@ export declare function rgbToHsv(r: number, g: number, b: number): {
 ## @aura3d/engine/renderer
 
 - Version: `5.9.0`
-- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=631689b7d1f5e66f5d638f7d49cad59f57213572835989b0b6ec76b2472b1b7b`
+- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=e13f4f1bb19329f5bfa5e8672597cd316b2aed7a12269f11b5990b3befce7acb`
 
 ### Export conditions
 
@@ -505086,7 +506776,7 @@ export type { RendererStats, RendererStatsInput } from "./performance/RendererSt
 export { evaluateResourceBudget } from "./performance/ResourceBudget.js";
 export type { ResourceBudget, ResourceBudgetReport, ResourceBudgetUsage } from "./performance/ResourceBudget.js";
 export { sortRenderItems, sortRenderQueueItems } from "./performance/RenderItemSorting.js";
-export type { SortableRenderItem, RenderQueueBucket, RenderQueuePlan, RenderQueueSortDiagnostics, RenderQueueSortItem, RenderQueueSortOptions } from "./performance/RenderItemSorting.js";
+export type { SortableRenderItem, RenderQueueBucket, RenderQueueComparator, RenderQueuePlan, RenderQueueSortDiagnostics, RenderQueueSortItem, RenderQueueSortOptions } from "./performance/RenderItemSorting.js";
 export { createDefaultPerformanceLodLevels, selectPerformanceLodLevel } from "./performance/LOD.js";
 export type { PerformanceLodLevel } from "./performance/LOD.js";
 export type { BrdfLutDescriptor, DiffuseIrradianceGenerationOptions, EnvironmentColorSpace, EnvironmentHdrEncodeOptions, EnvironmentInputEncoding, EnvironmentMapResourceInput, EnvironmentMapResourceSet, EnvironmentMipGenerationOptions, EnvironmentResourceSetOptions, EnvironmentToneMappingOperator, LinearHdrEnvironmentMapSource, Rgba8EnvironmentMapSource, RgbeEnvironmentMapSource } from "./EnvironmentMapResources.js";
@@ -510491,6 +512181,8 @@ export interface GeometryMorphTarget {
     readonly positions: Float32Array | readonly number[];
     readonly normals?: Float32Array | readonly number[];
     readonly tangents?: Float32Array | readonly number[];
+    /** Per-vertex RGB (3 * vertexCount) or RGBA (4 * vertexCount) color deltas. */
+    readonly colors?: Float32Array | readonly number[];
 }
 export interface CylinderGeometryOptions {
     /** Legacy shorthand: sets both radii. `radiusTop`/`radiusBottom` win when set. */
@@ -513388,6 +515080,7 @@ export interface GeometryJSON {
         readonly positions: readonly number[];
         readonly normals?: readonly number[];
         readonly tangents?: readonly number[];
+        readonly colors?: readonly number[];
     }[];
 }
 export declare function geometryToJSON(geometry: Geometry): GeometryJSON;
@@ -514395,7 +516088,14 @@ export interface WarmupInput {
     /** Include `pass:"depth"` variants for shadow casters (default true). */
     readonly includeDepth?: boolean;
 }
+type LegacyWarmupFeatures = ProgramFeatures & {
+    readonly fog: Exclude<ProgramFeatures["fog"], "exp">;
+};
+type LegacyWarmupInput = WarmupInput & {
+    readonly materials: readonly Partial<LegacyWarmupFeatures>[];
+};
 export declare function collectWarmupFeatures(input: WarmupInput, tier: AuraQualityTier, maxVariants?: number): ProgramFeatures[];
+export declare function collectWarmupFeatures(input: LegacyWarmupInput, tier: AuraQualityTier, maxVariants?: number): LegacyWarmupFeatures[];
 export interface WarmupResult {
     readonly compiled: number;
     readonly pending: number;
@@ -514408,6 +516108,7 @@ export declare class ProgramWarmup {
     warm(input: WarmupInput, tier: AuraQualityTier, maxVariants?: number): Promise<void>;
     result(): WarmupResult;
 }
+export {};
 //# sourceMappingURL=ProgramWarmup.d.ts.map
 ```
 
@@ -515046,6 +516747,8 @@ export interface MorphTargetDelta {
     readonly positions?: readonly (readonly [number, number, number])[];
     readonly normals?: readonly (readonly [number, number, number])[];
     readonly tangents?: readonly (readonly [number, number, number])[];
+    /** Per-vertex RGB or RGBA color deltas (glTF morph `COLOR_0` / three.js `morphColors`). */
+    readonly colors?: readonly (readonly [number, number, number] | readonly [number, number, number, number])[];
 }
 export declare function applyMorphTargets(geometry: Geometry, targets: readonly MorphTargetDelta[], weights: readonly number[]): Geometry;
 /** Allocate independent streams for a CPU morph result, promoting morphed integer
@@ -515075,6 +516778,7 @@ export interface MorphTargetBase {
     readonly positions: Float32Array | readonly number[];
     readonly normals?: Float32Array | readonly number[];
     readonly tangents?: Float32Array | readonly number[];
+    readonly colors?: Float32Array | readonly number[];
 }
 /**
  * Converts morph targets given as complete shapes (the position, normal and tangent of every
@@ -517617,10 +519321,17 @@ export interface RenderQueueSortItem<T = unknown> {
     /** C-04 (§6.8): sub-order inside the transparent bucket — 0 = sorted back-to-front group (alpha/premultiplied/custom), 1 = unordered group drawn after it (additive/multiply). */
     readonly blendRank?: number;
 }
-export interface RenderQueueSortOptions {
+export type RenderQueueComparator<T = unknown> = (left: RenderQueueSortItem<T>, right: RenderQueueSortItem<T>) => number;
+export interface RenderQueueSortOptions<T = unknown> {
     readonly transparentBackToFront?: boolean;
     readonly opaqueFrontToBack?: boolean;
     readonly groupOpaqueByPipeline?: boolean;
+    /** When `false`, preserve submission order instead of sorting (three.js `renderer.sortObjects`). Defaults to `true`. */
+    readonly sortObjects?: boolean;
+    /** Custom comparator for non-transparent buckets (three.js `setOpaqueSort`). Ties fall back to submission order. */
+    readonly opaqueSort?: RenderQueueComparator<T> | null;
+    /** Custom comparator for the transparent bucket (three.js `setTransparentSort`). Ties fall back to submission order. */
+    readonly transparentSort?: RenderQueueComparator<T> | null;
 }
 export interface RenderQueuePlan<T = unknown> {
     readonly items: readonly T[];
@@ -517646,7 +519357,7 @@ export interface RenderQueueSortDiagnostics {
  * Sort one queue with renderOrder first. A renderer that partitions the queue
  * into frame phases cannot honor an order that crosses those phase barriers.
  */
-export declare function sortRenderQueueItems<T>(items: readonly RenderQueueSortItem<T>[], options?: RenderQueueSortOptions): RenderQueuePlan<T>;
+export declare function sortRenderQueueItems<T>(items: readonly RenderQueueSortItem<T>[], options?: RenderQueueSortOptions<T>): RenderQueuePlan<T>;
 export interface SortableRenderItem {
     readonly id: string;
     readonly materialBucket: RenderQueueBucket;
@@ -521476,6 +523187,8 @@ export declare class RenderGraph {
     execute(context: RenderPassContext): void;
     executeAsync(context: RenderPassContext): Promise<void>;
 }
+/** @internal Shared by graph execution and the instrumented renderer path. */
+export declare function guardRenderPassTarget({ device }: RenderPassContext, passName: string): (failed: boolean) => void;
 //# sourceMappingURL=RenderGraph.d.ts.map
 ```
 
@@ -531136,7 +532849,7 @@ import "../program/ProgramGenerator.js";
 ```ts
 import { SH9_CHUNK_GLSL } from "../shaders/chunks/sh9.glsl.js";
 import { LIGHTING_IBL_CHUNK_GLSL, LIGHTING_IBL_CALL_GLSL } from "../shaders/chunks/lighting_ibl.glsl.js";
-import { LIGHTING_PUNCTUAL_CHUNK_GLSL } from "../shaders/chunks/lighting_punctual.glsl.js";
+import { LIGHTING_PUNCTUAL_CHUNK_GLSL, LIGHTING_PUNCTUAL_PARITY_CHUNK_GLSL } from "../shaders/chunks/lighting_punctual.glsl.js";
 import { SHADOW_RECEIVE_CHUNK_GLSL } from "../shaders/chunks/shadow_receive.glsl.js";
 import { SHADOW_CASTER_CHUNK_GLSL } from "../shaders/chunks/shadow_caster.glsl.js";
 import { CONTACT_SHADOW_CHUNK_GLSL } from "../shaders/chunks/contact_shadow.glsl.js";
@@ -531183,7 +532896,7 @@ export { prd02ItemIrradianceBindings } from "../probes/ProbeBoxProjection.js";
 export { auraLightsCounters, auraLightsLastFrame, type AuraLightData } from "../LightUniforms.js";
 export type { PhotometricProfileTable } from "../lighting/PhotometricProfileAtlas.js";
 export { fetchLtcLutTextures, gaussLegendreRectDiffuse, rectDiffuseReference, LTC_LUT_SIZE, LTC_LUT_BYTES, LTC_LUT_SOURCE_URL, type LtcLutTextures, type LtcLutLoader } from "../probes/LtcLuts.js";
-export { SH9_CHUNK_GLSL, LIGHTING_IBL_CHUNK_GLSL, LIGHTING_IBL_CALL_GLSL, LIGHTING_PUNCTUAL_CHUNK_GLSL, SHADOW_RECEIVE_CHUNK_GLSL, SHADOW_CASTER_CHUNK_GLSL, CONTACT_SHADOW_CHUNK_GLSL, PRD02_CHUNKS };
+export { SH9_CHUNK_GLSL, LIGHTING_IBL_CHUNK_GLSL, LIGHTING_IBL_CALL_GLSL, LIGHTING_PUNCTUAL_CHUNK_GLSL, LIGHTING_PUNCTUAL_PARITY_CHUNK_GLSL, SHADOW_RECEIVE_CHUNK_GLSL, SHADOW_CASTER_CHUNK_GLSL, CONTACT_SHADOW_CHUNK_GLSL, PRD02_CHUNKS };
 //# sourceMappingURL=prd02.d.ts.map
 ```
 
@@ -535364,7 +537077,8 @@ export type MorphTargetCountBucket = (typeof MORPH_TARGET_COUNT_BUCKETS)[number]
 export declare const MORPH_LAYER_POSITION = 0;
 export declare const MORPH_LAYER_NORMAL = 1;
 export declare const MORPH_LAYER_TANGENT = 2;
-export declare const MORPH_MAX_TEXTURE_LAYERS = 3;
+export declare const MORPH_LAYER_COLOR = 3;
+export declare const MORPH_MAX_TEXTURE_LAYERS = 4;
 export interface MorphTextureLimits {
     readonly maxTextureSize: number;
     readonly maxArrayLayers: number;
@@ -535374,7 +537088,8 @@ export type MorphTargetTextureResult = {
     readonly targetCount: number;
     readonly hasNormals: boolean;
     readonly hasTangents: boolean;
-    /** Texels per vertex: 1 = positions, 2 = +normals, 3 = +tangents (normal slot may be empty). */
+    readonly hasColors: boolean;
+    /** Texels per vertex: 1 = positions, 2 = +normals, 3 = +tangents, 4 = +colors (intermediate slots zero-filled). */
     readonly stride: number;
     readonly bucket: MorphTargetCountBucket;
     /** Targets actually packed, preserving the full input and its index order. */
@@ -535389,6 +537104,7 @@ export type MorphTargetTextureLayout = {
     readonly bucket: MorphTargetCountBucket;
     readonly hasNormals: boolean;
     readonly hasTangents: boolean;
+    readonly hasColors: boolean;
     readonly stride: number;
     readonly width: number;
     readonly height: number;
@@ -535423,7 +537139,7 @@ export { PRD07_FOG_DEFAULTS, FOG_MODE, resolvePrd07FogSpec, heightFogTau, fogTau
 export type { Prd07FogSpec, LegacyFogUniforms, PackedLegacyFog, PackedFogUniforms } from "../atmosphere/HeightFog.js";
 export { A3D_MAX_FOG_VOLUMES, rayBoxSegment, rayEllipsoidSegment, rayVolumeSegmentLength, fogVolumesTau, packFogVolumes } from "../atmosphere/FogVolumes.js";
 export type { Prd07FogVolume } from "../atmosphere/FogVolumes.js";
-export { PRD07_FOG_CHUNK_GLSL } from "../atmosphere/shaders/fog.glsl.js";
+export { PRD07_FOG_CHUNK_GLSL, PRD07_VIEW_DEPTH_FOG_CHUNK_GLSL } from "../atmosphere/shaders/fog.glsl.js";
 export { ParticleGpuSim, particleGpuSimAvailable, gpuSimCpuStep, gpuSimEmit, a3dValueNoise, a3dCurlNoise } from "../vfx/ParticleGpuSim.js";
 export type { GpuSimSpec, GpuSimEmitterSpec, ParticleGpuSimState } from "../vfx/ParticleGpuSim.js";
 export { PRD07_GPU_SIM_MARKER, gpuSimVertexSource, gpuSimPositionFragmentSource, gpuSimVelocityFragmentSource } from "../vfx/shaders/gpu-sim.glsl.js";
@@ -536104,7 +537820,9 @@ export declare function packFogVolumes(volumes: readonly Prd07FogVolume[]): Floa
 ### `./dist/rendering/atmosphere/shaders/fog.glsl.d.ts`
 
 ```ts
-export declare const PRD07_FOG_CHUNK_GLSL = "\n#ifndef A3D_PRD07_FOG_CHUNK\n#define A3D_PRD07_FOG_CHUNK\n#ifndef A3D_MAX_FOG_VOLUMES\n#define A3D_MAX_FOG_VOLUMES 8\n#endif\nuniform vec4 u_fogA;   // \u03C3_d, \u03C3_h, b, h0 \u2014 mode 6: density, heightFalloff, heightReference, legacyMode\nuniform vec4 u_fogB;   // start, maxOpacity, sunInscatter, anisotropy g \u2014 mode 6: near, far, maxOpacity, 0\n// #880: the C-02 generator's fog_default chunk already declares u_fogColor\n// (same meaning) under FOG_LINEAR / FOG_EXP / FOG_EXP2 / FOG_HEIGHT and is emitted\n// before feature declarations, so share it instead of redeclaring.\n#if !defined(FOG_LINEAR) && !defined(FOG_EXP) && !defined(FOG_EXP2) && !defined(FOG_HEIGHT)\nuniform vec3 u_fogColor;\n#endif\nuniform vec3 u_fogAbsorption; uniform float u_fogMode;  // 0 off,1 height,2 exp,3 exp2,4 linear,5 absorption,6 legacy-parity\nuniform float u_fogNear; uniform float u_fogFar;                               // linear (mode 4) + legacy-parity distances\nuniform vec4 u_fogVolumes[2 * A3D_MAX_FOG_VOLUMES];             // centre.xyz+shape, halfSize.xyz+density\n#ifndef A3D_PRD07_FOG_ENV_UNIFORMS\n#define A3D_PRD07_FOG_ENV_UNIFORMS\nuniform vec3 u_cameraPosition;\nuniform vec3 u_sunDirection;\nuniform vec3 u_sunColor;\n#endif\n\nfloat a3dHeightFogTau(vec3 c, vec3 v, float d) {\n  float dd = max(d - u_fogB.x, 0.0);\n  float tau = u_fogA.x * dd;\n  float k = u_fogA.z * v.y * dd;\n  float line = abs(k) < 1e-4 ? 1.0 : (1.0 - exp(-k)) / k;\n  tau += u_fogA.y * exp(-u_fogA.z * (c.y - u_fogA.w)) * dd * line;\n  return tau;\n}\n\nfloat a3dFogVolumesTau(vec3 c, vec3 v, float d) {\n  float tau = 0.0;\n  for (int i = 0; i < A3D_MAX_FOG_VOLUMES; i++) {\n    vec4 a = u_fogVolumes[i * 2];\n    vec4 b = u_fogVolumes[i * 2 + 1];\n    if (b.w <= 0.0) continue;\n    vec3 lo = a.xyz - b.xyz;\n    vec3 hi = a.xyz + b.xyz;\n    float t0 = 0.0;\n    float t1 = d;\n    bool hit = true;\n    for (int axis = 0; axis < 3; axis++) {\n      float o = c[axis] - a.xyz[axis];\n      float dv = v[axis];\n      float half_ = b.xyz[axis];\n      if (abs(dv) < 1e-9) {\n        if (abs(o) > half_) { hit = false; }\n        continue;\n      }\n      float ta = (-half_ - o) / dv;\n      float tb = (half_ - o) / dv;\n      t0 = max(t0, min(ta, tb));\n      t1 = min(t1, max(ta, tb));\n    }\n    if (a.w > 0.5) {\n      // ellipsoid \u2192 unit-sphere quadratic\n      vec3 os = (c - a.xyz) / max(b.xyz, vec3(1e-9));\n      vec3 vs = v / max(b.xyz, vec3(1e-9));\n      float qa = dot(vs, vs);\n      if (qa < 1e-12) { hit = false; }\n      float qb = dot(os, vs);\n      float qc = dot(os, os) - 1.0;\n      float qd = qb * qb - qa * qc;\n      if (qd < 0.0 || !hit) { hit = false; }\n      else {\n        float qr = sqrt(qd);\n        t0 = max((-qb - qr) / qa, 0.0);\n        t1 = min((-qb + qr) / qa, d);\n      }\n    } else {\n      t0 = max(t0, 0.0);\n      t1 = min(t1, d);\n    }\n    if (hit && t1 > t0) tau += (t1 - t0) * b.w;\n  }\n  return tau;\n}\n\nfloat a3dLegacyFogFactor(vec3 worldPosition) {\n  // u_fogMode == 6.0 \u2014 distance-based fog over the aliased slots.\n  float distanceToCamera = length(u_cameraPosition - worldPosition);\n  float factor = 0.0;\n  float legacyMode = u_fogA.w;\n  if (legacyMode < 1.5) {\n    factor = (distanceToCamera - u_fogB.x) / max(u_fogB.y - u_fogB.x, 0.000001);\n  } else if (legacyMode < 2.5) {\n    factor = 1.0 - exp(-max(u_fogA.x, 0.0) * distanceToCamera);\n  } else {\n    float scaledDensity = max(u_fogA.x, 0.0) * distanceToCamera;\n    factor = 1.0 - exp(-(scaledDensity * scaledDensity));\n  }\n  float heightMultiplier = u_fogA.y > 0.0\n    ? exp(-max(0.0, worldPosition.y - u_fogA.z) * u_fogA.y)\n    : 1.0;\n  return clamp(factor * heightMultiplier, 0.0, 1.0) * clamp(u_fogB.z, 0.0, 1.0);\n}\n\nfloat a3dFogAmount(vec3 worldPos, float viewDepth) {\n  if (u_fogMode == 6.0) return a3dLegacyFogFactor(worldPos);\n  vec3 r = worldPos - u_cameraPosition; float d = length(r); vec3 v = r / max(d, 1e-5);\n  float depth = viewDepth >= 0.0 ? viewDepth : d;\n  float tau = (u_fogMode == 1.0) ? a3dHeightFogTau(u_cameraPosition, v, d)\n            : (u_fogMode == 2.0) ? u_fogA.x * depth\n            : (u_fogMode == 3.0) ? (u_fogA.x * depth) * (u_fogA.x * depth) : 0.0;\n  tau += a3dFogVolumesTau(u_cameraPosition, v, d);\n  float f = 1.0 - exp(-tau);\n  if (u_fogMode == 4.0) {\n    f = viewDepth >= 0.0 ? smoothstep(u_fogNear, u_fogFar, depth)\n      : clamp((d - u_fogNear) / (u_fogFar - u_fogNear), 0.0, 1.0);\n  }\n  return min(f, u_fogB.y);\n}\n\nfloat a3dFogAmount(vec3 worldPos) { return a3dFogAmount(worldPos, -1.0); }\n\nvec3 a3dFogInscatter(vec3 v) {\n  float g = u_fogB.w; float mu = dot(v, u_sunDirection);\n  float hg = (1.0 - g * g) / (12.5663706 * pow(1.0 + g * g - 2.0 * g * mu, 1.5));\n  return u_fogColor + u_sunColor * hg * u_fogB.z;\n}\n\nvec3 a3dApplyFogAtDepth(vec3 color, vec3 worldPos, float viewDepth) {\n  if (u_fogMode == 0.0) return color;\n  vec3 r = worldPos - u_cameraPosition; vec3 v = normalize(r);\n  if (u_fogMode == 5.0) { vec3 T = exp(-u_fogAbsorption * length(r)); return color * T + u_fogColor * (1.0 - T); }\n#if defined(FOG_VOLUMETRIC)\n  // Consumer contract: a FOG_VOLUMETRIC program defines a3dSampleFroxel()\n  // before this chunk. Forward programs never set FOG_VOLUMETRIC; the froxel\n  // volume is composited there by VolumetricFogPass apply (\u00A78.7).\n  vec4 s = a3dSampleFroxel(worldPos);                          // rgb inscatter, a transmittance\n  color = color * s.a + s.rgb;                                 // near part from the volume\n#endif\n  float f = a3dFogAmount(worldPos, viewDepth);\n  // Mode 6 (legacy parity): the legacy formula has no sun inscatter \u2014 u_fogB.z\n  // is maxOpacity, NOT sunInscatter. Blend to the plain fog colour.\n  vec3 fogged = (u_fogMode == 6.0) ? u_fogColor : a3dFogInscatter(v);\n  return mix(color, fogged, f);\n}\nvec3 a3dApplyFog(vec3 color, vec3 worldPos) { return a3dApplyFogAtDepth(color, worldPos, -1.0); }\n#endif // A3D_PRD07_FOG_CHUNK\n";
+/** The shader source shipped in 5.8.1. */
+export declare const PRD07_FOG_CHUNK_GLSL: "\n#ifndef A3D_PRD07_FOG_CHUNK\n#define A3D_PRD07_FOG_CHUNK\n#ifndef A3D_MAX_FOG_VOLUMES\n#define A3D_MAX_FOG_VOLUMES 8\n#endif\nuniform vec4 u_fogA;   // σ_d, σ_h, b, h0 — mode 6: density, heightFalloff, heightReference, legacyMode\nuniform vec4 u_fogB;   // start, maxOpacity, sunInscatter, anisotropy g — mode 6: near, far, maxOpacity, 0\n// #880: the C-02 generator's fog_default chunk already declares u_fogColor\n// (same meaning) under FOG_LINEAR / FOG_EXP2 / FOG_HEIGHT and is emitted\n// before feature declarations, so share it instead of redeclaring.\n#if !defined(FOG_LINEAR) && !defined(FOG_EXP2) && !defined(FOG_HEIGHT)\nuniform vec3 u_fogColor;\n#endif\nuniform vec3 u_fogAbsorption; uniform float u_fogMode;  // 0 off,1 height,2 exp,3 exp2,4 linear,5 absorption,6 legacy-parity\nuniform float u_fogNear; uniform float u_fogFar;                               // linear (mode 4) + legacy-parity distances\nuniform vec4 u_fogVolumes[2 * A3D_MAX_FOG_VOLUMES];             // centre.xyz+shape, halfSize.xyz+density\n#ifndef A3D_PRD07_FOG_ENV_UNIFORMS\n#define A3D_PRD07_FOG_ENV_UNIFORMS\nuniform vec3 u_cameraPosition;\nuniform vec3 u_sunDirection;\nuniform vec3 u_sunColor;\n#endif\n\nfloat a3dHeightFogTau(vec3 c, vec3 v, float d) {\n  float dd = max(d - u_fogB.x, 0.0);\n  float tau = u_fogA.x * dd;\n  float k = u_fogA.z * v.y * dd;\n  float line = abs(k) < 1e-4 ? 1.0 : (1.0 - exp(-k)) / k;\n  tau += u_fogA.y * exp(-u_fogA.z * (c.y - u_fogA.w)) * dd * line;\n  return tau;\n}\n\nfloat a3dFogVolumesTau(vec3 c, vec3 v, float d) {\n  float tau = 0.0;\n  for (int i = 0; i < A3D_MAX_FOG_VOLUMES; i++) {\n    vec4 a = u_fogVolumes[i * 2];\n    vec4 b = u_fogVolumes[i * 2 + 1];\n    if (b.w <= 0.0) continue;\n    vec3 lo = a.xyz - b.xyz;\n    vec3 hi = a.xyz + b.xyz;\n    float t0 = 0.0;\n    float t1 = d;\n    bool hit = true;\n    for (int axis = 0; axis < 3; axis++) {\n      float o = c[axis] - a.xyz[axis];\n      float dv = v[axis];\n      float half_ = b.xyz[axis];\n      if (abs(dv) < 1e-9) {\n        if (abs(o) > half_) { hit = false; }\n        continue;\n      }\n      float ta = (-half_ - o) / dv;\n      float tb = (half_ - o) / dv;\n      t0 = max(t0, min(ta, tb));\n      t1 = min(t1, max(ta, tb));\n    }\n    if (a.w > 0.5) {\n      // ellipsoid → unit-sphere quadratic\n      vec3 os = (c - a.xyz) / max(b.xyz, vec3(1e-9));\n      vec3 vs = v / max(b.xyz, vec3(1e-9));\n      float qa = dot(vs, vs);\n      if (qa < 1e-12) { hit = false; }\n      float qb = dot(os, vs);\n      float qc = dot(os, os) - 1.0;\n      float qd = qb * qb - qa * qc;\n      if (qd < 0.0 || !hit) { hit = false; }\n      else {\n        float qr = sqrt(qd);\n        t0 = max((-qb - qr) / qa, 0.0);\n        t1 = min((-qb + qr) / qa, d);\n      }\n    } else {\n      t0 = max(t0, 0.0);\n      t1 = min(t1, d);\n    }\n    if (hit && t1 > t0) tau += (t1 - t0) * b.w;\n  }\n  return tau;\n}\n\nfloat a3dLegacyFogFactor(vec3 worldPosition) {\n  // u_fogMode == 6.0 — verbatim a3dEnvironmentFogFactor over the aliased slots.\n  float distanceToCamera = length(u_cameraPosition - worldPosition);\n  float factor = 0.0;\n  float legacyMode = u_fogA.w;\n  if (legacyMode < 1.5) {\n    factor = (distanceToCamera - u_fogB.x) / max(u_fogB.y - u_fogB.x, 0.000001);\n  } else if (legacyMode < 2.5) {\n    factor = 1.0 - exp(-max(u_fogA.x, 0.0) * distanceToCamera);\n  } else {\n    float scaledDensity = max(u_fogA.x, 0.0) * distanceToCamera;\n    factor = 1.0 - exp(-(scaledDensity * scaledDensity));\n  }\n  float heightMultiplier = u_fogA.y > 0.0\n    ? exp(-max(0.0, worldPosition.y - u_fogA.z) * u_fogA.y)\n    : 1.0;\n  return clamp(factor * heightMultiplier, 0.0, 1.0) * clamp(u_fogB.z, 0.0, 1.0);\n}\n\nfloat a3dFogAmount(vec3 worldPos) {\n  if (u_fogMode == 6.0) return a3dLegacyFogFactor(worldPos);\n  vec3 r = worldPos - u_cameraPosition; float d = length(r); vec3 v = r / max(d, 1e-5);\n  float tau = (u_fogMode == 1.0) ? a3dHeightFogTau(u_cameraPosition, v, d)\n            : (u_fogMode == 2.0) ? u_fogA.x * d\n            : (u_fogMode == 3.0) ? (u_fogA.x * d) * (u_fogA.x * d) : 0.0;\n  tau += a3dFogVolumesTau(u_cameraPosition, v, d);\n  float f = (u_fogMode == 4.0) ? clamp((d - u_fogNear) / (u_fogFar - u_fogNear), 0.0, 1.0) : 1.0 - exp(-tau);\n  return min(f, u_fogB.y);\n}\n\nvec3 a3dFogInscatter(vec3 v) {\n  float g = u_fogB.w; float mu = dot(v, u_sunDirection);\n  float hg = (1.0 - g * g) / (12.5663706 * pow(1.0 + g * g - 2.0 * g * mu, 1.5));\n  return u_fogColor + u_sunColor * hg * u_fogB.z;\n}\n\nvec3 a3dApplyFog(vec3 color, vec3 worldPos) {                  // stable entry point (PRD 10)\n  if (u_fogMode == 0.0) return color;\n  vec3 r = worldPos - u_cameraPosition; vec3 v = normalize(r);\n  if (u_fogMode == 5.0) { vec3 T = exp(-u_fogAbsorption * length(r)); return color * T + u_fogColor * (1.0 - T); }\n#if defined(FOG_VOLUMETRIC)\n  // Consumer contract: a FOG_VOLUMETRIC program defines a3dSampleFroxel()\n  // before this chunk. Forward programs never set FOG_VOLUMETRIC; the froxel\n  // volume is composited there by VolumetricFogPass apply (§8.7).\n  vec4 s = a3dSampleFroxel(worldPos);                          // rgb inscatter, a transmittance\n  color = color * s.a + s.rgb;                                 // near part from the volume\n#endif\n  float f = a3dFogAmount(worldPos);\n  // Mode 6 (legacy parity): the legacy formula has no sun inscatter — u_fogB.z\n  // is maxOpacity, NOT sunInscatter. Blend to the plain fog colour.\n  vec3 fogged = (u_fogMode == 6.0) ? u_fogColor : a3dFogInscatter(v);\n  return mix(color, fogged, f);\n}\n#endif // A3D_PRD07_FOG_CHUNK\n";
+export declare const PRD07_VIEW_DEPTH_FOG_CHUNK_GLSL: "\n#ifndef A3D_PRD07_FOG_CHUNK\n#define A3D_PRD07_FOG_CHUNK\n#ifndef A3D_MAX_FOG_VOLUMES\n#define A3D_MAX_FOG_VOLUMES 8\n#endif\nuniform vec4 u_fogA;   // σ_d, σ_h, b, h0 — mode 6: density, heightFalloff, heightReference, legacyMode\nuniform vec4 u_fogB;   // start, maxOpacity, sunInscatter, anisotropy g — mode 6: near, far, maxOpacity, 0\n// #880: the C-02 generator's fog_default chunk already declares u_fogColor\n// (same meaning) under FOG_LINEAR / FOG_EXP / FOG_EXP2 / FOG_HEIGHT and is emitted\n// before feature declarations, so share it instead of redeclaring.\n#if !defined(FOG_LINEAR) && !defined(FOG_EXP) && !defined(FOG_EXP2) && !defined(FOG_HEIGHT)\nuniform vec3 u_fogColor;\n#endif\nuniform vec3 u_fogAbsorption; uniform float u_fogMode;  // 0 off,1 height,2 exp,3 exp2,4 linear,5 absorption,6 legacy-parity\nuniform float u_fogNear; uniform float u_fogFar;                               // linear (mode 4) + legacy-parity distances\nuniform vec4 u_fogVolumes[2 * A3D_MAX_FOG_VOLUMES];             // centre.xyz+shape, halfSize.xyz+density\n#ifndef A3D_PRD07_FOG_ENV_UNIFORMS\n#define A3D_PRD07_FOG_ENV_UNIFORMS\nuniform vec3 u_cameraPosition;\nuniform vec3 u_sunDirection;\nuniform vec3 u_sunColor;\n#endif\n\nfloat a3dHeightFogTau(vec3 c, vec3 v, float d) {\n  float dd = max(d - u_fogB.x, 0.0);\n  float tau = u_fogA.x * dd;\n  float k = u_fogA.z * v.y * dd;\n  float line = abs(k) < 1e-4 ? 1.0 : (1.0 - exp(-k)) / k;\n  tau += u_fogA.y * exp(-u_fogA.z * (c.y - u_fogA.w)) * dd * line;\n  return tau;\n}\n\nfloat a3dFogVolumesTau(vec3 c, vec3 v, float d) {\n  float tau = 0.0;\n  for (int i = 0; i < A3D_MAX_FOG_VOLUMES; i++) {\n    vec4 a = u_fogVolumes[i * 2];\n    vec4 b = u_fogVolumes[i * 2 + 1];\n    if (b.w <= 0.0) continue;\n    vec3 lo = a.xyz - b.xyz;\n    vec3 hi = a.xyz + b.xyz;\n    float t0 = 0.0;\n    float t1 = d;\n    bool hit = true;\n    for (int axis = 0; axis < 3; axis++) {\n      float o = c[axis] - a.xyz[axis];\n      float dv = v[axis];\n      float half_ = b.xyz[axis];\n      if (abs(dv) < 1e-9) {\n        if (abs(o) > half_) { hit = false; }\n        continue;\n      }\n      float ta = (-half_ - o) / dv;\n      float tb = (half_ - o) / dv;\n      t0 = max(t0, min(ta, tb));\n      t1 = min(t1, max(ta, tb));\n    }\n    if (a.w > 0.5) {\n      // ellipsoid → unit-sphere quadratic\n      vec3 os = (c - a.xyz) / max(b.xyz, vec3(1e-9));\n      vec3 vs = v / max(b.xyz, vec3(1e-9));\n      float qa = dot(vs, vs);\n      if (qa < 1e-12) { hit = false; }\n      float qb = dot(os, vs);\n      float qc = dot(os, os) - 1.0;\n      float qd = qb * qb - qa * qc;\n      if (qd < 0.0 || !hit) { hit = false; }\n      else {\n        float qr = sqrt(qd);\n        t0 = max((-qb - qr) / qa, 0.0);\n        t1 = min((-qb + qr) / qa, d);\n      }\n    } else {\n      t0 = max(t0, 0.0);\n      t1 = min(t1, d);\n    }\n    if (hit && t1 > t0) tau += (t1 - t0) * b.w;\n  }\n  return tau;\n}\n\nfloat a3dLegacyFogFactor(vec3 worldPosition) {\n  // u_fogMode == 6.0 — distance-based fog over the aliased slots.\n  float distanceToCamera = length(u_cameraPosition - worldPosition);\n  float factor = 0.0;\n  float legacyMode = u_fogA.w;\n  if (legacyMode < 1.5) {\n    factor = (distanceToCamera - u_fogB.x) / max(u_fogB.y - u_fogB.x, 0.000001);\n  } else if (legacyMode < 2.5) {\n    factor = 1.0 - exp(-max(u_fogA.x, 0.0) * distanceToCamera);\n  } else {\n    float scaledDensity = max(u_fogA.x, 0.0) * distanceToCamera;\n    factor = 1.0 - exp(-(scaledDensity * scaledDensity));\n  }\n  float heightMultiplier = u_fogA.y > 0.0\n    ? exp(-max(0.0, worldPosition.y - u_fogA.z) * u_fogA.y)\n    : 1.0;\n  return clamp(factor * heightMultiplier, 0.0, 1.0) * clamp(u_fogB.z, 0.0, 1.0);\n}\n\nfloat a3dFogAmount(vec3 worldPos, float viewDepth) {\n  if (u_fogMode == 6.0) return a3dLegacyFogFactor(worldPos);\n  vec3 r = worldPos - u_cameraPosition; float d = length(r); vec3 v = r / max(d, 1e-5);\n  float depth = viewDepth >= 0.0 ? viewDepth : d;\n  float tau = (u_fogMode == 1.0) ? a3dHeightFogTau(u_cameraPosition, v, d)\n            : (u_fogMode == 2.0) ? u_fogA.x * depth\n            : (u_fogMode == 3.0) ? (u_fogA.x * depth) * (u_fogA.x * depth) : 0.0;\n  tau += a3dFogVolumesTau(u_cameraPosition, v, d);\n  float f = 1.0 - exp(-tau);\n  if (u_fogMode == 4.0) {\n    f = viewDepth >= 0.0 ? smoothstep(u_fogNear, u_fogFar, depth)\n      : clamp((d - u_fogNear) / (u_fogFar - u_fogNear), 0.0, 1.0);\n  }\n  return min(f, u_fogB.y);\n}\n\nfloat a3dFogAmount(vec3 worldPos) { return a3dFogAmount(worldPos, -1.0); }\n\nvec3 a3dFogInscatter(vec3 v) {\n  float g = u_fogB.w; float mu = dot(v, u_sunDirection);\n  float hg = (1.0 - g * g) / (12.5663706 * pow(1.0 + g * g - 2.0 * g * mu, 1.5));\n  return u_fogColor + u_sunColor * hg * u_fogB.z;\n}\n\nvec3 a3dApplyFogAtDepth(vec3 color, vec3 worldPos, float viewDepth) {\n  if (u_fogMode == 0.0) return color;\n  vec3 r = worldPos - u_cameraPosition; vec3 v = normalize(r);\n  if (u_fogMode == 5.0) { vec3 T = exp(-u_fogAbsorption * length(r)); return color * T + u_fogColor * (1.0 - T); }\n#if defined(FOG_VOLUMETRIC)\n  // Consumer contract: a FOG_VOLUMETRIC program defines a3dSampleFroxel()\n  // before this chunk. Forward programs never set FOG_VOLUMETRIC; the froxel\n  // volume is composited there by VolumetricFogPass apply (§8.7).\n  vec4 s = a3dSampleFroxel(worldPos);                          // rgb inscatter, a transmittance\n  color = color * s.a + s.rgb;                                 // near part from the volume\n#endif\n  float f = a3dFogAmount(worldPos, viewDepth);\n  // Mode 6 (legacy parity): the legacy formula has no sun inscatter — u_fogB.z\n  // is maxOpacity, NOT sunInscatter. Blend to the plain fog colour.\n  vec3 fogged = (u_fogMode == 6.0) ? u_fogColor : a3dFogInscatter(v);\n  return mix(color, fogged, f);\n}\nvec3 a3dApplyFog(vec3 color, vec3 worldPos) { return a3dApplyFogAtDepth(color, worldPos, -1.0); }\n#endif // A3D_PRD07_FOG_CHUNK\n";
 export declare const PRD07_FOG_SHADER_MARKER = "a3d_prd07_fog_v2";
 /**
  * #880 / T0-05 — `fragment:fog` call chunk (statements only, inside `main()`).
@@ -537690,6 +539408,8 @@ export declare const RUNTIME_QUALITY_LADDER: readonly [
     RuntimeQualityRungAllocation
 ];
 export interface RuntimeQualityGovernorOptions {
+    /** Budgeted moving p95 policy, or the original thermal policy if omitted. */
+    readonly policy?: "p95";
     /** Initial tier resolved at mount (`"ultra" | "high" | "medium" | "low"`). Default `"high"`. */
     readonly mountTier?: AuraQualityTier;
     /** Target frame budget in ms. Default `16.67` (`60 fps`, including mobile). */
@@ -537731,6 +539451,13 @@ export interface RuntimeQualityStepResult {
     readonly allocation: RuntimeQualityRungAllocation;
     readonly effectivePostTier: AuraQualityTier;
 }
+export interface RuntimeQualityDecision {
+    readonly timeMs: number;
+    readonly p95Ms: number;
+    readonly budgetMs: number;
+    readonly from: RuntimeQualityRung;
+    readonly to: RuntimeQualityRung;
+}
 export declare class RuntimeQualityGovernor {
     private readonly mountTier;
     private readonly budgetScale;
@@ -537744,6 +539471,12 @@ export declare class RuntimeQualityGovernor {
     private readonly stepUpCooldownMs;
     private readonly bounceWindowMs;
     private readonly firstBounceLockMs;
+    private readonly usesP95;
+    private readonly targetFrameMs;
+    private p95Samples;
+    private overWindows;
+    private underWindows;
+    private readonly decisionLog;
     private currentRung;
     private mountStartMs;
     private framesSeen;
@@ -537766,10 +539499,13 @@ export declare class RuntimeQualityGovernor {
     get rung(): RuntimeQualityRung;
     get vsyncLocked30Hz(): boolean;
     get allocation(): RuntimeQualityRungAllocation;
+    get decisions(): readonly RuntimeQualityDecision[];
     get effectivePostTier(): AuraQualityTier;
     effectiveCeilingRung(nowMs: number): RuntimeQualityRung;
     /** Notify the governor that page visibility resumed so resumption spikes are ignored. */
     notifyVisibilityResume(): void;
+    private resetBudgetWindows;
+    private sampleBudgetWindow;
     private unchangedResult;
     sample(input: RuntimeQualitySample): RuntimeQualityStepResult;
 }
@@ -537779,6 +539515,7 @@ export declare class RuntimeQualityGovernor {
  */
 export interface RuntimeQualityCanvasState {
     rung: RuntimeQualityRung;
+    decisions?: readonly RuntimeQualityDecision[];
     pinnedSampleCount?: 1 | 4;
     postTier?: AuraQualityTier;
     renderScale?: number;
@@ -541652,7 +543389,7 @@ export interface AuraApp {
     setPassUniform?(passName: string, key: string, value: number | readonly number[]): void;
     setQualityTier?(t: import("../../../../rendering/contracts/index.js").AuraQualityTier | "auto"): void;
     cutCamera?(): void;
-    precompile?(snapshotOrOptions?: AuraSceneSnapshot | AuraPrecompileOptions): Promise<AuraPrecompileResult>;
+    precompile?(snapshot?: AuraSceneSnapshot, options?: AuraPrecompileOptions): Promise<AuraPrecompileResult>;
     /** SR-05 (L7): three's WebGLRenderer.info — render counters + resource memory. */
     readonly info?: AuraRendererInfo;
     /** SC-04: WebXR session runtime (enter/exit, events, per-eye rendering). See `xr.button()`. */
@@ -542171,7 +543908,7 @@ export interface AuraComputeSurface {
     /** Encode and submit one compute pass. */
     dispatch(input: AuraComputeDispatchInput): AuraComputeDispatchResult;
     /** Dispatch with three u32 workgroup counts already resident in a GPU buffer. */
-    dispatchIndirect(input: AuraComputeIndirectDispatchInput): void;
+    dispatchIndirect?(input: AuraComputeIndirectDispatchInput): void;
     /** Resolves when all submitted compute work has finished. */
     idle(): Promise<void>;
     /** Destroy every buffer and retire every pipeline. Safe to call when nothing was ever bound. */
@@ -542181,9 +543918,9 @@ export interface AuraComputeSurface {
  * Build a compute surface. `backend` is read lazily so the message can name the
  * backend an app is actually running on.
  */
-export declare function createComputeSurface(backend?: () => string, selectedDevice?: () => AuraComputeDeviceSource | undefined): AuraComputeSurface;
+export declare function createComputeSurface(backend?: () => string, selectedDevice?: () => AuraComputeDeviceSource | undefined): AuraComputeSurface & Required<Pick<AuraComputeSurface, "dispatchIndirect">>;
 /** Module-level surface (`import { compute } from "@aura3d/engine"`); bind a WebGPU device before use. */
-export declare const compute: AuraComputeSurface;
+export declare const compute: AuraComputeSurface & Required<Pick<AuraComputeSurface, "dispatchIndirect">>;
 //# sourceMappingURL=compute.d.ts.map
 ```
 
@@ -543579,7 +545316,7 @@ export declare function createCornerFramedCamera(options?: {
  * frameCorners(portalCamera, [-1, 0, 0], [1, 0, 0], [-1, 2, 0]);
  * // Render the scene with portalCamera into the portal's texture.
  */
-export declare function frameCorners(camera: PerspectiveCamera, bottomLeftCorner: Readonly<Vec3>, bottomRightCorner: Readonly<Vec3>, topLeftCorner: Readonly<Vec3>, options?: boolean | FrameCornersOptions): void;
+export declare function frameCorners(camera: Pick<PerspectiveCamera, "near" | "far" | "aspect" | "fovYRadians" | "getViewBounds">, bottomLeftCorner: Readonly<Vec3>, bottomRightCorner: Readonly<Vec3>, topLeftCorner: Readonly<Vec3>, options?: boolean | FrameCornersOptions): void;
 /**
  * Camera helpers gathered in one object.
  *
@@ -544865,7 +546602,7 @@ export { clipping, AuraClipGroup } from "./nodes/clipping.js";
 export type { AuraClipPlane, AuraClipScope, AuraClipOptions, AuraGlobalClipOptions, AuraClipGroupSnapshot } from "./nodes/clipping.js";
 export { cameras } from "./nodes/cameras.js";
 export { xr } from "./xr/index.js";
-export type { AuraXRButtonHandle, AuraXRButtonOptions, AuraXRDeviceBridge, AuraXREnterResult, AuraXREventMap, AuraXREventName, AuraXREstimatedLight, AuraXREstimatedLightOptions, AuraXRFrameEvent, AuraXRLightEstimate, AuraXRLightTarget, AuraXRMode, AuraXRPoseEvent, AuraXRRuntime, AuraXRSceneHelperOptions, AuraXRSceneHelpers, AuraXRSessionInit, AuraXRSessionProvenance, AuraXRVisual } from "./xr/index.js";
+export type { AuraXRButtonHandle, AuraXRButtonOptions, AuraXRDeviceBridge, AuraXREnterResult, AuraXREventMap, AuraXREventName, AuraXREstimatedLight, AuraXREstimatedLightOptions, AuraXRFrameEvent, AuraXRLightEstimate, AuraXRLightTarget, AuraXRMode, AuraXRPoseEvent, AuraXRPlaneMeshOptions, AuraXRRuntime, AuraXRSceneHelperOptions, AuraXRSceneHelpers, AuraXRSessionInit, AuraXRSessionProvenance, AuraXRVisual } from "./xr/index.js";
 export type { AuraCubeCameraNode, AuraCubeCameraOptions } from "./nodes/cameras.js";
 export type { ChaseOptions, ChaseRig, ChasePose, ChaseTarget, ChaseOffset, ChaseLag, ChaseFovKick, ChaseShake, ChaseVec3 } from "./nodes/chaseCamera.js";
 export { surfaces } from "./nodes/surfaces.js";
@@ -564306,6 +566043,10 @@ export interface AuraMaterialSpec {
      */
     readonly side?: "front" | "back" | "double";
     readonly transmission?: number;
+    /** Diffuse backlighting, independent from specular transmission (0..1). */
+    readonly diffuseTransmission?: number;
+    /** Linear RGB tint of the light scattered through the surface. */
+    readonly diffuseTransmissionColor?: readonly [number, number, number];
     readonly clearcoat?: number;
     readonly clearcoatRoughness?: number;
     readonly thickness?: number;
@@ -565502,6 +567243,7 @@ export interface AuraRendererDiagnosticReport {
     readonly backendSelection?: AuraBackendSelectionDiagnostics;
     /** Skipped forward draws from the latest render, with a bounded list of the affected draws. */
     readonly pendingProgramDraws?: RenderDeviceDiagnostics["pendingProgramDraws"];
+    readonly runtimeQuality?: Pick<import("../../../rendering/index.js").RuntimeQualityCanvasState, "rung" | "decisions">;
     /** Latest whole-frame CPU/GPU timing from the mounted renderer's inspector. */
     readonly frameTiming?: AuraRendererFrameTiming;
     /**
@@ -566833,7 +568575,8 @@ export interface AuraDiagnostics {
     readonly quality?: unknown;
     readonly appliedLook?: import("../../contracts/diagnostics.js").AppliedLookReport;
     readonly frameTiming?: unknown;
-    readonly look?: import("../../contracts/looks.js").AuraLookDiagnostics;
+    readonly look?: unknown;
+    readonly lookDiagnostics?: import("../../contracts/looks.js").AuraLookDiagnostics;
     readonly degradations?: readonly import("../../contracts/compiler.js").AuraDegradation[];
     readonly compiledFeatures?: readonly string[];
     readonly qrFlags?: readonly string[];
@@ -567195,6 +568938,10 @@ export interface AuraBatchedNode extends AuraTransformSpec {
     readonly geometries?: readonly (AuraBuiltinPrimitive | AuraCustomGeometrySpec)[];
     readonly instances?: readonly AuraTransformSpec[];
     readonly instanceColors?: readonly AuraColor[];
+    /** Whether live batch members are sorted before submission (three.js `BatchedMesh.sortObjects`, default `true`). */
+    readonly sortObjects?: boolean;
+    /** Whether each member is frustum-culled individually (three.js `BatchedMesh.perObjectFrustumCulled`, default `true`). */
+    readonly perObjectFrustumCulled?: boolean;
     readonly visible?: boolean;
     readonly runtime?: AuraRuntimeNodeSpec;
 }
@@ -573138,7 +574885,7 @@ import type { AppliedLookReport } from "./diagnostics.js";
 import type { AuraDirectionalShadowOptions } from "./lighting.js";
 import type { AuraHeightFogSpec } from "./atmosphere.js";
 import type { AuraPostPresetId } from "./post.js";
-export type AuraStudioLookId = "product-studio" | "character-showcase" | "arena-fight" | "neon-arcade";
+export type AuraStudioLookId = "product-studio" | "character-showcase" | "arena-fight" | "neon-arcade" | "portrait" | "cinematic" | "illustrated";
 export type AuraLookId = AuraBiomeId | AuraStudioLookId;
 /**
  * GU47 E-A: the typed HDRI catalogue. Each id is the corpus or library file stem without its size suffix and ships as
@@ -576447,6 +578194,8 @@ export interface GLTFMorphTargetAsset {
     readonly positions: readonly (readonly [number, number, number])[];
     readonly normals: readonly (readonly [number, number, number])[];
     readonly tangents: readonly (readonly [number, number, number])[];
+    /** Per-vertex RGB or RGBA color deltas (`COLOR_0` morph target attribute). */
+    readonly colors?: readonly (readonly [number, number, number] | readonly [number, number, number, number])[];
 }
 /** Size and local-space bounding box of one mesh primitive. `indexCount` is 0 for a primitive without indices. */
 export interface GLTFGeometryAsset {
@@ -584269,11 +586018,12 @@ export interface AuraLookV0Expansion {
 /** §7.1 — one look preset record. Frozen; agents can print it via describe(). */
 export interface AuraLookPreset {
     readonly id: AuraLookId;
+    readonly version: 1;
     readonly category: "outdoor" | "interior" | "studio" | "night" | "space" | "underwater";
     /** Non-null → v1 delegates entirely to the C-26 biome rig. */
     readonly biome: AuraBiomeId | null;
     /** Used only when the biome rig has no post spec. */
-    readonly post: AuraPostPresetId;
+    readonly post?: AuraPostPresetId;
     readonly framing: {
         readonly subjectHeightFraction: readonly [number, number];
     };
@@ -584286,7 +586036,7 @@ export interface AuraLookPreset {
     readonly v0: AuraLookV0Expansion;
 }
 /**
- * The 15 v0 looks. Lane-chosen v0 values (T1.1): outdoor ids use
+ * Lane-chosen v0 values (T1.1): outdoor ids use
  * autumn_field_puresky_1k, key elevation 48° azimuth 35°, shadow on, fog colour
  * = horizon; golden-hour uses kloppenheim_06_puresky_1k at 12°; studio ids use
  * studio_small_08_1k; night-city/space/underwater/polar-night have hdri null and
@@ -584308,6 +586058,9 @@ export declare const lookPresets: {
     "character-showcase": AuraLookPreset;
     "arena-fight": AuraLookPreset;
     "neon-arcade": AuraLookPreset;
+    portrait: AuraLookPreset;
+    cinematic: AuraLookPreset;
+    illustrated: AuraLookPreset;
 };
 export declare const lookPresetIds: readonly AuraLookId[];
 //# sourceMappingURL=lookPresets.d.ts.map
@@ -586143,6 +587896,8 @@ export interface AuraGeometryMorphTargetSpec {
     readonly normals?: Float32Array | readonly number[];
     /** Optional per-vertex tangent deltas, packed as xyz components. */
     readonly tangents?: Float32Array | readonly number[];
+    /** Optional per-vertex RGB (3 per vertex) or RGBA (4 per vertex) color deltas. */
+    readonly colors?: Float32Array | readonly number[];
 }
 /** Typed components accepted for a custom vertex attribute. */
 export type AuraCustomVertexAttributeData = Float32Array | Int8Array | Uint8Array | Int16Array | Uint16Array | Int32Array | Uint32Array | readonly number[];
@@ -589251,6 +591006,7 @@ export declare function audioWaveformPeakRange(waveform: AudioWaveformData): {
 ### `./dist/audio/AudioContextManager.d.ts`
 
 ```ts
+import { type AudioContextRouteChange } from "./audioContextRoutes.js";
 export type AudioContextState = "locked" | "running" | "suspended" | "closed";
 export interface AudioContextLike {
     readonly state: AudioContextState | string;
@@ -589302,7 +591058,7 @@ export interface AirplayKeepaliveBridge {
 export declare class AudioContextManager {
     private readonly options;
     /** @internal Builds and installs an owning AudioSystem's replacement route. */
-    private readonly replaceManagedRoutes?;
+    private readonly prepareManagedRoutes?;
     private static sharedInstance;
     /** Shared page-wide `AudioContextManager` so multiple SFX/music subsystems share one `AudioContext`. */
     static shared(options?: AudioContextManagerOptions): AudioContextManager;
@@ -589348,7 +591104,7 @@ export declare class AudioContextManager {
     private readonly handleStateChange;
     constructor(options?: AudioContextManagerOptions, 
     /** @internal Builds and installs an owning AudioSystem's replacement route. */
-    replaceManagedRoutes?: ((context: AudioContextLike) => void) | undefined);
+    prepareManagedRoutes?: ((context: AudioContextLike, ports: Map<AudioNode, AudioNode>) => AudioContextRouteChange) | undefined);
     private ensureAudioSession;
     private ensurePlaybackRouting;
     private pauseAirplayBridge;
@@ -589356,9 +591112,11 @@ export declare class AudioContextManager {
     get context(): AudioContextLike;
     /**
      * Replace the managed context with one supplied by the caller. State
-     * tracking and visibility handling move to the borrowed context. Nodes
-     * built on the previous context keep using it. On disposal, the manager
-     * closes any context it created and leaves supplied contexts with their callers.
+     * tracking, visibility handling, and Aura audio sources and emitters on
+     * the previous context move together. Incompatible borrowed nodes or
+     * media-element inputs reject the switch without changing the old graph.
+     * Raw Web Audio nodes cannot be moved; reacquire exposed Aura nodes after
+     * a successful switch. On disposal the manager closes only its own context.
      *
      * @example
      * import { AudioContextManager, type AudioContextLike } from "@aura3d/engine/audio";
@@ -589450,13 +591208,15 @@ export declare class AudioListener {
     position: Vec3Like;
     forward: Vec3Like;
     up: Vec3Like;
-    private readonly context?;
+    private context?;
+    private untrack?;
     private masterGain?;
     private masterVolumeRef;
     private masterFilter?;
     private lastTransformTime?;
     private timeDeltaRef;
     constructor(options?: AudioListenerOptions);
+    private trackContext;
     /**
      * The master input: connect sounds here (or pass `listener` to `AudioSource`
      * / `PositionalEmitter`) so the master volume and master filter apply to
@@ -589640,7 +591400,7 @@ export declare class AudioMixer {
         readonly errors?: readonly string[];
     }): AudioMixerEvidence;
     /** @internal Rebuild a mixer's managed bus routes in another context. */
-    copyToContext(context: AudioContextLike): AudioMixer;
+    copyToContext(context: AudioContextLike, ports?: Map<AudioNode, AudioNode>): AudioMixer;
     dispose(): void;
 }
 export interface AudioMixerBusEvidence {
@@ -589688,6 +591448,7 @@ export declare function createAudioMixerEvidence(mixer: AudioMixer, options?: {
 ```ts
 import type { AudioClip } from "./AudioClip.js";
 import type { AudioContextLike } from "./AudioContextManager.js";
+import { type AudioContextRouteChange } from "./audioContextRoutes.js";
 /** What feeds an `AudioSource`: a decoded clip, or an input the source does not transport. */
 export type AudioSourceInputKind = "empty" | "buffer" | "media-element" | "media-stream" | "node";
 export type AudioSourceState = "idle" | "playing" | "paused" | "stopped";
@@ -589763,10 +591524,11 @@ export interface AudioSourceOptions {
 }
 /** A reusable decoded-buffer voice. It does not own or close its context, destination or clip. */
 export declare class AudioSource {
-    private readonly options;
+    private options;
     clip?: AudioClip;
-    readonly gain: GainNode;
-    private readonly destination;
+    private gainRef;
+    private destination;
+    private untrack?;
     private stateRef;
     private node?;
     private activeClip?;
@@ -589794,6 +591556,7 @@ export declare class AudioSource {
     private rateAutomated;
     private filtersRef;
     private external?;
+    private stream?;
     private inputKindRef;
     /**
      * Start playing whenever a clip is assigned with `setClip`.
@@ -589821,7 +591584,11 @@ export declare class AudioSource {
      * source.onEnded = () => nextTrack();
      */
     onEnded?: () => void;
-    constructor(options: AudioSourceOptions);
+    constructor(options: AudioSourceOptions, trackContext?: boolean);
+    get gain(): GainNode;
+    private trackContext;
+    /** @internal Prepare a replacement voice without touching the current graph. */
+    prepareContextChange(context: AudioContextLike, ports: ReadonlyMap<AudioNode, AudioNode>, output?: AudioNode): AudioContextRouteChange;
     /**
      * False when the input is a media element, a media stream or an external
      * node: `play()`, `pause()` and `stop()` then leave the input alone, because
@@ -590000,6 +591767,7 @@ export declare class AudioSource {
     fade(from: number, to: number, durationSeconds: number): void;
     setVolume(value: number): void;
     dispose(): void;
+    private bindEnded;
     /** First node of the path into the gain: the first filter, or the gain itself. */
     private chainHead;
     private filterLinks;
@@ -590230,9 +591998,10 @@ export interface PositionalEmitterEvidence {
 export declare class PositionalEmitter {
     private readonly options;
     readonly source: AudioSource;
-    readonly spatial: SpatialAudio | undefined;
-    private readonly filter;
-    private readonly spatializationError?;
+    private spatialRef;
+    private filter;
+    private spatializationError?;
+    private untrack?;
     private readonly baseVolume;
     private positionRef;
     private velocityRef;
@@ -590249,6 +592018,9 @@ export declare class PositionalEmitter {
     private authoredRate;
     private appliedRate;
     constructor(options: PositionalEmitterOptions);
+    get spatial(): SpatialAudio | undefined;
+    private createSpatialRoute;
+    private trackContext;
     /**
      * Direction of the cone axis.
      *
@@ -595222,7 +596994,7 @@ export type { PointerCaptureTargetLike, TouchActionStyleLike, TouchActionTargetL
 export { VirtualTouchJoystick, sampleVirtualTouchJoystickFixture } from "./VirtualTouchControls.js";
 export type { VirtualJoystickConfig, VirtualTouchJoystickSnapshot, VirtualTouchPoint } from "./VirtualTouchControls.js";
 export { WebXRSessionController } from "./WebXRSessionController.js";
-export type { A3DXRFrameLike, A3DXRDepthSensingOptions, A3DXRDepthInformationLike, A3DXREventLike, A3DXRHandedness, A3DXRHandLike, A3DXRHitTestResultLike, A3DXRHitTestSourceLike, A3DXRInputSourceLike, A3DXRJointSample, A3DXRLightEstimateLike, A3DXRNumericArray, A3DXRPlaneLike, A3DXRPointLike, A3DXRPoseLike, A3DXRReferenceSpaceLike, A3DXRReferenceSpaceType, A3DXRSessionInit, A3DXRSessionLike, A3DXRSessionMode, A3DXRSystemLike, A3DXRTransformLike, A3DXRViewerPoseLike, A3DXRViewLike, A3DXRViewportLike, A3DXRWebGLLayerLike, WebXRCameraSample, WebXRCapabilityReport, WebXRControllerSample, WebXRDepthSample, WebXRFrameSample, WebXRHandSample, WebXRHitTestSample, WebXRJointSample, WebXRLightSample, WebXRPlaneSample, WebXRSessionControllerOptions, WebXRSessionStartResult } from "./WebXRSessionController.js";
+export type { A3DXRFrameLike, A3DXRDepthSensingOptions, A3DXRDepthInformationLike, A3DXREventLike, A3DXRHandedness, A3DXRHandLike, A3DXRHitTestResultLike, A3DXRHitTestSourceLike, A3DXRInputSourceLike, A3DXRJointSample, A3DXRLightEstimateLike, A3DXRNumericArray, A3DXRPlaneLike, A3DXRPointLike, A3DXRPoseLike, A3DXRReferenceSpaceLike, A3DXRReferenceSpaceType, A3DXRSessionInit, A3DXRSessionLike, A3DXRSessionMode, A3DXRSystemLike, A3DXRTransformLike, A3DXRViewerPoseLike, A3DXRViewLike, A3DXRViewportLike, A3DXRWebGLLayerLike, WebXRCameraSample, A3DXRAnchorLike, WebXRAnchorHandle, WebXRAnchorSample, WebXRCapabilityReport, WebXRControllerSample, WebXRDepthSample, WebXRFrameSample, WebXRHandSample, WebXRHitTestSample, WebXRJointSample, WebXRLightSample, WebXRPlaneSample, WebXRSessionControllerOptions, WebXRSessionStartResult } from "./WebXRSessionController.js";
 export * from "./GamepadInput.js";
 export * from "./GestureControls.js";
 //# sourceMappingURL=index.d.ts.map
@@ -596215,6 +597987,7 @@ export interface A3DXRFrameLike {
     }) | null | undefined;
     getViewerPose?(referenceSpace: unknown): A3DXRViewerPoseLike | null | undefined;
     readonly detectedPlanes?: Iterable<A3DXRPlaneLike>;
+    readonly trackedAnchors?: Iterable<A3DXRAnchorLike>;
     getDepthInformation?(view: A3DXRViewLike): A3DXRDepthInformationLike | null | undefined;
     getLightEstimate?(probe: unknown): A3DXRLightEstimateLike | null | undefined;
 }
@@ -596227,6 +598000,11 @@ export interface A3DXRHitTestResultLike {
     readonly position?: A3DXRPointLike;
     readonly normal?: A3DXRPointLike;
     getPose?(baseSpace: unknown): A3DXRPoseLike | null | undefined;
+    createAnchor?(): Promise<A3DXRAnchorLike>;
+}
+export interface A3DXRAnchorLike {
+    readonly anchorSpace: unknown;
+    delete(): void;
 }
 export interface A3DXRPoseLike {
     readonly transform?: A3DXRTransformLike;
@@ -596275,6 +598053,11 @@ export interface WebXRControllerSample {
     readonly triggerPressed: boolean;
     readonly squeezePressed: boolean;
     readonly primaryValue: number;
+    readonly buttons?: readonly {
+        readonly value: number;
+        readonly pressed: boolean;
+        readonly touched: boolean;
+    }[];
     readonly axes: readonly number[];
     readonly targetRayMatrix: readonly number[] | null;
     readonly gripMatrix: readonly number[] | null;
@@ -596332,6 +598115,15 @@ export interface WebXRControllerSample {
 export interface WebXRHitTestSample {
     readonly position: readonly [number, number, number];
     readonly normal: readonly [number, number, number];
+    readonly matrix?: readonly number[];
+}
+export interface WebXRAnchorHandle {
+    readonly id: number;
+    delete(): void;
+}
+export interface WebXRAnchorSample {
+    readonly id: number;
+    readonly matrix: readonly number[] | null;
 }
 export interface WebXRJointSample {
     readonly position: readonly [number, number, number] | null;
@@ -596370,6 +598162,7 @@ export interface WebXRDepthSample {
     readonly texture: unknown | null;
     readonly textureType: string | null;
     readonly imageIndex: number | null;
+    readonly dataFormat?: A3DXRSessionLike["depthDataFormat"];
 }
 export interface WebXRLightSample {
     readonly direction: readonly [number, number, number] | null;
@@ -596398,6 +598191,7 @@ export interface WebXRFrameSample {
     readonly hands: readonly WebXRHandSample[];
     readonly camera: WebXRCameraSample;
     readonly planes: readonly WebXRPlaneSample[];
+    readonly anchors?: readonly WebXRAnchorSample[];
     readonly depth: readonly WebXRDepthSample[];
     readonly light: WebXRLightSample | null;
     readonly capabilities: WebXRCapabilityReport;
@@ -596432,6 +598226,9 @@ export declare class WebXRSessionController {
     private nextSourceId;
     private readonly planeIds;
     private nextPlaneId;
+    private nextAnchorId;
+    private readonly anchors;
+    private readonly hits;
     private generation;
     private starting;
     private disposed;
@@ -596468,6 +598265,9 @@ export declare class WebXRSessionController {
     private releaseLease;
     start(): Promise<WebXRSessionStartResult>;
     private clearOwned;
+    private deleteAnchor;
+    /** Create an anchor from a hit on the current native frame, while the frame is active. */
+    createAnchor(hit: WebXRHitTestSample): Promise<WebXRAnchorHandle>;
     sampleFrame(frame?: A3DXRFrameLike, hitTestSource?: unknown, gpuDepth?: (view: A3DXRViewLike) => A3DXRDepthInformationLike | null | undefined): WebXRFrameSample;
     end(): Promise<void>;
     dispose(): Promise<void>;
@@ -600336,6 +602136,10 @@ export declare function productionPrimitiveSpecularOptions(spec: AuraPrimitiveNo
     specularColorFactor?: readonly [number, number, number];
     dispersion?: number;
 } | undefined;
+export declare function productionPrimitiveDiffuseTransmissionOptions(spec: AuraPrimitiveNode["material"]): {
+    diffuseTransmissionFactor: number;
+    diffuseTransmissionColorFactor?: readonly [number, number, number];
+} | undefined;
 /** glTF MASK semantics: `alphaCutoff` (default 0.5) discards below it; `alphaCutoff` alone implies mask. */
 export declare function productionPrimitiveAlphaCutoff(node: AuraPrimitiveNode): number;
 /**
@@ -602980,6 +604784,8 @@ import { createAuraXRRuntime } from "./xrRuntime.js";
 import { attachXRSceneHelpers, createXRSceneHelpers } from "./XRSceneHelpers.js";
 import { createXRInputRig } from "./XRInputRig.js";
 import { attachXREstimatedLight, createXREstimatedLight } from "./XREstimatedLight.js";
+import { attachXRPlaneMeshes } from "./XRPlaneMeshes.js";
+import { readXRDepthMeters } from "./xrDepth.js";
 /**
  * threejs-parity SC-04: WebXR entry points. `xr.button()` is three's
  * `VRButton`/`ARButton`; `app.xr` is the session runtime. The unit suite uses fake
@@ -602991,6 +604797,31 @@ export declare const xr: Readonly<{
     createRuntime: typeof createAuraXRRuntime;
     createSceneHelpers: typeof createXRSceneHelpers;
     attachSceneHelpers: typeof attachXRSceneHelpers;
+    /**
+     * Draw detected AR planes as mutable meshes, updated before the scene renders.
+     *
+     * @example
+     * import { createAuraApp, scene, xr } from "@aura3d/engine";
+     *
+     * const app = createAuraApp(document.querySelector("canvas")!, { scene: scene() });
+     * xr.attachPlaneMeshes(app.xr!, { nodes: app.nodes });
+     * await app.xr!.enter("immersive-ar", { planeDetection: true });
+     */
+    attachPlaneMeshes: typeof attachXRPlaneMeshes;
+    /**
+     * Query calibrated CPU depth at normalized WebXR view coordinates (top-left origin).
+     * Returns null for invalid or missing samples, including GPU-only depth.
+     *
+     * @example
+     * import { createAuraApp, scene, xr } from "@aura3d/engine";
+     *
+     * const app = createAuraApp(document.querySelector("canvas")!, { scene: scene() });
+     * app.xr?.on("pose", (event) => {
+     *   if (!event) return;
+     *   for (const eye of event.sample.depth) console.log(eye.eye, xr.readDepthMeters(eye, 0.5, 0.5));
+     * });
+     */
+    readDepthMeters: typeof readXRDepthMeters;
     /**
      * Scene nodes that follow the XR controllers and hands: a grip node and a
      * target-ray node per controller and 25 joint nodes per hand, with optional
@@ -603046,10 +604877,12 @@ export { createAuraXRRuntime } from "./xrRuntime.js";
 export type { AuraXRLayerConstructor, AuraXRLayerInit, AuraXRRuntimeOptions, AuraXRWebGLBindingConstructor } from "./xrRuntime.js";
 export { attachXRSceneHelpers, createXRSceneHelpers } from "./XRSceneHelpers.js";
 export type { AuraXRSceneHelperOptions, AuraXRSceneHelpers, AuraXRVisual } from "./XRSceneHelpers.js";
+export type { AuraXRPlaneMeshOptions } from "./XRPlaneMeshes.js";
+export type { AuraXRHandSkin } from "./XRHandSkin.js";
 export { createXRInputRig, XR_HAND_JOINT_NAMES } from "./XRInputRig.js";
 export { attachXREstimatedLight, createXREstimatedLight, resolveXRLightEstimate } from "./XREstimatedLight.js";
 export type { AuraXREstimatedLight, AuraXREstimatedLightOptions, AuraXRLightEstimate, AuraXRLightTarget } from "./XREstimatedLight.js";
-export type { AuraXRControllerModelOptions, AuraXRHandJointName, AuraXRHandModelOptions, AuraXRInputEvent, AuraXRInputRig, AuraXRInputRigOptions, AuraXRInputSlot, AuraXRInputSlotEventMap, AuraXRNodeRegistryLike, AuraXRPointerOptions } from "./XRInputRig.js";
+export type { AuraXRControllerModelOptions, AuraXRControllerProfile, AuraXRControllerResponse, AuraXRHandJointName, AuraXRHandModelOptions, AuraXRInputEvent, AuraXRInputRig, AuraXRInputRigOptions, AuraXRInputSlot, AuraXRInputSlotEventMap, AuraXRNodeRegistryLike, AuraXRPointerOptions } from "./XRInputRig.js";
 export { createXRButton } from "./xrButton.js";
 export type { AuraXRButtonDocumentLike, AuraXRButtonElementLike, AuraXRButtonHandle, AuraXRButtonLabels, AuraXRButtonOptions, AuraXRButtonState } from "./xrButton.js";
 export { applyXRViewOverride, getXRViewCamera, setXRViewCamera } from "./xrViewOverride.js";
@@ -603177,16 +605010,55 @@ export declare function createXRSceneHelpers(options?: AuraXRSceneHelperOptions)
  * end; a subsequent pose recreates tracked visuals.
  */
 export declare function attachXRSceneHelpers(runtime: AuraXRRuntime, options?: AuraXRSceneHelperOptions): AuraXRSceneHelpers;
+export declare function quaternionFromMatrix(m: readonly number[]): readonly [number, number, number, number];
+export declare function quaternionToEuler(q: readonly [number, number, number, number]): readonly [number, number, number];
 //# sourceMappingURL=XRSceneHelpers.d.ts.map
+```
+
+### `./dist/engine/agent-api/xr/XRPlaneMeshes.d.ts`
+
+```ts
+import type { AuraMaterialSpec } from "../nodes/types.js";
+import type { AuraXRNodeRegistryLike } from "./XRInputRig.js";
+import { type AuraXRSceneHelpers } from "./XRSceneHelpers.js";
+import type { AuraXRRuntime } from "./types.js";
+export interface AuraXRPlaneMeshOptions {
+    readonly nodes: AuraXRNodeRegistryLike;
+    readonly id?: string;
+    readonly material?: AuraMaterialSpec;
+}
+export declare function attachXRPlaneMeshes(runtime: AuraXRRuntime, options: AuraXRPlaneMeshOptions): AuraXRSceneHelpers;
+//# sourceMappingURL=XRPlaneMeshes.d.ts.map
+```
+
+### `./dist/engine/agent-api/xr/XRHandSkin.d.ts`
+
+```ts
+import type { AnimationPose } from "../../../animation/index.js";
+import type { WebXRHandSample } from "../../../input/index.js";
+import type { AuraAssetRef } from "../nodes/types.js";
+import type { AuraXRHandJointName } from "./XRInputRig.js";
+export interface AuraXRHandSkin {
+    /** A metre-scale skinned GLB in the XR hand joint coordinate convention. */
+    readonly asset: AuraAssetRef<"model">;
+    /** Exact GLB bone names and their parent joint. Omit parent for a bone rooted in reference space. */
+    readonly bones: Readonly<Partial<Record<AuraXRHandJointName, {
+        readonly name: string;
+        readonly parent?: AuraXRHandJointName;
+    }>>>;
+}
+export declare function resolveXRHandSkinPose(skin: AuraXRHandSkin, hand: WebXRHandSample): AnimationPose | undefined;
+//# sourceMappingURL=XRHandSkin.d.ts.map
 ```
 
 ### `./dist/engine/agent-api/xr/XRInputRig.d.ts`
 
 ```ts
 import type { A3DXRHandedness, A3DXRInputSourceLike, WebXRControllerSample, WebXRFrameSample } from "../../../input/index.js";
-import type { AuraNodeBuilder } from "../nodes/builder.js";
-import type { AuraColor, AuraRuntimeNodeHandle, AuraSceneNode } from "../nodes/types.js";
+import { AuraNodeBuilder } from "../nodes/builder.js";
+import type { AuraColor, AuraRuntimeNodeHandle, AuraSceneNode, AuraVec3 } from "../nodes/types.js";
 import type { AuraXRRuntime } from "./types.js";
+import { type AuraXRHandSkin } from "./XRHandSkin.js";
 /**
  * The 25 hand joints of the WebXR Hand Input specification, in specification order.
  * Also available as `xr.handJointNames`.
@@ -603281,6 +605153,20 @@ export interface AuraXRInputSlotEventMap {
 export interface AuraXRControllerModelOptions {
     readonly color?: AuraColor;
 }
+export interface AuraXRControllerProfile {
+    /** Build a scene subtree from admitted assets. Give its response nodes runtime ids derived from id. */
+    readonly build: (id: string, handedness: A3DXRHandedness) => AuraSceneNode | AuraNodeBuilder<AuraSceneNode>;
+    readonly responses?: readonly AuraXRControllerResponse[];
+}
+export interface AuraXRControllerResponse {
+    /** Suffix of the response node id, relative to the profile model id. Omit to target the model root. */
+    readonly node?: string;
+    readonly input: "axis" | "button" | "pressed" | "touched";
+    readonly index: number;
+    readonly position?: readonly [AuraVec3, AuraVec3];
+    readonly rotation?: readonly [AuraVec3, AuraVec3];
+    readonly visibleWhenActive?: boolean;
+}
 /**
  * Choices for the default pointer ray.
  *
@@ -603334,10 +605220,14 @@ export interface AuraXRInputRigOptions {
      * the user's actual device. Defaults to false.
      */
     readonly controllerModels?: boolean | AuraXRControllerModelOptions;
+    /** Authored models keyed by WebXR profile id, matched in the browser's preference order. */
+    readonly controllerProfiles?: Readonly<Record<string, AuraXRControllerProfile>>;
     /** Put a thin ray along -Z under each target-ray node. Defaults to false. */
     readonly pointers?: boolean | AuraXRPointerOptions;
     /** Put a sphere on every hand joint, sized by the joint's reported radius. Defaults to false. */
     readonly handModels?: boolean | AuraXRHandModelOptions;
+    /** Optional skinned GLBs driven by local joint transforms. Sphere models remain a fallback when enabled. */
+    readonly handSkins?: Readonly<Partial<Record<"left" | "right", AuraXRHandSkin>>>;
     /** Distance in metres between thumb tip and index finger tip below which a pinch starts. Defaults to 0.015. */
     readonly pinchDistance?: number;
 }
@@ -603624,7 +605514,7 @@ export declare function resolveXRView(view: A3DXRViewLike, viewport: {
 ### `./dist/engine/agent-api/xr/types.d.ts`
 
 ```ts
-import type { A3DXRDepthSensingOptions, A3DXRInputSourceLike, A3DXRTransformLike, WebXRFrameSample } from "../../../input/index.js";
+import type { A3DXRDepthSensingOptions, A3DXRInputSourceLike, A3DXRTransformLike, WebXRAnchorHandle, WebXRFrameSample, WebXRHitTestSample } from "../../../input/index.js";
 export type AuraXRMode = "inline" | "immersive-vr" | "immersive-ar";
 export type AuraXREventName = keyof AuraXREventMap;
 export type AuraXRSessionProvenance = "injected" | "navigator";
@@ -603634,12 +605524,18 @@ export interface AuraXRSessionInit {
     readonly referenceSpace?: "viewer" | "local" | "local-floor" | "bounded-floor" | "unbounded";
     /** Whether to request a hit-test source in viewer space. */
     readonly hitTest?: boolean;
+    /** Request detected plane polygons and poses. */
+    readonly planeDetection?: boolean;
+    /** Request native anchors. Also request hitTest to place anchors from a hit. */
+    readonly anchors?: boolean;
     /** Whether to request an estimated-light probe. */
     readonly lightEstimation?: boolean;
     /** Requested fixed foveation, between 0 and 1. Unavailable support is reported as a warning. */
     readonly foveation?: number;
     /** Request WebXR Layers composition when the renderer supports it. */
     readonly layers?: boolean;
+    /** Preferred presentation path. Unsupported preferences retain WebGL stereo or the existing flat renderer. */
+    readonly presentation?: "webgl-stereo" | "webgl-multiview" | "webgpu";
     /** Requests depth sensing with an explicit CPU/GPU usage and data-format preference. */
     readonly depthSensing?: A3DXRDepthSensingOptions;
 }
@@ -603699,18 +605595,25 @@ export interface AuraXREnterResult {
     readonly message?: string;
     readonly warnings: readonly string[];
     readonly provenance?: AuraXRSessionProvenance;
+    readonly presentation?: {
+        readonly requested: NonNullable<AuraXRSessionInit["presentation"]>;
+        readonly active: "webgl-stereo" | "flat";
+        readonly fallbackReason?: string;
+    };
     readonly capabilities?: {
         readonly hitTest: boolean;
         readonly lightEstimation: boolean;
         readonly foveation: boolean;
         readonly layers: boolean;
         readonly depthSensing: "not-requested" | "unavailable" | "unknown" | "cpu-optimized" | "gpu-optimized";
+        readonly enabledFeatures?: readonly string[];
     };
 }
 export interface AuraXRFrameEvent {
     /** XR high-resolution time in milliseconds. */
     readonly time: number;
     readonly viewCount: number;
+    /** Completion sample, without borrowed GPU depth textures. */
     readonly sample: WebXRFrameSample;
     readonly provenance: AuraXRSessionProvenance;
 }
@@ -603723,8 +605626,11 @@ export interface AuraXRFrameEvent {
 export interface AuraXRPoseEvent {
     /** XR high-resolution time in milliseconds. */
     readonly time: number;
+    /** Native GPU depth textures are borrowed only during this synchronous event. */
     readonly sample: WebXRFrameSample;
     readonly provenance: AuraXRSessionProvenance;
+    /** Call synchronously from the pose handler with a hit from this sample. The result's id matches subsequent anchor poses. */
+    readonly createAnchor?: (hit: WebXRHitTestSample) => Promise<WebXRAnchorHandle>;
 }
 export interface AuraXREventMap {
     readonly sessionstart: {
@@ -603734,7 +605640,7 @@ export interface AuraXREventMap {
     readonly sessionend: {
         readonly mode: AuraXRMode;
     };
-    readonly pose: AuraXRPoseEvent;
+    readonly pose?: AuraXRPoseEvent;
     readonly frame: AuraXRFrameEvent;
     readonly error: {
         readonly code: string;
@@ -603772,7 +605678,7 @@ export interface AuraXREventMap {
 export interface AuraXRRuntime {
     readonly isPresenting: boolean;
     readonly mode: AuraXRMode | null;
-    /** The most recent frame's controller, hand and pose sample; null before the first frame and after a reference-space reset until a new frame is sampled. */
+    /** Latest controller, hand and pose sample (without borrowed GPU textures). Null before the first frame or after a reference-space reset. */
     readonly lastSample: WebXRFrameSample | null;
     isSupported(mode?: AuraXRMode): Promise<boolean>;
     enter(mode?: AuraXRMode, init?: AuraXRSessionInit): Promise<AuraXREnterResult>;
@@ -605607,9 +607513,9 @@ import { AuraNodeBuilder } from "./builder.js";
 import type { AuraBatchedNode, AuraColor, AuraMaterialSpec, AuraRuntimeNodeHandle } from "./types.js";
 import { BatchedMeshState } from "./batchedState.js";
 export { BatchedMeshState, batchedStateFor, batchedStateForNode, registerBatchedState } from "./batchedState.js";
-export type { AuraBatchedGeometryInput, AuraBatchedMemberReference, AuraBatchedMemberTarget, AuraBatchedMeshMode } from "./batchedState.js";
+export type { AuraBatchedGeometryInput, AuraBatchedMemberReference, AuraBatchedMemberTarget, AuraBatchedMeshMode, AuraBatchedSortCamera, AuraBatchedSortEntry, AuraBatchedSortFunction, AuraInstanceLodConfig, AuraInstanceLodLevel, AuraInstanceMorphInput, AuraInstanceMorphOutput, AuraResolvedInstanceLodLevel } from "./batchedState.js";
 export { registerBatchedDrawShader } from "../../../rendering/index.js";
-import type { AuraBatchedGeometryInput, AuraBatchedMemberTarget, AuraBatchedMeshMode } from "./batchedState.js";
+import type { AuraBatchedGeometryInput, AuraBatchedMemberTarget, AuraBatchedMeshMode, AuraBatchedSortCamera, AuraBatchedSortFunction, AuraInstanceLodConfig, AuraInstanceMorphInput, AuraInstanceMorphOutput, AuraResolvedInstanceLodLevel } from "./batchedState.js";
 export interface AuraBatchedEmitReport {
     readonly mode: "multi-draw" | "loop" | "instanced";
     readonly geometries: number;
@@ -605623,12 +607529,7 @@ export declare function resolveBatchedMode(state: BatchedMeshState, node: AuraBa
     readonly mode: "multi-draw" | "loop" | "instanced";
     readonly fallbackReason?: string;
 };
-/**
- * Build logical items and keep the optional packed generation alive. The
- * caller owns the returned lease until all backend work has completed, or must
- * release it immediately when the items are discarded or submission fails.
- */
-export declare function createBatchedLoopItems(state: BatchedMeshState, node: AuraBatchedNode, nodeWorld: ArrayLike<number>, material: RenderItem["material"], mountOwner?: object, readLiveNodeWorld?: () => ArrayLike<number> | undefined, allowUnpackedFallback?: boolean, submissionIntent?: "loop" | "multi-draw"): {
+export declare function createBatchedLoopItems(state: BatchedMeshState, node: AuraBatchedNode, nodeWorld: ArrayLike<number>, material: RenderItem["material"], mountOwner?: object, readLiveNodeWorld?: () => ArrayLike<number> | undefined, allowUnpackedFallback?: boolean, submissionIntent?: "loop" | "multi-draw", sortCamera?: AuraBatchedSortCamera): {
     readonly items: readonly RenderItem[];
     readonly lease?: PackedGeometryLease;
     release(): void;
@@ -605648,6 +607549,10 @@ export interface AuraBatchedMeshOptions {
     readonly material?: AuraMaterialSpec;
     /** "auto" uses combined WebGL2 when eligible and falls back on unsupported inputs. */
     readonly multiDraw?: AuraBatchedMeshMode;
+    /** Whether live members are sorted before submission (three.js `BatchedMesh.sortObjects`, default `true`). */
+    readonly sortObjects?: boolean;
+    /** Whether each member is frustum-culled individually (three.js `BatchedMesh.perObjectFrustumCulled`, default `true`). */
+    readonly perObjectFrustumCulled?: boolean;
     readonly name?: string;
     readonly geometries?: readonly AuraBatchedGeometryInput[];
 }
@@ -605795,8 +607700,34 @@ export declare class AuraBatchedMeshHandle extends AuraNodeBuilder<AuraBatchedNo
     setColorAt(index: AuraBatchedMemberTarget, color: AuraColor | readonly number[]): this;
     getColorAt(index: AuraBatchedMemberTarget, out?: number[]): number[];
     setVisibleAt(index: AuraBatchedMemberTarget, visible: boolean): this;
+    /** Set per-instance morph target influences. */
+    setMorphAt(index: AuraBatchedMemberTarget, morph: AuraInstanceMorphInput): this;
+    /** Read per-instance morph target influences. */
+    getMorphAt(index: AuraBatchedMemberTarget, out?: AuraInstanceMorphOutput): Float32Array | number[] | undefined;
+    /** Configure per-instance LOD geometry levels and optional hysteresis. */
+    setLodLevels(config: AuraInstanceLodConfig | null): this;
+    /** Configured per-instance LOD levels sorted by ascending `maxDistance`. */
+    get lodLevels(): readonly AuraResolvedInstanceLodLevel[];
+    /** Assign a specific LOD level index to a live member. */
+    setLodAt(index: AuraBatchedMemberTarget, levelIndex: number): this;
+    /** Read the active LOD level index for a live member. */
+    getLodAt(index: AuraBatchedMemberTarget): number;
+    /** Update every live member's LOD level based on distance to `cameraPosition`. */
+    updateLodForCamera(cameraPosition: readonly [number, number, number], nodeWorldMatrix?: ArrayLike<number>): number;
     deleteInstance(index: AuraBatchedMemberTarget): this;
     get count(): number;
+    /** Whether live members are sorted before submission (three.js `BatchedMesh.sortObjects`). */
+    get sortObjects(): boolean;
+    set sortObjects(value: boolean);
+    /** Whether each member is frustum-culled individually (three.js `BatchedMesh.perObjectFrustumCulled`). */
+    get perObjectFrustumCulled(): boolean;
+    set perObjectFrustumCulled(value: boolean);
+    /** Active custom member sort function, or `null` for default depth sorting. */
+    get customSort(): AuraBatchedSortFunction | null;
+    /** Set or clear a custom in-place member sort function (three.js `BatchedMesh.setCustomSort`). */
+    setCustomSort(fn: AuraBatchedSortFunction | null): this;
+    /** Return live member slots in their resolved cull + sort order for the given camera/view. */
+    getSortedSlots(camera?: AuraBatchedSortCamera): number[];
     /** three.js `instanceMatrix.needsUpdate`-style explicit flush (uploads are per-frame already). */
     set needsUpdate(v: boolean);
     /** Union bounding sphere over live instances (three.js `computeBoundingSphere`). */
@@ -605822,7 +607753,7 @@ export declare const batched: {
 
 ```ts
 import { BatchedGeometryPool, DrawDataTexture, Geometry } from "../../../rendering/index.js";
-import type { Bounds3, PackedGeometryEntry } from "../../../rendering/index.js";
+import type { Bounds3, MorphTargetDelta, PackedGeometryEntry } from "../../../rendering/index.js";
 import type { AuraBatchedNode, AuraBuiltinPrimitive, AuraColor, AuraMaterialSpec, AuraPrimitiveParams } from "./types.js";
 import type { AuraCustomGeometrySpec } from "../RootGeometry.js";
 /**
@@ -605845,6 +607776,54 @@ export type AuraBatchedGeometryInput = Geometry | AuraBuiltinPrimitive | AuraCus
     readonly params?: AuraPrimitiveParams;
 };
 export type AuraBatchedMeshMode = "auto" | "multi-draw" | "loop" | "instanced";
+/** Camera/view descriptor passed to `BatchedMeshState.orderedLiveSlots` and custom sort callbacks. */
+export interface AuraBatchedSortCamera {
+    readonly position?: readonly [number, number, number];
+    /** Column-major 4x4 view matrix (world → view). */
+    readonly viewMatrix?: ArrayLike<number>;
+    /** Column-major 4x4 view-projection matrix (world → clip), used for per-object frustum culling. */
+    readonly viewProjectionMatrix?: ArrayLike<number>;
+    /** Optional parent node world matrix (column-major 4x4) composed before member local matrices. */
+    readonly nodeWorldMatrix?: ArrayLike<number>;
+    /** When `true`, default sort orders back-to-front (transparent); otherwise front-to-back (opaque). */
+    readonly transparent?: boolean;
+}
+/** Sortable member record matching three.js `BatchedMesh.setCustomSort` entry shape. */
+export interface AuraBatchedSortEntry {
+    /** Public instance slot index returned by `addInstance`. */
+    readonly id: number;
+    /** Never-reused lifetime member identity. */
+    readonly memberId: number;
+    /** Registered geometry ID for this member. */
+    readonly geometryId: number;
+    /** View-space depth (positive = farther) or squared camera distance; writable by custom sorters. */
+    z: number;
+}
+/** In-place member sorter matching three.js `BatchedMesh.setCustomSort(fn)`. */
+export type AuraBatchedSortFunction = (list: AuraBatchedSortEntry[], camera: AuraBatchedSortCamera) => void;
+/** Input for `setMorphAt`: a weight array, a three.js-like `{ morphTargetInfluences }` object, or `null` to clear. */
+export type AuraInstanceMorphInput = readonly number[] | Float32Array | {
+    readonly morphTargetInfluences?: readonly number[] | Float32Array | null;
+} | null;
+/** Output target for `getMorphAt`: a mutable array, a `Float32Array`, or a three.js-like `{ morphTargetInfluences }` object. */
+export type AuraInstanceMorphOutput = Float32Array | number[] | {
+    morphTargetInfluences?: number[];
+};
+/** One per-instance LOD level: geometry and maximum camera distance (inclusive). */
+export interface AuraInstanceLodLevel {
+    readonly geometry: AuraBatchedGeometryInput;
+    readonly maxDistance: number;
+}
+/** Per-instance LOD configuration with optional hysteresis band (world units) to prevent popping. */
+export interface AuraInstanceLodConfig {
+    readonly levels: readonly AuraInstanceLodLevel[];
+    readonly hysteresis?: number;
+}
+/** Resolved per-instance LOD level stored inside `BatchedMeshState`. */
+export interface AuraResolvedInstanceLodLevel {
+    readonly geometryId: number;
+    readonly maxDistance: number;
+}
 /** 5.4: plain-data copy of a `BatchedMeshState` sent to a render worker (see `BatchedMeshState.toWorkerSnapshot`). */
 export interface BatchedMeshStateSnapshot {
     readonly kind: "aura-worker-batched-state";
@@ -605864,6 +607843,12 @@ export interface BatchedMeshStateSnapshot {
     readonly alive: Uint8Array;
     readonly visible: Uint8Array;
     readonly count: number;
+    readonly sortObjects?: boolean;
+    readonly perObjectFrustumCulled?: boolean;
+    readonly morphInfluences?: readonly (Float32Array | null)[];
+    readonly lodLevelIndices?: Int32Array;
+    readonly lodHysteresis?: number;
+    readonly lodLevels?: readonly AuraResolvedInstanceLodLevel[];
 }
 /**
  * Member identity has two layers (5.0 contract, BatchedMesh parity):
@@ -605939,6 +607924,8 @@ export interface BatchedLoopMemberSnapshot {
     readonly indexBuffer: Geometry["indexBuffer"];
     readonly indexRevision?: number;
 }
+/** Convert packed flat `Geometry.morphTargets` channels into `MorphTargetDelta[]` for rendering/bounds. */
+export declare function geometryMorphTargetsToDeltas(geometry: Geometry): readonly MorphTargetDelta[];
 /** Allocate a batch ID that has not already belonged to an authored or registered state. */
 export declare function allocBatchedStateId(): string;
 /** Shared identity row — also used by the batched emit path for the node-model slot. */
@@ -606001,6 +607988,11 @@ export declare class BatchedMeshState {
     private readonly queryMemberIds;
     private readonly queryMemberSlots;
     private readonly loopMemberIds;
+    private readonly morphInfluences;
+    private readonly lodLevelIndices;
+    private readonly baseGeometryIds;
+    private lodTable;
+    private lodHysteresisValue;
     private readonly firstQueryMemberId;
     private readonly defaultLoopOwner;
     private readonly loopProducer;
@@ -606035,6 +608027,11 @@ export declare class BatchedMeshState {
     private boundsCache;
     private materialCache;
     private isDisposed;
+    /** Whether live members are sorted before submission (three.js `BatchedMesh.sortObjects`). */
+    sortObjects: boolean;
+    /** Whether each member is frustum-culled individually (three.js `BatchedMesh.perObjectFrustumCulled`). */
+    perObjectFrustumCulled: boolean;
+    private customSortFn;
     /** Textured-material upgrade owned by this state (see batched.ts `batchedTexturedMaterial`). */
     textureUpgrade: unknown;
     private readonly disposers;
@@ -606045,6 +608042,8 @@ export declare class BatchedMeshState {
         readonly mode?: AuraBatchedMeshMode;
         readonly maxVertices?: number;
         readonly maxIndices?: number;
+        readonly sortObjects?: boolean;
+        readonly perObjectFrustumCulled?: boolean;
     });
     /**
      * 5.4 worker transfer: a plain-data copy of this state (geometry inputs, slot liveness, matrices, colours, visibility),
@@ -606081,8 +608080,17 @@ export declare class BatchedMeshState {
     getMemberIdForLoopKey(key: object | undefined): number | undefined;
     private allocateQueryMemberId;
     private releaseQueryMemberId;
+    /** Active custom sort callback, or `null` when using the default depth sort. */
+    get customSort(): AuraBatchedSortFunction | null;
+    /** Set or clear a custom in-place member sort function (three.js `BatchedMesh.setCustomSort`). */
+    setCustomSort(fn: AuraBatchedSortFunction | null): this;
     /** Live, visible slot indices in submission order (draw rows in packed mode). */
     liveSlots(): number[];
+    /**
+     * Live, visible slot indices after optional per-object frustum culling and
+     * sorting (`sortObjects` / `customSort` / default depth order).
+     */
+    orderedLiveSlots(camera?: AuraBatchedSortCamera): number[];
     /**
      * Capture the logical inputs of a future synchronous loop before sorting,
      * callbacks or pool selection. Geometries remain borrowed and mutable;
@@ -606091,7 +608099,7 @@ export declare class BatchedMeshState {
      * state version is only an invalidation hint: the dense arrays are writable,
      * so consumers also need to compare the captured member values.
      */
-    captureLoopMembers(nodeWorld: ArrayLike<number>, nodeId?: string, node?: BatchedLoopNodeMetadata, mountOwner?: object, readLiveNodeWorld?: () => ArrayLike<number> | undefined): readonly BatchedLoopMemberSnapshot[];
+    captureLoopMembers(nodeWorld: ArrayLike<number>, nodeId?: string, node?: BatchedLoopNodeMetadata, mountOwner?: object, readLiveNodeWorld?: () => ArrayLike<number> | undefined, sortCamera?: AuraBatchedSortCamera): readonly BatchedLoopMemberSnapshot[];
     /** Number of registered geometries (deleted ids are not counted). */
     get geometryCount(): number;
     /** The registered geometry with the lowest id, or `undefined` when there is none. */
@@ -606150,6 +608158,38 @@ export declare class BatchedMeshState {
     setColorAt(target: AuraBatchedMemberTarget, color: AuraColor | readonly number[]): void;
     getColorAt(reference: AuraBatchedMemberTarget, out?: number[]): number[];
     setVisibleAt(target: AuraBatchedMemberTarget, visible: boolean): void;
+    /** True when at least one live slot has non-empty per-instance morph weights. */
+    hasAnyMorphInfluences(): boolean;
+    /**
+     * Set per-instance morph target influences (three.js `InstancedMesh.setMorphAt`).
+     * Accepts a weight array, `{ morphTargetInfluences }`, or `null` to clear.
+     */
+    setMorphAt(target: AuraBatchedMemberTarget, input: AuraInstanceMorphInput): void;
+    /**
+     * Read per-instance morph target influences (three.js `InstancedMesh.getMorphAt`).
+     * When `out` is `{ morphTargetInfluences }`, writes into `out.morphTargetInfluences`.
+     */
+    getMorphAt(reference: AuraBatchedMemberTarget, out?: AuraInstanceMorphOutput): Float32Array | number[] | undefined;
+    /** Internal fast-path accessor for per-slot morph weights (read-only view). */
+    morphInfluencesAt(slot: number): Float32Array | undefined;
+    /** Configured per-instance LOD levels sorted by ascending `maxDistance`. */
+    get lodLevels(): readonly AuraResolvedInstanceLodLevel[];
+    /**
+     * Configure per-instance LOD levels. Each level registers its geometry in this
+     * batch's pool; `updateLodForCamera` (or explicit `setLodAt`) switches each
+     * instance's active `geometryId` independently. Pass `null` to clear LOD.
+     */
+    setLodLevels(config: AuraInstanceLodConfig | null): this;
+    /** Explicitly assign a live instance to a configured LOD level index. */
+    setLodAt(target: AuraBatchedMemberTarget, levelIndex: number): void;
+    /** Current LOD level index for a live instance (0 when no LOD table is configured). */
+    getLodAt(reference: AuraBatchedMemberTarget): number;
+    /**
+     * Select each live instance's LOD level based on its world distance to
+     * `cameraPosition`, applying the configured hysteresis band. Returns the
+     * number of instances whose LOD level changed.
+     */
+    updateLodForCamera(cameraPosition: readonly [number, number, number], nodeWorldMatrix?: ArrayLike<number>): number;
     /** three.js `InstancedMesh.count` setter — clamps the instanced draw bound. */
     setCount(count: number): void;
     /**
@@ -606204,7 +608244,7 @@ export declare function batchedStateForNode(node: AuraBatchedNode): BatchedMeshS
  * bounds transformed by every live instance matrix.
  */
 import { AuraNodeBuilder } from "./builder.js";
-import { BatchedMeshState, type AuraBatchedGeometryInput } from "./batchedState.js";
+import { BatchedMeshState, type AuraBatchedGeometryInput, type AuraInstanceLodConfig, type AuraInstanceMorphInput, type AuraInstanceMorphOutput, type AuraResolvedInstanceLodLevel } from "./batchedState.js";
 import type { AuraBatchedNode, AuraColor, AuraMaterialSpec } from "./types.js";
 /** `instances.mesh` geometry input: pooled `Geometry`, builtin name, or custom spec. */
 export type AuraInstancedGeometryInput = AuraBatchedGeometryInput;
@@ -606275,6 +608315,20 @@ export declare class AuraInstancedMeshHandle extends AuraNodeBuilder<AuraBatched
     setColorAt(index: number, color: AuraColor | readonly number[]): this;
     getColorAt(index: number, out?: number[]): number[];
     setVisibleAt(index: number, visible: boolean): this;
+    /** Set per-instance morph target influences (three.js `InstancedMesh.setMorphAt`). */
+    setMorphAt(index: number, morph: AuraInstanceMorphInput): this;
+    /** Read per-instance morph target influences (three.js `InstancedMesh.getMorphAt`). */
+    getMorphAt(index: number, out?: AuraInstanceMorphOutput): Float32Array | number[] | undefined;
+    /** Configure per-instance LOD geometry levels and optional hysteresis. */
+    setLodLevels(config: AuraInstanceLodConfig | null): this;
+    /** Configured per-instance LOD levels sorted by ascending `maxDistance`. */
+    get lodLevels(): readonly AuraResolvedInstanceLodLevel[];
+    /** Assign a specific LOD level index to an instance. */
+    setLodAt(index: number, levelIndex: number): this;
+    /** Read the active LOD level index for an instance. */
+    getLodAt(index: number): number;
+    /** Update every live instance's LOD level based on distance to `cameraPosition`. */
+    updateLodForCamera(cameraPosition: readonly [number, number, number], nodeWorldMatrix?: ArrayLike<number>): number;
     /** three.js-style explicit flush — uploads are per-frame; bumps the store version. */
     set needsUpdate(v: boolean);
     /** Union bounding sphere: geometry bounds transformed by each live instance matrix. */
@@ -606972,6 +609026,15 @@ export declare const material: {
      * ```
      */
     readonly fabric: (options?: AuraMaterialSpec) => AuraMaterialSpec;
+    /** Bounded skin backlighting approximation, not screen-space diffusion. Optical distances are in millimetres. */
+    readonly skin: (options?: AuraMaterialSpec & {
+        readonly thicknessMm?: number;
+        readonly diffusionRadiusMm?: readonly [number, number, number];
+    }) => AuraMaterialSpec;
+    /** Directional highlight along the card tangent, with a separate soft sheen and masked depth writes. */
+    readonly hairCards: (options?: AuraMaterialSpec) => AuraMaterialSpec;
+    /** Directional weave response with grazing fuzz. Set anisotropyRotation in radians to orient the weave. */
+    readonly textile: (options?: AuraMaterialSpec) => AuraMaterialSpec;
     /**
      * A mirror-bright metal: `material.metal` with `roughness` 0.018, a near-white colour and `envMapIntensity` 2.
      * It shows almost nothing but reflections, so it needs an environment to reflect.
@@ -609520,7 +611583,7 @@ export declare function gamePresetMeasuredPasses(preset: GameRenderPreset): read
 ## @aura3d/engine/scatter
 
 - Version: `5.9.0`
-- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=631689b7d1f5e66f5d638f7d49cad59f57213572835989b0b6ec76b2472b1b7b`
+- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=e13f4f1bb19329f5bfa5e8672597cd316b2aed7a12269f11b5990b3befce7acb`
 
 ### Export conditions
 
@@ -609751,7 +611814,7 @@ export {};
 ## @aura3d/engine/scene
 
 - Version: `5.9.0`
-- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=631689b7d1f5e66f5d638f7d49cad59f57213572835989b0b6ec76b2472b1b7b`
+- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=e13f4f1bb19329f5bfa5e8672597cd316b2aed7a12269f11b5990b3befce7acb`
 
 ### Export conditions
 
@@ -611149,7 +613212,7 @@ export declare function createCornerFramedCamera(options?: {
  * frameCorners(portalCamera, [-1, 0, 0], [1, 0, 0], [-1, 2, 0]);
  * // Render the scene with portalCamera into the portal's texture.
  */
-export declare function frameCorners(camera: PerspectiveCamera, bottomLeftCorner: Readonly<Vec3>, bottomRightCorner: Readonly<Vec3>, topLeftCorner: Readonly<Vec3>, options?: boolean | FrameCornersOptions): void;
+export declare function frameCorners(camera: Pick<PerspectiveCamera, "near" | "far" | "aspect" | "fovYRadians" | "getViewBounds">, bottomLeftCorner: Readonly<Vec3>, bottomRightCorner: Readonly<Vec3>, topLeftCorner: Readonly<Vec3>, options?: boolean | FrameCornersOptions): void;
 /**
  * Camera helpers gathered in one object.
  *
@@ -612014,7 +614077,7 @@ export {};
 ## @aura3d/engine/scene/math
 
 - Version: `5.9.0`
-- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=631689b7d1f5e66f5d638f7d49cad59f57213572835989b0b6ec76b2472b1b7b`
+- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=e13f4f1bb19329f5bfa5e8672597cd316b2aed7a12269f11b5990b3befce7acb`
 
 ### Export conditions
 
@@ -612098,7 +614161,7 @@ export declare function decomposeMat4(matrix: Readonly<Mat4>): {
 ## @aura3d/engine/scripting
 
 - Version: `5.9.0`
-- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=631689b7d1f5e66f5d638f7d49cad59f57213572835989b0b6ec76b2472b1b7b`
+- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=e13f4f1bb19329f5bfa5e8672597cd316b2aed7a12269f11b5990b3befce7acb`
 
 ### Export conditions
 
@@ -613278,7 +615341,7 @@ export declare function validateNode(node: VisualNode): readonly string[];
 ## @aura3d/engine/sculpt
 
 - Version: `5.9.0`
-- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=631689b7d1f5e66f5d638f7d49cad59f57213572835989b0b6ec76b2472b1b7b`
+- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=e13f4f1bb19329f5bfa5e8672597cd316b2aed7a12269f11b5990b3befce7acb`
 
 ### Export conditions
 
@@ -614680,7 +616743,7 @@ export declare function sculptPaintedLimbChain(chain: SdfLimbChain, hexByTag: Re
 ## @aura3d/engine/shader-graph-runtime
 
 - Version: `5.9.0`
-- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=631689b7d1f5e66f5d638f7d49cad59f57213572835989b0b6ec76b2472b1b7b`
+- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=e13f4f1bb19329f5bfa5e8672597cd316b2aed7a12269f11b5990b3befce7acb`
 
 ### Export conditions
 
@@ -615087,6 +617150,10 @@ export interface AuraMaterialSpec {
      */
     readonly side?: "front" | "back" | "double";
     readonly transmission?: number;
+    /** Diffuse backlighting, independent from specular transmission (0..1). */
+    readonly diffuseTransmission?: number;
+    /** Linear RGB tint of the light scattered through the surface. */
+    readonly diffuseTransmissionColor?: readonly [number, number, number];
     readonly clearcoat?: number;
     readonly clearcoatRoughness?: number;
     readonly thickness?: number;
@@ -616283,6 +618350,7 @@ export interface AuraRendererDiagnosticReport {
     readonly backendSelection?: AuraBackendSelectionDiagnostics;
     /** Skipped forward draws from the latest render, with a bounded list of the affected draws. */
     readonly pendingProgramDraws?: RenderDeviceDiagnostics["pendingProgramDraws"];
+    readonly runtimeQuality?: Pick<import("../../../rendering/index.js").RuntimeQualityCanvasState, "rung" | "decisions">;
     /** Latest whole-frame CPU/GPU timing from the mounted renderer's inspector. */
     readonly frameTiming?: AuraRendererFrameTiming;
     /**
@@ -617614,7 +619682,8 @@ export interface AuraDiagnostics {
     readonly quality?: unknown;
     readonly appliedLook?: import("../../contracts/diagnostics.js").AppliedLookReport;
     readonly frameTiming?: unknown;
-    readonly look?: import("../../contracts/looks.js").AuraLookDiagnostics;
+    readonly look?: unknown;
+    readonly lookDiagnostics?: import("../../contracts/looks.js").AuraLookDiagnostics;
     readonly degradations?: readonly import("../../contracts/compiler.js").AuraDegradation[];
     readonly compiledFeatures?: readonly string[];
     readonly qrFlags?: readonly string[];
@@ -617976,6 +620045,10 @@ export interface AuraBatchedNode extends AuraTransformSpec {
     readonly geometries?: readonly (AuraBuiltinPrimitive | AuraCustomGeometrySpec)[];
     readonly instances?: readonly AuraTransformSpec[];
     readonly instanceColors?: readonly AuraColor[];
+    /** Whether live batch members are sorted before submission (three.js `BatchedMesh.sortObjects`, default `true`). */
+    readonly sortObjects?: boolean;
+    /** Whether each member is frustum-culled individually (three.js `BatchedMesh.perObjectFrustumCulled`, default `true`). */
+    readonly perObjectFrustumCulled?: boolean;
     readonly visible?: boolean;
     readonly runtime?: AuraRuntimeNodeSpec;
 }
@@ -618752,7 +620825,7 @@ export interface AuraApp {
     setPassUniform?(passName: string, key: string, value: number | readonly number[]): void;
     setQualityTier?(t: import("../../../../rendering/contracts/index.js").AuraQualityTier | "auto"): void;
     cutCamera?(): void;
-    precompile?(snapshotOrOptions?: AuraSceneSnapshot | AuraPrecompileOptions): Promise<AuraPrecompileResult>;
+    precompile?(snapshot?: AuraSceneSnapshot, options?: AuraPrecompileOptions): Promise<AuraPrecompileResult>;
     /** SR-05 (L7): three's WebGLRenderer.info — render counters + resource memory. */
     readonly info?: AuraRendererInfo;
     /** SC-04: WebXR session runtime (enter/exit, events, per-eye rendering). See `xr.button()`. */
@@ -619939,7 +622012,7 @@ export declare function compileShaderGraph(graph: ShaderGraphDocument, target: S
 ## @aura3d/engine/v5
 
 - Version: `5.9.0`
-- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=631689b7d1f5e66f5d638f7d49cad59f57213572835989b0b6ec76b2472b1b7b`
+- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=e13f4f1bb19329f5bfa5e8672597cd316b2aed7a12269f11b5990b3befce7acb`
 
 ### Export conditions
 
@@ -620899,7 +622972,7 @@ import type { AppliedLookReport } from "./diagnostics.js";
 import type { AuraDirectionalShadowOptions } from "./lighting.js";
 import type { AuraHeightFogSpec } from "./atmosphere.js";
 import type { AuraPostPresetId } from "./post.js";
-export type AuraStudioLookId = "product-studio" | "character-showcase" | "arena-fight" | "neon-arcade";
+export type AuraStudioLookId = "product-studio" | "character-showcase" | "arena-fight" | "neon-arcade" | "portrait" | "cinematic" | "illustrated";
 export type AuraLookId = AuraBiomeId | AuraStudioLookId;
 /**
  * GU47 E-A: the typed HDRI catalogue. Each id is the corpus or library file stem without its size suffix and ships as
@@ -623481,6 +625554,15 @@ export declare const material: {
      * ```
      */
     readonly fabric: (options?: AuraMaterialSpec) => AuraMaterialSpec;
+    /** Bounded skin backlighting approximation, not screen-space diffusion. Optical distances are in millimetres. */
+    readonly skin: (options?: AuraMaterialSpec & {
+        readonly thicknessMm?: number;
+        readonly diffusionRadiusMm?: readonly [number, number, number];
+    }) => AuraMaterialSpec;
+    /** Directional highlight along the card tangent, with a separate soft sheen and masked depth writes. */
+    readonly hairCards: (options?: AuraMaterialSpec) => AuraMaterialSpec;
+    /** Directional weave response with grazing fuzz. Set anisotropyRotation in radians to orient the weave. */
+    readonly textile: (options?: AuraMaterialSpec) => AuraMaterialSpec;
     /**
      * A mirror-bright metal: `material.metal` with `roughness` 0.018, a near-white colour and `envMapIntensity` 2.
      * It shows almost nothing but reflections, so it needs an environment to reflect.
@@ -624459,9 +626541,9 @@ import { AuraNodeBuilder } from "./builder.js";
 import type { AuraBatchedNode, AuraColor, AuraMaterialSpec, AuraRuntimeNodeHandle } from "./types.js";
 import { BatchedMeshState } from "./batchedState.js";
 export { BatchedMeshState, batchedStateFor, batchedStateForNode, registerBatchedState } from "./batchedState.js";
-export type { AuraBatchedGeometryInput, AuraBatchedMemberReference, AuraBatchedMemberTarget, AuraBatchedMeshMode } from "./batchedState.js";
+export type { AuraBatchedGeometryInput, AuraBatchedMemberReference, AuraBatchedMemberTarget, AuraBatchedMeshMode, AuraBatchedSortCamera, AuraBatchedSortEntry, AuraBatchedSortFunction, AuraInstanceLodConfig, AuraInstanceLodLevel, AuraInstanceMorphInput, AuraInstanceMorphOutput, AuraResolvedInstanceLodLevel } from "./batchedState.js";
 export { registerBatchedDrawShader } from "../../../rendering/index.js";
-import type { AuraBatchedGeometryInput, AuraBatchedMemberTarget, AuraBatchedMeshMode } from "./batchedState.js";
+import type { AuraBatchedGeometryInput, AuraBatchedMemberTarget, AuraBatchedMeshMode, AuraBatchedSortCamera, AuraBatchedSortFunction, AuraInstanceLodConfig, AuraInstanceMorphInput, AuraInstanceMorphOutput, AuraResolvedInstanceLodLevel } from "./batchedState.js";
 export interface AuraBatchedEmitReport {
     readonly mode: "multi-draw" | "loop" | "instanced";
     readonly geometries: number;
@@ -624475,12 +626557,7 @@ export declare function resolveBatchedMode(state: BatchedMeshState, node: AuraBa
     readonly mode: "multi-draw" | "loop" | "instanced";
     readonly fallbackReason?: string;
 };
-/**
- * Build logical items and keep the optional packed generation alive. The
- * caller owns the returned lease until all backend work has completed, or must
- * release it immediately when the items are discarded or submission fails.
- */
-export declare function createBatchedLoopItems(state: BatchedMeshState, node: AuraBatchedNode, nodeWorld: ArrayLike<number>, material: RenderItem["material"], mountOwner?: object, readLiveNodeWorld?: () => ArrayLike<number> | undefined, allowUnpackedFallback?: boolean, submissionIntent?: "loop" | "multi-draw"): {
+export declare function createBatchedLoopItems(state: BatchedMeshState, node: AuraBatchedNode, nodeWorld: ArrayLike<number>, material: RenderItem["material"], mountOwner?: object, readLiveNodeWorld?: () => ArrayLike<number> | undefined, allowUnpackedFallback?: boolean, submissionIntent?: "loop" | "multi-draw", sortCamera?: AuraBatchedSortCamera): {
     readonly items: readonly RenderItem[];
     readonly lease?: PackedGeometryLease;
     release(): void;
@@ -624500,6 +626577,10 @@ export interface AuraBatchedMeshOptions {
     readonly material?: AuraMaterialSpec;
     /** "auto" uses combined WebGL2 when eligible and falls back on unsupported inputs. */
     readonly multiDraw?: AuraBatchedMeshMode;
+    /** Whether live members are sorted before submission (three.js `BatchedMesh.sortObjects`, default `true`). */
+    readonly sortObjects?: boolean;
+    /** Whether each member is frustum-culled individually (three.js `BatchedMesh.perObjectFrustumCulled`, default `true`). */
+    readonly perObjectFrustumCulled?: boolean;
     readonly name?: string;
     readonly geometries?: readonly AuraBatchedGeometryInput[];
 }
@@ -624647,8 +626728,34 @@ export declare class AuraBatchedMeshHandle extends AuraNodeBuilder<AuraBatchedNo
     setColorAt(index: AuraBatchedMemberTarget, color: AuraColor | readonly number[]): this;
     getColorAt(index: AuraBatchedMemberTarget, out?: number[]): number[];
     setVisibleAt(index: AuraBatchedMemberTarget, visible: boolean): this;
+    /** Set per-instance morph target influences. */
+    setMorphAt(index: AuraBatchedMemberTarget, morph: AuraInstanceMorphInput): this;
+    /** Read per-instance morph target influences. */
+    getMorphAt(index: AuraBatchedMemberTarget, out?: AuraInstanceMorphOutput): Float32Array | number[] | undefined;
+    /** Configure per-instance LOD geometry levels and optional hysteresis. */
+    setLodLevels(config: AuraInstanceLodConfig | null): this;
+    /** Configured per-instance LOD levels sorted by ascending `maxDistance`. */
+    get lodLevels(): readonly AuraResolvedInstanceLodLevel[];
+    /** Assign a specific LOD level index to a live member. */
+    setLodAt(index: AuraBatchedMemberTarget, levelIndex: number): this;
+    /** Read the active LOD level index for a live member. */
+    getLodAt(index: AuraBatchedMemberTarget): number;
+    /** Update every live member's LOD level based on distance to `cameraPosition`. */
+    updateLodForCamera(cameraPosition: readonly [number, number, number], nodeWorldMatrix?: ArrayLike<number>): number;
     deleteInstance(index: AuraBatchedMemberTarget): this;
     get count(): number;
+    /** Whether live members are sorted before submission (three.js `BatchedMesh.sortObjects`). */
+    get sortObjects(): boolean;
+    set sortObjects(value: boolean);
+    /** Whether each member is frustum-culled individually (three.js `BatchedMesh.perObjectFrustumCulled`). */
+    get perObjectFrustumCulled(): boolean;
+    set perObjectFrustumCulled(value: boolean);
+    /** Active custom member sort function, or `null` for default depth sorting. */
+    get customSort(): AuraBatchedSortFunction | null;
+    /** Set or clear a custom in-place member sort function (three.js `BatchedMesh.setCustomSort`). */
+    setCustomSort(fn: AuraBatchedSortFunction | null): this;
+    /** Return live member slots in their resolved cull + sort order for the given camera/view. */
+    getSortedSlots(camera?: AuraBatchedSortCamera): number[];
     /** three.js `instanceMatrix.needsUpdate`-style explicit flush (uploads are per-frame already). */
     set needsUpdate(v: boolean);
     /** Union bounding sphere over live instances (three.js `computeBoundingSphere`). */
@@ -624674,7 +626781,7 @@ export declare const batched: {
 
 ```ts
 import { BatchedGeometryPool, DrawDataTexture, Geometry } from "../../../rendering/index.js";
-import type { Bounds3, PackedGeometryEntry } from "../../../rendering/index.js";
+import type { Bounds3, MorphTargetDelta, PackedGeometryEntry } from "../../../rendering/index.js";
 import type { AuraBatchedNode, AuraBuiltinPrimitive, AuraColor, AuraMaterialSpec, AuraPrimitiveParams } from "./types.js";
 import type { AuraCustomGeometrySpec } from "../RootGeometry.js";
 /**
@@ -624697,6 +626804,54 @@ export type AuraBatchedGeometryInput = Geometry | AuraBuiltinPrimitive | AuraCus
     readonly params?: AuraPrimitiveParams;
 };
 export type AuraBatchedMeshMode = "auto" | "multi-draw" | "loop" | "instanced";
+/** Camera/view descriptor passed to `BatchedMeshState.orderedLiveSlots` and custom sort callbacks. */
+export interface AuraBatchedSortCamera {
+    readonly position?: readonly [number, number, number];
+    /** Column-major 4x4 view matrix (world → view). */
+    readonly viewMatrix?: ArrayLike<number>;
+    /** Column-major 4x4 view-projection matrix (world → clip), used for per-object frustum culling. */
+    readonly viewProjectionMatrix?: ArrayLike<number>;
+    /** Optional parent node world matrix (column-major 4x4) composed before member local matrices. */
+    readonly nodeWorldMatrix?: ArrayLike<number>;
+    /** When `true`, default sort orders back-to-front (transparent); otherwise front-to-back (opaque). */
+    readonly transparent?: boolean;
+}
+/** Sortable member record matching three.js `BatchedMesh.setCustomSort` entry shape. */
+export interface AuraBatchedSortEntry {
+    /** Public instance slot index returned by `addInstance`. */
+    readonly id: number;
+    /** Never-reused lifetime member identity. */
+    readonly memberId: number;
+    /** Registered geometry ID for this member. */
+    readonly geometryId: number;
+    /** View-space depth (positive = farther) or squared camera distance; writable by custom sorters. */
+    z: number;
+}
+/** In-place member sorter matching three.js `BatchedMesh.setCustomSort(fn)`. */
+export type AuraBatchedSortFunction = (list: AuraBatchedSortEntry[], camera: AuraBatchedSortCamera) => void;
+/** Input for `setMorphAt`: a weight array, a three.js-like `{ morphTargetInfluences }` object, or `null` to clear. */
+export type AuraInstanceMorphInput = readonly number[] | Float32Array | {
+    readonly morphTargetInfluences?: readonly number[] | Float32Array | null;
+} | null;
+/** Output target for `getMorphAt`: a mutable array, a `Float32Array`, or a three.js-like `{ morphTargetInfluences }` object. */
+export type AuraInstanceMorphOutput = Float32Array | number[] | {
+    morphTargetInfluences?: number[];
+};
+/** One per-instance LOD level: geometry and maximum camera distance (inclusive). */
+export interface AuraInstanceLodLevel {
+    readonly geometry: AuraBatchedGeometryInput;
+    readonly maxDistance: number;
+}
+/** Per-instance LOD configuration with optional hysteresis band (world units) to prevent popping. */
+export interface AuraInstanceLodConfig {
+    readonly levels: readonly AuraInstanceLodLevel[];
+    readonly hysteresis?: number;
+}
+/** Resolved per-instance LOD level stored inside `BatchedMeshState`. */
+export interface AuraResolvedInstanceLodLevel {
+    readonly geometryId: number;
+    readonly maxDistance: number;
+}
 /** 5.4: plain-data copy of a `BatchedMeshState` sent to a render worker (see `BatchedMeshState.toWorkerSnapshot`). */
 export interface BatchedMeshStateSnapshot {
     readonly kind: "aura-worker-batched-state";
@@ -624716,6 +626871,12 @@ export interface BatchedMeshStateSnapshot {
     readonly alive: Uint8Array;
     readonly visible: Uint8Array;
     readonly count: number;
+    readonly sortObjects?: boolean;
+    readonly perObjectFrustumCulled?: boolean;
+    readonly morphInfluences?: readonly (Float32Array | null)[];
+    readonly lodLevelIndices?: Int32Array;
+    readonly lodHysteresis?: number;
+    readonly lodLevels?: readonly AuraResolvedInstanceLodLevel[];
 }
 /**
  * Member identity has two layers (5.0 contract, BatchedMesh parity):
@@ -624791,6 +626952,8 @@ export interface BatchedLoopMemberSnapshot {
     readonly indexBuffer: Geometry["indexBuffer"];
     readonly indexRevision?: number;
 }
+/** Convert packed flat `Geometry.morphTargets` channels into `MorphTargetDelta[]` for rendering/bounds. */
+export declare function geometryMorphTargetsToDeltas(geometry: Geometry): readonly MorphTargetDelta[];
 /** Allocate a batch ID that has not already belonged to an authored or registered state. */
 export declare function allocBatchedStateId(): string;
 /** Shared identity row — also used by the batched emit path for the node-model slot. */
@@ -624853,6 +627016,11 @@ export declare class BatchedMeshState {
     private readonly queryMemberIds;
     private readonly queryMemberSlots;
     private readonly loopMemberIds;
+    private readonly morphInfluences;
+    private readonly lodLevelIndices;
+    private readonly baseGeometryIds;
+    private lodTable;
+    private lodHysteresisValue;
     private readonly firstQueryMemberId;
     private readonly defaultLoopOwner;
     private readonly loopProducer;
@@ -624887,6 +627055,11 @@ export declare class BatchedMeshState {
     private boundsCache;
     private materialCache;
     private isDisposed;
+    /** Whether live members are sorted before submission (three.js `BatchedMesh.sortObjects`). */
+    sortObjects: boolean;
+    /** Whether each member is frustum-culled individually (three.js `BatchedMesh.perObjectFrustumCulled`). */
+    perObjectFrustumCulled: boolean;
+    private customSortFn;
     /** Textured-material upgrade owned by this state (see batched.ts `batchedTexturedMaterial`). */
     textureUpgrade: unknown;
     private readonly disposers;
@@ -624897,6 +627070,8 @@ export declare class BatchedMeshState {
         readonly mode?: AuraBatchedMeshMode;
         readonly maxVertices?: number;
         readonly maxIndices?: number;
+        readonly sortObjects?: boolean;
+        readonly perObjectFrustumCulled?: boolean;
     });
     /**
      * 5.4 worker transfer: a plain-data copy of this state (geometry inputs, slot liveness, matrices, colours, visibility),
@@ -624933,8 +627108,17 @@ export declare class BatchedMeshState {
     getMemberIdForLoopKey(key: object | undefined): number | undefined;
     private allocateQueryMemberId;
     private releaseQueryMemberId;
+    /** Active custom sort callback, or `null` when using the default depth sort. */
+    get customSort(): AuraBatchedSortFunction | null;
+    /** Set or clear a custom in-place member sort function (three.js `BatchedMesh.setCustomSort`). */
+    setCustomSort(fn: AuraBatchedSortFunction | null): this;
     /** Live, visible slot indices in submission order (draw rows in packed mode). */
     liveSlots(): number[];
+    /**
+     * Live, visible slot indices after optional per-object frustum culling and
+     * sorting (`sortObjects` / `customSort` / default depth order).
+     */
+    orderedLiveSlots(camera?: AuraBatchedSortCamera): number[];
     /**
      * Capture the logical inputs of a future synchronous loop before sorting,
      * callbacks or pool selection. Geometries remain borrowed and mutable;
@@ -624943,7 +627127,7 @@ export declare class BatchedMeshState {
      * state version is only an invalidation hint: the dense arrays are writable,
      * so consumers also need to compare the captured member values.
      */
-    captureLoopMembers(nodeWorld: ArrayLike<number>, nodeId?: string, node?: BatchedLoopNodeMetadata, mountOwner?: object, readLiveNodeWorld?: () => ArrayLike<number> | undefined): readonly BatchedLoopMemberSnapshot[];
+    captureLoopMembers(nodeWorld: ArrayLike<number>, nodeId?: string, node?: BatchedLoopNodeMetadata, mountOwner?: object, readLiveNodeWorld?: () => ArrayLike<number> | undefined, sortCamera?: AuraBatchedSortCamera): readonly BatchedLoopMemberSnapshot[];
     /** Number of registered geometries (deleted ids are not counted). */
     get geometryCount(): number;
     /** The registered geometry with the lowest id, or `undefined` when there is none. */
@@ -625002,6 +627186,38 @@ export declare class BatchedMeshState {
     setColorAt(target: AuraBatchedMemberTarget, color: AuraColor | readonly number[]): void;
     getColorAt(reference: AuraBatchedMemberTarget, out?: number[]): number[];
     setVisibleAt(target: AuraBatchedMemberTarget, visible: boolean): void;
+    /** True when at least one live slot has non-empty per-instance morph weights. */
+    hasAnyMorphInfluences(): boolean;
+    /**
+     * Set per-instance morph target influences (three.js `InstancedMesh.setMorphAt`).
+     * Accepts a weight array, `{ morphTargetInfluences }`, or `null` to clear.
+     */
+    setMorphAt(target: AuraBatchedMemberTarget, input: AuraInstanceMorphInput): void;
+    /**
+     * Read per-instance morph target influences (three.js `InstancedMesh.getMorphAt`).
+     * When `out` is `{ morphTargetInfluences }`, writes into `out.morphTargetInfluences`.
+     */
+    getMorphAt(reference: AuraBatchedMemberTarget, out?: AuraInstanceMorphOutput): Float32Array | number[] | undefined;
+    /** Internal fast-path accessor for per-slot morph weights (read-only view). */
+    morphInfluencesAt(slot: number): Float32Array | undefined;
+    /** Configured per-instance LOD levels sorted by ascending `maxDistance`. */
+    get lodLevels(): readonly AuraResolvedInstanceLodLevel[];
+    /**
+     * Configure per-instance LOD levels. Each level registers its geometry in this
+     * batch's pool; `updateLodForCamera` (or explicit `setLodAt`) switches each
+     * instance's active `geometryId` independently. Pass `null` to clear LOD.
+     */
+    setLodLevels(config: AuraInstanceLodConfig | null): this;
+    /** Explicitly assign a live instance to a configured LOD level index. */
+    setLodAt(target: AuraBatchedMemberTarget, levelIndex: number): void;
+    /** Current LOD level index for a live instance (0 when no LOD table is configured). */
+    getLodAt(reference: AuraBatchedMemberTarget): number;
+    /**
+     * Select each live instance's LOD level based on its world distance to
+     * `cameraPosition`, applying the configured hysteresis band. Returns the
+     * number of instances whose LOD level changed.
+     */
+    updateLodForCamera(cameraPosition: readonly [number, number, number], nodeWorldMatrix?: ArrayLike<number>): number;
     /** three.js `InstancedMesh.count` setter — clamps the instanced draw bound. */
     setCount(count: number): void;
     /**
@@ -625199,7 +627415,7 @@ export type { RendererStats, RendererStatsInput } from "./performance/RendererSt
 export { evaluateResourceBudget } from "./performance/ResourceBudget.js";
 export type { ResourceBudget, ResourceBudgetReport, ResourceBudgetUsage } from "./performance/ResourceBudget.js";
 export { sortRenderItems, sortRenderQueueItems } from "./performance/RenderItemSorting.js";
-export type { SortableRenderItem, RenderQueueBucket, RenderQueuePlan, RenderQueueSortDiagnostics, RenderQueueSortItem, RenderQueueSortOptions } from "./performance/RenderItemSorting.js";
+export type { SortableRenderItem, RenderQueueBucket, RenderQueueComparator, RenderQueuePlan, RenderQueueSortDiagnostics, RenderQueueSortItem, RenderQueueSortOptions } from "./performance/RenderItemSorting.js";
 export { createDefaultPerformanceLodLevels, selectPerformanceLodLevel } from "./performance/LOD.js";
 export type { PerformanceLodLevel } from "./performance/LOD.js";
 export type { BrdfLutDescriptor, DiffuseIrradianceGenerationOptions, EnvironmentColorSpace, EnvironmentHdrEncodeOptions, EnvironmentInputEncoding, EnvironmentMapResourceInput, EnvironmentMapResourceSet, EnvironmentMipGenerationOptions, EnvironmentResourceSetOptions, EnvironmentToneMappingOperator, LinearHdrEnvironmentMapSource, Rgba8EnvironmentMapSource, RgbeEnvironmentMapSource } from "./EnvironmentMapResources.js";
@@ -630604,6 +632820,8 @@ export interface GeometryMorphTarget {
     readonly positions: Float32Array | readonly number[];
     readonly normals?: Float32Array | readonly number[];
     readonly tangents?: Float32Array | readonly number[];
+    /** Per-vertex RGB (3 * vertexCount) or RGBA (4 * vertexCount) color deltas. */
+    readonly colors?: Float32Array | readonly number[];
 }
 export interface CylinderGeometryOptions {
     /** Legacy shorthand: sets both radii. `radiusTop`/`radiusBottom` win when set. */
@@ -633501,6 +635719,7 @@ export interface GeometryJSON {
         readonly positions: readonly number[];
         readonly normals?: readonly number[];
         readonly tangents?: readonly number[];
+        readonly colors?: readonly number[];
     }[];
 }
 export declare function geometryToJSON(geometry: Geometry): GeometryJSON;
@@ -634508,7 +636727,14 @@ export interface WarmupInput {
     /** Include `pass:"depth"` variants for shadow casters (default true). */
     readonly includeDepth?: boolean;
 }
+type LegacyWarmupFeatures = ProgramFeatures & {
+    readonly fog: Exclude<ProgramFeatures["fog"], "exp">;
+};
+type LegacyWarmupInput = WarmupInput & {
+    readonly materials: readonly Partial<LegacyWarmupFeatures>[];
+};
 export declare function collectWarmupFeatures(input: WarmupInput, tier: AuraQualityTier, maxVariants?: number): ProgramFeatures[];
+export declare function collectWarmupFeatures(input: LegacyWarmupInput, tier: AuraQualityTier, maxVariants?: number): LegacyWarmupFeatures[];
 export interface WarmupResult {
     readonly compiled: number;
     readonly pending: number;
@@ -634521,6 +636747,7 @@ export declare class ProgramWarmup {
     warm(input: WarmupInput, tier: AuraQualityTier, maxVariants?: number): Promise<void>;
     result(): WarmupResult;
 }
+export {};
 //# sourceMappingURL=ProgramWarmup.d.ts.map
 ```
 
@@ -635159,6 +637386,8 @@ export interface MorphTargetDelta {
     readonly positions?: readonly (readonly [number, number, number])[];
     readonly normals?: readonly (readonly [number, number, number])[];
     readonly tangents?: readonly (readonly [number, number, number])[];
+    /** Per-vertex RGB or RGBA color deltas (glTF morph `COLOR_0` / three.js `morphColors`). */
+    readonly colors?: readonly (readonly [number, number, number] | readonly [number, number, number, number])[];
 }
 export declare function applyMorphTargets(geometry: Geometry, targets: readonly MorphTargetDelta[], weights: readonly number[]): Geometry;
 /** Allocate independent streams for a CPU morph result, promoting morphed integer
@@ -635188,6 +637417,7 @@ export interface MorphTargetBase {
     readonly positions: Float32Array | readonly number[];
     readonly normals?: Float32Array | readonly number[];
     readonly tangents?: Float32Array | readonly number[];
+    readonly colors?: Float32Array | readonly number[];
 }
 /**
  * Converts morph targets given as complete shapes (the position, normal and tangent of every
@@ -637730,10 +639960,17 @@ export interface RenderQueueSortItem<T = unknown> {
     /** C-04 (§6.8): sub-order inside the transparent bucket — 0 = sorted back-to-front group (alpha/premultiplied/custom), 1 = unordered group drawn after it (additive/multiply). */
     readonly blendRank?: number;
 }
-export interface RenderQueueSortOptions {
+export type RenderQueueComparator<T = unknown> = (left: RenderQueueSortItem<T>, right: RenderQueueSortItem<T>) => number;
+export interface RenderQueueSortOptions<T = unknown> {
     readonly transparentBackToFront?: boolean;
     readonly opaqueFrontToBack?: boolean;
     readonly groupOpaqueByPipeline?: boolean;
+    /** When `false`, preserve submission order instead of sorting (three.js `renderer.sortObjects`). Defaults to `true`. */
+    readonly sortObjects?: boolean;
+    /** Custom comparator for non-transparent buckets (three.js `setOpaqueSort`). Ties fall back to submission order. */
+    readonly opaqueSort?: RenderQueueComparator<T> | null;
+    /** Custom comparator for the transparent bucket (three.js `setTransparentSort`). Ties fall back to submission order. */
+    readonly transparentSort?: RenderQueueComparator<T> | null;
 }
 export interface RenderQueuePlan<T = unknown> {
     readonly items: readonly T[];
@@ -637759,7 +639996,7 @@ export interface RenderQueueSortDiagnostics {
  * Sort one queue with renderOrder first. A renderer that partitions the queue
  * into frame phases cannot honor an order that crosses those phase barriers.
  */
-export declare function sortRenderQueueItems<T>(items: readonly RenderQueueSortItem<T>[], options?: RenderQueueSortOptions): RenderQueuePlan<T>;
+export declare function sortRenderQueueItems<T>(items: readonly RenderQueueSortItem<T>[], options?: RenderQueueSortOptions<T>): RenderQueuePlan<T>;
 export interface SortableRenderItem {
     readonly id: string;
     readonly materialBucket: RenderQueueBucket;
@@ -641589,6 +643826,8 @@ export declare class RenderGraph {
     execute(context: RenderPassContext): void;
     executeAsync(context: RenderPassContext): Promise<void>;
 }
+/** @internal Shared by graph execution and the instrumented renderer path. */
+export declare function guardRenderPassTarget({ device }: RenderPassContext, passName: string): (failed: boolean) => void;
 //# sourceMappingURL=RenderGraph.d.ts.map
 ```
 
@@ -651249,7 +653488,7 @@ import "../program/ProgramGenerator.js";
 ```ts
 import { SH9_CHUNK_GLSL } from "../shaders/chunks/sh9.glsl.js";
 import { LIGHTING_IBL_CHUNK_GLSL, LIGHTING_IBL_CALL_GLSL } from "../shaders/chunks/lighting_ibl.glsl.js";
-import { LIGHTING_PUNCTUAL_CHUNK_GLSL } from "../shaders/chunks/lighting_punctual.glsl.js";
+import { LIGHTING_PUNCTUAL_CHUNK_GLSL, LIGHTING_PUNCTUAL_PARITY_CHUNK_GLSL } from "../shaders/chunks/lighting_punctual.glsl.js";
 import { SHADOW_RECEIVE_CHUNK_GLSL } from "../shaders/chunks/shadow_receive.glsl.js";
 import { SHADOW_CASTER_CHUNK_GLSL } from "../shaders/chunks/shadow_caster.glsl.js";
 import { CONTACT_SHADOW_CHUNK_GLSL } from "../shaders/chunks/contact_shadow.glsl.js";
@@ -651296,7 +653535,7 @@ export { prd02ItemIrradianceBindings } from "../probes/ProbeBoxProjection.js";
 export { auraLightsCounters, auraLightsLastFrame, type AuraLightData } from "../LightUniforms.js";
 export type { PhotometricProfileTable } from "../lighting/PhotometricProfileAtlas.js";
 export { fetchLtcLutTextures, gaussLegendreRectDiffuse, rectDiffuseReference, LTC_LUT_SIZE, LTC_LUT_BYTES, LTC_LUT_SOURCE_URL, type LtcLutTextures, type LtcLutLoader } from "../probes/LtcLuts.js";
-export { SH9_CHUNK_GLSL, LIGHTING_IBL_CHUNK_GLSL, LIGHTING_IBL_CALL_GLSL, LIGHTING_PUNCTUAL_CHUNK_GLSL, SHADOW_RECEIVE_CHUNK_GLSL, SHADOW_CASTER_CHUNK_GLSL, CONTACT_SHADOW_CHUNK_GLSL, PRD02_CHUNKS };
+export { SH9_CHUNK_GLSL, LIGHTING_IBL_CHUNK_GLSL, LIGHTING_IBL_CALL_GLSL, LIGHTING_PUNCTUAL_CHUNK_GLSL, LIGHTING_PUNCTUAL_PARITY_CHUNK_GLSL, SHADOW_RECEIVE_CHUNK_GLSL, SHADOW_CASTER_CHUNK_GLSL, CONTACT_SHADOW_CHUNK_GLSL, PRD02_CHUNKS };
 //# sourceMappingURL=prd02.d.ts.map
 ```
 
@@ -655477,7 +657716,8 @@ export type MorphTargetCountBucket = (typeof MORPH_TARGET_COUNT_BUCKETS)[number]
 export declare const MORPH_LAYER_POSITION = 0;
 export declare const MORPH_LAYER_NORMAL = 1;
 export declare const MORPH_LAYER_TANGENT = 2;
-export declare const MORPH_MAX_TEXTURE_LAYERS = 3;
+export declare const MORPH_LAYER_COLOR = 3;
+export declare const MORPH_MAX_TEXTURE_LAYERS = 4;
 export interface MorphTextureLimits {
     readonly maxTextureSize: number;
     readonly maxArrayLayers: number;
@@ -655487,7 +657727,8 @@ export type MorphTargetTextureResult = {
     readonly targetCount: number;
     readonly hasNormals: boolean;
     readonly hasTangents: boolean;
-    /** Texels per vertex: 1 = positions, 2 = +normals, 3 = +tangents (normal slot may be empty). */
+    readonly hasColors: boolean;
+    /** Texels per vertex: 1 = positions, 2 = +normals, 3 = +tangents, 4 = +colors (intermediate slots zero-filled). */
     readonly stride: number;
     readonly bucket: MorphTargetCountBucket;
     /** Targets actually packed, preserving the full input and its index order. */
@@ -655502,6 +657743,7 @@ export type MorphTargetTextureLayout = {
     readonly bucket: MorphTargetCountBucket;
     readonly hasNormals: boolean;
     readonly hasTangents: boolean;
+    readonly hasColors: boolean;
     readonly stride: number;
     readonly width: number;
     readonly height: number;
@@ -655536,7 +657778,7 @@ export { PRD07_FOG_DEFAULTS, FOG_MODE, resolvePrd07FogSpec, heightFogTau, fogTau
 export type { Prd07FogSpec, LegacyFogUniforms, PackedLegacyFog, PackedFogUniforms } from "../atmosphere/HeightFog.js";
 export { A3D_MAX_FOG_VOLUMES, rayBoxSegment, rayEllipsoidSegment, rayVolumeSegmentLength, fogVolumesTau, packFogVolumes } from "../atmosphere/FogVolumes.js";
 export type { Prd07FogVolume } from "../atmosphere/FogVolumes.js";
-export { PRD07_FOG_CHUNK_GLSL } from "../atmosphere/shaders/fog.glsl.js";
+export { PRD07_FOG_CHUNK_GLSL, PRD07_VIEW_DEPTH_FOG_CHUNK_GLSL } from "../atmosphere/shaders/fog.glsl.js";
 export { ParticleGpuSim, particleGpuSimAvailable, gpuSimCpuStep, gpuSimEmit, a3dValueNoise, a3dCurlNoise } from "../vfx/ParticleGpuSim.js";
 export type { GpuSimSpec, GpuSimEmitterSpec, ParticleGpuSimState } from "../vfx/ParticleGpuSim.js";
 export { PRD07_GPU_SIM_MARKER, gpuSimVertexSource, gpuSimPositionFragmentSource, gpuSimVelocityFragmentSource } from "../vfx/shaders/gpu-sim.glsl.js";
@@ -656217,7 +658459,9 @@ export declare function packFogVolumes(volumes: readonly Prd07FogVolume[]): Floa
 ### `./dist/rendering/atmosphere/shaders/fog.glsl.d.ts`
 
 ```ts
-export declare const PRD07_FOG_CHUNK_GLSL = "\n#ifndef A3D_PRD07_FOG_CHUNK\n#define A3D_PRD07_FOG_CHUNK\n#ifndef A3D_MAX_FOG_VOLUMES\n#define A3D_MAX_FOG_VOLUMES 8\n#endif\nuniform vec4 u_fogA;   // \u03C3_d, \u03C3_h, b, h0 \u2014 mode 6: density, heightFalloff, heightReference, legacyMode\nuniform vec4 u_fogB;   // start, maxOpacity, sunInscatter, anisotropy g \u2014 mode 6: near, far, maxOpacity, 0\n// #880: the C-02 generator's fog_default chunk already declares u_fogColor\n// (same meaning) under FOG_LINEAR / FOG_EXP / FOG_EXP2 / FOG_HEIGHT and is emitted\n// before feature declarations, so share it instead of redeclaring.\n#if !defined(FOG_LINEAR) && !defined(FOG_EXP) && !defined(FOG_EXP2) && !defined(FOG_HEIGHT)\nuniform vec3 u_fogColor;\n#endif\nuniform vec3 u_fogAbsorption; uniform float u_fogMode;  // 0 off,1 height,2 exp,3 exp2,4 linear,5 absorption,6 legacy-parity\nuniform float u_fogNear; uniform float u_fogFar;                               // linear (mode 4) + legacy-parity distances\nuniform vec4 u_fogVolumes[2 * A3D_MAX_FOG_VOLUMES];             // centre.xyz+shape, halfSize.xyz+density\n#ifndef A3D_PRD07_FOG_ENV_UNIFORMS\n#define A3D_PRD07_FOG_ENV_UNIFORMS\nuniform vec3 u_cameraPosition;\nuniform vec3 u_sunDirection;\nuniform vec3 u_sunColor;\n#endif\n\nfloat a3dHeightFogTau(vec3 c, vec3 v, float d) {\n  float dd = max(d - u_fogB.x, 0.0);\n  float tau = u_fogA.x * dd;\n  float k = u_fogA.z * v.y * dd;\n  float line = abs(k) < 1e-4 ? 1.0 : (1.0 - exp(-k)) / k;\n  tau += u_fogA.y * exp(-u_fogA.z * (c.y - u_fogA.w)) * dd * line;\n  return tau;\n}\n\nfloat a3dFogVolumesTau(vec3 c, vec3 v, float d) {\n  float tau = 0.0;\n  for (int i = 0; i < A3D_MAX_FOG_VOLUMES; i++) {\n    vec4 a = u_fogVolumes[i * 2];\n    vec4 b = u_fogVolumes[i * 2 + 1];\n    if (b.w <= 0.0) continue;\n    vec3 lo = a.xyz - b.xyz;\n    vec3 hi = a.xyz + b.xyz;\n    float t0 = 0.0;\n    float t1 = d;\n    bool hit = true;\n    for (int axis = 0; axis < 3; axis++) {\n      float o = c[axis] - a.xyz[axis];\n      float dv = v[axis];\n      float half_ = b.xyz[axis];\n      if (abs(dv) < 1e-9) {\n        if (abs(o) > half_) { hit = false; }\n        continue;\n      }\n      float ta = (-half_ - o) / dv;\n      float tb = (half_ - o) / dv;\n      t0 = max(t0, min(ta, tb));\n      t1 = min(t1, max(ta, tb));\n    }\n    if (a.w > 0.5) {\n      // ellipsoid \u2192 unit-sphere quadratic\n      vec3 os = (c - a.xyz) / max(b.xyz, vec3(1e-9));\n      vec3 vs = v / max(b.xyz, vec3(1e-9));\n      float qa = dot(vs, vs);\n      if (qa < 1e-12) { hit = false; }\n      float qb = dot(os, vs);\n      float qc = dot(os, os) - 1.0;\n      float qd = qb * qb - qa * qc;\n      if (qd < 0.0 || !hit) { hit = false; }\n      else {\n        float qr = sqrt(qd);\n        t0 = max((-qb - qr) / qa, 0.0);\n        t1 = min((-qb + qr) / qa, d);\n      }\n    } else {\n      t0 = max(t0, 0.0);\n      t1 = min(t1, d);\n    }\n    if (hit && t1 > t0) tau += (t1 - t0) * b.w;\n  }\n  return tau;\n}\n\nfloat a3dLegacyFogFactor(vec3 worldPosition) {\n  // u_fogMode == 6.0 \u2014 distance-based fog over the aliased slots.\n  float distanceToCamera = length(u_cameraPosition - worldPosition);\n  float factor = 0.0;\n  float legacyMode = u_fogA.w;\n  if (legacyMode < 1.5) {\n    factor = (distanceToCamera - u_fogB.x) / max(u_fogB.y - u_fogB.x, 0.000001);\n  } else if (legacyMode < 2.5) {\n    factor = 1.0 - exp(-max(u_fogA.x, 0.0) * distanceToCamera);\n  } else {\n    float scaledDensity = max(u_fogA.x, 0.0) * distanceToCamera;\n    factor = 1.0 - exp(-(scaledDensity * scaledDensity));\n  }\n  float heightMultiplier = u_fogA.y > 0.0\n    ? exp(-max(0.0, worldPosition.y - u_fogA.z) * u_fogA.y)\n    : 1.0;\n  return clamp(factor * heightMultiplier, 0.0, 1.0) * clamp(u_fogB.z, 0.0, 1.0);\n}\n\nfloat a3dFogAmount(vec3 worldPos, float viewDepth) {\n  if (u_fogMode == 6.0) return a3dLegacyFogFactor(worldPos);\n  vec3 r = worldPos - u_cameraPosition; float d = length(r); vec3 v = r / max(d, 1e-5);\n  float depth = viewDepth >= 0.0 ? viewDepth : d;\n  float tau = (u_fogMode == 1.0) ? a3dHeightFogTau(u_cameraPosition, v, d)\n            : (u_fogMode == 2.0) ? u_fogA.x * depth\n            : (u_fogMode == 3.0) ? (u_fogA.x * depth) * (u_fogA.x * depth) : 0.0;\n  tau += a3dFogVolumesTau(u_cameraPosition, v, d);\n  float f = 1.0 - exp(-tau);\n  if (u_fogMode == 4.0) {\n    f = viewDepth >= 0.0 ? smoothstep(u_fogNear, u_fogFar, depth)\n      : clamp((d - u_fogNear) / (u_fogFar - u_fogNear), 0.0, 1.0);\n  }\n  return min(f, u_fogB.y);\n}\n\nfloat a3dFogAmount(vec3 worldPos) { return a3dFogAmount(worldPos, -1.0); }\n\nvec3 a3dFogInscatter(vec3 v) {\n  float g = u_fogB.w; float mu = dot(v, u_sunDirection);\n  float hg = (1.0 - g * g) / (12.5663706 * pow(1.0 + g * g - 2.0 * g * mu, 1.5));\n  return u_fogColor + u_sunColor * hg * u_fogB.z;\n}\n\nvec3 a3dApplyFogAtDepth(vec3 color, vec3 worldPos, float viewDepth) {\n  if (u_fogMode == 0.0) return color;\n  vec3 r = worldPos - u_cameraPosition; vec3 v = normalize(r);\n  if (u_fogMode == 5.0) { vec3 T = exp(-u_fogAbsorption * length(r)); return color * T + u_fogColor * (1.0 - T); }\n#if defined(FOG_VOLUMETRIC)\n  // Consumer contract: a FOG_VOLUMETRIC program defines a3dSampleFroxel()\n  // before this chunk. Forward programs never set FOG_VOLUMETRIC; the froxel\n  // volume is composited there by VolumetricFogPass apply (\u00A78.7).\n  vec4 s = a3dSampleFroxel(worldPos);                          // rgb inscatter, a transmittance\n  color = color * s.a + s.rgb;                                 // near part from the volume\n#endif\n  float f = a3dFogAmount(worldPos, viewDepth);\n  // Mode 6 (legacy parity): the legacy formula has no sun inscatter \u2014 u_fogB.z\n  // is maxOpacity, NOT sunInscatter. Blend to the plain fog colour.\n  vec3 fogged = (u_fogMode == 6.0) ? u_fogColor : a3dFogInscatter(v);\n  return mix(color, fogged, f);\n}\nvec3 a3dApplyFog(vec3 color, vec3 worldPos) { return a3dApplyFogAtDepth(color, worldPos, -1.0); }\n#endif // A3D_PRD07_FOG_CHUNK\n";
+/** The shader source shipped in 5.8.1. */
+export declare const PRD07_FOG_CHUNK_GLSL: "\n#ifndef A3D_PRD07_FOG_CHUNK\n#define A3D_PRD07_FOG_CHUNK\n#ifndef A3D_MAX_FOG_VOLUMES\n#define A3D_MAX_FOG_VOLUMES 8\n#endif\nuniform vec4 u_fogA;   // σ_d, σ_h, b, h0 — mode 6: density, heightFalloff, heightReference, legacyMode\nuniform vec4 u_fogB;   // start, maxOpacity, sunInscatter, anisotropy g — mode 6: near, far, maxOpacity, 0\n// #880: the C-02 generator's fog_default chunk already declares u_fogColor\n// (same meaning) under FOG_LINEAR / FOG_EXP2 / FOG_HEIGHT and is emitted\n// before feature declarations, so share it instead of redeclaring.\n#if !defined(FOG_LINEAR) && !defined(FOG_EXP2) && !defined(FOG_HEIGHT)\nuniform vec3 u_fogColor;\n#endif\nuniform vec3 u_fogAbsorption; uniform float u_fogMode;  // 0 off,1 height,2 exp,3 exp2,4 linear,5 absorption,6 legacy-parity\nuniform float u_fogNear; uniform float u_fogFar;                               // linear (mode 4) + legacy-parity distances\nuniform vec4 u_fogVolumes[2 * A3D_MAX_FOG_VOLUMES];             // centre.xyz+shape, halfSize.xyz+density\n#ifndef A3D_PRD07_FOG_ENV_UNIFORMS\n#define A3D_PRD07_FOG_ENV_UNIFORMS\nuniform vec3 u_cameraPosition;\nuniform vec3 u_sunDirection;\nuniform vec3 u_sunColor;\n#endif\n\nfloat a3dHeightFogTau(vec3 c, vec3 v, float d) {\n  float dd = max(d - u_fogB.x, 0.0);\n  float tau = u_fogA.x * dd;\n  float k = u_fogA.z * v.y * dd;\n  float line = abs(k) < 1e-4 ? 1.0 : (1.0 - exp(-k)) / k;\n  tau += u_fogA.y * exp(-u_fogA.z * (c.y - u_fogA.w)) * dd * line;\n  return tau;\n}\n\nfloat a3dFogVolumesTau(vec3 c, vec3 v, float d) {\n  float tau = 0.0;\n  for (int i = 0; i < A3D_MAX_FOG_VOLUMES; i++) {\n    vec4 a = u_fogVolumes[i * 2];\n    vec4 b = u_fogVolumes[i * 2 + 1];\n    if (b.w <= 0.0) continue;\n    vec3 lo = a.xyz - b.xyz;\n    vec3 hi = a.xyz + b.xyz;\n    float t0 = 0.0;\n    float t1 = d;\n    bool hit = true;\n    for (int axis = 0; axis < 3; axis++) {\n      float o = c[axis] - a.xyz[axis];\n      float dv = v[axis];\n      float half_ = b.xyz[axis];\n      if (abs(dv) < 1e-9) {\n        if (abs(o) > half_) { hit = false; }\n        continue;\n      }\n      float ta = (-half_ - o) / dv;\n      float tb = (half_ - o) / dv;\n      t0 = max(t0, min(ta, tb));\n      t1 = min(t1, max(ta, tb));\n    }\n    if (a.w > 0.5) {\n      // ellipsoid → unit-sphere quadratic\n      vec3 os = (c - a.xyz) / max(b.xyz, vec3(1e-9));\n      vec3 vs = v / max(b.xyz, vec3(1e-9));\n      float qa = dot(vs, vs);\n      if (qa < 1e-12) { hit = false; }\n      float qb = dot(os, vs);\n      float qc = dot(os, os) - 1.0;\n      float qd = qb * qb - qa * qc;\n      if (qd < 0.0 || !hit) { hit = false; }\n      else {\n        float qr = sqrt(qd);\n        t0 = max((-qb - qr) / qa, 0.0);\n        t1 = min((-qb + qr) / qa, d);\n      }\n    } else {\n      t0 = max(t0, 0.0);\n      t1 = min(t1, d);\n    }\n    if (hit && t1 > t0) tau += (t1 - t0) * b.w;\n  }\n  return tau;\n}\n\nfloat a3dLegacyFogFactor(vec3 worldPosition) {\n  // u_fogMode == 6.0 — verbatim a3dEnvironmentFogFactor over the aliased slots.\n  float distanceToCamera = length(u_cameraPosition - worldPosition);\n  float factor = 0.0;\n  float legacyMode = u_fogA.w;\n  if (legacyMode < 1.5) {\n    factor = (distanceToCamera - u_fogB.x) / max(u_fogB.y - u_fogB.x, 0.000001);\n  } else if (legacyMode < 2.5) {\n    factor = 1.0 - exp(-max(u_fogA.x, 0.0) * distanceToCamera);\n  } else {\n    float scaledDensity = max(u_fogA.x, 0.0) * distanceToCamera;\n    factor = 1.0 - exp(-(scaledDensity * scaledDensity));\n  }\n  float heightMultiplier = u_fogA.y > 0.0\n    ? exp(-max(0.0, worldPosition.y - u_fogA.z) * u_fogA.y)\n    : 1.0;\n  return clamp(factor * heightMultiplier, 0.0, 1.0) * clamp(u_fogB.z, 0.0, 1.0);\n}\n\nfloat a3dFogAmount(vec3 worldPos) {\n  if (u_fogMode == 6.0) return a3dLegacyFogFactor(worldPos);\n  vec3 r = worldPos - u_cameraPosition; float d = length(r); vec3 v = r / max(d, 1e-5);\n  float tau = (u_fogMode == 1.0) ? a3dHeightFogTau(u_cameraPosition, v, d)\n            : (u_fogMode == 2.0) ? u_fogA.x * d\n            : (u_fogMode == 3.0) ? (u_fogA.x * d) * (u_fogA.x * d) : 0.0;\n  tau += a3dFogVolumesTau(u_cameraPosition, v, d);\n  float f = (u_fogMode == 4.0) ? clamp((d - u_fogNear) / (u_fogFar - u_fogNear), 0.0, 1.0) : 1.0 - exp(-tau);\n  return min(f, u_fogB.y);\n}\n\nvec3 a3dFogInscatter(vec3 v) {\n  float g = u_fogB.w; float mu = dot(v, u_sunDirection);\n  float hg = (1.0 - g * g) / (12.5663706 * pow(1.0 + g * g - 2.0 * g * mu, 1.5));\n  return u_fogColor + u_sunColor * hg * u_fogB.z;\n}\n\nvec3 a3dApplyFog(vec3 color, vec3 worldPos) {                  // stable entry point (PRD 10)\n  if (u_fogMode == 0.0) return color;\n  vec3 r = worldPos - u_cameraPosition; vec3 v = normalize(r);\n  if (u_fogMode == 5.0) { vec3 T = exp(-u_fogAbsorption * length(r)); return color * T + u_fogColor * (1.0 - T); }\n#if defined(FOG_VOLUMETRIC)\n  // Consumer contract: a FOG_VOLUMETRIC program defines a3dSampleFroxel()\n  // before this chunk. Forward programs never set FOG_VOLUMETRIC; the froxel\n  // volume is composited there by VolumetricFogPass apply (§8.7).\n  vec4 s = a3dSampleFroxel(worldPos);                          // rgb inscatter, a transmittance\n  color = color * s.a + s.rgb;                                 // near part from the volume\n#endif\n  float f = a3dFogAmount(worldPos);\n  // Mode 6 (legacy parity): the legacy formula has no sun inscatter — u_fogB.z\n  // is maxOpacity, NOT sunInscatter. Blend to the plain fog colour.\n  vec3 fogged = (u_fogMode == 6.0) ? u_fogColor : a3dFogInscatter(v);\n  return mix(color, fogged, f);\n}\n#endif // A3D_PRD07_FOG_CHUNK\n";
+export declare const PRD07_VIEW_DEPTH_FOG_CHUNK_GLSL: "\n#ifndef A3D_PRD07_FOG_CHUNK\n#define A3D_PRD07_FOG_CHUNK\n#ifndef A3D_MAX_FOG_VOLUMES\n#define A3D_MAX_FOG_VOLUMES 8\n#endif\nuniform vec4 u_fogA;   // σ_d, σ_h, b, h0 — mode 6: density, heightFalloff, heightReference, legacyMode\nuniform vec4 u_fogB;   // start, maxOpacity, sunInscatter, anisotropy g — mode 6: near, far, maxOpacity, 0\n// #880: the C-02 generator's fog_default chunk already declares u_fogColor\n// (same meaning) under FOG_LINEAR / FOG_EXP / FOG_EXP2 / FOG_HEIGHT and is emitted\n// before feature declarations, so share it instead of redeclaring.\n#if !defined(FOG_LINEAR) && !defined(FOG_EXP) && !defined(FOG_EXP2) && !defined(FOG_HEIGHT)\nuniform vec3 u_fogColor;\n#endif\nuniform vec3 u_fogAbsorption; uniform float u_fogMode;  // 0 off,1 height,2 exp,3 exp2,4 linear,5 absorption,6 legacy-parity\nuniform float u_fogNear; uniform float u_fogFar;                               // linear (mode 4) + legacy-parity distances\nuniform vec4 u_fogVolumes[2 * A3D_MAX_FOG_VOLUMES];             // centre.xyz+shape, halfSize.xyz+density\n#ifndef A3D_PRD07_FOG_ENV_UNIFORMS\n#define A3D_PRD07_FOG_ENV_UNIFORMS\nuniform vec3 u_cameraPosition;\nuniform vec3 u_sunDirection;\nuniform vec3 u_sunColor;\n#endif\n\nfloat a3dHeightFogTau(vec3 c, vec3 v, float d) {\n  float dd = max(d - u_fogB.x, 0.0);\n  float tau = u_fogA.x * dd;\n  float k = u_fogA.z * v.y * dd;\n  float line = abs(k) < 1e-4 ? 1.0 : (1.0 - exp(-k)) / k;\n  tau += u_fogA.y * exp(-u_fogA.z * (c.y - u_fogA.w)) * dd * line;\n  return tau;\n}\n\nfloat a3dFogVolumesTau(vec3 c, vec3 v, float d) {\n  float tau = 0.0;\n  for (int i = 0; i < A3D_MAX_FOG_VOLUMES; i++) {\n    vec4 a = u_fogVolumes[i * 2];\n    vec4 b = u_fogVolumes[i * 2 + 1];\n    if (b.w <= 0.0) continue;\n    vec3 lo = a.xyz - b.xyz;\n    vec3 hi = a.xyz + b.xyz;\n    float t0 = 0.0;\n    float t1 = d;\n    bool hit = true;\n    for (int axis = 0; axis < 3; axis++) {\n      float o = c[axis] - a.xyz[axis];\n      float dv = v[axis];\n      float half_ = b.xyz[axis];\n      if (abs(dv) < 1e-9) {\n        if (abs(o) > half_) { hit = false; }\n        continue;\n      }\n      float ta = (-half_ - o) / dv;\n      float tb = (half_ - o) / dv;\n      t0 = max(t0, min(ta, tb));\n      t1 = min(t1, max(ta, tb));\n    }\n    if (a.w > 0.5) {\n      // ellipsoid → unit-sphere quadratic\n      vec3 os = (c - a.xyz) / max(b.xyz, vec3(1e-9));\n      vec3 vs = v / max(b.xyz, vec3(1e-9));\n      float qa = dot(vs, vs);\n      if (qa < 1e-12) { hit = false; }\n      float qb = dot(os, vs);\n      float qc = dot(os, os) - 1.0;\n      float qd = qb * qb - qa * qc;\n      if (qd < 0.0 || !hit) { hit = false; }\n      else {\n        float qr = sqrt(qd);\n        t0 = max((-qb - qr) / qa, 0.0);\n        t1 = min((-qb + qr) / qa, d);\n      }\n    } else {\n      t0 = max(t0, 0.0);\n      t1 = min(t1, d);\n    }\n    if (hit && t1 > t0) tau += (t1 - t0) * b.w;\n  }\n  return tau;\n}\n\nfloat a3dLegacyFogFactor(vec3 worldPosition) {\n  // u_fogMode == 6.0 — distance-based fog over the aliased slots.\n  float distanceToCamera = length(u_cameraPosition - worldPosition);\n  float factor = 0.0;\n  float legacyMode = u_fogA.w;\n  if (legacyMode < 1.5) {\n    factor = (distanceToCamera - u_fogB.x) / max(u_fogB.y - u_fogB.x, 0.000001);\n  } else if (legacyMode < 2.5) {\n    factor = 1.0 - exp(-max(u_fogA.x, 0.0) * distanceToCamera);\n  } else {\n    float scaledDensity = max(u_fogA.x, 0.0) * distanceToCamera;\n    factor = 1.0 - exp(-(scaledDensity * scaledDensity));\n  }\n  float heightMultiplier = u_fogA.y > 0.0\n    ? exp(-max(0.0, worldPosition.y - u_fogA.z) * u_fogA.y)\n    : 1.0;\n  return clamp(factor * heightMultiplier, 0.0, 1.0) * clamp(u_fogB.z, 0.0, 1.0);\n}\n\nfloat a3dFogAmount(vec3 worldPos, float viewDepth) {\n  if (u_fogMode == 6.0) return a3dLegacyFogFactor(worldPos);\n  vec3 r = worldPos - u_cameraPosition; float d = length(r); vec3 v = r / max(d, 1e-5);\n  float depth = viewDepth >= 0.0 ? viewDepth : d;\n  float tau = (u_fogMode == 1.0) ? a3dHeightFogTau(u_cameraPosition, v, d)\n            : (u_fogMode == 2.0) ? u_fogA.x * depth\n            : (u_fogMode == 3.0) ? (u_fogA.x * depth) * (u_fogA.x * depth) : 0.0;\n  tau += a3dFogVolumesTau(u_cameraPosition, v, d);\n  float f = 1.0 - exp(-tau);\n  if (u_fogMode == 4.0) {\n    f = viewDepth >= 0.0 ? smoothstep(u_fogNear, u_fogFar, depth)\n      : clamp((d - u_fogNear) / (u_fogFar - u_fogNear), 0.0, 1.0);\n  }\n  return min(f, u_fogB.y);\n}\n\nfloat a3dFogAmount(vec3 worldPos) { return a3dFogAmount(worldPos, -1.0); }\n\nvec3 a3dFogInscatter(vec3 v) {\n  float g = u_fogB.w; float mu = dot(v, u_sunDirection);\n  float hg = (1.0 - g * g) / (12.5663706 * pow(1.0 + g * g - 2.0 * g * mu, 1.5));\n  return u_fogColor + u_sunColor * hg * u_fogB.z;\n}\n\nvec3 a3dApplyFogAtDepth(vec3 color, vec3 worldPos, float viewDepth) {\n  if (u_fogMode == 0.0) return color;\n  vec3 r = worldPos - u_cameraPosition; vec3 v = normalize(r);\n  if (u_fogMode == 5.0) { vec3 T = exp(-u_fogAbsorption * length(r)); return color * T + u_fogColor * (1.0 - T); }\n#if defined(FOG_VOLUMETRIC)\n  // Consumer contract: a FOG_VOLUMETRIC program defines a3dSampleFroxel()\n  // before this chunk. Forward programs never set FOG_VOLUMETRIC; the froxel\n  // volume is composited there by VolumetricFogPass apply (§8.7).\n  vec4 s = a3dSampleFroxel(worldPos);                          // rgb inscatter, a transmittance\n  color = color * s.a + s.rgb;                                 // near part from the volume\n#endif\n  float f = a3dFogAmount(worldPos, viewDepth);\n  // Mode 6 (legacy parity): the legacy formula has no sun inscatter — u_fogB.z\n  // is maxOpacity, NOT sunInscatter. Blend to the plain fog colour.\n  vec3 fogged = (u_fogMode == 6.0) ? u_fogColor : a3dFogInscatter(v);\n  return mix(color, fogged, f);\n}\nvec3 a3dApplyFog(vec3 color, vec3 worldPos) { return a3dApplyFogAtDepth(color, worldPos, -1.0); }\n#endif // A3D_PRD07_FOG_CHUNK\n";
 export declare const PRD07_FOG_SHADER_MARKER = "a3d_prd07_fog_v2";
 /**
  * #880 / T0-05 — `fragment:fog` call chunk (statements only, inside `main()`).
@@ -657803,6 +660047,8 @@ export declare const RUNTIME_QUALITY_LADDER: readonly [
     RuntimeQualityRungAllocation
 ];
 export interface RuntimeQualityGovernorOptions {
+    /** Budgeted moving p95 policy, or the original thermal policy if omitted. */
+    readonly policy?: "p95";
     /** Initial tier resolved at mount (`"ultra" | "high" | "medium" | "low"`). Default `"high"`. */
     readonly mountTier?: AuraQualityTier;
     /** Target frame budget in ms. Default `16.67` (`60 fps`, including mobile). */
@@ -657844,6 +660090,13 @@ export interface RuntimeQualityStepResult {
     readonly allocation: RuntimeQualityRungAllocation;
     readonly effectivePostTier: AuraQualityTier;
 }
+export interface RuntimeQualityDecision {
+    readonly timeMs: number;
+    readonly p95Ms: number;
+    readonly budgetMs: number;
+    readonly from: RuntimeQualityRung;
+    readonly to: RuntimeQualityRung;
+}
 export declare class RuntimeQualityGovernor {
     private readonly mountTier;
     private readonly budgetScale;
@@ -657857,6 +660110,12 @@ export declare class RuntimeQualityGovernor {
     private readonly stepUpCooldownMs;
     private readonly bounceWindowMs;
     private readonly firstBounceLockMs;
+    private readonly usesP95;
+    private readonly targetFrameMs;
+    private p95Samples;
+    private overWindows;
+    private underWindows;
+    private readonly decisionLog;
     private currentRung;
     private mountStartMs;
     private framesSeen;
@@ -657879,10 +660138,13 @@ export declare class RuntimeQualityGovernor {
     get rung(): RuntimeQualityRung;
     get vsyncLocked30Hz(): boolean;
     get allocation(): RuntimeQualityRungAllocation;
+    get decisions(): readonly RuntimeQualityDecision[];
     get effectivePostTier(): AuraQualityTier;
     effectiveCeilingRung(nowMs: number): RuntimeQualityRung;
     /** Notify the governor that page visibility resumed so resumption spikes are ignored. */
     notifyVisibilityResume(): void;
+    private resetBudgetWindows;
+    private sampleBudgetWindow;
     private unchangedResult;
     sample(input: RuntimeQualitySample): RuntimeQualityStepResult;
 }
@@ -657892,6 +660154,7 @@ export declare class RuntimeQualityGovernor {
  */
 export interface RuntimeQualityCanvasState {
     rung: RuntimeQualityRung;
+    decisions?: readonly RuntimeQualityDecision[];
     pinnedSampleCount?: 1 | 4;
     postTier?: AuraQualityTier;
     renderScale?: number;
@@ -663089,6 +665352,8 @@ import { createAuraXRRuntime } from "./xrRuntime.js";
 import { attachXRSceneHelpers, createXRSceneHelpers } from "./XRSceneHelpers.js";
 import { createXRInputRig } from "./XRInputRig.js";
 import { attachXREstimatedLight, createXREstimatedLight } from "./XREstimatedLight.js";
+import { attachXRPlaneMeshes } from "./XRPlaneMeshes.js";
+import { readXRDepthMeters } from "./xrDepth.js";
 /**
  * threejs-parity SC-04: WebXR entry points. `xr.button()` is three's
  * `VRButton`/`ARButton`; `app.xr` is the session runtime. The unit suite uses fake
@@ -663100,6 +665365,31 @@ export declare const xr: Readonly<{
     createRuntime: typeof createAuraXRRuntime;
     createSceneHelpers: typeof createXRSceneHelpers;
     attachSceneHelpers: typeof attachXRSceneHelpers;
+    /**
+     * Draw detected AR planes as mutable meshes, updated before the scene renders.
+     *
+     * @example
+     * import { createAuraApp, scene, xr } from "@aura3d/engine";
+     *
+     * const app = createAuraApp(document.querySelector("canvas")!, { scene: scene() });
+     * xr.attachPlaneMeshes(app.xr!, { nodes: app.nodes });
+     * await app.xr!.enter("immersive-ar", { planeDetection: true });
+     */
+    attachPlaneMeshes: typeof attachXRPlaneMeshes;
+    /**
+     * Query calibrated CPU depth at normalized WebXR view coordinates (top-left origin).
+     * Returns null for invalid or missing samples, including GPU-only depth.
+     *
+     * @example
+     * import { createAuraApp, scene, xr } from "@aura3d/engine";
+     *
+     * const app = createAuraApp(document.querySelector("canvas")!, { scene: scene() });
+     * app.xr?.on("pose", (event) => {
+     *   if (!event) return;
+     *   for (const eye of event.sample.depth) console.log(eye.eye, xr.readDepthMeters(eye, 0.5, 0.5));
+     * });
+     */
+    readDepthMeters: typeof readXRDepthMeters;
     /**
      * Scene nodes that follow the XR controllers and hands: a grip node and a
      * target-ray node per controller and 25 joint nodes per hand, with optional
@@ -663155,10 +665445,12 @@ export { createAuraXRRuntime } from "./xrRuntime.js";
 export type { AuraXRLayerConstructor, AuraXRLayerInit, AuraXRRuntimeOptions, AuraXRWebGLBindingConstructor } from "./xrRuntime.js";
 export { attachXRSceneHelpers, createXRSceneHelpers } from "./XRSceneHelpers.js";
 export type { AuraXRSceneHelperOptions, AuraXRSceneHelpers, AuraXRVisual } from "./XRSceneHelpers.js";
+export type { AuraXRPlaneMeshOptions } from "./XRPlaneMeshes.js";
+export type { AuraXRHandSkin } from "./XRHandSkin.js";
 export { createXRInputRig, XR_HAND_JOINT_NAMES } from "./XRInputRig.js";
 export { attachXREstimatedLight, createXREstimatedLight, resolveXRLightEstimate } from "./XREstimatedLight.js";
 export type { AuraXREstimatedLight, AuraXREstimatedLightOptions, AuraXRLightEstimate, AuraXRLightTarget } from "./XREstimatedLight.js";
-export type { AuraXRControllerModelOptions, AuraXRHandJointName, AuraXRHandModelOptions, AuraXRInputEvent, AuraXRInputRig, AuraXRInputRigOptions, AuraXRInputSlot, AuraXRInputSlotEventMap, AuraXRNodeRegistryLike, AuraXRPointerOptions } from "./XRInputRig.js";
+export type { AuraXRControllerModelOptions, AuraXRControllerProfile, AuraXRControllerResponse, AuraXRHandJointName, AuraXRHandModelOptions, AuraXRInputEvent, AuraXRInputRig, AuraXRInputRigOptions, AuraXRInputSlot, AuraXRInputSlotEventMap, AuraXRNodeRegistryLike, AuraXRPointerOptions } from "./XRInputRig.js";
 export { createXRButton } from "./xrButton.js";
 export type { AuraXRButtonDocumentLike, AuraXRButtonElementLike, AuraXRButtonHandle, AuraXRButtonLabels, AuraXRButtonOptions, AuraXRButtonState } from "./xrButton.js";
 export { applyXRViewOverride, getXRViewCamera, setXRViewCamera } from "./xrViewOverride.js";
@@ -663286,16 +665578,55 @@ export declare function createXRSceneHelpers(options?: AuraXRSceneHelperOptions)
  * end; a subsequent pose recreates tracked visuals.
  */
 export declare function attachXRSceneHelpers(runtime: AuraXRRuntime, options?: AuraXRSceneHelperOptions): AuraXRSceneHelpers;
+export declare function quaternionFromMatrix(m: readonly number[]): readonly [number, number, number, number];
+export declare function quaternionToEuler(q: readonly [number, number, number, number]): readonly [number, number, number];
 //# sourceMappingURL=XRSceneHelpers.d.ts.map
+```
+
+### `./dist/engine/agent-api/xr/XRPlaneMeshes.d.ts`
+
+```ts
+import type { AuraMaterialSpec } from "../nodes/types.js";
+import type { AuraXRNodeRegistryLike } from "./XRInputRig.js";
+import { type AuraXRSceneHelpers } from "./XRSceneHelpers.js";
+import type { AuraXRRuntime } from "./types.js";
+export interface AuraXRPlaneMeshOptions {
+    readonly nodes: AuraXRNodeRegistryLike;
+    readonly id?: string;
+    readonly material?: AuraMaterialSpec;
+}
+export declare function attachXRPlaneMeshes(runtime: AuraXRRuntime, options: AuraXRPlaneMeshOptions): AuraXRSceneHelpers;
+//# sourceMappingURL=XRPlaneMeshes.d.ts.map
+```
+
+### `./dist/engine/agent-api/xr/XRHandSkin.d.ts`
+
+```ts
+import type { AnimationPose } from "../../../animation/index.js";
+import type { WebXRHandSample } from "../../../input/index.js";
+import type { AuraAssetRef } from "../nodes/types.js";
+import type { AuraXRHandJointName } from "./XRInputRig.js";
+export interface AuraXRHandSkin {
+    /** A metre-scale skinned GLB in the XR hand joint coordinate convention. */
+    readonly asset: AuraAssetRef<"model">;
+    /** Exact GLB bone names and their parent joint. Omit parent for a bone rooted in reference space. */
+    readonly bones: Readonly<Partial<Record<AuraXRHandJointName, {
+        readonly name: string;
+        readonly parent?: AuraXRHandJointName;
+    }>>>;
+}
+export declare function resolveXRHandSkinPose(skin: AuraXRHandSkin, hand: WebXRHandSample): AnimationPose | undefined;
+//# sourceMappingURL=XRHandSkin.d.ts.map
 ```
 
 ### `./dist/engine/agent-api/xr/XRInputRig.d.ts`
 
 ```ts
 import type { A3DXRHandedness, A3DXRInputSourceLike, WebXRControllerSample, WebXRFrameSample } from "../../../input/index.js";
-import type { AuraNodeBuilder } from "../nodes/builder.js";
-import type { AuraColor, AuraRuntimeNodeHandle, AuraSceneNode } from "../nodes/types.js";
+import { AuraNodeBuilder } from "../nodes/builder.js";
+import type { AuraColor, AuraRuntimeNodeHandle, AuraSceneNode, AuraVec3 } from "../nodes/types.js";
 import type { AuraXRRuntime } from "./types.js";
+import { type AuraXRHandSkin } from "./XRHandSkin.js";
 /**
  * The 25 hand joints of the WebXR Hand Input specification, in specification order.
  * Also available as `xr.handJointNames`.
@@ -663390,6 +665721,20 @@ export interface AuraXRInputSlotEventMap {
 export interface AuraXRControllerModelOptions {
     readonly color?: AuraColor;
 }
+export interface AuraXRControllerProfile {
+    /** Build a scene subtree from admitted assets. Give its response nodes runtime ids derived from id. */
+    readonly build: (id: string, handedness: A3DXRHandedness) => AuraSceneNode | AuraNodeBuilder<AuraSceneNode>;
+    readonly responses?: readonly AuraXRControllerResponse[];
+}
+export interface AuraXRControllerResponse {
+    /** Suffix of the response node id, relative to the profile model id. Omit to target the model root. */
+    readonly node?: string;
+    readonly input: "axis" | "button" | "pressed" | "touched";
+    readonly index: number;
+    readonly position?: readonly [AuraVec3, AuraVec3];
+    readonly rotation?: readonly [AuraVec3, AuraVec3];
+    readonly visibleWhenActive?: boolean;
+}
 /**
  * Choices for the default pointer ray.
  *
@@ -663443,10 +665788,14 @@ export interface AuraXRInputRigOptions {
      * the user's actual device. Defaults to false.
      */
     readonly controllerModels?: boolean | AuraXRControllerModelOptions;
+    /** Authored models keyed by WebXR profile id, matched in the browser's preference order. */
+    readonly controllerProfiles?: Readonly<Record<string, AuraXRControllerProfile>>;
     /** Put a thin ray along -Z under each target-ray node. Defaults to false. */
     readonly pointers?: boolean | AuraXRPointerOptions;
     /** Put a sphere on every hand joint, sized by the joint's reported radius. Defaults to false. */
     readonly handModels?: boolean | AuraXRHandModelOptions;
+    /** Optional skinned GLBs driven by local joint transforms. Sphere models remain a fallback when enabled. */
+    readonly handSkins?: Readonly<Partial<Record<"left" | "right", AuraXRHandSkin>>>;
     /** Distance in metres between thumb tip and index finger tip below which a pinch starts. Defaults to 0.015. */
     readonly pinchDistance?: number;
 }
@@ -663733,7 +666082,7 @@ export declare function resolveXRView(view: A3DXRViewLike, viewport: {
 ### `./dist/engine/agent-api/xr/types.d.ts`
 
 ```ts
-import type { A3DXRDepthSensingOptions, A3DXRInputSourceLike, A3DXRTransformLike, WebXRFrameSample } from "../../../input/index.js";
+import type { A3DXRDepthSensingOptions, A3DXRInputSourceLike, A3DXRTransformLike, WebXRAnchorHandle, WebXRFrameSample, WebXRHitTestSample } from "../../../input/index.js";
 export type AuraXRMode = "inline" | "immersive-vr" | "immersive-ar";
 export type AuraXREventName = keyof AuraXREventMap;
 export type AuraXRSessionProvenance = "injected" | "navigator";
@@ -663743,12 +666092,18 @@ export interface AuraXRSessionInit {
     readonly referenceSpace?: "viewer" | "local" | "local-floor" | "bounded-floor" | "unbounded";
     /** Whether to request a hit-test source in viewer space. */
     readonly hitTest?: boolean;
+    /** Request detected plane polygons and poses. */
+    readonly planeDetection?: boolean;
+    /** Request native anchors. Also request hitTest to place anchors from a hit. */
+    readonly anchors?: boolean;
     /** Whether to request an estimated-light probe. */
     readonly lightEstimation?: boolean;
     /** Requested fixed foveation, between 0 and 1. Unavailable support is reported as a warning. */
     readonly foveation?: number;
     /** Request WebXR Layers composition when the renderer supports it. */
     readonly layers?: boolean;
+    /** Preferred presentation path. Unsupported preferences retain WebGL stereo or the existing flat renderer. */
+    readonly presentation?: "webgl-stereo" | "webgl-multiview" | "webgpu";
     /** Requests depth sensing with an explicit CPU/GPU usage and data-format preference. */
     readonly depthSensing?: A3DXRDepthSensingOptions;
 }
@@ -663808,18 +666163,25 @@ export interface AuraXREnterResult {
     readonly message?: string;
     readonly warnings: readonly string[];
     readonly provenance?: AuraXRSessionProvenance;
+    readonly presentation?: {
+        readonly requested: NonNullable<AuraXRSessionInit["presentation"]>;
+        readonly active: "webgl-stereo" | "flat";
+        readonly fallbackReason?: string;
+    };
     readonly capabilities?: {
         readonly hitTest: boolean;
         readonly lightEstimation: boolean;
         readonly foveation: boolean;
         readonly layers: boolean;
         readonly depthSensing: "not-requested" | "unavailable" | "unknown" | "cpu-optimized" | "gpu-optimized";
+        readonly enabledFeatures?: readonly string[];
     };
 }
 export interface AuraXRFrameEvent {
     /** XR high-resolution time in milliseconds. */
     readonly time: number;
     readonly viewCount: number;
+    /** Completion sample, without borrowed GPU depth textures. */
     readonly sample: WebXRFrameSample;
     readonly provenance: AuraXRSessionProvenance;
 }
@@ -663832,8 +666194,11 @@ export interface AuraXRFrameEvent {
 export interface AuraXRPoseEvent {
     /** XR high-resolution time in milliseconds. */
     readonly time: number;
+    /** Native GPU depth textures are borrowed only during this synchronous event. */
     readonly sample: WebXRFrameSample;
     readonly provenance: AuraXRSessionProvenance;
+    /** Call synchronously from the pose handler with a hit from this sample. The result's id matches subsequent anchor poses. */
+    readonly createAnchor?: (hit: WebXRHitTestSample) => Promise<WebXRAnchorHandle>;
 }
 export interface AuraXREventMap {
     readonly sessionstart: {
@@ -663843,7 +666208,7 @@ export interface AuraXREventMap {
     readonly sessionend: {
         readonly mode: AuraXRMode;
     };
-    readonly pose: AuraXRPoseEvent;
+    readonly pose?: AuraXRPoseEvent;
     readonly frame: AuraXRFrameEvent;
     readonly error: {
         readonly code: string;
@@ -663881,7 +666246,7 @@ export interface AuraXREventMap {
 export interface AuraXRRuntime {
     readonly isPresenting: boolean;
     readonly mode: AuraXRMode | null;
-    /** The most recent frame's controller, hand and pose sample; null before the first frame and after a reference-space reset until a new frame is sampled. */
+    /** Latest controller, hand and pose sample (without borrowed GPU textures). Null before the first frame or after a reference-space reset. */
     readonly lastSample: WebXRFrameSample | null;
     isSupported(mode?: AuraXRMode): Promise<boolean>;
     enter(mode?: AuraXRMode, init?: AuraXRSessionInit): Promise<AuraXREnterResult>;
@@ -672205,7 +674570,7 @@ export interface AuraApp {
     setPassUniform?(passName: string, key: string, value: number | readonly number[]): void;
     setQualityTier?(t: import("../../../../rendering/contracts/index.js").AuraQualityTier | "auto"): void;
     cutCamera?(): void;
-    precompile?(snapshotOrOptions?: AuraSceneSnapshot | AuraPrecompileOptions): Promise<AuraPrecompileResult>;
+    precompile?(snapshot?: AuraSceneSnapshot, options?: AuraPrecompileOptions): Promise<AuraPrecompileResult>;
     /** SR-05 (L7): three's WebGLRenderer.info — render counters + resource memory. */
     readonly info?: AuraRendererInfo;
     /** SC-04: WebXR session runtime (enter/exit, events, per-eye rendering). See `xr.button()`. */
@@ -675689,7 +678054,7 @@ export interface AuraComputeSurface {
     /** Encode and submit one compute pass. */
     dispatch(input: AuraComputeDispatchInput): AuraComputeDispatchResult;
     /** Dispatch with three u32 workgroup counts already resident in a GPU buffer. */
-    dispatchIndirect(input: AuraComputeIndirectDispatchInput): void;
+    dispatchIndirect?(input: AuraComputeIndirectDispatchInput): void;
     /** Resolves when all submitted compute work has finished. */
     idle(): Promise<void>;
     /** Destroy every buffer and retire every pipeline. Safe to call when nothing was ever bound. */
@@ -675699,9 +678064,9 @@ export interface AuraComputeSurface {
  * Build a compute surface. `backend` is read lazily so the message can name the
  * backend an app is actually running on.
  */
-export declare function createComputeSurface(backend?: () => string, selectedDevice?: () => AuraComputeDeviceSource | undefined): AuraComputeSurface;
+export declare function createComputeSurface(backend?: () => string, selectedDevice?: () => AuraComputeDeviceSource | undefined): AuraComputeSurface & Required<Pick<AuraComputeSurface, "dispatchIndirect">>;
 /** Module-level surface (`import { compute } from "@aura3d/engine"`); bind a WebGPU device before use. */
-export declare const compute: AuraComputeSurface;
+export declare const compute: AuraComputeSurface & Required<Pick<AuraComputeSurface, "dispatchIndirect">>;
 //# sourceMappingURL=compute.d.ts.map
 ```
 
@@ -684623,6 +686988,8 @@ export interface AuraGeometryMorphTargetSpec {
     readonly normals?: Float32Array | readonly number[];
     /** Optional per-vertex tangent deltas, packed as xyz components. */
     readonly tangents?: Float32Array | readonly number[];
+    /** Optional per-vertex RGB (3 per vertex) or RGBA (4 per vertex) color deltas. */
+    readonly colors?: Float32Array | readonly number[];
 }
 /** Typed components accepted for a custom vertex attribute. */
 export type AuraCustomVertexAttributeData = Float32Array | Int8Array | Uint8Array | Int16Array | Uint16Array | Int32Array | Uint32Array | readonly number[];
@@ -691133,6 +693500,8 @@ export interface GLTFMorphTargetAsset {
     readonly positions: readonly (readonly [number, number, number])[];
     readonly normals: readonly (readonly [number, number, number])[];
     readonly tangents: readonly (readonly [number, number, number])[];
+    /** Per-vertex RGB or RGBA color deltas (`COLOR_0` morph target attribute). */
+    readonly colors?: readonly (readonly [number, number, number] | readonly [number, number, number, number])[];
 }
 /** Size and local-space bounding box of one mesh primitive. `indexCount` is 0 for a primitive without indices. */
 export interface GLTFGeometryAsset {
@@ -696815,6 +699184,10 @@ export interface AuraMaterialSpec {
      */
     readonly side?: "front" | "back" | "double";
     readonly transmission?: number;
+    /** Diffuse backlighting, independent from specular transmission (0..1). */
+    readonly diffuseTransmission?: number;
+    /** Linear RGB tint of the light scattered through the surface. */
+    readonly diffuseTransmissionColor?: readonly [number, number, number];
     readonly clearcoat?: number;
     readonly clearcoatRoughness?: number;
     readonly thickness?: number;
@@ -698011,6 +700384,7 @@ export interface AuraRendererDiagnosticReport {
     readonly backendSelection?: AuraBackendSelectionDiagnostics;
     /** Skipped forward draws from the latest render, with a bounded list of the affected draws. */
     readonly pendingProgramDraws?: RenderDeviceDiagnostics["pendingProgramDraws"];
+    readonly runtimeQuality?: Pick<import("../../../rendering/index.js").RuntimeQualityCanvasState, "rung" | "decisions">;
     /** Latest whole-frame CPU/GPU timing from the mounted renderer's inspector. */
     readonly frameTiming?: AuraRendererFrameTiming;
     /**
@@ -699342,7 +701716,8 @@ export interface AuraDiagnostics {
     readonly quality?: unknown;
     readonly appliedLook?: import("../../contracts/diagnostics.js").AppliedLookReport;
     readonly frameTiming?: unknown;
-    readonly look?: import("../../contracts/looks.js").AuraLookDiagnostics;
+    readonly look?: unknown;
+    readonly lookDiagnostics?: import("../../contracts/looks.js").AuraLookDiagnostics;
     readonly degradations?: readonly import("../../contracts/compiler.js").AuraDegradation[];
     readonly compiledFeatures?: readonly string[];
     readonly qrFlags?: readonly string[];
@@ -699704,6 +702079,10 @@ export interface AuraBatchedNode extends AuraTransformSpec {
     readonly geometries?: readonly (AuraBuiltinPrimitive | AuraCustomGeometrySpec)[];
     readonly instances?: readonly AuraTransformSpec[];
     readonly instanceColors?: readonly AuraColor[];
+    /** Whether live batch members are sorted before submission (three.js `BatchedMesh.sortObjects`, default `true`). */
+    readonly sortObjects?: boolean;
+    /** Whether each member is frustum-culled individually (three.js `BatchedMesh.perObjectFrustumCulled`, default `true`). */
+    readonly perObjectFrustumCulled?: boolean;
     readonly visible?: boolean;
     readonly runtime?: AuraRuntimeNodeSpec;
 }
@@ -701261,7 +703640,7 @@ export {};
  * bounds transformed by every live instance matrix.
  */
 import { AuraNodeBuilder } from "./builder.js";
-import { BatchedMeshState, type AuraBatchedGeometryInput } from "./batchedState.js";
+import { BatchedMeshState, type AuraBatchedGeometryInput, type AuraInstanceLodConfig, type AuraInstanceMorphInput, type AuraInstanceMorphOutput, type AuraResolvedInstanceLodLevel } from "./batchedState.js";
 import type { AuraBatchedNode, AuraColor, AuraMaterialSpec } from "./types.js";
 /** `instances.mesh` geometry input: pooled `Geometry`, builtin name, or custom spec. */
 export type AuraInstancedGeometryInput = AuraBatchedGeometryInput;
@@ -701332,6 +703711,20 @@ export declare class AuraInstancedMeshHandle extends AuraNodeBuilder<AuraBatched
     setColorAt(index: number, color: AuraColor | readonly number[]): this;
     getColorAt(index: number, out?: number[]): number[];
     setVisibleAt(index: number, visible: boolean): this;
+    /** Set per-instance morph target influences (three.js `InstancedMesh.setMorphAt`). */
+    setMorphAt(index: number, morph: AuraInstanceMorphInput): this;
+    /** Read per-instance morph target influences (three.js `InstancedMesh.getMorphAt`). */
+    getMorphAt(index: number, out?: AuraInstanceMorphOutput): Float32Array | number[] | undefined;
+    /** Configure per-instance LOD geometry levels and optional hysteresis. */
+    setLodLevels(config: AuraInstanceLodConfig | null): this;
+    /** Configured per-instance LOD levels sorted by ascending `maxDistance`. */
+    get lodLevels(): readonly AuraResolvedInstanceLodLevel[];
+    /** Assign a specific LOD level index to an instance. */
+    setLodAt(index: number, levelIndex: number): this;
+    /** Read the active LOD level index for an instance. */
+    getLodAt(index: number): number;
+    /** Update every live instance's LOD level based on distance to `cameraPosition`. */
+    updateLodForCamera(cameraPosition: readonly [number, number, number], nodeWorldMatrix?: ArrayLike<number>): number;
     /** three.js-style explicit flush — uploads are per-frame; bumps the store version. */
     set needsUpdate(v: boolean);
     /** Union bounding sphere: geometry bounds transformed by each live instance matrix. */
@@ -705148,7 +707541,7 @@ export declare function bindFeelSound(app: AuraApp, sound: FeelSoundListener | F
 ## @aura3d/engine/v5/context
 
 - Version: `5.9.0`
-- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=631689b7d1f5e66f5d638f7d49cad59f57213572835989b0b6ec76b2472b1b7b`
+- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=e13f4f1bb19329f5bfa5e8672597cd316b2aed7a12269f11b5990b3befce7acb`
 
 ### Export conditions
 
@@ -705394,7 +707787,7 @@ export { createGameAppWithPhysicsWorldAccess };
 ## @aura3d/engine/v5/game
 
 - Version: `5.9.0`
-- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=631689b7d1f5e66f5d638f7d49cad59f57213572835989b0b6ec76b2472b1b7b`
+- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=e13f4f1bb19329f5bfa5e8672597cd316b2aed7a12269f11b5990b3befce7acb`
 
 ### Export conditions
 
@@ -706416,7 +708809,7 @@ export type { RendererStats, RendererStatsInput } from "./performance/RendererSt
 export { evaluateResourceBudget } from "./performance/ResourceBudget.js";
 export type { ResourceBudget, ResourceBudgetReport, ResourceBudgetUsage } from "./performance/ResourceBudget.js";
 export { sortRenderItems, sortRenderQueueItems } from "./performance/RenderItemSorting.js";
-export type { SortableRenderItem, RenderQueueBucket, RenderQueuePlan, RenderQueueSortDiagnostics, RenderQueueSortItem, RenderQueueSortOptions } from "./performance/RenderItemSorting.js";
+export type { SortableRenderItem, RenderQueueBucket, RenderQueueComparator, RenderQueuePlan, RenderQueueSortDiagnostics, RenderQueueSortItem, RenderQueueSortOptions } from "./performance/RenderItemSorting.js";
 export { createDefaultPerformanceLodLevels, selectPerformanceLodLevel } from "./performance/LOD.js";
 export type { PerformanceLodLevel } from "./performance/LOD.js";
 export type { BrdfLutDescriptor, DiffuseIrradianceGenerationOptions, EnvironmentColorSpace, EnvironmentHdrEncodeOptions, EnvironmentInputEncoding, EnvironmentMapResourceInput, EnvironmentMapResourceSet, EnvironmentMipGenerationOptions, EnvironmentResourceSetOptions, EnvironmentToneMappingOperator, LinearHdrEnvironmentMapSource, Rgba8EnvironmentMapSource, RgbeEnvironmentMapSource } from "./EnvironmentMapResources.js";
@@ -711821,6 +714214,8 @@ export interface GeometryMorphTarget {
     readonly positions: Float32Array | readonly number[];
     readonly normals?: Float32Array | readonly number[];
     readonly tangents?: Float32Array | readonly number[];
+    /** Per-vertex RGB (3 * vertexCount) or RGBA (4 * vertexCount) color deltas. */
+    readonly colors?: Float32Array | readonly number[];
 }
 export interface CylinderGeometryOptions {
     /** Legacy shorthand: sets both radii. `radiusTop`/`radiusBottom` win when set. */
@@ -714718,6 +717113,7 @@ export interface GeometryJSON {
         readonly positions: readonly number[];
         readonly normals?: readonly number[];
         readonly tangents?: readonly number[];
+        readonly colors?: readonly number[];
     }[];
 }
 export declare function geometryToJSON(geometry: Geometry): GeometryJSON;
@@ -715725,7 +718121,14 @@ export interface WarmupInput {
     /** Include `pass:"depth"` variants for shadow casters (default true). */
     readonly includeDepth?: boolean;
 }
+type LegacyWarmupFeatures = ProgramFeatures & {
+    readonly fog: Exclude<ProgramFeatures["fog"], "exp">;
+};
+type LegacyWarmupInput = WarmupInput & {
+    readonly materials: readonly Partial<LegacyWarmupFeatures>[];
+};
 export declare function collectWarmupFeatures(input: WarmupInput, tier: AuraQualityTier, maxVariants?: number): ProgramFeatures[];
+export declare function collectWarmupFeatures(input: LegacyWarmupInput, tier: AuraQualityTier, maxVariants?: number): LegacyWarmupFeatures[];
 export interface WarmupResult {
     readonly compiled: number;
     readonly pending: number;
@@ -715738,6 +718141,7 @@ export declare class ProgramWarmup {
     warm(input: WarmupInput, tier: AuraQualityTier, maxVariants?: number): Promise<void>;
     result(): WarmupResult;
 }
+export {};
 //# sourceMappingURL=ProgramWarmup.d.ts.map
 ```
 
@@ -716376,6 +718780,8 @@ export interface MorphTargetDelta {
     readonly positions?: readonly (readonly [number, number, number])[];
     readonly normals?: readonly (readonly [number, number, number])[];
     readonly tangents?: readonly (readonly [number, number, number])[];
+    /** Per-vertex RGB or RGBA color deltas (glTF morph `COLOR_0` / three.js `morphColors`). */
+    readonly colors?: readonly (readonly [number, number, number] | readonly [number, number, number, number])[];
 }
 export declare function applyMorphTargets(geometry: Geometry, targets: readonly MorphTargetDelta[], weights: readonly number[]): Geometry;
 /** Allocate independent streams for a CPU morph result, promoting morphed integer
@@ -716405,6 +718811,7 @@ export interface MorphTargetBase {
     readonly positions: Float32Array | readonly number[];
     readonly normals?: Float32Array | readonly number[];
     readonly tangents?: Float32Array | readonly number[];
+    readonly colors?: Float32Array | readonly number[];
 }
 /**
  * Converts morph targets given as complete shapes (the position, normal and tangent of every
@@ -718947,10 +721354,17 @@ export interface RenderQueueSortItem<T = unknown> {
     /** C-04 (§6.8): sub-order inside the transparent bucket — 0 = sorted back-to-front group (alpha/premultiplied/custom), 1 = unordered group drawn after it (additive/multiply). */
     readonly blendRank?: number;
 }
-export interface RenderQueueSortOptions {
+export type RenderQueueComparator<T = unknown> = (left: RenderQueueSortItem<T>, right: RenderQueueSortItem<T>) => number;
+export interface RenderQueueSortOptions<T = unknown> {
     readonly transparentBackToFront?: boolean;
     readonly opaqueFrontToBack?: boolean;
     readonly groupOpaqueByPipeline?: boolean;
+    /** When `false`, preserve submission order instead of sorting (three.js `renderer.sortObjects`). Defaults to `true`. */
+    readonly sortObjects?: boolean;
+    /** Custom comparator for non-transparent buckets (three.js `setOpaqueSort`). Ties fall back to submission order. */
+    readonly opaqueSort?: RenderQueueComparator<T> | null;
+    /** Custom comparator for the transparent bucket (three.js `setTransparentSort`). Ties fall back to submission order. */
+    readonly transparentSort?: RenderQueueComparator<T> | null;
 }
 export interface RenderQueuePlan<T = unknown> {
     readonly items: readonly T[];
@@ -718976,7 +721390,7 @@ export interface RenderQueueSortDiagnostics {
  * Sort one queue with renderOrder first. A renderer that partitions the queue
  * into frame phases cannot honor an order that crosses those phase barriers.
  */
-export declare function sortRenderQueueItems<T>(items: readonly RenderQueueSortItem<T>[], options?: RenderQueueSortOptions): RenderQueuePlan<T>;
+export declare function sortRenderQueueItems<T>(items: readonly RenderQueueSortItem<T>[], options?: RenderQueueSortOptions<T>): RenderQueuePlan<T>;
 export interface SortableRenderItem {
     readonly id: string;
     readonly materialBucket: RenderQueueBucket;
@@ -722806,6 +725220,8 @@ export declare class RenderGraph {
     execute(context: RenderPassContext): void;
     executeAsync(context: RenderPassContext): Promise<void>;
 }
+/** @internal Shared by graph execution and the instrumented renderer path. */
+export declare function guardRenderPassTarget({ device }: RenderPassContext, passName: string): (failed: boolean) => void;
 //# sourceMappingURL=RenderGraph.d.ts.map
 ```
 
@@ -732466,7 +734882,7 @@ import "../program/ProgramGenerator.js";
 ```ts
 import { SH9_CHUNK_GLSL } from "../shaders/chunks/sh9.glsl.js";
 import { LIGHTING_IBL_CHUNK_GLSL, LIGHTING_IBL_CALL_GLSL } from "../shaders/chunks/lighting_ibl.glsl.js";
-import { LIGHTING_PUNCTUAL_CHUNK_GLSL } from "../shaders/chunks/lighting_punctual.glsl.js";
+import { LIGHTING_PUNCTUAL_CHUNK_GLSL, LIGHTING_PUNCTUAL_PARITY_CHUNK_GLSL } from "../shaders/chunks/lighting_punctual.glsl.js";
 import { SHADOW_RECEIVE_CHUNK_GLSL } from "../shaders/chunks/shadow_receive.glsl.js";
 import { SHADOW_CASTER_CHUNK_GLSL } from "../shaders/chunks/shadow_caster.glsl.js";
 import { CONTACT_SHADOW_CHUNK_GLSL } from "../shaders/chunks/contact_shadow.glsl.js";
@@ -732513,7 +734929,7 @@ export { prd02ItemIrradianceBindings } from "../probes/ProbeBoxProjection.js";
 export { auraLightsCounters, auraLightsLastFrame, type AuraLightData } from "../LightUniforms.js";
 export type { PhotometricProfileTable } from "../lighting/PhotometricProfileAtlas.js";
 export { fetchLtcLutTextures, gaussLegendreRectDiffuse, rectDiffuseReference, LTC_LUT_SIZE, LTC_LUT_BYTES, LTC_LUT_SOURCE_URL, type LtcLutTextures, type LtcLutLoader } from "../probes/LtcLuts.js";
-export { SH9_CHUNK_GLSL, LIGHTING_IBL_CHUNK_GLSL, LIGHTING_IBL_CALL_GLSL, LIGHTING_PUNCTUAL_CHUNK_GLSL, SHADOW_RECEIVE_CHUNK_GLSL, SHADOW_CASTER_CHUNK_GLSL, CONTACT_SHADOW_CHUNK_GLSL, PRD02_CHUNKS };
+export { SH9_CHUNK_GLSL, LIGHTING_IBL_CHUNK_GLSL, LIGHTING_IBL_CALL_GLSL, LIGHTING_PUNCTUAL_CHUNK_GLSL, LIGHTING_PUNCTUAL_PARITY_CHUNK_GLSL, SHADOW_RECEIVE_CHUNK_GLSL, SHADOW_CASTER_CHUNK_GLSL, CONTACT_SHADOW_CHUNK_GLSL, PRD02_CHUNKS };
 //# sourceMappingURL=prd02.d.ts.map
 ```
 
@@ -736694,7 +739110,8 @@ export type MorphTargetCountBucket = (typeof MORPH_TARGET_COUNT_BUCKETS)[number]
 export declare const MORPH_LAYER_POSITION = 0;
 export declare const MORPH_LAYER_NORMAL = 1;
 export declare const MORPH_LAYER_TANGENT = 2;
-export declare const MORPH_MAX_TEXTURE_LAYERS = 3;
+export declare const MORPH_LAYER_COLOR = 3;
+export declare const MORPH_MAX_TEXTURE_LAYERS = 4;
 export interface MorphTextureLimits {
     readonly maxTextureSize: number;
     readonly maxArrayLayers: number;
@@ -736704,7 +739121,8 @@ export type MorphTargetTextureResult = {
     readonly targetCount: number;
     readonly hasNormals: boolean;
     readonly hasTangents: boolean;
-    /** Texels per vertex: 1 = positions, 2 = +normals, 3 = +tangents (normal slot may be empty). */
+    readonly hasColors: boolean;
+    /** Texels per vertex: 1 = positions, 2 = +normals, 3 = +tangents, 4 = +colors (intermediate slots zero-filled). */
     readonly stride: number;
     readonly bucket: MorphTargetCountBucket;
     /** Targets actually packed, preserving the full input and its index order. */
@@ -736719,6 +739137,7 @@ export type MorphTargetTextureLayout = {
     readonly bucket: MorphTargetCountBucket;
     readonly hasNormals: boolean;
     readonly hasTangents: boolean;
+    readonly hasColors: boolean;
     readonly stride: number;
     readonly width: number;
     readonly height: number;
@@ -736753,7 +739172,7 @@ export { PRD07_FOG_DEFAULTS, FOG_MODE, resolvePrd07FogSpec, heightFogTau, fogTau
 export type { Prd07FogSpec, LegacyFogUniforms, PackedLegacyFog, PackedFogUniforms } from "../atmosphere/HeightFog.js";
 export { A3D_MAX_FOG_VOLUMES, rayBoxSegment, rayEllipsoidSegment, rayVolumeSegmentLength, fogVolumesTau, packFogVolumes } from "../atmosphere/FogVolumes.js";
 export type { Prd07FogVolume } from "../atmosphere/FogVolumes.js";
-export { PRD07_FOG_CHUNK_GLSL } from "../atmosphere/shaders/fog.glsl.js";
+export { PRD07_FOG_CHUNK_GLSL, PRD07_VIEW_DEPTH_FOG_CHUNK_GLSL } from "../atmosphere/shaders/fog.glsl.js";
 export { ParticleGpuSim, particleGpuSimAvailable, gpuSimCpuStep, gpuSimEmit, a3dValueNoise, a3dCurlNoise } from "../vfx/ParticleGpuSim.js";
 export type { GpuSimSpec, GpuSimEmitterSpec, ParticleGpuSimState } from "../vfx/ParticleGpuSim.js";
 export { PRD07_GPU_SIM_MARKER, gpuSimVertexSource, gpuSimPositionFragmentSource, gpuSimVelocityFragmentSource } from "../vfx/shaders/gpu-sim.glsl.js";
@@ -737434,7 +739853,9 @@ export declare function packFogVolumes(volumes: readonly Prd07FogVolume[]): Floa
 ### `./dist/rendering/atmosphere/shaders/fog.glsl.d.ts`
 
 ```ts
-export declare const PRD07_FOG_CHUNK_GLSL = "\n#ifndef A3D_PRD07_FOG_CHUNK\n#define A3D_PRD07_FOG_CHUNK\n#ifndef A3D_MAX_FOG_VOLUMES\n#define A3D_MAX_FOG_VOLUMES 8\n#endif\nuniform vec4 u_fogA;   // \u03C3_d, \u03C3_h, b, h0 \u2014 mode 6: density, heightFalloff, heightReference, legacyMode\nuniform vec4 u_fogB;   // start, maxOpacity, sunInscatter, anisotropy g \u2014 mode 6: near, far, maxOpacity, 0\n// #880: the C-02 generator's fog_default chunk already declares u_fogColor\n// (same meaning) under FOG_LINEAR / FOG_EXP / FOG_EXP2 / FOG_HEIGHT and is emitted\n// before feature declarations, so share it instead of redeclaring.\n#if !defined(FOG_LINEAR) && !defined(FOG_EXP) && !defined(FOG_EXP2) && !defined(FOG_HEIGHT)\nuniform vec3 u_fogColor;\n#endif\nuniform vec3 u_fogAbsorption; uniform float u_fogMode;  // 0 off,1 height,2 exp,3 exp2,4 linear,5 absorption,6 legacy-parity\nuniform float u_fogNear; uniform float u_fogFar;                               // linear (mode 4) + legacy-parity distances\nuniform vec4 u_fogVolumes[2 * A3D_MAX_FOG_VOLUMES];             // centre.xyz+shape, halfSize.xyz+density\n#ifndef A3D_PRD07_FOG_ENV_UNIFORMS\n#define A3D_PRD07_FOG_ENV_UNIFORMS\nuniform vec3 u_cameraPosition;\nuniform vec3 u_sunDirection;\nuniform vec3 u_sunColor;\n#endif\n\nfloat a3dHeightFogTau(vec3 c, vec3 v, float d) {\n  float dd = max(d - u_fogB.x, 0.0);\n  float tau = u_fogA.x * dd;\n  float k = u_fogA.z * v.y * dd;\n  float line = abs(k) < 1e-4 ? 1.0 : (1.0 - exp(-k)) / k;\n  tau += u_fogA.y * exp(-u_fogA.z * (c.y - u_fogA.w)) * dd * line;\n  return tau;\n}\n\nfloat a3dFogVolumesTau(vec3 c, vec3 v, float d) {\n  float tau = 0.0;\n  for (int i = 0; i < A3D_MAX_FOG_VOLUMES; i++) {\n    vec4 a = u_fogVolumes[i * 2];\n    vec4 b = u_fogVolumes[i * 2 + 1];\n    if (b.w <= 0.0) continue;\n    vec3 lo = a.xyz - b.xyz;\n    vec3 hi = a.xyz + b.xyz;\n    float t0 = 0.0;\n    float t1 = d;\n    bool hit = true;\n    for (int axis = 0; axis < 3; axis++) {\n      float o = c[axis] - a.xyz[axis];\n      float dv = v[axis];\n      float half_ = b.xyz[axis];\n      if (abs(dv) < 1e-9) {\n        if (abs(o) > half_) { hit = false; }\n        continue;\n      }\n      float ta = (-half_ - o) / dv;\n      float tb = (half_ - o) / dv;\n      t0 = max(t0, min(ta, tb));\n      t1 = min(t1, max(ta, tb));\n    }\n    if (a.w > 0.5) {\n      // ellipsoid \u2192 unit-sphere quadratic\n      vec3 os = (c - a.xyz) / max(b.xyz, vec3(1e-9));\n      vec3 vs = v / max(b.xyz, vec3(1e-9));\n      float qa = dot(vs, vs);\n      if (qa < 1e-12) { hit = false; }\n      float qb = dot(os, vs);\n      float qc = dot(os, os) - 1.0;\n      float qd = qb * qb - qa * qc;\n      if (qd < 0.0 || !hit) { hit = false; }\n      else {\n        float qr = sqrt(qd);\n        t0 = max((-qb - qr) / qa, 0.0);\n        t1 = min((-qb + qr) / qa, d);\n      }\n    } else {\n      t0 = max(t0, 0.0);\n      t1 = min(t1, d);\n    }\n    if (hit && t1 > t0) tau += (t1 - t0) * b.w;\n  }\n  return tau;\n}\n\nfloat a3dLegacyFogFactor(vec3 worldPosition) {\n  // u_fogMode == 6.0 \u2014 distance-based fog over the aliased slots.\n  float distanceToCamera = length(u_cameraPosition - worldPosition);\n  float factor = 0.0;\n  float legacyMode = u_fogA.w;\n  if (legacyMode < 1.5) {\n    factor = (distanceToCamera - u_fogB.x) / max(u_fogB.y - u_fogB.x, 0.000001);\n  } else if (legacyMode < 2.5) {\n    factor = 1.0 - exp(-max(u_fogA.x, 0.0) * distanceToCamera);\n  } else {\n    float scaledDensity = max(u_fogA.x, 0.0) * distanceToCamera;\n    factor = 1.0 - exp(-(scaledDensity * scaledDensity));\n  }\n  float heightMultiplier = u_fogA.y > 0.0\n    ? exp(-max(0.0, worldPosition.y - u_fogA.z) * u_fogA.y)\n    : 1.0;\n  return clamp(factor * heightMultiplier, 0.0, 1.0) * clamp(u_fogB.z, 0.0, 1.0);\n}\n\nfloat a3dFogAmount(vec3 worldPos, float viewDepth) {\n  if (u_fogMode == 6.0) return a3dLegacyFogFactor(worldPos);\n  vec3 r = worldPos - u_cameraPosition; float d = length(r); vec3 v = r / max(d, 1e-5);\n  float depth = viewDepth >= 0.0 ? viewDepth : d;\n  float tau = (u_fogMode == 1.0) ? a3dHeightFogTau(u_cameraPosition, v, d)\n            : (u_fogMode == 2.0) ? u_fogA.x * depth\n            : (u_fogMode == 3.0) ? (u_fogA.x * depth) * (u_fogA.x * depth) : 0.0;\n  tau += a3dFogVolumesTau(u_cameraPosition, v, d);\n  float f = 1.0 - exp(-tau);\n  if (u_fogMode == 4.0) {\n    f = viewDepth >= 0.0 ? smoothstep(u_fogNear, u_fogFar, depth)\n      : clamp((d - u_fogNear) / (u_fogFar - u_fogNear), 0.0, 1.0);\n  }\n  return min(f, u_fogB.y);\n}\n\nfloat a3dFogAmount(vec3 worldPos) { return a3dFogAmount(worldPos, -1.0); }\n\nvec3 a3dFogInscatter(vec3 v) {\n  float g = u_fogB.w; float mu = dot(v, u_sunDirection);\n  float hg = (1.0 - g * g) / (12.5663706 * pow(1.0 + g * g - 2.0 * g * mu, 1.5));\n  return u_fogColor + u_sunColor * hg * u_fogB.z;\n}\n\nvec3 a3dApplyFogAtDepth(vec3 color, vec3 worldPos, float viewDepth) {\n  if (u_fogMode == 0.0) return color;\n  vec3 r = worldPos - u_cameraPosition; vec3 v = normalize(r);\n  if (u_fogMode == 5.0) { vec3 T = exp(-u_fogAbsorption * length(r)); return color * T + u_fogColor * (1.0 - T); }\n#if defined(FOG_VOLUMETRIC)\n  // Consumer contract: a FOG_VOLUMETRIC program defines a3dSampleFroxel()\n  // before this chunk. Forward programs never set FOG_VOLUMETRIC; the froxel\n  // volume is composited there by VolumetricFogPass apply (\u00A78.7).\n  vec4 s = a3dSampleFroxel(worldPos);                          // rgb inscatter, a transmittance\n  color = color * s.a + s.rgb;                                 // near part from the volume\n#endif\n  float f = a3dFogAmount(worldPos, viewDepth);\n  // Mode 6 (legacy parity): the legacy formula has no sun inscatter \u2014 u_fogB.z\n  // is maxOpacity, NOT sunInscatter. Blend to the plain fog colour.\n  vec3 fogged = (u_fogMode == 6.0) ? u_fogColor : a3dFogInscatter(v);\n  return mix(color, fogged, f);\n}\nvec3 a3dApplyFog(vec3 color, vec3 worldPos) { return a3dApplyFogAtDepth(color, worldPos, -1.0); }\n#endif // A3D_PRD07_FOG_CHUNK\n";
+/** The shader source shipped in 5.8.1. */
+export declare const PRD07_FOG_CHUNK_GLSL: "\n#ifndef A3D_PRD07_FOG_CHUNK\n#define A3D_PRD07_FOG_CHUNK\n#ifndef A3D_MAX_FOG_VOLUMES\n#define A3D_MAX_FOG_VOLUMES 8\n#endif\nuniform vec4 u_fogA;   // σ_d, σ_h, b, h0 — mode 6: density, heightFalloff, heightReference, legacyMode\nuniform vec4 u_fogB;   // start, maxOpacity, sunInscatter, anisotropy g — mode 6: near, far, maxOpacity, 0\n// #880: the C-02 generator's fog_default chunk already declares u_fogColor\n// (same meaning) under FOG_LINEAR / FOG_EXP2 / FOG_HEIGHT and is emitted\n// before feature declarations, so share it instead of redeclaring.\n#if !defined(FOG_LINEAR) && !defined(FOG_EXP2) && !defined(FOG_HEIGHT)\nuniform vec3 u_fogColor;\n#endif\nuniform vec3 u_fogAbsorption; uniform float u_fogMode;  // 0 off,1 height,2 exp,3 exp2,4 linear,5 absorption,6 legacy-parity\nuniform float u_fogNear; uniform float u_fogFar;                               // linear (mode 4) + legacy-parity distances\nuniform vec4 u_fogVolumes[2 * A3D_MAX_FOG_VOLUMES];             // centre.xyz+shape, halfSize.xyz+density\n#ifndef A3D_PRD07_FOG_ENV_UNIFORMS\n#define A3D_PRD07_FOG_ENV_UNIFORMS\nuniform vec3 u_cameraPosition;\nuniform vec3 u_sunDirection;\nuniform vec3 u_sunColor;\n#endif\n\nfloat a3dHeightFogTau(vec3 c, vec3 v, float d) {\n  float dd = max(d - u_fogB.x, 0.0);\n  float tau = u_fogA.x * dd;\n  float k = u_fogA.z * v.y * dd;\n  float line = abs(k) < 1e-4 ? 1.0 : (1.0 - exp(-k)) / k;\n  tau += u_fogA.y * exp(-u_fogA.z * (c.y - u_fogA.w)) * dd * line;\n  return tau;\n}\n\nfloat a3dFogVolumesTau(vec3 c, vec3 v, float d) {\n  float tau = 0.0;\n  for (int i = 0; i < A3D_MAX_FOG_VOLUMES; i++) {\n    vec4 a = u_fogVolumes[i * 2];\n    vec4 b = u_fogVolumes[i * 2 + 1];\n    if (b.w <= 0.0) continue;\n    vec3 lo = a.xyz - b.xyz;\n    vec3 hi = a.xyz + b.xyz;\n    float t0 = 0.0;\n    float t1 = d;\n    bool hit = true;\n    for (int axis = 0; axis < 3; axis++) {\n      float o = c[axis] - a.xyz[axis];\n      float dv = v[axis];\n      float half_ = b.xyz[axis];\n      if (abs(dv) < 1e-9) {\n        if (abs(o) > half_) { hit = false; }\n        continue;\n      }\n      float ta = (-half_ - o) / dv;\n      float tb = (half_ - o) / dv;\n      t0 = max(t0, min(ta, tb));\n      t1 = min(t1, max(ta, tb));\n    }\n    if (a.w > 0.5) {\n      // ellipsoid → unit-sphere quadratic\n      vec3 os = (c - a.xyz) / max(b.xyz, vec3(1e-9));\n      vec3 vs = v / max(b.xyz, vec3(1e-9));\n      float qa = dot(vs, vs);\n      if (qa < 1e-12) { hit = false; }\n      float qb = dot(os, vs);\n      float qc = dot(os, os) - 1.0;\n      float qd = qb * qb - qa * qc;\n      if (qd < 0.0 || !hit) { hit = false; }\n      else {\n        float qr = sqrt(qd);\n        t0 = max((-qb - qr) / qa, 0.0);\n        t1 = min((-qb + qr) / qa, d);\n      }\n    } else {\n      t0 = max(t0, 0.0);\n      t1 = min(t1, d);\n    }\n    if (hit && t1 > t0) tau += (t1 - t0) * b.w;\n  }\n  return tau;\n}\n\nfloat a3dLegacyFogFactor(vec3 worldPosition) {\n  // u_fogMode == 6.0 — verbatim a3dEnvironmentFogFactor over the aliased slots.\n  float distanceToCamera = length(u_cameraPosition - worldPosition);\n  float factor = 0.0;\n  float legacyMode = u_fogA.w;\n  if (legacyMode < 1.5) {\n    factor = (distanceToCamera - u_fogB.x) / max(u_fogB.y - u_fogB.x, 0.000001);\n  } else if (legacyMode < 2.5) {\n    factor = 1.0 - exp(-max(u_fogA.x, 0.0) * distanceToCamera);\n  } else {\n    float scaledDensity = max(u_fogA.x, 0.0) * distanceToCamera;\n    factor = 1.0 - exp(-(scaledDensity * scaledDensity));\n  }\n  float heightMultiplier = u_fogA.y > 0.0\n    ? exp(-max(0.0, worldPosition.y - u_fogA.z) * u_fogA.y)\n    : 1.0;\n  return clamp(factor * heightMultiplier, 0.0, 1.0) * clamp(u_fogB.z, 0.0, 1.0);\n}\n\nfloat a3dFogAmount(vec3 worldPos) {\n  if (u_fogMode == 6.0) return a3dLegacyFogFactor(worldPos);\n  vec3 r = worldPos - u_cameraPosition; float d = length(r); vec3 v = r / max(d, 1e-5);\n  float tau = (u_fogMode == 1.0) ? a3dHeightFogTau(u_cameraPosition, v, d)\n            : (u_fogMode == 2.0) ? u_fogA.x * d\n            : (u_fogMode == 3.0) ? (u_fogA.x * d) * (u_fogA.x * d) : 0.0;\n  tau += a3dFogVolumesTau(u_cameraPosition, v, d);\n  float f = (u_fogMode == 4.0) ? clamp((d - u_fogNear) / (u_fogFar - u_fogNear), 0.0, 1.0) : 1.0 - exp(-tau);\n  return min(f, u_fogB.y);\n}\n\nvec3 a3dFogInscatter(vec3 v) {\n  float g = u_fogB.w; float mu = dot(v, u_sunDirection);\n  float hg = (1.0 - g * g) / (12.5663706 * pow(1.0 + g * g - 2.0 * g * mu, 1.5));\n  return u_fogColor + u_sunColor * hg * u_fogB.z;\n}\n\nvec3 a3dApplyFog(vec3 color, vec3 worldPos) {                  // stable entry point (PRD 10)\n  if (u_fogMode == 0.0) return color;\n  vec3 r = worldPos - u_cameraPosition; vec3 v = normalize(r);\n  if (u_fogMode == 5.0) { vec3 T = exp(-u_fogAbsorption * length(r)); return color * T + u_fogColor * (1.0 - T); }\n#if defined(FOG_VOLUMETRIC)\n  // Consumer contract: a FOG_VOLUMETRIC program defines a3dSampleFroxel()\n  // before this chunk. Forward programs never set FOG_VOLUMETRIC; the froxel\n  // volume is composited there by VolumetricFogPass apply (§8.7).\n  vec4 s = a3dSampleFroxel(worldPos);                          // rgb inscatter, a transmittance\n  color = color * s.a + s.rgb;                                 // near part from the volume\n#endif\n  float f = a3dFogAmount(worldPos);\n  // Mode 6 (legacy parity): the legacy formula has no sun inscatter — u_fogB.z\n  // is maxOpacity, NOT sunInscatter. Blend to the plain fog colour.\n  vec3 fogged = (u_fogMode == 6.0) ? u_fogColor : a3dFogInscatter(v);\n  return mix(color, fogged, f);\n}\n#endif // A3D_PRD07_FOG_CHUNK\n";
+export declare const PRD07_VIEW_DEPTH_FOG_CHUNK_GLSL: "\n#ifndef A3D_PRD07_FOG_CHUNK\n#define A3D_PRD07_FOG_CHUNK\n#ifndef A3D_MAX_FOG_VOLUMES\n#define A3D_MAX_FOG_VOLUMES 8\n#endif\nuniform vec4 u_fogA;   // σ_d, σ_h, b, h0 — mode 6: density, heightFalloff, heightReference, legacyMode\nuniform vec4 u_fogB;   // start, maxOpacity, sunInscatter, anisotropy g — mode 6: near, far, maxOpacity, 0\n// #880: the C-02 generator's fog_default chunk already declares u_fogColor\n// (same meaning) under FOG_LINEAR / FOG_EXP / FOG_EXP2 / FOG_HEIGHT and is emitted\n// before feature declarations, so share it instead of redeclaring.\n#if !defined(FOG_LINEAR) && !defined(FOG_EXP) && !defined(FOG_EXP2) && !defined(FOG_HEIGHT)\nuniform vec3 u_fogColor;\n#endif\nuniform vec3 u_fogAbsorption; uniform float u_fogMode;  // 0 off,1 height,2 exp,3 exp2,4 linear,5 absorption,6 legacy-parity\nuniform float u_fogNear; uniform float u_fogFar;                               // linear (mode 4) + legacy-parity distances\nuniform vec4 u_fogVolumes[2 * A3D_MAX_FOG_VOLUMES];             // centre.xyz+shape, halfSize.xyz+density\n#ifndef A3D_PRD07_FOG_ENV_UNIFORMS\n#define A3D_PRD07_FOG_ENV_UNIFORMS\nuniform vec3 u_cameraPosition;\nuniform vec3 u_sunDirection;\nuniform vec3 u_sunColor;\n#endif\n\nfloat a3dHeightFogTau(vec3 c, vec3 v, float d) {\n  float dd = max(d - u_fogB.x, 0.0);\n  float tau = u_fogA.x * dd;\n  float k = u_fogA.z * v.y * dd;\n  float line = abs(k) < 1e-4 ? 1.0 : (1.0 - exp(-k)) / k;\n  tau += u_fogA.y * exp(-u_fogA.z * (c.y - u_fogA.w)) * dd * line;\n  return tau;\n}\n\nfloat a3dFogVolumesTau(vec3 c, vec3 v, float d) {\n  float tau = 0.0;\n  for (int i = 0; i < A3D_MAX_FOG_VOLUMES; i++) {\n    vec4 a = u_fogVolumes[i * 2];\n    vec4 b = u_fogVolumes[i * 2 + 1];\n    if (b.w <= 0.0) continue;\n    vec3 lo = a.xyz - b.xyz;\n    vec3 hi = a.xyz + b.xyz;\n    float t0 = 0.0;\n    float t1 = d;\n    bool hit = true;\n    for (int axis = 0; axis < 3; axis++) {\n      float o = c[axis] - a.xyz[axis];\n      float dv = v[axis];\n      float half_ = b.xyz[axis];\n      if (abs(dv) < 1e-9) {\n        if (abs(o) > half_) { hit = false; }\n        continue;\n      }\n      float ta = (-half_ - o) / dv;\n      float tb = (half_ - o) / dv;\n      t0 = max(t0, min(ta, tb));\n      t1 = min(t1, max(ta, tb));\n    }\n    if (a.w > 0.5) {\n      // ellipsoid → unit-sphere quadratic\n      vec3 os = (c - a.xyz) / max(b.xyz, vec3(1e-9));\n      vec3 vs = v / max(b.xyz, vec3(1e-9));\n      float qa = dot(vs, vs);\n      if (qa < 1e-12) { hit = false; }\n      float qb = dot(os, vs);\n      float qc = dot(os, os) - 1.0;\n      float qd = qb * qb - qa * qc;\n      if (qd < 0.0 || !hit) { hit = false; }\n      else {\n        float qr = sqrt(qd);\n        t0 = max((-qb - qr) / qa, 0.0);\n        t1 = min((-qb + qr) / qa, d);\n      }\n    } else {\n      t0 = max(t0, 0.0);\n      t1 = min(t1, d);\n    }\n    if (hit && t1 > t0) tau += (t1 - t0) * b.w;\n  }\n  return tau;\n}\n\nfloat a3dLegacyFogFactor(vec3 worldPosition) {\n  // u_fogMode == 6.0 — distance-based fog over the aliased slots.\n  float distanceToCamera = length(u_cameraPosition - worldPosition);\n  float factor = 0.0;\n  float legacyMode = u_fogA.w;\n  if (legacyMode < 1.5) {\n    factor = (distanceToCamera - u_fogB.x) / max(u_fogB.y - u_fogB.x, 0.000001);\n  } else if (legacyMode < 2.5) {\n    factor = 1.0 - exp(-max(u_fogA.x, 0.0) * distanceToCamera);\n  } else {\n    float scaledDensity = max(u_fogA.x, 0.0) * distanceToCamera;\n    factor = 1.0 - exp(-(scaledDensity * scaledDensity));\n  }\n  float heightMultiplier = u_fogA.y > 0.0\n    ? exp(-max(0.0, worldPosition.y - u_fogA.z) * u_fogA.y)\n    : 1.0;\n  return clamp(factor * heightMultiplier, 0.0, 1.0) * clamp(u_fogB.z, 0.0, 1.0);\n}\n\nfloat a3dFogAmount(vec3 worldPos, float viewDepth) {\n  if (u_fogMode == 6.0) return a3dLegacyFogFactor(worldPos);\n  vec3 r = worldPos - u_cameraPosition; float d = length(r); vec3 v = r / max(d, 1e-5);\n  float depth = viewDepth >= 0.0 ? viewDepth : d;\n  float tau = (u_fogMode == 1.0) ? a3dHeightFogTau(u_cameraPosition, v, d)\n            : (u_fogMode == 2.0) ? u_fogA.x * depth\n            : (u_fogMode == 3.0) ? (u_fogA.x * depth) * (u_fogA.x * depth) : 0.0;\n  tau += a3dFogVolumesTau(u_cameraPosition, v, d);\n  float f = 1.0 - exp(-tau);\n  if (u_fogMode == 4.0) {\n    f = viewDepth >= 0.0 ? smoothstep(u_fogNear, u_fogFar, depth)\n      : clamp((d - u_fogNear) / (u_fogFar - u_fogNear), 0.0, 1.0);\n  }\n  return min(f, u_fogB.y);\n}\n\nfloat a3dFogAmount(vec3 worldPos) { return a3dFogAmount(worldPos, -1.0); }\n\nvec3 a3dFogInscatter(vec3 v) {\n  float g = u_fogB.w; float mu = dot(v, u_sunDirection);\n  float hg = (1.0 - g * g) / (12.5663706 * pow(1.0 + g * g - 2.0 * g * mu, 1.5));\n  return u_fogColor + u_sunColor * hg * u_fogB.z;\n}\n\nvec3 a3dApplyFogAtDepth(vec3 color, vec3 worldPos, float viewDepth) {\n  if (u_fogMode == 0.0) return color;\n  vec3 r = worldPos - u_cameraPosition; vec3 v = normalize(r);\n  if (u_fogMode == 5.0) { vec3 T = exp(-u_fogAbsorption * length(r)); return color * T + u_fogColor * (1.0 - T); }\n#if defined(FOG_VOLUMETRIC)\n  // Consumer contract: a FOG_VOLUMETRIC program defines a3dSampleFroxel()\n  // before this chunk. Forward programs never set FOG_VOLUMETRIC; the froxel\n  // volume is composited there by VolumetricFogPass apply (§8.7).\n  vec4 s = a3dSampleFroxel(worldPos);                          // rgb inscatter, a transmittance\n  color = color * s.a + s.rgb;                                 // near part from the volume\n#endif\n  float f = a3dFogAmount(worldPos, viewDepth);\n  // Mode 6 (legacy parity): the legacy formula has no sun inscatter — u_fogB.z\n  // is maxOpacity, NOT sunInscatter. Blend to the plain fog colour.\n  vec3 fogged = (u_fogMode == 6.0) ? u_fogColor : a3dFogInscatter(v);\n  return mix(color, fogged, f);\n}\nvec3 a3dApplyFog(vec3 color, vec3 worldPos) { return a3dApplyFogAtDepth(color, worldPos, -1.0); }\n#endif // A3D_PRD07_FOG_CHUNK\n";
 export declare const PRD07_FOG_SHADER_MARKER = "a3d_prd07_fog_v2";
 /**
  * #880 / T0-05 — `fragment:fog` call chunk (statements only, inside `main()`).
@@ -739020,6 +741441,8 @@ export declare const RUNTIME_QUALITY_LADDER: readonly [
     RuntimeQualityRungAllocation
 ];
 export interface RuntimeQualityGovernorOptions {
+    /** Budgeted moving p95 policy, or the original thermal policy if omitted. */
+    readonly policy?: "p95";
     /** Initial tier resolved at mount (`"ultra" | "high" | "medium" | "low"`). Default `"high"`. */
     readonly mountTier?: AuraQualityTier;
     /** Target frame budget in ms. Default `16.67` (`60 fps`, including mobile). */
@@ -739061,6 +741484,13 @@ export interface RuntimeQualityStepResult {
     readonly allocation: RuntimeQualityRungAllocation;
     readonly effectivePostTier: AuraQualityTier;
 }
+export interface RuntimeQualityDecision {
+    readonly timeMs: number;
+    readonly p95Ms: number;
+    readonly budgetMs: number;
+    readonly from: RuntimeQualityRung;
+    readonly to: RuntimeQualityRung;
+}
 export declare class RuntimeQualityGovernor {
     private readonly mountTier;
     private readonly budgetScale;
@@ -739074,6 +741504,12 @@ export declare class RuntimeQualityGovernor {
     private readonly stepUpCooldownMs;
     private readonly bounceWindowMs;
     private readonly firstBounceLockMs;
+    private readonly usesP95;
+    private readonly targetFrameMs;
+    private p95Samples;
+    private overWindows;
+    private underWindows;
+    private readonly decisionLog;
     private currentRung;
     private mountStartMs;
     private framesSeen;
@@ -739096,10 +741532,13 @@ export declare class RuntimeQualityGovernor {
     get rung(): RuntimeQualityRung;
     get vsyncLocked30Hz(): boolean;
     get allocation(): RuntimeQualityRungAllocation;
+    get decisions(): readonly RuntimeQualityDecision[];
     get effectivePostTier(): AuraQualityTier;
     effectiveCeilingRung(nowMs: number): RuntimeQualityRung;
     /** Notify the governor that page visibility resumed so resumption spikes are ignored. */
     notifyVisibilityResume(): void;
+    private resetBudgetWindows;
+    private sampleBudgetWindow;
     private unchangedResult;
     sample(input: RuntimeQualitySample): RuntimeQualityStepResult;
 }
@@ -739109,6 +741548,7 @@ export declare class RuntimeQualityGovernor {
  */
 export interface RuntimeQualityCanvasState {
     rung: RuntimeQualityRung;
+    decisions?: readonly RuntimeQualityDecision[];
     pinnedSampleCount?: 1 | 4;
     postTier?: AuraQualityTier;
     renderScale?: number;
@@ -743442,6 +745882,8 @@ export interface GLTFMorphTargetAsset {
     readonly positions: readonly (readonly [number, number, number])[];
     readonly normals: readonly (readonly [number, number, number])[];
     readonly tangents: readonly (readonly [number, number, number])[];
+    /** Per-vertex RGB or RGBA color deltas (`COLOR_0` morph target attribute). */
+    readonly colors?: readonly (readonly [number, number, number] | readonly [number, number, number, number])[];
 }
 /** Size and local-space bounding box of one mesh primitive. `indexCount` is 0 for a primitive without indices. */
 export interface GLTFGeometryAsset {
@@ -750787,7 +753229,7 @@ export declare function createCornerFramedCamera(options?: {
  * frameCorners(portalCamera, [-1, 0, 0], [1, 0, 0], [-1, 2, 0]);
  * // Render the scene with portalCamera into the portal's texture.
  */
-export declare function frameCorners(camera: PerspectiveCamera, bottomLeftCorner: Readonly<Vec3>, bottomRightCorner: Readonly<Vec3>, topLeftCorner: Readonly<Vec3>, options?: boolean | FrameCornersOptions): void;
+export declare function frameCorners(camera: Pick<PerspectiveCamera, "near" | "far" | "aspect" | "fovYRadians" | "getViewBounds">, bottomLeftCorner: Readonly<Vec3>, bottomRightCorner: Readonly<Vec3>, topLeftCorner: Readonly<Vec3>, options?: boolean | FrameCornersOptions): void;
 /**
  * Camera helpers gathered in one object.
  *
@@ -751873,7 +754315,7 @@ export { clipping, AuraClipGroup } from "./nodes/clipping.js";
 export type { AuraClipPlane, AuraClipScope, AuraClipOptions, AuraGlobalClipOptions, AuraClipGroupSnapshot } from "./nodes/clipping.js";
 export { cameras } from "./nodes/cameras.js";
 export { xr } from "./xr/index.js";
-export type { AuraXRButtonHandle, AuraXRButtonOptions, AuraXRDeviceBridge, AuraXREnterResult, AuraXREventMap, AuraXREventName, AuraXREstimatedLight, AuraXREstimatedLightOptions, AuraXRFrameEvent, AuraXRLightEstimate, AuraXRLightTarget, AuraXRMode, AuraXRPoseEvent, AuraXRRuntime, AuraXRSceneHelperOptions, AuraXRSceneHelpers, AuraXRSessionInit, AuraXRSessionProvenance, AuraXRVisual } from "./xr/index.js";
+export type { AuraXRButtonHandle, AuraXRButtonOptions, AuraXRDeviceBridge, AuraXREnterResult, AuraXREventMap, AuraXREventName, AuraXREstimatedLight, AuraXREstimatedLightOptions, AuraXRFrameEvent, AuraXRLightEstimate, AuraXRLightTarget, AuraXRMode, AuraXRPoseEvent, AuraXRPlaneMeshOptions, AuraXRRuntime, AuraXRSceneHelperOptions, AuraXRSceneHelpers, AuraXRSessionInit, AuraXRSessionProvenance, AuraXRVisual } from "./xr/index.js";
 export type { AuraCubeCameraNode, AuraCubeCameraOptions } from "./nodes/cameras.js";
 export type { ChaseOptions, ChaseRig, ChasePose, ChaseTarget, ChaseOffset, ChaseLag, ChaseFovKick, ChaseShake, ChaseVec3 } from "./nodes/chaseCamera.js";
 export { surfaces } from "./nodes/surfaces.js";
@@ -771051,7 +773493,7 @@ export interface AuraComputeSurface {
     /** Encode and submit one compute pass. */
     dispatch(input: AuraComputeDispatchInput): AuraComputeDispatchResult;
     /** Dispatch with three u32 workgroup counts already resident in a GPU buffer. */
-    dispatchIndirect(input: AuraComputeIndirectDispatchInput): void;
+    dispatchIndirect?(input: AuraComputeIndirectDispatchInput): void;
     /** Resolves when all submitted compute work has finished. */
     idle(): Promise<void>;
     /** Destroy every buffer and retire every pipeline. Safe to call when nothing was ever bound. */
@@ -771061,9 +773503,9 @@ export interface AuraComputeSurface {
  * Build a compute surface. `backend` is read lazily so the message can name the
  * backend an app is actually running on.
  */
-export declare function createComputeSurface(backend?: () => string, selectedDevice?: () => AuraComputeDeviceSource | undefined): AuraComputeSurface;
+export declare function createComputeSurface(backend?: () => string, selectedDevice?: () => AuraComputeDeviceSource | undefined): AuraComputeSurface & Required<Pick<AuraComputeSurface, "dispatchIndirect">>;
 /** Module-level surface (`import { compute } from "@aura3d/engine"`); bind a WebGPU device before use. */
-export declare const compute: AuraComputeSurface;
+export declare const compute: AuraComputeSurface & Required<Pick<AuraComputeSurface, "dispatchIndirect">>;
 //# sourceMappingURL=compute.d.ts.map
 ```
 
@@ -771383,6 +773825,10 @@ export interface AuraMaterialSpec {
      */
     readonly side?: "front" | "back" | "double";
     readonly transmission?: number;
+    /** Diffuse backlighting, independent from specular transmission (0..1). */
+    readonly diffuseTransmission?: number;
+    /** Linear RGB tint of the light scattered through the surface. */
+    readonly diffuseTransmissionColor?: readonly [number, number, number];
     readonly clearcoat?: number;
     readonly clearcoatRoughness?: number;
     readonly thickness?: number;
@@ -772579,6 +775025,7 @@ export interface AuraRendererDiagnosticReport {
     readonly backendSelection?: AuraBackendSelectionDiagnostics;
     /** Skipped forward draws from the latest render, with a bounded list of the affected draws. */
     readonly pendingProgramDraws?: RenderDeviceDiagnostics["pendingProgramDraws"];
+    readonly runtimeQuality?: Pick<import("../../../rendering/index.js").RuntimeQualityCanvasState, "rung" | "decisions">;
     /** Latest whole-frame CPU/GPU timing from the mounted renderer's inspector. */
     readonly frameTiming?: AuraRendererFrameTiming;
     /**
@@ -773910,7 +776357,8 @@ export interface AuraDiagnostics {
     readonly quality?: unknown;
     readonly appliedLook?: import("../../contracts/diagnostics.js").AppliedLookReport;
     readonly frameTiming?: unknown;
-    readonly look?: import("../../contracts/looks.js").AuraLookDiagnostics;
+    readonly look?: unknown;
+    readonly lookDiagnostics?: import("../../contracts/looks.js").AuraLookDiagnostics;
     readonly degradations?: readonly import("../../contracts/compiler.js").AuraDegradation[];
     readonly compiledFeatures?: readonly string[];
     readonly qrFlags?: readonly string[];
@@ -774272,6 +776720,10 @@ export interface AuraBatchedNode extends AuraTransformSpec {
     readonly geometries?: readonly (AuraBuiltinPrimitive | AuraCustomGeometrySpec)[];
     readonly instances?: readonly AuraTransformSpec[];
     readonly instanceColors?: readonly AuraColor[];
+    /** Whether live batch members are sorted before submission (three.js `BatchedMesh.sortObjects`, default `true`). */
+    readonly sortObjects?: boolean;
+    /** Whether each member is frustum-culled individually (three.js `BatchedMesh.perObjectFrustumCulled`, default `true`). */
+    readonly perObjectFrustumCulled?: boolean;
     readonly visible?: boolean;
     readonly runtime?: AuraRuntimeNodeSpec;
 }
@@ -775048,7 +777500,7 @@ export interface AuraApp {
     setPassUniform?(passName: string, key: string, value: number | readonly number[]): void;
     setQualityTier?(t: import("../../../../rendering/contracts/index.js").AuraQualityTier | "auto"): void;
     cutCamera?(): void;
-    precompile?(snapshotOrOptions?: AuraSceneSnapshot | AuraPrecompileOptions): Promise<AuraPrecompileResult>;
+    precompile?(snapshot?: AuraSceneSnapshot, options?: AuraPrecompileOptions): Promise<AuraPrecompileResult>;
     /** SR-05 (L7): three's WebGLRenderer.info — render counters + resource memory. */
     readonly info?: AuraRendererInfo;
     /** SC-04: WebXR session runtime (enter/exit, events, per-eye rendering). See `xr.button()`. */
@@ -781418,7 +783870,7 @@ import type { AppliedLookReport } from "./diagnostics.js";
 import type { AuraDirectionalShadowOptions } from "./lighting.js";
 import type { AuraHeightFogSpec } from "./atmosphere.js";
 import type { AuraPostPresetId } from "./post.js";
-export type AuraStudioLookId = "product-studio" | "character-showcase" | "arena-fight" | "neon-arcade";
+export type AuraStudioLookId = "product-studio" | "character-showcase" | "arena-fight" | "neon-arcade" | "portrait" | "cinematic" | "illustrated";
 export type AuraLookId = AuraBiomeId | AuraStudioLookId;
 /**
  * GU47 E-A: the typed HDRI catalogue. Each id is the corpus or library file stem without its size suffix and ships as
@@ -785360,11 +787812,12 @@ export interface AuraLookV0Expansion {
 /** §7.1 — one look preset record. Frozen; agents can print it via describe(). */
 export interface AuraLookPreset {
     readonly id: AuraLookId;
+    readonly version: 1;
     readonly category: "outdoor" | "interior" | "studio" | "night" | "space" | "underwater";
     /** Non-null → v1 delegates entirely to the C-26 biome rig. */
     readonly biome: AuraBiomeId | null;
     /** Used only when the biome rig has no post spec. */
-    readonly post: AuraPostPresetId;
+    readonly post?: AuraPostPresetId;
     readonly framing: {
         readonly subjectHeightFraction: readonly [number, number];
     };
@@ -785377,7 +787830,7 @@ export interface AuraLookPreset {
     readonly v0: AuraLookV0Expansion;
 }
 /**
- * The 15 v0 looks. Lane-chosen v0 values (T1.1): outdoor ids use
+ * Lane-chosen v0 values (T1.1): outdoor ids use
  * autumn_field_puresky_1k, key elevation 48° azimuth 35°, shadow on, fog colour
  * = horizon; golden-hour uses kloppenheim_06_puresky_1k at 12°; studio ids use
  * studio_small_08_1k; night-city/space/underwater/polar-night have hdri null and
@@ -785399,6 +787852,9 @@ export declare const lookPresets: {
     "character-showcase": AuraLookPreset;
     "arena-fight": AuraLookPreset;
     "neon-arcade": AuraLookPreset;
+    portrait: AuraLookPreset;
+    cinematic: AuraLookPreset;
+    illustrated: AuraLookPreset;
 };
 export declare const lookPresetIds: readonly AuraLookId[];
 //# sourceMappingURL=lookPresets.d.ts.map
@@ -787234,6 +789690,8 @@ export interface AuraGeometryMorphTargetSpec {
     readonly normals?: Float32Array | readonly number[];
     /** Optional per-vertex tangent deltas, packed as xyz components. */
     readonly tangents?: Float32Array | readonly number[];
+    /** Optional per-vertex RGB (3 per vertex) or RGBA (4 per vertex) color deltas. */
+    readonly colors?: Float32Array | readonly number[];
 }
 /** Typed components accepted for a custom vertex attribute. */
 export type AuraCustomVertexAttributeData = Float32Array | Int8Array | Uint8Array | Int16Array | Uint16Array | Int32Array | Uint32Array | readonly number[];
@@ -790342,6 +792800,7 @@ export declare function audioWaveformPeakRange(waveform: AudioWaveformData): {
 ### `./dist/audio/AudioContextManager.d.ts`
 
 ```ts
+import { type AudioContextRouteChange } from "./audioContextRoutes.js";
 export type AudioContextState = "locked" | "running" | "suspended" | "closed";
 export interface AudioContextLike {
     readonly state: AudioContextState | string;
@@ -790393,7 +792852,7 @@ export interface AirplayKeepaliveBridge {
 export declare class AudioContextManager {
     private readonly options;
     /** @internal Builds and installs an owning AudioSystem's replacement route. */
-    private readonly replaceManagedRoutes?;
+    private readonly prepareManagedRoutes?;
     private static sharedInstance;
     /** Shared page-wide `AudioContextManager` so multiple SFX/music subsystems share one `AudioContext`. */
     static shared(options?: AudioContextManagerOptions): AudioContextManager;
@@ -790439,7 +792898,7 @@ export declare class AudioContextManager {
     private readonly handleStateChange;
     constructor(options?: AudioContextManagerOptions, 
     /** @internal Builds and installs an owning AudioSystem's replacement route. */
-    replaceManagedRoutes?: ((context: AudioContextLike) => void) | undefined);
+    prepareManagedRoutes?: ((context: AudioContextLike, ports: Map<AudioNode, AudioNode>) => AudioContextRouteChange) | undefined);
     private ensureAudioSession;
     private ensurePlaybackRouting;
     private pauseAirplayBridge;
@@ -790447,9 +792906,11 @@ export declare class AudioContextManager {
     get context(): AudioContextLike;
     /**
      * Replace the managed context with one supplied by the caller. State
-     * tracking and visibility handling move to the borrowed context. Nodes
-     * built on the previous context keep using it. On disposal, the manager
-     * closes any context it created and leaves supplied contexts with their callers.
+     * tracking, visibility handling, and Aura audio sources and emitters on
+     * the previous context move together. Incompatible borrowed nodes or
+     * media-element inputs reject the switch without changing the old graph.
+     * Raw Web Audio nodes cannot be moved; reacquire exposed Aura nodes after
+     * a successful switch. On disposal the manager closes only its own context.
      *
      * @example
      * import { AudioContextManager, type AudioContextLike } from "@aura3d/engine/audio";
@@ -790541,13 +793002,15 @@ export declare class AudioListener {
     position: Vec3Like;
     forward: Vec3Like;
     up: Vec3Like;
-    private readonly context?;
+    private context?;
+    private untrack?;
     private masterGain?;
     private masterVolumeRef;
     private masterFilter?;
     private lastTransformTime?;
     private timeDeltaRef;
     constructor(options?: AudioListenerOptions);
+    private trackContext;
     /**
      * The master input: connect sounds here (or pass `listener` to `AudioSource`
      * / `PositionalEmitter`) so the master volume and master filter apply to
@@ -790731,7 +793194,7 @@ export declare class AudioMixer {
         readonly errors?: readonly string[];
     }): AudioMixerEvidence;
     /** @internal Rebuild a mixer's managed bus routes in another context. */
-    copyToContext(context: AudioContextLike): AudioMixer;
+    copyToContext(context: AudioContextLike, ports?: Map<AudioNode, AudioNode>): AudioMixer;
     dispose(): void;
 }
 export interface AudioMixerBusEvidence {
@@ -790779,6 +793242,7 @@ export declare function createAudioMixerEvidence(mixer: AudioMixer, options?: {
 ```ts
 import type { AudioClip } from "./AudioClip.js";
 import type { AudioContextLike } from "./AudioContextManager.js";
+import { type AudioContextRouteChange } from "./audioContextRoutes.js";
 /** What feeds an `AudioSource`: a decoded clip, or an input the source does not transport. */
 export type AudioSourceInputKind = "empty" | "buffer" | "media-element" | "media-stream" | "node";
 export type AudioSourceState = "idle" | "playing" | "paused" | "stopped";
@@ -790854,10 +793318,11 @@ export interface AudioSourceOptions {
 }
 /** A reusable decoded-buffer voice. It does not own or close its context, destination or clip. */
 export declare class AudioSource {
-    private readonly options;
+    private options;
     clip?: AudioClip;
-    readonly gain: GainNode;
-    private readonly destination;
+    private gainRef;
+    private destination;
+    private untrack?;
     private stateRef;
     private node?;
     private activeClip?;
@@ -790885,6 +793350,7 @@ export declare class AudioSource {
     private rateAutomated;
     private filtersRef;
     private external?;
+    private stream?;
     private inputKindRef;
     /**
      * Start playing whenever a clip is assigned with `setClip`.
@@ -790912,7 +793378,11 @@ export declare class AudioSource {
      * source.onEnded = () => nextTrack();
      */
     onEnded?: () => void;
-    constructor(options: AudioSourceOptions);
+    constructor(options: AudioSourceOptions, trackContext?: boolean);
+    get gain(): GainNode;
+    private trackContext;
+    /** @internal Prepare a replacement voice without touching the current graph. */
+    prepareContextChange(context: AudioContextLike, ports: ReadonlyMap<AudioNode, AudioNode>, output?: AudioNode): AudioContextRouteChange;
     /**
      * False when the input is a media element, a media stream or an external
      * node: `play()`, `pause()` and `stop()` then leave the input alone, because
@@ -791091,6 +793561,7 @@ export declare class AudioSource {
     fade(from: number, to: number, durationSeconds: number): void;
     setVolume(value: number): void;
     dispose(): void;
+    private bindEnded;
     /** First node of the path into the gain: the first filter, or the gain itself. */
     private chainHead;
     private filterLinks;
@@ -791321,9 +793792,10 @@ export interface PositionalEmitterEvidence {
 export declare class PositionalEmitter {
     private readonly options;
     readonly source: AudioSource;
-    readonly spatial: SpatialAudio | undefined;
-    private readonly filter;
-    private readonly spatializationError?;
+    private spatialRef;
+    private filter;
+    private spatializationError?;
+    private untrack?;
     private readonly baseVolume;
     private positionRef;
     private velocityRef;
@@ -791340,6 +793812,9 @@ export declare class PositionalEmitter {
     private authoredRate;
     private appliedRate;
     constructor(options: PositionalEmitterOptions);
+    get spatial(): SpatialAudio | undefined;
+    private createSpatialRoute;
+    private trackContext;
     /**
      * Direction of the cone axis.
      *
@@ -795808,7 +798283,7 @@ export type { PointerCaptureTargetLike, TouchActionStyleLike, TouchActionTargetL
 export { VirtualTouchJoystick, sampleVirtualTouchJoystickFixture } from "./VirtualTouchControls.js";
 export type { VirtualJoystickConfig, VirtualTouchJoystickSnapshot, VirtualTouchPoint } from "./VirtualTouchControls.js";
 export { WebXRSessionController } from "./WebXRSessionController.js";
-export type { A3DXRFrameLike, A3DXRDepthSensingOptions, A3DXRDepthInformationLike, A3DXREventLike, A3DXRHandedness, A3DXRHandLike, A3DXRHitTestResultLike, A3DXRHitTestSourceLike, A3DXRInputSourceLike, A3DXRJointSample, A3DXRLightEstimateLike, A3DXRNumericArray, A3DXRPlaneLike, A3DXRPointLike, A3DXRPoseLike, A3DXRReferenceSpaceLike, A3DXRReferenceSpaceType, A3DXRSessionInit, A3DXRSessionLike, A3DXRSessionMode, A3DXRSystemLike, A3DXRTransformLike, A3DXRViewerPoseLike, A3DXRViewLike, A3DXRViewportLike, A3DXRWebGLLayerLike, WebXRCameraSample, WebXRCapabilityReport, WebXRControllerSample, WebXRDepthSample, WebXRFrameSample, WebXRHandSample, WebXRHitTestSample, WebXRJointSample, WebXRLightSample, WebXRPlaneSample, WebXRSessionControllerOptions, WebXRSessionStartResult } from "./WebXRSessionController.js";
+export type { A3DXRFrameLike, A3DXRDepthSensingOptions, A3DXRDepthInformationLike, A3DXREventLike, A3DXRHandedness, A3DXRHandLike, A3DXRHitTestResultLike, A3DXRHitTestSourceLike, A3DXRInputSourceLike, A3DXRJointSample, A3DXRLightEstimateLike, A3DXRNumericArray, A3DXRPlaneLike, A3DXRPointLike, A3DXRPoseLike, A3DXRReferenceSpaceLike, A3DXRReferenceSpaceType, A3DXRSessionInit, A3DXRSessionLike, A3DXRSessionMode, A3DXRSystemLike, A3DXRTransformLike, A3DXRViewerPoseLike, A3DXRViewLike, A3DXRViewportLike, A3DXRWebGLLayerLike, WebXRCameraSample, A3DXRAnchorLike, WebXRAnchorHandle, WebXRAnchorSample, WebXRCapabilityReport, WebXRControllerSample, WebXRDepthSample, WebXRFrameSample, WebXRHandSample, WebXRHitTestSample, WebXRJointSample, WebXRLightSample, WebXRPlaneSample, WebXRSessionControllerOptions, WebXRSessionStartResult } from "./WebXRSessionController.js";
 export * from "./GamepadInput.js";
 export * from "./GestureControls.js";
 //# sourceMappingURL=index.d.ts.map
@@ -796801,6 +799276,7 @@ export interface A3DXRFrameLike {
     }) | null | undefined;
     getViewerPose?(referenceSpace: unknown): A3DXRViewerPoseLike | null | undefined;
     readonly detectedPlanes?: Iterable<A3DXRPlaneLike>;
+    readonly trackedAnchors?: Iterable<A3DXRAnchorLike>;
     getDepthInformation?(view: A3DXRViewLike): A3DXRDepthInformationLike | null | undefined;
     getLightEstimate?(probe: unknown): A3DXRLightEstimateLike | null | undefined;
 }
@@ -796813,6 +799289,11 @@ export interface A3DXRHitTestResultLike {
     readonly position?: A3DXRPointLike;
     readonly normal?: A3DXRPointLike;
     getPose?(baseSpace: unknown): A3DXRPoseLike | null | undefined;
+    createAnchor?(): Promise<A3DXRAnchorLike>;
+}
+export interface A3DXRAnchorLike {
+    readonly anchorSpace: unknown;
+    delete(): void;
 }
 export interface A3DXRPoseLike {
     readonly transform?: A3DXRTransformLike;
@@ -796861,6 +799342,11 @@ export interface WebXRControllerSample {
     readonly triggerPressed: boolean;
     readonly squeezePressed: boolean;
     readonly primaryValue: number;
+    readonly buttons?: readonly {
+        readonly value: number;
+        readonly pressed: boolean;
+        readonly touched: boolean;
+    }[];
     readonly axes: readonly number[];
     readonly targetRayMatrix: readonly number[] | null;
     readonly gripMatrix: readonly number[] | null;
@@ -796918,6 +799404,15 @@ export interface WebXRControllerSample {
 export interface WebXRHitTestSample {
     readonly position: readonly [number, number, number];
     readonly normal: readonly [number, number, number];
+    readonly matrix?: readonly number[];
+}
+export interface WebXRAnchorHandle {
+    readonly id: number;
+    delete(): void;
+}
+export interface WebXRAnchorSample {
+    readonly id: number;
+    readonly matrix: readonly number[] | null;
 }
 export interface WebXRJointSample {
     readonly position: readonly [number, number, number] | null;
@@ -796956,6 +799451,7 @@ export interface WebXRDepthSample {
     readonly texture: unknown | null;
     readonly textureType: string | null;
     readonly imageIndex: number | null;
+    readonly dataFormat?: A3DXRSessionLike["depthDataFormat"];
 }
 export interface WebXRLightSample {
     readonly direction: readonly [number, number, number] | null;
@@ -796984,6 +799480,7 @@ export interface WebXRFrameSample {
     readonly hands: readonly WebXRHandSample[];
     readonly camera: WebXRCameraSample;
     readonly planes: readonly WebXRPlaneSample[];
+    readonly anchors?: readonly WebXRAnchorSample[];
     readonly depth: readonly WebXRDepthSample[];
     readonly light: WebXRLightSample | null;
     readonly capabilities: WebXRCapabilityReport;
@@ -797018,6 +799515,9 @@ export declare class WebXRSessionController {
     private nextSourceId;
     private readonly planeIds;
     private nextPlaneId;
+    private nextAnchorId;
+    private readonly anchors;
+    private readonly hits;
     private generation;
     private starting;
     private disposed;
@@ -797054,6 +799554,9 @@ export declare class WebXRSessionController {
     private releaseLease;
     start(): Promise<WebXRSessionStartResult>;
     private clearOwned;
+    private deleteAnchor;
+    /** Create an anchor from a hit on the current native frame, while the frame is active. */
+    createAnchor(hit: WebXRHitTestSample): Promise<WebXRAnchorHandle>;
     sampleFrame(frame?: A3DXRFrameLike, hitTestSource?: unknown, gpuDepth?: (view: A3DXRViewLike) => A3DXRDepthInformationLike | null | undefined): WebXRFrameSample;
     end(): Promise<void>;
     dispose(): Promise<void>;
@@ -800922,6 +803425,10 @@ export declare function productionPrimitiveSpecularOptions(spec: AuraPrimitiveNo
     specularColorFactor?: readonly [number, number, number];
     dispersion?: number;
 } | undefined;
+export declare function productionPrimitiveDiffuseTransmissionOptions(spec: AuraPrimitiveNode["material"]): {
+    diffuseTransmissionFactor: number;
+    diffuseTransmissionColorFactor?: readonly [number, number, number];
+} | undefined;
 /** glTF MASK semantics: `alphaCutoff` (default 0.5) discards below it; `alphaCutoff` alone implies mask. */
 export declare function productionPrimitiveAlphaCutoff(node: AuraPrimitiveNode): number;
 /**
@@ -803566,6 +806073,8 @@ import { createAuraXRRuntime } from "./xrRuntime.js";
 import { attachXRSceneHelpers, createXRSceneHelpers } from "./XRSceneHelpers.js";
 import { createXRInputRig } from "./XRInputRig.js";
 import { attachXREstimatedLight, createXREstimatedLight } from "./XREstimatedLight.js";
+import { attachXRPlaneMeshes } from "./XRPlaneMeshes.js";
+import { readXRDepthMeters } from "./xrDepth.js";
 /**
  * threejs-parity SC-04: WebXR entry points. `xr.button()` is three's
  * `VRButton`/`ARButton`; `app.xr` is the session runtime. The unit suite uses fake
@@ -803577,6 +806086,31 @@ export declare const xr: Readonly<{
     createRuntime: typeof createAuraXRRuntime;
     createSceneHelpers: typeof createXRSceneHelpers;
     attachSceneHelpers: typeof attachXRSceneHelpers;
+    /**
+     * Draw detected AR planes as mutable meshes, updated before the scene renders.
+     *
+     * @example
+     * import { createAuraApp, scene, xr } from "@aura3d/engine";
+     *
+     * const app = createAuraApp(document.querySelector("canvas")!, { scene: scene() });
+     * xr.attachPlaneMeshes(app.xr!, { nodes: app.nodes });
+     * await app.xr!.enter("immersive-ar", { planeDetection: true });
+     */
+    attachPlaneMeshes: typeof attachXRPlaneMeshes;
+    /**
+     * Query calibrated CPU depth at normalized WebXR view coordinates (top-left origin).
+     * Returns null for invalid or missing samples, including GPU-only depth.
+     *
+     * @example
+     * import { createAuraApp, scene, xr } from "@aura3d/engine";
+     *
+     * const app = createAuraApp(document.querySelector("canvas")!, { scene: scene() });
+     * app.xr?.on("pose", (event) => {
+     *   if (!event) return;
+     *   for (const eye of event.sample.depth) console.log(eye.eye, xr.readDepthMeters(eye, 0.5, 0.5));
+     * });
+     */
+    readDepthMeters: typeof readXRDepthMeters;
     /**
      * Scene nodes that follow the XR controllers and hands: a grip node and a
      * target-ray node per controller and 25 joint nodes per hand, with optional
@@ -803632,10 +806166,12 @@ export { createAuraXRRuntime } from "./xrRuntime.js";
 export type { AuraXRLayerConstructor, AuraXRLayerInit, AuraXRRuntimeOptions, AuraXRWebGLBindingConstructor } from "./xrRuntime.js";
 export { attachXRSceneHelpers, createXRSceneHelpers } from "./XRSceneHelpers.js";
 export type { AuraXRSceneHelperOptions, AuraXRSceneHelpers, AuraXRVisual } from "./XRSceneHelpers.js";
+export type { AuraXRPlaneMeshOptions } from "./XRPlaneMeshes.js";
+export type { AuraXRHandSkin } from "./XRHandSkin.js";
 export { createXRInputRig, XR_HAND_JOINT_NAMES } from "./XRInputRig.js";
 export { attachXREstimatedLight, createXREstimatedLight, resolveXRLightEstimate } from "./XREstimatedLight.js";
 export type { AuraXREstimatedLight, AuraXREstimatedLightOptions, AuraXRLightEstimate, AuraXRLightTarget } from "./XREstimatedLight.js";
-export type { AuraXRControllerModelOptions, AuraXRHandJointName, AuraXRHandModelOptions, AuraXRInputEvent, AuraXRInputRig, AuraXRInputRigOptions, AuraXRInputSlot, AuraXRInputSlotEventMap, AuraXRNodeRegistryLike, AuraXRPointerOptions } from "./XRInputRig.js";
+export type { AuraXRControllerModelOptions, AuraXRControllerProfile, AuraXRControllerResponse, AuraXRHandJointName, AuraXRHandModelOptions, AuraXRInputEvent, AuraXRInputRig, AuraXRInputRigOptions, AuraXRInputSlot, AuraXRInputSlotEventMap, AuraXRNodeRegistryLike, AuraXRPointerOptions } from "./XRInputRig.js";
 export { createXRButton } from "./xrButton.js";
 export type { AuraXRButtonDocumentLike, AuraXRButtonElementLike, AuraXRButtonHandle, AuraXRButtonLabels, AuraXRButtonOptions, AuraXRButtonState } from "./xrButton.js";
 export { applyXRViewOverride, getXRViewCamera, setXRViewCamera } from "./xrViewOverride.js";
@@ -803763,16 +806299,55 @@ export declare function createXRSceneHelpers(options?: AuraXRSceneHelperOptions)
  * end; a subsequent pose recreates tracked visuals.
  */
 export declare function attachXRSceneHelpers(runtime: AuraXRRuntime, options?: AuraXRSceneHelperOptions): AuraXRSceneHelpers;
+export declare function quaternionFromMatrix(m: readonly number[]): readonly [number, number, number, number];
+export declare function quaternionToEuler(q: readonly [number, number, number, number]): readonly [number, number, number];
 //# sourceMappingURL=XRSceneHelpers.d.ts.map
+```
+
+### `./dist/engine/agent-api/xr/XRPlaneMeshes.d.ts`
+
+```ts
+import type { AuraMaterialSpec } from "../nodes/types.js";
+import type { AuraXRNodeRegistryLike } from "./XRInputRig.js";
+import { type AuraXRSceneHelpers } from "./XRSceneHelpers.js";
+import type { AuraXRRuntime } from "./types.js";
+export interface AuraXRPlaneMeshOptions {
+    readonly nodes: AuraXRNodeRegistryLike;
+    readonly id?: string;
+    readonly material?: AuraMaterialSpec;
+}
+export declare function attachXRPlaneMeshes(runtime: AuraXRRuntime, options: AuraXRPlaneMeshOptions): AuraXRSceneHelpers;
+//# sourceMappingURL=XRPlaneMeshes.d.ts.map
+```
+
+### `./dist/engine/agent-api/xr/XRHandSkin.d.ts`
+
+```ts
+import type { AnimationPose } from "../../../animation/index.js";
+import type { WebXRHandSample } from "../../../input/index.js";
+import type { AuraAssetRef } from "../nodes/types.js";
+import type { AuraXRHandJointName } from "./XRInputRig.js";
+export interface AuraXRHandSkin {
+    /** A metre-scale skinned GLB in the XR hand joint coordinate convention. */
+    readonly asset: AuraAssetRef<"model">;
+    /** Exact GLB bone names and their parent joint. Omit parent for a bone rooted in reference space. */
+    readonly bones: Readonly<Partial<Record<AuraXRHandJointName, {
+        readonly name: string;
+        readonly parent?: AuraXRHandJointName;
+    }>>>;
+}
+export declare function resolveXRHandSkinPose(skin: AuraXRHandSkin, hand: WebXRHandSample): AnimationPose | undefined;
+//# sourceMappingURL=XRHandSkin.d.ts.map
 ```
 
 ### `./dist/engine/agent-api/xr/XRInputRig.d.ts`
 
 ```ts
 import type { A3DXRHandedness, A3DXRInputSourceLike, WebXRControllerSample, WebXRFrameSample } from "../../../input/index.js";
-import type { AuraNodeBuilder } from "../nodes/builder.js";
-import type { AuraColor, AuraRuntimeNodeHandle, AuraSceneNode } from "../nodes/types.js";
+import { AuraNodeBuilder } from "../nodes/builder.js";
+import type { AuraColor, AuraRuntimeNodeHandle, AuraSceneNode, AuraVec3 } from "../nodes/types.js";
 import type { AuraXRRuntime } from "./types.js";
+import { type AuraXRHandSkin } from "./XRHandSkin.js";
 /**
  * The 25 hand joints of the WebXR Hand Input specification, in specification order.
  * Also available as `xr.handJointNames`.
@@ -803867,6 +806442,20 @@ export interface AuraXRInputSlotEventMap {
 export interface AuraXRControllerModelOptions {
     readonly color?: AuraColor;
 }
+export interface AuraXRControllerProfile {
+    /** Build a scene subtree from admitted assets. Give its response nodes runtime ids derived from id. */
+    readonly build: (id: string, handedness: A3DXRHandedness) => AuraSceneNode | AuraNodeBuilder<AuraSceneNode>;
+    readonly responses?: readonly AuraXRControllerResponse[];
+}
+export interface AuraXRControllerResponse {
+    /** Suffix of the response node id, relative to the profile model id. Omit to target the model root. */
+    readonly node?: string;
+    readonly input: "axis" | "button" | "pressed" | "touched";
+    readonly index: number;
+    readonly position?: readonly [AuraVec3, AuraVec3];
+    readonly rotation?: readonly [AuraVec3, AuraVec3];
+    readonly visibleWhenActive?: boolean;
+}
 /**
  * Choices for the default pointer ray.
  *
@@ -803920,10 +806509,14 @@ export interface AuraXRInputRigOptions {
      * the user's actual device. Defaults to false.
      */
     readonly controllerModels?: boolean | AuraXRControllerModelOptions;
+    /** Authored models keyed by WebXR profile id, matched in the browser's preference order. */
+    readonly controllerProfiles?: Readonly<Record<string, AuraXRControllerProfile>>;
     /** Put a thin ray along -Z under each target-ray node. Defaults to false. */
     readonly pointers?: boolean | AuraXRPointerOptions;
     /** Put a sphere on every hand joint, sized by the joint's reported radius. Defaults to false. */
     readonly handModels?: boolean | AuraXRHandModelOptions;
+    /** Optional skinned GLBs driven by local joint transforms. Sphere models remain a fallback when enabled. */
+    readonly handSkins?: Readonly<Partial<Record<"left" | "right", AuraXRHandSkin>>>;
     /** Distance in metres between thumb tip and index finger tip below which a pinch starts. Defaults to 0.015. */
     readonly pinchDistance?: number;
 }
@@ -804210,7 +806803,7 @@ export declare function resolveXRView(view: A3DXRViewLike, viewport: {
 ### `./dist/engine/agent-api/xr/types.d.ts`
 
 ```ts
-import type { A3DXRDepthSensingOptions, A3DXRInputSourceLike, A3DXRTransformLike, WebXRFrameSample } from "../../../input/index.js";
+import type { A3DXRDepthSensingOptions, A3DXRInputSourceLike, A3DXRTransformLike, WebXRAnchorHandle, WebXRFrameSample, WebXRHitTestSample } from "../../../input/index.js";
 export type AuraXRMode = "inline" | "immersive-vr" | "immersive-ar";
 export type AuraXREventName = keyof AuraXREventMap;
 export type AuraXRSessionProvenance = "injected" | "navigator";
@@ -804220,12 +806813,18 @@ export interface AuraXRSessionInit {
     readonly referenceSpace?: "viewer" | "local" | "local-floor" | "bounded-floor" | "unbounded";
     /** Whether to request a hit-test source in viewer space. */
     readonly hitTest?: boolean;
+    /** Request detected plane polygons and poses. */
+    readonly planeDetection?: boolean;
+    /** Request native anchors. Also request hitTest to place anchors from a hit. */
+    readonly anchors?: boolean;
     /** Whether to request an estimated-light probe. */
     readonly lightEstimation?: boolean;
     /** Requested fixed foveation, between 0 and 1. Unavailable support is reported as a warning. */
     readonly foveation?: number;
     /** Request WebXR Layers composition when the renderer supports it. */
     readonly layers?: boolean;
+    /** Preferred presentation path. Unsupported preferences retain WebGL stereo or the existing flat renderer. */
+    readonly presentation?: "webgl-stereo" | "webgl-multiview" | "webgpu";
     /** Requests depth sensing with an explicit CPU/GPU usage and data-format preference. */
     readonly depthSensing?: A3DXRDepthSensingOptions;
 }
@@ -804285,18 +806884,25 @@ export interface AuraXREnterResult {
     readonly message?: string;
     readonly warnings: readonly string[];
     readonly provenance?: AuraXRSessionProvenance;
+    readonly presentation?: {
+        readonly requested: NonNullable<AuraXRSessionInit["presentation"]>;
+        readonly active: "webgl-stereo" | "flat";
+        readonly fallbackReason?: string;
+    };
     readonly capabilities?: {
         readonly hitTest: boolean;
         readonly lightEstimation: boolean;
         readonly foveation: boolean;
         readonly layers: boolean;
         readonly depthSensing: "not-requested" | "unavailable" | "unknown" | "cpu-optimized" | "gpu-optimized";
+        readonly enabledFeatures?: readonly string[];
     };
 }
 export interface AuraXRFrameEvent {
     /** XR high-resolution time in milliseconds. */
     readonly time: number;
     readonly viewCount: number;
+    /** Completion sample, without borrowed GPU depth textures. */
     readonly sample: WebXRFrameSample;
     readonly provenance: AuraXRSessionProvenance;
 }
@@ -804309,8 +806915,11 @@ export interface AuraXRFrameEvent {
 export interface AuraXRPoseEvent {
     /** XR high-resolution time in milliseconds. */
     readonly time: number;
+    /** Native GPU depth textures are borrowed only during this synchronous event. */
     readonly sample: WebXRFrameSample;
     readonly provenance: AuraXRSessionProvenance;
+    /** Call synchronously from the pose handler with a hit from this sample. The result's id matches subsequent anchor poses. */
+    readonly createAnchor?: (hit: WebXRHitTestSample) => Promise<WebXRAnchorHandle>;
 }
 export interface AuraXREventMap {
     readonly sessionstart: {
@@ -804320,7 +806929,7 @@ export interface AuraXREventMap {
     readonly sessionend: {
         readonly mode: AuraXRMode;
     };
-    readonly pose: AuraXRPoseEvent;
+    readonly pose?: AuraXRPoseEvent;
     readonly frame: AuraXRFrameEvent;
     readonly error: {
         readonly code: string;
@@ -804358,7 +806967,7 @@ export interface AuraXREventMap {
 export interface AuraXRRuntime {
     readonly isPresenting: boolean;
     readonly mode: AuraXRMode | null;
-    /** The most recent frame's controller, hand and pose sample; null before the first frame and after a reference-space reset until a new frame is sampled. */
+    /** Latest controller, hand and pose sample (without borrowed GPU textures). Null before the first frame or after a reference-space reset. */
     readonly lastSample: WebXRFrameSample | null;
     isSupported(mode?: AuraXRMode): Promise<boolean>;
     enter(mode?: AuraXRMode, init?: AuraXRSessionInit): Promise<AuraXREnterResult>;
@@ -806193,9 +808802,9 @@ import { AuraNodeBuilder } from "./builder.js";
 import type { AuraBatchedNode, AuraColor, AuraMaterialSpec, AuraRuntimeNodeHandle } from "./types.js";
 import { BatchedMeshState } from "./batchedState.js";
 export { BatchedMeshState, batchedStateFor, batchedStateForNode, registerBatchedState } from "./batchedState.js";
-export type { AuraBatchedGeometryInput, AuraBatchedMemberReference, AuraBatchedMemberTarget, AuraBatchedMeshMode } from "./batchedState.js";
+export type { AuraBatchedGeometryInput, AuraBatchedMemberReference, AuraBatchedMemberTarget, AuraBatchedMeshMode, AuraBatchedSortCamera, AuraBatchedSortEntry, AuraBatchedSortFunction, AuraInstanceLodConfig, AuraInstanceLodLevel, AuraInstanceMorphInput, AuraInstanceMorphOutput, AuraResolvedInstanceLodLevel } from "./batchedState.js";
 export { registerBatchedDrawShader } from "../../../rendering/index.js";
-import type { AuraBatchedGeometryInput, AuraBatchedMemberTarget, AuraBatchedMeshMode } from "./batchedState.js";
+import type { AuraBatchedGeometryInput, AuraBatchedMemberTarget, AuraBatchedMeshMode, AuraBatchedSortCamera, AuraBatchedSortFunction, AuraInstanceLodConfig, AuraInstanceMorphInput, AuraInstanceMorphOutput, AuraResolvedInstanceLodLevel } from "./batchedState.js";
 export interface AuraBatchedEmitReport {
     readonly mode: "multi-draw" | "loop" | "instanced";
     readonly geometries: number;
@@ -806209,12 +808818,7 @@ export declare function resolveBatchedMode(state: BatchedMeshState, node: AuraBa
     readonly mode: "multi-draw" | "loop" | "instanced";
     readonly fallbackReason?: string;
 };
-/**
- * Build logical items and keep the optional packed generation alive. The
- * caller owns the returned lease until all backend work has completed, or must
- * release it immediately when the items are discarded or submission fails.
- */
-export declare function createBatchedLoopItems(state: BatchedMeshState, node: AuraBatchedNode, nodeWorld: ArrayLike<number>, material: RenderItem["material"], mountOwner?: object, readLiveNodeWorld?: () => ArrayLike<number> | undefined, allowUnpackedFallback?: boolean, submissionIntent?: "loop" | "multi-draw"): {
+export declare function createBatchedLoopItems(state: BatchedMeshState, node: AuraBatchedNode, nodeWorld: ArrayLike<number>, material: RenderItem["material"], mountOwner?: object, readLiveNodeWorld?: () => ArrayLike<number> | undefined, allowUnpackedFallback?: boolean, submissionIntent?: "loop" | "multi-draw", sortCamera?: AuraBatchedSortCamera): {
     readonly items: readonly RenderItem[];
     readonly lease?: PackedGeometryLease;
     release(): void;
@@ -806234,6 +808838,10 @@ export interface AuraBatchedMeshOptions {
     readonly material?: AuraMaterialSpec;
     /** "auto" uses combined WebGL2 when eligible and falls back on unsupported inputs. */
     readonly multiDraw?: AuraBatchedMeshMode;
+    /** Whether live members are sorted before submission (three.js `BatchedMesh.sortObjects`, default `true`). */
+    readonly sortObjects?: boolean;
+    /** Whether each member is frustum-culled individually (three.js `BatchedMesh.perObjectFrustumCulled`, default `true`). */
+    readonly perObjectFrustumCulled?: boolean;
     readonly name?: string;
     readonly geometries?: readonly AuraBatchedGeometryInput[];
 }
@@ -806381,8 +808989,34 @@ export declare class AuraBatchedMeshHandle extends AuraNodeBuilder<AuraBatchedNo
     setColorAt(index: AuraBatchedMemberTarget, color: AuraColor | readonly number[]): this;
     getColorAt(index: AuraBatchedMemberTarget, out?: number[]): number[];
     setVisibleAt(index: AuraBatchedMemberTarget, visible: boolean): this;
+    /** Set per-instance morph target influences. */
+    setMorphAt(index: AuraBatchedMemberTarget, morph: AuraInstanceMorphInput): this;
+    /** Read per-instance morph target influences. */
+    getMorphAt(index: AuraBatchedMemberTarget, out?: AuraInstanceMorphOutput): Float32Array | number[] | undefined;
+    /** Configure per-instance LOD geometry levels and optional hysteresis. */
+    setLodLevels(config: AuraInstanceLodConfig | null): this;
+    /** Configured per-instance LOD levels sorted by ascending `maxDistance`. */
+    get lodLevels(): readonly AuraResolvedInstanceLodLevel[];
+    /** Assign a specific LOD level index to a live member. */
+    setLodAt(index: AuraBatchedMemberTarget, levelIndex: number): this;
+    /** Read the active LOD level index for a live member. */
+    getLodAt(index: AuraBatchedMemberTarget): number;
+    /** Update every live member's LOD level based on distance to `cameraPosition`. */
+    updateLodForCamera(cameraPosition: readonly [number, number, number], nodeWorldMatrix?: ArrayLike<number>): number;
     deleteInstance(index: AuraBatchedMemberTarget): this;
     get count(): number;
+    /** Whether live members are sorted before submission (three.js `BatchedMesh.sortObjects`). */
+    get sortObjects(): boolean;
+    set sortObjects(value: boolean);
+    /** Whether each member is frustum-culled individually (three.js `BatchedMesh.perObjectFrustumCulled`). */
+    get perObjectFrustumCulled(): boolean;
+    set perObjectFrustumCulled(value: boolean);
+    /** Active custom member sort function, or `null` for default depth sorting. */
+    get customSort(): AuraBatchedSortFunction | null;
+    /** Set or clear a custom in-place member sort function (three.js `BatchedMesh.setCustomSort`). */
+    setCustomSort(fn: AuraBatchedSortFunction | null): this;
+    /** Return live member slots in their resolved cull + sort order for the given camera/view. */
+    getSortedSlots(camera?: AuraBatchedSortCamera): number[];
     /** three.js `instanceMatrix.needsUpdate`-style explicit flush (uploads are per-frame already). */
     set needsUpdate(v: boolean);
     /** Union bounding sphere over live instances (three.js `computeBoundingSphere`). */
@@ -806408,7 +809042,7 @@ export declare const batched: {
 
 ```ts
 import { BatchedGeometryPool, DrawDataTexture, Geometry } from "../../../rendering/index.js";
-import type { Bounds3, PackedGeometryEntry } from "../../../rendering/index.js";
+import type { Bounds3, MorphTargetDelta, PackedGeometryEntry } from "../../../rendering/index.js";
 import type { AuraBatchedNode, AuraBuiltinPrimitive, AuraColor, AuraMaterialSpec, AuraPrimitiveParams } from "./types.js";
 import type { AuraCustomGeometrySpec } from "../RootGeometry.js";
 /**
@@ -806431,6 +809065,54 @@ export type AuraBatchedGeometryInput = Geometry | AuraBuiltinPrimitive | AuraCus
     readonly params?: AuraPrimitiveParams;
 };
 export type AuraBatchedMeshMode = "auto" | "multi-draw" | "loop" | "instanced";
+/** Camera/view descriptor passed to `BatchedMeshState.orderedLiveSlots` and custom sort callbacks. */
+export interface AuraBatchedSortCamera {
+    readonly position?: readonly [number, number, number];
+    /** Column-major 4x4 view matrix (world → view). */
+    readonly viewMatrix?: ArrayLike<number>;
+    /** Column-major 4x4 view-projection matrix (world → clip), used for per-object frustum culling. */
+    readonly viewProjectionMatrix?: ArrayLike<number>;
+    /** Optional parent node world matrix (column-major 4x4) composed before member local matrices. */
+    readonly nodeWorldMatrix?: ArrayLike<number>;
+    /** When `true`, default sort orders back-to-front (transparent); otherwise front-to-back (opaque). */
+    readonly transparent?: boolean;
+}
+/** Sortable member record matching three.js `BatchedMesh.setCustomSort` entry shape. */
+export interface AuraBatchedSortEntry {
+    /** Public instance slot index returned by `addInstance`. */
+    readonly id: number;
+    /** Never-reused lifetime member identity. */
+    readonly memberId: number;
+    /** Registered geometry ID for this member. */
+    readonly geometryId: number;
+    /** View-space depth (positive = farther) or squared camera distance; writable by custom sorters. */
+    z: number;
+}
+/** In-place member sorter matching three.js `BatchedMesh.setCustomSort(fn)`. */
+export type AuraBatchedSortFunction = (list: AuraBatchedSortEntry[], camera: AuraBatchedSortCamera) => void;
+/** Input for `setMorphAt`: a weight array, a three.js-like `{ morphTargetInfluences }` object, or `null` to clear. */
+export type AuraInstanceMorphInput = readonly number[] | Float32Array | {
+    readonly morphTargetInfluences?: readonly number[] | Float32Array | null;
+} | null;
+/** Output target for `getMorphAt`: a mutable array, a `Float32Array`, or a three.js-like `{ morphTargetInfluences }` object. */
+export type AuraInstanceMorphOutput = Float32Array | number[] | {
+    morphTargetInfluences?: number[];
+};
+/** One per-instance LOD level: geometry and maximum camera distance (inclusive). */
+export interface AuraInstanceLodLevel {
+    readonly geometry: AuraBatchedGeometryInput;
+    readonly maxDistance: number;
+}
+/** Per-instance LOD configuration with optional hysteresis band (world units) to prevent popping. */
+export interface AuraInstanceLodConfig {
+    readonly levels: readonly AuraInstanceLodLevel[];
+    readonly hysteresis?: number;
+}
+/** Resolved per-instance LOD level stored inside `BatchedMeshState`. */
+export interface AuraResolvedInstanceLodLevel {
+    readonly geometryId: number;
+    readonly maxDistance: number;
+}
 /** 5.4: plain-data copy of a `BatchedMeshState` sent to a render worker (see `BatchedMeshState.toWorkerSnapshot`). */
 export interface BatchedMeshStateSnapshot {
     readonly kind: "aura-worker-batched-state";
@@ -806450,6 +809132,12 @@ export interface BatchedMeshStateSnapshot {
     readonly alive: Uint8Array;
     readonly visible: Uint8Array;
     readonly count: number;
+    readonly sortObjects?: boolean;
+    readonly perObjectFrustumCulled?: boolean;
+    readonly morphInfluences?: readonly (Float32Array | null)[];
+    readonly lodLevelIndices?: Int32Array;
+    readonly lodHysteresis?: number;
+    readonly lodLevels?: readonly AuraResolvedInstanceLodLevel[];
 }
 /**
  * Member identity has two layers (5.0 contract, BatchedMesh parity):
@@ -806525,6 +809213,8 @@ export interface BatchedLoopMemberSnapshot {
     readonly indexBuffer: Geometry["indexBuffer"];
     readonly indexRevision?: number;
 }
+/** Convert packed flat `Geometry.morphTargets` channels into `MorphTargetDelta[]` for rendering/bounds. */
+export declare function geometryMorphTargetsToDeltas(geometry: Geometry): readonly MorphTargetDelta[];
 /** Allocate a batch ID that has not already belonged to an authored or registered state. */
 export declare function allocBatchedStateId(): string;
 /** Shared identity row — also used by the batched emit path for the node-model slot. */
@@ -806587,6 +809277,11 @@ export declare class BatchedMeshState {
     private readonly queryMemberIds;
     private readonly queryMemberSlots;
     private readonly loopMemberIds;
+    private readonly morphInfluences;
+    private readonly lodLevelIndices;
+    private readonly baseGeometryIds;
+    private lodTable;
+    private lodHysteresisValue;
     private readonly firstQueryMemberId;
     private readonly defaultLoopOwner;
     private readonly loopProducer;
@@ -806621,6 +809316,11 @@ export declare class BatchedMeshState {
     private boundsCache;
     private materialCache;
     private isDisposed;
+    /** Whether live members are sorted before submission (three.js `BatchedMesh.sortObjects`). */
+    sortObjects: boolean;
+    /** Whether each member is frustum-culled individually (three.js `BatchedMesh.perObjectFrustumCulled`). */
+    perObjectFrustumCulled: boolean;
+    private customSortFn;
     /** Textured-material upgrade owned by this state (see batched.ts `batchedTexturedMaterial`). */
     textureUpgrade: unknown;
     private readonly disposers;
@@ -806631,6 +809331,8 @@ export declare class BatchedMeshState {
         readonly mode?: AuraBatchedMeshMode;
         readonly maxVertices?: number;
         readonly maxIndices?: number;
+        readonly sortObjects?: boolean;
+        readonly perObjectFrustumCulled?: boolean;
     });
     /**
      * 5.4 worker transfer: a plain-data copy of this state (geometry inputs, slot liveness, matrices, colours, visibility),
@@ -806667,8 +809369,17 @@ export declare class BatchedMeshState {
     getMemberIdForLoopKey(key: object | undefined): number | undefined;
     private allocateQueryMemberId;
     private releaseQueryMemberId;
+    /** Active custom sort callback, or `null` when using the default depth sort. */
+    get customSort(): AuraBatchedSortFunction | null;
+    /** Set or clear a custom in-place member sort function (three.js `BatchedMesh.setCustomSort`). */
+    setCustomSort(fn: AuraBatchedSortFunction | null): this;
     /** Live, visible slot indices in submission order (draw rows in packed mode). */
     liveSlots(): number[];
+    /**
+     * Live, visible slot indices after optional per-object frustum culling and
+     * sorting (`sortObjects` / `customSort` / default depth order).
+     */
+    orderedLiveSlots(camera?: AuraBatchedSortCamera): number[];
     /**
      * Capture the logical inputs of a future synchronous loop before sorting,
      * callbacks or pool selection. Geometries remain borrowed and mutable;
@@ -806677,7 +809388,7 @@ export declare class BatchedMeshState {
      * state version is only an invalidation hint: the dense arrays are writable,
      * so consumers also need to compare the captured member values.
      */
-    captureLoopMembers(nodeWorld: ArrayLike<number>, nodeId?: string, node?: BatchedLoopNodeMetadata, mountOwner?: object, readLiveNodeWorld?: () => ArrayLike<number> | undefined): readonly BatchedLoopMemberSnapshot[];
+    captureLoopMembers(nodeWorld: ArrayLike<number>, nodeId?: string, node?: BatchedLoopNodeMetadata, mountOwner?: object, readLiveNodeWorld?: () => ArrayLike<number> | undefined, sortCamera?: AuraBatchedSortCamera): readonly BatchedLoopMemberSnapshot[];
     /** Number of registered geometries (deleted ids are not counted). */
     get geometryCount(): number;
     /** The registered geometry with the lowest id, or `undefined` when there is none. */
@@ -806736,6 +809447,38 @@ export declare class BatchedMeshState {
     setColorAt(target: AuraBatchedMemberTarget, color: AuraColor | readonly number[]): void;
     getColorAt(reference: AuraBatchedMemberTarget, out?: number[]): number[];
     setVisibleAt(target: AuraBatchedMemberTarget, visible: boolean): void;
+    /** True when at least one live slot has non-empty per-instance morph weights. */
+    hasAnyMorphInfluences(): boolean;
+    /**
+     * Set per-instance morph target influences (three.js `InstancedMesh.setMorphAt`).
+     * Accepts a weight array, `{ morphTargetInfluences }`, or `null` to clear.
+     */
+    setMorphAt(target: AuraBatchedMemberTarget, input: AuraInstanceMorphInput): void;
+    /**
+     * Read per-instance morph target influences (three.js `InstancedMesh.getMorphAt`).
+     * When `out` is `{ morphTargetInfluences }`, writes into `out.morphTargetInfluences`.
+     */
+    getMorphAt(reference: AuraBatchedMemberTarget, out?: AuraInstanceMorphOutput): Float32Array | number[] | undefined;
+    /** Internal fast-path accessor for per-slot morph weights (read-only view). */
+    morphInfluencesAt(slot: number): Float32Array | undefined;
+    /** Configured per-instance LOD levels sorted by ascending `maxDistance`. */
+    get lodLevels(): readonly AuraResolvedInstanceLodLevel[];
+    /**
+     * Configure per-instance LOD levels. Each level registers its geometry in this
+     * batch's pool; `updateLodForCamera` (or explicit `setLodAt`) switches each
+     * instance's active `geometryId` independently. Pass `null` to clear LOD.
+     */
+    setLodLevels(config: AuraInstanceLodConfig | null): this;
+    /** Explicitly assign a live instance to a configured LOD level index. */
+    setLodAt(target: AuraBatchedMemberTarget, levelIndex: number): void;
+    /** Current LOD level index for a live instance (0 when no LOD table is configured). */
+    getLodAt(reference: AuraBatchedMemberTarget): number;
+    /**
+     * Select each live instance's LOD level based on its world distance to
+     * `cameraPosition`, applying the configured hysteresis band. Returns the
+     * number of instances whose LOD level changed.
+     */
+    updateLodForCamera(cameraPosition: readonly [number, number, number], nodeWorldMatrix?: ArrayLike<number>): number;
     /** three.js `InstancedMesh.count` setter — clamps the instanced draw bound. */
     setCount(count: number): void;
     /**
@@ -806790,7 +809533,7 @@ export declare function batchedStateForNode(node: AuraBatchedNode): BatchedMeshS
  * bounds transformed by every live instance matrix.
  */
 import { AuraNodeBuilder } from "./builder.js";
-import { BatchedMeshState, type AuraBatchedGeometryInput } from "./batchedState.js";
+import { BatchedMeshState, type AuraBatchedGeometryInput, type AuraInstanceLodConfig, type AuraInstanceMorphInput, type AuraInstanceMorphOutput, type AuraResolvedInstanceLodLevel } from "./batchedState.js";
 import type { AuraBatchedNode, AuraColor, AuraMaterialSpec } from "./types.js";
 /** `instances.mesh` geometry input: pooled `Geometry`, builtin name, or custom spec. */
 export type AuraInstancedGeometryInput = AuraBatchedGeometryInput;
@@ -806861,6 +809604,20 @@ export declare class AuraInstancedMeshHandle extends AuraNodeBuilder<AuraBatched
     setColorAt(index: number, color: AuraColor | readonly number[]): this;
     getColorAt(index: number, out?: number[]): number[];
     setVisibleAt(index: number, visible: boolean): this;
+    /** Set per-instance morph target influences (three.js `InstancedMesh.setMorphAt`). */
+    setMorphAt(index: number, morph: AuraInstanceMorphInput): this;
+    /** Read per-instance morph target influences (three.js `InstancedMesh.getMorphAt`). */
+    getMorphAt(index: number, out?: AuraInstanceMorphOutput): Float32Array | number[] | undefined;
+    /** Configure per-instance LOD geometry levels and optional hysteresis. */
+    setLodLevels(config: AuraInstanceLodConfig | null): this;
+    /** Configured per-instance LOD levels sorted by ascending `maxDistance`. */
+    get lodLevels(): readonly AuraResolvedInstanceLodLevel[];
+    /** Assign a specific LOD level index to an instance. */
+    setLodAt(index: number, levelIndex: number): this;
+    /** Read the active LOD level index for an instance. */
+    getLodAt(index: number): number;
+    /** Update every live instance's LOD level based on distance to `cameraPosition`. */
+    updateLodForCamera(cameraPosition: readonly [number, number, number], nodeWorldMatrix?: ArrayLike<number>): number;
     /** three.js-style explicit flush — uploads are per-frame; bumps the store version. */
     set needsUpdate(v: boolean);
     /** Union bounding sphere: geometry bounds transformed by each live instance matrix. */
@@ -807558,6 +810315,15 @@ export declare const material: {
      * ```
      */
     readonly fabric: (options?: AuraMaterialSpec) => AuraMaterialSpec;
+    /** Bounded skin backlighting approximation, not screen-space diffusion. Optical distances are in millimetres. */
+    readonly skin: (options?: AuraMaterialSpec & {
+        readonly thicknessMm?: number;
+        readonly diffusionRadiusMm?: readonly [number, number, number];
+    }) => AuraMaterialSpec;
+    /** Directional highlight along the card tangent, with a separate soft sheen and masked depth writes. */
+    readonly hairCards: (options?: AuraMaterialSpec) => AuraMaterialSpec;
+    /** Directional weave response with grazing fuzz. Set anisotropyRotation in radians to orient the weave. */
+    readonly textile: (options?: AuraMaterialSpec) => AuraMaterialSpec;
     /**
      * A mirror-bright metal: `material.metal` with `roughness` 0.018, a near-white colour and `envMapIntensity` 2.
      * It shows almost nothing but reflections, so it needs an environment to reflect.
@@ -815255,7 +818021,7 @@ export declare function createBindingStore(options: BindingStoreOptions): Bindin
 ## @aura3d/engine/v5/internal
 
 - Version: `5.9.0`
-- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=631689b7d1f5e66f5d638f7d49cad59f57213572835989b0b6ec76b2472b1b7b`
+- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=e13f4f1bb19329f5bfa5e8672597cd316b2aed7a12269f11b5990b3befce7acb`
 
 ### Export conditions
 
@@ -816456,6 +819222,15 @@ export declare const material: {
      * ```
      */
     readonly fabric: (options?: AuraMaterialSpec) => AuraMaterialSpec;
+    /** Bounded skin backlighting approximation, not screen-space diffusion. Optical distances are in millimetres. */
+    readonly skin: (options?: AuraMaterialSpec & {
+        readonly thicknessMm?: number;
+        readonly diffusionRadiusMm?: readonly [number, number, number];
+    }) => AuraMaterialSpec;
+    /** Directional highlight along the card tangent, with a separate soft sheen and masked depth writes. */
+    readonly hairCards: (options?: AuraMaterialSpec) => AuraMaterialSpec;
+    /** Directional weave response with grazing fuzz. Set anisotropyRotation in radians to orient the weave. */
+    readonly textile: (options?: AuraMaterialSpec) => AuraMaterialSpec;
     /**
      * A mirror-bright metal: `material.metal` with `roughness` 0.018, a near-white colour and `envMapIntensity` 2.
      * It shows almost nothing but reflections, so it needs an environment to reflect.
@@ -818644,7 +821419,7 @@ export interface AuraApp {
     setPassUniform?(passName: string, key: string, value: number | readonly number[]): void;
     setQualityTier?(t: import("../../../../rendering/contracts/index.js").AuraQualityTier | "auto"): void;
     cutCamera?(): void;
-    precompile?(snapshotOrOptions?: AuraSceneSnapshot | AuraPrecompileOptions): Promise<AuraPrecompileResult>;
+    precompile?(snapshot?: AuraSceneSnapshot, options?: AuraPrecompileOptions): Promise<AuraPrecompileResult>;
     /** SR-05 (L7): three's WebGLRenderer.info — render counters + resource memory. */
     readonly info?: AuraRendererInfo;
     /** SC-04: WebXR session runtime (enter/exit, events, per-eye rendering). See `xr.button()`. */
@@ -819286,6 +822061,10 @@ export interface AuraMaterialSpec {
      */
     readonly side?: "front" | "back" | "double";
     readonly transmission?: number;
+    /** Diffuse backlighting, independent from specular transmission (0..1). */
+    readonly diffuseTransmission?: number;
+    /** Linear RGB tint of the light scattered through the surface. */
+    readonly diffuseTransmissionColor?: readonly [number, number, number];
     readonly clearcoat?: number;
     readonly clearcoatRoughness?: number;
     readonly thickness?: number;
@@ -820482,6 +823261,7 @@ export interface AuraRendererDiagnosticReport {
     readonly backendSelection?: AuraBackendSelectionDiagnostics;
     /** Skipped forward draws from the latest render, with a bounded list of the affected draws. */
     readonly pendingProgramDraws?: RenderDeviceDiagnostics["pendingProgramDraws"];
+    readonly runtimeQuality?: Pick<import("../../../rendering/index.js").RuntimeQualityCanvasState, "rung" | "decisions">;
     /** Latest whole-frame CPU/GPU timing from the mounted renderer's inspector. */
     readonly frameTiming?: AuraRendererFrameTiming;
     /**
@@ -821813,7 +824593,8 @@ export interface AuraDiagnostics {
     readonly quality?: unknown;
     readonly appliedLook?: import("../../contracts/diagnostics.js").AppliedLookReport;
     readonly frameTiming?: unknown;
-    readonly look?: import("../../contracts/looks.js").AuraLookDiagnostics;
+    readonly look?: unknown;
+    readonly lookDiagnostics?: import("../../contracts/looks.js").AuraLookDiagnostics;
     readonly degradations?: readonly import("../../contracts/compiler.js").AuraDegradation[];
     readonly compiledFeatures?: readonly string[];
     readonly qrFlags?: readonly string[];
@@ -822175,6 +824956,10 @@ export interface AuraBatchedNode extends AuraTransformSpec {
     readonly geometries?: readonly (AuraBuiltinPrimitive | AuraCustomGeometrySpec)[];
     readonly instances?: readonly AuraTransformSpec[];
     readonly instanceColors?: readonly AuraColor[];
+    /** Whether live batch members are sorted before submission (three.js `BatchedMesh.sortObjects`, default `true`). */
+    readonly sortObjects?: boolean;
+    /** Whether each member is frustum-culled individually (three.js `BatchedMesh.perObjectFrustumCulled`, default `true`). */
+    readonly perObjectFrustumCulled?: boolean;
     readonly visible?: boolean;
     readonly runtime?: AuraRuntimeNodeSpec;
 }
@@ -822359,7 +825144,7 @@ export declare function createGameAppRuntime<TApp extends AuraAppHandle>(app: TA
 ## @aura3d/engine/v5/math/hull
 
 - Version: `5.9.0`
-- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=631689b7d1f5e66f5d638f7d49cad59f57213572835989b0b6ec76b2472b1b7b`
+- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=e13f4f1bb19329f5bfa5e8672597cd316b2aed7a12269f11b5990b3befce7acb`
 
 ### Export conditions
 
@@ -823047,7 +825832,7 @@ export declare class ConvexHull {
 ## @aura3d/engine/worker
 
 - Version: `5.9.0`
-- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=631689b7d1f5e66f5d638f7d49cad59f57213572835989b0b6ec76b2472b1b7b`
+- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=e13f4f1bb19329f5bfa5e8672597cd316b2aed7a12269f11b5990b3befce7acb`
 
 ### Export conditions
 
@@ -824013,7 +826798,7 @@ export declare function createWorkerFrameScheduler<Input>(options: WorkerFrameSc
 ## @aura3d/engine/workflows
 
 - Version: `5.9.0`
-- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=631689b7d1f5e66f5d638f7d49cad59f57213572835989b0b6ec76b2472b1b7b`
+- Packed identity: `archive:@aura3d/engine@5.9.0#contents-sha256=e13f4f1bb19329f5bfa5e8672597cd316b2aed7a12269f11b5990b3befce7acb`
 
 ### Export conditions
 
@@ -824471,7 +827256,7 @@ export declare function createWorkflowDiagnosticsSummary(): WorkflowDiagnosticsS
 ## @aura3d/input
 
 - Version: `5.9.0`
-- Packed identity: `archive:@aura3d/input@5.9.0#contents-sha256=ae0546e1645f4451b7d14c95e0ca065e2b6b3f456a6098bda183222238f417a7`
+- Packed identity: `archive:@aura3d/input@5.9.0#contents-sha256=5b4b92494f497aa8509abde17581ab12c9bdf3e1122135264d6d072a9bafdbbc`
 
 ### Export conditions
 
@@ -824514,7 +827299,7 @@ export type { PointerCaptureTargetLike, TouchActionStyleLike, TouchActionTargetL
 export { VirtualTouchJoystick, sampleVirtualTouchJoystickFixture } from "./VirtualTouchControls.js";
 export type { VirtualJoystickConfig, VirtualTouchJoystickSnapshot, VirtualTouchPoint } from "./VirtualTouchControls.js";
 export { WebXRSessionController } from "./WebXRSessionController.js";
-export type { A3DXRFrameLike, A3DXRDepthSensingOptions, A3DXRDepthInformationLike, A3DXREventLike, A3DXRHandedness, A3DXRHandLike, A3DXRHitTestResultLike, A3DXRHitTestSourceLike, A3DXRInputSourceLike, A3DXRJointSample, A3DXRLightEstimateLike, A3DXRNumericArray, A3DXRPlaneLike, A3DXRPointLike, A3DXRPoseLike, A3DXRReferenceSpaceLike, A3DXRReferenceSpaceType, A3DXRSessionInit, A3DXRSessionLike, A3DXRSessionMode, A3DXRSystemLike, A3DXRTransformLike, A3DXRViewerPoseLike, A3DXRViewLike, A3DXRViewportLike, A3DXRWebGLLayerLike, WebXRCameraSample, WebXRCapabilityReport, WebXRControllerSample, WebXRDepthSample, WebXRFrameSample, WebXRHandSample, WebXRHitTestSample, WebXRJointSample, WebXRLightSample, WebXRPlaneSample, WebXRSessionControllerOptions, WebXRSessionStartResult } from "./WebXRSessionController.js";
+export type { A3DXRFrameLike, A3DXRDepthSensingOptions, A3DXRDepthInformationLike, A3DXREventLike, A3DXRHandedness, A3DXRHandLike, A3DXRHitTestResultLike, A3DXRHitTestSourceLike, A3DXRInputSourceLike, A3DXRJointSample, A3DXRLightEstimateLike, A3DXRNumericArray, A3DXRPlaneLike, A3DXRPointLike, A3DXRPoseLike, A3DXRReferenceSpaceLike, A3DXRReferenceSpaceType, A3DXRSessionInit, A3DXRSessionLike, A3DXRSessionMode, A3DXRSystemLike, A3DXRTransformLike, A3DXRViewerPoseLike, A3DXRViewLike, A3DXRViewportLike, A3DXRWebGLLayerLike, WebXRCameraSample, A3DXRAnchorLike, WebXRAnchorHandle, WebXRAnchorSample, WebXRCapabilityReport, WebXRControllerSample, WebXRDepthSample, WebXRFrameSample, WebXRHandSample, WebXRHitTestSample, WebXRJointSample, WebXRLightSample, WebXRPlaneSample, WebXRSessionControllerOptions, WebXRSessionStartResult } from "./WebXRSessionController.js";
 export * from "./GamepadInput.js";
 export * from "./GestureControls.js";
 //# sourceMappingURL=index.d.ts.map
@@ -825507,6 +828292,7 @@ export interface A3DXRFrameLike {
     }) | null | undefined;
     getViewerPose?(referenceSpace: unknown): A3DXRViewerPoseLike | null | undefined;
     readonly detectedPlanes?: Iterable<A3DXRPlaneLike>;
+    readonly trackedAnchors?: Iterable<A3DXRAnchorLike>;
     getDepthInformation?(view: A3DXRViewLike): A3DXRDepthInformationLike | null | undefined;
     getLightEstimate?(probe: unknown): A3DXRLightEstimateLike | null | undefined;
 }
@@ -825519,6 +828305,11 @@ export interface A3DXRHitTestResultLike {
     readonly position?: A3DXRPointLike;
     readonly normal?: A3DXRPointLike;
     getPose?(baseSpace: unknown): A3DXRPoseLike | null | undefined;
+    createAnchor?(): Promise<A3DXRAnchorLike>;
+}
+export interface A3DXRAnchorLike {
+    readonly anchorSpace: unknown;
+    delete(): void;
 }
 export interface A3DXRPoseLike {
     readonly transform?: A3DXRTransformLike;
@@ -825567,6 +828358,11 @@ export interface WebXRControllerSample {
     readonly triggerPressed: boolean;
     readonly squeezePressed: boolean;
     readonly primaryValue: number;
+    readonly buttons?: readonly {
+        readonly value: number;
+        readonly pressed: boolean;
+        readonly touched: boolean;
+    }[];
     readonly axes: readonly number[];
     readonly targetRayMatrix: readonly number[] | null;
     readonly gripMatrix: readonly number[] | null;
@@ -825624,6 +828420,15 @@ export interface WebXRControllerSample {
 export interface WebXRHitTestSample {
     readonly position: readonly [number, number, number];
     readonly normal: readonly [number, number, number];
+    readonly matrix?: readonly number[];
+}
+export interface WebXRAnchorHandle {
+    readonly id: number;
+    delete(): void;
+}
+export interface WebXRAnchorSample {
+    readonly id: number;
+    readonly matrix: readonly number[] | null;
 }
 export interface WebXRJointSample {
     readonly position: readonly [number, number, number] | null;
@@ -825662,6 +828467,7 @@ export interface WebXRDepthSample {
     readonly texture: unknown | null;
     readonly textureType: string | null;
     readonly imageIndex: number | null;
+    readonly dataFormat?: A3DXRSessionLike["depthDataFormat"];
 }
 export interface WebXRLightSample {
     readonly direction: readonly [number, number, number] | null;
@@ -825690,6 +828496,7 @@ export interface WebXRFrameSample {
     readonly hands: readonly WebXRHandSample[];
     readonly camera: WebXRCameraSample;
     readonly planes: readonly WebXRPlaneSample[];
+    readonly anchors?: readonly WebXRAnchorSample[];
     readonly depth: readonly WebXRDepthSample[];
     readonly light: WebXRLightSample | null;
     readonly capabilities: WebXRCapabilityReport;
@@ -825724,6 +828531,9 @@ export declare class WebXRSessionController {
     private nextSourceId;
     private readonly planeIds;
     private nextPlaneId;
+    private nextAnchorId;
+    private readonly anchors;
+    private readonly hits;
     private generation;
     private starting;
     private disposed;
@@ -825760,6 +828570,9 @@ export declare class WebXRSessionController {
     private releaseLease;
     start(): Promise<WebXRSessionStartResult>;
     private clearOwned;
+    private deleteAnchor;
+    /** Create an anchor from a hit on the current native frame, while the frame is active. */
+    createAnchor(hit: WebXRHitTestSample): Promise<WebXRAnchorHandle>;
     sampleFrame(frame?: A3DXRFrameLike, hitTestSource?: unknown, gpuDepth?: (view: A3DXRViewLike) => A3DXRDepthInformationLike | null | undefined): WebXRFrameSample;
     end(): Promise<void>;
     dispose(): Promise<void>;
@@ -836666,7 +839479,7 @@ export {};
 ## @aura3d/rendering
 
 - Version: `5.9.0`
-- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=82e6110cd2d04bb8592910c58cc948270ba13812a505ae9aa07a36863e2b9e53`
+- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=6850acc03db4da3fcdb98527d4d309d05a222783f64553c934abbba3e51e1431`
 
 ### Export conditions
 
@@ -836832,7 +839645,7 @@ export type { RendererStats, RendererStatsInput } from "./performance/RendererSt
 export { evaluateResourceBudget } from "./performance/ResourceBudget.js";
 export type { ResourceBudget, ResourceBudgetReport, ResourceBudgetUsage } from "./performance/ResourceBudget.js";
 export { sortRenderItems, sortRenderQueueItems } from "./performance/RenderItemSorting.js";
-export type { SortableRenderItem, RenderQueueBucket, RenderQueuePlan, RenderQueueSortDiagnostics, RenderQueueSortItem, RenderQueueSortOptions } from "./performance/RenderItemSorting.js";
+export type { SortableRenderItem, RenderQueueBucket, RenderQueueComparator, RenderQueuePlan, RenderQueueSortDiagnostics, RenderQueueSortItem, RenderQueueSortOptions } from "./performance/RenderItemSorting.js";
 export { createDefaultPerformanceLodLevels, selectPerformanceLodLevel } from "./performance/LOD.js";
 export type { PerformanceLodLevel } from "./performance/LOD.js";
 export type { BrdfLutDescriptor, DiffuseIrradianceGenerationOptions, EnvironmentColorSpace, EnvironmentHdrEncodeOptions, EnvironmentInputEncoding, EnvironmentMapResourceInput, EnvironmentMapResourceSet, EnvironmentMipGenerationOptions, EnvironmentResourceSetOptions, EnvironmentToneMappingOperator, LinearHdrEnvironmentMapSource, Rgba8EnvironmentMapSource, RgbeEnvironmentMapSource } from "./EnvironmentMapResources.js";
@@ -842237,6 +845050,8 @@ export interface GeometryMorphTarget {
     readonly positions: Float32Array | readonly number[];
     readonly normals?: Float32Array | readonly number[];
     readonly tangents?: Float32Array | readonly number[];
+    /** Per-vertex RGB (3 * vertexCount) or RGBA (4 * vertexCount) color deltas. */
+    readonly colors?: Float32Array | readonly number[];
 }
 export interface CylinderGeometryOptions {
     /** Legacy shorthand: sets both radii. `radiusTop`/`radiusBottom` win when set. */
@@ -845134,6 +847949,7 @@ export interface GeometryJSON {
         readonly positions: readonly number[];
         readonly normals?: readonly number[];
         readonly tangents?: readonly number[];
+        readonly colors?: readonly number[];
     }[];
 }
 export declare function geometryToJSON(geometry: Geometry): GeometryJSON;
@@ -846141,7 +848957,14 @@ export interface WarmupInput {
     /** Include `pass:"depth"` variants for shadow casters (default true). */
     readonly includeDepth?: boolean;
 }
+type LegacyWarmupFeatures = ProgramFeatures & {
+    readonly fog: Exclude<ProgramFeatures["fog"], "exp">;
+};
+type LegacyWarmupInput = WarmupInput & {
+    readonly materials: readonly Partial<LegacyWarmupFeatures>[];
+};
 export declare function collectWarmupFeatures(input: WarmupInput, tier: AuraQualityTier, maxVariants?: number): ProgramFeatures[];
+export declare function collectWarmupFeatures(input: LegacyWarmupInput, tier: AuraQualityTier, maxVariants?: number): LegacyWarmupFeatures[];
 export interface WarmupResult {
     readonly compiled: number;
     readonly pending: number;
@@ -846154,6 +848977,7 @@ export declare class ProgramWarmup {
     warm(input: WarmupInput, tier: AuraQualityTier, maxVariants?: number): Promise<void>;
     result(): WarmupResult;
 }
+export {};
 //# sourceMappingURL=ProgramWarmup.d.ts.map
 ```
 
@@ -846792,6 +849616,8 @@ export interface MorphTargetDelta {
     readonly positions?: readonly (readonly [number, number, number])[];
     readonly normals?: readonly (readonly [number, number, number])[];
     readonly tangents?: readonly (readonly [number, number, number])[];
+    /** Per-vertex RGB or RGBA color deltas (glTF morph `COLOR_0` / three.js `morphColors`). */
+    readonly colors?: readonly (readonly [number, number, number] | readonly [number, number, number, number])[];
 }
 export declare function applyMorphTargets(geometry: Geometry, targets: readonly MorphTargetDelta[], weights: readonly number[]): Geometry;
 /** Allocate independent streams for a CPU morph result, promoting morphed integer
@@ -846821,6 +849647,7 @@ export interface MorphTargetBase {
     readonly positions: Float32Array | readonly number[];
     readonly normals?: Float32Array | readonly number[];
     readonly tangents?: Float32Array | readonly number[];
+    readonly colors?: Float32Array | readonly number[];
 }
 /**
  * Converts morph targets given as complete shapes (the position, normal and tangent of every
@@ -849363,10 +852190,17 @@ export interface RenderQueueSortItem<T = unknown> {
     /** C-04 (§6.8): sub-order inside the transparent bucket — 0 = sorted back-to-front group (alpha/premultiplied/custom), 1 = unordered group drawn after it (additive/multiply). */
     readonly blendRank?: number;
 }
-export interface RenderQueueSortOptions {
+export type RenderQueueComparator<T = unknown> = (left: RenderQueueSortItem<T>, right: RenderQueueSortItem<T>) => number;
+export interface RenderQueueSortOptions<T = unknown> {
     readonly transparentBackToFront?: boolean;
     readonly opaqueFrontToBack?: boolean;
     readonly groupOpaqueByPipeline?: boolean;
+    /** When `false`, preserve submission order instead of sorting (three.js `renderer.sortObjects`). Defaults to `true`. */
+    readonly sortObjects?: boolean;
+    /** Custom comparator for non-transparent buckets (three.js `setOpaqueSort`). Ties fall back to submission order. */
+    readonly opaqueSort?: RenderQueueComparator<T> | null;
+    /** Custom comparator for the transparent bucket (three.js `setTransparentSort`). Ties fall back to submission order. */
+    readonly transparentSort?: RenderQueueComparator<T> | null;
 }
 export interface RenderQueuePlan<T = unknown> {
     readonly items: readonly T[];
@@ -849392,7 +852226,7 @@ export interface RenderQueueSortDiagnostics {
  * Sort one queue with renderOrder first. A renderer that partitions the queue
  * into frame phases cannot honor an order that crosses those phase barriers.
  */
-export declare function sortRenderQueueItems<T>(items: readonly RenderQueueSortItem<T>[], options?: RenderQueueSortOptions): RenderQueuePlan<T>;
+export declare function sortRenderQueueItems<T>(items: readonly RenderQueueSortItem<T>[], options?: RenderQueueSortOptions<T>): RenderQueuePlan<T>;
 export interface SortableRenderItem {
     readonly id: string;
     readonly materialBucket: RenderQueueBucket;
@@ -853222,6 +856056,8 @@ export declare class RenderGraph {
     execute(context: RenderPassContext): void;
     executeAsync(context: RenderPassContext): Promise<void>;
 }
+/** @internal Shared by graph execution and the instrumented renderer path. */
+export declare function guardRenderPassTarget({ device }: RenderPassContext, passName: string): (failed: boolean) => void;
 //# sourceMappingURL=RenderGraph.d.ts.map
 ```
 
@@ -862882,7 +865718,7 @@ import "../program/ProgramGenerator.js";
 ```ts
 import { SH9_CHUNK_GLSL } from "../shaders/chunks/sh9.glsl.js";
 import { LIGHTING_IBL_CHUNK_GLSL, LIGHTING_IBL_CALL_GLSL } from "../shaders/chunks/lighting_ibl.glsl.js";
-import { LIGHTING_PUNCTUAL_CHUNK_GLSL } from "../shaders/chunks/lighting_punctual.glsl.js";
+import { LIGHTING_PUNCTUAL_CHUNK_GLSL, LIGHTING_PUNCTUAL_PARITY_CHUNK_GLSL } from "../shaders/chunks/lighting_punctual.glsl.js";
 import { SHADOW_RECEIVE_CHUNK_GLSL } from "../shaders/chunks/shadow_receive.glsl.js";
 import { SHADOW_CASTER_CHUNK_GLSL } from "../shaders/chunks/shadow_caster.glsl.js";
 import { CONTACT_SHADOW_CHUNK_GLSL } from "../shaders/chunks/contact_shadow.glsl.js";
@@ -862929,7 +865765,7 @@ export { prd02ItemIrradianceBindings } from "../probes/ProbeBoxProjection.js";
 export { auraLightsCounters, auraLightsLastFrame, type AuraLightData } from "../LightUniforms.js";
 export type { PhotometricProfileTable } from "../lighting/PhotometricProfileAtlas.js";
 export { fetchLtcLutTextures, gaussLegendreRectDiffuse, rectDiffuseReference, LTC_LUT_SIZE, LTC_LUT_BYTES, LTC_LUT_SOURCE_URL, type LtcLutTextures, type LtcLutLoader } from "../probes/LtcLuts.js";
-export { SH9_CHUNK_GLSL, LIGHTING_IBL_CHUNK_GLSL, LIGHTING_IBL_CALL_GLSL, LIGHTING_PUNCTUAL_CHUNK_GLSL, SHADOW_RECEIVE_CHUNK_GLSL, SHADOW_CASTER_CHUNK_GLSL, CONTACT_SHADOW_CHUNK_GLSL, PRD02_CHUNKS };
+export { SH9_CHUNK_GLSL, LIGHTING_IBL_CHUNK_GLSL, LIGHTING_IBL_CALL_GLSL, LIGHTING_PUNCTUAL_CHUNK_GLSL, LIGHTING_PUNCTUAL_PARITY_CHUNK_GLSL, SHADOW_RECEIVE_CHUNK_GLSL, SHADOW_CASTER_CHUNK_GLSL, CONTACT_SHADOW_CHUNK_GLSL, PRD02_CHUNKS };
 //# sourceMappingURL=prd02.d.ts.map
 ```
 
@@ -867110,7 +869946,8 @@ export type MorphTargetCountBucket = (typeof MORPH_TARGET_COUNT_BUCKETS)[number]
 export declare const MORPH_LAYER_POSITION = 0;
 export declare const MORPH_LAYER_NORMAL = 1;
 export declare const MORPH_LAYER_TANGENT = 2;
-export declare const MORPH_MAX_TEXTURE_LAYERS = 3;
+export declare const MORPH_LAYER_COLOR = 3;
+export declare const MORPH_MAX_TEXTURE_LAYERS = 4;
 export interface MorphTextureLimits {
     readonly maxTextureSize: number;
     readonly maxArrayLayers: number;
@@ -867120,7 +869957,8 @@ export type MorphTargetTextureResult = {
     readonly targetCount: number;
     readonly hasNormals: boolean;
     readonly hasTangents: boolean;
-    /** Texels per vertex: 1 = positions, 2 = +normals, 3 = +tangents (normal slot may be empty). */
+    readonly hasColors: boolean;
+    /** Texels per vertex: 1 = positions, 2 = +normals, 3 = +tangents, 4 = +colors (intermediate slots zero-filled). */
     readonly stride: number;
     readonly bucket: MorphTargetCountBucket;
     /** Targets actually packed, preserving the full input and its index order. */
@@ -867135,6 +869973,7 @@ export type MorphTargetTextureLayout = {
     readonly bucket: MorphTargetCountBucket;
     readonly hasNormals: boolean;
     readonly hasTangents: boolean;
+    readonly hasColors: boolean;
     readonly stride: number;
     readonly width: number;
     readonly height: number;
@@ -867169,7 +870008,7 @@ export { PRD07_FOG_DEFAULTS, FOG_MODE, resolvePrd07FogSpec, heightFogTau, fogTau
 export type { Prd07FogSpec, LegacyFogUniforms, PackedLegacyFog, PackedFogUniforms } from "../atmosphere/HeightFog.js";
 export { A3D_MAX_FOG_VOLUMES, rayBoxSegment, rayEllipsoidSegment, rayVolumeSegmentLength, fogVolumesTau, packFogVolumes } from "../atmosphere/FogVolumes.js";
 export type { Prd07FogVolume } from "../atmosphere/FogVolumes.js";
-export { PRD07_FOG_CHUNK_GLSL } from "../atmosphere/shaders/fog.glsl.js";
+export { PRD07_FOG_CHUNK_GLSL, PRD07_VIEW_DEPTH_FOG_CHUNK_GLSL } from "../atmosphere/shaders/fog.glsl.js";
 export { ParticleGpuSim, particleGpuSimAvailable, gpuSimCpuStep, gpuSimEmit, a3dValueNoise, a3dCurlNoise } from "../vfx/ParticleGpuSim.js";
 export type { GpuSimSpec, GpuSimEmitterSpec, ParticleGpuSimState } from "../vfx/ParticleGpuSim.js";
 export { PRD07_GPU_SIM_MARKER, gpuSimVertexSource, gpuSimPositionFragmentSource, gpuSimVelocityFragmentSource } from "../vfx/shaders/gpu-sim.glsl.js";
@@ -867850,7 +870689,9 @@ export declare function packFogVolumes(volumes: readonly Prd07FogVolume[]): Floa
 ### `./dist/atmosphere/shaders/fog.glsl.d.ts`
 
 ```ts
-export declare const PRD07_FOG_CHUNK_GLSL = "\n#ifndef A3D_PRD07_FOG_CHUNK\n#define A3D_PRD07_FOG_CHUNK\n#ifndef A3D_MAX_FOG_VOLUMES\n#define A3D_MAX_FOG_VOLUMES 8\n#endif\nuniform vec4 u_fogA;   // \u03C3_d, \u03C3_h, b, h0 \u2014 mode 6: density, heightFalloff, heightReference, legacyMode\nuniform vec4 u_fogB;   // start, maxOpacity, sunInscatter, anisotropy g \u2014 mode 6: near, far, maxOpacity, 0\n// #880: the C-02 generator's fog_default chunk already declares u_fogColor\n// (same meaning) under FOG_LINEAR / FOG_EXP / FOG_EXP2 / FOG_HEIGHT and is emitted\n// before feature declarations, so share it instead of redeclaring.\n#if !defined(FOG_LINEAR) && !defined(FOG_EXP) && !defined(FOG_EXP2) && !defined(FOG_HEIGHT)\nuniform vec3 u_fogColor;\n#endif\nuniform vec3 u_fogAbsorption; uniform float u_fogMode;  // 0 off,1 height,2 exp,3 exp2,4 linear,5 absorption,6 legacy-parity\nuniform float u_fogNear; uniform float u_fogFar;                               // linear (mode 4) + legacy-parity distances\nuniform vec4 u_fogVolumes[2 * A3D_MAX_FOG_VOLUMES];             // centre.xyz+shape, halfSize.xyz+density\n#ifndef A3D_PRD07_FOG_ENV_UNIFORMS\n#define A3D_PRD07_FOG_ENV_UNIFORMS\nuniform vec3 u_cameraPosition;\nuniform vec3 u_sunDirection;\nuniform vec3 u_sunColor;\n#endif\n\nfloat a3dHeightFogTau(vec3 c, vec3 v, float d) {\n  float dd = max(d - u_fogB.x, 0.0);\n  float tau = u_fogA.x * dd;\n  float k = u_fogA.z * v.y * dd;\n  float line = abs(k) < 1e-4 ? 1.0 : (1.0 - exp(-k)) / k;\n  tau += u_fogA.y * exp(-u_fogA.z * (c.y - u_fogA.w)) * dd * line;\n  return tau;\n}\n\nfloat a3dFogVolumesTau(vec3 c, vec3 v, float d) {\n  float tau = 0.0;\n  for (int i = 0; i < A3D_MAX_FOG_VOLUMES; i++) {\n    vec4 a = u_fogVolumes[i * 2];\n    vec4 b = u_fogVolumes[i * 2 + 1];\n    if (b.w <= 0.0) continue;\n    vec3 lo = a.xyz - b.xyz;\n    vec3 hi = a.xyz + b.xyz;\n    float t0 = 0.0;\n    float t1 = d;\n    bool hit = true;\n    for (int axis = 0; axis < 3; axis++) {\n      float o = c[axis] - a.xyz[axis];\n      float dv = v[axis];\n      float half_ = b.xyz[axis];\n      if (abs(dv) < 1e-9) {\n        if (abs(o) > half_) { hit = false; }\n        continue;\n      }\n      float ta = (-half_ - o) / dv;\n      float tb = (half_ - o) / dv;\n      t0 = max(t0, min(ta, tb));\n      t1 = min(t1, max(ta, tb));\n    }\n    if (a.w > 0.5) {\n      // ellipsoid \u2192 unit-sphere quadratic\n      vec3 os = (c - a.xyz) / max(b.xyz, vec3(1e-9));\n      vec3 vs = v / max(b.xyz, vec3(1e-9));\n      float qa = dot(vs, vs);\n      if (qa < 1e-12) { hit = false; }\n      float qb = dot(os, vs);\n      float qc = dot(os, os) - 1.0;\n      float qd = qb * qb - qa * qc;\n      if (qd < 0.0 || !hit) { hit = false; }\n      else {\n        float qr = sqrt(qd);\n        t0 = max((-qb - qr) / qa, 0.0);\n        t1 = min((-qb + qr) / qa, d);\n      }\n    } else {\n      t0 = max(t0, 0.0);\n      t1 = min(t1, d);\n    }\n    if (hit && t1 > t0) tau += (t1 - t0) * b.w;\n  }\n  return tau;\n}\n\nfloat a3dLegacyFogFactor(vec3 worldPosition) {\n  // u_fogMode == 6.0 \u2014 distance-based fog over the aliased slots.\n  float distanceToCamera = length(u_cameraPosition - worldPosition);\n  float factor = 0.0;\n  float legacyMode = u_fogA.w;\n  if (legacyMode < 1.5) {\n    factor = (distanceToCamera - u_fogB.x) / max(u_fogB.y - u_fogB.x, 0.000001);\n  } else if (legacyMode < 2.5) {\n    factor = 1.0 - exp(-max(u_fogA.x, 0.0) * distanceToCamera);\n  } else {\n    float scaledDensity = max(u_fogA.x, 0.0) * distanceToCamera;\n    factor = 1.0 - exp(-(scaledDensity * scaledDensity));\n  }\n  float heightMultiplier = u_fogA.y > 0.0\n    ? exp(-max(0.0, worldPosition.y - u_fogA.z) * u_fogA.y)\n    : 1.0;\n  return clamp(factor * heightMultiplier, 0.0, 1.0) * clamp(u_fogB.z, 0.0, 1.0);\n}\n\nfloat a3dFogAmount(vec3 worldPos, float viewDepth) {\n  if (u_fogMode == 6.0) return a3dLegacyFogFactor(worldPos);\n  vec3 r = worldPos - u_cameraPosition; float d = length(r); vec3 v = r / max(d, 1e-5);\n  float depth = viewDepth >= 0.0 ? viewDepth : d;\n  float tau = (u_fogMode == 1.0) ? a3dHeightFogTau(u_cameraPosition, v, d)\n            : (u_fogMode == 2.0) ? u_fogA.x * depth\n            : (u_fogMode == 3.0) ? (u_fogA.x * depth) * (u_fogA.x * depth) : 0.0;\n  tau += a3dFogVolumesTau(u_cameraPosition, v, d);\n  float f = 1.0 - exp(-tau);\n  if (u_fogMode == 4.0) {\n    f = viewDepth >= 0.0 ? smoothstep(u_fogNear, u_fogFar, depth)\n      : clamp((d - u_fogNear) / (u_fogFar - u_fogNear), 0.0, 1.0);\n  }\n  return min(f, u_fogB.y);\n}\n\nfloat a3dFogAmount(vec3 worldPos) { return a3dFogAmount(worldPos, -1.0); }\n\nvec3 a3dFogInscatter(vec3 v) {\n  float g = u_fogB.w; float mu = dot(v, u_sunDirection);\n  float hg = (1.0 - g * g) / (12.5663706 * pow(1.0 + g * g - 2.0 * g * mu, 1.5));\n  return u_fogColor + u_sunColor * hg * u_fogB.z;\n}\n\nvec3 a3dApplyFogAtDepth(vec3 color, vec3 worldPos, float viewDepth) {\n  if (u_fogMode == 0.0) return color;\n  vec3 r = worldPos - u_cameraPosition; vec3 v = normalize(r);\n  if (u_fogMode == 5.0) { vec3 T = exp(-u_fogAbsorption * length(r)); return color * T + u_fogColor * (1.0 - T); }\n#if defined(FOG_VOLUMETRIC)\n  // Consumer contract: a FOG_VOLUMETRIC program defines a3dSampleFroxel()\n  // before this chunk. Forward programs never set FOG_VOLUMETRIC; the froxel\n  // volume is composited there by VolumetricFogPass apply (\u00A78.7).\n  vec4 s = a3dSampleFroxel(worldPos);                          // rgb inscatter, a transmittance\n  color = color * s.a + s.rgb;                                 // near part from the volume\n#endif\n  float f = a3dFogAmount(worldPos, viewDepth);\n  // Mode 6 (legacy parity): the legacy formula has no sun inscatter \u2014 u_fogB.z\n  // is maxOpacity, NOT sunInscatter. Blend to the plain fog colour.\n  vec3 fogged = (u_fogMode == 6.0) ? u_fogColor : a3dFogInscatter(v);\n  return mix(color, fogged, f);\n}\nvec3 a3dApplyFog(vec3 color, vec3 worldPos) { return a3dApplyFogAtDepth(color, worldPos, -1.0); }\n#endif // A3D_PRD07_FOG_CHUNK\n";
+/** The shader source shipped in 5.8.1. */
+export declare const PRD07_FOG_CHUNK_GLSL: "\n#ifndef A3D_PRD07_FOG_CHUNK\n#define A3D_PRD07_FOG_CHUNK\n#ifndef A3D_MAX_FOG_VOLUMES\n#define A3D_MAX_FOG_VOLUMES 8\n#endif\nuniform vec4 u_fogA;   // σ_d, σ_h, b, h0 — mode 6: density, heightFalloff, heightReference, legacyMode\nuniform vec4 u_fogB;   // start, maxOpacity, sunInscatter, anisotropy g — mode 6: near, far, maxOpacity, 0\n// #880: the C-02 generator's fog_default chunk already declares u_fogColor\n// (same meaning) under FOG_LINEAR / FOG_EXP2 / FOG_HEIGHT and is emitted\n// before feature declarations, so share it instead of redeclaring.\n#if !defined(FOG_LINEAR) && !defined(FOG_EXP2) && !defined(FOG_HEIGHT)\nuniform vec3 u_fogColor;\n#endif\nuniform vec3 u_fogAbsorption; uniform float u_fogMode;  // 0 off,1 height,2 exp,3 exp2,4 linear,5 absorption,6 legacy-parity\nuniform float u_fogNear; uniform float u_fogFar;                               // linear (mode 4) + legacy-parity distances\nuniform vec4 u_fogVolumes[2 * A3D_MAX_FOG_VOLUMES];             // centre.xyz+shape, halfSize.xyz+density\n#ifndef A3D_PRD07_FOG_ENV_UNIFORMS\n#define A3D_PRD07_FOG_ENV_UNIFORMS\nuniform vec3 u_cameraPosition;\nuniform vec3 u_sunDirection;\nuniform vec3 u_sunColor;\n#endif\n\nfloat a3dHeightFogTau(vec3 c, vec3 v, float d) {\n  float dd = max(d - u_fogB.x, 0.0);\n  float tau = u_fogA.x * dd;\n  float k = u_fogA.z * v.y * dd;\n  float line = abs(k) < 1e-4 ? 1.0 : (1.0 - exp(-k)) / k;\n  tau += u_fogA.y * exp(-u_fogA.z * (c.y - u_fogA.w)) * dd * line;\n  return tau;\n}\n\nfloat a3dFogVolumesTau(vec3 c, vec3 v, float d) {\n  float tau = 0.0;\n  for (int i = 0; i < A3D_MAX_FOG_VOLUMES; i++) {\n    vec4 a = u_fogVolumes[i * 2];\n    vec4 b = u_fogVolumes[i * 2 + 1];\n    if (b.w <= 0.0) continue;\n    vec3 lo = a.xyz - b.xyz;\n    vec3 hi = a.xyz + b.xyz;\n    float t0 = 0.0;\n    float t1 = d;\n    bool hit = true;\n    for (int axis = 0; axis < 3; axis++) {\n      float o = c[axis] - a.xyz[axis];\n      float dv = v[axis];\n      float half_ = b.xyz[axis];\n      if (abs(dv) < 1e-9) {\n        if (abs(o) > half_) { hit = false; }\n        continue;\n      }\n      float ta = (-half_ - o) / dv;\n      float tb = (half_ - o) / dv;\n      t0 = max(t0, min(ta, tb));\n      t1 = min(t1, max(ta, tb));\n    }\n    if (a.w > 0.5) {\n      // ellipsoid → unit-sphere quadratic\n      vec3 os = (c - a.xyz) / max(b.xyz, vec3(1e-9));\n      vec3 vs = v / max(b.xyz, vec3(1e-9));\n      float qa = dot(vs, vs);\n      if (qa < 1e-12) { hit = false; }\n      float qb = dot(os, vs);\n      float qc = dot(os, os) - 1.0;\n      float qd = qb * qb - qa * qc;\n      if (qd < 0.0 || !hit) { hit = false; }\n      else {\n        float qr = sqrt(qd);\n        t0 = max((-qb - qr) / qa, 0.0);\n        t1 = min((-qb + qr) / qa, d);\n      }\n    } else {\n      t0 = max(t0, 0.0);\n      t1 = min(t1, d);\n    }\n    if (hit && t1 > t0) tau += (t1 - t0) * b.w;\n  }\n  return tau;\n}\n\nfloat a3dLegacyFogFactor(vec3 worldPosition) {\n  // u_fogMode == 6.0 — verbatim a3dEnvironmentFogFactor over the aliased slots.\n  float distanceToCamera = length(u_cameraPosition - worldPosition);\n  float factor = 0.0;\n  float legacyMode = u_fogA.w;\n  if (legacyMode < 1.5) {\n    factor = (distanceToCamera - u_fogB.x) / max(u_fogB.y - u_fogB.x, 0.000001);\n  } else if (legacyMode < 2.5) {\n    factor = 1.0 - exp(-max(u_fogA.x, 0.0) * distanceToCamera);\n  } else {\n    float scaledDensity = max(u_fogA.x, 0.0) * distanceToCamera;\n    factor = 1.0 - exp(-(scaledDensity * scaledDensity));\n  }\n  float heightMultiplier = u_fogA.y > 0.0\n    ? exp(-max(0.0, worldPosition.y - u_fogA.z) * u_fogA.y)\n    : 1.0;\n  return clamp(factor * heightMultiplier, 0.0, 1.0) * clamp(u_fogB.z, 0.0, 1.0);\n}\n\nfloat a3dFogAmount(vec3 worldPos) {\n  if (u_fogMode == 6.0) return a3dLegacyFogFactor(worldPos);\n  vec3 r = worldPos - u_cameraPosition; float d = length(r); vec3 v = r / max(d, 1e-5);\n  float tau = (u_fogMode == 1.0) ? a3dHeightFogTau(u_cameraPosition, v, d)\n            : (u_fogMode == 2.0) ? u_fogA.x * d\n            : (u_fogMode == 3.0) ? (u_fogA.x * d) * (u_fogA.x * d) : 0.0;\n  tau += a3dFogVolumesTau(u_cameraPosition, v, d);\n  float f = (u_fogMode == 4.0) ? clamp((d - u_fogNear) / (u_fogFar - u_fogNear), 0.0, 1.0) : 1.0 - exp(-tau);\n  return min(f, u_fogB.y);\n}\n\nvec3 a3dFogInscatter(vec3 v) {\n  float g = u_fogB.w; float mu = dot(v, u_sunDirection);\n  float hg = (1.0 - g * g) / (12.5663706 * pow(1.0 + g * g - 2.0 * g * mu, 1.5));\n  return u_fogColor + u_sunColor * hg * u_fogB.z;\n}\n\nvec3 a3dApplyFog(vec3 color, vec3 worldPos) {                  // stable entry point (PRD 10)\n  if (u_fogMode == 0.0) return color;\n  vec3 r = worldPos - u_cameraPosition; vec3 v = normalize(r);\n  if (u_fogMode == 5.0) { vec3 T = exp(-u_fogAbsorption * length(r)); return color * T + u_fogColor * (1.0 - T); }\n#if defined(FOG_VOLUMETRIC)\n  // Consumer contract: a FOG_VOLUMETRIC program defines a3dSampleFroxel()\n  // before this chunk. Forward programs never set FOG_VOLUMETRIC; the froxel\n  // volume is composited there by VolumetricFogPass apply (§8.7).\n  vec4 s = a3dSampleFroxel(worldPos);                          // rgb inscatter, a transmittance\n  color = color * s.a + s.rgb;                                 // near part from the volume\n#endif\n  float f = a3dFogAmount(worldPos);\n  // Mode 6 (legacy parity): the legacy formula has no sun inscatter — u_fogB.z\n  // is maxOpacity, NOT sunInscatter. Blend to the plain fog colour.\n  vec3 fogged = (u_fogMode == 6.0) ? u_fogColor : a3dFogInscatter(v);\n  return mix(color, fogged, f);\n}\n#endif // A3D_PRD07_FOG_CHUNK\n";
+export declare const PRD07_VIEW_DEPTH_FOG_CHUNK_GLSL: "\n#ifndef A3D_PRD07_FOG_CHUNK\n#define A3D_PRD07_FOG_CHUNK\n#ifndef A3D_MAX_FOG_VOLUMES\n#define A3D_MAX_FOG_VOLUMES 8\n#endif\nuniform vec4 u_fogA;   // σ_d, σ_h, b, h0 — mode 6: density, heightFalloff, heightReference, legacyMode\nuniform vec4 u_fogB;   // start, maxOpacity, sunInscatter, anisotropy g — mode 6: near, far, maxOpacity, 0\n// #880: the C-02 generator's fog_default chunk already declares u_fogColor\n// (same meaning) under FOG_LINEAR / FOG_EXP / FOG_EXP2 / FOG_HEIGHT and is emitted\n// before feature declarations, so share it instead of redeclaring.\n#if !defined(FOG_LINEAR) && !defined(FOG_EXP) && !defined(FOG_EXP2) && !defined(FOG_HEIGHT)\nuniform vec3 u_fogColor;\n#endif\nuniform vec3 u_fogAbsorption; uniform float u_fogMode;  // 0 off,1 height,2 exp,3 exp2,4 linear,5 absorption,6 legacy-parity\nuniform float u_fogNear; uniform float u_fogFar;                               // linear (mode 4) + legacy-parity distances\nuniform vec4 u_fogVolumes[2 * A3D_MAX_FOG_VOLUMES];             // centre.xyz+shape, halfSize.xyz+density\n#ifndef A3D_PRD07_FOG_ENV_UNIFORMS\n#define A3D_PRD07_FOG_ENV_UNIFORMS\nuniform vec3 u_cameraPosition;\nuniform vec3 u_sunDirection;\nuniform vec3 u_sunColor;\n#endif\n\nfloat a3dHeightFogTau(vec3 c, vec3 v, float d) {\n  float dd = max(d - u_fogB.x, 0.0);\n  float tau = u_fogA.x * dd;\n  float k = u_fogA.z * v.y * dd;\n  float line = abs(k) < 1e-4 ? 1.0 : (1.0 - exp(-k)) / k;\n  tau += u_fogA.y * exp(-u_fogA.z * (c.y - u_fogA.w)) * dd * line;\n  return tau;\n}\n\nfloat a3dFogVolumesTau(vec3 c, vec3 v, float d) {\n  float tau = 0.0;\n  for (int i = 0; i < A3D_MAX_FOG_VOLUMES; i++) {\n    vec4 a = u_fogVolumes[i * 2];\n    vec4 b = u_fogVolumes[i * 2 + 1];\n    if (b.w <= 0.0) continue;\n    vec3 lo = a.xyz - b.xyz;\n    vec3 hi = a.xyz + b.xyz;\n    float t0 = 0.0;\n    float t1 = d;\n    bool hit = true;\n    for (int axis = 0; axis < 3; axis++) {\n      float o = c[axis] - a.xyz[axis];\n      float dv = v[axis];\n      float half_ = b.xyz[axis];\n      if (abs(dv) < 1e-9) {\n        if (abs(o) > half_) { hit = false; }\n        continue;\n      }\n      float ta = (-half_ - o) / dv;\n      float tb = (half_ - o) / dv;\n      t0 = max(t0, min(ta, tb));\n      t1 = min(t1, max(ta, tb));\n    }\n    if (a.w > 0.5) {\n      // ellipsoid → unit-sphere quadratic\n      vec3 os = (c - a.xyz) / max(b.xyz, vec3(1e-9));\n      vec3 vs = v / max(b.xyz, vec3(1e-9));\n      float qa = dot(vs, vs);\n      if (qa < 1e-12) { hit = false; }\n      float qb = dot(os, vs);\n      float qc = dot(os, os) - 1.0;\n      float qd = qb * qb - qa * qc;\n      if (qd < 0.0 || !hit) { hit = false; }\n      else {\n        float qr = sqrt(qd);\n        t0 = max((-qb - qr) / qa, 0.0);\n        t1 = min((-qb + qr) / qa, d);\n      }\n    } else {\n      t0 = max(t0, 0.0);\n      t1 = min(t1, d);\n    }\n    if (hit && t1 > t0) tau += (t1 - t0) * b.w;\n  }\n  return tau;\n}\n\nfloat a3dLegacyFogFactor(vec3 worldPosition) {\n  // u_fogMode == 6.0 — distance-based fog over the aliased slots.\n  float distanceToCamera = length(u_cameraPosition - worldPosition);\n  float factor = 0.0;\n  float legacyMode = u_fogA.w;\n  if (legacyMode < 1.5) {\n    factor = (distanceToCamera - u_fogB.x) / max(u_fogB.y - u_fogB.x, 0.000001);\n  } else if (legacyMode < 2.5) {\n    factor = 1.0 - exp(-max(u_fogA.x, 0.0) * distanceToCamera);\n  } else {\n    float scaledDensity = max(u_fogA.x, 0.0) * distanceToCamera;\n    factor = 1.0 - exp(-(scaledDensity * scaledDensity));\n  }\n  float heightMultiplier = u_fogA.y > 0.0\n    ? exp(-max(0.0, worldPosition.y - u_fogA.z) * u_fogA.y)\n    : 1.0;\n  return clamp(factor * heightMultiplier, 0.0, 1.0) * clamp(u_fogB.z, 0.0, 1.0);\n}\n\nfloat a3dFogAmount(vec3 worldPos, float viewDepth) {\n  if (u_fogMode == 6.0) return a3dLegacyFogFactor(worldPos);\n  vec3 r = worldPos - u_cameraPosition; float d = length(r); vec3 v = r / max(d, 1e-5);\n  float depth = viewDepth >= 0.0 ? viewDepth : d;\n  float tau = (u_fogMode == 1.0) ? a3dHeightFogTau(u_cameraPosition, v, d)\n            : (u_fogMode == 2.0) ? u_fogA.x * depth\n            : (u_fogMode == 3.0) ? (u_fogA.x * depth) * (u_fogA.x * depth) : 0.0;\n  tau += a3dFogVolumesTau(u_cameraPosition, v, d);\n  float f = 1.0 - exp(-tau);\n  if (u_fogMode == 4.0) {\n    f = viewDepth >= 0.0 ? smoothstep(u_fogNear, u_fogFar, depth)\n      : clamp((d - u_fogNear) / (u_fogFar - u_fogNear), 0.0, 1.0);\n  }\n  return min(f, u_fogB.y);\n}\n\nfloat a3dFogAmount(vec3 worldPos) { return a3dFogAmount(worldPos, -1.0); }\n\nvec3 a3dFogInscatter(vec3 v) {\n  float g = u_fogB.w; float mu = dot(v, u_sunDirection);\n  float hg = (1.0 - g * g) / (12.5663706 * pow(1.0 + g * g - 2.0 * g * mu, 1.5));\n  return u_fogColor + u_sunColor * hg * u_fogB.z;\n}\n\nvec3 a3dApplyFogAtDepth(vec3 color, vec3 worldPos, float viewDepth) {\n  if (u_fogMode == 0.0) return color;\n  vec3 r = worldPos - u_cameraPosition; vec3 v = normalize(r);\n  if (u_fogMode == 5.0) { vec3 T = exp(-u_fogAbsorption * length(r)); return color * T + u_fogColor * (1.0 - T); }\n#if defined(FOG_VOLUMETRIC)\n  // Consumer contract: a FOG_VOLUMETRIC program defines a3dSampleFroxel()\n  // before this chunk. Forward programs never set FOG_VOLUMETRIC; the froxel\n  // volume is composited there by VolumetricFogPass apply (§8.7).\n  vec4 s = a3dSampleFroxel(worldPos);                          // rgb inscatter, a transmittance\n  color = color * s.a + s.rgb;                                 // near part from the volume\n#endif\n  float f = a3dFogAmount(worldPos, viewDepth);\n  // Mode 6 (legacy parity): the legacy formula has no sun inscatter — u_fogB.z\n  // is maxOpacity, NOT sunInscatter. Blend to the plain fog colour.\n  vec3 fogged = (u_fogMode == 6.0) ? u_fogColor : a3dFogInscatter(v);\n  return mix(color, fogged, f);\n}\nvec3 a3dApplyFog(vec3 color, vec3 worldPos) { return a3dApplyFogAtDepth(color, worldPos, -1.0); }\n#endif // A3D_PRD07_FOG_CHUNK\n";
 export declare const PRD07_FOG_SHADER_MARKER = "a3d_prd07_fog_v2";
 /**
  * #880 / T0-05 — `fragment:fog` call chunk (statements only, inside `main()`).
@@ -869436,6 +872277,8 @@ export declare const RUNTIME_QUALITY_LADDER: readonly [
     RuntimeQualityRungAllocation
 ];
 export interface RuntimeQualityGovernorOptions {
+    /** Budgeted moving p95 policy, or the original thermal policy if omitted. */
+    readonly policy?: "p95";
     /** Initial tier resolved at mount (`"ultra" | "high" | "medium" | "low"`). Default `"high"`. */
     readonly mountTier?: AuraQualityTier;
     /** Target frame budget in ms. Default `16.67` (`60 fps`, including mobile). */
@@ -869477,6 +872320,13 @@ export interface RuntimeQualityStepResult {
     readonly allocation: RuntimeQualityRungAllocation;
     readonly effectivePostTier: AuraQualityTier;
 }
+export interface RuntimeQualityDecision {
+    readonly timeMs: number;
+    readonly p95Ms: number;
+    readonly budgetMs: number;
+    readonly from: RuntimeQualityRung;
+    readonly to: RuntimeQualityRung;
+}
 export declare class RuntimeQualityGovernor {
     private readonly mountTier;
     private readonly budgetScale;
@@ -869490,6 +872340,12 @@ export declare class RuntimeQualityGovernor {
     private readonly stepUpCooldownMs;
     private readonly bounceWindowMs;
     private readonly firstBounceLockMs;
+    private readonly usesP95;
+    private readonly targetFrameMs;
+    private p95Samples;
+    private overWindows;
+    private underWindows;
+    private readonly decisionLog;
     private currentRung;
     private mountStartMs;
     private framesSeen;
@@ -869512,10 +872368,13 @@ export declare class RuntimeQualityGovernor {
     get rung(): RuntimeQualityRung;
     get vsyncLocked30Hz(): boolean;
     get allocation(): RuntimeQualityRungAllocation;
+    get decisions(): readonly RuntimeQualityDecision[];
     get effectivePostTier(): AuraQualityTier;
     effectiveCeilingRung(nowMs: number): RuntimeQualityRung;
     /** Notify the governor that page visibility resumed so resumption spikes are ignored. */
     notifyVisibilityResume(): void;
+    private resetBudgetWindows;
+    private sampleBudgetWindow;
     private unchangedResult;
     sample(input: RuntimeQualitySample): RuntimeQualityStepResult;
 }
@@ -869525,6 +872384,7 @@ export declare class RuntimeQualityGovernor {
  */
 export interface RuntimeQualityCanvasState {
     rung: RuntimeQualityRung;
+    decisions?: readonly RuntimeQualityDecision[];
     pinnedSampleCount?: 1 | 4;
     postTier?: AuraQualityTier;
     renderScale?: number;
@@ -872633,7 +875493,7 @@ export declare function getWebGPUErrorMessage(): HTMLElement;
 ## @aura3d/rendering/contracts
 
 - Version: `5.9.0`
-- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=82e6110cd2d04bb8592910c58cc948270ba13812a505ae9aa07a36863e2b9e53`
+- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=6850acc03db4da3fcdb98527d4d309d05a222783f64553c934abbba3e51e1431`
 
 ### Export conditions
 
@@ -874430,7 +877290,7 @@ export declare function warmNativePipelineVariants<T>(device: object, jobs: read
 ## @aura3d/rendering/contracts/atmosphere
 
 - Version: `5.9.0`
-- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=82e6110cd2d04bb8592910c58cc948270ba13812a505ae9aa07a36863e2b9e53`
+- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=6850acc03db4da3fcdb98527d4d309d05a222783f64553c934abbba3e51e1431`
 
 ### Export conditions
 
@@ -874475,7 +877335,7 @@ export {};
 ## @aura3d/rendering/contracts/blend
 
 - Version: `5.9.0`
-- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=82e6110cd2d04bb8592910c58cc948270ba13812a505ae9aa07a36863e2b9e53`
+- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=6850acc03db4da3fcdb98527d4d309d05a222783f64553c934abbba3e51e1431`
 
 ### Export conditions
 
@@ -874520,7 +877380,7 @@ export declare function renderStateKey(state: RenderCommandState): number;
 ## @aura3d/rendering/contracts/core
 
 - Version: `5.9.0`
-- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=82e6110cd2d04bb8592910c58cc948270ba13812a505ae9aa07a36863e2b9e53`
+- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=6850acc03db4da3fcdb98527d4d309d05a222783f64553c934abbba3e51e1431`
 
 ### Export conditions
 
@@ -874591,7 +877451,7 @@ export declare function createRegistry<E extends RegistryEntry>(name: string): R
 ## @aura3d/rendering/contracts/deform
 
 - Version: `5.9.0`
-- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=82e6110cd2d04bb8592910c58cc948270ba13812a505ae9aa07a36863e2b9e53`
+- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=6850acc03db4da3fcdb98527d4d309d05a222783f64553c934abbba3e51e1431`
 
 ### Export conditions
 
@@ -874644,7 +877504,7 @@ export declare function buildMorphTargetTexture(item: import("./renderItem.js").
 ## @aura3d/rendering/contracts/device
 
 - Version: `5.9.0`
-- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=82e6110cd2d04bb8592910c58cc948270ba13812a505ae9aa07a36863e2b9e53`
+- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=6850acc03db4da3fcdb98527d4d309d05a222783f64553c934abbba3e51e1431`
 
 ### Export conditions
 
@@ -874730,7 +877590,7 @@ export declare const renderTargetPoolSlot: ContractSlot<(device: RenderDevice) =
 ## @aura3d/rendering/contracts/environment
 
 - Version: `5.9.0`
-- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=82e6110cd2d04bb8592910c58cc948270ba13812a505ae9aa07a36863e2b9e53`
+- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=6850acc03db4da3fcdb98527d4d309d05a222783f64553c934abbba3e51e1431`
 
 ### Export conditions
 
@@ -874803,7 +877663,7 @@ export declare const PRD02_IBL_FEATURE: "prd02.ibl";
 ## @aura3d/rendering/contracts/flags.state
 
 - Version: `5.9.0`
-- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=82e6110cd2d04bb8592910c58cc948270ba13812a505ae9aa07a36863e2b9e53`
+- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=6850acc03db4da3fcdb98527d4d309d05a222783f64553c934abbba3e51e1431`
 
 ### Export conditions
 
@@ -874833,7 +877693,7 @@ export declare const REMOVED_QR_FLAGS: readonly QrFlagName[];
 ## @aura3d/rendering/contracts/frameGraph
 
 - Version: `5.9.0`
-- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=82e6110cd2d04bb8592910c58cc948270ba13812a505ae9aa07a36863e2b9e53`
+- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=6850acc03db4da3fcdb98527d4d309d05a222783f64553c934abbba3e51e1431`
 
 ### Export conditions
 
@@ -874977,7 +877837,7 @@ export {};
 ## @aura3d/rendering/contracts/frameUniforms
 
 - Version: `5.9.0`
-- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=82e6110cd2d04bb8592910c58cc948270ba13812a505ae9aa07a36863e2b9e53`
+- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=6850acc03db4da3fcdb98527d4d309d05a222783f64553c934abbba3e51e1431`
 
 ### Export conditions
 
@@ -875035,7 +877895,7 @@ export declare const frameUniformsSlot: ContractSlot<(device: RenderDevice) => F
 ## @aura3d/rendering/contracts/geometry
 
 - Version: `5.9.0`
-- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=82e6110cd2d04bb8592910c58cc948270ba13812a505ae9aa07a36863e2b9e53`
+- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=6850acc03db4da3fcdb98527d4d309d05a222783f64553c934abbba3e51e1431`
 
 ### Export conditions
 
@@ -875083,7 +877943,7 @@ export declare const instanceBufferSlot: ContractSlot<(device: RenderDevice, cap
 ## @aura3d/rendering/contracts/index
 
 - Version: `5.9.0`
-- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=82e6110cd2d04bb8592910c58cc948270ba13812a505ae9aa07a36863e2b9e53`
+- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=6850acc03db4da3fcdb98527d4d309d05a222783f64553c934abbba3e51e1431`
 
 ### Export conditions
 
@@ -876880,7 +879740,7 @@ export declare function warmNativePipelineVariants<T>(device: object, jobs: read
 ## @aura3d/rendering/contracts/materialLobes
 
 - Version: `5.9.0`
-- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=82e6110cd2d04bb8592910c58cc948270ba13812a505ae9aa07a36863e2b9e53`
+- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=6850acc03db4da3fcdb98527d4d309d05a222783f64553c934abbba3e51e1431`
 
 ### Export conditions
 
@@ -876940,7 +879800,7 @@ export declare function potentiallyActiveMaterialLobes(flags: QrFlags): readonly
 ## @aura3d/rendering/contracts/output
 
 - Version: `5.9.0`
-- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=82e6110cd2d04bb8592910c58cc948270ba13812a505ae9aa07a36863e2b9e53`
+- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=6850acc03db4da3fcdb98527d4d309d05a222783f64553c934abbba3e51e1431`
 
 ### Export conditions
 
@@ -877031,7 +879891,7 @@ export declare function probeHdrTargetFormat(device: RenderDevice): HdrTargetFor
 ## @aura3d/rendering/contracts/particles
 
 - Version: `5.9.0`
-- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=82e6110cd2d04bb8592910c58cc948270ba13812a505ae9aa07a36863e2b9e53`
+- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=6850acc03db4da3fcdb98527d4d309d05a222783f64553c934abbba3e51e1431`
 
 ### Export conditions
 
@@ -877088,7 +879948,7 @@ export declare const PARTICLE_PROGRAM_DEFINES: readonly ["PARTICLE_SOURCE", "STR
 ## @aura3d/rendering/contracts/post
 
 - Version: `5.9.0`
-- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=82e6110cd2d04bb8592910c58cc948270ba13812a505ae9aa07a36863e2b9e53`
+- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=6850acc03db4da3fcdb98527d4d309d05a222783f64553c934abbba3e51e1431`
 
 ### Export conditions
 
@@ -877239,7 +880099,7 @@ export interface PostPipelineOptions {
 ## @aura3d/rendering/contracts/program
 
 - Version: `5.9.0`
-- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=82e6110cd2d04bb8592910c58cc948270ba13812a505ae9aa07a36863e2b9e53`
+- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=6850acc03db4da3fcdb98527d4d309d05a222783f64553c934abbba3e51e1431`
 
 ### Export conditions
 
@@ -877445,7 +880305,7 @@ export declare const programCacheSlot: ContractSlot<(device: RenderDevice, o?: P
 ## @aura3d/rendering/contracts/quality
 
 - Version: `5.9.0`
-- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=82e6110cd2d04bb8592910c58cc948270ba13812a505ae9aa07a36863e2b9e53`
+- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=6850acc03db4da3fcdb98527d4d309d05a222783f64553c934abbba3e51e1431`
 
 ### Export conditions
 
@@ -877574,7 +880434,7 @@ export declare class StubQualityController implements AuraQualityController {
 ## @aura3d/rendering/contracts/rendererFactory
 
 - Version: `5.9.0`
-- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=82e6110cd2d04bb8592910c58cc948270ba13812a505ae9aa07a36863e2b9e53`
+- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=6850acc03db4da3fcdb98527d4d309d05a222783f64553c934abbba3e51e1431`
 
 ### Export conditions
 
@@ -877662,7 +880522,7 @@ export declare const resourceRegistrySlot: ContractSlot<() => ResourceRegistryLi
 ## @aura3d/rendering/contracts/renderItem
 
 - Version: `5.9.0`
-- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=82e6110cd2d04bb8592910c58cc948270ba13812a505ae9aa07a36863e2b9e53`
+- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=6850acc03db4da3fcdb98527d4d309d05a222783f64553c934abbba3e51e1431`
 
 ### Export conditions
 
@@ -877809,7 +880669,7 @@ export interface RenderItem {
 ## @aura3d/rendering/contracts/renderSource
 
 - Version: `5.9.0`
-- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=82e6110cd2d04bb8592910c58cc948270ba13812a505ae9aa07a36863e2b9e53`
+- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=6850acc03db4da3fcdb98527d4d309d05a222783f64553c934abbba3e51e1431`
 
 ### Export conditions
 
@@ -877931,7 +880791,7 @@ export interface RenderSource {
 ## @aura3d/rendering/contracts/sampling
 
 - Version: `5.9.0`
-- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=82e6110cd2d04bb8592910c58cc948270ba13812a505ae9aa07a36863e2b9e53`
+- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=6850acc03db4da3fcdb98527d4d309d05a222783f64553c934abbba3e51e1431`
 
 ### Export conditions
 
@@ -877992,7 +880852,7 @@ export declare const LIGHTING_SAMPLER_DROP_ORDER: readonly ["contact-shadow", "i
 ## @aura3d/rendering/contracts/shadows
 
 - Version: `5.9.0`
-- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=82e6110cd2d04bb8592910c58cc948270ba13812a505ae9aa07a36863e2b9e53`
+- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=6850acc03db4da3fcdb98527d4d309d05a222783f64553c934abbba3e51e1431`
 
 ### Export conditions
 
@@ -878070,7 +880930,7 @@ export declare function skinnedWorldBounds(item: RenderItem): Float32Array | nul
 ## @aura3d/rendering/contracts/structuralMemo
 
 - Version: `5.9.0`
-- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=82e6110cd2d04bb8592910c58cc948270ba13812a505ae9aa07a36863e2b9e53`
+- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=6850acc03db4da3fcdb98527d4d309d05a222783f64553c934abbba3e51e1431`
 
 ### Export conditions
 
@@ -878109,7 +880969,7 @@ export declare class StructuralMemo<V> {
 ## @aura3d/rendering/contracts/testing/ChunkHarness
 
 - Version: `5.9.0`
-- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=82e6110cd2d04bb8592910c58cc948270ba13812a505ae9aa07a36863e2b9e53`
+- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=6850acc03db4da3fcdb98527d4d309d05a222783f64553c934abbba3e51e1431`
 
 ### Export conditions
 
@@ -878142,7 +881002,7 @@ export declare function buildChunkHarnessProgram(chunks: readonly ShaderChunk[],
 ## @aura3d/rendering/contracts/textureFormats
 
 - Version: `5.9.0`
-- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=82e6110cd2d04bb8592910c58cc948270ba13812a505ae9aa07a36863e2b9e53`
+- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=6850acc03db4da3fcdb98527d4d309d05a222783f64553c934abbba3e51e1431`
 
 ### Export conditions
 
@@ -878175,7 +881035,7 @@ export declare function resolveCompressedTextureFormatSlot(): ContractSlot<(form
 ## @aura3d/rendering/contracts/velocity
 
 - Version: `5.9.0`
-- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=82e6110cd2d04bb8592910c58cc948270ba13812a505ae9aa07a36863e2b9e53`
+- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=6850acc03db4da3fcdb98527d4d309d05a222783f64553c934abbba3e51e1431`
 
 ### Export conditions
 
@@ -878247,7 +881107,7 @@ export declare function resetTemporalHistory(reason: TemporalResetReason, target
 ## @aura3d/rendering/extension-scalar-atlas
 
 - Version: `5.9.0`
-- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=82e6110cd2d04bb8592910c58cc948270ba13812a505ae9aa07a36863e2b9e53`
+- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=6850acc03db4da3fcdb98527d4d309d05a222783f64553c934abbba3e51e1431`
 
 ### Export conditions
 
@@ -878288,7 +881148,7 @@ export declare function createExtensionScalarAtlas(inputs: Readonly<Partial<Reco
 ## @aura3d/rendering/lanes
 
 - Version: `5.9.0`
-- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=82e6110cd2d04bb8592910c58cc948270ba13812a505ae9aa07a36863e2b9e53`
+- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=6850acc03db4da3fcdb98527d4d309d05a222783f64553c934abbba3e51e1431`
 
 ### Export conditions
 
@@ -878333,7 +881193,7 @@ import "../program/ProgramGenerator.js";
 ```ts
 import { SH9_CHUNK_GLSL } from "../shaders/chunks/sh9.glsl.js";
 import { LIGHTING_IBL_CHUNK_GLSL, LIGHTING_IBL_CALL_GLSL } from "../shaders/chunks/lighting_ibl.glsl.js";
-import { LIGHTING_PUNCTUAL_CHUNK_GLSL } from "../shaders/chunks/lighting_punctual.glsl.js";
+import { LIGHTING_PUNCTUAL_CHUNK_GLSL, LIGHTING_PUNCTUAL_PARITY_CHUNK_GLSL } from "../shaders/chunks/lighting_punctual.glsl.js";
 import { SHADOW_RECEIVE_CHUNK_GLSL } from "../shaders/chunks/shadow_receive.glsl.js";
 import { SHADOW_CASTER_CHUNK_GLSL } from "../shaders/chunks/shadow_caster.glsl.js";
 import { CONTACT_SHADOW_CHUNK_GLSL } from "../shaders/chunks/contact_shadow.glsl.js";
@@ -878380,7 +881240,7 @@ export { prd02ItemIrradianceBindings } from "../probes/ProbeBoxProjection.js";
 export { auraLightsCounters, auraLightsLastFrame, type AuraLightData } from "../LightUniforms.js";
 export type { PhotometricProfileTable } from "../lighting/PhotometricProfileAtlas.js";
 export { fetchLtcLutTextures, gaussLegendreRectDiffuse, rectDiffuseReference, LTC_LUT_SIZE, LTC_LUT_BYTES, LTC_LUT_SOURCE_URL, type LtcLutTextures, type LtcLutLoader } from "../probes/LtcLuts.js";
-export { SH9_CHUNK_GLSL, LIGHTING_IBL_CHUNK_GLSL, LIGHTING_IBL_CALL_GLSL, LIGHTING_PUNCTUAL_CHUNK_GLSL, SHADOW_RECEIVE_CHUNK_GLSL, SHADOW_CASTER_CHUNK_GLSL, CONTACT_SHADOW_CHUNK_GLSL, PRD02_CHUNKS };
+export { SH9_CHUNK_GLSL, LIGHTING_IBL_CHUNK_GLSL, LIGHTING_IBL_CALL_GLSL, LIGHTING_PUNCTUAL_CHUNK_GLSL, LIGHTING_PUNCTUAL_PARITY_CHUNK_GLSL, SHADOW_RECEIVE_CHUNK_GLSL, SHADOW_CASTER_CHUNK_GLSL, CONTACT_SHADOW_CHUNK_GLSL, PRD02_CHUNKS };
 //# sourceMappingURL=prd02.d.ts.map
 ```
 
@@ -882994,7 +885854,8 @@ export type MorphTargetCountBucket = (typeof MORPH_TARGET_COUNT_BUCKETS)[number]
 export declare const MORPH_LAYER_POSITION = 0;
 export declare const MORPH_LAYER_NORMAL = 1;
 export declare const MORPH_LAYER_TANGENT = 2;
-export declare const MORPH_MAX_TEXTURE_LAYERS = 3;
+export declare const MORPH_LAYER_COLOR = 3;
+export declare const MORPH_MAX_TEXTURE_LAYERS = 4;
 export interface MorphTextureLimits {
     readonly maxTextureSize: number;
     readonly maxArrayLayers: number;
@@ -883004,7 +885865,8 @@ export type MorphTargetTextureResult = {
     readonly targetCount: number;
     readonly hasNormals: boolean;
     readonly hasTangents: boolean;
-    /** Texels per vertex: 1 = positions, 2 = +normals, 3 = +tangents (normal slot may be empty). */
+    readonly hasColors: boolean;
+    /** Texels per vertex: 1 = positions, 2 = +normals, 3 = +tangents, 4 = +colors (intermediate slots zero-filled). */
     readonly stride: number;
     readonly bucket: MorphTargetCountBucket;
     /** Targets actually packed, preserving the full input and its index order. */
@@ -883019,6 +885881,7 @@ export type MorphTargetTextureLayout = {
     readonly bucket: MorphTargetCountBucket;
     readonly hasNormals: boolean;
     readonly hasTangents: boolean;
+    readonly hasColors: boolean;
     readonly stride: number;
     readonly width: number;
     readonly height: number;
@@ -883114,7 +885977,7 @@ export { PRD07_FOG_DEFAULTS, FOG_MODE, resolvePrd07FogSpec, heightFogTau, fogTau
 export type { Prd07FogSpec, LegacyFogUniforms, PackedLegacyFog, PackedFogUniforms } from "../atmosphere/HeightFog.js";
 export { A3D_MAX_FOG_VOLUMES, rayBoxSegment, rayEllipsoidSegment, rayVolumeSegmentLength, fogVolumesTau, packFogVolumes } from "../atmosphere/FogVolumes.js";
 export type { Prd07FogVolume } from "../atmosphere/FogVolumes.js";
-export { PRD07_FOG_CHUNK_GLSL } from "../atmosphere/shaders/fog.glsl.js";
+export { PRD07_FOG_CHUNK_GLSL, PRD07_VIEW_DEPTH_FOG_CHUNK_GLSL } from "../atmosphere/shaders/fog.glsl.js";
 export { ParticleGpuSim, particleGpuSimAvailable, gpuSimCpuStep, gpuSimEmit, a3dValueNoise, a3dCurlNoise } from "../vfx/ParticleGpuSim.js";
 export type { GpuSimSpec, GpuSimEmitterSpec, ParticleGpuSimState } from "../vfx/ParticleGpuSim.js";
 export { PRD07_GPU_SIM_MARKER, gpuSimVertexSource, gpuSimPositionFragmentSource, gpuSimVelocityFragmentSource } from "../vfx/shaders/gpu-sim.glsl.js";
@@ -883795,7 +886658,9 @@ export declare function packFogVolumes(volumes: readonly Prd07FogVolume[]): Floa
 ### `./dist/atmosphere/shaders/fog.glsl.d.ts`
 
 ```ts
-export declare const PRD07_FOG_CHUNK_GLSL = "\n#ifndef A3D_PRD07_FOG_CHUNK\n#define A3D_PRD07_FOG_CHUNK\n#ifndef A3D_MAX_FOG_VOLUMES\n#define A3D_MAX_FOG_VOLUMES 8\n#endif\nuniform vec4 u_fogA;   // \u03C3_d, \u03C3_h, b, h0 \u2014 mode 6: density, heightFalloff, heightReference, legacyMode\nuniform vec4 u_fogB;   // start, maxOpacity, sunInscatter, anisotropy g \u2014 mode 6: near, far, maxOpacity, 0\n// #880: the C-02 generator's fog_default chunk already declares u_fogColor\n// (same meaning) under FOG_LINEAR / FOG_EXP / FOG_EXP2 / FOG_HEIGHT and is emitted\n// before feature declarations, so share it instead of redeclaring.\n#if !defined(FOG_LINEAR) && !defined(FOG_EXP) && !defined(FOG_EXP2) && !defined(FOG_HEIGHT)\nuniform vec3 u_fogColor;\n#endif\nuniform vec3 u_fogAbsorption; uniform float u_fogMode;  // 0 off,1 height,2 exp,3 exp2,4 linear,5 absorption,6 legacy-parity\nuniform float u_fogNear; uniform float u_fogFar;                               // linear (mode 4) + legacy-parity distances\nuniform vec4 u_fogVolumes[2 * A3D_MAX_FOG_VOLUMES];             // centre.xyz+shape, halfSize.xyz+density\n#ifndef A3D_PRD07_FOG_ENV_UNIFORMS\n#define A3D_PRD07_FOG_ENV_UNIFORMS\nuniform vec3 u_cameraPosition;\nuniform vec3 u_sunDirection;\nuniform vec3 u_sunColor;\n#endif\n\nfloat a3dHeightFogTau(vec3 c, vec3 v, float d) {\n  float dd = max(d - u_fogB.x, 0.0);\n  float tau = u_fogA.x * dd;\n  float k = u_fogA.z * v.y * dd;\n  float line = abs(k) < 1e-4 ? 1.0 : (1.0 - exp(-k)) / k;\n  tau += u_fogA.y * exp(-u_fogA.z * (c.y - u_fogA.w)) * dd * line;\n  return tau;\n}\n\nfloat a3dFogVolumesTau(vec3 c, vec3 v, float d) {\n  float tau = 0.0;\n  for (int i = 0; i < A3D_MAX_FOG_VOLUMES; i++) {\n    vec4 a = u_fogVolumes[i * 2];\n    vec4 b = u_fogVolumes[i * 2 + 1];\n    if (b.w <= 0.0) continue;\n    vec3 lo = a.xyz - b.xyz;\n    vec3 hi = a.xyz + b.xyz;\n    float t0 = 0.0;\n    float t1 = d;\n    bool hit = true;\n    for (int axis = 0; axis < 3; axis++) {\n      float o = c[axis] - a.xyz[axis];\n      float dv = v[axis];\n      float half_ = b.xyz[axis];\n      if (abs(dv) < 1e-9) {\n        if (abs(o) > half_) { hit = false; }\n        continue;\n      }\n      float ta = (-half_ - o) / dv;\n      float tb = (half_ - o) / dv;\n      t0 = max(t0, min(ta, tb));\n      t1 = min(t1, max(ta, tb));\n    }\n    if (a.w > 0.5) {\n      // ellipsoid \u2192 unit-sphere quadratic\n      vec3 os = (c - a.xyz) / max(b.xyz, vec3(1e-9));\n      vec3 vs = v / max(b.xyz, vec3(1e-9));\n      float qa = dot(vs, vs);\n      if (qa < 1e-12) { hit = false; }\n      float qb = dot(os, vs);\n      float qc = dot(os, os) - 1.0;\n      float qd = qb * qb - qa * qc;\n      if (qd < 0.0 || !hit) { hit = false; }\n      else {\n        float qr = sqrt(qd);\n        t0 = max((-qb - qr) / qa, 0.0);\n        t1 = min((-qb + qr) / qa, d);\n      }\n    } else {\n      t0 = max(t0, 0.0);\n      t1 = min(t1, d);\n    }\n    if (hit && t1 > t0) tau += (t1 - t0) * b.w;\n  }\n  return tau;\n}\n\nfloat a3dLegacyFogFactor(vec3 worldPosition) {\n  // u_fogMode == 6.0 \u2014 distance-based fog over the aliased slots.\n  float distanceToCamera = length(u_cameraPosition - worldPosition);\n  float factor = 0.0;\n  float legacyMode = u_fogA.w;\n  if (legacyMode < 1.5) {\n    factor = (distanceToCamera - u_fogB.x) / max(u_fogB.y - u_fogB.x, 0.000001);\n  } else if (legacyMode < 2.5) {\n    factor = 1.0 - exp(-max(u_fogA.x, 0.0) * distanceToCamera);\n  } else {\n    float scaledDensity = max(u_fogA.x, 0.0) * distanceToCamera;\n    factor = 1.0 - exp(-(scaledDensity * scaledDensity));\n  }\n  float heightMultiplier = u_fogA.y > 0.0\n    ? exp(-max(0.0, worldPosition.y - u_fogA.z) * u_fogA.y)\n    : 1.0;\n  return clamp(factor * heightMultiplier, 0.0, 1.0) * clamp(u_fogB.z, 0.0, 1.0);\n}\n\nfloat a3dFogAmount(vec3 worldPos, float viewDepth) {\n  if (u_fogMode == 6.0) return a3dLegacyFogFactor(worldPos);\n  vec3 r = worldPos - u_cameraPosition; float d = length(r); vec3 v = r / max(d, 1e-5);\n  float depth = viewDepth >= 0.0 ? viewDepth : d;\n  float tau = (u_fogMode == 1.0) ? a3dHeightFogTau(u_cameraPosition, v, d)\n            : (u_fogMode == 2.0) ? u_fogA.x * depth\n            : (u_fogMode == 3.0) ? (u_fogA.x * depth) * (u_fogA.x * depth) : 0.0;\n  tau += a3dFogVolumesTau(u_cameraPosition, v, d);\n  float f = 1.0 - exp(-tau);\n  if (u_fogMode == 4.0) {\n    f = viewDepth >= 0.0 ? smoothstep(u_fogNear, u_fogFar, depth)\n      : clamp((d - u_fogNear) / (u_fogFar - u_fogNear), 0.0, 1.0);\n  }\n  return min(f, u_fogB.y);\n}\n\nfloat a3dFogAmount(vec3 worldPos) { return a3dFogAmount(worldPos, -1.0); }\n\nvec3 a3dFogInscatter(vec3 v) {\n  float g = u_fogB.w; float mu = dot(v, u_sunDirection);\n  float hg = (1.0 - g * g) / (12.5663706 * pow(1.0 + g * g - 2.0 * g * mu, 1.5));\n  return u_fogColor + u_sunColor * hg * u_fogB.z;\n}\n\nvec3 a3dApplyFogAtDepth(vec3 color, vec3 worldPos, float viewDepth) {\n  if (u_fogMode == 0.0) return color;\n  vec3 r = worldPos - u_cameraPosition; vec3 v = normalize(r);\n  if (u_fogMode == 5.0) { vec3 T = exp(-u_fogAbsorption * length(r)); return color * T + u_fogColor * (1.0 - T); }\n#if defined(FOG_VOLUMETRIC)\n  // Consumer contract: a FOG_VOLUMETRIC program defines a3dSampleFroxel()\n  // before this chunk. Forward programs never set FOG_VOLUMETRIC; the froxel\n  // volume is composited there by VolumetricFogPass apply (\u00A78.7).\n  vec4 s = a3dSampleFroxel(worldPos);                          // rgb inscatter, a transmittance\n  color = color * s.a + s.rgb;                                 // near part from the volume\n#endif\n  float f = a3dFogAmount(worldPos, viewDepth);\n  // Mode 6 (legacy parity): the legacy formula has no sun inscatter \u2014 u_fogB.z\n  // is maxOpacity, NOT sunInscatter. Blend to the plain fog colour.\n  vec3 fogged = (u_fogMode == 6.0) ? u_fogColor : a3dFogInscatter(v);\n  return mix(color, fogged, f);\n}\nvec3 a3dApplyFog(vec3 color, vec3 worldPos) { return a3dApplyFogAtDepth(color, worldPos, -1.0); }\n#endif // A3D_PRD07_FOG_CHUNK\n";
+/** The shader source shipped in 5.8.1. */
+export declare const PRD07_FOG_CHUNK_GLSL: "\n#ifndef A3D_PRD07_FOG_CHUNK\n#define A3D_PRD07_FOG_CHUNK\n#ifndef A3D_MAX_FOG_VOLUMES\n#define A3D_MAX_FOG_VOLUMES 8\n#endif\nuniform vec4 u_fogA;   // σ_d, σ_h, b, h0 — mode 6: density, heightFalloff, heightReference, legacyMode\nuniform vec4 u_fogB;   // start, maxOpacity, sunInscatter, anisotropy g — mode 6: near, far, maxOpacity, 0\n// #880: the C-02 generator's fog_default chunk already declares u_fogColor\n// (same meaning) under FOG_LINEAR / FOG_EXP2 / FOG_HEIGHT and is emitted\n// before feature declarations, so share it instead of redeclaring.\n#if !defined(FOG_LINEAR) && !defined(FOG_EXP2) && !defined(FOG_HEIGHT)\nuniform vec3 u_fogColor;\n#endif\nuniform vec3 u_fogAbsorption; uniform float u_fogMode;  // 0 off,1 height,2 exp,3 exp2,4 linear,5 absorption,6 legacy-parity\nuniform float u_fogNear; uniform float u_fogFar;                               // linear (mode 4) + legacy-parity distances\nuniform vec4 u_fogVolumes[2 * A3D_MAX_FOG_VOLUMES];             // centre.xyz+shape, halfSize.xyz+density\n#ifndef A3D_PRD07_FOG_ENV_UNIFORMS\n#define A3D_PRD07_FOG_ENV_UNIFORMS\nuniform vec3 u_cameraPosition;\nuniform vec3 u_sunDirection;\nuniform vec3 u_sunColor;\n#endif\n\nfloat a3dHeightFogTau(vec3 c, vec3 v, float d) {\n  float dd = max(d - u_fogB.x, 0.0);\n  float tau = u_fogA.x * dd;\n  float k = u_fogA.z * v.y * dd;\n  float line = abs(k) < 1e-4 ? 1.0 : (1.0 - exp(-k)) / k;\n  tau += u_fogA.y * exp(-u_fogA.z * (c.y - u_fogA.w)) * dd * line;\n  return tau;\n}\n\nfloat a3dFogVolumesTau(vec3 c, vec3 v, float d) {\n  float tau = 0.0;\n  for (int i = 0; i < A3D_MAX_FOG_VOLUMES; i++) {\n    vec4 a = u_fogVolumes[i * 2];\n    vec4 b = u_fogVolumes[i * 2 + 1];\n    if (b.w <= 0.0) continue;\n    vec3 lo = a.xyz - b.xyz;\n    vec3 hi = a.xyz + b.xyz;\n    float t0 = 0.0;\n    float t1 = d;\n    bool hit = true;\n    for (int axis = 0; axis < 3; axis++) {\n      float o = c[axis] - a.xyz[axis];\n      float dv = v[axis];\n      float half_ = b.xyz[axis];\n      if (abs(dv) < 1e-9) {\n        if (abs(o) > half_) { hit = false; }\n        continue;\n      }\n      float ta = (-half_ - o) / dv;\n      float tb = (half_ - o) / dv;\n      t0 = max(t0, min(ta, tb));\n      t1 = min(t1, max(ta, tb));\n    }\n    if (a.w > 0.5) {\n      // ellipsoid → unit-sphere quadratic\n      vec3 os = (c - a.xyz) / max(b.xyz, vec3(1e-9));\n      vec3 vs = v / max(b.xyz, vec3(1e-9));\n      float qa = dot(vs, vs);\n      if (qa < 1e-12) { hit = false; }\n      float qb = dot(os, vs);\n      float qc = dot(os, os) - 1.0;\n      float qd = qb * qb - qa * qc;\n      if (qd < 0.0 || !hit) { hit = false; }\n      else {\n        float qr = sqrt(qd);\n        t0 = max((-qb - qr) / qa, 0.0);\n        t1 = min((-qb + qr) / qa, d);\n      }\n    } else {\n      t0 = max(t0, 0.0);\n      t1 = min(t1, d);\n    }\n    if (hit && t1 > t0) tau += (t1 - t0) * b.w;\n  }\n  return tau;\n}\n\nfloat a3dLegacyFogFactor(vec3 worldPosition) {\n  // u_fogMode == 6.0 — verbatim a3dEnvironmentFogFactor over the aliased slots.\n  float distanceToCamera = length(u_cameraPosition - worldPosition);\n  float factor = 0.0;\n  float legacyMode = u_fogA.w;\n  if (legacyMode < 1.5) {\n    factor = (distanceToCamera - u_fogB.x) / max(u_fogB.y - u_fogB.x, 0.000001);\n  } else if (legacyMode < 2.5) {\n    factor = 1.0 - exp(-max(u_fogA.x, 0.0) * distanceToCamera);\n  } else {\n    float scaledDensity = max(u_fogA.x, 0.0) * distanceToCamera;\n    factor = 1.0 - exp(-(scaledDensity * scaledDensity));\n  }\n  float heightMultiplier = u_fogA.y > 0.0\n    ? exp(-max(0.0, worldPosition.y - u_fogA.z) * u_fogA.y)\n    : 1.0;\n  return clamp(factor * heightMultiplier, 0.0, 1.0) * clamp(u_fogB.z, 0.0, 1.0);\n}\n\nfloat a3dFogAmount(vec3 worldPos) {\n  if (u_fogMode == 6.0) return a3dLegacyFogFactor(worldPos);\n  vec3 r = worldPos - u_cameraPosition; float d = length(r); vec3 v = r / max(d, 1e-5);\n  float tau = (u_fogMode == 1.0) ? a3dHeightFogTau(u_cameraPosition, v, d)\n            : (u_fogMode == 2.0) ? u_fogA.x * d\n            : (u_fogMode == 3.0) ? (u_fogA.x * d) * (u_fogA.x * d) : 0.0;\n  tau += a3dFogVolumesTau(u_cameraPosition, v, d);\n  float f = (u_fogMode == 4.0) ? clamp((d - u_fogNear) / (u_fogFar - u_fogNear), 0.0, 1.0) : 1.0 - exp(-tau);\n  return min(f, u_fogB.y);\n}\n\nvec3 a3dFogInscatter(vec3 v) {\n  float g = u_fogB.w; float mu = dot(v, u_sunDirection);\n  float hg = (1.0 - g * g) / (12.5663706 * pow(1.0 + g * g - 2.0 * g * mu, 1.5));\n  return u_fogColor + u_sunColor * hg * u_fogB.z;\n}\n\nvec3 a3dApplyFog(vec3 color, vec3 worldPos) {                  // stable entry point (PRD 10)\n  if (u_fogMode == 0.0) return color;\n  vec3 r = worldPos - u_cameraPosition; vec3 v = normalize(r);\n  if (u_fogMode == 5.0) { vec3 T = exp(-u_fogAbsorption * length(r)); return color * T + u_fogColor * (1.0 - T); }\n#if defined(FOG_VOLUMETRIC)\n  // Consumer contract: a FOG_VOLUMETRIC program defines a3dSampleFroxel()\n  // before this chunk. Forward programs never set FOG_VOLUMETRIC; the froxel\n  // volume is composited there by VolumetricFogPass apply (§8.7).\n  vec4 s = a3dSampleFroxel(worldPos);                          // rgb inscatter, a transmittance\n  color = color * s.a + s.rgb;                                 // near part from the volume\n#endif\n  float f = a3dFogAmount(worldPos);\n  // Mode 6 (legacy parity): the legacy formula has no sun inscatter — u_fogB.z\n  // is maxOpacity, NOT sunInscatter. Blend to the plain fog colour.\n  vec3 fogged = (u_fogMode == 6.0) ? u_fogColor : a3dFogInscatter(v);\n  return mix(color, fogged, f);\n}\n#endif // A3D_PRD07_FOG_CHUNK\n";
+export declare const PRD07_VIEW_DEPTH_FOG_CHUNK_GLSL: "\n#ifndef A3D_PRD07_FOG_CHUNK\n#define A3D_PRD07_FOG_CHUNK\n#ifndef A3D_MAX_FOG_VOLUMES\n#define A3D_MAX_FOG_VOLUMES 8\n#endif\nuniform vec4 u_fogA;   // σ_d, σ_h, b, h0 — mode 6: density, heightFalloff, heightReference, legacyMode\nuniform vec4 u_fogB;   // start, maxOpacity, sunInscatter, anisotropy g — mode 6: near, far, maxOpacity, 0\n// #880: the C-02 generator's fog_default chunk already declares u_fogColor\n// (same meaning) under FOG_LINEAR / FOG_EXP / FOG_EXP2 / FOG_HEIGHT and is emitted\n// before feature declarations, so share it instead of redeclaring.\n#if !defined(FOG_LINEAR) && !defined(FOG_EXP) && !defined(FOG_EXP2) && !defined(FOG_HEIGHT)\nuniform vec3 u_fogColor;\n#endif\nuniform vec3 u_fogAbsorption; uniform float u_fogMode;  // 0 off,1 height,2 exp,3 exp2,4 linear,5 absorption,6 legacy-parity\nuniform float u_fogNear; uniform float u_fogFar;                               // linear (mode 4) + legacy-parity distances\nuniform vec4 u_fogVolumes[2 * A3D_MAX_FOG_VOLUMES];             // centre.xyz+shape, halfSize.xyz+density\n#ifndef A3D_PRD07_FOG_ENV_UNIFORMS\n#define A3D_PRD07_FOG_ENV_UNIFORMS\nuniform vec3 u_cameraPosition;\nuniform vec3 u_sunDirection;\nuniform vec3 u_sunColor;\n#endif\n\nfloat a3dHeightFogTau(vec3 c, vec3 v, float d) {\n  float dd = max(d - u_fogB.x, 0.0);\n  float tau = u_fogA.x * dd;\n  float k = u_fogA.z * v.y * dd;\n  float line = abs(k) < 1e-4 ? 1.0 : (1.0 - exp(-k)) / k;\n  tau += u_fogA.y * exp(-u_fogA.z * (c.y - u_fogA.w)) * dd * line;\n  return tau;\n}\n\nfloat a3dFogVolumesTau(vec3 c, vec3 v, float d) {\n  float tau = 0.0;\n  for (int i = 0; i < A3D_MAX_FOG_VOLUMES; i++) {\n    vec4 a = u_fogVolumes[i * 2];\n    vec4 b = u_fogVolumes[i * 2 + 1];\n    if (b.w <= 0.0) continue;\n    vec3 lo = a.xyz - b.xyz;\n    vec3 hi = a.xyz + b.xyz;\n    float t0 = 0.0;\n    float t1 = d;\n    bool hit = true;\n    for (int axis = 0; axis < 3; axis++) {\n      float o = c[axis] - a.xyz[axis];\n      float dv = v[axis];\n      float half_ = b.xyz[axis];\n      if (abs(dv) < 1e-9) {\n        if (abs(o) > half_) { hit = false; }\n        continue;\n      }\n      float ta = (-half_ - o) / dv;\n      float tb = (half_ - o) / dv;\n      t0 = max(t0, min(ta, tb));\n      t1 = min(t1, max(ta, tb));\n    }\n    if (a.w > 0.5) {\n      // ellipsoid → unit-sphere quadratic\n      vec3 os = (c - a.xyz) / max(b.xyz, vec3(1e-9));\n      vec3 vs = v / max(b.xyz, vec3(1e-9));\n      float qa = dot(vs, vs);\n      if (qa < 1e-12) { hit = false; }\n      float qb = dot(os, vs);\n      float qc = dot(os, os) - 1.0;\n      float qd = qb * qb - qa * qc;\n      if (qd < 0.0 || !hit) { hit = false; }\n      else {\n        float qr = sqrt(qd);\n        t0 = max((-qb - qr) / qa, 0.0);\n        t1 = min((-qb + qr) / qa, d);\n      }\n    } else {\n      t0 = max(t0, 0.0);\n      t1 = min(t1, d);\n    }\n    if (hit && t1 > t0) tau += (t1 - t0) * b.w;\n  }\n  return tau;\n}\n\nfloat a3dLegacyFogFactor(vec3 worldPosition) {\n  // u_fogMode == 6.0 — distance-based fog over the aliased slots.\n  float distanceToCamera = length(u_cameraPosition - worldPosition);\n  float factor = 0.0;\n  float legacyMode = u_fogA.w;\n  if (legacyMode < 1.5) {\n    factor = (distanceToCamera - u_fogB.x) / max(u_fogB.y - u_fogB.x, 0.000001);\n  } else if (legacyMode < 2.5) {\n    factor = 1.0 - exp(-max(u_fogA.x, 0.0) * distanceToCamera);\n  } else {\n    float scaledDensity = max(u_fogA.x, 0.0) * distanceToCamera;\n    factor = 1.0 - exp(-(scaledDensity * scaledDensity));\n  }\n  float heightMultiplier = u_fogA.y > 0.0\n    ? exp(-max(0.0, worldPosition.y - u_fogA.z) * u_fogA.y)\n    : 1.0;\n  return clamp(factor * heightMultiplier, 0.0, 1.0) * clamp(u_fogB.z, 0.0, 1.0);\n}\n\nfloat a3dFogAmount(vec3 worldPos, float viewDepth) {\n  if (u_fogMode == 6.0) return a3dLegacyFogFactor(worldPos);\n  vec3 r = worldPos - u_cameraPosition; float d = length(r); vec3 v = r / max(d, 1e-5);\n  float depth = viewDepth >= 0.0 ? viewDepth : d;\n  float tau = (u_fogMode == 1.0) ? a3dHeightFogTau(u_cameraPosition, v, d)\n            : (u_fogMode == 2.0) ? u_fogA.x * depth\n            : (u_fogMode == 3.0) ? (u_fogA.x * depth) * (u_fogA.x * depth) : 0.0;\n  tau += a3dFogVolumesTau(u_cameraPosition, v, d);\n  float f = 1.0 - exp(-tau);\n  if (u_fogMode == 4.0) {\n    f = viewDepth >= 0.0 ? smoothstep(u_fogNear, u_fogFar, depth)\n      : clamp((d - u_fogNear) / (u_fogFar - u_fogNear), 0.0, 1.0);\n  }\n  return min(f, u_fogB.y);\n}\n\nfloat a3dFogAmount(vec3 worldPos) { return a3dFogAmount(worldPos, -1.0); }\n\nvec3 a3dFogInscatter(vec3 v) {\n  float g = u_fogB.w; float mu = dot(v, u_sunDirection);\n  float hg = (1.0 - g * g) / (12.5663706 * pow(1.0 + g * g - 2.0 * g * mu, 1.5));\n  return u_fogColor + u_sunColor * hg * u_fogB.z;\n}\n\nvec3 a3dApplyFogAtDepth(vec3 color, vec3 worldPos, float viewDepth) {\n  if (u_fogMode == 0.0) return color;\n  vec3 r = worldPos - u_cameraPosition; vec3 v = normalize(r);\n  if (u_fogMode == 5.0) { vec3 T = exp(-u_fogAbsorption * length(r)); return color * T + u_fogColor * (1.0 - T); }\n#if defined(FOG_VOLUMETRIC)\n  // Consumer contract: a FOG_VOLUMETRIC program defines a3dSampleFroxel()\n  // before this chunk. Forward programs never set FOG_VOLUMETRIC; the froxel\n  // volume is composited there by VolumetricFogPass apply (§8.7).\n  vec4 s = a3dSampleFroxel(worldPos);                          // rgb inscatter, a transmittance\n  color = color * s.a + s.rgb;                                 // near part from the volume\n#endif\n  float f = a3dFogAmount(worldPos, viewDepth);\n  // Mode 6 (legacy parity): the legacy formula has no sun inscatter — u_fogB.z\n  // is maxOpacity, NOT sunInscatter. Blend to the plain fog colour.\n  vec3 fogged = (u_fogMode == 6.0) ? u_fogColor : a3dFogInscatter(v);\n  return mix(color, fogged, f);\n}\nvec3 a3dApplyFog(vec3 color, vec3 worldPos) { return a3dApplyFogAtDepth(color, worldPos, -1.0); }\n#endif // A3D_PRD07_FOG_CHUNK\n";
 export declare const PRD07_FOG_SHADER_MARKER = "a3d_prd07_fog_v2";
 /**
  * #880 / T0-05 — `fragment:fog` call chunk (statements only, inside `main()`).
@@ -885483,6 +888348,8 @@ export declare const RUNTIME_QUALITY_LADDER: readonly [
     RuntimeQualityRungAllocation
 ];
 export interface RuntimeQualityGovernorOptions {
+    /** Budgeted moving p95 policy, or the original thermal policy if omitted. */
+    readonly policy?: "p95";
     /** Initial tier resolved at mount (`"ultra" | "high" | "medium" | "low"`). Default `"high"`. */
     readonly mountTier?: AuraQualityTier;
     /** Target frame budget in ms. Default `16.67` (`60 fps`, including mobile). */
@@ -885524,6 +888391,13 @@ export interface RuntimeQualityStepResult {
     readonly allocation: RuntimeQualityRungAllocation;
     readonly effectivePostTier: AuraQualityTier;
 }
+export interface RuntimeQualityDecision {
+    readonly timeMs: number;
+    readonly p95Ms: number;
+    readonly budgetMs: number;
+    readonly from: RuntimeQualityRung;
+    readonly to: RuntimeQualityRung;
+}
 export declare class RuntimeQualityGovernor {
     private readonly mountTier;
     private readonly budgetScale;
@@ -885537,6 +888411,12 @@ export declare class RuntimeQualityGovernor {
     private readonly stepUpCooldownMs;
     private readonly bounceWindowMs;
     private readonly firstBounceLockMs;
+    private readonly usesP95;
+    private readonly targetFrameMs;
+    private p95Samples;
+    private overWindows;
+    private underWindows;
+    private readonly decisionLog;
     private currentRung;
     private mountStartMs;
     private framesSeen;
@@ -885559,10 +888439,13 @@ export declare class RuntimeQualityGovernor {
     get rung(): RuntimeQualityRung;
     get vsyncLocked30Hz(): boolean;
     get allocation(): RuntimeQualityRungAllocation;
+    get decisions(): readonly RuntimeQualityDecision[];
     get effectivePostTier(): AuraQualityTier;
     effectiveCeilingRung(nowMs: number): RuntimeQualityRung;
     /** Notify the governor that page visibility resumed so resumption spikes are ignored. */
     notifyVisibilityResume(): void;
+    private resetBudgetWindows;
+    private sampleBudgetWindow;
     private unchangedResult;
     sample(input: RuntimeQualitySample): RuntimeQualityStepResult;
 }
@@ -885572,6 +888455,7 @@ export declare class RuntimeQualityGovernor {
  */
 export interface RuntimeQualityCanvasState {
     rung: RuntimeQualityRung;
+    decisions?: readonly RuntimeQualityDecision[];
     pinnedSampleCount?: 1 | 4;
     postTier?: AuraQualityTier;
     renderScale?: number;
@@ -885738,7 +888622,7 @@ export {};
 ## @aura3d/rendering/lighting
 
 - Version: `5.9.0`
-- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=82e6110cd2d04bb8592910c58cc948270ba13812a505ae9aa07a36863e2b9e53`
+- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=6850acc03db4da3fcdb98527d4d309d05a222783f64553c934abbba3e51e1431`
 
 ### Export conditions
 
@@ -886703,7 +889587,7 @@ export declare function advancedLightingItemBinding(item: RenderItem, frame?: Ad
 ## @aura3d/rendering/production-runtime
 
 - Version: `5.9.0`
-- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=82e6110cd2d04bb8592910c58cc948270ba13812a505ae9aa07a36863e2b9e53`
+- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=6850acc03db4da3fcdb98527d4d309d05a222783f64553c934abbba3e51e1431`
 
 ### Export conditions
 
@@ -890530,7 +893414,7 @@ export declare function createNativeFrameGraphBindings(options: NativeFrameGraph
 ## @aura3d/rendering/reference
 
 - Version: `5.9.0`
-- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=82e6110cd2d04bb8592910c58cc948270ba13812a505ae9aa07a36863e2b9e53`
+- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=6850acc03db4da3fcdb98527d4d309d05a222783f64553c934abbba3e51e1431`
 
 ### Export conditions
 
@@ -891263,7 +894147,7 @@ export declare function createCinematicDepthHazePass(options?: Partial<Omit<Cine
 ## @aura3d/rendering/reflection-surfaces
 
 - Version: `5.9.0`
-- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=82e6110cd2d04bb8592910c58cc948270ba13812a505ae9aa07a36863e2b9e53`
+- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=6850acc03db4da3fcdb98527d4d309d05a222783f64553c934abbba3e51e1431`
 
 ### Export conditions
 
@@ -891398,7 +894282,7 @@ export declare function listReflectionSurfaceKinds(): readonly ReflectionSurface
 ## @aura3d/rendering/shader-graph
 
 - Version: `5.9.0`
-- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=82e6110cd2d04bb8592910c58cc948270ba13812a505ae9aa07a36863e2b9e53`
+- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=6850acc03db4da3fcdb98527d4d309d05a222783f64553c934abbba3e51e1431`
 
 ### Export conditions
 
@@ -891738,7 +894622,7 @@ export declare function compileShaderGraph(graph: ShaderGraphDocument, target: S
 ## @aura3d/rendering/volumetrics
 
 - Version: `5.9.0`
-- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=82e6110cd2d04bb8592910c58cc948270ba13812a505ae9aa07a36863e2b9e53`
+- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=6850acc03db4da3fcdb98527d4d309d05a222783f64553c934abbba3e51e1431`
 
 ### Export conditions
 
@@ -892294,7 +895178,7 @@ export {};
 ## @aura3d/rendering/webgpu
 
 - Version: `5.9.0`
-- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=82e6110cd2d04bb8592910c58cc948270ba13812a505ae9aa07a36863e2b9e53`
+- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=6850acc03db4da3fcdb98527d4d309d05a222783f64553c934abbba3e51e1431`
 
 ### Export conditions
 
@@ -895348,7 +898232,7 @@ export declare class GaussianSplatRenderer {
 ## @aura3d/rendering/world
 
 - Version: `5.9.0`
-- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=82e6110cd2d04bb8592910c58cc948270ba13812a505ae9aa07a36863e2b9e53`
+- Packed identity: `archive:@aura3d/rendering@5.9.0#contents-sha256=6850acc03db4da3fcdb98527d4d309d05a222783f64553c934abbba3e51e1431`
 
 ### Export conditions
 
@@ -896157,7 +899041,7 @@ export declare const SCENE_COPY_DEPTH_KEY = "prd10.scene.depth.copy";
 export interface SceneCopyResult {
     readonly color: Texture | null;
     readonly depth: Texture | null;
-    /** True when the shared FRAME_RESOURCES copies exist (published elsewhere). */
+    /** True when the color copy is borrowed from the shared frame resources. */
     readonly shared: boolean;
 }
 /** Resolve the scene copies the water pass should bind this frame. */
@@ -896462,7 +899346,7 @@ export declare function meanLinearLuma(data: Float32Array, pixelCount: number): 
 ## @aura3d/scene
 
 - Version: `5.9.0`
-- Packed identity: `archive:@aura3d/scene@5.9.0#contents-sha256=32f0276805da7450cc241a262ba31cb8a3d89705190d96016244c0ecd891313f`
+- Packed identity: `archive:@aura3d/scene@5.9.0#contents-sha256=9b5793561f2177c3e88b028e008f38349e3a40a5180542dc3195aec59d7cec08`
 
 ### Export conditions
 
@@ -897861,7 +900745,7 @@ export declare function createCornerFramedCamera(options?: {
  * frameCorners(portalCamera, [-1, 0, 0], [1, 0, 0], [-1, 2, 0]);
  * // Render the scene with portalCamera into the portal's texture.
  */
-export declare function frameCorners(camera: PerspectiveCamera, bottomLeftCorner: Readonly<Vec3>, bottomRightCorner: Readonly<Vec3>, topLeftCorner: Readonly<Vec3>, options?: boolean | FrameCornersOptions): void;
+export declare function frameCorners(camera: Pick<PerspectiveCamera, "near" | "far" | "aspect" | "fovYRadians" | "getViewBounds">, bottomLeftCorner: Readonly<Vec3>, bottomRightCorner: Readonly<Vec3>, topLeftCorner: Readonly<Vec3>, options?: boolean | FrameCornersOptions): void;
 /**
  * Camera helpers gathered in one object.
  *
@@ -898726,7 +901610,7 @@ export {};
 ## @aura3d/scene/math
 
 - Version: `5.9.0`
-- Packed identity: `archive:@aura3d/scene@5.9.0#contents-sha256=32f0276805da7450cc241a262ba31cb8a3d89705190d96016244c0ecd891313f`
+- Packed identity: `archive:@aura3d/scene@5.9.0#contents-sha256=9b5793561f2177c3e88b028e008f38349e3a40a5180542dc3195aec59d7cec08`
 
 ### Export conditions
 
@@ -900749,7 +903633,7 @@ app.info: AuraRendererInfo          // render{calls,triangles,points,lines,
                                     // approximateGpuMemoryBytes?
 app.setPixelRatio(ratio)            // applies on the next frame
 app.setClearColor(color, alpha?)
-app.precompile(snapshotOrOptions?): Promise<{ compiledPrograms, durationMs }>
+app.precompile(snapshot?, options?): Promise<{ compiledPrograms, durationMs }>
 
 new Clock({ now?, autoStart? })     // SR-06 — getDelta / getElapsedTime /
                                     // start / stop / running / elapsedTime
@@ -900790,7 +903674,7 @@ two point lights. The mounted configuration is always included.
 Import `AuraPrecompileOptions` from `@aura3d/engine/renderer` to type a reusable options object.
 
 ```ts
-await app.precompile?.({
+await app.precompile?.(undefined, {
   anticipatedDirectLights: [{ directional: 1, point: 1 }, { directional: 1, point: 2 }],
   maxGeneratedVariantsPerView: 128
 });
