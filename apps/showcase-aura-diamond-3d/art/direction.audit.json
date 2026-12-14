@@ -1,7 +1,7 @@
 {
   "schema": "aura3d.art-direction-audit/1",
   "source": "apps/showcase-aura-diamond-3d/art/direction.ts",
-  "sourceSha256": "37d6a7be485c767f858982d084dfcb329f3ab27a3e41bb3084021b7fab2d96ad",
+  "sourceSha256": "b6c8c23b1f01b354e53ff7b0190e74694607e4ac6dd1828cf66aa6fefccd4403",
   "id": "showcase-aura-diamond-3d",
   "genre": "golf-physics",
   "signatureEffect": "bat-crack splinter flash",
@@ -39,6 +39,20 @@
       "background": true
     },
     "models": [
+      {
+        "assetKey": "diaBleacherFan",
+        "triangles": 0,
+        "textures": 0,
+        "unlit": false,
+        "overridesTextures": false
+      },
+      {
+        "assetKey": "diaStadiumArch",
+        "triangles": 0,
+        "textures": 0,
+        "unlit": false,
+        "overridesTextures": false
+      },
       {
         "assetKey": "diaIdolScoreboard",
         "triangles": 0,
@@ -237,22 +251,6 @@
       },
       {
         "node": "bleacher-benches",
-        "practical": false
-      },
-      {
-        "node": "stand-fans",
-        "practical": false
-      },
-      {
-        "node": "stand-fans-b",
-        "practical": false
-      },
-      {
-        "node": "stand-fans-skin",
-        "practical": false
-      },
-      {
-        "node": "stand-fans-attire",
         "practical": false
       },
       {
@@ -919,6 +917,20 @@
         "maxTriangles": 60000,
         "textureSet": "BC+N+ORM",
         "maxTextureSize": 2048
+      },
+      {
+        "role": "set-dressing",
+        "assetKey": "diaBleacherFan",
+        "maxTriangles": 40000,
+        "textureSet": "BC+N+ORM",
+        "maxTextureSize": 1024
+      },
+      {
+        "role": "set-dressing",
+        "assetKey": "diaStadiumArch",
+        "maxTriangles": 40000,
+        "textureSet": "BC+N+ORM",
+        "maxTextureSize": 1024
       }
     ],
     "vfx": [

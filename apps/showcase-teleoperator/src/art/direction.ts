@@ -75,7 +75,12 @@ export default defineArtDirection({
     { role: "character", assetKey: "gdCommuter", maxTriangles: 40000, minTriangles: 8000, textureSet: "BC+N+ORM", maxTextureSize: 1024, animated: { clips: ["idle", "walk"] } },
     { role: "set-dressing", assetKey: "gdStreetTree", maxTriangles: 40000, textureSet: "BC+N+ORM", maxTextureSize: 1024 },
     { role: "backdrop", assetKey: "gdFerryTerminal", maxTriangles: 60000, textureSet: "BC+N+ORM", maxTextureSize: 1024 },
-    { role: "backdrop", assetKey: "gdPyramidTower", maxTriangles: 60000, textureSet: "BC+N+ORM", maxTextureSize: 1024 }
+    { role: "backdrop", assetKey: "gdPyramidTower", maxTriangles: 60000, textureSet: "BC+N+ORM", maxTextureSize: 1024 },
+    // Meshy-6 PBR pass (src/meshy-assets.ts): street buildings mounted by buildingNode in src/scene.ts. Measured GLB triangles:
+    // gdSfVictorian 58,512, gdSfBrownstone 69,206, gdSfOfficeTower 55,038; 1024 px BC+N+ORM maps.
+    { role: "set-dressing", assetKey: "gdSfVictorian", maxTriangles: 60000, textureSet: "BC+N+ORM", maxTextureSize: 1024 },
+    { role: "set-dressing", assetKey: "gdSfBrownstone", maxTriangles: 120000, textureSet: "BC+N+ORM", maxTextureSize: 1024 },
+    { role: "set-dressing", assetKey: "gdSfOfficeTower", maxTriangles: 60000, textureSet: "BC+N+ORM", maxTextureSize: 1024 }
   ],
   vfx: [
     { event: "collision", kind: "grid-impact" },

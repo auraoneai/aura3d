@@ -1,7 +1,7 @@
 {
   "schema": "aura3d.art-direction-audit/1",
   "source": "examples/silt-and-signal-port/art/direction.ts",
-  "sourceSha256": "5b7266646ca5efc9d7010ec3f8d22f5f7933d571b52c2efdbfa0f4ea69b5a56c",
+  "sourceSha256": "af48e9157e529e117da94f9ab1f1d3bd4a24795fcf9f186903b2aaafe4a00dd0",
   "id": "showcase-silt-and-signal-port",
   "genre": "flight",
   "signatureEffect": "Sand wake thrown up under the hoverboard at speed and low altitude, inside a hand-inked frame whose umber ink fades to nothing by 600 m.",
@@ -61,35 +61,35 @@
         "overridesTextures": false
       },
       {
-        "assetKey": "duneGatehouse",
+        "assetKey": "duneAdobeHouseB",
         "triangles": 0,
         "textures": 0,
         "unlit": false,
         "overridesTextures": false
       },
       {
-        "assetKey": "duneViaduct",
+        "assetKey": "duneStoneArch",
         "triangles": 0,
         "textures": 0,
         "unlit": false,
         "overridesTextures": false
       },
       {
-        "assetKey": "duneViaduct",
+        "assetKey": "duneStoneArch",
         "triangles": 0,
         "textures": 0,
         "unlit": false,
         "overridesTextures": false
       },
       {
-        "assetKey": "duneCanyonGate",
+        "assetKey": "duneStoneArch",
         "triangles": 0,
         "textures": 0,
         "unlit": false,
         "overridesTextures": false
       },
       {
-        "assetKey": "duneStall",
+        "assetKey": "duneAdobeHouseA",
         "triangles": 0,
         "textures": 0,
         "unlit": false,
@@ -103,7 +103,7 @@
         "overridesTextures": false
       },
       {
-        "assetKey": "duneRelayTower",
+        "assetKey": "duneWindmill",
         "triangles": 0,
         "textures": 0,
         "unlit": false,
@@ -138,7 +138,7 @@
         "overridesTextures": false
       },
       {
-        "assetKey": "duneObelisk",
+        "assetKey": "duneRuinPillar",
         "triangles": 0,
         "textures": 0,
         "unlit": false,
@@ -618,6 +618,41 @@
         "assetKey": "duneTowShell",
         "kit": "K2",
         "maxTriangles": 20000,
+        "textureSet": "BC+N+ORM",
+        "maxTextureSize": 1024
+      },
+      {
+        "role": "set-dressing",
+        "assetKey": "duneStoneArch",
+        "maxTriangles": 60000,
+        "textureSet": "BC+N+ORM",
+        "maxTextureSize": 1024
+      },
+      {
+        "role": "set-dressing",
+        "assetKey": "duneAdobeHouseA",
+        "maxTriangles": 60000,
+        "textureSet": "BC+N+ORM",
+        "maxTextureSize": 1024
+      },
+      {
+        "role": "set-dressing",
+        "assetKey": "duneAdobeHouseB",
+        "maxTriangles": 60000,
+        "textureSet": "BC+N+ORM",
+        "maxTextureSize": 1024
+      },
+      {
+        "role": "set-dressing",
+        "assetKey": "duneWindmill",
+        "maxTriangles": 60000,
+        "textureSet": "BC+N+ORM",
+        "maxTextureSize": 1024
+      },
+      {
+        "role": "set-dressing",
+        "assetKey": "duneRuinPillar",
+        "maxTriangles": 60000,
         "textureSet": "BC+N+ORM",
         "maxTextureSize": 1024
       }
