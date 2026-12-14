@@ -118,7 +118,7 @@ function surface(r: Raster, normalStrength: number | null, repeat: readonly [num
 
 const mapped = (s: Surface, color: string, roughness: number, extra: { metallic?: number } = {}) => material.pbr({
   color, roughness, ...(extra.metallic !== undefined ? { metallic: extra.metallic } : {}), texture: s.albedo as never, textureAnisotropy: 8,
-  ...(s.normal ? { normal: s.normal, normalScale: 1 } : {})
+  ...(s.normal ? { normal: s.normal, normalScale: 1.3 } : {})
 });
 
 type PathKind = "cobble" | "tiles" | "planks" | "dirt";
@@ -140,8 +140,10 @@ const EVENING_ROOF_TILE = "#46598a";
 
 function paintSurfaces(evening = false) {
   return {
-    cobble: surface(paintCobble(512, 1), 2.4), dirt: surface(paintDirt(256, 2), 1.6), tiles: surface(paintTiles(256, 3, evening ? EVENING_ROOF_TILE : "#527c70"), 1.8, [0.5, 0.5]),
-    planks: surface(paintPlanks(256, 4), 1.4), grass: surface(paintGrass(256, 5), 0.8)
+    // 6.0 uplift: the painted height fields drive stronger normal maps, so each cobble, plank and tile catches the low
+    // sun and the contact-hardened shadows break over real relief instead of a flat decal.
+    cobble: surface(paintCobble(512, 1), 4.2), dirt: surface(paintDirt(256, 2), 2.8), tiles: surface(paintTiles(256, 3, evening ? EVENING_ROOF_TILE : "#527c70"), 3, [0.5, 0.5]),
+    planks: surface(paintPlanks(256, 4), 2.6), grass: surface(paintGrass(256, 5), 1.6)
   } as const;
 }
 
@@ -380,16 +382,18 @@ export function buildWorld(options: WorldOptions): World {
     affectsBackground: false
   }));
   // WP-23: Screen-space AO + contact shadows + rain-wet roof SSR + AgX cinematicBloom + clean radial godRays on High.
-  if (high) builder.add(effects.ambientOcclusion({ name: "ao", intensity: 0.68, radius: 0.78 }));
+  // 6.0 uplift: GTAO at production strength (was 0.68) so eaves, lantern posts, walls and the runner's feet sit in the street.
+  if (high) builder.add(effects.ambientOcclusion({ name: "ao", intensity: 1, radius: 1.8, falloff: 0.75 }));
   if (evening) {
     const post = WOODBLOCK_POST;
     if (high) {
-      builder.add(effects.contactShadows({ length: 0.28, thickness: 0.05, steps: 16, intensity: 0.72 }));
-      builder.add(effects.screenSpaceReflections({ name: "ssr", intensity: 0.38, maxDistance: 18, roughness: 0.18, thickness: 0.25 }));
+      // 6.0 uplift: firmer screen-space contact shadow under the runner and enemies (same 16 steps), wetter cobbles.
+      builder.add(effects.contactShadows({ length: 0.42, thickness: 0.06, steps: 16, intensity: 0.95 }));
+      builder.add(effects.screenSpaceReflections({ name: "ssr", intensity: 0.58, maxDistance: 18, roughness: 0.18, thickness: 0.25 }));
     }
     builder
       .add(effects.cinematicBloom({ name: "bloom", intensity: post.bloom.intensity, threshold: post.bloom.threshold, radius: post.bloom.radius, color: "#ffd8a8" }))
-      .add(effects.colorGrade({ name: "grade", contrast: post.grade.contrast, saturation: post.grade.saturation }))
+      .add(effects.colorGrade({ name: "grade", ...post.grade }))
       .add(effects.vignette({ name: "vignette", intensity: post.vignette.intensity, smoothness: post.vignette.smoothness }));
     if (options.ink !== false) builder.add(effects.outline({ name: "ink", color: post.outline.color, width: post.outline.width, threshold: post.outline.threshold, intensity: village.ink }));
     // Low drops the grain (PRD §6.4); the ink line, palette, sky and scarf stay.
@@ -398,9 +402,9 @@ export function buildWorld(options: WorldOptions): World {
     builder.add(effects.antiAlias({ name: "aa", mode: "fxaa" }));
   } else {
     builder
-      .add(effects.bloom({ name: "bloom", intensity: 0.35, threshold: 1.0, radius: 0.4 }))
-      .add(effects.colorGrade({ name: "grade", contrast: 1.06, saturation: 1.08 }))
-      .add(effects.vignette({ name: "vignette", intensity: 0.22, smoothness: 0.7 }))
+      .add(effects.bloom({ name: "bloom", intensity: 0.5, threshold: 0.9, radius: 0.45 }))
+      .add(effects.colorGrade({ name: "grade", contrast: 1.12, saturation: 1.1, vibrance: 0.18, temperature: 0.06 }))
+      .add(effects.vignette({ name: "vignette", intensity: 0.36, smoothness: 2 }))
       .add(effects.antiAlias({ name: "aa", mode: "fxaa" }));
   }
 
@@ -708,6 +712,7 @@ function bindRuntime(app: AuraApp, options: WorldOptions, pickups: readonly Spir
   const poolShown = new Array<string>(lightPool.amber + lightPool.cyan).fill("");
   const moonDir = (() => { const g = DISTRICT_LOOKS[DISTRICT_LOOKS.length - 1]!.key; const e = (g.elevationDeg * Math.PI) / 180, a = (g.azimuthDeg * Math.PI) / 180; return [Math.cos(e) * Math.sin(a), Math.sin(e), Math.cos(e) * Math.cos(a)]; })();
   let lastLookS = -1e9, ambientClock = 0;
+  let lastGradeKey = "";
   let district: DistrictId | null = null;
   if (vfx) node(SCARF.anchor).setVisible(false);
   /* WP-23: pooled katana slash arcs & flipbook blade-spark / smoke-step bursts */
@@ -799,6 +804,17 @@ function bindRuntime(app: AuraApp, options: WorldOptions, pickups: readonly Spir
         affectsBackground: false,
         density: look.fogDensity
       }, { transitionSeconds: 0.5 });
+      // 6.0 uplift: a filmic grade per district (golden village -> vermilion rooftops -> amber river -> violet forest ->
+      // blue-hour gate) and bloom that climbs as the lanterns and spirit flames take over from the sun. Patched only
+      // when a value moves (post overrides merge; no scene rebuild).
+      const gradeKey = `${look.gradeTemperature.toFixed(3)}|${look.gradeTint.toFixed(3)}|${look.gradeVibrance.toFixed(3)}|${look.bloomIntensity.toFixed(3)}`;
+      if (gradeKey !== lastGradeKey) {
+        lastGradeKey = gradeKey;
+        try {
+          app.post?.setEffect("colorGrade", { temperature: look.gradeTemperature, tint: look.gradeTint, vibrance: look.gradeVibrance });
+          app.post?.setEffect("bloom", { intensity: look.bloomIntensity });
+        } catch { /* the chain has no runtime grade (Low / original look) */ }
+      }
     }
     // NR-03 pooled lantern points (amber, on from the river) and spirit points (cyan, on the nearest live flames).
     const lanterns = nearestLanterns(lanternSpots, s, lightPool.amber);

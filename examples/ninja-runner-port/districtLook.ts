@@ -31,6 +31,11 @@ export interface DistrictLookRow {
   readonly lanterns: number;
   /** Indigo ink outline opacity (NR-09); stays on every tier. */
   readonly ink: number;
+  /**
+   * 6.0 filmic grade per district (pushed to the `grade` and `bloom` post stages with `app.post.setEffect`): white
+   * balance (`temperature`/`tint`, -1..1), `vibrance`, and the cinematic bloom strength for that stretch of the evening.
+   */
+  readonly grade: { readonly temperature: number; readonly tint: number; readonly vibrance: number; readonly bloom: number };
 }
 
 /** Catalogue HDRI that lights the evening (IBL only; the visible sky is the authored dome). */
@@ -60,7 +65,8 @@ export const DISTRICT_LOOKS: readonly DistrictLookRow[] = [
     environmentIntensity: 1.0,
     fog: { color: "#e89c58", density: 0.00042 },
     sky: { zenith: "#164ea6", horizon: "#f59b4c", glow: "#ffb84d", cloud: "#ffdda8", stars: 0, moon: 0 },
-    lanterns: 0, ink: 0.88
+    lanterns: 0, ink: 0.88,
+    grade: { temperature: 0.14, tint: 0.02, vibrance: 0.22, bloom: 0.62 }
   },
   {
     id: "rooftops", at: 700, timeOfDay: "late afternoon, warm",
@@ -68,7 +74,8 @@ export const DISTRICT_LOOKS: readonly DistrictLookRow[] = [
     environmentIntensity: 1.1,
     fog: { color: "#df834e", density: 0.00048 },
     sky: { zenith: "#193e96", horizon: "#f27d42", glow: "#ffa048", cloud: "#ffc996", stars: 0, moon: 0 },
-    lanterns: 0, ink: 0.92
+    lanterns: 0, ink: 0.92,
+    grade: { temperature: 0.2, tint: 0.05, vibrance: 0.24, bloom: 0.66 }
   },
   {
     id: "river", at: 1300, timeOfDay: "golden hour",
@@ -76,7 +83,8 @@ export const DISTRICT_LOOKS: readonly DistrictLookRow[] = [
     environmentIntensity: 1.2,
     fog: { color: "#cf744c", density: 0.00052 },
     sky: { zenith: "#1a3380", horizon: "#ec6c3e", glow: "#ff8f44", cloud: "#ffba88", stars: 0, moon: 0 },
-    lanterns: 0.45, ink: 0.96
+    lanterns: 0.45, ink: 0.96,
+    grade: { temperature: 0.16, tint: 0.06, vibrance: 0.24, bloom: 0.72 }
   },
   {
     id: "forest", at: 1900, timeOfDay: "sunset",
@@ -84,7 +92,8 @@ export const DISTRICT_LOOKS: readonly DistrictLookRow[] = [
     environmentIntensity: 1.3,
     fog: { color: "#7d5468", density: 0.00058 },
     sky: { zenith: "#132666", horizon: "#d95b44", glow: "#ff8248", cloud: "#eb9e7c", stars: 0.08, moon: 0.22 },
-    lanterns: 0.85, ink: 1
+    lanterns: 0.85, ink: 1,
+    grade: { temperature: -0.04, tint: 0.1, vibrance: 0.2, bloom: 0.8 }
   },
   {
     id: "gate", at: 2500, timeOfDay: "sunset afterglow",
@@ -92,7 +101,8 @@ export const DISTRICT_LOOKS: readonly DistrictLookRow[] = [
     environmentIntensity: 1.35,
     fog: { color: "#68506b", density: 0.00060 },
     sky: { zenith: "#0d1c4d", horizon: "#cf6240", glow: "#ff944d", cloud: "#e6a47e", stars: 0.38, moon: 0.68 },
-    lanterns: 1, ink: 1
+    lanterns: 1, ink: 1,
+    grade: { temperature: -0.12, tint: 0.08, vibrance: 0.18, bloom: 0.86 }
   }
 ];
 
@@ -114,6 +124,11 @@ export interface ResolvedLook {
   readonly moon: number;
   readonly lanterns: number;
   readonly ink: number;
+  /** 6.0 per-district filmic grade and bloom strength (see `DistrictLookRow.grade`). */
+  readonly gradeTemperature: number;
+  readonly gradeTint: number;
+  readonly gradeVibrance: number;
+  readonly bloomIntensity: number;
 }
 
 /**
@@ -186,7 +201,11 @@ export function lookAtDistance(s: number): ResolvedLook {
     stars: mix(a.sky.stars, b.sky.stars, t),
     moon: mix(a.sky.moon, b.sky.moon, t),
     lanterns: mix(a.lanterns, b.lanterns, t),
-    ink: mix(a.ink, b.ink, t)
+    ink: mix(a.ink, b.ink, t),
+    gradeTemperature: mix(a.grade.temperature, b.grade.temperature, t),
+    gradeTint: mix(a.grade.tint, b.grade.tint, t),
+    gradeVibrance: mix(a.grade.vibrance, b.grade.vibrance, t),
+    bloomIntensity: mix(a.grade.bloom, b.grade.bloom, t)
   };
 }
 
@@ -247,9 +266,11 @@ export const EVENING_EXPOSURE = 0.98;
 export const WOODBLOCK_POST = {
   toneMapping: "agx" as const,
   // WP-23: AgX highlight roll-off + cinematicBloom thresholded so warm paper lanterns and spirit flames glow cleanly.
-  bloom: { intensity: 0.36, threshold: 0.88, radius: 0.40 },
-  grade: { contrast: 1.18, saturation: 1.28 },
-  vignette: { intensity: 0.14, smoothness: 0.82 },
+  // 6.0 uplift: production-strength bloom (district rows push 0.62-0.86), a filmic split grade with warm highlights
+  // over cool lifted shadows, and a heavier woodblock vignette that frames the runner.
+  bloom: { intensity: 0.62, threshold: 0.8, radius: 0.52 },
+  grade: { contrast: 1.26, saturation: 1.24, vibrance: 0.22, temperature: 0.14, tint: 0.02, lift: [0.0, 0.004, 0.02] as [number, number, number], gain: [1.05, 1.0, 0.95] as [number, number, number] },
+  vignette: { intensity: 0.36, smoothness: 2 },
   grain: { intensity: 0.016 },
   outline: { color: PALETTE.ink, width: 1, threshold: 0.6 }
 };
