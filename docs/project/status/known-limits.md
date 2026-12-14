@@ -19,6 +19,33 @@ coordinates until 5.7.0 made them parent-local, transient lights arriving mid-fr
 scene switch, runtime opacity blend changes, CPU mip builds, physics CCD cost) are tracked with their
 in-game workarounds in [future-engine-work.md](../future-engine-work.md#after-560-2026-11-19-from-the-30-game-real-gpu-idol-qa-pass).
 
+## 6.0 visual defaults limits
+
+The 6.0 opt-out defaults (ambient occlusion, screen-space reflections,
+contact-hardening sun shadows, bloom, grade, transmission, decals and glTF LOD)
+have these limits. Upgrade notes and opt-outs: [`docs/migration/5-to-6.md`](../../migration/5-to-6.md).
+
+- **SSR reads one roughness per frame.** The forward pass writes no per-pixel
+  roughness (`POST_SSR_MATERIAL_INPUTS_UNAVAILABLE`), so the SSR default runs only
+  in scenes with a glossy surface, using that surface's roughness as the hint. A
+  matte floor in such a scene can look wet at grazing angles; opt out with
+  `effects: { screenSpaceReflections: false }`.
+- **AO can double-darken GLBs with baked AO** (Bunker Zero and Aura Links were
+  flagged as at risk); opt out with `effects: { ambientOcclusion: false }`.
+- **Contact hardening costs frame rate** on outdoor sun-shadow games until the
+  governor's first step down: Shadowstep Gauntlet measured 52 to 45 fps (WebGPU,
+  720p, Apple M4 Pro).
+- **Temporal AA stays on `ultra` only.** `medium` and `high` keep MSAA, because TAA
+  ghosts on fast game motion and has no native WebGPU stage.
+- **Worker-rendered apps** (`worker: { createWorker }`) keep the 5.9 behaviour.
+- **`compat: { post: "3.0" }` apps** get no visual defaults.
+- **Plain-scene performance gates** were measured on the direct path and need new
+  baselines now that plain scenes take the HDR target.
+- **Real-GPU gate pending.** The before/after real-GPU capture of the 37 showcase
+  routes (ready with 0 errors, at least 90% of the 5.9.1 frame rate) runs before
+  6.0.0 is published. Until then the defaults are described as behaviour, not as a
+  measured visual-quality result.
+
 ## three.js r187 parity limits
 
 5.9.0 adds capabilities but is not a full parity claim. See the [execution checkpoint](../../comparisons/threejs-r187-parity/plan/PR-1414-FULL-PARITY-AND-PRODUCTION.md#current-execution-status--remaining-work) for current evidence and open checks.

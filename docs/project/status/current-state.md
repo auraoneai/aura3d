@@ -47,6 +47,37 @@ only `@aura3d/engine`, import generated typed assets, and pass browser evidence:
   rendered evidence behind it is software (SwiftShader WebGL2 and software
   WebGPU); none was measured on a real GPU, a phone or a headset.
 
+## 6.0 visual defaults (opt-out)
+
+6.0 turns the 5.8 and 5.9 visual capabilities on by default for `createAuraApp`,
+`createGame`, `looks.preset(...)` scenes and plain scenes (root `createAuraApp`
+safe API):
+
+- GTAO ambient occlusion, HDR bloom and a filmic grade with vignette from the
+  `medium` quality tier; contact-hardening sun shadows and screen-space
+  reflections (only in scenes with a glossy surface) from `high`. Off on `low`
+  and `quality: "safe-basic"`. The tier is `renderer.quality` when the app sets it,
+  otherwise `medium` on a coarse pointer and `high` elsewhere.
+- Transmission, volume and dispersion on any material with `transmission > 0`
+  (glTF included), runtime decals, and glTF `MSFT_lod` distance LOD, whenever the
+  content carries them.
+- Opt-outs: `effects: { ambientOcclusion | screenSpaceReflections |
+  contactHardeningShadows | bloom | grade: false }`, `effects: false` for all
+  five, `qualityRebuild` flags `A3D_QR_MATERIALS_TRANSMISSION`,
+  `A3D_QR_VFX_DECALS`, `A3D_QR_ASSETS_LOD`, and `?aura3d-defaults=off` for one
+  page load. An authored or look-supplied effect always replaces the default.
+- The runtime quality governor (`quality: "auto"`) steps defaults down, most
+  expensive first, only after the frame time stays above the target x 1.15 for
+  3 s, and steps back up after 10 s at the target. `app.diagnostics().visualDefaults`
+  reports the state.
+- Readiness (`first-frame`, `game.ready()`, `data-aura3d-ready`) settles on the
+  first frame with no draws pending on shader compilation, capped at 15 s.
+
+Evidence status: focused unit tests on the decision and governor logic. The
+real-GPU before/after gate on the 37 showcase routes runs before 6.0.0 is
+published. Limits: [known-limits.md](known-limits.md#60-visual-defaults-limits).
+Upgrade guide: [`docs/migration/5-to-6.md`](../../migration/5-to-6.md).
+
 ## Current Public Root API Gaps
 
 These must not be presented as broadly shipped root `createAuraApp` capability
