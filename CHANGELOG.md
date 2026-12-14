@@ -1,8 +1,12 @@
 # Changelog
 
-Version: 5.8.1
+Version: 5.9.0
 
 Public claims and release wording are governed by `docs/project/product-studio-claim-registry.md`.
+
+## 5.9.0 (unreleased)
+
+Target version for the next minor release.
 
 ## 5.8.0 (2026-11-30)
 

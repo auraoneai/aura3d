@@ -1,6 +1,6 @@
 # Site Map
 
-Version: 5.8.0
+Version: 5.9.0
 
 Current release: Aura3D 5.8.0.
 
