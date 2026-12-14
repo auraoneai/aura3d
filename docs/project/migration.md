@@ -33,3 +33,19 @@ Migration wording and public-release notes are governed by `docs/project/product
 ## WebGPU post-process helpers
 
 Low-level WebGPU post-process shader builders and option normalizers import from `@aura3d/rendering/webgpu`. `runWebGPURenderToTextureProof` remains available from the root rendering package. This keeps optional WebGPU shader source off WebGL and template startup graphs while preserving the supported WebGPU escape hatch.
+
+## 6.0.0: visual defaults are opt-out
+
+6.0.0 (unreleased) is a major release because existing scenes render differently with no code change. The 5.8/5.9 visual capabilities are on by default, chosen per quality tier (the app's `renderer.quality`, else `medium` on a coarse pointer and `high` elsewhere), and the runtime quality governor steps them down only on a measured frame-budget overrun. An explicit app setting always wins.
+
+| Feature | 5.9.1 | 6.0.0 | Restore 5.9 |
+| --- | --- | --- | --- |
+| Ambient occlusion (GTAO) | authored only | `medium` and up | `effects: { ambientOcclusion: false }` |
+| Screen-space reflections | authored only | `high` and up | `effects: { screenSpaceReflections: false }` |
+| Contact-hardening sun shadows | `shadow.contactHardening: true` only | `high` and up | `effects: { contactHardeningShadows: false }` or `shadow: { contactHardening: false }` |
+| Plain scene on `quality: "auto"` | direct path | HDR target (AO/SSR are post stages) | `effects: false` |
+| Transmission / volume / dispersion | `material.studioGlass` scenes only | any `transmission > 0`, glTF too | `qualityRebuild: { flags: { A3D_QR_MATERIALS_TRANSMISSION: false } }` |
+| Runtime decals | dropped | drawn | `qualityRebuild: { flags: { A3D_QR_VFX_DECALS: false } }` |
+| glTF `MSFT_lod` | LOD0 only | distance LOD | `qualityRebuild: { flags: { A3D_QR_ASSETS_LOD: false } }` |
+
+Re-check per game: frame time on the slowest target device (`app.diagnostics().visualDefaults.steppedDown` shows what the governor dropped), dark creases from AO on hand-baked AO textures (opt out of AO), reflections on matte floors (opt out of SSR), and penumbra width on tuned sun shadows (opt out of contact hardening, or set `lightSize`). The full list is in the [CHANGELOG](../../CHANGELOG.md#600-unreleased).

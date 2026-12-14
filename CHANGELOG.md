@@ -4,6 +4,41 @@ Version: 5.9.1
 
 Public claims and release wording are governed by `docs/project/product-studio-claim-registry.md`.
 
+## 6.0.0 (unreleased)
+
+A major release for one deliberate default change: the visual capabilities added in 5.8 and 5.9 are **opt-out, not opt-in**. An unchanged app, a `createGame` game, a `looks.preset(...)` scene and a plain `createAuraApp` scene all get them on capable hardware. Content a scene carries (a transmissive material, a runtime decal, a glTF LOD chain) is used without a flag. Public types change additively only (`effects` on `createAuraApp` / `createGame`, `diagnostics().visualDefaults`, two optional fields on the runtime quality ladder).
+
+### Breaking changes in 6.0
+
+Every default that changed, with the opt-out that restores the 5.9 picture. An explicit app setting always wins over a default.
+
+| Feature | 5.9.1 default | 6.0 default | Opt-out (restores 5.9) |
+| --- | --- | --- | --- |
+| Screen-space ambient occlusion (GTAO, post stage S2; intensity 0.6, radius 0.5 m) | Off unless `effects.ambientOcclusion()` or a look | On from the `medium` tier (2 directions, half resolution), `high` (4 directions, half resolution), `ultra` (full resolution, temporal). Off on `low` and `quality: "safe-basic"` | `effects: { ambientOcclusion: false }` |
+| Screen-space reflections (S3; intensity 0.35, roughness 0.3) | Off unless `effects.screenSpaceReflections()` | On from the `high` tier | `effects: { screenSpaceReflections: false }` |
+| Contact-hardening (PCSS) sun shadows on `material.pbr` receivers (`lightSize` 0.05) | Off unless `shadow: { contactHardening: true }` | On from the `high` tier for a shadowed directional sun with a soft filter | `effects: { contactHardeningShadows: false }`, or `shadow: { contactHardening: false }` on the light |
+| Plain-scene direct path (`quality: "auto"`) | A scene with no post effect drew straight to the canvas | Takes the HDR target, because AO / SSR are post stages | `effects: false` (or `quality: "safe-basic"`) |
+| Physical transmission, volume and dispersion (`A3D_QR_MATERIALS_TRANSMISSION`) | Only for scenes using `material.studioGlass` | Any material with `transmission > 0` (`material.pbr`, `material.glass`, glTF `KHR_materials_transmission` / `_volume` / `_dispersion`) | `qualityRebuild: { flags: { A3D_QR_MATERIALS_TRANSMISSION: false } }` or `?a3d-qr=-materials.transmission` |
+| Runtime decals (`A3D_QR_VFX_DECALS`): `app.effects.decal()`, preset `decal` layers | Dropped silently | Drawn | `qualityRebuild: { flags: { A3D_QR_VFX_DECALS: false } }` |
+| glTF `MSFT_lod` chains (`A3D_QR_ASSETS_LOD`) | LOD0 only | Distance LOD with dither fade | `qualityRebuild: { flags: { A3D_QR_ASSETS_LOD: false } }` |
+
+`effects: false` turns all three visual defaults off at once. The quality tier is `renderer.quality` when the app names one, otherwise `medium` on a coarse pointer and `high` elsewhere. `compat: { post: "3.0" }` apps get no visual defaults (the legacy chain has no tier gating).
+
+### Runtime quality governor
+
+On `quality: "auto"` the governor (`A3D_QR_TIERS_GOVERNOR`) steps the defaults down only after a measured frame-budget overrun, most expensive first: rung 1 drops default contact hardening, rung 2 caps post at `medium` (SSR off, GTAO at 2 directions), rung 3 renders at 0.85 scale, rung 4 halves the shadow map and drops the default AO. It steps back up after 8 s under budget. An authored effect is never removed by this step-down beyond its existing post-tier gate. `app.diagnostics().visualDefaults` reports `{ tier, enabled, optedOut, tierOff, steppedDown }` live.
+
+### Content that now activates on its own
+
+Displacement, alpha and light maps, glTF clearcoat, sheen, iridescence, anisotropy, specular, IOR, emissive strength, texture transforms and the second UV set already activated whenever a material carried them; no flag gated them. Specular anti-aliasing was already on for every generated PBR program. 6.0 closes the three remaining "data present, ignored without a flag" cases above (transmission outside studio glass, runtime decals, `MSFT_lod`).
+
+### Not changed
+
+- Temporal anti-aliasing stays tier-driven (MSAA on `medium`/`high`, TAA on `ultra`): moving `high` to TAA is open design work (CCR-03-4), ghosts on fast game motion, and has no native WebGPU stage.
+- Bloom, colour grade, vignette, grain and depth of field stay with the look that implies them (`looks.preset(...)`, `output.preset`); a plain scene gets none.
+- Worker-rendered apps (`worker: { createWorker }`) keep the 5.9 behaviour for now.
+- No package version changes in this entry.
+
 ## 5.9.1 (2026-12-14)
 
 A documentation and package-metadata patch. No code, API or behaviour change. Every package is the 5.9.0 build apart from its README, `package.json` version and metadata, and the `create-aura3d` default engine pin (`5.9.1`).

@@ -112,6 +112,16 @@ evaluation, crease normals, and seeded surface sampling. Operations return new
 geometry or explicit diagnostics where applicable. Packed-consumer availability
 remains subject to the current candidate's package checks.
 
+## Visual defaults are opt-out (6.0.0)
+
+From 6.0.0 the 5.8/5.9 visual capabilities run by default; do not add them by hand to get the baseline look, and do not assume a plain scene draws on the direct path.
+
+- `createAuraApp` / `createGame` on a `high` or `ultra` tier get screen-space ambient occlusion (GTAO), subtle screen-space reflections and contact-hardening sun shadows; `medium` gets AO only; `low` and `quality: "safe-basic"` get none.
+- Opt out per app: `effects: false` (all three, and plain scenes keep the direct path), or `effects: { ambientOcclusion: false }`, `{ screenSpaceReflections: false }`, `{ contactHardeningShadows: false }`. `shadow: { contactHardening: false }` on a light also wins. An authored `effects.ambientOcclusion()` / `effects.screenSpaceReflections()` replaces the default stage.
+- `app.diagnostics().visualDefaults` reports `{ tier, enabled, optedOut, tierOff, steppedDown }`; `steppedDown` lists what the runtime quality governor turned off after a measured frame-budget overrun (contact hardening first, then SSR, then AO).
+- Content is used when present, without a flag: `transmission > 0` on any material (not only `material.studioGlass`), glTF transmission/volume/dispersion, runtime decals and glTF `MSFT_lod` chains.
+- Full table with costs and opt-outs: [CHANGELOG 6.0.0](../../CHANGELOG.md#600-unreleased) and [migration](../project/migration.md#600-visual-defaults-are-opt-out).
+
 ## three.js r187 parity surface (5.9.0)
 
 5.9.0 adds material-level wireframe, full Radiance HDR axis/sign support, WebGPU shader-graph derivatives and TSL `fwidth`, PBR displacement, alpha and light-map slots, and cube-camera roughness filtering and off-center probes. See the [5.9.0 changelog](../../CHANGELOG.md#590-2026-12-14) for the wider set of additions.
