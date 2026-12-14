@@ -12,7 +12,7 @@ const at = (x: number, y = 0, z = -5): number[] => [
 ];
 
 function createMorphableBox(): Geometry {
-  const geom = Geometry.box({ width: 1, height: 1, depth: 1 });
+  const geom = Geometry.box();
   const count = geom.vertexBuffer.vertexCount;
   // Target 0 shifts every vertex +3 along +Y.
   const shiftY = new Float32Array(count * 3);
@@ -101,9 +101,9 @@ describe("WP11 per-instance morphing (setMorphAt / getMorphAt)", () => {
 
 describe("WP11 per-instance LOD (setLodLevels / setLodAt / getLodAt / updateLodForCamera)", () => {
   it("switches each instance's geometry independently by camera distance with hysteresis", () => {
-    const high = Geometry.box({ width: 1, height: 1, depth: 1 });
-    const medium = Geometry.box({ width: 0.8, height: 0.8, depth: 0.8 });
-    const low = Geometry.box({ width: 0.5, height: 0.5, depth: 0.5 });
+    const high = Geometry.box();
+    const medium = Geometry.box();
+    const low = Geometry.box();
 
     const mesh = instances.mesh(high, undefined, 3);
     mesh.setMatrixAt(0, at(0, 0, -4));   // dist 4 -> LOD 0 (<= 10)
@@ -163,7 +163,7 @@ describe("WP11 per-instance LOD (setLodLevels / setLodAt / getLodAt / updateLodF
 
   it("supports per-instance morphing and LOD on batched.mesh handles too", () => {
     const high = createMorphableBox();
-    const low = Geometry.box({ width: 0.5, height: 0.5, depth: 0.5 });
+    const low = Geometry.box();
     const batch = batched.mesh({ maxInstances: 4 });
     const g0 = batch.addGeometry(high);
     const m0 = batch.addInstance(g0);

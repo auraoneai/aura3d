@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { spawnSync } from "node:child_process";
+import { spawnSync, type SpawnSyncReturns } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -18,7 +18,7 @@ const chunk = (name: string, bytes = png) => `BENCH_PNG:${name}:0:${bytes.toStri
 const part = (hashes?: Record<string, string>, failed = false) =>
   `BENCH_PART:${scene}:0:${encode({ scene, results: { [arm]: { failed } }, captureSha256: hashes })}`;
 
-function withExtract(logs: string[], check: (result: ReturnType<typeof spawnSync<string>>, dir: string) => void) {
+function withExtract(logs: string[], check: (result: SpawnSyncReturns<string>, dir: string) => void) {
   const dir = mkdtempSync(join(tmpdir(), "aura3d-bench-extract-"));
   try {
     const paths = logs.map((log, i) => {

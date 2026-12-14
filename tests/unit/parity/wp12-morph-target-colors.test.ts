@@ -227,7 +227,7 @@ describe("WP12 morph target colors (morphColors / vertex color morph blending)",
     const loader = new GLTFLoader();
     const dataUrl = `data:model/gltf-binary;base64,${Buffer.from(glb).toString("base64")}`;
     const loaded = await loader.load(
-      { id: "color-morph", url: dataUrl, type: "gltf" },
+      { url: dataUrl, type: "gltf" },
       new LoadContext()
     );
     expect(loaded.meshes).toHaveLength(1);
@@ -250,7 +250,8 @@ describe("WP12 morph target colors (morphColors / vertex color morph blending)",
       }],
       morphWeights: [0.5]
     }]);
-    const colorTarget = exported.meshes[0]!.primitives[0]!.targets![0]!.COLOR_0;
+    expect(exported.meshes).toHaveLength(1);
+    const colorTarget = exported.meshes![0]!.primitives[0]!.targets![0]!.COLOR_0;
     expect(colorTarget).toBeDefined();
     expect(colorTarget!.itemSize).toBe(4);
     expect(colorTarget!.values[0]).toBeCloseTo(0.5, 5);

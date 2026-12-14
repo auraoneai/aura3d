@@ -100,9 +100,12 @@ describe("prd10 world passes vs the real Renderer graph", () => {
     const camera = {
       position: [2, 0.05, 0] as const,
       projection: "perspective" as const,
-      viewProjectionMatrix: identityMat4(),
-      viewMatrix: identityMat4(),
-      projectionMatrix: identityMat4()
+      viewProjectionMatrix: new Float32Array(identityMat4()),
+      previousViewProjectionMatrix: null,
+      viewMatrix: new Float32Array(identityMat4()),
+      projectionMatrix: new Float32Array(identityMat4()),
+      near: 0.1,
+      far: 1000
     };
     const device = new MockRenderDevice();
     const draws: DrawCommand[] = [];
