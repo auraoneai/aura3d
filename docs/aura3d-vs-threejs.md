@@ -6,13 +6,45 @@ Aura3D is a complete engine for browser games and interactive 3D apps. three.js 
 
 `@aura3d/engine` is a standalone engine: it has no `three` dependency and renders through its own `@aura3d/rendering` package. Every row below names its source. Per-capability status with code paths: [`comparisons/aura3d-capability-audit.md`](comparisons/aura3d-capability-audit.md).
 
-## 5.9.0 Three.js r187 parity and where Aura3D exceeds it
+## Aura3D 6.0 and three.js r187
 
-Aura3D `5.9.0` completes the Three.js r187 parity implementation ([plan](./comparisons/threejs-r187-parity/plan/PR-1414-FULL-PARITY-AND-PRODUCTION.md), [ambition](./comparisons/threejs-r187-parity/plan/PR-1414-FULL-PARITY-AND-PRODUCTION-AMBITION.md)) with zero breaking changes from `5.8.1`:
+**Production rendering is on by default.** In three.js, ambient occlusion, reflections, soft shadows, bloom and grading are `EffectComposer` passes, addons or renderer flags that each project wires and tunes. In Aura3D 6.0 an unchanged `createAuraApp`, `createGame`, `looks.preset(...)` or plain scene gets them on a capable device. Each one has a single opt-out, and an explicit app setting always wins:
 
-- **At Three.js r187 parity:** PBR materials (clearcoat, transmission/refraction, dispersion, displacement/alpha/lightmap slots, material-level wireframe, skin/hair/cloth), Radiance HDR (all axis/sign orders), off-center/roughness-blurred cube-camera probes, full-res Ultra GTAO and validated composable post-processing chains, shader-graph `dFdx`/`dFdy` + TSL `fwidth` lowering, `BatchedMesh` sorting + per-instance morphing/LOD + morph target colors, shared controls (`Orbit`, `Arcball`, `Drag`, `Trackball`, `Fly`, `FirstPerson`, `PointerLock`) + `FrustumArray`, WebAudio `setContext` + Doppler, and WebXR input/hand/plane/hit-test/depth/light-estimation APIs.
-- **Where Aura3D `5.9.0` exceeds Three.js:** One typed engine instead of 8+ separate packages — `looks.preset`, compile-time typed & hashed assets (`model(assets.x)`), `@aura3d/engine/game` kit (`createGame`, fixed-step loop, Rapier physics, audio synth, autoplay, QA hooks), `RuntimeQualityGovernor` with hysteresis, per-draw `app.diagnostics().look.report`, worker rendering, `check-deploy`, and AI-native authoring (`llms.txt`, agent skills, `assets generate`, `animation generate`).
-- **Verified `5.9.0` candidate metrics (software WebGL2 / SwiftShader):** 10 WebGL2 GL calls/frame (down from 210 → 49 → 10), 1/22 draw calls (`P4` pass), 3 first-load requests (`P5` pass), Forest 10k 191 s / 2.29× Three.js 4× MSAA (`P6` pass), 0% skinned-character luma diff (`Q1` pass), 12 lines / 178 tokens hello-cube (`D1` pass), 71 lines / 898 tokens shader-water (`D2` pass). Hardware-bound real-GPU `P7` and XR headset `C1` qualification remain open.
+| Default in 6.0 | When it is on | Opt-out |
+|---|---|---|
+| Ambient occlusion (GTAO) | `medium` quality tier and up | `effects: { ambientOcclusion: false }` |
+| Screen-space reflections, roughness hint from the scene's glossy surfaces | `high` and up, only in scenes with a glossy surface | `effects: { screenSpaceReflections: false }` |
+| Contact-hardening (PCSS) sun shadows | `high` and up, for a shadowed sun with a soft filter | `effects: { contactHardeningShadows: false }` or `shadow: { contactHardening: false }` |
+| HDR bloom and filmic grade with vignette | `medium` and up, when the scene and its look author none | `effects: { bloom: false }`, `effects: { grade: false }` |
+| Transmission, volume and dispersion on any material, glTF included | whenever `transmission > 0` | `qualityRebuild: { flags: { A3D_QR_MATERIALS_TRANSMISSION: false } }` |
+| Runtime decals | whenever the scene adds one | `qualityRebuild: { flags: { A3D_QR_VFX_DECALS: false } }` |
+| glTF `MSFT_lod` distance LOD with dither fade | whenever the GLB carries a chain | `qualityRebuild: { flags: { A3D_QR_ASSETS_LOD: false } }` |
+
+`effects: false` turns the five post and shadow defaults off at once. For a same-build A/B, load the page with `?aura3d-defaults=off`. On `quality: "auto"`, the runtime quality governor steps the defaults down, most expensive first, only after a sustained overrun: the frame time must stay above the target x 1.15 (19.2 ms at 60 fps) for 3 s. It steps back up after 10 s at target. `app.diagnostics().visualDefaults` reports what is on, opted out, off for the tier, and stepped down. These are default behaviours. They have not been measured as a visual-quality result against three.js, and the 6.0 real-GPU route gate runs before publish. Upgrade notes: [`migration/5-to-6.md`](migration/5-to-6.md).
+
+**Parity status against three.js 0.187.0 (r187).** The [parity matrix](comparisons/threejs-r187-parity/README.md) lists 798 three.js capabilities, each marked equivalent, weaker, missing or not applicable. The last published count (5.8.0) was 301 equivalent, 364 weaker, 86 missing and 47 not applicable. The 5.9.0 parity work shipped:
+
+- material-level wireframe;
+- Radiance HDR in all axis and sign orders;
+- PBR displacement, alpha, lightmap, skin, hair and cloth slots;
+- shader-graph `dFdx`/`dFdy` and TSL `fwidth` lowering;
+- off-center and roughness-blurred cube-camera probes;
+- full-resolution Ultra GTAO and validated composable post-processing chains;
+- `BatchedMesh` sorting, per-instance morphing and LOD, and morph target colours;
+- shared controls (`Orbit`, `Arcball`, `Drag`, `Trackball`, `Fly`, `FirstPerson`, `PointerLock`) and `FrustumArray`;
+- WebAudio `setContext` and Doppler;
+- WebXR input, hand, plane, hit-test, depth and light-estimation APIs.
+
+Still open: the real-GPU frame-time comparison against three.js (`P7`), XR headset qualification (`C1`) and golden fixtures for the codemod's approximate rows (`M1`).
+
+**Measured on the 5.9.0 candidate (software WebGL2 / SwiftShader, not a real GPU):**
+
+- 10 WebGL2 GL calls per frame, down from 210.
+- A cube draws in 1 call and the PBR viewer in 22 (`P4`).
+- 3 first-load requests (`P5`).
+- Hello-cube is 12 lines and 178 tokens (`D1`); shader-water is 71 lines and 898 tokens (`D2`).
+- Skinned-character mean luma matches three.js within 0% (`Q1`).
+- Forest 10k: the Aura3D frame takes 2.29x as long as the matched three.js 4x MSAA arm. That passes the <=3x software gate (`P6`), but three.js is faster on this scene.
 
 ## A lit 3D product in 10 lines
 
@@ -41,7 +73,7 @@ It loads a GLB, lights it with an HDRI studio look, casts a shadow, frames the c
 | App and scene API | One `createAuraApp` + `scene()` API from one import, `@aura3d/engine`. The app owns renderer, loop, resize, context loss and disposal | Renderer, scene, camera, loop, resize and disposal wired by hand from core plus addon modules (up to 8 in one benchmark scene) | `RESULTS.md` section 3 |
 | Rendering backends | WebGPU and WebGL2 from the same scene code: `renderer: { backend: "auto" }` picks WebGPU and falls back to WebGL2 on the same canvas | `WebGLRenderer`, or a separate `WebGPURenderer` from `three/webgpu` that you choose and wire | [`rendering/native-backends.md`](rendering/native-backends.md); CHANGELOG 5.3.0 |
 | Lighting and looks | PBR materials, image-based lighting, shadows and 15 genre `looks.preset(id)` bundles (HDRI, key light, background, grade, post). A bare scene reflects a built-in studio room and keeps authored colours | PMREM environment, tone mapping and shadow flags set up per project | `packages/engine/src/agent-api/looks/lookPresets.ts`; CHANGELOG 5.3.0 N1 to N4 |
-| Post-processing and VFX | 28+ `effects.*` builders as scene nodes: bloom, SSAO/GTAO, screen-space reflections, depth of field, god rays, motion blur, volumetric light, grade, particles, flipbooks, trails and beams | `EffectComposer` plus one addon pass per effect; particles from a third-party library or custom code | [`api/vfx-presets.md`](api/vfx-presets.md); `RESULTS.md` section 11 |
+| Post-processing and VFX | On by default in 6.0: GTAO, SSR on glossy scenes, contact-hardening sun shadows, bloom and grade, each with one `effects` opt-out. 28+ `effects.*` builders as scene nodes: bloom, SSAO/GTAO, screen-space reflections, depth of field, god rays, motion blur, volumetric light, grade, particles, flipbooks, trails and beams | `EffectComposer` plus one addon pass per effect; particles from a third-party library or custom code | [`api/vfx-presets.md`](api/vfx-presets.md); `RESULTS.md` section 11 |
 | Sky, water and weather | `sky.preetham`, `sky.dayNight`, `water` and `weather` nodes; `app.atmosphere.setSky` moves the sun live | Example shaders to copy and adapt | `@aura3d/engine` root exports |
 | Typed, provenance-checked assets | `model(assets.x)`: a generated typed key with source, licence, author and sha256. A misspelt asset is a compile error; in production an unverified model does not draw | String URLs, checked at run time | [`api/model-loader.md`](api/model-loader.md); `tests/unit/agent-api/public-example-boundary.test.ts` |
 | Asset pipeline | One CLI: `assets search`, `resolve`, `add`, `convert` (FBX, OBJ, DAE, USD, PLY, STL, 3MF, VOX, BVH to GLB), `optimize`, `normalize`, `slim`, `preview`, `validate` (including `--skin`), `admit` | Separate tools you choose and script | [`api/cli-reference.md`](api/cli-reference.md) |

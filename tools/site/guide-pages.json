@@ -342,6 +342,14 @@
           ]
         },
         {
+          "id": "what-the-port-gets-by-default",
+          "heading": "What does a ported scene get by default in Aura3D 6.0?",
+          "blocks": [
+            { "html": "Do not port your <code>EffectComposer</code> SSAO, bloom or colour-grading passes, or your PCSS shadow shader, one by one. In Aura3D 6.0 a plain <code>createAuraApp</code> scene already gets them on a capable device. GTAO ambient occlusion, bloom and a filmic grade are on from the <code>medium</code> quality tier. Contact-hardening sun shadows are on from <code>high</code>, and so are screen-space reflections when the scene has a glossy surface. Transmission and dispersion work on any material, glTF included. Port a pass only when you need to tune it: an authored <code>effects.*</code> node replaces the matching default." },
+            { "html": "Turn one default off with <code>effects: { ambientOcclusion: false }</code> (also <code>screenSpaceReflections</code>, <code>contactHardeningShadows</code>, <code>bloom</code> or <code>grade</code>), or all of them with <code>effects: false</code>. To compare a port against the three.js original without the defaults, load the page with <code>?aura3d-defaults=off</code>. The runtime governor steps defaults down only after a sustained frame-budget overrun, and <code>app.diagnostics().visualDefaults</code> reports what is on. Full list: <a href=\"https://github.com/auraoneai/aura3d/blob/main/docs/migration/5-to-6.md\">docs/migration/5-to-6.md</a>." }
+          ]
+        },
+        {
           "id": "what-differences-catch-teams",
           "heading": "What subtle differences catch three.js developers during a port?",
           "blocks": [

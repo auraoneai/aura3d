@@ -46,7 +46,7 @@ const TRACKS = {
     cluster: "comparisons-migration",
     intent: "migrate-from-threejs",
     headline: "Audit your Three.js project with one CLI pass.",
-    body: "Run aura3d migrate three to inspect 245 API mappings and get an annotated port worklist, or bring procedural factories over with import-three.",
+    body: "Run aura3d migrate three to inspect 245 API mappings and get an annotated port worklist. Aura3D 6.0 turns ambient occlusion, contact-hardening shadows, reflections, bloom and grade on by default, so you can drop those composer passes.",
     primaryLabel: "Run the quickstart",
     primaryPath: "/docs/agent-quickstart",
     secondaryLabel: "Compare Aura3D vs three.js",
