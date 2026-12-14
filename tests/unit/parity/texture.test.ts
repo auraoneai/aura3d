@@ -117,6 +117,35 @@ describe("ST-01 texture.* namespace factories", () => {
     expect(handle.flipY).toBe(true); // three CanvasTexture flips
   });
 
+  test("R187-458 keeps view interpretation independent and releases the shared image after the last view", () => {
+    const image = { width: 1, height: 1 } as HTMLCanvasElement;
+    let releases = 0;
+    const source = texture.source({ image, dataReady: false, release: () => { releases++; } });
+    expect(source.dataReady).toBe(false);
+    expect(() => source.view()).toThrow(/not ready/);
+    source.invalidate();
+    const color = source.view({ colorSpace: "srgb" });
+    const data = source.view({ colorSpace: "linear", minFilter: "nearest" });
+    expect(color.texture).not.toBe(data.texture);
+    expect([color.texture.source, data.texture.source]).toEqual([image, image]);
+    expect([color.colorSpace, color.minFilter, data.colorSpace, data.minFilter]).toEqual(["srgb", "linear", "linear", "nearest"]);
+    const versions = [color.texture.revision, data.texture.revision];
+    source.invalidate();
+    source.invalidate();
+    expect(source.revision).toBe(3);
+    expect([color.texture.revision, data.texture.revision]).toEqual(versions.map(version => version + 2));
+    image.width = 2;
+    expect(() => source.invalidate()).toThrow(/resize/);
+    expect(source.revision).toBe(3);
+    source.dispose();
+    expect(() => source.view()).toThrow(/not ready/);
+    color.dispose();
+    expect(releases).toBe(0);
+    data.dispose(); data.dispose(); source.dispose();
+    expect(releases).toBe(1);
+    expect(source.dataReady).toBe(false);
+  });
+
   test("texture.video wires per-frame revision polling (three VideoTexture)", () => {
     const fakeVideo = { videoWidth: 32, videoHeight: 16, currentTime: 0, readyState: 4 };
     const handle = texture.video({ video: fakeVideo });
@@ -352,6 +381,7 @@ describe("ST-07 texture.load (real async path)", () => {
     const expectedKeys = [
       "canvas", "compressed", "compressedCube", "cube", "data", "data3d", "dataArray",
       "depth", "fromNativeImage", "load", "loadCube", "loadNativeAsset", "storage", "video",
+      "source",
       // r187 parity (s11): three's TextureUtils, DataUtils and ImageUtils as members of `texture`.
       "byteLength", "contain", "cover", "fill", "fromHalfFloat", "linearToSrgb", "srgbToLinear", "toDataURL", "toHalfFloat"
     ].sort();

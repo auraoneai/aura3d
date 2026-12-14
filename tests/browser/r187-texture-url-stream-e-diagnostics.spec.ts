@@ -189,7 +189,7 @@ for (const backend of ["webgl2", "webgpu"] as const) {
   });
 }
 
-test("R187-477 and R187-495 sample source URL textures in WebGL2 and release the image lease once", async ({ page }, testInfo) => {
+test("R187-458, R187-477 and R187-495 sample source URL textures in WebGL2 and release the image lease once", async ({ page }, testInfo) => {
   const root = "/fixtures/r187/nested/textures/";
   const files = ["alpha-etc1s.ktx2", "alpha-uastc.ktx2"];
   const fixtures = await Promise.all([encodeBasisFixture(false, false, true), encodeBasisFixture(true, true, true)]);
@@ -294,9 +294,25 @@ test("R187-477 and R187-495 sample source URL textures in WebGL2 and release the
       try {
         const srgbSample = sample(loaded.texture).pixels[0]![0]!;
         const linearSample = sample(linear.texture).pixels[0]![0]!;
-        loaded.dispose(); loaded.dispose();
+        const source = texture.source({ image: bitmap, release: () => loaded.dispose() });
+        const colorView = source.view({ colorSpace: "srgb" });
+        const dataView = source.view({ colorSpace: "linear" });
+        let shared: { initial: number[]; revised: number[]; beforeLastRelease: number };
+        try {
+          if (colorView.texture.source !== bitmap || dataView.texture.source !== bitmap) throw new Error("Views did not share the decoded bitmap");
+          const views = [colorView.texture, dataView.texture];
+          const sampleViews = () => views.map(backing => sample(backing).pixels[0]![0]! / 255);
+          const initial = sampleViews();
+          const revisions = views.map(backing => backing.revision);
+          source.invalidate();
+          if (views.some((backing, i) => backing.revision !== revisions[i]! + 1)) throw new Error("A shared view missed invalidation");
+          const revised = sampleViews();
+          colorView.dispose();
+          shared = { initial, revised, beforeLastRelease: closes };
+        } finally { colorView.dispose(); dataView.dispose(); source.dispose(); }
         for (let tick = 0; tick < 30 && closes === 0; tick++) await new Promise(resolve => setTimeout(resolve, 10));
-        return { ktx2, srgbSample: srgbSample / 255, linearSample: linearSample / 255, closes };
+        loaded.dispose(); loaded.dispose();
+        return { ktx2, srgbSample: srgbSample / 255, linearSample: linearSample / 255, closes, shared };
       } finally { linear.dispose(); loaded.dispose(); }
     } finally { gl.deleteProgram(program); URL.revokeObjectURL(grayUrl); }
   }, { origin: server.origin, root, files });
@@ -304,6 +320,12 @@ test("R187-477 and R187-495 sample source URL textures in WebGL2 and release the
   expect(Math.abs(result.srgbSample - 0.216)).toBeLessThanOrEqual(0.005);
   expect(Math.abs(result.linearSample - 0.502)).toBeLessThanOrEqual(0.005);
   expect(result.closes).toBe(1);
+  expect(result.shared.beforeLastRelease).toBe(0);
+  for (const [srgb, linear] of [result.shared.initial, result.shared.revised]) {
+    expect(Math.abs(srgb! - 0.216)).toBeLessThanOrEqual(0.005);
+    expect(Math.abs(linear! - 0.502)).toBeLessThanOrEqual(0.005);
+  }
+  await testInfo.attach("R187-458-shared-image-views", { body: JSON.stringify(result.shared), contentType: "application/json" });
   for (const [index, pair] of result.ktx2.entries()) {
     const sizes = index === 0 ? [[8, 8]] : [[8, 8], [4, 4], [2, 2], [1, 1]];
     expect(pair.compressed.format).not.toBe("rgba8");

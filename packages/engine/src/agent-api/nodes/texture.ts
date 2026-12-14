@@ -114,6 +114,21 @@ export interface NativeImageTextureSource {
 /** Live video/canvas/image sources accepted by the source-based factories. */
 type TextureImageSource = TexImageSource;
 
+interface TextureSourceViewOptions {
+  readonly colorSpace?: AuraTextureColorSpace;
+  readonly flipY?: boolean;
+  readonly minFilter?: AuraTextureMinFilter;
+  readonly magFilter?: AuraTextureMagFilter;
+  readonly wrapS?: AuraTextureWrapMode;
+  readonly wrapT?: AuraTextureWrapMode;
+}
+
+interface TextureSourceOptions {
+  readonly image: TextureImageSource;
+  readonly dataReady?: boolean;
+  readonly release?: () => void;
+}
+
 interface VideoLikeSource {
   readonly videoWidth?: number;
   readonly videoHeight?: number;
@@ -296,6 +311,57 @@ function imageSourceDimensions(source: object): { readonly width: number; readon
   requirePositiveInteger(typeof width === "number" ? width : 0, "canvas/video width");
   requirePositiveInteger(typeof height === "number" ? height : 0, "canvas/video height");
   return { width: width as number, height: height as number };
+}
+
+function createTextureSource(options: TextureSourceOptions) {
+  let image: TextureImageSource | undefined = options.image;
+  let release = options.release;
+  let ready = options.dataReady ?? true;
+  let acceptingViews = true;
+  let revision = 0;
+  const views = new Set<Texture>();
+  const dispose = (): void => {
+    acceptingViews = false;
+    if (views.size !== 0 || !image) return;
+    image = undefined;
+    const finalize = release;
+    release = undefined;
+    finalize?.();
+  };
+  return {
+    get dataReady() { return ready && image !== undefined; },
+    get revision() { return revision; },
+    invalidate(): void {
+      if (!image) throw new AuraRuntimeError("unsupported-texture", "Texture source is released");
+      const { width, height } = imageSourceDimensions(image);
+      for (const view of views) {
+        if (view.width !== width || view.height !== height) {
+          throw new AuraRuntimeError("unsupported-texture", "Cannot resize a texture source with active views");
+        }
+      }
+      ready = true;
+      revision++;
+      for (const view of views) view.recordContentChange();
+    },
+    view(settings: TextureSourceViewOptions = {}): TextureHandle {
+      if (!acceptingViews || !image || !ready) {
+        throw new AuraRuntimeError("unsupported-texture", "Texture source is not ready for a new view");
+      }
+      const { width, height } = imageSourceDimensions(image);
+      const backing = new Texture({
+        width, height, source: image, dynamic: true, generateMipmaps: false,
+        colorSpace: settings.colorSpace ?? "srgb", flipY: settings.flipY ?? true,
+        label: "texture.source.view"
+      });
+      views.add(backing);
+      backing.onDispose(() => {
+        views.delete(backing);
+        if (views.size === 0) dispose();
+      });
+      return new TextureHandle(backing, { minFilter: "linear", ...settings });
+    },
+    dispose
+  };
 }
 
 /**
@@ -892,6 +958,7 @@ function textureLeaseRelease(manager: AssetManager, asset: AssetHandle<TextureDe
 // graph (compiler/textures reads `auraTextureRefTexture` from here); deferring
 // the literal avoids an initialization-order read in the packed dist.
 export const texture = /* @__PURE__ */ lazyNamespace(() => ({
+  source: createTextureSource,
   // r187 parity (s11): contain / cover / fill, byteLength, half-float and sRGB conversion, toDataURL.
   ...textureUtilBuilders,
   /**
