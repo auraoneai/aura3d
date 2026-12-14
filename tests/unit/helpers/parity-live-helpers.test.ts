@@ -62,6 +62,38 @@ const bounds = (positions: readonly AuraVec3[]) => {
 };
 
 describe("live helpers: in-place updates and resource lifetime", () => {
+  it("R187-793 encloses skinned vertices under scaling and drops a removed instance", () => {
+    const h = harness(scene().add(primitives.box().runtime({ id: "target" })));
+    const target = h.registry.require("target");
+    const exact = helpers.boxOf(h.app, target, { bounds: "exact" });
+    const conservative = helpers.boxOf(h.app, target, { bounds: "conservative" });
+    const vertices = new VertexBuffer(VertexFormat.P3N3J4W4, 3);
+    for (const [i, p] of [[0, 0, 0], [2, 0, 0], [0, 1, 0]].entries()) {
+      vertices.setAttribute(i, "position", p);
+      vertices.setAttribute(i, "joints", [0, 0, 0, 0]);
+      vertices.setAttribute(i, "weights", [1, 0, 0, 0]);
+    }
+    const geometry = new Geometry(vertices);
+    const nodes = [h.nodeOf(exact.handle!), h.nodeOf(conservative.handle!)];
+    const item = {
+      geometry, modelMatrix: new Matrix4().makeScale(2, 3, 1).elements,
+      skinning: { jointCount: 1, matrices: Float32Array.from(new Matrix4().makeRotationZ(Math.PI / 4).elements) },
+      instanceTransforms: [...new Matrix4().elements, ...new Matrix4().makeTranslation(10, 0, 0).elements]
+    };
+    try {
+      const draw = (instanceCount: number) => h.frame([exact.handle, conservative.handle], new Map([[target, [{ ...item, instanceCount }]]]));
+      draw(2);
+      expect(bounds(exact.positions).max[0]).toBeCloseTo(20 + 2 * Math.SQRT2, 5);
+      draw(1);
+      expect(bounds(exact.positions).max[0]).toBeCloseTo(2 * Math.SQRT2, 5);
+      expect(bounds(exact.positions).max[1]).toBeCloseTo(3 * Math.SQRT2, 5);
+      expect(bounds(conservative.positions).max[0]).toBeCloseTo(2 * Math.SQRT2, 5);
+      expect(h.device.getDiagnostics().buffers).toBe(2);
+      exact.dispose(); conservative.dispose();
+      nodes.forEach(h.release);
+      expect(h.device.getDiagnostics().buffers).toBe(0);
+    } finally { exact.dispose(); conservative.dispose(); geometry.dispose(); }
+  });
   it("R187-782 uses frame morphs and the animated skin under mirrored and nonuniform transforms", () => {
     const h = harness(scene().add(primitives.box().runtime({ id: "target" })));
     const target = h.registry.require("target");
@@ -380,6 +412,7 @@ describe("live helpers: in-place updates and resource lifetime", () => {
     expect(geometry.vertexBuffer.getAttribute(1, "color")).toEqual([0, 1, 0, 1]);
 
     // Animate a bone and move the model: both reach the helper through the published pose.
+    const originalEndpoints = bones.positions;
     head.transform.worldMatrix[12] = 0.5;
     const moved = [2, 0, 0, 0, 0, 2, 0, 0, 0, 0, 2, 0, 10, 0, 0, 1];
     for (let i = 0; i < 10; i += 1) {
@@ -387,6 +420,7 @@ describe("live helpers: in-place updates and resource lifetime", () => {
       expect(h.frame([bones.handle])[0]!.geometry).toBe(geometry);
     }
     expect(bones.positions.slice(0, 4)).toEqual([[10, 4, 0], [10, 2, 0], [11, 6, 0], [10, 4, 0]]);
+    expect(originalEndpoints[2]).toEqual([0, 3, 0]);
     expect(h.device.getDiagnostics().buffers).toBe(1);
 
     // Another model's pose does not reach this helper.

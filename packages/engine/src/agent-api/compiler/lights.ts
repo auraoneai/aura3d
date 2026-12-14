@@ -1093,7 +1093,7 @@ function boundProfileLightsForNode(lights: readonly CollectedLight[], node: Aura
   return index.get(sourceSceneNodeOf(node) ?? node) ?? [];
 }
 
-/** Refresh profiled and projected lights, including anonymous children. */
+/** Refresh lights that need world-space tracking even without the lighting lane. */
 export function updateRuntimePhotometricLights(
   nodes: readonly AuraSceneNode[],
   runtime: AuraRuntimeNodeRegistry | undefined,
@@ -1103,8 +1103,13 @@ export function updateRuntimePhotometricLights(
   for (const node of nodes) {
     if (node.kind !== "light") continue;
     const bound = boundProfileLightsForNode(lights, node);
-    if (bound.length === 0) continue;
+    if (bound.length === 0 && node.light !== "directional") continue;
     const handle = runtimeNodeHandleForSceneNode(runtime, sourceSceneNodeOf(node) ?? node);
+    if (node.light === "directional") {
+      const id = (node as { readonly runtime?: { readonly id?: string } }).runtime?.id;
+      updateRuntimeLight(node, (id ? runtime?.get(id) : undefined) ?? handle, lights, timeSeconds);
+      continue;
+    }
     // A reused source object or missing handle cannot establish one instance's
     // effective ancestry, so leave profile rendering explicitly unavailable.
     if (!handle || bound.length !== 1) {
@@ -1166,7 +1171,7 @@ export function updateRuntimeLight(
     if (node.light === "ambient" || node.light === "hemisphere" || node.light === "probe") updateEnvironmentLightNode(node, handle, runtimeLightControls.get(handle), timeSeconds);
     return;
   }
-  const effectiveVisible = bySource.length === 1 ? runtimeNodeEffectiveVisibility(handle as AuraRuntimeNodeHandle) : handle.visible !== false;
+  const effectiveVisible = runtimeNodeEffectiveVisibility(handle as AuraRuntimeNodeHandle);
   if (bySource.length === 1) {
     const light = bySource[0]!;
     if (light.photometricProfile) (light as WritableCollectedLight).photometricVisible = effectiveVisible;
@@ -1175,11 +1180,13 @@ export function updateRuntimeLight(
   }
   const state = lightControlFor(handle);
   let profileWorldPosition: AuraVec3 | undefined;
-  if (bySource.length === 1 && handle.getWorldPosition) {
+  const followWorld = bySource.length === 1 || node.light === "directional";
+  if (followWorld && handle.getWorldPosition) {
     try { profileWorldPosition = handle.getWorldPosition(); } catch { /* An unknown pose cannot be admitted. */ }
     if (!profileWorldPosition || profileWorldPosition.length !== 3 || !profileWorldPosition.every(Number.isFinite)) {
-      if (bySource[0]!.photometricProfile) (bySource[0] as WritableCollectedLight).photometricVisible = undefined;
-      if (projectedSpotImages.has(bySource[0]!)) (bySource[0] as WritableCollectedLight).projectedImage = undefined;
+      const profiled = bySource[0];
+      if (profiled?.photometricProfile) (profiled as WritableCollectedLight).photometricVisible = undefined;
+      if (profiled && projectedSpotImages.has(profiled)) (profiled as WritableCollectedLight).projectedImage = undefined;
       return;
     }
   }
@@ -1193,7 +1200,7 @@ export function updateRuntimeLight(
   // Parent-group offset, captured at the first update (mount, before any handle write); 0 for top-level nodes.
   state.offset ??= [base.position[0] - handle.position[0], base.position[1] - handle.position[1], base.position[2] - handle.position[2]];
   if (profileWorldPosition) {
-    state.profileWorldOffset ??= (photometricWorldPose.has(primary) || projectedSpotImages.has(primary))
+    state.profileWorldOffset ??= (node.light === "directional" || photometricWorldPose.has(primary) || projectedSpotImages.has(primary))
       ? [0, 0, 0]
       : [base.position[0] - profileWorldPosition[0], base.position[1] - profileWorldPosition[1], base.position[2] - profileWorldPosition[2]];
   }
@@ -1212,8 +1219,9 @@ export function updateRuntimeLight(
   if (profileWorldPosition && handle.getWorldPosition) {
     try { profileWorldPosition = handle.getWorldPosition(); } catch { profileWorldPosition = undefined; }
     if (!profileWorldPosition || !profileWorldPosition.every(Number.isFinite)) {
-      if (bySource[0]!.photometricProfile) (bySource[0] as WritableCollectedLight).photometricVisible = undefined;
-      if (projectedSpotImages.has(bySource[0]!)) (bySource[0] as WritableCollectedLight).projectedImage = undefined;
+      const profiled = bySource[0];
+      if (profiled?.photometricProfile) (profiled as WritableCollectedLight).photometricVisible = undefined;
+      if (profiled && projectedSpotImages.has(profiled)) (profiled as WritableCollectedLight).projectedImage = undefined;
       return;
     }
   }

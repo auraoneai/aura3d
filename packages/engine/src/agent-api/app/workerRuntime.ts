@@ -18,6 +18,11 @@ import type { AuraAssetErrorEvent, AuraAssetProgressEvent } from "../nodes/types
 import { BatchedMeshState, batchedStateFor, registerBatchedState, type BatchedMeshStateSnapshot } from "../nodes/batchedState.js";
 
 import { AuraWorkerError } from "./workerError.js";
+import { boxOf, cameraOf, lightOf, skeletonOf, type AuraLiveHelper } from "../nodes/liveHelpers.js";
+import { resolveCameraFrame } from "../compiler/camera.js";
+import { resolveCameraClipping } from "../RootRuntimeSupport.js";
+import { createCameraMatrices } from "../sceneMath.js";
+import type { WorkerHelperSpec } from "../nodes/workerHelpers.js";
 
 export { AuraWorkerError } from "./workerError.js";
 
@@ -718,6 +723,37 @@ export function installWorkerRenderer(endpoint: AuraWorkerEndpoint<AuraWorkerReq
   let lastId = 0;
   let tail: Promise<void> = Promise.resolve();
   let lastFrame: AuraWorkerFrameResult | undefined;
+  const helperSpecs = new Map<string, WorkerHelperSpec>();
+  const mountedHelpers = new Map<string, AuraLiveHelper>();
+  let observeHelperCamera = false;
+  let helperFrameTime = 0;
+  const presentedCamera = (snapshot: AuraSceneSnapshot, nodes?: AuraRuntimeNodeRegistry) => {
+    const spec = snapshot.camera;
+    const { eye, target } = resolveCameraFrame(snapshot, spec, helperFrameTime, nodes);
+    const orthographic = spec.mode === "orthographic" || spec.mode === "isometric";
+    return { position: eye, target, up: spec.up ?? [0, 1, 0] as const, roll: 0,
+      fov: spec.fov ?? 45, ...resolveCameraClipping(spec),
+      ...(orthographic ? { orthographicSize: spec.orthographicSize ?? 1.4 } : {}) };
+  };
+  const readHelperFrame = (): AuraWorkerFrameResult["helperFrame"] => {
+    if (!mountedHelpers.size && !observeHelperCamera) return undefined;
+    return {
+      ...(observeHelperCamera && scene ? { camera: presentedCamera(scene, renderer ? workerRendererNodes.get(renderer) : undefined) } : {}),
+      helpers: [...mountedHelpers].map(([id, helper]) => [id, helper.positions] as const)
+    };
+  };
+  const installHelper = (id: string, spec: WorkerHelperSpec): void => {
+    const nodes = renderer && workerRendererNodes.get(renderer);
+    if (!nodes || !canvas || !scene) throw new AuraWorkerError("Worker helpers require the scene compiler.", "patch-unsupported", "recoverable");
+    const options = { ...spec.options, id };
+    const app = { nodes };
+    const source = () => ({ viewProjection: createCameraMatrices(scene!, ("aspect" in spec ? spec.aspect : undefined)
+      ?? canvas!.width / Math.max(1, canvas!.height), helperFrameTime, nodes, "standard").viewProjection });
+    mountedHelpers.set(id, spec.kind === "box" ? boxOf(app, spec.target, options)
+      : spec.kind === "light" ? lightOf(app, spec.target, options)
+      : spec.kind === "skeleton" ? skeletonOf(app, spec.target, options)
+      : cameraOf({ ...app, canvas: undefined, camera: undefined }, { ...options, camera: source }));
+  };
   let runRequested = false;
   let reportedDeviceLost = false;
   let syncLocalScenes = false;
@@ -842,6 +878,8 @@ export function installWorkerRenderer(endpoint: AuraWorkerEndpoint<AuraWorkerReq
   };
   const disposeRenderer = async (): Promise<void> => {
     const failures: unknown[] = [];
+    for (const helper of mountedHelpers.values()) { try { helper.dispose(); } catch (error) { failures.push(error); } }
+    mountedHelpers.clear();
     for (const unsubscribe of subscriptions.splice(0)) { try { unsubscribe(); } catch (error) { failures.push(error); } }
     const old = renderer; renderer = undefined;
     try { old?.dispose(); } catch (error) { failures.push(error); }
@@ -988,6 +1026,23 @@ export function installWorkerRenderer(endpoint: AuraWorkerEndpoint<AuraWorkerReq
   };
   const applyAppCall = (call: AuraWorkerAppCall, args: readonly unknown[]): void => {
     if (!canvas) throw new AuraWorkerError("Initialize the worker before calling app members.", "not-initialized", "recoverable");
+    if (call === "helpers.camera") { observeHelperCamera = args[0] === true; return; }
+    if (call === "helpers.update") { mountedHelpers.get(String(args[0]))?.update(); return; }
+    if (call === "helpers.visible") {
+      const id = String(args[0]), visible = args[1] === true;
+      const spec = helperSpecs.get(id);
+      if (spec) helperSpecs.set(id, { ...spec, options: { ...spec.options, visible } });
+      mountedHelpers.get(id)?.setVisible(visible);
+      return;
+    }
+    if (call === "helpers.set") {
+      const [id, spec] = args as [string, WorkerHelperSpec | undefined];
+      mountedHelpers.get(id)?.dispose();
+      mountedHelpers.delete(id);
+      helperSpecs.delete(id);
+      if (spec) { installHelper(id, spec); helperSpecs.set(id, spec); }
+      return;
+    }
     if (call.startsWith("atmosphere.")) { applyAtmosphereCall(call, args); return; }
     if (call.startsWith("effects.")) { effectsReplayer.apply(call, args); return; }
     if (call.startsWith("lighting.")) { applyLightingCall(call, args); return; }
@@ -1043,6 +1098,7 @@ export function installWorkerRenderer(endpoint: AuraWorkerEndpoint<AuraWorkerReq
       renderer = mounted;
       scene = value;
       try {
+        for (const [id, spec] of helperSpecs) installHelper(id, spec);
         // A remounted renderer starts from the scene's output; replay the host's setOutput calls.
         applyOutput();
         if (mounted.onDeviceLost) subscriptions.push(mounted.onDeviceLost(() => {
@@ -1218,6 +1274,7 @@ export function installWorkerRenderer(endpoint: AuraWorkerEndpoint<AuraWorkerReq
       if (suspended()) return;
       if (!renderer) throw new AuraWorkerError("Worker renderer is not initialized.", "not-initialized");
       if (renderer.deviceLost?.()) throw new AuraWorkerError("Renderer device is lost; wait for restoration.", "device-lost", "recoverable");
+      helperFrameTime = frame.time;
       const drawCalls = renderer.renderAsync ? await renderer.renderAsync(frame.time) : renderer.render(frame.time);
       if (suspended()) return;
       if (renderer.deviceLost?.()) throw new AuraWorkerError("Renderer device is lost; wait for restoration.", "device-lost", "recoverable");
@@ -1226,6 +1283,8 @@ export function installWorkerRenderer(endpoint: AuraWorkerEndpoint<AuraWorkerReq
         ? (renderer as { viewProjection(t?: number): Float32Array }).viewProjection(frame.time)
         : undefined;
       lastFrame = { backend: renderer.backend, drawCalls, width: canvas.width, height: canvas.height, time: frame.time, deltaSeconds: frame.deltaSeconds, source: frame.source, presentedAt: workerNow(), ...(texturedMaterials ? { texturedMaterials } : {}), ...(viewProjection ? { viewProjection } : {}) };
+      const helperFrame = readHelperFrame();
+      if (helperFrame) lastFrame = { ...lastFrame, helperFrame };
       if (frame.source === "automatic") send({ type: "presented", id: 0, result: lastFrame });
     }
   });
@@ -1383,12 +1442,14 @@ export function installWorkerRenderer(endpoint: AuraWorkerEndpoint<AuraWorkerReq
             if (renderer.deviceLost?.()) throw new AuraWorkerError("Renderer device is lost; wait for restoration.", "device-lost", "recoverable");
             if (typeof canvas.convertToBlob !== "function") throw new AuraWorkerError("OffscreenCanvas PNG capture is unavailable.", "screenshot-unavailable", "recoverable");
             const time = lastFrame?.time ?? 0;
+            helperFrameTime = time;
             const drawCalls = renderer.renderAsync ? await renderer.renderAsync(time) : renderer.render(time);
             if (closing || controller.signal.aborted) throw cancelled();
             if (renderer.deviceLost?.()) throw new AuraWorkerError("Renderer device was lost while capturing.", "device-lost", "recoverable");
             const width = canvas.width;
             const height = canvas.height;
-            send({ type: "capture-presented", id: 0, result: { backend: renderer.backend, drawCalls, width, height, time } });
+            const helperFrame = readHelperFrame();
+            send({ type: "capture-presented", id: 0, result: { backend: renderer.backend, drawCalls, width, height, time, ...(helperFrame ? { helperFrame } : {}) } });
             let blob: Blob;
             try { blob = await canvas.convertToBlob({ type: "image/png" }); }
             catch { throw new AuraWorkerError("OffscreenCanvas PNG capture failed.", "screenshot-failed", "recoverable"); }

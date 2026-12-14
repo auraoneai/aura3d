@@ -18,6 +18,13 @@ interface CaseResult {
   readonly errors: readonly string[];
 }
 
+interface GizmoKeyboardResult {
+  readonly axes: readonly { readonly dot: number; readonly radiusError: number }[];
+  readonly plain: number;
+  readonly composited: number;
+  readonly hidden: number;
+  readonly removed: boolean;
+}
 interface GizmoStart {
   /** Viewport position of the gizmo's +X disc, to click. */
   readonly click: readonly [number, number];
@@ -35,6 +42,7 @@ declare global {
       /** Render the 30 frames after the click; the page still shows the app, for a screenshot. */
       gizmoSettle(): Promise<void>;
       gizmoFinish(): Promise<CaseResult>;
+      gizmoKeyboardCapture(backend: Backend): Promise<GizmoKeyboardResult>;
     };
   }
 }
@@ -408,6 +416,25 @@ const CASES: Record<string, (backend: Backend) => Promise<Omit<CaseResult, "back
       const moved = box(bones);
       const handErrorAfterMove = nearest();
       const segments = bones.segmentCount;
+      hero.animation.crossFadeTo("Walk", 0.4);
+      const removeIk = hero.animation.ik.add({
+        kind: "two-bone",
+        root: "mixamorig:RightArm",
+        mid: "mixamorig:RightForeArm",
+        tip: "mixamorig:RightHand",
+        target: [1.2, 1.1, 0.25],
+        pole: "auto"
+      });
+      let crossFadeIkError = 0;
+      for (let i = 0; i < 8; i += 1) {
+        await app.stepAsync!(1 / 30);
+        crossFadeIkError = Math.max(crossFadeIkError, nearest());
+      }
+      removeIk();
+      hero.visible = false;
+      await app.stepAsync!(0);
+      const hiddenModelSegments = bones.segmentCount;
+      hero.visible = true;
       // Without the helper the same frame has no bone colours.
       bones.setVisible(false);
       const hidden = await capture(app, 1, 0);
@@ -417,7 +444,8 @@ const CASES: Record<string, (backend: Backend) => Promise<Omit<CaseResult, "back
         frames: { running, shifted, hidden },
         measurements: {
           emptyBeforeLoad, segments, mounted, duringMin: Math.min(...during), duringMax: Math.max(...during),
-          after: buffers(app), state: hero.animation.animationState() ?? null, handErrorMax: Math.max(...handError), handErrorAfterMove, handSpread: spread, centred, moved
+          after: buffers(app), state: hero.animation.animationState() ?? null, handErrorMax: Math.max(...handError), handErrorAfterMove, handSpread: spread, centred, moved,
+          crossFadeIkError, hiddenModelSegments
         },
         errors: errorsOf(app)
       };
@@ -497,10 +525,47 @@ async function gizmoFinish(): Promise<CaseResult> {
   } finally { app.dispose(); canvas.remove(); gizmoSession = undefined; }
 }
 
+async function gizmoKeyboardCapture(backend: Backend): Promise<GizmoKeyboardResult> {
+  const { app, canvas } = await mount(backend, baseScene());
+  const gizmo = helpers.viewGizmo(app, { duration: 0 });
+  try {
+    const initial = app.camera!.presented();
+    const radius = Math.hypot(...initial.position.map((value, i) => value - initial.target[i]!));
+    const axes = [];
+    for (const [index, key] of ["x", "y", "z"].entries()) for (const shiftKey of [false, true]) {
+      gizmo.element.dispatchEvent(new KeyboardEvent("keydown", { key, shiftKey, bubbles: true }));
+      await app.stepAsync!(1 / 60);
+      const { position, target } = app.camera!.presented();
+      const offset = position.map((value, i) => value - target[i]!);
+      axes.push({ dot: (shiftKey ? -1 : 1) * offset[index]! / Math.hypot(...offset), radiusError: Math.abs(Math.hypot(...offset) - radius) });
+    }
+    const countColored = async (blob: Blob) => {
+      const bitmap = await createImageBitmap(blob);
+      const surface = new OffscreenCanvas(bitmap.width, bitmap.height);
+      const ctx = surface.getContext("2d")!;
+      ctx.drawImage(bitmap, 0, 0);
+      bitmap.close();
+      const pixels = ctx.getImageData(0, 0, surface.width, surface.height).data;
+      let colored = 0;
+      for (let i = 0; i < pixels.length; i += 4) {
+        if (Math.max(pixels[i]!, pixels[i + 1]!, pixels[i + 2]!) - Math.min(pixels[i]!, pixels[i + 1]!, pixels[i + 2]!) > 40) colored++;
+      }
+      return colored;
+    };
+    const plain = await countColored(await app.capture!({ type: "png-blob" }) as Blob);
+    const composited = await countColored(await gizmo.capture());
+    gizmo.setVisible(false);
+    const hidden = await countColored(await gizmo.capture());
+    gizmo.dispose();
+    return { axes, plain, composited, hidden, removed: !gizmo.element.isConnected };
+  } finally { gizmo.dispose(); app.dispose(); canvas.remove(); }
+}
+
 window.__S07B_HELPERS__ = {
   gizmoStart,
   gizmoSettle,
   gizmoFinish,
+  gizmoKeyboardCapture,
   cases: Object.keys(CASES),
   async run(id, backend) {
     const run = CASES[id];

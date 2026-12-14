@@ -32,6 +32,8 @@ import { qrFlagsWithAnimationMixer, resolveQrFlags } from "../../contracts/flags
 import { appExtensionsAll } from "../../contracts/app.js";
 import { collectGameRuntimeEvidence } from "../GameEvidence.js";
 import { watchReadyStall } from "./readyStallWarning.js";
+import { setWorkerHelperBridge } from "../nodes/workerHelpers.js";
+import type { AuraVec3 } from "../nodes/types.js";
 
 /** App extensions that only need app.onFrame, app.nodes and app.scene, so they run on the host of a worker app. */
 const WORKER_HOST_EXTENSIONS = new Set(["camera", "time"]);
@@ -333,6 +335,10 @@ export function createWorkerRootApp(
   // 5.4: the worker sends its textured-material status when it changes (games wait on it before hiding a loader). Kept
   // even from frames presented while the host still settles the mount, since the worker sends each change once.
   let workerTexturedMaterials: AuraWorkerFrameResult["texturedMaterials"];
+  let presentedCamera: NonNullable<AuraWorkerFrameResult["helperFrame"]>["camera"];
+  const helperPositions = new Map<string, readonly AuraVec3[]>();
+  const cameraObservers = new Set<() => void>();
+  let helperSerial = 0;
   // 5.5.1: `diagnostics().fps` over the frames the worker presented (automatic and manual, not capture-only frames), on the
   // worker's own presentation clock when it reports one, so a busy host thread does not bunch the samples.
   const frameRate = createFrameRateMeter();
@@ -367,6 +373,13 @@ export function createWorkerRootApp(
     diagnostics.backend = actual;
     diagnostics.drawCalls = result.drawCalls;
     diagnostics.renderSize = [result.width, result.height];
+    presentedCamera = result.helperFrame?.camera;
+    for (const [id, positions] of result.helperFrame?.helpers ?? []) {
+      if (helperPositions.has(id)) helperPositions.set(id, positions);
+    }
+    for (const listener of [...cameraObservers]) {
+      try { listener(); } catch (error) { appendError(formatDiagnosticError(error)); }
+    }
     syncLabelLayer(result.time, result.viewProjection);
     readiness.firstFrame.settle({ state: "ready", stage: "first-frame", backend: actual });
   };
@@ -757,6 +770,8 @@ export function createWorkerRootApp(
       diagnostics.backend = backend;
       // Queued ops target the old scene; the worker drops its registry with it.
       mirror.dispose();
+      presentedCamera = undefined;
+      for (const id of helperPositions.keys()) helperPositions.set(id, []);
       mirror = createWorkerNodeMirror(nextSnapshot, hostFlags);
       sentCamera = cloneCameraSpec(nextSnapshot.camera);
       publishTermination({ state: "superseded", revision: previousRevision }, false);
@@ -978,6 +993,9 @@ export function createWorkerRootApp(
       frameCallbacks.clear();
       for (const release of extensionDisposers.splice(0)) { try { release(); } catch (error) { cleanupFailures.push(error); } }
       mirror.dispose();
+      helperPositions.clear();
+      cameraObservers.clear();
+      presentedCamera = undefined;
       readiness.settle({ state: "disposed" });
       publishTermination({ state: "disposed", revision }, true);
       for (const controller of inputs) { try { controller.dispose(); } catch (error) { cleanupFailures.push(error); } }
@@ -1074,6 +1092,34 @@ export function createWorkerRootApp(
       appendError(`Worker app extension ${ext.member} unavailable: ${errorDetails(error).message}`);
     }
   }
+  setWorkerHelperBridge(app, {
+    mount(spec) {
+      if (disposed) throw new AuraWorkerError("Worker app is disposed.", "disposed");
+      const id = spec.options.id ?? `aura-worker-helper-${++helperSerial}`;
+      if (!id.trim() || helperPositions.has(id) || mirror.nodes.has(id)) throw new Error(`Invalid or occupied worker helper id '${id}'.`);
+      helperPositions.set(id, []);
+      try { queueAppCall("helpers.set", [id, spec]); }
+      catch (error) { helperPositions.delete(id); throw error; }
+      return {
+        id,
+        get disposed() { return !helperPositions.has(id); },
+        get handle() { return undefined; },
+        get positions() { return helperPositions.get(id) ?? []; },
+        get segmentCount() { return this.positions.length / 2; },
+        update() { if (!this.disposed) queueAppCall("helpers.update", [id]); },
+        setVisible(visible) { if (!this.disposed) queueAppCall("helpers.visible", [id, visible]); },
+        dispose() { if (helperPositions.delete(id)) queueAppCall("helpers.set", [id]); }
+      };
+    },
+    observeCamera(listener) {
+      if (!cameraObservers.size) queueAppCall("helpers.camera", [true]);
+      cameraObservers.add(listener);
+      return () => {
+        if (cameraObservers.delete(listener) && !cameraObservers.size) queueAppCall("helpers.camera", [false]);
+      };
+    },
+    camera: () => presentedCamera
+  });
   registerAuraApp(app);
   Object.defineProperty(app, AURA_APP_CANVAS, { value: canvas, enumerable: false });
   return { kind: "worker", app };

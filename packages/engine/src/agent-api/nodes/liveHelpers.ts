@@ -11,6 +11,8 @@
 
 import { parseAuraColor } from "../color.js";
 import { Matrix4 } from "@aura3d/math/three";
+import { Geometry, computeSkinnedMorphTargetWeightedBounds, type VertexAttributeSemantic } from "@aura3d/rendering";
+import { productionRuntimeLightDirection } from "../compiler/observations.js";
 import {
   bindLiveLine, liveLightState, liveNodeSpec, subscribeActorPose, subscribeFrameCollected, writeLiveLine,
   type ActorPoseNode, type ActorPoseSource, type LiveItemsReader, type LiveLineBinding, type LiveLineColor, type LiveLineData
@@ -22,6 +24,7 @@ import {
 } from "./helperGlyphs.js";
 import { normalizeLinePositions, validateLineStrokeOptions } from "./lines.js";
 import type { AuraApp, AuraColor, AuraLightNode, AuraLineNode, AuraRuntimeNodeHandle, AuraVec3 } from "./types.js";
+import { workerHelperBridge } from "./workerHelpers.js";
 
 /**
  * Options shared by every live helper.
@@ -358,22 +361,29 @@ function rigOf(actor: ActorPoseSource): Rig {
 export function skeletonOf(app: LiveApp, target: Target, options: AuraSkeletonHelperOptions = {}): AuraLiveHelper {
   const targetId = typeof target === "string" ? target : target?.id;
   if (typeof targetId !== "string" || !targetId.trim()) throw new Error("helpers.skeletonOf target must be a model node id or handle.");
+  const worker = workerHelperBridge(app);
+  if (worker) return worker.mount({ kind: "skeleton", target: targetId, options });
   const color = linear(options.color ?? "#0000ff");
   const parentColor = linear(options.parentColor ?? "#00ff00");
   let pose: { readonly actor: ActorPoseSource; readonly modelMatrix: ArrayLike<number> } | undefined;
+  const joints: [number, number, number][] = [];
   return mountLive(app, "helpers.skeletonOf", options, false, () => {
     if (!pose) return EMPTY;
     const { actor, modelMatrix: m } = pose;
     const rig = rigOf(actor);
     actor.pipeline.resources.scene.updateWorldTransforms();
-    const joints = rig.nodes.map((node): AuraVec3 => {
+    joints.length = rig.nodes.length;
+    rig.nodes.forEach((node, i) => {
       const w = node.transform.worldMatrix;
       const x = w[12]!, y = w[13]!, z = w[14]!;
-      return [m[0]! * x + m[4]! * y + m[8]! * z + m[12]!, m[1]! * x + m[5]! * y + m[9]! * z + m[13]!, m[2]! * x + m[6]! * y + m[10]! * z + m[14]!];
+      const joint = joints[i] ?? (joints[i] = [0, 0, 0]);
+      joint[0] = m[0]! * x + m[4]! * y + m[8]! * z + m[12]!;
+      joint[1] = m[1]! * x + m[5]! * y + m[9]! * z + m[13]!;
+      joint[2] = m[2]! * x + m[6]! * y + m[10]! * z + m[14]!;
     });
     const sink: LiveSink = createGlyphSink();
     skeletonGlyph(sink, joints, rig.parents, color, parentColor);
-    return sinkData(sink);
+    return { positions: sink.positions.map(([x, y, z]) => [x, y, z]), colors: sink.colors };
   }, (registry, refresh) => {
     const offPose = subscribeActorPose(registry, targetId, (actor, modelMatrix) => {
       pose = { actor, modelMatrix };
@@ -402,6 +412,8 @@ export function skeletonOf(app: LiveApp, target: Target, options: AuraSkeletonHe
  * const options: AuraBoxHelperOptions = { color: "#ff8800" };
  */
 export interface AuraBoxHelperOptions extends AuraLiveHelperOptions {
+  /** Measure individual submitted vertices instead of transformed local bounds. */
+  readonly bounds?: "exact" | "conservative";
   /** Line colour. Default yellow (`#ffff00`), three's `BoxHelper`. */
   readonly color?: AuraColor;
 }
@@ -476,17 +488,20 @@ function expandFromTransform(box: { min: [number, number, number]; max: [number,
  */
 export function boxOf(app: LiveApp, target: Target, options: AuraBoxHelperOptions = {}): AuraLiveHelper {
   const resolve = resolveTarget(app, target, "helpers.boxOf");
+  const worker = workerHelperBridge(app);
+  if (worker) return worker.mount({ kind: "box", target: typeof target === "string" ? target : target.id, options });
   const color = linear(options.color ?? "#ffff00");
   const instanceWorld = new Matrix4();
   const instance = new Matrix4();
   return mountLive(app, "helpers.boxOf", options, true, (itemsFor) => {
     const root = resolve();
-    if (!root || !root.visible) return EMPTY;
+    if (!root || !root.visible || !liveNodeSpec(root)) return EMPTY;
     const box = { min: [Infinity, Infinity, Infinity] as [number, number, number], max: [-Infinity, -Infinity, -Infinity] as [number, number, number], empty: true };
     {
       // `itemsFor` is absent on the mount sample and on `update()`, which run outside a frame.
       root.traverse((handle) => {
-        const deformed = handle.kind === "model" ? handle.importedAssetEvidence()?.deformedBounds : undefined;
+        if (!handle.visible || !liveNodeSpec(handle)) return;
+        const deformed = !options.bounds && handle.kind === "model" ? handle.importedAssetEvidence()?.deformedBounds : undefined;
         if (deformed) {
           expand(box, deformed.min[0], deformed.min[1], deformed.min[2]);
           expand(box, deformed.max[0], deformed.max[1], deformed.max[2]);
@@ -499,31 +514,72 @@ export function boxOf(app: LiveApp, target: Target, options: AuraBoxHelperOption
           return;
         }
         for (const item of items) {
-          const bounds = item.geometry.bounds;
+          const geometry = item.geometry instanceof Geometry ? item.geometry : undefined;
+          const bounds = options.bounds && geometry && (item.skinning || item.morphTargets)
+            ? computeSkinnedMorphTargetWeightedBounds(geometry, item.skinning, item.morphTargets, item.morphWeights)
+            : item.geometry.bounds;
           if (!bounds) continue;
-          const expandCorners = (m?: ArrayLike<number>) => {
+          const points = options.bounds === "exact" && geometry?.vertexBuffer.format.hasAttribute("position") ? geometry : undefined;
+          const include = (m: ArrayLike<number>, x: number, y: number, z: number) =>
+            expand(box, m[0]! * x + m[4]! * y + m[8]! * z + m[12]!, m[1]! * x + m[5]! * y + m[9]! * z + m[13]!, m[2]! * x + m[6]! * y + m[10]! * z + m[14]!);
+          const expandGeometry = (m: ArrayLike<number>, instanceIndex: number) => {
+            if (points) {
+              const read = (attribute: VertexAttributeSemantic, vertex: number) => {
+                const buffer = points.getAttributeBuffer(attribute);
+                const stream = points.vertexBuffer.format.streams.find(({ slot }) => slot === buffer.bufferSlot)!;
+                return buffer.getDecodedAttribute(stream.stepMode === "instance" ? Math.floor(instanceIndex / stream.divisor) : vertex, attribute);
+              };
+              const format = points.vertexBuffer.format;
+              const skin = item.skinning;
+              for (let i = 0; i < points.vertexBuffer.vertexCount; i++) {
+                const p = read("position", i);
+                let x = p[0]!, y = p[1]!, z = p[2]!;
+                item.morphTargets?.forEach((target, index) => {
+                  const delta = target.positions?.[i], weight = item.morphWeights?.[index] ?? 0;
+                  if (delta && weight) { x += delta[0] * weight; y += delta[1] * weight; z += delta[2] * weight; }
+                });
+                if (skin && format.hasAttribute("joints") && format.hasAttribute("weights")) {
+                  let u = 0, v = 0, q = 0, total = 0;
+                  const blend = (joints: "joints" | "joints1", weights: "weights" | "weights1") => {
+                    const indices = read(joints, i), palette = skin.matrices;
+                    read(weights, i).forEach((weight, slot) => {
+                      if (!weight) return;
+                      const j = 16 * Math.min(skin.jointCount - 1, Math.max(0, Math.trunc(indices[slot]!)));
+                      u += weight * (palette[j]! * x + palette[j + 4]! * y + palette[j + 8]! * z + palette[j + 12]!);
+                      v += weight * (palette[j + 1]! * x + palette[j + 5]! * y + palette[j + 9]! * z + palette[j + 13]!);
+                      q += weight * (palette[j + 2]! * x + palette[j + 6]! * y + palette[j + 10]! * z + palette[j + 14]!);
+                      total += weight;
+                    });
+                  };
+                  blend("joints", "weights");
+                  if (skin.extraInfluences && format.hasAttribute("joints1") && format.hasAttribute("weights1")) blend("joints1", "weights1");
+                  if (total > 1e-4) { x = u; y = v; z = q; }
+                }
+                include(m, x, y, z);
+              }
+              return;
+            }
             for (let corner = 0; corner < 8; corner += 1) {
               const x = (corner & 1 ? bounds.max : bounds.min)[0]!;
               const y = (corner & 2 ? bounds.max : bounds.min)[1]!;
               const z = (corner & 4 ? bounds.max : bounds.min)[2]!;
-              if (!m) expand(box, x, y, z);
-              else expand(box, m[0]! * x + m[4]! * y + m[8]! * z + m[12]!, m[1]! * x + m[5]! * y + m[9]! * z + m[13]!, m[2]! * x + m[6]! * y + m[10]! * z + m[14]!);
+              include(m, x, y, z);
             }
           };
           const transforms = item.instanceTransforms;
-          if (transforms instanceof Float32Array || Array.isArray(transforms)) {
-            for (let offset = 0; offset + 16 <= transforms.length; offset += 16) {
-              instance.fromArray(transforms, offset);
-              const m = item.modelMatrix ? instanceWorld.multiplyMatrices({ elements: item.modelMatrix }, instance) : instance;
-              expandCorners(m.elements);
-            }
-          } else {
-            expandCorners(item.modelMatrix);
+          const hasTransforms = transforms instanceof Float32Array || Array.isArray(transforms);
+          const count = hasTransforms ? Math.min(Math.floor(transforms.length / 16), item.instanceCount ?? Infinity) : item.instanceCount ?? 1;
+          for (let i = 0; i < count; i++) {
+            instanceWorld.identity();
+            if (item.modelMatrix) instanceWorld.fromArray(item.modelMatrix);
+            if (hasTransforms) instanceWorld.multiply(instance.fromArray(transforms, i * 16));
+            if (item.geometryMatrix) instanceWorld.multiply(instance.fromArray(item.geometryMatrix));
+            expandGeometry(instanceWorld.elements, i);
           }
         }
       });
     }
-    if (box.empty) {
+    if (box.empty && (root.kind === "group" || root.kind === "light")) {
       const bounds = root.bounds();
       expand(box, bounds.min[0], bounds.min[1], bounds.min[2]);
       expand(box, bounds.max[0], bounds.max[1], bounds.max[2]);
@@ -564,15 +620,6 @@ function rotateByQuat(v: AuraVec3, q: readonly [number, number, number, number])
   return [v[0] + w * tx + (y * tz - z * ty), v[1] + w * ty + (z * tx - x * tz), v[2] + w * tz + (x * ty - y * tx)];
 }
 
-/** The direction a light node shines along when the renderer has not published one (the mount rule in compiler/lights.ts). */
-function authoredLightDirection(spec: AuraLightNode, position: AuraVec3, handle: AuraRuntimeNodeHandle): AuraVec3 {
-  const aim = spec.target ?? spec.lookAt;
-  const toAim = aim && glyphNormalize([aim[0] - position[0], aim[1] - position[1], aim[2] - position[2]]);
-  if (toAim) return toAim;
-  if (spec.rotation || spec.quaternion) return glyphNormalize(rotateByQuat([0, 0, -1], handle.getWorldQuaternion())) ?? [0, -1, 0];
-  return glyphNormalize([-position[0], -position[1], -position[2]]) ?? [0, -1, 0];
-}
-
 /**
  * A light helper bound to a light node. It reads the light's kind and draws the matching glyph from
  * the values the light is rendered with: a square and aim line (directional, three's
@@ -602,6 +649,8 @@ export function lightOf(app: LiveApp, target: Target, options: AuraLightHelperOp
   if (options.size !== undefined && !(Number.isFinite(options.size) && options.size > 0)) throw new RangeError("helpers.lightOf size must be a positive finite number.");
   const unlimitedSpotLength = options.unlimitedSpotLength === "three" ? 1000 : options.unlimitedSpotLength ?? 10;
   if (!Number.isFinite(unlimitedSpotLength) || unlimitedSpotLength <= 0) throw new RangeError("helpers.lightOf unlimitedSpotLength must be a positive finite number.");
+  const worker = workerHelperBridge(app);
+  if (worker) return worker.mount({ kind: "light", target: typeof target === "string" ? target : target.id, options });
   return mountLive(app, "helpers.lightOf", options, true, () => {
     const handle = resolve();
     if (!handle) return EMPTY;
@@ -611,7 +660,7 @@ export function lightOf(app: LiveApp, target: Target, options: AuraLightHelperOp
     if (spec.kind !== "light") throw new Error(`helpers.lightOf target '${handle.id}' is a ${String((spec as { kind?: string }).kind)} node, not a light.`);
     const state = liveLightState(handle);
     const position = state?.position ?? handle.getWorldPosition();
-    const direction = state?.direction ?? authoredLightDirection(spec, position, handle);
+    const direction = state?.direction ?? productionRuntimeLightDirection(spec, position);
     const shownColor: LiveLineColor = state?.color ? [state.color[0], state.color[1], state.color[2], 1] : linear(spec.color ?? "#ffffff");
     const color = override ?? shownColor;
     const sink: LiveSink = createGlyphSink();
@@ -694,6 +743,8 @@ export interface AuraCameraHelperOptions extends AuraLiveHelperOptions {
    * the canvas aspect.
    */
   readonly camera?: AuraCameraHelperPose | AuraCameraHelperMatrix | (() => AuraCameraHelperPose | AuraCameraHelperMatrix | undefined);
+  /** Aspect of a subviewport when following the presented camera. */
+  readonly aspect?: number | (() => number);
   /** Frustum edge colour. Default `#ffaa00`. */
   readonly color?: AuraColor;
   /** Colour of the lines from the eye to the near plane. Default `#ff0000`. */
@@ -727,6 +778,12 @@ export interface AuraCameraHelperOptions extends AuraLiveHelperOptions {
  * });
  */
 export function cameraOf(app: LiveApp & Pick<AuraApp, "camera" | "canvas">, options: AuraCameraHelperOptions = {}): AuraLiveHelper {
+  const worker = workerHelperBridge(app);
+  if (worker) {
+    if (options.camera || typeof options.aspect === "function") throw new Error("Worker camera helpers require a presented camera and a numeric aspect override.");
+    const { aspect, ...style } = options;
+    return worker.mount({ kind: "camera", options: style, ...(aspect === undefined ? {} : { aspect }) });
+  }
   const colors = {
     frustum: linear(options.color ?? "#ffaa00"),
     cone: linear(options.coneColor ?? "#ff0000"),
@@ -741,7 +798,8 @@ export function cameraOf(app: LiveApp & Pick<AuraApp, "camera" | "canvas">, opti
     const presented = app.camera?.presented();
     if (!presented) return undefined;
     const canvas = app.canvas;
-    const aspect = canvas && canvas.height > 0 ? canvas.width / canvas.height : 1;
+    const aspect = (typeof options.aspect === "function" ? options.aspect() : options.aspect)
+      ?? (canvas && canvas.height > 0 ? canvas.width / canvas.height : 1);
     return { ...presented, aspect };
   };
   return mountLive(app, "helpers.cameraOf", options, true, () => {

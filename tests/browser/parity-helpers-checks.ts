@@ -101,6 +101,13 @@ declare global {
       gizmoStart(backend: "webgl2" | "webgpu"): Promise<GizmoStart>;
       gizmoSettle(): Promise<void>;
       gizmoFinish(): Promise<CaseResult>;
+      gizmoKeyboardCapture(backend: "webgl2" | "webgpu"): Promise<{
+        readonly axes: readonly { readonly dot: number; readonly radiusError: number }[];
+        readonly plain: number;
+        readonly composited: number;
+        readonly hidden: number;
+        readonly removed: boolean;
+      }>;
     };
   }
 }
@@ -338,6 +345,29 @@ export function defineHelperTests(backend: Backend): void {
       expect(m.removedFromDocument).toBe(true);
     });
 
+    for (const deviceScaleFactor of [1, 2]) {
+      test(`R187-784 keyboard gizmo and opt-in capture at DPR ${deviceScaleFactor}`, async ({ browser }) => {
+        const page = await browser.newPage({ deviceScaleFactor });
+        try {
+          await page.goto(`${server.origin}/tests/browser/parity-helpers-harness.html?a3d-cold-start-look=0`, { waitUntil: "domcontentloaded" });
+          await page.waitForFunction(() => window.__S07B_HELPERS__ !== undefined, undefined, { timeout: 120_000 });
+          const result = await page.evaluate((requested) => window.__S07B_HELPERS__!.gizmoKeyboardCapture(requested), backend);
+          const output = join("tests", "reports", "parity-helpers-stream-e");
+          mkdirSync(output, { recursive: true });
+          writeFileSync(join(output, `${backend}-gizmo-dpr${deviceScaleFactor}.json`), `${JSON.stringify(result, null, 2)}\n`);
+          expect(result.axes).toHaveLength(6);
+          for (const axis of result.axes) {
+            expect(axis.dot).toBeGreaterThan(0.999);
+            expect(axis.radiusError).toBeLessThan(1e-5);
+          }
+          expect(result.plain).toBe(0);
+          expect(result.composited).toBeGreaterThan(100);
+          expect(result.hidden).toBe(result.plain);
+          expect(result.removed).toBe(true);
+        } finally { await page.context().close(); }
+      });
+    }
+
     test("directional, hemisphere and rect light helpers draw in the light's colour and follow the light", async ({ page }) => {
       const { frames, m } = await run(page, server.origin, "lights", backend);
       const first = frames.first!, second = frames.second!;
@@ -459,6 +489,8 @@ export function defineHelperTests(backend: Backend): void {
       expect(m.handSpread, "the Run clip moves the hand").toBeGreaterThan(0.15);
       expect(m.handErrorMax).toBeLessThan(1e-4);
       expect(m.handErrorAfterMove).toBeLessThan(1e-4);
+      expect(m.crossFadeIkError).toBeLessThan(1e-4);
+      expect(m.hiddenModelSegments).toBe(0);
       // Moving the model moves the skeleton by the same amount.
       // Moving the model 0.9 along x moves the skeleton with it (the pose advances one frame between the
       // two captures, so the box edges differ by the move plus a limb swing); its height stays the model's.

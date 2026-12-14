@@ -8,6 +8,7 @@
 // after the first frame unless the segment count outgrows the buffer or the stroke switches layouts.
 
 import type { AuraVec3 } from "../agent-api/nodes/types.js";
+import type { RenderItem } from "@aura3d/rendering";
 
 /** Linear RGBA per line vertex. */
 export type LiveLineColor = readonly [number, number, number, number];
@@ -124,7 +125,7 @@ export function publishActorPose(registry: object | undefined, actor: ActorPoseS
 // ── Frame collection ────────────────────────────────────────────────────────
 
 /** One submitted draw of a node, as the bounding-box helper reads it. */
-export interface LiveRenderItem {
+export interface LiveRenderItem extends Pick<RenderItem, "geometryMatrix" | "instanceCount" | "skinning" | "morphTargets" | "morphWeights"> {
   readonly geometry: { readonly bounds?: { readonly min: ArrayLike<number>; readonly max: ArrayLike<number> } };
   readonly modelMatrix?: ArrayLike<number>;
   /** Present on an instanced draw: the geometry is repeated under each instance matrix. */

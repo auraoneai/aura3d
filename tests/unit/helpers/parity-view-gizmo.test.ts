@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { helpers } from "../../../packages/engine/src/agent-api/index.js";
-import { projectViewGizmoAxes, viewGizmoPose } from "../../../packages/engine/src/agent-api/nodes/viewGizmo.js";
+import { createViewGizmoController, projectViewGizmoAxes, viewGizmoKey, viewGizmoPose } from "../../../packages/engine/src/agent-api/nodes/viewGizmo.js";
 import { createOrbitRig } from "../../../packages/engine/src/agent-api/camera/rigs/orbit.js";
 import type { AuraApp, AuraVec3 } from "../../../packages/engine/src/agent-api/nodes/types.js";
 import type { AuraCameraPose } from "../../../packages/engine/src/contracts/camera.js";
@@ -28,6 +28,20 @@ function fakeApp(initial: Partial<AuraCameraPose> = {}, rig: unknown = { id: "st
 const length = (v: AuraVec3) => Math.hypot(v[0], v[1], v[2]);
 
 describe("view gizmo projection", () => {
+  it("R187-784 selects every signed keyboard axis from the presented worker pose", () => {
+    const { app, pose } = fakeApp();
+    const presented: AuraCameraPose = { ...pose(), position: [10, 5, 4], target: [10, 0, 4] };
+    const controller = createViewGizmoController(app, { duration: 0 }, () => presented);
+    for (const [index, key] of ["x", "y", "z"].entries()) for (const shift of [false, true]) {
+      controller.snapTo(viewGizmoKey(key, shift)!);
+      const offset = pose().position.map((value, i) => value - presented.target[i]!);
+      expect(length(offset as unknown as AuraVec3)).toBe(5);
+      expect(offset[index]).toBe(shift ? -5 : 5);
+      expect(pose().target).toEqual(presented.target);
+    }
+    expect(viewGizmoKey("Escape", false)).toBeUndefined();
+    controller.dispose();
+  });
   it("places each axis end where that world axis points on screen", () => {
     const points = projectViewGizmoAxes({ position: [0, 0, 5], target: [0, 0, 0] }, 100);
     const at = (axis: string) => points.find((point) => point.axis === axis)!;

@@ -11,6 +11,7 @@
 import type { AuraCameraPose } from "../../contracts/camera.js";
 import { subscribeFrameCollected } from "../../contracts/liveLines.js";
 import type { AuraApp, AuraColor, AuraVec3 } from "./types.js";
+import { workerHelperBridge } from "./workerHelpers.js";
 
 /** One end of a world axis. */
 export type AuraViewGizmoAxis = "+x" | "-x" | "+y" | "-y" | "+z" | "-z";
@@ -188,7 +189,7 @@ type AngleRig = { setAngles(yawDeg: number, pitchDeg: number): void; reset?(pose
  *   if (event.key === "1") controller.snapTo("+z"); // front view
  * });
  */
-export function createViewGizmoController(app: GizmoApp, options: AuraViewGizmoControllerOptions = {}): AuraViewGizmoController {
+export function createViewGizmoController(app: GizmoApp, options: AuraViewGizmoControllerOptions = {}, readPose?: () => AuraCameraPose | undefined): AuraViewGizmoController {
   const camera = app.camera;
   if (!camera || typeof camera.presented !== "function") throw new Error("The view gizmo requires app.camera.");
   const duration = options.duration ?? 0.4;
@@ -221,10 +222,10 @@ export function createViewGizmoController(app: GizmoApp, options: AuraViewGizmoC
     get animating() { return animation !== undefined; },
     get disposed() { return closed; },
     axes(size) {
-      return projectViewGizmoAxes(camera.presented(), size);
+      return projectViewGizmoAxes(readPose?.() ?? camera.presented(), size);
     },
     pick(x, y, size) {
-      const points = projectViewGizmoAxes(camera.presented(), size);
+      const points = projectViewGizmoAxes(readPose?.() ?? camera.presented(), size);
       for (let i = points.length - 1; i >= 0; i -= 1) {
         const point = points[i]!;
         if (Math.hypot(x - point.x, y - point.y) <= point.radius) return point.axis;
@@ -233,7 +234,7 @@ export function createViewGizmoController(app: GizmoApp, options: AuraViewGizmoC
     },
     snapTo(axis) {
       if (closed) throw new Error("The view gizmo has been disposed.");
-      const presented = camera.presented();
+      const presented = readPose?.() ?? camera.presented();
       const authored = typeof options.target === "function" ? options.target() : options.target;
       const target: AuraVec3 = authored ?? presented.target;
       const goal = viewGizmoPose(axis, presented, target);
@@ -314,6 +315,14 @@ export interface AuraViewGizmo extends AuraViewGizmoController {
   /** Redraw now. Rendered frames redraw on their own when the camera or the layout changed. */
   update(): void;
   setVisible(visible: boolean): void;
+  /** Capture PNG with this gizmo composited (ordinary app screenshots stay unchanged). */
+  capture(): Promise<Blob>;
+}
+
+export function viewGizmoKey(key: string, shift: boolean): AuraViewGizmoAxis | undefined {
+  const axis = key.toLowerCase();
+  if (axis === "x" || axis === "y" || axis === "z") return shift ? `-${axis}` : `+${axis}`;
+  return undefined;
 }
 
 function cssColor(color: AuraColor | undefined, fallback: string): string {
@@ -338,7 +347,7 @@ function cssColor(color: AuraColor | undefined, fallback: string): string {
  * const gizmo = helpers.viewGizmo(app, { corner: "top-right", size: 96 });
  * gizmo.snapTo("+y"); // the same camera move a click on the Y disc makes
  */
-export function viewGizmo(app: GizmoApp & Pick<AuraApp, "canvas" | "nodes">, options: AuraViewGizmoOptions = {}): AuraViewGizmo {
+export function viewGizmo(app: GizmoApp & Pick<AuraApp, "canvas" | "nodes"> & Partial<Pick<AuraApp, "capture" | "screenshot" | "screenshotAsync">>, options: AuraViewGizmoOptions = {}): AuraViewGizmo {
   const host = app.canvas;
   if (!host || typeof document === "undefined" || !host.parentNode) throw new Error("helpers.viewGizmo requires an app canvas that is in the document.");
   const size = options.size ?? 128;
@@ -346,7 +355,8 @@ export function viewGizmo(app: GizmoApp & Pick<AuraApp, "canvas" | "nodes">, opt
   if (!Number.isFinite(size) || size < 16) throw new RangeError("helpers.viewGizmo size must be a finite number of at least 16 CSS pixels.");
   if (!Number.isFinite(margin)) throw new RangeError("helpers.viewGizmo margin must be finite.");
   const corner = options.corner ?? "bottom-right";
-  const controller = createViewGizmoController(app, options);
+  const worker = workerHelperBridge(app);
+  const controller = createViewGizmoController(app, options, worker?.camera);
   const colors = { x: cssColor(options.colors?.x, "#ff3653"), y: cssColor(options.colors?.y, "#8adb00"), z: cssColor(options.colors?.z, "#2c8fff") };
   const labels = { x: options.labels?.x ?? "X", y: options.labels?.y ?? "Y", z: options.labels?.z ?? "Z" };
   const interactive = options.interactive !== false;
@@ -431,13 +441,22 @@ export function viewGizmo(app: GizmoApp & Pick<AuraApp, "canvas" | "nodes">, opt
     const [x, y] = local(event);
     element.style.cursor = controller.pick(x, y, size) ? "pointer" : "default";
   };
+  const onKey = (event: KeyboardEvent): void => {
+    if (event.ctrlKey || event.altKey || event.metaKey) return;
+    const axis = viewGizmoKey(event.key, event.shiftKey);
+    if (axis) { event.preventDefault(); controller.snapTo(axis); }
+  };
   if (interactive) {
+    element.tabIndex = 0;
+    element.setAttribute("aria-keyshortcuts", "X Y Z Shift+X Shift+Y Shift+Z");
     element.addEventListener("click", onClick);
     element.addEventListener("pointermove", onMove);
+    element.addEventListener("keydown", onKey);
   }
   // Redraw once the frame's camera is final; `onFrame` covers apps that are not rendering 3D content.
   const offCollected = subscribeFrameCollected(app.nodes, draw);
   const offFrame = app.onFrame(draw);
+  const offWorker = worker?.observeCamera(draw);
   draw();
 
   return {
@@ -458,14 +477,41 @@ export function viewGizmo(app: GizmoApp & Pick<AuraApp, "canvas" | "nodes">, opt
       signature = "";
       draw();
     },
+    async capture() {
+      if (closed) throw new Error("helpers.viewGizmo has been disposed.");
+      const captured = await app.capture?.({ type: "png-blob" });
+      const shot = captured ? undefined : app.screenshotAsync ? await app.screenshotAsync() : app.screenshot?.();
+      if (!captured && !shot) throw new Error("helpers.viewGizmo capture requires an app screenshot surface.");
+      const blob = captured instanceof Blob ? captured : shot ? await (await fetch(shot.dataUrl)).blob() : undefined;
+      if ((!shown || closed) && blob) return blob;
+      const image = blob ? await createImageBitmap(blob) : captured as ImageBitmap;
+      try {
+        draw();
+        const output = document.createElement("canvas");
+        output.width = image.width; output.height = image.height;
+        const ctx = output.getContext("2d");
+        if (!ctx) throw new Error("helpers.viewGizmo capture requires a 2D canvas.");
+        ctx.drawImage(image, 0, 0);
+        const rect = host.getBoundingClientRect();
+        if (shown && !closed && rect.width > 0 && rect.height > 0) {
+          const overlay = element.getBoundingClientRect();
+          const x = image.width / rect.width, y = image.height / rect.height;
+          ctx.drawImage(element, (overlay.left - rect.left) * x, (overlay.top - rect.top) * y, overlay.width * x, overlay.height * y);
+        }
+        return await new Promise<Blob>((resolve, reject) => output.toBlob((result) =>
+          result ? resolve(result) : reject(new Error("Could not encode gizmo capture.")), "image/png"));
+      } finally { image.close(); }
+    },
     dispose() {
       if (closed) return;
       closed = true;
       offCollected();
       offFrame();
+      offWorker?.();
       controller.dispose();
       element.removeEventListener("click", onClick);
       element.removeEventListener("pointermove", onMove);
+      element.removeEventListener("keydown", onKey);
       element.remove();
     }
   };

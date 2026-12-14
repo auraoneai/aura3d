@@ -3,12 +3,15 @@ import "../../../packages/rendering/src/lanes/prd01.js";
 import { Renderer, type RenderSource } from "../../../packages/rendering/src/Renderer.js";
 import { createTrustedQrFlags } from "../../../packages/rendering/src/contracts/core.js";
 import { createWorkerRenderer, installWorkerRenderer } from "../../../packages/engine/src/agent-api/app/workerRuntime.js";
+import { publishActorPose, type ActorPoseNode } from "../../../packages/engine/src/contracts/liveLines.js";
 import type { AuraWorkerEndpoint, AuraWorkerHostEndpoint, AuraWorkerRequest, AuraWorkerResponse } from "../../../packages/engine/src/agent-api/app/workerProtocol.js";
 import { realCompilerImpl, type MountSceneCompileContext } from "../../../packages/engine/src/agent-api/compiler/compileScene.js";
 import { createSceneLabelLayer, worldLabelsFromSnapshot } from "../../../packages/engine/src/agent-api/compiler/labels.js";
 import { createProductionRuntimePostprocess } from "../../../packages/engine/src/agent-api/compiler/postprocess.js";
 import { effects } from "../../../packages/engine/src/agent-api/nodes/effects.composite.js";
 import { labels } from "../../../packages/engine/src/agent-api/nodes/labels.js";
+import { lights } from "../../../packages/engine/src/agent-api/nodes/lights.js";
+import { group } from "../../../packages/engine/src/agent-api/nodes/groups.js";
 import { material } from "../../../packages/engine/src/agent-api/nodes/material.js";
 import { primitives } from "../../../packages/engine/src/agent-api/nodes/primitives.js";
 import { scene } from "../../../packages/engine/src/agent-api/nodes/scene.js";
@@ -125,7 +128,8 @@ describe("production compiler with an offscreen worker canvas", () => {
     const canvas = new FakeOffscreenCanvas(8, 8);
     const hostTexture = texture.data({ width: 1, height: 1, data: Uint8Array.of(1, 2, 3, 255) });
     const snapshot = (name: string): AuraSceneSnapshot => scene()
-      .add(primitives.box({ name, material: material.pbr({ texture: hostTexture }) }))
+      .add(primitives.box({ name, material: material.pbr({ texture: hostTexture }) }).runtime({ id: "box" }))
+      .add(group("rig", [lights.directional({ position: [0, 2, 0], target: [0, 0, 0] }).runtime({ id: "sun" })]).runtime({ id: "rig" }))
       .add(labels.billboard("DOM only"))
       .add(effects.depthOfField({ focusDistance: 3, maxBlur: 6 })).toJSON();
     const app = createWorkerRenderer({ canvas: offscreen(canvas), worker: host as unknown as AuraWorkerHostEndpoint,
@@ -151,6 +155,72 @@ describe("production compiler with an offscreen worker canvas", () => {
 
       await app.resize({ width: 20, height: 10, pixelRatio: 2 });
       expect(await app.step(0.016, 2)).toMatchObject({ width: 40, height: 20 });
+      await app.patch!([
+        { app: "helpers.camera", args: [true] },
+        { app: "helpers.set", args: ["frustum", { kind: "camera", aspect: 2, options: {} }] },
+        { app: "helpers.set", args: ["sun-lines", { kind: "light", target: "sun", options: {} }] },
+        { app: "helpers.set", args: ["bounds", { kind: "box", target: "box", options: { bounds: "exact" } }] },
+        { app: "helpers.set", args: ["bones", { kind: "skeleton", target: "box", options: {} }] },
+        { camera: { mode: "perspective", position: [0, 0, 5], target: [0, 0, 0], fov: 90, near: 1, far: 3 } }
+      ]);
+      const perspective = (await app.step(0.016, 2.1)).helperFrame!;
+      expect(perspective.camera).toMatchObject({ position: [0, 0, 5], fov: 90 });
+      const corners = new Set(perspective.helpers!.find(([id]) => id === "frustum")![1].map(point => point.map(v => v.toFixed(4)).join(",")));
+      for (const [x, y, z] of [[2, 1, 4], [6, 3, 2]]) {
+        for (const sx of [-1, 1]) for (const sy of [-1, 1]) {
+          expect(corners.has([sx * x!, sy * y!, z].map(v => v!.toFixed(4)).join(","))).toBe(true);
+        }
+      }
+      expect(perspective.helpers!.find(([id]) => id === "sun-lines")![1].slice(-2)).toEqual([[0, 2, 0], [0, 0, 0]]);
+      expect(perspective.helpers!.find(([id]) => id === "bounds")![1]).toHaveLength(24);
+      await app.patch!([{ camera: { mode: "perspective", position: [0, 0, 5], target: [0, 0, 0], fov: 60, near: 1, far: 3 } }]);
+      const zoom = (await app.step(0.016, 2.15)).helperFrame!;
+      const zoomCorners = new Set(zoom.helpers!.find(([id]) => id === "frustum")![1].map(point => point.map(v => v.toFixed(4)).join(",")));
+      for (const [depth, z] of [[1, 4], [3, 2]]) for (const sx of [-1, 1]) for (const sy of [-1, 1]) {
+        const y = depth! / Math.sqrt(3);
+        expect(zoomCorners.has([sx * 2 * y, sy * y, z!].map(v => v.toFixed(4)).join(","))).toBe(true);
+      }
+      const rootMatrix = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
+      const jointMatrix = [...rootMatrix];
+      jointMatrix[13] = 2;
+      const root = { name: "root", parent: null, userData: { gltfNodeIndex: 0 }, transform: { worldMatrix: rootMatrix } };
+      const joint = { name: "joint", parent: root, userData: { gltfNodeIndex: 1 }, transform: { worldMatrix: jointMatrix } };
+      const nodes = (compile.mock.calls[0]![1] as MountSceneCompileContext).runtimeNodes!;
+      publishActorPose(nodes, {
+        id: "box",
+        pipeline: { asset: { skins: [{ joints: [0, 1] }] }, resources: {
+          scene: { traverse: (visit: (node: ActorPoseNode) => void) => { visit(root); visit(joint); }, updateWorldTransforms() {} }
+        } }
+      }, rootMatrix);
+      await app.resize({ width: 10, height: 20, pixelRatio: 1 });
+      await app.patch!([
+        { id: "rig", call: "setPosition", args: [3, 0, 0] },
+        { camera: { mode: "orthographic", position: [0, 0, 5], target: [0, 0, 0], orthographicSize: 1, near: 1, far: 3 } }
+      ]);
+      const orthographic = (await app.step(0.016, 2.2)).helperFrame!;
+      expect(orthographic.camera?.orthographicSize).toBe(1);
+      const ortho = new Set(orthographic.helpers!.find(([id]) => id === "frustum")![1].map(point => point.map(v => v.toFixed(4)).join(",")));
+      for (const z of [2, 4]) for (const x of [-2, 2]) for (const y of [-1, 1]) {
+        expect(ortho.has([x, y, z].map(v => v.toFixed(4)).join(","))).toBe(true);
+      }
+      expect(orthographic.helpers!.find(([id]) => id === "sun-lines")![1][8]).toEqual([3, 2, 0]);
+      expect(orthographic.helpers).toEqual(expect.arrayContaining([["bones", [[0, 2, 0], [0, 0, 0]]]]));
+      await app.patch!([{ id: "sun", call: "setLight", args: [{ direction: [1, 0, 0] }, { transitionSeconds: 0.1 }] }]);
+      for (const time of [2.22, 2.26, 2.29]) {
+        const lit = (await app.step(0.016, time)).helperFrame!;
+        const [start, end] = lit.helpers!.find(([id]) => id === "sun-lines")![1].slice(-2);
+        const aim = end!.map((value, i) => value - start![i]!);
+        const input = vi.mocked(renderers[0]!.renderAsync).mock.lastCall![0] as RenderSource;
+        const direction = [...input.collectedLights!].find(light => light.kind === "directional")!.direction;
+        const dot = aim.reduce((sum, value, i) => sum + value * direction[i]!, 0) / (Math.hypot(...aim) * Math.hypot(...direction));
+        expect(dot, JSON.stringify({ aim, direction, lights: [...input.collectedLights!].map(light => ({ position: light.position, direction: light.direction })) })).toBeGreaterThan(0.999);
+      }
+      await app.patch!([{ id: "rig", set: "visible", value: false }, { id: "box", set: "visible", value: false }, { app: "helpers.set", args: ["bounds"] }]);
+      const hidden = (await app.step(0.016, 2.3)).helperFrame!;
+      expect(hidden.helpers).toEqual(expect.arrayContaining([["sun-lines", []]]));
+      expect(hidden.helpers).toEqual(expect.arrayContaining([["bones", []]]));
+      expect(hidden.helpers?.find(([id]) => id === "bounds")).toBeUndefined();
+      await app.resize({ width: 20, height: 10, pixelRatio: 2 });
       await app.setScene(snapshot("second"));
       expect(compile).toHaveBeenCalledTimes(2);
       expect(copy.texture.disposed).toBe(true);

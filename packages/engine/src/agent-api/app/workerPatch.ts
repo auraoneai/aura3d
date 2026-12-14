@@ -63,7 +63,7 @@ export const WORKER_APP_CALLS = [
   "effects.registerPreset", "effects.setRuntime", "effects.clear",
   // `app.lighting`: the environment term (scale, yaw, runtime swap) and probe / irradiance refresh requests.
   "lighting.setEnvironmentIntensity", "lighting.setEnvironmentRotation", "lighting.setEnvironment",
-  "lighting.updateProbe", "lighting.rebakeIrradiance"
+  "lighting.updateProbe", "lighting.rebakeIrradiance", "helpers.set", "helpers.camera", "helpers.update", "helpers.visible"
 ] as const;
 export type AuraWorkerAppCall = (typeof WORKER_APP_CALLS)[number];
 const WORKER_APP_CALL_SET = new Set<string>(WORKER_APP_CALLS);

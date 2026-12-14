@@ -215,6 +215,7 @@ export interface AuraWorkerFrameResult {
    * `label` overlays on the host thread.
    */
   readonly viewProjection?: Float32Array | readonly number[];
+  readonly helperFrame?: import("../nodes/workerHelpers.js").WorkerHelperFrame;
 }
 
 /**
