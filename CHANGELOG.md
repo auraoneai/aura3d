@@ -6,7 +6,7 @@ Public claims and release wording are governed by `docs/project/product-studio-c
 
 ## 6.0.0 (unreleased)
 
-A major release for one deliberate default change: the visual capabilities added in 5.8 and 5.9 are **opt-out, not opt-in**. An unchanged app, a `createGame` game, a `looks.preset(...)` scene and a plain `createAuraApp` scene all get them on capable hardware. Content a scene carries (a transmissive material, a runtime decal, a glTF LOD chain) is used without a flag. Public types change additively only (`effects` on `createAuraApp` / `createGame`, `diagnostics().visualDefaults`, two optional fields on the runtime quality ladder).
+A major release for one deliberate default change: the visual capabilities added in 5.8 and 5.9 are **opt-out, not opt-in**. An unchanged app, a `createGame` game, a `looks.preset(...)` scene and a plain `createAuraApp` scene all get them on capable hardware. Content a scene carries (a transmissive material, a runtime decal, a glTF LOD chain) is used without a flag. Public types change additively only (`effects` on `createAuraApp` / `createGame` with `bloom` and `grade` keys, `diagnostics().visualDefaults`, two optional fields on the runtime quality ladder, `medianMs` on governor decisions).
 
 ### Breaking changes in 6.0
 
@@ -15,19 +15,28 @@ Every default that changed, with the opt-out that restores the 5.9 picture. An e
 - **Readiness means a complete frame.** `app.readiness({ stage: "first-frame" })`, `game.ready()` and the page-level route marker (`data-aura3d-ready`, `window.__AURA3D_ROUTE_READY__`) settle only after a frame with no draws pending on shader compilation, capped at 15 s. In 5.9, a cold shader cache could publish ready over a black canvas (Bank Shot). Code that read the marker as "mount finished" should await `app.ready()` instead.
 | Feature | 5.9.1 default | 6.0 default | Opt-out (restores 5.9) |
 | --- | --- | --- | --- |
-| Screen-space ambient occlusion (GTAO, post stage S2; intensity 0.6, radius 0.5 m) | Off unless `effects.ambientOcclusion()` or a look | On from the `medium` tier (2 directions, half resolution), `high` (4 directions, half resolution), `ultra` (full resolution, temporal). Off on `low` and `quality: "safe-basic"` | `effects: { ambientOcclusion: false }` |
-| Screen-space reflections (S3; intensity 0.35, roughness 0.3) | Off unless `effects.screenSpaceReflections()` | On from the `high` tier | `effects: { screenSpaceReflections: false }` |
+| Screen-space ambient occlusion (GTAO, post stage S2; intensity 1, falloff 0.7, radius = camera-to-target distance x 0.08, clamped 0.4-3 m) | Off unless `effects.ambientOcclusion()` or a look | On from the `medium` tier (2 directions, half resolution), `high` (4 directions, half resolution), `ultra` (full resolution, temporal). Off on `low` and `quality: "safe-basic"` | `effects: { ambientOcclusion: false }` |
+| Screen-space reflections (S3; intensity 0.6, roughness hint = median roughness of the scene's glossy surfaces, 0.05-0.3) | Off unless `effects.screenSpaceReflections()` | On from the `high` tier in scenes with a glossy surface (a decoded GLB or authored material with roughness <= 0.35, or metallic >= 0.5 with roughness <= 0.5); matte-only scenes get no SSR | `effects: { screenSpaceReflections: false }` |
 | Contact-hardening (PCSS) sun shadows on `material.pbr` receivers (`lightSize` 0.05) | Off unless `shadow: { contactHardening: true }` | On from the `high` tier for a shadowed directional sun with a soft filter | `effects: { contactHardeningShadows: false }`, or `shadow: { contactHardening: false }` on the light |
-| Plain-scene direct path (`quality: "auto"`) | A scene with no post effect drew straight to the canvas | Takes the HDR target, because AO / SSR are post stages | `effects: false` (or `quality: "safe-basic"`) |
+| HDR bloom (threshold 1, knee 0.35, intensity 0.3, scatter 0.65) | Only from the look or an authored node | On from the `medium` tier when neither the scene nor its look/`output.preset` authors bloom; off under `output.toneMapping: "none"`/`"linear"` or an output LUT | `effects: { bloom: false }` |
+| Filmic grade (contrast 1.1, saturation 1.05, vibrance 0.15) and vignette 0.2 | Only from the look or an authored node | On from the `medium` tier when neither the scene nor its look authors a colour grade (the vignette only when none is authored); same display-referred exception as bloom | `effects: { grade: false }` |
+| Plain-scene direct path (`quality: "auto"`) | A scene with no post effect drew straight to the canvas | Takes the HDR target, because the defaults are post stages | `effects: false` (or `quality: "safe-basic"`) |
 | Physical transmission, volume and dispersion (`A3D_QR_MATERIALS_TRANSMISSION`) | Only for scenes using `material.studioGlass` | Any material with `transmission > 0` (`material.pbr`, `material.glass`, glTF `KHR_materials_transmission` / `_volume` / `_dispersion`) | `qualityRebuild: { flags: { A3D_QR_MATERIALS_TRANSMISSION: false } }` or `?a3d-qr=-materials.transmission` |
 | Runtime decals (`A3D_QR_VFX_DECALS`): `app.effects.decal()`, preset `decal` layers | Dropped silently | Drawn | `qualityRebuild: { flags: { A3D_QR_VFX_DECALS: false } }` |
 | glTF `MSFT_lod` chains (`A3D_QR_ASSETS_LOD`) | LOD0 only | Distance LOD with dither fade | `qualityRebuild: { flags: { A3D_QR_ASSETS_LOD: false } }` |
 
-`effects: false` turns all three visual defaults off at once. The quality tier is `renderer.quality` when the app names one, otherwise `medium` on a coarse pointer and `high` elsewhere. `compat: { post: "3.0" }` apps get no visual defaults (the legacy chain has no tier gating).
+`effects: false` turns all five visual defaults off at once. `?aura3d-defaults=off` (or `?aura3d-defaults=-ao,-ssr,-ch,-bloom,-grade` for some) turns them off for one page load, for a same-build A/B; it can only turn defaults off and is reported as `visualDefaults.queryOff`. An authored or look-supplied stage always replaces the default one, so a game that already authors AO, SSR, bloom and grade only gains contact-hardening shadows; `visualDefaults.contentOff` names each default the scene's own content replaced or did not need. The quality tier is `renderer.quality` when the app names one, otherwise `medium` on a coarse pointer and `high` elsewhere. `compat: { post: "3.0" }` apps get no visual defaults (the legacy chain has no tier gating).
 
 ### Runtime quality governor
 
-On `quality: "auto"` the governor (`A3D_QR_TIERS_GOVERNOR`) steps the defaults down only after a measured frame-budget overrun, most expensive first: rung 1 drops default contact hardening, rung 2 caps post at `medium` (SSR off, GTAO at 2 directions), rung 3 renders at 0.85 scale, rung 4 halves the shadow map and drops the default AO. It steps back up after 8 s under budget. An authored effect is never removed by this step-down beyond its existing post-tier gate. `app.diagnostics().visualDefaults` reports `{ tier, enabled, optedOut, tierOff, steppedDown }` live.
+On `quality: "auto"` the governor (`A3D_QR_TIERS_GOVERNOR`) steps the defaults down only after a **sustained** frame-budget overrun, most expensive first: rung 1 drops default contact hardening, rung 2 caps post at `medium` (SSR off, GTAO at 2 directions), rung 3 renders at 0.85 scale, rung 4 halves the shadow map and drops the default AO. An authored effect is never removed by this step-down beyond its existing post-tier gate, and an app that names `renderer.quality` is not governed.
+
+- **Budget:** the app's target frame time (`renderer.targetFrameRate`, default 60 fps = 16.67 ms). Overrun = the frame time of the last 90 presented frames (mean after dropping the slowest 5%) above target x 1.15 (19.2 ms at 60 fps, a ~15% frame-rate drop to 52 fps), evaluated every 15 frames; not the median, because vsync quantises frames to 16.7 / 33.3 ms and a 46 fps route (Cross Hop) has a 16.7 ms median; a step down needs that on every evaluation for 3 s, and 3 s since the previous step.
+- **Not overrun:** the first 2 s / 90 frames after mount, shader-compile frames, and stalls over 100 ms (tab switch, asset decode; a stall restarts the 3 s window). Isolated hitches fall in the dropped 5%.
+- **Recovery:** frame time within target x 1.05 and p90 under the threshold for 10 s steps one rung back up. A vsync-locked rAF cannot show headroom, so a step up is a probe: an overrun within 12 s locks the ceiling (60 s, then for the session).
+- **Fixed in 6.0:** the old rule (p95 of 120 frames over budget on three windows) tripped on ordinary vsync jitter, so routes holding 58-60 fps (Aura Slam, Apex Overdrive, Thermal Drift, Aura FC, Ramayan) stepped the defaults down on capable machines and never stepped back up (the step up needed p95 < 13.3 ms). Frames presented through `app.step()` with `autoStart: false`, and asynchronously presented WebGPU frames, were never offered to the governor at all, so games driving their own loop (Shadowstep Gauntlet) were never governed.
+
+`app.diagnostics().visualDefaults` reports `{ tier, enabled, optedOut, tierOff, queryOff, query, contentOff, steppedDown, governor: { rung, decisions, stats } }` live.
 
 ### Content that now activates on its own
 
@@ -36,7 +45,8 @@ Displacement, alpha and light maps, glTF clearcoat, sheen, iridescence, anisotro
 ### Not changed
 
 - Temporal anti-aliasing stays tier-driven (MSAA on `medium`/`high`, TAA on `ultra`): moving `high` to TAA is open design work (CCR-03-4), ghosts on fast game motion, and has no native WebGPU stage.
-- Bloom, colour grade, vignette, grain and depth of field stay with the look that implies them (`looks.preset(...)`, `output.preset`); a plain scene gets none.
+- Grain and depth of field stay with the look that implies them (`looks.preset(...)`, `output.preset`).
+- SSR still reads one roughness for the whole frame (the forward pass writes no per-pixel roughness; `POST_SSR_MATERIAL_INPUTS_UNAVAILABLE`). The default therefore runs only in scenes with a glossy surface, with that surface's roughness as the hint; a per-pixel material mask needs a forward-pass roughness output on both backends.
 - Worker-rendered apps (`worker: { createWorker }`) keep the 5.9 behaviour for now.
 - No package version changes in this entry.
 

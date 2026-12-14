@@ -4,7 +4,7 @@ import { webgpuCustomShaderGap } from "./webgpuCustomShaderGap.js";
 import type { AuraBackend, AuraCreateAppRendererOptions, AuraLightNode, AuraMaterialSpec, AuraModelNode, AuraRendererDiagnosticReport, AuraRuntimeNodeRegistry, AuraSceneNode, AuraSceneSnapshot, AuraVec3, ProductionRuntimeActorEntry, ProductionRuntimePrimitiveEntry, WebGLSceneRenderer } from "../nodes/types.js";
 import { colorToAcesInputClearColor, colorToClearColor, colorToLinearRgb, colorToLinearRgba, colorToNeutralInputClearColor } from "../colorUtils.js";
 import { configureBloomFusionDevice, decodedModelDirectPathBlockers, plainLookMaterialBlockers, isAutoDirectRenderPath, isDirectRenderPath, isFusedBloomPasses, recordCanvasContextMsaa, recordDecodedDirectPathBlockers, resolveCanvasAntialias, type BloomFusionDevice } from "../app/renderPath.js";
-import { visualDefaultsFor } from "../app/visualDefaults.js";
+import { recordSceneGlossiness, sceneGlossinessOf, visualDefaultsFor } from "../app/visualDefaults.js";
 import { createAssetProvenance, formatSkippedInlineModelWarning, isBridgeLoadableModelAsset } from "../diagnostics.js";
 import { sanitizeDiagnosticText } from "../sanitizeDiagnostics.js";
 import { groups } from "../nodes/groups.js";
@@ -1205,6 +1205,19 @@ export async function createProductionRuntimeSceneRenderer(
       compiled ? compiled.primitiveEntries as readonly ProductionRuntimePrimitiveEntry[] : primitiveEntries;
     const currentActors = (): readonly ProductionRuntimeActorEntry[] =>
       compiled ? compiled.actorEntries as readonly ProductionRuntimeActorEntry[] : actorEntries;
+    // 6.0 visual defaults: the decoded GLB and primitive materials decide whether the SSR default has a glossy surface to show.
+    if (visualDefaultsFor(canvas)?.screenSpaceReflections) {
+      const materials: unknown[] = [];
+      for (const entry of actorEntries) {
+        try {
+          for (const item of entry.actor.collectRenderItems()) materials.push((item as { readonly material?: unknown }).material);
+        } catch {
+          // An actor that cannot collect here is not evidence either way.
+        }
+      }
+      for (const entry of currentPrimitives()) for (const resource of entry.resources) materials.push(resource.material);
+      recordSceneGlossiness(canvas, sceneGlossinessOf(materials));
+    }
     // RP-01 (lane E1): the GLBs are decoded now; tell the frame loop about BLEND/transmission materials the direct path cannot draw.
     if (isDirectRenderPath(canvas)) {
       const plainOutput = isPlainDefaultOutput(requestedOutput) && isAutoDirectRenderPath(canvas);

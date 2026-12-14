@@ -16,6 +16,23 @@
  *      AND `p90(last 180) < 14.5 ms`.
  *    - Bounce ceiling lock: if stepping up `R -> R - 1` triggers a step-down within `12.0 s`,
  *      locks ceiling at `R` (`60 s` on first bounce, session-permanent on second bounce).
+ *
+ * The frame loop runs the budgeted policy (`policy: "p95"`, kept as the option value for compatibility), which since 6.0
+ * reacts to a sustained overrun of the app's frame time, not to the p95 tail:
+ *  - budget = the app's target frame time (`renderer.targetFrameRate`, default 60 fps = 16.67 ms); overrun threshold
+ *    = budget x 1.15 (19.2 ms at 60 fps, i.e. the app running ~15% under its target frame rate, 52 fps);
+ *  - every 15 presented frames the frame time of the last 90 (mean after dropping the slowest 5%) is compared with the
+ *    threshold; a step down needs it over on every evaluation for 3 s, and 3 s since the previous step (so a step's
+ *    effect is measured first). Not the median: vsync quantises frames to 16.7 / 33.3 ms, so a 46 fps route has a
+ *    16.7 ms median;
+ *  - warm-up (first 2 s / 90 frames), shader-compile frames and > 100 ms stalls (tab switch, asset decode) are not
+ *    sampled, and a stall restarts the 3 s window, so loading and streaming hitches never step quality down;
+ *  - recovery: frame time at or under budget x 1.05 and the p90 under the threshold for 10 s (10 s after the last step
+ *    down) steps one rung back up. A vsync-locked rAF cannot show headroom, so the step up is a probe: if it overruns again
+ *    within 12 s the ceiling locks at the lower rung (60 s, then for the session).
+ * The pre-6.0 rule (p95 of 120 frames over budget on three windows) tripped on ordinary vsync jitter: a route presenting
+ * 58-60 fps has a p95 just over 16.67 ms, so it stepped the 6.0 defaults down on capable machines and, with the step up
+ * gated on p95 < 13.3 ms (impossible under a 60 Hz vsync), never recovered.
  */
 
 import type { AuraQualityTier } from "../contracts/quality";
@@ -155,6 +172,10 @@ export interface RuntimeQualityGovernorOptions {
   readonly bounceWindowMs?: number;
   /** Duration in ms to lock the ceiling on the first bounce (second bounce is permanent). Default `60000`. */
   readonly firstBounceLockMs?: number;
+  /** Budgeted policy: how long the frame time must stay over budget x 1.15 before a step down. Default `3000`. */
+  readonly sustainDownMs?: number;
+  /** Budgeted policy: how long the frame time must stay within budget x 1.05 before a step up. Default `10000`. */
+  readonly sustainUpMs?: number;
 }
 
 export interface RuntimeQualitySample {
@@ -170,6 +191,17 @@ export interface RuntimeQualitySample {
   readonly compiledPrograms?: number | null;
 }
 
+export interface RuntimeQualityGovernorStats {
+  readonly sampled: number;
+  readonly warmup: number;
+  readonly stall: number;
+  readonly compile: number;
+  readonly settle: number;
+  readonly vsync30: number;
+  /** Frame time (trimmed mean) of the last evaluated budget window (budgeted policy). */
+  readonly lastMedianMs: number;
+}
+
 export interface RuntimeQualityStepResult {
   readonly changed: boolean;
   readonly direction: "down" | "up" | null;
@@ -183,7 +215,10 @@ export interface RuntimeQualityStepResult {
 
 export interface RuntimeQualityDecision {
   readonly timeMs: number;
+  /** p95 frame time of the deciding window (reported; the budgeted policy decides on `medianMs`). */
   readonly p95Ms: number;
+  /** Frame time of the deciding window (mean of the window without its slowest 5%). */
+  readonly medianMs?: number;
   readonly budgetMs: number;
   readonly from: RuntimeQualityRung;
   readonly to: RuntimeQualityRung;
@@ -193,8 +228,15 @@ const SHORT_WINDOW = 30;
 const LONG_WINDOW = 180;
 const POST_STEP_SETTLE_FRAMES = 4;
 const RESUME_SKIP_FRAMES = 5;
-const P95_WINDOW = 120;
-const P95_STRIDE = 30;
+/** Budgeted policy: frames in the evaluation window, and frames between evaluations. */
+const BUDGET_WINDOW = 90;
+const BUDGET_STRIDE = 15;
+/** Share of the slowest frames a window drops before averaging (isolated hitches). */
+const BUDGET_TRIM = 0.05;
+/** Overrun threshold over the target frame time: a ~15% frame-rate drop (16.67 ms -> 19.2 ms, 60 -> 52 fps). */
+export const BUDGET_OVERRUN_FACTOR = 1.15;
+/** A frame time at or under target x this (vsync-locked at the target) counts toward a step up. */
+export const BUDGET_RECOVERY_FACTOR = 1.05;
 
 function percentileSorted(sorted: readonly number[], q: number): number {
   if (sorted.length === 0) return 0;
@@ -221,9 +263,12 @@ export class RuntimeQualityGovernor {
   private readonly firstBounceLockMs: number;
   private readonly usesP95: boolean;
   private readonly targetFrameMs: number;
-  private p95Samples = 0;
-  private overWindows = 0;
-  private underWindows = 0;
+  private readonly sustainDownMs: number;
+  private readonly sustainUpMs: number;
+  private budgetSamples = 0;
+  /** Time of the first evaluation of the current unbroken run over budget (or within it), else null. */
+  private overSinceMs: number | null = null;
+  private underSinceMs: number | null = null;
   private readonly decisionLog: RuntimeQualityDecision[] = [];
 
   private currentRung: RuntimeQualityRung = 0;
@@ -256,11 +301,13 @@ export class RuntimeQualityGovernor {
     this.stepDownThresholdMs = 18.5 * this.budgetScale;
     this.stepUpP75Ms = 12.5 * this.budgetScale;
     this.stepUpP90Ms = 14.5 * this.budgetScale;
-    this.warmupFrames = options.warmupFrames ?? 45;
-    this.warmupMs = options.warmupMs ?? 1000;
+    this.warmupFrames = options.warmupFrames ?? (this.usesP95 ? 90 : 45);
+    this.warmupMs = options.warmupMs ?? (this.usesP95 ? 2000 : 1000);
     this.maxValidDeltaMs = options.maxValidDeltaMs ?? 100;
-    this.stepDownCooldownMs = options.stepDownCooldownMs ?? 1500;
-    this.stepUpCooldownMs = options.stepUpCooldownMs ?? 8000;
+    this.stepDownCooldownMs = options.stepDownCooldownMs ?? (this.usesP95 ? 3000 : 1500);
+    this.stepUpCooldownMs = options.stepUpCooldownMs ?? (this.usesP95 ? 10000 : 8000);
+    this.sustainDownMs = options.sustainDownMs ?? 3000;
+    this.sustainUpMs = options.sustainUpMs ?? 10000;
     this.bounceWindowMs = options.bounceWindowMs ?? 12000;
     this.firstBounceLockMs = options.firstBounceLockMs ?? 60000;
   }
@@ -278,6 +325,10 @@ export class RuntimeQualityGovernor {
   }
 
   get decisions(): readonly RuntimeQualityDecision[] { return this.decisionLog.slice(); }
+
+  /** Sample accounting: frames that fed the budget window, and frames skipped by each guard. */
+  get stats(): RuntimeQualityGovernorStats { return { ...this.sampleStats }; }
+  private readonly sampleStats = { sampled: 0, warmup: 0, stall: 0, compile: 0, settle: 0, vsync30: 0, lastMedianMs: 0 };
 
   get effectivePostTier(): AuraQualityTier {
     return clampPostTier(this.mountTier, this.allocation.maxPostTier);
@@ -299,35 +350,52 @@ export class RuntimeQualityGovernor {
 
   private resetBudgetWindows(): void {
     this.longFrameMs.length = 0;
-    this.p95Samples = 0;
-    this.overWindows = 0;
-    this.underWindows = 0;
+    this.budgetSamples = 0;
+    this.overSinceMs = null;
+    this.underSinceMs = null;
   }
 
+  /** Budgeted policy: see the file header. */
   private sampleBudgetWindow(nowMs: number): RuntimeQualityStepResult {
-    this.p95Samples += 1;
-    if (this.p95Samples < P95_WINDOW || (this.p95Samples - P95_WINDOW) % P95_STRIDE !== 0) return this.unchangedResult(nowMs);
-    const p95Ms = [...this.longFrameMs].sort((a, b) => a - b)[Math.ceil(P95_WINDOW * 0.95) - 1]!;
-    this.overWindows = p95Ms > this.targetFrameMs ? this.overWindows + 1 : 0;
-    this.underWindows = p95Ms < this.targetFrameMs * 0.8 ? this.underWindows + 1 : 0;
+    this.budgetSamples += 1;
+    if (this.budgetSamples < BUDGET_WINDOW || (this.budgetSamples - BUDGET_WINDOW) % BUDGET_STRIDE !== 0) return this.unchangedResult(nowMs);
+    const sorted = [...this.longFrameMs].sort((a, b) => a - b);
+    // Trimmed mean, not the median: under vsync a 46 fps route presents mostly 16.7 ms frames with every third one at
+    // 33.3 ms, so its median reads 16.7 ms while its real frame time is 21.7 ms.
+    const kept = sorted.slice(0, Math.max(1, sorted.length - Math.floor(sorted.length * BUDGET_TRIM)));
+    const medianMs = kept.reduce((sum, ms) => sum + ms, 0) / kept.length;
+    this.sampleStats.lastMedianMs = Math.round(medianMs * 100) / 100;
+    const p90Ms = percentileSorted(sorted, 0.9);
+    const p95Ms = percentileSorted(sorted, 0.95);
+    const overrunMs = this.targetFrameMs * BUDGET_OVERRUN_FACTOR;
+    const over = medianMs > overrunMs;
+    const under = medianMs <= this.targetFrameMs * BUDGET_RECOVERY_FACTOR && p90Ms <= overrunMs;
+    this.overSinceMs = over ? this.overSinceMs ?? nowMs : null;
+    this.underSinceMs = under ? this.underSinceMs ?? nowMs : null;
     const previousRung = this.currentRung;
-    const direction = previousRung < 4 && this.overWindows >= 3 && nowMs - this.lastStepMs >= this.stepDownCooldownMs ? "down"
-      : previousRung > this.effectiveCeilingRung(nowMs) && this.underWindows >= 6 && nowMs - this.lastStepMs >= this.stepUpCooldownMs ? "up"
-        : null;
+    const direction =
+      previousRung < 4 && this.overSinceMs !== null && nowMs - this.overSinceMs >= this.sustainDownMs && nowMs - this.lastStepMs >= this.stepDownCooldownMs
+        ? "down"
+        : previousRung > this.effectiveCeilingRung(nowMs) && this.underSinceMs !== null && nowMs - this.underSinceMs >= this.sustainUpMs &&
+            nowMs - this.lastStepDownMs >= this.stepUpCooldownMs
+          ? "up"
+          : null;
     if (direction === null) return this.unchangedResult(nowMs);
 
     this.currentRung = (previousRung + (direction === "down" ? 1 : -1)) as RuntimeQualityRung;
-    if (direction === "down" && this.lastStepDirection === "up") {
+    if (direction === "down" && this.lastStepDirection === "up" && nowMs - this.lastStepUpMs <= this.bounceWindowMs) {
       this.bounceCount += 1;
       this.lockedCeilingRung = this.currentRung;
       this.ceilingLockUntilMs = this.bounceCount >= 2 ? Number.POSITIVE_INFINITY : nowMs + this.firstBounceLockMs;
     }
     this.lastStepMs = nowMs;
+    if (direction === "down") this.lastStepDownMs = nowMs;
+    else this.lastStepUpMs = nowMs;
     this.lastStepDirection = direction;
     this.settleFramesRemaining = POST_STEP_SETTLE_FRAMES;
     this.resetBudgetWindows();
     if (this.decisionLog.length === 64) this.decisionLog.shift();
-    this.decisionLog.push({ timeMs: nowMs, p95Ms, budgetMs: this.targetFrameMs, from: previousRung, to: this.currentRung });
+    this.decisionLog.push({ timeMs: nowMs, p95Ms, medianMs, budgetMs: this.targetFrameMs, from: previousRung, to: this.currentRung });
     return { ...this.unchangedResult(nowMs), changed: true, direction, previousRung };
   }
 
@@ -361,6 +429,7 @@ export class RuntimeQualityGovernor {
 
     // 1. Tab-background / visibility stall guard (> 100 ms or non-positive delta).
     if (!Number.isFinite(rafDeltaMs) || rafDeltaMs <= 0 || rafDeltaMs > this.maxValidDeltaMs) {
+      this.sampleStats.stall += 1;
       if (rafDeltaMs > this.maxValidDeltaMs) {
         this.resumeSkipFrames = Math.max(this.resumeSkipFrames, RESUME_SKIP_FRAMES);
         this.shortFrameMs.length = 0;
@@ -372,20 +441,24 @@ export class RuntimeQualityGovernor {
     }
 
     if (this.resumeSkipFrames > 0) {
+      this.sampleStats.stall += 1;
       this.resumeSkipFrames -= 1;
       return this.unchangedResult(nowMs);
     }
 
     // 2. Mount warmup guard (skip first 45 frames and first 1.0 s).
     if (this.framesSeen <= this.warmupFrames || nowMs - this.mountStartMs < this.warmupMs) {
+      this.sampleStats.warmup += 1;
       return this.unchangedResult(nowMs);
     }
 
     // 3. Shader-compile frame guard & post-step settle guard.
     if (compiledThisFrame) {
+      this.sampleStats.compile += 1;
       return this.unchangedResult(nowMs);
     }
     if (this.settleFramesRemaining > 0) {
+      this.sampleStats.settle += 1;
       this.settleFramesRemaining -= 1;
       return this.unchangedResult(nowMs);
     }
@@ -402,7 +475,7 @@ export class RuntimeQualityGovernor {
     if (this.shortCpuMs.length > SHORT_WINDOW) this.shortCpuMs.shift();
 
     this.longFrameMs.push(effectiveMs);
-    if (this.longFrameMs.length > (this.usesP95 ? P95_WINDOW : LONG_WINDOW)) this.longFrameMs.shift();
+    if (this.longFrameMs.length > (this.usesP95 ? BUDGET_WINDOW : LONG_WINDOW)) this.longFrameMs.shift();
 
     // 4. iOS Low Power Mode 30 Hz VSync Lock Guard:
     // When GPU timestamps are unavailable, Low Power Mode caps rAF to 30 Hz (~33.33 ms)
@@ -436,9 +509,11 @@ export class RuntimeQualityGovernor {
     }
 
     if (this.vsyncLocked) {
+      this.sampleStats.vsync30 += 1;
       if (this.usesP95) this.resetBudgetWindows();
       return this.unchangedResult(nowMs);
     }
+    this.sampleStats.sampled += 1;
     if (this.usesP95) return this.sampleBudgetWindow(nowMs);
 
     // 5. Step-down check: p75(last 30) > 18.5 ms AND >= 20/30 frames over budget, 1.5 s settle.
@@ -527,6 +602,8 @@ export class RuntimeQualityGovernor {
 export interface RuntimeQualityCanvasState {
   rung: RuntimeQualityRung;
   decisions?: readonly RuntimeQualityDecision[];
+  /** Live sample accounting (diagnostics): `governor.stats`, plus frames the frame loop could not offer it. */
+  stats?: () => RuntimeQualityGovernorStats & { readonly notOffered: number; readonly [reason: string]: number };
   pinnedSampleCount?: 1 | 4;
   postTier?: AuraQualityTier;
   renderScale?: number;

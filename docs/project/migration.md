@@ -40,12 +40,14 @@ Low-level WebGPU post-process shader builders and option normalizers import from
 
 | Feature | 5.9.1 | 6.0.0 | Restore 5.9 |
 | --- | --- | --- | --- |
-| Ambient occlusion (GTAO) | authored only | `medium` and up | `effects: { ambientOcclusion: false }` |
-| Screen-space reflections | authored only | `high` and up | `effects: { screenSpaceReflections: false }` |
+| Ambient occlusion (GTAO, intensity 1, radius = camera distance x 0.08, 0.4-3 m) | authored only | `medium` and up | `effects: { ambientOcclusion: false }` |
+| Screen-space reflections (intensity 0.6, roughness hint = the glossy surfaces') | authored only | `high` and up, scenes with a glossy surface | `effects: { screenSpaceReflections: false }` |
 | Contact-hardening sun shadows | `shadow.contactHardening: true` only | `high` and up | `effects: { contactHardeningShadows: false }` or `shadow: { contactHardening: false }` |
-| Plain scene on `quality: "auto"` | direct path | HDR target (AO/SSR are post stages) | `effects: false` |
+| Bloom (threshold 1, intensity 0.3) | look only | `medium` and up when the scene and look author none | `effects: { bloom: false }` |
+| Filmic grade (contrast 1.1, saturation 1.05, vibrance 0.15) + vignette 0.2 | look only | `medium` and up when the scene and look author none | `effects: { grade: false }` |
+| Plain scene on `quality: "auto"` | direct path | HDR target (the defaults are post stages) | `effects: false` |
 | Transmission / volume / dispersion | `material.studioGlass` scenes only | any `transmission > 0`, glTF too | `qualityRebuild: { flags: { A3D_QR_MATERIALS_TRANSMISSION: false } }` |
 | Runtime decals | dropped | drawn | `qualityRebuild: { flags: { A3D_QR_VFX_DECALS: false } }` |
 | glTF `MSFT_lod` | LOD0 only | distance LOD | `qualityRebuild: { flags: { A3D_QR_ASSETS_LOD: false } }` |
 
-Re-check per game: frame time on the slowest target device (`app.diagnostics().visualDefaults.steppedDown` shows what the governor dropped), dark creases from AO on hand-baked AO textures (opt out of AO), reflections on matte floors (opt out of SSR), and penumbra width on tuned sun shadows (opt out of contact hardening, or set `lightSize`). The full list is in the [CHANGELOG](../../CHANGELOG.md#600-unreleased).
+Re-check per game with a same-build A/B (`?aura3d-defaults=off` against the default URL): frame time on the slowest target device (`app.diagnostics().visualDefaults.steppedDown` shows what the governor dropped), dark creases from AO on hand-baked AO textures (opt out of AO), reflections on matte floors (opt out of SSR), and penumbra width on tuned sun shadows (opt out of contact hardening, or set `lightSize`). The full list is in the [CHANGELOG](../../CHANGELOG.md#600-unreleased).
