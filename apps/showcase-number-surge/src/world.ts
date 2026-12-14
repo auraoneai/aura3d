@@ -627,9 +627,14 @@ export function buildWorld(options: WorldOptions): World {
         maxOpacity: 0.85
       })
     )
-    .add(effects.neonBloom({ intensity: 0.44, color: "#ff4fd8", threshold: 0.78, radius: 0.4 }))
-    .add(effects.colorGrade({ name: "grade", contrast: 1.08, saturation: 1.1, vibrance: 0.08, temperature: -0.02, gain: 1.03 }))
-    .add(effects.vignette({ name: "vignette", intensity: 0.22, color: "#0d0820" }));
+    // 6.0 uplift: production-strength GTAO and a screen-space contact shadow ground the ball, gates, gantries and roadside
+    // props on the deck; the neon bloom, a filmic synthwave grade (cool shadows, magenta-warm highlights, vibrance) and a
+    // deeper midnight vignette run at full strength instead of a whisper.
+    .add(effects.ambientOcclusion({ name: "ao", intensity: 1, radius: 1.4, falloff: 0.75 }))
+    .add(effects.contactShadows({ length: 0.4, thickness: 0.06, steps: 16, intensity: 0.9 }))
+    .add(effects.neonBloom({ intensity: 1.1, color: "#ff4fd8", threshold: 0.62, radius: 0.55 }))
+    .add(effects.colorGrade({ name: "grade", contrast: 1.18, saturation: 1.12, vibrance: 0.28, temperature: -0.06, tint: 0.07, lift: [0.004, 0.0, 0.02], gain: [1.06, 1.0, 1.04] }))
+    .add(effects.vignette({ name: "vignette", intensity: 0.38, smoothness: 2, color: "#0d0820" }));
 
   return {
     scene: builder,
