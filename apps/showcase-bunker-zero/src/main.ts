@@ -11,7 +11,7 @@ import "../../showcase-port-shared/hud-tokens.css";
 import "../../showcase-port-shared/quickbar.css";
 import { labAppOptions, readLabFlags, labCameraOptions } from "../../showcase-port-shared/lab-flags";
 import { createLoadingProgress } from "../../showcase-port-shared/loading-progress";
-import { waitForBunkerStartup } from "./startup";
+import { waitForBunkerStartup, type BunkerStartupState } from "./startup";
 import {
   camera, decals, defineAuraAssets, effects, environments, game, gameFeel, lights, material,
   primitives, resolveQrFlags, scene, text3D, type AuraNodeBuilder, type AuraSceneNode
@@ -122,6 +122,7 @@ declare global {
     __gameEvidence?: unknown;
     __AURA3D_GAME_EVIDENCE__?: unknown;
     __AURA3D_ROUTE_READY__?: unknown;
+    __bzStartup?: BunkerStartupState;
   }
 }
 
@@ -1136,7 +1137,7 @@ const labOptions = labAppOptions(readLabFlags(), { backend: "auto", createWorker
 const mg = createGame({
   id: "showcase-bunker-zero",
   target: "#app",
-  autoStart: true,
+  autoStart: false,
   pixelRatio: targetPixelRatio,
   scene: buildScene,
   input: { actions: { fire: [...DEFAULT_BINDINGS.fire] }, pointer: true },
@@ -1159,8 +1160,6 @@ const app = mg.app;
 // A1: the shared loading helper drives the game shell's loading bar until the renderer is mounted.
 const loading = createLoadingProgress({ shell: mg.shell });
 loading.set(0.05, "Loading Bunker Zero");
-mg.start();
-if (isDocumentHidden()) app.pause?.();
 const feel = gameFeel.create({ app, time: app.time });
 const impactRig: ImpactRig = createImpactRig();
 let impactFrame: ReturnType<ImpactRig["step"]> = {
@@ -3072,6 +3071,7 @@ void waitForBunkerStartup({
   prepare: prepareBootFloor,
   present: () => {
     loading.set(0.99, "Presenting first frame");
+    mg.start();
     return mg.ready();
   }
 }).then(() => {
