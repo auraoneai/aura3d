@@ -4985,7 +4985,7 @@
       "sourceDependencies": [
         {
           "path": "examples/silt-and-signal-port/world.ts",
-          "sha256": "33fbd79969b73774043505e46f40dbe44d50cbe95ffb0e6ddaf1dd9e003b7f56"
+          "sha256": "9ca1db165ade7ee3877430bc5f70b293737272d4796876d9d6f6e1adc68c4c9d"
         },
         {
           "path": "examples/silt-and-signal-port/camera.ts",
@@ -5005,7 +5005,7 @@
         },
         {
           "path": "examples/silt-and-signal-port/art/look.ts",
-          "sha256": "5b903a947538c904cb85beb0b9a86f4bf2a9551cf56415a7b14650dcda042de3"
+          "sha256": "172165ef1b40b7a22d168c4a373164c2e547986208341fef6808f434306b1397"
         },
         {
           "path": "examples/silt-and-signal-port/index.html",
@@ -5084,7 +5084,7 @@
         },
         {
           "path": "examples/silt-and-signal-port/world.ts",
-          "sha256": "33fbd79969b73774043505e46f40dbe44d50cbe95ffb0e6ddaf1dd9e003b7f56"
+          "sha256": "9ca1db165ade7ee3877430bc5f70b293737272d4796876d9d6f6e1adc68c4c9d"
         },
         {
           "path": "examples/silt-and-signal-port/camera.ts",
@@ -5104,7 +5104,7 @@
         },
         {
           "path": "examples/silt-and-signal-port/art/look.ts",
-          "sha256": "5b903a947538c904cb85beb0b9a86f4bf2a9551cf56415a7b14650dcda042de3"
+          "sha256": "172165ef1b40b7a22d168c4a373164c2e547986208341fef6808f434306b1397"
         },
         {
           "path": "examples/silt-and-signal-port/index.html",
