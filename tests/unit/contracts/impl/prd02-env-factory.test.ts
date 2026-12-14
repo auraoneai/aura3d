@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import "../../../../packages/rendering/src/lanes/prd02"; // registers chunks + provides C-09
-import { MockRenderDevice } from "../../../../packages/rendering/src/RenderDevice";
+import { MockRenderDevice, type RenderTarget } from "../../../../packages/rendering/src/RenderDevice";
 import { Texture } from "../../../../packages/rendering/src/Texture";
 import {
   environmentProbeFactorySlot,
@@ -19,7 +19,8 @@ import {
 } from "../../../../packages/rendering/src/environment/probeBuild";
 import {
   EnvironmentCache,
-  environmentCacheLimit
+  environmentCacheLimit,
+  hdriProbeFaceSize
 } from "../../../../packages/rendering/src/environment/EnvironmentCache";
 
 const LIGHTING_ON = resolveQrFlags({ options: { A3D_QR_LIGHTING: true } });
@@ -95,6 +96,7 @@ describe("C-09 Prd02EnvironmentProbeFactory", () => {
     const device = new MockRenderDevice();
     Object.defineProperty(device, "probe", { value: { floatColorBuffer: true, halfFloatColorBuffer: false } });
     const seen: number[] = [];
+    const targets: RenderTarget[] = [];
     const factory = createEnvironmentProbeFactory(device);
     device.beginFrame(64, 64);
     const probe = factory.fromScene({
@@ -104,6 +106,7 @@ describe("C-09 Prd02EnvironmentProbeFactory", () => {
       far: 5000,
       renderFace: (face, target, viewProjection) => {
         seen.push(face);
+        targets.push(target);
         expect(viewProjection).toEqual(cubeFaceViewProjection(face, [0, 30, 0], 0.1, 5000));
         device.clearRenderTarget?.([face * 0.1 + 0.2, 0.4, 0.6, 1]);
       }
@@ -112,7 +115,20 @@ describe("C-09 Prd02EnvironmentProbeFactory", () => {
     expect(seen).toEqual([0, 1, 2, 3, 4, 5]);
     expect(probe.source).toBe("capture");
     expect(probe.sh9.length).toBe(27);
+    expect(targets.map(({ width, height, disposed }) => [width, height, disposed]))
+      .toEqual(Array.from({ length: 6 }, () => [128, 128, true]));
     probe.dispose();
+  });
+
+  it("builds a capped 1k equirectangular probe without allocating capture targets", () => {
+    const device = new MockRenderDevice();
+    const texture = new Texture({ width: 1024, height: 512, format: "rgba32f", data: new Float32Array(1024 * 512 * 4) });
+    const probe = createEnvironmentProbeFactory(device).fromEquirect(texture, { faceSize: hdriProbeFaceSize(texture.width, "ultra") });
+    try {
+      expect(probe.faceSize).toBe(256);
+      expect(probe.specularCube.byteLength).toBe(4_190_208);
+      expect(device.getDiagnostics()).toMatchObject({ drawCalls: 0, renderTargets: 0, disposedRenderTargets: 0 });
+    } finally { probe.dispose(); }
   });
 
   it("fromScene rejects an invalid capture range before rendering", () => {
