@@ -766,21 +766,27 @@ function plainLook(overrides?: AuraLookOverrides): AuraNodeBuilder<AuraGroupNode
   } as AuraGroupNode);
 }
 
+const profileIds = { studio: "product-studio", interior: "interior-neutral", daylight: "outdoor-day" } as const;
+type ProfileId = AuraLookId | keyof typeof profileIds;
+function profileId(id: ProfileId): AuraLookId {
+  return id === "studio" || id === "interior" || id === "daylight" ? profileIds[id] : id;
+}
+
 function presetImpl(
-  id: AuraLookId | "plain",
+  id: ProfileId | "plain",
   overrides?: AuraLookOverrides,
   options?: AuraLookBuildOptions
 ): AuraNodeBuilder<AuraGroupNode> | AuraLookNode {
   if (id === "plain") return plainLook(overrides);
-  const preset = describeOrThrow(id);
+  const preset = describeOrThrow(profileId(id));
   const clamped = clampLookOverrides(overrides);
   const expansion = resolveLookExpansion(options);
   if (expansion.expansion === "v1-contracts") {
-    return { kind: "look", look: id, ...(clamped ? { overrides: clamped } : {}) };
+    return { kind: "look", look: preset.id, ...(clamped ? { overrides: clamped } : {}) };
   }
   return new AuraNodeBuilder<AuraGroupNode>({
     kind: "group",
-    name: `aura-look:${id}`,
+    name: `aura-look:${preset.id}`,
     // The look's horizon-matched background rides on the group so consumers
     // (the C-36 handler, diagnostics, lint, template authors via
     // `looks.describe(id).v0.background`) read it without re-deriving.
@@ -810,24 +816,24 @@ export const looks = {
    * Callers that pass `options` get the union type (v1 emission is opt-in).
    */
   preset: presetImpl as {
-    (id: AuraLookId | "plain", overrides?: AuraLookOverrides): AuraNodeBuilder<AuraGroupNode>;
+    (id: ProfileId | "plain", overrides?: AuraLookOverrides): AuraNodeBuilder<AuraGroupNode>;
     (
-      id: AuraLookId | "plain",
+      id: ProfileId | "plain",
       overrides: AuraLookOverrides | undefined,
       options: AuraLookBuildOptions
     ): AuraNodeBuilder<AuraGroupNode> | AuraLookNode;
   },
 
   /** Flat v0 children (same list the group carries). */
-  nodes(id: AuraLookId, overrides?: AuraLookOverrides): readonly AuraNodeBuilder<AuraSceneNode>[] {
-    const preset = describeOrThrow(id);
+  nodes(id: ProfileId, overrides?: AuraLookOverrides): readonly AuraNodeBuilder<AuraSceneNode>[] {
+    const preset = describeOrThrow(profileId(id));
     return v0Children(preset, clampLookOverrides(overrides), resolveFlags()).map((node) => new AuraNodeBuilder(node));
   },
 
   /** v0 only: renderer quality + DPR cap live here, not in authored code.
    *  Returns {} when the expansion resolves to v1 (C-27 takes over, §7.1). */
-  appOptions(id: AuraLookId, options?: AuraLookBuildOptions): Pick<AuraCreateAppOptions, "pixelRatio" | "renderer"> {
-    describeOrThrow(id);
+  appOptions(id: ProfileId, options?: AuraLookBuildOptions): Pick<AuraCreateAppOptions, "pixelRatio" | "renderer"> {
+    describeOrThrow(profileId(id));
     if (resolveLookExpansion(options).expansion === "v1-contracts") return {};
     const dpr = typeof globalThis.devicePixelRatio === "number" ? globalThis.devicePixelRatio : 1;
     return {
@@ -840,8 +846,8 @@ export const looks = {
     return Object.keys(lookPresets) as AuraLookId[];
   },
 
-  describe(id: AuraLookId): AuraLookPreset {
-    return describeOrThrow(id);
+  describe(id: ProfileId): AuraLookPreset {
+    return describeOrThrow(profileId(id));
   },
 
   /**

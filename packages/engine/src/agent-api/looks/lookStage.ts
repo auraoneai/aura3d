@@ -50,7 +50,7 @@ export interface AuraHeroRigOptions {
   readonly keyColor?: AuraColor;
   readonly fillColor?: AuraColor;
   readonly rimColor?: AuraColor;
-  readonly shadow?: boolean;
+  readonly shadow?: boolean | import("../../contracts/lighting.js").AuraDirectionalShadowOptions;
   readonly name?: string;
 }
 

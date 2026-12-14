@@ -300,3 +300,20 @@ describe("6.0: content-gated sub-flags are on by default", () => {
     expect(resolveQrFlags({ options: "none" }).on("A3D_QR_MATERIALS_TRANSMISSION")).toBe(false);
   });
 });
+
+it("restores the correct effective defaults when canvases share snapshots or switch back to a cached scene", () => {
+  const plain = scene().add(box()).add(effects.bloom()).toJSON();
+  const glossy = scene().add(chrome()).toJSON();
+  const defaults = resolveVisualDefaults({ quality: "auto", options: {}, tier: "high" });
+  const a = {}, b = {};
+  setVisualDefaults(a, defaults);
+  setVisualDefaults(b, defaults);
+  withVisualDefaultEffects(plain, a);
+  withVisualDefaultEffects(glossy, b);
+  expect(visualDefaultsReport(defaults, b).effective).toContain("screenSpaceReflections");
+  withVisualDefaultEffects(plain, b);
+  expect(visualDefaultsReport(defaults, b).effective).toEqual(["ambientOcclusion", "contactHardeningShadows", "grade"]);
+  expect(visualDefaultsReport(defaults, b)).toEqual(visualDefaultsReport(defaults, a));
+  setVisualDefaults(b, undefined);
+  expect(visualDefaultsReport(defaults, b).contentOff).toEqual([]);
+});

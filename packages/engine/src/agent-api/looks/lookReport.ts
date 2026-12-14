@@ -1,6 +1,7 @@
 import type { AuraRendererDiagnosticReport, AuraSceneSnapshot } from "../nodes/types.js";
 import { lookPresets, type AuraLookPreset } from "./lookPresets.js";
 import { authoredLookIds } from "./lookLint.js";
+import { diagnoseLook, type AuraLookFinding, type AuraLookObservation } from "./lookRepair.js";
 
 type PendingDraws = NonNullable<AuraRendererDiagnosticReport["pendingProgramDraws"]>;
 
@@ -26,6 +27,7 @@ export interface AuraLookReport {
     readonly units: "draws";
     readonly diagnostics: readonly AuraLookVariantDiagnostic[];
   };
+  readonly findings?: readonly AuraLookFinding[];
   readonly repairSuggestions?: readonly AuraLookRepairSuggestion[];
   readonly environment: {
     readonly authoredPaths: readonly string[];
@@ -42,8 +44,10 @@ export interface AuraLookReport {
 export function createLookReport(
   scene: AuraSceneSnapshot,
   environment?: AuraRendererDiagnosticReport["environment"],
-  pendingDraws?: PendingDraws
+  pendingDraws?: PendingDraws,
+  observations: readonly AuraLookObservation[] = []
 ): AuraLookReport {
+  const findings = observations.flatMap(diagnoseLook);
   const authoredPaths: string[] = [];
   const pathsById = pendingDraws ? new Map<string, string | undefined>() : undefined;
   function visit(nodes: AuraSceneSnapshot["nodes"], parent: string): void {
@@ -84,6 +88,7 @@ export function createLookReport(
 
   return {
     schema: "aura3d.look-report/1",
+    ...(findings.length ? { findings } : {}),
     ...(presetId === undefined || !Object.prototype.hasOwnProperty.call(lookPresets, presetId)
       ? {} : { preset: { source: "authored", expansion: lookPresets[presetId] } }),
     ...(pendingDraws && diagnostics ? { drawExecution: { pendingCount: pendingDraws.count, units: "draws", diagnostics } } : {}),

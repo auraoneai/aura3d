@@ -106,20 +106,43 @@ function scan(nodes: readonly AuraSceneNode[], origin: AuraVec3, scale: number, 
   return true;
 }
 
+export interface AuraAnimatedLookOptions {
+  /** Union of supplied world-space pose bounds must cover all animated geometry. */
+  readonly poses: readonly { readonly min: AuraVec3; readonly max: AuraVec3 }[];
+  readonly aspect: number;
+  /** A snapshot always contains a camera, so provenance must be explicit. */
+  readonly cameraSource: "authored" | "inferred";
+  readonly intentionalSilhouette?: boolean;
+}
+
 /**
  * The snapshot with hero-stage defaults appended when (and only when) it carries no authored look. Returns the same
  * object otherwise. The scene background is kept; the floor fades into it.
  */
-export function withColdStartLook(snapshot: AuraSceneSnapshot): AuraSceneSnapshot {
-  if (snapshot.backgroundImage !== undefined) return snapshot;
+export function withColdStartLook(snapshot: AuraSceneSnapshot, animation?: AuraAnimatedLookOptions): AuraSceneSnapshot {
+  if (snapshot.backgroundImage !== undefined || animation?.intentionalSilhouette) return snapshot;
   const extent: Extent = { min: [Infinity, Infinity, Infinity], max: [-Infinity, -Infinity, -Infinity], count: 0, flatFloor: false };
   if (!scan(snapshot.nodes, [0, 0, 0], 1, extent) || extent.count === 0) return snapshot;
+  if (animation) {
+    if (!animation.poses.length || !Number.isFinite(animation.aspect) || animation.aspect <= 0) return snapshot;
+    extent.min = [Infinity, Infinity, Infinity];
+    extent.max = [-Infinity, -Infinity, -Infinity];
+    for (const pose of animation.poses) {
+      for (let i = 0; i < 3; i++) {
+        if (pose.min[i] > pose.max[i]) return snapshot;
+        extent.min[i] = Math.min(extent.min[i], pose.min[i]);
+        extent.max[i] = Math.max(extent.max[i], pose.max[i]);
+      }
+    }
+  }
   const center: AuraVec3 = [(extent.min[0] + extent.max[0]) / 2, (extent.min[1] + extent.max[1]) / 2, (extent.min[2] + extent.max[2]) / 2];
   const radius = Math.max(0.25, Math.hypot(extent.max[0] - extent.min[0], extent.max[1] - extent.min[1], extent.max[2] - extent.min[2]) / 2);
   if (!Number.isFinite(radius) || !Number.isFinite(center[0] + center[1] + center[2])) return snapshot;
   const stage = heroStage({
     target: center,
     radius,
+    // Normal bias is measured in texels. The fitted box makes its world scale follow the posed subject.
+    ...(animation ? { shadow: { fit: { center, extent: radius * 1.1 }, normalBias: 1 } } : {}),
     background: snapshot.background,
     // N2: the structured room generated in code, not the `studio` preset. The preset is a file under /aura-environments
     // that a bare app usually does not ship; when it 404s the scene fell back to the uniform neutral floor, which leaves
@@ -133,7 +156,22 @@ export function withColdStartLook(snapshot: AuraSceneSnapshot): AuraSceneSnapsho
     // The floor sits under the lowest point; a scene that already brings a ground gets lights and studio IBL only.
     floor: extent.flatFloor ? false : { y: extent.min[1] - 0.001 }
   }).toJSON();
-  return { ...snapshot, nodes: [...markTransmissiveMaterials(snapshot.nodes), stage] };
+  let camera = snapshot.camera;
+  if (animation?.cameraSource === "inferred") {
+    // The bounding sphere subtends asin(radius/distance). Reserve 10% of the
+    // tighter viewport axis even for portrait displays and off-center poses.
+    const fov = 40;
+    const halfAngle = Math.atan(0.9 * Math.min(1, animation.aspect) * Math.tan(fov * Math.PI / 360));
+    const distance = radius / Math.sin(halfAngle);
+    if (!Number.isFinite(distance + radius)) return snapshot;
+    const offset = distance / Math.hypot(1, 0.55, 1);
+    camera = {
+      mode: "perspective", target: center, fov,
+      position: [center[0] + offset, center[1] + 0.55 * offset, center[2] + offset],
+      near: (distance - radius) * 0.9, far: (distance + radius) * 1.1
+    };
+  }
+  return { ...snapshot, camera, nodes: [...markTransmissiveMaterials(snapshot.nodes), stage] };
 }
 
 /**

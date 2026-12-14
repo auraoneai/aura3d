@@ -107,6 +107,8 @@ export interface AuraVisualDefaultsReport {
   readonly tier: AuraQualityTier;
   /** Defaults this mount turned on. */
   readonly enabled: readonly AuraVisualDefaultFeature[];
+  /** Default contributions after live content and governor exclusions. Authored effects are independent. */
+  readonly effective: readonly AuraVisualDefaultFeature[];
   /** Defaults the app turned off (`effects: false` or `effects.<feature>: false`). */
   readonly optedOut: readonly AuraVisualDefaultFeature[];
   /** Defaults the tier or quality mode leaves off, with the reason. */
@@ -233,6 +235,8 @@ const canvasDefaults = new WeakMap<object, ResolvedVisualDefaults>();
 
 /** Record this mount's defaults on its canvas (read by the post and shadow compile stages). */
 export function setVisualDefaults(canvas: object, defaults: ResolvedVisualDefaults | undefined): void {
+  contentOffByCanvas.delete(canvas);
+  glossinessByCanvas.delete(canvas);
   if (defaults) canvasDefaults.set(canvas, defaults);
   else canvasDefaults.delete(canvas);
 }
@@ -251,14 +255,17 @@ export function visualDefaultsReport(defaults: ResolvedVisualDefaults, canvas?: 
   if (defaults.ambientOcclusion && (runtime?.defaultAmbientOcclusion === false || (postTier !== undefined && QUALITY_TIERS[postTier].ambientOcclusion === "off"))) {
     steppedDown.push("ambientOcclusion");
   }
+  const contentOff = (canvas ? contentOffByCanvas.get(canvas) : undefined) ?? [];
+  const enabled = FEATURES.filter((feature) => defaults[feature]);
   return {
     tier: defaults.tier,
-    enabled: FEATURES.filter((feature) => defaults[feature]),
+    enabled,
+    effective: enabled.filter((feature) => !steppedDown.includes(feature) && !contentOff.some((item) => item.feature === feature)),
     optedOut: defaults.optedOut,
     tierOff: defaults.tierOff,
     queryOff: defaults.queryOff,
     ...(defaults.query ? { query: defaults.query } : {}),
-    contentOff: (canvas ? contentOffByCanvas.get(canvas) : undefined) ?? [],
+    contentOff,
     steppedDown,
     ...(runtime ? { governor: { rung: runtime.rung, decisions: runtime.decisions ?? [], ...(runtime.stats ? { stats: { ...runtime.stats() } as { readonly [key: string]: number } } : {}) } } : {})
   };
@@ -418,7 +425,7 @@ function cameraDistance(snapshot: AuraSceneSnapshot): number {
   return 10;
 }
 
-const injected = new WeakMap<AuraSceneSnapshot, { readonly key: string; readonly snapshot: AuraSceneSnapshot }>();
+const injected = new WeakMap<AuraSceneSnapshot, { readonly key: string; readonly snapshot: AuraSceneSnapshot; readonly contentOff: AuraVisualDefaultsReport["contentOff"] }>();
 
 /**
  * The snapshot the post compile reads: the authored one plus the default effect nodes this canvas gets and the scene does
@@ -446,8 +453,13 @@ export function withVisualDefaultEffects(
   const wantBloom = defaults.bloom && !displayOnly;
   const wantGrade = defaults.grade && !displayOnly;
   const key = `${wantAo ? "ao" : ""}|${wantSsr ? `ssr${glossiness.roughness ?? ""}` : ""}|${wantBloom ? "b" : ""}|${wantGrade ? "g" : ""}|${presetEffects.join(",")}`;
+  // Equal injected nodes can still have different reasons for skipping a default.
+  const reportKey = `${key}|${+defaults.screenSpaceReflections}:${glossiness.surfaces}|${+defaults.grade}|${+defaults.bloom}`;
   const cached = injected.get(snapshot);
-  if (cached && cached.key === key) return cached.snapshot;
+  if (cached && cached.key === reportKey) {
+    if (canvas) contentOffByCanvas.set(canvas, cached.contentOff);
+    return cached.snapshot;
+  }
   const authored = new Set<string>(presetEffects);
   for (const node of groups.flatten(snapshot.nodes)) if (node.kind === "effect") authored.add(node.effect);
   const add: AuraSceneNode[] = [];
@@ -476,7 +488,7 @@ export function withVisualDefaultEffects(
   }
   if (canvas) contentOffByCanvas.set(canvas, contentOff);
   const result = add.length === 0 ? snapshot : { ...snapshot, nodes: [...snapshot.nodes, ...add] };
-  injected.set(snapshot, { key, snapshot: result });
+  injected.set(snapshot, { key: reportKey, snapshot: result, contentOff });
   return result;
 }
 
