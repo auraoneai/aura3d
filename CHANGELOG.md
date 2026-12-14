@@ -6,13 +6,14 @@ Public claims and release wording are governed by `docs/project/product-studio-c
 
 ## 6.0.0 (unreleased)
 
-A major release for one deliberate default change: the visual capabilities added in 5.8 and 5.9 are **opt-out, not opt-in**. An unchanged app, a `createGame` game, a `looks.preset(...)` scene and a plain `createAuraApp` scene all get them on capable hardware. Content a scene carries (a transmissive material, a runtime decal, a glTF LOD chain) is used without a flag. Public types change additively only (`effects` on `createAuraApp` / `createGame` with `bloom` and `grade` keys, `diagnostics().visualDefaults`, two optional fields on the runtime quality ladder, `medianMs` on governor decisions).
+**Production rendering is on by default.** Aura3D 6.0 turns the rendering capabilities added in 5.8 and 5.9 from opt-in into opt-out: screen-space ambient occlusion (GTAO), roughness-aware screen-space reflections, contact-hardening sun shadows, HDR bloom, a filmic grade with vignette, and physical transmission, volume and dispersion on any material. An unchanged app, a `createGame` game, a `looks.preset(...)` scene and a plain `createAuraApp` scene all get them on capable hardware, each with one opt-out key, and the runtime quality governor steps them down only after a sustained frame-budget overrun. Content a scene carries (a transmissive material, a runtime decal, a glTF LOD chain) is used without a flag. Readiness now means a complete frame.
+
+It is a major release because an existing app renders differently, and costs more per frame, with no code change. Public types change additively only: `effects` on `createAuraApp` / `createGame` (`false`, or per-feature keys `ambientOcclusion`, `screenSpaceReflections`, `contactHardeningShadows`, `bloom`, `grade`), `diagnostics().visualDefaults`, two optional fields on the runtime quality ladder, and `medianMs` on governor decisions. Upgrade guide: [`docs/migration/5-to-6.md`](docs/migration/5-to-6.md).
 
 ### Breaking changes in 6.0
 
 Every default that changed, with the opt-out that restores the 5.9 picture. An explicit app setting always wins over a default.
 
-- **Readiness means a complete frame.** `app.readiness({ stage: "first-frame" })`, `game.ready()` and the page-level route marker (`data-aura3d-ready`, `window.__AURA3D_ROUTE_READY__`) settle only after a frame with no draws pending on shader compilation, capped at 15 s. In 5.9, a cold shader cache could publish ready over a black canvas (Bank Shot). Code that read the marker as "mount finished" should await `app.ready()` instead.
 | Feature | 5.9.1 default | 6.0 default | Opt-out (restores 5.9) |
 | --- | --- | --- | --- |
 | Screen-space ambient occlusion (GTAO, post stage S2; intensity 1, falloff 0.7, radius = camera-to-target distance x 0.08, clamped 0.4-3 m) | Off unless `effects.ambientOcclusion()` or a look | On from the `medium` tier (2 directions, half resolution), `high` (4 directions, half resolution), `ultra` (full resolution, temporal). Off on `low` and `quality: "safe-basic"` | `effects: { ambientOcclusion: false }` |
@@ -24,6 +25,9 @@ Every default that changed, with the opt-out that restores the 5.9 picture. An e
 | Physical transmission, volume and dispersion (`A3D_QR_MATERIALS_TRANSMISSION`) | Only for scenes using `material.studioGlass` | Any material with `transmission > 0` (`material.pbr`, `material.glass`, glTF `KHR_materials_transmission` / `_volume` / `_dispersion`) | `qualityRebuild: { flags: { A3D_QR_MATERIALS_TRANSMISSION: false } }` or `?a3d-qr=-materials.transmission` |
 | Runtime decals (`A3D_QR_VFX_DECALS`): `app.effects.decal()`, preset `decal` layers | Dropped silently | Drawn | `qualityRebuild: { flags: { A3D_QR_VFX_DECALS: false } }` |
 | glTF `MSFT_lod` chains (`A3D_QR_ASSETS_LOD`) | LOD0 only | Distance LOD with dither fade | `qualityRebuild: { flags: { A3D_QR_ASSETS_LOD: false } }` |
+
+- **Restore all of 5.9 at once:** `effects: false` (the five post defaults and the plain-scene direct path) plus the three `qualityRebuild` flags above set to `false`. `quality: "safe-basic"` also turns the post defaults off.
+- **Readiness means a complete frame.** `app.readiness({ stage: "first-frame" })`, `app.ready()`, `game.ready()` and the page-level route marker (`data-aura3d-ready`, `window.__AURA3D_ROUTE_READY__`) settle only after a frame with no draws pending on shader compilation, capped at 15 s. Until then the frame loop reports 0 draws. In 5.9, a cold shader cache could publish ready over a black canvas. Code that read the route marker as "mount finished" should await `app.ready()` instead; capture and QA tools that waited a fixed delay after ready can drop it. There is no opt-out: a ready signal over a black frame was a bug.
 
 `effects: false` turns all five visual defaults off at once. `?aura3d-defaults=off` (or `?aura3d-defaults=-ao,-ssr,-ch,-bloom,-grade` for some) turns them off for one page load, for a same-build A/B; it can only turn defaults off and is reported as `visualDefaults.queryOff`. An authored or look-supplied stage always replaces the default one, so a game that already authors AO, SSR, bloom and grade only gains contact-hardening shadows; `visualDefaults.contentOff` names each default the scene's own content replaced or did not need. The quality tier is `renderer.quality` when the app names one, otherwise `medium` on a coarse pointer and `high` elsewhere. `compat: { post: "3.0" }` apps get no visual defaults (the legacy chain has no tier gating).
 
@@ -42,13 +46,32 @@ On `quality: "auto"` the governor (`A3D_QR_TIERS_GOVERNOR`) steps the defaults d
 
 Displacement, alpha and light maps, glTF clearcoat, sheen, iridescence, anisotropy, specular, IOR, emissive strength, texture transforms and the second UV set already activated whenever a material carried them; no flag gated them. Specular anti-aliasing was already on for every generated PBR program. 6.0 closes the three remaining "data present, ignored without a flag" cases above (transmission outside studio glass, runtime decals, `MSFT_lod`).
 
-### Not changed
+### Fixes
+
+- **Readiness on the first complete frame.** A frame whose generated programs were still compiling counted as presented, so `first-frame` readiness and `game.ready()` resolved on a black canvas (Bank Shot on a cold shader cache: ready at ~5.6 s with 40-57 draws pending, table drawn at ~10 s). The renderer exposes `presentationIncomplete()`, the loop withholds `onFirstFrame` until the first complete frame (bounded to 15 s), and the page-level route marker follows it.
+- **WebGL2 `errorCheckMode` stall.** 5.9.0 made `"off"` the default WebGL2 error-check mode, but the legacy post pipeline took its cached-state presentation path only for `"sampled"`, so every default WebGL2 app with a post chain issued ~16 synchronous `getParameter` / `isEnabled` reads per frame, each draining the GPU queue (Patrol Wing: 2.3 s of a 4 s CPU profile; 0 ms after). Only the exact-state modes (`frame`, `strict`) query GL now.
+- **Texture-streaming candidate ids.** Two live primitives sharing a node name made `app.diagnostics()` throw from the residency duplicate-id guard; repeated names now get a per-entry suffix.
+- **Runtime quality governor.** See above: sustained-overrun step-down, recovery probes, and frames presented through `app.step()` or asynchronously on WebGPU now reach the governor.
+
+Showcase games, shipped with the site rather than in npm packages:
+
+- **Bank Shot:** black at ready (fixed by the readiness change) and a flatter table under 5.9's honoured `decay: 1.6`; the pendant spot keeps its decay with a 2.8 m range window. Real-GPU stills (Apple Metal) are within 2% of 5.8.1 on the cloth and rails.
+- **Bunker Zero:** with the real hangar HDRI loading since 5.9, corridors fell to about half their 5.8.1 luminance and enemies read as silhouettes. The IBL is re-graded (`BZ_HDRI_GAIN = 7`) and keeps the HDRI: mean luma on floor 1 is 65 / 31 / 69 (5.8.1 / 5.9.1 / 6.0).
+- **Vegetation frame rate:** Patrol Wing (54.5 to 6.5 fps on 5.9.1), Cumulus Dash, The Bellkeeper's Walk and Aura Links instanced 98k-163k-triangle Meshy trees ~1,400 times with shadows. The six vegetation GLBs are simplified to ~3k triangles with the same materials: Patrol Wing 33-53 fps, Bellkeeper's Walk 59-60, Cumulus Dash 53-59 on the same Mac (M4 Pro, real GPU).
+- **Aura Hoops:** the SDF scoreboard has a stable runtime id, so a score rebuild replaces the board instead of stacking stale score texts (which also produced the duplicate texture-streaming ids above).
+
+### Known limits
 
 - Temporal anti-aliasing stays tier-driven (MSAA on `medium`/`high`, TAA on `ultra`): moving `high` to TAA is open design work (CCR-03-4), ghosts on fast game motion, and has no native WebGPU stage.
 - Grain and depth of field stay with the look that implies them (`looks.preset(...)`, `output.preset`).
-- SSR still reads one roughness for the whole frame (the forward pass writes no per-pixel roughness; `POST_SSR_MATERIAL_INPUTS_UNAVAILABLE`). The default therefore runs only in scenes with a glossy surface, with that surface's roughness as the hint; a per-pixel material mask needs a forward-pass roughness output on both backends.
-- Worker-rendered apps (`worker: { createWorker }`) keep the 5.9 behaviour for now.
-- No package version changes in this entry.
+- SSR still reads one roughness for the whole frame (the forward pass writes no per-pixel roughness; `POST_SSR_MATERIAL_INPUTS_UNAVAILABLE`). The default therefore runs only in scenes with a glossy surface, with that surface's roughness as the hint, and can make a matte floor look wet at grazing angles in a scene that also has a glossy surface; opt out of SSR there. A per-pixel material mask needs a forward-pass roughness output on both backends.
+- Default AO can double-darken GLBs that carry baked AO (opt out with `effects: { ambientOcclusion: false }`).
+- Contact-hardening shadows cost frame rate on outdoor sun-shadow scenes until the governor's first step (Shadowstep Gauntlet 52 to 45 fps, WebGPU, 720p, Apple M4 Pro).
+- Worker-rendered apps (`worker: { createWorker }`) and `compat: { post: "3.0" }` apps keep the 5.9 behaviour for now.
+- The GPU morph and volumetric-fog quality flags stay off: morphs render through a CPU fallback, and volumetric fog is not tied to content.
+- Frame-cost baselines for plain scenes were taken on the 5.9 direct path; with the defaults on, a plain scene renders through the HDR post chain and needs new baselines (`effects: false` restores the old path).
+- Cumulus Dash can report ready while its own loading overlay is still visible.
+- The real-GPU before and after capture of all 37 showcase routes gates the 6.0 publish; numbers above that name a machine are from real-GPU runs, everything else in this entry is from unit and software-WebGL2 tests.
 
 ## 5.9.1 (2026-12-14)
 
