@@ -56,9 +56,11 @@ export default defineArtDirection({
     { role: "prop", assetKey: "patrolFuelProp", maxTriangles: 30000, textureSet: "BC+N", maxTextureSize: 2048 },
     { role: "prop", assetKey: "patrolWingPadBeacon", maxTriangles: 300, textureSet: "BC", maxTextureSize: 512 },
     // Island and harbour dressing from src/meshy-assets.ts (Meshy-6 PBR GLBs, 1024 px BC+N+ORM; triangle ceilings from
-    // the shipped files: pines/cypresses ~156k, cottages 49k-68k, boats 27k-44k, lighthouse 33k, radar bunker 76k).
-    { role: "set-dressing", assetKey: "pwPineTree", maxTriangles: 160000, textureSet: "BC+N+ORM", maxTextureSize: 1024 },
-    { role: "set-dressing", assetKey: "pwCypressTree", maxTriangles: 160000, textureSet: "BC+N+ORM", maxTextureSize: 1024 },
+    // the shipped files: cottages 49k-68k, boats 27k-44k, lighthouse 33k, radar bunker 76k). The pine and cypress are
+    // instanced ~1,400 times with shadows, so they ship simplified to ~3k triangles (the raw ~156k Meshy meshes drew
+    // ~220M triangles a frame and took the route from 54 to 6.5 fps on Apple Metal).
+    { role: "set-dressing", assetKey: "pwPineTree", maxTriangles: 3000, textureSet: "BC+N+ORM", maxTextureSize: 1024 },
+    { role: "set-dressing", assetKey: "pwCypressTree", maxTriangles: 3000, textureSet: "BC+N+ORM", maxTextureSize: 1024 },
     { role: "set-dressing", assetKey: "pwCottageA", maxTriangles: 70000, textureSet: "BC+N+ORM", maxTextureSize: 1024 },
     { role: "set-dressing", assetKey: "pwCottageB", maxTriangles: 70000, textureSet: "BC+N+ORM", maxTextureSize: 1024 },
     { role: "set-dressing", assetKey: "pwCottageC", maxTriangles: 70000, textureSet: "BC+N+ORM", maxTextureSize: 1024 },

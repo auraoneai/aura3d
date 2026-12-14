@@ -1,7 +1,7 @@
 {
   "schema": "aura3d.art-direction-audit/1",
   "source": "apps/showcase-patrol-wing/art/direction.ts",
-  "sourceSha256": "3f884feff657f2d25af497f4f6eea9728173b1b1c8f2fd48562ab866a0876cf6",
+  "sourceSha256": "226180f3ace4c0ee09ef8b2dc9acae6464c2cd8d945c6f95688b75b0796e4c17",
   "id": "showcase-patrol-wing",
   "genre": "flight",
   "signatureEffect": "Low golden-hour sun over a Gerstner ocean with sandstone sea stacks, a noise-textured island airbase, and emissive ring gates threading the sortie.",
@@ -1473,14 +1473,14 @@
       {
         "role": "set-dressing",
         "assetKey": "pwPineTree",
-        "maxTriangles": 160000,
+        "maxTriangles": 3000,
         "textureSet": "BC+N+ORM",
         "maxTextureSize": 1024
       },
       {
         "role": "set-dressing",
         "assetKey": "pwCypressTree",
-        "maxTriangles": 160000,
+        "maxTriangles": 3000,
         "textureSet": "BC+N+ORM",
         "maxTextureSize": 1024
       },

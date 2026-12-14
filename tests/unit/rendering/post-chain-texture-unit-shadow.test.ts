@@ -102,4 +102,34 @@ describe("texture-unit shadow after a post chain", () => {
     expect(samplers.textureUnitBindings.size).toBe(0);
     expect(samplers.activeTextureUnitIndex).toBe(-1);
   });
+
+  // 5.9.0 changed the default errorCheckMode from "sampled" to "off"; the cached snapshot path was gated on "sampled"
+  // only, so every default WebGL2 app fell back to synchronous GL state reads on each post presentation.
+  it.each(["off", "sampled"] as const)("in-frame presentation snapshot issues no synchronous GL reads in %s mode", (mode) => {
+    const { host, samplers, post, glState } = makeHost();
+    host.errorCheckMode = mode;
+    (host.lifecycle as WebGL2ContextLifecycle).frameActive = true;
+    const reads: number[] = [];
+    const gl = glState.gl as unknown as Record<string, unknown>;
+    const getParameter = gl.getParameter as (name: number) => unknown;
+    gl.getParameter = (name: number) => { reads.push(name); return getParameter(name); };
+    gl.isEnabled = (name: number) => { reads.push(name); return false; };
+    const scene = { id: "scene-1" };
+    samplers.activateTextureUnit(1);
+    samplers.bindTextureForUnit(1, TEXTURE_2D, scene as never);
+    const snapshot = post.prepareFullscreenPresentation(null, 64, 64);
+    expect(reads).toEqual([]);
+    expect(snapshot.textureUnit1.texture2d).toBe(scene);
+  });
+
+  it("frame mode still reads exact GL state for the snapshot", () => {
+    const { host, post, glState } = makeHost();
+    (host.lifecycle as WebGL2ContextLifecycle).frameActive = true;
+    let reads = 0;
+    const gl = glState.gl as unknown as Record<string, unknown>;
+    const getParameter = gl.getParameter as (name: number) => unknown;
+    gl.getParameter = (name: number) => { reads += 1; return getParameter(name); };
+    post.prepareFullscreenPresentation(null, 64, 64);
+    expect(reads).toBeGreaterThan(0);
+  });
 });

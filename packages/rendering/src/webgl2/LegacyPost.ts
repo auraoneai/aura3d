@@ -1795,7 +1795,11 @@ export class WebGL2LegacyPostPipeline {
   }
 
   prepareFullscreenPresentation(framebuffer: WebGLFramebuffer | null, outputWidth: number, outputHeight: number): WebGL2FullscreenPresentationStateSnapshot {
-    if (this.host.lifecycle?.frameActive && this.host.errorCheckMode === "sampled") {
+    // Inside a frame the state cache and sampler registry already shadow every binding the snapshot needs, so only the
+    // exact-state modes (`frame`, `strict`) query GL. `off` (the default since 5.9.0) must take this path too: the
+    // fallback issues ~16 synchronous getParameter/isEnabled reads per post presentation, and a sync read drains the
+    // GPU command queue, so on a GPU-heavy scene the CPU stalls on the GPU every frame instead of pipelining.
+    if (this.host.lifecycle?.frameActive && (this.host.errorCheckMode === "sampled" || this.host.errorCheckMode === "off")) {
       const gl = this.host.gl;
       const cacheSnap = this.host.stateCache.snapshot();
       const samplers = this.host.samplers;

@@ -73,10 +73,10 @@ export const assets: AuraAssetMap<AuraGeneratedRouteAssetDefinitions> = defineAu
   "cdLushBush": {
     type: "model",
     format: "glb",
-    url: "/aura-assets/cdLushBush.43fd4cf4.glb",
-    hash: "sha256-43fd4cf4962a38463f21dfb7c5159917da1670b9f1309671e20464ccbf0162aa",
+    url: "/aura-assets/cdLushBush.9a8e05a0.glb",
+    hash: "sha256-9a8e05a0a44108159f191f1aebc6cd38a0fdd3a2704421c5f5b167c10a8ddd01",
     bounds: [1.906,1.703,0.776],
-    sizeBytes: 9069968,
+    sizeBytes: 1379716,
   },
   "cdRideLog": {
     type: "model",

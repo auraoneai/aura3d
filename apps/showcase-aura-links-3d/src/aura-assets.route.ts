@@ -15,10 +15,10 @@ export const assets: AuraAssetMap<AuraGeneratedRouteAssetDefinitions> = defineAu
   "linksCypressTree": {
     type: "model",
     format: "glb",
-    url: "/aura-assets/linksCypressTree.ba06b90c.glb",
-    hash: "sha256-ba06b90c86b7282305dd9e2de9ab135d583d24272282555d83ffedf136d5ee78",
+    url: "/aura-assets/linksCypressTree.5cef8d4d.glb",
+    hash: "sha256-5cef8d4d496ae23d66dc9948fd8732f4e6d5425f83ccbfd7cb2a2c36383eb1d1",
     bounds: [1.02,1.897,0.903],
-    sizeBytes: 8503064,
+    sizeBytes: 1449336,
   },
   "linksIdolCaddie": {
     type: "model",
@@ -48,10 +48,10 @@ export const assets: AuraAssetMap<AuraGeneratedRouteAssetDefinitions> = defineAu
   "linksPineTree": {
     type: "model",
     format: "glb",
-    url: "/aura-assets/linksPineTree.7897a0bb.glb",
-    hash: "sha256-7897a0bb8de4c08c5fd47fcc712647786b4395f9ae7d73259cd13e06b17a805e",
+    url: "/aura-assets/linksPineTree.ff2a730d.glb",
+    hash: "sha256-ff2a730d2191ce865e8df77c8b62af818b0a7079059c4c62c4df5e67d47f0e39",
     bounds: [1.247,1.895,1.099],
-    sizeBytes: 10163864,
+    sizeBytes: 987888,
   },
 } as const);
 

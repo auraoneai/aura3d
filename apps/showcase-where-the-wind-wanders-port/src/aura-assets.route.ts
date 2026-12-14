@@ -108,10 +108,10 @@ export const assets: AuraAssetMap<AuraGeneratedRouteAssetDefinitions> = defineAu
   "bkPineTree": {
     type: "model",
     format: "glb",
-    url: "/aura-assets/bkPineTree.20c8e842.glb",
-    hash: "sha256-20c8e842e2a617a69393be88dfa6b47d5a6aeb4d625ead69f66bc3deb1ebef99",
+    url: "/aura-assets/bkPineTree.f796408f.glb",
+    hash: "sha256-f796408f8a70796394d467c34c43a48cd26c89952c6f1d701dc03423ed673a92",
     bounds: [1.211,1.901,1.025],
-    sizeBytes: 5754904,
+    sizeBytes: 1641584,
   },
   "bkShrine": {
     type: "model",
