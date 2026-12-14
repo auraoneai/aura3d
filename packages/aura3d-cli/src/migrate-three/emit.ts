@@ -18,7 +18,7 @@
  *   `a3d:` guidance comments (never rewritten into a broken named import).
  */
 
-import { threeMappingFor, type ThreeMapping } from "./mappings.js";
+import { threePreviewFor, type ThreeMapping } from "./mappings.js";
 import { matchingParen, parseThreeSource, type ThreeConstruct } from "./parse.js";
 
 export interface MigrateRow {
@@ -630,11 +630,7 @@ export function emitMigratedSource(source: string): MigrateResult {
     if (c.specifier === "bare" && UNSAFE_BARE_NAME.test(c.construct)) continue;
     // `new Audio(src)` is the browser's HTMLAudioElement unless three's Audio was imported by name.
     if (c.specifier === "bare" && c.construct === "Audio" && !THREE_NAMED_AUDIO_IMPORT.test(source)) continue;
-    const entry = threeMappingFor(c.construct);
-    // Advisory output can describe incomplete ports but is never used for --write.
-    const mapping: ThreeMapping | undefined = entry?.preview
-      ? { ...entry.preview, construct: entry.construct, mapping: "approximate" }
-      : entry;
+    const mapping = threePreviewFor(c.construct);
     if (c.specifier === "bare" && !mapping) continue; // not a THREE name — don't report local ctors
 
     const row = rowFor(c, mapping);

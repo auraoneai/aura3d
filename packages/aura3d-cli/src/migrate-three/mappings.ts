@@ -157,10 +157,9 @@ export const THREE_TO_A3D_MAPPINGS: readonly ThreeMapping[] = [
     preview: { target: "material.pbr", engineImport: "material", note: "Phong specular has no direct slot; shininess/specular highlights approximate onto material.pbr({ clearcoat })." } },
   { construct: "MeshNormalMaterial", ...portEntry("MeshNormalMaterial"), mapping: "exact",
     preview: { target: "material.normal", engineImport: "material", note: "material.normal(options) is the public normal-debug material; check the options it accepts (flatShading, wireframe and depth options carry across, normal maps and the displacement and bump slots may not)." } },
-  {
-    construct: "MeshDepthMaterial", target: "material.depth", emit: "comment", engineImport: "material", mapping: "approximate",
-    note: "For a manual depth preview use material.depth({ near, far, side }): opaque linear view-distance grayscale, near white and far black, independent of camera clip planes; it is not a packed shadow-depth material. Standard-depth rigid triangle primitives have WebGL2 and WebGPU forward paths with paired GLSL/WGSL; no GLB/model, batches, scene override, clipping or deformation. WebGPU device and pixel acceptance remain unverified."
-  },
+  { construct: "MeshDepthMaterial", ...portEntry("MeshDepthMaterial"), mapping: "exact",
+    preview: { target: "material.depth", emit: "comment", engineImport: "material",
+    note: "For a manual depth preview use material.depth({ near, far, side }): opaque linear view-distance grayscale, near white and far black, independent of camera clip planes; it is not a packed shadow-depth material. Standard-depth rigid triangle primitives have WebGL2 and WebGPU forward paths with paired GLSL/WGSL; no GLB/model, batches, scene override, clipping or deformation. WebGPU device and pixel acceptance remain unverified." } },
   {
     construct: "MeshDistanceMaterial", target: "material.distance", emit: "comment", engineImport: "material", mapping: "approximate",
     note: "For a manual primitive preview use material.distance({ referencePosition: [x, y, z], near, far, side }): clamped world-space radial distance, near black and far white. The position is a snapshot, not a light binding; this is not a packed point-light shadow-depth pass. Paired GLSL/WGSL exist, not a WebGPU route or pixel claim. GLB custom replacement is whole-model; skinned models and PBR slot overrides are unsupported."
@@ -169,14 +168,12 @@ export const THREE_TO_A3D_MAPPINGS: readonly ThreeMapping[] = [
     construct: "MeshMatcapMaterial", target: "material.matcap", emit: "comment", engineImport: "material", mapping: "approximate",
     note: "Manually supply the required map as an Aura texture handle or typed texture asset (port three's matcap, not its separate map), plus optional color, opacity, transparent and side. On primitives with normals it samples view-normal xy; lighting comes from the texture, not scene lights. Paired GLSL/WGSL exist, not a WebGPU route or pixel claim. GLB custom replacement is whole-model; skinned models and PBR slot overrides are unsupported."
   },
-  {
-    construct: "MeshToonMaterial", target: "material.toon", emit: "comment", engineImport: "material", mapping: "approximate",
-    note: "Manually author material.toon({ color, steps, ramp, shadowColor, rim }) on a primitive; steps are 1..8 and ramp is a typed texture asset, not a direct gradientMap conversion. The GLSL-only shader bands summed direct-light luminance, adds hemisphere fill and supports directional sun shadow; rect-area lights are skipped. No WebGPU program. GLB custom replacement is whole-model; skinned models and PBR slot overrides are unsupported."
-  },
-  {
-    construct: "ShadowMaterial", target: "material.shadow", emit: "comment", engineImport: "material", mapping: "approximate",
-    note: "Manually assign material.shadow({ color, opacity, side, light }) to a receiving primitive with normals and a matching shadow-casting light and packet. It is transparent with depth writes off; light selects one directional (default), point or spot packet, not a light ID or combined shadows. Point/spot require standalone pointLight/spotLight packets; the PRD-02 local atlas does not feed these variants. Paired GLSL/WGSL exist, not a WebGPU route or pixel claim. GLB custom replacement is whole-model; skinned models and PBR slot overrides are unsupported."
-  },
+  { construct: "MeshToonMaterial", ...portEntry("MeshToonMaterial"), mapping: "exact",
+    preview: { target: "material.toon", emit: "comment", engineImport: "material",
+    note: "Manually author material.toon({ color, steps, ramp, shadowColor, rim }) on a primitive; steps are 1..8 and ramp is a typed texture asset, not a direct gradientMap conversion. The GLSL-only shader bands summed direct-light luminance, adds hemisphere fill and supports directional sun shadow; rect-area lights are skipped. No WebGPU program. GLB custom replacement is whole-model; skinned models and PBR slot overrides are unsupported." } },
+  { construct: "ShadowMaterial", ...portEntry("ShadowMaterial"), mapping: "exact",
+    preview: { target: "material.shadow", emit: "comment", engineImport: "material",
+    note: "Manually assign material.shadow({ color, opacity, side, light }) to a receiving primitive with normals and a matching shadow-casting light and packet. It is transparent with depth writes off; light selects one directional (default), point or spot packet, not a light ID or combined shadows. Point/spot require standalone pointLight/spotLight packets; the PRD-02 local atlas does not feed these variants. Paired GLSL/WGSL exist, not a WebGPU route or pixel claim. GLB custom replacement is whole-model; skinned models and PBR slot overrides are unsupported." } },
   { construct: "ShaderMaterial", target: "material.custom", emit: "comment", engineImport: "material", mapping: "approximate", note: "material.custom({ glsl: { vertex?, fragment }, wgsl?, uniforms, defines, transparent, side, blending }) is public (SH-02) — GLSL is required (WebGL2 is the live backend); wgsl runs only on the WebGPU backend." },
   { construct: "RawShaderMaterial", target: "material.custom", emit: "comment", engineImport: "material", mapping: "approximate", note: "material.custom({ glsl, uniforms, defines }) is public (SH-02); raw vs. built-in-uniform binding is part of the spec." },
   { construct: "NodeMaterial", target: "material.node", emit: "comment", engineImport: "material", mapping: "approximate", note: "material.node({ colorNode, emissiveNode, opacityNode, positionNode, alphaTest, transparent, side }) (SH-01) lowers a TSL-subset graph to a GLSL material.custom spec; rebuild the graph with tsl.positionLocal/positionWorld/normalLocal/normalWorld/uv/time/cameraPosition/uniform/uniformArray/texture/color/float/int/bool/vec2/vec3/vec4, add/sub/mul/div/mod/mix/smoothstep/clamp/pow/abs/min/max/dot/cross/normalize/length/distance/sin/cos/tan/fract/floor/ceil/sign/sqrt/exp/log/step/atan2/saturate/oneMinus/negate/select, comparisons, Fn/If/Loop. NOT supported (throws tsl-unsupported-node / tsl-unsupported-output): normalNode, roughnessNode, metalnessNode, other three/tsl names (triplanarTexture, viewportUV, screenUV, storage, instanceIndex, bumpMap, normalMap, ...), uv() set 1+, WGSL output, lighting/PBR inputs." },
@@ -207,7 +204,8 @@ export const THREE_TO_A3D_MAPPINGS: readonly ThreeMapping[] = [
     preview: { target: "lights.ambient", engineImport: "lights", note: "sky/ground two-tone shading approximates to ambient until the lights.hemisphere contract lands; keep the pair of tints in the TODO comment." } },
   { construct: "RectAreaLight", ...portEntry("RectAreaLight"), mapping: "exact",
     preview: { target: "lights.rectArea", emit: "comment", engineImport: "lights", note: "lights.rectArea is public (AD-16) — an alias over lights.rect (width/height, position/target, twoSided)." } },
-  { construct: "LightProbe", target: "lights.lightProbe", engineImport: "lights", mapping: "approximate", note: "THREE.LightProbe (SH9 ambient) → lights.lightProbe({sh:[27],intensity}) — SH9 evaluated ±direction into the hemisphere-irradiance channel (AD-16)." },
+  { construct: "LightProbe", ...portEntry("LightProbe"), mapping: "exact",
+    preview: { target: "lights.lightProbe", engineImport: "lights", note: "THREE.LightProbe (SH9 ambient) → lights.lightProbe({sh:[27],intensity}) — SH9 evaluated ±direction into the hemisphere-irradiance channel (AD-16)." } },
   { construct: "AmbientLightProbe", target: "lights.lightProbe", engineImport: "lights", mapping: "approximate", note: "AmbientLightProbe → lights.lightProbe — ambient SH irradiance; sky/ground colours also accepted (AD-16)." },
   { construct: "HemisphereLightProbe", target: "lights.lightProbe", engineImport: "lights", mapping: "approximate", note: "HemisphereLightProbe → lights.lightProbe({skyColor,groundColor}) — the two-lobe hemisphere channel (AD-16)." },
   { construct: "LightShadow.radius", target: "shadow.softness", emit: "comment", engineImport: "lights", mapping: "approximate", note: "light.shadow.radius = r → lights.directional({ shadow: { softness: r } }): softness is the PCF kernel reach in shadow-map texels (default 1 = three's default radius; 0 = hard; clamps at 8). three r180's PCFSoftShadowMap ignores radius and always draws a fixed ±1.5-texel bilinear 3x3 filter, so the matching setting for a PCFSoftShadowMap scene is shadow.softness (about 1.5 for its footprint), not the ignored radius value; under PCFShadowMap carry the radius over as softness. Reaches PBR receivers and material.shadow catchers on WebGL2 and WebGPU; shadow.filter: \"hard\" ignores it." },
@@ -222,10 +220,14 @@ export const THREE_TO_A3D_MAPPINGS: readonly ThreeMapping[] = [
   { construct: "RGBELoader", target: "environments.hdri", emit: "comment", mapping: "approximate", note: hdrLoaderNote },
   { construct: "RGBELoader.load", target: "environments.hdri", emit: "comment", mapping: "approximate", note: hdrLoadNote },
   { construct: "RGBELoader.loadAsync", target: "environments.hdri", emit: "comment", mapping: "approximate", note: hdrLoadNote },
-  { construct: "TextureLoader", target: "texture.load", emit: "comment", engineImport: "texture", mapping: "approximate", note: "texture.load(url, opts) is public (ST-07) — async decode to TextureHandle over @aura3d/assets; .exr URLs route to rgba16f/rgba32f; progress/error events ride createAuraApp({ onAssetProgress, onAssetError })." },
-  { construct: "TextureLoader.load", target: "assets", mapping: "approximate", note: "TextureLoader.load(url) maps to a typed aura-assets texture ref (assets.<key>) plus material options." },
-  { construct: "CubeTextureLoader", target: "texture.cube", emit: "comment", engineImport: "texture", mapping: "approximate", note: "texture.cube(faces) is public (ST-01) — six faces in px,nx,py,ny,pz,nz order." },
-  { construct: "CubeTextureLoader.load", target: "texture.cube", engineImport: "texture", mapping: "approximate", note: "a CubeTextureLoader.load(urls) call maps to texture.cube(faces) — decode the six face images (texture.load or ImageBitmapLoader) then pass them in px,nx,py,ny,pz,nz order." },
+  { construct: "TextureLoader", ...portEntry("TextureLoader"), mapping: "exact",
+    preview: { target: "texture.load", emit: "comment", engineImport: "texture", note: "texture.load(url, opts) is public (ST-07) — async decode to TextureHandle over @aura3d/assets; .exr URLs route to rgba16f/rgba32f; progress/error events ride createAuraApp({ onAssetProgress, onAssetError })." } },
+  { construct: "TextureLoader.load", ...portEntry("TextureLoader.load"), mapping: "exact",
+    preview: { target: "assets", note: "TextureLoader.load(url) maps to a typed aura-assets texture ref (assets.<key>) plus material options." } },
+  { construct: "CubeTextureLoader", ...portEntry("CubeTextureLoader"), mapping: "exact",
+    preview: { target: "texture.cube", emit: "comment", engineImport: "texture", note: "texture.cube(faces) is public (ST-01) — six faces in px,nx,py,ny,pz,nz order." } },
+  { construct: "CubeTextureLoader.load", ...portEntry("CubeTextureLoader.load"), mapping: "exact",
+    preview: { target: "texture.cube", engineImport: "texture", note: "a CubeTextureLoader.load(urls) call maps to texture.cube(faces) — decode the six face images (texture.load or ImageBitmapLoader) then pass them in px,nx,py,ny,pz,nz order." } },
   { construct: "EXRLoader", target: "environments.hdri", emit: "comment", engineImport: "environments", mapping: "approximate", note: "EXR decode is public (AD-03): `aura3d assets add` accepts .exr and texture.load routes .exr URLs to rgba16f/rgba32f textures — feed environments.hdri({ texture: assets.<key> })." },
   { construct: "EXRLoader.load", target: "environments.hdri", engineImport: "environments", mapping: "approximate", note: "EXRLoader.load(url) collapses into environments.hdri({ texture: assets.<exrKey> }) — register the .exr via `aura3d assets add`; the raw decode lives on @aura3d/engine/assets (EXRLoader/parseEXR)." },
   { construct: "AudioLoader", ...portEntry("AudioLoader"), mapping: "exact",
@@ -426,38 +428,53 @@ export const THREE_TO_A3D_MAPPINGS: readonly ThreeMapping[] = [
   { construct: "Raycaster", target: "raycast", emit: "comment", engineImport: "raycast", mapping: "approximate", note: "raycast({ origin, direction } | { camera, ndc }, { targets, nodes, layers, near, far, firstHitOnly }) is public (SR-03) — raycastFirst returns the nearest hit; AABB targets today, mesh-exact via raycastMesh." },
   { construct: "Layers", ...portEntry("Layers"), mapping: "exact",
     preview: { target: "layers", emit: "comment", note: "reserved for a layers namespace — node specs take `layers` bitmasks, runtime handles expose AuraLayerMask (set/enable/disable/toggle/test), and raycast filters on layers (SR-04); the camera-side layer mask is not yet public." } },
-  { construct: "WebGLRenderTarget", target: "RenderTarget", emit: "comment", mapping: "approximate", note: "RenderTarget + renderer.render({ target }) are public (SH-06) on @aura3d/engine/renderer — device.createRenderTarget(descriptor) allocates (dimension/layers/depth/samples options)." },
-  { construct: "WebGLCubeRenderTarget", target: "RenderTarget", emit: "comment", mapping: "approximate", note: "cube targets are public (SH-06): RenderTargetDescriptor dimension \"cube\" + Renderer.renderProbeFace — feeds cameras.cube envMap captures." },
-  { construct: "WebGL3DRenderTarget", target: "RenderTarget", emit: "comment", mapping: "approximate", note: "createRenderTarget(renderer, { width, height, dimension: \"3d\", layers: depth, depth: false }) allocates one colour volume; render each slice through target.layerTargets[z] and sample target.colorTexture as a 3D texture. Colour only, single-sample, one mip." },
-  { construct: "WebGLArrayRenderTarget", target: "RenderTarget", emit: "comment", mapping: "approximate", note: "2D-array targets are public (SH-06): RenderTargetDescriptor dimension \"2d-array\" + layers on @aura3d/engine/renderer." },
-  { construct: "CubeCamera", target: "cameras.cube", emit: "comment", engineImport: "cameras", mapping: "approximate", note: "cameras.cube({ resolution, near, far, updateEvery, position }) is public (SC-01) — renders through Renderer.renderProbeFace; consume via material.*({ envMap: { cubeCamera: name } })." },
+  { construct: "WebGLRenderTarget", ...portEntry("WebGLRenderTarget"), mapping: "exact",
+    preview: { target: "RenderTarget", emit: "comment", note: "RenderTarget + renderer.render({ target }) are public (SH-06) on @aura3d/engine/renderer — device.createRenderTarget(descriptor) allocates (dimension/layers/depth/samples options)." } },
+  { construct: "WebGLCubeRenderTarget", ...portEntry("WebGLCubeRenderTarget"), mapping: "exact",
+    preview: { target: "RenderTarget", emit: "comment", note: "cube targets are public (SH-06): RenderTargetDescriptor dimension \"cube\" + Renderer.renderProbeFace — feeds cameras.cube envMap captures." } },
+  { construct: "WebGL3DRenderTarget", ...portEntry("WebGL3DRenderTarget"), mapping: "exact",
+    preview: { target: "RenderTarget", emit: "comment", note: "createRenderTarget(renderer, { width, height, dimension: \"3d\", layers: depth, depth: false }) allocates one colour volume; render each slice through target.layerTargets[z] and sample target.colorTexture as a 3D texture. Colour only, single-sample, one mip." } },
+  { construct: "WebGLArrayRenderTarget", ...portEntry("WebGLArrayRenderTarget"), mapping: "exact",
+    preview: { target: "RenderTarget", emit: "comment", note: "2D-array targets are public (SH-06): RenderTargetDescriptor dimension \"2d-array\" + layers on @aura3d/engine/renderer." } },
+  { construct: "CubeCamera", ...portEntry("CubeCamera"), mapping: "exact",
+    preview: { target: "cameras.cube", emit: "comment", engineImport: "cameras", note: "cameras.cube({ resolution, near, far, updateEvery, position }) is public (SC-01) — renders through Renderer.renderProbeFace; consume via material.*({ envMap: { cubeCamera: name } })." } },
   { construct: "ArrayCamera", ...portEntry("ArrayCamera"), mapping: "exact",
     preview: { target: "cameras.array", emit: "comment", engineImport: "cameras", note: "cameras.array({ cameras: [{ camera?, viewport }] }) renders the scene once per entry into its viewport (SC-01). Viewports are fractions of the target in [0, 1] (origin bottom-left), not three's pixel Vector4; sub-camera overrides inherit the scene camera; not supported with postprocess; the first view clears the whole target and later views share depth." } },
   { construct: "StereoCamera", ...portEntry("StereoCamera"), mapping: "exact",
     preview: { target: "cameras.stereo", emit: "comment", engineImport: "cameras", note: "cameras.stereo({ eyeSeparation, focus, fov, aspect, zoom, layout }) uses three's StereoCamera.update off-axis maths (eye matrices equal three's within 1e-6) and renders left/right eyes into viewport halves of the target (SC-01). `eyeSep` becomes `eyeSeparation`; the three `aspect` multiplier defaults to 0.5 side-by-side; requires a perspective scene camera and is not supported with postprocess." } },
 
   // ── Helpers (SC-03) ──────────────────────────────────────────────────
-  { construct: "AxesHelper", target: "helpers.axes", emit: "comment", engineImport: "helpers", mapping: "approximate", note: "helpers.axes({ size }) is public (SC-03) — every glyph is a real line-segment node." },
+  { construct: "AxesHelper", ...portEntry("AxesHelper"), mapping: "exact",
+    preview: { target: "helpers.axes", emit: "comment", engineImport: "helpers", note: "helpers.axes({ size }) is public (SC-03) — every glyph is a real line-segment node." } },
   { construct: "GridHelper", ...portEntry("GridHelper"), mapping: "exact",
     preview: { target: "helpers.grid", emit: "comment", engineImport: "helpers", note: "helpers.grid({ size, divisions, colorCenterLine, colorGrid }) is public (SC-03)." } },
-  { construct: "PolarGridHelper", target: "helpers.polarGrid", emit: "comment", engineImport: "helpers", mapping: "approximate", note: "helpers.polarGrid is public (SC-03) — a polar line-segment grid node." },
-  { construct: "BoxHelper", target: "helpers.box", emit: "comment", engineImport: "helpers", mapping: "approximate", note: "helpers.box is public (SC-03) — an object-bounds wireframe box." },
+  { construct: "PolarGridHelper", ...portEntry("PolarGridHelper"), mapping: "exact",
+    preview: { target: "helpers.polarGrid", emit: "comment", engineImport: "helpers", note: "helpers.polarGrid is public (SC-03) — a polar line-segment grid node." } },
+  { construct: "BoxHelper", ...portEntry("BoxHelper"), mapping: "exact",
+    preview: { target: "helpers.box", emit: "comment", engineImport: "helpers", note: "helpers.box is public (SC-03) — an object-bounds wireframe box." } },
   { construct: "Box3Helper", ...portEntry("Box3Helper"), mapping: "exact",
     preview: { target: "helpers.box3", emit: "comment", engineImport: "helpers", note: "helpers.box3 is public (SC-03) — a Box3 wireframe node." } },
-  { construct: "CameraHelper", target: "helpers.camera", emit: "comment", engineImport: "helpers", mapping: "approximate", note: "helpers.camera is public (SC-03) — a camera-frustum glyph node." },
-  { construct: "DirectionalLightHelper", target: "helpers.directionalLight", emit: "comment", engineImport: "helpers", mapping: "approximate", note: "helpers.directionalLight is public (SC-03) — light direction glyph node." },
+  { construct: "CameraHelper", ...portEntry("CameraHelper"), mapping: "exact",
+    preview: { target: "helpers.camera", emit: "comment", engineImport: "helpers", note: "helpers.camera is public (SC-03) — a camera-frustum glyph node." } },
+  { construct: "DirectionalLightHelper", ...portEntry("DirectionalLightHelper"), mapping: "exact",
+    preview: { target: "helpers.directionalLight", emit: "comment", engineImport: "helpers", note: "helpers.directionalLight is public (SC-03) — light direction glyph node." } },
   { construct: "HemisphereLightHelper", target: "helpers.hemisphereLight", emit: "comment", engineImport: "helpers", mapping: "approximate", note: "helpers.hemisphereLight({ position, size, skyColor, groundColor }) draws the sky/ground glyph from explicit options; to follow a live light use helpers.lightOf(app, id)." },
-  { construct: "PointLightHelper", target: "helpers.pointLight", emit: "comment", engineImport: "helpers", mapping: "approximate", note: "helpers.pointLight is public (SC-03) — point-light glyph node." },
-  { construct: "SpotLightHelper", target: "helpers.spotLight", emit: "comment", engineImport: "helpers", mapping: "approximate", note: "helpers.spotLight is public (SC-03) — spot cone glyph node." },
+  { construct: "PointLightHelper", ...portEntry("PointLightHelper"), mapping: "exact",
+    preview: { target: "helpers.pointLight", emit: "comment", engineImport: "helpers", note: "helpers.pointLight is public (SC-03) — point-light glyph node." } },
+  { construct: "SpotLightHelper", ...portEntry("SpotLightHelper"), mapping: "exact",
+    preview: { target: "helpers.spotLight", emit: "comment", engineImport: "helpers", note: "helpers.spotLight is public (SC-03) — spot cone glyph node." } },
   { construct: "SkeletonHelper", target: "helpers.skeleton", emit: "comment", engineImport: "helpers", mapping: "approximate", note: "helpers.skeleton is public (SC-03) — bone-wire glyph node." },
   { construct: "ArrowHelper", target: "helpers.arrow", emit: "comment", engineImport: "helpers", mapping: "approximate", note: "helpers.arrow is public (SC-03) — direction arrow glyph node." },
   { construct: "PlaneHelper", target: "helpers.plane", emit: "comment", engineImport: "helpers", mapping: "approximate", note: "helpers.plane({ normal, constant, size, color }) draws the plane square, diagonals and normal tick; pass plane.normal and plane.constant instead of the Plane object." },
 
   // ── Animation ────────────────────────────────────────────────────────
-  { construct: "AnimationMixer", target: "AnimationController", emit: "comment", engineImport: "AnimationController", mapping: "approximate", note: "the mixer folds into AnimationController over the model asset; crossfade/retarget survive as controller methods (SA-01 mostly closed)." },
-  { construct: "AnimationObjectGroup", target: "AnimationObjectGroup", emit: "comment", engineImport: "AnimationObjectGroup", engineImportFrom: animationSubpath, mapping: "approximate", note: "AnimationObjectGroup is public on @aura3d/engine/animation (SA-02) — same add/remove/uncache semantics as three." },
+  { construct: "AnimationMixer", ...portEntry("AnimationMixer"), mapping: "exact",
+    preview: { target: "AnimationController", emit: "comment", engineImport: "AnimationController", note: "the mixer folds into AnimationController over the model asset; crossfade/retarget survive as controller methods (SA-01 mostly closed)." } },
+  { construct: "AnimationObjectGroup", ...portEntry("AnimationObjectGroup"), mapping: "exact",
+    preview: { target: "AnimationObjectGroup", emit: "comment", engineImport: "AnimationObjectGroup", engineImportFrom: animationSubpath, note: "AnimationObjectGroup is public on @aura3d/engine/animation (SA-02) — same add/remove/uncache semantics as three." } },
   { construct: "AnimationUtils", target: "AnimationUtils", emit: "comment", engineImport: "AnimationUtils", engineImportFrom: animationSubpath, mapping: "approximate", note: "AnimationUtils is public on @aura3d/engine/animation (SA-06) — subclip/optimize/merge/makeClipAdditive and helpers." },
-  { construct: "KeyframeTrack", target: "AnimationTrack", emit: "comment", engineImport: "AnimationTrack", engineImportFrom: animationSubpath, mapping: "approximate", note: "three's KeyframeTrack base maps to AnimationTrack on @aura3d/engine/animation (SM-03); concrete tracks are the same-name factories below." },
+  { construct: "KeyframeTrack", ...portEntry("KeyframeTrack"), mapping: "exact",
+    preview: { target: "AnimationTrack", emit: "comment", engineImport: "AnimationTrack", engineImportFrom: animationSubpath, note: "three's KeyframeTrack base maps to AnimationTrack on @aura3d/engine/animation (SM-03); concrete tracks are the same-name factories below." } },
   { construct: "NumberKeyframeTrack", ...portEntry("NumberKeyframeTrack"), mapping: "exact",
     preview: { target: "NumberKeyframeTrack", emit: "comment", engineImport: "NumberKeyframeTrack", engineImportFrom: animationSubpath, note: "NumberKeyframeTrack is public on @aura3d/engine/animation (SM-03) — a same-name factory (target, times, values, interpolation) returning AnimationTrack<number>; drop the `new`. Sampled values equal three r187's interpolants at 11 probe times (fixture); the API differs: track.sample(t) replaces createInterpolant().evaluate(t) and keyframes[] replaces times/values." } },
   { construct: "VectorKeyframeTrack", ...portEntry("VectorKeyframeTrack"), mapping: "exact",
@@ -477,4 +494,10 @@ const byConstruct = new Map<string, ThreeMapping>(THREE_TO_A3D_MAPPINGS.map((m) 
 
 export function threeMappingFor(construct: string): ThreeMapping | undefined {
   return byConstruct.get(construct);
+}
+
+/** Keep manual suggestions separate from automatic constructor substitutions. */
+export function threePreviewFor(construct: string): ThreeMapping | undefined {
+  const entry = threeMappingFor(construct);
+  return entry?.preview ? { ...entry.preview, construct, mapping: "approximate" } : entry;
 }

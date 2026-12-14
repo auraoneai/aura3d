@@ -36,7 +36,7 @@ export type { RenderTarget, RenderTargetDescriptor } from "@aura3d/rendering";
 // removed `@aura3d/engine/rendering` subpath for templates.
 export { Texture, Sampler } from "@aura3d/rendering";
 // SH-06 (R-06): value-level render-target factory; `render({ target })` is the consumer.
-export { createRenderTarget } from "./renderTarget.js";
+export { createRenderTarget, defineRenderTarget } from "./renderTarget.js";
 // r187 parity (s11): every colour format of the shared table as a render-target format, the typed
 // not-renderable error, the per-device support query, typed readback and resize.
 export { getRenderTargetFormatSupport, readRenderTargetPixels, readRenderTargetPixelsSync, resizeRenderTarget } from "./renderTarget.js";

@@ -1,4 +1,4 @@
-import { RenderDeviceError } from "@aura3d/rendering";
+import { RenderDeviceError, validateRenderTargetDescriptor } from "@aura3d/rendering";
 import type { RenderDevice, RenderTarget, RenderTargetDescriptor, RenderTargetFormatSupport, RenderTargetPixelReadOptions, RenderTargetPixels } from "@aura3d/rendering";
 
 /**
@@ -21,6 +21,34 @@ export interface RenderTargetHost {
 
 /** Descriptor each target was created from, so `resizeRenderTarget` can rebuild it. */
 const targetDescriptors = new WeakMap<RenderTarget, RenderTargetDescriptor>();
+
+/**
+ * Describe a target before the renderer exists. Each allocation creates a
+ * separate device-owned target. Dispose each target after its last use.
+ *
+ * @example
+ * ```ts
+ * import { defineRenderTarget } from "@aura3d/engine/renderer";
+ * const mirror = defineRenderTarget({ width: 512, height: 256 });
+ * // Once mounted, call mirror.allocate(renderer).
+ * ```
+ */
+export function defineRenderTarget(descriptor: RenderTargetDescriptor): {
+  readonly descriptor: RenderTargetDescriptor;
+  readonly allocate: (host: RenderTargetHost) => RenderTarget;
+} {
+  const snapshot = Object.freeze({
+    ...descriptor,
+    ...(descriptor.colorAttachments ? {
+      colorAttachments: Object.freeze(descriptor.colorAttachments.map(attachment => Object.freeze({ ...attachment })))
+    } : {})
+  });
+  validateRenderTargetDescriptor(snapshot);
+  return Object.freeze({
+    descriptor: snapshot,
+    allocate: (host: RenderTargetHost) => createRenderTarget(host, snapshot)
+  });
+}
 
 /**
  * threejs-parity SH-06: the value-level way to obtain a `RenderTarget` from the

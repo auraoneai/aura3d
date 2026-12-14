@@ -76,7 +76,7 @@ export class MigratedLoadingManager {
 
 let defaultManager: MigratedLoadingManager | undefined;
 
-export abstract class CallbackLoader<T> {
+export abstract class CallbackLoader<T, Url = string> {
   path = "";
   resourcePath = "";
   requestHeader: Record<string, string> = {};
@@ -96,9 +96,9 @@ export abstract class CallbackLoader<T> {
   setPriority(value: "auto" | "high" | "low"): this { this.priority = value; return this; }
   setCache(value: RequestCache): this { this.cache = value; return this; }
 
-  abstract load(url: string, onLoad?: (result: T) => void, onProgress?: Progress, onError?: Failure): void;
+  abstract load(url: Url, onLoad?: (result: T) => void, onProgress?: Progress, onError?: Failure): void;
 
-  loadAsync(url: string, onProgress?: Progress): Promise<T> {
+  loadAsync(url: Url, onProgress?: Progress): Promise<T> {
     return new Promise((resolve, reject) => this.load(url, resolve, onProgress, reject));
   }
 

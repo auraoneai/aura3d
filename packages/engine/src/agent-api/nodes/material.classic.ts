@@ -227,6 +227,8 @@ export interface AuraPhongMaterialOptions extends AuraLambertMaterialOptions {
  * const hero = material.toon({ color: "#ffb347", gradientMap: threeToneHandle, map: assets.heroColour });
  */
 export interface AuraClassicToonOptions extends AuraLambertMaterialOptions {
+  /** Select a derivative-smoothed light threshold at 0.7 with Lambert normalization instead of discrete steps. */
+  readonly toonCurve?: "softThreshold";
   /** Band count without a gradient map, 1..8, default 3. */
   readonly steps?: number;
   /** One-row gradient read left (facing away) to right (facing the light). */
@@ -261,6 +263,7 @@ interface Plan {
   readonly envMap?: Slot;
   readonly displacementMap?: Slot;
   readonly gradientMap?: Slot;
+  readonly softThreshold: boolean;
   readonly gradientNearest: boolean;
   readonly objectNormals: boolean;
   readonly combine: "multiply" | "mix" | "add";
@@ -336,6 +339,11 @@ function assertHook(hook: AuraShaderHook | undefined, owner: string): void {
 const GLSL_EQUIRECT = `vec2 clEquirectUv(vec3 direction) {
   vec3 d = direction / max(length(direction), 1e-4);
   return vec2(atan(d.z, d.x) * 0.15915494 + 0.5, acos(clamp(d.y, -1.0, 1.0)) * 0.31830989);
+}`;
+
+const GLSL_SOFT_THRESHOLD = `float clSoftThreshold(float x) {
+  float width = max(0.5 * fwidth(x), 0.000001);
+  return mix(0.7, 1.0, smoothstep(0.7 - width, 0.7 + width, x));
 }`;
 
 const GLSL_TOON_BAND = `float clToonBand(float x, float steps) {
@@ -431,7 +439,7 @@ function fragmentGlsl(plan: Plan, hook: AuraShaderHookStages | undefined): strin
   if (plan.vertexColors) lines.push("in vec4 vClColor;");
   lines.push("out vec4 outColor;");
   if (plan.envMap) lines.push(GLSL_EQUIRECT);
-  if (plan.model === "toon" && !plan.gradientMap) lines.push(GLSL_TOON_BAND);
+  if (plan.model === "toon" && !plan.gradientMap) lines.push(plan.softThreshold ? GLSL_SOFT_THRESHOLD : GLSL_TOON_BAND);
   if (hook?.fragment?.declarations) lines.push(hook.fragment.declarations);
   lines.push("void main() {", "  vec3 worldPosition = vClWorld;");
   if (plan.needUv0) lines.push("  vec2 uv0 = vClUv;");
@@ -514,6 +522,7 @@ function fragmentGlsl(plan: Plan, hook: AuraShaderHookStages | undefined): strin
         ? (plan.gradientNearest
           ? `ivec2 clSize = textureSize(u_${plan.gradientMap.key}, 0); clDirectDiffuse += radiance * texelFetch(u_${plan.gradientMap.key}, ivec2(clamp(int((dot(N, L) * 0.5 + 0.5) * float(clSize.x)), 0, clSize.x - 1), clSize.y / 2), 0).rgb;`
           : `clDirectDiffuse += radiance * textureLod(u_${plan.gradientMap.key}, vec2(dot(N, L) * 0.5 + 0.5, 0.5), 0.0).rgb;`)
+        : plan.softThreshold ? "clDirectDiffuse += radiance * clSoftThreshold(dot(N, L) * 0.5 + 0.5);"
         : "clDirectDiffuse += radiance * clToonBand(dot(N, L) * 0.5 + 0.5, u_clToonSteps);"]
       : [
         "float nDotL = max(dot(N, L), 0.0);",
@@ -527,8 +536,10 @@ function fragmentGlsl(plan: Plan, hook: AuraShaderHookStages | undefined): strin
       ];
     lighting.push(...lightLoopGlsl(accumulate));
     if (plan.model === "toon") {
-      lighting.push(`  vec3 clIndirect = (a3dHemiLight(N) * 0.25${plan.lightMap ? " + clLightTexel.rgb * u_clLightMapIntensity" : ""}) * ${occlusion};`);
-      lighting.push("  vec3 outgoingLight = diffuseColor.rgb * (clDirectDiffuse * 3.14159265 * 0.31830989 + clIndirect);");
+      lighting.push(`  vec3 clIndirect = (a3dHemiLight(N)${plan.softThreshold ? "" : " * 0.25"}${plan.lightMap ? " + clLightTexel.rgb * u_clLightMapIntensity" : ""}) * ${occlusion};`);
+      lighting.push(plan.softThreshold
+        ? "  vec3 outgoingLight = diffuseColor.rgb * (clDirectDiffuse + clIndirect) * 0.31830989;"
+        : "  vec3 outgoingLight = diffuseColor.rgb * (clDirectDiffuse * 3.14159265 * 0.31830989 + clIndirect);");
     } else {
       lighting.push(`  vec3 clIndirect = (a3dEnvDiffuse(N)${plan.lightMap ? " + clLightTexel.rgb * u_clLightMapIntensity" : ""}) * ${occlusion};`);
       lighting.push(`  vec3 outgoingLight = diffuseColor.rgb * (clDirectDiffuse * 0.31830989 + clIndirect) + clDirectSpecular * ${strength};`);
@@ -571,6 +582,11 @@ fn clMat3Mul(m: mat4x4<f32>, v: vec3<f32>) -> vec3<f32> {
 const WGSL_EQUIRECT = `fn clEquirectUv(direction: vec3<f32>) -> vec2<f32> {
   let d = direction / max(length(direction), 1e-4);
   return vec2<f32>(atan2(d.z, d.x) * 0.15915494 + 0.5, acos(clamp(d.y, -1.0, 1.0)) * 0.31830989);
+}`;
+
+const WGSL_SOFT_THRESHOLD = `fn clSoftThreshold(x: f32) -> f32 {
+  let width = max(0.5 * fwidth(x), 0.000001);
+  return mix(0.7, 1.0, smoothstep(0.7 - width, 0.7 + width, x));
 }`;
 
 const WGSL_TOON_BAND = `fn clToonBand(x: f32, steps: f32) -> f32 {
@@ -802,7 +818,7 @@ function fragmentWgsl(plan: Plan, hook: AuraShaderHookStages | undefined): strin
   if (plan.rim) lines.push(WGSL_RIM);
   if (plan.fog) lines.push(WGSL_FOG);
   if (plan.envMap) lines.push(WGSL_EQUIRECT);
-  if (plan.model === "toon" && !plan.gradientMap) lines.push(WGSL_TOON_BAND);
+  if (plan.model === "toon" && !plan.gradientMap) lines.push(plan.softThreshold ? WGSL_SOFT_THRESHOLD : WGSL_TOON_BAND);
   if (hook?.fragment?.declarations) lines.push(hook.fragment.declarations);
   lines.push("@fragment fn fs_main(", "  @builtin(front_facing) frontFacing: bool,", "  @builtin(position) fragCoord: vec4<f32>,");
   const inputs = varyings(plan);
@@ -888,6 +904,7 @@ function fragmentWgsl(plan: Plan, hook: AuraShaderHookStages | undefined): strin
             `clDirectDiffuse = clDirectDiffuse + radiance * textureLoad(u_${plan.gradientMap.key}Texture, vec2<i32>(clamp(i32((dot(N, L) * 0.5 + 0.5) * f32(clSize.x)), 0, clSize.x - 1), clSize.y / 2), 0).rgb;`
           ]
           : [`clDirectDiffuse = clDirectDiffuse + radiance * textureSampleLevel(u_${plan.gradientMap.key}Texture, u_${plan.gradientMap.key}Sampler, vec2<f32>(dot(N, L) * 0.5 + 0.5, 0.5), 0.0).rgb;`])
+        : plan.softThreshold ? ["clDirectDiffuse = clDirectDiffuse + radiance * clSoftThreshold(dot(N, L) * 0.5 + 0.5);"]
         : ["clDirectDiffuse = clDirectDiffuse + radiance * clToonBand(dot(N, L) * 0.5 + 0.5, aura.u_clToonSteps);"])
       : [
         "let nDotL = max(dot(N, L), 0.0);",
@@ -901,8 +918,10 @@ function fragmentWgsl(plan: Plan, hook: AuraShaderHookStages | undefined): strin
       ];
     lighting.push(...lightLoopWgsl(accumulate));
     if (plan.model === "toon") {
-      lighting.push(`  let clIndirect = (a3dHemiLight(N) * 0.25${plan.lightMap ? " + clLightTexel.rgb * aura.u_clLightMapIntensity" : ""}) * ${occlusion};`);
-      lighting.push("  var outgoingLight = diffuseColor.rgb * (clDirectDiffuse * 3.14159265 * 0.31830989 + clIndirect);");
+      lighting.push(`  let clIndirect = (a3dHemiLight(N)${plan.softThreshold ? "" : " * 0.25"}${plan.lightMap ? " + clLightTexel.rgb * aura.u_clLightMapIntensity" : ""}) * ${occlusion};`);
+      lighting.push(plan.softThreshold
+        ? "  var outgoingLight = diffuseColor.rgb * (clDirectDiffuse + clIndirect) * 0.31830989;"
+        : "  var outgoingLight = diffuseColor.rgb * (clDirectDiffuse * 3.14159265 * 0.31830989 + clIndirect);");
     } else {
       lighting.push(`  let clIndirect = (a3dEnvDiffuse(N)${plan.lightMap ? " + clLightTexel.rgb * aura.u_clLightMapIntensity" : ""}) * ${occlusion};`);
       lighting.push(`  var outgoingLight = diffuseColor.rgb * (clDirectDiffuse * 0.31830989 + clIndirect) + clDirectSpecular * ${strength};`);
@@ -1008,7 +1027,11 @@ function buildClassicMaterial(model: ClassicModel, owner: string, options: AllOp
   }
   const gradientFilter = options.gradientMapFilter ?? "nearest";
   if (gradientFilter !== "nearest" && gradientFilter !== "linear") throw new RangeError(`${owner}: gradientMapFilter must be nearest or linear`);
-  if (model === "toon" && !gradientMap) scalar("clToonSteps", "steps", Math.round(finite(options.steps, 3, 1, 8, owner, "steps")));
+  const softThreshold = options.toonCurve === "softThreshold";
+  if (options.toonCurve !== undefined && (!softThreshold || model !== "toon" || gradientMap || options.steps !== undefined || options.gradientMapFilter !== undefined)) {
+    throw new TypeError(`${owner}: toonCurve must be softThreshold without steps, gradientMap or gradientMapFilter`);
+  }
+  if (model === "toon" && !gradientMap && !softThreshold) scalar("clToonSteps", "steps", Math.round(finite(options.steps, 3, 1, 8, owner, "steps")));
   const rim = model === "toon" && options.rim !== undefined;
   if (rim) {
     colour("clRimColor", "rimColor", options.rim!.color);
@@ -1030,6 +1053,7 @@ function buildClassicMaterial(model: ClassicModel, owner: string, options: AllOp
   const allSlots = [...fragmentSlots, displacementMap];
   const plan: Plan = {
     model, lit, owner, map, alphaMap, aoMap, lightMap, specularMap, emissiveMap, normalMap, bumpMap, envMap, displacementMap, gradientMap,
+    softThreshold,
     gradientNearest: gradientFilter === "nearest",
     objectNormals: normalMapType === "object",
     combine,
@@ -1103,7 +1127,7 @@ export function phongMaterial(options: AuraPhongMaterialOptions = {}): AuraMater
  * do not switch forms on their own, so a scene written against the banded form draws exactly as before.
  */
 const CLASSIC_TOON_KEYS: readonly string[] = [
-  "gradientMap", "gradientMapFilter", "map", "alphaMap", "aoMap", "lightMap", "envMap", "specularMap", "displacementMap",
+  "toonCurve", "gradientMap", "gradientMapFilter", "map", "alphaMap", "aoMap", "lightMap", "envMap", "specularMap", "displacementMap",
   "emissiveMap", "normalMap", "bumpMap", "shader"
 ];
 

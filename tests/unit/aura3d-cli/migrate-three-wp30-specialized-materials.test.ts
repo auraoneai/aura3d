@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { emitMigratedSource } from "../../../packages/aura3d-cli/src/migrate-three/emit";
-import { THREE_TO_A3D_MAPPINGS, threeMappingFor } from "../../../packages/aura3d-cli/src/migrate-three/mappings";
+import { THREE_TO_A3D_MAPPINGS, threePreviewFor } from "../../../packages/aura3d-cli/src/migrate-three/mappings";
 import { buildMigrateReport } from "../../../packages/aura3d-cli/src/migrate-three/report";
 import { applyModelTintBridge } from "../../../packages/engine/src/agent-api/compiler/modelMaterials";
 import { createProductionPrimitiveMaterial } from "../../../packages/engine/src/agent-api/compiler/primitives";
@@ -49,7 +49,7 @@ describe("migrate three: specialized material guidance (WP-30)", () => {
   it.each(cases)("maps $construct to a public, comment-only approximate alternative", ({ construct, target, boundaries }) => {
     const matches = THREE_TO_A3D_MAPPINGS.filter((entry) => entry.construct === construct);
     expect(matches).toHaveLength(1);
-    const entry = matches[0]!;
+    const entry = threePreviewFor(construct)!;
     expect(entry).toMatchObject({ construct, target, mapping: "approximate", emit: "comment", engineImport: "material" });
     expect(typeof material[target.slice("material.".length) as "depth" | "distance" | "matcap" | "toon" | "shadow"]).toBe("function");
     for (const boundary of boundaries) expect(entry.note, `${construct}: ${boundary}`).toContain(boundary);
@@ -59,7 +59,7 @@ describe("migrate three: specialized material guidance (WP-30)", () => {
     const original = `new THREE.${construct}(${args})`;
     const source = `import * as THREE from "three";\nconst surface = ${original};`;
     const { code, rows, rewrittenConstructs } = emitMigratedSource(source);
-    const entry = threeMappingFor(construct)!;
+    const entry = threePreviewFor(construct)!;
     expect(code).toContain(`import { material } from "@aura3d/engine";`);
     expect(code).toContain(`// a3d: ${construct} → ${target} — ${entry.note}`);
     expect(code).toContain(original);

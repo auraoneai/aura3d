@@ -190,6 +190,7 @@ describe("migrate-three fidelity (PRD beat-three.js contract 3.6)", () => {
       }
     }
     expect(covered.sort()).toEqual(Object.keys(goldens.ports).sort());
+    expect(new Set(covered).size).toBeGreaterThanOrEqual(100);
     // Exercise the mutable math fixtures through emitted public imports as well.
     const migratedMath = { ...compatLib };
     for (const row of THREE_TO_A3D_MAPPINGS) {
@@ -205,9 +206,7 @@ describe("migrate-three fidelity (PRD beat-three.js contract 3.6)", () => {
       const expected = goldens.values[name]!;
       expect(actual.length, name).toBe(expected.length);
       expect(actual.every((v, i) => closeTo(v, expected[i]!)), name).toBe(true);
-      covered.push(name);
     }
-    expect(new Set(covered).size).toBeGreaterThanOrEqual(100);
     expect(sources.size).toBeGreaterThanOrEqual(100);
     expect(consumers.size).toBeGreaterThanOrEqual(100);
     const root = process.env.AURA3D_MIGRATION_CONSUMER;
@@ -246,7 +245,11 @@ describe("migrate-three fidelity (PRD beat-three.js contract 3.6)", () => {
     expect(wrong).toEqual([]);
   });
 
-  it("no pending rows remain (M1)", () => {
+  it("keeps all 256 migration rows and meets the M1 limits", () => {
+    expect(THREE_TO_A3D_MAPPINGS.length).toBeGreaterThanOrEqual(256);
+    expect(new Set(THREE_TO_A3D_MAPPINGS.map(row => row.construct)).size).toBe(THREE_TO_A3D_MAPPINGS.length);
+    expect(THREE_TO_A3D_MAPPINGS.filter(row => row.mapping === "approximate").length).toBeLessThanOrEqual(100);
+    expect(THREE_TO_A3D_MAPPINGS.filter(row => row.mapping === "none").length).toBeLessThanOrEqual(20);
     expect(THREE_TO_A3D_MAPPINGS.filter((row) => row.mapping === "pending").map((row) => row.construct)).toEqual([]);
   });
 

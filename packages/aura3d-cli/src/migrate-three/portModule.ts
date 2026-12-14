@@ -1,6 +1,7 @@
 import ts from "typescript";
 import type { MigrateResult, MigrateRow } from "./emit.js";
 import { threeMappingFor } from "./mappings.js";
+import { supportsTextureMember } from "./ports.texture.js";
 import { supportsFormatMember } from "./ports.formats.js";
 import { supportsLoaderMember } from "./ports.load.js";
 import { constructorPort } from "./portRegistry.js";
@@ -14,12 +15,15 @@ const navigation = ["update", "dispose"];
 const members: Record<string, readonly string[]> = {
   PerspectiveCamera: perspective, ArrayCamera: [...perspective, "cameras"],
   OrthographicCamera: lens, StereoCamera: ["eyeSep", "aspect", "update"],
+  AnimationMixer: ["getRoot", "time", "timeScale", "stopAllAction", "uncacheRoot", "setTime", "update"],
+  AnimationObjectGroup: ["add", "remove", "uncache", "stats", "isAnimationObjectGroup"],
   Group: graph, Object3D: graph,
   Layers: ["mask", "enable", "disable", "enableAll", "disableAll", "test", "isEnabled", "set", "toggle"],
   OrbitControls: navigation, MapControls: navigation, TrackballControls: navigation
 };
 
 function supportsMember(family: string, name: string, key: string): boolean {
+  if (family === "texture") return supportsTextureMember(name, key);
   if (family === "load") return supportsLoaderMember(name, key);
   if (family === "formats") return supportsFormatMember(name, key);
   return members[name]?.includes(key) ?? false;
@@ -120,7 +124,7 @@ export function portThreeModule(source: string, filename = "module.ts"): Migrate
           if (ts.isNewExpression(n) && n !== node) {
             const spelling = n.expression.getText(file);
             if ((spelling.startsWith("THREE.") || direct.has(spelling) ||
-                /^(?:Vector[23]|BufferGeometry|Float32BufferAttribute|Line(?:Segments)?Geometry|(?:LineBasic|Line|Sprite|Points)Material)$/.test(spelling)) &&
+                /^(?:Vector[23]|WebGLCubeRenderTarget|SphericalHarmonics3|BufferGeometry|Float32BufferAttribute|Line(?:Segments)?Geometry|(?:LineBasic|Line|Sprite|Points)Material)$/.test(spelling)) &&
                 identify(n.expression) !== spelling.replace(/^THREE\./, "")) {
               reject(n, spelling, "Use an explicit Three.js import for this nested constructor.");
             }
@@ -172,7 +176,11 @@ export function portThreeModule(source: string, filename = "module.ts"): Migrate
     if (ts.isVariableDeclaration(parent) && parent.name === ref) continue;
     if (ts.isExportAssignment(parent) || ts.isExportSpecifier(parent) || ts.isReturnStatement(parent)) continue;
     if (ts.isPropertyAccessExpression(parent) && parent.expression === ref && supportsMember(obj.family, obj.name, parent.name.text)) {
-      if ((obj.family === "load" || obj.family === "formats") && parent.name.text === "load") {
+      if (obj.name === "AnimationMixer" && parent.name.text === "update" &&
+          (!ts.isCallExpression(parent.parent) || !ts.isExpressionStatement(parent.parent.parent))) {
+        reject(ref, obj.name, "Call mixer.update as a separate statement. The native mixer returns events.");
+      }
+      if ((obj.family === "load" || obj.family === "formats" || obj.family === "texture") && parent.name.text === "load") {
         const method = `${obj.name}.load`;
         const entry = threeMappingFor(method);
         if (!ts.isCallExpression(parent.parent) || parent.parent.expression !== parent || !parent.parent.arguments.length) {

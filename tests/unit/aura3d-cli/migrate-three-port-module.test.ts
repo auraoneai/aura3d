@@ -33,6 +33,17 @@ describe("automatic migration", () => {
 
   it.each([
     "new THREE.Line(new BufferGeometry().setFromPoints([new Vector3(1,2,3),new Vector3(4,5,6)]))",
+    "new THREE.PolarGridHelper(1, 4, 4, 100000000)",
+    "new THREE.AxesHelper(getSize())",
+    "new THREE.AxesHelper(); item.setColors(1,2,3)",
+    "new THREE.CameraHelper(camera)",
+    "new THREE.BoxHelper(new THREE.Mesh(new THREE.BoxGeometry(), material))",
+    "new THREE.DirectionalLightHelper(new THREE.DirectionalLight(getColor()))",
+    "new THREE.SpotLightHelper(new THREE.SpotLight(0xff00ff,1,4,2))",
+    "new THREE.PointLightHelper(light, .75)",
+    "new THREE.AnimationMixer(actor); item.update(dt).stopAllAction()",
+    "new THREE.TextureLoader(); item.setUnsupportedOption(1)",
+    "new THREE.WebGLRenderTarget(32,32); item.dispose()",
     "new THREE.GridHelper(); item.position.set(2,3,4)",
     "new THREE.FileLoader(); const detached = item.load",
     'new THREE.Group(); import("three/addons/controls/OrbitControls.js")',
