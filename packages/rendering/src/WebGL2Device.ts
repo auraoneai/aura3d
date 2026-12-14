@@ -537,10 +537,11 @@ export interface WebGL2DeviceOptions {
 /**
  * `strict`: `gl.getError()` after every uniform upload, vertex-format bind and draw (debugging only).
  * `frame`: one `getError` per frame.
- * `sampled` (default): `getError` on the first 30 frames after the device is created or restored, on any frame in which a
+ * `sampled`: `getError` on the first 30 frames after the device is created or restored, on any frame in which a
  * GPU resource or program was created or released, every 60th frame, and on every frame while an error is outstanding.
+ * `off` (default): no frame error polling.
  */
-export type WebGL2ErrorCheckMode = "strict" | "frame" | "sampled";
+export type WebGL2ErrorCheckMode = "strict" | "frame" | "sampled" | "off";
 
 export class WebGL2Buffer implements RenderBuffer {
   public disposed = false;
@@ -1120,17 +1121,7 @@ export class WebGL2Device implements RenderDevice {
     if (!gl) {
       throw new RenderDeviceError("WebGL2 is not available for the provided canvas", "WEBGL2_UNAVAILABLE");
     }
-    // Default to frame-level error checking.
-    //
-    // `strict` calls `gl.getError()` after every uniform upload, vertex-format
-    // bind, and draw. `gl.getError()` forces a synchronous CPU/GPU sync, so on a
-    // scene with a few dozen draws and many uniforms per draw it dominates frame
-    // time: profiling Aura Clash attributed ~93% of frame time to `getError`,
-    // holding the route at ~11 FPS on an Apple M4 Max. Frame-level checking still
-    // reports real WebGL errors (read once in `endFrame` and surfaced through
-    // `lastError`); callers that need per-operation attribution can still opt into
-    // `strict` explicitly.
-    return new WebGL2Device(gl as WebGL2RenderingContext, options.canvas, options.errorCheckMode ?? "sampled", options.textureBudgetPolicy);
+    return new WebGL2Device(gl as WebGL2RenderingContext, options.canvas, options.errorCheckMode ?? "off", options.textureBudgetPolicy);
   }
 
   private constructor(
@@ -2671,11 +2662,8 @@ export class WebGL2Device implements RenderDevice {
       throw new RenderDeviceError("Buffer was not created with usage 'uniform'", "INVALID_BUFFER_USAGE", { bufferId: buffer.id });
     }
     try {
-      this.gl.bindBufferBase(this.gl.UNIFORM_BUFFER, binding, webglBuffer.handle);
-      // bindBufferBase also changes the generic UNIFORM_BUFFER binding. Keep
-      // the cache in step so a later upload cannot target a different buffer.
-      this.stateCache.bindBuffer(this.gl.UNIFORM_BUFFER, webglBuffer.handle,
-        () => this.gl.bindBuffer(this.gl.UNIFORM_BUFFER, webglBuffer.handle));
+      this.stateCache.bindUniformBuffer(this.gl.UNIFORM_BUFFER, binding, webglBuffer.handle,
+        () => this.gl.bindBufferBase(this.gl.UNIFORM_BUFFER, binding, webglBuffer.handle));
     } catch (error) {
       this.stateCache.invalidate();
       if (binding === AURA_FRAME_BINDING) {

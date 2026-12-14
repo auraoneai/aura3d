@@ -103,6 +103,7 @@ import { createRegistry } from "./core";
 
 const shaderChunks = new Map<string, ShaderChunk>();
 const shaderFeatures = createRegistry<ShaderFeature>("shaderFeatures");
+const staticForwardSelectors = new WeakSet<ShaderFeature>();
 
 /** Registries are real in PR 0a: they store and validate; the generator stays pending until PRD 01. */
 export function registerShaderChunk(chunk: ShaderChunk): void {
@@ -114,6 +115,21 @@ export function registerShaderChunk(chunk: ShaderChunk): void {
 
 export function registerShaderFeature(feature: ShaderFeature): () => void {
   return shaderFeatures.register(feature);
+}
+
+/** @internal The selector depends only on the versioned static forward inputs. */
+export function registerStaticForwardShaderFeature(feature: ShaderFeature): () => void {
+  Object.freeze(feature.chunks);
+  Object.freeze(feature.hooks);
+  Object.freeze(feature);
+  const unregister = registerShaderFeature(feature);
+  staticForwardSelectors.add(feature);
+  return unregister;
+}
+
+/** @internal */
+export function isStaticForwardShaderFeature(feature: ShaderFeature): boolean {
+  return staticForwardSelectors.has(feature);
 }
 
 export function shaderChunk(name: string): ShaderChunk | undefined {

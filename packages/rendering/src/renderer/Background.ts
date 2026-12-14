@@ -4,6 +4,7 @@
 import type { EnvironmentBackgroundOptions } from "../EnvironmentBackgroundPass";
 import type { EnvironmentLightingOptions, ForwardEnvironmentFogOptions, RenderItem } from "../ForwardPass";
 import type { RenderSource } from "../contracts/renderSource";
+import type { RenderDevice } from "../RenderDevice";
 import type { EnvironmentProbe } from "../contracts/environment";
 import type { Texture } from "../Texture";
 import { TextureBinding } from "../TextureBinding";
@@ -11,7 +12,7 @@ import { Sampler } from "../Sampler";
 import { buildNeutralRoomLegacyProbe, probeToEquirectTexture } from "../environment/probeBuild";
 import { isIterable } from "./RenderShared";
 import { Scene } from "@aura3d/scene";
-import { rendererQrFlags } from "./FrameGraph";
+import { rendererQrFlags, rendererQrFlagsVersion, withRendererQrFlags } from "./FrameGraph";
 import { readPrd02KillSwitches } from "../passes/Prd02SubFlags";
 
 /** Specular-cube background binding uses the mip chain (PRD-02 §8.7 blurriness→lod). */
@@ -173,6 +174,32 @@ export function resolvePrd02EnvironmentBackground(
     mipCount: probe.mipCount,
     inverseViewProjectionMatrix: typeof explicit === "object" ? explicit.inverseViewProjectionMatrix : undefined
   };
+}
+
+export class EnvironmentLightingCache {
+  private key?: readonly unknown[];
+  private result?: EnvironmentLightingOptions;
+
+  collect(device: RenderDevice, source: RenderSource | Iterable<RenderItem> | Scene): EnvironmentLightingOptions | undefined {
+    if (source instanceof Scene || isIterable(source)) return undefined;
+    const meta: RenderSourceWithProbe = source;
+    const env = source.environmentLighting;
+    const probe = meta.environmentProbe;
+    const ambient = meta.environmentProbeAmbient;
+    const hemisphere = meta.environmentProbeHemisphere;
+    const fallback = env !== false && isPrd02LegacyFallbackEnvironment(env);
+    const key = [device.generation, rendererQrFlagsVersion(device), env, fallback, probe,
+      probe?.specularCube, probe?.specularCube.revision, probe?.specularCube.disposed,
+      meta.environmentProbeDiffuseIntensity, meta.environmentProbeSpecularIntensity, meta.environmentProbeRotation,
+      ambient?.intensity, ambient?.color[0], ambient?.color[1], ambient?.color[2],
+      ...(hemisphere ? [...hemisphere.sky, ...hemisphere.ground, ...hemisphere.direction] : []),
+      ...(fallback && env ? [env.intensity, env.color[0], env.color[1], env.color[2],
+        env.proceduralMap, env.environmentMapTexture, env.environmentCubeMapTexture] : [])];
+    if (this.key?.length === key.length && key.every((value, i) => Object.is(value, this.key![i]))) return this.result;
+    const result = withRendererQrFlags(device, () => collectEnvironmentLighting(source));
+    this.key = key;
+    return this.result = result;
+  }
 }
 
 export function collectEnvironmentLighting(source: RenderSource | Iterable<RenderItem> | Scene): EnvironmentLightingOptions | undefined {

@@ -12,7 +12,7 @@
 import { Texture } from "../../Texture.js";
 import { Sampler } from "../../Sampler.js";
 import { TextureBinding } from "../../TextureBinding.js";
-import { registerShaderFeature, type ShaderFeature } from "../../contracts/program.js";
+import { registerStaticForwardShaderFeature, type ShaderFeature } from "../../contracts/program.js";
 import { registerDepthVariantFeature } from "../../contracts/shadows.js";
 
 /** Structural twin of the frozen C-26 `AuraWindSpec` (engine contract). */
@@ -170,7 +170,7 @@ export function registerPrd10WindFeatures(): () => void {
       set("u_windNoise", windGustBinding());
     }
   };
-  const unregShader = registerShaderFeature(feature);
+  const unregShader = registerStaticForwardShaderFeature(feature);
   const unregDepth = registerDepthVariantFeature({ ...feature, passes: ["depth", "distance"] });
   return () => {
     unregShader();

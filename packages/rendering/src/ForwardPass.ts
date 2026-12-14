@@ -48,7 +48,7 @@ import { hasPotentiallyActiveFrameContributors, type FrameContributorContext } f
 import { instanceBufferSlot, type InstanceBufferLike } from "./contracts/geometry";
 import { VertexFormat } from "./VertexFormat";
 import { MAX_LIGHTS_PER_CLUSTER, type ClusteredForwardLightingResources, type ClusteredForwardTexturePool } from "./ClusteredForwardLighting";
-import { allShaderFeatures, potentiallyActiveShaderFeatures, programCacheSlot, shaderFeaturesFor, type ProgramCacheLike, type ProgramFeatures, type ShaderFeature } from "./contracts/program";
+import { allShaderFeatures, isStaticForwardShaderFeature, potentiallyActiveShaderFeatures, programCacheSlot, shaderFeaturesFor, type ProgramCacheLike, type ProgramFeatures, type ShaderFeature } from "./contracts/program";
 import { materialLobes, potentiallyActiveMaterialLobes } from "./contracts/materialLobes";
 import { SHADOW_CONTACT_HARDENING_FEATURE, directLightLoopBound, totalLightCount } from "./program/ProgramFeatures";
 import { normalizeProgramFeatures, PROGRAM_CLIPPING_FEATURE, PROGRAM_LOG_DEPTH_FEATURE, PROGRAM_REVERSED_FOG_DEPTH_FEATURE, PROGRAM_OUTPUT_SRGB_FEATURE, PROGRAM_TRANSPARENCY_FEATURE, NATIVE_PROBE_GRID_FEATURE, NATIVE_VOXEL_INDIRECT_FEATURE, NATIVE_BAKED_LIGHTMAP_FEATURE, LEGACY_POINT_SHADOW_FEATURE, LEGACY_SPOT_SHADOW_FEATURE, PHOTOMETRIC_PROFILE_FEATURE, PROJECTED_SPOT_FEATURE, DEPTH_COVERAGE_FEATURE } from "./program/ProgramFeatures";
@@ -67,8 +67,8 @@ import { isTrustedQrFlags, type QrFlags } from "./contracts/core";
 import { PRD02_IBL_FEATURE, type EnvironmentProbe } from "./contracts/environment";
 import { packA3DEnvironmentUniforms } from "./environment/EnvUniforms";
 import { dfgLutBinding, dfgLutTexture } from "./program/DFGLut";
-import { PRD02_LOCAL_PROBE_FEATURE, PRD02_IRRADIANCE_VOLUME_FEATURE, prd02ItemProbeBindings, prd02ItemIrradianceBindings } from "./probes/ProbeBoxProjection";
-import { advancedLightingFeatures, advancedLightingItemBinding } from "./lighting/AdvancedLightingBindings";
+import { PRD02_ITEM_PROBE_BINDINGS, PRD02_ITEM_IRRADIANCE_BINDINGS, PRD02_LOCAL_PROBE_FEATURE, PRD02_IRRADIANCE_VOLUME_FEATURE, prd02ItemProbeBindings, prd02ItemIrradianceBindings } from "./probes/ProbeBoxProjection";
+import { ADVANCED_LIGHTING_BINDING, advancedLightingFeatures, advancedLightingItemBinding } from "./lighting/AdvancedLightingBindings";
 import { buildPhotometricProfileBindings, type PhotometricProfileBindings } from "./lighting/PhotometricProfileBindings";
 import type { PhotometricFrameIdentity, PhotometricFrameLease, PhotometricFrameResources, PhotometricProfileIssue } from "./lighting/PhotometricFrameResources";
 import { buildProjectedSpotBindings, type ProjectedSpotBindings, type ProjectedSpotFrameIdentity, type ProjectedSpotFrameLease, type ProjectedSpotResource } from "./lighting/ProjectedSpotBindings";
@@ -85,6 +85,8 @@ import { isStockPrd02IblBloomFeature } from "./environment/Prd02IblShaderFeature
 import { isStockPrd07BloomFeature } from "./atmosphere/Prd07ShaderFeatures";
 import { isStockCameraFadeBloomFeature } from "./shaders/camera-fade.glsl";
 import { webgl2DeviceHost } from "./webgl2/Counters";
+import { prd07ForwardFog } from "./atmosphere/fogUniformStore";
+import { prd07WetnessState } from "./atmosphere/shaders/wetness.glsl";
 
 
 // PR 0b-2 re-imports for moved carve-out modules (CONTRACTS.md §3.3).
@@ -715,6 +717,43 @@ function stockSelectiveMaterial(material: RenderMaterial | undefined): material 
 function stockSelectiveFeature(feature: ShaderFeature): boolean {
   return stockCoreSelectiveFeatures(feature) || isStockPrd04ShaderFeature(feature) || isStockInstanceColorTargetFeature(feature) ||
     isStockPrd02IblBloomFeature(feature) || isStockPrd07BloomFeature(feature) || isStockCameraFadeBloomFeature(feature);
+}
+
+const stockStaticFeatures = stockFeatureVerifier([lodDitherFeature, debugViewFeature, cameraFadeFeature]);
+const forwardFeatureMemo = new WeakMap<RenderDevice, WeakMap<RenderMaterial, { key: readonly unknown[]; features: ProgramFeatures }>>();
+
+export function sameForwardFeatureInputs(previous: readonly unknown[], current: readonly unknown[]): boolean {
+  return previous.length === current.length && current.every((value, index) => Object.is(value, previous[index]));
+}
+
+/** Fall back for selectors that can observe arbitrary frame state or mutate draw resources. */
+export function staticForwardFeatureInputs(
+  device: RenderDevice, item: RenderItem, flags: QrFlags, frame: FrameContributorContext | undefined
+): readonly unknown[] | undefined {
+  const input = item.material;
+  const material = input instanceof MaterialInstance ? input.baseMaterial : input;
+  if (device.kind !== "webgl2" || !stockSelectiveMaterial(material) || !isTrustedQrFlags(flags)
+    || (input instanceof MaterialInstance && (Object.getPrototypeOf(input) !== MaterialInstance.prototype
+      || input.getParameter !== MaterialInstance.prototype.getParameter))
+    || item.onBeforeRender || item.onAfterRender || item.skinning || item.morphTargets?.length
+    || item.instanceTransforms || item.instanceAttributes?.length || item.instanceColors || item.instanceEmissive
+    || item.environmentCube || item.globalClipping || item.materialClipping || isActiveCombinedDrawCarrier(item)
+    || ADVANCED_LIGHTING_BINDING in item || PRD02_ITEM_PROBE_BINDINGS in item || PRD02_ITEM_IRRADIANCE_BINDINGS in item) return undefined;
+  const features = shaderFeaturesFor(flags);
+  if (!features.every(feature => stockSelectiveFeature(feature) || stockStaticFeatures(feature)
+    || isStaticForwardShaderFeature(feature) || isOriginalPrd11InstanceEmissiveFeature(feature))) return undefined;
+  const lobes = materialLobes(flags);
+  if (!lobes.every(isStockPrd04Lobe)) return undefined;
+  const wetness = prd07WetnessState(frame);
+  const bindings = (input ?? material).textureBindingsSnapshot();
+  return [device.generation, flags, features, lobes, material, material.getFeatureRevision(),
+    input instanceof MaterialInstance ? input.getFeatureOverrideRevision() : 0,
+    bindings.reduce((count, binding) => count + Number(binding.texture?.disposed === true), 0),
+    material.fog, item.geometry, item.geometry.vertexBuffer.format, item.receiveShadow, item.cameraFade, item.lodFade,
+    item.label?.startsWith("prd10.wind:") === true,
+    velocityFramePrepared(item), prd07ForwardFog(frame) !== null,
+    wetness.wetness > 0 || wetness.rainRipples > 0 || wetness.snowCover > 0, outputAlphaPreserving(device),
+    device.getDepthConvention?.()?.mode, directOutputTone(device)];
 }
 const coreProviderFlags: QrFlags = {
   values: Object.freeze({ A3D_QR_CORE: true }),
@@ -3235,6 +3274,32 @@ export class ForwardPass extends BaseRenderPass {
   private programFeaturesFor(material: Material, device: RenderDevice, item?: RenderItem, clipping?: ClippingBinding, photometric = false, projected = false): ProgramFeatures {
     const flags = rendererQrFlags(device);
     const tier = this.options.qualityTier ?? QUALITY_TIERS.high;
+    const options = this.options;
+    const input = !options.shadowMap && !options.selectiveBloom?.enabled && !options.weightedTransparency
+      && !this.clusteredLighting && !clipping?.groups.length && !photometric && !projected
+      && !resolveContactShadowMask(this.contactMaskScope)
+      && item?.material ? staticForwardFeatureInputs(device, item, flags, options.frameContext) : undefined;
+    const key = input && [...input, tier, options.outputColorSpace, options.nativeDepthCoverage, options.backgroundCoverage,
+      forwardFogMode(options.environmentFog), options.environmentLighting?.proceduralMap !== undefined,
+      options.environmentLighting?.environmentCubeMapTexture?.texture?.dimension,
+      options.environmentLighting?.environmentMapTexture?.texture !== undefined,
+      prd02IblEnvironmentAvailable(options.environmentLighting), ...(options.lights ?? []).map(light => light.kind)];
+    const effective = item?.material;
+    let memo = key && effective ? forwardFeatureMemo.get(device) : undefined;
+    if (key && effective) {
+      const cached = memo?.get(effective);
+      if (cached && sameForwardFeatureInputs(cached.key, key)) return cached.features;
+    }
+    const features = this.computeProgramFeatures(material, device, flags, tier, item, clipping, photometric, projected);
+    if (key && effective) {
+      if (!memo) forwardFeatureMemo.set(device, memo = new WeakMap());
+      memo.set(effective, { key, features });
+    }
+    return features;
+  }
+
+  private computeProgramFeatures(material: Material, device: RenderDevice, flags: QrFlags, tier: AuraQualityTierSettings,
+    item: RenderItem | undefined, clipping: ClippingBinding | undefined, photometric: boolean, projected: boolean): ProgramFeatures {
     const selective = this.options.selectiveBloom;
     if (selective?.enabled && selective.valid) {
       observeSelectiveLobes({ flags, tier }, (lobe) => { if (!isStockPrd04Lobe(lobe)) invalidateSelectiveBloomFrame(selective, "material-lobe"); });

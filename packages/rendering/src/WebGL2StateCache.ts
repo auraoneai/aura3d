@@ -38,6 +38,7 @@ export interface WebGL2StateCacheSnapshot {
 type Operation =
   | "activeTexture"
   | "bindBuffer"
+  | "bindBufferBase"
   | "bindFramebuffer"
   | "bindSampler"
   | "bindTexture"
@@ -88,6 +89,7 @@ export class WebGL2StateCache {
   private readonly textureBindings = new Map<number, unknown>();
   /** Buffer / framebuffer targets other than ARRAY, ELEMENT_ARRAY and FRAMEBUFFER, keyed by target. */
   private readonly otherBufferBindings = new Map<number, unknown>();
+  private readonly uniformBufferBindings = new Map<number, unknown>();
   private readonly otherFramebufferBindings = new Map<number, unknown>();
   private totalIssued = 0;
   private totalSkipped = 0;
@@ -142,6 +144,7 @@ export class WebGL2StateCache {
     this.enabledCaps.clear();
     this.textureBindings.clear();
     this.otherBufferBindings.clear();
+    this.uniformBufferBindings.clear();
     this.otherFramebufferBindings.clear();
     this.samplerBindings.clear();
   }
@@ -170,6 +173,13 @@ export class WebGL2StateCache {
       this.otherBufferBindings.set(target, buffer);
     }
     return this.issue("bindBuffer", apply);
+  }
+
+  bindUniformBuffer(target: number, binding: number, buffer: unknown, apply: () => void): boolean {
+    if (this.uniformBufferBindings.get(binding) === buffer) return this.skip("bindBufferBase");
+    this.uniformBufferBindings.set(binding, buffer);
+    this.otherBufferBindings.set(target, buffer);
+    return this.issue("bindBufferBase", apply);
   }
 
   bindFramebuffer(target: number, framebuffer: unknown, apply: () => void): boolean {

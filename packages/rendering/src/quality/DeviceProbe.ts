@@ -100,7 +100,9 @@ export function gpuTimingBackendForDevice(device: RenderDevice): RendererGpuTimi
   let backend: RendererGpuTimingBackend | null = null;
   const host = webgl2DeviceHost(device);
   if (host && device.probe?.timerQuery) {
-    backend = createWebGL2GpuTimingBackend(host.gl, { contextGeneration: () => device.generation });
+    backend = createWebGL2GpuTimingBackend(host.gl, {
+      contextGeneration: () => device.generation, contextLost: () => host.contextLost
+    });
   }
   gpuBackends.set(device, backend);
   return backend;

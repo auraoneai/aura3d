@@ -1,6 +1,6 @@
 import type { TemporalFrameOptions, TemporalHistory } from "./TemporalHistory";
 import type { VelocityCoverage } from "./forward/Velocity";
-import { collectEnvironmentBackground, collectEnvironmentFog, collectEnvironmentLighting } from "./renderer/Background";
+import { collectEnvironmentBackground, collectEnvironmentFog, EnvironmentLightingCache } from "./renderer/Background";
 import { applyRendererOwnedStaticBatching, applyRendererOwnedStaticMeshConsolidation, cullExplicitRenderItems, culledCastersReachingView, disposeBatchPlanCacheFor, explicitCullingFrustum, hasNoBatchSensitiveHooks } from "./renderer/CullingBatching";
 import { isTrustedBatchExecutionDevice } from "./renderer/BatchExecutionTrust";
 import { GaussianSplatColorComposite } from "./GaussianSplatColorComposite";
@@ -42,7 +42,7 @@ import { Frustum, type Ray } from "@aura3d/math";
 import { createRenderDevice, type RenderBackendOptions } from "./RenderBackend";
 import { type LdrPostprocessPassDescriptor, type NativeWebGPUDofFrame, type PendingProgramDraw, type RenderDevice, RenderDeviceError, type RenderDeviceDiagnostics, type RenderTarget, type RenderTargetDescriptor, type UniformValue } from "./RenderDevice";
 import { ENVIRONMENT_BACKGROUND_COLOR_RESOURCE, EnvironmentBackgroundPass, type EnvironmentBackgroundOptions } from "./EnvironmentBackgroundPass";
-import { authorizeRendererStaticUnlitPairs, ForwardPass, forwardProgramPreflights, type EnvironmentLightingOptions, type ForwardEnvironmentFogOptions, type ForwardShadowMapOptions, type RenderItem, type RenderMaterial, type SkinningPaletteBinding, type SelectiveBloomFrame } from "./ForwardPass";
+import { authorizeRendererStaticUnlitPairs, ForwardPass, forwardProgramPreflights, sameForwardFeatureInputs, staticForwardFeatureInputs, type EnvironmentLightingOptions, type ForwardEnvironmentFogOptions, type ForwardShadowMapOptions, type RenderItem, type RenderMaterial, type SkinningPaletteBinding, type SelectiveBloomFrame } from "./ForwardPass";
 import { CascadedShadowMaps, CascadedShadowPass, shadowCameraFitViewProjectionMatrix } from "./CascadedShadowMaps";
 import { type CollectedLight, LightCollector } from "./LightCollector";
 import { Geometry, type Bounds3 } from "./Geometry";
@@ -119,7 +119,7 @@ import { isTrustedTransmissionCapturePass, itemReportsTransmissionLobe, prd04Tra
 import { setContactShadowMask } from "./forward/contactShadowMaskStore";
 import { ensureSceneDepthCopyTarget, SceneDepthCopyPass } from "./renderer/SceneDepthCopyPass";
 import { probeHdrTargetFormat, DEFAULT_TONE_MAPPING, type AuraToneMappingOperatorLike, type OutputOverlayUniforms } from "./contracts/output";
-import { resolveForwardClusteredLighting } from "./forward/Lighting";
+import { FORWARD_DIRECT_LIGHT_CAPACITY, resolveForwardClusteredLighting } from "./forward/Lighting";
 import { ClusteredForwardTexturePool } from "./ClusteredForwardLighting";
 import { assertRendererFeatures, createRendererFeatureReport, type RendererFeature, type RendererFeatureReport } from "./RendererFeatureGates";
 import { armFirstFrameGate, notifyFirstFramePresented } from "./environment/FirstFrameGate";
@@ -1184,6 +1184,8 @@ export class Renderer {
   private readonly qualityTier?: Pick<AuraQualityTierSettings, "maxPixelRatio" | "minRenderScale">;
   private readonly qualityTierName?: AuraQualityTier;
   private programWarmup?: ProgramWarmup;
+  private readonly environmentLightingCache = new EnvironmentLightingCache();
+  private syncWarmup?: readonly unknown[];
   /** C-05 state: requested output options, the resolved HDR scene target, and the depth copy. */
   private outputOptions: RendererOutputOptions;
   private hdrSceneTarget: { readonly target: RenderTarget; readonly key: string } | null = null;
@@ -1328,6 +1330,7 @@ export class Renderer {
     if (device.kind === "webgpu") {
       (globalThis as Record<symbol, unknown>)[Symbol.for("@aura3d/rendering/activeWebGPUFeatures/v1")] = device;
     }
+    webgl2DeviceHost(device)?.lifecycle.useRendererContextEvents();
     constructionComplete = true;
     if (lossDuringConstruction) this.releaseLostDeviceResources();
     } catch (error) {
@@ -1423,7 +1426,7 @@ export class Renderer {
       photometricFrame,
       projectedSpotFrame,
       lights: collectRenderLights(source),
-      environmentLighting: withRendererQrFlags(this.device, () => collectEnvironmentLighting(source)),
+      environmentLighting: this.environmentLightingCache.collect(this.device, source),
       environmentFog: prd07View && rendererQrFlags(this.device).on("A3D_QR_VFX_FOG")
         ? prd07RendererLegacyFog(prd07View, frameCamera) : collectEnvironmentFog(source),
       cameraViewProjectionMatrix: vp,
@@ -1570,7 +1573,7 @@ export class Renderer {
       const warmed = await waitForWarmup(this.warmGeneratedPrograms(
         collected.items,
         collectRenderLights(source),
-        withRendererQrFlags(this.device, () => collectEnvironmentLighting(source)),
+        this.environmentLightingCache.collect(this.device, source),
         prd07View && rendererQrFlags(this.device).on("A3D_QR_VFX_FOG")
           ? prd07RendererLegacyFog(prd07View, frameCamera) : collectEnvironmentFog(source),
         collectForwardShadowMap(source),
@@ -4201,7 +4204,7 @@ export class Renderer {
     assertBatchClippingResolver(clippingFrame.hasMaterialResolver, items, collectedItems.culledShadowCasters);
     const lights = collectRenderLights(source);
     const environmentBackground = withRendererQrFlags(this.device, () => collectEnvironmentBackground(source));
-    const environmentLighting = withRendererQrFlags(this.device, () => collectEnvironmentLighting(source));
+    const environmentLighting = this.environmentLightingCache.collect(this.device, source);
     let environmentFog = collectEnvironmentFog(source);
     const explicitShadowMap = collectForwardShadowMap(source);
     const shadowOptions = collectRendererShadowOptions(source);
@@ -5147,7 +5150,7 @@ export class Renderer {
     assertBatchClippingResolver(clippingFrame.hasMaterialResolver, items, collectedItems.culledShadowCasters);
     const lights = collectRenderLights(source);
     const environmentBackground = withRendererQrFlags(this.device, () => collectEnvironmentBackground(source));
-    const environmentLighting = withRendererQrFlags(this.device, () => collectEnvironmentLighting(source));
+    const environmentLighting = this.environmentLightingCache.collect(this.device, source);
     let environmentFog = collectEnvironmentFog(source);
     const explicitShadowMap = collectForwardShadowMap(source);
     const shadowOptions = collectRendererShadowOptions(source);
@@ -6150,10 +6153,27 @@ export class Renderer {
     if (!qrGeneratedProgramsOn(flags)) return;
     const tier: AuraQualityTier = this.qualityTierName ?? prd11LiveQualityTier(flags)?.tier ?? "high";
     const cache = rendererProgramCache(this.device, flags);
+    let key: unknown[] | undefined;
+    if (this.device.kind === "webgl2" && !shadowMap && lights.length <= FORWARD_DIRECT_LIGHT_CAPACITY) {
+      key = [cache, this.device.generation, flags, tier, this.warmOutputSrgb, prewarmClipping, nativeDepthCoverage,
+        forwardFogMode(environmentFog), environmentLighting?.proceduralMap !== undefined,
+        environmentLighting?.environmentCubeMapTexture?.texture?.dimension,
+        environmentLighting?.environmentMapTexture?.texture !== undefined, prd02IblEnvironmentAvailable(environmentLighting),
+        lights.length, ...lights.map(light => light.kind)];
+      for (const item of items) {
+        const input = !itemMayClip(item) && staticForwardFeatureInputs(this.device, item, flags, frameContext);
+        if (!input) { key = undefined; break; }
+        key.push(item.material, ...input);
+      }
+    }
+    if (key && !bootUnculledItems && this.syncWarmup && sameForwardFeatureInputs(this.syncWarmup, key)) return;
     const input = this.collectWarmupInput(items, lights, environmentLighting, environmentFog, shadowMap, cameraViewProjection, flags, tier, shadowOptions, prewarmClipping, frameContext, nativeDepthCoverage);
     const featuresList = collectWarmupFeatures(input, tier);
+    this.syncWarmup = key;
     if (featuresList.length > 0) {
-      void cache.precompile(featuresList).catch(() => {});
+      void cache.precompile(featuresList).catch(() => {
+        if (this.syncWarmup === key) this.syncWarmup = undefined;
+      });
     }
     if (bootUnculledItems && bootUnculledItems.length > 0) {
       try {

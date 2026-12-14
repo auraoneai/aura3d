@@ -34,7 +34,7 @@ import {
   type RenderItem,
   type RenderMaterial
 } from "@aura3d/rendering";
-import { registerShaderChunk, registerShaderFeature, type ShaderFeature, type ShaderFeatureSelectInput } from "@aura3d/rendering/contracts";
+import { registerShaderChunk, registerStaticForwardShaderFeature, type ShaderFeature, type ShaderFeatureSelectInput } from "@aura3d/rendering/contracts";
 import type { NodeHandler, SceneCompileContext } from "../../contracts/compiler.js";
 import type { RenderState } from "@aura3d/rendering";
 import type { AuraLineNode, AuraMaterialSpec, AuraMaterialTextureInput, AuraPointsNode, AuraSpriteNode, AuraRuntimeNodeHandle, AuraTransformSpec, AuraVec3 } from "../nodes/types.js";
@@ -209,8 +209,8 @@ uniform mat4 u_a3dSpriteWorldToObject;
 }`
   });
 
-  registerShaderFeature(parityPointsFeature);
-  registerShaderFeature(paritySpriteFeature);
+  registerStaticForwardShaderFeature(parityPointsFeature);
+  registerStaticForwardShaderFeature(paritySpriteFeature);
 }
 
 registerParityShaderFeatures();

@@ -225,6 +225,7 @@ export interface WebGL2GpuTimingBackendOptions {
    * noticed only while `gl.isContextLost()` is still true.
    */
   readonly contextGeneration?: () => number | undefined;
+  readonly contextLost?: () => boolean;
   /**
    * Whether a query's availability is fixed for the rest of the current task. WebGL 2 requires that of a browser
    * context (a result becomes available only after control returns to the event loop), so polling a query again in
@@ -259,7 +260,7 @@ export function createWebGL2GpuTimingBackend(gl: WebGL2RenderingContext, options
   }
   const realContext = typeof WebGL2RenderingContext !== "undefined" && gl instanceof WebGL2RenderingContext;
   return new WebGL2GpuTimingBackend(gl, extension, options.contextGeneration,
-    (options.availabilityFixedWithinTask ?? realContext) && typeof queueMicrotask === "function");
+    (options.availabilityFixedWithinTask ?? realContext) && typeof queueMicrotask === "function", options.contextLost);
 }
 
 interface EXTDisjointTimerQueryWebGL2 {
@@ -333,7 +334,8 @@ class WebGL2GpuTimingBackend implements RendererGpuScopedTimingBackend {
     private readonly gl: WebGL2RenderingContext,
     private extension: EXTDisjointTimerQueryWebGL2Full,
     private readonly contextGeneration?: () => number | undefined,
-    private readonly availabilityFixedWithinTask = false
+    private readonly availabilityFixedWithinTask = false,
+    private readonly contextLost?: () => boolean
   ) {
     this.seenContextGeneration = this.readContextGeneration();
   }
@@ -395,7 +397,7 @@ class WebGL2GpuTimingBackend implements RendererGpuScopedTimingBackend {
       this.forgetContextObjects();
     }
     const isContextLost = (this.gl as { isContextLost?: () => boolean }).isContextLost;
-    if (typeof isContextLost === "function" && isContextLost.call(this.gl)) {
+    if (this.contextLost ? this.contextLost() : typeof isContextLost === "function" && isContextLost.call(this.gl)) {
       if (!this.extensionStale) this.forgetContextObjects();
       return false;
     }

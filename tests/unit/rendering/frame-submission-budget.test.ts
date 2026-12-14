@@ -52,7 +52,8 @@ describe("frame submission budget (cube, direct path, fake WebGL2)", { timeout: 
       expect(perFrame("drawElements") + perFrame("drawArrays")).toBe(1);
       expect(perFrame("readPixels")).toBe(0);
       expect(perFrame("bindFramebuffer")).toBeLessThanOrEqual(1);
-      expect(perFrame("useProgram")).toBe(1);
+      expect(perFrame("useProgram")).toBe(0);
+      expect(perFrame("bindVertexArray")).toBe(0);
       // The per-frame uniform block is a single sub-data upload, bound once.
       expect(perFrame("bufferSubData")).toBeLessThanOrEqual(1);
       expect(perFrame("bindBufferBase")).toBeLessThanOrEqual(1);
@@ -63,16 +64,12 @@ describe("frame submission budget (cube, direct path, fake WebGL2)", { timeout: 
       for (const name of Object.keys(calls)) {
         expect(name, `steady frame called ${name}`).not.toMatch(/^(create|delete|compile|link|shaderSource|attachShader|texImage|texStorage|bufferData|generateMipmap|renderbufferStorage)/);
       }
-      // The sampled getError policy reads once per ERROR_SAMPLE_INTERVAL frames after warm-up, never every frame.
-      expect(perFrame("getError")).toBeLessThanOrEqual(0.25);
-      // The frame asks whether the context is lost a bounded number of times (7 measured), never once per draw call.
-      expect(perFrame("isContextLost")).toBeLessThanOrEqual(8);
+      expect(perFrame("getError")).toBe(0);
+      expect(perFrame("isContextLost")).toBeLessThanOrEqual(1);
       // No timer query is polled: this fake context has no timer extension, and a real one answers only between tasks
       // (tests/unit/rendering/gpu-timing-same-task-polls.test.ts holds that part of the frame's GL calls).
       expect(perFrame("getQueryParameter")).toBe(0);
-      // Total: 53 calls measured on this fake context (3 texture units more than a real driver, which drops inactive
-      // samplers); the budget leaves two calls of room, not a second frame's worth. Tightened from 56.
-      expect(total).toBeLessThanOrEqual(55);
+      expect(total, JSON.stringify(calls)).toBeLessThanOrEqual(10);
     });
   });
 
@@ -123,8 +120,9 @@ describe("frame submission budget (cube, direct path, fake WebGL2)", { timeout: 
     });
   });
 
-  it("reads a GL error raised in a steady frame within one sample interval (the sampled getError never hides it)", async () => {
+  it("reads a GL error raised in a steady frame when diagnostics are enabled", async () => {
     await withEmptyEnv(async () => {
+      vi.stubGlobal("location", { href: "http://localhost/?diag=1", search: "?diag=1" });
       const { frame, raiseError, errorPending } = await mountFakeCube("auto");
       for (let i = 0; i < SETTLE_FRAMES; i += 1) frame();
       expect(errorPending()).toBe(false);
@@ -136,6 +134,39 @@ describe("frame submission budget (cube, direct path, fake WebGL2)", { timeout: 
       }
       // The fake's queue empties only when the engine calls getError(), so this is the read the policy promises.
       expect(readAfter, "frames until the engine read the raised error").toBeGreaterThan(0);
+    });
+  });
+
+  it("reuses static feature selection and warmup after the cube settles", async () => {
+    await withEmptyEnv(async () => {
+      const { ForwardPass } = await import("../../../packages/rendering/src/ForwardPass");
+      const { Renderer } = await import("../../../packages/rendering/src/Renderer");
+      type FeatureMaterial = import("../../../packages/rendering/src/Material").Material;
+      const draw = vi.spyOn(ForwardPass.prototype as unknown as { computeProgramFeatures(material: FeatureMaterial): unknown }, "computeProgramFeatures");
+      const warm = vi.spyOn(Renderer.prototype as unknown as { collectWarmupInput(): unknown }, "collectWarmupInput");
+      try {
+        const { frame, app } = await mountFakeCube("auto");
+        try {
+          for (let i = 0; i < 40; i += 1) frame();
+          expect(draw).toHaveBeenCalled();
+          expect(warm).toHaveBeenCalled();
+          const material = draw.mock.calls.at(-1)![0];
+          draw.mockClear();
+          warm.mockClear();
+          for (let i = 0; i < 5; i += 1) frame();
+          expect(draw.mock.calls.length).toBe(0);
+          expect(warm.mock.calls.length).toBe(0);
+          material.setParameter("u_alphaCutoff", 0.5);
+          frame();
+          expect(draw).toHaveBeenCalled();
+          expect(warm).toHaveBeenCalled();
+        } finally {
+          app.dispose();
+        }
+      } finally {
+        draw.mockRestore();
+        warm.mockRestore();
+      }
     });
   });
 });
