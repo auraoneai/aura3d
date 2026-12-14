@@ -86,7 +86,8 @@ void main() {
  * tinted by the active Toybox World's `sunTint`, subtle surface micro-grain, warm Fresnel vinyl rim, and
  * height-aware cloud-sea distance fog.
  */
-const FRAGMENT = (tone: boolean, stripes = false): string => /* glsl */ `
+const FRAGMENT = (tone: boolean, stripes = false, shadow = false, relief = false): string => /* glsl */ `
+${shadow ? "#include <a3d_shadow>" : ""}
 in vec3 vNormal;
 in vec3 vWorld;
 in vec2 vUv;
@@ -103,6 +104,7 @@ void main() {
   vec3 toCam = cameraPosition - vWorld;
   if (dot(N, toCam) < 0.0) N = -N;
   vec3 V = normalize(toCam);
+${relief ? RELIEF_GLSL : ""}
   float uvGrain = 1.0 + (sin(vUv.x * 37.699) * cos(vUv.y * 25.132)) * 0.014 * clearcoat;
   vec3 base = baseColor${tone ? " * vTone" : ""} * uvGrain;
 ${stripes ? "  base = mix(stripeA, stripeB, step(0.5, fract(vWorld.z / stripePeriod)));" : ""}
@@ -112,11 +114,12 @@ ${stripes ? "  base = mix(stripeA, stripeB, step(0.5, fract(vWorld.z / stripePer
   vec3 L1 = normalize(vec3(5.0, 11.0, 7.5));
   vec3 L2 = normalize(vec3(-7.0, 6.0, -6.0));
   vec3 keyLight = vec3(0.68, 0.60, 0.48) * sunTint;
-  vec3 lit = hemi + keyLight * ramp(dot(N, L1)) + vec3(0.14, 0.19, 0.33) * ramp(dot(N, L2));
+  float sunVis = ${shadow ? "mix(0.42, 1.0, a3dSunShadowAuto(vWorld, N))" : "1.0"};
+  vec3 lit = hemi + keyLight * ramp(dot(N, L1)) * sunVis + vec3(0.14, 0.19, 0.33) * ramp(dot(N, L2));
   vec3 c = shoulder(base * lit);
   vec3 H = normalize(L1 + V);
   float ndh = max(dot(N, H), 0.0);
-  float coatSpec = (pow(ndh, 68.0) * 0.44 + pow(ndh, 16.0) * 0.12) * clearcoat;
+  float coatSpec = (pow(ndh, 68.0) * 0.44 + pow(ndh, 16.0) * 0.12) * clearcoat * sunVis;
   c += sunTint * coatSpec;
   float rim = pow(1.0 - clamp(dot(N, V), 0.0, 1.0), 3.0);
   c += mix(vec3(1.0, 0.88, 0.76), sunTint, 0.45) * rim * rimStrength;
@@ -129,7 +132,28 @@ ${stripes ? "  base = mix(stripeA, stripeB, step(0.5, fract(vWorld.z / stripePer
   outColor = vec4(mix(c, fc, f), alpha);
 }`;
 
+/**
+ * 6.0 uplift: lacquered deck panels. `reliefCells` panels across x along the segment's UV, each a raised tile with a
+ * bevelled seam `reliefHeight` metres deep, bent into the shading normal through the screen-space surface gradient so the
+ * clearcoat highlight rakes every seam (works on the scrolling batches: the pattern rides the mesh UVs).
+ */
+const RELIEF_GLSL = /* glsl */ `
+  vec2 rc = vUv * reliefCells;
+  vec2 rf = fract(rc);
+  vec2 rw = fwidth(rc);
+  float rDetail = 1.0 - smoothstep(0.08, 0.3, max(rw.x, rw.y));
+  float rH = reliefHeight * rDetail * smoothstep(0.0, 0.06, rf.x) * (1.0 - smoothstep(0.94, 1.0, rf.x)) * smoothstep(0.0, 0.06, rf.y) * (1.0 - smoothstep(0.94, 1.0, rf.y));
+  vec3 rdx = dFdx(vWorld), rdy = dFdy(vWorld);
+  vec3 rr1 = cross(rdy, N), rr2 = cross(N, rdx);
+  float rdet = dot(rdx, rr1);
+  N = normalize(abs(rdet) * N - sign(rdet) * (dFdx(rH) * rr1 + dFdy(rH) * rr2) + N * 1e-7);`;
+
 export interface ToyToonOptions {
+  /** 6.0 (field finding F5): receive the key light's sun shadow through the shared `a3d_shadow` include (both backends). */
+  readonly receiveShadow?: boolean;
+  /** 6.0: raised deck panels `[cellsAcrossU, cellsAlongV]` with seams `reliefHeight` metres deep (see RELIEF_GLSL). */
+  readonly relief?: readonly [number, number];
+  readonly reliefHeight?: number;
   /** Candy stripes along world z: [colour A, colour B, period]; replaces the base colour. */
   readonly stripes?: readonly [Rgb, Rgb, number];
   readonly emissive?: Rgb;
@@ -144,9 +168,14 @@ export interface ToyToonOptions {
 export function toyToonSpec(base: Rgb, options: ToyToonOptions = {}): CustomSpec {
   const tone = options.tone ?? false;
   return {
-    glsl: { vertex: VERTEX(tone), fragment: FRAGMENT(tone, options.stripes !== undefined) },
-    wgsl: { vertex: toyVertexWgsl(tone), fragment: toyFragmentWgsl(tone, options.stripes !== undefined) },
+    ...(options.receiveShadow ? { receiveShadow: true } : {}),
+    glsl: { vertex: VERTEX(tone), fragment: FRAGMENT(tone, options.stripes !== undefined, options.receiveShadow === true, options.relief !== undefined) },
+    wgsl: { vertex: toyVertexWgsl(tone), fragment: toyFragmentWgsl(tone, options.stripes !== undefined, options.receiveShadow === true, options.relief !== undefined) },
     uniforms: {
+      ...(options.relief ? {
+        reliefCells: { type: "vec2" as const, value: [...options.relief] },
+        reliefHeight: { type: "f32" as const, value: options.reliefHeight ?? 0.03 }
+      } : {}),
       baseColor: { type: "color3", value: [...base] },
       emissive: { type: "color3", value: [...(options.emissive ?? [0, 0, 0])] },
       sunTint: { type: "color3", value: [...WORLD_0.sunTint] },
