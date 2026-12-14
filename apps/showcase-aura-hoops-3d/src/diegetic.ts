@@ -21,7 +21,11 @@ export function scoreboardNode(text: string): AuraNodeBuilder<AuraSceneNode> {
     letterSpacing: 0.06,
     backend: "sdf",
     material: material.emissive({ color: "#2c1705", emissive: "#ffd257", emissiveIntensity: 2.5, practical: true })
-  }).position(0, 5.4, -12.12) as unknown as AuraNodeBuilder<AuraSceneNode>;
+  })
+    .position(0, 5.4, -12.12)
+    // A stable runtime id is what `app.nodes.remove(SCOREBOARD_NODE_ID)` keys on. Without it each rebuilt score was added under
+    // an auto `runtime-add-N` id, so the next remove missed it and stale scores stacked (duplicate texture-streaming candidates).
+    .runtime({ id: SCOREBOARD_NODE_ID }) as unknown as AuraNodeBuilder<AuraSceneNode>;
 }
 
 export function courtNameNode(label: string, color: string, apronZ: number): AuraNodeBuilder<AuraSceneNode> {

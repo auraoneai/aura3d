@@ -18,6 +18,12 @@ describe("Aura Hoops in-world score and court name (H47-H1)", () => {
     expect(name.name).toBe(COURT_NAME_NODE_ID);
   });
 
+  it("keys the rebuilt board on a stable runtime id so nodes.remove replaces it instead of stacking copies", () => {
+    const board = scoreboardNode("11  9").toJSON() as { runtime?: { id?: string } };
+    expect(board.runtime?.id).toBe(SCOREBOARD_NODE_ID);
+    expect(MAIN).toMatch(/nodes\.remove\(SCOREBOARD_NODE_ID\);\s*nodes\.add\(scoreboardNode\(text\)\);/);
+  });
+
   it("syncHud rebuilds the board only when the score text changes and publishes both texts", () => {
     expect(MAIN).toMatch(/function syncHud\(\): void \{\s*syncBoardScore\(\);/);
     expect(MAIN).toMatch(/if \(text === shownBoardScore\) return;/);
