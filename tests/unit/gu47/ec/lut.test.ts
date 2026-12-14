@@ -202,8 +202,9 @@ describe("renderer: S10b binds the uploaded LUT", () => {
     const bad = { ...BASE, lut: { source: "/luts/bad.cube", cube: "LUT_3D_SIZE 2\n0 0 0" } } as never;
     runV2LdrTail(host, fakeTarget("rgba8"), bad, undefined);
     runV2LdrTail(host, fakeTarget("rgba8"), bad, undefined);
-    expect(postSkippedReasons()).toContain("LUT_INVALID:/luts/bad.cube:CUBE_LUT_MALFORMED");
-    expect(rec.draws.filter((d) => d.fragment === DISPLAY_GRADE_GLSL).every((d) => d.uniforms.u_hasLut?.[0] === 0)).toBe(true);
+    expect(postSkippedReasons().filter((reason) => reason.startsWith("LUT_INVALID:")))
+      .toEqual(["LUT_INVALID:/luts/bad.cube:CUBE_LUT_MALFORMED"]);
+    expect(rec.draws.some((d) => d.uniforms.u_hasLut?.[0] === 1)).toBe(false);
     expect(rec.texImage3D.filter((u) => u.width === 2)).toHaveLength(0);
   });
 
