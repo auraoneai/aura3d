@@ -7,6 +7,8 @@ three.js 0.187.0 and says whether Aura3D has it.
   `threejs_reference`, `status`, `aura3d_reference`, `gap`, `effort`, `value`.
 - `updates/`: one CSV per step of work. Each row names a capability and its new status, with the source
   reference and the test that proves it. `matrix.csv` is rebuilt from the audit rows plus these files.
+- `plan/source-audit.csv`: the frozen source register for release closure. Its matrix columns reproduce
+  the original matrix blob used for the release gate; updating the working matrix does not change that baseline.
 
 - `plan/`: the full-parity and production-readiness plan (PR #1414): the
   [engineering brief](plan/PR-1414-FULL-PARITY-AND-PRODUCTION.md) and the

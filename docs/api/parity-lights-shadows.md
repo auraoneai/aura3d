@@ -300,6 +300,27 @@ Measured on WebGL2 and WebGPU with dense red fog over two white boxes: the box t
 and the box with `fog: false` reads rgb(209, 209, 209), the same as in the scene without fog. A material that opts
 out draws with the fog-free program, so the option adds no cost.
 
+## Hemisphere light
+
+A pixel test on WebGL2 and WebGPU checks a white sphere lit only by a hemisphere light:
+
+```ts
+import { lights, material, primitives, scene } from "@aura3d/engine";
+
+const stage = scene()
+  .add(lights.hemisphere({ skyColor: "#0000ff", groundColor: "#ff0000", intensity: 1 }))
+  .add(primitives.sphere({ size: 2, material: material.pbr({ color: "#ffffff", roughness: 1 }) }));
+```
+
+The sphere takes the sky color from above and the ground color from below, with an even mix at the
+equator. Setting `intensity: 0.5` halves the light in linear color. The light uses its `position` as
+its up axis, so `position: [0, -1, 0]` reverses the two colors. The test checks both
+`material.lambert` and `material.pbr`.
+
+`aura3d migrate three` still maps three.js `HemisphereLight` to `lights.ambient` and drops the ground
+color. Use `lights.hemisphere` directly after migrating. The ground color cannot be changed with
+`setLight`.
+
 ## Point and spot falloff
 
 The point-light fixture measures these controls on WebGL2 and WebGPU:

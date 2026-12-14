@@ -15,14 +15,11 @@
 import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { parseCsv } from "./csv.mjs";
+import { formatCsv, parseCsv } from "./csv.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const folder = path.join(root, "docs/comparisons/threejs-r187-parity");
 const STATUSES = new Set(["equivalent", "weaker", "missing", "na"]);
-
-const quote = (value) => /[",\n\r]/.test(value) ? `"${value.replaceAll('"', '""')}"` : value;
-const toCsv = (rows) => `${rows.map((row) => row.map(quote).join(",")).join("\n")}\n`;
 
 const auditPath = path.join(folder, "matrix.audit.csv");
 const matrixPath = path.join(folder, "matrix.csv");
@@ -81,7 +78,7 @@ const changed = applied.filter((entry) => entry.from !== entry.to);
 console.log(`${files.length} update files, ${applied.length} rows updated, ${changed.length} status changes (${changed.filter((entry) => entry.to === "equivalent").length} to equivalent)`);
 for (const problem of problems) console.error(`REJECTED ${problem}`);
 
-const output = toCsv([header, ...rows]);
+const output = formatCsv([header, ...rows]);
 if (process.argv.includes("--check")) {
   const current = existsSync(matrixPath) && readFileSync(matrixPath, "utf8") === output;
   if (!current) console.error("matrix.csv is not current: run node tools/parity/apply-matrix-updates.mjs");

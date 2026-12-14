@@ -415,6 +415,25 @@ const CASES: Record<string, (backend: Backend) => Promise<Record<string, Shot>>>
       }
     }
     return frames;
+  },
+  async hemisphere(backend) {
+    const run = async (
+      kind: "pbr" | "lambert",
+      light: Parameters<typeof lights.hemisphere>[0] = {}
+    ): Promise<Shot> => {
+      const surface = kind === "pbr" ? material.pbr({ color: "#ffffff", roughness: 1, metalness: 0 }) : material.lambert({ color: "#ffffff" });
+      const session = await mount(backend, [
+        lights.hemisphere({ skyColor: "#0000ff", groundColor: "#ff0000", intensity: 1, ...light }),
+        primitives.sphere({ name: "ball", size: 2, material: surface, castShadow: false })
+      ], { camera: camera.perspective({ position: [0, 0, 6], target: [0, 0, 0], fov: 40 }) });
+      try { return await session.shot(); } finally { session.dispose(); }
+    };
+    return {
+      pbr: await run("pbr"),
+      pbrHalf: await run("pbr", { intensity: 0.5 }),
+      pbrFlipped: await run("pbr", { position: [0, -1, 0] }),
+      lambert: await run("lambert")
+    };
   }
 };
 
