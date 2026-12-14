@@ -1,6 +1,6 @@
 # r187 candidate: public API migration
 
-These notes compare published Aura3D 5.8.1 (tag `4a08b0ee0347700f2825fb55002337441b9af8db`) with the candidate source at `4372bd87d3c0e5aa3978afc0ab84f26dc3a9b41f`. They describe source-confirmed changes, not a completed packed API or hardware qualification.
+These notes describe source changes at `4372bd87d3c0e5aa3978afc0ab84f26dc3a9b41f`. The source comparison includes published Aura3D 5.8.1 (tag `4a08b0ee0347700f2825fb55002337441b9af8db`); the diagnostic packed run used 5.8.0 (tag `61acb5b51b0742c462254fc9adee10ecbd8442bd`) because the candidate was still versioned 5.8.1.
 
 ## Breaking changes
 
@@ -19,7 +19,7 @@ These notes compare published Aura3D 5.8.1 (tag `4a08b0ee0347700f2825fb550023374
 
 | Disposition | API change | Source commit and location at the candidate SHA |
 | --- | --- | --- |
-| Breaking for browser callers | The root's synchronous physics path now uses a provider that throws before preload. The `./physics` browser condition intentionally selects a new wrapper; the default is unchanged. | `269c59214836c76dc8f129254ad92c01aeb8e087`, `packages/engine/src/public/browser-physics-access.ts:5`, `packages/engine/src/agent-api/physics/PhysicsWorldProvider.ts:81`; `6d3c7523bee8716eddef4989f51bc603e1ef2e84`, `package.json:64`, `packages/engine/src/public/browser-physics.ts:7` |
+| Breaking for browser callers | The root's synchronous physics path now uses a provider that throws before preload. The `./physics` conditions went from `["default"]` to `["types","browser","import","default"]`: the browser now selects the wrapper instead of the old eager adapter, while the Node import and fallback targets remain the old path. The condition-order finding is real; it is not a duplicate declaration finding. | `269c59214836c76dc8f129254ad92c01aeb8e087`, `packages/engine/src/public/browser-physics-access.ts:5`, `packages/engine/src/agent-api/physics/PhysicsWorldProvider.ts:81`; `6d3c7523bee8716eddef4989f51bc603e1ef2e84`, `package.json:64`, `packages/engine/src/public/browser-physics.ts:7` |
 | Breaking for implementers | `AuraComputeSurface.dispatchIndirect` is required. An object satisfying the 5.8.1 interface without that member cannot satisfy the new interface; that also affects manually implemented `AuraApp.compute`. | `f338078fb3cddce815df8772e31c46ecadcf02cd`, `packages/engine/src/agent-api/nodes/compute.ts:70`, `packages/engine/src/agent-api/nodes/types/runtime.ts:552` |
 | Breaking for output readers | The non-false branch of `AuraEnvironmentSourceResolution.background` no longer guarantees a number at `rotation`. The explicit-environment compiler now omits the property if not authored. | `947c352354b2a94b3cf97bf0f3ab64573919f932`, `packages/engine/src/contracts/environment.ts:15`, `packages/engine/src/agent-api/compiler/environment.ts:438` |
 | Compatible for callers | `lines.segments` takes `AuraFatLineOptions`, which extends the old options with only optional fields. | `68db28310b08b8021fc52546377f050ae96ea40d`, `packages/engine/src/agent-api/nodes/lines.ts:35` and `:186` |
@@ -31,24 +31,11 @@ These notes compare published Aura3D 5.8.1 (tag `4a08b0ee0347700f2825fb550023374
 | Compatible for callers | `frameCorners` adds an options object and preserves the boolean parameter. | `4431e3d47aaeba133ee72337526ee331629bbf12`, `packages/scene/src/CameraUtils.ts:39` and `:76` |
 | Compatible addition | Asset import preflight adds optional inputs and optional report fields. | `cdd60f17558ea12a5677f1a8942abd6e41b62beb`, `packages/assets/src/AssetImportPreflight.ts:24` and `:51` |
 | Compatible addition | The browser assets entry now exports `AudioLoader`, `AudioAsset` and `AudioDecodeContext`. | `60a4c9a6979ec90264f50aa3f750a17630ab765a`, `packages/assets/src/browser-index.ts:153` |
+| Compatible for callers | `AudioMixer.copyToContext` is a new method. Existing constructor and method signatures remain callable. | `f2b8ac5330241a9c9d597b9d2178847f38fad7f9`, `packages/audio/src/AudioMixer.ts:45` |
+| Compatible for callers | `PositionalEmitter.pose` adds a read-only pose getter. Its evidence also gains optional `spatializationError`; existing properties keep their types. | `f2b8ac5330241a9c9d597b9d2178847f38fad7f9`, `packages/audio/src/PositionalEmitter.ts:224` and `:519` |
 
-The required compute method and optional rotation are type breaks even if all declaration-closure false positives are removed. They are candidates for review if preserving compatibility is preferred; this stream does not change either product contract.
+Recommend 6.0.0 if the browser physics change is retained. If preserving compatibility is the priority, restore eager behavior for the existing browser contract and offer lazy physics through an opt-in entry; also review preserving the old compute interface for implementers and retaining numeric resolved background rotation for output readers. These are product decisions, not changes to make in the diff tool. The release decision is pending; no package version was changed.
 
-## Packed checks pending
+## Packed verification
 
-At the candidate SHA, `pnpm check:public-surface-diff` without the packed inputs exited 1:
-
-```text
-Error: Usage: public-surface-diff --baseline-manifest <file> --candidate-plan <plan> --release-kind patch|minor|major --out <file>
-[ELIFECYCLE] Command failed with exit code 1.
-```
-
-The contract CLI invoked directly (without the root script's build, which runs on Azure ACR) also exited 1:
-
-```text
-Error: Usage: public-api-contract --candidate-plan <verified-plan> [--out <report>]
-```
-
-These are missing-input errors, not compatibility results. Existing public-surface unit suites at this SHA reported `Test Files  4 passed (4)` and `Tests  98 passed (98)`.
-
-The candidate still declares version 5.8.1. The packed gate selects the greatest registry version strictly below the version in the candidate plan, so the frozen 5.8.1 patch lane compares against 5.8.0, not the currently published 5.8.1. Retrieve the full packed report for that historical comparison to reconcile the reported 33 declaration-closure flags. For release qualification against 5.8.1, the integrated candidate must carry the chosen new release version. A source-only list cannot substitute for either packed comparison.
+The lead reported that packed run `r187-f973a973-packed-a-r2` at `f973a97352dd035cb2ab63bd8a382c45c6f06086` passed the public API contract but failed the patch diff: 678 breaking findings, 0 declaration diagnostics, 0 runtime diagnostics, runtime exports verified. Of those findings, 635 had identical printed declarations, and 43 did not. The table above records source-confirmed changes, not all 43 packed rows. The full JSON and packed archives were unavailable in this checkout. A rerun is required to measure the effect of declaration attribution and complete the inventory. Release qualification against published 5.8.1 also requires the integrated candidate to carry the chosen new release version.

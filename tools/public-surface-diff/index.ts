@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import ts from "typescript";
 import { assertReleaseInventory } from "../release/release-inventory.mjs";
 import { loadValidatedReleasePlan, type ExactReleasePlan } from "../release/exact-release-plan.mjs";
+import { createDeclarationAttribution } from "./declaration-attribution.js";
 import { classifyReleaseChange, validateReleaseKind, type ReleaseChange, type ReleaseKind } from "./patch-compatibility.js";
 import { declarationList, previousReleaseVersion, readPackageArchive, sha256, sha512, verifyPackedIdentity, type BaselineManifest, type PackedPackage } from "./prepare-baseline.js";
 import { createRuntimeExportAnalyzer, type RuntimeExportSurface } from "./runtime-exports.js";
@@ -1161,6 +1162,9 @@ export function diffPackedSurfaces(baseline: Map<string, PackedPackage>, candida
     };
     const closureBudget = createDeclarationClosureBudget(pairs.length), closureCache = createDeclarationClosureCache(temp);
     const attributionCache = new Map<ts.Symbol, ClosureDeclarations>(), attributionNodes = createAttributionNodeCache();
+    const attributedToReported = createDeclarationAttribution(checker, temp, closureBudget);
+    const reported = new Map<Change["classification"]["disposition"], Map<ts.Symbol, Set<ts.Symbol>>>();
+    const dependents = new Map<Change, { before: ts.Symbol; after: ts.Symbol; label: string }>();
     // Byte-identical declaration files on every package cannot hold a declaration change; the cross-program symbol
     // comparison is nominal for classes with private members and can report a false change for large namespace re-exports.
     const declarationsIdentical = allDeclarationsIdentical(oldDirs, newDirs);
@@ -1180,7 +1184,11 @@ export function diffPackedSurfaces(baseline: Map<string, PackedPackage>, candida
       }
       for (const symbol of before.values()) {
         const next = after.get(symbol.name);
-        const report = (kind: ReleaseChange["kind"], beforeText?: string, afterText?: string, widening?: boolean) => changes.push({ package: pair.name, subpath: pair.entry.subpath, name: symbol.name, kind, before: beforeText, after: afterText, ...(widening ? { widening } : {}), classification: classifyReleaseChange({ kind, before: beforeText, after: afterText, removalVersion: symbol.removalVersion, ...(widening ? { widening } : {}) }, release, version) });
+        const report = (kind: ReleaseChange["kind"], beforeText?: string, afterText?: string, widening?: boolean) => {
+          const change: Change = { package: pair.name, subpath: pair.entry.subpath, name: symbol.name, kind, before: beforeText, after: afterText, ...(widening ? { widening } : {}), classification: classifyReleaseChange({ kind, before: beforeText, after: afterText, removalVersion: symbol.removalVersion, ...(widening ? { widening } : {}) }, release, version) };
+          changes.push(change);
+          return change;
+        };
         if (symbol.value && !next?.value) report("value-removal");
         if (symbol.type && !next?.type) report("type-removal");
         if (!next) continue;
@@ -1215,9 +1223,25 @@ export function diffPackedSurfaces(baseline: Map<string, PackedPackage>, candida
           };
           widening = attributedWidening(checker, closures(symbol.symbol), closures(next.symbol));
         }
-        if (!compatible || diagnostics.length > 0) report("declaration-change", symbol.signature, next.signature, !compatible && widening);
+        if (!compatible || diagnostics.length > 0) {
+          const change = report("declaration-change", symbol.signature, next.signature, !compatible && widening);
+          if (symbol.signature === next.signature) {
+            dependents.set(change, { before: symbol.symbol, after: next.symbol, label });
+          } else if (!compatible) {
+            const disposition = change.classification.disposition;
+            let owners = reported.get(disposition);
+            if (!owners) reported.set(disposition, owners = new Map());
+            let replacements = owners.get(symbol.symbol);
+            if (!replacements) owners.set(symbol.symbol, replacements = new Set());
+            replacements.add(next.symbol);
+          }
+        }
       }
     }
+    const declarationChanges = diagnostics.length ? changes : changes.filter((change) => {
+      const dependent = dependents.get(change), owners = reported.get(change.classification.disposition);
+      return !dependent || !owners || !attributedToReported(dependent.before, dependent.after, owners, dependent.label);
+    });
     const runtimeDiagnostics: string[] = [], inheritedRuntimeDiagnostics: string[] = [];
     for (const { report, beforeDecl, afterDecl } of runtimeWork) {
       const scope = `${report.package}:${report.subpath} [${report.condition}]`;
@@ -1252,7 +1276,7 @@ export function diffPackedSurfaces(baseline: Map<string, PackedPackage>, candida
         if (afterNames.has(name)) continue;
         const kind = "runtime-export-removal" as const;
         const removalVersion = beforeSymbols?.get(name)?.removalVersion;
-        changes.push({
+        declarationChanges.push({
           package: report.package, subpath: report.subpath, condition: report.condition, name, kind,
           before: report.before.target, after: report.after.target,
           classification: classifyReleaseChange({ kind, removalVersion }, release, version)
@@ -1263,8 +1287,8 @@ export function diffPackedSurfaces(baseline: Map<string, PackedPackage>, candida
     const runtimeExportsVerified = runtimeExports.every((item) => (!item.before || item.before.verified) && (!item.after || item.after.verified));
     const declarationDiagnostics = [...new Set(diagnostics)], runtimeProblems = [...new Set(runtimeDiagnostics)];
     const pass = declarationDiagnostics.length === 0 && runtimeProblems.length === 0 && runtimeExportsVerified
-      && changes.every((change) => change.classification.compatible);
-    return { pass, changes, diagnostics: declarationDiagnostics, inheritedDiagnostics, inheritedRuntimeDiagnostics: [...new Set(inheritedRuntimeDiagnostics)], packagesCompared: baseline.size, runtimeExportsVerified, runtimeDiagnostics: runtimeProblems, runtimeExports };
+      && declarationChanges.every((change) => change.classification.compatible);
+    return { pass, changes: declarationChanges, diagnostics: declarationDiagnostics, inheritedDiagnostics, inheritedRuntimeDiagnostics: [...new Set(inheritedRuntimeDiagnostics)], packagesCompared: baseline.size, runtimeExportsVerified, runtimeDiagnostics: runtimeProblems, runtimeExports };
   } finally { rmSync(temp, { recursive: true, force: true }); }
 }
 function option(name: string): string | undefined { const i = process.argv.indexOf(name); return i < 0 ? undefined : process.argv[i + 1]; }

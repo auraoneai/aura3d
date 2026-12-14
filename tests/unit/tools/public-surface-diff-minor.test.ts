@@ -18,6 +18,47 @@ afterEach(() => new Promise<void>((resolve) => setImmediate(resolve)));
 
 const dispositions = (report: ReturnType<typeof diff>) => Object.fromEntries(report.changes.map((change) => [change.name, change.classification.disposition]));
 
+describe("packed declaration attribution", () => {
+  const surface = (render: string, addons = `import type { RenderSource } from "@aura3d/rendering";
+    export type StereoSource = RenderSource | Iterable<number>;
+    export type AsciiSource = RenderSource | Iterable<number>;`) => {
+    const packed = (name: string, text: string) => {
+      const manifest = { ...fixture(text).manifest, name, type: "module" };
+      return { ...fixture(text), manifest, files: new Map([
+        ["package.json", Buffer.from(JSON.stringify(manifest))],
+        ["index.d.ts", Buffer.from(text)],
+        ["index.js", Buffer.from("export {};")]
+      ]) };
+    };
+    return new Map([
+      ["@aura3d/addons", packed("@aura3d/addons", addons)],
+      ["@aura3d/rendering", packed("@aura3d/rendering", render)]
+    ]);
+  };
+
+  it("reports a breaking exported type once rather than on its unchanged dependents", () => {
+    const before = surface("export interface RenderSource { render: string }");
+    const after = surface("export interface RenderSource { render: number }");
+    const report = diffPackedSurfaces(before, after, "1.0.1", "patch");
+    expect(report.diagnostics).toEqual([]);
+    expect(report.changes.map(({ name }) => name)).toEqual(["RenderSource"]);
+    expect(report.pass).toBe(false);
+  });
+
+  it("keeps an unchanged dependent when an unrelated hidden type also changed", () => {
+    const addons = (hidden: string) => `import type { RenderSource } from "@aura3d/rendering";
+      interface Hidden { detail: ${hidden} }
+      export type StereoSource = RenderSource | Hidden;
+      export {};`;
+    const before = surface("export interface RenderSource { render: string }", addons("string"));
+    const after = surface("export interface RenderSource { render: number }", addons("number"));
+    const report = diffPackedSurfaces(before, after, "1.0.1", "patch");
+    expect(report.diagnostics).toEqual([]);
+    expect(report.changes.map(({ name }) => name)).toEqual(["StereoSource", "RenderSource"]);
+    expect(report.pass).toBe(false);
+  });
+});
+
 // A data union gains a member, a node interface an optional field; an exported
 // value whose own declaration is unchanged returns the widened node, behind a
 // unique-symbol brand and a class with private members (one comparison copy each).
@@ -83,7 +124,7 @@ describe("minor release widening", () => {
     ["a new required field", "export interface Options { enabled: boolean }", "export interface Options { enabled: boolean; label: string }", "Options"],
     ["an optional field made required", "export interface Options { label?: string }", "export interface Options { label: string }", "Options"],
     ["a widened class instance", "export declare class Box { value: string; }", "export declare class Box { value: string | number; }", "Box"],
-    ["a narrowed hidden type behind an unchanged signature", "interface Hidden { mode: \"a\" | \"b\" } export declare function draw(value: Hidden): void;", "interface Hidden { mode: \"a\" } export declare function draw(value: Hidden): void;", "draw"],
+    ["a narrowed hidden type behind an unchanged signature", "interface Hidden { mode: \"a\" | \"b\" } export declare function draw(value: Hidden): void; export {};", "interface Hidden { mode: \"a\" } export declare function draw(value: Hidden): void; export {};", "draw"],
     ["a narrowed parameter of a value whose result widened", 'export type Kind = "a"; export declare function make(input: string | number): Kind;', 'export type Kind = "a" | "b"; export declare function make(input: string): Kind;', "make"]
   ])("fails %s in a minor", (_label, before, after, name) => {
     const report = diff(before, after, "1.1.0", "minor");
@@ -202,7 +243,7 @@ export declare function createGame<TCue extends string>(options: GameOptions<TCu
     const narrowed = DOC_BEFORE.replace("/** Games always render on the main thread. */", "/** Narrowed. */").replace("readonly id: string;", "readonly id: \"fixed\";");
     const required = DOC_BEFORE.replace("readonly cue?: TCue;", "readonly cue?: TCue;\n    /** New. */\n    setColor(color: string): void;");
     for (const after of [narrowed, required]) {
-      const change = diff(DOC_BEFORE, after, "1.1.0", "minor").changes.find((entry) => entry.name === "createGame");
+      const change = diff(DOC_BEFORE, after, "1.1.0", "minor").changes.find((entry) => entry.name === "GameOptions");
       expect(change?.classification.breaking).toBe(true);
     }
   }, 60000);
@@ -231,7 +272,7 @@ export declare function createGame<TCue extends string>(options: GameOptions<TCu
 
   it("still fails a comment-only closure change next to a member removed from a nested type", () => {
     const removed = DOC_BEFORE.replace("/** Games always render on the main thread. */", "/** Changed. */").replace("readonly worker?: { readonly fallback: \"main-thread\" };", "readonly worker?: {};");
-    const change = diff(DOC_BEFORE, removed, "1.1.0", "minor").changes.find((entry) => entry.name === "createGame");
+    const change = diff(DOC_BEFORE, removed, "1.1.0", "minor").changes.find((entry) => entry.name === "GameOptions");
     expect(change?.classification.breaking).toBe(true);
     // A comment edit on a non-generic exported variable whose function type narrowed its parameter.
     const VAR_BEFORE = `export interface Options { readonly id?: string }\n/** Make. */\nexport declare const make: (options?: Options) => void;\n`;

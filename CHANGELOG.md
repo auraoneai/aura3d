@@ -6,7 +6,7 @@ Public claims and release wording are governed by `docs/project/product-studio-c
 
 ## Unreleased
 
-**Version recommendation: 6.0.0 (major)** if the current public contracts ship as written. The standard browser entry now requires preloading before synchronous physics use. TypeScript consumers implementing `AuraComputeSurface` must provide `dispatchIndirect`, and readers of resolved environment backgrounds must handle an omitted `rotation`. See the [r187 API migration notes](docs/migration/r187-public-api.md) for upgrade steps and source evidence. The packed API audit is still pending; this is not a release qualification result.
+**Version recommendation, pending a release decision: 6.0.0 (major)** if the current public contracts ship as written. The standard browser entry now requires preloading before synchronous physics use. TypeScript consumers implementing `AuraComputeSurface` must provide `dispatchIndirect`, and readers of resolved environment backgrounds must handle an omitted `rotation`. If those contracts are restored instead, rerun the packed audit before choosing a lower bump. See the [r187 API migration notes](docs/migration/r187-public-api.md) for upgrade steps and source evidence. No version has been bumped.
 
 ## 5.8.0 (2026-11-30)
 
