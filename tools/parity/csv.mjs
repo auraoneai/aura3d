@@ -21,3 +21,8 @@ export function parseCsv(text) {
   if (field !== "" || row.length) { row.push(field); rows.push(row); }
   return rows;
 }
+
+export function formatCsv(rows) {
+  const quote = (value) => /[",\n\r]/.test(value) ? `"${value.replaceAll('"', '""')}"` : value;
+  return `${rows.map((row) => row.map(quote).join(",")).join("\n")}\n`;
+}

@@ -5,13 +5,14 @@ import { readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { isAbsolute, relative, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { isDeepStrictEqual, parseArgs } from "node:util";
-import { parseCsv } from "../../parity/csv.mjs";
+import { formatCsv, parseCsv } from "../../parity/csv.mjs";
 import { THREE_R187_VERSION } from "../shared/arms.mjs";
 import { loadValidatedReleasePlan } from "../../release/exact-release-plan.mjs";
 
 const root = resolve(import.meta.dirname, "../../..");
 const dir = resolve(root, "docs/comparisons/threejs-r187-parity");
 export const MATRIX_BLOB = "722b2ead64ce4e7f3eb651307b0801ada8e1589b";
+const matrixFields = ["area", "group", "capability", "threejs_reference", "status", "aura3d_reference", "gap", "effort", "value"];
 const gitSha = /^[a-f0-9]{40}$/;
 const sha256 = /^[a-f0-9]{64}$/;
 const hasText = (value) => typeof value === "string" && value.trim().length > 0;
@@ -29,18 +30,17 @@ function csvRecords(bytes) {
 }
 
 export function frozenInventory() {
-  const matrix = readFileSync(resolve(dir, "matrix.csv"));
+  const register = csvRecords(readFileSync(resolve(dir, "plan/source-audit.csv")));
+  if (register.length !== 798 || register.some((row) => matrixFields.some((field) => !Object.hasOwn(row, field)))) {
+    throw new Error("unexpected parity source register shape");
+  }
+  const matrix = Buffer.from(formatCsv([matrixFields, ...register.map((row) => matrixFields.map((field) => row[field]))]));
   const blob = createHash("sha1").update(`blob ${matrix.length}\0`).update(matrix).digest("hex");
   if (blob !== MATRIX_BLOB) throw new Error(`frozen matrix differs: ${blob}`);
-  const baseline = csvRecords(matrix);
-  const register = csvRecords(readFileSync(resolve(dir, "plan/source-audit.csv")));
-  if (baseline.length !== 798 || register.length !== baseline.length) throw new Error("unexpected parity row count");
-  return baseline.map((original, i) => {
+  return register.map((row, i) => {
     const id = `R187-${String(i + 1).padStart(3, "0")}`;
-    const row = register[i];
-    if (row.id !== id || Object.entries(original).some(([field, value]) => row[field] !== value)) {
-      throw new Error(`${id}: source register changed its frozen row`);
-    }
+    if (row.id !== id) throw new Error(`${id}: source register changed its frozen row`);
+    const original = Object.fromEntries(matrixFields.map((field) => [field, row[field]]));
     return { id, original, requirement: row.change, workPackage: row.work_package, owner: row.owner };
   });
 }
