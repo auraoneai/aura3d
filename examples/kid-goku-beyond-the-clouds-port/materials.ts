@@ -127,7 +127,7 @@ export const puffSpec = (quads = false): CustomSpec => ({
   depthWrite: false
 });
 
-export interface SceneryOptions { map?: unknown; mapMix?: number; mapScale?: number; opacity?: number; rim?: number; sun?: number; /** Hemisphere fill multiplier (default 1). */ fill?: number; /** Storm row: IBL diffuse / sheen scale (default 1). */ ibl?: number; transparent?: boolean }
+export interface SceneryOptions { map?: unknown; mapMix?: number; mapScale?: number; /** 6.0: derivative bump height (m) from the map's luminance (storm row; 0 = flat). */ bump?: number; opacity?: number; rim?: number; sun?: number; /** Hemisphere fill multiplier (default 1). */ fill?: number; /** Storm row: IBL diffuse / sheen scale (default 1). */ ibl?: number; transparent?: boolean }
 /** Storm row (GU47 phase 4): sun-shadow floor of the scenery program and its IBL diffuse / Fresnel-sheen weights. */
 export const SCENERY_SHADOW_FLOOR = 0.2;
 export const SCENERY_IBL = { diffuse: 0.3, spec: 0.16, roughness: 0.9 } as const;
@@ -151,7 +151,8 @@ export const scenerySpec = (o: SceneryOptions = {}, row: CumulusLookRow = ACTIVE
     ...(row.scenery.receiveShadow ? {
       shadowFloor: { type: "f32" as const, value: SCENERY_SHADOW_FLOOR },
       iblDiffuse: { type: "f32" as const, value: SCENERY_IBL.diffuse * (o.ibl ?? 1) }, iblSpec: { type: "f32" as const, value: SCENERY_IBL.spec * (o.ibl ?? 1) },
-      iblRoughness: { type: "f32" as const, value: SCENERY_IBL.roughness }
+      iblRoughness: { type: "f32" as const, value: SCENERY_IBL.roughness },
+      bumpScale: { type: "f32" as const, value: o.map ? o.bump ?? 0 : 0 }
     } : {})
   },
   side: "double",

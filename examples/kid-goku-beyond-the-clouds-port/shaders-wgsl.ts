@@ -511,6 +511,16 @@ export const SCENERY_SHADOWED_FRAGMENT_WGSL = stage(COMMON, SCENERY_ALBEDO, SUN_
   var n = normalize(vN);
   if (!frontFacing) { n = -n; }
   let albedo = sceneryAlbedo(vTone, vUv);
+  // 6.0 uplift: derivative bump from the map's luminance (see the GLSL twin).
+  let surfaceTex = textureSample(u_surfaceMapTexture, u_surfaceMapSampler, vUv * aura.u_mapScale).rgb;
+  let bumpH = dot(surfaceTex, vec3<f32>(0.3333)) * aura.u_bumpScale * step(0.001, aura.u_mapMix);
+  let dpx = dpdx(vW);
+  let dpy = dpdy(vW);
+  let r1 = cross(dpy, n);
+  let r2 = cross(n, dpx);
+  let det = dot(dpx, r1);
+  let surfGrad = sign(det) * (dpdx(bumpH) * r1 + dpdy(bumpH) * r2);
+  n = normalize(abs(det) * n - surfGrad + n * 1e-6);
   let ndl = dot(n, aura.u_sunDirW);
   let wrap = clamp(ndl * 0.5 + 0.5, 0.0, 1.0);
   var lit = 0.62 * wrap * wrap + 0.38 * max(ndl, 0.0);

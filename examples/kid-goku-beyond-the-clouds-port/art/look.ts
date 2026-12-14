@@ -72,7 +72,7 @@ export interface CumulusLookRow {
   readonly scenery: { readonly sunDir: Vec3; readonly sunColor: Rgb; readonly rimColor: Rgb; readonly skyFill: Rgb; readonly groundFill: Rgb; readonly receiveShadow: boolean };
   readonly fog: { readonly mode: "linear"; readonly near: number; readonly far: number; readonly maxOpacity: number; readonly color: string; readonly haze: Rgb; readonly density: number; readonly lookScale: number; readonly gorgeHeight: null };
   readonly sky: CumulusSkyRow;
-  readonly grade: { readonly exposure: number; readonly contrast: number; readonly saturation: number; readonly temperature?: number; readonly tint?: number; readonly lift?: Rgb; readonly gain?: Rgb };
+  readonly grade: { readonly exposure: number; readonly contrast: number; readonly saturation: number; readonly vibrance?: number; readonly temperature?: number; readonly tint?: number; readonly lift?: Rgb; readonly gain?: Rgb };
   readonly bloom: { readonly intensity: number; readonly threshold: number };
   readonly vignette: { readonly intensity: number; readonly smoothness: number };
   readonly signature: { readonly rainbowDeg: readonly [number, number]; readonly towerCount: number; readonly silverLining: number };
@@ -111,11 +111,13 @@ export const CUMULUS_LOOK: readonly [CumulusLookRow, CumulusLookRow] = [
       cloudLight: lin(1.0, 0.985, 0.95), cloudShade: lin(0.88, 0.89, 0.93), sunTint: [0.9, 0.62, 0.34],
       sunDir: STORM_DIR, rainbow: 0.42, towers: 1, rain: 0.55
     },
-    grade: { exposure: 1.0, contrast: 1.08, saturation: 1.12, temperature: 0.08, tint: 0, lift: [-0.004, 0.0, 0.012], gain: [1.03, 1.0, 0.97] },
-    bloom: { intensity: 0.32, threshold: 0.9 },
-    vignette: { intensity: 0.2, smoothness: 0.7 },
+    // 6.0 uplift: a filmic storm-light grade (warm sunlit highlights over cool cobalt shadows), production bloom on the
+    // pearls, roasts and the silver lining, and a deeper vignette that holds the eye on the runner.
+    grade: { exposure: 1.0, contrast: 1.16, saturation: 1.1, vibrance: 0.24, temperature: 0.12, tint: 0.02, lift: [-0.008, 0.0, 0.02], gain: [1.06, 1.0, 0.94] },
+    bloom: { intensity: 0.62, threshold: 0.82 },
+    vignette: { intensity: 0.36, smoothness: 2 },
     signature: { rainbowDeg: [40, 42], towerCount: 3, silverLining: 1 },
-    pearlGlow: 1.55,
+    pearlGlow: 2.3,
     wind: { strength: 0.45, gustStrength: 0.4, directionDeg: 232 },
     cloudDrift: { sky: 1, sea: 0.45 },
     road: { color: "#d9c4b4", roughness: 0.72, puddles: true },
