@@ -62,6 +62,26 @@ describe("view resource planner", () => {
 });
 
 describe("frame inspection", () => {
+  it("requires an explicit eye and selects independent targets in sync and async frames", async () => {
+    const renderer = await Renderer.create({ backend: "mock", width: 32, height: 16 });
+    try {
+      const camera = { viewProjectionMatrix: new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]) };
+      const source = { cameraPolicy: "identity" as const, renderItems: [{ geometry: Geometry.triangle(), material: new UnlitMaterial() }] };
+      const frame = { source, views: ["left", "right"].map((id, i) => ({
+        id, camera, viewport: { x: i * 16, y: 0, width: 16, height: 16 }
+      })) };
+      for (const asyncFrame of [false, true]) {
+        if (asyncFrame) await renderer.renderAsync(frame);
+        else renderer.render(frame);
+        await expect(inspectFrame(renderer)).rejects.toThrow(/selected view/);
+        const left = await inspectFrame(renderer, { view: "left" });
+        const right = await inspectFrame(renderer, { view: "right" });
+        expect(left.resources.leases[0]!.key).not.toBe(right.resources.leases[0]!.key);
+        expect(left.resources.leases[0]!.ownership).toBe("borrowed");
+        expect(right.resources.transientBytes).toBe(0);
+      }
+    } finally { renderer.dispose(); }
+  });
   it("copies only requested pixels and rejects stale frames", async () => {
     const renderer = await Renderer.create({ backend: "mock", width: 16, height: 8 });
     const source = { cameraPolicy: "identity" as const, renderItems: [{ geometry: Geometry.triangle(), material: new UnlitMaterial(), diagnosticNodeId: "box" }] };
@@ -81,6 +101,12 @@ describe("frame inspection", () => {
       const pending = renderer.copyInspectedOutput("single");
       renderer.render(source);
       await expect(pending).rejects.toThrow(/Stale/);
+      renderer.resize(24, 8);
+      renderer.resize(16, 8);
+      await expect(inspectFrame(renderer)).rejects.toThrow(/selected view/);
+      renderer.render(source);
+      vi.spyOn(renderer, "isDeviceLost").mockReturnValue(true);
+      await expect(inspectFrame(renderer, { outputs: ["color"] })).rejects.toThrow(/selected view/);
     } finally { renderer.dispose(); }
   });
 });
