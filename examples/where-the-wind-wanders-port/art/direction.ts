@@ -63,8 +63,9 @@ export default defineArtDirection({
     { role: "prop", assetKey: "bkLantern", maxTriangles: 15000, textureSet: "BC+N+ORM", maxTextureSize: 1024 },
     // Meshy-6 PBR pass (apps/showcase-where-the-wind-wanders-port/src/meshy-assets.ts), mounted from art/proceduralModels.ts:
     // instanced pines (addProceduralFloraBatches) and the kite (mountProceduralAnimatedActors). Measured GLB triangles:
-    // bkPineTree 97,916, bkKite 10,428; 1024 px BC+N+ORM maps.
-    { role: "set-dressing", assetKey: "bkPineTree", maxTriangles: 120000, textureSet: "BC+N+ORM", maxTextureSize: 1024 },
+    // bkPineTree ~3,000 (simplified from the raw 97,916-triangle Meshy mesh: it is instanced across the valley and the raw
+    // mesh cost ~20 fps), bkKite 10,428; 1024 px BC+N+ORM maps.
+    { role: "set-dressing", assetKey: "bkPineTree", maxTriangles: 3000, textureSet: "BC+N+ORM", maxTextureSize: 1024 },
     { role: "prop", assetKey: "bkKite", maxTriangles: 15000, textureSet: "BC+N+ORM", maxTextureSize: 1024 }
   ],
   vfx: [

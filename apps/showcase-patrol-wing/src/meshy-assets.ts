@@ -73,9 +73,9 @@ export const MESHY_ASSETS = defineAuraAssets({
   "pwCypressTree": {
     "type": "model",
     "format": "glb",
-    "url": "/aura-assets/pwCypressTree.af9bd2ff.glb",
-    "hash": "sha256-af9bd2ff4808e2a5137657430c909e6ccd8c149d9c147b962f2ddcf7d3054157",
-    "sizeBytes": 8179196,
+    "url": "/aura-assets/pwCypressTree.9d383256.glb",
+    "hash": "sha256-9d383256f544adab2a3e23ee681980b84138a5dbeb2d15311c6409612c61c5f8",
+    "sizeBytes": 921756,
     "bounds": [
       1,
       1,
@@ -124,9 +124,9 @@ export const MESHY_ASSETS = defineAuraAssets({
   "pwPineTree": {
     "type": "model",
     "format": "glb",
-    "url": "/aura-assets/pwPineTree.5e564e07.glb",
-    "hash": "sha256-5e564e070e52ef070b08293252eca64d967d531c4a2f3ffbd2fb4813d1c25355",
-    "sizeBytes": 9735108,
+    "url": "/aura-assets/pwPineTree.f5a91eb4.glb",
+    "hash": "sha256-f5a91eb4d9c990336e3bc0eaa2e9b1d630d45556f0db67e325086037b78da874",
+    "sizeBytes": 840836,
     "bounds": [
       1,
       1,

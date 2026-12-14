@@ -1,7 +1,7 @@
 {
   "schema": "aura3d.art-direction-audit/1",
   "source": "examples/where-the-wind-wanders-port/art/direction.ts",
-  "sourceSha256": "d8c0f100de60c9556c0fa2e08dc7fe57cc4bd604d2cf361ec015b28311dbd5d4",
+  "sourceSha256": "cd03a25823ff5d466025788298d08c1b0b4e5080c58c483c97aee4f2282bb30f",
   "id": "where-the-wind-wanders-port",
   "genre": "platformer",
   "signatureEffect": "Visible wind over a gouache valley: cloud shadows and gust waves roll downwind across sage grass while one continuous day moves from afternoon to lilac dusk.",
@@ -355,7 +355,7 @@
       {
         "role": "set-dressing",
         "assetKey": "bkPineTree",
-        "maxTriangles": 120000,
+        "maxTriangles": 3000,
         "textureSet": "BC+N+ORM",
         "maxTextureSize": 1024
       },
