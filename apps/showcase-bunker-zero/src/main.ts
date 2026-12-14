@@ -11,6 +11,7 @@ import "../../showcase-port-shared/hud-tokens.css";
 import "../../showcase-port-shared/quickbar.css";
 import { labAppOptions, readLabFlags, labCameraOptions } from "../../showcase-port-shared/lab-flags";
 import { createLoadingProgress } from "../../showcase-port-shared/loading-progress";
+import { waitForBunkerStartup } from "./startup";
 import {
   camera, decals, defineAuraAssets, effects, environments, game, gameFeel, lights, material,
   primitives, resolveQrFlags, scene, text3D, type AuraNodeBuilder, type AuraSceneNode
@@ -135,8 +136,8 @@ let autoPilot = autoplayRequested(bootParams) || DEMO;
 const AUTOPLAY_BOOT = autoplayRequested(bootParams);
 const pilotKeepsMouse = () => AUTOPLAY_BOOT && autoPilot && !pointerLocked;
 let appReady = false;
-/** True while the boot's second warm pass steps frames: the sim holds (the loading screen is still up). */
-let bootWarming = false;
+/** Hold the sim while startup sets up the boot floor and renders it behind the loading screen. */
+let bootWarming = true;
 /** True while a new floor warms behind the elevator card (prewarmActiveFloor): the sim and the pose hold. */
 let floorWarming = false;
 /** GU47 WP-21: no look preset; the scene is lit by its own fixtures (art/look.ts, art/lightRig.ts). */
@@ -3014,13 +3015,7 @@ function placeAtReference() {
   qaFrozen = true;
   syncScenePose(NO_INPUT);
 }
-if (BOOT_FLOOR) startFloor(BOOT_FLOOR.floorIdx, BOOT_FLOOR.mode, { newRun: true });
-else startFloor(0, "descent", { newRun: true });
-placeAtReference();
-updateHint();
-elHud.classList.remove("hidden");
-void loading.track(mg.ready(), 1, "Starting renderer");
-void mg.ready().then(async () => {
+async function prepareBootFloor(signal: AbortSignal) {
   // Idol wow pass (artifacts/idol/FIRST-SECONDS.md, lessons R2): every floor's Idol weapons, enemies, doors and pickups
   // are mounted with the scene (all floors still visible here, before hideAllRuntime). Settle their programs, the HDRI
   // and every texture upgrade before the sim starts (appReady) and the loading screen hides, so no program compiles in
@@ -3043,8 +3038,8 @@ void mg.ready().then(async () => {
       } finally { app.atmosphere.setWetness(BZ_WETNESS[activeSlot()] ?? 0); }
     }
   }
+  signal.throwIfAborted();
   appReady = true;
-  bootWarming = WARM;
   nodeCache.clear();
   lastWall = performance.now();
   SURFACES.prepare(activeSlot());
@@ -3058,15 +3053,34 @@ void mg.ready().then(async () => {
   if (WARM) {
     // the gameplay state (inactive floors hidden, decals, VFX, the floor's light pool) once more, still behind the loading screen
     // the boot floor from overhead too, so its enemies' and props' textures exist before the first frame (prewarmActiveFloor)
-    try { await warmFloorFromAbove(activeSlot()); } catch { /* best effort */ } finally { bootWarming = false; }
+    try { await warmFloorFromAbove(activeSlot()); } catch { /* best effort */ }
+    signal.throwIfAborted();
     syncScenePose(NO_INPUT);
     placeAtReference();
   }
+}
+
+void waitForBunkerStartup({
+  mount: () => {
+    if (BOOT_FLOOR) startFloor(BOOT_FLOOR.floorIdx, BOOT_FLOOR.mode, { newRun: true });
+    else startFloor(0, "descent", { newRun: true });
+    placeAtReference();
+    updateHint();
+    elHud.classList.remove("hidden");
+    return app.ready();
+  },
+  prepare: prepareBootFloor,
+  present: () => {
+    loading.set(0.99, "Presenting first frame");
+    return mg.ready();
+  }
+}).then(() => {
   loading.done();
   lastWall = performance.now();
   publishQaCrops();
-  document.body.dataset.aura3dReady = "true";
   installQa();
+  bootWarming = false;
+  document.body.dataset.aura3dReady = "true";
   window.__AURA3D_ROUTE_READY__ = { ready: true };
   if (isDocumentHidden()) app.pause?.();
 }).catch((err: unknown) => {
