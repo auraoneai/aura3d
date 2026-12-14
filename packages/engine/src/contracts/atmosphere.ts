@@ -12,7 +12,20 @@ export interface AuraSkyBand { readonly elevationDeg: number; readonly widthDeg:
 /** GU47 (declared by E-B, bound by E-G in `rendering/src/atmosphere/StarField.ts`): procedural star field on a sky. */
 export interface AuraSkyStarsOptions { readonly count: number; readonly brightness?: number; }
 /** GU47 (declared by E-B, bound by E-G in `rendering/src/atmosphere/CloudLayer.ts`): procedural cloud layer on a sky. */
-export interface AuraSkyCloudsOptions { readonly coverage: number; readonly speed?: number; readonly color?: string; }
+export interface AuraSkyCloudsOptions {
+  readonly coverage: number;
+  readonly speed?: number;
+  readonly color?: string;
+  /** Optional nearby cloud deck on froxel tiers. Heights are world metres above Y=0.
+   * Pass a world environment profile for consistent wind, seed and sunlight. */
+  readonly volume?: {
+    readonly baseMeters: number;
+    readonly thicknessMeters: number;
+    readonly extinctionPerMeter?: number;
+    readonly environment?: Pick<import("../agent-api/world/environmentProfile.js").AuraEnvironmentProfile,
+      "wind" | "seed" | "sunDirection" | "sunIlluminanceLux" | "sunColor">;
+  };
+}
 /**
  * The pre-GU47 star shapes the day-night sky (`nodes/sky.ts`) and the biome presets (`world/biomes.ts`) still emit;
  * kept assignable so the typed GU47 options land without breaking them (E-G narrows once those emit count/brightness).

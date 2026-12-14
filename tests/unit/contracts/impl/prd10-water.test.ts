@@ -123,13 +123,27 @@ describe("prd10 world.water builder + handle (T4.6)", () => {
     expect(record).not.toBeNull();
     const handle = createWaterHandle(record!);
     const t = 2.25;
-    expect(handle.heightAt(1, 2, t)).toBeCloseTo(record!.height + gerstnerEvaluate(record!.waves, 1, 2, t).position[1], 6);
+    // Sample an actual triangle interior after lateral displacement.
+    const corner = (i: number, j: number) => gerstnerEvaluate(record!.waves, -8 + 16 * i / 63, -8 + 16 * j / 63, t).position;
+    const positions = [corner(35, 39), corner(35, 40), corner(36, 39)];
+    const mean = (axis: number) => positions.reduce((sum, p) => sum + p[axis]!, 0) / 3;
+    expect(handle.heightAt(mean(0), mean(2), t)).toBeCloseTo(record!.height + mean(1), 6);
     // Underwater: a point below the displaced surface reports true.
     const y = handle.heightAt(0, 0, t);
     expect(handle.isUnderwater([0, y - 0.05, 0], t)).toBe(true);
     expect(handle.isUnderwater([0, y + 0.5, 0], t)).toBe(false);
     expect(b.handle.id).toBe("t-water-1");
     expect(waterRecordIds()).toContain("t-water-1");
+  });
+
+  it("keeps immersion local and respects the disabled pool at any elevation", () => {
+    const shape = { kind: "circle", center: [4, 7], radius: 2 } as const;
+    const pool = worldWater({ kind: "pool", shape, height: 3, underwater: false });
+    expect(pool.handle.isUnderwater([4, -20, 7], 0)).toBe(false);
+    const lake = worldWater({ kind: "lake", shape, height: 3 });
+    expect(lake.handle.isUnderwater([4, 1, 7], 0)).toBe(true);
+    expect(lake.handle.isUnderwater([4, 1, 10], 0)).toBe(false);
+    expect(() => worldWater({ kind: "lake", shape, absorption: [NaN, 0, 0] })).toThrow(/absorption/);
   });
 
   it("auto-ids and validates shape/waves", () => {

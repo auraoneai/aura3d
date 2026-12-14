@@ -13,7 +13,10 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { underwaterShaderSources, waterShaderSources } from "../../../../packages/rendering/src/world/water/WaterMaterial";
 
+import { submergedSceneSources } from "../../../../packages/rendering/src/world/water/SceneCopyFallback";
+
 const programs = {
+  submergedSceneSources,
   "water (scene copy)": waterShaderSources({ hasScene: true, planar: false }),
   "water (scene copy, planar)": waterShaderSources({ hasScene: true, planar: true }),
   "water (Low)": waterShaderSources({ hasScene: false, planar: false }),

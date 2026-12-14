@@ -429,6 +429,7 @@ export interface RendererFrameHooksInput {
   readonly postScopeId?: object;
   readonly viewId?: string | number;
   readonly temporalAntialiasing?: boolean;
+  readonly cameraCut?: boolean;
   /** One renderer-owned clock sample shared by every pass of the frame. */
   readonly timeSeconds?: number;
   readonly tier?: AuraQualityTierSettings;
@@ -669,6 +670,7 @@ export class RendererFrameHooks {
     context.width = this.input.width;
     context.height = this.input.height;
     context.frameIndex = this.frameIndex;
+    if (this.input.cameraCut !== undefined) context.cameraCut = this.input.cameraCut;
     context.timeSeconds = this.timeSeconds;
     context.camera = this.input.camera;
     if (this.rasterViewProjectionMatrix) context.rasterViewProjectionMatrix = this.rasterViewProjectionMatrix;

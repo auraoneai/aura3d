@@ -4,8 +4,7 @@
  *
  * - `background`: `reflectionViewPass` per planar-requested water (§9.1 step
  *   2, <2% coverage skip), re-drawing reflection-layer items through the
- *   oblique-clipped mirror camera — currently the terrain node set (the only
- *   world item producer with reflection layers so far).
+ *   oblique-clipped mirror camera including terrain and runtime-tagged items.
  * - `after-opaque`: `sceneCopyFallbackPass` publishes `prd10.scene.*.copy`.
  * - `transparent`: the water surface (blend on, depth write on per §9.1 step
  *   6) plus the §8.7 underwater shell when the camera is submerged.
@@ -13,18 +12,17 @@
  * Grid geometry is generated per node: N×N quads covering the shape's world
  * extent; `a_shore` bakes the shore distance used by the §8.6 Low path.
  */
-import type { RenderBuffer, RenderDevice, RenderPass, RenderPassContext, RenderShaderProgram, RenderTarget, UniformValue } from "@aura3d/rendering";
-import { Sampler, Texture, TextureBinding, VertexFormat } from "@aura3d/rendering";
+import type { RenderBuffer, RenderDevice, RenderPass, RenderPassContext, RenderShaderProgram, UniformValue } from "@aura3d/rendering";
+import { ForwardPass, LightCollector, Sampler, Texture, TextureBinding, VertexFormat } from "@aura3d/rendering";
 import { depthModeId, qrCoreOutputOn } from "@aura3d/rendering";
 import type { FrameContributorContext, RenderItem } from "@aura3d/rendering/contracts";
 import {
-  PLANAR_REFLECTION_KEY,
+  reflectionKey, retireWaterReflections,
   SCENE_COPY_COLOR_KEY,
   SCENE_COPY_DEPTH_KEY,
   UNDERWATER_KEY,
-  gerstnerHeightAt,
-  planReflection,
   reflectionViewPass,
+  drawSubmergedScene,
   sceneCopyFallbackPass,
   sceneCopyTextures,
   waterShaderSources,
@@ -35,7 +33,7 @@ import { colorToLinearRgba } from "../../agent-api/colorUtils.js";
 import { resolveTierValue, terrainRecordIds } from "../../agent-api/world/terrain.js";
 import { drawTerrainsForReflection } from "./TerrainRuntime.js";
 import { tierForSettings } from "./WorldFramePasses.js";
-import { waterRecordFor, waterRecordIds, type WaterRecord } from "../../agent-api/world/water.js";
+import { gridBounds, waterGridSize, waterImmersion, waterShoreDistance, waterRecordFor, waterRecordIds, type WaterRecord } from "../../agent-api/world/water.js";
 import type { AuraWorldQualityTier } from "../../agent-api/world/types.js";
 
 const WATER_FORMAT = new VertexFormat([
@@ -57,13 +55,14 @@ interface WaterGpuState {
   centerX: number;
   centerZ: number;
   normalTex: Texture | null;
+  normalTex1: Texture | null;
   foamTex: Texture | null;
   causticTex: Texture | null;
 }
 
 interface WaterDeviceState {
   programs: Map<string, RenderShaderProgram>;
-  gridCache: Map<string, { vb: RenderBuffer; ib: RenderBuffer; vertexCount: number; indexCount: number }>;
+  gridCache: Map<string, { record: WaterRecord; vb: RenderBuffer; ib: RenderBuffer; vertexCount: number; indexCount: number }>;
 }
 
 const deviceStates = new WeakMap<RenderDevice, WaterDeviceState>();
@@ -100,8 +99,8 @@ function waterState(id: string): WaterGpuState | null {
     st = {
       record,
       vb: null, ib: null, vertexCount: 0, indexCount: 0,
-      extent: shapeExtent(record), centerX: 0, centerZ: 0,
-      normalTex: null, foamTex: null, causticTex: null
+      extent: gridBounds(record).extent, centerX: 0, centerZ: 0,
+      normalTex: null, normalTex1: null, foamTex: null, causticTex: null
     };
     gpuStates.set(id, st);
   }
@@ -117,70 +116,11 @@ export function allWaterStates(): WaterGpuState[] {
   return out;
 }
 
-/** Polygon edge samples for a shape (spline shapes degrade to their bbox). */
-function shapePoints(record: WaterRecord): readonly (readonly [number, number])[] {
-  const s = record.options.shape;
-  if (s.kind === "polygon") return s.points;
-  return [];
-}
-
-function shapeExtent(record: WaterRecord): number {
-  const s = record.options.shape;
-  if (s.kind === "infinite") return s.radius;
-  if (s.kind === "circle") return s.radius * 2;
-  if (s.kind === "spline") return Math.max(4, s.width * 8); // until world.spline lands
-  const pts = shapePoints(record);
-  let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
-  for (const [px, pz] of pts) {
-    minX = Math.min(minX, px); maxX = Math.max(maxX, px);
-    minZ = Math.min(minZ, pz); maxZ = Math.max(maxZ, pz);
-  }
-  return Math.max(maxX - minX, maxZ - minZ, 1);
-}
-
-function shapeCenter(record: WaterRecord): readonly [number, number] {
-  const s = record.options.shape;
-  if (s.kind === "circle") return s.center;
-  if (s.kind === "infinite" || s.kind === "spline") return [0, 0];
-  const pts = shapePoints(record);
-  let sx = 0, sz = 0;
-  for (const [px, pz] of pts) { sx += px; sz += pz; }
-  return [sx / Math.max(1, pts.length), sz / Math.max(1, pts.length)];
-}
-
-/**
- * Signed distance to the shape edge (m): positive inside, negative outside (capped at 8 m on both sides of a polygon,
- * 8 m outside a circle). It feeds the §8.6 Low shore term and clips the square grid to the shape: the water programs
- * discard fragments where the interpolated value is negative. Before GU47 phase 2 the outside of a polygon read the
- * distance to its nearest vertex as "inside" fallback and the outside of a circle read 0, so polygon and circle water
- * drew the whole square grid (aura-diamond-3d's 220 x 80 m harbor drew 220 x 220 m; the part past the bay refracted
- * the far plane and came out black).
- */
-export function waterShoreDistance(record: WaterRecord, x: number, z: number): number {
-  const s = record.options.shape;
-  if (s.kind === "infinite" || s.kind === "spline") return 8; // open water: always "deep"
-  if (s.kind === "circle") return Math.max(-8, s.radius - Math.hypot(x - s.center[0], z - s.center[1]));
-  const pts = shapePoints(record);
-  if (pts.length < 3) return 8;
-  let inside = false;
-  let best = Infinity;
-  for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
-    const [xi, zi] = pts[i]!;
-    const [xj, zj] = pts[j]!;
-    if (zi > z !== zj > z && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) inside = !inside;
-    const ex = xj - xi, ez = zj - zi;
-    const len2 = ex * ex + ez * ez;
-    const t = len2 > 0 ? Math.min(1, Math.max(0, ((x - xi) * ex + (z - zi) * ez) / len2)) : 0;
-    best = Math.min(best, Math.hypot(x - (xi + t * ex), z - (zi + t * ez)));
-  }
-  const d = Math.min(8, best);
-  return inside || d < 1e-6 ? d : -d;
-}
+export { waterShoreDistance } from "../../agent-api/world/water.js";
 
 /** Grid over the shape extent; `a_shore` = shoreDistance per vertex. */
-function buildGrid(record: WaterRecord, res = 64): { vertices: Float32Array; indices: Uint32Array; extent: number; center: readonly [number, number] } {
-  const extent = shapeExtent(record);
-  const [cx, cz] = shapeCenter(record);
+function buildGrid(record: WaterRecord, res = waterGridSize): { vertices: Float32Array; indices: Uint32Array; extent: number; center: readonly [number, number] } {
+  const { extent, center: [cx, cz] } = gridBounds(record);
   const half = extent / 2;
   const verts = new Float32Array(res * res * 4);
   for (let r = 0; r < res; r += 1) {
@@ -218,12 +158,16 @@ function gridFor(device: RenderDevice, ds: WaterDeviceState, st: WaterGpuState):
   // previous scene's water buffers, and handing a disposed buffer to the next scene's water draw throws "Buffer is not a
   // live WebGL2 resource owned by this device" (Aura Links course switching, 2026-11-04).
   const cached = ds.gridCache.get(st.record.node.id);
-  const reusable = cached !== undefined && !cached.vb.disposed && !cached.ib.disposed
+  const reusable = cached !== undefined && cached.record === st.record && !cached.vb.disposed && !cached.ib.disposed
     && cached.vertexCount === grid.vertices.length / 4 && cached.indexCount === grid.indices.length;
+  if (cached && !reusable) {
+    cached.vb.dispose();
+    cached.ib.dispose();
+  }
   gridDevices.set(st, device);
   st.vb = reusable ? cached.vb : device.createBuffer("vertex", grid.vertices.byteLength, grid.vertices);
   st.ib = reusable ? cached.ib : device.createBuffer("index", grid.indices.byteLength, grid.indices);
-  ds.gridCache.set(st.record.node.id, { vb: st.vb, ib: st.ib, vertexCount: grid.vertices.length / 4, indexCount: grid.indices.length });
+  ds.gridCache.set(st.record.node.id, { record: st.record, vb: st.vb, ib: st.ib, vertexCount: grid.vertices.length / 4, indexCount: grid.indices.length });
   st.vertexCount = grid.vertices.length / 4;
   st.indexCount = grid.indices.length;
   st.extent = grid.extent;
@@ -244,7 +188,7 @@ function noiseTextureData(size: number, channel: 0 | 1): Uint8Array {
   const out = new Uint8Array(size * size * 4);
   for (let y = 0; y < size; y += 1) {
     for (let x = 0; x < size; x += 1) {
-      let h = (Math.imul(x | 0, 374761393) + Math.imul(y | 0, 668265263) + 1442695041) | 0;
+      let h = (Math.imul((x + channel * 127) | 0, 374761393) + Math.imul(y | 0, 668265263) + 1442695041) | 0;
       h = Math.imul(h ^ (h >>> 13), 1274126177);
       h ^= h >>> 16;
       const v = (h >>> 0) / 4294967295;
@@ -256,15 +200,15 @@ function noiseTextureData(size: number, channel: 0 | 1): Uint8Array {
       out[i + 3] = 255;
     }
   }
-  void channel;
   return out;
 }
 
-function detailTex(st: WaterGpuState, kind: "normal" | "foam" | "caustics"): Texture {
+function detailTex(st: WaterGpuState, kind: "normal" | "normal1" | "foam" | "caustics"): Texture {
   const key = `prd10.water.${st.record.node.id}.${kind}`;
-  const data = noiseTextureData(kind === "caustics" ? 256 : 128, 0);
+  const data = noiseTextureData(kind === "caustics" ? 256 : 128, kind === "normal1" ? 1 : 0);
   const t = new Texture({ width: kind === "caustics" ? 256 : 128, height: kind === "caustics" ? 256 : 128, format: "rgba8", colorSpace: "linear", label: key, data });
   if (kind === "normal") st.normalTex = t;
+  else if (kind === "normal1") st.normalTex1 = t;
   else if (kind === "foam") st.foamTex = t;
   else st.causticTex = t;
   return t;
@@ -299,30 +243,53 @@ function wantsRefraction(st: WaterGpuState, tier: AuraWorldQualityTier): boolean
   return resolveTierValue<boolean>(st.record.options.refraction ?? { low: false, medium: true, high: true, ultra: true }, tier) ?? false;
 }
 
+function wantsCopy(st: WaterGpuState, tier: AuraWorldQualityTier): boolean {
+  const reflection = st.record.options.reflection;
+  return wantsRefraction(st, tier) || (reflection !== undefined && resolveTierValue(reflection, tier) === "ssr");
+}
+
+function sceneLights(ctx: FrameContributorContext) {
+  const source = ctx.source;
+  return source?.collectedLights ? [...source.collectedLights] : source?.scene ? new LightCollector().collect(source.scene) : [];
+}
+
+/** A layer matches a stable runtime ID or the exact prefix in a layer:label pair. */
+export function reflectionItems(items: readonly RenderItem[], layers: readonly string[]): RenderItem[] {
+  const mask = new Set(layers);
+  return items.filter(item => (item.diagnosticNodeId !== undefined && mask.has(item.diagnosticNodeId)) ||
+    (item.label !== undefined && (mask.has(item.label) || mask.has(item.label.split(":", 1)[0]!))));
+}
+
 /** §9.1 step 2 — planar reflections, before world opaque on Path S. */
 export function waterBackgroundPasses(ctx: FrameContributorContext): readonly RenderPass[] {
   frameCtx = ctx;
   const tier = tierForSettings(ctx.tier);
   const out: RenderPass[] = [];
+  const active: string[] = [];
   for (const st of allWaterStates()) {
     const req = reflectionRequest(st, tier);
     if (!req) continue;
+    active.push(reflectionKey(ctx, req));
     out.push(reflectionViewPass(ctx, req, (device, mirrorVP, mirrorEye) => {
-      // `reflectionLayers`-tagged producers re-draw through the mirror VP.
-      // Terrain is the only producer wired so far; scatter/impostor layers
-      // join when their Path S passes land.
-      if (req.layers.includes("terrain")) {
-        drawTerrainsForReflection(ctx, device, mirrorVP, mirrorEye);
+      if (req.layers.includes("terrain")) drawTerrainsForReflection(ctx, device, mirrorVP, mirrorEye);
+      const items = reflectionItems(ctx.items, req.layers);
+      if (items.length) {
+        const lighting = ctx.source?.environmentLighting;
+        new ForwardPass({
+          items, lights: sceneLights(ctx), cameraPosition: mirrorEye, cameraViewProjectionMatrix: mirrorVP,
+          outputColorSpace: "linear", ...(lighting ? { environmentLighting: lighting } : {})
+        }).execute({ device, width: Math.max(1, ctx.width >> 1), height: Math.max(1, ctx.height >> 1) });
       }
     }));
   }
+  if (ctx.device) retireWaterReflections(ctx, active);
   return out;
 }
 
 /** §9.1 step 5 — scene color/depth copies for refraction + shore foam. */
 export function waterAfterOpaquePasses(ctx: FrameContributorContext): readonly RenderPass[] {
   const tier = tierForSettings(ctx.tier);
-  const needs = allWaterStates().some((st) => wantsRefraction(st, tier));
+  const needs = allWaterStates().some((st) => wantsCopy(st, tier));
   return needs ? [sceneCopyFallbackPass(ctx)] : [];
 }
 
@@ -344,8 +311,11 @@ export function waterTransparentPass(ctx: FrameContributorContext): RenderPass {
   // Planar reflection producers are emitted in `background` only; on a
   // colour-background frame they do not exist and water falls back to IBL.
   const backgroundRan = ctx.blackboard.get(WORLD_BACKGROUND_PHASE_KEY) === true;
-  if (backgroundRan && states.some((st) => reflectionRequest(st, tier))) reads.push(PLANAR_REFLECTION_KEY);
-  if (states.some((st) => wantsRefraction(st, tier))) reads.push(SCENE_COPY_COLOR_KEY, SCENE_COPY_DEPTH_KEY);
+  if (backgroundRan) for (const st of states) {
+    const request = reflectionRequest(st, tier);
+    if (request) reads.push(reflectionKey(ctx, request));
+  }
+  if (states.some((st) => wantsCopy(st, tier))) reads.push(SCENE_COPY_COLOR_KEY, SCENE_COPY_DEPTH_KEY);
   return {
     name: "prd10.water",
     reads,
@@ -360,26 +330,43 @@ export function waterTransparentPass(ctx: FrameContributorContext): RenderPass {
       const t = ctx.timeSeconds;
       const { color: colorCopy, depth: depthCopy } = sceneCopyTextures(ctx);
       const { near, far, orthographic, depth } = ctx.sceneDepth.linearize;
-      const planarTex = ctx.blackboard.get(PLANAR_REFLECTION_KEY) as Texture | undefined;
-      ctx.blackboard.set(UNDERWATER_KEY, false);
+      const sun = sceneLights(ctx).find(light => light.kind === "directional");
+      const env = ctx.source?.environmentLighting || undefined;
+      const fog = ctx.source?.environmentFog || undefined;
+      // Resolve overlapping bodies once. A raised pool takes precedence over
+      // the ocean beneath it, and the opaque copy is attenuated only once.
+      const immersed = all.filter(st => waterImmersion(st.record, camera.position, t))
+        .sort((a, b) => b.record.height - a.record.height)[0];
+      ctx.blackboard.set(UNDERWATER_KEY, Boolean(immersed));
+      if (immersed && wantsCopy(immersed, tier)) {
+        const opts = immersed.record.options;
+        const scatter = opts.scatterColor ? colorToLinearRgba(opts.scatterColor) : [0.01, 0.1, 0.13];
+        const profile = opts.environment;
+        const sunlight = profile ? profile.sunColor.map(v => v * profile.sunIlluminanceLux / 10000)
+          : sun ? sun.color.map(v => v * sun.intensity) : [2.2, 1.85, 1.35];
+        drawSubmergedScene(ctx, device, opts.absorption ?? [0.45, 0.09, 0.06],
+          sunlight.map((value, channel) => value * scatter[channel]!));
+      }
       for (const st of all) {
         if (!gridFor(device, ds, st)) continue;
         const record = st.record;
-        const [eyeX, eyeY, eyeZ] = camera.position;
-        const underwater = (record.options.underwater ?? (record.options.kind === "ocean" || record.options.kind === "lake"))
-          && waterShoreDistance(record, eyeX, eyeZ) >= 0
-          && eyeY < record.height + gerstnerHeightAt(record.waves, eyeX, eyeZ, t);
-        if (underwater) ctx.blackboard.set(UNDERWATER_KEY, true);
-        const hasScene = wantsRefraction(st, tier) && Boolean(colorCopy && depthCopy);
+        const underwater = st === immersed;
+        const request = reflectionRequest(st, tier);
+        const planarTex = backgroundRan && request ? ctx.blackboard.get(reflectionKey(ctx, request)) as Texture | undefined : undefined;
+        const copyReady = Boolean(colorCopy && depthCopy);
+        const hasScene = wantsRefraction(st, tier) && copyReady;
+        const bindScene = wantsCopy(st, tier) && copyReady;
         const reflectionMode = resolveTierValue<"ibl" | "ssr" | "planar">(record.options.reflection ?? { low: "ibl", medium: "ibl", high: "planar", ultra: "planar" }, tier) ?? "ibl";
-        const mode = planarTex && reflectionMode === "planar" ? 2 : reflectionMode === "ssr" ? 1 : 0;
+        const mode = planarTex && reflectionMode === "planar" ? 2 : reflectionMode === "ssr" && copyReady ? 1 : 0;
         const key = underwater ? "underwater" : `${hasScene ? 1 : 0}`;
         const program = programFor(device, ds, key, () =>
           device.createShaderProgram(
             underwater ? underwaterShaderSources() : waterShaderSources({ hasScene, planar: mode === 2 })
           ));
         if (!program) continue;
-        st.normalTex ??= detailTex(st, "normal");
+        const authoredNormals = record.options.normalMaps;
+        const normal0 = authoredNormals?.[0] ?? st.normalTex ?? detailTex(st, "normal");
+        const normal1 = authoredNormals?.[1] ?? st.normalTex1 ?? detailTex(st, "normal1");
         st.foamTex ??= detailTex(st, "foam");
         st.causticTex ??= detailTex(st, "caustics");
         const w = record.waves;
@@ -388,6 +375,16 @@ export function waterTransparentPass(ctx: FrameContributorContext): RenderPass {
         const deep = opts.deepColor ? colorToLinearRgba(opts.deepColor) : [0.002, 0.013, 0.033, 1] as const;
         const scatter = opts.scatterColor ? colorToLinearRgba(opts.scatterColor) : [0.01, 0.1, 0.13, 1] as const;
         const absorption = opts.absorption ?? [0.45, 0.09, 0.06];
+        const profile = opts.environment;
+        const wind = profile?.wind;
+        const direction = opts.flowDirectionDeg !== undefined ? opts.flowDirectionDeg * Math.PI / 180
+          : wind ? Math.atan2(wind[2], wind[0]) : Math.atan2(0.02, 0.04);
+        const speed = opts.normalSpeed ?? (wind ? Math.hypot(wind[0], wind[2]) : Math.hypot(0.04, 0.02));
+        const sunDirection = profile?.sunDirection ?? (sun ? sun.direction.map(v => -v) : [-0.68, 0.62, -0.39]);
+        const sunColor = profile ? profile.sunColor.map(v => v * profile.sunIlluminanceLux / 10000)
+          : sun ? sun.color.map(v => v * sun.intensity) : [2.2, 1.85, 1.35];
+        const sky = profile?.sky ?? env?.proceduralMap?.horizonColor ?? env?.hemisphere?.sky ?? env?.color ?? [0.42, 0.66, 0.82];
+        const view = camera.viewMatrix;
         const uniforms = new Map<string, UniformValue>([
           ["u_viewProjection", camera.viewProjectionMatrix],
           ["u_worldOffset", new Float32Array([st.centerX, 0, st.centerZ])],
@@ -401,33 +398,38 @@ export function waterTransparentPass(ctx: FrameContributorContext): RenderPass {
           ["u_near", near],
           ["u_far", far],
           ["u_depthMode", new Float32Array([orthographic ? 1 : 0, depthModeId(depth)])],
-          ["u_normal0", new TextureBinding({ name: "u_normal0", texture: st.normalTex, sampler: REPEAT })],
-          ["u_normal1", new TextureBinding({ name: "u_normal1", texture: st.normalTex, sampler: REPEAT })],
-          ["u_sceneDepth", new TextureBinding({ name: "u_sceneDepth", texture: hasScene && depthCopy ? depthCopy : st.foamTex, sampler: NEAREST })],
-          ["u_sceneColor", new TextureBinding({ name: "u_sceneColor", texture: hasScene && colorCopy ? colorCopy : st.foamTex, sampler: LINEAR })],
+          ["u_normal0", new TextureBinding({ name: "u_normal0", texture: normal0, sampler: REPEAT })],
+          ["u_normal1", new TextureBinding({ name: "u_normal1", texture: normal1, sampler: REPEAT })],
+          ["u_sceneDepth", new TextureBinding({ name: "u_sceneDepth", texture: bindScene && depthCopy ? depthCopy : st.foamTex, sampler: NEAREST })],
+          ["u_sceneColor", new TextureBinding({ name: "u_sceneColor", texture: bindScene && colorCopy ? colorCopy : st.foamTex, sampler: LINEAR })],
           ["u_planarReflection", new TextureBinding({ name: "u_planarReflection", texture: planarTex ?? st.foamTex, sampler: LINEAR })],
           ["u_foam", new TextureBinding({ name: "u_foam", texture: st.foamTex, sampler: REPEAT })],
           ["u_causticAtlas", new TextureBinding({ name: "u_causticAtlas", texture: st.causticTex, sampler: REPEAT })],
-          ["u_flow0", new Float32Array(opts.normalSpeed !== undefined ? [Math.cos((opts.flowDirectionDeg ?? 0) * Math.PI / 180) * opts.normalSpeed, Math.sin((opts.flowDirectionDeg ?? 0) * Math.PI / 180) * opts.normalSpeed] : [0.04, 0.02])],
-          ["u_flow1", new Float32Array(opts.normalSpeed !== undefined ? [Math.cos((opts.flowDirectionDeg ?? 0) * Math.PI / 180) * opts.normalSpeed * 0.6, Math.sin((opts.flowDirectionDeg ?? 0) * Math.PI / 180) * opts.normalSpeed * 0.6] : [0.02, -0.015])],
+          ["u_flowMap", new TextureBinding({ name: "u_flowMap", texture: opts.flowMap ?? normal0, sampler: REPEAT })],
+          ["u_flow0", new Float32Array([Math.cos(direction) * speed, Math.sin(direction) * speed])],
+          ["u_flow1", new Float32Array([opts.flowMap ? 1 : 0, speed])],
+          ["u_detailSize", opts.detailSize ?? 4],
+          ["u_reflectionScale", opts.reflectionScale ?? 1],
+          ["u_opacity", opts.opacity ?? 1],
+          ["u_viewDepth", new Float32Array([-view[2]!, -view[6]!, -view[10]!, -view[14]!])],
           ["u_normalScale", opts.normalScale ?? 1],
           ["u_absorption", new Float32Array(absorption)],
           ["u_scatterColor", new Float32Array([scatter[0]!, scatter[1]!, scatter[2]!])],
           ["u_deepColor", new Float32Array([deep[0]!, deep[1]!, deep[2]!])],
           ["u_shallowColor", new Float32Array([shallow[0]!, shallow[1]!, shallow[2]!])],
-          ["u_refractionStrength", 0.05],
+          ["u_refractionStrength", opts.refractionStrength ?? 0.05],
           ["u_reflectionMode", mode],
-          ["u_reflectionDistort", 0.02],
+          ["u_reflectionDistort", opts.distortion ?? 0.02],
           ["u_foamShoreDepth", opts.foam?.shoreDepth ?? 1.5],
           ["u_foamCrest", opts.foam?.crest ?? 0.6],
-          ["u_causticScale", 2.0],
-          ["u_causticStrength", opts.caustics === false ? 0 : 0.6],
-          ["u_sunDirection", new Float32Array([-0.68, 0.62, -0.39])],
-          ["u_sunColor", new Float32Array([2.2, 1.85, 1.35])],
-          ["u_skyHorizonColor", new Float32Array([0.42, 0.66, 0.82])],
+          ["u_causticScale", opts.causticScale ?? 2],
+          ["u_causticStrength", opts.caustics === false ? 0 : opts.causticStrength ?? 0.6],
+          ["u_sunDirection", new Float32Array(sunDirection)],
+          ["u_sunColor", new Float32Array(sunColor)],
+          ["u_skyHorizonColor", new Float32Array(sky)],
           ["u_shIrradiance", new Float32Array(36)], // vec4[9]
-          ["u_fogColor", new Float32Array([0.6, 0.72, 0.85])],
-          ["u_fogNearFar", new Float32Array([200, 1200])],
+          ["u_fogColor", new Float32Array(fog?.color ?? sky)],
+          ["u_fogNearFar", new Float32Array(profile ? [0, profile.visibilityMeters] : fog ? [fog.near, fog.far] : [200, 1200])],
           ["u_ambientSH", new Float32Array([0.25, 0.28, 0.32])],
           ["u_surfaceColor", new Float32Array([0.165, 0.561, 0.69])],  // #2a8fb0
           ["u_deepGradient", new Float32Array([0.008, 0.063, 0.094])]  // #021018
@@ -444,6 +446,11 @@ export function waterTransparentPass(ctx: FrameContributorContext): RenderPass {
           indexCount: st.indexCount,
           shader: program,
           uniforms
+        });
+        const active = mode === 2 ? "planar" : mode === 1 ? "ssr" : "ibl";
+        record.reflections?.set(ctx.viewId ?? null, {
+          requested: reflectionMode, active,
+          ...(active === reflectionMode ? {} : { fallback: reflectionMode === "ssr" ? "scene-copy-unavailable" : "capture-unavailable" })
         });
       }
     }

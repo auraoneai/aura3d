@@ -11,6 +11,18 @@ export type CloudVec3 = readonly [number, number, number];
  * `color` tints the lit cloud colour (hex, default white).
  */
 export interface CloudSpec {
+  readonly volume?: {
+    readonly baseMeters: number;
+    readonly thicknessMeters: number;
+    readonly extinctionPerMeter?: number;
+    readonly environment?: {
+      readonly wind: CloudVec3;
+      readonly seed: number;
+      readonly sunDirection: CloudVec3;
+      readonly sunIlluminanceLux: number;
+      readonly sunColor: CloudVec3;
+    };
+  };
   readonly scale?: number;
   readonly speed?: number;
   readonly coverage?: number;
@@ -83,4 +95,37 @@ export function cloudHorizonFade(directionY: number, elevation: number): number 
   const hi = 0.1 + 0.2 * elevation;
   const t = Math.max(0, Math.min(1, directionY / hi));
   return t * t * (3 - 2 * t);
+}
+
+/** The low cloud deck uses the same full-resolution depth and view as local fog.
+ * The projected layer remains the distant sky and the analytic quality fallback. */
+export interface CloudDeck {
+  readonly bounds: readonly [number, number, number, number];
+  readonly drift: CloudVec3;
+  readonly tint: CloudVec3;
+  readonly environment?: NonNullable<CloudSpec["volume"]>["environment"];
+}
+
+export function cloudDeck(raw: unknown, camera: CloudVec3, timeSeconds: number): CloudDeck | null {
+  const spec = raw as CloudSpec | undefined;
+  const volume = spec?.volume;
+  if (!volume) return null;
+  const frame = cloudFrame(raw);
+  const { baseMeters, thicknessMeters, environment } = volume;
+  const extinction = finiteOr(volume.extinctionPerMeter, 0.15);
+  if (frame.coverage <= 0 || extinction <= 0 || !Number.isFinite(baseMeters) ||
+      !Number.isFinite(thicknessMeters) || thicknessMeters <= 0) return null;
+  const wind = environment?.wind ?? [0.5, 0, 0.2];
+  const seed = (environment?.seed ?? 1414) >>> 0;
+  const t = timeSeconds * (frame.speed / CLOUD_BASE_SPEED);
+  // Wrap in double precision before converting to float on the GPU. The noise
+  // lattice repeats every 256 cells and the erosion octave has integer frequency.
+  const offset = (axis: 0 | 1 | 2): number => {
+    const phase = ((seed >>> (axis * 8)) & 255) + (seed >>> 24) / 256;
+    return ((camera[axis] - wind[axis] * t) / 12 + phase) % 256;
+  };
+  return {
+    bounds: [baseMeters - camera[1], Math.max(0.01, thicknessMeters), Math.min(10, extinction), frame.coverage],
+    drift: [offset(0), offset(1), offset(2)], tint: frame.color, environment
+  };
 }

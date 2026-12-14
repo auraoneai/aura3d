@@ -123,16 +123,17 @@ describe("prd10 world passes vs the real Renderer graph", () => {
     waterTransparentPass(c).execute({ device, width: 4, height: 4 });
 
     expect(draws.map((draw) => [draw.label, draw.renderState?.cullMode])).toEqual([
+      ["prd10.sceneCopy.submerged", "none"],
       ["prd10.water.submerged", "front"],
       ["prd10.water.refracting", "back"],
       ["prd10.water.dry", "back"]
     ]);
     expect(c.blackboard.get(UNDERWATER_KEY)).toBe(true);
     const binding = (draw: DrawCommand, name: string) => (draw.uniforms?.get(name) as TextureBinding).texture;
-    expect(binding(draws[1]!, "u_sceneColor")).toBe(color);
-    expect(binding(draws[1]!, "u_sceneDepth")).toBe(depth);
-    expect(binding(draws[2]!, "u_sceneColor")).not.toBe(color);
-    expect(binding(draws[2]!, "u_sceneDepth")).not.toBe(depth);
+    expect(binding(draws[2]!, "u_sceneColor")).toBe(color);
+    expect(binding(draws[2]!, "u_sceneDepth")).toBe(depth);
+    expect(binding(draws[3]!, "u_sceneColor")).not.toBe(color);
+    expect(binding(draws[3]!, "u_sceneDepth")).not.toBe(depth);
     device.dispose();
   });
 

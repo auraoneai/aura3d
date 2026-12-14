@@ -7,9 +7,18 @@
  * `a3dDirectSpecularGGX`, `a3dSunShadowAt`, `a3dApplyFog`, `a3dSunIrradiance`,
  * `a3dSkyIrradiance`); Path S binds `a3d_prd10_world_light_fallback`.
  */
+import { waterSampling } from "./flowingWater.js";
 import type { ShaderChunk } from "../../../contracts/program.js";
 
 const glsl = /* glsl */ `
+uniform mat4 u_viewProjection;
+uniform vec4 u_viewDepth;
+uniform sampler2D u_flowMap;
+uniform float u_detailSize;
+uniform float u_reflectionScale;
+uniform float u_opacity;
+uniform float u_causticScale;
+uniform float u_causticStrength;
 uniform sampler2D u_normal0;
 uniform sampler2D u_normal1;
 uniform vec2 u_flow0;
@@ -43,14 +52,13 @@ float a3dWaterLinearDepth(float z) {
 }
 
 float a3dWaterSceneLinearDepth(vec2 uv) {
-  vec3 packed = texture(u_sceneDepth, uv).rgb;
+  vec3 packed = textureLod(u_sceneDepth, uv, 0.0).rgb;
   float n = packed.r + packed.g / 255.0 + packed.b / 65025.0;
   return u_near + n * (u_far - u_near);
 }
 
-// Reference-style sharp-crested wind chop. The normal maps remain bound for
-// compatibility, but the animated analytic field is what gives the lagoon its
-// moving ripples and broken sun glitter.
+${waterSampling("glsl")}
+// Analytic wind chop and current-advected microstructure.
 vec3 a3dWaterNormal(vec3 waveNormal, vec2 xz, float time) {
   vec2 gradient = vec2(0.0);
   float angle = 0.0;
@@ -67,6 +75,7 @@ vec3 a3dWaterNormal(vec3 waveNormal, vec2 xz, float time) {
     amplitude *= 0.8;
     speed *= 1.08;
   }
+  gradient -= a3dWaterFlow(xz, time) * 0.6;
   gradient *= u_normalScale * 0.35;
   return normalize(vec3(waveNormal.x - gradient.x, waveNormal.y, waveNormal.z - gradient.y));
 }
@@ -136,7 +145,7 @@ vec3 a3dWaterGlitterNormal(vec3 baseNormal, vec2 xz, float time) {
 }
 
 // Depth-based refraction: offset scene UV, reject foreground leaks, noise-warped caustics, Beer-Lambert.
-vec3 a3dWaterRefracted(vec2 suv, float waterZ, vec3 n, vec2 xz, out float outThickness) {
+vec3 a3dWaterRefracted(vec2 suv, float waterZ, vec3 n, vec3 worldPos, out float outThickness) {
   float sceneZ = a3dWaterSceneLinearDepth(suv);
   float thickness = max(sceneZ - waterZ, 0.0);
   vec2 ruv = suv + n.xz * u_refractionStrength * clamp(thickness * 0.45, 0.0, 1.0);
@@ -147,6 +156,11 @@ vec3 a3dWaterRefracted(vec2 suv, float waterZ, vec3 n, vec2 xz, out float outThi
     thickness = max(refractedZ - waterZ, 0.0);
   }
   vec3 refracted = texture(u_sceneColor, ruv).rgb;
+  vec3 ray = worldPos - u_cameraPosition;
+  float opticalDepth = min(1000.0, thickness * (u_depthMode.x > 0.5 ? 1.0 : length(ray) / max(waterZ, 0.0001)));
+  vec3 receiver = worldPos + ray * (opticalDepth / max(length(ray), 0.0001));
+  float drop = max(worldPos.y - receiver.y, 0.0);
+  vec2 xz = (receiver.xz + u_sunDirection.xz * drop / max(0.05, u_sunDirection.y)) * (2.0 / u_causticScale);
   // Noise-warped organic caustics on the shallow seabed (no hexagonal net in deep water).
   vec2 warp = (vec2(
     a3dWaterValueNoise(xz * 0.48 + vec2(u_time * 0.07, 0.0)),
@@ -156,13 +170,9 @@ vec3 a3dWaterRefracted(vec2 suv, float waterZ, vec3 n, vec2 xz, out float outThi
   float cB = a3dWaterCaustics((xz - warp * 0.7) * 1.08 + vec2(3.7, 1.9), u_time * 0.68 + 2.0);
   float caustic = clamp(0.58 * cA + 0.42 * cB, 0.0, 1.0);
   float causticMask = smoothstep(0.06, 0.32, thickness) * exp(-0.82 * thickness);
-  refracted *= 1.0 + (caustic - 0.14) * 0.28 * causticMask;
-  // Subtle wet-sand darkening right along the shoreline edge.
-  refracted *= mix(0.84, 1.0, smoothstep(0.0, 0.14, thickness));
-  // Reference path-length + vertical-depth Beer-Lambert weighting for rich jewel turquoise-to-petrol depth.
-  float opticalDepth = thickness * 2.05;
-  vec3 T = exp(-u_absorption * opticalDepth);
-  vec3 scatter = mix(u_shallowColor, u_deepColor, smoothstep(0.4, 3.2, thickness));
+  refracted *= 1.0 + caustic * u_causticStrength * causticMask * max(0.0, u_sunDirection.y);
+  vec3 T = exp(-max(u_absorption, vec3(0.0)) * opticalDepth);
+  vec3 scatter = u_scatterColor * u_sunColor;
   outThickness = thickness;
   return refracted * T + scatter * (1.0 - T);
 }
@@ -181,7 +191,7 @@ float a3dWaterFoam(vec2 xz, float thickness, float crest) {
 
 // Planar reflection sample; env specular and SSR are link-time substitutions.
 vec3 a3dWaterPlanarReflection(vec2 suv, vec3 n) {
-  return texture(u_planarReflection, suv + n.xz * u_reflectionDistort).rgb;
+  return textureLod(u_planarReflection, suv + n.xz * u_reflectionDistort, 0.0).rgb;
 }
 `;
 

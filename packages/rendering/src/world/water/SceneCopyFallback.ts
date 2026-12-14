@@ -109,6 +109,7 @@ const COPY_DEPTH_WGSL = /* wgsl */ `
 `;
 
 interface DeviceCopyState {
+  submerged?: RenderShaderProgram;
   programColor: RenderShaderProgram | null;
   programDepth: RenderShaderProgram | null;
   vb: RenderBuffer | null;
@@ -116,13 +117,19 @@ interface DeviceCopyState {
   depthTarget: RenderTarget | null;
 }
 
-const states = new WeakMap<RenderDevice, DeviceCopyState>();
+const states = new WeakMap<RenderDevice, WeakMap<object, Map<string | number | null, DeviceCopyState>>>();
 
-function stateFor(device: RenderDevice): DeviceCopyState {
-  let s = states.get(device);
+function stateFor(device: RenderDevice, ctx: FrameContributorContext): DeviceCopyState {
+  let owners = states.get(device);
+  if (!owners) states.set(device, owners = new WeakMap());
+  const owner = ctx.postScopeId ?? device;
+  let views = owners.get(owner);
+  if (!views) owners.set(owner, views = new Map());
+  const view = ctx.viewId ?? null;
+  let s = views.get(view);
   if (!s) {
     s = { programColor: null, programDepth: null, vb: null, colorTarget: null, depthTarget: null };
-    states.set(device, s);
+    views.set(view, s);
   }
   return s;
 }
@@ -185,7 +192,7 @@ export function sceneCopyFallbackPass(ctx: FrameContributorContext): RenderPass 
         : null;
       const colorSrc = (ctx.blackboard.get(FRAME_RESOURCES.sceneColor) as Texture | undefined) ?? forwardColor;
       if (!depthSrc || depthSrc.disposed || (!borrowedColor && (!colorSrc || colorSrc.disposed))) return;
-      const s = stateFor(device);
+      const s = stateFor(device, ctx);
       if (!borrowedColor && (!s.programColor || s.programColor.disposed)) s.programColor = device.createShaderProgram({
         label: "prd10.sceneCopy.color", marker: "prd10.sceneCopy", vertex: COPY_VERT, fragment: COPY_COLOR_FRAG,
         webgpu: { vertex: COPY_VERT_WGSL, fragment: COPY_COLOR_WGSL },
@@ -248,4 +255,75 @@ export function sceneCopyFallbackPass(ctx: FrameContributorContext): RenderPass 
       ctx.blackboard.set(SCENE_COPY_DEPTH_KEY, s.depthTarget?.colorTexture);
     }
   };
+}
+
+/** Opaque receivers below the eye never intersect the back-facing surface.
+ * Apply extinction to their scene copy before drawing the waterline shell. */
+export const submergedSceneSources = {
+  label: "prd10.sceneCopy.submerged", marker: "prd10.sceneCopy",
+  vertex: COPY_VERT,
+  fragment: `#version 300 es
+precision highp float;
+// prd10.sceneCopy
+in vec2 v_uv;
+uniform sampler2D u_src;
+uniform sampler2D u_depth;
+uniform vec4 u_ray;
+uniform vec3 u_range;
+uniform vec3 u_absorption;
+uniform vec3 u_inscatter;
+out vec4 o_color;
+void main() {
+  vec3 depth = texture(u_depth, v_uv).rgb;
+  float z = mix(u_range.x, u_range.y, dot(depth, vec3(1.0, 1.0/255.0, 1.0/65025.0)));
+  vec2 slope = ((v_uv * 2.0 - 1.0) + u_ray.zw) * u_ray.xy;
+  float path = z * (u_range.z > 0.5 ? 1.0 : length(vec3(slope, 1.0)));
+  vec3 T = exp(-u_absorption * path);
+  vec4 source = texture(u_src, v_uv);
+  o_color = vec4(mix(u_inscatter, source.rgb, T), source.a);
+}
+`,
+  webgpu: { vertex: COPY_VERT_WGSL, fragment: `
+// prd10.sceneCopy
+/* @aura3d-bindings */
+@fragment fn fs_main(@builtin(position) pixel: vec4f) -> @location(0) vec4f {
+  let coord = vec2i(pixel.xy);
+  let uv = pixel.xy / vec2f(textureDimensions(u_depthTexture));
+  let depth = textureLoad(u_depthTexture, coord, 0).rgb;
+  let z = mix(aura.u_range.x, aura.u_range.y, dot(depth, vec3f(1.0, 1.0/255.0, 1.0/65025.0)));
+  let slope = ((uv * 2.0 - 1.0) * vec2f(1.0, -1.0) + aura.u_ray.zw) * aura.u_ray.xy;
+  let path = z * select(length(vec3f(slope, 1.0)), 1.0, aura.u_range.z > 0.5);
+  let T = exp(-aura.u_absorption * path);
+  let source = textureLoad(u_srcTexture, coord, 0);
+  return vec4f(mix(aura.u_inscatter, source.rgb, T), source.a);
+}
+` },
+  portableBindings: [
+    { name: "u_src", kind: "texture2d" }, { name: "u_depth", kind: "texture2d" },
+    { name: "u_ray", kind: "vec4" }, { name: "u_range", kind: "vec3" },
+    { name: "u_absorption", kind: "vec3" }, { name: "u_inscatter", kind: "vec3" }
+  ]
+} as const;
+
+export function drawSubmergedScene(ctx: FrameContributorContext, device: RenderDevice,
+  absorption: readonly number[], scatter: readonly number[]): void {
+  const { color, depth } = sceneCopyTextures(ctx);
+  const projection = ctx.camera?.projectionMatrix;
+  if (!color || !depth || !projection || !projection[0] || !projection[5]) return;
+  const s = stateFor(device, ctx);
+  if (!s.submerged || s.submerged.disposed) s.submerged = device.createShaderProgram(submergedSceneSources);
+  if (!s.vb || s.vb.disposed) s.vb = device.createBuffer("vertex", 24, new Float32Array([-1, -1, 3, -1, -1, 3]));
+  const { near, far, orthographic } = ctx.sceneDepth.linearize;
+  device.draw({
+    label: submergedSceneSources.label, topology: "triangles",
+    renderState: { depthTest: false, depthWrite: false, cullMode: "none", blend: false, depthCompare: "always" },
+    vertexBuffer: s.vb, vertexFormat: COPY_FORMAT, vertexCount: 3, shader: s.submerged,
+    uniforms: new Map<string, UniformValue>([
+      ["u_src", new TextureBinding({ name: "u_src", texture: color, sampler: COPY_SAMPLER })],
+      ["u_depth", new TextureBinding({ name: "u_depth", texture: depth, sampler: COPY_SAMPLER })],
+      ["u_ray", new Float32Array([1 / projection[0], 1 / projection[5], projection[8]!, projection[9]!])],
+      ["u_range", new Float32Array([near, far, orthographic ? 1 : 0])],
+      ["u_absorption", new Float32Array(absorption)], ["u_inscatter", new Float32Array(scatter)]
+    ])
+  });
 }

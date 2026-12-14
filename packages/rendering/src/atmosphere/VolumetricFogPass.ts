@@ -7,9 +7,10 @@
 //   apply    — fullscreen premultiplied-alpha-over: (S, 1−T) ≡ color·T + S
 // The pass only runs when `resolveSceneDepth(ctx).available`; without it the
 // analytic fog path covers every tier (VOLUMETRIC_DEPTH_PENDING). Temporal
-// reprojection (Ultra) waits on C-01 previousViewProjectionMatrix — null →
-// VOLUMETRIC_TEMPORAL_PENDING and the injected atlas is used directly.
+// reprojection (Ultra) retains the last successful view and accumulated light.
 
+import { scatteringTable } from "./ScatteringTable";
+import type { CloudDeck } from "./CloudLayer";
 import { Geometry } from "../Geometry";
 import { VertexBuffer } from "../VertexBuffer";
 import { VertexFormat } from "../VertexFormat";
@@ -74,6 +75,7 @@ export interface VolumetricFogPassInput {
   readonly sunDirection: readonly [number, number, number];
   readonly sunColor: readonly [number, number, number];
   readonly ambientColor: readonly [number, number, number];
+  readonly clouds?: CloudDeck | null;
   readonly noiseScale?: number;
   readonly noiseSpeed?: number;
   readonly noiseStrength?: number;
@@ -107,6 +109,10 @@ const VOLUMETRIC_INJECT_PORTABLE_BINDINGS: readonly PortableShaderBinding[] = [
   { name: "u_jitter", kind: "float" },
   { name: "u_fogDensity", kind: "vec4" },
   { name: "u_fogVolumes", kind: "vec4", arrayLength: 16 },
+  { name: "u_cloud", kind: "vec4" },
+  { name: "u_cloudDrift", kind: "vec3" },
+  { name: "u_cloudTint", kind: "vec3" },
+  { name: "u_scattering", kind: "vec4", arrayLength: 32 },
   { name: "u_noiseScale", kind: "float" },
   { name: "u_noiseSpeed", kind: "float" },
   { name: "u_noiseStrength", kind: "float" },
@@ -125,6 +131,10 @@ const VOLUMETRIC_INTEGRATE_PORTABLE_BINDINGS: readonly PortableShaderBinding[] =
   { name: "u_near", kind: "float" },
   { name: "u_far", kind: "float" },
   { name: "u_slices", kind: "float" },
+  { name: "u_history", kind: "texture2d" },
+  { name: "u_historyWeight", kind: "float" },
+  { name: "u_projTan", kind: "vec2" },
+  { name: "u_reproject", kind: "mat4" },
   { name: "u_injectAtlas", kind: "texture2d" }
 ];
 
@@ -162,7 +172,7 @@ struct VolumetricInjectVarying {
   @location(0) ndc: vec2<f32>,
 };
 fn a3dInjectHeightDensity(p: vec3<f32>) -> f32 {
-  return aura.u_fogDensity.y * exp(-aura.u_fogDensity.z * (p.y - aura.u_fogDensity.w)) + aura.u_fogDensity.x;
+  return aura.u_fogDensity.y * exp(clamp(-aura.u_fogDensity.z * (p.y - aura.u_fogDensity.w), -30.0, 30.0)) + aura.u_fogDensity.x;
 }
 fn a3dInjectVolumeDensity(p: vec3<f32>) -> f32 {
   var d = 0.0;
@@ -184,7 +194,8 @@ fn a3dVolHash(xIn: u32) -> u32 {
   return t ^ (t >> 14u);
 }
 fn a3dVolRand01(h: u32) -> f32 { return f32(h) * (1.0 / 4294967296.0); }
-fn a3dVolLattice(c: vec3<i32>) -> f32 {
+fn a3dVolLattice(cell: vec3<i32>) -> f32 {
+  let c = cell & vec3<i32>(255);
   let key = bitcast<u32>((c.x * 3) ^ (c.y * 7) ^ (c.z * 13));
   return a3dVolRand01(a3dVolHash(key));
 }
@@ -206,6 +217,29 @@ fn a3dVolNoise(p: vec3<f32>) -> f32 {
   let nx11 = mix(n011, n111, u.x);
   return mix(mix(nx00, nx10, u.y), mix(nx01, nx11, u.y), u.z);
 }
+fn a3dCloudDensity(relative: vec3<f32>) -> f32 {
+  let h = (relative.y - aura.u_cloud.x) / max(0.01, aura.u_cloud.y);
+  if (h <= 0.0 || h >= 1.0 || aura.u_cloud.z <= 0.0) { return 0.0; }
+  let q = relative / 12.0 + aura.u_cloudDrift;
+  let body = a3dVolNoise(q) + aura.u_cloud.w - 1.0;
+  if (body <= 0.0) { return 0.0; }
+  let erosion = a3dVolNoise(q * 4.0) * 0.18;
+  let edge = smoothstep(0.0, 0.2, h) * (1.0 - smoothstep(0.65, 1.0, h));
+  return aura.u_cloud.z * edge * smoothstep(0.0, 0.32, body - erosion);
+}
+fn a3dCloudLight(relative: vec3<f32>) -> vec2<f32> {
+  if (aura.u_cloud.z <= 0.0 || relative.y >= aura.u_cloud.x + aura.u_cloud.y) { return vec2<f32>(1.0, 0.0); }
+  let dy = max(aura.u_sunDirection.y, 0.04);
+  let start = max(0.0, (aura.u_cloud.x - relative.y) / dy);
+  let ds = min((aura.u_cloud.x + aura.u_cloud.y - relative.y) / dy - start, 256.0) * 0.25;
+  var tau = 0.0;
+  for (var i = 0; i < 4; i += 1) {
+    tau += ds * a3dCloudDensity(relative + aura.u_sunDirection * (start + (f32(i) + 0.5) * ds));
+  }
+  let index = sqrt(clamp(tau * 0.0625, 0.0, 1.0)) * 31.0;
+  let lo = i32(index);
+  return mix(aura.u_scattering[lo].xy, aura.u_scattering[min(31, lo + 1)].xy, fract(index));
+}
 fn a3dHG(mu: f32, g: f32) -> f32 {
   let g2 = g * g;
   return (1.0 - g2) / (12.5663706 * pow(max(1.0 + g2 - 2.0 * g * mu, 1e-4), 1.5));
@@ -215,13 +249,17 @@ fn a3dHG(mu: f32, g: f32) -> f32 {
   let ndc = vec2<f32>(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0);
   let zk = aura.u_near * pow(aura.u_far / aura.u_near, (aura.u_slice + aura.u_jitter) / aura.u_slices);
   let viewDir = vec3<f32>(ndc * aura.u_projTan, -1.0);
-  let p = aura.u_cameraPosition + (aura.u_invView * vec4<f32>(viewDir * zk, 0.0)).xyz;
+  let relative = (aura.u_invView * vec4<f32>(viewDir * zk, 0.0)).xyz;
+  let p = aura.u_cameraPosition + relative;
   var sigma = a3dInjectHeightDensity(p) + a3dInjectVolumeDensity(p);
-  sigma += (a3dVolNoise(p * aura.u_noiseScale + vec3<f32>(0.0, 0.0, -aura.u_time * aura.u_noiseSpeed)) * 2.0 - 1.0) * aura.u_noiseStrength;
-  sigma = max(sigma, 0.0);
-  let v = normalize(p - aura.u_cameraPosition);
+  if (aura.u_noiseStrength > 0.0) { sigma += (a3dVolNoise(p * aura.u_noiseScale + vec3<f32>(0.0, 0.0, -aura.u_time * aura.u_noiseSpeed)) * 2.0 - 1.0) * aura.u_noiseStrength; }
+  sigma = clamp(sigma, 0.0, 100.0);
+  let cloud = a3dCloudDensity(relative);
+  if (sigma + cloud <= 0.0) { return vec4<f32>(0.0); }
+  let light = a3dCloudLight(relative);
+  let v = normalize(relative);
   let mu = dot(v, aura.u_sunDirection);
-  var L = aura.u_sunColor * a3dHG(mu, aura.u_anisotropy) + aura.u_ambientColor;
+  var L = aura.u_sunColor * (light.x * a3dHG(mu, aura.u_anisotropy) + light.y) + aura.u_ambientColor;
   for (var i = 0u; i < 4u; i += 1u) {
     let la = aura.u_localLights[i * 2u];
     let lb = aura.u_localLights[i * 2u + 1u];
@@ -230,7 +268,7 @@ fn a3dHG(mu: f32, g: f32) -> f32 {
     let d = max(length(toLight), 1e-4);
     L += lb.rgb * (la.w / (d * d)) * a3dHG(dot(v, toLight / d), aura.u_anisotropy);
   }
-  return vec4<f32>(L * sigma, sigma);
+  return vec4<f32>(L * (vec3<f32>(sigma) + cloud * aura.u_cloudTint), sigma + cloud);
 }`
 };
 
@@ -252,6 +290,7 @@ fn a3dSliceZ(k: f32) -> f32 {
   let tilesX = max(i32(aura.u_tilesX), 1);
   let k = i32(tileF.y) * tilesX + i32(tileF.x);
   let uv = fract(fragPos.xy / aura.u_tileSize);
+  let ray = vec3<f32>((uv * 2.0 - vec2<f32>(1.0)) * vec2<f32>(1.0, -1.0) * aura.u_projTan, -1.0);
   var S = vec3<f32>(0.0);
   var T = 1.0;
   for (var j = 0; j <= k; j += 1) {
@@ -259,9 +298,21 @@ fn a3dSliceZ(k: f32) -> f32 {
     let sampleUv = (tile * aura.u_tileSize + uv * aura.u_tileSize) / aura.u_atlasSize;
     let inj = textureSampleLevel(u_injectAtlasTexture, u_injectAtlasSampler, sampleUv, 0.0);
     let sigma = inj.a;
-    let dz = a3dSliceZ(f32(j) + 1.0) - a3dSliceZ(f32(j));
+    let dz = (a3dSliceZ(f32(j) + 1.0) - select(a3dSliceZ(f32(j)), 0.0, j == 0)) * length(ray);
     S += inj.rgb * ((1.0 - exp(-sigma * dz)) / max(sigma, 1e-5)) * T;
     T *= exp(-sigma * dz);
+  }
+  if (aura.u_historyWeight > 0.0) {
+    let clip = aura.u_reproject * vec4<f32>(ray * a3dSliceZ(f32(k + 1)), 1.0);
+    let oldUv = clip.xy / max(clip.w, 0.0001) * vec2<f32>(0.5, -0.5) + vec2<f32>(0.5);
+    if (clip.w > aura.u_near && clip.w <= aura.u_far && all(oldUv >= vec2<f32>(0.0)) && all(oldUv <= vec2<f32>(1.0))) {
+      let slice = max(0, i32(round(log(clip.w / aura.u_near) / log(aura.u_far / aura.u_near) * aura.u_slices)) - 1);
+      let tile = vec2<f32>(f32(slice % tilesX), f32(slice / tilesX));
+      let pixel = clamp(oldUv * aura.u_tileSize, vec2<f32>(0.5), aura.u_tileSize - vec2<f32>(0.5));
+      let old = textureSampleLevel(u_historyTexture, u_historySampler, (tile * aura.u_tileSize + pixel) / aura.u_atlasSize, 0.0);
+      let trust = 1.0 - smoothstep(0.01, 0.07, abs(T - old.a));
+      S = mix(S, old.rgb, trust * aura.u_historyWeight);
+    }
   }
   return vec4<f32>(S, T);
 }`
@@ -299,7 +350,8 @@ fn a3dSampleSlice(k: i32, uv: vec2<f32>) -> vec4<f32> {
   if (k < 0 || k >= slices) { return vec4<f32>(0.0, 0.0, 0.0, 1.0); }
   let tilesX = max(i32(aura.u_tilesX), 1);
   let tile = vec2<f32>(f32(k % tilesX), f32(k / tilesX));
-  let sampleUv = (tile * aura.u_tileSize + uv * aura.u_tileSize) / aura.u_atlasSize;
+  let pixel = clamp(uv * aura.u_tileSize, vec2<f32>(0.5), aura.u_tileSize - vec2<f32>(0.5));
+  let sampleUv = (tile * aura.u_tileSize + pixel) / aura.u_atlasSize;
   return textureSampleLevel(u_integrateAtlasTexture, u_integrateAtlasSampler, sampleUv, 0.0);
 }
 @fragment fn fs_main(in: VolumetricApplyVarying) -> @location(0) vec4<f32> {
@@ -307,7 +359,8 @@ fn a3dSampleSlice(k: i32, uv: vec2<f32>) -> vec4<f32> {
   let texel = clamp(vec2<i32>(in.position.xy), vec2<i32>(0), depthSize - vec2<i32>(1));
   let depth = textureLoad(u_sceneDepthTexture, texel, 0);
   let viewZ = a3dSceneViewZ(depth);
-  let fslice = clamp(log(max(viewZ, 1e-4) / aura.u_near) / log(aura.u_far / aura.u_near) * aura.u_slices - 0.5, 0.0, aura.u_slices - 1.0);
+  let first = aura.u_near * pow(aura.u_far / aura.u_near, 1.0 / aura.u_slices);
+  let fslice = select(min(log(max(viewZ, 1e-4) / aura.u_near) / log(aura.u_far / aura.u_near) * aura.u_slices - 1.0, aura.u_slices - 1.0), viewZ / first - 1.0, viewZ <= first);
   let k0 = i32(floor(fslice));
   let k1 = min(k0 + 1, i32(aura.u_slices) - 1);
   let uv = vec2<f32>(in.uv.x, 1.0 - in.uv.y);
@@ -318,7 +371,26 @@ fn a3dSampleSlice(k: i32, uv: vec2<f32>) -> vec4<f32> {
 }`
 };
 
+/** Previous clip space from the current view, with the large world offset
+ * cancelled in JS before the float matrix reaches a shader. */
+function reproject(previous: Float32Array, inverse: Float32Array): Float32Array {
+  const m = new Float32Array(16);
+  for (let i = 0; i < 16; i++) {
+    const row = i % 4, col = i - row;
+    let value = 0;
+    for (let k = 0; k < 4; k++) value += previous[row + 4 * k]! * inverse[col + k]!;
+    m[i] = value;
+  }
+  return m;
+}
+
 export class VolumetricFogPass {
+  private previous: {
+    frame: number; time: number; width: number; height: number; view: FrameContributorContext["viewId"];
+    scope: FrameContributorContext["postScopeId"]; matrix: Float32Array; lighting: string;
+    position: readonly [number, number, number];
+  } | null = null;
+  private readonly scattering = scatteringTable();
   private injectProgram: RenderShaderProgram | null = null;
   private integrateProgram: RenderShaderProgram | null = null;
   private applyProgram: RenderShaderProgram | null = null;
@@ -370,7 +442,7 @@ export class VolumetricFogPass {
   }
 
   /** Per-frame froxel update: inject → integrate. Returns the apply draw. */
-  update(input: VolumetricFogPassInput, ctx: FrameContributorContext): { readonly apply: (target: RenderTarget | null) => void; readonly notes: readonly string[] } {
+  update(input: VolumetricFogPassInput, ctx: FrameContributorContext): { readonly apply: (target: RenderTarget | null) => void; readonly notes: readonly string[]; readonly sliceBudget: number; readonly historyValid: boolean } {
     // T0-34: remember the caller's bound target — this pass must leave it
     // bound on exit, never null (canvas), or later draws hit the framebuffer
     // and OutputPass overwrites them.
@@ -392,11 +464,6 @@ export class VolumetricFogPass {
     const noiseScale = input.noiseScale ?? 0;
     const noiseSpeed = input.noiseSpeed ?? 0;
     const noiseStrength = input.noiseStrength ?? 0;
-    // §8.7 Ultra jitter: (frameIndex mod 8 + 0.5)/8 of a slice.
-    const jitter = this.grid.temporal ? ((ctx.frameIndex % 8) + 0.5) / 8 : 0;
-    if (this.grid.temporal && camera?.previousViewProjectionMatrix == null) {
-      notes.push("VOLUMETRIC_TEMPORAL_PENDING");
-    }
     const geometry = fullscreenTriangle();
     const vertexBuffer = geometry.vertexBuffer.upload(this.device);
 
@@ -406,7 +473,26 @@ export class VolumetricFogPass {
     // while the temporal accumulation hides the staggered update.
     const volumes = packFogVolumes(input.volumes);
     const inject = this.program("inject");
-    const sliceBudget = this.grid.temporal ? Math.ceil(this.grid.slices / 8) : this.grid.slices;
+    const lighting = this.grid.temporal ? JSON.stringify([input.sunColor, input.sunDirection, input.ambientColor, packed, ...volumes,
+      input.clouds?.bounds, input.clouds?.tint, input.clouds?.environment?.seed, noiseScale, noiseStrength, noiseSpeed]) : "";
+    const prev = this.previous;
+    const historyValid = Boolean(this.grid.temporal && !ctx.cameraCut && prev && vp &&
+      camera && camera.projection !== "orthographic" &&
+      Math.hypot(camera.position[0] - prev.position[0], camera.position[1] - prev.position[1],
+        camera.position[2] - prev.position[2]) <= 5 &&
+      prev.frame + 1 === ctx.frameIndex && prev.time <= ctx.timeSeconds &&
+      ctx.width === prev.width && ctx.height === prev.height && ctx.viewId === prev.view &&
+      ctx.postScopeId === prev.scope && prev.lighting === lighting &&
+      (!camera.previousViewProjectionMatrix || camera.previousViewProjectionMatrix.every((v, i) => Math.abs(v - prev.matrix[i]!) < 1e-4)));
+    // Stagger only while the camera and medium are stationary. A cut, rewind,
+    // moving camera or animated medium must never inherit stale injection tiles.
+    const stagger = historyValid && !input.clouds && !noiseStrength && vp?.every((v, i) => v === prev!.matrix[i]);
+    const sliceBudget = stagger ? Math.ceil(this.grid.slices / 8) : this.grid.slices;
+    if (this.grid.temporal && !historyValid) notes.push("VOLUMETRIC_HISTORY_RESET");
+    this.previous = null;
+    // Midpoint samples are deterministic on first render, after a cut and on
+    // rewind. Only jitter when a matching previous accumulation is available.
+    const jitter = historyValid ? ((ctx.frameIndex % 8) + 0.5) / 8 : 0.5;
     const sliceBase = this.grid.temporal ? ((ctx.frameIndex % 8) * sliceBudget) % this.grid.slices : 0;
     for (let i = 0; i < sliceBudget; i += 1) {
       const slice = (sliceBase + i) % this.grid.slices;
@@ -424,13 +510,17 @@ export class VolumetricFogPass {
       u.set("u_jitter", jitter);
       u.set("u_fogDensity", packed ? packed.fogA : [0, 0, 0, 0]);
       u.set("u_fogVolumes", volumes);
+      u.set("u_cloud", input.clouds ? [...input.clouds.bounds] : [0, 0, 0, 0]);
+      u.set("u_cloudDrift", input.clouds ? [...input.clouds.drift] : [0, 0, 0]);
+      u.set("u_cloudTint", input.clouds ? [...input.clouds.tint] : [1, 1, 1]);
+      u.set("u_scattering", this.scattering);
       u.set("u_noiseScale", noiseScale);
       u.set("u_noiseSpeed", noiseSpeed);
       u.set("u_noiseStrength", noiseStrength);
       u.set("u_time", ctx.timeSeconds);
       u.set("u_sunDirection", [...input.sunDirection]);
       u.set("u_sunColor", [...input.sunColor]);
-      u.set("u_anisotropy", packed ? packed.fogB[3] : 0.6);
+      u.set("u_anisotropy", packed ? Math.min(0.98, Math.max(-0.98, packed.fogB[3])) : 0.6);
       u.set("u_ambientColor", [...input.ambientColor]);
       u.set("u_localLights", new Float32Array(32));
       this.device.setRenderTarget(this.injectAtlas);
@@ -453,6 +543,11 @@ export class VolumetricFogPass {
     const integrate = this.program("integrate");
     const iu = new Map<string, UniformValue>();
     iu.set("u_injectAtlas", new TextureBinding({ name: "u_injectAtlas", texture: this.injectAtlas!.colorTexture }));
+    if (this.temporalPrev) [this.integrateAtlas, this.temporalPrev] = [this.temporalPrev, this.integrateAtlas];
+    iu.set("u_history", new TextureBinding({ name: "u_history", texture: (this.temporalPrev ?? this.injectAtlas)!.colorTexture }));
+    iu.set("u_reproject", historyValid ? reproject(prev!.matrix, invView) : IDENTITY_MAT4);
+    iu.set("u_projTan", [tanX, tanY]);
+    iu.set("u_historyWeight", historyValid ? 0.75 : 0);
     iu.set("u_atlasSize", [this.grid.atlasWidth, this.grid.atlasHeight]);
     iu.set("u_tileSize", [this.grid.tileWidth, this.grid.tileHeight]);
     iu.set("u_tilesX", this.grid.tilesX);
@@ -501,7 +596,11 @@ export class VolumetricFogPass {
       });
       this.device.setRenderTarget(prev);
     };
-    return { apply, notes };
+    if (this.grid.temporal && vp && camera) this.previous = {
+      frame: ctx.frameIndex, time: ctx.timeSeconds, width: ctx.width, height: ctx.height,
+      view: ctx.viewId, position: [...camera.position], scope: ctx.postScopeId, matrix: new Float32Array(vp), lighting
+    };
+    return { apply, notes, sliceBudget, historyValid };
   }
 
   dispose(): void {
@@ -509,6 +608,7 @@ export class VolumetricFogPass {
     this.injectAtlas = null;
     this.integrateAtlas = null;
     this.temporalPrev = null;
+    this.previous = null;
   }
 }
 

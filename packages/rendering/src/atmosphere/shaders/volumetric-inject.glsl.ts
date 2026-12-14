@@ -18,7 +18,10 @@ void main() {
 const FRAG = `
 // ${PRD07_VOLUMETRIC_MARKER} inject fragment
 precision highp float;
-uniform sampler2D u_noiseTex;    // unused placeholder channel (real 3D noise below)
+uniform vec4 u_cloud;
+uniform vec3 u_cloudDrift;
+uniform vec3 u_cloudTint;
+uniform vec4 u_scattering[32];
 uniform vec2 u_tileSize;         // tile pixel dims
 uniform vec2 u_projTan;          // tanHalfFovX, tanHalfFovY
 uniform mat4 u_invView;          // camera world matrix (rotation+translation)
@@ -44,7 +47,7 @@ layout(location=0) out vec4 o_inject;
 
 // --- density terms -------------------------------------------------------
 float a3dInjectHeightDensity(vec3 p) {
-  return u_fogDensity.y * exp(-u_fogDensity.z * (p.y - u_fogDensity.w)) + u_fogDensity.x;
+  return u_fogDensity.y * exp(clamp(-u_fogDensity.z * (p.y - u_fogDensity.w), -30.0, 30.0)) + u_fogDensity.x;
 }
 
 float a3dInjectVolumeDensity(vec3 p) {
@@ -70,7 +73,7 @@ uint a3dVolHash(uint x) {
   return (t ^ (t >> 14u));
 }
 float a3dVolRand01(uint h) { return float(h) * (1.0 / 4294967296.0); }
-float a3dVolLattice(ivec3 c) { return a3dVolRand01(a3dVolHash(uint(c.x * 3 ^ c.y * 7 ^ c.z * 13))); }
+float a3dVolLattice(ivec3 cell) { ivec3 c = cell & ivec3(255); return a3dVolRand01(a3dVolHash(uint(c.x * 3 ^ c.y * 7 ^ c.z * 13))); }
 float a3dVolNoise(vec3 p) {
   ivec3 ip = ivec3(floor(p));
   vec3 fp = fract(p);
@@ -90,10 +93,33 @@ float a3dVolNoise(vec3 p) {
   return mix(mix(nx00, nx10, u.y), mix(nx01, nx11, u.y), u.z);   // [0,1]
 }
 
+float a3dCloudDensity(vec3 relative) {
+  float h = (relative.y - u_cloud.x) / max(0.01, u_cloud.y);
+  if (h <= 0.0 || h >= 1.0 || u_cloud.z <= 0.0) { return 0.0; }
+  vec3 q = relative / 12.0 + u_cloudDrift;
+  float body = a3dVolNoise(q) + u_cloud.w - 1.0;
+  if (body <= 0.0) { return 0.0; }
+  float erosion = a3dVolNoise(q * 4.0) * 0.18;
+  float edge = smoothstep(0.0, 0.2, h) * (1.0 - smoothstep(0.65, 1.0, h));
+  return u_cloud.z * edge * smoothstep(0.0, 0.32, body - erosion);
+}
+vec2 a3dCloudLight(vec3 relative) {
+  if (u_cloud.z <= 0.0 || relative.y >= u_cloud.x + u_cloud.y) { return vec2(1.0, 0.0); }
+  float dy = max(u_sunDirection.y, 0.04);
+  float start = max(0.0, (u_cloud.x - relative.y) / dy);
+  float ds = min((u_cloud.x + u_cloud.y - relative.y) / dy - start, 256.0) * 0.25;
+  float tau = 0.0;
+  for (int i = 0; i < 4; i += 1) {
+    tau += ds * a3dCloudDensity(relative + u_sunDirection * (start + (float(i) + 0.5) * ds));
+  }
+  float index = sqrt(clamp(tau * 0.0625, 0.0, 1.0)) * 31.0;
+  int lo = int(index);
+  return mix(u_scattering[lo].xy, u_scattering[min(31, lo + 1)].xy, fract(index));
+}
 // Henyey-Greenstein phase.
 float a3dHG(float mu, float g) {
   float g2 = g * g;
-  return (1.0 - g2) / (12.5663706 * pow(1.0 + g2 - 2.0 * g * mu, 1.5));
+  return (1.0 - g2) / (12.5663706 * pow(max(1.0 + g2 - 2.0 * g * mu, 1e-4), 1.5));
 }
 
 void main() {
@@ -102,16 +128,19 @@ void main() {
   vec2 ndc = uv * 2.0 - 1.0;
   float zk = u_near * pow(u_far / u_near, (u_slice + u_jitter) / u_slices);
   vec3 viewDir = vec3(ndc * u_projTan, -1.0);
-  vec3 p = u_cameraPosition + (u_invView * vec4(viewDir * zk, 0.0)).xyz;
+  vec3 relative = (u_invView * vec4(viewDir * zk, 0.0)).xyz;
+  vec3 p = u_cameraPosition + relative;
 
   float sigma = a3dInjectHeightDensity(p) + a3dInjectVolumeDensity(p);
-  sigma += (a3dVolNoise(p * u_noiseScale + vec3(0.0, 0.0, -u_time * u_noiseSpeed)) * 2.0 - 1.0) * u_noiseStrength;
-  sigma = max(sigma, 0.0);
+  if (u_noiseStrength > 0.0) sigma += (a3dVolNoise(p * u_noiseScale + vec3(0.0, 0.0, -u_time * u_noiseSpeed)) * 2.0 - 1.0) * u_noiseStrength;
+  sigma = clamp(sigma, 0.0, 100.0);
 
-  // Lighting: sun × visibility(stub 1.0) × HG + ambient SH stub + ≤4 locals.
-  vec3 v = normalize(p - u_cameraPosition);
+  float cloud = a3dCloudDensity(relative);
+  if (sigma + cloud <= 0.0) { o_inject = vec4(0.0); return; }
+  vec2 light = a3dCloudLight(relative);
+  vec3 v = normalize(relative);
   float mu = dot(v, u_sunDirection);
-  vec3 L = u_sunColor * a3dHG(mu, u_anisotropy) + u_ambientColor;
+  vec3 L = u_sunColor * (light.x * a3dHG(mu, u_anisotropy) + light.y) + u_ambientColor;
   for (int i = 0; i < 4; i++) {
     vec4 la = u_localLights[i * 2];
     vec4 lb = u_localLights[i * 2 + 1];
@@ -120,7 +149,7 @@ void main() {
     float d = max(length(toLight), 1e-4);
     L += lb.rgb * (la.w / (d * d)) * a3dHG(dot(v, toLight / d), u_anisotropy);
   }
-  o_inject = vec4(L * sigma, sigma);
+  o_inject = vec4(L * (vec3(sigma) + cloud * u_cloudTint), sigma + cloud);
 }
 `;
 

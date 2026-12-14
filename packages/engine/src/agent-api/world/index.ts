@@ -3,6 +3,8 @@
  * water, scatter/grass, splines/extrusion, kits, placement, room and street.
  */
 export * from "./types.js";
+export * from "./environmentProfile.js";
+import { environmentProfile, environmentFrame } from "./environmentProfile.js";
 export * from "./wind.js";
 export * from "./biomes.js";
 export * from "./queries.js";
@@ -39,6 +41,8 @@ export { setWorldBuilderFlags, withWorldBuilderFlags, worldBuilderFlags, type Au
  * for the synchronous callback without changing another app's declaration.
  */
 export const world = {
+  environmentProfile,
+  environmentFrame,
   terrain: worldTerrain,
   water: worldWater,
   scatter: worldScatter,

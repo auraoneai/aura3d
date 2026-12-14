@@ -91,6 +91,7 @@ export interface FrameContributorContext {
   readonly viewId?: string | number;
   /** Whether this frame is configured for renderer-owned temporal antialiasing. */
   readonly temporalAntialiasing?: boolean;
+  readonly cameraCut?: boolean;
   readonly device: RenderDevice;
   readonly width: number;
   readonly height: number;

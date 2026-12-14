@@ -9,7 +9,7 @@
  * Skip rules (§9.1): the pass is skipped when the plane is off-screen or the
  * mirror's screen coverage is under 2%, and it never runs on Low.
  */
-import type { RenderDevice, RenderShaderProgram, RenderTarget } from "../../RenderDevice.js";
+import type { RenderDevice, RenderTarget } from "../../RenderDevice.js";
 import type { RenderPass, RenderPassContext } from "../../RenderPass.js";
 import type { FrameContributorContext } from "../../contracts/frameGraph.js";
 import {
@@ -79,20 +79,32 @@ export function planReflection(ctx: FrameContributorContext, request: Reflection
   return { mirrorViewProjection, mirrorEye: mirror.eye, coverage, run: coverage >= MIN_COVERAGE };
 }
 
-interface DeviceReflectionState {
-  target: RenderTarget | null;
-  programCache: Map<string, RenderShaderProgram>;
+/** The blackboard is frame-local. The pool is additionally scoped to the renderer owner and device. */
+export function reflectionKey(ctx: FrameContributorContext, request: ReflectionRequest): string {
+  return PLANAR_REFLECTION_KEY + JSON.stringify([ctx.viewId ?? null, request.waterId, request.planeY, [...(request.layers ?? [])].sort()]);
 }
 
-const states = new WeakMap<RenderDevice, DeviceReflectionState>();
+const states = new WeakMap<RenderDevice, WeakMap<object, Map<string, RenderTarget>>>();
 
-function stateFor(device: RenderDevice): DeviceReflectionState {
-  let s = states.get(device);
-  if (!s) {
-    s = { target: null, programCache: new Map() };
-    states.set(device, s);
+function targetsFor(device: RenderDevice, ctx: FrameContributorContext): Map<string, RenderTarget> {
+  let owners = states.get(device);
+  if (!owners) states.set(device, owners = new WeakMap());
+  const owner = ctx.postScopeId ?? device;
+  let targets = owners.get(owner);
+  if (!targets) owners.set(owner, targets = new Map());
+  return targets;
+}
+
+/** Discard obsolete captures before compiling a new frame, preserving other eyes. */
+export function retireWaterReflections(ctx: FrameContributorContext, active: readonly string[]): void {
+  const targets = targetsFor(ctx.device, ctx);
+  const prefix = PLANAR_REFLECTION_KEY + JSON.stringify([ctx.viewId ?? null]).slice(0, -1) + ",";
+  for (const [key, target] of targets) {
+    if (key.startsWith(prefix) && !active.includes(key)) {
+      target.dispose();
+      targets.delete(key);
+    }
   }
-  return s;
 }
 
 /**
@@ -106,40 +118,39 @@ export function reflectionViewPass(
   request: ReflectionRequest,
   renderWorld: (device: RenderDevice, mirrorViewProjection: Float32Array, mirrorEye: readonly [number, number, number]) => void
 ): RenderPass {
+  const key = reflectionKey(ctx, request);
   return {
     name: `prd10.reflection.${request.waterId}`,
     reads: [],
-    writes: [PLANAR_REFLECTION_KEY],
+    writes: [key],
     execute(rp: RenderPassContext) {
       const device = rp.device;
       // GU47 phase 2: put back the target bound on entry (see SceneCopyFallback), not the default framebuffer.
       const previousTarget = device.getRenderTarget?.() ?? null;
+      ctx.blackboard.delete(key);
       const plan = planReflection(ctx, request);
       if (!plan || !plan.run) {
-        ctx.blackboard.delete(PLANAR_REFLECTION_KEY);
         return;
       }
-      const s = stateFor(device);
+      const targets = targetsFor(device, ctx);
       const w = Math.max(1, (rp.width / 2) | 0);
       const h = Math.max(1, (rp.height / 2) | 0);
-      const t = s.target as (RenderTarget & { width?: number; height?: number }) | null;
-      if (!t || t.width !== w || t.height !== h) {
-        s.target?.dispose();
-        s.target = device.createRenderTarget({
-          width: w, height: h,
-          label: PLANAR_REFLECTION_KEY,
-          format: "rgba16f",
-          depth: "renderbuffer",
-          sampleCount: 1
+      let target = targets.get(key);
+      if (!target || target.disposed || target.width !== w || target.height !== h) {
+        target?.dispose();
+        target = device.createRenderTarget({
+          width: w, height: h, label: key, format: "rgba16f", depth: "renderbuffer", sampleCount: 1
         });
+        targets.set(key, target);
       }
-      const target = s.target;
-      if (!target) return;
-      device.setRenderTarget(target);
-      device.clear([0, 0, 0, 1]);
-      renderWorld(device, plan.mirrorViewProjection, plan.mirrorEye);
-      device.setRenderTarget(previousTarget);
-      ctx.blackboard.set(PLANAR_REFLECTION_KEY, target.colorTexture as Texture);
+      try {
+        device.setRenderTarget(target);
+        device.clear([0, 0, 0, 0]);
+        renderWorld(device, plan.mirrorViewProjection, plan.mirrorEye);
+      } finally {
+        device.setRenderTarget(previousTarget);
+      }
+      ctx.blackboard.set(key, target.colorTexture as Texture);
     }
   };
 }

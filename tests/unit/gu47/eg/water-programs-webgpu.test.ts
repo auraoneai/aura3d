@@ -15,7 +15,7 @@ import { Texture } from "../../../../packages/rendering/src/Texture";
 import { VertexFormat } from "../../../../packages/rendering/src/VertexFormat";
 import type { UniformValue } from "../../../../packages/rendering/src/RenderDevice";
 import { underwaterShaderSources, waterShaderSources } from "../../../../packages/rendering/src/world/water/WaterMaterial";
-import { sceneCopyFallbackPass, sceneCopyTextures } from "../../../../packages/rendering/src/world/water/SceneCopyFallback";
+import { drawSubmergedScene, sceneCopyFallbackPass, sceneCopyTextures } from "../../../../packages/rendering/src/world/water/SceneCopyFallback";
 import { FRAME_RESOURCES, type FrameContributorContext } from "../../../../packages/rendering/src/contracts/frameGraph";
 
 const programs = {
@@ -60,7 +60,7 @@ async function fixture() {
 function runtimeUniformMap(texture: Texture): Map<string, UniformValue> {
   const vec = (n: number) => new Float32Array(n).fill(0.5);
   const sizes: Record<string, number> = {
-    u_viewProjection: 16, u_worldOffset: 3, u_waves: 32, u_waveSpeed: 32, u_cameraPosition: 3, u_viewport: 2, u_depthMode: 2, u_flow0: 2, u_flow1: 2,
+    u_viewDepth: 4, u_viewProjection: 16, u_worldOffset: 3, u_waves: 32, u_waveSpeed: 32, u_cameraPosition: 3, u_viewport: 2, u_depthMode: 2, u_flow0: 2, u_flow1: 2,
     u_absorption: 3, u_scatterColor: 3, u_deepColor: 3, u_shallowColor: 3, u_sunDirection: 3, u_sunColor: 3, u_skyHorizonColor: 3,
     u_shIrradiance: 36, u_fogColor: 3, u_fogNearFar: 2, u_ambientSH: 3, u_surfaceColor: 3, u_deepGradient: 3
   };
@@ -85,6 +85,7 @@ describe("world.water programs on the WebGPU backend", () => {
       }
       const ctx = {
         blackboard,
+        camera: { projectionMatrix: new Float32Array([1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]) },
         sceneDepth: { texture: scene.depthTexture, available: true, linearize: { near: 0.1, far: 100, orthographic: false } }
       } as FrameContributorContext;
       device.beginFrame(2, 2);
@@ -96,6 +97,8 @@ describe("world.water programs on the WebGPU backend", () => {
       if (shared) expect(result.color).toBe(copy.colorTexture);
       expect(result.depth?.format).toBe("rgba8");
       expect(modules.join("\n")).toContain("texture_depth_2d");
+      drawSubmergedScene(ctx, device, [0.45, 0.09, 0.06], [0, 0, 0]);
+      expect(modules.join("\n")).toContain("exp(-aura.u_absorption * path)");
       expect(device.getRenderTarget()).toBe(scene);
       device.endFrame();
     } finally { device.dispose(); }
@@ -113,7 +116,7 @@ describe("world.water programs on the WebGPU backend", () => {
 
   it("WaterRuntime's uniform map was read", () => {
     expect(runtimeUniforms.size).toBeGreaterThan(30);
-    expect(runtimeTextures).toEqual(new Set(["u_normal0", "u_normal1", "u_sceneDepth", "u_sceneColor", "u_planarReflection", "u_foam", "u_causticAtlas"]));
+    expect(runtimeTextures).toEqual(new Set(["u_normal0", "u_normal1", "u_flowMap", "u_sceneDepth", "u_sceneColor", "u_planarReflection", "u_foam", "u_causticAtlas"]));
   });
 
   it.each(Object.entries(programs))("%s: builds a portable WGSL program (no WGSL_PROGRAM_MISSING)", async (_name, sources) => {

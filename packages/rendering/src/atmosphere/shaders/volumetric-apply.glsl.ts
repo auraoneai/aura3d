@@ -40,13 +40,16 @@ float a3dSceneViewZ(float depth) {
 vec4 a3dSampleSlice(int k, vec2 uv) {
   if (k < 0 || k >= int(u_slices)) return vec4(0.0, 0.0, 0.0, 1.0);
   vec2 tile = vec2(float(k % int(u_tilesX)), float(k / int(u_tilesX)));
-  return texture(u_integrateAtlas, (tile * u_tileSize + uv * u_tileSize) / u_atlasSize);
+  vec2 pixel = clamp(uv * u_tileSize, vec2(0.5), u_tileSize - vec2(0.5));
+  return textureLod(u_integrateAtlas, (tile * u_tileSize + pixel) / u_atlasSize, 0.0);
 }
 
 void main() {
   float depth = texelFetch(u_sceneDepth, ivec2(gl_FragCoord.xy), 0).r;
   float viewZ = a3dSceneViewZ(depth);
-  float fslice = clamp(log(viewZ / u_near) / log(u_far / u_near) * u_slices - 0.5, 0.0, u_slices - 1.0);
+  float first = u_near * pow(u_far / u_near, 1.0 / u_slices);
+  float fslice = viewZ <= first ? viewZ / first - 1.0 :
+    min(log(viewZ / u_near) / log(u_far / u_near) * u_slices - 1.0, u_slices - 1.0);
   int k0 = int(floor(fslice));
   int k1 = min(k0 + 1, int(u_slices) - 1);
   vec2 uv = v_uv;                    // tile-local uv equals screen uv (view-aligned grid)

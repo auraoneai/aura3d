@@ -31,6 +31,7 @@ import {
 } from "../atmosphere/HeightFog";
 import { packFogVolumes, type Prd07FogVolume } from "../atmosphere/FogVolumes";
 import { setPrd07ForwardFog } from "../atmosphere/fogUniformStore";
+import { cloudDeck } from "../atmosphere/CloudLayer";
 import { evaluateSky, skyFrame } from "../atmosphere/SkyEval";
 import { RibbonPass } from "./RibbonPass";
 import { DecalPass } from "./DecalPass";
@@ -812,8 +813,7 @@ function volumetricPassFor(device: import("../RenderDevice").RenderDevice, grid:
  * P5-T6 — prd07.volumetric: froxel volumetrics (§6.7). Runs only when the
  * C-27 tier maps to a froxel grid AND `resolveSceneDepth(ctx).available`
  * (the stub reports false → VOLUMETRIC_DEPTH_PENDING, analytic fog covers
- * every tier instead). Temporal reprojection (Ultra) needs C-01
- * previousViewProjectionMatrix — null → VOLUMETRIC_TEMPORAL_PENDING.
+ * every tier instead). The pass owns temporal history on Ultra.
  */
 const volumetricContributor: FrameContributor = {
   id: "prd07.volumetric",
@@ -829,7 +829,6 @@ const volumetricContributor: FrameContributor = {
       ctx.blackboard.set("prd07.volumetric.costFallback", "VOLUMETRIC_COST_FALLBACK");
       return [];
     }
-    const pass = volumetricPassFor(ctx.device, grid);
     // Fog spec comes from the prd07.fog blackboard entry (written in collect).
     const fogEntry = ctx.flags.on("A3D_QR_VFX_FOG")
       ? (ctx.blackboard.get("prd07.fog") as { uniforms?: PackedFogUniforms; volumes?: readonly Prd07FogVolume[]; sunColor?: Vec3 } | undefined)
@@ -854,8 +853,20 @@ const volumetricContributor: FrameContributor = {
       sunDirection = [key.vector[0], key.vector[1], key.vector[2]];
       sunColor = [key.radiance[0], key.radiance[1], key.radiance[2]];
     }
+    const clouds = ctx.flags.on("A3D_QR_VFX_SKY") ? cloudDeck(sky?.clouds, ctx.camera.position, ctx.timeSeconds) : null;
+    if (clouds?.environment) {
+      const env = clouds.environment;
+      sunDirection = env.sunDirection;
+      const intensity = env.sunIlluminanceLux / 10000;
+      sunColor = [env.sunColor[0] * intensity, env.sunColor[1] * intensity, env.sunColor[2] * intensity];
+    }
+    // Legacy, linear, exp2 and RGB absorption uniforms describe analytic fog,
+    // not a per-metre height medium. Never reinterpret those slots as density.
+    const packed = fogEntry?.uniforms;
+    const fog = packed?.fogMode === 1 ? packed : packed?.fogMode === 2
+      ? { ...packed, fogA: [packed.fogA[0], 0, 0, 0] as const } : null;
     const input: VolumetricFogPassInput = {
-      fog: fogEntry?.uniforms ?? null,
+      clouds, fog,
       fogColor: [0.663, 0.737, 0.812],
       volumes: fogEntry?.volumes ?? [],
       sunDirection,
@@ -875,7 +886,15 @@ const volumetricContributor: FrameContributor = {
       reads: prd07DepthCopyReads(ctx),
       writes: ["prd07.volumetric.color"],
       execute: () => {
-        const { apply } = pass.update(input, ctx);
+        if (!clouds && !fog?.fogA[0] && !fog?.fogA[1] && !input.volumes.some(volume => volume.density > 0)) {
+          ctx.blackboard.set("prd07.volumetric.diagnostics", { mode: "analytic", sliceBudget: 0 });
+          return;
+        }
+        const pass = volumetricPassFor(ctx.device, grid);
+        const { apply, notes, sliceBudget, historyValid } = pass.update(input, ctx);
+        ctx.blackboard.set("prd07.volumetric.diagnostics", {
+          mode: ctx.tier.volumetricFog, sliceBudget, historyValid, notes, cloudDeck: Boolean(clouds)
+        });
         // T0-34: apply into the live forward target (prd01.forwardTarget), not
         // the canvas — and verify the pass leaves the bound target untouched.
         const boundBefore = ctx.device.getRenderTarget?.() ?? null;

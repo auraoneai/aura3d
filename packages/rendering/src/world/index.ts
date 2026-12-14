@@ -37,3 +37,4 @@ export * from "./space/shaders/planet.js";
 // (rendering/index.ts is owner-01; the subpath is the lane's public seam).
 export { presetPackExposureFactor, presetPackSsimReference } from "../EnvironmentPresetPack.js";
 export type { PresetPackSsimReference } from "../EnvironmentPresetPack.js";
+export * from "../atmosphere/MediumIntegrator.js";
