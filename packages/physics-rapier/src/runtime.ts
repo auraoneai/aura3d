@@ -77,6 +77,29 @@ function requireRapierModule(): RapierModule {
 export type RapierModule = typeof import("@dimforge/rapier3d-compat");
 export type PhysicsVec3 = readonly [number, number, number];
 
+/** World-space pose. The quaternion is in x, y, z, w order. */
+export interface RapierDebugPose {
+  readonly id: number;
+  readonly position: PhysicsVec3;
+  readonly rotation: readonly [number, number, number, number];
+}
+
+/** Detached data suitable for a debug view or a worker message. */
+export interface RapierWorldDebugSnapshot {
+  readonly bodies: readonly RapierDebugPose[];
+  readonly colliders: readonly (RapierDebugPose & { readonly bodyId: number | null; readonly sensor: boolean })[];
+  /** Pairs of XYZ endpoints in world space, including Rapier's body axes and joint guides. */
+  readonly vertices: Float32Array;
+  /** One RGBA value per endpoint. */
+  readonly colors: Float32Array;
+}
+
+function debugPose(object: Rapier.RigidBody | Rapier.Collider): RapierDebugPose {
+  const p = object.translation();
+  const q = object.rotation();
+  return { id: object.handle, position: [p.x, p.y, p.z], rotation: [q.x, q.y, q.z, q.w] };
+}
+
 export type RapierShapeSpec =
   | { readonly kind: "box"; readonly halfExtents: PhysicsVec3 }
   | { readonly kind: "sphere"; readonly radius: number }
@@ -962,6 +985,20 @@ export class RapierPhysicsWorld {
   setGravity(gravity: PhysicsVec3): void { this.#assertAlive(); this.#world.gravity = vec(gravity, "gravity"); this.#queriesStale = true; }
   /** Disposed worlds report no bodies, allowing owners to verify teardown. */
   bodies(): readonly RapierBodyHandle[] { return [...this.#bodies.values()]; }
+  /** Capture current poses and native wireframes without stepping, consuming events or advancing time. */
+  debugSnapshot(): RapierWorldDebugSnapshot {
+    this.#assertAlive();
+    // Teleports between ticks leave the collider transform behind until explicitly propagated.
+    this.#world.propagateModifiedBodyPositionsToColliders();
+    const bodies: RapierDebugPose[] = [];
+    const colliders: RapierWorldDebugSnapshot["colliders"][number][] = [];
+    this.#world.forEachRigidBody((body) => { bodies.push(debugPose(body)); });
+    this.#world.forEachCollider((collider) => {
+      colliders.push({ ...debugPose(collider), bodyId: collider.parent()?.handle ?? null, sensor: collider.isSensor() });
+    });
+    const { vertices, colors } = this.#world.debugRender();
+    return { bodies, colliders, vertices: vertices.slice(), colors: colors.slice() };
+  }
   /** Stable typed escape hatch. The adapter owns and frees the returned world. */
   unsafeRapierWorld(): Rapier.World { this.#assertAlive(); return this.#world; }
   dispose(): void {

@@ -1,19 +1,26 @@
+import { writeOutlineVertices } from "./OutlineDeformation";
+import { cutoutMaterial, maskFormat, type OutlineMask } from "./OutlineCutout";
 import {
   DEFAULT_INSTANCED_PBR_SHADER_NAME, DEFAULT_INSTANCED_UNLIT_SHADER_NAME,
   DEFAULT_NORMAL_MAPPED_PBR_SHADER_NAME, DEFAULT_PBR_SHADER_NAME,
   DEFAULT_TEXTURED_PBR_SHADER_NAME, DEFAULT_TEXTURED_UNLIT_SHADER_NAME,
+  DEFAULT_SKINNED_LIT_SHADER_NAME, DEFAULT_SKINNED_LIT_EIGHT_INFLUENCE_SHADER_NAME,
+  DEFAULT_SKINNED_UNLIT_SHADER_NAME, DEFAULT_SKINNED_UNLIT_EIGHT_INFLUENCE_SHADER_NAME,
   DEFAULT_UNLIT_SHADER_NAME, Geometry, IndexBuffer,
-  UnlitMaterial, VertexBuffer, VertexFormat, isTextureBinding,
-  type CameraLike, type MaterialInstance, type RenderItem, type Renderer
+  UnlitMaterial, TextureBinding, VertexBuffer, VertexFormat, isTextureBinding,
+  type CameraLike, type ShaderLibrary, type PortableShaderMaterial, type MaterialInstance, type RenderItem, type Renderer
 } from "@aura3d/rendering";
 
 export interface OutlineOutputOptions {
-  /** Normal extrusion distance in the object's local units. */
+  /** Defaults to local units. World width compensates for non-uniform model and geometry transforms. */
+  readonly widthSpace?: "local" | "world";
+  /** Pass the renderer's shader library for vertex or texture alpha cutouts. */
+  readonly shaderLibrary?: ShaderLibrary;
   readonly width?: number;
   readonly color?: readonly [number, number, number] | readonly [number, number, number, number];
   readonly opacity?: number;
   /**
-   * The default rejects alpha cutouts, alpha-to-coverage, textured or vertex/
+   * The default rejects alpha-to-coverage, textured or vertex/
    * instance alpha on blended materials, unknown shaders or variants, custom
    * instance attributes, and scissor/stencil/color-write masks. An untextured
    * hull cannot reproduce these silhouettes. "geometry" explicitly opts into
@@ -27,12 +34,15 @@ export interface OutlineOutputOptions {
   readonly maxItems?: number;
 }
 
-interface OwnedOutline { readonly geometry: Geometry; readonly material: UnlitMaterial; }
+type ShellMaterial = UnlitMaterial | PortableShaderMaterial;
+interface OwnedOutline { readonly geometry: Geometry; readonly material: ShellMaterial; }
 
 // These built-in shaders expose the standard base color/alpha contract. An
 // arbitrary shader may discard fragments or deform vertices without declaring
 // either through the material's ordinary alpha parameters.
 const KNOWN_OUTLINE_SHADERS = new Set([
+  DEFAULT_SKINNED_LIT_SHADER_NAME, DEFAULT_SKINNED_LIT_EIGHT_INFLUENCE_SHADER_NAME,
+  DEFAULT_SKINNED_UNLIT_SHADER_NAME, DEFAULT_SKINNED_UNLIT_EIGHT_INFLUENCE_SHADER_NAME,
   DEFAULT_UNLIT_SHADER_NAME, DEFAULT_PBR_SHADER_NAME,
   DEFAULT_INSTANCED_UNLIT_SHADER_NAME, DEFAULT_INSTANCED_PBR_SHADER_NAME,
   DEFAULT_TEXTURED_UNLIT_SHADER_NAME, DEFAULT_TEXTURED_PBR_SHADER_NAME,
@@ -40,18 +50,15 @@ const KNOWN_OUTLINE_SHADERS = new Set([
 ]);
 
 /**
- * Inverted-hull, object-space outlines for triangle RenderItems. Each call to
- * items() snapshots positions and normals, expanding them in local space and
- * making a front-face-culled unlit shell. Submit both the original items and
- * the shells (or call render()). Width changes with object transform and
- * perspective; this is not a constant-pixel screen-space outline.
- *
- * Static and instanced geometry is supported. Skinning and morphing are
- * rejected because CPU snapshots cannot follow GPU deformations. The caller
+ * Each items() call snapshots the current morph and joint pose, then expands
+ * the surface along its posed normals. Call once per animation frame. Local
+ * widths follow object scaling. World widths still follow perspective. The caller
  * owns the source geometry/materials; the output owns its generated buffers
  * and materials, replacing them on the next items() call or dispose().
  */
 export class OutlineOutput {
+  private readonly world: boolean;
+  private readonly library?: ShaderLibrary;
   private readonly width: number;
   private readonly color: readonly [number, number, number, number];
   private readonly opacity: number;
@@ -60,12 +67,15 @@ export class OutlineOutput {
   private readonly maxIndices: number;
   private readonly maxItems: number;
   private owned: OwnedOutline[] = [];
-  private readonly retiring = new Set<Geometry | UnlitMaterial | VertexBuffer>();
-  private readonly disposalInFlight = new Set<Geometry | UnlitMaterial | VertexBuffer>();
+  private readonly retiring = new Set<Geometry | ShellMaterial | VertexBuffer>();
+  private readonly disposalInFlight = new Set<Geometry | ShellMaterial | VertexBuffer>();
   private disposed = false;
   private building = false;
 
   constructor(options: OutlineOutputOptions = {}) {
+    if (options.widthSpace !== undefined && !["local", "world"].includes(options.widthSpace)) throw new Error("Invalid outline widthSpace");
+    this.world = options.widthSpace === "world";
+    this.library = options.shaderLibrary;
     this.width = options.width ?? 0.03;
     this.opacity = options.opacity ?? 1;
     this.alphaMode = options.alphaMode ?? "strict";
@@ -107,38 +117,31 @@ export class OutlineOutput {
         this.assertAlive();
         itemCount += 1;
         if (itemCount > this.maxItems) throw new RangeError("Outline item budget exceeded");
-        const alpha = materialAlpha(item, this.alphaMode) * this.opacity * this.color[3];
+        const coverage = materialAlpha(item, this.alphaMode, this.library);
+        const alpha = coverage.alpha * this.opacity * this.color[3];
         if (alpha === 0 || this.width === 0) continue;
         const geometry = item.geometry;
         if (geometry.topology !== "triangles") throw new Error("Object-space outlines require triangle geometry");
-        if (item.skinning || (item.morphTargets?.length ?? 0) > 0 || (item.morphWeights?.length ?? 0) > 0 || (geometry.morphTargets?.length ?? 0) > 0) throw new Error("Object-space outlines do not support skinned or morphed geometry");
         const vertices = geometry.vertexBuffer;
         if (!vertices.format.hasAttribute("normal")) throw new Error("Object-space outlines require vertex normals");
         const normalSlot = vertices.format.getAttribute("normal").bufferSlot;
         if (vertices.format.streams.find((stream) => stream.slot === normalSlot)?.stepMode !== "vertex") {
           throw new Error("Object-space outlines require per-vertex normals");
         }
-        const positions = geometry.getAttributeBuffer("position");
-        const normals = geometry.getAttributeBuffer("normal");
         count += vertices.vertexCount;
         if (count > this.maxVertices) throw new RangeError("Outline vertex budget exceeded");
         indices += geometry.indexBuffer?.count ?? 0;
         if (indices > this.maxIndices) throw new RangeError("Outline index budget exceeded");
-        const expanded = new VertexBuffer(VertexFormat.P3, vertices.vertexCount);
+        const expanded = new VertexBuffer(coverage.mask ? maskFormat : VertexFormat.P3, vertices.vertexCount);
         let shell: Geometry | undefined;
-        let material: UnlitMaterial | undefined;
+        let material: ShellMaterial | undefined;
         try {
-          for (let index = 0; index < vertices.vertexCount; index += 1) {
-            const position = positions.getDecodedAttribute(index, "position");
-            const normal = normals.getDecodedAttribute(index, "normal");
-            const length = Math.hypot(normal[0]!, normal[1]!, normal[2]!);
-            if (!Number.isFinite(length) || length < 1e-12) throw new Error(`Outline vertex ${index} has a zero or non-finite normal`);
-            expanded.setAttribute(index, "position", [position[0]! + this.width * normal[0]! / length, position[1]! + this.width * normal[1]! / length, position[2]! + this.width * normal[2]! / length]);
-          }
+          writeOutlineVertices(item, expanded, this.width, this.world, coverage.mask);
           shell = new Geometry(expanded, geometry.indexBuffer ? new IndexBuffer(geometry.indexBuffer.data, vertices.vertexCount) : null);
           shell.drawRange = geometry.drawRange;
           shell.groups = geometry.groups;
-          material = new UnlitMaterial({ color: [this.color[0], this.color[1], this.color[2], alpha], renderState: { cullMode: "front", depthTest: true, depthWrite: alpha >= 1, blend: alpha < 1 } });
+          const color = [this.color[0], this.color[1], this.color[2], alpha] as const;
+          material = coverage.mask ? cutoutMaterial(coverage.mask, color) : new UnlitMaterial({ color, renderState: { cullMode: "front", depthTest: true, depthWrite: alpha >= 1, blend: alpha < 1 } });
           allocated.push({ geometry: shell, material });
         } catch (error) {
           this.retiring.add(shell ?? expanded);
@@ -236,12 +239,12 @@ export class OutlineOutput {
   private assertAlive(): void { if (this.disposed) throw new Error("Outline output is disposed"); }
 }
 
-function materialAlpha(item: RenderItem, mode: "strict" | "geometry"): number {
+function materialAlpha(item: RenderItem, mode: "strict" | "geometry", library?: ShaderLibrary): { alpha: number; mask?: OutlineMask } {
   if (mode === "strict" && item.instanceAttributes?.length) {
     throw new Error("Outline cannot reproduce source scissor, stencil, color-write masks or custom instance attributes; use alphaMode: geometry for an approximate silhouette");
   }
   const material = item.material;
-  if (!material) return 1;
+  if (!material) return { alpha: 1 };
   // Package consumers may provide a MaterialInstance from another copy of the
   // rendering package, where a local instanceof check would not recognize it.
   const base = "baseMaterial" in material ? (material as MaterialInstance).baseMaterial : material;
@@ -262,15 +265,50 @@ function materialAlpha(item: RenderItem, mode: "strict" | "geometry"): number {
   // texture-enabled uniform, so a present map must be treated conservatively.
   const texturedAlpha = isBlend && isTextureBinding(binding) && binding.texture !== null;
   const format = item.geometry.vertexBuffer.format;
-  const vertexAlpha = isBlend && base.requiredAttributes.includes("a_color") && format.hasAttribute("color") && format.getAttribute("color").components === 4;
+  const vertexAlpha = base.requiredAttributes.includes("a_color") && format.hasAttribute("color") && format.getAttribute("color").components === 4;
   const instanceAlpha = isBlend && item.instanceTransforms !== undefined && item.instanceColors !== undefined;
-  if (mode === "strict" && ((typeof cutoff === "number" && cutoff > 0) || state.alphaToCoverage || texturedAlpha || vertexAlpha || instanceAlpha)) {
+  if (mode === "strict" && (state.alphaToCoverage || texturedAlpha || (isBlend && vertexAlpha) || instanceAlpha)) {
     throw new Error("Outline alpha cutouts, coverage, or per-pixel/instance alpha require alphaMode: geometry for an approximate silhouette");
   }
   const factor = material.getParameter("u_baseColor");
-  if (!isBlend || !(Array.isArray(factor) || ArrayBuffer.isView(factor))) return 1;
+  const masked = mode === "strict" && typeof cutoff === "number" && cutoff > 0;
+  if (!isBlend && !masked) return { alpha: 1 };
+  if (!(Array.isArray(factor) || ArrayBuffer.isView(factor))) throw new Error("Outline requires source base color");
   if ((factor as ArrayLike<number>).length !== 4) throw new RangeError("Source material base color must contain four channels");
   const alpha = (factor as ArrayLike<number>)[3]!;
   if (!Number.isFinite(alpha) || alpha < 0 || alpha > 1) throw new RangeError("Source material alpha must be in [0, 1]");
-  return alpha;
+  if (!masked) return { alpha };
+  const texture = isTextureBinding(binding) && binding.texture ? cutoutTexture(material, binding) : undefined;
+  if (item.instanceTransforms && (texture || vertexAlpha || item.instanceColors)) throw new Error("Instanced alpha cutouts need separate outline draws");
+  if (!texture && !vertexAlpha) return { alpha: alpha < cutoff ? 0 : isBlend ? alpha : 1 };
+  if (!library) throw new Error("Outline alpha cutouts require the renderer's shaderLibrary");
+  const uv = texture ? material.getParameter("u_baseColorTextureTexCoord") === 1 ? "uv1" : "uv" : undefined;
+  return { alpha: 1, mask: { library, texture, vertexAlpha, uv, alpha, cutoff } };
+}
+
+// Skinned materials and MaterialInstance overrides can move the UV transform
+// without changing the source TextureBinding. Resolve the same draw uniforms.
+function cutoutTexture(material: NonNullable<RenderItem["material"]>, binding: TextureBinding): TextureBinding {
+  const vector = (name: string, fallback: readonly [number, number]): readonly [number, number] => {
+    const value = material.getParameter(name);
+    if (value === undefined) return fallback;
+    if (typeof value === "number" || isTextureBinding(value) || value.length !== 2) {
+      throw new Error(`Invalid outline cutout transform: ${name}`);
+    }
+    return [value[0]!, value[1]!];
+  };
+  const rotation = material.getParameter("u_baseColorTextureRotation") ?? binding.rotation;
+  if (typeof rotation !== "number") throw new Error("Invalid outline cutout rotation");
+  const texture = new TextureBinding({
+    name: "u_cutout", texture: binding.texture, sampler: binding.sampler, ready: binding.ready,
+    expectedColorSpace: binding.expectedColorSpace, expectedDimension: "2d",
+    transform: {
+      offset: vector("u_baseColorTextureOffset", binding.offset),
+      scale: vector("u_baseColorTextureScale", binding.scale),
+      rotation
+    }
+  });
+  const result = texture.validate();
+  if (!result.ok) throw new Error(result.diagnostics.join(", "));
+  return texture;
 }

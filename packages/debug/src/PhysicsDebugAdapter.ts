@@ -1,4 +1,31 @@
 import { PhysicsDebugDraw, type DebugLine, type PhysicsWorld } from "@aura3d/physics/solverless";
+import type { DebugRenderLine } from "./DebugLineCanvasRenderer.js";
+import { DynamicSceneHelper } from "./SceneHelpers.js";
+
+/** Structural boundary so the debug package never loads the optional Rapier runtime. */
+export interface RapierDebugSource {
+  readonly disposed: boolean;
+  debugSnapshot(): { readonly vertices: Float32Array; readonly colors: Float32Array };
+}
+
+function rapierLines(world: RapierDebugSource): readonly DebugRenderLine[] {
+  if (world.disposed) return [];
+  const { vertices, colors } = world.debugSnapshot();
+  if (vertices.length % 6 !== 0 || colors.length !== vertices.length / 3 * 4) {
+    throw new RangeError("Rapier debug lines require paired XYZ endpoints and RGBA colors per vertex.");
+  }
+  if (vertices.length / 6 > 262144) throw new RangeError("Debug helper exceeds the 262144 line limit.");
+  const lines: DebugRenderLine[] = [];
+  for (let v = 0, c = 0; v < vertices.length; v += 6, c += 8) {
+    // Rapier assigns the same color to both endpoints of each segment.
+    lines.push({
+      from: [vertices[v]!, vertices[v + 1]!, vertices[v + 2]!],
+      to: [vertices[v + 3]!, vertices[v + 4]!, vertices[v + 5]!],
+      color: [colors[c]!, colors[c + 1]!, colors[c + 2]!, colors[c + 3]!]
+    });
+  }
+  return lines;
+}
 
 export type PhysicsDebugSnapshot = {
   readonly bodyCount: number;
@@ -25,6 +52,15 @@ export type PhysicsStackEvidence = {
 
 export class PhysicsDebugAdapter {
   private readonly draw = new PhysicsDebugDraw();
+
+  /**
+   * Bind a live Rapier world. Call helper.update() after each physics tick or edit,
+   * pass its result to DebugLineCanvasRenderer, and dispose the helper on teardown.
+   * No extra simulation loop runs and the binding never owns the world.
+   */
+  bindRapier(world: RapierDebugSource): DynamicSceneHelper<RapierDebugSource> {
+    return new DynamicSceneHelper(() => world, rapierLines, true);
+  }
 
   buildLines(world: Pick<PhysicsWorld, "colliders" | "getBody">): readonly DebugLine[] {
     return this.draw.buildLines(world);

@@ -7,7 +7,7 @@ export type { ShaderDiagnosticReport } from "./ShaderDiagnostics.js";
 export { MaterialDiagnosticError, MaterialDiagnostics } from "./MaterialDiagnostics.js";
 export type { MaterialDiagnosticReport } from "./MaterialDiagnostics.js";
 export { PhysicsDebugAdapter } from "./PhysicsDebugAdapter.js";
-export type { PhysicsDebugSnapshot, PhysicsStackEvidence } from "./PhysicsDebugAdapter.js";
+export type { PhysicsDebugSnapshot, PhysicsStackEvidence, RapierDebugSource } from "./PhysicsDebugAdapter.js";
 export { AnimationInspector } from "./AnimationInspector.js";
 export type { AnimationDebugSnapshot, AnimationVisualEvidence, SkeletonDebugSnapshot } from "./AnimationInspector.js";
 export { Profiler } from "./Profiler.js";

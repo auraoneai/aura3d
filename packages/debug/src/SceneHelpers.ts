@@ -62,7 +62,7 @@ export class DynamicSceneHelper<T> {
   private shown = true;
   private closed = false;
 
-  constructor(reader: () => T, builder: (source: T) => readonly DebugRenderLine[]) {
+  constructor(reader: () => T, builder: (source: T) => readonly DebugRenderLine[], private readonly clearOnError: boolean = false) {
     this.reader = reader;
     this.builder = builder;
     this.update();
@@ -71,9 +71,10 @@ export class DynamicSceneHelper<T> {
   get disposed(): boolean { return this.closed; }
   get visible(): boolean { return this.shown && !this.closed; }
 
-  /** Re-read current state; failed validation leaves the last valid geometry intact. */
+  /** Re-read current state. By default failed validation leaves the last valid geometry intact. */
   update(): readonly DebugRenderLine[] {
     this.assertOpen();
+    if (this.clearOnError) this.localLines = [];
     const next = this.builder!(this.reader!());
     if (next.length > 262144) throw new RangeError("Debug helper exceeds the 262144 line limit.");
     const copied = next.map((line, index) => copyLine(line, `Debug helper line ${index}`));

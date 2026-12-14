@@ -1,0 +1,112 @@
+import { describe, expect, it } from "vitest";
+import { OutlineOutput } from "../../../packages/addons/src/effects/OutlineOutput";
+import {
+  ForwardPass, Geometry, MockRenderDevice, PortableShaderMaterial, ShaderLibrary, SkinnedLitMaterial, Texture,
+  MaterialInstance, TexturedPBRMaterial, VertexBuffer, VertexFormat
+} from "../../../packages/rendering/src";
+
+describe("R187-695 animated inverted hull", () => {
+  it("registers a jaw bend plus lip morph over 30 frames and retires each previous pose", () => {
+    const vertices = new VertexBuffer(VertexFormat.P3N3J4W4, 3);
+    const points = [[0, 0], [0.5, 0], [0.25, 0.25]] as const;
+    points.forEach(([x, y], i) => {
+      vertices.setAttribute(i, "position", [x, y, 0]);
+      vertices.setAttribute(i, "normal", [1, 0, 0]);
+      vertices.setAttribute(i, "joints", [0, 1, 0, 0]);
+      vertices.setAttribute(i, "weights", [1 - i / 2, i / 2, 0, 0]);
+    });
+    const geometry = new Geometry(vertices);
+    const material = new SkinnedLitMaterial();
+    const output = new OutlineOutput({ width: 0.02 });
+    const morphTargets = [{ name: "smile", positions: [[0, 0, 0], [0, 0, 0], [0, 0.1, 0]],
+      normals: [[0, 0, 0], [0, 0, 0], [0, 0.4, 0]] }] as const;
+    let previous: Geometry | undefined;
+    for (let frame = 0; frame < 30; frame++) {
+      const angle = (frame + 1) / 30;
+      const t = Math.sin(angle * Math.PI);
+      const c = Math.cos(angle), s = Math.sin(angle);
+      const matrices = new Float32Array([1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1, c,s,0,0, -s,c,0,0, 0,0,1,0, 0,0,0,1]);
+      const shells = output.items([{ geometry, material, morphTargets, morphWeights: [t], skinning: { jointCount: 2, matrices } }]);
+      expect(shells).toHaveLength(1);
+      const shell = shells[0]!;
+      expect(shell.skinning).toBeUndefined();
+      expect(shell.morphTargets).toBeUndefined();
+      if (previous) expect(previous.disposed).toBe(true);
+      previous = shell.geometry;
+      points.forEach(([x, y], i) => {
+        const a = 1 + (c - 1) * i / 2, b = s * i / 2;
+        const py = y + (i === 2 ? 0.1 * t : 0);
+        const normalAngle = Math.atan2(b, a) + Math.atan(i === 2 ? 0.4 * t : 0);
+        const expectedX = a * x - b * py + 0.02 * Math.cos(normalAngle);
+        const expectedY = b * x + a * py + 0.02 * Math.sin(normalAngle);
+        const actual = shell.geometry.vertexBuffer.getAttribute(i, "position");
+        // Orthographic projection at 1024 px/world unit.
+        expect(Math.hypot(actual[0]! - expectedX, actual[1]! - expectedY) * 1024).toBeLessThan(1);
+      });
+    }
+    expect(vertices.getAttribute(2, "position")).toEqual([0.25, 0.25, 0]);
+    output.dispose();
+    geometry.dispose();
+    material.dispose();
+  });
+
+  it("uses the second set of skin weights and preserves zero-weight vertices", () => {
+    const vertices = new VertexBuffer(VertexFormat.P3N3J8W8, 3);
+    for (let i = 0; i < 3; i++) {
+      vertices.setAttribute(i, "position", [i, 0, 0]);
+      vertices.setAttribute(i, "normal", [0, 1, 0]);
+      vertices.setAttribute(i, "weights1", [i ? 1 : 0, 0, 0, 0]);
+    }
+    const geometry = new Geometry(vertices);
+    const output = new OutlineOutput({ width: 0.25 });
+    const matrices = new Float32Array([1,0,0,0, 0,1,0,0, 0,0,1,0, 2,0,0,1]);
+    const skinning = { jointCount: 1, matrices, extraInfluences: true };
+    const shell = output.items([{ geometry, skinning }])[0]!;
+    expect(shell.geometry.vertexBuffer.getAttribute(0, "position")).toEqual([0, 0.25, 0]);
+    expect(shell.geometry.vertexBuffer.getAttribute(1, "position")).toEqual([3, 0.25, 0]);
+    matrices[0] = NaN;
+    expect(() => output.items([{ geometry, skinning }])).toThrow(/palette/);
+    expect(shell.geometry.disposed).toBe(false);
+    output.dispose();
+    geometry.dispose();
+  });
+
+  it("maintains world width along the inverse transpose normal", () => {
+    const geometry = Geometry.litTriangle();
+    geometry.vertexBuffer.setAttribute(0, "normal", [1, 1, 0]);
+    const output = new OutlineOutput({ width: 0.2, widthSpace: "world" });
+    const modelMatrix = [2,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1];
+    const [x, y] = output.items([{ geometry, modelMatrix }])[0]!.geometry.vertexBuffer.getAttribute(0, "position");
+    expect((x! + 0.5) * 2).toBeCloseTo(0.2 / Math.sqrt(5));
+    expect(y! + 0.5).toBeCloseTo(0.4 / Math.sqrt(5));
+    output.dispose();
+    geometry.dispose();
+  });
+
+  it("carries transformed cutout UVs and keeps source alpha separate from outline opacity", () => {
+    const geometry = Geometry.box();
+    const texture = new Texture({ width: 1, height: 1 });
+    const material = new TexturedPBRMaterial({ baseColorTexture: texture, baseColorTextureTransform: { offset: [0.25, 0] } });
+    material.setParameter("u_alphaCutoff", 0.5);
+    const instance = new MaterialInstance(material);
+    instance.setOverride("u_baseColorTextureOffset", [0.125, 0]);
+    const shaderLibrary = new ShaderLibrary();
+    const output = new OutlineOutput({ shaderLibrary, opacity: 0.1 });
+    const shell = output.items([{ geometry, material: instance }])[0]!;
+    expect(shell.geometry.vertexBuffer.getAttribute(0, "uv")[0]).toBeCloseTo(geometry.vertexBuffer.getAttribute(0, "uv")[0]! + 0.125);
+    expect(shell.material?.getParameter("u_mask")).toEqual([1, 0.5]);
+    expect(shell.material?.getParameter("u_outlineColor")).toEqual([0, 0, 0, 0.1]);
+    const device = new MockRenderDevice();
+    expect((shell.material as PortableShaderMaterial).compile(device)).toMatchObject({ ok: true });
+    device.beginFrame(2, 2);
+    new ForwardPass({ shaderLibrary, items: [shell] }).execute({ device, width: 2, height: 2 });
+    device.endFrame();
+    expect(device.drawCommands).toHaveLength(1);
+    output.dispose();
+    expect(texture.disposed).toBe(false);
+    device.dispose();
+    material.dispose();
+    texture.dispose();
+    geometry.dispose();
+  });
+});

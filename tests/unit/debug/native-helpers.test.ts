@@ -260,7 +260,7 @@ describe("alternative output source contracts", () => {
     }
   });
 
-  it("restores the prior target if stereo rendering fails and rejects alpha cutout hulls", async () => {
+  it("restores the prior target if stereo rendering fails and filters uniform alpha cutout hulls", async () => {
     const device = new MockRenderDevice();
     const previous = device.createRenderTarget({ width: 2, height: 2, format: "rgba8" });
     device.setRenderTarget(previous);
@@ -273,10 +273,10 @@ describe("alternative output source contracts", () => {
     previous.dispose();
     device.dispose();
     const geometry = Geometry.litTriangle();
-    const material = new UnlitMaterial({ alphaTest: 0.5 });
+    const material = new UnlitMaterial({ alphaTest: 0.5, color: [1, 1, 1, 0.4] });
     const strict = new OutlineOutput();
     const approximate = new OutlineOutput({ alphaMode: "geometry" });
-    expect(() => strict.items([{ geometry, material }])).toThrow(/alpha cutouts/);
+    expect(strict.items([{ geometry, material }])).toHaveLength(0);
     expect(approximate.items([{ geometry, material }])).toHaveLength(1);
     strict.dispose();
     approximate.dispose();
