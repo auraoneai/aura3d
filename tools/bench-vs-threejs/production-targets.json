@@ -1,0 +1,9 @@
+{
+  "mountMs": 500,
+  "firstFrame": { "framebuffers": 0, "renderbuffers": 0, "programs": 1, "shaders": 2 },
+  "forestDraws": 8,
+  "allocation": { "metric": "allocated-bytes-including-collected", "ratio": 2, "floorBytes": 1 },
+  "minimalCodeRatio": 2,
+  "scale": { "instances": 100000, "visibleTriangles": 10000000, "actors": 1000, "particles": 1000000 },
+  "hardware": ["apple-silicon", "windows-integrated", "windows-discrete", "android-adreno", "android-mali", "iphone-safari", "ipad-safari", "xr-headset"]
+}

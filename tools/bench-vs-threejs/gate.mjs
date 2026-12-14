@@ -12,12 +12,15 @@
 //     P7 reads only --gpu-results and refuses a software renderer; without it P7 is NO-DATA and every speed
 //     statement keeps the "software WebGL2" qualifier.
 //   - D3 (silent no-ops) comes from --extra {"silentNoOps": <n>} (the option-coverage test count).
+import ts from "typescript";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { ALL_SCENES, SCENES, computeTally, networkOf } from "./harness/tally.mjs";
 import { ARM_KEYS, THREE_R187_VERSION, auraRun, classifyRenderer, pickAuraArm } from "./shared/arms.mjs";
 import { isHarnessReadPixels } from "./shared/console.mjs";
+import { productionTargets } from "./production.mjs";
+import { evaluateAmbition } from "./ambition.mjs";
 import requiredTargets from "./required-targets.json" with { type: "json" };
 
 const REPO_ROOT = resolve(import.meta.dirname, "..", "..");
@@ -39,15 +42,29 @@ function atMost(id, title, target, measured, limit, unit, basis, detail = "") {
 
 /** Pull `mapping:` / `fidelity:` counts out of the codemod table without evaluating TypeScript. */
 export function countCodemodRows(source) {
-  const count = (field) => {
-    const out = { exact: 0, approximate: 0, none: 0, pending: 0 };
-    for (const m of source.matchAll(new RegExp(`\\b${field}:\\s*"(exact|approximate|none|pending)"\\s*[,}]`, "g"))) out[m[1]] += 1;
-    return out;
-  };
-  const byMapping = count("mapping");
-  const total = (o) => o.exact + o.approximate + o.none + o.pending;
-  const byFidelity = count("fidelity");
-  return total(byMapping) >= total(byFidelity) ? byMapping : byFidelity;
+  const file = ts.createSourceFile("mappings.ts", source, ts.ScriptTarget.Latest);
+  const arrays = [];
+  for (const statement of file.statements) {
+    if (ts.isVariableStatement(statement)) {
+      for (const declaration of statement.declarationList.declarations) {
+        if (declaration.initializer && ts.isArrayLiteralExpression(declaration.initializer)) {
+          arrays.push({ name: declaration.name.getText(file), rows: declaration.initializer.elements });
+        }
+      }
+    } else if (ts.isExpressionStatement(statement) && ts.isArrayLiteralExpression(statement.expression)) {
+      arrays.push({ rows: statement.expression.elements });
+    }
+  }
+  const table = arrays.find(a => a.name === "THREE_TO_A3D_MAPPINGS") ?? arrays[0];
+  const out = { exact: 0, approximate: 0, none: 0, pending: 0 };
+  for (const row of table?.rows ?? []) {
+    const field = key => ts.isObjectLiteralExpression(row) && row.properties.find(
+      p => ts.isPropertyAssignment(p) && p.name.text === key);
+    const label = field("mapping") || field("fidelity");
+    const value = label && ts.isStringLiteral(label.initializer) ? label.initializer.text : "pending";
+    out[Object.hasOwn(out, value) ? value : "pending"]++;
+  }
+  return out;
 }
 
 /** Partial and experimental labels remain open until the capability is resolved. */
@@ -253,7 +270,7 @@ export function evaluateGate({ results, statics, gpuResults = null, candidate = 
   if (mappingsSource === null) out.push(result("M1", "Codemod rows approximate / none / pending", "<= 100 / <= 20 / 0", "NO-DATA", null, "mappings file not found", "source"));
   else {
     const c = countCodemodRows(mappingsSource);
-    out.push(result("M1", "Codemod rows approximate / none / pending", "<= 100 / <= 20 / 0", c.approximate <= 100 && c.none <= 20 && c.pending === 0 ? "PASS" : "FAIL", `${c.approximate} / ${c.none} / ${c.pending}`, `exact ${c.exact}`, "source"));
+    out.push(result("M1", "Codemod rows approximate / none / pending", "<= 100 / <= 20 / 0", c.exact + c.approximate + c.none + c.pending === 0 ? "NO-DATA" : c.approximate <= 100 && c.none <= 20 && c.pending === 0 ? "PASS" : "FAIL", `${c.approximate} / ${c.none} / ${c.pending}`, `exact ${c.exact}`, "source"));
   }
 
   const { tally, rows, totalRows } = computeTally(results, statics);
@@ -276,6 +293,9 @@ export function evaluateGate({ results, statics, gpuResults = null, candidate = 
 export function gateExitCode(targets, claims = []) {
   const byId = new Map(targets.map((t) => [t.id, t]));
   const failures = requiredTargets.filter((id) => byId.get(id)?.status !== "PASS");
+  for (const { id } of targets) {
+    if (byId.has(id) && targets.filter(t => t.id === id).length > 1 && !failures.includes(id)) failures.push(id);
+  }
   for (const id of claims) {
     if (!byId.has(id)) failures.push(`${id} (unknown target)`);
     else if (byId.get(id).status !== "PASS" && !failures.includes(id)) failures.push(id);
@@ -329,6 +349,7 @@ export function main(argv) {
   }
   let report;
   try {
+    const extra = args.extra ? readJson(resolve(args.extra)) : {};
     report = evaluateGate({
       results: readJson(resolve(args.results)),
       statics: readJson(resolve(args.static)),
@@ -336,15 +357,22 @@ export function main(argv) {
       candidate: args.candidate ?? null,
       auditMarkdown: readIfExists(resolve(args.audit ?? `${REPO_ROOT}/docs/comparisons/aura3d-capability-audit.md`)),
       mappingsSource: readIfExists(resolve(args.mappings ?? `${REPO_ROOT}/packages/aura3d-cli/src/migrate-three/mappings.ts`)),
-      extra: args.extra ? readJson(resolve(args.extra)) : {}
+      extra
     });
+    report.candidate = args.candidate ?? null;
+    report.production = productionTargets(args.candidate, extra.production);
+    report.ambition = evaluateAmbition({ candidate: args.candidate, evidence: extra.ambition });
   } catch (error) {
     console.error(`bench gate: ${error.message}`);
     return 2;
   }
-  const claims = parseClaims(args.claim, report.targets);
-  const { code, failures } = gateExitCode(report.targets, claims);
-  console.log(formatReport(report, claims));
+  const mandatory = [...report.targets, ...report.production];
+  const outcomes = [...mandatory, ...report.ambition.rows];
+  const claims = parseClaims(args.claim, outcomes);
+  // Named competitive claims can add criteria but never remove production requirements.
+  const { code, failures } = gateExitCode(outcomes, [...new Set([...claims, ...report.production.map(t => t.id)])]);
+  console.log(formatReport({ ...report, targets: mandatory }, claims));
+  for (const row of report.ambition.rows) console.log(row.id, row.status, row.title, row.detail);
   if (args.json) writeFileSync(resolve(args.json), JSON.stringify({ ...report, claims, failures, exit: code }, null, 2));
   console.log(code === 0 ? "\nGATE OK" : `\nGATE FAILED: ${failures.join(", ")}`);
   return code;

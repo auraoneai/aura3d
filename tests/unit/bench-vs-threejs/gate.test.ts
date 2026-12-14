@@ -3,6 +3,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { productionTargets } from "../../../tools/bench-vs-threejs/production.mjs";
 import { THREE_TO_A3D_MAPPINGS } from "../../../packages/aura3d-cli/src/migrate-three/mappings";
 import { countCodemodRows, countUnresolvedAuditRows, evaluateGate, formatReport, gateExitCode, parseClaims } from "../../../tools/bench-vs-threejs/gate.mjs";
 import { computeTally, networkOf, verdict } from "../../../tools/bench-vs-threejs/harness/tally.mjs";
@@ -63,6 +64,40 @@ function passingFixture(auraKey = "aura-auto", renderer = SWIFTSHADER): { result
   apps["shader-water/three"].scene = { loc: 100, tokens: 2000, distinctModules: 2, distinctSymbols: 10 };
   return { results: { env: { renderer }, installed: { ...installed }, scenes }, statics: { apps, gitSha: CANDIDATE } };
 }
+
+function productionFixture() {
+  const hash = "f".repeat(64);
+  const arm = { workloadSha256: hash, triangles: 100, draws: 8, bytes: 256, js: 100, wasm: 0 };
+  const pair = { aura: { ...arm }, three: { ...arm } };
+  const curve = [100, 10_000_000].map(size => ({size, medianMs: 1, p95Ms: 2, p99Ms: 3, rawSha256: hash}));
+  const webgl2 = Object.fromEntries(SCENES.map(scene => [scene, "pass"]));
+  return {
+    candidate: CANDIDATE, comparator: "0.187.0", lockfileSha256: hash, tarballSetSha256: hash,
+    mountMs: 500, firstFrame: { framebuffers: 0, renderbuffers: 0, programs: 1, shaders: 2 },
+    forest: { ...pair, pixelsMatched: true }, allocation: { ...pair, metric: "allocated-bytes-including-collected" },
+    download: pair, scale: { instances: curve, visibleTriangles: curve, actors: curve, particles: curve },
+    hardware: ["apple-silicon", "windows-integrated", "windows-discrete", "android-adreno", "android-mali",
+      "iphone-safari", "ipad-safari", "xr-headset"].map(cell => ({
+      cell, candidate: CANDIDATE, renderer: GPU, physical: true, rawSha256: hash,
+      os: "fixture", driver: "fixture", browser: "fixture", thermalState: "nominal",
+      webgpuAvailable: true, webgpu: webgl2, webgl2, trackedEyes: 2, session: "immersive-vr", passed: true
+    }))
+  };
+}
+
+it("keeps production constraints independent of benchmark claims", () => {
+  const data = productionFixture();
+  const failed = () => productionTargets(CANDIDATE, data).filter((row: any) => row.status !== "PASS").map((row: any) => row.id);
+  expect(failed()).toEqual([]);
+  data.hardware[0]!.renderer = SWIFTSHADER;
+  data.forest.aura.draws = 9;
+  data.firstFrame.framebuffers = 1;
+  data.allocation.metric = "live-heap";
+  data.mountMs = 501;
+  expect(failed()).toEqual(["mount", "resources", "forest", "allocation", "devices"]);
+  data.candidate = "0".repeat(40);
+  expect(failed()).toHaveLength(7);
+});
 
 const auditOk = "| Capability | Label | Code | Evidence |\n|---|---|---|---|\n| `createAuraApp` | shipped | x | y |\n";
 const mappingsOk = 'export const T = [\n { construct: "A", mapping: "exact", note: "" },\n { construct: "B", mapping: "approximate", note: "" },\n];\n';
@@ -409,7 +444,12 @@ describe("bench gate: T1 and exit codes", () => {
       const gate = join(REPO, "tools/bench-vs-threejs/gate.mjs");
       const common = [gate, "--candidate", CANDIDATE, "--results", join(dir, "results.json"), "--static", join(dir, "static.json"), "--extra", join(dir, "extra.json"), "--audit", join(dir, "audit.md"), "--mappings", join(dir, "mappings.ts")];
       const complete = [...common, "--gpu-results", join(dir, "gpu.json")];
+      const noProduction = spawnSync("node", [...complete, "--claim", "P1"], { encoding: "utf8" });
+      expect(noProduction.status).toBe(1);
+      expect(noProduction.stdout).toContain("GATE FAILED: mount");
+      writeFileSync(join(dir, "extra.json"), JSON.stringify({ ...extra, production: productionFixture() }));
       expect(spawnSync("node", [...complete, "--claim", "P1"], { encoding: "utf8" }).status).toBe(0);
+      expect(spawnSync("node", [...complete, "--claim", "W1"], { encoding: "utf8" }).status).toBe(1);
       const failed = spawnSync("node", [...common, "--claim", "P1"], { encoding: "utf8" });
       expect(failed.status).toBe(1);
       expect(failed.stdout).toContain("GATE FAILED: P7");
