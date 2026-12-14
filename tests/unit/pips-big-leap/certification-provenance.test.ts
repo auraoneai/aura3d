@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { game } from "@aura3d/engine";
 import { describe, expect, it, vi } from "vitest";
-import { assets } from "../../../apps/showcase-pips-big-leap/src/aura-assets";
+import { unmountedAssetRecords } from "../../../apps/showcase-pips-big-leap/src/aura-assets";
 import { certifyWorld } from "../../../apps/showcase-pips-big-leap/src/game/certify";
 import { WORLD_IDS } from "../../../apps/showcase-pips-big-leap/src/game/looks";
 import { deriveWorldMotion } from "../../../apps/showcase-pips-big-leap/src/game/motion";
@@ -37,7 +37,7 @@ describe("pips-big-leap certification provenance", () => {
   it("reports the unmounted backdrop for every shipped world and look", () => {
     for (const id of WORLD_IDS) {
       const spec = worldSpec(id);
-      const backdrop = assets.backdrop[spec.backdrops[0]?.asset ?? "verdant"];
+      const backdrop = unmountedAssetRecords.backdrop[spec.backdrops[0]?.asset ?? "verdant"];
       for (const look of ["diorama", "original"] as const) {
         const built = buildWorld(spec, { look });
         const scene = JSON.stringify(built.scene.toJSON());
@@ -67,7 +67,7 @@ describe("pips-big-leap certification provenance", () => {
     expect(cert.level).toBeUndefined();
     expect(cert.geometry).toBeNull();
     expect(cert.presentation).toBeNull();
-    expect(cert.notes.join(" ")).toContain(assets.backdrop.verdant.id);
+    expect(cert.notes.join(" ")).toContain(unmountedAssetRecords.backdrop.verdant.id);
     expect(cert.notes.join(" ")).toMatch(/not mounted/i);
     expect(cert.error).toMatch(/overlay-validated/i);
   });
@@ -126,7 +126,7 @@ describe("pips-big-leap certification provenance", () => {
       .mockImplementation((input) => certifyPresentation({ ...withHypotheticalProof(input), presentation: input.presentation }));
     try {
       const cert = certifyWorld(spec, deriveWorldMotion(spec));
-      const blocker = `platformer:retained-proof:blocker:world-asset-not-mounted:${assets.backdrop.verdant.id}`;
+      const blocker = `platformer:retained-proof:blocker:world-asset-not-mounted:${unmountedAssetRecords.backdrop.verdant.id}`;
       expect(helper).toHaveBeenCalledTimes(1);
       expect(geometry).toHaveBeenCalledTimes(1);
       expect(presentation).toHaveBeenCalledTimes(1);
