@@ -669,6 +669,7 @@ export type { ShaderVariantDescriptor } from "./ShaderLibrary";
 export { MAX_UNIFORM_SKINNING_JOINTS, SHADER_CHUNKS, validateShaderChunks } from "./ShaderChunks";
 export type { ShaderChunk } from "./ShaderChunks";
 export { A3D_AUTHOR_GLSL_CHUNKS, A3D_AUTHOR_GLSL_CHUNK_NAMES, type A3dAuthorGlslChunk } from "./shaders/chunks/author";
+export { A3D_AUTHOR_WGSL_CHUNKS, A3D_SCENE_WGSL, A3D_SHADOW_WGSL } from "./shaders/chunks/author/shadow.wgsl";
 
 export { DEFAULT_RENDER_STATE, Material, validateRenderState } from "./Material";
 export type {

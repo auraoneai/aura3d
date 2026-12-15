@@ -1,12 +1,12 @@
 /**
  * WGSL halves of the `material.custom` author lighting chunks (`a3d_scene`, `a3d_shadow`, `a3d_lights`, `a3d_ibl`), for the hand-written
- * WebGPU twins of ports whose GLSL includes them (Craterline GP). Each function is the GLSL chunk in
- * packages/rendering/src/shaders/chunks/author/{shadow,lights,ibl}.glsl.ts line for line, over the same forward-pass bindings
+ * WebGPU twins of ports whose GLSL includes them (Craterline GP). `a3d_shadow` is the engine's own WGSL chunk
+ * (`#include <a3d_shadow>`); the others are the GLSL chunks in packages/rendering/src/shaders/chunks/author/{lights,ibl}.glsl.ts
+ * line for line, over the same forward-pass bindings
  * (`aura.u_a3d*`, `aura.u_shadowMap*`, `aura.u_lightCount` / `aura.u_lightData`). WebGL2 never reads these: it keeps drawing
  * the GLSL, so its pixels are unchanged.
  *
  * Differences, all inherent to WebGPU:
- *   - The shadow-map tap flips v (WebGPU textures have a top-left origin), as the other shadowed twins do.
  *   - `a3dDirect` reads the packed direct lights only (up to 16, `u_lightData`). A scene with more than 16 direct lights
  *     switches the GLSL to the clustered lists (`u_cluster*` textures), which this chunk does not read; the ports that use
  *     it carry at most seven lights, so the clustered branch never runs for them.
@@ -30,40 +30,14 @@ fn a3dSceneFog(color: vec3<f32>, viewDistance: f32) -> vec3<f32> {
 }
 `;
 
-/** `a3d_shadow`: `a3dSunShadow` / `a3dSunShadowAuto` over the key light's shadow map (requires WGSL_A3D_SCENE). */
+/**
+ * `a3d_shadow`: the engine's WGSL author chunk (`@aura3d/rendering` `A3D_SHADOW_WGSL`), pulled in by `#include` when
+ * `material.custom` bakes the WGSL stage: `a3dSunShadow` / `a3dSunShadowAuto` / `a3dSunShadowPx` over the key light's
+ * shadow map, with the same contact hardening as the built-in lit programs when the sun's map carries it. Needs no other
+ * chunk; place it on its own line.
+ */
 export const WGSL_A3D_SHADOW = /* wgsl */ `
-fn a3dSunShadow(worldPosition: vec3<f32>, normal: vec3<f32>, toLight: vec3<f32>) -> f32 {
-  if (aura.u_shadowMapEnabled < 0.5) { return 1.0; }
-  let receiverNormal = normal / max(length(normal), 0.0001);
-  let receiverLightDirection = toLight / max(length(toLight), 0.0001);
-  let lightPosition = aura.u_shadowMapMatrix * vec4<f32>(worldPosition + receiverNormal * aura.u_shadowMapNormalBias, 1.0);
-  let projected = lightPosition.xyz / max(lightPosition.w, 0.0001);
-  let uv = projected.xy * 0.5 + vec2<f32>(0.5);
-  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) { return 1.0; }
-  let normalDotLight = clamp(abs(dot(receiverNormal, receiverLightDirection)), 0.0, 1.0);
-  let slopeTangent = min(sqrt(max(1.0 - normalDotLight * normalDotLight, 0.0)) / max(normalDotLight, 0.05), 8.0);
-  let slopeTexelBias = slopeTangent * aura.u_shadowMapSlopeBias * max(aura.u_shadowMapTexelSize.x, aura.u_shadowMapTexelSize.y);
-  let projectedDepth = clamp(projected.z * 0.5 + 0.5, 0.0, 1.0);
-  var shadowed = 0.0;
-  var totalWeight = 0.0;
-  let sampleCount = clamp(i32(aura.u_shadowPcfSampleCount), 1, 32);
-  for (var i = 0; i < 32; i = i + 1) {
-    if (i >= sampleCount) { break; }
-    let sampleData = aura.u_shadowPcfSamples[u32(i)];
-    let weight = max(sampleData.z, 0.0);
-    let tapOffset = sampleData.xy * aura.u_shadowMapTexelSize;
-    let storedDepth = textureSampleLevel(u_shadowMapTextureTexture, u_shadowMapTextureSampler, vec2<f32>(uv.x + tapOffset.x, 1.0 - uv.y - tapOffset.y), 0.0).r;
-    let sampleTexelDistance = max(1.0, length(sampleData.xy));
-    let receiverDepth = projectedDepth - aura.u_shadowMapBias - slopeTexelBias * sampleTexelDistance;
-    shadowed = shadowed + select(0.0, 1.0, receiverDepth > storedDepth) * weight;
-    totalWeight = totalWeight + weight;
-  }
-  let occlusion = select(0.0, shadowed / totalWeight, totalWeight > 0.0);
-  return mix(1.0, 1.0 - occlusion, clamp(aura.u_shadowMapStrength, 0.0, 1.0));
-}
-fn a3dSunShadowAuto(worldPosition: vec3<f32>, normal: vec3<f32>) -> f32 {
-  return a3dSunShadow(worldPosition, normal, aura.u_a3dSunDirection);
-}
+#include <a3d_shadow>
 `;
 
 /** `a3d_lights`: `a3dDirectLight` and the 5-argument `a3dDirect` over the packed direct lights (requires WGSL_A3D_SHADOW). */
