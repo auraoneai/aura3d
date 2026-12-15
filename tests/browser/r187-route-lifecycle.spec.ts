@@ -63,7 +63,7 @@ async function firstInput(page: Page, canvas: number) {
   return "drag, enter, space, right";
 }
 
-async function runCycle(page: Page, info: TestInfo, route: RouteEntry, cycle: number, record: Record<string, unknown>) {
+async function runCycle(page: Page, info: TestInfo, route: RouteEntry, cycle: number, record: Record<string, unknown>, startupFailure: Promise<string>) {
   const autoplay = (route.kind === "game" || route.kind === "example") && cycle % 2 === 1;
   const url = routeUrl(route, autoplay, cycle);
   Object.assign(record, { cycle, url, autoplay, capturedAt: new Date().toISOString() });
@@ -92,7 +92,12 @@ async function runCycle(page: Page, info: TestInfo, route: RouteEntry, cycle: nu
     expect(comparison.litPixels).toBeGreaterThan(0);
     expect(comparison.differing).toBe(0);
   }
-  const ready = await waitForPresentation(page, route.kind, route.source === "/apps/showcase-bunker-zero/");
+  // A missing module can prevent the app from installing its ready marker.
+  // Surface the first browser failure immediately, preserving the full error log.
+  const ready = await Promise.race([
+    waitForPresentation(page, route.kind, route.source === "/apps/showcase-bunker-zero/"),
+    startupFailure.then(message => { throw new Error("Route failed before first frame: " + message); })
+  ]);
   record.ready = ready;
   const initial = await capture(page, ready.index, info, `cycle-${cycle}-first`);
   record.initial = initial.receipt;
@@ -195,12 +200,18 @@ test.describe("r187 WP18 route lifecycle", () => {
           const page = await context.newPage();
           const record: Record<string, unknown> = {};
           runs.push(record);
-          page.on("pageerror", (error) => errors.push(error.message));
-          page.on("console", (event) => { if (event.type() === "error") errors.push(event.text()); });
-          page.on("requestfailed", (request) => errors.push(`${request.failure()?.errorText} ${request.url()}`));
-          page.on("response", (response) => { if (response.status() >= 400) errors.push(`${response.status()} ${response.url()}`); });
+          const startupFailure = new Promise<string>(resolve => {
+            const report = (message: string) => {
+              errors.push(message);
+              resolve(message);
+            };
+            page.on("pageerror", error => report(error.message));
+            page.on("console", event => { if (event.type() === "error") report(event.text()); });
+            page.on("requestfailed", request => report(`${request.failure()?.errorText} ${request.url()}`));
+            page.on("response", response => { if (response.status() >= 400) report(`${response.status()} ${response.url()}`); });
+          });
           try {
-            await runCycle(page, info, route, cycle, record);
+            await runCycle(page, info, route, cycle, record, startupFailure);
           } finally {
             await page.close();
             record.closed = page.isClosed();
