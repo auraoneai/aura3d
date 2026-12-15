@@ -370,11 +370,11 @@
         },
         {
           "path": "packages/engine/src/agent-api/camera/rigs/orbit.ts",
-          "sha256": "8b622c1c3c1ccfb0cd6c1c74e47cdfef5ea772883b2cb7f42e2b303a7ae4699d"
+          "sha256": "03994b299b4ef5961904fbb5ca621ddee7128dc8e4d47fee695f87ec8ab978f8"
         },
         {
           "path": "packages/engine/src/public/index.ts",
-          "sha256": "1ce157b9f8d011ca950ba64bc4bc2ef5b0ea4c954985b5c3e5e18b20b7e96340"
+          "sha256": "ec0c645ff573f4140571edb14217f1571e0d9486277a59f6c083e66110030ad6"
         },
         {
           "path": "packages/input/src/index.ts",
@@ -2990,7 +2990,7 @@
       },
       "source": {
         "path": "apps/showcase-dot-dash-3d/src/main.ts",
-        "sha256": "a3d065a226250d2b7365836d08b01f5a5810060f133c6f89b8f3433facfe08f1"
+        "sha256": "60ac27423c124e17afdc0090ee1390d531cb33ec387f43ee42cb75a044f736e1"
       },
       "sourceDependencies": [
         {
@@ -3684,7 +3684,7 @@
       },
       "source": {
         "path": "examples/heatsink-port/main.ts",
-        "sha256": "bcd0c9befb8d8273cea908160a55cf2a7b1a7587ffda64989edb69d122005bb4"
+        "sha256": "9e6f21a552754d2f837cc9dcb042ca28feaaf2e2049595be332d752e65723152"
       },
       "sourceDependencies": [
         {
@@ -3792,7 +3792,7 @@
         },
         {
           "path": "examples/heatsink-port/main.ts",
-          "sha256": "bcd0c9befb8d8273cea908160a55cf2a7b1a7587ffda64989edb69d122005bb4"
+          "sha256": "9e6f21a552754d2f837cc9dcb042ca28feaaf2e2049595be332d752e65723152"
         },
         {
           "path": "examples/heatsink-port/world.ts",
@@ -3887,7 +3887,7 @@
       },
       "source": {
         "path": "examples/drift-and-deliver-port/main.ts",
-        "sha256": "41ee9f7316726a8489dfecf692f2693a15caa7fd0256377534d70ec697d1796e"
+        "sha256": "0a3b1718fcdcac270b2a9e084eece9b53f738fd28f5c1f6d0cc32a10415e68be"
       },
       "sourceDependencies": [
         {
@@ -3988,7 +3988,7 @@
         },
         {
           "path": "examples/drift-and-deliver-port/main.ts",
-          "sha256": "41ee9f7316726a8489dfecf692f2693a15caa7fd0256377534d70ec697d1796e"
+          "sha256": "0a3b1718fcdcac270b2a9e084eece9b53f738fd28f5c1f6d0cc32a10415e68be"
         },
         {
           "path": "examples/drift-and-deliver-port/chase.ts",
@@ -4271,7 +4271,7 @@
       },
       "source": {
         "path": "examples/kid-goku-beyond-the-clouds-port/main.ts",
-        "sha256": "86e3f5a0cec799a493ff50794e75a754b67ef95d1aac684654157ab9b390293e"
+        "sha256": "67e1d4a5b9eee06eb40730d2af62488cdf1f7d8d57a9c95f9d05590b3c669a4b"
       },
       "sourceDependencies": [
         {
@@ -4393,7 +4393,7 @@
         },
         {
           "path": "examples/kid-goku-beyond-the-clouds-port/main.ts",
-          "sha256": "86e3f5a0cec799a493ff50794e75a754b67ef95d1aac684654157ab9b390293e"
+          "sha256": "67e1d4a5b9eee06eb40730d2af62488cdf1f7d8d57a9c95f9d05590b3c669a4b"
         },
         {
           "path": "examples/kid-goku-beyond-the-clouds-port/world.ts",
@@ -6667,7 +6667,7 @@
       },
       "source": {
         "path": "apps/showcase-number-surge/src/main.ts",
-        "sha256": "35df51fda34003d04ec2cd78ad6272f3ff7538089ac14653afbaa3e509f755f7"
+        "sha256": "7f3cc4e0478c39c89b47b246eed1df101c19b6585983a5f23b9dc44f4afd34ab"
       },
       "sourceDependencies": [
         {
