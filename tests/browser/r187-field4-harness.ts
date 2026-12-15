@@ -33,11 +33,11 @@ async function run(backend: Backend, positions: Position[]) {
       await app.stepAsync(1 / 60);
       const stats = app.lighting!.diagnostics();
       const local = stats.shadows.find(row => row.light === "local-0");
-      const faces = (local as { faceDrawCounts?: readonly number[] } | undefined)?.faceDrawCounts;
+      const faces = local?.faceDrawCounts;
       if (!local?.sampled || !faces || !stats.shadowUpdates?.autoUpdate) throw new Error(JSON.stringify(stats));
       const { drawCalls, errors } = app.diagnostics();
       if (errors.length || stats.droppedFeatures.length) throw new Error(JSON.stringify([errors, stats.droppedFeatures]));
-      return { faces, drawCalls };
+      return { faces, drawCalls, reused: local.reused, reuses: stats.shadowUpdates.reuses };
     };
     const frames = [];
     for (const position of positions) {

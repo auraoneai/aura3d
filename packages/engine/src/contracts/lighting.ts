@@ -50,7 +50,7 @@ export interface AuraLightingOptions { readonly model?: AuraLightingModel; reado
    * `app.lighting?.requestShadowUpdate?.()` is called. Use it for a scene whose casters do not move. Moving a shadow light
    * redraws the maps by itself (they would be wrong for the light's new position); moving a caster does not. A sun
    * without a `shadow.fit` box follows the camera, so its maps are also redrawn whenever the camera moves; give the sun
-   * a `fit` box to keep them while the camera orbits. Default `true` (redraw every frame). Change it later with
+   * a `fit` box to keep them while the camera orbits. Default `true` (automatically update changed local shadows). Change it later with
    * `app.lighting.setShadowAutoUpdate`.
    *
    * @example
@@ -200,6 +200,10 @@ export interface AuraLightingDiagnostics {
   }; readonly source: string; readonly faceSize: number; readonly mipCount: number; readonly format: string; readonly shBound: boolean; readonly backgroundDrawn: boolean; readonly pmremGpuMs: number | null };
   /** Sun row: `cascadeCount` fitted this frame and `skippedCascades` (indices allocated but not redrawn, PRD-2 WP-7). */
   readonly shadows: readonly { readonly light: string; readonly filter: string;
+    /** Local submissions in +X, -X, +Y, -Y, +Z, -Z order, or one entry for a spot. */
+    readonly faceDrawCounts?: readonly number[];
+    /** True when a local light retained its depth tiles without clearing or submitting them. */
+    readonly reused?: boolean;
     readonly filterVersion?: "6.1";
     /** Maximum depth comparisons per lookup, including any blocker search. */
     readonly taps?: number;
@@ -235,7 +239,7 @@ export interface AuraLightingDiagnostics {
   /**
    * Shadow map update counters of the renderer since it first drew shadows: `autoUpdate` is the mode of the last
    * shadowed frame, `renders` the frames that drew the shadow maps and `reuses` the frames that kept the maps of an
-   * earlier frame and drew no caster (`lighting.shadowAutoUpdate: false`). Absent before the first shadowed frame.
+   * earlier frame and drew no caster, including automatic local reuse. Absent before the first shadowed frame.
    *
    * @example
    * import { createAuraApp, scene } from "@aura3d/engine";

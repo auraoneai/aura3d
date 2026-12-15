@@ -1,7 +1,7 @@
 /**
  * Shadow map update policy (three.js `renderer.shadowMap.autoUpdate` / `needsUpdate`).
  *
- * By default the shadow bridge redraws every shadow map each frame. A source that carries
+ * Automatic updates retain unchanged rigid local shadow maps. A source that carries
  * `shadow.prd02ShadowUpdate = { autoUpdate: false, version }` keeps the maps of the last rendered frame: the bridge
  * returns the same textures and light matrices without drawing a caster, until `version` changes (the app asked for
  * an update) or the frame no longer matches what was drawn (see `frozenShadowKey`).
@@ -14,7 +14,7 @@ import type { Prd02BridgedShadowFrame } from "./Prd02ShadowBridge";
 /** The update request a render source carries on `shadow.prd02ShadowUpdate`. */
 export interface ShadowUpdateRequest {
   readonly targets?: Readonly<Record<string, number>>;
-  /** `false` keeps the last rendered shadow maps. `true` (or no request) redraws them every frame. */
+  /** `false` keeps the last rendered shadow maps. `true` (or no request) tracks local caster changes. */
   readonly autoUpdate: boolean;
   /** Bumped by the app to ask for one redraw while `autoUpdate` is false. */
   readonly version: number;
@@ -22,7 +22,7 @@ export interface ShadowUpdateRequest {
 
 /** Shadow map draws and reuses of a device since it first rendered shadows. */
 export interface ShadowUpdateStats {
-  /** Whether the last shadowed frame redraws its maps every frame. */
+  /** Whether the last shadowed frame used automatic updates. */
   readonly autoUpdate: boolean;
   /** Frames that drew the shadow maps. */
   readonly renders: number;
@@ -125,6 +125,8 @@ export function recordShadowRender(
   const entry = stats.get(device) ?? { autoUpdate: true, renders: 0, reuses: 0 };
   entry.autoUpdate = request === undefined;
   if (!reused) entry.renders += 1;
+  // Explicit freezes are counted by reusableShadowFrame on lookup.
+  else if (!request) entry.reuses += 1;
   stats.set(device, entry);
   if (request) frozenFrames.set(device, { key, version: request.version, system, result, frame, localLights: [...localLights] });
   else frozenFrames.delete(device);

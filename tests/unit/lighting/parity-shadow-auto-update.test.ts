@@ -45,13 +45,13 @@ function camera(x = 0): PerspectiveCamera {
 }
 const caster = (x = 0): RenderItem => ({ geometry: Geometry.triangle(), modelMatrix: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, 0, 0, 1], label: "caster" }) as unknown as RenderItem;
 
-interface FrameOptions { readonly update?: { autoUpdate: boolean; version: number }; readonly fit?: typeof FIT; readonly cameraX?: number; readonly casterX?: number; readonly lights?: readonly CollectedLight[] }
+interface FrameOptions { readonly item?: RenderItem; readonly update?: { autoUpdate: boolean; version: number }; readonly fit?: typeof FIT; readonly cameraX?: number; readonly casterX?: number; readonly lights?: readonly CollectedLight[] }
 
 /** Runs one bridge frame on `device` and returns the map and how many draws the frame submitted. */
 function frame(device: MockRenderDevice, options: FrameOptions = {}) {
   const source = { shadow: { enabled: true, prd02Shadows: shadows(options.fit), ...(options.update ? { prd02ShadowUpdate: options.update } : {}) }, collectedLights: options.lights ?? [sunLight()] } as never;
   device.beginFrame(256, 256);
-  const map = executePrd02BridgedShadowMap({ device, source, items: [caster(options.casterX)], camera: camera(options.cameraX), flags: FLAGS_ON });
+  const map = executePrd02BridgedShadowMap({ device, source, items: [options.item ?? caster(options.casterX)], camera: camera(options.cameraX), flags: FLAGS_ON });
   const draws = device.getDiagnostics().drawCalls;
   device.endFrame();
   return { map: map!, draws, reason: prd02ShadowBridgeReason(device) };
@@ -186,6 +186,27 @@ describe("shadow bridge: autoUpdate false keeps the shadow maps", () => {
     const redrawn = frame(device, { update: frozen(), lights: [second] });
     expect(redrawn.draws).toBe(drawn.draws);
     expect(redrawn.map.localShadows!.slots.has(second)).toBe(true);
+  });
+
+  it("retains clean automatic local depth, reports the reuse and refreshes after a same-face move", () => {
+    const device = new MockRenderDevice();
+    const lamp: CollectedLight = { ...sunLight(), kind: "point", position: [0, 4, 0], range: 10, localShadow: {} };
+    const matrix = new Float32Array(identityMat4());
+    const item = { ...caster(), modelMatrix: matrix };
+    const draw = () => frame(device, { lights: [lamp], item });
+    try {
+      expect(draw().draws).toBe(1);
+      expect(draw()).toMatchObject({ draws: 0, reason: "reused" });
+      expect(prd02ShadowDiagnostics(device)?.shadows[1]).toMatchObject({
+        sampled: true, reused: true, faceDrawCounts: [0, 0, 0, 0, 0, 0]
+      });
+      matrix[12] = 0.25;
+      expect(draw()).toMatchObject({ draws: 1, reason: "rendered" });
+      expect(prd02ShadowDiagnostics(device)?.shadows[1]).toMatchObject({
+        sampled: true, reused: false, faceDrawCounts: [0, 0, 0, 1, 0, 0]
+      });
+      expect(prd02ShadowUpdateStats(device)).toEqual({ autoUpdate: true, renders: 2, reuses: 1 });
+    } finally { device.dispose(); }
   });
 
   it("turning automatic updates back on draws every frame again", () => {

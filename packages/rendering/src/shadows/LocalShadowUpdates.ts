@@ -14,7 +14,8 @@ function rigidCaster(item: RenderItem, key: ShadowCasterVariantKey): Snapshot | 
   if (key.skinning || key.morphTargets || key.instanced || key.alphaTest || key.alphaHash ||
     Object.keys(key.features).length || item.skinning || item.shadowGeometry || item.instanceCount !== undefined ||
     item.onBeforeShadow || item.onAfterShadow || item.globalClipping || item.materialClipping || item.inheritedClipping?.length ||
-    item.conditionalLine || "multiDraw" in item || customDepthShaderKeyOf(item.material, true) ||
+    item.conditionalLine || (item as { multiDraw?: unknown }).multiDraw !== undefined ||
+    (material as { clipping?: unknown } | undefined)?.clipping != null || customDepthShaderKeyOf(item.material, true) ||
     geometry.topology !== "triangles" || material?.disposed || geometry.disposed) return;
   const positions = geometry.getAttributeBuffer("position");
   if (positions.ownership === "borrowed") return;

@@ -208,6 +208,7 @@ export class Prd02ShadowSystem {
   private lastTileCasters: (readonly RenderItem[])[] | null = null;
   private readonly pointUniforms = new Map<number, readonly [number, number, number, number]>();
   private tileDrawCounts: number[] = [];
+  private readonly reusedLocalLights = new Set<number>();
   private readonly localUpdates = new LocalShadowUpdates();
   private lastVariants: string[] = [];
   private lastDropped: string[] = [];
@@ -255,6 +256,7 @@ export class Prd02ShadowSystem {
     this.lastFits = [];
     this.lastTiles = [];
     this.tileDrawCounts = [];
+    this.reusedLocalLights.clear();
     this.pointUniforms.clear();
     this.lastSlots = null;
     this.lastAtlasSize = ATLAS_SIZE;
@@ -408,6 +410,11 @@ export class Prd02ShadowSystem {
       dirtyLights = this.localUpdates.dirty(this.device.generation, this.lastAtlasSize, this.lastTiles,
         frame.localLights ?? [], this.lastTileCasters, resolve);
     } else this.localUpdates.reset();
+    if (dirtyLights) {
+      for (const { lightIndex } of this.lastTiles) {
+        if (!dirtyLights.has(lightIndex)) this.reusedLocalLights.add(lightIndex);
+      }
+    }
     const prepared = this.prepareShadowFrame(casters, cascadeCasterLists, resolve, cameraPosition, frame.timeSeconds, skip, dirtyLights);
     let uniforms: Prd02ShadowFrameUniforms;
     try {
@@ -491,11 +498,16 @@ export class Prd02ShadowSystem {
     return this.lastFits;
   }
 
+  /** True only if the entire atlas survived this frame without clearing a tile. */
+  get reusedLocalAtlas(): boolean {
+    return this.lastTiles.length > 0 && this.lastTiles.every(t => this.reusedLocalLights.has(t.lightIndex));
+  }
+
   /** Diagnostics for the C-31 `shadows` section (observed values only). */
   diagnostics(): {
     readonly cascadeCount: number;
     readonly tiles: number;
-    readonly tileDraws: readonly { readonly lightIndex: number; readonly face: number; readonly draws: number }[];
+    readonly tileDraws: readonly { readonly lightIndex: number; readonly face: number; readonly reused: boolean; readonly draws: number }[];
     readonly localLights: number;
     readonly slots: readonly LocalShadowSlot[];
     readonly variancePassCount: number;
@@ -508,7 +520,7 @@ export class Prd02ShadowSystem {
       skippedCascades: this.lastSkippedCascades,
       cascadeCount: this.lastFits.length,
       tiles: this.lastTiles.length,
-      tileDraws: this.lastTiles.map(({ lightIndex, face }, i) => ({ lightIndex, face, draws: this.tileDrawCounts[i] ?? 0 })),
+      tileDraws: this.lastTiles.map(({ lightIndex, face }, i) => ({ lightIndex, face, reused: this.reusedLocalLights.has(lightIndex), draws: this.tileDrawCounts[i] ?? 0 })),
       variancePassCount: this.variancePassCount,
       localVariance: [...new Set(this.lastTiles.map(tile => tile.lightIndex))].map(index => this.localVariance.get(index)),
       slots: this.lastSlots ?? [],

@@ -54,6 +54,9 @@ for (const backend of ["webgl2", "webgpu"] as const) {
     for (const [i, { position, dirty, clean }] of result.frames.entries()) {
       const { expected } = cases[i]!;
       expect(dirty.faces, String(position)).toEqual(expected);
+      expect(dirty.reused, String(position)).toBe(false);
+      expect(clean.reused, String(position)).toBe(true);
+      expect(clean.reuses, String(position)).toBe(dirty.reuses + 1);
       expect(clean.faces, String(position)).toEqual([0, 0, 0, 0, 0, 0]);
       expect(dirty.drawCalls - clean.drawCalls, String(position)).toBe(expected.reduce((a, b) => a + b, 0));
     }

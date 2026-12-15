@@ -568,9 +568,10 @@ export function executePrd02BridgedShadowMap(input: Prd02BridgeInput): ForwardSh
     : undefined;
   frozenViews.delete(system);
   const rendered = (result: ForwardShadowMapOptions): ForwardShadowMapOptions => {
-    if (reused) bridgeReasons.set(input.device, "reused");
+    const kept = !!reused || (!sun && !updateRequest && system.reusedLocalAtlas);
+    if (kept) bridgeReasons.set(input.device, "reused");
     if (views) frozenViews.set(system, views);
-    recordShadowRender(input.device, system, updateRequest, frozenKey, result, { uniforms, config, system }, localLightObjects, !!reused);
+    recordShadowRender(input.device, system, updateRequest, frozenKey, result, { uniforms, config, system }, localLightObjects, kept);
     return result;
   };
   // A kept frame is sampled by later frames, whose receivers may select a cascade this frame's receivers do not.
@@ -604,7 +605,7 @@ export function executePrd02BridgedShadowMap(input: Prd02BridgeInput): ForwardSh
     if (!localShadows.rawTexture && !localShadows.texture) {
       return bail("no-local-tiles", prd02ShadowSystemDiagnostics(config, system, false));
     }
-    bridgedFrames.set(input.device, { uniforms, config, system, reused: !!reused });
+    bridgedFrames.set(input.device, { uniforms, config, system, reused: !!reused || (!updateRequest && system.reusedLocalAtlas) });
     recordPrd02ShadowDiagnostics(input.device, prd02ShadowSystemDiagnostics(config, system, true, !!reused));
     return rendered(localOnlyShadowMap(localShadows));
   }

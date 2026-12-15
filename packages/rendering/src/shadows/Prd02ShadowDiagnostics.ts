@@ -54,6 +54,7 @@ export interface Prd02ShadowDiagnostics {
     readonly sampled: boolean;
     /** Per-face submissions in +X, -X, +Y, -Y, +Z, -Z order, or one entry for a spot. */
     readonly faceDrawCounts?: readonly number[];
+    readonly reused?: boolean;
     readonly receiver?: ReturnType<typeof localReceiver>;
     readonly camera?: { readonly near?: number; readonly far?: number; readonly fov?: number; readonly width: number; readonly height: number; readonly clamped?: boolean };
     /** Sun row only: cascades fitted this frame. */
@@ -119,6 +120,7 @@ export function prd02ShadowSystemDiagnostics(
         const { code: _code, ...kernel } = localShadowFilter(light?.localShadow);
         return {
           light: `local-${i}`,
+          reused: reused || diag.tileDraws.some(tile => tile.lightIndex === index && tile.reused),
           faceDrawCounts: diag.tileDraws.filter(tile => tile.lightIndex === index).map(tile => reused ? 0 : tile.draws),
           receiver: localReceiver(light),
           ...(diag.slots[i] ? { camera: localCamera(diag.slots[i]!) } : {}),
