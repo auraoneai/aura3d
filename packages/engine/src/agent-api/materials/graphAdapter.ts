@@ -21,7 +21,7 @@ export const graphMathSources = {
 };
 
 // The linker accepts only immutable parser output with an explicit source dialect.
-export function parseFragment(source: string, file: string, dialect: "glsl" | "shadertoy") {
+export function parseFragment(source: string, file: string, dialect: "glsl" | "shadertoy"): ReturnType<typeof readGlslAst> & { readonly dialect: "glsl" | "shadertoy" } {
   const ast = { ...readGlslAst(source, file), dialect };
   const pending: object[] = [ast];
   while (pending.length) {
