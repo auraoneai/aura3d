@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { createFormatGlDouble } from "./parity-format-gl-double";
+import { describe, expect, it, vi } from "vitest";
 import { MockRenderDevice, createCubeCamera, type RenderItem, type RenderSource } from "../../../packages/rendering/src";
 import { multiplyPlanarMatrices } from "../../../packages/rendering/src/PlanarReflection";
 import type { CubeCameraReflectionFace } from "../../../packages/rendering/src/ReflectionProbe";
@@ -167,4 +168,34 @@ describe("createCubeCamera", () => {
     probe.dispose();
     await expect(probe.updateAsync(items)).rejects.toThrow(/is disposed/);
   });
+});
+
+it("queues all WebGL2 HDR layers synchronously, excluding self without reading pixels", () => {
+  const { device, named } = createFormatGlDouble({ extensions: ["EXT_color_buffer_float"] });
+  const programs = new MockRenderDevice();
+  // This GL double records transfers only. Use reflection for the shader and count draws separately.
+  vi.spyOn(device, "createShaderProgram").mockImplementation(shader => programs.createShaderProgram(shader));
+  const draw = vi.spyOn(device, "draw").mockImplementation(() => {});
+  const exclude = { label: "mirror" } as RenderItem;
+  const linked = { cubeCameraEnvMap: "probe" } as RenderItem;
+  const other = { label: "visible" } as RenderItem;
+  const renderer = { device, render(source: RenderSource) {
+    expect(source.renderItems).toEqual([other]);
+    return device.getDiagnostics();
+  } };
+  const camera = createCubeCamera(renderer, { name: "probe", resolution: 4, exclude });
+  try {
+    const result = camera.update([exclude, linked, other]);
+    expect(result.texture.format).toBe("rgba16f");
+    expect(result.texture.mipLevelCount).toBe(3);
+    expect(named("readPixels")).toHaveLength(0);
+    expect(draw).toHaveBeenCalledTimes(18);
+    expect(named("blitFramebuffer")).toHaveLength(18);
+    expect(named("framebufferTexture2D").filter(call => call.args[4] === 2).map(call => call.args[2]))
+      .toEqual(Array.from({ length: 6 }, (_, i) => 0x8515 + i));
+  } finally {
+    camera.dispose();
+    device.dispose();
+    programs.dispose();
+  }
 });

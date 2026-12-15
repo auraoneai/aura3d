@@ -8,6 +8,16 @@ import { getTransformNodeAccess, type StagedWorldUpdate, type TransformNodeAcces
 import * as graph from "./SceneGraphOps.js";
 import type { Quat, Vec3 } from "./MathTypes.js";
 
+/** A renderer is present on live draws. Standalone item collection has no renderer. */
+export interface SceneDrawContext {
+  readonly renderer: { readonly device: { readonly kind: string } } | null;
+  readonly object: SceneNode;
+  readonly camera: import("./Camera.js").Camera | null;
+  readonly pass: "color" | "shadow";
+  readonly group: { readonly start: number; readonly count: number; readonly materialIndex?: number } | null;
+}
+export type SceneDrawCallback = (renderer: SceneDrawContext["renderer"], node: SceneNode, context: SceneDrawContext) => void;
+
 let nextSceneNodeId = 1n;
 const sceneCloneRigKey = Symbol.for("@aura3d/scene/clone-rig");
 const sceneCloneOwnerKey = Symbol.for("@aura3d/scene/clone-owner");
@@ -166,7 +176,9 @@ export class SceneNode {
    * renderer just before the item's draw submits. `renderer` is intentionally
    * opaque here so `@aura3d/scene` does not import the rendering package.
    */
-  onBeforeRender?: (renderer: unknown, node: SceneNode) => void;
+  onBeforeRender?: SceneDrawCallback;
+  onBeforeShadow?: SceneDrawCallback;
+  onAfterShadow?: SceneDrawCallback;
   /**
    * Called by the renderer right after this node's draw has been submitted, once per draw. Use it to
    * undo what `onBeforeRender` set up, or to count draws. `renderer` is opaque here.
@@ -180,7 +192,7 @@ export class SceneNode {
    * mesh.onAfterRender = () => { draws += 1; };
    * ```
    */
-  onAfterRender?: (renderer: unknown, node: SceneNode) => void;
+  onAfterRender?: SceneDrawCallback;
   disposed = false;
   userData: Record<string, unknown> = {};
   renderable?: Renderable;
@@ -969,7 +981,7 @@ export class SceneNode {
 const sceneNodeFields = new Set<PropertyKey>([
   "id", "name", "visible", "layers", "renderOrder", "frustumCulled", "onBeforeRender",
   "disposed", "userData", "renderable", "transform", "propagateTransformDirty", "localBounds",
-  "worldBounds", "children", "parent", "onAfterRender"
+  "worldBounds", "children", "parent", "onAfterRender", "onBeforeShadow", "onAfterShadow"
 ]);
 
 const renderableFields = new Set<PropertyKey>([
@@ -1010,6 +1022,8 @@ function copyNodeState(source: SceneNode, target: SceneNode, values: Map<object,
   target.renderOrder = source.renderOrder;
   target.frustumCulled = source.frustumCulled;
   target.onBeforeRender = cloneState(source.onBeforeRender, values) as SceneNode["onBeforeRender"];
+  target.onBeforeShadow = source.onBeforeShadow;
+  target.onAfterShadow = source.onAfterShadow;
   target.onAfterRender = cloneState(source.onAfterRender, values) as SceneNode["onAfterRender"];
   getTransformNodeAccess().stageDirtyNotification(target.transform);
   target.transform.position.splice(0, 3, ...source.transform.position);

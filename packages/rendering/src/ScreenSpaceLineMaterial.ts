@@ -23,6 +23,9 @@ export interface ScreenSpaceLineMaterialOptions {
   readonly dashSize?: number;
   readonly gapSize?: number;
   readonly dashOffset?: number;
+  readonly dashScale?: number;
+  /** Use hardware sample masks for transparent and smoothed edges. Requires MSAA on WebGPU. */
+  readonly alphaToCoverage?: boolean;
   readonly renderState?: Partial<RenderState>;
 }
 
@@ -63,6 +66,12 @@ export class ScreenSpaceLineMaterial extends Material {
     if (dashSize > 0 && gapSize <= 0) {
       throw new RenderDeviceError("ScreenSpaceLineMaterial dashSize requires a positive gapSize", "INVALID_LINE_MATERIAL");
     }
+    const dashScale = options.dashScale ?? 1;
+    if (!Number.isFinite(Math.fround(dashScale)) || !(Math.fround(dashScale) > 0)) {
+      throw new RenderDeviceError("ScreenSpaceLineMaterial dashScale must be positive and finite", "INVALID_LINE_MATERIAL");
+    }
+    const coverage = options.alphaToCoverage ?? options.renderState?.alphaToCoverage ?? false;
+    if (typeof coverage !== "boolean") throw new RenderDeviceError("alphaToCoverage must be boolean", "INVALID_LINE_MATERIAL");
     const dashOffset = options.dashOffset ?? 0;
     if (!Number.isFinite(dashOffset)) throw new RenderDeviceError("ScreenSpaceLineMaterial dashOffset must be finite", "INVALID_LINE_MATERIAL");
     if (dashSize === 0 && (gapSize !== 0 || dashOffset !== 0)) {
@@ -78,7 +87,8 @@ export class ScreenSpaceLineMaterial extends Material {
       renderState: {
         cullMode: "none",
         ...(color[3] < 1 ? { blend: true, depthWrite: false } : {}),
-        ...options.renderState
+        ...options.renderState,
+        alphaToCoverage: coverage
       },
       parameters: {
         ...(program ? { u_lineTime: 0 } : {}),
@@ -92,6 +102,8 @@ export class ScreenSpaceLineMaterial extends Material {
         u_lineRoundCaps: cap === "round" ? 1 : 0,
         u_lineDashSize: dashSize,
         u_lineGapSize: gapSize,
+        u_lineDashScale: dashScale,
+        u_lineCoverage: coverage ? 1 : 0,
         u_lineDashOffset: dashOffset
       },
       requiredAttributes: ["a_position", "a_color", "a_lineStart", "a_lineEnd", "a_lineCorner", "a_lineDistance", "a_lineOtherColor", "a_lineOtherDistance"],
@@ -106,6 +118,8 @@ export class ScreenSpaceLineMaterial extends Material {
         { name: "u_lineRoundCaps", kind: "float" },
         { name: "u_lineDashSize", kind: "float" },
         { name: "u_lineGapSize", kind: "float" },
+        { name: "u_lineDashScale", kind: "float" },
+        { name: "u_lineCoverage", kind: "float" },
         { name: "u_lineDashOffset", kind: "float" }
       ]
     });

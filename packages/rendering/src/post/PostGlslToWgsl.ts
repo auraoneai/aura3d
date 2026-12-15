@@ -11,28 +11,30 @@
  *
  * Bind convention of the generated module (the one `runWebGPUFullscreenPass` uses): binding 0 is a uniform buffer
  * holding `array<vec4<f32>, N>` (`values[0]` is `[1/inputWidth, 1/inputHeight, timeSeconds, flipMask]`, `values[1]`
- * is `[outputWidth, outputHeight, 0, 0]`, each declared uniform takes one slot after them, in declaration order),
+ * is `[outputWidth, outputHeight, 0, 0]`, each vector, scalar or matrix column takes one slot after them, in declaration order),
  * binding 1 is a linear clamp sampler, and the textures the source reads follow from binding 2 in the order reported
  * by {@link PostWgslTranslation.textures}.
  *
  * Supported: scalar, vector and matrix types, arrays, `const`, user functions (including overloads and
  * `out`/`inout` parameters), `if`/`for`/`while`/`do`, the ternary operator, swizzle assignment, object-like and
  * function-like `#define`, `sampler2D` and `sampler3D` uniforms, and extra `layout(location = N) out` colours.
- * Structs, `switch`, conditional compilation and matrix or array uniforms are rejected with
+ * Structs, `switch` and conditional compilation are rejected with
  * {@link PostGlslTranslationError}, so a caller can supply hand-written WGSL for such a pass.
  */
+
+type PostUniformType = "float" | "int" | "uint" | "bool" | "vec2" | "vec3" | "vec4" | "ivec2" | "ivec3" | "ivec4" | "mat2" | "mat3" | "mat4";
 
 /** One declared uniform of a translated pass and the `vec4` slot of the uniform buffer that holds it. */
 export interface PostWgslUniform {
   readonly name: string;
-  readonly type: "float" | "int" | "uint" | "bool" | "vec2" | "vec3" | "vec4" | "ivec2" | "ivec3" | "ivec4";
+  readonly type: PostUniformType | `${PostUniformType}[${number}]`;
   readonly slot: number;
 }
 
 /** One texture a translated pass reads. `index` is the bit of the flip mask (`values[0].w`) that flips its rows. */
 export interface PostWgslTexture {
   readonly name: string;
-  readonly dimension: "2d" | "3d";
+  readonly dimension: "2d" | "3d" | "cube";
   readonly binding: number;
   /** True for the engine inputs (`u_color`, `u_depthLinear`, `u_velocity`, `u_normal`, `u_reactive`). */
   readonly builtin: boolean;
@@ -183,7 +185,7 @@ interface FunctionDecl { readonly name: string; readonly ret: string; readonly p
 interface GlobalDecl { readonly storage: "uniform" | "const" | "private" | "out"; readonly item: Declarator; readonly location?: number }
 
 const BASE_TYPES = new Set(["void", "float", "int", "uint", "bool", "vec2", "vec3", "vec4", "ivec2", "ivec3", "ivec4", "uvec2", "uvec3", "uvec4",
-  "bvec2", "bvec3", "bvec4", "mat2", "mat3", "mat4", "sampler2D", "sampler3D"]);
+  "bvec2", "bvec3", "bvec4", "mat2", "mat3", "mat4", "sampler2D", "sampler3D", "samplerCube"]);
 const PRECISIONS = new Set(["highp", "mediump", "lowp"]);
 const ASSIGN_OPS = new Set(["=", "+=", "-=", "*=", "/=", "%=", "&=", "|=", "^=", "<<=", ">>="]);
 const BINARY_LEVELS: readonly (readonly string[])[] = [["||"], ["^^"], ["&&"], ["|"], ["^"], ["&"], ["==", "!="], ["<", ">", "<=", ">="], ["<<", ">>"], ["+", "-"], ["*", "/", "%"]];
@@ -523,6 +525,7 @@ function wgslType(type: string): string {
   const matrix = matrixSize(type);
   if (matrix) return `mat${matrix}x${matrix}<f32>`;
   if (type === "sampler2D") return "texture_2d<f32>";
+  if (type === "samplerCube") return "texture_cube<f32>";
   if (type === "sampler3D") return "texture_3d<f32>";
   return fail(`type ${type} has no WGSL form`);
 }
@@ -577,8 +580,9 @@ class Emitter {
   private readonly scopes: Map<string, Sym>[] = [new Map()];
   private readonly signatures = new Map<string, Signature[]>();
   private readonly usedTextures = new Set<string>();
-  private readonly samplers = new Map<string, "2d" | "3d">();
+  private readonly samplers = new Map<string, "2d" | "3d" | "cube">();
   readonly uniforms: PostWgslUniform[] = [];
+  private nextSlot = POST_WGSL_HEADER_SLOTS;
   private readonly outputs: string[] = [];
   private currentReturn = "void";
   private temp = 0;
@@ -612,19 +616,29 @@ class Emitter {
       // A repeated engine declaration (`uniform sampler2D u_color;`, `out vec4 outColor;`) keeps the engine binding.
       if ((entry.storage === "uniform" || entry.storage === "out") && ENGINE_NAMES.has(name)) continue;
       if (entry.storage === "uniform") {
-        if (type === "sampler2D" || type === "sampler3D") {
-          this.samplers.set(name, type === "sampler3D" ? "3d" : "2d");
+        if (type === "sampler2D" || type === "sampler3D" || type === "samplerCube") {
+          this.samplers.set(name, type === "sampler3D" ? "3d" : type === "samplerCube" ? "cube" : "2d");
           global.set(name, { type, code: safeName(name), flip: `a3d_flipBit(${userTextures}u)`, assignable: false });
           userTextures += 1;
           continue;
         }
-        if (!UNIFORM_TYPES.has(type)) return fail(`uniform ${name} has type ${type}; only scalars, vectors and samplers can be uniforms`);
-        const slot = this.uniforms.length + POST_WGSL_HEADER_SLOTS;
+        const array = arrayInfo(type);
+        const base = array?.base ?? type;
+        const matrix = matrixSize(base);
+        const count = array?.size ?? 1;
+        if (!UNIFORM_TYPES.has(base) && !matrix) return fail(`unsupported uniform ${name}: ${type}`);
+        const slot = this.nextSlot;
+        this.nextSlot += count * (matrix || 1);
+        if (count < 1 || this.nextSlot > 1024) return fail(`uniform ${name} exceeds the post uniform buffer layout`);
         this.uniforms.push({ name, type: type as PostWgslUniform["type"], slot });
-        const lanes = "xyzw".slice(0, sizeOf(type));
-        const raw = `a3d_u.values[${slot}].${lanes}`;
-        const scalar = scalarOf(type);
-        const code = scalar === "float" ? raw : scalar === "bool" ? `(${raw} != 0.0)` : `${wgslType(type)}(${raw})`;
+        const lanes = "xyzw".slice(0, matrix || sizeOf(base));
+        const element = (i: number): string => {
+          const raw = (column: number) => `a3d_u.values[${slot + i * (matrix || 1) + column}].${lanes}`;
+          if (matrix) return `${wgslType(base)}(${Array.from({ length: matrix }, (_, c) => raw(c)).join(", ")})`;
+          const scalar = scalarOf(base);
+          return scalar === "float" ? raw(0) : scalar === "bool" ? `(${raw(0)} != 0.0)` : `${wgslType(base)}(${raw(0)})`;
+        };
+        const code = array ? `${wgslType(type)}(${Array.from({ length: count }, (_, i) => element(i)).join(", ")})` : element(0);
         global.set(name, { type, code, assignable: false });
       } else if (entry.storage === "out") {
         if (type !== "vec4") return fail(`colour output ${name} must be vec4`);
@@ -661,13 +675,13 @@ class Emitter {
       if (!this.usedTextures.has(name) && name !== "u_color") continue;
       textures.push({ name, dimension, binding: 2 + textures.length, builtin, index });
     }
-    const slots = this.uniforms.length + POST_WGSL_HEADER_SLOTS;
+    const slots = this.nextSlot;
     const outputCount = this.outputs.length + 1;
     const lines: string[] = [
       `struct A3dPassUniforms { values: array<vec4<f32>, ${slots}>, };`,
       "@group(0) @binding(0) var<uniform> a3d_u: A3dPassUniforms;",
       "@group(0) @binding(1) var a3d_sampler: sampler;",
-      ...textures.map((texture) => `@group(0) @binding(${texture.binding}) var ${safeName(texture.name)}: ${texture.dimension === "3d" ? "texture_3d<f32>" : "texture_2d<f32>"};`),
+      ...textures.map((texture) => `@group(0) @binding(${texture.binding}) var ${safeName(texture.name)}: ${`texture_${texture.dimension}<f32>`};`),
       "var<private> a3d_uv: vec2<f32>;",
       "var<private> a3d_fragCoord: vec4<f32>;",
       ...Array.from({ length: outputCount }, (_unused, index) => `var<private> a3d_out${index}: vec4<f32>;`),
@@ -704,7 +718,7 @@ class Emitter {
     const prologue: string[] = [];
     for (const param of decl.params) {
       const name = safeName(param.name);
-      if (param.type === "sampler2D" || param.type === "sampler3D") {
+      if (param.type === "sampler2D" || param.type === "sampler3D" || param.type === "samplerCube") {
         if (param.qualifier !== "in") return fail("a sampler parameter cannot be out or inout");
         params.push(`${name}: ${wgslType(param.type)}`, `${name}_flip: f32`);
         this.define(param.name, { type: param.type, code: name, flip: `${name}_flip`, assignable: false });
@@ -850,7 +864,7 @@ class Emitter {
       case "id": {
         const symbol = this.lookup(e.name);
         if (!symbol) return fail(`unknown identifier ${e.name}`);
-        if (symbol.type === "sampler2D" || symbol.type === "sampler3D") this.useTexture(e.name);
+        if (symbol.type === "sampler2D" || symbol.type === "sampler3D" || symbol.type === "samplerCube") this.useTexture(e.name);
         return [symbol.code, symbol.type];
       }
       case "un": {
@@ -934,6 +948,7 @@ class Emitter {
       }
       if (args.length < 2) return fail(`${name} needs a coordinate`);
       const coordinate = this.expr(args[1]!)[0];
+      if (name === "texelFetch" && sampler.type === "samplerCube") return fail("cube maps do not support texelFetch");
       if (name === "texelFetch") {
         const lod = args[2] ? this.expr(args[2])[0] : "0";
         if (is3d) return [`textureLoad(${sampler.code}, ${coordinate}, ${lod})`, "vec4"];
@@ -941,7 +956,7 @@ class Emitter {
       }
       // Explicit level 0: a post target has one mip, and an explicit level may be sampled inside control flow.
       const lod = name === "textureLod" && args[2] ? this.convert(this.expr(args[2]), "float") : "0.0";
-      const uv = is3d ? coordinate : `a3d_flipUv(${coordinate}, ${sampler.flip})`;
+      const uv = is3d || sampler.type === "samplerCube" ? coordinate : `a3d_flipUv(${coordinate}, ${sampler.flip})`;
       return [`textureSampleLevel(${sampler.code}, a3d_sampler, ${uv}, ${lod})`, "vec4"];
     }
 
@@ -954,7 +969,7 @@ class Emitter {
       if (!match) return fail(`no overload of ${name} takes ${args.length} arguments`);
       const emitted = match.decl.params.map((param, index) => {
         const arg = args[index]!;
-        if (param.type === "sampler2D" || param.type === "sampler3D") {
+        if (param.type === "sampler2D" || param.type === "sampler3D" || param.type === "samplerCube") {
           const sampler = this.sampler(arg);
           return `${sampler.code}, ${sampler.flip}`;
         }
@@ -1081,9 +1096,15 @@ export function packPostWgslUniforms(
     const value = values[uniform.name];
     if (value === undefined) continue;
     const lanes = typeof value === "number" ? [value] : typeof value === "boolean" ? [value ? 1 : 0] : value;
-    for (let lane = 0; lane < Math.min(4, lanes.length); lane += 1) {
+    const array = arrayInfo(uniform.type);
+    const base = array?.base ?? uniform.type;
+    const matrix = matrixSize(base);
+    const width = matrix || sizeOf(base);
+    const length = (array?.size ?? 1) * (matrix || 1) * width;
+    if ((array || matrix) && lanes.length !== length) throw new Error(`POSTPROCESS_UNIFORM_LENGTH:${uniform.name}:${length}`);
+    for (let lane = 0; lane < Math.min(length, lanes.length); lane += 1) {
       const scalar = lanes[lane]!;
-      data[uniform.slot * 4 + lane] = Number.isFinite(scalar) ? scalar : 0;
+      data[(uniform.slot + Math.floor(lane / width)) * 4 + lane % width] = Number.isFinite(scalar) ? scalar : 0;
     }
   }
   return data;

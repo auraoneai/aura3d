@@ -1,4 +1,5 @@
 /** Optional Gaussian splat and scalar volume rendering. */
+export { packGaussianSplatBands, unpackGaussianSplatBands, gaussianSplatOpacity, gaussianSplatBaseColor, gaussianSplatCovariance } from "./GaussianSplatUtils.js";
 export { GaussianSplatRenderer, gaussianSphericalHarmonicBasis, gaussianSplatGpuInstanceBytes, GAUSSIAN_SPLAT_DEFAULT_MAX_GPU_BYTES, GAUSSIAN_SPLAT_DEFAULT_MAX_SPLATS } from "./GaussianSplatRenderer.js";
 export type { GaussianSplatCloud, GaussianSplatRenderOptions, GaussianSplatDrawInput, GaussianSplatFrame, GaussianSplatPreparedFrame, GaussianSplatTransparentRun } from "./GaussianSplatRenderer.js";
 export { VolumeRenderer, buildVolumeTransferTable } from "./VolumeRenderer.js";

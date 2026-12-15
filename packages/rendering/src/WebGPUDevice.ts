@@ -1,3 +1,5 @@
+import { cellScale, COLOR_CELLS_WGSL } from "./post/ColorCells";
+import { stereoUniforms, type StereoComposite, STEREO_WGSL } from "./post/StereoComposite";
 import { ViewClear } from "./webgpu/ViewClear";
 import { FIRST_SHARED_UNIFORM } from "./UniformsGroup";
 import { MATERIAL_NOISE_WGSL } from "./output/materialOutput";
@@ -102,10 +104,11 @@ import type { PostDiagnosticToken } from "./renderer/PostDiagnosticsScope";
 import { registeredPostPasses, type PostPassDescriptor } from "./contracts/post";
 import { collectCustomPassTextures } from "./post/CustomPassTextures";
 import { declaredExtraOutputs, MAX_POST_PASS_EXTRA_OUTPUTS, postOutputsSkipReason, postPassOutputs } from "./post/CustomPassOutputs";
+import { postDestination } from "./post/PostDestination";
 import { postBufferSkipReason, postPassReadNames, postPassSaveNames, postPassTargetSize, resolvePostPassReads, savedPostBuffers } from "./post/PostChainBuffers";
 import type { PostWgslTranslation } from "./post/PostGlslToWgsl";
 import { notifyCustomPassDeviceChange, registerCustomPassPreparer } from "./post/CustomPassReadiness";
-import { customPassTextureView, planTranslatedCustomPassDraw, prepareTranslatedCustomPasses, resolveTranslatedCustomPass, warnCustomPassTranslation } from "./webgpu/WebGPUCustomPassTranslation";
+import { checkCustomStages, customPassTextureView, planTranslatedCustomPassDraw, prepareTranslatedCustomPasses, resolveTranslatedCustomPass, warnCustomPassTranslation } from "./webgpu/WebGPUCustomPassTranslation";
 import { parseCubeLut } from "./post/CubeLut";
 import type { LutTexture3D } from "./post/PostGraph";
 import type { FrameContributorContext } from "./contracts/frameGraph";
@@ -137,7 +140,7 @@ import { NATIVE_DOF_CA_WGSL, NATIVE_DOF_FINALIZE_WGSL, NATIVE_DOF_VIGNETTE_WGSL,
 import { WebGPUDepthOfField, nativeDofVertexColorSupported, validateWebGPUDepthOfFieldOptions, type WebGPUDepthOfFieldDraw } from "./post/WebGPUDepthOfField";
 import { resolveWebGPUSsrOptions, validateWebGPUSsrFrame, webgpuSsrCompositeUniforms, webgpuSsrTraceUniforms } from "./post/WebGPUScreenSpaceReflections";
 import { SSR_COMPOSITE_WGSL, SSR_TRACE_MSAA_WGSL, SSR_TRACE_WGSL, SSR_GUIDED_TRACE_MSAA_WGSL, SSR_GUIDED_TRACE_WGSL } from "./post/shaders/ssr.wgsl";
-import { validateNativePostEffect, type NativePostEffect } from "./post/NativeEffectShaders";
+import { nativeScreenControls, validateNativePostEffect, type NativePostEffect } from "./post/NativeEffectShaders";
 import { NATIVE_EFFECT_WGSL } from "./webgpu/NativeEffectShaders.wgsl";
 import { invertMat4, type Mat4 } from "@aura3d/scene";
 import { screenLightUniforms, type ScreenLight } from "./post/ScreenLighting";
@@ -4733,6 +4736,23 @@ export class WebGPUDevice implements RenderDevice {
     }
   }
 
+  compositeStereo(left: RenderTarget, right: RenderTarget, output: RenderTarget, options: StereoComposite): void {
+    this.assertAlive();
+    this.assertOutsideMrtSubmission();
+    this.assertOutsideGaussianSplatDraw();
+    const l = this.requireRenderTarget(left), r = this.requireRenderTarget(right), dest = this.requireRenderTarget(output);
+    const uniforms = stereoUniforms(l, r, dest, options);
+    if (!l.nativeView || !r.nativeView || !dest.nativeView || !l.nativeTexture || !r.nativeTexture || !dest.nativeTexture
+      || l.nativeTexture === dest.nativeTexture || r.nativeTexture === dest.nativeTexture) {
+      throw new RenderDeviceError("Stereo requires native eye textures and a separate output", "INVALID_RESOURCE");
+    }
+    this.flushNativeRenderTargetClear(l);
+    this.flushNativeRenderTargetClear(r);
+    this.runWebGPUFullscreenPass({ label: "webgpu-stereo", entryPoint: "stereo", fragment: STEREO_WGSL, uniforms,
+      views: [l.nativeView, r.nativeView], textureLoadBindings: true, target: dest,
+      accesses: [{ resource: l.nativeTexture, mode: "read" }, { resource: r.nativeTexture, mode: "read" }, { resource: dest.nativeTexture, mode: "write" }] });
+  }
+
   /**
    * On an opaque WebGPU canvas, copy the sampled source RGB unchanged and
    * force output alpha to one. Callers must supply final opaque RGB: this
@@ -5149,6 +5169,19 @@ export class WebGPUDevice implements RenderDevice {
    * The staging buffer is device-owned and retired on every path; abort
    * discards the result, not the target or already submitted GPU work.
    */
+  async reduceColorCells(source: RenderTarget, destination: RenderTarget): Promise<void> {
+    const scale = cellScale(source, destination);
+    const input = this.requireRenderTarget(source);
+    const target = this.requireRenderTarget(destination);
+    if (!input.nativeView || !target.nativeView) throw new Error("Native color targets required");
+    this.flushNativeRenderTargetClear(input);
+    this.runWebGPUFullscreenPass({
+      label: "webgpu-color-cells", fragment: COLOR_CELLS_WGSL, entryPoint: "cells",
+      uniforms: new Float32Array([scale, 0, 0, 0]), views: [input.nativeView], target, textureLoadBindings: true,
+      accesses: [{ resource: input.nativeTexture!, mode: "read" }, { resource: target.nativeTexture!, mode: "write" }]
+    });
+  }
+
   async readRenderTarget(options: RenderResourceReadbackOptions): Promise<Uint8Array> {
     this.assertAlive();
     throwIfWebGPUReadbackAborted(options.signal);
@@ -7754,10 +7787,10 @@ export class WebGPUDevice implements RenderDevice {
     if (!Array.isArray(effects)) throw new RenderDeviceError("Native effects must be an array", "WEBGPU_NATIVE_EFFECTS_INVALID");
     for (const effect of effects) {
       validateNativePostEffect(effect);
-      if ("texture" in effect && !effect.texture.usage.includes("sampled")) {
+      if ("texture" in effect && effect.texture && !effect.texture.usage.includes("sampled")) {
         throw new RenderDeviceError("Native effect texture requires sampled usage", "WEBGPU_SAMPLED_TEXTURE_REQUIRED", { effect: effect.kind });
       }
-      if ("texture" in effect && getRenderTargetTextureOwner(effect.texture) !== undefined && getRenderTargetTextureOwner(effect.texture) !== this) {
+      if ("texture" in effect && effect.texture && getRenderTargetTextureOwner(effect.texture) !== undefined && getRenderTargetTextureOwner(effect.texture) !== this) {
         throw new RenderDeviceError("Native effect texture belongs to another device", "FOREIGN_RESOURCE", { effect: effect.kind });
       }
     }
@@ -7812,6 +7845,7 @@ export class WebGPUDevice implements RenderDevice {
         const sourceNative = current.nativeTexture!;
         const auxiliary = effect.kind === "transition" || effect.kind === "lens-dirt"
           ? this.getNativeEffectTexture(effect.texture, effect.kind)
+          : effect.kind === "glitch" && effect.texture ? this.getNativeEffectTexture(effect.texture, effect.kind)
           : history?.read ? this.requireRenderTarget(history.read).nativeTexture! : sourceNative;
         const maskNative = mask ? this.getNativeEffectTexture(mask.texture, "mask") : sourceNative;
         if (!destination.nativeTexture || [sourceNative, auxiliary, maskNative].includes(destination.nativeTexture)) {
@@ -8325,6 +8359,15 @@ export class WebGPUDevice implements RenderDevice {
       recordPostSkipped(`POSTPROCESS_INPUT_UNAVAILABLE:${pass.id}:${input}`, diagnosticToken);
       missingInput = true;
     }
+    if (pass.vertex || pass.fragment.wgsl) {
+      const stage = checkCustomStages(this.device ?? {}, pass, () => !this.disposed && !this.contextLost);
+      const pending = `WGSL_STAGE_PENDING:${pass.id}`;
+      const failed = `WGSL_STAGE_FAILED:${pass.id}`;
+      if (stage.status === "pending") { recordPostSkipped(pending, diagnosticToken); return null; }
+      clearPostSkipped(pending, diagnosticToken);
+      if (stage.status === "failed") { recordPostSkipped(failed, diagnosticToken); return null; }
+      clearPostSkipped(failed, diagnosticToken);
+    }
     let wgsl = pass.fragment.wgsl;
     let translated: PostWgslTranslation | undefined;
     if (typeof wgsl !== "string" || !wgsl.trim()) {
@@ -8373,7 +8416,12 @@ export class WebGPUDevice implements RenderDevice {
     const bufferViews = new Map<string, unknown>();
     for (const [uniform, saved] of chainReads.buffers) bufferViews.set(uniform, saved.view);
     const targetSize = postPassTargetSize(frame, src.width, src.height, pass.scale);
-    const appTextureView = (texture: Texture): unknown => customPassTextureView(this.getNativeEffectTexture(texture, pass.id), texture.dimension);
+    const destination = postDestination(pass, targetSize);
+    const sampledTextures = new Set<Texture>();
+    const appTextureView = (texture: Texture): unknown => {
+      if (destination) sampledTextures.add(texture);
+      return customPassTextureView(this.getNativeEffectTexture(texture, pass.id), texture.dimension);
+    };
     // A translated pass binds what its source reads, in the translation's order. An authored WGSL pass binds its app
     // textures after the colour (and depth) views, in the order `textures` lists them.
     const translatedDraw = translated ? planTranslatedCustomPassDraw({
@@ -8397,7 +8445,6 @@ export class WebGPUDevice implements RenderDevice {
       recordPostSkipped(postOutputsSkipReason(pass.id), diagnosticToken);
       return null;
     }
-    recordPostStage(`custom:${pass.id}@${pass.insertAt}`, diagnosticToken);
     const targetDescriptor = {
       width: targetSize.width,
       height: targetSize.height,
@@ -8406,11 +8453,14 @@ export class WebGPUDevice implements RenderDevice {
       depth: false,
       ...(extraOutputs.length > 0 ? { colorAttachments: [spaceFormat, ...extraOutputs.map((output) => output.format)].map((format) => ({ format })) } : {})
     };
-    const target = typeof this.transientPostTarget === "function"
+    const target = destination ?? (typeof this.transientPostTarget === "function"
       ? this.transientPostTarget(targetDescriptor)
-      : this.createRenderTarget(targetDescriptor);
+      : this.createRenderTarget(targetDescriptor));
     const views: unknown[] = translatedDraw ? [...translatedDraw.views]
       : [srcView, ...(wantsBinding3 && depthView ? [depthView] : []), ...authoredTextureViews];
+    if (destination && (destination === src || sampledTextures.has(destination.colorTexture) || views.includes(this.requireRenderTarget(destination).nativeView))) {
+      throw new Error(`POSTPROCESS_DESTINATION_INVALID:${pass.id}:alias`);
+    }
     const packed: number[] = [1 / src.width, 1 / src.height, timeSeconds, 0];
     if (!translatedDraw) {
       const declared = pass.uniforms?.(frameContext) ?? {};
@@ -8425,6 +8475,9 @@ export class WebGPUDevice implements RenderDevice {
     try {
       this.runWebGPUFullscreenPass({
         label: `webgpu-custom:${pass.id}`,
+        ...(pass.vertex ? { vertex: pass.vertex.wgsl } : {}),
+        ...(pass.viewport ? { viewport: pass.viewport } : {}),
+        ...(pass.loadOp ? { loadOp: pass.loadOp } : {}),
         fragment: wgsl,
         entryPoint,
         uniforms: translatedDraw ? translatedDraw.uniforms : new Float32Array(packed),
@@ -8432,6 +8485,7 @@ export class WebGPUDevice implements RenderDevice {
         target,
         ...(extraOutputs.length > 0 ? { multipleOutputs: true } : {})
       });
+      recordPostStage(`custom:${pass.id}@${pass.insertAt}`, diagnosticToken);
       const saveNames = postPassSaveNames(pass);
       const written = this.requireRenderTarget(target);
       for (const name of saveNames) savedBuffers.set(name, { target, view: written.nativeView });
@@ -8447,12 +8501,14 @@ export class WebGPUDevice implements RenderDevice {
       }
       // `swap: false`: the output stays a side buffer and the next pass reads what this one read.
       if (pass.swap === false) {
+        if (destination) return null;
         if (frame.keepTarget) frame.keepTarget(target);
         else if (!saveNames.length) target.dispose();
         return null;
       }
       return target;
     } catch (error) {
+      if (destination) throw error;
       if (typeof this.releaseTransientPostTarget === "function") this.releaseTransientPostTarget(target);
       else target.dispose();
       throw error;
@@ -8460,6 +8516,9 @@ export class WebGPUDevice implements RenderDevice {
   }
 
   private runWebGPUFullscreenPass(args: {
+    readonly vertex?: string;
+    readonly viewport?: PostPassDescriptor["viewport"];
+    readonly loadOp?: "load" | "clear";
     readonly label: string;
     readonly uniformTag?: string;
     readonly fragment: string;
@@ -8528,10 +8587,10 @@ export class WebGPUDevice implements RenderDevice {
       const format = args.mipAttachment && args.mipAttachment !== target?.colorTexture ? webgpuTextureFormat(args.mipAttachment.format)
         : target ? (target.nativeColorFormat ?? webgpuTextureFormat(target.colorTexture.format)) : this.presentationFormat;
       // Bind convention and source count change the pipeline layout.
-      const cacheKey = `${args.label}:${args.entryPoint}:${format}:${args.exposureBindings ? `exposure:${args.views.length}` : args.textureLoadBindings ? `load:${args.views.length}:${(args.multisampledDepthViews ?? []).join(",")}` : args.nativeEffectBindings ? "effect" : "sampled"}:${extraFormats.join(",")}:${args.fragment}`;
+      const cacheKey = `${args.vertex ?? ""}:${args.label}:${args.entryPoint}:${format}:${args.exposureBindings ? `exposure:${args.views.length}` : args.textureLoadBindings ? `load:${args.views.length}:${(args.multisampledDepthViews ?? []).join(",")}` : args.nativeEffectBindings ? "effect" : "sampled"}:${extraFormats.join(",")}:${args.fragment}`;
       let pipeline = this.webgpuPostPipelines.get(cacheKey);
       if (!pipeline) {
-        const vertexModule = this.device.createShaderModule({ label: `${args.label}-vs`, code: WEBGPU_POST_VERTEX_WGSL });
+        const vertexModule = this.device.createShaderModule({ label: `${args.label}-vs`, code: args.vertex ?? WEBGPU_POST_VERTEX_WGSL });
         const fragmentModule = this.device.createShaderModule({ label: `${args.label}-fs`, code: args.fragment });
         const layout = loadBindings
           ? this.device.createPipelineLayout!({ label: `${args.label}-pipeline-layout`, bindGroupLayouts: [this.device.createBindGroupLayout!({
@@ -8590,7 +8649,7 @@ export class WebGPUDevice implements RenderDevice {
       };
       const group = args.exposureBindings ? this.device.createBindGroup(groupDescriptor) : this.cachedBindGroup(groupDescriptor);
       const passDescriptor = (): WebGPURenderPassDescriptorLike => ({ label: `${args.label}-pass`, colorAttachments: [{ view: targetView,
-        ...(args.targetViewOverride === undefined ? nativeColorSlice(target) : {}), loadOp: "load", storeOp: "store" },
+        ...(args.targetViewOverride === undefined ? nativeColorSlice(target) : {}), loadOp: args.loadOp ?? "load", storeOp: "store", ...(args.loadOp === "clear" ? { clearValue: [0, 0, 0, 0] as const } : {}) },
         ...extraColors.map((entry) => ({ view: entry.view, loadOp: "load" as const, storeOp: "store" as const }))] });
       if (batched) {
         // Its own render pass in the batch encoder (`clear` forces a new pass); no later draw may join it.
@@ -8600,6 +8659,7 @@ export class WebGPUDevice implements RenderDevice {
         try {
           batchPass.setPipeline(pipeline);
           batchPass.setBindGroup?.(0, group);
+          if (args.viewport && target) batchPass.setViewport?.(args.viewport.x, target.height - args.viewport.y - args.viewport.height, args.viewport.width, args.viewport.height, 0, 1);
           batchPass.draw(3, 1, 0);
         } catch (error) {
           this.closeDrawBatchPass();
@@ -8622,6 +8682,7 @@ export class WebGPUDevice implements RenderDevice {
       const pass = encoder.beginRenderPass(passDescriptor());
       pass.setPipeline(pipeline);
       pass.setBindGroup?.(0, group);
+      if (args.viewport && target) pass.setViewport?.(args.viewport.x, target.height - args.viewport.y - args.viewport.height, args.viewport.width, args.viewport.height, 0, 1);
       pass.draw(3, 1, 0);
       pass.end();
       const accesses = [...(args.accesses ?? []), { resource: uniformBuffer, mode: "read" as const }];
@@ -13159,7 +13220,7 @@ function snapshotNativePostEffects(effects: readonly NativePostEffect[]): readon
       throw new RenderDeviceError("Native effect entries must be data objects", "WEBGPU_NATIVE_EFFECTS_INVALID");
     }
     const copy: Record<string, unknown> = Object.create(null) as Record<string, unknown>;
-    for (const field of ["kind", "size", "angle", "strength", "intensity", "seed", "texture", "progress", "invert", "opacity", "decay"]) {
+    for (const field of ["kind", "size", "angle", "strength", "intensity", "seed", "texture", "progress", "invert", "opacity", "decay", "center", "scale", "monochrome", "shape", "channelAngles", "scatter", "grayscale", "blendMode", "startFrame", "endFrame", "period", "duration", "separation"]) {
       const descriptor = Object.getOwnPropertyDescriptor(element.value, field);
       if (!descriptor) continue;
       if (!("value" in descriptor)) throw new RenderDeviceError("Native effect accessors are unsupported", "WEBGPU_NATIVE_EFFECTS_INVALID");
@@ -13186,7 +13247,8 @@ function nativeEffectUniforms(
   width: number, height: number, frame: number, hasHistory: boolean,
   mask: Extract<NativePostEffect, { kind: "mask" }> | undefined
 ): Uint8Array {
-  const data = new DataView(new ArrayBuffer(64));
+  const data = new DataView(new ArrayBuffer(112));
+  new Float32Array(data.buffer, 64).set(nativeScreenControls(effect, frame));
   const kind = effect.kind === "pixelation" ? 1 : effect.kind === "halftone" ? 2 : effect.kind === "dot-screen" ? 3
     : effect.kind === "glitch" ? 4 : effect.kind === "transition" ? 5 : effect.kind === "lens-dirt" ? 6 : 7;
   data.setFloat32(0, width, true); data.setFloat32(4, height, true);

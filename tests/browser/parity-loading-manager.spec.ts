@@ -139,7 +139,7 @@ test.describe("parity loading: app loading manager", () => {
     expect(result.items.map((item) => item.url).sort()).toEqual([
       "/fixtures/parity-loading/manager/first.glb", "/fixtures/parity-loading/manager/props/second.glb"
     ]);
-    expect(result.log.filter((entry) => entry.startsWith("start "))).toHaveLength(2);
+    expect(result.log.filter((entry) => entry.startsWith("start "))).toHaveLength(1);
     expect(result.log.filter((entry) => entry.startsWith("progress "))).toHaveLength(2);
     expect(result.log.filter((entry) => entry.startsWith("error "))).toHaveLength(0);
     expect(result.log.filter((entry) => entry === "load")).toHaveLength(1);

@@ -788,15 +788,16 @@ export class BatchedMeshState {
       const offset = slot * 16;
       const local = this.matrices.subarray(offset, offset + 16);
       const composed = nodeWorld ? multiplyMat4(nodeWorld, local) : local;
-      if (vp && geometry) {
-        const worldBox = loopWorldBounds(geometry.bounds, composed);
-        if (!boundsIntersectsFrustum(worldBox, vp)) continue;
-      }
-      const center = geometry
+      const weights = this.morphInfluences[slot];
+      const bounds = geometry && weights && geometry.morphTargets?.length
+        ? computeMorphTargetWeightedBounds(geometry, geometryMorphTargetsToDeltas(geometry), Array.from(weights))
+        : geometry?.bounds;
+      if (vp && bounds && !boundsIntersectsFrustum(loopWorldBounds(bounds, composed), vp)) continue;
+      const center = bounds
         ? [
-          (geometry.bounds.min[0] + geometry.bounds.max[0]) * 0.5,
-          (geometry.bounds.min[1] + geometry.bounds.max[1]) * 0.5,
-          (geometry.bounds.min[2] + geometry.bounds.max[2]) * 0.5
+          (bounds.min[0] + bounds.max[0]) * 0.5,
+          (bounds.min[1] + bounds.max[1]) * 0.5,
+          (bounds.min[2] + bounds.max[2]) * 0.5
         ] as const
         : ([0, 0, 0] as const);
       const wx = composed[0]! * center[0] + composed[4]! * center[1] + composed[8]! * center[2] + composed[12]!;

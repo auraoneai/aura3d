@@ -317,3 +317,6 @@ export type { AuraGodRaysLightSource, AuraGodRaysOptions, AuraVolumetricBeamOpti
 export type { AuraCausticsMaterialOptions, AuraLightBeamMaterialOptions, AuraStrataMaterialOptions, AuraStrataSlopeOptions } from "./nodes/material.visual.js";
 export type { AuraClassicMaterialOptions, AuraClassicTexCoords, AuraClassicTexture, AuraClassicToonOptions, AuraLambertMaterialOptions, AuraPhongMaterialOptions, AuraShaderHook, AuraShaderHookChunk, AuraShaderHookSource, AuraShaderHookStages } from "./nodes/material.classic.js";
 export type { AuraXRControllerModelOptions, AuraXRHandJointName, AuraXRHandModelOptions, AuraXRInputEvent, AuraXRInputRig, AuraXRInputRigOptions, AuraXRInputSlot, AuraXRInputSlotEventMap, AuraXRNodeRegistryLike, AuraXRPointerOptions } from "./xr/XRInputRig.js";
+
+export { strokePath, strokeSegments, wireframeStrokeGeometry, type AuraStrokeSource } from "./nodes/strokes.js";
+export type { AuraLineNodes } from "./nodes/lines.js";

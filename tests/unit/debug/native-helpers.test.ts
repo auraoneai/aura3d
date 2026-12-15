@@ -547,15 +547,75 @@ describe("alternative output edge cases", () => {
     device.dispose();
   });
 
-  it("rejects shared temporal effects before submitting either stereo eye", async () => {
+  it("keeps stereo temporal targets independent across frames and retires just the cut eye", async () => {
     const device = new MockRenderDevice();
-    const render = vi.fn();
+    const render = vi.fn((_input: RendererInput) => device.getDiagnostics());
     const renderer = { device, render, renderAsync: vi.fn() } as unknown as Pick<Renderer, "device" | "render" | "renderAsync">;
-    const output = new StereoOutput(renderer, { width: 4, height: 2 });
+    const output = new StereoOutput(renderer, { width: 5, height: 2 });
     const frame = { cameraPosition: [0, 0, 0] as const, near: 0.1, viewMatrix: identity, projectionMatrix: identity };
-    await expect(output.render({ postprocess: { v2: true, pipeline: { nativeEffects: [{ kind: "afterimage", decay: 0.5 }] } } }, frame)).rejects.toThrow(/shared temporal/);
-    await expect(output.render({ postprocess: { v2: true, pipeline: { antiAliasing: "taa" } } }, frame)).rejects.toThrow(/shared temporal/);
-    expect(render).not.toHaveBeenCalled();
+    const source = { postprocess: { v2: true, pipeline: { antiAliasing: "taa", nativeEffects: [{ kind: "afterimage", decay: 0.5 }] } } } as const;
+    const syncRead = vi.spyOn(device, "readPixels");
+    const asyncRead = vi.spyOn(device, "readRenderTarget");
+    await output.present(source, frame);
+    await output.present(source, frame);
+    const [left, right] = render.mock.calls.map(([input]) => input.target!);
+    expect(left).not.toBe(right);
+    expect(render.mock.calls[2]![0].target).toBe(left);
+    expect(render.mock.calls[3]![0].target).toBe(right);
+    output.cameraCut("left");
+    await output.present(source, frame);
+    expect(left!.disposed).toBe(true);
+    expect(render.mock.calls[4]![0].target).not.toBe(left);
+    expect(render.mock.calls[5]![0].target).toBe(right);
+    expect(right!.disposed).toBe(false);
+    expect(syncRead).not.toHaveBeenCalled();
+    expect(asyncRead).not.toHaveBeenCalled();
+    output.dispose();
+    device.dispose();
+  });
+
+  it.each(["x", "y"] as const)("interleaves physical %s stripes with phase and routes CSS pointers", async (barrierAxis) => {
+    const device = new MockRenderDevice();
+    const render = ({ target }: RendererInput) => {
+      const bytes = new Uint8Array(target!.width * target!.height * 4);
+      for (let i = 0; i < bytes.length; i += 4) bytes.set(target!.label.endsWith("left") ? [255,0,0,255] : [0,0,255,255], i);
+      device.writeRenderTargetPixels(target!, bytes);
+    };
+    const renderer = { device, render, renderAsync: vi.fn() } as unknown as Pick<Renderer, "device" | "render" | "renderAsync">;
+    for (const dpr of [1, 2]) {
+      const width = 7 * dpr, height = 5 * dpr;
+      const output = new StereoOutput(renderer, { width, height, mode: "parallax-barrier", barrierAxis, phasePx: -1, stripPitchPx: 3, dutyCycle: 1/3 });
+      const frame = { cameraPosition: [0, 0, 0] as const, near: 0.1, viewMatrix: identity, projectionMatrix: identity };
+      const exported = await output.exportFrame([], frame);
+      for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
+        const left = (barrierAxis === "x" ? x : y) % 3 === 1;
+        const i = (y * width + x) * 4;
+        expect([...exported.pixels.slice(i, i + 4)]).toEqual(left ? [255,0,0,255] : [0,0,255,255]);
+        const pointer = output.mapClientPointer((x + .5) / dpr, (y + .5) / dpr, { left: 0, top: 0, width: 7, height: 5 });
+        expect(pointer?.eye).toBe(left ? "left" : "right");
+      }
+      output.dispose();
+    }
+    device.dispose();
+  });
+
+  it("applies selectable stereo matrices in linear light and exports only the composite", async () => {
+    const device = new MockRenderDevice();
+    const render = ({ target }: RendererInput) => {
+      const data = new Uint8Array(16);
+      for (let i = 0; i < 16; i += 4) data.set(target!.label.endsWith("left") ? [255,0,0,127] : [0,255,255,255], i);
+      device.writeRenderTargetPixels(target!, data);
+    };
+    const renderer = { device, render, renderAsync: vi.fn() } as unknown as Pick<Renderer, "device" | "render" | "renderAsync">;
+    const output = new StereoOutput(renderer, { width: 2, height: 2, mode: "anaglyph", encoding: "srgb",
+      leftMatrix: [0,0,0, .5,0,0, 0,0,0], rightMatrix: [0,1,0, 0,0,0, 0,0,.25] });
+    const read = vi.spyOn(device, "readRenderTarget");
+    const frame = { cameraPosition: [0, 0, 0] as const, near: 0.1, viewMatrix: identity, projectionMatrix: identity };
+    await output.present([], frame);
+    expect(read).not.toHaveBeenCalled();
+    expect([...(await output.exportFrame([], frame)).pixels.slice(0, 4)]).toEqual([255,188,137,255]);
+    expect(read).toHaveBeenCalledTimes(1);
+    expect(read.mock.calls[0]![0].target.label).toBe("a3d.stereo.composite");
     output.dispose();
     device.dispose();
   });

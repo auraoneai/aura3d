@@ -35,6 +35,11 @@ function distance(): TslNode {
   return new TslNode("vec2", { k: "builtin", name: "uv" }).x;
 }
 
+/** Zero-based expanded segment ordinal in WebGL2 and WebGPU, constant over each quad. */
+function edgeIndex(): TslNode {
+  return new TslNode("vec2", { k: "builtin", name: "uv" }).y;
+}
+
 export interface AuraLineOptions {
   /** Animated strokes use the expanded-line shader even at one pixel. */
   readonly nodes?: AuraLineNodes;
@@ -51,6 +56,10 @@ export interface AuraLineOptions {
   readonly dashSize?: number;
   readonly gapSize?: number;
   readonly dashOffset?: number;
+  /** Multiply arc length before adding dashOffset. */
+  readonly dashScale?: number;
+  /** Enable sample coverage on multisampled targets. */
+  readonly alphaToCoverage?: boolean;
   readonly visible?: boolean;
   readonly runtime?: AuraRuntimeNodeSpec;
   readonly position?: AuraVec3;
@@ -131,7 +140,13 @@ function segmentLength(a: AuraVec3, b: AuraVec3): number {
 }
 
 /** @internal Validate both authored builders and restored line snapshots. */
-export function validateLineDashOptions(options: Pick<AuraLineOptions, "dashed" | "dashSize" | "gapSize" | "dashOffset">, label: string): void {
+export function validateLineDashOptions(options: Pick<AuraLineOptions, "dashed" | "dashSize" | "gapSize" | "dashOffset" | "dashScale" | "alphaToCoverage">, label: string): void {
+  if (options.dashScale !== undefined && (!Number.isFinite(options.dashScale) || options.dashScale <= 0)) {
+    throw new AuraRuntimeError("invalid-line-spec", `${label} dashScale must be positive and finite`);
+  }
+  if (options.alphaToCoverage !== undefined && typeof options.alphaToCoverage !== "boolean") {
+    throw new AuraRuntimeError("invalid-line-spec", `${label} alphaToCoverage must be boolean`);
+  }
   const dashSize = options.dashSize ?? (options.dashed ? 1 : 0);
   const gapSize = options.gapSize ?? 0;
   if (!Number.isFinite(dashSize) || dashSize < 0 || !Number.isFinite(gapSize) || gapSize < 0) {
@@ -143,8 +158,8 @@ export function validateLineDashOptions(options: Pick<AuraLineOptions, "dashed" 
   if (options.dashed === true || dashSize > 0) {
     if (gapSize <= 0) throw new AuraRuntimeError("invalid-line-spec", `${label} dashed lines require a positive gapSize (three's LineDashedMaterial)`);
     if (dashSize <= 0) throw new AuraRuntimeError("invalid-line-spec", `${label} dashSize must be positive when dashed`);
-  } else if (options.gapSize !== undefined || options.dashOffset !== undefined) {
-    throw new AuraRuntimeError("invalid-line-spec", `${label} gapSize and dashOffset require dashed lines`);
+  } else if (options.gapSize !== undefined || options.dashOffset !== undefined || options.dashScale !== undefined) {
+    throw new AuraRuntimeError("invalid-line-spec", `${label} gapSize, dashScale and dashOffset require dashed lines`);
   }
 }
 
@@ -189,6 +204,8 @@ function lineNode(kind: AuraLineNode["line"], options: AuraFatLineOptions, minCo
     dashSize: options.dashSize,
     gapSize: options.gapSize,
     dashOffset: options.dashOffset,
+    dashScale: options.dashScale,
+    alphaToCoverage: options.alphaToCoverage,
     width: options.width,
     worldUnits: options.worldUnits,
     visible: options.visible,
@@ -224,7 +241,7 @@ export function fat(options: AuraFatLineOptions): AuraNodeBuilder<AuraLineNode> 
 }
 
 /** LDraw-style conditional segments. Each endpoint pair has a pair of control points. */
-export function conditional(options: Omit<AuraLineOptions, "nodes" | "dashed" | "dashSize" | "gapSize" | "dashOffset"> &
+export function conditional(options: Omit<AuraLineOptions, "nodes" | "dashed" | "dashSize" | "gapSize" | "dashOffset" | "dashScale" | "alphaToCoverage"> &
   { readonly controls: AuraLinePositionsInput }): AuraNodeBuilder<AuraLineNode> {
   const node = lineNode("segments", options, 2, "lines.conditional");
   const controls = normalizeLinePositions(options.controls, 2, "lines.conditional controls");
@@ -233,4 +250,4 @@ export function conditional(options: Omit<AuraLineOptions, "nodes" | "dashed" | 
 }
 
 /** `lines.*` namespace (SG-06/AD-08). */
-export const lines = { line, loop, segments, fat, conditional, distance } as const;
+export const lines = { line, loop, segments, fat, conditional, distance, edgeIndex } as const;

@@ -48,6 +48,17 @@ function pass(id: string, glsl: string, wgsl?: string): PostPassDescriptor {
 }
 
 describe("custom pass readiness", () => {
+  it("ignores checks for shader variants outside the selected chain", async () => {
+    const { device, finish } = slowDevice();
+    const glsl = GLSL("0.991");
+    resolveTranslatedCustomPass(device, device, glsl, "ready.other");
+    expect(await settled(customPostPassProgramsSettled(100, new Set([GLSL("0.992")])))).toBe(true);
+    const waits = customPostPassProgramsSettled(100, new Set([glsl]));
+    expect(await settled(waits)).toBe(false);
+    finish();
+    await waits;
+  });
+
   it("resolves at once when no check is running", async () => {
     expect(await settled(customPostPassProgramsSettled())).toBe(true);
   });
@@ -114,13 +125,13 @@ describe("custom pass readiness", () => {
 });
 
 describe("WebGPU program checks are started before the first frame that draws a pass", () => {
-  it("prepareTranslatedCustomPasses starts one check per GLSL-only pass and none for a pass with authored WGSL", () => {
+  it("prepareTranslatedCustomPasses checks both generated and authored WGSL once per module", () => {
     const { device } = slowDevice();
     const passes = [pass("ready.glsl-a", GLSL("0.11")), pass("ready.glsl-b", GLSL("0.12")), pass("ready.wgsl", GLSL("0.13"), "@fragment fn fs_main() -> @location(0) vec4<f32> { return vec4<f32>(1.0); }")];
     prepareTranslatedCustomPasses(device, passes);
-    expect(device.createShaderModule).toHaveBeenCalledTimes(2);
+    expect(device.createShaderModule).toHaveBeenCalledTimes(3);
     prepareTranslatedCustomPasses(device, passes);
-    expect(device.createShaderModule).toHaveBeenCalledTimes(2);
+    expect(device.createShaderModule).toHaveBeenCalledTimes(3);
   });
 
   it("a pass is pending until its check settles, and readiness resolves exactly then", async () => {

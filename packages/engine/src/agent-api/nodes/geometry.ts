@@ -26,13 +26,16 @@ import {
   mergeAuraGeometries,
   normalizeGeometryAttributes
 } from "../RootGeometry.js";
-import { convexParityMesh, edgesParityMesh, wireframeParityMesh, type ConvexPointInput } from "@aura3d/rendering";
+import { convexParityMesh, edgesParityMesh, wireframeStrokeGeometry, type ConvexPointInput } from "@aura3d/rendering";
 import { buildUVAtlas } from "../geometry/UVAtlas.js";
 import { PRIMITIVE_OPTION_KEYS, primitive } from "./primitives.js";
+import { geometry as geometryJSON } from "@aura3d/assets/browser";
 import { lazyNamespace } from "../lazyNamespace.js";
 
 
 export const geometry = /* @__PURE__ */ lazyNamespace(() => ({
+  load: geometryJSON.load,
+  parse: geometryJSON.parse,
   /**
    * Define a mesh. Named attributes accept packed or interleaved typed data:
    * `itemSize` is the component count, while `stride` and `offset` are in
@@ -98,7 +101,8 @@ export const geometry = /* @__PURE__ */ lazyNamespace(() => ({
     return {
       kind: "aura-custom-geometry",
       positions: mesh.positions,
-      indices: mesh.indices ?? [],
+      indices: [],
+      ...(normalized.colors ? { colors: endpointColors(normalized.colors, mesh.sourceIndices) } : {}),
       topology: "lines"
     };
   },
@@ -114,15 +118,16 @@ export const geometry = /* @__PURE__ */ lazyNamespace(() => ({
     const indices = normalized.indices
       ? Array.from(normalized.indices)
       : source.groups?.length ? Array.from({ length: normalized.vertexCount }, (_, i) => i) : undefined;
-    const mesh = wireframeParityMesh({
-      positions: normalized.positions,
+    const mesh = wireframeStrokeGeometry({
+      positions: normalized.positions, colors: normalized.colors,
       indices,
       groups: source.groups
     });
     return {
       kind: "aura-custom-geometry",
       positions: mesh.positions,
-      indices: mesh.indices ?? [],
+      indices: [],
+      ...(mesh.colors ? { colors: mesh.colors } : {}),
       topology: "lines"
     };
   },
@@ -459,4 +464,11 @@ function assertTriangleGeometry(source: AuraCustomGeometrySpec, operation: strin
   if ((!supportsDrawRange && source.drawRange) || (!supportsGroups && source.groups?.length)) {
     throw new Error(`Aura3D geometry.${operation} cannot represent the supplied groups or drawRange; ${operation === "edges" ? 'choose "full" or "visible" as the third argument' : "remove them explicitly before deriving edges"}.`);
   }
+}
+
+
+function endpointColors(colors: Float32Array, indices: readonly number[]): Float32Array {
+  const result = new Float32Array(indices.length * 4);
+  indices.forEach((index, i) => result.set(colors.subarray(index * 4, index * 4 + 4), i * 4));
+  return result;
 }

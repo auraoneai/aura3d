@@ -1,3 +1,4 @@
+import { loadObjectDocument, type ObjectSceneAsset } from "./ObjectDocument";
 import { AnimationClip, type SerializedAnimationClip } from "@aura3d/animation";
 import { Renderable, Scene } from "@aura3d/scene";
 import { mergeAssetRequestOptions, redactAssetMessage, redactAssetUrl, type AssetLoadRequest, type AssetLoader } from "./AssetLoader";
@@ -50,7 +51,9 @@ export class SceneLoader implements AssetLoader<NativeSceneAsset> {
     return /\.scene\.json(?:\?.*)?$/i.test(request.url);
   }
 
-  async load(request: AssetLoadRequest, context: LoadContext): Promise<NativeSceneAsset> {
+  parseObject = loadObjectDocument;
+
+  async load(request: AssetLoadRequest, context: LoadContext): Promise<NativeSceneAsset | (ObjectSceneAsset & { url: string })> {
     context.throwIfAborted(request.url);
     const url = context.resolve(request.url);
     const signal = context.signalFor(request.signal);
@@ -67,6 +70,14 @@ export class SceneLoader implements AssetLoader<NativeSceneAsset> {
       // Parser messages can quote document content; keep only a redacted summary.
       const detail = error instanceof Error ? error.name : "Error";
       throw new Error(`Invalid scene JSON for ${safeUrl}`, { cause: new Error(redactAssetMessage(detail, url)) });
+    }
+    if (isRecord(parsed) && "object" in parsed) {
+      const asset = this.parseObject(parsed);
+      try {
+        if (signal?.aborted) throw signal.reason ?? new DOMException("Scene load aborted", "AbortError");
+        request.onProgress?.({ url, phase: "complete", loadedBytes: bytes.byteLength, totalBytes: bytes.byteLength });
+        return { ...asset, url };
+      } catch (error) { asset.dispose(); throw error; }
     }
     try { validateScene(parsed); }
     catch (error) {
@@ -92,7 +103,10 @@ export class SceneLoader implements AssetLoader<NativeSceneAsset> {
     }
   }
 
-  dispose(asset: NativeSceneAsset): void { asset.scene.dispose(); }
+  dispose(asset: NativeSceneAsset | ObjectSceneAsset): void {
+    if ("dispose" in asset) asset.dispose();
+    else asset.scene.dispose();
+  }
 }
 
 function validateScene(value: unknown): void {

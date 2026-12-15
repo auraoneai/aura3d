@@ -12,12 +12,13 @@ export type SceneGeometryResolver = (geometry: string, node: SceneNode) => Scene
 
 function visitGeometry(
   root: SceneNode, resolve: SceneGeometryResolver, layerMask: number,
-  visit: (vertices: Vector3[], indices?: ArrayLike<number>) => void
+  visit: (vertices: Vector3[], indices: ArrayLike<number> | undefined, node: SceneNode, instance: number) => void,
+  visibleOnly = false
 ): void {
   let ancestor = root;
   while (ancestor.parent) ancestor = ancestor.parent;
   ancestor.updateWorldTransform(true);
-  root.traverse(node => {
+  const collect = (node: SceneNode) => {
     const draw = node.renderable;
     if (!draw || !(node.layerMask & layerMask)) return;
     const { positions, indices } = resolve(draw.geometry, node);
@@ -30,12 +31,27 @@ function visitGeometry(
     }
     const world = toMathMat4(node.transform.worldMatrix);
     const instances = draw.instanceTransforms;
-    if (!instances) visit(vertices.map(p => world.transformPoint(p)), indices);
+    if (!instances) visit(vertices.map(p => world.transformPoint(p)), indices, node, 0);
     else for (let i = 0; i < instances.length; i += 16) {
       const matrix = world.multiply(new Matrix4(Array.from(instances.subarray(i, i + 16)) as Mat4));
-      visit(vertices.map(p => matrix.transformPoint(p)), indices);
+      visit(vertices.map(p => matrix.transformPoint(p)), indices, node, i / 16);
     }
-  });
+  };
+  if (visibleOnly) root.traverseVisible(collect);
+  else root.traverse(collect);
+}
+
+/** Reduce each stored vertex once per instance in world space, independent of index reuse. */
+export function reduceVertices<T>(
+  root: SceneNode, resolve: SceneGeometryResolver,
+  reducer: (value: T, vertex: Vector3, node: SceneNode, index: number, instance: number) => T,
+  initial: T, options: { readonly layerMask?: number; readonly visibleOnly?: boolean } = {}
+): T {
+  let value = initial;
+  visitGeometry(root, resolve, options.layerMask ?? -1, (vertices, _indices, node, instance) => {
+    vertices.forEach((vertex, index) => { value = reducer(value, vertex, node, index, instance); });
+  }, options.visibleOnly);
+  return value;
 }
 
 /** Snapshot all descendant renderable vertices in world coordinates, filtered by SceneNode layers. */

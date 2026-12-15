@@ -170,7 +170,8 @@ export function createWorkerPointerEventBuffer(): {
  * only when you write your own host or worker side.
  */
 export type AuraWorkerRequest =
-  | { readonly type: "init"; readonly id: number; readonly canvas: OffscreenCanvas; readonly scene: AuraSceneSnapshot; readonly renderer?: AuraCreateAppRendererOptions; readonly assets?: AuraAssetsOption; readonly size: OffscreenCanvasSize; readonly autoStart: boolean; readonly syncLocalScenes?: boolean; readonly flags?: AuraWorkerRenderFlags; /** 5.4: forward the worker app's asset progress and error events (`asset-progress` / `asset-error`). */ readonly assetEvents?: boolean; /** 5.4: the page's `globalThis.__A3D_*__` renderer switches (string, number or boolean values), installed in the worker before the first mount. */ readonly globals?: Readonly<Record<string, string | number | boolean>>; /** 5.5.6: whether the host device has a coarse/touch primary pointer, mirrored into the worker's `mediaMatches("(pointer: coarse)")` / `isCoarsePointerDevice()`. */ readonly coarsePointer?: boolean }
+  | import("../loading/workerLoading.js").LoadingReply
+  | { readonly type: "init"; readonly id: number; readonly canvas: OffscreenCanvas; readonly scene: AuraSceneSnapshot; readonly renderer?: AuraCreateAppRendererOptions; readonly assets?: AuraAssetsOption; readonly size: OffscreenCanvasSize; readonly autoStart: boolean; readonly syncLocalScenes?: boolean; readonly flags?: AuraWorkerRenderFlags; /** 5.4: forward the worker app's asset progress and error events (`asset-progress` / `asset-error`). */ readonly assetEvents?: boolean; readonly loading?: boolean; /** 5.4: the page's `globalThis.__A3D_*__` renderer switches (string, number or boolean values), installed in the worker before the first mount. */ readonly globals?: Readonly<Record<string, string | number | boolean>>; /** 5.5.6: whether the host device has a coarse/touch primary pointer, mirrored into the worker's `mediaMatches("(pointer: coarse)")` / `isCoarsePointerDevice()`. */ readonly coarsePointer?: boolean }
   | { readonly type: "scene"; readonly id: number; readonly scene: AuraSceneSnapshot }
   | { readonly type: "input"; readonly id: number; readonly input: AuraWorkerInput }
   /** K1: batched node transform, visibility, material, animation-param and camera changes, applied before the next frame. */
@@ -234,6 +235,7 @@ export interface AuraWorkerScreenshotPayload {
  * presented frames, scene proposals and asset progress or errors.
  */
 export type AuraWorkerResponse =
+  | import("../loading/workerLoading.js").LoadingEvent
   | { readonly type: "result"; readonly id: number; readonly result?: AuraWorkerFrameResult; readonly screenshot?: AuraWorkerScreenshotPayload; readonly backend?: AuraBackend; readonly sceneRevision?: number; readonly syncLocalScenes?: true }
   | { readonly type: "error"; readonly id: number; readonly message: string; readonly code: string; readonly severity: "recoverable" | "terminal"; readonly backend?: AuraBackend }
   | { readonly type: "device"; readonly id: 0; readonly state: "lost" | "restored"; readonly backend?: AuraBackend }

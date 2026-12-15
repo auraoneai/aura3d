@@ -21,7 +21,7 @@ interface Edge {
  * rounded to 1e-4, allowing duplicated vertices at material or UV seams to
  * meet. For non-manifold edges, any qualifying pair includes the edge once.
  */
-export function edgesParityMesh(input: EdgesInput, thresholdAngle = 1): ParityMesh {
+export function edgesParityMesh(input: EdgesInput, thresholdAngle = 1): ParityMesh & { readonly sourceIndices: number[] } {
   if (!Number.isFinite(thresholdAngle)) throw new RangeError("Edge angle must be finite.");
   if (input.positions.length % 3 !== 0) throw new RangeError("Position data must contain complete 3D vertices.");
   const cornerCount = input.indices?.length ?? input.positions.length / 3;
@@ -55,7 +55,7 @@ export function edgesParityMesh(input: EdgesInput, thresholdAngle = 1): ParityMe
   };
   const keyOf = (p: Point): string => p.map((v) => Math.round(v * 10_000)).join(",");
   const edges = new Map<string, Edge>();
-  let order = 0;
+
   for (let i = 0; i < cornerCount; i += 3) {
     if (visible && !visible[i / 3]) continue;
     const triangle = [pointAt(i), pointAt(i + 1), pointAt(i + 2)] as const;
@@ -72,7 +72,7 @@ export function edgesParityMesh(input: EdgesInput, thresholdAngle = 1): ParityMe
       const key = keys[side]! < keys[next]! ? `${keys[side]}|${keys[next]}` : `${keys[next]}|${keys[side]}`;
       const pair = [triangle[side]!, triangle[next]!] as const;
       const edge = edges.get(key);
-      const incident = { normal, endpoints: pair, order: order++ };
+      const incident = { normal, endpoints: pair, order: i + side };
       if (edge) {
         edge.incidents.push(incident);
       } else {
@@ -83,9 +83,15 @@ export function edgesParityMesh(input: EdgesInput, thresholdAngle = 1): ParityMe
   const threshold = Math.cos(thresholdAngle * Math.PI / 180);
   const shared: { readonly order: number; readonly endpoints: readonly [Point, Point] }[] = [];
   const boundary: number[] = [];
+  const boundaryIndices: number[] = [];
+  const sourcePair = (corner: number) => {
+    const next = corner % 3 === 2 ? corner - 2 : corner + 1;
+    return [input.indices?.[corner] ?? corner, input.indices?.[next] ?? next];
+  };
   for (const edge of edges.values()) {
     if (edge.incidents.length === 1) {
       const pair = edge.incidents[0]!.endpoints;
+      boundaryIndices.push(...sourcePair(edge.incidents[0]!.order));
       boundary.push(...pair[0], ...pair[1]);
       continue;
     }
@@ -103,5 +109,5 @@ export function edgesParityMesh(input: EdgesInput, thresholdAngle = 1): ParityMe
     if (closingIncident) shared.push(closingIncident);
   }
   shared.sort((a, b) => a.order - b.order);
-  return { positions: [...shared.flatMap(({ endpoints }) => [...endpoints[0], ...endpoints[1]]), ...boundary] };
+  return { sourceIndices: [...shared.flatMap(({ order }) => sourcePair(order)), ...boundaryIndices], positions: [...shared.flatMap(({ endpoints }) => [...endpoints[0], ...endpoints[1]]), ...boundary] };
 }

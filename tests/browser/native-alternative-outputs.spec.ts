@@ -154,6 +154,70 @@ test.describe("native alternative outputs", () => {
     await testInfo.attach("outline-output.png", { body: await page.locator("#outline-output").screenshot(), contentType: "image/png" });
   });
 
+  for (const backend of ["webgl2", "webgpu"] as const) test(`stereo GPU composition on ${backend} matches physical pixels without presentation readback`, async ({ page }) => {
+    await page.goto(`${server.origin}/tests/browser/parity-audio-harness.html`);
+    if (backend === "webgpu") test.skip(!await page.evaluate(async () => {
+      const gpu = (navigator as unknown as { gpu?: { requestAdapter(): Promise<unknown> } }).gpu;
+      return !!await gpu?.requestAdapter();
+    }), "No WebGPU adapter on this runner");
+    const evidence = await page.evaluate(async (backend) => {
+      const renderingPath: string = "/packages/rendering/src/index.ts";
+      const stereoPath: string = "/packages/addons/src/effects/StereoOutputs.ts";
+      const [{ Renderer, computePerspectiveCameraFrame }, { StereoOutput }] = await Promise.all([import(renderingPath), import(stereoPath)]);
+      let maxMatrixError = 0, wrongEyes = 0, presentationReads = 0, exports = 0;
+      for (const dpr of [1, 2]) {
+        const canvas = document.createElement("canvas");
+        const width = 7 * dpr, height = 5 * dpr;
+        canvas.width = width;
+        canvas.height = height;
+        const renderer = await Renderer.create({ backend, canvas, width, height });
+        const device = renderer.device;
+        if (device.kind !== backend) throw new Error("Stereo backend fallback");
+        let reads = 0;
+        for (const method of ["readPixels", "readPixelsAsync", "readRenderTarget", "readRenderTargetPixels", "readRenderTargetPixelsSync"]) {
+          const original = device[method];
+          if (original) device[method] = (...args: unknown[]) => { reads++; return original.apply(device, args); };
+        }
+        const camera = computePerspectiveCameraFrame({ min: [-1,-1,-1], max: [1,1,1] }, { width, height });
+        try {
+          for (const mode of ["side-by-side", "over-under", "anaglyph", "x", "y"]) {
+            const barrier = mode === "x" || mode === "y";
+            const writeEye = ({ target }: { target: { width: number; height: number; label: string } }) => {
+              const data = new Uint8Array(target.width * target.height * 4);
+              const color = target.label.endsWith("left") ? [255,0,0,255] : [0,mode === "anaglyph" ? 255 : 0,255,255];
+              for (let i = 0; i < data.length; i += 4) data.set(color, i);
+              device.writeRenderTargetPixels(target, data);
+            };
+            const output = new StereoOutput({ device, render: writeEye, renderAsync: writeEye }, {
+              width, height, mode: barrier ? "parallax-barrier" : mode, barrierAxis: barrier ? mode : "x",
+              phasePx: 1, stripPitchPx: 3, dutyCycle: 1/3, encoding: "srgb",
+              leftMatrix: [0,0,0, .5,0,0, 0,0,0], rightMatrix: [0,1,0, 0,0,0, 0,0,.25]
+            });
+            try {
+              const before = reads;
+              await output.present([], camera);
+              presentationReads += reads - before;
+              const { pixels } = await output.exportFrame([], camera);
+              exports++;
+              for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
+                const i = 4 * (y * width + x);
+                if (mode === "anaglyph") {
+                  maxMatrixError = Math.max(maxMatrixError, Math.abs(pixels[i] - 255), Math.abs(pixels[i+1] - 188), Math.abs(pixels[i+2] - 137));
+                } else {
+                  const left = barrier ? ((mode === "x" ? x : y) + 1) % 3 === 0 : mode === "side-by-side" ? x < Math.floor(width / 2) : y < Math.floor(height / 2);
+                  if (pixels[i] !== (left ? 255 : 0) || pixels[i+2] !== (left ? 0 : 255)) wrongEyes++;
+                }
+              }
+            } finally { output.dispose(); }
+          }
+        } finally { renderer.dispose(); }
+      }
+      return { maxMatrixError, wrongEyes, presentationReads, exports };
+    }, backend);
+    expect(evidence).toMatchObject({ wrongEyes: 0, presentationReads: 0, exports: 10 });
+    expect(evidence.maxMatrixError).toBeLessThanOrEqual(2);
+  });
+
   test("stereo outputs draw both real eye views, route pointers and release targets", async ({ page }, testInfo) => {
     await page.goto(`${server.origin}/tests/browser/parity-audio-harness.html`);
     const result = await page.evaluate(async () => {

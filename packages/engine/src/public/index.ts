@@ -242,3 +242,8 @@ export type { AuraXRHandSkin } from "../agent-api/xr/XRHandSkin.js";
 
 export { shadowViewer } from "../agent-api/nodes/shadowViewer.js";
 export type { ShadowView, ShadowViewMap } from "../agent-api/nodes/shadowViewer.js";
+
+export { strokePath, strokeSegments, wireframeStrokeGeometry, type AuraStrokeSource } from "../agent-api/nodes/strokes.js";
+export type { AuraLineNodes } from "../agent-api/nodes/lines.js";
+export { clips, materials, type MaterialBindings } from "@aura3d/assets/browser";
+export type { NativeImageParser } from "@aura3d/assets/importers";

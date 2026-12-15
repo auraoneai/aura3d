@@ -1,11 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
 import "../../../packages/rendering/src/lanes/prd01";
+import { createCubeCamera } from "../../../packages/rendering/src/CubeCamera";
 import { Geometry } from "../../../packages/rendering/src/Geometry";
 import { Renderer, type CameraLike } from "../../../packages/rendering/src/Renderer";
 import type { NativeWebGPUDofFrame } from "../../../packages/rendering/src/RenderDevice";
 import { UnlitMaterial } from "../../../packages/rendering/src/UnlitMaterial";
 import { createTrustedQrFlags } from "../../../packages/rendering/src/contracts/core";
-import type { WebGPUDeviceLike, WebGPULike, WebGPURenderPassDescriptorLike, WebGPURenderPipelineDescriptorLike } from "../../../packages/rendering/src/WebGPUDevice";
+import type { WebGPUDevice, WebGPUDeviceLike, WebGPULike, WebGPURenderPassDescriptorLike, WebGPURenderPipelineDescriptorLike } from "../../../packages/rendering/src/WebGPUDevice";
 
 // Native-shaped source test: records submitted commands, without claiming that
 // the WGSL was compiled or that any physical GPU pixels were observed.
@@ -41,7 +42,7 @@ async function fixture(clearColor: readonly [number, number, number, number] = [
     createSampler: () => ({}),
     createCommandEncoder() {
       const encoded: Pass[] = [];
-      return { beginRenderPass(descriptor: WebGPURenderPassDescriptorLike) {
+      return { copyTextureToTexture() {}, beginRenderPass(descriptor: WebGPURenderPassDescriptorLike) {
         const pass: Pass = { descriptor, draws: 0 }; passes.push(pass); encoded.push(pass);
         return { setPipeline(pipeline: Pipeline) { pass.pipeline = pipeline; }, setBindGroup() {}, setVertexBuffer() {}, setIndexBuffer() {},
           setViewport() {}, setScissorRect() {}, setBlendConstant() {}, setStencilReference() {}, draw() { pass.draws++; }, drawIndexed() { pass.draws++; }, end() {} };
@@ -203,25 +204,65 @@ describe("native depth of field through the public renderer", () => {
     } finally { f.close(); }
   });
 
-  it.each([false, true])("refuses multiview native depth of field with a stable code before any view draws (async=%s)", async asynchronous => {
+  it.each([false, true])("runs native depth of field independently on each view before composition (async=%s)", async asynchronous => {
     const f = await fixture();
     const begin = vi.spyOn(f.renderer.device, "beginNativeDepthOfFieldFrame" as never);
     try {
+      const present = vi.spyOn(f.renderer.device as WebGPUDevice, "presentLdrPostprocess");
+      const projection = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0.1, 0, -1.2, -1, 0, 0, -4.4, 0]);
+      const right: CameraLike = { ...f.camera, projectionMatrix: projection, viewProjectionMatrix: projection,
+        projectionMetadata: { ...f.camera.projectionMetadata!, near: 2, far: 22 } };
       const views = [
         { id: "left", viewport: { x: 0, y: 0, width: 4, height: 8 }, camera: f.camera },
-        { id: "right", viewport: { x: 4, y: 0, width: 4, height: 8 }, camera: f.camera }
+        { id: "right", viewport: { x: 4, y: 0, width: 4, height: 8 }, camera: right, cameraCut: true }
       ];
       const input = { source: f.source, views };
-      if (asynchronous) {
-        await expect(f.renderer.renderAsync(input)).rejects.toMatchObject({ code: "NATIVE_DOF_MULTIVIEW_UNSUPPORTED" });
-      } else {
-        expect(() => f.renderer.render(input)).toThrowError(expect.objectContaining({ code: "NATIVE_DOF_MULTIVIEW_UNSUPPORTED" }));
-      }
+      if (asynchronous) await f.renderer.renderAsync(input);
+      else f.renderer.render(input);
       expect(begin).not.toHaveBeenCalled();
-      expect(f.passes.some(pass => pass.draws > 0)).toBe(false);
+      expect(drawnNames(f.passes).filter(name => name === "fs_dof_composite")).toHaveLength(2);
+      const eyes = present.mock.calls.map(([, options]) => options);
+      expect(eyes.map(eye => eye.nativeSceneDepthOfField?.camera)).toEqual([
+        { near: 1, far: 11, orthographic: false }, { near: 2, far: 22, orthographic: false }
+      ]);
+      expect(eyes[0]!.outputTarget).not.toBe(eyes[1]!.outputTarget);
+      expect(eyes[0]!.postFrameContext?.viewId).not.toBe(eyes[1]!.postFrameContext?.viewId);
+      expect(eyes.map(eye => !!eye.postFrameContext?.cameraCut)).toEqual([false, true]);
       // A view that disables postprocessing does not request native DoF.
       const plain = { source: f.source, views: views.map(view => ({ ...view, postprocess: false as const })) };
       expect(() => f.renderer.render(plain)).not.toThrow();
     } finally { f.close(); }
   });
+});
+
+it("publishes only complete GPU HDR cube chains and preserves the prior texture on an async copy failure", async () => {
+  const f = await fixture();
+  const device = f.renderer.device as WebGPUDevice;
+  const copy = vi.spyOn(device, "copyRenderTarget");
+  const read = vi.spyOn(device, "readPixels");
+  const readAsync = vi.spyOn(device, "readPixelsAsync");
+  const attachmentRead = vi.spyOn(device, "readRenderTarget");
+  const cube = createCubeCamera(f.renderer, { resolution: 4, exclude: f.source.renderItems[0] });
+  try {
+    const result = await cube.updateAsync(f.source.renderItems);
+    expect(result.texture.format).toBe("rgba16f");
+    expect(result.texture.dimension).toBe("cube");
+    expect(result.texture.mipLevelCount).toBe(3);
+    expect(cube.renderTargets).toHaveLength(6);
+    expect(cube.renderTargets.every(face => face.colorTexture === result.texture && !face.disposed)).toBe(true);
+    expect(copy.mock.calls.map(([call]) => [call.destinationMipLevel, call.destinationLayer])).toEqual(
+      Array.from({ length: 18 }, (_, index) => [Math.floor(index / 6), index % 6]));
+    expect(read).not.toHaveBeenCalled();
+    expect(readAsync).not.toHaveBeenCalled();
+    expect(attachmentRead).not.toHaveBeenCalled();
+    cube.position = [1, 0, 0];
+    copy.mockRejectedValueOnce(new Error("copy failed"));
+    await expect(cube.updateAsync(f.source.renderItems)).rejects.toThrow("copy failed");
+    expect(cube.revision).toBe(1);
+    expect(cube.texture).toBe(result.texture);
+    expect(result.texture.disposed).toBe(false);
+    await cube.updateAsync(f.source.renderItems);
+    expect(cube.revision).toBe(2);
+    expect(result.texture.disposed).toBe(true);
+  } finally { cube.dispose(); f.close(); }
 });

@@ -4228,7 +4228,14 @@ export async function fetchGltfBytesShared(
 ): Promise<ArrayBuffer> {
   const signal = request.signal;
   if (signal?.aborted) throw signal.reason ?? new DOMException("Asset load aborted", "AbortError");
-  const options = mergeAssetRequestOptions({}, request);
+  let options = mergeAssetRequestOptions({}, request);
+  if (phase === "buffer" && options.resolveDependency) {
+    const resolved = await options.resolveDependency(url);
+    if (signal?.aborted) throw signal.reason ?? new DOMException("Asset load aborted", "AbortError");
+    // Preserve the original digest and origin policy on the rewritten resource.
+    if (options.expectedUrl === url && options.integrity) options = { ...options, expectedUrl: resolved };
+    url = resolved;
+  }
   const peers = [...(pendingGltfFetchesByUrl.get(url) ?? [])];
   let markReady!: (value: Awaited<GLTFPendingByteFetch["ready"]>) => void;
   const pending: GLTFPendingByteFetch = { ready: new Promise((resolve) => { markReady = resolve; }) };

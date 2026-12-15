@@ -310,7 +310,7 @@ function serializeSceneBase(scene: Scene): { serialized: SerializedScene; contex
       }
       ancestor = parent;
     }
-    detached.push(serializeNode(ancestor, context, null));
+    detached.push(serializeNode(ancestor, context, null, `detached[${detached.length}]`));
     if (!context.nodes.has(node)) {
       throw new ValidationError("SCENE_HIERARCHY", "Scene detached hierarchy does not contain its registered node.");
     }
@@ -822,7 +822,7 @@ function createRestoredScene(
   };
 }
 
-function serializeNode(node: SceneNode, context: SerializationContext, parent: SceneNode | null): SerializedSceneNode {
+function serializeNode(node: SceneNode, context: SerializationContext, parent: SceneNode | null, path = "root"): SerializedSceneNode {
   if (!(node instanceof SceneNode) || context.nodes.has(node) || node.parent !== parent ||
       typeof node.id !== "string" || !Array.isArray(node.children)) {
     throw new ValidationError("SCENE_HIERARCHY", "Scene hierarchy contains a cycle, repeated node, or inconsistent parent link.");
@@ -836,11 +836,10 @@ function serializeNode(node: SceneNode, context: SerializationContext, parent: S
   assertSerializableNodeType(node);
   assertNoBindingState(node);
   assertKnownNodeProperties(node);
-  if (node.onBeforeRender !== undefined) {
-    throw new ValidationError("SCENE_CALLBACK", "Scene node onBeforeRender callbacks cannot be serialized.");
-  }
-  if (node.onAfterRender !== undefined) {
-    throw new ValidationError("SCENE_CALLBACK", "Scene node onAfterRender callbacks cannot be serialized.");
+  for (const hook of ["onBeforeRender", "onAfterRender", "onBeforeShadow", "onAfterShadow"] as const) {
+    if (node[hook] !== undefined) {
+      throw new ValidationError("SCENE_CALLBACK", `Scene node ${hook} callbacks cannot be serialized. Path: ${path}.${hook}`);
+    }
   }
   const renderable = node.renderable;
   const objectType = serializeObjectType(node);
@@ -862,7 +861,7 @@ function serializeNode(node: SceneNode, context: SerializationContext, parent: S
     renderable: renderable ? serializeRenderable(renderable, context) : undefined,
     camera: serializeCamera(node),
     light: serializeLight(node),
-    children: children.map((child) => serializeNode(child, context, node))
+    children: children.map((child, i) => serializeNode(child, context, node, `${path}.children[${i}]`))
   };
 }
 
@@ -969,7 +968,7 @@ const SERIALIZED_NODE_PROPERTIES: ReadonlySet<PropertyKey> = new Set([
 ]);
 const NODE_PROPERTIES = [
   "id", "name", "visible", "layers", "renderOrder", "frustumCulled", "onBeforeRender", "disposed",
-  "userData", "renderable", "transform", "propagateTransformDirty", "localBounds", "worldBounds", "children", "parent", "onAfterRender"
+  "userData", "renderable", "transform", "propagateTransformDirty", "localBounds", "worldBounds", "children", "parent", "onAfterRender", "onBeforeShadow", "onAfterShadow"
 ];
 const RENDERABLE_PROPERTIES: ReadonlySet<PropertyKey> = new Set([
   "geometry", "material", "layerMask", "castShadow", "receiveShadow", "skinning", "morphWeights",

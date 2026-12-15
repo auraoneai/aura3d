@@ -82,6 +82,8 @@ export abstract class DataTextureLoader<TData = unknown> {
     const signal = new LoadContext({ signal: this.requestOptions.signal }).signalFor(options.signal);
     const buffer = await fetchBytes(resolved, signal, onProgress, request);
     if (signal?.aborted) throw signal.reason ?? new DOMException("Asset load aborted", "AbortError");
-    return this.parse(buffer);
+    const data = await this.parse(buffer);
+    signal?.throwIfAborted();
+    return data;
   }
 }

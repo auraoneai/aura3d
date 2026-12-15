@@ -2048,7 +2048,9 @@ function updateCompiledSceneReal(
   ctx.runtimeWarnings.clear();
   impl.publishSplatFailures();
   impl.batchSceneClipping = getSceneClipping(snapshot) !== undefined;
-  const currentBatchContext = batchContext(ctx, impl.batchSceneClipping);
+  // Delay only batch updates until the production camera (including rig motion)
+  // has been resolved. Sampling the controller twice can advance its smoothing.
+  const batchUpdates: Array<(context: SceneCompileContext) => void> = [];
 
   const contributions = createContributions();
   const out = new SourceContributions(contributions);
@@ -2060,7 +2062,11 @@ function updateCompiledSceneReal(
     const runtimeId = (node as { runtime?: { id?: string } }).runtime?.id;
     const graphNode = node.kind === "line" || node.kind === "points" || node.kind === "sprite" || node.kind === "batched" || node.kind === "scalar-volume";
     const handle = runtimeId ? runtime?.get(runtimeId) : graphNode ? runtimeNodeHandleForSceneNode(runtime, sourceSceneNodeOf(node) ?? node) : undefined;
-    handler.update?.(node, handle, node.kind === "batched" ? currentBatchContext : ctx, out, timeSeconds);
+    if (node.kind === "batched") {
+      batchUpdates.push((context) => handler.update?.(node, handle, context, out, timeSeconds));
+    } else {
+      handler.update?.(node, handle, ctx, out, timeSeconds);
+    }
   }
   // Profile metadata needs the linked runtime handle even in the legacy
   // lighting lane, and must observe ancestor visibility on every frame.
@@ -2091,6 +2097,16 @@ function updateCompiledSceneReal(
     ctx.runtimeOwner
   );
   glyphFrameSource = input.source;
+  if (batchUpdates.length) {
+    const context = Object.assign(batchContext(ctx, impl.batchSceneClipping), {
+      auraBatchSortCamera: {
+        position: input.source.cameraPosition,
+        viewMatrix: input.camera?.viewMatrix ?? input.camera?.shaderViewMatrix,
+        viewProjectionMatrix: input.camera?.viewProjectionMatrix
+      }
+    });
+    for (const update of batchUpdates) update(context);
+  }
   const reusedSource = reuseRenderItems(impl, input.source, runtime);
   const mergedSource = mergeContributions(mergeContributions(reusedSource, impl.persistentContributions), contributions) as RenderSource & { gaussianSplats?: readonly RuntimeGaussianSplatDraw[]; scalarVolumes?: readonly RuntimeScalarVolumeDraw[] };
   inheritBuiltinGlyphFrame(input.source, mergedSource);

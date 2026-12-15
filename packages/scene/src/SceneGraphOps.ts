@@ -229,6 +229,8 @@ export function copyNodeState(target: SceneNode, source: SceneNode): void {
   target.frustumCulled = source.frustumCulled;
   target.onBeforeRender = source.onBeforeRender;
   target.onAfterRender = source.onAfterRender;
+  target.onBeforeShadow = source.onBeforeShadow;
+  target.onAfterShadow = source.onAfterShadow;
   target.userData = structuredCloneSafe(source.userData) as Record<string, unknown>;
   const from = source.transform;
   target.transform.setInheritParentRotation(from.inheritParentRotation);

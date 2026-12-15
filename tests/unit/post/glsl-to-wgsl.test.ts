@@ -173,7 +173,7 @@ describe("GLSL to WGSL for custom post passes: language constructs", () => {
     ["a struct", "struct Lobe { float w; }; void main() { outColor = vec4(1.0); }", /structs are not supported/],
     ["a switch", "void main() { switch (1) { default: break; } outColor = vec4(1.0); }", /switch is not supported/],
     ["conditional compilation", "#ifdef FOO\n#endif\nvoid main() { outColor = vec4(1.0); }", /#ifdef is not supported/],
-    ["a matrix uniform", "uniform mat4 u_m; void main() { outColor = vec4(1.0); }", /only scalars, vectors and samplers/],
+    ["an oversized matrix array", "uniform mat4 u_m[256]; void main() { outColor = vec4(1.0); }", /exceeds the post uniform buffer/],
     ["a missing main", "float f() { return 1.0; }", /needs a `void main\(\)`/],
     ["an unknown function", "void main() { outColor = vec4(noise1(1.0)); }", /function noise1 is not supported/],
     ["an unknown identifier", "void main() { outColor = vec4(u_missing); }", /unknown identifier u_missing/]

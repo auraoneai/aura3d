@@ -173,6 +173,24 @@ describe("PerspectiveCamera view helpers", () => {
 });
 
 describe("frameCorners", () => {
+  it("frames an ordinary perspective lens through resize and estimates FOV independently from clipping", () => {
+    const camera = new PerspectiveCamera({ near: 0.1, far: 100 });
+    const corners = [[-1, -1, -4], [1, -1, -4], [-1, 1, -4]] as const;
+    frameCorners(camera, ...corners, { estimateViewFrustum: true });
+    expect(camera.near).toBe(0.1);
+    expect(camera.fovYRadians).toBeCloseTo(Math.atan(4 / Math.sqrt(18)), 8);
+    camera.resize(1920, 1080);
+    expect(camera.getViewBounds(4)).toEqual({ min: [-1, -1], max: [1, 1] });
+    for (const point of corners) {
+      const [x, y] = project(camera, point);
+      expect(Math.abs(x - point[0]) * 960).toBeLessThan(1);
+      expect(Math.abs(y - point[1]) * 540).toBeLessThan(1);
+    }
+    frameCorners(camera, ...corners, { clipToRectangle: true });
+    expect(camera.near).toBe(4);
+    expect(camera.fovYRadians).toBeCloseTo(Math.atan(4 / Math.sqrt(18)), 8);
+  });
+
   const bottomLeft = [-1, 0, 0] as const;
   const bottomRight = [1, 0, 0] as const;
   const topLeft = [-1, 2, 0] as const;
@@ -298,7 +316,6 @@ describe("frameCorners", () => {
     camera.transform.setPosition(0, 1, 3);
     expect(() => frameCorners(camera, bottomLeft, bottomLeft, topLeft)).toThrow(/coincide/);
     expect(() => frameCorners(camera, bottomLeft, bottomRight, [3, 0, 0])).toThrow(/in a line/);
-    expect(() => frameCorners(new PerspectiveCamera(), bottomLeft, bottomRight, topLeft)).toThrow(/createCornerFramedCamera/);
     expect(CameraUtils.frameCorners).toBe(frameCorners);
   });
 });

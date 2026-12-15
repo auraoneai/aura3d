@@ -406,13 +406,10 @@ export interface LDrawImportOptions extends LegacySceneOptions {
    * scoped LoadContext policy and verifies external bytes before decoding. */
   readonly resolveDependency?: (name: string, containingDocument: string | undefined, signal?: AbortSignal) => Promise<{ readonly url: string; readonly text: string }>;
 }
-/** LDraw lines 1 through 5, including MPD embedded files and nested external
- * parts. The remaining line/meta types are reported instead of invented. */
-export async function parseLDraw(input: string | ArrayBuffer | Uint8Array, options: LDrawImportOptions = {}): Promise<LegacySceneImport> {
+async function expandLDraw(input: string | ArrayBuffer | Uint8Array, options: LDrawImportOptions) {
   checkAbort(options.signal); const bound=limits(options), root=utf8(inputBytes(input,bound.maxFileBytes)), scene=new SceneBuilder("ldraw",options);
   scene.diagnostics.add("LDRAW_UNIT_0_4MM_APPROXIMATION");
   scene.diagnostics.add("LDRAW_APPROXIMATE_BUILTIN_PALETTE");
-  const palette:Record<string,number[]>={"0":[.051,.051,.051],"1":[0,.333,.749],"2":[.145,.478,.239],"4":[.769,.102,.035],"7":[.627,.647,.655],"14":[.969,.804,.184],"15":[.957,.957,.957]};
   const files=new Map<string,{text:string;url:string|undefined}>(), loaded=new Map<string,{text:string;url:string|undefined}>();
   let bytesTotal=0, faces=0, vertices=0, instances=0;
   const split=(source:string, url:string|undefined):{entry:string;text:string}=>{
@@ -491,6 +488,60 @@ export async function parseLDraw(input: string | ArrayBuffer | Uint8Array, optio
     }
   };
   await process(start.text,options.baseUrl,identity,"7",new Set(start.entry?[`mpd:${start.entry}`]:[]),0);
+  return { scene, meshByColor, edges };
+}
+
+export interface MergedLDrawObject {
+  /** Single indexed triangle mesh in metres, with contiguous index ranges per LDraw colour. */
+  readonly mesh: {
+    readonly positions: Float32Array;
+    readonly indices: Uint32Array;
+    readonly groups: readonly { readonly colorCode: string; readonly start: number; readonly count: number }[];
+  };
+  readonly lines: readonly LDrawEdge[];
+  readonly conditionalEdges: readonly Required<LDrawEdge>[];
+  readonly diagnostics: readonly string[];
+  readonly dependencies: readonly string[];
+}
+
+/**
+ * Flatten a document and its subfiles into one mesh and two edge sets.
+ * Endpoints and conditional control points share the polygon transform and units.
+ * Uses the same resolution, cancellation and expansion limits as parseLDraw.
+ */
+export async function mergeLDrawObject(
+  input: string | ArrayBuffer | Uint8Array, options: LDrawImportOptions = {}
+): Promise<MergedLDrawObject> {
+  const { scene, meshByColor, edges } = await expandLDraw(input, options);
+  let components = 0, count = 0;
+  for (const mesh of meshByColor.values()) {
+    components += mesh.positions.length;
+    count += mesh.indices.length;
+  }
+  const positions = new Float32Array(components), indices = new Uint32Array(count);
+  const groups: { colorCode: string; start: number; count: number }[] = [];
+  let offset = 0, start = 0;
+  for (const [colorCode, mesh] of meshByColor) {
+    positions.set(mesh.positions, offset);
+    groups.push({ colorCode, start, count: mesh.indices.length });
+    for (const index of mesh.indices) indices[start++] = offset / 3 + index;
+    offset += mesh.positions.length;
+  }
+  if (!positions.every(Number.isFinite)) throw new RangeError("LDRAW_GEOMETRY: non-finite transformed position");
+  const lines: LDrawEdge[] = [], conditionalEdges: Required<LDrawEdge>[] = [];
+  for (const edge of edges) {
+    if (edge.controls) conditionalEdges.push({ ...edge, controls: edge.controls });
+    else lines.push(edge);
+  }
+  return { mesh: { positions, indices, groups }, lines, conditionalEdges,
+    diagnostics: [...scene.diagnostics], dependencies: [...scene.dependencies] };
+}
+
+/** LDraw lines 1 through 5, including MPD embedded files and nested external
+ * parts. The remaining line/meta types are reported instead of invented. */
+export async function parseLDraw(input: string | ArrayBuffer | Uint8Array, options: LDrawImportOptions = {}): Promise<LegacySceneImport> {
+  const { scene, meshByColor, edges } = await expandLDraw(input, options);
+  const palette:Record<string,number[]>={"0":[.051,.051,.051],"1":[0,.333,.749],"2":[.145,.478,.239],"4":[.769,.102,.035],"7":[.627,.647,.655],"14":[.969,.804,.184],"15":[.957,.957,.957]};
   for(const [key,mesh] of meshByColor){
     let rgb=palette[key];if(/^0x2[0-9a-f]{6}$/i.test(key)){const n=parseInt(key.slice(3),16);rgb=[(n>>16&255)/255,(n>>8&255)/255,(n&255)/255];}
     if(!rgb){scene.diagnostics.add(`LDRAW_UNSUPPORTED_COLOR_${key}`);rgb=[.8,.8,.8];}

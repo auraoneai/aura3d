@@ -1,3 +1,4 @@
+import { stereoUniforms, type StereoComposite, compositeMockStereo } from "./post/StereoComposite";
 import { type VertexFormat } from "./VertexFormat";
 import { isTextureBinding, type TextureBinding } from "./TextureBinding";
 import { Texture, claimRenderTargetTextureOwner, getRenderTargetTextureOwner, type TextureFormat } from "./Texture";
@@ -1178,7 +1179,11 @@ export interface RenderDevice {
   copyRenderTargetColorRegion?(source: RenderTarget, destination: RenderTarget, region: RenderTargetColorRegion): void;
   /** Async transfers retain device ownership of inputs; abort discards staging/results. */
   copyRenderTarget?(options: RenderResourceCopyOptions): Promise<void>;
+  /** Immediate ordered subresource blit on synchronous backends. */
+  copyRenderTargetSync?(options: RenderResourceCopyOptions): void;
   resolveRenderTarget?(options: RenderResourceCopyOptions): Promise<void>;
+  /** Average square blocks of straight-alpha RGBA8 over black into an opaque, smaller target. */
+  reduceColorCells?(source: RenderTarget, destination: RenderTarget): Promise<void>;
   /** Read a single-sample RGBA8 attachment without changing the active target. */
   readRenderTarget?(options: RenderResourceReadbackOptions): Promise<Uint8Array>;
   /**
@@ -1238,6 +1243,8 @@ export interface RenderDevice {
   /** threejs-parity L7/SC-01 (P2): enables/disables scissor clipping (three's `setScissorTest`). */
   setScissorTest?(enabled: boolean): void;
   writeRenderTargetPixels?(target: RenderTarget, pixels: Uint8Array): void;
+  /** Composite two eye textures into a single-sampled RGBA8 target on the device. */
+  compositeStereo?(left: RenderTarget, right: RenderTarget, output: RenderTarget, options: StereoComposite): void;
   presentRenderTarget?(source: RenderTarget): void;
   presentLdrPostprocess?(source: RenderTarget, options: LdrPostprocessPresentationOptions): void;
   /** Release one view's native temporal-effect history when its owner retires. */
@@ -1903,6 +1910,13 @@ export class MockRenderDevice implements RenderDevice {
         mockTarget.colorFloatPixels[index + 3] = (pixels[index + 3] ?? 0) / 255;
       }
     }
+  }
+
+  compositeStereo(left: RenderTarget, right: RenderTarget, output: RenderTarget, options: StereoComposite): void {
+    this.assertAlive();
+    const uniforms = stereoUniforms(left, right, output, options);
+    compositeMockStereo(this.requireMockRenderTarget(left).colorPixels, this.requireMockRenderTarget(right).colorPixels,
+      this.requireMockRenderTarget(output).colorPixels, output.width, output.height, uniforms);
   }
 
   presentRenderTarget(source: RenderTarget): void {

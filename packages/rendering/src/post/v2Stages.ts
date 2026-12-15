@@ -46,6 +46,7 @@ import { assertExpectedPreviousDepthBindingsCurrent, type TemporalGpuBindings } 
 import { temporalCanAccumulate } from "../TemporalMath";
 import { rendererQrFlags } from "../renderer/FrameGraph";
 import { acquirePostPassOutputTarget, declaredExtraOutputs, disposePostPassOutputTargets, MAX_POST_PASS_EXTRA_OUTPUTS, postOutputsSkipReason, postPassOutputs, trimPostPassOutputTargets } from "./CustomPassOutputs";
+import { postDestination } from "./PostDestination";
 import { postBufferSkipReason, postPassReadNames, postPassSaveNames, postPassTargetSize, resolvePostPassReads, savedPostBuffers } from "./PostChainBuffers";
 import { bindCustomPassGlTextures, collectCustomPassTextures, releaseCustomPassGlTextures, setCustomPassGlUniform, type CustomPassGlTexture } from "./CustomPassTextures";
 import { beginPostStageTrace, clearPostSkipped, markTaaHistoryWritten, recordPostSkipped, recordPostStage, registerNativePostEffectLifecycle, type NativePostEffectLifecycle } from "../renderer/postSkipped";
@@ -78,7 +79,7 @@ import { SSR_COMPOSITE_GLSL, SSR_DEFAULT_STEPS, SSR_DEFAULT_THICKNESS, SSR_TRACE
 import { SMAA_BLEND_GLSL, SMAA_EDGES_GLSL, SMAA_WEIGHTS_GLSL } from "./shaders/smaa.glsl.js";
 import { FXAA_185_FRAGMENT_GLSL } from "./shaders/fxaa.glsl.js";
 import { POST_INSERT_ANCHORS, PostViewHistory, gtaoTargetSize, type AutoExposureOptionsV2, type DofOptions, type GtaoOptions, type GodRayOptions, type LutTexture3D, type MotionBlurOptions, type TaaOptions } from "./PostGraph";
-import { NATIVE_EFFECT_GLSL, validateNativePostEffect, type NativePostEffect } from "./NativeEffectShaders";
+import { NATIVE_EFFECT_GLSL, nativeScreenControls, validateNativePostEffect, type NativePostEffect } from "./NativeEffectShaders";
 import { DisplayLutCache } from "./DisplayLutCache";
 import { parseCubeLut } from "./CubeLut";
 import { assertEncodedDisplaySurfaceWritten, type EncodedDisplaySurfaceLease } from "../output/EncodedDisplaySurface";
@@ -548,7 +549,8 @@ export function withDefines(source: string, defines: Readonly<Record<string, str
   return match ? `${match[0]}${lines}\n${source.slice(match[0].length)}` : `${lines}\n${source}`;
 }
 
-function program(state: PostV2State, gl: WebGL2RenderingContext, key: string, fragment: string): WebGLProgram {
+function program(state: PostV2State, gl: WebGL2RenderingContext, key: string, fragment: string, vertex: string = VERTEX): WebGLProgram {
+  if (vertex !== VERTEX) key += `:vertex:${vertex}`;
   const cached = state.programs.get(key);
   if (cached) return cached;
   const compile = (type: number, source: string): WebGLShader => {
@@ -562,7 +564,7 @@ function program(state: PostV2State, gl: WebGL2RenderingContext, key: string, fr
       reportShaderFailure(
         { code: "SHADER_COMPILE_FAILED", details: { log: log ?? "", stage: type === gl.VERTEX_SHADER ? "vertex" : "fragment" } },
         { name: `post:${key}`, shaderKey: `post:${key}` },
-        { vertex: VERTEX, fragment },
+        { vertex, fragment },
         "skip",
         "The post stage falls back to the legacy chain; the failing pass is not applied.",
         shaderFailureStoreFor(state.device)
@@ -571,8 +573,10 @@ function program(state: PostV2State, gl: WebGL2RenderingContext, key: string, fr
     }
     return shader;
   };
-  const vs = compile(gl.VERTEX_SHADER, VERTEX);
-  const fs = compile(gl.FRAGMENT_SHADER, fragment);
+  const vs = compile(gl.VERTEX_SHADER, vertex);
+  let fs: WebGLShader;
+  try { fs = compile(gl.FRAGMENT_SHADER, fragment); }
+  catch (error) { gl.deleteShader(vs); throw error; }
   const prog = gl.createProgram()!;
   gl.attachShader(prog, vs);
   gl.attachShader(prog, fs);
@@ -585,7 +589,7 @@ function program(state: PostV2State, gl: WebGL2RenderingContext, key: string, fr
     reportShaderFailure(
       { code: "SHADER_LINK_FAILED", details: { log: log ?? "" } },
       { name: `post:${key}`, shaderKey: `post:${key}` },
-      { vertex: VERTEX, fragment },
+      { vertex, fragment },
       "skip",
       "The post stage falls back to the legacy chain; the failing pass is not applied.",
       shaderFailureStoreFor(state.device)
@@ -1008,7 +1012,7 @@ function runCustomPassOnTexture(
   const appTextures = collectCustomPassTextures(pass, frame, bag?.diagnosticToken);
   if (appTextures === null) return null;
   const appGlTextures: CustomPassGlTexture[] = appTextures.map(({ name, texture }) => ({
-    name, handle: host.textureRegistry.getTextureHandle(texture), target: texture.dimension === "3d" ? gl.TEXTURE_3D : gl.TEXTURE_2D
+    name, handle: host.textureRegistry.getTextureHandle(texture), target: texture.dimension === "3d" ? gl.TEXTURE_3D : texture.dimension === "cube" ? gl.TEXTURE_CUBE_MAP : gl.TEXTURE_2D
   }));
   // Saved outputs of earlier passes of this anchor (`reads`), bound like app textures.
   const savedBuffers = savedPostBuffers<SavedGlBuffer>(scratch);
@@ -1029,21 +1033,27 @@ function runCustomPassOnTexture(
     recordPostSkipped(postOutputsSkipReason(pass.id), bag?.diagnosticToken);
     return null;
   }
-  recordPostStage(`custom:${pass.id}@${pass.insertAt}`, bag?.diagnosticToken);
-  const lease = extraOutputs.length > 0 ? null : scratch.acquire({
+  const destination = postDestination(pass, targetSize);
+  if (destination) {
+    const output = asGlTarget(destination);
+    if (!gl.isFramebuffer(output.framebuffer) || output.colorHandle === input.colorHandle || appGlTextures.some(t => t.handle === output.colorHandle)) {
+      throw new Error(`POSTPROCESS_DESTINATION_INVALID:${pass.id}:alias-or-device`);
+    }
+  }
+  const lease = destination || extraOutputs.length > 0 ? null : scratch.acquire({
     width: targetSize.width,
     height: targetSize.height,
     format: spaceFormat,
     samples: 1,
     depth: false
   });
-  const target = lease ? lease.target
-    : acquirePostPassOutputTarget(state, host.device, pass.id, targetSize.width, targetSize.height, [spaceFormat, ...extraOutputs.map((output) => output.format)]);
+  const target = destination ?? lease?.target
+    ?? acquirePostPassOutputTarget(state, host.device, pass.id, targetSize.width, targetSize.height, [spaceFormat, ...extraOutputs.map((output) => output.format)]);
   try {
     if (wantsReactive) assertCustomReactiveInput(host, aux.reactive, pass.id, target);
     // A pass name may be released and later registered with different source,
     // including by another renderer sharing this host. Never reuse its old program.
-    const prog = program(state, gl, `${wantsReactive ? "custom-reactive" : "custom"}${wantsNormal ? "-normal" : ""}${extraOutputs.length > 0 ? "-outputs" : ""}:${pass.id}:${pass.fragment.glsl}`, customPassFragmentSource(pass.fragment.glsl, wantsReactive, wantsNormal, extraOutputs.length > 0));
+    const prog = program(state, gl, `${wantsReactive ? "custom-reactive" : "custom"}${wantsNormal ? "-normal" : ""}${extraOutputs.length > 0 ? "-outputs" : ""}:${pass.id}:${pass.fragment.glsl}`, customPassFragmentSource(pass.fragment.glsl, wantsReactive, wantsNormal, extraOutputs.length > 0), pass.vertex?.glsl);
     const textures: WebGLTexture[] = [
       input.colorHandle,
       wantsDepth && aux.linZ ? asGlTarget(aux.linZ).colorHandle : state.blankTex,
@@ -1053,8 +1063,15 @@ function runCustomPassOnTexture(
     const normalUnit = textures.length;
     if (wantsNormal) textures.push(asGlTarget(aux.normal!).colorHandle);
     const appTextureUnit = textures.length;
+    const previous = destination ? {
+      viewport: gl.getParameter(gl.VIEWPORT) as Int32Array,
+      read: gl.getParameter(gl.READ_FRAMEBUFFER_BINDING), draw: gl.getParameter(gl.DRAW_FRAMEBUFFER_BINDING),
+      depth: gl.isEnabled(gl.DEPTH_TEST), write: gl.getParameter(gl.DEPTH_WRITEMASK)
+    } : undefined;
     try {
     draw(host, state, prog, asGlTarget(target), textures, (g) => {
+      if (pass.viewport) g.viewport(pass.viewport.x, pass.viewport.y, pass.viewport.width, pass.viewport.height);
+      if (pass.loadOp === "clear") g.clearBufferfv(g.COLOR, 0, [0, 0, 0, 0]);
       bindCustomPassGlTextures(g, prog, state, appGlTextures, appTextureUnit);
       g.uniform1i(g.getUniformLocation(prog, "u_color"), 0);
       g.uniform1i(g.getUniformLocation(prog, "u_depthLinear"), 1);
@@ -1073,8 +1090,16 @@ function runCustomPassOnTexture(
       assertCustomReactiveInput(host, aux.reactive, pass.id, target);
     } : undefined);
     } finally {
+      if (previous) {
+        gl.bindFramebuffer(gl.READ_FRAMEBUFFER, previous.read);
+        gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, previous.draw);
+        gl.viewport(previous.viewport[0]!, previous.viewport[1]!, previous.viewport[2]!, previous.viewport[3]!);
+        if (previous.depth) gl.enable(gl.DEPTH_TEST); else gl.disable(gl.DEPTH_TEST);
+        gl.depthMask(previous.write);
+      }
       releaseCustomPassGlTextures(gl, appGlTextures, appTextureUnit);
     }
+    recordPostStage(`custom:${pass.id}@${pass.insertAt}`, bag?.diagnosticToken);
     const saveNames = postPassSaveNames(pass);
     const save = (name: string, buffer: SavedGlBuffer): void => {
       const previous = savedBuffers.get(name);
@@ -2271,7 +2296,7 @@ export function prepareP3DisplayTail(pipeline: PostPipelineOptions, token?: Post
   for (const effect of pipeline.nativeEffects ?? []) {
     let copy: NativePostEffect;
     if (effect.kind === "pixelation") copy = { kind: "pixelation", size: effect.size };
-    else if (effect.kind === "glitch") copy = { kind: "glitch", intensity: effect.intensity, seed: effect.seed };
+    else if (effect.kind === "glitch") copy = { ...effect };
     else if (effect.kind === "afterimage") copy = { kind: "afterimage", decay: effect.decay };
     else return undefined;
     validateNativePostEffect(copy);
@@ -2494,6 +2519,7 @@ export function runV2LdrTail(
         const sourceTexture = asGlTarget(current).colorHandle;
         const auxiliary = effect.kind === "transition" || effect.kind === "lens-dirt"
           ? host.textureRegistry.getTextureHandle(effect.texture)
+          : effect.kind === "glitch" && effect.texture ? host.textureRegistry.getTextureHandle(effect.texture)
           : history?.read ? asGlTarget(history.read).colorHandle : state.blankTex;
         const maskTexture = mask ? host.textureRegistry.getTextureHandle(mask.texture) : state.blankTex;
         target = history?.write;
@@ -2516,6 +2542,10 @@ export function runV2LdrTail(
           g.uniform1i(g.getUniformLocation(nativeProg, "u_mask"), 2);
           g.uniform2f(g.getUniformLocation(nativeProg, "u_resolution"), w, h);
           g.uniform1i(g.getUniformLocation(nativeProg, "u_kind"), kind);
+          const controls = nativeScreenControls(effect, frameContext?.frameId ?? state.frameIndex);
+          g.uniform4f(g.getUniformLocation(nativeProg, "u_screen"), controls[0]!, controls[1]!, controls[2]!, controls[3]!);
+          g.uniform4f(g.getUniformLocation(nativeProg, "u_angles"), controls[4]!, controls[5]!, controls[6]!, controls[7]!);
+          g.uniform4f(g.getUniformLocation(nativeProg, "u_ink"), controls[8]!, controls[9]!, controls[10]!, controls[11]!);
           g.uniform1f(g.getUniformLocation(nativeProg, "u_size"), "size" in effect ? effect.size : 1);
           g.uniform1f(g.getUniformLocation(nativeProg, "u_angle"), "angle" in effect ? effect.angle : 0);
           g.uniform1f(g.getUniformLocation(nativeProg, "u_strength"), "strength" in effect ? effect.strength : 0);

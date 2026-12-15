@@ -1050,6 +1050,12 @@ export class DepthPass extends BaseRenderPass {
     if (selected.alphaTest) depthAlphaUniformsForItem(source, selected);
   }
 
+  private shadowDraw(item: RenderItem, draw: () => void): void {
+    if (this.options.clippingPass === "depth" || (!item.onBeforeShadow && !item.onAfterShadow)) return draw();
+    item.onBeforeShadow?.(item);
+    try { draw(); } finally { item.onAfterShadow?.(item); }
+  }
+
   private submitDraw(device: RenderDevice, command: DrawCommand): void {
     if (this.options.checkedSubmission) {
       requireCheckedSubmission(device).call(device, command);
@@ -1234,7 +1240,7 @@ export class DepthPass extends BaseRenderPass {
         ...(range.start > 0 ? { firstIndex: range.start } : {})
       });
     }
-    this.submitDraw(device, command);
+    this.shadowDraw(source, () => this.submitDraw(device, command));
   }
 
   private getClippedLineShader(device: RenderDevice, logarithmic: boolean, program?: LineProgram): RenderShaderProgram {
@@ -1375,7 +1381,7 @@ export class DepthPass extends BaseRenderPass {
           ...(drawRange.start > 0 ? { firstIndex: drawRange.start } : {})
         });
       }
-      this.submitDraw(device, command);
+      this.shadowDraw(caster, () => this.submitDraw(device, command));
       return;
     }
     if (typeof this.shaderLibrary.has === "function" ? !this.shaderLibrary.has(PRD02_DEPTH_SHADER_NAME) : true) {
@@ -1498,7 +1504,7 @@ export class DepthPass extends BaseRenderPass {
           if (alpha === undefined) throw new RenderDeviceError("Single-instance depth alpha is unavailable", "DEPTH_INSTANCE_ALPHA_UNSUPPORTED", { label: caster.label });
           uniforms.set("u_a3dPackedLoopColor", alpha);
         }
-        this.submitDraw(device, command);
+        this.shadowDraw(caster, () => this.submitDraw(device, command));
       } finally { transientPalette?.texture?.dispose(); }
     }
   }
@@ -1734,8 +1740,8 @@ export class DepthPass extends BaseRenderPass {
           }
           combinedUniforms.set(name, value);
         }
-        device.drawPortable({ ...command, uniforms: combinedUniforms }, this.options.checkedSubmission);
-      } else this.submitDraw(device, command);
+        this.shadowDraw(caster, () => device.drawPortable!({ ...command, uniforms: combinedUniforms }, this.options.checkedSubmission));
+      } else this.shadowDraw(caster, () => this.submitDraw(device, command));
     };
     let transientPalette: TextureBinding | undefined;
     if (caster.skinning) {

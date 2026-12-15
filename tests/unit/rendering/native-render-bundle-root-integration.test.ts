@@ -495,6 +495,25 @@ describe("native bundles through the public Renderer frame", () => {
 });
 
 describe("native afterimage authored-frame transactions", () => {
+  it("submits separate stereo eye histories and drops only the cut eye before GPU presentation", async () => {
+    const { StereoOutput } = await import("../../../packages/addons/src/effects/StereoOutputs");
+    const f = await afterimageRendererFixture();
+    Object.assign(f.native, { createBindGroupLayout: () => ({}), createPipelineLayout: () => ({}) });
+    const canvasTexture = { createView: () => ({}) };
+    Object.assign(f.canvas.getContext("webgpu")!, { getCurrentTexture: () => canvasTexture });
+    const output = new StereoOutput(f.renderer, { width: 8, height: 8 });
+    const identity = [1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1];
+    const frame = { cameraPosition: [0,0,0] as const, near: 0.1, viewMatrix: identity, projectionMatrix: identity };
+    try {
+      await output.present(f.source, frame);
+      await output.present(f.source, frame);
+      output.cameraCut("left");
+      await output.present(f.source, frame);
+      expect(f.afterimageHistory).toEqual([0,0, 1,1, 0,1]);
+      expect(f.postPasses.filter(pass => pass === "webgpu-stereo-pass")).toHaveLength(3);
+    } finally { output.dispose(); f.renderer.dispose(); }
+  });
+
   it("retries failed view retirement when the owning scope is released", async () => {
     const f = await afterimageRendererFixture();
     const internals = f.device as unknown as {

@@ -708,9 +708,12 @@ export async function parseImageFormat(input: ArrayBuffer | Uint8Array, format: 
 }
 
 /** Asset-manager adapter; this loader has no external image dependencies. */
+/** Container parser invoked after transport integrity and byte checks. */
+export type NativeImageParser = (buffer: ArrayBuffer, format: NativeImageFormat, options: NativeImageOptions) => NativeImageAsset | Promise<NativeImageAsset>;
+
 export class ImageFormatLoader implements AssetLoader<NativeImageAsset> {
   readonly type: NativeImageFormat;
-  constructor(format: NativeImageFormat, private readonly options: NativeImageOptions = {}) { this.type = format; }
+  constructor(format: NativeImageFormat, private readonly options: NativeImageOptions = {}, private readonly parse: NativeImageParser = parseImageFormat) { this.type = format; }
   canLoad(request: AssetLoadRequest): boolean {
     if (request.type) return request.type === this.type;
     const extensions: Record<NativeImageFormat, string> = { dds: "dds", pvr: "pvr", ktx1: "ktx", tga: "tga", tiff: "tiff?", jxl: "jxl", ultrahdr: "uhdr" };
@@ -741,7 +744,7 @@ export class ImageFormatLoader implements AssetLoader<NativeImageAsset> {
       const maxBytes = Math.min(settings.maxBytes ?? fileLimit, fileLimit);
       const buffer = await fetchBytes(url, controller.signal, (progress) => request.onProgress?.({ url, phase: "document", loadedBytes: progress.loaded, totalBytes: progress.total }), { ...settings, maxBytes }, tracker);
       context.throwIfAborted(url); controller.signal.throwIfAborted();
-      const result = await parseImageFormat(buffer, this.type, { ...this.options, signal: controller.signal });
+      const result = await this.parse(buffer, this.type, { ...this.options, signal: controller.signal });
       context.throwIfAborted(url); controller.signal.throwIfAborted();
       request.onProgress?.({ url, phase: "complete", loadedBytes: buffer.byteLength, totalBytes: buffer.byteLength });
       return result;

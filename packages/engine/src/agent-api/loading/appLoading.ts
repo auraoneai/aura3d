@@ -5,7 +5,7 @@
  * It is not a second loading system. It hangs off the app's asset-event scope, the same channel that feeds
  * `createAuraApp({ onAssetProgress, onAssetError })` and the `app.ready()` stall watcher, and it stops with the app.
  */
-import { mergeAssetRequestOptions, redactAssetUrl, type AssetRequestOptions } from "@aura3d/assets/browser";
+import { LoadContext, mergeAssetRequestOptions, redactAssetUrl, type AssetRequestOptions } from "@aura3d/assets/browser";
 import type { AuraAppAssetEventScope } from "../assetEvents.js";
 
 /** One tracked load, as returned by `app.loading.items()`. */
@@ -22,8 +22,10 @@ export interface AuraLoadingItem {
 
 /** Event callbacks of the loading manager. Each receives counts taken after the event was applied. */
 export interface AuraLoadingHandlers {
-  /** An item started. Fires for every item, not only the first of a batch. */
+  /** First item of a batch started. */
   readonly onStart?: (url: string, itemsLoaded: number, itemsTotal: number) => void;
+  /** One terminal notification for every item, including failures and cancellation. */
+  readonly onItemEnd?: (item: AuraLoadingItem) => void;
   /** An item finished loading. */
   readonly onProgress?: (url: string, itemsLoaded: number, itemsTotal: number) => void;
   /** No item is in flight any more. Fires once per batch, also when some items failed. */
@@ -63,6 +65,8 @@ export interface AuraLoadingOptions extends AuraLoadingHandlers {
   readonly headers?: Readonly<Record<string, string>>;
   /** Credentials mode of each asset request (three's `setWithCredentials`). Wins over `crossOrigin`. */
   readonly credentials?: RequestCredentials;
+  readonly allowedOrigins?: readonly string[];
+  readonly sourceOrigin?: string;
 }
 
 /**
@@ -94,6 +98,14 @@ export interface AuraAppLoading {
   subscribe(handlers: AuraLoadingHandlers): () => void;
   /** Apply the base path and URL modifier to a URL, as the app does before it fetches a model. */
   resolveUrl(url: string): string;
+  /** Resolve a root request once, before starting transport. */
+  resolveRequest(url: string, request?: AssetRequestOptions, signal?: AbortSignal): {
+    url: string; request: AssetRequestOptions; signal?: AbortSignal;
+  };
+  /** First matching URL handler runs after the base path and modifier. Returns an unregister function. */
+  addHandler(pattern: RegExp, handler: (url: string) => string): () => void;
+  /** Resolve and track a custom loader, such as audio, including all its retries. */
+  load<T>(url: string, work: (resolved: ReturnType<AuraAppLoading["resolveRequest"]>) => Promise<T>, request?: AssetRequestOptions, signal?: AbortSignal): Promise<T>;
   /** Replace the URL modifier for loads that start from now on; `undefined` removes it. */
   setUrlModifier(modifier: ((url: string) => string) | undefined): void;
   /**
@@ -114,6 +126,8 @@ export interface AppLoading {
   readonly api: AuraAppLoading;
   begin(url: string, assetId?: string): AppLoadingItemToken;
   requestDefaults(): AssetRequestOptions;
+  resolveDependency(url: string): string;
+  hasRewrites(): boolean;
 }
 
 function loadingError(code: string, message: string): Error {
@@ -135,8 +149,10 @@ export function createAppLoading(options: AuraLoadingOptions = {}, closed?: Abor
   const baseUrl = options.baseUrl;
   let urlModifier = options.urlModifier;
   const headers = options.headers === undefined ? undefined : { ...options.headers };
+  const allowedOrigins = options.allowedOrigins?.slice();
+  const handlers = new Set<{ pattern: RegExp; rewrite: (url: string) => string }>();
   const listeners = new Set<AuraLoadingHandlers>();
-  if (options.onStart || options.onProgress || options.onLoad || options.onError) listeners.add(options);
+  if (options.onItemEnd || options.onStart || options.onProgress || options.onLoad || options.onError) listeners.add(options);
   const items: { url: string; assetId?: string; status: AuraLoadingItem["status"]; message?: string }[] = [];
   let loaded = 0;
   let failed = 0;
@@ -149,16 +165,24 @@ export function createAppLoading(options: AuraLoadingOptions = {}, closed?: Abor
       try { call(handlers); } catch { /* A listener failure must not fail a load. */ }
     }
   };
-  const settled = (): void => {
-    if (pending() === 0) notify((handlers) => handlers.onLoad?.());
+  let batchOpen = false;
+  const settled = (item: AuraLoadingItem): void => {
+    notify((handlers) => handlers.onItemEnd?.({ ...item }));
+    if (batchOpen && pending() === 0) {
+      batchOpen = false;
+      notify((handlers) => handlers.onLoad?.());
+    }
   };
 
-  const resolveUrl = (url: string): string => {
+  const resolveUrl = (url: string, dependency = false): string => {
     if (typeof url !== "string" || url.length === 0) throw loadingError("LOADING_URL_INVALID", "an asset URL must be a non-empty string");
     const relative = !/^[a-z][a-z\d+.-]*:/i.test(url) && !url.startsWith("/");
-    const based = baseUrl && relative ? `${baseUrl.replace(/\/+$/, "")}/${url.replace(/^\.\//, "")}` : url;
-    if (!urlModifier) return based;
-    const modified = urlModifier(based);
+    const based = !dependency && baseUrl && relative ? `${baseUrl.replace(/\/+$/, "")}/${url.replace(/^\.\//, "")}` : url;
+    let modified = urlModifier ? urlModifier(based) : based;
+    for (const { pattern, rewrite } of handlers) {
+      pattern.lastIndex = 0;
+      if (pattern.test(modified)) { modified = rewrite(modified); break; }
+    }
     if (typeof modified !== "string" || modified.length === 0) {
       throw loadingError("LOADING_URL_MODIFIER_INVALID", `loading.urlModifier must return a non-empty string for ${redactAssetUrl(based)}`);
     }
@@ -168,14 +192,17 @@ export function createAppLoading(options: AuraLoadingOptions = {}, closed?: Abor
   const begin = (url: string, assetId?: string): AppLoadingItemToken => {
     const item: (typeof items)[number] = { url: redactAssetUrl(url), ...(assetId === undefined ? {} : { assetId }), status: "loading" };
     items.push(item);
-    notify((handlers) => handlers.onStart?.(item.url, loaded, items.length));
+    if (!batchOpen) {
+      batchOpen = true;
+      notify((handlers) => handlers.onStart?.(item.url, loaded, items.length));
+    }
     return {
       done() {
         if (item.status !== "loading") return;
         item.status = "loaded";
         loaded += 1;
         notify((handlers) => handlers.onProgress?.(item.url, loaded, items.length));
-        settled();
+        settled(item);
       },
       fail(error, wasCancelled = false) {
         if (item.status !== "loading") return;
@@ -189,10 +216,22 @@ export function createAppLoading(options: AuraLoadingOptions = {}, closed?: Abor
           const message = item.message;
           notify((handlers) => handlers.onError?.(item.url, message));
         }
-        settled();
+        settled(item);
       }
     };
   };
+
+  function requestDefaults(): AssetRequestOptions {
+      // `anonymous` keeps the browser default (credentials only to the page's own origin), so it sets no credentials mode.
+      const credentials = options.credentials ?? (options.crossOrigin === "use-credentials" ? "include" : undefined);
+      return {
+        ...(allowedOrigins ? { allowedOrigins: [...allowedOrigins] } : {}),
+        ...(options.sourceOrigin ? { sourceOrigin: options.sourceOrigin } : {}),
+        ...(headers ? { headers: { ...headers } } : {}),
+        ...(credentials ? { credentials } : {}),
+        ...(options.crossOrigin ? { mode: "cors" as const } : {})
+      };
+  }
 
   const api: AuraAppLoading = {
     get itemsLoaded() { return loaded; },
@@ -205,7 +244,32 @@ export function createAppLoading(options: AuraLoadingOptions = {}, closed?: Abor
       listeners.add(handlers);
       return () => { listeners.delete(handlers); };
     },
-    resolveUrl,
+    resolveUrl: (url) => resolveUrl(url),
+    resolveRequest(url, request, signal) {
+      return {
+        url: resolveUrl(url),
+        request: mergeAssetRequestOptions(requestDefaults(), request),
+        signal: new LoadContext({ signal: closed }).signalFor(signal)
+      };
+    },
+    addHandler(pattern, rewrite) {
+      const entry = { pattern: new RegExp(pattern.source, pattern.flags), rewrite };
+      handlers.add(entry);
+      return () => { handlers.delete(entry); };
+    },
+    async load(url, work, request, signal) {
+      const resolved = api.resolveRequest(url, request, signal);
+      const token = begin(resolved.url);
+      try {
+        resolved.signal?.throwIfAborted();
+        const result = await work(resolved);
+        token.done();
+        return result;
+      } catch (error) {
+        token.fail(error, resolved.signal?.aborted);
+        throw error;
+      }
+    },
     setUrlModifier(modifier) {
       if (modifier !== undefined && typeof modifier !== "function") throw loadingError("LOADING_OPTION_INVALID", "the URL modifier must be a function or undefined");
       urlModifier = modifier;
@@ -220,15 +284,9 @@ export function createAppLoading(options: AuraLoadingOptions = {}, closed?: Abor
   return {
     api,
     begin,
-    requestDefaults() {
-      // `anonymous` keeps the browser default (credentials only to the page's own origin), so it sets no credentials mode.
-      const credentials = options.credentials ?? (options.crossOrigin === "use-credentials" ? "include" : undefined);
-      return {
-        ...(headers ? { headers: { ...headers } } : {}),
-        ...(credentials ? { credentials } : {}),
-        ...(options.crossOrigin ? { mode: "cors" as const } : {})
-      };
-    }
+    hasRewrites: () => Boolean(urlModifier || handlers.size),
+    resolveDependency: (url) => resolveUrl(url, true),
+    requestDefaults
   };
 }
 
@@ -249,16 +307,15 @@ export function applyAppLoadingToModel<T extends { readonly asset: { readonly ur
 ): T {
   const loading = loadingByScope.get(scope);
   if (!loading) return options;
-  const url = loading.api.resolveUrl(options.asset.url);
-  const defaults = loading.requestDefaults();
-  const hasDefaults = Object.keys(defaults).length > 0;
+  const { url, request } = loading.api.resolveRequest(options.asset.url, options.asset.request);
+  const hasDefaults = Object.keys(request).length > 0 || loading.hasRewrites();
   if (url === options.asset.url && !hasDefaults) return options;
   return {
     ...options,
     asset: {
       ...options.asset,
       url,
-      ...(hasDefaults ? { request: mergeAssetRequestOptions(defaults, options.asset.request) } : {})
+      ...(hasDefaults ? { request: { ...request, ...(loading.hasRewrites() ? { resolveDependency: loading.resolveDependency } : {}) } } : {})
     }
   };
 }
@@ -266,4 +323,13 @@ export function applyAppLoadingToModel<T extends { readonly asset: { readonly ur
 /** @internal Start counting one model load; `undefined` when the app has no manager. */
 export function beginAppLoadingItem(scope: AuraAppAssetEventScope, url: string, assetId?: string): AppLoadingItemToken | undefined {
   return loadingByScope.get(scope)?.begin(url, assetId);
+}
+
+
+/** Resolve once, preserving app lifetime even for scopes without request defaults. */
+export function resolveAppRequest(scope: AuraAppAssetEventScope | undefined, url: string, request?: AssetRequestOptions, signal?: AbortSignal): ReturnType<AuraAppLoading["resolveRequest"]> {
+  const loading = scope && loadingByScope.get(scope);
+  return loading ? loading.api.resolveRequest(url, request, signal) : {
+    url, request: mergeAssetRequestOptions({}, request), signal: new LoadContext({ signal: scope?.signal }).signalFor(signal)
+  };
 }

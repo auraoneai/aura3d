@@ -32,7 +32,6 @@ describe("app loading manager", () => {
     expect(loading.api).toMatchObject({ itemsLoaded: 1, itemsTotal: 2, itemsFailed: 1, loading: false });
     expect(log).toEqual([
       "start /models/a.glb 0/1",
-      "start /models/b.glb 0/2",
       "progress /models/a.glb 1/2",
       "error /models/b.glb 404 Not Found",
       "load"
@@ -198,7 +197,6 @@ describe("app loading manager", () => {
     expect(loading.api).toMatchObject({ itemsLoaded: 1, itemsTotal: 2, itemsFailed: 1, loading: false });
     expect(log).toEqual([
       "start /textures/wood.png 0/1",
-      "start /audio/music.ogg 0/2",
       "progress /textures/wood.png 1/2",
       "error /audio/music.ogg decode failed",
       "load"

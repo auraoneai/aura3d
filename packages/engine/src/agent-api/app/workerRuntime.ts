@@ -17,6 +17,7 @@ import type { AuraTextureRef } from "../nodes/types.js";
 import type { AuraAssetErrorEvent, AuraAssetProgressEvent } from "../nodes/types/runtime.js";
 import { BatchedMeshState, batchedStateFor, registerBatchedState, type BatchedMeshStateSnapshot } from "../nodes/batchedState.js";
 
+import { hostLoading, workerLoading } from "../loading/workerLoading.js";
 import { AuraWorkerError } from "./workerError.js";
 
 export { AuraWorkerError } from "./workerError.js";
@@ -75,6 +76,8 @@ export interface AuraWorkerRendererOptions {
   /** 5.4: asset progress of the worker renderer (the `createAuraApp` `onAssetProgress` event, sanitized in the worker). */
   readonly onAssetProgress?: (event: AuraAssetProgressEvent) => void;
   /** 5.4: asset load failures of the worker renderer; `error` is rebuilt on the host from the sanitized message. */
+  /** @internal Host-side app loader, never structured-cloned. */
+  readonly appLoading?: import("../loading/appLoading.js").AppLoading;
   readonly onAssetError?: (event: AuraAssetErrorEvent) => void;
   /** 5.5.6: override host coarse-pointer detection forwarded to the worker's `init` request. */
   readonly coarsePointer?: boolean;
@@ -339,6 +342,8 @@ export function createWorkerRenderer(options: AuraWorkerRendererOptions): AuraWo
     for (const request of pending.values()) { request.cleanup(); request.reject(error); }
     pending.clear();
   };
+  const loadingHost = options.appLoading && hostLoading(options.appLoading);
+  if (loadingHost) cleanups.push(() => loadingHost.dispose());
   const finish = (): void => {
     if (closed) return;
     closed = true;
@@ -357,6 +362,10 @@ export function createWorkerRenderer(options: AuraWorkerRendererOptions): AuraWo
     if (closed) return;
     const message = event.data;
     if (!message || typeof message !== "object") return;
+    if (message.type === "loading-resolve" || message.type === "loading-start" || message.type === "loading-end") {
+      loadingHost?.receive(message, (reply) => worker.postMessage({ ...reply, id: ++sequence }));
+      return;
+    }
     if (message.type === "device") {
       if (!disposing) {
         if (message.backend !== undefined) activeBackend = message.backend;
@@ -525,7 +534,8 @@ export function createWorkerRenderer(options: AuraWorkerRendererOptions): AuraWo
   const ready = send({ type: "init", canvas: offscreen, scene: initialScene, renderer: options.renderer, assets: assetOptions, size, autoStart: options.autoStart !== false,
     ...(options.flags ? { flags: options.flags } : {}),
     ...(options.prepareLocalScene ? { syncLocalScenes: true } : {}),
-    ...(options.onAssetProgress || options.onAssetError ? { assetEvents: true } : {}),
+    ...(loadingHost ? { loading: true } : {}),
+    ...(loadingHost || options.onAssetProgress || options.onAssetError ? { assetEvents: true } : {}),
     ...(rendererGlobals ? { globals: rendererGlobals } : {}),
     ...(coarsePointer ? { coarsePointer: true } : options.coarsePointer === false ? { coarsePointer: false } : {}) }, [offscreen, ...(options.sceneTransfer ?? [])], undefined, initialReservation.release).then((response) => {
     if (options.prepareLocalScene && (response.syncLocalScenes !== true || response.sceneRevision !== 1)) {
@@ -722,6 +732,7 @@ export function installWorkerRenderer(endpoint: AuraWorkerEndpoint<AuraWorkerReq
   let reportedDeviceLost = false;
   let syncLocalScenes = false;
   let assetEvents = false;
+  let loadingBridge: ReturnType<typeof workerLoading> | undefined;
   // 5.4: textured-material status, read every TEXTURED_SAMPLE_FRAMES presented frames (the diagnostics report is not
   // cheap) and forwarded only when it changed. A new renderer starts over.
   let texturedRenderer: object | undefined;
@@ -894,13 +905,15 @@ export function installWorkerRenderer(endpoint: AuraWorkerEndpoint<AuraWorkerReq
     // owner (as on the main thread); events are sanitized by the scope before they are posted.
     const assetEventChannel = assetEvents ? await import("../assetEvents.js") : undefined;
     if (assetEventChannel) {
-      assetEventChannel.bindAppAssetEventScope(owner, assetEventChannel.createAppAssetEventScope({
+      const assetScope = assetEventChannel.createAppAssetEventScope({
         onAssetProgress: (event) => send({ type: "asset-progress", id: 0, event: { ...event } }),
         onAssetError: (event) => send({ type: "asset-error", id: 0, event: {
           ...(event.url !== undefined ? { url: event.url } : {}), ...(event.assetId !== undefined ? { assetId: event.assetId } : {}),
           message: event.message ?? "Asset load failed."
         } })
-      }));
+      });
+      assetEventChannel.bindAppAssetEventScope(owner, assetScope);
+      loadingBridge?.bind(assetScope);
     }
     let cleaned = false;
     // PRD-07: the main-thread app's atmosphere extension (live fog/sky state the compiler reads under A3D_QR_VFX_FOG).
@@ -1274,6 +1287,11 @@ export function installWorkerRenderer(endpoint: AuraWorkerEndpoint<AuraWorkerReq
       return;
     }
     lastId = message.id;
+    // A mount may already be awaiting this URL. Never enqueue the reply behind it.
+    if (message.type === "loading-reply") {
+      loadingBridge?.receive(message);
+      return;
+    }
     if (message.type === "scene-ack") {
       const pending = localAck;
       if (pending?.revision === message.revision) {
@@ -1313,7 +1331,8 @@ export function installWorkerRenderer(endpoint: AuraWorkerEndpoint<AuraWorkerReq
           renderFlags = message.flags;
           canvas = message.canvas; rendererOptions = message.renderer; runRequested = message.autoStart;
           syncLocalScenes = message.syncLocalScenes === true;
-          assetEvents = message.assetEvents === true;
+          assetEvents = message.assetEvents === true || message.loading === true;
+          if (message.loading) loadingBridge = workerLoading(send, lifetime.signal);
           setWorkerCoarsePointer(message.coarsePointer === true);
           installWorkerRendererGlobals(message.globals);
           resizeOffscreenCanvas(canvas, message.size);

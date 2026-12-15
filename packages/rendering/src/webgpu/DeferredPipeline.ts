@@ -413,7 +413,7 @@ export class NativeDrawingOwner {
   private readonly retirementObservers = new Set<() => void>();
   constructor(device: unknown, options: NativeDrawingOptions) {
     this.device = asNativeDrawingDevice(device);
-    if (!options || !["rgba8unorm", "rgba8unorm-srgb", "bgra8unorm", "bgra8unorm-srgb", "rgba16float"].includes(options.outputFormat)) fail("outputFormat", "must be a supported floating-point WebGPU color format");
+    if (!options || !["rgba8unorm", "rgba8unorm-srgb", "bgra8unorm", "bgra8unorm-srgb", "rgba16float", "rgba32float"].includes(options.outputFormat)) fail("outputFormat", "must be a supported floating-point WebGPU color format");
     if ((this.device.limits?.maxStorageBuffersPerShaderStage ?? 8) < 1) throw new RenderDeviceError("Native drawing requires one fragment storage buffer", "NATIVE_DRAW_CAPABILITY_UNAVAILABLE", { field: "maxStorageBuffersPerShaderStage" });
     this.outputFormat = options.outputFormat;
     // An unresolved device-loss promise must not retain retired warmup owners.
@@ -816,10 +816,10 @@ export class DeferredPipeline extends NativeDrawingOwner {
   render(frame: NativeDrawingFrame): NativeDrawingDiagnostics {
     return this.renderFrame(frame);
   }
-  /** @internal Rasterize a meshlet owner's indirect draws into borrowed deferred attachments. */
+  /** @internal Rasterize a meshlet owner's indirect draws into owned or borrowed attachments. */
   renderMeshlets(frame: NativeDrawingFrame, makeBatch: (prepared: PreparedNativeDrawing) => NativeDeferredMeshletBatch): NativeDrawingDiagnostics {
-    if (!frame.deferredAttachments) {
-      throw new RenderDeviceError("Deferred meshlets require device-owned shared attachments", "NATIVE_DRAW_CAPABILITY_UNAVAILABLE", { field: "deferredAttachments" });
+    if (!frame.deferredAttachments && !frame.physical) {
+      throw new RenderDeviceError("Deferred meshlets require shared attachments or physical shading", "NATIVE_DRAW_CAPABILITY_UNAVAILABLE", { field: "deferredAttachments" });
     }
     return this.renderFrame(frame, makeBatch);
   }

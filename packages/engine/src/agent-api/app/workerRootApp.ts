@@ -1,3 +1,5 @@
+import { bindAppLoading, createAppLoading } from "../loading/appLoading.js";
+import { bindAppAssetEventScope, createAppAssetEventScope, unbindAppAssetEventScope } from "../assetEvents.js";
 import { publishHelperPositions } from "../../contracts/liveLines.js";
 import type { AuraApp, AuraAppTarget, AuraBackend, AuraCameraSpec, AuraCreateAppOptions, AuraFrameCallback, AuraFrameInfo, AuraLabelNode, AuraSceneSnapshot } from "../nodes/types.js";
 import type { AuraReadinessOptions, AuraReadyOutcome, AuraRenderTermination } from "../nodes/types/runtime.js";
@@ -236,6 +238,9 @@ export function createWorkerRootApp(
   let diagnostics = createInitialDiagnostics(snapshot, rendererOptions);
   validateSceneAssets(snapshot, diagnostics.assets);
   const shaderFailures = createShaderFailureStore();
+  const assetScope = createAppAssetEventScope(options);
+  const appLoading = createAppLoading(options.loading, assetScope.signal);
+  bindAppLoading(assetScope, appLoading);
   const ratio = typeof options.pixelRatio === "number" ? options.pixelRatio : options.pixelRatio?.max;
   const measureSize = () => {
     if (options.resize === false) return { width: canvas.width, height: canvas.height, pixelRatio: 1 };
@@ -480,6 +485,7 @@ export function createWorkerRootApp(
         if (deviceLost) onDevice("lost");
         else reportFailure(error, error.severity === "terminal");
       },
+      appLoading,
       ...(options.onAssetProgress ? { onAssetProgress: options.onAssetProgress } : {}),
       ...(options.onAssetError ? { onAssetError: options.onAssetError } : {}),
       onInput: (input) => {
@@ -725,6 +731,7 @@ export function createWorkerRootApp(
   };
 
   const app: AuraApp = {
+    loading: appLoading.api,
     canvas,
     execution: { requested: "worker", active: "worker" },
     get scene() { return currentScene; },
@@ -973,6 +980,7 @@ export function createWorkerRootApp(
     dispose() {
       if (disposed) return;
       disposed = true;
+      unbindAppAssetEventScope(app);
       stopHostLoop();
       releaseAuthoredSize?.();
       try { labelLayer?.dispose(); } catch (error) { cleanupFailures.push(error); }
@@ -1084,5 +1092,6 @@ export function createWorkerRootApp(
   }
   registerAuraApp(app);
   Object.defineProperty(app, AURA_APP_CANVAS, { value: canvas, enumerable: false });
+  bindAppAssetEventScope(app, assetScope);
   return { kind: "worker", app };
 }

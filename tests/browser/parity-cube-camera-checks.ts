@@ -26,7 +26,7 @@ test.describe(`parity: cube camera (${backend})`, () => {
     await page.goto(server.origin, { waitUntil: "domcontentloaded" });
 
     const result = await page.evaluate(async ({ origin, backend }) => {
-      const { Geometry, MorphUnlitMaterial, Renderer, UnlitMaterial, createCubeCamera } = await import(`${origin}/packages/rendering/src/index.ts`);
+      const { Geometry, MorphUnlitMaterial, Renderer, createCubeCamera } = await import(`${origin}/packages/rendering/src/index.ts`);
 
       const canvas = document.createElement("canvas");
       canvas.width = 64;
@@ -34,11 +34,7 @@ test.describe(`parity: cube camera (${backend})`, () => {
       document.body.append(canvas);
       const renderer = await Renderer.create({ backend, canvas, width: 64, height: 64, clearColor: [0, 0, 0, 1] });
       const geometry = Geometry.cube(1);
-      // A flat colour material, chosen per back end: UnlitMaterial has no WGSL program, so WebGPU
-      // skips it, and MorphUnlitMaterial is the unlit material that has one.
-      const flat = (color: readonly number[]) => backend === "webgpu"
-        ? new MorphUnlitMaterial({ color })
-        : new UnlitMaterial({ color, renderState: { depthTest: true, depthWrite: true, cullMode: "none" } });
+      const flat = (color: readonly number[]) => new MorphUnlitMaterial({ color });
       const at = (x: number, y: number, z: number): readonly number[] => [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, y, z, 1];
       // One cube 4 units out on each axis, in the face order +X, -X, +Y, -Y, +Z, -Z.
       const axes: [number, number, number][] = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
@@ -55,8 +51,16 @@ test.describe(`parity: cube camera (${backend})`, () => {
         const lit = [r, g, b].every(v => v > 180 || v < 80);
         return lit ? [-1, 2, 1, 5, 0, 4, 3, -1][key]! : -1; // index into `colours`, -1 for background
       };
-      const readFaces = (capture: any) => capture.texture.cubeFaces.map((face: any) => {
-        const data: Uint8Array = face.mipLevels[0].data;
+      // Read the finished GPU attachments only for this test, after capture has returned.
+      const readFaces = async () => Promise.all(cube.renderTargets.map(async (target: any, index: number) => {
+        const pixels = await renderer.device.readFloatRenderTarget({ target, mipLevel: 0 });
+        const data = Uint8ClampedArray.from(pixels, (value: number) => value * 255);
+        for (let level = 1; level < target.colorTexture.mipLevelCount; level++) {
+          const mip = await renderer.device.readFloatRenderTarget({ target, mipLevel: level });
+          if (!mip.every(Number.isFinite) || !mip.some((v: number, i: number) => i % 4 === 3 && v > 0)) {
+            throw new Error(`missing cube layer ${index} level ${level}`);
+          }
+        }
         const counts = [0, 0, 0, 0, 0, 0];
         let sumX = 0, sumY = 0, total = 0;
         for (let i = 0; i < data.length; i += 4) {
@@ -67,26 +71,26 @@ test.describe(`parity: cube camera (${backend})`, () => {
           sumY += Math.floor(i / 4 / size);
           total++;
         }
-        return { face: face.face, counts, centreX: total ? sumX / total : -1, centreY: total ? sumY / total : -1 };
-      });
+        return { face: ["px","nx","py","ny","pz","nz"][index], counts, centreX: total ? sumX / total : -1, centreY: total ? sumY / total : -1 };
+      }));
 
       const first = await cube.updateAsync(items);
-      const faces = readFaces(first);
+      const faces = await readFaces();
       const info = {
-        dimension: first.texture.dimension, width: first.texture.width, faceCount: first.texture.cubeFaces.length,
+        dimension: first.texture.dimension, width: first.texture.width, format: first.texture.format, levels: first.texture.mipLevelCount,
         targets: cube.renderTargets.length, revision: cube.revision, changed: first.changedFaceCount,
         hasLighting: cube.environmentLighting?.environmentCubeMapTexture !== undefined
       };
 
       // Same scene again: nothing changes.
-      const repeat = (await cube.updateAsync(items)).changedFaceCount;
+      await cube.updateAsync(items);
+      const repeat = await readFaces();
 
       // Move the cube camera to within 1.5 units of the +X cube: it now fills far more of that face.
       cube.position = [2, 0, 0];
       const near = await cube.updateAsync(items);
-      const nearFaces = readFaces(near);
-      // The synchronous update() on a second cube camera: it works where the device can read
-      // pixels synchronously and fails with the device's error where it cannot.
+      const nearFaces = await readFaces();
+      // WebGL2 queues synchronous blits. WebGPU requires the asynchronous capture API.
       const second = createCubeCamera(renderer, { resolution: size, near: 0.1, far: 50 });
       let syncUpdate = "ok";
       try { second.update(items); } catch (error) { syncUpdate = error instanceof Error ? error.message : String(error); }
@@ -103,8 +107,8 @@ test.describe(`parity: cube camera (${backend})`, () => {
 
     expect(result.active).toBe(backend);
     if (backend === "webgl2") expect(result.syncUpdate).toBe("ok");
-    else expect(result.syncUpdate).toMatch(/readPixelsAsync/);
-    expect(result.info).toEqual({ dimension: "cube", width: 32, faceCount: 6, targets: 6, revision: 1, changed: 6, hasLighting: true });
+    else expect(result.syncUpdate).toMatch(/captureAsync/);
+    expect(result.info).toEqual({ dimension: "cube", width: 32, format: "rgba16f", levels: 6, targets: 6, revision: 1, changed: -1, hasLighting: true });
     expect(result.faces.map((face: { face: string }) => face.face)).toEqual(["px", "nx", "py", "ny", "pz", "nz"]);
     result.faces.forEach((face: { counts: number[]; centreX: number; centreY: number }, index: number) => {
       // Each face sees the cube on its own axis and none of the others. A 1-unit cube whose front
@@ -116,11 +120,11 @@ test.describe(`parity: cube camera (${backend})`, () => {
       expect(Math.abs(face.centreX - 15.5)).toBeLessThan(1);
       expect(Math.abs(face.centreY - 15.5)).toBeLessThan(1);
     });
-    expect(result.repeat).toBe(0);
+    expect(result.repeat).toEqual(result.faces);
 
     // From [2, 0, 0] the +X cube's front face is 1.5 units away: it spans a third of the face.
     expect(result.revision).toBe(3);
-    expect(result.nearChanged).toBeGreaterThanOrEqual(2);
+    expect(result.nearChanged).toBe(-1);
     expect(result.nearFaces[0].counts[0]).toBeGreaterThan(result.faces[0].counts[0] * 3);
     // And the -X cube is now 6 units away, so it is smaller on the -X face.
     expect(result.nearFaces[1].counts[1]).toBeLessThan(result.faces[1].counts[1]);

@@ -58,7 +58,7 @@ describe("screen-space line clipping source contract", () => {
       "gl_Position = u_projectionMatrix * viewAnchor",
       "gl_Position = clipAnchor"
     ]) expect(clipped.vertex).toContain(invariant);
-    for (const invariant of ["mod(v_lineDistance + u_lineDashOffset, period)", "outside * outside + v_lineCap.x * v_lineCap.x", "u_baseColor * v_lineColor"]) {
+    for (const invariant of ["mod(v_lineDistance * u_lineDashScale + u_lineDashOffset, period)", "outside * outside + v_lineCap.x * v_lineCap.x", "u_baseColor * v_lineColor"]) {
       expect(clipped.fragment).toContain(invariant);
     }
     expect(clipped.vertex.indexOf("u_a3dClipInverseLineTransform * gl_Position"))

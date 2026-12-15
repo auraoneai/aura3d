@@ -3,6 +3,7 @@ export * from "./renderers/SpatialDOMRenderer.js";
 export * from "./renderers/VectorRenderer.js";
 export * from "./effects/StereoOutputs.js";
 export * from "./effects/AsciiOutput.js";
+export * from "./effects/PixelSceneOutput.js";
 export * from "./effects/OutlineOutput.js";
 export * from "./objects/MarchingCubes.js";
 export * from "./objects/SpecializedObjects.js";

@@ -75,3 +75,5 @@ export type { NativeGpuSortBuffer, NativeGpuSortDevice, NativeGpuSortDirection, 
 export { sortGaussianSplatOrderOnGpu } from "./webgpu/GaussianSplatGpuOrder";
 export type { GaussianSplatGpuOrderDevice, GaussianSplatGpuSort } from "./webgpu/GaussianSplatGpuOrder";
 export type { GaussianSplatPrepareOptions } from "./GaussianSplatRenderer";
+export { buildMeshletHierarchy, selectVisibleMeshlets } from "./webgpu/MeshletHierarchy";
+export type { MeshletCluster, MeshletHierarchy } from "./webgpu/MeshletHierarchy";

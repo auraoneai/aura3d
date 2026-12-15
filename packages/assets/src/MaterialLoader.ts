@@ -1,8 +1,8 @@
 import { mergeAssetRequestOptions, redactAssetUrl, type AssetLoadRequest, type AssetLoader } from "./AssetLoader";
-import type { LoadContext } from "./LoadContext";
+import { LoadContext } from "./LoadContext";
 import { fetchBytes } from "./LoaderFetch";
 import {
-  Material,
+  Material, Sampler, TexturedPBRMaterial, TexturedUnlitMaterial, type Texture,
   PBRMaterial,
   UnlitMaterial,
   type PBRMaterialOptions,
@@ -16,6 +16,9 @@ import {
  */
 export interface MaterialDescriptorAsset {
   readonly url: string;
+  readonly version: 1;
+  readonly uuid?: string;
+  readonly diagnostics: readonly string[];
   readonly name?: string;
   readonly model: "unlit" | "pbr";
   readonly properties: Readonly<Record<string, unknown>>;
@@ -38,6 +41,7 @@ export interface MaterialDescriptorAsset {
  */
 export class MaterialLoader implements AssetLoader<MaterialDescriptorAsset> {
   readonly type = "material";
+  constructor(private readonly bindings: MaterialBindings = {}) {}
 
   canLoad(request: AssetLoadRequest): boolean {
     return /\.(?:mat|material)\.json(?:[?#].*)?$/i.test(request.url);
@@ -53,23 +57,68 @@ export class MaterialLoader implements AssetLoader<MaterialDescriptorAsset> {
       ...(progress.total === undefined ? {} : { totalBytes: progress.total })
     }) : undefined, options);
     context.throwIfAborted(request.url);
-    const parsed = JSON.parse(new TextDecoder().decode(bytes)) as Partial<MaterialDescriptorAsset>;
-    if (parsed.model !== "unlit" && parsed.model !== "pbr") {
-      throw new Error(`Unsupported material model for ${redactAssetUrl(request.url)}`);
-    }
-
-    const descriptor = {
-      url: request.url,
-      name: parsed.name,
-      model: parsed.model,
-      properties: parseProperties(parsed.properties, request.url)
-    };
-    return {
-      ...descriptor,
-      createMaterial: () => createMaterialFromDescriptor(descriptor)
-    };
+    return parseMaterial(JSON.parse(new TextDecoder().decode(bytes)), this.bindings, request.url);
   }
 }
+
+/** Resources are shared by ID and remain owned by the caller. */
+export interface MaterialBindings {
+  readonly textures?: ReadonlyMap<string, Texture>;
+  readonly samplers?: ReadonlyMap<string, Sampler>;
+}
+
+const commonProperties = ["renderState", "baseColor", "baseColorFactor", "baseColorTexture", "sampler", "alphaMode", "alphaCutoff"];
+const unlitProperties = new Set([...commonProperties, "color"]);
+const pbrProperties = new Set([...commonProperties, "metallic", "metallicFactor", "roughness", "roughnessFactor",
+  "emissiveColor", "emissiveFactor", "emissiveStrength", "clearcoatFactor", "clearcoatRoughnessFactor",
+  "transmissionFactor", "diffuseTransmissionFactor", "diffuseTransmissionColorFactor", "volumeThicknessFactor",
+  "volumeAttenuationDistance", "volumeAttenuationColor", "ior", "specularFactor", "specularColorFactor", "sheenColorFactor",
+  "sheenRoughnessFactor", "anisotropyStrength", "anisotropyRotation", "iridescenceFactor", "iridescenceIor",
+  "iridescenceThicknessMinimum", "iridescenceThicknessMaximum", "dispersion"]);
+
+function rgb(hex: unknown) {
+  if (typeof hex !== "number" || !Number.isInteger(hex) || hex < 0 || hex > 0xffffff) throw new TypeError("Expected RGB color integer");
+  return [16, 8, 0].map(shift => {
+    const channel = ((hex >>> shift) & 255) / 255;
+    return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+  });
+}
+
+function parseMaterial(input: unknown, bindings: MaterialBindings = {}, url = "inline"): MaterialDescriptorAsset {
+  if (!isRecord(input) || Array.isArray(input)) throw new TypeError("Expected material object");
+  if (input.version !== undefined && input.version !== 1) throw new Error("Unsupported material version");
+  const foreign = input.type === "MeshBasicMaterial" || input.type === "MeshStandardMaterial" || input.type === "MeshPhysicalMaterial";
+  const model = foreign ? input.type === "MeshBasicMaterial" ? "unlit" : "pbr" : input.model;
+  if (model !== "unlit" && model !== "pbr") throw new Error(`Unsupported material model for ${redactAssetUrl(url)}`);
+  const properties: Record<string, unknown> = foreign ? {
+    baseColor: [...rgb(input.color ?? 0xffffff), input.opacity ?? 1],
+    alphaMode: input.transparent ? "BLEND" : input.alphaTest ? "MASK" : "OPAQUE",
+    alphaCutoff: input.alphaTest, baseColorTexture: input.map,
+    ...(model === "pbr" ? { metallic: input.metalness ?? 0, roughness: input.roughness ?? 1,
+      emissiveColor: rgb(input.emissive ?? 0), emissiveStrength: input.emissiveIntensity } : {})
+  } : { ...parseProperties(input.properties, url) };
+  const known = model === "pbr" ? pbrProperties : unlitProperties;
+  const top = new Set(["name", "uuid", "metadata", ...(foreign
+    ? ["type", "color", "opacity", "transparent", "alphaTest", "map", ...(model === "pbr" ? ["metalness", "roughness", "emissive", "emissiveIntensity"] : [])]
+    : ["version", "model", "properties", "url", "diagnostics"])]);
+  const diagnostics = [...Object.keys(input).filter(key => !top.has(key)),
+    ...Object.keys(properties).filter(key => !known.has(key))].map(key => `Unknown material property: ${key}`);
+  const descriptor = {
+    version: 1 as const, url, model, properties, diagnostics,
+    name: typeof input.name === "string" ? input.name : undefined,
+    uuid: typeof input.uuid === "string" ? input.uuid : undefined
+  } satisfies Omit<MaterialDescriptorAsset, "createMaterial">;
+  return { ...descriptor, createMaterial: () => createMaterialFromDescriptor(descriptor, bindings) };
+}
+
+export const materials = {
+  parse: parseMaterial,
+  load(url: string, options: MaterialBindings & AssetLoadRequestOptions = {}): Promise<MaterialDescriptorAsset> {
+    const { textures, samplers, ...request } = options;
+    return new MaterialLoader({ textures, samplers }).load({ url, ...request }, new LoadContext());
+  }
+};
+type AssetLoadRequestOptions = Omit<AssetLoadRequest, "url">;
 
 /**
  * Builds an `UnlitMaterial` or `PBRMaterial` from a descriptor. Unlit reads `color` (or `baseColor`,
@@ -87,11 +136,29 @@ export class MaterialLoader implements AssetLoader<MaterialDescriptorAsset> {
  * });
  * console.log(paint.name); // "red-paint"
  */
-export function createMaterialFromDescriptor(descriptor: Pick<MaterialDescriptorAsset, "name" | "model" | "properties">): Material {
+export function createMaterialFromDescriptor(
+  descriptor: Pick<MaterialDescriptorAsset, "name" | "model" | "properties">,
+  bindings: MaterialBindings = {}
+): Material {
+  const { baseColorTexture: id, sampler: sampling, alphaMode } = descriptor.properties;
+  const texture = typeof id === "string" ? bindings.textures?.get(id) : undefined;
+  if (id !== undefined && !texture) throw new Error(`Unresolved material texture ID: ${String(id)}`);
+  const sampler = typeof sampling === "string" ? bindings.samplers?.get(sampling)
+    : isRecord(sampling) && !Array.isArray(sampling) ? new Sampler(sampling) : undefined;
+  if (sampling !== undefined && (!sampler || !texture)) throw new Error("Unresolved material sampler or missing texture");
+  if (alphaMode !== undefined && !["OPAQUE", "MASK", "BLEND"].includes(String(alphaMode))) throw new Error("Invalid material alphaMode");
+  const cutoff = readNumber(descriptor.properties, ["alphaCutoff"]) ?? 0.5;
+  if (cutoff < 0 || cutoff > 1) throw new RangeError("Invalid material alphaCutoff");
+  let material: Material;
   if (descriptor.model === "unlit") {
-    return new UnlitMaterial(toUnlitOptions(descriptor));
+    const options = toUnlitOptions(descriptor);
+    material = texture ? new TexturedUnlitMaterial({ ...options, texture, sampler }) : new UnlitMaterial(options);
+  } else {
+    const options = toPBRMaterialOptions(descriptor);
+    material = texture ? new TexturedPBRMaterial({ ...options, baseColorTexture: texture, baseColorSampler: sampler }) : new PBRMaterial(options);
   }
-  return new PBRMaterial(toPBRMaterialOptions(descriptor));
+  if (alphaMode !== undefined) material.setParameter("u_alphaCutoff", alphaMode === "MASK" ? cutoff : 0);
+  return material;
 }
 
 function toUnlitOptions(descriptor: Pick<MaterialDescriptorAsset, "name" | "properties">): UnlitMaterialOptions {
@@ -103,7 +170,7 @@ function toUnlitOptions(descriptor: Pick<MaterialDescriptorAsset, "name" | "prop
   };
 }
 
-function toPBRMaterialOptions(descriptor: Pick<MaterialDescriptorAsset, "name" | "properties">): PBRMaterialOptions {
+function toPBRMaterialOptions(descriptor: Pick<MaterialDescriptorAsset, "name" | "properties">) {
   const properties = descriptor.properties;
   return {
     name: descriptor.name,
@@ -133,7 +200,7 @@ function toPBRMaterialOptions(descriptor: Pick<MaterialDescriptorAsset, "name" |
     iridescenceThicknessMaximum: readNumber(properties, ["iridescenceThicknessMaximum"]),
     dispersion: readNumber(properties, ["dispersion"]),
     renderState: readRenderState(properties)
-  };
+  } satisfies PBRMaterialOptions;
 }
 
 function parseProperties(value: unknown, url: string): Readonly<Record<string, unknown>> {
@@ -147,7 +214,7 @@ function parseProperties(value: unknown, url: string): Readonly<Record<string, u
 function readNumber(properties: Readonly<Record<string, unknown>>, keys: readonly string[]): number | undefined {
   const value = readFirst(properties, keys);
   if (value === undefined) return undefined;
-  if (typeof value !== "number") {
+  if (typeof value !== "number" || !Number.isFinite(value)) {
     throw new Error(`Material property ${keys[0]} must be a number`);
   }
   return value;
@@ -173,9 +240,10 @@ function readVec4(properties: Readonly<Record<string, unknown>>, keys: readonly 
 
 function readRenderState(properties: Readonly<Record<string, unknown>>): Partial<RenderState> | undefined {
   const value = properties.renderState;
-  if (value === undefined) return undefined;
-  if (!isRecord(value) || Array.isArray(value)) {
-    throw new Error("Material property renderState must be an object");
+  if (value !== undefined && (!isRecord(value) || Array.isArray(value))) throw new Error("Material property renderState must be an object");
+  if (properties.alphaMode !== undefined) {
+    const blend = properties.alphaMode === "BLEND";
+    return { ...value, blend, blendMode: blend ? "alpha" : "opaque" };
   }
   return value as Partial<RenderState>;
 }

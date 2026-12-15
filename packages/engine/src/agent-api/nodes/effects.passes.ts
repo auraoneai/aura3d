@@ -12,6 +12,9 @@
 import type { AuraCustomPostPass } from "../../contracts/post.js";
 import { AuraRuntimeError } from "../../contracts/runtimeError.js";
 import { colorToRgba } from "../colorUtils.js";
+import { postEffectBuilders } from "./effects.post.js";
+import { compilePostDag, replayPostChainEdit } from "../post/postDag.js";
+import { geometryMask, scenePass } from "../post/scenePass.js";
 import { createPostChain, validatedPostChainFields, withDefaultPostPassAnchor, type AuraPostChain, type AuraPostChainOptions } from "../post/postChain.js";
 import type { AuraColor, AuraTextureRef } from "./types.js";
 
@@ -75,6 +78,41 @@ function pass(defaultName: string, options: AuraPostPassCommonOptions, glsl: str
 const LUMA = "float a3dLuma(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }\n";
 
 const COPY_GLSL = "void main() { outColor = texture(u_color, v_uv); }";
+
+export interface CubeTexturePassOptions extends AuraPostPassCommonOptions {
+  readonly cube: AuraTextureRef;
+  /** Column-major camera world rotation or world matrix. Translation is ignored. */
+  readonly cameraOrientation: readonly number[];
+  readonly yaw?: number;
+  readonly fovY?: number;
+  readonly aspect?: number;
+  readonly opacity?: number;
+  readonly sourceColorSpace: "linear" | "srgb";
+}
+
+const CUBE_GLSL = `
+uniform samplerCube u_image;
+uniform mat3 u_orientation;
+uniform vec2 u_extent;
+uniform float u_yaw;
+uniform float u_opacity;
+void main() {
+  vec3 ray = u_orientation * vec3((v_uv * 2.0 - 1.0) * u_extent, -1.0);
+  float c = cos(u_yaw);
+  float s = sin(u_yaw);
+  vec3 dir = vec3(c * ray.x + s * ray.z, ray.y, c * ray.z - s * ray.x);
+  vec4 base = texture(u_color, v_uv);
+  vec4 image = texture(u_image, dir);
+  outColor = vec4(mix(base.rgb, image.rgb, clamp(image.a * u_opacity, 0.0, 1.0)), base.a);
+}`;
+
+function sourceShader(glsl: string, space?: "linear" | "srgb"): string {
+  if (space === undefined || space === "linear") return glsl;
+  if (space !== "srgb") fail("texture sourceColorSpace must be linear or srgb");
+  return glsl.replace("  outColor =", `  vec3 rgb = mix(image.rgb / 12.92, pow((image.rgb + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), image.rgb));
+  image = vec4(rgb, image.a);
+  outColor =`);
+}
 
 const TEXTURE_GLSL = `
 uniform sampler2D u_image;
@@ -501,6 +539,9 @@ export interface AuraBloomPassOptions extends AuraPostPassCommonOptions {
  * ] }));
  */
 export const postPassLibrary = {
+  fullscreen: postEffectBuilders.shaderPass,
+  scene: scenePass,
+  geometryMask,
   /**
    * Copy the chain's colour unchanged. Useful as a full-size last pass after a scaled one.
    *
@@ -520,8 +561,13 @@ export const postPassLibrary = {
    *
    * effects.chain({ passes: [effects.pass.save({ as: "scene" }), effects.pass.blur({ radius: 8 }), effects.pass.blend({ buffer: "scene", mode: "screen" })] });
    */
-  save: (options: AuraPostPassCommonOptions & { readonly as: string }): AuraCustomPostPass =>
-    pass(`save-${options?.as}`, options, COPY_GLSL, {}, { saveAs: options?.as, swap: false }),
+  save: (options: AuraPostPassCommonOptions & ({ readonly as: string; readonly target?: never } |
+    { readonly as?: string; readonly target: NonNullable<AuraCustomPostPass["destination"]>; readonly lifetime: "external" })): AuraCustomPostPass => {
+    const saved = pass(options.as ? `save-${options.as}` : "save", options, COPY_GLSL, {}, { ...(options.as ? { saveAs: options.as } : {}), swap: false });
+    if (options.target) return Object.assign(saved, { destination: options.target, storeOp: "store" as const });
+    if (!options.as) fail("save needs a name or an external target");
+    return saved;
+  },
 
   /**
    * Draw a texture over the frame, weighted by its alpha and `opacity`.
@@ -532,8 +578,20 @@ export const postPassLibrary = {
    * const logoTexture = texture.data({ width: 1, height: 1, data: new Uint8Array(4) });
    * effects.pass.texture({ texture: logoTexture, opacity: 0.5 });
    */
-  texture: (options: AuraPostPassCommonOptions & { readonly texture: AuraTextureRef; readonly opacity?: number }): AuraCustomPostPass =>
-    pass("texture", options, TEXTURE_GLSL, { u_opacity: num(options?.opacity, 1, "texture opacity", 0, 1) }, { textures: { u_image: tex(options?.texture, "texture") } }),
+  texture: (options: CubeTexturePassOptions | (AuraPostPassCommonOptions & { readonly texture: AuraTextureRef; readonly opacity?: number; readonly sourceColorSpace?: "linear" | "srgb" })): AuraCustomPostPass => {
+    const u_opacity = num(options?.opacity, 1, "texture opacity", 0, 1);
+    if (options && "cube" in options) {
+      const m = options.cameraOrientation;
+      if (!m || ![9, 16].includes(m.length) || !m.every(Number.isFinite)) fail("cube needs a 3x3 or 4x4 camera orientation");
+      const y = Math.tan(num(options.fovY, Math.PI / 2, "fovY", 0.001, Math.PI - 0.001) / 2);
+      return pass("cube", options, sourceShader(CUBE_GLSL, options.sourceColorSpace), {
+        u_opacity, u_yaw: num(options.yaw, 0, "yaw", -Number.MAX_VALUE, Number.MAX_VALUE),
+        u_orientation: m.length === 9 ? m : [0, 1, 2, 4, 5, 6, 8, 9, 10].map(i => m[i]!),
+        u_extent: [y * num(options.aspect, 1, "aspect", 0.001, 1000), y]
+      }, { textures: { u_image: tex(options.cube, "cube") } });
+    }
+    return pass("texture", options, sourceShader(TEXTURE_GLSL, options?.sourceColorSpace), { u_opacity }, { textures: { u_image: tex(options?.texture, "texture") } });
+  },
 
   /**
    * Blend the frame with a second image: an app texture or an earlier pass's saved output. `amount` is the share
@@ -905,6 +963,8 @@ function filterPass(defaultName: string, filter: number, options: AuraFilterPass
 }
 
 export const postChainBuilders = {
+  graph: compilePostDag,
+  replayChainEdit: replayPostChainEdit,
   /**
    * Build an ordered chain of passes: each reads the previous pass's output. Give the result to
    * `app.post.addChain(...)`, which returns a handle to enable, insert, move and remove passes at runtime.

@@ -228,14 +228,12 @@ export function estimateAuraGeometryMemory(spec: AuraCustomGeometrySpec): AuraGe
 
   const normalized = normalizeGeometryAttributes(spec);
   validateGeometryMetadata(spec, normalized);
-  let morphBytes = 0;
   for (const [index, target] of (spec.morphTargets ?? []).entries()) {
     for (const channel of ["positions", "normals", "tangents", "colors"] as const) {
       const data = target[channel];
       if (data === undefined) continue;
       const field = `morphTargets[${index}].${channel}`;
       record(data, field, "numeric");
-      morphBytes = memoryAdd(morphBytes, memoryMultiply(data.length, 4, field), "morphBytes");
     }
   }
 
@@ -257,6 +255,22 @@ export function estimateAuraGeometryMemory(spec: AuraCustomGeometrySpec): AuraGe
   }
   const estimatedBytes = memoryAdd(memoryAdd(numberArrayBytes, colorStringBytes, "cpu"), typedBufferBytes, "cpu");
 
+  return {
+    cpu: { numberArrayBytes, colorStringBytes, typedBufferBytes, typedViewBytes, estimatedBytes },
+    logicalUpload: geometryUploadLayout(spec, normalized)
+  };
+}
+
+/** Shared staging estimate for already validated streams. */
+export function geometryUploadLayout(
+  spec: AuraCustomGeometrySpec, normalized: ReturnType<typeof normalizeGeometryAttributes>
+): AuraGeometryMemoryEstimate["logicalUpload"] {
+  let morphBytes = 0;
+  for (const target of spec.morphTargets ?? []) {
+    for (const channel of ["positions", "normals", "tangents", "colors"] as const) {
+      morphBytes = memoryAdd(morphBytes, memoryMultiply(target[channel]?.length ?? 0, 4, "morphBytes"), "morphBytes");
+    }
+  }
   // Match createProductionGeometryFromCustomSpec/customAttributeLayout: the
   // renderer repacks the source, and only normalized 8/16-bit vec2/vec4
   // attributes keep their integer format. Other custom fields become floats.
@@ -281,10 +295,7 @@ export function estimateAuraGeometryMemory(spec: AuraCustomGeometrySpec): AuraGe
     indexBytes = memoryMultiply(normalized.indices.length, bytes, "indexBytes");
   }
   const totalBytes = memoryAdd(memoryAdd(vertexBytes, indexBytes, "logicalUpload"), morphBytes, "logicalUpload");
-  return {
-    cpu: { numberArrayBytes, colorStringBytes, typedBufferBytes, typedViewBytes, estimatedBytes },
-    logicalUpload: { vertexStrideBytes, vertexBytes, indexBytes, morphBytes, totalBytes }
-  };
+  return { vertexStrideBytes, vertexBytes, indexBytes, morphBytes, totalBytes };
 }
 
 function storedArray(storage: AuraAttributeStorage, values: number[]): AuraCustomVertexAttributeData {

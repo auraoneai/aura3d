@@ -121,7 +121,7 @@ export { convexParityMesh } from "./geometry/Convex";
 export type { ConvexParityParams, ConvexPointInput } from "./geometry/Convex";
 export { edgesParityMesh } from "./geometry/Edges";
 export type { EdgesInput } from "./geometry/Edges";
-export { wireframeParityMesh } from "./geometry/Wireframe";
+export { wireframeParityMesh, wireframeStrokeGeometry, type WireframeStrokeGeometry } from "./geometry/Wireframe";
 export { wireframeGeometryBuildCount, wireframeGeometryFor, wireframeLineIndices } from "./geometry/WireframeGeometry";
 export { MATERIAL_WIREFRAME_PARAM, materialDrawsWireframe, setMaterialWireframe, wireframeRenderItem } from "./forward/WireframeDraw";
 export type { WireframeInput } from "./geometry/Wireframe";
@@ -845,6 +845,7 @@ export {
 } from "./MorphTargetPlan";
 export type { MorphDeviceLimits, MorphPlanDecision, MorphPlanMode, MorphTargetPlan, WrinkleMapBinding, WrinkleMapHook } from "./MorphTargetPlan";
 export type { EnvironmentLightingOptions, ForwardEnvironmentFogMode, ForwardEnvironmentFogOptions, ForwardPassOptions, ForwardShadowMapOptions, RenderItem, RenderItemDrawRange, RenderMaterial, SkinningPaletteBinding, SkinningPaletteDecisionRecord, SkinningPaletteDiagnostics, SkinningPalettePath } from "./ForwardPass";
+export { optimizeScene, type SceneOptimizationInput, type OptimizedScene } from "./OptimizeScene";
 export { batchStaticRenderItems, buildStaticBoundsBvh, queryStaticBoundsBvh, raycastStaticBoundsBvh, selectLodLevel, updateStaticBoundsBvh } from "./SceneOptimization";
 export { consolidateStaticMeshes, deindexGeometryToNonIndexed } from "./MeshConsolidation";
 export type { MeshConsolidationInput, MeshConsolidationOptions, MeshConsolidationResult } from "./MeshConsolidation";
@@ -1213,6 +1214,7 @@ export type {
 export { inspectForwardResources } from "./renderer/ViewResourcePlan";
 export type { ViewResourcePlan, InspectedView } from "./renderer/ViewResourcePlan";
 export { DEFAULT_RENDERER_AUTO_FRAME_OPTIONS, DEFAULT_RENDERER_DIRECT_LIGHTING, DEFAULT_RENDERER_ENVIRONMENT_LIGHTING, Renderer } from "./Renderer";
+export { packGaussianSplatBands, unpackGaussianSplatBands, gaussianSplatOpacity, gaussianSplatBaseColor, gaussianSplatCovariance } from "./GaussianSplatUtils.js";
 export { GaussianSplatRenderer, gaussianSphericalHarmonicBasis, gaussianSplatGpuInstanceBytes, GAUSSIAN_SPLAT_DEFAULT_MAX_GPU_BYTES, GAUSSIAN_SPLAT_DEFAULT_MAX_SPLATS, GAUSSIAN_SPLAT_SHADER } from "./GaussianSplatRenderer.js";
 export type { GaussianSplatCloud, GaussianSplatDrawInput, GaussianSplatFrame, GaussianSplatGpuSortStatus, GaussianSplatPreparedFrame, GaussianSplatRenderOptions, GaussianSplatTransparentRun } from "./GaussianSplatRenderer.js";
 export { pickSceneRenderableHits, pickSceneRenderables } from "./Renderer";

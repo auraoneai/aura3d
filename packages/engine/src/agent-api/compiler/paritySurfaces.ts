@@ -190,6 +190,14 @@ export function createProductionParitySurfaces(
   const glassKey = (node: AuraGlassSurfaceNode): string => node.runtime?.id ?? node.name ?? "glass";
   const cubeCameras = new Map<string, CubeCameraState>();
   const cubeBindings = new Map<string, TextureBinding>();
+  const publishedCubes = new Map<string, CubeCameraReflectionCapture>();
+  const publishCube = (key: string, state: CubeCameraState, binding: TextureBinding): void => {
+    if (disposed || cubeCameras.get(key) !== state) return;
+    const previous = publishedCubes.get(key);
+    publishedCubes.set(key, state.capture);
+    cubeBindings.set(key, binding);
+    if (previous !== state.capture) previous?.dispose();
+  };
   // A mount owns its own view history. Effective camera specs are rebuilt on
   // each preparation and must never be retained as registry-global map keys.
   let viewSmoothingHistory = new Map<string, ViewSmoothingHistory>();
@@ -219,9 +227,9 @@ export function createProductionParitySurfaces(
     let state = cubeCameras.get(key);
     // The capture owns a fixed-position probe; a moved camera needs a fresh one.
     if (state && state.position.some((component, index) => Math.abs(component - position[index]!) > 1e-6)) {
-      state.capture.dispose();
+      // A moved probe may still fail. Keep the previous cube visible until its replacement is complete.
+      if (state.capture !== publishedCubes.get(key)) state.capture.dispose();
       cubeCameras.delete(key);
-      cubeBindings.delete(key);
       state = undefined;
     }
     if (!state) {
@@ -360,7 +368,7 @@ export function createProductionParitySurfaces(
     const renderCubeFace = (key: string): CubeCameraReflectionFaceRenderer => {
       const items = baseItems().filter((item) => item.cubeCameraEnvMap !== key);
       return (face) => {
-        renderer.renderProbeFace({
+        const diagnostics = renderer.renderProbeFace({
           renderItems: items,
           cameraPolicy: "require",
           collectedLights: source.collectedLights,
@@ -371,16 +379,19 @@ export function createProductionParitySurfaces(
           cameraPosition: face.position,
           cameraMatrices: face
         });
+        if (diagnostics.lastError || diagnostics.pendingProgramDraws?.count) {
+          throw new Error(`Cube face ${face.face} failed: ${diagnostics.lastError ?? "pending programs"}`);
+        }
       };
     };
     const reportCubeFailure = (key: string, error: unknown): void =>
       warn(`cube camera "${key}" capture failed (${error instanceof Error ? error.message : String(error)})`);
-    if (webgpuCubeCapture) {
+    if (webgpuCubeCapture || (asynchronous && renderer.device.kind === "webgl2" && cubeNodes.length > 0)) {
       return (async () => {
         for (const { key, state } of dueCubeCameras()) {
           try {
             const result = await state.capture.captureAsync(renderCubeFace(key), signal);
-            if (!disposed && cubeCameras.get(key) === state) cubeBindings.set(key, result.binding);
+            publishCube(key, state, result.binding);
           } catch (error) {
             if (disposed) return source;
             signal?.throwIfAborted();
@@ -393,7 +404,7 @@ export function createProductionParitySurfaces(
     }
     for (const { key, state } of dueCubeCameras()) {
       try {
-        cubeBindings.set(key, state.capture.capture(renderCubeFace(key)).binding);
+        publishCube(key, state, state.capture.capture(renderCubeFace(key)).binding);
       } catch (error) {
         reportCubeFailure(key, error);
       }
@@ -580,7 +591,9 @@ export function createProductionParitySurfaces(
       for (const state of mirrors.values()) state.capture.dispose();
       for (const state of glasses.values()) state.capture.dispose();
       glasses.clear();
-      for (const state of cubeCameras.values()) state.capture.dispose();
+      for (const state of cubeCameras.values()) if (state.capture !== publishedCubes.get(cubeKey(state.node))) state.capture.dispose();
+      for (const capture of publishedCubes.values()) capture.dispose();
+      publishedCubes.clear();
       mirrors.clear();
       cubeCameras.clear();
       cubeBindings.clear();

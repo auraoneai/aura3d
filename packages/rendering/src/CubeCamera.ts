@@ -13,6 +13,10 @@ import type { Texture } from "./Texture";
  * const options: CubeCameraOptions = { position: [0, 1, 0], resolution: 256, near: 0.1, far: 100 };
  */
 export interface CubeCameraOptions {
+  /** Captures use HDR on single-sample GPU devices. Use readback for CPU pixel data. */
+  readonly captureMode?: "gpu" | "readback";
+  /** Omit this object from every face, in addition to objects sampling this camera by name. */
+  readonly exclude?: RenderItem;
   /** Where the six cameras stand, in world space. Default the origin. */
   readonly position?: readonly [number, number, number];
   /** Width and height of each cube face in pixels. Default 128. */
@@ -64,13 +68,13 @@ export interface CubeCamera {
   readonly revision: number;
   /**
    * Renders `items` six times from the current position into the cube faces and refreshes
-   * `texture` and `environmentLighting`. Leave the reflecting object itself out of `items`,
-   * or it will see itself. `source` adds anything else the render needs, such as lights.
+   * `texture` and `environmentLighting`. Set `exclude` or use the matching `cubeCameraEnvMap`
+   * to omit the reflecting object. WebGPU requires `updateAsync`.
    */
   update(items: Iterable<RenderItem>, source?: Omit<RenderSource, "renderItems" | "renderTarget" | "cameraPolicy" | "cameraPosition">): CubeCameraReflectionCaptureResult;
   /**
-   * The same as `update`, reading the faces back asynchronously. Use it on the WebGPU back end,
-   * which has no synchronous pixel read (`update` throws there); it also works on WebGL2.
+   * Capture asynchronously. Single-sample WebGL2 and WebGPU cameras default to GPU HDR
+   * with no pixel readback. The previous texture stays live until all levels succeed.
    *
    * @example
    * import { createCubeCamera, Renderer, type RenderItem } from "@aura3d/rendering";
@@ -106,6 +110,7 @@ export function createCubeCamera(renderer: CubeCameraRenderer, options: CubeCame
   const far = options.far ?? 1000;
   const intensity = options.intensity ?? 1;
   const captureOptions = {
+    captureMode: options.captureMode,
     resolution: options.resolution ?? 128,
     near: options.near ?? 0.05,
     far,
@@ -120,23 +125,35 @@ export function createCubeCamera(renderer: CubeCameraRenderer, options: CubeCame
   let latest: CubeCameraReflectionCaptureResult | undefined;
   let revision = 0;
   let disposed = false;
-  let faceTargets: RenderTarget[] = [];
+  let faceTargets: readonly RenderTarget[] = [];
+  let busy = false;
 
   /** The capture for the current position: a moved cube camera gets a new one. */
   const prepare = (): CubeCameraReflectionCapture => {
     if (disposed) throw new Error(`Cube camera ${name} is disposed.`);
-    if (capturedAt[0] !== position[0] || capturedAt[1] !== position[1] || capturedAt[2] !== position[2]) {
-      capture.dispose();
-      capture = new CubeCameraReflectionCapture(renderer.device, { id: name, position, radius: far, intensity }, captureOptions);
-      capturedAt = position;
-    }
-    return capture;
+    if (busy) throw new Error(`Cube camera ${name} capture is already in progress.`);
+    const next = capturedAt.every((v, i) => position[i] === v) ? capture
+      : new CubeCameraReflectionCapture(renderer.device, { id: name, position, radius: far, intensity }, captureOptions);
+    busy = true;
+    return next;
   };
+  const publish = (next: CubeCameraReflectionCapture, result: CubeCameraReflectionCaptureResult, targets: RenderTarget[]) => {
+    if (disposed) throw new Error(`Cube camera ${name} is disposed.`);
+    if (next !== capture) capture.dispose();
+    capture = next;
+    capturedAt = next.probe.position;
+    faceTargets = next.filteredFaces ?? targets;
+    revision += 1;
+    latest = { ...result, revision };
+    return latest;
+  };
+  const visibleItems = (items: Iterable<RenderItem>) =>
+    [...items].filter(item => item !== options.exclude && item.cubeCameraEnvMap !== name);
   const faceRenderer = (
     renderItems: RenderItem[], source: Omit<RenderSource, "renderItems" | "renderTarget" | "cameraPolicy" | "cameraPosition">, targets: RenderTarget[]
   ): CubeCameraReflectionFaceRenderer => face => {
     targets[face.index] = face.renderTarget;
-    renderer.render({
+    const diagnostics = renderer.render({
       environmentLighting: false,
       frustumCulling: false,
       ...source,
@@ -149,6 +166,8 @@ export function createCubeCamera(renderer: CubeCameraRenderer, options: CubeCame
       viewMatrix: face.viewMatrix,
       projectionMatrix: face.projectionMatrix
     });
+    if (diagnostics.lastError) throw new Error(`Cube camera ${name} face ${face.face} failed: ${diagnostics.lastError}`);
+    if (diagnostics.pendingProgramDraws?.count) throw new Error(`Cube camera ${name} face ${face.face} has pending programs.`);
   };
 
   return {
@@ -164,19 +183,23 @@ export function createCubeCamera(renderer: CubeCameraRenderer, options: CubeCame
     get revision() { return revision; },
     update(items, source = {}) {
       const targets: RenderTarget[] = [];
-      latest = prepare().capture(faceRenderer([...items], source, targets));
-      faceTargets = targets;
-      revision += 1;
-      return latest;
+      const next = prepare();
+      try {
+        return publish(next, next.capture(faceRenderer(visibleItems(items), source, targets)), targets);
+      } finally {
+        busy = false;
+        if (next !== capture) next.dispose();
+      }
     },
     async updateAsync(items, source = {}) {
       const targets: RenderTarget[] = [];
-      const result = await prepare().captureAsync(faceRenderer([...items], source, targets));
-      if (disposed) throw new Error(`Cube camera ${name} is disposed.`);
-      latest = result;
-      faceTargets = targets;
-      revision += 1;
-      return result;
+      const next = prepare();
+      try {
+        return publish(next, await next.captureAsync(faceRenderer(visibleItems(items), source, targets)), targets);
+      } finally {
+        busy = false;
+        if (next !== capture) next.dispose();
+      }
     },
     dispose() {
       if (disposed) return;

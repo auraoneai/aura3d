@@ -3490,6 +3490,8 @@ void main() {
       { name: "u_lineRoundCaps", kind: "float" },
       { name: "u_lineDashSize", kind: "float" },
       { name: "u_lineGapSize", kind: "float" },
+      { name: "u_lineDashScale", kind: "float" },
+      { name: "u_lineCoverage", kind: "float" },
       { name: "u_lineDashOffset", kind: "float" }
     ],
     webgpu: {
@@ -3589,16 +3591,19 @@ struct LineOut {
       fragment: `// ${DEFAULT_SCREEN_SPACE_LINE_SHADER_MARKER}
 /* @aura3d-bindings */
 @fragment fn fs_main(@location(0) color: vec4f, @location(1) distance: f32, @location(2) cap: vec2f, @location(3) capFraction: f32) -> @location(0) vec4f {
+  let edgeWidth = max(fwidth(cap.x), 0.000001);
+  let coverage = select(1.0, clamp(0.5 + (1.0 - abs(cap.x)) / edgeWidth, 0.0, 1.0), aura.u_lineCoverage > 0.5);
   if (aura.u_lineDashSize > 0.0) {
     let period = aura.u_lineDashSize + aura.u_lineGapSize;
-    let phase = (distance + aura.u_lineDashOffset) - period * floor((distance + aura.u_lineDashOffset) / period);
+    let coordinate = distance * aura.u_lineDashScale + aura.u_lineDashOffset;
+    let phase = coordinate - period * floor(coordinate / period);
     if (phase >= aura.u_lineDashSize) { discard; }
   }
   if (aura.u_lineRoundCaps > 0.5) {
     let outside = max(-cap.y, cap.y - 1.0) / max(capFraction, 0.000001);
     if (outside > 0.0 && outside * outside + cap.x * cap.x > 1.0) { discard; }
   }
-  return aura.u_baseColor * color;
+  return aura.u_baseColor * color * vec4f(1.0, 1.0, 1.0, coverage);
 }`
     },
     fragment: `#version 300 es
@@ -3608,6 +3613,8 @@ uniform vec4 u_baseColor;
 uniform float u_lineDashSize;
 uniform float u_lineGapSize;
 uniform float u_lineDashOffset;
+uniform float u_lineDashScale;
+uniform float u_lineCoverage;
 uniform float u_lineRoundCaps;
 in vec4 v_lineColor;
 in float v_lineDistance;
@@ -3616,16 +3623,18 @@ in float v_lineCapFraction;
 out vec4 outColor;
 
 void main() {
+  float edgeWidth = max(fwidth(v_lineCap.x), 1e-6);
+  float coverage = u_lineCoverage > 0.5 ? clamp(0.5 + (1.0 - abs(v_lineCap.x)) / edgeWidth, 0.0, 1.0) : 1.0;
   if (u_lineDashSize > 0.0) {
     float period = u_lineDashSize + u_lineGapSize;
-    float phase = mod(v_lineDistance + u_lineDashOffset, period);
+    float phase = mod(v_lineDistance * u_lineDashScale + u_lineDashOffset, period);
     if (phase >= u_lineDashSize) discard;
   }
   if (u_lineRoundCaps > 0.5) {
     float outside = max(-v_lineCap.y, v_lineCap.y - 1.0) / max(v_lineCapFraction, 1e-6);
     if (outside > 0.0 && outside * outside + v_lineCap.x * v_lineCap.x > 1.0) discard;
   }
-  outColor = u_baseColor * v_lineColor;
+  outColor = u_baseColor * v_lineColor * vec4(1.0, 1.0, 1.0, coverage);
 }
 `
   });

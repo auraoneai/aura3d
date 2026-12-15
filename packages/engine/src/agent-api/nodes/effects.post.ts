@@ -97,8 +97,34 @@ export interface AuraAntiAliasOptions extends Omit<AuraEffectNode, "kind" | "eff
 
 export interface AuraNativePostBaseOptions { readonly name?: string }
 export interface AuraPixelationOptions extends AuraNativePostBaseOptions { readonly size?: number }
-export interface AuraScreenPatternOptions extends AuraPixelationOptions { readonly angle?: number; readonly strength?: number }
-export interface AuraGlitchOptions extends AuraNativePostBaseOptions { readonly intensity?: number; readonly seed?: number }
+export interface AuraScreenPatternOptions extends AuraPixelationOptions {
+  readonly angle?: number;
+  readonly strength?: number;
+  /** Normalized center, frequency multiplier, and crossed monochrome screen. */
+  readonly center?: readonly [number, number];
+  readonly scale?: number;
+  readonly monochrome?: boolean;
+  readonly shape?: "dot" | "ellipse" | "line" | "square" | "diamond";
+  /** Absolute channel rotations in radians. Without angles the default uses luminance. */
+  readonly channelAngles?: readonly [number, number, number];
+  readonly scatter?: number;
+  readonly grayscale?: boolean;
+  readonly blendMode?: "linear" | "add" | "multiply" | "lighter" | "darker";
+}
+export interface AuraGlitchOptions extends AuraNativePostBaseOptions {
+  readonly intensity?: number;
+  readonly seed?: number;
+  /** Optional RG displacement, centered at 0.5. */
+  readonly texture?: AuraTextureRef;
+  /** Start inclusive and end exclusive, measured in frames. */
+  readonly startFrame?: number;
+  readonly endFrame?: number;
+  /** Repeat a burst every period frames, for duration frames. */
+  readonly period?: number;
+  readonly duration?: number;
+  /** Horizontal channel separation in pixels at full intensity. */
+  readonly separation?: number;
+}
 export interface AuraTransitionOptions extends AuraNativePostBaseOptions { readonly texture: AuraTextureRef; readonly progress?: number }
 export interface AuraLensDirtOptions extends AuraNativePostBaseOptions { readonly texture: AuraTextureRef; readonly intensity?: number }
 export interface AuraPostMaskOptions extends AuraNativePostBaseOptions { readonly texture: AuraTextureRef; readonly invert?: boolean; readonly opacity?: number }
@@ -126,22 +152,32 @@ function nativePostNode(effect: string, options: AuraNativePostBaseOptions, fiel
   } as unknown as AuraEffectNode);
 }
 
+function patternControls(options: AuraScreenPatternOptions) {
+  const { center, scale, monochrome, shape, channelAngles, scatter, grayscale, blendMode } = options;
+  return Object.fromEntries(Object.entries({ center, scale, monochrome, shape, channelAngles, scatter, grayscale, blendMode })
+    .filter(([, value]) => value !== undefined));
+}
+
 export const postEffectBuilders = {
   /** Quantize the sample coordinate into square blocks, measured in output pixels. */
   pixelation: (options: AuraPixelationOptions = {}) => nativePostNode("pixelation", options, {
     size: nativePostNumber(options.size, 6, "size", 1, 4096)
   }),
   halftone: (options: AuraScreenPatternOptions = {}) => nativePostNode("halftone", options, {
+    ...patternControls(options),
     size: nativePostNumber(options.size, 8, "size", 1, 4096),
     angle: nativePostNumber(options.angle, Math.PI / 4, "angle", -1e6, 1e6),
     strength: nativePostNumber(options.strength, 1, "strength", 0, 1)
   }),
   dotScreen: (options: AuraScreenPatternOptions = {}) => nativePostNode("dot-screen", options, {
+    ...patternControls(options),
     size: nativePostNumber(options.size, 8, "size", 1, 4096),
     angle: nativePostNumber(options.angle, Math.PI / 4, "angle", -1e6, 1e6),
     strength: nativePostNumber(options.strength, 1, "strength", 0, 1)
   }),
   glitch: (options: AuraGlitchOptions = {}) => nativePostNode("glitch", options, {
+    ...Object.fromEntries(Object.entries(options).filter(([key]) => ["startFrame", "endFrame", "period", "duration", "separation"].includes(key))),
+    ...(options.texture !== undefined ? { texture: nativePostTexture(options.texture, "glitch") } : {}),
     intensity: nativePostNumber(options.intensity, 0.15, "intensity", 0, 1),
     seed: nativePostNumber(options.seed, 0, "seed", -1e6, 1e6)
   }),
@@ -358,6 +394,13 @@ export const postEffectBuilders = {
     if (wgsl !== undefined && (typeof wgsl !== "string" || !wgsl.trim())) {
       throw new AuraRuntimeError("invalid-material-spec", "effects.shaderPass `wgsl` must be a non-empty string when provided");
     }
+    if (wgsl && (!/@fragment\s+fn\s+\w+\s*\(/.test(wgsl) || !/\bvoid\s+main\s*\(/.test(glsl))) {
+      throw new AuraRuntimeError("invalid-material-spec", "shaderPass needs GLSL main and WGSL @fragment entry points");
+    }
+    if (options.fragment && ((options.glsl && options.fragment.glsl && options.glsl !== options.fragment.glsl)
+      || (options.wgsl && options.fragment.wgsl && options.wgsl !== options.fragment.wgsl))) {
+      throw new AuraRuntimeError("invalid-material-spec", "shaderPass received conflicting fragment sources");
+    }
     const order = options.order;
     if (order !== undefined && typeof order !== "number" && !["before-bloom", "after-bloom", "before-tonemap", "after-tonemap"].includes(order)) {
       throw new AuraRuntimeError("invalid-material-spec", `effects.shaderPass order ${String(order)} is not a named slot or number`);
@@ -366,13 +409,23 @@ export const postEffectBuilders = {
       throw new AuraRuntimeError("invalid-material-spec", "effects.shaderPass numeric order must be finite");
     }
     const insertAt = options.insertAt ?? (
-      order === "before-bloom" ? "after-taa"
+      order === undefined && options.inputSpace === "display" ? "after-tonemap"
+      : order === "before-bloom" ? "after-taa"
         : order === "after-bloom" || order === "before-tonemap" || typeof order === "number" ? "before-tonemap"
           : order === "after-tonemap" ? "after-tonemap"
             : "before-tonemap"
     );
     if (!["after-depth", "before-taa", "after-taa", "before-tonemap", "after-tonemap"].includes(insertAt)) {
       throw new AuraRuntimeError("invalid-material-spec", `effects.shaderPass insertAt ${String(insertAt)} is not a v2 anchor`);
+    }
+    if (options.inputSpace && (insertAt === "after-tonemap" ? "display" : "linear-hdr") !== options.inputSpace) {
+      throw new AuraRuntimeError("invalid-material-spec", "shaderPass inputSpace conflicts with its insertion anchor");
+    }
+    if (options.vertex && (!/\bvoid\s+main\s*\(/.test(options.vertex.glsl) || !/@vertex\s+fn\s+vs_post\s*\(/.test(options.vertex.wgsl))) {
+      throw new AuraRuntimeError("invalid-material-spec", "shaderPass.vertex needs both GLSL main and WGSL @vertex fn vs_post");
+    }
+    if (options.viewport && !options.destination || options.destination && (options.outputs || options.swap === true)) {
+      throw new AuraRuntimeError("invalid-material-spec", "shaderPass viewport requires a single side destination");
     }
     const uniforms = options.uniforms;
     if (uniforms !== undefined) {
@@ -381,9 +434,13 @@ export const postEffectBuilders = {
       }
       for (const [key, value] of Object.entries(uniforms)) {
         const ok = typeof value === "number" ? Number.isFinite(value)
-          : Array.isArray(value) && value.length > 0 && value.length <= 4 && value.every(Number.isFinite);
-        if (!ok) {
-          throw new AuraRuntimeError("invalid-material-spec", `effects.shaderPass uniform "${key}" must be a finite number or 1–4 number array`);
+          : Array.isArray(value) && value.length > 0 && value.length <= 4096 && value.every(Number.isFinite);
+        const declaration = [...glsl.matchAll(/\buniform\s+(?:(?:lowp|mediump|highp)\s+)?(mat[234]|[iu]?vec[234]|float|int|uint|bool)\s+(\w+)\s*(?:\[\s*(\d+)\s*\])?\s*;/g)].find(match => match[2] === key);
+        const type = declaration?.[1] ?? "";
+        const lanes = Number(type.at(-1)) || 1;
+        const expected = (type.startsWith("mat") ? lanes * lanes : lanes) * Number(declaration?.[3] ?? 1);
+        if (!ok || (declaration ? (Array.isArray(value) ? value.length : 1) !== expected : Array.isArray(value) && value.length > 4)) {
+          throw new AuraRuntimeError("invalid-material-spec", `effects.shaderPass uniform "${key}" must be a finite number or 1–4096 number array`);
         }
       }
     }
@@ -413,9 +470,12 @@ export const postEffectBuilders = {
       ...(order !== undefined ? { order } : {}),
       ...(options.enabled !== undefined ? { enabled: options.enabled } : {}),
       ...(textures ? { textures } : {}),
-      ...validatedPostChainFields(options)
+      ...validatedPostChainFields(options),
+      ...(options.vertex ? { vertex: options.vertex } : {}),
+      ...(options.destination ? { destination: options.destination, swap: false, loadOp: options.loadOp ?? "load", storeOp: "store" as const } : {}),
+      ...(options.viewport ? { viewport: options.viewport } : {})
     };
-    return options.insertAt === undefined && typeof order !== "string" ? withDefaultPostPassAnchor(pass) : pass;
+    return options.inputSpace === undefined && options.insertAt === undefined && typeof order !== "string" ? withDefaultPostPassAnchor(pass) : pass;
   },
 };
 
@@ -423,6 +483,12 @@ let customShaderPassSequence = 0;
 
 /** SH-03 `effects.shaderPass` options — mirrors `AuraCustomPostPass` with friendlier source shorthands. */
 export interface AuraShaderPassOptions {
+  readonly inputSpace?: "linear-hdr" | "display";
+  readonly vertex?: AuraCustomPostPass["vertex"];
+  readonly destination?: AuraCustomPostPass["destination"];
+  readonly viewport?: AuraCustomPostPass["viewport"];
+  readonly loadOp?: "load" | "clear";
+  readonly storeOp?: "store";
   readonly name?: string;
   /** Fragment GLSL shorthand (same as `fragment.glsl`). */
   readonly glsl?: string;
