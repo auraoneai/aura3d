@@ -71,8 +71,15 @@ async function run({ backend, game, source, key }: Options) {
     await app.ready();
     if (app.backend !== backend) throw new Error("Unexpected backend " + app.backend);
     const deadline = performance.now() + 30000;
-    while (!app.diagnostics().renderer?.environment?.iblPixelBacked) {
-      if (performance.now() > deadline) throw new Error(JSON.stringify(app.diagnostics().renderer?.environment));
+    for (;;) {
+      const report = app.diagnostics();
+      const environment = report.renderer?.environment;
+      if (environment?.iblPixelBacked) break;
+      if (environment?.hdriStatus === "fallback" || performance.now() > deadline) {
+        throw new Error("F1 HDRI unavailable " + JSON.stringify({ backend, game, source, key,
+          environment: environment ?? null, rendererKeys: Object.keys(report.renderer ?? {}),
+          errors: report.errors, warnings: report.renderer?.runtime?.warnings?.slice(0, 3) }));
+      }
       await app.stepAsync(1 / 60);
       await new Promise(resolve => setTimeout(resolve, 25));
     }

@@ -87,7 +87,7 @@ function observe(gpu) {
         encoder.copyBufferToBuffer(resolve, 0, read, 0, bytes);
         gpu.queue.submit([encoder.finish()]);
         await read.mapAsync(GPUMapMode.READ, 0, bytes);
-        const values = new BigUint64Array(read.getMappedRange());
+        const values = new BigUint64Array(read.getMappedRange(0, bytes));
         const keys = cache();
         draws.forEach(({ actor, pipeline }, i) => {
           if (values[i] > 0n) visible[actor]++;

@@ -77,7 +77,8 @@ test.describe("F2 Iron Crown WebGPU", () => {
     expect(adapter.deviceId === 0x1eb8 || /\bT4\b/i.test(adapter.deviceString)).toBe(true);
     const errors: string[] = [];
     page.on("pageerror", error => errors.push(error.message));
-    page.on("console", entry => { if (entry.type() === "error") errors.push(entry.text()); });
+    page.on("console", entry => { if (entry.type() === "error") errors.push(entry.location().url + " " + entry.text()); });
+    page.on("response", res => { if (res.status() >= 400) errors.push(res.status() + " " + res.url()); });
     try {
       await page.goto(server.origin + path, { waitUntil: "domcontentloaded" });
       await page.waitForFunction(() => document.body.dataset.aura3dReady === "true", undefined, { timeout: 150_000 });
