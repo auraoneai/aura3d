@@ -244,9 +244,9 @@ function App() {
       dispose();
       // Renderer-owned GPU retirement is asynchronous; track it until it settles.
       harness.pendingRetirements++;
-      const retired = typeof app.whenDisposed === "function"
-        ? Promise.resolve().then(() => app.whenDisposed())
-        : Promise.reject(new Error("packed AuraApp lacks whenDisposed()"));
+      const retired = typeof app.disposeAsync === "function"
+        ? Promise.resolve().then(() => app.disposeAsync())
+        : Promise.reject(new Error("packed AuraApp lacks disposeAsync()"));
       retired.then(
         () => { harness.pendingRetirements--; harness.retiredCount++; },
         (error) => { harness.pendingRetirements--; harness.retirementFailures.push(String(error && error.message || error)); }
