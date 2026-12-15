@@ -113,7 +113,12 @@ test.describe(`parity: array camera (${backend})`, () => {
       // Sample the submitted composite directly for the long replay. A 2D
       // canvas snapshot can trail a WebGPU swapchain on physical adapters.
       const target = renderer.device.createRenderTarget({ width, height, format: "rgba8", depth: false, label: "array-replay" });
+      const replay = [];
       for (const batch of [items, lit]) {
+        // R187-633. Check the entire RGBA footprint, including background and
+        // unclassified edge pixels that an ID histogram alone cannot check.
+        let reference: Uint8Array | undefined;
+        const frames = [];
         const family = batch === items ? "unlit" : "pbr";
         for (let frame = 0; frame < 120; frame++) {
           for (let cell = 0; cell < 4; cell++) {
@@ -121,29 +126,42 @@ test.describe(`parity: array camera (${backend})`, () => {
           }
           const report = renderer.render({ source: { renderItems: batch, environmentLighting: false, shadow: false, renderTarget: target }, views: array.views(width, height) });
           const image = await renderer.device.readRenderTarget({ target });
+          if (image.length !== width * height * 4) throw new Error(`${family} truncated frame ${frame}`);
+          reference ??= new Uint8Array(image);
+          const counts = [];
           for (let cell = 0; cell < 4; cell++) {
             const { x, y, width: w, height: h } = views[cell]!.viewport;
             const expected = (frame + cell) % 4;
+            const base = views[expected]!.viewport;
+            const delta = ((base.y - y) * width + base.x - x) * 4;
             let hits = 0;
             for (let py = y; py < y + h; py++) for (let px = x; px < x + w; px++) {
               const i = (py * width + px) * 4;
+              for (let c = i; c < i + 4; c++) {
+                if (image[c] !== reference[c + delta]) {
+                  throw new Error(`${family} ID ${expected} differs at pixel (${px}, ${py}) in cell ${cell}, frame ${frame}`);
+                }
+              }
               const actual = classify(image[i]!, image[i + 1]!, image[i + 2]!);
               if (actual === expected) hits++;
               else if (actual >= 0) throw new Error(`${family} stale ID ${actual} in cell ${cell}, frame ${frame}`);
             }
+            counts.push({ expected, hits });
             if (hits < 700 || hits > 1100) {
               const offset = ((y + h / 2) * width + x + w / 2) * 4;
               throw new Error(`${family} cell ${cell}, frame ${frame} has ${hits} correct pixels, center ${image.slice(offset, offset + 4)}, draws ${report.drawCalls}, error ${report.lastError}`);
             }
           }
+          frames.push({ frame, counts, drawCalls: report.drawCalls });
         }
+        replay.push({ family, frames });
         for (const item of batch) item.material.dispose();
       }
       target.dispose();
       const active = renderer.device.kind;
       renderer.dispose();
       geometry.dispose();
-      return { cells, drawCalls: diagnostics.drawCalls, changedPerCell, png, active };
+      return { cells, replay, drawCalls: diagnostics.drawCalls, changedPerCell, png, active };
     }, { origin: server.origin, backend });
 
     mkdirSync("/tmp/parity-s06b-animation", { recursive: true });
@@ -151,6 +169,7 @@ test.describe(`parity: array camera (${backend})`, () => {
     writeFileSync(`/tmp/parity-s06b-animation/array-${backend}.json`, JSON.stringify({ ...result, png: undefined }, null, 1));
 
     expect(result.active).toBe(backend);
+    expect(result.replay.map(({ family, frames }) => [family, frames.length])).toEqual([["unlit", 120], ["pbr", 120]]);
     expect(result.cells.map((cell: { viewport: unknown }) => cell.viewport)).toEqual([
       { x: 0, y: 0, width: 160, height: 120 }, { x: 160, y: 0, width: 160, height: 120 },
       { x: 0, y: 120, width: 160, height: 120 }, { x: 160, y: 120, width: 160, height: 120 }
