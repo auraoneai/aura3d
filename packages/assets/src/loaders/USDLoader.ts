@@ -749,12 +749,18 @@ function buildMesh(prim: Prim, inheritedMaterial: string | undefined, uvNames: M
   if (counts.some((n) => n < 3) || counts.reduce((a, n) => a + n, 0) !== refs.length) fail("USD_GEOMETRY", `invalid face counts in ${prim.path}`);
   if (refs.some((n) => n < 0 || n >= points.length)) fail("USD_INDEX", `point index outside bounds in ${prim.path}`);
   const normalValues = prop.has("normals") ? tuples(prop.get("normals"), 3, "normals") : undefined;
+  const uvSources = new Map<string, ReturnType<typeof readUV>>();
   function uvSet(name: string) {
+    const source = uvSources.get(name) ?? readUV(name);
+    uvSources.set(name, source);
+    return { ...source, output: [] as number[] };
+  }
+  function readUV(name: string) {
     const key = "primvars:" + name;
     const values = prop.has(key) ? tuples(prop.get(key), 2, key) : undefined;
     const indices = prop.has(key + ":indices") ? integers(prop.get(key + ":indices"), key + ":indices") : undefined;
     if (indices?.some(n => n < 0 || n >= (values?.length ?? 0))) fail("USD_INDEX", `UV index outside bounds in ${prim.path}`);
-    return { values, indices, interpolation: stringValue(prop.get(key + ".__interpolation")), output: [] as number[] };
+    return { values, indices, interpolation: stringValue(prop.get(key + ".__interpolation")) };
   }
   const colorValues = prop.has("primvars:displayColor") ? tuples(prop.get("primvars:displayColor"), 3, "primvars:displayColor") : undefined;
   const colorIndices = prop.has("primvars:displayColor:indices") ? integers(prop.get("primvars:displayColor:indices"), "primvars:displayColor:indices") : undefined;

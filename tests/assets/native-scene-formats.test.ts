@@ -610,7 +610,9 @@ describe("binary and text USD layers", () => {
         const asset = await loader.load({ url: source }, new LoadContext());
         try {
           const scene = asset.createScene();
-          expect(scene.findByName("Tri")[0]!.parent?.name).toBe("Root");
+          expect(scene.findByName("Hex")[0]!.parent?.name).toBe("Root");
+          expect(asset.meshes[0]!.indices).toHaveLength(18);
+          expect(asset.meshes[0]!.positions.slice(-3)).toEqual([[0,0,0],[1,-2,0],[2,0,0]]);
           const sample = asset.animations[0]!.tracks[0]!.sample(0.5);
           expect(sample).toEqual([1.125,0,0]);
           expect(asset.images).toHaveLength(1);
@@ -632,7 +634,7 @@ describe("binary and text USD layers", () => {
     const source = ascii.toString()
       .replace("Tex.outputs:g", "Tex.outputs:r").replace("Tex.outputs:b", "Tex.outputs:g")
       .replace("Tex.outputs:rgb", "Normal.outputs:rgb")
-      .replace("rel material:binding", "texCoord2f[] primvars:st_normal = [(1,1), (1,0), (0,1)]\n        rel material:binding")
+      .replace("rel material:binding", "texCoord2f[] primvars:st_normal = [(1,1), (1,0), (0,1), (0,0), (1,1), (0,1), (1,0)]\n        rel material:binding")
       .replace('def Shader "Tex"', `def Shader "Normal" {
             uniform token info:id = "UsdUVTexture"
             asset inputs:file = @pixel.png@
@@ -650,7 +652,7 @@ describe("binary and text USD layers", () => {
     const asset = await loader.load({url:url(data)}, new LoadContext());
     try {
       expect(asset.materials[0]?.normalTexture).toMatchObject({ texCoord: 1, scale: 0.75 });
-      expect(asset.meshes[0]?.texcoordSets[1]).toEqual([[1,1],[1,0],[0,1]]);
+      expect(asset.meshes[0]?.texcoordSets[1]?.slice(0,3)).toEqual([[1,1],[1,0],[0,1]]);
       const packed = Buffer.from(asset.images[0]!.uri!.split(",")[1]!, "base64");
       expect([...inflateSync(packed.subarray(41,41+packed.readUInt32BE(33)))]).toEqual([0,255,255,0]);
     } finally { loader.dispose(asset); }
