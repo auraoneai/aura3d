@@ -1,6 +1,7 @@
 import { MaterialInstance, type RenderItem } from "@aura3d/rendering";
 import { Bounds3, type Mat4 } from "@aura3d/scene";
 import { intersectRenderItem } from "../SceneQueries.js";
+import { withSceneQueryBatch } from "../SceneQueryBVH.js";
 import type { AuraVec3 } from "../nodes/types.js";
 import type { LensFlareBasis } from "../nodes/lensFlare.js";
 
@@ -90,6 +91,14 @@ export function flareDepthVisibility(
   world: AuraVec3, depth: number, near: number, radius: number, orthographic: boolean
 ): number {
   if (!occluders.length) return 1;
+  // One byte comparison per cached mesh tree for all nine taps (no geometry is written while the rays are cast).
+  return withSceneQueryBatch(() => tapVisibility(occluders, basis, eye, world, depth, near, radius, orthographic));
+}
+
+function tapVisibility(
+  occluders: readonly Occluder[], basis: LensFlareBasis, eye: AuraVec3,
+  world: AuraVec3, depth: number, near: number, radius: number, orthographic: boolean
+): number {
   let visible = 0;
   for (const tap of taps) {
     const start: [number, number, number] = [0, 0, 0];

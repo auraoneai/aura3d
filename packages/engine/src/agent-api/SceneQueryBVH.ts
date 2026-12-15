@@ -40,6 +40,24 @@ interface CachedTree {
 // position buffer (and its tree) alive just because a query once used it.
 const trees = new WeakMap<Geometry, WeakMap<VertexBuffer, CachedTree>>();
 
+/**
+ * Trees whose source bytes were compared during the current `withSceneQueryBatch` call. A batch of synchronous queries
+ * that writes no geometry (the per-frame lens-flare occlusion rays: every tap against every instance of a pooled mesh)
+ * compares each tree's bytes once instead of once per query; revisions and buffer identities are still checked per query.
+ */
+let batchValidated: WeakSet<CachedTree> | null = null;
+
+/** Run synchronous, read-only scene queries that share one byte comparison per tree. */
+export function withSceneQueryBatch<T>(run: () => T): T {
+  const previous = batchValidated;
+  batchValidated = previous ?? new WeakSet<CachedTree>();
+  try {
+    return run();
+  } finally {
+    batchValidated = previous;
+  }
+}
+
 function sameBytes(snapshot: Uint8Array, bytes: Uint8Array): boolean {
   if (snapshot.length !== bytes.length) return false;
   for (let i = 0; i < snapshot.length; i += 1) {
@@ -110,9 +128,9 @@ export function sceneQueryTriangleCandidates(
   if (!cached || cached.primary !== primary || cached.positions !== positions || cached.indices !== indices ||
       cached.indexData !== indices?.data || cached.vertexCount !== primary.vertexCount ||
       cached.positionRevision !== positions.revision || cached.indexRevision !== indices?.revision ||
-      cached.positionLayout !== positionLayout || !sameBytes(cached.positionBytes, currentPositionBytes) ||
+      cached.positionLayout !== positionLayout || (!batchValidated?.has(cached) && (!sameBytes(cached.positionBytes, currentPositionBytes) ||
       (cached.indexBytes === undefined ? currentIndexBytes !== undefined :
-        currentIndexBytes === undefined || !sameBytes(cached.indexBytes, currentIndexBytes))) {
+        currentIndexBytes === undefined || !sameBytes(cached.indexBytes, currentIndexBytes))))) {
     const positionRevision = positions.revision;
     const indexRevision = indices?.revision;
     const positionBytes = currentPositionBytes.slice();
@@ -158,6 +176,7 @@ export function sceneQueryTriangleCandidates(
     geometryTrees.set(positions, cached);
   }
 
+  batchValidated?.add(cached);
   const candidates: number[] = [];
   const stack = [0];
   while (stack.length > 0) {

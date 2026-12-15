@@ -450,3 +450,40 @@ describe("scene mesh query BVH", () => {
     }
   });
 });
+
+describe("scene query batches (lens-flare occlusion rays)", () => {
+  it("a batch compares each tree's bytes once and returns the same candidates; outside it every query compares", () => {
+    const geometry = mesh();
+    const matrix = new Float32Array(identity);
+    const ray = (triangle: number) => {
+      const { origin, direction } = rayAt(triangle);
+      return sceneQueryBvh.sceneQueryTriangleCandidates(geometry, matrix, origin as never, direction as never, 0, TRIANGLES * 3);
+    };
+    const plain = [ray(3), ray(40), ray(100)];
+    const reads = vi.spyOn(Uint8Array.prototype, "slice");
+    const batched = sceneQueryBvh.withSceneQueryBatch(() => [ray(3), ray(40), ray(100)]);
+    // (readBytes(0, 0) slices an empty view per query; a rebuild snapshots the whole buffer.)
+    const rebuilds = reads.mock.contexts.filter((view) => (view as Uint8Array).length > 0).length;
+    reads.mockRestore();
+    expect(rebuilds).toBe(0);
+    expect(batched).toEqual(plain);
+    // Inside a batch the bytes are compared once: an unmarked direct write after the first query is not re-read until the
+    // batch ends (the contract: batches write no geometry); outside it the next query sees it.
+    const floats = new Float32Array(geometry.vertexBuffer.data);
+    const stride = geometry.vertexBuffer.format.stride / 4;
+    sceneQueryBvh.withSceneQueryBatch(() => {
+      expect(ray(40)).toEqual(plain[1]);
+      floats[120 * stride] = 900;
+      expect(ray(40)).toEqual(plain[1]);
+    });
+    floats[120 * stride] = 0 + triangleOrigin(40)[0];
+    expect(ray(40)).toEqual(plain[1]);
+    // A revision bump is still seen inside a batch: the tree is rebuilt from the new bytes.
+    sceneQueryBvh.withSceneQueryBatch(() => {
+      expect(ray(3)).toEqual(plain[0]);
+      geometry.vertexBuffer.setAttribute(9, "position", [500, 500, 0]);
+      expect(ray(3)).not.toEqual(plain[0]);
+    });
+    geometry.dispose();
+  });
+});
