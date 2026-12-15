@@ -48,6 +48,7 @@ import {
   ShaderLibrary,
   SHADER_CHUNKS,
   A3D_AUTHOR_GLSL_CHUNKS,
+  A3D_AUTHOR_WGSL_CHUNKS,
   Texture,
   TextureBinding,
   cloneMaterialUniformValue,
@@ -472,17 +473,31 @@ function withSceneFog(spec: AuraCustomMaterialSpec, source: string, graphWorldPo
   };
 }
 
-/** WGSL `#include <name>` expansion — `wgslPatch` wins, then the registered WGSL half. */
-function expandWgslIncludes(source: string, patch: Readonly<Record<string, string>> | undefined, stack: readonly string[] = []): string {
+/**
+ * WGSL `#include <name>` expansion — `patch` wins, else the registered wgsl half (or shared GLSL), else the WGSL author
+ * chunks (`<a3d_shadow>`, `<a3d_scene>`), each of which expands at most once per stage like its GLSL half.
+ */
+function expandWgslIncludes(
+  source: string,
+  patch: Readonly<Record<string, string>> | undefined,
+  stack: readonly string[] = [],
+  authorExpanded: Set<string> = new Set()
+): string {
   return source.replace(/^\s*#include\s+<([^>]+)>\s*$/gm, (_line, name: string) => {
     if (stack.includes(name)) {
       invalidSpec("material.custom", `circular WGSL include ${[...stack, name].join(" -> ")}`);
     }
-    const resolved = patch && Object.hasOwn(patch, name) ? patch[name] : globalShaderWgslChunkSource(name);
+    const registered = patch && Object.hasOwn(patch, name) ? patch[name] : globalShaderWgslChunkSource(name);
+    const author = registered === undefined && Object.hasOwn(A3D_AUTHOR_WGSL_CHUNKS, name) ? A3D_AUTHOR_WGSL_CHUNKS[name] : undefined;
+    if (author !== undefined) {
+      if (authorExpanded.has(name)) return "";
+      authorExpanded.add(name);
+    }
+    const resolved = registered ?? author;
     if (resolved === undefined) {
       invalidSpec("material.custom", `WGSL include not found: ${name}`);
     }
-    return expandWgslIncludes(resolved, patch, [...stack, name]);
+    return expandWgslIncludes(resolved, patch, [...stack, name], authorExpanded);
   });
 }
 

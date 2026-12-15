@@ -15,6 +15,7 @@ import { toonInk, toonStyles, type ToonStyle } from "./shaders/toonStyle.js";
 import type { AuraAssetRef, AuraColor, AuraCustomMaterialSpec, AuraCustomUniformSpec, AuraMaterialRimSpec, AuraMaterialSpec, AuraTextureRef } from "./types.js";
 import { assertAuraCustomMaterialSpec } from "../compiler/customMaterial.js";
 import { auraTextureRefTexture } from "./texture.js";
+import { A3D_SHADOW_WGSL } from "@aura3d/rendering";
 import { parseAuraColor } from "../../contracts/sceneGraph.js";
 
 /**
@@ -643,36 +644,8 @@ const WGSL_RIM = `fn a3dRim(n: vec3<f32>, v: vec3<f32>, color: vec3<f32>, power:
   return color * (clamp(intensity, 0.0, 16.0) * edge);
 }`;
 
-/** The key light's shadow, the WGSL form of the `a3d_shadow` chunk. */
-const WGSL_SUN_SHADOW = `fn a3dSunShadow(worldPosition: vec3<f32>, normal: vec3<f32>, toLight: vec3<f32>) -> f32 {
-  if (aura.u_shadowMapEnabled < 0.5) { return 1.0; }
-  let receiverNormal = normal / max(length(normal), 0.0001);
-  let receiverLightDirection = toLight / max(length(toLight), 0.0001);
-  let lightPosition = aura.u_shadowMapMatrix * vec4<f32>(worldPosition + receiverNormal * aura.u_shadowMapNormalBias, 1.0);
-  let projected = lightPosition.xyz / max(lightPosition.w, 0.0001);
-  let uv = projected.xy * 0.5 + vec2<f32>(0.5);
-  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) { return 1.0; }
-  let normalDotLight = clamp(abs(dot(receiverNormal, receiverLightDirection)), 0.0, 1.0);
-  let slopeTangent = min(sqrt(max(1.0 - normalDotLight * normalDotLight, 0.0)) / max(normalDotLight, 0.05), 8.0);
-  let slopeTexelBias = slopeTangent * aura.u_shadowMapSlopeBias * max(aura.u_shadowMapTexelSize.x, aura.u_shadowMapTexelSize.y);
-  let projectedDepth = clamp(projected.z * 0.5 + 0.5, 0.0, 1.0);
-  var shadowed = 0.0;
-  var totalWeight = 0.0;
-  let sampleCount = clamp(i32(aura.u_shadowPcfSampleCount), 1, 32);
-  for (var i = 0; i < 32; i = i + 1) {
-    if (i >= sampleCount) { break; }
-    let sampleData = aura.u_shadowPcfSamples[u32(i)];
-    let weight = max(sampleData.z, 0.0);
-    let tapOffset = sampleData.xy * aura.u_shadowMapTexelSize;
-    let storedDepth = textureSampleLevel(u_shadowMapTextureTexture, u_shadowMapTextureSampler, vec2<f32>(uv.x + tapOffset.x, 1.0 - uv.y - tapOffset.y), 0.0).r;
-    let sampleTexelDistance = max(1.0, length(sampleData.xy));
-    let receiverDepth = projectedDepth - aura.u_shadowMapBias - slopeTexelBias * sampleTexelDistance;
-    shadowed = shadowed + select(0.0, 1.0, receiverDepth > storedDepth) * weight;
-    totalWeight = totalWeight + weight;
-  }
-  let occlusion = select(0.0, shadowed / totalWeight, totalWeight > 0.0);
-  return mix(1.0, 1.0 - occlusion, clamp(aura.u_shadowMapStrength, 0.0, 1.0));
-}`;
+/** The key light's shadow: the shared WGSL `a3d_shadow` chunk (fixed PCF, or contact hardening when the map carries it). */
+const WGSL_SUN_SHADOW = A3D_SHADOW_WGSL;
 
 /** Scene diffuse environment light, the WGSL form of the `a3d_ibl` chunk's `a3dEnvDiffuse`. */
 const WGSL_ENV_DIFFUSE = `fn a3dEnvShComponent(index: u32) -> f32 { return aura.u_a3dEnvSh[index / 4u][index % 4u]; }

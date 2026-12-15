@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { Geometry, UnlitMaterial, type RenderItem } from "@aura3d/rendering";
 import { createProductionLensFlares } from "../../../packages/engine/src/agent-api/compiler/lensFlare";
+import { flareOccluders } from "../../../packages/engine/src/agent-api/compiler/lensFlareDepth";
 import { createLensFlareNode, type AuraLensFlareOptions } from "../../../packages/engine/src/agent-api/nodes/lensFlare";
 import type { AuraCameraSpec, AuraSceneSnapshot } from "../../../packages/engine/src/agent-api/nodes/types";
 
@@ -96,5 +97,32 @@ describe("R187-186 projected lens flare source depth", () => {
       expect(evaluate({ modelMatrix: at(1, 5), layerMask: 2 }, snapshot({}, { ...camera, layers: 1 }))).toBe(1);
       expect(evaluate({ modelMatrix: at(2, -2) })).toBe(1);
     } finally { dispose(); material.dispose(); }
+  });
+
+  it("splits an instanced draw into one bounded occluder per instance (Apex Overdrive: 0.7 fps from unbounded pools)", () => {
+    const { evaluate, dispose } = fixture();
+    try {
+      // Twenty instances: one covers the flare, nineteen sit far off its rays; same answer as the single wall.
+      const transforms = new Float32Array(20 * 16);
+      for (let i = 0; i < 20; i += 1) transforms.set(i === 7 ? at(1, 5) : at(-40 - i * 3, -20), i * 16);
+      expect(evaluate({ instanceTransforms: transforms }, snapshot(), true)).toBe(0);
+      transforms.set(at(-60, -20), 7 * 16);
+      expect(evaluate({ instanceTransforms: transforms }, snapshot(), true)).toBe(1);
+      // Model matrix applies after the instance transform, as on the GPU.
+      const offset = new Float32Array(16); offset.set(at(-3, 5));
+      const one = new Float32Array(at(4, 0));
+      expect(evaluate({ instanceTransforms: one, modelMatrix: offset }, snapshot(), true)).toBe(0);
+    } finally { dispose(); }
+    const geometry = Geometry.litCube(1);
+    try {
+      const transforms = new Float32Array(3 * 16);
+      [0, 10, 20].forEach((x, i) => transforms.set(at(x, 0), i * 16));
+      const occluders = flareOccluders([{ geometry, instanceTransforms: transforms, instanceCount: 3 } as RenderItem]);
+      expect(occluders).toHaveLength(3);
+      expect(occluders.map((o) => o.bounds?.min[0])).toEqual([-0.5, 9.5, 19.5]);
+      expect(occluders.every((o) => o.item.instanceCount === 1 && o.item.instanceTransforms!.length === 16)).toBe(true);
+      // Skinned or morphed draws stay unbounded (live pose).
+      expect(flareOccluders([{ geometry, morphTargets: [{}] } as unknown as RenderItem])[0]!.bounds).toBeUndefined();
+    } finally { geometry.dispose(); }
   });
 });

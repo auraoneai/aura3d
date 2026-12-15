@@ -84,6 +84,8 @@ const FRAME_BINDINGS: readonly PortableShaderBinding[] = [
   { name: "u_shadowMapTexelSize", kind: "vec2", required: false },
   { name: "u_shadowPcfSampleCount", kind: "float", required: false },
   { name: "u_shadowPcfSamples", kind: "vec4", arrayLength: 32, required: false },
+  // Contact-hardening sun shadow (`a3d_shadow`): radius per map depth, smallest and largest radius; x = 0 keeps PCF.
+  { name: "u_shadowPcss", kind: "vec4", required: false },
   { name: "u_pointShadowMapEnabled", kind: "float", required: false },
   { name: "u_pointShadowLightPosition", kind: "vec3", required: false },
   { name: "u_pointShadowRange", kind: "float", required: false },

@@ -39,7 +39,7 @@ export function visualDefaultsReport(defaults: ResolvedVisualDefaults, canvas?: 
     ...(defaults.query ? { query: defaults.query } : {}),
     contentOff,
     steppedDown,
-    ...(runtime ? { governor: { rung: runtime.rung, decisions: runtime.decisions ?? [], ...(runtime.stats ? { stats: { ...runtime.stats() } as { readonly [key: string]: number } } : {}) } } : {})
+    ...(runtime ? { governor: { rung: runtime.rung, decisions: runtime.decisions ?? [], ...(runtime.ineffective?.length ? { ineffective: runtime.ineffective } : {}), ...(runtime.stats ? { stats: { ...runtime.stats() } as { readonly [key: string]: number } } : {}) } } : {})
   };
 }
 

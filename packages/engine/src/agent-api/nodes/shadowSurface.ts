@@ -1,3 +1,5 @@
+import { A3D_SHADOW_WGSL } from "@aura3d/rendering";
+
 export const SPECIAL_SURFACE_VERTEX_GLSL = `
 #define A3D_REQUIRES_VERTEX_NORMAL 1
 out vec3 vSpecialWorld;
@@ -40,37 +42,18 @@ void main() {
 }`;
 
 export const shadowFragmentWGSL = (output = "return vec4<f32>(aura.u_shadowColor, aura.u_shadowOpacity * clamp(1.0 - visibility, 0.0, 1.0));"): string => `
-fn specialShadowVisibility(world: vec3<f32>, normal: vec3<f32>) -> f32 {
+${A3D_SHADOW_WGSL}
+fn specialShadowVisibility(world: vec3<f32>, normal: vec3<f32>, fragCoord: vec2<f32>) -> f32 {
   if (aura.u_shadowMapEnabled < 0.5) { return 1.0; }
-  let light = normalize(aura.u_a3dSunDirection);
   let clip = aura.u_shadowMapMatrix * vec4<f32>(world + normal * aura.u_shadowMapNormalBias, 1.0);
   if (clip.w <= 0.0) { return 1.0; }
-  let projected = clip.xyz / clip.w;
-  let uv = projected.xy * 0.5 + vec2<f32>(0.5);
-  if (any(uv < vec2<f32>(0.0)) || any(uv > vec2<f32>(1.0)) || projected.z < -1.0 || projected.z > 1.0) { return 1.0; }
-  let cosine = clamp(abs(dot(normal, light)), 0.0, 1.0);
-  let tangent = min(sqrt(max(1.0 - cosine * cosine, 0.0)) / max(cosine, 0.05), 8.0);
-  let slope = tangent * aura.u_shadowMapSlopeBias * max(aura.u_shadowMapTexelSize.x, aura.u_shadowMapTexelSize.y);
-  let depth = clamp(projected.z * 0.5 + 0.5, 0.0, 1.0);
-  let count = clamp(i32(aura.u_shadowPcfSampleCount), 1, 32);
-  var blocked = 0.0;
-  var total = 0.0;
-  for (var i = 0; i < count; i += 1) {
-    let tap = aura.u_shadowPcfSamples[u32(i)];
-    let offset = tap.xy * aura.u_shadowMapTexelSize;
-    let sampleUv = vec2<f32>(uv.x + offset.x, 1.0 - uv.y - offset.y);
-    let stored = textureSampleLevel(u_shadowMapTextureTexture, u_shadowMapTextureSampler, sampleUv, 0.0).r;
-    let bias = aura.u_shadowMapBias + slope * max(1.0, length(tap.xy));
-    let weight = max(tap.z, 0.0);
-    blocked += select(0.0, weight, depth - bias > stored);
-    total += weight;
-  }
-  let occlusion = select(0.0, blocked / max(total, 0.00001), total > 0.0);
-  return 1.0 - clamp(aura.u_shadowMapStrength, 0.0, 1.0) * occlusion;
+  let depth = clip.z / clip.w;
+  if (depth < -1.0 || depth > 1.0) { return 1.0; }
+  return a3dSunShadowPx(world, normal, aura.u_a3dSunDirection, fragCoord);
 }
-@fragment fn fs_main(@location(0) world: vec3<f32>, @location(1) normal: vec3<f32>, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
+@fragment fn fs_main(@location(0) world: vec3<f32>, @location(1) normal: vec3<f32>, @builtin(front_facing) front: bool, @builtin(position) fragPosition: vec4<f32>) -> @location(0) vec4<f32> {
   let n = normalize(normal) * select(-1.0, 1.0, front);
-  let visibility = specialShadowVisibility(world, n);
+  let visibility = specialShadowVisibility(world, n, fragPosition.xy);
   ${output}
 }`;
 

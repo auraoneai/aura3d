@@ -35,6 +35,10 @@
  *  - recovery: frame time at or under budget x 1.05 and the p90 under the threshold for 10 s (10 s after the last step
  *    down) steps one rung back up. A vsync-locked rAF cannot show headroom, so the step up is a probe: if it overruns again
  *    within 12 s the ceiling locks at the lower rung (60 s, then for the session).
+ *  - effect check: the first full window at least 3 s after a step down is compared with the frame time that triggered
+ *    the step. If it is not at least 5% faster (`INEFFECTIVE_STEP_GAIN`), the step bought nothing (a CPU-bound app
+ *    loses quality for no frame time): it is reverted at once, recorded in `ineffective` (and as an `ineffective`
+ *    decision), and the governor stops descending for the session. Recovery steps up still apply.
  * The pre-6.0 rule (p95 of 120 frames over budget on three windows) tripped on ordinary vsync jitter: a route presenting
  * 58-60 fps has a p95 just over 16.67 ms, so it stepped the 6.0 defaults down on capable machines and, with the step up
  * gated on p95 < 13.3 ms (impossible under a 60 Hz vsync), never recovered.
@@ -243,6 +247,20 @@ export interface RuntimeQualityDecision {
   readonly budgetMs: number;
   readonly from: RuntimeQualityRung;
   readonly to: RuntimeQualityRung;
+  /** Budgeted policy: this decision reverts a step down that did not make frames meaningfully faster. */
+  readonly ineffective?: true;
+}
+
+/** Budgeted policy: a step down reverted because the frame time did not improve by `INEFFECTIVE_STEP_GAIN`. */
+export interface RuntimeQualityIneffectiveStep {
+  /** The rung that was tried and reverted. */
+  readonly rung: RuntimeQualityRung;
+  /** When the step was tried, and when it was reverted (ms, the sample clock). */
+  readonly steppedAtMs: number;
+  readonly revertedAtMs: number;
+  /** Frame time (trimmed mean) that triggered the step, and the frame time measured at that rung. */
+  readonly beforeMs: number;
+  readonly afterMs: number;
 }
 
 const SHORT_WINDOW = 30;
@@ -260,6 +278,8 @@ const BUDGET_TRIM = 0.05;
 export const BUDGET_OVERRUN_FACTOR = 1.15;
 /** A frame time at or under target x this (vsync-locked at the target) counts toward a step up. */
 export const BUDGET_RECOVERY_FACTOR = 1.05;
+/** A step down must cut the frame time by at least this share within the observation window, or it is reverted. */
+export const INEFFECTIVE_STEP_GAIN = 0.05;
 
 function percentileSorted(sorted: readonly number[], q: number): number {
   if (sorted.length === 0) return 0;
@@ -299,6 +319,11 @@ export class RuntimeQualityGovernor {
   private overSinceMs: number | null = null;
   private underSinceMs: number | null = null;
   private readonly decisionLog: RuntimeQualityDecision[] = [];
+  /** Budgeted policy: the step down whose effect is still to be measured (frame time that triggered it), else null. */
+  private pendingEffect: { readonly rung: RuntimeQualityRung; readonly atMs: number; readonly beforeMs: number } | null = null;
+  private readonly ineffectiveLog: RuntimeQualityIneffectiveStep[] = [];
+  /** Budgeted policy: set once a step down proved ineffective; no further step down this session. */
+  private descentStopped = false;
 
   private currentRung: RuntimeQualityRung = 0;
   private mountStartMs: number | null = null;
@@ -356,6 +381,12 @@ export class RuntimeQualityGovernor {
   }
 
   get decisions(): readonly RuntimeQualityDecision[] { return this.decisionLog.slice(); }
+
+  /** Budgeted policy: step downs reverted because they did not make frames meaningfully faster. */
+  get ineffective(): readonly RuntimeQualityIneffectiveStep[] { return this.ineffectiveLog.slice(); }
+
+  /** Budgeted policy: true once an ineffective step stopped the descent for this session. */
+  get descentHalted(): boolean { return this.descentStopped; }
 
   /** Sample accounting: frames that fed the budget window, and frames skipped by each guard. */
   get stats(): RuntimeQualityGovernorStats {
@@ -444,8 +475,21 @@ export class RuntimeQualityGovernor {
     this.overSinceMs = over ? this.overSinceMs ?? nowMs : null;
     this.underSinceMs = under ? this.underSinceMs ?? nowMs : null;
     const previousRung = this.currentRung;
+    // Effect check: the first full window measured at least the step cooldown after a step down.
+    const pending = this.pendingEffect;
+    if (pending && nowMs - pending.atMs >= this.stepDownCooldownMs) {
+      this.pendingEffect = null;
+      if (pending.rung === previousRung && medianMs > pending.beforeMs * (1 - INEFFECTIVE_STEP_GAIN)) {
+        this.descentStopped = true;
+        this.ineffectiveLog.push({
+          rung: pending.rung, steppedAtMs: pending.atMs, revertedAtMs: nowMs,
+          beforeMs: Math.round(pending.beforeMs * 100) / 100, afterMs: Math.round(medianMs * 100) / 100
+        });
+        return this.stepBudget(nowMs, "up", { p95Ms, medianMs, ineffective: true });
+      }
+    }
     const direction =
-      previousRung < 4 && this.overSinceMs !== null && nowMs - this.overSinceMs >= this.sustainDownMs && nowMs - this.lastStepMs >= this.stepDownCooldownMs
+      previousRung < 4 && !this.descentStopped && this.overSinceMs !== null && nowMs - this.overSinceMs >= this.sustainDownMs && nowMs - this.lastStepMs >= this.stepDownCooldownMs
         ? "down"
         : previousRung > this.effectiveCeilingRung(nowMs) && this.underSinceMs !== null && nowMs - this.underSinceMs >= this.sustainUpMs &&
             nowMs - this.lastStepDownMs >= this.stepUpCooldownMs
@@ -458,10 +502,13 @@ export class RuntimeQualityGovernor {
   private stepBudget(
     nowMs: number,
     direction: "down" | "up",
-    measurement: Pick<RuntimeQualityDecision, "p95Ms" | "medianMs" | "costCenter" | "consecutiveWindows">
+    measurement: Pick<RuntimeQualityDecision, "p95Ms" | "medianMs" | "costCenter" | "consecutiveWindows" | "ineffective">
   ): RuntimeQualityStepResult {
     const previousRung = this.currentRung;
     this.currentRung = (previousRung + (direction === "down" ? 1 : -1)) as RuntimeQualityRung;
+    this.pendingEffect = !this.strictP95 && direction === "down" && measurement.medianMs !== undefined
+      ? { rung: this.currentRung, atMs: nowMs, beforeMs: measurement.medianMs }
+      : null;
     if (direction === "down" && this.lastStepDirection === "up" && nowMs - this.lastStepUpMs <= this.bounceWindowMs) {
       this.bounceCount += 1;
       this.lockedCeilingRung = this.currentRung;
@@ -469,8 +516,8 @@ export class RuntimeQualityGovernor {
     }
     this.lastStepMs = nowMs;
     if (direction === "down") this.lastStepDownMs = nowMs;
-    else this.lastStepUpMs = nowMs;
-    this.lastStepDirection = direction;
+    else if (!measurement.ineffective) this.lastStepUpMs = nowMs;
+    this.lastStepDirection = measurement.ineffective ? null : direction;
     this.settleFramesRemaining = POST_STEP_SETTLE_FRAMES;
     this.resetBudgetWindows();
     if (!this.strictP95 && this.decisionLog.length === 64) this.decisionLog.shift();
@@ -686,6 +733,8 @@ export interface RuntimeQualityCanvasState {
   halfResParticles?: boolean;
   rung: RuntimeQualityRung;
   decisions?: readonly RuntimeQualityDecision[];
+  /** Budgeted policy: step downs reverted because they did not make frames meaningfully faster (live). */
+  ineffective?: readonly RuntimeQualityIneffectiveStep[];
   /** Live sample accounting (diagnostics): `governor.stats`, plus frames the frame loop could not offer it. */
   stats?: () => RuntimeQualityGovernorStats & { readonly notOffered: number; readonly [reason: string]: number };
   pinnedSampleCount?: 1 | 4;

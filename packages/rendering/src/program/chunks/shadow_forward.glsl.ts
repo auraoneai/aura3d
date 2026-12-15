@@ -88,16 +88,13 @@ float a3dForwardLightShadow(float kind, float castsShadow, vec3 worldPosition, v
 `;
 
 /**
- * `shadow_contact_hardening` chunk: the contact-hardening (PCSS) sun shadow. Emitted after `shadow_forward` only for a
- * draw whose shadow map asks for it (`SHADOW_CONTACT_HARDENING_FEATURE`, set from `ForwardShadowMapOptions.pcss`), so
- * every other program keeps its text. The light loop of such a program calls `a3dForwardLightShadowPcss`.
+ * The contact-hardening (PCSS) sun-shadow functions over the forward `u_shadowMap*` uniforms and `u_shadowPcss`
+ * (declared by the including chunk): `a3dShadowDiskTap`, `a3dShadowPlaneDepthGradient` and
+ * `a3dForwardShadowFactorPcss(normalBiasedWorldPosition, normal)`. Shared by the generated program's
+ * `shadow_contact_hardening` chunk and the `material.custom` author chunk `a3d_shadow`, so every receiver of the sun's map
+ * takes the same blocker search and filter.
  */
-export const SHADOW_CONTACT_HARDENING_CHUNK_GLSL = /* glsl */ `
-// Contact-hardening sun shadow (PCSS, shadows/ContactHardening.ts). u_shadowPcss.x is the penumbra radius in texels
-// per unit of shadow-map depth between the occluder and the receiver (0 turns this path off); y and z are the smallest
-// and the largest radius in texels.
-uniform vec4 u_shadowPcss;
-
+export const SHADOW_PCSS_FACTOR_GLSL = /* glsl */ `
 // Tap i of a count-tap disk of radius 1 (golden-angle spiral), turned by a per-pixel angle.
 vec2 a3dShadowDiskTap(int index, float count, float rotation) {
   float angle = float(index) * 2.39996323 + rotation;
@@ -154,7 +151,19 @@ float a3dForwardShadowFactorPcss(vec3 worldPosition, vec3 normal) {
   return mix(1.0, 1.0 - shadowed / float(taps), clamp(u_shadowMapStrength, 0.0, 1.0));
 }
 
-// The sun takes the blocker-search path; every other light keeps a3dForwardLightShadow.
+`;
+
+/**
+ * `shadow_contact_hardening` chunk: the contact-hardening (PCSS) sun shadow. Emitted after `shadow_forward` only for a
+ * draw whose shadow map asks for it (`SHADOW_CONTACT_HARDENING_FEATURE`, set from `ForwardShadowMapOptions.pcss`), so
+ * every other program keeps its text. The light loop of such a program calls `a3dForwardLightShadowPcss`.
+ */
+export const SHADOW_CONTACT_HARDENING_CHUNK_GLSL = /* glsl */ `
+// Contact-hardening sun shadow (PCSS, shadows/ContactHardening.ts). u_shadowPcss.x is the penumbra radius in texels
+// per unit of shadow-map depth between the occluder and the receiver (0 turns this path off); y and z are the smallest
+// and the largest radius in texels.
+uniform vec4 u_shadowPcss;
+${SHADOW_PCSS_FACTOR_GLSL}// The sun takes the blocker-search path; every other light keeps a3dForwardLightShadow.
 float a3dForwardLightShadowPcss(float kind, float castsShadow, vec3 worldPosition, vec3 normal, vec3 lightDirection) {
   if (castsShadow >= 0.5 && kind < 0.5 && u_shadowPcss.x > 0.0) {
     return a3dForwardShadowFactorPcss(worldPosition + normalize(normal) * u_shadowMapNormalBias, normal);

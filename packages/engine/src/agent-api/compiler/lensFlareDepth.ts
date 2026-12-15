@@ -1,16 +1,37 @@
 import { MaterialInstance, type RenderItem } from "@aura3d/rendering";
 import { Bounds3, type Mat4 } from "@aura3d/scene";
 import { intersectRenderItem } from "../SceneQueries.js";
+import { withSceneQueryBatch } from "../SceneQueryBVH.js";
 import type { AuraVec3 } from "../nodes/types.js";
 import type { LensFlareBasis } from "../nodes/lensFlare.js";
 
 interface Occluder {
+  /** The draw to ray-test; for one instance of an instanced draw, built on first use (most boxes miss every ray). */
   readonly item: RenderItem;
   readonly bounds: Bounds3 | undefined;
 }
 
-/** Build a broad phase once per frame. Deformed/instanced draws use the mesh
- * query's live transforms instead of a possibly undersized rest-pose box. */
+function instanceOccluder(source: RenderItem, transforms: ArrayLike<number>, index: number, bounds: Bounds3 | undefined): Occluder {
+  let single: RenderItem | undefined;
+  return {
+    bounds,
+    get item(): RenderItem {
+      single ??= {
+        ...source,
+        instanceTransforms: Float32Array.from({ length: 16 }, (_, i) => transforms[index * 16 + i]!),
+        ...(source.instanceCount !== undefined ? { instanceCount: 1 } : {})
+      };
+      return single;
+    }
+  };
+}
+
+/**
+ * Build a broad phase once per frame. Skinned and morphed draws use the mesh query's live pose instead of a possibly
+ * undersized rest-pose box. An instanced draw becomes one occluder per instance, each with its own world box: as a single
+ * unbounded occluder every ray tested every triangle of every instance (Apex Overdrive's pooled towers, traffic and
+ * gantries: ~1.4 s of CPU per frame for its headlight flares, 0.7 fps).
+ */
 export function flareOccluders(items: readonly RenderItem[], layers?: number): Occluder[] {
   const result: Occluder[] = [];
   for (const item of items) {
@@ -18,16 +39,45 @@ export function flareOccluders(items: readonly RenderItem[], layers?: number): O
     const material = item.material instanceof MaterialInstance ? item.material.baseMaterial : item.material;
     const state = material?.renderState;
     if (state?.blend || state?.depthWrite === false || state?.depthTest === false) continue;
-    let bounds: Bounds3 | undefined;
-    if (!item.skinning && !item.morphTargets?.length && !item.instanceTransforms) {
-      const local = item.geometry.bounds;
-      bounds = new Bounds3([...local.min], [...local.max]);
-      if (item.geometryMatrix) bounds = bounds.transform(Array.from(item.geometryMatrix) as Mat4);
-      if (item.modelMatrix) bounds = bounds.transform(Array.from(item.modelMatrix) as Mat4);
+    if (item.skinning || item.morphTargets?.length) {
+      result.push({ item, bounds: undefined });
+      continue;
     }
-    result.push({ item, bounds });
+    const transforms = item.instanceTransforms;
+    if (transforms !== undefined) {
+      const count = transforms.length / 16;
+      // Malformed instance data: leave it to the mesh query, which rejects it.
+      if (!Number.isSafeInteger(count) || (item.instanceCount !== undefined && item.instanceCount !== count)) {
+        result.push({ item, bounds: undefined });
+        continue;
+      }
+      const local = itemBounds(item);
+      const model = item.modelMatrix ? Array.from(item.modelMatrix) as Mat4 : undefined;
+      for (let index = 0; index < count; index += 1) {
+        const instance = Array.from(transforms.slice(index * 16, index * 16 + 16)) as Mat4;
+        result.push(instanceOccluder(item, transforms, index, local && worldBounds(local, model, instance)));
+      }
+      continue;
+    }
+    result.push({ item, bounds: item.instanceCount !== undefined ? undefined : itemBounds(item) });
   }
   return result;
+}
+
+/** The item's geometry box in model space (geometry matrix applied); undefined when it is not finite. */
+function itemBounds(item: RenderItem): Bounds3 | undefined {
+  const local = item.geometry.bounds;
+  let bounds = new Bounds3([...local.min], [...local.max]);
+  if (item.geometryMatrix) bounds = bounds.transform(Array.from(item.geometryMatrix) as Mat4);
+  if (item.instanceTransforms === undefined && item.modelMatrix) bounds = bounds.transform(Array.from(item.modelMatrix) as Mat4);
+  return [...bounds.min, ...bounds.max].every(Number.isFinite) ? bounds : undefined;
+}
+
+/** World box of one instance: model x instance x (geometry-matrix box), the order the mesh query and the GPU apply. */
+function worldBounds(local: Bounds3, model: Mat4 | undefined, instance: Mat4): Bounds3 | undefined {
+  let bounds = local.transform(instance);
+  if (model) bounds = bounds.transform(model);
+  return [...bounds.min, ...bounds.max].every(Number.isFinite) ? bounds : undefined;
 }
 
 function crosses(bounds: Bounds3, start: AuraVec3, direction: AuraVec3, end: number): boolean {
@@ -57,6 +107,14 @@ export function flareDepthVisibility(
   world: AuraVec3, depth: number, near: number, radius: number, orthographic: boolean
 ): number {
   if (!occluders.length) return 1;
+  // One byte comparison per cached mesh tree for all nine taps (no geometry is written while the rays are cast).
+  return withSceneQueryBatch(() => tapVisibility(occluders, basis, eye, world, depth, near, radius, orthographic));
+}
+
+function tapVisibility(
+  occluders: readonly Occluder[], basis: LensFlareBasis, eye: AuraVec3,
+  world: AuraVec3, depth: number, near: number, radius: number, orthographic: boolean
+): number {
   let visible = 0;
   for (const tap of taps) {
     const start: [number, number, number] = [0, 0, 0];

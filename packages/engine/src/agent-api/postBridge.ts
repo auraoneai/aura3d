@@ -102,14 +102,6 @@ export interface SubmittedPostprocessRecord {
   readonly authored: AuthoredPostSummary;
 }
 
-/** Mirrors `postProductionBuild` in the renderer (§6.9 prod-skip rule). */
-function postProductionBuildBridge(): boolean {
-  const meta = import.meta as unknown as { readonly env?: { readonly PROD?: boolean } };
-  if (meta.env?.PROD) return true;
-  return (globalThis as { readonly process?: { readonly env?: { readonly NODE_ENV?: string } } })
-    .process?.env?.NODE_ENV === "production";
-}
-
 let latest: SubmittedPostprocessRecord | null = null;
 
 /**
@@ -454,11 +446,10 @@ export function collectPostSection(app: AuraApp): PostSectionReport {
       ...(authoredContext?.flags.post && (submitted.authored.ambientOcclusion || submitted.authored.contactOcclusion)
         ? ["AO_INDIRECT_FRACTION_PENDING"]
         : []),
-      // §6.9: in production builds the non-GPU passes are skipped instead of
-      // throwing POSTPROCESS_PASS_NOT_GPU — record them here.
-      ...(postProductionBuildBridge() && authoredContext?.flags.post
-        ? plan.pixelBackedPassNames.map((name) => `POSTPROCESS_PASS_NOT_GPU:${name}`)
-        : []),
+      // §6.9: a non-GPU pass the renderer skipped is recorded where it is skipped (`postCpuPassSkipped`) and arrives
+      // through `postSkippedReasons` below. The plan's "pixel-backed" list is every submitted pass (GPU ones included),
+      // so it is not a skip list: mapping it here reported bloom, tone mapping, grade and GTAO as POSTPROCESS_PASS_NOT_GPU
+      // in production builds while they rendered.
       // §6.9: runtime record-and-skip reasons from the renderer / v2 drivers.
       // Selective bloom fallbacks are keyed per canvas (4.7.x) and reported
       // even on the legacy post route; scoped per-view reasons (native 5.0)

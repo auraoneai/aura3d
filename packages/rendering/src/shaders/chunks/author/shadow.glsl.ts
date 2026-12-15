@@ -1,3 +1,5 @@
+import { SHADOW_PCSS_FACTOR_GLSL } from "../../../program/chunks/shadow_forward.glsl";
+
 /**
  * GU47 E-D (PRD §3.1) `a3d_scene`: the scene built-ins a `material.custom` shader may read, each bound by the forward pass
  * only when the program declares it (`ForwardPass.ts` `applyCustomShaderFrameUniforms` / `applyCustomShaderLightingUniforms`):
@@ -41,6 +43,10 @@ vec3 a3dSceneFog(vec3 color, float viewDistance) {
  * and wraps the same lookup the built-in lit programs use, so a custom surface is darkened by exactly the same shadow.
  * `a3dSunShadow` returns 1 in light and `1 - strength * occlusion` in shadow; it returns 1 when the scene has no shadow map.
  * `u_a3dSunDirection` (from `a3d_scene`) is bound to the direction from the surface toward the shadow-casting directional light.
+ * Contact hardening (6.0): when the sun's map carries contact-hardening values (`shadow.contactHardening`, or the 6.0
+ * default on high/ultra), the forward pass binds `u_shadowPcss` and `a3dSunShadow` takes the same blocker search and
+ * penumbra filter as the built-in lit programs (`SHADOW_PCSS_FACTOR_GLSL`), so classic, catcher and custom receivers
+ * soften with distance like `material.pbr` ones. `u_shadowPcss.x == 0` keeps the fixed PCF kernel.
  * GU47 E-D: `a3dFragWorldPosition()` reconstructs this fragment's world position from `gl_FragCoord` and the bound
  * `u_a3dInverseViewProjection` (exact for any author vertex displacement; no varying needed).
  */
@@ -57,10 +63,12 @@ uniform vec2 u_shadowMapTexelSize;
 uniform float u_shadowPcfSampleCount;
 uniform vec4 u_shadowPcfSamples[32];
 uniform float u_shadowMapNormalBias;
-
+uniform vec4 u_shadowPcss;
+${SHADOW_PCSS_FACTOR_GLSL}
 float a3dSunShadow(vec3 worldPosition, vec3 normal, vec3 toLight) {
   if (u_shadowMapEnabled < 0.5) return 1.0;
   vec3 receiverNormal = normal / max(length(normal), 0.0001);
+  if (u_shadowPcss.x > 0.0) return a3dForwardShadowFactorPcss(worldPosition + receiverNormal * u_shadowMapNormalBias, receiverNormal);
   vec3 receiverLightDirection = toLight / max(length(toLight), 0.0001);
   vec4 lightPosition = u_shadowMapMatrix * vec4(worldPosition + receiverNormal * u_shadowMapNormalBias, 1.0);
   vec3 projected = lightPosition.xyz / max(lightPosition.w, 0.0001);
