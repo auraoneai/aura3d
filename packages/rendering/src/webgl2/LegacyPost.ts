@@ -1643,8 +1643,15 @@ export class WebGL2LegacyPostPipeline {
 
   describeGpuTargetInventory(liveRenderTargets: readonly WebGL2RenderTarget[]): GpuTargetInventoryEntry[] {
     // Layer views share their parent's texture and framebuffer storage.
-    const layerViews = new Set(liveRenderTargets.flatMap((target) => target.layerTargets ?? []));
-    const entries: GpuTargetInventoryEntry[] = liveRenderTargets.filter((target) => !layerViews.has(target)).map((target) => {
+    let layerViews: Set<RenderTarget> | undefined;
+    for (const target of liveRenderTargets) {
+      if (!target.layerTargets?.length) continue;
+      layerViews ??= new Set();
+      for (const layer of target.layerTargets) layerViews.add(layer);
+    }
+    const entries: GpuTargetInventoryEntry[] = [];
+    for (const target of liveRenderTargets) {
+      if (layerViews?.has(target)) continue;
       const colors = target.depthOnly ? [] : target.colorTextures ?? [target.colorTexture];
       const sampledColorBytes = colors.reduce((sum, texture) => sum + texture.byteLength, 0);
       const sampledDepthBytes = target.depthTexture?.byteLength ?? 0;
@@ -1653,13 +1660,13 @@ export class WebGL2LegacyPostPipeline {
       // sampled-texture budget accounting remains separate.
       const multisampleColorBytes = target.multisampleColorHandle ? sampledColorBytes * target.sampleCount : 0;
       const depthRenderbufferBytes = target.depthHandle ? target.width * target.height * 4 * target.sampleCount : 0;
-      return {
+      entries.push({
         label: target.label,
         kind: "render-target" as const,
         bytes: sampledColorBytes + sampledDepthBytes + multisampleColorBytes + depthRenderbufferBytes,
         owner: resolveGpuTargetOwner(target.label)
-      };
-    });
+      });
+    }
     const pyramid = this.bloomPyramidResources;
     if (pyramid) {
       const bytesPerPixel = pyramid.hdr ? 8 : 4;

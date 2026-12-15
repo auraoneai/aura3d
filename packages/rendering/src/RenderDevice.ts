@@ -1,3 +1,4 @@
+import { isCompressedTextureFormat } from "./textures/CompressedBlocks";
 import { describeDepthAttachment } from "./DepthBinding";
 import { stereoUniforms, type StereoComposite, compositeMockStereo } from "./post/StereoComposite";
 import { type VertexFormat } from "./VertexFormat";
@@ -2517,8 +2518,20 @@ export class MockRenderDevice implements RenderDevice {
   }
 
   getDiagnostics(): RenderDeviceDiagnostics {
-    const liveRenderTargets = [...this.renderTargets].filter((target) => !target.disposed);
-    const liveTextures = liveRenderTargets.flatMap((target) => target.depthTexture ? [target.colorTexture, target.depthTexture] : [target.colorTexture]);
+    // Views are indexed for rendering, but their parent owns the allocation.
+    // Texture.byteLength already includes every layer, face and depth slice.
+    const views = new Set<RenderTarget>();
+    for (const target of this.renderTargets) {
+      for (const view of target.layerTargets ?? []) views.add(view);
+    }
+    const owners = [...this.renderTargets].filter((target) => !views.has(target));
+    const liveRenderTargets = owners.filter((target) => !target.disposed);
+    const attachments = (target: MockRenderTarget): readonly Texture[] => {
+      const colors = target.depthOnly ? [] : target.colorTextures ?? [target.colorTexture];
+      return target.depthTexture ? [...colors, target.depthTexture] : colors;
+    };
+    const liveTextures = liveRenderTargets.flatMap(attachments).filter((texture) => !texture.disposed);
+    const compressed = liveTextures.filter((texture) => isCompressedTextureFormat(texture.format));
     const bufferBytes = [...this.buffers].filter((buffer) => !buffer.disposed).reduce((total, buffer) => total + buffer.byteLength, 0);
     const textureBytes = liveTextures.reduce((total, texture) => total + texture.byteLength, 0);
     return {
@@ -2531,21 +2544,19 @@ export class MockRenderDevice implements RenderDevice {
       bufferBytes,
       textureBytes,
       approximateGpuMemoryBytes: bufferBytes + textureBytes,
-      compressedTextures: liveTextures.filter((texture) => texture.format !== "rgba8" && texture.format !== "depth24").length,
-      compressedTextureBytes: liveTextures
-        .filter((texture) => texture.format !== "rgba8" && texture.format !== "depth24")
-        .reduce((total, texture) => total + texture.byteLength, 0),
+      compressedTextures: compressed.length,
+      compressedTextureBytes: compressed.reduce((total, texture) => total + texture.byteLength, 0),
       textureFallbacks: 0,
       textureFallbackBytes: 0,
       disposedBuffers: [...this.buffers].filter((buffer) => buffer.disposed).length,
       disposedShaders: [...this.shaders].filter((shader) => shader.disposed).length,
-      disposedRenderTargets: [...this.renderTargets].filter((target) => target.disposed).length,
-      disposedTextures: [...this.renderTargets].reduce((total, target) => total + (target.colorTexture.disposed ? 1 : 0) + (target.depthTexture?.disposed ? 1 : 0), 0),
+      disposedRenderTargets: owners.length - liveRenderTargets.length,
+      disposedTextures: owners.reduce((total, target) => total + attachments(target).filter((texture) => texture.disposed).length, 0),
       ...spreadGpuTargetInventory(
         liveRenderTargets.map((target) => ({
           label: target.label,
           kind: "render-target" as const,
-          bytes: target.colorTexture.byteLength + (target.depthTexture?.byteLength ?? 0),
+          bytes: attachments(target).reduce((sum, texture) => sum + (texture.disposed ? 0 : texture.byteLength), 0),
           owner: resolveGpuTargetOwner(target.label)
         }))
       ),

@@ -4419,24 +4419,31 @@ export class WebGL2Device implements RenderDevice {
       }
       if (target.colorTexture.disposed) disposedRenderTargetTextures += 1;
     }
-    const liveTextures = new Set<Texture>();
-    for (const target of liveRenderTargets) liveTextures.add(target.colorTexture);
-    for (const texture of this.host.textureRegistry.textures.keys()) if (!texture.disposed) liveTextures.add(texture);
+    // Registry keys are already unique. Only a target can add a second
+    // reference to the same texture, including through a layer view.
+    const registry = this.host.textureRegistry;
+    const targetTextures = liveRenderTargets.length ? new Set<Texture>() : undefined;
+    if (targetTextures) {
+      for (const target of liveRenderTargets) targetTextures.add(target.colorTexture);
+      for (const texture of registry.textures.keys()) if (!texture.disposed) targetTextures.add(texture);
+    }
+    let liveTextureCount = 0;
     let compressedTextureCount = 0;
     let compressedTextureBytes = 0;
     let fallbackTextureCount = 0;
     let fallbackTextureBytes = 0;
     const textureBytes = textureBudgetUsage(this);
-    for (const texture of liveTextures) {
-      const residentBytes = textureBudgetResidentBytes(texture, this) ?? texture.byteLength;
-      const fallback = this.host.textureRegistry.textureUploadModes.get(texture) === "fallback";
-      if (isCompressedTextureFormat(texture.format) && !fallback) {
-        compressedTextureCount += 1;
-        compressedTextureBytes += residentBytes;
-      }
-      if (fallback) {
+    for (const texture of targetTextures ?? registry.textures.keys()) {
+      if (!targetTextures && texture.disposed) continue;
+      liveTextureCount += 1;
+      // The budget ledger already includes ordinary textures. Only the two
+      // breakdowns need individual resident byte counts.
+      if (registry.textureUploadModes.get(texture) === "fallback") {
         fallbackTextureCount += 1;
-        fallbackTextureBytes += residentBytes;
+        fallbackTextureBytes += textureBudgetResidentBytes(texture, this) ?? texture.byteLength;
+      } else if (isCompressedTextureFormat(texture.format)) {
+        compressedTextureCount += 1;
+        compressedTextureBytes += textureBudgetResidentBytes(texture, this) ?? texture.byteLength;
       }
     }
     const streamedDiagnostics = this.textureResidencyAdapter?.diagnostics();
@@ -4468,6 +4475,7 @@ export class WebGL2Device implements RenderDevice {
       else liveShaders += 1;
     }
     const gpuTargetEntries = this.host.post.describeGpuTargetInventory(liveRenderTargets);
+    const { restoreError, lastError } = this.host.lifecycle;
     return {
       ...(!this.disposed && !this.contextLost ? { deviceCapabilities: this.capabilitiesForGeneration(), passSurfaces: this.passSurfaces.snapshot() } : {}),
       drawCalls: this.host.counters.drawCalls,
@@ -4480,7 +4488,7 @@ export class WebGL2Device implements RenderDevice {
       pipelines: liveShaders,
       renderTargets: liveRenderTargets.length,
       maxRenderTargetSampleCount,
-      textures: liveTextures.size + (streamedDiagnostics?.textures ?? 0),
+      textures: liveTextureCount + (streamedDiagnostics?.textures ?? 0),
       bufferBytes,
       textureBytes,
       approximateGpuMemoryBytes: bufferBytes + textureBytes,
@@ -4511,7 +4519,7 @@ export class WebGL2Device implements RenderDevice {
       ...spreadGpuTargetInventory(gpuTargetEntries),
       programCompileCount: this.host.counters.programCompiles,
       readPixelsCalls: this.host.counters.readbacks,
-      lastError: [this.host.lifecycle.restoreError, this.host.lifecycle.lastError].filter(Boolean).join("; ") || null,
+      lastError: restoreError && lastError ? `${restoreError}; ${lastError}` : restoreError || lastError || null,
       contextLost: this.host.contextLost
     };
   }
