@@ -697,6 +697,30 @@ describe("prd02.contactShadows contributor publishes the mask to forward shading
       } finally { material.dispose(); texture.dispose(); }
     });
 
+    it("the whole-list contact proof is reused only for the same bindings: a swapped-in or pushed binding is proven at once", () => {
+      const texture = new Texture({ width: 1, height: 1, data: new Uint8Array([255, 255, 255, 255]) });
+      const material = new TexturedPBRMaterial({ baseColorTexture: texture });
+      const textured: RenderItem = { ...floor, label: "textured-list", material };
+      const frame = () => forwardContactParticipantSafe(textured, lenient(), true, createReplayProofMemo({ reuseTextureProofs: true }));
+      const dirty = new Texture({ width: 1, height: 1, data: new Uint8Array([255, 255, 255, 255]) });
+      Object.defineProperty(dirty, "sneaky", { configurable: true, enumerable: true, get: () => 1 });
+      try {
+        expect(frame()).toBe(true);
+        expect(frame()).toBe(true);
+        // Replacing the texture builds a new binding list: the dirty texture is refused on the very next proof.
+        material.setParameter("u_baseColorTexture", new TextureBinding({ name: "u_baseColorTexture", texture: dirty }));
+        expect(frame()).toBe(false);
+        // An in-place change to a proven list (same array, other members) is not mistaken for the proven list either.
+        const clean = new TexturedPBRMaterial({ baseColorTexture: texture });
+        const cleanItem: RenderItem = { ...floor, label: "textured-list-clean", material: clean };
+        const cleanFrame = () => forwardContactParticipantSafe(cleanItem, lenient(), true, createReplayProofMemo({ reuseTextureProofs: true }));
+        expect(cleanFrame()).toBe(true);
+        (clean.textureBindingsSnapshot() as TextureBinding[]).push(new TextureBinding({ name: "u_extra", texture: dirty }));
+        expect(cleanFrame()).toBe(false);
+        clean.dispose();
+      } finally { material.dispose(); texture.dispose(); dirty.dispose(); }
+    });
+
     it("a look-alike geometry is still left out: no marker, a patched prototype or an own function", () => {
       const pool = new QrPrimitiveGeometryPool();
       const pooled = pool.acquire("box2", () => Geometry.litCube(1));

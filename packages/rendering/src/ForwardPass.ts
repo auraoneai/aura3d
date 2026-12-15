@@ -306,11 +306,11 @@ let textureProofEpochs = 0;
 /** Per texture object: the proof epoch it was last proven at and the answer (a refusal is reused the same way). */
 const provenTextureObjects = new WeakMap<object, { readonly epoch: number; readonly ok: boolean }>();
 
-function replayTextureObject(value: object, prototype: object, memo?: ReplayProofMemo): boolean {
+function replayTextureObject(value: object, prototype: object, memo?: ReplayProofMemo, refresh = false): boolean {
   const epoch = memo?.textureProofEpoch;
   if (epoch === undefined) return replayBuiltinObject(value, prototype, memo);
   if (Object.getPrototypeOf(value) !== prototype) return false;
-  const proven = provenTextureObjects.get(value);
+  const proven = refresh ? undefined : provenTextureObjects.get(value);
   if (proven !== undefined && epoch - proven.epoch < TEXTURE_PROOF_REUSE_PROOFS) return proven.ok;
   const ok = replayBuiltinObject(value, prototype, memo);
   provenTextureObjects.set(value, { epoch, ok });
@@ -412,6 +412,57 @@ function textureBindingsForSnapshot(snapshot: ReadonlyMap<string, RecursiveUnifo
   return bindings;
 }
 
+/**
+ * A material's texture-binding list proven as a whole for a reusing caller (contact depth): the members it held, the
+ * proof epoch and the answer. Lit materials carry nine or more bindings, each with a sampler and a texture, so proving
+ * the list member by member cost ~27 texture-object lookups per participant per frame (about 0.9 ms on Shadowstep
+ * Gauntlet). When the list's window runs out every object behind it is proven again on the spot, so the list and its
+ * objects share one window and nothing is trusted for longer than the per-object reuse already allows. The answer is
+ * reused only while the list still holds the same bindings.
+ */
+interface ProvenTextureList {
+  readonly members: readonly TextureBinding[];
+  readonly epoch: number;
+  readonly ok: boolean;
+}
+const provenTextureLists = new WeakMap<readonly TextureBinding[], ProvenTextureList>();
+
+function sameTextureListMembers(list: readonly TextureBinding[], members: readonly TextureBinding[]): boolean {
+  if (list.length !== members.length) return false;
+  for (let i = 0; i < members.length; i += 1) if (list[i] !== members[i]) return false;
+  return true;
+}
+
+function replayTextureListSafe(bindings: readonly TextureBinding[], memo?: ReplayProofMemo): boolean {
+  const epoch = memo?.textureProofEpoch;
+  const proven = epoch === undefined ? undefined : provenTextureLists.get(bindings);
+  if (proven !== undefined && epoch! - proven.epoch < TEXTURE_PROOF_REUSE_PROOFS && sameTextureListMembers(bindings, proven.members)) return proven.ok;
+  // A list proven before (now expired or changed) re-proves its objects outright, which restarts their windows with it.
+  const refresh = proven !== undefined;
+  let ok = true;
+  for (let i = 0; i < bindings.length; i += 1) {
+    const value = bindings[i]!;
+    if (!replayTextureObject(value, TextureBinding.prototype, memo, refresh) || !replayTextureObject(value.sampler, Sampler.prototype, memo, refresh)
+      || (value.texture && !replayTextureObject(value.texture, Texture.prototype, memo, refresh))) {
+      ok = false;
+      break;
+    }
+  }
+  if (epoch !== undefined) {
+    // A first sight of the list may reuse younger object proofs; its window then starts at the oldest of them.
+    let oldest = epoch;
+    if (!refresh && ok) {
+      for (let i = 0; i < bindings.length; i += 1) {
+        const value = bindings[i]!;
+        oldest = Math.min(oldest, provenTextureObjects.get(value)?.epoch ?? epoch, provenTextureObjects.get(value.sampler)?.epoch ?? epoch);
+        if (value.texture) oldest = Math.min(oldest, provenTextureObjects.get(value.texture)?.epoch ?? epoch);
+      }
+    }
+    provenTextureLists.set(bindings, { members: bindings.slice(), epoch: oldest, ok });
+  }
+  return ok;
+}
+
 function replayMaterialTexturesSafe(material: Material | MaterialInstance, memo?: ReplayProofMemo): boolean {
   const cached = memo?.materialTextures.get(material);
   if (cached !== undefined) return cached;
@@ -424,14 +475,7 @@ function replayMaterialTexturesSafe(material: Material | MaterialInstance, memo?
           && material.baseMaterial.parameterSnapshot === Material.prototype.parameterSnapshot)
         ? material.textureBindingsSnapshot()
         : textureBindingsForSnapshot(material.parameterSnapshot());
-    for (let i = 0; i < bindings.length; i += 1) {
-      const value = bindings[i]!;
-      if (!replayTextureObject(value, TextureBinding.prototype, memo) || !replayTextureObject(value.sampler, Sampler.prototype, memo)
-        || (value.texture && !replayTextureObject(value.texture, Texture.prototype, memo))) {
-        ok = false;
-        break;
-      }
-    }
+    ok = replayTextureListSafe(bindings, memo);
   } catch {
     ok = false;
   }
