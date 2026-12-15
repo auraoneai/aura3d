@@ -33,9 +33,11 @@ if (!wanted.length) {
   process.exit(2);
 }
 
+// Use ANGLE Vulkan without forcing the Chromium Vulkan compositor. On headless
+// T4 the forced compositor dropped WebGPU canvas pixels but preserved the DOM.
 const gpuArgs = [
   "--enable-gpu", "--ignore-gpu-blocklist", "--enable-unsafe-webgpu",
-  ...(process.platform === "linux" ? ["--use-angle=vulkan", "--use-gl=angle", "--enable-features=Vulkan", "--disable-vulkan-surface"] : [])
+  ...(process.platform === "linux" ? ["--use-angle=vulkan", "--use-gl=angle", "--disable-vulkan-surface"] : [])
 ];
 const launch = {
   headless: headless !== "false",
