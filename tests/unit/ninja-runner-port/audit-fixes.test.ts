@@ -52,7 +52,7 @@ describe("ninja-runner-port audit fixes", () => {
     const main = src("main.ts");
     expect(main).toMatch(/visibilitychange/);
     expect(main).toMatch(/addEventListener\("blur"/);
-    expect(main).toMatch(/\$\("pause-btn"\)\.addEventListener\("click", \(\) => setPaused\(true\)\)/);
+    expect(main).toMatch(/\$\("pause-btn"\)\.addEventListener\("click", \(\) => setPaused\(true\), \{ signal \}\)/);
     expect(page).toMatch(/<button id="pause-btn"[^>]*>Pause<\/button>/);
     expect(page).toMatch(/#controls button \{ min-width: 44px; min-height: 44px;/);
   });

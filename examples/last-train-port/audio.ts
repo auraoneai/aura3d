@@ -197,7 +197,6 @@ export class TrainSound {
     this.samples = null;
     this.bank.dispose();
     this.ctx = null;
-    void this.manager.dispose().catch(() => undefined);
   }
 
   /** Suspend the context while the tab is hidden (the loop gains only change on rendered frames, which stop there), resume when visible. */

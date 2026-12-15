@@ -101,6 +101,17 @@ const bestLine = (b: Best | null): string => (b ? `Best: ${b.score} points · ${
 
 let z: SimState = createState(config.seed, { ram: config.ram });
 const presenter = createNinjaPresenter(() => z);
+const lifetime = new AbortController();
+const { signal } = lifetime;
+const timers = new Set<number>();
+function defer(callback: () => void, delay: number): void {
+  const id = window.setTimeout(() => {
+    timers.delete(id);
+    if (!signal.aborted) callback();
+  }, delay);
+  timers.add(id);
+}
+
 let app: AuraApp | undefined;
 let runtime: WorldRuntime | undefined;
 let actors: ActorAssets | undefined;
@@ -173,7 +184,7 @@ function flashHurt(): void {
   const el = document.getElementById("hurt");
   if (!el) return;
   el.classList.add("on");
-  window.setTimeout(() => el.classList.remove("on"), reducedMotion ? 60 : 90);
+  defer(() => el.classList.remove("on"), reducedMotion ? 60 : 90);
 }
 
 function showHud(on: boolean): void {
@@ -319,7 +330,7 @@ function updateHud(): void {
     hud.banner.textContent = district.toUpperCase();
     hud.banner.classList.add("show");
     shownDistrict = district;
-    window.setTimeout(() => hud.banner.classList.remove("show"), reducedMotion ? 1200 : 2200);
+    defer(() => hud.banner.classList.remove("show"), reducedMotion ? 1200 : 2200);
   }
   for (const b of hud.forms) {
     const form = b.dataset.form as string;
@@ -380,7 +391,7 @@ const loop = createFixedStepLoop({
     presenter.afterStep();
   },
   render: (dt) => {
-    if (isDocumentHidden()) return;
+    if (signal.aborted || isDocumentHidden()) return;
     renderTime += dt;
     hitStop.update(dt);
     if (countdown > 0) {
@@ -462,23 +473,23 @@ addEventListener("keydown", (e) => {
   if (e.code === "Enter" && (z.phase === "intro" || z.phase === "won" || z.phase === "lost")) { startWithCountdown(); return; }
   const a = KEYS[e.code];
   if (a) { e.preventDefault(); act(a); }
-});
+}, { signal });
 let swipe: { x: number; y: number } | null = null;
-canvas.addEventListener("pointerdown", (e) => { audio.unlock(); if (e.pointerType === "mouse") act("spiralorb"); else swipe = { x: e.clientX, y: e.clientY }; });
+canvas.addEventListener("pointerdown", (e) => { audio.unlock(); if (e.pointerType === "mouse") act("spiralorb"); else swipe = { x: e.clientX, y: e.clientY }; }, { signal });
 canvas.addEventListener("pointerup", (e) => {
   if (!swipe) return;
   const dx = e.clientX - swipe.x, dy = e.clientY - swipe.y;
   swipe = null;
   if (Math.max(Math.abs(dx), Math.abs(dy)) > 24) act(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? "right" : "left") : dy < 0 ? "jump" : "slide");
   else act("spiralorb");
-});
-document.querySelectorAll<HTMLButtonElement>("[data-action]").forEach((b) => b.addEventListener("click", () => act(b.dataset.action as Action)));
-document.querySelectorAll<HTMLButtonElement>("[data-form]").forEach((b) => b.addEventListener("click", () => act(b.dataset.form as Action)));
-$("start").addEventListener("click", startWithCountdown);
-$("again").addEventListener("click", startWithCountdown);
-$("resume").addEventListener("click", () => setPaused(false));
-$("pause-btn").addEventListener("click", () => setPaused(true));
-$("mute").addEventListener("click", () => { audio.unlock(); setMuted(!audio.muted); });
+}, { signal });
+document.querySelectorAll<HTMLButtonElement>("[data-action]").forEach((b) => b.addEventListener("click", () => act(b.dataset.action as Action), { signal }));
+document.querySelectorAll<HTMLButtonElement>("[data-form]").forEach((b) => b.addEventListener("click", () => act(b.dataset.form as Action), { signal }));
+$("start").addEventListener("click", startWithCountdown, { signal });
+$("again").addEventListener("click", startWithCountdown, { signal });
+$("resume").addEventListener("click", () => setPaused(false), { signal });
+$("pause-btn").addEventListener("click", () => setPaused(true), { signal });
+$("mute").addEventListener("click", () => { audio.unlock(); setMuted(!audio.muted); }, { signal });
 setMuted(audio.muted);
 // A hidden tab or a blurred window pauses a running run (it would otherwise resume at full speed with the wind still
 // playing). Audio is held while hidden; coming back keeps a paused run paused until Resume.
@@ -501,12 +512,12 @@ document.addEventListener("visibilitychange", () => {
     render(0);
     updateHud();
   }
-});
-addEventListener("blur", () => { if (!config.manual && !autoLoop) setPaused(true); });
+}, { signal });
+addEventListener("blur", () => { if (!config.manual && !autoLoop) setPaused(true); }, { signal });
 addEventListener("pagehide", () => {
   loop.stop();
   if (!config.manual) { setPaused(true); audio.suspend(); }
-});
+}, { signal });
 
 /* ------------------------------------------------------------------ capture hooks */
 
@@ -653,7 +664,9 @@ function sizeCanvas(): void {
 
 /** The last boot warm-up (`window.__IDOL_WARM__`): programs, HDRI and Idol texture uploads settled before play. */
 let warmResult: Awaited<ReturnType<typeof warmPrograms>> | null = null;
-if (typeof window !== "undefined") (window as unknown as { __IDOL_WARM__?: () => typeof warmResult }).__IDOL_WARM__ = () => warmResult;
+const warmHost = window as unknown as { __IDOL_WARM__?: () => typeof warmResult };
+const readWarm = () => warmResult;
+warmHost.__IDOL_WARM__ = readWarm;
 
 async function boot(): Promise<void> {
   sizeCanvas();
@@ -682,8 +695,24 @@ async function boot(): Promise<void> {
     ...(lab.worker ? { worker: lab.worker } : {}),
     scene: world.scene
   });
+  app.onRenderTermination?.(event => {
+    if (event.state !== "disposed") return;
+    lifetime.abort();
+    ready = false;
+    runtime = undefined;
+    app = undefined;
+    qa.uninstall();
+    loop.stop();
+    for (const id of timers) window.clearTimeout(id);
+    timers.clear();
+    swipe = null;
+    if (window.__lanternhold === lanternhold) delete window.__lanternhold;
+    if (warmHost.__IDOL_WARM__ === readWarm) delete warmHost.__IDOL_WARM__;
+    audio.dispose();
+  });
   loading.set(0.8);
   await app.ready();
+  if (signal.aborted) return;
   loading.set(0.9);
   runtime = world.bind(app);
   // Idol wow pass (first-seconds stall): settle every shader program, the HDRI and the Idol GLB texture uploads before
@@ -692,6 +721,7 @@ async function boot(): Promise<void> {
   if (new URLSearchParams(location.search).get("manual") !== "1") {
     $("loading-status").textContent = "Painting the village…";
     warmResult = await warmPrograms(app, { environmentTimeoutMs: 20_000, textureTimeoutMs: 30_000, maxFrames: 24 });
+    if (signal.aborted) return;
   }
   ready = true;
   $("loading-status").textContent = config.daily ? `Ready. Daily course for ${config.seed}.` : "Ready.";
@@ -699,8 +729,9 @@ async function boot(): Promise<void> {
   render(0);
   // 5.0 B2/A2: report the active backend and first-frame readiness on the QA hook (`?diag=1` prints it); completes the bar.
   const qaHook = ((window as unknown as { __AURA_QA__?: Record<string, unknown> }).__AURA_QA__ ??= {});
-  void publishBackendReport(app as unknown as Parameters<typeof publishBackendReport>[0], qaHook).then(() => loading.done(), () => loading.done());
-  setTimeout(() => loading.done(), 6000);
+  const finishLoading = () => { if (!signal.aborted) loading.done(); };
+  void publishBackendReport(app as unknown as Parameters<typeof publishBackendReport>[0], qaHook).then(finishLoading, finishLoading);
+  defer(finishLoading, 6000);
   updateHud();
   if (config.autostart) begin();
   if (config.at !== null) jumpTo(config.at);
@@ -725,10 +756,11 @@ function jumpTo(metres: number): void {
   // the next task. GU47 phase 3: a software-WebGL2 frame of this course takes ~40 s, so 30 rendered settle frames held
   // the page past the capture's ready wait (g20p3-r1) and then past its 25-min shot wait (g20p3-r2).
   for (let i = 0; i < 30 && runtime; i++) { renderTime += 1 / 60; runtime.update(z, 1 / 60, renderTime, []); }
-  setTimeout(() => render(0), 0);
+  defer(() => render(0), 0);
 }
 
 function reportError(error: unknown): void {
+  if (signal.aborted) return;
   const base = error instanceof Error ? `${error.name}: ${error.message}` : String(error);
   const code = (error as { code?: unknown })?.code;
   const details = (error as { details?: unknown })?.details;
@@ -749,6 +781,6 @@ $("best").textContent = bestLine(readBest());
   }
 }
 
-addEventListener("resize", sizeCanvas);
+addEventListener("resize", sizeCanvas, { signal });
 if (!isDocumentHidden()) loop.start();
 boot().catch(reportError);

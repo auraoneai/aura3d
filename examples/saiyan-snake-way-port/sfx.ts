@@ -9,7 +9,7 @@
  * replays the original implementation and this one against the same fake context and compares the automation.
  */
 import { createCueBank, type CueSpec, type NoiseLayer, type SynthContext, type ToneLayer } from "@aura3d/engine/audio";
-import { createSampleBank, packBase } from "../shared/runner-kit/sample-bank";
+import { createSampleBank, packBase, type SampleLoopHandle } from "../shared/runner-kit/sample-bank";
 
 export interface Sfx {
   unlock(): void;
@@ -76,7 +76,7 @@ export const MUSIC_BED = "music-main";
 /** Music bus level: with the 0.5 master the -16 LUFS bed lands near -28 LUFS under the effects. */
 const MUSIC_LEVEL = 0.5;
 
-export function createSfx(options: { readonly context?: SynthContext; readonly fetchBytes?: (url: string) => Promise<ArrayBuffer>; readonly samples?: boolean } = {}): Sfx {
+export function createSfx(options: { readonly context?: SynthContext; readonly fetchBytes?: (url: string) => Promise<ArrayBuffer>; readonly samples?: boolean } = {}): Sfx & { dispose(): void } {
   const bank = createCueBank<SfxCue>({
     cues: SFX_CUES,
     masterGain: 0.5,
@@ -86,12 +86,14 @@ export function createSfx(options: { readonly context?: SynthContext; readonly f
     ...(options.context ? { context: options.context } : {})
   });
   const samples = options.samples === false ? null : createSampleBank({ base: packBase("serpentine-sky-run"), seed: 1234567, ...(options.fetchBytes ? { fetchBytes: options.fetchBytes } : {}) });
+  let disposed = false;
+  let music: SampleLoopHandle | undefined;
   const unlock = async (): Promise<void> => {
-    if (!(await bank.unlock()) || !samples || samples.attached) return;
+    if (disposed || !(await bank.unlock()) || disposed || !samples || samples.attached) return;
     samples.attach(bank.context);
     void samples.preload(Object.values(SFX_SAMPLES).map((s) => s.id));
     bank.setMusicLevel(MUSIC_LEVEL);
-    samples.loop(MUSIC_BED, bank.musicDestination, 1);
+    music = samples.loop(MUSIC_BED, bank.musicDestination, 1);
   };
   const play = (cue: SfxCue, level = 0): void => {
     const sample = SFX_SAMPLES[cue];
@@ -107,6 +109,12 @@ export function createSfx(options: { readonly context?: SynthContext; readonly f
   };
   return {
     unlock() { void unlock(); },
+    dispose() {
+      disposed = true;
+      music?.stop(0);
+      music = undefined;
+      bank.dispose();
+    },
     toggleMute: () => bank.toggleMute(),
     pickup(chain) { play("pickup", chain); },
     jump() { play("jump"); },

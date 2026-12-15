@@ -203,6 +203,8 @@ export class Ui {
   private readonly touchMode: boolean;
   private ticks: { el: HTMLElement; at: number }[] = [];
   private failed = false;
+  private readonly lifetime = new AbortController();
+  private toastTimer: number | undefined;
 
   constructor(private readonly ch: Chapter, private readonly handlers: UiHandlers, opts: UiOptions) {
     this.soundOn = opts.soundOn;
@@ -258,11 +260,11 @@ export class Ui {
       else if (a === "difficulty") { this.difficulty = handlers.toggleDifficulty(); this.options(); }
       else if (a === "reload") location.reload();
       else if (a === "how") this.say("Run, jump gaps, plant the staff over gorges, bonk creatures, ride the sky cloud, find all seven sky pearls.");
-    });
+    }, { signal: this.lifetime.signal });
     for (const b of Array.from(this.root.querySelectorAll<HTMLElement>("[data-t]"))) {
       const key = b.dataset.t as "left" | "right" | "jump" | "pole" | "cloud";
-      b.addEventListener("pointerdown", (e) => { e.preventDefault(); handlers.touch(key, true); });
-      for (const t of ["pointerup", "pointercancel", "pointerleave"]) b.addEventListener(t, () => handlers.touch(key, false));
+      b.addEventListener("pointerdown", (e) => { e.preventDefault(); handlers.touch(key, true); }, { signal: this.lifetime.signal });
+      for (const t of ["pointerup", "pointercancel", "pointerleave"]) b.addEventListener(t, () => handlers.touch(key, false), { signal: this.lifetime.signal });
     }
     this.sound();
     this.options();
@@ -293,14 +295,35 @@ export class Ui {
     box.appendChild(inner);
     box.style.pointerEvents = "auto";
   }
-  private say(text: string): void { const t = this.q.toast!; t.textContent = text; t.classList.add("on"); setTimeout(() => t.classList.remove("on"), 3600); }
+  dispose(): void {
+    this.lifetime.abort();
+    window.clearTimeout(this.toastTimer);
+    this.root.remove();
+  }
+  private say(text: string): void {
+    const t = this.q.toast!;
+    t.textContent = text;
+    t.classList.add("on");
+    window.clearTimeout(this.toastTimer);
+    this.toastTimer = window.setTimeout(() => t.classList.remove("on"), 3600);
+  }
   /** A1: shared loading progress (0..1) shown in the loader text until ready(). */
   progress(fraction: number): void { if (this.failed || !this.q.loading) return; const l = this.q.loading.firstElementChild as HTMLElement | null; if (l && l.childElementCount === 0) l.textContent = `Loading… ${Math.round(fraction * 100)}%`; }
   /** Fades the loader out; resolves once the overlay is gone (the route's ready marker follows this, not the mount). */
   ready(): Promise<void> {
     if (this.failed) return Promise.resolve();
     const l = this.q.loading!.firstElementChild as HTMLElement; l.style.opacity = "0";
-    return new Promise((resolve) => setTimeout(() => { this.q.loading!.classList.remove("on"); resolve(); }, 520));
+    const { signal } = this.lifetime;
+    return new Promise((resolve) => {
+      const finish = () => {
+        window.clearTimeout(timer);
+        signal.removeEventListener("abort", finish);
+        if (!signal.aborted) this.q.loading!.classList.remove("on");
+        resolve();
+      };
+      const timer = window.setTimeout(finish, 520);
+      signal.addEventListener("abort", finish, { once: true });
+    });
   }
   private set(key: string, value: string | number, apply: () => void): void { if (this.last[key] !== value) { this.last[key] = value; apply(); } }
 

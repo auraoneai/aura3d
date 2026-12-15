@@ -52,6 +52,8 @@ const presenter = createGoPresenter(() => game);
 let lastPhase = game.phase;
 const audio = new GameAudio();
 audio.enabled = saved.sound;
+const lifetime = new AbortController();
+const { signal } = lifetime;
 let app: AuraApp | undefined;
 let runtime: WorldRuntime | undefined;
 let ui: Ui | undefined;
@@ -67,6 +69,7 @@ let lastFootsteps = 0;
 function startRun(at = 0): void { audio.unlock(); audio.event("ui"); game.start(at); }
 function toggleSound(): boolean { audio.unlock(); saved.sound = !audio.enabled; audio.setEnabled(saved.sound); save(); ui?.sound(saved.sound); return saved.sound; }
 const startParam = Number(params.get("chapterStart"));
+let glideTimer: number | undefined;
 function applyStartMode(): void {
   if (Number.isFinite(startParam) && startParam > 0) game.start(startParam);
   else if ((manual || params.get("autostart") === "1") && params.get("menu") !== "1") game.start(0);
@@ -74,7 +77,7 @@ function applyStartMode(): void {
      filled and the glider key queued whenever the player is not riding) so a capture can show the ridden-cloud post chain
      (motion blur) without scripted input. Combine with `?chapterStart=200`, where the glider map allows a ride. */
   if (params.get("qaglide") === "1") {
-    setInterval(() => {
+    glideTimer = window.setInterval(() => {
       const g = game.state.glider;
       if (game.phase === "playing" && !g.active && g.call <= 0) { g.charge = 1; oneShot.glider = true; }
     }, 250);
@@ -103,7 +106,7 @@ addEventListener("keydown", (e) => {
   if (e.code === "Space" || e.code === "ArrowUp" || e.code === "KeyW") oneShot.jump = true;
   if (e.code === "KeyE" || e.code === "KeyX" || e.code === "KeyK") oneShot.pole = true;
   if (e.code === "KeyQ" || e.code === "ShiftLeft" || e.code === "ShiftRight") oneShot.glider = true;
-});
+}, { signal });
 const isCoarsePointer = (): boolean =>
   typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(pointer: coarse)").matches;
 const computeMaxPixelRatio = (): number => (isCoarsePointer() ? 1.35 : 1.5);
@@ -118,13 +121,13 @@ function stopLoop(): void {
   }
 }
 function scheduleLoop(): void {
-  if (rafId === 0 && !isDocumentHidden()) {
+  if (!signal.aborted && rafId === 0 && !isDocumentHidden()) {
     rafId = requestAnimationFrame(loop);
   }
 }
 
-addEventListener("keyup", (e) => held.delete(e.code));
-addEventListener("blur", () => { held.clear(); if (!autopilot.on) game.pause(); });
+addEventListener("keyup", (e) => held.delete(e.code), { signal });
+addEventListener("blur", () => { held.clear(); if (!autopilot.on) game.pause(); }, { signal });
 document.addEventListener("visibilitychange", () => {
   if (isDocumentHidden()) {
     held.clear();
@@ -135,17 +138,17 @@ document.addEventListener("visibilitychange", () => {
     stepper.resetAccumulator();
     scheduleLoop();
   }
-});
+}, { signal });
 const syncPixelRatio = (): void => {
   const dpr = typeof window !== "undefined" && typeof window.devicePixelRatio === "number" && window.devicePixelRatio > 0
     ? window.devicePixelRatio
     : 1;
   app?.setPixelRatio?.(Math.max(1, Math.min(computeMaxPixelRatio(), dpr)));
 };
-addEventListener("resize", syncPixelRatio);
-addEventListener("orientationchange", syncPixelRatio);
+addEventListener("resize", syncPixelRatio, { signal });
+addEventListener("orientationchange", syncPixelRatio, { signal });
 if (typeof window !== "undefined" && typeof window.matchMedia === "function") {
-  window.matchMedia("(pointer: coarse)").addEventListener?.("change", syncPixelRatio);
+  window.matchMedia("(pointer: coarse)").addEventListener?.("change", syncPixelRatio, { signal });
 }
 
 /** Same fields as the original's `__CLOUD_RUNNER__.snapshot()` where they overlap. */
@@ -195,7 +198,7 @@ const stepper = createFixedStepLoop({
 
 function loop(now: number): void {
   rafId = 0;
-  if (isDocumentHidden()) return;
+  if (signal.aborted || isDocumentHidden()) return;
   scheduleLoop();
   const dt = Math.min(0.1, Math.max(0, (now - last) / 1000));
   last = now;
@@ -330,7 +333,6 @@ const qa = installQaHooks("cumulus-dash", {
 });
 const CHAPTER_ZERO = (): number => (Number.isFinite(startParam) && startParam > 0 ? startParam : 0);
 void createState;
-void qa;
 
 let warmResult: Awaited<ReturnType<typeof warmPrograms>> | null = null;
 
@@ -400,19 +402,37 @@ async function boot(): Promise<void> {
     ...(lab.worker?.createWorker ? { worker: { fallback: lab.worker.fallback, createWorker: lab.worker.createWorker } } : {}),
     scene: world.scene
   });
+  app.onRenderTermination?.(event => {
+    if (event.state !== "disposed") return;
+    lifetime.abort();
+    ready = false;
+    runtime = undefined;
+    app = undefined;
+    qa.uninstall();
+    stopLoop();
+    held.clear();
+    window.clearInterval(glideTimer);
+    releaseRouteReady();
+    ui?.dispose();
+    ui = undefined;
+    audio.dispose();
+  });
   await app.ready();
+  if (signal.aborted) return;
   progress.set(0.6, "Compiling");
   runtime = world.bind(app);
   applyStartMode();
   // compile every program before the player can start, so the first seconds of play do not hitch (checklist R2)
   render(STEP);
   warmResult = await warmPrograms(app, { environmentTimeoutMs: 15_000, textureTimeoutMs: 15_000 });
+  if (signal.aborted) return;
   progress.done();
   last = performance.now();
   stepper.tick(last);
   ready = true;
   scheduleLoop();
   await ui.ready();
+  if (signal.aborted) return;
   releaseRouteReady();
 }
 
@@ -442,6 +462,7 @@ function holdRouteReadyMarker(): () => void {
     if (released) return;
     released = true;
     observer?.disconnect();
+    if (signal.aborted) return;
     take();
     if (body.dataset.aura3dReady === "error") return;
     // Not published yet (a slow first frame): the observer is gone, so the engine's own write lands after the overlay.
@@ -452,6 +473,7 @@ function holdRouteReadyMarker(): () => void {
 }
 
 boot().catch((error) => {
+  if (signal.aborted) return;
   errors.push(String((error as Error)?.stack ?? error));
   // the Ui's full-screen loader sits above #hud, so the error must replace the loader text or it stays hidden
   if (ui) ui.fail(String((error as Error)?.message ?? error));

@@ -371,7 +371,6 @@ export class RoadsterSound {
     this.samples?.dispose();
     this.samples = null;
     this.bank.dispose();
-    void this.manager.dispose().catch(() => undefined);
     this.ctx = null;
   }
 

@@ -144,7 +144,7 @@ describe("C10: held keys and countdown taps", () => {
   });
   it("main.ts clears input on blur and visibilitychange", () => {
     const main = read("examples/saiyan-snake-way-port/main.ts");
-    expect(main).toMatch(/addEventListener\("blur", \(\) => input\.clear\(\)\)/);
+    expect(main).toMatch(/addEventListener\("blur", \(\) => input\.clear\(\), \{ signal \}\)/);
     expect(main).toMatch(/visibilitychange[\s\S]{0,120}input\.clear\(\)/);
   });
 });
