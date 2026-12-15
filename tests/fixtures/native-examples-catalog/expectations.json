@@ -2546,7 +2546,7 @@
       },
       "source": {
         "path": "apps/showcase-aura-fc-3d/src/main.ts",
-        "sha256": "47e20772c794f79d51b5430b9b6bf951e3d52959f2f1c73331a42401f7c1400c"
+        "sha256": "f3f59302a51e182a4ba168792adbc507e07cad1d43a75a43b33800997a838eed"
       },
       "sourceDependencies": [
         {
@@ -5462,7 +5462,7 @@
       "sourceDependencies": [
         {
           "path": "examples/strange-orbit-port/world.ts",
-          "sha256": "62f91e45ed87ab336f55995da49adfdde671b2fc9091b0d35ed9aafa190a5739"
+          "sha256": "9c0419e2bcf21c00845cd508e2684490e4989425d91bccf1be25a0ee77109de5"
         },
         {
           "path": "examples/strange-orbit-port/track.ts",
@@ -5553,7 +5553,7 @@
         },
         {
           "path": "examples/strange-orbit-port/world.ts",
-          "sha256": "62f91e45ed87ab336f55995da49adfdde671b2fc9091b0d35ed9aafa190a5739"
+          "sha256": "9c0419e2bcf21c00845cd508e2684490e4989425d91bccf1be25a0ee77109de5"
         },
         {
           "path": "examples/strange-orbit-port/track.ts",
