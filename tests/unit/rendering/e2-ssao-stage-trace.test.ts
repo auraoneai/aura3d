@@ -108,6 +108,21 @@ describe("S2 GTAO is the executed SSAO and is traced", () => {
     expect(draws()).toBeGreaterThan(2);
   });
 
+  it.each([
+    [640, 360, true, 5],
+    [640, 360, false, 6],
+    [1440, 900, true, 6]
+  ] as const)("keeps GTAO and bounds combined denoise work at %dx%d with fusion=%s", (width, height, fusion, expected) => {
+    const { gl, draws } = fakeGl();
+    const { host, allocations } = fakeHost(gl);
+    host.device.bloomFusedPasses = fusion;
+    const source = { ...fakeTarget("src"), width, height };
+    runV2HdrStages(host, source, { ...PIPELINE, ao: { halfRes: true }, bloom: { intensity: 1 } }, CAMERA);
+    expect(postStagesRan()).toContain("S2:gtao-4x4");
+    expect(draws()).toBe(expected);
+    expect(allocations.filter(target => target.format === "rgba8")).toHaveLength(2);
+  });
+
   it("shares one full-resolution depth pass between SAO and current-frame diffuse transport", () => {
     const { gl, draws } = fakeGl();
     const { host, allocations } = fakeHost(gl);
