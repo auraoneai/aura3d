@@ -297,6 +297,7 @@ const DROP_PAD_RADIUS = 6;
 
 let app: AuraApp | undefined;
 let ready = false;
+let disposed = false;
 let warmResult: Awaited<ReturnType<typeof warmPrograms>> | null = null;
 let renderTime = 0;
 let frames = 0;
@@ -1159,9 +1160,23 @@ async function boot(): Promise<void> {
     ...(lab.worker ? { worker: lab.worker } : {}),
     scene: buildScene()
   });
+  // The host can dispose the renderer while the game still owns a queued tick.
+  app.onRenderTermination?.(({ state }) => {
+    if (state !== "disposed") return;
+    disposed = true;
+    ready = false;
+    settled = false;
+    stopTick();
+    clearInterval(progressTimer);
+    handles.clear();
+    shiftRuntime = null;
+    hooks.uninstall();
+    silence();
+  });
   loadingProgress.set(0.2);
   bootPhase = "Uploading the city to the GPU";
   await app.ready();
+  if (disposed) return;
   mark("appReady");
   loadingProgress.set(0.6);
   bootPhase = "Compiling shaders";
@@ -1169,6 +1184,7 @@ async function boot(): Promise<void> {
   // Start unlocks once the programs settle; the sky HDRI and texture upgrades keep streaming in behind the splash
   // (on software GL the HDRI took over 45 s, and Start used to wait for it).
   if (config.warm) warmResult = await warmPrograms(app, { waitForEnvironment: false, waitForTextures: false });
+  if (disposed) return;
   mark("programsSettled");
   clearInterval(progressTimer);
   if (look.shift) shiftRuntime = createShiftRuntime(app, look, look.furniture.lamps, skid, { reducedMotion: () => document.body.classList.contains("reduced-motion"), reducedFlash: () => config.reducedFlash || document.body.classList.contains("reduced-motion"), ...(config.at !== undefined ? { at: config.at } : {}), ...(config.ies ? { iesHeadlight: true } : {}) });
@@ -1188,6 +1204,7 @@ async function boot(): Promise<void> {
   if (config.warm && (config.warmEnv || config.warmTex)) {
     envStatus.classList.remove("hidden");
     const full = await warmPrograms(app, { waitForEnvironment: config.warmEnv, environmentTimeoutMs: config.warmEnvMs, waitForTextures: config.warmTex, textureTimeoutMs: config.warmEnvMs });
+    if (disposed) return;
     warmResult = { ...full, durationMs: (warmResult?.durationMs ?? 0) + full.durationMs };
   }
   envStatus.classList.add("hidden");
@@ -1216,7 +1233,7 @@ const isDocumentHidden = (): boolean =>
   document.visibilityState === "hidden" || Boolean(document.hidden);
 
 function scheduleTick(): void {
-  if (rafId !== 0 || isDocumentHidden()) return;
+  if (disposed || rafId !== 0 || isDocumentHidden()) return;
   rafId = requestAnimationFrame(tick);
 }
 
@@ -1229,7 +1246,7 @@ function stopTick(): void {
 
 function tick(now: number): void {
   rafId = 0;
-  if (isDocumentHidden()) return;
+  if (disposed || isDocumentHidden()) return;
   scheduleTick();
   const dt = Math.min(1 / 24, Math.max(0.001, (now - lastTick) / 1000));
   lastTick = now;
@@ -1257,6 +1274,7 @@ addEventListener("blur", () => {
 });
 // Pause rAF and silence WebAudio immediately while the document is hidden; resume cleanly when visible.
 document.addEventListener("visibilitychange", () => {
+  if (disposed) return;
   if (isDocumentHidden()) {
     stopTick();
     if (!config.manual) {

@@ -56,6 +56,31 @@ test.describe("drift-and-deliver-port", () => {
     await server.close();
   });
 
+  test("host disposal cancels the car presentation loop across visibility changes", async ({ page }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    await page.goto(`${server.origin}/apps/showcase-drift-and-deliver-port/?autostart=1&quality=low&models=0`, { waitUntil: "domcontentloaded" });
+    await page.waitForFunction(() => (window as unknown as { __AURA_DRIFT_AND_DELIVER__?: DriftApi }).__AURA_DRIFT_AND_DELIVER__?.ready(),
+      undefined, { timeout: 540_000 });
+    const result = await page.evaluate(async () => {
+      const host = window as unknown as {
+        __AURA_DRIFT_AND_DELIVER__: DriftApi;
+        __AURA3D_LIVE_APPS__: { all(): { pause(): void; disposeAsync(): Promise<void> }[] };
+      };
+      const hooks = host.__AURA_DRIFT_AND_DELIVER__;
+      const [app] = host.__AURA3D_LIVE_APPS__.all();
+      if (!app) throw new Error("Drift and Deliver has no live app");
+      app.pause();
+      await app.disposeAsync();
+      const frames = hooks.state().frames;
+      document.dispatchEvent(new Event("visibilitychange"));
+      await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+      return { ready: hooks.ready(), rendered: hooks.state().frames - frames, nodes: hooks.nodeCount() };
+    });
+    expect(errors).toEqual([]);
+    expect(result).toEqual({ ready: false, rendered: 0, nodes: 0 });
+  });
+
   test("boots on WebGL2, renders the city, replays the original's reference exactly and collects pickups", async ({ page }) => {
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));
