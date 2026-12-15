@@ -62,6 +62,7 @@ export interface ProductionRadianceHDR {
   readonly width: number;
   readonly height: number;
   readonly rgbe: Uint8Array;
+  readonly exposure: number;
   readonly header: string;
   readonly format: "32-bit_rle_rgbe";
 }
@@ -139,12 +140,20 @@ export function parseProductionRadianceHDR(buffer: ArrayBuffer | Uint8Array): Pr
       width * height > 16_777_216) {
     throw new Error("Production HDR parser found invalid or over-limit dimensions.");
   }
+  let exposure = 1;
+  for (const line of headerProbe.slice(0, dataOffset).split(/\r?\n/)) {
+    if (!/^EXPOSURE\s*=/.test(line)) continue;
+    const factor = Number(line.slice(line.indexOf("=") + 1));
+    exposure *= factor;
+    if (!(exposure > 0 && Number.isFinite(exposure))) throw new Error("Invalid Radiance EXPOSURE.");
+  }
   const pixels = decodeRadianceRle(bytes.subarray(dataOffset), scanlineLength, scanlineCount);
   const rgbe = orientRadiancePixels(pixels, resolution);
   return {
     width,
     height,
     rgbe,
+    exposure,
     header: headerProbe.slice(0, dataOffset),
     format: "32-bit_rle_rgbe"
   };
@@ -158,6 +167,7 @@ export function createProductionPbrHdrPipelineFromRadiance(
   const rgbeSource: RgbeEnvironmentMapSource = {
     width: radiance.width,
     height: radiance.height,
+    exposure: radiance.exposure,
     data: radiance.rgbe
   };
   const linear = decodeRgbeEnvironmentMap(rgbeSource);

@@ -6,4 +6,4 @@
  * synchronous consumers named only a handful of exports. Lazy call sites import this module instead:
  * it re-exports exactly what they destructure, so the barrel stays tree-shakeable.
  */
-export { GaussianSplatLoader, createGLTFSceneAnimationRuntime, parseEXR } from "@aura3d/assets/browser";
+export { GaussianSplatLoader, createGLTFSceneAnimationRuntime, parseEXR, parseDeepEXR, compositeDeepEXR } from "@aura3d/assets/browser";

@@ -90,7 +90,7 @@ export const NATIVE_FORMAT_CATALOG: readonly NativeFormatCatalogEntry[] = Object
   entry({ id: "tga", name: "Truevision TGA", extensions: ["tga"], mediaTypes: ["image/x-tga"], kind: "texture", assetType: "texture", codec: "built-in", rootModel: false, versions: ["2.0 types 1-3, 9-11"], units: "pixels", coordinates: "origin bit applied", dependencies: "none", losses: "extension area metadata ignored" }),
   entry({ id: "tiff", name: "TIFF", extensions: ["tif", "tiff"], mediaTypes: ["image/tiff"], kind: "texture", assetType: "texture", codec: "built-in", rootModel: false, versions: ["6.0 baseline; none, PackBits, LZW, Deflate"], units: "pixels", coordinates: "Orientation tag applied", dependencies: "none", losses: "only the first page is decoded" }),
   entry({ id: "jxl", name: "JPEG XL", extensions: ["jxl"], mediaTypes: ["image/jxl"], kind: "texture", assetType: "texture", codec: "supplied", rootModel: false, versions: ["signature checked; decode by supplied codec"], units: "pixels", coordinates: "top-left origin", dependencies: "none", losses: "Aura3D ships no JPEG XL decoder; refused with NATIVE_FORMAT_CODEC_REQUIRED without codecs.jxl" }),
-  entry({ id: "ultrahdr", name: "UltraHDR JPEG", extensions: ["uhdr"], mediaTypes: ["image/jpeg"], kind: "texture", assetType: "texture", codec: "supplied", rootModel: false, versions: ["JPEG envelope checked; gain-map decode by supplied codec"], units: "scene-linear after gain map", coordinates: "top-left origin", dependencies: "none", losses: "Aura3D ships no gain-map decoder; refused with NATIVE_FORMAT_CODEC_REQUIRED without codecs.ultrahdr" }),
+  entry({ id: "ultrahdr", name: "UltraHDR JPEG", extensions: ["uhdr"], mediaTypes: ["image/jpeg"], kind: "texture", assetType: "texture", codec: "supplied", rootModel: false, versions: ["Supplied JPEG planes with XMP or ISO 21496-1 SDR-base gain maps"], units: "scene-linear after gain map", coordinates: "top-left origin", dependencies: "none", losses: "Requires a supplied JPEG decoder; refused with NATIVE_FORMAT_CODEC_REQUIRED without codecs.ultrahdr" }),
   entry({ id: "3dl", name: "3DL colour LUT", extensions: ["3dl"], mediaTypes: ["text/plain"], kind: "color-lut", assetType: "lut", codec: "built-in", rootModel: false, versions: ["Autodesk/Lustre lattice, optional Mesh header"], units: "integer output range (outputMax or Mesh depth)", coordinates: "blue-fastest by default", dependencies: "none", losses: "non-cubic lattices are rejected" }),
   entry({ id: "materialx", name: "MaterialX", extensions: ["mtlx"], mediaTypes: ["application/mtlx+xml"], kind: "material", assetType: "material", codec: "built-in", rootModel: false, versions: ["1.38", "1.39"], units: "unitless", coordinates: "texture coordinates per node", dependencies: "xi:include documents and image files", losses: "unsupported nodes and shading models produce explicit diagnostics" })
 ]);
@@ -172,6 +172,8 @@ export interface NativeFormatCodecs {
 }
 
 export interface NativeFormatAdmissionOptions {
+  /** Display-white to SDR-white ratio for separate UltraHDR planes. */
+  readonly displayHeadroom?: number;
   readonly limits?: Partial<NativeFormatLimits>;
   readonly codecs?: NativeFormatCodecs;
   readonly signal?: AbortSignal;
@@ -375,6 +377,7 @@ async function admitBytes(value: NativeFormatCatalogEntry, bytes: Uint8Array, li
     case "dds": case "pvr": case "ktx1": case "tga": case "tiff": case "jxl": case "ultrahdr": {
       const image = await parseImageFormat(bytes, value.id as NativeImageFormat, {
         maxFileBytes: limits.maxFileBytes, maxPixels: limits.maxPixels, maxDecodedBytes: limits.maxDecodedBytes, signal,
+        displayHeadroom: options.displayHeadroom,
         codecs: { ...(options.codecs?.jxl ? { jxl: options.codecs.jxl } : {}), ...(options.codecs?.ultrahdr ? { ultrahdr: options.codecs.ultrahdr } : {}) }
       });
       return { summary: { width: image.width, height: image.height, levels: image.levels.length }, dependencies: [], warnings: [...image.diagnostics] };

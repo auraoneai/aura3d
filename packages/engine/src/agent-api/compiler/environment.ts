@@ -1038,7 +1038,8 @@ export function bindPrd02EnvironmentProbe(
         const url = typeof input === "string" ? input : input.url;
         const format = typeof input === "string" ? undefined : input.format;
         const policy = mergeAssetRequestOptions({}, productionEnvironmentRequest(input, appPolicy));
-        return { url, format, policy };
+        const exr = typeof input === "string" || !input.exr ? undefined : structuredClone(input.exr);
+        return { url, format, policy, exr };
       };
       // Snapshot both sources before hashing: a caller may retain and mutate
       // its input while either asynchronous identity computation is pending.
@@ -1060,7 +1061,7 @@ export function bindPrd02EnvironmentProbe(
         throw error;
       }
       if (options.signal?.aborted) throw options.signal.reason ?? new Error("Environment load aborted");
-      const identity = JSON.stringify([sourceIdentity.key, prepared.format ?? "auto", reflectionIdentity?.key ?? null, reflection?.format ?? null]);
+      const identity = JSON.stringify([sourceIdentity.key, prepared.format ?? "auto", prepared.exr, reflection?.exr, reflectionIdentity?.key ?? null, reflection?.format ?? null]);
       const key = {
         url: "typed-environment", tier,
         identity: { key: identity, reusable: sourceIdentity.reusable && (reflectionIdentity?.reusable ?? true) }
@@ -1069,7 +1070,7 @@ export function bindPrd02EnvironmentProbe(
         const build = async (input: typeof prepared): Promise<EnvironmentProbe> => {
           const bytes = await fetchAssetBytes(input.url, signal, undefined, input.policy);
           if (bytes.byteLength === 0) throw new Error("HDRI asset is empty");
-          const image = await decodeProductionEnvironmentImage(bytes, input.format);
+          const image = await decodeProductionEnvironmentImage(bytes, input.format, input.exr);
           if (signal?.aborted) throw signal.reason ?? new Error("Environment load aborted");
           const texture = new Texture({ width: image.width, height: image.height, format: "rgba32f", data: image.data as Float32Array, label: "env-source" });
           try {

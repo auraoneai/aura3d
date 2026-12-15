@@ -1278,23 +1278,23 @@ export const texture = /* @__PURE__ */ lazyNamespace(() => ({
       // AD-03/ST-07: EXR URLs decode through the real OpenEXR pipeline and
       // land as data textures — three's `EXRLoader` output shape (linear
       // HDR, flipY false, no mips).
-      // Radiance `.hdr` URLs decode to a linear half-float data texture, three's `HDRLoader` output shape.
-      if (/\.hdr(?:[?#].*)?$/i.test(rawUrl)) {
+      // Keep the decoded typed array on the texture for device restoration.
+      if (/\.(?:hdr|rgbe)(?:[?#].*)?$/i.test(rawUrl)) {
         const decoded = await awaitOwnedTextureWork(loadHdrTextureData(url, signal, (event) => progress({
           url, item: url, loaded: event.loaded, total: event.total ?? event.loaded
-        }), request), signal);
+        }), request, options.hdrType), signal);
         ensureTextureOwnerActive(signal);
         const handle = new TextureHandle(new Texture({
           width: decoded.width,
           height: decoded.height,
           data: decoded.data,
-          format: "rgba16f",
+          format: decoded.data instanceof Float32Array ? "rgba32f" : "rgba16f",
           dynamic: false,
-          colorSpace: options.colorSpace ?? "linear",
+          colorSpace: "linear",
           flipY: false,
           generateMipmaps: false,
           label: `texture.load:${redactAssetUrl(url)}`
-        }), { anisotropy: options.anisotropy ?? 1, minFilter: "linear", magFilter: "linear" });
+        }), { anisotropy: options.anisotropy ?? 1, minFilter: decoded.data instanceof Float32Array ? "nearest" : "linear", magFilter: decoded.data instanceof Float32Array ? "nearest" : "linear" });
         if (signal?.aborted) {
           handle.dispose();
           throw textureOwnerClosed();
@@ -1302,7 +1302,12 @@ export const texture = /* @__PURE__ */ lazyNamespace(() => ({
         return handle;
       }
       if (/\.exr(?:[?#].*)?$/i.test(rawUrl)) {
-        const decoded = await awaitOwnedTextureWork(new EXRLoader().load({
+        const decoded = await awaitOwnedTextureWork(new EXRLoader()
+          .setDataType(options.hdrType ?? "half")
+          .setPart(options.exr?.part ?? 0)
+          .setLayer(options.exr?.layer ?? "")
+          .setLevel(options.exr?.level?.x ?? 0, options.exr?.level?.y)
+          .setOutputFormat(options.exr?.outputFormat ?? "rgba").load({
           ...request, url,
           signal,
           onProgress: (event) => progress({
@@ -1318,11 +1323,11 @@ export const texture = /* @__PURE__ */ lazyNamespace(() => ({
           data,
           format: decoded.type === "half" ? "rgba16f" : "rgba32f",
           dynamic: false,
-          colorSpace: options.colorSpace ?? "linear",
+          colorSpace: "linear",
           flipY: false,
           generateMipmaps: false,
           label: `texture.load:${redactAssetUrl(url)}`
-        }), { anisotropy: options.anisotropy ?? 1, minFilter: "linear", magFilter: "linear" });
+        }), { anisotropy: options.anisotropy ?? 1, minFilter: decoded.data instanceof Float32Array ? "nearest" : "linear", magFilter: decoded.data instanceof Float32Array ? "nearest" : "linear" });
         if (signal?.aborted) {
           handle.dispose();
           throw textureOwnerClosed();
@@ -1411,13 +1416,13 @@ export const texture = /* @__PURE__ */ lazyNamespace(() => ({
             textureProgress(options, scope, event);
           }, request);
           signal.throwIfAborted();
-          const { width, height, rgbe } = parseProductionRadianceHDR(bytes);
+          const { width, height, rgbe, exposure } = parseProductionRadianceHDR(bytes);
           if (width !== height || (faceSize && width !== faceSize)) {
             throw new Error(`HDR cube face ${CUBE_FACE_ORDER[index]} must be square and match every other face (${width}x${height})`);
           }
           faceSize = width;
           // The cube basis uses row zero at t = -1. Keep the parser's top row first.
-          const { data } = decodeRgbeEnvironmentMap({ width, height, data: rgbe });
+          const { data } = decodeRgbeEnvironmentMap({ width, height, data: rgbe, exposure });
           return data instanceof Float32Array ? data : Float32Array.from(data);
         } catch (error) {
           if (!signal.aborted) {

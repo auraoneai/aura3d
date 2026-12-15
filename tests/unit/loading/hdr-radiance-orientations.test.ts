@@ -91,9 +91,12 @@ function halfToFloat(half: number): number {
 /** Asserts that a decoded texture (bottom row first) holds the picture. */
 function expectPicture(file: Uint8Array, label: string): void {
   const texture = decodeHdrTextureData(file);
+  const full = decodeHdrTextureData(file, "float");
+  expect(full.data).toBeInstanceOf(Float32Array);
   expect([texture.width, texture.height], label).toEqual([WIDTH, HEIGHT]);
   for (let y = 0; y < HEIGHT; y += 1) for (let x = 0; x < WIDTH; x += 1) {
     const offset = ((HEIGHT - 1 - y) * WIDTH + x) * 4;
+    expect([...full.data.slice(offset, offset + 4)]).toEqual([...picture(x, y), 1]);
     const actual = [0, 1, 2].map((channel) => halfToFloat(texture.data[offset + channel]!));
     expect(actual, `${label}: pixel (${x}, ${y})`).toEqual(picture(x, y));
   }
@@ -157,4 +160,14 @@ describe("Radiance .hdr pixel orders and scanline encodings", () => {
     expect(() => decodeHdrTextureData(headerOnly)).toThrow(/could not find a Radiance resolution line/);
     expect(() => decodeHdrTextureData(radianceFile("Y", "+", "-", "flat", "32-bit_rle_xyze"))).toThrow(/requires FORMAT=32-bit_rle_rgbe/);
   });
+});
+
+test("undoes cumulative writer exposure before half conversion and preserves full range", () => {
+  const file = (exposure: number) => Uint8Array.from([
+    ...new TextEncoder().encode(`#?RGBE\nEXPOSURE=2\nEXPOSURE=${exposure}\nFORMAT=32-bit_rle_rgbe\n\n-Y 1 +X 1\n`),
+    128, 1, 0, 149
+  ]);
+  expect([...decodeHdrTextureData(file(4), "float").data]).toEqual([131072, 1024, 0, 1]);
+  expect(decodeHdrTextureData(file(4)).data[0]).toBe(0x7bff);
+  expect(() => decodeHdrTextureData(file(0))).toThrow(/exposure/i);
 });

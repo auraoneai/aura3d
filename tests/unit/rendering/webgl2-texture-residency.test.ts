@@ -641,3 +641,36 @@ describe("WebGL streamed texture residency", () => {
     ctx.device.dispose();
   });
 });
+
+describe("linear HDR texture uploads", () => {
+  it("re-uploads full-float Radiance and UltraHDR peaks after context restoration", async () => {
+    const { texture, auraTextureRefTexture } = await import("../../../packages/engine/src/agent-api/nodes/texture");
+    const { parseImageFormat } = await import("../../../packages/assets/src/loaders/ImageFormatLoaders");
+    const ctx = makeDevice();
+    const file = Uint8Array.from([...new TextEncoder().encode("#?RGBE\nFORMAT=32-bit_rle_rgbe\n\n-Y 1 +X 1\n"), 128, 32, 0, 146]);
+    const ultra = await parseImageFormat(Uint8Array.of(255, 216, 255, 217), "ultrahdr", {
+      displayHeadroom: 4,
+      codecs: { ultrahdr: () => ({
+        width: 1, height: 1, colorSpace: "linear", data: Float32Array.of(1, 0.5, 0.25, 1),
+        gainMap: { width: 1, height: 1, data: Uint8Array.of(255),
+          metadata: '<rdf:Description xmlns:hdrgm="http://ns.adobe.com/hdr-gain-map/1.0/" hdrgm:Version="1.0" hdrgm:GainMapMax="2" hdrgm:HDRCapacityMax="2" hdrgm:OffsetSDR="0" hdrgm:OffsetHDR="0"/>' }
+      }) }
+    });
+    const fetcher = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(new Response(file));
+    const handles = [texture.fromNativeImage(ultra)];
+    try {
+      handles.push(await texture.load("/test.rgbe", { hdrType: "float" }));
+      for (const phase of ["initial", "restored"]) {
+        if (phase === "restored") { ctx.lose(); ctx.restore(); }
+        const start = ctx.calls.length;
+        for (const handle of handles) ctx.host.textureRegistry.getTextureHandle(auraTextureRefTexture(handle)!);
+        const uploads = ctx.calls.slice(start).filter(call => call.name === "texImage2D").map(call => call.args.at(-1));
+        expect(uploads).toEqual([Float32Array.of(4, 2, 1, 1), Float32Array.of(131072, 32768, 0, 1)]);
+      }
+    } finally {
+      fetcher.mockRestore();
+      for (const handle of handles) handle.dispose();
+      ctx.device.dispose();
+    }
+  });
+});

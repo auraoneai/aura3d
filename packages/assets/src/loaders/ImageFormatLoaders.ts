@@ -1,3 +1,4 @@
+import { applyUltraHDRGainMap, type UltraHDRGainMap } from "./UltraHDRGainMap";
 import { mergeAssetRequestOptions, type AssetLoader, type AssetLoadRequest } from "../AssetLoader";
 import type { LoadContext } from "../LoadContext";
 import { fetchBytes, type AssetTransportTracker } from "../LoaderFetch";
@@ -34,7 +35,9 @@ export interface NativeImageCodecResult {
   readonly height: number;
   readonly data: Uint8Array | Float32Array;
   readonly colorSpace?: "srgb" | "linear";
-  /** Required for UltraHDR: the decoder must apply the gain map and return linear HDR data. */
+  /** Optional UltraHDR plane accompanying a linear Float32 SDR base. */
+  readonly gainMap?: UltraHDRGainMap;
+  /** Pre-applied UltraHDR codecs must set gainMapApplied. */
   readonly metadata?: Readonly<Record<string, unknown>>;
 }
 export interface NativeImageOptions {
@@ -48,7 +51,9 @@ export interface NativeImageOptions {
   readonly gpuFormats?: readonly NativeBlockFormat[];
   /** Overrides legacy DDS row alignment when its header cannot identify the mip layout. */
   readonly ddsRowAlignment?: "tight" | "dword";
-  /** Optional application-supplied codecs. UltraHDR output must be gain-map-applied linear data. */
+  /** Required for separate UltraHDR planes. 1 preserves SDR, larger values enable HDR. */
+  readonly displayHeadroom?: number;
+  /** Application codecs may supply separate UltraHDR planes or already reconstructed HDR pixels. */
   readonly codecs?: Partial<Record<"jxl" | "ultrahdr", (bytes: Uint8Array, limits: { readonly maxPixels: number; readonly maxDecodedBytes: number; readonly signal?: AbortSignal }) => Promise<NativeImageCodecResult> | NativeImageCodecResult>>;
   readonly signal?: AbortSignal;
   /** Optional execution-local lifetime barrier; never sent as a request option. */
@@ -703,6 +708,21 @@ export async function parseImageFormat(input: ArrayBuffer | Uint8Array, format: 
   if (!(decoded.data instanceof Uint8Array || decoded.data instanceof Float32Array) || decoded.data.length !== decoded.width * decoded.height * 4 || (decoded.colorSpace !== undefined && decoded.colorSpace !== "linear" && decoded.colorSpace !== "srgb")) throw new NativeImageError("malformed", `${format} decoder returned invalid RGBA data or color space`);
   if (decoded.data.byteLength > lim.decoded) throw new NativeImageError("limit", `${format} decoder returned data exceeding the decoded-byte limit`);
   if (decoded.data instanceof Float32Array && decoded.data.some((v) => !Number.isFinite(v))) throw new NativeImageError("malformed", `${format} decoder returned non-finite samples`);
+  if (format === "ultrahdr" && decoded.gainMap) {
+    if (!(decoded.data instanceof Float32Array) || decoded.colorSpace !== "linear" || decoded.metadata?.gainMapApplied === true || options.displayHeadroom === undefined) {
+      throw new NativeImageError("unsupported", "Separate UltraHDR planes require linear SDR floats and explicit displayHeadroom");
+    }
+    if (decoded.data.byteLength + (decoded.gainMap.data?.byteLength ?? 0) > lim.decoded) throw new NativeImageError("limit", "UltraHDR planes exceed decoded-byte limit");
+    try {
+      const data = applyUltraHDRGainMap(decoded.data, decoded.width, decoded.height, decoded.gainMap, options.displayHeadroom);
+      return output(format, decoded.width, decoded.height, [{ width: decoded.width, height: decoded.height, encoding: "rgba32f", data }], {
+        ...decoded.metadata, gainMapApplied: options.displayHeadroom > 1, displayHeadroom: options.displayHeadroom,
+        gainMapFormat: typeof decoded.gainMap.metadata === "string" ? "xmp" : "iso-21496-1"
+      }, "linear");
+    } catch (error) {
+      throw new NativeImageError("malformed", error instanceof Error ? error.message : "Invalid UltraHDR gain map");
+    }
+  }
   if (format === "ultrahdr" && (!(decoded.data instanceof Float32Array) || decoded.colorSpace !== "linear" || decoded.metadata?.gainMapApplied !== true)) throw new NativeImageError("unsupported", "UltraHDR decoder must apply its gain map and return linear RGBA float data");
   return output(format, decoded.width, decoded.height, [{ width: decoded.width, height: decoded.height, encoding: decoded.data instanceof Float32Array ? "rgba32f" : "rgba8", data: decoded.data.slice() }], { ...(decoded.metadata ?? {}), codec: "application-supplied" }, decoded.colorSpace ?? "srgb");
 }

@@ -14,6 +14,7 @@ import { selectAuraRootLodLevel } from "../RootGeometry.js";
 import { evaluateDistancePrioritizedMipResidency, fetchBytes, type AssetIntegrity, type AssetRequestOptions, type TextureStreamingCandidate, type TextureStreamingResidency } from "@aura3d/assets/browser";
 import { createPrimitiveGeometry, DepthPreviewMaterial, InstancedUnlitMaterial, PortableShaderMaterial, UnlitMaterial, createDualProbeEnvironmentLightingResources, createProductionEnvironmentLightingResources, type EnvironmentLightingOptions } from "@aura3d/rendering";
 import { createProductionPbrHdrPipelineFromLinear, createProductionPbrHdrPipelineFromRadiance, parseProductionRadianceHDR } from "@aura3d/rendering/production-runtime";
+import { decodeExrEnvironment, type EnvironmentExrOptions } from "../exrEnvironment.js";
 import { decodeRgbeEnvironmentMap, type LinearHdrEnvironmentMapSource } from "@aura3d/rendering";
 import type { AuraParityPrimitiveParams } from "@aura3d/rendering";
 import { applyCustomUniformWrites, createCustomShaderMaterial, customUniformWritesFor, syncCustomTextureRefs } from "./customMaterial.js";
@@ -677,23 +678,12 @@ function productionEnvironmentFormat(buffer: ArrayBuffer, format?: string): "exr
 }
 
 /** Decode Radiance or EXR into top-down, linear equirectangular RGBA pixels. */
-export async function decodeProductionEnvironmentImage(buffer: ArrayBuffer, format?: string): Promise<LinearHdrEnvironmentMapSource> {
+export async function decodeProductionEnvironmentImage(buffer: ArrayBuffer, format?: string, exr?: EnvironmentExrOptions): Promise<LinearHdrEnvironmentMapSource> {
   if (productionEnvironmentFormat(buffer, format) === "exr") {
-    const { parseEXR } = await import("../lazy/assetsBrowserLazy.js");
-    const image = await parseEXR(buffer, { type: "float", outputFormat: "rgba" });
-    if (!(image.data instanceof Float32Array)) throw new Error("EXR decoder did not return float RGBA pixels");
-    // EXR texture output is device-row ordered. The equirectangular prefilter
-    // uses the first row for +Y, matching Radiance's top-down scanlines.
-    const data = new Float32Array(image.data.length);
-    const rowLength = image.width * 4;
-    for (let y = 0; y < image.height; y += 1) {
-      data.set(image.data.subarray((image.height - 1 - y) * rowLength, (image.height - y) * rowLength), y * rowLength);
-    }
-    if (!data.every(Number.isFinite)) throw new Error("HDRI pixels must be finite");
-    return { width: image.width, height: image.height, data };
+    return decodeExrEnvironment(buffer, exr);
   }
   const radiance = parseProductionRadianceHDR(buffer);
-  return decodeRgbeEnvironmentMap({ width: radiance.width, height: radiance.height, data: radiance.rgbe });
+  return decodeRgbeEnvironmentMap({ width: radiance.width, height: radiance.height, exposure: radiance.exposure, data: radiance.rgbe });
 }
 
 async function loadProductionEnvironmentBytes(source: ProductionEnvironmentAsset, options: ProductionEnvironmentRequestOptions): Promise<ArrayBuffer> {
@@ -705,7 +695,7 @@ async function loadProductionEnvironmentBytes(source: ProductionEnvironmentAsset
 
 export async function loadProductionEnvironmentImage(source: ProductionEnvironmentAsset, options: ProductionEnvironmentRequestOptions = {}): Promise<LinearHdrEnvironmentMapSource> {
   const buffer = await loadProductionEnvironmentBytes(source, options);
-  return decodeProductionEnvironmentImage(buffer, typeof source === "string" ? undefined : source.format);
+  return decodeProductionEnvironmentImage(buffer, typeof source === "string" ? undefined : source.format, typeof source === "string" ? undefined : source.exr);
 }
 
 async function loadProductionEnvironmentPipeline(
@@ -718,7 +708,7 @@ async function loadProductionEnvironmentPipeline(
   if (productionEnvironmentFormat(bytes, format) === "radiance") {
     return createProductionPbrHdrPipelineFromRadiance(bytes, pipelineOptions);
   }
-  const image = await decodeProductionEnvironmentImage(bytes, format);
+  const image = await decodeProductionEnvironmentImage(bytes, format, typeof source === "string" ? undefined : source.exr);
   if (options.signal?.aborted) throw options.signal.reason ?? new Error("Environment load aborted");
   return createProductionPbrHdrPipelineFromLinear(image, pipelineOptions);
 }
