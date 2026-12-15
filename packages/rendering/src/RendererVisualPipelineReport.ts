@@ -221,10 +221,10 @@ export interface RendererVisualPipelineReportOptions {
 }
 
 export interface RendererVisualColorReport {
-  readonly workingPrimaries: "srgb";
-  readonly workingTransfer: "linear";
-  readonly destinationPrimaries: RenderOutputColorSpace | null;
-  readonly destinationTransfer: "srgb" | null;
+  readonly workingPrimaries?: "srgb";
+  readonly workingTransfer?: "linear";
+  readonly destinationPrimaries?: RenderOutputColorSpace | null;
+  readonly destinationTransfer?: "srgb" | null;
   readonly lightingColorSpace: "linear";
   /** Active when verified, otherwise the legacy configured policy. */
   readonly outputColorSpace: RendererPresentationColorSpace;
@@ -320,7 +320,10 @@ const UNSUPPORTED_CAPABILITIES: Readonly<Partial<Record<RendererUnsupportedVisua
 
 export function createRendererVisualPipelineReport(
   options: RendererVisualPipelineReportOptions
-): RendererVisualPipelineReport {
+): RendererVisualPipelineReport & {
+  readonly color: Required<Pick<RendererVisualColorReport,
+    "workingPrimaries" | "workingTransfer" | "destinationPrimaries" | "destinationTransfer">>;
+} {
   assertPositiveInteger(options.width, "width");
   assertPositiveInteger(options.height, "height");
 

@@ -65,6 +65,9 @@ export const tslLighting = {
     if (![x, y, depth].every(Number.isFinite) || x < 0 || y < 0 || x >= packet.viewportWidth || y >= packet.viewportHeight || depth < 0 || depth > 1) {
       return tslError("invalid-tsl-graph", "clusterDiagnostics requires a pixel inside the viewport and depth in 0..1");
     }
+    if (packet.depthSlices === undefined || packet.selectedIds === undefined || packet.droppedPerCluster === undefined) {
+      return tslError("invalid-tsl-graph", "clusterDiagnostics requires a packet with depth slices, light IDs and dropped counts");
+    }
     const slice = Math.min(Math.floor(depth * packet.depthSlices), packet.depthSlices - 1);
     const index = (slice * packet.gridHeight + Math.floor(y / 64)) * packet.gridWidth + Math.floor(x / 64);
     return {

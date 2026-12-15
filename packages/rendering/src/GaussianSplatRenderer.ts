@@ -56,10 +56,10 @@ export interface GaussianSplatFrame {
 
 /** Frame-local CPU projection retained while this frame is referenced. `order` is a copy; `distanceAt` uses its original sorted order. */
 export interface GaussianSplatPreparedFrame extends GaussianSplatFrame {
-  readonly projectionBackend: "cpu" | "gpu";
+  readonly projectionBackend?: "cpu" | "gpu";
   readonly projectionFallbackReason?: string;
   /** Top-left drawing-buffer pixels. Returns the closest fragment surviving the Gaussian alpha cutoff. */
-  hitTest(x: number, y: number): { readonly id: number; readonly index: number; readonly distance: number; readonly alpha: number } | undefined;
+  hitTest?(x: number, y: number): { readonly id: number; readonly index: number; readonly distance: number; readonly alpha: number } | undefined;
   /** Radial world-space distance from camera to splat center. */
   distanceAt(sortedIndex: number): number;
   /** Which sort produced `order`; "gpu" means the bounded native sorter (f32 keys, index-stable ties). */
@@ -67,6 +67,9 @@ export interface GaussianSplatPreparedFrame extends GaussianSplatFrame {
   /** Set when a requested GPU sort failed and the CPU sort was used instead. */
   readonly sortFallbackReason?: string;
 }
+
+type ProjectedSplatFrame = GaussianSplatPreparedFrame &
+  Required<Pick<GaussianSplatPreparedFrame, "projectionBackend" | "hitTest">>;
 
 /** Where the opt-in GPU ordering of synchronous `prepare` frames stands. */
 export interface GaussianSplatGpuSortStatus {
@@ -445,7 +448,7 @@ export class GaussianSplatRenderer {
   }
 
   /** Reproject and sort without submitting. Each call owns a separate frame-local snapshot. */
-  prepare(input: GaussianSplatDrawInput): GaussianSplatPreparedFrame {
+  prepare(input: GaussianSplatDrawInput): ProjectedSplatFrame {
     const gpu = this.gpuSort;
     let projection: SplatProjection;
     if (gpu && !this.projectionFailure) {
@@ -483,7 +486,7 @@ export class GaussianSplatRenderer {
    * other than an abort falls back to the CPU sort and is reported in
    * `sortFallbackReason`; the frame records which sort produced its order.
    */
-  async prepareAsync(input: GaussianSplatDrawInput, options: GaussianSplatPrepareOptions = {}): Promise<GaussianSplatPreparedFrame> {
+  async prepareAsync(input: GaussianSplatDrawInput, options: GaussianSplatPrepareOptions = {}): Promise<ProjectedSplatFrame> {
     const gpu = options.gpuProjection ?? options.gpuSort?.device;
     let projection: SplatProjection;
     if (gpu) {
@@ -521,7 +524,7 @@ export class GaussianSplatRenderer {
     return this.finishPrepared(projection, visible, "cpu");
   }
 
-  private prepareWithGpuOrder(input: GaussianSplatDrawInput, projection: SplatProjection, sorted: Uint32Array): GaussianSplatPreparedFrame {
+  private prepareWithGpuOrder(input: GaussianSplatDrawInput, projection: SplatProjection, sorted: Uint32Array): ProjectedSplatFrame {
     const gpu = this.gpuSort;
     const key = gpu && sorted.length > 1 ? gpuOrderKey(input, projection) : undefined;
     const ready = this.gpuSortReady;
@@ -547,11 +550,11 @@ export class GaussianSplatRenderer {
     return this.finishPrepared(projection, sorted, "cpu", this.gpuSortFailure);
   }
 
-  private finishPrepared(projectionState: SplatProjection, sorted: Uint32Array, sortBackend: "cpu" | "gpu", sortFallbackReason?: string): GaussianSplatPreparedFrame {
+  private finishPrepared(projectionState: SplatProjection, sorted: Uint32Array, sortBackend: "cpu" | "gpu", sortFallbackReason?: string): ProjectedSplatFrame {
     const { projected, distances, visible, view, projection, camera, width, height } = projectionState;
     const { sigma, opacityCutoff } = this;
     const ids = this.data.ids?.slice();
-    const frame: GaussianSplatPreparedFrame = Object.freeze({
+    const frame: ProjectedSplatFrame = Object.freeze({
       projectionBackend: projectionState.projectionBackend ?? "cpu",
       ...(projectionState.projectionFallbackReason ? { projectionFallbackReason: projectionState.projectionFallbackReason } : {}),
       hitTest(x: number, y: number) {

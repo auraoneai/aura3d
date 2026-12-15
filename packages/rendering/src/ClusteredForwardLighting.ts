@@ -146,15 +146,15 @@ export interface ClusteredForwardLightingDiagnostics {
   readonly gridWidth: number;
   readonly gridHeight: number;
   readonly clusterCount: number;
-  readonly depthSlices: number;
-  readonly dirtyClusters: number;
-  readonly repackedLights: number;
-  readonly droppedPerCluster: readonly number[];
-  readonly selectedIds: readonly (readonly string[])[];
-  readonly binMilliseconds: number;
-  readonly packetMilliseconds: number;
+  readonly depthSlices?: number;
+  readonly dirtyClusters?: number;
+  readonly repackedLights?: number;
+  readonly droppedPerCluster?: readonly number[];
+  readonly selectedIds?: readonly (readonly string[])[];
+  readonly binMilliseconds?: number;
+  readonly packetMilliseconds?: number;
   /** CPU time spent submitting the WebGPU bin dispatch. Null until submitted. */
-  readonly computeSubmitMilliseconds: number | null;
+  readonly computeSubmitMilliseconds?: number | null;
   readonly viewportWidth: number;
   readonly viewportHeight: number;
   readonly requestedLightCount: number;
@@ -185,7 +185,9 @@ export function createClusteredForwardLighting(
   viewportHeight: number,
   viewProjectionMatrix?: Float32Array | readonly number[],
   options: ClusteredForwardLightingOptions = {}
-): ClusteredForwardLightingResources {
+): ClusteredForwardLightingResources & {
+  readonly diagnostics: Required<ClusteredForwardLightingDiagnostics>;
+} {
   if (!Number.isInteger(viewportWidth) || viewportWidth <= 0 || !Number.isInteger(viewportHeight) || viewportHeight <= 0) {
     throw new RangeError("Clustered-forward viewport dimensions must be positive integers.");
   }
@@ -324,7 +326,7 @@ export function createClusteredForwardLighting(
   const lightHeight = Math.max(1, lights.length);
   let packetMilliseconds = 0;
   let computeSubmitMilliseconds: number | null = null;
-  const diagnostics: ClusteredForwardLightingDiagnostics = {
+  const diagnostics: Required<ClusteredForwardLightingDiagnostics> = {
     source: "createClusteredForwardLighting",
     mode: "screen-tile-texture-grid",
     gridWidth,

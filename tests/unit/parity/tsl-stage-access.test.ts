@@ -106,6 +106,9 @@ describe("R187-002, 003 and 023", () => {
       const lights = [point("fixed", -0.5, 0.2), point("moving", x, 0.3)];
       const packet = createClusteredForwardLighting(lights, 128, 64, identity, { scheduler, maxLightsPerCluster: budget, onWarning() {} });
       try {
+        const legacy: import("@aura3d/rendering").ClusteredForwardLightingDiagnostics = { ...packet.diagnostics };
+        const { selectedIds: _ids, ...withoutIdentifiers } = legacy;
+        expect(() => tsl.clusterDiagnostics(withoutIdentifiers, 32, 32)).toThrow(/light IDs/);
         for (const px of [32, 96]) {
           const sample = tsl.clusterDiagnostics(packet.diagnostics, px, 32, 0.5);
           const expected = lights.filter(light => (light.position[0] < 0) === (px < 64)).sort((a,b) => b.intensity - a.intensity);

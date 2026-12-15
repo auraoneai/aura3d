@@ -591,8 +591,8 @@ export interface RendererAnimationClock {
 
 export interface RendererAnimationLoop {
   /** Switch to browser RAF, an XR session, or explicit stepping. */
-  setClock(clock: RendererAnimationClock | "manual"): void;
-  step(timeMs: number): void;
+  setClock?(clock: RendererAnimationClock | "manual"): void;
+  step?(timeMs: number): void;
   readonly running: boolean;
   stop(): void;
 }
@@ -2213,7 +2213,7 @@ export class Renderer {
    * ```
    */
   startAnimationLoop(callback: (timeMs: number, renderer: Renderer, frame?: unknown) => void,
-    clock: RendererAnimationClock | "manual" = globalThis): RendererAnimationLoop {
+    clock: RendererAnimationClock | "manual" = globalThis): Required<RendererAnimationLoop> {
     this.assertAlive();
     this.animationLoop?.stop();
     const loop = new RendererAnimationLoopImpl(this, callback);
@@ -7486,7 +7486,7 @@ function expandSceneBounds(bounds: SceneBounds3, radius: number): SceneBounds3 {
     [bounds.max[0] + radius, bounds.max[1] + radius, bounds.max[2] + radius]
   );
 }
-class RendererAnimationLoopImpl implements RendererAnimationLoop {
+class RendererAnimationLoopImpl implements Required<RendererAnimationLoop> {
   private requestId: number | null = null;
   private clock: RendererAnimationClock | "manual" = "manual";
   private revision = 0;

@@ -31,7 +31,7 @@ export interface ShaderFailureLocation {
 
 export interface ShaderFailureRecord {
   /** Scene draw label or the affected post stage / generated pipeline identity. */
-  readonly drawId: string;
+  readonly drawId?: string;
   readonly code: ShaderFailureCode;
   readonly material: string;
   readonly shaderKey: string;
@@ -153,8 +153,17 @@ function diagRequested(): boolean {
   }
 }
 
-export function getShaderFailures(store: ShaderFailureStore = legacyStore): readonly ShaderFailureRecord[] {
-  return [...store.records.values()];
+function hasDrawId(record: ShaderFailureRecord): record is Required<ShaderFailureRecord> {
+  return typeof record.drawId === "string";
+}
+
+// A store restored from a previous release can contain records without draw labels.
+function attributedFailure(record: ShaderFailureRecord): Required<ShaderFailureRecord> {
+  return hasDrawId(record) ? record : { ...record, drawId: sanitizeShaderDiagnosticText(record.material) };
+}
+
+export function getShaderFailures(store: ShaderFailureStore = legacyStore): readonly Required<ShaderFailureRecord>[] {
+  return Array.from(store.records.values(), attributedFailure);
 }
 
 export function clearShaderFailures(store: ShaderFailureStore = legacyStore): void {
@@ -187,8 +196,8 @@ export function formatShaderFailure(record: ShaderFailureRecord): string {
 }
 
 /** Records a failure; returns true the first time this (shader, stage) fails (callers log once). */
-export function recordShaderFailure(record: Omit<ShaderFailureRecord, "drawId"> & { readonly drawId?: string }, store: ShaderFailureStore = legacyStore): { readonly first: boolean; readonly record: ShaderFailureRecord } {
-  const safeRecord: ShaderFailureRecord = {
+export function recordShaderFailure(record: ShaderFailureRecord, store: ShaderFailureStore = legacyStore): { readonly first: boolean; readonly record: Required<ShaderFailureRecord> } {
+  const safeRecord: Required<ShaderFailureRecord> = {
     ...record,
     drawId: sanitizeShaderDiagnosticText(record.drawId ?? record.material),
     material: sanitizeShaderDiagnosticText(record.material),
@@ -205,7 +214,7 @@ export function recordShaderFailure(record: Omit<ShaderFailureRecord, "drawId"> 
   const existing = store.records.get(key);
   if (existing) {
     existing.count += 1;
-    return { first: false, record: existing };
+    return { first: false, record: attributedFailure(existing) };
   }
   if (store.records.size >= MAX_RECORDS) store.records.delete(store.records.keys().next().value as string);
   store.records.set(key, safeRecord);
@@ -272,7 +281,7 @@ export function buildShaderFailure(
   material: { readonly name: string; readonly shaderKey: string; readonly drawId?: string },
   sources: ShaderFailureSources,
   mode: ShaderFailureMode
-): ShaderFailureRecord {
+): Required<ShaderFailureRecord> {
   let err: DeviceErrorLike = {};
   let details: Readonly<Record<string, unknown>> = {};
   let rawLog: unknown;
@@ -343,7 +352,7 @@ export function reportShaderFailure(
   mode: ShaderFailureMode,
   consequence: string,
   store: ShaderFailureStore = legacyStore
-): ShaderFailureRecord {
+): Required<ShaderFailureRecord> {
   const { first, record } = recordShaderFailure(buildShaderFailure(error, material, sources, mode), store);
   if (first) {
     console.error(describeShaderFailure(record, sanitizeShaderDiagnosticText(consequence)));
