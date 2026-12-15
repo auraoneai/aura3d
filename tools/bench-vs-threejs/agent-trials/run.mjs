@@ -12,6 +12,7 @@ import { createHash } from "node:crypto";
 import { accessSync, constants, mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+import { assertCorpus, corpusSeal } from "./corpus.mjs";
 import { evaluateAmbition } from "../ambition.mjs";
 import { THREE_R187_VERSION } from "../shared/arms.mjs";
 
@@ -175,6 +176,7 @@ export function interval(tasks, seed) {
 export function run(file, seal, evidenceRoot, ...workers) {
   const bytes = readFileSync(file);
   const m = openManifest(bytes, seal);
+  assertCorpus(m.tasks);
   const paths = workers.map(p => realpathSync(p));
   assert(paths.length === 3 && new Set(paths).size === 3, "supply independent model, compile and browser workers");
   const executables = Object.fromEntries(["model", "compile", "browser"].map((key, i) => [key, paths[i]]));
@@ -221,7 +223,7 @@ export function run(file, seal, evidenceRoot, ...workers) {
     manifestSha256: m.manifestSha256, devices: [m.device], scope: "100 paired held-out tasks, published documentation",
     samples: tasks.length, failures, diagnosis, interval: interval(tasks, m.orderSeed),
     data: { ...protocol, model: m.model, wallMs: m.wallMs, heldOut: true, randomized: true,
-      matchedProtocol: true, seal, workersSha256, tasks }
+      matchedProtocol: true, seal, corpusSeal, workersSha256, tasks }
   };
   artifacts.unshift(write("measurement.json", JSON.stringify({ ...record, id: "W6" })));
   const evidence = { W6: { ...record, artifacts } };

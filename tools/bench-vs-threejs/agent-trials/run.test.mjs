@@ -1,9 +1,13 @@
 // Isolated protocol fixtures only. No model, browser, ledger or evidence writes.
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import test from "node:test";
-import { interval, openManifest, order, trial } from "./run.mjs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { encryptedCorpus, readCorpus } from "./corpus.mjs";
+import { prepare } from "./prepare.mjs";
+import { interval, openManifest, order, run, trial } from "./run.mjs";
 
 const hash = s => createHash("sha256").update(s).digest("hex");
 const visual = readFileSync(new URL("../visual/manifest.json", import.meta.url));
@@ -116,4 +120,39 @@ test("stale, incomplete and over-budget reports cannot be scored", () => {
 test("paired interval includes timeouts and counts repaired success", () => {
   const rows = fixture().tasks.map(t => ({ ...t, aura: { result: "timeout" }, three: { result: "repaired" } }));
   assert.deepEqual(interval(rows, 123), [-100, -100]);
+});
+
+test("encrypted fixture is pinned and an incorrect key cannot open it", () => {
+  encryptedCorpus();
+  assert.throws(() => readCorpus(Buffer.alloc(31)), /32-byte/);
+  assert.throws(() => readCorpus(Buffer.alloc(32)), /authenticate|bad decrypt/);
+});
+
+test("a separately resealed substitute corpus fails before worker lookup", t => {
+  const dir = mkdtempSync(join(tmpdir(), "w6-test-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const file = join(dir, "manifest.json");
+  const bytes = JSON.stringify(fixture());
+  writeFileSync(file, bytes);
+  assert.throws(() => run(file, hash(bytes), dir, "missing"), /task corpus mismatch/);
+});
+
+// Exercise the private fixture only on the controller. No evidence is produced.
+test("the controller prepares the exact balanced corpus and rejects tuning overlap", {
+  skip: !process.env.W6_KEY_FILE && "requires private W6_KEY_FILE"
+}, t => {
+  const key = readFileSync(process.env.W6_KEY_FILE);
+  const dir = mkdtempSync(join(tmpdir(), "w6-controller-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const file = join(dir, "manifest.json");
+  const settings = fixture();
+  for (const k of ["schema", "three", "manifestSha256", "tasks"]) delete settings[k];
+  const seal = prepare(settings, key, file);
+  assert.equal(statSync(file).mode & 0o077, 0);
+  const { tasks } = openManifest(readFileSync(file), seal);
+  assert.equal(tasks.length, 100);
+  assert.throws(() => prepare(settings, key, file), /EEXIST/);
+  const exposed = tasks[63].prompt.normalize("NFKC").trim().replace(/\s+/g, " ").toLowerCase();
+  settings.excludedPromptHashes.push(hash(exposed));
+  assert.throws(() => prepare(settings, key, join(dir, "leaked.json")), /exposed prompt/);
 });
