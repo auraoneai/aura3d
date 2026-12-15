@@ -148,6 +148,26 @@ describe("#95 EFFECT_PENDING_GPU_PASS", () => {
   });
 });
 
+describe("6.0: production builds report only passes that were really skipped", () => {
+  it("submitted GPU passes (bloom, tone mapping, grade) are not listed as POSTPROCESS_PASS_NOT_GPU", () => {
+    const previous = process.env.NODE_ENV;
+    process.env.NODE_ENV = "production";
+    try {
+      recordAuthoredPostContext({ flags: resolveQrFlags({ options: ["post"] }), options: {} });
+      createProductionRuntimePostprocess(scene()
+        .add(primitives.box())
+        .add(effects.bloom({ intensity: 0.4 }))
+        .add(effects.colorGrade({ saturation: 1.1 }))
+        .toJSON(), [], 64, 64);
+      const post = collectPostSection({} as AuraApp);
+      expect(post.submittedPasses?.length ?? 0).toBeGreaterThan(0);
+      expect(post.skipped.filter((reason) => reason.startsWith("POSTPROCESS_PASS_NOT_GPU:"))).toEqual([]);
+    } finally {
+      process.env.NODE_ENV = previous;
+    }
+  });
+});
+
 describe("T0-17 skipped CPU passes cost no readback", () => {
   it("flag-on, a CPU-only chain is skipped before the loop: no readPixels, source presented", () => {
     setRendererQrFlags(flagsWith("A3D_QR_POST"));

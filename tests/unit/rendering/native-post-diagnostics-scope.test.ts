@@ -229,6 +229,23 @@ describe("scoped post producer and app bridge", () => {
     postDiagnostics.resetScope(appA); postDiagnostics.resetScope(appB);
   });
 
+  it("a WebGPU device takes its native post route: the WebGL2 seam decline is not a skipped reason", () => {
+    const app = {};
+    const token = postDiagnostics.begin(app, "view", 1);
+    const device = { kind: "webgpu" } as RendererHost["device"];
+    setRendererQrFlags({ values: { A3D_QR_CORE_OUTPUT: "1" }, on: flag => flag === "A3D_QR_CORE_OUTPUT" }, device);
+    const pipeline = new RendererPostprocessPipeline({ device } as RendererHost);
+    const declined = (pipeline as unknown as {
+      tryExecutePostGraphV2(options: RendererPostProcessOptions, target: RenderTarget, passes: readonly never[]): boolean;
+    }).tryExecutePostGraphV2({ v2: true, pipeline: {} as never, postFrameContext: { source: {}, items: [], diagnosticToken: token,
+      sceneDepth: { texture: null, available: false, linearize: { near: .1, far: 10, orthographic: false } } } as never },
+    { colorTexture: { format: "rgba8" } } as RenderTarget, []);
+    expect(declined).toBe(false);
+    expect(postGraphV2LastOutcome(token)).toBe("legacy-chain:backend");
+    expect(postSkippedReasons(token)).toEqual([]);
+    postDiagnostics.resetScope(app);
+  });
+
   it("delivers each canvas only its own renderer/view results and keeps newer bindings on old cleanup", () => {
     const a = {}, b = {}, appA = { canvas: {} as HTMLCanvasElement } as AuraApp, appB = { canvas: {} as HTMLCanvasElement } as AuraApp;
     const tokenA = postDiagnostics.begin(a, "left", 1), tokenB = postDiagnostics.begin(b, "left", 1);

@@ -1103,7 +1103,10 @@ export class RendererPostprocessPipeline {
       if (postprocessPreservesAlpha(postprocess)) {
         throw new RenderDeviceError("POSTPROCESS_OUTPUT_POLICY_UNAVAILABLE: the requested alpha policy cannot use the legacy postprocess fallback", "POSTPROCESS_OUTPUT_POLICY_UNAVAILABLE", { reason: declined });
       }
-      if (qrCoreOutputOn(rendererQrFlags(this.host.device))) recordPostSkipped(`POSTPROCESS_LEGACY_ROUTE:${declined}`, token);
+      // On WebGPU the "legacy" chain is the backend's native WGSL post route (tone, bloom, grade, GTAO, SSR and the v2
+      // stages all run on the GPU there), not a fallback: only a real decline is a skipped reason.
+      const nativeWebgpuRoute = declined === "backend" && this.host.device.kind === "webgpu";
+      if (!nativeWebgpuRoute && qrCoreOutputOn(rendererQrFlags(this.host.device))) recordPostSkipped(`POSTPROCESS_LEGACY_ROUTE:${declined}`, token);
       setPostGraphV2Outcome(`legacy-chain:${declined}`, token);
       return false;
     }
