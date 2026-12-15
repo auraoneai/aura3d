@@ -56,7 +56,10 @@ export function flareOccluders(items: readonly RenderItem[], layers?: number): O
       const local = itemBounds(item);
       const model = item.modelMatrix ? Array.from(item.modelMatrix) as Mat4 : undefined;
       for (let index = 0; index < count; index += 1) {
-        const instance = Array.from(transforms.slice(index * 16, index * 16 + 16)) as Mat4;
+        // A view of the instance matrix (Bounds3.transform reads any indexed list); no per-instance copy.
+        const instance = (ArrayBuffer.isView(transforms)
+          ? (transforms as Float32Array).subarray(index * 16, index * 16 + 16)
+          : Array.from((transforms as ArrayLike<number> as number[]).slice(index * 16, index * 16 + 16))) as unknown as Mat4;
         result.push(instanceOccluder(item, transforms, index, local && worldBounds(local, model, instance)));
       }
       continue;
@@ -155,6 +158,23 @@ function crosses(bounds: Bounds3, start: AuraVec3, direction: AuraVec3, end: num
   return true;
 }
 
+/** The segment start + t * direction, t in [0, end], meets the box grown by grow on every side. */
+function crossesGrown(bounds: Bounds3, grow: number, start: AuraVec3, direction: AuraVec3, end: number): boolean {
+  let entry = 0;
+  for (let i = 0; i < 3; i++) {
+    const offset = start[i]!, step = direction[i]!;
+    const low = bounds.min[i]! - grow - offset, high = bounds.max[i]! + grow - offset;
+    if (step === 0) {
+      if (low > 0 || high < 0) return false;
+      continue;
+    }
+    entry = Math.max(entry, (step > 0 ? low : high) / step);
+    end = Math.min(end, (step > 0 ? high : low) / step);
+    if (entry > end) return false;
+  }
+  return true;
+}
+
 // Fixed centre + ring avoids temporal noise and bounds the work per source.
 const taps = [[0, 0], ...Array.from({ length: 8 }, (_, i) => {
   const angle = (i + 0.5) * Math.PI / 4;
@@ -217,6 +237,24 @@ function tapVisibility(
       intersectRenderItem(item, item.label, item.diagnosticNodeId, start, direction, 0, end).length > 0
     );
   };
+  // Every tap ray lies within radius of the central ray (perspective rays converge toward the eye), so one capsule test
+  // per occluder drops the boxes no ray can cross before any per-ray work.
+  const near0: [number, number, number] = [0, 0, 0], axis: [number, number, number] = [0, 0, 0];
+  for (let i = 0; i < 3; i++) {
+    const slope = orthographic ? basis.forward[i]! : (world[i]! - eye[i]!) / depth;
+    near0[i] = world[i]! - (depth - near) * slope;
+    axis[i] = slope;
+  }
+  const axisLength = Math.hypot(...axis);
+  for (let i = 0; i < 3; i++) axis[i] = axis[i]! / axisLength;
+  const axisEnd = (depth - near) * axisLength;
+  const reach = radius * 1.001 + 1e-6;
+  occluders = occluders.filter(({ bounds }) => !bounds || crossesGrown(bounds, reach, near0, axis, axisEnd));
+  if (!occluders.length) {
+    // Nothing can cross a ray: every tap is open, and the round robin continues from here.
+    if (state) { state.visible.length = taps.length; state.visible.fill(true); }
+    return 1;
+  }
   const results = new Array<boolean | undefined>(taps.length);
   if (state && state.visible.length === taps.length) {
     // Round robin: a few taps per frame. If any of them changed, the occlusion is moving: cast the rest now as well,

@@ -149,19 +149,26 @@ describe("R187-186 projected lens flare source depth", () => {
     const geometry = Geometry.litCube(1);
     try {
       const basis = { forward: [0, 0, -1], right: [1, 0, 0], up: [0, 1, 0] } as never;
-      let rays = 0;
+      let rays = 0, boxTests = 0;
+      // A wall at x on the flare's ray bundle (x = 1 covers it); the item is read once per ray that reaches it.
       const wall = (x: number) => {
         const [occluder] = flareOccluders([{ geometry, modelMatrix: new Float32Array(at(x, 5)) } as RenderItem]);
-        return [{ item: occluder!.item, get bounds() { rays++; return occluder!.bounds; } }];
+        return [{ get item() { rays++; return occluder!.item; }, get bounds() { boxTests++; return occluder!.bounds; } }];
       };
       const taps = createFlareTapState();
-      const measure = (x: number) => { rays = 0; const v = flareDepthVisibility(wall(x), basis, [0, 0, 10], [2, 0, 0], 10, 0.1, 0.2, false, taps); return [v, rays]; };
-      expect(measure(-40)).toEqual([1, 9]);
-      expect(measure(-40)).toEqual([1, 3]);
-      expect(measure(-40)).toEqual([1, 3]);
-      // The wall moves over the light: the first taps cast see the change, so every tap is re-cast this frame.
+      const measure = (x: number) => {
+        rays = 0; boxTests = 0;
+        const visible = flareDepthVisibility(wall(x), basis, [0, 0, 10], [2, 0, 0], 10, 0.1, 0.2, false, taps);
+        return [visible, rays];
+      };
       expect(measure(1)).toEqual([0, 9]);
       expect(measure(1)).toEqual([0, 3]);
+      expect(measure(1)).toEqual([0, 3]);
+      // Far off the bundle: one capsule test per occluder and no ray at all.
+      expect(measure(-40)).toEqual([1, 0]);
+      expect(boxTests).toBe(1);
+      // Back over the light: the first taps cast see the change, so every tap is re-cast this frame.
+      expect(measure(1)).toEqual([0, 9]);
     } finally { geometry.dispose(); }
   });
 });
