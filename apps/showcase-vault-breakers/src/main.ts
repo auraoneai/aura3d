@@ -196,10 +196,10 @@ const vaultGame = createGame({
   evidence: {
     schema: 1,
     sections: {
-      vaultBreakers: () => latestSnapshot ?? { status: "unbound" },
-      ball: () => latestSnapshot?.ball ?? null,
-      table: () => latestSnapshot?.table ?? null,
-      fx: () => latestSnapshot?.fx ?? null
+      vaultBreakers: () => currentEvidence() ?? { status: "unbound" },
+      ball: () => currentEvidence()?.ball ?? null,
+      table: () => currentEvidence()?.table ?? null,
+      fx: () => currentEvidence()?.fx ?? null
     }
   }
 });
@@ -398,7 +398,7 @@ const safetyNet = installSafetyNet({
 let qaReady = false;
 installQaHooks("vault-breakers", {
   ready: () => qaReady,
-  state: () => latestSnapshot ?? { status: "booting" },
+  state: () => currentEvidence() ?? { status: "booting" },
   input,
   stepFrames: (frames) => {
     const count = Math.max(1, Math.min(2400, Math.floor(frames)));
@@ -438,7 +438,7 @@ app.onFrame(({ dt: rawDt }) => {
   const dt = vaultGame.session.scaledDt(rawDt);
   frame += 1;
   if (dt <= 0 || vaultGame.session.paused) {
-    publishEvidence();
+    sampleAudioEvidence();
     return;
   }
   if (input.pressed("reset")) resetTable();
@@ -470,7 +470,9 @@ app.onFrame(({ dt: rawDt }) => {
   recordEvents(advanceVaultFrame(frameClock, flow, dt));
   syncVisuals(frameClock, rawDt);
   renderHud();
-  publishEvidence();
+  // Evidence is built when read (window globals, QA state, app evidence), not every frame: app.evidence() plus
+  // app.diagnostics() cost ~7 ms of CPU per frame on the 6.1.0 real-GPU gate. Only the audio sample is per frame.
+  sampleAudioEvidence();
 });
 
 // Black-frame watch reads the canvas right after the engine draws it (onRender); sampling in onFrame runs before the
@@ -658,7 +660,38 @@ function renderHud(): void {
 }
 
 // ------------------------------------------------------------------ evidence -
+/** The frame `latestSnapshot` was built on; a read on a later frame builds it again. */
+let latestSnapshotFrame = -1;
+
+let publishingEvidence = false;
+
+function currentEvidence(): VaultBreakersEvidence | undefined {
+  // app.evidence() reads the evidence sections below while a snapshot is being built: they see the previous one.
+  if (!publishingEvidence && (!latestSnapshot || latestSnapshotFrame !== frame)) publishEvidence();
+  return latestSnapshot;
+}
+
+const EVIDENCE_GLOBALS = ["__aura3dGameSnapshot", "__VAULT_BREAKERS" + "_EVIDENCE__", "__AURA3D_SHOWCASE" + "_VAULT_BREAKERS__"] as const;
+let evidenceGlobalsInstalled = false;
+
+/** Window evidence globals are getters over `currentEvidence()`; a harness that assigns one replaces the getter. */
+function installEvidenceGlobal(target: object, name: string): void {
+  Object.defineProperty(target, name, {
+    configurable: true,
+    enumerable: true,
+    get: currentEvidence,
+    set(value: unknown) { Object.defineProperty(target, name, { configurable: true, enumerable: true, writable: true, value }); }
+  });
+}
+
 function publishEvidence(): void {
+  if (publishingEvidence) return;
+  publishingEvidence = true;
+  try { buildEvidence(); } finally { publishingEvidence = false; }
+}
+
+function buildEvidence(): void {
+  latestSnapshotFrame = frame;
   const snap = flow.snapshot();
   const evidence = app.evidence({
     input,
@@ -718,22 +751,27 @@ function publishEvidence(): void {
     evidence
   };
   latestSnapshot = snapshot;
-  window.__aura3dGameSnapshot = snapshot;
-  Object.assign(window, {
-    ["__VAULT_BREAKERS" + "_EVIDENCE__"]: snapshot,
-    ["__AURA3D_SHOWCASE" + "_VAULT_BREAKERS__"]: snapshot
-  });
-  if (window.__AURA3D_GAME_EVIDENCE__) {
-    window.__AURA3D_GAME_EVIDENCE__["showcase-vault-breakers"] = snapshot;
+  if (!evidenceGlobalsInstalled) {
+    evidenceGlobalsInstalled = true;
+    for (const name of EVIDENCE_GLOBALS) installEvidenceGlobal(window, name);
+  }
+  const registry = window.__AURA3D_GAME_EVIDENCE__;
+  if (registry && Object.getOwnPropertyDescriptor(registry, "showcase-vault-breakers")?.get !== currentEvidence) {
+    installEvidenceGlobal(registry, "showcase-vault-breakers");
+  }
+}
+
+/** Records which direction cues are playing this frame (cues end between evidence reads). */
+function sampleAudioEvidence(): void {
+  for (const node of vaultGame.sound?.evidence?.playingNodes ?? []) {
+    const event = node.cue.replace(/-\d$/, "");
+    if (DIRECTION_AUDIO_EVENTS.has(event)) playedAudioEvents.add(event);
   }
 }
 
 function audioEvidence(): VaultBreakersEvidence["audio"] {
   const sound = vaultGame.sound?.evidence;
-  for (const node of sound?.playingNodes ?? []) {
-    const event = node.cue.replace(/-\d$/, "");
-    if (DIRECTION_AUDIO_EVENTS.has(event)) playedAudioEvents.add(event);
-  }
+  sampleAudioEvidence();
   return {
     requestedEvents: [...requestedAudioEvents].sort(),
     playedEvents: [...playedAudioEvents].sort(),

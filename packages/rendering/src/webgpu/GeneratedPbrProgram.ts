@@ -2015,6 +2015,7 @@ export function generatedPbrPatchByteRange(name: string, length: number): readon
  * may then be partly rewritten and must be packed again.
  */
 export function patchGeneratedPbrMaterialUniform(bytes: Uint8Array, name: string, value: unknown, previousLength: number, photometricProfile: boolean): boolean {
+  if (name === "u_shadowPcss") return patchShadowPcss(bytes, value, previousLength);
   const direct = GENERATED_PBR_DIRECT_UNIFORMS.get(name);
   if (!direct || (photometricProfile && name === "u_lightData")) return false;
   const offset = GENERATED_PBR_MATERIAL_OFFSETS[direct.field];
@@ -2035,6 +2036,29 @@ export function patchGeneratedPbrMaterialUniform(bytes: Uint8Array, name: string
     f32[at + i] = item;
     if (!Number.isFinite(f32[at + i]!)) return false;
   }
+  return true;
+}
+
+/**
+ * In-place rewrite of `u_shadowPcss`, which the cascaded contact-hardening receiver changes every frame the camera or the
+ * sun moves. It lands in `localShadowTexel.zw` and in the spare w of `shadowSamples[0]` and `shadowSamples[1]` (see
+ * `packGeneratedPbrMaterialUniforms`). Only a value that enables PCSS (x > 0) is patched: with x <= 0 those w components
+ * come from `u_shadowPcfSamples`, so the draw is packed again.
+ */
+function patchShadowPcss(bytes: Uint8Array, value: unknown, previousLength: number): boolean {
+  if (previousLength !== 4 || bytes.byteLength !== GENERATED_PBR_MATERIAL_LAYOUT.size || bytes.byteOffset % 4 !== 0) return false;
+  if (!Array.isArray(value) && (!ArrayBuffer.isView(value) || value instanceof DataView)) return false;
+  const pcss = value as ArrayLike<unknown>;
+  if (pcss.length !== 4 || !allFinite(pcss)) return false;
+  const [radiusPerDepth, minRadius, cap, quality] = [pcss[0] as number, pcss[1] as number, pcss[2] as number, pcss[3] as number];
+  if (!(radiusPerDepth > 0)) return false;
+  const texelAt = GENERATED_PBR_MATERIAL_OFFSETS.localShadowTexel, samplesAt = GENERATED_PBR_MATERIAL_OFFSETS.shadowSamples;
+  if (texelAt === undefined || samplesAt === undefined) return false;
+  const f32 = new Float32Array(bytes.buffer, bytes.byteOffset, bytes.byteLength >> 2);
+  f32[(texelAt >> 2) + 2] = radiusPerDepth;
+  f32[(texelAt >> 2) + 3] = minRadius;
+  f32[(samplesAt >> 2) + 3] = (cap || 32) * (quality ? -1 : 1);
+  f32[(samplesAt >> 2) + 7] = quality === 2 ? 1 : 0;
   return true;
 }
 

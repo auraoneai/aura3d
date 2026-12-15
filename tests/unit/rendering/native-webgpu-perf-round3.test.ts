@@ -115,6 +115,29 @@ describe("6.0.0 gate: cascade, fog and environment uniforms patch in place", () 
   });
 });
 
+describe("6.1.0 gate: the contact-hardening receiver patches in place", () => {
+  it("rewrites u_shadowPcss to exactly the bytes of a full repack, and repacks a value that turns PCSS off", () => {
+    const uniforms = baseUniforms();
+    uniforms.set("u_shadowPcfSamples", Float32Array.from({ length: 128 }, (_, index) => index / 128));
+    uniforms.set("u_shadowPcss", [3.5, 1, 32, 2]);
+    const { result: before, snapshot } = recordUniformReads(uniforms, pack);
+    for (const next of [[4.25, 1, 32, 2], [2, 0.5, 24, 1], [6, 1, 0, 0]]) {
+      const changed = new Map(uniforms);
+      changed.set("u_shadowPcss", next);
+      const differing = diffUniformSnapshot(snapshot!, changed, 24) as number[];
+      expect(differing.map((index) => uniformSnapshotEntry(snapshot!, index).name)).toEqual(["u_shadowPcss"]);
+      const bytes = before.slice();
+      expect(patchGeneratedPbrMaterialUniform(bytes, "u_shadowPcss", next, 4, false)).toBe(true);
+      expect(bytes).toEqual(pack(changed));
+    }
+    // x <= 0 takes the w components from u_shadowPcfSamples: repack.
+    expect(patchGeneratedPbrMaterialUniform(before.slice(), "u_shadowPcss", [0, 1, 32, 2], 4, false)).toBe(false);
+    expect(patchGeneratedPbrMaterialUniform(before.slice(), "u_shadowPcss", [1, 1, Number.NaN, 2], 4, false)).toBe(false);
+    expect(patchGeneratedPbrMaterialUniform(before.slice(), "u_shadowPcss", [1, 1, 32], 4, false)).toBe(false);
+    expect(patchGeneratedPbrMaterialUniform(before.slice(), "u_shadowPcss", [1, 1, 32, 2], -2, false)).toBe(false);
+  });
+});
+
 describe("WebGPU perf round 3: render-state memo", () => {
   const input = (overrides: Partial<NativeRenderStateInput> = {}): NativeRenderStateInput => ({
     state: { depthTest: true, depthWrite: true, cullMode: "back", blend: false, depthCompare: "less-equal" },

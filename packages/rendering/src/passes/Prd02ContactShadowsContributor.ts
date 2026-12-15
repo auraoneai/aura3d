@@ -22,7 +22,7 @@ import { RenderDeviceError, type RenderDevice } from "../RenderDevice";
 import { isLightVisibleInHierarchy, type CollectedLight } from "../LightCollector";
 import { sceneFromSource } from "../renderer/RenderShared";
 import { registerBenchmarkNonSceneContributor } from "../renderer/FrameGraph";
-import { registerStockOffscreenContributorVerifier, registerStockPrd02DepthFeatureVerifier } from "../program/StockRegistries";
+import { isRegisteredCoreReplaySafeFeature, isRegisteredStockPrd04ReplaySafeFeature, registerStockOffscreenContributorVerifier, registerStockPrd02DepthFeatureVerifier } from "../program/StockRegistries";
 import { MaterialInstance } from "../MaterialInstance";
 import { PortableShaderMaterial } from "../PortableShaderMaterial";
 import { customDepthShaderKeyOf } from "../DepthPass";
@@ -173,6 +173,11 @@ function contactDepthItems(items: readonly RenderItem[]): RenderItem[] {
  * mask is shared by every receiver, so skipping a problematic item alone is
  * insufficient. Run immediately before depth submission, after clearing any
  * earlier publication, and re-check on every frame. */
+/** A stock shader feature whose replay guard still holds: its select is the original one and runs no caller code. */
+function stockReplaySafeFeature(feature: ReturnType<typeof shaderFeaturesFor>[number]): boolean {
+  return isRegisteredCoreReplaySafeFeature(feature) || isRegisteredStockPrd04ReplaySafeFeature(feature);
+}
+
 function validateContactDepthItems(ctx: FrameContributorContext): readonly RenderItem[] {
   const strict = ctx.flags.on("A3D_QR_STRICT");
   const fail = (item: RenderItem, reason: string): never => {
@@ -214,7 +219,7 @@ function validateContactDepthItems(ctx: FrameContributorContext): readonly Rende
     excluded.set(reason, labels);
   };
   // Pass 1: pure built-in inspection across all items (no feature.select callbacks run, so one memo stays sound).
-  const initialMemo = createReplayProofMemo();
+  const initialMemo = createReplayProofMemo({ reuseTextureProofs: true });
   const candidates: RenderItem[] = [];
   for (const item of ctx.items) {
     // A per-draw callback aborts every forward draw while a mask is published, so it cannot be left out.
@@ -243,13 +248,19 @@ function validateContactDepthItems(ctx: FrameContributorContext): readonly Rende
       else recordExcluded(item, featureReason);
     }
     // Pass 3: re-verify surviving items with a fresh memo in case a custom feature.select mutated an earlier participant.
-    const postMemo = createReplayProofMemo();
-    included = [];
-    for (const item of afterFeatures) {
-      if (item.onBeforeRender) fail(item, "a draw callback that may change the scene");
-      const recheck = checkBuiltInItem(item, postMemo);
-      if (recheck === null) included.push(item);
-      else recordExcluded(item, recheck);
+    // When every relevant feature is a guarded stock feature (its original select, which runs no caller code), pass 2
+    // cannot have mutated anything, so pass 1's proof still holds: skipping the second proof halves the per-frame cost.
+    if (relevantFeatures.every(stockReplaySafeFeature)) {
+      included = afterFeatures;
+    } else {
+      const postMemo = createReplayProofMemo();
+      included = [];
+      for (const item of afterFeatures) {
+        if (item.onBeforeRender) fail(item, "a draw callback that may change the scene");
+        const recheck = checkBuiltInItem(item, postMemo);
+        if (recheck === null) included.push(item);
+        else recordExcluded(item, recheck);
+      }
     }
   }
   if (excluded.size > 0) {
