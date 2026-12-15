@@ -9,6 +9,7 @@ import { startExampleDevServer, type ExampleDevServer } from "./example-dev-serv
  */
 export function defineArrayCameraTests(backend: "webgl2" | "webgpu"): void {
 test.describe(`parity: array camera (${backend})`, () => {
+  test.setTimeout(120_000);
   let server: ExampleDevServer;
 
   test.beforeAll(async () => {
@@ -23,7 +24,7 @@ test.describe(`parity: array camera (${backend})`, () => {
     await page.goto(server.origin, { waitUntil: "domcontentloaded" });
 
     const result = await page.evaluate(async ({ origin, backend }) => {
-      const { Geometry, MorphUnlitMaterial, Renderer, UnlitMaterial } = await import(`${origin}/packages/rendering/src/index.ts`);
+      const { Geometry, MorphUnlitMaterial, Renderer, PBRMaterial } = await import(`${origin}/packages/rendering/src/index.ts`);
       const { PerspectiveCamera, createArrayCamera } = await import(`${origin}/packages/scene/src/index.ts`);
 
       const width = 320, height = 240;
@@ -47,14 +48,8 @@ test.describe(`parity: array camera (${backend})`, () => {
         for (let y = 0; y < height; y++) rows.set(top.subarray((height - 1 - y) * width * 4, (height - y) * width * 4), y * width * 4);
         return rows;
       };
-      const geometry = Geometry.cube(1);
-      // A flat colour material, chosen per back end because no low-level unlit material works on
-      // both here: UnlitMaterial has no WGSL program, so WebGPU skips it, and with
-      // MorphUnlitMaterial WebGL2 leaves out the last view of a multi-view frame from the second
-      // frame on (seen with two views and with four).
-      const flat = (color: readonly number[]) => backend === "webgpu"
-        ? new MorphUnlitMaterial({ color })
-        : new UnlitMaterial({ color, renderState: { depthTest: true, depthWrite: true, cullMode: "none" } });
+      const geometry = Geometry.litCube(1);
+      const flat = (color: readonly number[]) => new MorphUnlitMaterial({ color });
       const at = (x: number): readonly number[] => [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, 0, 0, 1];
       // Four cubes far apart on the X axis: red, green, blue, yellow.
       const colours: [number, number, number][] = [[1, 0, 0], [0, 1, 0], [0, 0, 1], [1, 1, 0]];
@@ -107,6 +102,33 @@ test.describe(`parity: array camera (${backend})`, () => {
         }
         return changed;
       });
+      // Rotate each camera to another ID every frame, so a stale image cannot
+      // pass a static quadrant check. Both backends run the same materials.
+      const lit = items.map((item, i) => ({ ...item, material: new PBRMaterial({
+        baseColor: [...colours[i]!, 1], metallic: 0, roughness: 1, emissiveColor: colours[i], emissiveStrength: 1
+      }) }));
+      for (const batch of [items, lit]) {
+        for (let frame = 0; frame < 120; frame++) {
+          for (let cell = 0; cell < 4; cell++) {
+            array.cameras[cell]!.camera.transform.setPosition(((frame + cell) % 4) * 40, 0, 4);
+          }
+          renderer.render({ source: { renderItems: batch, environmentLighting: false, shadow: false }, views: array.views(width, height) });
+          const image = readFrame();
+          for (let cell = 0; cell < 4; cell++) {
+            const { x, y, width: w, height: h } = views[cell]!.viewport;
+            const expected = (frame + cell) % 4;
+            let hits = 0;
+            for (let py = y; py < y + h; py++) for (let px = x; px < x + w; px++) {
+              const i = (py * width + px) * 4;
+              const actual = classify(image[i]!, image[i + 1]!, image[i + 2]!);
+              if (actual === expected) hits++;
+              else if (actual >= 0) throw new Error(`stale ID ${actual} in cell ${cell}, frame ${frame}`);
+            }
+            if (hits < 700 || hits > 1100) throw new Error(`cell ${cell}, frame ${frame} has ${hits} correct pixels`);
+          }
+        }
+        for (const item of batch) item.material.dispose();
+      }
       const active = renderer.device.kind;
       renderer.dispose();
       geometry.dispose();

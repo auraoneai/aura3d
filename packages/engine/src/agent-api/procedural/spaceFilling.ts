@@ -39,6 +39,24 @@ function hilbertOrder(order: number, max: number): number {
 }
 
 /**
+ * Embed ordered XY coordinates such as Hilbert or Gosper samples in world space.
+ * XY maps to [x, y, offset]. XZ maps positive y to positive z at height offset.
+ * The input order and handedness in the selected coordinate pair are preserved.
+ *
+ * @example
+ * import { hilbertCurve2D, orientPath2D } from "@aura3d/engine/procedural";
+ * const groundPath = orientPath2D(hilbertCurve2D({ order: 2 }), "xz", 0.1);
+ */
+export function orientPath2D(points: readonly ProceduralVec2[], plane: "xy" | "xz", offset = 0): ProceduralVec3[] {
+  if (plane !== "xy" && plane !== "xz") throw new RangeError("procedural: expected an xy or xz plane");
+  if (!Number.isFinite(offset)) throw new RangeError("procedural: path offset must be finite");
+  return points.map(([x, y]): ProceduralVec3 => {
+    if (!Number.isFinite(x) || !Number.isFinite(y)) throw new RangeError("procedural: path coordinates must be finite");
+    return plane === "xz" ? [x, offset, y] : [x, y, offset];
+  });
+}
+
+/**
  * A 2D Hilbert curve: a path through every cell of a 2^order by 2^order grid that only ever steps to a
  * neighbouring cell (three's `GeometryUtils.hilbert2D`). Returns 4^order points in the XY plane, cell
  * centres of a square of side `size` centred on `center`.

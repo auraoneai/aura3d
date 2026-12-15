@@ -125,7 +125,7 @@ void main() {`, "GLSL vertex entry");
 uniform vec2 u_a3dLogDepthRange;
 void main() {`, "GLSL fragment entry");
   }
-  fragment = replaceOnce(fragment, "  outColor = u_baseColor * v_lineColor;", logarithmic
+  fragment = replaceOnce(fragment, "  outColor = u_baseColor * v_lineColor * vec4(1.0, 1.0, 1.0, coverage);", logarithmic
     ? `  float a3dDistance = -(u_a3dLogDepthView * vec4(v_a3dLineClipWorld, 1.0)).z;
   float a3dLogNear = log(u_a3dLogDepthRange.x);
   float a3dDepth = clamp((log(max(a3dDistance, u_a3dLogDepthRange.x)) - a3dLogNear) /
@@ -158,7 +158,7 @@ void main() {`, "GLSL fragment entry");
 @fragment fn fs_main(`, "WGSL fragment result declaration");
     nativeFragment = replaceOnce(nativeFragment, ") -> @location(0) vec4f {", ") -> A3dLineDepthOutput {", "WGSL fragment result type");
   }
-  nativeFragment = replaceOnce(nativeFragment, "  return aura.u_baseColor * color;", logarithmic
+  nativeFragment = replaceOnce(nativeFragment, "  return aura.u_baseColor * color * vec4f(1.0, 1.0, 1.0, coverage);", logarithmic
     ? `  let a3dDistance = -(aura.u_a3dLogDepthView * vec4f(clipWorld, 1.0)).z;
   let a3dLogNear = log(aura.u_a3dLogDepthRange.x);
   let a3dDepth = clamp((log(max(a3dDistance, aura.u_a3dLogDepthRange.x)) - a3dLogNear) /

@@ -7,6 +7,8 @@
 
 // §7.2 core surface — the one renderer and its frame/IO types.
 export { Renderer } from "@aura3d/rendering";
+export { optimizeScene, type OptimizedScene, type SceneOptimizationInput } from "@aura3d/rendering";
+export { expandInstances, iterateAncestors, iterateNodes, permuteInstances, reduceVertices, type SceneInstanceStreams } from "@aura3d/scene";
 export type { CameraLike, RenderDeviceDiagnostics, RenderItem, RendererInput, RendererOptions, RenderSource, ResizeToDisplayOptions, ResizeToDisplayResult, RendererAnimationLoop } from "@aura3d/rendering";
 export type { RendererCreateOptions, RendererFrameResult, RendererLifecycle } from "@aura3d/rendering/contracts";
 export type { AuraPrecompileOptions } from "../agent-api/nodes/types/runtime.js";

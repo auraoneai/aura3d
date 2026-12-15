@@ -6,6 +6,8 @@ import { applyAuraGeometryMatrix4, mergeAuraGeometries, normalizeGeometryAttribu
 import type { AuraColor, AuraVec3 } from "./types.js";
 
 export interface AuraStaticPart {
+  /** Defaults to the index in the original parts array, before grouping. */
+  readonly sourceId?: string | number;
   readonly geometry: AuraCustomGeometrySpec;
   readonly position?: AuraVec3;
   /** Euler XYZ radians, composed like instance transforms (R = Rz * Ry * Rx, applied after scale). */
@@ -93,13 +95,27 @@ export function mergeStatic(parts: readonly AuraStaticPart[], options: AuraMerge
   if (parts.length === 0) return undefined;
   const mode = options.colorMode ?? "multiply";
   const forceColors = parts.some((part) => part.color !== undefined || part.geometry.colors !== undefined);
-  return mergeAuraGeometries(parts.map((part) => transformPart(part, forceColors, mode)));
+  const transformed = parts.map((part) => transformPart(part, forceColors, mode));
+  const merged = mergeAuraGeometries(transformed);
+  let start = 0, vertexStart = 0;
+  const sourceParts = transformed.map((geometry, index) => {
+    // transformPart always emits packed positions. A mirrored non-indexed
+    // part can force indexing for every other part in this merge.
+    const vertexCount = geometry.positions.length / 3;
+    const count = geometry.indices?.length || vertexCount;
+    const range = Object.freeze({ sourceId: parts[index]!.sourceId ?? index, start, count, vertexStart, vertexCount });
+    start += count;
+    vertexStart += vertexCount;
+    return range;
+  });
+  return { ...merged, sourceParts: Object.freeze(sourceParts) };
 }
 
 /** Group parts by a key (usually the material name) and merge each group: one geometry, hence one draw, per key. */
 export function mergeStaticByKey<K extends string | number>(parts: ReadonlyArray<AuraStaticPart & { readonly key: K }>, options: AuraMergeStaticOptions = {}): Map<K, AuraCustomGeometrySpec> {
   const groups = new Map<K, AuraStaticPart[]>();
-  for (const part of parts) {
+  for (const [index, original] of parts.entries()) {
+    const part = { ...original, sourceId: original.sourceId ?? index };
     const bucket = groups.get(part.key);
     if (bucket) bucket.push(part); else groups.set(part.key, [part]);
   }

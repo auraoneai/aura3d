@@ -8,6 +8,7 @@ export interface MeshletOptions extends NativeDrawingOptions {
   readonly frustumCulling?: boolean;
 }
 export interface NativeMeshlet {
+  readonly materialIndex: number;
   readonly firstTriangle: number;
   readonly triangleCount: number;
   readonly uniqueVertices: number;
@@ -18,11 +19,11 @@ export interface NativeMeshlet {
 
 const DEFER_PIPELINE_CREATION = Symbol("meshlet-pipeline-warmup");
 type DeferredMeshletOptions = MeshletOptions & { readonly [DEFER_PIPELINE_CREATION]?: true };
-type MeshletGeometry = Pick<NativeDrawingScene, "positions" | "indices" | "triangleNoCull">;
+type MeshletGeometry = Pick<NativeDrawingScene, "positions" | "indices" | "triangleNoCull" | "triangleMaterials">;
 
 /** Build bounded contiguous meshlets, preserving triangle/material order. */
 export function buildMeshlets(scene: NativeDrawingScene, options: Pick<MeshletOptions, "maxVertices" | "maxTriangles"> = {}): readonly NativeMeshlet[] {
-  return buildValidatedMeshlets(scene, prepareNativeDrawing(scene).triangleCount, options);
+  return buildValidatedMeshlets(scene, prepareNativeDrawing(scene, undefined, true).triangleCount, options);
 }
 function buildValidatedMeshlets(scene: MeshletGeometry, triangleCount: number, options: Pick<MeshletOptions, "maxVertices" | "maxTriangles">): readonly NativeMeshlet[] {
   const maxVertices = options.maxVertices ?? 64;
@@ -46,14 +47,16 @@ function buildValidatedMeshlets(scene: MeshletGeometry, triangleCount: number, o
       const vertex = scene.indices?.[t * 3 + corner] ?? t * 3 + corner;
       radius = Math.max(radius, Math.hypot(scene.positions[vertex * 3]! - center[0], scene.positions[vertex * 3 + 1]! - center[1], scene.positions[vertex * 3 + 2]! - center[2]));
     }
-    result.push({ firstTriangle, triangleCount: endTriangle - firstTriangle, uniqueVertices: unique.size, center, radius, skipFrustumCulling: scene.triangleNoCull?.subarray(firstTriangle, endTriangle).some(Boolean) ?? false });
+    result.push({ materialIndex: scene.triangleMaterials[firstTriangle]!, firstTriangle, triangleCount: endTriangle - firstTriangle, uniqueVertices: unique.size, center, radius, skipFrustumCulling: scene.triangleNoCull?.subarray(firstTriangle, endTriangle).some(Boolean) ?? false });
     firstTriangle = endTriangle;
     unique = new Set<number>();
   };
   for (let triangle = 0; triangle < triangleCount; triangle++) {
     const ids = [0, 1, 2].map(corner => scene.indices?.[triangle * 3 + corner] ?? triangle * 3 + corner);
-    const proposed = new Set([...unique, ...ids]);
-    if (triangle > firstTriangle && (triangle - firstTriangle >= maxTriangles || proposed.size > maxVertices)) flush(triangle);
+    const [a, b, c] = ids as [number, number, number];
+    const added = Number(!unique.has(a)) + Number(b !== a && !unique.has(b)) + Number(c !== a && c !== b && !unique.has(c));
+    if (triangle > firstTriangle && (triangle - firstTriangle >= maxTriangles || unique.size + added > maxVertices ||
+      scene.triangleMaterials[triangle] !== scene.triangleMaterials[firstTriangle])) flush(triangle);
     ids.forEach(id => unique.add(id));
   }
   flush(triangleCount);
@@ -61,7 +64,7 @@ function buildValidatedMeshlets(scene: MeshletGeometry, triangleCount: number, o
 }
 
 /** Conservative sphere/frustum test using the renderer's OpenGL-style clip depth. */
-export function meshletIntersectsFrustum(meshlet: NativeMeshlet, viewProjection: ArrayLike<number>): boolean {
+export function meshletIntersectsFrustum(meshlet: Pick<NativeMeshlet, "center" | "radius" | "skipFrustumCulling">, viewProjection: ArrayLike<number>): boolean {
   if (viewProjection.length !== 16 || !Array.from(viewProjection).every(Number.isFinite)) invalid("viewProjection", "must be a finite mat4");
   if (meshlet.skipFrustumCulling) return true;
   const row = (index: number) => [viewProjection[index]!, viewProjection[index + 4]!, viewProjection[index + 8]!, viewProjection[index + 12]!];
@@ -162,7 +165,7 @@ export class MeshletPipeline extends NativeDrawingOwner {
       if (frame.deferredAttachments) throw new RenderDeviceError(this.fallbackReason, "NATIVE_DRAW_CAPABILITY_UNAVAILABLE", { field: "compute" });
       return this.renderFallback(frame, this.fallbackReason);
     }
-    if (frame.deferredAttachments) return this.renderSharedDeferred(frame);
+    if (frame.deferredAttachments || frame.physical) return this.renderSharedDeferred(frame);
     const prepared = prepareNativeDrawing(frame.scene, this.device.limits);
     let batch: ReturnType<MeshletPipeline["meshletBatch"]>;
     try {
@@ -234,7 +237,7 @@ export class MeshletPipeline extends NativeDrawingOwner {
     return { bounds: new Uint8Array(packed), count: meshlets.length, workgroups, computePipeline: this.computePipeline! };
   }
   private renderSharedDeferred(frame: NativeDrawingFrame): NativeDrawingDiagnostics {
-    const sampleCount = frame.deferredAttachments!.sampleCount;
+    const sampleCount = frame.deferredAttachments?.sampleCount ?? 1;
     if (sampleCount !== 1 && sampleCount !== 4) invalid("sampleCount", "must be 1 or 4 for shared deferred attachments");
     let deferred = this.sharedDeferred.get(sampleCount);
     if (!deferred) {
@@ -259,7 +262,7 @@ export class MeshletPipeline extends NativeDrawingOwner {
       for (let vertex = 0; vertex < prepared.triangleCount * 3; vertex++) {
         positions.set(prepared.vertices.subarray(vertex * 8, vertex * 8 + 3), vertex * 3);
       }
-      return this.meshletBatch({ positions, ...(prepared.triangleNoCull ? { triangleNoCull: prepared.triangleNoCull } : {}) }, prepared.triangleCount);
+      return this.meshletBatch({ positions, triangleMaterials: prepared.triangleMaterials, ...(prepared.triangleNoCull ? { triangleNoCull: prepared.triangleNoCull } : {}) }, prepared.triangleCount);
     });
   }
   private renderFallback(frame: NativeDrawingFrame, reason: string): NativeDrawingDiagnostics {

@@ -17,6 +17,7 @@ export class VisibilityBufferPipeline extends NativeDrawingOwner {
   private readonly fallbackReason?: string;
   private geometryPipeline?: NativeDrawingRenderPipeline;
   private resolvePipeline?: NativeDrawingRenderPipeline;
+  private geometryStencil?: NativeDrawingRenderPipeline;
   private physicalGeometry32?: NativeDrawingRenderPipeline;
   private physicalGeometryStencil?: NativeDrawingRenderPipeline;
   private physicalResolve?: NativeDrawingRenderPipeline;
@@ -35,9 +36,9 @@ export class VisibilityBufferPipeline extends NativeDrawingOwner {
     this.geometryPipeline = this.device.createRenderPipeline(this.geometryDescriptor());
     this.resolvePipeline = this.device.createRenderPipeline(this.resolveDescriptor());
   }
-  private geometryDescriptor(): Record<string, unknown> {
+  private geometryDescriptor(depthFormat = "depth32float"): Record<string, unknown> {
     const geometry = this.device.createShaderModule({ code: `${NATIVE_SHARED_WGSL}\nstruct Visibility { @location(0) id: u32, @location(1) normal: vec4<f32> }; @fragment fn visibilityMain(input: Out) -> Visibility { var out: Visibility; out.id = input.triangle + 1u; out.normal = vec4<f32>(input.normal, 1.0); return out; }` });
-    return { label: "aura-visibility-geometry", layout: "auto", vertex: { module: geometry, entryPoint: "vertexMain", buffers: NATIVE_VERTEX_LAYOUT }, fragment: { module: geometry, entryPoint: "visibilityMain", targets: [{ format: "r32uint" }, { format: "rgba16float" }] }, primitive: { topology: "triangle-list", cullMode: "back" }, depthStencil: { format: "depth32float", depthWriteEnabled: true, depthCompare: "less-equal" } };
+    return { label: "aura-visibility-geometry", layout: "auto", vertex: { module: geometry, entryPoint: "vertexMain", buffers: NATIVE_VERTEX_LAYOUT }, fragment: { module: geometry, entryPoint: "visibilityMain", targets: [{ format: "r32uint" }, { format: "rgba16float" }] }, primitive: { topology: "triangle-list", cullMode: "back" }, depthStencil: { format: depthFormat, depthWriteEnabled: true, depthCompare: "less-equal" } };
   }
   private resolveDescriptor(): Record<string, unknown> {
     const resolve = this.device.createShaderModule({ code: `${NATIVE_SHARED_WGSL}\n@group(0) @binding(2) var<storage, read> triangleMaterials: array<u32>; @group(0) @binding(3) var visibility: texture_2d<u32>; @group(0) @binding(4) var normals: texture_2d<f32>; ${FULLSCREEN_VERTEX}\n@fragment fn resolveMain(@builtin(position) p: vec4<f32>) -> @location(0) vec4<f32> { let xy = vec2<i32>(p.xy); let id = textureLoad(visibility, xy, 0).r; if (id == 0u) { return frame.clear; } let material = materials[triangleMaterials[id - 1u]]; let n = textureLoad(normals, xy, 0).xyz; return vec4<f32>(illuminate(material.base.rgb, material.emissive, n, frame.direction.xyz, frame.light.xyz, frame.ambient.xyz), 1.0); }` });
@@ -89,28 +90,45 @@ struct Visibility { @location(0) id: u32, @location(1) normalRoughness: vec4<f32
       throw error;
     }
   }
-  render(frame: NativeDrawingFrame): NativeDrawingDiagnostics {
+  /**
+   * Optional caller-owned single-sample r32uint view for standalone frames.
+   * Match surface dimensions and enable RENDER_ATTACHMENT | TEXTURE_BINDING.
+   * Zero indicates background, otherwise the value is the triangle index + 1.
+   */
+  render(frame: NativeDrawingFrame, primitiveIdView?: object): NativeDrawingDiagnostics {
     this.beginNativeFrame();
     try {
+    if (primitiveIdView && (this.fallback || frame.deferredAttachments)) {
+      throw new RenderDeviceError("A primitive ID view requires standalone native visibility", "NATIVE_DRAW_CAPABILITY_UNAVAILABLE", { field: "primitiveIdView" });
+    }
     if (this.fallback) {
       if (frame.deferredAttachments) throw new RenderDeviceError("The native forward fallback cannot preserve shared visibility attachments", "NATIVE_DRAW_CAPABILITY_UNAVAILABLE", { field: "deferredAttachments" });
       const result = this.fallback.render(frame); return { requested: "visibility", active: "forward", fallbackReason: this.fallbackReason, drawCalls: result.draws, triangles: result.triangles };
     }
-    if (frame.deferredAttachments) return this.renderSharedPhysical(frame, frame.deferredAttachments);
+    const shared = frame.deferredAttachments;
+    if (shared && frame.physical) return this.renderSharedPhysical(frame, shared);
+    if (shared) {
+      validateVisibilityAttachments(shared, frame, this.outputFormat);
+      if (shared.loadOp !== "clear") throw new RenderDeviceError("Unlit visibility needs a full target clear", "NATIVE_DRAW_CAPABILITY_UNAVAILABLE", { field: "deferredAttachments" });
+    }
+    const stencil = shared?.depthFormat === "depth24plus-stencil8";
+    if (stencil && !this.geometryStencil) this.geometryStencil = this.device.createRenderPipeline(this.geometryDescriptor("depth24plus-stencil8"));
+    const pipeline = stencil ? this.geometryStencil! : this.geometryPipeline!;
     const prepared = prepareNativeDrawing(frame.scene, this.device.limits);
     const buffers = this.createFrameBuffers(frame, prepared);
     const textures: NativeDrawingTexture[] = [];
     const submission = { attempted: false };
     try {
       const make = (format: string, usage: number) => { const texture = this.device.createTexture({ size: [frame.surface.width, frame.surface.height, 1], format, usage }); textures.push(texture); return texture.createView(); };
-      const ids = make("r32uint", 0x10 | 0x04);
+      const ids = primitiveIdView ?? make("r32uint", 0x10 | 0x04);
       const normals = make("rgba16float", 0x10 | 0x04);
-      const depth = make("depth32float", 0x10);
+      const depth = shared?.depthAttachmentView ?? make("depth32float", 0x10);
       const encoder = this.device.createCommandEncoder({ label: "aura-visibility" });
-      const geometry = encoder.beginRenderPass({ colorAttachments: [ids, normals].map(view => ({ view, clearValue: [0, 0, 0, 0], loadOp: "clear", storeOp: "store" })), depthStencilAttachment: { view: depth, depthClearValue: 1, depthLoadOp: "clear", depthStoreOp: "store" } });
-      geometry.setPipeline(this.geometryPipeline!);
+      const geometry = encoder.beginRenderPass({ colorAttachments: [ids, normals].map(view => ({ view, clearValue: [0, 0, 0, 0], loadOp: "clear", storeOp: "store" })), depthStencilAttachment: { view: depth, depthClearValue: 1, depthLoadOp: "clear", depthStoreOp: "store",
+        ...(stencil ? { stencilClearValue: shared!.stencilClearValue, stencilLoadOp: "clear", stencilStoreOp: "store" } : {}) } });
+      geometry.setPipeline(pipeline);
       // Only the frame uniform is statically used in the visibility raster pass.
-      geometry.setBindGroup(0, this.device.createBindGroup({ layout: this.geometryPipeline!.getBindGroupLayout(0), entries: [{ binding: 0, resource: { buffer: buffers.uniforms } }] }));
+      geometry.setBindGroup(0, this.device.createBindGroup({ layout: pipeline.getBindGroupLayout(0), entries: [{ binding: 0, resource: { buffer: buffers.uniforms } }] }));
       geometry.setVertexBuffer(0, buffers.vertices);
       if (prepared.triangleCount) geometry.draw(prepared.triangleCount * 3);
       geometry.end();
@@ -121,7 +139,7 @@ struct Visibility { @location(0) id: u32, @location(1) normalRoughness: vec4<f32
         { binding: 2, resource: { buffer: buffers.triangleMaterials } }, { binding: 3, resource: ids }, { binding: 4, resource: normals }
       ] }));
       resolve.draw(3); resolve.end();
-      this.submit(encoder, buffers, textures, submission);
+      this.submit(encoder, buffers, textures, submission, shared ? commands => shared.submit(commands) : undefined);
       return { requested: "visibility", active: "visibility", drawCalls: (prepared.triangleCount ? 1 : 0) + 1, triangles: prepared.triangleCount };
     } catch (error) {
       if (submission.attempted) throw this.submissionFailure(error);
@@ -217,12 +235,12 @@ struct Visibility { @location(0) id: u32, @location(1) normalRoughness: vec4<f32
 function validateVisibilityAttachments(shared: NativeDeferredAttachments, frame: NativeDrawingFrame, format: string): void {
   if (!shared.colorView || !shared.depthAttachmentView || !shared.depthSampleView ||
       shared.colorView !== frame.surface.view || shared.width !== frame.surface.width || shared.height !== frame.surface.height ||
-      shared.colorFormat !== format || format !== "rgba16float" || shared.sampleCount !== 1 || shared.resolveView !== undefined ||
+      shared.colorFormat !== format || (format !== "rgba16float" && (format !== "rgba32float" || frame.physical?.indirectFraction)) || shared.sampleCount !== 1 || shared.resolveView !== undefined ||
       (shared.loadOp !== "load" && shared.loadOp !== "clear") || typeof shared.submit !== "function" ||
       (shared.depthFormat !== "depth32float" && shared.depthFormat !== "depth24plus-stencil8") ||
       !shared.clearColor || shared.clearColor.length !== 4 || !shared.clearColor.every(Number.isFinite) ||
       shared.depthClearValue !== 1 || !Number.isInteger(shared.stencilClearValue) || shared.stencilClearValue < 0 || shared.stencilClearValue > 0xffffffff) {
-    throw new RenderDeviceError("Shared visibility requires matching single-sample rgba16float color and standard depth attachments", "NATIVE_DRAW_CAPABILITY_UNAVAILABLE", { field: "deferredAttachments" });
+    throw new RenderDeviceError("Shared visibility requires matching single-sample HDR color and standard depth attachments", "NATIVE_DRAW_CAPABILITY_UNAVAILABLE", { field: "deferredAttachments" });
   }
 }
 

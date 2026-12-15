@@ -1,3 +1,4 @@
+import { TextureBinding } from "./TextureBinding";
 import { Material } from "./Material";
 import { DEFAULT_MORPH_UNLIT_SHADER_NAME } from "./ShaderLibraryCore";
 
@@ -17,6 +18,11 @@ export class MorphUnlitMaterial extends Material {
       shaderKey: DEFAULT_MORPH_UNLIT_SHADER_NAME,
       parameters: {
         u_baseColor: color,
+        // WebGL validates active samplers even on the non-texture branch. A
+        // default sampler on unit zero could alias the last composited eye.
+        u_morphDeltaTexture: new TextureBinding({ name: "u_morphDeltaTexture", required: false }),
+        u_morphUsesTexture: 0,
+        u_morphTargetCount: 0,
         u_modelViewProjection: identityMatrix()
       },
       requiredAttributes: ["a_position"],

@@ -60,7 +60,18 @@ export type AuraPostPassInput = "color" | "depth" | "velocity" | "normal" | "rea
  * On WebGPU a pass without a WGSL fragment runs through WGSL generated from its GLSL; supply `fragment.wgsl` only
  * for a source the generator rejects (structs, `switch`, `#if`), which is otherwise skipped with a console warning.
  */
-export interface AuraCustomPostPass { readonly name: string; readonly insertAt: PostInsertAt; readonly fragment: { readonly glsl: string; readonly wgsl?: string }; readonly uniforms?: Readonly<Record<string, number | readonly number[]>>; readonly inputs?: readonly AuraPostPassInput[];
+export interface AuraCustomPostPass {
+  readonly previous?: Readonly<Record<string, NonNullable<AuraCustomPostPass["destination"]>>>;
+  readonly sceneDraw?: import("../agent-api/post/scenePass.js").ScenePassOptions;
+  readonly maskCost?: { readonly method: "texture"; readonly sceneDraws: 1; readonly fullscreenDraws: 1; readonly readsPerFragment: 1 };
+  /** Optional paired vertex programs, with main / vs_post entry points. */
+  readonly vertex?: { readonly glsl: string; readonly wgsl: string };
+  /** A caller-owned frame or history target. A resolver may return its replacement after resize. */
+  readonly destination?: import("@aura3d/rendering").RenderTarget | (() => import("@aura3d/rendering").RenderTarget);
+  readonly viewport?: { readonly x: number; readonly y: number; readonly width: number; readonly height: number };
+  readonly loadOp?: "load" | "clear";
+  readonly storeOp?: "store";
+  readonly name: string; readonly insertAt: PostInsertAt; readonly fragment: { readonly glsl: string; readonly wgsl?: string }; readonly uniforms?: Readonly<Record<string, number | readonly number[]>>; readonly inputs?: readonly AuraPostPassInput[];
   /** threejs-parity SH-03: ordering inside the chosen insertAt stage; omitted = registration order (today's behavior). */
   readonly order?: AuraPostPassOrder;
   /** threejs-parity SH-03: `false` keeps the pass registered but skips execution. */
@@ -185,6 +196,7 @@ export type AuraPostPassOutput = string | { readonly name: string; readonly form
  * const mask: AuraPostPassMask = { buffer: "near-objects", invert: true, opacity: 0.8 };
  */
 export interface AuraPostPassMask {
+  readonly reference?: number;
   /** A live texture whose red channel is the mask. */
   readonly texture?: AuraTextureRef;
   /** The `saveAs` name of an earlier pass whose red channel is the mask. */

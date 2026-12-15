@@ -40,7 +40,7 @@ function expression(root: Expression, stage: Stage, gpu: boolean): string {
     if (d.k === "builtin") {
       if (d.name === "time") return gpu ? "aura.u_lineTime" : "u_lineTime";
       if (d.name === "positionLocal" && stage !== "fragment") return "linePoint";
-      if (d.name === "uv") return typename("vec2") + "(lineArc, 0.0)";
+      if (d.name === "uv") return typename("vec2") + "(lineArc, lineEdge)";
       if (d.name === "vertexColor" && stage === "fragment") return gpu ? "color" : "v_lineColor";
     }
     if (d.k === "swizzle" && typeof d.comps === "string" && /^[xyzw]{1,4}$/.test(d.comps)) return "(" + visit(d.src) + ")." + d.comps;
@@ -80,14 +80,14 @@ function emit(graph: LineNodeGraph, gpu: boolean) {
   const mask = graph.alphaTest ?? 0;
   if (!(mask >= 0 && mask <= 1)) throw new Error("Line alphaTest requires a value in [0, 1]");
   const vertex = gpu ? `
-fn linePosition(linePoint: vec3f, lineArc: f32) -> vec3f { return ${position}; }
-fn lineDistance(linePoint: vec3f, lineArc: f32) -> f32 { return ${arc}; }
-fn lineWidth(linePoint: vec3f, lineArc: f32) -> f32 { return max(0.0, ${width}); }
+fn linePosition(linePoint: vec3f, lineArc: f32, lineEdge: f32) -> vec3f { return ${position}; }
+fn lineDistance(linePoint: vec3f, lineArc: f32, lineEdge: f32) -> f32 { return ${arc}; }
+fn lineWidth(linePoint: vec3f, lineArc: f32, lineEdge: f32) -> f32 { return max(0.0, ${width}); }
 ` : `
 uniform float u_lineTime;
-vec3 linePosition(vec3 linePoint, float lineArc) { return ${position}; }
-float lineDistance(vec3 linePoint, float lineArc) { return ${arc}; }
-float lineWidth(vec3 linePoint, float lineArc) { return max(0.0, ${width}); }
+vec3 linePosition(vec3 linePoint, float lineArc, float lineEdge) { return ${position}; }
+float lineDistance(vec3 linePoint, float lineArc, float lineEdge) { return ${arc}; }
+float lineWidth(vec3 linePoint, float lineArc, float lineEdge) { return max(0.0, ${width}); }
 `;
   const fragment = `
   ${gpu ? "let lineArc = distance" : "float lineArc = v_lineDistance"};
@@ -119,6 +119,15 @@ export function applyLineNodes(source: ShaderSources, program?: LineProgram): Sh
   if (!source.webgpu || !source.portableBindings) throw new Error("Line graph needs paired shader stages");
   const { gl, wg } = program;
   const vertex = (s: string, gpu: boolean) => {
+    // Geometry.screenSpaceLineSegments emits four indexed vertices per edge.
+    // Location 7 follows the three optional clipping varyings at 4..6.
+    if (gpu) {
+      s = replace(s, "struct LineOut {", "struct LineOut {\n  @location(7) @interpolate(flat) edgeIndex: f32,");
+      s = replace(s, "@vertex fn vs_main(", "@vertex fn vs_main(@builtin(vertex_index) vertexIndex: u32, ");
+      s = replace(s, "var out: LineOut;", "var out: LineOut;\n  let lineEdge = f32(vertexIndex / 4u);\n  out.edgeIndex = lineEdge;");
+    } else {
+      s = replace(s, "void main() {", "flat out float v_lineEdge;\nvoid main() {\n  float lineEdge = float(gl_VertexID / 4);\n  v_lineEdge = lineEdge;");
+    }
     const entry = gpu ? "@vertex fn vs_main(" : "void main() {";
     const start = gpu ? "lineStart" : "a_lineStart";
     const end = gpu ? "lineEnd" : "a_lineEnd";
@@ -140,23 +149,24 @@ export function applyLineNodes(source: ShaderSources, program?: LineProgram): Sh
     const vector = gpu ? "let" : "vec3";
     const cut = gpu ? "let t = mix(startT, endT, along);" : "float t = mix(startT, endT, along);";
     const interpolated = replace(expanded, cut, cut + `
-  ${scalar} nodeWidth = mix(lineWidth(${start}, rawStart), lineWidth(${end}, rawEnd), t);`);
+  ${scalar} nodeWidth = mix(lineWidth(${start}, rawStart, lineEdge), lineWidth(${end}, rawEnd, lineEdge), t);`);
     return replace(prefix, entry, (gpu ? wg.vertex : gl.vertex) + entry) + anchor + `
   ${scalar} rawStart = mix(${distance}, ${other}, along);
   ${scalar} rawEnd = mix(${other}, ${distance}, along);
-  ${vector} nodeStart = linePosition(${start}, rawStart);
-  ${vector} nodeEnd = linePosition(${end}, rawEnd);
-  ${vector} nodePoint = linePosition(${point}, ${distance});
-  ${scalar} nodeDistanceStart = lineDistance(${start}, rawStart);
-  ${scalar} nodeDistanceEnd = lineDistance(${end}, rawEnd);
+  ${vector} nodeStart = linePosition(${start}, rawStart, lineEdge);
+  ${vector} nodeEnd = linePosition(${end}, rawEnd, lineEdge);
+  ${vector} nodePoint = linePosition(${point}, ${distance}, lineEdge);
+  ${scalar} nodeDistanceStart = lineDistance(${start}, rawStart, lineEdge);
+  ${scalar} nodeDistanceEnd = lineDistance(${end}, rawEnd, lineEdge);
 ` + interpolated;
   };
   const g = "if (u_lineDashSize > 0.0)";
   const w = "if (aura.u_lineDashSize > 0.0)";
-  const fragment = replace(replace(source.fragment, "uniform vec4 u_baseColor;", "uniform vec4 u_baseColor;\nuniform float u_lineTime;"), g, gl.fragment + g)
-    .replace("outColor = u_baseColor * v_lineColor;", "outColor = lineResult;");
+  const fragment = replace(replace(source.fragment, "uniform vec4 u_baseColor;", "uniform vec4 u_baseColor;\nuniform float u_lineTime;\nflat in float v_lineEdge;"), g, "float lineEdge = v_lineEdge;\n" + gl.fragment + g)
+    .replace("outColor = u_baseColor * v_lineColor * vec4(1.0, 1.0, 1.0, coverage);", "outColor = lineResult * vec4(1.0, 1.0, 1.0, coverage);");
   const nativeFragment = replace(source.webgpu.fragment, w, wg.fragment + w)
-    .replace("return aura.u_baseColor * color;", "return lineResult;");
+    .replace("@fragment fn fs_main(", "@fragment fn fs_main(@location(7) @interpolate(flat) lineEdge: f32, ")
+    .replace("return aura.u_baseColor * color * vec4f(1.0, 1.0, 1.0, coverage);", "return lineResult * vec4f(1.0, 1.0, 1.0, coverage);");
   return {
     ...source, label: source.label + ":nodes",
     vertex: vertex(source.vertex, false), fragment,

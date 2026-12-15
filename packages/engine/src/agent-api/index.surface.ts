@@ -125,3 +125,6 @@ export { labels } from "./nodes/labels.js";
 export { lines, line, loop, segments, fat, computeLineDistances, normalizeLinePositions } from "./nodes/lines.js";
 export type { AuraLineOptions, AuraFatLineOptions, AuraLinePositionsInput } from "./nodes/lines.js";
 export { points } from "./nodes/points.js";
+
+export { strokePath, strokeSegments, wireframeStrokeGeometry, type AuraStrokeSource } from "./nodes/strokes.js";
+export type { AuraLineNodes } from "./nodes/lines.js";

@@ -162,7 +162,6 @@ export function validatedPostChainFields(options: Pick<AuraCustomPostPass, "save
       if (format !== undefined && format !== "rgba8" && format !== "rgba16f") fail(`post pass output "${name}" format must be rgba8 or rgba16f`);
       names.add(name);
     }
-    if (options.mask !== undefined) fail("a post pass with outputs cannot also have a mask");
     out.outputs = outputs;
   }
   if (options.saveAs !== undefined) {
@@ -215,7 +214,9 @@ export function lowerPostPassMask(pass: AuraCustomPostPass): AuraCustomPostPass 
   const mask: AuraPostPassMask | undefined = pass.mask;
   if (!mask) return pass;
   if (pass.fragment.wgsl) fail(`post pass "${pass.name}": a masked pass cannot carry an authored wgsl fragment`);
-  if (pass.outputs) fail(`post pass "${pass.name}": a pass with outputs cannot also have a mask`);
+  const extra = [...pass.fragment.glsl.matchAll(/layout\s*\(\s*location\s*=\s*([1-3])\s*\)\s*out\s+vec4\s+(\w+)\s*;/g)];
+  if (pass.outputs && pass.outputs.length !== extra.length) fail(`post pass "${pass.name}": mask requires declared outputs`);
+  if (mask.reference !== undefined && (!Number.isInteger(mask.reference) || mask.reference < 1 || mask.reference > 255)) fail("invalid mask reference");
   if (!MAIN.test(pass.fragment.glsl)) fail(`post pass "${pass.name}": a masked pass needs a void main()`);
   const glsl = `uniform sampler2D ${MASK_SAMPLER};
 uniform vec2 ${MASK_PARAMS};
@@ -223,8 +224,10 @@ ${pass.fragment.glsl.replace(MAIN, "void a3d_maskedMain()")}
 void main() {
   a3d_maskedMain();
   float a3d_m = texture(${MASK_SAMPLER}, v_uv).r;
+  ${mask.reference ? `a3d_m = 1.0 - step(0.5, abs(a3d_m * 255.0 - ${mask.reference}.0));` : ""}
   a3d_m = mix(a3d_m, 1.0 - a3d_m, ${MASK_PARAMS}.x);
   outColor = mix(texture(u_color, v_uv), outColor, clamp(a3d_m * ${MASK_PARAMS}.y, 0.0, 1.0));
+  ${extra.map(([, , name]) => `${name} = mix(texture(u_color, v_uv), ${name}, clamp(a3d_m * ${MASK_PARAMS}.y, 0.0, 1.0));`).join("\n  ")}
 }
 `;
   const { mask: _mask, ...rest } = pass;
@@ -408,8 +411,8 @@ export function createPostChainHandle(chain: AuraPostChain, addPass: (pass: Aura
     },
     setUniform(passName, key, value) {
       assertLive();
-      const valid = typeof value === "number" ? Number.isFinite(value) : Array.isArray(value) && value.length > 0 && value.length <= 4 && value.every(Number.isFinite);
-      if (!UNIFORM.test(key) || !valid) fail(`setUniform(${passName}, ${key}) expects a uniform name and a finite number or a 1 to 4 number array`);
+      const valid = typeof value === "number" ? Number.isFinite(value) : Array.isArray(value) && value.length > 0 && value.length <= 4096 && value.every(Number.isFinite);
+      if (!UNIFORM.test(key) || !valid) fail(`setUniform(${passName}, ${key}) expects a uniform name and a finite number or a 1–4096 number array`);
       find(passName).uniforms[key] = value;
     },
     setTexture(passName, key, texture) {

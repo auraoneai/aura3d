@@ -36,6 +36,7 @@ import {
   type TextureUpdateRegion
 } from "@aura3d/rendering";
 import { fetchBytes, AssetManager, EXRLoader, ImageLoader, LoadContext, redactAssetUrl, TextureLoader as AssetTextureLoader, type AssetHandle, type AuraEXRTextureData, type TextureDescriptorAsset } from "@aura3d/assets/browser";
+import { beginAppLoadingItem, resolveAppRequest } from "../loading/appLoading.js";
 import { assetEventScopeForApp, emitAppAssetError, emitAppAssetProgress, safeAssetError } from "../assetEvents.js";
 import type { WebGPUDevice } from "@aura3d/rendering/webgpu";
 import { flakeNormals, type FlakeOptions } from "./flakeNormals.js";
@@ -875,6 +876,19 @@ function textureFromNativeImage(asset: NativeImageTextureSource, limits?: Native
 /** Shared engine asset manager for `texture.load` (image + texture loaders). */
 let sharedTextureAssetManager: AssetManager | null = null;
 
+function textureProgress(options: AuraTextureLoadOptions, scope: ReturnType<typeof assetEventScopeForApp>, event: Parameters<typeof emitAppAssetProgress>[0]): void {
+  if (scope?.signal.aborted || options.signal?.aborted) return;
+  try {
+    options.onProgress?.({
+      ...event,
+      ...(event.url ? { url: redactAssetUrl(event.url) } : {}),
+      ...(event.item ? { item: redactAssetUrl(event.item) } : {})
+    });
+  } catch { /* Progress listeners do not own the load. */ }
+  if (scope) scope.emitProgress(event);
+  else emitAppAssetProgress(event);
+}
+
 function sharedTextureAssets(): AssetManager {
   if (!sharedTextureAssetManager) {
     sharedTextureAssetManager = new AssetManager();
@@ -1068,7 +1082,7 @@ export const texture = /* @__PURE__ */ lazyNamespace(() => ({
 
   /**
    * Load an admitted native image container into a caller-owned handle.
-   * The current route accepts bounded PVR texture assets and verifies the
+   * The current route accepts bounded PVR, DDS and KTX1 texture assets and verifies the
    * declared digest before decoding; unsupported variants fail explicitly.
    */
   async loadNativeAsset(asset: AuraAssetRef<"texture">, options: AuraNativeTextureLoadOptions = {}): Promise<TextureHandle> {
@@ -1250,10 +1264,12 @@ export const texture = /* @__PURE__ */ lazyNamespace(() => ({
     const eventScope = options.app ? assetEventScopeForApp(options.app) : undefined;
     // Never silently turn an explicitly owned request into a standalone one.
     if (options.app && !eventScope) throw textureOwnerClosed();
-    const signal = eventScope?.signal;
-    const progress: typeof emitAppAssetProgress = options.app
-      ? (event) => eventScope?.emitProgress(event)
-      : emitAppAssetProgress;
+    const rawUrl = url;
+    const resolved = resolveAppRequest(eventScope, url, options.request, options.signal);
+    url = resolved.url;
+    const { signal, request } = resolved;
+    const token = eventScope && beginAppLoadingItem(eventScope, url);
+    const progress: typeof emitAppAssetProgress = (event) => textureProgress(options, eventScope, event);
     const fail: typeof emitAppAssetError = options.app
       ? (event) => eventScope?.emitError(event)
       : emitAppAssetError;
@@ -1263,10 +1279,10 @@ export const texture = /* @__PURE__ */ lazyNamespace(() => ({
       // land as data textures — three's `EXRLoader` output shape (linear
       // HDR, flipY false, no mips).
       // Radiance `.hdr` URLs decode to a linear half-float data texture, three's `HDRLoader` output shape.
-      if (/\.hdr(?:[?#].*)?$/i.test(url)) {
+      if (/\.hdr(?:[?#].*)?$/i.test(rawUrl)) {
         const decoded = await awaitOwnedTextureWork(loadHdrTextureData(url, signal, (event) => progress({
           url, item: url, loaded: event.loaded, total: event.total ?? event.loaded
-        })), signal);
+        }), request), signal);
         ensureTextureOwnerActive(signal);
         const handle = new TextureHandle(new Texture({
           width: decoded.width,
@@ -1285,15 +1301,15 @@ export const texture = /* @__PURE__ */ lazyNamespace(() => ({
         }
         return handle;
       }
-      if (/\.exr(?:[?#].*)?$/i.test(url)) {
+      if (/\.exr(?:[?#].*)?$/i.test(rawUrl)) {
         const decoded = await awaitOwnedTextureWork(new EXRLoader().load({
-          url,
+          ...request, url,
           signal,
           onProgress: (event) => progress({
             url: event.url, item: event.url, loaded: event.loadedBytes,
             total: event.totalBytes ?? event.loadedBytes
           })
-        }, new LoadContext({ signal })), signal);
+        }, new LoadContext({ ...request, signal })), signal);
         ensureTextureOwnerActive(signal);
         const data = decoded.channels === 4 ? decoded.data : expandExrChannels(decoded);
         const handle = new TextureHandle(new Texture({
@@ -1315,7 +1331,7 @@ export const texture = /* @__PURE__ */ lazyNamespace(() => ({
       }
       const manager = sharedTextureAssets();
       const pending = manager.load<TextureDescriptorAsset>(url, {
-        type: "texture",
+        ...request, type: "texture",
         signal,
         onProgress: (event) => progress({
           url,
@@ -1354,10 +1370,14 @@ export const texture = /* @__PURE__ */ lazyNamespace(() => ({
         throw error;
       }
     } catch (error) {
+      token?.fail(error, signal?.aborted);
+      options.signal?.throwIfAborted();
       if (signal?.aborted) throw textureOwnerClosed();
       const safe = safeAssetError(error, url);
       fail({ url, error: safe, message: safe.message });
       throw safe;
+    } finally {
+      token?.done();
     }
   },
 
@@ -1365,7 +1385,7 @@ export const texture = /* @__PURE__ */ lazyNamespace(() => ({
    * Load six Radiance faces in +X, -X, +Y, -Y, +Z, -Z order.
    * The base level retains linear radiance. Rougher levels use GGX filtering.
    */
-  async loadHdrCube(urls: readonly string[], options: Pick<AuraTextureLoadOptions, "app" | "anisotropy"> & { readonly signal?: AbortSignal } = {}): Promise<TextureHandle> {
+  async loadHdrCube(urls: readonly string[], options: Pick<AuraTextureLoadOptions, "app" | "anisotropy" | "signal" | "request" | "onProgress"> = {}): Promise<TextureHandle> {
     if (!Array.isArray(urls) || urls.length !== 6 || CUBE_FACE_ORDER.some((_, index) => typeof urls[index] !== "string" || !urls[index]!.trim())) {
       throw new AuraRuntimeError("unsupported-texture", "texture.loadHdrCube requires six URLs in px, nx, py, ny, pz, nz order");
     }
@@ -1374,7 +1394,9 @@ export const texture = /* @__PURE__ */ lazyNamespace(() => ({
     const controller = new AbortController();
     const abort = () => controller.abort(options.signal?.reason);
     const signal = controller.signal;
-    let failedUrl = urls[0]!;
+    const resolvedFaces = urls.map((url) => resolveAppRequest(scope, url, options.request));
+    let failedUrl = resolvedFaces[0]!.url;
+    const token = scope && beginAppLoadingItem(scope, failedUrl);
     try {
       ensureTextureOwnerActive(scope?.signal);
       options.signal?.throwIfAborted();
@@ -1382,13 +1404,12 @@ export const texture = /* @__PURE__ */ lazyNamespace(() => ({
       options.signal?.addEventListener("abort", abort, { once: true });
       // Fetch bytes directly. No image leases or device textures are allocated before all faces validate.
       let faceSize = 0;
-      const faces = await Promise.all(urls.map(async (url, index) => {
+      const faces = await Promise.all(resolvedFaces.map(async ({ url, request }, index) => {
         try {
           const bytes = await fetchBytes(url, signal, ({ loaded, total }) => {
             const event = { url, item: url, loaded, total: total ?? loaded };
-            if (scope) scope.emitProgress(event);
-            else emitAppAssetProgress(event);
-          });
+            textureProgress(options, scope, event);
+          }, request);
           signal.throwIfAborted();
           const { width, height, rgbe } = parseProductionRadianceHDR(bytes);
           if (width !== height || (faceSize && width !== faceSize)) {
@@ -1422,6 +1443,7 @@ export const texture = /* @__PURE__ */ lazyNamespace(() => ({
         }))
       }), { anisotropy: options.anisotropy ?? 1, minFilter: levels.length > 1 ? "linear-mipmap-linear" : "linear" });
     } catch (error) {
+      token?.fail(error, Boolean(scope?.signal.aborted || options.signal?.aborted));
       if (scope?.signal.aborted) throw textureOwnerClosed();
       options.signal?.throwIfAborted();
       const safe = safeAssetError(signal.reason ?? error, failedUrl);
@@ -1430,6 +1452,7 @@ export const texture = /* @__PURE__ */ lazyNamespace(() => ({
       else emitAppAssetError(event);
       throw safe;
     } finally {
+      token?.done();
       scope?.signal.removeEventListener("abort", abort);
       options.signal?.removeEventListener("abort", abort);
     }
@@ -1453,17 +1476,20 @@ export const texture = /* @__PURE__ */ lazyNamespace(() => ({
     }
     const eventScope = options.app ? assetEventScopeForApp(options.app) : undefined;
     if (options.app && !eventScope) throw textureOwnerClosed();
-    const signal = eventScope?.signal;
-    const progress: typeof emitAppAssetProgress = options.app ? (event) => eventScope?.emitProgress(event) : emitAppAssetProgress;
+    const resolvedFaces = urls.map(url => resolveAppRequest(eventScope, url, options.request, options.signal));
+    const signal = resolvedFaces[0]!.signal;
+    const token = eventScope && beginAppLoadingItem(eventScope, resolvedFaces[0]!.url);
+    const progress: typeof emitAppAssetProgress = (event) => textureProgress(options, eventScope, event);
     const fail: typeof emitAppAssetError = options.app ? (event) => eventScope?.emitError(event) : emitAppAssetError;
     const manager = sharedTextureAssets();
     const releases: (() => Promise<void>)[] = [];
     const releaseAll = (): void => { for (const release of releases.splice(0)) void release().catch(() => { /* No subscriber remains. */ }); };
-    let failedUrl = urls[0]!;
+    let failedUrl = resolvedFaces[0]!.url;
     try {
       ensureTextureOwnerActive(signal);
       // Wait for all six so a failure cannot leave a face lease behind.
-      const settled = await Promise.allSettled(urls.map((url) => awaitOwnedTextureWork(manager.load<TextureDescriptorAsset>(url, {
+      const settled = await Promise.allSettled(resolvedFaces.map(async ({ url, request }) => awaitOwnedTextureWork(manager.load<TextureDescriptorAsset>(url, {
+        ...request,
         type: "texture",
         signal,
         onProgress: (event) => progress({ url, item: url, loaded: event.loadedBytes, total: event.totalBytes ?? event.loadedBytes })
@@ -1476,7 +1502,7 @@ export const texture = /* @__PURE__ */ lazyNamespace(() => ({
           faces.push(result.value.value.source);
         } else if (!failure) {
           failure = { reason: result.reason };
-          failedUrl = urls[index]!;
+          failedUrl = resolvedFaces[index]!.url;
         }
       });
       if (failure) throw failure.reason;
@@ -1488,10 +1514,13 @@ export const texture = /* @__PURE__ */ lazyNamespace(() => ({
         handle.dispose();
         throw textureOwnerClosed();
       }
+      token?.done();
       return handle;
     } catch (error) {
       releaseAll();
-      if (signal?.aborted) throw textureOwnerClosed();
+      token?.fail(error, Boolean(signal?.aborted));
+      if (eventScope?.signal.aborted) throw textureOwnerClosed();
+      options.signal?.throwIfAborted();
       const safe = safeAssetError(error, failedUrl);
       fail({ url: failedUrl, error: safe, message: safe.message });
       throw safe;

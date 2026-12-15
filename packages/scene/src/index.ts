@@ -27,3 +27,6 @@ export * from "./Scene.js";
 export * from "./SceneSerializer.js";
 export { MigrationArrayCamera, MigrationGroup, MigrationLayers, MigrationObject3D, MigrationOrthographicCamera, MigrationPerspectiveCamera, MigrationStereoCamera } from "./MigrationCamera.js";
 export * from "./SceneGeometry.js";
+export * from "./SceneInstances.js";
+
+export type { SceneEnvironmentSettings, SceneBackgroundSettings, SceneFogSettings } from "./SceneEnvironment.js";

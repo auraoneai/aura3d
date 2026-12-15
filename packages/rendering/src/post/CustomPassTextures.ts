@@ -31,7 +31,7 @@ export const customPassTextureSkipReason = (passId: string, name: string): strin
  * the reason is recorded on the frame's post diagnostics.
  */
 export function collectCustomPassTextures(
-  pass: Pick<PostPassDescriptor, "id" | "textures">,
+  pass: Pick<PostPassDescriptor, "id" | "textures"> & Partial<Pick<PostPassDescriptor, "fragment">>,
   frame: FrameContributorContext,
   token?: PostDiagnosticToken
 ): readonly CustomPassTexture[] | null {
@@ -41,7 +41,9 @@ export function collectCustomPassTextures(
   let failed = false;
   for (const [name, texture] of Object.entries(supplied)) {
     const reason = customPassTextureSkipReason(pass.id, name);
-    const usable = Boolean(texture) && !texture!.disposed && (texture!.dimension === "2d" || texture!.dimension === "3d")
+    const cube = pass.fragment?.glsl.matchAll(/\buniform\s+(?:(?:highp|lowp|mediump)\s+)?samplerCube\s+(\w+)/g);
+    const expectsCube = cube && [...cube].some(match => match[1] === name);
+    const usable = Boolean(texture) && !texture!.disposed && (expectsCube ? texture!.dimension === "cube" : texture!.dimension === "2d" || texture!.dimension === "3d")
       && out.length < MAX_CUSTOM_PASS_TEXTURES;
     if (!usable) {
       recordPostSkipped(reason, token);
@@ -141,6 +143,20 @@ export function setCustomPassGlUniform(gl: WebGL2RenderingContext, program: WebG
   const values = typeof value === "number" ? [value] : value;
   const type = activeUniformTypes(gl, program).get(name);
   const x = values[0] ?? 0, y = values[1] ?? 0, z = values[2] ?? 0, w = values[3] ?? 0;
+  if (type !== undefined) {
+    if (type === gl.FLOAT_MAT2) return gl.uniformMatrix2fv(location, false, new Float32Array(values));
+    if (type === gl.FLOAT_MAT3) return gl.uniformMatrix3fv(location, false, new Float32Array(values));
+    if (type === gl.FLOAT_MAT4) return gl.uniformMatrix4fv(location, false, new Float32Array(values));
+    if (type === gl.FLOAT && values.length > 1) return gl.uniform1fv(location, new Float32Array(values));
+    if (type === gl.FLOAT_VEC2 && values.length > 2) return gl.uniform2fv(location, new Float32Array(values));
+    if (type === gl.FLOAT_VEC3 && values.length > 3) return gl.uniform3fv(location, new Float32Array(values));
+    if (type === gl.FLOAT_VEC4 && values.length > 4) return gl.uniform4fv(location, new Float32Array(values));
+    if ((type === gl.INT || type === gl.BOOL) && values.length > 1) return gl.uniform1iv(location, new Int32Array(values));
+    if (type === gl.INT_VEC2 && values.length > 2) return gl.uniform2iv(location, new Int32Array(values));
+    if (type === gl.INT_VEC3 && values.length > 3) return gl.uniform3iv(location, new Int32Array(values));
+    if (type === gl.INT_VEC4 && values.length > 4) return gl.uniform4iv(location, new Int32Array(values));
+    if (type === gl.UNSIGNED_INT && values.length > 1) return gl.uniform1uiv(location, new Uint32Array(values));
+  }
   switch (type) {
     case gl.INT: case gl.BOOL: gl.uniform1i(location, x); return;
     case gl.INT_VEC2: case gl.BOOL_VEC2: gl.uniform2i(location, x, y); return;

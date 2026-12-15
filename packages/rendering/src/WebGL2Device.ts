@@ -1,3 +1,5 @@
+import { cellScale, COLOR_CELLS_GLSL } from "./post/ColorCells";
+import { stereoUniforms, type StereoComposite, STEREO_GLSL } from "./post/StereoComposite";
 import { FIRST_SHARED_UNIFORM, MAX_SHARED_UNIFORMS } from "./UniformsGroup";
 import { temporalAccumulationWeight } from "./TemporalMath";
 import { isSsrTarget } from "./post/SsrMaterialGuides";
@@ -1952,6 +1954,32 @@ export class WebGL2Device implements RenderDevice {
     this.host.probe.writeRenderTargetPixels(target, pixels);
   }
 
+  compositeStereo(left: RenderTarget, right: RenderTarget, output: RenderTarget, options: StereoComposite): void {
+    this.host.lifecycle.assertAlive();
+    const l = this.requireTransferTarget(left), r = this.requireTransferTarget(right), dest = this.requireTransferTarget(output);
+    const uniforms = stereoUniforms(l, r, dest, options);
+    const { post, gl } = this.host;
+    const key = "a3d.stereo.composite";
+    let program = post.ldrPostprocessPrograms.get(key);
+    if (!program) {
+      program = post.createFullscreenProgram(STEREO_GLSL, key);
+      post.ldrPostprocessPrograms.set(key, program);
+    }
+    const state = post.prepareFullscreenPresentation(dest.framebuffer, dest.width, dest.height);
+    try {
+      gl.useProgram(program);
+      gl.bindVertexArray(post.ensurePresentationVertexArray());
+      post.bindFullscreenTexture(0, l.colorHandle);
+      post.bindFullscreenTexture(1, r.colorHandle);
+      gl.uniform1i(gl.getUniformLocation(program, "leftEye"), 0);
+      gl.uniform1i(gl.getUniformLocation(program, "rightEye"), 1);
+      gl.uniform4fv(gl.getUniformLocation(program, "u[0]"), uniforms);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    } finally {
+      post.restoreFullscreenPresentationState(state, dest.width, dest.height);
+    }
+  }
+
   presentRenderTarget(source: RenderTarget): void {
     this.host.post.presentRenderTarget(source);
   }
@@ -3864,6 +3892,12 @@ export class WebGL2Device implements RenderDevice {
   }
 
   async copyRenderTarget(options: RenderResourceCopyOptions): Promise<void> {
+    // Allow cancellation before issuing the atomic GL blit.
+    await Promise.resolve();
+    this.copyRenderTargetSync(options);
+  }
+
+  copyRenderTargetSync(options: RenderResourceCopyOptions): void {
     this.host.lifecycle.assertAlive();
     throwIfWebGLResourceTransferAborted(options.signal);
     const source = this.requireTransferTarget(transferLayer(this.requireTransferTarget(options.source), options.sourceLayer));
@@ -3882,12 +3916,6 @@ export class WebGL2Device implements RenderDevice {
       throw new RenderDeviceError("WebGL2 copies require a single-sample destination and resolve only multisampled color", "INVALID_RESOURCE_COPY");
     }
     validateRenderAttachmentAccess([read], [write]);
-    // Give an already scheduled abort a chance before issuing the atomic GL blit.
-    await Promise.resolve();
-    throwIfWebGLResourceTransferAborted(options.signal);
-    this.host.lifecycle.assertAlive();
-    this.requireTransferTarget(source);
-    this.requireTransferTarget(destination);
 
     const gl = this.gl;
     const previousRead = gl.getParameter(gl.READ_FRAMEBUFFER_BINDING) as WebGLFramebuffer | null;
@@ -3929,6 +3957,30 @@ export class WebGL2Device implements RenderDevice {
       throw new RenderDeviceError("Resolve requires multisampled color source and single-sampled destination", "INVALID_RESOURCE_RESOLVE");
     }
     await this.copyRenderTarget(options);
+  }
+
+  async reduceColorCells(source: RenderTarget, destination: RenderTarget): Promise<void> {
+    const scale = cellScale(source, destination);
+    this.host.lifecycle.assertAlive();
+    const input = this.requireTransferTarget(source), dest = this.requireTransferTarget(destination);
+    const { post, gl } = this.host;
+    const key = "a3d.color-cells";
+    let program = post.ldrPostprocessPrograms.get(key);
+    if (!program) {
+      program = post.createFullscreenProgram(COLOR_CELLS_GLSL, key);
+      post.ldrPostprocessPrograms.set(key, program);
+    }
+    const state = post.prepareFullscreenPresentation(dest.framebuffer, dest.width, dest.height);
+    try {
+      gl.useProgram(program);
+      gl.bindVertexArray(post.ensurePresentationVertexArray());
+      post.bindFullscreenTexture(0, input.colorHandle);
+      gl.uniform1i(gl.getUniformLocation(program, "u_color"), 0);
+      gl.uniform1i(gl.getUniformLocation(program, "u_scale"), scale);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    } finally {
+      post.restoreFullscreenPresentationState(state, dest.width, dest.height);
+    }
   }
 
   async readRenderTarget(options: RenderResourceReadbackOptions): Promise<Uint8Array> {

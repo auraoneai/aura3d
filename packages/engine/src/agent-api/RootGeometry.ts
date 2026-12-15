@@ -98,6 +98,14 @@ export interface AuraCustomVertexAttributeSpec {
  * const node = geometry.custom(tile, { material: material.pbr({ color: "#8a9a5b" }) });
  */
 export interface AuraCustomGeometrySpec {
+  /** Source intervals in a static merge. Draw offsets count indices when indexed, otherwise vertices. */
+  readonly sourceParts?: readonly {
+    readonly sourceId: string | number;
+    readonly start: number;
+    readonly count: number;
+    readonly vertexStart: number;
+    readonly vertexCount: number;
+  }[];
   /** Marks the object as a custom geometry spec. */
   readonly kind: "aura-custom-geometry";
   /**
@@ -405,7 +413,7 @@ function readVec2Attribute(value: AuraVec2Attribute | undefined, label: string):
 // Unknown top-level fields can be vertex streams. Deindexing would otherwise
 // retain their old layout and merging would silently discard them.
 const SUPPORTED_GEOMETRY_FIELDS: ReadonlySet<string> = new Set([
-  "kind", "positions", "normals", "tangents", "uvs", "uv1s", "colors", "indices", "attributes",
+  "kind", "sourceParts", "positions", "normals", "tangents", "uvs", "uv1s", "colors", "indices", "attributes",
   "bounds", "groups", "drawRange", "morphTargets", "topology", "dynamic"
 ]);
 

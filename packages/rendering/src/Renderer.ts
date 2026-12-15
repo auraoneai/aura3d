@@ -1459,7 +1459,7 @@ export class Renderer {
     // Probe faces are radiance captures with their own standard projection.
     applyFrameDepthConvention(this.device, "standard");
     if (!options.skyOnly) sceneFromSource(source)?.updateWorldTransforms();
-    const items = (options.skyOnly ? [] : collectRenderItems(source, vp)).filter((item) => !item.environmentCube);
+    const items = (options.skyOnly ? [] : collectRenderItemsWithDiagnostics(source, vp, undefined, false, undefined, this).items).filter((item) => !item.environmentCube);
     const frameCamera = prd07View ? prd07ProbeCamera(vp) : null;
     const probeSky = options.sky ? (this.probeSkyPass ??= new SkyBackgroundPass(this.device)) : null;
     if (probeSky && options.sky) {
@@ -2753,6 +2753,13 @@ export class Renderer {
     }
     validateNativeDofRoute(postprocess!, pipeline, this.viewScopeId);
     const flags = rendererQrFlags(device);
+    // Each subview renders to its own full-size color/depth pair before composition.
+    // Its final viewport and scissor apply only at composition, outside the DoF kernel.
+    if (this.renderingViews && options.explicitTarget && this.rasterViewportIsFull() && !options.deferred
+      && device.canPresentNativeDepthOfField?.() === true && device.presentLdrPostprocess && postprocess!.execution !== "cpu-deterministic") {
+      this.nativeDofRoute = "scene";
+      return undefined;
+    }
     // The general scene route needs only the native post chain and a full single view.
     if (device.canPresentNativeDepthOfField?.() === true && device.presentLdrPostprocess && postprocess!.execution !== "cpu-deterministic"
       && !this.renderingViews && !this.pendingViewState && this.rasterViewportIsFull() && !options.explicitTarget && !options.deferred
@@ -3394,7 +3401,7 @@ export class Renderer {
       readonly generation?: number;
       readonly depthConvention?: DepthConvention;
       getNativeRenderSurface?(target: RenderTarget | null): { readonly view: unknown; readonly width: number; readonly height: number; readonly format: string; readonly generation: number; readonly sampleCount: number };
-      getNativeDeferredSurface?: unknown;
+      getNativeDeferredSurface?(target: RenderTarget): NativeDeferredAttachments & { readonly generation: number };
       markNativeRenderSurfaceWritten?(target: RenderTarget | null): void;
       hasNativeSurfaceViewOverride?(target: RenderTarget | null): boolean;
     };
@@ -3402,7 +3409,14 @@ export class Renderer {
     if (this.device.kind !== "webgpu" || !native.nativeGpuDevice || !native.getNativeRenderSurface || !native.markNativeRenderSurfaceWritten || !native.hasNativeSurfaceViewOverride) return fallback("a native WebGPU device and frame surface are required");
     if (views) return fallback("multiple views require the full forward renderer");
     if (isRendererInput(input) && (input.sorting || input.loadOps)) return fallback("view sorting or load operations require forward rendering");
-    if (isRendererInput(input) && (input.viewport || input.scissor)) return fallback("viewport or scissor requires the full forward renderer");
+    if (isRendererInput(input) && (input.viewport || input.scissor)) {
+      // An explicit full-canvas view with default clears has the same raster
+      // state as an omitted view. Keep partial or retained views on forward.
+      const full = (rect?: RendererRect) => !rect || (rect.x === 0 && rect.y === 0 &&
+        rect.width === this.width && rect.height === this.height);
+      if (requested === "deferred" || input.target || collectRenderTarget(input.source) ||
+          !full(input.viewport) || !full(input.scissor)) return fallback("viewport or scissor requires the full forward renderer");
+    }
     const normalized = normalizeRendererInput(input, camera);
     const source = normalized.source;
     if (!(source instanceof Scene) && !isIterable(source) && ADVANCED_LIGHTING_PREPARE_FRAME in source) return fallback("advanced lighting requires the full forward renderer");
@@ -3446,7 +3460,11 @@ export class Renderer {
     const shadow = collectRendererShadowOptions(source);
     if (collectPostprocess(source)) return fallback("postprocessing requires the full forward renderer");
     if (collectForwardShadowMap(source) || (shadow && shadow.enabled !== false)) return fallback("shadows require the full forward renderer");
-    if (explicitTarget) return fallback("offscreen targets require the full forward renderer until native depth attachments are shared");
+    if (explicitTarget && (requested === "deferred" || typeof native.getNativeDeferredSurface !== "function" ||
+        (explicitTarget.sampleCount ?? 1) !== 1 || explicitTarget.depthOnly || (explicitTarget.colorTextures?.length ?? 1) !== 1 ||
+        (explicitTarget.dimension ?? "2d") !== "2d" || !["rgba16f", "rgba32f"].includes(explicitTarget.colorTexture.format))) {
+      return fallback("offscreen native drawing requires a single-sample HDR color and depth target");
+    }
     if (collectEnvironmentBackground(source) || collectEnvironmentFog(source) || (!(source instanceof Scene) && !isIterable(source) && source.environmentLighting)) return fallback("the environment requires the full forward renderer");
     const sourceOptions = !(source instanceof Scene) && !isIterable(source) ? source : undefined;
     const opaqueNative = requested === "meshlet" || requested === "visibility";
@@ -3521,8 +3539,17 @@ export class Renderer {
     let incompatible: string | undefined;
     try {
       let surface: ReturnType<NonNullable<typeof native.getNativeRenderSurface>>;
+      let deferredAttachments: NativeDeferredAttachments | undefined;
       try {
-        surface = native.getNativeRenderSurface(target);
+        if (target) {
+          // Offscreen color and depth must be updated by the same submission.
+          // Explicit load operations were excluded before collecting geometry.
+          const lease = native.getNativeDeferredSurface!(target);
+          deferredAttachments = { ...lease, loadOp: "clear", clearColor: this.clearColor,
+            submit: (commands, reads) => lease.submit(commands, reads) };
+          surface = { view: lease.colorView, width: lease.width, height: lease.height, format: lease.colorFormat,
+            sampleCount: lease.sampleCount, generation: lease.generation };
+        } else surface = native.getNativeRenderSurface(null);
         if (native.hasNativeSurfaceViewOverride(target)) return fallback("a retained viewport or scissor requires the full forward renderer", fallbackInput);
         if (surface.width !== width || surface.height !== height || surface.sampleCount !== 1) return fallback("native surface dimensions or sample count are incompatible", fallbackInput);
         const key = `${requested}:${surface.generation}:${surface.format}:${surface.width}x${surface.height}`;
@@ -3535,12 +3562,13 @@ export class Renderer {
           this.nativeDrawingPipeline = { key, generation: surface.generation, pipeline };
         }
       } catch (error) {
-        if (error instanceof RenderDeviceError && (error.code.startsWith("NATIVE_DRAW_") || error.code === "WEBGPU_SURFACE_UNAVAILABLE" || error.code === "WEBGPU_SURFACE_MULTISAMPLED")) return fallback(error.message, fallbackInput);
+        if (error instanceof RenderDeviceError && (error.code.startsWith("NATIVE_DRAW_") || error.code === "WEBGPU_SURFACE_UNAVAILABLE" || error.code === "WEBGPU_DEFERRED_SURFACE_UNAVAILABLE" || error.code === "WEBGPU_SURFACE_MULTISAMPLED")) return fallback(error.message, fallbackInput);
         throw error;
       }
       try {
         if (!lightsUnchanged()) return fallback("lights or renderer-owned batching require the full forward renderer", fallbackInput);
-        submission = this.nativeDrawingPipeline!.pipeline.render({ scene, viewProjection: resolved?.viewProjectionMatrix ?? identityMat4(), surface, clearColor: this.clearColor });
+        submission = this.nativeDrawingPipeline!.pipeline.render({ scene, viewProjection: resolved?.viewProjectionMatrix ?? identityMat4(), surface, clearColor: this.clearColor,
+          ...(deferredAttachments ? { deferredAttachments } : {}) });
       } catch (error) {
         // These capability errors are raised before queue submission by the
         // native pipelines. Other failures may occur after submission and must
@@ -3548,7 +3576,7 @@ export class Renderer {
         if (error instanceof RenderDeviceError && (error.code === "NATIVE_DRAW_CAPABILITY_UNAVAILABLE" || error.code === "NATIVE_DRAW_INVALID_INPUT")) incompatible = error.message;
         else throw error;
       }
-      if (submission) native.markNativeRenderSurfaceWritten(target);
+      if (submission && !deferredAttachments) native.markNativeRenderSurfaceWritten(target);
     } finally {
       try { this.device.endFrame(); } finally { this.finishProjectedSpotFrame(); }
     }
@@ -3708,7 +3736,7 @@ export class Renderer {
     };
     if (!native.nativeGpuDevice || !native.getNativeDeferredSurface || !native.getNativeDeferredProbe || !native.hasNativeSurfaceViewOverride) return this.deferredFrameFallback("deferred borrowed attachments and probe support are unavailable");
     if (!target || (!postprocess && !qrOutput) || target.width !== this.width || target.height !== this.height || (target.colorTexture.format !== "rgba16f" && target.colorTexture.format !== "rgba32f") || (target.sampleCount !== 1 && target.sampleCount !== 4)) return this.deferredFrameFallback("a full-size HDR target with one or four samples is required");
-    if (this.drawingPathOptions.mode === "visibility" && (target.sampleCount !== 1 || target.colorTexture.format !== "rgba16f")) return this.deferredFrameFallback("physical visibility requires a single-sample rgba16f target");
+    if (this.drawingPathOptions.mode === "visibility" && target.sampleCount !== 1) return this.deferredFrameFallback("physical visibility requires a single-sample rgba16f target");
     if (native.depthConvention?.mode && native.depthConvention.mode !== "standard") return this.deferredFrameFallback("nonstandard depth requires the full forward renderer");
     if (postprocess?.temporal || postprocess?.execution === "cpu-deterministic") return this.deferredFrameFallback("temporal or CPU postprocessing requires the full forward renderer");
     if (fog || shadow || background) return this.deferredFrameFallback("fog, shadows or an environment background require the full forward renderer");
@@ -3980,16 +4008,6 @@ export class Renderer {
     if (this.outputOptions.alphaMode === "straight" || this.outputOptions.alphaMode === "premultiplied" || preservingViewPost) {
       throw new RenderDeviceError("OUTPUT_ALPHA_MODE_UNAVAILABLE: multi-view composition does not establish an output alpha policy", "OUTPUT_ALPHA_MODE_UNAVAILABLE");
     }
-    // Native WebGPU depth of field owns a single full-view frame (coverage
-    // attachment, sealed participants). Refuse it for multiview before any
-    // view target is drawn, with a stable code, instead of failing mid-frame.
-    const nativeDofView = views.findIndex((view) => {
-      const post = view.postprocess === undefined || view.postprocess === true ? sourcePost : view.postprocess;
-      return post !== false && post !== undefined && typeof post === "object" && nativeWebGPUDofRequested(this.device, post);
-    });
-    if (nativeDofView >= 0) {
-      throw new RenderDeviceError("NATIVE_DOF_MULTIVIEW_UNSUPPORTED: native WebGPU depth of field renders a single full view; disable dof for multiview views", "NATIVE_DOF_MULTIVIEW_UNSUPPORTED", { view: views[nativeDofView]?.id ?? nativeDofView });
-    }
     const output = collectRenderTarget(input.source);
     validateExplicitRenderTarget(output);
     const width = output?.width ?? this.width;
@@ -4008,6 +4026,11 @@ export class Renderer {
       // previous camera update. Check all views before any target is drawn.
       sceneFromSource(input.source)?.updateWorldTransforms();
       const resolved = this.assertSupportedCameraDepth(resolveCamera(input.source, view.camera, view.viewport, { allowSceneCamera: true }));
+      const post = view.postprocess === undefined || view.postprocess === true ? sourcePost : view.postprocess;
+      if (post && typeof post === "object" && nativeWebGPUDofRequested(this.device, post)
+        && (!resolved?.projectionMetadata || !resolved.projectionMatrix || !resolved.viewMatrix)) {
+        throw new RenderDeviceError("Native multiview depth of field requires projection metadata and independent view and projection matrices.", "NATIVE_DOF_MULTIVIEW_UNSUPPORTED", { view: id });
+      }
       cameras.push({ resolved: snapshotResolvedViewCamera(resolved) });
     });
     const authoredFrame = this.pendingAuthoredFrame;
@@ -7824,7 +7847,7 @@ function collectRenderItemsWithDiagnostics(
   camera?: Camera,
   keepCulledShadowCasters = false,
   cameraLayerMask?: number,
-  batchCacheKey?: object,
+  batchCacheKey?: Renderer,
   prepareAdvancedItems?: (items: readonly RenderItem[]) => readonly RenderItem[],
   batchFlags?: QrFlags,
   batchDevice?: RenderDevice,
@@ -7846,7 +7869,7 @@ function collectRenderItemsWithDiagnostics(
   }
   if (source instanceof Scene) {
     const cullingFrustum = skipFrustumCulling ? undefined : cameraFrustum ?? camera?.frustum.clone();
-    const items = collectSceneRenderItems(source, {}, cameraViewProjection, skipFrustumCulling ? undefined : camera, diagnostics, culledShadowCasters, cameraLayerMask ?? camera?.layerMask, cullingFrustum);
+    const items = collectSceneRenderItems(source, {}, cameraViewProjection, skipFrustumCulling ? undefined : camera, diagnostics, culledShadowCasters, cameraLayerMask ?? camera?.layerMask, cullingFrustum, batchCacheKey, camera);
     return { items, logicalItems: items, diagnostics, culledShadowCasters: culledShadowCasters ?? [], mergedIdentities: false, ...(cullingFrustum ? { cullingFrustum } : {}) };
   }
   const items: RenderItem[] = [];
@@ -7862,7 +7885,7 @@ function collectRenderItemsWithDiagnostics(
   if (source.scene) {
     if (prepareAdvancedItems) throw new RenderDeviceError("Advanced lighting requires explicit source items", "ADVANCED_LIGHTING_SOURCE_UNSUPPORTED");
     cullingFrustum = frameFrustum;
-    const sceneItems = collectSceneRenderItems(source.scene, source, cameraViewProjection, skipFrustumCulling || source.frustumCulling === false ? undefined : camera, diagnostics, culledShadowCasters, cameraLayerMask ?? camera?.layerMask, cullingFrustum);
+    const sceneItems = collectSceneRenderItems(source.scene, source, cameraViewProjection, skipFrustumCulling || source.frustumCulling === false ? undefined : camera, diagnostics, culledShadowCasters, cameraLayerMask ?? camera?.layerMask, cullingFrustum, batchCacheKey, camera);
     items.push(...sceneItems);
     logicalItems.push(...sceneItems);
   }
@@ -7937,7 +7960,9 @@ function collectSceneRenderItems(
   diagnostics?: RenderCollectionDiagnostics,
   culledShadowCasters?: RenderItem[],
   explicitCameraLayerMask?: number,
-  cameraFrustum?: Frustum
+  cameraFrustum?: Frustum,
+  renderer?: Renderer,
+  drawCamera?: Camera
 ): readonly RenderItem[] {
   scene.updateWorldTransforms();
   const renderables = scene.collectRenderables();
@@ -7990,7 +8015,15 @@ function collectSceneRenderItems(
     if (culled && diagnostics) diagnostics.culledObjects += 1;
     if (culled && !culledShadowCasters) continue;
     if (!culled && diagnostics) diagnostics.visibleObjects += 1;
-    (culled ? culledShadowCasters! : items).push({
+    const drawHooks = node.onBeforeRender || node.onAfterRender || node.onBeforeShadow || node.onAfterShadow;
+    const groups = drawHooks && geometry.groups?.length ? geometry.groups : [null];
+    for (const group of groups) {
+      const start = geometry.drawRange?.start ?? 0;
+      const end = Math.min(geometry.indexBuffer?.count ?? geometry.vertexBuffer.vertexCount, start + (geometry.drawRange?.count ?? Infinity));
+      if (drawHooks && (end <= start || (group && Math.min(end, group.start + group.count) <= Math.max(start, group.start)))) continue;
+      const context = { renderer: renderer ?? null, camera: drawCamera ?? null, object: node, group };
+      (culled ? culledShadowCasters! : items).push({
+      ...(group ? { drawRange: { start: group.start, count: group.count } } : {}),
       geometry,
       material,
       temporalObjectKey: node,
@@ -8004,19 +8037,18 @@ function collectSceneRenderItems(
       userData: node.userData,
       // A node with only an after-render hook still gets a before-render function: that field is what
       // marks an item as a callback item for every batching and replay fast path.
-      ...(node.onBeforeRender || node.onAfterRender
-        ? { onBeforeRender: () => node.onBeforeRender?.(undefined, node) }
-        : {}),
-      ...(node.onAfterRender
-        ? { onAfterRender: () => node.onAfterRender!(undefined, node) }
-        : {}),
+      ...(drawHooks ? { onBeforeRender: () => node.onBeforeRender?.(context.renderer, node, { ...context, pass: "color" }) } : {}),
+      ...(node.onAfterRender ? { onAfterRender: () => node.onAfterRender?.(context.renderer, node, { ...context, pass: "color" }) } : {}),
+      ...(node.onBeforeShadow ? { onBeforeShadow: () => node.onBeforeShadow?.(context.renderer, node, { ...context, pass: "shadow" }) } : {}),
+      ...(node.onAfterShadow ? { onAfterShadow: () => node.onAfterShadow?.(context.renderer, node, { ...context, pass: "shadow" }) } : {}),
       normalMatrix: normalMatrixFromModel(modelMatrix),
       modelViewProjectionMatrix: multiplyMat4(cameraViewProjection ?? identityMat4(), modelMatrix),
       ...(renderable.skinning ? { skinning: renderable.skinning } : {}),
       ...(renderable.instanceTransforms ? { instanceTransforms: renderable.instanceTransforms } : {}),
       ...(renderable.instanceColors ? { instanceColors: renderable.instanceColors } : {}),
       ...(morphTargets && renderable.morphWeights.length > 0 ? { morphTargets, morphWeights: renderable.morphWeights } : {})
-    } as TemporalRenderItem);
+      } as TemporalRenderItem);
+    }
   }
   return items;
 }

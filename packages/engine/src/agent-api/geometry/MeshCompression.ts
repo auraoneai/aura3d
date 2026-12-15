@@ -1,3 +1,4 @@
+import { geometryUploadLayout } from "./GeometryUtilities.js";
 import { normalizeGeometryAttributes, validateGeometryMetadata } from "../RootGeometry.js";
 import type { AuraCustomGeometrySpec } from "../RootGeometry.js";
 
@@ -62,7 +63,7 @@ export interface AuraQuantizedStream {
 
 /** Name of a geometry field that `quantizeAuraGeometry` copies without quantizing. */
 export type AuraGeometryUncompressedField =
-  "colors" | "tangents" | "attributes" | "morphTargets" | "groups" | "drawRange" | "topology" | "bounds" | "dynamic";
+  "colors" | "tangents" | "attributes" | "morphTargets" | "sourceParts" | "groups" | "drawRange" | "topology" | "bounds" | "dynamic";
 
 /**
  * A geometry whose positions, normals and UVs are stored as 16-bit integers, as produced by
@@ -91,7 +92,14 @@ export interface AuraQuantizedGeometry {
   /** Names of the fields held in `passthrough`, so a caller can see what was not made smaller. */
   readonly uncompressedFields: readonly AuraGeometryUncompressedField[];
   /** Logical bytes: float32 vertex streams and 32-bit indices before, typed storage after. */
-  readonly bytes: { readonly before: number; readonly after: number };
+  readonly bytes: {
+    readonly before: number;
+    readonly after: number;
+    /** Packed streams and indices only, identical to after. */
+    readonly packed: number;
+    /** Full decoded staging layout including padding, custom channels and morphs. Excludes driver overhead. */
+    readonly totalUpload: number;
+  };
 }
 
 const HARD_MAX_VERTICES = 1_048_576;
@@ -164,9 +172,10 @@ function copyPassthrough(spec: AuraCustomGeometrySpec): { passthrough: AuraQuant
   keep("attributes", spec.attributes === undefined ? undefined : Object.fromEntries(Object.entries(spec.attributes).map(([name, attribute]) => [name, { ...attribute, data: copyArray(attribute.data) }])));
   keep("morphTargets", spec.morphTargets?.map((target) => {
     const copy: Record<string, unknown> = { ...target };
-    for (const key of ["positions", "normals", "tangents"] as const) if (target[key] !== undefined) copy[key] = copyArray(target[key]);
+    for (const key of ["positions", "normals", "tangents", "colors"] as const) if (target[key] !== undefined) copy[key] = copyArray(target[key]);
     return copy;
   }));
+  keep("sourceParts", spec.sourceParts?.map((part) => ({ ...part })));
   keep("groups", spec.groups?.map((group) => ({ ...group })));
   keep("drawRange", spec.drawRange === undefined ? undefined : { ...spec.drawRange });
   keep("topology", spec.topology);
@@ -220,7 +229,7 @@ export function quantizeAuraGeometry(spec: AuraCustomGeometrySpec, options: Aura
   return {
     kind: "aura-quantized-geometry", version: 1, vertexCount, positions,
     ...(normals ? { normals } : {}), ...(uvs ? { uvs } : {}), ...(uv1s ? { uv1s } : {}), ...(indices ? { indices } : {}),
-    passthrough, uncompressedFields: fields, bytes: { before, after }
+    passthrough, uncompressedFields: fields, bytes: { before, after, packed: after, totalUpload: geometryUploadLayout(spec, normalized).totalBytes }
   };
 }
 

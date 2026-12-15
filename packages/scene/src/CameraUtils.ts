@@ -1,7 +1,7 @@
 import { ValidationError } from "@aura3d/core";
 import { Quaternion, Matrix4 } from "@aura3d/math";
-import { frustumMat4, type Vec3 } from "./MathTypes.js";
-import { PerspectiveCamera, type PerspectiveViewBounds } from "./PerspectiveCamera.js";
+import type { Vec3 } from "./MathTypes.js";
+import { PerspectiveCamera } from "./PerspectiveCamera.js";
 
 const sub = (a: Readonly<Vec3>, b: Readonly<Vec3>): Vec3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const dot = (a: Readonly<Vec3>, b: Readonly<Vec3>): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
@@ -17,23 +17,7 @@ function unit(v: Readonly<Vec3>, what: string): Vec3 {
  * matrix when the camera matrices are recomputed, for example after the camera moves.
  * @internal
  */
-export class CornerFramedPerspectiveCamera extends PerspectiveCamera {
-  /** Left, right, bottom and top of the near-plane window, in camera space. */
-  framedWindow: readonly [number, number, number, number] | undefined;
-
-  override computeProjectionMatrix(): ReturnType<PerspectiveCamera["computeProjectionMatrix"]> {
-    const window = this.framedWindow;
-    if (!window) return super.computeProjectionMatrix();
-    return frustumMat4(window[0], window[1], window[2], window[3], this.near, this.far, this.depth);
-  }
-
-  override getViewBounds(distance: number): PerspectiveViewBounds {
-    const window = this.framedWindow;
-    if (!window || !Number.isFinite(distance)) return super.getViewBounds(distance);
-    const scale = distance / this.near;
-    return { min: [window[0] * scale, window[2] * scale], max: [window[1] * scale, window[3] * scale] };
-  }
-}
+export class CornerFramedPerspectiveCamera extends PerspectiveCamera {}
 
 /** Controls clipping and field-of-view metadata independently of the off-axis framing. */
 export interface FrameCornersOptions {
@@ -61,7 +45,7 @@ export function createCornerFramedCamera(options: { readonly near?: number; read
  * turned to face the rectangle squarely and gets an off-axis projection, so the rectangle's edges
  * land on the edges of the picture. Use it for portals, mirrors and screens that show a view.
  *
- * `camera` must come from {@link createCornerFramedCamera}. Use `{ estimateViewFrustum: true }`
+ * Any PerspectiveCamera can be framed. Use `{ estimateViewFrustum: true }`
  * to update the authored FOV while keeping the near plane. Use `{ clipToRectangle: true }`
  * to move the near plane onto the rectangle. A legacy boolean `true` still clips to the rectangle.
  *
@@ -80,8 +64,8 @@ export function frameCorners(
   topLeftCorner: Readonly<Vec3>,
   options: boolean | FrameCornersOptions = false
 ): void {
-  if (!(camera instanceof CornerFramedPerspectiveCamera)) {
-    throw new ValidationError("CAMERA_FRAME_CORNERS", "frameCorners: the camera must be created with createCornerFramedCamera().");
+  if (!(camera instanceof PerspectiveCamera)) {
+    throw new ValidationError("CAMERA_FRAME_CORNERS", "frameCorners: a PerspectiveCamera is required.");
   }
   for (const corner of [bottomLeftCorner, bottomRightCorner, topLeftCorner]) {
     if (corner.length !== 3 || !corner.every(Number.isFinite)) {

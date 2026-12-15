@@ -135,4 +135,6 @@ export interface RenderItem {
    * (a no-op is enough), which is the field the draw fast paths test.
    */
   readonly onAfterRender?: (item: RenderItem) => void;
+  readonly onBeforeShadow?: (item: RenderItem) => void;
+  readonly onAfterShadow?: (item: RenderItem) => void;
 }

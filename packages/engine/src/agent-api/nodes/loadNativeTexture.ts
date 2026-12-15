@@ -6,7 +6,7 @@ import {
   type AssetLoadProgress,
   type AssetRequestOptions
 } from "@aura3d/assets/browser";
-import type { AssetTransportTracker, ImageFormatLoader, NativeImageAsset } from "@aura3d/assets/importers";
+import type { AssetTransportTracker, ImageFormatLoader, NativeImageAsset, NativeImageParser, NativeBlockFormat } from "@aura3d/assets/importers";
 import { assetEventScopeForApp, type AuraAppAssetEventScope } from "../assetEvents.js";
 import type { AuraApp, AuraAssetRef } from "./types.js";
 
@@ -17,6 +17,10 @@ const MAX_MIP_LEVELS = 32;
 
 /** Bounded transport and decoding options for a typed native texture asset. */
 export interface AuraNativeTextureLoadOptions {
+  /** Register independent mip parsers per request, without changing other apps or in-flight assets. */
+  readonly parsers?: Readonly<Partial<Record<"dds" | "ktx1" | "pvr", NativeImageParser>>>;
+  /** Enabled device features. Without capabilities, decode BC to RGBA and reject GPU-only formats. */
+  readonly compressedTextureCapabilities?: { readonly s3tc: boolean; readonly s3tcSrgb: boolean; readonly etc2: boolean };
   /** Request cancellation is independent of the caller and app signals. */
   readonly request?: AssetRequestOptions & { readonly signal?: AbortSignal };
   readonly signal?: AbortSignal;
@@ -96,9 +100,18 @@ function snapshotNativeTextureRequest(
   eventScope?: AuraAppAssetEventScope
 ) {
   if (!asset || asset.kind !== "aura-asset-ref" || asset.type !== "texture" || typeof asset.id !== "string" || !asset.id ||
-      typeof asset.url !== "string" || !asset.url || typeof asset.format !== "string" || asset.format.replace(/^\./, "").toLowerCase() !== "pvr") {
-    throw new TypeError("texture.loadNativeAsset requires a typed PVR texture asset");
+      typeof asset.url !== "string" || !asset.url || typeof asset.format !== "string") {
+    throw new TypeError("texture.loadNativeAsset requires a typed PVR, DDS or KTX1 texture asset");
   }
+  const extension = asset.format.replace(/^\./, "").toLowerCase();
+  const format = extension === "ktx" ? "ktx1" : extension;
+  if (format !== "dds" && format !== "ktx1" && format !== "pvr") throw new TypeError("texture.loadNativeAsset requires a typed PVR, DDS or KTX1 texture asset");
+  const parser = options.parsers?.[format];
+  if (parser !== undefined && typeof parser !== "function") throw new TypeError("Invalid native image parser");
+  const capabilities = options.compressedTextureCapabilities;
+  const gpuFormats: NativeBlockFormat[] = [];
+  if (capabilities?.s3tc && capabilities.s3tcSrgb) gpuFormats.push("bc1", "bc1-rgb", "bc3");
+  if (capabilities?.etc2) gpuFormats.push("etc2-rgb", "etc2-rgba");
   const url = asset.url;
   const assetId = asset.id;
   const requestOptions = options.request;
@@ -136,6 +149,7 @@ function snapshotNativeTextureRequest(
     maxBytes: Math.min(fileLimit, assetMax ?? fileLimit, callerMax ?? fileLimit)
   });
   return {
+    format: format as "dds" | "pvr" | "ktx1", parser, gpuFormats: Object.freeze(gpuFormats),
     url, assetId, request, signal: options.signal, requestSignal: requestOptions?.signal,
     onProgress: options.onProgress, eventScope, fileLimit, maxPixels, maxDecodedBytes, maxMipLevels
   };
@@ -327,19 +341,18 @@ async function executeNativeTextureLoad<T extends { dispose(): void }>(
 ): Promise<T> {
   throwIfAborted(signal);
   const manager = new AssetManager();
-  // No compressed GPU capabilities are assumed: the loader decodes the BC
-  // formats for which it has a CPU path and rejects formats needing a device.
-  manager.register(new Loader("pvr", {
+  manager.register(new Loader(input.format, {
+    gpuFormats: input.gpuFormats,
     maxFileBytes: input.fileLimit,
     maxPixels: input.maxPixels,
     maxDecodedBytes: input.maxDecodedBytes,
     maxMipLevels: input.maxMipLevels,
     transportTracker: tracker
-  }));
+  }, input.parser));
   const acquisition = await manager.load<NativeImageAsset>(input.url, {
     ...input.request,
-    type: "pvr",
-    format: "pvr",
+    type: input.format,
+    format: input.format,
     signal,
     onProgress,
     transportTracker: tracker
@@ -349,7 +362,15 @@ async function executeNativeTextureLoad<T extends { dispose(): void }>(
   let failure: unknown;
   try {
     throwIfAborted(signal);
-    texture = makeTexture(acquisition.value, { maxDecodedBytes: input.maxDecodedBytes });
+    const image = acquisition.value;
+    if (image.format !== input.format || image.width * image.height > input.maxPixels || image.levels.length > input.maxMipLevels) {
+      throw new RangeError("Native parser returned a mismatched format or oversized mip chain");
+    }
+    const encoding = image.levels[0]?.encoding;
+    if (encoding && encoding !== "rgba8" && encoding !== "rgba16" && encoding !== "rgba32f" && !input.gpuFormats.includes(encoding)) {
+      throw new Error(`Unsupported native texture target: ${encoding}`);
+    }
+    texture = makeTexture(image, { maxDecodedBytes: input.maxDecodedBytes });
     throwIfAborted(signal);
   } catch (error) {
     failed = true;

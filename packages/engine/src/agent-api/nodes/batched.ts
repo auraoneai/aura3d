@@ -297,6 +297,7 @@ function resolveSortCamera(node: AuraBatchedNode, ctx: SceneCompileContext, node
   if (ctxCam) {
     return {
       ...ctxCam,
+      ...(node.frustumCulled === false ? { viewProjectionMatrix: undefined } : {}),
       nodeWorldMatrix: nodeModel,
       transparent: ctxCam.transparent ?? transparent
     };
@@ -412,12 +413,14 @@ function emitBatchedItems(
   if (sortCamera?.position && state.lodLevels.length > 0) {
     state.updateLodForCamera(sortCamera.position, nodeModel);
   }
-  const orderedSlots = state.orderedLiveSlots(sortCamera);
-  if (orderedSlots.length === 0) {
-    return { mode, geometries: state.geometryCount, instances: 0, draws: 0, ...(fallbackReason ? { fallbackReason } : {}) };
-  }
-
   if (mode === "instanced") {
+    // Native capture performs its own sort. A user sorter must run just once.
+    const orderedSlots = state.orderedLiveSlots(sortCamera);
+    // Keep adjacent runs when order is observable. Global regrouping of A/B/A
+    // would otherwise submit A/A/B, changing alpha compositing.
+    const preserveOrder = state.sortObjects && (sortCamera?.transparent || state.customSort !== null);
+    let previousKey: string | undefined;
+    let run = 0;
     // One item per (geometry, morph-weight-signature) bucket; unmorphed instances stay single-draw.
     const buckets = new Map<string, { readonly gid: number; readonly weights: readonly number[] | undefined; readonly slots: number[] }>();
     for (const slot of orderedSlots) {
@@ -428,7 +431,10 @@ function emitBatchedItems(
       const activeWeights = targetCount > 0 && rawWeights && rawWeights.some((w) => w !== 0)
         ? Array.from({ length: targetCount }, (_, i) => rawWeights[i] ?? 0)
         : undefined;
-      const key = activeWeights ? `${gid}:${activeWeights.join(",")}` : String(gid);
+      const signature = activeWeights ? `${gid}:${activeWeights.join(",")}` : String(gid);
+      if (preserveOrder && previousKey !== signature) run++;
+      previousKey = signature;
+      const key = preserveOrder ? String(run) : signature;
       let bucket = buckets.get(key);
       if (!bucket) {
         bucket = { gid, weights: activeWeights, slots: [] };
@@ -459,6 +465,9 @@ function emitBatchedItems(
         ...(materialClipping ? { materialClipping } : {}),
         ...(morphTargets && weights ? { morphTargets, morphWeights: weights } : {}),
         modelMatrix: nodeModel,
+        renderOrder: node.renderOrder,
+        frustumCulled: node.frustumCulled ?? state.perObjectFrustumCulled,
+        layerMask: node.layers,
         instanceTransforms: transforms,
         instanceColors: colors,
         castShadow: (node as { castShadow?: boolean }).castShadow ?? true

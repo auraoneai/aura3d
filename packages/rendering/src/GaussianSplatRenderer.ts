@@ -1,3 +1,4 @@
+import { gaussianRotationAxes } from "./GaussianSplatUtils.js";
 import type { RenderBuffer, RenderDevice, RenderShaderProgram, ShaderSources } from "./RenderDevice";
 import { VertexFormat } from "./VertexFormat";
 import { sortGaussianSplatOrderOnGpu, type GaussianSplatGpuSort } from "./webgpu/GaussianSplatGpuOrder";
@@ -537,13 +538,8 @@ export class GaussianSplatRenderer {
       if (cw <= 1e-8 || this.data.opacities[n]! <= this.opacityCutoff) continue;
       const nx = cx / cw, ny = cy / cw, nz = cz / cw;
       if (nz < -1 || nz > 1) continue;
-      const qlen = Math.hypot(this.data.rotations[rot]!, this.data.rotations[rot + 1]!, this.data.rotations[rot + 2]!, this.data.rotations[rot + 3]!);
-      const qx = this.data.rotations[rot]! / qlen, qy = this.data.rotations[rot + 1]! / qlen, qz = this.data.rotations[rot + 2]! / qlen, qw = this.data.rotations[rot + 3]! / qlen;
-      const axes = [
-        [1 - 2 * (qy * qy + qz * qz), 2 * (qx * qy + qz * qw), 2 * (qx * qz - qy * qw)],
-        [2 * (qx * qy - qz * qw), 1 - 2 * (qx * qx + qz * qz), 2 * (qy * qz + qx * qw)],
-        [2 * (qx * qz + qy * qw), 2 * (qy * qz - qx * qw), 1 - 2 * (qx * qx + qy * qy)]
-      ];
+      const axes = gaussianRotationAxes(this.data.rotations[rot]!, this.data.rotations[rot + 1]!,
+        this.data.rotations[rot + 2]!, this.data.rotations[rot + 3]!);
       const jx = [0, 1, 2].map((j) => (transform[j * 4]! * cw - cx * transform[j * 4 + 3]!) / (cw * cw) * width / 2);
       const jy = [0, 1, 2].map((j) => (transform[j * 4 + 1]! * cw - cy * transform[j * 4 + 3]!) / (cw * cw) * height / 2);
       let xx = 0, xy = 0, yy = 0;

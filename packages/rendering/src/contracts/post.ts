@@ -26,6 +26,13 @@ export interface PostPassDescriptor extends RegistryEntry {
    * its named `AuraPostPassOrder` slots onto numbers before registering.
    */
   readonly order?: number;
+  /** Optional paired vertex programs, with main / vs_post entry points. */
+  readonly vertex?: { readonly glsl: string; readonly wgsl: string };
+  /** A caller-owned frame or history target. A resolver may return its replacement after resize. */
+  readonly destination?: import("../RenderDevice").RenderTarget | (() => import("../RenderDevice").RenderTarget);
+  readonly viewport?: { readonly x: number; readonly y: number; readonly width: number; readonly height: number };
+  readonly loadOp?: "load" | "clear";
+  readonly storeOp?: "store";
   readonly gpuOnly: true;                      // CPU passes are rejected: POSTPROCESS_PASS_NOT_GPU:<id>
   /**
    * App-supplied textures, keyed by the sampler uniform that reads each one (`uniform sampler2D u_noise;` or

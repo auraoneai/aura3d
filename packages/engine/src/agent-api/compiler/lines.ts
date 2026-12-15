@@ -356,6 +356,8 @@ function vertexColorsGeometry(positions: readonly AuraVec3[], colors: readonly s
 
 /** Polyline → segment pairs; `"loop"` appends the closing edge (last → first). */
 interface LineSegment {
+  readonly startDistance?: number;
+  readonly endDistance?: number;
   readonly start: AuraVec3;
   readonly end: AuraVec3;
   readonly startColor?: readonly [number, number, number, number];
@@ -364,6 +366,7 @@ interface LineSegment {
 
 type LineColor = readonly [number, number, number, number];
 interface LineData {
+  readonly distances?: readonly number[];
   readonly positions: readonly AuraVec3[];
   readonly colors?: readonly LineColor[];
   readonly indices?: readonly number[];
@@ -380,6 +383,7 @@ function segmentsForData(data: LineData, mode: AuraLineNode["line"], label: stri
   if (positions.length !== 0 && positions.length < (mode === "loop" ? 3 : 2)) throw new Error(`${label} has too few points`);
   if (mode === "segments" && positions.length % 2) throw new Error(`${label} requires an even number of points`);
   return lineSegmentPairs(mode, positions.length).map(([start, end]) => ({
+    ...(data.distances ? { startDistance: data.distances[order[start]!]!, endDistance: data.distances[order[end]!]! } : {}),
     start: positions[start]!,
     end: positions[end]!,
     ...(colors ? { startColor: colors[start]!, endColor: colors[end]! } : {})
@@ -433,13 +437,16 @@ function applyLineUpdates(data: LineData, updates: readonly PendingLineAttribute
       target[update.offset + Math.floor(i / width)]![i % width] = value;
     }
   }
-  return { positions, ...(colors ? { colors } : {}), ...(data.indices ? { indices: data.indices } : {}) };
+  return { positions, distances: data.distances, ...(colors ? { colors } : {}), ...(data.indices ? { indices: data.indices } : {}) };
 }
 
 /** Dash distances follow the transformed line, including non-uniform scale. */
 function withWorldDistances(segments: readonly LineSegment[], matrix: Float32Array): (LineSegment & { startDistance: number; endDistance: number })[] {
   let distance = 0;
   return segments.map((segment) => {
+    if (segment.startDistance !== undefined && segment.endDistance !== undefined) {
+      return { ...segment, startDistance: segment.startDistance, endDistance: segment.endDistance };
+    }
     const x = segment.end[0] - segment.start[0];
     const y = segment.end[1] - segment.start[1];
     const z = segment.end[2] - segment.start[2];
@@ -513,7 +520,7 @@ function lineMaterial(node: AuraLineNode, ctx: SceneCompileContext, segmentsList
   const rgba = materialRgba(node.material, [1, 1, 1, 1]);
   const hasColorAlpha = segmentsList.some((segment) => (segment.startColor?.[3] ?? 1) < 1 || (segment.endColor?.[3] ?? 1) < 1);
   const renderState = overlayRenderState(node.material, transparentRenderState(node.material, lineGraphBlends(node) || hasColorAlpha || rgba[3] < 1));
-  if (width !== undefined || dashed || node.nodes) {
+  if (width !== undefined || dashed || node.nodes || node.alphaToCoverage) {
     return new ScreenSpaceLineMaterial({
       fog: node.material?.fog,
       ...(node.nodes ? { nodes: node.nodes } : {}),
@@ -522,6 +529,7 @@ function lineMaterial(node: AuraLineNode, ctx: SceneCompileContext, segmentsList
       resolution: [Math.max(1, mountCanvas(ctx).width ?? 1), Math.max(1, mountCanvas(ctx).height ?? 1)],
       pixelRatio: canvasDpr(ctx),
       dashSize: dashed ? (node.dashSize ?? 1) : 0, gapSize: dashed ? (node.gapSize ?? 0) : 0,
+      dashScale: node.dashScale, alphaToCoverage: node.alphaToCoverage ?? node.material?.alphaToCoverage,
       dashOffset: node.dashOffset ?? 0, renderState: fullRenderState(renderState)
     });
   }
@@ -584,7 +592,10 @@ function compileLineRecord(node: AuraLineNode, ctx: SceneCompileContext, initial
   const label = `l6.line.${runtimeIdOf(node)}`;
   const positions = normalizeLinePositions(node.positions, 2, `line node "${label}"`);
   if (node.colors && node.colors.length !== positions.length) throw new Error(`${label} colors must match positions length`);
-  const data = initial ?? { positions, ...(node.colors ? { colors: node.colors.map(parseAuraColor) } : {}) };
+  if (node.linearColors && node.linearColors.length !== positions.length) throw new Error(`${label} linearColors must match positions length`);
+  if (node.explicitDistances && node.distances?.length !== positions.length) throw new Error(`${label} distances must match positions length`);
+  const data = initial ?? { positions, colors: node.linearColors ?? node.colors?.map(parseAuraColor),
+    distances: node.explicitDistances ? node.distances : undefined };
   const segmentsList = segmentsForData(data, node.line, label);
   validateLineDashOptions(style, label);
   validateLineStrokeOptions(style, label);
@@ -593,7 +604,7 @@ function compileLineRecord(node: AuraLineNode, ctx: SceneCompileContext, initial
     normalizeLinePositions(node.controls, 2, label).length !== data.positions.length)) {
     throw new Error("lines.conditional requires thin segment pairs with matching control points");
   }
-  if (expandedLineWidth(style) !== undefined || dashed || style.nodes) {
+  if (expandedLineWidth(style) !== undefined || dashed || style.nodes || style.alphaToCoverage) {
     const initialMatrix = modelMatrixFor(node, undefined);
     const geometry = Geometry.screenSpaceLineSegments(withWorldDistances(segmentsList, initialMatrix));
     const record = makeRecord(geometry, lineMaterial(style, ctx, segmentsList, label), "fat", label, segmentsList, initialMatrix);

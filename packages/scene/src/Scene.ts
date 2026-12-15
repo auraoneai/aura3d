@@ -1,3 +1,4 @@
+import { updateEnvironment, validatedFog, type SceneBackgroundSettings, type SceneEnvironmentSettings, type SceneFogSettings } from "./SceneEnvironment.js";
 import { ValidationError } from "@aura3d/core";
 import { Camera } from "./Camera.js";
 import { DirectionalLight } from "./DirectionalLight.js";
@@ -42,12 +43,40 @@ export class Scene {
   private readonly pendingDisposal = new Set<SceneNode>();
   private disposing = false;
 
+  private lighting?: SceneEnvironmentSettings;
+  private backdrop?: SceneBackgroundSettings;
+  private fogOverride?: SceneFogSettings | false;
+
+  get environment(): SceneEnvironmentSettings | undefined { return this.lighting; }
+  get background(): SceneBackgroundSettings | undefined { return this.backdrop; }
+  get fog(): SceneFogSettings | false | undefined { return this.fogOverride; }
+
+  /** Patch only the IBL controls. Pass null to resume the render source defaults. */
+  setEnvironment(settings: SceneEnvironmentSettings | null): this {
+    this.lighting = settings === null ? undefined : updateEnvironment(this.lighting, settings);
+    return this;
+  }
+
+  /** Patch the visible sky independently of environment lighting. */
+  setBackground(settings: SceneBackgroundSettings | null): this {
+    this.backdrop = settings === null ? undefined : updateEnvironment(this.backdrop, settings);
+    return this;
+  }
+
+  setFog(settings: SceneFogSettings | false | null): this {
+    this.fogOverride = settings === null ? undefined : settings === false ? false : validatedFog(settings);
+    return this;
+  }
+
   clone(): Scene {
     const metadata = this.metadata.toJSON();
     const registered = this.getRegisteredNodes();
     const sourceRoot = this.root;
     const roots = sceneForestRoots(sourceRoot, registered);
     const scene = new Scene();
+    scene.lighting = this.lighting;
+    scene.backdrop = this.backdrop;
+    scene.fogOverride = this.fogOverride;
     const references = new Map<object, unknown>([[this, scene], [this.metadata, scene.metadata]]);
     const nodes = SceneNode.cloneForest(roots, true, metadataNodeIds(metadata), references);
     const after = this.getRegisteredNodes();

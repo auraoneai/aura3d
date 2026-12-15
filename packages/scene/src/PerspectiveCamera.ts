@@ -62,6 +62,8 @@ export interface PerspectiveViewBounds {
  * ```
  */
 export class PerspectiveCamera extends Camera {
+  /** @internal Off-axis near-plane bounds [left, right, bottom, top] supplied by frameCorners or a stereo rig. */
+  framedWindow?: readonly [number, number, number, number];
   private authoredFovYRadians: number;
   aspect: number;
   near: number;
@@ -158,6 +160,11 @@ export class PerspectiveCamera extends Camera {
   }
 
   private viewWindow(distance: number, fovYRadians: number, aspect: number): [number, number, number, number] {
+    if (this.framedWindow) {
+      const [left, right, bottom, top] = this.framedWindow;
+      const scale = distance / this.near;
+      return [left * scale, right * scale, bottom * scale, top * scale];
+    }
     if (this.filmOffsetMode !== "film" && this.filmOffsetMode !== "frustum") {
       throw new ValidationError("CAMERA_FILM", "Perspective film offset mode must be 'film' or 'frustum'.");
     }

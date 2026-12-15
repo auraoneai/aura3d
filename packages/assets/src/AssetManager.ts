@@ -21,6 +21,8 @@ import { isNonRetryableAssetError, type AssetTransportTracker } from "./LoaderFe
  * reason that a retry could fix.
  */
 export interface AssetManagerOptions extends AssetRequestOptions {
+  /** Share live handles and flights only with managers using this cache and identical loader instances. */
+  readonly cacheScope?: AssetCache;
   readonly baseUrl?: string;
   readonly retries?: number;
   readonly retryDelayMs?: number;
@@ -34,6 +36,8 @@ export interface AssetManagerOptions extends AssetRequestOptions {
  * this caller's wait, and `onProgress` receives byte counts.
  */
 export interface AssetLoadOptions extends AssetRequestOptions {
+  /** Skip reuse and admission for this acquisition without changing the HTTP cache policy. */
+  readonly bypassCache?: boolean;
   readonly type?: string;
   readonly format?: AssetLoadRequest["format"];
   readonly signal?: AbortSignal;
@@ -63,6 +67,29 @@ interface Flight {
   holdReleased: boolean;
 }
 
+// The cache is also the lifetime of its opaque identity table, generation
+// counters and dependency graph. No global URL or credential registry.
+class AssetScope {
+  /** Which live handle ids depend on which, as recorded when each load finished. */
+  readonly dependencies = new AssetDependencyGraph();
+
+  readonly flights = new Map<string, Flight>();
+  readonly pendingDependencies = new AssetDependencyGraph();
+  // The cache exposes only opaque IDs, never URLs, tokens, or request headers.
+  readonly identityKeys = new Map<string, string>();
+  readonly keyIdentities = new Map<string, string>();
+  readonly keyNodes = new Map<string, string>();
+  // Registry entries can be unregistered and replaced while existing handles
+  // are still live. A loader's type is not its identity: a replacement may
+  // decode the same URL differently and must not inherit the former cache.
+  readonly loaderIds = new WeakMap<object, number>();
+  nextId = 1;
+  nextKey = 1;
+  nextLoaderId = 1;
+
+}
+const scopes = new WeakMap<AssetCache, AssetScope>();
+
 /**
  * Loads assets through registered loaders and hands back reference-counted {@link AssetHandle}s. Loads of the
  * same URL with the same loader, format and request policy share one in-flight request and one cached handle,
@@ -83,30 +110,18 @@ export class AssetManager {
   /** The loaders this manager can choose from. */
   readonly registry = new AssetRegistry();
   /** Settled and in-flight handles, keyed by opaque request identities. */
-  readonly cache = new AssetCache();
-  /** Which live handle ids depend on which, as recorded when each load finished. */
-  readonly dependencies = new AssetDependencyGraph();
-
+  readonly cache: AssetCache;
+  private readonly scope: AssetScope;
+  get dependencies(): AssetDependencyGraph { return this.scope.dependencies; }
   private readonly baseUrl: string;
   private readonly requestDefaults: AssetRequestOptions;
   private readonly defaultRetries: number;
   private readonly defaultRetryDelayMs: number;
   private readonly maxDependencyDepth: number;
-  private readonly flights = new Map<string, Flight>();
-  private readonly pendingDependencies = new AssetDependencyGraph();
-  // The cache exposes only opaque IDs, never URLs, tokens, or request headers.
-  private readonly identityKeys = new Map<string, string>();
-  private readonly keyIdentities = new Map<string, string>();
-  private readonly keyNodes = new Map<string, string>();
-  // Registry entries can be unregistered and replaced while existing handles
-  // are still live. A loader's type is not its identity: a replacement may
-  // decode the same URL differently and must not inherit the former cache.
-  private readonly loaderIds = new WeakMap<AssetLoader, number>();
-  private nextId = 1;
-  private nextKey = 1;
-  private nextLoaderId = 1;
-
   constructor(options: AssetManagerOptions = {}) {
+    this.cache = options.cacheScope ?? new AssetCache();
+    this.scope = scopes.get(this.cache) ?? new AssetScope();
+    scopes.set(this.cache, this.scope);
     this.baseUrl = options.baseUrl ?? "";
     this.requestDefaults = mergeAssetRequestOptions({}, options);
     this.defaultRetries = normalizeRetries(options.retries ?? 0);
@@ -189,12 +204,19 @@ export class AssetManager {
       loaderId, options.format ?? null, fingerprintAssetIdentityText(resolvedUrl),
       requestIdentity.policyKey ?? null
     ]);
-    const key = this.keyFor(JSON.stringify([loaderId, options.format ?? null, requestIdentity.key, retries, retryDelayMs]), node);
+    // A loader may dispatch to any other registered decoder. Sharing across
+    // differing registries would let the first caller pick both decoders.
+    const registry = this.registry.list().map(type => this.loaderId(this.registry.get(type)));
+    const key = this.keyFor(JSON.stringify([
+      loaderId, options.format ?? null, requestIdentity.key, retries, retryDelayMs,
+      registry, fingerprintAssetIdentityText(this.baseUrl), this.maxDependencyDepth, this.defaultRetries, this.defaultRetryDelayMs,
+      tracker ? this.loaderId(tracker) : null, options.bypassCache ? this.scope.nextKey : null
+    ]), node);
     const parentKey = options.dependencyKeys?.at(-1);
     // If secure request hashing is unavailable every request gets a fresh
     // cache key. Compare cycle identities as well so disabling sharing cannot
     // turn an actual cycle into unbounded recursive loading.
-    if (options.dependencyKeys?.some((ancestor) => this.keyNodes.get(ancestor) === node)) {
+    if (options.dependencyKeys?.some((ancestor) => this.scope.keyNodes.get(ancestor) === node)) {
       this.forgetKeyIfUnused(key);
       throw new AssetLoadError("Asset dependency cycle detected", resolvedUrl, context.dependencyChain);
     }
@@ -203,7 +225,7 @@ export class AssetManager {
       try {
         // This wait graph detects cycles between independently started roots,
         // before either caller can await the other's shared in-flight promise.
-        this.pendingDependencies.addDependency(parentKey, key);
+        this.scope.pendingDependencies.addDependency(parentKey, key);
       } catch (error) {
         this.forgetKeyIfUnused(key);
         throw new AssetLoadError("Asset dependency cycle detected", resolvedUrl, context.dependencyChain, error);
@@ -214,11 +236,11 @@ export class AssetManager {
       const cached = this.cache.get<T>(key);
       if (cached) return cached.retain();
 
-      let flight = this.flights.get(key);
+      let flight = this.scope.flights.get(key);
       // cache.clear() invalidates old generations without taking ownership
       // away from subscribers already awaiting them.
       if (flight && this.cache.getInFlight(key) !== flight.promise) {
-        this.flights.delete(key);
+        this.scope.flights.delete(key);
         flight = undefined;
       }
       if (!flight) {
@@ -242,26 +264,26 @@ export class AssetManager {
         ));
         createdFlight = { controller, promise, subscribers, settled: false, holdReleased: false };
         flight = createdFlight;
-        this.flights.set(key, createdFlight);
+        this.scope.flights.set(key, createdFlight);
         this.cache.setInFlight(key, promise, { cacheResolved: false });
         promise.then((handle) => {
           createdFlight.settled = true;
           const admitted = this.cache.getInFlight(key) === promise;
           this.cache.deleteInFlight(key, promise);
-          if (this.flights.get(key) === createdFlight) {
-            this.flights.delete(key);
-            if (admitted && requestIdentity.reusable && createdFlight.subscribers.size > 0) this.cache.set(key, handle);
+          if (this.scope.flights.get(key) === createdFlight) {
+            this.scope.flights.delete(key);
+            if (admitted && !options.bypassCache && requestIdentity.reusable && createdFlight.subscribers.size > 0) this.cache.set(key, handle);
           }
           this.releaseFlightHoldWhenDone(key, createdFlight, handle);
         }, () => {
           createdFlight.settled = true;
-          if (this.flights.get(key) === createdFlight) this.flights.delete(key);
+          if (this.scope.flights.get(key) === createdFlight) this.scope.flights.delete(key);
           this.forgetKeyIfUnused(key);
         });
       }
       return await this.subscribe<T>(flight, key, context, resolvedUrl, options.onProgress);
     } finally {
-      if (parentKey) this.pendingDependencies.removeDependency(parentKey, key);
+      if (parentKey) this.scope.pendingDependencies.removeDependency(parentKey, key);
     }
   }
 
@@ -314,7 +336,7 @@ export class AssetManager {
         acceptingDependencies = false;
         let handle: AssetHandle<T>;
         handle = new AssetHandle<T>({
-          id: `asset-${this.nextId++}`,
+          id: `asset-${this.scope.nextId++}`,
           url: request.url,
           type: loader.type,
           value,
@@ -383,7 +405,7 @@ export class AssetManager {
         flight.subscribers.delete(subscriber);
         if (flight.subscribers.size === 0 && !flight.settled) {
           // Later callers start a new generation instead of joining a cancelled job.
-          if (this.flights.get(key) === flight) this.flights.delete(key);
+          if (this.scope.flights.get(key) === flight) this.scope.flights.delete(key);
           this.cache.deleteInFlight(key, flight.promise);
           flight.controller.abort(context.signal?.reason);
         }
@@ -422,31 +444,31 @@ export class AssetManager {
   }
 
   private keyFor(identity: string, node: string): string {
-    let key = this.identityKeys.get(identity);
+    let key = this.scope.identityKeys.get(identity);
     if (!key) {
-      key = this.cache[issueAssetCacheKey](`asset-cache-${this.nextKey++}`);
-      this.identityKeys.set(identity, key);
-      this.keyIdentities.set(key, identity);
-      this.keyNodes.set(key, node);
+      key = this.cache[issueAssetCacheKey](`asset-cache-${this.scope.nextKey++}`);
+      this.scope.identityKeys.set(identity, key);
+      this.scope.keyIdentities.set(key, identity);
+      this.scope.keyNodes.set(key, node);
     }
     return key;
   }
 
-  private loaderId(loader: AssetLoader): number {
-    let id = this.loaderIds.get(loader);
+  private loaderId(loader: object): number {
+    let id = this.scope.loaderIds.get(loader);
     if (id === undefined) {
-      id = this.nextLoaderId++;
-      this.loaderIds.set(loader, id);
+      id = this.scope.nextLoaderId++;
+      this.scope.loaderIds.set(loader, id);
     }
     return id;
   }
 
   private forgetKeyIfUnused(key: string): void {
-    if (this.cache.has(key) || this.flights.has(key)) return;
-    const identity = this.keyIdentities.get(key);
-    if (identity !== undefined && this.identityKeys.get(identity) === key) this.identityKeys.delete(identity);
-    this.keyIdentities.delete(key);
-    this.keyNodes.delete(key);
+    if (this.cache.has(key) || this.scope.flights.has(key)) return;
+    const identity = this.scope.keyIdentities.get(key);
+    if (identity !== undefined && this.scope.identityKeys.get(identity) === key) this.scope.identityKeys.delete(identity);
+    this.scope.keyIdentities.delete(key);
+    this.scope.keyNodes.delete(key);
     this.cache[retireAssetCacheKey](key);
   }
 

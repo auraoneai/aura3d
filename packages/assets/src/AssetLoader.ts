@@ -10,6 +10,8 @@ export interface AssetIntegrity {
 
 /** Security and transport settings shared by documents and their dependencies. */
 export interface AssetRequestOptions {
+  /** Resolve a document-relative external resource after joining its parent directory. */
+  readonly resolveDependency?: (url: string) => string | Promise<string>;
   readonly credentials?: RequestCredentials;
   readonly headers?: HeadersInit;
   readonly cache?: RequestCache;
@@ -50,7 +52,7 @@ export interface AssetLoadRequest extends AssetRequestOptions {
 
 const REQUEST_OPTION_KEYS = [
   "credentials", "headers", "cache", "priority", "mode", "redirect", "referrerPolicy",
-  "allowedOrigins", "sourceOrigin", "expectedUrl", "maxBytes", "integrity", "securityContext"
+  "allowedOrigins", "sourceOrigin", "expectedUrl", "maxBytes", "integrity", "securityContext", "resolveDependency"
 ] as const;
 
 /**
@@ -162,7 +164,8 @@ export async function requestIdentityDetails(options: AssetRequestOptions = {}, 
   if (securityContext !== undefined) validateAssetSecurityContext(securityContext);
   // Capture reuse authority before the digest yields. Caller mutation must not
   // turn a digest computed without a generation into a reusable identity.
-  const reusable = credentials === "omit" || securityContext !== undefined;
+  // A dynamic resolver can select different bytes on every acquisition.
+  const reusable = !options.resolveDependency && (credentials === "omit" || securityContext !== undefined);
   let subtle: SubtleCrypto | undefined;
   try { subtle = globalThis.crypto?.subtle; } catch { /* Secure hashing is unavailable. */ }
   if (!subtle || typeof subtle.digest !== "function" || typeof TextEncoder === "undefined") {

@@ -105,6 +105,25 @@ function ambientWithHemisphereMean(
 
 export function collectEnvironmentBackground(source: RenderSource | Iterable<RenderItem> | Scene): EnvironmentBackgroundOptions | undefined {
   if (source instanceof Scene || isIterable(source) || source.environmentBackground === false) return undefined;
+  const settings = source.scene?.background;
+  if (settings) {
+    const explicit = source.environmentBackground;
+    const overrides = {
+      ...(settings.rotation !== undefined ? { rotation: settings.rotation / (2 * Math.PI) } : {}),
+      ...(settings.intensity !== undefined ? { intensity: settings.intensity } : {}),
+      ...(settings.blur !== undefined ? { blurriness: settings.blur } : {})
+    };
+    const meta: RenderSourceWithProbe = source;
+    source = {
+      ...source,
+      ...(explicit ? { environmentBackground: { ...explicit, ...overrides } } : {}),
+      ...(settings.blur !== undefined ? { backgroundBlurriness: settings.blur } : {}),
+      environmentProbeBackgroundOptions: {
+        intensity: 1, blurriness: 0, ...meta.environmentProbeBackgroundOptions, ...overrides,
+        rotation: settings.rotation ?? meta.environmentProbeBackgroundOptions?.rotation
+      }
+    } as RenderSourceWithProbe;
+  }
   if (rendererQrFlags().on("A3D_QR_LIGHTING")) {
     // `?a3dLighting=background=off` → fall through to the authored
     // environmentBackground (§6.5 kill switch, §17 toggle-delta).
@@ -191,7 +210,7 @@ export class EnvironmentLightingCache {
     const ambient = meta.environmentProbeAmbient;
     const hemisphere = meta.environmentProbeHemisphere;
     const fallback = env !== false && isPrd02LegacyFallbackEnvironment(env);
-    const key = [device.generation, rendererQrFlagsVersion(device), env, fallback, probe,
+    const key = [device.generation, rendererQrFlagsVersion(device), source.scene?.environment, env, fallback, probe,
       probe?.specularCube, probe?.specularCube.revision, probe?.specularCube.disposed,
       meta.environmentProbeDiffuseIntensity, meta.environmentProbeSpecularIntensity, meta.environmentProbeRotation,
       ambient?.intensity, ambient?.color[0], ambient?.color[1], ambient?.color[2],
@@ -208,6 +227,21 @@ export class EnvironmentLightingCache {
 export function collectEnvironmentLighting(source: RenderSource | Iterable<RenderItem> | Scene): EnvironmentLightingOptions | undefined {
   if (source instanceof Scene || isIterable(source)) return undefined;
   if (source.environmentLighting === false) return cloneEnvironmentLighting(DISABLED_RENDERER_ENVIRONMENT_LIGHTING);
+  const env = resolveSourceLighting(source);
+  const settings = source.scene?.environment;
+  if (!settings) return env;
+  const { intensity, rotation } = settings;
+  const mapped = env.environmentMapTexture || env.environmentCubeMapTexture || env.environmentProbe;
+  return {
+    ...env,
+    ...(rotation !== undefined ? { environmentMapRotation: rotation / (2 * Math.PI) } : {}),
+    ...(intensity === undefined ? {} : mapped
+      ? { environmentMapIntensity: intensity, environmentMapSpecularIntensity: intensity }
+      : { intensity })
+  };
+}
+
+function resolveSourceLighting(source: RenderSource): EnvironmentLightingOptions {
   if (rendererQrFlags().on("A3D_QR_LIGHTING")) {
     const probeLighting = resolvePrd02EnvironmentLighting(source);
     if (probeLighting) return probeLighting;
@@ -217,7 +251,7 @@ export function collectEnvironmentLighting(source: RenderSource | Iterable<Rende
     // all that lit a scene once the fallback rig is gone. Under the flag the
     // neutral room replaces those fallbacks (C-09 `prd02.neutral-room`);
     // authored environments keep their lighting, authored ambient stays additive.
-    if (isPrd02LegacyFallbackEnvironment(source.environmentLighting)) return resolvePrd02NeutralRoomLighting(source.environmentLighting);
+    if (source.environmentLighting !== false && isPrd02LegacyFallbackEnvironment(source.environmentLighting)) return resolvePrd02NeutralRoomLighting(source.environmentLighting);
   }
   if (source.environmentLighting) return source.environmentLighting;
   return cloneEnvironmentLighting(DEFAULT_RENDERER_ENVIRONMENT_LIGHTING);
@@ -353,7 +387,7 @@ export function resolvePrd02EnvironmentLighting(source: RenderSource): Environme
 
 export function collectEnvironmentFog(source: RenderSource | Iterable<RenderItem> | Scene): ForwardEnvironmentFogOptions | false | undefined {
   if (source instanceof Scene || isIterable(source)) return undefined;
-  return source.environmentFog;
+  return source.scene?.fog ?? source.environmentFog;
 }
 
 function cloneEnvironmentLighting(environment: EnvironmentLightingOptions): EnvironmentLightingOptions {

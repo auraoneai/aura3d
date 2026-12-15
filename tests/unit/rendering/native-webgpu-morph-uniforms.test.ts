@@ -161,6 +161,15 @@ async function deviceHarness(limits: { readonly maxUniformBufferBindingSize?: nu
 }
 
 describe("native WebGPU morph uniforms", () => {
+  it("binds an explicit fallback sampler when a view has no morph texture", () => {
+    const material = new MorphUnlitMaterial();
+    try {
+      expect(material.getParameter("u_morphDeltaTexture")).toMatchObject({ required: false, texture: null });
+      expect(material.getParameter("u_morphUsesTexture")).toBe(0);
+      expect(material.getParameter("u_morphTargetCount")).toBe(0);
+    } finally { material.dispose(); }
+  });
+
   it("carries four target-major morph blocks through a real nonindexed renderer draw", async () => {
     const f = await rendererHarness();
     const mesh = geometry(64); const material = new MorphUnlitMaterial({ color: [0.2, 0.4, 0.8, 1] });

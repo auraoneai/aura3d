@@ -3204,7 +3204,16 @@ export interface AuraTextureCompressedOptions { readonly mipmaps: readonly { rea
 export interface AuraTextureDepthOptions { readonly width: number; readonly height: number; }
 export interface AuraTextureCubeOptions { readonly faces: readonly unknown[]; readonly colorSpace?: AuraTextureColorSpace; }
 export interface AuraTextureDataArrayOptions extends Omit<AuraTextureDataOptions, "width" | "height" | "data"> { readonly width: number; readonly height: number; readonly depth: number; readonly data: Uint8Array | Float32Array | Uint16Array | Uint32Array | Int8Array | Int16Array | Int32Array; }
-export interface AuraTextureLoadOptions { readonly colorSpace?: AuraTextureColorSpace; readonly flipY?: boolean; readonly anisotropy?: number; readonly app?: AuraApp; }
+export interface AuraTextureLoadOptions {
+  readonly colorSpace?: AuraTextureColorSpace;
+  readonly flipY?: boolean;
+  readonly anisotropy?: number;
+  readonly app?: AuraApp;
+  readonly signal?: AbortSignal;
+  readonly request?: import("@aura3d/assets").AssetRequestOptions;
+  /** Byte progress for this operation only. Cube events identify the face by URL. */
+  readonly onProgress?: (event: import("./types/runtime.js").AuraAssetProgressEvent) => void;
+}
 
 // ── SH-02 custom material (L1) ─────────────────────────────────────────────
 
@@ -3382,6 +3391,11 @@ export interface AuraLineNode extends AuraTransformSpec {
   readonly dashSize?: number;
   readonly gapSize?: number;
   readonly dashOffset?: number;
+  readonly dashScale?: number;
+  readonly alphaToCoverage?: boolean;
+  readonly linearColors?: readonly (readonly [number, number, number, number])[];
+  readonly distances?: readonly number[];
+  readonly explicitDistances?: boolean;
   readonly visible?: boolean;
   readonly runtime?: AuraRuntimeNodeSpec;
 }

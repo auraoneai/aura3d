@@ -19,7 +19,7 @@ export type { ProceduralVec2, ProceduralVec3, ProceduralColor, ProceduralGeometr
 export { createPerlinNoise3D } from "./perlin.js";
 export { curvePresets } from "./curvePresets.js";
 export { surfacePresets } from "./surfacePresets.js";
-export { boxLineGeometry, gosperCurve, hilbertCurve2D, hilbertCurve3D, randomPointInTriangle } from "./spaceFilling.js";
+export { boxLineGeometry, gosperCurve, hilbertCurve2D, hilbertCurve3D, orientPath2D, randomPointInTriangle } from "./spaceFilling.js";
 export type { BoxLineOptions } from "./spaceFilling.js";
 export { createColorMap, hsvToRgb, rgbToHsv } from "./colorMap.js";
 export type { ColorMap, ColorMapName, ColorMapOptions, ColorMapStop } from "./colorMap.js";

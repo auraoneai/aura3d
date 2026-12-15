@@ -73,16 +73,47 @@ export function resolveTranslatedCustomPass(owner: object, device: ShaderDeviceL
     const errors = (info.messages ?? []).filter((message) => message.type === "error");
     entries.set(glsl, errors.length === 0 ? ready
       : { status: "failed", detail: errors.slice(0, 4).map((message) => `line ${message.lineNum ?? 0}: ${message.message ?? ""}`).join("; ") });
-  }, (error: unknown) => { entries.set(glsl, { status: "failed", detail: error instanceof Error ? error.message : String(error) }); }), alive);
+  }, (error: unknown) => { entries.set(glsl, { status: "failed", detail: error instanceof Error ? error.message : String(error) }); }), alive, glsl);
   return entries.get(glsl)!;
 }
 
-/**
- * Start the program check of every pass in `passes` that has GLSL and no WGSL, on one native device. A device calls
- * this from the function it registers with `registerCustomPassPreparer`.
- */
+type StageCheck = { status: "pending" | "ready" | "failed"; detail?: string };
+const authoredStages = new WeakMap<object, Map<string, StageCheck>>();
+
+/** Check each authored module once per device. A bad vertex never poisons the shared fragment. */
+export function checkCustomStages(device: ShaderDeviceLike & object, pass: PostPassDescriptor, alive?: () => boolean): StageCheck {
+  const sources = [pass.vertex?.wgsl, pass.fragment.wgsl];
+  let pending = false;
+  for (const source of sources) {
+    if (!source) continue;
+    let cache = authoredStages.get(device);
+    if (!cache) authoredStages.set(device, cache = new Map());
+    let state = cache.get(source);
+    if (!state) {
+      const entry: StageCheck = { status: "pending" };
+      cache.set(source, entry);
+      state = entry;
+      try {
+        const module = device.createShaderModule?.({ label: `webgpu-custom:${pass.id}-check`, code: source }) as ShaderModuleLike | undefined;
+        const check = module?.getCompilationInfo?.();
+        if (!check) entry.status = "ready";
+        else trackCustomPassProgramCheck(check.then(info => {
+          const errors = (info.messages ?? []).filter(message => message.type === "error");
+          entry.status = errors.length ? "failed" : "ready";
+          if (errors.length) entry.detail = errors.map(message => message.message).join("; ");
+        }, error => { entry.status = "failed"; entry.detail = String(error); }), alive, source);
+      } catch (error) { entry.status = "failed"; entry.detail = String(error); }
+    }
+    if (state.status === "failed") return state;
+    pending ||= state.status === "pending";
+  }
+  return { status: pending ? "pending" : "ready" };
+}
+
+/** Start the active authored module checks and any required fragment translation. */
 export function prepareTranslatedCustomPasses(device: ShaderDeviceLike & object, passes: readonly PostPassDescriptor[], alive?: () => boolean): void {
   for (const pass of passes) {
+    checkCustomStages(device, pass, alive);
     const glsl = pass.fragment.glsl;
     if (pass.fragment.wgsl?.trim() || typeof glsl !== "string" || !glsl.trim()) continue;
     resolveTranslatedCustomPass(device, device, glsl, pass.id, alive);
@@ -98,7 +129,7 @@ const textureViews = new WeakMap<object, unknown>();
 export function customPassTextureView(native: { createView(descriptor?: { readonly dimension?: string }): unknown }, dimension: string): unknown {
   let view = textureViews.get(native);
   if (!view) {
-    view = dimension === "3d" ? native.createView({ dimension: "3d" }) : native.createView();
+    view = dimension === "3d" || dimension === "cube" ? native.createView({ dimension }) : native.createView();
     textureViews.set(native, view);
   }
   return view;

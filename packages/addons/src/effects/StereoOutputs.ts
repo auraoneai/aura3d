@@ -26,15 +26,24 @@ export interface StereoOutputOptions {
   /** The period of a left and right strip, in output pixels. */
   readonly stripPitchPx?: number;
   readonly dutyCycle?: number;
+  /** Advance the strip pattern by this many physical pixels. */
+  readonly phasePx?: number;
+  /** Row-major 3x3 matrices applied to linear RGB. Defaults select left red and right green/blue. */
+  readonly leftMatrix?: ArrayLike<number>;
+  readonly rightMatrix?: ArrayLike<number>;
+  /** Encoding of the eye textures and result. sRGB decodes before mixing and re-encodes afterwards. */
+  readonly encoding?: "linear" | "srgb";
   /** Optional 2D output surface; the caller owns it. */
   readonly canvas?: HTMLCanvasElement | OffscreenCanvas;
 }
-export interface StereoOutputFrame {
+export interface StereoPresentation {
   readonly width: number;
   readonly height: number;
+  readonly views: readonly [StereoOutputView, StereoOutputView];
+}
+export interface StereoOutputFrame extends StereoPresentation {
   /** RGBA8 renderer readback, top row first; alpha association follows the source render. */
   readonly pixels: Uint8ClampedArray;
-  readonly views: readonly [StereoOutputView, StereoOutputView];
 }
 export interface StereoPointer {
   readonly eye: "left" | "right";
@@ -56,18 +65,12 @@ export interface StereoFrameCamera {
 const MAX_PIXELS = 4_194_304;
 
 /**
- * Opt-in CPU-composited stereo output. Each eye is rendered by the supplied
- * Aura renderer into a private RGBA8/depth target. Red/cyan selects red from
- * the left eye and green/blue from the right; the barrier starts with the
- * left eye at x=0 (or y=0). A top-left row order is returned in every mode.
- * Bytes are copied without alpha conversion; an optional 2D canvas interprets
- * them as straight alpha, so use an opaque clear when compositing into it.
+ * Use present() for GPU-only display on the renderer canvas. Dimensions are
+ * physical pixels and should match the drawing buffer. exportFrame() reads
+ * the composite once and optionally paints a caller-owned 2D canvas.
  *
- * Await each render before using the renderer elsewhere. The output owns only
- * its targets, not the renderer, source or supplied canvas. Temporal post
- * effects such as TAA, motion blur, afterimage and auto-exposure are rejected
- * because one renderer history cannot represent two eyes. Custom passes must
- * likewise avoid shared temporal state.
+ * Each eye keeps a stable target, which scopes the renderer's temporal history.
+ * Await each operation before using the renderer elsewhere.
  */
 export class StereoOutput {
   private width: number;
@@ -78,6 +81,11 @@ export class StereoOutput {
   private readonly axis: "x" | "y";
   private readonly pitch: number;
   private readonly duty: number;
+  private readonly phase: number;
+  private readonly leftMatrix: readonly number[];
+  private readonly rightMatrix: readonly number[];
+  private readonly encoding: "linear" | "srgb";
+  private composite: RenderTarget | null = null;
   private readonly canvas?: HTMLCanvasElement | OffscreenCanvas;
   private targets: [RenderTarget, RenderTarget] | null = null;
   private busy = false;
@@ -98,6 +106,13 @@ export class StereoOutput {
     if (!Number.isFinite(this.convergenceDistance) || this.convergenceDistance <= 0) throw new RangeError("convergenceDistance must be positive");
     if (this.axis !== "x" && this.axis !== "y") throw new RangeError("barrierAxis must be x or y");
     if (!Number.isFinite(this.pitch) || this.pitch < 1 || !Number.isFinite(this.duty) || this.duty <= 0 || this.duty >= 1) throw new RangeError("Barrier pitch must be at least one pixel and dutyCycle must be in (0, 1)");
+    const phase = options.phasePx ?? 0;
+    if (!Number.isFinite(phase)) throw new RangeError("phasePx must be finite");
+    this.phase = ((phase % this.pitch) + this.pitch) % this.pitch;
+    this.leftMatrix = colorMatrix(options.leftMatrix ?? [1,0,0, 0,0,0, 0,0,0]);
+    this.rightMatrix = colorMatrix(options.rightMatrix ?? [0,0,0, 0,1,0, 0,0,1]);
+    this.encoding = options.encoding ?? "linear";
+    if (this.encoding !== "linear" && this.encoding !== "srgb") throw new RangeError("Invalid stereo encoding");
     this.canvas = options.canvas;
     this.resizeCanvas();
   }
@@ -113,40 +128,74 @@ export class StereoOutput {
     this.resizeCanvas();
   }
 
-  async render(source: StereoSource, frame: StereoFrameCamera): Promise<StereoOutputFrame> {
+  /** Reset just the selected eye's temporal history on the next render. */
+  cameraCut(eye: "left" | "right"): void {
+    this.assertUsable();
+    if (this.busy) throw new Error("Cannot cut during a stereo render");
+    if (eye !== "left" && eye !== "right") throw new RangeError("Invalid stereo eye");
+    if (!this.targets) return;
+    const index = eye === "left" ? 0 : 1;
+    const previous = this.targets[index];
+    this.targets[index] = this.createEyeTarget(eye, previous);
+    previous.dispose();
+  }
+
+  /** Present both eyes without any pixel readback. */
+  present(source: StereoSource, frame: StereoFrameCamera): Promise<StereoPresentation> {
+    return this.draw(source, frame, false);
+  }
+
+  /** Compatibility entry point for callers requesting pixels. */
+  render(source: StereoSource, frame: StereoFrameCamera): Promise<StereoOutputFrame> {
+    return this.exportFrame(source, frame);
+  }
+
+  exportFrame(source: StereoSource, frame: StereoFrameCamera): Promise<StereoOutputFrame> {
+    return this.draw(source, frame, true);
+  }
+
+  private draw(source: StereoSource, frame: StereoFrameCamera, exporting: true): Promise<StereoOutputFrame>;
+  private draw(source: StereoSource, frame: StereoFrameCamera, exporting: false): Promise<StereoPresentation>;
+  private async draw(source: StereoSource, frame: StereoFrameCamera, exporting: boolean): Promise<StereoPresentation | StereoOutputFrame> {
     this.assertUsable();
     if (this.busy) throw new Error("A stereo render is already in progress");
     const device = this.renderer.device;
-    if (!device.getRenderTarget) throw new Error("Stereo output requires getRenderTarget for safe state restoration");
-    const normalized = normalizeSource(source);
-    if (hasSharedTemporalPostprocess(normalized.postprocess)) {
-      throw new Error("Stereo output does not support shared temporal postprocess history");
+    if (!device.getRenderTarget || !device.compositeStereo || (!exporting && !device.presentRenderTarget)) {
+      throw new Error("Stereo output requires device stereo composition and target restoration");
     }
+    const normalized = normalizeSource(source);
     const views = this.createViews(frame);
     const previous = device.getRenderTarget();
     this.busy = true;
     try {
       const targets = this.ensureTargets(views);
-      const eyes: Uint8Array[] = [];
-      for (let index = 0; index < 2; index += 1) {
+      for (const index of [0, 1] as const) {
         if (this.disposed) throw new Error("Stereo output was disposed during render");
-        const view = views[index]!;
-        const target = targets[index]!;
+        const view = views[index];
         const eyeSource: RenderSource = { ...normalized, cameraPosition: view.cameraPosition, views: undefined };
-        const input = { source: eyeSource, target, camera: view.camera };
+        const input = { source: eyeSource, target: targets[index], camera: view.camera };
         if (device.kind === "webgpu") await this.renderer.renderAsync(input);
         else this.renderer.render(input);
-        device.setRenderTarget(target);
-        const data = device.kind === "webgpu" && device.readPixelsAsync
-          ? await device.readPixelsAsync(0, 0, target.width, target.height)
-          : device.readPixels(0, 0, target.width, target.height);
-        if (data.length !== target.width * target.height * 4) throw new Error("Stereo eye readback has an invalid size");
-        eyes.push(device.kind === "webgl2" ? flipRows(data, target.width, target.height) : data);
       }
       if (this.disposed) throw new Error("Stereo output was disposed during render");
-      const pixels = this.compose(views, eyes[0]!, eyes[1]!);
+      const { width, height, mode, axis, phase, pitch, duty, leftMatrix, rightMatrix, encoding } = this;
+      if (!this.composite || this.composite.disposed) this.composite = device.createRenderTarget({ width, height, format: "rgba8", depth: false, label: "a3d.stereo.composite" });
+      const target = this.composite;
+      device.setRenderTarget(null);
+      device.beginFrame(width, height);
+      try {
+        device.compositeStereo(targets[0], targets[1], target, { mode, axis, phase, pitch, duty, leftMatrix, rightMatrix, encoding });
+        if (!exporting) device.presentRenderTarget!(target);
+      } finally {
+        device.endFrame();
+      }
+      if (!exporting) return { width, height, views };
+      const data = device.readRenderTargetPixels ? await device.readRenderTargetPixels({ target }) : await device.readRenderTarget?.({ target });
+      if (!(data instanceof Uint8Array) || data.length !== width * height * 4) throw new Error("Invalid asynchronous stereo readback");
+      if (this.disposed) throw new Error("Stereo output was disposed during render");
+      const pixels = new Uint8ClampedArray(flipRows(data, width, height).buffer);
       this.paint(pixels);
-      return { width: this.width, height: this.height, pixels, views };
+      return { width, height, pixels, views };
     } finally {
       try { device.setRenderTarget(previous); }
       finally {
@@ -171,7 +220,7 @@ export class StereoOutput {
     if (this.mode === "side-by-side") index = x < rects[0].width ? 0 : 1;
     else if (this.mode === "over-under") index = y < rects[0].height ? 0 : 1;
     else if (eye) index = eye === "left" ? 0 : 1;
-    else if (this.mode === "parallax-barrier") index = (this.axis === "x" ? Math.floor(x) : Math.floor(y)) % this.pitch < this.pitch * this.duty ? 0 : 1;
+    else if (this.mode === "parallax-barrier") index = (Math.floor(this.axis === "x" ? x : y) + this.phase) % this.pitch < this.pitch * this.duty ? 0 : 1;
     else index = 0;
     const rect = rects[index];
     const localX = x - rect.x;
@@ -230,7 +279,7 @@ export class StereoOutput {
     this.releaseTargets();
     const created: RenderTarget[] = [];
     try {
-      for (const view of views) created.push(this.renderer.device.createRenderTarget({ width: view.viewport.width, height: view.viewport.height, format: "rgba8", depth: true, label: `a3d.stereo.${view.eye}` }));
+      for (const view of views) created.push(this.createEyeTarget(view.eye, view.viewport));
     } catch (error) {
       for (const target of created) target.dispose();
       throw error;
@@ -239,32 +288,8 @@ export class StereoOutput {
     return this.targets;
   }
 
-  private compose(views: readonly [StereoOutputView, StereoOutputView], left: Uint8Array, right: Uint8Array): Uint8ClampedArray {
-    const result = new Uint8ClampedArray(this.width * this.height * 4);
-    if (this.mode === "side-by-side" || this.mode === "over-under") {
-      for (const [index, pixels] of [left, right].entries()) {
-        const rect = views[index]!.viewport;
-        for (let y = 0; y < rect.height; y += 1) {
-          const src = y * rect.width * 4;
-          result.set(pixels.subarray(src, src + rect.width * 4), ((rect.y + y) * this.width + rect.x) * 4);
-        }
-      }
-      return result;
-    }
-    for (let y = 0; y < this.height; y += 1) for (let x = 0; x < this.width; x += 1) {
-      const offset = (y * this.width + x) * 4;
-      if (this.mode === "anaglyph") {
-        result[offset] = left[offset]!;
-        result[offset + 1] = right[offset + 1]!;
-        result[offset + 2] = right[offset + 2]!;
-        result[offset + 3] = Math.max(left[offset + 3]!, right[offset + 3]!);
-      } else {
-        const coord = this.axis === "x" ? x : y;
-        const eye = coord % this.pitch < this.pitch * this.duty ? left : right;
-        result.set(eye.subarray(offset, offset + 4), offset);
-      }
-    }
-    return result;
+  private createEyeTarget(eye: "left" | "right", { width, height }: { width: number; height: number }): RenderTarget {
+    return this.renderer.device.createRenderTarget({ width, height, format: "rgba8", depth: true, label: `a3d.stereo.${eye}` });
   }
 
   private paint(pixels: Uint8ClampedArray): void {
@@ -276,26 +301,20 @@ export class StereoOutput {
     context.putImageData(image, 0, 0);
   }
   private resizeCanvas(): void { if (this.canvas) { this.canvas.width = this.width; this.canvas.height = this.height; } }
-  private releaseTargets(): void { this.targets?.forEach((target) => target.dispose()); this.targets = null; }
+  private releaseTargets(): void {
+    this.targets?.forEach((target) => target.dispose());
+    this.targets = null;
+    this.composite?.dispose();
+    this.composite = null;
+  }
   private assertUsable(): void { if (this.disposed) throw new Error("Stereo output is disposed"); }
 }
 
-function hasSharedTemporalPostprocess(postprocess: RenderSource["postprocess"]): boolean {
-  if (!postprocess || typeof postprocess !== "object") return false;
-  if (postprocess.taa || postprocess.motionBlur) return true;
-  const pipeline = postprocess.pipeline;
-  if (!pipeline || typeof pipeline !== "object") return false;
-  const options = pipeline as {
-    readonly antiAliasing?: unknown;
-    readonly taa?: unknown;
-    readonly motionBlur?: unknown;
-    readonly autoExposure?: unknown;
-    readonly nativeEffects?: unknown;
-  };
-  if (options.antiAliasing === "taa" || options.taa || options.motionBlur || (options.autoExposure !== undefined && options.autoExposure !== false)) return true;
-  if (!Array.isArray(options.nativeEffects)) return false;
-  if (options.nativeEffects.length > 1024) throw new RangeError("Stereo native effect budget exceeded");
-  return options.nativeEffects.some((effect: unknown) => typeof effect === "object" && effect !== null && "kind" in effect && effect.kind === "afterimage");
+function colorMatrix(matrix: ArrayLike<number>): readonly number[] {
+  if (matrix.length !== 9) throw new RangeError("Stereo color matrix must contain nine entries");
+  const entries = Array.from(matrix);
+  if (!entries.every(n => Number.isFinite(n) && Number.isFinite(Math.fround(n)))) throw new RangeError("Stereo matrix entries must be finite");
+  return entries;
 }
 
 function normalizeSource(source: StereoSource): RenderSource {

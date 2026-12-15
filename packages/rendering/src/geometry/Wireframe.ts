@@ -1,8 +1,10 @@
-import type { ParityMesh } from "./Support";
+import { computeParityBounds, type ParityBounds, type ParityMesh } from "./Support";
 
 export interface WireframeInput {
   readonly positions: ArrayLike<number>;
   readonly indices?: ArrayLike<number>;
+  /** Packed linear RGB or RGBA, one value per original vertex. */
+  readonly colors?: ArrayLike<number>;
   readonly groups?: readonly { readonly start: number; readonly count: number }[];
 }
 
@@ -15,6 +17,20 @@ type Point = readonly [number, number, number];
  * still emit any shared edge only once. Lines retain first-encounter order.
  */
 export function wireframeParityMesh(input: WireframeInput): ParityMesh {
+  return { positions: wireframeStrokeGeometry(input).positions };
+}
+
+export interface WireframeStrokeGeometry {
+  readonly positions: number[];
+  readonly colors?: Float32Array;
+  /** Original vertex indices in emitted endpoint order, before seam welding. */
+  readonly sourceIndices: number[];
+  /** Undirected pairs of canonical source indices, stable across triangle reordering. */
+  readonly edgeIds: string[];
+  readonly bounds: ParityBounds | null;
+}
+
+export function wireframeStrokeGeometry(input: WireframeInput): WireframeStrokeGeometry {
   if (input.positions.length % 3 !== 0) throw new RangeError("Position data must contain complete 3D vertices.");
   const vertexCount = input.positions.length / 3;
   const cornerCount = input.indices?.length ?? vertexCount;
@@ -25,7 +41,14 @@ export function wireframeParityMesh(input: WireframeInput): ParityMesh {
     if (!point.every(Number.isFinite)) throw new RangeError("Wireframe positions must be finite.");
     return point;
   };
-  const sections = input.indices && input.groups?.length
+  const canonical = new Map<string, number>();
+  for (let i = 0; i < vertexCount; i++) {
+    const key = [input.positions[3 * i], input.positions[3 * i + 1], input.positions[3 * i + 2]].join(",");
+    if (!canonical.has(key)) canonical.set(key, i);
+  }
+  const sourceIndices: number[] = [];
+  const edgeIds: string[] = [];
+  const sections = input.groups?.length
     ? input.groups
     : [{ start: 0, count: cornerCount }];
   const vertices: number[] = [];
@@ -39,15 +62,33 @@ export function wireframeParityMesh(input: WireframeInput): ParityMesh {
       for (let side = 0; side < 3; side += 1) {
         const a = corners[side]!;
         const b = corners[(side + 1) % 3]!;
-        const aKey = a.join(",");
-        const bKey = b.join(",");
+        const aKey = canonical.get(a.join(","))!;
+        const bKey = canonical.get(b.join(","))!;
+        if (aKey === bKey) continue;
         const key = aKey < bKey ? `${aKey}|${bKey}` : `${bKey}|${aKey}`;
         if (!visited.has(key)) {
           visited.add(key);
+          const start = i + side, end = i + (side + 1) % 3;
+          sourceIndices.push(input.indices?.[start] ?? start, input.indices?.[end] ?? end);
+          edgeIds.push(key);
           vertices.push(...a, ...b);
         }
       }
     }
   }
-  return { positions: vertices };
+  let colors: Float32Array | undefined;
+  if (input.colors) {
+    const stride = input.colors.length === vertexCount * 3 ? 3 : 4;
+    if (input.colors.length !== vertexCount * stride) throw new RangeError("Wireframe colors must match the vertex count.");
+    colors = new Float32Array(sourceIndices.length * 4);
+    for (let i = 0; i < sourceIndices.length; i++) {
+      const base = sourceIndices[i]! * stride;
+      for (let c = 0; c < 4; c++) {
+        const channel = c === stride ? 1 : input.colors[base + c]!;
+        if (!Number.isFinite(Math.fround(channel))) throw new RangeError("Wireframe colors must be finite.");
+        colors[i * 4 + c] = channel;
+      }
+    }
+  }
+  return { positions: vertices, colors, sourceIndices, edgeIds, bounds: vertices.length ? computeParityBounds(vertices) : null };
 }

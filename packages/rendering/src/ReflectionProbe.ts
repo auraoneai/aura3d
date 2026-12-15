@@ -1,5 +1,6 @@
 import type { EnvironmentLightingOptions } from "./ForwardPass";
 import type { RenderDevice, RenderTarget } from "./RenderDevice";
+import { filterCapturedCube, filterCapturedCubeSync } from "./environment/CubeCaptureFilter";
 import { Sampler } from "./Sampler";
 import { Texture, type TextureCubeFace } from "./Texture";
 import { TextureBinding } from "./TextureBinding";
@@ -13,6 +14,8 @@ export interface ReflectionProbe {
 }
 
 export interface CubeCameraReflectionCaptureOptions {
+  /** Capture defaults to GPU HDR on single-sample real devices. */
+  readonly captureMode?: "gpu" | "readback";
   readonly resolution?: number;
   readonly near?: number;
   readonly far?: number;
@@ -38,6 +41,7 @@ export interface CubeCameraReflectionCaptureResult {
   readonly binding: TextureBinding;
   readonly environmentLighting: EnvironmentLightingOptions;
   readonly revision: number;
+  /** GPU captures leave hashes empty and report -1 for unmeasured pixel changes. */
   readonly facePixelHashes: readonly string[];
   readonly changedFaceCount: number;
   readonly capturedPixelCount: number;
@@ -84,7 +88,10 @@ export class CubeCameraReflectionCapture {
   public readonly sampleCount: number;
 
   private readonly device: RenderDevice;
-  private readonly targets: readonly RenderTarget[];
+  private targets?: readonly RenderTarget[];
+  private readonly gpuCapture: boolean;
+  private capturedCube?: RenderTarget;
+  private capturing = false;
   private readonly clearColor: readonly [number, number, number, number];
   private texture: Texture | null = null;
   private previousFacePixelHashes: readonly string[] = [];
@@ -100,29 +107,53 @@ export class CubeCameraReflectionCapture {
     if (this.far <= this.near) throw new RangeError("cube reflection far plane must be greater than near plane.");
     this.sampleCount = positiveInteger(options.sampleCount ?? 1, "cube reflection sample count");
     this.clearColor = validateClearColor(options.clearColor ?? [0, 0, 0, 1]);
-    this.targets = CUBE_CAMERA_FACES.map(({ face }) => device.createRenderTarget({
-      width: this.resolution,
-      height: this.resolution,
-      label: `${this.probe.id}-cube-${face}`,
-      format: "rgba8",
-      depth: "renderbuffer",
-      sampleCount: this.sampleCount
-    }));
+    this.gpuCapture = options.captureMode === "gpu" || (options.captureMode === undefined && this.sampleCount === 1 && device.kind !== "mock");
+    if (this.gpuCapture && this.sampleCount !== 1) throw new Error("GPU HDR cube capture requires a single-sample target.");
   }
+
+  private readbackTargets(): readonly RenderTarget[] {
+    if (this.targets) return this.targets;
+    const targets: RenderTarget[] = [];
+    try {
+      for (const { face } of CUBE_CAMERA_FACES) {
+        targets.push(this.device.createRenderTarget({
+          width: this.resolution, height: this.resolution, label: `${this.probe.id}-cube-${face}`,
+          format: "rgba8", depth: "renderbuffer", sampleCount: this.sampleCount
+        }));
+      }
+      return this.targets = targets;
+    } catch (error) {
+      for (const target of targets) target.dispose();
+      throw error;
+    }
+  }
+
+  /** Current GPU cube layers, including the filtered mip chain. */
+  get filteredFaces(): readonly RenderTarget[] | undefined { return this.capturedCube?.layerTargets; }
 
   capture(renderFace: CubeCameraReflectionFaceRenderer): CubeCameraReflectionCaptureResult {
     this.assertAlive();
-    const facePixels = CUBE_CAMERA_FACES.map((_, index) => this.withFaceTarget(index, renderFace, (target) => {
-      this.device.setRenderTarget(target);
-      return this.device.readPixels(0, 0, this.resolution, this.resolution);
-    }));
-    return this.publish(facePixels);
+    if (this.capturing) throw new Error("Cube capture is already in progress.");
+    this.capturing = true;
+    try {
+      if (this.gpuCapture) {
+        if (!this.device.copyRenderTargetSync) throw new Error("GPU cube capture requires updateAsync() or captureAsync() on this backend.");
+        const source = this.renderGpuFaces(renderFace);
+        try {
+          return this.publishFiltered(filterCapturedCubeSync(this.device, source));
+        } finally { source.dispose(); }
+      }
+      const facePixels = CUBE_CAMERA_FACES.map((_, index) => this.withFaceTarget(index, renderFace, (target) => {
+        this.device.setRenderTarget(target);
+        return this.device.readPixels(0, 0, this.resolution, this.resolution);
+      }));
+      return this.publish(facePixels);
+    } finally { this.capturing = false; }
   }
 
   /**
-   * The same capture as `capture`, reading each face back asynchronously. Use it on a device that
-   * has no synchronous pixel read (WebGPU); on a device without `readPixelsAsync` it reads
-   * synchronously.
+   * On WebGPU and WebGL2, renders directly into an HDR cube and filters roughness levels on
+   * the GPU. Select readback mode for CPU face data, hashes and pixel change counts.
    *
    * @example
    * import { CubeCameraReflectionCapture, Renderer, type RenderItem } from "@aura3d/rendering";
@@ -137,6 +168,51 @@ export class CubeCameraReflectionCapture {
    */
   async captureAsync(renderFace: CubeCameraReflectionFaceRenderer, signal?: AbortSignal): Promise<CubeCameraReflectionCaptureResult> {
     this.assertAlive();
+    if (this.capturing) throw new Error("Cube capture is already in progress.");
+    this.capturing = true;
+    try {
+      return this.gpuCapture ? await this.captureGpu(renderFace, signal) : await this.captureReadback(renderFace, signal);
+    } finally { this.capturing = false; }
+  }
+
+  private renderGpuFaces(renderFace: CubeCameraReflectionFaceRenderer, signal?: AbortSignal): RenderTarget {
+    signal?.throwIfAborted();
+    const source = this.device.createRenderTarget({ width: this.resolution, height: this.resolution, format: "rgba16f",
+      dimension: "cube", depth: "renderbuffer", label: this.probe.id + "-cube-source" });
+    try {
+      if (source.layerTargets?.length !== 6) throw new Error("GPU cube capture requires six renderable layers.");
+      for (const [index, target] of source.layerTargets.entries()) {
+        signal?.throwIfAborted();
+        this.assertAlive();
+        this.withFaceTarget(index, renderFace, () => undefined, target);
+      }
+      this.assertAlive();
+      return source;
+    } catch (error) {
+      source.dispose();
+      throw error;
+    }
+  }
+
+  private publishFiltered(filtered: RenderTarget, signal?: AbortSignal): CubeCameraReflectionCaptureResult {
+    try {
+      this.assertAlive();
+      signal?.throwIfAborted();
+      return this.commitTexture(filtered.colorTexture, [], -1, filtered);
+    } catch (error) {
+      filtered.dispose();
+      throw error;
+    }
+  }
+
+  private async captureGpu(renderFace: CubeCameraReflectionFaceRenderer, signal?: AbortSignal): Promise<CubeCameraReflectionCaptureResult> {
+    const source = this.renderGpuFaces(renderFace, signal);
+    try {
+      return this.publishFiltered(await filterCapturedCube(this.device, source, signal), signal);
+    } finally { source.dispose(); }
+  }
+
+  private async captureReadback(renderFace: CubeCameraReflectionFaceRenderer, signal?: AbortSignal): Promise<CubeCameraReflectionCaptureResult> {
     const facePixels: Uint8Array[] = [];
     for (let index = 0; index < CUBE_CAMERA_FACES.length; index += 1) {
       signal?.throwIfAborted();
@@ -154,11 +230,11 @@ export class CubeCameraReflectionCapture {
     return this.publish(facePixels);
   }
 
-  private withFaceTarget<T>(index: number, renderFace: CubeCameraReflectionFaceRenderer, read: (target: RenderTarget) => T): T {
+  private withFaceTarget<T>(index: number, renderFace: CubeCameraReflectionFaceRenderer, read: (target: RenderTarget) => T, target = this.readbackTargets()[index]!): T {
     const previousTarget = this.device.getRenderTarget?.() ?? null;
     const previousDepth = this.device.getDepthConvention?.();
     try {
-      return read(this.renderFaceInto(index, renderFace));
+      return read(this.renderFaceInto(index, renderFace, target));
     } finally {
       if (!this.device.disposed) {
         this.device.setRenderTarget(previousTarget);
@@ -168,10 +244,9 @@ export class CubeCameraReflectionCapture {
   }
 
   /** Clears one face target and lets the caller draw the scene into it. */
-  private renderFaceInto(index: number, renderFace: CubeCameraReflectionFaceRenderer): RenderTarget {
+  private renderFaceInto(index: number, renderFace: CubeCameraReflectionFaceRenderer, target: RenderTarget): RenderTarget {
     const descriptor = CUBE_CAMERA_FACES[index]!;
     const projectionMatrix = perspectiveMatrix(Math.PI / 2, 1, this.near, this.far);
-    const target = this.targets[index]!;
     const targetPosition = add3(this.probe.position, descriptor.direction);
     const viewMatrix = lookAtMatrix(this.probe.position, targetPosition, descriptor.up);
     const previousTarget = this.device.getRenderTarget?.() ?? null;
@@ -202,8 +277,6 @@ export class CubeCameraReflectionCapture {
     const changedFaceCount = this.previousFacePixelHashes.length === 0
       ? hashes.length
       : hashes.reduce((count, hash, index) => count + (hash === this.previousFacePixelHashes[index] ? 0 : 1), 0);
-    this.previousFacePixelHashes = hashes;
-    this.revision += 1;
     const mipFloor = Math.max(1, Math.min(PREFILTER_MIP_FLOOR, this.resolution >> 1));
     const roughMips = this.resolution > 1
       ? prefilterCubeGGX({
@@ -211,14 +284,13 @@ export class CubeCameraReflectionCapture {
         faces: facePixels.map((pixels) => Float32Array.from(pixels, (value) => value / 255))
       }, { mipFloor }).levels.slice(1)
       : [];
-    this.texture?.dispose();
-    this.texture = new Texture({
+    const texture = new Texture({
       width: this.resolution,
       height: this.resolution,
       dimension: "cube",
       format: "rgba8",
       colorSpace: "linear",
-      label: `${this.probe.id}-cube-capture-r${this.revision}`,
+      label: `${this.probe.id}-cube-capture-r${this.revision + 1}`,
       cubeFaces: CUBE_CAMERA_FACES.map(({ face }, index) => ({
         face,
         mipLevels: [
@@ -231,11 +303,15 @@ export class CubeCameraReflectionCapture {
         ]
       }))
     });
+    return this.commitTexture(texture, hashes, changedFaceCount);
+  }
+
+  private commitTexture(texture: Texture, hashes: readonly string[], changedFaceCount: number, cube?: RenderTarget): CubeCameraReflectionCaptureResult {
     const binding = new TextureBinding({
       name: "u_environmentCubeMapTexture",
-      texture: this.texture,
+      texture,
       sampler: new Sampler({
-        minFilter: roughMips.length > 0 ? "linear-mipmap-linear" : "linear",
+        minFilter: texture.mipLevelCount > 1 ? "linear-mipmap-linear" : "linear",
         magFilter: "linear",
         addressU: "clamp-to-edge",
         addressV: "clamp-to-edge"
@@ -251,12 +327,18 @@ export class CubeCameraReflectionCapture {
       environmentCubeMapTexture: binding,
       environmentMapIntensity: this.probe.intensity,
       environmentMapSpecularIntensity: this.probe.intensity,
-      environmentMapMipCount: this.texture.mipLevelCount,
+      environmentMapMipCount: texture.mipLevelCount,
       environmentMapEncoding: "linear"
     };
+    if (this.capturedCube) this.capturedCube.dispose();
+    else this.texture?.dispose();
+    this.capturedCube = cube;
+    this.texture = texture;
+    this.previousFacePixelHashes = hashes;
+    this.revision += 1;
     return {
       probe: this.probe,
-      texture: this.texture,
+      texture,
       binding,
       environmentLighting,
       revision: this.revision,
@@ -269,8 +351,9 @@ export class CubeCameraReflectionCapture {
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
-    this.texture?.dispose();
-    for (const target of this.targets) target.dispose();
+    if (this.capturedCube) this.capturedCube.dispose();
+    else this.texture?.dispose();
+    for (const target of this.targets ?? []) target.dispose();
   }
 
   private assertAlive(): void {

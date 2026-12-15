@@ -51,6 +51,7 @@ import { mergeLookColorGrade } from "./looks/lookGrade.js";
 import { lookOutputPreset } from "./looks/looks.js";
 import { colorToRgba } from "./colorUtils.js";
 import { auraTextureRefTexture } from "./nodes/texture.js";
+import { drawScenePass } from "./post/scenePass.js";
 import { createPostChainHandle, lowerPostPassMask, type AuraPostChain, type AuraPostChainHandle } from "./post/postChain.js";
 import { resolveAppOutputColorPolicy } from "./app/colorManagement.js";
 
@@ -527,6 +528,11 @@ function customPassToDescriptor(pass: AuraCustomPostPass, canvas: PostCanvas | u
     space: spaceForAnchor(pass.insertAt),
     insertAt: pass.insertAt,
     inputs: pass.inputs ?? ["color"],
+    ...(pass.vertex ? { vertex: pass.vertex } : {}),
+    ...(pass.destination ? { destination: pass.destination } : {}),
+    ...(pass.viewport ? { viewport: pass.viewport } : {}),
+    ...(pass.loadOp ? { loadOp: pass.loadOp } : {}),
+    ...(pass.storeOp ? { storeOp: pass.storeOp } : {}),
     fragment: { glsl: pass.fragment.glsl, ...(pass.fragment.wgsl ? { wgsl: pass.fragment.wgsl } : {}) },
     uniforms: () => {
       const overrides = (canvas ? scopedOverrides : passUniformOverrides).get(logicalId);
@@ -537,8 +543,12 @@ function customPassToDescriptor(pass: AuraCustomPostPass, canvas: PostCanvas | u
     enabled: () => pass.enabled !== false,
     textures: () => {
       const overrides = (canvas ? scopedTextureOverrides : passTextureOverrides).get(logicalId);
-      if (!pass.textures && !overrides?.size) return NO_PASS_TEXTURES;
+      if (!pass.textures && !pass.previous && !overrides?.size) return NO_PASS_TEXTURES;
       const resolved: Record<string, Texture | null> = {};
+      for (const [key, handle] of Object.entries(pass.previous ?? {})) {
+        const target = typeof handle === "function" ? handle() : handle;
+        resolved[key] = target.disposed ? null : target.colorTexture;
+      }
       for (const [key, ref] of Object.entries(pass.textures ?? {})) resolved[key] = auraTextureRefTexture(ref);
       if (overrides) for (const [key, ref] of overrides) { if (ref === null) delete resolved[key]; else resolved[key] = auraTextureRefTexture(ref); }
       return resolved;
@@ -575,6 +585,7 @@ export class Prd03PostSurface implements AuraPostSurface {
   private readonly releases = new Set<() => void>();
   private readonly scopeOwner = {};
   private readonly scopedPassNames = new Set<string>();
+  private readonly livePasses = new Set<AuraCustomPostPass>();
   private readonly scopedUniformOverrides = new Map<string, Map<string, number | readonly number[]>>();
   private readonly scopedTextureOverrides = new Map<string, Map<string, AuraTextureRef | null>>();
   private authoredPostContext: MutableAuthoredPostContext | undefined;
@@ -610,7 +621,13 @@ export class Prd03PostSurface implements AuraPostSurface {
     // An app with no custom pass has nothing to wait for: its readiness is unchanged.
     if (!this.flags.on("A3D_QR_POST") || this.releases.size === 0) return;
     await postV2ModulesReady().catch(() => undefined);
-    await customPostPassProgramsSettled();
+    const variants = new Set<string>();
+    for (const pass of this.livePasses) {
+      if (pass.enabled === false) continue;
+      variants.add(pass.fragment.wgsl ?? pass.fragment.glsl);
+      if (pass.vertex) variants.add(pass.vertex.wgsl);
+    }
+    if (variants.size) await customPostPassProgramsSettled(undefined, variants);
   }
 
   /** Add an ordered chain of passes (`effects.chain`); the handle edits it while the app runs. */
@@ -622,11 +639,30 @@ export class Prd03PostSurface implements AuraPostSurface {
     if (!this.flags.on("A3D_QR_POST")) return () => { /* stub chain: release is a no-op */ };
     const pass = lowerPostPassMask(authored);
     const descriptor = customPassToDescriptor(pass, this.canvas, this.scopeOwner, this.scopedUniformOverrides, this.scopedTextureOverrides);
+    const scene = pass.sceneDraw;
+    let sceneTexture: Texture | null = null;
+    if (scene) {
+      const inputs = descriptor.textures;
+      Object.assign(descriptor, { textures: (frame: Parameters<NonNullable<PostPassDescriptor["textures"]>>[0]) =>
+        ({ ...inputs?.(frame), a3d_scene: sceneTexture }) });
+    }
     const logicalId = scopedPassOwners.get(descriptor)?.logicalId ?? descriptor.id;
     if (this.canvas && this.scopedPassNames.has(logicalId)) throw new Error(`REGISTRY_DUPLICATE:${logicalId}`);
     const unregister = registerPostPass(descriptor);
+    let stopScene: (() => void) | undefined;
+    if (scene) {
+      const render = () => {
+        sceneTexture = null;
+        if (pass.enabled !== false) sceneTexture = drawScenePass(scene).colorTexture;
+      };
+      try {
+        if (this.app) stopScene = this.app.onFrame(render);
+        else render();
+      } catch (error) { unregister(); throw error; }
+    }
     // Start the pass's WebGPU program check now, so `whenReady()` and `app.ready()` can wait for it.
     prepareCustomPostPassPrograms();
+    this.livePasses.add(pass);
     if (this.canvas) this.scopedPassNames.add(logicalId);
     const release = () => {
       if (!this.releases.delete(release)) return;
@@ -634,8 +670,11 @@ export class Prd03PostSurface implements AuraPostSurface {
       // setPassUniform overrides both go away.
       (this.canvas ? this.scopedUniformOverrides : passUniformOverrides).delete(logicalId);
       (this.canvas ? this.scopedTextureOverrides : passTextureOverrides).delete(logicalId);
+      this.livePasses.delete(pass);
       this.scopedPassNames.delete(logicalId);
       unregister();
+      stopScene?.();
+      sceneTexture = null;
     };
     this.releases.add(release);
     return release;
@@ -686,9 +725,9 @@ export class Prd03PostSurface implements AuraPostSurface {
     }
     const valid = typeof value === "number"
       ? Number.isFinite(value)
-      : Array.isArray(value) && value.length > 0 && value.length <= 4 && value.every(Number.isFinite);
+      : Array.isArray(value) && value.length > 0 && value.length <= 4096 && value.every(Number.isFinite);
     if (!valid) {
-      throw new AuraRuntimeError("invalid-material-spec", `setPassUniform(${passName}, ${key}) expects a finite number or a 1–4 number array`);
+      throw new AuraRuntimeError("invalid-material-spec", `setPassUniform(${passName}, ${key}) expects a finite number or a 1–4096 number array`);
     }
     const id = `prd03.custom.${passName}`;
     const store = this.canvas ? this.scopedUniformOverrides : passUniformOverrides;
@@ -1016,9 +1055,9 @@ export const POST_EFFECT_FIELDS: Readonly<Record<string, readonly string[]>> = {
   // GU47 E-C (EC-6): S3 roughness hint (cutoff 0.5) and hit thickness.
   "screen-space-reflections": ["mirrorIds", "distanceFalloff", "fresnel", "opacity", "maxDistance", "intensity", "roughness", "thickness"],
   pixelation: ["size"],
-  halftone: ["size", "angle", "strength"],
-  "dot-screen": ["size", "angle", "strength"],
-  glitch: ["intensity", "seed"],
+  halftone: ["size", "angle", "strength", "center", "scale", "monochrome", "shape", "channelAngles", "scatter", "grayscale", "blendMode"],
+  "dot-screen": ["size", "angle", "strength", "center", "scale", "monochrome", "shape", "channelAngles", "scatter", "grayscale", "blendMode"],
+  glitch: ["intensity", "seed", "texture", "startFrame", "endFrame", "period", "duration", "separation"],
   transition: ["texture", "progress"],
   "lens-dirt": ["texture", "intensity"],
   mask: ["texture", "invert", "opacity"],
@@ -1139,12 +1178,15 @@ function lowerNativePostEffects(nodes: readonly AuraEffectNode[]): NativePostEff
     }
     return backing;
   };
+  const extras = (node: AuraEffectNode, keys: string[]) => Object.fromEntries(
+    keys.filter(key => Object.hasOwn(node, key)).map(key => [key, (node as unknown as Record<string, unknown>)[key]])
+  );
   for (const node of nodes) {
     switch (node.effect) {
       case "pixelation": effects.push({ kind: node.effect, size: bounded(node, "size", 6, 1, 4096) }); break;
       case "halftone":
-      case "dot-screen": effects.push({ kind: node.effect, size: bounded(node, "size", 8, 1, 4096), angle: bounded(node, "angle", Math.PI / 4, -1e6, 1e6), strength: bounded(node, "strength", 1, 0, 1) }); break;
-      case "glitch": effects.push({ kind: node.effect, intensity: bounded(node, "intensity", 0.15, 0, 1), seed: bounded(node, "seed", 0, -1e6, 1e6) }); break;
+      case "dot-screen": effects.push({ ...extras(node, ["center", "scale", "monochrome", "shape", "channelAngles", "scatter", "grayscale", "blendMode"]), kind: node.effect, size: bounded(node, "size", 8, 1, 4096), angle: bounded(node, "angle", Math.PI / 4, -1e6, 1e6), strength: bounded(node, "strength", 1, 0, 1) }); break;
+      case "glitch": effects.push({ ...extras(node, ["startFrame", "endFrame", "period", "duration", "separation"]), ...(node.texture !== undefined ? { texture: texture(node) } : {}), kind: node.effect, intensity: bounded(node, "intensity", 0.15, 0, 1), seed: bounded(node, "seed", 0, -1e6, 1e6) }); break;
       case "transition": effects.push({ kind: node.effect, texture: texture(node), progress: bounded(node, "progress", 0, 0, 1) }); break;
       case "lens-dirt": effects.push({ kind: node.effect, texture: texture(node), intensity: bounded(node, "intensity", 1, 0, 1) }); break;
       case "mask":

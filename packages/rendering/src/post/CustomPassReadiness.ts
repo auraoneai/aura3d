@@ -12,7 +12,7 @@
  */
 
 /** Running checks, each with a test of whether the device that started it is still usable. */
-const running = new Map<Promise<unknown>, () => boolean>();
+const running = new Map<Promise<unknown>, { alive: () => boolean; source?: string }>();
 const preparers = new Set<() => void>();
 
 /**
@@ -20,8 +20,8 @@ const preparers = new Set<() => void>();
  * is still usable; a check of a disposed or lost device is no longer waited for, so a promise such a device never
  * settles cannot hold readiness open.
  */
-export function trackCustomPassProgramCheck(check: Promise<unknown>, alive: () => boolean = () => true): void {
-  running.set(check, alive);
+export function trackCustomPassProgramCheck(check: Promise<unknown>, alive: () => boolean = () => true, source?: string): void {
+  running.set(check, { alive, ...(source ? { source } : {}) });
   const done = (): void => { running.delete(check); };
   check.then(done, done);
 }
@@ -50,7 +50,7 @@ export function prepareCustomPostPassPrograms(): void {
  * each pass (or skips it for a stated reason other than a check still running). Never rejects, and never waits
  * longer than `timeoutMs` (default {@link CUSTOM_PASS_CHECK_TIMEOUT_MS}).
  */
-export async function customPostPassProgramsSettled(timeoutMs: number = CUSTOM_PASS_CHECK_TIMEOUT_MS): Promise<void> {
+export async function customPostPassProgramsSettled(timeoutMs: number = CUSTOM_PASS_CHECK_TIMEOUT_MS, variants?: ReadonlySet<string>): Promise<void> {
   prepareCustomPostPassPrograms();
   let timedOut = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -59,10 +59,18 @@ export async function customPostPassProgramsSettled(timeoutMs: number = CUSTOM_P
   const cap = new Promise<void>((resolve) => { timer = setTimeout(() => { timedOut = true; resolve(); }, timeoutMs); });
   try {
     while (!timedOut) {
-      for (const [check, alive] of [...running]) if (!alive()) running.delete(check);
-      if (running.size === 0) return;
+      const pending: Promise<unknown>[] = [];
+      for (const [check, info] of running) {
+        if (!info.alive()) running.delete(check);
+        else if (!variants || !info.source || variants.has(info.source)) pending.push(check);
+      }
+      if (!pending.length) return;
       // A device can be disposed while its check is in flight: wake up for that too, then look again.
-      await Promise.race([Promise.allSettled([...running.keys()]), nextDeviceChange(), cap]);
+      let wake!: () => void;
+      const changed = new Promise<void>(resolve => { wake = resolve; });
+      deviceChangeWaiters.add(wake);
+      try { await Promise.race([Promise.allSettled(pending), changed, cap]); }
+      finally { deviceChangeWaiters.delete(wake); }
     }
   } finally {
     if (timer !== undefined) clearTimeout(timer);
@@ -73,9 +81,6 @@ export async function customPostPassProgramsSettled(timeoutMs: number = CUSTOM_P
 export const CUSTOM_PASS_CHECK_TIMEOUT_MS = 20_000;
 
 const deviceChangeWaiters = new Set<() => void>();
-function nextDeviceChange(): Promise<void> {
-  return new Promise((resolve) => { deviceChangeWaiters.add(resolve); });
-}
 
 /**
  * Tell waiters that a device was disposed or lost, so they stop waiting for its checks.

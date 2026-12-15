@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { DeferredPipeline, nativeDrawingSceneFromRenderItems, prepareNativeDrawing, type NativeDrawingFrame, type NativeDrawingScene } from "../../../packages/rendering/src/webgpu/DeferredPipeline";
 import { buildMeshlets, meshletIntersectsFrustum, MeshletPipeline } from "../../../packages/rendering/src/webgpu/MeshletPipeline";
+import { buildMeshletHierarchy, selectVisibleMeshlets } from "../../../packages/rendering/src/webgpu/MeshletHierarchy";
 import { VisibilityBufferPipeline } from "../../../packages/rendering/src/webgpu/VisibilityBufferPipeline";
 import { Geometry } from "../../../packages/rendering/src/Geometry";
 import { UnlitMaterial } from "../../../packages/rendering/src/UnlitMaterial";
@@ -113,6 +114,77 @@ describe("native drawing paths", () => {
     expect(mock.passes[0]!.indirect).toEqual([0, 16]);
     expect(mock.commandOrder).toEqual(["dispatch", "end-compute", "draw-indirect", "draw-indirect"]);
     expect(mock.modules.join("\n")).toContain("commands[i] = vec4<u32>");
+  });
+
+  it("bounds the hierarchy, preserves every zero-error triangle and respects material runs", () => {
+    const input = scene();
+    const repeated = { ...input, indices: new Uint16Array(255 * 3).map((_, i) => i % 3),
+      triangleMaterials: new Uint32Array(255).fill(1, 253) };
+    const tree = buildMeshletHierarchy(repeated);
+    expect(tree.roots.map(node => node.materialIndex)).toEqual([0, 1]);
+    expect(tree.meshlets.map(leaf => leaf.triangleCount)).toEqual([126, 126, 1, 2]);
+    const selection = selectVisibleMeshlets(tree, identity);
+    expect(selection.visible).toEqual(tree.meshlets);
+    expect(selection.cullMilliseconds).toBeGreaterThanOrEqual(0);
+    expect(selection.gpuStorageBytes).toEqual(4 * 48);
+    expect(selection.visible.flatMap(m => Array.from({ length: m.triangleCount }, (_, i) => m.firstTriangle + i)))
+      .toEqual(Array.from({ length: 255 }, (_, i) => i));
+    expect(selectVisibleMeshlets(tree, identity, tree.roots[0]!.geometricError).visible.map(m => m.firstTriangle)).toEqual([0, 253]);
+    const outside = [...identity]; outside[12] = 10;
+    expect(selectVisibleMeshlets(tree, outside)).toMatchObject({ visible: [], visitedNodes: 2 });
+    const pinned = buildMeshletHierarchy({ ...repeated, triangleNoCull: new Uint8Array(255).fill(1, 252, 253) });
+    expect(selectVisibleMeshlets(pinned, outside, 100).visible.map(m => m.firstTriangle)).toEqual([252]);
+    const expanded = buildMeshlets({ positions: new Float32Array(9 * 80), materials: input.materials, triangleMaterials: new Uint32Array(80) });
+    expect(expanded.map(m => m.uniqueVertices)).toEqual([63, 63, 63, 51]);
+  });
+
+  it("submits separate physical material runs through compute, indirect geometry and HDR resolve", () => {
+    const mock = device();
+    const pipeline = new MeshletPipeline(mock.native, { outputFormat: "rgba32float" });
+    const input = scene();
+    const physical = { ...input, materials: input.materials.map((m, i) => ({
+      ...m, shading: "physical" as const, metallic: i, roughness: 0.25
+    })) };
+    expect(buildMeshlets(physical).map(m => m.materialIndex)).toEqual([0, 1]);
+    expect(pipeline.render({ ...frame(), scene: physical, physical: { cameraPosition: [0, 0, 2] },
+      light: { direction: [0, 0, 1], color: [1, 1, 1], ambient: [0, 0, 0] } }))
+      .toMatchObject({ active: "meshlet", submittedMeshlets: 2, computeDispatches: 1, drawCalls: 3 });
+    expect(mock.passes[0]!.indirect).toEqual([0, 16]);
+    expect(mock.passes[1]!.draws).toEqual([[3]]);
+    pipeline.dispose();
+    mock.finish();
+  });
+
+  it("writes visibility IDs to an optional caller-owned view and refuses fallback with missing IDs", () => {
+    const mock = device();
+    const view = {};
+    const pipeline = new VisibilityBufferPipeline(mock.native, { outputFormat: "rgba32float" });
+    expect(pipeline.render(frame(), view).active).toBe("visibility");
+    const attachments = mock.passes[0]!.descriptor.colorAttachments as { view: unknown }[];
+    expect(attachments[0]!.view).toBe(view);
+    const limited = device({ maxColorAttachments: 1 });
+    const fallback = new VisibilityBufferPipeline(limited.native, { outputFormat: "rgba8unorm", allowFallback: true });
+    expect(() => fallback.render(frame(), view)).toThrow(/primitive ID view/);
+    expect(limited.native.queue.submit).not.toHaveBeenCalled();
+    pipeline.dispose(); fallback.dispose(); mock.finish();
+  });
+
+  it.each([MeshletPipeline, VisibilityBufferPipeline])("shares HDR color and stencil depth with %s through the leased queue", Constructor => {
+    const mock = device();
+    const pipeline = new Constructor(mock.native, { outputFormat: "rgba32float" });
+    const input = frame();
+    const borrowed = { colorView: input.surface.view, depthAttachmentView: {}, depthSampleView: {},
+      colorFormat: "rgba32float", depthFormat: "depth24plus-stencil8", width: 8, height: 8, sampleCount: 1,
+      loadOp: "clear" as const, depthClearValue: 1, stencilClearValue: 0, clearColor: [0, 0, 0, 1] as const, submit: vi.fn() };
+    const result = pipeline.render({ ...input, deferredAttachments: borrowed });
+    expect(result.active).toBe(Constructor === MeshletPipeline ? "meshlet" : "visibility");
+    expect(mock.passes[0]!.descriptor.depthStencilAttachment).toMatchObject({
+      view: borrowed.depthAttachmentView, stencilLoadOp: "clear", stencilStoreOp: "store"
+    });
+    expect(mock.passes[1]!.descriptor.colorAttachments).toMatchObject([{ view: borrowed.colorView }]);
+    expect(borrowed.submit).toHaveBeenCalledTimes(1);
+    expect(mock.native.queue.submit).not.toHaveBeenCalled();
+    pipeline.dispose(); mock.finish();
   });
 
   it("requires native compute for meshlet culling and uses the explicit forward fallback when allowed", () => {

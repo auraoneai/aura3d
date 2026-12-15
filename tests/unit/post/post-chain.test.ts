@@ -354,6 +354,19 @@ function descriptor(id: string, overrides: Partial<PostPassDescriptor>): PostPas
 }
 
 describe("WebGPU chain passes: saved buffers, side buffers, source and scale", () => {
+  it("does not lease or delete a caller's target on success, failure or feedback", () => {
+    const { self, draws, frame, kept } = standIn();
+    let disposals = 0;
+    const destination = { ...frameSource(), colorTexture: { format: "rgba8" }, dispose: () => { disposals++; } } as RenderTarget;
+    const save = descriptor("external", { destination, swap: false, saveAs: "copy", viewport: { x: 2, y: 3, width: 8, height: 4 } });
+    expect(seams.executeWebGPUCustomPass.call(self, save, frameSource(), undefined, frame)).toBeNull();
+    expect(draws[0]!.target).toBe(destination);
+    expect(kept).toHaveLength(0);
+    expect(() => seams.executeWebGPUCustomPass.call(self, save, destination, undefined, frame)).toThrow(/alias/);
+    self.runWebGPUFullscreenPass = () => { throw new Error("injected"); };
+    expect(() => seams.executeWebGPUCustomPass.call(self, save, frameSource(), undefined, frame)).toThrow("injected");
+    expect(disposals).toBe(0);
+  });
   it("a swap:false pass draws into a kept side buffer and hands nothing on; a later pass samples it", () => {
     const { self, draws, frame, kept } = standIn();
     const side = descriptor("side", { saveAs: "side", swap: false });
@@ -468,7 +481,7 @@ describe("passes with several colour outputs", () => {
     expect(() => validatedPostChainFields({ outputs: ["a", "b", "c", "d"] })).toThrowError(/1 to 3/);
     expect(() => validatedPostChainFields({ outputs: ["a", "a"] })).toThrowError(/distinct names/);
     expect(() => validatedPostChainFields({ outputs: [{ name: "a", format: "rgba32f" as never }] })).toThrowError(/format/);
-    expect(() => validatedPostChainFields({ outputs: ["a"], mask: { buffer: "m" } })).toThrowError(/cannot also have a mask/);
+    expect(validatedPostChainFields({ outputs: ["a"], mask: { buffer: "m" } }).outputs).toEqual(["a"]);
     const { live, add } = recorder();
     createPostChainHandle(createPostChain({ name: "fx", passes: [simple("split", { saveAs: "a", outputs: ["b", { name: "c", format: "rgba8" }] })] }), add);
     expect(live[0]).toMatchObject({ saveAs: ["fx:a"], outputs: ["fx:b", { name: "fx:c", format: "rgba8" }] });
