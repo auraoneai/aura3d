@@ -3430,12 +3430,12 @@ test("workstream5 GLTFLoader rejects malformed morph target descriptors and weig
     scenes: [{ nodes: [0] }]
   };
   type MutableMorphGLTF = Omit<typeof base, "meshes"> & {
-    meshes: [{
+    meshes: Array<{
       weights?: unknown;
-      primitives: [{ targets?: unknown }];
-    }];
+      primitives: Array<{ targets?: unknown }>;
+    }>;
   };
-  const rgb = structuredClone(base) as MutableMorphGLTF;
+  const rgb: MutableMorphGLTF = structuredClone(base);
   rgb.meshes[0]!.primitives[0]!.targets = [{ COLOR_0: 1 }];
   const colorAsset = await new GLTFLoader().load(
     { url: `data:model/gltf+json,${encodeURIComponent(JSON.stringify(rgb))}` }, new LoadContext()
@@ -3455,7 +3455,7 @@ test("workstream5 GLTFLoader rejects malformed morph target descriptors and weig
   ];
 
   for (const [name, mutate, message] of cases) {
-    const gltf = structuredClone(base) as MutableMorphGLTF;
+    const gltf: MutableMorphGLTF = structuredClone(base);
     mutate(gltf);
     await assert.rejects(
       () => new GLTFLoader().load(
