@@ -53,6 +53,11 @@ describe("island map warmup", () => {
   const fixture = (draw: () => Promise<void>) => {
     const route = new AbortController();
     const frames: number[][] = [];
+    const layers: boolean[][] = [];
+    const layer = () => ({ visible: true, setVisible(value: boolean) { this.visible = value; } });
+    const turf = layer();
+    const rim = layer();
+    const nodes = new Map([["stage-ground", turf], ["stage-ground-rim", rim]]);
     let eye: number[] = [];
     let restored = false;
     const camera = {
@@ -64,18 +69,21 @@ describe("island map warmup", () => {
     };
     const stepAsync = async (dt: number) => {
       expect(dt).toBe(0);
+      layers.push([turf.visible, rim.visible]);
       await draw();
       frames.push(eye);
     };
-    const app = { camera, stepAsync } as unknown as Parameters<typeof warmIslandViews>[0];
+    const app = { camera, stepAsync, nodes } as unknown as Parameters<typeof warmIslandViews>[0];
     const restore = () => { restored = true; eye = [0, 0, 0]; };
-    return { frames, route, restored: () => restored, run: (aspect = 1) => warmIslandViews(app, restore, route.signal, aspect) };
+    return { frames, layers, turf, rim, route, restored: () => restored, run: (aspect = 1) => warmIslandViews(app, restore, route.signal, aspect) };
   };
 
   it.each([16 / 9, 0.45])("awaits each island view and restores the opening pose at aspect %f", async (aspect) => {
     const test = fixture(async () => {});
     await test.run(aspect);
-    expect(test.frames.map(([x]) => x)).toEqual([1.5, -10.8, -4.5, 2.2, 0]);
+    expect(test.frames.map(([x]) => x)).toEqual([1.5, 1.5, 1.5, -10.8, -4.5, 1.9, 2.2, 0]);
+    expect(test.layers.slice(0, 3)).toEqual([[false, false], [false, true], [true, true]]);
+    expect(test.layers.slice(3).every(([turf, rim]) => turf && rim)).toBe(true);
     expect(test.frames[0]![1]! * Math.tan(85 * Math.PI / 360) * aspect).toBeGreaterThan(10.1);
   });
 
@@ -90,5 +98,7 @@ describe("island map warmup", () => {
     const test = fixture(async () => { throw new Error("draw failed"); });
     await expect(test.run()).rejects.toThrow("draw failed");
     expect(test.restored()).toBe(true);
+    expect(test.turf.visible).toBe(true);
+    expect(test.rim.visible).toBe(true);
   });
 });
