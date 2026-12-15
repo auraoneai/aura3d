@@ -1096,7 +1096,7 @@ export const POST_EFFECT_INERT_FIELDS: Readonly<Record<string, readonly string[]
 
 export interface PostFieldDiagnostic {
   readonly code: "POST_FIELD_UNSUPPORTED" | "post-field-deprecated" | "BLOOM_THRESHOLD_BELOW_HDR_WHITE" | "preset-capability-degraded" | "post-tier-disabled" | "EFFECT_PENDING_GPU_PASS" | "POST_DUPLICATE_STAGE"
-    | "BLOOM_INTENSITY_CLAMPED" | "POST_LUT_PENDING" | "POST_LUT_UNAVAILABLE" | "POST_SELECTIVE_BLOOM_UNAVAILABLE" | "POST_SSR_MATERIAL_INPUTS_UNAVAILABLE";
+    | "BLOOM_INTENSITY_CLAMPED" | "BLOOM_CLAMP_BELOW_THRESHOLD" | "POST_LUT_PENDING" | "POST_LUT_UNAVAILABLE" | "POST_SELECTIVE_BLOOM_UNAVAILABLE" | "POST_SSR_MATERIAL_INPUTS_UNAVAILABLE";
   readonly effect: string;
   readonly field?: string;
   readonly message: string;
@@ -1570,8 +1570,20 @@ export function mapBloomOptionsV2(node: AuraEffectNode, mipLevels: 3 | 5 | 6): {
   const radiusAlias = isAuthored(node, "radius") ? numberField(node, "radius", NaN) : NaN;
   const maxIntensity = isAuthored(node, "maxIntensity") ? numberField(node, "maxIntensity", NaN) : NaN;
   const antiBlowout = isAuthored(node, "antiBlowout") ? nodeFields.antiBlowout === true : false;
-  const clampLuminance = authoredNumber(node, "clampLuminance",
+  const requestedClamp = authoredNumber(node, "clampLuminance",
     Number.isFinite(maxIntensity) ? maxIntensity : antiBlowout ? V2_BLOOM_DEFAULTS.clampLuminance : V2_BLOOM_DEFAULTS.clampLuminance);
+  // 6.0: the clamp bounds the luminance feeding bloom, so a cap at or under the threshold leaves nothing above it to
+  // bloom (`effects.cinematicBloom` capped at 0.92 over a 0.72 threshold; Thermal Drift had no glow at all). Such a cap
+  // falls back to the default firefly clamp and is reported.
+  const clampLuminance = requestedClamp > Math.max(0, threshold) ? requestedClamp : V2_BLOOM_DEFAULTS.clampLuminance;
+  if (clampLuminance !== requestedClamp) {
+    diagnostics.push({
+      code: "BLOOM_CLAMP_BELOW_THRESHOLD",
+      effect: "bloom",
+      field: isAuthored(node, "clampLuminance") ? "clampLuminance" : "maxIntensity",
+      message: `bloom luminance cap ${requestedClamp} is not above the threshold ${threshold}, so nothing would bloom; the cap is ${V2_BLOOM_DEFAULTS.clampLuminance} instead.`
+    });
+  }
   const tintAuthored = isAuthored(node, "color");
   const tint = tintAuthored ? rgbField(node, "color", { r: 1, g: 1, b: 1 }) : { r: 1, g: 1, b: 1 };
   // `postIntensity` is the authored value when the builder (or a pre-6.0 node's antiBlowout cap) changed it.

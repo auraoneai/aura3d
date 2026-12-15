@@ -245,7 +245,8 @@ export const postEffectBuilders = {
       radius: options.radius ?? 0.48,
       threshold: options.threshold ?? 0.68,
       antiBlowout: options.antiBlowout ?? true,
-      maxIntensity: options.maxIntensity ?? 0.92,
+      // 6.0: no default luminance cap (see effects.cinematicBloom); an authored `maxIntensity` still applies.
+      ...(options.maxIntensity !== undefined ? { maxIntensity: options.maxIntensity } : {}),
       postAuthored: Object.keys(options).filter((key) => key !== "postAuthored"),
       ...(options.quality !== undefined ? { quality: options.quality } : {}),
       ...(options.softKnee !== undefined ? { softKnee: options.softKnee } : {}),

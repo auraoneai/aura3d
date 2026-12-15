@@ -192,7 +192,9 @@ export const vfxEffectBuilders = /* @__PURE__ */ lazyNamespace(() => ({
       radius: options.radius ?? 0.42,
       threshold: options.threshold ?? 0.72,
       antiBlowout: options.antiBlowout ?? true,
-      maxIntensity: options.maxIntensity ?? 0.92,
+      // 6.0: no default `maxIntensity`. It caps the luminance feeding bloom, and the old 0.92 sat barely above the 0.72
+      // threshold (raised thresholds bloomed nothing). Authored values still apply.
+      ...(options.maxIntensity !== undefined ? { maxIntensity: options.maxIntensity } : {}),
       ...(options.quality !== undefined ? { quality: options.quality } : {}),
       ...(options.softKnee !== undefined ? { softKnee: options.softKnee } : {}),
       ...(options.shoulder !== undefined ? { shoulder: options.shoulder } : {})

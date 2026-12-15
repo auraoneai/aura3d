@@ -115,3 +115,23 @@ describe("6.0 engine gaps: the default vignette darkens the corners only (gap 12
     expect(darken(1, 1)).toBeGreaterThan(0.1);
   });
 });
+
+describe("6.0 engine gaps: a bloom luminance cap at or under the threshold no longer starves bloom (gap 6)", () => {
+  it("effects.cinematicBloom has no default 0.92 cap: the v2 clamp stays the firefly default", async () => {
+    const node = effects.cinematicBloom().toJSON() as AuraEffectNode;
+    const mapped = mapBloomOptionsV2(node, 5);
+    expect(mapped.options.clampLuminance).toBe(64);
+    expect(mapped.diagnostics.some((d) => d.code === "BLOOM_CLAMP_BELOW_THRESHOLD")).toBe(false);
+  });
+
+  it("an authored cap at or under the threshold falls back to the default clamp with BLOOM_CLAMP_BELOW_THRESHOLD", () => {
+    for (const field of ["maxIntensity", "clampLuminance"] as const) {
+      const node = effects.bloom({ threshold: 1, [field]: 0.92 }).toJSON() as AuraEffectNode;
+      const mapped = mapBloomOptionsV2(node, 5);
+      expect(mapped.options.clampLuminance, field).toBe(64);
+      expect(mapped.diagnostics.find((d) => d.code === "BLOOM_CLAMP_BELOW_THRESHOLD")?.field, field).toBe(field);
+    }
+    // A cap above the threshold is honoured.
+    expect(mapBloomOptionsV2(effects.bloom({ threshold: 0.8, clampLuminance: 6 }).toJSON() as AuraEffectNode, 5).options.clampLuminance).toBe(6);
+  });
+});
