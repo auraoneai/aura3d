@@ -36,7 +36,7 @@ export interface LookFrame {
   fog: { mode: "linear"; color: string; density: number; near: number; far: number; maxOpacity: number };
   post: {
     bloom: { intensity: number; threshold: number };
-    colorGrade: { contrast: number; saturation: number; temperature: number };
+    colorGrade: { contrast: number; saturation: number; vibrance: number; temperature: number };
     vignette: { intensity: number };
   };
   windows: number;
@@ -73,7 +73,7 @@ export function lookFrame(row: PhaseRow): LookFrame {
     fog: { mode: "linear", color: row.fog.color, density: row.fog.density, near: row.fog.near, far: row.fog.far, maxOpacity: row.fog.maxOpacity },
     post: {
       bloom: { intensity: row.bloom.intensity, threshold: row.bloom.threshold },
-      colorGrade: { contrast: row.grade.contrast, saturation: row.grade.saturation, temperature: row.grade.temperature },
+      colorGrade: { contrast: row.grade.contrast, saturation: row.grade.saturation, vibrance: row.grade.vibrance, temperature: row.grade.temperature },
       vignette: { intensity: row.vignette }
     },
     windows: row.windows,

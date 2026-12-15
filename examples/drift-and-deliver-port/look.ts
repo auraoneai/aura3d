@@ -303,7 +303,18 @@ export interface LookOptions {
   mobileTrim?: boolean;
   /** Idol pass: image-to-3D traffic, pedestrians, landmarks and street props (`idol.ts`); needs `models`. */
   idol?: boolean;
+  /** OS / `?motion=reduced` reduced motion at build time: no camera motion blur. */
+  reducedMotion?: boolean;
 }
+
+/**
+ * 6.0 uplift: camera motion blur from the cinematic chain (renderer velocity, S7; the post tier runs it on High and Ultra
+ * only). The chase camera holds the courier still on screen, so it stays sharp while facades and kerbs streak at speed.
+ */
+/** 6.0 uplift: exposure lift that offsets the stronger AO, contact shadows and vignette (mean luma held near 5.9). */
+export const SHIFT_GRADE_EXPOSURE = 1.1;
+
+export const SHIFT_MOTION_BLUR = { shutter: 0.2, maxBlur: 9 } as const;
 
 /**
  * Cool coastal sky-blue IBL balance against `venice_sunset_1k.hdr` so diffuse environment fill reads as crisp daylight
@@ -343,7 +354,7 @@ export const festoonMaterial = (strength: number) => material.emissive({ color: 
 export function facadeMaterial(tex: Textures, key: string, windows: number) {
   const f = tex.facade[key]!;
   const glass = f.orm
-    ? { roughness: 1, metallic: 1, roughnessMap: asRef(f.orm), metalnessMap: asRef(f.orm), clearcoat: 0.58, clearcoatRoughness: 0.08, envMapIntensity: 1.48 }
+    ? { roughness: 1, metallic: 1, roughnessMap: asRef(f.orm), metalnessMap: asRef(f.orm), clearcoat: 1, clearcoatRoughness: 0.03, envMapIntensity: 1.9 }
     : { roughness: 0.82, metallic: 0.02 };
   return material.pbr({ color: "#ffffff", ...glass, texture: asRef(f.albedo), emissiveMap: f.emissive, emissive: "#ffffff", emissiveIntensity: windows, textureAnisotropy: 8, ...(f.normal ? { normal: asRef(f.normal), normalScale: 1 } : {}) });
 }
@@ -401,16 +412,20 @@ export function buildLook(world: { blocks: readonly Block[]; buildings: readonly
     for (let i = 0; i < SODIUM_POOL; i++) b.add(lights.point({ name: `sodium-${i}`, position: [at.x, -40, at.z], color: SODIUM_COLOR, intensity: 0, distance: SODIUM_RANGE }).runtime({ id: `sodium-${i}` }));
     b.add(lights.spot({ name: "headlight", position: [at.x, HEADLIGHT.y, at.z + HEADLIGHT.ahead], target: [at.x, 0, at.z + 20], color: HEADLIGHT.color, intensity: 0, distance: HEADLIGHT.distance, angle: (HEADLIGHT.angleDeg * Math.PI) / 180, penumbra: HEADLIGHT.penumbra, ...(opts.headlightProfile ? { photometricProfile: opts.headlightProfile } : {}) }).runtime({ id: "headlight" }));
     if (opts.fog) b.add(effects.fog({ name: "haze", mode: "linear", color: row.fog.color, near: row.fog.near, far: row.fog.far, maxOpacity: row.fog.maxOpacity }));
-    if (high && !mobileTrim && opts.ao) b.add(effects.ambientOcclusion({ name: "ao", intensity: 0.62, radius: 0.85 }));
+    // 6.0 uplift: AO that reads in doorways, under awnings, along kerbs and under every car (was 0.62 / 0.85); the small
+    // radius keeps it in the contacts so the sunlit facades keep their colour
+    if (high && !mobileTrim && opts.ao) b.add(effects.ambientOcclusion({ name: "ao", intensity: 1.0, radius: 0.55 }));
     // GC-L3: crisp contact shadows under cars, tires, posts and grounded street props (Desktop High tier)
-    if (high && !mobileTrim && opts.shadow) b.add(effects.contactShadows({ length: 0.42, thickness: 0.14, steps: 16, intensity: 0.9, lights: "sun" }));
+    if (high && !mobileTrim && opts.shadow) b.add(effects.contactShadows({ length: 0.6, thickness: 0.14, steps: 16, intensity: 1, lights: "sun" }));
     if (opts.post) {
-      b.add(effects.cinematicBloom({ intensity: row.bloom.intensity, threshold: row.bloom.threshold, radius: 0.32, color: "#ffffff", maxIntensity: 0.65 }));
-      b.add(effects.colorGrade({ name: "grade", contrast: row.grade.contrast, saturation: row.grade.saturation, temperature: row.grade.temperature }));
+      b.add(effects.cinematicBloom({ intensity: row.bloom.intensity, threshold: row.bloom.threshold, radius: 0.42, color: "#ffffff", maxIntensity: 0.85 }));
+      b.add(effects.colorGrade({ name: "grade", contrast: row.grade.contrast, saturation: row.grade.saturation, vibrance: row.grade.vibrance, temperature: row.grade.temperature, exposure: SHIFT_GRADE_EXPOSURE }));
       b.add(effects.vignette({ name: "vignette", intensity: row.vignette, smoothness: 0.72 }));
       if (high && !mobileTrim) {
-        b.add(effects.screenSpaceReflections({ name: "ssr", intensity: 0.46, maxDistance: 26, roughness: 0.24, thickness: 0.28 }));
+        // the golden row is "just after summer rain": the wet slate tile and the clearcoat fleet carry the reflections
+        b.add(effects.screenSpaceReflections({ name: "ssr", intensity: 0.58, maxDistance: 30, roughness: 0.2, thickness: 0.28 }));
         b.add(effects.filmGrain({ name: "grain", intensity: row.grain }));
+        if (!opts.reducedMotion) b.add(effects.motionBlur({ name: "motion-blur", shutter: SHIFT_MOTION_BLUR.shutter, maxBlur: SHIFT_MOTION_BLUR.maxBlur }));
       }
       if (opts.aa !== false) b.add(effects.antiAlias({ name: "aa", mode: "fxaa" }));
     }
@@ -459,7 +474,7 @@ export function buildLook(world: { blocks: readonly Block[]; buildings: readonly
     color: "#ffffff",
     roughness: shift ? 0.22 : 0.7,
     metallic: shift ? 0.08 : 0,
-    ...(shift ? { clearcoat: 0.88, clearcoatRoughness: 0.06, envMapIntensity: 1.28 } : {}),
+    ...(shift ? { clearcoat: 1, clearcoatRoughness: 0.035, envMapIntensity: 1.5 } : {}),
     texture: asRef(tex.shop.albedo),
     emissiveMap: tex.shop.emissive,
     emissive: "#ffffff",
@@ -521,7 +536,7 @@ export function buildLook(world: { blocks: readonly Block[]; buildings: readonly
   const traffic: TrafficRig[] = (opts.models ? [] : CAR_KINDS).map((kind) => {
     const cars = world.traffic.map((_, i) => i).filter((i) => i % CAR_KINDS.length === CAR_KINDS.indexOf(kind));
     const shell = shells.get(kind)!;
-    const paint = instances.mesh(geo(shell.paint, `${kind}-paint`), material.carPaint({ color: "#ffffff", roughness: 0.28, metallic: 0.16, clearcoat: 0.88, clearcoatRoughness: 0.07, envMapIntensity: 1.32 }), cars.length);
+    const paint = instances.mesh(geo(shell.paint, `${kind}-paint`), material.carPaint({ color: "#ffffff", roughness: 0.26, metallic: 0.16, clearcoat: 1, clearcoatRoughness: 0.04, envMapIntensity: 1.5 }), cars.length);
     const detail = instances.mesh(geo(shell.detail, `${kind}-detail`), material.pbr({ color: "#ffffff", roughness: 0.4, metallic: 0.1, texture: asRef(paletteTex) }), cars.length);
     cars.forEach((carIndex, n) => paint.setColorAt(n, PAINTS[(carIndex * 5 + CAR_KINDS.indexOf(kind)) % PAINTS.length] as string));
     b.add(paint).add(detail);
@@ -537,7 +552,7 @@ export function buildLook(world: { blocks: readonly Block[]; buildings: readonly
   const heartMesh = instances.mesh("sphere", material.emissive({ color: "#ff8aa8", emissive: "#ff4d79", emissiveIntensity: 1.2 }), hearts.length);
   b.add(coinMesh).add(starMesh).add(heartMesh);
   // GC-AN1 / GC-L5 (shift look): brake-lamp halos in tail red, hidden until a car brakes (+1 draw)
-  const tailHalos = shift ? instances.mesh("sphere", material.emissive({ color: HALO_COLOR, emissive: HALO_COLOR, emissiveIntensity: 2.4 }), haloCount(world.traffic.length)) : null;
+  const tailHalos = shift ? instances.mesh("sphere", material.emissive({ color: HALO_COLOR, emissive: HALO_COLOR, emissiveIntensity: 3.6 }), haloCount(world.traffic.length)) : null;
   if (tailHalos) b.add(tailHalos);
   // GC-V3 (shift look): festoon bulbs across the harbour-front streets, lit from sunset (+1 draw)
   if (shift && row) {

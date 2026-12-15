@@ -31,9 +31,9 @@ export const COURIER_REAR_PLATE: { readonly size: [number, number, number]; read
  * at the measured arches, see wheels.ts). Same runtime id and Euler order as `buildHeroCourierRigNode`, so
  * `place("car-rig", ...)` drives it unchanged.
  */
-/** 5.7.1 clearcoat sheen for the courier and harbor traffic fleet. */
-const COURIER_CLEARCOAT_OVERRIDES = [{ clearcoat: 0.92, clearcoatRoughness: 0.06 }] as const;
-const TRAFFIC_CLEARCOAT_OVERRIDES = [{ clearcoat: 0.92, clearcoatRoughness: 0.08 }] as const;
+/** 6.0 uplift: full clearcoat with a tight lobe and stronger IBL on the courier and harbor traffic fleet (was 0.92 / 0.06-0.08). */
+const COURIER_CLEARCOAT_OVERRIDES = [{ clearcoat: 1, clearcoatRoughness: 0.02, envMapIntensity: 2.0 }] as const;
+const TRAFFIC_CLEARCOAT_OVERRIDES = [{ clearcoat: 1, clearcoatRoughness: 0.04, envMapIntensity: 1.5 }] as const;
 
 export function idolCourierNode(id: string, castShadow: boolean, bodyOrder: "YXZ" | "ZYX" = "ZYX") {
   const lift = bodyLift(IDOL_WHEEL_LAYOUT.gcCourier);

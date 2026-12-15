@@ -145,7 +145,8 @@ export function courierCabinNodes(id: string, lift: number, castShadow: boolean)
   const glassSpec = memoizeGeometry("drift:courier-glass-roof", () => buildGroupedGeometrySpec([{ materialIndex: 0, mesh: box([2 * g.halfX, 0.012, g.zMax - g.zMin], [0, g.y, (g.zMin + g.zMax) / 2], 0.004) }]));
   const glass = geometry.multiMaterial(
     glassSpec,
-    [material.physical({ color: "#1e3442", roughness: 0.05, opacity: 0.32, alphaMode: "blend", clearcoat: 1, clearcoatRoughness: 0.05, ior: 1.5, envMapIntensity: 0.55 })],
+    // 6.0 uplift: real transmission (smoked attenuation, thin pane) so the cabin and seated driver read through the roof
+    [material.physical({ color: "#1e3442", roughness: 0.03, opacity: 0.3, alphaMode: "blend", transmission: 0.85, thickness: 0.03, attenuationColor: "#2a4a5c", attenuationDistance: 0.4, clearcoat: 1, clearcoatRoughness: 0.02, ior: 1.52, envMapIntensity: 1.1 })],
     { name: `${id}-glass-roof`, position: [0, lift, 0], castShadow: false, receiveShadow: false }
   );
   return [cabin, glass];
