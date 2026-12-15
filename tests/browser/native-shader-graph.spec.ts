@@ -310,21 +310,27 @@ test.describe("native graph compute", () => {
   test.beforeAll(async () => { server = await startExampleDevServer(); });
   test.afterAll(async () => { await server.close(); });
 
-  test("the selected root WebGPU device dispatches a serialized graph and reads exact bytes", async ({ page }) => {
+  test("the selected root WebGPU device dispatches a serialized graph and reads exact bytes", async ({ browser, page }, info) => {
+    const receipt = process.env.AURA3D_WEBGPU_RECEIPT;
+    if (receipt && (receipt !== "t4" || process.env.AURA3D_WEBGPU_VENDOR?.toLowerCase() !== "nvidia")) {
+      throw new Error("Expected a T4 WebGPU receipt with AURA3D_WEBGPU_VENDOR=nvidia");
+    }
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));
     page.on("console", (message) => { if (message.type() === "error") errors.push(message.text()); });
     await page.goto(`${server.origin}/tests/browser/rendering-webgpu-harness.html`);
-    const result = await page.evaluate(async () => {
+    const result = await page.evaluate(async (captureProof) => {
       const root = "/packages/engine/src/public/index.ts";
       const graphEntry = "/packages/engine/src/public/shader-graph-runtime.ts";
-      const { camera, createAuraApp, material, primitives, scene } = await import(root);
+      const { camera, createAuraApp, material, primitives, scene, tsl } = await import(root);
       const { shaderGraph } = await import(graphEntry);
       const gpu = (navigator as Navigator & { gpu?: { requestAdapter(): Promise<{ info?: unknown; isFallbackAdapter?: boolean } | null> } }).gpu;
       const adapter = await gpu?.requestAdapter();
       if (!adapter) throw new Error("WEBGPU_ACCEPTANCE_UNAVAILABLE: no browser WebGPU adapter");
       const preflightAdapter = { info: adapter.info ?? null, isFallbackAdapter: adapter.isFallbackAdapter ?? null };
-      const visible = { version: 1, stage: "material", nodes: [
+      const visible = captureProof
+        ? shaderGraph.fromTsl({ colorNode: tsl.vec3(0.2, 0.6, 0.9) }).graph
+        : { version: 1, stage: "material", nodes: [
         { id: "c", op: "constant", type: "vec3", value: [0.2, 0.6, 0.9] }
       ], outputs: { color: "c" } };
       const computeGraph = { version: 1, stage: "compute", workgroupSize: [8, 1, 1],
@@ -357,16 +363,31 @@ test.describe("native graph compute", () => {
         const dispatch = app.compute.dispatch({ pipeline, bindings: [{ binding: 0, buffer: output }], items: [8] });
         await app.compute.idle();
         const outputValues = Array.from(new Float32Array(await output.read()));
+        let proof;
+        if (captureProof) {
+          const context = canvas.getContext("webgpu") as unknown as {
+            getConfiguration(): { device: { adapterInfo: {
+              vendor: string; architecture: string; device: string; description: string; isFallbackAdapter?: boolean
+            } } };
+          };
+          const active = context.getConfiguration().device.adapterInfo;
+          const blob = await app.capture({ type: "png-blob" });
+          if (!(blob instanceof Blob)) throw new Error("GRAPH_CAPTURE_UNAVAILABLE");
+          let raw = "";
+          for (const byte of new Uint8Array(await blob.arrayBuffer())) raw += String.fromCharCode(byte);
+          proof = { png: btoa(raw), adapter: { vendor: active.vendor, architecture: active.architecture,
+            device: active.device, description: active.description, isFallbackAdapter: active.isFallbackAdapter } };
+        }
         const diagnostic = app.diagnostics();
         output.dispose(); pipeline.dispose();
         let disposedError = "";
         try { await output.read(); } catch (error) { disposedError = String(error); }
         const backend = app.backend;
         await app.disposeAsync();
-        return { backend, preflightAdapter, selection: diagnostic.renderer?.backendSelection, drawCalls: diagnostic.drawCalls,
+        return { backend, proof, preflightAdapter, selection: diagnostic.renderer?.backendSelection, drawCalls: diagnostic.drawCalls,
           shaderFailures: diagnostic.shaderFailures ?? [], outputValues, dispatch, webglError, disposedError };
       } finally { app.dispose(); canvas.remove(); }
-    });
+    }, Boolean(receipt));
     test.info().annotations.push({ type: "webgpu-preflight-adapter", description: JSON.stringify(result.preflightAdapter) });
     test.info().annotations.push({ type: "backend-selection", description: JSON.stringify(result.selection) });
     expect(result.backend).toBe("webgpu");
@@ -379,6 +400,17 @@ test.describe("native graph compute", () => {
     expect(result.webglError).toMatch(/unsupported-backend|WebGL2.*compute/i);
     expect(result.disposedError).toMatch(/dispos/i);
     expect(errors).toEqual([]);
+    if (receipt) {
+      if (!result.proof) throw new Error("Missing WebGPU capture");
+      const cdp = await browser.newBrowserCDPSession();
+      const system = await cdp.send("SystemInfo.getInfo").finally(() => cdp.detach());
+      const { writeT4Receipt } = await import("./webgpu-receipt");
+      const file = writeT4Receipt(info.outputPath("c1"), {
+        gitSha: process.env.AURA3D_CANDIDATE_SHA ?? "", primary: system.gpu.devices[0],
+        backend: result.backend, dispatch: result.dispatch, outputValues: result.outputValues, ...result.proof
+      });
+      await info.attach("webgpu-receipt", { path: file, contentType: "application/json" });
+    }
   });
 });
 

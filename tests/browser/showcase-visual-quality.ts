@@ -433,7 +433,7 @@ export function comparePngBuffersInRelativeCrop(
   return comparePngBuffers(before, after, cropFromRelative(parentCrop, relativeCrop));
 }
 
-function decodePng(buffer: Buffer): DecodedPng {
+export function decodePng(buffer: Buffer): DecodedPng {
   if (buffer.length < pngSignature.length || !buffer.subarray(0, pngSignature.length).equals(pngSignature)) {
     throw new Error("Expected a PNG buffer.");
   }
