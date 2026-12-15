@@ -30,7 +30,7 @@ import { HYBRID_LAYERS, ORIGINAL_LOOKS, fcLookMode, usesOriginalBase } from "./g
 import { mountFcTouch } from "./game/touch";
 import { fireFcVfx, registerFcVfxPack, type FcVfxEvent } from "./game/vfx";
 import { fcQaCrops } from "./game/qaCrops";
-import { warmStadiumMotion } from "./game/stadiumWarm";
+import { halfPitchWarmPose, warmStadiumMotion, type WarmHalf } from "./game/stadiumWarm";
 import { fitCameraToAspect, stadiumWarmPose, broadcastPose, originalBroadcastPose, hybridBroadcastPose, introRailPose, replayPose, fullTimeOrbitPose, INTRO_RAIL_S } from "./game/camera";
 import { createReplayBuffer, type ReplayFrame, type ReplayPlayback } from "./game/replay";
 import { bindScoreboardText, shownScore } from "./game/scoreboard3d";
@@ -260,6 +260,7 @@ function boot(): void {
     sceneVenue = venue;
     // after boot the switch is covered (the boot warm-up has its own loading state); the card cuts in on this frame
     const seq = appReady ? showVenueCard(venue, fixture) : -1;
+    selectWarmHalf(null);
     try {
       (app as any).setScene(sceneFor(venue));
       if (!labOutputOverride) {
@@ -273,9 +274,11 @@ function boot(): void {
       scoreReel = bindScoreboardText(app);
       for (const id of ATHLETE_IDS) rigs.set(id, resolveAthlete(app, id));
       // the rebuilt venue remounts every model and swaps the look / IBL: re-settle its programs and texture uploads
-      void warmPrograms(app as any, { environmentTimeoutMs: 20_000, textureTimeoutMs: 30_000, maxFrames: 12 }).then(async (r) => {
+      void warmPrograms(app as any, { environmentTimeoutMs: 20_000, textureTimeoutMs: 30_000, maxFrames: 12 }).catch(reportProgramFailure).then(async (r) => {
         warmResult = r;
-        if (world.idol) await warmStadiumMotion(app, () => seq === venueCardSeq && venueFade.holding(performance.now() / 1000));
+        if (world.idol) await warmStadiumMotion(app,
+          () => seq === venueCardSeq && venueFade.holding(performance.now() / 1000),
+          side => { if (seq === venueCardSeq) selectWarmHalf(side); });
       }).catch((error) => console.warn("[fc3d] venue warm-up failed", error))
         .finally(() => { if (seq === venueCardSeq) venueFade.warmed(performance.now() / 1000); });
     } catch (e) {
@@ -615,9 +618,18 @@ function boot(): void {
   let lastSimPhase = "";
   let appReady = false;
   let warmingStadium = false;
+  // A failed synchronous program pass must not skip the asynchronous skin draws.
+  function reportProgramFailure(error: unknown): null {
+    console.warn("[fc3d] venue program warm-up failed", error);
+    return null;
+  }
+  let warmHalf: WarmHalf | null = null;
+  function selectWarmHalf(side: WarmHalf | null): void {
+    warmHalf = side;
+  }
   function frameStadium(): void {
     const aspect = canvas && canvas.clientHeight > 0 ? canvas.clientWidth / canvas.clientHeight : window.innerWidth / Math.max(1, window.innerHeight);
-    const shot = stadiumWarmPose(aspect);
+    const shot = warmHalf === null ? stadiumWarmPose(aspect) : halfPitchWarmPose(warmHalf, aspect);
     app.camera?.setPose({ position: shot.eye, target: shot.target, fov: shot.fov });
   }
   // `?autoplay=1` (alias `?autopilot=1`, legacy `?demo=1`): CPU v CPU from boot, looping venue to venue (modes.ts)
@@ -1259,8 +1271,8 @@ function boot(): void {
       try {
         frameStadium();
         app.cutCamera?.();
-        await warmPrograms(app as any, { environmentTimeoutMs: 20_000, textureTimeoutMs: 30_000, maxFrames: 12 });
-        if (world.idol) await warmStadiumMotion(app, () => warmingStadium);
+        await warmPrograms(app as any, { environmentTimeoutMs: 20_000, textureTimeoutMs: 30_000, maxFrames: 12 }).catch(reportProgramFailure);
+        if (world.idol) await warmStadiumMotion(app, () => warmingStadium, selectWarmHalf);
       } catch (error) {
         console.warn("[fc3d] stadium warm-up failed", error);
       } finally {
