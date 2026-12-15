@@ -1,3 +1,4 @@
+import { GLTFPluginRegistry, GLTFPluginSession, type GLTFExtensionFactory, type GLTFExtensionOptions } from "./GLTFPlugins";
 import {
   PointLight,
   composeMat4,
@@ -619,6 +620,8 @@ export function inspectRequiredEmissiveDefaultTrackLoss(
  * loader.dispose(asset);
  */
 export interface GLTFAsset {
+  /** Parsed custom extension values owned by this asset until disposal. */
+  readonly extensionResults?: ReadonlyMap<string, unknown>;
   readonly url: string;
   readonly disposed: boolean;
   /**
@@ -1130,6 +1133,12 @@ function createGLTFAssetIdentity(): string {
  */
 export class GLTFLoader implements AssetLoader<GLTFAsset> {
   readonly type = "gltf";
+  private readonly plugins = new GLTFPluginRegistry();
+
+  /** Register a custom extension for future loads on this loader. Returns an idempotent unregister function. */
+  registerExtension(name: string, factory: GLTFExtensionFactory, options: GLTFExtensionOptions = {}): () => void {
+    return this.plugins.register(name, factory, options);
+  }
 
   constructor(private readonly options: GLTFLoaderOptions = {}) {}
 
@@ -1144,19 +1153,45 @@ export class GLTFLoader implements AssetLoader<GLTFAsset> {
     const effectiveRequest: AssetLoadRequest = { ...request, ...requestOptions, signal };
     if (signal?.aborted) throw signal.reason ?? new DOMException("Asset load aborted", "AbortError");
     const documentUrl = resolveAbsoluteDocumentUrl(request.url);
-    const baseUrl = request.url.startsWith("data:") ? "" : new URL(".", documentUrl).toString();
+    // Object URLs identify opaque payloads, so they have no directory to
+    // resolve. Keep the original document URL for dependency policy checks.
+    const baseUrl = /^(?:data|blob):/i.test(documentUrl) ? "" : new URL(".", documentUrl).toString();
     const dependencyContext = new LoadContext({ ...requestOptions, documentUrl, baseUrl, signal });
+    const registrations = this.plugins.snapshot();
     const document = await loadDocument(effectiveRequest);
-    let json = document.json;
+    const json = document.json;
     if (json.asset?.version && !json.asset.version.startsWith("2.")) {
       throw new Error(`Unsupported glTF version: ${json.asset.version}`);
     }
-    const extensionSupport = evaluateGLTFExtensionSupport(json.extensionsUsed, json.extensionsRequired);
+    const extensionSupport = evaluateGLTFExtensionSupport(json.extensionsUsed, json.extensionsRequired, new Set(registrations.map(({ name }) => name)));
     const unsupportedRequiredExtensions = extensionSupport.unsupportedRequired;
     if (unsupportedRequiredExtensions.length > 0) {
       throw new Error(`Unsupported required glTF extensions: ${unsupportedRequiredExtensions.join(", ")}`);
     }
 
+    const plugins = new GLTFPluginSession();
+    let asset: GLTFAsset | undefined;
+    try {
+      await plugins.parse(registrations, json, signal);
+      signal?.throwIfAborted();
+      asset = await this.parseDocument(document, effectiveRequest, dependencyContext, plugins, extensionSupport);
+      imageRequestContexts.set(asset, { options: requestOptions, documentUrl, baseUrl, onProgress: request.onProgress });
+      await plugins.afterLoad(asset, signal);
+      signal?.throwIfAborted();
+      return asset;
+    } catch (error) {
+      if (asset) this.dispose(asset);
+      else plugins.dispose();
+      throw error;
+    }
+  }
+
+  private async parseDocument(
+    document: GLTFDocument, effectiveRequest: AssetLoadRequest, dependencyContext: LoadContext,
+    plugins: GLTFPluginSession, extensionSupport: GLTFExtensionSupportEvaluation
+  ): Promise<GLTFAsset> {
+    let json = document.json;
+    const { signal } = effectiveRequest;
     const placeholders = meshoptFallbackPlaceholders(document);
     const rawBuffers = await Promise.all((json.buffers ?? []).map((buffer, index) =>
       placeholders.has(index) ? new ArrayBuffer(0) : loadBuffer(buffer, index, document, effectiveRequest, dependencyContext)
@@ -1313,16 +1348,17 @@ export class GLTFLoader implements AssetLoader<GLTFAsset> {
       meshes,
       animations,
       skins
-    }, loadProfile);
+    }, loadProfile, extensionSupport);
 
     let disposed = false;
     const assertAlive = (): void => {
       if (disposed) {
-        throw new Error(`glTF asset ${redactAssetUrl(request.url)} has been disposed`);
+        throw new Error(`glTF asset ${redactAssetUrl(effectiveRequest.url)} has been disposed`);
       }
     };
     const asset: DisposableGLTFAsset = {
-      url: request.url,
+      ...(plugins.results.size ? { extensionResults: plugins.results } : {}),
+      url: effectiveRequest.url,
       get disposed() {
         return disposed;
       },
@@ -1372,11 +1408,12 @@ export class GLTFLoader implements AssetLoader<GLTFAsset> {
       },
       toJSON: () => {
         assertAlive();
-        return serializeGLTFAsset(request.url, loaderDiagnostics, images, textures, materials, materialVariants, scenes, defaultScene, meshes, cameras, lights, skins, animations);
+        return serializeGLTFAsset(effectiveRequest.url, loaderDiagnostics, images, textures, materials, materialVariants, scenes, defaultScene, meshes, cameras, lights, skins, animations);
       },
       [DISPOSE_GLTF_ASSET]: () => {
         disposed = true;
         imageRequestContexts.delete(asset);
+        plugins.dispose();
       }
     };
     // Shared parse-cache consumers must not be able to replace the immutable
@@ -1389,8 +1426,7 @@ export class GLTFLoader implements AssetLoader<GLTFAsset> {
         ? { requiredTextureAnimationTargets: { writable: false, configurable: false } }
         : {})
     });
-    imageRequestContexts.set(asset, { options: requestOptions, documentUrl, baseUrl, onProgress: request.onProgress });
-    if (signal?.aborted) { imageRequestContexts.delete(asset); throw signal.reason ?? new DOMException("Asset load aborted", "AbortError"); }
+    signal?.throwIfAborted();
     return asset;
   }
 
@@ -1480,10 +1516,10 @@ function createGLTFLoaderDiagnostics(
     readonly animations: readonly AnimationClip[];
     readonly skins: readonly GLTFSkinAsset[];
   },
-  loadProfile?: GLTFLoaderLoadProfileDiagnostics
+  loadProfile: GLTFLoaderLoadProfileDiagnostics,
+  extensionSupport: GLTFExtensionSupportEvaluation
 ): GLTFLoaderDiagnostics {
   const extensionsUsed = [...new Set([...(json.extensionsUsed ?? []), ...(json.extensionsRequired ?? [])])].sort();
-  const extensionSupport = evaluateGLTFExtensionSupport(json.extensionsUsed, json.extensionsRequired);
   const materialFeatures = [...new Set(asset.materials.flatMap(materialFeatureNames))].sort();
   const textureSlots = [...new Set(asset.materials.flatMap(materialTextureSlotNames))].sort();
   const unsupportedFeatures = collectUnsupportedFeatureDiagnostics(json);

@@ -40,7 +40,16 @@ test.describe("character motion and stylized cuts", () => {
           const frames = new Map<number, Uint8Array>();
           for (let i = 0; i <= 120; i++) {
             handle.frame(i);
-            if ([30, 58, 59, 60, 61, 119, 120].includes(i)) frames.set(i, capture());
+            if ([30, 58, 59, 60, 61, 119, 120].includes(i)) {
+              const diagnostics = handle.diagnostics();
+              const pending = diagnostics.renderer?.pendingProgramDraws;
+              if (diagnostics.errors.length || !diagnostics.drawCalls || pending?.count || pending?.presentationHeld) {
+                throw new Error(`${fixtureId} incomplete frame ${i} ` + JSON.stringify({
+                  errors: diagnostics.errors, draws: diagnostics.drawCalls, pending
+                }));
+              }
+              frames.set(i, capture());
+            }
           }
           const at = (i: number) => frames.get(i)!;
           const left = (i: number) => difference(at(i - 1), at(i), 36, 278);
@@ -66,7 +75,7 @@ test.describe("character motion and stylized cuts", () => {
       }, id);
       expect(errors).toEqual([]);
       expect(result.glError).toBe(0);
-      expect(result.motion).toBeGreaterThan(200);
+      expect(result.motion, JSON.stringify(result)).toBeGreaterThan(200);
       expect(result.cut).toBeGreaterThan(200);
       if (id === "B06") {
         // A single-frame silhouette jump is a regression even if both clips play.

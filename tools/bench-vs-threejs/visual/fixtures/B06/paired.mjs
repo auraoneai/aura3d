@@ -137,7 +137,25 @@ async function auraScene(scene, options, definitions, first) {
     ...(options.recipe === "default" ? {} : { effects: false, output: { toneMapping: "neutral", neutralCurve: "khronos", exposure: 1, dither: false } }),
     scene: world, ...(options.auraOptions ?? {}) });
   try {
-    await app.ready();
+    // ready() also settles after mount failure. Refuse to advance an empty
+    // scene or measure a held presentation as a motionless actor.
+    await app.readyStrict({ stage: "renderer" });
+    if (scene.actors?.length) {
+      const deadline = performance.now() + 30000;
+      for (;;) {
+        app.step(0);
+        const diagnostics = app.diagnostics();
+        const missing = app.loading.items().filter(item => item.status === "error" || item.status === "cancelled");
+        if (missing.length || diagnostics.errors.length) {
+          throw new Error("Motion fixture failed to mount actors: " + JSON.stringify({ missing, errors: diagnostics.errors }));
+        }
+        const pending = diagnostics.renderer?.pendingProgramDraws;
+        if (!app.loading.loading && diagnostics.drawCalls > 0 && !pending?.count && !pending?.presentationHeld) break;
+        if (performance.now() >= deadline) throw new Error("Incomplete actor frame: " +
+          JSON.stringify({ assets: app.loading.items(), draws: diagnostics.drawCalls, pending }));
+        await new Promise(resolve => requestAnimationFrame(resolve));
+      }
+    }
     const handles = new Map(scene.batches.map(b => [b.name, app.nodes.require(b.name)]));
     const clips = new Map();
     return {

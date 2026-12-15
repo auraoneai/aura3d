@@ -277,3 +277,5 @@ export type { GLTFXmpMetadata, GLTFXmpPacket, GLTFXmpReference, GLTFXmpSource, G
 export { MigratedLoadingManager, MigratedFileLoader, MigratedImageBitmapLoader, MigratedAudioLoader } from "./MigrationLoaders";
 export { MigratedPLYLoader, MigratedSTLLoader } from "./MigrationMeshLoaders";
 export { MigratedTextureLoader, MigratedCubeTextureLoader } from "./MigrationTextureLoaders";
+
+export type { GLTFExtensionFactory, GLTFExtensionOptions, GLTFExtensionParser, GLTFExtensionPlugin } from "./GLTFPlugins";

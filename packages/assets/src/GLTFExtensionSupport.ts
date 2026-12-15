@@ -177,14 +177,21 @@ export function getGLTFExtensionSupport(name: string): GLTFExtensionSupportEntry
  */
 export function evaluateGLTFExtensionSupport(
   extensionsUsed: readonly string[] = [],
-  extensionsRequired: readonly string[] = []
+  extensionsRequired: readonly string[] = [],
+  registered?: ReadonlySet<string>
 ): GLTFExtensionSupportEvaluation {
   const requested = [...new Set([...extensionsUsed, ...extensionsRequired])].sort();
-  const requestedEntries = requested.map((name) => getGLTFExtensionSupport(name));
+  const lookup = (name: string): GLTFExtensionSupportEntry => {
+    const known = getGLTFExtensionSupport(name);
+    if (known.status !== "unsupported" || !registered?.has(name)) return known;
+    return { ...known, status: "parsed-with-limits", parseSupport: "supported", requiredAccepted: true,
+      publicApi: ["GLTFLoader.registerExtension"], knownLimits: ["Custom plugin controls runtime and rendering behavior."] };
+  };
+  const requestedEntries = requested.map(lookup);
   const supported = requestedEntries.filter((entry) => entry.status !== "unsupported" && entry.status !== "diagnostic-only");
-  const unsupportedUsed = extensionsUsed.filter((name) => getGLTFExtensionSupport(name).status === "unsupported").sort();
-  const unsupportedRequired = extensionsRequired.filter((name) => !getGLTFExtensionSupport(name).requiredAccepted).sort();
-  const notAcceptedUsed = extensionsUsed.filter((name) => !getGLTFExtensionSupport(name).requiredAccepted).sort();
+  const unsupportedUsed = extensionsUsed.filter((name) => lookup(name).status === "unsupported").sort();
+  const unsupportedRequired = extensionsRequired.filter((name) => !lookup(name).requiredAccepted).sort();
+  const notAcceptedUsed = extensionsUsed.filter((name) => !lookup(name).requiredAccepted).sort();
   return {
     schemaVersion: "gltf-extension-support",
     requested: requestedEntries,
