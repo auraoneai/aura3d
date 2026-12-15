@@ -71,6 +71,31 @@ const drainRetirements = async () => {
 };
 
 describe("native dynamic texture uploads", () => {
+  it("preserves an earlier curve frame sampler while creating and revising a second texture", () => {
+    const { gl, host, registry } = context();
+    let active = 0;
+    const bound = new Map<number, unknown>();
+    Object.assign(gl, {
+      activeTexture(unit: number) { active = unit - gl.TEXTURE0; },
+      bindTexture(_target: number, handle: unknown) { bound.set(active, handle); }
+    });
+    const samplers = host.samplers = new WebGL2SamplerRegistry(host);
+    const sampler = new Sampler({ magFilter: "nearest", minFilter: "nearest" });
+    const frames = new Texture({ width: 2, height: 3, format: "rgba32f", data: new Float32Array(24) });
+    const instances = new Texture({ width: 100, height: 2, format: "rgba32f", data: new Float32Array(800), dynamic: true });
+    const draw = () => {
+      samplers.resetUnitShadow();
+      samplers.uploadTextureUniform({}, new TextureBinding({ name: "u_frames", texture: frames, sampler }), 0, "sampler2D");
+      samplers.uploadTextureUniform({}, new TextureBinding({ name: "u_instances", texture: instances, sampler }), 1, "sampler2D");
+      expect(bound.get(0)).toBe(registry.textures.get(frames));
+      expect(bound.get(1)).toBe(registry.textures.get(instances));
+    };
+    draw();
+    instances.update(new Float32Array(800).fill(0.25));
+    draw();
+    draw();
+  });
+
   it("keeps revisions independent across contexts and merges multiple rectangle edits", () => {
     const a = context(); const b = context();
     const texture = new Texture({ width: 4, height: 4, dynamic: true, generateMipmaps: false, data: new Uint8Array(64) });

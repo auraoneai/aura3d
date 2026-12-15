@@ -549,7 +549,10 @@ export class WebGL2TextureRegistry {
     this.host.stateCache.invalidate();
   }
 
-  getTextureHandle(texture: Texture): WebGLTexture {
+  // Upload paths call gl.bindTexture directly. Select the destination unit before
+  // they can overwrite an earlier sampler in the same draw. Cache hits must not
+  // switch units, so leave selection to bindTextureForUnit on those paths.
+  getTextureHandle(texture: Texture, uploadUnit?: number): WebGLTexture {
     if (texture.borrowedWebGPU) throw new RenderDeviceError("Borrowed WebGPU textures cannot be sampled by WebGL", "FOREIGN_RESOURCE");
     const targetOwner = getRenderTargetTextureOwner(texture);
     if (targetOwner !== undefined && targetOwner !== this.host.device) {
@@ -619,6 +622,7 @@ export class WebGL2TextureRegistry {
         }
         cached = undefined;
       } else if (this.textureUploadRevisions.get(texture) !== texture.revision) {
+        if (uploadUnit !== undefined) this.host.samplers?.activateTextureUnit(uploadUnit);
         this.withDirtyUpload(texture, () => this.withUnpackState(() => this.uploadTextureRevision(texture, cached!)));
       }
       if (cached) {
@@ -633,6 +637,7 @@ export class WebGL2TextureRegistry {
       this.preflightRetainedContent(texture);
       this.assertTextureUploadLive(texture);
     }
+    if (uploadUnit !== undefined) this.host.samplers?.activateTextureUnit(uploadUnit);
     const handle = this.withDirtyUpload(texture, () => this.withUnpackState(() => this.createTextureHandle(texture)));
     // Register after the upload's exception handler has finished: onDispose can
     // invoke its listener immediately, and must not cause a second deletion in

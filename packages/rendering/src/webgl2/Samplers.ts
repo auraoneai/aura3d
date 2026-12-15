@@ -168,7 +168,9 @@ export class WebGL2SamplerRegistry {
     const registry = this.host.textureRegistry;
     const fallbackShadow = !binding.texture && (shadow || compare !== undefined);
     const effectiveSampler = fallbackShadow && compare === undefined ? this.fallbackCompareSampler(binding.sampler) : binding.sampler;
-    const handle = binding.texture ? registry.getTextureHandle(binding.texture)
+    // A fallback can also allocate and bind storage on first use.
+    if (!binding.texture) this.activateTextureUnit(textureUnit);
+    const handle = binding.texture ? registry.getTextureHandle(binding.texture, textureUnit)
       : fallbackShadow ? registry.getFallbackDepthTextureHandle(dimension as "2d" | "cube" | "2d-array", effectiveSampler.compare!)
       : dimension === "cube" ? registry.getFallbackCubeTextureHandle()
       : dimension === "2d-array" ? registry.getFallbackArrayTextureHandle()
