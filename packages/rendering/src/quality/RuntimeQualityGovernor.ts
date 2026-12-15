@@ -37,15 +37,17 @@
  *    within 12 s the ceiling locks at the lower rung (60 s, then for the session).
  *  - effect check: the first full window at least 3 s after a step down is compared with the frame time that triggered
  *    the step. If it is not at least 5% faster (`INEFFECTIVE_STEP_GAIN`), the step bought nothing (a CPU-bound app
- *    loses quality for no frame time): it is reverted at once, recorded in `ineffective` (and as an `ineffective`
- *    decision), and the governor stops descending for the session. Recovery steps up still apply.
+ *    loses quality for no frame time): it is recorded in `ineffective`. When the CPU body alone exceeds the budget it
+ *    is reverted at once (an `ineffective` decision) and the governor stops descending for the session; otherwise see
+ *    descent below. Recovery steps up still apply.
  *  - severe overrun (frame time over budget x 1.35, under ~44 fps at a 60 fps target): the frame is far from any
  *    vsync-jitter reading, so the governor converges at the pre-6.0 pace instead of taking ~6 s per rung. A window of 30
  *    frames is enough to decide (the window and its latest 30 frames must both be severe), the overrun must hold for 2 s,
- *    and the step's effect is measured on the first 30-frame window at least 1 s later. A step that helped but leaves the
- *    frame severe goes on to the next rung at once; a step that bought nothing on a frame the CPU does not bound goes
- *    straight on to the next rung too (the rungs are cumulative, so the useless reduction stays only while a deeper rung
- *    needs it; if that rung is ineffective too the governor returns to the last useful rung). A GPU-bound route at half rate (Thermal Drift on the 6.0.0 gate: 30 ms, light CPU body)
+ *    and the step's effect is measured on the first 30-frame window at least 1 s later.
+ *  - descent: when the effect check finds the frame still over budget, the governor does not restart the sustain period.
+ *    A step that helped goes on to the next rung at once; a step that bought nothing on a frame the CPU does not bound
+ *    goes straight on to the next rung too (the rungs are cumulative, so the useless reduction stays only while a deeper
+ *    rung needs it; if that rung is ineffective too the governor returns to the last useful rung). A GPU-bound route at half rate (Thermal Drift on the 6.0.0 gate: 30 ms, light CPU body)
  *    used to need ~15 s to reach its first rung and ~25 s to reach the resolution rung.
  * The pre-6.0 rule (p95 of 120 frames over budget on three windows) tripped on ordinary vsync jitter: a route presenting
  * 58-60 fps has a p95 just over 16.67 ms, so it stepped the 6.0 defaults down on capable machines and, with the step up
@@ -551,16 +553,18 @@ export class RuntimeQualityGovernor {
           rung: pending.rung, steppedAtMs: pending.atMs, revertedAtMs: nowMs,
           beforeMs: Math.round(pending.beforeMs * 100) / 100, afterMs: Math.round(medianMs * 100) / 100
         });
-        // Severe GPU-bound overrun, first ineffective rung of this descent: go straight on to the next rung (it includes
-        // this rung's reduction) and measure it against the same frame time; if it fails too, return to `pending.from`.
-        if (!cpuBound && severe && pending.severe && !pending.chained && this.nextDownRung(previousRung) <= 4) {
-          return this.stepBudget(nowMs, "down", { p95Ms, medianMs }, undefined, { from: pending.from, beforeMs: pending.beforeMs });
+        // GPU-bound and still over budget, first ineffective rung of this descent: go straight on to the next rung (it
+        // includes this rung's reduction) and measure it against the same frame time; if it fails too, return to
+        // `pending.from`. Reverting first would cost another full sustain period before the next step.
+        if (!cpuBound && over && !pending.chained && this.nextDownRung(previousRung) <= 4) {
+          return this.stepBudget(nowMs, "down", { p95Ms, medianMs }, undefined, { severe, from: pending.from, beforeMs: pending.beforeMs });
         }
         return this.stepBudget(nowMs, "up", { p95Ms, medianMs, ineffective: true }, pending.from);
       }
-      // Effective, but the frame is still severely over budget: the window since the step already shows it, go on.
-      if (pending.rung === previousRung && severe && pending.severe && !this.descentStopped && this.nextDownRung(previousRung) <= 4) {
-        return this.stepBudget(nowMs, "down", { p95Ms, medianMs }, undefined, { severe: true });
+      // Effective, but the frame is still over budget: the window measured since the step (the step cooldown long, or on a
+      // severe overrun 1 s) already shows the overrun holding, so take the next rung now instead of restarting the sustain.
+      if (pending.rung === previousRung && over && !this.descentStopped && this.nextDownRung(previousRung) <= 4) {
+        return this.stepBudget(nowMs, "down", { p95Ms, medianMs }, undefined, { severe });
       }
     }
     const severeReady = this.severeSinceMs !== null && nowMs - this.severeSinceMs >= Math.min(SEVERE_SUSTAIN_MS, this.sustainDownMs) &&
@@ -600,7 +604,7 @@ export class RuntimeQualityGovernor {
         from: effect?.from ?? previousRung,
         atMs: nowMs,
         beforeMs: effect?.beforeMs ?? measurement.medianMs,
-        severe: effect?.severe === true || effect?.from !== undefined,
+        severe: effect?.severe === true,
         chained: effect?.from !== undefined
       }
       : null;

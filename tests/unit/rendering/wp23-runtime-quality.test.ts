@@ -118,7 +118,7 @@ describe("runtime quality budget policy (6.0)", () => {
     expect(governor.rung).toBe(1); // locked: no probe while the ceiling holds
   });
 
-  it("each further sustained overrun takes the next rung; the next step needs a fresh 3 s after the window refills", () => {
+  it("each step whose effect check still reads over budget takes the next rung without a fresh 3 s sustain", () => {
     const { governor, feedSeconds } = trace();
     feedSeconds(2, 16.67);
     // 22.2 ms frames (over 19.2 ms, under the 22.5 ms severe threshold): the 90-frame window fills in 2 s, then the
@@ -127,13 +127,14 @@ describe("runtime quality budget policy (6.0)", () => {
     expect(governor.rung).toBe(0);
     feedSeconds(0.6, 22.2);
     expect(governor.rung).toBe(1);
-    // Each step is effective (22.2 -> 21 -> 19.9 ms, over 5% faster) but the app stays over budget.
-    feedSeconds(4.8, 21);
+    // Each step is effective (22.2 -> 21 -> 19.9 ms, over 5% faster) but the app stays over budget: the effect check,
+    // the first full window 3 s after the step, takes the next rung.
+    feedSeconds(2.9, 21);
     expect(governor.rung).toBe(1);
-    feedSeconds(0.6, 21);
+    feedSeconds(0.5, 21);
     expect(governor.rung).toBe(2);
     expect(governor.allocation).toMatchObject({ maxPostTier: "medium", renderScale: 1 });
-    feedSeconds(6.5, 19.9);
+    feedSeconds(3.3, 19.9);
     expect(governor.allocation).toMatchObject({ rung: 3, renderScale: 0.85 });
     expect(governor.ineffective).toEqual([]);
   });
@@ -218,6 +219,18 @@ describe("runtime quality budget policy (6.0)", () => {
     expect(governor.ineffective.map((step) => step.rung)).toEqual([1]);
   });
 
+  it("a moderate GPU-bound overrun whose first rung buys nothing goes straight on to the post-tier rung", () => {
+    // 6.0.0 gate r3 (Saltwind Highway): 20 ms frames, contact hardening off changes nothing; the post tier does.
+    const { governor, feed } = trace();
+    const frameMs = () => (governor.rung >= 2 ? 18.4 : 20);
+    feed(120, 16.67);
+    feed(1500, frameMs);
+    expect(governor.decisions.map((decision) => [decision.from, decision.to])).toEqual([[0, 1], [1, 2]]);
+    expect(governor.decisions[1]!.timeMs - governor.decisions[0]!.timeMs).toBeLessThan(3500);
+    expect(governor.ineffective.map((step) => step.rung)).toEqual([1]);
+    expect(governor.rung).toBe(2);
+  });
+
   it("severe needs the latest 30 frames severe too: a window still full of an ended 30 ms phase does not step", () => {
     expect(16.67 * BUDGET_SEVERE_OVERRUN_FACTOR).toBeCloseTo(22.5, 1);
     const { governor, feed, feedSeconds } = trace();
@@ -237,7 +250,7 @@ describe("runtime quality budget policy (6.0)", () => {
   });
 
   it("a revert is not a recovery probe: it neither locks the ceiling nor blocks a later step up", () => {
-    const { governor, feedSeconds, now } = trace();
+    const { governor, feedSeconds, now } = trace({}, "bound");
     feedSeconds(2, 16.67);
     feedSeconds(6, 21);
     feedSeconds(3.5, 21);
