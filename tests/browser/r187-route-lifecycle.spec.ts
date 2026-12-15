@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import { startExampleDevServer, type ExampleDevServer } from "./example-dev-server";
 import { discoverRoutes, growthIssues, type RouteEntry } from "./r187-route-roster";
 import { trackR187Resources } from "./r187-native-resources";
-import { enterSportsLab } from "./r187-route-input";
+import { selectRouteMode } from "./r187-route-input";
 import { readR187Device } from "./r187-device";
 import { capture, changedState, disposeApps, motion, rigComparison, snapshot, waitForPresentation, type Snapshot } from "./r187-route-observation";
 
@@ -38,8 +38,8 @@ function routeUrl(route: RouteEntry, autoplay: boolean, cycle: number) {
 }
 
 async function firstInput(page: Page, canvas: number, source: string) {
-  const lab = await enterSportsLab(page, source);
-  if (lab) return lab;
+  const action = await selectRouteMode(page, source);
+  if (action) return action;
   const start = page.getByRole("button", { name: /^(?:start|play|begin|launch|continue|quick match|new game|enter|skip)\b/i }).first();
   if (await start.isVisible() && await start.isEnabled()) {
     await start.click({ timeout: 10_000 });

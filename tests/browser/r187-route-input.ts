@@ -8,7 +8,26 @@ const sportsLabs = new Map([
   ["/apps/showcase-aura-diamond-3d/", { button: "#tb-derby", mode: "derby" }]
 ]);
 
-export async function enterSportsLab(page: Page, source: string): Promise<string | undefined> {
+export async function selectRouteMode(page: Page, source: string): Promise<string | undefined> {
+  if (source === "/apps/showcase-cross-hop/") {
+    // The compact layout replaces individual world buttons with a select.
+    const themes = page.locator("#ch-theme-select");
+    if (await themes.isVisible()) {
+      await themes.selectOption("theme:1", { timeout: 10_000 });
+    } else {
+      await page.locator('[data-ch-theme="1"]').click({ timeout: 10_000 });
+    }
+    const ready = await page.waitForFunction(() => {
+      const host = window as Window & {
+        __gameEvidence?: { state?: { mode: string; runKind: string; theme: string; paused: boolean } };
+      };
+      const state = host.__gameEvidence?.state;
+      return state?.mode === "run" && state.runKind === "tour" && state.theme === "Downtown Trams" && !state.paused;
+    }, undefined, { timeout: 15_000 });
+    await ready.dispose();
+    return "select Downtown Trams tour";
+  }
+
   const lab = sportsLabs.get(source);
   if (!lab) return undefined;
   const control = page.locator(lab.button);
