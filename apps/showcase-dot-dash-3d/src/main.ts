@@ -8,7 +8,7 @@ import {
   CYBER_NEON_LUT, spawnSparkBurst, createActorInterpolator
 } from "./game/world";
 import { ARCADE } from "./game/look";
-import { registerVfxPack, VFX_KINDS, vfxWarmup, type VfxPrefs } from "./game/vfx";
+import { registerVfxPack, VFX_KINDS, warmBoardEffects, type VfxPrefs } from "./game/vfx";
 import { st, frame, startRun, bootToTitle, evidenceExtra, GHOST_LABEL, AUTOPLAY_RESULTS_SECONDS } from "./game/sim";
 import { mountUI, tickUI, isPaused, autoPause } from "./game/hud";
 import { FRUIT_LABEL, MAZE_ORDER, type MazeId } from "./game/mazes";
@@ -365,25 +365,11 @@ void loading.track(g.ready(), 1, "Starting").then(async () => {
   // of play (draws skipped: a frozen board). Settle every program, the IBL and every texture upgrade before the loop
   // runs and the loading screen hides (lessons-learned R2).
   loading.set(0.9, "Polishing the board");
-  // Keep the first interception from uploading the spark and debris textures during play.
-  // The warm particles stay below the opaque board and the light cannot reach its surface.
-  let warmFx: { stop(options: { immediate: boolean }): void } | undefined;
   try {
-    if (app.effects) {
-      const preset = vfxWarmup(vfxPrefs);
-      app.effects.registerPreset(preset.name, preset);
-      warmFx = app.effects.burst(preset.name, [0, -2, 0], { seed: 1, camera: false });
-      // Emit the first particles before warmPrograms begins its zero-delta steps.
-      // The game loop is still held by appReady while the sprite atlas loads.
-      app.step(1 / 60);
-    }
-  } catch { /* optional effects must not skip the board warm-up */ }
-  try {
-    await warmPrograms(app, { environmentTimeoutMs: 20_000, textureTimeoutMs: 30_000, maxFrames: 24 });
+    await warmBoardEffects(app, vfxPrefs, () => disposed, async () => {
+      await warmPrograms(app, { environmentTimeoutMs: 20_000, textureTimeoutMs: 30_000, maxFrames: 24 });
+    });
   } catch { /* warm-up is best effort; the game still starts */ }
-  finally {
-    try { if (!disposed) warmFx?.stop({ immediate: true }); } catch { /* one-shots also expire on their own */ }
-  }
   if (disposed) return;
   loading.done("Ready");
   appReady = true;

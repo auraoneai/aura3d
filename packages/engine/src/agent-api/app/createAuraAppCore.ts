@@ -2461,6 +2461,21 @@ export function createAuraAppWithPhysicsWorldAccess(
         if (options?.anticipatedDirectLights?.length && !productionController?.precompile) {
           throw new RenderDeviceError("Anticipated direct lights require a mounted production renderer", "PRECOMPILE_LIGHT_CAPACITY_UNAVAILABLE");
         }
+        // A previous particle draw can still be using a soft dot while its atlas decodes.
+        // Settle that draw's requests before warmup returns, without holding a renderer lock.
+        const effects = productionController?.precompile && prd07SystemFor(app);
+        if (effects && !effects.disposed && Object.values(effects.spriteStatus()).includes("pending")) {
+          // Keep the caller's deadline across all stages. Bound network waits even when
+          // the renderer itself has no time limit. A failed decode retains the soft dot.
+          const sprites = beginRendererPrecompileRequest(signal, deadline ? undefined : 15_000);
+          const unsubscribe = effects.onDispose(() => sprites.controller.abort());
+          try {
+            await waitForWarmup(effects.spritesSettled(), [sprites.controller.signal, productionMountAbort?.signal]);
+          } finally {
+            unsubscribe();
+            sprites.release();
+          }
+        }
         const requestOptions = deadline ? { ...options, timeoutMs: undefined, signal } : options;
         const work = productionController?.precompile?.(undefined, requestOptions);
         const result = await (signal && work ? waitForWarmup(work, [signal]) : work);

@@ -805,6 +805,10 @@ export interface AuraApp extends MountedFrameCapture {
   setPassUniform?(passName: string, key: string, value: number | readonly number[]): void;
   setQualityTier?(t: import("@aura3d/rendering/contracts").AuraQualityTier | "auto"): void;
   cutCamera?(): void;
+  /**
+   * Warm renderer programs without presenting a frame. Wait for sprite images requested by prior draws
+   * (15 s limit unless timeoutMs is provided). Draw again to upload decoded images or use the fallback.
+   */
   precompile?(snapshot?: AuraSceneSnapshot, options?: AuraPrecompileOptions): Promise<AuraPrecompileResult>;
   // ── threejs-parity (§5.0, task B-01) — frozen app members; optional until L7 lands them.
   /** SR-05 (L7): three's WebGLRenderer.info — render counters + resource memory. */

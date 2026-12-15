@@ -2,6 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createAuraApp, defineAuraAssets, primitives, scalarVolume, scene } from "../../../packages/engine/src";
 import type { AuraApp } from "../../../packages/engine/src/agent-api/nodes/types";
 import type { MutableAuraRuntimeNodeRegistry } from "../../../packages/engine/src/agent-api/app/runtimeNodes";
+import { ProductionEffectSystem, type AppLike } from "../../../packages/engine/src/production-runtime/effects/ProductionEffectSystem";
+import { registerPrd07System, disposePrd07SystemFor } from "../../../packages/engine/src/agent-api/vfx/effects-api";
 import { registerAppExtension } from "../../../packages/engine/src/contracts/app";
 import { FormatRegistry } from "../../../packages/assets/src/FormatRegistry";
 import type { ScalarVolumeAsset } from "../../../packages/assets/src/loaders/ScalarVolumeLoader";
@@ -81,6 +83,24 @@ function makeApp(options: { readonly volumeRegistry?: FormatRegistry; readonly v
   });
   apps.push(app);
   return app;
+}
+
+function pendingDebris(app: AuraApp, fail = false) {
+  // Replace the default system so the test controls the atlas decoder.
+  disposePrd07SystemFor(app);
+  const release = deferred();
+  const system = registerPrd07System(app, () => new ProductionEffectSystem(app as unknown as AppLike, {
+    spriteLoader: async () => {
+      await release.promise;
+      if (fail) throw new Error("decode failed");
+      return { width: 512, height: 256 };
+    }
+  }));
+  unregister.push(() => disposePrd07SystemFor(app));
+  // Simulate the request issued by the particle pass without requiring a GPU draw.
+  system["sprites"].builtin("debris-chips");
+  const wait = vi.spyOn(system, "spritesSettled");
+  return { system, wait, release };
 }
 
 function batch(owner: object): InstancedPBRMaterial {
@@ -324,6 +344,49 @@ describe("public app retirement with real mock-device ownership", () => {
     const precompile = vi.spyOn(renderers[0]!, "precompile");
     await expect(app.precompile!(app.scene)).resolves.toMatchObject({ compiledPrograms: 0 });
     expect(precompile.mock.calls[0]?.[2]).toBeUndefined();
+  });
+
+  it.each([true, false])("settles pending debris images before precompile, decode failure = %s", async fail => {
+    const app = makeApp();
+    await app.readyStrict();
+    const { system, wait, release } = pendingDebris(app, fail);
+    const compile = vi.spyOn(renderers[0]!, "precompile");
+    const work = app.precompile!();
+    await vi.waitFor(() => expect(wait).toHaveBeenCalledOnce());
+    expect(compile).not.toHaveBeenCalled();
+    release.resolve();
+    await expect(work).resolves.toMatchObject({ compiledPrograms: 0 });
+    expect(system.spriteStatus()).toEqual({ "vfx:debris-chips": fail ? "failed" : "ready" });
+    await app.precompile!();
+    expect(wait).toHaveBeenCalledOnce();
+  });
+
+  it("shares the precompile deadline with sprite loading and permits a retry", async () => {
+    const app = makeApp();
+    await app.readyStrict();
+    const { release, wait } = pendingDebris(app);
+    await expect(app.precompile!(undefined, { timeoutMs: 10 })).rejects.toMatchObject({ code: "PRECOMPILE_TIMEOUT" });
+    expect(wait).toHaveBeenCalledOnce();
+    release.resolve();
+    await expect(app.precompile!()).resolves.toMatchObject({ compiledPrograms: 0 });
+  });
+
+  it.each(["app disposal", "effects disposal", "scene replacement", "caller abort"])("cancels pending sprite warmup on %s", async reason => {
+    const app = makeApp();
+    await app.readyStrict();
+    const { wait, release, system } = pendingDebris(app);
+    const controller = new AbortController();
+    const work = rejected(app.precompile!(undefined, { signal: controller.signal }));
+    try {
+      await vi.waitFor(() => expect(wait).toHaveBeenCalledOnce());
+      if (reason === "app disposal") await app.disposeAsync();
+      else if (reason === "effects disposal") system.dispose();
+      else if (reason === "scene replacement") app.setScene(scene().add(primitives.box({})));
+      else controller.abort();
+      await expect(work).resolves.toMatchObject({ name: "AbortError" });
+    } finally {
+      release.resolve();
+    }
   });
 
   it("times out behind a busy frame and cancels the queued precompile", async () => {
