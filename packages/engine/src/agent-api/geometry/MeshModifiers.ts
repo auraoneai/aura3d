@@ -660,6 +660,27 @@ function vector(value: AuraCurveVector): Vec3 {
   return [v[0]!, v[1]!, v[2]!];
 }
 
+/** @internal Shared frame convention for CPU deformation and GPU table sampling. */
+export function createAuraCurveFrameSampler(options: AuraMeshDeformOptions) {
+  const axis = options.axis ?? "z";
+  const up = vector(options.up ?? [0, 1, 0]);
+  if (Math.hypot(...up) === 0) throw new Error("Curve deformation up vector must be nonzero.");
+  return (t: number) => {
+    const origin = vector(options.curve.getPoint(t));
+    const tangent = unit(options.curve.getTangent ? vector(options.curve.getTangent(t)) : sub(vector(options.curve.getPoint(Math.min(1, t + 1e-4))), vector(options.curve.getPoint(Math.max(0, t - 1e-4)))));
+    if (Math.hypot(...tangent) === 0) throw new Error("Curve has a zero tangent at a sampled vertex.");
+    const projection = sub(up, [tangent[0] * dot(up, tangent), tangent[1] * dot(up, tangent), tangent[2] * dot(up, tangent)]);
+    let normal = unit(projection);
+    if (Math.hypot(...projection) < 1e-12 * Math.hypot(...up)) {
+      const alternate: Vec3 = Math.abs(tangent[0]) < 0.8 ? [1, 0, 0] : [0, 0, 1];
+      normal = unit(sub(alternate, [tangent[0] * dot(alternate, tangent), tangent[1] * dot(alternate, tangent), tangent[2] * dot(alternate, tangent)]));
+    }
+    const first = axis === "z" ? unit(cross(normal, tangent)) : normal;
+    const second = axis === "z" ? normal : axis === "x" ? unit(cross(tangent, normal)) : unit(cross(normal, tangent));
+    return { origin, first, second, tangent };
+  };
+}
+
 /**
  * Bend the input longitudinal axis along a sampled curve: each vertex's coordinate on `axis` (default `"z"`)
  * picks a position along the curve, from `t = 0` at the low end of `range` to `t = 1` at the high end, and
@@ -699,22 +720,11 @@ export function deformAuraMeshAlongCurve(source: AuraCustomGeometrySpec, options
   const min = options.range?.[0] ?? sourceMin;
   const max = options.range?.[1] ?? sourceMax;
   if (!Number.isFinite(min) || !Number.isFinite(max) || max <= min) throw new Error("Curve deformation needs a finite non-zero input range.");
-  const up = vector(options.up ?? [0, 1, 0]);
-  if (Math.hypot(...up) === 0) throw new Error("Curve deformation up vector must be nonzero.");
+  const sampleFrame = createAuraCurveFrameSampler(options);
   const parameter = (p: Vec3): number => (p[axisIndex] - min) / (max - min);
   const clampParameter = (t: number): number => Math.max(0, Math.min(1, t));
   const mapAt = (p: Vec3, t: number): { p: Vec3; normal: Vec3; binormal: Vec3; tangent: Vec3 } => {
-    const origin = vector(options.curve.getPoint(t));
-    const tangent = unit(options.curve.getTangent ? vector(options.curve.getTangent(t)) : sub(vector(options.curve.getPoint(Math.min(1, t + 1e-4))), vector(options.curve.getPoint(Math.max(0, t - 1e-4)))));
-    if (Math.hypot(...tangent) === 0) throw new Error("Curve has a zero tangent at a sampled vertex.");
-    const projection = sub(up, [tangent[0] * dot(up, tangent), tangent[1] * dot(up, tangent), tangent[2] * dot(up, tangent)]);
-    let normal = unit(projection);
-    if (Math.hypot(...projection) < 1e-12 * Math.hypot(...up)) {
-      const alternate: Vec3 = Math.abs(tangent[0]) < 0.8 ? [1, 0, 0] : [0, 0, 1];
-      normal = unit(sub(alternate, [tangent[0] * dot(alternate, tangent), tangent[1] * dot(alternate, tangent), tangent[2] * dot(alternate, tangent)]));
-    }
-    const first = axis === "z" ? unit(cross(normal, tangent)) : normal;
-    const second = axis === "z" ? normal : axis === "x" ? unit(cross(tangent, normal)) : unit(cross(normal, tangent));
+    const { origin, first, second, tangent } = sampleFrame(t);
     const a = axis === "x" ? p[1] : p[0];
     const b = axis === "z" ? p[1] : p[2];
     return { p: [origin[0] + first[0] * a + second[0] * b, origin[1] + first[1] * a + second[1] * b, origin[2] + first[2] * a + second[2] * b], normal: first, binormal: second, tangent };
