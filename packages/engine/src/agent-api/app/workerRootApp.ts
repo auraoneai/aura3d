@@ -1055,7 +1055,7 @@ export function createWorkerRootApp(
     attachIndirect: () => workerOnly("attachIndirect"),
     attachLightmap: () => workerOnly("attachLightmap"),
     diagnostics: () => lightingMirror.diagnostics(),
-    // The shadow update mode lives on the worker's renderer, which no app call reaches yet.
+    // The worker replays the mode on remount. Explicit refreshes are one-shot.
     setShadowAutoUpdate(enabled) {
       if (typeof enabled !== "boolean") throw new TypeError("setShadowAutoUpdate expects a boolean");
       queueAppCall("lighting.setShadowAutoUpdate", [enabled]);

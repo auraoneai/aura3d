@@ -54,6 +54,7 @@ import { VarianceShadowPass, DEFAULT_VARIANCE_SETTINGS, varianceKernel, type Var
 
 /** Structural match of the compiler's ShadowSystemConfig (engine-side type). */
 export interface ShadowSystemConfigInput {
+  readonly mapSizeClamped?: boolean;
   readonly variance?: VarianceSettings;
   readonly enabled: boolean;
   readonly mapSize: number;

@@ -67,7 +67,7 @@ export function prd02ShadowSystemDiagnostics(
       {
         light: "sun",
         receiver: { intensity: config.strength, bias: config.autoBias ? undefined : config.bias, normalBias: config.normalBias, normalBiasUnits: config.normalBiasUnits ?? "texel" },
-        ...(first ? { camera: { near: first.near, far: first.far, width: config.mapSize, height: config.mapSize } } : {}),
+        ...(first ? { camera: { near: first.near, far: first.far, width: config.mapSize, height: config.mapSize, clamped: config.mapSizeClamped ?? false } } : {}),
         filter: config.filter,
         ...(config.filter === "vsm" ? { blurSamples: config.variance?.blurSamples ?? 7 } : {}),
         casterVariants: diag.casterVariants,
@@ -85,7 +85,7 @@ export function prd02ShadowSystemDiagnostics(
         sampled: rendered
       }))
     ],
-    droppedFeatures: diag.droppedFeatures
+    droppedFeatures: config.mapSizeClamped ? [...diag.droppedFeatures, "shadow.mapSize.clamped:sun"] : diag.droppedFeatures
   };
 }
 

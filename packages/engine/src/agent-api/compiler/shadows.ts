@@ -212,11 +212,11 @@ export interface ShadowSystemConfig {
   readonly blend: number;                    // 0.1 cascade blend band
   readonly variance?: ReturnType<typeof resolveVarianceShadow>;
   readonly filter: "hard" | "pcf" | "pcss" | "vsm" | "castano" | "vogel";
-  /** Hard removal fraction in full shadow — 1.0 under the flag (E-category fix). */
+  /** Occlusion gain in full shadow, clamped to [0, 1]. */
   readonly strength: number;
-  /** Normalized constant bias; 0 = auto. */
+  /** Signed normalized depth offset. Explicit zero disables the offset. */
   readonly bias: number;
-  /** World-space normal offset = 1.5 × texel world size. */
+  /** Normal offset in the selected units, default 1.5 texels. */
   readonly normalBias: number;
   readonly normalBiasUnits?: "texel" | "world";
   readonly autoBias?: boolean;
@@ -368,10 +368,10 @@ export function sceneShadowRadius(snapshot: AuraSceneSnapshot): number {
 }
 
 /**
- * Flag-path shadow config (PRD-02 §6.4): strength 1.0 for every category,
+ * Flag-path shadow defaults (PRD-02 §6.4): strength 1.0,
  * size from the C-27 tier (`QUALITY_TIERS[tier].shadow`), "auto" cascades
  * (1 when scene radius ≤ 15 m), maxDistance = min(camera.far, 150),
- * lambda 0.75, bias 0, normalBias = 1.5 texels.
+ * lambda 0.75, automatic depth offset, normalBias = 1.5 texels.
  */
 export function resolveShadowSystemConfig(
   snapshot: AuraSceneSnapshot,
@@ -408,7 +408,14 @@ export function resolveShadowSystemConfig(
   const cascades = fit ? 1 : (cascadesOpt === undefined || cascadesOpt === "auto")
     ? (radius <= 15 ? 1 : (dense ? (Math.min(settings.shadow.cascades, 2) as 1 | 2 | 3 | 4) : settings.shadow.cascades))
     : (cascadesOpt as 1 | 2 | 3 | 4);
-  const mapSize = (sunOptions?.mapSize ?? settings.shadow.mapSize) as 1024 | 2048 | 4096;
+  const requestedSize = sunOptions?.mapSize ?? settings.shadow.mapSize;
+  if (typeof requestedSize !== "number" || !Number.isSafeInteger(requestedSize) || requestedSize < 1) {
+    throw new RangeError("SHADOW_MAP_SIZE_INVALID: directional shadows require a positive square map size");
+  }
+  const mapSize = requestedSize as ShadowSystemConfig["mapSize"];
+  if ([sunOptions?.bias, sunOptions?.normalBias, sunOptions?.intensity].some(value => value !== undefined && !Number.isFinite(value))) {
+    throw new RangeError("SHADOW_RECEIVER_INVALID: expected finite receiver settings");
+  }
   const tapTier = resolveShadowPcfTapTier({ quality: tier, casterInstances: allCasterInstances, requested: shadowTapTierOverride(), qualityDefault: shadowQualityTapTierEnabled(), denseDefault: denseShadowTapTierEnabled() });
   // Evidence for audits and the remote A/B (tests/browser/shadow-filter-tier-ab.spec.ts): the tap tier this page resolved.
   setCompileEvidence("__A3D_SHADOW_TAP_TIER__", { tier: tapTier.tier, reason: tapTier.reason, casterInstances: allCasterInstances, quality: tier });
@@ -435,7 +442,7 @@ export function resolveShadowSystemConfig(
     autoBias: sunOptions?.bias === undefined,
     normalBiasUnits: sunOptions?.normalBiasUnits ?? "texel",
     bias: sunOptions?.bias ?? 0,
-    normalBias: sunOptions?.normalBias ?? 1.5,
+    normalBias: Math.max(0, sunOptions?.normalBias ?? 1.5),
     sceneRadius: radius,
     pcfTapTier: tapTier.tier,
     pcfTapReason: tapTier.reason,

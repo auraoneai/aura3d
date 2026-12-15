@@ -14,13 +14,13 @@ export class ShadowTileClear {
     this.vertices.setAttribute(1, "position", [3, -1, 1]);
     this.vertices.setAttribute(2, "position", [-1, 3, 1]);
     this.shader = device.createShaderProgram({
-      label: "shadow-tile-clear",
-      vertex: "#version 300 es\nlayout(location=0) in vec3 a_position; void main(){gl_Position=vec4(a_position,1.0);}",
-      fragment: "#version 300 es\nprecision highp float; out vec4 color; void main(){color=vec4(1.0);}",
+      label: "shadow-tile-clear", marker: "shadow-tile-clear",
+      vertex: "#version 300 es\n// shadow-tile-clear\nlayout(location=0) in vec3 a_position; void main(){gl_Position=vec4(a_position,1.0);}",
+      fragment: "#version 300 es\n// shadow-tile-clear\nprecision highp float; out vec4 color; void main(){color=vec4(1.0);}",
       portableBindings: [],
       webgpu: {
-        vertex: "/* @aura3d-bindings */\n@vertex fn vs_main(@location(0) pos: vec3f) -> @builtin(position) vec4f { return vec4f(pos,1.0); }",
-        fragment: "/* @aura3d-bindings */\n@fragment fn fs_main() -> @location(0) vec4f { return vec4f(1.0); }"
+        vertex: "// shadow-tile-clear\n/* @aura3d-bindings */\n@vertex fn vs_main(@location(0) pos: vec3f) -> @builtin(position) vec4f { return vec4f(pos,1.0); }",
+        fragment: "// shadow-tile-clear\n/* @aura3d-bindings */\n@fragment fn fs_main() -> @location(0) vec4f { return vec4f(1.0); }"
       }
     });
   }

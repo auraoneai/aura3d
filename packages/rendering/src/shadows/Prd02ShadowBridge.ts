@@ -55,7 +55,7 @@ import {
 export const PRD02_SHADOW_LOOKUP_UNIFORM = "u_prd02CascadeCompare0";
 
 const DEFAULT_NORMAL_BIAS_TEXELS = 1.5;
-/** Constant depth bias for the legacy compare when the prd02 config says auto (0). */
+/** Constant depth bias for the legacy compare when no bias is authored. */
 const BRIDGE_AUTO_DEPTH_BIAS = 0.001;
 // The receiver normal offset (C-11 normalBias) carries most of the acne
 // protection, as three's shadow.normalBias does; a 1.5 slope term on top of it
@@ -193,7 +193,7 @@ export function prd02LocalShadowLights(source: SourceLike): readonly Prd02LocalS
         range: light.range,
         ...(light.kind === "spot" ? { outerAngleRadians: light.spotAngle } : {}),
         // Per-light local shadows: one atlas block per light, sized and clipped by the light's own settings.
-        ...(light.localShadow ? {
+        ...(light.localShadow && !light.localShadow.sharedTile ? {
           cubeBlock: true,
           ...(light.localShadow.variance ? { variance: light.localShadow.variance } : {}),
           ...(light.localShadow.mapSize !== undefined ? { size: light.localShadow.mapSize } : {}),
@@ -486,7 +486,7 @@ export function executePrd02BridgedShadowMap(input: Prd02BridgeInput): ForwardSh
   const steppedConfig: ShadowSystemConfigInput = defaultContactHardening && runtimeClamp?.defaultContactHardening === false
     ? (({ contactHardening: _dropped, ...rest }) => rest)(rawConfig)
     : rawConfig;
-  const config: ShadowSystemConfigInput = runtimeClamp && (runtimeClamp.maxShadowCascades !== undefined || runtimeClamp.maxShadowMapSize !== undefined)
+  const governed: ShadowSystemConfigInput = runtimeClamp && (runtimeClamp.maxShadowCascades !== undefined || runtimeClamp.maxShadowMapSize !== undefined)
     ? {
       ...steppedConfig,
       cascades: runtimeClamp.maxShadowCascades !== undefined
@@ -497,6 +497,10 @@ export function executePrd02BridgedShadowMap(input: Prd02BridgeInput): ForwardSh
         : rawConfig.mapSize
     }
     : steppedConfig;
+  const deviceLimit = input.device.maxShadowAtlasSize ?? 4096;
+  const config: ShadowSystemConfigInput = governed.mapSize > deviceLimit
+    ? { ...governed, mapSize: deviceLimit, mapSizeClamped: true }
+    : governed;
   if (!config.enabled) return bail("config-disabled");
   bridgeReasons.set(input.device, "rendered");
   const system = shadowSystemForDevice(input.device, config);
@@ -546,8 +550,9 @@ export function executePrd02BridgedShadowMap(input: Prd02BridgeInput): ForwardSh
     : undefined;
   frozenViews.delete(system);
   const rendered = (result: ForwardShadowMapOptions): ForwardShadowMapOptions => {
+    if (reused) bridgeReasons.set(input.device, "reused");
     if (views) frozenViews.set(system, views);
-    recordShadowRender(input.device, system, updateRequest, frozenKey, result, { uniforms, config, system }, localLightObjects);
+    recordShadowRender(input.device, system, updateRequest, frozenKey, result, { uniforms, config, system }, localLightObjects, !!reused);
     return result;
   };
   // A kept frame is sampled by later frames, whose receivers may select a cascade this frame's receivers do not.
@@ -577,8 +582,8 @@ export function executePrd02BridgedShadowMap(input: Prd02BridgeInput): ForwardSh
     if (!localShadows.rawTexture && !localShadows.texture) {
       return bail("no-local-tiles", prd02ShadowSystemDiagnostics(config, system, false));
     }
-    bridgedFrames.set(input.device, { uniforms, config, system });
-    recordPrd02ShadowDiagnostics(input.device, prd02ShadowSystemDiagnostics(config, system, true));
+    bridgedFrames.set(input.device, { uniforms, config, system, reused: !!reused });
+    recordPrd02ShadowDiagnostics(input.device, prd02ShadowSystemDiagnostics(config, system, true, !!reused));
     return rendered(localOnlyShadowMap(localShadows));
   }
   const fits = system.cascadeFits();
@@ -592,8 +597,8 @@ export function executePrd02BridgedShadowMap(input: Prd02BridgeInput): ForwardSh
       prd02ShadowSystemDiagnostics(config, system, false)
     );
   }
-  bridgedFrames.set(input.device, { uniforms, config, system });
-  recordPrd02ShadowDiagnostics(input.device, prd02ShadowSystemDiagnostics(config, system, true));
+  bridgedFrames.set(input.device, { uniforms, config, system, reused: !!reused });
+  recordPrd02ShadowDiagnostics(input.device, prd02ShadowSystemDiagnostics(config, system, true, !!reused));
   const resolved = maps as { fit: (typeof fits)[number]; map: Omit<ForwardShadowMapOptions, "cascades"> }[];
   const first = resolved[0]!.map;
   if (resolved.length === 1) return rendered({ ...first, localShadows });
@@ -738,7 +743,7 @@ function bridgeShadowMap(
     strength: config.strength,
     bias: config.autoBias ? BRIDGE_AUTO_DEPTH_BIAS : config.bias,
     slopeBias: BRIDGE_SLOPE_BIAS,
-    // C-11: `normalBias` is in shadow texels (1.5 × texel world size).
+    // Convert the authored offset once, using this cascade’s world-space texel size.
     normalBias: Math.max(0, config.normalBias) * (config.normalBiasUnits === "world" ? 1 : texelWorld),
     texelSize: [texel, texel],
     filterKernel: prd02BridgeShadowFilterKernel(config.filter, config.softness),

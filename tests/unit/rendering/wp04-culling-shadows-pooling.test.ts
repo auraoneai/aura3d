@@ -362,6 +362,7 @@ describe("WP-04: Shadow Culling, Tight Cascade Clamp, sceneShadowRadius & W5(i)-
         localShadowData: new Float32Array(24),
         localShadowMatrices: new Float32Array(96),
         localShadowIndexData: new Float32Array(24),
+        perLightShadowIndex: new Int32Array(0),
         mapSize: 2048
       } as unknown as Prd02ShadowFrameUniforms;
       const config = { normalBias: 0.02, strength: 1.0 };
@@ -369,13 +370,13 @@ describe("WP-04: Shadow Culling, Tight Cascade Clamp, sceneShadowRadius & W5(i)-
       for (let i = 0; i < 20; i += 1) {
         bindShadowFrameUniforms(sharedMat, uniforms, config);
       }
-      // 16 shadow uniforms (5.7.0 adds u_prd02ShadowSoftness) written once on sharedMat instead of 20 * 16 = 320 writes.
-      expect(setParamSpy).toHaveBeenCalledTimes(16);
+      // 19 shadow uniforms, including depth bias, normal units and per-light receiver parameters, are written once.
+      expect(setParamSpy).toHaveBeenCalledTimes(19);
 
       // Explicit caller Set<Material> also short-circuits across repeated calls.
       const seen = new Set([sharedMat]);
       bindShadowFrameUniforms(sharedMat, uniforms, config, seen);
-      expect(setParamSpy).toHaveBeenCalledTimes(16);
+      expect(setParamSpy).toHaveBeenCalledTimes(19);
     } finally {
       setParamSpy.mockRestore();
       sharedMat.dispose();

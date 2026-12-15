@@ -79,7 +79,18 @@ function rawShadowBinding(texture: Prd02ShadowFrameUniforms["atlasTexture"]): Te
   return binding;
 }
 
+interface LookupReceiver {
+  readonly intensity?: number;
+  readonly bias?: number;
+  readonly normalBias?: number;
+  readonly normalBiasUnits?: "world" | "texel";
+  readonly outerAngleRadians?: number;
+  readonly point?: boolean;
+}
+
 interface CachedMaterialShadowBinding {
+  readonly depthBias: number;
+  readonly worldNormal: boolean;
   readonly normalBias: number;
   readonly strength: number;
   readonly softness: number | undefined;
@@ -116,9 +127,12 @@ export function shadowBindingMaterial(material: RenderMaterial): Material {
 export function bindShadowFrameUniforms(
   material: Material,
   uniforms: Prd02ShadowFrameUniforms,
-  config: Pick<ShadowSystemConfigInput, "normalBias" | "strength" | "softness">,
-  seen?: Set<Material>
+  config: Pick<ShadowSystemConfigInput, "normalBias" | "strength" | "softness"> & Partial<Pick<ShadowSystemConfigInput, "bias" | "normalBiasUnits" | "autoBias">>,
+  seen?: Set<Material>,
+  receivers?: readonly LookupReceiver[]
 ): void {
+  const depthBias = config.autoBias ? 0.001 : config.bias ?? 0;
+  const worldNormal = config.normalBiasUnits === "world";
   if (seen) {
     if (seen.has(material)) return;
     seen.add(material);
@@ -134,7 +148,7 @@ export function bindShadowFrameUniforms(
     const c3 = uniforms.cascadeTextures[3] ?? null;
     const prev = perFrame.get(material);
     if (
-      prev &&
+      prev && prev.depthBias === depthBias && prev.worldNormal === worldNormal &&
       prev.normalBias === config.normalBias &&
       prev.strength === config.strength &&
       prev.softness === config.softness &&
@@ -148,7 +162,7 @@ export function bindShadowFrameUniforms(
       return;
     }
     perFrame.set(material, {
-      normalBias: config.normalBias,
+      depthBias, worldNormal, normalBias: config.normalBias,
       strength: config.strength,
       softness: config.softness,
       mapSize: uniforms.mapSize,
@@ -170,6 +184,18 @@ export function bindShadowFrameUniforms(
   material.setParameter("u_prd02CascadeTexelWorld", uniforms.cascadeTexelWorld);
   material.setParameter("u_prd02ShadowMapSize", uniforms.mapSize);
   material.setParameter("u_prd02NormalBias", config.normalBias);
+  material.setParameter("u_prd02ShadowDepthBias", depthBias);
+  material.setParameter("u_prd02WorldNormal", worldNormal ? 1 : 0);
+  const local = new Float32Array(24);
+  for (let i = 0; i < (uniforms.perLightShadowIndex?.length ?? 0); i += 2) {
+    const slot = uniforms.perLightShadowIndex[i + 1]!;
+    const receiver = receivers?.[uniforms.perLightShadowIndex[i]!];
+    const height = (uniforms.localShadowData[slot * 4 + 3] ?? 0) * (uniforms.atlasTexture?.height ?? 1);
+    const texelScale = 2 * (receiver?.point ? 1 : Math.tan(receiver?.outerAngleRadians ?? Math.PI / 4)) / Math.max(1, height);
+    local.set([receiver?.intensity ?? 1, receiver?.bias ?? 0, receiver?.normalBias ?? 1,
+      receiver?.normalBiasUnits === "world" ? 0 : texelScale], slot * 4);
+  }
+  material.setParameter("u_prd02LocalReceiver", local);
   material.setParameter("u_prd02ShadowStrength", config.strength);
   material.setParameter("u_prd02ShadowSoftness", lookupKernelScale(config.softness));
   material.setParameter("u_prd02ShadowAtlasRect", uniforms.localShadowData);

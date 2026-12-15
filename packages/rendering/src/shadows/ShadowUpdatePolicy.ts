@@ -119,11 +119,12 @@ export function recordShadowRender(
   key: string,
   result: ForwardShadowMapOptions,
   frame: Prd02BridgedShadowFrame,
-  localLights: readonly object[] = []
+  localLights: readonly object[] = [],
+  reused = false
 ): void {
   const entry = stats.get(device) ?? { autoUpdate: true, renders: 0, reuses: 0 };
   entry.autoUpdate = request === undefined;
-  entry.renders += 1;
+  if (!reused) entry.renders += 1;
   stats.set(device, entry);
   if (request) frozenFrames.set(device, { key, version: request.version, system, result, frame, localLights: [...localLights] });
   else frozenFrames.delete(device);

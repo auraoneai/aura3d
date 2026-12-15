@@ -1199,7 +1199,11 @@ export function updateRuntimeLight(
     if (primary.kind !== "spot" && camera?.focus !== undefined) throw new RangeError("Shadow focus requires a spot light.");
     const prior = primary.localShadow;
     const settings = resolveLocalShadowSettings({ ...patch.shadow, ...(camera ? { camera: { near: prior?.near, far: prior?.far, ...camera } } : {}) });
-    (primary as WritableCollectedLight).localShadow = { ...prior, ...settings, ...(typeof mapSize === "number" ? { mapHeight: mapSize } : {}) };
+    const sharedTile = (!prior || prior.sharedTile) && !camera && mapSize === undefined;
+    (primary as WritableCollectedLight).localShadow = {
+      ...prior, ...settings, sharedTile: !!sharedTile,
+      ...(typeof mapSize === "number" ? { mapHeight: mapSize } : {})
+    };
   }
   consumePendingPatches(state, binding, binding.authoredLight);
   // Parent-group offset, captured at the first update (mount, before any handle write); 0 for top-level nodes.

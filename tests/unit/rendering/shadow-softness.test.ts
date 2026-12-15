@@ -158,7 +158,8 @@ describe("renderer: bridge config and kernel", () => {
   it("passes a signed sun bias to the forward receiver", () => {
     const authored = resolveShadowSystemConfig(SNAPSHOT, sunWith({ bias: -0.002 }), "high");
     expect(bridgedSamples({ ...authored }).bias).toBe(-0.002);
-    expect(bridgedSamples(PRD02_SHADOWS).bias).toBe(0.001);
+    expect(bridgedSamples(PRD02_SHADOWS).bias).toBe(0);
+    expect(bridgedSamples({ ...PRD02_SHADOWS, autoBias: true }).bias).toBe(0.001);
   });
 
   it.each(["point", "spot"] as const)("does not borrow the %s shadow settings for the sun", (kind) => {

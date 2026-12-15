@@ -261,6 +261,8 @@ describe("createAuraApp worker integration", () => {
       app.atmosphere!.setFog({ color: "#334455", density: 0.01 }, { transitionSeconds: 1 });
       const trail = app.effects!.trail("rider", { width: 0.3, life: 0.5 });
       app.lighting!.setEnvironmentIntensity(0.8);
+      app.lighting!.setShadowAutoUpdate!(false);
+      app.lighting!.requestShadowUpdate!("key");
       expect(() => app.lighting!.setEnvironmentIntensity(-1)).toThrow(RangeError);
       expect(() => app.lighting!.attachLightmap("floor", {} as never, {} as never)).toThrow(/cannot be sent to the render worker/);
       expect(app.atmosphere!.state().fog).toMatchObject({ density: 0.01 });
@@ -268,7 +270,9 @@ describe("createAuraApp worker integration", () => {
       await app.stepAsync(1 / 60);
       await flush();
       const appOps = f.host.sent.filter((message) => message.type === "patch").flatMap((message) => (message as unknown as { ops: { app?: string; args?: unknown[] }[] }).ops).filter((op) => op.app);
-      expect(appOps.map((op) => op.app)).toEqual(["atmosphere.setFog", "effects.trail", "lighting.setEnvironmentIntensity"]);
+      expect(appOps.map((op) => op.app)).toEqual(["atmosphere.setFog", "effects.trail", "lighting.setEnvironmentIntensity", "lighting.setShadowAutoUpdate", "lighting.requestShadowUpdate"]);
+      expect(appOps[3]!.args).toEqual([false]);
+      expect(appOps[4]!.args).toEqual(["key"]);
       expect(appOps[1]!.args).toEqual([1, "rider", { width: 0.3, life: 0.5 }]);
     } finally {
       await app.disposeAsync();

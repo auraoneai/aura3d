@@ -33,7 +33,10 @@ uniform mat4 u_prd02CascadeMatrix[4];
 uniform vec4 u_prd02CascadeSplits;                  // far split distance per cascade
 uniform vec4 u_prd02CascadeTexelWorld;              // world-space texel per cascade
 uniform float u_prd02ShadowMapSize;
-uniform float u_prd02NormalBias;                    // normal bias in texel units
+uniform float u_prd02NormalBias;
+uniform float u_prd02ShadowDepthBias;
+uniform float u_prd02WorldNormal;
+uniform vec4 u_prd02LocalReceiver[6];
 uniform float u_prd02ShadowStrength;                // 0..1 receive strength
 uniform vec4 u_prd02ShadowAtlasRect[6];             // local tile rect (normalized u0,v0,du,dv)
 uniform mat4 u_prd02LocalShadowMatrix[6];
@@ -103,10 +106,11 @@ float a3d_cascadeTap3(vec3 proj) { return a3d_shadowFiltered(u_prd02CascadeCompa
 float a3d_sunShadow(vec3 worldPos, vec3 worldNormal, float viewDepth) {
   int c = a3d_selectCascade(viewDepth);
   // Normal bias in world units: N × texelWorld(c) × configured texel count.
-  vec3 biased = worldPos + worldNormal * (u_prd02CascadeTexelWorld[c] * u_prd02NormalBias);
+  vec3 biased = worldPos + worldNormal * (mix(u_prd02CascadeTexelWorld[c], 1.0, u_prd02WorldNormal) * u_prd02NormalBias);
   vec4 p = u_prd02CascadeMatrix[c] * vec4(biased, 1.0);
   vec3 proj = p.xyz / max(p.w, 1e-6);
   if (proj.x < 0.0 || proj.x > 1.0 || proj.y < 0.0 || proj.y > 1.0) return 1.0;
+  proj.z -= u_prd02ShadowDepthBias;
   float lit;
   if (c == 0) lit = a3d_cascadeTap0(proj);
 #if A3D_CASCADE_COUNT >= 2
@@ -129,14 +133,18 @@ float a3d_sunShadow(vec3 worldPos, vec3 worldNormal, float viewDepth) {
 // slot for this light (from u_prd02LocalShadowIndex / perLightShadowIndex).
 float a3d_localShadow(int shadowIndex, vec3 worldPos, vec3 worldNormal) {
   if (shadowIndex < 0 || shadowIndex >= 6) return 1.0;
-  vec3 biased = worldPos + worldNormal * (u_prd02NormalBias / max(u_prd02ShadowMapSize, 1.0));
+  vec4 tuning = u_prd02LocalReceiver[shadowIndex];
+  float distanceToPlane = (u_prd02LocalShadowMatrix[shadowIndex] * vec4(worldPos, 1.0)).w;
+  if (distanceToPlane <= 0.0) return 1.0;
+  vec3 biased = worldPos + worldNormal * (tuning.z * (tuning.w == 0.0 ? 1.0 : distanceToPlane * tuning.w));
   vec4 p = u_prd02LocalShadowMatrix[shadowIndex] * vec4(biased, 1.0);
   vec3 proj = p.xyz / max(p.w, 1e-6);
   if (proj.x < 0.0 || proj.x > 1.0 || proj.y < 0.0 || proj.y > 1.0) return 1.0;
+  if (proj.z < 0.0 || proj.z > 1.0) return 1.0;
   vec4 rect = u_prd02ShadowAtlasRect[shadowIndex];
   vec2 uv = rect.xy + proj.xy * rect.zw;
-  float lit = a3d_shadowFiltered(u_prd02LocalCompare, vec3(uv, proj.z), 1.0 / u_prd02ShadowMapSize);
-  return mix(1.0, lit, u_prd02ShadowStrength);
+  float lit = a3d_shadowFiltered(u_prd02LocalCompare, vec3(uv, proj.z - tuning.y), 1.0 / float(textureSize(u_prd02LocalCompare, 0).x));
+  return mix(1.0, lit, tuning.x);
 }
 `;
 

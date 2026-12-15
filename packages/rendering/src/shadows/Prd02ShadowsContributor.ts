@@ -160,9 +160,13 @@ class Prd02ShadowsRenderPass extends BaseRenderPass {
     ctx.blackboard.set(SHADOW_BLACKBOARD_KEY, uniforms);
     recordPrd02ShadowDiagnostics(ctx.device, prd02ShadowSystemDiagnostics(config, system, uniforms !== null));
     if (!uniforms) return;
+    const receivers = prd02LocalShadowLights(ctx.source).map(({ light, input }) => ({
+      ...light.localShadow, point: input.kind === "point", outerAngleRadians: input.outerAngleRadians
+    }));
+    const seen = new Set<ReturnType<typeof shadowBindingMaterial>>();
     for (const item of ctx.items) {
       if (item.receiveShadow === false || !item.material) continue;
-      bindShadowFrameUniforms(shadowBindingMaterial(item.material), uniforms, config);
+      bindShadowFrameUniforms(shadowBindingMaterial(item.material), uniforms, config, seen, receivers);
     }
   }
 
