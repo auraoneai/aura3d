@@ -29,7 +29,7 @@ import { createRenderGuard } from "./renderGuard";
 import { createSerpentPresenter } from "./presentation";
 import { createSfx } from "./sfx";
 import { hexCss, runnerIndexForLook, runnerStylesForLook } from "./styles";
-import { buildWorld, loadRunner, type WorldRuntime } from "./world";
+import { buildWorld, loadRunner, stepSerpentFrame, type WorldRuntime } from "./world";
 import { STAGE_LOOK, lookParams } from "./art/colorScript";
 import { serpentCrops } from "./art/crops";
 
@@ -389,7 +389,7 @@ function render(dt: number, blend = false): void {
     // GU47 SSR-15: intro cinema bars (written only when the height moves)
     const bars = Math.round((runtime.shot?.bars ?? 0) * 100) / 100;
     if (bars !== barsShown) { document.getElementById("cinebars")?.style.setProperty("--bars", String(bars)); barsShown = bars; }
-    app.step(0);
+    stepSerpentFrame(app, dt);
     guard.ok();
   } catch (error) {
     // C1: one bad frame is skipped and logged; the session ends only after RENDER_FAIL_LIMIT failures in a row
@@ -604,6 +604,7 @@ async function boot(): Promise<void> {
     $("loading-status").textContent = "Lacquering the road…";
     warmResult = await warmPrograms(app, { environmentTimeoutMs: 20_000, textureTimeoutMs: 30_000, maxFrames: 24 });
     if (signal.aborted) return;
+    runtime.warmPools();
   }
   ready = true;
   loading.done();

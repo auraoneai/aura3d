@@ -28,6 +28,7 @@ function hitVariant<T extends keyof typeof CUE_VARIANTS>(cue: T): T | `${T}-${2 
   const k = 1 + Math.floor(Math.random() * CUE_VARIANTS[cue]);
   return k === 1 ? cue : `${cue}-${k as 2 | 3}`;
 }
+import { warmCombat } from "./game/combatWarmup";
 import { createFreezeFrame, leaseSafeWarmApp, swapVenue } from "./game/venueSwap";
 import { applyIronCrownFeel } from "./game/feelTuning";
 import { publishBackendReport } from "../../showcase-port-shared/backend-report";
@@ -459,6 +460,17 @@ let ambientVfx = createAmbientVfx(ambientEmittersFor(DEFAULT_STAGE), vfxComfort)
 const FOE_BODY_HALF_DEPTH = 0.24;
 const IC_WARM = { environmentTimeoutMs: 20_000, textureTimeoutMs: 30_000, maxFrames: 24 } as const;
 const warmEnabled = params.get("warm") !== "0";
+let warmingCombat = false;
+async function warmMountedCombat(): Promise<void> {
+  if (!vfxLive || signal.aborted) return;
+  const renderer = leaseSafeWarmApp(app);
+  warmingCombat = true;
+  try {
+    await warmCombat(app, reducedFlash, signal, (dt) => renderer.step(dt), () => warmPrograms(renderer, IC_WARM));
+  } finally {
+    warmingCombat = false;
+  }
+}
 const venueFreeze = typeof document !== "undefined" ? createFreezeFrame(app.canvas) : undefined;
 fightingGame.start();
 const input = fightingGame.input as GameInputController;
@@ -1028,7 +1040,11 @@ async function configureBout(config: BoutConfig, postPhase?: Phase): Promise<voi
         if (signal.aborted) return;
         app.post?.setEffectEnabled("depthOfField", false);
       },
-      warm: async () => { if (!signal.aborted && warmEnabled) await warmPrograms(leaseSafeWarmApp(app), IC_WARM); }
+      warm: async () => {
+        if (signal.aborted || !warmEnabled) return;
+        await warmPrograms(leaseSafeWarmApp(app), IC_WARM);
+        await warmMountedCombat();
+      }
     });
   }
   if (signal.aborted) return;
@@ -2134,7 +2150,7 @@ app.onFrame(() => {
 });
 
 app.onFrame(({ dt }) => {
-  if (isDocumentHidden()) return;
+  if (warmingCombat || isDocumentHidden()) return;
   if (!P1 || !CPU || !state) return;
   lastFrameSnapshots = snapshotsThisFrame;
   snapshotsThisFrame = 0;
@@ -2604,7 +2620,16 @@ void app.ready().then(async () => {
   await fightingGame.ready();
   if (signal.aborted) return;
   app.post?.setEffectEnabled("depthOfField", false);
-  if (warmEnabled) await warmPrograms(leaseSafeWarmApp(app), IC_WARM);
+  if (warmEnabled) {
+    await warmPrograms(leaseSafeWarmApp(app), IC_WARM);
+    if (signal.aborted) return;
+    app.pause();
+    try {
+      await warmMountedCombat();
+    } finally {
+      if (!signal.aborted && !paused && !isDocumentHidden()) app.resume();
+    }
+  }
   if (signal.aborted) return;
   loadingProgress.done("Ready");
   // A2: publish backend selection + readiness on the QA hook (diagnostic only).

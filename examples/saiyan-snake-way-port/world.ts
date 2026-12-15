@@ -361,7 +361,13 @@ export interface WorldLookState {
   readonly writes: number;
 }
 
+/** Particle lifetimes and trails follow elapsed render time. Zero-delta poses stay deterministic. */
+export function stepSerpentFrame(app: Pick<AuraApp, "step">, dt: number): void {
+  app.step(Math.max(0, Math.min(0.1, dt)));
+}
+
 export interface WorldRuntime {
+  warmPools(): void;
   /** `outro` is the render time in seconds since the run left the `run` phase (fall, leap or game over). */
   /** `blend` is the interpolated sample to draw instead of the simulated runner state; omit it to draw `state` as is. */
   update(state: RunState, dt: number, time: number, aspect: number, outro?: number, blend?: PresentSample): void;
@@ -1622,6 +1628,54 @@ export function buildWorld(options: WorldOptions = {}): World {
 
       return {
         update,
+        /** Draw the lazy road assets once in the opening frustum before the title frame.
+         * Restore static signs exactly. Dynamic batches start empty and are filled by update(). */
+        warmPools() {
+          const props = ["aura-inner", "aura-outer", "lantern-0"];
+          for (const [type, parts] of Object.entries(ENTITY_PARTS)) {
+            if (script && INSTANCED_TYPES.has(type)) continue;
+            parts.forEach((_, i) => props.push(`ent-${type}-0-${i}`));
+          }
+          if (script) {
+            props.push("gate-ring-0", "vfx-plasma-0", "vfx-dust-0", "boost-sparks-fx", "boost-plasma-fx",
+              "serpent-head", "serpent-gatehouse", "serpent-tail-monument", "sanctuary-planetlet");
+            if (idol) props.push("torii-0");
+            ISLAND_VARIANTS.forEach((_, i) => props.push(`island-${i}`));
+            for (const board of STAGE_BOARDS) props.push(board.id, `${board.id}-text`);
+          }
+          const restore: (() => void)[] = [];
+          try {
+            props.forEach((id, i) => {
+              const h = node(id);
+              const { position, visible } = h;
+              restore.push(() => { h.setPosition(...position); h.setVisible(visible); });
+              h.setPosition((i % 5 - 2) * 2, 1, -14 - Math.floor(i / 5) * 3);
+              h.setVisible(true);
+            });
+            const stageBatch = (id: string, data: Float32Array, rgba?: Float32Array): void => {
+              const h = node(id);
+              const visible = h.visible;
+              restore.push(() => { h.setInstanceMatrices(data, 0, rgba); h.setVisible(visible); });
+              const count = data.length / 16;
+              const rotation = eulerMatrix([0, 0, 0]);
+              for (let i = 0; i < count; i++) writeMatrix(data, i * 16, rotation, [(i % 12 - 6) * 0.6, 1, -12 - Math.floor(i / 12)], 0.4);
+              h.setInstanceMatrices(data, count, rgba);
+              h.setVisible(true);
+            };
+            for (const [id, buf] of instBuffers) stageBatch(id, buf.data, buf.rgba);
+            if (soulBuf) stageBatch("soul-column", soulBuf);
+            if (fx) {
+              for (const kind of ["serpent-orb", "serpent-hit", "serpent-pearl-chips", "serpent-cloud-puff", "serpent-soul"]) {
+                const burst = fx.burst(kind, [0, 1, -12], { camera: false });
+                restore.push(() => burst.stop({ immediate: true }));
+              }
+            }
+            stepSerpentFrame(app, 1 / 60);
+            stepSerpentFrame(app, 1 / 60);
+          } finally {
+            for (const undo of restore.reverse()) undo();
+          }
+        },
         resetCamera() { rig = null; prevS = null; introClock = 0; smoothedLean = 0; camClearance?.reset(); impactRig?.reset(); prevImpact.init = false; },
         setTitle(on: boolean) { title = on; },
         setReducedMotion(on: boolean) { const changed = reducedMotion !== on; reducedMotion = on; if (changed && fx) { registerVfx(); rainKey = ""; } },
