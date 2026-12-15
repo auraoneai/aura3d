@@ -28,7 +28,7 @@ import { retireBuiltinGlyphResource, type BuiltinGlyphAtlasScope } from "./Built
 import { createLiveBuiltinTextFallbackGeometry } from "../nodes/text3d.js";
 import { material } from "../nodes/material.js";
 import { resolveIridescenceThickness } from "../../material-physical/PhysicalMaterialSpec.js";
-import { runtimeMaterialRevision } from "../app/runtimeNodes.js";
+import { primitiveFrameState, runtimeMaterialRevision } from "../app/runtimeNodes.js";
 import { applyMaterialRenderOptions, lowerMaterialRenderOptions, materialCullMode, type MaterialRenderStateWithOptions } from "./materialRenderState.js";
 
 /** Internal mount-owned hooks; standalone primitive callers need no observer. */
@@ -543,13 +543,7 @@ export function resolveProductionPrimitiveRuntimeState(
     readonly __auraText3D?: AuraPrimitiveNode["text3D"];
     __parityL2AttributeUpdates?: readonly AuraL2AttributeUpdate[];
   }) | undefined;
-  const runtimeSnapshot = runtimeHandle?.snapshot() as (ReturnType<NonNullable<ReturnType<AuraRuntimeNodeRegistry["get"]>>["snapshot"]> & {
-    readonly material?: AuraPrimitiveNode["material"];
-    readonly instances?: AuraPrimitiveNode["instances"];
-    readonly instanceColors?: AuraPrimitiveNode["instanceColors"];
-    readonly instanceMatrices?: Float32Array;
-    readonly instanceRgba?: Float32Array;
-  }) | undefined;
+  const runtimeSnapshot = runtimeHandle ? primitiveFrameState(runtimeHandle) : undefined;
   // parity:L1 (SH-02): staged `handle.setUniform` writes land on the compiled
   // portable material here — `setParameter` updates uniform state only, never
   // the shader key, so no program is recompiled.
