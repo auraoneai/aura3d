@@ -314,7 +314,12 @@ export class Curve3Adapter implements Curve<Vector3> {
     return table;
   }
   updateArcLengths(): void { this.table = undefined; }
-  getUtoTmapping(u: number): number {
+  getUtoTmapping(u: number, distance?: number): number {
+    if (distance !== undefined) {
+      if (!Number.isFinite(distance)) throw new RangeError("Travel distance must be finite.");
+      const length = this.getLength();
+      u = length > 0 ? distance / length : 0;
+    }
     const fraction = clamp(u, 0, 1);
     const table = this.getLengths(), last = table.length - 1, total = table[last]!;
     if (!(total > 0)) return fraction;

@@ -13,6 +13,7 @@ describe("Curve3Adapter (independent rewrite)", () => {
     // z = 4t^2 has length 4; arc fraction u is reached at t = sqrt(u).
     const curve = new Curve3Adapter((t) => new Vector3(0, 0, 4 * t * t));
     expect(curve.getLength()).toBeCloseTo(4, 9);
+    expect(curve.getUtoTmapping(0, 1)).toBeCloseTo(0.5, 6);
     for (const u of [0, 0.1, 0.25, 0.5, 0.81, 1]) {
       expect(curve.getPointAt(u).z).toBeCloseTo(4 * u, 3);
       expect(curve.getUtoTmapping(u)).toBeCloseTo(Math.sqrt(u), 2);
@@ -70,6 +71,7 @@ describe("Curve3Adapter (independent rewrite)", () => {
     const curve = new Curve3Adapter(() => new Vector3(1, 2, 3));
     expect(curve.getLength()).toBe(0);
     expect(curve.getUtoTmapping(0.4)).toBe(0.4);
+    expect(curve.getUtoTmapping(0.4, 1)).toBe(0);
     const frames = curve.computeFrenetFrames(3, false);
     expect(frames.tangents.every((t) => t.length() === 1)).toBe(true);
     expect(frames.normals.every((n) => Math.abs(n.length() - 1) < 1e-12)).toBe(true);

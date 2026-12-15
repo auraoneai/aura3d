@@ -20,30 +20,23 @@ export class EllipseCurve extends CurveBase<Vector2> {
 
   getPoint(t: number): Vector2 {
     const twoPi = Math.PI * 2;
-    let deltaAngle = this.aEndAngle - this.aStartAngle;
-    const samePoints = Math.abs(deltaAngle) < Number.EPSILON;
+    // Reduce endpoints separately so opposite finite extremes cannot overflow
+    // on subtraction, and a small sweep remains visible beside a huge start.
+    const reduce = (angle: number) => Math.atan2(Math.sin(angle), Math.cos(angle));
+    const start = reduce(this.aStartAngle);
+    const sweep = this.aEndAngle - this.aStartAngle;
+    const samePoints = Math.abs(sweep) < Number.EPSILON;
+    // Preserve exact whole turns at ordinary magnitudes. At large magnitudes
+    // remainder by a rounded 2π loses the low bits of the endpoint.
+    let deltaAngle = Math.abs(sweep) <= 1e6
+      ? sweep % twoPi
+      : (reduce(this.aEndAngle) - start) % twoPi;
+    if (samePoints) deltaAngle = 0;
+    else if (Math.abs(deltaAngle) < Number.EPSILON) deltaAngle = this.aClockwise ? -twoPi : twoPi;
+    else if (this.aClockwise && deltaAngle > 0) deltaAngle -= twoPi;
+    else if (!this.aClockwise && deltaAngle < 0) deltaAngle += twoPi;
 
-    // ensures that deltaAngle is 0 .. 2 PI
-    while (deltaAngle < 0) deltaAngle += twoPi;
-    while (deltaAngle > twoPi) deltaAngle -= twoPi;
-
-    if (deltaAngle < Number.EPSILON) {
-      if (samePoints) {
-        deltaAngle = 0;
-      } else {
-        deltaAngle = twoPi;
-      }
-    }
-
-    if (this.aClockwise === true && !samePoints) {
-      if (deltaAngle === twoPi) {
-        deltaAngle = -twoPi;
-      } else {
-        deltaAngle = deltaAngle - twoPi;
-      }
-    }
-
-    const angle = this.aStartAngle + t * deltaAngle;
+    const angle = start + t * deltaAngle;
     let x = this.aX + this.xRadius * Math.cos(angle);
     let y = this.aY + this.yRadius * Math.sin(angle);
 

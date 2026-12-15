@@ -31,8 +31,8 @@ export interface Curve<V extends Vector2 | Vector3> {
   getLength(): number;
   /** Cumulative arc lengths at `divisions` uniform `t` samples. */
   getLengths(divisions?: number): number[];
-  /** Maps normalized arc length `u` ∈ [0,1] back to parameter `t`. */
-  getUtoTmapping(u: number): number;
+  /** Maps normalized arc length to parameter t. Absolute travel distance takes precedence when supplied. */
+  getUtoTmapping(u: number, distance?: number): number;
   /**
    * Tangent / normal / binormal frames — only defined for `Vector3` curves;
    * returns `null` for `Vector2` curves (three.js logs and returns `null`).

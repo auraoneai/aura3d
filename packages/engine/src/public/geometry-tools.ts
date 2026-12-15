@@ -73,6 +73,8 @@ export {
   createAuraCarGeometry, createAuraPedestrianGeometry, createAuraSkyscraperGeometry,
   createAuraCityInstances, type AuraCityInstance, type AuraCityInstances
 } from "../agent-api/procedural/city.js";
+export { curveFlow } from "../agent-api/geometry/CurveFlow.js";
+export type { AuraCurveFlow, AuraCurveFlowInstance, AuraCurveFlowOptions } from "../agent-api/geometry/CurveFlow.js";
 export { createAuraCurveModifierGPU } from "../agent-api/geometry/CurveModifierGPU.js";
 export type { AuraCurveInstance, AuraCurveModifierGPU, AuraCurveModifierGPUOptions } from "../agent-api/geometry/CurveModifierGPU.js";
 export type { AuraCurvePass } from "../agent-api/geometry/CurveModifierShaders.js";

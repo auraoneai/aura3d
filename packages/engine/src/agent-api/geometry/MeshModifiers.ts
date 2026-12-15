@@ -654,7 +654,7 @@ export function tessellateAuraMesh(source: AuraCustomGeometrySpec, options: Aura
   return finish(mesh, true);
 }
 
-function vector(value: AuraCurveVector): Vec3 {
+export function curveVector(value: AuraCurveVector): Vec3 {
   const v = Array.isArray(value) ? value : [(value as { x: number }).x, (value as { y: number }).y, (value as { z: number }).z];
   if (v.length !== 3 || v.some((x) => !Number.isFinite(x))) throw new Error("Curve points and tangents must be finite 3D vectors.");
   return [v[0]!, v[1]!, v[2]!];
@@ -663,11 +663,11 @@ function vector(value: AuraCurveVector): Vec3 {
 /** @internal Shared frame convention for CPU deformation and GPU table sampling. */
 export function createAuraCurveFrameSampler(options: AuraMeshDeformOptions) {
   const axis = options.axis ?? "z";
-  const up = vector(options.up ?? [0, 1, 0]);
+  const up = curveVector(options.up ?? [0, 1, 0]);
   if (Math.hypot(...up) === 0) throw new Error("Curve deformation up vector must be nonzero.");
   return (t: number) => {
-    const origin = vector(options.curve.getPoint(t));
-    const tangent = unit(options.curve.getTangent ? vector(options.curve.getTangent(t)) : sub(vector(options.curve.getPoint(Math.min(1, t + 1e-4))), vector(options.curve.getPoint(Math.max(0, t - 1e-4)))));
+    const origin = curveVector(options.curve.getPoint(t));
+    const tangent = unit(options.curve.getTangent ? curveVector(options.curve.getTangent(t)) : sub(curveVector(options.curve.getPoint(Math.min(1, t + 1e-4))), curveVector(options.curve.getPoint(Math.max(0, t - 1e-4)))));
     if (Math.hypot(...tangent) === 0) throw new Error("Curve has a zero tangent at a sampled vertex.");
     const projection = sub(up, [tangent[0] * dot(up, tangent), tangent[1] * dot(up, tangent), tangent[2] * dot(up, tangent)]);
     let normal = unit(projection);
@@ -704,6 +704,15 @@ export function createAuraCurveFrameSampler(options: AuraMeshDeformOptions) {
  * const handrail = geometry.custom(bent, { material: material.metal({ color: "#9aa0a6" }) });
  */
 export function deformAuraMeshAlongCurve(source: AuraCustomGeometrySpec, options: AuraMeshDeformOptions): AuraMeshModifierResult {
+  return deformWithCurveFrames(source, options, createAuraCurveFrameSampler(options));
+}
+
+/** @internal Shared stream and morph transformation for static bends and animated flows. */
+export function deformWithCurveFrames(
+  source: AuraCustomGeometrySpec,
+  options: Omit<AuraMeshDeformOptions, "curve">,
+  sampleFrame: ReturnType<typeof createAuraCurveFrameSampler>
+): AuraMeshModifierResult {
   const mesh = readMesh(source);
   const axis = options.axis ?? "z";
   if (axis !== "x" && axis !== "y" && axis !== "z") throw new Error("axis must be x, y or z.");
@@ -720,7 +729,6 @@ export function deformAuraMeshAlongCurve(source: AuraCustomGeometrySpec, options
   const min = options.range?.[0] ?? sourceMin;
   const max = options.range?.[1] ?? sourceMax;
   if (!Number.isFinite(min) || !Number.isFinite(max) || max <= min) throw new Error("Curve deformation needs a finite non-zero input range.");
-  const sampleFrame = createAuraCurveFrameSampler(options);
   const parameter = (p: Vec3): number => (p[axisIndex] - min) / (max - min);
   const clampParameter = (t: number): number => Math.max(0, Math.min(1, t));
   const mapAt = (p: Vec3, t: number): { p: Vec3; normal: Vec3; binormal: Vec3; tangent: Vec3 } => {

@@ -96,17 +96,28 @@ export abstract class CurveBase<V extends Vector2 | Vector3> implements Curve<V>
     this.getLengths();
   }
 
+  /** Convert absolute travel to a clamped arc-length fraction. Stationary curves stay at the start. */
+  distanceToU(distance: number): number {
+    if (!Number.isFinite(distance)) throw new RangeError("Travel distance must be finite.");
+    const length = this.getLength();
+    return length > 0 ? clamp01(distance / length, 0, 1) : 0;
+  }
+
   /**
    * Binary search over the cached arc-length table + linear interpolation,
    * mapping normalized arc length `u` to curve parameter `t`
    * (three.js `Curve.getUtoTmapping`).
    */
-  getUtoTmapping(u: number): number {
+  getUtoTmapping(u: number, distance?: number): number {
+    if (distance !== undefined) u = this.distanceToU(distance);
     const arcLengths = this.getLengths();
     let i = 0;
     const il = arcLengths.length;
 
     const targetArcLength = u * arcLengths[il - 1]!;
+
+    if (targetArcLength <= 0) return 0;
+    if (targetArcLength >= arcLengths[il - 1]!) return 1;
 
     // binary search
     let low = 0;

@@ -2,7 +2,7 @@ import { Vector2 } from "../Vector2.js";
 import { CurveBase } from "./CurveBase.js";
 import { CatmullRom } from "./Interpolations.js";
 
-/** 2D uniform Catmull-Rom spline — three.js `SplineCurve` parity. */
+/** 2D uniform Catmull-Rom spline. Two controls define a segment, one gives a constant point. */
 export class SplineCurve extends CurveBase<Vector2> {
   readonly isSplineCurve = true as const;
 
@@ -12,6 +12,7 @@ export class SplineCurve extends CurveBase<Vector2> {
 
   getPoint(t: number): Vector2 {
     const points = this.points;
+    if (!points.length) throw new RangeError("SplineCurve evaluation requires at least one control point.");
     const p = (points.length - 1) * t;
     const intPoint = Math.floor(p);
     const weight = p - intPoint;
