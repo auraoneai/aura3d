@@ -76,6 +76,9 @@ function checkEvidence(entry, scope, identity, readArtifact, problems) {
     else required.set(cellKey(cell), cell);
   }
   if (!required.size && entry.disposition !== "audit-corrected") problems.push(`${id}: no required test cells registered`);
+  const assigned = values(entry.testIds);
+  const measured = new Set();
+  if (new Set(assigned).size !== assigned.length) problems.push(id + ": duplicate assigned test ID");
   const passed = new Set();
   const seen = new Set();
   for (const evidence of values(entry.evidence)) {
@@ -152,11 +155,15 @@ function checkEvidence(entry, scope, identity, readArtifact, problems) {
         }
       }
       passed.add(key);
+      measured.add(evidence.testId);
     }
     else problems.push(`${label}: evidence status is ${receipt.status ?? "missing"}`);
   }
   for (const [key, cell] of required) {
     if (!passed.has(key)) problems.push(`${id}: missing passing result for ${cell.backend}/${cell.platform}`);
+  }
+  for (const testId of assigned) {
+    if (!measured.has(testId)) problems.push(id + ": no verified result for assigned test " + testId);
   }
   if (!passed.size) problems.push(`${id}: no verified passing evidence`);
 }

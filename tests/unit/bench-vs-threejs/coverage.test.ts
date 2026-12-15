@@ -165,3 +165,14 @@ it("rejects duplicate evidence, software devices and receipts without actual mea
     "R187-001 WebGL2/macOS: missing or invalid raw fixture, output or assertions"
   ]));
 });
+
+it("requires a verified result for each distinct assigned test even when every platform has a pass", () => {
+  const fx = fixture();
+  fx.ledger.rows[0]!.testIds.push("readback", "readback");
+  fx.ledger.rows[1]!.children[0]!.testIds.push("child-draw");
+  expect(validateCoverage(fx)).toEqual(expect.arrayContaining([
+    "R187-001: duplicate assigned test ID",
+    "R187-001: no verified result for assigned test readback",
+    "R187-002/positionLocal: no verified result for assigned test child-draw"
+  ]));
+});
