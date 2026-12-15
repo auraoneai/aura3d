@@ -216,3 +216,64 @@ How to read diagnostics at run time: `app.diagnostics()` returns `warnings`, `er
   parent resizes.
 - The chase camera sits inside a wall or tree, or looks through a building: pass the eye your rig wants through `createCameraClearance`
   with a `blocked(x, y, z)` predicate for solid space (`docs/api/motion-camera-clear.md`).
+
+## Check WebGPU rendering and compute on the same device
+
+Call `await probeWebGPU(canvas)` with a fresh canvas in a secure browser context.
+The probe opts into WebGPU and disables fallback so a missing device surfaces
+during startup. It draws a blue cube from a TSL color, then runs one workgroup
+of eight invocations on the app’s device. Each invocation writes one float.
+The function returns a PNG and eight values of `0.75`, then releases the app.
+The [browser test](../../tests/browser/native-shader-graph.spec.ts) also checks
+the active adapter when recording a hardware receipt.
+
+```ts
+import { camera, createAuraApp, material, primitives, scene, tsl } from "@aura3d/engine";
+import { shaderGraph } from "@aura3d/engine/shader-graph-runtime";
+
+export async function probeWebGPU(canvas: HTMLCanvasElement) {
+  const { graph } = shaderGraph.fromTsl({ colorNode: tsl.vec3(0.2, 0.6, 0.9) });
+  const saved = shaderGraph.serialize({
+    version: 1, stage: "compute", workgroupSize: [8, 1, 1],
+    resources: [
+      { name: "outputValues", kind: "storage-buffer", type: "f32", access: "read_write", binding: 0 }
+    ],
+    nodes: [
+      { id: "gid", op: "input", type: "uvec3", name: "globalInvocationId" },
+      { id: "index", op: "swizzle", type: "u32", inputs: ["gid"], components: "x" },
+      { id: "answer", op: "constant", type: "f32", value: 0.75 }
+    ],
+    statements: [{ op: "store", resource: "outputValues", index: "index", value: "answer" }]
+  });
+  const { compute } = shaderGraph.compile(shaderGraph.deserialize(saved), "wgsl");
+  if (!compute) throw new Error("Missing compute stage");
+  canvas.width = canvas.height = 96;
+  const app = createAuraApp(canvas, {
+    autoStart: false, resize: false, pixelRatio: 1, strict: true,
+    renderer: { qualityProfile: "production", backend: "webgpu", allowFallback: false, shaderFailures: "throw" },
+    scene: scene().background("#000000")
+      .camera(camera.perspective({ position: [0, 0, 4], target: [0, 0, 0], fov: 42 }))
+      .add(primitives.box({ name: "compute-device-probe", material: material.node({ graph }) }))
+  });
+  try {
+    await app.ready();
+    await app.stepAsync(1 / 60);
+    if (app.backend !== "webgpu" || !app.compute.available) throw new Error("WebGPU compute unavailable");
+    const output = app.compute.buffer({ size: 8 * Float32Array.BYTES_PER_ELEMENT });
+    const pipeline = app.compute.pipeline({ wgsl: compute, bindings: [{ binding: 0, type: "storage" }] });
+    try {
+      app.compute.dispatch({ pipeline, bindings: [{ binding: 0, buffer: output }], items: [8] });
+      await app.compute.idle();
+      const values = new Float32Array(await output.read());
+      const png = await app.capture?.({ type: "png-blob" });
+      if (!(png instanceof Blob)) throw new Error("PNG capture unavailable");
+      return { png, values };
+    } finally {
+      pipeline.dispose();
+      output.dispose();
+    }
+  } finally {
+    await app.disposeAsync();
+  }
+}
+```
