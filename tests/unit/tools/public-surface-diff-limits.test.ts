@@ -133,6 +133,18 @@ function fan(roots: number, shared: number): { checker: ts.TypeChecker; roots: t
 }
 
 describe("attributed declaration closures", () => {
+  it("counts syntax nodes once across transient symbols and preserves separate declarations", () => {
+    const { checker, roots } = fan(3, 1);
+    const [root, alias, other] = roots as [ts.Symbol, ts.Symbol, ts.Symbol];
+    const nodes = createAttributionNodeCache();
+    const shared = { key: "merged", text: "interface Item {}", node: root.getDeclarations()![0]! };
+    nodes.set(root, { dependencies: [alias, other], declarations: [shared] });
+    nodes.set(alias, { dependencies: [], declarations: [{ ...shared }] });
+    nodes.set(other, { dependencies: [], declarations: [{ ...shared, node: other.getDeclarations()![0]! }] });
+    const closure = closureDeclarations(checker, root, "/virtual", createDeclarationClosureBudget(1), "fixture", nodes);
+    expect(closure.get("merged")?.texts).toEqual([shared.text, shared.text]);
+  });
+
   it("walks a shared type graph once however many changed exports reach it", () => {
     const { checker, roots } = fan(300, 500);
     expect(roots).toHaveLength(300);

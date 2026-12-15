@@ -471,7 +471,7 @@ export type ClosureDeclarations = Map<string, ClosureDeclaration>;
 /** What one symbol contributes to an attributed closure: the top-level declarations (keyed by location) it owns inside
  * the compared packages and the symbols its declarations name. Built once per symbol and shared by every closure of
  * one run, so a symbol's syntax is walked once however many changed exports reach it. */
-interface AttributionNode { readonly dependencies: readonly ts.Symbol[]; readonly declarations: readonly { readonly key: string; readonly text: string }[] }
+interface AttributionNode { readonly dependencies: readonly ts.Symbol[]; readonly declarations: readonly { readonly key: string; readonly text: string; readonly node: ts.Declaration }[] }
 export type AttributionNodeCache = Map<ts.Symbol, AttributionNode>;
 export function createAttributionNodeCache(): AttributionNodeCache { return new Map(); }
 /** `budget.spent` counts the symbols whose syntax is walked (the expensive work), not graph steps: a minor release can
@@ -484,7 +484,7 @@ export function closureDeclarations(checker: ts.TypeChecker, root: ts.Symbol, te
     if (cached) return cached;
     budget.spent += 1;
     if (budget.spent > budget.global) throw new Error(`Declaration dependency closures exceed the global limit of ${budget.global} symbols at ${label}`);
-    const dependencies: ts.Symbol[] = [], declarations: { key: string; text: string }[] = [];
+    const dependencies: ts.Symbol[] = [], declarations: { key: string; text: string; node: ts.Declaration }[] = [];
     for (const node of symbol.getDeclarations() ?? []) {
       const parts = relative(temp, node.getSourceFile().fileName).split(sep);
       if (parts[0] === "before" || parts[0] === "after") {
@@ -492,7 +492,7 @@ export function closureDeclarations(checker: ts.TypeChecker, root: ts.Symbol, te
         if (owner && (ts.isSourceFile(owner) || ts.isModuleBlock(owner) || ts.isVariableDeclarationList(owner))) {
           const scopes: string[] = [];
           for (let up: ts.Node | undefined = owner; up; up = up.parent) if (ts.isModuleDeclaration(up)) scopes.unshift(up.name.getText());
-          declarations.push({ key: `${parts.slice(1).join("/")}#${[...scopes, symbol.name].join(".")}#${ts.SyntaxKind[node.kind]}`, text: node.getText().replace(/\s+/g, " ").trim() });
+          declarations.push({ node, key: `${parts.slice(1).join("/")}#${[...scopes, symbol.name].join(".")}#${ts.SyntaxKind[node.kind]}`, text: node.getText().replace(/\s+/g, " ").trim() });
         }
       }
       const visitNode = (child: ts.Node): void => {
@@ -509,6 +509,9 @@ export function closureDeclarations(checker: ts.TypeChecker, root: ts.Symbol, te
     return created;
   };
   const result: ClosureDeclarations = new Map();
+  // Transient symbols can refer to the same syntax node. Count each declaration
+  // once while retaining separate overloads and merged declarations, even with identical text.
+  const recorded = new Set<ts.Declaration>();
   const visited = new Set<ts.Symbol>(), pending: ts.Symbol[] = [root];
   while (pending.length) {
     const symbol = resolveAlias(pending.pop()!);
@@ -517,6 +520,8 @@ export function closureDeclarations(checker: ts.TypeChecker, root: ts.Symbol, te
     if (visited.size > budget.perEntrypoint) throw new Error(`Declaration dependency closure exceeds limit: ${label} reaches more than ${budget.perEntrypoint} symbols`);
     const node = nodeOf(symbol);
     for (const declaration of node.declarations) {
+      if (recorded.has(declaration.node)) continue;
+      recorded.add(declaration.node);
       const entry = result.get(declaration.key) ?? { symbol, texts: [] };
       entry.texts.push(declaration.text);
       result.set(declaration.key, entry);
