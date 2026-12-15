@@ -62,3 +62,16 @@ test("B07 replay measures resource leaks after disposal on an isolated context",
   assert.equal(bytes[49], 0);
   assert.equal(bytes[100], 4);
 });
+
+test("B07 detects wall leakage even with the flare partly visible", () => {
+  const result = replay(row => {
+    if (row.frame !== 136) return;
+    const ids = new Uint32Array(11*11);
+    ids.set([1,2,4]);
+    ids[5*11+6] = 3;
+    row.reference = { ids, width:11, height:11 };
+    row.sample = { ...row.reference, ids:ids.slice() };
+    row.sample.ids[5*11+5] = 3;
+  });
+  assert.equal(result.clippedWallFlare,1);
+});

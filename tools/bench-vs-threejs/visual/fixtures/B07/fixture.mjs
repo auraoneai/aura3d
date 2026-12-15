@@ -17,12 +17,13 @@ export function sampleFrame(index, options = {}) {
     hidden: Math.abs(source[0]) < 0.73 && !base.historyReset && base.loop === "continuous" };
 }
 
-function planeAt(buffer, k, x,y,z,w,h) {
+function planeAt(buffer, k, x,y,z,w,h, launches) {
   // The primitive is an XZ plane, reorient its normal to +Z.
   pose(buffer,k,x,y,z,w,1,h);
   const o = k*16;
   buffer[o+5] = 0; buffer[o+6] = 1;
   buffer[o+9] = -h; buffer[o+10] = 0;
+  launches?.push(k);
 }
 
 export function buildScene(options = {}) {
@@ -56,8 +57,7 @@ export function buildScene(options = {}) {
       const off=i*4, t=(initial[off+3]+time)%1;
       const px=x+initial[off]*t*speed;
       planeAt(sparks.matrices,i,px+state.heat*Math.sin(21*t+index/5),y+initial[off+1]*t-4.905*t*t,
-        z+initial[off+2]*t*speed,0.008,0.016+0.02*t);
-      launches?.push(i);
+        z+initial[off+2]*t*speed,0.008,0.016+0.02*t,launches);
     }
     if (launches) state.spawnIds = launches;
     for (let i=0;i<smoke.count;i++) {

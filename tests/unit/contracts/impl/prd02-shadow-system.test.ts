@@ -205,6 +205,7 @@ describe("Prd02ShadowSystem", () => {
   it("automatic updates isolate static cubes and invalidate in-place edits, seam moves and freeze transitions", () => {
     const device = new MockRenderDevice();
     const system = new Prd02ShadowSystem(device, CONFIG);
+    const mutable = Geometry.triangle();
     const left = new Float32Array(identityMat4());
     const right = new Float32Array(identityMat4());
     left[12] = -16;
@@ -216,7 +217,7 @@ describe("Prd02ShadowSystem", () => {
       device.beginFrame(512, 512);
       try {
         system.update({ camera: plainCamera(), sun: null, automaticLocalUpdates, localLights,
-          casters: [{ ...CASTER, modelMatrix: left, ...(dynamic ? { onBeforeShadow() {} } : {}) },
+          casters: [{ ...CASTER, geometry: mutable, modelMatrix: left, ...(dynamic ? { onBeforeShadow() {} } : {}) },
             { ...CASTER, modelMatrix: right }], flags: FLAGS_ON, tier: TIER });
         const tiles = system.diagnostics().tileDraws;
         const counts = localLights.map(({ shadowIndex }) => tiles.reduce((n, t) => n + (t.lightIndex === shadowIndex ? t.draws : 0), 0));
@@ -227,6 +228,10 @@ describe("Prd02ShadowSystem", () => {
     try {
       expect(draw()).toEqual([1, 1]);
       expect(draw()).toEqual([0, 0]);
+      mutable.vertexBuffer.setAttribute(0, "position", [-0.4, -0.5, 0]);
+      expect(draw()).toEqual([1, 0]);
+      localLights[1] = { ...localLights[1]!, position: [20, 0.1, 0] };
+      expect(draw()).toEqual([0, 1]);
       left[13] = 4;
       expect(draw()).toEqual([2, 0]);
       expect(draw()).toEqual([0, 0]);
@@ -237,7 +242,7 @@ describe("Prd02ShadowSystem", () => {
       expect(draw(false)).toEqual([2, 1]);
       expect(draw()).toEqual([2, 1]);
       expect(draw()).toEqual([0, 0]);
-    } finally { system.dispose(); device.dispose(); }
+    } finally { system.dispose(); mutable.dispose(); device.dispose(); }
   });
 
   it("precompile resolves without a sun/light frame", async () => {
