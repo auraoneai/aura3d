@@ -1,5 +1,6 @@
+import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { missingPackageEntryPoints } from "../browser/example-dev-server";
+import { missingPackageEntryPoints, resolveRequest } from "../browser/example-dev-server";
 
 // GU47 phase 2: the 4.1.2 release bump rewrote the @probe.gl entry points to `@probe.gl+*@4.1.2` while the lockfile
 // installs 4.1.1. Every capture page whose module graph reached @loaders.gl then failed to load and timed out
@@ -8,4 +9,13 @@ describe("example dev server package entry points", () => {
   it("every mapped package entry point exists in the installed node_modules", () => {
     expect(missingPackageEntryPoints()).toEqual([]);
   });
+});
+
+describe("showcase resources shared with the marketing site", () => {
+  const root = resolve(__dirname, "../..");
+  it.each(["models/ember-courier/character.glb", "previews/showcase-index/relay-workcell.webp"])(
+    "resolves /%s through the site public directory", path => {
+      expect(resolveRequest(root, "/" + path)).toBe(resolve(root, "marketing/public", path));
+    }
+  );
 });

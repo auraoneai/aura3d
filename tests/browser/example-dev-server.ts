@@ -661,7 +661,7 @@ function appPublicDirs(root: string): string[] {
   return appPublicDirsCache;
 }
 
-function resolveRequest(root: string, pathname: string): string | undefined {
+export function resolveRequest(root: string, pathname: string): string | undefined {
   const normalizedPath = normalize(contextualPathForLegacyPath(pathname)).replace(/^(\.\.[/\\])+/, "");
   const candidates: string[] = [];
   const loadersBrowserMappedPath = browserMappedLoadersGLPath(normalizedPath);
@@ -708,6 +708,13 @@ function resolveRequest(root: string, pathname: string): string | undefined {
     for (const appPublic of appPublicDirs(root)) {
       candidates.push(join(appPublic, normalizedPath.replace(/^[/\\]?/, "")));
     }
+  }
+
+  // The site publishes these shared resources at the origin root after
+  // merging route-local public assets. Keep local overrides first.
+  const relativeAsset = normalizedPath.replace(/^[/\\]/, "");
+  if (/^(?:models|previews)[/\\]/.test(relativeAsset)) {
+    candidates.push(join(root, "marketing", "public", relativeAsset));
   }
 
   if (!extname(normalizedPath)) {
