@@ -3601,7 +3601,7 @@
       },
       "source": {
         "path": "apps/showcase-teleoperator/src/main.ts",
-        "sha256": "4c869e47638ded257e48bf94b2e2fb767c5a20dfc66c7d60053c9cd681e4607d"
+        "sha256": "91a7eddf6e1a676aed4182810b0e0fa7f7bdca3e18cdd003fcefa5a3b78b917a"
       },
       "sourceDependencies": [
         {
@@ -4271,7 +4271,7 @@
       },
       "source": {
         "path": "examples/kid-goku-beyond-the-clouds-port/main.ts",
-        "sha256": "67e1d4a5b9eee06eb40730d2af62488cdf1f7d8d57a9c95f9d05590b3c669a4b"
+        "sha256": "d875afe8730d9febecd25e45095f94056da4fb4af13b73af7f064b06c6ea50c5"
       },
       "sourceDependencies": [
         {
@@ -4393,7 +4393,7 @@
         },
         {
           "path": "examples/kid-goku-beyond-the-clouds-port/main.ts",
-          "sha256": "67e1d4a5b9eee06eb40730d2af62488cdf1f7d8d57a9c95f9d05590b3c669a4b"
+          "sha256": "d875afe8730d9febecd25e45095f94056da4fb4af13b73af7f064b06c6ea50c5"
         },
         {
           "path": "examples/kid-goku-beyond-the-clouds-port/world.ts",
@@ -6035,7 +6035,7 @@
       },
       "source": {
         "path": "apps/showcase-heatsink/src/main.ts",
-        "sha256": "d26c422d448be63327de96ca59bfaa0ce1dba1043c523df2ad8cbf9d7d35d804"
+        "sha256": "eb9a3ced031c2a918240145a605ac71f1cd9ab9a01fe510b9522e5fbb43e02e6"
       },
       "sourceDependencies": [
         {
@@ -6667,7 +6667,7 @@
       },
       "source": {
         "path": "apps/showcase-number-surge/src/main.ts",
-        "sha256": "7f3cc4e0478c39c89b47b246eed1df101c19b6585983a5f23b9dc44f4afd34ab"
+        "sha256": "7df2bcb889baa49b2781b6d64bfde4f98b92359dc485cb2e47a66b8fb035792b"
       },
       "sourceDependencies": [
         {
@@ -6676,7 +6676,7 @@
         },
         {
           "path": "apps/showcase-number-surge/src/world.ts",
-          "sha256": "c8e7a1db15e1c34316ed0b29e12f09496d7f30391880d6449773f6ffa7c0dc9d"
+          "sha256": "99c61f8f21051b29ce2ef163666d0995daaa8bd031d159e59f957426ac89cd94"
         },
         {
           "path": "apps/showcase-number-surge/src/look.ts",
@@ -7098,7 +7098,7 @@
       "sourceDependencies": [
         {
           "path": "apps/showcase-tidebound/src/game/art.ts",
-          "sha256": "608206c2ed1301ac0824e54262b56263901304ca4c306ac0f486e330c6f4b2c5"
+          "sha256": "213d047c3151598a5213b487d71705a2cd8fed9fa79ca9fdf241e61d1dc65fcb"
         },
         {
           "path": "apps/showcase-tidebound/src/game/contract.ts",
