@@ -466,7 +466,9 @@ async function warmMountedCombat(): Promise<void> {
   const renderer = leaseSafeWarmApp(app);
   warmingCombat = true;
   try {
-    await warmCombat(app, reducedFlash, signal, (dt) => renderer.step(dt), () => warmPrograms(renderer, IC_WARM));
+    const base = venueVignette(state.config.stage.id, venueLookMode(state.config.stage.id, params));
+    await warmCombat(app, reducedFlash, signal, (dt) => renderer.step(dt), () => warmPrograms(renderer, IC_WARM),
+      (on) => applyPostCue(cinematicPost(null, on ? 0 : Infinity, base, reducedMotion)));
   } finally {
     warmingCombat = false;
   }
@@ -676,7 +678,7 @@ app.camera?.use({
   ...baseFightingRig,
   update(ctx) {
     const pose = baseFightingRig.update(ctx);
-    if (state && P1 && CPU) {
+    if (!warmingCombat && state && P1 && CPU) {
       const phase = state.phase;
       const winnerSide = phase === "boutEnd" ? (state.pipsP1 >= ROUNDS_TO_WIN ? P1 : state.pipsCpu >= ROUNDS_TO_WIN ? CPU : null) : null;
       const shot = cinematicShot({
