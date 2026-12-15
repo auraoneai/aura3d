@@ -2546,7 +2546,7 @@
       },
       "source": {
         "path": "apps/showcase-aura-fc-3d/src/main.ts",
-        "sha256": "c8cc252f5006ddfcb15e4524b96ca92b603a81f136e1c6b8d4d1ae855f1b5941"
+        "sha256": "47e20772c794f79d51b5430b9b6bf951e3d52959f2f1c73331a42401f7c1400c"
       },
       "sourceDependencies": [
         {
@@ -2899,7 +2899,7 @@
       },
       "source": {
         "path": "apps/showcase-slingshot-siege/src/main.ts",
-        "sha256": "fbb5cfdd228d592b8ee74890658248b2ec1848fe8b5db373f6d1886039f12c28"
+        "sha256": "35433f5e4eb6008a63a54d22e58f769d402266c1b28c1b13f6f25e37b3526e60"
       },
       "sourceDependencies": [
         {
