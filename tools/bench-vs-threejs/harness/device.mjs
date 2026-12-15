@@ -1,3 +1,4 @@
+import { measureMobileControl } from "./device-mobile.mjs";
 import { glTimer, gpuTimer, readGL, readGPU } from "./device-gpu.mjs";
 
 async function sha256(bytes) {
@@ -57,6 +58,9 @@ export async function connectDevice(job, graph, canvas, probe) {
   let nativeControl, pendingCapture;
   let timer, gpu, scene, start, elapsed, firstDrawMs, firstUsefulMs, peakBytes = 0;
   const samples = [];
+  const mobile = (frame, context) => id === "B10" ? {
+    mobileControl: measureMobileControl(canvas, scene.selector, frame, (context ?? scene.context()).dom, graph.fixture.pickTarget)
+  } : {};
   const options = {
     captureMasks: visual,
     ...(visual && arm === "aura" ? {
@@ -110,7 +114,7 @@ export async function connectDevice(job, graph, canvas, probe) {
       if (visual || index >= job.warmup) timer.end();
       if (canvas.width !== frame.width || canvas.height !== frame.height) throw new Error("native render dimensions changed");
       if (visual) return;
-      const sample = probe.sample({ index, frame, scene, gpu });
+      const sample = { ...probe.sample({ index, frame, scene, gpu }), ...mobile(frame) };
       if (sample.missingDraws !== 0 || sample.fallback !== false || sample.errors?.length !== 0 ||
           !Number.isSafeInteger(sample.gpuBytes) || sample.gpuBytes <= 0 || !sample.passes?.some(p => p.draws > 0)) {
         throw new Error("missing or invalid device counters at frame " + index);
@@ -128,7 +132,8 @@ export async function connectDevice(job, graph, canvas, probe) {
       if (!visual || context.canvas !== canvas) throw new Error("unexpected attachment request");
       // Snapshot before yielding to the compositor (preserveDrawingBuffer may be false).
       const { width, height } = canvas;
-      const sample = probe.sample({ context, index: context.frame.index, frame: context.frame, scene, gpu });
+      const sample = { ...probe.sample({ context, index: context.frame.index, frame: context.frame, scene, gpu }),
+        ...mobile(context.frame, context) };
       if (context.unsupportedMasks?.length) {
         throw new Error("unresolved projected masks for " + id + ": " + context.unsupportedMasks.join(", "));
       }
@@ -178,8 +183,9 @@ export async function createDevice(job) {
   const canvas = document.createElement("canvas");
   canvas.width = job.width;
   canvas.height = job.height;
-  canvas.style.width = innerWidth + "px";
-  canvas.style.height = innerHeight + "px";
+  canvas.style.width = job.id === "B10" ? "100vw" : innerWidth + "px";
+  canvas.style.height = job.id === "B10" ? "100vh" : innerHeight + "px";
+  if (job.id === "B10") canvas.style.display = "block";
   document.body.style.margin = "0";
   document.body.append(canvas);
   try { return await connectDevice(job, graph, canvas, await graph.createProbe(canvas, job)); }
