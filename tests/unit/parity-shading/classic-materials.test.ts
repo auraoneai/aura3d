@@ -153,6 +153,14 @@ describe("parity: classic shading models", () => {
     expect(uniformNames(basic)).toEqual(["clColor", "clOpacity"]);
   });
 
+  it("rotates WebGPU contact-hardening taps at the same fragment coordinates as PBR and graph receivers", () => {
+    for (const spec of [material.lambert(), material.phong(), material.toon({ gradientMap: handle("ramp") })]) {
+      const fragment = custom(spec).wgsl!.fragment;
+      expect(fragment).toContain("@builtin(position) fragCoord: vec4<f32>");
+      expect(fragment).toContain("attenuation * a3dSunShadowPx(worldPosition, N, L, fragCoord.xy)");
+    }
+  });
+
   it("uses packed point and spot decay in classic and legacy visual materials", () => {
     for (const spec of [material.lambert(), material.phong(), material.toon({ gradientMap: handle("ramp") })]) {
       const shader = custom(spec);

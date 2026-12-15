@@ -769,7 +769,8 @@ function lightLoopWgsl(accumulate: readonly string[]): string[] {
     "      attenuation = attenuation * smoothstep(cos(spotShadow.x), cos(spotShadow.x * max(1.0 - spotShadow.y, 0.001)), cone);",
     "    }",
     "    L = L / max(length(L), 1e-4);",
-    "    if (kind < 0.5 && spotShadow.z > 0.5) { attenuation = attenuation * a3dSunShadow(worldPosition, N, L); }",
+    // Match the PBR and graph PCSS disk rotation at each screen pixel.
+    "    if (kind < 0.5 && spotShadow.z > 0.5) { attenuation = attenuation * a3dSunShadowPx(worldPosition, N, L, fragCoord.xy); }",
     classic.localWgsl,
     "    let radiance = colorIntensity.rgb * colorIntensity.a * attenuation;",
     ...accumulate.map((line) => `    ${line}`),
