@@ -155,6 +155,15 @@ describe("typed option probes: render items", () => {
 });
 
 describe("typed option probes: post chain and post passes", () => {
+  it("distinguishes valid HDR caps from maxIntensity values below the bloom threshold", () => {
+    for (const cap of [0.2, 0.3, 4, 8]) {
+      const pipeline = bloomPipeline("maxIntensity", cap);
+      const bloom = (pipeline.options as { bloom: { clampLuminance: number } }).bloom;
+      expect(bloom.clampLuminance).toBe(cap < 1 ? 64 : cap);
+      expect(pipeline.diagnostics.some(d => d.code === "BLOOM_CLAMP_BELOW_THRESHOLD")).toBe(cap < 1);
+    }
+  });
+
   it.each(rowsWith((row) => row.disposition === "runtime" && row.observation?.startsWith("bloom.v2.") === true))(
     "%s changes the v2 bloom pipeline option", (_key, row) => {
       const field = row.observation!.slice("bloom.v2.".length);

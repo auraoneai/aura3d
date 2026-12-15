@@ -5,6 +5,7 @@
  * broad primitive types. New documented options require a row and a matching
  * consumer test before they can be treated as covered.
  */
+import { UniformsGroup as ProbeUniformsGroup } from "@aura3d/rendering";
 import { registerOptionCoverage } from "../../contracts/compiler.js";
 import type { OptionCoverageRow } from "../../contracts/compiler.js";
 import type { AuraAssetRef, AuraModelOptions, AuraPrimitiveOptions, AuraCustomMaterialSpec } from "../nodes/types.js";
@@ -92,7 +93,75 @@ const aTransforms = [{ position: [0, 0, 0] as const }];
 const bTransforms = [{ position: [2, 1, -1] as const }];
 
 /** Each observation has a named consumer exercised by the source tests. */
+
+function customProbeStages(level: number) {
+  return {
+    glsl: {
+      vertex: "void main(){gl_Position=modelViewProjectionMatrix*vec4(position,1.0);}",
+      fragment: `out vec4 color; void main(){color=vec4(${level});}`
+    },
+    wgsl: {
+      vertex: "@vertex fn vs_main(@location(0) p:vec3f)->@builtin(position) vec4f{return aura.u_modelViewProjection*vec4f(p,1.0);}",
+      fragment: `@fragment fn fs_main()->@location(0) vec4f{return vec4f(${level});}`
+    }
+  };
+}
+function customProbeSkin(level: number) {
+  const pair = { forward: customProbeStages(level), depth: customProbeStages(level) };
+  return { four: pair, eight: pair };
+}
+function customProbeCaster(level: number) {
+  const pair = customProbeStages(level);
+  return { glsl: pair.glsl.fragment, wgsl: pair.wgsl.fragment };
+}
+
 export const OPTION_COVERAGE_ROWS: OptionCoverageRow[] = [
+  customMaterial("material.custom", "depthStages", customProbeStages(0.25), customProbeStages(0.75), "custom.depthStages"),
+  customMaterial("material.custom", "dithering", false, true, "custom.dithering"),
+  customMaterial("material.custom", "forceSinglePass", false, true, "custom.forceSinglePass"),
+  customMaterial("material.custom", "lightVisibility", false, true, "custom.lightVisibility"),
+  customMaterial("material.custom", "precision", "mediump", "highp", "custom.precision"),
+  customMaterial("material.custom", "programRevision", "revision-a", "revision-b", "custom.programRevision"),
+  customMaterial("material.custom", "rawAttributes", { a_position: 0 }, { a_position: 1 }, "custom.rawAttributes"),
+  customMaterial("material.custom", "rawTransforms", ["u_modelViewProjection"], ["u_modelMatrix"], "custom.rawTransforms"),
+  customMaterial("material.custom", "requiredFeatures", ["paired"], ["skinning"], "custom.requiredFeatures"),
+  customMaterial("material.custom", "shadowDepth", customProbeCaster(0.25), customProbeCaster(0.75), "custom.shadowDepth"),
+  customMaterial("material.custom", "shadowDistance", customProbeCaster(0.25), customProbeCaster(0.75), "custom.shadowDistance"),
+  customMaterial("material.custom", "skinningStages", customProbeSkin(0.25), customProbeSkin(0.75), "custom.skinningStages"),
+  customMaterial("material.custom", "toneMapped", false, true, "custom.toneMapped"),
+  customMaterial("material.custom", "uniformGroups", [], [new ProbeUniformsGroup("probeWind", [{ name: "gain", type: "float", value: 1 }])], "custom.uniformGroups"),
+  customMaterial("material.custom", "wgslPatch", { gain: "fn gain()->f32{return 0.25;}" }, { gain: "fn gain()->f32{return 0.75;}" }, "custom.wgslPatch"),
+  pbr("material.pbr", "allowOverride", true, false, "surfaceProbe.overrideColor"),
+  pbr("material.pbr", "alphaHash", false, true, "surfaceProbe.alphaHash"),
+  pbr("material.pbr", "characterSurface", { kind: "textile", interiorNormalScale: 1 }, { kind: "textile", interiorNormalScale: -1 }, "surfaceProbe.u_characterLayers"),
+  pbr("material.pbr", "dithering", false, true, "surfaceProbe.dithering"),
+  pbr("material.pbr", "emissiveProfile", "linear-6.1", "legacy-6.0", "surfaceProbe.u_emissiveStrength"),
+  pbr("material.pbr", "envMapRotation", 0.1, 0.9, "surfaceProbe.u_surfaceYaw"),
+  pbr("material.pbr", "forceSinglePass", false, true, "surfaceProbe.forceSinglePass"),
+  pbr("material.pbr", "normalMapType", "tangent", "object", "texturedMaterial.u_normalAxes"),
+  pbr("material.pbr", "premultipliedAlpha", false, true, "surfaceProbe.premultipliedAlpha"),
+  pbr("material.pbr", "primitiveGraph", { graph: { version: 1, stage: "material", nodes: [{ id: "size", op: "constant", type: "f32", value: 2 }], outputs: { pointSize: "size" } }, uniforms: {}, transparent: false }, { graph: { version: 1, stage: "material", nodes: [{ id: "size", op: "constant", type: "f32", value: 5 }], outputs: { pointSize: "size" } }, uniforms: {}, transparent: false }, "surfaceProbe.pointSize"),
+  pbr("material.pbr", "shadowLightIds", ["key"], ["fill"], "surfaceProbe.shadowLightIds"),
+  pbr("material.pbr", "toneMapped", false, true, "surfaceProbe.toneMapped"),
+  pbr("material.pbr", "transparent", false, true, "surfaceProbe.blend"),
+  pbr("material.pbr", "userData", { tag: "surface-a" }, { tag: "surface-b" }, "surfaceProbe.snapshotTag"),
+  pbr("material.pbr", "vertexColors", "on", "off", "surfaceProbe.u_vertexColorMode"),
+  metal("material.metal", "allowOverride", true, false, "surfaceProbe.overrideColor"),
+  metal("material.metal", "alphaHash", false, true, "surfaceProbe.alphaHash"),
+  metal("material.metal", "characterSurface", { kind: "textile", interiorNormalScale: 1 }, { kind: "textile", interiorNormalScale: -1 }, "surfaceProbe.u_characterLayers"),
+  metal("material.metal", "dithering", false, true, "surfaceProbe.dithering"),
+  metal("material.metal", "emissiveProfile", "linear-6.1", "legacy-6.0", "surfaceProbe.u_emissiveStrength"),
+  metal("material.metal", "envMapRotation", 0.1, 0.9, "surfaceProbe.u_surfaceYaw"),
+  metal("material.metal", "forceSinglePass", false, true, "surfaceProbe.forceSinglePass"),
+  metal("material.metal", "normalMapType", "tangent", "object", "texturedMaterial.u_normalAxes"),
+  metal("material.metal", "premultipliedAlpha", false, true, "surfaceProbe.premultipliedAlpha"),
+  metal("material.metal", "primitiveGraph", { graph: { version: 1, stage: "material", nodes: [{ id: "size", op: "constant", type: "f32", value: 2 }], outputs: { pointSize: "size" } }, uniforms: {}, transparent: false }, { graph: { version: 1, stage: "material", nodes: [{ id: "size", op: "constant", type: "f32", value: 5 }], outputs: { pointSize: "size" } }, uniforms: {}, transparent: false }, "surfaceProbe.pointSize"),
+  metal("material.metal", "shadowLightIds", ["key"], ["fill"], "surfaceProbe.shadowLightIds"),
+  metal("material.metal", "toneMapped", false, true, "surfaceProbe.toneMapped"),
+  metal("material.metal", "transparent", false, true, "surfaceProbe.blend"),
+  metal("material.metal", "userData", { tag: "surface-a" }, { tag: "surface-b" }, "surfaceProbe.snapshotTag"),
+  metal("material.metal", "vertexColors", "on", "off", "surfaceProbe.u_vertexColorMode"),
+
   fog("effects.fog", "color", "#ff0000", "#00ff00", "fog.color"),
   fog("effects.fog", "density", 0.05, 0.25, "fog.density"),
   bloom("effects.bloom", "intensity", 0.2, 0.8, "bloom.intensity"),
@@ -103,6 +172,7 @@ export const OPTION_COVERAGE_ROWS: OptionCoverageRow[] = [
   directional("lights.directional", "color", "#ff0000", "#00ff00", "light.color"),
   directional("lights.directional", "intensity", 1, 3, "light.intensity"),
   directional("lights.directional", "position", [1, 2, 3], [3, 2, 1], "light.position"),
+  directional("lights.directional", "targetHandle", { id: "left" }, { id: "right" }, "light.trackedDirection"),
   directional("lights.directional", "target", [0, 0, 0], [1, 0, 0], "light.direction"),
   directional("lights.directional", "shadow", false, true, "light.shadow"),
   directional("lights.directional", "castShadow", false, true, "light.shadow"),
@@ -129,6 +199,7 @@ export const OPTION_COVERAGE_ROWS: OptionCoverageRow[] = [
   instanced("instances.cone", "material", aMaterial, bMaterial, "primitive.material.color"),
   instanced("instances.cone", "params", { radialSegments: 4 }, { radialSegments: 8 }, "primitive.segments"),
   instanced("instances.cone", "transforms", aTransforms, bTransforms, "instances.transforms"),
+  instanced("instances.cone", "instanceAttributes", { weight: { data: [0.1], itemSize: 1 } }, { weight: { data: [0.9], itemSize: 1 } }, "instances.attributes"),
   instanced("instances.cone", "colors", ["#ff0000"], ["#00ff00"], "instances.colors"),
   instanced("instances.cylinder", "name", "cylinders-a", "cylinders-b", "primitive.name"),
   instanced("instances.cylinder", "material", aMaterial, bMaterial, "primitive.material.color"),
@@ -148,6 +219,9 @@ export const OPTION_COVERAGE_ROWS: OptionCoverageRow[] = [
   toon("effects.toon", "outline", 0.25, 0.75, "toon.outline"),
   toon("effects.toon", "size", [640, 360], [1280, 720], "toon.size"),
 
+  customGeometry("geometry.define", "sourceParts",
+    [{ sourceId: "left", start: 0, count: 3, vertexStart: 0, vertexCount: 3 }],
+    [{ sourceId: "right", start: 0, count: 3, vertexStart: 0, vertexCount: 3 }], "geometry.quantizedSourceParts"),
   customGeometry("geometry.define", "positions", [[0, 0, 0], [1, 0, 0], [0, 1, 0]], [[0, 0, 0], [2, 0, 0], [0, 1, 0]], "geometry.positions"),
   customGeometry("geometry.define", "normals", [[0, 0, 1], [0, 0, 1], [0, 0, 1]], [[0, 1, 0], [0, 1, 0], [0, 1, 0]], "geometry.normals"),
   customGeometry("geometry.define", "indices", [0, 1, 2], [0, 2, 1], "geometry.indices"),
@@ -329,6 +403,7 @@ export const OPTION_COVERAGE_ROWS: OptionCoverageRow[] = [
   instanced("instances.cylinder", "layers", 1, 2, "renderItem.layerMask"),
   instanced("instances.cylinder", "userData", { tag: "a" }, { tag: "b" }, "renderItem.userData"),
   instanced("instances.cylinder", "size", 1, 2, "renderItem.instanceTransforms"),
+  instanced("instances.cylinder", "instanceAttributes", { weight: { data: [0.1], itemSize: 1 } }, { weight: { data: [0.9], itemSize: 1 } }, "instances.attributes"),
   instanced("instances.cylinder", "colors", ["#ff0000", "#ff0000"], ["#00ff00", "#00ff00"], "renderItem.instanceColors"),
   pbr("material.pbr", "emissive", "#ff0000", "#00ff00", "renderItem.material.u_emissiveColor"),
   pbr("material.pbr", "emissiveIntensity", 0.5, 2, "renderItem.material.u_emissiveStrength"),
@@ -408,7 +483,7 @@ export const OPTION_COVERAGE_ROWS: OptionCoverageRow[] = [
   bloom("effects.bloom", "knee", 0.1, 0.6, "bloom.v2.knee"),
   bloom("effects.bloom", "scatter", 0.2, 0.8, "bloom.v2.scatter"),
   bloom("effects.bloom", "clampLuminance", 4, 16, "bloom.v2.clampLuminance"),
-  bloom("effects.bloom", "maxIntensity", 0.2, 0.3, "bloom.v2.clampLuminance"),
+  bloom("effects.bloom", "maxIntensity", 4, 8, "bloom.v2.clampLuminance"),
 
   // S5-WP19-04 (burn-down 2): transform/shadow/instance/geometry/material render-state rows, the model
   // matrix consumer, live fog and bloom tint (tests/qr/prd15/compiler/optionProbes.test.ts).
@@ -959,6 +1034,64 @@ const PROBE_PASS_GLSL_A = "void main() { outColor = texture(u_color, v_uv); }";
 const PROBE_PASS_GLSL_B = "void main() { outColor = texture(u_color, v_uv).bgra; }";
 const probePassTexture = (id: string): AuraTextureRef => ({ kind: "aura-texture-ref", id }) as unknown as AuraTextureRef;
 const S10_POST_ROWS: OptionCoverageRow[] = [
+  // Other effect builders share these fields. The only defined godRayShadow value is "sun".
+  bloomUnsupported("effects.bloom", "bias", 0.02, 0.1, "post.POST_FIELD_UNSUPPORTED", "Remove bias from effects.bloom and use threshold or scatter to tune bloom."),
+  bloomUnsupported("effects.bloom", "cutoff", 0.2, 0.5, "post.POST_FIELD_UNSUPPORTED", "Remove cutoff from effects.bloom and use threshold or scatter to tune bloom."),
+  bloomUnsupported("effects.bloom", "depthCutoff", 0.01, 0.1, "post.POST_FIELD_UNSUPPORTED", "Remove depthCutoff from effects.bloom and use threshold or scatter to tune bloom."),
+  bloomUnsupported("effects.bloom", "diffuseColor", "#ff2200", "#00cc22", "post.POST_FIELD_UNSUPPORTED", "Remove diffuseColor from effects.bloom and use threshold or scatter to tune bloom."),
+  bloomUnsupported("effects.bloom", "directions", 2, 4, "post.POST_FIELD_UNSUPPORTED", "Remove directions from effects.bloom and use threshold or scatter to tune bloom."),
+  bloomUnsupported("effects.bloom", "distanceExponent", 1, 2, "post.POST_FIELD_UNSUPPORTED", "Remove distanceExponent from effects.bloom and use threshold or scatter to tune bloom."),
+  bloomUnsupported("effects.bloom", "edgeMode", "luma", "alpha", "post.POST_FIELD_UNSUPPORTED", "Remove edgeMode from effects.bloom and use threshold or scatter to tune bloom."),
+  bloomUnsupported("effects.bloom", "exact", false, true, "post.POST_FIELD_UNSUPPORTED", "Remove exact from effects.bloom and use threshold or scatter to tune bloom."),
+  bloomUnsupported("effects.bloom", "godRayShadow", "sun", "sun", "post.POST_FIELD_UNSUPPORTED", "Remove godRayShadow from effects.bloom and use threshold or scatter to tune bloom."),
+  bloomUnsupported("effects.bloom", "hiddenInkColor", "#221133", "#000000", "post.POST_FIELD_UNSUPPORTED", "Remove hiddenInkColor from effects.bloom and use threshold or scatter to tune bloom."),
+  bloomUnsupported("effects.bloom", "jittered", false, true, "post.POST_FIELD_UNSUPPORTED", "Remove jittered from effects.bloom and use threshold or scatter to tune bloom."),
+  bloomUnsupported("effects.bloom", "mask", probePassTexture("mask-a"), probePassTexture("mask-b"), "post.POST_FIELD_UNSUPPORTED", "Remove mask from effects.bloom and use threshold or scatter to tune bloom."),
+  bloomUnsupported("effects.bloom", "maxDistance", 10, 30, "post.POST_FIELD_UNSUPPORTED", "Remove maxDistance from effects.bloom and use threshold or scatter to tune bloom."),
+  bloomUnsupported("effects.bloom", "minDistance", 0.1, 0.7, "post.POST_FIELD_UNSUPPORTED", "Remove minDistance from effects.bloom and use threshold or scatter to tune bloom."),
+  bloomUnsupported("effects.bloom", "noiseSeed", 1, 123, "post.POST_FIELD_UNSUPPORTED", "Remove noiseSeed from effects.bloom and use threshold or scatter to tune bloom."),
+  bloomUnsupported("effects.bloom", "normalSource", "depth", "shading", "post.POST_FIELD_UNSUPPORTED", "Remove normalSource from effects.bloom and use threshold or scatter to tune bloom."),
+  bloomUnsupported("effects.bloom", "output", "raw", "filtered", "post.POST_FIELD_UNSUPPORTED", "Remove output from effects.bloom and use threshold or scatter to tune bloom."),
+  bloomUnsupported("effects.bloom", "probeColor", "#ff2200", "#00cc22", "post.POST_FIELD_UNSUPPORTED", "Remove probeColor from effects.bloom and use threshold or scatter to tune bloom."),
+  bloomUnsupported("effects.bloom", "sampleLevel", 1, 3, "post.POST_FIELD_UNSUPPORTED", "Remove sampleLevel from effects.bloom and use threshold or scatter to tune bloom."),
+  bloomUnsupported("effects.bloom", "sensorHeightMm", 24, 36, "post.POST_FIELD_UNSUPPORTED", "Remove sensorHeightMm from effects.bloom and use threshold or scatter to tune bloom."),
+  bloomUnsupported("effects.bloom", "softness", 0.1, 0.8, "post.POST_FIELD_UNSUPPORTED", "Remove softness from effects.bloom and use threshold or scatter to tune bloom."),
+  bloomUnsupported("effects.bloom", "steps", 4, 6, "post.POST_FIELD_UNSUPPORTED", "Remove steps from effects.bloom and use threshold or scatter to tune bloom."),
+  bloomUnsupported("effects.bloom", "thickness", 0.02, 0.15, "post.POST_FIELD_UNSUPPORTED", "Remove thickness from effects.bloom and use threshold or scatter to tune bloom."),
+  bloomUnsupported("effects.bloom", "transitionFrom", probePassTexture("from-a"), probePassTexture("from-b"), "post.POST_FIELD_UNSUPPORTED", "Remove transitionFrom from effects.bloom and use threshold or scatter to tune bloom."),
+  fogIgnored("effects.fog", "bias", 0.02, 0.1, "degradation.option-ignored", "Remove bias from effects.fog and use density or heightFalloff to tune fog."),
+  fogIgnored("effects.fog", "cutoff", 0.2, 0.5, "degradation.option-ignored", "Remove cutoff from effects.fog and use density or heightFalloff to tune fog."),
+  fogIgnored("effects.fog", "depthCutoff", 0.01, 0.1, "degradation.option-ignored", "Remove depthCutoff from effects.fog and use density or heightFalloff to tune fog."),
+  fogIgnored("effects.fog", "diffuseColor", "#ff2200", "#00cc22", "degradation.option-ignored", "Remove diffuseColor from effects.fog and use density or heightFalloff to tune fog."),
+  fogIgnored("effects.fog", "directions", 2, 4, "degradation.option-ignored", "Remove directions from effects.fog and use density or heightFalloff to tune fog."),
+  fogIgnored("effects.fog", "distanceExponent", 1, 2, "degradation.option-ignored", "Remove distanceExponent from effects.fog and use density or heightFalloff to tune fog."),
+  fogIgnored("effects.fog", "edgeMode", "luma", "alpha", "degradation.option-ignored", "Remove edgeMode from effects.fog and use density or heightFalloff to tune fog."),
+  fogIgnored("effects.fog", "exact", false, true, "degradation.option-ignored", "Remove exact from effects.fog and use density or heightFalloff to tune fog."),
+  fogIgnored("effects.fog", "godRayShadow", "sun", "sun", "degradation.option-ignored", "Remove godRayShadow from effects.fog and use density or heightFalloff to tune fog."),
+  fogIgnored("effects.fog", "hiddenInkColor", "#221133", "#000000", "degradation.option-ignored", "Remove hiddenInkColor from effects.fog and use density or heightFalloff to tune fog."),
+  fogIgnored("effects.fog", "jittered", false, true, "degradation.option-ignored", "Remove jittered from effects.fog and use density or heightFalloff to tune fog."),
+  fogIgnored("effects.fog", "mask", probePassTexture("mask-a"), probePassTexture("mask-b"), "degradation.option-ignored", "Remove mask from effects.fog and use density or heightFalloff to tune fog."),
+  fogIgnored("effects.fog", "maxDistance", 10, 30, "degradation.option-ignored", "Remove maxDistance from effects.fog and use density or heightFalloff to tune fog."),
+  fogIgnored("effects.fog", "minDistance", 0.1, 0.7, "degradation.option-ignored", "Remove minDistance from effects.fog and use density or heightFalloff to tune fog."),
+  fogIgnored("effects.fog", "noiseSeed", 1, 123, "degradation.option-ignored", "Remove noiseSeed from effects.fog and use density or heightFalloff to tune fog."),
+  fogIgnored("effects.fog", "normalSource", "depth", "shading", "degradation.option-ignored", "Remove normalSource from effects.fog and use density or heightFalloff to tune fog."),
+  fogIgnored("effects.fog", "output", "raw", "filtered", "degradation.option-ignored", "Remove output from effects.fog and use density or heightFalloff to tune fog."),
+  fogIgnored("effects.fog", "probeColor", "#ff2200", "#00cc22", "degradation.option-ignored", "Remove probeColor from effects.fog and use density or heightFalloff to tune fog."),
+  fogIgnored("effects.fog", "sampleLevel", 1, 3, "degradation.option-ignored", "Remove sampleLevel from effects.fog and use density or heightFalloff to tune fog."),
+  fogIgnored("effects.fog", "sensorHeightMm", 24, 36, "degradation.option-ignored", "Remove sensorHeightMm from effects.fog and use density or heightFalloff to tune fog."),
+  fogIgnored("effects.fog", "softness", 0.1, 0.8, "degradation.option-ignored", "Remove softness from effects.fog and use density or heightFalloff to tune fog."),
+  fogIgnored("effects.fog", "steps", 4, 6, "degradation.option-ignored", "Remove steps from effects.fog and use density or heightFalloff to tune fog."),
+  fogIgnored("effects.fog", "thickness", 0.02, 0.15, "degradation.option-ignored", "Remove thickness from effects.fog and use density or heightFalloff to tune fog."),
+  fogIgnored("effects.fog", "transitionFrom", probePassTexture("from-a"), probePassTexture("from-b"), "degradation.option-ignored", "Remove transitionFrom from effects.fog and use density or heightFalloff to tune fog."),
+
+  shaderPass("effects.shaderPass", "inputSpace", "linear-hdr", "display", "shaderPass.descriptor.insertAt"),
+  shaderPass("effects.shaderPass", "vertex",
+    { glsl: "void main(){gl_Position=vec4(0.,0.,0.,1.);}", wgsl: "@vertex fn vs_post()->@builtin(position) vec4f{return vec4f(0.,0.,0.,1.);}" },
+    { glsl: "void main(){gl_Position=vec4(1.,0.,0.,1.);}", wgsl: "@vertex fn vs_post()->@builtin(position) vec4f{return vec4f(1.,0.,0.,1.);}" }, "shaderPass.descriptor.vertex"),
+  shaderPass("effects.shaderPass", "destination", undefined, () => { throw new Error("Only resolve a destination at draw time"); }, "shaderPass.descriptor.destination"),
+  shaderPass("effects.shaderPass", "viewport", { x: 0, y: 0, width: 32, height: 32 }, { x: 16, y: 0, width: 16, height: 32 }, "shaderPass.descriptor.viewport"),
+  shaderPass("effects.shaderPass", "loadOp", "load", "clear", "shaderPass.descriptor.loadOp"),
+  shaderPass("effects.shaderPass", "storeOp", undefined, "store", "shaderPass.destinationRequired"),
   shaderPass("effects.shaderPass", "name", "probe-pass-a", "probe-pass-b", "shaderPass.descriptor.id"),
   shaderPass("effects.shaderPass", "glsl", PROBE_PASS_GLSL_A, PROBE_PASS_GLSL_B, "shaderPass.descriptor.fragment.glsl"),
   shaderPass("effects.shaderPass", "fragment", { glsl: PROBE_PASS_GLSL_A }, { glsl: PROBE_PASS_GLSL_B }, "shaderPass.descriptor.fragment.glsl"),
@@ -1002,6 +1135,41 @@ registerOptionCoverage(S10_POST_ROWS);
 const nodeMaterialOption = forOptions<import("../nodes/tsl/emit.js").TslMaterialNodeOptions>();
 
 export const NODE_MATERIAL_OPTION_ROWS: OptionCoverageRow[] = [
+  nodeMaterialOption("material.node", "anisotropyNode", 0.25, 0.75, "nodeMaterial.glsl.fragment"),
+  nodeMaterialOption("material.node", "anisotropyRotationNode", 0.25, 0.75, "nodeMaterial.glsl.fragment"),
+  nodeMaterialOption("material.node", "anisotropyTangentNode", [1, 0, 0], [0, 1, 0], "nodeMaterial.glsl.fragment"),
+  nodeMaterialOption("material.node", "attenuationColorNode", [1, 0, 0], [0, 1, 0], "nodeMaterial.glsl.fragment"),
+  nodeMaterialOption("material.node", "attenuationDistanceNode", 0.25, 0.75, "nodeMaterial.glsl.fragment"),
+  nodeMaterialOption("material.node", "attenuationNode", 0.25, 0.75, "nodeMaterial.glsl.fragment"),
+  nodeMaterialOption("material.node", "clearcoatNode", 0.25, 0.75, "nodeMaterial.glsl.fragment"),
+  nodeMaterialOption("material.node", "clearcoatNormalNode", [1, 0, 0], [0, 1, 0], "nodeMaterial.glsl.fragment"),
+  nodeMaterialOption("material.node", "clearcoatRoughnessNode", 0.25, 0.75, "nodeMaterial.glsl.fragment"),
+  nodeMaterialOption("material.node", "diffuseTransmissionColorNode", [1, 0, 0], [0, 1, 0], "nodeMaterial.glsl.fragment"),
+  nodeMaterialOption("material.node", "diffuseTransmissionNode", 0.25, 0.75, "nodeMaterial.glsl.fragment"),
+  nodeMaterialOption("material.node", "dispersionNode", 0.25, 0.75, "nodeMaterial.glsl.fragment"),
+  nodeMaterialOption("material.node", "distortionNode", 0.25, 0.75, "nodeMaterial.glsl.fragment"),
+  nodeMaterialOption("material.node", "iorNode", 1.3, 1.6, "nodeMaterial.glsl.fragment"),
+  nodeMaterialOption("material.node", "iridescenceIORNode", 1.3, 1.6, "nodeMaterial.glsl.fragment"),
+  nodeMaterialOption("material.node", "iridescenceNode", 0.25, 0.75, "nodeMaterial.glsl.fragment"),
+  nodeMaterialOption("material.node", "iridescenceThicknessNode", 0.25, 0.75, "nodeMaterial.glsl.fragment"),
+  nodeMaterialOption("material.node", "lightingModel", "lambert", "phong", "nodeMaterial.glsl.fragment"),
+  nodeMaterialOption("material.node", "pointSizeNode", 4, 8, "nodeMaterial.sizeOrAngle"),
+  nodeMaterialOption("material.node", "powerNode", 0.25, 0.75, "nodeMaterial.glsl.fragment"),
+  nodeMaterialOption("material.node", "rampNode", 0.25, 0.75, "nodeMaterial.glsl.fragment"),
+  nodeMaterialOption("material.node", "scaleNode", 0.25, 0.75, "nodeMaterial.glsl.fragment"),
+  nodeMaterialOption("material.node", "scatteringColorNode", [1, 0, 0], [0, 1, 0], "nodeMaterial.glsl.fragment"),
+  nodeMaterialOption("material.node", "shadowVisibilityNode", 0.25, 0.75, "nodeMaterial.glsl.fragment"),
+  nodeMaterialOption("material.node", "sheenColorNode", [1, 0, 0], [0, 1, 0], "nodeMaterial.glsl.fragment"),
+  nodeMaterialOption("material.node", "sheenNode", 0.25, 0.75, "nodeMaterial.glsl.fragment"),
+  nodeMaterialOption("material.node", "sheenRoughnessNode", 0.25, 0.75, "nodeMaterial.glsl.fragment"),
+  nodeMaterialOption("material.node", "shininessNode", 0.25, 0.75, "nodeMaterial.glsl.fragment"),
+  nodeMaterialOption("material.node", "specularColorNode", [1, 0, 0], [0, 1, 0], "nodeMaterial.glsl.fragment"),
+  nodeMaterialOption("material.node", "specularIntensityNode", 0.25, 0.75, "nodeMaterial.glsl.fragment"),
+  nodeMaterialOption("material.node", "specularNode", [1, 0, 0], [0, 1, 0], "nodeMaterial.glsl.fragment"),
+  nodeMaterialOption("material.node", "spriteRotationNode", 0.25, 0.75, "nodeMaterial.sizeOrAngle"),
+  nodeMaterialOption("material.node", "thicknessNode", 0.25, 0.75, "nodeMaterial.glsl.fragment"),
+  nodeMaterialOption("material.node", "transmissionNode", 0.25, 0.75, "nodeMaterial.glsl.fragment"),
+
   nodeMaterialOption("material.node", "colorNode", [1, 0, 0], [0, 1, 0], "nodeMaterial.glsl.fragment"),
   nodeMaterialOption("material.node", "emissiveNode", [0.5, 0, 0], [0, 0.5, 0], "nodeMaterial.glsl.fragment"),
   nodeMaterialOption("material.node", "opacityNode", 0.25, 0.75, "nodeMaterial.glsl.fragment"),

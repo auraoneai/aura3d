@@ -143,6 +143,8 @@ export function normalizeThreeMaterialAliases(builder: string, options: AuraMate
     else if (side === "back" || side === 1) rest.side = "back"; // r187 parity (s04): back faces only, lowered by compiler/materialRenderState.ts
   }
   for (const key of Object.keys(THREE_MATERIAL_UNSUPPORTED)) {
+    // The legacy boolean alias is unsupported. Aura's native three-state selector is consumed.
+    if (key === "vertexColors" && (raw[key] === "auto" || raw[key] === "on" || raw[key] === "off")) continue;
     if (raw[key] !== undefined) {
       delete rest[key];
       notes.push(`OPTION_IGNORED ${builder}: option "${key}" is a three.js name with no effect here: ${THREE_MATERIAL_UNSUPPORTED[key]}`);

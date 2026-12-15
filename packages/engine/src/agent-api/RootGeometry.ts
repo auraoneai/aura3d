@@ -277,6 +277,7 @@ export function defineAuraCustomGeometry(input: Omit<AuraCustomGeometrySpec, "ki
     ...(spec.colors ? { colors: spec.colors } : {}),
     indices: spec.indices,
     ...(spec.attributes ? { attributes: cloneCustomAttributes(spec.attributes) } : {}),
+    ...(spec.sourceParts ? { sourceParts: spec.sourceParts.map(part => ({ ...part })) } : {}),
     ...(spec.groups ? { groups: [...spec.groups] } : {}),
     ...(spec.drawRange ? { drawRange: { ...spec.drawRange } } : {}),
     ...(spec.morphTargets ? { morphTargets: admitMorphTargets(spec.morphTargets, normalized, morphMode) } : {}),
@@ -550,13 +551,20 @@ function geometryOperationError(code: string, field: string, message: string): E
 
 /** @internal Shared validation for operations which copy geometry metadata. */
 export function validateGeometryMetadata(
-  spec: Pick<AuraCustomGeometrySpec, "topology" | "groups" | "drawRange" | "morphTargets" | "bounds">,
+  spec: Pick<AuraCustomGeometrySpec, "topology" | "groups" | "drawRange" | "morphTargets" | "bounds" | "sourceParts">,
   normalized: NormalizedGeometryAttributes
 ): void {
   if (spec.topology !== undefined && spec.topology !== "triangles" && spec.topology !== "lines" && spec.topology !== "points") {
     throw geometryOperationError("AURA_GEOMETRY_INVALID", "topology", "Aura3D geometry topology must be triangles, lines or points.");
   }
   const available = normalized.indices?.length ?? normalized.vertexCount;
+  for (const [index, part] of (spec.sourceParts ?? []).entries()) {
+    if ((typeof part.sourceId !== "string" && !Number.isFinite(part.sourceId)) ||
+        ![part.start, part.count, part.vertexStart, part.vertexCount].every(n => Number.isSafeInteger(n) && n >= 0) ||
+        part.start + part.count > available || part.vertexStart + part.vertexCount > normalized.vertexCount) {
+      throw geometryOperationError("AURA_GEOMETRY_INVALID", `sourceParts[${index}]`, "Aura3D geometry source part requires a valid ID, draw range and vertex range.");
+    }
+  }
   for (const [index, group] of (spec.groups ?? []).entries()) {
     if (!Number.isSafeInteger(group.start) || group.start < 0 || !Number.isSafeInteger(group.count) || group.count < 0 || group.start + group.count > available ||
         (group.materialIndex !== undefined && (!Number.isSafeInteger(group.materialIndex) || group.materialIndex < 0))) {

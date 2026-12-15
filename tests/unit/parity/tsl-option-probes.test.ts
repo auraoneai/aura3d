@@ -10,11 +10,46 @@ import { createProductionRuntimePrimitiveEntries } from "../../../packages/engin
 import type { AuraCustomShaderMaterial } from "../../../packages/engine/src/agent-api/compiler/customMaterial";
 import type { OptionCoverageRow } from "../../../packages/engine/src/contracts/compiler";
 import type { TslMaterialNodeOptions } from "../../../packages/engine/src/agent-api/nodes/tsl/emit";
+import { compilePrimitiveControl } from "../../../packages/engine/src/agent-api/nodes/primitiveGraph";
 import { material } from "../../../packages/engine/src/agent-api/nodes/material";
 import { primitives } from "../../../packages/engine/src/agent-api/nodes/primitives";
 
 /** Options a field needs beside it before it has any effect. */
 const COMPANIONS: Readonly<Record<string, TslMaterialNodeOptions>> = {
+  anisotropyNode: { lightingModel: "physical" },
+  anisotropyRotationNode: { lightingModel: "physical", anisotropyNode: 0.7 },
+  anisotropyTangentNode: { lightingModel: "physical", anisotropyNode: 0.7 },
+  attenuationColorNode: { lightingModel: "physical", transmissionNode: 0.8, thicknessNode: 0.4 },
+  attenuationDistanceNode: { lightingModel: "physical", transmissionNode: 0.8, thicknessNode: 0.4 },
+  attenuationNode: { lightingModel: "sss" },
+  clearcoatNode: { lightingModel: "physical" },
+  clearcoatNormalNode: { lightingModel: "physical", clearcoatNode: 0.7 },
+  clearcoatRoughnessNode: { lightingModel: "physical", clearcoatNode: 0.7 },
+  diffuseTransmissionColorNode: { lightingModel: "physical", diffuseTransmissionNode: 0.7 },
+  diffuseTransmissionNode: { lightingModel: "physical" },
+  dispersionNode: { lightingModel: "physical", transmissionNode: 0.8, thicknessNode: 0.4 },
+  distortionNode: { lightingModel: "sss" },
+  iorNode: { lightingModel: "physical" },
+  iridescenceIORNode: { lightingModel: "physical", iridescenceNode: 0.7 },
+  iridescenceNode: { lightingModel: "physical" },
+  iridescenceThicknessNode: { lightingModel: "physical", iridescenceNode: 0.7 },
+  lightingModel: { colorNode: [0.2, 0.3, 0.5] },
+  pointSizeNode: { lightingModel: "basic" },
+  powerNode: { lightingModel: "sss" },
+  rampNode: { lightingModel: "toon" },
+  scaleNode: { lightingModel: "sss" },
+  scatteringColorNode: { lightingModel: "sss" },
+  shadowVisibilityNode: { lightingModel: "basic" },
+  sheenColorNode: { lightingModel: "physical", sheenNode: 0.7 },
+  sheenNode: { lightingModel: "physical" },
+  sheenRoughnessNode: { lightingModel: "physical", sheenNode: 0.7 },
+  shininessNode: { lightingModel: "phong" },
+  specularColorNode: { lightingModel: "physical" },
+  specularIntensityNode: { lightingModel: "physical" },
+  specularNode: { lightingModel: "phong" },
+  spriteRotationNode: { lightingModel: "basic" },
+  thicknessNode: { lightingModel: "physical", transmissionNode: 0.8 },
+  transmissionNode: { lightingModel: "physical" },
   // The displaced shadow only matters for a material that displaces.
   castShadow: { colorNode: [1, 0, 0], positionNode: [0, 1, 0] },
   // The alpha test needs an alpha that is not the constant 1.
@@ -25,6 +60,10 @@ const COMPANIONS: Readonly<Record<string, TslMaterialNodeOptions>> = {
 
 function observe(row: OptionCoverageRow, value: unknown): unknown {
   const spec = material.node({ ...COMPANIONS[row.field], [row.field]: value } as TslMaterialNodeOptions);
+  if (row.observation === "nodeMaterial.sizeOrAngle") {
+    const evaluate = compilePrimitiveControl(spec.primitiveGraph!, row.field === "pointSizeNode" ? "points" : "sprite");
+    return evaluate(0).sizeOrAngle;
+  }
   const entries = createProductionRuntimePrimitiveEntries([primitives.box({ material: spec }).toJSON()]);
   const compiled = entries[0]!.resources[0]!.material as AuraCustomShaderMaterial;
   try {
@@ -56,8 +95,20 @@ describe("material.node option probes", () => {
 
   it("covers every option of material.node once", () => {
     const fields = NODE_MATERIAL_OPTION_ROWS.map((candidate) => candidate.field).sort();
-    expect(fields).toEqual(["alphaTest", "backend", "blendEquation", "blending", "castShadow", "colorNode", "colorWrite", "defines", "depthFunc", "depthTest", "depthWrite",
-      "emissiveNode", "fog", "metalnessNode", "normalNode", "opacityNode", "polygonOffset", "positionNode", "roughnessNode", "shadowSide", "side", "stencil", "transparent"]);
+    expect(fields).toEqual([
+      "alphaTest", "anisotropyNode", "anisotropyRotationNode", "anisotropyTangentNode", "attenuationColorNode",
+      "attenuationDistanceNode", "attenuationNode", "backend", "blendEquation", "blending",
+      "castShadow", "clearcoatNode", "clearcoatNormalNode", "clearcoatRoughnessNode", "colorNode",
+      "colorWrite", "defines", "depthFunc", "depthTest", "depthWrite",
+      "diffuseTransmissionColorNode", "diffuseTransmissionNode", "dispersionNode", "distortionNode", "emissiveNode",
+      "fog", "iorNode", "iridescenceIORNode", "iridescenceNode", "iridescenceThicknessNode",
+      "lightingModel", "metalnessNode", "normalNode", "opacityNode", "pointSizeNode",
+      "polygonOffset", "positionNode", "powerNode", "rampNode", "roughnessNode",
+      "scaleNode", "scatteringColorNode", "shadowSide", "shadowVisibilityNode", "sheenColorNode",
+      "sheenNode", "sheenRoughnessNode", "shininessNode", "side", "specularColorNode",
+      "specularIntensityNode", "specularNode", "spriteRotationNode", "stencil", "thicknessNode",
+      "transmissionNode", "transparent"
+    ]);
     expect(NODE_MATERIAL_OPTION_ROWS.every((candidate) => candidate.builder === "material.node" && candidate.disposition === "runtime")).toBe(true);
   });
 
