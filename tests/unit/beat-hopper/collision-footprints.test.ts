@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { readAccessor, readGlbFile } from "../../../packages/aura3d-cli/src/skin/gltf";
 import {
   BAR_SIZE, BLOCK_SIZE, GAP_SIZE, LANE_WIDTH, ROAD_WIDTH, WALL_SIZE,
   gapChasmQuadMesh, monolithWallGlowParts, monolithWallMesh, monolithWallTrussMesh, plasmaCrossbarParts,
@@ -20,7 +21,7 @@ type N = {
   name?: string; kind?: string; position?: number[]; rotation?: number[]; scale?: number | number[];
   children?: N[]; instances?: { position?: number[]; rotation?: number[]; scale?: number | number[] }[];
   geometry?: { positions?: Record<string, number> | ArrayLike<number>; indices?: Record<string, number> | ArrayLike<number> };
-  asset?: { bounds?: readonly number[] };
+  asset?: { url?: string; bounds?: readonly number[] };
 };
 
 const arr = (a: ArrayLike<number> | Record<string, number>): ArrayLike<number> =>
@@ -69,6 +70,20 @@ function boxesOf(n: N, parent: M = IDENT, out: { name: string; box: Box }[] = []
   const m = compose(parent, local(n.position, n.rotation, n.scale));
   const frames = n.instances?.length ? n.instances.map((t) => compose(m, local(t.position, t.rotation, t.scale))) : [m];
   const name = n.name ?? "?";
+  if (name === "meshy-bh-trusses" && n.asset?.url) {
+    // A whole-asset AABB closes the hollow arch. Test each indexed triangle
+    // under its actual instance transform, including the curved inner edges.
+    const glb = readGlbFile(`public${n.asset.url}`);
+    expect(glb.json.nodes).toEqual([{ mesh: 0 }]);
+    expect(n.instances).toHaveLength(6);
+    for (const prim of glb.json.meshes![0]!.primitives) {
+      const positions = readAccessor(glb, prim.attributes.POSITION!).rows.flat();
+      const indices = readAccessor(glb, prim.indices!).rows.flat();
+      expect(indices.length).toBeGreaterThan(0);
+      boxesOf({ name, instances: n.instances!, geometry: { positions, indices } }, m, out);
+    }
+    return out;
+  }
   if (n.geometry?.positions) {
     const p = arr(n.geometry.positions), idx = n.geometry.indices ? arr(n.geometry.indices) : null;
     for (const f of frames) {
@@ -132,7 +147,7 @@ describe("beat-hopper: nothing solid is passed through", () => {
     // Every decor group the world builds is checked (a new prop has to land in one of these lists to pass).
     expect(decor.map((n) => n.name).sort()).toEqual([
       "beat-threshold-gate", "grp-arches", "grp-city", "grp-dress-decks", "grp-dress-stacks", "grp-eq", "grp-isles",
-      "grp-palms", "grp-pylons", "stage-far-city"
+      "grp-palms", "grp-pylons", "meshy-bh-prisms", "meshy-bh-towers-a", "meshy-bh-towers-b", "meshy-bh-trusses", "stage-far-city"
     ]);
     const hits: string[] = [];
     let checked = 0;

@@ -30,7 +30,7 @@
         },
         {
           "path": "packages/engine/src/agent-api/sceneMath.ts",
-          "sha256": "efe07050e795b063ecc2e74b38e70390e4110e3068f068aff2c5bc4017f689ac"
+          "sha256": "99846d5fefbe175e922f44ce7cf55a528f323e4d06bf76676db8095a47329e0b"
         },
         {
           "path": "tools/agent-examples/index.ts",
@@ -113,7 +113,7 @@
         },
         {
           "path": "packages/engine/src/agent-api/sceneMath.ts",
-          "sha256": "efe07050e795b063ecc2e74b38e70390e4110e3068f068aff2c5bc4017f689ac"
+          "sha256": "99846d5fefbe175e922f44ce7cf55a528f323e4d06bf76676db8095a47329e0b"
         },
         {
           "path": "tools/agent-examples/index.ts",
@@ -196,7 +196,7 @@
         },
         {
           "path": "packages/engine/src/agent-api/sceneMath.ts",
-          "sha256": "efe07050e795b063ecc2e74b38e70390e4110e3068f068aff2c5bc4017f689ac"
+          "sha256": "99846d5fefbe175e922f44ce7cf55a528f323e4d06bf76676db8095a47329e0b"
         },
         {
           "path": "tools/agent-examples/index.ts",
@@ -279,7 +279,7 @@
         },
         {
           "path": "packages/engine/src/agent-api/sceneMath.ts",
-          "sha256": "efe07050e795b063ecc2e74b38e70390e4110e3068f068aff2c5bc4017f689ac"
+          "sha256": "99846d5fefbe175e922f44ce7cf55a528f323e4d06bf76676db8095a47329e0b"
         },
         {
           "path": "tools/agent-examples/index.ts",
@@ -362,7 +362,7 @@
         },
         {
           "path": "packages/engine/src/agent-api/sceneMath.ts",
-          "sha256": "efe07050e795b063ecc2e74b38e70390e4110e3068f068aff2c5bc4017f689ac"
+          "sha256": "99846d5fefbe175e922f44ce7cf55a528f323e4d06bf76676db8095a47329e0b"
         },
         {
           "path": "tools/agent-examples/index.ts",
@@ -374,7 +374,7 @@
         },
         {
           "path": "packages/engine/src/public/index.ts",
-          "sha256": "9454348f0f780a5aa9ef631a399b3dd677ad0b49f357bca4d1cc2ffcce1311a9"
+          "sha256": "298743583627d7a863adb6ba6a58534484de7e595c915a93d193c8011f254158"
         },
         {
           "path": "packages/input/src/index.ts",
@@ -982,7 +982,7 @@
       "sourceDependencies": [
         {
           "path": "packages/engine/src/agent-api/RootGeometry.ts",
-          "sha256": "ad3605d34ffe8471441b53dc591e825c3ebc9be88c25a0f18c55b189d8d7a661"
+          "sha256": "5f3835cd62b0dedf1e835d742307a9be4209b680d98371c85646d66a5a6c1c35"
         }
       ],
       "regions": [
@@ -1088,7 +1088,7 @@
         },
         {
           "path": "packages/engine/src/agent-api/sceneMath.ts",
-          "sha256": "efe07050e795b063ecc2e74b38e70390e4110e3068f068aff2c5bc4017f689ac"
+          "sha256": "99846d5fefbe175e922f44ce7cf55a528f323e4d06bf76676db8095a47329e0b"
         },
         {
           "path": "tools/agent-examples/index.ts",
@@ -1235,7 +1235,7 @@
         },
         {
           "path": "packages/engine/src/agent-api/looks/lookPresets.ts",
-          "sha256": "b18a26c462a0324b8ce46be1a549a793884c31a68ecaf5853afc4cc5724d55b0"
+          "sha256": "1333e4ade93e8cfac9bc3eb50f0dac9281414ec00827ad007c4ef83325a66e78"
         }
       ],
       "regions": [
@@ -1309,7 +1309,7 @@
         },
         {
           "path": "packages/engine/src/agent-api/looks/lookPresets.ts",
-          "sha256": "b18a26c462a0324b8ce46be1a549a793884c31a68ecaf5853afc4cc5724d55b0"
+          "sha256": "1333e4ade93e8cfac9bc3eb50f0dac9281414ec00827ad007c4ef83325a66e78"
         }
       ],
       "regions": [
@@ -1400,7 +1400,7 @@
         },
         {
           "path": "packages/engine/src/agent-api/GameRuntimeCore.ts",
-          "sha256": "f16d85a06f4e4566aaeb6d9ee4ae40168e08e3688db42fd94b8d344e981dbe4b"
+          "sha256": "fd24d9e14456dc6029d636e0e627ccd4c24ddb94fd0a8d442f48329bd94a34bb"
         },
         {
           "path": "packages/engine/src/agent-api/vehicle/BicycleModel.ts",
@@ -1452,15 +1452,15 @@
         },
         {
           "path": "packages/engine/src/agent-api/app/createAuraAppCore.ts",
-          "sha256": "c40a93b7c2911060e253dc53dddc6c2c9a2853c4056aff92f05ef74e911b4615"
+          "sha256": "c3bdc70f7eaf7b6270c2c28d9d123e8b1a312408de25ec6d3178bdfbd4b36553"
         },
         {
           "path": "packages/engine/src/agent-api/app/runtimeNodes.ts",
-          "sha256": "49e22b4819dcff948bdd03f85a0ae76301797d12ba8cad2da17e71c07e13a9c1"
+          "sha256": "c945506bdbac36060053171fbd942ec6346776611169aacebe069d1646a8d56d"
         },
         {
           "path": "packages/engine/src/agent-api/sceneMath.ts",
-          "sha256": "efe07050e795b063ecc2e74b38e70390e4110e3068f068aff2c5bc4017f689ac"
+          "sha256": "99846d5fefbe175e922f44ce7cf55a528f323e4d06bf76676db8095a47329e0b"
         },
         {
           "path": "packages/engine/src/agent-api/sceneGraph.ts",
@@ -1480,7 +1480,7 @@
         },
         {
           "path": "packages/engine/src/agent-api/compiler/sceneGraph.ts",
-          "sha256": "4b455e1eba2ffa8eb34cafac39e2588f6e73440731fac40150f3cf34f736d572"
+          "sha256": "b97840b244c049a295705d08bbe5efd03c00d21e445e62ea9c751b6eb9fcd537"
         },
         {
           "path": "packages/engine/src/agent-api/compiler/geometry.ts",
@@ -1488,7 +1488,7 @@
         },
         {
           "path": "packages/engine/src/agent-api/compiler/primitives.ts",
-          "sha256": "de58d5b334fb3b6e81de3b95b372dab07ec2bd9b79eb7d94c928333a287b9564"
+          "sha256": "eeba6dc0d0d7d5dfd85e1cff92db8406ed23c5971e1518aea8e612fe25ce9074"
         },
         {
           "path": "packages/engine/src/agent-api/compiler/actors.ts",
@@ -1496,19 +1496,19 @@
         },
         {
           "path": "packages/engine/src/agent-api/compiler/renderInput.ts",
-          "sha256": "0eec2154bbf61128adf7da380c874499b934e9e72dd9520f87a34f15a4699a91"
+          "sha256": "142ef1a83de2428f5a2fa2061068d019155a7e1d7fa771f2ced6a91d1838354c"
         },
         {
           "path": "packages/engine/src/agent-api/compiler/renderer.ts",
-          "sha256": "b6aaaa9c694a3fc847bd6c48431a3d309e85bee67d543cb3fcb1be248d553f3a"
+          "sha256": "6a29888d2c7b0f75b401c2b5a22b2bafdc7ccbbfd5596ee25167fbcfcb14b15d"
         },
         {
           "path": "packages/engine/src/agent-api/compiler/compileScene.ts",
-          "sha256": "67c274380a223b50b796dfff4a5a6fd2e69aa812bd48d02bba6e613985caf0ad"
+          "sha256": "c0d81f2a4083c6763ce6c996f637a72c1720b7748af3d6a0838ec78c34530da0"
         },
         {
           "path": "packages/engine/src/production-runtime/TypedGLBActor.ts",
-          "sha256": "bba1a184c71e4669bd0a12cd33c4204713a8bf2a4053d33ea81340f103180680"
+          "sha256": "e7a697cb511e7813d4069c57e16969bc9556f42ceb6916e9ef1c87b984287ddb"
         },
         {
           "path": "packages/engine/src/production-runtime/actor/extensions.ts",
@@ -1516,11 +1516,11 @@
         },
         {
           "path": "packages/assets/src/GLTFRenderResources.ts",
-          "sha256": "05bff34df574aed9a7be0b939a88385762882c94bacafe386560eabd62fbc467"
+          "sha256": "feabf6e3b2a2b11c930e36cacaee1bef2f3f5ee108dd22c3fe817f50de383cc2"
         },
         {
           "path": "packages/engine/src/agent-api/looks/lookPresets.ts",
-          "sha256": "b18a26c462a0324b8ce46be1a549a793884c31a68ecaf5853afc4cc5724d55b0"
+          "sha256": "1333e4ade93e8cfac9bc3eb50f0dac9281414ec00827ad007c4ef83325a66e78"
         },
         {
           "path": "packages/game/src/createGameCore.ts",
@@ -1615,7 +1615,7 @@
         },
         {
           "path": "packages/engine/src/agent-api/sceneMath.ts",
-          "sha256": "efe07050e795b063ecc2e74b38e70390e4110e3068f068aff2c5bc4017f689ac"
+          "sha256": "99846d5fefbe175e922f44ce7cf55a528f323e4d06bf76676db8095a47329e0b"
         }
       ],
       "regions": [
@@ -1702,7 +1702,7 @@
         },
         {
           "path": "packages/engine/src/agent-api/sceneMath.ts",
-          "sha256": "efe07050e795b063ecc2e74b38e70390e4110e3068f068aff2c5bc4017f689ac"
+          "sha256": "99846d5fefbe175e922f44ce7cf55a528f323e4d06bf76676db8095a47329e0b"
         }
       ],
       "regions": [
@@ -1789,7 +1789,7 @@
         },
         {
           "path": "packages/engine/src/agent-api/sceneMath.ts",
-          "sha256": "efe07050e795b063ecc2e74b38e70390e4110e3068f068aff2c5bc4017f689ac"
+          "sha256": "99846d5fefbe175e922f44ce7cf55a528f323e4d06bf76676db8095a47329e0b"
         }
       ],
       "regions": [
@@ -1876,7 +1876,7 @@
         },
         {
           "path": "packages/engine/src/agent-api/sceneMath.ts",
-          "sha256": "efe07050e795b063ecc2e74b38e70390e4110e3068f068aff2c5bc4017f689ac"
+          "sha256": "99846d5fefbe175e922f44ce7cf55a528f323e4d06bf76676db8095a47329e0b"
         }
       ],
       "regions": [
@@ -2021,7 +2021,7 @@
         },
         {
           "path": "packages/engine/src/agent-api/looks/lookPresets.ts",
-          "sha256": "b18a26c462a0324b8ce46be1a549a793884c31a68ecaf5853afc4cc5724d55b0"
+          "sha256": "1333e4ade93e8cfac9bc3eb50f0dac9281414ec00827ad007c4ef83325a66e78"
         }
       ],
       "regions": [
@@ -2087,7 +2087,7 @@
         },
         {
           "path": "packages/engine/src/agent-api/sceneMath.ts",
-          "sha256": "efe07050e795b063ecc2e74b38e70390e4110e3068f068aff2c5bc4017f689ac"
+          "sha256": "99846d5fefbe175e922f44ce7cf55a528f323e4d06bf76676db8095a47329e0b"
         }
       ],
       "regions": [
@@ -2435,7 +2435,7 @@
         },
         {
           "path": "packages/engine/src/agent-api/sceneMath.ts",
-          "sha256": "efe07050e795b063ecc2e74b38e70390e4110e3068f068aff2c5bc4017f689ac"
+          "sha256": "99846d5fefbe175e922f44ce7cf55a528f323e4d06bf76676db8095a47329e0b"
         }
       ],
       "regions": [
@@ -2579,7 +2579,7 @@
         },
         {
           "path": "packages/engine/src/agent-api/sceneMath.ts",
-          "sha256": "efe07050e795b063ecc2e74b38e70390e4110e3068f068aff2c5bc4017f689ac"
+          "sha256": "99846d5fefbe175e922f44ce7cf55a528f323e4d06bf76676db8095a47329e0b"
         },
         {
           "path": "packages/engine/src/agent-api/RootRuntimeSupport.ts",
@@ -2649,7 +2649,7 @@
         },
         {
           "path": "packages/engine/src/agent-api/sceneMath.ts",
-          "sha256": "efe07050e795b063ecc2e74b38e70390e4110e3068f068aff2c5bc4017f689ac"
+          "sha256": "99846d5fefbe175e922f44ce7cf55a528f323e4d06bf76676db8095a47329e0b"
         },
         {
           "path": "packages/engine/src/agent-api/RootRuntimeSupport.ts",
@@ -2735,7 +2735,7 @@
         },
         {
           "path": "packages/engine/src/agent-api/sceneMath.ts",
-          "sha256": "efe07050e795b063ecc2e74b38e70390e4110e3068f068aff2c5bc4017f689ac"
+          "sha256": "99846d5fefbe175e922f44ce7cf55a528f323e4d06bf76676db8095a47329e0b"
         },
         {
           "path": "packages/engine/src/agent-api/RootRuntimeSupport.ts",
@@ -2743,7 +2743,7 @@
         },
         {
           "path": "packages/engine/src/production-runtime/ModelMaterialOverrides.ts",
-          "sha256": "95b23a1568d5489df0bcb973bacbeb58115c5cbadf75cad964a516af9bc6894d"
+          "sha256": "60fb39bd957325bd065a8c9f9b929294b20fa18b930c90a6e516fef8abbdc460"
         }
       ],
       "regions": [
@@ -2833,7 +2833,7 @@
         },
         {
           "path": "packages/engine/src/agent-api/sceneMath.ts",
-          "sha256": "efe07050e795b063ecc2e74b38e70390e4110e3068f068aff2c5bc4017f689ac"
+          "sha256": "99846d5fefbe175e922f44ce7cf55a528f323e4d06bf76676db8095a47329e0b"
         },
         {
           "path": "packages/engine/src/agent-api/camera/CameraController.ts",
@@ -3039,7 +3039,7 @@
         },
         {
           "path": "packages/engine/src/agent-api/sceneMath.ts",
-          "sha256": "efe07050e795b063ecc2e74b38e70390e4110e3068f068aff2c5bc4017f689ac"
+          "sha256": "99846d5fefbe175e922f44ce7cf55a528f323e4d06bf76676db8095a47329e0b"
         }
       ],
       "regions": [
@@ -3122,7 +3122,7 @@
         },
         {
           "path": "packages/engine/src/agent-api/sceneMath.ts",
-          "sha256": "efe07050e795b063ecc2e74b38e70390e4110e3068f068aff2c5bc4017f689ac"
+          "sha256": "99846d5fefbe175e922f44ce7cf55a528f323e4d06bf76676db8095a47329e0b"
         }
       ],
       "regions": [
@@ -3226,7 +3226,7 @@
         },
         {
           "path": "packages/engine/src/agent-api/sceneMath.ts",
-          "sha256": "efe07050e795b063ecc2e74b38e70390e4110e3068f068aff2c5bc4017f689ac"
+          "sha256": "99846d5fefbe175e922f44ce7cf55a528f323e4d06bf76676db8095a47329e0b"
         }
       ],
       "regions": [
@@ -3353,7 +3353,7 @@
         },
         {
           "path": "packages/engine/src/agent-api/sceneMath.ts",
-          "sha256": "efe07050e795b063ecc2e74b38e70390e4110e3068f068aff2c5bc4017f689ac"
+          "sha256": "99846d5fefbe175e922f44ce7cf55a528f323e4d06bf76676db8095a47329e0b"
         },
         {
           "path": "examples/aura-slam/view/net.ts",
@@ -3472,7 +3472,7 @@
         },
         {
           "path": "packages/engine/src/agent-api/sceneMath.ts",
-          "sha256": "efe07050e795b063ecc2e74b38e70390e4110e3068f068aff2c5bc4017f689ac"
+          "sha256": "99846d5fefbe175e922f44ce7cf55a528f323e4d06bf76676db8095a47329e0b"
         }
       ],
       "regions": [
@@ -3551,7 +3551,7 @@
         },
         {
           "path": "packages/engine/src/agent-api/sceneMath.ts",
-          "sha256": "efe07050e795b063ecc2e74b38e70390e4110e3068f068aff2c5bc4017f689ac"
+          "sha256": "99846d5fefbe175e922f44ce7cf55a528f323e4d06bf76676db8095a47329e0b"
         }
       ],
       "regions": [
@@ -3634,7 +3634,7 @@
         },
         {
           "path": "packages/engine/src/agent-api/sceneMath.ts",
-          "sha256": "efe07050e795b063ecc2e74b38e70390e4110e3068f068aff2c5bc4017f689ac"
+          "sha256": "99846d5fefbe175e922f44ce7cf55a528f323e4d06bf76676db8095a47329e0b"
         }
       ],
       "regions": [
@@ -3729,11 +3729,11 @@
         },
         {
           "path": "packages/engine/src/agent-api/sceneMath.ts",
-          "sha256": "efe07050e795b063ecc2e74b38e70390e4110e3068f068aff2c5bc4017f689ac"
+          "sha256": "99846d5fefbe175e922f44ce7cf55a528f323e4d06bf76676db8095a47329e0b"
         },
         {
           "path": "packages/engine/src/agent-api/compiler/sceneGraph.ts",
-          "sha256": "4b455e1eba2ffa8eb34cafac39e2588f6e73440731fac40150f3cf34f736d572"
+          "sha256": "b97840b244c049a295705d08bbe5efd03c00d21e445e62ea9c751b6eb9fcd537"
         }
       ],
       "regions": [
@@ -3832,11 +3832,11 @@
         },
         {
           "path": "packages/engine/src/agent-api/sceneMath.ts",
-          "sha256": "efe07050e795b063ecc2e74b38e70390e4110e3068f068aff2c5bc4017f689ac"
+          "sha256": "99846d5fefbe175e922f44ce7cf55a528f323e4d06bf76676db8095a47329e0b"
         },
         {
           "path": "packages/engine/src/agent-api/compiler/sceneGraph.ts",
-          "sha256": "4b455e1eba2ffa8eb34cafac39e2588f6e73440731fac40150f3cf34f736d572"
+          "sha256": "b97840b244c049a295705d08bbe5efd03c00d21e445e62ea9c751b6eb9fcd537"
         }
       ],
       "regions": [
@@ -3924,11 +3924,11 @@
         },
         {
           "path": "packages/engine/src/agent-api/sceneMath.ts",
-          "sha256": "efe07050e795b063ecc2e74b38e70390e4110e3068f068aff2c5bc4017f689ac"
+          "sha256": "99846d5fefbe175e922f44ce7cf55a528f323e4d06bf76676db8095a47329e0b"
         },
         {
           "path": "packages/engine/src/agent-api/compiler/sceneGraph.ts",
-          "sha256": "4b455e1eba2ffa8eb34cafac39e2588f6e73440731fac40150f3cf34f736d572"
+          "sha256": "b97840b244c049a295705d08bbe5efd03c00d21e445e62ea9c751b6eb9fcd537"
         }
       ],
       "regions": [
@@ -4020,11 +4020,11 @@
         },
         {
           "path": "packages/engine/src/agent-api/sceneMath.ts",
-          "sha256": "efe07050e795b063ecc2e74b38e70390e4110e3068f068aff2c5bc4017f689ac"
+          "sha256": "99846d5fefbe175e922f44ce7cf55a528f323e4d06bf76676db8095a47329e0b"
         },
         {
           "path": "packages/engine/src/agent-api/compiler/sceneGraph.ts",
-          "sha256": "4b455e1eba2ffa8eb34cafac39e2588f6e73440731fac40150f3cf34f736d572"
+          "sha256": "b97840b244c049a295705d08bbe5efd03c00d21e445e62ea9c751b6eb9fcd537"
         }
       ],
       "regions": [
@@ -4116,11 +4116,11 @@
         },
         {
           "path": "packages/engine/src/agent-api/sceneMath.ts",
-          "sha256": "efe07050e795b063ecc2e74b38e70390e4110e3068f068aff2c5bc4017f689ac"
+          "sha256": "99846d5fefbe175e922f44ce7cf55a528f323e4d06bf76676db8095a47329e0b"
         },
         {
           "path": "packages/engine/src/agent-api/compiler/sceneGraph.ts",
-          "sha256": "4b455e1eba2ffa8eb34cafac39e2588f6e73440731fac40150f3cf34f736d572"
+          "sha256": "b97840b244c049a295705d08bbe5efd03c00d21e445e62ea9c751b6eb9fcd537"
         }
       ],
       "regions": [
@@ -4216,11 +4216,11 @@
         },
         {
           "path": "packages/engine/src/agent-api/sceneMath.ts",
-          "sha256": "efe07050e795b063ecc2e74b38e70390e4110e3068f068aff2c5bc4017f689ac"
+          "sha256": "99846d5fefbe175e922f44ce7cf55a528f323e4d06bf76676db8095a47329e0b"
         },
         {
           "path": "packages/engine/src/agent-api/compiler/sceneGraph.ts",
-          "sha256": "4b455e1eba2ffa8eb34cafac39e2588f6e73440731fac40150f3cf34f736d572"
+          "sha256": "b97840b244c049a295705d08bbe5efd03c00d21e445e62ea9c751b6eb9fcd537"
         }
       ],
       "regions": [
@@ -4312,11 +4312,11 @@
         },
         {
           "path": "packages/engine/src/agent-api/sceneMath.ts",
-          "sha256": "efe07050e795b063ecc2e74b38e70390e4110e3068f068aff2c5bc4017f689ac"
+          "sha256": "99846d5fefbe175e922f44ce7cf55a528f323e4d06bf76676db8095a47329e0b"
         },
         {
           "path": "packages/engine/src/agent-api/compiler/sceneGraph.ts",
-          "sha256": "4b455e1eba2ffa8eb34cafac39e2588f6e73440731fac40150f3cf34f736d572"
+          "sha256": "b97840b244c049a295705d08bbe5efd03c00d21e445e62ea9c751b6eb9fcd537"
         }
       ],
       "regions": [
@@ -4429,11 +4429,11 @@
         },
         {
           "path": "packages/engine/src/agent-api/sceneMath.ts",
-          "sha256": "efe07050e795b063ecc2e74b38e70390e4110e3068f068aff2c5bc4017f689ac"
+          "sha256": "99846d5fefbe175e922f44ce7cf55a528f323e4d06bf76676db8095a47329e0b"
         },
         {
           "path": "packages/engine/src/agent-api/compiler/sceneGraph.ts",
-          "sha256": "4b455e1eba2ffa8eb34cafac39e2588f6e73440731fac40150f3cf34f736d572"
+          "sha256": "b97840b244c049a295705d08bbe5efd03c00d21e445e62ea9c751b6eb9fcd537"
         }
       ],
       "regions": [
@@ -4541,7 +4541,7 @@
         },
         {
           "path": "packages/engine/src/agent-api/sceneMath.ts",
-          "sha256": "efe07050e795b063ecc2e74b38e70390e4110e3068f068aff2c5bc4017f689ac"
+          "sha256": "99846d5fefbe175e922f44ce7cf55a528f323e4d06bf76676db8095a47329e0b"
         },
         {
           "path": "packages/engine/src/agent-api/nodes/chaseCamera.ts",
@@ -4669,7 +4669,7 @@
         },
         {
           "path": "packages/engine/src/agent-api/sceneMath.ts",
-          "sha256": "efe07050e795b063ecc2e74b38e70390e4110e3068f068aff2c5bc4017f689ac"
+          "sha256": "99846d5fefbe175e922f44ce7cf55a528f323e4d06bf76676db8095a47329e0b"
         },
         {
           "path": "packages/engine/src/agent-api/nodes/chaseCamera.ts",
@@ -4749,7 +4749,7 @@
       "sourceDependencies": [
         {
           "path": "examples/roadster-hours-port/world.ts",
-          "sha256": "39e1665e885f23cec553ea1fbc0237eb416013f6899cf39be0ac8d2b0d3617da"
+          "sha256": "565a0a66bc19cd3e04b89c686d5971b20d574fc8c2b1800de053ca58df1f2525"
         },
         {
           "path": "examples/roadster-hours-port/camera.ts",
@@ -4781,7 +4781,7 @@
         },
         {
           "path": "packages/engine/src/agent-api/sceneMath.ts",
-          "sha256": "efe07050e795b063ecc2e74b38e70390e4110e3068f068aff2c5bc4017f689ac"
+          "sha256": "99846d5fefbe175e922f44ce7cf55a528f323e4d06bf76676db8095a47329e0b"
         },
         {
           "path": "packages/engine/src/agent-api/nodes/chaseCamera.ts",
@@ -4873,7 +4873,7 @@
         },
         {
           "path": "examples/roadster-hours-port/world.ts",
-          "sha256": "39e1665e885f23cec553ea1fbc0237eb416013f6899cf39be0ac8d2b0d3617da"
+          "sha256": "565a0a66bc19cd3e04b89c686d5971b20d574fc8c2b1800de053ca58df1f2525"
         },
         {
           "path": "examples/roadster-hours-port/camera.ts",
@@ -4905,7 +4905,7 @@
         },
         {
           "path": "packages/engine/src/agent-api/sceneMath.ts",
-          "sha256": "efe07050e795b063ecc2e74b38e70390e4110e3068f068aff2c5bc4017f689ac"
+          "sha256": "99846d5fefbe175e922f44ce7cf55a528f323e4d06bf76676db8095a47329e0b"
         },
         {
           "path": "packages/engine/src/agent-api/nodes/chaseCamera.ts",
@@ -5013,7 +5013,7 @@
         },
         {
           "path": "packages/engine/src/agent-api/sceneMath.ts",
-          "sha256": "efe07050e795b063ecc2e74b38e70390e4110e3068f068aff2c5bc4017f689ac"
+          "sha256": "99846d5fefbe175e922f44ce7cf55a528f323e4d06bf76676db8095a47329e0b"
         },
         {
           "path": "packages/engine/src/qa/hooks.ts",
@@ -5112,7 +5112,7 @@
         },
         {
           "path": "packages/engine/src/agent-api/sceneMath.ts",
-          "sha256": "efe07050e795b063ecc2e74b38e70390e4110e3068f068aff2c5bc4017f689ac"
+          "sha256": "99846d5fefbe175e922f44ce7cf55a528f323e4d06bf76676db8095a47329e0b"
         },
         {
           "path": "packages/engine/src/qa/hooks.ts",
@@ -5217,7 +5217,7 @@
         },
         {
           "path": "packages/engine/src/agent-api/sceneMath.ts",
-          "sha256": "efe07050e795b063ecc2e74b38e70390e4110e3068f068aff2c5bc4017f689ac"
+          "sha256": "99846d5fefbe175e922f44ce7cf55a528f323e4d06bf76676db8095a47329e0b"
         },
         {
           "path": "packages/engine/src/qa/hooks.ts",
@@ -5308,7 +5308,7 @@
         },
         {
           "path": "packages/engine/src/agent-api/sceneMath.ts",
-          "sha256": "efe07050e795b063ecc2e74b38e70390e4110e3068f068aff2c5bc4017f689ac"
+          "sha256": "99846d5fefbe175e922f44ce7cf55a528f323e4d06bf76676db8095a47329e0b"
         },
         {
           "path": "packages/engine/src/qa/hooks.ts",
@@ -5403,7 +5403,7 @@
         },
         {
           "path": "packages/engine/src/agent-api/sceneMath.ts",
-          "sha256": "efe07050e795b063ecc2e74b38e70390e4110e3068f068aff2c5bc4017f689ac"
+          "sha256": "99846d5fefbe175e922f44ce7cf55a528f323e4d06bf76676db8095a47329e0b"
         },
         {
           "path": "packages/engine/src/qa/hooks.ts",
@@ -5494,7 +5494,7 @@
         },
         {
           "path": "packages/engine/src/agent-api/sceneMath.ts",
-          "sha256": "efe07050e795b063ecc2e74b38e70390e4110e3068f068aff2c5bc4017f689ac"
+          "sha256": "99846d5fefbe175e922f44ce7cf55a528f323e4d06bf76676db8095a47329e0b"
         }
       ],
       "regions": [
@@ -5585,7 +5585,7 @@
         },
         {
           "path": "packages/engine/src/agent-api/sceneMath.ts",
-          "sha256": "efe07050e795b063ecc2e74b38e70390e4110e3068f068aff2c5bc4017f689ac"
+          "sha256": "99846d5fefbe175e922f44ce7cf55a528f323e4d06bf76676db8095a47329e0b"
         }
       ],
       "regions": [
@@ -5667,7 +5667,7 @@
         },
         {
           "path": "packages/engine/src/agent-api/sceneMath.ts",
-          "sha256": "efe07050e795b063ecc2e74b38e70390e4110e3068f068aff2c5bc4017f689ac"
+          "sha256": "99846d5fefbe175e922f44ce7cf55a528f323e4d06bf76676db8095a47329e0b"
         },
         {
           "path": "examples/where-the-wind-wanders-port/index.html",
@@ -5757,7 +5757,7 @@
         },
         {
           "path": "packages/engine/src/agent-api/sceneMath.ts",
-          "sha256": "efe07050e795b063ecc2e74b38e70390e4110e3068f068aff2c5bc4017f689ac"
+          "sha256": "99846d5fefbe175e922f44ce7cf55a528f323e4d06bf76676db8095a47329e0b"
         },
         {
           "path": "apps/showcase-where-the-wind-wanders-port/index.html",
@@ -5854,7 +5854,7 @@
         },
         {
           "path": "packages/engine/src/agent-api/sceneMath.ts",
-          "sha256": "efe07050e795b063ecc2e74b38e70390e4110e3068f068aff2c5bc4017f689ac"
+          "sha256": "99846d5fefbe175e922f44ce7cf55a528f323e4d06bf76676db8095a47329e0b"
         },
         {
           "path": "packages/engine/src/qa/hooks.ts",
@@ -5964,7 +5964,7 @@
         },
         {
           "path": "packages/engine/src/agent-api/sceneMath.ts",
-          "sha256": "efe07050e795b063ecc2e74b38e70390e4110e3068f068aff2c5bc4017f689ac"
+          "sha256": "99846d5fefbe175e922f44ce7cf55a528f323e4d06bf76676db8095a47329e0b"
         },
         {
           "path": "examples/aura-slam/view/net.ts",
@@ -6084,7 +6084,7 @@
         },
         {
           "path": "packages/engine/src/agent-api/sceneMath.ts",
-          "sha256": "efe07050e795b063ecc2e74b38e70390e4110e3068f068aff2c5bc4017f689ac"
+          "sha256": "99846d5fefbe175e922f44ce7cf55a528f323e4d06bf76676db8095a47329e0b"
         }
       ],
       "regions": [
@@ -6676,7 +6676,7 @@
         },
         {
           "path": "apps/showcase-number-surge/src/world.ts",
-          "sha256": "92d42b157a46f90dd70d06686cb060f80f69cc58f69d0dfdd2a4fc7651dab62f"
+          "sha256": "c8e7a1db15e1c34316ed0b29e12f09496d7f30391880d6449773f6ffa7c0dc9d"
         },
         {
           "path": "apps/showcase-number-surge/src/look.ts",
@@ -6942,7 +6942,7 @@
         },
         {
           "path": "apps/showcase-beat-hopper/src/world.ts",
-          "sha256": "5c53f4167a401fb3e994472740089d2935f38fa3783103ac12e38ff75e8f73c3"
+          "sha256": "d7d7a9d7e1eb05814f263f277f2a1f54a1f569895b915deb2df93df57facd5d7"
         },
         {
           "path": "apps/showcase-beat-hopper/src/look.ts",
@@ -7070,6 +7070,82 @@
               ],
               "minFraction": 0.12,
               "maxFraction": 0.75
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "documented-example:apps/showcase-tidebound",
+      "kind": "numeric",
+      "author": "Aura3D native catalog fixture authors",
+      "subject": "Echo Lagoon dock planks spanning sand and water in the opening foot pose",
+      "provenance": "No reference capture is stored in this fixture. The manual seed and viewport follow tests/browser/tidebound.spec.ts. The boot gate becomes ready after main.ts resets the camera and presents the scene. The source builds the brown dock in src/game/art.ts from WORLD.dock. In evidence/tidebound/screens/final/desktop-opening.png at 1280×720, the 260×200 crop at (590,320) contains 60.30% plank-colored pixels with luma standard deviation 45.15. Two off-dock 220×180 controls at (260,280) and (940,240) each contain less than 0.12% of that color. The lower and upper fractions reject a missing dock and a solid flood. Current candidate rendering on both backends remains unverified.",
+      "surface": {
+        "kind": "canvas",
+        "selector": "body:has(#boot-gate[data-ready=\"true\"]) #app canvas"
+      },
+      "query": "?manual=1&seed=441958622",
+      "settle": {
+        "signal": "__AURA_TIDEBOUND__.seed",
+        "equals": 441958622,
+        "timeoutMs": 60000
+      },
+      "source": {
+        "path": "apps/showcase-tidebound/src/main.ts",
+        "sha256": "6ac1e06ed660c5867c5a5e812565def1a6921bc3e23a3c5d872276b070e00854"
+      },
+      "sourceDependencies": [
+        {
+          "path": "apps/showcase-tidebound/src/game/art.ts",
+          "sha256": "19eaebd963a1654a00dc8fe3a887a6155c3011ead9071ed5acbc8ead9e7160aa"
+        },
+        {
+          "path": "apps/showcase-tidebound/src/game/contract.ts",
+          "sha256": "462622ba9ffdae6d7874d2fd041e08203c0f84439258e8363094d3be1be41a21"
+        },
+        {
+          "path": "apps/showcase-tidebound/src/game/sim.ts",
+          "sha256": "878cb9f50547a43b9975aec133a1e70c1216e3e0c53a356608e9a50804fc7760"
+        },
+        {
+          "path": "apps/showcase-tidebound/src/game/hud.ts",
+          "sha256": "6fd8e4640e74a078e7bd76b037eb3c0eff142224f02e98835319bef97d823393"
+        },
+        {
+          "path": "apps/showcase-tidebound/src/styles.css",
+          "sha256": "449918490ea8400d1ef12808d7fdbc1b9ddfdc079397f6e3910efc77715d84c0"
+        },
+        {
+          "path": "apps/showcase-tidebound/index.html",
+          "sha256": "5dda70856d02157b34be91a09ba33e9daa4c570ca89911f87961b92730c541a4"
+        }
+      ],
+      "regions": [
+        {
+          "label": "subject",
+          "x": 590,
+          "y": 320,
+          "width": 260,
+          "height": 200,
+          "minContrast": 18,
+          "colors": [
+            {
+              "name": "sunlit dock planks",
+              "red": [
+                145,
+                205
+              ],
+              "green": [
+                80,
+                135
+              ],
+              "blue": [
+                55,
+                115
+              ],
+              "minFraction": 0.2,
+              "maxFraction": 0.85
             }
           ]
         }
