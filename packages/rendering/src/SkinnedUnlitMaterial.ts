@@ -7,6 +7,7 @@ import { TextureBinding } from "./TextureBinding";
 export const MAX_DATA_TEXTURE_SKINNING_JOINTS = 1024;
 
 export interface SkinnedUnlitMaterialOptions {
+  readonly fog?: boolean;
   readonly name?: string;
   readonly color?: readonly [number, number, number, number];
   readonly maxJoints?: number;
@@ -32,6 +33,7 @@ export class SkinnedUnlitMaterial extends Material {
     }
     const extraInfluences = options.extraInfluences === true;
     super({
+      fog: options.fog,
       name: options.name ?? (extraInfluences ? "skinned-unlit-8" : "skinned-unlit"),
       shaderKey: extraInfluences ? DEFAULT_SKINNED_UNLIT_EIGHT_INFLUENCE_SHADER_NAME : DEFAULT_SKINNED_UNLIT_SHADER_NAME,
       parameters: {

@@ -63,6 +63,7 @@ export const WORKER_APP_CALLS = [
   "effects.registerPreset", "effects.setRuntime", "effects.clear",
   // `app.lighting`: the environment term (scale, yaw, runtime swap) and probe / irradiance refresh requests.
   "lighting.setEnvironmentIntensity", "lighting.setEnvironmentRotation", "lighting.setEnvironment",
+  "lighting.setShadowAutoUpdate", "lighting.requestShadowUpdate",
   "lighting.updateProbe", "lighting.rebakeIrradiance"
 ] as const;
 export type AuraWorkerAppCall = (typeof WORKER_APP_CALLS)[number];
@@ -171,6 +172,7 @@ export function coalesceKey(op: AuraWorkerNodePatchOp): string | undefined {
     case "setEmissive": return `${op.id}\u0000emissive`;
     case "setIntensity": return `${op.id}\u0000intensity`;
     case "setLight": {
+      if ((op.args[0] as { shadow?: unknown } | undefined)?.shadow !== undefined) return undefined;
       const transition = (op.args[1] as { readonly transitionSeconds?: number } | undefined)?.transitionSeconds ?? 0;
       return `${op.id}\u0000light\u0000${String(transition)}`;
     }
@@ -194,7 +196,8 @@ export function coalesceKey(op: AuraWorkerNodePatchOp): string | undefined {
  */
 export function applyWorkerNodePatch(registry: AuraRuntimeNodeRegistry | undefined, scene: AuraSceneSnapshot | undefined, ops: readonly AuraWorkerNodePatchOp[],
   textures?: (id: string) => AuraWorkerPatchTextureTarget | undefined,
-  appCall?: (call: AuraWorkerAppCall, args: readonly unknown[]) => void): number {
+  appCall?: (call: AuraWorkerAppCall, args: readonly unknown[]) => void,
+  handleStructure?: (registry: AuraRuntimeNodeRegistry, op: Extract<AuraWorkerNodePatchOp, { structural: string }>) => boolean): number {
   if (!Array.isArray(ops)) throw new AuraWorkerError("Worker patch ops must be an array.", "invalid-patch", "recoverable");
   let applied = 0;
   let failure: unknown;
@@ -233,6 +236,7 @@ export function applyWorkerNodePatch(registry: AuraRuntimeNodeRegistry | undefin
       }
       if (!registry) throw new AuraWorkerError("This worker renderer does not expose runtime nodes; node patches are unavailable.", "patch-unsupported", "recoverable");
       if ("structural" in op) {
+        if (handleStructure?.(registry, op)) { applied += 1; continue; }
         const mutableRegistry = registry as AuraRuntimeNodeRegistry & {
           add?: (node: AuraSceneNode, options?: { readonly parent?: string }) => unknown;
           remove?: (id: string) => boolean;

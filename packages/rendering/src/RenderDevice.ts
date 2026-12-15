@@ -479,7 +479,7 @@ export function transferView(target: RenderTarget, aspect: "color" | "depth", at
   const identity = getRenderAttachmentIdentity(target, aspect, attachment);
   const mipLevel = mip ?? identity.mipLevel;
   if (!Number.isSafeInteger(mipLevel) || mipLevel < 0 || mipLevel >= identity.texture.mipLevelCount ||
-      (mipLevel !== identity.mipLevel && (identity.sampleCount !== 1 || aspect !== "color" || identity.texture.dimension !== "2d" || target.attachmentMipLevel !== undefined))) {
+      (mipLevel !== identity.mipLevel && (identity.sampleCount !== 1 || aspect !== "color" || identity.texture.dimension === "3d" || identity.mipLevel !== 0))) {
     throw new RenderDeviceError("Transfer mip is outside the attachment", "INVALID_RENDER_ATTACHMENT", { mipLevel });
   }
   const width = Math.max(1, Math.floor(identity.texture.width / 2 ** mipLevel));
@@ -819,6 +819,14 @@ export interface PendingProgramDraw {
 }
 
 export interface RenderDeviceDiagnostics {
+  /** Actual work for this view. Analytic fallback allocates no froxel slices. */
+  readonly volumetricFog?: {
+    readonly mode: "analytic" | "froxel-medium" | "froxel-high";
+    readonly sliceBudget: number;
+    readonly historyValid: boolean;
+    readonly maskedDraws: number;
+    readonly notes: readonly string[];
+  };
   readonly drawCalls: number;
   /** Forward draws skipped in the authored frame while their programs compiled. */
   readonly pendingProgramDraws?: {
@@ -1091,7 +1099,20 @@ export function buildGpuTargetInventory(entries: readonly GpuTargetInventoryEntr
   return { targets, totalBytes, overBudget, warnings };
 }
 
+export interface ViewLoadOps {
+  /** Each omitted aspect clears. Load preserves the current attachment contents. */
+  readonly color?: "load" | "clear";
+  readonly depth?: "load" | "clear";
+  readonly stencil?: "load" | "clear";
+  readonly clearColor?: readonly [number, number, number, number];
+}
+
 export interface RenderDevice {
+  readonly maxShadowAtlasSize?: number;
+  /** Clear selected aspects inside the current scissor. */
+  clearView?(color: readonly [number, number, number, number], ops: ViewLoadOps): void;
+  /** Restore the full target or persistent XR viewport without resetting XR state. */
+  resetFrameView?(): void;
   readonly kind: RenderBackendKind;
   readonly info: RenderDeviceInfo;
   readonly disposed: boolean;
@@ -1364,6 +1385,7 @@ export class MockRenderTarget implements RenderTarget {
   public readonly colorPixels: Uint8Array;
   public readonly colorFloatPixels: Float32Array | null;
   public readonly depthPixels: Float32Array | null;
+  public readonly stencilPixels: Uint8Array | null;
   public readonly dimension: "2d" | "cube" | "2d-array" | "3d";
   public readonly layers?: number;
   public readonly colorTextures?: readonly Texture[];
@@ -1393,6 +1415,7 @@ export class MockRenderTarget implements RenderTarget {
       readonly colorPixels?: Uint8Array;
       readonly colorFloatPixels?: Float32Array | null;
       readonly depthPixels?: Float32Array | null;
+      readonly stencilPixels?: Uint8Array | null;
       readonly attachmentPixels?: readonly Uint8Array[];
       readonly attachmentFloatPixels?: readonly (Float32Array | null)[];
       readonly layerChild?: boolean;
@@ -1404,6 +1427,7 @@ export class MockRenderTarget implements RenderTarget {
     this.colorFloatPixels = options.colorFloatPixels !== undefined ? options.colorFloatPixels
       : colorTexture.format === "rgba16f" || colorTexture.format === "rgba32f"
         ? new Float32Array(width * height * 4) : null;
+    this.stencilPixels = options.stencilPixels ?? null;
     this.depthPixels = options.depthPixels !== undefined ? options.depthPixels
       : depthTexture ? new Float32Array(width * height).fill(1) : null;
     this.dimension = options.dimension ?? "2d";
@@ -1687,6 +1711,8 @@ export class MockRenderDevice implements RenderDevice {
         layers: layerCount > 1 ? layerCount : undefined,
         colorTextures: colorTextures.length > 1 ? colorTextures : undefined,
         attachmentPixels,
+        stencilPixels: descriptor.depth !== false && (descriptor.depthFormat ? descriptor.depthFormat.includes("stencil") : descriptor.stencil !== false)
+          ? new Uint8Array(descriptor.width * descriptor.height) : null,
         depthOnly
       }
     );
@@ -1711,7 +1737,7 @@ export class MockRenderDevice implements RenderDevice {
             dimension, layers: 1, colorTextures: target.colorTextures, layerChild: true, attachmentLayer: layer, depthOnly,
             // The parent framebuffer represents layer zero, just like WebGL.
             ...(layer === 0 ? {
-              colorPixels: target.colorPixels, colorFloatPixels: target.colorFloatPixels, depthPixels: target.depthPixels,
+              colorPixels: target.colorPixels, colorFloatPixels: target.colorFloatPixels, depthPixels: target.depthPixels, stencilPixels: target.stencilPixels,
               attachmentPixels: target.attachmentPixels, attachmentFloatPixels: target.attachmentFloatPixels
             } : {})
           }
@@ -2134,32 +2160,50 @@ export class MockRenderDevice implements RenderDevice {
     return this.drawViewStateLog;
   }
 
+  resetFrameView(): void {
+    this.frameViewportSet = false;
+    this.scissorTestEnabled = false;
+    this.viewStateTarget = null;
+  }
+
   clear(color: readonly [number, number, number, number]): void {
+    this.clearView(color, {});
+  }
+
+  clearView(color: readonly [number, number, number, number], ops: ViewLoadOps): void {
     this.assertAlive();
     this.assertFrame();
-    this.clearColor = color;
-    if (this.activeRenderTarget) {
-      const bytes = rgbaBytes(color);
-      for (let i = 0; i < this.activeRenderTarget.colorPixels.length; i += 4) {
-        this.activeRenderTarget.colorPixels.set(bytes, i);
+    const target = this.activeRenderTarget;
+    const width = target?.width ?? this.viewportWidth;
+    const height = target?.height ?? this.viewportHeight;
+    const scissor = this.effectiveViewState().scissor;
+    if (!target && !scissor) {
+      if (ops.color !== "load") {
+        this.clearColor = color;
+        this.backbufferPixels = null;
       }
-      if (this.activeRenderTarget.colorFloatPixels) {
-        for (let i = 0; i < this.activeRenderTarget.colorFloatPixels.length; i += 4) {
-          this.activeRenderTarget.colorFloatPixels[i] = color[0];
-          this.activeRenderTarget.colorFloatPixels[i + 1] = color[1];
-          this.activeRenderTarget.colorFloatPixels[i + 2] = color[2];
-          this.activeRenderTarget.colorFloatPixels[i + 3] = color[3];
-        }
+      return;
+    }
+    if (!target && ops.color !== "load" && (!this.backbufferPixels || this.backbufferWidth !== width || this.backbufferHeight !== height)) {
+      this.backbufferPixels = new Uint8Array(width * height * 4);
+      this.backbufferWidth = width;
+      this.backbufferHeight = height;
+      const previous = rgbaBytes(this.clearColor);
+      for (let i = 0; i < this.backbufferPixels.length; i += 4) this.backbufferPixels.set(previous, i);
+    }
+    const rect = scissor ?? { x: 0, y: 0, width, height };
+    const bytes = rgbaBytes(color);
+    const attachments = target ? [target.colorPixels, ...target.attachmentPixels] : [this.backbufferPixels];
+    const floats = target ? [target.colorFloatPixels, ...target.attachmentFloatPixels] : [];
+    for (let y = Math.max(0, rect.y); y < Math.min(height, rect.y + rect.height); y++) {
+      const start = y * width + Math.max(0, rect.x);
+      const end = y * width + Math.min(width, rect.x + rect.width);
+      if (ops.depth !== "load") target?.depthPixels?.fill(this.mockDepthConvention.clearValue, start, end);
+      if (ops.stencil !== "load") target?.stencilPixels?.fill(0, start, end);
+      if (ops.color !== "load") for (let i = start * 4; i < end * 4; i += 4) {
+        for (const pixels of attachments) pixels?.set(bytes, i);
+        for (const pixels of floats) pixels?.set(color, i);
       }
-      for (const attachmentPixels of this.activeRenderTarget.attachmentPixels) {
-        for (let i = 0; i < attachmentPixels.length; i += 4) {
-          attachmentPixels.set(bytes, i);
-        }
-      }
-      for (const floats of this.activeRenderTarget.attachmentFloatPixels) {
-        if (floats) for (let i = 0; i < floats.length; i += 4) floats.set(color, i);
-      }
-      this.activeRenderTarget.depthPixels?.fill(this.mockDepthConvention.clearValue);
     }
   }
 

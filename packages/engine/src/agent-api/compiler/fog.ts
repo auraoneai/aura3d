@@ -70,6 +70,8 @@ function createPrd07EnvironmentFog(live: LiveAtmosphere): ForwardEnvironmentFogO
       : [...parseFogColor(spec.color, [0.663, 0.737, 0.812])] as [number, number, number];
   return {
     mode: packed.mode,
+    ...(spec.depth && { depth: spec.depth }),
+    ...(spec.interpolation && { interpolation: spec.interpolation }),
     color,
     // near/far no longer hard-coded (§6.6) — only meaningful in linear mode.
     near: packed.near,
@@ -101,6 +103,8 @@ export function createPrd07EnvironmentFogFromSnapshot(
     : parseFogColor(spec.color, [0.663, 0.737, 0.812]);
   return {
     mode: packed.mode,
+    ...(spec.depth && { depth: spec.depth }),
+    ...(spec.interpolation && { interpolation: spec.interpolation }),
     color: [color[0], color[1], color[2]],
     near: packed.near,
     far: packed.far,
@@ -144,7 +148,14 @@ export function createProductionRuntimeEnvironmentFog(
     density,
     maxOpacity: clampNumber(0.25 + intensity * 0.55, 0, 0.92)
   };
-  if (!volumetric) return base;
+  if (!volumetric) {
+    const authored = fog as unknown as Prd07FogSpec;
+    if (authored.depth || authored.interpolation || authored.mode === "linear" || authored.mode === "exp2" || authored.mode === "exp") {
+      const spec = resolvePrd07FogSpec(authored);
+      return { ...base, ...packLegacy(spec, 0), depth: spec.depth, interpolation: spec.interpolation };
+    }
+    return base;
+  }
   // A5: the volumetric-fog node drives the GPU forward inscatter terms from
   // the dominant collected light; quality "off" zeroes the forward term and
   // keeps this exp2 base exactly.

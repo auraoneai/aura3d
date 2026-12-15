@@ -13,6 +13,7 @@ import type { Prd02BridgedShadowFrame } from "./Prd02ShadowBridge";
 
 /** The update request a render source carries on `shadow.prd02ShadowUpdate`. */
 export interface ShadowUpdateRequest {
+  readonly targets?: Readonly<Record<string, number>>;
   /** `false` keeps the last rendered shadow maps. `true` (or no request) redraws them every frame. */
   readonly autoUpdate: boolean;
   /** Bumped by the app to ask for one redraw while `autoUpdate` is false. */
@@ -49,7 +50,7 @@ export function shadowUpdateRequestOf(source: unknown): ShadowUpdateRequest | un
   if (!shadow || typeof shadow !== "object") return undefined;
   const request = (shadow as { readonly prd02ShadowUpdate?: Partial<ShadowUpdateRequest> }).prd02ShadowUpdate;
   if (!request || request.autoUpdate !== false) return undefined;
-  return { autoUpdate: false, version: Number.isFinite(request.version) ? request.version! : 0 };
+  return { autoUpdate: false, ...(request.targets ? { targets: request.targets } : {}), version: Number.isFinite(request.version) ? request.version! : 0 };
 }
 
 /**
@@ -71,6 +72,7 @@ export function frozenShadowKey(input: {
   readonly localLights: readonly {
     readonly kind: string;
     readonly size?: number;
+    readonly height?: number;
     readonly cubeBlock?: boolean;
     readonly position: readonly number[];
     readonly direction: readonly number[];
@@ -88,7 +90,7 @@ export function frozenShadowKey(input: {
       ? `box:${input.fit.center.join(",")}:${input.fit.halfExtents.join(",")}:${input.fit.depth ?? "auto"}`
       : `camera:${Array.from(input.cameraViewProjection).join(",")}`}`;
   const local = input.localLights.map((light) => [
-    light.kind, light.size ?? 0, light.cubeBlock === true ? 1 : 0, light.position.join(","), light.direction.join(","),
+    light.kind, light.size ?? 0, light.height ?? 0, light.cubeBlock === true ? 1 : 0, light.position.join(","), light.direction.join(","),
     light.range, light.outerAngleRadians ?? 0, light.near ?? 0, light.far ?? 0, light.focus ?? 1,
     light.variance?.blurSamples, light.variance?.varianceFloor, light.variance?.lightBleedReduction
   ].join(":")).join(";");

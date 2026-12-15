@@ -371,6 +371,50 @@ function withGraphDependencies(pass: RenderPass, reads: readonly string[] = [], 
     ...(pass.executeAsync ? { executeAsync: (context: RenderPassContext) => pass.executeAsync!(context) } : {}) };
 }
 
+/**
+ * Restore opted-out opaque surfaces after scattering and before transmission.
+ * Depth testing against the original opaque attachment gives a per-fragment
+ * mask including instancing, cutouts and occlusion, without using scene alpha.
+ * Transparent surfaces are drawn later and keep their own analytic fog.
+ */
+function prepareVolumeMask(options: ForwardPassOptions, frame: FrameContributorContext): ForwardPass | undefined {
+  if (!frame.flags.on("A3D_QR_VFX_VOLUMETRIC") || frame.tier.volumetricFog === "analytic") return;
+  const masked = options.items.filter(item => {
+    const base = item.material instanceof MaterialInstance ? item.material.baseMaterial : item.material;
+    return base?.fog === false;
+  });
+  if (!masked.length) return;
+  // Replaying callbacks, stencil writes or strict depth comparisons could
+  // change the image. Preserve the per-draw analytic result in those cases.
+  if (!forwardDrawReplaySafe(masked, frame.flags) || masked.some(item => {
+    const base = item.material instanceof MaterialInstance ? item.material.baseMaterial : item.material;
+    const state = base?.renderState;
+    return item.onBeforeRender || !state?.depthWrite || !state.depthTest || state.blend || state.stencil ||
+      (state.depthCompareV2 ?? state.depthCompare) !== "less-equal";
+  })) {
+    frame.blackboard.set("prd07.volumetric.maskUnsupported", true);
+    return;
+  }
+  frame.blackboard.set("prd07.volumetric.maskedDraws", masked.length);
+  return new ForwardPass({ ...options, items: masked, framePass: { name: "prd07.volumetric.mask" } });
+}
+
+function withVolumeMask(pass: RenderPass, mask: ForwardPass, frame: FrameContributorContext): RenderPass {
+  const restore = (context: RenderPassContext) => {
+    if (frame.blackboard.get("prd07.volumetric.applied")) mask.execute(context);
+  };
+  return { ...withGraphDependencies(pass),
+    execute(context) { pass.execute(context); restore(context); },
+    ...(pass.executeAsync ? { executeAsync: async (context: RenderPassContext) => { await pass.executeAsync!(context); restore(context); } } : {})
+  };
+}
+
+function volumeFrameDiagnostics(device: RenderDevice, frame: FrameContributorContext, completed: boolean): RenderDeviceDiagnostics {
+  const diagnostics = device.getDiagnostics();
+  const fog = frame.blackboard.get("prd07.volumetric.diagnostics") as RenderDeviceDiagnostics["volumetricFog"];
+  return completed && fog ? { ...diagnostics, volumetricFog: { ...fog, notes: [...fog.notes] } } : diagnostics;
+}
+
 /** Recheck retained volume records before the graph copies or consumes depth. */
 function withScalarVolumeDepthGuard(pass: RenderPass, draws: readonly ScalarVolumeDrawRecord[], device: RenderDevice,
   generation: number | undefined, revoke: () => void): RenderPass {
@@ -729,6 +773,10 @@ interface RendererNativePostTransactions {
  * ```
  */
 export interface RendererInput {
+  /** Ordering within each forward phase. */
+  readonly sorting?: ForwardPassOptions["sorting"];
+  /** Clear the scissor (default viewport). Omitted aspects clear. */
+  readonly loadOps?: import("./RenderDevice").ViewLoadOps;
   readonly source: RenderSource | Iterable<RenderItem> | Scene;
   readonly camera?: CameraLike;
   /**
@@ -794,6 +842,9 @@ export interface RendererRect {
 }
 
 export interface RendererView {
+  /** Operations apply to this view’s independent render target. */
+  readonly loadOps?: import("./RenderDevice").ViewLoadOps;
+  readonly sorting?: ForwardPassOptions["sorting"];
   /** Stable across frames; defaults to the view's ordinal. */
   readonly id?: string | number;
   readonly camera: CameraLike;
@@ -2131,7 +2182,7 @@ export class Renderer {
   }
   /** Whether app-owned projected images can request this renderer's bounded route. */
   projectedSpotImageAdmissionEnabled(): boolean {
-    return !this.disposed && !this.device.disposed && !this.device.contextLost && this.device.kind === "webgl2" && typeof this.projectedSpotImages?.resolveResource === "function" &&
+    return !this.disposed && !this.device.disposed && !this.device.contextLost && (this.device.kind === "webgl2" || this.device.kind === "webgpu") && typeof this.projectedSpotImages?.resolveResource === "function" &&
       typeof this.projectedSpotImages.onUnsupported === "function";
   }
   private activeCameraCut = false;
@@ -3091,7 +3142,7 @@ export class Renderer {
     if (this.device.kind !== "webgpu" || !this.nativeDrawingPipelines || generation === undefined || views) return undefined;
     const path = this.drawingPathOptions.mode;
     if (path !== "deferred" && path !== "meshlet" && path !== "visibility") return undefined;
-    if (!(input instanceof Scene) && !isIterable(input) && isRendererInput(input) && (input.target || input.viewport || input.scissor)) return undefined;
+    if (!(input instanceof Scene) && !isIterable(input) && isRendererInput(input) && (input.target || input.viewport || input.scissor || input.sorting || input.loadOps)) return undefined;
     const state = this.device.captureState();
     if (state.get("frameActive") !== false) return undefined;
     const native = this.device as RenderDevice & { getNativeRenderSurface?: unknown; getNativeDeferredSurface?: unknown; markNativeRenderSurfaceWritten?: unknown; hasNativeSurfaceViewOverride?: unknown };
@@ -3360,6 +3411,7 @@ export class Renderer {
     if (native.generation !== undefined && this.nativeDrawingPipeline && native.generation !== this.nativeDrawingPipeline.generation) this.disposeNativeDrawingPipeline();
     if (this.device.kind !== "webgpu" || !native.nativeGpuDevice || !native.getNativeRenderSurface || !native.markNativeRenderSurfaceWritten || !native.hasNativeSurfaceViewOverride) return fallback("a native WebGPU device and frame surface are required");
     if (views) return fallback("multiple views require the full forward renderer");
+    if (isRendererInput(input) && (input.sorting || input.loadOps)) return fallback("view sorting or load operations require forward rendering");
     if (isRendererInput(input) && (input.viewport || input.scissor)) return fallback("viewport or scissor requires the full forward renderer");
     const normalized = normalizeRendererInput(input, camera);
     const source = normalized.source;
@@ -4034,6 +4086,7 @@ export class Renderer {
         this.activeViewId = viewHistoryId(viewId);
         this.activeTemporalReportId = viewId;
         this.activeCameraCut = view.cameraCut === true;
+        this.pendingViewState = view.loadOps ? { loadOps: view.loadOps } : null;
         const target = this.ensureViewTarget(viewId, view.viewport);
         this.width = target.width;
         this.height = target.height;
@@ -4072,6 +4125,7 @@ export class Renderer {
         this.activeViewId = viewHistoryId(viewId);
         this.activeTemporalReportId = viewId;
         this.activeCameraCut = view.cameraCut === true;
+        this.pendingViewState = view.loadOps ? { loadOps: view.loadOps } : null;
         const target = this.ensureViewTarget(viewId, view.viewport);
         this.width = target.width;
         this.height = target.height;
@@ -4124,6 +4178,7 @@ export class Renderer {
       }
     } finally {
       device.setScissorTest(false);
+      device.resetFrameView?.();
       try { device.endFrame(); } finally { this.finishProjectedSpotFrame(); }
     }
   }
@@ -4162,16 +4217,21 @@ export class Renderer {
     if (!this.device.setViewport || !this.device.setScissor || !this.device.setScissorTest) {
       throw new RenderDeviceError("This render device does not support viewport/scissor rendering.", "VIEWPORT_UNSUPPORTED", { backend: this.device.kind });
     }
-    // The clear runs before the viewport/scissor apply so it covers the whole
-    // target (a WebGPU clear is a full-attachment load op and cannot be scissored).
-    if (!state.skipClear) this.device.clear(clearColor);
-    validateViewRect("viewport", state.viewport, this.width, this.height);
-    this.device.setViewport(state.viewport.x, state.viewport.y, state.viewport.width, state.viewport.height);
-    if (state.scissor) {
-      validateViewRect("scissor", state.scissor, this.width, this.height);
-      this.device.setScissor(state.scissor.x, state.scissor.y, state.scissor.width, state.scissor.height);
+    const { viewport, scissor, loadOps = {} } = state;
+    if (viewport) validateViewRect("viewport", viewport, this.width, this.height);
+    if (scissor) validateViewRect("scissor", scissor, this.width, this.height);
+    const color = loadOps.clearColor ?? clearColor;
+    if (color.length !== 4 || !color.every(Number.isFinite) ||
+        [loadOps.color, loadOps.depth, loadOps.stencil].some(op => op !== undefined && op !== "clear" && op !== "load")) {
+      throw new RenderDeviceError("Invalid view load operations", "INVALID_VIEW_LOAD_OPS");
+    }
+    if (!this.device.clearView) throw new RenderDeviceError("Scoped clears unavailable", "VIEW_CLEAR_UNSUPPORTED");
+    if (scissor) {
+      this.device.setScissor(scissor.x, scissor.y, scissor.width, scissor.height);
       this.device.setScissorTest(true);
     }
+    this.device.clearView(color, loadOps);
+    if (viewport) this.device.setViewport(viewport.x, viewport.y, viewport.width, viewport.height);
     this.device.drawXRDepthOcclusion?.();
   }
 
@@ -4203,6 +4263,9 @@ export class Renderer {
       this.lastTransparency = { mode: "sorted", code, reason };
       return undefined;
     };
+    if (shared.sorting?.transparentSort || shared.sorting?.sortObjects === false) {
+      return decline("WEIGHTED_TRANSPARENCY_CUSTOM_ORDER", "Explicit view ordering requires sorted transparency.");
+    }
     if (this.device.kind === "webgpu") {
       return decline("WEIGHTED_TRANSPARENCY_WEBGPU_UNSUPPORTED", "WebGPU frames use sorted transparency; native weighted WGSL programs are not integrated.");
     }
@@ -4284,6 +4347,7 @@ export class Renderer {
   private renderFrameWithPrd07View(sourceOrInput: RendererInput | RenderSource | Iterable<RenderItem> | Scene, camera: CameraLike | undefined,
     deferredInFrame: boolean, prd07View: Prd07RendererView | undefined, preparedCamera?: PreparedViewCamera): RenderDeviceDiagnostics {
     this.assertAlive();
+    const sorting = isRendererInput(sourceOrInput) ? sourceOrInput.sorting : undefined;
     const priorMissCount = this.pendingAuthoredFrame?.pendingProgramDraws?.count ?? 0;
     this.transmissionViews.delete(this.activeViewId);
     const diagnosticToken = postDiagnostics.begin(this.viewScopeId, this.activeViewId, this.authoredFrameId);
@@ -4313,7 +4377,7 @@ export class Renderer {
     const prepareAdvanced = advancedLightingPrepare(source);
     const advancedFrame: AdvancedLightingFrame = { device: this.device, postScopeId: this.viewScopeId, viewId: this.activeViewId, frameIndex: this.authoredFrameId };
     const collectedItems = collectRenderItemsWithDiagnostics(source, cameraViewProjection, resolvedCamera?.camera, rendererQrFlags(this.device).on("A3D_QR_LIGHTING"), resolvedCamera?.layerMask, this,
-      prepareAdvanced ? raw => prepareAdvanced(raw, advancedFrame, "before-batching") : undefined, rendererQrFlags(this.device), this.device, preparedCamera?.cullingFrustum);
+      prepareAdvanced ? raw => prepareAdvanced(raw, advancedFrame, "before-batching") : undefined, rendererQrFlags(this.device), sorting ? undefined : this.device, preparedCamera?.cullingFrustum);
     const collectionDiagnostics = collectedItems.diagnostics;
     let items = collectedItems.items;
     let logicalItems = collectedItems.logicalItems;
@@ -4814,16 +4878,17 @@ export class Renderer {
         const coverage = qrOutput && this.outputOptions.backgroundCoverage === true;
         const splatView = resolvedCamera?.viewMatrix ?? resolvedCamera?.shaderViewMatrix;
         const splitCamera = gaussianSplats.length && splatView ? cameraPositionFromViewMatrix(splatView) : cameraPosition;
-        const split = splitForwardItems(items, splitCamera ?? undefined);
+        const split = splitForwardItems(items, splitCamera ?? undefined, sorting);
         const phaseOrder = planForwardPhaseOrder(items, split, transmissionRequested);
         const forwardContext = frameHooks.frameContext(items);
         const shared: ForwardPassOptions = {
           items: phaseOrder.opaque,
+          sorting,
           onPendingProgramDraw: this.recordPendingProgramDraw,
           sortCameraPosition: splitCamera ?? undefined,
           photometricFrame,
           projectedSpotFrame,
-          disableCombinedDraw: clippingFrame.hasMaterialResolver,
+          disableCombinedDraw: clippingFrame.hasMaterialResolver || !!sorting,
           frameContext: forwardContext,
           lights,
           environmentLighting,
@@ -4892,11 +4957,15 @@ export class Renderer {
             throw new RenderDeviceError("Scalar volumes require an opaque-depth copy", "SCALAR_VOLUME_DEPTH_COPY_UNAVAILABLE");
           }
           const afterOpaqueBarriers: string[] = [];
-          frameHooks.addPasses(this.graph, "after-opaque", items, transmissionRequested ? pass => {
+          const volumeMask = prepareVolumeMask(shared, forwardContext);
+          frameHooks.addPasses(this.graph, "after-opaque", items, pass => {
+            const masked = volumeMask && pass.writes.includes("prd07.volumetric.color")
+              ? withVolumeMask(pass, volumeMask, forwardContext) : pass;
+            if (!transmissionRequested) return masked;
             const barrier = `a3d.internal.transmission.after-opaque.${afterOpaqueBarriers.length}`;
             afterOpaqueBarriers.push(barrier);
-            return withGraphDependencies(pass, [], [barrier]);
-          } : undefined);
+            return withGraphDependencies(masked, [], [barrier]);
+          });
           frameHooks.frameContext(items).blackboard.set("prd01.opaqueColorResource", opaqueColorResource);
           const writes = frameHooks.addPasses(this.graph, "transmission", items, transmissionRequested ? pass =>
             pass.writes.includes("prd04.transmission.color") ? withGraphDependencies(pass, afterOpaqueBarriers) : pass : undefined);
@@ -4924,11 +4993,12 @@ export class Renderer {
         const forwardContext = frameHooks.frameContext(items);
         const forward = new ForwardPass({
           items,
+          sorting,
           onPendingProgramDraw: this.recordPendingProgramDraw,
           ...(assertNativeDofCurrent ? { nativeDepthCoverage: { assertCurrent: assertNativeDofCurrent } } : {}),
           photometricFrame,
           projectedSpotFrame,
-          disableCombinedDraw: clippingFrame.hasMaterialResolver,
+          disableCombinedDraw: clippingFrame.hasMaterialResolver || !!sorting,
           framePass: contactReads.length ? { name: "forward", reads: contactReads, writes: ["color"] } : undefined,
           frameContext: forwardContext,
           lights,
@@ -5093,6 +5163,7 @@ export class Renderer {
     } finally {
       const frameContext = cleanupFrameContext;
       const transmission: { value?: ReturnType<typeof prd04TransmissionDiagnostics> } = {};
+      cleanup(() => { if (!this.device.disposed) this.device.resetFrameView?.(); });
       cleanup(() => this.finishInspectedView());
       cleanup(() => closeFrameInspectionView(frameContext.blackboard));
       cleanup(() => { transmission.value = prd04TransmissionDiagnostics(frameContext); });
@@ -5129,7 +5200,7 @@ export class Renderer {
     }
     if (frameCompleted && !this.renderingViews) this.markFrameSubmitted();
     const nativeDofSubmission = nativeDofFrame ? this.device.getNativeDepthOfFieldFrameSubmission?.(nativeDofFrame) : undefined;
-    return withRendererFrameDiagnostics(this.device.getDiagnostics(), collectionDiagnostics, frameCompleted ? createPostprocessDiagnostics(postprocess, ownedTargets, this.width, this.height, {
+    return withRendererFrameDiagnostics(volumeFrameDiagnostics(this.device, cleanupFrameContext, frameCompleted), collectionDiagnostics, frameCompleted ? createPostprocessDiagnostics(postprocess, ownedTargets, this.width, this.height, {
       targetFormat: postprocessTargetFormat,
       ...(nativeDofFrame && nativeDofSubmission ? { nativeDepthOfFieldSubmission: { frame: nativeDofFrame, ...nativeDofSubmission } } : {}),
       nativeLdrPostprocess: Boolean(this.device.presentLdrPostprocess),
@@ -5254,6 +5325,7 @@ export class Renderer {
   private async renderAsyncFrameWithPrd07View(sourceOrInput: RendererInput | RenderSource | Iterable<RenderItem> | Scene, camera: CameraLike | undefined,
     deferredInFrame: boolean, prd07View: Prd07RendererView | undefined, preparedCamera?: PreparedViewCamera): Promise<RenderDeviceDiagnostics> {
     this.assertAlive();
+    const sorting = isRendererInput(sourceOrInput) ? sourceOrInput.sorting : undefined;
     const priorMissCount = this.pendingAuthoredFrame?.pendingProgramDraws?.count ?? 0;
     this.transmissionViews.delete(this.activeViewId);
     const diagnosticToken = postDiagnostics.begin(this.viewScopeId, this.activeViewId, this.authoredFrameId);
@@ -5282,7 +5354,7 @@ export class Renderer {
     const prepareAdvanced = advancedLightingPrepare(source);
     const advancedFrame: AdvancedLightingFrame = { device: this.device, postScopeId: this.viewScopeId, viewId: this.activeViewId, frameIndex: this.authoredFrameId };
     const collectedItems = collectRenderItemsWithDiagnostics(source, cameraViewProjection, resolvedCamera?.camera, rendererQrFlags(this.device).on("A3D_QR_LIGHTING"), resolvedCamera?.layerMask, this,
-      prepareAdvanced ? raw => prepareAdvanced(raw, advancedFrame, "before-batching") : undefined, rendererQrFlags(this.device), this.device, preparedCamera?.cullingFrustum);
+      prepareAdvanced ? raw => prepareAdvanced(raw, advancedFrame, "before-batching") : undefined, rendererQrFlags(this.device), sorting ? undefined : this.device, preparedCamera?.cullingFrustum);
     const collectionDiagnostics = collectedItems.diagnostics;
     let items = collectedItems.items;
     let logicalItems = collectedItems.logicalItems;
@@ -5752,16 +5824,17 @@ export class Renderer {
         const coverage = qrOutput && this.outputOptions.backgroundCoverage === true;
         const splatView = resolvedCamera?.viewMatrix ?? resolvedCamera?.shaderViewMatrix;
         const splitCamera = gaussianSplats.length && splatView ? cameraPositionFromViewMatrix(splatView) : cameraPosition;
-        const split = splitForwardItems(items, splitCamera ?? undefined);
+        const split = splitForwardItems(items, splitCamera ?? undefined, sorting);
         const phaseOrder = planForwardPhaseOrder(items, split, transmissionRequested);
         const forwardContext = frameHooks.frameContext(items);
         const shared: ForwardPassOptions = {
           items: phaseOrder.opaque,
+          sorting,
           onPendingProgramDraw: this.recordPendingProgramDraw,
           sortCameraPosition: splitCamera ?? undefined,
           photometricFrame,
           projectedSpotFrame,
-          disableCombinedDraw: clippingFrame.hasMaterialResolver,
+          disableCombinedDraw: clippingFrame.hasMaterialResolver || !!sorting,
           frameContext: forwardContext,
           lights,
           environmentLighting,
@@ -5829,11 +5902,15 @@ export class Renderer {
             throw new RenderDeviceError("Scalar volumes require an opaque-depth copy", "SCALAR_VOLUME_DEPTH_COPY_UNAVAILABLE");
           }
           const afterOpaqueBarriers: string[] = [];
-          frameHooks.addPasses(this.graph, "after-opaque", items, transmissionRequested ? pass => {
+          const volumeMask = prepareVolumeMask(shared, forwardContext);
+          frameHooks.addPasses(this.graph, "after-opaque", items, pass => {
+            const masked = volumeMask && pass.writes.includes("prd07.volumetric.color")
+              ? withVolumeMask(pass, volumeMask, forwardContext) : pass;
+            if (!transmissionRequested) return masked;
             const barrier = `a3d.internal.transmission.after-opaque.${afterOpaqueBarriers.length}`;
             afterOpaqueBarriers.push(barrier);
-            return withGraphDependencies(pass, [], [barrier]);
-          } : undefined);
+            return withGraphDependencies(masked, [], [barrier]);
+          });
           frameHooks.frameContext(items).blackboard.set("prd01.opaqueColorResource", opaqueColorResource);
           const writes = frameHooks.addPasses(this.graph, "transmission", items, transmissionRequested ? pass =>
             pass.writes.includes("prd04.transmission.color") ? withGraphDependencies(pass, afterOpaqueBarriers) : pass : undefined);
@@ -5861,11 +5938,12 @@ export class Renderer {
         const forwardContext = frameHooks.frameContext(items);
         const forward = new ForwardPass({
           items,
+          sorting,
           onPendingProgramDraw: this.recordPendingProgramDraw,
           ...(assertNativeDofCurrent ? { nativeDepthCoverage: { assertCurrent: assertNativeDofCurrent } } : {}),
           photometricFrame,
           projectedSpotFrame,
-          disableCombinedDraw: clippingFrame.hasMaterialResolver,
+          disableCombinedDraw: clippingFrame.hasMaterialResolver || !!sorting,
           framePass: contactReads.length ? { name: "forward", reads: contactReads, writes: ["color"] } : undefined,
           frameContext: forwardContext,
           lights,
@@ -6034,6 +6112,7 @@ export class Renderer {
     } finally {
       const frameContext = cleanupFrameContext;
       const transmission: { value?: ReturnType<typeof prd04TransmissionDiagnostics> } = {};
+      cleanup(() => { if (!this.device.disposed) this.device.resetFrameView?.(); });
       cleanup(() => this.finishInspectedView());
       cleanup(() => closeFrameInspectionView(frameContext.blackboard));
       cleanup(() => { transmission.value = prd04TransmissionDiagnostics(frameContext); });
@@ -6070,7 +6149,7 @@ export class Renderer {
     }
     if (frameCompleted && !this.renderingViews) this.markFrameSubmitted();
     const nativeDofSubmission = nativeDofFrame ? this.device.getNativeDepthOfFieldFrameSubmission?.(nativeDofFrame) : undefined;
-    return withRendererFrameDiagnostics(this.device.getDiagnostics(), collectionDiagnostics, frameCompleted ? createPostprocessDiagnostics(postprocess, ownedTargets, this.width, this.height, {
+    return withRendererFrameDiagnostics(volumeFrameDiagnostics(this.device, cleanupFrameContext, frameCompleted), collectionDiagnostics, frameCompleted ? createPostprocessDiagnostics(postprocess, ownedTargets, this.width, this.height, {
       targetFormat: postprocessTargetFormat,
       ...(nativeDofFrame && nativeDofSubmission ? { nativeDepthOfFieldSubmission: { frame: nativeDofFrame, ...nativeDofSubmission } } : {}),
       nativeLdrPostprocess: Boolean(this.device.presentLdrPostprocess),
@@ -7173,9 +7252,9 @@ function normalizeRendererInput(
   return { source: sourceOrInput, ...(camera ? { camera } : {}) };
 }
 interface PendingViewState {
-  readonly viewport: RendererRect;
-  readonly scissor: RendererRect | undefined;
-  readonly skipClear: boolean;
+  readonly viewport?: RendererRect;
+  readonly scissor?: RendererRect;
+  readonly loadOps?: import("./RenderDevice").ViewLoadOps;
 }
 function collectRendererViews(sourceOrInput: RendererInput | RenderSource | Iterable<RenderItem> | Scene): readonly RendererView[] | undefined {
   if (sourceOrInput instanceof Scene || isIterable(sourceOrInput)) return undefined;
@@ -7185,6 +7264,13 @@ function collectRendererViews(sourceOrInput: RendererInput | RenderSource | Iter
   if (!views) return undefined;
   if (views.length === 0) {
     throw new RenderDeviceError("Renderer views must contain at least one view.", "INVALID_VIEWPORT", { views: 0 });
+  }
+  if (isRendererInput(sourceOrInput) && (sourceOrInput.sorting || sourceOrInput.loadOps)) {
+    return views.map(view => ({
+      ...view,
+      sorting: view.sorting ?? sourceOrInput.sorting,
+      loadOps: view.loadOps ?? sourceOrInput.loadOps
+    }));
   }
   return views;
 }
@@ -7202,14 +7288,8 @@ function snapshotRendererSource(source: RenderSource | Iterable<RenderItem> | Sc
 function viewHistoryId(id: string | number): string { return `view:${typeof id}:${String(id)}`; }
 function collectSingleViewState(sourceOrInput: RendererInput | RenderSource | Iterable<RenderItem> | Scene): PendingViewState | null {
   if (sourceOrInput instanceof Scene || isIterable(sourceOrInput) || !isRendererInput(sourceOrInput)) return null;
-  if (!sourceOrInput.viewport && !sourceOrInput.scissor) return null;
-  const viewport = sourceOrInput.viewport;
-  const scissor = sourceOrInput.scissor ?? viewport;
-  return {
-    viewport: viewport ?? scissor!,
-    scissor,
-    skipClear: false
-  };
+  const { viewport, scissor = viewport, loadOps } = sourceOrInput;
+  return viewport || scissor || loadOps ? { viewport, scissor, loadOps } : null;
 }
 function viewFrameInput(
   sourceOrInput: RendererInput | RenderSource | Iterable<RenderItem> | Scene,
@@ -7224,7 +7304,9 @@ function viewFrameInput(
   const { views: _views, ...rest } = base;
   return {
     source: inheritProbeSourceOwner(base, { ...rest, ...(target ? { renderTarget: target } : {}), ...(view.cameraPosition ? { cameraPosition: view.cameraPosition } : {}), ...(view.postprocess !== undefined ? { postprocess: view.postprocess } : {}) }),
-    camera: view.camera
+    camera: view.camera,
+    sorting: view.sorting,
+    loadOps: view.loadOps
   };
 }
 function validateViewRect(label: "viewport" | "scissor", rect: RendererRect, targetWidth: number, targetHeight: number): void {

@@ -2,6 +2,7 @@ import { Material } from "./Material";
 import { DEFAULT_MORPH_UNLIT_SHADER_NAME } from "./ShaderLibraryCore";
 
 export interface MorphUnlitMaterialOptions {
+  readonly fog?: boolean;
   readonly name?: string;
   readonly color?: readonly [number, number, number, number];
 }
@@ -11,6 +12,7 @@ export class MorphUnlitMaterial extends Material {
     const color = options.color ?? [1, 1, 1, 1];
     validateColor(color);
     super({
+      fog: options.fog,
       name: options.name ?? "morph-unlit",
       shaderKey: DEFAULT_MORPH_UNLIT_SHADER_NAME,
       parameters: {

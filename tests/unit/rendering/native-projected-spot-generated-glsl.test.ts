@@ -1,3 +1,5 @@
+import { specializeForwardLights } from "../../../packages/rendering/src/lighting/ForwardLightModulation";
+import { createGeneratedPbrProgram } from "../../../packages/rendering/src/webgpu/GeneratedPbrProgram";
 import { execFileSync, spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -75,16 +77,50 @@ describe("generated WebGL2 projected spotlight variant", () => {
     for (const name of ["u_projectedSpotOffset", "u_projectedSpotScale", "u_projectedSpotRotation"]) expect(call).toContain(name);
   });
 
+  it.each([false, true])("selects two indexed projectors and measured candela in GLSL and WGSL, tiled=%s", (clustered) => {
+    const generated = program({ lights: { ...lights, clustered }, features: {
+      ...selected, "a3d.projectedSpotCount": 2, [PHOTOMETRIC_PROFILE_FEATURE]: true
+    } });
+    expect(generated.fragment).toContain("u_projectedSpotMap1");
+    expect(generated.fragment).toContain("lightIndex == int(u_projectedSpotIndex1)");
+    const native = createGeneratedPbrProgram(generated.descriptor!);
+    if (spawnSync("naga", ["--version"]).status === 0) {
+      const directory = mkdtempSync(join(tmpdir(), "aura-projector-wgsl-"));
+      try {
+        writeFileSync(join(directory, "projector.wgsl"), native.fragment);
+        execFileSync("naga", ["projector.wgsl"], { cwd: directory, encoding: "utf8" });
+      } finally { rmSync(directory, { recursive: true, force: true }); }
+    }
+    expect(native.fragment).toContain("u_projectedSpotMap1Texture");
+    expect(native.fragment).toContain("index == u32(projector1.y)");
+    expect(native.fragment.indexOf("light.radiance *= a3dProjectedSpotImage")).toBeLessThan(native.fragment.indexOf("let directResult ="));
+  });
+
+  it("specializes scene-lit graph samples in both backends with the same occurrence index", () => {
+    const graph = { version: 1, stage: "material", nodes: [
+      { id: "rough", op: "constant", type: "f32", value: 0.4 }
+    ], outputs: { roughness: "rough" } } as const;
+    const gl = compileShaderGraph(graph, "glsl");
+    const gpu = compileShaderGraph(graph, "wgsl");
+    const result = specializeForwardLights({ label: "graph", marker: "test", vertex: gl.vertex, fragment: gl.fragment,
+      portableBindings: [], webgpu: { vertex: gpu.vertex, fragment: gpu.fragment } }, true, 2, true);
+    expect(result.fragment).toContain("u_a3dPhotometricOffsets[index]");
+    expect(result.fragment).toContain("index == int(u_projectedSpotIndex1)");
+    expect(result.webgpu?.fragment).toContain("aura.u_a3dPhotometricOffsets[lightIndex]");
+    expect(result.webgpu?.fragment).toContain("lightIndex == i32(aura.u_projectedSpotIndex1)");
+    expect(result.portableBindings).toContainEqual({ name: "u_projectedSpotMap1", kind: "texture2d" });
+  });
+
   it("rejects unsupported targets, light paths, graphs, batching, deformation and invalid feature values", () => {
     const graph = compileShaderGraph({
       version: 1, stage: "material", nodes: [{ id: "color", op: "constant", type: "vec3", value: [1, 1, 1] }], outputs: { color: "color" }
     }, "glsl");
     for (const unsupported of [
-      { target: "wgsl" },
+
       { lighting: "unlit" },
       { pass: "depth" }, { pass: "distance" }, { pass: "velocity" },
       { lights: { ...lights, spot: 0 } },
-      { lights: { ...lights, clustered: true } },
+
       { graph },
       { drawId: "multi-draw" },
       { instancing: { color: false } },
@@ -116,6 +152,8 @@ describe("generated WebGL2 projected spotlight variant", () => {
       const variants = [
         program({ features: {} }),
         program(),
+        program({ lights: { ...lights, clustered: true }, features: { ...selected,
+          "a3d.projectedSpotCount": 2, [PHOTOMETRIC_PROFILE_FEATURE]: true } }),
         program({
           shadows: { cascades: 1, pcfTaps: 4, localShadows: 6, contact: true },
           features: { ...selected, [PHOTOMETRIC_PROFILE_FEATURE]: true, "a3d.legacyPointShadow": true, "a3d.legacySpotShadow": true },

@@ -24,7 +24,7 @@ import type { AuraCustomMaterialSpec, AuraCustomUniformSpec, AuraMaterialSpec } 
 import type { AuraMaterialRenderOptions } from "./materialRenderOptions.js";
 import { cloneMaterialUniformValue, Texture, type NativeShaderStorageLayout, type NativeStorageBinding, type RenderBuffer, type ShaderDataType, type UniformDataValue } from "@aura3d/rendering";
 import { assertAuraCustomMaterialSpec, certifyCompiledGraphMaterialSpec, normalizeCustomUniformValue } from "../compiler/customMaterial.js";
-import { TslNode, parseHexColor, toNode, type TslInput, type TslOpName, type TslType } from "./tsl/ir.js";
+import { SCENE_INPUT_TYPES, TslNode, parseHexColor, toNode, type TslInput, type TslOpName, type TslType } from "./tsl/ir.js";
 import { lowerTslOptionsForShaderGraph } from "./tsl/graphLowering.js";
 import type { TslMaterialNodeOptions } from "./tsl/emit.js";
 
@@ -243,7 +243,7 @@ const TSL_OP: Partial<Record<TslOpName, ShaderGraphNode["op"]>> = {
   dFdx: "dFdx", dFdy: "dFdy"
 };
 /** TSL built-ins that map onto a graph input of the same meaning. */
-const GRAPH_INPUT_BUILTINS: ReadonlySet<string> = new Set(["positionLocal", "positionWorld", "normalLocal", "normalWorld", "uv", "uv1", "time", "cameraPosition"]);
+const GRAPH_INPUT_BUILTINS: ReadonlySet<string> = new Set([...Object.keys(SCENE_INPUT_TYPES), "positionLocal", "positionWorld", "normalLocal", "normalWorld", "uv", "uv1", "time", "cameraPosition"]);
 const LEGACY_OUTPUTS: readonly [keyof TslMaterialNodeOptions, ShaderGraphMaterialOutput][] = [
   ["pointSizeNode", "pointSize"], ["spriteRotationNode", "spriteRotation"], ["shadowVisibilityNode", "shadowVisibility"],
   ["colorNode", "color"], ["normalNode", "normal"], ["roughnessNode", "roughness"],

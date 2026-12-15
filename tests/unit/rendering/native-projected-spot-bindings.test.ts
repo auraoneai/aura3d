@@ -140,14 +140,34 @@ describe("projected-spot checked bindings", () => {
     } finally { f.close(); }
   });
 
-  it("reports clustered, multiple, dropped, stale and unavailable routes before acquiring", () => {
+  it.each([16, 17])("keeps two projector transforms and retires both leases at %i lights", (count) => {
+    const f = fixture();
+    const asset = { id: "grid" };
+    const grid = texture();
+    const second = resourceFor(f.device, asset, grid);
+    try {
+      const lights = [f.projected, ...Array.from({ length: count - 2 }, () => light("fill", 9)),
+        { ...f.projected, projectedImage: { texture: asset, rotation: Math.PI / 2 } }];
+      const packet = ready(buildProjectedSpotBindings(lights, LightUniforms.packWithSelection(lights), f.frame,
+        (candidate) => candidate === f.asset ? f.resource : second, { clustered: count > 16 }));
+      expect(packet.count).toBe(2);
+      expect(packet.uniforms.u_projectedSpotIndex1).toBe(count - 1);
+      expect(packet.uniforms.u_projectedSpotMap1).toMatchObject({ texture: grid });
+      expect(packet.uniforms.u_projectedSpotRotation1).toBeCloseTo(Math.PI / 2);
+      expect(packet.isCurrent(f.frame)).toBe(true);
+      lights.pop();
+      expect(packet.isCurrent(f.frame)).toBe(false);
+      f.device.endFrame();
+      expect(packet.lease.release()).toBe(true);
+    } finally { f.close(); grid.dispose(); }
+  });
+
+  it("reports over-capacity, dropped, stale and unavailable routes before acquiring", () => {
     const f = fixture();
     try {
       const lights: Light[] = [f.projected, light("bright", 10)];
       const selection = LightUniforms.packWithSelection(lights);
-      expect(buildProjectedSpotBindings(lights, selection, f.frame, f.resource, { clustered: true }))
-        .toMatchObject({ status: "unsupported", reason: "clustered" });
-      const duplicate = [f.projected, f.projected];
+      const duplicate = Array.from({ length: 9 }, () => f.projected);
       expect(buildProjectedSpotBindings(duplicate, LightUniforms.packWithSelection(duplicate), f.frame, f.resource))
         .toMatchObject({ status: "unsupported", reason: "multiple-projections" });
       const dropped = LightUniforms.packWithSelection(lights, 1);

@@ -2,6 +2,7 @@
 
 import type { AuraColor, AuraLightNode, AuraRuntimeNodeHandle, AuraRuntimeNodeRegistry, AuraSceneNode, AuraSceneSnapshot, AuraVec3, ProductionRuntimeLightDescriptor } from "../nodes/types.js";
 import type { AuraLightPatch, AuraLightTransitionOptions } from "../nodes/types/runtime.js";
+import { resolveLocalShadowSettings } from "./localShadowSettings.js";
 import type { AuraDirectionalShadowOptions, AuraLightingModel, AuraLocalShadowOptions } from "../../contracts/lighting.js";
 import { resolveQrFlags } from "../../contracts/flags.js";
 import { parseHrefCached } from "../../contracts/urlCache.js";
@@ -836,6 +837,8 @@ interface LightChannel<T> {
 }
 
 interface LightTargets {
+  spotAngle?: number;
+  groundColor?: Rgb;
   color?: Rgb;
   intensity?: number;
   range?: number;
@@ -916,6 +919,16 @@ export function queueRuntimeLightPatch(handle: object, patch: AuraLightPatch, op
   if (patch === null || typeof patch !== "object") throw new TypeError("setLight expects a patch object.");
   const seconds = opts?.transitionSeconds === undefined ? 0 : assertNonNegative(opts.transitionSeconds, "transitionSeconds");
   const checked: { -readonly [K in keyof AuraLightPatch]: AuraLightPatch[K] } = {};
+  if (patch.shadow !== undefined) {
+    const shadow = patch.shadow;
+    if (!shadow || typeof shadow !== "object") throw new TypeError("setLight shadow expects an object");
+    resolveLocalShadowSettings(shadow);
+    checked.shadow = {
+      ...shadow,
+      ...(shadow.camera ? { camera: { ...shadow.camera } } : {}),
+      ...(typeof shadow.mapSize === "object" ? { mapSize: [shadow.mapSize[0], shadow.mapSize[1]] as const } : {})
+    };
+  }
   const patchColor = patch.color ?? patch.skyColor;
   if (patchColor !== undefined) {
     parseAuraColor(patchColor); // throws AuraColorParseError on an unparseable colour
@@ -1164,20 +1177,30 @@ export function updateRuntimeLight(
   }
   const state = lightControlFor(handle);
   let profileWorldPosition: AuraVec3 | undefined;
-  if (bySource.length === 1 && handle.getWorldPosition) {
+  if (handle.getWorldPosition) {
     try { profileWorldPosition = handle.getWorldPosition(); } catch { /* An unknown pose cannot be admitted. */ }
     if (!profileWorldPosition || profileWorldPosition.length !== 3 || !profileWorldPosition.every(Number.isFinite)) {
-      if (bySource[0]!.photometricProfile) (bySource[0] as WritableCollectedLight).photometricVisible = undefined;
-      if (projectedSpotImages.has(bySource[0]!)) (bySource[0] as WritableCollectedLight).projectedImage = undefined;
+      if (bySource[0]?.photometricProfile) (bySource[0] as WritableCollectedLight).photometricVisible = undefined;
+      if (bySource[0] && projectedSpotImages.has(bySource[0])) (bySource[0] as WritableCollectedLight).projectedImage = undefined;
       return;
     }
   }
   // Steady state: nothing queued, no blend running and the handle unchanged since the last frame.
   if (state.pending.length === 0 && typeof handle.version === "number" && handle.version === state.lastVersion && !lightChannelsRunning(state)
-      && sameVec3(profileWorldPosition, state.lastProfileWorldPosition) && state.lastEffectiveVisible === effectiveVisible) return;
+      && sameVec3(profileWorldPosition, state.lastProfileWorldPosition) && state.lastEffectiveVisible === effectiveVisible
+      && (node.light !== "spot" || state.shown.spotAngle === bound[0]?.spotAngle)) return;
   const primary = bound.find((light) => runtimeLightBindings.get(light)?.part === 0) ?? bound[0]!;
   const binding = runtimeLightBindings.get(primary)!;
   const base = binding.base;
+  for (const { patch } of state.pending) {
+    if (!patch.shadow) continue;
+    const { camera, mapSize } = patch.shadow;
+    if (primary.kind === "directional" && (camera || typeof mapSize === "object")) throw new RangeError("Directional shadows require a square map and use fit instead of camera.");
+    if (primary.kind !== "spot" && camera?.focus !== undefined) throw new RangeError("Shadow focus requires a spot light.");
+    const prior = primary.localShadow;
+    const settings = resolveLocalShadowSettings({ ...patch.shadow, ...(camera ? { camera: { near: prior?.near, far: prior?.far, ...camera } } : {}) });
+    (primary as WritableCollectedLight).localShadow = { ...prior, ...settings, ...(typeof mapSize === "number" ? { mapHeight: mapSize } : {}) };
+  }
   consumePendingPatches(state, binding, binding.authoredLight);
   // Parent-group offset, captured at the first update (mount, before any handle write); 0 for top-level nodes.
   state.offset ??= [base.position[0] - handle.position[0], base.position[1] - handle.position[1], base.position[2] - handle.position[2]];
@@ -1201,8 +1224,8 @@ export function updateRuntimeLight(
   if (profileWorldPosition && handle.getWorldPosition) {
     try { profileWorldPosition = handle.getWorldPosition(); } catch { profileWorldPosition = undefined; }
     if (!profileWorldPosition || !profileWorldPosition.every(Number.isFinite)) {
-      if (bySource[0]!.photometricProfile) (bySource[0] as WritableCollectedLight).photometricVisible = undefined;
-      if (projectedSpotImages.has(bySource[0]!)) (bySource[0] as WritableCollectedLight).projectedImage = undefined;
+      if (bySource[0]?.photometricProfile) (bySource[0] as WritableCollectedLight).photometricVisible = undefined;
+      if (bySource[0] && projectedSpotImages.has(bySource[0])) (bySource[0] as WritableCollectedLight).projectedImage = undefined;
       return;
     }
   }
@@ -1222,7 +1245,7 @@ export function updateRuntimeLight(
   const direction = state.direction
     ? evaluateLightChannel(state.direction, timeSeconds, shown.direction ?? aimed, nlerpDirection)
     : aimed;
-  state.shown = { color, intensity, range, direction, position };
+  state.shown = { color, intensity, range, direction, position, spotAngle: primary.spotAngle };
   state.lastVersion = handle.version;
 
   const visible = effectiveVisible;
@@ -1282,15 +1305,22 @@ function updateEnvironmentLightNode(
   control: RuntimeLightControl | undefined,
   timeSeconds: number
 ): void {
-  if (!control && handle.visible !== false) return;
+  if (!control && handle.visible !== false && node.light !== "hemisphere") return;
   const state = control ?? lightControlFor(handle);
   consumePendingPatches(state, undefined, node.light);
   const mutable = node as { -readonly [K in keyof AuraLightNode]: AuraLightNode[K] };
-  state.nodeBase ??= { intensity: node.intensity ?? 0, color: node.color ?? "#ffffff" };
+  state.nodeBase ??= { intensity: node.intensity ?? (node.light === "hemisphere" ? 1 : 0), color: node.color ?? (node.light === "hemisphere" ? "#bcd7ff" : "#ffffff") };
   const baseColor = colorToLinearRgb(state.nodeBase.color);
   const color = state.color ? evaluateLightChannel(state.color, timeSeconds, state.shown.color ?? baseColor, (a, b, t) => lerpVec3(a, b, t) as Rgb) : baseColor;
   const intensity = state.intensity ? evaluateLightChannel(state.intensity, timeSeconds, state.shown.intensity ?? state.nodeBase.intensity, lerpNumber) : state.nodeBase.intensity;
   state.shown = { ...state.shown, color, intensity };
+  if (node.light === "hemisphere") {
+    const position = handle.getWorldPosition?.() ?? node.position ?? [0, 1, 0];
+    if (Math.hypot(...position) > 1e-12) mutable.position = position;
+    state.shown.position = position;
+    state.shown.direction = normalize3(mutable.position ?? [0, 1, 0]);
+    state.shown.groundColor = colorToLinearRgb((node as { groundColor?: AuraColor }).groundColor ?? "#352f28");
+  }
   mutable.intensity = handle.visible === false ? 0 : intensity;
   mutable.color = state.color ? rgbToHex(color) : state.nodeBase.color;
 }

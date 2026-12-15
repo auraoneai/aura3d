@@ -97,17 +97,20 @@ fn a3dPrd07LegacyFogFactor(worldPosition: vec3f) -> f32 {
   return clamp(factor * heightMultiplier, 0.0, 1.0) * clamp(${m}.prd07FogB.z, 0.0, 1.0);
 }
 
-fn a3dPrd07FogAmount(worldPos: vec3f, viewDepth: f32) -> f32 {
+fn a3dPrd07FogAmount(worldPos: vec3f, eyeDepth: f32) -> f32 {
   let mode = ${m}.prd07FogAbsorption.w;
   if (mode == 6.0) { return a3dPrd07LegacyFogFactor(worldPos); }
   let camera = ${m}.prd07FogCamera.xyz;
   let r = worldPos - camera; let d = length(r); let v = r / max(d, 1e-5);
+  let viewDepth = select(eyeDepth, d, ${m}.prd07FogAbsorption.x > 0.5);
   var tau = 0.0;
   if (mode == 1.0) { tau = a3dPrd07HeightFogTau(camera, v, d); }
   else if (mode == 2.0) { tau = ${m}.prd07FogA.x * viewDepth; }
   else if (mode == 3.0) { tau = (${m}.prd07FogA.x * viewDepth) * (${m}.prd07FogA.x * viewDepth); }
   tau += a3dPrd07FogVolumesTau(camera, v, d);
-  let f = select(1.0 - exp(-tau), smoothstep(${m}.prd07FogRange.x, ${m}.prd07FogRange.y, viewDepth), mode == 4.0);
+  let t = clamp((viewDepth - ${m}.prd07FogRange.x) / max(${m}.prd07FogRange.y - ${m}.prd07FogRange.x, 1e-6), 0.0, 1.0);
+  let ramp = select(smoothstep(0.0, 1.0, t), t, ${m}.prd07FogAbsorption.y > 0.5);
+  let f = select(1.0 - exp(-tau), ramp, mode == 4.0);
   return min(f, ${m}.prd07FogB.y);
 }
 

@@ -57,7 +57,7 @@ import { INSTANCING_VERTEX_PARS_GLSL, INSTANCING_VERTEX_PARS_EIGHT_INFLUENCES_GL
 import { ALPHA_CHUNK_GLSL } from "./chunks/alpha.glsl";
 import { LIGHTS_LEGACY_CHUNK_GLSL } from "./chunks/lights_legacy.glsl";
 import { PHOTOMETRIC_PROFILE_GLSL } from "../lighting/shaders/PhotometricProfile.glsl";
-import { PROJECTED_SPOT_GLSL } from "../lighting/ProjectedSpotShader";
+import { PROJECTED_SPOT_GLSL, projectorDeclarationsGLSL, projectorEvaluationGLSL, projectorSuffixes } from "../lighting/ProjectedSpotShader";
 import { SHADOW_CONTACT_HARDENING_CHUNK_GLSL, SHADOW_FORWARD_CHUNK_GLSL, SHADOW_LOCAL_CHUNK_GLSL, SHADOW_VARIANCE_ATLAS_GLSL, legacyPunctualShadowChunk } from "./chunks/shadow_forward.glsl";
 import { CONTACT_SHADOW_MASK_GLSL } from "../shaders/chunks/contact_shadow_mask.glsl";
 import { INDIRECT_DEFAULT_CHUNK_GLSL } from "./chunks/indirect_default.glsl";
@@ -80,16 +80,6 @@ import { composeWeightedWgslFragment, weightedWgslPhaseContract, type WeightedWg
 
 export const GENERATED_PROGRAM_MARKER = "a3d-generated-program";
 
-// Emitted only for the explicitly admitted variant; the default shader must
-// not reflect a sampler or transform that the draw has not bound.
-const PROJECTED_SPOT_UNIFORMS_GLSL = `
-uniform float u_projectedSpotEnabled;
-uniform float u_projectedSpotIndex;
-uniform highp sampler2D u_projectedSpotMap;
-uniform vec2 u_projectedSpotOffset;
-uniform vec2 u_projectedSpotScale;
-uniform float u_projectedSpotRotation;
-`;
 import { SELECTIVE_BLOOM_FEATURE } from "../postprocess/NativeBloomPyramid";
 import { indirectFractionFeature, indirectFractionParsChunk, indirectFractionWriteChunk } from "../post/chunks/indirectFraction.glsl";
 import { PRD02_SHADOW_FILTER_FEATURE } from "../shadows/Prd02ShadowFilter";
@@ -404,6 +394,7 @@ function graphFor(f: ProgramFeatures): ProgramGraphFeatures["graph"] {
   if (graph.stage !== "material" || !graph.material || graph.target !== (f.target === "wgsl" ? "wgsl" : "glsl")) {
     throw new Error("GRAPH_PROGRAM_TARGET_MISMATCH");
   }
+  if (graph.material.builtins.some(name => name.startsWith("scene"))) throw new Error("GRAPH_SCENE_INPUTS_REQUIRE_PORTABLE_MATERIAL");
   if (graph.material.requiresLighting && f.lighting !== "lit") throw new Error("GRAPH_REQUIRES_LIT_PROGRAM");
   // The generated material's generic shadow caster cannot evaluate graph
   // alpha. The portable graph material supplies paired depth stages instead.
@@ -907,13 +898,8 @@ function defaultLightsBody(f: ProgramFeatures, lobeDirect: readonly string[] = [
     lines.push("    if (i >= int(u_lightCount)) break;");
     if (f.lights.rect) lines.push(...rectBody((column) => `u_lightData[i * 6 + ${column}]`));
     lines.push("    vec3 radiance = a3dLegacyLightRadiance(i * 6, v_worldPosition, L);");
-    if (f.features[PROJECTED_SPOT_FEATURE] === true) {
-      // The admitted packet identifies one slot in this exact packed light
-      // selection. Multiply before shadows and every direct material lobe.
-      lines.push("    if (u_projectedSpotEnabled > 0.5 && i == int(u_projectedSpotIndex) && u_lightData[i * 6 + 2].w > 1.5 && u_lightData[i * 6 + 2].w < 2.5) {");
-      lines.push("      radiance *= a3dProjectedSpotImage(u_projectedSpotMap, v_worldPosition - u_lightData[i * 6 + 1].xyz, u_lightData[i * 6 + 2].xyz, u_lightData[i * 6 + 3].x, u_projectedSpotOffset, u_projectedSpotScale, u_projectedSpotRotation);");
-      lines.push("    }");
-    }
+    if (f.features[PROJECTED_SPOT_FEATURE] === true) lines.push(projectorEvaluationGLSL(projectorSuffixes(f.features),
+      "i", "u_lightData[i * 6 + 1]", "u_lightData[i * 6 + 2]", "u_lightData[i * 6 + 3]", "v_worldPosition", "radiance"));
     if (shadowed) lines.push(`    radiance *= ${shadowCall}(u_lightData[i * 6 + 2].w, u_lightData[i * 6 + 3].z, v_worldPosition, N, L);`);
     if (contactShadowed) lines.push("    if (i == int(u_contactShadowLightIndex) && u_lightData[i * 6 + 3].z > 0.5) radiance *= a3dContactShadowMaskFactor(u_lightData[i * 6 + 2].w);");
     if (pointShadowed) lines.push("    radiance *= a3dLegacyPointShadow(u_lightData[i * 6 + 2].w, u_lightData[i * 6 + 3].z, u_lightData[i * 6 + 1].xyz, v_worldPosition, N, L);");
@@ -934,6 +920,9 @@ function defaultLightsBody(f: ProgramFeatures, lobeDirect: readonly string[] = [
   lines.push("    int lightIndex = int(texelFetch(u_clusterLightIndices, ivec2(j, a3dCluster), 0).r);");
   if (f.lights.rect) lines.push(...rectBody((column) => `texelFetch(u_clusterLightData, ivec2(${column}, lightIndex), 0)`));
   lines.push("    vec3 radiance = a3dClusteredLightRadiance(lightIndex, v_worldPosition, L);");
+  if (f.features[PROJECTED_SPOT_FEATURE] === true) lines.push(projectorEvaluationGLSL(projectorSuffixes(f.features),
+    "lightIndex", "texelFetch(u_clusterLightData, ivec2(1, lightIndex), 0)", "texelFetch(u_clusterLightData, ivec2(2, lightIndex), 0)",
+    "texelFetch(u_clusterLightData, ivec2(3, lightIndex), 0)", "v_worldPosition", "radiance"));
   if (shadowed) lines.push(`    radiance *= ${shadowCall}(texelFetch(u_clusterLightData, ivec2(2, lightIndex), 0).w, texelFetch(u_clusterLightData, ivec2(3, lightIndex), 0).z, v_worldPosition, N, L);`);
   if (contactShadowed) lines.push("    if (lightIndex == int(u_contactShadowLightIndex) && texelFetch(u_clusterLightData, ivec2(3, lightIndex), 0).z > 0.5) radiance *= a3dContactShadowMaskFactor(texelFetch(u_clusterLightData, ivec2(2, lightIndex), 0).w);");
   if (pointShadowed) lines.push("    radiance *= a3dLegacyPointShadow(texelFetch(u_clusterLightData, ivec2(2, lightIndex), 0).w, texelFetch(u_clusterLightData, ivec2(3, lightIndex), 0).z, texelFetch(u_clusterLightData, ivec2(1, lightIndex), 0).xyz, v_worldPosition, N, L);");
@@ -1253,8 +1242,10 @@ function forwardFragmentSource(f: ProgramFeatures, contributions: readonly Contr
     ...(lit || f.maps.normal ? [NORMAL_CHUNK_GLSL] : []),
     ALPHA_CHUNK_GLSL,
     ...(lit && defines.A3D_PHOTOMETRIC_PROFILE ? [PHOTOMETRIC_PROFILE_GLSL] : []),
-    ...(lit && defines.A3D_PROJECTED_SPOT ? [PROJECTED_SPOT_UNIFORMS_GLSL, PROJECTED_SPOT_GLSL] : []),
-    ...(lit ? [LIGHTS_LEGACY_CHUNK_GLSL, INDIRECT_DEFAULT_CHUNK_GLSL] : []),
+    ...(lit && defines.A3D_PROJECTED_SPOT ? [projectorDeclarationsGLSL(projectorSuffixes(f.features)), PROJECTED_SPOT_GLSL] : []),
+    ...(lit ? [defines.LIGHTS_CLUSTERED && defines.A3D_PHOTOMETRIC_PROFILE
+      ? LIGHTS_LEGACY_CHUNK_GLSL.replace(/(u_a3dPhotometric(?:Offsets|Meta))\[16\]/g, "$1[64]")
+      : LIGHTS_LEGACY_CHUNK_GLSL, INDIRECT_DEFAULT_CHUNK_GLSL] : []),
     ...(lit && f.shadows.contact ? [CONTACT_SHADOW_MASK_GLSL] : []),
     ...(lit && (defines.A3D_LEGACY_POINT_SHADOW || defines.A3D_LEGACY_SPOT_SHADOW)
       ? [legacyPunctualShadowChunk(defines.A3D_LEGACY_POINT_SHADOW === true, defines.A3D_LEGACY_SPOT_SHADOW === true)] : []),
@@ -1532,12 +1523,13 @@ function generateProgramInternal(features: ProgramFeatures, options: GeneratePro
   const graph = graphFor(f)?.material;
   const photometric = f.features[PHOTOMETRIC_PROFILE_FEATURE];
   if (photometric !== undefined && (photometric !== true || f.pass !== "forward" ||
-      f.lighting !== "lit" || f.lights.clustered || (f.lights.point === 0 && f.lights.spot === 0) || graph)) {
+      f.lighting !== "lit" || (f.lights.point === 0 && f.lights.spot === 0) || graph)) {
     throw new Error("GENERATED_PHOTOMETRIC_PROFILE_UNSUPPORTED");
   }
+  projectorSuffixes(f.features);
   const projectedSpot = f.features[PROJECTED_SPOT_FEATURE];
-  if (projectedSpot !== undefined && (projectedSpot !== true || f.target !== "glsl300es" ||
-      f.pass !== "forward" || f.lighting !== "lit" || f.lights.clustered || f.lights.spot === 0 || graph ||
+  if (projectedSpot !== undefined && (projectedSpot !== true ||
+      f.pass !== "forward" || f.lighting !== "lit" || f.lights.spot === 0 || graph ||
       f.instancing !== undefined || f.skinning !== undefined || f.morph !== undefined || f.drawId !== undefined ||
       f.features["prd06.deform"] !== undefined || f.features["parity.batchDraw"] !== undefined ||
       f.features["prd11.drawId"] !== undefined)) {

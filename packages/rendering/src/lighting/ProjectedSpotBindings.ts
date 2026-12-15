@@ -1,6 +1,6 @@
 import type { CollectedLight } from "../LightCollector";
 import { LightUniforms, MAX_DIRECT_LIGHTS, type PackedLightsWithSelection } from "../LightUniforms";
-import type { RenderDevice } from "../RenderDevice";
+import type { RenderDevice, UniformValue } from "../RenderDevice";
 import { Sampler } from "../Sampler";
 import { Texture, getRenderTargetTextureOwner } from "../Texture";
 import { TextureBinding } from "../TextureBinding";
@@ -43,7 +43,10 @@ export type ProjectedSpotUnsupportedReason =
   | "backend-unsupported" | "clustered" | "multiple-projections" | "stale-selection" | "light-not-selected"
   | "unsupported-light" | "invalid-transform" | "frame-unavailable" | "texture-unavailable" | "stale-resource";
 
+export const MAX_PROJECTED_SPOTS = 8;
+
 export interface ProjectedSpotUniforms {
+  readonly [name: string]: UniformValue;
   readonly u_projectedSpotEnabled: 1;
   readonly u_projectedSpotIndex: number;
   readonly u_projectedSpotMap: TextureBinding;
@@ -57,6 +60,7 @@ export interface ProjectedSpotBindings {
   readonly slot: number;
   readonly inputIndex: number;
   readonly uniforms: ProjectedSpotUniforms;
+  readonly count: number;
   /** Retain until frame completion; the caller must release after endFrame. */
   readonly lease: ProjectedSpotFrameLease;
   /** Recheck immediately before every draw that consumes these uniforms. */
@@ -75,7 +79,7 @@ export type ProjectedSpotBindingsResult = ProjectedSpotBindings | { readonly sta
       readonly lease?: ProjectedSpotFrameLease;
     };
 
-const unsupported = (reason: ProjectedSpotUnsupportedReason, detail: string, lease?: ProjectedSpotFrameLease): ProjectedSpotBindingsResult =>
+const unsupported = (reason: ProjectedSpotUnsupportedReason, detail: string, lease?: ProjectedSpotFrameLease): Extract<ProjectedSpotBindingsResult, { status: "unsupported" }> =>
   ({ status: "unsupported", reason, detail, ...(lease ? { lease } : {}) });
 
 function sameNumbers(left: ArrayLike<number>, right: ArrayLike<number>): boolean {
@@ -155,42 +159,81 @@ function validTexture(texture: Texture): boolean {
     level.data instanceof Uint8Array && level.data.byteLength === bytes;
 }
 
-/**
- * Admit exactly one image-bearing spot for the unclustered forward light
- * packet. Callers must provide the same live collected-light occurrences used
- * by packWithSelection and retain *every* returned lease, including the lease
- * on a stale unsupported result, through the frame's end/fence lifecycle.
- * Build once for a light packet and view, then reuse it within that frame;
- * call isCurrent immediately before each draw using its uniforms.
- *
- * Texture samples are RGB multipliers; sRGB decoding, when authored, belongs
- * to the texture format. Alpha and mip levels are not part of this route.
- */
+/** Each occurrence owns its transform. Share leases for repeated assets in this view,
+ * even when a later image fails admission and the packet must be retired. */
 export function buildProjectedSpotBindings<TAsset>(
   lights: readonly ProjectedSpotLight<TAsset>[],
   selection: PackedLightsWithSelection,
   frame: ProjectedSpotFrameIdentity,
-  resource: ProjectedSpotResource<TAsset> | undefined,
+  resource: ProjectedSpotResource<TAsset> | ((asset: TAsset) => ProjectedSpotResource<TAsset> | undefined) | undefined,
   options: { readonly clustered?: boolean } = {}
 ): ProjectedSpotBindingsResult {
-  let lease: ProjectedSpotFrameLease | undefined;
+  const retained = new Map<TAsset, ProjectedSpotFrameLease>();
+  const combinedLease = (): ProjectedSpotFrameLease | undefined => {
+    const leases = [...new Set(retained.values())];
+    if (leases.length < 2) return leases[0];
+    return {
+      texture: leases[0]!.texture,
+      isCurrent: (identity) => leases.every((lease) => lease.isCurrent(identity)),
+      release() {
+        let complete = true;
+        for (const lease of leases) if (!lease.release()) complete = false;
+        return complete;
+      }
+    };
+  };
   try {
     if (!Array.isArray(lights)) return unsupported("stale-selection", "Direct lights are unavailable");
     const images = lights.map((light) => light?.projectedImage);
     const indices = images.flatMap((image, index) => image === undefined ? [] : [index]);
-    if (indices.length === 0) return { status: "not-required" };
-    if (options.clustered) return unsupported("clustered", "Clustered projection indexing is not implemented");
-    if (indices.length !== 1) return unsupported("multiple-projections", "Only one projected spot is supported per direct-light packet");
-    if (frame?.device?.kind !== "webgl2") return unsupported("backend-unsupported", "Projected spot images currently require the WebGL2 shader route");
-    if (!selectionMatches(lights, selection)) return unsupported("stale-selection", "Direct-light selection does not match the current light occurrences");
-    const inputIndex = indices[0]!;
+    if (!indices.length) return { status: "not-required" };
+    if (indices.length > MAX_PROJECTED_SPOTS) return unsupported("multiple-projections", "Projected image capacity exceeded");
+    if (frame?.device?.kind !== "webgl2" && frame?.device?.kind !== "webgpu") return unsupported("backend-unsupported", "Projection requires WebGL2 or WebGPU");
+    if (!selectionMatches(lights, selection)) return unsupported("stale-selection", "Light selection does not match the current light occurrences");
+    const entries: ProjectedSpotBindings[] = [];
+    const uniforms: Record<string, UniformValue> = {};
+    for (const [ordinal, inputIndex] of indices.entries()) {
+      const suffix = ordinal === 0 ? "" : String(ordinal);
+      const entry = bindOccurrence<TAsset>(lights, selection, frame, inputIndex, options.clustered === true, suffix, (asset) => {
+        const owner = typeof resource === "function" ? resource(asset) : resource;
+        if (!owner) return undefined;
+        return {
+          matchesAsset: (candidate) => owner.matchesAsset(candidate),
+          acquireFrame(identity) {
+            const lease = retained.get(asset) ?? owner.acquireFrame(identity);
+            if (lease) retained.set(asset, lease);
+            return lease;
+          }
+        };
+      });
+      if (entry.status !== "ready") return unsupported(entry.reason, entry.detail, combinedLease());
+      entries.push(entry);
+      for (const [name, value] of Object.entries(entry.uniforms)) uniforms[name + suffix] = value;
+    }
+    const isCurrent = (identity: ProjectedSpotFrameIdentity) => entries.every((entry) => entry.isCurrent(identity));
+    if (!isCurrent(frame)) return unsupported("stale-resource", "Projected inputs changed while binding", combinedLease());
+    return Object.freeze({ ...entries[0]!, uniforms: Object.freeze(uniforms) as ProjectedSpotUniforms, count: entries.length, lease: combinedLease()!, isCurrent });
+  } catch (error) {
+    return unsupported("texture-unavailable", error instanceof Error ? error.message : "Projection resource unavailable", combinedLease());
+  }
+}
+
+function bindOccurrence<TAsset>(
+  lights: readonly ProjectedSpotLight<TAsset>[], selection: PackedLightsWithSelection,
+  frame: ProjectedSpotFrameIdentity, inputIndex: number, clustered: boolean, suffix: string,
+  resolve: (asset: TAsset) => ProjectedSpotResource<TAsset> | undefined
+): Exclude<ProjectedSpotBindingsResult, { status: "not-required" }> {
+  let lease: ProjectedSpotFrameLease | undefined;
+  try {
+    const images = lights.map((light) => light?.projectedImage);
+    const mapName = "u_projectedSpotMap" + suffix;
     const light = lights[inputIndex]!;
     const image = images[inputIndex];
     if (!image || typeof image !== "object" || image.texture === undefined || image.texture === null) {
       return unsupported("invalid-transform", "The projected image or its asset identity is unavailable");
     }
     if (!validSpot(light)) return unsupported("unsupported-light", "Projection requires a finite directed spot and a representable cone angle");
-    const slot = selection.selected.findIndex((entry) => entry.inputIndex === inputIndex && entry.light === light);
+    const slot = clustered ? inputIndex : selection.selected.findIndex((entry) => entry.inputIndex === inputIndex && entry.light === light);
     if (slot < 0) return unsupported("light-not-selected", "The projected spot is not present in the selected direct-light slots");
     const offsetRef = image.offset, scaleRef = image.scale, rotationValue = image.rotation;
     if ((offsetRef !== undefined && !Array.isArray(offsetRef)) || (scaleRef !== undefined && !Array.isArray(scaleRef))) {
@@ -211,14 +254,14 @@ export function buildProjectedSpotBindings<TAsset>(
     const packed = selection.packed.data;
     const packedSnapshot = packed.slice();
     const asset = image.texture;
-    const imageResource = resource;
+    const imageResource = resolve(asset);
     if (!imageResource || !imageResource.matchesAsset(asset)) return unsupported("texture-unavailable", "The verified image resource does not match the authored asset");
     lease = imageResource.acquireFrame(frameSnapshot);
     if (!lease) return unsupported("texture-unavailable", "The verified image is unavailable for this frame");
 
     const texture = lease.texture;
     const sampler = new Sampler({ minFilter: "linear", magFilter: "linear", addressU: "clamp-to-edge", addressV: "clamp-to-edge", maxAnisotropy: 1 });
-    const binding = new TextureBinding({ name: "u_projectedSpotMap", texture, sampler, required: true,
+    const binding = new TextureBinding({ name: mapName, texture, sampler, required: true,
       expectedColorSpace: texture.colorSpace, expectedDimension: "2d" });
     const uniforms: ProjectedSpotUniforms = Object.freeze({
       u_projectedSpotEnabled: 1, u_projectedSpotIndex: slot, u_projectedSpotMap: binding,
@@ -228,15 +271,15 @@ export function buildProjectedSpotBindings<TAsset>(
     const retained = lease;
     const isCurrent = (identity: ProjectedSpotFrameIdentity): boolean => {
       try {
-        if (!frameMatches(identity, frameSnapshot) || !validFrame(identity) || identity.device.kind !== "webgl2" || options.clustered ||
+        if (!frameMatches(identity, frameSnapshot) || !validFrame(identity) ||
             retained.texture !== texture || !imageResource.matchesAsset(asset) || !validTexture(texture) ||
             selection.packed.data !== packed || !sameNumbers(packed, packedSnapshot) || !selectionMatches(lights, selection) ||
             lights.length !== source.length || lights.some((candidate, index) => candidate !== source[index] || candidate.projectedImage !== images[index]) ||
             image.texture !== asset || image.offset !== offsetRef || image.scale !== scaleRef || !Object.is(image.rotation, rotationValue) ||
             (offsetRef !== undefined && (!offsetSource || !sameNumbers(offsetRef, offsetSource))) ||
             (scaleRef !== undefined && (!scaleSource || !sameNumbers(scaleRef, scaleSource))) ||
-            !validSpot(light) || selection.selected[slot]?.light !== light || selection.selected[slot]?.inputIndex !== inputIndex ||
-            binding.name !== "u_projectedSpotMap" || binding.texture !== texture || binding.sampler !== sampler || !binding.required || !binding.ready ||
+            !validSpot(light) || (!clustered && (selection.selected[slot]?.light !== light || selection.selected[slot]?.inputIndex !== inputIndex)) ||
+            binding.name !== mapName || binding.texture !== texture || binding.sampler !== sampler || !binding.required || !binding.ready ||
             binding.expectedColorSpace !== texture.colorSpace || binding.expectedDimension !== "2d" ||
             !sameNumbers(binding.offset, [0, 0]) || !sameNumbers(binding.scale, [1, 1]) || binding.rotation !== 0 || !binding.validate().ok ||
             sampler.minFilter !== "linear" || sampler.magFilter !== "linear" || sampler.addressU !== "clamp-to-edge" || sampler.addressV !== "clamp-to-edge" ||
@@ -253,7 +296,7 @@ export function buildProjectedSpotBindings<TAsset>(
       } catch { return false; }
     };
     if (!isCurrent(frame)) return unsupported("stale-resource", "Projection inputs or their frame lease changed during admission", lease);
-    return Object.freeze({ status: "ready", slot, inputIndex, uniforms, lease, isCurrent });
+    return Object.freeze({ status: "ready", slot, inputIndex, count: 1, uniforms, lease, isCurrent });
   } catch (error) {
     return unsupported(lease ? "stale-resource" : "stale-selection", error instanceof Error ? error.message : "Projected spot inputs are unavailable", lease);
   }

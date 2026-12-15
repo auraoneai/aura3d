@@ -29,7 +29,7 @@ function fogColor(color: unknown, where: string): unknown {
  * and the C-21 height-fog spec copied by `LiveAtmosphere` (`specFromNode`).
  */
 export const FOG_OPTION_KEYS: readonly string[] = [
-  "name", "mode", "color", "density", "heightDensity", "heightFalloff", "heightReference", "start", "maxOpacity",
+  "name", "mode", "depth", "interpolation", "color", "density", "heightDensity", "heightFalloff", "heightReference", "start", "maxOpacity",
   "near", "far", "absorption", "sunInscatter", "anisotropy", "ambientScale", "affectsBackground",
   "backgroundDistance", "transitionSeconds", "legacyOpacityCap", "intensity"
 ];
@@ -46,7 +46,7 @@ type VfxNodeOptions = Omit<AuraEffectNode, "kind" | "effect"> & Record<string, u
  * (`AuraHeightFogSpec.mode`), not the anti-alias mode the shared effect node
  * declares for `effects.antiAlias`.
  */
-type FogNodeOptions = Omit<AuraEffectNode, "kind" | "effect" | "mode"> & { readonly mode?: AuraHeightFogSpec["mode"] } & Record<string, unknown>;
+type FogNodeOptions = Omit<AuraEffectNode, "kind" | "effect" | "mode"> & Pick<AuraHeightFogSpec, "mode" | "depth" | "interpolation"> & Record<string, unknown>;
 
 /**
  * Lane effect kinds ("trail", "lightCone", "auroraRibbon", "meshParticles")

@@ -211,7 +211,18 @@ export class Material<TUniform extends RecursiveUniformValue = UniformValue> {
   public readonly requiredUniforms: readonly string[];
   public readonly uniformSchema: readonly MaterialUniformDescriptor[];
   /** threejs-parity L7/SR-02: three's `material.fog` (default true). */
-  public readonly fog: boolean;
+  private fogEnabled: boolean;
+  get fog(): boolean { return this.fogEnabled; }
+
+  /** Model overrides can switch the fog variant without replacing GPU resources. */
+  setFog(enabled: boolean): void {
+    this.assertAlive();
+    if (this.fogEnabled === enabled) return;
+    this.fogEnabled = enabled;
+    this.featureRevision += 1;
+    this.revision += 1;
+    this.dirty = true;
+  }
   protected readonly parameters = new Map<string, RecursiveUniformValue>();
   private dirty = true;
   private revision = 0;
@@ -235,7 +246,7 @@ export class Material<TUniform extends RecursiveUniformValue = UniformValue> {
     this.requiredAttributes = descriptor.requiredAttributes ?? [];
     this.uniformSchema = validateUniformSchema(descriptor.uniformSchema ?? deriveRequiredUniformSchema(descriptor.requiredUniforms ?? []));
     this.requiredUniforms = descriptor.requiredUniforms ?? this.uniformSchema.filter((uniform) => uniform.required !== false && uniform.optimizable !== true).map((uniform) => uniform.name);
-    this.fog = descriptor.fog !== false;
+    this.fogEnabled = descriptor.fog !== false;
     for (const [key, value] of Object.entries(descriptor.parameters ?? {})) {
       this.setParameter(key, value as TUniform);
     }

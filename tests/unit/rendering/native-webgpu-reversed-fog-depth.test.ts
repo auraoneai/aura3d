@@ -15,10 +15,10 @@ describe("native WebGPU fog depth", () => {
     const lit = generateProgramImpl(normalizeProgramFeatures({
       lighting: "lit", lights: { clustered: false, dir: 1, hemisphere: false, point: 0, rect: 0, spot: 0 }, maps: {}, extensions: [], environment: "none", fog: "exp2", features: {}
     }), { flags }).descriptor!;
-    expect(createGeneratedPbrProgram(lit).fragment).toContain("let fogDepth = -(frame.view * vec4f(input.worldPosition, 1.0)).z;");
+    expect(createGeneratedPbrProgram(lit).fragment).toContain("let eyeDepth = -(frame.view * vec4f(input.worldPosition, 1.0)).z;");
     const unlit = generateProgramImpl(normalizeProgramFeatures({ lighting: "unlit", maps: {}, extensions: [], environment: "none", fog: "linear", features: { "a3d.nativePrimitive": "triangles" } }), { flags }).descriptor!;
     const fragment = createGeneratedUnlitProgram(unlit).fragment;
-    expect(fragment).toContain("let fogDepth = -(frame.view * vec4f(input.world, 1.0)).z;");
-    expect(fragment).toContain("smoothstep(0.0, 1.0, (fogDepth - material.fogParams.x)");
+    expect(fragment).toContain("let eyeDepth = -(frame.view * vec4f(input.world, 1.0)).z;");
+    expect(fragment).toContain("smoothstep(0.0, 1.0, tFog)");
   });
 });

@@ -387,6 +387,8 @@ export function prd07RendererLegacyFog(view: Prd07RendererView | undefined, came
   const color = spec.color === "sky"
     ? skyHorizonRadiance(snapshot.skyForFog, Math.atan2(forward[0], forward[2])) ?? PRD07_FOG_DEFAULTS.fallbackColor
     : parseFogColor(spec.color, PRD07_FOG_DEFAULTS.fallbackColor);
-  return { mode: packed.mode, color: [color[0], color[1], color[2]], near: packed.near, far: packed.far,
+  return { mode: packed.mode,
+    ...(spec.depth && { depth: spec.depth }),
+    ...(spec.interpolation && { interpolation: spec.interpolation }), color: [color[0], color[1], color[2]], near: packed.near, far: packed.far,
     density: packed.density, heightFalloff: packed.heightFalloff, heightReference: packed.heightReference, maxOpacity: packed.maxOpacity };
 }

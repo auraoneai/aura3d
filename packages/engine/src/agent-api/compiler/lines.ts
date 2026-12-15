@@ -515,6 +515,7 @@ function lineMaterial(node: AuraLineNode, ctx: SceneCompileContext, segmentsList
   const renderState = overlayRenderState(node.material, transparentRenderState(node.material, lineGraphBlends(node) || hasColorAlpha || rgba[3] < 1));
   if (width !== undefined || dashed || node.nodes) {
     return new ScreenSpaceLineMaterial({
+      fog: node.material?.fog,
       ...(node.nodes ? { nodes: node.nodes } : {}),
       name: `${label}.fat`, color: rgba, width: width ?? 1,
       worldUnits: node.worldUnits === true,
@@ -526,7 +527,7 @@ function lineMaterial(node: AuraLineNode, ctx: SceneCompileContext, segmentsList
   }
   // Geometry always has a white default color, so adding colors later does not
   // need a shader/layout replacement.
-  return new UnlitMaterial({ name: label, color: rgba, pointSize: 1, vertexColors: true, renderState });
+  return new UnlitMaterial({ fog: node.material?.fog, name: label, color: rgba, pointSize: 1, vertexColors: true, renderState });
 }
 
 /**
@@ -796,6 +797,7 @@ export const pointsNodeHandler: NodeHandler<{ readonly kind: "points" }> = {
     const map = resolveParityMapTexture(n.map, ctx, runtimeIdOf(n), "points.map");
     const rgba = materialRgba(n.material, [1, 1, 1, 1]);
     const material = new UnlitMaterial({
+      fog: n.material?.fog,
       name: label,
       color: rgba,
       pointSize: n.size ?? 1,
@@ -870,6 +872,7 @@ export const spriteNodeHandler: NodeHandler<{ readonly kind: "sprite" }> = {
     const geometry = createSpriteQuadGeometry();
     const map = resolveParityMapTexture(n.map, ctx, runtimeIdOf(n), "sprite.map");
     const material = new UnlitMaterial({
+      fog: n.material?.fog,
       name: label,
       color: [color[0], color[1], color[2], rgba[3]],
       spriteMode: true,

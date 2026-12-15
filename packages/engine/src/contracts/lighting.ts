@@ -71,7 +71,9 @@ export interface AuraShadowOptions {
   readonly mapSize?: 512 | 1024 | 2048 | 4096;
   /** Signed offset subtracted from receiver depth. For a three.js depth bias, invert its sign. */
   readonly bias?: number;
+  /** Offset along the receiver normal. Defaults to texel units for compatibility. */
   readonly normalBias?: number;
+  readonly normalBiasUnits?: "texel" | "world";
   /**
    * Receiver filter for the sun's shadow. Default: the quality tier's filter (`low` hard, `medium` and up a soft PCF
    * kernel). An explicit value wins over the tier: `"hard"` is one depth tap (a hard edge, like `softness: 0`),
@@ -141,7 +143,7 @@ export interface AuraDirectionalShadowOptions extends AuraShadowOptions { readon
  * spot and point light gets its own block of the local shadow atlas (a point light's six cube faces share one block),
  * so up to six of them cast at once, and `mapSize` and `camera` below are read per light: `mapSize` is the edge of a
  * spot's map or of one cube face (default 512), the counterpart of three.js `light.shadow.mapSize`. A light that sets
- * `camera` gets its own block, `mapSize` and camera without the app option too. Otherwise the quality tier caps the
+ * `camera` or `mapSize` gets its own block, `mapSize` and camera without the app option too. Otherwise the quality tier caps the
  * local casters, they share 256 px tiles and one point light fills the atlas, as before.
  *
  * @example
@@ -157,7 +159,9 @@ export interface AuraDirectionalShadowOptions extends AuraShadowOptions { readon
  *     .add(primitives.box({ size: [0.6, 2, 0.6], castShadow: true }).position(0, 1, 0))
  * });
  */
-export interface AuraLocalShadowOptions extends AuraShadowOptions {
+export interface AuraLocalShadowOptions extends Omit<AuraShadowOptions, "mapSize"> {
+  /** Dimensions of a spot tile or one cube face. Cube faces use the smaller dimension. */
+  readonly mapSize?: number | readonly [number, number];
   /**
    * The light's shadow camera planes in world units, the counterpart of three.js `light.shadow.camera.near` and
    * `.far`. Default: `far` is the light's `distance` (500 when it is 0, an unbounded light) and `near` is
@@ -181,7 +185,10 @@ export interface AuraLightsApiAdditions {
 export interface AuraLightingDiagnostics {
   readonly environment: { readonly source: string; readonly faceSize: number; readonly mipCount: number; readonly format: string; readonly shBound: boolean; readonly backgroundDrawn: boolean; readonly pmremGpuMs: number | null };
   /** Sun row: `cascadeCount` fitted this frame and `skippedCascades` (indices allocated but not redrawn, PRD-2 WP-7). */
-  readonly shadows: readonly { readonly light: string; readonly filter: string; readonly casterVariants: readonly string[]; readonly sampled: boolean; readonly cascadeCount?: number; readonly skippedCascades?: readonly number[] }[];
+  readonly shadows: readonly { readonly light: string; readonly filter: string;
+    readonly camera?: { readonly near?: number; readonly far?: number; readonly fov?: number; readonly width: number; readonly height: number; readonly clamped?: boolean };
+    readonly receiver?: { readonly intensity: number; readonly bias?: number; readonly normalBias: number; readonly normalBiasUnits: "world" | "texel" };
+    readonly casterVariants: readonly string[]; readonly sampled: boolean; readonly cascadeCount?: number; readonly skippedCascades?: readonly number[] }[];
   readonly droppedFeatures: readonly string[];
   readonly contactShadows: { readonly passExecuted: boolean };
   readonly programCompileCount: number;
@@ -310,7 +317,7 @@ export interface AuraLightingRuntime {
    */
   setShadowAutoUpdate?(enabled: boolean): void;
   /**
-   * Redraws the shadow maps once on the next frame, the counterpart of three.js
+   * Redraws the named light or all shadow maps once on the next frame, the counterpart of three.js
    * `renderer.shadowMap.needsUpdate = true`. Call it after moving a caster or a light while updates are off.
    *
    * @example
@@ -321,7 +328,7 @@ export interface AuraLightingRuntime {
    * app.nodes.require("crate").setPosition?.(4, 0, 2);
    * app.lighting?.requestShadowUpdate?.();
    */
-  requestShadowUpdate?(): void;
+  requestShadowUpdate?(lightName?: string): void;
 }
 // AuraApp.lighting: AuraLightingRuntime   (via C-38)
 // decals.blobShadow({ name?, position?, footprint?, opacity?, color? }); shadows.contact stays as deprecated alias

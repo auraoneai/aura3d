@@ -362,3 +362,38 @@ describe("worker-backed root-app integration contracts", () => {
     expect(f.host.terminated).toBe(1);
   });
 });
+
+it("WP14 returns renderer-side helper positions with the presenting frame and drops disposed subscriptions", async () => {
+  const { publishFrameCollected } = await import("../../../packages/engine/src/contracts/liveLines.js");
+  const f = fixture();
+  const handles = new Map<string, object>();
+  const target = { visible: true, traverse(fn: (node: object) => void) { fn(this); } };
+  handles.set("target", target);
+  const runtimeNodes = {
+    get: (id: string) => handles.get(id),
+    has: (id: string) => handles.has(id),
+    add(node: { runtime: { id: string; tags: string[] } }) { handles.set(node.runtime.id, node.runtime); return node.runtime; },
+    remove: (id: string) => handles.delete(id)
+  };
+  Object.assign(f.renderer, { runtimeNodes });
+  let x = 4;
+  f.render.mockImplementation(() => {
+    publishFrameCollected(runtimeNodes, () => [{ geometry: { bounds: { min: [x,0,0], max: [x+1,1,1] } } }]);
+    return 3;
+  });
+  try {
+    await f.app.ready;
+    await f.app.patch!([{ structural: "add", node: {
+      kind: "line", line: "segments", positions: [], runtime: { id: "box", tags: ["worker-aura-live-line:42"] },
+      userData: { auraLiveHelper: { label: "helpers.boxOf", target: "target", token: "worker-aura-live-line:42", options: { id: "box" } } }
+    } }]);
+    for (x of [4,9]) {
+      const frame = await f.app.step(0.016);
+      expect(frame.helperSamples?.[0]?.token).toBe("worker-aura-live-line:42");
+      expect(frame.helperSamples?.[0]?.positions[0]).toEqual([x,0,0]);
+    }
+    await f.app.patch!([{ structural: "remove", id: "box" }]);
+    expect((await f.app.step(0.016)).helperSamples).toBeUndefined();
+    expect(handles.has("box")).toBe(false);
+  } finally { await f.app.dispose(); }
+});

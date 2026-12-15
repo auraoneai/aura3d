@@ -104,6 +104,22 @@ vec3 a3dClusteredLightRadiance(int lightIndex, vec3 worldPos, out vec3 L) {
   vec4 spotShadowLayer = texelFetch(u_clusterLightData, ivec2(3, lightIndex), 0);
   float kind = directionKind.w;
   float decay = kind > 2.5 ? 2.0 : texelFetch(u_clusterLightData, ivec2(4, lightIndex), 0).x;
+#ifdef A3D_PHOTOMETRIC_PROFILE
+  // Profile samples are absolute candelas. A present profile with zero scale
+  // stays dark instead of falling back to the authored scalar intensity.
+  if (kind > 0.5 && kind < 2.5) {
+    int slot = lightIndex;
+    vec4 profileOffsets = u_a3dPhotometricOffsets[slot];
+    if (profileOffsets.w > 0.0) {
+      decay = 2.0;
+      vec4 profileMeta = u_a3dPhotometricMeta[slot];
+      colorIntensity.a = a3dPhotometricCandela(
+        u_a3dPhotometricAtlas, ivec4(profileOffsets), ivec2(profileMeta.xy),
+        profileMeta.zw, worldPos - positionRange.xyz, directionKind.xyz
+      );
+    }
+  }
+#endif
   if (kind < 0.5) {
     L = -directionKind.xyz;
     return colorIntensity.rgb * colorIntensity.a;

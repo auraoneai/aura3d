@@ -58,6 +58,7 @@ import type { QrFlags } from "@aura3d/rendering/contracts";
 import { markTiming, mediaMatches } from "../platform.js";
 import { QUALITY_TIERS, resolveTierSettings, type AuraQualityTier } from "@aura3d/rendering/contracts";
 import { resolveQrFlags } from "../../contracts/flags.js";
+import { prd07FogRuntimeState } from "./fog.js";
 import { applyXRViewOverride } from "../xr/xrViewOverride.js";
 import { withPrd01ColorParsing } from "./color.js";
 import { withCompileEvidence } from "./compileEvidence.js";
@@ -712,7 +713,7 @@ export async function createProductionRuntimeSceneRenderer(
         const method = (productionRenderer as Renderer & { projectedSpotImageAdmissionEnabled?: () => boolean }).projectedSpotImageAdmissionEnabled;
         const completion = (device as typeof device & { supportsSubmittedWorkCompletion?: () => boolean }).supportsSubmittedWorkCompletion;
         const generation = device.generation;
-        projectedSpotImageAdmissionEnabled = device.kind === "webgl2" && !device.disposed && !device.contextLost &&
+        projectedSpotImageAdmissionEnabled = (device.kind === "webgl2" || device.kind === "webgpu") && !device.disposed && !device.contextLost &&
           Number.isSafeInteger(generation) && (generation as number) >= 0 && typeof device.onDeviceLost === "function" &&
           typeof device.waitForSubmittedWork === "function" && typeof completion === "function" &&
           typeof method === "function" && method.call(productionRenderer) === true && completion.call(device) === true &&
@@ -1591,6 +1592,7 @@ export async function createProductionRuntimeSceneRenderer(
               if (htmlCanvas && frameBridge && getRootRenderSource(htmlCanvas, runtimeOwner) === frameBridge) {
                 frameBridge.onFrame?.(latestDeviceDiagnostics, [...(input.source.collectRenderItems?.() ?? [])]);
               }
+              prd07FogRuntimeState(runtimeOwner)?.atmosphere.noteVolumetricFrame(latestDeviceDiagnostics.volumetricFog);
               latestFeatures = rendererInteractiveFeatureReport(productionRenderer, latestDeviceDiagnostics, input);
               benchmarkWidth = canvas.width;
               benchmarkHeight = canvas.height;
@@ -1632,6 +1634,7 @@ export async function createProductionRuntimeSceneRenderer(
                 if (htmlCanvas && frameBridge && getRootRenderSource(htmlCanvas, runtimeOwner) === frameBridge) {
                   frameBridge.onFrame?.(latestDeviceDiagnostics, [...(input.source.collectRenderItems?.() ?? [])]);
                 }
+                prd07FogRuntimeState(runtimeOwner)?.atmosphere.noteVolumetricFrame(latestDeviceDiagnostics.volumetricFog);
                 latestFeatures = rendererInteractiveFeatureReport(productionRenderer, latestDeviceDiagnostics, input);
                 benchmarkWidth = canvas.width;
                 benchmarkHeight = canvas.height;

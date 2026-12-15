@@ -24,6 +24,8 @@ export function createFormatGlDouble(options: { readonly extensions?: readonly s
   const integerFormat = (internalFormat: number): boolean => /(UI|I)$/.test(names.get(internalFormat) ?? "");
   let nextId = 1;
   const overrides: Record<string, unknown> = {
+    // Keep the six consecutive cube faces separate from generated enum names.
+    TEXTURE_CUBE_MAP_POSITIVE_X: 0x8515,
     NO_ERROR: 0,
     NONE: 0,
     // Real bit values, so a test can tell which buffers one gl.clear call covers.

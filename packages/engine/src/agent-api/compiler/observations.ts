@@ -328,29 +328,8 @@ export function resolveMaxLocalShadowLights(value: unknown): number | undefined 
   return Math.min(MAX_LOCAL_SHADOW_LIGHTS, value);
 }
 
-/** The per-light shadow settings of a spot / point descriptor, validated (`SHADOW_CAMERA_INVALID`). */
-export function resolveLocalShadowSettings(options: { readonly mapSize?: unknown; readonly camera?: unknown } | undefined): { readonly mapSize?: number; readonly near?: number; readonly far?: number; readonly focus?: number } {
-  const camera = options?.camera as { readonly near?: unknown; readonly far?: unknown; readonly focus?: unknown } | undefined;
-  const positive = (value: unknown, name: string): number | undefined => {
-    if (value === undefined) return undefined;
-    if (typeof value !== "number" || !Number.isFinite(value) || value <= 0) {
-      throw new RangeError(`SHADOW_CAMERA_INVALID: shadow.camera.${name} must be a finite number > 0, got ${String(value)}`);
-    }
-    return value;
-  };
-  if (camera !== undefined && (camera === null || typeof camera !== "object")) {
-    throw new RangeError(`SHADOW_CAMERA_INVALID: shadow.camera must be { near?, far? }, got ${String(camera)}`);
-  }
-  const near = positive(camera?.near, "near");
-  const far = positive(camera?.far, "far");
-  if (near !== undefined && far !== undefined && near >= far) {
-    throw new RangeError(`SHADOW_CAMERA_INVALID: shadow.camera.near (${near}) must be less than far (${far})`);
-  }
-  const focus = positive(camera?.focus, "focus");
-  if (focus !== undefined && focus > 1) throw new RangeError(`SHADOW_CAMERA_INVALID: shadow.camera.focus must be in (0, 1], got ${focus}`);
-  const mapSize = typeof options?.mapSize === "number" && Number.isFinite(options.mapSize) && options.mapSize > 0 ? options.mapSize : undefined;
-  return { ...(mapSize !== undefined ? { mapSize } : {}), ...(near !== undefined ? { near } : {}), ...(far !== undefined ? { far } : {}), ...(focus !== undefined ? { focus } : {}) };
-}
+export { resolveLocalShadowSettings } from "./localShadowSettings.js";
+import { resolveLocalShadowSettings } from "./localShadowSettings.js";
 
 /** The tier `createPrd02ShadowOptions` resolves when none is given (compiler/shadows.ts `prd02ResolveTier`). */
 function defaultShadowTier(): AuraQualityTier {
@@ -414,12 +393,9 @@ export function createProductionRuntimeCollectedLights(
     ).map((index) => shadowCandidates[index]!.index));
     return physical.map((descriptor, index) => {
       const collected = createProductionRuntimeCollectedLight(descriptor, casters.has(index));
-      // Per-light local shadows: a casting spot / point light carries its own map size and camera planes when the app
-      // set a budget, or when the light itself sets `shadow.camera` (an option no earlier scene can carry).
-      const ownCamera = (descriptor.shadowOptions as { readonly camera?: unknown } | undefined)?.camera !== undefined;
       const variance = resolveVarianceShadow(collected.kind, descriptor.shadowOptions);
-      const light = (perLightShadows !== undefined || ownCamera || variance) && collected.castsShadow && (collected.kind === "spot" || collected.kind === "point")
-        ? { ...collected, localShadow: { ...resolveLocalShadowSettings(descriptor.shadowOptions as { readonly mapSize?: unknown; readonly camera?: unknown } | undefined), ...(variance ? { variance } : {}) } }
+      const light = (perLightShadows !== undefined || descriptor.shadowOptions !== undefined) && collected.castsShadow && (collected.kind === "spot" || collected.kind === "point")
+        ? { ...collected, localShadow: { ...resolveLocalShadowSettings(descriptor.shadowOptions), ...(variance ? { variance } : {}) } }
         : collected;
       // GU47 E-B: the per-frame light update drives this light from the node's runtime handle.
       const node = prd02DescriptorNode(descriptor);

@@ -96,11 +96,11 @@ describe("native WebGPU measured-candela handoff", () => {
     } finally { atlas.dispose(); }
   });
 
-  it("rejects clustered or missing punctual feature descriptions", () => {
+  it("supports clustered and rejects missing punctual feature descriptions", () => {
     const clustered = source({ lights: { ...lights, clustered: true } }).descriptor;
-    expect(() => createGeneratedPbrProgram(clustered)).toThrow(/non-clustered punctual/i);
+    expect(createGeneratedPbrProgram(clustered).fragment).toContain("let photoOffsets = material.photometricOffsets[index]");
     const noPunctual = source({ lights: { ...lights, point: 0 } }).descriptor;
-    expect(() => createGeneratedPbrProgram(noPunctual)).toThrow(/non-clustered punctual/i);
+    expect(() => createGeneratedPbrProgram(noPunctual)).toThrow(/punctual/i);
     const inconsistent = source().descriptor;
     const missing: Record<string, string | number | true> = { ...inconsistent.defines };
     delete missing.A3D_PHOTOMETRIC_PROFILE;

@@ -44,6 +44,7 @@ export const MATERIAL_RIM_INTENSITY_PARAM = "u_prd04RimStrength";
 export const MATERIAL_INSTANCE_COLOR_TARGET_PARAM = "u_a3dInstanceColorTarget";
 
 export interface TypedGLBActorMaterialOverride {
+  readonly fog?: boolean;
   readonly target?: (materialName: string) => boolean;
   readonly baseColorMultiply?: readonly [number, number, number, number];
   readonly baseColorReplace?: readonly [number, number, number, number];
@@ -230,6 +231,10 @@ const SNAPSHOT_PARAMS: readonly string[] = [
   "u_normalTextureEnabled", "u_occlusionTextureEnabled", "u_emissiveTextureEnabled"
 ];
 
+// Fog is a variant flag, never a material parameter. Keep it out of the
+// uniform snapshot so restoring an override cannot create a spurious key.
+const authoredFog = new WeakMap<object, boolean>();
+
 export function snapshotMaterials(materials: Iterable<Material>): AuthoredMaterialSnapshot {
   const snapshot = new Map<string, Record<string, unknown>>();
   let index = 0;
@@ -239,6 +244,7 @@ export function snapshotMaterials(materials: Iterable<Material>): AuthoredMateri
     for (const name of new Set([...SNAPSHOT_PARAMS, ...params.keys()])) {
       if (params.has(name)) values[name] = params.get(name);
     }
+    authoredFog.set(values, material.fog);
     snapshot.set(`${material.name ?? ""}#${index}`, values);
     index += 1;
   }
@@ -285,6 +291,8 @@ export function applyMaterialOverrides(
     const resolved = mergeOverride(material.name ?? "", overrides);
     // Program features written outside the authored key set are cleared explicitly.
     setMaterialRimParameters(material, resolved?.rim);
+    const fog = resolved?.fog ?? authoredFog.get(authored);
+    if (fog !== undefined && !material.disposed && material.fog !== fog) material.setFog(fog);
     setMaterialFlatShading(material, resolved?.flatShading === true);
     if (!material.disposed) setMaterialWireframe(material, resolved?.wireframe === true);
     applyMaterialStandardSlots(material, resolved?.standardSlots); // r187 parity (s08), written and cleared like the rim
@@ -424,6 +432,7 @@ export function lowerModelMaterialOverrides(
     throw new RangeError("iridescenceIOR must be finite and at least 1");
   }
   const surface: TypedGLBActorMaterialOverride = {
+    ...(spec?.fog !== undefined && authored("fog") ? { fog: spec.fog } : {}),
     ...(spec?.roughness !== undefined && authored("roughness") ? { roughness: spec.roughness } : {}),
     ...(metallic !== undefined && authored("metallic") && authored("metalness") ? { metallic } : {}),
     ...(spec?.clearcoat !== undefined && authored("clearcoat") ? { clearcoat: spec.clearcoat } : {}),
@@ -472,6 +481,7 @@ export function lowerModelMaterialOverrides(
       ...(override.iridescence !== undefined ? { iridescence: override.iridescence } : {}),
       ...(override.sheen !== undefined || override.sheenColor !== undefined ? { sheenColor: lowerSheenColor(override.sheen, override.sheenColor) } : {}),
       ...(override.sheenRoughness !== undefined ? { sheenRoughness: override.sheenRoughness } : {}),
+      ...(override.fog !== undefined ? { fog: override.fog } : {}),
       ...(override.flatShading !== undefined ? { flatShading: override.flatShading === true } : {}),
       ...(override.wireframe !== undefined ? { wireframe: override.wireframe === true } : {})
     });

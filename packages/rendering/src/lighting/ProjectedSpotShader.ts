@@ -86,3 +86,50 @@ vec3 a3dProjectedSpotImage(highp sampler2D source, vec3 lightToPoint, vec3 light
   return textureLod(source, uv, 0.0).rgb;
 }
 `;
+
+/** Statically named samplers keep divergent branches legal in GLSL ES 3.00. */
+export function projectorSuffixes(features: Readonly<Record<string, unknown>>): string[] {
+  const enabled = features["a3d.projectedSpot"];
+  const count = features["a3d.projectedSpotCount"] ?? 1;
+  if (enabled === undefined && features["a3d.projectedSpotCount"] === undefined) return [];
+  if (enabled !== true || typeof count !== "number" || !Number.isInteger(count) || count < 1 || count > 8) {
+    throw new Error("GENERATED_PROJECTED_SPOT_UNSUPPORTED");
+  }
+  return Array.from({ length: count }, (_, i) => i === 0 ? "" : String(i));
+}
+
+export function projectorDeclarationsGLSL(suffixes: readonly string[]): string {
+  return suffixes.map((suffix) => `
+uniform float u_projectedSpotEnabled${suffix};
+uniform float u_projectedSpotIndex${suffix};
+uniform highp sampler2D u_projectedSpotMap${suffix};
+uniform vec2 u_projectedSpotOffset${suffix};
+uniform vec2 u_projectedSpotScale${suffix};
+uniform float u_projectedSpotRotation${suffix};`).join("\n");
+}
+
+export function projectorEvaluationGLSL(suffixes: readonly string[], index: string, position: string,
+  direction: string, spot: string, world: string, target: string): string {
+  return suffixes.map((suffix) => `
+    if (u_projectedSpotEnabled${suffix} > 0.5 && ${index} == int(u_projectedSpotIndex${suffix}) && ${direction}.w > 1.5 && ${direction}.w < 2.5) {
+      ${target} *= a3dProjectedSpotImage(u_projectedSpotMap${suffix}, ${world} - ${position}.xyz, ${direction}.xyz, ${spot}.x, u_projectedSpotOffset${suffix}, u_projectedSpotScale${suffix}, u_projectedSpotRotation${suffix});
+    }`).join("\n");
+}
+
+export const PROJECTED_SPOT_WGSL = /* wgsl */ `
+fn a3dProjectedSpotImage(source: texture_2d<f32>, linearSampler: sampler, delta: vec3f,
+                         axis: vec3f, angle: f32, offsetScale: vec4f, rotation: f32) -> vec3f {
+  let forward = normalize(axis);
+  let reference = select(vec3f(0.0, 0.0, 1.0), vec3f(0.0, 1.0, 0.0), abs(forward.y) < 0.99);
+  let right = normalize(cross(forward, reference));
+  let up = cross(right, forward);
+  let z = dot(delta, forward);
+  if (!(z > 0.0)) { return vec3f(0.0); }
+  let q = vec2f(dot(delta, right), -dot(delta, up)) / (2.0 * tan(angle) * z);
+  let c = cos(rotation);
+  let s = sin(rotation);
+  let uv = vec2f(0.5) + vec2f(c * q.x - s * q.y, s * q.x + c * q.y) * offsetScale.zw + offsetScale.xy;
+  if (!all(uv >= vec2f(0.0)) || !all(uv <= vec2f(1.0))) { return vec3f(0.0); }
+  return textureSampleLevel(source, linearSampler, uv, 0.0).rgb;
+}
+`;

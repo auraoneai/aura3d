@@ -1,3 +1,4 @@
+import { ViewClear } from "./webgpu/ViewClear";
 import { FIRST_SHARED_UNIFORM } from "./UniformsGroup";
 import { MATERIAL_NOISE_WGSL } from "./output/materialOutput";
 import { registerFrameTimer, retireFrameTimer } from "./webgpu/FrameTimestamps";
@@ -1206,6 +1207,14 @@ function nativeAmbientOcclusionFormat(format: string): "rgba8" | "rgba16f" | "rg
   throw new RenderDeviceError("Native WebGPU ambient occlusion requires an rgba8, rgba16f or rgba32f color source", "WEBGPU_POSTPROCESS_UNSUPPORTED", { format });
 }
 
+function renderTargetTexels(descriptor: RenderTargetDescriptor): number {
+  let count = 0;
+  for (let level = 0; level < (descriptor.mipLevelCount ?? 1); level++) {
+    count += Math.max(1, Math.floor(descriptor.width / 2 ** level)) * Math.max(1, Math.floor(descriptor.height / 2 ** level));
+  }
+  return count;
+}
+
 class WebGPURenderTarget implements RenderTarget {
   public disposed = false;
   private disposing = false;
@@ -1216,21 +1225,38 @@ class WebGPURenderTarget implements RenderTarget {
   private allColors?: readonly Texture[];
   get colorTextures(): readonly Texture[] | undefined { return this.allColors; }
   private needsClear = true;
-  public nativeMipsReady = false;
-  /** A full copy can initialize one level without generating the entire chain. */
-  private copiedMips = 0;
-  requireMip(mipLevel: number): void {
-    if (mipLevel && (this.nativeNeedsClear || (!this.nativeMipsReady && !(this.copiedMips & (1 << mipLevel))))) {
+  /** Mips are initialized independently for each attachment and layer. */
+  private copiedMips?: Map<Texture, number>;
+  private completeChain = false;
+  layerParent?: WebGPURenderTarget;
+  mipsReady(texture: Texture): boolean {
+    const layers = (this.layerParent ?? this).layerTargets;
+    return layers?.length ? layers.every(layer => (layer as WebGPURenderTarget).chainReady(texture)) : this.chainReady(texture);
+  }
+  private chainReady(texture: Texture): boolean {
+    return !this.nativeNeedsClear && (this.completeChain || this.copiedMips?.get(texture) === (1 << texture.mipLevelCount) - 2);
+  }
+  requireMip(mipLevel: number, texture: Texture): void {
+    if (mipLevel && (this.nativeNeedsClear || (!this.completeChain && !((this.copiedMips?.get(texture) ?? 0) & (1 << mipLevel))))) {
       throw new RenderDeviceError("Generate or fill the render-target mip before reading it", "WEBGPU_RENDER_TARGET_MIPS_UNAVAILABLE", { mipLevel });
     }
   }
-  recordColorCopy(mipLevel: number): void {
-    if (!mipLevel) this.nativeNeedsClear = false;
-    else {
-      this.copiedMips |= 1 << mipLevel;
-      if (this.copiedMips === (1 << this.colorTexture.mipLevelCount) - 2) this.nativeMipsReady = true;
+  recordColorCopy(mipLevel: number, texture: Texture): void {
+    if (!mipLevel) {
+      this.needsClear = false;
+      if (this.completeChain) {
+        this.completeChain = false;
+        for (const other of this.extraColors.map(color => color.texture).concat(this.colorTexture)) {
+          if (other !== texture) (this.copiedMips ??= new Map()).set(other, (1 << other.mipLevelCount) - 2);
+        }
+      }
+      this.copiedMips?.delete(texture);
+    } else {
+      this.copiedMips ??= new Map();
+      this.copiedMips.set(texture, (this.copiedMips.get(texture) ?? 0) | (1 << mipLevel));
     }
   }
+  markMipsGenerated(): void { this.completeChain = true; }
   /** True when the depth attachment is render-only (`transientDepth: true`), never sampled by downstream passes. */
   public transientDepth = false;
   /** Tracks TBDR MSAA tile discard across sub-passes within a single clear cycle. */
@@ -1247,8 +1273,8 @@ class WebGPURenderTarget implements RenderTarget {
     }
     this.needsClear = value;
     if (this.colorTexture.mipLevelCount > 1) {
-      this.nativeMipsReady = false;
-      this.copiedMips = 0;
+      this.completeChain = false;
+      this.copiedMips?.clear();
     }
   }
   public nativeClearColor: readonly [number, number, number, number] = [0, 0, 0, 1];
@@ -1455,6 +1481,9 @@ function phasedNativeCleanup(resource: { destroy(): void }, bookkeeping: readonl
 }
 
 export class WebGPUDevice implements RenderDevice {
+  get maxShadowAtlasSize(): number {
+    return Math.min(this.device.limits?.maxTextureDimension2D ?? 4096, this.options.textureBudgetPolicy?.maxDimension ?? this.options.textureBudgetPolicy?.maxTextureSize ?? Infinity);
+  }
   readonly #stopCustomPassPreparer: () => void;
   public readonly kind = "webgpu";
   public readonly info: RenderDeviceInfo;
@@ -1633,6 +1662,8 @@ export class WebGPUDevice implements RenderDevice {
   private forwardPassProfiler: { observer: WebGPUForwardPassProfiler; drawLabel: string } | null = null;
   private forwardPassProfiledThisFrame = false;
   private drawCalls = 0;
+  private loadCanvas = false;
+  private viewClear?: ViewClear;
   private viewportWidth = 0;
   private viewportHeight = 0;
   private canvasTargetGeneration = 0;
@@ -3168,7 +3199,7 @@ export class WebGPUDevice implements RenderDevice {
     const identity = transferView(target, "color", options.attachment ?? 0, options.mipLevel);
     const info = textureFormatInfo(identity.format);
     if (!info) throw new RenderDeviceError("Readback requires a color attachment", "INVALID_RESOURCE_READBACK", { format: identity.format });
-    target.requireMip(identity.mipLevel);
+    target.requireMip(identity.mipLevel, identity.texture);
     if (target.layerTargets?.length) {
       throw new RenderDeviceError("Select a concrete render-target layer before readback", "INVALID_RESOURCE_READBACK");
     }
@@ -3189,7 +3220,7 @@ export class WebGPUDevice implements RenderDevice {
     this.assertOutsideMrtSubmission();
     this.assertOutsideGaussianSplatDraw();
     this.requireRenderTarget(target);
-    target.requireMip(identity.mipLevel);
+    target.requireMip(identity.mipLevel, identity.texture);
     this.flushNativeRenderTargetClear(target);
     const bytesPerRow = alignTo(width * info.bytesPerPixel, 256);
     // Readback rectangles are bottom-left; WebGPU copies are top-left. Rows are flipped back on decode.
@@ -3653,9 +3684,7 @@ export class WebGPUDevice implements RenderDevice {
       : nativeFormatOverride === "rg32float"
         ? 8
         : bytesPerPixel(descriptor.format ?? "rgba8");
-    let colorBytes = 0;
-    for (let level = 0; level < requestedMipCount; level += 1) colorBytes += Math.max(1, Math.floor(descriptor.width / 2 ** level))
-      * Math.max(1, Math.floor(descriptor.height / 2 ** level)) * formatBytes;
+    const colorBytes = renderTargetTexels(descriptor) * formatBytes;
     // Account for the sampled resolve and the distinct multisampled color
     // attachment separately. Depth storage is implementation-defined and is
     // modeled as four bytes per sample.
@@ -3820,8 +3849,9 @@ export class WebGPUDevice implements RenderDevice {
     validateRenderTargetDescriptor(descriptor);
     const dimension = (descriptor.dimension ?? "2d") as "2d" | "cube" | "2d-array" | "3d";
     const depthOnly = descriptor.depthOnly === true, volume = dimension === "3d";
-    if ((descriptor.sampleCount ?? 1) !== 1 || (descriptor.mipLevelCount ?? 1) !== 1) {
-      throw new RenderDeviceError("WebGPU layered render targets must be single-sample with one mip", "UNSUPPORTED_RENDER_TARGET_FEATURE", { label: descriptor.label, dimension });
+    const mipLevelCount = descriptor.mipLevelCount ?? 1;
+    if ((descriptor.sampleCount ?? 1) !== 1 || (depthOnly && mipLevelCount !== 1)) {
+      throw new RenderDeviceError("WebGPU layered render targets must be single-sample and depth-only targets require one mip", "UNSUPPORTED_RENDER_TARGET_FEATURE", { label: descriptor.label, dimension });
     }
     if (!this.device.createTexture) throw new RenderDeviceError("WebGPU layered render targets require native textures", "UNSUPPORTED_RENDER_TARGET_FEATURE", { label: descriptor.label });
     const layerCount = dimension === "cube" ? 6 : descriptor.layers ?? 1;
@@ -3829,7 +3859,7 @@ export class WebGPUDevice implements RenderDevice {
     const format = descriptor.format ?? "rgba8";
     const hasDepth = descriptor.depth !== false;
     const depthSelection = this.selectDepthFormat(descriptor);
-    const colorBytes = depthOnly ? 0 : descriptor.width * descriptor.height * bytesPerPixel(format) * layerCount;
+    const colorBytes = depthOnly ? 0 : renderTargetTexels(descriptor) * bytesPerPixel(format) * layerCount;
     const depthBytes = hasDepth ? descriptor.width * descriptor.height * 4 * layerCount : 0;
     if (![colorBytes, depthBytes].every(Number.isSafeInteger)) throw new TextureBudgetExceededError("Render target exceeds safe texture byte accounting.");
     const policy = this.options.textureBudgetPolicy;
@@ -3842,7 +3872,7 @@ export class WebGPUDevice implements RenderDevice {
     try {
       if (depthOnly) { releaseColor(); colorRegistered = true; } else {
         nativeTexture = this.device.createTexture({
-          label, size: [descriptor.width, descriptor.height, layerCount], format: webgpuTextureFormat(format),
+          label, size: [descriptor.width, descriptor.height, layerCount], format: webgpuTextureFormat(format), mipLevelCount,
           ...(volume ? { dimension: "3d" as const } : {}),
           usage: TEXTURE_USAGE.RENDER_ATTACHMENT | TEXTURE_USAGE.COPY_SRC | TEXTURE_USAGE.COPY_DST | TEXTURE_USAGE.TEXTURE_BINDING
         });
@@ -3867,7 +3897,7 @@ export class WebGPUDevice implements RenderDevice {
       const colorTexture = depthOnly
         ? new Texture({ width: descriptor.width, height: descriptor.height, format: "rgba8", label: `${label}-colorless`, dimension,
           ...(dimension === "2d-array" ? { layers: layerCount } : {}), renderAttachment: true })
-        : new Texture({ width: descriptor.width, height: descriptor.height, format, label: descriptor.label ?? "render-target-color", dimension,
+        : new Texture({ width: descriptor.width, height: descriptor.height, format, mipLevelCount, label: descriptor.label ?? "render-target-color", dimension,
           ...(dimension === "2d-array" ? { layers: layerCount } : volume ? { depth: layerCount } : {}), renderAttachment: true,
           ...(format === "rgba8-srgb" ? { colorSpace: "srgb" as const } : {}) });
       const depthTexture = hasDepth
@@ -3920,7 +3950,7 @@ export class WebGPUDevice implements RenderDevice {
         // WebGPU zero-initializes textures; each layer clears through its own view.
         target.nativeNeedsClear = false;
         children.forEach((child, layer) => {
-          child.layers = 1; child.attachmentLayer = layer;
+          child.layers = 1; child.attachmentLayer = layer; child.layerParent = target;
           if (volume) child.nativeDepthSlice = layer;
         });
         target.layerTargets = Object.freeze([...children]);
@@ -3959,8 +3989,10 @@ export class WebGPUDevice implements RenderDevice {
     if (sampleCount !== 1 && sampleCount !== 4) {
       throw new RenderDeviceError("WebGPU render-target sampleCount must be 1 or 4.", "INVALID_RENDER_TARGET_SAMPLE_COUNT", { sampleCount });
     }
-    if ((descriptor.mipLevelCount ?? 1) !== 1) {
-      throw new RenderDeviceError("WebGPU MRT currently requires one mip level", "WEBGPU_MRT_CONFIGURATION_UNSUPPORTED");
+    validateRenderTargetDescriptor(descriptor);
+    const mipLevelCount = descriptor.mipLevelCount ?? 1;
+    if (sampleCount > 1 && mipLevelCount !== 1) {
+      throw new RenderDeviceError("Multisampled WebGPU MRT requires one mip level", "WEBGPU_MRT_CONFIGURATION_UNSUPPORTED");
     }
     if (sampleCount > 1 && descriptor.depth === "texture") {
       throw new RenderDeviceError("WebGPU multisampled targets cannot resolve depth into a sampleable texture.", "MULTISAMPLE_DEPTH_RESOLVE_UNSUPPORTED", { sampleCount, label: descriptor.label });
@@ -3998,7 +4030,7 @@ export class WebGPUDevice implements RenderDevice {
     try {
       for (let index = 1; index < formats.length; index += 1) {
         const format = formats[index]!;
-        const size = descriptor.width * descriptor.height * bytesPerPixel(format);
+        const size = renderTargetTexels(descriptor) * bytesPerPixel(format);
         if (!Number.isSafeInteger(size)) throw new TextureBudgetExceededError("Render target exceeds safe texture byte accounting.");
         const release = reserveTextureBudget(size, limit, this);
         let native: WebGPUTextureLike | undefined;
@@ -4006,11 +4038,11 @@ export class WebGPUDevice implements RenderDevice {
         let releaseMultisample: () => void = () => {};
         try {
           native = this.device.createTexture({ label: `${label}-color-${index}`, size: [descriptor.width, descriptor.height],
-            format: webgpuTextureFormat(format), usage: TEXTURE_USAGE.RENDER_ATTACHMENT | TEXTURE_USAGE.COPY_SRC | TEXTURE_USAGE.COPY_DST | TEXTURE_USAGE.TEXTURE_BINDING });
+            format: webgpuTextureFormat(format), mipLevelCount, usage: TEXTURE_USAGE.RENDER_ATTACHMENT | TEXTURE_USAGE.COPY_SRC | TEXTURE_USAGE.COPY_DST | TEXTURE_USAGE.TEXTURE_BINDING });
           if (pending.some((color) => color.native === native || color.multisampleNative === native) || this.resourceInterop.owns(native)) {
             throw new RenderDeviceError("WebGPU MRT attachments must have distinct native textures", "WEBGPU_MRT_ATTACHMENT_ALIAS");
           }
-          const view = native.createView();
+          const view = native.createView(mipLevelCount > 1 ? { baseMipLevel: 0, mipLevelCount: 1 } : undefined);
           if (view === null || view === undefined) throw new RenderDeviceError("WebGPU MRT texture view is unavailable", "WEBGPU_MRT_UNAVAILABLE");
           let multisampleView: unknown | null = null;
           if (sampleCount > 1) {
@@ -4027,9 +4059,9 @@ export class WebGPUDevice implements RenderDevice {
             multisampleView = multisampleNative.createView();
             if (multisampleView === null || multisampleView === undefined) throw new RenderDeviceError("WebGPU MRT multisample texture view is unavailable", "WEBGPU_MRT_UNAVAILABLE");
           }
-          const texture = new Texture({ width: descriptor.width, height: descriptor.height, format, renderAttachment: true, label: `${label}-color-${index}`,
+          const texture = new Texture({ width: descriptor.width, height: descriptor.height, format, mipLevelCount, renderAttachment: true, label: `${label}-color-${index}`,
             ...(format === "rgba8-srgb" ? { colorSpace: "srgb" as const } : {}) });
-          pending.push({ texture, native, view, sampledView: view, multisampleNative: multisampleNative ?? null, multisampleView,
+          pending.push({ texture, native, view, sampledView: mipLevelCount > 1 ? native.createView() : view, multisampleNative: multisampleNative ?? null, multisampleView,
             release, releaseMultisample, registered: false, multisampleRegistered: false });
         } catch (error) {
           const priorOwns = (candidate: WebGPUTextureLike): boolean => pending.some((color) => color.native === candidate || color.multisampleNative === candidate)
@@ -4365,25 +4397,40 @@ export class WebGPUDevice implements RenderDevice {
     const owned = this.requireRenderTarget(target), texture = owned.nativeTexture;
     if (owned.colorTexture.mipLevelCount === 1) return;
     if (owned.sampleCount !== 1 || !texture || !owned.nativeView) throw new RenderDeviceError("WebGPU mip generation requires a live single-sample target", "WEBGPU_RENDER_TARGET_MIPS_UNAVAILABLE");
-    if (owned.colorTexture.format === "rgba32f" && !this.device.features?.has("float32-filterable")) {
-      throw new RenderDeviceError("WebGPU rgba32f mip generation requires float32-filterable", "WEBGPU_FLOAT32_FILTERABLE_REQUIRED");
+    if (owned.layerTargets?.length) {
+      const children = owned.layerTargets.map(layer => this.requireRenderTarget(layer));
+      for (const child of children) this.generateRenderTargetMipmaps(child);
+      return;
     }
-    if (!["rgba8", "rgba16f", "rgba32f"].includes(owned.colorTexture.format) && !webgpuRenderTargetFormatSupport(owned.colorTexture.format, this.device.features).filterable) {
-      throw new RenderDeviceError("Render-target mipmaps require a filterable color format", "RENDER_TARGET_MIPMAP_UNSUPPORTED", { format: owned.colorTexture.format });
+    const colors = owned.colorTextures ?? [owned.colorTexture];
+    for (const { format } of colors) {
+      if (format === "rgba32f" && !this.device.features?.has("float32-filterable")) {
+        throw new RenderDeviceError("WebGPU rgba32f mip generation requires float32-filterable", "WEBGPU_FLOAT32_FILTERABLE_REQUIRED");
+      }
+      if (!["rgba8", "rgba16f", "rgba32f"].includes(format) && !webgpuRenderTargetFormatSupport(format, this.device.features).filterable) {
+        throw new RenderDeviceError("Render-target mipmaps require a filterable color format", "RENDER_TARGET_MIPMAP_UNSUPPORTED", { format });
+      }
     }
     this.flushNativeRenderTargetClear(owned);
     if (owned.nativeNeedsClear) throw new RenderDeviceError("WebGPU mip source could not be initialized", "WEBGPU_RENDER_TARGET_MIPS_UNAVAILABLE");
-    this.resourceInterop.assertUsable(texture);
-    for (let level = 1; level < owned.colorTexture.mipLevelCount; level += 1) {
-      const width = Math.max(1, Math.floor(owned.width / 2 ** level));
-      const height = Math.max(1, Math.floor(owned.height / 2 ** level));
-      this.runWebGPUFullscreenPass({ label: "webgpu-render-target-mip", uniformTag: `webgpu-render-target-mip:${level}`, fragment: WEBGPU_MIP_AREA_FRAGMENT, entryPoint: "fs_mip",
-        uniforms: new Float32Array([width, height, 0, 0]), textureLoadBindings: true,
-        views: [this.cachedTextureView(texture, `mip:${level - 1}:1`, { baseMipLevel: level - 1, mipLevelCount: 1 })],
-        target: owned, targetViewOverride: this.cachedTextureView(texture, `mip:${level}:1`, { baseMipLevel: level, mipLevelCount: 1 }), reuseUniforms: true,
-        accesses: [{ resource: texture, mode: "readwrite" }] });
+    for (const color of colors) {
+      const native = owned.nativeColorFor(color)!;
+      this.resourceInterop.assertUsable(native);
+      const layer = owned.attachmentLayer;
+      const view = (level: number) => this.cachedTextureView(native, `mip:${level}:1:${layer ?? "2d"}`, {
+        baseMipLevel: level, mipLevelCount: 1,
+        ...(layer === undefined ? {} : { dimension: "2d" as const, baseArrayLayer: layer, arrayLayerCount: 1 })
+      });
+      for (let level = 1; level < color.mipLevelCount; level += 1) {
+        const width = Math.max(1, Math.floor(owned.width / 2 ** level));
+        const height = Math.max(1, Math.floor(owned.height / 2 ** level));
+        this.runWebGPUFullscreenPass({ label: "webgpu-render-target-mip", uniformTag: `webgpu-render-target-mip:${level}`, fragment: WEBGPU_MIP_AREA_FRAGMENT, entryPoint: "fs_mip",
+          uniforms: new Float32Array([width, height, 0, 0]), textureLoadBindings: true,
+          views: [view(level - 1)], target: owned, targetViewOverride: view(level), mipAttachment: color, reuseUniforms: true,
+          accesses: [{ resource: native, mode: "readwrite" }] });
+      }
     }
-    owned.nativeMipsReady = true;
+    owned.markMipsGenerated();
   }
 
   getRenderTarget(): RenderTarget | null { return this.activeRenderTarget; }
@@ -5070,9 +5117,9 @@ export class WebGPUDevice implements RenderDevice {
     if (read.texture.disposed || write.texture.disposed || !sourceNative || !destinationNative || !this.device.createCommandEncoder) {
       throw new RenderDeviceError("WebGPU target copy requires live native color textures", "WEBGPU_COPY_UNAVAILABLE");
     }
-    source.requireMip(read.mipLevel);
+    source.requireMip(read.mipLevel, read.texture);
     // A partial update must preserve the untouched texels of an existing image.
-    if (width !== write.width || height !== write.height) destination.requireMip(write.mipLevel);
+    if (width !== write.width || height !== write.height) destination.requireMip(write.mipLevel, write.texture);
     this.resourceInterop.assertUsable(sourceNative);
     this.resourceInterop.assertUsable(destinationNative);
     if (source.nativeNeedsClear) this.flushNativeRenderTargetClear(source);
@@ -5089,7 +5136,7 @@ export class WebGPUDevice implements RenderDevice {
     );
     this.submitMrtAware([encoder.finish()], [{ resource: sourceNative, mode: "read" }, { resource: destinationNative, mode: "write" }],
       source.nativeExtraColors.length > 0 || destination.nativeExtraColors.length > 0);
-    destination.recordColorCopy(write.mipLevel);
+    destination.recordColorCopy(write.mipLevel, write.texture);
     this.nativeSubmissions += 1;
     const fence = this.device.queue.onSubmittedWorkDone?.();
     if (fence && typeof (fence as Promise<void>).then === "function") await fence;
@@ -5187,6 +5234,7 @@ export class WebGPUDevice implements RenderDevice {
       this.nativeFrameEpoch += 1;
       this.forwardPassProfiledThisFrame = false;
       this.drawCalls = 0;
+      this.loadCanvas = false;
       this.lastError = null;
       if (this.viewportWidth !== width || this.viewportHeight !== height) this.canvasTargetGeneration += 1;
       this.viewportWidth = width;
@@ -5283,6 +5331,30 @@ export class WebGPUDevice implements RenderDevice {
       throw new RenderDeviceError("Transmission viewport lies outside its capture target", "WEBGPU_TRANSMISSION_VIEWPORT_INVALID");
     }
     return [rect.x / width, rect.y / height, rect.width / width, rect.height / height];
+  }
+
+  resetFrameView(): void {
+    this.viewportOverride = null;
+    this.scissorOverride = null;
+    this.scissorTestOn = false;
+    this.viewStateTarget = null;
+  }
+
+  clearView(color: readonly [number, number, number, number], ops: import("./RenderDevice").ViewLoadOps): void {
+    this.assertFrame();
+    this.assertOutsideMrtSubmission();
+    this.assertOutsideGaussianSplatDraw();
+    const target = this.activeRenderTarget;
+    if (target) {
+      // Submit an earlier deferred clear before loading the surface.
+      if (target.nativeNeedsClear) this.flushNativeRenderTargetClear(target);
+      if (target.nativeNeedsClear) throw new RenderDeviceError("View target cannot be loaded", "WEBGPU_TARGET_CLEAR_UNAVAILABLE");
+      target.multiPassMsaaHint = true;
+    } else {
+      this.loadCanvas = true;
+    }
+    const depth = Boolean(target ? target.nativeDepthView : this.canvasDepthView);
+    (this.viewClear ??= new ViewClear()).draw(this, color, ops, depth, depth && this.activeDepthStencilFormat().includes("stencil"));
   }
 
   clear(color: readonly [number, number, number, number]): void {
@@ -8397,6 +8469,7 @@ export class WebGPUDevice implements RenderDevice {
     readonly target: RenderTarget | null;
     /** Internal one-mip attachment view for a mipmapped target. */
     readonly targetViewOverride?: unknown;
+    readonly mipAttachment?: Texture;
     readonly nativeEffectBindings?: boolean;
     readonly exposureBindings?: boolean;
     /** Explicit layout: uniforms at 0, 1-4 `unfilterable-float` textures from binding 2, no sampler. */
@@ -8416,7 +8489,7 @@ export class WebGPUDevice implements RenderDevice {
     // every other pass submits the open batch first and its own encoder at once, as before.
     this.assertUsableKeepingDrawBatch();
     const target = args.target ? this.requireRenderTarget(args.target) : null;
-    if (target?.nativeExtraColors.length && !args.multipleOutputs) throw new RenderDeviceError("This post pass supports only a single color attachment", "WEBGPU_MRT_SURFACE_UNSUPPORTED");
+    if (target?.nativeExtraColors.length && !args.multipleOutputs && !args.mipAttachment) throw new RenderDeviceError("This post pass supports only a single color attachment", "WEBGPU_MRT_SURFACE_UNSUPPORTED");
     const extraColors = args.multipleOutputs && target ? target.nativeExtraColors : [];
     const extraFormats = extraColors.map((entry) => webgpuTextureFormat(entry.texture.format));
     const targetView = args.targetViewOverride ?? (target ? target.nativeView : this.xrOutput?.view ?? this.canvasContext?.getCurrentTexture().createView());
@@ -8452,7 +8525,8 @@ export class WebGPUDevice implements RenderDevice {
     if (!batched && this.#drawBatch && !this.#drawBatchDrawActive && !this.#drawBatchRecording) this.flushDrawBatch();
     if (scopedErrors) scopeDevice.pushErrorScope?.("validation");
     try {
-      const format = target ? (target.nativeColorFormat ?? webgpuTextureFormat(target.colorTexture.format)) : this.presentationFormat;
+      const format = args.mipAttachment && args.mipAttachment !== target?.colorTexture ? webgpuTextureFormat(args.mipAttachment.format)
+        : target ? (target.nativeColorFormat ?? webgpuTextureFormat(target.colorTexture.format)) : this.presentationFormat;
       // Bind convention and source count change the pipeline layout.
       const cacheKey = `${args.label}:${args.entryPoint}:${format}:${args.exposureBindings ? `exposure:${args.views.length}` : args.textureLoadBindings ? `load:${args.views.length}:${(args.multisampledDepthViews ?? []).join(",")}` : args.nativeEffectBindings ? "effect" : "sampled"}:${extraFormats.join(",")}:${args.fragment}`;
       let pipeline = this.webgpuPostPipelines.get(cacheKey);
@@ -8628,6 +8702,8 @@ export class WebGPUDevice implements RenderDevice {
       try { this.flushDrawBatch(); } catch { /* Disposal proceeds; the batch's resources are retired with the device. */ }
     }
     this.#drawBatch = null;
+    this.viewClear?.dispose();
+    this.viewClear = undefined;
     const retry = this.disposed;
     if (retry && !this.hasPendingNativeDisposal()) {
       // A completed cleanup may have reported an error, or a later confirmed
@@ -10327,7 +10403,7 @@ export class WebGPUDevice implements RenderDevice {
     }
     const streams = this.nativeVertexStreams(command, shader);
     const morphPacket = shader.nativeUniformLayout === "generated-morph-unlit" ? this.prepareNativeMorphUniforms(command) : undefined;
-    const shouldClear = this.activeRenderTarget ? this.activeRenderTarget.nativeNeedsClear : this.drawCalls === 0;
+    const shouldClear = this.activeRenderTarget ? this.activeRenderTarget.nativeNeedsClear : !this.loadCanvas && this.drawCalls === 0;
     const depthView = this.gaussianSplatBorrowedDepth?.nativeDepthView ?? (this.activeRenderTarget ? this.activeRenderTarget.nativeDepthView : this.canvasDepthView);
     // Standard-sense states follow the renderer-selected frame convention.
     const state: RenderCommandState = resolveDepthDrawState(command.renderState ?? { depthTest: true, depthWrite: true, cullMode: "none", blend: false, depthCompare: "less-equal" }, this.depthConvention);
@@ -10437,10 +10513,10 @@ export class WebGPUDevice implements RenderDevice {
         const pixels = texture.data;
         const cachedAtlas = validatedPhotometricAtlases.get(pixels);
         const sameAtlasPacket = cachedAtlas !== undefined && cachedAtlas.width === texture.width && cachedAtlas.height === texture.height
-          && cachedAtlas.offsets.every((v, idx) => Object.is(v, packet.offsets[idx]))
+          && cachedAtlas.offsets.length === packet.offsets.length && cachedAtlas.offsets.every((v, idx) => Object.is(v, packet.offsets[idx]))
           && cachedAtlas.meta.every((v, idx) => Object.is(v, packet.meta[idx]));
         if (!sameAtlasPacket) {
-          for (let slot = 0; slot < 16; slot += 1) {
+          for (let slot = 0; slot < packet.offsets.length / 4; slot += 1) {
             const base = slot * 4, count = packet.offsets[base + 3]!;
             if (count === 0) continue;
             const vOffset = packet.offsets[base]!, hOffset = packet.offsets[base + 1]!, cOffset = packet.offsets[base + 2]!;
@@ -11803,7 +11879,7 @@ export class WebGPUDevice implements RenderDevice {
       if (target.nativeNeedsClear) throw new RenderDeviceError("Render-target clear could not be submitted before texture access", "WEBGPU_TARGET_CLEAR_UNAVAILABLE", { label: texture.label });
     }
     if (target.disposed || texture.disposed) throw new RenderDeviceError("Render target was disposed while preparing its texture", "DISPOSED_RESOURCE", { label: texture.label });
-    if (target.colorTexture === texture && texture.mipLevelCount > 1 && !target.nativeMipsReady &&
+    if (texture.mipLevelCount > 1 && !target.mipsReady(texture) &&
       !(mips?.baseMipLevel === 0 && mips.mipLevelCount === 1)) {
       throw new RenderDeviceError("Render-target mip chain has not been generated", "WEBGPU_RENDER_TARGET_MIPS_UNAVAILABLE", { label: texture.label });
     }
@@ -11885,7 +11961,7 @@ export class WebGPUDevice implements RenderDevice {
       const target = [...this.renderTargets].find((candidate) => !candidate.disposed && (candidate.nativeColorFor(texture) !== undefined || candidate.depthTexture === texture || candidate.multisampledDepthTexture === texture));
       const native = target?.nativeColorFor(texture) ?? target?.nativeDepthTexture;
       if (!native) throw new RenderDeviceError("Render-target texture is unavailable", "WEBGPU_TEXTURE_UNAVAILABLE", { label: texture.label });
-      if (target?.colorTexture === texture && texture.mipLevelCount > 1 && !target.nativeMipsReady) throw new RenderDeviceError("Render-target mip chain has not been generated", "WEBGPU_RENDER_TARGET_MIPS_UNAVAILABLE", { label: texture.label });
+      if (target && texture.mipLevelCount > 1 && !target.mipsReady(texture)) throw new RenderDeviceError("Render-target mip chain has not been generated", "WEBGPU_RENDER_TARGET_MIPS_UNAVAILABLE", { label: texture.label });
       this.resourceInterop.assertUsable(native);
       return native;
     }

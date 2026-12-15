@@ -218,6 +218,8 @@ export interface ShadowSystemConfig {
   readonly bias: number;
   /** World-space normal offset = 1.5 × texel world size. */
   readonly normalBias: number;
+  readonly normalBiasUnits?: "texel" | "world";
+  readonly autoBias?: boolean;
   readonly sceneRadius: number;
   /** PCF tap-count cap (PRD-2 WP-3): 32 keeps the authored kernel, 16 / 8 reduce it. Undefined = `resolveShadowPcfTapTier` default. */
   readonly pcfTapTier?: ShadowPcfTapTier;
@@ -369,11 +371,11 @@ export function sceneShadowRadius(snapshot: AuraSceneSnapshot): number {
  * Flag-path shadow config (PRD-02 §6.4): strength 1.0 for every category,
  * size from the C-27 tier (`QUALITY_TIERS[tier].shadow`), "auto" cascades
  * (1 when scene radius ≤ 15 m), maxDistance = min(camera.far, 150),
- * lambda 0.75, bias 0, normalBias = 1.5 × texelWorld.
+ * lambda 0.75, bias 0, normalBias = 1.5 texels.
  */
 export function resolveShadowSystemConfig(
   snapshot: AuraSceneSnapshot,
-  descriptors: readonly { readonly kind?: string; readonly shadowRequested: boolean; readonly shadowDisabled?: boolean; readonly shadowOptions?: { readonly cascades?: number | "auto"; readonly maxDistance?: number; readonly splitLambda?: number; readonly blend?: number; readonly mapSize?: number; readonly filter?: "hard" | "pcf" | "pcss" | "vsm"; readonly blurSamples?: number; readonly varianceFloor?: number; readonly lightBleedReduction?: number; readonly bias?: number; readonly normalBias?: number; readonly softness?: number; readonly fit?: unknown; readonly contactHardening?: unknown; readonly lightSize?: unknown } }[],
+  descriptors: readonly { readonly kind?: string; readonly shadowRequested: boolean; readonly shadowDisabled?: boolean; readonly shadowOptions?: { readonly cascades?: number | "auto"; readonly maxDistance?: number; readonly splitLambda?: number; readonly blend?: number; readonly mapSize?: number | readonly [number, number]; readonly intensity?: number; readonly normalBiasUnits?: "texel" | "world"; readonly filter?: "hard" | "pcf" | "pcss" | "vsm"; readonly blurSamples?: number; readonly varianceFloor?: number; readonly lightBleedReduction?: number; readonly bias?: number; readonly normalBias?: number; readonly softness?: number; readonly fit?: unknown; readonly contactHardening?: unknown; readonly lightSize?: unknown } }[],
   tier: AuraQualityTier,
   options: {
     readonly cameraFar?: number;
@@ -410,7 +412,6 @@ export function resolveShadowSystemConfig(
   const tapTier = resolveShadowPcfTapTier({ quality: tier, casterInstances: allCasterInstances, requested: shadowTapTierOverride(), qualityDefault: shadowQualityTapTierEnabled(), denseDefault: denseShadowTapTierEnabled() });
   // Evidence for audits and the remote A/B (tests/browser/shadow-filter-tier-ab.spec.ts): the tap tier this page resolved.
   setCompileEvidence("__A3D_SHADOW_TAP_TIER__", { tier: tapTier.tier, reason: tapTier.reason, casterInstances: allCasterInstances, quality: tier });
-  const texelWorld = (radius * 2) / mapSize;
   const softness = resolveShadowSoftness(sunOptions?.softness);
   const authoredContactHardening = resolveContactHardening(sunOptions);
   const filter = AUTHORED_FILTERS.has(sunOptions?.filter as string) ? sunOptions!.filter! : FILTER_BY_TIER[settings.shadow.filter];
@@ -430,9 +431,11 @@ export function resolveShadowSystemConfig(
     // An authored filter wins over the tier's (5.7.0); unset keeps the tier filter.
     filter,
     ...(variance ? { variance } : {}),
-    strength: 1.0,
+    strength: Math.max(0, Math.min(1, sunOptions?.intensity ?? 1)),
+    autoBias: sunOptions?.bias === undefined,
+    normalBiasUnits: sunOptions?.normalBiasUnits ?? "texel",
     bias: sunOptions?.bias ?? 0,
-    normalBias: sunOptions?.normalBias ?? 1.5 * texelWorld,
+    normalBias: sunOptions?.normalBias ?? 1.5,
     sceneRadius: radius,
     pcfTapTier: tapTier.tier,
     pcfTapReason: tapTier.reason,

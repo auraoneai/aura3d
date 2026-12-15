@@ -247,3 +247,23 @@ describe("imported models: flatShading", () => {
     for (const entry of materials) entry.dispose();
   });
 });
+
+describe("R187 imported fog overrides", () => {
+  it("resolves targeted overrides after model defaults, then restores each original variant", () => {
+    const body = new Material({ name: "Body", shaderKey: "pbr" });
+    const glass = new Material({ name: "Glass", shaderKey: "pbr", fog: false });
+    const mats = [body, glass];
+    const snapshot = snapshotMaterials(mats);
+    const options = { material: material.pbr({ fog: false }), materialOverrides: [{ target: "Glass", fog: true }] };
+    expect(() => applyModelTintBridge(node(options))).not.toThrow();
+    const overrides = lowerModelMaterialOverrides(options.material, options.materialOverrides);
+    applyMaterialOverrides(snapshot, mats, overrides);
+    expect(mats.map(m => m.fog)).toEqual([false, true]);
+    const revisions = mats.map(m => m.getFeatureRevision());
+    applyMaterialOverrides(snapshot, mats, overrides);
+    expect(mats.map(m => m.getFeatureRevision())).toEqual(revisions);
+    applyMaterialOverrides(snapshot, mats, []);
+    expect(mats.map(m => m.fog)).toEqual([true, false]);
+    for (const m of mats) m.dispose();
+  });
+});

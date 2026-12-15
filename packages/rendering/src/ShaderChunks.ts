@@ -506,7 +506,9 @@ float a3dEnvironmentFogFactor(vec3 worldPosition) {
     : length(u_cameraPosition - worldPosition);
   float factor = 0.0;
   if (u_environmentFogMode < 1.5) {
-    factor = smoothstep(u_environmentFogNear, u_environmentFogFar, fogDepth);
+    factor = u_environmentFogMode < 0.5
+      ? clamp((fogDepth - u_environmentFogNear) / max(u_environmentFogFar - u_environmentFogNear, 1e-6), 0.0, 1.0)
+      : smoothstep(u_environmentFogNear, u_environmentFogFar, fogDepth);
   } else if (u_environmentFogMode < 2.5) {
     factor = 1.0 - exp(-max(u_environmentFogDensity, 0.0) * max(fogDepth, 0.0));
   } else {

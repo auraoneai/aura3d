@@ -10,9 +10,11 @@ export const FOG_DEFAULT_CHUNK_GLSL = /* glsl */ `
 uniform vec3 u_fogColor;
 uniform vec2 u_fogRange;    // near, far
 uniform float u_fogDensity;
+uniform float u_fogSelection;
 uniform float u_fogHeightFalloff;
 float a3dFogFactor(float depth, float height) {
 #ifdef FOG_LINEAR
+  if (u_fogSelection >= 2.0) return clamp((depth - u_fogRange.x) / max(u_fogRange.y - u_fogRange.x, 0.0001), 0.0, 1.0);
   return smoothstep(0.0, 1.0, (depth - u_fogRange.x) / max(u_fogRange.y - u_fogRange.x, 0.0001));
 #else
   float density = u_fogDensity;
@@ -28,7 +30,8 @@ float a3dFogFactor(float depth, float height) {
 #endif
 }
 vec3 a3dApplyFog(vec3 color, float depth, vec3 worldPosition) {
-  float f = a3dFogFactor(depth, worldPosition.y);
+  float fogDepth = mod(u_fogSelection, 2.0) >= 1.0 ? length(worldPosition - u_cameraPositionNear.xyz) : depth;
+  float f = a3dFogFactor(fogDepth, worldPosition.y);
   return mix(color, u_fogColor, f);
 }
 #endif

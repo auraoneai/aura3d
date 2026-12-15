@@ -686,7 +686,7 @@ export class WebGL2RenderTarget implements RenderTarget {
   public readonly attachmentLayer?: number;
   public readonly attachmentMipLevel?: number;
   public layerTargets?: readonly RenderTarget[];
-  private readonly extraColorHandles: readonly WebGLTexture[];
+  readonly extraColorHandles: readonly WebGLTexture[];
   // Mutable only through installSelectiveMultisample (4.7.x selective bloom MSAA promotion).
   private extraMultisampleColorHandles: readonly WebGLRenderbuffer[] = [];
   private readonly layerFramebuffers: readonly WebGLFramebuffer[];
@@ -890,6 +890,7 @@ export interface WebGL2BloomDiagnostics {
 
 
 export class WebGL2Device implements RenderDevice {
+  readonly maxShadowAtlasSize: number;
   private currentFrameToken: object | null = null;
 
   /** Opaque identity of the active frame, invalidated by end, loss, or disposal. */
@@ -1135,6 +1136,7 @@ export class WebGL2Device implements RenderDevice {
     textureBudgetPolicy?: import("./textures/TextureBudget").TextureBudgetPolicy
   ) {
     this.gl = gl;
+    this.maxShadowAtlasSize = Math.min(Number(gl.getParameter(gl.MAX_TEXTURE_SIZE)) || 4096, textureBudgetPolicy?.maxDimension ?? textureBudgetPolicy?.maxTextureSize ?? Infinity);
     // A browser returns the same WebGL2 context object after `webglcontextrestored`.
     // The controller that owned it before the loss is disposed before a replacement
     // device mounts, and Chromium can leave an INVALID_OPERATION from that stale
@@ -1623,6 +1625,15 @@ export class WebGL2Device implements RenderDevice {
     this.currentFrameToken = this.host.lifecycle.frameActive && !this.host.contextLost ? {} : null;
   }
 
+  resetFrameView(): void {
+    this.host.lifecycle.resetFrameView();
+  }
+
+  clearView(color: readonly [number, number, number, number], ops: import("./RenderDevice").ViewLoadOps): void {
+    this.assertOutsideGaussianSplatDraw();
+    this.host.lifecycle.clear(color, this.activeDepthConvention.clearValue, ops);
+  }
+
   clear(color: readonly [number, number, number, number]): void {
     this.assertOutsideGaussianSplatDraw();
     this.host.lifecycle.clear(color, this.activeDepthConvention.clearValue);
@@ -1846,7 +1857,15 @@ export class WebGL2Device implements RenderDevice {
     if (!framebuffer) throw new RenderDeviceError("Cannot allocate mip transfer framebuffer", "INVALID_RENDER_ATTACHMENT");
     try {
       gl.bindFramebuffer(gl.READ_FRAMEBUFFER, framebuffer);
-      gl.framebufferTexture2D(gl.READ_FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, target.colorHandle, level);
+      const layer = target.attachmentLayer ?? 0;
+      [target.colorHandle, ...target.extraColorHandles].forEach((handle, index) => {
+        if (target.dimension === "2d-array") {
+          gl.framebufferTextureLayer(gl.READ_FRAMEBUFFER, gl.COLOR_ATTACHMENT0 + index, handle, level, layer);
+        } else {
+          const face = target.dimension === "cube" ? gl.TEXTURE_CUBE_MAP_POSITIVE_X + layer : gl.TEXTURE_2D;
+          gl.framebufferTexture2D(gl.READ_FRAMEBUFFER, gl.COLOR_ATTACHMENT0 + index, face, handle, level);
+        }
+      });
       if (gl.checkFramebufferStatus(gl.READ_FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) {
         throw new RenderDeviceError("Incomplete mip transfer framebuffer", "INVALID_RENDER_ATTACHMENT", { level });
       }
@@ -2981,6 +3000,7 @@ export class WebGL2Device implements RenderDevice {
       const target = created = this.createRenderTargetStorage(descriptor, retireFailedStorage) as WebGL2RenderTarget;
       this.targetTextureCharges.set(target, release);
       this.targetGenerations.set(target, this.renderTargetGeneration);
+      for (const layer of target.layerTargets ?? []) this.targetGenerations.set(layer as WebGL2RenderTarget, this.renderTargetGeneration);
       target.onFreed = () => {
         this.targetTextureCharges.delete(target);
         release();
@@ -3008,16 +3028,18 @@ export class WebGL2Device implements RenderDevice {
     validateRenderTargetDescriptor(descriptor);
     const mipLevelCount = descriptor.mipLevelCount ?? 1;
     if (mipLevelCount > 1) {
-      if ((descriptor.dimension ?? "2d") !== "2d" || descriptor.layers !== undefined || descriptor.depthOnly || descriptor.depthCompare || (descriptor.colorAttachments?.length ?? 0) > 1 || (descriptor.sampleCount ?? 1) !== 1) {
-        throw new RenderDeviceError("Mipmapped WebGL render targets require one 2D single-sample color attachment", "RENDER_TARGET_MIPMAP_UNSUPPORTED");
+      if (descriptor.depthOnly || descriptor.depthCompare || (descriptor.sampleCount ?? 1) !== 1) {
+        throw new RenderDeviceError("Mipmapped WebGL render targets require single-sample color attachments", "RENDER_TARGET_MIPMAP_UNSUPPORTED");
       }
-      const format = renderTargetColorFormat(descriptor);
-      resolveRenderTargetFormat(this.gl, format);
-      if (format === "rgba32f" && !this.gl.getExtension("OES_texture_float_linear")) {
-        throw new RenderDeviceError("RGBA32F render-target mipmaps require OES_texture_float_linear", "RENDER_TARGET_MIPMAP_UNSUPPORTED");
-      }
-      if (format !== "rgba8" && format !== "rgba16f" && format !== "rgba32f" && !webgl2RenderTargetFormatSupport(this.gl, format).filterable) {
-        throw new RenderDeviceError("Render-target mipmaps require a filterable color format", "RENDER_TARGET_MIPMAP_UNSUPPORTED", { format });
+      const formats = descriptor.colorAttachments?.length ? descriptor.colorAttachments.map(entry => entry.format) : [renderTargetColorFormat(descriptor)];
+      for (const format of formats) {
+        resolveRenderTargetFormat(this.gl, format);
+        if (format === "rgba32f" && !this.gl.getExtension("OES_texture_float_linear")) {
+          throw new RenderDeviceError("RGBA32F render-target mipmaps require OES_texture_float_linear", "RENDER_TARGET_MIPMAP_UNSUPPORTED");
+        }
+        if (format !== "rgba8" && format !== "rgba16f" && format !== "rgba32f" && !webgl2RenderTargetFormatSupport(this.gl, format).filterable) {
+          throw new RenderDeviceError("Render-target mipmaps require a filterable color format", "RENDER_TARGET_MIPMAP_UNSUPPORTED", { format });
+        }
       }
     }
     if (
@@ -3258,7 +3280,7 @@ export class WebGL2Device implements RenderDevice {
     if (!(target instanceof WebGL2RenderTarget) || !this.renderTargets.has(target) || target.disposed || this.targetGenerations.get(target) !== this.renderTargetGeneration || this.host.lifecycle.isDeviceLost()) {
       throw new RenderDeviceError("Render target is disposed or belongs to another device", "INVALID_RENDER_TARGET");
     }
-    if (target.dimension !== "2d" || target.depthOnly || target.sampleCount !== 1 || (target.colorTextures?.length ?? 1) !== 1 || target.colorTexture.mipLevelCount < 2 || this.host.activeRenderTarget === target) {
+    if (target.attachmentLayer !== undefined || target.depthOnly || target.sampleCount !== 1 || target.colorTexture.mipLevelCount < 2 || this.host.activeRenderTarget?.colorTexture === target.colorTexture) {
       throw new RenderDeviceError("Render target cannot generate color mipmaps in its current state", "RENDER_TARGET_MIPMAP_UNSUPPORTED");
     }
     if (target.colorTexture.format === "rgba32f" && !this.gl.getExtension("OES_texture_float_linear")) {
@@ -3270,14 +3292,18 @@ export class WebGL2Device implements RenderDevice {
     const gl = this.gl;
     const previousActiveTexture = gl.getParameter(gl.ACTIVE_TEXTURE) as GLenum;
     gl.activeTexture(gl.TEXTURE0);
-    const previousTexture = gl.getParameter(gl.TEXTURE_BINDING_2D) as WebGLTexture | null;
+    const binding = target.dimension === "cube" ? gl.TEXTURE_CUBE_MAP : target.dimension === "2d-array" ? gl.TEXTURE_2D_ARRAY : gl.TEXTURE_2D;
+    const query = target.dimension === "cube" ? gl.TEXTURE_BINDING_CUBE_MAP : target.dimension === "2d-array" ? gl.TEXTURE_BINDING_2D_ARRAY : gl.TEXTURE_BINDING_2D;
+    const previousTexture = gl.getParameter(query) as WebGLTexture | null;
     try {
-      gl.bindTexture(gl.TEXTURE_2D, target.colorHandle);
-      gl.generateMipmap(gl.TEXTURE_2D);
-      const error = this.host.lifecycle.readError();
-      if (error || this.host.lifecycle.isDeviceLost()) throw new RenderDeviceError("WebGL render target mip generation failed", "RENDER_TARGET_MIPMAP_FAILED", { error });
+      for (const handle of [target.colorHandle, ...target.extraColorHandles]) {
+        gl.bindTexture(binding, handle);
+        gl.generateMipmap(binding);
+        const error = this.host.lifecycle.readError();
+        if (error || this.host.lifecycle.isDeviceLost()) throw new RenderDeviceError("WebGL render target mip generation failed", "RENDER_TARGET_MIPMAP_FAILED", { error });
+      }
     } finally {
-      gl.bindTexture(gl.TEXTURE_2D, previousTexture);
+      gl.bindTexture(binding, previousTexture);
       gl.activeTexture(previousActiveTexture);
       this.stateCache.invalidate();
     }
@@ -3334,6 +3360,7 @@ export class WebGL2Device implements RenderDevice {
       throw new RenderDeviceError("A comparison depth texture requires a depth attachment", "INVALID_RENDER_TARGET_SIZE", { label: descriptor.label });
     }
     const sampleCount = descriptor.sampleCount ?? 1;
+    const mipLevelCount = descriptor.mipLevelCount ?? 1;
     const colorAttachmentCount = depthOnly ? 0 : Math.max(1, descriptor.colorAttachments?.length ?? 1);
     if (sampleCount > 1 && (depthOnly || descriptor.depthCompare === true || dimension !== "2d")) {
       throw new RenderDeviceError("Multisample render targets do not support layered, depth-only or compare descriptors", "INVALID_RENDER_TARGET_SAMPLE_COUNT", {
@@ -3431,7 +3458,7 @@ export class WebGL2Device implements RenderDevice {
         }
         colorHandles.push(handle);
         colorTextures.push(
-          new Texture({ width: descriptor.width, height: descriptor.height, format, label: colorAttachmentCount > 1 ? `${label}-color-${attachment}` : descriptor.label ?? "render-target-color", dimension,
+          new Texture({ width: descriptor.width, height: descriptor.height, format, mipLevelCount, label: colorAttachmentCount > 1 ? `${label}-color-${attachment}` : descriptor.label ?? "render-target-color", dimension,
             ...(dimension === "3d" ? { depth: layerCount } : { layers: dimension === "2d" ? undefined : layerCount }), renderAttachment: true,
             ...(format === "rgba8-srgb" ? { colorSpace: "srgb" as const } : {}) })
         );
@@ -3443,12 +3470,13 @@ export class WebGL2Device implements RenderDevice {
         gl.texParameteri(textureTarget, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
         if (dimension === "3d") gl.texParameteri(textureTarget, gl.TEXTURE_WRAP_R, gl.CLAMP_TO_EDGE);
         submittedStorage = true;
-        if (dimension === "2d") {
+        if (mipLevelCount > 1) gl.texParameteri(textureTarget, gl.TEXTURE_MAX_LEVEL, mipLevelCount - 1);
+        if (dimension === "2d" && mipLevelCount === 1) {
           gl.texImage2D(textureTarget, 0, textureFormat.internalFormat, descriptor.width, descriptor.height, 0, textureFormat.format, textureFormat.type, null);
-        } else if (dimension === "cube") {
-          gl.texStorage2D(textureTarget, 1, renderTargetStorageFormat(gl, textureFormat.internalFormat), descriptor.width, descriptor.height);
+        } else if (dimension === "cube" || dimension === "2d") {
+          gl.texStorage2D(textureTarget, mipLevelCount, renderTargetStorageFormat(gl, textureFormat.internalFormat), descriptor.width, descriptor.height);
         } else {
-          gl.texStorage3D(textureTarget, 1, renderTargetStorageFormat(gl, textureFormat.internalFormat), descriptor.width, descriptor.height, layerCount);
+          gl.texStorage3D(textureTarget, mipLevelCount, renderTargetStorageFormat(gl, textureFormat.internalFormat), descriptor.width, descriptor.height, layerCount);
         }
       }
 
@@ -3637,7 +3665,7 @@ export class WebGL2Device implements RenderDevice {
               framebuffer,
               null,
               gl,
-              { dimension, layers: 1, colorTextures: target.colorTextures, layerChild: true, depthOnly: descriptor.depthOnly, attachmentLayer: layer, attachmentMipLevel: 0, hasStencil, ...(floatDepth ? { depthStorage: "float" as const } : {}) }
+              { dimension, layers: 1, colorTextures: target.colorTextures, extraColorHandles: colorHandles.slice(1), layerChild: true, depthOnly: descriptor.depthOnly, attachmentLayer: layer, attachmentMipLevel: 0, hasStencil, ...(floatDepth ? { depthStorage: "float" as const } : {}) }
             )
         );
         // layerTargets shares parent GL resources; children only mark dispose.
@@ -3743,7 +3771,8 @@ export class WebGL2Device implements RenderDevice {
       this.host.lifecycle.applyViewState();
       return;
     }
-    if (!(target instanceof WebGL2RenderTarget) || !this.renderTargets.has(target) || target.disposed) {
+    if (!(target instanceof WebGL2RenderTarget) || !this.renderTargets.has(target) || target.disposed
+      || this.targetGenerations.get(target) !== this.renderTargetGeneration || this.host.lifecycle.isDeviceLost()) {
       throw new RenderDeviceError("Render target is not a live WebGL2 resource owned by this device", "INVALID_RESOURCE", {
         targetId: target.id
       });
@@ -3937,7 +3966,8 @@ export class WebGL2Device implements RenderDevice {
   }
 
   private requireTransferTarget(target: RenderTarget): WebGL2RenderTarget {
-    if (!(target instanceof WebGL2RenderTarget) || !this.renderTargets.has(target) || target.disposed) {
+    if (!(target instanceof WebGL2RenderTarget) || !this.renderTargets.has(target) || target.disposed
+      || this.targetGenerations.get(target) !== this.renderTargetGeneration || this.host.lifecycle.isDeviceLost()) {
       throw new RenderDeviceError("Render target is not a live WebGL2 resource owned by this device", "INVALID_RESOURCE", { targetId: target.id });
     }
     return target;

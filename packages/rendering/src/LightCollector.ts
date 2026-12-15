@@ -68,6 +68,11 @@ export interface CollectedLight {
 
 /** Per-light shadow settings of a spot or point caster; see `CollectedLight.localShadow`. */
 export interface CollectedLocalShadow {
+  readonly mapHeight?: number;
+  readonly intensity?: number;
+  readonly bias?: number;
+  readonly normalBias?: number;
+  readonly normalBiasUnits?: "texel" | "world";
   readonly variance?: import("./shadows/VarianceShadow").VarianceSettings;
   /** Edge of the spot's tile or of one cube face, in px. */
   readonly mapSize?: number;

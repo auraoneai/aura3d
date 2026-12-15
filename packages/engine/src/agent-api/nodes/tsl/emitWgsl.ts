@@ -78,7 +78,7 @@ const SCENE_FOG_WGSL = [
   "  var factor = 0.0;",
   "  if (aura.u_environmentFogEnabled >= 0.5) {",
   "    if (aura.u_environmentFogMode < 1.5) {",
-  "      factor = smoothstep(aura.u_environmentFogNear, aura.u_environmentFogFar, fogDepth);",
+  "      factor = select(smoothstep(aura.u_environmentFogNear, aura.u_environmentFogFar, fogDepth), clamp((fogDepth - aura.u_environmentFogNear) / max(aura.u_environmentFogFar - aura.u_environmentFogNear, 1e-6), 0.0, 1.0), aura.u_environmentFogMode < 0.5);",
   "    } else if (aura.u_environmentFogMode < 2.5) {",
   "      factor = 1.0 - exp(-max(aura.u_environmentFogDensity, 0.0) * max(fogDepth, 0.0));",
   "    } else {",

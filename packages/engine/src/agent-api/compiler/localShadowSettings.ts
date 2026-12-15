@@ -1,0 +1,49 @@
+import type { AuraLocalShadowOptions } from "../../contracts/lighting.js";
+
+/** The per-light shadow settings of a spot / point descriptor, validated (`SHADOW_CAMERA_INVALID`). */
+export function resolveLocalShadowSettings(options: {
+  readonly mapSize?: unknown;
+  readonly camera?: unknown;
+} & Pick<AuraLocalShadowOptions, "intensity" | "bias" | "normalBias" | "normalBiasUnits"> | undefined) {
+  const camera = options?.camera as { readonly near?: unknown; readonly far?: unknown; readonly focus?: unknown } | undefined;
+  const positive = (value: unknown, name: string): number | undefined => {
+    if (value === undefined) return undefined;
+    if (typeof value !== "number" || !Number.isFinite(value) || value <= 0) {
+      throw new RangeError(`SHADOW_CAMERA_INVALID: shadow.camera.${name} must be a finite number > 0, got ${String(value)}`);
+    }
+    return value;
+  };
+  if (camera !== undefined && (camera === null || typeof camera !== "object")) {
+    throw new RangeError(`SHADOW_CAMERA_INVALID: shadow.camera must be { near?, far? }, got ${String(camera)}`);
+  }
+  const near = positive(camera?.near, "near");
+  const far = positive(camera?.far, "far");
+  if (near !== undefined && far !== undefined && near >= far) {
+    throw new RangeError(`SHADOW_CAMERA_INVALID: shadow.camera.near (${near}) must be less than far (${far})`);
+  }
+  const focus = positive(camera?.focus, "focus");
+  if (focus !== undefined && focus > 1) throw new RangeError(`SHADOW_CAMERA_INVALID: shadow.camera.focus must be in (0, 1], got ${focus}`);
+  const dimensions = options?.mapSize;
+  const width = Array.isArray(dimensions) ? dimensions[0] : dimensions;
+  const height = Array.isArray(dimensions) ? dimensions[1] : undefined;
+  if (dimensions !== undefined && (!Number.isSafeInteger(width) || width <= 0 ||
+      (Array.isArray(dimensions) && (dimensions.length !== 2 || !Number.isSafeInteger(height) || height <= 0)))) {
+    throw new RangeError("SHADOW_MAP_SIZE_INVALID: expected a positive integer or [width, height]");
+  }
+  const { intensity, bias, normalBias, normalBiasUnits } = options ?? {};
+  for (const value of [intensity, bias, normalBias]) {
+    if (value !== undefined && !Number.isFinite(value)) throw new RangeError("SHADOW_RECEIVER_INVALID: expected finite receiver settings");
+  }
+  if (normalBiasUnits !== undefined && normalBiasUnits !== "world" && normalBiasUnits !== "texel") throw new RangeError("SHADOW_RECEIVER_INVALID: expected world or texel");
+  return {
+    ...(width !== undefined ? { mapSize: width as number } : {}),
+    ...(height !== undefined ? { mapHeight: height as number } : {}),
+    ...(near !== undefined ? { near } : {}),
+    ...(far !== undefined ? { far } : {}),
+    ...(focus !== undefined ? { focus } : {}),
+    ...(intensity !== undefined ? { intensity: Math.max(0, Math.min(1, intensity)) } : {}),
+    ...(bias !== undefined ? { bias } : {}),
+    ...(normalBias !== undefined ? { normalBias: Math.max(0, normalBias) } : {}),
+    ...(normalBiasUnits !== undefined ? { normalBiasUnits } : {})
+  };
+}

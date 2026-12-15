@@ -4,6 +4,7 @@ import { DEFAULT_INSTANCED_UNLIT_SHADER_NAME } from "./ShaderLibraryCore";
 export const MAX_INSTANCED_UNLIT_INSTANCES = 64;
 
 export interface InstancedUnlitMaterialOptions {
+  readonly fog?: boolean;
   readonly name?: string;
   readonly color?: readonly [number, number, number, number];
   readonly renderState?: Partial<RenderState>;
@@ -14,6 +15,7 @@ export class InstancedUnlitMaterial extends Material {
     const color = options.color ?? [1, 1, 1, 1];
     validateColor(color);
     super({
+      fog: options.fog,
       name: options.name ?? "instanced-unlit",
       shaderKey: DEFAULT_INSTANCED_UNLIT_SHADER_NAME,
       renderState: options.renderState,

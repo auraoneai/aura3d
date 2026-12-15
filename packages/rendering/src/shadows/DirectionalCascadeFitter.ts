@@ -38,6 +38,9 @@ export interface DirectionalCascadeFit {
   readonly drawViewProjection: Float32Array;
   /** View-space far distance of this cascade's split (for `a3d_selectCascade`). */
   readonly splitFar: number;
+  /** Light-space coordinates of the near and far clipping planes. */
+  readonly near?: number;
+  readonly far?: number;
   /** World-space size of one shadow-map texel (normal-bias + stability unit). */
   readonly texelWorld: number;
   /** Bounding-sphere radius of the cascade slice (+ casters), before padding. */
@@ -464,6 +467,7 @@ export function fitFixedDirectionalShadow(options: FixedDirectionalShadowFitOpti
     viewProjection,
     drawViewProjection,
     splitFar: options.splitFar ?? 150,
+    near: zLo, far: zHi,
     texelWorld,
     radius: Math.hypot(halfX, halfY),
     center: [centre[0], centre[1], cz],
@@ -634,6 +638,6 @@ export function fitDirectionalCascades(options: DirectionalCascadeFitOptions): D
           bias[8 + r]! * viewProjection[c * 4 + 2]! + bias[12 + r]! * viewProjection[c * 4 + 3]!;
       }
     }
-    return { index, viewProjection: biased, drawViewProjection: viewProjection, splitFar: split.far, texelWorld, radius, center: [cx, cy, (zLo + zHi) / 2], casterCount: options.casters.length };
+    return { index, viewProjection: biased, drawViewProjection: viewProjection, splitFar: split.far, near: zLo, far: zHi, texelWorld, radius, center: [cx, cy, (zLo + zHi) / 2], casterCount: options.casters.length };
   });
 }

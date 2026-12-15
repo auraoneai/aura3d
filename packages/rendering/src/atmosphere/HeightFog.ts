@@ -13,6 +13,10 @@ export type Vec3 = readonly [number, number, number];
 
 /** Rendering-side mirror of the engine's AuraHeightFogSpec field set. */
 export interface Prd07FogSpec {
+  /** Eye-space depth by default. Radial measures distance from the camera. */
+  readonly depth?: "view" | "radial";
+  /** Linear fog eases with smoothstep by default. */
+  readonly interpolation?: "smooth" | "linear";
   readonly mode?: "height" | "exp" | "exp2" | "linear" | "absorption";
   readonly color?: string | readonly number[] | "sky";
   readonly density?: number;          // legacy density → σd for exp/exp2
@@ -182,18 +186,23 @@ export function fogTau(cam: Vec3, dir: Vec3, distance: number, spec: Prd07FogSpe
 }
 
 /** `min(f, maxOpacity)` where f is per mode (linear uses near/far). */
-export function fogAmount(cam: Vec3, worldPos: Vec3, spec: Prd07FogSpec): number {
+export function fogAmount(cam: Vec3, worldPos: Vec3, spec: Prd07FogSpec, viewDepth?: number): number {
   const s = resolvePrd07FogSpec(spec);
   const r = [worldPos[0] - cam[0], worldPos[1] - cam[1], worldPos[2] - cam[2]] as const;
   const d = Math.hypot(r[0], r[1], r[2]);
+  const axial = viewDepth !== undefined && viewDepth >= 0 && s.depth !== "radial";
+  const depth = axial && s.mode !== "height" ? viewDepth : d;
   let f: number;
   if (s.mode === "linear") {
     const near = s.near ?? PRD07_FOG_DEFAULTS.linearNear;
     const far = s.far ?? PRD07_FOG_DEFAULTS.linearFar;
-    f = Math.min(Math.max((d - near) / Math.max(far - near, 1e-6), 0), 1);
+    f = Math.min(Math.max((depth - near) / Math.max(far - near, 1e-6), 0), 1);
+    if (s.interpolation === "smooth" || (s.interpolation === undefined && viewDepth !== undefined && viewDepth >= 0)) {
+      f = f * f * (3 - 2 * f);
+    }
   } else {
     const inv = d > 1e-5 ? 1 / d : 0;
-    f = 1 - Math.exp(-fogTau(cam, [r[0] * inv, r[1] * inv, r[2] * inv], d, s));
+    f = 1 - Math.exp(-fogTau(cam, [r[0] * inv, r[1] * inv, r[2] * inv], depth, s));
   }
   return Math.min(f, s.maxOpacity);
 }
@@ -579,7 +588,11 @@ export function packV2(spec: Prd07FogSpec, opts: { readonly fogColor: Vec3; read
     fogA: [s.density, s.heightDensity, s.heightFalloff, s.heightReference],
     fogB: [s.start, s.maxOpacity, s.sunInscatter ?? 0, s.anisotropy],
     fogColor: opts.fogColor,
-    fogAbsorption: s.absorption ?? [0, 0, 0],
+    // Distance modes reuse two otherwise inactive absorption channels so
+    // managed packets and both shader backends retain the same fixed layout.
+    fogAbsorption: s.mode === "linear" || s.mode === "exp" || s.mode === "exp2"
+      ? [s.depth === "radial" ? 1 : 0, s.interpolation === "linear" ? 1 : 0, 0]
+      : s.absorption ?? [0, 0, 0],
     fogMode: FOG_MODE[s.mode === "height" ? "height" : s.mode] ?? 0,
     fogNear: s.near ?? PRD07_FOG_DEFAULTS.linearNear,
     fogFar: s.far ?? PRD07_FOG_DEFAULTS.linearFar

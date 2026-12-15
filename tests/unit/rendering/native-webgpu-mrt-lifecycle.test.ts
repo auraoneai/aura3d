@@ -140,7 +140,7 @@ describe("native WebGPU multiple-color attachment lifecycle", () => {
       const base = { width: 2, height: 2, colorAttachments: [{ format: "rgba8" as const }, { format: "rgba8" as const }] };
       expect(() => h.device.createRenderTarget({ ...base, sampleCount: 2 })).toThrow(/sampleCount must be 1 or 4/i);
       expect(() => h.device.createRenderTarget({ ...base, sampleCount: 4, depth: "texture" })).toThrow(/resolve depth/i);
-      expect(() => h.device.createRenderTarget({ ...base, mipLevelCount: 2 })).toThrow(/one mip/i);
+      expect(() => h.device.createRenderTarget({ ...base, sampleCount: 4, mipLevelCount: 2 })).toThrow(/one mip/i);
       expect(() => h.device.createRenderTarget({ ...base, dimension: "cube" })).toThrow(/2D/i);
       expect(() => h.device.createRenderTarget({ ...base, width: 2048 })).toThrow(/dimension/i);
       expect(h.createCount).toBe(0);

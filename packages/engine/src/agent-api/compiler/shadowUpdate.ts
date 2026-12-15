@@ -7,6 +7,7 @@
 interface RuntimeShadowUpdateState {
   autoUpdate: boolean;
   version: number;
+  targets?: Map<string, number>;
 }
 
 const states = new WeakMap<object, RuntimeShadowUpdateState>();
@@ -25,7 +26,15 @@ export function setRuntimeShadowAutoUpdate(owner: object, enabled: boolean): voi
 }
 
 /** Asks for one shadow map redraw on the next frame; has no visible effect while updates are automatic. */
-export function requestRuntimeShadowUpdate(owner: object): void {
+export function requestRuntimeShadowUpdate(owner: object, lightName?: string): void {
+  if (lightName !== undefined) {
+    if (typeof lightName !== "string" || !lightName.trim()) throw new TypeError("Expected a shadow light name");
+    const state = states.get(owner);
+    if (!state || state.autoUpdate) return;
+    const targets = state.targets ??= new Map();
+    targets.set(lightName, (targets.get(lightName) ?? 0) + 1);
+    return;
+  }
   const state = states.get(owner);
   if (state) state.version += 1;
   else states.set(owner, { autoUpdate: true, version: 1 });
@@ -38,7 +47,7 @@ export function seedRuntimeShadowAutoUpdate(owner: object, enabled: boolean | un
 }
 
 /** The request the frame's render source carries, or undefined while updates are automatic (the default). */
-export function runtimeShadowUpdateRequest(owner: object | null | undefined): { readonly autoUpdate: false; readonly version: number } | undefined {
+export function runtimeShadowUpdateRequest(owner: object | null | undefined): { readonly autoUpdate: false; readonly version: number; readonly targets?: Readonly<Record<string, number>> } | undefined {
   const state = owner ? states.get(owner) : undefined;
-  return state && !state.autoUpdate ? { autoUpdate: false, version: state.version } : undefined;
+  return state && !state.autoUpdate ? { autoUpdate: false, version: state.version, ...(state.targets ? { targets: Object.fromEntries(state.targets) } : {}) } : undefined;
 }

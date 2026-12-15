@@ -205,6 +205,7 @@ export interface AuraWorkerFrameResult {
    * Absent from older workers; the host then samples its own clock on arrival.
    */
   readonly presentedAt?: number;
+  readonly helperSamples?: readonly import("../../contracts/liveLines.js").WorkerHelperSample[];
   /**
    * 5.4: the worker renderer's per-material textured status (`diagnostics().renderer.runtime.texturedMaterials`),
    * sent on a presented frame only when it changed since the last one sent.

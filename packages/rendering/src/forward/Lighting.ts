@@ -288,6 +288,13 @@ export function applyForwardLocalShadowUniforms(
   uniforms.set("u_localShadowAtlas", bound ? localShadows!.texture! : new TextureBinding({ name: "u_localShadowAtlas", required: false }));
   uniforms.set("u_localShadowMatrices", bound ? localShadows!.matrices : new Float32Array(MAX_FORWARD_LOCAL_SHADOW_TILES * 16));
   uniforms.set("u_localShadowRects", bound ? localShadows!.rects : new Float32Array(MAX_FORWARD_LOCAL_SHADOW_TILES * 4));
+  if (shader.reflection.uniforms.has("u_localShadowReceivers")) {
+    const receivers = bound && localShadows!.receivers ? localShadows!.receivers : new Float32Array(MAX_FORWARD_LOCAL_SHADOW_TILES * 4);
+    if (bound && !localShadows!.receivers) {
+      for (let i = 0; i < receivers.length; i += 4) receivers.set([1, 0, localShadows!.normalBiasTexels, 0], i);
+    }
+    uniforms.set("u_localShadowReceivers", receivers);
+  }
   uniforms.set("u_localShadowTexelScale", bound ? localShadows!.texelScale : new Float32Array(8));
   const strength = bound && !receiveShadowDisabled(item) ? Math.min(1, Math.max(0, localShadows!.strength)) : 0;
   uniforms.set("u_localShadowParams", [

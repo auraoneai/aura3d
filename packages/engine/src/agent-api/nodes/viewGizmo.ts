@@ -130,6 +130,8 @@ function slerpDirection(from: AuraVec3, to: AuraVec3, t: number, pivotHint: Aura
  * const options: AuraViewGizmoControllerOptions = { duration: 0.25, target: [0, 1, 0] };
  */
 export interface AuraViewGizmoControllerOptions {
+  /** Optional worker message endpoint for remote cameras. */
+  readonly posePort?: { postMessage(message: { type: "aura-view-pose"; pose: GizmoPose }): void };
   /** Point the camera turns around when an axis is selected. Default: the camera's current target. */
   readonly target?: AuraVec3 | (() => AuraVec3);
   /** Seconds a snap takes. 0 jumps. Default 0.4. */
@@ -203,12 +205,14 @@ export function createViewGizmoController(app: GizmoApp, options: AuraViewGizmoC
     const e = fraction * fraction * (3 - 2 * fraction);
     const direction = slerpDirection(a.from, a.to, e, a.fromUp);
     const up = unit([a.fromUp[0] + (a.toUp[0] - a.fromUp[0]) * e, a.fromUp[1] + (a.toUp[1] - a.fromUp[1]) * e, a.fromUp[2] + (a.toUp[2] - a.fromUp[2]) * e], a.toUp);
-    camera.setPose({
+    const pose: GizmoPose = {
       position: [a.target[0] + direction[0] * a.distance, a.target[1] + direction[1] * a.distance, a.target[2] + direction[2] * a.distance],
       target: a.target,
       up: fraction >= 1 ? a.toUp : up,
       roll: 0
-    });
+    };
+    camera.setPose(pose);
+    options.posePort?.postMessage({ type: "aura-view-pose", pose });
   };
   const finish = (): void => {
     animation = undefined;
@@ -248,6 +252,7 @@ export function createViewGizmoController(app: GizmoApp, options: AuraViewGizmoC
         const yawGoal = axis === "+x" ? 90 : axis === "-x" ? -90 : axis === "+z" ? 0 : axis === "-z" ? 180 : yawNow;
         const turn = ((yawGoal - yawNow + 540) % 360) - 180;
         rig.setAngles(yawNow + turn, axis === "+y" ? 90 : axis === "-y" ? -90 : 0);
+        options.posePort?.postMessage({ type: "aura-view-pose", pose: { ...goal, roll: 0 } });
         return;
       }
       const offset = sub(presented.position, target);
@@ -311,6 +316,8 @@ export interface AuraViewGizmoOptions extends AuraViewGizmoControllerOptions {
 export interface AuraViewGizmo extends AuraViewGizmoController {
   /** The gizmo's canvas element, a sibling of the app canvas. */
   readonly element: HTMLCanvasElement;
+  /** Composite the overlay onto a copy of an app frame. Pass a captured ImageBitmap for worker canvases. */
+  capture(frame?: HTMLCanvasElement | ImageBitmap): HTMLCanvasElement;
   /** Redraw now. Rendered frames redraw on their own when the camera or the layout changed. */
   update(): void;
   setVisible(visible: boolean): void;
@@ -431,7 +438,19 @@ export function viewGizmo(app: GizmoApp & Pick<AuraApp, "canvas" | "nodes">, opt
     const [x, y] = local(event);
     element.style.cursor = controller.pick(x, y, size) ? "pointer" : "default";
   };
+  const onKey = (event: KeyboardEvent) => {
+    if (closed || !shown || event.ctrlKey || event.altKey || event.metaKey) return;
+    const axis = event.key.toLowerCase();
+    if (axis !== "x" && axis !== "y" && axis !== "z") return;
+    event.preventDefault();
+    controller.snapTo(`${event.shiftKey ? "-" : "+"}${axis}`);
+    draw();
+  };
   if (interactive) {
+    element.tabIndex = 0;
+    element.setAttribute("aria-keyshortcuts", "X Y Z Shift+X Shift+Y Shift+Z");
+    element.setAttribute("aria-label", "View orientation. X, Y, Z select an axis. Hold Shift for the opposite view.");
+    element.addEventListener("keydown", onKey);
     element.addEventListener("click", onClick);
     element.addEventListener("pointermove", onMove);
   }
@@ -442,6 +461,24 @@ export function viewGizmo(app: GizmoApp & Pick<AuraApp, "canvas" | "nodes">, opt
 
   return {
     element,
+    capture(frame = host) {
+      if (closed) throw new Error("helpers.viewGizmo has been disposed.");
+      draw();
+      const output = document.createElement("canvas");
+      output.width = frame.width;
+      output.height = frame.height;
+      const ctx = output.getContext("2d");
+      if (!ctx) throw new Error("View gizmo capture needs a 2D canvas.");
+      ctx.drawImage(frame, 0, 0);
+      const bounds = host.getBoundingClientRect();
+      if (shown && bounds.width > 0 && bounds.height > 0) {
+        const x = corner.endsWith("right") ? bounds.width - size - margin : margin;
+        const y = corner.startsWith("bottom") ? bounds.height - size - margin : margin;
+        ctx.scale(output.width / bounds.width, output.height / bounds.height);
+        ctx.drawImage(element, x, y, size, size);
+      }
+      return output;
+    },
     get animating() { return controller.animating; },
     get disposed() { return closed; },
     axes: (gizmoSize) => controller.axes(gizmoSize),
@@ -464,6 +501,7 @@ export function viewGizmo(app: GizmoApp & Pick<AuraApp, "canvas" | "nodes">, opt
       offCollected();
       offFrame();
       controller.dispose();
+      element.removeEventListener("keydown", onKey);
       element.removeEventListener("click", onClick);
       element.removeEventListener("pointermove", onMove);
       element.remove();

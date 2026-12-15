@@ -29,6 +29,10 @@ type AtmosphereNodeAccess = {
 
 /** Scalar-only fog data copied into a renderer frame. */
 export interface AtmosphereRenderFog {
+  /** Eye-space depth by default. Radial measures distance from the camera. */
+  readonly depth?: "view" | "radial";
+  /** Linear fog eases with smoothstep by default. */
+  readonly interpolation?: "smooth" | "linear";
   readonly mode?: "height" | "exp" | "exp2" | "linear" | "absorption";
   readonly color?: string | readonly [number, number, number];
   readonly density?: number;
@@ -145,6 +149,14 @@ function copyRenderFog(spec: AuraHeightFogSpec | null): AtmosphereRenderFog | nu
     if (typeof value !== "boolean") throw new Error("PRD07_ATMOSPHERE_BOOLEAN_INVALID");
     out[key] = value;
   }
+  if (input.depth !== undefined) {
+    if (input.depth !== "view" && input.depth !== "radial") throw new Error("PRD07_ATMOSPHERE_FOG_DEPTH_INVALID");
+    out.depth = input.depth;
+  }
+  if (input.interpolation !== undefined) {
+    if (input.interpolation !== "smooth" && input.interpolation !== "linear") throw new Error("PRD07_ATMOSPHERE_FOG_INTERPOLATION_INVALID");
+    out.interpolation = input.interpolation;
+  }
   const mode = input.mode;
   if (mode !== undefined) {
     if (mode !== "height" && mode !== "exp" && mode !== "exp2" && mode !== "linear" && mode !== "absorption") {
@@ -243,7 +255,7 @@ function specFromNode(node: EffectNodeLike): AuraHeightFogSpec {
   const n = node as unknown as Record<string, unknown>;
   const spec: Record<string, unknown> = {};
   for (const key of [
-    "mode", "color", "density", "heightDensity", "heightFalloff", "heightReference",
+    "mode", "depth", "interpolation", "color", "density", "heightDensity", "heightFalloff", "heightReference",
     "start", "maxOpacity", "near", "far", "absorption", "sunInscatter", "anisotropy",
     "ambientScale", "affectsBackground", "backgroundDistance", "transitionSeconds",
     "legacyOpacityCap", "intensity",
@@ -735,11 +747,25 @@ export class LiveAtmosphere {
     }
   }
 
+  private lastVolume?: import("@aura3d/rendering").RenderDeviceDiagnostics["volumetricFog"];
+
+  /** Record completed main-view work separately from authored state and probe snapshots. */
+  noteVolumetricFrame(frame: import("@aura3d/rendering").RenderDeviceDiagnostics["volumetricFog"]): void {
+    this.lastVolume = frame;
+  }
+
   /** Atmosphere diagnostics section (C-31). */
   report(): {
     background: "sky-preetham" | "sky-gradient" | "environment" | "color" | "none";
     fog: { mode: string; path: "legacy-uniforms" | "generator" | "legacy-approximation"; activeNodeId: string | null; maxOpacity: number | null };
-    volumetric: { mode: "analytic" | "froxel" };
+    volumetric: {
+      mode: "analytic" | "froxel";
+      resolvedMode?: "analytic" | "froxel-medium" | "froxel-high";
+      sliceBudget?: number;
+      historyValid?: boolean;
+      maskedDraws?: number;
+      notes?: readonly string[];
+    };
   } {
     const model = this.sky?.model;
     const active = this.activeFogNode();
@@ -758,7 +784,10 @@ export class LiveAtmosphere {
         activeNodeId: active ? String((active as { runtime?: { id?: string } }).runtime?.id ?? active.name ?? active.id ?? "") || null : null,
         maxOpacity: spec?.maxOpacity ?? null
       },
-      volumetric: { mode: "analytic" }
+      volumetric: this.lastVolume ? {
+        ...this.lastVolume, notes: [...this.lastVolume.notes],
+        mode: this.lastVolume.mode === "analytic" ? "analytic" : "froxel", resolvedMode: this.lastVolume.mode
+      } : { mode: "analytic", resolvedMode: "analytic", sliceBudget: 0 }
     };
   }
 }

@@ -78,6 +78,11 @@ export function directionalLightGlyph<C>(sink: GlyphSink<C>, position: AuraVec3,
   seg(sink, position, add(position, scale(direction, aimDistance)), color);
 }
 
+/** Wire edges of a four-sector, two-stack sphere, shared by both point helpers. */
+export function pointWireGlyph<C>(sink: GlyphSink<C>, position: AuraVec3, radius: number, color: C): void {
+  hemisphereLightGlyph(sink, position, [0, 1, 0], radius, color, color);
+}
+
 /** Three perpendicular rings of radius `radius` around `position` (three's `PointLightHelper` wire sphere). */
 export function pointLightGlyph<C>(sink: GlyphSink<C>, position: AuraVec3, radius: number, color: C, segments = 24): void {
   ring(sink, position, [1, 0, 0], [0, 1, 0], radius, segments, color);

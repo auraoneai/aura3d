@@ -71,8 +71,8 @@ describe("aura3d migrate three", () => {
     InstancedMesh: { source: `new THREE.InstancedMesh(geo, mat, 100)`, expectContains: ["instances.box({ transforms: [] })", "100 instances"], mapping: "approximate" },
     "Euler XYZ order": { source: `const e = new THREE.Euler(0.1, 0.2, 0.3, "XYZ");`, expectContains: [`new Euler(0.1, 0.2, 0.3, "XYZ")`, `from "@aura3d/math/three"`, "[e.x, e.y, e.z]"], mapping: "exact" },
     WebGLRenderer: { source: `const r = new THREE.WebGLRenderer({ antialias: true });`, expectContains: ["createAuraApp({ resize: true })"], mapping: "approximate" },
-    Fog: { source: `scene.fog = new THREE.Fog(0x87ceeb, 20, 120);`, expectContains: [`effects.fog({ mode: "linear", color: "#87ceeb", near: 20, far: 120 })`, "replace any scene.fog assignment"], mapping: "approximate" },
-    FogExp2: { source: `scene.fog = new THREE.FogExp2(0x87ceeb, hazeDensity);`, expectContains: [`effects.fog({ mode: "exp2", color: "#87ceeb", density: hazeDensity })`, "replace any scene.fog assignment"], mapping: "approximate" },
+    Fog: { source: `scene.fog = new THREE.Fog(0x87ceeb, 20, 120);`, expectContains: [`effects.fog({ mode: "linear", color: "#87ceeb", near: 20, far: 120, depth: "view", interpolation: "smooth" })`, "replace any scene.fog assignment"], mapping: "approximate" },
+    FogExp2: { source: `scene.fog = new THREE.FogExp2(0x87ceeb, hazeDensity);`, expectContains: [`effects.fog({ mode: "exp2", color: "#87ceeb", density: hazeDensity, depth: "view", heightFalloff: 0 })`, "replace any scene.fog assignment"], mapping: "approximate" },
     Color: { source: `const c = new THREE.Color(0x334455);`, expectContains: ["new Color(0x334455)", `from "@aura3d/math/three"`, "getHexString()"], mapping: "exact" },
 
     // ── L10: newly honest rows (real GPU-backed public targets) ──────────
@@ -287,7 +287,7 @@ renderer.render(world, cam);
     // lights + fog
     expect(code).toContain(`lights.directional({ color: "#ffffff", intensity: 2.2 })`);
     expect(code).toContain("lights.ambient(");
-    expect(code).toContain(`effects.fog({ mode: "linear", color: "#87ceeb", near: 20, far: 120 })`);
+    expect(code).toContain(`effects.fog({ mode: "linear", color: "#87ceeb", near: 20, far: 120, depth: "view", interpolation: "smooth" })`);
 
     // geometry / material / instancing
     expect(code).toContain("primitives.sphere({ size: 8, params: { widthSegments: 48, heightSegments: 48 } })");

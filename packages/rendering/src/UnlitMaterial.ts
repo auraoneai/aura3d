@@ -3,6 +3,7 @@ import { DEFAULT_UNLIT_SHADER_NAME } from "./ShaderLibraryCore";
 import type { TextureBinding } from "./TextureBinding";
 
 export interface UnlitMaterialOptions {
+  readonly fog?: boolean;
   readonly name?: string;
   readonly color?: readonly [number, number, number, number];
   /**
@@ -74,6 +75,7 @@ export class UnlitMaterial extends Material {
       throw new Error("UnlitMaterial spriteCenter must be two finite numbers");
     }
     super({
+      fog: options.fog,
       name: options.name ?? "unlit",
       shaderKey: DEFAULT_UNLIT_SHADER_NAME,
       renderState: options.renderState,

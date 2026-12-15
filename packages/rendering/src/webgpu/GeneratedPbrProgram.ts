@@ -19,6 +19,7 @@ import { A3D_PRD04_SHEEN_FAST_WGSL } from "../shaders/independent-wgsl/SheenFast
 import { NATIVE_PROBE_WGSL } from "../shaders/advanced-lighting/native-probe.wgsl";
 import { NATIVE_VOXEL_WGSL } from "../shaders/advanced-lighting/native-voxel.wgsl";
 import { NATIVE_LIGHTMAP_WGSL } from "../shaders/advanced-lighting/native-lightmap.wgsl";
+import { PROJECTED_SPOT_WGSL, projectorSuffixes } from "../lighting/ProjectedSpotShader";
 import { PHOTOMETRIC_PROFILE_WGSL } from "../lighting/shaders/PhotometricProfile.wgsl";
 import { DEPTH_COVERAGE_FEATURE, PHOTOMETRIC_PROFILE_FEATURE, PROGRAM_LOG_DEPTH_FEATURE, depthCoverageUnsupportedReason, directLightLoopBound } from "../program/ProgramFeatures";
 import { PHYSICAL_LIGHTING_WGSL } from "./PhysicalLighting.wgsl";
@@ -50,7 +51,7 @@ export interface GeneratedPbrDescriptor {
 }
 
 export type GeneratedPbrTextureResource = {
-  readonly uniform: "u_baseColorMap" | "u_dfgLut" | "u_envSpecular" | "u_environmentCubeMap" | "u_environmentMap" | "u_prd02ProbeCubeA" | "u_prd02ProbeCubeB" | "u_diffuseRoughnessTexture" | "u_bumpTexture" | "u_normalMap" | "u_metallicRoughnessMap" | "u_occlusionMap" | "u_emissiveMap" | "u_specularTexture" | "u_specularColorTexture" | "u_sheenColorTexture" | "u_sheenRoughnessTexture" | "u_clearcoatTexture" | "u_clearcoatRoughnessTexture" | "u_clearcoatNormalTexture" | "u_iridescenceTexture" | "u_iridescenceThicknessTexture" | "u_anisotropyTexture" | "u_shadowMapTexture" | "u_localShadowAtlas" | "a3d_prd04_transmissionSampler" | "u_transmissionTexture" | "u_volumeThicknessTexture" | "u_contactShadowMask" | "u_pointShadowMapTexture" | "u_spotShadowMapTexture" | "u_diffuseTransmissionTexture" | "u_diffuseTransmissionColorTexture" | "u_windNoise" | "u_displacementTexture" | "u_alphaMapTexture" | "u_lightMapTexture";
+  readonly uniform: `u_projectedSpotMap${string}` | "u_baseColorMap" | "u_dfgLut" | "u_envSpecular" | "u_environmentCubeMap" | "u_environmentMap" | "u_prd02ProbeCubeA" | "u_prd02ProbeCubeB" | "u_diffuseRoughnessTexture" | "u_bumpTexture" | "u_normalMap" | "u_metallicRoughnessMap" | "u_occlusionMap" | "u_emissiveMap" | "u_specularTexture" | "u_specularColorTexture" | "u_sheenColorTexture" | "u_sheenRoughnessTexture" | "u_clearcoatTexture" | "u_clearcoatRoughnessTexture" | "u_clearcoatNormalTexture" | "u_iridescenceTexture" | "u_iridescenceThicknessTexture" | "u_anisotropyTexture" | "u_shadowMapTexture" | "u_localShadowAtlas" | "a3d_prd04_transmissionSampler" | "u_transmissionTexture" | "u_volumeThicknessTexture" | "u_contactShadowMask" | "u_pointShadowMapTexture" | "u_spotShadowMapTexture" | "u_diffuseTransmissionTexture" | "u_diffuseTransmissionColorTexture" | "u_windNoise" | "u_displacementTexture" | "u_alphaMapTexture" | "u_lightMapTexture";
   readonly samplerBinding: number;
   readonly textureBinding: number;
   readonly dimension: "2d" | "cube";
@@ -178,6 +179,7 @@ const MATERIAL_FIELDS: readonly { readonly name: string; readonly type: ShaderDa
   { name: "shadowTexel", type: vec4, wgsl: "vec4f" },
   { name: "shadowSamples", type: { kind: "array", element: vec4, length: 32 }, wgsl: "array<vec4f, 32>" },
   { name: "localShadowMatrices", type: { kind: "array", element: mat4, length: 6 }, wgsl: "array<mat4x4f, 6>" },
+  { name: "localShadowReceivers", type: { kind: "array", element: vec4, length: 6 }, wgsl: "array<vec4f, 6>" },
   { name: "localShadowRects", type: { kind: "array", element: vec4, length: 6 }, wgsl: "array<vec4f, 6>" },
   { name: "localShadowScales", type: { kind: "array", element: vec4, length: 2 }, wgsl: "array<vec4f, 2>" },
   { name: "localShadowParams", type: vec4, wgsl: "vec4f" },
@@ -214,8 +216,9 @@ const MATERIAL_FIELDS: readonly { readonly name: string; readonly type: ShaderDa
   { name: "clipControl", type: vec4, wgsl: "vec4f" },
   { name: "packedLoopColor", type: vec4, wgsl: "vec4f" },
   // These fields are appended so existing material member offsets stay stable.
-  { name: "photometricOffsets", type: { kind: "array", element: vec4, length: 16 }, wgsl: "array<vec4f, 16>" },
-  { name: "photometricMeta", type: { kind: "array", element: vec4, length: 16 }, wgsl: "array<vec4f, 16>" },
+  { name: "projectors", type: { kind: "array", element: vec4, length: 16 }, wgsl: "array<vec4f, 16>" },
+  { name: "photometricOffsets", type: { kind: "array", element: vec4, length: 64 }, wgsl: "array<vec4f, 64>" },
+  { name: "photometricMeta", type: { kind: "array", element: vec4, length: 64 }, wgsl: "array<vec4f, 64>" },
   // PRD-07 wetness: (u_wetness, u_puddleThreshold, u_rainRipples, u_snowCover).
   { name: "wetness", type: vec4, wgsl: "vec4f" },
   // Logarithmic frames: u_a3dLogDepthView and (near, far) from u_a3dLogDepthRange.
@@ -298,7 +301,7 @@ function validateDescriptor(descriptor: GeneratedPbrDescriptor): { baseMap: bool
     if (!["prd02.ibl", "prd02.shadowFilter", "prd03.indirectFraction", "prd04.tangentFrame", "prd04.transmissionTarget", "prd06.deform", "a3d.packedLoopColor", "prd07.wetness", "prd07.fog", "prd10.wind", "prd04.rim", INSTANCE_COLOR_TARGET_FEATURE, ALPHA_TO_COVERAGE_FEATURE].includes(item.id) && !STANDARD_SLOT_FEATURE_IDS.includes(item.id)) unsupported("activeFeatures", `contributor ${item.id}`);
     active.set(item.id, item.value);
   }
-  const structural = new Set([MATERIAL_OUTPUT, SSR_GUIDES, "prd02.ibl", "prd02.shadowFilter", "prd03.indirectFraction", "prd02.localProbe", "prd02.irradianceVolume", "prd04.tangentFrame", "prd04.geometryTangent", "prd04.transmissionTarget", "prd06.deform", "prd06.joint0Type", "prd06.joint1Type", "a3d.output.srgb", "a3d.clipping", "a3d.packedLoopColor", "a3d.independentPhysicalPreview", "a3d.nativeProbeGrid", "a3d.nativeVoxelIndirect", "a3d.nativeBakedLightmap", "a3d.nativeLightmapUv", "a3d.legacyPointShadow", "a3d.legacySpotShadow", "a3d.shadowContactHardening", "a3d.photometricProfile", "prd07.wetness", "prd07.fog", "prd10.wind", "prd04.rim", INSTANCE_COLOR_TARGET_FEATURE, ALPHA_TO_COVERAGE_FEATURE, DEPTH_COVERAGE_FEATURE, PROGRAM_LOG_DEPTH_FEATURE]);
+  const structural = new Set([MATERIAL_OUTPUT, SSR_GUIDES, "prd02.ibl", "prd02.shadowFilter", "prd03.indirectFraction", "prd02.localProbe", "prd02.irradianceVolume", "prd04.tangentFrame", "prd04.geometryTangent", "prd04.transmissionTarget", "prd06.deform", "prd06.joint0Type", "prd06.joint1Type", "a3d.output.srgb", "a3d.clipping", "a3d.packedLoopColor", "a3d.independentPhysicalPreview", "a3d.nativeProbeGrid", "a3d.nativeVoxelIndirect", "a3d.nativeBakedLightmap", "a3d.nativeLightmapUv", "a3d.legacyPointShadow", "a3d.legacySpotShadow", "a3d.shadowContactHardening", "a3d.photometricProfile", "a3d.projectedSpot", "a3d.projectedSpotCount", "prd07.wetness", "prd07.fog", "prd10.wind", "prd04.rim", INSTANCE_COLOR_TARGET_FEATURE, ALPHA_TO_COVERAGE_FEATURE, DEPTH_COVERAGE_FEATURE, PROGRAM_LOG_DEPTH_FEATURE]);
   for (const id of STANDARD_SLOT_FEATURE_IDS) structural.add(id); // r187 parity (s08): displacementMap, alphaMap, lightMap
   const slots = standardSlotMode(descriptor, unsupported);
   for (const [name, value] of Object.entries(f.features)) {
@@ -308,9 +311,10 @@ function validateDescriptor(descriptor: GeneratedPbrDescriptor): { baseMap: bool
   if (f.features[PHOTOMETRIC_PROFILE_FEATURE] !== undefined && f.features[PHOTOMETRIC_PROFILE_FEATURE] !== true) {
     unsupported("features.a3d.photometricProfile", "an invalid photometric profile feature");
   }
+  if (projectorSuffixes(f.features).length && !f.lights.spot) unsupported("features.a3d.projectedSpot", "projector without spot lights");
   const photometric = f.features[PHOTOMETRIC_PROFILE_FEATURE] === true;
-  if (photometric && (f.lights.clustered || (f.lights.point === 0 && f.lights.spot === 0))) {
-    unsupported("features.a3d.photometricProfile", "photometric profiles without non-clustered punctual lights");
+  if (photometric && (f.lights.point === 0 && f.lights.spot === 0)) {
+    unsupported("features.a3d.photometricProfile", "photometric profiles without punctual lights");
   }
   // PRD-07 wetness: the selected stock feature, its bit and its define agree.
   const wetness = active.has("prd07.wetness");
@@ -494,7 +498,7 @@ function validateDescriptor(descriptor: GeneratedPbrDescriptor): { baseMap: bool
     USE_EMISSIVE_MAP: emissiveMap, USE_EMISSIVE_MAP_UV1: f.maps.emissive?.uvSet === 1, USE_EMISSIVE_MAP_TRANSFORM: Boolean(f.maps.emissive?.transform),
     DOUBLE_SIDED: f.doubleSided, SPECULAR_AA: f.specularAntialiasing, SHADOW_CONTACT: f.shadows.contact,
     FOG_LINEAR: f.fog === "linear", FOG_EXP: f.fog === "exp", FOG_EXP2: f.fog === "exp2" || f.fog === "height", FOG_HEIGHT: f.fog === "height", A3D_CLIPPING: f.features["a3d.clipping"] === true,
-    A3D_PHOTOMETRIC_PROFILE: photometric, A3D_DEPTH_COVERAGE: writesDepthCoverage, A3D_WETNESS: wetness,
+    A3D_PROJECTED_SPOT: f.features["a3d.projectedSpot"] === true, A3D_PHOTOMETRIC_PROFILE: photometric, A3D_DEPTH_COVERAGE: writesDepthCoverage, A3D_WETNESS: wetness,
     A3D_FOG: prd07Fog !== undefined, A3D_FOG_FROXEL_TIER: prd07Fog === "volumetric", A3D_PRD10_WIND: wind, A3D_PRD04_RIM: rim,
     A3D_INSTANCE_COLOR_EMISSIVE: instanceColorTarget, A3D_INSTANCE_EMISSIVE_ATTRIBUTE: emissiveTarget,
     A3D_LOG_DEPTH: f.features[PROGRAM_LOG_DEPTH_FEATURE] === true,
@@ -833,14 +837,15 @@ fn generatedLocalShadow(kind: f32, slot: f32, lightPosition: vec3f, world: vec3f
   let texelWorld = axis.w * material.localShadowScales[u32(tile / 4)][u32(tile % 4)];
   let nl = clamp(abs(dot(n, toLight)), 0.0, 1.0);
   let slope = min(sqrt(max(1.0 - nl * nl, 0.0)) / max(nl, 0.05), 8.0);
-  let receiver = world + n * (texelWorld * material.localShadowParams.w);
+  let tuning = material.localShadowReceivers[u32(tile)];
+  let receiver = world + n * (tuning.z * select(texelWorld, 1.0, tuning.w >= 2.0));
   let tilePosition = generatedLocalShadowClip(tile, cubeFace, lightPosition, receiver);
   if (tilePosition.w <= 0.0) { return 1.0; }
   let projected = tilePosition.xyz / tilePosition.w;
-  if (projected.x < 0.0 || projected.x > 1.0 || projected.y < 0.0 || projected.y > 1.0 || projected.z > 1.0) { return 1.0; }
-  let biased = receiver + toLight * (texelWorld * (material.localShadowParams.y + material.localShadowParams.z * slope));
+  if (projected.x < 0.0 || projected.x > 1.0 || projected.y < 0.0 || projected.y > 1.0 || projected.z < 0.0 || projected.z > 1.0) { return 1.0; }
+  let biased = receiver + toLight * (texelWorld * (select(material.localShadowParams.y, 0.0, (u32(tuning.w) & 1u) != 0u) + material.localShadowParams.z * slope));
   let biasedPosition = generatedLocalShadowClip(tile, cubeFace, lightPosition, biased);
-  let reference = clamp(biasedPosition.z / max(biasedPosition.w, 0.0001), 0.0, 1.0);
+  let reference = clamp(biasedPosition.z / max(biasedPosition.w, 0.0001) - tuning.y, 0.0, 1.0);
   var rect = material.localShadowRects[u32(tile)];
   if (cubeFace >= 0) {
     let cell = rect.zw / vec2f(3.0, 2.0);
@@ -848,7 +853,7 @@ fn generatedLocalShadow(kind: f32, slot: f32, lightPosition: vec3f, world: vec3f
   }
   let halfTexel = 0.5 * material.localShadowTexel.xy;
   let uv = clamp(rect.xy + projected.xy * rect.zw, rect.xy + halfTexel, rect.xy + rect.zw - halfTexel);
-  return mix(1.0, generatedAtlasCompare(uv, reference), clamp(material.localShadowParams.x, 0.0, 1.0));
+  return mix(1.0, generatedAtlasCompare(uv, reference), clamp(material.localShadowParams.x * tuning.x, 0.0, 1.0));
 }`;
 
 const TRANSMISSION_WGSL = `fn generatedRefractionRay(normal: vec3f, view: vec3f, thickness: f32, ior: f32, worldLinear: mat3x3f) -> vec3f {
@@ -1108,6 +1113,9 @@ export function createGeneratedPbrProgram(descriptor: GeneratedPbrDescriptor): G
     resources.push({ uniform: "u_clusterLightData", textureBinding: 73, dimension: "2d", sampleType: "unfilterable-float" });
     resources.push({ uniform: "u_clusterLightIndices", textureBinding: 74, dimension: "2d", sampleType: "unfilterable-float" });
   }
+  const projectors = projectorSuffixes(f.features);
+  projectors.forEach((suffix, i) => resources.push({ uniform: `u_projectedSpotMap${suffix}`, samplerBinding: 84 + i * 2,
+    textureBinding: 85 + i * 2, dimension: "2d", sampleType: "filterable-float" }));
   if (photometricProfile) resources.push({ uniform: "u_a3dPhotometricAtlas", textureBinding: 75, dimension: "2d", sampleType: "unfilterable-float" });
   if (mode.wind) resources.push({ uniform: "u_windNoise", samplerBinding: 76, textureBinding: 77, dimension: "2d", sampleType: "filterable-float" });
   resources.push(...standardSlotResources(slots));
@@ -1265,6 +1273,7 @@ ${packedLoopColor ? PACKED_LOOP_PHYSICAL_WGSL : ""}
 ${burley}
 ${mode.sheen ? independentPhysicalPreview ? A3D_PRD04_SHEEN_FAST_WGSL : SHEEN_WGSL : ""}
 ${photometricProfile ? PHOTOMETRIC_PROFILE_WGSL : ""}
+${projectors.length ? PROJECTED_SPOT_WGSL : ""}
 ${mode.wetness ? PRD07_WETNESS_WGSL : ""}
 ${mode.prd07Fog ? prd07FogWgsl() : ""}
 ${directEnabled ? DIRECT_LIGHT_WGSL : ""}
@@ -1500,6 +1509,11 @@ ${logDepth && !writesDepthCoverage ? "struct GeneratedLogDepthOutput { @location
     var light: GeneratedDirectLight;
     if (directionKind.w > 2.5) { light = generatedRectLight(colorIntensity, positionRange, directionKind, spot, areaRight, areaUp, sampleIndex, input.worldPosition); }
     else { light = generatedDirectLight(${photometricProfile ? "effectiveColorIntensity" : "colorIntensity"}, positionRange, directionKind, spot, decay, areaUp.w > 0.5, input.worldPosition); }` : `var light = generatedDirectLight(${photometricProfile ? "effectiveColorIntensity" : "colorIntensity"}, positionRange, directionKind, spot, decay, areaUp.w > 0.5, input.worldPosition);`}
+    ${projectors.map((suffix, i) => `let projector${i} = material.projectors[${2*i}];
+    if (projector${i}.x > 0.5 && index == u32(projector${i}.y) && directionKind.w == 2.0) {
+      light.radiance *= a3dProjectedSpotImage(u_projectedSpotMap${suffix}Texture, u_projectedSpotMap${suffix}Sampler,
+        input.worldPosition - positionRange.xyz, directionKind.xyz, spot.x, material.projectors[${2*i+1}], projector${i}.z);
+    }`).join("\n")}
     ${f.shadows.cascades || f.shadows.contact || pointShadow || spotShadow ? `let shadowKind = directionKind.w;
     let castsShadow = spot.z;` : ""}
     ${f.shadows.cascades ? `
@@ -1697,8 +1711,9 @@ ${logDepth && !writesDepthCoverage ? "struct GeneratedLogDepthOutput { @location
   directDiffuse = vec3f(0.0);` : ""}${standardSlotLightMapWgsl(slots, physicalIndirect, packedArgument, mode.occlusionMap)}
   let ${f.fog === "none" && !mode.prd07Fog ? "color" : "unfoggedColor"} = clamp(directDiffuse + directSpecular + indirectDiffuse + indirectSpecular + ${mode.instanceEmissive ? "(" : ""}material.emissive.rgb * material.emissive.a${mode.emissiveMap ? " * emissiveSample" : ""}${mode.rim ? " + material.rim.rgb * (material.rim.a * pow(1.0 - clamp(dot(n, view), 0.0, 1.0), max(material.rimParams.x, 0.01)))" : ""}${mode.instanceEmissive ? ") * input.instanceColor.rgb" : ""}, vec3f(0.0), vec3f(65504.0));
   ${mode.prd07Fog ? "let color = a3dPrd07ApplyFog(unfoggedColor, input.worldPosition, max(-(frame.view * vec4f(input.worldPosition, 1.0)).z, 0.0));" : ""}
-  ${f.fog !== "none" && !mode.prd07Fog ? `let fogDepth = -(frame.view * vec4f(input.worldPosition, 1.0)).z;
-  ${f.fog === "linear" ? "let fogAmount = smoothstep(0.0, 1.0, (fogDepth - material.fogParams.x) / max(material.fogParams.y - material.fogParams.x, 0.0001));" : `let fogDensity = material.fogParams.z${f.fog === "height" || f.fog === "exp" ? " * exp(-max(input.worldPosition.y, 0.0) * material.fogParams.w)" : ""};
+  ${f.fog !== "none" && !mode.prd07Fog ? `let eyeDepth = -(frame.view * vec4f(input.worldPosition, 1.0)).z;
+  let fogDepth = select(eyeDepth, length(input.worldPosition - frame.cameraPositionNear.xyz), (u32(material.fogColor.w) & 1u) != 0u);
+  ${f.fog === "linear" ? "let tFog = clamp((fogDepth - material.fogParams.x) / max(material.fogParams.y - material.fogParams.x, 0.0001), 0.0, 1.0); let fogAmount = select(smoothstep(0.0, 1.0, tFog), tFog, material.fogColor.w >= 2.0);" : `let fogDensity = material.fogParams.z${f.fog === "height" || f.fog === "exp" ? " * exp(-max(input.worldPosition.y, 0.0) * material.fogParams.w)" : ""};
   let fogDistance = fogDensity * fogDepth;
   let fogAmount = ${f.fog === "exp" ? "1.0 - exp(-max(fogDistance, 0.0))" : "clamp(1.0 - exp(-fogDistance * fogDistance), 0.0, 1.0)"};`}
   let color = mix(unfoggedColor, material.fogColor.rgb, fogAmount);` : ""}
@@ -1791,19 +1806,22 @@ function mapTransform(uniforms: ReadonlyMap<string, UniformValue>, name: string)
   return [...numbers(uniforms, `${name}Offset`, 2, [0, 0]), ...numbers(uniforms, `${name}Scale`, 2, [1, 1])];
 }
 
-/** Validate the slot-indexed, non-clustered packet before converting its floats to WGSL integers. */
+/** Validate the direct or tiled occurrence packet before converting its floats to WGSL integers. */
 export function validateGeneratedPhotometricPacket(
   uniforms: ReadonlyMap<string, UniformValue>, capacity = 16_777_216
 ): { readonly offsets: number[]; readonly meta: number[] } {
   const invalid = (): never => { throw new RenderDeviceError("Invalid generated PBR photometric packet", "WEBGPU_PHOTOMETRIC_PACKET_INVALID"); };
   if (!Number.isSafeInteger(capacity) || capacity < 1 || capacity > 16_777_216) return invalid();
+  const cluster = uniforms.get("u_clusterLightData");
+  const texture = isTextureBinding(cluster) ? cluster.texture : undefined;
+  const slots = texture ? 64 : 16;
   const read = (name: string): number[] => {
     const value = uniforms.get(name);
     if (!Array.isArray(value) && (!ArrayBuffer.isView(value) || value instanceof DataView)) return invalid();
     const seq = value as ArrayLike<number>;
-    if (seq.length !== 64) return invalid();
-    const values = new Array<number>(64);
-    for (let k = 0; k < 64; k += 1) {
+    if (seq.length !== slots * 4) return invalid();
+    const values = new Array<number>(slots * 4);
+    for (let k = 0; k < slots * 4; k += 1) {
       const v = seq[k]!;
       if (typeof v !== "number" || !Number.isFinite(v) || !Number.isFinite(Math.fround(v)) || (v !== 0 && Math.fround(v) === 0)) return invalid();
       values[k] = v;
@@ -1811,18 +1829,18 @@ export function validateGeneratedPhotometricPacket(
     return values;
   };
   const offsets = read("u_a3dPhotometricOffsets"), meta = read("u_a3dPhotometricMeta");
-  const lightCount = scalar(uniforms, "u_lightCount", 0);
-  const rawLights = uniforms.get("u_lightData");
-  if (!Number.isInteger(lightCount) || lightCount < 1 || lightCount > 16 ||
+  const lightCount = texture?.height ?? scalar(uniforms, "u_lightCount", 0);
+  const rawLights = texture ? texture.getMipLevel(0)?.data : uniforms.get("u_lightData");
+  if (!Number.isInteger(lightCount) || lightCount < 1 || lightCount > slots ||
       (!Array.isArray(rawLights) && (!ArrayBuffer.isView(rawLights) || rawLights instanceof DataView))) return invalid();
   const lights = rawLights as ArrayLike<number>;
-  if (lights.length < lightCount * 24 || lights.length > 384) return invalid();
+  if (lights.length < lightCount * 24 || lights.length > slots * 24) return invalid();
   for (let k = 0; k < lights.length; k += 1) {
     const lv = lights[k]!;
     if (typeof lv !== "number" || !Number.isFinite(lv)) return invalid();
   }
   let enabled = 0;
-  for (let slot = 0; slot < 16; slot += 1) {
+  for (let slot = 0; slot < slots; slot += 1) {
     const i = slot * 4;
     const vOffset = offsets[i]!, hOffset = offsets[i + 1]!, cOffset = offsets[i + 2]!, vCount = offsets[i + 3]!;
     const hCount = meta[i]!, symmetry = meta[i + 1]!, scale = meta[i + 2]!, rotation = meta[i + 3]!;
@@ -1879,6 +1897,7 @@ const GENERATED_PBR_DIRECT_UNIFORMS: ReadonlyMap<string, { readonly field: strin
   ["u_prd02ProbeWeights", { field: "localWeights", component: 0, length: 4 }],
   ["u_envSH", { field: "sh", component: 0, length: 28 }],
   ["u_localShadowMatrices", { field: "localShadowMatrices", component: 0, length: 96 }],
+  ["u_localShadowReceivers", { field: "localShadowReceivers", component: 0, length: 24 }],
   ["u_localShadowRects", { field: "localShadowRects", component: 0, length: 24 }],
   ["u_localShadowTexelScale", { field: "localShadowScales", component: 0, length: 8 }],
   ["u_localShadowParams", { field: "localShadowParams", component: 0, length: 4 }],
@@ -1952,6 +1971,19 @@ function contactHardeningPair(uniforms: ReadonlyMap<string, UniformValue>): read
 const ZEROS_4: readonly number[] = Object.freeze([0, 0, 0, 0]);
 
 /** Pack draw-owned scalar/matrix data; texture bindings are resolved by the device. */
+function projectorRows(uniforms: ReadonlyMap<string, UniformValue>): readonly number[] {
+  if (!uniforms.has("u_projectedSpotEnabled")) return ZEROS_64;
+  const packed: number[] = [];
+  for (let i = 0; i < 8; i++) {
+    const suffix = i ? String(i) : "";
+    if (!uniforms.has("u_projectedSpotEnabled" + suffix)) break;
+    packed.push(scalar(uniforms, "u_projectedSpotEnabled" + suffix, 0), scalar(uniforms, "u_projectedSpotIndex" + suffix, 0),
+      scalar(uniforms, "u_projectedSpotRotation" + suffix, 0), 0,
+      ...numbers(uniforms, "u_projectedSpotOffset" + suffix, 2, [0, 0]), ...numbers(uniforms, "u_projectedSpotScale" + suffix, 2, [1, 1]));
+  }
+  return packed;
+}
+
 export function packGeneratedPbrMaterialUniforms(uniforms: ReadonlyMap<string, UniformValue>, packedLoopColor = false, photometricProfile = false): Uint8Array {
   // The native wetness response has no puddle-noise binding (see wetness.wgsl).
   // Refuse a caller-supplied noise texture instead of silently dropping it.
@@ -1967,6 +1999,7 @@ export function packGeneratedPbrMaterialUniforms(uniforms: ReadonlyMap<string, U
   const attenuationDistance = rawAttenuation === Infinity ? 3.4028234663852886e38 : scalar(uniforms, "u_volumeAttenuationDistance", 3.4028234663852886e38);
   const shadowSamples = numbers(uniforms, "u_shadowPcfSamples", 128, ZEROS_128);
   const localMatrices = numbers(uniforms, "u_localShadowMatrices", 96, ZEROS_96);
+  const localReceivers = numbers(uniforms, "u_localShadowReceivers", 24, ZEROS_24);
   const localRects = numbers(uniforms, "u_localShadowRects", 24, ZEROS_24);
   const localScales = numbers(uniforms, "u_localShadowTexelScale", 8, ZEROS_8);
   const pointMatrices = numbers(uniforms, "u_pointShadowFaceMatrices", 96, ZEROS_96);
@@ -2059,6 +2092,7 @@ export function packGeneratedPbrMaterialUniforms(uniforms: ReadonlyMap<string, U
     morphWeights: rows(morphWeights, 16, 4),
     shadowSamples: rows(shadowSamples, 32, 4),
     localShadowMatrices: rows(localMatrices, 6, 16),
+    localShadowReceivers: rows(localReceivers, 6, 4),
     localShadowRects: rows(localRects, 6, 4),
     localShadowScales: rows(localScales, 2, 4),
     localShadowParams: numbers(uniforms, "u_localShadowParams", 4, [0, 0, 0, 0]),
@@ -2091,15 +2125,16 @@ export function packGeneratedPbrMaterialUniforms(uniforms: ReadonlyMap<string, U
     diffuseTransmission: [...vec3(uniforms, "u_diffuseTransmissionColorFactor", [1, 1, 1]), scalar(uniforms, "u_diffuseTransmissionFactor", 0)],
     diffuseTransmissionTransform: numbers(uniforms, "u_diffuseTransmissionTextureUvTransform", 9, IDENTITY3),
     diffuseTransmissionColorTransform: numbers(uniforms, "u_diffuseTransmissionColorTextureUvTransform", 9, IDENTITY3),
-    fogColor: [...vec3(uniforms, "u_fogColor"), 0],
+    fogColor: [...vec3(uniforms, "u_fogColor"), scalar(uniforms, "u_fogSelection", 0)],
     fogParams: [...numbers(uniforms, "u_fogRange", 2, [0, 1]), scalar(uniforms, "u_fogDensity", 0), scalar(uniforms, "u_fogHeightFalloff", 0)],
     clusterGrid: [...numbers(uniforms, "u_clusterGridSize", 2, [1, 1]), ...numbers(uniforms, "u_clusterViewportSize", 2, [1, 1])],
     clipPlanes: rows(clipPlanes, 8, 4),
     clipGroups: rows(clipGroups, 2, 4),
     clipControl: [scalar(uniforms, "u_a3dClipGroupCount", 0), 0, 0, 0],
     packedLoopColor: memberColor,
-    photometricOffsets: rows(photometric.offsets, 16, 4),
-    photometricMeta: rows(photometric.meta, 16, 4),
+    projectors: rows(projectorRows(uniforms), 16, 4),
+    photometricOffsets: rows(photometric.offsets, 64, 4),
+    photometricMeta: rows(photometric.meta, 64, 4),
     wetness: [scalar(uniforms, "u_wetness", 0), scalar(uniforms, "u_puddleThreshold", 0.62), scalar(uniforms, "u_rainRipples", 0), scalar(uniforms, "u_snowCover", 0)],
     logDepthView: numbers(uniforms, "u_a3dLogDepthView", 16, IDENTITY),
     logDepthRange: [...numbers(uniforms, "u_a3dLogDepthRange", 2, [1, 2]), slotValues.alphaScaleUv[0]!, slotValues.alphaScaleUv[1]!],

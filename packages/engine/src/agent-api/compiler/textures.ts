@@ -1504,6 +1504,7 @@ export async function upgradeProductionPrimitiveResource(
     if (unlit && !baseColorTexture) throw fail(`"${resource.name}" is unlit; only a base-colour texture applies (${slots.join(", ")} not used)`);
     if (unlit) for (const slot of slots) if (slot !== "baseColor") slotWarn(`unlit material "${resource.name}" does not use its ${slot} texture; only the base-colour texture applies`);
     const upgradedMaterial: TexturedPBRMaterial | TexturedUnlitMaterial = unlit ? new TexturedUnlitMaterial({
+      fog: spec?.fog,
       name: productionPrimitiveMaterialLabel("a3d-production-textured-unlit-primitive", node, resource.name),
       texture: baseColorTexture!,
       sampler: baseColorRefBinding?.sampler ?? slotSamplerFor("baseColor"),
@@ -1822,6 +1823,7 @@ export function createSdfTextPrimitiveResource(
       ? Sampler.trilinear({ wrap: "clamp", anisotropy: resolveSamplerAnisotropy({ desired: node.material?.textureAnisotropy }).applied })
       : new Sampler({ maxAnisotropy: resolveSamplerAnisotropy({ desired: node.material?.textureAnisotropy }).applied });
     const materialOptions: ConstructorParameters<typeof TexturedPBRMaterial>[0] = {
+      fog: node.material?.fog,
       name: `a3d-production-sdf-text-${node.name ?? "label"}`,
       ...(typedGLBActorQrFlags().on("A3D_QR_MATERIALS") ? { hardwareWrap: true } : {}),
       baseColor: [red, green, blue, opacity],

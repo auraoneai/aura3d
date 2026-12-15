@@ -49,6 +49,7 @@ import { createClippingBinding, type ClippingGroupInput } from "../ClippingPlane
 import { MaterialInstance } from "../MaterialInstance";
 import { expandLogicalBatchItems } from "../batching/BatchMembers";
 
+import { ShadowTileClear } from "./ShadowTileClear";
 import { VarianceShadowPass, DEFAULT_VARIANCE_SETTINGS, varianceKernel, type VarianceSettings } from "./VarianceShadow";
 
 /** Structural match of the compiler's ShadowSystemConfig (engine-side type). */
@@ -63,6 +64,8 @@ export interface ShadowSystemConfigInput {
   readonly strength: number;
   readonly bias: number;
   readonly normalBias: number;
+  readonly autoBias?: boolean;
+  readonly normalBiasUnits?: "texel" | "world";
   /** PCF tap-count cap (PRD-2 WP-3), read by Prd02ShadowBridge and passed to the forward shader; unset keeps the kernel as authored. */
   readonly pcfTapTier?: ShadowPcfTapTier;
   /**
@@ -95,6 +98,7 @@ export interface ShadowSystemLocalLight {
   readonly range: number;
   readonly outerAngleRadians?: number;
   readonly size?: number;
+  readonly height?: number;
   /**
    * Per-light local shadows: pack a point light's six cube faces into one 3 x 2 atlas block that takes one sampling
    * slot (see `LocalShadowBlocks.ts`). A frame with at least one such light plans every local light as a block or a
@@ -110,6 +114,8 @@ export interface ShadowSystemLocalLight {
 }
 
 export interface ShadowSystemFrame {
+  /** Frozen frame with unchanged atlas layout. */
+  readonly partial?: { readonly keepSun: boolean; readonly dirtyLights: ReadonlySet<number> };
   readonly camera: CascadeFitterCamera | FrameCamera;
   /** The same scene eye used for forward custom-vertex displacement. */
   readonly cameraPosition?: readonly [number, number, number];
@@ -178,6 +184,7 @@ function disposePreparedShadowDraws(draws: readonly PreparedShadowDraw[]): void 
 }
 
 export class Prd02ShadowSystem {
+  private tileClear?: ShadowTileClear;
   private variancePass?: VarianceShadowPass;
   private readonly filteredCascades = new Map<number, Texture>();
   private filteredAtlas?: Texture;
@@ -210,7 +217,11 @@ export class Prd02ShadowSystem {
   }
 
   update(frame: ShadowSystemFrame): Prd02ShadowFrameUniforms {
+    const previousFits = frame.partial?.keepSun ? this.lastFits : undefined;
+    const previousFilters = frame.partial?.keepSun ? [...this.filteredCascades] : [];
     this.resetFrameState();
+    if (previousFits) this.lastFits = previousFits;
+    for (const [index, texture] of previousFilters) this.filteredCascades.set(index, texture);
     try {
       if (this.device.kind === "webgpu" && typeof this.device.getRenderTarget !== "function") {
         throw new RenderDeviceError("WebGPU shadow passes require render-target state restoration.", "SHADOW_TARGET_STATE_UNAVAILABLE");
@@ -257,7 +268,7 @@ export class Prd02ShadowSystem {
     const oversize = shadowFitLegacy() ? [] : frame.casters.filter((item) => isOversizeShadowCaster(item, shadowDistance));
     const casters = oversize.length > 0 ? frame.casters.filter((item) => !oversize.includes(item)) : frame.casters;
     const sun = frame.sun ?? null;
-    this.lastFits = sun && fixedBox
+    this.lastFits = frame.partial?.keepSun ? this.lastFits : sun && fixedBox
       ? [fitFixedDirectionalShadow({ box: fixedBox, lightDirection: sun.direction, mapSize: this.config.mapSize, casters, splitFar: this.config.maxDistance })]
       : sun
       ? fitDirectionalCascades({
@@ -285,6 +296,7 @@ export class Prd02ShadowSystem {
           lightIndex: light.shadowIndex,
           kind: light.kind,
           size: light.size ?? DEFAULT_LOCAL_BLOCK_SIZE,
+          height: light.height,
           position: light.position,
           direction: light.direction,
           range: light.range,
@@ -292,7 +304,7 @@ export class Prd02ShadowSystem {
           near: light.near,
           far: light.far,
           focus: light.focus
-        })), { atlasSize: ATLAS_SIZE, maxAtlasSize: MAX_LOCAL_BLOCK_ATLAS_SIZE, maxSlots: MAX_LOCAL_TILES })
+        })), { atlasSize: ATLAS_SIZE, maxAtlasSize: Math.min(MAX_LOCAL_BLOCK_ATLAS_SIZE, this.device.maxShadowAtlasSize ?? Infinity), maxSlots: MAX_LOCAL_TILES })
       : null;
     const plannedTiles = blockPlan ? blockPlan.tiles : planLocalShadowAtlas(localRequests, ATLAS_SIZE).tiles;
     this.lastTiles = blockPlan ? [...blockPlan.tiles] : plannedTiles.slice(0, MAX_LOCAL_TILES);
@@ -301,6 +313,7 @@ export class Prd02ShadowSystem {
     // C-31 droppedFeatures: report any local light whose tiles didn't fit.
     this.lastDropped = [];
     for (const item of oversize) this.lastDropped.push(`shadow.caster.oversize:${item.label ?? "unnamed"}`);
+    for (const slot of blockPlan?.slots ?? []) if (slot.clamped) this.lastDropped.push(`shadow.mapSize.clamped:${slot.lightIndex}`);
     for (const lightIndex of blockPlan?.dropped ?? []) this.lastDropped.push(`shadow.localLight:${lightIndex}`);
     if (!blockPlan && this.lastTiles.length < localRequests.reduce((count, light) => count + (light.kind === "point" ? 6 : 1), 0)) {
       const keptCounts = new Map<number, number>();
@@ -315,7 +328,7 @@ export class Prd02ShadowSystem {
       }
     }
 
-    const skip = frame.cascadeUse
+    const skip = frame.partial?.keepSun ? new Set(this.lastFits.map(fit => fit.index)) : frame.cascadeUse
       ? unusedCascadeIndices(this.lastFits, frame.cascadeUse.receivers, frame.cascadeUse.camera)
       : undefined;
     // Feature selectors are caller-extensible. Reject existing clipping
@@ -368,7 +381,7 @@ export class Prd02ShadowSystem {
       // Light depth stays standard inside reversed/logarithmic camera frames.
       withStandardDeviceDepth(this.device, () => {
         this.renderCascades(casters, cascadeCasterLists, resolve, cameraPosition, frame.timeSeconds, skip, prepared);
-        this.renderAtlas(casters, resolve, cameraPosition, frame.timeSeconds, prepared);
+        this.renderAtlas(casters, resolve, cameraPosition, frame.timeSeconds, prepared, frame.partial?.dirtyLights);
         if (casters.length) this.filterVariance(skip);
       });
       uniforms = this.frameUniforms();
@@ -450,6 +463,7 @@ export class Prd02ShadowSystem {
     readonly cascadeCount: number;
     readonly tiles: number;
     readonly localLights: number;
+    readonly slots: readonly LocalShadowSlot[];
     readonly variancePassCount: number;
     readonly localVariance: readonly (VarianceSettings | undefined)[];
     readonly casterVariants: readonly string[];
@@ -462,6 +476,7 @@ export class Prd02ShadowSystem {
       tiles: this.lastTiles.length,
       variancePassCount: this.variancePassCount,
       localVariance: [...new Set(this.lastTiles.map(tile => tile.lightIndex))].map(index => this.localVariance.get(index)),
+      slots: this.lastSlots ?? [],
       localLights: new Set(this.lastTiles.map((tile) => tile.lightIndex)).size,
       casterVariants: this.lastVariants,
       droppedFeatures: this.lastDropped
@@ -514,6 +529,8 @@ export class Prd02ShadowSystem {
   dispose(): void {
     this.resetFrameState();
     for (const target of this.cascadeTargets) target?.dispose();
+    this.tileClear?.dispose();
+    this.tileClear = undefined;
     this.variancePass?.dispose();
     this.variancePass = undefined;
     this.cascadeTargets = [];
@@ -680,15 +697,30 @@ export class Prd02ShadowSystem {
 
   private renderAtlas(casters: readonly RenderItem[], resolve: (item: RenderItem) => ShadowCasterVariantKey,
     cameraPosition: readonly [number, number, number] | undefined, timeSeconds: number | undefined,
-    prepared: PreparedShadowFrame | undefined): void {
-    if (this.lastTiles.length === 0 || casters.length === 0) return;
+    prepared: PreparedShadowFrame | undefined, dirtyLights?: ReadonlySet<number>): void {
+    if (this.lastTiles.length === 0 || (!dirtyLights && casters.length === 0)) return;
+    if (dirtyLights && dirtyLights.size === 0) return;
     const target = this.ensureAtlasTarget();
     const prevTarget = this.device.getRenderTarget?.() ?? null;
     try {
       this.device.setRenderTarget(target);
       for (const draw of prepared?.tiles ?? []) draw.pass.validatePrepared(draw.context, draw.plan);
-      this.device.clearRenderTarget?.([1, 1, 1, 1]);
+      if (!dirtyLights) this.device.clearRenderTarget?.([1, 1, 1, 1]);
       for (const [index, tile] of this.lastTiles.entries()) {
+        if (dirtyLights) {
+          if (!dirtyLights.has(tile.lightIndex)) continue;
+          const rect = tile.scissor;
+          if (this.device.kind === "webgpu") {
+            this.tileClear ??= new ShadowTileClear(this.device);
+            this.tileClear.execute(rect);
+          } else {
+            this.device.setScissor?.(rect.x, rect.y, rect.width, rect.height);
+            this.device.setScissorTest?.(true);
+            try { this.device.clearRenderTarget?.([1, 1, 1, 1]); }
+            finally { this.device.setScissorTest?.(false); }
+          }
+          if (!casters.length) continue;
+        }
         const draw = prepared?.tiles[index];
         if (prepared && !draw) throw new RenderDeviceError("Prepared atlas depth is missing", "SHADOW_PREPARED_PLAN_MISSING", { tile: index });
         if (draw) draw.pass.executePrepared(draw.context, draw.plan);

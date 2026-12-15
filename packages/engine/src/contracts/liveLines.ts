@@ -123,12 +123,29 @@ export function publishActorPose(registry: object | undefined, actor: ActorPoseS
 
 // ── Frame collection ────────────────────────────────────────────────────────
 
-/** One submitted draw of a node, as the bounding-box helper reads it. */
+export interface LiveVertexAttribute {
+  readonly count: number;
+  readonly meshPerAttribute?: number;
+  getX(i: number): number;
+  getY(i: number): number;
+  getZ(i: number): number;
+  getComponent?(i: number, component: number): number;
+}
+
+/** Data for one draw, sampled after animation and world transforms resolve. */
 export interface LiveRenderItem {
-  readonly geometry: { readonly bounds?: { readonly min: ArrayLike<number>; readonly max: ArrayLike<number> } };
+  readonly geometry: {
+    getAttribute?(name: string): LiveVertexAttribute | undefined;
+    readonly indexBuffer?: { readonly data: ArrayLike<number> } | null;
+    readonly drawRange?: { readonly start: number; readonly count: number };
+    readonly bounds?: { readonly min: ArrayLike<number>; readonly max: ArrayLike<number> } };
   readonly modelMatrix?: ArrayLike<number>;
   /** Present on an instanced draw: the geometry is repeated under each instance matrix. */
-  readonly instanceTransforms?: unknown;
+  readonly instanceTransforms?: ArrayLike<number>;
+  readonly instanceCount?: number;
+  readonly skinning?: { readonly matrices: Float32Array; readonly jointCount: number; readonly extraInfluences?: boolean };
+  readonly morphWeights?: readonly number[];
+  readonly morphTargets?: readonly { readonly positions?: readonly AuraVec3[]; readonly normals?: readonly AuraVec3[] }[];
 }
 
 /** Items a runtime handle submitted this frame; undefined for a node that drew nothing or has no runtime id. */
@@ -157,6 +174,8 @@ export function publishFrameCollected(registry: object | undefined, itemsFor: Li
 
 /** The values a light showed on its last rendered frame (linear colour, world position and direction). */
 export interface LiveLightState {
+  readonly spotAngle?: number;
+  readonly groundColor?: readonly [number, number, number];
   readonly color?: readonly [number, number, number];
   readonly intensity?: number;
   readonly range?: number;
@@ -188,4 +207,18 @@ export function setLiveLightReader(next: LiveLightReader): void {
 /** The light's last shown values, or undefined before its first frame or for a light with no runtime control. */
 export function liveLightState(handle: object): LiveLightState | undefined {
   return lightReader?.(handle);
+}
+
+/** Renderer-owned helper positions, delivered with the matching worker frame. */
+export interface WorkerHelperSample { readonly token: string; readonly positions: readonly AuraVec3[] }
+const helperPositions = new WeakMap<object, Map<string, (positions: readonly AuraVec3[]) => void>>();
+export function subscribeHelperPositions(registry: object, token: string, receive: (positions: readonly AuraVec3[]) => void): () => void {
+  let listeners = helperPositions.get(registry);
+  if (!listeners) helperPositions.set(registry, listeners = new Map());
+  listeners.set(token, receive);
+  return () => { listeners.delete(token); };
+}
+export function publishHelperPositions(registry: object, samples: readonly WorkerHelperSample[]): void {
+  const listeners = helperPositions.get(registry);
+  for (const sample of samples) listeners?.get(sample.token)?.(sample.positions);
 }

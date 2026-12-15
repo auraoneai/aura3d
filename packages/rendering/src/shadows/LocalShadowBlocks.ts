@@ -20,6 +20,7 @@ export interface LocalShadowBlockLight {
   readonly kind: "spot" | "point";
   /** Edge of one face (point) or of the tile (spot), in px. */
   readonly size: number;
+  readonly height?: number;
   readonly position: Vec3Tuple;
   readonly direction: Vec3Tuple;
   readonly range: number;
@@ -45,6 +46,10 @@ export interface LocalShadowSlot {
   readonly matrix: Float32Array;
   /** World size of one texel per unit of depth along the tile axis: `2 tan(fov / 2) / size`. */
   readonly texelScale: number;
+  readonly near: number;
+  readonly far: number;
+  readonly fov: number;
+  readonly clamped: boolean;
 }
 
 export interface PlannedLocalShadowBlocks {
@@ -106,10 +111,10 @@ function normalize(v: Vec3Tuple): Vec3Tuple {
   return [v[0] / length, v[1] / length, v[2] / length];
 }
 
-function perspective(fovRadians: number, near: number, far: number): Float32Array {
+function perspective(fovRadians: number, near: number, far: number, aspect = 1): Float32Array {
   const f = 1 / Math.tan(fovRadians / 2);
   const nf = 1 / (near - far);
-  return new Float32Array([f, 0, 0, 0, 0, f, 0, 0, 0, 0, (far + near) * nf, -1, 0, 0, 2 * far * near * nf, 0]);
+  return new Float32Array([f / aspect, 0, 0, 0, 0, f, 0, 0, 0, 0, (far + near) * nf, -1, 0, 0, 2 * far * near * nf, 0]);
 }
 
 function lookAt(eye: Vec3Tuple, dir: Vec3Tuple, up: Vec3Tuple): Float32Array {
@@ -144,7 +149,8 @@ export function localShadowClipPlanes(light: Pick<LocalShadowBlockLight, "range"
   const authoredFar = light.far !== undefined && Number.isFinite(light.far) && light.far > 0 ? light.far : undefined;
   const far = authoredFar ?? (light.range > 0.02 ? light.range : 500);
   const authoredNear = light.near !== undefined && Number.isFinite(light.near) && light.near > 0 ? light.near : undefined;
-  const near = Math.min(authoredNear ?? Math.min(0.5, Math.max(0.01, far * 0.005)), far * 0.5);
+  const near = authoredNear !== undefined && authoredNear < far ? authoredNear
+    : Math.min(Math.min(0.5, Math.max(0.01, far * 0.005)), far * 0.5);
   return { near, far };
 }
 
@@ -179,18 +185,26 @@ function packShelves(rects: readonly PackRect[], atlasSize: number): Map<number,
  */
 export function planLocalShadowBlocks(lights: readonly LocalShadowBlockLight[], options: LocalShadowBlockPlanOptions = {}): PlannedLocalShadowBlocks {
   const maxSlots = Math.max(0, Math.floor(options.maxSlots ?? 6));
-  const minAtlas = Math.max(1, Math.floor(options.atlasSize ?? 1024));
-  const maxAtlas = Math.max(minAtlas, Math.floor(options.maxAtlasSize ?? 4096));
-  const sized = lights.map((light) => ({ light, size: Math.max(16, Math.min(Math.floor(maxAtlas / 3), Math.floor(light.size))) }));
+  const maxAtlas = Math.max(1, Math.floor(options.maxAtlasSize ?? 4096));
+  const minAtlas = Math.min(maxAtlas, Math.max(1, Math.floor(options.atlasSize ?? 1024)));
+  const sized = lights.map(light => {
+    const requestedHeight = light.height ?? light.size;
+    const cube = light.kind === "point";
+    const edge = cube ? Math.min(light.size, requestedHeight) : light.size;
+    const scale = cube ? 1 : Math.min(1, maxAtlas / Math.max(edge, requestedHeight));
+    const size = Math.min(cube ? Math.max(1, Math.floor(maxAtlas / 3)) : maxAtlas, Math.max(16, Math.floor(edge * scale)));
+    const height = cube ? size : Math.min(maxAtlas, Math.max(16, Math.floor(requestedHeight * scale)));
+    return { light, size, height, clamped: size !== light.size || height !== requestedHeight };
+  });
   let kept = sized.slice(0, maxSlots);
   let atlasSize = minAtlas;
   let placed: Map<number, { x: number; y: number }> | null = null;
   while (kept.length > 0) {
-    const rects = kept.map(({ light, size }, id) => ({ id, width: light.kind === "point" ? size * 3 : size, height: light.kind === "point" ? size * 2 : size }));
+    const rects = kept.map(({ light, size, height }, id) => ({ id, width: light.kind === "point" ? size * 3 : size, height: light.kind === "point" ? size * 2 : height }));
     atlasSize = minAtlas;
     placed = packShelves(rects, atlasSize);
-    while (!placed && atlasSize * 2 <= maxAtlas) {
-      atlasSize *= 2;
+    while (!placed && atlasSize < maxAtlas) {
+      atlasSize = Math.min(maxAtlas, atlasSize * 2);
       placed = packShelves(rects, atlasSize);
     }
     if (placed) break;
@@ -200,14 +214,14 @@ export function planLocalShadowBlocks(lights: readonly LocalShadowBlockLight[], 
   const dropped = lights.filter((light) => !keptLights.has(light)).map((light) => light.lightIndex);
   const tiles: AtlasTile[] = [];
   const slots: LocalShadowSlot[] = [];
-  kept.forEach(({ light, size }, id) => {
+  kept.forEach(({ light, size, height, clamped }, id) => {
     const origin = placed!.get(id)!;
     const { near, far } = localShadowClipPlanes(light);
     if (light.kind === "point") {
       const projection = perspective(Math.PI / 2, near, far);
       slots.push({
         lightIndex: light.lightIndex,
-        kind: "cube",
+        kind: "cube", near, far, fov: Math.PI / 2, clamped,
         rect: { x: origin.x, y: origin.y, width: size * 3, height: size * 2 },
         matrix: multiply(TO_TILE_UV, projection),
         texelScale: 2 / size
@@ -230,17 +244,17 @@ export function planLocalShadowBlocks(lights: readonly LocalShadowBlockLight[], 
     const fov = Math.min(Math.PI - 1e-3, Math.max(1e-3, (light.outerAngleRadians ?? Math.PI / 4) * 2 * focus));
     const direction = normalize(light.direction);
     const up: Vec3Tuple = Math.abs(direction[1]) > 0.999 ? [1, 0, 0] : [0, 1, 0];
-    const clip = multiply(perspective(fov, near, far), lookAt(light.position, direction, up));
-    const allocation = { id: `l${light.lightIndex}-f0`, size, x: origin.x, y: origin.y, width: size, height: size };
+    const clip = multiply(perspective(fov, near, far, size / height), lookAt(light.position, direction, up));
+    const allocation = { id: `l${light.lightIndex}-f0`, size, x: origin.x, y: origin.y, width: size, height };
     const viewProjection = multiply(TO_TILE_UV, clip);
-    slots.push({ lightIndex: light.lightIndex, kind: "spot", rect: { x: origin.x, y: origin.y, width: size, height: size }, matrix: viewProjection, texelScale: (2 * Math.tan(fov / 2)) / size });
+    slots.push({ lightIndex: light.lightIndex, kind: "spot", near, far, fov, clamped, rect: { x: origin.x, y: origin.y, width: size, height }, matrix: viewProjection, texelScale: (2 * Math.tan(fov / 2)) / height });
     tiles.push({
       lightIndex: light.lightIndex,
       face: 0,
       allocation,
       viewProjection,
       drawViewProjection: multiply(atlasTileClipMatrix(allocation, atlasSize), clip),
-      scissor: { x: origin.x, y: origin.y, width: size, height: size }
+      scissor: { x: origin.x, y: origin.y, width: size, height }
     });
   });
   return { atlasSize, tiles, slots, dropped };

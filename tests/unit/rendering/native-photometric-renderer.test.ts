@@ -113,15 +113,16 @@ describe("renderer photometric profile admission", () => {
     } finally { run.dispose(); }
   });
 
-  it("reports clustered profile requests instead of dropping a zero-scalar profile", () => {
+  it("binds clustered profile requests instead of dropping a zero-scalar profile", () => {
     const run = setup();
     try {
       const lights = [...Array.from({ length: 16 }, (_, index) => light(`ordinary-${index}`)), light("measured", true)];
       run.renderer.render({ renderItems: [run.item], collectedLights: lights });
-      expect(run.issues).toEqual([expect.objectContaining({ reason: "clustered" })]);
+      expect(run.issues).toEqual([]);
       const fallback = run.device.submitted.find((entry) => entry.label === "photometric-test-item");
       expect(fallback).toBeDefined();
-      expect(fallback?.source?.generatedProgram?.features.features["a3d.photometricProfile"]).toBeUndefined();
+      expect(fallback?.source?.generatedProgram?.features.features["a3d.photometricProfile"]).toBe(true);
+      expect((fallback?.uniforms.get("u_a3dPhotometricMeta") as Float32Array)[66]).toBe(0.5);
     } finally { run.dispose(); }
   });
 

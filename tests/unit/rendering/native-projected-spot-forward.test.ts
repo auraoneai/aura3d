@@ -63,7 +63,7 @@ function spot(asset: object): CollectedLight {
 }
 const identity = () => new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
 
-function setup(options: { enabled?: boolean; limit?: number; output?: boolean; photometric?: boolean } = {}) {
+function setup(options: { enabled?: boolean; limit?: number; classic?: boolean; output?: boolean; photometric?: boolean } = {}) {
   const device = new CaptureDevice(options.limit);
   const asset = {};
   const texture = new Texture({ width: 2, height: 1, format: "rgba8", colorSpace: "linear", generateMipmaps: false, flipY: false,
@@ -101,7 +101,7 @@ function setup(options: { enabled?: boolean; limit?: number; output?: boolean; p
       return lease;
     }
   };
-  const flags = createTrustedQrFlags({ A3D_QR_CORE: true, A3D_QR_CORE_GENERATOR: true, A3D_QR_CORE_OUTPUT: options.output === true });
+  const flags = createTrustedQrFlags({ A3D_QR_CORE: true, A3D_QR_CORE_GENERATOR: !options.classic, A3D_QR_CORE_OUTPUT: options.output === true });
   const renderer = new Renderer(device, { width: 8, height: 8, shaderLibrary: createDefaultShaderLibrary(), qrFlags: flags,
     ...(options.enabled === false ? {} : { projectedSpotImages: { resolveResource: (candidate: unknown) => candidate === asset ? resource : undefined,
       onUnsupported: (issue: ProjectedSpotIssue) => issues.push(issue) } }),
@@ -148,6 +148,29 @@ describe("projected-spot forward integration", () => {
       expect(f.acquired).toHaveLength(1);
       expect(f.releases).toEqual([{ active: false, accepted: true }]);
       expect(f.issues).toEqual([]);
+    } finally { f.dispose(); }
+  });
+
+  it.each([false, true])("shares one image across two tiled transforms, then drops both on removal (classic=%s)", (classic) => {
+    const f = setup({ classic, photometric: true });
+    try {
+      const measured: CollectedLight = { ...spot(f.asset), intensity: 0, photometricProfile: {
+        profile: { verticalAngles: [0, 90, 180], horizontalAngles: [0], candela: [100, 40, 0], symmetry: "rotational" }
+      }, photometricVisible: true, photometricDimmer: 0.5 };
+      const fill = Array.from({ length: 15 }, () => point("fill", 10));
+      f.renderer.render({ cameraPolicy: "identity", renderItems: [f.item], collectedLights: [spot(f.asset), ...fill, measured] });
+      const draw = f.device.submitted.find((entry) => entry.label === f.item.label)!;
+      expect(f.issues).toEqual([]); expect(f.profileIssues).toEqual([]);
+      expect(draw.source?.fragment).toContain("u_projectedSpotMap1");
+      expect(draw.source?.generatedProgram !== undefined).toBe(!classic);
+      expect(draw.uniforms.get("u_projectedSpotIndex1")).toBe(16);
+      expect((draw.uniforms.get("u_a3dPhotometricMeta") as Float32Array)[66]).toBe(0.5);
+      expect(f.acquired).toHaveLength(1);
+      expect(f.releases).toHaveLength(1);
+      f.renderer.render({ cameraPolicy: "identity", renderItems: [f.item], collectedLights: fill });
+      const next = f.device.submitted.filter((entry) => entry.label === f.item.label).at(-1)!;
+      expect(next.uniforms.has("u_projectedSpotMap1")).toBe(false);
+      expect(next.uniforms.has("u_a3dPhotometricMeta")).toBe(false);
     } finally { f.dispose(); }
   });
 

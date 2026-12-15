@@ -285,8 +285,9 @@ ${logDepth && !writesDepthCoverage ? "struct GeneratedLogDepthOutput { @location
   ${alphaToCoverage ? GENERATED_ALPHA_TO_COVERAGE_WGSL("base.a", "material.alphaControls.x") : f.alphaMode === "mask" ? "if (base.a < material.alphaControls.x) { discard; }" : ""}
   let ${f.fog === "none" && !prd07Fog ? "color" : "unfogged"} = max(base.rgb + material.emissive.rgb * material.emissive.a${emissiveMap ? " * emissiveSample" : ""}, vec3f(0.0));
   ${prd07Fog ? "let color = a3dPrd07ApplyFog(unfogged, input.world, max(-(frame.view * vec4f(input.world, 1.0)).z, 0.0));" : ""}
-  ${f.fog !== "none" && !prd07Fog ? `let fogDepth = -(frame.view * vec4f(input.world, 1.0)).z;
-  ${f.fog === "linear" ? "let fogAmount = smoothstep(0.0, 1.0, (fogDepth - material.fogParams.x) / max(material.fogParams.y - material.fogParams.x, 0.0001));" : `let density = material.fogParams.z${f.fog === "height" || f.fog === "exp" ? " * exp(-max(input.world.y, 0.0) * material.fogParams.w)" : ""};
+  ${f.fog !== "none" && !prd07Fog ? `let eyeDepth = -(frame.view * vec4f(input.world, 1.0)).z;
+  let fogDepth = select(eyeDepth, length(input.world - frame.cameraPositionNear.xyz), (u32(material.fogColor.w) & 1u) != 0u);
+  ${f.fog === "linear" ? "let tFog = clamp((fogDepth - material.fogParams.x) / max(material.fogParams.y - material.fogParams.x, 0.0001), 0.0, 1.0); let fogAmount = select(smoothstep(0.0, 1.0, tFog), tFog, material.fogColor.w >= 2.0);" : `let density = material.fogParams.z${f.fog === "height" || f.fog === "exp" ? " * exp(-max(input.world.y, 0.0) * material.fogParams.w)" : ""};
   let distance = density * fogDepth;
   let fogAmount = ${f.fog === "exp" ? "1.0 - exp(-max(distance, 0.0))" : "clamp(1.0 - exp(-distance * distance), 0.0, 1.0)"};`}
   let color = mix(unfogged, material.fogColor.rgb, fogAmount);` : ""}
@@ -333,7 +334,7 @@ export function packGeneratedUnlitMaterialUniforms(uniforms: ReadonlyMap<string,
     baseUv: uv("u_baseColorTexture"), emissiveUv: uv("u_emissiveTexture"),
     mapControls: [scalar("u_baseColorTextureRotation"), scalar("u_emissiveTextureRotation"), 0, 0],
     alphaControls: [scalar("u_alphaCutoff"), 0, 0, 0],
-    fogColor: [...numbers(uniforms, "u_fogColor", 3, [0, 0, 0]), 0],
+    fogColor: [...numbers(uniforms, "u_fogColor", 3, [0, 0, 0]), scalar("u_fogSelection")],
     fogParams: [...numbers(uniforms, "u_fogRange", 2, [0, 1]), scalar("u_fogDensity"), scalar("u_fogHeightFalloff")],
     pointRaster: [scalar("u_pointSize", 1), ...numbers(uniforms, "u_a3dPointViewport", 2, [1, 1]), 0],
     clipPlanes: Array.from({ length: 8 }, (_, index) => planes.slice(index * 4, index * 4 + 4)),

@@ -134,10 +134,19 @@ describe("photometric profile bindings", () => {
       .toEqual({ status: "not-required" });
   });
 
-  it("rejects clustered and capacity-limited profile lists explicitly", () => {
+  it("admits tiled occurrences and rejects truncated direct packets", () => {
     const lights = [measured(), point("second", 100), point("third", 200)];
-    expect(buildPhotometricProfileBindings(lights, LightUniforms.packWithSelection(lights), { clustered: true }))
-      .toMatchObject({ status: "unsupported", reason: "clustered" });
+    const tiled = [...lights, ...Array.from({ length: 13 }, () => point("fill")), lights[0]!];
+    const packet = buildPhotometricProfileBindings(tiled, LightUniforms.packWithSelection(tiled), { clustered: true });
+    if (packet.status !== "ready") throw new Error(packet.status);
+    try {
+      expect(packet.offsets[16 * 4 + 3]).toBe(3);
+      expect(packet.meta[16 * 4 + 2]).toBe(0.5);
+      expect(packet.meta[16 * 4 + 3]).toBeCloseTo(Math.PI / 2);
+      expect(packet.isCurrent()).toBe(true);
+      tiled.reverse();
+      expect(packet.isCurrent()).toBe(false);
+    } finally { packet.dispose(); }
     // Scalar ranking would omit the measured zero-intensity source, so the
     // metadata builder must not silently use that incomplete selection.
     const selection = LightUniforms.packWithSelection(lights, 2);

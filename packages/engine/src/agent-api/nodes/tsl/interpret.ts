@@ -4,9 +4,9 @@
  * check numeric results of the exact graph the GLSL emitter lowers.
  */
 
-import { TSL_BUILTIN_TYPES, TSL_MAX_STATIC_LOOP, TslNode, componentCount, dimOf, evalOp, isMat, matrixComponents, parseHexColor, tslError, type TslBlock, type TslBuiltinName, type TslType, type TslValue } from "./ir.js";
+import { TSL_BUILTIN_TYPES, TSL_MAX_STATIC_LOOP, TslNode, componentCount, dimOf, evalOp, isMat, matrixComponents, parseHexColor, tslError, type TslBlock, type TslSceneInput, type TslBuiltinName, type TslType, type TslValue } from "./ir.js";
 
-export interface TslEvalContext {
+export interface TslEvalContext extends Partial<Record<TslSceneInput, readonly number[] | number>> {
   readonly positionLocal?: readonly number[];
   readonly positionWorld?: readonly number[];
   readonly normalLocal?: readonly number[];
@@ -120,7 +120,7 @@ export function evaluateTsl(node: TslNode, context: TslEvalContext = {}): TslVal
     if (value === undefined) return tslError("invalid-tsl-graph", `evaluateTsl context is missing "${name}"`);
     const list = typeof value === "number" ? [value] : typeof value === "boolean" ? [value ? 1 : 0] : value;
     // A matrix of the wrong size would silently read the wrong cells.
-    if (isMat(builtinType(name)) && list.length !== componentCount(builtinType(name))) {
+    if ((isMat(builtinType(name)) || name.startsWith("scene")) && list.length !== componentCount(builtinType(name))) {
       return tslError("invalid-tsl-graph", `evaluateTsl context "${name}" needs ${componentCount(builtinType(name))} number(s), got ${list.length}`);
     }
     return list;

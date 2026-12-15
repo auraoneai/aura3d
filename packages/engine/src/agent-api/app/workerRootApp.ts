@@ -1,3 +1,4 @@
+import { publishHelperPositions } from "../../contracts/liveLines.js";
 import type { AuraApp, AuraAppTarget, AuraBackend, AuraCameraSpec, AuraCreateAppOptions, AuraFrameCallback, AuraFrameInfo, AuraLabelNode, AuraSceneSnapshot } from "../nodes/types.js";
 import type { AuraReadinessOptions, AuraReadyOutcome, AuraRenderTermination } from "../nodes/types/runtime.js";
 import { createGameInput } from "../GameRuntimeCore.js";
@@ -367,6 +368,7 @@ export function createWorkerRootApp(
     diagnostics.backend = actual;
     diagnostics.drawCalls = result.drawCalls;
     diagnostics.renderSize = [result.width, result.height];
+    if (result.helperSamples) publishHelperPositions(mirror.nodes, result.helperSamples);
     syncLabelLayer(result.time, result.viewProjection);
     readiness.firstFrame.settle({ state: "ready", stage: "first-frame", backend: actual });
   };
@@ -1054,8 +1056,14 @@ export function createWorkerRootApp(
     attachLightmap: () => workerOnly("attachLightmap"),
     diagnostics: () => lightingMirror.diagnostics(),
     // The shadow update mode lives on the worker's renderer, which no app call reaches yet.
-    setShadowAutoUpdate: () => { throw new AuraWorkerError("app.lighting.setShadowAutoUpdate() is not forwarded to the render worker; create the app without a worker to use it.", "worker-unsupported"); },
-    requestShadowUpdate: () => { throw new AuraWorkerError("app.lighting.requestShadowUpdate() is not forwarded to the render worker; create the app without a worker to use it.", "worker-unsupported"); }
+    setShadowAutoUpdate(enabled) {
+      if (typeof enabled !== "boolean") throw new TypeError("setShadowAutoUpdate expects a boolean");
+      queueAppCall("lighting.setShadowAutoUpdate", [enabled]);
+    },
+    requestShadowUpdate(lightName) {
+      if (lightName !== undefined && (typeof lightName !== "string" || !lightName.trim())) throw new TypeError("Expected a shadow light name");
+      queueAppCall("lighting.requestShadowUpdate", lightName === undefined ? [] : [lightName]);
+    }
   } as AuraLightingRuntime;
   (app as unknown as Record<string, unknown>).lighting = lighting;
   // 5.4: `app.effects` (bursts, looping specs, trails, decals, presets) is replayed on the worker's effects.

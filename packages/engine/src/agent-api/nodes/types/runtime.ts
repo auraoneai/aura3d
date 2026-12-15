@@ -148,6 +148,9 @@ export interface AuraRuntimeNodeSnapshot {
 
 /** GU47 E-B: `handle.setLight` patch (PRD §3.1 E-B). */
 export interface AuraLightPatch {
+  /** Applied on the next frame. Camera edits are local-only and focus is spot-only. */
+  readonly shadow?: Pick<import("../../../contracts/lighting.js").AuraLocalShadowOptions,
+    "mapSize" | "camera" | "intensity" | "bias" | "normalBias" | "normalBiasUnits">;
   readonly color?: string;
   /** three.js `HemisphereLight.color` spelling: alias of `color` (the sky colour); `color` wins. */
   readonly skyColor?: string;

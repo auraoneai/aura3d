@@ -43,6 +43,7 @@ import { Prd02ShadowSystem, type Prd02ShadowFrameUniforms, type ShadowSystemConf
 import { cameraDepthOf, clipRangeFromViewProjection, type CascadeFitterCameraDepth } from "./DirectionalCascadeFitter";
 import { runtimeQualityDeviceStateFor } from "../quality/RuntimeQualityGovernor";
 import { contactHardeningReceiver } from "./ContactHardening";
+import { recordLocalShadowReceivers } from "./Prd02ShadowDiagnostics";
 import { frozenShadowKey, recordShadowRender, reusableShadowFrame, shadowUpdateRequestOf, shadowUpdateStats, type ShadowUpdateStats } from "./ShadowUpdatePolicy";
 import {
   prd02ShadowSystemDiagnostics,
@@ -74,6 +75,8 @@ interface Prd02ShadowsConfigLike {
   readonly strength?: number;
   readonly bias?: number;
   readonly normalBias?: number;
+  readonly autoBias?: boolean;
+  readonly normalBiasUnits?: "texel" | "world";
   readonly pcfTapTier?: number;
   readonly softness?: number;
   readonly fit?: ShadowSystemConfigInput["fit"];
@@ -137,6 +140,8 @@ export function prd02ShadowConfig(
     ...(filter === "vsm" && compiled?.variance ? { variance: compiled.variance } : {}),
     strength: compiled?.strength ?? options?.strength ?? 1,
     bias: compiled?.bias ?? options?.bias ?? 0,
+    autoBias: compiled?.autoBias ?? (compiled?.bias === undefined && options?.bias === undefined),
+    normalBiasUnits: compiled?.normalBiasUnits ?? "texel",
     normalBias: compiled?.normalBias ?? DEFAULT_NORMAL_BIAS_TEXELS,
     ...(isShadowPcfTapTier(compiled?.pcfTapTier) ? { pcfTapTier: compiled.pcfTapTier } : {}),
     ...(typeof compiled?.softness === "number" && Number.isFinite(compiled.softness) ? { softness: compiled.softness } : {}),
@@ -192,6 +197,7 @@ export function prd02LocalShadowLights(source: SourceLike): readonly Prd02LocalS
           cubeBlock: true,
           ...(light.localShadow.variance ? { variance: light.localShadow.variance } : {}),
           ...(light.localShadow.mapSize !== undefined ? { size: light.localShadow.mapSize } : {}),
+          ...(light.localShadow.mapHeight !== undefined ? { height: light.localShadow.mapHeight } : {}),
           ...(light.localShadow.near !== undefined ? { near: light.localShadow.near } : {}),
           ...(light.localShadow.far !== undefined ? { far: light.localShadow.far } : {}),
           ...(light.localShadow.focus !== undefined ? { focus: light.localShadow.focus } : {})
@@ -285,6 +291,15 @@ export interface Prd02BridgedShadowFrame {
 }
 
 const bridgedFrames = new WeakMap<RenderDevice, Prd02BridgedShadowFrame>();
+
+interface FrozenViews {
+  readonly layout: string;
+  readonly sun: string;
+  readonly locals: readonly string[];
+  readonly lights: readonly object[];
+  readonly receivers: string;
+}
+const frozenViews = new WeakMap<Prd02ShadowSystem, FrozenViews>();
 /** Last bridge outcome per device ("rendered" or the bail-out reason) — lane-page GPU evidence. */
 const bridgeReasons = new WeakMap<RenderDevice, string>();
 
@@ -448,7 +463,19 @@ export function executePrd02BridgedShadowMap(input: Prd02BridgeInput): ForwardSh
   const localLights = prd02LocalShadowLights(input.source);
   if (!sun && localLights.length === 0) return bail("no-sun");
   const tier = input.tier ?? QUALITY_TIERS.high;
-  const rawConfig = prd02ShadowConfig(input.source, input.flags, tier, camera.far);
+  const baseConfig = prd02ShadowConfig(input.source, input.flags, tier, camera.far);
+  const collected = (input.source as { collectedLights?: Iterable<CollectedLight> })?.collectedLights;
+  const sunLight = sun && collected ? Array.from(collected).find(light => light.kind === "directional" && light.castsShadow && isLightVisibleInHierarchy(light.source, sceneFromSource(input.source as RenderSource)?.root)) : undefined;
+  const override = sunLight?.localShadow;
+  const rawConfig = override ? {
+    ...baseConfig,
+    mapSize: override.mapSize ?? baseConfig.mapSize,
+    strength: override.intensity ?? baseConfig.strength,
+    bias: override.bias ?? baseConfig.bias,
+    autoBias: override.bias === undefined && baseConfig.autoBias,
+    normalBias: override.normalBias ?? baseConfig.normalBias,
+    normalBiasUnits: override.normalBiasUnits ?? baseConfig.normalBiasUnits
+  } : baseConfig;
   const runtimeClamp = runtimeQualityDeviceStateFor(input.device);
   // 6.0 visual defaults: a defaulted (never an authored) contact-hardening sun shadow is the governor's first step down.
   const defaultContactHardening = rawConfig.contactHardening !== undefined
@@ -481,7 +508,7 @@ export function executePrd02BridgedShadowMap(input: Prd02BridgeInput): ForwardSh
   const viewMatrix = input.frameCamera?.viewMatrix;
   // `autoUpdate: false` (ShadowUpdatePolicy.ts): reuse the maps of the last rendered frame while it still matches.
   const updateRequest = shadowUpdateRequestOf(input.source);
-  const frozenKey = updateRequest ? frozenShadowKey({
+  const sunKey = updateRequest ? frozenShadowKey({
     generation: (input.device as { readonly generation?: number }).generation,
     mapSize: config.mapSize,
     cascades: config.cascades,
@@ -490,11 +517,21 @@ export function executePrd02BridgedShadowMap(input: Prd02BridgeInput): ForwardSh
     variance: config.variance,
     sunDirection: sun,
     cameraViewProjection: camera.viewProjectionMatrix,
-    localLights: localLights.map((light) => light.input)
+    localLights: []
   }) : "";
   const localLightObjects = localLights.map((entry) => entry.light);
-  const reused = updateRequest ? reusableShadowFrame(input.device, system, updateRequest, frozenKey, localLightObjects) : undefined;
-  if (reused) {
+  const previous = frozenViews.get(system);
+  const revision = (name: string) => updateRequest?.targets?.[name] ?? 0;
+  const views: FrozenViews | undefined = updateRequest ? {
+    layout: JSON.stringify([updateRequest.version, input.device.generation, localLights.map(({ input: l }) => [l.kind, l.size, l.height, l.cubeBlock])]),
+    sun: JSON.stringify([sunKey, revision(sunLight?.source.name ?? "sun")]),
+    locals: localLights.map(({ light, input: local }) => JSON.stringify([local, revision(light.source.name)])),
+    lights: localLightObjects,
+    receivers: JSON.stringify([config, localLightObjects.map(light => light.localShadow)])
+  } : undefined;
+  const frozenKey = views ? JSON.stringify([views.layout, views.sun, views.locals]) : "";
+  const reused = views && updateRequest && previous ? reusableShadowFrame(input.device, system, updateRequest, frozenKey, localLightObjects) : undefined;
+  if (reused && previous?.receivers === views?.receivers) {
     bridgeReasons.set(input.device, "reused");
     bridgedFrames.set(input.device, { ...reused.frame, reused: true });
     recordPrd02ShadowDiagnostics(
@@ -503,7 +540,13 @@ export function executePrd02BridgedShadowMap(input: Prd02BridgeInput): ForwardSh
     );
     return reused.result;
   }
+  // Only repacking or replacing the atlas forces unrelated local views to redraw.
+  const partial = views && previous && previous.layout === views.layout && previous.lights.every((light, i) => light === localLightObjects[i])
+    ? { keepSun: previous.sun === views.sun, dirtyLights: new Set(views.locals.flatMap((key, i) => previous.locals[i] === key ? [] : [i])) }
+    : undefined;
+  frozenViews.delete(system);
   const rendered = (result: ForwardShadowMapOptions): ForwardShadowMapOptions => {
+    if (views) frozenViews.set(system, views);
     recordShadowRender(input.device, system, updateRequest, frozenKey, result, { uniforms, config, system }, localLightObjects);
     return result;
   };
@@ -514,7 +557,8 @@ export function executePrd02BridgedShadowMap(input: Prd02BridgeInput): ForwardSh
     : undefined;
   // The fitter lerps between the VP's near/far corners, so it gets the
   // camera's real clip range; `config.maxDistance` caps the cascade splits.
-  const uniforms = system.update({
+  const uniforms = reused?.frame.uniforms ?? system.update({
+    partial,
     // A reversed camera's matrix is re-expressed in standard depth by the fitter.
     camera: { viewProjectionMatrix: camera.viewProjectionMatrix, near, far: camera.far ?? 200, ...(cameraDepthOf(camera) ? { depth: cameraDepthOf(camera) } : {}) },
     cameraPosition: eye,
@@ -527,7 +571,8 @@ export function executePrd02BridgedShadowMap(input: Prd02BridgeInput): ForwardSh
     tier,
     ...(cascadeUse ? { cascadeUse } : {})
   });
-  const localShadows = bridgeLocalShadows(uniforms, localLights, config);
+  const localShadows = bridgeLocalShadows(uniforms, localLights);
+  recordLocalShadowReceivers(system, localLightObjects);
   if (!sun) {
     if (!localShadows.rawTexture && !localShadows.texture) {
       return bail("no-local-tiles", prd02ShadowSystemDiagnostics(config, system, false));
@@ -600,8 +645,7 @@ function spotTileFov(outerAngleRadians: number | undefined): number {
  */
 function bridgeLocalShadows(
   uniforms: Prd02ShadowFrameUniforms,
-  lights: readonly Prd02LocalShadowLight[],
-  config: ShadowSystemConfigInput
+  lights: readonly Prd02LocalShadowLight[]
 ): ForwardLocalShadowOptions {
   const tilesByLight = new Map<number, number[]>();
   const pairs = uniforms.perLightShadowIndex;
@@ -634,7 +678,17 @@ function bridgeLocalShadows(
     }
     slots.set(light, tiles[0]!);
   }
+  const receivers = new Float32Array(24);
+  for (const [light, slot] of slots) {
+    const options = light.localShadow;
+    const flags = (options?.bias !== undefined ? 1 : 0) + (options?.normalBiasUnits === "world" ? 2 : 0);
+    const faces = light.kind === "point" && !blockSlots ? 6 : 1;
+    for (let face = 0; face < faces; face++) {
+      receivers.set([options?.intensity ?? 1, options?.bias ?? 0, options?.normalBias ?? LOCAL_NORMAL_BIAS_TEXELS, flags], 4 * (slot + face));
+    }
+  }
   return {
+    receivers,
     slots,
     ...(atlas && slots.size > 0 ? {
       rawTexture: new TextureBinding({ name: "u_localShadowAtlas", texture: atlas, sampler: NEAREST_CLAMP, required: true }),
@@ -644,7 +698,7 @@ function bridgeLocalShadows(
     matrices: uniforms.localShadowMatrices,
     rects: uniforms.localShadowData,
     texelScale,
-    strength: config.strength,
+    strength: 1,
     biasTexels: LOCAL_DEPTH_BIAS_TEXELS,
     slopeBiasTexels: BRIDGE_SLOPE_BIAS,
     normalBiasTexels: LOCAL_NORMAL_BIAS_TEXELS
@@ -682,10 +736,10 @@ function bridgeShadowMap(
     texture: new TextureBinding({ name: "u_shadowMapTexture", texture, sampler: NEAREST_CLAMP, required: true }),
     lightMatrix,
     strength: config.strength,
-    bias: config.bias === 0 ? BRIDGE_AUTO_DEPTH_BIAS : config.bias,
+    bias: config.autoBias ? BRIDGE_AUTO_DEPTH_BIAS : config.bias,
     slopeBias: BRIDGE_SLOPE_BIAS,
     // C-11: `normalBias` is in shadow texels (1.5 × texel world size).
-    normalBias: Math.max(0, config.normalBias) * texelWorld,
+    normalBias: Math.max(0, config.normalBias) * (config.normalBiasUnits === "world" ? 1 : texelWorld),
     texelSize: [texel, texel],
     filterKernel: prd02BridgeShadowFilterKernel(config.filter, config.softness),
     ...(config.pcfTapTier === undefined ? {} : { pcfTapTier: config.pcfTapTier }),

@@ -12,12 +12,22 @@ import { parseAuraColorSrgb } from "../../color.js";
 import { matrixDeterminant, matrixInverse, matrixMultiply, matrixTimesVector, matrixTranspose, vectorTimesMatrix } from "./matrix.js";
 
 export type TslType = "float" | "int" | "bool" | "vec2" | "vec3" | "vec4" | "sampler2D" | "mat2" | "mat3" | "mat4";
-export type TslBuiltinName = "positionLocal" | "positionWorld" | "normalLocal" | "normalWorld" | "uv" | "time" | "cameraPosition"
+export type TslSceneInput = `sceneLight${"Direction" | "Radiance" | "Visibility"}${number}` | "sceneAmbient" | "sceneDiffuse" | "sceneSpecular";
+export const SCENE_INPUT_TYPES: Record<TslSceneInput, TslType> = {
+  sceneAmbient: "vec3", sceneDiffuse: "vec3", sceneSpecular: "vec3"
+};
+for (let slot = 0; slot < 64; slot++) {
+  SCENE_INPUT_TYPES[`sceneLightDirection${slot}`] = "vec3";
+  SCENE_INPUT_TYPES[`sceneLightRadiance${slot}`] = "vec3";
+  SCENE_INPUT_TYPES[`sceneLightVisibility${slot}`] = "float";
+}
+export type TslBuiltinName = TslSceneInput | "positionLocal" | "positionWorld" | "normalLocal" | "normalWorld" | "uv" | "time" | "cameraPosition"
   // r187 parity (s12)
   | "modelWorldMatrix" | "modelNormalMatrix" | "cameraViewMatrix" | "cameraProjectionMatrix"
   | "uv1" | "vertexColor" | "screenCoordinate" | "screenSize" | "frontFacing";
 
 export const TSL_BUILTIN_TYPES: Readonly<Record<TslBuiltinName, TslType>> = {
+  ...SCENE_INPUT_TYPES,
   positionLocal: "vec3",
   positionWorld: "vec3",
   normalLocal: "vec3",
@@ -73,7 +83,7 @@ export type TslNodeData =
   | { readonly k: "element"; readonly array: TslUniformArray; readonly index: TslNode }
   | { readonly k: "var"; readonly init: TslNode }
   | { readonly k: "loopIndex" }
-  | { readonly k: "call"; readonly block: TslBlock; readonly result: TslNode; readonly args: readonly TslNode[] };
+  | { readonly k: "call"; readonly operationId?: string; readonly block: TslBlock; readonly result: TslNode; readonly args: readonly TslNode[] };
 
 export type TslInput = TslNode | number | boolean | readonly number[] | string;
 
@@ -601,7 +611,7 @@ export function opResultType(name: TslOpName, args: readonly TslNode[]): TslType
   }
 }
 
-const ARITY: Readonly<Record<TslOpName, number>> = {
+export const ARITY: Readonly<Record<TslOpName, number>> = {
   sin: 1, cos: 1, tan: 1, abs: 1, sign: 1, sqrt: 1, exp: 1, log: 1, fract: 1, floor: 1, ceil: 1, normalize: 1,
   saturate: 1, oneMinus: 1, negate: 1, length: 1, not: 1, toFloat: 1, toInt: 1,
   add: 2, sub: 2, mul: 2, div: 2, mod: 2, pow: 2, min: 2, max: 2, step: 2, dot: 2, cross: 2, distance: 2, atan2: 2,

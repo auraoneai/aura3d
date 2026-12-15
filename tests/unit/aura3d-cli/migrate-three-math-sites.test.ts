@@ -25,7 +25,7 @@ describe("migrate three: Color/Euler/Vector3 option sites vs standalone sites", 
 
   it("fog and light colours built from THREE.Color emit hex strings", () => {
     const code = emit(`import * as THREE from "three";\nconst f = new THREE.Fog(new THREE.Color(0x87ceeb), 20, 120);\nconst p = new THREE.PointLight(new THREE.Color("#ff0000"), 1);\n`);
-    expect(code).toContain(`effects.fog({ mode: "linear", color: "#87ceeb", near: 20, far: 120 })`);
+    expect(code).toContain(`effects.fog({ mode: "linear", color: "#87ceeb", near: 20, far: 120, depth: "view", interpolation: "smooth" })`);
     expect(code).toContain(`lights.point({ color: "#ff0000", intensity: 1 })`);
     expect(code).not.toContain("new Color");
     expect(code).not.toContain("@aura3d/math/three");
@@ -34,8 +34,8 @@ describe("migrate three: Color/Euler/Vector3 option sites vs standalone sites", 
 
   it("preserves Three.js fog defaults when optional arguments are omitted", () => {
     const code = emit(`import { Fog, FogExp2 } from "three";\nconst linear = new Fog("#ffffff", undefined, 200);\nconst squared = new FogExp2("#ffffff");\n`);
-    expect(code).toContain(`effects.fog({ mode: "linear", color: "#ffffff", near: 1, far: 200 })`);
-    expect(code).toContain(`effects.fog({ mode: "exp2", color: "#ffffff", density: 0.00025 })`);
+    expect(code).toContain(`effects.fog({ mode: "linear", color: "#ffffff", near: 1, far: 200, depth: "view", interpolation: "smooth" })`);
+    expect(code).toContain(`effects.fog({ mode: "exp2", color: "#ffffff", density: 0.00025, depth: "view", heightFalloff: 0 })`);
     expect(syntaxErrors(code)).toEqual([]);
   });
 

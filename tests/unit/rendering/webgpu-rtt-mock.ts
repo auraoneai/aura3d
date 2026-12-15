@@ -18,16 +18,18 @@ type FakeTexture = {
   readonly pixels: Uint8Array;
   readonly levels: Uint8Array[];
   destroyed: boolean;
-  createView(): { texture: FakeTexture };
+  createView(view?: { baseArrayLayer?: number }): { texture: FakeTexture; baseArrayLayer?: number };
   destroy(): void;
 };
 type FakePipeline = { readonly label?: string; readonly descriptor: Record<string, unknown>; getBindGroupLayout(): object };
 type FakeGroup = { readonly entries: readonly { readonly binding: number; readonly resource: unknown }[] };
-type CopyView = { readonly texture: FakeTexture; readonly mipLevel?: number; readonly origin?: { readonly x?: number; readonly y?: number } };
+type CopyView = { readonly texture: FakeTexture; readonly mipLevel?: number; readonly origin?: { readonly x?: number; readonly y?: number; readonly z?: number } };
 function copyRow(view: CopyView, row: number, width: number): Uint8Array {
   const level = view.mipLevel ?? 0;
-  const offset = ((row + (view.origin?.y ?? 0)) * Math.max(1, view.texture.width >> level) + (view.origin?.x ?? 0)) * 4;
-  return view.texture.levels[level]!.subarray(offset, offset + width * 4);
+  const layerRow = (view.origin?.z ?? 0) * Math.max(1, view.texture.height >> level);
+  const stride = view.texture.format === "r16float" ? 2 : 4;
+  const offset = ((layerRow + row + (view.origin?.y ?? 0)) * Math.max(1, view.texture.width >> level) + (view.origin?.x ?? 0)) * stride;
+  return view.texture.levels[level]!.subarray(offset, offset + width * stride);
 }
 type Action = () => void;
 
@@ -74,12 +76,13 @@ export function createProofWebGPU(options: { readonly corruptCopy?: boolean; rea
     createTexture(descriptor: { readonly label?: string; readonly format: string; readonly size: Size; readonly mipLevelCount?: number }): FakeTexture {
       const width = Array.isArray(descriptor.size) ? descriptor.size[0]! : (descriptor.size as { width: number }).width;
       const height = Array.isArray(descriptor.size) ? descriptor.size[1]! : (descriptor.size as { height: number }).height;
+      const layers = Array.isArray(descriptor.size) ? descriptor.size[2] ?? 1 : (descriptor.size as { depthOrArrayLayers?: number }).depthOrArrayLayers ?? 1;
       const levels = Array.from({ length: descriptor.mipLevelCount ?? 1 }, (_, level) =>
-        new Uint8Array(Math.max(1, width >> level) * Math.max(1, height >> level) * 4));
+        new Uint8Array(Math.max(1, width >> level) * Math.max(1, height >> level) * layers * (descriptor.format === "r16float" ? 2 : 4)));
       const texture: FakeTexture = {
         label: descriptor.label ?? "", format: descriptor.format, width, height,
         pixels: levels[0]!, levels, destroyed: false,
-        createView() { return { texture }; },
+        createView(view) { return { texture, baseArrayLayer: view?.baseArrayLayer }; },
         destroy() { this.destroyed = true; }
       };
       textures.push(texture);
@@ -93,7 +96,7 @@ export function createProofWebGPU(options: { readonly corruptCopy?: boolean; rea
     createCommandEncoder() {
       const actions: Action[] = [];
       return {
-        beginRenderPass(descriptor: { readonly label?: string; readonly colorAttachments: readonly { readonly view: { texture: FakeTexture }; readonly resolveTarget?: { texture: FakeTexture }; readonly loadOp: string; readonly clearValue?: readonly number[] | { readonly r: number; readonly g: number; readonly b: number; readonly a: number } }[] }) {
+        beginRenderPass(descriptor: { readonly label?: string; readonly colorAttachments: readonly { readonly view: { texture: FakeTexture; baseArrayLayer?: number }; readonly resolveTarget?: { texture: FakeTexture }; readonly loadOp: string; readonly clearValue?: readonly number[] | { readonly r: number; readonly g: number; readonly b: number; readonly a: number } }[] }) {
           const attachment = descriptor.colorAttachments[0]!;
           const destination = attachment.view.texture;
           let pipeline: FakePipeline | undefined;
@@ -103,7 +106,10 @@ export function createProofWebGPU(options: { readonly corruptCopy?: boolean; rea
             if (attachment.loadOp === "clear" && attachment.clearValue) {
               const clear = attachment.clearValue;
               const color = (Array.isArray(clear) ? clear : [(clear as { r: number }).r, (clear as { g: number }).g, (clear as { b: number }).b, (clear as { a: number }).a]).map(byte);
-              for (let at = 0; at < destination.pixels.length; at += 4) destination.pixels.set(color, at);
+              const stride = destination.format === "r16float" ? 2 : 4;
+              const plane = destination.width * destination.height * stride;
+              const start = (attachment.view.baseArrayLayer ?? 0) * plane;
+              for (let at = start; at < start + plane; at += stride) destination.pixels.set(color.slice(0, stride), at);
             }
             // A multisampled attachment resolves into its single-sample target at pass end.
             attachment.resolveTarget?.texture.pixels.set(destination.pixels);

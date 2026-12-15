@@ -18,8 +18,8 @@ import {
   type VertexNormalHelperOptions
 } from "@aura3d/debug/helpers";
 import type { DebugRenderLine } from "@aura3d/debug";
-import { audioConeGlyph, cameraGlyphOf, createGlyphSink, glyphNormalize, hemisphereLightGlyph, planeGlyph, type CameraGlyphMatrix, type CameraGlyphPose } from "./helperGlyphs.js";
-import { boxOf, cameraOf, lightOf, live, skeletonOf } from "./liveHelpers.js";
+import { audioConeGlyph, cameraGlyphOf, createGlyphSink, glyphNormalize, hemisphereLightGlyph, planeGlyph, pointLightGlyph, pointWireGlyph, type CameraGlyphMatrix, type CameraGlyphPose } from "./helperGlyphs.js";
+import { boxOf, cameraOf, lightOf, live, meshNormalsOf, skeletonOf } from "./liveHelpers.js";
 import { createViewGizmoController, viewGizmo } from "./viewGizmo.js";
 import { group } from "./groups.js";
 import { cascadeGlyph, type CascadeDebugFrame } from "./cascadeGlyph.js";
@@ -95,7 +95,7 @@ export function vertexNormals(options: AdvancedOptions<VertexNormalHelperOptions
   return advanced(buildVertexNormalHelper({ positions: options.positions, normals: options.normals, length: options.length, transform: options.transform }), options);
 }
 export function tangents(options: AdvancedOptions<TangentHelperOptions>): AuraNodeBuilder<AuraLineNode> {
-  return advanced(buildTangentHelper({ positions: options.positions, tangents: options.tangents, length: options.length, transform: options.transform }), options);
+  return advanced(buildTangentHelper({ positions: options.positions, tangents: options.tangents, bitangentNormals: options.bitangentNormals, length: options.length, transform: options.transform }), options);
 }
 
 export interface AuraDynamicHelperOptions {
@@ -127,6 +127,22 @@ export function dynamic(
   read: () => AuraNodeBuilder<AuraLineNode> | AuraLineNode,
   options: AuraDynamicHelperOptions = {}
 ): AuraDynamicHelper {
+  return mountDynamic(app, () => {
+    const supplied = read();
+    const value = supplied instanceof AuraNodeBuilder ? supplied.toJSON() : supplied;
+    if (!value || value.kind !== "line" || value.line !== "segments") throw new Error("helpers.dynamic requires a line-segments helper.");
+    const positions = normalizeLinePositions(value.positions, 2, "helpers.dynamic");
+    if (positions.length % 2 !== 0 || positions.some((p) => !p.every(Number.isFinite))) throw new Error("helpers.dynamic positions must contain finite segment pairs.");
+    if (value.colors !== undefined && value.colors.length !== positions.length) throw new Error("helpers.dynamic colors must match the position count.");
+    return { ...value, positions };
+  }, options);
+}
+
+function mountDynamic(
+  app: Pick<AuraApp, "nodes"> & Partial<Pick<AuraApp, "onFrame">>,
+  read: () => AuraLineNode | AuraGroupNode,
+  options: AuraDynamicHelperOptions
+): AuraDynamicHelper {
   const registry = app.nodes;
   if (typeof registry.add !== "function" || typeof registry.remove !== "function") throw new Error("helpers.dynamic requires a runtime registry with add and remove support.");
   const add = registry.add.bind(registry), remove = registry.remove.bind(registry);
@@ -139,21 +155,15 @@ export function dynamic(
   let closed = false;
   let shown = options.visible ?? true;
   let current: AuraRuntimeNodeHandle | undefined;
-  let previous: AuraLineNode | undefined;
+  let previous: AuraLineNode | AuraGroupNode | undefined;
   let signature: string | undefined;
   let unsubscribe: (() => void) | undefined;
 
   function update(): void {
     if (closed) throw new Error("helpers.dynamic has been disposed.");
-    const supplied = read();
-    // Readers may tear the helper down while reacting to scene state.
+    const value = read();
     if (closed) return;
-    const value = supplied instanceof AuraNodeBuilder ? supplied.toJSON() : supplied;
-    if (!value || value.kind !== "line" || value.line !== "segments") throw new Error("helpers.dynamic requires a line-segments helper.");
-    const positions = normalizeLinePositions(value.positions, 2, "helpers.dynamic");
-    if (positions.length % 2 !== 0 || positions.some((p) => !p.every(Number.isFinite))) throw new Error("helpers.dynamic positions must contain finite segment pairs.");
-    if (value.colors !== undefined && value.colors.length !== positions.length) throw new Error("helpers.dynamic colors must match the position count.");
-    const next: AuraLineNode = { ...value, positions, runtime: { ...value.runtime, id: ownedId, mutable: true, tags: [...(value.runtime?.tags ?? []), ownerTag] }, visible: shown && value.visible !== false };
+    const next = { ...value, runtime: { ...value.runtime, id: ownedId, mutable: true, tags: [...(value.runtime?.tags ?? []), ownerTag] }, visible: shown && (value.kind === "group" || value.visible !== false) };
     const nextSignature = JSON.stringify(next);
     const registered = registry.get(ownedId);
     if (registered && !registered.tags.includes(ownerTag)) throw new Error(`helpers.dynamic node id '${ownedId}' is now owned by another node.`);
@@ -163,6 +173,7 @@ export function dynamic(
     if (current) remove(ownedId);
     try {
       current = add(next, options.parent === undefined ? undefined : { parent: options.parent });
+      if (value.kind === "group" && !shown) current.setVisible(false);
       previous = next;
       signature = nextSignature;
     } catch (error) {
@@ -182,7 +193,7 @@ export function dynamic(
   }
 
   update();
-  try { unsubscribe = app.onFrame(() => { if (!closed) update(); }); }
+  try { unsubscribe = app.onFrame?.(() => { if (!closed) update(); }); }
   catch (error) { remove(ownedId); throw error; }
 
   return {
@@ -212,17 +223,17 @@ export function dynamic(
 }
 
 /** `helpers.axes({ size = 1 })` — X red, Y green, Z blue (three's `AxesHelper`). */
-export function axes(options: AuraHelperBaseOptions & { readonly size?: number } = {}): AuraNodeBuilder<AuraLineNode> {
+export function axes(options: AuraHelperBaseOptions & { readonly size?: number; readonly colors?: readonly [AuraColor, AuraColor, AuraColor] } = {}): AuraNodeBuilder<AuraLineNode> {
   const size = options.size ?? 1;
   if (!Number.isFinite(size) || size <= 0) throw new Error("helpers.axes size must be a positive finite number");
   const s: Seg = { positions: [], colors: [] };
-  push(s, v(0, 0, 0), v(size, 0, 0), "#ff0000");
-  push(s, v(0, 0, 0), v(0, size, 0), "#00ff00");
-  push(s, v(0, 0, 0), v(0, 0, size), "#0000ff");
+  push(s, v(0, 0, 0), v(size, 0, 0), options.colors?.[0] ?? "#ff0000");
+  push(s, v(0, 0, 0), v(0, size, 0), options.colors?.[1] ?? "#00ff00");
+  push(s, v(0, 0, 0), v(0, 0, size), options.colors?.[2] ?? "#0000ff");
   return build("axes", s, options);
 }
 
-/** `helpers.grid({ size = 10, divisions = 10, colorCenterLine?, colorGrid? })` — XZ grid (three's `GridHelper`). */
+/** `helpers.grid({ size = 10, divisions = 10, colorCenterLine?, colorGrid? })` — XZ grid. Only even division counts include the two center lines. */
 export function grid(options: AuraHelperBaseOptions & {
   readonly size?: number;
   readonly divisions?: number;
@@ -248,7 +259,7 @@ export function grid(options: AuraHelperBaseOptions & {
   return build("grid", s, options);
 }
 
-/** `helpers.polarGrid({ radius = 10, sectors = 16, rings = 5, division = 64 })` (three's `PolarGridHelper`). */
+/** `helpers.polarGrid({ radius = 10, sectors = 16, rings = 8, division = 64 })` (three's `PolarGridHelper`). */
 export function polarGrid(options: AuraHelperBaseOptions & {
   readonly radius?: number;
   readonly sectors?: number;
@@ -259,12 +270,12 @@ export function polarGrid(options: AuraHelperBaseOptions & {
 } = {}): AuraNodeBuilder<AuraLineNode> {
   const radius = options.radius ?? 10;
   const rawSectors = options.sectors ?? 16;
-  const rawRings = options.rings ?? 5;
+  const rawRings = options.rings ?? 8;
   const rawDivision = options.division ?? 64;
   if (![rawSectors, rawRings, rawDivision].every(Number.isFinite)) throw new RangeError("helpers.polarGrid segment counts must be finite");
-  const sectors = Math.max(1, Math.floor(rawSectors));
+  const sectors = rawSectors < 2 ? 0 : Math.floor(rawSectors);
   const rings = Math.max(1, Math.floor(rawRings));
-  const division = Math.max(8, Math.floor(rawDivision));
+  const division = Math.max(1, Math.floor(rawDivision));
   if (sectors + rings * division > 262144) throw new RangeError("helpers.polarGrid exceeds 262144 segments");
   const spoke = options.colorCenterLine ?? "#444444";
   const ring = options.colorGrid ?? "#888888";
@@ -276,18 +287,18 @@ export function polarGrid(options: AuraHelperBaseOptions & {
     for (let i = 0; i < division; i += 1) {
       const a0 = (i / division) * Math.PI * 2;
       const a1 = ((i + 1) / division) * Math.PI * 2;
-      push(s, v(Math.cos(a0) * rr, 0, Math.sin(a0) * rr), v(Math.cos(a1) * rr, 0, Math.sin(a1) * rr), ring);
+      push(s, v(Math.cos(a0) * rr, 0, Math.sin(a0) * rr), v(Math.cos(a1) * rr, 0, Math.sin(a1) * rr), r % 2 ? ring : spoke);
     }
   }
   // Radial spokes.
   for (let i = 0; i < sectors; i += 1) {
     const a = (i / sectors) * Math.PI * 2;
-    push(s, v(0, 0, 0), v(Math.cos(a) * radius, 0, Math.sin(a) * radius), spoke);
+    push(s, v(0, 0, 0), v(Math.cos(a) * radius, 0, Math.sin(a) * radius), i % 2 ? ring : spoke);
   }
   return build("polarGrid", s, options);
 }
 
-/** `helpers.box3({ min, max })` — the 12 edges of an AABB (three's `Box3Helper`). */
+/** `helpers.box3({ min, max })` — the 12 edges of an AABB. Use `helpers.live(app, () => helpers.box3(current))` to follow changes. */
 export function box3(options: AuraHelperBaseOptions & {
   readonly min: AuraVec3;
   readonly max: AuraVec3;
@@ -413,22 +424,14 @@ export function directionalLight(options: AuraHelperBaseOptions & {
 /** `helpers.pointLight({ sphereSize?, distance?, color? })` — wireframe bulb rings (three's `PointLightHelper`). */
 export function pointLight(options: AuraHelperBaseOptions & {
   readonly sphereSize?: number;
+  readonly wireSphere?: boolean;
   readonly color?: AuraColor;
 } = {}): AuraNodeBuilder<AuraLineNode> {
   const r = options.sphereSize ?? 0.5;
   const color = options.color ?? "#ffffff";
   if (!Number.isFinite(r) || r <= 0) throw new Error("helpers.pointLight sphereSize must be a positive finite number");
   const s: Seg = { positions: [], colors: [] };
-  const seg = 24;
-  for (const project of [
-    (a: number): AuraVec3 => v(Math.cos(a) * r, Math.sin(a) * r, 0),
-    (a: number): AuraVec3 => v(Math.cos(a) * r, 0, Math.sin(a) * r),
-    (a: number): AuraVec3 => v(0, Math.cos(a) * r, Math.sin(a) * r)
-  ] as const) {
-    for (let i = 0; i < seg; i += 1) {
-      push(s, project((i / seg) * Math.PI * 2), project(((i + 1) / seg) * Math.PI * 2), color);
-    }
-  }
+  (options.wireSphere ? pointWireGlyph : pointLightGlyph)(s, [0, 0, 0], r, color);
   return build("pointLight", s, options);
 }
 
@@ -652,10 +655,10 @@ export function arrowMesh(options: AuraHelperBaseOptions & {
   const shaftEnd: AuraVec3 = [origin[0] + dir[0] * (length - headLength), origin[1] + dir[1] * (length - headLength), origin[2] + dir[2] * (length - headLength)];
   const headCenter: AuraVec3 = [origin[0] + dir[0] * (length - headLength / 2), origin[1] + dir[1] * (length - headLength / 2), origin[2] + dir[2] * (length - headLength / 2)];
   // Shortest rotation taking the cone's +Y axis onto dir.
-  const quaternion: readonly [number, number, number, number] = dir[1] < -0.999999
+  const quaternion: readonly [number, number, number, number] = dir[1] < 0 && Math.hypot(dir[0], dir[2]) < 1e-12
     ? [1, 0, 0, 0]
     : (() => {
-        const w = 1 + dir[1];
+        const w = dir[1] < 0 ? (dir[0] ** 2 + dir[2] ** 2) / (1 - dir[1]) : 1 + dir[1];
         const n = Math.hypot(dir[2], -dir[0], w);
         return [dir[2] / n, 0, -dir[0] / n, w / n] as const;
       })();
@@ -673,6 +676,62 @@ export function arrowMesh(options: AuraHelperBaseOptions & {
     })
   ];
   return group(options.name ?? "arrow", children, { position: options.position, rotation: options.rotation, scale: options.scale });
+}
+
+/** The same world-space quad as plane(), filled on both sides without occluding later draws. */
+export function planeMesh(options: Parameters<typeof plane>[0]): AuraNodeBuilder<AuraGroupNode> {
+  const { position, rotation, scale, name, ...local } = options;
+  const outline = plane(local);
+  const edges = normalizeLinePositions(outline.toJSON().positions, 2, "helpers.planeMesh");
+  const face = primitive("custom", {
+    name: "plane face",
+    geometry: { kind: "aura-custom-geometry", positions: [edges[0]!, edges[2]!, edges[4]!, edges[6]!], indices: [0, 1, 2, 0, 2, 3] },
+    material: { unlit: true, color: options.color ?? "#ffff00", opacity: 0.2, alphaMode: "blend", depthWrite: false, doubleSided: true },
+    castShadow: false, receiveShadow: false
+  });
+  return group(name ?? "plane", options.visible === false ? [] : [outline, face], { position, rotation, scale });
+}
+
+/** Bind a mutable clipping plane equation, or a reader for a replaced plane. */
+export function planeOf(app: Pick<AuraApp, "nodes" | "onFrame">,
+  source: Parameters<typeof plane>[0] | (() => Parameters<typeof plane>[0]),
+  options: AuraDynamicHelperOptions & { readonly face?: boolean } = {}) {
+  return mountDynamic(app, () => {
+    const equation = typeof source === "function" ? source() : source;
+    return options.face ? planeMesh(equation).toJSON() : plane(equation).toJSON();
+  }, options);
+}
+
+/** Synchronously replace both children on edits, retaining the last valid arrow on invalid input. */
+export function liveArrow(app: Pick<AuraApp, "nodes">, initial: Parameters<typeof arrowMesh>[0] & AuraDynamicHelperOptions) {
+  let state = initial;
+  const mounted = mountDynamic({ nodes: app.nodes }, () => arrowMesh({ ...state, visible: true }).toJSON(), initial);
+  const change = (patch: Partial<typeof initial>) => {
+    const previous = state;
+    state = { ...state, ...patch };
+    try { mounted.update(); } catch (error) { state = previous; throw error; }
+  };
+  return Object.assign(mounted, {
+    setDirection: (dir: AuraVec3) => change({ dir }),
+    setLength: (length: number) => change({ length }),
+    setColor: (color: AuraColor) => change({ color })
+  });
+}
+
+/** Sample an animated mesh's current vertices and local-to-world matrix at frame collection. */
+export function vertexNormalsOf(app: Pick<AuraApp, "nodes">, source: string | AuraRuntimeNodeHandle | (() => Parameters<typeof vertexNormals>[0]),
+  options: Parameters<typeof meshNormalsOf>[2] = {}) {
+  if (typeof source !== "function") return meshNormalsOf(app, source, options);
+  return live(app, () => vertexNormals(source()), options);
+}
+
+/** Regenerate only the changed axis colors in the retained line node. */
+export function liveAxes(app: Pick<AuraApp, "nodes">, options: Parameters<typeof axes>[0] & NonNullable<Parameters<typeof live>[2]> = {}) {
+  let colors = options.colors;
+  const helper = live(app, () => axes({ ...options, colors }), options);
+  return Object.assign(helper, {
+    setColors(next: NonNullable<typeof colors>) { colors = next; helper.update(); }
+  });
 }
 
 /** `helpers.*` namespace (SC-03): every glyph is a real line-segment node. */
@@ -708,6 +767,11 @@ export const helpers = {
   cameraFrustum,
   positionalAudio,
   arrowMesh,
+  liveArrow,
+  liveAxes,
+  planeMesh,
+  planeOf,
+  vertexNormalsOf,
   live,
   skeletonOf,
   boxOf,

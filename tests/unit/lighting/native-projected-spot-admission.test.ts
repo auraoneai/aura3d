@@ -151,11 +151,11 @@ describe("projected spotlight opt-in and diagnostics", () => {
     await mounted.controller.whenDisposed?.();
   });
 
-  it("does not defer projected diagnostics on WebGPU", async () => {
+  it("defers projected diagnostics on WebGPU with completion support", async () => {
     const admission = mockRenderer({ backend: "webgpu" });
     const mounted = await mount(true, false, textureAsset(), true, vi.fn(), "webgpu");
     expect(admission()).toBeDefined();
-    expect(mounted.controller.diagnostics.warnings.some((warning) => warning.includes("LIGHT_MODULATION_UNSUPPORTED") && warning.includes("projectedImage"))).toBe(true);
+    expect(mounted.controller.diagnostics.warnings.some((warning) => warning.includes("LIGHT_MODULATION_UNSUPPORTED") && warning.includes("projectedImage"))).toBe(false);
     mounted.controller.dispose(); mounted.registry.dispose();
     await mounted.controller.whenDisposed?.();
   });

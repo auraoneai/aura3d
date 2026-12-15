@@ -432,8 +432,8 @@ export class Prd02LightingRuntime {
   }
 
   /** `renderer.shadowMap.needsUpdate = true`: the next frame redraws the shadow maps once. */
-  requestShadowUpdate(): void {
-    if (this.scaleOwner) requestRuntimeShadowUpdate(this.scaleOwner);
+  requestShadowUpdate(lightName?: string): void {
+    if (this.scaleOwner) requestRuntimeShadowUpdate(this.scaleOwner, lightName);
   }
 
   /**

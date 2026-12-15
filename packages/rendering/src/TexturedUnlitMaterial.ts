@@ -5,6 +5,7 @@ import { Texture } from "./Texture";
 import { TextureBinding } from "./TextureBinding";
 
 export interface TexturedUnlitMaterialOptions {
+  readonly fog?: boolean;
   readonly name?: string;
   readonly texture: Texture;
   readonly sampler?: Sampler;
@@ -40,6 +41,7 @@ export class TexturedUnlitMaterial extends Material {
     const color = options.color ?? [1, 1, 1, 1];
     validateColor(color);
     super({
+      fog: options.fog,
       name: options.name ?? "textured-unlit",
       shaderKey: DEFAULT_TEXTURED_UNLIT_SHADER_NAME,
       renderState: options.renderState,

@@ -32,6 +32,9 @@ export type { TslCompileResult, TslInput, TslMaterialNodeOptions, TslType };
 import { evaluateTsl } from "./interpret.js";
 import { TSL_MATH_NAMES, tslMath } from "./math.js";
 import { TSL_ACCESSOR_NAMES, tslAccessors, tslUv } from "./accessors.js";
+import { tslBsdf } from "./bsdf.js";
+import { createOperationRegistry } from "./operations.js";
+import { tslLighting } from "./lighting.js";
 import { tslMaterialX } from "./materialX.js";
 import { TSL_UTIL_NAMES, tslUtils } from "./utils.js";
 export type { TslSwitchChain, TslToneOperator } from "./utils.js";
@@ -153,10 +156,15 @@ export const TSL_SUPPORTED_NAMES = [
   ...TSL_MATH_NAMES,
   ...TSL_ACCESSOR_NAMES,
   ...TSL_UTIL_NAMES,
-  ...Object.keys(tslMaterialX) as (keyof typeof tslMaterialX)[]
+  ...Object.keys(tslLighting) as (keyof typeof tslLighting)[],
+  ...Object.keys(tslMaterialX) as (keyof typeof tslMaterialX)[],
+  ...Object.keys(tslBsdf) as (keyof typeof tslBsdf)[],
+  "createOperationRegistry"
 ] as const;
 
 const tslCore = {
+  ...tslLighting,
+  createOperationRegistry,
   positionLocal: builtin("positionLocal"),
   positionWorld: builtin("positionWorld"),
   normalLocal: builtin("normalLocal"),
@@ -210,6 +218,7 @@ const PROBES: ReadonlySet<string> = new Set([
   "then", "toJSON", "constructor", "asymmetricMatch", "$$typeof", "nodeType", "inspect", "toString", "valueOf", "__esModule", "prototype", "length", "name", "tagName"
 ]);
 
+type TslBsdfMembers = typeof tslBsdf;
 type TslCoreMembers = typeof tslCore;
 type TslMathMembers = typeof tslMath;
 type TslAccessorMembers = typeof tslAccessors;
@@ -221,9 +230,9 @@ type TslUtilMembers = typeof tslUtils;
  * interface that extends the factory groups, and not one object built with spreads, so that each member keeps its
  * description and example in the published declarations. It is local to this module: read it as `typeof tsl`.
  */
-interface TslNamespace extends TslCoreMembers, TslMathMembers, TslAccessorMembers, TslUtilMembers, MaterialXMembers {}
+interface TslNamespace extends TslCoreMembers, TslBsdfMembers, TslMathMembers, TslAccessorMembers, TslUtilMembers, MaterialXMembers {}
 
-const tslAll: TslNamespace = { ...tslCore, ...tslMath, ...tslAccessors, ...tslUtils, ...tslMaterialX };
+const tslAll: TslNamespace = { ...tslCore, ...tslBsdf, ...tslMath, ...tslAccessors, ...tslUtils, ...tslMaterialX };
 
 /**
  * The `tsl` namespace. Reading a name that is not part of the supported set

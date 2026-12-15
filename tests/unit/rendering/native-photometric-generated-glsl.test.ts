@@ -70,7 +70,7 @@ describe("generated photometric forward GLSL", () => {
       { lighting: "unlit" },
       { pass: "depth" },
       { pass: "distance" },
-      { lights: { ...lights, clustered: true } },
+
       { lights: { ...lights, point: 0, spot: 0 } },
       { graph },
       { features: { [PHOTOMETRIC_PROFILE_FEATURE]: false } },

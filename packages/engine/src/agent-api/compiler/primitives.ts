@@ -1004,7 +1004,8 @@ export function createProductionPrimitiveMaterial(node: AuraPrimitiveNode): PBRM
     const name = productionPrimitiveMaterialLabel("a3d-production-unlit-primitive", node);
     const color = [baseColor[0], baseColor[1], baseColor[2], opacity] as const;
     const renderState = productionPrimitiveRenderState(node, opacity);
-    const unlit = node.instances ? new InstancedUnlitMaterial({ name, color, renderState }) : new UnlitMaterial({ name, color, renderState });
+    const options = { name, color, renderState, fog: materialSpec.fog };
+    const unlit = node.instances ? new InstancedUnlitMaterial(options) : new UnlitMaterial(options);
     const unlitCutoff = productionPrimitiveAlphaCutoff(node);
     if (unlitCutoff > 0) unlit.setParameter("u_alphaCutoff", unlitCutoff);
     return unlit;

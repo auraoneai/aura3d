@@ -46,6 +46,7 @@ test.describe("generated forward fog follows r187 view depth", () => {
         };
         const materials = {
           unlit: new UnlitMaterial({ color: [1, 1, 1, 1] }),
+          optedOut: new UnlitMaterial({ fog: false, color: [1, 1, 1, 1] }),
           standard: new PBRMaterial({ baseColor: [0, 0, 0, 1], emissiveColor: [1, 1, 1], emissiveStrength: 1 })
         };
         const wall = Geometry.litCube(1);
@@ -59,14 +60,20 @@ test.describe("generated forward fog follows r187 view depth", () => {
             camera.transform.setPosition(0, 0, 3);
             camera.updateCameraMatrices();
             for (const [name, material] of Object.entries(materials)) {
-              for (const mode of ["none", "linear", "exponential", "exponential-squared"] as const) {
+              for (const mode of ["none", "linear", "linear75", "uneased", "exponential", "exponential-squared", "radial"] as const) {
+                const fogMode = mode === "radial" ? "exponential-squared" : mode === "linear75" || mode === "uneased" ? "linear" : mode;
                 const source = {
                   renderItems: [{ geometry: wall, material, modelMatrix, label: name }],
                   renderTarget: target,
                   postprocess: false as const,
                   shadow: false as const,
                   environmentLighting: false as const,
-                  environmentFog: mode === "none" ? false as const : { mode, color: [0, 0, 0] as const, near: 2, far: 10, density: 0.2 }
+                  environmentFog: fogMode === "none" ? false as const : {
+                    mode: fogMode, color: [0, 0, 0] as const,
+                    near: 1, far: mode === "linear75" ? 5 : 13, density: 0.25,
+                    depth: mode === "radial" ? "radial" as const : "view" as const,
+                    interpolation: mode === "uneased" ? "linear" as const : "smooth" as const
+                  }
                 };
                 const diagnostics = await renderer.renderAsync(source, camera);
                 if (diagnostics.visibleObjects !== 1 || diagnostics.drawCalls < 1 || diagnostics.lastError || diagnostics.pendingProgramDraws?.count) {
@@ -97,16 +104,28 @@ test.describe("generated forward fog follows r187 view depth", () => {
       expect(errors).toEqual([]);
       // Evaluate the r187 fog factor at view depth 4. Aura3D blends before
       // presentation encoding, so convert the resulting linear value to sRGB.
-      const t = (4 - 2) / (10 - 2);
+      const t = (4 - 1) / (13 - 1);
       const toSrgbByte = (linear: number) => 255 * (1.055 * linear ** (1 / 2.4) - 0.055);
       const expected = {
         none: 255,
         linear: toSrgbByte(1 - t * t * (3 - 2 * t)),
-        exponential: toSrgbByte(Math.exp(-0.2 * 4)),
-        "exponential-squared": toSrgbByte(Math.exp(-((0.2 * 4) ** 2)))
+        linear75: toSrgbByte(0.15625),
+        uneased: toSrgbByte(0.75),
+        exponential: toSrgbByte(Math.exp(-1)),
+        "exponential-squared": toSrgbByte(Math.exp(-1))
       };
-      expect(result.samples).toHaveLength(16);
+      expect(result.samples).toHaveLength(42);
       for (const sample of result.samples) {
+        if (sample.material === "optedOut") {
+          for (const channel of sample.color) expect(Math.abs(channel - 255)).toBeLessThanOrEqual(1);
+          continue;
+        }
+        if (sample.mode === "radial") {
+          const [left, center, right] = sample.color;
+          expect(Math.abs(center! - expected["exponential-squared"])).toBeLessThanOrEqual(2);
+          expect(Math.max(left!, right!)).toBeLessThan(center! - 10);
+          continue;
+        }
         for (const channel of sample.color) {
           const label = `${sample.projection} ${sample.material} ${sample.mode}`;
           expect(Math.abs(channel - expected[sample.mode as keyof typeof expected]), label).toBeLessThanOrEqual(2);

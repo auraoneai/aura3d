@@ -388,8 +388,8 @@ function mapPostPassArgs(construct: string, target: string): EmitArgs {
           arg === undefined || arg === "undefined" ? fallback : arg;
         const color = withDefault(mapColorArg(a[0]), '"#ffffff"');
         const spec = construct === "Fog"
-          ? `{ mode: "linear", color: ${color}, near: ${withDefault(a[1], "1")}, far: ${withDefault(a[2], "1000")} }`
-          : `{ mode: "exp2", color: ${color}, density: ${withDefault(a[1], "0.00025")} }`;
+          ? `{ mode: "linear", color: ${color}, near: ${withDefault(a[1], "1")}, far: ${withDefault(a[2], "1000")}, depth: "view", interpolation: "smooth" }`
+          : `{ mode: "exp2", color: ${color}, density: ${withDefault(a[1], "0.00025")}, depth: "view", heightFalloff: 0 }`;
         return {
           call: `${target}(${spec})`,
           comment: "a3d: add the fog node with scene.add(...); replace any scene.fog assignment and enable A3D_QR_VFX_FOG if disabled"

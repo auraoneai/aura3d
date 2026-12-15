@@ -96,6 +96,21 @@ describe("local shadow block plan", () => {
     }
   });
 
+  it("projects a rectangular spot onto the requested edges and reports actual clamped dimensions", () => {
+    const spot = { ...point(0, [0, 0, 0]), kind: "spot" as const, direction: [0, 0, -1] as const,
+      size: 1280, height: 640, outerAngleRadians: 0.8, focus: 0.5, near: 6, far: 10 };
+    const { slots, tiles } = planLocalShadowBlocks([spot], { maxAtlasSize: 768 });
+    expect(slots[0]).toMatchObject({ near: 6, far: 10, clamped: true, fov: 0.8, rect: { width: 768, height: 384 } });
+    expect(tiles[0]!.scissor).toEqual(slots[0]!.rect);
+    const [x, y, z, w] = transform(slots[0]!.matrix, [12 * Math.tan(0.4), 6 * Math.tan(0.4), -6]);
+    expect(x / w).toBeCloseTo(1, 6);
+    expect(y / w).toBeCloseTo(1, 6);
+    expect(z / w).toBeCloseTo(0, 6);
+    const far = transform(slots[0]!.matrix, [0, 0, -10]);
+    expect(far[2] / far[3]).toBeCloseTo(1, 6);
+    expect(planLocalShadowBlocks([spot]).slots[0]!.texelScale).toBeCloseTo(2 * Math.tan(0.4) / 640, 8);
+  });
+
   it("a spot light keeps one tile whose matrix takes world positions", () => {
     const plan = planLocalShadowBlocks([{ lightIndex: 0, kind: "spot", size: 512, position: [0, 6, 0], direction: [0, -1, 0], range: 12, outerAngleRadians: 0.5 }, point(1, [3, 3, 0])]);
     expect(plan.slots.map((slot) => slot.kind)).toEqual(["spot", "cube"]);
@@ -243,11 +258,14 @@ describe("lighting.maxShadowedLights", () => {
     const own = lamp(0, { camera: { near: 0.3, far: 7 }, mapSize: 1024 });
     const lights = createProductionRuntimeCollectedLights(snapshot([own, lamp(1)]), PHYSICAL, { shadowTier: "high" });
     expect(lights[0]!.localShadow).toEqual({ mapSize: 1024, near: 0.3, far: 7 });
-    // The other caster has no settings of its own; mapSize alone (an option earlier scenes already set) does not opt in.
+    // The other caster has no settings of its own; a size request alone opts in.
     expect(lights[1]!.castsShadow).toBe(true);
     expect(lights[1]!.localShadow).toBeUndefined();
     const sized = createProductionRuntimeCollectedLights(snapshot([lamp(0, { mapSize: 2048 })]), PHYSICAL, { shadowTier: "high" });
-    expect(sized[0]!.localShadow).toBeUndefined();
+    expect(sized[0]!.localShadow).toEqual({ mapSize: 2048 });
+    expect(resolveLocalShadowSettings({ mapSize: [720, 360], intensity: 2, bias: -0.05, normalBias: 0.01, normalBiasUnits: "world" }))
+      .toEqual({ mapSize: 720, mapHeight: 360, intensity: 1, bias: -0.05, normalBias: 0.01, normalBiasUnits: "world" });
+    expect(() => resolveLocalShadowSettings({ mapSize: [0, 256] })).toThrow(/SHADOW_MAP_SIZE_INVALID/);
   });
 
   it("caps the budget at six, rejects a value that is not a whole number >= 0, and rejects an invalid shadow camera", () => {

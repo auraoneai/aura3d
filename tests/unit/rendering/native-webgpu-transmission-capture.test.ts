@@ -324,3 +324,25 @@ describe("WebGPU transmission capture device contract", () => {
     generated.device.endFrame(); generated.device.dispose();
   });
 });
+
+it("generates every cube face and MRT mip through separate single-level views", async () => {
+  const f = await fixture();
+  try {
+    const cube = f.device.createRenderTarget({ width: 4, height: 4, dimension: "cube", depth: false, mipLevelCount: 3, format: "r16f" });
+    f.device.generateRenderTargetMipmaps(cube);
+    const faces = f.passes.map(pass => pass.colorAttachments[0]!.view as { view: { baseArrayLayer: number; baseMipLevel: number } })
+      .filter(({ view }) => view.baseMipLevel > 0);
+    expect(faces.map(({ view }) => [view.baseArrayLayer, view.baseMipLevel])).toEqual(
+      Array.from({ length: 6 }, (_, layer) => [[layer, 1], [layer, 2]]).flat());
+    expect(f.device.getNativeTexture(cube.colorTexture)).toBe(f.textures[0]);
+    const mrt = f.device.createRenderTarget({ width: 4, height: 4, depth: false, mipLevelCount: 3,
+      colorAttachments: [{ format: "rgba8" }, { format: "rg16f" }] });
+    f.device.generateRenderTargetMipmaps(mrt);
+    for (const color of mrt.colorTextures!) {
+      const texture = f.device.getNativeTexture(color);
+      const levels = f.passes.slice(-4).map(pass => pass.colorAttachments[0]!.view as { texture: unknown; view: { baseMipLevel: number } })
+        .filter(view => view.texture === texture).map(view => view.view.baseMipLevel);
+      expect(levels).toEqual([1, 2]);
+    }
+  } finally { f.finish(); f.device.dispose(); }
+});

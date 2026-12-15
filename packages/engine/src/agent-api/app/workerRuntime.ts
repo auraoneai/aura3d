@@ -752,16 +752,18 @@ export function installWorkerRenderer(endpoint: AuraWorkerEndpoint<AuraWorkerReq
   const effectsReplayer = createWorkerEffectsReplayer();
   // 5.4 `app.lighting`: one PRD-02 lighting runtime per mounted renderer (keyed by its runtime node registry, as the
   // main-thread extension is keyed by app.nodes); the environment state is replayed on a new mount.
-  type WorkerLighting = { setEnvironmentIntensity(v: number): void; setEnvironmentRotation(r: number): void; setEnvironment(t: unknown, o?: unknown): void; updateProbe(n: string): Promise<void>; rebakeIrradiance(n?: string): Promise<void>; dispose(): void };
+  type WorkerLighting = { setShadowAutoUpdate(enabled: boolean): void; requestShadowUpdate(name?: string): void; setEnvironmentIntensity(v: number): void; setEnvironmentRotation(r: number): void; setEnvironment(t: unknown, o?: unknown): void; updateProbe(n: string): Promise<void>; rebakeIrradiance(n?: string): Promise<void>; dispose(): void };
   const liveLightings = new Set<WorkerLighting>();
-  const lightingState: { intensity?: number; rotation?: number; environment?: readonly unknown[] } = {};
+  const lightingState: { shadowAutoUpdate?: boolean; intensity?: number; rotation?: number; environment?: readonly unknown[] } = {};
   const replayLighting = (lighting: WorkerLighting): void => {
+    if (lightingState.shadowAutoUpdate !== undefined) lighting.setShadowAutoUpdate(lightingState.shadowAutoUpdate);
     if (lightingState.environment) lighting.setEnvironment(lightingState.environment[0], { ...(lightingState.environment[1] as object | undefined), crossfadeSeconds: 0 });
     if (lightingState.intensity !== undefined) lighting.setEnvironmentIntensity(lightingState.intensity);
     if (lightingState.rotation !== undefined) lighting.setEnvironmentRotation(lightingState.rotation);
   };
   const applyLightingCall = (call: AuraWorkerAppCall, args: readonly unknown[]): void => {
-    if (call === "lighting.setEnvironmentIntensity") lightingState.intensity = args[0] as number;
+    if (call === "lighting.setShadowAutoUpdate") lightingState.shadowAutoUpdate = args[0] as boolean;
+    else if (call === "lighting.setEnvironmentIntensity") lightingState.intensity = args[0] as number;
     else if (call === "lighting.setEnvironmentRotation") lightingState.rotation = args[0] as number;
     else if (call === "lighting.setEnvironment") {
       lightingState.environment = [...args];
@@ -770,7 +772,7 @@ export function installWorkerRenderer(endpoint: AuraWorkerEndpoint<AuraWorkerReq
       if (opts?.intensity !== undefined) lightingState.intensity = opts.intensity;
       if (opts?.rotationDeg !== undefined) lightingState.rotation = (opts.rotationDeg * Math.PI) / 180;
     }
-    const method = call.slice("lighting.".length) as "setEnvironmentIntensity" | "setEnvironmentRotation" | "setEnvironment" | "updateProbe" | "rebakeIrradiance";
+    const method = call.slice("lighting.".length) as "setShadowAutoUpdate" | "requestShadowUpdate" | "setEnvironmentIntensity" | "setEnvironmentRotation" | "setEnvironment" | "updateProbe" | "rebakeIrradiance";
     let failure: unknown;
     for (const lighting of liveLightings) {
       try { void (lighting[method] as (...values: unknown[]) => unknown)(...args); } catch (error) { failure ??= error; }
@@ -840,9 +842,15 @@ export function installWorkerRenderer(endpoint: AuraWorkerEndpoint<AuraWorkerReq
       }
     };
   };
+  const helpers = new Map<string, { token: string; report: boolean; helper: import("../nodes/liveHelpers.js").AuraLiveHelper }>();
+  const releaseHelpers = () => {
+    for (const entry of helpers.values()) entry.helper.dispose();
+    helpers.clear();
+  };
   const disposeRenderer = async (): Promise<void> => {
     const failures: unknown[] = [];
     for (const unsubscribe of subscriptions.splice(0)) { try { unsubscribe(); } catch (error) { failures.push(error); } }
+    try { releaseHelpers(); } catch (error) { failures.push(error); }
     const old = renderer; renderer = undefined;
     try { old?.dispose(); } catch (error) { failures.push(error); }
     try { await old?.whenDisposed?.(); } catch (error) { failures.push(error); }
@@ -1225,7 +1233,9 @@ export function installWorkerRenderer(endpoint: AuraWorkerEndpoint<AuraWorkerReq
       const viewProjection = sceneHasLabels(scene) && typeof (renderer as { viewProjection?: (t?: number) => Float32Array }).viewProjection === "function"
         ? (renderer as { viewProjection(t?: number): Float32Array }).viewProjection(frame.time)
         : undefined;
-      lastFrame = { backend: renderer.backend, drawCalls, width: canvas.width, height: canvas.height, time: frame.time, deltaSeconds: frame.deltaSeconds, source: frame.source, presentedAt: workerNow(), ...(texturedMaterials ? { texturedMaterials } : {}), ...(viewProjection ? { viewProjection } : {}) };
+      const helperSamples = helpers.size ? Array.from(helpers.values()).filter((entry) => entry.report)
+        .map(({ token, helper }) => ({ token, positions: helper.positions })) : undefined;
+      lastFrame = { ...(helperSamples?.length ? { helperSamples } : {}), backend: renderer.backend, drawCalls, width: canvas.width, height: canvas.height, time: frame.time, deltaSeconds: frame.deltaSeconds, source: frame.source, presentedAt: workerNow(), ...(texturedMaterials ? { texturedMaterials } : {}), ...(viewProjection ? { viewProjection } : {}) };
       if (frame.source === "automatic") send({ type: "presented", id: 0, result: lastFrame });
     }
   });
@@ -1342,13 +1352,30 @@ export function installWorkerRenderer(endpoint: AuraWorkerEndpoint<AuraWorkerReq
           // Serialize with automatic frames so a batch never lands inside an
           // asynchronous submission; the next frame sees all of it.
           if (Array.isArray(message.ops) && message.ops.some((op) => op && typeof op === "object" && "app" in op)) await loadAppBridges();
+          const live = Array.isArray(message.ops) && message.ops.some(op => op?.structural === "add" && op.node?.userData?.auraLiveHelper)
+            ? await import("../nodes/liveHelpers.js") : undefined;
           await scheduler.runExclusive(() => {
             const current = renderer;
             const nodes = current ? workerRendererNodes.get(current) ?? (current as { runtimeNodes?: AuraRuntimeNodeRegistry }).runtimeNodes : undefined;
             // 5.4: textures in call arguments (setMaterial) arrive as snapshots or ids of textures the worker holds.
             const { args: ops, created } = Array.isArray(message.ops) ? hydrateWorkerPatchArgs(message.ops, sceneTextures) : { args: message.ops, created: new Set<TextureHandle>() };
             if (created.size) sceneTextures = new Set([...sceneTextures, ...created]);
-            applyWorkerNodePatch(nodes, scene, ops, (id) => findWorkerCanvasTexture(sceneTextures, id), applyAppCall);
+            applyWorkerNodePatch(nodes, scene, ops, (id) => findWorkerCanvasTexture(sceneTextures, id), applyAppCall, (registry, op) => {
+              if (op.structural === "clear") releaseHelpers();
+              if (op.structural === "remove") {
+                const entry = helpers.get(op.id);
+                if (!entry) return false;
+                entry.helper.dispose();
+                helpers.delete(op.id);
+                return true;
+              }
+              if (!live || op.structural !== "add" || op.node.kind !== "line") return false;
+              const spec = op.node.userData?.auraLiveHelper as { token: string; target?: string } | undefined;
+              if (!spec) return false;
+              const helper = live.mountWorkerHelper(registry, op.node);
+              helpers.set(helper.id, { token: spec.token, report: !!spec.target, helper });
+              return true;
+            });
           });
           break;
         case "input": {

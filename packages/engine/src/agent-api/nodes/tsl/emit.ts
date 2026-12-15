@@ -22,6 +22,7 @@ import {
   type TslStatement
 } from "./ir.js";
 import type { AuraMaterialRenderOptions } from "../materialRenderOptions.js";
+import { migrateTslShaderGraph, shaderGraphMaterial } from "../shaderGraph.js";
 import { emitTslWgsl } from "./emitWgsl.js";
 import { hoistImplicitSamples } from "./sampling.js";
 import { tslHelperDeclarations, type TslHelperName } from "./helpers.js";
@@ -292,6 +293,7 @@ class StageEmitter {
   }
 
   private builtin(node: TslNode, name: TslBuiltinName): string {
+    if (name.startsWith("scene")) throw new NeedsSceneBindings();
     const frame = GLSL_FRAME_BUILTIN[name];
     if (frame) return frame;
     if (name === "screenCoordinate" || name === "frontFacing") {
@@ -452,12 +454,32 @@ function need(node: TslInput | undefined, label: string, allowed: readonly TslTy
 
 /** Compile a node-material description into a `material.custom` spec with paired GLSL and WGSL stages (and the generated sources). */
 export function compileTslMaterial(options: TslMaterialNodeOptions): TslCompileResult {
+  try {
+    return compileDirect(options);
+  } catch (error) {
+    if (!(error instanceof NeedsSceneBindings)) throw error;
+    // Only a certified native graph can borrow the renderer's light, shadow and IBL bindings.
+    const migrated = migrateTslShaderGraph(options);
+    const spec = shaderGraphMaterial({ ...options, ...migrated }).custom!;
+    const uniforms = (migrated.graph.resources ?? []).map(resource => {
+      const specType = resource.kind === "texture2d" ? "texture2d" : resource.type!;
+      const type = specType === "texture2d" ? "sampler2D" : specType === "f32" ? "float" : specType === "i32" ? "int" : specType;
+      return { name: spec.uniformAliases?.[resource.name] ?? resource.name, specType, type: type as TslType };
+    });
+    return { spec, vertex: spec.glsl.vertex!, fragment: spec.glsl.fragment, uniforms,
+      wgsl: { vertex: spec.wgsl!.vertex!, fragment: spec.wgsl!.fragment! } };
+  }
+}
+
+class NeedsSceneBindings extends Error {}
+
+function compileDirect(options: TslMaterialNodeOptions): TslCompileResult {
   if (options.pointSizeNode !== undefined || options.spriteRotationNode !== undefined || options.shadowVisibilityNode !== undefined) {
     tslError("tsl-unsupported-output", "Use material.node for native points, sprite and shadow outputs");
   }
   for (const key of ["normalNode", "roughnessNode", "metalnessNode"] as const) {
     if (options[key] !== undefined) {
-      tslError("tsl-unsupported-output", `material.node does not support ${key}: custom materials have no scene-light access, so a shading normal / roughness / metalness would have no effect. Supported outputs: colorNode, emissiveNode, opacityNode, positionNode, alphaTest`);
+      tslError("tsl-unsupported-output", `tsl.compile does not support ${key}: use the native material.node adapter for automatic metallic-roughness shading. Supported outputs: colorNode, emissiveNode, opacityNode, positionNode, alphaTest`);
     }
   }
   if (options.alphaTest !== undefined && (!Number.isFinite(options.alphaTest) || options.alphaTest < 0 || options.alphaTest > 1)) {

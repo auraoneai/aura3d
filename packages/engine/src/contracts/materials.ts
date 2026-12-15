@@ -21,6 +21,7 @@ export type AuraMaterialTextureSlot =
   | "transmission" | "thickness" | "iridescence" | "iridescenceThickness" | "anisotropy";
 
 export interface AuraModelMaterialOverride {
+  readonly fog?: boolean;
   readonly target?: string | RegExp | readonly (string | RegExp)[];
   /**
    * Replace the named imported material slots with a custom shader. A target is

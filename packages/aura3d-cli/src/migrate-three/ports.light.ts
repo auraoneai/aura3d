@@ -144,8 +144,8 @@ export function emitPort(construct: string, args: string): string | null {
     case "PointLight": return call({ ...source, distance: scalar(a[2], "0"), decay: scalar(a[3], "2"), position: "[0, 0, 0]", shadow: "false" }, 4);
     case "SpotLight": return call({ ...source, distance: scalar(a[2], "0"), angle: scalar(a[3], "Math.PI / 3", 0, Math.PI / 2), penumbra: scalar(a[4], "0", 0, 1), decay: scalar(a[5], "2"), ...down }, 6);
     case "RectAreaLight": return call({ ...source, width: scalar(a[2], "10", Number.MIN_VALUE), height: scalar(a[3], "10", Number.MIN_VALUE), position: "[0, 0, 0]", target: "[0, 0, -1]", twoSided: "false" }, 4);
-    case "Fog": return call({ mode: '"linear"', color: tint, near: scalar(a[1], "1"), far: scalar(a[2], "1000") }, 3);
-    case "FogExp2": return call({ mode: '"exp2"', color: tint, density: scalar(a[1], "0.00025") }, 2);
+    case "Fog": return call({ mode: '"linear"', color: tint, near: scalar(a[1], "1"), far: scalar(a[2], "1000"), depth: '"view"', interpolation: '"smooth"' }, 3);
+    case "FogExp2": return call({ mode: '"exp2"', color: tint, density: scalar(a[1], "0.00025"), depth: '"view"', heightFalloff: "0" }, 2);
     default: return call(materialFields(construct, a), 1);
   }
 }

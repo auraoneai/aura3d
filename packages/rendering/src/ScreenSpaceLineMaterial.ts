@@ -6,6 +6,7 @@ import { DEFAULT_SCREEN_SPACE_LINE_SHADER_NAME } from "./ShaderLibraryCore";
 export type ScreenSpaceLineCap = "butt" | "square" | "round";
 
 export interface ScreenSpaceLineMaterialOptions {
+  readonly fog?: boolean;
   readonly nodes?: LineNodeGraph;
   readonly name?: string;
   readonly color?: readonly [number, number, number, number];
@@ -71,6 +72,7 @@ export class ScreenSpaceLineMaterial extends Material {
     if (cap !== "butt" && cap !== "square" && cap !== "round") throw new RenderDeviceError("ScreenSpaceLineMaterial cap must be butt, square, or round", "INVALID_LINE_MATERIAL");
     const program = options.nodes ? compileLineNodes(options.nodes) : undefined;
     super({
+      fog: options.fog,
       name: options.name ?? "screen-space-line",
       shaderKey: DEFAULT_SCREEN_SPACE_LINE_SHADER_NAME,
       renderState: {

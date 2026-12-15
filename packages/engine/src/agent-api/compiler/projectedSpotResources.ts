@@ -165,11 +165,11 @@ export function createProjectedSpotResource(
   if (!owner || (typeof owner !== "object" && typeof owner !== "function")) throw new TypeError("Projected spot requires a renderer owner");
   const generation = device?.generation;
   const completionDevice = device as RenderDevice & { supportsSubmittedWorkCompletion?: () => boolean };
-  if (!device || device.kind !== "webgl2" || device.disposed || device.contextLost ||
+  if (!device || (device.kind !== "webgl2" && device.kind !== "webgpu") || device.disposed || device.contextLost ||
       !Number.isSafeInteger(generation) || (generation as number) < 0 ||
       typeof device.onDeviceLost !== "function" || typeof device.waitForSubmittedWork !== "function" ||
       typeof completionDevice.supportsSubmittedWorkCompletion !== "function") {
-    throw new Error("Projected spot requires a live WebGL2 device with frame completion support");
+    throw new Error("Projected spot requires a live WebGL2 or WebGPU device with frame completion support");
   }
   const maxDimension = options.maxDimension ?? MAX_DIMENSION;
   if (!Number.isSafeInteger(maxDimension) || maxDimension < 1 || maxDimension > MAX_DIMENSION) {

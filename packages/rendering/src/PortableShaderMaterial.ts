@@ -101,6 +101,7 @@ const FRAME_BINDINGS: readonly PortableShaderBinding[] = [
   { name: "u_spotShadowPcfSampleCount", kind: "float", required: false },
   { name: "u_spotShadowPcfSamples", kind: "vec4", arrayLength: 32, required: false },
   { name: "u_localShadowMatrices", kind: "mat4", arrayLength: 6, required: false },
+  { name: "u_localShadowReceivers", kind: "vec4", arrayLength: 6, required: false },
   { name: "u_localShadowRects", kind: "vec4", arrayLength: 6, required: false },
   { name: "u_localShadowTexelScale", kind: "vec4", arrayLength: 2, required: false },
   { name: "u_localShadowParams", kind: "vec4", required: false },

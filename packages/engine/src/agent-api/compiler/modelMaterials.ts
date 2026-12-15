@@ -58,7 +58,7 @@ const MODEL_OVERRIDE_KEYS = new Set([
   "emissiveIntensity", "clearcoat", "clearcoatRoughness", "envMapIntensity", "opacity", "rim",
   "transmission", "iridescence", "sheen", "sheenColor", "sheenRoughness",
   // r187 parity (s04b): per-material render state and flat shading on imported materials.
-  ...MODEL_RENDER_STATE_KEYS, "flatShading", "wireframe"
+  ...MODEL_RENDER_STATE_KEYS, "flatShading", "wireframe", "fog"
 ]);
 
 const CUSTOM_MODEL_SHADER_KEYS = new Set([

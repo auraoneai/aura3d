@@ -21,6 +21,11 @@ import { requestRuntimeShadowUpdate, runtimeShadowUpdateRequest, seedRuntimeShad
 import { Prd02LightingRuntime } from "../../../packages/engine/src/lanes/prd02";
 import { StubLightingRuntime } from "../../../packages/engine/src/contracts/lighting";
 
+import { prd02ShadowDiagnostics } from "../../../packages/rendering/src/shadows/Prd02ShadowDiagnostics";
+import { createProductionRuntimeCollectedLights } from "../../../packages/engine/src/agent-api/compiler/observations";
+import { updateRuntimeLight, queueRuntimeLightPatch } from "../../../packages/engine/src/agent-api/compiler/lights";
+import { resolveShadowSystemConfig } from "../../../packages/engine/src/agent-api/compiler/shadows";
+
 const FLAGS_ON = resolveQrFlags({ options: { A3D_QR_LIGHTING: true } });
 const BASE = resolveQrFlags({ options: ["none"] });
 afterEach(() => setRendererQrFlags(BASE));
@@ -74,6 +79,67 @@ describe("shadow bridge: autoUpdate false keeps the shadow maps", () => {
     expect(second.reason).toBe("reused");
     expect(second.map).toBe(first.map);
     expect(prd02ShadowUpdateStats(device)).toEqual({ autoUpdate: false, renders: 1, reuses: 1 });
+  });
+
+  it("keeps receiver edits out of depth allocation and redraws only one named spot on request", () => {
+    const device = new MockRenderDevice();
+    const owner = {};
+    setRuntimeShadowAutoUpdate(owner, false);
+    const nodes = ["left", "right"].map(name => ({
+      kind: "light", light: "spot", name, runtime: { id: name }, position: [0, 5, 0], lookAt: [0, 0, 0], angle: 0.6,
+      intensity: 20, distance: 10, shadow: { mapSize: [384, 192], camera: { near: 0.1, far: 9 } }
+    }));
+    const lights = createProductionRuntimeCollectedLights({ nodes } as never, resolveQrFlags({ options: ["compiler", "lighting"] }), { maxLocalShadowLights: 2 });
+    const draw = () => frame(device, { lights, update: runtimeShadowUpdateRequest(owner)! });
+    const first = draw();
+    expect(first.draws).toBe(2);
+    expect(draw().draws).toBe(0);
+    const handle = { id: "right", position: [0, 5, 0], visible: true };
+    const apply = (shadow: NonNullable<Parameters<typeof queueRuntimeLightPatch>[1]["shadow"]>) => {
+      queueRuntimeLightPatch(handle, { shadow });
+      updateRuntimeLight(nodes[1] as never, handle as never, lights, 1);
+      return draw();
+    };
+    const gain = apply({ intensity: 0, bias: 0, normalBias: 0.25, normalBiasUnits: "world" });
+    expect(gain.draws).toBe(0);
+    expect(gain.map.localShadows!.rawTexture!.texture).toBe(first.map.localShadows!.rawTexture!.texture);
+    expect(Array.from(gain.map.localShadows!.receivers!.slice(4, 8))).toEqual([0, 0, 0.25, 3]);
+    expect(lights[0]!.localShadow?.intensity).toBeUndefined();
+    expect(lights[1]!.intensity).toBe(20);
+    expect(apply({ camera: { near: 0.4, focus: 0.5 } }).draws).toBe(1);
+    expect(prd02ShadowDiagnostics(device)!.shadows[2]).toMatchObject({
+      camera: { width: 384, height: 192, near: 0.4, far: 9, fov: 0.6 }, receiver: { intensity: 0, bias: 0, normalBias: 0.25, normalBiasUnits: "world" }
+    });
+    requestRuntimeShadowUpdate(owner, "left");
+    expect(draw().draws).toBe(1);
+    expect(draw().draws).toBe(0);
+    const resized = apply({ mapSize: [1536, 768] });
+    expect(resized.map.localShadows!.rawTexture!.texture).not.toBe(first.map.localShadows!.rawTexture!.texture);
+    expect(prd02ShadowDiagnostics(device)!.shadows[2]?.camera).toMatchObject({ width: 1536, height: 768 });
+    expect(draw().draws).toBe(0);
+  });
+
+  it("distinguishes signed and automatic depth bias and converts the normal offset once per view", () => {
+    const device = new MockRenderDevice();
+    const light = sunLight();
+    const draw = (mapSize: number, bias?: number, normalBiasUnits?: "world" | "texel") => {
+      const config = resolveShadowSystemConfig({ nodes: [] } as never, [{
+        kind: "directional", shadowRequested: true, shadowOptions: {
+          fit: { center: [0, 0, 0], extent: 8, depth: 30 }, bias, mapSize, intensity: 0, normalBiasUnits
+        }
+      }], "high");
+      device.beginFrame(256, 256);
+      const map = executePrd02BridgedShadowMap({ device, source: { shadow: { enabled: true, prd02Shadows: config }, collectedLights: [light] } as never, items: [caster()], camera: camera(), flags: FLAGS_ON });
+      device.endFrame();
+      return map!;
+    };
+    expect(draw(1024).bias).toBe(0.001);
+    expect(draw(1024, 0)).toMatchObject({ bias: 0, strength: 0, normalBias: 1.5 * 16 / 1024 });
+    expect(draw(2048, -0.01)).toMatchObject({ bias: -0.01, normalBias: 1.5 * 16 / 2048 });
+    expect(draw(2048, 0.01, "world")).toMatchObject({ bias: 0.01, normalBias: 1.5 });
+    expect(draw(1024, 0, "world").normalBias).toBe(1.5);
+    const planes = prd02ShadowDiagnostics(device)!.shadows[0]!.camera!;
+    expect(planes.far! - planes.near!).toBeCloseTo(30);
   });
 
   it("a new version redraws once, then the maps are kept again", () => {

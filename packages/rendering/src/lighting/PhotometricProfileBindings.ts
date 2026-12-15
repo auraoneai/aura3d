@@ -12,7 +12,7 @@ export type PhotometricProfileUnsupportedReason =
   | "unsupported-light";
 
 export interface PhotometricProfileBindingsOptions {
-  /** Clustered light indices use a different index space and are not yet admitted. */
+  /** Use original occurrence indices from the clustered data texture. */
   readonly clustered?: boolean;
   /** Device dimensions and reservation limits for this owned atlas. */
   readonly atlas?: PhotometricProfileAtlasOptions;
@@ -23,7 +23,7 @@ export interface PhotometricProfileBindingsOptions {
  * packet until its draws are submitted and dispose it only through the owning
  * renderer's completion/loss lifecycle.
  *
- * Both arrays contain MAX_DIRECT_LIGHTS vec4 rows. Offsets are
+ * Both arrays contain 16 direct or 64 tiled vec4 rows. Offsets are
  * [verticalOffset, horizontalOffset, candelaOffset, verticalCount]; metadata
  * are [horizontalCount, symmetry, effectiveScale, rotationRadians]. A scalar
  * light has an all-zero pair. A hidden/zero-dimmed measured light retains
@@ -127,27 +127,19 @@ function profileStillCurrent(captured: CapturedProfile): boolean {
     sameNumbers(table.verticalAngles, captured.vertical) && sameNumbers(table.horizontalAngles, captured.horizontal) && sameNumbers(table.candela, captured.candela);
 }
 
+/** Revalidate ranked direct bytes even when the tiled packet addresses unranked occurrences. */
 function selectionMatches(lights: readonly CollectedLight[], selection: PackedLightsWithSelection): boolean {
-  if (!Array.isArray(lights) || !selection || !selection.packed || !Array.isArray(selection.selected) || !Array.isArray(selection.inputLights) ||
-      selection.inputLights.length !== lights.length || selection.selected.length !== lights.length ||
-      selection.packed.lightCount !== lights.length || selection.packed.layout !== LightUniforms.layout ||
+  if (!Array.isArray(selection.inputLights) || selection.inputLights.length !== lights.length ||
+      !Array.isArray(selection.selected) || selection.packed.layout !== LightUniforms.layout ||
       !(selection.packed.data instanceof Float32Array)) return false;
-  for (let i = 0; i < lights.length; i += 1) {
-    if (!Object.prototype.hasOwnProperty.call(lights, i) || selection.inputLights[i] !== lights[i] ||
-        selection.selected[i]?.inputIndex !== i || selection.selected[i]?.light !== lights[i]) return false;
-  }
-  const fresh = LightUniforms.pack(lights, selection.packed.diagnostics.requestedMaxLights);
-  if (fresh.lightCount !== selection.packed.lightCount || !sameNumbers(fresh.data, selection.packed.data)) return false;
-  // A light getter can synchronously mutate the caller's array during packing.
-  return selection.inputLights.length === lights.length && selection.inputLights.every((light, index) => lights[index] === light);
+  const fresh = LightUniforms.packWithSelection(lights, selection.packed.diagnostics.requestedMaxLights);
+  return fresh.selected.length === selection.selected.length && fresh.packed.lightCount === selection.packed.lightCount &&
+    fresh.selected.every(({ light, inputIndex }, i) => light === selection.selected[i]?.light && inputIndex === selection.selected[i]?.inputIndex) &&
+    sameNumbers(fresh.packed.data, selection.packed.data) &&
+    fresh.inputLights.every((light, index) => selection.inputLights[index] === light && lights[index] === light);
 }
 
-/**
- * Build profile metadata for the same direct-light packet that will be bound.
- * The caller must pass the exact light array and one `packWithSelection`
- * result. Clustered lights and profiled lists above the direct-light capacity
- * are rejected: their ordering/ranking needs a separate profile-aware path.
- */
+/** Bind by original occurrence for tiled draws, including lights omitted by direct ranking. */
 export function buildPhotometricProfileBindings(
   lights: readonly CollectedLight[],
   selection: PackedLightsWithSelection,
@@ -157,31 +149,31 @@ export function buildPhotometricProfileBindings(
   try {
     const hasProfiles = lights.some((light) => light?.photometricProfile !== undefined);
     if (!hasProfiles) return { status: "not-required" };
-    if (options.clustered) return unsupported("clustered", "Clustered profile indexing is not implemented");
+    const capacity = options.clustered ? 64 : MAX_DIRECT_LIGHTS;
     const maxLights = selection?.packed?.diagnostics?.maxLights;
     if (!Number.isInteger(maxLights) || maxLights! < 1 || maxLights! > MAX_DIRECT_LIGHTS) {
       return unsupported("stale-selection", "Direct-light selection capacity is invalid");
     }
-    if (lights.length > maxLights!) return unsupported("light-capacity", "Profiled lights exceed the direct-light capacity");
+    if (lights.length > (options.clustered ? capacity : maxLights!)) return unsupported("light-capacity", "Profiled lights exceed the selected lighting capacity");
     if (!selectionMatches(lights, selection)) return unsupported("stale-selection", "Direct-light selection no longer matches its source");
 
-    const captures: CapturedProfile[] = [];
+    const captures = new Map<number, CapturedProfile>();
     const inputs: PhotometricProfileAtlasInput[] = [];
     for (let slot = 0; slot < lights.length; slot += 1) {
-      const light = selection.selected[slot]!.light;
+      const light = lights[slot]!;
       if (light.photometricProfile === undefined) continue;
       if (!validProfiledLight(light)) return unsupported("unsupported-light", "Photometric profiles require a finite, directed point or spot light");
       if (typeof light.photometricVisible !== "boolean") return unsupported("visibility-unavailable", "Effective profile visibility is unavailable");
       const captured = captureProfile(light)!;
-      captures.push(captured);
+      captures.set(slot, captured);
       inputs.push({ id: `slot-${slot}`, profile: captured.table, scale: captured.scale, rotation: captured.rotation });
     }
     atlas = new PhotometricProfileAtlas(inputs, options.atlas);
-    const offsets = new Float32Array(MAX_DIRECT_LIGHTS * 4);
-    const meta = new Float32Array(MAX_DIRECT_LIGHTS * 4);
+    const offsets = new Float32Array(capacity * 4);
+    const meta = new Float32Array(capacity * 4);
     for (const entry of atlas.entries) {
       const slot = Number(entry.id.slice(5));
-      const captured = captures.find((candidate) => candidate.light === selection.selected[slot]!.light && candidate.modulation === selection.selected[slot]!.light.photometricProfile)!;
+      const captured = captures.get(slot)!;
       const dimmer = finiteFloat(captured.dimmer, "Photometric dimmer");
       const effectiveScale = captured.visible ? finiteFloat(entry.scale * dimmer, "Photometric effective scale") : 0;
       for (const value of captured.candela) {
@@ -207,8 +199,10 @@ export function buildPhotometricProfileBindings(
         if (disposed) return false;
         try {
           return selectionMatches(lights, selection) && sameNumbers(selection.packed.data, packedSnapshot) &&
-            lights.every((light) => light.photometricProfile === undefined || captures.some((capture) => capture.light === light && profileStillCurrent(capture))) &&
-            captures.every(profileStillCurrent) && sameNumbers(offsets, offsetSnapshot) && sameNumbers(meta, metaSnapshot) &&
+            lights.every((light, i) => {
+              const capture = captures.get(i);
+              return capture ? capture.light === light && profileStillCurrent(capture) : light.photometricProfile === undefined;
+            }) && sameNumbers(offsets, offsetSnapshot) && sameNumbers(meta, metaSnapshot) &&
             binding.texture === ownAtlas.texture && binding.sampler === ownAtlas.sampler && binding.name === "u_a3dPhotometricAtlas" &&
             binding.required && binding.ready && binding.expectedColorSpace === "linear" && binding.expectedDimension === "2d" &&
             sameNumbers(binding.offset, [0, 0]) && sameNumbers(binding.scale, [1, 1]) && binding.rotation === 0 &&

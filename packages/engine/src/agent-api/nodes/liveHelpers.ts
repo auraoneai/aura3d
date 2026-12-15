@@ -9,14 +9,16 @@
 // after the first frame unless the segment count outgrows the buffer or the stroke switches layouts. `dispose()` removes the node
 // and its buffer.
 
+import { buildVertexNormalHelper } from "@aura3d/debug/helpers";
+import { visitHelperVertices } from "./helperVertices.js";
 import { parseAuraColor } from "../color.js";
 import {
-  bindLiveLine, liveLightState, liveNodeSpec, subscribeActorPose, subscribeFrameCollected, writeLiveLine,
+  bindLiveLine, subscribeHelperPositions, liveLightState, liveNodeSpec, subscribeActorPose, subscribeFrameCollected, writeLiveLine,
   type ActorPoseNode, type ActorPoseSource, type LiveItemsReader, type LiveLineBinding, type LiveLineColor, type LiveLineData
 } from "../../contracts/liveLines.js";
 import { AuraNodeBuilder } from "./builder.js";
 import {
-  boxGlyph, cameraGlyphOf, createGlyphSink, directionalLightGlyph, glyphNormalize, hemisphereLightGlyph, pointLightGlyph,
+  boxGlyph, cameraGlyphOf, createGlyphSink, directionalLightGlyph, glyphNormalize, hemisphereLightGlyph, pointLightGlyph, pointWireGlyph,
   rectLightGlyph, skeletonGlyph, spotLightGlyph, type CameraGlyphMatrix, type CameraGlyphPose, type GlyphSink
 } from "./helperGlyphs.js";
 import { normalizeLinePositions, validateLineStrokeOptions } from "./lines.js";
@@ -125,10 +127,12 @@ function mountLive(
   options: AuraLiveHelperOptions,
   depthTestDefault: boolean,
   sample: (itemsFor?: LiveItemsReader) => LiveLineData,
-  subscribe?: (registry: object, refresh: () => void) => () => void
+  subscribe?: (registry: object, refresh: () => void) => () => void,
+  target?: Target
 ): AuraLiveHelper {
-  // A worker app renders in another thread; its frame signals never reach this registry.
-  if ((app as { readonly execution?: { readonly active?: string } }).execution?.active === "worker") throw new Error(`${label} requires a main-thread app.`);
+  const worker = (app as Partial<AuraApp>).execution?.active === "worker";
+  const host = app as Partial<AuraApp>;
+  if (worker && typeof host.onFrame !== "function") throw new Error(`${label} requires a main-thread app or a worker app with frame transport.`);
   const registry = app.nodes;
   if (typeof registry.add !== "function" || typeof registry.remove !== "function") throw new Error(`${label} requires a runtime registry with add and remove support.`);
   const add = registry.add.bind(registry), remove = registry.remove.bind(registry);
@@ -148,10 +152,11 @@ function mountLive(
     return data;
   };
   let initial = EMPTY;
-  try { initial = read(); } catch { /* The target may not be ready (a model still loading): start empty. */ }
+  try { if (!worker || !target) initial = read(); } catch { /* The target may not be ready (a model still loading): start empty. */ }
   const binding: LiveLineBinding = { initial };
   last = initial;
   const bound = bindLiveLine(binding);
+  const token = worker ? "worker-" + bound.tag : bound.tag;
 
   const refresh = (itemsFor?: LiveItemsReader): void => {
     if (closed || !shown) return;
@@ -165,11 +170,17 @@ function mountLive(
       }
       return;
     }
-    if (sameData(last, data)) return;
+    if (sameData(last, data)) { last = binding.initial = data; return; }
     // Kept on the binding too: a scene remount recompiles the node from it.
     binding.initial = data;
     last = data;
-    writeLiveLine(binding, data);
+    if (worker) {
+      // Camera and callback sources run on the host and send cloneable samples, never callbacks.
+      if (owned()) {
+        remove(ownedId);
+        add(workerNode(data));
+      }
+    } else writeLiveLine(binding, data);
   };
 
   const depthTest = options.depthTest ?? depthTestDefault;
@@ -181,21 +192,33 @@ function mountLive(
     ...(depthTest ? {} : { material: { depthTest: false } }),
     ...(options.renderOrder === undefined ? {} : { renderOrder: options.renderOrder }),
     visible: shown,
-    runtime: { id: ownedId, mutable: true, tags: [bound.tag] }
+    runtime: { id: ownedId, mutable: true, tags: [token] }
   };
+  const workerNode = (data: LiveLineData): AuraLineNode => ({
+    ...node, visible: shown, userData: { auraLiveHelper: {
+      token, label, options: { ...options, id: ownedId, visible: shown, camera: undefined, viewport: undefined },
+      ...(target ? { target: typeof target === "string" ? target : target.id } : { data })
+    } }
+  });
   let unsubscribe: (() => void) | undefined;
   try {
-    add(node);
-    unsubscribe = subscribe ? subscribe(registry, () => refresh()) : subscribeFrameCollected(registry, refresh);
+    if (worker) {
+      add(workerNode(initial));
+      unsubscribe = target ? subscribeHelperPositions(registry, token, (positions) => { last = { positions }; })
+        : host.onFrame!(() => refresh());
+    } else {
+      add(node);
+      unsubscribe = subscribe ? subscribe(registry, () => refresh()) : subscribeFrameCollected(registry, refresh);
+    }
   } catch (error) {
     bound.dispose();
-    try { if (registry.get(ownedId)?.tags.includes(bound.tag)) remove(ownedId); } catch { /* Preserve the mount error. */ }
+    try { if (registry.get(ownedId)?.tags.includes(token)) remove(ownedId); } catch { /* Preserve the mount error. */ }
     throw error;
   }
 
   const owned = (): AuraRuntimeNodeHandle | undefined => {
     const handle = registry.get(ownedId);
-    return handle?.tags.includes(bound.tag) ? handle : undefined;
+    return handle?.tags.includes(token) ? handle : undefined;
   };
   return {
     id: ownedId,
@@ -205,6 +228,7 @@ function mountLive(
     get positions() { return last?.positions ?? []; },
     update() {
       if (closed) throw new Error(`${label} has been disposed.`);
+      if (worker && target) return; // The renderer samples this target at the next draw.
       const wasShown = shown;
       shown = true;
       try { refresh(); } finally { shown = wasShown; }
@@ -359,19 +383,26 @@ export function skeletonOf(app: LiveApp, target: Target, options: AuraSkeletonHe
   if (typeof targetId !== "string" || !targetId.trim()) throw new Error("helpers.skeletonOf target must be a model node id or handle.");
   const color = linear(options.color ?? "#0000ff");
   const parentColor = linear(options.parentColor ?? "#00ff00");
+  // Alternate two joint buffers so comparing against the previous frame remains valid.
+  const buffers: [number, number, number][][] = [[], []];
+  let next = 0;
   let pose: { readonly actor: ActorPoseSource; readonly modelMatrix: ArrayLike<number> } | undefined;
   return mountLive(app, "helpers.skeletonOf", options, false, () => {
     if (!pose) return EMPTY;
     const { actor, modelMatrix: m } = pose;
     const rig = rigOf(actor);
     actor.pipeline.resources.scene.updateWorldTransforms();
-    const joints = rig.nodes.map((node): AuraVec3 => {
+    const joints = buffers[next]!;
+    rig.nodes.forEach((node, i) => {
       const w = node.transform.worldMatrix;
       const x = w[12]!, y = w[13]!, z = w[14]!;
-      return [m[0]! * x + m[4]! * y + m[8]! * z + m[12]!, m[1]! * x + m[5]! * y + m[9]! * z + m[13]!, m[2]! * x + m[6]! * y + m[10]! * z + m[14]!];
+      const point = joints[i] ??= [0, 0, 0];
+      for (let k = 0; k < 3; ++k) point[k] = m[k]! * x + m[4 + k]! * y + m[8 + k]! * z + m[12 + k]!;
     });
     const sink: LiveSink = createGlyphSink();
+    joints.length = rig.nodes.length;
     skeletonGlyph(sink, joints, rig.parents, color, parentColor);
+    next = 1 - next;
     return sinkData(sink);
   }, (registry, refresh) => {
     const offPose = subscribeActorPose(registry, targetId, (actor, modelMatrix) => {
@@ -387,7 +418,7 @@ export function skeletonOf(app: LiveApp, target: Target, options: AuraSkeletonHe
       refresh();
     });
     return () => { offPose(); offFrame(); };
-  });
+  }, target);
 }
 
 // ── helpers.boxOf ───────────────────────────────────────────────────────────
@@ -401,6 +432,8 @@ export function skeletonOf(app: LiveApp, target: Target, options: AuraSkeletonHe
  * const options: AuraBoxHelperOptions = { color: "#ff8800" };
  */
 export interface AuraBoxHelperOptions extends AuraLiveHelperOptions {
+  /** Exact samples the submitted vertices. Conservative transforms the local bounding envelope. */
+  readonly precision?: "exact" | "conservative";
   /** Line colour. Default yellow (`#ffff00`), three's `BoxHelper`. */
   readonly color?: AuraColor;
 }
@@ -483,14 +516,15 @@ export function boxOf(app: LiveApp, target: Target, options: AuraBoxHelperOption
     {
       // `itemsFor` is absent on the mount sample and on `update()`, which run outside a frame.
       root.traverse((handle) => {
+        if (!handle.visible) return;
         const deformed = handle.kind === "model" ? handle.importedAssetEvidence()?.deformedBounds : undefined;
-        if (deformed) {
+        if (deformed && (options.precision !== "exact" || !itemsFor?.(handle)?.length)) {
           expand(box, deformed.min[0], deformed.min[1], deformed.min[2]);
           expand(box, deformed.max[0], deformed.max[1], deformed.max[2]);
           return;
         }
         const items = itemsFor?.(handle) ?? [];
-        if (items.some((item) => item.instanceTransforms !== undefined)) {
+        if (options.precision !== "exact" && items.some((item) => item.instanceTransforms !== undefined)) {
           // An instanced node: its handle already unions every instance.
           const all = handle.bounds();
           expand(box, all.min[0], all.min[1], all.min[2]);
@@ -503,6 +537,14 @@ export function boxOf(app: LiveApp, target: Target, options: AuraBoxHelperOption
           return;
         }
         for (const item of items) {
+          if (item.instanceCount === 0) continue;
+          if ((options.precision === "exact" || item.skinning || item.morphWeights?.length) &&
+              visitHelperVertices(item, false, (positions, _, m) => {
+                for (const [x,y,z] of positions) {
+                  if (!m) expand(box, x, y, z);
+                  else expand(box, m[0]! * x + m[4]! * y + m[8]! * z + m[12]!, m[1]! * x + m[5]! * y + m[9]! * z + m[13]!, m[2]! * x + m[6]! * y + m[10]! * z + m[14]!);
+                }
+              })) continue;
           const bounds = item.geometry.bounds;
           if (!bounds) continue;
           const m = item.modelMatrix;
@@ -516,6 +558,7 @@ export function boxOf(app: LiveApp, target: Target, options: AuraBoxHelperOption
         }
       });
     }
+    if (box.empty && options.precision === "exact" && itemsFor) return EMPTY;
     if (box.empty) {
       const bounds = root.bounds();
       expand(box, bounds.min[0], bounds.min[1], bounds.min[2]);
@@ -525,7 +568,7 @@ export function boxOf(app: LiveApp, target: Target, options: AuraBoxHelperOption
     const sink: LiveSink = createGlyphSink();
     boxGlyph(sink, box.min, box.max, color);
     return sinkData(sink);
-  });
+  }, undefined, target);
 }
 
 // ── helpers.lightOf ─────────────────────────────────────────────────────────
@@ -539,6 +582,9 @@ export function boxOf(app: LiveApp, target: Target, options: AuraBoxHelperOption
  * const options: AuraLightHelperOptions = { size: 0.5, color: "#ffffff" };
  */
 export interface AuraLightHelperOptions extends AuraLiveHelperOptions {
+  readonly wireSphere?: boolean;
+  /** Display length for unlimited spot lights. The migration preset uses 1000 units. */
+  readonly unlimitedLength?: number | "migration";
   /** Line colour. Default: the light's own colour, as three's light helpers do. */
   readonly color?: AuraColor;
   /**
@@ -588,6 +634,8 @@ function authoredLightDirection(spec: AuraLightNode, position: AuraVec3, handle:
  */
 export function lightOf(app: LiveApp, target: Target, options: AuraLightHelperOptions = {}): AuraLiveHelper {
   const resolve = resolveTarget(app, target, "helpers.lightOf");
+  const unlimitedLength = options.unlimitedLength === "migration" ? 1000 : options.unlimitedLength ?? 10;
+  if (!Number.isFinite(unlimitedLength) || unlimitedLength <= 0) throw new RangeError("helpers.lightOf unlimitedLength must be positive and finite.");
   const override = options.color === undefined ? undefined : linear(options.color);
   if (options.size !== undefined && !(Number.isFinite(options.size) && options.size > 0)) throw new RangeError("helpers.lightOf size must be a positive finite number.");
   return mountLive(app, "helpers.lightOf", options, true, () => {
@@ -612,11 +660,11 @@ export function lightOf(app: LiveApp, target: Target, options: AuraLightHelperOp
         break;
       }
       case "point":
-        pointLightGlyph(sink, position, options.size ?? 0.5, color);
+        (options.wireSphere ? pointWireGlyph : pointLightGlyph)(sink, position, options.size ?? 0.5, color);
         break;
       case "spot": {
         const range = state?.range ?? spec.distance ?? 0;
-        spotLightGlyph(sink, position, direction, Math.min(Math.max(spec.angle ?? Math.PI / 6, 0.001), Math.PI / 2 - 0.001), range > 0 ? range : 10, color);
+        spotLightGlyph(sink, position, direction, Math.min(Math.max(state?.spotAngle ?? spec.angle ?? Math.PI / 6, 0.001), Math.PI / 2 - 0.001), range > 0 ? range : unlimitedLength, color);
         break;
       }
       case "rect":
@@ -627,13 +675,13 @@ export function lightOf(app: LiveApp, target: Target, options: AuraLightHelperOp
         // A hemisphere light's sky side is the direction of its authored position (the renderer's rule); an
         // ambient or probe light has no direction and is drawn sky half up. The ground colour defaults to
         // the renderer's (#352f28) for a hemisphere light and to the light's colour for the others.
-        const axis = spec.light === "hemisphere" ? glyphNormalize(spec.position ?? [0, 1, 0]) ?? [0, 1, 0] : [0, 1, 0] as const;
+        const axis = spec.light === "hemisphere" ? glyphNormalize(state?.direction ?? spec.position ?? [0, 1, 0]) ?? [0, 1, 0] : [0, 1, 0] as const;
         const ground = (spec as { readonly groundColor?: AuraColor }).groundColor ?? (spec.light === "hemisphere" ? "#352f28" : undefined);
-        hemisphereLightGlyph(sink, position, axis, options.size ?? 1, color, override ?? (ground === undefined ? color : linear(ground)));
+        hemisphereLightGlyph(sink, position, axis, options.size ?? 1, color, override ?? (state?.groundColor ? [...state.groundColor, 1] : ground === undefined ? color : linear(ground)));
       }
     }
     return sinkData(sink);
-  });
+  }, undefined, target);
 }
 
 // ── helpers.cameraOf ────────────────────────────────────────────────────────
@@ -675,6 +723,8 @@ export type AuraCameraHelperMatrix = CameraGlyphMatrix;
  * };
  */
 export interface AuraCameraHelperOptions extends AuraLiveHelperOptions {
+  /** Active viewport dimensions. Explicit matrices already encode their own aspect. */
+  readonly viewport?: { readonly width: number; readonly height: number } | (() => { readonly width: number; readonly height: number });
   /**
    * The camera to draw: a pose, a view-projection matrix, or a function returning either (return
    * `undefined` to draw nothing). Default: the app's presented camera (`app.camera.presented()`) with
@@ -735,7 +785,55 @@ export function cameraOf(app: LiveApp & Pick<AuraApp, "camera" | "canvas">, opti
     const pose = readPose();
     if (!pose) return EMPTY;
     const sink: LiveSink = createGlyphSink();
-    cameraGlyphOf(sink, pose, colors);
+    const view = typeof options.viewport === "function" ? options.viewport() : options.viewport;
+    if (view && (!(view.width > 0 && view.height > 0) || !Number.isFinite(view.width / view.height))) return EMPTY;
+    cameraGlyphOf(sink, view && !("viewProjection" in pose) ? { ...pose, aspect: view.width / view.height } : pose, colors);
     return sinkData(sink);
   });
+}
+
+/** Draw normals for the current submitted mesh, including skinning, morph targets and instances. */
+export function meshNormalsOf(app: LiveApp, target: Target, options: AuraLiveHelperOptions & {
+  readonly length?: number; readonly color?: AuraColor;
+} = {}): AuraLiveHelper {
+  const resolve = resolveTarget(app, target, "helpers.vertexNormalsOf");
+  const color = linear(options.color ?? "#ffff00");
+  if (options.length !== undefined && !(Number.isFinite(options.length) && options.length > 0)) throw new RangeError("Normal length must be positive and finite.");
+  return mountLive(app, "helpers.vertexNormalsOf", options, true, (itemsFor) => {
+    const handle = resolve();
+    if (!handle?.visible || !itemsFor) return EMPTY;
+    const sink: LiveSink = createGlyphSink();
+    for (const item of itemsFor(handle) ?? []) {
+      visitHelperVertices(item, true, (positions, normals, transform) => {
+        if (sink.positions.length / 2 + positions.length > 262144) throw new RangeError("Normal helper exceeds 262144 lines.");
+        for (const line of buildVertexNormalHelper({ positions, normals, transform, length: options.length })) {
+          sink.positions.push(line.from, line.to);
+          sink.colors.push(color, color);
+        }
+      });
+    }
+    return sinkData(sink);
+  }, undefined, target);
+}
+
+/** Reconstruct a transported live helper beside the renderer, using its actual pose and draw registry. */
+export function mountWorkerHelper(nodes: AuraApp["nodes"], node: AuraLineNode): AuraLiveHelper {
+  const { label, target, options, data } = node.userData!.auraLiveHelper as {
+    label: string; target?: string; options: AuraLiveHelperOptions; data?: LiveLineData;
+  };
+  if (options.id !== node.runtime?.id || !options.id) throw new Error("Invalid worker helper id.");
+  if (target) {
+    // Host visibility patches address the registry handle. Always keep its worker sampler subscribed.
+    const active = { ...options, visible: true };
+    const helper = label === "helpers.skeletonOf" ? skeletonOf({ nodes }, target, active)
+      : label === "helpers.lightOf" ? lightOf({ nodes }, target, active)
+      : label === "helpers.boxOf" ? boxOf({ nodes }, target, active)
+      : label === "helpers.vertexNormalsOf" ? meshNormalsOf({ nodes }, target, active) : undefined;
+    if (!helper) throw new Error("Unknown worker helper source.");
+    if (options.visible === false) helper.handle?.setVisible(false);
+    return helper;
+  }
+  if (!data) throw new Error("Invalid worker helper source.");
+  assertFinite(data, label);
+  return mountLive({ nodes }, label, options, true, () => data, () => () => {});
 }

@@ -167,15 +167,15 @@ ${fogFunctions}float a3dLegacyFogFactor(vec3 worldPosition) {
 ${legacyFogFactorBody}float a3dFogAmount(vec3 worldPos, float viewDepth) {
   if (u_fogMode == 6.0) return a3dLegacyFogFactor(worldPos);
   vec3 r = worldPos - u_cameraPosition; float d = length(r); vec3 v = r / max(d, 1e-5);
-  float depth = viewDepth >= 0.0 ? viewDepth : d;
+  float depth = viewDepth >= 0.0 && u_fogAbsorption.x < 0.5 ? viewDepth : d;
   float tau = (u_fogMode == 1.0) ? a3dHeightFogTau(u_cameraPosition, v, d)
             : (u_fogMode == 2.0) ? u_fogA.x * depth
             : (u_fogMode == 3.0) ? (u_fogA.x * depth) * (u_fogA.x * depth) : 0.0;
   tau += a3dFogVolumesTau(u_cameraPosition, v, d);
   float f = 1.0 - exp(-tau);
   if (u_fogMode == 4.0) {
-    f = viewDepth >= 0.0 ? smoothstep(u_fogNear, u_fogFar, depth)
-      : clamp((d - u_fogNear) / (u_fogFar - u_fogNear), 0.0, 1.0);
+    f = viewDepth >= 0.0 && u_fogAbsorption.y < 0.5 ? smoothstep(u_fogNear, u_fogFar, depth)
+      : clamp((depth - u_fogNear) / (u_fogFar - u_fogNear), 0.0, 1.0);
   }
   return min(f, u_fogB.y);
 }

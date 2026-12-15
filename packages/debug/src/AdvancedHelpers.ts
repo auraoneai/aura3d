@@ -81,6 +81,8 @@ export type DebugTangent = DebugVec3 | readonly [number, number, number, number]
 export interface TangentHelperOptions {
   readonly positions: readonly DebugVec3[];
   readonly tangents: readonly DebugTangent[];
+  /** Supply matching normals to append the signed bitangent of each tangent. */
+  readonly bitangentNormals?: readonly DebugVec3[];
   readonly length?: number;
   readonly color?: DebugColor;
   /** Local-to-world matrix; tangents use its linear part. */
@@ -296,7 +298,16 @@ export function buildVertexNormalHelper(options: VertexNormalHelperOptions): rea
   return vectors(options.positions, options.normals, options.length, options.color, "Vertex normal", options.transform, true);
 }
 export function buildTangentHelper(options: TangentHelperOptions): readonly DebugRenderLine[] {
-  return vectors(options.positions, options.tangents, options.length, options.color, "Tangent", options.transform, false);
+  const normals = options.bitangentNormals;
+  if (normals) bounded(options.positions.length * 2, MAX_LINES, "Tangent and bitangent count");
+  const lines = vectors(options.positions, options.tangents, options.length, options.color, "Tangent", options.transform, false);
+  if (!normals) return lines;
+  if (normals.length !== options.positions.length) throw new RangeError("Bitangent normals must match the position count.");
+  const bitangents = options.tangents.map(([x, y, z, sign = 1], index) => {
+    if (sign !== 1 && sign !== -1) throw new RangeError("Tangent handedness must be +1 or -1.");
+    return mul(cross(checkedVec(normals[index]!, "Bitangent normal"), [x, y, z]), sign);
+  });
+  return [...lines, ...vectors(options.positions, bitangents, options.length, options.color, "Bitangent", options.transform, false)];
 }
 
 function vectors(positions: readonly DebugVec3[], values: readonly (readonly number[])[], rawLength: number | undefined, rawColor: DebugColor | undefined, label: string, transform: DebugHelperMatrix | undefined, normal: boolean): readonly DebugRenderLine[] {

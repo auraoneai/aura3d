@@ -824,8 +824,18 @@ const volumetricContributor: FrameContributor = {
     if (phase !== "after-opaque") return [];
     const depth = resolveSceneDepth(ctx);
     const grid = froxelGridFor(ctx.tier.volumetricFog);
-    if (!grid || !depth.available || !ctx.camera) return [];
+    const analytic = (reason?: string) => {
+      ctx.blackboard.set("prd07.volumetric.diagnostics", {
+        mode: "analytic", sliceBudget: 0, historyValid: false, maskedDraws: 0, notes: reason ? [reason] : []
+      });
+    };
+    if (!grid || !depth.available || !ctx.camera || ctx.blackboard.get("prd07.volumetric.maskUnsupported")) {
+      analytic(!grid ? undefined : !depth.available ? "VOLUMETRIC_DEPTH_PENDING"
+        : !ctx.camera ? "VOLUMETRIC_CAMERA_PENDING" : "VOLUMETRIC_MASK_UNSUPPORTED");
+      return [];
+    }
     if (prd07VolumetricCostFallback(ctx.device, froxelBudgetMs(ctx.tier))) {
+      analytic("VOLUMETRIC_COST_FALLBACK");
       ctx.blackboard.set("prd07.volumetric.costFallback", "VOLUMETRIC_COST_FALLBACK");
       return [];
     }
@@ -879,6 +889,11 @@ const volumetricContributor: FrameContributor = {
       sceneDepth: depth.source.texture,
       depthLinearize: sceneDepthLinearizeUniform(depth.source.linearize)
     };
+    const active = Boolean(clouds || fog?.fogA[0] || fog?.fogA[1] || input.volumes.some(volume => volume.density > 0));
+    // Only these media are represented in the froxel atlas. Opaque draws
+    // defer their attenuation until the depth copy is available.
+    if (active && fog) ctx.blackboard.set("prd07.volumetric.deferFog", true);
+    if (active && input.volumes.length) ctx.blackboard.set("prd07.volumetric.deferVolumes", true);
     return [{
       name: "prd07.volumetric",
       // Samples the scene-depth copy (resolveSceneDepth), applies into the
@@ -886,20 +901,22 @@ const volumetricContributor: FrameContributor = {
       reads: prd07DepthCopyReads(ctx),
       writes: ["prd07.volumetric.color"],
       execute: () => {
-        if (!clouds && !fog?.fogA[0] && !fog?.fogA[1] && !input.volumes.some(volume => volume.density > 0)) {
-          ctx.blackboard.set("prd07.volumetric.diagnostics", { mode: "analytic", sliceBudget: 0 });
+        if (!active) {
+          analytic();
           return;
         }
         const pass = volumetricPassFor(ctx.device, grid);
         const { apply, notes, sliceBudget, historyValid } = pass.update(input, ctx);
         ctx.blackboard.set("prd07.volumetric.diagnostics", {
-          mode: ctx.tier.volumetricFog, sliceBudget, historyValid, notes, cloudDeck: Boolean(clouds)
+          mode: ctx.tier.volumetricFog, sliceBudget, historyValid, notes, cloudDeck: Boolean(clouds),
+          maskedDraws: ctx.blackboard.get("prd07.volumetric.maskedDraws") ?? 0
         });
         // T0-34: apply into the live forward target (prd01.forwardTarget), not
         // the canvas — and verify the pass leaves the bound target untouched.
         const boundBefore = ctx.device.getRenderTarget?.() ?? null;
         const forward = ctx.blackboard.get("prd01.forwardTarget") as RenderTarget | undefined;
         apply(forward ?? boundBefore);
+        ctx.blackboard.set("prd07.volumetric.applied", true);
         if ((ctx.device.getRenderTarget?.() ?? null) !== boundBefore) {
           console.warn("prd07.volumetric: bound render target changed inside contributor");
           ctx.device.setRenderTarget(boundBefore);

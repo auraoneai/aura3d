@@ -261,6 +261,7 @@ function localShadowChunk(variance: boolean): string {
 uniform highp ${variance ? "sampler2D" : "sampler2DShadow"} u_localShadowAtlas;
 uniform mat4 u_localShadowMatrices[6];
 uniform vec4 u_localShadowRects[6];
+uniform vec4 u_localShadowReceivers[6];
 uniform vec4 u_localShadowTexelScale[2];
 // x strength, y constant bias, z slope bias, w normal offset (bias terms in tile texels)
 uniform vec4 u_localShadowParams;
@@ -302,14 +303,15 @@ float a3dLocalShadowTile(int tile, int face, vec3 lightPosition, vec3 worldPosit
   float texelWorld = axis.w * u_localShadowTexelScale[scaleRow][tile - scaleRow * 4];
   float nDotL = clamp(abs(dot(n, toLight)), 0.0, 1.0);
   float slope = min(sqrt(max(1.0 - nDotL * nDotL, 0.0)) / max(nDotL, 0.05), 8.0);
-  vec3 receiver = worldPosition + n * (texelWorld * u_localShadowParams.w);
+  vec4 tuning = u_localShadowReceivers[tile];
+  vec3 receiver = worldPosition + n * (tuning.z * (tuning.w >= 2.0 ? 1.0 : texelWorld));
   vec4 tilePosition = a3dLocalShadowClip(tile, face, lightPosition, receiver);
   if (tilePosition.w <= 0.0) return 1.0;
   vec3 projected = tilePosition.xyz / tilePosition.w;
-  if (projected.x < 0.0 || projected.x > 1.0 || projected.y < 0.0 || projected.y > 1.0 || projected.z > 1.0) return 1.0;
-  vec3 biased = receiver + toLight * (texelWorld * (u_localShadowParams.y + u_localShadowParams.z * slope));
+  if (projected.x < 0.0 || projected.x > 1.0 || projected.y < 0.0 || projected.y > 1.0 || projected.z < 0.0 || projected.z > 1.0) return 1.0;
+  vec3 biased = receiver + toLight * (texelWorld * ((mod(tuning.w, 2.0) > 0.5 ? 0.0 : u_localShadowParams.y) + u_localShadowParams.z * slope));
   vec4 biasedPosition = a3dLocalShadowClip(tile, face, lightPosition, biased);
-  float reference = clamp(biasedPosition.z / max(biasedPosition.w, 0.0001), 0.0, 1.0);
+  float reference = clamp(biasedPosition.z / max(biasedPosition.w, 0.0001) - tuning.y, 0.0, 1.0);
   vec4 rect = u_localShadowRects[tile];
   if (face >= 0) {
     vec2 cell = rect.zw / vec2(3.0, 2.0);
@@ -318,7 +320,7 @@ float a3dLocalShadowTile(int tile, int face, vec3 lightPosition, vec3 worldPosit
   vec2 halfTexel = 0.5 * u_localShadowAtlasTexel;
   vec2 uv = clamp(rect.xy + projected.xy * rect.zw, rect.xy + halfTexel, rect.xy + rect.zw - halfTexel);
   float lit = ${variance ? "a3dVarianceAtlasCompare(uv, reference)" : "texture(u_localShadowAtlas, vec3(uv, reference))"};
-  return mix(1.0, lit, clamp(u_localShadowParams.x, 0.0, 1.0));
+  return mix(1.0, lit, clamp(u_localShadowParams.x * tuning.x, 0.0, 1.0));
 }
 
 // slot = u_lightData[i * 6 + 4].w: 0 = no tile, k + 1 = the light's first tile k (a point light owns k .. k + 5,

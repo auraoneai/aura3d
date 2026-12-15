@@ -186,6 +186,14 @@ export class WebGL2ContextLifecycle {
     this.applyViewState();
   }
 
+  resetFrameView(): void {
+    if (!this.viewportOverride && !this.scissorOverride && !this.scissorTestOn) return;
+    this.viewportOverride = this.scissorOverride = null;
+    this.scissorTestOn = false;
+    this.viewStateTarget = null;
+    this.applyViewState();
+  }
+
   /** Clears the persistent viewport and any frame-scoped override. */
   resetViewport(): void {
     this.assertAlive();
@@ -305,9 +313,9 @@ export class WebGL2ContextLifecycle {
   }
 
   /** `depth` is the active depth convention's clear value (0 for reversed depth). */
-  clear(color: readonly [number, number, number, number], depth: 0 | 1 = 1): void {
+  clear(color: readonly [number, number, number, number], depth: 0 | 1 = 1, ops?: import("../RenderDevice").ViewLoadOps): void {
     this.assertFrame();
-    this.clearColorDepthStencil(color, depth);
+    this.clearColorDepthStencil(color, depth, ops);
   }
 
   clearRenderTarget(color: readonly [number, number, number, number], attachment?: number, depth: 0 | 1 = 1): void {
@@ -357,7 +365,7 @@ export class WebGL2ContextLifecycle {
     this.clearStencilValue = 0;
   }
 
-  private clearColorDepthStencil(color: readonly [number, number, number, number], depth: 0 | 1): void {
+  private clearColorDepthStencil(color: readonly [number, number, number, number], depth: 0 | 1, ops?: import("../RenderDevice").ViewLoadOps): void {
     const gl = this.host.gl;
     const previous = this.clearColorValue;
     if (!previous || previous[0] !== color[0] || previous[1] !== color[1] || previous[2] !== color[2] || previous[3] !== color[3]) {
@@ -370,8 +378,12 @@ export class WebGL2ContextLifecycle {
       this.clearDepthValue = depth;
     }
     // An integer colour buffer rejects gl.clear; it is cleared through clearBuffer{i,ui}v instead.
-    let bits = (clearIntegerColorAttachments(gl, this.host.activeRenderTarget, color) ? 0 : gl.COLOR_BUFFER_BIT) | gl.DEPTH_BUFFER_BIT;
-    if (this.hasStencilAttachment()) {
+    let bits = ops?.depth === "load" ? 0 : gl.DEPTH_BUFFER_BIT;
+    if (ops?.color !== "load") {
+      this.host.stateCache.colorMask(true, true, true, true, () => gl.colorMask(true, true, true, true));
+      if (!clearIntegerColorAttachments(gl, this.host.activeRenderTarget, color)) bits |= gl.COLOR_BUFFER_BIT;
+    }
+    if (ops?.stencil !== "load" && this.hasStencilAttachment()) {
       // A prior draw may have disabled some or all stencil writes. Clear must
       // reset every bit, including on externally supplied framebuffers; the
       // cache ensures the next draw restores its mask.
@@ -379,7 +391,7 @@ export class WebGL2ContextLifecycle {
       this.setClearStencil();
       bits |= gl.STENCIL_BUFFER_BIT;
     }
-    gl.clear(bits);
+    if (bits) gl.clear(bits);
     if (this.host.activeRenderTarget?.sampleCount && this.host.activeRenderTarget.sampleCount > 1) this.host.activeRenderTarget.needsResolve = true;
   }
 
