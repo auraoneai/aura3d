@@ -863,13 +863,14 @@ export function Model(props: ModelProps): ReactElement | null {
     };
   }, [resource]);
   if (!props.suspendOnLoad || props.suspendOnLoad.length === 0) return null;
-  return createElement(
-    Suspense,
-    { fallback: props.fallback ?? null },
-    resource && ownedResource === resource
-      ? createElement(ModelPreloader, { resource })
-      : props.fallback ?? null
-  );
+  // Until the client owns this preload, render the same plain fallback on
+  // the server and during hydration. An empty Suspense boundary here would
+  // still be dehydrated when the external store publishes its client state.
+  if (!resource || ownedResource !== resource) {
+    return createElement(Fragment, null, props.fallback ?? null);
+  }
+  return createElement(Suspense, { fallback: props.fallback ?? null },
+    createElement(ModelPreloader, { resource }));
 }
 
 export function Camera(_props: CameraProps): null {

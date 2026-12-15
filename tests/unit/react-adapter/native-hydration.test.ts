@@ -59,6 +59,9 @@ describe("React server rendering", () => {
     );
     expect(html).toContain("<canvas");
     expect(html).toContain('data-loading="product"');
+    // There is no suspended work on the server, so the fallback itself
+    // must hydrate without a still-pending React Suspense boundary.
+    expect(html).not.toContain("<!--$");
     expect(loader).not.toHaveBeenCalled();
     expect(ready).not.toHaveBeenCalled();
   });
@@ -625,6 +628,56 @@ describe("canvas mount effect", () => {
       state: outcome.state,
       code: outcome.state === "failed" ? outcome.code : outcome.state
     });
+    harness.unmount();
+  });
+
+  test("StrictMode replay acquires the canvas only after asynchronous renderer retirement", async () => {
+    const drain = deferred<void>();
+    const first = { ...fakeApp(Promise.resolve()), disposeAsync: vi.fn(() => drain.promise) };
+    const second = fakeApp(Promise.resolve());
+    const harness = await canvasHarness([first, second]);
+    const onReady = vi.fn();
+    harness.mount({ onReady });
+    harness.strictEffectsReplay();
+    await flushPromises();
+    expect(first.dispose).toHaveBeenCalledOnce();
+    expect(first.disposeAsync).toHaveBeenCalledOnce();
+    expect(harness.createApp).toHaveBeenCalledOnce();
+    expect(harness.listenerCount()).toBe(0);
+    expect(onReady).not.toHaveBeenCalled();
+    drain.resolve();
+    await flushPromises();
+    expect(harness.createApp).toHaveBeenCalledTimes(2);
+    expect(onReady).toHaveBeenCalledExactlyOnceWith(second);
+    harness.unmount();
+    expect(second.dispose).toHaveBeenCalledOnce();
+  });
+
+  test("cancels a queued canvas mount when unmounted before the previous app drains", async () => {
+    const drain = deferred<void>();
+    const first = { ...fakeApp(Promise.resolve()), disposeAsync: () => drain.promise };
+    const harness = await canvasHarness([first]);
+    harness.mount({});
+    harness.strictEffectsReplay();
+    harness.unmount();
+    drain.resolve();
+    await flushPromises();
+    expect(harness.createApp).toHaveBeenCalledOnce();
+    expect(harness.stateUpdatesAfterUnmount()).toBe(0);
+  });
+
+  test("reports failed retirement instead of acquiring an unsafe canvas", async () => {
+    const drain = deferred<void>();
+    const first = { ...fakeApp(Promise.resolve()), disposeAsync: () => drain.promise };
+    const harness = await canvasHarness([first]);
+    const onError = vi.fn();
+    harness.mount({ onError });
+    harness.strictEffectsReplay();
+    const error = new Error("renderer did not drain");
+    drain.reject(error);
+    await flushPromises();
+    expect(harness.createApp).toHaveBeenCalledOnce();
+    expect(onError).toHaveBeenCalledExactlyOnceWith(error);
     harness.unmount();
   });
 
