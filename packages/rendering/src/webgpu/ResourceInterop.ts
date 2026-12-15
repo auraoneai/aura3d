@@ -56,6 +56,8 @@ const owners = new WeakMap<object, WebGPUResourceInterop>();
 // A destroyed native handle cannot be resurrected on this or another device.
 // Weak keys avoid retaining a resource or its former device after retirement.
 const destroyedResources = new WeakSet<object>();
+// Stamp the producer handle without retaining a device or a native resource.
+const producerGenerations = new WeakMap<object, object>();
 
 /**
  * Manages native resources shared between compute and rendering on one queue.
@@ -68,6 +70,27 @@ const destroyedResources = new WeakSet<object>();
  */
 export class WebGPUResourceInterop {
   private readonly resources = new Map<object, ResourceRecord>();
+  private readonly producerStamp = {};
+  private readonly borrowers = new WeakMap<object, number>();
+
+  /** Admit a producer-owned sampling resource without a destruction lease. */
+  borrowSampled(resource: object): () => void {
+    this.assertActive();
+    if (owners.has(resource) || destroyedResources.has(resource)) throw new Error("WEBGPU_INTEROP_RESOURCE_UNAVAILABLE");
+    const stamp = producerGenerations.get(resource);
+    if (stamp && stamp !== this.producerStamp) throw new Error("WEBGPU_INTEROP_FOREIGN_RESOURCE");
+    producerGenerations.set(resource, this.producerStamp);
+    this.borrowers.set(resource, (this.borrowers.get(resource) ?? 0) + 1);
+    let released = false;
+    return () => {
+      if (released) return;
+      released = true;
+      const remaining = this.borrowers.get(resource)! - 1;
+      if (remaining) this.borrowers.set(resource, remaining);
+      else this.borrowers.delete(resource);
+    };
+  }
+
   private active = true;
   private invalidated = false;
   private destroying = 0;
@@ -195,7 +218,7 @@ export class WebGPUResourceInterop {
     // Reading an options getter can reenter registration or invalidate this
     // owner. Check both invariants after reading it, before changing ownership.
     this.assertActive();
-    if (owners.has(resource)) throw new Error("WEBGPU_INTEROP_RESOURCE_OWNED");
+    if (owners.has(resource) || producerGenerations.has(resource)) throw new Error("WEBGPU_INTEROP_RESOURCE_OWNED");
     if (destroyedResources.has(resource)) throw new Error("WEBGPU_INTEROP_RESOURCE_DESTROYED");
     owners.set(resource, this);
     this.resources.set(resource, {
@@ -220,6 +243,7 @@ export class WebGPUResourceInterop {
 
   assertUsable(resource: object): void {
     this.assertActive();
+    if (this.borrowers.has(resource)) return;
     const record = this.resources.get(resource);
     if (!record || owners.get(resource) !== this) throw new Error("WEBGPU_INTEROP_FOREIGN_RESOURCE");
     if (record.retired) throw new Error("WEBGPU_INTEROP_RETIRED_RESOURCE");
@@ -239,6 +263,7 @@ export class WebGPUResourceInterop {
         }
         const resource = access.resource;
         this.assertUsable(resource);
+        if (mode !== "read" && this.borrowers.has(resource)) throw new Error("WEBGPU_INTEROP_BORROWED_READ_ONLY");
         resources.push(resource);
       }
       const submit = this.queue.submit;

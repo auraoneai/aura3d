@@ -219,6 +219,20 @@ interface ManagedWebGPUCanvasLease {
 const managedCanvases = new WeakMap<HTMLCanvasElement | OffscreenCanvas, ManagedWebGPUCanvasLease>();
 const managedCanvasContexts = new WeakMap<WebGPUCanvasContextLike, ManagedWebGPUCanvasLease>();
 const managedNativeDevices = new WeakMap<WebGPUDeviceLike, ManagedWebGPUCanvasLease>();
+class BorrowedWebGPUTexture extends Texture {
+  override readonly borrowedWebGPU = true;
+}
+
+// Kept separate from owned allocations so no eviction, disposal or device
+// shutdown path can destroy a producer's texture.
+const borrowedTextures = new WeakMap<Texture, {
+  owner: WebGPUDevice;
+  generation: number;
+  native: WebGPUTextureLike;
+  view: unknown;
+  currentGeneration?: () => number;
+}>();
+
 const nativeDeviceOwners = new WeakMap<WebGPUDeviceLike, Set<WebGPUDevice>>();
 const canvasDeviceOwners = new WeakMap<WebGPUCanvasContextLike, Set<WebGPUDevice>>();
 
@@ -468,6 +482,7 @@ export interface WebGPUAdapterLike {
 }
 
 export interface WebGPUDeviceLike {
+  importExternalTexture?(descriptor: { source: VideoFrame | HTMLVideoElement; colorSpace: "srgb" | "display-p3" }): unknown;
   readonly queue: WebGPUQueueLike;
   readonly lost?: Promise<WebGPUDeviceLostInfoLike>;
   readonly features?: { has(feature: string): boolean };
@@ -10890,7 +10905,7 @@ export class WebGPUDevice implements RenderDevice {
         if (!value.texture || value.texture.disposed) continue;
         const texture = value.texture;
         const streaming = this.nativeStreamingLeases.get(texture);
-        let native = (streaming ? (streaming.current ?? streaming.fallback).native : undefined) ?? this.nativeSampledTextures.get(texture)?.texture;
+        let native = (streaming ? (streaming.current ?? streaming.fallback).native : undefined) ?? borrowedTextures.get(texture)?.native ?? this.nativeSampledTextures.get(texture)?.texture;
         if (!native) {
           const target = this.renderTargetOwning(texture);
           native = target?.nativeColorFor(texture) ?? target?.nativeDepthTexture ?? undefined;
@@ -11483,7 +11498,7 @@ export class WebGPUDevice implements RenderDevice {
     // Target color attachments can be sampled directly after their pass (or
     // the multisample resolve); no second allocation or readback is involved.
     const streaming = this.nativeStreamingLeases.get(texture);
-    const view = (streaming ? (streaming.current ?? streaming.fallback).view : undefined) ?? resource?.view
+    const view = (streaming ? (streaming.current ?? streaming.fallback).view : undefined) ?? resource?.view ?? borrowedTextures.get(texture)?.view
       ?? this.liveTargetWithColor(texture)?.nativeSampledViewFor(texture);
     if (!view) throw new RenderDeviceError("Texture view cannot be sampled", "WEBGPU_TEXTURE_VIEW_UNAVAILABLE", { label: texture.label });
     this.resourceInterop.assertUsable(native);
@@ -11712,12 +11727,68 @@ export class WebGPUDevice implements RenderDevice {
     return native;
   }
 
+  /** Bind a producer's ordinary GPUTexture without copying it or assuming ownership.
+   * WebGPU has no GPUTexture.device getter. Supply the creating GPUDevice explicitly. */
+  borrowSampledTexture(options: {
+    producerDevice: object;
+    generation: number;
+    currentGeneration?: () => number;
+    native: {
+      readonly width: number; readonly height: number; readonly dimension: string;
+      readonly depthOrArrayLayers: number; readonly sampleCount: number;
+      readonly format: string; readonly usage: number; readonly mipLevelCount: number;
+      createView(): unknown;
+      destroy(): void;
+    };
+  }): Texture {
+    this.assertAlive();
+    const { native, generation, currentGeneration } = options;
+    if (options.producerDevice !== this.device) throw new RenderDeviceError("Foreign producer device", "FOREIGN_RESOURCE");
+    if (generation !== this.generation || (currentGeneration && currentGeneration() !== generation)) {
+      throw new RenderDeviceError("Stale external texture generation", "WEBGPU_RESIDENCY_STALE");
+    }
+    if (!(native.usage & TEXTURE_USAGE.TEXTURE_BINDING) || native.dimension !== "2d" ||
+        native.depthOrArrayLayers !== 1 || native.sampleCount !== 1 ||
+        !["rgba8unorm", "rgba8unorm-srgb", "bgra8unorm", "bgra8unorm-srgb", "rgba16float"].includes(native.format)) {
+      throw new RenderDeviceError("Expected a sampleable single-sample 2D color GPUTexture", "WEBGPU_SAMPLED_TEXTURE_REQUIRED");
+    }
+    const texture = new BorrowedWebGPUTexture({
+      width: native.width, height: native.height, mipLevelCount: native.mipLevelCount,
+      usage: ["sampled"], format: native.format === "rgba16float" ? "rgba16f" : "rgba8",
+      colorSpace: native.format.endsWith("-srgb") ? "srgb" : "linear",
+      generateMipmaps: false, flipY: false, label: "texture.external"
+    });
+    const view = native.createView();
+    if (!view) throw new RenderDeviceError("Missing borrowed texture view", "WEBGPU_TEXTURE_VIEW_UNAVAILABLE");
+    const release = this.resourceInterop.borrowSampled(native);
+    borrowedTextures.set(texture, { owner: this, generation, native, view, currentGeneration });
+    texture.onDispose(() => { borrowedTextures.delete(texture); release(); });
+    return texture;
+  }
+
+  /** Task-scoped WGSL texture_external binding. Always re-import before use.
+   * The producer keeps its frame live until submission and closes it afterwards. */
+  importExternalTexture(source: VideoFrame | HTMLVideoElement, colorSpace: "srgb" | "display-p3" = "srgb"): unknown {
+    this.assertAlive();
+    if (!this.device.importExternalTexture) throw new RenderDeviceError("GPUDevice.importExternalTexture is unavailable", "WEBGPU_TEXTURE_UNAVAILABLE");
+    return this.device.importExternalTexture({ source, colorSpace });
+  }
+
   /** Expose the device-owned native texture for same-device storage/compute. */
   getNativeTexture(texture: Texture): WebGPUTextureLike {
     this.assertAlive();
     const proof = this.#nativeDofActive;
     if (proof && (texture === proof.target.depthTexture || (proof.target.colorTextures ?? [proof.target.colorTexture]).includes(texture))) proof.phase = "invalid";
     if (texture.disposed) throw new RenderDeviceError("Texture is disposed", "DISPOSED_RESOURCE");
+    if (texture.borrowedWebGPU) {
+      const entry = borrowedTextures.get(texture);
+      if (entry?.owner !== this) throw new RenderDeviceError("Foreign borrowed texture", "FOREIGN_RESOURCE");
+      if (entry.generation !== this.generation || (entry.currentGeneration && entry.currentGeneration() !== entry.generation)) {
+        throw new RenderDeviceError("Stale external texture generation", "WEBGPU_RESIDENCY_STALE");
+      }
+      this.resourceInterop.assertUsable(entry.native);
+      return entry.native;
+    }
     const streaming = this.nativeStreamingLeases.get(texture);
     if (streaming) {
       if (streaming.colorSpace !== texture.colorSpace || streaming.revision !== texture.revision) throw new RenderDeviceError("Texture changed after streaming preparation", "WEBGPU_RESIDENCY_SOURCE_INVALID");
@@ -11817,7 +11888,7 @@ export class WebGPUDevice implements RenderDevice {
         }
         this.nativeSampledTextureDisposers.set(texture, removeDispose);
         assertSourceCurrent();
-        texture.needsUpdate = false;
+        texture.acknowledgeUpload();
       } catch (error) {
         restoreDirty();
         this.nativeSampledTextureDisposers.get(texture)?.();
@@ -11863,7 +11934,7 @@ export class WebGPUDevice implements RenderDevice {
         assertSourceCurrent();
         this.nativeSampledTextureRevisions.set(texture, texture.revision);
         this.nativeSampledTextureGeneratedMips.set(texture, dataMipPlan !== null);
-        texture.needsUpdate = false;
+        texture.acknowledgeUpload();
       } catch (error) {
         restoreDirty();
         throw error;

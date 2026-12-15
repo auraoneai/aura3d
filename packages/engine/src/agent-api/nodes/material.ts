@@ -11,6 +11,8 @@ import { PHYSICAL_SPEC_KEYS, createMaterialCapabilityDiagnostics, createMaterial
 import { neon } from "../nodes/neon.js";
 import { createPhysicalMaterialSpec, resolveIridescenceThickness } from "../../material-physical/PhysicalMaterialSpec.js";
 import { validateMaterialVisualQA } from "../looks/structuralQA.js";
+import { texture as textureFactory } from "./texture.js";
+import type { FlakeOptions } from "./flakeNormals.js";
 import { lazyNamespace } from "../lazyNamespace.js";
 import { causticsMaterial, lightBeamMaterial, strataMaterial } from "./material.visual.js";
 import { noteMaterialGuesses, noteUnrenderedOptions, normalizeThreeMaterialAliases } from "./optionDiagnostics.js";
@@ -1736,10 +1738,10 @@ export const material = /* @__PURE__ */ lazyNamespace(() => ({
   }, options, material.clearcoat),
   /**
    * #84 (R-14-14 §8.6, Turbo Drift): metallic car paint. A semi-metal base coat under a C-03
-   * clearcoat lobe. The flake normal is not a procedural kind yet (#84 follow-up); the base
-   * roughness carries the metallic sparkle spread meanwhile.
+   * clearcoat lobe. Supply flakes to generate a seeded normal map. An explicit normal wins.
    */
-  carPaint: (options: AuraMaterialSpec = {}): AuraMaterialSpec => presetFrom({
+  carPaint: ({ flakes, ...options }: AuraMaterialSpec & { flakes?: FlakeOptions } = {}): AuraMaterialSpec => presetFrom({
+    ...(flakes && !options.normal ? { normal: textureFactory.flakes(flakes) } : {}),
     name: options.name ?? "car paint",
     color: options.color ?? "#b91c1c",
     roughness: options.roughness ?? 0.32,

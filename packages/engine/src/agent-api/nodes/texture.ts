@@ -17,6 +17,10 @@
 
 import {
   Texture,
+  decodeRgbeEnvironmentMap,
+  parseProductionRadianceHDR,
+  prefilterCubeGGX,
+  PREFILTER_MIP_FLOOR,
   isCompressedTextureFormat,
   isIntegerTextureFormat,
   isTextureFormatData,
@@ -31,12 +35,14 @@ import {
   type TexturePixelData,
   type TextureUpdateRegion
 } from "@aura3d/rendering";
-import { AssetManager, EXRLoader, ImageLoader, LoadContext, redactAssetUrl, TextureLoader as AssetTextureLoader, type AssetHandle, type AuraEXRTextureData, type TextureDescriptorAsset } from "@aura3d/assets/browser";
+import { fetchBytes, AssetManager, EXRLoader, ImageLoader, LoadContext, redactAssetUrl, TextureLoader as AssetTextureLoader, type AssetHandle, type AuraEXRTextureData, type TextureDescriptorAsset } from "@aura3d/assets/browser";
 import { assetEventScopeForApp, emitAppAssetError, emitAppAssetProgress, safeAssetError } from "../assetEvents.js";
+import type { WebGPUDevice } from "@aura3d/rendering/webgpu";
+import { flakeNormals, type FlakeOptions } from "./flakeNormals.js";
 import { AuraRuntimeError } from "../../contracts/runtimeError.js";
 import { lazyNamespace } from "../lazyNamespace.js";
 import { loadNativeTexture, type AuraNativeTextureLoadOptions, type NativeTextureConversionLimits } from "./loadNativeTexture.js";
-import { loadHdrTextureData } from "../loadHdrTexture.js";
+import { hdrFloatToHalf, loadHdrTextureData } from "../loadHdrTexture.js";
 import { textureUtilBuilders } from "../textureUtils.js";
 import type {
   AuraAssetRef,
@@ -106,6 +112,8 @@ export interface NativeImageTextureSource {
 type TextureImageSource = TexImageSource;
 
 interface VideoLikeSource {
+  readonly displayWidth?: number;
+  readonly displayHeight?: number;
   readonly videoWidth?: number;
   readonly videoHeight?: number;
   readonly width?: number;
@@ -272,6 +280,104 @@ export class TextureHandle implements AuraTextureRef {
   }
 }
 
+type FrameOwnership = "borrow" | "close";
+
+export interface VideoFrameOptions {
+  readonly frame: VideoFrame;
+  /** Close transferred frames after successful upload, replacement or disposal. */
+  readonly ownership?: FrameOwnership;
+  readonly flipY?: boolean;
+}
+
+/** Canvas 2D draws in display orientation, including the visible crop, rotation
+ * and reflection, converting YUV and wide-gamut frames into an sRGB snapshot.
+ * Retain that snapshot for uploads on additional devices and after loss. */
+export class VideoFrameTextureHandle extends TextureHandle {
+  private pending?: VideoFrame;
+  private readonly ownership: FrameOwnership;
+  private frameTimestamp = 0;
+
+  constructor({ frame, ownership = "borrow", flipY = true }: VideoFrameOptions) {
+    const { width, height } = imageSourceDimensions(frame);
+    const source = createReadbackCanvas(width, height);
+    super(new Texture({ width, height, source, dynamic: true, flipY, colorSpace: "srgb",
+      generateMipmaps: false, label: "texture.videoFrame" }), { minFilter: "linear" });
+    this.ownership = ownership;
+    this.texture.onDispose(() => this.release());
+    this.texture.onSourceUploaded = () => this.release();
+    this.setFrame(frame);
+  }
+
+  get timestamp(): number { return this.frameTimestamp; }
+  get displayWidth(): number { return (this.texture.source as OffscreenCanvas | null)?.width ?? 0; }
+  get displayHeight(): number { return (this.texture.source as OffscreenCanvas | null)?.height ?? 0; }
+
+  private release(): void {
+    const frame = this.pending;
+    this.pending = undefined;
+    frame?.close();
+  }
+
+  setFrame(frame: VideoFrame, ownership: FrameOwnership = this.ownership): void {
+    const canvas = this.texture.source as HTMLCanvasElement | OffscreenCanvas | null;
+    if (!canvas || !Number.isFinite(frame.timestamp) || (ownership !== "borrow" && ownership !== "close") ||
+        typeof frame.close !== "function" || this.pending === frame) {
+      throw new AuraRuntimeError("unsupported-texture", "texture.videoFrame requires a live texture and a new valid frame with borrow or close ownership");
+    }
+    const { width, height } = imageSourceDimensions(frame);
+    const context = canvas.getContext("2d", { colorSpace: "srgb" }) as CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D | null;
+    if (!context) throw new AuraRuntimeError("unsupported-texture", "texture.videoFrame requires Canvas 2D");
+    if (canvas.width !== width) canvas.width = width;
+    if (canvas.height !== height) canvas.height = height;
+    context.globalCompositeOperation = "copy";
+    context.drawImage(frame, 0, 0, width, height);
+    this.release();
+    if (ownership === "close") this.pending = frame;
+    this.frameTimestamp = frame.timestamp;
+    this.texture.recordContentChange();
+  }
+}
+
+/** The caller supplies a direct child of an HTML-in-canvas layout subtree.
+ * Rendering never reparents application DOM or replaces an existing onpaint. */
+function elementTexture({ element, flipY = true }: { element: HTMLElement; flipY?: boolean }): TextureHandle {
+  const canvas = element.parentElement as (HTMLCanvasElement & { requestPaint?: () => void }) | null;
+  const context = canvas?.getContext?.("2d") as (CanvasRenderingContext2D & {
+    drawElementImage?: (element: HTMLElement, x: number, y: number, width: number, height: number) => void;
+  }) | null;
+  if (!canvas || !canvas.hasAttribute("layoutsubtree") || !canvas.isConnected ||
+      typeof canvas.requestPaint !== "function" || typeof context?.drawElementImage !== "function") {
+    throw new AuraRuntimeError("unsupported-texture", "texture.element needs a connected canvas[layoutsubtree] parent with requestPaint and drawElementImage");
+  }
+  const { width, height } = imageSourceDimensions(canvas);
+  const backing = new Texture({ width, height, source: canvas, flipY, dynamic: true,
+    generateMipmaps: false, colorSpace: "srgb", label: "texture.element" });
+  const detached = () => {
+    if (element.parentElement !== canvas || !canvas.isConnected) backing.dispose();
+  };
+  const paint = () => {
+    detached();
+    if (backing.disposed) return;
+    context.clearRect(0, 0, canvas.width, canvas.height);
+    context.drawElementImage!(element, 0, 0, canvas.width, canvas.height);
+    backing.recordContentChange();
+  };
+  const observer = new MutationObserver(detached);
+  backing.onDispose(() => {
+    observer.disconnect();
+    canvas.removeEventListener("paint", paint);
+  });
+  try {
+    observer.observe(canvas.ownerDocument, { childList: true, subtree: true });
+    canvas.addEventListener("paint", paint);
+    canvas.requestPaint();
+  } catch (error) {
+    backing.dispose();
+    throw error;
+  }
+  return new TextureHandle(backing, { minFilter: "linear" });
+}
+
 function requirePositiveInteger(value: number, label: string): void {
   if (!Number.isInteger(value) || value <= 0) {
     throw new AuraRuntimeError("unsupported-texture", `texture.${label} must be a positive integer (got ${value})`);
@@ -280,8 +386,8 @@ function requirePositiveInteger(value: number, label: string): void {
 
 function imageSourceDimensions(source: object): { readonly width: number; readonly height: number } {
   const candidate = source as VideoLikeSource;
-  const width = candidate.videoWidth ?? candidate.width;
-  const height = candidate.videoHeight ?? candidate.height;
+  const width = candidate.videoWidth ?? candidate.displayWidth ?? candidate.width;
+  const height = candidate.videoHeight ?? candidate.displayHeight ?? candidate.height;
   requirePositiveInteger(typeof width === "number" ? width : 0, "canvas/video width");
   requirePositiveInteger(typeof height === "number" ? height : 0, "canvas/video height");
   return { width: width as number, height: height as number };
@@ -479,7 +585,7 @@ function normalizeCubeFacePixels(face: unknown, faceIndex: number): CubeFacePixe
     }
     // Image sources (canvas/image/bitmap): read back through a 2d canvas.
     const dims = imageSourceDimensions(face);
-    const canvas = createCubeFaceReadbackCanvas(dims.width, dims.height);
+    const canvas = createReadbackCanvas(dims.width, dims.height);
     const context = canvas.getContext("2d", { willReadFrequently: true }) as CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D | null;
     if (!context) {
       throw new AuraRuntimeError("unsupported-texture", `texture.cube face ${faceIndex} could not get a 2d context for pixel readback`);
@@ -505,11 +611,11 @@ function normalizeCubeFacePixels(face: unknown, faceIndex: number): CubeFacePixe
   throw new AuraRuntimeError("unsupported-texture", `texture.cube face ${faceIndex} must be a typed pixel array, {width,height,data} or an image source`);
 }
 
-function createCubeFaceReadbackCanvas(width: number, height: number): HTMLCanvasElement | OffscreenCanvas {
+function createReadbackCanvas(width: number, height: number): HTMLCanvasElement | OffscreenCanvas {
   const offscreen = (globalThis as { OffscreenCanvas?: typeof OffscreenCanvas }).OffscreenCanvas;
   if (offscreen) return new offscreen(width, height);
   if (typeof document === "undefined") {
-    throw new AuraRuntimeError("unsupported-texture", "texture.cube image faces require a DOM or OffscreenCanvas");
+    throw new AuraRuntimeError("unsupported-texture", "Texture image sources require a DOM or OffscreenCanvas");
   }
   const canvas = document.createElement("canvas");
   canvas.width = width;
@@ -822,6 +928,24 @@ function textureLeaseRelease(manager: AssetManager, asset: AssetHandle<TextureDe
 // graph (compiler/textures reads `auraTextureRefTexture` from here); deferring
 // the literal avoids an initialization-order read in the packed dist.
 export const texture = /* @__PURE__ */ lazyNamespace(() => ({
+  flakes(options: FlakeOptions = {}): TextureHandle {
+    const mipLevels = flakeNormals(options);
+    return new TextureHandle(new Texture({ width: mipLevels[0]!.width, height: mipLevels[0]!.height,
+      mipLevels, generateMipmaps: false, colorSpace: "linear", flipY: false, label: "texture.flakes"
+    }), { wrapS: "repeat", wrapT: "repeat" });
+  },
+
+  element: elementTexture,
+
+  videoFrame(options: VideoFrameOptions): VideoFrameTextureHandle {
+    return new VideoFrameTextureHandle(options);
+  },
+
+  /** Ordinary GPUTexture sampling. For task-scoped video use device.importExternalTexture. */
+  external({ device, ...options }: { device: WebGPUDevice } & Parameters<WebGPUDevice["borrowSampledTexture"]>[0]): TextureHandle {
+    return new TextureHandle(device.borrowSampledTexture(options), { minFilter: "linear" });
+  },
+
   // r187 parity (s11): contain / cover / fill, byteLength, half-float and sRGB conversion, toDataURL.
   ...textureUtilBuilders,
   /**
@@ -1209,6 +1333,80 @@ export const texture = /* @__PURE__ */ lazyNamespace(() => ({
       const safe = safeAssetError(error, url);
       fail({ url, error: safe, message: safe.message });
       throw safe;
+    }
+  },
+
+  /**
+   * Load six Radiance faces in +X, -X, +Y, -Y, +Z, -Z order.
+   * The base level retains linear radiance. Rougher levels use GGX filtering.
+   */
+  async loadHdrCube(urls: readonly string[], options: Pick<AuraTextureLoadOptions, "app" | "anisotropy"> & { readonly signal?: AbortSignal } = {}): Promise<TextureHandle> {
+    if (!Array.isArray(urls) || urls.length !== 6 || CUBE_FACE_ORDER.some((_, index) => typeof urls[index] !== "string" || !urls[index]!.trim())) {
+      throw new AuraRuntimeError("unsupported-texture", "texture.loadHdrCube requires six URLs in px, nx, py, ny, pz, nz order");
+    }
+    const scope = options.app ? assetEventScopeForApp(options.app) : undefined;
+    if (options.app && !scope) throw textureOwnerClosed();
+    const controller = new AbortController();
+    const abort = () => controller.abort(options.signal?.reason);
+    const signal = controller.signal;
+    let failedUrl = urls[0]!;
+    try {
+      ensureTextureOwnerActive(scope?.signal);
+      options.signal?.throwIfAborted();
+      scope?.signal.addEventListener("abort", abort, { once: true });
+      options.signal?.addEventListener("abort", abort, { once: true });
+      // Fetch bytes directly. No image leases or device textures are allocated before all faces validate.
+      let faceSize = 0;
+      const faces = await Promise.all(urls.map(async (url, index) => {
+        try {
+          const bytes = await fetchBytes(url, signal, ({ loaded, total }) => {
+            const event = { url, item: url, loaded, total: total ?? loaded };
+            if (scope) scope.emitProgress(event);
+            else emitAppAssetProgress(event);
+          });
+          signal.throwIfAborted();
+          const { width, height, rgbe } = parseProductionRadianceHDR(bytes);
+          if (width !== height || (faceSize && width !== faceSize)) {
+            throw new Error(`HDR cube face ${CUBE_FACE_ORDER[index]} must be square and match every other face (${width}x${height})`);
+          }
+          faceSize = width;
+          // The cube basis uses row zero at t = -1. Keep the parser's top row first.
+          const { data } = decodeRgbeEnvironmentMap({ width, height, data: rgbe });
+          return data instanceof Float32Array ? data : Float32Array.from(data);
+        } catch (error) {
+          if (!signal.aborted) {
+            failedUrl = url;
+            controller.abort(error);
+          }
+          throw error;
+        }
+      }));
+      signal.throwIfAborted();
+      const { levels } = prefilterCubeGGX({ faceSize, faces }, {
+        mipFloor: Math.max(1, Math.min(PREFILTER_MIP_FLOOR, faceSize >> 1))
+      });
+      return new TextureHandle(new Texture({
+        width: faceSize, height: faceSize, dimension: "cube", format: "rgba16f",
+        colorSpace: "linear", flipY: false, generateMipmaps: false, label: "texture.loadHdrCube",
+        cubeFaces: CUBE_FACE_ORDER.map((face, index) => ({
+          face,
+          mipLevels: levels.map((level) => ({
+            width: level.faceSize, height: level.faceSize,
+            data: Uint16Array.from(level.faces[index]!, hdrFloatToHalf)
+          }))
+        }))
+      }), { anisotropy: options.anisotropy ?? 1, minFilter: levels.length > 1 ? "linear-mipmap-linear" : "linear" });
+    } catch (error) {
+      if (scope?.signal.aborted) throw textureOwnerClosed();
+      options.signal?.throwIfAborted();
+      const safe = safeAssetError(signal.reason ?? error, failedUrl);
+      const event = { url: failedUrl, error: safe, message: safe.message };
+      if (scope) scope.emitError(event);
+      else emitAppAssetError(event);
+      throw safe;
+    } finally {
+      scope?.signal.removeEventListener("abort", abort);
+      options.signal?.removeEventListener("abort", abort);
     }
   },
 

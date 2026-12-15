@@ -394,6 +394,7 @@ export class Texture {
     // Sources belong to their providers. Drop our references without pausing,
     // closing, or otherwise altering the borrowed image, canvas, or media.
     this.pollContentRevision = undefined;
+    this.onSourceUploaded = undefined;
     (this as { source: TexImageSource | null }).source = null;
     // Constructor inputs are copied, but update() can retain caller-owned
     // arrays. Release references only: never zero, detach, or mutate pixels
@@ -691,6 +692,17 @@ export class Texture {
    * ready — per-frame video upload without an app-level driver.
    */
   public pollContentRevision?: () => void;
+
+  /** @internal A producer-owned native texture has no uploadable CPU storage. */
+  public readonly borrowedWebGPU?: boolean;
+
+  /** @internal Called only after a device has committed the current revision. */
+  public onSourceUploaded?: () => void;
+
+  public acknowledgeUpload(): void {
+    this.needsUpdate = false;
+    this.onSourceUploaded?.();
+  }
 
   /**
    * C-18: the pending sub-region recorded by the last `update`. Consumed by the

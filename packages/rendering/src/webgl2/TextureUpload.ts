@@ -550,6 +550,7 @@ export class WebGL2TextureRegistry {
   }
 
   getTextureHandle(texture: Texture): WebGLTexture {
+    if (texture.borrowedWebGPU) throw new RenderDeviceError("Borrowed WebGPU textures cannot be sampled by WebGL", "FOREIGN_RESOURCE");
     const targetOwner = getRenderTargetTextureOwner(texture);
     if (targetOwner !== undefined && targetOwner !== this.host.device) {
       throw new RenderDeviceError("Render-target texture belongs to another device", "FOREIGN_RESOURCE", { label: texture.label });
@@ -1243,7 +1244,7 @@ export class WebGL2TextureRegistry {
     }
     if (texture.revision === revision) {
       texture.pendingUpdateRegion = null;
-      texture.needsUpdate = false;
+      texture.acknowledgeUpload();
     } else if (texture.pendingUpdateRegion === pendingRegion) {
       texture.pendingUpdateRegion = null;
     }
