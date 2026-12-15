@@ -2698,12 +2698,12 @@
       },
       "source": {
         "path": "apps/showcase-cross-hop/src/main.ts",
-        "sha256": "b8047381d296b9078bea882ea35af7053ac31491018ccf3a24d8d97bed8e4905"
+        "sha256": "8b8b27bd6aab578f5828307dd88f769a339be2aafe7302406b7f823dd19dadad"
       },
       "sourceDependencies": [
         {
           "path": "apps/showcase-cross-hop/src/game/core.ts",
-          "sha256": "2687acad2a4113dd339c25fcae4537fe9b3e86dd118daeed31eb9d984f8d5b60"
+          "sha256": "53ba9cc8a8993edef6f7cf59a6cd8fd902a93a49210d48ed1633b2c5cadd6c87"
         },
         {
           "path": "apps/showcase-cross-hop/src/game/world.ts",
@@ -4075,7 +4075,7 @@
       },
       "source": {
         "path": "examples/last-train-port/main.ts",
-        "sha256": "59de7bf8abc7244d6e7e1a6d37989b4f2b3784050a9ae02abbca80328cd6e617"
+        "sha256": "b66f094428103268717c7fbaf936288f087814195401500bf21653d997255b19"
       },
       "sourceDependencies": [
         {
@@ -4180,7 +4180,7 @@
         },
         {
           "path": "examples/last-train-port/main.ts",
-          "sha256": "59de7bf8abc7244d6e7e1a6d37989b4f2b3784050a9ae02abbca80328cd6e617"
+          "sha256": "b66f094428103268717c7fbaf936288f087814195401500bf21653d997255b19"
         },
         {
           "path": "examples/last-train-port/world.ts",
@@ -4271,7 +4271,7 @@
       },
       "source": {
         "path": "examples/kid-goku-beyond-the-clouds-port/main.ts",
-        "sha256": "2622c5ab0198edeb6342226452eef8c5a3736c2080f637689d1a8dd613b4bbb9"
+        "sha256": "86e3f5a0cec799a493ff50794e75a754b67ef95d1aac684654157ab9b390293e"
       },
       "sourceDependencies": [
         {
@@ -4308,7 +4308,7 @@
         },
         {
           "path": "examples/kid-goku-beyond-the-clouds-port/ui.ts",
-          "sha256": "b948a536c9959f0d91bc17d6ae4fce039e11053093d783da765f3f90d34fbbc7"
+          "sha256": "418b9aff0d07db4b0767669c62357aa4e26eda59771db7e0180d169e778f6360"
         },
         {
           "path": "packages/engine/src/agent-api/sceneMath.ts",
@@ -4393,7 +4393,7 @@
         },
         {
           "path": "examples/kid-goku-beyond-the-clouds-port/main.ts",
-          "sha256": "2622c5ab0198edeb6342226452eef8c5a3736c2080f637689d1a8dd613b4bbb9"
+          "sha256": "86e3f5a0cec799a493ff50794e75a754b67ef95d1aac684654157ab9b390293e"
         },
         {
           "path": "examples/kid-goku-beyond-the-clouds-port/world.ts",
@@ -4425,7 +4425,7 @@
         },
         {
           "path": "examples/kid-goku-beyond-the-clouds-port/ui.ts",
-          "sha256": "b948a536c9959f0d91bc17d6ae4fce039e11053093d783da765f3f90d34fbbc7"
+          "sha256": "418b9aff0d07db4b0767669c62357aa4e26eda59771db7e0180d169e778f6360"
         },
         {
           "path": "packages/engine/src/agent-api/sceneMath.ts",
@@ -4500,7 +4500,7 @@
       },
       "source": {
         "path": "examples/ninja-runner-port/main.ts",
-        "sha256": "7c2ce4f0cb04b6b5f78cac8b90b6a88a159345a9d2d4c557318d1027231a3dee"
+        "sha256": "e2917e6d938783773e2a43a5b7496d94364e0791f47dc49a8851c3ccc14fd51a"
       },
       "sourceDependencies": [
         {
@@ -4625,7 +4625,7 @@
         },
         {
           "path": "examples/ninja-runner-port/main.ts",
-          "sha256": "7c2ce4f0cb04b6b5f78cac8b90b6a88a159345a9d2d4c557318d1027231a3dee"
+          "sha256": "e2917e6d938783773e2a43a5b7496d94364e0791f47dc49a8851c3ccc14fd51a"
         },
         {
           "path": "apps/showcase-port-shared/diag.ts",
@@ -4744,7 +4744,7 @@
       },
       "source": {
         "path": "examples/roadster-hours-port/main.ts",
-        "sha256": "07b88055089ef7f52320a7ddde16d7d71cae063e957ddccba4fa7fcd905df94a"
+        "sha256": "2b73a50f8396c9a7b3901b2eae2d150a3e719d61899f9a89922046ffb6571544"
       },
       "sourceDependencies": [
         {
@@ -4856,7 +4856,7 @@
       },
       "source": {
         "path": "apps/showcase-roadster-hours-port/src/main.ts",
-        "sha256": "bc89e746021ee51b59f3703e5eecaf3966d14512afe25d78a3068eae1f36756d"
+        "sha256": "4889741e37ed82a35f084cefa192117bf9b4f64d41283493859582e792d17db1"
       },
       "sourceDependencies": [
         {
@@ -4865,7 +4865,7 @@
         },
         {
           "path": "examples/roadster-hours-port/main.ts",
-          "sha256": "07b88055089ef7f52320a7ddde16d7d71cae063e957ddccba4fa7fcd905df94a"
+          "sha256": "2b73a50f8396c9a7b3901b2eae2d150a3e719d61899f9a89922046ffb6571544"
         },
         {
           "path": "apps/showcase-port-shared/diag.ts",
@@ -4980,7 +4980,7 @@
       },
       "source": {
         "path": "examples/silt-and-signal-port/main.ts",
-        "sha256": "f5115a387b7c2252ac5a50289af5a4a71a9d513fed65ca3f04104b64ee576a14"
+        "sha256": "d036285016104b3807a9950ba00f09cd0e8bd957f3dc0db6e1941289378acc58"
       },
       "sourceDependencies": [
         {
@@ -5076,7 +5076,7 @@
         },
         {
           "path": "examples/silt-and-signal-port/main.ts",
-          "sha256": "f5115a387b7c2252ac5a50289af5a4a71a9d513fed65ca3f04104b64ee576a14"
+          "sha256": "d036285016104b3807a9950ba00f09cd0e8bd957f3dc0db6e1941289378acc58"
         },
         {
           "path": "apps/showcase-port-shared/diag.ts",
@@ -5185,7 +5185,7 @@
         },
         {
           "path": "examples/saiyan-snake-way-port/main.ts",
-          "sha256": "c32c66780a45902dc8d723ecc0b02afad3a92242f8378e69ec0c428192502cf1"
+          "sha256": "e27b63b7112e84c860dacbf1c74029e41c678378923e8cf083e139de561e3a36"
         },
         {
           "path": "examples/saiyan-snake-way-port/world.ts",
@@ -5817,7 +5817,7 @@
       },
       "source": {
         "path": "examples/saiyan-snake-way-port/main.ts",
-        "sha256": "c32c66780a45902dc8d723ecc0b02afad3a92242f8378e69ec0c428192502cf1"
+        "sha256": "e27b63b7112e84c860dacbf1c74029e41c678378923e8cf083e139de561e3a36"
       },
       "sourceDependencies": [
         {
@@ -6134,7 +6134,7 @@
       },
       "source": {
         "path": "apps/showcase-aura-diamond-3d/src/main.ts",
-        "sha256": "766f90d21acff849c390d65676cc2db56ccaf5d64150959392d8793a6ec3180f"
+        "sha256": "35675542ece78966f232595ad035a36750869e4b1b57574e05ab1c10cad9a9c8"
       },
       "sourceDependencies": [
         {
