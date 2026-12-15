@@ -3522,7 +3522,7 @@
       },
       "source": {
         "path": "apps/showcase-roadster-rush/src/main.ts",
-        "sha256": "f59079e614b61fe006760f5d6f3c6fc47ce43718de2e71715370af63bd672858"
+        "sha256": "b102d5d14d1d47a14718ade9ffff017f18547a8c1f6a70350421af8105354e87"
       },
       "sourceDependencies": [
         {
