@@ -53,6 +53,23 @@ describe("declaration closure bounds", () => {
     expect(() => declarationClosure(other.checker, other.root, budget, "c#T0")).toThrow(/exceed the global limit of 60 symbols at c#T0/);
   });
 
+  it("charges shared syntax once while hashing every export and enforcing each reach limit", () => {
+    const { checker, roots } = fan(20, 50);
+    const cache = createDeclarationClosureCache();
+    const budget = createDeclarationClosureBudget(1, { perEntrypoint: 100, globalPerEntrypoint: 150 });
+    const values = roots.map((root) => declarationClosure(checker, root, budget, root.name, cache));
+    expect(new Set(values).size).toBe(roots.length);
+    expect(budget.spent).toBe(cache.nodes.size);
+    const fresh = createDeclarationClosureBudget(1);
+    expect(values).toEqual(roots.map((root) => declarationClosure(checker, root, fresh)));
+
+    // A previously traversed dependency graph still counts towards an individual root's reach.
+    const warmed = createDeclarationClosureCache();
+    declarationClosure(checker, roots[0]!, fresh, "warm", warmed);
+    const narrow = createDeclarationClosureBudget(1, { perEntrypoint: 30 });
+    expect(() => declarationClosure(checker, roots[1]!, narrow, "pkg#R1", warmed)).toThrow(/pkg#R1 reaches more than 30 symbols/);
+  });
+
   it("digests equal closures equally and different closures differently", () => {
     const a = chain(30), b = chain(30), c = chain(31);
     const budget = createDeclarationClosureBudget(3);

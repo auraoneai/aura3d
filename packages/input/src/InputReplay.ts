@@ -93,41 +93,36 @@ export class InputRecorder {
   }
 
   recordFrame(deltaTimeMs: number, timestampMs = this.lastTimestampMs + deltaTimeMs): void {
-    this.push({
-      type: "frame",
-      timestampMs: finite(timestampMs, this.lastTimestampMs),
-      frame: this.frame,
-      deltaTimeMs: Math.max(0, finite(deltaTimeMs, 0))
-    });
+    this.push("frame", timestampMs, { deltaTimeMs: Math.max(0, finite(deltaTimeMs, 0)) });
     this.frame += 1;
   }
 
   recordKey(code: string, down: boolean, timestampMs = this.lastTimestampMs): void {
-    this.push({ type: "key", timestampMs: finite(timestampMs, this.lastTimestampMs), frame: this.frame, code, down });
+    this.push("key", timestampMs, { code, down });
   }
 
   recordPointerButton(button: number, down: boolean, x: number, y: number, timestampMs = this.lastTimestampMs): void {
-    this.push({ type: "pointer-button", timestampMs: finite(timestampMs, this.lastTimestampMs), frame: this.frame, button, down, x, y });
+    this.push("pointer-button", timestampMs, { button, down, x, y });
   }
 
   recordPointerMove(x: number, y: number, deltaX: number, deltaY: number, timestampMs = this.lastTimestampMs): void {
-    this.push({ type: "pointer-move", timestampMs: finite(timestampMs, this.lastTimestampMs), frame: this.frame, x, y, deltaX, deltaY });
+    this.push("pointer-move", timestampMs, { x, y, deltaX, deltaY });
   }
 
   recordPointerWheel(deltaX: number, deltaY: number, timestampMs = this.lastTimestampMs): void {
-    this.push({ type: "pointer-wheel", timestampMs: finite(timestampMs, this.lastTimestampMs), frame: this.frame, deltaX, deltaY });
+    this.push("pointer-wheel", timestampMs, { deltaX, deltaY });
   }
 
   recordGamepadAxis(gamepadIndex: number, controlIndex: number, value: number, timestampMs = this.lastTimestampMs): void {
-    this.push({ type: "gamepad-axis", timestampMs: finite(timestampMs, this.lastTimestampMs), frame: this.frame, gamepadIndex, controlIndex, value });
+    this.push("gamepad-axis", timestampMs, { gamepadIndex, controlIndex, value });
   }
 
   recordGamepadButton(gamepadIndex: number, controlIndex: number, down: boolean, value: number, timestampMs = this.lastTimestampMs): void {
-    this.push({ type: "gamepad-button", timestampMs: finite(timestampMs, this.lastTimestampMs), frame: this.frame, gamepadIndex, controlIndex, down, value });
+    this.push("gamepad-button", timestampMs, { gamepadIndex, controlIndex, down, value });
   }
 
   recordAction(context: string, action: string, value: number, vector?: readonly [number, number], timestampMs = this.lastTimestampMs): void {
-    this.push({ type: "action", timestampMs: finite(timestampMs, this.lastTimestampMs), frame: this.frame, context, action, value, vector });
+    this.push("action", timestampMs, { context, action, value, vector });
   }
 
   recordingSnapshot(): InputRecording {
@@ -151,11 +146,11 @@ export class InputRecorder {
     return JSON.stringify(this.recordingSnapshot());
   }
 
-  private push(event: InputReplayEvent): void {
+  private push(type: InputReplayEventType, timestampMs: number, data: Omit<InputReplayEvent, "type" | "frame" | "timestampMs">): void {
     if (!this.recording) throw new Error("InputRecorder must be started before recording events.");
     if (this.events.length >= this.maxEvents) throw new Error(`InputRecorder exceeded maxEvents=${this.maxEvents}.`);
-    this.lastTimestampMs = Math.max(this.lastTimestampMs, event.timestampMs);
-    this.events.push(Object.freeze({ ...event, timestampMs: this.lastTimestampMs }));
+    this.lastTimestampMs = Math.max(this.lastTimestampMs, finite(timestampMs, this.lastTimestampMs));
+    this.events.push(Object.freeze({ type, timestampMs: this.lastTimestampMs, frame: this.frame, ...data }));
   }
 }
 
@@ -226,23 +221,20 @@ export class InputPlayback {
     }
 
     const emitted: InputReplayEvent[] = [];
-    if (cycles > 0) {
-      for (let i = this.eventIndex; i < endIndex; i += 1) emitted.push(events[i]!);
-      for (let cycle = 1; cycle < cycles && endIndex > 0; cycle += 1) {
-        for (let i = 0; i < endIndex; i += 1) emitted.push(events[i]!);
+    // Finish the current cycle, replay complete cycles, then emit the
+    // remaining prefix. Skip empty cycles even for very large time steps.
+    if (cycles > 0 && endIndex > 0) {
+      for (let cycle = 0; cycle < cycles; cycle++) {
+        for (let i = cycle === 0 ? this.eventIndex : 0; i < endIndex; i++) emitted.push(events[i]!);
       }
-      for (let i = 0; i < partialIndex; i += 1) emitted.push(events[i]!);
-      this.currentTimeMs = remainder;
-      this.eventIndex = partialIndex;
-      this.loopCount += cycles;
-    } else {
-      for (let i = this.eventIndex; i < partialIndex; i += 1) emitted.push(events[i]!);
-      this.eventIndex = partialIndex;
-      this.currentTimeMs = nextTime;
-      if (this.currentTimeMs >= durationMs) {
-        this.state = "stopped";
-        this.currentTimeMs = durationMs;
-      }
+    }
+    for (let i = cycles > 0 ? 0 : this.eventIndex; i < partialIndex; i++) emitted.push(events[i]!);
+    this.eventIndex = partialIndex;
+    this.currentTimeMs = remainder;
+    this.loopCount += cycles;
+    if (cycles === 0 && nextTime >= durationMs) {
+      this.state = "stopped";
+      this.currentTimeMs = durationMs;
     }
     this.emittedEvents += emitted.length;
     return Object.freeze(emitted);

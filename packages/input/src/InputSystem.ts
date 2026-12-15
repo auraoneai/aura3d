@@ -17,9 +17,9 @@ export class InputSystem {
   readonly gamepads = new GamepadDevice();
   readonly actions = new ActionMap();
 
-  private readonly attachedTargets = new Map<InputEventTargetLike, Array<() => void>>();
-  private readonly captureReleasers = new Map<InputEventTargetLike, () => () => void>();
-  private snapshotRef = new InputSnapshot();
+  readonly #attachedTargets = new Map<InputEventTargetLike, Array<() => void>>();
+  readonly #captureReleasers = new Map<InputEventTargetLike, () => () => void>();
+  #snapshotRef = new InputSnapshot();
 
   constructor(target?: InputEventTargetLike) {
     if (target) {
@@ -28,11 +28,11 @@ export class InputSystem {
   }
 
   get snapshot(): InputSnapshot {
-    return this.snapshotRef;
+    return this.#snapshotRef;
   }
 
   attach(target: InputEventTargetLike): void {
-    if (this.attachedTargets.has(target)) {
+    if (this.#attachedTargets.has(target)) {
       return;
     }
 
@@ -71,7 +71,7 @@ export class InputSystem {
       captured.clear();
       return () => { for (const [id, owner] of previous) releaseLease(id, owner, true); };
     };
-    this.captureReleasers.set(target, prepareCaptureReleases);
+    this.#captureReleasers.set(target, prepareCaptureReleases);
     const onPointerMove = ((event: Event) => {
       const pointer = event as unknown as PointerEventLike;
       if (!isEarlierThanPress(pointer)) this.pointer.move(pointer, surface);
@@ -130,7 +130,7 @@ export class InputSystem {
     const onBlur = ((event: Event) => {
       this.keyboard.blur();
       this.pointer.blur("blur", event.timeStamp);
-      this.releaseCaptures();
+      this.#releaseCaptures();
     }) as EventListener;
 
     const listeners: Array<readonly [string, EventListener]> = [
@@ -148,7 +148,7 @@ export class InputSystem {
 
     // Remove listeners before releasing captures so reentrant target callbacks
     // cannot attach another press to a system being disposed.
-    const disposers: Array<() => void> = [() => { prepareCaptureReleases()(); this.captureReleasers.delete(target); }];
+    const disposers: Array<() => void> = [() => { prepareCaptureReleases()(); this.#captureReleasers.delete(target); }];
     // The public structural target only requires two arguments; DOM targets
     // accept this optional third capture argument, and simpler hosts ignore it.
     // The options-object form is used for both calls: older Node EventTarget
@@ -185,19 +185,19 @@ export class InputSystem {
       windowTarget.addEventListener("blur", onBlur);
       disposers.push(() => windowTarget.removeEventListener("blur", onBlur));
     }
-    this.attachedTargets.set(target, disposers);
+    this.#attachedTargets.set(target, disposers);
   }
 
   update(gamepads: readonly (GamepadLike | null | undefined)[] = []): InputSnapshot {
     const keyboard = this.keyboard.snapshotSets();
     const pointer = this.pointer.snapshotData();
-    this.snapshotRef = new InputSnapshot({
+    this.#snapshotRef = new InputSnapshot({
       ...keyboard,
       ...pointer,
       gamepads: this.gamepads.poll(gamepads)
     });
-    this.actions.useSnapshot(this.snapshotRef);
-    return this.snapshotRef;
+    this.actions.useSnapshot(this.#snapshotRef);
+    return this.#snapshotRef;
   }
 
   endFrame(): void {
@@ -208,29 +208,29 @@ export class InputSystem {
   /** Terminates pointer input after a device is removed, without activating release bindings. */
   disconnectPointer(timestamp?: number): void {
     this.pointer.blur("device-disconnect", timestamp);
-    this.releaseCaptures();
+    this.#releaseCaptures();
   }
 
-  private prepareCaptureReleases(): Array<() => void> {
-    return [...this.captureReleasers.values()].map((prepare) => prepare());
+  #prepareCaptureReleases(): Array<() => void> {
+    return [...this.#captureReleasers.values()].map((prepare) => prepare());
   }
 
-  private releaseCaptures(): void {
+  #releaseCaptures(): void {
     // Prepare every target before releasing any of them, so a callback from
     // one target cannot accidentally release a new press on a later target.
-    for (const release of this.prepareCaptureReleases()) release();
+    for (const release of this.#prepareCaptureReleases()) release();
   }
 
   dispose(): void {
     this.keyboard.blur();
     this.pointer.blur("dispose");
-    const releases = this.prepareCaptureReleases();
-    for (const disposers of this.attachedTargets.values()) {
+    const releases = this.#prepareCaptureReleases();
+    for (const disposers of this.#attachedTargets.values()) {
       while (disposers.length > 0) {
         disposers.pop()?.();
       }
     }
-    this.attachedTargets.clear();
+    this.#attachedTargets.clear();
     for (const release of releases) release();
   }
 }

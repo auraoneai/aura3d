@@ -353,7 +353,7 @@ export const DECLARATION_CLOSURE_GLOBAL_LIMIT_PER_ENTRYPOINT = 400_000;
 export interface DeclarationClosureBudget {
   readonly perEntrypoint: number;
   readonly global: number;
-  /** Symbols visited by all closures so far. */
+  /** Symbols whose declaration syntax was walked across both comparison passes. */
   spent: number;
 }
 export function createDeclarationClosureBudget(entrypoints: number, limits: { perEntrypoint?: number; globalPerEntrypoint?: number } = {}): DeclarationClosureBudget {
@@ -413,7 +413,13 @@ function computeDeclarationClosure(checker: ts.TypeChecker, root: ts.Symbol, bud
   const nodeOf = (symbol: ts.Symbol): ClosureNode => {
     const cached = nodes.get(symbol);
     if (cached) return cached;
-    const texts: string[] = [], dependencies: ts.Symbol[] = [];
+    // Match the attribution pass. A shared node costs one syntax walk, but each
+    // root still checks its entire reachable set and hashes all of its texts.
+    budget.spent += 1;
+    if (budget.spent > budget.global) {
+      throw new Error(`Declaration dependency closures exceed the global limit of ${budget.global} symbols at ${label}`);
+    }
+    const texts: string[] = [], dependencies = new Set<ts.Symbol>();
     for (const node of symbol.getDeclarations() ?? []) {
       // TypeScript names external module symbols with the absolute source path.
       // Remove only the extraction-side prefix so identical modules compare
@@ -427,29 +433,25 @@ function computeDeclarationClosure(checker: ts.TypeChecker, root: ts.Symbol, bud
       const visitNode = (child: ts.Node): void => {
         if (ts.isIdentifier(child)) {
           const dependency = checker.getSymbolAtLocation(child);
-          if (dependency) dependencies.push(dependency);
+          if (dependency) dependencies.add(resolveAlias(dependency));
         }
         ts.forEachChild(child, visitNode);
       };
       ts.forEachChild(node, visitNode);
     }
-    const created = { texts, dependencies };
+    const created = { texts, dependencies: [...dependencies] };
     nodes.set(symbol, created);
     return created;
   };
   const visited = new Set<ts.Symbol>();
   const contents: string[] = [];
-  const pending: ts.Symbol[] = [root];
+  const pending: ts.Symbol[] = [resolveAlias(root)];
   while (pending.length) {
-    const symbol = resolveAlias(pending.pop()!);
+    const symbol = pending.pop()!;
     if (visited.has(symbol)) continue;
     visited.add(symbol);
-    budget.spent += 1;
     if (visited.size > budget.perEntrypoint) {
       throw new Error(`Declaration dependency closure exceeds limit: ${label} reaches more than ${budget.perEntrypoint} symbols`);
-    }
-    if (budget.spent > budget.global) {
-      throw new Error(`Declaration dependency closures exceed the global limit of ${budget.global} symbols at ${label}`);
     }
     const node = nodeOf(symbol);
     contents.push(...node.texts);

@@ -316,51 +316,51 @@ export class WebXRSessionController {
   readonly requiredFeatures: readonly string[];
   readonly optionalFeatures: readonly string[];
   readonly referenceSpaceType: A3DXRReferenceSpaceType;
-  private readonly explicitReferenceSpace: boolean;
-  private activeReferenceSpaceType: A3DXRReferenceSpaceType;
-  private readonly xr?: A3DXRSystemLike;
-  private readonly leaseOwner: object;
-  private lease: object | null = null;
-  private leasedSession: A3DXRSessionLike | null = null;
-  private borrowed: A3DXRSessionLike | null = null;
-  private spaceId = 0;
-  private readonly invalidateHits = (): void => {
-    this.hits.clear();
-    this.spaceId = nextSpaceId++;
+  readonly #explicitReferenceSpace: boolean;
+  #activeReferenceSpaceType: A3DXRReferenceSpaceType;
+  readonly #xr?: A3DXRSystemLike;
+  readonly #leaseOwner: object;
+  #lease: object | null = null;
+  #leasedSession: A3DXRSessionLike | null = null;
+  #borrowed: A3DXRSessionLike | null = null;
+  #spaceId = 0;
+  readonly #invalidateHits = (): void => {
+    this.#hits.clear();
+    this.#spaceId = nextSpaceId++;
   };
-  private readonly depthSensing?: A3DXRDepthSensingOptions;
-  private session: A3DXRSessionLike | null = null;
-  private referenceSpace: A3DXRReferenceSpaceLike | null = null;
-  private hitTestSource: A3DXRHitTestSourceLike | null = null;
-  private lightProbe: unknown = null;
-  private pendingSession: A3DXRSessionLike | null = null;
-  private readonly endedSessions = new WeakSet<A3DXRSessionLike>();
-  private readonly sessionClosePromises = new WeakMap<A3DXRSessionLike, Promise<void>>();
-  private readonly sourceIds = new WeakMap<object, number>();
-  private nextSourceId = 1;
-  private readonly planeIds = new WeakMap<object, number>();
-  private nextPlaneId = 1;
-  private nextAnchorId = 1;
-  private readonly anchors = new Map<number, A3DXRAnchorLike>();
-  private readonly hits = new Map<WebXRHitTestSample, A3DXRHitTestResultLike>();
-  private generation = 0;
-  private starting = false;
-  private disposed = false;
-  private endPromise: Promise<void> | null = null;
-  private endListener: ((event: A3DXREventLike) => void) | null = null;
-  private readonly hapticCleanups = new Set<() => void>();
+  readonly #depthSensing?: A3DXRDepthSensingOptions;
+  #session: A3DXRSessionLike | null = null;
+  #referenceSpace: A3DXRReferenceSpaceLike | null = null;
+  #hitTestSource: A3DXRHitTestSourceLike | null = null;
+  #lightProbe: unknown = null;
+  #pendingSession: A3DXRSessionLike | null = null;
+  readonly #endedSessions = new WeakSet<A3DXRSessionLike>();
+  readonly #sessionClosePromises = new WeakMap<A3DXRSessionLike, Promise<void>>();
+  readonly #sourceIds = new WeakMap<object, number>();
+  #nextSourceId = 1;
+  readonly #planeIds = new WeakMap<object, number>();
+  #nextPlaneId = 1;
+  #nextAnchorId = 1;
+  readonly #anchors = new Map<number, A3DXRAnchorLike>();
+  readonly #hits = new Map<WebXRHitTestSample, A3DXRHitTestResultLike>();
+  #generation = 0;
+  #starting = false;
+  #disposed = false;
+  #endPromise: Promise<void> | null = null;
+  #endListener: ((event: A3DXREventLike) => void) | null = null;
+  readonly #hapticCleanups = new Set<() => void>();
   readonly warnings: string[] = [];
 
   constructor(options: WebXRSessionControllerOptions = {}) {
-    this.xr = options.xr ?? readNavigatorXR();
-    this.leaseOwner = options.leaseOwner ?? this;
+    this.#xr = options.xr ?? readNavigatorXR();
+    this.#leaseOwner = options.leaseOwner ?? this;
     this.mode = options.mode ?? "immersive-vr";
     this.requiredFeatures = options.requiredFeatures ?? [];
     this.optionalFeatures = options.optionalFeatures ?? [];
-    this.depthSensing = options.depthSensing;
+    this.#depthSensing = options.depthSensing;
     this.referenceSpaceType = options.referenceSpace ?? (this.mode === "immersive-ar" ? "viewer" : "local-floor");
-    this.explicitReferenceSpace = options.referenceSpace !== undefined;
-    this.activeReferenceSpaceType = this.referenceSpaceType;
+    this.#explicitReferenceSpace = options.referenceSpace !== undefined;
+    this.#activeReferenceSpaceType = this.referenceSpaceType;
   }
   /**
    * The stable number that identifies an input source in this controller's
@@ -380,37 +380,37 @@ export class WebXRSessionController {
    * });
    */
   inputSourceId(source: object): number {
-    let value = this.sourceIds.get(source);
-    if (value === undefined) { value = this.nextSourceId++; this.sourceIds.set(source, value); }
+    let value = this.#sourceIds.get(source);
+    if (value === undefined) { value = this.#nextSourceId++; this.#sourceIds.set(source, value); }
     return value;
   }
-  get active(): boolean { return this.session !== null && this.referenceSpace !== null; }
-  get xrSession(): A3DXRSessionLike | null { return this.session; }
-  get xrReferenceSpace(): A3DXRReferenceSpaceLike | null { return this.referenceSpace; }
-  get xrHitTestSource(): A3DXRHitTestSourceLike | null { return this.hitTestSource; }
-  get xrLightProbe(): unknown { return this.lightProbe; }
-  get hasLightProbe(): boolean { return this.lightProbe !== null; }
+  get active(): boolean { return this.#session !== null && this.#referenceSpace !== null; }
+  get xrSession(): A3DXRSessionLike | null { return this.#session; }
+  get xrReferenceSpace(): A3DXRReferenceSpaceLike | null { return this.#referenceSpace; }
+  get xrHitTestSource(): A3DXRHitTestSourceLike | null { return this.#hitTestSource; }
+  get xrLightProbe(): unknown { return this.#lightProbe; }
+  get hasLightProbe(): boolean { return this.#lightProbe !== null; }
   async isSupported(): Promise<boolean> {
-    if (this.disposed || !this.xr) return false;
-    return this.xr.isSessionSupported ? this.xr.isSessionSupported(this.mode) : true;
+    if (this.#disposed || !this.#xr) return false;
+    return this.#xr.isSessionSupported ? this.#xr.isSessionSupported(this.mode) : true;
   }
-  private result(supported: boolean, started: boolean, busy = false): WebXRSessionStartResult {
-    return { mode: this.mode, referenceSpace: this.activeReferenceSpaceType, supported, started, ...(busy ? { busy: true as const } : {}) };
+  #result(supported: boolean, started: boolean, busy = false): WebXRSessionStartResult {
+    return { mode: this.mode, referenceSpace: this.#activeReferenceSpaceType, supported, started, ...(busy ? { busy: true as const } : {}) };
   }
-  private releaseLease(lease: object): void {
-    if (sessionLeases.get(this.leaseOwner) === lease) sessionLeases.delete(this.leaseOwner);
-    if (this.leasedSession && nativeLeases.get(this.leasedSession) === lease) {
-      nativeLeases.delete(this.leasedSession);
-      this.leasedSession = null;
-      this.borrowed = null;
+  #releaseLease(lease: object): void {
+    if (sessionLeases.get(this.#leaseOwner) === lease) sessionLeases.delete(this.#leaseOwner);
+    if (this.#leasedSession && nativeLeases.get(this.#leasedSession) === lease) {
+      nativeLeases.delete(this.#leasedSession);
+      this.#leasedSession = null;
+      this.#borrowed = null;
     }
-    if (this.lease === lease) this.lease = null;
+    if (this.#lease === lease) this.#lease = null;
   }
   async start(attachment?: { readonly session: A3DXRSessionLike; readonly ownership: "owned" | "borrowed" }, preflighted = false): Promise<WebXRSessionStartResult> {
-    if (this.disposed || (!this.xr && !attachment)) return this.result(false, false);
-    if (this.starting || this.session || this.endPromise || sessionLeases.has(this.leaseOwner)) return this.result(true, false, true);
-    const generation = ++this.generation;
-    this.starting = true;
+    if (this.#disposed || (!this.#xr && !attachment)) return this.#result(false, false);
+    if (this.#starting || this.#session || this.#endPromise || sessionLeases.has(this.#leaseOwner)) return this.#result(true, false, true);
+    const generation = ++this.#generation;
+    this.#starting = true;
     this.warnings.length = 0;
     let candidate: A3DXRSessionLike | null = null;
     let lease: object | null = null;
@@ -418,37 +418,37 @@ export class WebXRSessionController {
     let pendingEndListener: ((event: A3DXREventLike) => void) | null = null;
     try {
       const supported = attachment || preflighted ? true : await this.isSupported();
-      if (generation !== this.generation) return this.result(supported, false);
-      if (!supported) return this.result(false, false);
+      if (generation !== this.#generation) return this.#result(supported, false);
+      if (!supported) return this.#result(false, false);
       // Check again after support detection, which can run concurrently for
       // different controllers with the same owner.
-      if (sessionLeases.has(this.leaseOwner)) return this.result(true, false, true);
+      if (sessionLeases.has(this.#leaseOwner)) return this.#result(true, false, true);
       lease = {};
-      sessionLeases.set(this.leaseOwner, lease);
-      this.lease = lease;
+      sessionLeases.set(this.#leaseOwner, lease);
+      this.#lease = lease;
       const requestedType = this.referenceSpaceType;
       const implied = requestedType === "viewer" || requestedType === "local";
       const listed = this.requiredFeatures.includes(requestedType) || this.optionalFeatures.includes(requestedType);
       const optionalFeatures = implied || listed ? this.optionalFeatures : [...this.optionalFeatures, requestedType];
-      const acquired = attachment?.session ?? await this.xr!.requestSession(this.mode, { requiredFeatures: this.requiredFeatures, optionalFeatures, ...(this.depthSensing ? { depthSensing: this.depthSensing } : {}) });
-      if (nativeLeases.has(acquired)) return this.result(true, false, true);
+      const acquired = attachment?.session ?? await this.#xr!.requestSession(this.mode, { requiredFeatures: this.requiredFeatures, optionalFeatures, ...(this.#depthSensing ? { depthSensing: this.#depthSensing } : {}) });
+      if (nativeLeases.has(acquired)) return this.#result(true, false, true);
       nativeLeases.set(acquired, lease);
-      candidate = this.leasedSession = acquired;
-      this.borrowed = attachment?.ownership === "borrowed" ? acquired : null;
-      if (generation !== this.generation) return this.result(true, false);
-      this.pendingSession = candidate;
+      candidate = this.#leasedSession = acquired;
+      this.#borrowed = attachment?.ownership === "borrowed" ? acquired : null;
+      if (generation !== this.#generation) return this.#result(true, false);
+      this.#pendingSession = candidate;
       const openingSession = candidate;
       pendingEndListener = () => {
-        if (this.pendingSession === openingSession) {
-          this.pendingSession = null;
-          this.endedSessions.add(openingSession);
-          ++this.generation;
-          this.starting = false;
-          if (lease) this.releaseLease(lease);
+        if (this.#pendingSession === openingSession) {
+          this.#pendingSession = null;
+          this.#endedSessions.add(openingSession);
+          ++this.#generation;
+          this.#starting = false;
+          if (lease) this.#releaseLease(lease);
         }
       };
       candidate.addEventListener?.("end", pendingEndListener);
-      if (generation !== this.generation) return this.result(true, false);
+      if (generation !== this.#generation) return this.#result(true, false);
       if (typeof candidate.requestReferenceSpace !== "function") {
         throw new Error("XR_REFERENCE_SPACE_UNAVAILABLE: the session does not expose requestReferenceSpace.");
       }
@@ -457,17 +457,17 @@ export class WebXRSessionController {
       try {
         space = await candidate.requestReferenceSpace(requestedType);
       } catch (error) {
-        if (generation !== this.generation) return this.result(true, false);
-        if (this.explicitReferenceSpace || requestedType !== "local-floor") throw error;
+        if (generation !== this.#generation) return this.#result(true, false);
+        if (this.#explicitReferenceSpace || requestedType !== "local-floor") throw error;
         actualType = "local";
         try {
           space = await candidate.requestReferenceSpace("local");
         } catch (fallbackError) {
-          if (generation !== this.generation) return this.result(true, false);
+          if (generation !== this.#generation) return this.#result(true, false);
           throw fallbackError;
         }
       }
-      if (generation !== this.generation) return this.result(true, false);
+      if (generation !== this.#generation) return this.#result(true, false);
       if (!space || typeof space !== "object") {
         throw new Error(`XR_REFERENCE_SPACE_UNAVAILABLE: the session did not supply a usable ${actualType} reference space.`);
       }
@@ -476,95 +476,95 @@ export class WebXRSessionController {
         if (candidate.requestHitTestSource) {
           try {
             const viewer = actualType === "viewer" ? space : await candidate.requestReferenceSpace?.("viewer");
-            if (generation !== this.generation) return this.result(true, false);
+            if (generation !== this.#generation) return this.#result(true, false);
             if (viewer) {
               source = await candidate.requestHitTestSource({ space: viewer }) ?? null;
-              if (!source && generation === this.generation) this.warnings.push("Hit testing unavailable: no hit-test source was supplied.");
+              if (!source && generation === this.#generation) this.warnings.push("Hit testing unavailable: no hit-test source was supplied.");
             }
             else this.warnings.push("Hit testing unavailable: viewer reference space was not supplied.");
           } catch (error) {
-            if (generation !== this.generation) return this.result(true, false);
+            if (generation !== this.#generation) return this.#result(true, false);
             this.warnings.push(`Hit testing unavailable: ${message(error)}`);
           }
         } else this.warnings.push("Hit testing unavailable: session does not expose requestHitTestSource.");
       }
-      if (generation !== this.generation) return this.result(true, false);
+      if (generation !== this.#generation) return this.#result(true, false);
       let lightProbe: unknown = null;
       if (features.includes("light-estimation")) {
         if (candidate.requestLightProbe) {
           try { lightProbe = await candidate.requestLightProbe(); }
-          catch (error) { if (generation === this.generation) this.warnings.push(`Light estimation unavailable: ${message(error)}`); }
+          catch (error) { if (generation === this.#generation) this.warnings.push(`Light estimation unavailable: ${message(error)}`); }
         } else this.warnings.push("Light estimation unavailable: session does not expose requestLightProbe.");
       }
-      if (generation !== this.generation) return this.result(true, false);
-      this.session = candidate;
-      this.referenceSpace = space;
-      this.invalidateHits();
-      space.addEventListener?.("reset", this.invalidateHits);
-      this.activeReferenceSpaceType = actualType;
-      this.hitTestSource = source;
-      this.lightProbe = lightProbe;
+      if (generation !== this.#generation) return this.#result(true, false);
+      this.#session = candidate;
+      this.#referenceSpace = space;
+      this.#invalidateHits();
+      space.addEventListener?.("reset", this.#invalidateHits);
+      this.#activeReferenceSpaceType = actualType;
+      this.#hitTestSource = source;
+      this.#lightProbe = lightProbe;
       const owned = candidate;
       const ownedLease = lease;
-      this.endListener = () => {
-        if (this.session === owned) {
-          this.endedSessions.add(owned);
-          this.clearOwned();
-          if (ownedLease) this.releaseLease(ownedLease);
+      this.#endListener = () => {
+        if (this.#session === owned) {
+          this.#endedSessions.add(owned);
+          this.#clearOwned();
+          if (ownedLease) this.#releaseLease(ownedLease);
         }
       };
-      candidate.addEventListener?.("end", this.endListener);
+      candidate.addEventListener?.("end", this.#endListener);
       if (pendingEndListener) candidate.removeEventListener?.("end", pendingEndListener);
       pendingEndListener = null;
-      if (this.pendingSession === candidate) this.pendingSession = null;
+      if (this.#pendingSession === candidate) this.#pendingSession = null;
       candidate = null;
       source = null;
       lease = null; // The active session now owns the lease.
-      return this.result(true, true);
+      return this.#result(true, true);
     } finally {
-      if (generation === this.generation) this.starting = false;
+      if (generation === this.#generation) this.#starting = false;
       cancelSource(source);
       if (candidate) {
         if (pendingEndListener) candidate.removeEventListener?.("end", pendingEndListener);
-        if (this.pendingSession === candidate) this.pendingSession = null;
-        await this.closeSession(candidate);
+        if (this.#pendingSession === candidate) this.#pendingSession = null;
+        await this.#closeSession(candidate);
       }
-      if (lease) this.releaseLease(lease);
+      if (lease) this.#releaseLease(lease);
     }
   }
-  private clearOwned(): void {
-    const session = this.session;
-    if (this.endListener) session?.removeEventListener?.("end", this.endListener);
-    this.endListener = null;
-    for (const cleanup of this.hapticCleanups) cleanup();
-    cancelSource(this.hitTestSource);
-    this.hitTestSource = null;
-    this.lightProbe = null;
-    this.hits.clear();
-    for (const [id, anchor] of this.anchors) this.deleteAnchor(id, anchor);
-    this.session = null;
-    this.referenceSpace?.removeEventListener?.("reset", this.invalidateHits);
-    this.referenceSpace = null;
-    this.activeReferenceSpaceType = this.referenceSpaceType;
+  #clearOwned(): void {
+    const session = this.#session;
+    if (this.#endListener) session?.removeEventListener?.("end", this.#endListener);
+    this.#endListener = null;
+    for (const cleanup of this.#hapticCleanups) cleanup();
+    cancelSource(this.#hitTestSource);
+    this.#hitTestSource = null;
+    this.#lightProbe = null;
+    this.#hits.clear();
+    for (const [id, anchor] of this.#anchors) this.#deleteAnchor(id, anchor);
+    this.#session = null;
+    this.#referenceSpace?.removeEventListener?.("reset", this.#invalidateHits);
+    this.#referenceSpace = null;
+    this.#activeReferenceSpaceType = this.referenceSpaceType;
   }
-  private deleteAnchor(id: number, anchor: A3DXRAnchorLike): void {
-    if (this.anchors.delete(id)) safe(() => anchor.delete(), undefined);
+  #deleteAnchor(id: number, anchor: A3DXRAnchorLike): void {
+    if (this.#anchors.delete(id)) safe(() => anchor.delete(), undefined);
   }
 
   /** Create an anchor from a hit on the current native frame, while the frame is active. */
   async createAnchor(hit: WebXRHitTestSample): Promise<WebXRAnchorHandle> {
-    const session = this.session;
-    const nativeHit = this.hits.get(hit);
+    const session = this.#session;
+    const nativeHit = this.#hits.get(hit);
     if (!session || !nativeHit?.createAnchor) throw new Error("XR anchors are unavailable for this hit");
-    const spaceId = this.spaceId;
+    const spaceId = this.#spaceId;
     const anchor = await nativeHit.createAnchor();
-    if (this.session !== session || this.spaceId !== spaceId) {
+    if (this.#session !== session || this.#spaceId !== spaceId) {
       safe(() => anchor.delete(), undefined);
       throw new Error("XR session ended before the anchor was created");
     }
-    const id = this.nextAnchorId++;
-    this.anchors.set(id, anchor);
-    return { id, delete: () => this.deleteAnchor(id, anchor) };
+    const id = this.#nextAnchorId++;
+    this.#anchors.set(id, anchor);
+    return { id, delete: () => this.#deleteAnchor(id, anchor) };
   }
 
   sampleFrame(
@@ -572,106 +572,106 @@ export class WebXRSessionController {
     hitTestSource?: unknown,
     gpuDepth?: (view: A3DXRViewLike) => A3DXRDepthInformationLike | null | undefined
   ): WebXRFrameSample {
-    const referenceSpace = this.referenceSpace ?? { type: this.activeReferenceSpaceType };
-    const sources = Array.from(this.session?.inputSources ?? []);
+    const referenceSpace = this.#referenceSpace ?? { type: this.#activeReferenceSpaceType };
+    const sources = Array.from(this.#session?.inputSources ?? []);
     const id = (source: A3DXRInputSourceLike): number => this.inputSourceId(source);
     const controllers = sources.map((source) => sampleInputSource(id(source), source, frame, referenceSpace));
     const hands = sources.filter((source) => source.hand != null).map((source) => sampleHand(id(source), source.handedness ?? "none", source.hand, frame, referenceSpace));
-    const source = hitTestSource ?? this.hitTestSource;
-    this.hits.clear();
+    const source = hitTestSource ?? this.#hitTestSource;
+    this.#hits.clear();
     const hitTests = source && frame?.getHitTestResults ? safe(() => frame.getHitTestResults!(source), []).flatMap((hit) => {
       const pose = sampleHitTest(hit, referenceSpace);
-      const sampled = pose && { ...pose, spaceId: this.spaceId };
-      if (sampled && hit.createAnchor) this.hits.set(sampled, hit);
+      const sampled = pose && { ...pose, spaceId: this.#spaceId };
+      if (sampled && hit.createAnchor) this.#hits.set(sampled, hit);
       return sampled ? [sampled] : [];
     }) : [];
     const pose = safe(() => frame?.getViewerPose?.(referenceSpace), undefined);
     const camera = sampleViewerPose(pose);
     const detectedPlanes = safe(() => frame?.detectedPlanes, undefined);
     const planes = Array.from(detectedPlanes ?? [], (plane) => {
-      let planeId = this.planeIds.get(plane);
-      if (planeId === undefined) { planeId = this.nextPlaneId++; this.planeIds.set(plane, planeId); }
+      let planeId = this.#planeIds.get(plane);
+      if (planeId === undefined) { planeId = this.#nextPlaneId++; this.#planeIds.set(plane, planeId); }
       return samplePlane(planeId, plane, frame, referenceSpace);
     });
     const depth = (pose?.views ?? []).flatMap((view) => {
       const value = safe(() => frame?.getDepthInformation?.(view), undefined) ?? safe(() => gpuDepth?.(view), undefined);
-      return value ? [sampleDepth(view, value, this.session?.depthDataFormat)] : [];
+      return value ? [sampleDepth(view, value, this.#session?.depthDataFormat)] : [];
     });
     const trackedAnchors = new Set(safe(() => frame?.trackedAnchors, undefined));
-    const anchors = Array.from(this.anchors, ([id, anchor]) => ({
+    const anchors = Array.from(this.#anchors, ([id, anchor]) => ({
       id, matrix: trackedAnchors.has(anchor) ? samplePoseMatrix(frame, anchor.anchorSpace, referenceSpace) : null
     }));
-    const lightEstimate = this.lightProbe ? safe(() => frame?.getLightEstimate?.(this.lightProbe), undefined) : undefined;
+    const lightEstimate = this.#lightProbe ? safe(() => frame?.getLightEstimate?.(this.#lightProbe), undefined) : undefined;
     const light = lightEstimate ? sampleLight(lightEstimate) : null;
-    const enabledFeatures = Array.from(this.session?.enabledFeatures ?? []);
+    const enabledFeatures = Array.from(this.#session?.enabledFeatures ?? []);
     return {
-      mode: this.mode, referenceSpace: this.activeReferenceSpaceType, active: this.active,
+      mode: this.mode, referenceSpace: this.#activeReferenceSpaceType, active: this.active,
       controllerCount: controllers.length, controllers, hitTestCount: hitTests.length, hitTests, hands, camera, planes, anchors, depth, light,
       capabilities: {
         handTracking: hands.some((hand) => hand.tracked), viewerPose: camera.tracked,
         hitTest: Boolean(frame?.getHitTestResults && source), haptics: controllers.some((controller) => controller.hapticActuatorCount > 0),
-        referenceSpace: this.activeReferenceSpaceType, enabledFeatures,
+        referenceSpace: this.#activeReferenceSpaceType, enabledFeatures,
         planeDetection: detectedPlanes !== undefined, depthSensing: depth.length > 0, lightEstimation: light !== null
       }
     };
   }
   end(): Promise<void> {
-    ++this.generation;
-    this.starting = false;
-    const session = this.session;
-    const pending = this.pendingSession;
-    const lease = pending || session ? this.lease : null;
-    this.pendingSession = null;
-    this.clearOwned();
-    const previous = this.endPromise;
+    ++this.#generation;
+    this.#starting = false;
+    const session = this.#session;
+    const pending = this.#pendingSession;
+    const lease = pending || session ? this.#lease : null;
+    this.#pendingSession = null;
+    this.#clearOwned();
+    const previous = this.#endPromise;
     // Publish the closing promise before invoking the native end method: an
     // end listener can synchronously re-enter this controller or its runtime.
     const closing = Promise.resolve().then(async () => {
       if (previous) await previous;
-      if (pending) await this.closeSession(pending);
-      if (session) await this.closeSession(session);
+      if (pending) await this.#closeSession(pending);
+      if (session) await this.#closeSession(session);
     });
-    this.endPromise = closing;
+    this.#endPromise = closing;
     return closing.finally(() => {
-      if (lease) this.releaseLease(lease);
-      if (this.endPromise === closing) this.endPromise = null;
+      if (lease) this.#releaseLease(lease);
+      if (this.#endPromise === closing) this.#endPromise = null;
     });
   }
   async dispose(): Promise<void> {
-    if (this.disposed) { await this.endPromise; return; }
-    this.disposed = true;
+    if (this.#disposed) { await this.#endPromise; return; }
+    this.#disposed = true;
     await this.end();
   }
-  private closeSession(session: A3DXRSessionLike): Promise<void> {
-    if (session === this.borrowed || nativeLeases.get(session) !== this.lease) return Promise.resolve();
-    const previous = this.sessionClosePromises.get(session);
+  #closeSession(session: A3DXRSessionLike): Promise<void> {
+    if (session === this.#borrowed || nativeLeases.get(session) !== this.#lease) return Promise.resolve();
+    const previous = this.#sessionClosePromises.get(session);
     if (previous) return previous;
-    if (this.endedSessions.has(session)) return Promise.resolve();
-    this.endedSessions.add(session);
+    if (this.#endedSessions.has(session)) return Promise.resolve();
+    this.#endedSessions.add(session);
     const closing = Promise.resolve().then(async () => {
       try { await session.end?.(); } catch { /* A native session can already be ended. */ }
     });
-    this.sessionClosePromises.set(session, closing);
+    this.#sessionClosePromises.set(session, closing);
     return closing;
   }
   async pulseHaptics(intensity = 0.5, duration = 35, sourceId?: number): Promise<number> {
     if (!Number.isFinite(intensity) || intensity < 0 || intensity > 1) throw new RangeError("WebXR haptic intensity must be in [0, 1].");
     if (!Number.isFinite(duration) || duration < 0) throw new RangeError("WebXR haptic duration must be finite and non-negative.");
-    const session = this.session;
-    if (!session || !this.referenceSpace || this.disposed) return 0;
-    const generation = this.generation;
-    const isCurrent = (): boolean => !this.disposed && this.session === session && this.generation === generation;
+    const session = this.#session;
+    if (!session || !this.#referenceSpace || this.#disposed) return 0;
+    const generation = this.#generation;
+    const isCurrent = (): boolean => !this.#disposed && this.#session === session && this.#generation === generation;
     const removed = new Set<A3DXRInputSourceLike>();
     const onSourcesChanged = (event: A3DXREventLike): void => {
       for (const source of event.removed ?? []) removed.add(source);
     };
     const cleanup = (): void => {
       session.removeEventListener?.("inputsourceschange", onSourcesChanged);
-      this.hapticCleanups.delete(cleanup);
+      this.#hapticCleanups.delete(cleanup);
     };
     if (session.addEventListener && session.removeEventListener) {
       session.addEventListener("inputsourceschange", onSourcesChanged);
-      this.hapticCleanups.add(cleanup);
+      this.#hapticCleanups.add(cleanup);
     }
     // Native lists are repeatable, while injected session sources may be a
     // one-shot iterator. Preserve the latter's initial snapshot and use source
@@ -693,7 +693,7 @@ export class WebXRSessionController {
       let pulses = 0;
       for (const source of sources) {
         if (!isCurrent()) break;
-        if (sourceId !== undefined && this.sourceIds.get(source) !== sourceId) continue;
+        if (sourceId !== undefined && this.#sourceIds.get(source) !== sourceId) continue;
         if (!sourceIsLive(source)) continue;
         const actuators = Array.from(source.gamepad?.hapticActuators ?? []);
         for (const actuator of actuators) {

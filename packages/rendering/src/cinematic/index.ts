@@ -1,6 +1,5 @@
 export * from "./CinematicEvidence";
-export { createCinematicMaterialPreset, createCinematicPBRMaterial, listCinematicMaterialPresets, resolveCinematicMaterialPresetId } from "../MaterialPresets.js";
-export type { CinematicMaterialPreset, CinematicMaterialPresetId } from "../MaterialPresets.js";
+export * from "./CinematicMaterialPresets.js";
 export * from "./CinematicLightingRig";
 export * from "./CinematicPostProcess";
 export * from "./BloomPass";
