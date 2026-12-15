@@ -1,4 +1,4 @@
-import { webgpuTaaEligible } from "../post/PostAntiAlias";
+import { webgpuTaaEligible } from "./webgpuTaaEligible";
 import { toneCurveUniform } from "../output/customToneCurve";
 // PR 0b-2 carve-out (CONTRACTS.md §3.3) — verbatim move from Renderer.ts; 0 changed logic lines.
 // File: packages/rendering/src/renderer/PostprocessExecution.ts — owner lane 03.

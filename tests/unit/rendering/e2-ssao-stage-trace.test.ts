@@ -145,6 +145,12 @@ describe("S2 GTAO is the executed SSAO and is traced", () => {
     const targets = allocations.filter(target => target.format === "rgba8");
     expect(targets).toHaveLength(2);
     expect(targets.map(({ width, height }) => [width, height])).toEqual(halfRes ? [[8, 5], [8, 5]] : [[17, 11], [17, 11]]);
-    expect(allocations.some(target => target.width === 8 && target.height === 5 && target.format === "rgba16f")).toBe(halfRes);
+    // GTAO needs full-precision depth at both resolutions to avoid self-occlusion
+    // from fp16 quantization on distant, flat surfaces.
+    const depthTargets = allocations.filter(target => target.format === "rgba32f");
+    expect(depthTargets.map(({ width, height }) => [width, height])).toEqual(
+      halfRes ? [[17, 11], [8, 5]] : [[17, 11]]
+    );
+    expect(allocations.some(target => target.width === 8 && target.height === 5 && target.format === "rgba16f")).toBe(false);
   });
 });
