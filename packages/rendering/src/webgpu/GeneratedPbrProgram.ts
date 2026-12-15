@@ -1970,6 +1970,23 @@ const GENERATED_PBR_DIRECT_UNIFORMS: ReadonlyMap<string, { readonly field: strin
   ["u_pointShadowFaceRects", { field: "pointShadowRects", component: 0, length: 24 }],
   ["u_windDirStrength", { field: "windDirStrength", component: 0, length: 4 }],
   ["u_windGust", { field: "windGust", component: 0, length: 4 }],
+  // Cascaded sun shadows (6.0): rewritten every frame the camera or the sun moves, so a non-direct name would repack
+  // every shadowed draw (Shadowstep Gauntlet on the 6.0.0 gate: ~35k full repacks in 15 s).
+  ["u_csmFar", { field: "csmFar", component: 0, length: 4 }],
+  ["u_csmStart", { field: "csmStart", component: 0, length: 4 }],
+  ["u_csmNormal", { field: "csmNormal", component: 0, length: 4 }],
+  ["u_csmRadius", { field: "csmRadius", component: 0, length: 4 }],
+  ["u_csmDepth", { field: "csmDepth", component: 0, length: 4 }],
+  ["u_csmMatrices", { field: "csmMatrices", component: 0, length: 64 }],
+  // Classic fog and environment intensities that day/night and weather animate.
+  ["u_fogColor", { field: "fogColor", component: 0, length: 3 }],
+  ["u_fogDensity", { field: "fogParams", component: 2, length: -1 }],
+  ["u_envDiffuseIntensity", { field: "probe", component: 2, length: -1 }],
+  ["u_envSpecularIntensity", { field: "probe", component: 3, length: -1 }],
+  ["u_environmentMapIntensity", { field: "envMap", component: 0, length: -1 }],
+  // Read only through the prd07.fog fields (only while u_fogMode is present), like u_cameraPosition below.
+  ["u_fogA", { field: "prd07FogA", component: 0, length: 4 }],
+  ["u_fogB", { field: "prd07FogB", component: 0, length: 4 }],
   ["u_wetness", { field: "wetness", component: 0, length: -1 }],
   ["u_rainRipples", { field: "wetness", component: 2, length: -1 }],
   ["u_snowCover", { field: "wetness", component: 3, length: -1 }],
