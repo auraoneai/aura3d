@@ -28,6 +28,7 @@ import { Track } from "./track";
 import { IDLE, type Input } from "./vehicle";
 import { DRONE_CROP, buildWorld, type WorldRuntime } from "./world";
 import { postToggles } from "./art/look";
+import { stepHeatsinkFrame } from "./art/vfx";
 import { WARM_SWEEP_COUNTDOWNS } from "./art/director";
 import { createTelemetry, stepTelemetry } from "./art/telemetry";
 
@@ -414,7 +415,7 @@ function render(dt: number, live = false): void {
   const liveLock = projectTargetLock(shownRace, runtime.cameraPose());
   v.targetLock = liveLock;
   applyTargetLockDom(liveLock);
-  app.step(0);
+  stepHeatsinkFrame(app, dt);
   frames++;
 }
 
