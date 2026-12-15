@@ -48,6 +48,10 @@ export async function waitForPresentation(page: Page, kind: RouteKind, bunker: b
     // The runtime name identifies the implementation. Only the renderer selection identifies the API used to draw.
     const selection = marker?.diagnostics?.renderer?.backendSelection;
     if (selection?.deviceLost) throw new Error("Route renderer device lost");
+    // Duneglide renders warm-up frames beneath its loading screen. Record the
+    // first user-visible frame on the showcase, deployed alias and example.
+    const silt = ["/apps/showcase-silt-and-signal-port/", "/apps/duneglide/", "/examples/silt-and-signal-port/"];
+    if (silt.includes(window.location.pathname) && document.getElementById("loading")?.getClientRects().length) return false;
     let opaqueSurface = false;
     if (selection?.active === "webgpu") {
       try {

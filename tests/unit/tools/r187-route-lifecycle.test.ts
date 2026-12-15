@@ -36,7 +36,7 @@ describe("physical device and runtime qualification", () => {
     const renderer = { backendSelection: { active: "webgl2", requested: "webgpu", deviceLost: false } };
     const marker = { status: "ready", diagnostics: { renderer } };
     const canvas = { width: 10, height: 10, clientWidth: 10, clientHeight: 10 };
-    vi.stubGlobal("window", { __AURA3D_ROUTE_READY__: marker, __AURA3D_LIVE_APPS__: { count: () => 1 } });
+    vi.stubGlobal("window", { location: { pathname: "/apps/showcase-tidebound/" }, __AURA3D_ROUTE_READY__: marker, __AURA3D_LIVE_APPS__: { count: () => 1 } });
     vi.stubGlobal("document", { body: { dataset: { aura3dDrawCalls: "3", aura3dRuntimeBackend: "production-runtime", aura3dReady: "true" } },
       querySelectorAll: () => [canvas] });
     const page = { waitForFunction: (fn: (arg: unknown) => unknown, arg: unknown) => ({
@@ -50,6 +50,29 @@ describe("physical device and runtime qualification", () => {
       vi.unstubAllGlobals();
     }
   });
+  it.each(["/apps/showcase-silt-and-signal-port/", "/apps/duneglide/", "/examples/silt-and-signal-port/"])(
+    "waits for the Silt loading screen to clear before recording %s", async pathname => {
+      let covered = true;
+      const canvas = { width: 10, height: 10, clientWidth: 10, clientHeight: 10 };
+      vi.stubGlobal("window", {
+        location: { pathname }, __AURA3D_ROUTE_READY__: { status: "ready" }, __AURA3D_LIVE_APPS__: { count: () => 1 }
+      });
+      vi.stubGlobal("document", {
+        body: { dataset: { aura3dDrawCalls: "171", aura3dReady: "true" } },
+        getElementById: (id: string) => id === "loading" ? { getClientRects: () => covered ? [{}] : [] } : null,
+        querySelectorAll: () => [canvas]
+      });
+      const page = { waitForFunction: (fn: (arg: unknown) => unknown, arg: unknown) => {
+        expect(fn(arg)).toBe(false);
+        covered = false;
+        return { jsonValue: () => fn(arg), dispose: () => {} };
+      } } as unknown as Parameters<typeof waitForPresentation>[0];
+      try {
+        expect(await waitForPresentation(page, pathname.startsWith("/apps/") ? "game" : "example", false))
+          .toMatchObject({ drawCalls: 171, marker: "ready" });
+      } finally { vi.unstubAllGlobals(); }
+    }
+  );
   const device = { cell: "android-adreno", renderer: "Adreno 730", software: false, driver: "v1", ua: "Chrome Android",
     device: "device-a", browserVersion: "143", os: "Android 15", thermalState: "nominal" };
   it("rejects software, mismatched and missing hardware evidence", () => {
