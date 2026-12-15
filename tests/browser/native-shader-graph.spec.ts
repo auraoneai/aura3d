@@ -1,5 +1,8 @@
+import { parityAdapter } from "./parity-adapter";
 import { expect, test } from "@playwright/test";
 import { startExampleDevServer, type ExampleDevServer } from "./example-dev-server";
+
+parityAdapter(false, /webgpu/i);
 
 type Backend = "webgl2" | "webgpu";
 type GraphFailure = { readonly name: string; readonly message: string; readonly diagnostics: readonly string[] };

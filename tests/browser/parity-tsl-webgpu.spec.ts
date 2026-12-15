@@ -1,3 +1,4 @@
+import { parityAdapter } from "./parity-adapter";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -14,26 +15,9 @@ import type { TslCaseResult } from "./parity-tsl-webgpu-harness";
  *      A sample is the mean of a 5 x 5 pixel block; the reference is the mean of the CPU value at those 25 pixels.
  * Frames are 128 x 128 with tone mapping off; the quad covers x and y 14..114; the background is #102040.
  *
- * Both back ends run on software here: WebGL2 on SwiftShader through ANGLE, WebGPU on the SwiftShader Vulkan adapter.
- * A run without a WebGPU adapter fails; it is never skipped into a pass.
- *
- * Launch flags: headless Chrome on a machine without a GPU hands out a software WebGPU adapter, but presenting a WebGPU
- * canvas destroys the device unless the compositor also runs on software Vulkan. The two Vulkan flags below are the
- * only addition to the project's default launch flags.
+ * CI defaults to SwiftShader. Physical runs check the vendor of every acquired WebGPU adapter.
  */
-test.use({
-  launchOptions: {
-    args: [
-      "--enable-unsafe-webgpu",
-      "--ignore-gpu-blocklist",
-      "--enable-unsafe-swiftshader",
-      "--use-gl=angle",
-      "--use-angle=swiftshader",
-      "--enable-features=Vulkan",
-      "--use-vulkan=swiftshader"
-    ]
-  }
-});
+parityAdapter();
 
 type Backend = "webgl2" | "webgpu";
 type Rgb = readonly [number, number, number];

@@ -1,3 +1,4 @@
+import { parityAdapter } from "./parity-adapter";
 import { expect, test } from "@playwright/test";
 import { startExampleDevServer, type ExampleDevServer } from "./example-dev-server";
 import { assertPmrem, runPmremHarness } from "./parity-pmrem-environment-cases";
@@ -6,18 +7,9 @@ import { assertPmrem, runPmremHarness } from "./parity-pmrem-environment-cases";
  * three.js r187 parity (s11): a prefiltered environment (PMREM) lights a scene on WebGPU
  * (`parity-pmrem-environment-cases.ts` holds the cases and assertions).
  *
- * The launch flags add `--enable-features=Vulkan --use-vulkan=swiftshader` to the repository's flags, which is what
- * gives this machine a working software WebGPU adapter. The adapter is software (SwiftShader): a pass is not evidence
- * for WebGPU on a hardware GPU.
- *
- * Scene capture checks the same directional HDR radiance as WebGL2.
+ * CI defaults to SwiftShader. Physical runs check the vendor of every acquired WebGPU adapter.
  */
-test.use({
-  launchOptions: {
-    args: ["--enable-unsafe-webgpu", "--ignore-gpu-blocklist", "--enable-unsafe-swiftshader", "--use-gl=angle", "--use-angle=swiftshader",
-      "--enable-features=Vulkan", "--use-vulkan=swiftshader"]
-  }
-});
+parityAdapter();
 
 test.describe("r187 parity s11: a prefiltered environment lights a scene on WebGPU", () => {
   let server: ExampleDevServer;
