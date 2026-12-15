@@ -61,7 +61,12 @@
     "./scene/math": "./dist/scene/MathTypes.js",
     "./ecs": "./dist/ecs/index.js",
     "./controls": "./dist/controls/index.js",
-    "./physics": "./dist/physics/index.js",
+    "./physics": {
+      "types": "./dist/physics/index.d.ts",
+      "browser": "./dist/engine/public/browser-physics.js",
+      "import": "./dist/physics/index.js",
+      "default": "./dist/physics/index.js"
+    },
     "./physics/solverless": "./dist/physics/solverless.js",
     "./physics/world": "./dist/physics/world.js",
     "./animation": "./dist/animation/index.js",
