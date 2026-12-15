@@ -53,7 +53,7 @@ describe("material display and face policies", () => {
       geometry, label: forceSinglePass ? "single" : "layered",
       material: new UnlitMaterial({ renderState: { blend: true, depthWrite: false, cullMode: "none", forceSinglePass } })
     }));
-    device.beginFrame();
+    device.beginFrame(8, 8);
     new ForwardPass({ items }).execute({ device, width: 8, height: 8 });
     expect(device.drawCommands.map(draw => [draw.label, draw.renderState?.cullMode])).toEqual([
       ["layered", "front"], ["layered", "back"], ["single", "none"]
