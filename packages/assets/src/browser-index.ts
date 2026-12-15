@@ -291,3 +291,4 @@ export { clips, geometry } from "./JSONAssetLoaders.js";
 export { materials, type MaterialBindings } from "./MaterialLoader.js";
 
 export { scene, loadObjectDocument, type ObjectSceneAsset } from "./ObjectDocument";
+export { parseColorCube, bakeColorLutTexture } from "./loaders/ColorLutLoaders.js";
