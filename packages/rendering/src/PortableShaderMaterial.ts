@@ -1,3 +1,4 @@
+import { MAX_SHARED_UNIFORMS, type UniformsGroup } from "./UniformsGroup";
 import { Material, type MaterialUniformDescriptor, type MaterialUniformKind, type RenderState } from "./Material";
 import { cloneMaterialUniformValue } from "./MaterialInstance";
 import type { NativeShaderStages, NativeStorageBinding, PortableShaderBinding, RecursiveUniformValue, RenderDevice, RenderShaderProgram, UniformDataValue, UniformValue } from "./RenderDevice";
@@ -230,6 +231,8 @@ export interface PortableShaderMaterialOptions {
   readonly name: string;
   readonly sources: PortableShaderSources;
   readonly uniforms?: readonly PortableShaderUniform[];
+  /** Named shared blocks, accessible as groupName.field in GLSL and WGSL. */
+  readonly uniformGroups?: readonly UniformsGroup[];
   readonly requiredAttributes?: readonly string[];
   readonly renderState?: Partial<RenderState>;
   /** Scene-light capability marker supplied by the graph adapter. */
@@ -292,6 +295,7 @@ export class PortableShaderMaterial extends Material {
   /** Optional graph variants use float joint and weight streams at locations 5/6 and 8/9. */
   readonly graphSkinningShaderKeys?: Readonly<{ four: string; eight: string }>;
   readonly graphSkinningDepthShaderKeys?: Readonly<{ four: string; eight: string }>;
+  readonly uniformGroups: readonly UniformsGroup[];
   private sourcesValue: PortableShaderSources;
   private readonly shaderLibrary: ShaderLibrary;
   private readonly marker: string;
@@ -326,7 +330,18 @@ export class PortableShaderMaterial extends Material {
     this.sourcesValue = options.sources;
     this.marker = marker;
     this.bindings = bindings;
-    this.shaderLibrary.register(this.sourcePair(options.sources));
+    this.uniformGroups = Object.freeze([...(options.uniformGroups ?? [])]);
+    if (this.uniformGroups.length > MAX_SHARED_UNIFORMS ||
+        new Set(this.uniformGroups.map(group => group.name)).size !== this.uniformGroups.length) {
+      throw new Error("Too many or duplicate shared uniform blocks");
+    }
+    try {
+      for (const group of this.uniformGroups) group.retain(this);
+      this.shaderLibrary.register(this.sourcePair(options.sources));
+    } catch (error) {
+      for (const group of this.uniformGroups) group.release(this);
+      throw error;
+    }
   }
 
   get sources(): PortableShaderSources {
@@ -488,6 +503,7 @@ export class PortableShaderMaterial extends Material {
     graphClippingVerifiers.delete(this);
     this.shaderLibrary.unregister(this.shaderKey);
     super.dispose();
+    for (const group of this.uniformGroups) group.release(this);
   }
 
   /**
@@ -495,6 +511,22 @@ export class PortableShaderMaterial extends Material {
    * global shader-source registry so the renderer-owned library resolves it.
    */
   protected sourcePair(sources: PortableShaderSources, bindings: readonly PortableShaderBinding[] = this.bindings): ShaderSourcePair {
+    if (this.uniformGroups.length) {
+      if (sources.wgsl?.raw || sources.wgsl?.storageBindings?.length || this.graphRequiresWebGPU) {
+        throw new Error("Shared uniform blocks require portable stages without storage bindings");
+      }
+      const blocks = this.uniformGroups.map((group, index) => group.declarations(index));
+      const glsl = blocks.map(block => block.glsl).join("\n");
+      const wgsl = blocks.map(block => block.wgsl).join("\n");
+      const inject = (source: string) => source.replace(/^(\s*#version[^\n]*\n)?/, prefix => prefix + glsl + "\n");
+      sources = {
+        glsl: { vertex: inject(sources.glsl.vertex), fragment: inject(sources.glsl.fragment) },
+        ...(sources.wgsl ? { wgsl: {
+          vertex: sources.wgsl.vertex.replace(WGSL_BINDINGS_MARKER, WGSL_BINDINGS_MARKER + "\n" + wgsl),
+          fragment: sources.wgsl.fragment.replace(WGSL_BINDINGS_MARKER, WGSL_BINDINGS_MARKER + "\n" + wgsl)
+        } } : {})
+      };
+    }
     if (sources.wgsl?.raw) return { name: this.shaderKey, marker: this.marker, ...sources.glsl,
       webgpu: sources.wgsl, portableBindings: bindings };
     return {
@@ -507,6 +539,7 @@ export class PortableShaderMaterial extends Material {
           webgpu: {
             vertex: withMarker(sources.wgsl.vertex, this.marker),
             fragment: withMarker(sources.wgsl.fragment, this.marker),
+            ...(this.uniformGroups.length ? { sharedUniformSizes: this.uniformGroups.map(group => group.definition.layout.byteLength) } : {}),
             ...(sources.wgsl.storageBindings ? { storageBindings: sources.wgsl.storageBindings } : {})
           },
           portableBindings: bindings

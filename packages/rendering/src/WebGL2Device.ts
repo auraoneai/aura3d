@@ -1,3 +1,4 @@
+import { FIRST_SHARED_UNIFORM, MAX_SHARED_UNIFORMS } from "./UniformsGroup";
 import { temporalAccumulationWeight } from "./TemporalMath";
 import { isSsrTarget } from "./post/SsrMaterialGuides";
 import { resourceDisposalPending } from "./ResourceLifecycle";
@@ -2902,6 +2903,14 @@ export class WebGL2Device implements RenderDevice {
       }
     }
 
+    if (sources.vertex.includes("uniform AuraShared0 {")) {
+      for (let slot = 0; slot < MAX_SHARED_UNIFORMS; slot++) {
+        const name = `AuraShared${slot}`;
+        if (!sources.vertex.includes(`uniform ${name} {`)) break;
+        const index = this.gl.getUniformBlockIndex(program, name);
+        if (index !== this.gl.INVALID_INDEX) this.gl.uniformBlockBinding(program, index, FIRST_SHARED_UNIFORM + slot);
+      }
+    }
     const reflection = this.reflectProgram(program);
     this.validateActiveSamplerLimits(sources, reflection);
     const shader = new WebGL2ShaderProgram(

@@ -1,3 +1,4 @@
+import type { SsrReceivers } from "./SsrReceivers";
 import { RenderDeviceError } from "../RenderDevice";
 import { SSR_TRACE_UNIFORM_BYTES } from "./shaders/ssr.wgsl";
 
@@ -27,6 +28,7 @@ export function webgpuNativeDepthPostStages(assumeDepthTextures = WEBGPU_PRECHEC
 
 /** Frame inputs the renderer attaches to the `ssr` pass on WebGPU. */
 export interface WebGPUSsrFrame {
+  readonly view?: Float32Array | readonly number[];
   /** Column-major projection used to rasterize this frame (no jitter). */
   readonly projection: Float32Array | readonly number[];
   readonly inverseProjection: Float32Array | readonly number[];
@@ -78,21 +80,26 @@ export function validateWebGPUSsrFrame(frame: unknown): WebGPUSsrFrame {
       || typeof value.far !== "number" || !Number.isFinite(value.far) || value.far <= 0) {
     throw new RenderDeviceError("WebGPU SSR requires the frame's projection and depth convention", "WEBGPU_SSR_FRAME_REQUIRED");
   }
-  return { projection: matrix16(value.projection, "projection"), inverseProjection: matrix16(value.inverseProjection, "inverse projection"),
+  return { ...(value.view ? { view: matrix16(value.view, "view") } : {}), projection: matrix16(value.projection, "projection"), inverseProjection: matrix16(value.inverseProjection, "inverse projection"),
     far: value.far, orthographic: value.orthographic, clipRange: value.clipRange, clearDepth: value.clearDepth };
 }
 
 /** Packed `SsrTraceUniforms` for a full-resolution `width` x `height` source. */
-export function webgpuSsrTraceUniforms(frame: WebGPUSsrFrame, options: WebGPUSsrOptions, width: number, height: number): Float32Array {
+export function webgpuSsrTraceUniforms(frame: WebGPUSsrFrame, options: WebGPUSsrOptions, width: number, height: number, receivers?: SsrReceivers): Float32Array {
   const data = new Float32Array(SSR_TRACE_UNIFORM_BYTES / 4);
   data.set(frame.projection, 0);
   data.set(frame.inverseProjection, 16);
   data.set([width, height, frame.far, options.maxDistance, options.thickness, options.roughness, options.steps,
     frame.orthographic ? 1 : 0, frame.clipRange === "zero-to-one" ? 1 : 0, frame.clearDepth, 0, 0], 32);
+  data.set([receivers?.falloff ?? 1, receivers?.fresnel === false ? 0 : 1, receivers?.masked ? receivers.count : -1, 0], 44);
+  if (receivers?.inverseView) {
+    data.set(receivers.inverseView, 48);
+    data.set(receivers.bounds, 64);
+  }
   return data;
 }
 
 /** Packed `SsrCompositeUniforms`. */
-export function webgpuSsrCompositeUniforms(options: WebGPUSsrOptions): Float32Array {
-  return new Float32Array([options.intensity, 0, 0, 0]);
+export function webgpuSsrCompositeUniforms(options: WebGPUSsrOptions, receivers?: SsrReceivers): Float32Array {
+  return new Float32Array([options.intensity * (receivers?.opacity ?? 1), receivers?.masked ? 1 : 0, 0, 0]);
 }

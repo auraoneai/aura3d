@@ -1,3 +1,4 @@
+import { applyLineNodes } from "./forward/LineNodes";
 import { MATERIAL_OUTPUT, materialOutputCode } from "./output/materialOutput";
 import { remapDepthCompare, resolveDepthDrawState, type DepthConvention } from "./DepthConvention";
 import { isSsrTarget, SSR_GUIDES, submitSsrDraw } from "./post/SsrMaterialGuides";
@@ -2853,7 +2854,12 @@ export class ForwardPass extends BaseRenderPass {
           staticCapture.command = createForwardDrawCommand(pipeline, submittedGeometry, instanceBinding.count, submittedRange, drawBindings);
           return true;
         }
+        const groups = baseMaterial instanceof PortableShaderMaterial ? baseMaterial.uniformGroups : undefined;
         try {
+          if (groups?.length) {
+            flushMultiDrawQueue(device);
+            groups.forEach((group, index) => group.bind(device, index));
+          }
           if (portableUniforms.size) {
             if (device.kind !== "webgpu" || !device.drawPortable) {
               throw new RenderDeviceError("Portable uniform submission is unavailable", "PORTABLE_UNIFORM_BACKEND_UNSUPPORTED", { material: baseMaterial.name });
@@ -2880,7 +2886,7 @@ export class ForwardPass extends BaseRenderPass {
         }
         // The packet's lifetime is scoped to this draw; do not leave it in a
         // deferred multi-draw queue across another item's mutation callback.
-        if (advancedLighting || photometric?.active || projected?.active || clipping.groups.length > 0 || generatedContact || receiverContactIndex >= 0 || this.options.nativeDepthCoverage) flushMultiDrawQueue(device);
+        if (groups?.length || advancedLighting || photometric?.active || projected?.active || clipping.groups.length > 0 || generatedContact || receiverContactIndex >= 0 || this.options.nativeDepthCoverage) flushMultiDrawQueue(device);
       } finally {
         try {
           if ((instanceBinding.buffers?.length ?? 0) > 0 || (geometry && geometry !== item.geometry)) flushMultiDrawQueue(device);
@@ -3075,14 +3081,15 @@ export class ForwardPass extends BaseRenderPass {
     const flags = rendererQrFlags(device);
     this.lastProgramFeatures = undefined;
     this.lastPendingProgramKey = undefined;
-    if (clipping && clipping.groups.length > 0 && material instanceof ScreenSpaceLineMaterial) {
+    if (material instanceof ScreenSpaceLineMaterial && (material.lineProgram || clipping?.groups.length)) {
+      const clipped = Boolean(clipping?.groups.length);
       const cache = getForwardPassShaderCache(device, this.shaderLibrary);
-      const key = `${DEFAULT_SCREEN_SPACE_LINE_SHADER_NAME}:clipped`;
+      const key = `${DEFAULT_SCREEN_SPACE_LINE_SHADER_NAME}:${clipped ? "clipped" : "plain"}:${material.lineProgram?.key ?? ""}`;
       let module = cache.get(key);
       if (!module) {
         const source = certifiedDefaultScreenLineSource(this.shaderLibrary);
         if (!source) throw new RenderDeviceError("Clipped screen-space lines require an authenticated shader source", "FORWARD_CLIPPING_SPECIALIZED_GEOMETRY_UNSUPPORTED", { material: material.name });
-        module = new ShaderModule(createClippedScreenSpaceLineShader(source));
+        module = new ShaderModule(applyLineNodes(clipped ? createClippedScreenSpaceLineShader(source) : source, material.lineProgram));
         cache.set(key, module);
       }
       return module.compile(device);

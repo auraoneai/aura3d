@@ -14,6 +14,7 @@
  * report what the legacy chain executes today.
  */
 
+import { reflectionFields } from "./ssrSelection.js";
 import {
   createRendererPostprocessPlanDiagnostics,
   postGraphV2LastOutcome,
@@ -75,7 +76,7 @@ export interface AuthoredPostSummary {
   readonly colorGradeExposure: number | null;
   readonly antiAliasMode: string | null;
   /** Phase 1 (flag-on): the C-27 tier AA resolution that produced the submit. */
-  readonly resolvedAntiAlias?: { readonly mode: string; readonly sampleCount: number; readonly reason?: string } | null;
+  readonly resolvedAntiAlias?: { readonly mode: string; readonly sampleCount: number; readonly sampleLevel?: number; readonly reason?: string } | null;
   /** Phase 1 (flag-on): the camera clipping forwarded to the legacy chain (CCR-03-1). */
   readonly depthRange?: { readonly near: number; readonly far: number; readonly projection: string } | null;
   /** Phase 2 (§7.1): field-validation diagnostics — deprecated + unsupported + informational. */
@@ -271,7 +272,7 @@ export interface PostSectionReport {
   readonly targetFormat: string | null;
   readonly temporalRequested: boolean;
   /** Phase 1 (flag-on): the tier-AA resolution that produced the submit, with its reason. */
-  readonly antiAlias: { readonly mode: string; readonly sampleCount: number; readonly reason?: string; readonly tier: string } | null;
+  readonly antiAlias: { readonly mode: string; readonly sampleCount: number; readonly sampleLevel?: number; readonly reason?: string; readonly tier: string } | null;
   /**
    * Velocity-binder counts track rigid-model transform history, not pixel
    * writes. `available: true` indicates a scoped observation; `false` or an
@@ -799,6 +800,7 @@ export const POST_RUNTIME_EFFECTS: Readonly<Record<string, string>> = Object.fre
   outline: "outline",
   // GU47 pass 4 (g19): an fps governor drops GTAO and grain at runtime (`setEffectEnabled("ambientOcclusion", false)`).
   ambientOcclusion: "ambient-occlusion",
+  indirectLight: "indirect-light",
   filmGrain: "film-grain"
 });
 
@@ -994,11 +996,12 @@ export const POST_EFFECT_COMMON_FIELDS: readonly string[] = [
  */
 export const POST_EFFECT_FIELDS: Readonly<Record<string, readonly string[]>> = {
   bloom: ["threshold", "knee", "scatter", "color", "clampLuminance"],
-  "ambient-occlusion": ["radius", "intensity", "falloff", "multiBounce"],
+  "indirect-light": ["mode", "radius", "depthCutoff", "diffuseColor", "probeColor"],
+  "ambient-occlusion": ["mode", "bias", "depthCutoff", "radius", "intensity", "falloff", "multiBounce"],
   "contact-occlusion": ["radius", "intensity", "falloff", "multiBounce"],
   "color-grade": ["exposure", "temperature", "tint", "contrast", "saturation", "vibrance",
     "lift", "gamma", "gain", "shadows", "midtones", "highlights", "lut", "lutIntensity"],
-  "anti-alias": ["mode", "sharpness"],
+  "anti-alias": ["mode", "sharpness", "sampleLevel"],
   vignette: ["intensity", "smoothness", "roundness", "color"],
   "film-grain": ["intensity", "size", "luminanceResponse"],
   "chromatic-aberration": ["intensity"],
@@ -1011,7 +1014,7 @@ export const POST_EFFECT_FIELDS: Readonly<Record<string, readonly string[]>> = {
   "depth-of-field": ["focusDistance", "fStop", "focalLength", "maxBlur", "tiltShift"],
   "motion-blur": ["shutter", "maxBlur", "samples", "tileSize", "timeScale"],
   // GU47 E-C (EC-6): S3 roughness hint (cutoff 0.5) and hit thickness.
-  "screen-space-reflections": ["maxDistance", "intensity", "roughness", "thickness"],
+  "screen-space-reflections": ["mirrorIds", "distanceFalloff", "fresnel", "opacity", "maxDistance", "intensity", "roughness", "thickness"],
   pixelation: ["size"],
   halftone: ["size", "angle", "strength"],
   "dot-screen": ["size", "angle", "strength"],
@@ -1485,6 +1488,7 @@ export function createRootPostPipeline(
   const volumetricNode = effect("god-rays") ?? effect("volumetric-fog");
   const dofNode = effect("depth-of-field");
   const mbNode = effect("motion-blur");
+  const indirect = effect("indirect-light");
   const ssrNode = effect("screen-space-reflections");
 
   // §6.9/§8.4 (Phase 3): ambient-occlusion and contact-occlusion both target
@@ -1594,6 +1598,16 @@ export function createRootPostPipeline(
     ...(output?.inputAlphaMode !== undefined ? { inputAlphaMode: output.inputAlphaMode } : {}),
     dither: effectiveOutput?.dither !== false,
     backgroundPassthrough: effectiveOutput?.backgroundPassthrough === true,
+    ...(indirect ? {
+      indirectLight: {
+        mode: "screen" as const,
+        radius: numberField(indirect, "radius", 2),
+        intensity: numberField(indirect, "intensity", 1),
+        depthCutoff: numberField(indirect, "depthCutoff", 0.05),
+        diffuseColor: rgbField(indirect, "diffuseColor", { r: 0.8, g: 0.8, b: 0.8 }),
+        probeColor: rgbField(indirect, "probeColor", { r: 0, g: 0, b: 0 })
+      }
+    } : {}),
     ...(aoNode && aoEnabled ? {
       ao: {
         radius: aoNode.effect === "contact-occlusion"
@@ -1606,7 +1620,11 @@ export function createRootPostPipeline(
         halfRes: tierResolution?.gtao.enabled === true ? tierResolution.gtao.halfRes : true,
         temporal: tierResolution?.gtao.enabled === true ? tierResolution.gtao.temporal : true,
         multiBounce: aoNode.multiBounce !== false,
-        fallbackStrength: 0.6
+        fallbackStrength: 0.6,
+        ...(aoNode.mode === "sao" ? {
+          mode: "sao", scale: numberField(aoNode, "scale", 1), bias: numberField(aoNode, "bias", 0.002),
+          depthCutoff: numberField(aoNode, "depthCutoff", 0.5), halfRes: false, temporal: false
+        } : {})
       }
     } : {}),
     ...(volumetricNode && godRaysEnabled ? {
@@ -1663,6 +1681,7 @@ export function createRootPostPipeline(
     // trace (v2Stages); roughness/thickness ride along only when authored.
     ...(ssrNode && ssrEnabled ? {
       ssr: {
+        ...reflectionFields(ssrNode),
         intensity: numberField(ssrNode, "intensity", 0.9),
         maxDistance: numberField(ssrNode, "maxDistance", 18),
         ...(Number.isFinite(numberField(ssrNode, "roughness", NaN)) ? { roughness: numberField(ssrNode, "roughness", 0) } : {}),

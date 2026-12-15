@@ -4,6 +4,7 @@
 // geometry; `dashed` and `fat` route through `Geometry.screenSpaceLineSegments`
 // + `ScreenSpaceLineMaterial` (pixel-space width + `a_lineDistance` dashes).
 
+import { TslNode } from "./tsl/ir.js";
 import { AuraNodeBuilder } from "./builder.js";
 import type { AuraColor, AuraLineNode, AuraMaterialSpec, AuraRuntimeNodeSpec, AuraVec3 } from "./types.js";
 import { AuraRuntimeError } from "../../contracts/runtimeError.js";
@@ -11,7 +12,32 @@ import { AuraRuntimeError } from "../../contracts/runtimeError.js";
 /** `positions`/`points` input: a flat tuple array, flat number array, or packed Float32Array. */
 export type AuraLinePositionsInput = readonly AuraVec3[] | readonly number[] | Float32Array;
 
+/** Line graphs use tsl.time, tsl.positionLocal, lines.distance() and fragment tsl.vertexColor.
+ * Vertex expressions receive the original transformed arc length. The interpolated
+ * lineDistanceNode result drives both dash phase and fragment expressions.
+ */
+export interface AuraLineNodes {
+  /** Absolute local position, vec3. */
+  readonly positionNode?: TslNode;
+  /** World-distance coordinate, float. */
+  readonly lineDistanceNode?: TslNode;
+  /** Absolute width, float, in the stroke's units. */
+  readonly widthNode?: TslNode;
+  /** Linear RGB or RGBA multiplier for interpolated vertex and material color. */
+  readonly fragmentNode?: TslNode;
+  /** Float alpha multiplier. */
+  readonly opacityNode?: TslNode;
+  readonly alphaTest?: number;
+}
+
+/** Line graphs expose arc length in the first component of the TSL UV accessor. */
+function distance(): TslNode {
+  return new TslNode("vec2", { k: "builtin", name: "uv" }).x;
+}
+
 export interface AuraLineOptions {
+  /** Animated strokes use the expanded-line shader even at one pixel. */
+  readonly nodes?: AuraLineNodes;
   /** Point list (three's `geometry.setFromPoints` input). */
   readonly points?: AuraLinePositionsInput;
   /** Alias for `points` (three's `position` attribute). `points` wins when both are set. */
@@ -158,6 +184,7 @@ function lineNode(kind: AuraLineNode["line"], options: AuraFatLineOptions, minCo
     positions,
     colors: options.colors,
     material: options.material,
+    ...(options.nodes ? { nodes: options.nodes } : {}),
     dashed: options.dashed,
     dashSize: options.dashSize,
     gapSize: options.gapSize,
@@ -197,7 +224,7 @@ export function fat(options: AuraFatLineOptions): AuraNodeBuilder<AuraLineNode> 
 }
 
 /** LDraw-style conditional segments. Each endpoint pair has a pair of control points. */
-export function conditional(options: Omit<AuraLineOptions, "dashed" | "dashSize" | "gapSize" | "dashOffset"> &
+export function conditional(options: Omit<AuraLineOptions, "nodes" | "dashed" | "dashSize" | "gapSize" | "dashOffset"> &
   { readonly controls: AuraLinePositionsInput }): AuraNodeBuilder<AuraLineNode> {
   const node = lineNode("segments", options, 2, "lines.conditional");
   const controls = normalizeLinePositions(options.controls, 2, "lines.conditional controls");
@@ -206,4 +233,4 @@ export function conditional(options: Omit<AuraLineOptions, "dashed" | "dashSize"
 }
 
 /** `lines.*` namespace (SG-06/AD-08). */
-export const lines = { line, loop, segments, fat, conditional } as const;
+export const lines = { line, loop, segments, fat, conditional, distance } as const;

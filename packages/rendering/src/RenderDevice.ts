@@ -136,6 +136,8 @@ export interface NativeShaderStages {
   readonly vertex: string;
   readonly fragment: string;
   readonly storageBindings?: readonly NativeShaderStorageLayout[];
+  /** Portable shared uniform blocks in WebGPU group 1, indexed by binding. */
+  readonly sharedUniformSizes?: readonly number[];
 }
 
 export interface ShaderSources {
@@ -578,6 +580,10 @@ export interface NativeWebGPUDofFrameSubmission {
  */
 export interface NativeAmbientOcclusionRequest {
   readonly options: {
+    readonly mode?: "sao" | "gtao";
+    readonly scale?: number;
+    readonly bias?: number;
+    readonly depthCutoff?: number;
     readonly radius?: number;
     readonly intensity?: number;
     readonly falloff?: number;
@@ -624,6 +630,10 @@ export interface LdrPostprocessPresentationOptions {
   readonly nativeSceneDepthOfField?: NativeSceneDofRequest;
   /** Native ambient occlusion (the v2 S2 GTAO stage) on the HDR source before bloom and tone mapping. */
   readonly nativeAmbientOcclusion?: NativeAmbientOcclusionRequest;
+  readonly nativeIndirectLight?: {
+    readonly options: NonNullable<import("./contracts/post").PostPipelineOptions["indirectLight"]>;
+    readonly camera: NativeAmbientOcclusionRequest["camera"];
+  };
   /** Chromatic aberration, vignette and grain stages of a native DoF chain. */
   readonly nativeDofDisplay?: NativeDofDisplayStages;
   /** Ordered native display effects; texture inputs remain borrowed. */

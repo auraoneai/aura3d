@@ -1,5 +1,6 @@
 // PR 0b-1 carve-out (CONTRACTS.md §3.2) — verbatim move from agent-api/index.ts; 0 changed logic lines.
 
+import { reflectionFields, type MirrorReflectionOptions } from "../ssrSelection.js";
 import type { AuraAssetRef, AuraEffectNode, AuraTextureRef, AuraVec3 } from "../nodes/types.js";
 import { AuraNodeBuilder } from "../nodes/builder.js";
 import { effects } from "../nodes/effects.composite.js";
@@ -93,7 +94,7 @@ export type AuraVolumetricFogOptions = Omit<AuraEffectNode, "kind" | "effect"> &
  * full strength at 0.35 or less, fade between 0.35 and 0.5, and are zero everywhere at 0.5 or more
  * (`renderer.diagnostics` warns `SSR_ROUGHNESS_GATED`).
  */
-export type AuraScreenSpaceReflectionsOptions = Omit<AuraEffectNode, "kind" | "effect"> & {
+export type AuraScreenSpaceReflectionsOptions = MirrorReflectionOptions & Omit<AuraEffectNode, "kind" | "effect"> & {
   readonly maxDistance?: number;
   readonly roughness?: number;
   readonly thickness?: number;
@@ -243,6 +244,7 @@ export const vfxEffectBuilders = /* @__PURE__ */ lazyNamespace(() => ({
     new AuraNodeBuilder<AuraEffectNode>({
       kind: "effect",
       effect: "screen-space-reflections",
+      ...reflectionFields(options),
       name: options.name ?? "screen space reflections",
       intensity: options.intensity ?? 0.9,
       // GU47 E-C handoff (eint EC-2): the S3 fields the v2 bridge reads, only when authored.

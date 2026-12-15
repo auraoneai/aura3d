@@ -47,6 +47,11 @@ uniform int u_ortho;
 uniform float u_far;
 uniform float u_maxDistance;         // metres along the reflected ray
 uniform float u_thickness;           // metres behind the depth buffer that still count as a hit
+uniform int u_receiverCount;
+uniform vec4 u_receivers[32];
+uniform mat4 u_inverseView;
+uniform float u_distanceFalloff;
+uniform int u_fresnel;
 uniform float u_roughness;           // surface roughness hint; cutoff 0.5
 out vec4 o_color;
 
@@ -65,7 +70,7 @@ vec3 viewPosition(vec2 uv, float z) {
   if (u_ortho == 1) {
     return vec3((ndc.x - u_projection[3][0]) / u_projection[0][0], (ndc.y - u_projection[3][1]) / u_projection[1][1], -z);
   }
-  return vec3(ndc.x * z / u_projection[0][0], ndc.y * z / u_projection[1][1], -z);
+  return vec3((ndc.x + u_projection[2][0]) * z / u_projection[0][0], (ndc.y + u_projection[2][1]) * z / u_projection[1][1], -z);
 }
 
 vec2 projectToUv(vec3 viewPos) {
@@ -75,11 +80,21 @@ vec2 projectToUv(vec3 viewPos) {
 
 void main() {
   vec2 fullSize = vec2(textureSize(u_linearDepth, 0));
-  vec2 pixel = min(floor(gl_FragCoord.xy * 2.0), fullSize - 1.0);
+  vec2 pixel = u_receiverCount >= 0 ? floor(gl_FragCoord.xy) : min(floor(gl_FragCoord.xy * 2.0), fullSize - 1.0);
   vec2 uv = (pixel + vec2(0.5)) / fullSize;
   float z = linearDepthAt(uv);
   if (z <= 0.0 || z >= u_far * 0.999) { o_color = vec4(0.0); return; }
   vec3 p = viewPosition(uv, z);
+  if (u_receiverCount >= 0) {
+    vec3 world = (u_inverseView * vec4(p, 1.0)).xyz;
+    bool selected = false;
+    for (int i = 0; i < u_receiverCount; ++i) {
+      vec4 receiver = u_receivers[2 * i];
+      vec3 delta = abs(world - receiver.xyz);
+      selected = selected || (delta.x <= receiver.w && delta.z <= u_receivers[2 * i + 1].x && delta.y <= max(0.001, z * 0.0005));
+    }
+    if (!selected) { o_color = vec4(0.0); return; }
+  }
   vec2 uvxPos = (pixel + vec2(1.5, 0.5)) / fullSize;
   vec2 uvxNeg = (pixel + vec2(-0.5, 0.5)) / fullSize;
   vec2 uvyPos = (pixel + vec2(0.5, 1.5)) / fullSize;
@@ -184,8 +199,9 @@ void main() {
   vec2 edge = abs(hitUv * 2.0 - 1.0);
   float edgeFade = 1.0 - smoothstep(0.85, 1.0, max(edge.x, edge.y));
   float distanceFade = (1.0 - travelled) * (1.0 - travelled * 0.65);
+  distanceFade = u_distanceFalloff == 0.0 ? 1.0 : pow(distanceFade, u_distanceFalloff);
   float cosTheta = clamp(dot(-v, n), 0.0, 1.0);
-  vec3 fresnel = mix(f0, vec3(1.0), pow(1.0 - cosTheta, 5.0));
+  vec3 fresnel = u_fresnel == 0 ? vec3(1.0) : mix(f0, vec3(1.0), pow(1.0 - cosTheta, 5.0));
   float confidence = clamp(edgeFade * distanceFade * facing * roughnessGate, 0.0, 0.85);
   vec3 current = textureLod(u_currentHdr, hitUv, 0.0).rgb;
   vec3 rawRadiance = current;
@@ -214,7 +230,7 @@ out vec4 o_color;
 void main() {
   ivec2 pixel = ivec2(gl_FragCoord.xy);
   vec4 src = texelFetch(u_color, pixel, 0);
-  vec4 refl = texture(u_reflection, (vec2(pixel) + 0.5) / vec2(textureSize(u_color, 0)));
+  vec4 refl = all(equal(textureSize(u_reflection, 0), textureSize(u_color, 0))) ? texelFetch(u_reflection, pixel, 0) : texture(u_reflection, (vec2(pixel) + 0.5) / vec2(textureSize(u_color, 0)));
   o_color = vec4(src.rgb + refl.rgb * refl.a * u_intensity, src.a);
 }
 `;

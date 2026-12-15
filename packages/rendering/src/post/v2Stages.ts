@@ -27,6 +27,7 @@
  * RenderDevice::resolveRenderTargetFormat).
  */
 
+import { ssrReceivers } from "./SsrReceivers";
 import { hasSsrGuides } from "./SsrMaterialGuides";
 import type { WebGL2DeviceHost } from "../webgl2/DeviceHost";
 import { getRenderAttachmentIdentity, RenderDeviceError, validateRenderAttachmentAccess, type RenderTarget } from "../RenderDevice";
@@ -57,6 +58,8 @@ import {
   DEPTH_LINEARIZE_GLSL,
   DEPTH_MINMAX_HALF_GLSL
 } from "./shaders/depthDownsample.glsl.js";
+import { screenLightUniforms, type ScreenLight } from "./ScreenLighting";
+import { SCREEN_LIGHT_TRACE_GLSL, SCREEN_LIGHT_FILTER_GLSL } from "./shaders/screenLighting.glsl.js";
 import { GTAO_GLSL } from "./shaders/gtao.glsl.js";
 import { GTAO_APPLY_GLSL, GTAO_DENOISE_GLSL } from "./shaders/gtaoDenoise.glsl.js";
 import { GODRAYS_GLSL } from "./shaders/godrays.glsl.js";
@@ -1295,7 +1298,7 @@ export function runV2HdrStages(
   const diagnosticToken = frameContext?.diagnosticToken;
   const recordStage = (stage: string): void => recordPostStage(stage, diagnosticToken);
   const recordSkipped = (reason: string): void => recordPostSkipped(reason, diagnosticToken);
-  const wantsAo = Boolean(pipeline.ao);
+  const wantsAo = Boolean(pipeline.ao || pipeline.indirectLight);
   const wantsGodRays = Boolean(pipeline.godRays);
   const wantsCa = Boolean(pipeline.chromaticAberration && (pipeline.chromaticAberration as { intensity?: number }).intensity);
   const wantsTaa = pipeline.antiAliasing === "taa" || Boolean(pipeline.taa);
@@ -1422,8 +1425,8 @@ export function runV2HdrStages(
 
   const w = source.width, h = source.height;
   const hw = Math.max(1, w >> 1), hh = Math.max(1, h >> 1);
-  const ao = wantsAo ? pipeline.ao as GtaoOptions : undefined;
-  const halfResAo = ao?.halfRes !== false;
+  const ao = pipeline.ao as GtaoOptions | undefined;
+  const halfResAo = ao?.mode !== "sao" && ao?.halfRes !== false;
   const near = camera?.near ?? pipeline.depthRange?.near ?? 0.1;
   const far = camera?.far ?? pipeline.depthRange?.far ?? 1000;
   const ortho = camera?.projection === "orthographic" || pipeline.depthRange?.projection === "orthographic";
@@ -1438,6 +1441,7 @@ export function runV2HdrStages(
   // ── S1-A: linearized depth (.r = viewZ; compact rgba16f unless a downstream
   // pass divides/cross-products raw 3e38 sky sentinel without Inf guards or far > 65km)
   const linZFormat = (
+    ao?.mode === "sao" || pipeline.indirectLight ||
     wantsDof ||
     wantsSsr ||
     wantsMb ||
@@ -1552,7 +1556,7 @@ export function runV2HdrStages(
 
   // ── S2: GTAO → denoise ×2 → joint-bilateral apply onto HDR ───────────────
   const aoDepth = halfResAo ? minmaxHalf : linZFull;
-  if (ao && camera && linZFull && aoDepth) {
+  if (ao && ao.mode !== "sao" && camera && linZFull && aoDepth) {
     const size = gtaoTargetSize(w, h, ao.halfRes);
     const aoDepthHandle = asGlTarget(aoDepth).colorHandle;
     const directions = ao.directions ?? 4;
@@ -1616,9 +1620,43 @@ export function runV2HdrStages(
     void AO_RHO;
   }
 
+  if (camera && linZFull && (ao?.mode === "sao" || pipeline.indirectLight)) {
+    const depth = asGlTarget(linZFull).colorHandle;
+    const runLighting = (light: ScreenLight): void => {
+      const uniforms = screenLightUniforms(light, camera.projectionMatrix, ortho);
+      const acquire = () => scratch.acquire({ width: w, height: h, format: "rgba16f", samples: 1, depth: false });
+      const raw = acquire(), horizontal = acquire(), applied = acquire();
+      const trace = program(state, gl, "screen-light-trace", SCREEN_LIGHT_TRACE_GLSL);
+      const filter = program(state, gl, "screen-light-filter", SCREEN_LIGHT_FILTER_GLSL);
+      const inputs = [depth, asGlTarget(hdr).colorHandle];
+      const bind = (g: WebGL2RenderingContext, prog: WebGLProgram): void => {
+        g.uniform1i(g.getUniformLocation(prog, "u_depth"), 0);
+        g.uniform1i(g.getUniformLocation(prog, "u_hdr"), 1);
+        g.uniform4fv(g.getUniformLocation(prog, "u_params[0]"), prog === filter ? uniforms.subarray(0, 12) : uniforms);
+      };
+      draw(host, state, trace, asGlTarget(raw.target), inputs, (g) => bind(g, trace));
+      for (const vertical of [false, true]) {
+        const target = vertical ? applied : horizontal;
+        const input = vertical ? horizontal : raw;
+        draw(host, state, filter, asGlTarget(target.target), [...inputs, asGlTarget(input.target).colorHandle], (g) => {
+          bind(g, filter);
+          g.uniform1i(g.getUniformLocation(filter, "u_light"), 2);
+          g.uniform1i(g.getUniformLocation(filter, "u_vertical"), vertical ? 1 : 0);
+        });
+      }
+      replaceHdr(applied.target, applied);
+      scratch.release(raw);
+      scratch.release(horizontal);
+      recordStage(`S2:${light.kind}`);
+    };
+    if (ao?.mode === "sao") runLighting({ kind: "sao", options: ao });
+    if (pipeline.indirectLight) runLighting({ kind: "ssgi", options: pipeline.indirectLight });
+  }
+
   // ── S3: GU47 E-C screen-space reflections (half-res trace + composite) ───
   if (wantsSsr && camera && linZFull) {
     const ssr = resolveSsrOptions(pipeline.ssr);
+    const receivers = ssrReceivers(pipeline.ssr, camera.viewMatrix);
     // Reprojected previous colour: the TAA history (last frame's resolved
     // HDR) through prevViewProj · inv(view); without TAA history the trace
     // samples this frame's HDR at the hit.
@@ -1627,15 +1665,16 @@ export function runV2HdrStages(
     const viewToPrevClip = history
       ? Float32Array.from(multiplyMat4(Array.from(history.v2!.previous) as unknown as Mat4, invertMat4(Array.from(camera.viewMatrix) as unknown as Mat4)))
       : IDENTITY_MAT4_F32;
-    const traceLease = scratch.acquire({ width: hw, height: hh, format: "rgba16f", samples: 1, depth: false });
+    // Full-resolution masked trace prevents bilinear spreading over mirror edges.
+    const traceLease = scratch.acquire({ width: receivers.masked ? w : hw, height: receivers.masked ? h : hh, format: "rgba16f", samples: 1, depth: false });
     const trace = traceLease.target;
-    const colors = hasSsrGuides(source) ? source.colorTextures : undefined;
+    const colors = !receivers.masked && hasSsrGuides(source) ? source.colorTextures : undefined;
     const normalDepth = colors?.[1] && host.textureRegistry.textures.get(colors[1]);
     const specular = colors?.[2] && host.textureRegistry.textures.get(colors[2]);
     const guided = Boolean(normalDepth && specular);
     const inputs = [asGlTarget(history ? history.history : hdr).colorHandle, asGlTarget(linZFull).colorHandle, asGlTarget(hdr).colorHandle];
     if (normalDepth && specular) inputs.push(normalDepth, specular);
-    else recordSkipped("POST_SSR_MATERIAL_INPUTS_UNAVAILABLE");
+    else if (!receivers.masked) recordSkipped("POST_SSR_MATERIAL_INPUTS_UNAVAILABLE");
     const traceProg = program(state, gl, `ssr-trace-${ssr.steps}${guided ? "-material" : ""}`, withDefines(SSR_TRACE_GLSL, {
       AURA_SSR_STEPS: ssr.steps, ...(guided ? { AURA_SSR_MATERIAL: 1 } : {})
     }));
@@ -1656,6 +1695,13 @@ export function runV2HdrStages(
       g.uniform1f(g.getUniformLocation(traceProg, "u_maxDistance"), ssr.maxDistance);
       g.uniform1f(g.getUniformLocation(traceProg, "u_thickness"), ssr.thickness);
       g.uniform1f(g.getUniformLocation(traceProg, "u_roughness"), ssr.roughness);
+      g.uniform1i(g.getUniformLocation(traceProg, "u_receiverCount"), receivers.masked ? receivers.count : -1);
+      g.uniform1f(g.getUniformLocation(traceProg, "u_distanceFalloff"), receivers.falloff);
+      g.uniform1i(g.getUniformLocation(traceProg, "u_fresnel"), Number(receivers.fresnel));
+      if (receivers.inverseView) {
+        g.uniformMatrix4fv(g.getUniformLocation(traceProg, "u_inverseView"), false, receivers.inverseView);
+        g.uniform4fv(g.getUniformLocation(traceProg, "u_receivers[0]"), receivers.bounds);
+      }
     });
     const compositedLease = scratch.acquire({ width: w, height: h, format: "rgba16f", samples: 1, depth: false });
     const composited = compositedLease.target;
@@ -1663,7 +1709,7 @@ export function runV2HdrStages(
     draw(host, state, ssrCompProg, asGlTarget(composited), [asGlTarget(hdr).colorHandle, asGlTarget(trace).colorHandle], (g) => {
       g.uniform1i(g.getUniformLocation(ssrCompProg, "u_color"), 0);
       g.uniform1i(g.getUniformLocation(ssrCompProg, "u_reflection"), 1);
-      g.uniform1f(g.getUniformLocation(ssrCompProg, "u_intensity"), ssr.intensity);
+      g.uniform1f(g.getUniformLocation(ssrCompProg, "u_intensity"), ssr.intensity * receivers.opacity);
     });
     scratch.release(traceLease);
     replaceHdr(composited, compositedLease);
@@ -2208,7 +2254,7 @@ function snapshotDisplayStage(options: unknown, numeric: readonly string[], with
 export function p3DisplayTailBlocker(pipeline: PostPipelineOptions, token?: PostDiagnosticToken, postScopeId?: object): string | undefined {
   if (pipeline.outputColorSpace !== "display-p3") return "not-requested";
   if (pipeline.antiAliasing !== "off" && pipeline.antiAliasing !== "msaa" && pipeline.antiAliasing !== "taa"
-      && pipeline.antiAliasing !== "smaa" && pipeline.antiAliasing !== "fxaa") return `anti-aliasing:${String(pipeline.antiAliasing)}`;
+      && pipeline.antiAliasing !== "smaa" && pipeline.antiAliasing !== "ssaa" && pipeline.antiAliasing !== "fxaa") return `anti-aliasing:${String(pipeline.antiAliasing)}`;
   if (pipeline.renderScale !== undefined && (!Number.isFinite(pipeline.renderScale) || pipeline.renderScale < 1)) return "render-scale";
   if (typeof pipeline.dither !== "boolean") return "dither-undeclared";
   if (pipeline.alphaMode !== undefined && pipeline.alphaMode !== "opaque" && pipeline.alphaMode !== "straight" && pipeline.alphaMode !== "premultiplied") return "alpha-mode";

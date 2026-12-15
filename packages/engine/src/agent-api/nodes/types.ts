@@ -201,6 +201,8 @@ export interface AuraTransformSpec {
 }
 
 export interface AuraMaterialSpec {
+  /** Uniform graph evaluated by the native points and sprite draw handlers. */
+  readonly primitiveGraph?: import("./primitiveGraph.js").PrimitiveGraph;
   readonly name?: string;
   /**
    * Material-scope retained half-spaces. `clipping.material(...)` creates a
@@ -1187,7 +1189,7 @@ export interface AuraLightNode extends AuraTransformSpec {
 }
 
 export type AuraEffectType =
-  | "fog" | "bloom" | "rain" | "particles" | "ambient-occlusion" | "contact-occlusion"
+  | "fog" | "bloom" | "rain" | "particles" | "ambient-occlusion" | "contact-occlusion" | "indirect-light"
   | "color-grade" | "anti-alias" | "outline"
   | "screen-space-reflections" | "depth-of-field" | "motion-blur" | "volumetric-fog" | "god-rays" | "snow"
   | "flipbook-sprite" | "light-beam" | "fogVolume"
@@ -1246,7 +1248,9 @@ export interface AuraEffectNode extends AuraTransformSpec {
   /** Reserved color-grade LUT asset id: recorded on the node, not yet sampled by the native grade. */
   readonly lut?: string;
   /** Anti-alias mode (muse3jsparity-PRD A3): fxaa executes natively; taa/off never submit a pass. */
-  readonly mode?: "fxaa" | "taa" | "off";
+  readonly mode?: "sao" | "gtao" | "screen" | "fxaa" | "taa" | "ssaa" | "off";
+  /** SSAA draws 2^sampleLevel subpixel samples per simulation frame (0–5, default 2). */
+  readonly sampleLevel?: number;
   /**
    * CCR-03-3 (additive, PRD-03): the option keys the caller actually passed to
    * the effect factory. Inert — never consumed by the legacy bridge; the v2
@@ -1276,6 +1280,12 @@ export interface AuraEffectNode extends AuraTransformSpec {
   /** CCR-03-11 §8.3: AO/CO falloff exponent + multi-bounce flag for the v2 GTAO bag. */
   readonly falloff?: number;
   readonly multiBounce?: boolean;
+  /** Spiral obscurance bias and depth discontinuity cutoff, in scene units. */
+  readonly bias?: number;
+  readonly depthCutoff?: number;
+  /** Screen-space indirect light receiver reflectance and offscreen irradiance. */
+  readonly diffuseColor?: AuraColor;
+  readonly probeColor?: AuraColor;
   /** CCR-03-11 §8.9: metric DoF controls — metres, f-stop, focal length (mm). */
   readonly focusDistance?: number;
   readonly fStop?: number;
@@ -3344,6 +3354,7 @@ export interface AuraLayerMask {
 
 /** SG-06/AD-08 (L6): `lines.line/loop/segments/fat`. Compile → `parity-not-implemented` until L6 lands. */
 export interface AuraLineNode extends AuraTransformSpec {
+  readonly nodes?: import("./lines.js").AuraLineNodes;
   /** Two neighbouring face controls per pair of endpoints. */
   readonly controls?: readonly AuraVec3[];
   readonly kind: "line";

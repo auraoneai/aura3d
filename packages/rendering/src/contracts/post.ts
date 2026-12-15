@@ -96,8 +96,16 @@ export function registeredPostPasses(): readonly PostPassDescriptor[] {
 
 export interface PostGraphReport { readonly stages: readonly { readonly name: string; readonly format: string; readonly width: number; readonly height: number; readonly gpuMs?: number }[]; readonly skipped: readonly { readonly name: string; readonly reason: string }[]; }
 export interface PostPipelineOptions {
-  readonly antiAliasing: "msaa" | "taa" | "smaa" | "fxaa" | "off"; readonly renderScale?: number;
+  readonly antiAliasing: "msaa" | "taa" | "smaa" | "ssaa" | "fxaa" | "off"; readonly renderScale?: number;
   readonly depthRange: { readonly near: number; readonly far: number; readonly projection: "perspective" | "orthographic" };
+  readonly indirectLight?: {
+    readonly mode: "screen";
+    readonly radius?: number;
+    readonly intensity?: number;
+    readonly depthCutoff?: number;
+    readonly diffuseColor?: { readonly r: number; readonly g: number; readonly b: number };
+    readonly probeColor?: { readonly r: number; readonly g: number; readonly b: number };
+  };
   readonly ao?: unknown; readonly ssr?: unknown; readonly godRays?: unknown; readonly taa?: unknown; readonly dof?: unknown; readonly motionBlur?: unknown;
   readonly exposure: number; readonly bloom?: unknown; readonly toneMapping: AuraToneMappingOperatorLike;
   readonly outputColorSpace?: "srgb" | "display-p3";

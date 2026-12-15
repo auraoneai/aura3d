@@ -79,7 +79,7 @@ export function collectRuntimeEffectNodes(snapshot: AuraSceneSnapshot): AuraEffe
 }
 
 export function hasRuntimePostProcessEffects(effectNodes: readonly AuraEffectNode[]): boolean {
-  return effectNodes.some((node) => node.effect === "bloom" || node.effect === "ambient-occlusion" || node.effect === "contact-occlusion"
+  return effectNodes.some((node) => node.effect === "bloom" || node.effect === "indirect-light" || node.effect === "ambient-occlusion" || node.effect === "contact-occlusion"
     || node.effect === "color-grade" || node.effect === "anti-alias" || node.effect === "outline"
     || node.effect === "screen-space-reflections" || node.effect === "depth-of-field" || node.effect === "motion-blur");
 }

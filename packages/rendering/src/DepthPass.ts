@@ -1,3 +1,4 @@
+import { applyLineNodes, type LineProgram } from "./forward/LineNodes";
 import { Material } from "./Material";
 import { materialUniformValuesEqual, MaterialInstance } from "./MaterialInstance";
 import { isFlatUniformValue } from "./MaterialBinding";
@@ -493,6 +494,11 @@ export function assertStableDepthClippingInputs(source: RenderItem, options?: Pi
   assertStableClippingGroup(material);
 }
 
+function lineProgramFor(source: RenderItem): LineProgram | undefined {
+  const base = source.material instanceof MaterialInstance ? source.material.baseMaterial : source.material;
+  return base instanceof ScreenSpaceLineMaterial ? base.lineProgram : undefined;
+}
+
 /** Validate packed depth and clipping contracts before a target is touched. */
 export function assertDepthClippingSupported(source: RenderItem, clip: ClippingBinding, device: RenderDevice): void {
   if (isEnginePackedBatchItem(source) || (source as RenderItem & { readonly multiDraw?: unknown }).multiDraw !== undefined) {
@@ -506,7 +512,7 @@ export function assertDepthClippingSupported(source: RenderItem, clip: ClippingB
   if (device.kind === "webgpu" && pointGeometry && clip.groups.length > 0) {
     throw new RenderDeviceError("WebGPU clipped point depth requires a scene-raster point quad program and retained geometry lease", "WEBGPU_POINT_DEPTH_UNSUPPORTED", { label: source.label });
   }
-  if (clip.groups.length === 0) return;
+  if (clip.groups.length === 0 && !lineProgramFor(source)) return;
   const base = source.material instanceof MaterialInstance ? source.material.baseMaterial : source.material;
   const specialized = specializedClippedPrimitive(source, DEFAULT_SCREEN_SPACE_LINE_SHADER_NAME);
   if (specialized) {
@@ -1086,7 +1092,7 @@ export class DepthPass extends BaseRenderPass {
       maxPlanes: this.options.clippingPlaneLimit
     });
     assertDepthClippingSupported(source, clip, device);
-    if (clip.groups.length > 0 && specializedClippedPrimitive(source, DEFAULT_SCREEN_SPACE_LINE_SHADER_NAME) === "line"
+    if ((clip.groups.length > 0 || lineProgramFor(source)) && specializedClippedPrimitive(source, DEFAULT_SCREEN_SPACE_LINE_SHADER_NAME) === "line"
       && !certifiedDefaultScreenLineSource(this.shaderLibrary)) {
       throw new RenderDeviceError("Clipped screen-space line depth requires an authenticated line shader source", "DEPTH_CLIPPING_PROGRAM_UNSUPPORTED", { label: source.label });
     }
@@ -1100,7 +1106,7 @@ export class DepthPass extends BaseRenderPass {
   private drawCaster(device: RenderDevice, source: RenderItem, clip: ReturnType<typeof createClippingBinding>): void {
     // Match forward rendering: an explicitly empty transform list is invisible.
     if (source.instanceTransforms !== undefined && source.instanceTransforms.length === 0) return;
-    const specialized = clip.groups.length > 0 ? specializedClippedPrimitive(source, DEFAULT_SCREEN_SPACE_LINE_SHADER_NAME) : undefined;
+    const specialized = clip.groups.length > 0 || lineProgramFor(source) ? specializedClippedPrimitive(source, DEFAULT_SCREEN_SPACE_LINE_SHADER_NAME) : undefined;
     if (specialized) {
       this.drawClippedSpecialized(device, source, clip, specialized);
       return;
@@ -1186,7 +1192,7 @@ export class DepthPass extends BaseRenderPass {
     if (device.kind === "webgl2" || device.kind === "webgpu") assertSpecializedLineDepthClipRange(device.kind, convention?.clipRange ?? "minus-one-to-one");
     const logarithmic = convention?.mode === "logarithmic";
     const log = logarithmic ? this.logDepthUniforms() : undefined;
-    const shader = this.getClippedLineShader(device, logarithmic);
+    const shader = this.getClippedLineShader(device, logarithmic, lineProgramFor(source));
     const { model, modelViewProjection, inverse } = clippedLineDepthTransforms(source, camera);
     const uniforms = new Map<string, UniformValue>(material.parameterSnapshot() as ReadonlyMap<string, UniformValue>);
     uniforms.set("u_modelMatrix", model);
@@ -1231,7 +1237,7 @@ export class DepthPass extends BaseRenderPass {
     this.submitDraw(device, command);
   }
 
-  private getClippedLineShader(device: RenderDevice, logarithmic: boolean): RenderShaderProgram {
+  private getClippedLineShader(device: RenderDevice, logarithmic: boolean, program?: LineProgram): RenderShaderProgram {
     const revision = this.shaderLibrary.getRevision();
     const generation = device.generation ?? 0;
     let libraries = DepthPass.configuredShaderModules.get(device);
@@ -1246,12 +1252,12 @@ export class DepthPass extends BaseRenderPass {
       cache.revision = revision;
       cache.generation = generation;
     }
-    const key = `line:${logarithmic ? 1 : 0}`;
+    const key = `line:${logarithmic ? 1 : 0}:${program?.key ?? ""}`;
     let module = cache.modules.get(key);
     if (!module) {
       const line = certifiedDefaultScreenLineSource(this.shaderLibrary);
       if (!line) throw new RenderDeviceError("Clipped screen-space line depth requires an authenticated line shader source", "DEPTH_CLIPPING_PROGRAM_UNSUPPORTED", {});
-      module = new ShaderModule(createSpecializedLineDepthShader(createClippedScreenSpaceLineShader(line), { logarithmic }) as typeof line);
+      module = new ShaderModule(applyLineNodes(createSpecializedLineDepthShader(createClippedScreenSpaceLineShader(line), { logarithmic }), program));
       cache.modules.set(key, module);
     }
     return module.compile(device);

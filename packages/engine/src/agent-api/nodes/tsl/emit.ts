@@ -28,6 +28,12 @@ import { tslHelperDeclarations, type TslHelperName } from "./helpers.js";
 import { DEPTH_REMAPPED_WGSL_VERTEX, DEPTH_REMAPPED_WORLD_WGSL_VERTEX } from "../../compiler/customMaterial.js";
 
 export interface TslMaterialNodeOptions {
+  /** Diameter in CSS pixels before attenuation, evaluated once per points draw. */
+  readonly pointSizeNode?: TslInput;
+  /** Billboard angle in radians, evaluated once per sprite draw. */
+  readonly spriteRotationNode?: TslInput;
+  /** Shadow receiver opacity multiplier in [0,1], applied to directional occlusion. */
+  readonly shadowVisibilityNode?: TslInput;
   readonly colorNode?: TslInput;
   readonly emissiveNode?: TslInput;
   readonly opacityNode?: TslInput;
@@ -446,6 +452,9 @@ function need(node: TslInput | undefined, label: string, allowed: readonly TslTy
 
 /** Compile a node-material description into a `material.custom` spec with paired GLSL and WGSL stages (and the generated sources). */
 export function compileTslMaterial(options: TslMaterialNodeOptions): TslCompileResult {
+  if (options.pointSizeNode !== undefined || options.spriteRotationNode !== undefined || options.shadowVisibilityNode !== undefined) {
+    tslError("tsl-unsupported-output", "Use material.node for native points, sprite and shadow outputs");
+  }
   for (const key of ["normalNode", "roughnessNode", "metalnessNode"] as const) {
     if (options[key] !== undefined) {
       tslError("tsl-unsupported-output", `material.node does not support ${key}: custom materials have no scene-light access, so a shading normal / roughness / metalness would have no effect. Supported outputs: colorNode, emissiveNode, opacityNode, positionNode, alphaTest`);

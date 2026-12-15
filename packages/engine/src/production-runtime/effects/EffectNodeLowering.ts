@@ -643,6 +643,7 @@ export function lowerEffectNode(node: EffectNodeLike, seedOverride?: number): Lo
     case "volumetric-fog":
       return { type: "other", nodeId, effect, consumer: "scene-fog", sim: "none" };
     case "bloom":
+    case "indirect-light":
     case "ambient-occlusion":
     case "contact-occlusion":
     case "color-grade":

@@ -75,6 +75,31 @@ const sampleTypes = (pass: Pass): string[] => ((pass.pipeline?.descriptor.layout
   ?.descriptor?.bindGroupLayouts?.[0]?.descriptor.entries ?? []).flatMap(item => item.texture ? [item.texture.sampleType] : []);
 
 describe("native WebGPU ambient occlusion", () => {
+  it.each(["sao", "ssgi", "both"] as const)("runs full-resolution %s with current-frame HDR and separable filtering", async (kind) => {
+    const f = await fixture();
+    try {
+      const pipeline = {
+        ...(kind !== "ssgi" ? { ao: { mode: "sao", scale: 2, bias: 0.01, depthCutoff: 0.2 } } : {}),
+        ...(kind !== "sao" ? { indirectLight: { mode: "screen" as const, radius: 2 } } : {}),
+        antiAliasing: "off" as const, toneMapping: "aces" as const, exposure: 1,
+        depthRange: { near: 1, far: 11, projection: "perspective" as const }
+      };
+      const draws = f.render({ v2: true, pipeline, toneMapping: { operator: "aces", outputColorSpace: "srgb" } });
+      const names = draws.map(entry);
+      const start = names.indexOf("fs_ao_linear_depth");
+      const unit = ["fs_ao_linear_depth", "traceLight", "filterLight", "filterLight"];
+      const expected = kind === "both" ? [...unit, ...unit] : unit;
+      expect(start).toBeGreaterThan(0);
+      expect(names.slice(start, start + expected.length)).toEqual(expected);
+      expect(names).not.toContain("fs_gtao");
+      expect(names.indexOf("fs_tone")).toBeGreaterThan(start + expected.length - 1);
+      expect(textureViews(draws[start+1]!).map(v => v.resource.format)).toEqual(["r32float", "rgba16float"]);
+      expect(textureViews(draws[start+2]!)[2]?.resource.label).toContain("-trace");
+      expect(textureViews(draws[start+3]!)[2]?.resource.label).toContain("-horizontal");
+      if (kind === "both") expect(textureViews(draws[start+5]!)[1]?.resource.label).toContain("sao-apply");
+    } finally { f.close(); }
+  });
+
   it("advertises sampleable single-sample depth", async () => {
     const f = await fixture();
     try { expect(f.renderer.device.info.capabilities).toContain("depth-textures"); } finally { f.close(); }

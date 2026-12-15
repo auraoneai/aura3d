@@ -1,3 +1,4 @@
+import { compileLineNodes, type LineNodeGraph, type LineProgram } from "./forward/LineNodes";
 import { Material, type RenderState } from "./Material";
 import { RenderDeviceError } from "./RenderDevice";
 import { DEFAULT_SCREEN_SPACE_LINE_SHADER_NAME } from "./ShaderLibraryCore";
@@ -5,6 +6,7 @@ import { DEFAULT_SCREEN_SPACE_LINE_SHADER_NAME } from "./ShaderLibraryCore";
 export type ScreenSpaceLineCap = "butt" | "square" | "round";
 
 export interface ScreenSpaceLineMaterialOptions {
+  readonly nodes?: LineNodeGraph;
   readonly name?: string;
   readonly color?: readonly [number, number, number, number];
   /** Stroke width in CSS pixels, or world units when `worldUnits` is true. */
@@ -32,6 +34,8 @@ export interface ScreenSpaceLineMaterialOptions {
  * target, otherwise the pixel width is computed against the wrong basis.
  */
 export class ScreenSpaceLineMaterial extends Material {
+  readonly lineProgram?: LineProgram;
+
   constructor(options: ScreenSpaceLineMaterialOptions = {}) {
     const color = options.color ?? [1, 1, 1, 1];
     if (color.length !== 4 || color.some((channel) => !Number.isFinite(channel) || channel < 0 || channel > 1)) {
@@ -65,6 +69,7 @@ export class ScreenSpaceLineMaterial extends Material {
     }
     const cap = options.cap ?? "butt";
     if (cap !== "butt" && cap !== "square" && cap !== "round") throw new RenderDeviceError("ScreenSpaceLineMaterial cap must be butt, square, or round", "INVALID_LINE_MATERIAL");
+    const program = options.nodes ? compileLineNodes(options.nodes) : undefined;
     super({
       name: options.name ?? "screen-space-line",
       shaderKey: DEFAULT_SCREEN_SPACE_LINE_SHADER_NAME,
@@ -74,6 +79,7 @@ export class ScreenSpaceLineMaterial extends Material {
         ...options.renderState
       },
       parameters: {
+        ...(program ? { u_lineTime: 0 } : {}),
         u_baseColor: color,
         u_modelViewProjection: identityMatrix(),
         u_lineWidth: width,
@@ -90,7 +96,7 @@ export class ScreenSpaceLineMaterial extends Material {
       uniformSchema: [
         { name: "u_baseColor", kind: "vec4" },
         { name: "u_modelViewProjection", kind: "mat4" },
-        { name: "u_lineWidth", kind: "float" },
+        { name: "u_lineWidth", kind: "float", ...(options.nodes?.widthNode ? { required: false } : {}) },
         { name: "u_lineWorldUnits", kind: "float" },
         { name: "u_lineResolution", kind: "vec2" },
         { name: "u_linePixelRatio", kind: "float" },
@@ -101,6 +107,7 @@ export class ScreenSpaceLineMaterial extends Material {
         { name: "u_lineDashOffset", kind: "float" }
       ]
     });
+    if (program) this.lineProgram = program;
   }
 
   /** Keeps the pixel-width basis aligned with the current render target. */

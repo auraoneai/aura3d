@@ -63,6 +63,10 @@ export interface Rgb { readonly r: number; readonly g: number; readonly b: numbe
 
 /** §6.3/§8.4 GTAO options. */
 export interface GtaoOptions {
+  readonly mode?: "sao" | "gtao";
+  readonly scale?: number;
+  readonly bias?: number;
+  readonly depthCutoff?: number;
   readonly radius: number;
   readonly intensity: number;
   readonly falloff: number;
@@ -212,7 +216,7 @@ export interface PostStageDescriptor {
 
 /** Depth is linearized when a stage consumes scene depth or camera velocity. */
 function depthPrepEnabled(options: PostPipelineOptions, frame?: PostGraphFrame): boolean {
-  return Boolean(options.ao || options.ssr || options.godRays || options.dof
+  return Boolean(options.ao || options.indirectLight || options.ssr || options.godRays || options.dof
     || options.motionBlur || options.antiAliasing === "taa" || options.taa
     || [...(options.customPasses ?? []), ...registeredPostPasses()].some((pass) => pass.postScopeMatches?.(frame?.scopeId) !== false && pass.inputs.includes("depth")));
 }
@@ -237,8 +241,18 @@ export const POST_STAGE_DESCRIPTORS: readonly PostStageDescriptor[] = [
   {
     id: "S2-gtao", space: "linear-hdr", inputs: ["depth"],
     output: { format: "r8", scale: 0.5 },
-    enabled: (o) => Boolean(o.ao),
+    enabled: (o) => Boolean(o.ao) && (o.ao as GtaoOptions).mode !== "sao",
     implemented: () => true, phase: 3
+  },
+  {
+    id: "S2-sao", space: "linear-hdr", inputs: ["color", "depth"],
+    output: { format: "rgba16f", scale: 1 },
+    enabled: (o) => (o.ao as GtaoOptions | undefined)?.mode === "sao", implemented: () => true, phase: 3
+  },
+  {
+    id: "S2-ssgi", space: "linear-hdr", inputs: ["color", "depth"],
+    output: { format: "rgba16f", scale: 1 },
+    enabled: (o) => Boolean(o.indirectLight), implemented: () => true, phase: 3
   },
   {
     id: "S3-ssr", space: "linear-hdr", inputs: ["color", "depth"],

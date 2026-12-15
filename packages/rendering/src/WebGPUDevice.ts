@@ -1,6 +1,8 @@
+import { FIRST_SHARED_UNIFORM } from "./UniformsGroup";
 import { MATERIAL_NOISE_WGSL } from "./output/materialOutput";
 import { registerFrameTimer, retireFrameTimer } from "./webgpu/FrameTimestamps";
 import { WEBGPU_EXTENSION_ATLAS_WGSL, webgpuExtensionAtlasUniforms } from "./WebGPUExtensionAtlas";
+import { ssrReceivers } from "./post/SsrReceivers";
 import { hasSsrGuides, isSsrTarget } from "./post/SsrMaterialGuides";
 import {
   type BufferUsage,
@@ -137,6 +139,8 @@ import { SSR_COMPOSITE_WGSL, SSR_TRACE_MSAA_WGSL, SSR_TRACE_WGSL, SSR_GUIDED_TRA
 import { validateNativePostEffect, type NativePostEffect } from "./post/NativeEffectShaders";
 import { NATIVE_EFFECT_WGSL } from "./webgpu/NativeEffectShaders.wgsl";
 import { invertMat4, type Mat4 } from "@aura3d/scene";
+import { screenLightUniforms, type ScreenLight } from "./post/ScreenLighting";
+import { SCREEN_LIGHT_TRACE_WGSL, SCREEN_LIGHT_FILTER_WGSL } from "./post/shaders/screenLighting.wgsl";
 import { normalizeWebGPUGtaoOptions, normalizeWebGPUSsaoOptions, packWebGPUAoApplyUniforms, packWebGPUAoDenoiseUniforms, packWebGPUAoLinearDepthUniforms,
   packWebGPUGtaoUniforms, packWebGPUSsaoUniforms, webgpuGtaoFragment, WEBGPU_AO_APPLY_FRAGMENT, WEBGPU_AO_DENOISE_FRAGMENT, webgpuAoLinearDepthFragment,
   WEBGPU_AO_MINMAX_HALF_FRAGMENT, WEBGPU_SSAO_FRAGMENT } from "./webgpu/WebGPUAmbientOcclusion";
@@ -1116,6 +1120,7 @@ class WebGPUShaderProgram implements RenderShaderProgram {
   public readonly skinningVertexModules = new Map<string, unknown>();
   /** The vertex stage declares the `a3dZeroToOneProjection` pipeline override (zero-to-one reversed frames). */
   public projectionOverride = false;
+  public sharedUniformSizes: readonly number[] = [];
 
   constructor(
     public readonly id: number,
@@ -3512,6 +3517,7 @@ export class WebGPUDevice implements RenderDevice {
       nativeSources.generatedPbr,
       nativeSources.generatedUnlit
     );
+    shader.sharedUniformSizes = Object.freeze([...(sources.webgpu?.sharedUniformSizes ?? [])]);
     shader.projectionOverride = declaresZeroToOneProjectionOverride(nativeSources.vertex);
     this.shaders.add(shader);
     this.#mrtShaders.set(shader, { pbr: nativeSources.generatedPbr, unlit: nativeSources.generatedUnlit,
@@ -6161,6 +6167,7 @@ export class WebGPUDevice implements RenderDevice {
     const dsrc = this.requireRenderTarget(depthSource);
     const frame = validateWebGPUSsrFrame(options.webgpuFrame);
     const ssr = resolveWebGPUSsrOptions(options);
+    const receivers = ssrReceivers(options, frame.view);
     // A single-sample source exposes a sampleable depth texture; a 4x source keeps its multisampled attachment.
     const multisampled = (dsrc.sampleCount ?? 1) === 4;
     const depthAlias = multisampled ? dsrc.multisampledDepthTexture : dsrc.depthTexture;
@@ -6176,21 +6183,22 @@ export class WebGPUDevice implements RenderDevice {
       throw new RenderDeviceError("WebGPU SSR of rgba32f requires float32-filterable", "WEBGPU_FLOAT32_FILTERABLE_REQUIRED");
     }
     const depthView = this.depthOnlyView(dsrc.nativeDepthTexture);
-    const trace = this.transientPostTarget({ width: Math.max(1, Math.ceil(src.width / 2)), height: Math.max(1, Math.ceil(src.height / 2)),
+    const trace = this.transientPostTarget({ width: receivers.masked ? src.width : Math.max(1, Math.ceil(src.width / 2)),
+      height: receivers.masked ? src.height : Math.max(1, Math.ceil(src.height / 2)),
       format: "rgba16f", depth: false, label: "a3d-webgpu-ssr-trace" });
     let out: RenderTarget | undefined;
     try {
-      const guided = hasSsrGuides(dsrc);
+      const guided = !receivers.masked && hasSsrGuides(dsrc);
       const fragment = guided ? (multisampled ? SSR_GUIDED_TRACE_MSAA_WGSL : SSR_GUIDED_TRACE_WGSL)
         : multisampled ? SSR_TRACE_MSAA_WGSL : SSR_TRACE_WGSL;
       const views = [src.nativeView, depthView];
       if (guided) views.push(dsrc.nativeExtraColors[0]!.view, dsrc.nativeExtraColors[1]!.view);
       this.runWebGPUFullscreenPass({ label: `webgpu-ssr-trace-${ssr.steps}${multisampled ? "-msaa" : ""}${guided ? "-material" : ""}`, fragment, entryPoint: "fs_ssr_trace",
-        uniforms: webgpuSsrTraceUniforms(frame, ssr, src.width, src.height), views, target: trace });
+        uniforms: webgpuSsrTraceUniforms(frame, ssr, src.width, src.height, receivers), views, target: trace });
       out = this.transientPostTarget({ width: src.width, height: src.height, format, depth: false, label: "a3d-webgpu-ssr" });
       const traceView = this.requireRenderTarget(trace).nativeView;
       this.runWebGPUFullscreenPass({ label: "webgpu-ssr-composite", fragment: SSR_COMPOSITE_WGSL, entryPoint: "fs_ssr_composite",
-        uniforms: webgpuSsrCompositeUniforms(ssr), views: [src.nativeView, traceView], target: out });
+        uniforms: webgpuSsrCompositeUniforms(ssr, receivers), views: [src.nativeView, traceView], target: out });
       this.nativeSsrPasses += 1;
       return out;
     } catch (error) {
@@ -6495,8 +6503,54 @@ export class WebGPUDevice implements RenderDevice {
    * min/max depth, horizon AO, H/V bilateral denoise and the joint-bilateral
    * apply. Returns a caller-owned target in the source's format.
    */
+  private executeScreenLight(source: RenderTarget, depthSource: RenderTarget, camera: NativeAmbientOcclusionRequest["camera"],
+    light: ScreenLight, diagnosticToken?: PostDiagnosticToken): RenderTarget {
+    const src = this.requireRenderTarget(source);
+    if (!src.nativeView || depthSource.width !== src.width || depthSource.height !== src.height) {
+      throw new RenderDeviceError("Screen lighting needs matching color and depth", "WEBGPU_AO_DEPTH_UNAVAILABLE");
+    }
+    const depth = this.nativeAmbientOcclusionDepth(depthSource, light.kind, true);
+    const linearUniforms = packWebGPUAoLinearDepthUniforms({ ...camera, reversed: depth.reversed });
+    const uniforms = screenLightUniforms(light, camera.projectionMatrix, camera.orthographic);
+    const scratch: RenderTarget[] = [];
+    const acquire = (label: string, linear = false) => {
+      const target = this.transientPostTarget({
+        width: src.width, height: src.height, depth: false, label: `a3d-webgpu-${light.kind}-${label}`,
+        format: linear ? "rgba32f" : "rgba16f", ...(linear ? { nativeFormatOverride: "r32float" } : {})
+      } as RenderTargetDescriptor & { readonly label: string });
+      scratch.push(target);
+      return this.requireRenderTarget(target);
+    };
+    try {
+      const linear = acquire("depth", true), raw = acquire("trace"), horizontal = acquire("horizontal");
+      this.runWebGPUFullscreenPass({ label: "webgpu-ao-linear-depth", fragment: webgpuAoLinearDepthFragment(depth.multisampled), entryPoint: "fs_ao_linear_depth",
+        uniforms: linearUniforms, views: [depth.view], target: linear, textureLoadBindings: true, ...(depth.multisampled ? { multisampledDepthViews: [0] } : {}) });
+      const views = [linear.nativeView, src.nativeView];
+      this.runWebGPUFullscreenPass({ label: "webgpu-screen-light-trace", fragment: SCREEN_LIGHT_TRACE_WGSL, entryPoint: "traceLight",
+        uniforms, views, target: raw, textureLoadBindings: true });
+      const out = acquire("apply");
+      const vertical = uniforms.slice();
+      vertical[11] = 1;
+      for (const last of [false, true]) {
+        this.runWebGPUFullscreenPass({ label: "webgpu-screen-light-filter", fragment: SCREEN_LIGHT_FILTER_WGSL, entryPoint: "filterLight",
+          uniforms: last ? vertical : uniforms, views: [...views, (last ? horizontal : raw).nativeView],
+          target: last ? out : horizontal, textureLoadBindings: true });
+      }
+      if (diagnosticToken) recordPostStage(`S2:${light.kind}`, diagnosticToken);
+      scratch.pop(); // ownership of the last target passes to the presentation chain
+      return out;
+    } finally {
+      for (const target of scratch) this.releaseTransientPostTarget(target);
+    }
+  }
+
   executeWebGPUAmbientOcclusion(source: RenderTarget, depthSource: RenderTarget, request: NativeAmbientOcclusionRequest,
     frameIndex = 0, diagnosticToken?: PostDiagnosticToken): RenderTarget {
+    if (request.options.mode === "sao") {
+      const out = this.executeScreenLight(source, depthSource, request.camera, { kind: "sao", options: request.options }, diagnosticToken);
+      this.nativeAmbientOcclusionPasses += 1;
+      return out;
+    }
     const src = this.requireRenderTarget(source);
     if (!src.nativeView) throw new RenderDeviceError("WebGPU ambient occlusion source has no native view", "NATIVE_POST_UNSUPPORTED", { label: src.label });
     if (depthSource.width !== src.width || depthSource.height !== src.height) {
@@ -7098,11 +7152,14 @@ export class WebGPUDevice implements RenderDevice {
       if (options.nativeAmbientOcclusion) {
         track(this.executeWebGPUAmbientOcclusion(current, source, options.nativeAmbientOcclusion, options.postFrameContext?.frameId ?? 0, diagnosticToken));
       }
+      if (options.nativeIndirectLight) {
+        track(this.executeScreenLight(current, source, options.nativeIndirectLight.camera, { kind: "ssgi", options: options.nativeIndirectLight.options }, diagnosticToken));
+      }
       // W3: SSR composites onto the scene-linear source before bloom and tone
       // mapping (the v2 S3 position), reading the source's depth attachment.
       const ssrPass = options.passes.find(pass => pass.name === "ssr");
       if (ssrPass) {
-        if (!hasSsrGuides(source)) recordPostSkipped("POST_SSR_MATERIAL_INPUTS_UNAVAILABLE", diagnosticToken);
+        if (!hasSsrGuides(source) && ssrPass.options["mirrorIds"] === undefined) recordPostSkipped("POST_SSR_MATERIAL_INPUTS_UNAVAILABLE", diagnosticToken);
         track(this.executeWebGPUSsr(current, ssrPass.options, source));
         if (diagnosticToken) recordPostStage(`S3:ssr-${resolveWebGPUSsrOptions(ssrPass.options).steps}`, diagnosticToken);
       }
@@ -9306,7 +9363,7 @@ export class WebGPUDevice implements RenderDevice {
     const create = this.device.createRenderPipeline;
     if (!create || shader.generatedUnlit?.primitive === "points") return null;
     // A portable layout with sampled textures or storage depends on per-draw bindings.
-    if (shader.nativeUniformLayout === "portable" && (shader.storageBindings || shader.portableBindings.some((binding) => isPortableTexture(binding.kind)))) return null;
+    if (shader.nativeUniformLayout === "portable" && (shader.sharedUniformSizes.length || shader.storageBindings || shader.portableBindings.some((binding) => isPortableTexture(binding.kind)))) return null;
     if (shader.generatedUnlit && request.topology !== shader.generatedUnlit.primitive) return null;
     const format = request.vertexFormat;
     let jointKinds: readonly ("float" | "uint" | "sint")[] = [];
@@ -9577,7 +9634,7 @@ export class WebGPUDevice implements RenderDevice {
     }
     const resources = command.nativeStorageBindings ?? [];
     const declarations = shader.storageBindings;
-    if (bindingIndex === 1 && !declarations) return null;
+    if (bindingIndex === 1 && !declarations && !shader.sharedUniformSizes.length) return null;
     if (resources.length && !declarations) {
       throw new RenderDeviceError("Portable texture bindings require explicit shader storage metadata", "WEBGPU_PORTABLE_STORAGE_GROUP_UNSUPPORTED");
     }
@@ -9585,6 +9642,10 @@ export class WebGPUDevice implements RenderDevice {
       throw new RenderDeviceError("Device cannot create the explicit layout required for portable texture bindings", "WEBGPU_PORTABLE_LAYOUT_UNAVAILABLE");
     }
     const groups: WebGPUBindGroupLayoutEntryLike[][] = [groupZero];
+    if (shader.sharedUniformSizes.length) {
+      if (declarations?.length || resources.length) throw new RenderDeviceError("Shared uniforms reserve group 1", "WEBGPU_STORAGE_LAYOUT_MISMATCH");
+      groups.push(shader.sharedUniformSizes.map((_, binding) => ({ binding, visibility: 3, buffer: { type: "uniform" } })));
+    }
     const occupied = new Set<string>();
     const bindings = new Map(resources.map(binding => [`${binding.group}:${binding.binding}`, binding]));
     if (bindings.size !== resources.length) throw new RenderDeviceError("Duplicate storage binding", "WEBGPU_STORAGE_BINDING_DUPLICATE");
@@ -10326,7 +10387,7 @@ export class WebGPUDevice implements RenderDevice {
     // Batched draws share one encoder (and one pass while the attachments match) and submit together at the flush.
     const batchable = this.#drawBatchingEnabled && this.#drawBatchWindows > 0 && !pointCheck
       && !this.gaussianSplatBorrowedDepth && !this.forwardPassProfiler
-      && !(command.nativeStorageBindings?.length) && !this.vertexConversionCheck;
+      && !shader.sharedUniformSizes.length && !(command.nativeStorageBindings?.length) && !this.vertexConversionCheck;
     if (!batchable) this.flushDrawBatch();
     // Every uniform block below is acquired after this point of this call; batched draws in a frame take arena ranges.
     this.#arenaDraw = batchable && this.frameActive;
@@ -10746,6 +10807,20 @@ export class WebGPUDevice implements RenderDevice {
         throw new RenderDeviceError("Native morph shader cannot bind its uniforms", "WEBGPU_MORPH_UNIFORM_UNAVAILABLE");
       }
       const storageGroups = this.createNativeStorageGroups(command, pipeline, shader.nativeUniformLayout === "portable" && shader.storageBindings !== undefined);
+      if (shader.sharedUniformSizes.length) {
+        const entries = shader.sharedUniformSizes.map((size, binding) => {
+          const buffer = this.uniformBufferBindings.get(FIRST_SHARED_UNIFORM + binding);
+          if (!buffer || buffer.byteLength !== size) {
+            throw new RenderDeviceError("Missing or mismatched shared uniform block", "WEBGPU_SHARED_UNIFORM_REQUIRED", { binding, size });
+          }
+          const handle = nativeBufferHandle(this.requireBuffer(buffer));
+          this.resourceInterop.assertUsable(handle);
+          return { binding, resource: { buffer: handle } };
+        });
+        storageGroups.set(1, this.cachedBindGroup({
+          label: `${shader.label}-shared-uniforms`, layout: this.pipelineGroupLayout(pipeline, 1), entries
+        }));
+      }
       const frameGroup = frameBuffer && pipeline.getBindGroupLayout && typeof this.device.createBindGroup === "function"
         ? this.cachedBindGroup({ label: `${command.label ?? "draw"}-frame-bind-group`, layout: this.pipelineGroupLayout(pipeline, 1), entries: [{ binding: 0, resource: { buffer: nativeBufferHandle(frameBuffer) } }] })
         : null;

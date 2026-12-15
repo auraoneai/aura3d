@@ -202,7 +202,7 @@ export function webgpuDepthOfFieldRequested(device: RenderDevice, postprocess: R
   return value !== undefined && value !== false;
 }
 
-type WebgpuNativePostOptions = Pick<LdrPostprocessPresentationOptions, "nativeEffects" | "postFrameContext" | "autoExposure" | "nativeDepthOfField" | "nativeSceneDepthOfField" | "nativeLut" | "nativeHdrGrade" | "nativeDofDisplay" | "nativeAmbientOcclusion" | "nativeGodRays" | "nativeMotionBlur" | "nativeTaa"> & {
+type WebgpuNativePostOptions = Pick<LdrPostprocessPresentationOptions, "nativeEffects" | "postFrameContext" | "autoExposure" | "nativeDepthOfField" | "nativeSceneDepthOfField" | "nativeLut" | "nativeHdrGrade" | "nativeDofDisplay" | "nativeAmbientOcclusion" | "nativeIndirectLight" | "nativeGodRays" | "nativeMotionBlur" | "nativeTaa"> & {
   readonly nativeSmaa?: boolean;
   readonly customPasses?: readonly PostPassDescriptor[];
   readonly cameraFrame?: RendererPostProcessOptions["cameraFrame"];
@@ -222,7 +222,7 @@ export function nativeDofConflicts(postprocess: RendererPostProcessOptions, pipe
   add(pipeline.taa && !nativeTaa, "taa");
   // MSAA: the 4x producer is resolved into the single-sample DoF source when the frame is sealed.
   // SMAA 1x and FXAA both run as native WGSL post-tonemap display AA stages on WebGPU.
-  add(!(nativeTaa && pipeline.antiAliasing === "taa") && pipeline.antiAliasing !== undefined && pipeline.antiAliasing !== "off" && pipeline.antiAliasing !== "fxaa" && pipeline.antiAliasing !== "smaa" && pipeline.antiAliasing !== "msaa",
+  add(!(nativeTaa && pipeline.antiAliasing === "taa") && pipeline.antiAliasing !== undefined && pipeline.antiAliasing !== "off" && pipeline.antiAliasing !== "fxaa" && pipeline.antiAliasing !== "smaa" && pipeline.antiAliasing !== "ssaa" && pipeline.antiAliasing !== "msaa",
     `anti-aliasing-${String(pipeline.antiAliasing)}`);
   add(pipeline.antiAliasing === "fxaa" && !postprocess.fxaa, "fxaa");
   add(pipeline.nativeEffects?.length, "native-effects");
@@ -344,7 +344,7 @@ export function withWebgpuSsrFrame(device: RenderDevice, postprocess: RendererPo
   if (!webgpuSsrDepthSource(source)) return skip("WEBGPU_SSR_DEPTH_UNAVAILABLE");
   const inverse = camera?.projectionMatrixInverse;
   if (!camera || !inverse || !camera.depth) return skip("WEBGPU_SSR_CAMERA_UNAVAILABLE");
-  const webgpuFrame = { projection: camera.projectionMatrix, inverseProjection: inverse, far: camera.far,
+  const webgpuFrame = { view: camera.viewMatrix, projection: camera.projectionMatrix, inverseProjection: inverse, far: camera.far,
     orthographic: camera.projection === "orthographic", clipRange: camera.depth.clipRange, clearDepth: camera.depth.clearValue };
   return passes.map(pass => pass.name === "ssr"
     ? { ...pass, options: { ...pass.options, ...(v2Ssr && typeof v2Ssr === "object" ? v2Ssr : {}), webgpuFrame } } as unknown as RendererPostProcessPassPlan
@@ -508,7 +508,7 @@ function webgpuNativePostOptions(device: RenderDevice, postprocess: RendererPost
     : undefined;
   if (autoExposure !== undefined && !frame) throw new RenderDeviceError("WebGPU auto exposure requires a renderer, view and frame identity", "POSTPROCESS_HISTORY_IDENTITY_REQUIRED");
   if (autoExposure !== undefined && !Number.isFinite(frame?.timeSeconds)) throw new RenderDeviceError("WebGPU auto exposure requires a finite frame time", "WEBGPU_AUTO_EXPOSURE_TIME_REQUIRED");
-  const nativeAmbientOcclusion = webgpuNativeAmbientOcclusion(device, postprocess, pipeline);
+  const { nativeAmbientOcclusion, nativeIndirectLight } = webgpuScreenLighting(device, postprocess, pipeline);
   const nativeLut = webgpuNativeLut(pipeline, context?.diagnosticToken);
   // The v2 S10 linear grade (white balance, lift/gamma/gain, tonal ranges); identity resolves to null and draws nothing.
   const nativeHdrGrade = postprocess.v2 === true && postprocess.execution !== "cpu-deterministic" ? resolveHdrGradeUniforms(pipeline?.grade as HdrGradeInput | undefined) ?? undefined : undefined;
@@ -517,11 +517,12 @@ function webgpuNativePostOptions(device: RenderDevice, postprocess: RendererPost
   const needsCameraFrame = postprocess.execution !== "cpu-deterministic" && postprocess.cameraFrame !== undefined
     && (Boolean(postprocess.outline && outlineTargetsOf(postprocess.outline) === null) || v2CustomPassesNeedDepth(pipeline, context?.scopeId));
   const cameraFrame = needsCameraFrame ? postprocess.cameraFrame : undefined;
-  if (!effects?.length && !frame && autoExposure === undefined && !nativeDepthOfField && !nativeSceneDepthOfField && !nativeAmbientOcclusion && !nativeLut && !nativeDofDisplay && !nativeHdrGrade && !nativeSmaa && !customPasses && !cameraFrame) return undefined;
+  if (!effects?.length && !frame && autoExposure === undefined && !nativeDepthOfField && !nativeSceneDepthOfField && !nativeAmbientOcclusion && !nativeIndirectLight && !nativeLut && !nativeDofDisplay && !nativeHdrGrade && !nativeSmaa && !customPasses && !cameraFrame) return undefined;
   return { ...(effects?.length ? { nativeEffects: effects } : {}), ...(frame ? { postFrameContext: frame as NonNullable<WebgpuNativePostOptions["postFrameContext"]> } : {}),
     ...(autoExposure !== undefined ? { autoExposure: autoExposure as NonNullable<WebgpuNativePostOptions["autoExposure"]> } : {}),
     ...(nativeDepthOfField ? { nativeDepthOfField } : {}), ...(nativeSceneDepthOfField ? { nativeSceneDepthOfField } : {}),
     ...(nativeDofDisplay ? { nativeDofDisplay } : {}), ...(nativeLut ? { nativeLut } : {}), ...(nativeHdrGrade ? { nativeHdrGrade } : {}),
+    ...(nativeIndirectLight ? { nativeIndirectLight } : {}),
     ...(nativeAmbientOcclusion ? { nativeAmbientOcclusion } : {}), ...(nativeSmaa ? { nativeSmaa: true } : {}),
     ...(customPasses ? { customPasses } : {}), ...(cameraFrame ? { cameraFrame } : {}) };
 }
@@ -580,18 +581,17 @@ function webgpuSceneDepthOfField(device: RenderDevice, postprocess: RendererPost
  * fields and the frame camera. Absent without a camera or a native chain, in
  * which case the legacy ssao twin (if any) runs instead.
  */
-function webgpuNativeAmbientOcclusion(device: RenderDevice, postprocess: RendererPostProcessOptions,
-  pipeline: PostPipelineOptions | undefined): LdrPostprocessPresentationOptions["nativeAmbientOcclusion"] {
+function webgpuScreenLighting(device: RenderDevice, postprocess: RendererPostProcessOptions,
+  pipeline: PostPipelineOptions | undefined): Pick<WebgpuNativePostOptions, "nativeAmbientOcclusion" | "nativeIndirectLight"> {
   const ao = pipeline?.ao;
   const camera = postprocess.cameraFrame;
-  if (!ao || typeof ao !== "object" || !camera || postprocess.execution === "cpu-deterministic" || !device.presentLdrPostprocess
-    || !device.info.capabilities?.includes("depth-textures")) return undefined;
-  const gtao = ao as Partial<GtaoOptions>;
+  if ((!ao && !pipeline?.indirectLight) || !camera || postprocess.execution === "cpu-deterministic" || !device.presentLdrPostprocess
+    || !device.info.capabilities?.includes("depth-textures")) return {};
+  const frame = { projectionMatrix: camera.projectionMatrix, ...(camera.projectionMatrixInverse ? { projectionMatrixInverse: camera.projectionMatrixInverse } : {}),
+    near: camera.near, far: camera.far, orthographic: camera.projection === "orthographic" };
   return {
-    options: { radius: gtao.radius, intensity: gtao.intensity, falloff: gtao.falloff, directions: gtao.directions, steps: gtao.steps,
-      halfRes: gtao.halfRes, multiBounce: gtao.multiBounce, fallbackStrength: gtao.fallbackStrength },
-    camera: { projectionMatrix: camera.projectionMatrix, ...(camera.projectionMatrixInverse ? { projectionMatrixInverse: camera.projectionMatrixInverse } : {}),
-      near: camera.near, far: camera.far, orthographic: camera.projection === "orthographic" }
+    ...(ao && typeof ao === "object" ? { nativeAmbientOcclusion: { options: ao as Partial<GtaoOptions>, camera: frame } } : {}),
+    ...(pipeline?.indirectLight ? { nativeIndirectLight: { options: pipeline.indirectLight, camera: frame } } : {})
   };
 }
 
@@ -813,10 +813,10 @@ export function postprocessRequiresDepthTexture(postprocess: RendererPostProcess
 
 function v2PipelineNeedsDepth(pipeline: unknown): boolean {
   if (pipeline === null || typeof pipeline !== "object") return false;
-  const bag = pipeline as { ao?: unknown; godRays?: unknown; dof?: unknown; motionBlur?: unknown; ssr?: unknown; taa?: unknown; antiAliasing?: unknown };
+  const bag = pipeline as { indirectLight?: unknown; ao?: unknown; godRays?: unknown; dof?: unknown; motionBlur?: unknown; ssr?: unknown; taa?: unknown; antiAliasing?: unknown };
   // S5 TAA reads linear Z for disocclusion and S1-C reads device depth for
   // camera velocity — the depth attachment is required on the forward target.
-  return [bag.ao, bag.godRays, bag.dof, bag.motionBlur, bag.ssr, bag.taa].some(Boolean) || bag.antiAliasing === "taa";
+  return [bag.ao, bag.indirectLight, bag.godRays, bag.dof, bag.motionBlur, bag.ssr, bag.taa].some(Boolean) || bag.antiAliasing === "taa";
 }
 
 /**
@@ -1233,7 +1233,7 @@ export class RendererPostprocessPipeline {
       if (postprocess.v2 === true && this.tryExecutePostGraphV2(postprocess, current, passes, outputTarget)) return;
       if (this.presentLinearWebgpuCanvas(current, postprocess, outputTarget, nativePost, outputDefaults)) return;
       const outputPolicy = webgpuOutputPolicyRequested(this.host.device, postprocess);
-      if ((nativePost?.nativeEffects?.length || nativePost?.autoExposure || nativePost?.nativeDepthOfField || nativePost?.nativeSceneDepthOfField || nativePost?.nativeAmbientOcclusion || nativePost?.nativeGodRays || nativePost?.nativeMotionBlur || nativePost?.nativeTaa || nativePost?.nativeSmaa || nativePost?.nativeDofDisplay || nativePost?.nativeHdrGrade || nativePost?.nativeLut || nativePost?.customPasses?.length || outputPolicy) && postprocess.execution !== "cpu-deterministic" && this.host.device.presentLdrPostprocess) {
+      if ((nativePost?.nativeEffects?.length || nativePost?.autoExposure || nativePost?.nativeDepthOfField || nativePost?.nativeSceneDepthOfField || nativePost?.nativeAmbientOcclusion || nativePost?.nativeIndirectLight || nativePost?.nativeGodRays || nativePost?.nativeMotionBlur || nativePost?.nativeTaa || nativePost?.nativeSmaa || nativePost?.nativeDofDisplay || nativePost?.nativeHdrGrade || nativePost?.nativeLut || nativePost?.customPasses?.length || outputPolicy) && postprocess.execution !== "cpu-deterministic" && this.host.device.presentLdrPostprocess) {
         this.host.device.presentLdrPostprocess(current, { passes: webgpuNativeOnlyPasses(current, postprocess), ...nativePost, ...(outputTarget ? { outputTarget } : {}), toneMappingDefaults: outputDefaults });
         markWebgpuTemporalPresented(nativePost);
         return;
@@ -1252,6 +1252,7 @@ export class RendererPostprocessPipeline {
     if (nativePost?.nativeTaa) throw new RenderDeviceError("TAA requires a compatible native postprocess chain", "WEBGPU_TAA_NATIVE_REQUIRED");
     if (nativePost?.nativeDepthOfField) throw new RenderDeviceError("Depth of field requires a compatible native postprocess chain", "WEBGPU_DOF_NATIVE_REQUIRED");
     if (nativePost?.nativeSceneDepthOfField) recordPostSkipped("WEBGPU_DOF_SKIPPED:native-chain", postprocess.postFrameContext?.diagnosticToken);
+    if (nativePost?.nativeIndirectLight) recordPostSkipped("WEBGPU_SSGI_NATIVE_CHAIN_UNAVAILABLE", postprocess.postFrameContext?.diagnosticToken);
     if (nativePost?.nativeAmbientOcclusion) recordPostSkipped("WEBGPU_AO_NATIVE_CHAIN_UNAVAILABLE", postprocess.postFrameContext?.diagnosticToken);
     if (nativePost?.autoExposure) throw new RenderDeviceError("WebGPU auto exposure requires a compatible native postprocess chain", "WEBGPU_AUTO_EXPOSURE_NATIVE_REQUIRED");
     if (nativePost?.nativeEffects?.length) throw new RenderDeviceError("Native WebGPU effects require a compatible postprocess chain", "WEBGPU_NATIVE_EFFECTS_UNAVAILABLE");
@@ -1416,7 +1417,7 @@ export class RendererPostprocessPipeline {
       if (postprocess.v2 === true && this.tryExecutePostGraphV2(postprocess, current, passes, outputTarget, v2ModulesEmpty)) return;
       if (this.presentLinearWebgpuCanvas(current, postprocess, outputTarget, nativePost, outputDefaults)) return;
       const outputPolicy = webgpuOutputPolicyRequested(this.host.device, postprocess);
-      if ((nativePost?.nativeEffects?.length || nativePost?.autoExposure || nativePost?.nativeDepthOfField || nativePost?.nativeSceneDepthOfField || nativePost?.nativeAmbientOcclusion || nativePost?.nativeGodRays || nativePost?.nativeMotionBlur || nativePost?.nativeTaa || nativePost?.nativeSmaa || nativePost?.nativeDofDisplay || nativePost?.nativeHdrGrade || nativePost?.nativeLut || nativePost?.customPasses?.length || outputPolicy) && postprocess.execution !== "cpu-deterministic" && this.host.device.presentLdrPostprocess) {
+      if ((nativePost?.nativeEffects?.length || nativePost?.autoExposure || nativePost?.nativeDepthOfField || nativePost?.nativeSceneDepthOfField || nativePost?.nativeAmbientOcclusion || nativePost?.nativeIndirectLight || nativePost?.nativeGodRays || nativePost?.nativeMotionBlur || nativePost?.nativeTaa || nativePost?.nativeSmaa || nativePost?.nativeDofDisplay || nativePost?.nativeHdrGrade || nativePost?.nativeLut || nativePost?.customPasses?.length || outputPolicy) && postprocess.execution !== "cpu-deterministic" && this.host.device.presentLdrPostprocess) {
         this.host.device.presentLdrPostprocess(current, { passes: webgpuNativeOnlyPasses(current, postprocess), ...nativePost, ...(outputTarget ? { outputTarget } : {}), toneMappingDefaults: outputDefaults });
         markWebgpuTemporalPresented(nativePost);
         return;
@@ -1443,6 +1444,7 @@ export class RendererPostprocessPipeline {
     if (nativePost?.nativeTaa) throw new RenderDeviceError("TAA requires a compatible native postprocess chain", "WEBGPU_TAA_NATIVE_REQUIRED");
     if (nativePost?.nativeDepthOfField) throw new RenderDeviceError("Depth of field requires a compatible native postprocess chain", "WEBGPU_DOF_NATIVE_REQUIRED");
     if (nativePost?.nativeSceneDepthOfField) recordPostSkipped("WEBGPU_DOF_SKIPPED:native-chain", postprocess.postFrameContext?.diagnosticToken);
+    if (nativePost?.nativeIndirectLight) recordPostSkipped("WEBGPU_SSGI_NATIVE_CHAIN_UNAVAILABLE", postprocess.postFrameContext?.diagnosticToken);
     if (nativePost?.nativeAmbientOcclusion) recordPostSkipped("WEBGPU_AO_NATIVE_CHAIN_UNAVAILABLE", postprocess.postFrameContext?.diagnosticToken);
     if (nativePost?.autoExposure) throw new RenderDeviceError("WebGPU auto exposure requires a compatible native postprocess chain", "WEBGPU_AUTO_EXPOSURE_NATIVE_REQUIRED");
     if (nativePost?.nativeEffects?.length) throw new RenderDeviceError("Native WebGPU effects require a compatible postprocess chain", "WEBGPU_NATIVE_EFFECTS_UNAVAILABLE");

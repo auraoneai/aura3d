@@ -18,6 +18,7 @@
  * produced items/bindings are fresh for the frame that consumes them.
  */
 
+import { mirrorReceiver, type MirrorReflectionOptions } from "../ssrSelection.js";
 import type { CubeCameraReflectionFaceRenderer, Renderer, RenderItem, RenderSource, RendererView, TextureBinding } from "@aura3d/rendering";
 import { CubeCameraReflectionCapture, Geometry, GlassRefractionCapture, PlanarReflectionCapture, TexturedUnlitMaterial, createReflectionProbe, runtimeQualityDeviceStateFor } from "@aura3d/rendering";
 import type { AuraCameraSpec, AuraRuntimeNodeRegistry, AuraSceneSnapshot } from "../nodes/types.js";
@@ -400,6 +401,10 @@ export function createProductionParitySurfaces(
     return finish();
 
     function finish(): RenderSource {
+      const post = typeof source.postprocess === "object" ? source.postprocess : undefined;
+      const pipeline = post?.pipeline as { ssr?: MirrorReflectionOptions } | undefined;
+      const ids = pipeline?.ssr?.mirrorIds;
+      const receivers = new Map<string, number[]>();
       // AD-15: planar mirror capture + reflector item appended to the frame.
       for (const node of mirrorNodes) {
         const state = ensureMirror(node);
@@ -448,6 +453,7 @@ export function createProductionParitySurfaces(
             0, 0, node.size[1], 0,
             position[0], position[1], position[2], 1
           ]);
+          if (ids?.includes(mirrorKey(node))) receivers.set(mirrorKey(node), mirrorReceiver(modelMatrix));
           extraItems.push({
             geometry: Geometry.texturedCube(1),
             material: new TexturedUnlitMaterial({
@@ -536,6 +542,9 @@ export function createProductionParitySurfaces(
       const bindings = cubeBindings;
       return withViews({
         ...source,
+        ...(ids && post ? { postprocess: {
+          ...post, pipeline: { ...pipeline, ssr: { ...pipeline?.ssr, mirrorReceivers: [...receivers.values()] } }
+        } } : {}),
         collectRenderItems: () => [
           ...baseItems().map((item) => {
             const ref = item.cubeCameraEnvMap;

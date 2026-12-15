@@ -1,5 +1,6 @@
 import type { TemporalFrameOptions, TemporalHistory } from "./TemporalHistory";
 import { planForwardAttachments, type InspectedView, type ViewAttachment } from "./renderer/ViewResourcePlan";
+import { prepareSsaa, SupersamplingPass } from "./renderer/Supersampling";
 import { clearSsrGuides, hasSsrGuides, isSsrTarget, registerSsrTarget } from "./post/SsrMaterialGuides";
 import type { VelocityCoverage } from "./forward/Velocity";
 import { collectEnvironmentBackground, collectEnvironmentFog, EnvironmentLightingCache } from "./renderer/Background";
@@ -859,6 +860,8 @@ export interface RendererShadowOptions extends ShadowMapOptions {
 }
 
 export interface RendererPostProcessOptions extends RendererPostprocessPlanOptions {
+  /** Average 2^sampleLevel scene renders before postprocessing, at one simulation time. */
+  readonly ssaa?: { readonly sampleLevel?: number };
   readonly targetFormat?: RendererPostprocessTargetFormat;
   readonly sampleCount?: number;
   /**
@@ -1113,6 +1116,7 @@ export class Renderer {
    * `checkFramebufferStatus` — both synchronous GPU operations — so an animating postprocess route
    * paid a full target build-and-teardown every frame.
    */
+  private supersampling?: SupersamplingPass;
   private forwardColorTarget: { readonly target: RenderTarget; readonly key: string } | null = null;
   /** Single-sample HDR/depth/coverage source a 4x native depth-of-field producer resolves into. */
   private nativeDofResolveTarget: { readonly target: RenderTarget; readonly key: string } | null = null;
@@ -2586,6 +2590,17 @@ export class Renderer {
     return this.inspectionHistory.map((entry, index) => withWholeFrameGpu(entry.inspection, timings[index] ?? null));
   }
 
+  private executeSceneSamples(ssaa: ReturnType<typeof prepareSsaa> | undefined, target: RenderTarget | undefined,
+    clearColor: readonly [number, number, number, number], frameHooks: ReturnType<typeof createRendererFrameHooks>): void {
+    if (!ssaa) return this.executeInspectedGraph();
+    if (!target) throw new RenderDeviceError("SSAA requires a scene target", "SSAA_TARGET_INVALID");
+    (this.supersampling ??= new SupersamplingPass(this.device)).execute(ssaa, target, () => {
+      this.device.clear(clearColor);
+      clearSsrGuides(this.device, target);
+      this.device.drawXRDepthOcclusion?.();
+    }, matrix => frameHooks.setRasterViewProjectionMatrix(matrix), () => this.executeInspectedGraph());
+  }
+
   private executeInspectedGraph(): void {
     withRendererQrFlags(this.device, () => this.executeInspectedGraphScoped());
   }
@@ -3219,6 +3234,8 @@ export class Renderer {
     try { this.disposeNativeDrawingPipeline(); }
     catch (error) { this.nativeDrawingLossCleanupFailures.push(error); }
     release(() => this.shadowDepthTarget?.dispose());
+    release(() => this.supersampling?.dispose());
+    this.supersampling = undefined;
     release(() => this.forwardColorTarget?.target.dispose());
     release(() => this.nativeDofResolveTarget?.target.dispose());
     release(() => this.selectiveBloomTarget?.dispose());
@@ -4346,6 +4363,12 @@ export class Renderer {
       this.deferredFrameFallback("native depth of field requires the full forward renderer");
       deferredInFrame = false;
     }
+    const ssaaLevel = routePost?.ssaa || (routePost?.pipeline as PostPipelineOptions | undefined)?.antiAliasing === "ssaa"
+      ? routePost?.ssaa?.sampleLevel ?? 2 : undefined;
+    if (ssaaLevel !== undefined && deferredInFrame) {
+      this.deferredFrameFallback("SSAA requires the full forward renderer");
+      deferredInFrame = false;
+    }
     const nativeDofPlan = this.planNativeDepthOfField(routePost, resolvedCamera, forwardCamera,
       { environmentBackground, environmentFog, advanced: prepareAdvanced, explicitTarget: explicitRenderTarget, deferred: deferredInFrame,
         strictSceneExtras: () => clippingFrame.mayClip || collectGaussianSplatDraws(source).length > 0 }, items);
@@ -4473,7 +4496,7 @@ export class Renderer {
       // Temporal AA owns subpixel coverage. Pre-resolving MSAA before tone
       // mapping gives it nonlinear mixed-coverage colors while velocity remains
       // single-sample, biasing moving silhouettes and filtering them twice.
-      const sampleCount = postprocess.sampleCount ?? (postprocess.taa && postprocess.temporal ? 1 : this.device.kind === "webgpu" && (requiresDepthTexture || this.hasNativePostEffects(postprocess) || webgpuAutoExposureRequested(this.device, postprocess)) ? 1 : 4);
+      const sampleCount = ssaaLevel !== undefined ? 1 : postprocess.sampleCount ?? (postprocess.taa && postprocess.temporal ? 1 : this.device.kind === "webgpu" && (requiresDepthTexture || this.hasNativePostEffects(postprocess) || webgpuAutoExposureRequested(this.device, postprocess)) ? 1 : 4);
       // Reused across frames. It still occupies `ownedTargets[0]`, because the postprocess chain and
       // the diagnostics builder both read the forward target from that slot; the end-of-frame
       // disposal loop skips it via `isReusedTarget` so the reuse is safe.
@@ -4744,6 +4767,14 @@ export class Renderer {
         postprocess = { ...postprocess, ...(postprocess.motionBlur ? {motionBlur: { ...postprocess.motionBlur, temporal }} : {}), ...(postprocess.taa ? {taa: { ...postprocess.taa, temporal }} : {}) };
         this.device.setRenderTarget(ownedTargets[0]!);
       }
+      const ssaa = ssaaLevel === undefined ? undefined
+        : prepareSsaa(ssaaLevel, items, rasterViewProjection ?? identityMat4(), rasterProjection);
+      if (ssaa) {
+        transferBloomWeightReferences(items, ssaa.items, collectedItems.bloomWeightAssignments);
+        items = ssaa.items;
+        rasterViewProjection = ssaa.viewProjection;
+        rasterProjection = ssaa.projection;
+      }
       frameHooks.setRasterViewProjectionMatrix(rasterViewProjection);
       const gaussianSplats = preflightSplats ?? collectGaussianSplatDraws(source);
       if (transmissionRequested && (!this.device.hasDefaultOutputOverride || this.device.hasDefaultOutputOverride())) {
@@ -4976,8 +5007,9 @@ export class Renderer {
       // C-28 (#90): scope the forward-phase CPU submission for frameStats.
       const readyToDraw = !directCanvas || this.preflightDirectCanvas(priorMissCount, clearColor);
       if (readyToDraw) {
-        if (this.frameStatsMonitor) this.frameStatsMonitor.scope("forward", () => this.executeInspectedGraph());
-        else this.executeInspectedGraph();
+        const draw = () => this.executeSceneSamples(ssaa, ownedTargets[0], clearColor, frameHooks);
+        if (this.frameStatsMonitor) this.frameStatsMonitor.scope("forward", draw);
+        else draw();
       }
       // Offscreen routes can also discover pending draws during graph execution.
       const holdOutput = !readyToDraw || (Boolean(directCanvas || postprocess || qrOutput || this.renderingViews) && this.holdOutputOnPendingPrograms(priorMissCount));
@@ -5308,6 +5340,12 @@ export class Renderer {
       this.deferredFrameFallback("native depth of field requires the full forward renderer");
       deferredInFrame = false;
     }
+    const ssaaLevel = routePost?.ssaa || (routePost?.pipeline as PostPipelineOptions | undefined)?.antiAliasing === "ssaa"
+      ? routePost?.ssaa?.sampleLevel ?? 2 : undefined;
+    if (ssaaLevel !== undefined && deferredInFrame) {
+      this.deferredFrameFallback("SSAA requires the full forward renderer");
+      deferredInFrame = false;
+    }
     const nativeDofPlan = this.planNativeDepthOfField(routePost, resolvedCamera, forwardCamera,
       { environmentBackground, environmentFog, advanced: prepareAdvanced, explicitTarget: explicitRenderTarget, deferred: deferredInFrame,
         strictSceneExtras: () => clippingFrame.mayClip || collectGaussianSplatDraws(source).length > 0 }, items);
@@ -5442,7 +5480,7 @@ export class Renderer {
       // Temporal AA owns subpixel coverage. Pre-resolving MSAA before tone
       // mapping gives it nonlinear mixed-coverage colors while velocity remains
       // single-sample, biasing moving silhouettes and filtering them twice.
-      const sampleCount = postprocess.sampleCount ?? (postprocess.taa && postprocess.temporal ? 1 : this.device.kind === "webgpu" && (requiresDepthTexture || this.hasNativePostEffects(postprocess) || webgpuAutoExposureRequested(this.device, postprocess)) ? 1 : 4);
+      const sampleCount = ssaaLevel !== undefined ? 1 : postprocess.sampleCount ?? (postprocess.taa && postprocess.temporal ? 1 : this.device.kind === "webgpu" && (requiresDepthTexture || this.hasNativePostEffects(postprocess) || webgpuAutoExposureRequested(this.device, postprocess)) ? 1 : 4);
       // Reused across frames. It still occupies `ownedTargets[0]`, because the postprocess chain and
       // the diagnostics builder both read the forward target from that slot; the end-of-frame
       // disposal loop skips it via `isReusedTarget` so the reuse is safe.
@@ -5666,6 +5704,14 @@ export class Renderer {
         items = temporal.renderItems;
         postprocess = { ...postprocess, ...(postprocess.motionBlur ? {motionBlur: { ...postprocess.motionBlur, temporal }} : {}), ...(postprocess.taa ? {taa: { ...postprocess.taa, temporal }} : {}) };
         this.device.setRenderTarget(ownedTargets[0]!);
+      }
+      const ssaa = ssaaLevel === undefined ? undefined
+        : prepareSsaa(ssaaLevel, items, rasterViewProjection ?? identityMat4(), rasterProjection);
+      if (ssaa) {
+        transferBloomWeightReferences(items, ssaa.items, collectedItems.bloomWeightAssignments);
+        items = ssaa.items;
+        rasterViewProjection = ssaa.viewProjection;
+        rasterProjection = ssaa.projection;
       }
       frameHooks.setRasterViewProjectionMatrix(rasterViewProjection);
       const gaussianSplats = preflightSplats ?? collectGaussianSplatDraws(source);
@@ -5895,8 +5941,9 @@ export class Renderer {
       // C-28 (#90): scope the forward-phase CPU submission for frameStats.
       const readyToDraw = !directCanvas || this.preflightDirectCanvas(priorMissCount, clearColor);
       if (readyToDraw) {
-        if (this.frameStatsMonitor) this.frameStatsMonitor.scope("forward", () => this.executeInspectedGraph());
-        else this.executeInspectedGraph();
+        const draw = () => this.executeSceneSamples(ssaa, ownedTargets[0], clearColor, frameHooks);
+        if (this.frameStatsMonitor) this.frameStatsMonitor.scope("forward", draw);
+        else draw();
       }
       const holdOutput = !readyToDraw || (Boolean(directCanvas || postprocess || qrOutput || this.renderingViews) && this.holdOutputOnPendingPrograms(priorMissCount));
       if (!holdOutput && nativeDofFrame) {
@@ -6583,6 +6630,8 @@ export class Renderer {
     this.animationLoop = null;
     release(() => this.shadowDepthTarget?.dispose());
     this.shadowDepthTarget = null;
+    release(() => this.supersampling?.dispose());
+    this.supersampling = undefined;
     release(() => this.forwardColorTarget?.target.dispose());
     this.forwardColorTarget = null;
     release(() => this.nativeDofResolveTarget?.target.dispose());
@@ -7520,7 +7569,8 @@ function createFrameClippingSnapshot(source: RenderSource | Iterable<RenderItem>
     const global = snapshot(item.globalClipping ?? sourceGlobal, "global");
     const material = snapshot(materialFor?.call(options, item) ?? item.materialClipping
       ?? (base as (typeof base & { readonly clipping?: ClippingGroupInput }))?.clipping, "material");
-    if (!global && !material && planeLimit === undefined) { items.set(item, item); return item; }
+    const nodeLine = base?.shaderKey === DEFAULT_SCREEN_SPACE_LINE_SHADER_NAME && base.getParameter("u_lineTime") !== undefined;
+    if (!nodeLine && !global && !material && planeLimit === undefined) { items.set(item, item); return item; }
     // Validate the stricter scene budget before either forward or shadow
     // submits; shadow can safely use the same snapshots with its default cap.
     const binding = createClippingBinding({ global, material, backend: device.kind, pass: "forward",
@@ -7530,7 +7580,7 @@ function createFrameClippingSnapshot(source: RenderSource | Iterable<RenderItem>
     // Clipped camera-facing geometry records the raster camera that expanded
     // it, so depth and shadow passes reproduce the same clipped shape.
     const rasterView = cameraViewMatrix ?? (cameraProjectionMatrix ? identityMat4() : undefined);
-    const cameraFacing = binding.groups.length > 0 && rasterView && cameraProjectionMatrix
+    const cameraFacing = (nodeLine || binding.groups.length > 0) && rasterView && cameraProjectionMatrix
       && (base?.shaderKey === DEFAULT_SCREEN_SPACE_LINE_SHADER_NAME || item.material?.getParameter("u_spriteMode") === 1);
     const fields = { ...item, ...(global ? { globalClipping: global } : {}), ...(material ? { materialClipping: material } : {}),
       ...(cameraFacing ? { clippingRasterCamera: Object.freeze({ viewMatrix: Float32Array.from(rasterView!), projectionMatrix: Float32Array.from(cameraProjectionMatrix!) }) } : {}) };

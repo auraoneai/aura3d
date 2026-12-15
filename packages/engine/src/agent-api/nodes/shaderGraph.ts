@@ -1,3 +1,4 @@
+import { primitiveGraphMaterial } from "./primitiveGraph.js";
 /**
  * Serializable Aura3D shader graphs and the bridge to node materials.
  * GPU objects and live uniform values are deliberately kept outside the graph
@@ -244,6 +245,7 @@ const TSL_OP: Partial<Record<TslOpName, ShaderGraphNode["op"]>> = {
 /** TSL built-ins that map onto a graph input of the same meaning. */
 const GRAPH_INPUT_BUILTINS: ReadonlySet<string> = new Set(["positionLocal", "positionWorld", "normalLocal", "normalWorld", "uv", "uv1", "time", "cameraPosition"]);
 const LEGACY_OUTPUTS: readonly [keyof TslMaterialNodeOptions, ShaderGraphMaterialOutput][] = [
+  ["pointSizeNode", "pointSize"], ["spriteRotationNode", "spriteRotation"], ["shadowVisibilityNode", "shadowVisibility"],
   ["colorNode", "color"], ["normalNode", "normal"], ["roughnessNode", "roughness"],
   ["metalnessNode", "metalness"], ["emissiveNode", "emissive"], ["opacityNode", "opacity"], ["positionNode", "position"]
 ];
@@ -280,18 +282,18 @@ export function migrateTslShaderGraph(options: TslMaterialNodeOptions): LegacySh
   }
 }
 
-function migrateTslTree(options: TslMaterialNodeOptions): LegacyShaderGraphMigration {
+function createTslConverter(prefix = "node", bindings?: ReadonlyMap<TslNode, string>) {
   const nodes: ShaderGraphNode[] = [];
   const resources: ShaderGraphResource[] = [];
   const uniforms: Record<string, unknown> = Object.create(null) as Record<string, unknown>;
-  const memo = new Map<TslNode, string>();
+  const memo = new Map<TslNode, string>(bindings);
   const active = new Set<TslNode>();
   const resourceNames = new Set<string>();
   let nextNode = 0;
   let nextUniform = 0;
   let nextTexture = 0;
   const insert = (node: Omit<ShaderGraphNode, "id">): string => {
-    const id = `node${nextNode++}`;
+    const id = `${prefix}${nextNode++}`;
     nodes.push({ id, ...node });
     return id;
   };
@@ -377,6 +379,37 @@ function migrateTslTree(options: TslMaterialNodeOptions): LegacyShaderGraphMigra
       return id;
     } finally { active.delete(node); }
   };
+  return { convert, nodes, resources, uniforms };
+}
+
+/**
+ * Convert one TSL expression into nodes for a material or compute graph. Bind a TSL leaf to an existing
+ * graph node id (e.g. a storage load), then use result.id in outputs or store statements. Validate the
+ * assembled document with shaderGraph.compile, which checks external ids, types and stage restrictions.
+ */
+function fromTslExpression(input: TslInput, options: { prefix?: string; bindings?: ReadonlyMap<TslNode, string> } = {}) {
+  if (!options || typeof options !== "object" || Array.isArray(options) ||
+      Object.keys(options).some((key) => key !== "prefix" && key !== "bindings")) {
+    return graphFailure("invalid-graph", "fromTslExpression accepts prefix and bindings only");
+  }
+  if (options.prefix !== undefined && (typeof options.prefix !== "string" || !/^[A-Za-z_]\w*$/.test(options.prefix))) {
+    return graphFailure("invalid-graph", "expression prefix must be an identifier");
+  }
+  if (options.bindings !== undefined) {
+    if (!(options.bindings instanceof Map)) return graphFailure("invalid-graph", "expression bindings must be a Map");
+    for (const [node, id] of options.bindings) {
+      if (!(node instanceof TslNode) || typeof id !== "string" || !id) {
+        return graphFailure("invalid-graph", "expression bindings must map TSL nodes to graph ids");
+      }
+    }
+  }
+  const { convert, nodes, resources, uniforms } = createTslConverter(options.prefix, options.bindings);
+  const id = convert(toNode(input));
+  return { id, nodes, resources, uniforms };
+}
+
+function migrateTslTree(options: TslMaterialNodeOptions): LegacyShaderGraphMigration {
+  const { convert, nodes, resources, uniforms } = createTslConverter();
   const outputs: Partial<Record<ShaderGraphMaterialOutput, string>> = {};
   for (const [key, channel] of LEGACY_OUTPUTS) {
     const input = options[key];
@@ -591,6 +624,10 @@ export function shaderGraphMaterial(options: ShaderGraphMaterialOptions): AuraMa
       : type;
   }
   for (const name of Object.keys(values)) if (!declared.has(name)) return graphFailure("unknown-resource", `no graph resource named ${name}`);
+  const outputs = options.graph.outputs;
+  if (outputs?.pointSize || outputs?.spriteRotation || outputs?.shadowVisibility) {
+    return primitiveGraphMaterial(options, uniforms, uniformAliases, glsl, wgsl);
+  }
   const graphBuiltins = new Set(wgsl.material?.builtins ?? []);
   const attributes = ["a_position"];
   if (wgsl.material?.requiresLighting || graphBuiltins.has("normalLocal") || graphBuiltins.has("normalWorld")) attributes.push("a_normal");
@@ -883,6 +920,7 @@ export const shaderGraph = {
    * ```
    */
   fromTsl: migrateTslShaderGraph,
+  fromTslExpression,
   /**
    * Compile a material graph and bind values to its resources, returning a material spec for a scene
    * node's `material`. Throws a `ShaderGraphError` for a compute graph or an invalid graph. Same function

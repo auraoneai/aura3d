@@ -26,7 +26,7 @@ import type { AuraQualityTier, AuraQualityTierSettings } from "../contracts/qual
 import type { PostPipelineOptions } from "../contracts/post";
 
 /** Authored `effects.antiAlias` mode union — mirror of engine contracts/post.ts `AuraAntiAliasMode`. */
-export type PostAntiAliasAuthoredMode = "auto" | "msaa" | "taa" | "smaa" | "fxaa" | "off";
+export type PostAntiAliasAuthoredMode = "auto" | "msaa" | "taa" | "smaa" | "ssaa" | "fxaa" | "off";
 
 export interface PostAntiAliasInput {
   readonly settings: AuraQualityTierSettings;
@@ -66,6 +66,7 @@ export function resolvePostAntiAlias(input: PostAntiAliasInput): PostAntiAliasRe
   // scenes qualify trivially (moving === 0).
   const taaAllowed = velocity.movingWithHistory >= velocity.moving;
 
+  if (authored === "ssaa") return { mode: "ssaa", sampleCount: 1 };
   if (authored === "off") return { mode: "off", sampleCount: 1 };
   if (authored === "fxaa") {
     // E4: FXAA is a no-MSAA-tier opt-in, not a downgrade switch. When the

@@ -25,8 +25,8 @@
  * layout strips unreferenced bindings and invalidates the bind group).
  */
 
-/** Byte size of `SsrTraceUniforms` (two mat4 + 12 scalars, 16-byte aligned). */
-export const SSR_TRACE_UNIFORM_BYTES = 176;
+/** Byte size of `SsrTraceUniforms` (three mat4, 16 scalars, 16 pairs of vec4). */
+export const SSR_TRACE_UNIFORM_BYTES = 768;
 
 function traceShader(guided: boolean): string {
   return /* wgsl */ `
@@ -44,6 +44,12 @@ struct SsrTraceUniforms {
   clearDepth: f32,
   _pad0: f32,
   _pad1: f32,
+  falloff: f32,
+  fresnelEnabled: f32,
+  receiverCount: f32,
+  _pad2: f32,
+  inverseView: mat4x4f,
+  receivers: array<vec4f, 32>,
 };
 
 @group(0) @binding(0) var<uniform> u_ssr: SsrTraceUniforms;
@@ -74,7 +80,7 @@ fn viewPosition(uv: vec2<f32>, z: f32) -> vec3<f32> {
   if (u_ssr.ortho > 0.5) {
     return vec3<f32>((ndc.x - m[3][0]) / m[0][0], (ndc.y - m[3][1]) / m[1][1], -z);
   }
-  return vec3<f32>(ndc.x * z / m[0][0], ndc.y * z / m[1][1], -z);
+  return vec3<f32>((ndc.x + m[2][0]) * z / m[0][0], (ndc.y + m[2][1]) * z / m[1][1], -z);
 }
 
 fn projectToUv(viewPos: vec3<f32>) -> vec2<f32> {
@@ -89,11 +95,21 @@ fn fs_ssr_trace(@builtin(position) fragCoord: vec4<f32>) -> @location(0) vec4<f3
   // The full-res pixel under this half-res texel, and its +x / +y neighbours, at exact pixel centres: the GLSL
   // gl_FragCoord / halfSize lands on a pixel boundary, and the nearest-pixel lookup then picks either side by
   // rounding, which flips the reconstructed normal on whole rows (the trace dropped those rows: horizontal stripes).
-  let pixel = min(floor(fragCoord.xy * 2.0), u_ssr.size - vec2f(1.0));
+  let pixel = select(min(floor(fragCoord.xy * 2.0), u_ssr.size - vec2f(1.0)), floor(fragCoord.xy), u_ssr.receiverCount >= 0.0);
   let uv = (pixel + vec2<f32>(0.5)) / u_ssr.size;
   let z = linearDepthAt(uv);
   if (z <= 0.0 || z >= u_ssr.far * 0.999) { return vec4<f32>(0.0); }
   let p = viewPosition(uv, z);
+  if (u_ssr.receiverCount >= 0.0) {
+    let world = (u_ssr.inverseView * vec4f(p, 1.0)).xyz;
+    var selected = false;
+    for (var i = 0; i < i32(u_ssr.receiverCount); i++) {
+      let receiver = u_ssr.receivers[2 * i];
+      let delta = abs(world - receiver.xyz);
+      selected = selected || (delta.x <= receiver.w && delta.z <= u_ssr.receivers[2 * i + 1].x && delta.y <= max(0.001, z * 0.0005));
+    }
+    if (!selected) { return vec4f(0.0); }
+  }
   let uvxPos = (pixel + vec2<f32>(1.5, 0.5)) / u_ssr.size;
   let uvxNeg = (pixel + vec2<f32>(-0.5, 0.5)) / u_ssr.size;
   let uvyPos = (pixel + vec2<f32>(0.5, 1.5)) / u_ssr.size;
@@ -180,9 +196,10 @@ fn fs_ssr_trace(@builtin(position) fragCoord: vec4<f32>) -> @location(0) vec4<f3
 
   let edge = abs(hitUv * 2.0 - 1.0);
   let edgeFade = 1.0 - smoothstep(0.82, 0.99, max(edge.x, edge.y));
-  let distanceFade = (1.0 - travelled) * (1.0 - travelled * 0.65);
+  var distanceFade = 1.0;
+  if (u_ssr.falloff > 0.0) { distanceFade = pow((1.0 - travelled) * (1.0 - travelled * 0.65), u_ssr.falloff); }
   let cosTheta = clamp(dot(-v, n), 0.0, 1.0);
-  let fresnel = mix(f0, vec3f(1.0), pow(1.0 - cosTheta, 5.0));
+  let fresnel = select(vec3f(1.0), mix(f0, vec3f(1.0), pow(1.0 - cosTheta, 5.0)), u_ssr.fresnelEnabled > 0.5);
   let confidence = clamp(edgeFade * distanceFade * facing * roughnessGate, 0.0, 0.85);
   let current = textureSampleLevel(u_color, u_sampler, hitUv, 0.0).rgb;
   let radius = vec2f(roughness * roughness * mix(14.0, 10.0, metallic)) / u_ssr.size;
@@ -204,7 +221,7 @@ export const SSR_GUIDED_TRACE_WGSL = traceShader(true);
 export const SSR_COMPOSITE_WGSL = /* wgsl */ `
 struct SsrCompositeUniforms {
   intensity: f32,
-  _pad0: f32,
+  masked: f32,
   _pad1: f32,
   _pad2: f32,
 };
@@ -218,6 +235,10 @@ struct SsrCompositeUniforms {
 fn fs_ssr_composite(@builtin(position) fragCoord: vec4<f32>) -> @location(0) vec4<f32> {
   let pixel = vec2<i32>(fragCoord.xy);
   let src = textureLoad(u_color, pixel, 0);
+  if (u_composite.masked > 0.5) {
+    let reflection = textureLoad(u_reflection, pixel, 0);
+    return vec4f(src.rgb + reflection.rgb * reflection.a * u_composite.intensity, src.a);
+  }
   let refl = textureSampleLevel(u_reflection, u_sampler, fragCoord.xy / vec2<f32>(textureDimensions(u_color)), 0.0);
   return vec4<f32>(src.rgb + refl.rgb * refl.a * u_composite.intensity, src.a);
 }

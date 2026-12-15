@@ -973,6 +973,7 @@ const DEPTH_PREVIEW_RENDER_OPTIONS: readonly string[] = ["polygonOffset", "color
 
 export function createProductionPrimitiveMaterial(node: AuraPrimitiveNode): PBRMaterial | InstancedPBRMaterial | PortableShaderMaterial | UnlitMaterial | InstancedUnlitMaterial {
   const materialSpec = node.material;
+  if (materialSpec?.primitiveGraph) throw new Error("Point and sprite graph materials require matching native primitives");
   if (materialSpec?.kind === "depth-preview") {
     const extra = Object.keys(materialSpec).find((key) => key !== "kind" && key !== "depthPreview" && !DEPTH_PREVIEW_RENDER_OPTIONS.includes(key));
     if (extra) throw new Error(`DEPTH_PREVIEW_OPTION_UNSUPPORTED: material field '${extra}' is not supported`);

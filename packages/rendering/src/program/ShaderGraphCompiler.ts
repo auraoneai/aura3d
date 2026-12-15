@@ -122,9 +122,10 @@ export type ShaderGraphStatement =
 /**
  * A surface channel a material graph can drive. `color` takes a `vec3` or `vec4`; `normal`, `emissive`
  * and `position` take a `vec3`; `roughness`, `metalness` and `opacity` take an `f32`. `position` is
- * evaluated per vertex, the others per pixel.
+ * evaluated per vertex. Native draw controls `pointSize` and `spriteRotation` use uniform f32
+ * expressions. `shadowVisibility` scales directional shadow opacity in the fragment stage.
  */
-export type ShaderGraphMaterialOutput = "color" | "normal" | "roughness" | "metalness" | "emissive" | "opacity" | "position";
+export type ShaderGraphMaterialOutput = "color" | "normal" | "roughness" | "metalness" | "emissive" | "opacity" | "position" | "pointSize" | "spriteRotation" | "shadowVisibility";
 /**
  * A whole shader graph as plain, serializable data: version 1, the stage it is for, its nodes and
  * resources and, for a material graph, which node feeds each surface channel (`outputs`). It holds no
@@ -264,7 +265,8 @@ const BUILTINS: Readonly<Record<ShaderGraphBuiltin, ShaderGraphValueType>> = {
   time: "f32", cameraPosition: "vec3", viewportUV: "vec2", depth: "f32", globalInvocationId: "uvec3", localInvocationId: "uvec3", workgroupId: "uvec3"
 };
 const OUTPUTS: Readonly<Record<ShaderGraphMaterialOutput, readonly ShaderGraphValueType[]>> = {
-  color: ["vec3", "vec4"], normal: ["vec3"], roughness: ["f32"], metalness: ["f32"], emissive: ["vec3"], opacity: ["f32"], position: ["vec3"]
+  color: ["vec3", "vec4"], normal: ["vec3"], roughness: ["f32"], metalness: ["f32"], emissive: ["vec3"], opacity: ["f32"], position: ["vec3"],
+  pointSize: ["f32"], spriteRotation: ["f32"], shadowVisibility: ["f32"]
 };
 const ARITY: Readonly<Record<ShaderGraphOperation, number | "construct" | "dynamic">> = {
   constant: 0, input: 0, uniform: 0, local: 0, output: 0, construct: "construct", swizzle: 1, textureSample: 1, storageLoad: 1, textureLoad: 1,
@@ -287,7 +289,7 @@ const usesSampler = (kind: ShaderGraphResource["kind"]): boolean => kind === "te
 const isFloatStorageTexture = (resource: ShaderGraphResource): boolean => resource.kind === "storage-texture" && ["rgba8unorm", "rgba16float", "rgba32float", "r32float"].includes(resource.format ?? "");
 
 type MaterialGraphStage = "vertex" | "fragment";
-const materialOutputStage = (output: ShaderGraphMaterialOutput): MaterialGraphStage => output === "position" ? "vertex" : "fragment";
+const materialOutputStage = (output: ShaderGraphMaterialOutput): MaterialGraphStage => output === "position" || output === "pointSize" || output === "spriteRotation" ? "vertex" : "fragment";
 const MATERIAL_STATEMENT_LIMIT = 512;
 const MATERIAL_NESTING_LIMIT = 32;
 const MATERIAL_EXECUTION_LIMIT = 4096;
@@ -989,6 +991,21 @@ function validateShaderGraphScope(graph: ShaderGraphDocument, target?: ShaderGra
     if (node.op === "local") add("invalid-scope", `loop index ${String(node.name)} is not in scope`, node.id);
     if (node.op === "output") add("invalid-scope", `output ${String(node.name)} cannot be read in an output initializer`, node.id);
   });
+  const topology = (["pointSize", "spriteRotation", "shadowVisibility"] as const).filter(key => outputValues[key] !== undefined);
+  if (topology.length) {
+    const control = topology[0]!;
+    for (const key of Object.keys(outputValues)) {
+      if (key !== control && key !== "color" && key !== "opacity") add("invalid-output", `${control} is incompatible with ${key}`);
+    }
+    if (graph.statements?.length) add("invalid-stage", `${control} requires expression outputs`);
+    for (const id of Object.values(outputValues)) if (typeof id === "string") reachable(id, node => {
+      if (node.op === "input" && node.name !== "time") add("invalid-stage", `${node.name} is unavailable for ${control}`, node.id);
+      if (["dFdx", "dFdy", "call", "noise", "storageLoad", "textureLoad", "textureSample", "arrayIndex", "structField", "structConstruct"].includes(node.op)) {
+        add("invalid-stage", `${node.op} is unavailable for ${control}`, node.id);
+      }
+      if (!isFloat(node.type) && node.type !== "bool") add("invalid-type", `${control} requires float or boolean expressions`, node.id);
+    });
+  }
   if (outputValues.position) reachable(outputValues.position, (node) => {
     if (node.op === "input" && FRAGMENT_ONLY.has(node.name as ShaderGraphBuiltin)) add("invalid-stage", `${node.name} is unavailable in the vertex stage`, node.id);
     if (DERIVATIVES.has(node.op)) add("invalid-stage", `${node.op} is unavailable in the vertex stage`, node.id);
@@ -2622,8 +2639,8 @@ export function compileShaderGraph(graph: ShaderGraphDocument, target: ShaderGra
     for (const id of ids) visit(id);
     return found;
   };
-  const positionRoots = [...outputEntries.filter(([channel]) => channel === "position").map(([, id]) => id), ...materialStatementRoots(vertexFlow)];
-  const fragmentRoots = [...outputEntries.filter(([channel]) => channel !== "position").map(([, id]) => id), ...materialStatementRoots(fragmentFlow)];
+  const positionRoots = [...outputEntries.filter(([channel]) => materialOutputStage(channel) === "vertex").map(([, id]) => id), ...materialStatementRoots(vertexFlow)];
+  const fragmentRoots = [...outputEntries.filter(([channel]) => materialOutputStage(channel) === "fragment").map(([, id]) => id), ...materialStatementRoots(fragmentFlow)];
   const positionUsed = collectBuiltins(positionRoots);
   const fragmentUsed = collectBuiltins(fragmentRoots);
   const alphaRoots = alphaEnabled
@@ -2657,8 +2674,8 @@ export function compileShaderGraph(graph: ShaderGraphDocument, target: ShaderGra
   const requiresLighting = outputs.normal !== undefined || outputs.roughness !== undefined || outputs.metalness !== undefined;
   const outputTypes = Object.fromEntries(outputEntries.map(([channel, id]) => [channel, nodes.get(id)!.type]));
   const material = {
-    vertex: { statements: vertexStatements, outputs: outputs.position === undefined ? {} : { position: outputs.position }, ...(graphDeclarations.length ? { declarations: graphDeclarations } : {}) },
-    fragment: { statements: fragmentStatements, outputs: Object.fromEntries(Object.entries(outputs).filter(([key]) => key !== "position")), ...(graphDeclarations.length ? { declarations: graphDeclarations } : {}) },
+    vertex: { statements: vertexStatements, outputs: Object.fromEntries(outputEntries.filter(([key]) => materialOutputStage(key) === "vertex").map(([key]) => [key, outputs[key]!])), ...(graphDeclarations.length ? { declarations: graphDeclarations } : {}) },
+    fragment: { statements: fragmentStatements, outputs: Object.fromEntries(Object.entries(outputs).filter(([key]) => materialOutputStage(key as ShaderGraphMaterialOutput) === "fragment")), ...(graphDeclarations.length ? { declarations: graphDeclarations } : {}) },
     outputTypes, varyings, builtins: [...new Set([...positionUsed, ...fragmentUsed])].sort(), requiresLighting,
     ...(alphaEnabled ? { alphaTest: graph.alphaTest } : {})
   };

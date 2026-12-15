@@ -491,6 +491,8 @@ export type {
 } from "./EnvironmentMapResources";
 export { auraWrapMode, DEFAULT_SAMPLER_ANISOTROPY, resolveSamplerAnisotropy, SAMPLER_ANISOTROPY_STEPS, Sampler, threeToMagFilter, threeToMinFilter, threeToWrapMode } from "./Sampler";
 export type { SamplerAnisotropyRequest, SamplerAnisotropyResolution, SamplerDescriptor, TextureAddressMode, TextureFilter, TextureMagFilter, TextureMinFilter } from "./Sampler";
+export { UniformsGroup, UniformsLib } from "./UniformsGroup";
+export type { UniformGroupField, UniformGroupValue } from "./UniformsGroup";
 export { UniformLayout } from "./UniformLayout";
 export type { UniformFieldDescriptor, UniformFieldLayout, UniformFieldType } from "./UniformLayout";
 export { isTextureBinding, TextureBinding } from "./TextureBinding";
@@ -1515,3 +1517,4 @@ export { isWebGL2Available, isWebGPUAvailable, requestWebGPUAvailability, getWeb
 // r187 parity (s11): be told about shader failures (three's renderer.debug.onShaderError).
 export { onShaderFailure } from "./ShaderFailures";
 export type { ShaderFailureListener } from "./ShaderFailures";
+export { TileShadowNode, TileShadowNodeHelper, type TileShadowAtlas, type TileShadowGraph, type TileShadowKey } from "./shadows/TileShadowNode";

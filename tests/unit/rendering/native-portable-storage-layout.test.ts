@@ -137,3 +137,51 @@ describe("portable WebGPU textures with native storage groups", () => {
     f.device.endFrame(); f.device.dispose(); f.sampled.dispose();
   });
 });
+
+it("binds shared portable fog and light buffers as a second WebGPU group", async () => {
+  const { UniformsLib } = await import("../../../packages/rendering/src/UniformsGroup");
+  const { PortableShaderMaterial } = await import("../../../packages/rendering/src/PortableShaderMaterial");
+  const f = await fixture();
+  const shaderLibrary = new ShaderLibrary();
+  const fog = UniformsLib.fog.create();
+  const lights = UniformsLib.lights.create();
+  const material = new PortableShaderMaterial({
+    shaderLibrary, name: "shared-fog-lights", uniformGroups: [fog, lights],
+    sources: {
+      glsl: {
+        vertex: `#version 300 es
+layout(location = 0) in vec3 a_position;
+uniform mat4 u_modelViewProjection;
+void main() { gl_Position = u_modelViewProjection * vec4(a_position, 1.0); }`,
+        fragment: `#version 300 es
+precision highp float;
+out vec4 outColor;
+void main() { outColor = vec4(fog.color + lights.sunColor, 1.0); }`
+      },
+      wgsl: {
+        vertex: `/* @aura3d-bindings */
+@vertex fn vs_main(@location(0) pos: vec3<f32>) -> @builtin(position) vec4<f32> {
+  return aura.u_modelViewProjection * vec4<f32>(pos, 1.0);
+}`,
+        fragment: `/* @aura3d-bindings */
+@fragment fn fs_main() -> @location(0) vec4<f32> { return vec4<f32>(fog.color + lights.sunColor, 1.0); }`
+      }
+    }
+  });
+  const shader = ShaderModule.fromLibrary(shaderLibrary, material.shaderKey).compile(f.device);
+  const vertexBuffer = f.device.createBuffer("vertex", 36);
+  const uniforms = new Map([["u_modelViewProjection", new Float32Array(16)]]);
+  try {
+    fog.bind(f.device, 0);
+    lights.bind(f.device, 1);
+    f.device.draw({ topology: "triangles", vertexBuffer, vertexFormat: VertexFormat.P3, vertexCount: 3, shader, uniforms });
+    expect(f.layouts[1]?.entries).toEqual([0,1].map(binding => ({ binding, visibility: 3, buffer: { type: "uniform" } })));
+    expect(f.setGroups).toEqual([0,1]);
+    expect(f.groups.find(group => group.label?.endsWith("-shared-uniforms"))?.entries).toMatchObject([
+      { binding: 0, resource: { buffer: { size: fog.definition.webgpu.byteLength } } },
+      { binding: 1, resource: { buffer: { size: lights.definition.webgpu.byteLength } } }
+    ]);
+  } finally {
+    material.dispose(); f.device.endFrame(); f.device.dispose(); f.sampled.dispose(); f.storage.dispose();
+  }
+});

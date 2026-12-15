@@ -1,3 +1,4 @@
+import { compilePrimitiveControl } from "../nodes/primitiveGraph.js";
 // threejs-parity lane L6 (docs/workflows/threejs-parity-gaps.md §5.6):
 // C-36 node handlers for `kind: "line" | "points" | "sprite"` (SG-06/07/08,
 // AD-08, SC-03). Handlers replace the `parityPending` table defaults — the
@@ -243,6 +244,7 @@ function canvasDpr(ctx: SceneCompileContext): number {
 }
 
 interface ParityRecord {
+  graphControl?: ReturnType<typeof compilePrimitiveControl>;
   readonly geometry: Geometry;
   material: UnlitMaterial | ScreenSpaceLineMaterial;
   readonly kind: "line" | "fat" | "points" | "sprite";
@@ -500,14 +502,20 @@ function runtimeIdOf(node: { readonly runtime?: { readonly id?: string }; readon
 
 const lineRecords = new WeakMap<object, ParityRecord>();
 
+function lineGraphBlends(node: AuraLineNode): boolean {
+  return node.nodes !== undefined && node.nodes.alphaTest === undefined &&
+    (node.nodes.opacityNode !== undefined || node.nodes.fragmentNode?.type === "vec4");
+}
+
 function lineMaterial(node: AuraLineNode, ctx: SceneCompileContext, segmentsList: readonly LineSegment[], label: string): UnlitMaterial | ScreenSpaceLineMaterial {
   const dashed = node.dashed === true || (node.dashSize ?? 0) > 0;
   const width = expandedLineWidth(node);
   const rgba = materialRgba(node.material, [1, 1, 1, 1]);
   const hasColorAlpha = segmentsList.some((segment) => (segment.startColor?.[3] ?? 1) < 1 || (segment.endColor?.[3] ?? 1) < 1);
-  const renderState = overlayRenderState(node.material, transparentRenderState(node.material, hasColorAlpha || rgba[3] < 1));
-  if (width !== undefined || dashed) {
+  const renderState = overlayRenderState(node.material, transparentRenderState(node.material, lineGraphBlends(node) || hasColorAlpha || rgba[3] < 1));
+  if (width !== undefined || dashed || node.nodes) {
     return new ScreenSpaceLineMaterial({
+      ...(node.nodes ? { nodes: node.nodes } : {}),
       name: `${label}.fat`, color: rgba, width: width ?? 1,
       worldUnits: node.worldUnits === true,
       resolution: [Math.max(1, mountCanvas(ctx).width ?? 1), Math.max(1, mountCanvas(ctx).height ?? 1)],
@@ -580,11 +588,11 @@ function compileLineRecord(node: AuraLineNode, ctx: SceneCompileContext, initial
   validateLineDashOptions(style, label);
   validateLineStrokeOptions(style, label);
   const dashed = style.dashed === true || (style.dashSize ?? 0) > 0;
-  if (node.controls && (node.line !== "segments" || expandedLineWidth(style) !== undefined || dashed ||
+  if (node.controls && (node.nodes || node.line !== "segments" || expandedLineWidth(style) !== undefined || dashed ||
     normalizeLinePositions(node.controls, 2, label).length !== data.positions.length)) {
     throw new Error("lines.conditional requires thin segment pairs with matching control points");
   }
-  if (expandedLineWidth(style) !== undefined || dashed) {
+  if (expandedLineWidth(style) !== undefined || dashed || style.nodes) {
     const initialMatrix = modelMatrixFor(node, undefined);
     const geometry = Geometry.screenSpaceLineSegments(withWorldDistances(segmentsList, initialMatrix));
     const record = makeRecord(geometry, lineMaterial(style, ctx, segmentsList, label), "fat", label, segmentsList, initialMatrix);
@@ -685,7 +693,7 @@ export const lineNodeHandler: NodeHandler<{ readonly kind: "line" }> = {
           data.colors ? segments.flatMap((segment) => [segment.startColor!, segment.endColor!]) : undefined
         );
       }
-      const needsBlend = segments.some((segment) => (segment.startColor?.[3] ?? 1) < 1 || (segment.endColor?.[3] ?? 1) < 1) ||
+      const needsBlend = lineGraphBlends(lineNode) || segments.some((segment) => (segment.startColor?.[3] ?? 1) < 1 || (segment.endColor?.[3] ?? 1) < 1) ||
         materialRgba(lineNode.material, [1, 1, 1, 1])[3] < 1 || lineNode.material?.depthTest === false;
       if (needsBlend !== record.material.renderState.blend) {
         const previous = record.material;
@@ -701,6 +709,7 @@ export const lineNodeHandler: NodeHandler<{ readonly kind: "line" }> = {
     if ((record.kind === "line" || record.kind === "fat") && record.geometry.drawRange?.count === 0) return;
     const modelMatrix = modelMatrixFor(lineNode, handle);
     if (record.material instanceof ScreenSpaceLineMaterial) {
+      if (record.material.lineProgram) record.material.setParameter("u_lineTime", _timeSeconds);
       const canvas = mountCanvas(ctx);
       record.material.setResolution(Math.max(1, canvas.width ?? 1), Math.max(1, canvas.height ?? 1), canvasDpr(ctx));
       if (record.lineSegments && (!record.lastDistanceMatrix || modelMatrix.some((value, index) => value !== record.lastDistanceMatrix![index]))) {
@@ -753,6 +762,8 @@ export const pointsNodeHandler: NodeHandler<{ readonly kind: "points" }> = {
   compile(node, ctx, out) {
     assertL6Flag(ctx, "points");
     const n = node as AuraPointsNode;
+    const graph = n.material?.primitiveGraph;
+    const graphControl = graph && compilePrimitiveControl(graph, "points");
     const label = `l6.points.${runtimeIdOf(n)}`;
     // E6-00 P-02: a `points.stream` node mounts an engine-owned typed mirror; its data arrives through the handle.
     // P-01: a Float32Array cloud with typed (or no) colors builds its vertex buffer directly, no per-point objects.
@@ -789,12 +800,16 @@ export const pointsNodeHandler: NodeHandler<{ readonly kind: "points" }> = {
       color: rgba,
       pointSize: n.size ?? 1,
       sizeAttenuation: n.sizeAttenuation !== false,
-      alphaTest: n.alphaTest,
+      alphaTest: n.alphaTest ?? graph?.graph.alphaTest,
       vertexColors: hasColors,
       map: map ? new TextureBinding({ name: "u_pointMap", texture: map }) : undefined,
-      renderState: transparentRenderState(n.material, n.transparent)
+      renderState: graph
+        ? { blend: n.transparent ?? graph.transparent, depthWrite: n.material?.depthWrite ?? !graph.transparent, depthTest: n.material?.depthTest ?? true }
+        : transparentRenderState(n.material, n.transparent)
     });
-    pointsRecords.set(node, makeRecord(geometry, material, "points", label));
+    const record = makeRecord(geometry, material, "points", label);
+    record.graphControl = graphControl;
+    pointsRecords.set(node, record);
     out.feature("vfx.parityLines");
   },
   update(node, handle, ctx, out, _timeSeconds) {
@@ -806,7 +821,10 @@ export const pointsNodeHandler: NodeHandler<{ readonly kind: "points" }> = {
     // must not be applied a second time: it made attenuated points dpr× too large on retina.
     const n = node as AuraPointsNode;
     const attenuated = n.sizeAttenuation !== false;
-    record.material.setParameter("u_pointSize", (n.size ?? 1) * (attenuated ? 1 : canvasDpr(ctx)));
+    const frame = record.graphControl?.(_timeSeconds);
+    if (frame && frame.sizeOrAngle <= 0) return;
+    if (frame) record.material.setParameter("u_baseColor", frame.rgba);
+    record.material.setParameter("u_pointSize", (frame?.sizeOrAngle ?? n.size ?? 1) * (attenuated ? 1 : canvasDpr(ctx)));
     const materialClipping = materialClippingFor(n, handle);
     // A stream draws only its committed prefix; zero points draws nothing (the range is a draw-count change, never a rebuild).
     const streamCount = n.stream ? pointStreamControllerFor(n.stream)?.drawCount : undefined;
@@ -844,32 +862,44 @@ export const spriteNodeHandler: NodeHandler<{ readonly kind: "sprite" }> = {
   compile(node, ctx, out) {
     assertL6Flag(ctx, "sprite");
     const n = node as AuraSpriteNode;
+    const graph = n.material?.primitiveGraph;
+    const rgba = materialRgba(n.material, [1, 1, 1, 1]);
+    const color = n.color !== undefined ? (colorToLinearRgba(n.color).slice(0, 3) as [number, number, number]) : [rgba[0], rgba[1], rgba[2]] as [number, number, number];
+    const graphControl = graph && compilePrimitiveControl(graph, "sprite", color);
     const label = `l6.sprite.${runtimeIdOf(n)}`;
     const geometry = createSpriteQuadGeometry();
     const map = resolveParityMapTexture(n.map, ctx, runtimeIdOf(n), "sprite.map");
-    const rgba = materialRgba(n.material, [1, 1, 1, 1]);
-    const color = n.color !== undefined ? (colorToLinearRgba(n.color).slice(0, 3) as [number, number, number]) : [rgba[0], rgba[1], rgba[2]] as [number, number, number];
     const material = new UnlitMaterial({
       name: label,
       color: [color[0], color[1], color[2], rgba[3]],
       spriteMode: true,
+      alphaTest: graph?.graph.alphaTest,
       spriteCenter: n.center,
       spriteRotation: n.spriteRotation,
       spriteSizeAttenuation: n.sizeAttenuation !== false,
-      renderState: transparentRenderState(n.material, undefined)
+      renderState: graph
+        ? { blend: graph.transparent, depthWrite: n.material?.depthWrite ?? !graph.transparent, depthTest: n.material?.depthTest ?? true }
+        : transparentRenderState(n.material, undefined)
     });
     // Sprite maps ride the standard baseColor slot (USE_BASE_COLOR_MAP,
     // sampled at v_uv) — never the gl_PointCoord point map.
     if (map) {
       material.setParameter("u_baseColorTexture", new TextureBinding({ name: "u_baseColorMap", texture: map }));
     }
-    spriteRecords.set(node, makeRecord(geometry, material, "sprite", label));
+    const record = makeRecord(geometry, material, "sprite", label);
+    record.graphControl = graphControl;
+    spriteRecords.set(node, record);
     out.feature("vfx.parityLines");
   },
   update(node, handle, ctx, out, _timeSeconds) {
     const record = spriteRecords.get(node);
     if (!record) return;
     if (!isVisible(node as AuraSpriteNode, handle)) return;
+    const frame = record.graphControl?.(_timeSeconds);
+    if (frame) {
+      record.material.setParameter("u_spriteRotation", frame.sizeOrAngle);
+      record.material.setParameter("u_baseColor", frame.rgba);
+    }
     const materialClipping = materialClippingFor(node as AuraSpriteNode, handle);
     out.addItems([
       {

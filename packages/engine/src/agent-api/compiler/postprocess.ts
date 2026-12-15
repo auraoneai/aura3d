@@ -1,5 +1,6 @@
 // PR 0b-1 carve-out (CONTRACTS.md §3.2) — verbatim move from agent-api/index.ts; 0 changed logic lines.
 
+import { reflectionFields } from "../ssrSelection.js";
 import type { AuraEffectNode, AuraSceneNode, AuraSceneSnapshot } from "../nodes/types.js";
 import { AuraRuntimeError } from "./errors.js";
 import type { AuraAntiAliasMode, AuraPostPresetId } from "../../contracts/post.js";
@@ -159,7 +160,12 @@ export function createProductionRuntimePostprocess(
   // forward target. Flag-off keeps the legacy "mode ?? fxaa" semantics and
   // the resolution stays null.
   const authoredPostContext = authoredPostContextFor(attach?.canvas);
-  const postFlagOn = authoredPostContext?.flags.post === true;
+  const reflection = authoredSsr ? reflectionFields(authoredSsr) : {};
+  const extendedSsr = Object.keys(reflection).length > 0;
+  if (extendedSsr && authoredPostContext?.compatPost3) {
+    throw new AuraRuntimeError("POST_FIELD_UNSUPPORTED", "SSR mirror selection and attenuation require post v2");
+  }
+  const postFlagOn = authoredPostContext?.flags.post === true || extendedSsr;
   const resolvedTier = resolvePostQualityTier(authoredPostContext?.qualityTier ?? null, attach?.canvas);
   // `postAuthored` carries the authored/default split: a node whose list lacks
   // `mode` counts as `auto` (the factory's `mode ?? "fxaa"` fill is a default,
@@ -176,7 +182,7 @@ export function createProductionRuntimePostprocess(
   // "auto") so the tier's sampleCount reaches the forward target instead of
   // falling through to a renderer-internal default with no diagnostics.
   const runtimeQuality = runtimeQualityStateFor(attach?.canvas);
-  const resolvedAa = postFlagOn
+  const resolvedAa = postFlagOn || authoredAaMode === "ssaa"
     ? resolvePostAntiAlias({
       settings: QUALITY_TIERS[resolvedTier],
       tier: resolvedTier,
@@ -311,12 +317,16 @@ export function createProductionRuntimePostprocess(
     // legacy chain (Phase 3); the honest no-AA frame is reported via the
     // resolution reason in the submitted record.
     ...(resolvedAa ? { sampleCount: resolvedAa.sampleCount } : {}),
+    ...(resolvedAa?.mode === "ssaa" ? { ssaa: { sampleLevel: authoredAntiAlias?.sampleLevel ?? 2 } } : {}),
     // E4: a tier-resolved fxaa (low tier, no authored node) must actually
     // submit its pass; flag-off legacy still requires an authored node.
     ...(fxaaRequested && (authoredAntiAlias || resolvedAa) ? { fxaa: resolvedAa ? { variant: "r185" as const } : {} } : {}),
     ...(authoredSsr ? {
       ssr: {
-        intensity: clampNumber(authoredSsr.intensity ?? 0.9, 0, 2),
+        ...reflection,
+        // A legacy or CPU fallback has no receiver coordinates. Keep it dark
+        // for masked requests. The v2 GL and GPU stages take pipeline.ssr.
+        intensity: reflection.mirrorIds ? 0 : clampNumber(authoredSsr.intensity ?? 0.9, 0, 2),
         maxDistance: clampNumber((authoredSsr as { maxDistance?: number }).maxDistance ?? 18, 0.5, 200),
         ...((authoredSsr as { roughness?: number }).roughness !== undefined
           ? { roughness: clampNumber((authoredSsr as { roughness?: number }).roughness!, 0, 1) }
@@ -463,7 +473,9 @@ export function createProductionRuntimePostprocess(
       colorGradeExposure: typeof authoredColorGrade?.exposure === "number" ? authoredColorGrade.exposure : null,
       antiAliasMode: authoredAntiAlias?.mode ?? null,
       resolvedAntiAlias: resolvedAa
-        ? { mode: resolvedAa.mode, sampleCount: resolvedAa.sampleCount, ...(resolvedAa.reason ? { reason: resolvedAa.reason } : {}) }
+        ? { mode: resolvedAa.mode, sampleCount: resolvedAa.sampleCount,
+          ...(options.ssaa ? { sampleLevel: options.ssaa.sampleLevel } : {}),
+          ...(resolvedAa.reason ? { reason: resolvedAa.reason } : {}) }
         : null,
       depthRange: options.depthRange
         ? { near: options.depthRange.near, far: options.depthRange.far, projection: options.depthRange.projection ?? "perspective" }

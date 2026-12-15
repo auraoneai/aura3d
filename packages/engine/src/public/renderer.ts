@@ -31,6 +31,8 @@ export { colorFromKelvin, radixSort, RadixSortScratch } from "@aura3d/rendering"
 // mutable `#include` registry is `registerShaderChunk(name, glsl, wgsl?)` —
 // distinct from the contract-level `ShaderChunk` object registry in
 // `@aura3d/rendering/contracts` (which stamps name/owner/stage metadata).
+export { UniformsGroup, UniformsLib } from "@aura3d/rendering";
+export type { UniformGroupField, UniformGroupValue } from "@aura3d/rendering";
 export { PortableShaderMaterial, ShaderPreprocessor, registerShaderChunk } from "@aura3d/rendering";
 export type { PortableShaderSources, PortableShaderStagePair, PortableShaderUniform, PortableShaderMaterialOptions } from "@aura3d/rendering";
 export type { RenderTarget, RenderTargetDescriptor } from "@aura3d/rendering";

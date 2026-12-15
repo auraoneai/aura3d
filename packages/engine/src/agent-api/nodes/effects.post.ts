@@ -82,7 +82,7 @@ type BloomBuilderOptions = Omit<AuraEffectNode, "kind" | "effect"> & { readonly 
 
 /**
  * `effects.antiAlias` options. `mode` accepts every anti-aliasing mode the post chain resolves: `fxaa`, `smaa`
- * (morphological, three passes), `taa`, `msaa`, `auto` (the quality tier decides) and `off`. The engine may answer
+ * (morphological, three passes), `ssaa` (2^sampleLevel frozen-time samples), `taa`, `msaa`, `auto` (the quality tier decides) and `off`. The engine may answer
  * with another mode when the requested one cannot run, and reports it in `app.diagnostics().post.antiAlias`.
  *
  * @example
@@ -212,10 +212,19 @@ export const postEffectBuilders = {
       ...(options.softKnee !== undefined ? { softKnee: options.softKnee } : {}),
       ...(options.shoulder !== undefined ? { shoulder: options.shoulder } : {})
     }),
-  ambientOcclusion: (options: Omit<AuraEffectNode, "kind" | "effect"> = {}) =>
+  indirectLight: (options: Pick<AuraEffectNode, "name" | "radius" | "intensity" | "depthCutoff" | "diffuseColor" | "probeColor"> & { mode?: "screen" } = {}) =>
+    new AuraNodeBuilder<AuraEffectNode>({
+      ...options, kind: "effect", effect: "indirect-light", mode: "screen",
+      postAuthored: Object.keys(options)
+    }),
+  ambientOcclusion: (options: Omit<AuraEffectNode, "kind" | "effect" | "mode"> & { mode?: "sao" | "gtao" } = {}) =>
     new AuraNodeBuilder<AuraEffectNode>({
       kind: "effect",
       effect: "ambient-occlusion",
+      ...(options.mode ? { mode: options.mode } : {}),
+      ...(options.mode === "sao" ? {
+        scale: options.scale ?? 1, bias: options.bias ?? 0.002, depthCutoff: options.depthCutoff ?? 0.5
+      } : {}),
       name: options.name ?? "screen space ambient occlusion grounding",
       intensity: options.intensity ?? 0.42,
       radius: options.radius ?? 0.74,
@@ -268,19 +277,24 @@ export const postEffectBuilders = {
    * `off` submits nothing; `taa` uses renderer-owned velocity/history for opaque
    * rigid triangles. Unsupported deforming/transparent geometry emits a named warning.
    */
-  antiAlias: (options: AuraAntiAliasOptions = {}) =>
-    new AuraNodeBuilder<AuraEffectNode>({
+  antiAlias: (options: AuraAntiAliasOptions = {}) => {
+    if (options.sampleLevel !== undefined && (options.mode !== "ssaa" ||
+      !Number.isInteger(options.sampleLevel) || options.sampleLevel < 0 || options.sampleLevel > 5)) {
+      throw new AuraRuntimeError("POST_FIELD_UNSUPPORTED", "sampleLevel requires SSAA and an integer from 0 to 5.");
+    }
+    return new AuraNodeBuilder<AuraEffectNode>({
       kind: "effect",
       effect: "anti-alias",
       name: options.name ?? "anti alias",
-      // The node type lists three modes; the post bridge reads all six (`AuraAntiAliasMode`).
+      ...(options.sampleLevel !== undefined ? { sampleLevel: options.sampleLevel } : {}),
       mode: (options.mode ?? "fxaa") as AuraEffectNode["mode"],
       intensity: options.intensity ?? 1,
       // `postAuthored` — not `mode` — carries the authored/default split: the
       // factory keeps its legacy `mode ?? "fxaa"` fill, so the bridge reads
       // `postAuthored` for "mode actually authored" (absent → `auto`).
       postAuthored: options.postAuthored ?? Object.keys(options).filter((key) => key !== "postAuthored")
-    }),
+    });
+  },
   /**
    * PRD-03 §6.9/§8.12 (Phase 3): display vignette — S10b `DISPLAY_GRADE`.
    * `color` accepts "#rrggbb" or [r,g,b]; the bridge maps to `vignette`.

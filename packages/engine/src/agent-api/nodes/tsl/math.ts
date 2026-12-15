@@ -6,6 +6,7 @@
  */
 
 import { TslNode, constNode, dimOf, isVec, op, tslError, toNode, type TslInput, type TslOpName } from "./ir.js";
+import { proceduralMath } from "./procedural.js";
 
 const unary = (name: TslOpName) => (x: TslInput): TslNode => op(name, x);
 const binary = (name: TslOpName) => (a: TslInput, b: TslInput): TslNode => op(name, a, b);
@@ -50,13 +51,14 @@ export const TSL_MATH_NAMES = [
   "asin", "acos", "atan", "sinh", "cosh", "tanh", "asinh", "acosh", "atanh",
   "exp2", "log2", "inverseSqrt", "trunc", "round", "degrees", "radians", "cbrt", "reciprocal",
   "pow2", "pow3", "pow4", "lengthSq", "difference", "reflect", "refract", "faceForward",
-  "dFdx", "dFdy", "fwidth", "hash", "rand", "noise",
+  "dFdx", "dFdy", "fwidth", "hash", "rand", "noise", "bayer", "curlNoise", "voronoiNoise",
   "bitAnd", "bitOr", "bitXor", "bitNot", "shiftLeft", "shiftRight", "xor", "equals",
   "mixElement", "stepElement", "smoothstepElement",
   "PI", "TWO_PI", "HALF_PI", "EPSILON", "INFINITY"
 ] as const;
 
 export const tslMath = {
+  ...proceduralMath,
   /**
    * Arc sine in radians, for x in -1..1.
    * @example
