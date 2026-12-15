@@ -79,7 +79,6 @@ const presenter = createSiltPresenter(() => sim);
 /** True while a QA hook draws the exact latest step (stepFrames, replay) instead of the interpolated pose. */
 let drawLatest = false;
 let autoplayTimer: ReturnType<typeof setTimeout> | undefined;
-let loadingTimer: ReturnType<typeof setTimeout> | undefined;
 const lifetime = new AbortController();
 let app: AuraApp | undefined;
 let world: World | undefined;
@@ -679,25 +678,38 @@ function wireScreens(): void {
 
 /**
  * The loading screen stays up until the textured materials have swapped in (or LOADING_CAP_MS of wall time passes), so a
- * slow device does not show the untextured first frames as the title. The loop already runs behind it. On the software-GL
+ * slow device does not show the untextured first frames as the title. Only the renderer advances behind it. On the software-GL
  * runner the frame settles about 45 s after mount while one material stays pending for minutes, hence the cap.
  */
 const LOADING_CAP_MS = 45_000;
 // A1: the shared loading-progress helper tracks the textured-material swap (monotonic fraction; no shell or bar element here)
 const loadingProgress = createLoadingProgress();
-function hideLoadingWhenSettled(started: number): void {
-  const rows = (app?.diagnostics() as { renderer?: { runtime?: { texturedMaterials?: readonly { status: string }[] } } } | undefined)?.renderer?.runtime?.texturedMaterials ?? [];
-  const pending = rows.filter((r) => r.status === "pending").length;
-  const elapsed = Date.now() - started;
-  if ((rows.length > 0 && pending === 0) || elapsed > LOADING_CAP_MS) {
-    loadingProgress.done();
-    $("loading").classList.add("hidden");
-    (window as unknown as { __DUNEGLIDE_LOADED_MS__?: number }).__DUNEGLIDE_LOADED_MS__ = Math.round(elapsed);
-    return;
+async function hideLoadingWhenSettled(started: number): Promise<void> {
+  while (app && !lifetime.signal.aborted) {
+    const rows = (app.diagnostics() as { renderer?: { runtime?: { texturedMaterials?: readonly { status: string }[] } } } | undefined)?.renderer?.runtime?.texturedMaterials ?? [];
+    const pending = rows.filter((r) => r.status === "pending").length;
+    const elapsed = Date.now() - started;
+    if ((rows.length > 0 && pending === 0) || elapsed > LOADING_CAP_MS) {
+      loadingProgress.done();
+      $("loading").classList.add("hidden");
+      (window as unknown as { __DUNEGLIDE_LOADED_MS__?: number }).__DUNEGLIDE_LOADED_MS__ = Math.round(elapsed);
+      return;
+    }
+    if (rows.length > 0) loadingProgress.set((rows.length - pending) / rows.length);
+    $("loading-status").textContent = `Painting the valley (${rows.length - pending} of ${rows.length} surfaces)`;
+    // Let texture uploads settle without flying past objectives or consuming the intro rail under the cover.
+    if (!isPageHidden()) app.step(0);
+    if (lifetime.signal.aborted) return;
+    await new Promise<void>((resolve) => {
+      const finish = (): void => {
+        clearTimeout(timer);
+        lifetime.signal.removeEventListener("abort", finish);
+        resolve();
+      };
+      const timer = setTimeout(finish, 250);
+      lifetime.signal.addEventListener("abort", finish, { once: true });
+    });
   }
-  if (rows.length > 0) loadingProgress.set((rows.length - pending) / rows.length);
-  $("loading-status").textContent = `Painting the valley (${rows.length - pending} of ${rows.length} surfaces)`;
-  loadingTimer = setTimeout(() => hideLoadingWhenSettled(started), 250);
 }
 
 const isPageHidden = (): boolean =>
@@ -782,7 +794,6 @@ async function boot(): Promise<void> {
     down.clear();
     pointers.clear();
     clearTimeout(autoplayTimer);
-    clearTimeout(loadingTimer);
     audio.dispose();
     uninstallHooks?.();
     uninstallHooks = undefined;
@@ -801,7 +812,6 @@ async function boot(): Promise<void> {
     addEventListener("resize", () => app?.post?.setPassUniform?.("silt-cel", "u_texel", texel()), { signal: lifetime.signal });
   }
   runtime = world.bind(app, { animate: !config.norig, clearCamera: config.camClear, reducedMotion, onThunder: (delay, strength) => audio.thunder(delay, strength) });
-  ready = true;
   setMode(mode);
   installHooks();
   render(0);
@@ -820,14 +830,16 @@ async function boot(): Promise<void> {
     warmResult = await warmPrograms(app, { environmentTimeoutMs: 20_000, textureTimeoutMs: 30_000, maxFrames: 24 });
     if (lifetime.signal.aborted) return;
   }
+  if (qa) $("loading").classList.add("hidden");
+  else await hideLoadingWhenSettled(Date.now());
+  if (lifetime.signal.aborted) return;
+  lastRenderWallMs = null;
+  ready = true;
   if (isPageHidden()) {
     audio.setHidden(true);
   } else {
     loop.start();
   }
-  // QA pages keep the old behaviour (no wait); players get the settled frame first
-  if (qa) $("loading").classList.add("hidden");
-  else hideLoadingWhenSettled(Date.now());
 }
 
 boot().catch((error) => {
