@@ -668,6 +668,8 @@ function rigParts(piece: string, boxes: readonly LocalBox[], cargoColour: string
 interface VehicleDef { readonly piece: string; readonly variant: number; readonly car: CarKey | null; readonly trafficClass: ProceduralTrafficKey | null; readonly colour: string; readonly idol: string | null }
 
 export interface WorldRuntime {
+  /** The seated driver's bone map must be available before the first warm frame. */
+  readonly driverReady: Promise<void>;
   /** `events` are the sim events of every step since the last frame (camera shake, FOV kicks, cut on recover). */
   update(run: Run, dt: number, time: number, aspect: number, events?: readonly SimEvent[]): void;
   reset(run: Run): void;
@@ -686,6 +688,58 @@ export interface WorldRuntime {
   shot(): ShotFrame | null;
   /** Real-time visual hit-stop time scale (`1` normal, `< 1` during micro-freeze on close-pass/impact; never touches deterministic replay). */
   hitStopScale?(): number;
+}
+
+/**
+ * Prepare the opening chase, first jump and relay while the loading overlay
+ * is opaque. The parked menu camera misses the driver, wheel blur, boost
+ * beams, nearby traffic, particle pass and the relay's transient point light.
+ * Use a separate countdown run so simulation, career and cue logs stay clean.
+ */
+export async function warmOpening(
+  app: Pick<AuraApp, "step" | "precompile" | "effects">,
+  runtime: Pick<WorldRuntime, "driverReady" | "update" | "reset" | "fx">,
+  start: Run,
+  aspect: number,
+  signal: AbortSignal
+): Promise<void> {
+  await runtime.driverReady;
+  if (signal.aborted) return;
+  const { level } = start;
+  const launch = level.lineups[0]?.kicker.s ?? level.ramps[0]?.[0];
+  const gate = level.gates[0];
+  const effects = runtime.fx().kinds.length ? app.effects : undefined;
+  const frame = (pose: Run, time: number): void => {
+    runtime.update(pose, 0, time, aspect);
+    app.step(1 / 60);
+  };
+  try {
+    frame(start, 0);
+    const racing: Run = { ...start, phase: "running", countdown: 0, v: 60 };
+    if (launch !== undefined) {
+      effects?.burst("saltwind-launch", roadPoint(level, launch, 0, 1), { camera: false });
+      frame({ ...racing, s: launch, boosting: true }, 0.25);
+      frame({ ...racing, s: launch + 30, h: 4, grounded: false, boosting: true }, 0.5);
+    }
+    if (gate) {
+      const at = roadPoint(level, gate.s, gate.l, 1);
+      effects?.burst("saltwind-gate", at, { camera: false });
+      effects?.burst("saltwind-land", at, { camera: false });
+      frame({ ...racing, s: gate.s, nextGate: 1 }, 0.75);
+      await app.precompile?.(undefined, { signal });
+      if (signal.aborted) return;
+      frame({ ...racing, s: gate.s + 30, nextGate: 1 }, 1);
+    }
+  } finally {
+    if (!signal.aborted) {
+      effects?.clear();
+      runtime.reset(start);
+      runtime.update(start, 0, 0, aspect);
+      // Particles are cleared immediately. The checkpoint light fades over
+      // 300 ms, so let it finish before the player sees the countdown.
+      if (effects && gate) for (let i = 0; i < 4; i++) app.step(0.1);
+    }
+  }
 }
 
 export interface World {
@@ -1817,9 +1871,10 @@ export function buildWorld(
       const seat = driverSeatFrame();
       const driverAnim = createDriverAnimator();
       let driverRig: HumanoidDriver | null = null;
+      let driverReady = Promise.resolve();
       if (heroDriver && driverNode) {
         driverNode.setVisible(false);
-        void loadIdolHumanoid(heroDriver.url).then((d) => { driverRig = d; }, (e: unknown) => console.warn("[saltwind] driver skeleton", e));
+        driverReady = loadIdolHumanoid(heroDriver.url).then((d) => { driverRig = d; }, (e: unknown) => console.warn("[saltwind] driver skeleton", e));
       }
       let driverSteer = 0;
       let heroBlurLevel = 0;
@@ -1976,6 +2031,7 @@ export function buildWorld(
       const offCentre = row ? 0.55 * look.seaSide : 0;
       const chaseBack = row ? 7.8 : 8.5, eyeDrop = row ? 0.45 : 0, lookLift = row ? -0.65 : 0;
       return {
+        driverReady,
         vehicleInstances: allSlots.length,
         hitStopScale: () => hitStopTimeScale,
         reset: () => {

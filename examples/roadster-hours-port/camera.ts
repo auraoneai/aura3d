@@ -75,7 +75,12 @@ export function createCameraDirector(options: CameraDirectorOptions = {}): Camer
   const frame: CameraFrame = { eyeL: 0, eyeH: 0, lookL: 0, lookH: 0, fovKick: 0, shakeRight: 0, shakeUp: 0, cut: true };
   return {
     get trauma() { return trauma; },
-    cut() { live = false; },
+    cut() {
+      // A new countdown must not inherit shake or FOV kicks from the prior run.
+      live = false;
+      wasBoosting = false;
+      trauma = kick = time = 0;
+    },
     setReducedMotion(on: boolean) { reduced = on; if (on) { trauma = 0; kick = 0; } },
     step(run, events, dt) {
       const wantEyeL = run.l * 0.8;

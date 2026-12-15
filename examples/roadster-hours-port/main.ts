@@ -16,7 +16,7 @@ import { ACTIONS, ACTION_LABELS, InputState, TOUCH_BUTTONS, keyLabel, loadBindin
 import { bestLine, coachLine, createHudWriter, loadResults, nitroLabel, saveResults, speedoArc } from "./hud";
 import { SIM_STEP, createRun, defaultCareer, stepRun, type Career, type MedalResult, type Run, type RunEvent, type RunInput } from "./sim";
 import { createRoadsterPresenter, viewOf } from "./presentation";
-import { buildWorld, type World, type WorldRuntime } from "./world";
+import { buildWorld, warmOpening, type World, type WorldRuntime } from "./world";
 import { lookModeFrom } from "./art/look";
 import { outputFor } from "./art/output";
 import { ROAD_PASS_NAME, autoExposureFor, roadPass, streakFor } from "./art/post";
@@ -411,7 +411,8 @@ function render(dt: number, time: number, live = false): void {
     app.post?.setPassUniform?.(ROAD_PASS_NAME, "u_streak", live ? streakFor(shown.v, run.boosting || run.nitro > 0, reducedMotion) : 0);
     if (!reducedMotion) app.post?.setPassUniform?.(ROAD_PASS_NAME, "u_heatTime", time);
   }
-  app.step(0);
+  // The renderer owns particle and light lifetimes, including relay flashes.
+  app.step(paused || config.manual ? 0 : dt);
   updateHud();
   if (screen === "results" && !config.manual) autoplay.tick(dt);
   // The step that completes the run switches to the results screen; its events (the finish fanfare) still play here.
@@ -626,8 +627,10 @@ window.skybreak = { snapshot };
  */
 async function settle(): Promise<void> {
   readyAt = 0;
-  if (!app) return;
+  if (!app || !runtime) return;
   if ((world?.texturedNodes ?? 0) > 0) $("loading-status").textContent = "Loading models";
+  await warmOpening(app, runtime, createRun(levelIndex, career), canvas.clientWidth / Math.max(1, canvas.clientHeight), lifetime.signal);
+  if (lifetime.signal.aborted) return;
   await warmPrograms(app, { maxFrames: 12, waitForEnvironment: true, environmentTimeoutMs: 2000, waitForTextures: true, textureTimeoutMs: 6000 });
 }
 
