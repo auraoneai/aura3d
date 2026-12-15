@@ -22,8 +22,8 @@
   "requestId": "01a1f55f-2f39-7091-aa25-28a3e1678689",
   "estimatedGenerationUsd": 0.525,
   "rawSha256": "55c17a4896018bcc191d72506ff5640166e13ca9640662ed1eeed6129951206b",
-  "artifactSha256": "9358bab1416189ab937484fab7b9953cc625e202e19ff6a244c4f65714ae841f",
-  "artifactBytes": 10406372,
+  "artifactSha256": "47f99bc784c45500a7e8996d6f3e3c2cc2c65045deffd2770b86730472bff223",
+  "artifactBytes": 10406648,
   "artifact": "marketing/public/models/vesper-gt/coupe.glb",
   "triangles": 145874,
   "vertices": 118267,
@@ -48,7 +48,7 @@
     "Removed generated pseudo lettering at rear, neutralized rear plate pad and badge",
     "Clamped out-of-range glTF specularColorFactor to 1"
   ],
-  "evidence": "Rebuilt offline from the byte-verified original generation with tools/vesper-gt/surfaces.py; two runs produced the same bytes and the recorded attribute, oriented triangle and scene transform hashes. The glossy clearcoat, machined alloy and smoked glass values have not yet been reviewed in a real-GPU render.",
+  "evidence": "Rebuilt offline from the byte-verified original generation with tools/vesper-gt/surfaces.py; two runs produced the same bytes and the recorded attribute, oriented triangle and scene transform hashes. The glossy clearcoat, machined alloy and smoked glass values have not yet been reviewed in a real-GPU render. Aura3D 6.0 uplift: the canopy material gained transmission, volume and IOR extensions (JSON chunk only; geometry and textures byte-identical).",
   "sourceImageRequestId": "01a1f551-ee8a-7bf1-8984-ff75bdae8709",
   "rawArtifact": {
     "download": "https://v3b.fal.media/files/b/0ab32209/twPZLwLi0vF9w9IrzmYOK_model.glb",
@@ -83,7 +83,7 @@
     },
     "nodePackages": "Repository lockfile"
   },
-  "sha256": "9358bab1416189ab937484fab7b9953cc625e202e19ff6a244c4f65714ae841f",
+  "sha256": "47f99bc784c45500a7e8996d6f3e3c2cc2c65045deffd2770b86730472bff223",
   "bytes": 10406372,
   "creator": "AuraOne",
   "model": "coupe.glb",
@@ -98,7 +98,7 @@
       "orientedTriangleMultiset": "96489357dcde5fc76cdfee55b04806a6fe609559e0817a80ad9c2adb21b66d8a",
       "sceneTransforms": "f3852b11316f38336cb565bbc57394cf34bc57a06ca80c3144a323300cb0794f"
     },
-    "method": "Partition oriented triangles by measured spatial region and UV color. Oxblood paint is a dielectric pigment (metal 0, roughness 0.38, default specular) under a full smooth clearcoat (factor 1, roughness 0.05) with no normal texture on base or coat. Wheels are fully metallic machined aluminum (roughness 0.2, normal scale 0.04) on a separate lossless silver reflectance texture that keeps brake recesses dark. Smoked glass is glossy (roughness 0.07, default specular). Compress photographed hardware highlights into a bounded graphite albedo for tires and trim, preserve lamp optics on separate padded atlas islands, and use lossless curated normals only on rim and rubber. Hold mesh attributes, topology, transforms and dimensions invariant.",
+    "method": "Partition oriented triangles by measured spatial region and UV color. Oxblood paint is a dielectric pigment (metal 0, roughness 0.38, default specular) under a full smooth clearcoat (factor 1, roughness 0.05) with no normal texture on base or coat. Wheels are fully metallic machined aluminum (roughness 0.2, normal scale 0.04) on a separate lossless silver reflectance texture that keeps brake recesses dark. Smoked glass is transmissive laminated glazing (KHR_materials_transmission 0.78, KHR_materials_volume thickness 0.012 m with smoke attenuation over 0.03 m, KHR_materials_ior 1.52, roughness 0.05). Compress photographed hardware highlights into a bounded graphite albedo for tires and trim, preserve lamp optics on separate padded atlas islands, and use lossless curated normals only on rim and rubber. Hold mesh attributes, topology, transforms and dimensions invariant.",
     "surfaceTriangles": {
       "Oxblood | clearcoated gloss paint": 38680,
       "Wheel alloy | polished machined aluminum": 43877,

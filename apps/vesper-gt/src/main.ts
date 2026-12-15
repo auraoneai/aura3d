@@ -58,7 +58,7 @@ async function openStudio() {
   const app = createAuraApp(canvas, {
     scene: buildStudio(eye(camera.yaw, camera.pitch, camera.distance, camera.target)),
     renderer: { backend: "webgl2" }, pixelRatio: { max: 1.75 },
-    output: { toneMapping: "aces", exposure: 1.15, dither: true },
+    output: { toneMapping: "aces", exposure: 1.3, dither: true },
     diagnostics: false
   });
   function positionCamera() {

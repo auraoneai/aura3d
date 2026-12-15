@@ -160,7 +160,18 @@ def finish(baseline, lossless_source, destination, read_glb, accessor):
     surfaces["paint"]["pbrMetallicRoughness"]["baseColorFactor"] = [0.59, 0.39, 0.41, 1]
     glazing = surfaces["glass"]["pbrMetallicRoughness"]
     glazing.pop("baseColorTexture")
-    glazing["baseColorFactor"] = [0.0030, 0.0042, 0.0052, 1]
+    glazing["baseColorFactor"] = [0.34, 0.37, 0.40, 1]
+    glazing["roughnessFactor"] = 0.05
+    # Aura3D 6.0: transmissive laminated glazing with a smoked volume (thickness + attenuation).
+    surfaces["glass"]["extensions"] = {
+        "KHR_materials_transmission": {"transmissionFactor": 0.78},
+        "KHR_materials_volume": {
+            "thicknessFactor": 0.012,
+            "attenuationDistance": 0.03,
+            "attenuationColor": [0.3, 0.33, 0.36],
+        },
+        "KHR_materials_ior": {"ior": 1.52},
+    }
     # A fully metallic alloy ignores KHR_materials_specular; only the dielectrics carry it.
     for name, factor in [("rubber", 0.17), ("trim", 0.115)]:
         surfaces[name]["extensions"] = {
@@ -271,7 +282,13 @@ def finish(baseline, lossless_source, destination, read_glb, accessor):
     ]
     doc["textures"] = [{"source": i, "sampler": 0} for i in range(4)]
     doc["materials"] = list(surfaces.values())
-    doc["extensionsUsed"] = ["KHR_materials_clearcoat", "KHR_materials_specular"]
+    doc["extensionsUsed"] = [
+        "KHR_materials_clearcoat",
+        "KHR_materials_specular",
+        "KHR_materials_transmission",
+        "KHR_materials_volume",
+        "KHR_materials_ior",
+    ]
     groups = []
     for i, key in enumerate(surfaces):
         indices = faces[labels == key].astype("<u4").ravel()
