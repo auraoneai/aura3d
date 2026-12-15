@@ -1,3 +1,4 @@
+import { staff, readStaff } from "./waterline.mjs";
 import { box, camera, loaders, measure, relativeError, requireSamples, shot, sunPosition } from "../B03/world.mjs";
 
 export const fixture = {
@@ -56,6 +57,7 @@ export function buildScene(options = {}) {
   const initial = sampleFrame(0, options).transforms;
   const poolEnabled = options.recipe !== "isolation";
   const nodes = [
+    staff(),
     box("seabed", [0,-2.15,0], [128,0.1,128], "#b0a77a"),
     box("shelf", [-4.2,-0.11,-1], [2.8,0.22,9], "#c6b895"),
     box("pool-base", [-5,0.27,-9], [3.4,0.54,4.4], "#947e63"),
@@ -79,10 +81,15 @@ export function buildScene(options = {}) {
     waves: [{ directionDeg: 0, wavelength: 1, steepness: 0.01, speed: 0.25 }] });
   const maskGaps = {
     "shore-foam": "Requires the water shader's shore foam coverage",
-    waterline: "Requires the intersection with the displaced water surface",
     "caustic-centroid": "Requires the isolated caustic contribution on submerged receivers"
   };
   return { id: fixture.id, masks: fixture.masks, maskGaps, nodes, background: "#97c5d2", water, absorption: fixture.absorption, assets: fixture.assets };
+}
+
+export function measureWaterline(state, attachments) {
+  const samples = readStaff(state, attachments, fixture.masks.indexOf("waterline") + 1);
+  const errors = samples.map(({ position: [x,y,z] }) => Math.abs(y - heightAt(x,z,state.time)));
+  return { samples, heightErrorCm: 100 * Math.max(...errors) };
 }
 
 export function controls(state) {
@@ -100,6 +107,10 @@ export function measureGates(observations) {
     const state = sampleFrame(index, { loop: o.loop });
     if (referenceCross < 0 && state.submerged) referenceCross = index;
     if (observedCross < 0 && o.submerged) observedCross = index;
+    if (o.waterline) {
+      const frame = sampleFrame(index, { loop: o.loop, width: o.width, height: o.height });
+      heightErrorCm = Math.max(heightErrorCm, measureWaterline(frame, o.waterline).heightErrorCm);
+    }
     const reference = state.transforms.buoy.position[1];
     if (!Number.isFinite(o.buoyHeight)) nonfinite++;
     else heightErrorCm = Math.max(heightErrorCm, 100 * Math.abs(o.buoyHeight - reference));

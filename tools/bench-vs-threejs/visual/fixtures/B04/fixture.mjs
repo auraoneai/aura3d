@@ -1,3 +1,4 @@
+import { foliageDraws, rootProbes } from "./foliage.mjs";
 import { box, camera, loaders, measure, relativeError, requireSamples, shot, sunPosition } from "../B03/world.mjs";
 
 export const fixture = {
@@ -62,8 +63,7 @@ export function buildScene(options = {}) {
     { kind: "grass", name: "blades", color: "#7c9b3c", transforms: transforms(fixture.blades, false),
       positions: [0,0,0, 0.02,0.28,0, -0.008,0.35,0] }
   ];
-  // Keep both populations in their original batches. A draw ID cannot
-  // distinguish the vertices of a blade or the depth of each tree.
+  // Source populations precede the draw partition used by all three loaders.
   const maskGaps = {
     "grass-tips": "Requires blade-local height within the shared grass draw",
     roots: "Requires blade-local height within the shared grass draw",
@@ -74,11 +74,16 @@ export function buildScene(options = {}) {
     windMps: options.recipe === "isolation" ? 0 : fixture.windMps };
 }
 
+export function buildDrawScene(options = {}) {
+  return foliageDraws(buildScene(options), sampleFrame(0, options).camera, fixture.visibilityM / 2);
+}
+
 export function controls(state, scene) {
+  const probes = rootProbes(scene.nodes[2].transforms, state);
   return {
     viewDepthM: [0,20,40,60,80], transmittance: [0,20,40,60,80].map(transmission),
     windPhaseM: scene.windMps * state.time,
-    roots: scene.nodes[2].transforms.slice(0, 128).map(t => t.position)
+    roots: probes.map(p => p.rest), rootProbes: probes
   };
 }
 
@@ -103,4 +108,4 @@ export function measureGates(observations) {
   return { rootDriftMm, transmittanceError, shadowDiscontinuityPx, lodHoles };
 }
 
-export const { loadAura, loadComparator, loadReference } = loaders(buildScene, sampleFrame, controls);
+export const { loadAura, loadComparator, loadReference } = loaders(buildDrawScene, sampleFrame, controls);
