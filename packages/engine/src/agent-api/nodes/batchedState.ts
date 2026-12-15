@@ -247,6 +247,52 @@ function extractFrustumPlanes(m: ArrayLike<number>): readonly FrustumPlane[] {
   ];
 }
 
+/**
+ * `boundsIntersectsFrustum(loopWorldBounds(bounds, model), planes)` without its per-call arrays and frozen bounds: the
+ * same corner transform, the same min/max in doubles and the same plane test. `orderedLiveSlots` runs it for every live
+ * member of every per-object-culled batch on every frame.
+ */
+function loopBoundsIntersectsFrustum(bounds: Bounds3, model: ArrayLike<number>, planes: readonly FrustumPlane[]): boolean {
+  let minX = Infinity, minY = Infinity, minZ = Infinity, maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
+  for (let corner = 0; corner < 8; corner += 1) {
+    const x = corner & 1 ? bounds.max[0] : bounds.min[0];
+    const y = corner & 2 ? bounds.max[1] : bounds.min[1];
+    const z = corner & 4 ? bounds.max[2] : bounds.min[2];
+    const wx = model[0]! * x + model[4]! * y + model[8]! * z + model[12]!;
+    const wy = model[1]! * x + model[5]! * y + model[9]! * z + model[13]!;
+    const wz = model[2]! * x + model[6]! * y + model[10]! * z + model[14]!;
+    minX = Math.min(minX, wx); maxX = Math.max(maxX, wx);
+    minY = Math.min(minY, wy); maxY = Math.max(maxY, wy);
+    minZ = Math.min(minZ, wz); maxZ = Math.max(maxZ, wz);
+  }
+  for (let i = 0; i < planes.length; i += 1) {
+    const [a, b, c, d] = planes[i]!;
+    if (a * (a >= 0 ? maxX : minX) + b * (b >= 0 ? maxY : minY) + c * (c >= 0 ? maxZ : minZ) + d < 0) return false;
+  }
+  return true;
+}
+
+/** `multiplyMat4(left, matrices[offset .. offset + 16])` written into `out` (the same float32 results, no allocation). */
+function multiplyMat4AtInto(out: Float32Array, left: ArrayLike<number>, right: ArrayLike<number>, offset: number): Float32Array {
+  for (let column = 0; column < 4; column += 1) {
+    const c = offset + column * 4;
+    for (let row = 0; row < 4; row += 1) {
+      out[column * 4 + row] = left[row]! * right[c]!
+        + left[row + 4]! * right[c + 1]!
+        + left[row + 8]! * right[c + 2]!
+        + left[row + 12]! * right[c + 3]!;
+    }
+  }
+  return out;
+}
+
+function copyMat4AtInto(out: Float32Array, source: ArrayLike<number>, offset: number): Float32Array {
+  for (let i = 0; i < 16; i += 1) out[i] = source[offset + i]!;
+  return out;
+}
+
+const orderedSlotModelScratch = new Float32Array(16);
+
 function boundsIntersectsFrustum(box: Bounds3, planes: readonly FrustumPlane[]): boolean {
   for (const [a, b, c, d] of planes) {
     const px = a >= 0 ? box.max[0] : box.min[0];
@@ -788,23 +834,21 @@ export class BatchedMeshState {
       const geometryId = this.geometryIdAt(slot);
       const geometry = this.geometrySlots[geometryId];
       const offset = slot * 16;
-      const local = this.matrices.subarray(offset, offset + 16);
-      const composed = nodeWorld ? multiplyMat4(nodeWorld, local) : local;
+      // The member's model matrix in a reused scratch (the node world times the local matrix, or the local matrix).
+      const composed = nodeWorld
+        ? multiplyMat4AtInto(orderedSlotModelScratch, nodeWorld, this.matrices, offset)
+        : copyMat4AtInto(orderedSlotModelScratch, this.matrices, offset);
       const weights = this.morphInfluences[slot];
       const bounds = geometry && weights && geometry.morphTargets?.length
         ? computeMorphTargetWeightedBounds(geometry, geometryMorphTargetsToDeltas(geometry), Array.from(weights))
         : geometry?.bounds;
-      if (vp && bounds && !boundsIntersectsFrustum(loopWorldBounds(bounds, composed), vp)) continue;
-      const center = bounds
-        ? [
-          (bounds.min[0] + bounds.max[0]) * 0.5,
-          (bounds.min[1] + bounds.max[1]) * 0.5,
-          (bounds.min[2] + bounds.max[2]) * 0.5
-        ] as const
-        : ([0, 0, 0] as const);
-      const wx = composed[0]! * center[0] + composed[4]! * center[1] + composed[8]! * center[2] + composed[12]!;
-      const wy = composed[1]! * center[0] + composed[5]! * center[1] + composed[9]! * center[2] + composed[13]!;
-      const wz = composed[2]! * center[0] + composed[6]! * center[1] + composed[10]! * center[2] + composed[14]!;
+      if (vp && bounds && !loopBoundsIntersectsFrustum(bounds, composed, vp)) continue;
+      const cx = bounds ? (bounds.min[0] + bounds.max[0]) * 0.5 : 0;
+      const cy = bounds ? (bounds.min[1] + bounds.max[1]) * 0.5 : 0;
+      const cz = bounds ? (bounds.min[2] + bounds.max[2]) * 0.5 : 0;
+      const wx = composed[0]! * cx + composed[4]! * cy + composed[8]! * cz + composed[12]!;
+      const wy = composed[1]! * cx + composed[5]! * cy + composed[9]! * cz + composed[13]!;
+      const wz = composed[2]! * cx + composed[6]! * cy + composed[10]! * cz + composed[14]!;
       let z = index;
       if (view) {
         // Positive depth = farther along the camera's -Z view axis.
