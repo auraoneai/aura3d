@@ -44,7 +44,7 @@ import { assertSdfTextMaterialSupported } from "../nodes/text3d.js";
 import { getMaterialClipping, getSceneClipping } from "../nodes/scene.js";
 import { createModelMatrixV2, parentTransformOf, sourceSceneNodeOf } from "./sceneGraph.js";
 import { multiplyMat4Into } from "../sceneGraph.js";
-import { collectEmbeddedModelLights } from "./modelEmbeddedLights.js";
+import { collectEmbeddedModelLights, composeEmbeddedLights } from "./modelEmbeddedLights.js";
 import { assertValidPivot, hasNonzeroPivot } from "../pivotGuard.js";
 import { isBuiltinGlyphResource, retainBuiltinGlyphResource } from "./BuiltinGlyphAtlas.js";
 
@@ -1056,7 +1056,7 @@ function createProductionRuntimeRendererInputOwned(
   if (injectedPostprocess && postFlagOn) {
     runtimeWarnings.add("POST_LEGACY_POSTPROCESS: compatibility source.postprocess dropped on the v2 post chain (POST_POSTPROCESSES_MIGRATED)");
   }
-  const frameLights = replaceLights ? embeddedLights : [...collectedLights, ...embeddedLights, ...(compatibility?.source.collectedLights ?? [])];
+  const frameLights = composeEmbeddedLights(collectedLights, embeddedLights, compatibility?.source.collectedLights ?? [], replaceLights);
   const buildPostprocess = () => {
     const prevTime = cache.lastFrameTime;
     // A second build at the same timestamp (a re-render without a clock advance) has no elapsed time; the temporal

@@ -6,6 +6,7 @@ export type {
   ComputeBufferSpec,
   ComputeBufferUsage,
   ComputeDispatchInput,
+  ComputeDispatchReceipt,
   ComputeDispatchResult,
   ComputeErrorCode,
   ComputeGPUBufferLike,

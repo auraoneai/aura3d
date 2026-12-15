@@ -1840,7 +1840,10 @@ async function createGeometry(
   const extraInfluences = needsSkinning && Boolean(mesh.weights1?.length);
   let format = vertexFormatForGLTFMesh(needsNormal, needsUv, needsTangent, needsUv1, needsColor, needsSkinning, extraInfluences);
   if (custom.length) {
-    const locations = assignCustomAttributeLocations(custom.map(([name]) => name));
+    const locations = assignCustomAttributeLocations(custom.map(([name]) => name), {
+      occupied: format.attributes.map(attribute => attribute.shaderLocation),
+      maxVertexAttributes: Math.max(16, format.attributes.length + custom.length)
+    });
     const descriptors: VertexAttributeDescriptor[] = [...format.attributes];
     let offset = format.stride;
     for (const [name, { components, values }] of custom) {

@@ -148,7 +148,7 @@ export function createProductionRuntimeStudioLightDescriptors(
 }
 
 export function createProductionRuntimeCollectedLight(
-  descriptor: ProductionRuntimeLightDescriptor & { readonly decay?: number },
+  descriptor: ProductionRuntimeLightDescriptor & { readonly decay?: number; readonly rectBasis?: ReturnType<typeof rectBasisFromDirection> },
   castsShadow: boolean
 ): CollectedLight {
   const rect = descriptor.kind === "rect-area";
@@ -193,7 +193,7 @@ export function createProductionRuntimeCollectedLight(
   source.updateWorldTransform(true);
   // E3: rect-area descriptors (physical path) carry their basis + size into
   // the collected light so the legacy packer's rect slots stop defaulting.
-  const basis = rect ? rectBasisFromDirection(descriptor.direction) : undefined;
+  const basis = rect ? descriptor.rectBasis ?? rectBasisFromDirection(descriptor.direction) : undefined;
   return {
     kind: descriptor.kind,
     color: descriptor.color,
@@ -221,6 +221,7 @@ export function createProductionRuntimeCollectedLight(
  * resolve through the environment path, so they return `null`.
  */
 export interface PhysicalLightDescriptor extends ProductionRuntimeLightDescriptor {
+  readonly rectBasis?: ReturnType<typeof rectBasisFromDirection>;
   /** Inverse-power exponent (PRD-02 §6.3); 0 = no falloff (directional/ambient). */
   readonly decay: number;
   readonly shadowOptions?: AuraDirectionalShadowOptions | AuraLocalShadowOptions;
@@ -237,6 +238,12 @@ export function authoredRectTwoSided(node: AuraLightNode): boolean {
     throw new Error("TWO_SIDED_RECT_SHADOW_UNSUPPORTED: rect/softbox lights do not support two-sided shadow maps");
   }
   return node.twoSided === true;
+}
+
+function authoredRectFrame(node: AuraLightNode, direction: AuraVec3) {
+  const rotation = node.quaternion ? rotationQuaternion(node.quaternion) : node.rotation ? rotationXYZ(node.rotation) : undefined;
+  const forward: AuraVec3 = rotation && !node.target && !node.lookAt ? [-rotation[8]!, -rotation[9]!, -rotation[10]!] : direction;
+  return { direction: forward, rectBasis: rectBasisFromDirection(forward, rotation) };
 }
 
 export function physicalLightDescriptor(node: AuraLightNode, name: string): PhysicalLightDescriptor | null {
@@ -316,7 +323,7 @@ export function physicalLightDescriptor(node: AuraLightNode, name: string): Phys
         color,
         intensity: node.intensity ?? 1.4,
         position,
-        direction,
+        ...authoredRectFrame(node, direction),
         range: 0,
         spotAngle: 0,
         penumbra: 0,
@@ -600,7 +607,7 @@ export function descriptorToAuraLightData(
   shadowIndex?: number
 ): AuraLightData {
   const rect = descriptor.kind === "rect-area";
-  const basis = rect ? rectBasisFromDirection(descriptor.direction) : undefined;
+  const basis = rect ? descriptor.rectBasis ?? rectBasisFromDirection(descriptor.direction) : undefined;
   return {
     kind: descriptor.kind as AuraLightData["kind"],
     color: descriptor.color,
@@ -795,10 +802,8 @@ export function bindAuthoredLight(
   aim: (position: AuraVec3) => AuraVec3
 ): CollectedLight {
   if (light.kind === "rect-area" && (node.rotation || node.quaternion)) {
-    const rotation = node.quaternion ? rotationQuaternion(node.quaternion) : rotationXYZ(node.rotation!);
-    const target = light as WritableCollectedLight;
-    if (!node.target && !node.lookAt) target.direction = [-rotation[8]!, -rotation[9]!, -rotation[10]!];
-    Object.assign(target, rectBasisFromDirection(target.direction as AuraVec3, rotation));
+    const frame = authoredRectFrame(node, light.direction as AuraVec3);
+    Object.assign(light, frame.rectBasis, { direction: frame.direction });
   }
   if (node.light === "spot" && node.projectedImage !== undefined) {
     const projection = snapshotProjectedSpotImage(node.projectedImage);

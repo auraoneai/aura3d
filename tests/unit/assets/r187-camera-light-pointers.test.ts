@@ -5,7 +5,10 @@ import { GLTFLoader, gltfRuntimeMaterialKey } from "../../../packages/assets/src
 import { LoadContext } from "../../../packages/assets/src/LoadContext";
 import { sceneFromGLTFAsset } from "../../../packages/assets/src/exporters/ExportContext";
 import { createGLTFSceneAnimationRuntime } from "../../../packages/assets/src/GLTFAnimationRuntime";
-import { collectEmbeddedModelLights } from "../../../packages/engine/src/agent-api/compiler/modelEmbeddedLights";
+import { bindMaterialLobeUniforms } from "../../../packages/rendering/src/materials/PhysicalFeatures";
+import { createTrustedQrFlags } from "../../../packages/rendering/src/contracts/core";
+import { GENERATED_PBR_MATERIAL_OFFSETS, packGeneratedPbrMaterialUniforms } from "../../../packages/rendering/src/webgpu/GeneratedPbrProgram";
+import { collectEmbeddedModelLights, composeEmbeddedLights } from "../../../packages/engine/src/agent-api/compiler/modelEmbeddedLights";
 import { createGLBActorAnimationMaterialResolver } from "../../../packages/engine/src/production-runtime/actor/TypedGLBActorAnimation";
 
 const fixture = async () => {
@@ -58,7 +61,7 @@ describe("R187 glTF camera and illumination", () => {
     const asset = await fixture();
     const scene = asset.createScene();
     const texture = new Texture({ width: 1, height: 1, data: new Uint8Array(4) });
-    const [first, second, alias] = [0, 1, 2].map(() => new TexturedPBRMaterial({ clearcoatTexture: texture, clearcoatFactor: 1 })) as [TexturedPBRMaterial, TexturedPBRMaterial, TexturedPBRMaterial];
+    const [first, second, alias] = [0, 1, 2].map(() => new TexturedPBRMaterial({ clearcoatTexture: texture, clearcoatFactor: 1, emissiveColor: [1, 0, 0] })) as [TexturedPBRMaterial, TexturedPBRMaterial, TexturedPBRMaterial];
     const name = asset.materials[1]!.name;
     const materialLibrary = new Map([["Paint", first], [name, second], [gltfRuntimeMaterialKey(name, { instanced: true }), alias]]);
     const runtime = createGLTFSceneAnimationRuntime({ scene, asset, clips: asset.animations,
@@ -73,6 +76,15 @@ describe("R187 glTF camera and illumination", () => {
         for (const material of [second, alias]) {
           expect(material.getParameter("u_emissiveStrength")).toBe(1 + time / 2);
           expect(material.getParameter("u_clearcoatTextureOffset")).toEqual([time / 2, time / 4]);
+          const uniforms = new Map(material.getParameters());
+          bindMaterialLobeUniforms([{ lobe: "clearcoat", maps: ["clearcoat"], bits: { map: true } }], material,
+            createTrustedQrFlags({}), (key, value) => { if (!uniforms.has(key)) uniforms.set(key, value); });
+          const bytes = packGeneratedPbrMaterialUniforms(uniforms);
+          const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+          const read = (field: string, index: number) => view.getFloat32(GENERATED_PBR_MATERIAL_OFFSETS[field]! + index * 4, true);
+          expect(read("emissive", 0) * read("emissive", 3)).toBeCloseTo(1 + time / 2, 5);
+          // WGSL stores the third column of mat3 after two padded vec3 columns.
+          expect([read("coatTransform", 8), read("coatTransform", 9)]).toEqual([time / 2, time / 4]);
         }
         expect(first.getParameter("u_emissiveStrength")).toBe(1);
         expect(first.getParameter("u_clearcoatTextureOffset")).toEqual([0, 0]);
@@ -98,6 +110,9 @@ describe("R187 glTF camera and illumination", () => {
       matrices[30] = 4;
       const lights = collectEmbeddedModelLights({ pipeline: { resources: { scene } } }, identityMat4(),
         { mode: "replace", shadows: [{ light: 1, instance: 1 }] }, matrices);
+      const external = [lights[0]!];
+      expect(composeEmbeddedLights(external, lights, external, true)).toEqual(lights);
+      expect(composeEmbeddedLights(external, lights, external, false)).toHaveLength(6);
       expect(lights.map((light) => light.position[2])).toEqual([2, 2, 4, 4]);
       expect(lights.map((light) => light.intensity / light.position[2] ** 2)).toEqual([25, 25, 6.25, 6.25]);
       expect(lights.filter((light) => light.castsShadow)).toMatchObject([{ kind: "spot", spotAngle: 0.5, direction: [0, 0, -1] }]);

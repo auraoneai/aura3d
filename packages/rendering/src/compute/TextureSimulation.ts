@@ -128,7 +128,7 @@ async function webgpu(device: SimulationDevice, width: number, height: number, f
       device.queue.writeTexture({ texture: first.texture }, field.initial, { bytesPerRow: width * 16 }, size);
       return [first, allocate()] as [typeof first, typeof first];
     });
-    const passes = await Promise.all(fields.map(async ({ dependencies, inputs, expression, name }, i) => {
+    const pipelines = await Promise.all(fields.map(async ({ dependencies, inputs, expression, name }) => {
       const code = `
 ${dependencies.map((dep, j) => `@group(0) @binding(${j}) var ${dep}: texture_2d<f32>;`).join("\n")}
 @group(0) @binding(${inputs.length}) var targetField: texture_storage_2d<rgba32float, write>;
@@ -146,12 +146,15 @@ fn main(@builtin(global_invocation_id) invocation: vec3u) {
         layout: device.createPipelineLayout({ bindGroupLayouts: [layout] }),
         compute: { module: device.createShaderModule({ code, label: name }), entryPoint: "main" }
       });
+      return { pipeline, layout, inputs };
+    }));
+    const passes = pipelines.map(({ pipeline, layout, inputs }, i) => {
       const groups = [0, 1].map(side => device.createBindGroup({ layout, entries: [
         ...inputs.map((dep, binding) => ({ binding, resource: pairs[dep][side].view })),
         { binding: inputs.length, resource: pairs[i][1 - side].view }
       ] }));
       return { pipeline, groups };
-    }));
+    });
     return {
       pairs, dispose,
       advance(side) {

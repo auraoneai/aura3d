@@ -3135,8 +3135,8 @@ export class GLTFSceneAnimationRuntime {
       camera.near = fields.get("znear") ?? camera.near;
       camera.far = fields.get("zfar") ?? camera.far;
       if (camera instanceof PerspectiveCamera) {
-        camera.fovYRadians = fields.get("yfov") ?? camera.fovYRadians;
-        camera.aspect = fields.get("aspectRatio") ?? camera.aspect;
+        if (fields.has("yfov")) camera.fovYRadians = fields.get("yfov")!;
+        if (fields.has("aspectRatio")) camera.aspect = fields.get("aspectRatio")!;
       } else {
         if (fields.has("xmag")) camera.left = -(camera.right = fields.get("xmag")!);
         if (fields.has("ymag")) camera.bottom = -(camera.top = fields.get("ymag")!);
@@ -3710,7 +3710,7 @@ function parseAnimationTarget(target: string, nodes?: ReadonlyMap<string, unknow
  * Only leaves with uniforms the production bridge provably writes (see TypedGLBActor tint
  * path: `u_baseColor`, `u_baseColorFactor`, `u_emissiveColor`, `u_emissiveFactor`,
  * `u_emissiveStrength`, `u_metallic`, `u_roughness`) are supported; guarded texture and
- * physical scalar and core texture-transform leaves require a sink that confirms the live
+ * physical scalar and texture-transform leaves require a sink that confirms the live
  * resource and applies atomically.
  * Other legacy leaves match on the last path segment for compatibility.
  */

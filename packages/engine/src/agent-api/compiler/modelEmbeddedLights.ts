@@ -101,3 +101,11 @@ export function collectEmbeddedModelLights(
   } else place(modelMatrix, 0);
   return collected;
 }
+
+/** Replace suppresses external lights once per frame, independently of model ordering. */
+export function composeEmbeddedLights(
+  authored: readonly CollectedLight[], embedded: readonly CollectedLight[], compatibility: readonly CollectedLight[],
+  replace: boolean
+): readonly CollectedLight[] {
+  return replace ? embedded : [...authored, ...embedded, ...compatibility];
+}

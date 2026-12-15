@@ -302,6 +302,9 @@ export function createAuraXRRuntime(options: AuraXRRuntimeOptions): AuraXRRuntim
     const prepare = (view: A3DXRViewLike, viewport: A3DXRViewportLike): void => {
       const { x, y, width, height } = viewport;
       if (!frameCurrent() || !(width > 0 && height > 0)) return;
+      if (![x, y, width, height].every(Number.isSafeInteger) || x < 0 || y < 0) {
+        return warnOnce("XR_VIEWPORT_INVALID", "An invalid eye viewport was skipped.");
+      }
       const resolved = resolveXRView(view, { x, y, width, height }, viewOptions.origin);
       if (!resolved) return warnOnce("XR_VIEW_MATRICES_INVALID", "An XRView had missing or non-finite matrices; that eye was skipped.");
       const index = views.slice(0, views.indexOf(view)).filter(other => (other.eye ?? "none") === resolved.eye).length;
@@ -311,9 +314,9 @@ export function createAuraXRRuntime(options: AuraXRRuntimeOptions): AuraXRRuntim
     const draw = (view: A3DXRViewLike, seconds: number): void => {
       const camera = cameras.get(view);
       if (!frameCurrent() || !camera) return;
-      frameViews = [...cameras.values()];
       const device = options.getDevice();
       try {
+        frameViews = [...cameras.values()];
         setXRViewCamera(options.key, camera);
         setXREyeLight(options.key, sample.light, reflectionCubeMap);
         device?.setXRDepthOcclusion?.(occlusion.forEye(sample.depth, camera));
@@ -371,6 +374,10 @@ export function createAuraXRRuntime(options: AuraXRRuntimeOptions): AuraXRRuntim
           const framebuffer = surface.kind === "base" ? surface.layer.framebuffer : surface.framebuffer;
           const width = surface.kind === "base" ? surface.layer.framebufferWidth ?? 0 : images.get(view)!.textureWidth;
           const height = surface.kind === "base" ? surface.layer.framebufferHeight ?? 0 : images.get(view)!.textureHeight;
+          if (camera.viewport.x + camera.viewport.width > width || camera.viewport.y + camera.viewport.height > height) {
+            warnOnce("XR_VIEWPORT_INVALID", "An eye viewport exceeded the reported framebuffer size and was skipped.");
+            continue;
+          }
           if (surface.kind === "projection") {
             const image = images.get(view)!;
             const gl = surface.gl;

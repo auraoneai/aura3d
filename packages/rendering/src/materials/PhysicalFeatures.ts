@@ -625,7 +625,17 @@ export function bindMaterialLobeUniforms(
       if (!map) continue;
       const name = `u_${slot}Texture`;
       set(name, new TextureBinding({ name, texture: map.texture, sampler: map.sampler, required: false }));
-      set(`${name}UvTransform`, map.transform ?? uvTransformMatrix([0, 0], 0, [1, 1]));
+      // Generated GLSL and WGSL consume a single mat3 for lobe maps. The
+      // descriptor is cached at creation, while animation updates the live TRS.
+      const parameters = source.prd04Options && material instanceof Material ? material.parameterSnapshot() : undefined;
+      const offset = parameters?.get(`${name}Offset`);
+      const scale = parameters?.get(`${name}Scale`);
+      const rotation = parameters?.get(`${name}Rotation`);
+      const transform = (Array.isArray(offset) || offset instanceof Float32Array) &&
+        (Array.isArray(scale) || scale instanceof Float32Array) && typeof rotation === "number"
+        ? uvTransformMatrix([offset[0]!, offset[1]!], rotation, [scale[0]!, scale[1]!])
+        : map.transform ?? uvTransformMatrix([0, 0], 0, [1, 1]);
+      set(`${name}UvTransform`, transform);
     }
   }
   for (const lobe of materialLobes(flags)) {

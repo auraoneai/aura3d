@@ -55,7 +55,7 @@ export function assignCustomAttributeLocations(names: readonly string[], options
   const limit = options.maxVertexAttributes ?? 16;
   if (!Number.isSafeInteger(limit) || limit < 1) throw new RangeError("Invalid maxVertexAttributes");
   const used = new Set<number>();
-  for (const binding of options.occupied ?? [0, 1, 2, 4, 7]) {
+  for (const binding of options.occupied ?? [0, 1, 2]) {
     const { location, columns = 1 } = typeof binding === "number" ? { location: binding } : binding;
     if (!Number.isSafeInteger(location) || location < 0 || !Number.isInteger(columns) || columns < 1 || columns > 4 || location + columns > limit) {
       throw new RangeError(`Invalid occupied vertex slots at ${location} with ${columns} columns, limit ${limit}`);
