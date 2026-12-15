@@ -173,7 +173,8 @@ describe("WebGPU Display-P3 canvas negotiation", () => {
     try {
       expect(f.configuration()).toMatchObject({ device: f.native, format: "bgra8unorm", alphaMode: "opaque", colorSpace: "srgb" });
       const negotiation = f.device.negotiateOutputColorSpace("display-p3");
-      expect(negotiation).toMatchObject({ requested: "display-p3", active: "display-p3" });
+      expect(negotiation).toMatchObject({ requested: "display-p3", active: "display-p3",
+        workingPrimaries: "srgb", workingTransfer: "linear", destinationPrimaries: "display-p3", destinationTransfer: "srgb" });
       expect(negotiation.supported).toContain("display-p3");
       expect(f.configuration()).toMatchObject({ device: f.native, format: "bgra8unorm", alphaMode: "opaque", colorSpace: "display-p3" });
       expect(f.device.outputColorSpace).toBe("display-p3");
@@ -322,6 +323,28 @@ describe("WebGPU Display-P3 final output", () => {
       expect(f.device.captureState().get("canvasSubmissions")).toBe(0);
       f.device.endFrame();
     } finally { f.onDraw(); pass.dispose(); input.dispose(); coverage.dispose(); f.close(); }
+  });
+
+  it("submits a custom linear curve after bloom and before the P3 transfer", async () => {
+    const f = await fixture(), r = rendererFixture(f);
+    const post = { ...r.source, postprocess: { v2: true, targetFormat: "rgba16f",
+      bloom: { threshold: 0.75, intensity: 0.3, radius: 1 },
+      toneMapping: { operator: "linear", exposure: 2, whitePoint: 1 },
+      pipeline: { outputColorSpace: "display-p3", toneMapping: "custom", customToneCurve: [0, 0.25, 0.75, 1] } } } as const;
+    try {
+      r.renderer.render(post, r.camera);
+      const tones = f.submitted.filter(pass => pass.draws > 0 && entry(pass) === "fs_tone");
+      expect(tones).toHaveLength(1);
+      const tone = tones[0]!;
+      const bloom = f.submitted.findIndex(pass => pass.descriptor.label === "webgpu-bloom-v2-composite-pass");
+      expect(bloom).toBeGreaterThanOrEqual(0);
+      expect(bloom).toBeLessThan(f.submitted.indexOf(tone));
+      const shader = fragment(tone);
+      expect(shader.indexOf("a3dCustomCurve(c, tone.curve)")).toBeGreaterThan(shader.indexOf("sample.rgb * params.x"));
+      expect(shader.indexOf("a3dCustomCurve(c, tone.curve)")).toBeLessThan(shader.indexOf("a3dLinearSrgbToDisplayP3(c)"));
+      const { bytes } = tone.group as { readonly bytes: Uint8Array };
+      expect([...new Float32Array(bytes.buffer, bytes.byteOffset, 8)]).toEqual([2, 0, 1, 1, 0, 0.25, 0.75, 1]);
+    } finally { r.close(); f.close(); }
   });
 
   it("applies the submitted native tone shader's P3 matrix and transfer to independent reference values", async () => {

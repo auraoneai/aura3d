@@ -37,6 +37,8 @@ export interface ComputeRenderOwner {
 }
 
 export interface ComputeNativeTexture {
+  readonly dimension?: string;
+  readonly depthOrArrayLayers?: number;
   readonly sampleCount?: number;
   readonly mipLevelCount?: number;
   readonly format?: string;

@@ -28,7 +28,8 @@ void main(){
   vec4 sum=vec4(0.);
   float weight=0.;
   for(int i=0;i<64;i++){
-    float p=6.28318530718*float(i)/64.;
+    if(float(i)>=u_settings.z) break;
+    float p=6.28318530718*float(i)/u_settings.z;
     int j=i;
     float u=0.;
     for(int k=0;k<6;k++){ u=u*2.+float(j&1); j>>=1; }
@@ -74,7 +75,8 @@ fn radiance(d: vec3f) -> vec4f {
   var sum=vec4f(0.);
   var weight=0.;
   for(var i=0u;i<64u;i++){
-    let p=6.28318530718*f32(i)/64.;
+    if(f32(i)>=aura.u_settings.z){ break; }
+    let p=6.28318530718*f32(i)/aura.u_settings.z;
     let u=f32(reverseBits(i))*2.3283064365386963e-10;
     let c=sqrt((1.-u)/(1.+(aura.u_settings.y-1.)*u));
     let h=c*n+sqrt(max(0.,1.-c*c))*(cos(p)*t+sin(p)*b);

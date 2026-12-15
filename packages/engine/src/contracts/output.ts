@@ -8,6 +8,8 @@ import type { AuraAutoExposureOptions, AuraPostPresetId } from "./post";
 export type AuraToneMappingOperator = AuraToneMappingOperatorLike;
 export interface AuraOutputOptions {
   readonly toneMapping?: AuraToneMappingOperator;
+  /** Required with "custom". Linear output values [0,1] at scene intensities 0, 0.18, 1 and 4 after exposure. */
+  readonly customToneCurve?: OutputPassOptions["customToneCurve"];
   readonly exposure?: number;                                    // linear multiplier, default 1
   readonly dither?: boolean;                                     // default true
   readonly backgroundPassthrough?: boolean;                      // background excluded from tone map when true

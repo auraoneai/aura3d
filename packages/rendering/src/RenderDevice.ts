@@ -353,11 +353,28 @@ export interface RenderTargetColorRegion {
 }
 
 export type RenderOutputColorSpace = "srgb" | "display-p3";
+/** Optional on third-party devices for compatibility. Built-in devices always report both stages. */
 export interface RenderOutputColorSpaceNegotiation {
+  readonly workingPrimaries?: "srgb";
+  readonly workingTransfer?: "linear";
+  readonly destinationPrimaries?: RenderOutputColorSpace;
+  readonly destinationTransfer?: "srgb";
   readonly requested: RenderOutputColorSpace;
   readonly active: RenderOutputColorSpace;
   readonly supported: readonly RenderOutputColorSpace[];
   readonly fallbackReason?: string;
+}
+
+/** Derive the destination from the verified canvas, including after fallback. */
+export function describeOutputColor(result: RenderOutputColorSpaceNegotiation): RenderOutputColorSpaceNegotiation {
+  return Object.freeze({
+    ...result,
+    supported: Object.freeze([...result.supported]),
+    workingPrimaries: "srgb",
+    workingTransfer: "linear",
+    destinationPrimaries: result.active,
+    destinationTransfer: "srgb"
+  });
 }
 
 /** A concrete attachment view, including the subresource and sample count. */
@@ -1571,8 +1588,7 @@ export class MockRenderDevice implements RenderDevice {
     const result: RenderOutputColorSpaceNegotiation = requested === "srgb"
       ? { requested, active: "srgb", supported: ["srgb"] }
       : { requested, active: "srgb", supported: ["srgb"], fallbackReason: "Mock device supports sRGB only" };
-    this.outputColorSpaceNegotiation = result;
-    return result;
+    return this.outputColorSpaceNegotiation = describeOutputColor(result);
   }
 
   getOutputColorSpaceNegotiation(): RenderOutputColorSpaceNegotiation | undefined {

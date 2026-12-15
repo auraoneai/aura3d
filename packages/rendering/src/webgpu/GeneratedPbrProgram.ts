@@ -1,4 +1,4 @@
-import { TEXTURE_MAPPING_WGSL } from "../materials/textureMapping";
+import { TEXTURE_MAPPING_WGSL } from "../shaders/textureMapping";
 import { RECT_CELL_SPAN, RECT_MAX_CELLS } from "../lighting/RectIntegration";
 import { cascadeReceiverWgsl } from "../shadows/CascadeReceiver";
 import { applyOutputWgsl, OUTPUT_HOOK_FEATURE, outputHookSource } from "../ShaderTemplateHooks";

@@ -7,7 +7,7 @@ import type { AuraNodeBuilder } from "../agent-api/nodes/builder.js";
 import type { AuraColor, AuraVec3, AuraLightNode, AuraAssetRef } from "../agent-api/nodes/types.js";
 import type { AuraQualityTier } from "@aura3d/rendering/contracts";
 import type { IESProfile } from "@aura3d/assets";
-import type { NativeBakedLightmapRenderData, NativeLightProbeGrid, ProbeOutsidePolicy, VoxelIndirectLighting } from "@aura3d/rendering/lighting";
+import type { NativeBakedLightmapRenderData, NativeLightProbeGrid, ProbeOutsidePolicy, VoxelIndirectLighting, VoxelSceneSource } from "@aura3d/rendering/lighting";
 
 /**
  * A parsed Type-C distribution. Its candelas replace the punctual light's
@@ -265,7 +265,9 @@ export interface AuraEnvironmentSwapOptions {
 /** A runtime-only indirect-light source; neither resource is serialized into the scene. */
 export type AuraAdvancedIndirectSource =
   | { readonly kind: "probe-grid"; readonly grid: NativeLightProbeGrid }
-  | { readonly kind: "voxel"; readonly volume: VoxelIndirectLighting };
+  | { readonly kind: "voxel"; readonly volume: VoxelIndirectLighting;
+      /** Collect this scene before each rendered frame. Omit to manage voxel contents manually. */
+      readonly scene?: VoxelSceneSource };
 
 export interface AuraProbeGridAttachmentOptions {
   readonly intensity?: number;

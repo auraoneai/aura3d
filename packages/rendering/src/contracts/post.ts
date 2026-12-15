@@ -115,6 +115,7 @@ export interface PostPipelineOptions {
   };
   readonly ao?: unknown; readonly ssr?: unknown; readonly godRays?: unknown; readonly taa?: unknown; readonly dof?: unknown; readonly motionBlur?: unknown;
   readonly exposure: number; readonly bloom?: unknown; readonly toneMapping: AuraToneMappingOperatorLike;
+  readonly customToneCurve?: import("./output").OutputPassOptions["customToneCurve"];
   readonly outputColorSpace?: "srgb" | "display-p3";
   readonly alphaMode?: "opaque" | "straight" | "premultiplied";
   /**

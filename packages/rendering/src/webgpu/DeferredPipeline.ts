@@ -327,7 +327,11 @@ export function nativeDrawingSceneFromRenderItems(items: readonly RenderItem[], 
       if (state.blend || (state.blendMode && state.blendMode !== "opaque") || !state.depthTest || !state.depthWrite || state.depthCompare !== "less-equal" || (state.depthCompareV2 && state.depthCompareV2 !== "less-equal") || state.stencil || state.polygonOffset || state.scissor || state.alphaToCoverage || renderStateHasExtendedCommandFields(state) || state.colorWrite.some(value => !value) || state.cullMode !== "back") fail(`${field}.material.renderState`, "requires the forward renderer");
       if (base.requiredAttributes.includes("a_color")) fail(`${field}.material.vertexColors`, "requires the forward renderer");
       for (const [name, value] of material!.getParameters()) if (isTextureBinding(value) && value.texture) fail(`${field}.material.${name}`, "texture bindings require the forward renderer");
-      if ((material!.getParameter("u_alphaCutoff") as number | undefined ?? 0) !== 0 || (material!.getParameter("u_spriteMode") as number | undefined ?? 0) !== 0 || (material!.getParameter("u_roundPoints") as number | undefined ?? 0) !== 0 || (material!.getParameter("u_instanceCount") as number | undefined ?? 0) !== 0) fail(`${field}.material`, "alpha masks, sprites, round points and material-driven instances require the forward renderer");
+      // Without textures, vertex colors or fades the unlit alpha is constant.
+      // The opaque check below guarantees it passes every cutoff in [0, 1].
+      const cutoff = material!.getParameter("u_alphaCutoff") ?? 0;
+      if (typeof cutoff !== "number" || !Number.isFinite(cutoff) || cutoff < 0 || cutoff > 1 || (physical && cutoff !== 0)) fail(`${field}.material.alphaCutoff`, "requires the forward renderer");
+      if ((material!.getParameter("u_spriteMode") as number | undefined ?? 0) !== 0 || (material!.getParameter("u_roundPoints") as number | undefined ?? 0) !== 0 || (material!.getParameter("u_instanceCount") as number | undefined ?? 0) !== 0) fail(`${field}.material`, "sprites, round points and material-driven instances require the forward renderer");
     }
     const rawColor = material?.getParameter("u_baseColor") ?? [1, 1, 1, 1];
     if (typeof rawColor === "number" || isTextureBinding(rawColor) || rawColor.length !== 4) fail(`${field}.material.baseColor`, "must be a vec4");

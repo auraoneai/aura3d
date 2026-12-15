@@ -7,8 +7,11 @@ import type { RenderTarget } from "../RenderDevice";
 import type { RenderDevice } from "../RenderDevice";
 
 // "cineon" added by threejs-parity B (docs/workflows/threejs-parity-gaps.md §5.0); L7-02 lands the GLSL operator.
-export type AuraToneMappingOperatorLike = "none" | "linear" | "reinhard" | "aces" | "agx" | "neutral" | "cineon";
+export type AuraToneMappingOperatorLike = "none" | "linear" | "reinhard" | "aces" | "agx" | "neutral" | "cineon" | "custom";
 export interface OutputPassOptions {
+  /** With toneMapping "custom", linear outputs [0,1] at exposed intensities 0, 0.18, 1 and 4.
+   * Per-channel linear interpolation, held constant beyond the endpoints. */
+  readonly customToneCurve?: readonly [number, number, number, number];
   readonly toneMapping: AuraToneMappingOperatorLike;
   readonly exposure: number;
   readonly dithering: boolean;

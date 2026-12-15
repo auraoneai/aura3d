@@ -1,4 +1,4 @@
-import { TEXTURE_MAPPING_GLSL } from "../materials/textureMapping";
+import { TEXTURE_MAPPING_GLSL, mappedBaseUv } from "../shaders/textureMapping";
 import { RECT_CELL_SPAN, RECT_MAX_CELLS } from "../lighting/RectIntegration";
 import { cascadeReceiverGlsl } from "../shadows/CascadeReceiver";
 import { applyOutputGlsl, OUTPUT_HOOK_FEATURE, outputHookSource } from "../ShaderTemplateHooks";
@@ -985,8 +985,8 @@ function uvVarying(f: ProgramFeatures, slot: keyof ProgramFeatures["maps"]): str
 }
 function uvExpr(f: ProgramFeatures, slot: keyof ProgramFeatures["maps"]): string {
   const rawUv = uvVarying(f, slot);
-  const uv = slot === "baseColor" && f.lighting === "lit" && f.pass === "forward"
-    ? `a3dMappedUv(${rawUv}, v_worldPosition - u_cameraPositionNear.xyz, v_normal)` : rawUv;
+  const uv = slot === "baseColor" && f.pass === "forward"
+    ? mappedBaseUv(rawUv, f.lighting === "lit") : rawUv;
   if (!f.maps[slot] || slot === "diffuseRoughness" || slot === "bump") return uv;
   return `a3dCoreMapUv(${uv}, u_${slot}TextureOffset, u_${slot}TextureScale, u_${slot}TextureRotation)`;
 }

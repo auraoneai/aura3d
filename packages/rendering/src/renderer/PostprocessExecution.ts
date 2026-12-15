@@ -1,3 +1,4 @@
+import { toneCurveUniform } from "../output/customToneCurve";
 // PR 0b-2 carve-out (CONTRACTS.md §3.3) — verbatim move from Renderer.ts; 0 changed logic lines.
 // File: packages/rendering/src/renderer/PostprocessExecution.ts — owner lane 03.
 
@@ -627,7 +628,7 @@ function withWebgpuExposureOutputPass(passes: readonly RendererPostProcessPassPl
 function webgpuOutputPolicyRequested(device: RenderDevice, postprocess: RendererPostProcessOptions): boolean {
   if (device.kind !== "webgpu" || !postprocess.v2 || !postprocess.pipeline || typeof postprocess.pipeline !== "object") return false;
   const pipeline = postprocess.pipeline as PostPipelineOptions;
-  return pipeline.outputColorSpace !== undefined || pipeline.alphaMode !== undefined;
+  return pipeline.outputColorSpace !== undefined || pipeline.alphaMode !== undefined || pipeline.toneMapping === "custom";
 }
 
 /**
@@ -709,6 +710,7 @@ function webgpuOutputDefaults(device: RenderDevice, postprocess: RendererPostPro
   }
   return { outputColorSpace: active,
     ...(pipeline?.toneMapping !== undefined ? { operator: pipeline.toneMapping } : {}),
+    ...(pipeline?.toneMapping === "custom" ? { operator: "linear", customToneCurve: toneCurveUniform(pipeline.customToneCurve) } : {}),
     ...(pipeline?.exposure !== undefined ? { exposure: pipeline.exposure } : {}),
     ...(pipeline?.alphaMode ? { alphaMode: pipeline.alphaMode } : {}) };
 }
@@ -1100,6 +1102,9 @@ export class RendererPostprocessPipeline {
     const token = postprocess.postFrameContext?.diagnosticToken;
     const declined = postV2SeamDeclineReason(this.host.device.kind, postprocess, passes, isHdrRenderTarget(current));
     if (declined !== null) {
+      if (this.host.device.kind !== "webgpu" && (postprocess.pipeline as PostPipelineOptions | undefined)?.toneMapping === "custom") {
+        throw new RenderDeviceError("Custom tone curves require native output", "POSTPROCESS_OUTPUT_POLICY_UNAVAILABLE", { reason: declined });
+      }
       if (postprocessPreservesAlpha(postprocess)) {
         throw new RenderDeviceError("POSTPROCESS_OUTPUT_POLICY_UNAVAILABLE: the requested alpha policy cannot use the legacy postprocess fallback", "POSTPROCESS_OUTPUT_POLICY_UNAVAILABLE", { reason: declined });
       }

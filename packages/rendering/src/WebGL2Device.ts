@@ -1,3 +1,4 @@
+import { describeOutputColor } from "./RenderDevice";
 import { deriveUnlitMultiviewVertex } from "./shaders/xrMultiview.glsl";
 import { describeDepthAttachment } from "./DepthBinding";
 import { cellScale, COLOR_CELLS_GLSL } from "./post/ColorCells";
@@ -1486,7 +1487,7 @@ export class WebGL2Device implements RenderDevice {
       }
     }
     const supported: RenderOutputColorSpace[] = this.displayP3Verified ? ["srgb", "display-p3"] : ["srgb"];
-    const result: RenderOutputColorSpaceNegotiation = { requested, active, supported, ...(fallbackReason ? { fallbackReason } : {}) };
+    const result: RenderOutputColorSpaceNegotiation = describeOutputColor({ requested, active, supported, ...(fallbackReason ? { fallbackReason } : {}) });
     // A nested same-space query must not erase the frame's original request.
     if (!this.displayOutputScope) this.outputColorSpaceNegotiation = result;
     return result;
@@ -1504,7 +1505,7 @@ export class WebGL2Device implements RenderDevice {
     if (fallback.active !== "srgb") {
       throw new RenderDeviceError("Unable to verify the sRGB drawing buffer", "OUTPUT_COLOR_SPACE_UNVERIFIED");
     }
-    const result: RenderOutputColorSpaceNegotiation = Object.freeze({
+    const result: RenderOutputColorSpaceNegotiation = describeOutputColor({
       requested,
       active: "srgb",
       supported: Object.freeze([...fallback.supported]),

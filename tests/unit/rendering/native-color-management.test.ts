@@ -268,7 +268,8 @@ describe("WebGL2 output color negotiation", () => {
   it("leaves the context unnegotiated until requested and defaults to sRGB", () => {
     const { device, selected, setCalls, listeners } = createColorContext("accept");
     expect(device.getOutputColorSpaceNegotiation()).toBeUndefined();
-    expect(device.negotiateOutputColorSpace()).toEqual({ requested: "srgb", active: "srgb", supported: ["srgb"] });
+    expect(device.negotiateOutputColorSpace()).toEqual({
+      workingPrimaries: "srgb", workingTransfer: "linear", destinationPrimaries: "srgb", destinationTransfer: "srgb", requested: "srgb", active: "srgb", supported: ["srgb"] });
     expect(selected()).toBe("srgb");
     expect(setCalls).toEqual(["srgb"]);
     device.dispose();
@@ -279,11 +280,13 @@ describe("WebGL2 output color negotiation", () => {
   it("selects Display-P3 only after the context confirms the value", () => {
     const { device, selected } = createColorContext("accept");
     expect(device.negotiateOutputColorSpace("display-p3")).toEqual({
+      workingPrimaries: "srgb", workingTransfer: "linear", destinationPrimaries: "display-p3", destinationTransfer: "srgb",
       requested: "display-p3", active: "display-p3", supported: ["srgb", "display-p3"]
     });
     expect(selected()).toBe("display-p3");
     expect(device.getOutputColorSpaceNegotiation()?.active).toBe("display-p3");
     expect(device.negotiateOutputColorSpace("srgb")).toEqual({
+      workingPrimaries: "srgb", workingTransfer: "linear", destinationPrimaries: "srgb", destinationTransfer: "srgb",
       requested: "srgb", active: "srgb", supported: ["srgb", "display-p3"]
     });
     device.dispose();
@@ -292,7 +295,8 @@ describe("WebGL2 output color negotiation", () => {
   it.each(["absent", "reject", "mismatch"] as const)("reports an sRGB fallback for %s contexts", (mode) => {
     const { device, selected } = createColorContext(mode);
     const result = device.negotiateOutputColorSpace("display-p3");
-    expect(result).toMatchObject({ requested: "display-p3", active: "srgb", supported: ["srgb"] });
+    expect(result).toMatchObject({ requested: "display-p3", active: "srgb", supported: ["srgb"],
+      workingPrimaries: "srgb", workingTransfer: "linear", destinationPrimaries: "srgb", destinationTransfer: "srgb" });
     expect(result.fallbackReason).toMatch(/unavailable|did not accept/i);
     expect(selected()).toBe("srgb");
     expect(device.getOutputColorSpaceNegotiation()).toEqual(result);
@@ -422,6 +426,30 @@ describe("negotiated output pass and diagnostics", () => {
       target.dispose();
       device.dispose();
     }
+  });
+
+  it("updates the custom curve independently of alpha and exposure without compiling a new variant", () => {
+    const device = new OutputTestDevice(true);
+    device.presentationAlphaMode = "premultiplied";
+    const target = device.createRenderTarget({ width: 1, height: 1, format: "rgba16f", depth: false });
+    const pass = new OutputPass(device);
+    const custom = { ...baseOutputOptions, toneMapping: "custom", alphaMode: "premultiplied", inputAlphaMode: "premultiplied" } as const;
+    device.beginFrame(1, 1);
+    try {
+      for (const customToneCurve of [undefined, [], [0, 0.2, Infinity, 1], [0, 0.2, -1, 1]]) {
+        expect(() => pass.execute(target, null, { ...custom, customToneCurve } as never, "canvas")).toThrow(/OUTPUT_CUSTOM_TONE_CURVE_INVALID/);
+      }
+      expect(device.drawCommands).toHaveLength(0);
+      for (const exposure of [1, 2]) {
+        const customToneCurve = [0, 0.18, exposure / 2, 1] as const;
+        pass.execute(target, null, { ...custom, exposure, customToneCurve }, "canvas");
+        expect(device.drawCommands.at(-1)?.uniforms?.get("u_toneCurve")).toEqual(customToneCurve);
+        expect(device.drawCommands.at(-1)?.uniforms?.get("u_exposure")).toBe(exposure);
+      }
+      expect(device.shaderSources).toHaveLength(1);
+      expect(device.shaderSources[0]?.fragment).toContain("CustomToneMapping(c)");
+      expect(device.shaderSources[0]?.webgpu?.fragment).toContain("a3dToneCustom(hdr * aura.u_exposure)");
+    } finally { device.endFrame(); pass.dispose(); target.dispose(); device.dispose(); }
   });
 
   it("rejects an unverified alpha mode before altering an already configured gamut", () => {

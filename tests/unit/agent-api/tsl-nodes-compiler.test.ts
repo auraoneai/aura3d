@@ -85,6 +85,32 @@ describe("portable TSL material compiler", () => {
     expect(() => tsl.compile({ roughnessNode: copy })).toThrow(/Unregistered operation/);
   });
 
+  it("shares handler validation and rejects recursive compilation without poisoning retries", () => {
+    const renderer = makeRenderer();
+    const options = { colorNode: tsl.vec3(0.25), metalnessNode: 0.3 };
+    for (const compile of [tsl.compile, material.node]) {
+      expect(() => compile({ ...options, backend: "invalid" as never }, renderer)).toThrow(/Unknown nodes compiler backend/);
+    }
+    let recurse = true;
+    const compile = vi.fn((graph: ShaderGraphDocument) => {
+      if (recurse) material.node(options, renderer);
+      return graph;
+    });
+    renderer.setNodesHandler({ backends: ["glsl"], compile });
+    expect(() => tsl.compile(options, renderer)).toThrow(/Recursive nodes handler/);
+    recurse = false;
+    expect(material.node(options, renderer).custom).toEqual(tsl.compile(options, renderer).spec);
+    expect(compile).toHaveBeenCalledTimes(2);
+    const replace = vi.fn((graph: ShaderGraphDocument) => {
+      renderer.setNodesHandler();
+      return graph;
+    });
+    renderer.setNodesHandler({ backends: ["glsl"], compile: replace });
+    expect(() => material.node(options, renderer)).toThrow(/changed during compilation/);
+    expect(renderer.getNodesHandler()).toBeUndefined();
+    renderer.dispose();
+  });
+
   it("reuses a transformed graph with fresh runtime values", () => {
     const compiler = makeRenderer();
     const compile = vi.fn((graph: ShaderGraphDocument) => graph);

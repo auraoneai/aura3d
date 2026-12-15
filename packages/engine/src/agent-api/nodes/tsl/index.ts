@@ -5,6 +5,8 @@
  * throw `tsl-unsupported-node` instead of resolving to `undefined`.
  */
 
+import type { Renderer } from "@aura3d/rendering";
+import { applyNodesHandler } from "./nodesCompiler.js";
 import type { AuraMaterialSpec } from "../types.js";
 import { assertAuraCustomMaterialSpec } from "../../materials/customSpec.js";
 import {
@@ -262,12 +264,12 @@ export const tsl: TslNamespace = new Proxy(tslAll, {
 });
 
 /** `material.node({ colorNode, emissiveNode, opacityNode, positionNode, ... })` → a `material.custom` spec with paired GLSL and WGSL stages. */
-export function materialNode(options: TslMaterialNodeOptions): AuraMaterialSpec {
+export function materialNode(options: TslMaterialNodeOptions, renderer?: Renderer): AuraMaterialSpec {
   // Per-draw controls resolve on the CPU and do not produce shader stages.
   if (options.pointSizeNode !== undefined || options.spriteRotationNode !== undefined) {
-    return shaderGraphMaterial({ ...options, ...migrateTslShaderGraph(options) });
+    return shaderGraphMaterial(applyNodesHandler(options, renderer) ?? { ...options, ...migrateTslShaderGraph(options) });
   }
-  const { spec } = compileTslMaterial(options);
+  const { spec } = compileTslMaterial(options, renderer);
   assertAuraCustomMaterialSpec(spec, "material.node");
   return { kind: "custom", custom: spec };
 }

@@ -50,7 +50,7 @@ describe("deformed glTF materials", () => {
     expect(program.vertex).toContain("output.color = deformedColor");
     expect(program.vertex).not.toContain("deformedNormal");
     expect(program.fragment).toContain("material.baseColor * input.color");
-    expect(program.fragment).toContain("generatedUnlitMapUv(input.uv3");
+    expect(program.fragment).toContain("generatedUnlitMapUv(mappedUv(input.uv3");
     expect(program.fragment).toContain("base.a");
     const packed = packGeneratedUnlitMaterialUniforms(new Map<string, UniformValue>([
       ["u_boneTextureWidth", 16], ["u_morphActiveWeight4", [0.75, 0, 0, 0]]

@@ -3440,10 +3440,14 @@ export function executePostGraphWebGL2(
   // descriptors) or a non-default white point keep the fused present. A Display-P3
   // canvas request additionally admits a legacy colour grade (folded into the OutputPass
   // epilogue) and FXAA (run by the v2 tail); sRGB output never takes that route.
-  const requiresOutputPolicy = pipeline.outputColorSpace === "display-p3" || (pipeline.alphaMode !== undefined && pipeline.alphaMode !== "opaque");
-  const admitDisplayPasses = pipeline.outputColorSpace === "display-p3" && !request.outputTarget;
+  const customTone = pipeline.toneMapping === "custom";
+  const requiresOutputPolicy = customTone || pipeline.outputColorSpace === "display-p3" || (pipeline.alphaMode !== undefined && pipeline.alphaMode !== "opaque");
+  const admitDisplayPasses = customTone || (pipeline.outputColorSpace === "display-p3" && !request.outputTarget);
   const outputPassTone = v2 ? outputPassRouteTone(v2Passes, pipeline, source, host, requiresOutputPolicy, admitDisplayPasses,
     workSource !== source && !(workSource as WebGL2RenderTarget).depthTextureHandle) : undefined;
+  if (customTone && !outputPassTone) {
+    throw new RenderDeviceError("This post chain cannot apply a custom HDR tone curve", "POSTPROCESS_OUTPUT_POLICY_UNAVAILABLE");
+  }
   if (outputPassTone?.fxaa) tailPipeline = { ...tailPipeline, antiAliasing: "fxaa" };
   // Use the original HDR source for the policy and protected RGB. Intervening
   // HDR filters are free to replace alpha and accumulate bloom.
@@ -3538,6 +3542,7 @@ export function executePostGraphWebGL2(
       const outputColorSpace = tailCanvasColorSpace ?? pipeline.outputColorSpace;
       const outputOptions = {
         toneMapping: outputPassTone.operator,
+        ...(customTone ? { customToneCurve: pipeline.customToneCurve } : {}),
         exposure: pipelineForOut.exposure,
         dithering: false,
         deferMaterialOutput: !!materialSource,

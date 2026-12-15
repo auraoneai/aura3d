@@ -240,6 +240,7 @@ export const DEFAULT_OUTPUT_DITHERING = false;
 
 export interface RendererOutputOptions {
   readonly toneMapping?: AuraToneMappingOperatorLike;
+  readonly customToneCurve?: import("./contracts/output").OutputPassOptions["customToneCurve"];
   /** Exposure multiplier (default 1); combined with blackboard `"prd03.exposure"` upstream. */
   readonly exposure?: number;
   readonly outputColorSpace?: "srgb" | "display-p3";
@@ -3456,14 +3457,21 @@ export class Renderer {
     if (native.generation !== undefined && this.nativeDrawingPipeline && native.generation !== this.nativeDrawingPipeline.generation) this.disposeNativeDrawingPipeline();
     if (this.device.kind !== "webgpu" || !native.nativeGpuDevice || !native.getNativeRenderSurface || !native.markNativeRenderSurfaceWritten || !native.hasNativeSurfaceViewOverride) return fallback("a native WebGPU device and frame surface are required");
     if (views) return fallback("multiple views require the full forward renderer");
-    if (isRendererInput(input) && (input.sorting || input.loadOps)) return fallback("view sorting or load operations require forward rendering");
-    if (isRendererInput(input) && (input.viewport || input.scissor)) {
-      // An explicit full-canvas view with default clears has the same raster
-      // state as an omitted view. Keep partial or retained views on forward.
-      const full = (rect?: RendererRect) => !rect || (rect.x === 0 && rect.y === 0 &&
-        rect.width === this.width && rect.height === this.height);
-      if (requested === "deferred" || input.target || collectRenderTarget(input.source) ||
-          !full(input.viewport) || !full(input.scissor)) return fallback("viewport or scissor requires the full forward renderer");
+    if (isRendererInput(input)) {
+      const ops = input.loadOps;
+      if (input.sorting || (ops && (requested === "deferred" || ops.clearColor !== undefined ||
+          [ops.color, ops.depth, ops.stencil].some(op => op !== undefined && op !== "clear")))) {
+        return fallback("view sorting or load operations require forward rendering");
+      }
+      if (input.viewport || input.scissor) {
+        // Full attachment clears have identical raster state to an omitted view.
+        const output = input.target ?? collectRenderTarget(input.source);
+        const full = (rect?: RendererRect) => !rect || (rect.x === 0 && rect.y === 0 &&
+          rect.width === (output?.width ?? this.width) && rect.height === (output?.height ?? this.height));
+        if (requested === "deferred" || !full(input.viewport) || !full(input.scissor)) {
+          return fallback("viewport or scissor requires the full forward renderer");
+        }
+      }
     }
     const normalized = normalizeRendererInput(input, camera);
     const source = normalized.source;
@@ -3508,10 +3516,11 @@ export class Renderer {
     const shadow = collectRendererShadowOptions(source);
     if (collectPostprocess(source)) return fallback("postprocessing requires the full forward renderer");
     if (collectForwardShadowMap(source) || (shadow && shadow.enabled !== false)) return fallback("shadows require the full forward renderer");
+    const multisampledMeshlet = requested === "meshlet" && explicitTarget?.sampleCount === 4 && explicitTarget.colorTexture.format === "rgba16f";
     if (explicitTarget && (requested === "deferred" || typeof native.getNativeDeferredSurface !== "function" ||
-        (explicitTarget.sampleCount ?? 1) !== 1 || explicitTarget.depthOnly || (explicitTarget.colorTextures?.length ?? 1) !== 1 ||
+        (!multisampledMeshlet && (explicitTarget.sampleCount ?? 1) !== 1) || explicitTarget.depthOnly || (explicitTarget.colorTextures?.length ?? 1) !== 1 ||
         (explicitTarget.dimension ?? "2d") !== "2d" || !["rgba16f", "rgba32f"].includes(explicitTarget.colorTexture.format))) {
-      return fallback("offscreen native drawing requires single-sample HDR color and depth attachments");
+      return fallback("offscreen native drawing requires compatible HDR color and depth attachments");
     }
     if (collectEnvironmentBackground(source) || collectEnvironmentFog(source) || (!(source instanceof Scene) && !isIterable(source) && source.environmentLighting)) return fallback("the environment requires the full forward renderer");
     const sourceOptions = !(source instanceof Scene) && !isIterable(source) ? source : undefined;
@@ -3596,11 +3605,11 @@ export class Renderer {
           const lease = native.getNativeDeferredSurface!(target);
           deferredAttachments = { ...lease, loadOp: "clear", clearColor: this.clearColor,
             submit: (commands, reads) => lease.submit(commands, reads) };
-          surface = { view: lease.colorView, width: lease.width, height: lease.height, format: lease.colorFormat,
+          surface = { view: lease.resolveView ?? lease.colorView, width: lease.width, height: lease.height, format: lease.colorFormat,
             sampleCount: lease.sampleCount, generation: lease.generation };
         } else surface = native.getNativeRenderSurface(null);
         if (native.hasNativeSurfaceViewOverride(target)) return fallback("a retained viewport or scissor requires the full forward renderer", fallbackInput);
-        if (surface.width !== width || surface.height !== height || surface.sampleCount !== 1) return fallback("native surface dimensions or sample count are incompatible", fallbackInput);
+        if (surface.width !== width || surface.height !== height || surface.sampleCount !== (multisampledMeshlet ? 4 : 1)) return fallback("native surface dimensions or sample count are incompatible", fallbackInput);
         const key = `${requested}:${surface.generation}:${surface.format}:${surface.width}x${surface.height}`;
         if (this.nativeDrawingPipeline?.key !== key) {
           this.disposeNativeDrawingPipeline();
@@ -6896,6 +6905,7 @@ export class Renderer {
     this.device.setRenderTarget(explicitRenderTarget ?? null);
     rendererOutputPass(this.device).execute(hdrTarget, coverage ? hdrTarget : null, {
       toneMapping: o.toneMapping ?? DEFAULT_TONE_MAPPING,
+      ...(o.toneMapping === "custom" ? { customToneCurve: o.customToneCurve } : {}),
       exposure: appliedExposure,
       dithering: o.dithering ?? DEFAULT_OUTPUT_DITHERING,
       backgroundCoverage: coverage,

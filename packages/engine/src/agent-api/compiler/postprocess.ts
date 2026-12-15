@@ -35,6 +35,8 @@ import {
 type RendererToneMappingOperator = "linear" | "reinhard" | "aces" | "agx" | "neutral" | "cineon";
 function toneMappingOperatorFor(op: string | undefined): RendererToneMappingOperator | undefined {
   if (op === undefined || op === "none") return undefined;
+  // The descriptor schedules the output stage. The v2 pipeline supplies the actual curve and its knots.
+  if (op === "custom") return "linear";
   return op as RendererToneMappingOperator;
 }
 
@@ -165,7 +167,11 @@ export function createProductionRuntimePostprocess(
   if (extendedSsr && authoredPostContext?.compatPost3) {
     throw new AuraRuntimeError("POST_FIELD_UNSUPPORTED", "SSR mirror selection and attenuation require post v2");
   }
-  const postFlagOn = authoredPostContext?.flags.post === true || extendedSsr;
+  const customTone = authoredPostContext?.output?.toneMapping === "custom";
+  if (customTone && authoredPostContext?.compatPost3) {
+    throw new AuraRuntimeError("POST_FIELD_UNSUPPORTED", "Custom tone curves require post v2");
+  }
+  const postFlagOn = authoredPostContext?.flags.post === true || extendedSsr || customTone;
   const resolvedTier = resolvePostQualityTier(authoredPostContext?.qualityTier ?? null, attach?.canvas);
   // `postAuthored` carries the authored/default split: a node whose list lacks
   // `mode` counts as `auto` (the factory's `mode ?? "fxaa"` fill is a default,

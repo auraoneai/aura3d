@@ -1516,6 +1516,7 @@ export async function upgradeProductionPrimitiveResource(
       fog: spec?.fog,
       name: productionPrimitiveMaterialLabel("a3d-production-textured-unlit-primitive", node, resource.name),
       texture: baseColorTexture!,
+      texCoord: texCoords.baseColor,
       sampler: baseColorRefBinding?.sampler ?? slotSamplerFor("baseColor"),
       ...(mergedTransform(slotWarn, "baseColor", spec?.texTransforms?.baseColor, baseColorRefBinding?.transform)
         ? { textureTransform: mergedTransform(slotWarn, "baseColor", spec?.texTransforms?.baseColor, baseColorRefBinding?.transform)! } : {}),
@@ -2124,14 +2125,14 @@ export function trackTextureSlot(
       ref.repeat, ref.offset, ref.center, ref.rotation, ref.channel, ref.matrix, mapping].join("|");
     if (signature === previous) return;
     const binding = resolveAuraTextureRef(ref);
-    const matrix = slot === "baseColor" && material instanceof TexturedPBRMaterial ? ref.matrix : undefined;
+    const matrix = slot === "baseColor" ? ref.matrix : undefined;
     const transform = mergedTransform(warn, slot, authored, matrix ? { offset: [matrix[6], matrix[7]] } : binding.transform)!;
     material.setParameter(name, new TextureBinding({ name, texture: binding.texture, sampler: binding.sampler,
       required: initial.required, expectedDimension: initial.expectedDimension, expectedColorSpace: initial.expectedColorSpace, transform }));
     material.setParameter(name + "Offset", transform.offset ?? [0, 0]);
     material.setParameter(name + "Scale", transform.scale ?? [1, 1]);
     material.setParameter(name + "Rotation", transform.rotation ?? 0);
-    if (material instanceof TexturedPBRMaterial) {
+    if (material instanceof TexturedPBRMaterial || material instanceof TexturedUnlitMaterial) {
       material.setParameter(name + "TexCoord", channel ?? ref.channel ?? 0);
       const wrap = material.getParameter(name + "Wrap");
       if (Array.isArray(wrap) && wrap[0] !== 3) {

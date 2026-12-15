@@ -1,3 +1,4 @@
+import { TEXTURE_MAPPING_WGSL, unlitMappedBaseUv } from "../shaders/textureMapping";
 import { applyOutputWgsl, OUTPUT_HOOK_FEATURE, outputHookSource } from "../ShaderTemplateHooks";
 import { MATERIAL_OUTPUT, readOutputCode, DISPLAY_TRANSFER_WGSL, MATERIAL_NOISE_WGSL } from "../output/materialOutput";
 /** Generated forward unlit variants for native WebGPU draws. */
@@ -56,7 +57,7 @@ const mat4: ShaderDataType = { kind: "matrix", columns: 4, rows: 4 };
 const fields: readonly { readonly name: string; readonly type: ShaderDataType; readonly wgsl: string }[] = [
   { name: "model", type: mat4, wgsl: "mat4x4f" },
   { name: "geometry", type: mat4, wgsl: "mat4x4f" },
-  ...["baseColor", "emissive", "baseUv", "emissiveUv", "mapControls", "alphaControls", "fogColor", "fogParams", "pointRaster"].map(name => ({ name, type: vec4, wgsl: "vec4f" })),
+  ...["baseColor", "emissive", "baseUv", "emissiveUv", "mapControls", "alphaControls", "fogColor", "fogParams", "pointRaster", "baseMapping", "baseLinear"].map(name => ({ name, type: vec4, wgsl: "vec4f" })),
   { name: "clipPlanes", type: { kind: "array", element: vec4, length: 8 }, wgsl: "array<vec4f, 8>" },
   { name: "clipGroups", type: { kind: "array", element: vec4, length: 2 }, wgsl: "array<vec4f, 2>" },
   { name: "clipControl", type: vec4, wgsl: "vec4f" },
@@ -309,13 +310,13 @@ struct VertexOutput { @builtin(position) position: vec4f, ${varyings} };
   const transfer = policy >= 3 ? "a3dDisplayTransfer" : "generatedUnlitEncodeOutput";
   const encoded = transfer + "(color)" + (policy % 3 === 2 ? " + vec3f(a3dMaterialNoise(input.position.xy))" : "");
   const tag = !outputSrgb && f.alphaMode !== "blend" && !alphaToCoverage && policy ? " + " + (4 * policy) + ".0" : "";
-  const fragment = `${materialStruct}\n${FRAME}\n${textureDecls}\n${point ? NATIVE_POINT_WGSL : ""}\n${clipping ? CLIPPING : ""}\n${logDepth ? LOG_DEPTH : ""}\n${baseMap || emissiveMap ? MAP_UV : ""}\n${outputSrgb ? (policy >= 3 ? DISPLAY_TRANSFER_WGSL : OUTPUT) : ""}
+  const fragment = `${materialStruct}\n${FRAME}\n${textureDecls}\n${point ? NATIVE_POINT_WGSL : ""}\n${clipping ? CLIPPING : ""}\n${logDepth ? LOG_DEPTH : ""}\n${baseMap || emissiveMap ? MAP_UV : ""}\n${baseMap ? TEXTURE_MAPPING_WGSL : ""}\n${outputSrgb ? (policy >= 3 ? DISPLAY_TRANSFER_WGSL : OUTPUT) : ""}
 ${outputSrgb && policy % 3 === 2 ? MATERIAL_NOISE_WGSL : ""}\n${prd07Fog ? prd07FogWgsl() : ""}
 struct FragmentInput { @builtin(position) position: vec4f, ${varyings} };
 ${writesDepthCoverage ? "struct GeneratedDepthCoverageOutput { @location(0) color: vec4f, @location(1) depthCoverage: vec4f, };" : ""}
 ${logDepth && !writesDepthCoverage ? "struct GeneratedLogDepthOutput { @location(0) color: vec4f, @builtin(frag_depth) depth: f32, };" : ""}
 @fragment fn fs_main(input: FragmentInput) -> ${writesDepthCoverage ? "GeneratedDepthCoverageOutput" : logDepth ? "GeneratedLogDepthOutput" : "@location(0) vec4f"} {
-  let base = material.baseColor${f.vertexColors ? " * input.color" : ""}${f.instancing?.color ? " * input.instanceColor" : ""}${baseMap ? ` * textureSample(u_baseColorMapTexture, u_baseColorMapSampler, generatedUnlitMapUv(${uv(baseMap.uvSet)}, material.baseUv, material.mapControls.x))` : ""}${point?.mapped ? " * textureSample(u_pointMapTexture, u_pointMapSampler, input.pointCoord)" : ""}${packedLoopColor ? " * material.packedLoopColor" : ""};
+  let base = material.baseColor${f.vertexColors ? " * input.color" : ""}${f.instancing?.color ? " * input.instanceColor" : ""}${baseMap ? ` * textureSample(u_baseColorMapTexture, u_baseColorMapSampler, generatedUnlitMapUv(${unlitMappedBaseUv(uv(baseMap.uvSet))}, material.baseUv, material.mapControls.x))` : ""}${point?.mapped ? " * textureSample(u_pointMapTexture, u_pointMapSampler, input.pointCoord)" : ""}${packedLoopColor ? " * material.packedLoopColor" : ""};
   ${emissiveMap ? `let emissiveSample = textureSample(u_emissiveMapTexture, u_emissiveMapSampler, generatedUnlitMapUv(${uv(emissiveMap.uvSet)}, material.emissiveUv, material.mapControls.y)).rgb;` : ""}
   ${point ? "if (input.pointInvalid > 0.0) { discard; }" : ""}
   ${point?.round ? "if (!a3dPointInRoundFootprint(input.pointCoord)) { discard; }" : ""}
@@ -371,6 +372,8 @@ export function packGeneratedUnlitMaterialUniforms(uniforms: ReadonlyMap<string,
     model: numbers(uniforms, "u_modelMatrix", 16, IDENTITY), geometry: numbers(uniforms, "u_geometryMatrix", 16, IDENTITY),
     baseColor: numbers(uniforms, "u_baseColor", 4, [1, 1, 1, 1]),
     emissive: [...numbers(uniforms, "u_emissiveColor", 3, [0, 0, 0]), scalar("u_emissiveStrength")],
+    baseMapping: numbers(uniforms, "u_baseColorMapping", 4, [0, 0, 0, 0]),
+    baseLinear: numbers(uniforms, "u_baseColorLinear", 4, [0, 0, 0, 0]),
     baseUv: uv("u_baseColorTexture"), emissiveUv: uv("u_emissiveTexture"),
     mapControls: [scalar("u_baseColorTextureRotation"), scalar("u_emissiveTextureRotation"), 0, 0],
     alphaControls: [scalar("u_alphaCutoff"), 0, 0, 0],

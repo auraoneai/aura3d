@@ -72,6 +72,7 @@ class Linker {
     const screen = new TslNode("vec2", { k: "builtin", name: "screenCoordinate" });
     // Aura screen coordinates are top-left. Both source dialects count pixels from the bottom.
     this.coord = construct("vec2", [swizzle(screen, "x"), op("sub", swizzle(size, "y"), swizzle(screen, "y"))]);
+    this.globals.set("gl_FrontFacing", new TslNode("bool", { k: "builtin", name: "frontFacing" }));
     this.globals.set("v_uv", new TslNode("vec2", { k: "builtin", name: "uv" }));
     this.globals.set(toy ? "iTime" : "u_time", new TslNode("float", { k: "builtin", name: "time" }));
     if (toy) this.globals.set("iResolution", construct("vec3", [size, 1]));
@@ -91,12 +92,20 @@ class Linker {
   }
 
   declare(ast: GlslAst, values: Readonly<Record<string, unknown>>): void {
+    const declared = new Set<string>();
     for (const decl of ast.globals) {
       const { name, type, init } = decl.item;
       const loc = at(ast, decl);
-      if (this.functions.has(name) || this.output === name) fail(loc, `duplicate symbol ${name}`);
+      if (declared.has(name) || this.functions.has(name) || this.output === name) fail(loc, `duplicate symbol ${name}`);
+      declared.add(name);
       const existing = this.globals.get(name);
       if (existing) {
+        // Independent compilation units can repeat a uniform declaration.
+        // Reuse its node so both writers allocate a single live binding.
+        if (this.uniforms.has(name) && decl.storage === "uniform" && !init) {
+          if (existing.type !== type) fail(loc, `conflicting uniform ${name}: expected ${existing.type}, received ${type}`);
+          continue;
+        }
         if (decl.storage === "uniform" && !init && existing.type === type &&
             ((existing.data.k === "builtin" && existing.data.name === "time") || (name === "iResolution" && existing.data.k === "construct"))) continue;
         fail(loc, `duplicate symbol ${name}`);
@@ -110,7 +119,8 @@ class Linker {
         if (/^(gl_|tsl|t[0-9]+$|outColor$|__|constructor$|prototype$)/.test(name)) fail(loc, `reserved uniform name ${name}`);
         const n = dimOf(type as TslType);
         const value = Object.prototype.hasOwnProperty.call(values, name) ? values[name] : n === 1 ? 0 : Array(n).fill(0);
-        if (n === 1 ? !Number.isFinite(value) : !Array.isArray(value) || value.length !== n || !Array.from(value).every(Number.isFinite)) {
+        const finite = (v: unknown) => typeof v === "number" && Number.isFinite(Math.fround(v));
+        if (n === 1 ? !finite(value) : !Array.isArray(value) || value.length !== n || !Array.from(value).every(finite)) {
           fail(loc, `invalid ${type} uniform ${name}`);
         }
         node = new TslNode(type as TslType, { k: "uniform", name, value, specType: n === 1 ? "f32" : type });
@@ -137,9 +147,16 @@ class Linker {
           if (!Number.isFinite(Math.fround(value)) || /^0x/i.test(expr.v)) fail(loc, "expected finite decimal literal");
           return constNode("float", [value]);
         }
-        case "member":
-          if (expr.a.k === "id" && expr.a.name === "gl_FragCoord") return swizzle(this.coord, expr.name);
-          return swizzle(lower(expr.a), expr.name);
+        case "member": {
+          const field = /^[stpq]+$/.test(expr.name) ?
+            expr.name.replace(/[stpq]/g, c => "xyzw"["stpq".indexOf(c)]!) : expr.name;
+          if (expr.a.k === "id" && expr.a.name === "gl_FragCoord") {
+            const depth = new TslNode("float", { k: "builtin", name: "depth" });
+            if (field === "z" || field === "b") return depth;
+            return swizzle(/[zb]/.test(field) ? construct("vec3", [this.coord, depth]) : this.coord, field);
+          }
+          return swizzle(lower(expr.a), field);
+        }
         case "tern": return op("select", lower(expr.c), lower(expr.a), lower(expr.b));
         case "un":
           if (expr.op !== "-" && expr.op !== "!") fail(loc, `unsupported operator ${expr.op}`);
@@ -198,10 +215,12 @@ class Linker {
           locals.add(item.name);
           if (!stmt.isConst) mutable.add(item.name);
         }
-      } else if (stmt.k === "expr" && stmt.e.k === "assign" && stmt.e.a.k === "id" && stmt.e.op === "=") {
+      } else if (stmt.k === "expr" && stmt.e.k === "assign" && stmt.e.a.k === "id" && ["=", "+=", "-=", "*=", "/="].includes(stmt.e.op)) {
         const name = stmt.e.a.name;
         if (name !== output && !mutable.has(name)) fail(pos, `cannot assign ${name}`);
-        const node = check(evaluate(stmt.e.b), name === output ? "vec4" : scope.get(name)!.type, pos);
+        const rhs: Expr = stmt.e.op === "=" ? stmt.e.b :
+          { k: "bin", op: stmt.e.op[0]!, a: stmt.e.a, b: stmt.e.b };
+        const node = check(evaluate(rhs), name === output ? "vec4" : scope.get(name)!.type, pos);
         scope.set(name, node);
         if (name === output) result = node;
       } else if (!output && stmt.k === "return" && stmt.e) {

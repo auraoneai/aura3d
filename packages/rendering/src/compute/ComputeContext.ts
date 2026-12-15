@@ -1105,6 +1105,7 @@ export class ComputeContext {
         if (texture.disposed) throw new ComputeError("compute-disposed", `texture bound at ${declared.binding} is disposed`);
         const usage = declared.type === "storage-texture" ? "storage" : "sampled";
         if (!texture.usage.includes(usage)) throw invalid(`binding ${declared.binding} texture requires ${usage} usage`);
+        if (usage === "storage" && texture.dimension === "cube") throw invalid(`binding ${key} cube storage views are unsupported`);
         if (declared.viewDimension && texture.dimension !== declared.viewDimension) throw invalid(`binding ${key} texture dimension must be ${declared.viewDimension}, got ${texture.dimension}`);
         if (declared.sampleType === "depth" && texture.format !== "depth24") throw invalid(`binding ${key} requires a depth texture`);
         if ((declared.sampleType === "float" || declared.sampleType === "unfilterable-float") && texture.format === "depth24") throw invalid(`binding ${key} requires a color texture, not depth`);
@@ -1116,6 +1117,14 @@ export class ComputeContext {
         const singleMip = declared.type === "storage-texture" || declared.mipLevel !== undefined;
         const native = this.renderOwner.getNativeComputeTexture?.(texture, mode, singleMip ? { baseMipLevel: mip, mipLevelCount: 1 } : undefined) ?? this.renderOwner.getNativeTexture(texture);
         this.renderOwner.resourceInterop.assertUsable(native);
+        // WebGPU represents array and cube views as layers of a 2D allocation.
+        const expectedDimension = texture.dimension === "3d" ? "3d" : "2d";
+        const expectedLayers = texture.dimension === "3d" ? texture.depth :
+          texture.dimension === "2d-array" ? texture.layers : texture.dimension === "cube" ? 6 : 1;
+        if ((native.dimension !== undefined && native.dimension !== expectedDimension) ||
+            (native.depthOrArrayLayers !== undefined && native.depthOrArrayLayers !== expectedLayers)) {
+          throw invalid(`binding ${key} native texture dimension or layer count does not match ${texture.dimension}`);
+        }
         if (native.sampleCount !== undefined && native.sampleCount !== 1) throw invalid(`binding ${key} requires a single-sampled texture`);
         if (native.usage !== undefined && (native.usage & (usage === "storage" ? 0x08 : 0x04)) === 0) throw invalid(`binding ${key} native texture requires ${usage} usage`);
         if (native.mipLevelCount !== undefined && mip >= native.mipLevelCount) throw invalid(`binding ${key} mip is unavailable in the native texture`);
@@ -1342,6 +1351,7 @@ export class ComputeContext {
       if (entry.mipLevel !== undefined && (!Number.isInteger(entry.mipLevel) || entry.mipLevel < 0)) throw invalid(`binding ${entry.binding} mipLevel must be a non-negative integer`);
       if (entry.access !== undefined && (entry.type !== "storage-texture" || !["read", "write", "readwrite"].includes(entry.access))) throw invalid(`binding ${entry.binding} has invalid storage texture access`);
       if (entry.format !== undefined && (typeof entry.format !== "string" || !entry.format)) throw invalid(`binding ${entry.binding} has invalid texture format`);
+      if (entry.type === "storage-texture" && entry.viewDimension === "cube") throw invalid(`binding ${entry.binding} cube storage views are unsupported`);
       if (entry.viewDimension !== undefined && !["2d", "2d-array", "3d", "cube"].includes(entry.viewDimension)) throw invalid(`binding ${entry.binding} has invalid texture viewDimension`);
       if (entry.sampleType !== undefined && (entry.type !== "sampled-texture" || !["float", "unfilterable-float", "depth"].includes(entry.sampleType))) throw invalid(`binding ${entry.binding} has invalid sampled texture sampleType`);
       if (entry.samplerType !== undefined && (entry.type !== "sampler" || !["filtering", "non-filtering", "comparison"].includes(entry.samplerType))) throw invalid(`binding ${entry.binding} has invalid samplerType`);

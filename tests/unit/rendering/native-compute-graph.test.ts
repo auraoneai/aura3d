@@ -248,6 +248,27 @@ describe("compiled graph compute bindings", () => {
     expect(f.submissions).toHaveLength(0);
   });
 
+  it.each(["2d-array", "3d"] as const)("rejects incompatible %s storage allocations before encoding", dimension => {
+    const f = graphFixture();
+    const texture = new Texture({ width: 2, height: 2, dimension, usage: ["storage"],
+      ...(dimension === "3d" ? { depth: 3 } : { layers: 3 }) });
+    const native = f.owner.getNativeTexture(texture);
+    const spec = { wgsl: "@compute @workgroup_size(1) fn main() {}",
+      bindings: [{ binding: 0, type: "storage-texture" as const, viewDimension: dimension }] };
+    expect(() => f.ctx.createPipeline({ ...spec, bindings: [{ ...spec.bindings[0]!, viewDimension: "cube" }] })).toThrow(/cube storage/);
+    const pipeline = f.ctx.createPipeline(spec);
+    const run = () => f.ctx.dispatch({ pipeline, bindings: { 0: texture }, workgroups: [1] });
+    Object.assign(native, { dimension: dimension === "3d" ? "2d" : "3d" });
+    expect(run).toThrow(/native texture dimension/);
+    Object.assign(native, { dimension: dimension === "3d" ? "3d" : "2d", depthOrArrayLayers: 2 });
+    expect(run).toThrow(/layer count/);
+    expect(f.submissions).toHaveLength(0);
+    Object.assign(native, { depthOrArrayLayers: 3 });
+    run();
+    expect(f.submissions).toHaveLength(1);
+    f.ctx.dispose(); texture.dispose();
+  });
+
   it("checks actual native allocation sample count, mip count, usage, format and ownership", () => {
     const f = graphFixture();
     const run = () => f.ctx.dispatch({ pipeline: f.pipeline, graphBindings: f.graphBindings, workgroups: [1] });

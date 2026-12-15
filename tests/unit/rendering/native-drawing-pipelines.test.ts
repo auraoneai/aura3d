@@ -176,7 +176,18 @@ describe("native drawing paths", () => {
     const borrowed = { colorView: input.surface.view, depthAttachmentView: {}, depthSampleView: {},
       colorFormat: "rgba32float", depthFormat: "depth24plus-stencil8", width: 8, height: 8, sampleCount: 1,
       loadOp: "clear" as const, depthClearValue: 1, stencilClearValue: 0, clearColor: [0, 0, 0, 1] as const, submit: vi.fn() };
-    const result = pipeline.render({ ...input, deferredAttachments: borrowed });
+    const ids = {};
+    if (pipeline instanceof VisibilityBufferPipeline) {
+      expect(() => pipeline.render({ ...input, deferredAttachments: borrowed }, borrowed.colorView)).toThrow(/distinct attachment/);
+      expect(borrowed.submit).not.toHaveBeenCalled();
+    }
+    const result = pipeline instanceof VisibilityBufferPipeline
+      ? pipeline.render({ ...input, deferredAttachments: borrowed }, ids)
+      : pipeline.render({ ...input, deferredAttachments: borrowed });
+    if (pipeline instanceof VisibilityBufferPipeline) {
+      const attachments = mock.passes[0]!.descriptor.colorAttachments as { view: unknown }[];
+      expect(attachments[0]!.view).toBe(ids);
+    }
     expect(result.active).toBe(Constructor === MeshletPipeline ? "meshlet" : "visibility");
     expect(mock.passes[0]!.descriptor.depthStencilAttachment).toMatchObject({
       view: borrowed.depthAttachmentView, stencilLoadOp: "clear", stencilStoreOp: "store"
@@ -260,6 +271,15 @@ describe("native drawing paths", () => {
     expect(Array.from(converted.triangleMaterials)).toEqual([0]);
     expect(prepareNativeDrawing(converted).triangleCount).toBe(1);
     expect(nativeDrawingSceneFromRenderItems([{ ...item, drawRange: { start: 0, count: 0 } }]).positions).toHaveLength(0);
+  });
+
+  it("preserves constant opaque unlit masks without admitting translucent or invalid cutoffs", () => {
+    const convert = (alphaTest: number, alpha = 1) => nativeDrawingSceneFromRenderItems([
+      { geometry: Geometry.triangle(), material: new UnlitMaterial({ color: [1, 0, 0, alpha], alphaTest }) }
+    ]);
+    expect(prepareNativeDrawing(convert(1)).triangleCount).toBe(1);
+    expect(() => convert(0.5, 0.25)).toThrow(/transparent/);
+    expect(() => convert(1.1)).toThrow(/alphaCutoff/);
   });
 
   it("rejects unsupported transparent/deformed scenes and malformed triangle data before submission", () => {
