@@ -30,7 +30,8 @@ describe("material display and face policies", () => {
   it("draws back then front within the original sort slot without mutating shared state", () => {
     const state = { blend: true, depthWrite: false, depthTest: true, depthCompare: "less-equal", cullMode: "none",
       colorWrite: [true, true, true, true], forceSinglePass: false } as const;
-    const command: DrawCommand = { topology: "triangles", renderState: state, vertexBuffer: new VertexBuffer(VertexFormat.P3N3, 3), vertexCount: 3 };
+    const device = new MockRenderDevice();
+    const command: DrawCommand = { topology: "triangles", renderState: state, vertexBuffer: device.createBuffer("vertex", 72), vertexCount: 3 };
     const draws: DrawCommand[] = [];
     submitMaterialFaces(command, state, false, face => draws.push(face));
     submitMaterialFaces(command, state, true, face => draws.push(face));
@@ -39,6 +40,7 @@ describe("material display and face policies", () => {
     expect(draws.map(draw => draw.renderState?.cullMode)).toEqual(["front", "back", "back", "front", "none", "none"]);
     expect(draws[4]).toBe(command);
     expect(command.renderState).toBe(state);
+    device.dispose();
   });
 
   it("submits exactly two and one draws in a real forward pass using the original materials", () => {
