@@ -261,7 +261,7 @@ export class Shape {
     const unitRotation = normalizeBoundsRotation(rotation);
     switch (shape.kind) {
       case "box":
-        return boundsFromLocalVertices(boxVertices(shape.halfExtents), position, unitRotation);
+        return boxBounds(shape.halfExtents, position, unitRotation);
       case "sphere":
         return {
           min: [position[0] - shape.radius, position[1] - shape.radius, position[2] - shape.radius],
@@ -407,28 +407,63 @@ function normalizeBoundsRotation(rotation: readonly [number, number, number, num
   return [scaled[0]! / length, scaled[1]! / length, scaled[2]! / length, scaled[3]! / length];
 }
 
-function boxVertices(halfExtents: Vec3): readonly Vec3[] {
-  const [x, y, z] = halfExtents;
-  return [
-    [-x, -y, -z], [x, -y, -z], [x, y, -z], [-x, y, -z],
-    [-x, -y, z], [x, -y, z], [x, y, z], [-x, y, z]
-  ];
-}
-
+/**
+ * World AABB of local vertices rotated by `rotation` and offset by `position`. Scalar loop: the same arithmetic, in
+ * the same order, as `addVec3(position, rotateVec3ByQuat(vertex, rotation))` folded with `minVec3` / `maxVec3`, so
+ * the result is bit-identical, without three or four tuples per vertex (mesh colliders carry thousands).
+ */
 function boundsFromLocalVertices(
   vertices: readonly Vec3[],
   position: Vec3,
   rotation: readonly [number, number, number, number]
 ): Bounds {
-  const first = addVec3(position, rotateVec3ByQuat(vertices[0]!, rotation));
-  let min = cloneVec3(first);
-  let max = cloneVec3(first);
-  for (let index = 1; index < vertices.length; index += 1) {
-    const vertex = addVec3(position, rotateVec3ByQuat(vertices[index]!, rotation));
-    min = minVec3(min, vertex);
-    max = maxVec3(max, vertex);
+  const acc = boundsAccumulator(position, rotation);
+  for (let index = 0; index < vertices.length; index += 1) {
+    const vertex = vertices[index]!;
+    accumulateRotatedVertex(acc, vertex[0], vertex[1], vertex[2], index === 0);
   }
-  return { min, max };
+  return { min: [acc[0], acc[1], acc[2]], max: [acc[3], acc[4], acc[5]] };
+}
+
+/** `boundsFromLocalVertices` over the eight box corners, without building them. */
+function boxBounds(halfExtents: Vec3, position: Vec3, rotation: readonly [number, number, number, number]): Bounds {
+  const x = halfExtents[0], y = halfExtents[1], z = halfExtents[2];
+  const acc = boundsAccumulator(position, rotation);
+  // Corner order: the bottom face (-z) counter-clockwise from (-x, -y), then the top face (+z).
+  accumulateRotatedVertex(acc, -x, -y, -z, true);
+  accumulateRotatedVertex(acc, x, -y, -z, false);
+  accumulateRotatedVertex(acc, x, y, -z, false);
+  accumulateRotatedVertex(acc, -x, y, -z, false);
+  accumulateRotatedVertex(acc, -x, -y, z, false);
+  accumulateRotatedVertex(acc, x, -y, z, false);
+  accumulateRotatedVertex(acc, x, y, z, false);
+  accumulateRotatedVertex(acc, -x, y, z, false);
+  return { min: [acc[0], acc[1], acc[2]], max: [acc[3], acc[4], acc[5]] };
+}
+
+/** [minX, minY, minZ, maxX, maxY, maxZ, px, py, pz, qx, qy, qz, qw] scratch for one bounds query. */
+function boundsAccumulator(position: Vec3, rotation: readonly [number, number, number, number]): Float64Array {
+  const acc = new Float64Array(13);
+  acc[6] = position[0]; acc[7] = position[1]; acc[8] = position[2];
+  acc[9] = rotation[0]; acc[10] = rotation[1]; acc[11] = rotation[2]; acc[12] = rotation[3];
+  return acc;
+}
+
+function accumulateRotatedVertex(acc: Float64Array, vx: number, vy: number, vz: number, first: boolean): void {
+  // `rotateVec3ByQuat`, then `addVec3(position, rotated)`.
+  const x = acc[9]!, y = acc[10]!, z = acc[11]!, w = acc[12]!;
+  const tx = 2 * (y * vz - z * vy);
+  const ty = 2 * (z * vx - x * vz);
+  const tz = 2 * (x * vy - y * vx);
+  const wx = acc[6]! + (vx + w * tx + (y * tz - z * ty));
+  const wy = acc[7]! + (vy + w * ty + (z * tx - x * tz));
+  const wz = acc[8]! + (vz + w * tz + (x * ty - y * tx));
+  if (first) {
+    acc[0] = wx; acc[1] = wy; acc[2] = wz; acc[3] = wx; acc[4] = wy; acc[5] = wz;
+    return;
+  }
+  acc[0] = Math.min(acc[0]!, wx); acc[1] = Math.min(acc[1]!, wy); acc[2] = Math.min(acc[2]!, wz);
+  acc[3] = Math.max(acc[3]!, wx); acc[4] = Math.max(acc[4]!, wy); acc[5] = Math.max(acc[5]!, wz);
 }
 
 export function rotateVec3ByQuat(v: Vec3, q: readonly [number, number, number, number]): [number, number, number] {

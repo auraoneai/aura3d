@@ -15,7 +15,7 @@ import { RigidBody, type RigidBodyDescriptor, type RigidBodySnapshot } from "./R
 import type { PhysicsCharacterController, PhysicsCharacterControllerDescriptor } from "./PhysicalCharacterController.js";
 import { normalizePhysicsVehiclePose, normalizePhysicsWheelSpec, validatePhysicsVehicleAxes, validatePhysicsVehicleStep, validatePhysicsWheelCommand, validatePhysicsWheelTuning, type PhysicsVehicleController } from "./PhysicalVehicleController.js";
 import { Shape, cloneVec3, dotVec3, lengthVec3, normalizeVec3, rotateVec3ByQuat, scaleVec3, subVec3, validateFiniteVec3, type Bounds, type PhysicsShape, type Vec3 } from "./Shape.js";
-import { timeOfImpact } from "./TimeOfImpact.js";
+import { sweptBoundsTimeOfImpact } from "./TimeOfImpactBounds.js";
 
 export type PhysicsContinuousCollisionDescriptor = {
   /**
@@ -1058,6 +1058,11 @@ export class PhysicsWorld {
   private earliestTimeOfImpact(dt: number): number | undefined {
     let earliest: number | undefined;
     const colliders = this.colliders();
+    // `timeOfImpact` sweeps each shape's unrotated bounds at its body position; build them once per collider here, not
+    // once per pair (a mesh collider's bounds walk every vertex). Built on first use, so the pairs that throw are unchanged.
+    const sweptBounds: (Bounds | undefined)[] = new Array(colliders.length);
+    const boundsAt = (index: number, collider: Collider, body: RigidBody): Bounds =>
+      sweptBounds[index] ??= collider.bounds(body.position);
     for (let firstIndex = 0; firstIndex < colliders.length; firstIndex += 1) {
       const colliderA = colliders[firstIndex]!;
       const bodyA = this.bodiesById.get(colliderA.bodyId);
@@ -1073,12 +1078,12 @@ export class PhysicsWorld {
         ) {
           continue;
         }
-        const impact = timeOfImpact(
-          colliderA.shape,
-          bodyA.position,
+        validateFiniteVec3(bodyA.velocity, "timeOfImpact velocityA");
+        validateFiniteVec3(bodyB.velocity, "timeOfImpact velocityB");
+        const impact = sweptBoundsTimeOfImpact(
+          boundsAt(firstIndex, colliderA, bodyA),
           bodyA.velocity,
-          colliderB.shape,
-          bodyB.position,
+          boundsAt(secondIndex, colliderB, bodyB),
           bodyB.velocity,
           dt
         );

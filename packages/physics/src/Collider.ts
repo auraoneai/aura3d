@@ -17,6 +17,12 @@ export type ColliderDescriptor = {
   readonly material?: Partial<ColliderMaterial>;
 };
 
+interface RememberedBounds {
+  readonly px: number; readonly py: number; readonly pz: number;
+  readonly qx: number; readonly qy: number; readonly qz: number; readonly qw: number;
+  readonly bounds: Bounds;
+}
+
 export class Collider {
   readonly id: number;
   readonly bodyId: number;
@@ -61,7 +67,32 @@ export class Collider {
     return (this.filter.mask & other.filter.layer) !== 0 && (other.filter.mask & this.filter.layer) !== 0;
   }
 
+  /**
+   * World AABB at `position` / `rotation`. The last pose queried with and without a rotation is remembered: static and
+   * sleeping bodies ask again with the same pose every broadphase pass (several per step with adaptive substeps) and
+   * every swept time-of-impact pass, and a mesh collider's bounds walk every vertex. Bounds are immutable values, so a
+   * remembered object is returned as is.
+   */
   bounds(position: Vec3, rotation?: readonly [number, number, number, number]): Bounds {
-    return Shape.bounds(this.shape, position, rotation);
+    const last = rotation === undefined ? this.#unrotatedBounds : this.#rotatedBounds;
+    if (
+      last
+      && last.px === position[0] && last.py === position[1] && last.pz === position[2]
+      && (rotation === undefined || (last.qx === rotation[0] && last.qy === rotation[1] && last.qz === rotation[2] && last.qw === rotation[3]))
+    ) {
+      return last.bounds;
+    }
+    const bounds = Shape.bounds(this.shape, position, rotation);
+    const entry: RememberedBounds = {
+      px: position[0], py: position[1], pz: position[2],
+      qx: rotation?.[0] ?? 0, qy: rotation?.[1] ?? 0, qz: rotation?.[2] ?? 0, qw: rotation?.[3] ?? 1,
+      bounds
+    };
+    if (rotation === undefined) this.#unrotatedBounds = entry;
+    else this.#rotatedBounds = entry;
+    return bounds;
   }
+
+  #rotatedBounds: RememberedBounds | undefined;
+  #unrotatedBounds: RememberedBounds | undefined;
 }
