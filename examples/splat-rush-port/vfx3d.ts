@@ -4,10 +4,16 @@
  * derives from state changes (`audio.ts` `diffSounds`), seeded from the simulation step count, with `camera: false`, so
  * the simulation and its random stream never see them. Reduced motion halves the particle count (PRD §6.3).
  */
-import type { AuraAppEffects, AuraVec3, AuraVfxEffectSpec } from "@aura3d/engine";
+import type { AuraApp, AuraAppEffects, AuraVec3, AuraVfxEffectSpec } from "@aura3d/engine";
 import { createFlipbookAtlas, type FlipbookAtlasSpec } from "@aura3d/engine/game";
 import type { GameSound } from "./audio";
 import { GATE_COLORS } from "./look";
+
+/** Age paint particles and the ball ribbon on live frames, including title-screen motes.
+ * Repainting a held pose with zero elapsed time must not move the effects. */
+export function stepPaintFrame(app: Pick<AuraApp, "step">, frameSeconds: number): void {
+  app.step(Math.min(0.1, Math.max(0, frameSeconds)));
+}
 
 export const PAINT_SPLASH = "paint-splash";
 export const PAINT_SPLASH_RING = "paint-splash-ring";

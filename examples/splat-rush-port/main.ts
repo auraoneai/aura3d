@@ -29,7 +29,7 @@ import { COLORS, IDLE, PHASE_CODE, SplatRushSim, TRACE_COLUMNS, expandScript, pa
 import { SteadyCamera, createSplatPresenter, drainPopups } from "./presentation";
 import { TITLE_RAIL_SECONDS, buildWorld, hexLinear, type WorldRuntime } from "./world";
 import { LOOKS, QA_CROPS, parseLook } from "./look";
-import { MOTE_EVERY, fireMote, fireSplashes, moteFor, registerPaintPresets, splashesFor } from "./vfx3d";
+import { MOTE_EVERY, fireMote, fireSplashes, moteFor, registerPaintPresets, splashesFor, stepPaintFrame } from "./vfx3d";
 import {
   HUD_CARNIVAL_CLASS, ICON_RAINBOW, ICON_SHIELD, ICON_SOUND_OFF, ICON_SOUND_ON, ICON_X2, SHAPE_GLYPHS,
   comboTubeFill, letterbox, upgradeRuntimeHudDom
@@ -354,7 +354,7 @@ const translucent = (hex: string, alpha: number): string => {
 /* ------------------------------------------------------------------ frame */
 
 /** `live` draws the ball and camera between the last two steps (smooth on 120 and 144 Hz displays); everything else draws the exact latest step. */
-function render(live = false): void {
+function render(live = false, frameSeconds = 0): void {
   if (!app || !runtime || renderFailed) return;
   try {
     const shown = live ? presenter.present(loop, true) : undefined;
@@ -372,7 +372,7 @@ function render(live = false): void {
       ...(!config.manual && !reducedMotion ? { impact: impactState, inkBurst: activeBurst } : {})
     });
     updateRibbon(sim.scroll - (shown?.back ?? 0));
-    app.step(0);
+    stepPaintFrame(app, frameSeconds);
   } catch (error) {
     renderFailed = true;
     reportError(error);
@@ -419,7 +419,7 @@ const loop = createFixedStepLoop({
         if (inkBurst.elapsed >= inkBurst.duration) inkBurst = null;
       }
     }
-    render(!config.manual && sim.o.phase === "playing");
+    render(!config.manual && sim.o.phase === "playing", config.manual || paused ? 0 : frameSeconds);
     updateHud();
     sampleQuality(frameSeconds);
   }
