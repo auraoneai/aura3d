@@ -48,17 +48,19 @@ export interface LDrawEdge {
   readonly points: readonly [LDrawPoint, LDrawPoint];
   readonly controls?: readonly [LDrawPoint, LDrawPoint];
 }
+// Saved imports may predate colour resolution and per-instance edge provenance.
+type StoredLDrawEdge = LDrawEdge & Partial<ResolvedLDrawEdge>;
 export interface LegacySceneImport {
   readonly surfaces?: readonly LDrawSurface[];
   /** Pass each edge to lines.conditional when controls exist, otherwise lines.segments. */
-  readonly edges?: readonly ResolvedLDrawEdge[];
+  readonly edges?: readonly StoredLDrawEdge[];
   readonly format: "amf" | "3ds" | "vrml" | "ldraw";
   readonly gltf: Readonly<Record<string, unknown>>;
   readonly diagnostics: readonly string[];
   readonly dependencies: readonly string[];
 }
 export interface LoadedLegacySceneAsset extends GLTFAsset {
-  readonly legacyScene: { readonly surfaces?: readonly LDrawSurface[]; readonly edges?: readonly ResolvedLDrawEdge[]; readonly format: string; readonly diagnostics: readonly string[]; readonly dependencies: readonly string[] };
+  readonly legacyScene: { readonly surfaces?: readonly LDrawSurface[]; readonly edges?: readonly StoredLDrawEdge[]; readonly format: string; readonly diagnostics: readonly string[]; readonly dependencies: readonly string[] };
 }
 
 const DEFAULTS = { maxFileBytes: 32 * 1024 * 1024, maxVertices: 250_000, maxTriangles: 250_000,
@@ -651,17 +653,29 @@ async function expandLDraw(input: string | ArrayBuffer | Uint8Array, options: LD
 }
 
 export interface MergedLDrawObject {
-  readonly surfaces: readonly LDrawSurface[];
+  /** Available on new merges. Older records may contain only mesh groups. */
+  readonly surfaces?: readonly LDrawSurface[];
   /** Single indexed triangle mesh in metres, with index ranges per instance, colour and culling state. */
   readonly mesh: {
     readonly positions: Float32Array;
     readonly indices: Uint32Array;
     readonly groups: readonly { readonly colorCode: string; readonly start: number; readonly count: number }[];
   };
-  readonly lines: readonly ResolvedLDrawEdge[];
-  readonly conditionalEdges: readonly Required<ResolvedLDrawEdge>[];
+  readonly lines: readonly LDrawEdge[];
+  readonly conditionalEdges: readonly Required<LDrawEdge>[];
   readonly diagnostics: readonly string[];
   readonly dependencies: readonly string[];
+}
+
+interface ResolvedLDrawObject extends MergedLDrawObject {
+  readonly surfaces: readonly LDrawSurface[];
+  readonly lines: readonly ResolvedLDrawEdge[];
+  readonly conditionalEdges: readonly Required<ResolvedLDrawEdge>[];
+}
+
+interface ParsedLDraw extends LegacySceneImport {
+  readonly surfaces: readonly LDrawSurface[];
+  readonly edges: readonly ResolvedLDrawEdge[];
 }
 
 /**
@@ -671,7 +685,7 @@ export interface MergedLDrawObject {
  */
 export async function mergeLDrawObject(
   input: string | ArrayBuffer | Uint8Array, options: LDrawImportOptions = {}
-): Promise<MergedLDrawObject> {
+): Promise<ResolvedLDrawObject> {
   const { scene, meshes, surfaces, edges } = await expandLDraw(input, options);
   let components = 0, count = 0;
   for (const mesh of meshes) {
@@ -700,7 +714,7 @@ export async function mergeLDrawObject(
 
 /** LDraw lines 1 through 5, including MPD embedded files and nested external
  * parts. The remaining line/meta types are reported instead of invented. */
-export async function parseLDraw(input: string | ArrayBuffer | Uint8Array, options: LDrawImportOptions = {}): Promise<LegacySceneImport> {
+export async function parseLDraw(input: string | ArrayBuffer | Uint8Array, options: LDrawImportOptions = {}): Promise<ParsedLDraw> {
   const { scene, meshes, surfaces, edges } = await expandLDraw(input, options);
   for (const mesh of meshes) {
     const name = "LDraw " + mesh.color.code;

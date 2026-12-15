@@ -218,7 +218,8 @@ export interface GLTFExtensionDrawInspection {
 }
 
 export interface GLTFAssetInspectionReport {
-  readonly extensionDraws: readonly GLTFExtensionDrawInspection[];
+  /** Reports saved before extension draw tracking may omit this array. */
+  readonly extensionDraws?: readonly GLTFExtensionDrawInspection[];
   readonly extensionSupport: GLTFExtensionSupportEvaluation;
   readonly renderResources?: GLTFRenderResourceDiagnostics;
   readonly sceneHierarchy: readonly GLTFSceneHierarchyNodeInspection[];
@@ -234,7 +235,12 @@ export interface GLTFAssetInspectionReport {
   readonly warnings: readonly AssetDiagnostic[];
 }
 
-export function inspectGLTFAsset(asset: GLTFAsset, resources?: GLTFRenderResources): GLTFAssetInspectionReport {
+interface InspectedGLTFAsset extends GLTFAssetInspectionReport {
+  readonly extensionDraws: readonly GLTFExtensionDrawInspection[];
+  readonly renderResources?: ReturnType<typeof createGLTFRenderResourceDiagnostics>;
+}
+
+export function inspectGLTFAsset(asset: GLTFAsset, resources?: GLTFRenderResources): InspectedGLTFAsset {
   const scene = resources?.scene ?? asset.createScene();
   const renderResources = resources ? createGLTFRenderResourceDiagnostics(resources) : undefined;
   const extensionSupport = asset.loaderDiagnostics.extensionSupport ?? evaluateGLTFExtensionSupport(

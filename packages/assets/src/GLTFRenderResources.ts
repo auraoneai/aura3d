@@ -394,6 +394,15 @@ export interface GLTFRenderResourceDiagnosticsOptions {
   readonly suspectStaticNodePattern?: RegExp;
 }
 
+interface GLTFTextureDraw {
+  label: string;
+  material: string;
+  slot: TexturedPBRTextureSlot;
+  texCoord: number;
+  bound: boolean;
+  sampled: boolean | undefined;
+}
+
 export interface GLTFRenderResourceDiagnostics {
   readonly label: string;
   readonly drawItems: number;
@@ -413,14 +422,8 @@ export interface GLTFRenderResourceDiagnostics {
   readonly materialCount: number;
   readonly textureCount: number;
   readonly textureBackedMaterialNames: readonly string[];
-  readonly textureDraws: readonly {
-    label: string;
-    material: string;
-    slot: TexturedPBRTextureSlot;
-    texCoord: number;
-    bound: boolean;
-    sampled: boolean | undefined;
-  }[];
+  /** Reports saved before texture draw tracking may omit this array. */
+  readonly textureDraws?: readonly GLTFTextureDraw[];
   readonly textureSlotDiagnostics: readonly GLTFRenderResourceTextureSlotDiagnostic[];
   readonly textureContributionDiagnostics: readonly GLTFRenderResourceTextureContributionDiagnostic[];
   readonly suppressedTextureSlotDiagnostics: readonly GLTFRenderResourceTextureContributionDiagnostic[];
@@ -1392,13 +1395,17 @@ export function createGLTFRenderSource(
   };
 }
 
+interface GLTFDrawDiagnostics extends GLTFRenderResourceDiagnostics {
+  readonly textureDraws: readonly GLTFTextureDraw[];
+}
+
 export function createGLTFRenderResourceDiagnostics(
   resources: Pick<GLTFRenderResources, "scene" | "geometryLibrary" | "materialLibrary"> & Partial<Pick<GLTFRenderResources, "textureLibrary" | "materialFidelityDiagnostics">>,
   options: GLTFRenderResourceDiagnosticsOptions = {}
-): GLTFRenderResourceDiagnostics {
+): GLTFDrawDiagnostics {
   const label = options.label ?? "gltf-render-resources";
   const textureBackedMaterialNames = new Set<string>();
-  const textureDraws: GLTFRenderResourceDiagnostics["textureDraws"][number][] = [];
+  const textureDraws: GLTFTextureDraw[] = [];
   const textureSlotDiagnostics = new Map<string, { drawItems: number; materialNames: Set<string>; labels: string[] }>();
   const textureContributionDiagnostics = new Map<string, { drawItems: number; materialNames: Set<string>; labels: string[] }>();
   const suppressedTextureSlotDiagnostics = new Map<string, { drawItems: number; materialNames: Set<string>; labels: string[] }>();
