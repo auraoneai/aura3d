@@ -81,7 +81,7 @@ import { shadows } from "./shadows.js";
  * (0..1) and `clampLuminance` (0..64), copied onto the node when authored so
  * the v2 bridge (`mapBloomOptionsV2`) reads them (GU47 E-A handoff).
  */
-type BloomBuilderOptions = Omit<AuraEffectNode, "kind" | "effect"> & { readonly knee?: number; readonly clampLuminance?: number };
+export type BloomBuilderOptions = Omit<AuraEffectNode, "kind" | "effect"> & { readonly knee?: number; readonly clampLuminance?: number };
 
 /**
  * `effects.antiAlias` options. `mode` accepts every anti-aliasing mode the post chain resolves: `fxaa`, `smaa`
@@ -254,19 +254,15 @@ export const postEffectBuilders = {
       ...(options.clampLuminance !== undefined ? { clampLuminance: options.clampLuminance } : {})
     });
   },
-  neonBloom: (options: Omit<AuraEffectNode, "kind" | "effect"> = {}) =>
+  neonBloom: (options: BloomBuilderOptions = {}) =>
     effects.bloom({
+      ...options,
       intensity: options.intensity ?? 0.72,
       color: options.color ?? "#ff42c8",
       radius: options.radius ?? 0.48,
       threshold: options.threshold ?? 0.68,
       antiBlowout: options.antiBlowout ?? true,
-      // 6.0: no default luminance cap (see effects.cinematicBloom); an authored `maxIntensity` still applies.
-      ...(options.maxIntensity !== undefined ? { maxIntensity: options.maxIntensity } : {}),
-      postAuthored: Object.keys(options).filter((key) => key !== "postAuthored"),
-      ...(options.quality !== undefined ? { quality: options.quality } : {}),
-      ...(options.softKnee !== undefined ? { softKnee: options.softKnee } : {}),
-      ...(options.shoulder !== undefined ? { shoulder: options.shoulder } : {})
+      postAuthored: Object.keys(options).filter((key) => key !== "postAuthored")
     }),
   indirectLight: (options: Pick<AuraEffectNode, "name" | "radius" | "intensity" | "depthCutoff" | "diffuseColor" | "probeColor"> & { mode?: "screen" } = {}) =>
     new AuraNodeBuilder<AuraEffectNode>({
