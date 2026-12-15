@@ -621,9 +621,9 @@ export function prd02DepthVariantForVertexFormat(
     const attribute = format.attributes.find((candidate) => candidate.semantic === expected.semantic);
     // WebGPU cannot convert unnormalized integer buffers into float inputs;
     // normalized 8/16-bit formats do produce floating-point values.
-    const nativeFormat = attribute && (backend === "webgl2" || attribute.type === "float32" || attribute.integer ||
+    const nativeFormat = attribute && (backend === "webgl2" || attribute.type === "float32" || attribute.type === "float16" || attribute.integer ||
       (attribute.normalized && attribute.type !== "int32" && attribute.type !== "uint32"));
-    const componentFormat = attribute && (backend === "webgl2" || attribute.type === "float32" || attribute.type === "int32" || attribute.type === "uint32" ||
+    const componentFormat = attribute && (backend === "webgl2" || attribute.type === "float32" || attribute.type === "float16" || attribute.type === "int32" || attribute.type === "uint32" ||
       attribute.components === 2 || attribute.components === 4);
     const bindingMatches = attribute && (backend === "webgpu"
       ? attribute.shaderLocation === expected.location

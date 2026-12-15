@@ -1822,7 +1822,7 @@ function graphDepthJointInputs(caster: RenderItem, device: RenderDevice): readon
       throw new RenderDeviceError("Skinned graph depth geometry requires matching four-component joint and weight attributes", "GRAPH_SKINNING_GEOMETRY_UNSUPPORTED", { label: caster.label, semantic });
     }
     const joint = semantic.startsWith("joints");
-    const nativeFloat = attribute.type === "float32" || (attribute.normalized && attribute.type !== "int32" && attribute.type !== "uint32");
+    const nativeFloat = attribute.type === "float32" || attribute.type === "float16" || (attribute.normalized && attribute.type !== "int32" && attribute.type !== "uint32");
     if ((joint && attribute.normalized) || (!joint && attribute.integer)
       || (device.kind === "webgpu" && !attribute.integer && !nativeFloat)) {
       throw new RenderDeviceError("Graph depth skinning requires supported joint and weight attribute formats", "GRAPH_SKINNING_ATTRIBUTE_UNSUPPORTED", { label: caster.label, semantic });
