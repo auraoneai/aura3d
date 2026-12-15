@@ -1,4 +1,5 @@
 import { displacementBounds } from "./materials/displacementBounds";
+import { identityInstanceAttributes } from "./forward/IdentityInstanceBinding";
 import { applyLineNodes, type LineProgram } from "./forward/LineNodes";
 import { Material } from "./Material";
 import { materialUniformValuesEqual, MaterialInstance } from "./MaterialInstance";
@@ -1749,6 +1750,9 @@ export class DepthPass extends BaseRenderPass {
       }
       if (reflected.has("u_a3dInstanceBase")) uniforms.set("u_a3dInstanceBase", instanceBase);
       if (reflected.has("u_a3dInstancing")) uniforms.set("u_a3dInstancing", instanced ? 1 : 0);
+      // Plain portable WGSL casters read the same matrix columns as their forward pass.
+      const identityAttributes = instanced || hasInstanceVertexStreams(caster) ? undefined
+        : identityInstanceAttributes(device, shader, transforms ? 1 : drawInstanceCount);
       const command: DrawCommand = {
         label,
         topology: caster.geometry.topology,
@@ -1772,6 +1776,7 @@ export class DepthPass extends BaseRenderPass {
               offset: 0, stride: 16, divisor: 1
             }] : [])]
           }
+          : identityAttributes ? { instanceAttributes: identityAttributes }
           : !transforms && drawInstanceCount > 1 ? { instanceCount: drawInstanceCount } : {}),
         shader,
         uniforms,

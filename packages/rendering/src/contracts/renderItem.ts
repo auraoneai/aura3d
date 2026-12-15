@@ -43,7 +43,7 @@ export interface RenderItem {
   readonly geometry: Geometry;
   readonly material?: RenderMaterial;
   /** Use the regular surface vertex and discard stages, then emit linear view depth. */
-  readonly depthOutput?: { readonly near: number; readonly far: number; readonly packing: "normalized" | "packed" };
+  readonly depthOutput?: { readonly near: number; readonly far: number; readonly packing: "normalized" | "packed"; readonly alphaCutoff?: number };
   readonly shadowLightIds?: readonly string[];
   /**
    * Per-surface selective-bloom weight. The default is 1; the renderer clamps

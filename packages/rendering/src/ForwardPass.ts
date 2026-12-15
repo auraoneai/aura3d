@@ -2421,7 +2421,7 @@ export class ForwardPass extends BaseRenderPass {
           : bindMaterial(shader);
       } else {
       if (combined && error instanceof MaterialBindingError) return false;
-      if (this.options.weightedTransparency || !(error instanceof MaterialBindingError) || rendererQrFlags(device).on("A3D_QR_STRICT") || advancedLighting || clipping.groups.length > 0
+      if (item.depthOutput || this.options.weightedTransparency || !(error instanceof MaterialBindingError) || rendererQrFlags(device).on("A3D_QR_STRICT") || advancedLighting || clipping.groups.length > 0
         || (generated && (device.kind === "webgpu" || (this.lastProgramFeatures && requiresGeneratedEffectsProgram(this.lastProgramFeatures))))) throw error;
       if (selective?.enabled) invalidateSelectiveBloomFrame(selective, "material-binding");
       warnBindingOnce(item, baseMaterial, error, generated);
@@ -3415,7 +3415,7 @@ export class ForwardPass extends BaseRenderPass {
       && !resolveContactShadowMask(this.contactMaskScope)
       && item?.material ? staticForwardFeatureInputs(device, item, flags, options.frameContext) : undefined;
     const outputHook = item?.depthOutput ? depthOutputHook(item.depthOutput) : this.shaderLibrary.outputFeature(material.shaderKey, material.shaderVariant);
-    const key = input && [...input, outputHook, tier, options.outputColorSpace, options.nativeDepthCoverage, options.backgroundCoverage,
+    const key = input && [...input, outputHook, item?.depthOutput?.alphaCutoff, tier, options.outputColorSpace, options.nativeDepthCoverage, options.backgroundCoverage,
       forwardFogMode(options.environmentFog), options.environmentLighting?.proceduralMap !== undefined,
       options.environmentLighting?.environmentCubeMapTexture?.texture?.dimension,
       options.environmentLighting?.environmentMapTexture?.texture !== undefined,
@@ -3426,7 +3426,8 @@ export class ForwardPass extends BaseRenderPass {
       const cached = memo?.get(effective);
       if (cached && sameForwardFeatureInputs(cached.key, key)) return cached.features;
     }
-    const base = this.computeProgramFeatures(material, device, flags, tier, item, clipping, photometric, projected);
+    let base = this.computeProgramFeatures(material, device, flags, tier, item, clipping, photometric, projected);
+    if (item?.depthOutput?.alphaCutoff !== undefined) base = { ...base, alphaMode: "mask" };
     const features = outputHook ? { ...base, features: { ...base.features, [OUTPUT_HOOK_FEATURE]: outputHook } } : base;
     if (key && effective) {
       if (!memo) forwardFeatureMemo.set(device, memo = new WeakMap());
@@ -5864,8 +5865,9 @@ function applyAlphaCutoffUniform(
   shader: RenderShaderProgram,
   uniforms: Map<string, UniformValue>
 ): void {
-  if (!shader.reflection.uniforms.has("u_alphaCutoff") || uniforms.has("u_alphaCutoff")) return;
-  uniforms.set("u_alphaCutoff", 0);
+  if (!shader.reflection.uniforms.has("u_alphaCutoff")) return;
+  if (item.depthOutput?.alphaCutoff !== undefined) uniforms.set("u_alphaCutoff", item.depthOutput.alphaCutoff);
+  else if (!uniforms.has("u_alphaCutoff")) uniforms.set("u_alphaCutoff", 0);
 }
 
 /**

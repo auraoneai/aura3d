@@ -64,6 +64,20 @@ describe("classic portable surface programs", () => {
     } finally { geometry.dispose(); shader.dispose(); device.dispose(); }
   });
 
+  it("supplies identity columns to non-instanced WebGPU shadow casters", () => {
+    const shader = createCustomShaderMaterial(material.lambert().custom!);
+    const device = new MockRenderDevice();
+    Object.defineProperty(device, "kind", { value: "webgpu" });
+    const geometry = Geometry.litCube(1);
+    try {
+      device.beginFrame(8, 8);
+      new DepthPass({ casters: [{ geometry, material: shader }] }).execute({ device, width: 8, height: 8 });
+      device.endFrame();
+      expect(device.drawCommands[0]!.instanceAttributes?.map(column => column.shaderName))
+        .toEqual(["a_instanceMatrix0", "a_instanceMatrix1", "a_instanceMatrix2", "a_instanceMatrix3"]);
+    } finally { geometry.dispose(); shader.dispose(); device.dispose(); }
+  });
+
   const cases = [
     ["basic", material.basic({ map })],
     ["lambert", material.lambert({ flatShading: true, normalMap: map })],

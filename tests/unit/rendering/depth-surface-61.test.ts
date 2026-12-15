@@ -59,10 +59,12 @@ describe("depth surface outputs", () => {
     try {
       device.beginFrame(8, 8);
       new ForwardPass({ items: [{ geometry, material }, { geometry, material, depthOutput: {
-        near: 0.1, far: 100, packing: "packed"
+        near: 0.1, far: 100, packing: "packed", alphaCutoff: 0.75
       } }] }).execute({ device, width: 8, height: 8 });
       expect(device.drawCommands).toHaveLength(2);
       expect(device.drawCommands[0]!.shader).not.toBe(device.drawCommands[1]!.shader);
+      expect(device.drawCommands[1]!.uniforms!.get("u_alphaCutoff")).toBe(0.75);
+      expect(material.getParameter("u_alphaCutoff")).toBe(0.4);
       const packed = programs.mock.calls.find(([source]) => source.fragment.includes("16777215.0"));
       expect(packed?.[0].fragment).toContain("a3dApplyAlpha");
     } finally { material.dispose(); geometry.dispose(); device.dispose(); }

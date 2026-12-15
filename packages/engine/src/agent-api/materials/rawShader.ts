@@ -21,6 +21,33 @@ function fail(reason: string): never {
   throw new AuraRuntimeError("invalid-material-spec", `material.raw: ${reason}`);
 }
 
+/** Inspect entry inputs only. A matching output location cannot satisfy a vertex input. */
+function wgslVertexLayout(source: string): ReadonlyMap<number, string> {
+  const parameters = /@vertex\s+fn\s+\w+\s*\(((?:[^()]|\([^()]*\))*)\)/.exec(source)?.[1];
+  if (parameters === undefined) fail("missing WGSL vertex entry point");
+  const inputs = new Map<number, string>();
+  const collect = (fields: string) => {
+    for (const match of fields.matchAll(/@location\s*\(\s*(\d+)\s*\)\s*\w+\s*:\s*([^,}]+)/g)) {
+      const location = Number(match[1]);
+      if (inputs.has(location)) fail("duplicate WGSL input location " + location);
+      const type = match[2]!.replace(/\s/g, "").replace(/^vec([234])([fiu])$/, (_, width, kind) => "vec" + width + "<" + kind + "32>");
+      inputs.set(location, type);
+    }
+  };
+  collect(parameters);
+  for (const arg of parameters.matchAll(/(?:^|,)\s*\w+\s*:\s*(\w+)/g)) {
+    const fields = new RegExp("\\bstruct\\s+" + arg[1] + "\\s*\\{([^}]*)\\}").exec(source)?.[1];
+    if (fields) collect(fields);
+  }
+  return inputs;
+}
+
+function wgslAttributeType(glsl: string): string | undefined {
+  const vector = /^([iu]?)vec([234])$/.exec(glsl);
+  if (vector) return "vec" + vector[2] + "<" + (vector[1] || "f") + "32>";
+  return glsl === "float" ? "f32" : glsl === "int" ? "i32" : glsl === "uint" ? "u32" : undefined;
+}
+
 /** Validate declarations on scratch strings. Only the original sources reach the renderer. */
 export function assertRawShader(spec: AuraCustomMaterialSpec): void {
   if (spec.defines || spec.patch || spec.wgslPatch || spec.fog || spec.receiveShadow || spec.castShadow ||
@@ -33,7 +60,8 @@ export function assertRawShader(spec: AuraCustomMaterialSpec): void {
   for (const stage of [vertex, fragment]) {
     if (!/^\s*#version\s+300\s+es\b/.test(stage) || stage.match(/\bvoid\s+main\s*\(/g)?.length !== 1) fail("each GLSL stage needs a GLSL ES 3.00 version directive and one main");
   }
-  if (!/@vertex\b/.test(gpu.vertex) || !/@fragment\b/.test(gpu.fragment)) fail("missing WGSL entry point");
+  if (!/@fragment\s+fn\s+\w+\s*\(/.test(gpu.fragment)) fail("missing WGSL fragment entry point");
+  const inputs = wgslVertexLayout(gpu.vertex);
   const locations = new Set<number>();
   const declarations = [...vertex.matchAll(/layout\s*\(\s*location\s*=\s*(\d+)\s*\)\s*in\s+(?:(?:highp|mediump|lowp)\s+)?(\w+)\s+(\w+)\s*;/g)];
   if (declarations.length !== Object.keys(attributes).length) fail("GLSL input count differs from attributes");
@@ -41,8 +69,10 @@ export function assertRawShader(spec: AuraCustomMaterialSpec): void {
     if (!Number.isSafeInteger(location) || location < 0 || locations.has(location)) fail(`invalid or duplicate location for ${name}`);
     locations.add(location);
     const declaration = declarations.find(match => match[3] === name && Number(match[1]) === location);
-    if (!declaration || !new RegExp(`@location\\s*\\(\\s*${location}\\s*\\)`).test(gpu.vertex)) fail(`missing input ${name} at location ${location}`);
+    if (!declaration || !inputs.has(location)) fail(`missing input ${name} at location ${location}`);
+    if (inputs.get(location) !== wgslAttributeType(declaration[2]!)) fail("WGSL input type differs for " + name);
   }
+  if (inputs.size !== locations.size) fail("WGSL input count differs from attributes");
   const declaredUniforms = new Map<string, string>();
   for (const source of [vertex, fragment]) {
     const seen = new Set<string>();

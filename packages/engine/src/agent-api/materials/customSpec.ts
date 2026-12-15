@@ -172,11 +172,11 @@ export function assertAuraCustomMaterialSpec(spec: unknown, owner = "material.cu
       if (!available) invalidSpec(owner, "missing required feature " + String(feature));
     }
   }
-  const graphDepth = spec.depthStages ?? spec.graphDepth;
+  const graphDepth = spec.depthStages !== undefined ? spec.depthStages : spec.graphDepth;
   if (graphDepth !== undefined && !isGraphStagePair(graphDepth)) {
     invalidSpec(owner, "graphDepth requires paired GLSL/WGSL vertex and fragment stages");
   }
-  const graphSkinning = spec.skinningStages ?? spec.graphSkinning;
+  const graphSkinning = spec.skinningStages !== undefined ? spec.skinningStages : spec.graphSkinning;
   if (graphSkinning !== undefined) {
     if (!isRecord(graphSkinning) || !isRecord(graphSkinning.four) || !isRecord(graphSkinning.eight)
       || !isGraphStagePair(graphSkinning.four.forward) || !isGraphStagePair(graphSkinning.four.depth)

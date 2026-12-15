@@ -40,6 +40,8 @@ it("preserves a non-prefixed clip-space binding in both registered stages and on
     expect(Array.from(shader.getParameter("tint") as Float32Array)).toEqual([0, 1, 0]);
   } finally { shader.dispose(); }
   expect(() => new AuraCustomShaderMaterial({ ...raw, wgsl: { vertex: raw.wgsl.vertex } })).toThrow(/both backends/);
+  expect(() => new AuraCustomShaderMaterial({ ...raw, wgsl: { ...raw.wgsl, vertex: raw.wgsl.vertex.replace("vec3<f32>", "vec2f") } })).toThrow(/input type/);
+  expect(() => new AuraCustomShaderMaterial({ ...raw, wgsl: { ...raw.wgsl, fragment: "// @fragment fn nope()" } })).toThrow(/entry point/);
   expect(() => new AuraCustomShaderMaterial({ ...raw, requiredFeatures: ["skinning"] })).toThrow(/missing required feature/);
 });
 
