@@ -218,12 +218,12 @@ export interface PmremGenerator {
   /** Prefilter an equirectangular (latitude / longitude) radiance image. */
   fromEquirectangular(source: PmremEquirectSource | Texture, options?: PmremOptions): PrefilteredEnvironment;
   /** Warm the worker module without allocating capture targets or filtering a dummy scene. */
-  warmUpAsync(signal?: AbortSignal): Promise<void>;
+  warmUpAsync?(signal?: AbortSignal): Promise<void>;
   /** Reuse filtered radiance by source identity, revision, generation and settings. Each call owns its textures. */
-  fromEquirectangularAsync(source: PmremEquirectSource | Texture, options?: PmremOptions): Promise<PrefilteredEnvironment>;
-  fromCubemapAsync(source: PmremCubeSource | Texture, options?: PmremOptions): Promise<PrefilteredEnvironment>;
+  fromEquirectangularAsync?(source: PmremEquirectSource | Texture, options?: PmremOptions): Promise<PrefilteredEnvironment>;
+  fromCubemapAsync?(source: PmremCubeSource | Texture, options?: PmremOptions): Promise<PrefilteredEnvironment>;
   /** Filter and cache counters cover async work. Capture time and decoded RGBA bytes include blocking and async reads. */
-  readonly diagnostics: { readonly filters: number; readonly workerFilters: number; readonly cacheHits: number; readonly readbackBytes: number; readonly captureMs: number };
+  readonly diagnostics?: { readonly filters: number; readonly workerFilters: number; readonly cacheHits: number; readonly readbackBytes: number; readonly captureMs: number };
   /** Prefilter a cube map. */
   fromCubemap(source: PmremCubeSource | Texture, options?: PmremOptions): PrefilteredEnvironment;
   /** Render a scene into six faces and prefilter it. Blocks on the GPU readback, so it needs the WebGL2 back end. */
@@ -389,7 +389,7 @@ function wrap(probe: EnvironmentProbe, source: PrefilteredEnvironment["source"])
  * pmrem.dispose();
  * ```
  */
-export function createPmremGenerator(defaults: PmremOptions = {}): PmremGenerator {
+export function createPmremGenerator(defaults: PmremOptions = {}): PmremGenerator & Required<Pick<PmremGenerator, "warmUpAsync" | "fromEquirectangularAsync" | "fromCubemapAsync" | "diagnostics">> {
   let disposed = false;
   const assertAlive = (): void => {
     if (disposed) throw new RenderDeviceError("PMREM generator is disposed", "DISPOSED_RESOURCE");

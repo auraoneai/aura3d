@@ -371,6 +371,8 @@ aura3d assets convert <in.fbx|.obj|.dae|.usd|.usda|.usdz|.ply|.stl|.3mf|.vox|.bv
   Converts a model (or a BVH skeleton + clip) to a self-contained GLB through Aura3D's bounded native importers, then
   re-inspects the GLB (bounds, vertices, readable materials). Partial parity: the importers convert a documented
   subset of each format and report every loss as a diagnostic; check it visually before shipping.
+  --no-translation  skip BVH translation tracks, keeping rest offsets
+  --no-rotation     skip BVH rotation tracks
   --unit-scale N     multiply lengths by N after the importer's unit handling (e.g. 0.01 for centimetre OBJ/STL/PLY/BVH)
   --up y|z           source up axis for OBJ/PLY/STL/BVH (default y); FBX/DAE/USD/3MF/VOX are already converted from
                      their declared axes, so --up z there applies an extra -90 deg X correction
@@ -381,7 +383,7 @@ aura3d assets convert <in.fbx|.obj|.dae|.usd|.usda|.usdz|.ply|.stl|.3mf|.vox|.bv
   Then: aura3d assets inspect out.glb, aura3d assets add out.glb --name <key>.
 ```
 
-Flags: `--embed-textures`, `--json`, `--out`, `--unit-scale`, `--up`.
+Flags: `--embed-textures`, `--json`, `--no-rotation`, `--no-translation`, `--out`, `--unit-scale`, `--up`.
 
 <a id="aura3d-assets-export"></a>
 

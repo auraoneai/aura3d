@@ -268,7 +268,7 @@ export class SkinnedLitMaterial extends Material {
         "a_position",
         "a_normal",
         ...attributes,
-        ...(options.normalTexture ? ["a_tangent"] : []),
+        ...(options.normalTexture && options.normalMapType !== "object" ? ["a_tangent"] : []),
         "a_joints",
         "a_weights",
         ...(extraInfluences ? ["a_joints1", "a_weights1"] : [])

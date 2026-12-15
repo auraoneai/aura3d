@@ -542,7 +542,7 @@ export function createXRInputRig(options: AuraXRInputRigOptions): AuraXRInputRig
   const profileId = (slot: SlotState): string => `${slot.base}/grip/profile`;
   // Async completions only update cache state. Only the current frame may mount a model.
   const assetKey = (asset: AuraAssetRef<"model">) => JSON.stringify([asset.id, asset.url, asset.hash ?? asset.sha256]);
-  const cache = new Map<string, { abort: AbortController; ready: boolean; template: AuraSceneNode }>();
+  const cache = new Map<string, { abort: AbortController; ready: boolean; failed: boolean; template: AuraSceneNode }>();
   const updateProfile = (slot: SlotState, controller: WebXRControllerSample): void => {
     const assets = controllerModel?.profiles;
     if (!assets && !options.controllerProfiles) return;
@@ -565,13 +565,14 @@ export function createXRInputRig(options: AuraXRInputRigOptions): AuraXRInputRig
         let entry = cache.get(key);
         if (!entry) {
           const abort = new AbortController();
-          const prepared = { abort, ready: !controllerModel?.prepare, template: model(asset, { scaleMode: "world" }).toJSON() };
+          const prepared = { abort, ready: !controllerModel?.prepare, failed: false, template: model(asset, { scaleMode: "world" }).toJSON() };
           cache.set(key, prepared);
           if (controllerModel?.prepare) {
             const prepare = controllerModel.prepare;
-            void Promise.resolve().then(() => abort.signal.aborted ? undefined : prepare(asset, abort.signal))
-              .then(() => { prepared.ready = true; }, error => {
-                if (!abort.signal.aborted) controllerModel.onError?.(asset, error);
+            void Promise.resolve().then(() => abort.signal.aborted || disposed ? undefined : prepare(asset, abort.signal))
+              .then(() => { if (!abort.signal.aborted && !disposed) prepared.ready = true; }, error => {
+                prepared.failed = true;
+                if (!abort.signal.aborted && !disposed) controllerModel.onError?.(asset, error);
               });
           }
           entry = prepared;
@@ -620,8 +621,12 @@ export function createXRInputRig(options: AuraXRInputRigOptions): AuraXRInputRig
   const updateHandSkin = (slot: SlotState, hand: WebXRHandSample | undefined): boolean => {
     const skin = hand && hand.handedness !== "none" ? skins?.[hand.handedness] : undefined;
     const id = skinId(slot);
-    if (skin && skin !== slot.skin) {
-      if (get(id)) registry.remove!(id);
+    if (hand && skin !== slot.skin) {
+      const existing = get(id);
+      if (existing) {
+        existing.setVisible(false).setAnimationPose(undefined);
+        registry.remove!(id);
+      }
       slot.skin = skin;
     }
     let handle = get(id);
@@ -716,7 +721,7 @@ export function createXRInputRig(options: AuraXRInputRigOptions): AuraXRInputRig
       const origin = mixVector([thumb, index], 0.5);
       const ray = slot.controller?.targetRayMatrix;
       const orientation = ray ? quaternionFromRotationMatrix(ray) : hand.joints["index-finger-tip"]?.orientation;
-      const direction = new Quaternion(...(orientation ?? [0, 0, 0, 1] as const)).normalize().rotateVector(new Vector3(0, 0, -1));
+      const direction = new Quaternion(...normalizedQuaternion(orientation ?? [0, 0, 0, 1])).rotateVector(new Vector3(0, 0, -1));
       const targets = typeof pointer.targets === "function" ? pointer.targets() : pointer.targets ?? [];
       slot.pointerHit = nearestHandHit(origin, [direction.x, direction.y, direction.z], pointerLength, targets);
       live(slot, "hand/cursor").setPosition(...(slot.pointerHit?.point ?? origin)).setVisible(true);
@@ -734,7 +739,7 @@ export function createXRInputRig(options: AuraXRInputRigOptions): AuraXRInputRig
 
   const cancelUnused = (): void => {
     for (const [key, entry] of cache) {
-      if (entry.ready || slots.some(({ profile }) => profile && "asset" in profile && assetKey(profile.asset) === key)) continue;
+      if ((entry.ready && !entry.failed) || slots.some(({ profile }) => profile && "asset" in profile && assetKey(profile.asset) === key)) continue;
       cache.delete(key);
       entry.abort.abort();
     }

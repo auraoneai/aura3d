@@ -1,4 +1,5 @@
 import { loadObjectDocument, type ObjectSceneAsset } from "./ObjectDocument";
+import type { Texture } from "@aura3d/rendering";
 import { AnimationClip, type SerializedAnimationClip } from "@aura3d/animation";
 import { Renderable, Scene } from "@aura3d/scene";
 import { mergeAssetRequestOptions, redactAssetMessage, redactAssetUrl, type AssetLoadRequest, type AssetLoader } from "./AssetLoader";
@@ -46,6 +47,7 @@ export interface NativeSceneAsset {
  */
 export class SceneLoader implements AssetLoader<NativeSceneAsset> {
   readonly type = "scene";
+  constructor(private readonly bindings: { readonly textures?: ReadonlyMap<string, Texture> } = {}) {}
 
   canLoad(request: AssetLoadRequest): boolean {
     return /\.scene\.json(?:\?.*)?$/i.test(request.url);
@@ -72,7 +74,7 @@ export class SceneLoader implements AssetLoader<NativeSceneAsset> {
       throw new Error(`Invalid scene JSON for ${safeUrl}`, { cause: new Error(redactAssetMessage(detail, url)) });
     }
     if (isRecord(parsed) && "object" in parsed) {
-      const asset = this.parseObject(parsed);
+      const asset = this.parseObject(parsed, this.bindings);
       try {
         if (signal?.aborted) throw signal.reason ?? new DOMException("Scene load aborted", "AbortError");
         request.onProgress?.({ url, phase: "complete", loadedBytes: bytes.byteLength, totalBytes: bytes.byteLength });

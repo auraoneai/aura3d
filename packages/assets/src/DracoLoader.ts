@@ -46,7 +46,22 @@ async function decode(source: Uint8Array | ArrayBuffer, options: DracoDecodeOpti
       signal?.addEventListener("abort", abort, { once: true });
       if (!options.module && options.worker !== false && (options.worker || typeof Worker !== "undefined")) {
         worker = options.worker ? options.worker() : new Worker(new URL("./workers/draco.worker.js", import.meta.url), { type: "module" });
-        worker.onmessage = ({ data }) => data.error ? reject(new Error(data.error)) : resolve(data.geometry);
+        worker.onmessage = ({ data }) => {
+          if (!data || typeof data !== "object") {
+            reject(new Error("Draco worker returned malformed message"));
+            return;
+          }
+          const payload = data as { readonly error?: unknown; readonly geometry?: DracoGeometry };
+          if (payload.error) {
+            reject(new Error(typeof payload.error === "string" ? payload.error : "Draco decode failed"));
+            return;
+          }
+          if (!payload.geometry || typeof payload.geometry !== "object") {
+            reject(new Error("Draco worker returned missing geometry"));
+            return;
+          }
+          resolve(payload.geometry);
+        };
         worker.onerror = worker.onmessageerror = () => reject(new Error("Draco worker failed"));
         const copy = Uint8Array.from(bytes);
         worker.postMessage({ bytes: copy, attributeIds, basePath }, [copy.buffer]);

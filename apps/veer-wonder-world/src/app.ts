@@ -1650,6 +1650,12 @@ export function createApp(options: WonderAppOptions): WonderApp {
   const activeNativeFixedRaf = new Map<number, number>();
   let nextLogicalFixedRaf = 1;
 
+  const isStageAppDisposed = (): boolean => {
+    const target = stage?.game?.();
+    if (!target) return false;
+    return target.app.renderTermination?.()?.state === "disposed" || target.runtime.disposed === true;
+  };
+
   const loop = createFixedStepLoop({
     stepSeconds: STEP_MS / 1000,
     manual: query.manual,
@@ -1681,10 +1687,20 @@ export function createApp(options: WonderAppOptions): WonderApp {
         }
       : {}),
     step: () => {
+      if (disposed || isStageAppDisposed()) {
+        loop.stop();
+        if (isStageAppDisposed()) stage?.dispose();
+        return;
+      }
       stepStory(false);
       presenter.afterStep();
     },
     render: () => {
+      if (disposed || isStageAppDisposed()) {
+        loop.stop();
+        if (isStageAppDisposed()) stage?.dispose();
+        return;
+      }
       const storyRunning = runningStory();
       const songRunning = runningSong();
       if (!storyRunning && !songRunning) return;
@@ -1701,6 +1717,7 @@ export function createApp(options: WonderAppOptions): WonderApp {
 
   const shouldActivelyRun = (): boolean =>
     !disposed &&
+    !isStageAppDisposed() &&
     (screen === "story" || screen === "playing") &&
     (pending !== null ||
       pendingSong !== null ||
@@ -1718,7 +1735,7 @@ export function createApp(options: WonderAppOptions): WonderApp {
   /** Draws the current state once (after QA steps); never while a story's world is still being swapped in. */
   const presentNow = (): void => {
     const target = stage;
-    if (!target || !target.game || (!active && !activeSong)) return;
+    if (!target || !target.game || (!active && !activeSong) || isStageAppDisposed()) return;
     try {
       target.game().app.step(0);
     } catch (error) {
@@ -2980,6 +2997,13 @@ export function createApp(options: WonderAppOptions): WonderApp {
           }
           stage = created;
           const mounted = created.game().app;
+          const unsubTermination = mounted.onRenderTermination?.((event) => {
+            if (event.state === "disposed") {
+              loop.stop();
+              created.dispose();
+            }
+          });
+          if (unsubTermination) unsubscribers.push(unsubTermination);
           if (!flags.broadcast) {
             // Child taps: pointer events on the canvas, hit-tested by the stage's raycast pick.
             const surface = mounted.canvas ?? stageHost;

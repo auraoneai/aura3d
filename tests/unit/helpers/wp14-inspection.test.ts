@@ -97,6 +97,36 @@ describe("WP14 inspection helpers", () => {
     expect(map.disposed).toBe(true);
   });
 
+  it.each(["radiance", "irradiance"] as const)("776 probeShaded places one shaded probe for %s, validates inputs, and disposes its SH texture", mode => {
+    const coefficients = Float32Array.from({ length: 27 }, (_, k) => (k + 1) / 100);
+    const probe = helpers.probeShaded({ center: [2, -1, 3], radius: 0.35, name: "single-probe", mode, coefficients });
+    const spec = probe.toJSON();
+    expect(spec.name).toBe("single-probe");
+    expect(spec.castShadow).toBe(false);
+    expect(spec.receiveShadow).toBe(false);
+    expect(spec.instances).toEqual([{ position: [2, -1, 3], scale: 0.7 }]);
+    const custom = spec.material!.custom!;
+    createCustomShaderMaterial(custom);
+    const map = (custom.uniforms!.lobes as { value: TextureHandle }).value.texture;
+    for (const [x, y, z] of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]] as const) {
+      const basis = [1, y, z, x, x * y, y * z, 3 * z * z - 1, x * z, x * x - y * y];
+      const ref = mode === "radiance" ? evaluateSH9Radiance(coefficients, x, y, z) : evaluateSH9Irradiance(coefficients, [x, y, z]);
+      ref.forEach((v, c) => expect(basis.reduce((s, t, k) => s + t * map.data![k * 4 + c]!, 0)).toBeCloseTo(v, 5));
+    }
+    probe.dispose();
+    expect(map.disposed).toBe(true);
+    expect(() => probe.dispose()).not.toThrow();
+
+    // Default center/radius/mode and invalid input rejection.
+    const defaulted = helpers.probeShaded({ coefficients });
+    expect(defaulted.toJSON().instances).toEqual([{ position: [0, 0, 0], scale: 0.2 }]);
+    defaulted.dispose();
+    expect(() => helpers.probeShaded({ center: [Number.NaN, 0, 0], coefficients })).toThrow(RangeError);
+    expect(() => helpers.probeShaded({ radius: 0, coefficients })).toThrow(RangeError);
+    expect(() => helpers.probeShaded({ mode: "invalid" as "radiance", coefficients })).toThrow(RangeError);
+    expect(() => helpers.probeShaded({ coefficients: new Float32Array(9) })).toThrow(RangeError);
+  });
+
   it("781 previews CPU and borrowed layers and mips with separate ownership", () => {
     const cpu = helpers.textureQuad({ source:{ width:1,height:1,data:new Uint8Array([1,2,3,4]) } });
     const upload = (cpu.toJSON().material!.custom!.uniforms!.previewMap as { value: TextureHandle }).value;

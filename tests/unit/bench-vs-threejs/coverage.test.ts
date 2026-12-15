@@ -1,6 +1,15 @@
 import { createHash } from "node:crypto";
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { dispositionCounts, frozenInventory, seedLedger, validateCoverage } from "../../../tools/bench-vs-threejs/visual/coverage.mjs";
+import {
+  NA_APPLICABILITY_RATIONALES,
+  buildClosureLedger,
+  collectReceipts,
+  writeExecutionReceipt
+} from "../../../tools/bench-vs-threejs/visual/build-closure.mjs";
 
 const candidate = "a".repeat(40);
 const identity = { candidate, lockfileSha256: "b".repeat(64), tarballSetSha256: "c".repeat(64) };
@@ -239,11 +248,163 @@ it("rejects an implementation outside candidate history and foreign unsupported 
 });
 
 it("cannot opt out of release validation by dropping the last row from the inventory", async () => {
-  const { readFileSync } = await import("node:fs");
-  const requirements = JSON.parse(readFileSync("tools/bench-vs-threejs/visual/requirements.json", "utf8"));
+  const { readFileSync: readFile } = await import("node:fs");
+  const requirements = JSON.parse(readFile("tools/bench-vs-threejs/visual/requirements.json", "utf8"));
   const inventory = frozenInventory().slice(0, -1);
   const ledger = seedLedger(inventory, candidate, requirements);
   const problems = validateCoverage({ inventory, requirements, ledger, identity, readArtifact: () => "" });
   expect(problems).toContain("inventory differs from frozen register");
   expect(problems).toContain("missing row R187-798");
+});
+
+describe("build-closure helper", () => {
+  it("pins non-empty applicability rationales for all 47 frozen NA rows and no extras", () => {
+    const inventory: { id: string; original: { status: string } }[] = frozenInventory();
+    const naIds = inventory.filter((row) => row.original.status === "na").map((row) => row.id);
+    expect(naIds).toHaveLength(47);
+    expect(Object.keys(NA_APPLICABILITY_RATIONALES).sort()).toEqual([...naIds].sort());
+    for (const id of naIds) {
+      expect(NA_APPLICABILITY_RATIONALES[id as keyof typeof NA_APPLICABILITY_RATIONALES].trim().length).toBeGreaterThan(20);
+    }
+  });
+
+  it("populates deterministic metadata for all 798 rows, 1,152 children and 374 obligations without fabricating closure", () => {
+    const inventory = frozenInventory();
+    const requirements = JSON.parse(readFileSync("tools/bench-vs-threejs/visual/requirements.json", "utf8"));
+    const gitIndex = {
+      fileToCommit: new Map<string, string>(),
+      fileToCoTests: new Map<string, Set<string>>(),
+      latestCommitForFile: () => candidate
+    };
+    const testIndex = {
+      byRowId: new Map<string, Set<string>>(),
+      byPathKey: new Map<string, Set<string>>(),
+      byStem: new Map<string, Set<string>>(),
+      byToken: new Map<string, Set<string>>()
+    };
+    const { ledger, stats } = buildClosureLedger({ identity, inventory, requirements, gitIndex, testIndex });
+    expect(stats.rows).toEqual({ total: 798, closed: 0, unresolved: 798 });
+    expect(stats.children).toEqual({ total: 1152, closed: 0, unresolved: 1152 });
+    expect(stats.obligations).toEqual({ total: 374, closed: 0, unresolved: 374 });
+    expect(ledger.rows.every((r: { disposition: string; publicApi: string; implementationCommit: string; testIds: string[]; documentation: string[]; migration: string[] }) =>
+      r.disposition === "unresolved" &&
+      r.publicApi.length > 0 &&
+      r.implementationCommit === candidate &&
+      r.testIds.length > 0 &&
+      new Set(r.testIds).size === r.testIds.length &&
+      r.documentation.length > 0 &&
+      r.migration.length > 0
+    )).toBe(true);
+    const naWithRationale = ledger.rows.filter((r: { original: { status: string }; applicabilityRationale?: string }) =>
+      r.original.status === "na" && Boolean(r.applicabilityRationale?.trim())
+    );
+    expect(naWithRationale).toHaveLength(47);
+  });
+
+  it("writes, collects and strictly validates real candidate-scoped receipts and rejects software GPUs or tampered outputs", () => {
+    const tempRoot = mkdtempSync(join(tmpdir(), "aura-closure-"));
+    try {
+      mkdirSync(join(tempRoot, "fixtures"), { recursive: true });
+      writeFileSync(join(tempRoot, "fixtures/probe.json"), JSON.stringify({ probe: "r187" }) + "\n");
+      const inventory = frozenInventory().slice(0, 2);
+      const childScope = { id: childId, requirement: "Read the local position", requiredCells: [gl, gpu] };
+      const scope = {
+        rows: [
+          { id: "R187-001", probe: "probe 1", requiredCells: [gl, gpu], children: [] },
+          { id: "R187-002", probe: "probe 2", requiredCells: [gl, gpu], children: [childScope] }
+        ],
+        obligations: []
+      };
+      const baseMeta = {
+        repoRoot: tempRoot,
+        identity,
+        testId: "tests/unit/parity/tsl.test.ts::roundtrip",
+        command: ["pnpm", "exec", "playwright", "test"],
+        input: "fixtures/probe.json",
+        browser: "Chromium 144",
+        driver: "Recorded driver",
+        viewport: { width: 640, height: 360, dpr: 1 },
+        quality: "auto",
+        timestamp: "2026-12-15T00:00:00Z",
+        assertions: [{ name: "silhouette-error-px", expected: 0, actual: 0.5, tolerance: 1 }]
+      };
+
+      // Reject software renderer on physical GPU cell before writing.
+      expect(() => writeExecutionReceipt({
+        ...baseMeta, requirementId: "R187-001", backend: "WebGPU", platform: "Windows", os: "Windows", gpu: "SwiftShader"
+      })).toThrow(/software renderer/);
+
+      // Reject failing assertions on passing receipts.
+      expect(() => writeExecutionReceipt({
+        ...baseMeta, requirementId: "R187-001", backend: "WebGL2", platform: "macOS", os: "macOS", gpu: "Apple M3",
+        assertions: [{ name: "silhouette-error-px", expected: 0, actual: 2, tolerance: 1 }]
+      })).toThrow(/passing assertions/);
+
+      // Write valid receipts for both rows and the required child across both required cells.
+      for (const reqId of ["R187-001", "R187-002", childId]) {
+        for (const cell of [gl, gpu]) {
+          writeExecutionReceipt({
+            ...baseMeta,
+            requirementId: reqId,
+            backend: cell.backend,
+            platform: cell.platform,
+            os: cell.platform,
+            gpu: cell.platform === "macOS" ? "Apple M3 Max" : "NVIDIA RTX 4090"
+          });
+        }
+      }
+
+      const collected = collectReceipts({ repoRoot: tempRoot, identity });
+      expect(collected.rejected).toEqual([]);
+      expect(collected.accepted).toHaveLength(6);
+
+      const { ledger, stats } = buildClosureLedger({
+        repoRoot: tempRoot,
+        identity,
+        inventory,
+        requirements: scope,
+        reviewRows: new Map([
+          ["R187-001", { id: "R187-001", source_review: "partial", source_link: "" }],
+          ["R187-002", { id: "R187-002", source_review: "full", source_link: "" }]
+        ]),
+        receiptsById: collected.byRequirementId,
+        gitIndex: {
+          fileToCommit: new Map(),
+          fileToCoTests: new Map(),
+          latestCommitForFile: () => candidate
+        },
+        testIndex: {
+          byRowId: new Map(),
+          byPathKey: new Map(),
+          byStem: new Map(),
+          byToken: new Map()
+        }
+      });
+
+      expect(stats.rows).toEqual({ total: 2, closed: 2, unresolved: 0 });
+      expect(stats.children).toEqual({ total: 1, closed: 1, unresolved: 0 });
+      expect(ledger.rows[0]!.disposition).toBe("implemented-verified");
+      expect(ledger.rows[1]!.disposition).toBe("existing-verified");
+      expect(ledger.rows[1]!.children[0]!.disposition).toBe("existing-verified");
+
+      const problems = validateCoverage({
+        inventory,
+        requirements: scope.rows,
+        ledger,
+        identity: { ...identity, strict: true },
+        readArtifact: (p: string) => readFileSync(resolve(tempRoot, p))
+      });
+      expect(problems).toEqual([]);
+
+      // Tampering with one raw output file must cause collectReceipts to reject that receipt.
+      const firstReceiptPath = resolve(tempRoot, collected.accepted[0]!.artifact);
+      const firstReceipt = JSON.parse(readFileSync(firstReceiptPath, "utf8"));
+      writeFileSync(resolve(tempRoot, firstReceipt.output), "{\"tampered\":true}\n");
+      const recollected = collectReceipts({ repoRoot: tempRoot, identity });
+      expect(recollected.rejected).toHaveLength(1);
+      expect(recollected.rejected[0]!.reason).toContain("output artifact hash mismatch");
+    } finally {
+      rmSync(tempRoot, { recursive: true, force: true });
+    }
+  });
 });

@@ -1996,7 +1996,7 @@ function textureBindingsEqual(a: TextureBinding, b: TextureBinding): boolean {
   return a.name === b.name && a.texture === b.texture && a.required === b.required && a.ready === b.ready && a.rotation === b.rotation
     && a.offset[0] === b.offset[0] && a.offset[1] === b.offset[1] && a.scale[0] === b.scale[0] && a.scale[1] === b.scale[1]
     && (sa === sb || (sa.minFilter === sb.minFilter && sa.magFilter === sb.magFilter && sa.addressU === sb.addressU && sa.addressV === sb.addressV
-      && sa.addressW === sb.addressW && sa.maxAnisotropy === sb.maxAnisotropy && sa.compare === sb.compare && sa.mirror === sb.mirror));
+      && sa.addressW === sb.addressW && sa.maxAnisotropy === sb.maxAnisotropy && (sa.compareFunction ?? sa.compare) === (sb.compareFunction ?? sb.compare) && sa.mirror === sb.mirror));
 }
 
 function uniformValueEqual(a: unknown, b: unknown): boolean {

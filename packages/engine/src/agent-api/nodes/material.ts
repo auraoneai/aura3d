@@ -478,8 +478,9 @@ export const material = /* @__PURE__ */ lazyNamespace(() => ({
   /** Paired expressions with compiler-owned clipping and shadow coverage. */
   clippedCustom,
   /** Complete explicit GLSL and WGSL stages. Numeric uniforms use group 0 binding 0 in declaration order. */
-  raw: ({ attributes, transforms, ...stages }: RawMaterialOptions): AuraMaterialSpec => {
-    const custom = { ...stages, ...(transforms ? { rawTransforms: [...transforms] } : {}), rawAttributes: { ...attributes } };
+  raw: ({ attributes, ...stages }: RawMaterialOptions): AuraMaterialSpec => {
+    const { transforms, ...rest } = stages;
+    const custom = { ...rest, ...(transforms ? { rawTransforms: [...transforms] } : {}), rawAttributes: { ...attributes } };
     assertAuraCustomMaterialSpec(custom, "material.raw");
     return { kind: "custom", custom };
   },

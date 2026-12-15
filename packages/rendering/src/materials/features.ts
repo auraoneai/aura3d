@@ -107,7 +107,10 @@ const tangentFrameFeature: ShaderFeature = trackStockFeature({
   select(input: ShaderFeatureSelectInput) {
     const material = input.item.material as ParameterSource | undefined;
     if (!material) return undefined;
+    const normalAxes = material.getParameter("u_normalAxes");
+    const objectSpaceNormal = Array.isArray(normalAxes) && Number(normalAxes[2]) > 0.5;
     for (const name of TANGENT_FRAME_PARAMS) {
+      if (name === "u_normalTextureEnabled" && objectSpaceNormal) continue;
       const v = material.getParameter(name);
       if (typeof v === "number" && v !== 0) return true;
     }

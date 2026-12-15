@@ -55,9 +55,12 @@ export interface PostWgslTranslation {
 
 /** Thrown when a custom pass uses a GLSL construct the translator does not cover. */
 export class PostGlslTranslationError extends Error {
-  constructor(message: string) {
+  /** 1-based source line where translation failed, when known. */
+  readonly line?: number;
+  constructor(message: string, line?: number) {
     super(`GLSL to WGSL: ${message}`);
     this.name = "PostGlslTranslationError";
+    if (line !== undefined) this.line = line;
   }
 }
 
@@ -620,8 +623,15 @@ class Emitter {
   private readonly outputs: string[] = [];
   private currentReturn = "void";
   private temp = 0;
+  private currentLine = 1;
 
-  constructor(private readonly parser: Parser) {}
+  constructor(private readonly parser: Parser, private readonly locations?: WeakMap<object, number>) {}
+
+  get line(): number { return this.currentLine; }
+  private mark(node: object): void {
+    const line = this.locations?.get(node);
+    if (line !== undefined) this.currentLine = line;
+  }
 
   private define(name: string, symbol: Sym): void { this.scopes[this.scopes.length - 1]!.set(name, symbol); }
   private lookup(name: string): Sym | undefined {
@@ -646,6 +656,7 @@ class Emitter {
     const declarations: string[] = [];
     let userTextures = 0;
     for (const entry of this.parser.globals) {
+      this.mark(entry);
       const { name, type, init } = entry.item;
       // A repeated engine declaration (`uniform sampler2D u_color;`, `out vec4 outColor;`) keeps the engine binding.
       if ((entry.storage === "uniform" || entry.storage === "out") && ENGINE_NAMES.has(name)) continue;
@@ -745,6 +756,7 @@ class Emitter {
   }
 
   private function(decl: FunctionDecl): string {
+    this.mark(decl);
     const signature = this.signatures.get(decl.name)!.find((candidate) => candidate.decl === decl)!;
     this.scopes.push(new Map());
     this.currentReturn = decl.ret;
@@ -780,6 +792,7 @@ class Emitter {
   }
 
   private statement(statement: Stmt, indent: string): string {
+    this.mark(statement);
     switch (statement.k) {
       case "block": return `${indent}${this.block(statement, indent)}\n`;
       case "decl": return statement.items.map((item) => {
@@ -817,6 +830,7 @@ class Emitter {
   }
 
   private expressionStatement(e: Expr, indent: string): string {
+    this.mark(e);
     if (e.k === "step") {
       const [target, type] = this.lvalue(e.a);
       return scalarOf(type) === "float"
@@ -850,6 +864,7 @@ class Emitter {
   }
 
   private lvalue(e: Expr): Typed {
+    this.mark(e);
     if (e.k === "id") {
       const symbol = this.lookup(e.name);
       if (!symbol) return fail(`unknown identifier ${e.name}`);
@@ -884,6 +899,7 @@ class Emitter {
   }
 
   private expr(e: Expr): Typed {
+    this.mark(e);
     switch (e.k) {
       case "num": {
         if (/^0[xX]/.test(e.v)) return [e.v.replace(/[uU]$/, "u"), /[uU]$/.test(e.v) ? "uint" : "int"];
@@ -1094,14 +1110,23 @@ export function translatePostFragmentToWgsl(glsl: string): PostWgslTranslation {
     return cached;
   }
   if (translations.size > 256) translations.delete(translations.keys().next().value as string);
+  let line = 1;
+  let parser: Parser | undefined;
+  let emitter: Emitter | undefined;
+  const locations = new WeakMap<object, number>();
   try {
-    const parser = new Parser(preprocess(glsl));
+    parser = new Parser(preprocess(glsl, (n) => { line = n; }), locations);
     parser.parseProgram();
-    const result = new Emitter(parser).emit();
+    emitter = new Emitter(parser, locations);
+    const result = emitter.emit();
     translations.set(glsl, result);
     return result;
   } catch (error) {
-    const failure = error instanceof PostGlslTranslationError ? error : new PostGlslTranslationError(error instanceof Error ? error.message : String(error));
+    const errorLine = emitter?.line ?? parser?.line ?? line;
+    const raw = error instanceof PostGlslTranslationError
+      ? error.message.replace(/^GLSL to WGSL:\s*/, "")
+      : (error instanceof Error ? error.message : String(error));
+    const failure = new PostGlslTranslationError(raw, errorLine);
     translations.set(glsl, failure);
     throw failure;
   }

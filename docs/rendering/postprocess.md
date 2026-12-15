@@ -84,7 +84,7 @@ had made a requested effect unprovable:
   renderer's integer 1-8 sample-kernel range; passing the authored float
   directly made the renderer reject the frame entirely.
 
-## Effect input audit (5.0)
+## Effect input audit (updated for 6.1 source)
 
 Every built-in postprocess effect reads only the inputs listed here. Inputs
 are produced by the renderer for the current view and frame; an input that is
@@ -95,16 +95,18 @@ range) before any effect sees it.
 
 | Effect | Inputs | WebGL2 | Native WebGPU |
 | --- | --- | --- | --- |
-| Bloom, tone mapping, color grade, FXAA | color | yes | yes |
-| TAA (spatial) | color, velocity, linear depth, optional reactive | yes | yes (v1 resolve) |
-| Temporal reconstruction (v2 resolve, upscale) | color, object velocity, reactive, current + previous linear depth | yes | refused: `WEBGPU_TEMPORAL_V2_UNSUPPORTED` |
+| Bloom, tone mapping, color grade, FXAA, SMAA, outline | color | yes | yes |
+| TAA (spatial & v2 resolve) | color, velocity, linear depth, history, optional reactive | yes | yes on single-sample frames (`webgpuTaaEligible`, `validateWebGPUTemporalInputs`, `webgpuTaaResolveUniforms`); MSAA + TAA and `cpu-deterministic` stay ineligible on WebGPU |
 | Auto exposure | HDR color, frame time | yes | yes (refusals: `WEBGPU_AUTO_EXPOSURE_*`) |
 | Depth of field | color, linear depth | yes | yes for supported combinations (refusals: `WEBGPU_DOF_*`) |
-| Ambient occlusion (GTAO) | linear depth (half-res min/max) | yes | refused: `WEBGPU_POSTPROCESS_UNSUPPORTED` |
-| Motion blur | color, dilated velocity, linear depth | yes | refused: `WEBGPU_POSTPROCESS_UNSUPPORTED` |
-| SSR, god rays, chromatic aberration, SMAA | color, linear depth (SSR, god rays) | yes | refused: `WEBGPU_POSTPROCESS_UNSUPPORTED` |
+| Ambient occlusion (GTAO / SSAO) | linear depth (half-res min/max or full-res) | yes | yes (single-sample and 4x MSAA v2 GTAO; legacy MSAA SSAO without v2 falls back) |
+| Screen-space reflections (SSR) | color, linear depth, forward material guides (`a3d.ssrMaterialGuides` normal/F0/metalness/roughness) | yes (single-sample and 4x MSAA; `#include <a3d_ssr>` for custom shaders; falls back to frame-wide roughness hint with `POST_SSR_MATERIAL_INPUTS_UNAVAILABLE`) | yes (single-sample and 4x MSAA; `#include <a3d_ssr>` in WGSL twin; `POST_SSR_MATERIAL_INPUTS_UNAVAILABLE` when guides are absent) |
+| Volumetric light (god rays) | color, linear depth | yes | yes on the fused native route (falls back when combined with non-fused companion passes or `cpu-deterministic`) |
+| Motion blur, chromatic aberration, contact shadows | color, linear depth (+ dilated velocity for motion blur) | yes | refused on native depth route (`WEBGPU_POSTPROCESS_UNSUPPORTED` / `DEPTH_POSTPROCESS_UNSUPPORTED` when no caller depth is provided) |
 | Pixelation, halftone, dot screen, glitch, transition, lens dirt, mask, afterimage | color (+ caller texture for transition/lens dirt/mask; history for afterimage) | yes | yes (refusals: `WEBGPU_NATIVE_EFFECT*`) |
-| Custom passes (`effects.shaderPass`, `app.post.addPostPass`) | color, depth, velocity, normal, reactive as declared | all five at HDR anchors; color and depth in the display tail | color only; depth, velocity, normal and reactive are reported unavailable |
+| Custom passes (`effects.shaderPass`, `app.post.addPostPass`) | color, depth, velocity, normal, reactive as declared | all five at HDR anchors; color and depth in the display tail | color and linear depth (`u_depthLinear`) at all anchors (via automatic GLSL→WGSL translation or authored WGSL); `velocity`, `normal` and `reactive` reported unavailable |
+
+Unit and mock/software tests cover the 6.1 native WebGPU SSR (`tests/unit/rendering/native-webgpu-ssr.test.ts`, `ssr-material-guides.test.ts`, `custom-ssr-guides-wgsl.test.ts`) and single-sample TAA (`tests/unit/rendering/native-webgpu-taa-root.test.ts`) routes; hardware-GPU visual qualification remains open until the 6.1 release candidate passes.
 
 The `normal` input (`u_normal`) is a unit view-space normal reconstructed once
 per view and frame from that view's linear depth and inverse projection, with
@@ -158,9 +160,11 @@ per-view `TemporalHistory`. Each view then owns two render-sized surfaces
 
 The frame reports `motionSource: "object"`. `previous-depth-approximation`
 remains in `unsupportedMotion` only when the camera supplies no projection
-(a bare view-projection). WebGPU keeps the stable
-`WEBGPU_TEMPORAL_V2_UNSUPPORTED` refusal. Histories, surfaces and per-draw
-materials are retired with the view.
+(a bare view-projection). On WebGPU, single-sample frames validated through
+`validateWebGPUTemporalInputs` and `webgpuTaaResolveUniforms` run the native
+temporal resolve (`WEBGPU_TAA_V2_RESOLVE_FRAGMENT`); unsupported combinations
+(such as MSAA + TAA or `cpu-deterministic`) remain refused/ineligible.
+Histories, surfaces and per-draw materials are retired with the view.
 
 ### Caller-supplied previous depth for temporal resolve
 

@@ -40,27 +40,28 @@ interface LDrawSurface extends LDrawSource {
   readonly start: number;
   readonly count: number;
 }
-interface ResolvedLDrawEdge extends LDrawEdge, LDrawSource {
+interface ResolvedLDrawEdge extends Omit<LDrawEdge, "subfile" | "instance" | "rgba">, LDrawSource {
   readonly rgba: LDrawColor["rgba"];
 }
 export interface LDrawEdge {
   readonly colorCode: string;
   readonly points: readonly [LDrawPoint, LDrawPoint];
   readonly controls?: readonly [LDrawPoint, LDrawPoint];
+  readonly subfile?: string;
+  readonly instance?: number;
+  readonly rgba?: LDrawColor["rgba"];
 }
-// Saved imports may predate colour resolution and per-instance edge provenance.
-type StoredLDrawEdge = LDrawEdge & Partial<ResolvedLDrawEdge>;
 export interface LegacySceneImport {
   readonly surfaces?: readonly LDrawSurface[];
   /** Pass each edge to lines.conditional when controls exist, otherwise lines.segments. */
-  readonly edges?: readonly StoredLDrawEdge[];
+  readonly edges?: readonly LDrawEdge[];
   readonly format: "amf" | "3ds" | "vrml" | "ldraw";
   readonly gltf: Readonly<Record<string, unknown>>;
   readonly diagnostics: readonly string[];
   readonly dependencies: readonly string[];
 }
 export interface LoadedLegacySceneAsset extends GLTFAsset {
-  readonly legacyScene: { readonly surfaces?: readonly LDrawSurface[]; readonly edges?: readonly StoredLDrawEdge[]; readonly format: string; readonly diagnostics: readonly string[]; readonly dependencies: readonly string[] };
+  readonly legacyScene: { readonly surfaces?: readonly LDrawSurface[]; readonly edges?: readonly LDrawEdge[]; readonly format: string; readonly diagnostics: readonly string[]; readonly dependencies: readonly string[] };
 }
 
 const DEFAULTS = { maxFileBytes: 32 * 1024 * 1024, maxVertices: 250_000, maxTriangles: 250_000,

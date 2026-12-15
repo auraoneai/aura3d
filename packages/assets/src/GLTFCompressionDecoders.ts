@@ -228,6 +228,9 @@ function decodeDracoAttributes(
   allocated: unknown[]
 ): GLTFDracoDecodedPrimitive["attributes"] {
   const pointCount = mesh.num_points();
+  if (!Number.isSafeInteger(pointCount) || pointCount < 0) {
+    throw new Error(`glTF Draco primitive ${descriptorLabel(descriptor)} has invalid point count ${pointCount}`);
+  }
   const attributes: Record<string, number[][]> = Object.create(null);
 
   for (const [semantic, uniqueId] of Object.entries(descriptor.attributes)) {
@@ -271,7 +274,14 @@ function decodeDracoIndices(
   allocated: unknown[]
 ): number[] | undefined {
   const faceCount = mesh.num_faces();
+  if (!Number.isSafeInteger(faceCount) || faceCount < 0) {
+    throw new Error(`glTF Draco primitive ${descriptorLabel(descriptor)} has invalid face count ${faceCount}`);
+  }
   if (faceCount === 0) return undefined;
+  const pointCount = mesh.num_points();
+  if (!Number.isSafeInteger(pointCount) || pointCount < 0) {
+    throw new Error(`glTF Draco primitive ${descriptorLabel(descriptor)} has invalid point count ${pointCount}`);
+  }
 
   const face = track(new module.DracoInt32Array(), allocated);
   const indices: number[] = [];
@@ -282,7 +292,14 @@ function decodeDracoIndices(
     if (face.size() !== 3) {
       throw new Error(`glTF Draco primitive ${descriptorLabel(descriptor)} decoded face ${faceIndex} has ${face.size()} indices but expected 3`);
     }
-    indices.push(face.GetValue(0), face.GetValue(1), face.GetValue(2));
+    const i0 = face.GetValue(0);
+    const i1 = face.GetValue(1);
+    const i2 = face.GetValue(2);
+    if (!Number.isSafeInteger(i0) || !Number.isSafeInteger(i1) || !Number.isSafeInteger(i2)
+        || i0 < 0 || i1 < 0 || i2 < 0 || i0 >= pointCount || i1 >= pointCount || i2 >= pointCount) {
+      throw new Error(`glTF Draco primitive ${descriptorLabel(descriptor)} decoded face ${faceIndex} contains out-of-range vertex index`);
+    }
+    indices.push(i0, i1, i2);
   }
   return indices;
 }

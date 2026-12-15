@@ -13,7 +13,7 @@ import { groups } from "../nodes/groups.js";
 import { mediaMatches } from "../platform.js";
 import { mergeLookColorGrade } from "../looks/lookGrade.js";
 import { resolveCameraClipping } from "../RootRuntimeSupport.js";
-import { QUALITY_TIERS, postOnlyTierFor, resolvePostAntiAlias, webgpuTaaEligible, resolvePostTier, resolveVolumetricFog, postVelocityCoverage, runtimeQualityStateFor, type CollectedLight, type RendererPostProcessOptions } from "@aura3d/rendering";
+import { QUALITY_TIERS, postOnlyTierFor, postV2ModulesReady, resolvePostAntiAlias, webgpuTaaEligible, resolvePostTier, resolveVolumetricFog, postVelocityCoverage, runtimeQualityStateFor, type CollectedLight, type RendererPostProcessOptions } from "@aura3d/rendering";
 import type { AuraQualityTier } from "@aura3d/rendering/contracts";
 import { lights } from "../nodes/lights.js";
 import { outlineTargetsField } from "../nodes/outlineTargets.js";
@@ -470,6 +470,7 @@ export function createProductionRuntimePostprocess(
     if (nodes.filter(node => node.kind === "effect" && node.effect === "depth-of-field").length === 1) {
       linkRootDofTwin(options.depthOfField, pipelineResult.options.dof);
     }
+    if (attach?.frameTime !== undefined) postV2ModulesReady().catch(() => undefined);
   }
   // C-31 feed (lane 03): the post/exposure diagnostics sections report what was
   // actually submitted — including the pinned `toneMapping.exposure: 1` while

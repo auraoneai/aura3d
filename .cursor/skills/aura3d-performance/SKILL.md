@@ -16,9 +16,11 @@ Measure with the final look active: the look sets the DPR cap, the post grade
 (bloom, AO, vignette) and shadow map size — most of the frame cost you are
 optimizing. `looks.appOptions(<id>)` already applies `quality: "auto"`; a
 manual quality override invalidates every measurement that follows. Under
-`auto`, `RuntimeQualityGovernor` (5.5.3) steps 5 rungs (render scale down to
-0.67×) without a remount, so a slow scene looks faster and softer; for an A/B
-frame-time measurement pin a tier or `?aura3d-adaptive=0` on both sides
+`auto`, `RuntimeQualityGovernor` steps quality down without a remount (6.0
+sustained-overrun trimmed-mean `"p95"` by default; 6.1 adds opt-in
+`renderer: { runtimeQualityPolicy: "p95-120" }` over eligible cost centers),
+so a slow scene looks faster and softer; for an A/B frame-time measurement
+pin a tier or `?aura3d-adaptive=0` on both sides
 ([quality governor](https://github.com/auraoneai/aura3d/blob/main/docs/api/quality-governor.md)).
 In 6.0 every app also gets default GTAO, bloom and grade (`medium`+) and
 contact-hardening shadows plus SSR on glossy scenes (`high`+). Measure their cost

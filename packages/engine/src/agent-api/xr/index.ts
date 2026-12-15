@@ -7,10 +7,12 @@ import { attachXRPlaneMeshes } from "./XRPlaneMeshes.js";
 import { createXRDepthOcclusion, readXRDepthMeters } from "./xrDepth.js";
 
 /**
- * threejs-parity SC-04: WebXR entry points. `xr.button()` is three's
- * `VRButton`/`ARButton`; `app.xr` is the session runtime. The unit suite uses fake
- * XR objects; `tests/browser/parity-xr.spec.ts` additionally runs it against the
- * independent iwer WebXR emulator. A real headset or native browser is untested.
+ * threejs-parity SC-04 / WP16: WebXR entry points. `xr.button()` is three's
+ * `VRButton`/`ARButton`/`XRButton`; `app.xr` is the session runtime. The unit
+ * suite uses simulated XR objects; browser specs (`xr-stereo-presentation.spec.ts`,
+ * `xr-gl-multiview.spec.ts`, `xr-depth-occlusion.spec.ts`, `parity-xr-input-rig.spec.ts`)
+ * exercise real WebGL2 rendering with injected sessions. A physical headset has
+ * not been verified.
  */
 export const xr = Object.freeze({
   button: createXRButton,

@@ -10,7 +10,8 @@ import { assertScenePhysicsPivotSupport, createRuntimeScenePhysicsWithAccess, ex
 import { hasNonzeroPivot } from "../pivotGuard.js";
 import { colorToLinearRgba } from "../colorUtils.js";
 import { scene, sceneUsesStudioGlass } from "../nodes/scene.js";
-import { createComputeSurface, type AuraComputeDeviceSource } from "../nodes/compute.js";
+import { withFrameFlattenMemo } from "../nodes/groups.js";
+import type { AuraComputeDeviceSource, AuraComputeSurface } from "../nodes/compute.js";
 import { devicePixelRatioSafe, markTiming, performanceNow } from "../platform.js";
 import { renderer } from "../rendererDiagnostics.js";
 import { collectAuraSceneEvidence } from "../sceneEvidence.js";
@@ -49,6 +50,9 @@ import { ownerUsesBuiltinModelFormats } from "../../production-runtime/actor/bui
 import { bindActorAnimationContext, createActorAnimationContext, disposeActorAnimationContext } from "./actorAnimationHandle.js";
 import { setWorldBuilderFlags } from "../world/flags.js";
 import { appExtensionsAll } from "../../contracts/app.js";
+import { StubAppEffects } from "../../contracts/effects.js";
+import { StubAppAtmosphere } from "../../contracts/atmosphere.js";
+import { worldQueriesSlot } from "../../contracts/world.js";
 import { snapshotAuraAssetsOption } from "./assetsOptionSnapshot.js";
 import { diagnosticsSectionsAll } from "../../contracts/diagnostics.js";
 import { assertWarmupActive, beginRendererPrecompileRequest, waitForWarmup, type AuraQualityTier } from "@aura3d/rendering/contracts";
@@ -65,13 +69,170 @@ import { bindAppLoading, createAppLoading } from "../loading/appLoading.js";
 import { material } from "../nodes/material.js";
 import { assets } from "../AssetDecoders.js";
 import { bindAppAssetEventScope, createAppAssetEventScope, unbindAppAssetEventScope } from "../assetEvents.js";
-import { bindAtmosphereRuntimeOwner, disposeAtmosphereExtension } from "../vfx/atmosphere-api.js";
-import { bindPrd07AppRuntimeOwner, disposePrd07SystemFor, prd07MountAuthorityFor, prd07SystemFor } from "../vfx/effects-api.js";
 import type { Prd07MountAuthority } from "../vfx/bridge.js";
+import type { ProductionEffectSystem } from "../../production-runtime/effects/ProductionEffectSystem.js";
 import { sanitizeDiagnosticText, sanitizeDiagnosticValue } from "../sanitizeDiagnostics.js";
 import { resolveXRBackend } from "../xr/xrBackend.js";
-import { createAuraXRRuntime } from "../xr/xrRuntime.js";
-import type { AuraXRDeviceBridge } from "../xr/types.js";
+import type { AuraXRDeviceBridge, AuraXREventMap, AuraXREventName, AuraXRRuntime } from "../xr/types.js";
+import type { AuraXRRuntimeOptions } from "../xr/xrRuntime.js";
+
+interface Prd07AppHooks {
+  readonly bindAtmosphereRuntimeOwner: (app: object, owner: object) => void;
+  readonly disposeAtmosphereExtension: (app: object) => void;
+  readonly bindPrd07AppRuntimeOwner: (app: object, owner: object) => void;
+  readonly disposePrd07SystemFor: (app: object) => void;
+  readonly prd07MountAuthorityFor: (app: object, canvas: HTMLCanvasElement | OffscreenCanvas, owner: object) => Prd07MountAuthority | undefined;
+  readonly prd07SystemFor: (app: object) => ProductionEffectSystem | undefined;
+}
+
+const PRD07_APP_HOOKS = Symbol.for("aura3d.prd07.appHooks");
+const PRD07_PENDING_OWNERS = Symbol.for("aura3d.prd07.pendingAppOwners");
+const COMPUTE_SURFACE_FACTORY = Symbol.for("aura3d.compute.surfaceFactory");
+const XR_RUNTIME_HOOKS = Symbol.for("aura3d.xr.runtimeHooks");
+const LATE_APP_EXTENSION_SYNC = Symbol.for("aura3d.lateAppExtensionSync");
+
+function registerLateAppExtensionSync(sync: () => void): () => void {
+  const store = globalThis as Record<symbol, Set<() => void> | undefined>;
+  const set = store[LATE_APP_EXTENSION_SYNC] ?? (store[LATE_APP_EXTENSION_SYNC] = new Set());
+  set.add(sync);
+  return () => { set.delete(sync); };
+}
+
+function prd07AppHooks(): Prd07AppHooks | undefined {
+  return (globalThis as Record<symbol, Prd07AppHooks | undefined>)[PRD07_APP_HOOKS];
+}
+
+function recordPendingPrd07Owner(app: object, owner: object): void {
+  const store = globalThis as Record<symbol, Array<{ readonly app: object; readonly owner: object }> | undefined>;
+  const list = store[PRD07_PENDING_OWNERS] ?? (store[PRD07_PENDING_OWNERS] = []);
+  if (list.length > 64) list.shift();
+  list.push({ app, owner });
+}
+
+type ComputeSurfaceFactory = (
+  backend: () => AuraBackend | "unmounted",
+  selectedDevice?: () => AuraComputeDeviceSource | undefined
+) => AuraComputeSurface;
+
+function createLazyComputeSurface(
+  backend: () => AuraBackend | "unmounted",
+  selectedDevice: () => AuraComputeDeviceSource | undefined
+): { readonly surface: AuraComputeSurface; ensureLoaded(): Promise<void> } {
+  const registered = (globalThis as Record<symbol, ComputeSurfaceFactory | undefined>)[COMPUTE_SURFACE_FACTORY];
+  if (registered) {
+    return { surface: registered(backend, selectedDevice), ensureLoaded: async () => {} };
+  }
+  let inner: AuraComputeSurface | null = null;
+  let loading: Promise<void> | null = null;
+  const ensureReal = (): AuraComputeSurface | null => {
+    if (inner) return inner;
+    const factory = (globalThis as Record<symbol, ComputeSurfaceFactory | undefined>)[COMPUTE_SURFACE_FACTORY];
+    if (factory) {
+      inner = factory(backend, selectedDevice);
+      return inner;
+    }
+    return null;
+  };
+  const requireWebGpuError = (operation: string): never => {
+    throw new AuraRuntimeError(
+      "compute-requires-webgpu",
+      `compute.${operation} needs a WebGPU device, but none is bound (backend: "${backend()}"). Select WebGPU for the app, or create a renderer with Renderer.create({ backend: "webgpu" }) and call compute.bind(renderer.device).`
+    );
+  };
+  const surface: AuraComputeSurface = {
+    get available() { return ensureReal()?.available ?? false; },
+    get cleanupPending() { return ensureReal()?.cleanupPending ?? false; },
+    bind(device) {
+      const real = ensureReal();
+      if (real) { real.bind(device); return; }
+      throw new AuraRuntimeError(
+        "compute-requires-webgpu",
+        `compute.bind needs a WebGPU device (a GPUDevice or a WebGPU render device); got a device without compute support (backend: "${backend()}").`
+      );
+    },
+    pipeline(spec) { return (ensureReal() ?? requireWebGpuError("pipeline")).pipeline(spec); },
+    async pipelineAsync(spec, opts) {
+      if (!ensureReal()) await ensureLoaded();
+      return (ensureReal() ?? requireWebGpuError("pipelineAsync")).pipelineAsync(spec, opts);
+    },
+    buffer(spec) { return (ensureReal() ?? requireWebGpuError("buffer")).buffer(spec); },
+    borrowBuffer(buffer) { return (ensureReal() ?? requireWebGpuError("borrowBuffer")).borrowBuffer(buffer); },
+    sampler(spec) { return (ensureReal() ?? requireWebGpuError("sampler")).sampler(spec); },
+    dispatch(input) { return (ensureReal() ?? requireWebGpuError("dispatch")).dispatch(input); },
+    dispatchIndirect(input) { return (ensureReal() ?? requireWebGpuError("dispatchIndirect")).dispatchIndirect!(input); },
+    async idle() { await ensureReal()?.idle(); },
+    dispose() { inner?.dispose(); }
+  };
+  const ensureLoaded = (): Promise<void> => {
+    if (ensureReal()) return Promise.resolve();
+    if (!loading) {
+      loading = import("../nodes/compute.js").then((mod) => {
+        (globalThis as Record<symbol, unknown>)[COMPUTE_SURFACE_FACTORY] = mod.createComputeSurface;
+        ensureReal();
+      }).finally(() => { loading = null; });
+    }
+    return loading;
+  };
+  return { surface, ensureLoaded };
+}
+
+function createLazyXRRuntime(options: AuraXRRuntimeOptions): AuraXRRuntime {
+  const registered = (globalThis as Record<symbol, { createAuraXRRuntime?: (opts: AuraXRRuntimeOptions) => AuraXRRuntime } | undefined>)[XR_RUNTIME_HOOKS];
+  if (registered?.createAuraXRRuntime) {
+    return registered.createAuraXRRuntime(options);
+  }
+  let inner: AuraXRRuntime | null = null;
+  let loading: Promise<AuraXRRuntime> | null = null;
+  let disposed = false;
+  const pendingListeners: Array<{ readonly event: AuraXREventName; readonly listener: (payload: never) => void; active: boolean; unsub?: () => void }> = [];
+  const load = (): Promise<AuraXRRuntime> => {
+    if (inner) return Promise.resolve(inner);
+    if (!loading) {
+      loading = import("../xr/xrRuntime.js").then((mod) => {
+        const runtime = mod.createAuraXRRuntime(options);
+        inner = runtime;
+        if (disposed) {
+          runtime.dispose();
+          return runtime;
+        }
+        for (const entry of pendingListeners) {
+          if (entry.active) entry.unsub = runtime.on(entry.event, entry.listener as never);
+        }
+        pendingListeners.length = 0;
+        return runtime;
+      }).finally(() => { loading = null; });
+    }
+    return loading;
+  };
+  return {
+    get isPresenting() { return inner?.isPresenting ?? false; },
+    get mode() { return inner?.mode ?? null; },
+    get lastSample() { return inner?.lastSample ?? null; },
+    get layers() { return inner?.layers ?? null; },
+    get views() { return inner?.views ?? []; },
+    get currentView() { return inner?.currentView ?? null; },
+    canPresent(init) { return inner?.canPresent?.(init) ?? false; },
+    async isSupported(mode) { return (await load()).isSupported(mode); },
+    async attach(session, opts) { return (await load()).attach!(session, opts); },
+    async setClipRange(near, far) { await (await load()).setClipRange?.(near, far); },
+    setViewOptions(opts) { inner?.setViewOptions?.(opts); },
+    async pulse(sourceId, intensity, duration) { return (await load()).pulse?.(sourceId, intensity, duration) ?? 0; },
+    async enter(mode, init) { return (await load()).enter(mode, init); },
+    async exit() { if (inner) await inner.exit(); },
+    on<K extends AuraXREventName>(event: K, listener: (payload: AuraXREventMap[K]) => void) {
+      if (inner) return inner.on(event, listener);
+      const entry = { event, listener: listener as (payload: never) => void, active: true, unsub: undefined as (() => void) | undefined };
+      pendingListeners.push(entry);
+      return () => { entry.active = false; entry.unsub?.(); };
+    },
+    inputSourceId(source) { return inner?.inputSourceId?.(source); },
+    dispose() {
+      disposed = true;
+      pendingListeners.length = 0;
+      inner?.dispose();
+    }
+  };
+}
 import { createWorkerRootApp } from "./workerRootApp.js";
 import { workerCanvasTransferAttempted } from "./workerRuntime.js";
 import { coldStartLookApplies, withColdStartLook } from "../looks/coldStartLook.js";
@@ -965,7 +1126,7 @@ export function createAuraAppWithPhysicsWorldAccess(
   // until a newly mounted WebGPU renderer has actually presented a frame.
   let pendingWebGPURecovery: { readonly lossRevision: number; attempted: boolean; readonly cleanupErrors: string[]; computeCleanupFailure?: { readonly error: unknown } } | undefined;
   let revokeCurrentPrd07Authority: (() => void) | undefined;
-  const appCompute = createComputeSurface(
+  const { surface: appCompute, ensureLoaded: ensureComputeSurfaceLoaded } = createLazyComputeSurface(
     () => diagnosticsState.backend,
     () => disposed || productionController?.deviceLost?.()
       ? undefined
@@ -2139,17 +2300,18 @@ export function createAuraAppWithPhysicsWorldAccess(
             // effect system whose authority has been revoked or is invalid.
             // A system disposed directly (supported: see ProductionEffectSystem.onDispose) has no overlay
             // left to bind, so it is the same normal absence, not a revoked authority.
-            const prd07System = prd07SystemFor(app);
+            const prd07Hooks = prd07AppHooks();
+            const prd07System = prd07Hooks?.prd07SystemFor(app);
             if (!prd07System || prd07System.disposed) return undefined;
             if (scopedAtmosphere?.isLive()) return scopedAtmosphere;
-            const authority = prd07MountAuthorityFor(app, canvas, runtimeOwner);
+            const authority = prd07Hooks?.prd07MountAuthorityFor(app, canvas, runtimeOwner);
             if (!authority?.isLive()) return null;
             scopedAtmosphere = scopePrd07MountAuthority(authority, authorityAbort.signal, isCurrentMount);
             return scopedAtmosphere;
           },
           subscribePrd07Atmosphere(listener) {
             if (!isCurrentMount()) return () => {};
-            const atmosphere = prd07SystemFor(app)?.atmosphere;
+            const atmosphere = prd07AppHooks()?.prd07SystemFor(app)?.atmosphere;
             if (!atmosphere) return () => {};
             let subscribed = true;
             const off = atmosphere.onRenderChange(() => { if (isCurrentMount()) listener(); });
@@ -2178,6 +2340,9 @@ export function createAuraAppWithPhysicsWorldAccess(
             return;
           }
           attachController(controller);
+          if (diagnosticsState.backend === "webgpu") {
+            try { await ensureComputeSurfaceLoaded(); } catch { /* leave compute lane unloaded when dynamic import fails */ }
+          }
           // A device can be lost (or its first frame fail) before the mount
           // promise resolves. Preserve that failure instead of marking the
           // route ready from a stale renderer milestone.
@@ -2319,27 +2484,27 @@ export function createAuraAppWithPhysicsWorldAccess(
   // SC-04: `app.xr`. Frames render through the lane renderer's device; with no
   // setExternalFramebuffer/setViewport on it, `xr.enter()` refuses to start.
   let xrFrameMountRevision = mountRevision;
-  const parityL7XR = createAuraXRRuntime({
+  const parityL7XR = createLazyXRRuntime({
     key: canvas ?? {},
     defaultPresentation: () => options.xr && diagnosticsState.backend === "webgpu" ? "webgpu" : "webgl-stereo",
     releaseViews: () => (productionController?.auraRenderer as { releaseXRViews?(): void } | undefined)?.releaseXRViews?.(),
     getGL: () => (canvas?.getContext?.("webgl2") as { makeXRCompatible?(): Promise<void> } | null | undefined) ?? undefined,
     getDevice: () => (parityL7AuraRenderer() as { readonly device?: AuraXRDeviceBridge } | undefined)?.device,
-    advanceFrame: (dt) => {
+    advanceFrame: (dt: number) => {
       xrFrameMountRevision = mountRevision;
       if (runtimePaused || disposed) return;
       runRuntimeFrame(dt, "raf");
       if (!disposed && xrFrameMountRevision === mountRevision) stepCanvasPhysics(dt);
     },
     isFrameCurrent: () => !disposed && xrFrameMountRevision === mountRevision,
-    renderFrame: (seconds) => { productionController?.render(seconds * 1000); },
+    renderFrame: (seconds: number) => { productionController?.render(seconds * 1000); },
     pauseLoop: () => { xrOwnsFrames = true; productionController?.pause?.(); },
     resumeLoop: () => {
       xrOwnsFrames = false;
       if (!disposed && !runtimePaused) productionController?.resume?.();
     },
     getTime: () => runtimeTime,
-    setTime: (seconds) => { runtimeTime = seconds; },
+    setTime: (seconds: number) => { runtimeTime = seconds; },
     depthRange: () => ({
       ...(snapshot.camera.near !== undefined ? { near: snapshot.camera.near } : {}),
       ...(snapshot.camera.far !== undefined ? { far: snapshot.camera.far } : {})
@@ -2463,7 +2628,7 @@ export function createAuraAppWithPhysicsWorldAccess(
         }
         // A previous particle draw can still be using a soft dot while its atlas decodes.
         // Settle that draw's requests before warmup returns, without holding a renderer lock.
-        const effects = productionController?.precompile && prd07SystemFor(app);
+        const effects = productionController?.precompile && prd07AppHooks()?.prd07SystemFor(app);
         if (effects && !effects.disposed && Object.values(effects.spriteStatus()).includes("pending")) {
           // Keep the caller's deadline across all stages. Bound network waits even when
           // the renderer itself has no time limit. A failed decode retains the soft dot.
@@ -2674,7 +2839,9 @@ export function createAuraAppWithPhysicsWorldAccess(
       // Imported GLB animation, consumed root motion and foot planting live in the
       // production actor bridge. They are simulation state, so `advance()` must
       // update them even when no GPU frame is presented.
-      productionController?.update?.(runtimeTime * 1000);
+      if (productionController?.update) {
+        withFrameFlattenMemo(() => productionController!.update!(runtimeTime * 1000));
+      }
     },
     step(dt = 1 / 60) {
       if (deferWhileAutoAsyncFrame(dt, true)) return;
@@ -2981,7 +3148,7 @@ export function createAuraAppWithPhysicsWorldAccess(
          */
         productionMountPending = false;
         settleMountForDispose();
-        cleanup(() => disposeAtmosphereExtension(app));
+        cleanup(() => prd07AppHooks()?.disposeAtmosphereExtension(app));
         cleanup(() => parityL7XR.dispose());
         cleanup(() => appCompute.dispose());
         cleanup(() => { for (const error of disposeActorAnimationContext(actorAnimationContext)) recordFailure(error); });
@@ -3086,19 +3253,37 @@ export function createAuraAppWithPhysicsWorldAccess(
       };
     }
   });
-  for (const ext of appExtensionsAll()) {
-    const value = ext.create(app, { flags: qrFlags, options });
-    (app as unknown as Record<string, unknown>)[ext.member] = value;
-    if (ext.member === "lighting") {
-      const device = (productionController?.auraRenderer as { readonly device?: RenderDevice } | undefined)?.device;
-      if (device) (value as { attachDevice?(device: RenderDevice): void } | undefined)?.attachDevice?.(device);
+  const installedExtensionIds = new Set<string>();
+  const syncAppExtensions = (): void => {
+    if (disposed) return;
+    for (const ext of appExtensionsAll()) {
+      if (installedExtensionIds.has(ext.id)) continue;
+      installedExtensionIds.add(ext.id);
+      const value = ext.create(app, { flags: qrFlags, options });
+      (app as unknown as Record<string, unknown>)[ext.member] = value;
+      if (ext.member === "lighting") {
+        const device = (productionController?.auraRenderer as { readonly device?: RenderDevice } | undefined)?.device;
+        if (device) (value as { attachDevice?(device: RenderDevice): void } | undefined)?.attachDevice?.(device);
+      }
+      if (ext.dispose) { const disposeExt = ext.dispose; extensionDisposers.push(() => disposeExt(value)); }
     }
-    if (ext.dispose) { const disposeExt = ext.dispose; extensionDisposers.push(() => disposeExt(value)); }
-  }
+  };
+  syncAppExtensions();
+  const appRecord = app as unknown as Record<string, unknown>;
+  if (appRecord.effects === undefined) appRecord.effects = new StubAppEffects(() => null);
+  if (appRecord.atmosphere === undefined) appRecord.atmosphere = new StubAppAtmosphere();
+  if (appRecord.world === undefined) appRecord.world = worldQueriesSlot.get(qrFlags)(app);
+  const unregisterLateExtensionSync = registerLateAppExtensionSync(syncAppExtensions);
+  extensionDisposers.push(unregisterLateExtensionSync);
   // Seal only after C-38 extensions have attached the app's effect system and
   // bridge. The mount supplier is evaluated later, after renderer creation.
-  bindPrd07AppRuntimeOwner(app, runtimeOwner);
-  bindAtmosphereRuntimeOwner(app, runtimeOwner);
+  const prd07HooksAtCreate = prd07AppHooks();
+  if (prd07HooksAtCreate) {
+    prd07HooksAtCreate.bindPrd07AppRuntimeOwner(app, runtimeOwner);
+    prd07HooksAtCreate.bindAtmosphereRuntimeOwner(app, runtimeOwner);
+  } else {
+    recordPendingPrd07Owner(app, runtimeOwner);
+  }
   // The public app can name an owned base only after its runtime owner is sealed.
   rootAppRegistration?.bindApp(app);
   // PRD-03 Phase 4 (C-13/C-14): flattened app-level members. `app.post` was
@@ -3225,8 +3410,8 @@ export function createAuraAppWithPhysicsWorldAccess(
       try { disposeExt(); } catch (cleanupError) { failures.push(cleanupError); }
     }
     if (startupApp) {
-      try { disposeAtmosphereExtension(startupApp); } catch (cleanupError) { failures.push(cleanupError); }
-      try { disposePrd07SystemFor(startupApp); } catch (cleanupError) { failures.push(cleanupError); }
+      try { prd07AppHooks()?.disposeAtmosphereExtension(startupApp); } catch (cleanupError) { failures.push(cleanupError); }
+      try { prd07AppHooks()?.disposePrd07SystemFor(startupApp); } catch (cleanupError) { failures.push(cleanupError); }
     }
     try { initialRuntimePhysics?.dispose(); } catch (cleanupError) { failures.push(cleanupError); }
     try { appPhysicsWorldInstance?.dispose(); } catch (cleanupError) { failures.push(cleanupError); }

@@ -114,6 +114,8 @@ export interface MountSceneCompileContext extends SceneCompileContext {
    * unrelated redraw and the floor probe stayed on screen.
    */
   readonly onEnvironmentProbeReady?: () => void;
+  /** Report a terminal HDRI probe failure when the compiled probe owns environment loading. */
+  readonly onEnvironmentHdriMissing?: (url: string, reason: string) => void;
   /** The registry the mount was created with (t=0 source build only). */
   readonly runtimeNodes?: AuraRuntimeNodeRegistry;
   /** Per-mount actor ownership and transport policy for initial and dynamically added models. */
@@ -1105,6 +1107,34 @@ export class CompiledSceneImpl implements CompiledScene {
    * legacy HDR chain; `undefined` = no probe binding (legacy path owns IBL).
    */
   environmentProbeStatus: "pending" | "ready" | "fallback" | undefined;
+  /** Memoized ambient-only environment lighting used when zero-IBL neutral-room skips probe acquisition. */
+  private ambientOnlyEnvironmentLightingCache: {
+    readonly keyR: number;
+    readonly keyG: number;
+    readonly keyB: number;
+    readonly keyIntensity: number;
+    readonly value: EnvironmentLightingOptions;
+  } | null = null;
+  memoizedAmbientOnlyEnvironmentLighting(
+    ambient: { readonly color: readonly [number, number, number]; readonly intensity: number } | null
+  ): EnvironmentLightingOptions {
+    const r = ambient ? ambient.color[0] : 0;
+    const g = ambient ? ambient.color[1] : 0;
+    const b = ambient ? ambient.color[2] : 0;
+    const intensity = ambient ? ambient.intensity : 0;
+    const cached = this.ambientOnlyEnvironmentLightingCache;
+    if (cached && cached.keyR === r && cached.keyG === g && cached.keyB === b && cached.keyIntensity === intensity) {
+      return cached.value;
+    }
+    const value: EnvironmentLightingOptions = {
+      color: [r, g, b],
+      intensity,
+      environmentMapIntensity: 0,
+      environmentMapSpecularIntensity: 0
+    };
+    this.ambientOnlyEnvironmentLightingCache = { keyR: r, keyG: g, keyB: b, keyIntensity: intensity, value };
+    return value;
+  }
   private disposed = false;
   private readonly rawSceneNodes: readonly AuraSceneNode[];
   /** GU47 eint EB-4: the mount's collected lights, before any runtime-added light joined `mountCtx.collectedLights`. */
@@ -2178,6 +2208,55 @@ function updateCompiledSceneReal(
       const tier = ctx.quality.tier;
       const resolution = resolveEnvironment(liveSnapshot, tier, ctx.flags);
       if (resolution.kind !== "legacy") {
+        const probed = mergedSource as RenderSource & {
+          environmentLighting?: EnvironmentLightingOptions | false;
+          environmentProbe?: EnvironmentProbe | null;
+          environmentProbeDiffuseIntensity?: number;
+          environmentProbeSpecularIntensity?: number;
+          environmentProbeAmbient?: { readonly color: readonly [number, number, number]; readonly intensity: number } | null;
+          environmentProbeHemisphere?: AuraEnvironmentSourceResolution["hemisphere"];
+          environmentProbeBackground?: boolean;
+          environmentProbeBackgroundOptions?: Exclude<AuraEnvironmentSourceResolution["background"], false>;
+          environmentProbeRotation?: import("@aura3d/scene").EnvironmentRotation;
+        };
+        // Legacy nodes inherit the unscaled lighting knob. Authored channel gains win,
+        // and the runtime scale multiplies both bound intensities exactly once below.
+        const knobLighting = probed.environmentLighting === knobLightingScaled ? knobLightingBase : probed.environmentLighting;
+        const probeIntensities = prd02ProbeBindIntensities(knobLighting, resolution, ctx.flags.on("A3D_QR_COMPILER"));
+        const effectiveDiffuse = probeIntensities.diffuseIntensity * environmentScale;
+        const effectiveSpecular = probeIntensities.specularIntensity * environmentScale;
+        const backgroundVisible = resolution.background !== false && resolution.background.visible;
+        // The old probe owns the frame until a successful preload completes its transition.
+        const transition = runtimeEnvironmentTransition(runtime);
+        const previous = impl.environmentTransition;
+        const skipNeutralProbe = (resolution.kind === "neutral-room" || resolution.probe === "neutral")
+          && effectiveDiffuse === 0
+          && effectiveSpecular === 0
+          && !resolution.hemisphere
+          && !backgroundVisible
+          && !transition;
+        if (skipNeutralProbe) {
+          if (previous) {
+            if (previous.preload?.probe && impl.environmentCache) impl.environmentCache.release(previous.preload.probe);
+            delete previous.preload;
+            delete impl.environmentTransition;
+          }
+          impl.releaseEnvironmentProbe();
+          impl.environmentProbe = null;
+          impl.environmentProbeRequest = undefined;
+          impl.environmentProbeStatus = "ready";
+          noteEnvironmentReadiness(runtime, resolution, "ready");
+          const ambient = resolution.ambient
+            ? { color: colorToLinearRgb(resolution.ambient.color), intensity: resolution.ambient.intensity }
+            : null;
+          probed.environmentLighting = impl.memoizedAmbientOnlyEnvironmentLighting(ambient);
+          probed.environmentProbe = null;
+          probed.environmentProbeDiffuseIntensity = 0;
+          probed.environmentProbeSpecularIntensity = 0;
+          probed.environmentProbeBackground = false;
+          probed.environmentProbeAmbient = ambient;
+          probed.environmentProbeHemisphere = null;
+        } else {
         // The loader resolves the C-09 factory per load (getter), so a
         // provider registered after this cache exists is still used.
         impl.environmentCache ??= new EnvironmentCache(
@@ -2186,9 +2265,6 @@ function updateCompiledSceneReal(
           defaultProbeLoader(() => environmentProbeFactorySlot.get(ctx.flags)(device))
         );
         const requestKey = prd02EnvironmentProbeRequestKey(resolution.probe);
-        // The old probe owns the frame until a successful preload completes its transition.
-        const transition = runtimeEnvironmentTransition(runtime);
-        const previous = impl.environmentTransition;
         const cache = impl.environmentCache;
         if (previous && previous !== transition) {
           const next = previous.preload?.probe;
@@ -2277,8 +2353,15 @@ function updateCompiledSceneReal(
               try { ctx.onEnvironmentProbeReady?.(); } catch { /* a scheduling hook cannot undo the bound probe */ }
             },
             // Probe still pending: keep the floor and bind again next update.
-            onUpgradeFailed: (_error, retryable) => {
-              if (retryable && impl.environmentProbeRequest === requestKey) impl.environmentProbeRequest = `pending:${requestKey}`;
+            onUpgradeFailed: (error, retryable) => {
+              if (retryable && impl.environmentProbeRequest === requestKey) {
+                impl.environmentProbeRequest = `pending:${requestKey}`;
+                return;
+              }
+              if (!retryable && typeof resolution.probe === "object" && "hdri" in resolution.probe) {
+                const reason = error instanceof Error ? error.message : String(error);
+                try { ctx.onEnvironmentHdriMissing?.(resolution.probe.hdri, reason); } catch { /* warning hook */ }
+              }
             }
           });
           impl.releaseEnvironmentProbe();
@@ -2296,20 +2379,6 @@ function updateCompiledSceneReal(
           }
         }
         noteEnvironmentReadiness(runtime, resolution, impl.environmentProbeStatus);
-        const probed = mergedSource as RenderSource & {
-          environmentLighting?: EnvironmentLightingOptions | false;
-          environmentProbe?: EnvironmentProbe | null;
-          environmentProbeDiffuseIntensity?: number;
-          environmentProbeSpecularIntensity?: number;
-          environmentProbeAmbient?: { readonly color: readonly [number, number, number]; readonly intensity: number } | null;
-          environmentProbeHemisphere?: AuraEnvironmentSourceResolution["hemisphere"];
-          environmentProbeBackground?: boolean;
-          environmentProbeBackgroundOptions?: Exclude<AuraEnvironmentSourceResolution["background"], false>;
-          environmentProbeRotation?: import("@aura3d/scene").EnvironmentRotation;
-        };
-        // Legacy nodes inherit the unscaled lighting knob. Authored channel gains win,
-        // and the runtime scale multiplies both bound intensities exactly once below.
-        const knobLighting = probed.environmentLighting === knobLightingScaled ? knobLightingBase : probed.environmentLighting;
         // Flag-on the C-09 probe owns environment lighting — the legacy studio
         // procedural object would early-return `collectEnvironmentLighting`.
         probed.environmentLighting = undefined;
@@ -2318,16 +2387,16 @@ function updateCompiledSceneReal(
         // The resolution decides whether the probe is also the background: the
         // neutral-room floor (`background: false`) lights the scene but must not
         // paint a grey room over the authored `scene().background(colour)`.
-        probed.environmentProbeBackground = resolution.background !== false && resolution.background.visible;
+        probed.environmentProbeBackground = backgroundVisible;
         if (resolution.background !== false) probed.environmentProbeBackgroundOptions = resolution.background;
-        const probeIntensities = prd02ProbeBindIntensities(knobLighting, resolution, ctx.flags.on("A3D_QR_COMPILER"));
-        probed.environmentProbeDiffuseIntensity = probeIntensities.diffuseIntensity * environmentScale;
-        probed.environmentProbeSpecularIntensity = probeIntensities.specularIntensity * environmentScale;
+        probed.environmentProbeDiffuseIntensity = effectiveDiffuse;
+        probed.environmentProbeSpecularIntensity = effectiveSpecular;
         probed.environmentProbeAmbient = resolution.ambient
           ? { color: colorToLinearRgb(resolution.ambient.color), intensity: resolution.ambient.intensity }
           : null;
         // LIGHT-05/08: authored hemisphere lights reach the PRD-02 IBL chunk as its directional sky/ground pair.
         probed.environmentProbeHemisphere = resolution.hemisphere ?? null;
+        }
       }
     }
   }

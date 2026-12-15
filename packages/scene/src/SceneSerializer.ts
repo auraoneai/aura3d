@@ -43,6 +43,8 @@ export interface SerializedSceneNode {
     /** Explicit local matrix for nodes with automatic recomposition disabled. */
     localMatrix?: [number, number, number, number, number, number, number, number, number, number, number, number, number, number, number, number];
     exactRotation?: true;
+    /** Absent when true (default); false keeps local orientation independent of parent rotation. */
+    inheritParentRotation?: boolean;
     negativeZero?: {
       position?: readonly number[];
       rotation?: readonly number[];
@@ -1108,6 +1110,7 @@ function serializeTransform(node: SceneNode): SerializedTransform {
     ...(linearResidual ? { linearResidual } : {}),
     ...(localMatrix ? { localMatrix } : {}),
     ...(exactRotation ? { exactRotation: true } : {}),
+    ...(!node.transform.inheritParentRotation ? { inheritParentRotation: false } : {}),
     ...(Object.keys(negativeZero).length ? { negativeZero } : {})
   };
 }
@@ -1140,6 +1143,9 @@ function applyTransform(node: SceneNode, transform: SerializedTransform): void {
   if (transform.exactRotation !== undefined && transform.exactRotation !== true) {
     throw new ValidationError("SCENE_TRANSFORM", "Scene transform exactRotation must be true when present.");
   }
+  if (transform.inheritParentRotation !== undefined && typeof transform.inheritParentRotation !== "boolean") {
+    throw new ValidationError("SCENE_TRANSFORM", "Scene transform inheritParentRotation must be a boolean.");
+  }
   const position = restore(transform.position, 3, "position", true) as Vec3;
   const rotation = restore(transform.rotation, 4, "rotation", true) as Quat;
   const scale = restore(transform.scale, 3, "scale", true) as Vec3;
@@ -1156,6 +1162,7 @@ function applyTransform(node: SceneNode, transform: SerializedTransform): void {
   if (pivot) node.transform.setPivot(...pivot);
   if (linearResidual) node.transform.setLinearResidual(linearResidual);
   if (localMatrix) node.transform.setLocalMatrix(localMatrix, { decompose: false });
+  node.transform.setInheritParentRotation(transform.inheritParentRotation ?? true);
 }
 
 function validateMetadataNumbers(metadata: SerializedSceneMetadata): void {

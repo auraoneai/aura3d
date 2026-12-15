@@ -764,6 +764,7 @@ function boot(): void {
   const pack = (id: string) => ({ url: `/packs/aura-diamond-3d/${id}.{format}` });
   const audio = createGameAudio({
     browserContext: true,
+    request: { credentials: "omit" },
     cues: {
       crack: { id: "crack", asset: pack("bat-crack"), volume: 0.8 },
       contact: { id: "contact", asset: pack("bat-contact"), volume: 0.5 },
@@ -913,7 +914,10 @@ function boot(): void {
   }
   let warmingWalkup = false;
   let warmPose: 0 | 1 | null = null;
-  const walkupCamera = walkupShot().keys[0]!;
+  const walkupCameras = walkupShot().keys;
+  let warmCamera: { readonly eye: Vec3; readonly target: Vec3; readonly fov: number } | null = null;
+  const warmFocusDist = (cam: { readonly eye: Vec3; readonly target: Vec3 }): number =>
+    Math.hypot(cam.eye[0] - cam.target[0], cam.eye[1] - cam.target[1], cam.eye[2] - cam.target[2]);
   let warmingField = false;
   /**
    * The first contact and the first home run used to blank the field for a frame (real GPU: the crack and home-run flash
@@ -931,6 +935,8 @@ function boot(): void {
     const warmDof = gu47Fx && sceneCtx.tier === "high" && !holdPlay;
     const warmField = idolAthletesEnabled() && !holdPlay;
     if ((!gu47Fx || reducedFlash) && !warmDof && !warmField) return Promise.resolve();
+    const pk = park();
+    const hrCamera = homeRunShot(pk, [0, 0, -pk.fenceCenter]).keys[0]!;
     return warmContactPrograms(app as any, () => {
       if (!gu47Fx || reducedFlash) return;
       const at: Vec3 = [G.cam.target[0], Math.max(0.3, G.cam.target[1]), G.cam.target[2]];
@@ -939,13 +945,41 @@ function boot(): void {
       triggerFlipbookBurst("sparks", at, 0.2);
       triggerFlipbookBurst("dust", at, 0.2);
     }, document, (pass, covered) => {
-      const clearWarmTrail = warmingField && (pass === null || pass === "walkup");
-      warmingField = covered && warmField && pass !== null && pass !== "walkup";
+      const isShotPass = pass === "walkup" || pass === "walkup-close" || pass === "homerun";
+      const clearWarmTrail = warmingField && (pass === null || isShotPass);
+      warmingField = covered && warmField && pass !== null && !isShotPass;
       warmPose = warmingField && typeof pass === "number" ? pass : null;
-      warmingWalkup = (pass === "walkup" || pass === "contact") && warmDof;
-      applyShotDof(warmingWalkup, 3);
+      warmingWalkup = (isShotPass || pass === "contact") && warmDof;
+      if (pass === "walkup") {
+        warmCamera = walkupCameras[0]!;
+        applyShotDof(warmDof, warmFocusDist(warmCamera));
+        applyShotBlur(false);
+      } else if (pass === "walkup-close") {
+        warmCamera = walkupCameras[1] ?? walkupCameras[0]!;
+        applyShotDof(warmDof, warmFocusDist(warmCamera));
+        applyShotBlur(false);
+      } else if (pass === "homerun") {
+        warmCamera = hrCamera;
+        applyShotDof(warmDof, warmFocusDist(hrCamera));
+        applyShotBlur(warmDof);
+      } else if (pass === "contact") {
+        warmCamera = null;
+        applyShotDof(warmingWalkup, 3);
+        applyShotBlur(false);
+      } else {
+        warmCamera = null;
+        applyShotDof(false, 0);
+        applyShotBlur(false);
+      }
       if (clearWarmTrail) ballTrail?.clear();
-    }).catch(() => undefined);
+    }, [0, 1, "walkup", "walkup-close", "homerun"]).catch(() => undefined).finally(() => {
+      warmingField = false;
+      warmPose = null;
+      warmingWalkup = false;
+      warmCamera = null;
+      applyShotDof(false, 0);
+      applyShotBlur(false);
+    });
   }
   const fx = createFxParticlePass({
     burst: (kind: string, position: any, o: any) => {
@@ -3969,8 +4003,10 @@ function boot(): void {
       fov = seq.pose.fov;
     }
     applyCineBars(seq?.bars ?? 0);
-    if (!warmingWalkup && warmPose === null) applyShotDof(seq?.dof ?? false, seq ? Math.hypot(eye[0] - target[0], eye[1] - target[1], eye[2] - target[2]) : 0);
-    applyShotBlur(seq?.motionBlur ?? false);
+    if (!warmingWalkup && warmPose === null && !warmCamera) {
+      applyShotDof(seq?.dof ?? false, seq ? Math.hypot(eye[0] - target[0], eye[1] - target[1], eye[2] - target[2]) : 0);
+      applyShotBlur(seq?.motionBlur ?? false);
+    }
     // Reduced motion (PRD 6.3): entering or leaving a sequence is a cut, not an eased move.
     const cut = reducedMotion && (seq !== null) !== lastSeqActive;
     lastSeqActive = seq !== null;
@@ -3988,8 +4024,8 @@ function boot(): void {
     const poseEye: Vec3 = [c.eye[0] + sh[0] * 0.22, c.eye[1] + sh[1] * 0.22, c.eye[2] + sh[2] * 0.14];
     const poseTarget: Vec3 = [c.target[0] + sh[0] * 0.08, c.target[1] + sh[1] * 0.08, c.target[2]];
     try {
-      if (warmingWalkup && !warmingField && !qaCam) {
-        (app as any).camera?.setPose?.({ position: walkupCamera.eye, target: walkupCamera.target, fov: walkupCamera.fov });
+      if (warmCamera && !warmingField && !qaCam) {
+        (app as any).camera?.setPose?.({ position: warmCamera.eye, target: warmCamera.target, fov: warmCamera.fov });
         return;
       }
       (app as any).camera?.setPose?.({ position: poseEye, target: poseTarget, fov: clamp(c.fov - fovPunch * 0.45, 28, 62) });

@@ -94,7 +94,8 @@ import {
 // self-registration below cannot touch uninitialised `let` state when a
 // cyclic import order runs this lane while compiler/environment.ts is
 // still mid-initialisation. Importing it here pins it live before our body.
-import "../agent-api/compiler/environmentSourcesState.js";
+import { prd02SourcesState } from "../agent-api/compiler/environmentSourcesState.js";
+void prd02SourcesState;
 import { registerNodeHandler, registerOptionCoverage, type OptionCoverageRow, type SceneCompileContext, type RenderSourceContributions } from "../contracts/compiler.js";
 import { registerAppExtension } from "../contracts/app.js";
 import { registerDiagnosticsSection } from "../contracts/diagnostics.js";

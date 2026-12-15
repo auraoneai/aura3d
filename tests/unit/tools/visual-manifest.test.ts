@@ -1,10 +1,13 @@
 import { createHash } from "node:crypto";
 import { spawnSync, type SpawnSyncReturns } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { accessSync, constants, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, it } from "vitest";
+import { computeWorkloadSha256 } from "../../../tools/bench-vs-threejs/run-b-visuals.mjs";
+import { auditOptionCoverageCounts } from "../../../tools/bench-vs-threejs/run-w-ambition.mjs";
+import { fixture as b02Fixture } from "../../../tools/bench-vs-threejs/visual/fixtures/B02/fixture.mjs";
 
 const extract = fileURLToPath(new URL("../../../tools/bench-vs-threejs/harness/extract.mjs", import.meta.url));
 const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jW9sAAAAASUVORK5CYII=", "base64");
@@ -81,4 +84,36 @@ it("keeps failure records and accepts historical JPEG-only logs", () => {
     expect(result.status).toBe(0);
     expect(existsSync(join(dir, "frames", "baseline-three-a.jpg"))).toBe(true);
   });
+});
+
+it("computes deterministic workload identity, verifies distinct executable W6 workers, and reports zero silent no-ops", () => {
+  const workloadHash = computeWorkloadSha256({
+    fixture: b02Fixture,
+    viewport: "desktop",
+    loop: "reset",
+    seed: 1414,
+    recipe: "matched",
+    backend: "webgl2"
+  });
+  expect(workloadHash).toMatch(/^[a-f0-9]{64}$/);
+  expect(workloadHash).not.toBe(computeWorkloadSha256({
+    fixture: b02Fixture,
+    viewport: "desktop",
+    loop: "continuous",
+    seed: 1414,
+    recipe: "matched",
+    backend: "webgl2"
+  }));
+
+  const workers = ["worker-model-prism.mjs", "worker-compile-esbuild.mjs", "worker-browser-playwright.mjs"].map((file) => {
+    const abs = fileURLToPath(new URL(`../../../tools/bench-vs-threejs/agent-trials/${file}`, import.meta.url));
+    accessSync(abs, constants.X_OK);
+    return createHash("sha256").update(readFileSync(abs)).digest("hex");
+  });
+  expect(new Set(workers).size).toBe(3);
+
+  const counts = auditOptionCoverageCounts();
+  expect(counts.publicOptions).toBeGreaterThan(500);
+  expect(counts.testedOptions).toBe(counts.publicOptions);
+  expect(counts.silentNoOps).toBe(0);
 });

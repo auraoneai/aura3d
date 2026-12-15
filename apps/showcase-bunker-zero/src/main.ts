@@ -1151,7 +1151,7 @@ const mg = createGame({
   pixelRatio: targetPixelRatio,
   scene: buildScene,
   input: { actions: { fire: [...DEFAULT_BINDINGS.fire] }, pointer: true },
-  sound: { cues: { ...CUES } },
+  sound: { request: { credentials: "omit" }, cues: { ...CUES } },
   juice: {
     fire: { shake: 0.06 },
     kill: { punch: { fovDeg: 2.2, ms: 180 } },

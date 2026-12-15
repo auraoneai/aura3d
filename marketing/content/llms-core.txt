@@ -32,7 +32,7 @@ Aura3D includes WebGPU, WebGL2 fallback, typed GLBs, lights, animation, game con
 - Follow cameras clip into walls unless cleared: `computeCameraClearance(target, desired, obstacles, { minDistance, allowVerticalRise })` each frame, then ease the result (`docs/api/motion-camera-clear.md`).
 - Size pools (bullets, traffic, particles) from the measured peak, or objects pop.
 - 6.0: do not hand-add AO, SSR, bloom, grade or contact hardening (an authored effect replaces the default). Opt out: `effects: { ambientOcclusion | screenSpaceReflections | contactHardeningShadows | bloom | grade: false }` or `effects: false`; A/B `?aura3d-defaults=off`; state in `app.diagnostics().visualDefaults`. Guide: `docs/migration/5-to-6.md`
-- Older upgrades are in `docs/migration/`. For the 6.1 source API, see `docs/agents/recipes.md` recipe 20 on manual previews with `defineStage`.
+- Upgrades: `docs/migration/`; 6.1 source (`docs/migration/6.1.md`, recipe 20): `defineStage`, `tsl.compute`, `runtimeQualityPolicy: "p95-120"`.
 - A dark hero on a dark set vanishes: add a rim or back light or a lighter accent; check a back-view frame. HUD words (a colour, a name) must match the drawn frame.
 - Judge steady state (frame 1 is lit before the probe bakes): compare captures at 3, 25 and 60 s before reverting anything.
 
@@ -117,7 +117,7 @@ Do not invent asset paths, URLs or ids; every model is a generated `assets.<key>
 - `@aura3d/engine/devtools`: `createAuraTuneOverlay` (live sliders). `RuntimeQualityGovernor` is on by default (`quality-governor.md`).
 - `@aura3d/engine/audio`: `createCueBank`, `createStepSequencer`, `createToneLoop`, `createSampleSlices` on the single `AudioContextManager` (never `new AudioContext(`).
 - `@aura3d/debug`: `installSafetyNet` (`?diag=1`, quality switches, black-frame self-heal).
-- `material.custom` shaders: `#include <a3d_math>`, `<a3d_noise>`, `<a3d_sky>`, `<a3d_fog>`, `<a3d_toon>`; keep `pow`, `normalize`, `sqrt` and divides NaN-safe.
+- `material.custom`: `#include <a3d_math>`, `<a3d_noise>`, `<a3d_sky>`, `<a3d_fog>`, `<a3d_toon>`, `<a3d_ssr>`; keep `pow`, `normalize`, `sqrt`, divides NaN-safe.
 
 Details: `docs/api/game-kit.md`, `game-autoplay.md`, `game-feel.md`, `humanoid-motion.md`, `qa-kit.md`, `safety-net.md`, `sculpt.md`, `cli-asset-tools.md`.
 

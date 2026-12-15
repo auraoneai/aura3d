@@ -100,6 +100,23 @@ interface CachedMaterialShadowBinding {
   readonly cascade2: Prd02ShadowFrameUniforms["cascadeTexture"];
   readonly cascade3: Prd02ShadowFrameUniforms["cascadeTexture"];
   readonly atlasTexture: Prd02ShadowFrameUniforms["atlasTexture"];
+  readonly localReceiversKey: string;
+}
+
+function localReceiversCacheKey(
+  uniforms: Prd02ShadowFrameUniforms,
+  receivers: readonly LookupReceiver[] | undefined
+): string {
+  const index = uniforms.perLightShadowIndex;
+  if (!index?.length) return "";
+  const parts: (number | string | boolean | undefined)[] = [];
+  for (let i = 0; i < index.length; i += 2) {
+    const lightIdx = index[i]!;
+    const slot = index[i + 1]!;
+    const r = receivers?.[lightIdx];
+    parts.push(slot, r?.intensity, r?.bias, r?.normalBias, r?.normalBiasUnits, r?.outerAngleRadians, r?.point);
+  }
+  return parts.join(",");
 }
 
 const boundMaterialsByFrame = new WeakMap<Prd02ShadowFrameUniforms, WeakMap<Material, CachedMaterialShadowBinding>>();
@@ -146,6 +163,7 @@ export function bindShadowFrameUniforms(
     const c1 = uniforms.cascadeTextures[1] ?? null;
     const c2 = uniforms.cascadeTextures[2] ?? null;
     const c3 = uniforms.cascadeTextures[3] ?? null;
+    const localReceiversKey = localReceiversCacheKey(uniforms, receivers);
     const prev = perFrame.get(material);
     if (
       prev && prev.depthBias === depthBias && prev.worldNormal === worldNormal &&
@@ -157,7 +175,8 @@ export function bindShadowFrameUniforms(
       prev.cascade1 === c1 &&
       prev.cascade2 === c2 &&
       prev.cascade3 === c3 &&
-      prev.atlasTexture === uniforms.atlasTexture
+      prev.atlasTexture === uniforms.atlasTexture &&
+      prev.localReceiversKey === localReceiversKey
     ) {
       return;
     }
@@ -170,7 +189,8 @@ export function bindShadowFrameUniforms(
       cascade1: c1,
       cascade2: c2,
       cascade3: c3,
-      atlasTexture: uniforms.atlasTexture
+      atlasTexture: uniforms.atlasTexture,
+      localReceiversKey
     });
   }
   for (let i = 0; i < 4; i += 1) {
@@ -192,7 +212,7 @@ export function bindShadowFrameUniforms(
     const receiver = receivers?.[uniforms.perLightShadowIndex[i]!];
     const height = (uniforms.localShadowData[slot * 4 + 3] ?? 0) * (uniforms.atlasTexture?.height ?? 1);
     const texelScale = 2 * (receiver?.point ? 1 : Math.tan(receiver?.outerAngleRadians ?? Math.PI / 4)) / Math.max(1, height);
-    local.set([receiver?.intensity ?? 1, receiver?.bias ?? 0, receiver?.normalBias ?? 1,
+    local.set([receiver?.intensity ?? 1, receiver?.bias ?? 0.001, receiver?.normalBias ?? 1,
       receiver?.normalBiasUnits === "world" ? 0 : texelScale], slot * 4);
   }
   material.setParameter("u_prd02LocalReceiver", local);

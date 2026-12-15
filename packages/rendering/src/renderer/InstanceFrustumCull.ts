@@ -14,8 +14,9 @@
 
 /** Below this many instances the GPU handles the draw trivially and the scan would cost more than it saves. */
 export const MIN_CULLED_INSTANCES = 32;
-/** Conservative inflation of each instance's bounding sphere (covers wind sway, rounding and TAA jitter). */
-const RADIUS_INFLATION = 1.15;
+/** Default conservative inflation of each instance's bounding sphere (covers rounding, mild sway and TAA jitter). */
+export const DEFAULT_RADIUS_INFLATION = 1.15;
+const RADIUS_INFLATION = DEFAULT_RADIUS_INFLATION;
 
 export interface InstanceFrustumCullInput {
   /** Column-major view-projection of the camera that rasterises this draw (`[-w, w]` GL or `[0, w]` WebGPU / reversed-Z). */
@@ -31,6 +32,34 @@ export interface InstanceFrustumCullInput {
   readonly coordinateSystem?: "webgl" | "webgpu" | undefined;
   /** Optional explicit reversed-Z flag; auto-detected for `[0, 1]` reversed-Z perspective when omitted. */
   readonly reversedDepth?: boolean | undefined;
+  /** Optional multiplicative bounding-sphere inflation (>= 1); defaults to `DEFAULT_RADIUS_INFLATION` (1.15). */
+  readonly radiusInflation?: number | undefined;
+  /** Optional local-space wind sway amplitude (>= 0) added to the bounding sphere radius before scaling. */
+  readonly windAmplitude?: number | undefined;
+  /** Optional local-space vertex displacement amplitude (>= 0) added to the bounding sphere radius before scaling. */
+  readonly displacementAmplitude?: number | undefined;
+}
+
+/**
+ * Computes the local-space conservative cull radius for an instanced geometry.
+ * Preserves `baseRadius * 1.15` when no wind/displacement amplitude or explicit inflation is provided.
+ * Returns `NaN` on invalid inputs so callers fall back conservatively to drawing unculled.
+ */
+export function resolveInstanceCullRadius(
+  bounds: InstanceFrustumCullInput["bounds"],
+  options?: Pick<InstanceFrustumCullInput, "radiusInflation" | "windAmplitude" | "displacementAmplitude">
+): number {
+  const dx = bounds.max[0]! - bounds.min[0]!;
+  const dy = bounds.max[1]! - bounds.min[1]!;
+  const dz = bounds.max[2]! - bounds.min[2]!;
+  if (dx < 0 || dy < 0 || dz < 0) return Number.NaN;
+  const baseRadius = Math.hypot(dx, dy, dz) / 2;
+  const inflation = options?.radiusInflation ?? RADIUS_INFLATION;
+  const wind = options?.windAmplitude ?? 0;
+  const displacement = options?.displacementAmplitude ?? 0;
+  if (!Number.isFinite(baseRadius) || !Number.isFinite(inflation) || inflation < 1) return Number.NaN;
+  if (!Number.isFinite(wind) || wind < 0 || !Number.isFinite(displacement) || displacement < 0) return Number.NaN;
+  return (baseRadius + wind + displacement) * inflation;
 }
 
 export interface InstanceFrustumCullResult {
@@ -142,7 +171,7 @@ export function cullInstancesToFrustum(input: InstanceFrustumCullInput): Instanc
   if (!extractPlanes(input.viewProjection, input.coordinateSystem, input.reversedDepth)) return null;
 
   const cx = (bounds.min[0]! + bounds.max[0]!) / 2, cy = (bounds.min[1]! + bounds.max[1]!) / 2, cz = (bounds.min[2]! + bounds.max[2]!) / 2;
-  const radius = Math.hypot(bounds.max[0]! - bounds.min[0]!, bounds.max[1]! - bounds.min[1]!, bounds.max[2]! - bounds.min[2]!) / 2 * RADIUS_INFLATION;
+  const radius = resolveInstanceCullRadius(bounds, input);
   if (!Number.isFinite(radius) || !Number.isFinite(cx + cy + cz)) return null;
 
   const model = input.modelMatrix;
@@ -216,18 +245,25 @@ export function cullInstancesToShadowBox(
   transforms: Float32Array,
   bounds: InstanceFrustumCullInput["bounds"],
   mvp: ArrayLike<number>,
-  geometryMatrix: ArrayLike<number>
+  geometryMatrix: ArrayLike<number>,
+  options?: Pick<InstanceFrustumCullInput, "windAmplitude" | "displacementAmplitude">
 ): Float32Array {
   const affine = (m: ArrayLike<number>, o: number): boolean =>
     m[o + 3] === 0 && m[o + 7] === 0 && m[o + 11] === 0 && m[o + 15] === 1;
   if (!affine(mvp, 0) || !affine(geometryMatrix, 0) || transforms.length % 16 !== 0) return transforms;
+  const wind = options?.windAmplitude ?? 0;
+  const displacement = options?.displacementAmplitude ?? 0;
+  if (!Number.isFinite(wind) || wind < 0 || !Number.isFinite(displacement) || displacement < 0) return transforms;
+  const pad = wind + displacement;
   const x = (bounds.min[0]! + bounds.max[0]!) * 0.5;
   const y = (bounds.min[1]! + bounds.max[1]!) * 0.5;
   const z = (bounds.min[2]! + bounds.max[2]!) * 0.5;
-  const hx = (bounds.max[0]! - bounds.min[0]!) * 0.5;
-  const hy = (bounds.max[1]! - bounds.min[1]!) * 0.5;
-  const hz = (bounds.max[2]! - bounds.min[2]!) * 0.5;
-  if (!(hx >= 0 && hy >= 0 && hz >= 0)) return transforms;
+  const hx = (bounds.max[0]! - bounds.min[0]!) * 0.5 + pad;
+  const hy = (bounds.max[1]! - bounds.min[1]!) * 0.5 + pad;
+  const hz = (bounds.max[2]! - bounds.min[2]!) * 0.5 + pad;
+  if (!(bounds.max[0]! >= bounds.min[0]! && bounds.max[1]! >= bounds.min[1]! && bounds.max[2]! >= bounds.min[2]!) || !Number.isFinite(hx + hy + hz)) {
+    return transforms;
+  }
   const g = geometryMatrix;
   const count = transforms.length / 16;
   if (keepScratch.length < count) keepScratch = new Uint32Array(count);

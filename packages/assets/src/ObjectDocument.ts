@@ -73,7 +73,11 @@ function copyData(value: unknown, path: string, depth = 0): unknown {
   return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, copyData(v, `${path}.${k}`, depth + 1)]));
 }
 function makeGeometry(data: RecordJSON): Geometry {
-  const dimension = (key: string) => data[key] === undefined ? 1 : number(data[key], key);
+  const dimension = (key: string) => {
+    const value = data[key] === undefined ? 1 : number(data[key], key);
+    if (!(value > 0)) throw new RangeError(`Expected positive ${key}`);
+    return value;
+  };
   function segments(key: string, fallback: number) {
     const size = data[key] === undefined ? fallback : number(data[key], key);
     if (!Number.isInteger(size) || size < 1 || size > 256) throw new Error(`Invalid ${key}`);

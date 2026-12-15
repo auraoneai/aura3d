@@ -93,7 +93,7 @@ export function invalidateMutable(scopes: readonly Map<TslNode, string>[]): void
       case "swizzle": mutable = readsMutable(d.src); break;
       case "element": mutable = readsMutable(d.index); break;
       case "texture": mutable = readsMutable(d.uv) || !!(d.level && readsMutable(d.level)) || !!d.gradients?.some(readsMutable); break;
-      case "call": mutable = !d.block.length && readsMutable(d.result); break;
+      case "call": mutable = !d.block.length && (readsMutable(d.result) || d.args.some(readsMutable)); break;
     }
     seen.set(node, mutable);
     return mutable;

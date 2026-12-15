@@ -100,6 +100,20 @@ export async function checkTiming(canvas: HTMLCanvasElement) {
   Match the sun direction to `skyDomeMaterial` on a large sphere with
   `castShadow: false`. Check the horizon and motion on each target backend.
   See the [complete water scene](https://github.com/auraoneai/aura3d/blob/main/tools/bench-vs-threejs/shader-water/aura/scene.ts).
+- **TSL compute & atomics (WebGPU only):** `tsl.compute` builds WGSL compute
+  graphs with storage buffers/textures, workgroup arrays, integer atomics and
+  barriers for `app.compute.pipeline({ graph })` (`app.compute.dispatchIndirect`
+  for GPU-written workgroup counts). Compiling compute or storage graphs for
+  WebGL2 fails at compile time with `unsupported-backend`.
+- **SSR per-pixel roughness & WebGPU TAA:** forward SSR material guides
+  (`#include <a3d_ssr>` for custom GLSL and WGSL twins) run on single-sample
+  and 4x MSAA targets on both backends (`POST_SSR_MATERIAL_INPUTS_UNAVAILABLE`
+  when absent). Native WebGPU TAA runs only on eligible single-sample frames
+  (`webgpuTaaEligible`: `sampleCount === 1`, not `cpu-deterministic`).
+- **120-frame p95 quality governor:** opt in with
+  `renderer: { quality: "auto", runtimeQualityPolicy: "p95-120" }` to step
+  individual eligible cost centers (`probeCadence`, `particleResolution`,
+  `shadowTaps`, `renderScale`) on a rolling 120-frame p95 window.
 
 ## Upgrading a project to 6.0
 

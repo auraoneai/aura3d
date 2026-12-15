@@ -36,6 +36,7 @@ export function attachXRPlaneMeshes(runtime: AuraXRRuntime, options: AuraXRPlane
           const spec = planeGeometry(plane, options.mode);
           if (!spec) {
             handle?.setVisible(false);
+            if (previous) tracked.set(plane.id, plane);
             continue;
           }
           if (handle) handle.setGeometry?.(spec);
@@ -62,20 +63,26 @@ function samePolygon(a: WebXRPlaneSample["polygon"], b: WebXRPlaneSample["polygo
 }
 
 function planeGeometry(plane: WebXRPlaneSample, mode: "polygon" | "bounds" = "polygon") {
-  if (plane.polygon.length < 3) return undefined;
-  if (mode === "bounds") {
-    const xs = plane.polygon.map(point => point[0]);
-    const zs = plane.polygon.map(point => point[2]);
-    const x0 = Math.min(...xs), x1 = Math.max(...xs), z0 = Math.min(...zs), z1 = Math.max(...zs);
-    plane = { ...plane, polygon: [[x0, 0, z0], [x0, 0, z1], [x1, 0, z1], [x1, 0, z0]] };
+  let points = plane.polygon;
+  if (points.length >= 4) {
+    const first = points[0]!, last = points[points.length - 1]!;
+    if (first[0] === last[0] && first[1] === last[1] && first[2] === last[2]) points = points.slice(0, -1);
   }
-  const outline = plane.polygon.map(([x, , z]) => ({ x, y: -z }));
+  if (points.length < 3) return undefined;
+  if (mode === "bounds") {
+    const xs = points.map(point => point[0]);
+    const zs = points.map(point => point[2]);
+    const x0 = Math.min(...xs), x1 = Math.max(...xs), z0 = Math.min(...zs), z1 = Math.max(...zs);
+    if (!(x1 > x0 && z1 > z0)) return undefined;
+    points = [[x0, 0, z0], [x0, 0, z1], [x1, 0, z1], [x1, 0, z0]];
+  }
+  const outline = points.map(([x, , z]) => ({ x, y: -z }));
   try {
     const indices = triangulateShape(outline, []).flat();
     if (indices.length === 0) return undefined;
     return {
-      positions: Float32Array.from(plane.polygon.flat()),
-      normals: Float32Array.from(plane.polygon.flatMap(() => [0, 1, 0])),
+      positions: Float32Array.from(points.flat()),
+      normals: Float32Array.from(points.flatMap(() => [0, 1, 0])),
       indices: Uint32Array.from(indices)
     };
   } catch {

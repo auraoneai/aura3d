@@ -1502,15 +1502,20 @@ export async function createStage(options: StageOptions): Promise<WonderStage> {
   const app = created.app;
   created.start();
 
+  let disposed = false;
+  const isAppDisposed = (): boolean =>
+    disposed || app.renderTermination?.()?.state === "disposed" || created.runtime.disposed;
+
   let renderPaused = false;
   let sleepyStarsCooldown = 0;
   const flipbookTimers = new Map<WonderFlipbookChannel, number>();
 
   const parkFlipbooks = (): void => {
+    if (isAppDisposed()) return;
     for (const channel of ["ripple", "sparks", "dust"] as const) {
       flipbookTimers.delete(channel);
       const id = WONDER_FLIPBOOK_NODE_IDS[channel];
-      const h = app.nodes.get(id);
+      const h = handle(id);
       if (h) {
         try {
           h.setPosition(0, -10, 0);
@@ -1523,9 +1528,9 @@ export async function createStage(options: StageOptions): Promise<WonderStage> {
   };
 
   const triggerFlipbook = (channel: WonderFlipbookChannel, at: Vec3): void => {
-    if (reducedMotion || renderPaused || host === null) return;
+    if (isAppDisposed() || reducedMotion || renderPaused || host === null) return;
     const id = WONDER_FLIPBOOK_NODE_IDS[channel];
-    const h = app.nodes.get(id);
+    const h = handle(id);
     if (!h) return;
     try {
       h.setPosition(at[0], at[1], at[2]);
@@ -1559,7 +1564,7 @@ export async function createStage(options: StageOptions): Promise<WonderStage> {
     }
   }
   const syncEffectsRuntime = (): void => {
-    if (!app.effects) return;
+    if (isAppDisposed() || !app.effects) return;
     app.effects.runtime = host !== null && !reducedMotion && !renderPaused ? "on" : "off";
   };
   const warmOptions = () => ({
@@ -1573,7 +1578,6 @@ export async function createStage(options: StageOptions): Promise<WonderStage> {
   });
 
   // ---- live state
-  let disposed = false;
   let mounted = false;
   let warming = false;
   let warmed = false;
@@ -1642,6 +1646,7 @@ export async function createStage(options: StageOptions): Promise<WonderStage> {
   };
 
   const handle = (id: string): AuraRuntimeNodeHandle | undefined => {
+    if (isAppDisposed()) return undefined;
     try {
       return app.nodes.get(id);
     } catch {
@@ -1663,6 +1668,7 @@ export async function createStage(options: StageOptions): Promise<WonderStage> {
   };
 
   const applyCamera = (pose: CameraPose, cut: boolean): void => {
+    if (isAppDisposed()) return;
     if (!cut && cameraApplied && sameCameraPose(pose, cameraApplied)) return;
     try {
       app.camera?.setPose(
@@ -1677,7 +1683,7 @@ export async function createStage(options: StageOptions): Promise<WonderStage> {
 
   let lastObservedAspect = aspectNow();
   const reframeForViewport = (): void => {
-    if (disposed || warming) return;
+    if (isAppDisposed() || warming) return;
     const nextAspect = aspectNow();
     if (Math.abs(nextAspect - lastObservedAspect) < 1e-4 && cameraApplied !== null) return;
     lastObservedAspect = nextAspect;
@@ -3668,6 +3674,7 @@ export async function createStage(options: StageOptions): Promise<WonderStage> {
   };
 
   const frame = (dt: number): void => {
+    if (isAppDisposed()) return;
     time += dt;
     if (vocalTimers.size > 0) {
       for (const [key, timer] of vocalTimers) {
@@ -3696,7 +3703,7 @@ export async function createStage(options: StageOptions): Promise<WonderStage> {
         const next = remaining - dt;
         if (next <= 0 || reducedMotion || renderPaused) {
           flipbookTimers.delete(channel);
-          const h = app.nodes.get(WONDER_FLIPBOOK_NODE_IDS[channel]);
+          const h = handle(WONDER_FLIPBOOK_NODE_IDS[channel]);
           if (h) {
             try {
               h.setPosition(0, -10, 0);
@@ -4048,7 +4055,7 @@ export async function createStage(options: StageOptions): Promise<WonderStage> {
 
   const stage: WonderStage = {
     load(next, loadOptions) {
-      if (disposed) return Promise.resolve();
+      if (isAppDisposed()) return Promise.resolve();
       songRun = null;
       const seq = ++loadSeq;
       const run = loadChain
@@ -4062,7 +4069,7 @@ export async function createStage(options: StageOptions): Promise<WonderStage> {
       return run;
     },
     swapSegment(next, transition, swapOptions) {
-      if (disposed) return Promise.resolve();
+      if (isAppDisposed()) return Promise.resolve();
       songRun = null;
       const seq = ++loadSeq;
       const run = loadChain
@@ -4079,17 +4086,17 @@ export async function createStage(options: StageOptions): Promise<WonderStage> {
       return run;
     },
     async loadLullabyScene(world) {
-      if (disposed) return;
+      if (isAppDisposed()) return;
       const lullabyStory = buildLullabyEpisodeSpec(world);
       await stage.load(lullabyStory, { nightVeil: true });
-      if (disposed || story?.id !== lullabyStory.id) return;
+      if (isAppDisposed() || story?.id !== lullabyStory.id) return;
       stage.apply([
         { do: "gesture", actor: "lumi", gesture: "float", loop: true },
         { do: "gesture", actor: "momo", gesture: "sleep", loop: true },
         { do: "gesture", actor: "teddy", gesture: "sleep", loop: true }
       ]);
       frame(0);
-      if (manualClock && !renderPaused) {
+      if (manualClock && !renderPaused && !isAppDisposed()) {
         try {
           app.step(0);
         } catch {
@@ -4098,7 +4105,11 @@ export async function createStage(options: StageOptions): Promise<WonderStage> {
       }
     },
     setRenderPaused(paused) {
-      if (disposed || renderPaused === paused) return;
+      if (isAppDisposed()) {
+        if (!disposed) stage.dispose();
+        return;
+      }
+      if (renderPaused === paused) return;
       renderPaused = paused;
       syncEffectsRuntime();
       if (paused) {
@@ -4121,7 +4132,7 @@ export async function createStage(options: StageOptions): Promise<WonderStage> {
       }
     },
     apply(actions) {
-      if (disposed) return;
+      if (isAppDisposed()) return;
       for (const action of actions) applySafely(action);
     },
     setTalking(actor) {
@@ -4152,14 +4163,18 @@ export async function createStage(options: StageOptions): Promise<WonderStage> {
       for (const id of activeTargets) if (!nodes.has(id)) warn(`setTargets: no node "${id}"`);
     },
     pick(x, y) {
-      if (disposed || !mounted) return null;
+      if (isAppDisposed() || !mounted) return null;
       const candidates = pickableTargets();
       if (candidates.length === 0) return null;
       const { width, height } = canvasCssSize();
       return pickTargetAt(candidates.map(candidateOf), cameraPoseNow(), x, y, width, height);
     },
     update(dtSeconds) {
-      if (disposed || !mounted || warming || renderPaused) return;
+      if (isAppDisposed()) {
+        if (!disposed) stage.dispose();
+        return;
+      }
+      if (!mounted || warming || renderPaused) return;
       const dt = Number.isFinite(dtSeconds) ? clamp(dtSeconds, 0, 0.1) : 0;
       frame(dt);
     },
@@ -4168,10 +4183,12 @@ export async function createStage(options: StageOptions): Promise<WonderStage> {
       director.setReducedMotion(on);
       syncEffectsRuntime();
       if (on) {
-        try {
-          app.effects?.clear();
-        } catch {
-          // Best-effort clear.
+        if (!isAppDisposed()) {
+          try {
+            app.effects?.clear();
+          } catch {
+            // Best-effort clear.
+          }
         }
         cameraElapsed = cameraDuration;
         for (const n of order) {
@@ -4314,7 +4331,7 @@ export async function createStage(options: StageOptions): Promise<WonderStage> {
       };
     },
     setFocus(next) {
-      if (disposed) return;
+      if (isAppDisposed()) return;
       focus = next ?? NO_FOCUS;
       resolveFocus();
     },
@@ -4350,6 +4367,11 @@ export async function createStage(options: StageOptions): Promise<WonderStage> {
       // No-op: all 66 procedural rigs are synchronously memoized in memory.
     }
   };
+
+  const unsubTermination = app.onRenderTermination?.((event) => {
+    if (event.state === "disposed") stage.dispose();
+  });
+  if (unsubTermination) resizeCleanups.push(unsubTermination);
 
   return stage;
 }

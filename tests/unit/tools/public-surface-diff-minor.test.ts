@@ -466,3 +466,266 @@ describe("comparison copy identity", () => {
     expect(diff(source, source.replace("reset(", "readonly label?: string; reset("), "1.0.1", "patch").changes).toEqual([]);
   }, 60000);
 });
+
+function multiFileFixture(files: Record<string, string>, name = "@aura3d/test"): PackedPackage {
+  const manifest = { name, version: "1.0.0", exports: { ".": { types: "./dist/index.d.ts", import: "./dist/index.js" } } };
+  const map = new Map<string, Buffer>([["package.json", Buffer.from(JSON.stringify(manifest))]]);
+  for (const [path, contents] of Object.entries(files)) map.set(path, Buffer.from(contents));
+  const paths = [...new Set([...map.keys(), "dist/index.js"])];
+  return { manifest, files: map, paths };
+}
+
+describe("minor release widening: cross-side isolation, symbol keys and 6.1 widening rules", () => {
+  it("isolates cross-side global augmentations without leaking after-only types into before", () => {
+    const before = `
+export interface Hook { readonly id: string }
+declare global { interface Window { readonly __AURA_HOOK__?: Hook } }
+export declare function inspect(win: Window): Hook | undefined;
+`;
+    const after = `
+export interface Hook { readonly id: string; readonly version?: number }
+export interface AfterOnlyPayload { readonly extra: boolean }
+declare global { interface Window { readonly __AURA_HOOK__?: Hook; readonly __AURA_EXTRA__?: AfterOnlyPayload } }
+export declare function inspect(win: Window): Hook | undefined;
+`;
+    const report = diff(before, after, "1.1.0", "minor");
+    expect(report.diagnostics).toEqual([]);
+    expect(report.changes.filter((change) => change.classification.breaking)).toEqual([]);
+  }, 60000);
+
+  it("still fails when a global augmentation removes or narrows an existing member", () => {
+    const before = `
+export type HookKind = "a";
+export interface Hook { readonly id: string }
+declare global { interface Window { readonly __AURA_HOOK__?: Hook } }
+export declare function inspect(win: Window): HookKind;
+`;
+    const after = `
+export type HookKind = "a" | "b";
+export interface Hook { readonly id: string }
+declare global { interface Window { readonly __AURA_HOOK__: Hook } }
+export declare function inspect(win: Window): HookKind;
+`;
+    const change = diff(before, after, "1.1.0", "minor").changes.find((entry) => entry.name === "inspect");
+    expect(change?.classification).toEqual({ compatible: false, breaking: true, disposition: "breaking" });
+  }, 60000);
+
+  it("preserves symbol-keyed properties in typeWidens and value-object loops, while failing when one is removed", () => {
+    const before = `
+export interface Stream { readonly count: number; [Symbol.iterator](): Iterator<number> }
+export declare const bag: { readonly items: Stream; readonly [Symbol.iterator]: () => Iterator<number> };
+`;
+    const widened = `
+export interface Stream { readonly count: number; readonly label?: string; [Symbol.iterator](): Iterator<number> }
+export declare const bag: { readonly items: Stream; readonly [Symbol.iterator]: () => Iterator<number>; readonly extra: number };
+`;
+    const ok = diff(before, widened, "1.1.0", "minor");
+    expect(ok.diagnostics).toEqual([]);
+    expect(ok.changes.filter((change) => change.classification.breaking)).toEqual([]);
+
+    const removedFromInterface = `
+export interface Stream { readonly count: number; readonly label?: string }
+export declare const bag: { readonly items: Stream; readonly [Symbol.iterator]: () => Iterator<number> };
+`;
+    expect(diff(before, removedFromInterface, "1.1.0", "minor").changes.find((entry) => entry.name === "Stream")?.classification.breaking).toBe(true);
+
+    const removedFromValue = `
+export interface Stream { readonly count: number; [Symbol.iterator](): Iterator<number> }
+export declare const bag: { readonly items: Stream };
+`;
+    expect(diff(before, removedFromValue, "1.1.0", "minor").changes.find((entry) => entry.name === "bag")?.classification.breaking).toBe(true);
+  }, 60000);
+
+  it("accepts FunctionDeclaration, FunctionTypeNode and nested value objects appending optional parameters", () => {
+    const before = `
+export declare class Node { private p; build(): number }
+export interface Pass { readonly name: string }
+export declare function createNode(name: string): Node;
+export declare const makeFn: (options?: { readonly a?: number }) => Node;
+export declare const effects: {
+  readonly pass: {
+    readonly bloom: (options?: { readonly strength?: number }) => Pass;
+  };
+};
+`;
+    const after = `
+export declare class Node { private p; build(): number; clone(): Node }
+export interface Pass { readonly name: string; readonly role?: string }
+export declare function createNode(name: string, extra?: number): Node;
+export declare const makeFn: (options?: { readonly a?: number; readonly b?: string }, hint?: boolean) => Node;
+export declare const effects: {
+  readonly pass: {
+    readonly bloom: (options?: { readonly strength?: number; readonly radius?: number }, extra?: boolean) => Pass;
+    readonly sharpen: () => Pass;
+  };
+};
+`;
+    const report = diff(before, after, "1.1.0", "minor");
+    expect(report.diagnostics).toEqual([]);
+    expect(report.changes.filter((change) => change.classification.breaking)).toEqual([]);
+  }, 60000);
+
+  it.each([
+    ["a top-level function appending a required parameter", "export declare function createNode(name: string): void;", "export declare function createNode(name: string, extra: number): void;", "createNode"],
+    ["a nested value-object function adding a required option", "export declare const effects: { readonly pass: { readonly bloom: (o?: { readonly a?: number }) => void } };", "export declare const effects: { readonly pass: { readonly bloom: (o?: { readonly a?: number; readonly b: number }) => void } };", "effects"],
+    ["a nested value-object dropping a property", "export declare const effects: { readonly pass: { readonly bloom: () => void; readonly fog: () => void } };", "export declare const effects: { readonly pass: { readonly bloom: () => void } };", "effects"],
+    ["a nested value-object function narrowing a parameter", "export declare const effects: { readonly pass: { readonly bloom: (x: number | string) => void } };", "export declare const effects: { readonly pass: { readonly bloom: (x: number) => void } };", "effects"]
+  ])("still fails %s in a minor", (_label, before, after, name) => {
+    const change = diff(before, after, "1.1.0", "minor").changes.find((entry) => entry.name === name);
+    expect(change?.classification).toEqual({ compatible: false, breaking: true, disposition: "breaking" });
+  }, 60000);
+
+  it("accepts nullable inline objects, array inline objects, optional union/array widening, union-alias inline additions and defaulted type params", () => {
+    const before = `
+export declare class Device { private id; }
+export type Rotation = number;
+export interface Spec {
+  readonly device?: Device;
+  readonly hemisphere?: { readonly sky?: string } | null;
+  readonly shadows: readonly { readonly light: string }[];
+  readonly normalScale?: number;
+  readonly tags?: readonly string[];
+  readonly rotation?: Rotation;
+  readonly envMap?: { readonly cubeCamera: string };
+}
+export type IndirectSource =
+  | { readonly kind: "probe"; readonly device: Device }
+  | { readonly kind: "voxel"; readonly device: Device };
+export interface Handle { readonly id: string }
+export interface Registry {
+  get(id: string): Handle | undefined;
+  all(): readonly Handle[];
+}
+export declare function mount(spec: Spec, src: IndirectSource): Registry;
+`;
+    const after = `
+export declare class Device { private id; reset(): void }
+export type Rotation = number | readonly [number, number, number];
+export interface Spec {
+  readonly device?: Device;
+  readonly hemisphere?: { readonly sky?: string; readonly probeSH?: readonly number[] } | null;
+  readonly shadows: readonly { readonly light: string; readonly taps?: number }[];
+  readonly normalScale?: number | readonly [number, number];
+  readonly tags?: readonly (string | number)[];
+  readonly rotation?: Rotation;
+  readonly envMap?: { readonly cubeCamera: string; readonly texture?: never } | { readonly texture: string; readonly cubeCamera?: never };
+}
+export type IndirectSource =
+  | { readonly kind: "probe"; readonly device: Device }
+  | { readonly kind: "voxel"; readonly device: Device; readonly scene?: string };
+export interface Handle { readonly id: string; readonly label?: string }
+export interface Registry<T extends Handle = Handle> {
+  get(id: string): T | undefined;
+  all(): readonly T[];
+}
+export declare function mount(spec: Spec, src: IndirectSource): Registry;
+`;
+    const report = diff(before, after, "1.1.0", "minor");
+    expect(report.diagnostics).toEqual([]);
+    expect(report.changes.filter((change) => change.classification.breaking)).toEqual([]);
+    expect(dispositions(report)).toMatchObject({ Spec: "compatible-widening", IndirectSource: "compatible-widening", Registry: "compatible-widening" });
+  }, 60000);
+
+  it.each([
+    ["dropping | null from a nullable inline object", "export declare class D { private p; }\nexport interface Spec { readonly d?: D; readonly hemi?: { readonly sky?: string } | null }", "export declare class D { private p; extra(): void }\nexport interface Spec { readonly d?: D; readonly hemi?: { readonly sky?: string; readonly sh?: number } }", "Spec"],
+    ["adding a required field to a nullable inline object", "export declare class D { private p; }\nexport interface Spec { readonly d?: D; readonly hemi?: { readonly sky?: string } | null }", "export declare class D { private p; extra(): void }\nexport interface Spec { readonly d?: D; readonly hemi?: { readonly sky?: string; readonly sh: number } | null }", "Spec"],
+    ["adding a required field to an inline object array element", "export declare class D { private p; }\nexport interface Spec { readonly d?: D; readonly rows: readonly { readonly id: string }[] }", "export declare class D { private p; extra(): void }\nexport interface Spec { readonly d?: D; readonly rows: readonly { readonly id: string; readonly count: number }[] }", "Spec"],
+    ["narrowing an optional property union", "export declare class D { private p; }\nexport interface Spec { readonly d?: D; readonly scale?: number | string }", "export declare class D { private p; extra(): void }\nexport interface Spec { readonly d?: D; readonly scale?: number }", "Spec"],
+    ["narrowing an optional array element union", "export declare class D { private p; }\nexport interface Spec { readonly d?: D; readonly tags?: readonly (string | number)[] }", "export declare class D { private p; extra(): void }\nexport interface Spec { readonly d?: D; readonly tags?: readonly string[] }", "Spec"],
+    ["dropping readonly from an optional array property", "export declare class D { private p; }\nexport interface Spec { readonly d?: D; readonly tags?: readonly string[] }", "export declare class D { private p; extra(): void }\nexport interface Spec { readonly d?: D; readonly tags?: (string | number)[] }", "Spec"],
+    ["adding a required member to a union alias constituent", 'export declare class D { private p; }\nexport type Src = { readonly kind: "a"; readonly d: D } | { readonly kind: "b" };', 'export declare class D { private p; extra(): void }\nexport type Src = { readonly kind: "a"; readonly d: D; readonly req: number } | { readonly kind: "b" };', "Src"],
+    ["removing a member from a union alias constituent", 'export declare class D { private p; }\nexport type Src = { readonly kind: "a"; readonly d: D; readonly opt?: number } | { readonly kind: "b" };', 'export declare class D { private p; extra(): void }\nexport type Src = { readonly kind: "a"; readonly d: D } | { readonly kind: "b" };', "Src"],
+    ["adding a non-defaulted type parameter to an interface", "export interface Registry { get(id: string): string | undefined }", "export interface Registry<T> { get(id: string): T | undefined }", "Registry"],
+    ["adding a defaulted type parameter whose default mismatches an existing member", "export interface Registry { get(id: string): number }", "export interface Registry<T = string> { get(id: string): T }", "Registry"]
+  ])("still fails %s in a minor", (_label, before, after, name) => {
+    const change = diff(before, after, "1.1.0", "minor").changes.find((entry) => entry.name === name);
+    expect(change?.classification).toEqual({ compatible: false, breaking: true, disposition: "breaking" });
+  }, 60000);
+
+  it("accepts class method/getter return narrowing, intersection return narrowing, and class method parameter widening", () => {
+    const before = `
+export interface Diag { readonly tiles: number }
+export interface Resources { readonly diagnostics: Diag }
+export interface PreparedFrame { readonly count: number }
+export declare class Runtime {
+  private state;
+  get info(): { readonly memory: { readonly textures: number } };
+  setRotation(radians: number): void;
+  startLoop(cb: (t: number, r: Runtime) => void): void;
+  prepare(input: number): PreparedFrame;
+  diagnostics(): { readonly tiles: number };
+}
+export declare function createClustered(runtime: Runtime): Resources;
+`;
+    const after = `
+export interface Diag { readonly tiles: number; readonly dirty?: number }
+export interface Resources { readonly diagnostics: Diag }
+export interface PreparedFrame { readonly count: number }
+export interface ProjectedFrame extends PreparedFrame { readonly backend: "gpu" | "cpu" }
+export declare class Runtime {
+  private state;
+  get info(): { readonly memory: { readonly textures: number; readonly buffers: number } };
+  setRotation(radians: number | readonly [number, number, number]): void;
+  startLoop(cb: (t: number, r: Runtime, frame?: unknown) => void, options?: { readonly maxSteps?: number }): void;
+  prepare(input: number): ProjectedFrame;
+  diagnostics(): { readonly tiles: number; readonly tileDraws: readonly number[] };
+}
+export declare function createClustered(runtime: Runtime): Resources & { readonly diagnostics: Required<Diag> };
+`;
+    const report = diff(before, after, "1.1.0", "minor");
+    expect(report.diagnostics).toEqual([]);
+    expect(report.changes.filter((change) => change.classification.breaking)).toEqual([]);
+  }, 60000);
+
+  it.each([
+    ["a class getter widening its return type", "export declare class R { get value(): string }", "export declare class R { get value(): string | number }", "R"],
+    ["a class getter dropping a returned property", "export declare class R { get info(): { readonly a: number; readonly b: number } }", "export declare class R { get info(): { readonly a: number } }", "R"],
+    ["a class method widening its return type", "export interface Base { a: number }\nexport interface Sub extends Base { b: number }\nexport declare class R { run(): Sub }", "export interface Base { a: number }\nexport interface Sub extends Base { b: number }\nexport declare class R { run(): Base }", "R"],
+    ["a generic class method narrowing its parameter", "export declare class R<T> { set(x: number | string): T }", "export declare class R<T> { set(x: number): T }", "R"],
+    ["a class method callback parameter widening its argument type", "export declare class R { start(cb: (t: number) => void): void }", "export declare class R { start(cb: (t: number | string) => void): void }", "R"],
+    ["a class method callback parameter dropping an argument", "export declare class R { start(cb: (t: number, frame: number) => void): void }", "export declare class R { start(cb: (t: number) => void): void }", "R"],
+    ["a function widening its return type to a union", "export declare class Node { private p; }\nexport interface Res { readonly a: number }\nexport declare function run(n: Node): Res;", "export declare class Node { private p; extra(): void }\nexport interface Res { readonly a: number }\nexport declare function run(n: Node): Res | string;", "run"]
+  ])("still fails %s in a minor", (_label, before, after, name) => {
+    const change = diff(before, after, "1.1.0", "minor").changes.find((entry) => entry.name === name);
+    expect(change?.classification).toEqual({ compatible: false, breaking: true, disposition: "breaking" });
+  }, 60000);
+
+  it("supports unique internal file-move fallback within the same package, while failing moved breaks and ambiguous or cross-package moves", () => {
+    const beforePkg = multiFileFixture({
+      "dist/box.d.ts": "export declare class Box { private p; build(): number }\n",
+      "dist/planarShadow.d.ts": 'import type { Box } from "./box.js";\nexport interface PlanarOpts { readonly opacity?: number }\nexport declare function planarShadow(options: PlanarOpts): Box;\n',
+      "dist/shadows.d.ts": 'import { planarShadow } from "./planarShadow.js";\nexport declare const shadows: { readonly planar: typeof planarShadow };\n',
+      "dist/index.d.ts": 'export { shadows } from "./shadows.js";\nexport type { PlanarOpts } from "./planarShadow.js";\nexport { Box } from "./box.js";\n'
+    });
+    const movedOkPkg = multiFileFixture({
+      "dist/box.d.ts": "export declare class Box { private p; build(): number; clone(): Box }\n",
+      "dist/planarShadow.d.ts": "export interface PlanarOpts { readonly opacity?: number; readonly blur?: number }\n",
+      "dist/shadows.d.ts": 'import type { Box } from "./box.js";\nimport type { PlanarOpts } from "./planarShadow.js";\ndeclare function planarShadow(options: PlanarOpts): Box;\nexport declare const shadows: { readonly planar: typeof planarShadow };\n',
+      "dist/index.d.ts": 'export { shadows } from "./shadows.js";\nexport type { PlanarOpts } from "./planarShadow.js";\nexport { Box } from "./box.js";\n'
+    });
+    const ok = diffPackedSurfaces(new Map([[beforePkg.manifest.name, beforePkg]]), new Map([[movedOkPkg.manifest.name, movedOkPkg]]), "1.1.0", "minor");
+    expect(ok.diagnostics).toEqual([]);
+    expect(ok.changes.filter((change) => change.classification.breaking)).toEqual([]);
+
+    // Moving AND making a breaking change (adding a required parameter) must still fail!
+    const movedBrokenPkg = multiFileFixture({
+      "dist/box.d.ts": "export declare class Box { private p; build(): number; clone(): Box }\n",
+      "dist/planarShadow.d.ts": "export interface PlanarOpts { readonly opacity?: number }\n",
+      "dist/shadows.d.ts": 'import type { Box } from "./box.js";\nimport type { PlanarOpts } from "./planarShadow.js";\ndeclare function planarShadow(options: PlanarOpts, extra: number): Box;\nexport declare const shadows: { readonly planar: typeof planarShadow };\n',
+      "dist/index.d.ts": 'export { shadows } from "./shadows.js";\nexport type { PlanarOpts } from "./planarShadow.js";\nexport { Box } from "./box.js";\n'
+    });
+    const broken = diffPackedSurfaces(new Map([[beforePkg.manifest.name, beforePkg]]), new Map([[movedBrokenPkg.manifest.name, movedBrokenPkg]]), "1.1.0", "minor");
+    expect(broken.changes.find((entry) => entry.name === "shadows")?.classification).toEqual({ compatible: false, breaking: true, disposition: "breaking" });
+
+    // Ambiguous move (two files in after both define planarShadow) must fail closed!
+    const ambiguousPkg = multiFileFixture({
+      "dist/box.d.ts": "export declare class Box { private p; build(): number; clone(): Box }\n",
+      "dist/planarShadow.d.ts": "export interface PlanarOpts { readonly opacity?: number; readonly blur?: number }\n",
+      "dist/alt.d.ts": 'import type { Box } from "./box.js";\nimport type { PlanarOpts } from "./planarShadow.js";\nexport declare function planarShadow(options: PlanarOpts): Box;\n',
+      "dist/shadows.d.ts": 'import type { Box } from "./box.js";\nimport type { PlanarOpts } from "./planarShadow.js";\nimport { planarShadow as altShadow } from "./alt.js";\ndeclare function planarShadow(options: PlanarOpts): Box;\nexport declare const shadows: { readonly planar: typeof planarShadow; readonly alt: typeof altShadow };\n',
+      "dist/index.d.ts": 'export { shadows } from "./shadows.js";\nexport type { PlanarOpts } from "./planarShadow.js";\nexport { Box } from "./box.js";\n'
+    });
+    const ambiguous = diffPackedSurfaces(new Map([[beforePkg.manifest.name, beforePkg]]), new Map([[ambiguousPkg.manifest.name, ambiguousPkg]]), "1.1.0", "minor");
+    expect(ambiguous.changes.find((entry) => entry.name === "shadows")?.classification).toEqual({ compatible: false, breaking: true, disposition: "breaking" });
+  }, 60000);
+});

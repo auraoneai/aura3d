@@ -310,7 +310,8 @@ export class PortableShaderMaterial extends Material {
   }
   static readonly clippingChunks = Object.freeze({ glsl: GRAPH_CLIPPING_GLSL, wgsl: GRAPH_CLIPPING_WGSL });
   static readonly surfaceChunks = portableSurface;
-  readonly graphLightingModel: PortableShaderMaterialOptions["graphLightingModel"];
+  readonly graphLightingModel: "metallic-roughness" | undefined;
+  readonly graphLightingMode?: "metallic-roughness" | "visibility-only";
   readonly graphMaterial: boolean;
   readonly graphDisplaced: boolean;
   readonly graphRequiresWebGPU: boolean;
@@ -346,7 +347,8 @@ export class PortableShaderMaterial extends Material {
     for (const descriptor of this.uniformSchema) Object.freeze(descriptor);
     Object.freeze(this.uniformSchema);
     this.shaderLibrary = options.shaderLibrary;
-    this.graphLightingModel = options.graphLightingModel;
+    this.graphLightingModel = options.graphLightingModel === "metallic-roughness" ? "metallic-roughness" : undefined;
+    if (options.graphLightingModel !== undefined) this.graphLightingMode = options.graphLightingModel;
     this.graphMaterial = options.graphMaterial === true;
     this.graphDisplaced = options.graphDisplaced === true;
     this.graphRequiresWebGPU = options.graphStorage !== undefined;

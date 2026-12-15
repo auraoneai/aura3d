@@ -36,7 +36,7 @@ export function isDepthBindingKind(kind: string): kind is DepthBindingKind {
 export function depthBindingError(kind: DepthBindingKind, binding: TextureBinding): string | null {
   const { dimension, sampler } = depthBindings[kind];
   if (binding.texture?.dimension !== dimension || binding.texture.format !== "depth24") return `requires a ${dimension} depth texture`;
-  if ((sampler === "comparison") !== (binding.sampler.compare !== undefined)) {
+  if ((sampler === "comparison") !== ((binding.sampler.compareFunction ?? binding.sampler.compare) !== undefined)) {
     return sampler === "comparison" ? "requires a comparison depth binding" : "requires a non-comparison depth binding";
   }
   return null;

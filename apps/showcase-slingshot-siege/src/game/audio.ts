@@ -98,6 +98,7 @@ export function siegeAudio(): SiegeAudio {
     cues[MUSIC_CUE] = { id: MUSIC_CUE, bus: "music", volume: 0.3, loop: true, asset: { url: packUrl(MUSIC_CUE), license: "LicenseRef-elevenlabs-paid-output" } };
     cached = createGameAudio<EngineCue>({
       browserContext: true,
+      request: { credentials: "omit" },
       buses: [
         { id: "sfx", volume: 0.85 },
         { id: "ui", volume: 0.6 },

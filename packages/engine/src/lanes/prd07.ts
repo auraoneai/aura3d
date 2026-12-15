@@ -10,8 +10,9 @@ import { registerDiagnosticsSection } from "../contracts/diagnostics";
 import { registerNodeHandler } from "../contracts/compiler";
 import { registerNodeHandleExtension } from "../contracts/runtimeNodes";
 import type { AuraHeightFogSpec } from "../contracts/atmosphere";
-import { createEffectsExtension, prd07AppDisposed, prd07SystemFor } from "../agent-api/vfx/effects-api";
-import { createAtmosphereExtension } from "../agent-api/vfx/atmosphere-api";
+import type { AuraApp } from "../agent-api/nodes/types/runtime";
+import { bindPrd07AppRuntimeOwner, createEffectsExtension, disposePrd07SystemFor, prd07AppDisposed, prd07MountAuthorityFor, prd07SystemFor } from "../agent-api/vfx/effects-api";
+import { bindAtmosphereRuntimeOwner, createAtmosphereExtension, disposeAtmosphereExtension } from "../agent-api/vfx/atmosphere-api";
 import { collectEffectsSection, collectAtmosphereSection } from "../agent-api/vfx/diagnostics";
 import { registerPrd07LookLintRules } from "../agent-api/vfx/lookLint";
 import { skyNodeHandler } from "../agent-api/compiler/sky";
@@ -104,6 +105,34 @@ registerPrd07LookLintRules();
 
 // P1-T15 — option coverage rows.
 registerPrd07OptionCoverage();
+
+// Register PRD-07 app lifecycle hooks so createAuraAppCore does not statically
+// pull ProductionEffectSystem/VFX into minimal apps that never touch effects/sky/weather.
+const PRD07_APP_HOOKS = Symbol.for("aura3d.prd07.appHooks");
+const PRD07_PENDING_OWNERS = Symbol.for("aura3d.prd07.pendingAppOwners");
+const LATE_APP_EXTENSION_SYNC = Symbol.for("aura3d.lateAppExtensionSync");
+const prd07Hooks = {
+  bindAtmosphereRuntimeOwner,
+  disposeAtmosphereExtension,
+  bindPrd07AppRuntimeOwner,
+  disposePrd07SystemFor,
+  prd07MountAuthorityFor,
+  prd07SystemFor
+};
+(globalThis as Record<symbol, unknown>)[PRD07_APP_HOOKS] = prd07Hooks;
+const lateSyncCallbacks = (globalThis as Record<symbol, Set<() => void> | undefined>)[LATE_APP_EXTENSION_SYNC];
+if (lateSyncCallbacks && lateSyncCallbacks.size > 0) {
+  for (const sync of [...lateSyncCallbacks]) {
+    try { sync(); } catch { /* ignore late sync failure on disposed app */ }
+  }
+}
+const pendingOwners = (globalThis as Record<symbol, Array<{ readonly app: AuraApp; readonly owner: object }> | undefined>)[PRD07_PENDING_OWNERS];
+if (pendingOwners && pendingOwners.length > 0) {
+  for (const entry of pendingOwners.splice(0, pendingOwners.length)) {
+    bindPrd07AppRuntimeOwner(entry.app, entry.owner);
+    bindAtmosphereRuntimeOwner(entry.app, entry.owner);
+  }
+}
 
 export { skyNodeHandler } from "../agent-api/compiler/sky";
 export { PRD07_DIAGNOSTIC_ONLY_FIELDS } from "../agent-api/compiler/diagnosticOnly.prd07";

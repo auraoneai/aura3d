@@ -155,10 +155,19 @@ export function quaternionFromMatrix(m: readonly number[]): readonly [number, nu
     const s = Math.sqrt(1 + m[10]! - m[0]! - m[5]!) * 2;
     w = (m[1]! - m[4]!) / s; x = (m[8]! + m[2]!) / s; y = (m[9]! + m[6]!) / s; z = s / 4;
   }
-  return [x, y, z, w];
+  const length = Math.hypot(x, y, z, w);
+  return length > 0 && Number.isFinite(length) ? [x / length, y / length, z / length, w / length] : [0, 0, 0, 1];
 }
+/** ZYX Euler angles (R = Rz * Ry * Rx) matching Aura3D runtime node rotations. */
 export function quaternionToEuler(q: readonly [number, number, number, number]): readonly [number, number, number] {
-  const [x, y, z, w] = q;
-  const sinY = Math.max(-1, Math.min(1, 2 * (w * y + z * x)));
-  return [Math.atan2(2 * (w * x - y * z), 1 - 2 * (x * x + y * y)), Math.asin(sinY), Math.atan2(2 * (w * z - x * y), 1 - 2 * (y * y + z * z))];
+  const length = Math.hypot(q[0], q[1], q[2], q[3]);
+  const [x, y, z, w] = length > 0 && Number.isFinite(length)
+    ? [q[0] / length, q[1] / length, q[2] / length, q[3] / length] as const
+    : [0, 0, 0, 1] as const;
+  const m11 = 1 - 2 * (y * y + z * z), m12 = 2 * (x * y - z * w);
+  const m21 = 2 * (x * y + z * w), m22 = 1 - 2 * (x * x + z * z);
+  const m31 = 2 * (x * z - y * w), m32 = 2 * (y * z + x * w), m33 = 1 - 2 * (x * x + y * y);
+  const pitch = Math.asin(-Math.min(1, Math.max(-1, m31)));
+  if (Math.abs(m31) < 0.9999999) return [Math.atan2(m32, m33), pitch, Math.atan2(m21, m11)];
+  return [0, pitch, Math.atan2(-m12, m22)];
 }

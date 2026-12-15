@@ -1,7 +1,7 @@
 import { registerTextureConstructor } from "./textures/TextureIdentity";
 import { textureStoragePixels } from "./textures/TextureColor";
 import { MipEdits, type MipBox } from "./textures/MipEdits";
-import { isTextureFormatData, textureFormatArrayName, textureFormatInfo, type ExtendedColorTextureFormat } from "./textures/TextureFormatInfo";
+import { isIntegerTextureFormat, isTextureFormatData, textureFormatArrayName, textureFormatInfo, type ExtendedColorTextureFormat } from "./textures/TextureFormatInfo";
 import { compressedTextureByteLength, isCompressedTextureFormat, type TextureCompressedFormat } from "./textures/CompressedBlocks";
 export * from "./textures/CompressedBlocks";
 export type TextureFormat = "rgba8" | "rgba16f" | "rgba32f" | "r32f" | "depth24" | TextureCompressedFormat | ExtendedColorTextureFormat;
@@ -208,7 +208,7 @@ export class Texture {
     pixels = textureStoragePixels(this, pixels);
     if (!this.premultiplyAlpha) return pixels;
     if (this.colorRole === "data") throw new TypeError("Data textures cannot premultiply alpha");
-    if (this.format !== "rgba8" || !(pixels instanceof Uint8Array || pixels instanceof Uint8ClampedArray)) {
+    if ((this.format !== "rgba8" && this.format !== "rgba8-srgb") || !(pixels instanceof Uint8Array || pixels instanceof Uint8ClampedArray)) {
       throw new TypeError("Texture alpha unpack requires RGBA8 pixels");
     }
     const copy = pixels.slice();
@@ -244,7 +244,7 @@ export class Texture {
     this.dimension = descriptor.dimension ?? (descriptor.cubeFaces ? "cube" : "2d");
     this.format = descriptor.format ?? "rgba8";
     this.depthAttachment = descriptor.depthAttachment;
-    this.colorRole = descriptor.colorRole ?? (this.format === "depth24" || this.format === "r32f" ? "data" : "color");
+    this.colorRole = descriptor.colorRole ?? (this.format === "depth24" || this.format === "r32f" || isIntegerTextureFormat(this.format) || /^bc[45]-/.test(this.format) ? "data" : "color");
     this.primaries = descriptor.primaries ?? "srgb";
     this.sourceTransfer = descriptor.transfer;
     if (this.colorRole !== "color" && this.colorRole !== "data") throw new RangeError("Unsupported texture color role");
@@ -448,6 +448,8 @@ export class Texture {
     this.mipOverrides.clear();
     this.mipRevisions.clear();
     this.mipEdits.clear();
+    this.compressedEdits.clear();
+    this.decodedEdit = undefined;
     this.fullContentRevision = 0;
     this.contentMarkPending = false;
     this.pendingUpdateRegion = null;
@@ -691,7 +693,7 @@ export class Texture {
       if (this.usage.includes("storage") || this.usage.includes("render-attachment") || getRenderTargetTextureOwner(this) !== undefined) {
         throw new Error("Mip regions require CPU-authoritative texture contents, not GPU-writable storage");
       }
-      const retained = this.getMipLevel(level);
+      const retained = this.getMipLevel(level, face);
       if (!retained) throw new Error("Mip regions require a complete retained mip; initialize it with updateMip first");
       if (!region || typeof region !== "object") throw new Error("Texture update requires a valid region");
       const { x, y, width: w, height: h, layer } = region;
@@ -1135,6 +1137,7 @@ function validateArrayUpdateData(data: TexturePixelData, texture: Texture, regio
 }
 
 export function bytesPerPixel(format: TextureFormat): number {
+  if (isCompressedTextureFormat(format)) return 0;
   switch (format) {
     case "rgba8":
     case "r32f":
@@ -1145,14 +1148,6 @@ export function bytesPerPixel(format: TextureFormat): number {
       return 16;
     case "depth24":
       return 4;
-    case "bc1-rgb-unorm":
-    case "bc1-rgba-unorm":
-    case "bc3-rgba-unorm":
-    case "bc7-rgba-unorm":
-    case "etc2-rgba8unorm":
-    case "etc2-rgb8unorm":
-    case "astc-4x4-rgba-unorm":
-      return 0;
     default:
       return textureFormatInfo(format)?.bytesPerPixel ?? 0;
   }

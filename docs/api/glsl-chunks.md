@@ -19,7 +19,7 @@ void main() {
 
 Precedence when names collide: built-in renderer chunks < these author chunks < chunks registered with `registerShaderChunk` < the material's `patch`. Override any of them per material with `patch: { a3d_fog: "..." }`.
 
-Custom shaders write linear light and the output stage sRGB-encodes it (see `colorspace_decode` below). These chunks are GLSL only: a material that includes them has no WGSL twin, so it renders on the WebGL2 backend (the default).
+Custom shaders write linear light and the output stage sRGB-encodes it (see `colorspace_decode` below). Most chunks are GLSL ES 3.00 only; `a3d_shadow`, `a3d_scene` and `a3d_ssr` also expand in `material.custom({ wgsl })` for WebGPU twins (`A3D_AUTHOR_WGSL_CHUNKS` from `@aura3d/rendering`).
 
 | Include | Stages | Provides |
 | --- | --- | --- |
@@ -88,7 +88,7 @@ void main() {
 - `a3dSunShadowAuto(worldPos, normal)` uses the shadow-casting directional light's direction (`u_a3dSunDirection`, bound for you). `a3dSunShadow(worldPos, normal, toLight)` takes the direction to the light yourself, for a hand-tuned sun.
 - The sun must cast shadows (`lights.directional({ shadow: true })` or a `shadow: { cascades, bias, normalBias, filter }` object). Cascade choice, bias, slope bias, normal bias, the PCF kernel and `strength` come from that light, so a custom surface and a PBR surface darken identically.
 - With no shadow map in the scene, or when the item has `receiveShadow: false`, the factor is exactly 1.
-- Only the fragment is affected: the surface does not cast through its own shader (set `castShadow` on the mesh as usual). GLSL only, like every chunk.
+- Only the fragment is affected: the surface does not cast through its own shader (set `castShadow` on the mesh as usual). On WebGPU, `#include <a3d_shadow>` (and `<a3d_scene>`) on its own line in `material.custom({ wgsl })` expands `A3D_SHADOW_WGSL` (`a3dSunShadow`, `a3dSunShadowAuto`, `a3dSunShadowPx`) with the same contact-hardening path.
 
 ## Verification
 

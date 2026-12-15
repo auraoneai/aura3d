@@ -117,8 +117,6 @@ export interface AuraHdriUrlOptions {
 export interface AuraHdriBuilder {
   (options: AuraEnvironmentOptionsV2 & AuraHdriUrlOptions): AuraNodeBuilder<AuraEnvironmentNode>;
   (options: AuraEnvironmentOptionsV2 & {
-    readonly url?: never;
-    readonly reflectionUrl?: never;
     readonly texture: AuraAssetRef<"texture">;
     readonly reflectionTexture?: AuraAssetRef<"texture">;
   }): AuraNodeBuilder<AuraEnvironmentNode>;

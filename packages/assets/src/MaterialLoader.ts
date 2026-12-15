@@ -1,4 +1,4 @@
-import { mergeAssetRequestOptions, redactAssetUrl, type AssetLoadRequest, type AssetLoader } from "./AssetLoader";
+import { mergeAssetRequestOptions, redactAssetMessage, redactAssetUrl, type AssetLoadRequest, type AssetLoader } from "./AssetLoader";
 import { LoadContext } from "./LoadContext";
 import { fetchBytes } from "./LoaderFetch";
 import {
@@ -49,15 +49,27 @@ export class MaterialLoader implements AssetLoader<MaterialDescriptorAsset> {
 
   async load(request: AssetLoadRequest, context: LoadContext): Promise<MaterialDescriptorAsset> {
     context.throwIfAborted(request.url);
-
+    const url = context.resolve(request.url);
     const signal = context.signalFor?.(request.signal) ?? request.signal;
-    const options = mergeAssetRequestOptions(context.requestOptionsFor?.(request.url), request);
-    const bytes = await fetchBytes(request.url, signal, request.onProgress ? (progress) => request.onProgress?.({
-      url: request.url, phase: "document", loadedBytes: progress.loaded,
-      ...(progress.total === undefined ? {} : { totalBytes: progress.total })
-    }) : undefined, options);
-    context.throwIfAborted(request.url);
-    return parseMaterial(JSON.parse(new TextDecoder().decode(bytes)), this.bindings, request.url);
+    if (signal?.aborted) throw signal.reason ?? new DOMException("Material load aborted", "AbortError");
+    const options = mergeAssetRequestOptions(context.requestOptionsFor?.(url), request);
+    const maxBytes = options.maxBytes ?? 16 * 1024 * 1024;
+    const bytes = await fetchBytes(url, signal, request.onProgress ? (progress) => {
+      if (!signal?.aborted) request.onProgress?.({
+        url, phase: "document", loadedBytes: progress.loaded,
+        ...(progress.total === undefined ? {} : { totalBytes: progress.total })
+      });
+    } : undefined, { ...options, maxBytes });
+    context.throwIfAborted(url);
+    if (signal?.aborted) throw signal.reason ?? new DOMException("Material load aborted", "AbortError");
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
+    } catch (error) {
+      const detail = error instanceof Error ? error.name : "Error";
+      throw new Error(`Invalid material JSON for ${redactAssetUrl(url)}`, { cause: new Error(redactAssetMessage(detail, url)) });
+    }
+    return parseMaterial(parsed, this.bindings, url);
   }
 }
 
@@ -93,7 +105,7 @@ function parseMaterial(input: unknown, bindings: MaterialBindings = {}, url = "i
   const properties: Record<string, unknown> = foreign ? {
     baseColor: [...rgb(input.color ?? 0xffffff), input.opacity ?? 1],
     alphaMode: input.transparent ? "BLEND" : input.alphaTest ? "MASK" : "OPAQUE",
-    alphaCutoff: input.alphaTest, baseColorTexture: input.map,
+    alphaCutoff: input.alphaTest, baseColorTexture: input.map ?? undefined,
     ...(model === "pbr" ? { metallic: input.metalness ?? 0, roughness: input.roughness ?? 1,
       emissiveColor: rgb(input.emissive ?? 0), emissiveStrength: input.emissiveIntensity } : {})
   } : { ...parseProperties(input.properties, url) };
@@ -140,7 +152,9 @@ export function createMaterialFromDescriptor(
   descriptor: Pick<MaterialDescriptorAsset, "name" | "model" | "properties">,
   bindings: MaterialBindings = {}
 ): Material {
-  const { baseColorTexture: id, sampler: sampling, alphaMode } = descriptor.properties;
+  const { baseColorTexture: rawId, sampler: rawSampling, alphaMode } = descriptor.properties;
+  const id = rawId === null ? undefined : rawId;
+  const sampling = rawSampling === null ? undefined : rawSampling;
   const texture = typeof id === "string" ? bindings.textures?.get(id) : undefined;
   if (id !== undefined && !texture) throw new Error(`Unresolved material texture ID: ${String(id)}`);
   const sampler = typeof sampling === "string" ? bindings.samplers?.get(sampling)

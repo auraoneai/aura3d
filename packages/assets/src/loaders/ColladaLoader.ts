@@ -475,12 +475,16 @@ export class ColladaLoader implements AssetLoader<GLTFAsset> {
   constructor(private readonly options: ColladaImportOptions = {}) {}
   canLoad(request: AssetLoadRequest): boolean { return request.type === "collada" || request.type === "dae" || /\.dae(?:[?#]|$)/i.test(request.url) || /^data:(?:model|application)\/vnd\.collada\+xml(?:[;,])/i.test(request.url); }
   async load(request: AssetLoadRequest, context: LoadContext): Promise<GLTFAsset> {
-    context.throwIfAborted(request.url);
-    const settings = mergeAssetRequestOptions(context.requestOptionsFor(request.url), request);
+    const resolvedUrl = context.resolve(request.url);
+    context.throwIfAborted(resolvedUrl);
+    const signal = context.signalFor(request.signal);
+    if (signal?.aborted) throw signal.reason ?? new DOMException("Asset load aborted", "AbortError");
+    const settings = mergeAssetRequestOptions(context.requestOptionsFor(resolvedUrl), request);
     const maxBytes = Math.min(boundedLimit(this.options.maxBytes, MAX_DOCUMENT_BYTES, "maxBytes"), settings.maxBytes ?? MAX_DOCUMENT_BYTES);
-    const bytes = await fetchBytes(request.url, context.signalFor(request.signal), (progress) => request.onProgress?.({ url: request.url, phase: "document", loadedBytes: progress.loaded, totalBytes: progress.total }), { ...settings, maxBytes });
-    context.throwIfAborted(request.url);
-    return this.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes), { ...this.options, baseUrl: request.url }, context, request);
+    const bytes = await fetchBytes(resolvedUrl, signal, (progress) => request.onProgress?.({ url: resolvedUrl, phase: "document", loadedBytes: progress.loaded, totalBytes: progress.total }), { ...settings, maxBytes });
+    context.throwIfAborted(resolvedUrl);
+    if (signal?.aborted) throw signal.reason ?? new DOMException("Asset load aborted", "AbortError");
+    return this.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes), { ...this.options, baseUrl: resolvedUrl }, context, { ...request, url: resolvedUrl });
   }
   async parse(source: string, options: ColladaImportOptions = {}, context?: LoadContext, request?: AssetLoadRequest): Promise<GLTFAsset> {
     if (!context) {

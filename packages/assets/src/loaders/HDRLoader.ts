@@ -51,55 +51,77 @@ export function decodeRadianceHDR(bytes: Uint8Array): RadianceHDRImage {
   const readLine = (): string => {
     const start = offset;
     while (offset < bytes.length && bytes[offset] !== 0x0a) offset += 1;
-    const line = decodeAscii(bytes.subarray(start, offset));
+    const end = offset > start && bytes[offset - 1] === 0x0d ? offset - 1 : offset;
+    const line = decodeAscii(bytes.subarray(start, end));
     if (offset < bytes.length) offset += 1;
     return line;
   };
 
   let exposure = 1;
+  let format: string | undefined;
   let line = readLine();
   while (line.length > 0) {
+    const formatMatch = /^FORMAT\s*=\s*(\S+)\s*$/.exec(line);
+    if (formatMatch) {
+      format = formatMatch[1];
+    }
     const exposureMatch = /^EXPOSURE\s*=\s*([+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)\s*$/.exec(line);
     if (exposureMatch) {
       const parsed = Number(exposureMatch[1]);
-      if (Number.isFinite(parsed) && parsed > 0) exposure = parsed;
+      if (!Number.isFinite(parsed) || parsed <= 0) {
+        throw new Error(`decodeRadianceHDR invalid EXPOSURE value: ${exposureMatch[1]}.`);
+      }
+      exposure *= parsed;
+      if (!Number.isFinite(exposure) || exposure <= 0) {
+        throw new Error("decodeRadianceHDR cumulative EXPOSURE overflow.");
+      }
     }
+    if (offset >= bytes.length) throw new Error("decodeRadianceHDR truncated before resolution line.");
     line = readLine();
     if (offset > 65536) throw new Error("decodeRadianceHDR header exceeds 64KiB; refusing to parse.");
   }
+  if (format !== undefined && format !== "32-bit_rle_rgbe") {
+    throw new Error(`decodeRadianceHDR requires FORMAT=32-bit_rle_rgbe, got ${format}.`);
+  }
 
   const resolution = readLine();
-  const resolutionMatch = /^(-Y|\+Y)\s+(\d+)\s+(-X|\+X)\s+(\d+)\s*$/.exec(resolution);
-  if (!resolutionMatch) {
+  const rowMajorMatch = /^(-Y|\+Y)\s+(\d+)\s+(-X|\+X)\s+(\d+)\s*$/.exec(resolution);
+  const colMajorMatch = rowMajorMatch ? null : /^(-X|\+X)\s+(\d+)\s+(-Y|\+Y)\s+(\d+)\s*$/.exec(resolution);
+  if (!rowMajorMatch && !colMajorMatch) {
     throw new Error(`decodeRadianceHDR unsupported resolution line: ${JSON.stringify(resolution)}.`);
   }
-  const flipY = resolutionMatch[1] === "+Y";
-  const height = Number(resolutionMatch[2]);
-  const flipX = resolutionMatch[3] === "-X";
-  const width = Number(resolutionMatch[4]);
+  const columnMajor = colMajorMatch !== null;
+  const height = Number(rowMajorMatch ? rowMajorMatch[2] : colMajorMatch![4]);
+  const width = Number(rowMajorMatch ? rowMajorMatch[4] : colMajorMatch![2]);
+  const flipY = (rowMajorMatch ? rowMajorMatch[1] : colMajorMatch![3]) === "+Y";
+  const flipX = (rowMajorMatch ? rowMajorMatch[3] : colMajorMatch![1]) === "-X";
   if (!Number.isInteger(width) || !Number.isInteger(height) || width <= 0 || height <= 0 || width > 16384 || height > 16384) {
     throw new Error(`decodeRadianceHDR invalid dimensions ${width}x${height}.`);
   }
 
+  const scanlineCount = columnMajor ? width : height;
+  const scanlineLength = columnMajor ? height : width;
   const data = new Float32Array(width * height * 3);
-  const scanline = new Uint8Array(width * 4);
-  for (let y = 0; y < height; y += 1) {
-    readScanline(bytes, offset, width, scanline);
+  const scanline = new Uint8Array(scanlineLength * 4);
+  for (let s = 0; s < scanlineCount; s += 1) {
+    readScanline(bytes, offset, scanlineLength, scanline);
     offset = readScanline.used;
-    const row = flipY ? height - 1 - y : y;
-    for (let x = 0; x < width; x += 1) {
-      const sourceX = flipX ? width - 1 - x : x;
-      const r = scanline[sourceX * 4] ?? 0;
-      const g = scanline[sourceX * 4 + 1] ?? 0;
-      const b = scanline[sourceX * 4 + 2] ?? 0;
-      const e = scanline[sourceX * 4 + 3] ?? 0;
-      const out = (row * width + x) * 3;
+    for (let p = 0; p < scanlineLength; p += 1) {
+      const alongX = columnMajor ? s : p;
+      const alongY = columnMajor ? p : s;
+      const x = flipX ? width - 1 - alongX : alongX;
+      const y = flipY ? height - 1 - alongY : alongY;
+      const r = scanline[p * 4] ?? 0;
+      const g = scanline[p * 4 + 1] ?? 0;
+      const b = scanline[p * 4 + 2] ?? 0;
+      const e = scanline[p * 4 + 3] ?? 0;
+      const out = (y * width + x) * 3;
       if (e === 0) {
         data[out] = 0;
         data[out + 1] = 0;
         data[out + 2] = 0;
       } else {
-        const scale = Math.pow(2, e - (128 + 8)) * exposure;
+        const scale = Math.pow(2, e - (128 + 8)) / exposure;
         data[out] = r * scale;
         data[out + 1] = g * scale;
         data[out + 2] = b * scale;
@@ -166,6 +188,8 @@ const readScanline: {
           for (let i = 0; i < run; i += 1) out[(x + i) * 4 + channel] = value;
           x += run;
         } else {
+          if (count === 0) throw new Error("decodeRadianceHDR invalid zero-length RLE non-run.");
+          if (x + count > width) throw new Error("decodeRadianceHDR RLE non-run overflows scanline.");
           if (cursor + count > bytes.length) throw new Error("decodeRadianceHDR truncated RLE non-run.");
           for (let i = 0; i < count; i += 1) out[(x + i) * 4 + channel] = bytes[cursor + i] ?? 0;
           cursor += count;

@@ -58,7 +58,7 @@ export default defineConfig({
       }
     }
   ],
-  // Coalesce fine-grained workspace chunks without forcing dynamic-only features into the entry.
-  build: { rollupOptions: { output: { experimentalMinChunkSize: 1_000_000 } } },
+  // Coalesce fine-grained workspace chunks under P5's 8-request cap without forcing dynamic-only features into startup.
+  build: { rollupOptions: { output: { experimentalMinChunkSize: 50_000 } } },
   resolve: { alias: entries.map(([find, replacement]) => ({ find: exactAlias(find), replacement: resolve(REPO, replacement) })) }
 });

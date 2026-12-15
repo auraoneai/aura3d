@@ -719,12 +719,12 @@ function sampleInputSource(id: number, source: A3DXRInputSourceLike, frame: A3DX
   const targetRayLinear = vector3(targetRay?.linearVelocity ?? undefined), targetRayAngular = vector3(targetRay?.angularVelocity ?? undefined);
   const gripLinear = vector3(grip?.linearVelocity ?? undefined), gripAngular = vector3(grip?.angularVelocity ?? undefined);
   return {
-    id, handedness: source.handedness ?? "none", targetRayMode: source.targetRayMode ?? "tracked-pointer", profiles: source.profiles ?? [],
+    id, handedness: source.handedness ?? "none", targetRayMode: source.targetRayMode ?? "tracked-pointer", profiles: Object.freeze(Array.from(source.profiles ?? [])),
     triggerPressed: Boolean(trigger?.pressed), squeezePressed: Boolean(source.gamepad?.buttons?.[1]?.pressed), primaryValue: finiteOrZero(trigger?.value),
     ...(source.gamepad?.buttons ? { buttons: Object.freeze(Array.from(source.gamepad.buttons, (button) => Object.freeze({
       value: finiteOrZero(button.value), pressed: Boolean(button.pressed), touched: Boolean(button.touched)
     }))) } : {}),
-    axes: (source.gamepad?.axes ?? []).map(finiteOrZero), targetRayMatrix: matrix(safe(() => targetRay?.transform?.matrix, undefined)),
+    axes: Object.freeze((source.gamepad?.axes ?? []).map(finiteOrZero)), targetRayMatrix: matrix(safe(() => targetRay?.transform?.matrix, undefined)),
     gripMatrix: matrix(safe(() => grip?.transform?.matrix, undefined)), hapticActuatorCount: source.gamepad?.hapticActuators?.length ?? 0,
     ...(targetRayLinear ? { targetRayLinearVelocity: targetRayLinear } : {}),
     ...(targetRayAngular ? { targetRayAngularVelocity: targetRayAngular } : {}),

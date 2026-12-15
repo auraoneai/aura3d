@@ -346,7 +346,10 @@ export class ArcballControls extends Controls<ArcballCameraLike, ArcballControls
   override get enabled(): boolean { return this.state.enabled; }
   override set enabled(value: boolean) {
     this.state.enabled = value;
-    if (!value) this.cancelContacts();
+    if (!value) {
+      this.cancelContacts();
+      this.cancelFocus();
+    }
   }
 
   /** Attach browser events. Reconnecting first cancels and detaches the old target. */
@@ -373,6 +376,7 @@ export class ArcballControls extends Controls<ArcballCameraLike, ArcballControls
   /** Release all owned captures and listeners; can be connected again. */
   override disconnect(): void {
     this.cancelContacts();
+    this.cancelFocus();
     super.disconnect();
   }
 
@@ -479,6 +483,7 @@ export class ArcballControls extends Controls<ArcballCameraLike, ArcballControls
       throw new RangeError("Arcball focus requires a finite target and nonnegative duration and radius.");
     }
     this.cancelContacts();
+    this.cancelFocus();
     this.subjectRadius = radius;
     const { x, y, z } = this.state.target;
     this.transition = { start: { x, y, z }, end: { x: target.x, y: target.y, z: target.z }, duration, elapsed: 0 };

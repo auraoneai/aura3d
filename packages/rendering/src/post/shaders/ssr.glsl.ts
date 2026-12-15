@@ -220,7 +220,8 @@ void main() {
         if (-m.z > linearDepthAt(muv)) b = m; else a = m;
       }
       vec2 buv = projectToUv(b);
-      if (-b.z - linearDepthAt(buv) < u_thickness) {
+      float hitSceneZ = linearDepthAt(buv);
+      if (hitSceneZ < u_far * 0.995 && -b.z - hitSceneZ < u_thickness) {
         hitPos = b;
         hitUv = buv;
         // Refined distance, not the step index: the index quantised the fade into one band per step

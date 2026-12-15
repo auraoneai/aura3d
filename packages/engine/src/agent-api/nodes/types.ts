@@ -787,6 +787,8 @@ export interface AuraPrimitiveParams {
   readonly materialGroups?: boolean;
   /** Plane layout, default XZ facing +Y. XY faces +Z. */
   readonly orientation?: "xz" | "xy";
+  /** Rounded box UV parameterization: uniform `"grid"` (default) or `"arcLength"`. */
+  readonly uvLayout?: "grid" | "arcLength";
   /** Torus major arc in radians. radialSegments divides the ring, tubularSegments divides the tube. */
   readonly arc?: number;
   /** Capsule straight section length, excluding both hemispheres. */
@@ -3303,9 +3305,11 @@ export interface AuraTextureCompressedOptions {
   readonly mipmaps: readonly { readonly data: Uint8Array; readonly width: number; readonly height: number }[]; readonly format: string; }
 export interface AuraTextureDepthOptions { readonly width: number; readonly height: number; }
 export interface AuraTextureCubeOptions { readonly faces: readonly unknown[]; readonly colorSpace?: AuraTextureColorSpace; }
-export interface AuraTextureDataArrayOptions extends Omit<AuraTextureDataOptions, "format" | "expand" | "bytesPerRow"> {
+export interface AuraTextureDataArrayOptions extends Omit<AuraTextureDataOptions, "width" | "height" | "data"> {
+  readonly width: number;
+  readonly height: number;
   readonly depth: number;
-  readonly format?: import("@aura3d/rendering").ColorTextureFormat;
+  readonly data: Uint8Array | Uint8ClampedArray | Float32Array | Uint16Array | Uint32Array | Int8Array | Int16Array | Int32Array;
   readonly wrapR?: AuraTextureWrapMode;
 }
 export interface AuraTextureLoadOptions {

@@ -486,6 +486,10 @@ export async function startProductionRender(
     try { if (renderer.deviceLost?.()) { reportDetectedDeviceLoss(); return; } } catch { /* retain the original failure */ }
     try { readiness?.onTerminalFrameFailure?.(error); } catch { /* do not mask the submission failure */ }
   };
+  const clearExplicitTurn = (): void => {
+    explicitTurnQueued = false;
+    explicitStepsInTurn = 0;
+  };
   const renderFrameBody = (time = performanceNow(), submittedDrawCalls?: number, explicit = false, submittedPresented = submittedDrawCalls !== undefined) => {
     if (disposed || isCancelled()) return;
     // T0-12: first real frame — closes the mount-timing window the bench
@@ -498,10 +502,7 @@ export async function startProductionRender(
       explicitStepsInTurn += 1;
       if (!explicitTurnQueued) {
         explicitTurnQueued = true;
-        queueMicrotask(() => {
-          explicitTurnQueued = false;
-          explicitStepsInTurn = 0;
-        });
+        queueMicrotask(clearExplicitTurn);
       }
       if (runtimeGovernor && explicitStepsInTurn === 1) {
         explicitGovernorNowMs = performanceNow();
@@ -1136,12 +1137,13 @@ export function createFrameRateMeter(windowMs = 1000): FrameRateMeter {
   const times: number[] = [];
   // A canvas is presented once per task, so renders issued in the same task (a loop of `app.step()` calls) are one frame.
   let sampledThisTask = false;
+  const resetSampledThisTask = (): void => { sampledThisTask = false; };
   return {
     sample(time) {
       if (!Number.isFinite(time) || sampledThisTask) return;
       if (times.length > 0 && time <= times[times.length - 1]!) return;
       sampledThisTask = true;
-      queueMicrotask(() => { sampledThisTask = false; });
+      queueMicrotask(resetSampledThisTask);
       times.push(time);
       // Drop frames older than the window, keeping one before it so the span always covers at least one interval.
       while (times.length > 2 && time - times[1]! >= windowMs) times.shift();

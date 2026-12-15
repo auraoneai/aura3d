@@ -268,7 +268,7 @@ export interface AuraPostDiagnostics { readonly tier: AuraQualityTier; readonly 
 // effects factories (bloom, ambientOcclusion, antiAlias, colorGrade, vignette, filmGrain, chromaticAberration, depthOfField, motionBlur): field lists frozen in PRD 03 §APIs; unknown fields throw AuraRuntimeError("POST_FIELD_UNSUPPORTED") before first frame when A3D_QR_POST is on, warn (option-ignored) when off.
 
 /** PR 0a stub surface: addPostPass maps to registerPostPass; setQualityTier records. */
-export class StubPostSurface implements MountedPostSurface {
+export class StubPostSurface implements AuraPostSurface {
   setChain(_chain: import("../agent-api/post/postChain.js").AuraPostChain | null): void { /* legacy renderer has no programmable post stack */ }
   addPostPass(p: AuraCustomPostPass): () => void {
     return () => { /* pass release on the stub chain is a no-op */ void p; };

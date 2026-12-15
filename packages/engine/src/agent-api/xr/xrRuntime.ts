@@ -131,6 +131,7 @@ export function createAuraXRRuntime(options: AuraXRRuntimeOptions): AuraXRRuntim
       lastSample = null;
       previousFrameMs = null;
       setXREyeLight(options.key);
+      setXRViewCamera(options.key, undefined);
       options.getDevice()?.setXRDepthOcclusion?.(undefined);
       occlusion.dispose();
     }
@@ -272,14 +273,14 @@ export function createAuraXRRuntime(options: AuraXRRuntimeOptions): AuraXRRuntim
     } finally {
       acceptingAnchors = false;
     }
-    if (!ownsFrame()) return;
+    if (!ownsFrame() || active.visibilityState === "hidden") return;
     // A simulation frame is independent of the number of eyes (and should
     // still advance if tracking is temporarily lost). The standalone runtime
     // without this hook retains its existing getTime/setTime clock contract.
     let simulationTime: number | undefined;
     if (options.advanceFrame) {
       try {
-        simulationTime = advanceAppTime(timeMs, ownsFrame);
+        simulationTime = advanceAppTime(timeMs, () => ownsFrame() && active.visibilityState !== "hidden");
         if (!frameCurrent()) return;
       } catch (error) {
         reportError("XR_FRAME_UPDATE_FAILED", errorMessage(error));
@@ -336,7 +337,7 @@ export function createAuraXRRuntime(options: AuraXRRuntimeOptions): AuraXRRuntim
         if (frameCurrent()) {
           const valid = views.filter(view => resolveXRView(view, { x: 0, y: 0, width: 1, height: 1 }));
           if (valid.length !== views.length) warnOnce("XR_VIEW_MATRICES_INVALID", "An invalid XR eye was skipped.");
-          const count = surface.driver.draw(valid, view => draw(view, seconds), viewOptions, prepare);
+          const count = surface.driver.draw(valid, view => draw(view, seconds), viewOptions, prepare, frameCurrent);
           if (rendered) rendered = count;
         }
       } catch (error) {
@@ -459,8 +460,8 @@ export function createAuraXRRuntime(options: AuraXRRuntimeOptions): AuraXRRuntim
         preflighted.delete(mode);
         if (!current()) return cancelled();
         if (!supported) return fail("unsupported", `${mode} is not supported on this device.`);
-        const device = options.getDevice();
-        if (device?.disposed || device?.contextLost) return fail("render-path-unavailable", "The XR device is unavailable.");
+        const rawDevice = options.getDevice();
+        const device = rawDevice && !rawDevice.disposed && !rawDevice.contextLost ? rawDevice : undefined;
         const native = device && requested !== "webgl-stereo" && canOpenXRDevicePresentation(device, requested);
         if (!device || (!native && (typeof device.setExternalFramebuffer !== "function" || typeof device.setViewport !== "function"))) return fail("render-path-unavailable", "The render device cannot draw into an XR framebuffer (it needs setExternalFramebuffer and setViewport). No session was started.");
         const gl = native && requested === "webgpu" && !device.setExternalFramebuffer ? undefined : options.getGL();
@@ -556,7 +557,9 @@ export function createAuraXRRuntime(options: AuraXRRuntimeOptions): AuraXRRuntim
           nextPresentation = { kind: "base", layer: baseLayer };
         }
         if ((init.depthSensing || init.lightEstimation) && !nextDepthBinding && gl) {
-          if (Binding) {
+          if (nextPresentation.kind === "native" && nextPresentation.driver.kind === "webgl-multiview") {
+            nextDepthBinding = nextPresentation.driver.binding as AuraXRWebGLBindingLike;
+          } else if (Binding) {
             try { nextDepthBinding = new Binding(nextSession, gl); }
             catch (error) { warnings.push(`XR WebGL sensor binding unavailable: ${errorMessage(error)}`); }
           }
@@ -574,11 +577,14 @@ export function createAuraXRRuntime(options: AuraXRRuntimeOptions): AuraXRRuntim
           } else warnings.push("XR fixed foveation is unavailable.");
         }
         if (!current() || !next.active) return cancelled();
-        // The device may have been lost while awaiting projection setup,
+        // The device may have been lost while awaiting layer or projection setup,
         // before the session's loss listener could be installed.
-        if (nextPresentation.kind === "native" &&
-            (device.contextLost || device.disposed || device !== options.getDevice())) {
-          return fail("render-path-unavailable", "The XR device was lost or replaced during projection setup.");
+        if (nextPresentation.kind === "native" && (device.contextLost || device.disposed || device !== options.getDevice())) {
+          return fail("render-path-unavailable", "The WebGPU XR device was lost or replaced during projection setup.");
+        }
+        const glLost = (gl as { isContextLost?(): boolean } | undefined)?.isContextLost?.() === true;
+        if (device.contextLost || device.disposed || glLost) {
+          return fail("session-failed", "The graphics device was lost during XR layer setup.");
         }
         const effective = nextPresentation.layer.fixedFoveation;
         const width = nextPresentation.kind === "base" ? nextPresentation.layer.framebufferWidth : (nextPresentation.layer as AuraXRProjectionLayerLike).textureWidth;
@@ -612,8 +618,9 @@ export function createAuraXRRuntime(options: AuraXRRuntimeOptions): AuraXRRuntim
         ++referenceSpaceEpoch;
         lastSample = null;
         const installedController = next;
+        const activeEvents = (): boolean => session === nextSession && controller === installedController && !exiting;
         removeNativeListeners = attachEvents(nextSession, next.xrReferenceSpace!, () => teardown(nextSession), (event) => {
-          if (session !== nextSession || controller !== installedController) return;
+          if (!activeEvents()) return;
           ++referenceSpaceEpoch;
           lastSample = null;
           setXREyeLight(options.key);
@@ -622,7 +629,9 @@ export function createAuraXRRuntime(options: AuraXRRuntimeOptions): AuraXRRuntim
           occlusion.dispose();
           options.releaseViews?.();
           emit("reset", { transform: event?.transform });
-        }, emit);
+        }, (event, payload) => {
+          if (activeEvents()) emit(event, payload);
+        });
         options.pauseLoop?.();
         if (!current() || session !== nextSession) return cancelled();
         schedule(nextSession);

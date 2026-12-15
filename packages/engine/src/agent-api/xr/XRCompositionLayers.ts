@@ -91,7 +91,13 @@ export function createXRCompositionLayers(
       if (previous?.native) await submit(new Map(entries).set(id, entry));
     }
     entries.set(id, entry);
-    release(previous);
+    if (previous) {
+      if (previous.native) {
+        try { previous.native.destroy?.(); } catch { /* The native session may already have ended. */ }
+      } else if (previous.descriptor.fallback && previous.descriptor.fallback !== descriptor.fallback) {
+        previous.descriptor.fallback.setVisible(false);
+      }
+    }
     descriptor.fallback?.setVisible(!entry.native);
     return entry.native ? "native" : "scene";
   };

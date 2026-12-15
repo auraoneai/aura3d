@@ -3,6 +3,7 @@ import { join, resolve, sep } from "node:path";
 import { expect, test } from "@playwright/test";
 import { build } from "esbuild";
 import { portThreeModule } from "../../packages/aura3d-cli/src/migrate-three/portModule";
+import { buildMigrateReport } from "../../packages/aura3d-cli/src/migrate-three/report";
 import { checkMigrationConsumer } from "../unit/aura3d-cli/migrationConsumer";
 import { NATIVE_BUNDLE_EXTERNALS } from "./native-bundle-externals";
 import { emitFile, gitSha, receiptRenderer, sha256, writeReceipt } from "./receipts-lib";
@@ -45,6 +46,13 @@ test("installed migration produces both r187 Vector3 positions in WebGL2", async
   expect(migrated.rewrittenConstructs).toBe(2);
   expect(migrated.rows.map(row => row.mapping)).toEqual(["exact", "exact"]);
   expect(portThreeModule(migrated.code).code).toBe(migrated.code);
+  const mixedUnsupported = 'import * as T from "three";\nconst g = new T.Group();\nnew T.MMDLoader();\nnew T.GPUComputationRenderer();\n';
+  const preserved = portThreeModule(mixedUnsupported);
+  expect(preserved.code).toBe(mixedUnsupported);
+  expect(preserved.rewrittenConstructs).toBe(0);
+  const manualReport = buildMigrateReport(preserved.rows);
+  const manualRouteIds = manualReport.manualRoutes?.map(route => route.id) ?? [];
+  expect(manualRouteIds).toEqual(["typed-glb", "webgpu-compute"]);
   checkMigrationConsumer(root, new Set([migrated.code]));
   const contents = migrated.code + `
 import { createAuraApp, camera, scene, lights, primitives, material } from "@aura3d/engine";
@@ -136,11 +144,20 @@ window.probe = {
   writeReceipt({
     capability: "migrate-three", version: installed, gitSha: gitSha(), renderer: receiptRenderer(renderer),
     scene: "Packed WebGL2 cube positioned by migrated mutable vector operations and checked against the r187 numerical golden",
-    frames, tests: ["tests/browser/native-migration-receipt.spec.ts", "tests/unit/aura3d-cli/migrate-three-fidelity.test.ts", "tests/unit/aura3d-cli/migrate-three-negative-ports.test.ts"],
+    frames, tests: [
+      "tests/browser/native-migration-receipt.spec.ts",
+      "tests/unit/aura3d-cli/migrate-three-fidelity.test.ts",
+      "tests/unit/aura3d-cli/migrate-three-negative-ports.test.ts",
+      "tests/unit/aura3d-cli/migrate-three-port-module.test.ts",
+      "tests/unit/aura3d-cli/migrate-three-unsupported.test.ts",
+      "tests/unit/aura3d-cli/migrate-three-routes.test.ts"
+    ],
     date: new Date().toISOString(), checks: {
       three: golden.three, goldenSha256: sha256(goldenBytes), inputSha256: sha256(Buffer.from(source)),
       transformedSha256: sha256(Buffer.from(migrated.code)), rewrittenConstructs: migrated.rewrittenConstructs,
-      pixelMatches: frames.length, meanChannelDelta: delta
+      pixelMatches: frames.length, meanChannelDelta: delta,
+      mixedUnsupportedPreserved: preserved.code === mixedUnsupported,
+      manualRoutes: manualRouteIds.join(",")
     }
   });
 });

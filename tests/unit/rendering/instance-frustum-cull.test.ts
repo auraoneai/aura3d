@@ -4,7 +4,13 @@
  */
 import { describe, expect, it } from "vitest";
 import { ForwardPass, Geometry, MockRenderDevice } from "../../../packages/rendering/src";
-import { cullInstancesToFrustum, cullInstancesToShadowBox, MIN_CULLED_INSTANCES } from "../../../packages/rendering/src/renderer/InstanceFrustumCull";
+import {
+  cullInstancesToFrustum,
+  cullInstancesToShadowBox,
+  DEFAULT_RADIUS_INFLATION,
+  MIN_CULLED_INSTANCES,
+  resolveInstanceCullRadius
+} from "../../../packages/rendering/src/renderer/InstanceFrustumCull";
 
 function lcg(seed: number): () => number {
   let s = seed >>> 0;
@@ -149,6 +155,61 @@ describe("cullInstancesToFrustum", () => {
     const m = transformsAround(1000, 20, 13);
     const away = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 500, 1]);
     expect(cullInstancesToFrustum({ viewProjection: vp, bounds: BOUNDS, transforms: m, modelMatrix: away })?.count).toBe(0);
+  });
+
+  it("supports optional wind/displacement bound inflation while preserving 1.15 default (R187-412)", () => {
+    const baseRadius = Math.hypot(1, 1, 1) / 2;
+    expect(resolveInstanceCullRadius(BOUNDS)).toBeCloseTo(baseRadius * DEFAULT_RADIUS_INFLATION, 12);
+    expect(resolveInstanceCullRadius(BOUNDS, { windAmplitude: 1.5, displacementAmplitude: 0.25 }))
+      .toBeCloseTo((baseRadius + 1.75) * DEFAULT_RADIUS_INFLATION, 12);
+    expect(resolveInstanceCullRadius(BOUNDS, { windAmplitude: 0.5, radiusInflation: 1.25 }))
+      .toBeCloseTo((baseRadius + 0.5) * 1.25, 12);
+    expect(resolveInstanceCullRadius(BOUNDS, { windAmplitude: -0.1 })).toBeNaN();
+    expect(resolveInstanceCullRadius(BOUNDS, { displacementAmplitude: Number.NaN })).toBeNaN();
+    expect(resolveInstanceCullRadius(BOUNDS, { radiusInflation: 0.9 })).toBeNaN();
+
+    // Camera at (0, 0, 10) looking at origin with 90 deg vertical FOV, aspect 1:
+    // at z = 0 the right frustum plane sits at x = 10, normal (-1/sqrt2, 0, -1/sqrt2).
+    // Distance from (12, 0, 0) to the right plane is 2 / sqrt(2) ≈ 1.414 m.
+    // Default inflated radius for unit cube is sqrt(3)/2 * 1.15 ≈ 0.996 < 1.414 => culled.
+    // With windAmplitude = 0.75, inflated radius is (0.866 + 0.75) * 1.15 ≈ 1.858 > 1.414 => kept!
+    const camVp = viewProjection([0, 0, 10], [0, 0, 0], Math.PI / 2, 1, 0.1, 100);
+    const total = MIN_CULLED_INSTANCES + 2;
+    const matrices = new Float32Array(total * 16);
+    for (let i = 0; i < total; i += 1) {
+      // Index 0 sits just outside the right plane at x = 12; indices 1..total-2 sit inside at origin; last sits far behind.
+      const x = i === 0 ? 12 : 0;
+      const z = i === total - 1 ? 50 : 0;
+      matrices.set([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, 0, z, 1], i * 16);
+    }
+
+    const defaultCull = cullInstancesToFrustum({ viewProjection: camVp, bounds: BOUNDS, transforms: matrices });
+    expect(defaultCull?.count).toBe(total - 2);
+
+    const windCull = cullInstancesToFrustum({ viewProjection: camVp, bounds: BOUNDS, transforms: matrices, windAmplitude: 0.75 });
+    expect(windCull?.count).toBe(total - 1);
+    expect(windCull!.transforms[12]).toBe(12);
+
+    const dispCull = cullInstancesToFrustum({ viewProjection: camVp, bounds: BOUNDS, transforms: matrices, displacementAmplitude: 0.75 });
+    expect(dispCull?.count).toBe(total - 1);
+    expect(dispCull!.transforms[12]).toBe(12);
+
+    // Invalid negative/NaN inflation falls back conservatively to unculled (null).
+    expect(cullInstancesToFrustum({ viewProjection: camVp, bounds: BOUNDS, transforms: matrices, windAmplitude: -1 })).toBeNull();
+    expect(cullInstancesToFrustum({ viewProjection: camVp, bounds: BOUNDS, transforms: matrices, displacementAmplitude: Number.NaN })).toBeNull();
+    expect(cullInstancesToFrustum({ viewProjection: camVp, bounds: BOUNDS, transforms: matrices, radiusInflation: 0.5 })).toBeNull();
+
+    // Shadow-box culling also honors optional wind/displacement padding conservatively.
+    const identity = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
+    const edgeCaster = new Float32Array([
+      ...identity.slice(0, 12), 1.7, 0, 0, 1,
+      ...identity.slice(0, 12), 5.0, 0, 0, 1
+    ]);
+    expect(cullInstancesToShadowBox(edgeCaster, BOUNDS, identity, identity).length).toBe(0);
+    const padded = cullInstancesToShadowBox(edgeCaster, BOUNDS, identity, identity, { windAmplitude: 0.3 });
+    expect(padded.length).toBe(16);
+    expect(padded[12]).toBeCloseTo(1.7, 5);
+    expect(cullInstancesToShadowBox(edgeCaster, BOUNDS, identity, identity, { windAmplitude: -1 })).toBe(edgeCaster);
   });
 });
 

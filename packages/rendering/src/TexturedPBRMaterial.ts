@@ -470,7 +470,7 @@ export class TexturedPBRMaterial extends Material {
     const occlusionStrength = options.occlusionStrength ?? 1;
     validateUnit(occlusionStrength, "occlusionStrength");
     const [clearcoatNormalScale, coatYDelta] = coatScale(options.clearcoatNormalScale);
-    const requiresTangentFrame = Boolean(options.normalTexture || options.clearcoatNormalTexture);
+    const requiresTangentFrame = Boolean((options.normalTexture && options.normalMapType !== "object") || options.clearcoatNormalTexture);
 
     super({
       name: options.name ?? "textured-pbr",

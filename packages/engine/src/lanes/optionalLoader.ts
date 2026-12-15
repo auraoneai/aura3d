@@ -1,0 +1,117 @@
+/**
+ * On-demand optional lane loader for raw JSON scenes that construct model, VFX,
+ * instance, batched, world, or look nodes without statically importing their
+ * authoring builders.
+ */
+import type { AuraSceneNode } from "../agent-api/nodes/types.js";
+
+const loadedOptionalLanes = new Set<string>();
+const LATE_APP_EXTENSION_SYNC = Symbol.for("aura3d.lateAppExtensionSync");
+
+function flushLateAppExtensions(): void {
+  const callbacks = (globalThis as Record<symbol, Set<() => void> | undefined>)[LATE_APP_EXTENSION_SYNC];
+  if (!callbacks || callbacks.size === 0) return;
+  for (const sync of [...callbacks]) {
+    try { sync(); } catch { /* ignore late sync failure on disposed app */ }
+  }
+}
+
+function loadLaneOnce(key: string, loader: () => Promise<unknown>): Promise<unknown> | null {
+  if (loadedOptionalLanes.has(key)) return null;
+  loadedOptionalLanes.add(key);
+  return loader().catch((error) => {
+    loadedOptionalLanes.delete(key);
+    throw error;
+  });
+}
+
+function scanSceneForOptionalLanes(
+  nodes: readonly AuraSceneNode[],
+  needed: { models: boolean; vfx: boolean; instances: boolean; batched: boolean; world: boolean; looks: boolean }
+): void {
+  for (const raw of nodes) {
+    const node = raw as unknown as Record<string, unknown> & { readonly kind?: string };
+    const kind = node.kind;
+    if (kind === "group") {
+      const children = node.children as readonly AuraSceneNode[] | undefined;
+      if (Array.isArray(children)) scanSceneForOptionalLanes(children, needed);
+      continue;
+    }
+    if (kind === "model" || kind === "character") {
+      needed.models = true;
+      if (node.instances !== undefined) needed.instances = true;
+      continue;
+    }
+    if (kind === "primitive") {
+      if (node.instances !== undefined || node.instanceMatrices !== undefined) needed.instances = true;
+      continue;
+    }
+    if (kind === "batched") {
+      needed.batched = true;
+      continue;
+    }
+    if (kind === "effect" || kind === "sky" || kind === "weather" || kind === "particles" || kind === "decal") {
+      needed.vfx = true;
+      continue;
+    }
+    if (kind === "look") {
+      needed.looks = true;
+      continue;
+    }
+    if (
+      kind === "terrain" ||
+      kind === "water" ||
+      kind === "grass" ||
+      kind === "biome" ||
+      kind === "time-of-day" ||
+      kind === "wind" ||
+      kind === "planet" ||
+      kind === "spline" ||
+      kind === "world"
+    ) {
+      needed.world = true;
+    }
+  }
+}
+
+export async function ensureOptionalLanesForScene(nodes: readonly AuraSceneNode[]): Promise<void> {
+  const needed = { models: false, vfx: false, instances: false, batched: false, world: false, looks: false };
+  scanSceneForOptionalLanes(nodes, needed);
+  const tasks: Promise<unknown>[] = [];
+  if (needed.models) {
+    const p4 = loadLaneOnce("prd04", () => import("./prd04.js"));
+    const p5 = loadLaneOnce("prd05", () => import("./prd05.js"));
+    const p6 = loadLaneOnce("prd06", () => import("./prd06.js"));
+    if (p4) tasks.push(p4);
+    if (p5) tasks.push(p5);
+    if (p6) tasks.push(p6);
+  }
+  if (needed.vfx) {
+    const p7 = loadLaneOnce("prd07", () => import("./prd07.js"));
+    if (p7) tasks.push(p7);
+  }
+  if (needed.instances) {
+    const p9 = loadLaneOnce("prd09", () => import("./prd09.js"));
+    const pi = loadLaneOnce("instancedMesh", () => import("../agent-api/nodes/instancedMesh.js"));
+    if (p9) tasks.push(p9);
+    if (pi) tasks.push(pi);
+  }
+  if (needed.batched) {
+    const p9 = loadLaneOnce("prd09", () => import("./prd09.js"));
+    const pb = loadLaneOnce("batched", () => import("../agent-api/nodes/batched.js"));
+    if (p9) tasks.push(p9);
+    if (pb) tasks.push(pb);
+  }
+  if (needed.world) {
+    const p10 = loadLaneOnce("prd10", () => import("./prd10.js"));
+    if (p10) tasks.push(p10);
+  }
+  if (needed.looks) {
+    const p13 = loadLaneOnce("prd13", () => import("./prd13.js"));
+    if (p13) tasks.push(p13);
+  }
+  if (tasks.length > 0) {
+    await Promise.all(tasks);
+    flushLateAppExtensions();
+  }
+}

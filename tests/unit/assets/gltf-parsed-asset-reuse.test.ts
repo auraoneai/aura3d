@@ -373,4 +373,80 @@ describe("shared parsed GLB reuse in loadProductionGLTFRenderPipeline", () => {
       parsedGLTFAssetCacheKey("http://otherhost/aura-assets/a.glb")
     );
   });
+
+  it("fetches a GLB only once when decoder pre-scan is enabled, and reuses the live cache on repeat loads", async () => {
+    const first = await loadPipeline(GLB_URL, "scan-once-a", { decoders: {} });
+    expect(fetchCalls.filter((url) => url === GLB_URL)).toHaveLength(1);
+    expect(first.metadata.meshCount).toBeGreaterThan(0);
+
+    const second = await loadPipeline(GLB_URL, "scan-once-b", { decoders: {} });
+    expect(fetchCalls.filter((url) => url === GLB_URL)).toHaveLength(1);
+    expect(second.asset).toBe(first.asset);
+
+    first.dispose();
+    second.dispose();
+    expect(cachedKeyCount(GLB_URL)).toBe(0);
+
+    const reloaded = await loadPipeline(GLB_URL, "scan-once-c", { decoders: {} });
+    expect(fetchCalls.filter((url) => url === GLB_URL)).toHaveLength(2);
+    reloaded.dispose();
+  });
+
+  it("fetches only once per credentialed unscoped load when decoder pre-scan is enabled", async () => {
+    const pipeline = await loadProductionGLTFRenderPipeline({
+      url: GLB_URL,
+      assetId: "scan-once-private",
+      imageDecoder,
+      decoders: {}
+    });
+    try {
+      expect(fetchCalls.filter((url) => url === GLB_URL)).toHaveLength(1);
+      expect(cachedKeyCount(GLB_URL)).toBe(0);
+    } finally {
+      pipeline.dispose();
+    }
+  });
+
+  it("preserves cancellation and malformed GLB rejection during single-fetch decoder pre-scan", async () => {
+    const controller = new AbortController();
+    controller.abort(new DOMException("cancelled before scan", "AbortError"));
+    await expect(loadProductionGLTFRenderPipeline({
+      url: GLB_URL,
+      assetId: "scan-aborted",
+      imageDecoder,
+      decoders: {},
+      request: { credentials: "omit", signal: controller.signal }
+    })).rejects.toMatchObject({ name: "AbortError" });
+    expect(fetchCalls.filter((url) => url === GLB_URL)).toHaveLength(0);
+    expect(cachedKeyCount(GLB_URL)).toBe(0);
+
+    // Truncated GLB header with valid magic but fewer than 20 bytes must fail cleanly on the single fetch.
+    const truncated = new Uint8Array(12);
+    new DataView(truncated.buffer).setUint32(0, 0x46546c67, true);
+    fetchResponder = () => new Response(truncated.buffer as ArrayBuffer, { status: 200 });
+    await expect(loadPipeline(GLB_URL, "scan-truncated", { decoders: {} })).rejects.toThrow(/Invalid GLB header/i);
+    expect(fetchCalls.filter((url) => url === GLB_URL)).toHaveLength(1);
+    expect(cachedKeyCount(GLB_URL)).toBe(0);
+
+    // Format mismatch with decoders enabled still rejects consistently.
+    fetchResponder = serveGlb;
+    await expect(loadPipeline(GLB_URL, "scan-format-mismatch", { format: "gltf", decoders: {} })).rejects.toThrow(/format/i);
+    expect(fetchCalls.filter((url) => url === GLB_URL)).toHaveLength(2);
+    expect(cachedKeyCount(GLB_URL)).toBe(0);
+  });
+
+  it("fetches a GLB only once when both formatRegistry and decoder pre-scan are enabled", async () => {
+    const { createBuiltinFormatRegistry } = await import("../../../packages/assets/src/BuiltinFormatRegistry");
+    const registry = createBuiltinFormatRegistry();
+    const pipeline = await loadPipeline(GLB_URL, "scan-registry-once", {
+      formatRegistry: registry,
+      decoders: {}
+    });
+    try {
+      expect(fetchCalls.filter((url) => url === GLB_URL)).toHaveLength(1);
+      expect(pipeline.metadata.meshCount).toBeGreaterThan(0);
+    } finally {
+      pipeline.dispose();
+    }
+  });
 });

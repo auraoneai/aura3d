@@ -351,13 +351,19 @@ export class ColorLutLoader implements AssetLoader<ColorLut3D> {
   constructor(private readonly options: Parse3DLOptions = {}) {}
   canLoad(request: AssetLoadRequest): boolean { return request.type === this.type || /\.3dl(?:[?#]|$)/i.test(request.url); }
   async load(request: AssetLoadRequest, context: LoadContext): Promise<ColorLut3D> {
-    const options = mergeAssetRequestOptions(context.requestOptionsFor(request.url), request);
+    context.throwIfAborted(request.url);
+    const url = context.resolve(request.url);
+    const signal = context.signalFor(request.signal);
+    if (signal?.aborted) throw signal.reason ?? new Error("COLOR_LUT_ABORTED: request was aborted.");
+    const options = mergeAssetRequestOptions(context.requestOptionsFor(url), request);
     const maxBytes = Math.min(options.maxBytes ?? MAX_3DL_BYTES, this.options.maxBytes ?? MAX_3DL_BYTES, MAX_3DL_BYTES);
-    context.throwIfAborted(request.url);
-    const bytes = await fetchBytes(request.url, context.signalFor(request.signal), request.onProgress ? (progress) => request.onProgress!({
-      url: request.url, phase: "document", loadedBytes: progress.loaded, ...(progress.total !== undefined ? { totalBytes: progress.total } : {})
-    }) : undefined, { ...options, maxBytes });
-    context.throwIfAborted(request.url);
+    const bytes = await fetchBytes(url, signal, request.onProgress ? (progress) => {
+      if (!signal?.aborted) request.onProgress!({
+        url, phase: "document", loadedBytes: progress.loaded, ...(progress.total !== undefined ? { totalBytes: progress.total } : {})
+      });
+    } : undefined, { ...options, maxBytes });
+    context.throwIfAborted(url);
+    if (signal?.aborted) throw signal.reason ?? new Error("COLOR_LUT_ABORTED: request was aborted.");
     return parse3DLCube(new TextDecoder("utf-8", { fatal: true }).decode(bytes), { ...this.options, maxBytes });
   }
 }
@@ -387,15 +393,21 @@ export class ImageColorLutLoader implements AssetLoader<ColorLut3D> {
   }
   canLoad(request: AssetLoadRequest): boolean { return request.type === this.type; }
   async load(request: AssetLoadRequest, context: LoadContext): Promise<ColorLut3D> {
-    const options = mergeAssetRequestOptions(context.requestOptionsFor(request.url), request);
+    context.throwIfAborted(request.url);
+    const url = context.resolve(request.url);
+    const options = mergeAssetRequestOptions(context.requestOptionsFor(url), request);
     const maxBytes = Math.min(options.maxBytes ?? MAX_3DL_BYTES, this.options.maxBytes ?? MAX_3DL_BYTES, MAX_3DL_BYTES);
     const signal = context.signalFor(request.signal);
-    context.throwIfAborted(request.url);
-    const bytes = await fetchBytes(request.url, signal, request.onProgress ? (progress) => request.onProgress!({
-      url: request.url, phase: "document", loadedBytes: progress.loaded, ...(progress.total !== undefined ? { totalBytes: progress.total } : {})
-    }) : undefined, { ...options, maxBytes });
-    const decoded = await this.options.decodeImage(bytes, request.url, signal);
-    context.throwIfAborted(request.url);
+    if (signal?.aborted) throw signal.reason ?? new Error("COLOR_LUT_ABORTED: request was aborted.");
+    const bytes = await fetchBytes(url, signal, request.onProgress ? (progress) => {
+      if (!signal?.aborted) request.onProgress!({
+        url, phase: "document", loadedBytes: progress.loaded, ...(progress.total !== undefined ? { totalBytes: progress.total } : {})
+      });
+    } : undefined, { ...options, maxBytes });
+    context.throwIfAborted(url);
+    if (signal?.aborted) throw signal.reason ?? new Error("COLOR_LUT_ABORTED: request was aborted.");
+    const decoded = await this.options.decodeImage(bytes, url, signal);
+    context.throwIfAborted(url);
     if (signal?.aborted) throw signal.reason ?? new Error("COLOR_LUT_ABORTED: request was aborted.");
     return colorLutFromImage({ ...this.options, ...decoded });
   }

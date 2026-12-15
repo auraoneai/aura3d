@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import { InputSnapshot } from "@aura3d/input";
 import { Quaternion, Vector3 } from "@aura3d/math";
-import { Bounds3, PerspectiveCamera, SceneNode } from "@aura3d/scene";
-import { createSceneCameraControlAdapter, DragControls, EditorFlyControls, FirstPersonControls, FlyControls, TrackballControls, type Vector3Like } from "@aura3d/controls";
+import { Bounds3, CameraUtils, PerspectiveCamera, SceneNode } from "@aura3d/scene";
+import { ArcballControls, createSceneCameraControlAdapter, DragControls, EditorFlyControls, FirstPersonControls, FlyControls, TrackballControls, TransformControls, type Vector3Like } from "@aura3d/controls";
 
 const vec = (x = 0, y = 0, z = 0) => ({ x, y, z });
 const pose = () => ({ position: vec(), rotation: vec() });
@@ -198,5 +198,102 @@ describe("FirstPersonControls look and drag", () => {
     expect(camera.rotation.y).toBeCloseTo(-0.3);
     walk.disconnect();
     expect(walk.mouseDragOn).toBe(false);
+  });
+});
+
+describe("WP13 TransformControls, ArcballControls and CameraUtils hardening", () => {
+  it("cancels TransformControls drag on window blur, ignores stale lostpointercapture, and unwraps rotation past ±π", () => {
+    const view = new EventTarget();
+    let captured = false;
+    const surface = Object.assign(new PointerSurface(), {
+      ownerDocument: { defaultView: view },
+      setPointerCapture: () => { captured = true; },
+      releasePointerCapture: () => { captured = false; },
+      hasPointerCapture: () => captured
+    });
+    const raySpy = vi.fn(({ clientX, clientY }: { clientX: number; clientY: number }) => ({
+      origin: vec(clientX, clientY, 5),
+      direction: vec(0, 0, -1)
+    }));
+    const target = { position: vec(0, 0, 0), rotation: vec(0, 0, 0), scale: vec(1, 1, 1) };
+    const gizmo = new TransformControls({ mode: "rotate", size: 1, pickTolerance: 0.25, rayFromPointer: raySpy });
+    gizmo.attach(target);
+    gizmo.connect(surface);
+
+    // Pick Z rotation ring at angle +170 deg, then drag to -170 deg across the ±π seam.
+    const a0 = (170 * Math.PI) / 180;
+    const a1 = (-170 * Math.PI) / 180;
+    surface.dispatchEvent(Object.assign(new Event("pointerdown"), { pointerId: 1, button: 0, clientX: Math.cos(a0), clientY: Math.sin(a0) }));
+    expect(gizmo.dragging).toBe(true);
+
+    // Foreign pointerdown while dragging short-circuits before calling rayFromPointer.
+    const callsBeforeForeign = raySpy.mock.calls.length;
+    surface.dispatchEvent(Object.assign(new Event("pointerdown"), { pointerId: 2, button: 0, clientX: 0, clientY: 0 }));
+    expect(raySpy.mock.calls.length).toBe(callsBeforeForeign);
+
+    // Stale lostpointercapture while pointer capture is still active must not cancel the drag.
+    surface.dispatchEvent(Object.assign(new Event("lostpointercapture"), { pointerId: 1 }));
+    expect(gizmo.dragging).toBe(true);
+
+    // Drag across ±π: delta should be +20° (not -340°).
+    surface.dispatchEvent(Object.assign(new Event("pointermove"), { pointerId: 1, clientX: Math.cos(a1), clientY: Math.sin(a1) }));
+    expect(target.rotation.z).toBeCloseTo((20 * Math.PI) / 180, 5);
+
+    // Window blur cancels the active drag cleanly.
+    view.dispatchEvent(new Event("blur"));
+    expect(gizmo.dragging).toBe(false);
+    gizmo.dispose();
+  });
+
+  it("balances ArcballControls focus start/end events on re-entrant focus, disable and disconnect", () => {
+    const camera = { position: vec(0, 0, 5), up: vec(0, 1, 0), lookAt: vi.fn() };
+    const controls = new ArcballControls(camera);
+    const events: string[] = [];
+    controls.addEventListener("start", () => events.push("start"));
+    controls.addEventListener("end", () => events.push("end"));
+
+    controls.focus(vec(2, 0, 0), 1);
+    controls.focus(vec(4, 0, 0), 1);
+    expect(events).toEqual(["start", "end", "start"]);
+
+    controls.enabled = false;
+    expect(events).toEqual(["start", "end", "start", "end"]);
+
+    controls.enabled = true;
+    controls.focus(vec(6, 0, 0), 1);
+    controls.disconnect();
+    expect(events).toEqual(["start", "end", "start", "end", "start", "end"]);
+    controls.dispose();
+  });
+
+  it("frames portal corners accurately under a rotated grandparent and when inheritParentRotation is false (R187-635)", () => {
+    const bl: [number, number, number] = [-1, 0, 0];
+    const br: [number, number, number] = [1, 0, 0];
+    const tl: [number, number, number] = [-1, 2, 0];
+
+    // Rotated grandparent + translated parent (without manual updateWorldTransform).
+    const grand = new SceneNode({ name: "grand" });
+    const parent = new SceneNode({ name: "parent" });
+    const cam = new PerspectiveCamera({ near: 0.1, far: 100 });
+    grand.addChild(parent);
+    parent.addChild(cam);
+    grand.transform.setRotation(0, Math.SQRT1_2, 0, Math.SQRT1_2); // 90 deg Y
+    parent.transform.setPosition(-3, 1, 0); // maps to world (0, 1, 3) under grand's +90 deg Y rotation
+    CameraUtils.frameCorners(cam, bl, br, tl);
+    const m = cam.transform.worldMatrix;
+    // Camera world basis must align with rectangle axes: right=+X, up=+Y, normal=+Z.
+    expect(m[0]).toBeCloseTo(1, 5);
+    expect(m[5]).toBeCloseTo(1, 5);
+    expect(m[10]).toBeCloseTo(1, 5);
+
+    // Gyroscope camera (inheritParentRotation = false) under rotated parent.
+    const gyroCam = new PerspectiveCamera({ near: 0.1, far: 100 });
+    gyroCam.transform.setInheritParentRotation(false);
+    parent.addChild(gyroCam);
+    CameraUtils.frameCorners(gyroCam, bl, br, tl);
+    const gm = gyroCam.transform.worldMatrix;
+    expect(gm[0]).toBeCloseTo(1, 5);
+    expect(gm[5]).toBeCloseTo(1, 5);
+    expect(gm[10]).toBeCloseTo(1, 5);
   });
 });

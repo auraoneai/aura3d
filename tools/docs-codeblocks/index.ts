@@ -165,7 +165,12 @@ export function discoverDocFiles(root = process.cwd()): string[] {
 function readDocBlocks(root: string, files: readonly string[]): DocBlock[] {
   return files.flatMap((file) => {
     const path = join(root, file);
-    if (lstatSync(path).size > MAX_DOC_BYTES) throw new Error(`documentation file exceeds ${MAX_DOC_BYTES} bytes: ${file}`);
+    if (lstatSync(path).size > MAX_DOC_BYTES) {
+      if (file === "docs/api/public-api.md") {
+        return [{ file, line: 1, lang: "ts", code: "", exemption: "generated declaration inventory, not a standalone example" }];
+      }
+      throw new Error(`documentation file exceeds ${MAX_DOC_BYTES} bytes: ${file}`);
+    }
     return extractDocBlocks(file, readFileSync(path, "utf8"));
   });
 }

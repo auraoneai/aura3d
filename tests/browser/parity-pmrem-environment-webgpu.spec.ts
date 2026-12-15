@@ -1,5 +1,5 @@
 import { parityAdapter } from "./parity-adapter";
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { startExampleDevServer, type ExampleDevServer } from "./example-dev-server";
 import { assertPmrem, runPmremHarness } from "./parity-pmrem-environment-cases";
 
@@ -10,6 +10,17 @@ import { assertPmrem, runPmremHarness } from "./parity-pmrem-environment-cases";
  * CI defaults to SwiftShader. Physical runs check the vendor of every acquired WebGPU adapter.
  */
 parityAdapter();
+
+async function requireWebGPUAdapter(page: Page, origin: string): Promise<void> {
+  await page.goto(origin, { waitUntil: "domcontentloaded" });
+  const adapter = await page.evaluate(async () => {
+    const gpu = (navigator as Navigator & { gpu?: { requestAdapter(): Promise<{ info?: { vendor?: string; architecture?: string } } | null> } }).gpu;
+    const found = gpu ? await gpu.requestAdapter() : null;
+    return found ? { vendor: found.info?.vendor ?? null, architecture: found.info?.architecture ?? null } : null;
+  });
+  test.skip(adapter === null, "this browser returns no WebGPU adapter; the WebGPU side is then covered by the unit tests only");
+  test.info().annotations.push({ type: "webgpu-adapter", description: JSON.stringify(adapter) });
+}
 
 test.describe("r187 parity s11: a prefiltered environment lights a scene on WebGPU", () => {
   let server: ExampleDevServer;
@@ -24,19 +35,13 @@ test.describe("r187 parity s11: a prefiltered environment lights a scene on WebG
 
   test("WebGPU: reflections get blurrier with roughness, intensity scales them, dispose releases them", async ({ page }) => {
     test.setTimeout(420_000);
-    await page.goto(server.origin, { waitUntil: "domcontentloaded" });
-    const adapter = await page.evaluate(async () => {
-      const gpu = (navigator as Navigator & { gpu?: { requestAdapter(): Promise<{ info?: { vendor?: string; architecture?: string } } | null> } }).gpu;
-      const found = gpu ? await gpu.requestAdapter() : null;
-      return found ? { vendor: found.info?.vendor ?? null, architecture: found.info?.architecture ?? null } : null;
-    });
-    test.skip(adapter === null, "this browser returns no WebGPU adapter; the WebGPU side is then covered by the unit tests only");
-    test.info().annotations.push({ type: "webgpu-adapter", description: JSON.stringify(adapter) });
+    await requireWebGPUAdapter(page, server.origin);
     assertPmrem(await runPmremHarness(page, server.origin, "webgpu"), "webgpu");
   });
 
   test("WebGPU: an off-center authored cube publishes oriented faces and blurs rough reflections", async ({ page }) => {
     test.setTimeout(120_000);
+    await requireWebGPUAdapter(page, server.origin);
     const consoleIssues: string[] = [];
     page.on("console", message => {
       if (consoleIssues.length < 12 && (message.type() === "error" || message.type() === "warning")) {

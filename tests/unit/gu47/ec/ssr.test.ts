@@ -152,9 +152,10 @@ describe("S3 hit test (CPU mirror of the trace loop)", () => {
     expect(SSR_TRACE_GLSL).not.toContain("travelled = float(i) / float(AURA_SSR_STEPS);");
   });
 
-  it("the shader carries the crossing refinement", () => {
+  it("the shader carries the crossing refinement with sky depth guard", () => {
     expect(SSR_TRACE_GLSL).toContain("if (behind && !prevBehind)");
-    expect(SSR_TRACE_GLSL).toContain("if (-b.z - linearDepthAt(buv) < u_thickness)");
+    expect(SSR_TRACE_GLSL).toContain("float hitSceneZ = linearDepthAt(buv);");
+    expect(SSR_TRACE_GLSL).toContain("if (hitSceneZ < u_far * 0.995 && -b.z - hitSceneZ < u_thickness)");
     expect(SSR_TRACE_GLSL).not.toContain("rayZ - sceneZ < u_thickness");
   });
 });
@@ -193,6 +194,8 @@ describe("S3 GLSL ES 3.00 compile (glslangValidator, when installed)", () => {
   it.runIf(tool !== null).each([
     ["trace", withDefines(SSR_TRACE_GLSL, { AURA_SSR_STEPS: 24 })],
     ["guided trace", withDefines(SSR_TRACE_GLSL, { AURA_SSR_STEPS: 24, AURA_SSR_MATERIAL: 1 })],
+    ["env trace", withDefines(SSR_TRACE_GLSL, { AURA_SSR_STEPS: 24, AURA_SSR_ENV: 1 })],
+    ["guided env trace", withDefines(SSR_TRACE_GLSL, { AURA_SSR_STEPS: 24, AURA_SSR_MATERIAL: 1, AURA_SSR_ENV: 1 })],
     ["trace 32", withDefines(SSR_TRACE_GLSL, { AURA_SSR_STEPS: 32 })],
     ["composite", SSR_COMPOSITE_GLSL]
   ])("%s compiles", (_name, source) => {

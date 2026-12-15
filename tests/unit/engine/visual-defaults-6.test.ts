@@ -24,8 +24,10 @@ import {
   RUNTIME_QUALITY_LADDER,
   RuntimeQualityGovernor,
   clearRuntimeQualityState,
+  compareRuntimeQualityPolicies,
   ensureRuntimeQualityState,
-  type RuntimeQualityRungAllocation
+  type RuntimeQualityRungAllocation,
+  type RuntimeQualitySample
 } from "../../../packages/rendering/src/quality/RuntimeQualityGovernor";
 
 /**
@@ -321,4 +323,74 @@ it("restores the correct effective defaults when canvases share snapshots or swi
   expect(visualDefaultsReport(defaults, b)).toEqual(visualDefaultsReport(defaults, a));
   setVisualDefaults(b, undefined);
   expect(visualDefaultsReport(defaults, b).contentOff).toEqual([]);
+});
+
+describe("WP23: 120-frame p95 policy vs 90-frame trimmed-mean governor comparison", () => {
+  const openLoopSamples = (count: number, msAt: (i: number) => number): RuntimeQualitySample[] => {
+    let nowMs = 0;
+    return Array.from({ length: count }, (_, i) => {
+      const ms = msAt(i);
+      nowMs += ms;
+      return { nowMs, rafDeltaMs: ms, cpuBodyMs: 6 };
+    });
+  };
+
+  it("compares both policies on identical 60 Hz vsync jitter traces", () => {
+    const samples = openLoopSamples(1200, (i) => (i % 12 === 11 ? 33.34 : 16.67));
+    const cmp = compareRuntimeQualityPolicies(samples, { mountTier: "high", targetFrameMs: 16.67, warmupFrames: 0, warmupMs: 0 });
+    // Trimmed-mean 90-frame policy trims the tail and stays at rung 0; 120-frame nearest-rank p95 sees 33.34 > 16.67.
+    expect(cmp.trimmedMean90.finalRung).toBe(0);
+    expect(cmp.trimmedMean90.decisions).toEqual([]);
+    expect(cmp.p95Window120.stepDownCount).toBeGreaterThanOrEqual(1);
+    expect(cmp.p95Window120.stats.windowFrames).toBe(120);
+    expect(cmp.p95Window120.stats.evaluatedWindows).toBeGreaterThan(0);
+  });
+
+  it("achieves >=99% 120-frame within-budget windows after closed-loop relief and recovers in reverse stack order", () => {
+    let nowMs = 0;
+    const closedLoop = {
+      count: 6600,
+      sampleAt(index: number, rung: number): RuntimeQualitySample {
+        if (index === 0) nowMs = 0;
+        // Phase 1 (0..1800): GPU-bound overload (25 ms at rung 0, relieved to 15 ms at rung >= 1)
+        // Phase 2 (1800..6600): thermal recovery / light scene (11 ms < 80% of 16.67 ms = 13.336 ms)
+        const ms = index < 1800 ? (rung === 0 ? 25 : 15) : 11;
+        nowMs += ms;
+        return { nowMs, rafDeltaMs: ms, cpuBodyMs: 5, gpuMs: ms };
+      }
+    };
+
+    const cmp = compareRuntimeQualityPolicies(closedLoop, { mountTier: "high", targetFrameMs: 16.67, warmupFrames: 0, warmupMs: 0 });
+    expect(cmp.trimmedMean90.stepDownCount).toBeGreaterThanOrEqual(1);
+    expect(cmp.trimmedMean90.finalRung).toBe(0);
+    expect(cmp.p95Window120.stepDownCount).toBe(1);
+    expect(cmp.p95Window120.stepUpCount).toBe(1);
+    expect(cmp.p95Window120.finalRung).toBe(0);
+    expect(cmp.p95Window120.decisions.map((d) => d.costCenter)).toEqual(["probeCadence", "probeCadence"]);
+
+    // Long steady-state soak after stabilization: >=99% of 120-frame windows stay within budget.
+    let soakNow = 0;
+    const soak = compareRuntimeQualityPolicies({
+      count: 15000,
+      sampleAt: (index, rung): RuntimeQualitySample => {
+        if (index === 0) soakNow = 0;
+        const ms = rung === 0 ? 22 : 14;
+        soakNow += ms;
+        return { nowMs: soakNow, rafDeltaMs: ms, cpuBodyMs: 4, gpuMs: ms };
+      }
+    }, { mountTier: "high", targetFrameMs: 16.67, warmupFrames: 0, warmupMs: 0 });
+    expect(soak.p95Window120.stats.evaluatedWindows).toBeGreaterThan(400);
+    expect(soak.p95Window120.withinBudgetRatio!).toBeGreaterThanOrEqual(0.99);
+  });
+
+  it("prevents quality oscillation via ceiling lock on repeated overload traces and distinguishes CPU-bound ineffective steps", () => {
+    // CPU-bound constant 21 ms regardless of rung: trimmed-mean reverts as ineffective and halts descent; p95-120 logs all 4 steps.
+    const cpuBound = openLoopSamples(1500, () => 21);
+    const cmp = compareRuntimeQualityPolicies(cpuBound, { mountTier: "high", targetFrameMs: 16.67, warmupFrames: 0, warmupMs: 0 });
+    expect(cmp.trimmedMean90.descentHalted).toBe(true);
+    expect(cmp.trimmedMean90.ineffective.length).toBe(1);
+    expect(cmp.trimmedMean90.finalRung).toBe(0);
+    expect(cmp.p95Window120.finalRung).toBe(4);
+    expect(cmp.p95Window120.decisions.map((d) => d.costCenter)).toEqual(["probeCadence", "particleResolution", "shadowTaps", "renderScale"]);
+  });
 });

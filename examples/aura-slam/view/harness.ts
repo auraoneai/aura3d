@@ -30,6 +30,23 @@ function baseState(venue: string): MatchState {
   } as unknown as MatchState;
 }
 
+async function presentFrame(): Promise<void> {
+  const app = renderer.app;
+  if (!app || app.renderTermination?.()?.state === "disposed") return;
+  if (typeof app.stepAsync === "function") {
+    await app.stepAsync(0);
+  } else {
+    app.step(0);
+  }
+  await new Promise<void>((resolve) => {
+    const timer = setTimeout(resolve, 100);
+    requestAnimationFrame(() => {
+      clearTimeout(timer);
+      resolve();
+    });
+  });
+}
+
 const api = {
   ready: () => renderer.isReady(),
   frames: () => renderer.framesRendered(),
@@ -37,11 +54,13 @@ const api = {
   async show(venue: string, patch: Partial<MatchState> = {}): Promise<void> {
     renderer.setVenue(venue);
     renderer.render({ ...baseState(venue), ...patch } as MatchState, 1 / 60);
+    await presentFrame();
   },
   /** Draw a complete sim state captured from another build (the live page's `getState()`), unchanged. */
   async showState(state: MatchState): Promise<void> {
     renderer.setVenue(state.venue || "hard");
     renderer.render(state, 1 / 60);
+    await presentFrame();
   },
   /** Debug: where a captured state would produce non-finite render inputs. */
   scan(state: MatchState): Record<string, unknown> {

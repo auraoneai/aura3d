@@ -831,14 +831,15 @@ export class Model3MFLoader implements AssetLoader<LoadedModel3MFAsset> {
   }
 
   async load(request: AssetLoadRequest, context: LoadContext): Promise<LoadedModel3MFAsset> {
+    const resolvedUrl = context.resolve(request.url);
     const signal = new LoadContext({ signal: context.signalFor(request.signal) }).signalFor(this.limits.signal);
-    const policy = mergeAssetRequestOptions(context.requestOptionsFor(request.url), request);
+    const policy = mergeAssetRequestOptions(context.requestOptionsFor(resolvedUrl), request);
     const maxArchiveBytes = archiveLimits(this.limits).maxArchiveBytes;
     if (policy.maxBytes !== undefined && (!Number.isSafeInteger(policy.maxBytes) || policy.maxBytes < 0)) throw new RangeError("Asset maxBytes must be a non-negative safe integer");
-    const bytes = await fetchBytes(request.url, signal, (progress) => request.onProgress?.({ url: request.url, phase: "document", loadedBytes: progress.loaded, ...(progress.total !== undefined ? { totalBytes: progress.total } : {}) }), {
+    const bytes = await fetchBytes(resolvedUrl, signal, (progress) => request.onProgress?.({ url: resolvedUrl, phase: "document", loadedBytes: progress.loaded, ...(progress.total !== undefined ? { totalBytes: progress.total } : {}) }), {
       ...policy, maxBytes: Math.min(policy.maxBytes ?? maxArchiveBytes, maxArchiveBytes)
     });
-    context.throwIfAborted(request.url);
+    context.throwIfAborted(resolvedUrl);
     if (signal?.aborted) throw signal.reason ?? new DOMException("Asset load aborted", "AbortError");
     const parsed = await parseModel3MF(new Uint8Array(bytes), { ...this.limits, signal });
     if (signal?.aborted) throw signal.reason ?? new DOMException("Asset load aborted", "AbortError");

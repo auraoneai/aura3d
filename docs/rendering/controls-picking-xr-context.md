@@ -48,8 +48,63 @@ The retained WebXR route starts injected `immersive-vr`, `immersive-ar`, and
 trigger/squeeze interactions, three AR hit tests, reference spaces, and session
 lifecycle. The evidence explicitly records `realDeviceClaimed: false`.
 
-No physical headset, controller, browser XR compositor, native XR renderer, or
-hardware presentation path was used. Physical-device WebXR remains unproven.
+The WP16 XR surface on `@aura3d/engine` (`app.xr`, `xr.button`, `xr.inputRig`,
+`xr.planes`, `xr.estimatedLight`, `xr.layers`, `xr.readDepthMeters`,
+`xr.depthOcclusion`) and `@aura3d/input` (`WebXRSessionController`) covers:
+
+- Physical stereo eye targets (`webgl-stereo`, `OVR_multiview2` `webgl-multiview`,
+  and opt-in `webgpu` `XRGPUBinding`), asymmetric eye frusta, per-eye layer masks,
+  explicit clip range (`setClipRange`), and authored camera restoration on exit.
+- All five WebXR reference spaces (`viewer`, `local`, `local-floor`,
+  `bounded-floor`, `unbounded`) without silent downgrades, plus reference-space
+  `reset`, `visibilitychange`, denied capability reporting, and device-loss cleanup.
+- Controller and 25-joint hand models (generic, profile GLB with button/axis
+  responses, sphere/primitive/skinned hands), pinch hysteresis + hand pointers,
+  haptics (`app.xr.pulse`), AR hit tests/anchors, concave `xr.planes` triangulation,
+  calibrated CPU/GPU depth occlusion, `xr.estimatedLight` (SH9 + reflection probe),
+  and quad/cylinder/equirect/cube composition layers with scene fallbacks.
+
+Browser specs (`tests/browser/xr-stereo-presentation.spec.ts`,
+`tests/browser/xr-gl-multiview.spec.ts`, `tests/browser/xr-depth-occlusion.spec.ts`,
+`tests/browser/parity-xr-input-rig.spec.ts`) and unit suites
+(`tests/unit/parity/xr*.test.ts`, `tests/unit/agent-api/native-xr-frame-loop.test.ts`,
+`tests/unit/input/*xr*.test.ts`) verify real WebGL2 rendering and session state
+using simulated or injected sessions (`realDeviceClaimed: false`).
+
+No physical headset, optical controller/hand tracking, hardware haptic actuator,
+browser XR compositor, or hardware AR passthrough run has been recorded.
+Physical-device WebXR remains unproven (`xr` stays `experimental` until the
+hardware checklist in `docs/controls/webxr-real-device-gap-checklist.md` passes).
+
+### World-space XR text panels (`R187-754`, excluded from XR parity count)
+
+`three/addons/webxr/Text2D.js` is excluded from XR runtime counting because
+Aura3D already provides world-space canvas textures. Author a two-sided XR panel
+with `texture.canvas` and `primitives.plane`:
+
+```ts
+import { material, primitives, texture } from "@aura3d/engine";
+
+const label = texture.canvas({
+  width: 512,
+  height: 128,
+  draw(ctx, width, height) {
+    ctx.fillStyle = "#111827";
+    ctx.fillRect(0, 0, width, height);
+    ctx.fillStyle = "#f8fafc";
+    ctx.font = "600 44px sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("Ready", width / 2, height / 2);
+  }
+});
+
+const panel = primitives.plane({
+  width: 0.6,
+  height: 0.15,
+  material: material.unlit({ map: label, doubleSided: true })
+});
+```
 
 ## Context loss and scene restoration
 

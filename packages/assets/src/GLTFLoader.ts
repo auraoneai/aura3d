@@ -1166,6 +1166,7 @@ export class GLTFLoader implements AssetLoader<GLTFAsset> {
   }
 
   async load(request: AssetLoadRequest, context: LoadContext): Promise<GLTFAsset> {
+    const prefetchedBytes = consumePrefetchedGLTFDocument(context, request.url);
     context.throwIfAborted(request.url);
     const requestOptions = mergeAssetRequestOptions(context.requestOptionsFor(request.url), request);
     const signal = context.signalFor(request.signal);
@@ -1177,7 +1178,7 @@ export class GLTFLoader implements AssetLoader<GLTFAsset> {
     const baseUrl = /^(?:data|blob):/i.test(documentUrl) ? "" : new URL(".", documentUrl).toString();
     const dependencyContext = new LoadContext({ ...requestOptions, documentUrl, baseUrl, signal });
     const registrations = this.plugins.snapshot();
-    const document = await loadDocument(effectiveRequest);
+    const document = await loadDocument(effectiveRequest, prefetchedBytes);
     const json = document.json;
     if (json.asset?.version && !json.asset.version.startsWith("2.")) {
       throw new Error(`Unsupported glTF version: ${json.asset.version}`);
@@ -4433,13 +4434,35 @@ export async function fetchGltfBytesShared(
   });
 }
 
-async function loadDocument(request: AssetLoadRequest): Promise<GLTFDocument> {
-  const bytes = request.url.startsWith("data:")
-    ? decodeDataUri(request.url)
-    : await fetchGltfBytesShared(request.url, "document", request, (status) => `glTF request failed with ${status}`);
-  if (request.url.startsWith("data:")) {
+const prefetchedGLTFDocuments = new WeakMap<LoadContext, { readonly url: string; readonly bytes: ArrayBuffer }>();
+
+/** @internal Single-use handoff for already-fetched, policy-verified document bytes. */
+export function attachPrefetchedGLTFDocument(context: LoadContext, url: string, bytes: ArrayBuffer): () => void {
+  const entry = { url, bytes };
+  prefetchedGLTFDocuments.set(context, entry);
+  return () => {
+    if (prefetchedGLTFDocuments.get(context) === entry) prefetchedGLTFDocuments.delete(context);
+  };
+}
+
+function consumePrefetchedGLTFDocument(context: LoadContext, url: string): ArrayBuffer | undefined {
+  const entry = prefetchedGLTFDocuments.get(context);
+  if (!entry) return undefined;
+  prefetchedGLTFDocuments.delete(context);
+  return entry.url === url ? entry.bytes : undefined;
+}
+
+async function loadDocument(request: AssetLoadRequest, prefetchedBytes?: ArrayBuffer): Promise<GLTFDocument> {
+  const bytes = prefetchedBytes !== undefined
+    ? prefetchedBytes
+    : request.url.startsWith("data:")
+      ? decodeDataUri(request.url)
+      : await fetchGltfBytesShared(request.url, "document", request, (status) => `glTF request failed with ${status}`);
+  if (prefetchedBytes === undefined && request.url.startsWith("data:")) {
     if (request.maxBytes !== undefined && bytes.byteLength > request.maxBytes) throw new Error(`glTF document exceeds maxBytes (${request.maxBytes})`);
     await verifyAssetBytes(bytes, request.integrity, request.url);
+  } else if (prefetchedBytes !== undefined && request.maxBytes !== undefined && bytes.byteLength > request.maxBytes) {
+    throw new Error(`glTF document exceeds maxBytes (${request.maxBytes})`);
   }
   if (request.signal?.aborted) throw request.signal.reason ?? new DOMException("Asset load aborted", "AbortError");
   const binary = bytes.byteLength >= 4 && new DataView(bytes).getUint32(0, true) === 0x46546c67;

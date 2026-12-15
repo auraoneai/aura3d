@@ -158,6 +158,7 @@ const game = createGame({
     haptics: { ms: 12 }
   },
   sound: {
+    request: { credentials: "omit" },
     cues: {
       cast: { id: "tb-cast", asset: { url: sfxUrl("whoosh.swing-light.00") }, volume: 0.42 },
       splash: { id: "tb-splash", asset: { url: sfxUrl("whoosh.pass-by-small.00") }, volume: 0.32 },

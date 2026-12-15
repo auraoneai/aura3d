@@ -150,6 +150,7 @@ export class WebGL2ContextLifecycle {
   private forgetContextState(): void {
     this.externalFramebuffer = this.externalSize = this.persistentViewportRect = null;
     this.contextAttributes = null;
+    this.defaultStencilDirty = false;
     this.host.stateCache.invalidate();
   }
 
@@ -371,6 +372,14 @@ export class WebGL2ContextLifecycle {
   private clearColorValue?: readonly [number, number, number, number];
   private clearDepthValue?: number;
   private clearStencilValue?: number;
+  /** Default canvas stencil starts zeroed; skip redundant STENCIL_BUFFER_BIT clears until stencil is used. */
+  private defaultStencilDirty = false;
+
+  markStencilDirty(): void {
+    if (this.host.activeRenderTarget === null && this.externalFramebuffer === null) {
+      this.defaultStencilDirty = true;
+    }
+  }
 
   private setClearStencil(): void {
     if (this.clearStencilValue === 0) return;
@@ -396,13 +405,15 @@ export class WebGL2ContextLifecycle {
       this.host.stateCache.colorMask(true, true, true, true, () => gl.colorMask(true, true, true, true));
       if (!clearIntegerColorAttachments(gl, this.host.activeRenderTarget, color)) bits |= gl.COLOR_BUFFER_BIT;
     }
-    if (ops?.stencil !== "load" && this.hasStencilAttachment()) {
+    const isDefaultCanvas = this.host.activeRenderTarget === null && this.externalFramebuffer === null;
+    if (ops?.stencil !== "load" && this.hasStencilAttachment() && (!isDefaultCanvas || ops?.stencil === "clear" || this.defaultStencilDirty)) {
       // A prior draw may have disabled some or all stencil writes. Clear must
       // reset every bit, including on externally supplied framebuffers; the
       // cache ensures the next draw restores its mask.
       this.host.stateCache.stencilMask(0xffffffff, () => gl.stencilMask(0xffffffff));
       this.setClearStencil();
       bits |= gl.STENCIL_BUFFER_BIT;
+      if (isDefaultCanvas && !this.scissorTestOn) this.defaultStencilDirty = false;
     }
     if (bits) gl.clear(bits);
     if (this.host.activeRenderTarget?.sampleCount && this.host.activeRenderTarget.sampleCount > 1) this.host.activeRenderTarget.needsResolve = true;
@@ -415,7 +426,7 @@ export class WebGL2ContextLifecycle {
   }
 
   /** Frames after creation/restore in which the `sampled` mode reads the error every frame. */
-  static readonly ERROR_WARMUP_FRAMES = 30;
+  static readonly ERROR_WARMUP_FRAMES = 3;
   /** After warm-up, `sampled` mode reads the error on every Nth frame. */
   static readonly ERROR_SAMPLE_INTERVAL = 60;
   private framesEnded = 0;

@@ -222,6 +222,7 @@ const bankShotGame = createGame({
     }
   },
   sound: {
+    request: { credentials: "omit" },
     cues: {
       // ElevenLabs-made samples (audio/elevenlabs.spec.json, assets/packs/bank-shot). Ball and cushion
       // contacts fire many times a shot, so they have numbered variants picked at random.

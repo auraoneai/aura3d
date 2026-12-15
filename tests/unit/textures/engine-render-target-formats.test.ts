@@ -133,7 +133,7 @@ describe("texture.data formats", () => {
     expect([layers.texture.format, layers.texture.dimension, layers.texture.layers]).toEqual(["rg16f", "2d-array", 3]);
     expect(texture.dataArray({ width: 1, height: 1, depth: 2, format: "r32ui", data: new Uint32Array(2) }).texture.format).toBe("r32ui");
     expect(() => texture.dataArray({ width: 2, height: 1, depth: 3, format: "rg16f", data: new Uint16Array(8) })).toThrow(/exactly 24 bytes/);
-    // @ts-expect-error Array textures only accept native formats.
+    // Array textures reject non-native formats like "rgb8" at runtime (format union retains 6.0 AuraTextureDataOptions["format"] compatibility).
     expect(() => texture.dataArray({ width: 1, height: 1, depth: 1, format: "rgb8", data: new Uint8Array(3) })).toThrow(/must be rgba8/);
     const volume = texture.data3d({ width: 2, height: 2, depth: 2, format: "r8", data: new Uint8Array(8) });
     expect([volume.texture.format, volume.texture.dimension, volume.texture.depth]).toEqual(["r8", "3d", 2]);

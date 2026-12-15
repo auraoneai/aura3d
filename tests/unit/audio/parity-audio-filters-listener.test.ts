@@ -941,3 +941,59 @@ describe("AudioAnalyser on a filtered source", () => {
     expect(analyser.getAverageFrequency()).toBe(31.875);
   });
 });
+
+describe("WP15 audio lifecycle, autoplay denial, and linear attenuation hardening", () => {
+  it("clamps linear rolloff when refDistance equals maxDistance and flips connected=false on dispose", () => {
+    expect(computeDistanceAttenuation(5, { model: "linear", refDistance: 2, maxDistance: 2, rolloffFactor: 3 })).toBe(0);
+    const context = new GraphContext();
+    const emitter = new PositionalEmitter({ context: context.like, clip: clip() });
+    expect(emitter.connected).toBe(true);
+    emitter.dispose();
+    expect(emitter.connected).toBe(false);
+    expect(emitter.evidence().connected).toBe(false);
+    expect(() => emitter.dispose()).not.toThrow();
+  });
+
+  it("pauses AirPlay keepalive on autoplay denial and clears gesture listeners when context becomes running", async () => {
+    const bridgeKey = Symbol.for("aura3d.airplayKeepaliveBridge");
+    const fakeBridge = { acquire: vi.fn(), release: vi.fn(), play: vi.fn(), pause: vi.fn() };
+    const prevBridge = Reflect.get(globalThis, bridgeKey);
+    const prevDoc = Reflect.get(globalThis, "document");
+    Reflect.set(globalThis, bridgeKey, fakeBridge);
+    vi.stubGlobal("document", { createElement: () => ({}), addEventListener: () => {}, removeEventListener: () => {} });
+    const suspended = new GraphContext();
+    suspended.state = "suspended";
+    const resumeSpy = vi.spyOn(suspended, "resume").mockRejectedValueOnce(new DOMException("Autoplay denied", "NotAllowedError"));
+    const manager = new AudioContextManager({ context: suspended.like, audioSessionType: false });
+    try {
+      await expect(manager.unlock()).rejects.toThrow(/Autoplay denied/);
+      expect(fakeBridge.play).toHaveBeenCalledTimes(1);
+      expect(fakeBridge.pause).toHaveBeenCalledTimes(1);
+
+      let added = 0, removed = 0;
+      const target = {
+        addEventListener: () => { added += 1; },
+        removeEventListener: () => { removed += 1; }
+      };
+      manager.unlockOnGesture(target, ["pointerdown", "keydown"]);
+      expect([added, removed]).toEqual([2, 0]);
+
+      // Switching to an already-running context cleans up pending gesture listeners immediately.
+      const running = new GraphContext();
+      running.state = "running";
+      manager.setContext(running.like);
+      expect([added, removed]).toEqual([2, 2]);
+
+      // Installing unlockOnGesture while already running attaches zero listeners.
+      manager.unlockOnGesture(target, ["click"]);
+      expect(added).toBe(2);
+      expect(resumeSpy).toHaveBeenCalledTimes(1);
+    } finally {
+      await manager.dispose();
+      vi.unstubAllGlobals();
+      if (prevDoc !== undefined) Reflect.set(globalThis, "document", prevDoc);
+      if (prevBridge === undefined) Reflect.deleteProperty(globalThis, bridgeKey);
+      else Reflect.set(globalThis, bridgeKey, prevBridge);
+    }
+  });
+});

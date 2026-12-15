@@ -129,13 +129,13 @@ export function createXREstimatedLight(options: AuraXREstimatedLightOptions = {}
 /** Drive an estimated light from a runtime: estimate on each pose, restore on reset, hidden visibility and session end. */
 export function attachXREstimatedLight(runtime: AuraXRRuntime, options: AuraXREstimatedLightOptions = {}): AuraXREstimatedLight {
   const light = createXREstimatedLight(options);
-  let posed: unknown = null;
+  let poseTime: number | undefined;
   const removers = [
-    runtime.on("pose", (event) => { if (event) { posed = event.sample; light.update(event.sample.light, event.reflectionCubeMap); } }),
-    runtime.on("frame", ({ sample }) => { if (!posed) light.update(sample.light); posed = null; }),
-    runtime.on("reset", () => light.restore()),
-    runtime.on("sessionend", () => light.restore()),
-    runtime.on("visibilitychange", ({ visibilityState }) => { if (visibilityState === "hidden") light.restore(); })
+    runtime.on("pose", (event) => { if (event) { poseTime = event.time; light.update(event.sample.light, event.reflectionCubeMap); } }),
+    runtime.on("frame", ({ sample, time }) => { if (time !== poseTime) light.update(sample.light); poseTime = undefined; }),
+    runtime.on("reset", () => { poseTime = undefined; light.restore(); }),
+    runtime.on("sessionend", () => { poseTime = undefined; light.restore(); }),
+    runtime.on("visibilitychange", ({ visibilityState }) => { if (visibilityState === "hidden") { poseTime = undefined; light.restore(); } })
   ];
   return {
     get estimating() { return light.estimating; },

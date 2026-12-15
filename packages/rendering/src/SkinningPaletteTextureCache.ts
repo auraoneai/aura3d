@@ -55,16 +55,24 @@ interface MutablePaletteEntry {
   stationary: boolean;
   /** Set once the first upload's matrices passed the finite scan (T0.10). */
   finiteValidated: boolean;
+  /** Device generations for which both current and previous textures have been eagerly primed on the GPU. */
+  primedDeviceGenerations: WeakMap<RenderDevice, number>;
 }
 
 export class SkinningPaletteTextureCache implements SkinningPaletteTextureCacheLike {
   private readonly entries = new Map<object, MutablePaletteEntry>();
   private readonly keysUsedLastFrame = new Set<object>();
+  private activeDevice: RenderDevice | null = null;
   private frameId = 0;
   private createdThisFrame = 0;
 
   /** Advance the frame counter; rotates the keys touched last frame into `previous`. */
-  beginFrame(): void {
+  beginFrame(device?: RenderDevice): void {
+    if (device !== undefined) {
+      this.activeDevice = device;
+    } else if (this.activeDevice?.disposed) {
+      this.activeDevice = null;
+    }
     this.frameId += 1;
     this.createdThisFrame = 0;
     for (const key of this.keysUsedLastFrame) {
@@ -86,6 +94,22 @@ export class SkinningPaletteTextureCache implements SkinningPaletteTextureCacheL
   }
 
   /**
+   * Eagerly uploads both `current` and `previous` palette textures on `device`
+   * once per device generation so an initially stationary actor does not
+   * allocate its second GPU texture lazily on its first frame of motion.
+   */
+  prime(key: object, device: RenderDevice | undefined = this.activeDevice ?? undefined): void {
+    if (!device || device.disposed || device.contextLost || typeof device.prepareTexture !== "function") return;
+    const entry = this.entries.get(key);
+    if (!entry || entry.current.disposed || entry.previous.disposed) return;
+    const generation = device.generation ?? 0;
+    if (entry.primedDeviceGenerations.get(device) === generation) return;
+    device.prepareTexture(entry.current);
+    device.prepareTexture(entry.previous);
+    entry.primedDeviceGenerations.set(device, generation);
+  }
+
+  /**
    * Producers that never stamp a `paletteKey` (glTF loader rest palette before
    * any clip apply, `SkinnedMesh.setSkinning`) key on their binding object. No
    * dispose path releases those, and `setSkinning` allocates a fresh binding per
@@ -100,10 +124,9 @@ export class SkinningPaletteTextureCache implements SkinningPaletteTextureCacheL
 
   /**
    * C-18 `acquire`: returns the key's texture pair, creating both on first use.
-   * The device is unused — palette textures upload lazily through the texture
-   * binding (`WebGL2TextureRegistry.getTextureHandle` honours `revision`).
    */
-  acquire(_device: RenderDevice, key: object, jointCount: number): { readonly current: Texture; readonly previous: Texture } {
+  acquire(device: RenderDevice, key: object, jointCount: number): { readonly current: Texture; readonly previous: Texture } {
+    if (device && !device.disposed) this.activeDevice = device;
     const entry = this.entry(key, jointCount);
     this.keysUsedLastFrame.add(key);
     return { current: entry.current, previous: entry.previous };
@@ -125,13 +148,14 @@ export class SkinningPaletteTextureCache implements SkinningPaletteTextureCacheL
   }
 
   /** C-18 `upload`: writes `matrices` into the persistent buffer and bumps the texture revision. */
-  upload(key: object, matrices: Float32Array): void {
+  upload(key: object, matrices: Float32Array, device?: RenderDevice): void {
     const entry = this.entries.get(key);
     if (!entry) {
       throw new Error(`SKINNING_PALETTE_UPLOAD_BEFORE_ACQUIRE:${String(key)}`);
     }
     this.keysUsedLastFrame.add(key);
     if (entry.uploadedFrame === this.frameId) {
+      this.prime(key, device);
       return; // at most one palette upload per key per frame (§9.2)
     }
     if (matrices.length > entry.currentData.length) {
@@ -148,6 +172,7 @@ export class SkinningPaletteTextureCache implements SkinningPaletteTextureCacheL
         this.swap(key);
         entry.stationary = true;
         entry.uploadedFrame = this.frameId;
+        this.prime(key, device);
         return;
       }
     }
@@ -162,6 +187,7 @@ export class SkinningPaletteTextureCache implements SkinningPaletteTextureCacheL
       entry.previous.update(entry.previousData);
     }
     entry.uploadedFrame = this.frameId;
+    this.prime(key, device);
   }
 
   /** C-18 `swap`: current becomes previous. Called by the actor extension once per presented frame. */
@@ -286,7 +312,8 @@ export class SkinningPaletteTextureCache implements SkinningPaletteTextureCacheL
       zeroJointUniforms: new Float32Array(96 * 16),
       uploadedFrame: -1,
       stationary: false,
-      finiteValidated: false
+      finiteValidated: false,
+      primedDeviceGenerations: new WeakMap()
     };
   }
 }

@@ -29,7 +29,7 @@ import { contactShadowKeyWarning } from "./contactShadowKey.js";
 import { applyModelTintBridge } from "./modelMaterials.js";
 import { createProductionRuntimePrimitiveEntries, observePrimitiveMaterial, primitiveMaterialAppliedRevision, upgradeProductionEnvironmentHdri } from "./primitives.js";
 import { qrPrimitiveGeometryOptions } from "./geometry.js";
-import { assertFramePivotSupported, createProductionRuntimeRendererInput, frameUsesLegacyModelMatrix, inheritBuiltinGlyphFrame, releaseBuiltinGlyphFrameOwner, retainBuiltinGlyphFrame, rootRenderSourceForFrame, setPrd01ModelMatrixCache } from "./renderInput.js";
+import { assertFramePivotSupported, createProductionRuntimeRendererInput, frameUsesLegacyModelMatrix, inheritBuiltinGlyphFrame, releaseBuiltinGlyphFrameOwner, retainBuiltinGlyphFrame, rootRenderSourceForFrame, setPrd01ModelMatrixCache, withFrameCameraMemo } from "./renderInput.js";
 import { isHtmlCanvas } from "./labels.js";
 import { createBuiltinGlyphAtlasScope, isBuiltinGlyphResource, retireBuiltinGlyphResource, type BuiltinGlyphAtlasScope } from "./BuiltinGlyphAtlas.js";
 import { rootSdfFontAtlas } from "../nodes/text3d.js";
@@ -53,6 +53,7 @@ import { camera } from "../nodes/camera.js";
 import { geometry } from "../nodes/geometry.js";
 import { material } from "../nodes/material.js";
 import { asRuntimeCompiled, compileScene, compilerSlot, updateCompiledScene } from "../../contracts/compiler.js";
+import { ensureOptionalLanesForScene } from "../../lanes/optionalLoader.js";
 import { inheritCompiledBatchFrame, retainCompiledBatchFrame, type MountSceneCompileContext } from "./compileScene.js";
 import { createDegradationSink } from "./degradation.js";
 import type { QrFlags } from "@aura3d/rendering/contracts";
@@ -72,7 +73,7 @@ import type { TypedGLBActorOptions } from "../../production-runtime/TypedGLBActo
 import type { ProjectedSpotResource as RendererProjectedSpotResource } from "@aura3d/rendering";
 import { disposePrd02Probes, prd02BeforeFrame, prd02BeforeFrameAsync, withPrd02ProbeFrameLock, type Prd02ProbeCaptureRenderer } from "@aura3d/rendering";
 import { postV2ModulesReady, rendererQrFlags, setDirectMultiscatterModel, setDirectOutputTone, setNeutralToneCurve, setRendererQrFlags } from "@aura3d/rendering";
-import { isPlainDefaultOutput, usesKhronosNeutral } from "../looks/plainLook.js";
+import { isPlainDefaultOutput, recordPlainLookHdrSupport, usesKhronosNeutral } from "../looks/plainLook.js";
 import { assertPrd07RendererLeaseAvailable, assertPrd07RendererOperation, beginPrd07RendererOperation, bindPrd07RendererAuthority,
   endPrd07RendererOperation, withBorrowedPrd07RendererOperation, withPrd07RendererCanvasLock,
   type Prd07RendererOperation } from "@aura3d/rendering";
@@ -629,10 +630,24 @@ export async function createProductionRuntimeSceneRenderer(
   // 5.7.0: the canvas is multisampled only on routes that draw the scene straight into it (direct, legacy LDR). On the HDR
   // route the scene's MSAA lives on the HDR target and the canvas only receives full-screen passes (see renderPath.ts).
   const canvasAntialias = resolveCanvasAntialias(canvas, flags);
+  const sceneNeedsTemporalHistory = flattened.some((node) =>
+    (node.kind === "effect" && (node.effect === "motion-blur" || (node.effect === "anti-alias" && node.mode !== "fxaa")))
+    || (node as { readonly kind?: string }).kind === "look"
+  );
+  const sceneNeedsLegacyShaderLibrary = !qrCoreGeneratorOn(flags)
+    || flattened.some((node) => {
+      if (node.kind === "line" || node.kind === "sprite" || node.kind === "points") return true;
+      const mat = (node as { readonly material?: { readonly custom?: unknown; readonly primitiveGraph?: unknown } }).material;
+      return Boolean(mat?.custom || mat?.primitiveGraph);
+    });
   const { renderer: productionRenderer, selection: backendSelection } = await selectProductionRenderer({
     canvas,
     width: canvas.width,
     height: canvas.height,
+    [Symbol.for("@aura3d/rendering/factory-hints/v1")]: {
+      lazyTemporalHistory: !sceneNeedsTemporalHistory && (isDirectRenderPath(canvas) || !flattened.some((n) => n.kind === "effect")),
+      lazyLegacyShaderLibrary: !sceneNeedsLegacyShaderLibrary
+    },
     drawingPath: resolveDrawingPathOptions(rendererOptions),
     ...(textureBudgetPolicy !== undefined ? { textureBudgetPolicy } : {}),
     ...(mountContext?.lighting?.clustered ? { clusteredLighting: mountContext.lighting.clustered } : {}),
@@ -687,7 +702,10 @@ export async function createProductionRuntimeSceneRenderer(
   // The context, and the antialias attribute it was requested with, outlives this mount (WebGL2 only: a WebGPU canvas has no
   // canvas MSAA and can never hand out a WebGL2 context). A platform without MSAA records the request, not its absence, so it
   // keeps the routes it had.
-  if (backendSelection.active === "webgl2") recordCanvasContextMsaa(canvas, rendererOptions?.context?.getContextAttributes()?.antialias ?? canvasAntialias);
+  if (backendSelection.active === "webgl2") {
+    recordCanvasContextMsaa(canvas, rendererOptions?.context?.getContextAttributes()?.antialias ?? canvasAntialias);
+    recordPlainLookHdrSupport(Boolean(productionRenderer.device.info.capabilities?.includes("hdr-render-targets")));
+  }
   // N3 plain look path (no authored look or output): direct specular's multiple-scattering lobe takes the Kulla-Conty
   // colour, so rough dielectrics under a lone directional light are not lifted toward white. Every other app keeps the
   // single-mean-Fresnel lobe it always had.
@@ -776,8 +794,20 @@ export async function createProductionRuntimeSceneRenderer(
         }
       }
     });
+    const rendererPerfControl = (productionRenderer as unknown as Record<symbol, {
+      setLazyFrameInspection(enabled: boolean): void;
+      withLightweightFrameDiagnostics<T>(fn: () => T): T;
+      withLightweightFrameDiagnosticsAsync<T>(fn: () => Promise<T>): Promise<T>;
+      hydrateLatestDiagnostics(): RenderDeviceDiagnostics;
+    } | undefined>)[Symbol.for("@aura3d/rendering/perf-control/v1")];
+    rendererPerfControl?.setLazyFrameInspection(true);
     let latestDeviceDiagnostics: RenderDeviceDiagnostics = productionRenderer.getDiagnostics();
-    let latestFeatures: readonly ProductionRendererFeature[] = rendererFeatureReport(productionRenderer);
+    let latestDeviceDiagnosticsHydrated = true;
+    let latestFeatureInput: {
+      readonly metadata: ProductionRendererInput["metadata"];
+      readonly transmissionBackdropCapture?: ProductionRendererInput["transmissionBackdropCapture"];
+    } | undefined;
+    let latestFeatures: readonly ProductionRendererFeature[] | undefined;
     // M2 streaming distances measure against the live camera eye; refreshed
     // every render so residency follows the camera instead of mount intent.
     let latestCameraEye: AuraVec3 = resolveCameraFrame(snapshot, snapshot.camera, 0, runtimeNodes).eye;
@@ -796,13 +826,18 @@ export async function createProductionRuntimeSceneRenderer(
     const nativeTextureSize = productionRenderer.device.kind === "webgpu"
       ? (productionRenderer.device as { readonly nativeGpuDevice?: { readonly limits?: Readonly<Record<string, number>> } }).nativeGpuDevice?.limits?.maxTextureDimension2D
       : undefined;
+    const probedWebGLMaxTextureSize = productionRenderer.device.kind === "webgl2"
+      ? (productionRenderer.device as { readonly probedMaxTextureSize?: number }).probedMaxTextureSize
+      : undefined;
     const textureSizeLimit = productionRenderer.device.kind === "webgl2"
-      ? htmlCanvas ? webGL2MaxTextureSize(htmlCanvas) : (() => {
-          // OffscreenCanvas supports the same WebGL2 query, but does not have
-          // the HTML element type expected by the existing DOM helper.
-          const gl = webGL2Context(canvas);
-          return Number(gl?.getParameter(gl.MAX_TEXTURE_SIZE) ?? 4096);
-        })()
+      ? (typeof probedWebGLMaxTextureSize === "number" && Number.isSafeInteger(probedWebGLMaxTextureSize) && probedWebGLMaxTextureSize > 0
+          ? probedWebGLMaxTextureSize
+          : htmlCanvas ? webGL2MaxTextureSize(htmlCanvas) : (() => {
+              // OffscreenCanvas supports the same WebGL2 query, but does not have
+              // the HTML element type expected by the existing DOM helper.
+              const gl = webGL2Context(canvas);
+              return Number(gl?.getParameter(gl.MAX_TEXTURE_SIZE) ?? 4096);
+            })())
       : typeof nativeTextureSize === "number" && Number.isSafeInteger(nativeTextureSize) && nativeTextureSize > 0 ? nativeTextureSize : 4096;
     const configuredTextureSize = mountContext?.assetOptions?.maxTextureSize;
     const nativeTextureSizeLimit = configuredTextureSize === undefined ? textureSizeLimit : Math.min(textureSizeLimit, configuredTextureSize);
@@ -812,11 +847,15 @@ export async function createProductionRuntimeSceneRenderer(
     let glyphDeviceLimit: number | undefined;
     if (productionRenderer.device.kind === "webgpu") glyphDeviceLimit = nativeTextureSize;
     else if (productionRenderer.device.kind === "webgl2") {
-      try {
-        const gl = webGL2Context(canvas);
-        const reported = gl?.getParameter(gl.MAX_TEXTURE_SIZE);
-        if (typeof reported === "number") glyphDeviceLimit = reported;
-      } catch { /* No verified limit: keep the ordinary text path. */ }
+      if (typeof probedWebGLMaxTextureSize === "number" && Number.isSafeInteger(probedWebGLMaxTextureSize)) {
+        glyphDeviceLimit = probedWebGLMaxTextureSize;
+      } else {
+        try {
+          const gl = webGL2Context(canvas);
+          const reported = gl?.getParameter(gl.MAX_TEXTURE_SIZE);
+          if (typeof reported === "number") glyphDeviceLimit = reported;
+        } catch { /* No verified limit: keep the ordinary text path. */ }
+      }
     }
     const glyphAtlasAdmitted = Number.isSafeInteger(glyphDeviceLimit) && glyphDeviceLimit! >= 512 &&
       (configuredTextureSize === undefined || configuredTextureSize >= 512) &&
@@ -1046,7 +1085,8 @@ export async function createProductionRuntimeSceneRenderer(
     if (flattened.some((node) => node.kind === "environment" && node.environment === "hdri" && (node.texture as { kind?: string } | undefined)?.kind !== "aura-asset-ref")) {
       hdriWarnings.add("hdri environment has no texture asset ref; studio procedural fallback retained");
     }
-    if (productionEnvironment.hdriUrl) {
+    const startLegacyHdriUpgrade = (): void => {
+      if (!productionEnvironment.hdriUrl) return;
       const hdriUrl = productionEnvironment.hdriUrl;
       const hdriReflectionUrl = productionEnvironment.hdriReflectionUrl;
       const hdriIntensity = productionEnvironment.intensity;
@@ -1075,7 +1115,7 @@ export async function createProductionRuntimeSceneRenderer(
           hdriWarnings.add(`HDRI upgrade failed for ${hdriUrl} (${error instanceof Error ? error.message : String(error)}); studio procedural fallback retained`);
           hdriWarnings.add(reportLookHdriMissing(hdriUrl, error instanceof Error ? error.message : String(error)).message);
         });
-    }
+    };
     // GU47 E-B handoff: an explicit app quality tier caps the local shadow
     // casters (low 0 / medium 1 / high 2 / ultra 4); auto/unset keeps the
     // shadow config's own resolution (medium on a coarse pointer, else high).
@@ -1143,6 +1183,12 @@ export async function createProductionRuntimeSceneRenderer(
       ...(projectedSpotMaxDimension === undefined ? {} : { projectedSpotMaxDimension }),
       onProjectedSpotResourceReady: notifyCommittedResource,
       onEnvironmentProbeReady: notifyCommittedResource,
+      onEnvironmentHdriMissing: (url, reason) => {
+        if (mountAbort.signal.aborted || disposed) return;
+        hdriState.status = "fallback";
+        hdriWarnings.add(`HDRI upgrade failed for ${url} (${reason}); studio procedural fallback retained`);
+        hdriWarnings.add(reportLookHdriMissing(url, reason).message);
+      },
       canvas,
       environmentLighting: (liveSnapshot) => {
         // LIGHT-07: the knob was computed from the mount snapshot. When runtime adds or removes change the
@@ -1176,12 +1222,17 @@ export async function createProductionRuntimeSceneRenderer(
       (requestedOutput?.toneMapping === "custom" || (outputPolicy.alphaMode !== "opaque" && flags.on("A3D_QR_POST")))
       ? postV2ModulesReady().catch(() => undefined)
       : undefined;
+    await ensureOptionalLanesForScene(snapshot.nodes);
     const compiledScene = await compileScene(snapshot, sceneCompileCtx);
     if (outputPostModules) await outputPostModules;
     markTiming("a3d:mount:compile-scene:resolved");
     const compiled = asRuntimeCompiled(compiledScene);
     activeCompiled = compiled;
     mountCompiled = compiled;
+    // Under A3D_QR_COMPILER + A3D_QR_LIGHTING, the PRD-02 probe binder owns
+    // `/env.hdr` fetching and prefiltering; skip the legacy duplicate HDRI fetch.
+    const probeOwnsHdri = Boolean(compiled && flags.on("A3D_QR_LIGHTING") && productionEnvironment.hdriUrl);
+    if (!probeOwnsHdri) startLegacyHdriUpgrade();
     if (projectedSpotImageAdmissionEnabled) {
       const projectedCompiled = compiled as (NonNullable<ReturnType<typeof asRuntimeCompiled>> & {
         projectedSpotResourceFor?: (candidate: unknown) => RendererProjectedSpotResource<unknown> | undefined;
@@ -1248,6 +1299,15 @@ export async function createProductionRuntimeSceneRenderer(
     // live entries/device state — never cached intent.
     const capture = new FrameCaptureSession(productionRenderer);
     const buildDiagnostics = (): AuraRendererDiagnosticReport => {
+      if (!latestDeviceDiagnosticsHydrated && rendererPerfControl) {
+        latestDeviceDiagnostics = rendererPerfControl.hydrateLatestDiagnostics();
+        latestDeviceDiagnosticsHydrated = true;
+      }
+      const resolvedFeatures = latestFeatures ?? (
+        latestFeatures = latestFeatureInput
+          ? rendererInteractiveFeatureReport(productionRenderer, latestDeviceDiagnostics, latestFeatureInput as ProductionRendererInput)
+          : rendererFeatureReport(productionRenderer, latestDeviceDiagnostics)
+      );
       const frameCapture = capture.status();
       const observedPrimitives = currentPrimitives();
       const observedActors = currentActors();
@@ -1304,27 +1364,39 @@ export async function createProductionRuntimeSceneRenderer(
           },
           text: createProductionTextObservation(observedPrimitives),
           textures: texturesObservation,
-        environment: {
-          enabled: true,
-          preset: productionEnvironment.preset,
-          intensity: productionEnvironment.intensity,
-          evidence: hdriState.status === "ready" && probeStatus() !== "fallback"
-            ? `${productionEnvironment.evidence} — HDRI chain ready${hdriState.dualProbe ? " (dual-probe: illumination diffuse + reflection specular)" : " (single probe)"} (maxLinear ${hdriState.maxLinearValue}, ${hdriState.specularMipCount} specular mips)`
-            : productionEnvironment.evidence,
-          // B3 iblPixelBacked: true only after the HDR chain swaps the live
-          // lighting object. Procedural first frames and fallbacks never claim it.
-          // #1142: when the compiled C-09 probe owns IBL (compiler + lighting),
-          // a still-pending probe acquire keeps the scene "pending" too, so
-          // captures wait for real specular instead of the analytic floor.
-          iblPixelBacked: hdriState.status === "ready" && probeStatus() !== "pending" && probeStatus() !== "fallback",
-          hdriStatus: probeStatus() === "fallback" && hdriState.status !== "none" ? "fallback"
-            : probeStatus() === "pending" && hdriState.status !== "none" ? "pending" : hdriState.status,
-          probeStatus: probeStatus(),
-          probeIdentity: (compiledScene as { environmentProbe?: { specularCube: { label: string } } | null })
-            .environmentProbe?.specularCube.label,
-          ...(hdriState.dualProbe === undefined ? {} : { dualProbe: hdriState.dualProbe }),
-          ...(productionEnvironment.hdriRotation === undefined ? {} : { hdriRotation: productionEnvironment.hdriRotation })
-        },
+        environment: (() => {
+          const ps = probeStatus();
+          const probeObj = (compiledScene as { environmentProbe?: { specularCube: { label: string }; mipCount?: number } | null }).environmentProbe;
+          const effectiveStatus = probeOwnsHdri
+            ? (ps === "ready" ? "ready" : ps === "fallback" ? "fallback" : "pending")
+            : (ps === "fallback" && hdriState.status !== "none" ? "fallback"
+              : ps === "pending" && hdriState.status !== "none" ? "pending" : hdriState.status);
+          const effectiveDualProbe = probeOwnsHdri
+            ? Boolean(productionEnvironment.hdriReflectionUrl)
+            : hdriState.dualProbe;
+          const iblPixelBacked = probeOwnsHdri
+            ? ps === "ready" && Boolean(probeObj)
+            : hdriState.status === "ready" && ps !== "pending" && ps !== "fallback";
+          const evidence = probeOwnsHdri
+            ? (ps === "ready" && probeObj
+                ? `${productionEnvironment.evidence} — HDRI chain ready${effectiveDualProbe ? " (dual-probe: illumination diffuse + reflection specular)" : " (single probe)"} (${probeObj.mipCount ?? 1} specular mips)`
+                : productionEnvironment.evidence)
+            : (hdriState.status === "ready" && ps !== "fallback"
+                ? `${productionEnvironment.evidence} — HDRI chain ready${hdriState.dualProbe ? " (dual-probe: illumination diffuse + reflection specular)" : " (single probe)"} (maxLinear ${hdriState.maxLinearValue}, ${hdriState.specularMipCount} specular mips)`
+                : productionEnvironment.evidence);
+          return {
+            enabled: true,
+            preset: productionEnvironment.preset,
+            intensity: productionEnvironment.intensity,
+            evidence,
+            iblPixelBacked,
+            hdriStatus: effectiveStatus,
+            probeStatus: ps,
+            probeIdentity: probeObj?.specularCube.label,
+            ...(effectiveDualProbe === undefined ? {} : { dualProbe: effectiveDualProbe }),
+            ...(productionEnvironment.hdriRotation === undefined ? {} : { hdriRotation: productionEnvironment.hdriRotation })
+          };
+        })(),
         warnings: [
           `Production runtime bridge active with ${observedActors.length} typed GLB actor${observedActors.length === 1 ? "" : "s"} and ${observedPrimitives.length} Aura primitive${observedPrimitives.length === 1 ? "" : "s"} on ${productionRenderer.device.kind as AuraBackend}.`,
           ...(authoredDirectLightNodes.length === 0
@@ -1340,7 +1412,7 @@ export async function createProductionRuntimeSceneRenderer(
             ? ["Effect nodes are requested in the scene graph; production bridge diagnostics report them, but unsupported postprocess/effect passes remain non-pixel-backed until the runtime feature reports support."]
             : []),
 
-          ...latestFeatures
+          ...resolvedFeatures
             .filter((feature) => feature.state !== "supported")
             .map((feature) => `Production runtime feature ${feature.id} is ${feature.state}: ${feature.detail}`),
           ...new Set([
@@ -1385,7 +1457,8 @@ export async function createProductionRuntimeSceneRenderer(
 
     let preparedFrame: { readonly time: number; readonly input: ProductionRendererInput; readonly release: () => void } | undefined;
     const buildFrame = (time: number): ProductionRendererInput => {
-      latestCameraEye = resolveCameraFrame(snapshot, snapshot.camera, time, runtimeNodes).eye;
+      const cameraFrame = resolveCameraFrame(snapshot, snapshot.camera, time, runtimeNodes);
+      latestCameraEye = cameraFrame.eye;
       const wrapWithBackgroundImage = (input: ProductionRendererInput): ProductionRendererInput => {
         const background = backgroundImage?.current();
         // A resolved authored image background replaces the compiled/legacy
@@ -1396,34 +1469,36 @@ export async function createProductionRuntimeSceneRenderer(
         inheritBuiltinGlyphFrame(input.source, source);
         return { ...input, source };
       };
-      if (compiled) {
-        // C-36 real path: per-frame update on the mounted compiled scene.
-        updateCompiledScene(compiledScene, snapshot, runtimeNodes as AuraRuntimeNodeRegistry, time, flags);
-        return wrapWithBackgroundImage(compiled.lastInput! as ProductionRendererInput);
-      }
-      runtimeWarnings.clear();
-      updateRuntimePhotometricLights(profileLightNodes, runtimeNodes, productionRuntimeLights, time / 1000);
-      const input = createProductionRuntimeRendererInput(
-        snapshot,
-        canvas,
-        actorEntries,
-        primitiveEntries,
-        time,
-        runtimeNodes,
-        runtimeWarnings,
-        currentEnvironmentLighting,
-        productionRuntimeLights,
-        undefined,
-        textureResidency,
-        undefined,
-        runtimeOwner
-      );
-      try { return wrapWithBackgroundImage(input); }
-      catch (error) {
-        try { releaseBuiltinGlyphFrameOwner(input.source); }
-        catch (cleanupError) { throw new AggregateError([error, cleanupError], "Frame wrapping and built-in glyph cleanup failed"); }
-        throw error;
-      }
+      return withFrameCameraMemo(snapshot, time, runtimeNodes, cameraFrame, () => {
+        if (compiled) {
+          // C-36 real path: per-frame update on the mounted compiled scene.
+          updateCompiledScene(compiledScene, snapshot, runtimeNodes as AuraRuntimeNodeRegistry, time, flags);
+          return wrapWithBackgroundImage(compiled.lastInput! as ProductionRendererInput);
+        }
+        runtimeWarnings.clear();
+        updateRuntimePhotometricLights(profileLightNodes, runtimeNodes, productionRuntimeLights, time / 1000);
+        const input = createProductionRuntimeRendererInput(
+          snapshot,
+          canvas,
+          actorEntries,
+          primitiveEntries,
+          time,
+          runtimeNodes,
+          runtimeWarnings,
+          currentEnvironmentLighting,
+          productionRuntimeLights,
+          undefined,
+          textureResidency,
+          undefined,
+          runtimeOwner
+        );
+        try { return wrapWithBackgroundImage(input); }
+        catch (error) {
+          try { releaseBuiltinGlyphFrameOwner(input.source); }
+          catch (cleanupError) { throw new AggregateError([error, cleanupError], "Frame wrapping and built-in glyph cleanup failed"); }
+          throw error;
+        }
+      });
     };
   /*
    * #1175: PRD-10 world terrain/water/grass nodes are real renderable content
@@ -1616,14 +1691,23 @@ export async function createProductionRuntimeSceneRenderer(
               ), time);
               const source = advancedLightingBridge?.wrapSource(baseSource) ?? baseSource;
               assertRendererOpen();
-              latestDeviceDiagnostics = submitXREye(canvas, productionRenderer.device, source, (litSource) =>
-                renderProductionSourceWithProbesInFrame(productionRenderer, litSource, xrFrame.camera as typeof input.camera, flags, runtimeNodes ?? productionRenderer.device, armCapture));
               const frameBridge = rootRenderSourceForFrame(input);
+              const needsFullDiagnostics = Boolean(armCapture || (htmlCanvas && frameBridge && getRootRenderSource(htmlCanvas, runtimeOwner) === frameBridge));
+              const submitSync = () => submitXREye(canvas, productionRenderer.device, source, (litSource) =>
+                renderProductionSourceWithProbesInFrame(productionRenderer, litSource, xrFrame.camera as typeof input.camera, flags, runtimeNodes ?? productionRenderer.device, armCapture));
+              latestDeviceDiagnostics = !needsFullDiagnostics && rendererPerfControl
+                ? rendererPerfControl.withLightweightFrameDiagnostics(submitSync)
+                : submitSync();
+              latestDeviceDiagnosticsHydrated = needsFullDiagnostics || !rendererPerfControl;
               if (htmlCanvas && frameBridge && getRootRenderSource(htmlCanvas, runtimeOwner) === frameBridge) {
                 frameBridge.onFrame?.(latestDeviceDiagnostics, [...(input.source.collectRenderItems?.() ?? [])]);
               }
               prd07FogRuntimeState(runtimeOwner)?.atmosphere.noteVolumetricFrame(latestDeviceDiagnostics.volumetricFog);
-              latestFeatures = rendererInteractiveFeatureReport(productionRenderer, latestDeviceDiagnostics, input);
+              latestFeatureInput = {
+                metadata: input.metadata,
+                ...(input.transmissionBackdropCapture ? { transmissionBackdropCapture: input.transmissionBackdropCapture } : {})
+              };
+              latestFeatures = undefined;
               benchmarkWidth = canvas.width;
               benchmarkHeight = canvas.height;
               benchmarkFrameReady = !disposed && !latestDeviceDiagnostics.pendingProgramDraws &&
@@ -1658,15 +1742,24 @@ export async function createProductionRuntimeSceneRenderer(
               const baseSource = prepareLensFlares(preparedSource, time);
               const source = advancedLightingBridge?.wrapSource(baseSource) ?? baseSource;
               assertRendererOpen();
+              const frameBridge = rootRenderSourceForFrame(input);
+              const needsFullDiagnostics = Boolean(armCapture || (htmlCanvas && frameBridge && getRootRenderSource(htmlCanvas, runtimeOwner) === frameBridge));
               // The lock is already held around source preparation and submission.
-              latestDeviceDiagnostics = await renderProductionSourceWithProbesInAsyncFrame(productionRenderer, source, xrFrame.camera as typeof input.camera, flags, runtimeNodes ?? productionRenderer.device, () => disposed, armCapture);
+              const submitAsync = () => renderProductionSourceWithProbesInAsyncFrame(productionRenderer, source, xrFrame.camera as typeof input.camera, flags, runtimeNodes ?? productionRenderer.device, () => disposed, armCapture);
+              latestDeviceDiagnostics = !needsFullDiagnostics && rendererPerfControl
+                ? await rendererPerfControl.withLightweightFrameDiagnosticsAsync(submitAsync)
+                : await submitAsync();
+              latestDeviceDiagnosticsHydrated = needsFullDiagnostics || !rendererPerfControl;
               if (!disposed) {
-                const frameBridge = rootRenderSourceForFrame(input);
                 if (htmlCanvas && frameBridge && getRootRenderSource(htmlCanvas, runtimeOwner) === frameBridge) {
                   frameBridge.onFrame?.(latestDeviceDiagnostics, [...(input.source.collectRenderItems?.() ?? [])]);
                 }
                 prd07FogRuntimeState(runtimeOwner)?.atmosphere.noteVolumetricFrame(latestDeviceDiagnostics.volumetricFog);
-                latestFeatures = rendererInteractiveFeatureReport(productionRenderer, latestDeviceDiagnostics, input);
+                latestFeatureInput = {
+                  metadata: input.metadata,
+                  ...(input.transmissionBackdropCapture ? { transmissionBackdropCapture: input.transmissionBackdropCapture } : {})
+                };
+                latestFeatures = undefined;
                 benchmarkWidth = canvas.width;
                 benchmarkHeight = canvas.height;
                 benchmarkFrameReady = !latestDeviceDiagnostics.pendingProgramDraws &&
@@ -1749,14 +1842,16 @@ export async function createProductionRuntimeSceneRenderer(
           onChange?: (listener: () => void) => () => void;
           onMaterialChange?: (listener: (change: RuntimeMaterialChange) => void) => () => void;
           readonly version?: number;
+          readonly clippingVersion?: number;
         }) | undefined;
         // Scene-wide clip discovery walks every node snapshot. A material swap
         // that adds no clip group, in a scene with no clip groups and no
         // topology change since the last discovery, cannot change the result.
         let clippingScanVersion: number | undefined;
         let clippingScanNeeded = true;
+        const readClippingVersion = (): number | undefined => changeSource?.clippingVersion ?? changeSource?.version;
         const refreshClipping = (): void => {
-          const version = changeSource?.version;
+          const version = readClippingVersion();
           clippingScanNeeded = true;
           const current = liveClippingGroups(snapshot, runtimeNodes);
           for (const [group, release] of clippingSubscriptions) {
@@ -1785,7 +1880,7 @@ export async function createProductionRuntimeSceneRenderer(
               // new set first, leaving the prior subscriptions intact if it
               // fails.
               try {
-                if (clippingScanNeeded || !releaseMaterialChanges || changeSource?.version !== clippingScanVersion) refreshClipping();
+                if (clippingScanNeeded || !releaseMaterialChanges || readClippingVersion() !== clippingScanVersion) refreshClipping();
               } finally { notify(); }
             });
         } catch (error) {

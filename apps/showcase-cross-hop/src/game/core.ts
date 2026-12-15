@@ -408,8 +408,12 @@ export function stageGameplayResources(): () => void {
       for (const name of ["vfx-fb-dust", "vfx-fb-ripple", "vfx-fb-sparks"]) {
         const node = app.nodes.get(name);
         if (!node) continue;
+        node.setVisible?.(true);
         node.setPosition(0, 0.1, -2);
-        restore.push(() => { node.setPosition(0, -999, 0); });
+        restore.push(() => {
+          node.setVisible?.(false);
+          node.setPosition(0, -999, 0);
+        });
       }
     }
     // The first landing and pickup also use the runtime particle pass.
@@ -948,40 +952,47 @@ function buildVividScene(): unknown {
   }
   // 5.7.0 live-texture flipbook emitters (`@aura3d/engine/game` createFlipbookAtlas + effects.flipbook)
   // for crisp splash ripples, hop dust, and train/lava spark bursts.
+  // Keep loop: true with initial visible: false so parked emitters do not die before stageGameplayResources()
+  // uploads their atlases; triggerLiveFlipbook/syncFlipbooks hide them after fbPulseTimer.
+  type HiddenFlipbookOptions = NonNullable<Parameters<typeof effects.flipbook>[0]> & { readonly visible?: boolean };
+  const hiddenFlipbook = (options: HiddenFlipbookOptions) => effects.flipbook(options);
   s.add(
-    effects.flipbook({
+    hiddenFlipbook({
       name: "vfx-fb-sparks",
       texture: CH_SPARKS_ATLAS.texture,
       spriteColumns: CH_SPARKS_ATLAS.columns,
       spriteRows: CH_SPARKS_ATLAS.rows,
       frameRate: 34,
-      loop: false,
+      loop: true,
+      visible: false,
       size: 0.95,
       color: "#ffcf72",
       blend: "additive"
     }).position(0, -999, 0).runtime(game.runtimeNode("vfx-fb-sparks"))
   );
   s.add(
-    effects.flipbook({
+    hiddenFlipbook({
       name: "vfx-fb-ripple",
       texture: CH_RIPPLE_ATLAS.texture,
       spriteColumns: CH_RIPPLE_ATLAS.columns,
       spriteRows: CH_RIPPLE_ATLAS.rows,
       frameRate: 28,
-      loop: false,
+      loop: true,
+      visible: false,
       size: 1.15,
       color: "#d4f6ff",
       blend: "additive"
     }).position(0, -999, 0).runtime(game.runtimeNode("vfx-fb-ripple"))
   );
   s.add(
-    effects.flipbook({
+    hiddenFlipbook({
       name: "vfx-fb-dust",
       texture: CH_DUST_ATLAS.texture,
       spriteColumns: CH_DUST_ATLAS.columns,
       spriteRows: CH_DUST_ATLAS.rows,
       frameRate: 30,
-      loop: false,
+      loop: true,
+      visible: false,
       size: 0.85,
       color: "#f5ebd4",
       blend: "alpha"

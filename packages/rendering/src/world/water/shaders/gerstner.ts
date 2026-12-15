@@ -51,7 +51,7 @@ float a3dGerstnerCrest(vec2 xz) {
 const wgsl = /* wgsl */ `
 struct A3dWaves {
   waves : array<vec4f, 8>,   // dir.x, dir.y, steepness, wavelength
-  speed : array<f32, 8>,
+  speed : array<vec4f, 8>,   // x: speed multiplier (vec4f satisfies WGSL 16-byte uniform array stride)
   count : i32,
   time : f32,
   pad0 : f32,
@@ -72,7 +72,7 @@ fn a3dGerstner(xz : vec2f) -> A3dGerstnerResult {
     if (i >= u_waves.count) { break; }
     let d = u_waves.waves[i].xy;
     let k = 6.2831853 / u_waves.waves[i].w;
-    let c = sqrt(9.81 / k) * u_waves.speed[i];
+    let c = sqrt(9.81 / k) * u_waves.speed[i].x;
     let f = k * (dot(d, xz) - c * u_waves.time);
     let a = u_waves.waves[i].z / k;
     p = vec3f(p.x + d.x * a * cos(f), p.y + a * sin(f), p.z + d.y * a * cos(f));
@@ -92,7 +92,7 @@ fn a3dGerstnerCrest(xz : vec2f) -> f32 {
     if (i >= u_waves.count) { break; }
     let d = u_waves.waves[i].xy;
     let k = 6.2831853 / u_waves.waves[i].w;
-    let c = sqrt(9.81 / k) * u_waves.speed[i];
+    let c = sqrt(9.81 / k) * u_waves.speed[i].x;
     let f = k * (dot(d, xz) - c * u_waves.time);
     j = j + u_waves.waves[i].z * sin(f);
   }

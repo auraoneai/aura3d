@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { BezierInterpolant, Capsule, LinearInterpolant, NURBSCurve, NURBSSurface, NURBSUtils,
-  QuaternionLinearInterpolant, Ray, Vector3 } from "@aura3d/math";
+import { BezierInterpolant, Capsule, CatmullRomCurve3, LinearInterpolant, NURBSCurve, NURBSSurface, NURBSUtils,
+  QuaternionLinearInterpolant, Ray, SplineCurve, Vector2, Vector3 } from "@aura3d/math";
 import { Box3, Line3, Matrix4, SphericalHarmonics3, Vector3 as V } from "@aura3d/math/three";
-import { SceneNode, Renderable, convexHullFromScene, octreeFromScene } from "@aura3d/scene";
+import { Scene, SceneNode, Renderable, convexHullFromScene, deserializeScene, octreeFromScene, serializeScene } from "@aura3d/scene";
 import { createSimplexNoise4D } from "../../../packages/engine/src/agent-api/procedural/noise.js";
 
 const point = (x: number, y: number, w = 1) => ({ x, y, z: 0, w });
@@ -167,5 +167,54 @@ describe("WP14 math and scene adapters", () => {
       expect(rayHit && rayHit.distance).toBeCloseTo(z - 1, 6);
       expect(contact && contact.depth).toBeCloseTo(1.2 - z, 6);
     }
+  });
+
+  it("clamps out-of-range open spline parameters and rejects empty or non-finite inputs", () => {
+    const spline = new SplineCurve([new Vector2(0, 0), new Vector2(2, 4), new Vector2(5, 1)]);
+    expect(spline.getPoint(-0.5)).toEqual(spline.getPoint(0));
+    expect(spline.getPoint(1.5)).toEqual(spline.getPoint(1));
+    expect(() => spline.getPoint(Number.NaN)).toThrow(/finite/);
+    expect(() => spline.getPoint(Number.POSITIVE_INFINITY)).toThrow(/finite/);
+
+    expect(() => new CatmullRomCurve3([]).getPoint(0.5)).toThrow(/at least one control point/);
+    expect(new CatmullRomCurve3([new Vector3(3, 4, 5)]).getPoint(0.5)).toEqual(new Vector3(3, 4, 5));
+    const open = new CatmullRomCurve3([new Vector3(0, 0, 0), new Vector3(2, 3, 1), new Vector3(4, 0, 2)], false);
+    expect(open.getPoint(-0.25)).toEqual(open.getPoint(0));
+    expect(open.getPoint(1.25)).toEqual(open.getPoint(1));
+    expect(() => open.getPoint(Number.NaN)).toThrow(/finite/);
+    const closed = new CatmullRomCurve3([new Vector3(0, 0, 0), new Vector3(2, 0, 0), new Vector3(1, 2, 0)], true);
+    expect(closed.getPoint(1.25).distanceTo(closed.getPoint(0.25))).toBeLessThan(1e-12);
+  });
+
+  it("round-trips TransformNode inheritParentRotation through SceneSerializer (R187-257)", () => {
+    const scene = new Scene();
+    const parent = scene.createNode("parent");
+    const gyro = scene.createNode("gyro");
+    const regular = scene.createNode("regular");
+    scene.root.addChild(parent);
+    parent.addChild(gyro).addChild(regular);
+    parent.transform.setRotation(0, Math.SQRT1_2, 0, Math.SQRT1_2);
+    gyro.transform.setInheritParentRotation(false);
+
+    const snapshot = serializeScene(scene);
+    const parentSnap = snapshot.root.children[0]!;
+    expect(parentSnap.children[0]!.transform.inheritParentRotation).toBe(false);
+    expect("inheritParentRotation" in parentSnap.children[1]!.transform).toBe(false);
+
+    const restored = deserializeScene(JSON.parse(JSON.stringify(snapshot)));
+    const restoredGyro = restored.getNodeById(gyro.id)!;
+    const restoredRegular = restored.getNodeById(regular.id)!;
+    expect(restoredGyro.transform.inheritParentRotation).toBe(false);
+    expect(restoredRegular.transform.inheritParentRotation).toBe(true);
+    restored.updateWorldTransforms();
+    // Gyro keeps identity world basis despite the parent's 90-degree Y rotation.
+    expect(restoredGyro.transform.worldMatrix[0]).toBeCloseTo(1, 6);
+    expect(restoredGyro.transform.worldMatrix[10]).toBeCloseTo(1, 6);
+
+    const invalid = JSON.parse(JSON.stringify(snapshot));
+    invalid.root.children[0].children[0].transform.inheritParentRotation = "no";
+    expect(() => deserializeScene(invalid)).toThrow(/inheritParentRotation/);
+    scene.dispose();
+    restored.dispose();
   });
 });

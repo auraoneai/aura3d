@@ -182,6 +182,55 @@ describe("attributed declaration closures", () => {
     const budget = createDeclarationClosureBudget(1, { perEntrypoint: 1_000, globalPerEntrypoint: 30 });
     expect(() => closureDeclarations(checker, roots[0]!, "/virtual", budget, "c#R0")).toThrow(/exceed the global limit of 30 symbols at c#R0/);
   });
+
+  it("isolates before and after sides when a merged global symbol spans both trees", () => {
+    const location = "/virtual/side-isolation";
+    const beforePath = `${location}/before/node_modules/@aura3d/pkg/index.d.ts`;
+    const afterPath = `${location}/after/node_modules/@aura3d/pkg/index.d.ts`;
+    const modules = new Map([
+      [beforePath, [
+        "export interface SharedBefore { readonly a: number }",
+        "declare global { interface SharedGlobal { readonly fromBefore?: SharedBefore } }",
+        "export declare function readGlobal(g: SharedGlobal): void;"
+      ].join("\n")],
+      [afterPath, [
+        "export interface SharedBefore { readonly a: number }",
+        "export interface OnlyInAfter { readonly b: string }",
+        "declare global { interface SharedGlobal { readonly fromBefore?: SharedBefore; readonly fromAfter?: OnlyInAfter } }",
+        "export declare function readGlobal(g: SharedGlobal): void;"
+      ].join("\n")]
+    ]);
+    const options: ts.CompilerOptions = { noLib: true, noEmit: true, target: ts.ScriptTarget.ES2022 };
+    const host = ts.createCompilerHost(options);
+    host.getSourceFile = (path, target) => {
+      const contents = modules.get(path);
+      return contents === undefined ? undefined : ts.createSourceFile(path, contents, target, true);
+    };
+    const program = ts.createProgram([...modules.keys()], options, host);
+    const checker = program.getTypeChecker();
+    const exportOf = (path: string, name: string) =>
+      checker.getExportsOfModule(checker.getSymbolAtLocation(program.getSourceFile(path)!)!).find((symbol) => symbol.name === name)!;
+    const beforeRoot = exportOf(beforePath, "readGlobal");
+    const afterRoot = exportOf(afterPath, "readGlobal");
+    const budget = createDeclarationClosureBudget(2);
+    const beforeClosure = closureDeclarations(checker, beforeRoot, location, budget, "before#readGlobal", createAttributionNodeCache(), "before");
+    const afterClosure = closureDeclarations(checker, afterRoot, location, budget, "after#readGlobal", createAttributionNodeCache(), "after");
+
+    // Before walk must never collect after-only declarations or after's SharedGlobal augmentation.
+    expect([...beforeClosure.keys()].some((key) => key.includes("#OnlyInAfter#"))).toBe(false);
+    expect(beforeClosure.get("node_modules/@aura3d/pkg/index.d.ts#global.SharedGlobal#InterfaceDeclaration")?.texts).toEqual([
+      "interface SharedGlobal { readonly fromBefore?: SharedBefore }"
+    ]);
+    // After walk must only collect after's declarations, never before's SharedGlobal augmentation.
+    expect([...afterClosure.keys()].some((key) => key.includes("#OnlyInAfter#"))).toBe(true);
+    expect(afterClosure.get("node_modules/@aura3d/pkg/index.d.ts#global.SharedGlobal#InterfaceDeclaration")?.texts).toEqual([
+      "interface SharedGlobal { readonly fromBefore?: SharedBefore; readonly fromAfter?: OnlyInAfter }"
+    ]);
+    // declarationClosure digests must also stay side-isolated.
+    const beforeDigest = declarationClosure(checker, beforeRoot, budget, "before#readGlobal", createDeclarationClosureCache(location), "before");
+    const afterDigest = declarationClosure(checker, afterRoot, budget, "after#readGlobal", createDeclarationClosureCache(location), "after");
+    expect(beforeDigest).not.toBe(afterDigest);
+  });
 });
 
 function packed(files: Record<string, string>): PackedPackage {

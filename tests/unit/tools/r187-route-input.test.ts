@@ -182,3 +182,80 @@ describe("F8 Shape Shift Sprint", () => {
     expect(waitFor).toHaveBeenCalledWith({ state: "hidden", timeout: 10_000 });
   });
 });
+
+describe("F8 Wonder World input", () => {
+  it.each([false, true])("selects a story card and waits for the transition veil to clear (touch %s)", async touch => {
+    const card = { isVisible: vi.fn(async () => true), click: vi.fn(), tap: vi.fn() };
+    const dispose = vi.fn();
+    const page = {
+      locator: vi.fn((selector: string) => {
+        expect(selector).toBe(".ww-card");
+        return { first: () => card };
+      }),
+      evaluate: vi.fn(async () => touch),
+      waitForFunction: vi.fn(async (predicate: () => boolean, _arg: unknown, opts: { timeout: number }) => {
+        expect(opts.timeout).toBe(60_000);
+        expect(card[touch ? "tap" : "click"]).toHaveBeenCalledOnce();
+        expect(card[touch ? "click" : "tap"]).not.toHaveBeenCalled();
+        let ready = false;
+        const state: { screen: string; storyId: string | null; director: { phase: string } | null } = {
+          screen: "menu",
+          storyId: null,
+          director: null
+        };
+        let loadingVisible = true;
+        let veilOpacity = "1";
+        const veilEl = { getClientRects: () => [{}] };
+        const loadingEl = { getClientRects: () => (loadingVisible ? [{}] : []) };
+        vi.stubGlobal("window", {
+          __AURA_WONDER_WORLD__: { ready: () => ready, state: () => state }
+        });
+        vi.stubGlobal("document", {
+          querySelector: (selector: string) => (selector === '[data-ui="loading"]' ? loadingEl : null),
+          querySelectorAll: (selector: string) => (selector === ".ww-stage-veil" ? [veilEl] : [])
+        });
+        vi.stubGlobal("getComputedStyle", () => ({ display: "block", visibility: "visible", opacity: veilOpacity }));
+        try {
+          expect(predicate()).toBe(false);
+          ready = true;
+          state.screen = "story";
+          state.storyId = "e17";
+          expect(predicate()).toBe(false);
+          state.director = { phase: "speaking" };
+          expect(predicate()).toBe(false);
+          loadingVisible = false;
+          expect(predicate()).toBe(false);
+          veilOpacity = "0.2";
+          expect(predicate()).toBe(false);
+          veilOpacity = "0.02";
+          expect(predicate()).toBe(true);
+        } finally {
+          vi.unstubAllGlobals();
+        }
+        return { dispose };
+      })
+    };
+    expect(await selectRouteMode(page as unknown as Page, "/apps/veer-wonder-world/")).toBe("select Wonder World story");
+    expect(dispose).toHaveBeenCalledOnce();
+  });
+
+  it("falls back to QA startStory when the story menu card is absent", async () => {
+    const startStory = vi.fn(async () => undefined);
+    const dispose = vi.fn();
+    const page = {
+      locator: () => ({ first: () => ({ isVisible: async () => false }) }),
+      evaluate: vi.fn(async (fn: () => Promise<void>) => {
+        vi.stubGlobal("window", { __AURA3D_QA_WONDER_WORLD__: { startStory } });
+        try {
+          await fn();
+        } finally {
+          vi.unstubAllGlobals();
+        }
+      }),
+      waitForFunction: vi.fn(async () => ({ dispose }))
+    };
+    expect(await selectRouteMode(page as unknown as Page, "/apps/veer-wonder-world/")).toBe("select Wonder World story");
+    expect(startStory).toHaveBeenCalledWith("e17");
+    expect(dispose).toHaveBeenCalledOnce();
+  });
+});

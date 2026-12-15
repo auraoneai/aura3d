@@ -1154,6 +1154,7 @@ export class WebGL2Device implements RenderDevice {
     const device = new WebGL2Device(webgl, options.canvas, options.errorCheckMode ?? "off", options.textureBudgetPolicy);
     device.canvasSamples = Math.max(1, samples || 1);
     device.requestedCanvasSamples = borrowed ? device.canvasSamples : options.antialias === false ? 1 : 4;
+    if (borrowed !== undefined) device.host.lifecycle.markStencilDirty();
     device.releaseSurface = () => {
       try { if (device.generation === 0) restore?.(); }
       finally { release(); }
@@ -1196,10 +1197,13 @@ export class WebGL2Device implements RenderDevice {
       return result;
     } finally {
       this.externalScope = false;
+      this.host.lifecycle.markStencilDirty();
       this.stateCache.invalidate();
       if (!this.disposed && this.generation === generation) restore();
     }
   }
+
+  readonly probedMaxTextureSize: number;
 
   private constructor(
     gl: WebGL2RenderingContext,
@@ -1208,7 +1212,9 @@ export class WebGL2Device implements RenderDevice {
     textureBudgetPolicy?: import("./textures/TextureBudget").TextureBudgetPolicy
   ) {
     this.gl = gl;
-    this.maxShadowAtlasSize = Math.min(Number(gl.getParameter(gl.MAX_TEXTURE_SIZE)) || 4096, textureBudgetPolicy?.maxDimension ?? textureBudgetPolicy?.maxTextureSize ?? Infinity);
+    const rawMaxTextureSize = Number(gl.getParameter(gl.MAX_TEXTURE_SIZE)) || 4096;
+    this.probedMaxTextureSize = rawMaxTextureSize;
+    this.maxShadowAtlasSize = Math.min(rawMaxTextureSize, textureBudgetPolicy?.maxDimension ?? textureBudgetPolicy?.maxTextureSize ?? Infinity);
     // A browser returns the same WebGL2 context object after `webglcontextrestored`.
     // The controller that owned it before the loss is disposed before a replacement
     // device mounts, and Chromium can leave an INVALID_OPERATION from that stale
@@ -1876,9 +1882,11 @@ export class WebGL2Device implements RenderDevice {
   }
 
   private validateStencilAttachment(command: DrawCommand): void {
-    if (command.renderState?.stencil && !this.host.lifecycle.hasStencilAttachment()) {
+    if (!command.renderState?.stencil) return;
+    if (!this.host.lifecycle.hasStencilAttachment()) {
       throw new RenderDeviceError("Stencil state requires a stencil attachment on the active framebuffer", "STENCIL_ATTACHMENT_REQUIRED");
     }
+    this.host.lifecycle.markStencilDirty();
   }
 
   /** Per-frame primitive totals for `getDiagnostics()` (`info().render.triangles`); reset in `beginFrame` and `resetFrameCounters`. */
@@ -2127,19 +2135,40 @@ export class WebGL2Device implements RenderDevice {
     return this.host.post.getBloomDiagnostics();
   }
 
-  /** C-28: partial counters from existing diagnostics and the wrapped counter fields. */
+  /** Direct counter read for hot-path shadow target allocation checks without building full diagnostics. */
+  shadowRenderTargetsAllocatedCount(): number {
+    return this.host.counters.shadowRenderTargetsAllocated;
+  }
+
+  /** C-28: partial counters directly from live registries and wrapped counter fields (avoids full getDiagnostics()). */
   counters(): DeviceCounters {
-    const diagnostics = this.getDiagnostics();
+    this.host.textureRegistry.releaseDisposedTextureHandles();
+    let liveBuffers = 0;
+    for (const buffer of this.buffers) if (!buffer.disposed) liveBuffers += 1;
+    for (const buffer of this.retiringBuffers) if (!buffer.disposed) liveBuffers += 1;
+    let liveRenderTargets = 0;
+    for (const target of this.renderTargets) if (!target.disposed) liveRenderTargets += 1;
+    const registry = this.host.textureRegistry;
+    let liveTextureCount = 0;
+    if (liveRenderTargets === 0) {
+      for (const texture of registry.textures.keys()) if (!texture.disposed) liveTextureCount += 1;
+    } else {
+      const targetTextures = new Set<Texture>();
+      for (const target of this.renderTargets) if (!target.disposed) targetTextures.add(target.colorTexture);
+      for (const texture of registry.textures.keys()) if (!texture.disposed) targetTextures.add(texture);
+      liveTextureCount = targetTextures.size;
+    }
+    const streamedTextures = this.textureResidencyAdapter?.diagnostics().textures ?? 0;
     return {
       drawCalls: this.host.counters.drawCalls,
-      bufferCreates: diagnostics.buffers,
-      textureUploads: diagnostics.textures ?? 0,
+      bufferCreates: liveBuffers,
+      textureUploads: liveTextureCount + streamedTextures,
       readbacks: this.host.counters.readbacks,
-      renderTargetsCreated: diagnostics.renderTargets ?? 0,
+      renderTargetsCreated: liveRenderTargets,
       programCompiles: this.host.counters.programCompiles,
-      liveBuffers: diagnostics.buffers,
+      liveBuffers,
       liveVertexArrays: this.host.drawBinder.vertexArrayCache.size,
-      textureBytes: diagnostics.textureBytes ?? 0,
+      textureBytes: textureBudgetUsage(this),
       renderTargetBytes: 0
     };
   }

@@ -87,7 +87,7 @@ interface Prd02ShadowsConfigLike {
   readonly filterQuality?: import("./ReceiverFilter").ShadowFilterQuality;
   readonly fit?: ShadowSystemConfigInput["fit"];
   /** `defaulted`: turned on by the 6.0 visual defaults, not authored, so the runtime governor may step it down. */
-  readonly contactHardening?: { readonly lightSize?: number; readonly defaulted?: boolean; readonly maxRadiusTexels?: number };
+  readonly contactHardening?: { readonly lightSize?: number; readonly defaulted?: boolean; readonly maxRadiusTexels?: number; readonly balanced?: boolean; readonly economy?: boolean };
 }
 
 interface ShadowOptionsLike {
@@ -162,7 +162,11 @@ export function prd02ShadowConfig(
       ? { contactHardening: {
           lightSize: compiled?.contactHardening?.lightSize ?? 0.05,
           ...(compiled?.contactHardening?.maxRadiusTexels !== undefined ? { maxRadiusTexels: compiled.contactHardening.maxRadiusTexels } : {}),
-          ...(compiled?.filterQuality === "balanced" ? { balanced: true } : compiled?.filterQuality === "economy" ? { economy: true } : {}),
+          ...(compiled?.filterQuality === "balanced" || (!compiled?.filterQuality && compiled?.contactHardening?.balanced)
+            ? { balanced: true }
+            : compiled?.filterQuality === "economy" || (!compiled?.filterQuality && compiled?.contactHardening?.economy)
+              ? { economy: true }
+              : {}),
           ...(compiled?.softness !== undefined ? { minRadiusTexels: Math.min(8, compiled.softness) } : {})
         } }
       : {})
@@ -208,10 +212,10 @@ export function prd02LocalShadowLights(source: SourceLike): readonly Prd02LocalS
         direction: light.kind === "spot" ? light.direction : [0, -1, 0],
         range: light.range,
         ...(light.kind === "spot" ? { outerAngleRadians: light.spotAngle } : {}),
+        ...(light.localShadow?.variance ? { variance: light.localShadow.variance } : {}),
         // Per-light local shadows: one atlas block per light, sized and clipped by the light's own settings.
         ...(light.localShadow && !light.localShadow.sharedTile ? {
           cubeBlock: true,
-          ...(light.localShadow.variance ? { variance: light.localShadow.variance } : {}),
           ...(light.localShadow.mapSize !== undefined ? { size: light.localShadow.mapSize } : {}),
           ...(light.localShadow.mapHeight !== undefined ? { height: light.localShadow.mapHeight } : {}),
           ...(light.localShadow.near !== undefined ? { near: light.localShadow.near } : {}),
@@ -483,18 +487,46 @@ export function executePrd02BridgedShadowMap(input: Prd02BridgeInput): ForwardSh
   const collected = (input.source as { collectedLights?: Iterable<CollectedLight> })?.collectedLights;
   const sunLight = sun && collected ? Array.from(collected).find(light => light.kind === "directional" && light.castsShadow && isLightVisibleInHierarchy(light.source, sceneFromSource(input.source as RenderSource)?.root)) : undefined;
   const override = sunLight?.localShadow;
-  const rawConfig = override ? {
-    ...baseConfig,
-    mapSize: override.mapSize ?? baseConfig.mapSize,
-    strength: override.intensity ?? baseConfig.strength,
-    bias: override.bias ?? baseConfig.bias,
-    autoBias: override.bias === undefined && baseConfig.autoBias,
-    normalBias: override.normalBias ?? baseConfig.normalBias,
-    normalBiasUnits: override.normalBiasUnits ?? baseConfig.normalBiasUnits
-  } : baseConfig;
+  const rawConfig: ShadowSystemConfigInput = (() => {
+    if (!override) return baseConfig;
+    const filter = override.filter ?? baseConfig.filter;
+    const softness = override.softness ?? baseConfig.softness;
+    const filterQuality = override.filterQuality ?? baseConfig.filterQuality;
+    const variance = filter === "vsm" ? (override.variance ?? baseConfig.variance) : undefined;
+    const allowContactHardening = filter !== "hard" && filter !== "vsm" && softness !== 0
+      && (filter === "pcss" || (baseConfig.contactHardening?.lightSize ?? 0) > 0);
+    const { contactHardening: _oldContactHardening, variance: _oldVariance, ...baseRest } = baseConfig;
+    return {
+      ...baseRest,
+      filter,
+      ...(softness !== undefined ? { softness } : {}),
+      ...(filterQuality !== undefined ? { filterQuality } : {}),
+      ...(variance !== undefined ? { variance } : {}),
+      mapSize: override.mapSize ?? baseConfig.mapSize,
+      strength: override.intensity ?? baseConfig.strength,
+      bias: override.bias ?? baseConfig.bias,
+      autoBias: override.bias === undefined && baseConfig.autoBias,
+      normalBias: override.normalBias ?? baseConfig.normalBias,
+      normalBiasUnits: override.normalBiasUnits ?? baseConfig.normalBiasUnits,
+      ...(allowContactHardening
+        ? {
+            contactHardening: {
+              lightSize: baseConfig.contactHardening?.lightSize ?? 0.05,
+              ...(baseConfig.contactHardening?.maxRadiusTexels !== undefined ? { maxRadiusTexels: baseConfig.contactHardening.maxRadiusTexels } : {}),
+              ...(filterQuality === "balanced" ? { balanced: true }
+                : filterQuality === "economy" ? { economy: true }
+                : filterQuality === undefined && baseConfig.contactHardening?.balanced ? { balanced: true }
+                : filterQuality === undefined && baseConfig.contactHardening?.economy ? { economy: true } : {}),
+              ...(softness !== undefined ? { minRadiusTexels: Math.min(8, softness) } : {})
+            }
+          }
+        : {})
+    };
+  })();
   const runtimeClamp = runtimeQualityDeviceStateFor(input.device);
   // 6.0 visual defaults: a defaulted (never an authored) contact-hardening sun shadow is the governor's first step down.
   const defaultContactHardening = rawConfig.contactHardening !== undefined
+    && override?.filter !== "pcss"
     && shadowOptionsOf(input.source)?.prd02Shadows?.contactHardening?.defaulted === true;
   if (sun && rawConfig.enabled && defaultContactHardening && runtimeClamp?.eligibleCosts) {
     runtimeClamp.eligibleCosts.shadowTaps = true;

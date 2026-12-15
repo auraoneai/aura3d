@@ -748,20 +748,23 @@ export class MaterialDocumentLoader implements AssetLoader<MaterialXDocument> {
   private readonly ownedDependencies = new WeakMap<MaterialXDocument, readonly AssetHandle<unknown>[]>();
   canLoad(request: AssetLoadRequest): boolean { return request.type === this.type || /\.mtlx(?:[?#]|$)/i.test(request.url); }
   async load(request: AssetLoadRequest, context: LoadContext): Promise<MaterialXDocument> {
-    context.throwIfAborted(request.url);
-    const transport = mergeAssetRequestOptions(context.requestOptionsFor(request.url), request);
+    const resolvedUrl = context.resolve(request.url);
+    context.throwIfAborted(resolvedUrl);
+    const transport = mergeAssetRequestOptions(context.requestOptionsFor(resolvedUrl), request);
     const maxBytes = Math.min(transport.maxBytes ?? MAX_DOCUMENT_BYTES, MAX_DOCUMENT_BYTES);
     const signal = context.signalFor(request.signal);
-    const bytes = await fetchBytes(request.url, signal, request.onProgress ? (progress) => request.onProgress!({ url: request.url, phase: "document", loadedBytes: progress.loaded, ...(progress.total !== undefined ? { totalBytes: progress.total } : {}) }) : undefined, { ...transport, maxBytes });
-    context.throwIfAborted(request.url);
+    if (signal?.aborted) throw signal.reason ?? new DOMException("Asset load aborted", "AbortError");
+    const bytes = await fetchBytes(resolvedUrl, signal, request.onProgress ? (progress) => request.onProgress!({ url: resolvedUrl, phase: "document", loadedBytes: progress.loaded, ...(progress.total !== undefined ? { totalBytes: progress.total } : {}) }) : undefined, { ...transport, maxBytes });
+    context.throwIfAborted(resolvedUrl);
+    if (signal?.aborted) throw signal.reason ?? new DOMException("Asset load aborted", "AbortError");
     const text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
     const tree = readXml(text, maxBytes);
     const includeHrefs = extractIncludes(tree);
     if (includeHrefs.length > MAX_DEPENDENCIES) throw new RangeError("MATERIALX_LIMIT: too many includes.");
     // AssetManager already provides a child context; direct loader users need
     // one derived from the document URL for parent-relative dependencies.
-    const dependenciesContext = context.dependencyChain.at(-1) === request.url && (!request.signal || request.signal === context.signal)
-      ? context : context.child(request.url, undefined, request);
+    const dependenciesContext = context.dependencyChain.at(-1) === resolvedUrl && (!request.signal || request.signal === context.signal)
+      ? context : context.child(resolvedUrl, undefined, request);
     const locallyOwned: AssetHandle<unknown>[] = [];
     try {
       const acquire = async <T>(url: string, type: string): Promise<T> => {
@@ -771,13 +774,14 @@ export class MaterialDocumentLoader implements AssetLoader<MaterialXDocument> {
       };
       const includes: Record<string, MaterialXDocument> = {};
       for (const href of includeHrefs) includes[href] = await acquire<MaterialXDocument>(href, "materialx");
-      const document = parseMaterialXDocument(text, { url: request.url, maxBytes, includes });
+      const document = parseMaterialXDocument(text, { url: resolvedUrl, maxBytes, includes });
       const resources: Record<string, unknown> = {};
       const includeUris = new Set(document.includes);
       for (const uri of document.dependencies) {
         if (!includeUris.has(uri)) resources[uri] = await acquire(uri, "image");
       }
-      context.throwIfAborted(request.url);
+      context.throwIfAborted(resolvedUrl);
+      if (signal?.aborted) throw signal.reason ?? new DOMException("Asset load aborted", "AbortError");
       if (signal?.aborted) throw signal.reason ?? new Error("MATERIALX_ABORTED: request was aborted.");
       const result: MaterialXDocument = { ...document, resources };
       if (locallyOwned.length) this.ownedDependencies.set(result, locallyOwned);

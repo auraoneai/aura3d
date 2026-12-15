@@ -50,8 +50,8 @@ export function computeDistanceAttenuation(distance: number, options: DistanceAt
     const dRef = Math.min(refDistance, maxDistance);
     const dMax = Math.max(refDistance, maxDistance);
     const clamped = Math.min(Math.max(d, dRef), dMax);
-    if (dRef === dMax) return 1 - rolloff;
     const f = Math.min(1, rolloff);
+    if (dRef === dMax) return 1 - f;
     return Math.max(0, 1 - f * ((clamped - dRef) / (dMax - dRef)));
   }
   if (model === "exponential") {
@@ -684,7 +684,11 @@ export class PositionalEmitter {
     try {
       this.source.dispose();
     } finally {
-      this.disposeSpatialRoute(this.spatial, this.filter);
+      const spatial = this.spatialRef;
+      const filter = this.filter;
+      this.spatialRef = undefined;
+      this.filter = undefined;
+      this.disposeSpatialRoute(spatial, filter);
     }
   }
 

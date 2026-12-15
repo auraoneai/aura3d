@@ -358,16 +358,17 @@ export class LWOLoader implements AssetLoader<GLTFAsset> {
     return request.type === this.type || /\.lwo(?:[?#]|$)/i.test(request.url) || /^data:(?:model\/vnd\.lwo|application\/x-lwo)[;,]/i.test(request.url);
   }
   async load(request: AssetLoadRequest, context: LoadContext): Promise<GLTFAsset> {
+    const resolvedUrl = context.resolve(request.url);
     const signal = context.signalFor(request.signal);
     signal?.throwIfAborted();
-    const settings = mergeAssetRequestOptions(context.requestOptionsFor(request.url), request);
+    const settings = mergeAssetRequestOptions(context.requestOptionsFor(resolvedUrl), request);
     const maxBytes = Math.min(this.bounds.maxFileBytes, settings.maxBytes ?? Infinity);
-    const data = await fetchBytes(request.url, signal, p => request.onProgress?.({
-      url: request.url, phase: "document", loadedBytes: p.loaded, totalBytes: p.total
+    const data = await fetchBytes(resolvedUrl, signal, p => request.onProgress?.({
+      url: resolvedUrl, phase: "document", loadedBytes: p.loaded, totalBytes: p.total
     }), { ...settings, maxBytes });
     signal?.throwIfAborted();
     const parsed = parseLWO(data, this.bounds);
-    const child = context.child(request.url, undefined, settings);
+    const child = context.child(resolvedUrl, undefined, settings);
     const images = [];
     let remaining = this.bounds.maxFileBytes, pixels = 0;
     for (const path of parsed.dependencies) {

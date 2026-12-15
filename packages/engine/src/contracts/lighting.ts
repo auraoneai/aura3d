@@ -164,7 +164,7 @@ export interface AuraDirectionalShadowOptions extends AuraShadowOptions { readon
  *     .add(primitives.box({ size: [0.6, 2, 0.6], castShadow: true }).position(0, 1, 0))
  * });
  */
-export interface AuraLocalShadowOptions extends Omit<AuraShadowOptions, "mapSize" | "filterQuality"> {
+export interface AuraLocalShadowOptions extends Omit<AuraShadowOptions, "mapSize"> {
   readonly filterQuality?: "economy" | "quality";
   /** Dimensions of a spot tile or one cube face. Cube faces use the smaller dimension. */
   readonly mapSize?: number | readonly [number, number];

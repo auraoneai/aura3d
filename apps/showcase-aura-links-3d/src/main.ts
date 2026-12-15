@@ -3192,6 +3192,7 @@ function setupAudio(): void {
   const pack = (id: string) => ({ url: `/packs/aura-links-3d/${id}.{format}` });
   audio = createGameAudio({
     browserContext: true,
+    request: { credentials: "omit" },
     cues: {
       drive:    { id: "drive", asset: pack("drive"), volume: 0.6 },
       putt:     { id: "putt", asset: pack("putt"), volume: 0.5 },

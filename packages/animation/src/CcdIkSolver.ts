@@ -288,9 +288,14 @@ export class CcdIkSolver {
     const initial = blend < 1 ? links.map(({ index }) => [...bones[index]!.rotation] as unknown as Quat) : undefined;
     const target = this.targetPosition(chain);
 
+    if (blend === 0) {
+      const distance = this.distanceTo(effector, target, chain.distanceMatrix);
+      return { iterations: 0, distance, reached: distance <= tolerance };
+    }
+
     // Even a collinear target can arrive with an out-of-range animated pose.
     // Enforce active limits before the first early-out or zero-angle sweep.
-    if (iterations > 0 && blend > 0) {
+    if (iterations > 0) {
       for (const { link, index } of links) {
         if (link.enabled === false) break;
         if (link.hinge || link.rotationMin || link.rotationMax) {

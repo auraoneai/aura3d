@@ -708,6 +708,8 @@ export { MorphUnlitMaterial } from "./MorphUnlitMaterial";
 export type { MorphUnlitMaterialOptions } from "./MorphUnlitMaterial";
 export { DEFAULT_PBR_SHADER_MARKER, DEFAULT_PBR_SHADER_NAME, PBRMaterial } from "./PBRMaterial";
 export { diffuseCharacterFrame, createCharacterDiffusionPasses } from "./post/CharacterDiffusion";
+export { cappedTextureDimensions, decompressTexture } from "./TextureDecompress";
+export type { DecompressTextureOptions, DecompressedTextureResult } from "./TextureDecompress";
 export type { CharacterDiffusionInput, CharacterDiffusionResult, CharacterDiffusionPlanes } from "./post/CharacterDiffusion";
 export { hairCoverageMips, resolveHairOptics, resolveSkinOptics, skinTransmittance } from "./materials/CharacterSurface";
 export type { CharacterSurface, SkinOptics, HairOptics, CharacterRgb } from "./materials/CharacterSurface";

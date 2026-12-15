@@ -852,9 +852,9 @@ function packScatterPlacements(
   };
 }
 
-export class AuraInstancedPrimitiveHandle<T extends AuraPrimitiveNode = AuraPrimitiveNode> extends AuraNodeBuilder<T> {
-  override runtime(spec: AuraRuntimeNodeSpec): AuraInstancedPrimitiveHandle<T & { readonly runtime: AuraRuntimeNodeSpec }> {
-    return new AuraInstancedPrimitiveHandle(super.runtime(spec).toJSON());
+export class AuraInstancedPrimitiveHandle extends AuraNodeBuilder<AuraPrimitiveNode> {
+  override runtime(spec: AuraRuntimeNodeSpec): AuraNodeBuilder<AuraPrimitiveNode & { readonly runtime: AuraRuntimeNodeSpec }> & AuraInstancedPrimitiveHandle {
+    return new AuraInstancedPrimitiveHandle(super.runtime(spec).toJSON()) as AuraNodeBuilder<AuraPrimitiveNode & { readonly runtime: AuraRuntimeNodeSpec }> & AuraInstancedPrimitiveHandle;
   }
 
   setInstanceAttributeAt(index: number, name: string, value: ArrayLike<number>): this {

@@ -717,7 +717,7 @@ export function resolveRequest(root: string, pathname: string): string | undefin
   // The site publishes these shared resources at the origin root after
   // merging route-local public assets. Keep local overrides first.
   const relativeAsset = normalizedPath.replace(/^[/\\]/, "");
-  if (/^(?:models|previews|fonts)[/\\]/.test(relativeAsset)) {
+  if (/^(?:models|previews|fonts|games)[/\\]/.test(relativeAsset)) {
     candidates.push(join(root, "marketing", "public", relativeAsset));
   }
 

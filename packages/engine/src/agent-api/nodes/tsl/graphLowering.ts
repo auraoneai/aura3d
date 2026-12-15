@@ -160,7 +160,29 @@ export function lowerTslNodeForShaderGraph(input: TslInput, memo: Map<TslNode, T
       }
       case "texture": {
         const uv = visit(d.uv);
-        if (uv !== d.uv) result = new TslNode(node.type, { ...d, uv });
+        const level = d.level ? visit(d.level) : undefined;
+        const gradients = d.gradients ? [visit(d.gradients[0]), visit(d.gradients[1])] as const : undefined;
+        const changed = uv !== d.uv || level !== d.level
+          || (gradients !== undefined && (gradients[0] !== d.gradients![0] || gradients[1] !== d.gradients![1]));
+        if (changed) {
+          result = new TslNode(node.type, {
+            k: "texture",
+            sampler: d.sampler,
+            uv,
+            ...(level ? { level } : {}),
+            ...(gradients ? { gradients } : {})
+          });
+        }
+        break;
+      }
+      case "varying": {
+        const src = visit(d.src);
+        if (src !== d.src) result = new TslNode(node.type, { k: "varying", src, interpolation: d.interpolation });
+        break;
+      }
+      case "element": {
+        const index = visit(d.index);
+        if (index !== d.index) result = new TslNode(node.type, { k: "element", array: d.array, index });
         break;
       }
       case "op": {
@@ -172,7 +194,14 @@ export function lowerTslNodeForShaderGraph(input: TslInput, memo: Map<TslNode, T
       }
       case "call": {
         assertRegisteredCall(node);
-        if (d.native) break;
+        if (d.native) {
+          const args = d.args.map(visit);
+          const loweredResult = visit(d.result);
+          if (args.some((arg, index) => arg !== d.args[index]) || loweredResult !== d.result) {
+            result = new TslNode(node.type, { k: "call", args, block: d.block, result: loweredResult, native: d.native });
+          }
+          break;
+        }
         if (!d.block.length) result = visit(d.result);
         else {
           const scope = new Map<TslNode, TslNode>();

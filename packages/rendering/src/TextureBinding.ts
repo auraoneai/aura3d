@@ -1,5 +1,6 @@
 import { Sampler } from "./Sampler";
 import { Texture, type TextureColorSpace, type TextureDimension } from "./Texture";
+import { isIntegerTextureFormat } from "./textures/TextureFormatInfo";
 
 const TEXTURE_BINDING_BRAND = Symbol.for("@aura3d/rendering/TextureBinding");
 
@@ -68,7 +69,8 @@ export class TextureBinding {
     }
     this.name = descriptor.name;
     this.texture = descriptor.texture ?? null;
-    this.sampler = descriptor.sampler ?? new Sampler(this.texture?.format === "depth24" ? { minFilter: "nearest", magFilter: "nearest" } : {});
+    const needsNearest = this.texture !== null && (this.texture.format === "depth24" || isIntegerTextureFormat(this.texture.format));
+    this.sampler = descriptor.sampler ?? new Sampler(needsNearest ? { minFilter: "nearest", magFilter: "nearest" } : {});
     this.required = descriptor.required ?? false;
     this.ready = descriptor.ready ?? true;
     this.expectedColorSpace = descriptor.expectedColorSpace;

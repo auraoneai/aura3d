@@ -11,6 +11,18 @@ export type TextureMinFilter =
 export type TextureFilter = TextureMinFilter;
 export type TextureAddressMode = "clamp-to-edge" | "repeat" | "mirror-repeat";
 
+const VALID_MAG_FILTERS = new Set<TextureMagFilter>(["nearest", "linear"]);
+const VALID_MIN_FILTERS = new Set<TextureMinFilter>([
+  "nearest",
+  "linear",
+  "nearest-mipmap-nearest",
+  "linear-mipmap-nearest",
+  "nearest-mipmap-linear",
+  "linear-mipmap-linear"
+]);
+const VALID_ADDRESS_MODES = new Set<TextureAddressMode>(["clamp-to-edge", "repeat", "mirror-repeat"]);
+const VALID_COMPARE_MODES = new Set<string>(["never", "less", "equal", "less-equal", "greater", "not-equal", "greater-equal", "always"]);
+
 export interface SamplerDescriptor {
   readonly minFilter?: TextureMinFilter;
   readonly magFilter?: TextureMagFilter;
@@ -47,19 +59,41 @@ export class Sampler {
   public readonly addressV: TextureAddressMode;
   public readonly maxAnisotropy: number;
 
-  public readonly compare: import("./contracts/blend").DepthCompare | undefined;
+  public readonly compare: "less-equal" | "greater-equal" | undefined;
+  /** Full 8-predicate depth comparison mode; `compare` preserves the 6.0 declared union for minor compatibility. */
+  public readonly compareFunction: import("./contracts/blend").DepthCompare | undefined;
   public readonly addressW: TextureAddressMode | undefined;
   public readonly mirror: boolean;
 
   constructor(descriptor: SamplerDescriptor = {}) {
-    this.minFilter = descriptor.minFilter ?? "linear";
-    this.magFilter = descriptor.magFilter ?? "linear";
-    this.addressU = descriptor.addressU ?? "clamp-to-edge";
-    this.addressV = descriptor.addressV ?? "clamp-to-edge";
-    if (descriptor.compare !== undefined && !["never", "less", "equal", "less-equal", "greater", "not-equal", "greater-equal", "always"].includes(descriptor.compare)) {
+    const minFilter = descriptor.minFilter ?? "linear";
+    const magFilter = descriptor.magFilter ?? "linear";
+    const addressU = descriptor.addressU ?? "clamp-to-edge";
+    const addressV = descriptor.addressV ?? "clamp-to-edge";
+    if (!VALID_MIN_FILTERS.has(minFilter)) {
+      throw new RangeError(`Unknown sampler minFilter: ${String(minFilter)}`);
+    }
+    if (!VALID_MAG_FILTERS.has(magFilter)) {
+      throw new RangeError(`Unknown sampler magFilter: ${String(magFilter)}`);
+    }
+    if (!VALID_ADDRESS_MODES.has(addressU)) {
+      throw new RangeError(`Unknown sampler addressU: ${String(addressU)}`);
+    }
+    if (!VALID_ADDRESS_MODES.has(addressV)) {
+      throw new RangeError(`Unknown sampler addressV: ${String(addressV)}`);
+    }
+    if (descriptor.addressW !== undefined && !VALID_ADDRESS_MODES.has(descriptor.addressW)) {
+      throw new RangeError(`Unknown sampler addressW: ${String(descriptor.addressW)}`);
+    }
+    this.minFilter = minFilter;
+    this.magFilter = magFilter;
+    this.addressU = addressU;
+    this.addressV = addressV;
+    if (descriptor.compare !== undefined && !VALID_COMPARE_MODES.has(descriptor.compare)) {
       throw new RangeError("Unknown sampler comparison predicate");
     }
-    this.compare = descriptor.compare;
+    this.compareFunction = descriptor.compare;
+    this.compare = descriptor.compare as "less-equal" | "greater-equal" | undefined;
     this.addressW = descriptor.addressW;
     this.mirror = descriptor.mirror ?? false;
     const maxAnisotropy = descriptor.maxAnisotropy ?? 1;

@@ -614,8 +614,26 @@ export interface ProgramCacheOptions {
   readonly maxSyncCompilesPerFrame?: number;
 }
 
+const immutableProgramFeatures = new WeakSet<ProgramFeatures>();
+
+/**
+ * Mark a normalized `ProgramFeatures` record as immutable after creation so
+ * `ProgramCache.acquire` can use a `WeakMap` fast path instead of re-running
+ * `normalizeProgramFeatures` + `programKey` on every steady-state draw.
+ */
+export function markImmutableProgramFeatures<T extends ProgramFeatures>(features: T): T {
+  immutableProgramFeatures.add(features);
+  return features;
+}
+
 export class ProgramCache implements ProgramCacheLike {
   private readonly entries = new Map<string, CacheEntry>();
+  private readonly immutableFastCache = new WeakMap<ProgramFeatures, {
+    readonly entry: CacheEntry;
+    readonly generation: number;
+    readonly key: string;
+    readonly isSelective: boolean;
+  }>();
   private readonly frameOrdinaryKeys = new Set<string>();
   private readonly previousOrdinaryKeys = new Set<string>();
   private readonly parallel: boolean;
@@ -779,13 +797,30 @@ export class ProgramCache implements ProgramCacheLike {
     this.assertAlive();
     const disposalState = programDisposalState(this.device);
     disposalState.lossObserved = false;
+    const isImmutable = immutableProgramFeatures.has(features);
+    if (isImmutable) {
+      const fast = this.immutableFastCache.get(features);
+      if (
+        fast &&
+        fast.generation === this.generation &&
+        this.entries.get(fast.key) === fast.entry &&
+        !fast.entry.selectivePrewarmOnly &&
+        (fast.entry.status !== "pending" || fast.entry.pending !== undefined || fast.entry.compiling)
+      ) {
+        if (!fast.isSelective) this.frameOrdinaryKeys.add(fast.key);
+        else if (fast.entry.selectiveBaseKey) this.frameOrdinaryKeys.add(fast.entry.selectiveBaseKey);
+        this.reuseCount += 1;
+        return fast.entry;
+      }
+    }
     const normalized = normalizeProgramFeatures(features);
     const key = programKey(normalized);
-    if (normalized.features[SELECTIVE_BLOOM_FEATURE] !== true) this.frameOrdinaryKeys.add(key);
+    const isSelective = normalized.features[SELECTIVE_BLOOM_FEATURE] === true;
+    if (!isSelective) this.frameOrdinaryKeys.add(key);
     const existing = this.entries.get(key);
     // Keep a successfully drawn selective program's observed ordinary base in
     // the next frame's history as well. No selection or generation runs here.
-    if (normalized.features[SELECTIVE_BLOOM_FEATURE] === true && existing?.selectiveBaseKey) {
+    if (isSelective && existing?.selectiveBaseKey) {
       this.frameOrdinaryKeys.add(existing.selectiveBaseKey);
     }
     if (existing?.selectivePrewarmOnly) {
@@ -795,6 +830,9 @@ export class ProgramCache implements ProgramCacheLike {
       if (existing.status === "failed") this.reportCompileFailure(existing);
     }
     if (existing && (existing.status !== "pending" || existing.pending !== undefined || existing.compiling)) {
+      if (isImmutable) {
+        this.immutableFastCache.set(features, { entry: existing, generation: this.generation, key, isSelective });
+      }
       this.reuseCount += 1;
       return existing;
     }

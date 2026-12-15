@@ -59,7 +59,7 @@ export function physicalMaterialLobeInput(descriptor: PhysicalMaterialDescriptor
   if (descriptor.clearcoat) {
     parameters.clearcoatFactor = descriptor.clearcoat.factor;
     parameters.clearcoatRoughnessFactor = descriptor.clearcoat.roughnessFactor;
-    parameters.clearcoatNormalScale = descriptor.clearcoat.normalScale;
+    parameters.clearcoatNormalScale = descriptor.clearcoat.normalScaleXY ?? descriptor.clearcoat.normalScale;
   }
   if (descriptor.sheen) {
     parameters.sheenColorFactor = descriptor.sheen.colorFactor;
@@ -160,6 +160,10 @@ interface CachedPhysicalFeatureSet {
 
 const physicalFeatureSets = new WeakMap<PhysicalMaterialDescriptor, CachedPhysicalFeatureSet[]>();
 
+function bindingTexCoord(binding: PhysicalMapBinding | undefined): 0 | 1 | 2 | 3 {
+  return binding?.extendedTexCoord ?? binding?.texCoord ?? 0;
+}
+
 function computePhysicalFeatureSet(
   descriptor: PhysicalMaterialDescriptor,
   ctx: MaterialFeatureContext,
@@ -169,12 +173,13 @@ function computePhysicalFeatureSet(
   const lowTier = ctx.tier.maxLightsPerPixel <= QUALITY_TIERS.low.maxLightsPerPixel;
   const extensions: MaterialExtensionFeature[] = [];
   const observe = selectiveLobeObservers.get(ctx);
+
   for (const lobe of materialLobes(ctx.flags)) {
     observe?.(lobe);
     const feature = lobe.feature(input);
     if (!feature) continue;
     const mapUvSets: Record<string, 0 | 1 | 2 | 3> = {};
-    for (const slot of feature.maps) mapUvSets[slot] = descriptor.textures[slot as PhysicalMapSlot]?.texCoord ?? 0;
+    for (const slot of feature.maps) mapUvSets[slot] = bindingTexCoord(descriptor.textures[slot as PhysicalMapSlot]);
     extensions.push({
       ...feature,
       ...(feature.maps.length ? { mapUvSets } : {}),
@@ -185,13 +190,13 @@ function computePhysicalFeatureSet(
     && (descriptor.diffuseTransmission?.factor || descriptor.textures.diffuseTransmission || descriptor.textures.diffuseTransmissionColor)) {
     const slots = (["diffuseTransmission", "diffuseTransmissionColor"] as const).filter((slot) => descriptor.textures[slot]);
     extensions.push({ lobe: "KHR_materials_diffuse_transmission", maps: slots,
-      mapUvSets: Object.fromEntries(slots.map((slot) => [slot, descriptor.textures[slot]!.texCoord])) as Record<string, 0 | 1 | 2 | 3>, bits: {} });
+      mapUvSets: Object.fromEntries(slots.map((slot) => [slot, bindingTexCoord(descriptor.textures[slot])])) as Record<string, 0 | 1 | 2 | 3>, bits: {} });
   }
   const maps: { -readonly [K in CoreMapSlot]?: ProgramFeatures["maps"][K] } = {};
   for (const slot of CORE_MAP_SLOTS) {
     const binding = descriptor.textures[slot];
     if (binding) {
-      maps[slot] = { uvSet: binding.texCoord, transform: binding.transform !== undefined };
+      maps[slot] = { uvSet: bindingTexCoord(binding), transform: binding.transform !== undefined };
     }
   }
   return {
@@ -537,7 +542,8 @@ function computeLegacyPhysicalDescriptor(options: LegacyPhysicalMaterialOptions)
     textures[slot] = {
       texture,
       sampler: resolveLegacySampler(dynamic[`${slot}Sampler`] ?? bound),
-      texCoord: coord === 1 || coord === 2 || coord === 3 ? coord : 0,
+      texCoord: coord === 1 ? 1 : 0,
+      ...(coord === 2 || coord === 3 ? { extendedTexCoord: coord } : {}),
       ...(transform ? { transform } : {})
     };
   }
@@ -554,7 +560,16 @@ function computeLegacyPhysicalDescriptor(options: LegacyPhysicalMaterialOptions)
       ? { specular: { factor: options.specularFactor ?? 1, colorFactor: options.specularColorFactor ?? [1, 1, 1] as const } }
       : {}),
     ...(options.clearcoatFactor !== undefined || options.clearcoatRoughnessFactor !== undefined || textures.clearcoat
-      ? { clearcoat: { factor: options.clearcoatFactor ?? 0, roughnessFactor: options.clearcoatRoughnessFactor ?? 0, normalScale: options.clearcoatNormalScale ?? 1 } }
+      ? {
+          clearcoat: {
+            factor: options.clearcoatFactor ?? 0,
+            roughnessFactor: options.clearcoatRoughnessFactor ?? 0,
+            normalScale: typeof options.clearcoatNormalScale === "number" ? options.clearcoatNormalScale : options.clearcoatNormalScale?.[0] ?? 1,
+            ...(options.clearcoatNormalScale !== undefined && typeof options.clearcoatNormalScale !== "number"
+              ? { normalScaleXY: options.clearcoatNormalScale }
+              : {})
+          }
+        }
       : {}),
     ...(options.sheenColorFactor !== undefined || options.sheenRoughnessFactor !== undefined || textures.sheenColor
       ? { sheen: { colorFactor: options.sheenColorFactor ?? [0, 0, 0] as const, roughnessFactor: options.sheenRoughnessFactor ?? 0 } }

@@ -1030,8 +1030,12 @@ export async function upgradeProductionPrimitiveResource(
   const needsScalarAtlas = extensionSlots.some((slot) => slot.startsWith("clearcoat"))
     && extensionSlots.some((slot) => slot.startsWith("sheen") || slot === "anisotropy")
     && extensionSlots.some((slot) => slot.startsWith("iridescence"));
-  if ((extensionEntries.some(([, map]) => map.texCoord === 1) || extensionRefs.some((slot) => spec?.texCoords?.[slot] === 1)) && !resource.geometry.vertexBuffer.format.hasAttribute("uv1")) {
-    throw fail(`"${resource.name}" geometry carries no uv1 set requested by extension texture`);
+  for (const uvIndex of [1, 2, 3] as const) {
+    const needed = extensionEntries.some(([, map]) => map.texCoord === uvIndex)
+      || extensionRefs.some((slot) => (spec?.texCoords?.[slot] ?? intent.extensionRefs?.[slot]?.channel ?? 0) === uvIndex);
+    if (needed && !resource.geometry.vertexBuffer.format.hasAttribute(`uv${uvIndex}`)) {
+      throw fail(`"${resource.name}" geometry carries no uv${uvIndex} set requested by extension texture`);
+    }
   }
   // GU47 e6: maps read back on the CPU (metal-rough composite, scalar atlas) need exact PNG pixels.
   const pixelUrls = new Set<string>();
@@ -1493,14 +1497,34 @@ export async function upgradeProductionPrimitiveResource(
     const unlit = spec?.unlit === true;
     if (unlit && !baseColorTexture) throw fail(`"${resource.name}" is unlit; only a base-colour texture applies (${slots.join(", ")} not used)`);
     if (unlit) for (const slot of slots) if (slot !== "baseColor") slotWarn(`unlit material "${resource.name}" does not use its ${slot} texture; only the base-colour texture applies`);
+    const baseColorTextureTransform = baseColorTexture
+      ? mergedTransform(slotWarn, "baseColor", spec?.texTransforms?.baseColor, baseColorRefBinding?.transform)
+      : undefined;
+    const normalTextureTransform = normalTexture
+      ? mergedTransform(slotWarn, "normal", spec?.texTransforms?.normal, normalRefBinding?.transform)
+      : undefined;
+    const occlusionTextureTransform = occlusionTexture
+      ? mergedTransform(slotWarn, "occlusion", spec?.texTransforms?.occlusion, occlusionRefBinding?.transform)
+      : undefined;
+    const emissiveTextureTransform = emissiveTexture
+      ? mergedTransform(slotWarn, "emissive", spec?.texTransforms?.emissive, emissiveRefBinding?.transform)
+      : undefined;
+    const metallicRoughnessSampler = (() => {
+      const r = roughnessRefBinding?.sampler;
+      const m = metalnessRefBinding?.sampler;
+      if (r && m && (r.minFilter !== m.minFilter || r.magFilter !== m.magFilter || r.addressU !== m.addressU || r.addressV !== m.addressV || r.maxAnisotropy !== m.maxAnisotropy)) {
+        slotWarn("roughnessMap and metalnessMap have different sampler settings; using roughnessMap sampler for the packed metallicRoughness texture");
+      }
+      return r ?? m ?? slotSamplerFor("metallicRoughness");
+    })();
+    const asUvSet = (value: number | undefined): 0 | 1 | 2 | 3 => (value === 1 || value === 2 || value === 3 ? value : 0);
     const upgradedMaterial: TexturedPBRMaterial | TexturedUnlitMaterial = unlit ? new TexturedUnlitMaterial({
       fog: spec?.fog,
       name: productionPrimitiveMaterialLabel("a3d-production-textured-unlit-primitive", node, resource.name),
       texture: baseColorTexture!,
       texCoord: texCoords.baseColor,
       sampler: baseColorRefBinding?.sampler ?? slotSamplerFor("baseColor"),
-      ...(mergedTransform(slotWarn, "baseColor", spec?.texTransforms?.baseColor, baseColorRefBinding?.transform)
-        ? { textureTransform: mergedTransform(slotWarn, "baseColor", spec?.texTransforms?.baseColor, baseColorRefBinding?.transform)! } : {}),
+      ...(baseColorTextureTransform ? { textureTransform: baseColorTextureTransform } : {}),
       color: [scalars.baseColor[0], scalars.baseColor[1], scalars.baseColor[2], scalars.opacity],
       renderState: productionPrimitiveRenderState(node, scalars.opacity)
     }) : new TexturedPBRMaterial({
@@ -1549,44 +1573,40 @@ export async function upgradeProductionPrimitiveResource(
       ...(baseColorTexture ? {
         baseColorTexture,
         baseColorSampler: baseColorRefBinding?.sampler ?? slotSamplerFor("baseColor"),
-        ...(mergedTransform(slotWarn, "baseColor", spec?.texTransforms?.baseColor, baseColorRefBinding?.transform)
-          ? { baseColorTextureTransform: mergedTransform(slotWarn, "baseColor", spec?.texTransforms?.baseColor, baseColorRefBinding?.transform)! } : {})
+        ...(baseColorTextureTransform ? { baseColorTextureTransform } : {})
       } : {}),
       ...(normalTexture ? {
         normalTexture,
         normalSampler: normalRefBinding?.sampler ?? slotSamplerFor("normal"),
         normalScale: spec?.normalScale ?? 1,
         normalMapType: spec?.normalMapType,
-        ...(mergedTransform(slotWarn, "normal", spec?.texTransforms?.normal, normalRefBinding?.transform)
-          ? { normalTextureTransform: mergedTransform(slotWarn, "normal", spec?.texTransforms?.normal, normalRefBinding?.transform)! } : {})
+        ...(normalTextureTransform ? { normalTextureTransform } : {})
       } : {}),
       ...(metallicRoughnessTexture ? {
         metallicRoughnessTexture,
-        metallicRoughnessSampler: slotSamplerFor("metallicRoughness"),
+        metallicRoughnessSampler,
         metallicRoughnessTextureTransform
       } : {}),
       ...(occlusionTexture ? {
         occlusionTexture,
         occlusionSampler: occlusionRefBinding?.sampler ?? slotSamplerFor("occlusion"),
-        ...(mergedTransform(slotWarn, "occlusion", spec?.texTransforms?.occlusion, occlusionRefBinding?.transform)
-          ? { occlusionTextureTransform: mergedTransform(slotWarn, "occlusion", spec?.texTransforms?.occlusion, occlusionRefBinding?.transform)! } : {})
+        ...(occlusionTextureTransform ? { occlusionTextureTransform } : {})
       } : {}),
       ...(emissiveTexture ? {
         emissiveTexture,
         emissiveSampler: emissiveRefBinding?.sampler ?? slotSamplerFor("emissive"),
-        ...(mergedTransform(slotWarn, "emissive", spec?.texTransforms?.emissive, emissiveRefBinding?.transform)
-          ? { emissiveTextureTransform: mergedTransform(slotWarn, "emissive", spec?.texTransforms?.emissive, emissiveRefBinding?.transform)! } : {})
+        ...(emissiveTextureTransform ? { emissiveTextureTransform } : {})
       } : {}),
       ...((texCoords?.baseColor ?? 0) > 0 || (texCoords?.normal ?? 0) > 0 || (texCoords?.metallicRoughness ?? 0) > 0 || (texCoords?.occlusion ?? 0) > 0 || (texCoords?.emissive ?? 0) > 0 || extensionEntries.length > 0 || extensionRefs.length > 0
         ? {
           textureTexCoords: {
-            ...Object.fromEntries(extensionEntries.map(([slot, map]) => [boundSlot(slot), map.texCoord])),
-            ...Object.fromEntries(extensionRefs.map((slot) => [boundSlot(slot), texCoords?.[slot] ?? resolvedExtensionRefs[slot]?.channel ?? 0])),
-            ...(baseColorTexture && (texCoords?.baseColor ?? 0) > 0 ? { baseColor: 1 as const } : {}),
-            ...(normalTexture && (texCoords?.normal ?? 0) > 0 ? { normal: 1 as const } : {}),
-            ...(metallicRoughnessTexture && (texCoords?.metallicRoughness ?? 0) > 0 ? { metallicRoughness: 1 as const } : {}),
-            ...(occlusionTexture && (texCoords?.occlusion ?? 0) > 0 ? { occlusion: 1 as const } : {}),
-            ...(emissiveTexture && (texCoords?.emissive ?? 0) > 0 ? { emissive: 1 as const } : {})
+            ...Object.fromEntries(extensionEntries.map(([slot, map]) => [boundSlot(slot), asUvSet(map.texCoord)])),
+            ...Object.fromEntries(extensionRefs.map((slot) => [boundSlot(slot), asUvSet(texCoords?.[slot] ?? resolvedExtensionRefs[slot]?.channel)])),
+            ...(baseColorTexture && (texCoords?.baseColor ?? 0) > 0 ? { baseColor: asUvSet(texCoords.baseColor) } : {}),
+            ...(normalTexture && (texCoords?.normal ?? 0) > 0 ? { normal: asUvSet(texCoords.normal) } : {}),
+            ...(metallicRoughnessTexture && (texCoords?.metallicRoughness ?? 0) > 0 ? { metallicRoughness: asUvSet(texCoords.metallicRoughness) } : {}),
+            ...(occlusionTexture && (texCoords?.occlusion ?? 0) > 0 ? { occlusion: asUvSet(texCoords.occlusion) } : {}),
+            ...(emissiveTexture && (texCoords?.emissive ?? 0) > 0 ? { emissive: asUvSet(texCoords.emissive) } : {})
           }
         }
         : {})
@@ -1598,7 +1618,7 @@ export async function upgradeProductionPrimitiveResource(
     for (const [slot, ref] of liveSlots) {
       if (!ref || (unlit && slot !== "baseColor")) continue;
       const name = extensionRefs.includes(slot as RootExtensionTextureSlot) ? boundSlot(slot as RootExtensionTextureSlot) : slot;
-      trackTextureSlot(upgradedMaterial, name, ref, spec?.texCoords?.[slot], spec?.texTransforms?.[slot], slotWarn);
+      trackTextureSlot(upgradedMaterial, name, ref, spec?.texCoords?.[slot], spec?.texTransforms?.[slot], slotWarn, true);
     }
     const texturedCutoff = productionPrimitiveAlphaCutoff(node);
     if (texturedCutoff > 0) upgradedMaterial.setParameter("u_alphaCutoff", texturedCutoff);
@@ -2020,14 +2040,23 @@ export function auraTextureRefPixels(
  * determinant). A sheared result can't be expressed losslessly — the caller
  * surfaces a textureWarning and the authored spec transform wins.
  */
+function isIdentityTextureTransform(transform: AuraTextureTransform): boolean {
+  const ox = transform.offset?.[0] ?? 0;
+  const oy = transform.offset?.[1] ?? 0;
+  const sx = transform.scale?.[0] ?? 1;
+  const sy = transform.scale?.[1] ?? 1;
+  const rot = transform.rotation ?? 0;
+  return ox === 0 && oy === 0 && sx === 1 && sy === 1 && rot === 0;
+}
+
 export function mergedTransform(
   warn: (warning: string) => void,
   slot: string,
   authored: AuraTextureTransform | undefined,
   handleTransform: AuraTextureTransform | undefined
 ): AuraTextureTransform | undefined {
-  if (!handleTransform) return authored;
-  if (!authored) return handleTransform;
+  if (!handleTransform || isIdentityTextureTransform(handleTransform)) return authored;
+  if (!authored || isIdentityTextureTransform(authored)) return handleTransform;
   const linear = (t: AuraTextureTransform): [[number, number], [number, number]] => {
     const [sx, sy] = t.scale ?? [1, 1];
     const rot = t.rotation ?? 0;
@@ -2068,13 +2097,15 @@ export function refreshTextureSlots(material: Material): void {
 }
 
 export function trackTextureSlot(
-  material: Material, slot: string, ref: AuraTextureRef, channel?: 0 | 1,
-  authored?: AuraTextureTransform, warn: (message: string) => void = () => {}
+  material: Material, slot: string, ref: AuraTextureRef, channel?: 0 | 1 | 2 | 3,
+  authored?: AuraTextureTransform, warn: (message: string) => void = () => {},
+  suppressInitialWarning = false
 ): void {
   const name = `u_${slot}Texture`;
   const initial = material.getParameter(name);
   if (!(initial instanceof TextureBinding) || initial.texture !== auraTextureRefTexture(ref)) return;
   let previous = "";
+  let initialRefresh = true;
   const refresh = () => {
     const m = ref.mapping;
     const mapping = m && m.mode !== "uv" ? [m.mode === "reflection" ? 1 : 2, m.projection === "cube-uv" ? 1 : 0, m.orientation ?? 0, m.refractionRatio ?? 0.98] : [0, 0, 0, 0];
@@ -2083,7 +2114,9 @@ export function trackTextureSlot(
     if (signature === previous) return;
     const binding = resolveAuraTextureRef(ref);
     const matrix = slot === "baseColor" ? ref.matrix : undefined;
-    const transform = mergedTransform(warn, slot, authored, matrix ? { offset: [matrix[6], matrix[7]] } : binding.transform)!;
+    const activeWarn = initialRefresh && suppressInitialWarning ? () => {} : warn;
+    const transform = mergedTransform(activeWarn, slot, authored, matrix ? { offset: [matrix[6], matrix[7]] } : binding.transform) ?? {};
+    initialRefresh = false;
     material.setParameter(name, new TextureBinding({ name, texture: binding.texture, sampler: binding.sampler,
       required: initial.required, expectedDimension: initial.expectedDimension, expectedColorSpace: initial.expectedColorSpace, transform }));
     material.setParameter(name + "Offset", transform.offset ?? [0, 0]);

@@ -1,7 +1,7 @@
 import { assetMarkLabel, assetPhaseMark } from "./assetPhaseMarks";
 import { mergeAssetRequestOptions, redactAssetUrl, requestIdentityDetails, type AssetLoadProgress, type AssetLoadRequest } from "./AssetLoader";
 import { fingerprintAssetIdentityText } from "./AssetManager";
-import { GLTFLoader, type GLTFAsset, type GLTFDracoDecoder, type GLTFMeshoptDecoder } from "./GLTFLoader";
+import { attachPrefetchedGLTFDocument, GLTFLoader, type GLTFAsset, type GLTFDracoDecoder, type GLTFMeshoptDecoder } from "./GLTFLoader";
 import { LoadContext } from "./LoadContext";
 
 /** A lease owns one reference to the parsed data, never to per-scene GPU resources. */
@@ -18,6 +18,8 @@ export interface ParsedGLTFAssetOptions {
   readonly meshoptDecoder?: GLTFMeshoptDecoder;
   /** Transport, expected content and subscriber cancellation for this load. */
   readonly request?: Omit<AssetLoadRequest, "url" | "type">;
+  /** @internal Policy-verified document bytes already fetched for this exact request (e.g. decoder pre-scan). */
+  readonly prefetchedBytes?: ArrayBuffer;
 }
 
 interface ParsedAssetEntry {
@@ -104,6 +106,10 @@ async function parseGLTFAssetForCache(entry: ParsedAssetEntry, options: ParsedGL
     ...(options.dracoDecoder ? { dracoDecoder: options.dracoDecoder } : {}),
     ...(options.meshoptDecoder ? { meshoptDecoder: options.meshoptDecoder } : {})
   });
+  const loadContext = new LoadContext({ signal: entry.controller.signal });
+  const detachPrefetched = options.prefetchedBytes
+    ? attachPrefetchedGLTFDocument(loadContext, options.url, options.prefetchedBytes)
+    : undefined;
   try {
     const asset = await loader.load({
       ...options.request,
@@ -116,7 +122,7 @@ async function parseGLTFAssetForCache(entry: ParsedAssetEntry, options: ParsedGL
           try { listener(event); } catch { /* Progress is advisory. */ }
         }
       }
-    }, new LoadContext({ signal: entry.controller.signal }));
+    }, loadContext);
     if (entry.references === 0 || entry.controller.signal.aborted) {
       loader.dispose(asset);
       throw abortError(entry.controller.signal);
@@ -127,7 +133,34 @@ async function parseGLTFAssetForCache(entry: ParsedAssetEntry, options: ParsedGL
   } catch (error) {
     if (parsedAssets.get(entry.key) === entry) parsedAssets.delete(entry.key);
     throw error;
+  } finally {
+    detachPrefetched?.();
   }
+}
+
+/**
+ * @internal Reuse declared extensions from a live, reusable parsed cache entry so repeat/clone
+ * loads with `decoders` enabled avoid re-fetching the document just to scan `extensionsUsed`.
+ */
+export async function cachedParsedGLTFExtensions(
+  options: Pick<ParsedGLTFAssetOptions, "url" | "format" | "request">
+): Promise<readonly string[] | undefined> {
+  const signal = options.request?.signal;
+  if (signal?.aborted) throw abortError(signal);
+  const capturedRequest = options.request ? { ...options.request, ...mergeAssetRequestOptions({}, options.request) } : undefined;
+  const resolvedUrl = new LoadContext().resolve(options.url);
+  const format = options.format || capturedRequest?.format;
+  const identity = await requestIdentityDetails(capturedRequest ?? {}, JSON.stringify([resolvedUrl, format ?? null]));
+  if (signal?.aborted) throw abortError(signal);
+  if (!identity.reusable) return undefined;
+  const prefix = `${identity.key}|`;
+  for (const entry of parsedAssets.values()) {
+    if (entry.references > 0 && entry.asset && !entry.asset.disposed && entry.key.startsWith(prefix)) {
+      const diagnostics = entry.asset.loaderDiagnostics;
+      return [...new Set([...diagnostics.extensionsUsed, ...diagnostics.extensionsRequired])];
+    }
+  }
+  return undefined;
 }
 
 /**

@@ -379,6 +379,7 @@ const fightingGame = createGame({
     bindings: TOUCH_BINDINGS
   },
   sound: {
+    request: { credentials: "omit" },
     cues: {
       // ElevenLabs-made samples (audio/elevenlabs.spec.json, assets/packs/iron-crown). Hits and blocks fire
       // constantly, so they have numbered variants picked at random (see hitVariant()).

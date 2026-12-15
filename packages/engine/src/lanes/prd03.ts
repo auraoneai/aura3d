@@ -10,6 +10,7 @@
 
 import { registerDiagnosticsSection } from "../contracts/diagnostics.js";
 import { registerAppExtension } from "../contracts/app.js";
+import type { MountedPostSurface } from "../contracts/post.js";
 import { DIAGNOSTIC_ONLY_FIELDS, registerOptionCoverage } from "../contracts/compiler.js";
 import { PRD03_DIAGNOSTIC_ONLY_FIELDS, PRD03_OPTION_COVERAGE } from "../agent-api/compiler/diagnosticOnly.prd03.js";
 import { collectPostSection, collectExposureSection, createPrd03PostSurface } from "../agent-api/postBridge.js";
@@ -26,7 +27,7 @@ registerAppExtension({
   owner: "prd03",
   flag: "A3D_QR_POST",
   member: "post",
-  create: createPrd03PostSurface,
+  create: (app, ctx) => createPrd03PostSurface(app, ctx) as MountedPostSurface,
   dispose: (surface) => (surface as { dispose?: () => void }).dispose?.()
 });
 

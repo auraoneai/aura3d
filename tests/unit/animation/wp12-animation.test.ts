@@ -1,9 +1,10 @@
 import { expect, it } from "vitest";
 import {
-  AnimationClip, AnimationMixer, BezierKeyframeTrack, composeMat4, NodeSkeleton, poseSkeletonFromClip, retargetClip, Skeleton, VectorKeyframeTrack,
+  AnimationClip, AnimationMixer, BezierKeyframeTrack, CcdIkDebugLines, CcdIkSolver, composeMat4, NodeSkeleton, poseSkeletonFromClip, retargetClip, Skeleton, VectorKeyframeTrack,
   MD2Character, MD2CharacterComplex, NumberKeyframeTrack, PropertyBinding,
   convertArray, createMorphRangeAction, createPropertyAccumulator, subclip
 } from "@aura3d/animation";
+import { CcdIkDebugLines as BrowserCcdIkDebugLines } from "../../../packages/animation/src/browser-index.js";
 
 import { SceneNode } from "@aura3d/scene";
 import { solveCcdIk } from "../../../packages/animation/src/pose/CcdIkConstraint.js";
@@ -221,4 +222,23 @@ it("keeps a paused pose through attachment remount and seeks through the implici
   expect(scarf.renderable.morphWeights).toEqual([0, 0.75, 0.25, 0, 0]);
   character.play("still");
   expect(scarf.renderable.morphWeights).toEqual([0, 0, 0, 0, 0]);
+});
+
+it("exports CcdIkDebugLines from browser-index and skips solver passes when blend is zero (R187-621)", () => {
+  expect(BrowserCcdIkDebugLines).toBe(CcdIkDebugLines);
+  const skeleton = new Skeleton([
+    { name: "upper", parentIndex: -1 },
+    { name: "fore", parentIndex: 0, translation: [0, 1, 0] },
+    { name: "hand", parentIndex: 1, translation: [0, 1, 0] }
+  ]);
+  const solver = new CcdIkSolver(skeleton, [{
+    effector: "hand",
+    target: [1, 1, 0],
+    links: [{ bone: "fore" }, { bone: "upper" }],
+    iterations: 20
+  }]);
+  const [zeroBlend] = solver.update(0);
+  expect(zeroBlend!.iterations).toBe(0);
+  expect(skeleton.bones[0]!.rotation).toEqual([0, 0, 0, 1]);
+  expect(skeleton.bones[1]!.rotation).toEqual([0, 0, 0, 1]);
 });

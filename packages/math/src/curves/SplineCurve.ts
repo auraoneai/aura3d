@@ -13,7 +13,9 @@ export class SplineCurve extends CurveBase<Vector2> {
   getPoint(t: number): Vector2 {
     const points = this.points;
     if (!points.length) throw new RangeError("SplineCurve evaluation requires at least one control point.");
-    const p = (points.length - 1) * t;
+    if (!Number.isFinite(t)) throw new RangeError("SplineCurve parameter t must be finite.");
+    const u = Math.max(0, Math.min(1, t));
+    const p = (points.length - 1) * u;
     const intPoint = Math.floor(p);
     const weight = p - intPoint;
 

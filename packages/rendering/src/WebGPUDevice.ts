@@ -13399,7 +13399,7 @@ export class WebGPUDevice implements RenderDevice {
           if (depth.sampler) {
             if (!this.device.createSampler) throw new RenderDeviceError("Depth sampling requires native samplers", "WEBGPU_DEPTH_BINDING_REQUIRED");
             const sampler = depth.sampler === "comparison"
-              ? this.nativeSampler({ ...webgpuSamplerDescriptor(binding.sampler), compare: binding.sampler.compare })
+              ? this.nativeSampler({ ...webgpuSamplerDescriptor(binding.sampler), compare: binding.sampler.compareFunction ?? binding.sampler.compare })
               : this.nativeSampler({ minFilter: "nearest", magFilter: "nearest", mipmapFilter: "nearest" });
             entries.push({ binding: bindingIndex++, resource: sampler });
           }

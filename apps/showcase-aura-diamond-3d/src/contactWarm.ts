@@ -63,7 +63,7 @@ const nextFrame = (): Promise<void> =>
     });
   });
 
-export type DiamondWarmPass = 0 | 1 | "walkup" | "contact" | null;
+export type DiamondWarmPass = 0 | 1 | "walkup" | "walkup-close" | "homerun" | "contact" | null;
 
 /**
  * Covers the canvas with a still of the current frame, runs `fire` (the effects to warm), and waits for
@@ -73,7 +73,8 @@ export async function warmContactPrograms(
   app: ContactWarmApp,
   fire: () => void,
   doc: Document = document,
-  setLoadingVariants?: (pass: DiamondWarmPass, covered: boolean) => void
+  setLoadingVariants?: (pass: DiamondWarmPass, covered: boolean) => void,
+  passes: readonly Exclude<DiamondWarmPass, "contact" | null>[] = [0, 1, "walkup"]
 ): Promise<{ frames: number; ms: number; covered: boolean }> {
   // No renderer counters (headless stub, no GPU): nothing compiles, so nothing to warm.
   if (!(counters(app).drawCalls > 0)) return { frames: 0, ms: 0, covered: false };
@@ -110,7 +111,7 @@ export async function warmContactPrograms(
     // stadium lighting, then the actual low walk-up camera before contact.
     // Await each submission so WebGPU cannot coalesce the two poses.
     if (setLoadingVariants && cover) {
-      for (const pass of [0, 1, "walkup"] as const) {
+      for (const pass of passes) {
         setLoadingVariants(pass, true);
         if (app.stepAsync) await app.stepAsync(0).catch(() => nextFrame());
         else await nextFrame();

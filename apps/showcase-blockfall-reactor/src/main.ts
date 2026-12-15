@@ -210,6 +210,7 @@ const blockfallGame = createGame({
     bindings: { left: "left", right: "right", block: "softDrop", light: "rotateRight", jump: "rotateLeft", heavy: "hardDrop", special: "hold" }
   },
   sound: {
+    request: { credentials: "omit" },
     cues: {
       // ElevenLabs-made samples (audio/elevenlabs.spec.json, assets/packs/blockfall-reactor). Move, rotate
       // and lock fire on most inputs, so they have numbered variants picked at random.

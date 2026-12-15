@@ -7,6 +7,8 @@
 
 **Aura3D is a TypeScript engine for browser games and interactive 3D apps.** Its WebGPU and WebGL2 renderers share a scene API. The game kit connects input, audio and physics to a fixed-step loop. Use the CLI to prepare typed assets and check the files you deploy.
 
+Built for agent-written browser 3D; people who write it by hand use the same API. MIT licensed.
+
 **6.1 preview** · [Upgrade from 6.0](./docs/migration/6.1.md) · [Try a reusable stage](#aura3d-61-preview) · [Install the published version](#start-in-five-commands)
 
 [![Apex Overdrive, a browser racing game built with Aura3D](https://raw.githubusercontent.com/auraoneai/aura3d/main/evidence/apex-overdrive/screens/final/1280-05-boost.jpg)](https://aura3d.auraone.ai/apps/showcase-roadster-rush/)
@@ -71,9 +73,11 @@ export async function mountPreview(canvas: HTMLCanvasElement) {
 Call `preview.frame(secondsSinceLastFrame)` for each tick. Await `preview.dispose()` before reusing the canvas. For an app that owns its own render loop, use `createAuraApp` directly.
 
 - **Game hosts** can await `game.dispose()` when a player leaves a route. If the host disposes the underlying app first, the game runtime also stops its loop and releases owned input. Cancel any timers or animation frames you schedule yourself.
-- **Materials** can share sun and sky settings across `skyDomeMaterial` and `rippleMaterial`. See the [animated water example](./tools/bench-vs-threejs/shader-water/aura/scene.ts).
-- **WebGPU** apps can check the selected backend and read a compute result on the same device that rendered the scene. See [the WebGPU troubleshooting example](./docs/agents/troubleshooting.md).
-- **Ports** can preview changes with `aura3d migrate three "src/**/*.ts"`. Review the diagnostics before adding `--write`. Approximate mappings need a visual and behavioral check.
+- **Materials and water** can share sun and sky settings across `skyDomeMaterial` and `rippleMaterial`, and align CPU water wave queries with shader displacement. See the [animated water example](./tools/bench-vs-threejs/shader-water/aura/scene.ts).
+- **TSL/WGSL node graphs and compute:** `tsl.*` expands to 341 supported names across GLSL and WGSL (`material.node`), adding `tsl.compute` with storage buffers/textures, workgroup arrays, integer atomics and barriers, `app.compute.dispatchIndirect`, MaterialX (`mx_*`), BSDF and lighting helpers, and optional GLSL/ShaderToy `tsl.translator` ([TSL & WebGPU reference](./docs/api/parity-tsl-webgpu.md)). WebGPU apps can check the selected backend and read a compute result on the same device that rendered the scene ([WebGPU troubleshooting example](./docs/agents/troubleshooting.md)).
+- **SSR per-pixel roughness and WebGPU TAA:** screen-space reflections read per-pixel forward material guides on single-sample and 4x MSAA targets across WebGL2 and WebGPU (`#include <a3d_ssr>` for custom shaders; `POST_SSR_MATERIAL_INPUTS_UNAVAILABLE` when unavailable). Native WebGPU TAA runs on single-sample frames (`webgpuTaaEligible`, `validateWebGPUTemporalInputs`, `webgpuTaaResolveUniforms`); hardware-GPU visual qualification remains open until the 6.1 release candidate passes ([post-processing parity](./docs/api/parity-postprocessing.md), [postprocess boundaries](./docs/rendering/postprocess.md)).
+- **Opt-in 120-frame p95 quality governor:** alongside the 6.0 sustained-overrun trimmed-mean default (`policy: "p95"`), `renderer: { quality: "auto", runtimeQualityPolicy: "p95-120" }` steps individual eligible cost centers on a rolling 120-frame p95 window ([quality governor reference](./docs/api/quality-governor.md)).
+- **r187 parity additions (loading, animation, physics, XR and migration):** deferred browser Rapier loading with `preloadPhysics()` / `physics.worldAsync()` and `ensurePhysics()`, eight-influence skinning and skinned `MSFT_lod` transitions, `KHR_materials_variants` live switching, `AudioLoader` cancellation, simulated WebXR sessions (physical-headset qualification remains open), and `aura3d migrate three "src/**/*.ts"` (149 exact, 96 approximate, 14 none, 0 pending mappings with offline model and compute guidance). Review diagnostics before adding `--write`; approximate mappings need a visual and behavioral check.
 
 ## Production rendering, on by default
 

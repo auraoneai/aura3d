@@ -106,6 +106,11 @@ const AXIS_COLORS: Readonly<Record<TransformControlHandle, readonly [number, num
  * plane can be parallel to the pointer ray, in which case there is no intersection and
  * the drag silently stops responding.
  */
+type BlurTargetLike = {
+  addEventListener(type: string, listener: () => void): void;
+  removeEventListener(type: string, listener: () => void): void;
+};
+
 export class TransformControls extends Controls<ControlObject3DLike | null, TransformControlsEventType> {
   // The controlled object lives on the base class; it is `null` while nothing is attached.
   declare object: ControlObject3DLike | null;
@@ -122,6 +127,8 @@ export class TransformControls extends Controls<ControlObject3DLike | null, Tran
   private hovered: TransformControlHandle | undefined;
   private active: TransformControlHandle | undefined;
   private dragStartValue = 0;
+  private lastRotateAngle = 0;
+  private unwrappedRotateDelta = 0;
   /** Where the gizmo was when the drag began: a drag is measured from here, not from where it has moved to. */
   private dragOrigin: readonly [number, number, number] = [0, 0, 0];
   private accumulated = 0;
@@ -129,6 +136,7 @@ export class TransformControls extends Controls<ControlObject3DLike | null, Tran
   private disposed = false;
   private readonly rayFromPointer: TransformControlsOptions["rayFromPointer"];
   private boundPointer: number | undefined;
+  private blurTarget: BlurTargetLike | null = null;
 
   constructor(options: TransformControlsOptions = {}) {
     super(null);
@@ -339,6 +347,8 @@ export class TransformControls extends Controls<ControlObject3DLike | null, Tran
     this.active = picked.handle;
     this.hovered = picked.handle;
     this.dragStartValue = value;
+    this.lastRotateAngle = value;
+    this.unwrappedRotateDelta = 0;
     this.accumulated = 0;
     this.dragActive = true;
     this.dispatchEvent("mouseDown");
@@ -357,7 +367,18 @@ export class TransformControls extends Controls<ControlObject3DLike | null, Tran
     if (!this.dragActive || !this.active) return undefined;
     const value = this.measure(ray, this.active);
     if (value === undefined) return undefined;
-    const snappedTotal = this.applySnap(value - this.dragStartValue);
+    let rawTotal: number;
+    if (this.mode === "rotate") {
+      let deltaAngle = value - this.lastRotateAngle;
+      if (deltaAngle > Math.PI) deltaAngle -= Math.PI * 2;
+      else if (deltaAngle < -Math.PI) deltaAngle += Math.PI * 2;
+      this.lastRotateAngle = value;
+      this.unwrappedRotateDelta += deltaAngle;
+      rawTotal = this.unwrappedRotateDelta;
+    } else {
+      rawTotal = value - this.dragStartValue;
+    }
+    const snappedTotal = this.applySnap(rawTotal);
     const step = snappedTotal - this.accumulated;
     this.accumulated = snappedTotal;
     if (step !== 0) {
@@ -382,6 +403,8 @@ export class TransformControls extends Controls<ControlObject3DLike | null, Tran
     this.releaseBoundPointer();
     this.active = undefined;
     this.accumulated = 0;
+    this.lastRotateAngle = 0;
+    this.unwrappedRotateDelta = 0;
     this.dispatchEvent("mouseUp");
     this.dispatchEvent("dragging-changed");
     this.dispatchEvent("change");
@@ -395,6 +418,8 @@ export class TransformControls extends Controls<ControlObject3DLike | null, Tran
     this.releaseBoundPointer();
     this.active = undefined;
     this.accumulated = 0;
+    this.lastRotateAngle = 0;
+    this.unwrappedRotateDelta = 0;
     if (wasDragging) {
       this.dispatchEvent("dragging-changed");
       this.dispatchEvent("change");
@@ -455,7 +480,10 @@ export class TransformControls extends Controls<ControlObject3DLike | null, Tran
     element.addEventListener("pointermove", this.onPointerMove);
     element.addEventListener("pointerup", this.onPointerUp);
     element.addEventListener("pointercancel", this.onPointerCancel);
-    element.addEventListener("lostpointercapture", this.onPointerCancel);
+    element.addEventListener("lostpointercapture", this.onLostPointerCapture);
+    const view = (element as { ownerDocument?: { defaultView?: BlurTargetLike | null } }).ownerDocument?.defaultView ?? null;
+    this.blurTarget = view && typeof view.addEventListener === "function" ? view : null;
+    this.blurTarget?.addEventListener("blur", this.onBlur);
   }
 
   protected override onDisconnect(element: ControlsElementLike): void {
@@ -463,13 +491,15 @@ export class TransformControls extends Controls<ControlObject3DLike | null, Tran
     element.removeEventListener("pointermove", this.onPointerMove);
     element.removeEventListener("pointerup", this.onPointerUp);
     element.removeEventListener("pointercancel", this.onPointerCancel);
-    element.removeEventListener("lostpointercapture", this.onPointerCancel);
+    element.removeEventListener("lostpointercapture", this.onLostPointerCapture);
+    this.blurTarget?.removeEventListener("blur", this.onBlur);
+    this.blurTarget = null;
     this.releaseBoundPointer(element);
     this.cancelDrag();
   }
 
   private readonly onPointerDown = (event: { readonly clientX: number; readonly clientY: number; readonly pointerId?: number; readonly button?: number }): void => {
-    if (!this.rayFromPointer || this.disposed || !this.enabled || (event.button ?? 0) !== 0) return;
+    if (!this.rayFromPointer || this.disposed || !this.enabled || this.dragActive || (event.button ?? 0) !== 0) return;
     if (!this.pointerDown(this.rayFromPointer(event)) || !this.dragActive) return;
     this.boundPointer = event.pointerId;
     if (event.pointerId !== undefined) {
@@ -492,6 +522,19 @@ export class TransformControls extends Controls<ControlObject3DLike | null, Tran
 
   private readonly onPointerCancel = (event: { readonly pointerId?: number }): void => {
     if (!this.dragActive || this.boundPointer !== event.pointerId) return;
+    this.cancelDrag();
+  };
+
+  private readonly onLostPointerCapture = (event: { readonly pointerId?: number }): void => {
+    if (!this.dragActive || this.boundPointer !== event.pointerId) return;
+    if (event.pointerId !== undefined) {
+      const target = this.domElement as { hasPointerCapture?(pointerId: number): boolean } | null;
+      if (target?.hasPointerCapture?.(event.pointerId)) return;
+    }
+    this.cancelDrag();
+  };
+
+  private readonly onBlur = (): void => {
     this.cancelDrag();
   };
 

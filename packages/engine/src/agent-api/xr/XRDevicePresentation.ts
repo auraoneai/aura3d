@@ -13,7 +13,8 @@ export interface XRDevicePresentation {
   readonly layer: Layer;
   readonly binding: XRLayerBinding;
   draw(views: readonly A3DXRViewLike[], render: Render, options?: AuraXRSessionInit,
-    prepare?: (view: A3DXRViewLike, viewport: A3DXRViewportLike) => void): number;
+    prepare?: (view: A3DXRViewLike, viewport: A3DXRViewportLike) => void,
+    isCurrent?: () => boolean): number;
   dispose(): void;
 }
 
@@ -37,7 +38,9 @@ interface Binding extends XRLayerBinding {
 type Constructor = new (session: A3DXRSessionLike, context: unknown) => Binding;
 const native = globalThis as { XRGPUBinding?: Constructor; XRWebGLBinding?: Constructor };
 
-function validViewport({ x, y, width, height }: A3DXRViewportLike, w: number, h: number): boolean {
+function validViewport(viewport: A3DXRViewportLike | null | undefined, w: number, h: number): boolean {
+  if (!viewport) return false;
+  const { x, y, width, height } = viewport;
   return [x, y, width, height, w, h].every(Number.isSafeInteger) &&
     x >= 0 && y >= 0 && width > 0 && height > 0 && x + width <= w && y + height <= h;
 }
@@ -57,7 +60,10 @@ function gpuEye(image: SubImage, index: number, format: string) {
   const texture = image.colorTexture as {
     width: number; height: number; depthOrArrayLayers?: number; format?: string;
     createView(descriptor: unknown): unknown;
-  };
+  } | null | undefined;
+  if (!texture || typeof texture.createView !== "function") {
+    throw new Error("Invalid WebGPU XR projection texture or viewport");
+  }
   const w = texture.width ?? image.textureWidth!, h = texture.height ?? image.textureHeight!;
   if (!validViewport(image.viewport, w, h) ||
       (texture.format !== undefined && texture.format !== format)) {
@@ -106,7 +112,7 @@ export async function openXRDevicePresentation(
   if (session.enabledFeatures && !Array.from(session.enabledFeatures).includes(gpu ? "webgpu" : "layers")) return null;
   const gl = gpu ? undefined : device.xrGLContext;
   if (gl) await gl.makeXRCompatible?.();
-  if (gl && (gl.isContextLost() || !multiviewExtension(gl))) return null;
+  if (device.contextLost || device.disposed || (gl && (gl.isContextLost() || !multiviewExtension(gl)))) return null;
   const Binding = (gpu ? native.XRGPUBinding : native.XRWebGLBinding)!;
   const binding = new Binding(session, gl ?? device.nativeGpuDevice);
   const layer = binding.createProjectionLayer({
@@ -124,12 +130,14 @@ export async function openXRDevicePresentation(
       closed = true;
       layer.destroy?.();
     },
-    draw(views, render, options = init, prepare) {
-      if (closed || !views.length || device.contextLost || device.disposed || gl?.isContextLost()) return 0;
+    draw(views, render, options = init, prepare, isCurrent) {
+      const alive = () => !closed && !device.contextLost && !device.disposed && !gl?.isContextLost() && (isCurrent ? isCurrent() : true);
+      if (!views.length || !alive()) return 0;
       const images = views.map(view => binding.getViewSubImage(layer, view));
       if (gl) images.forEach(validateGLImage);
       const targets = gpu ? images.map((image, i) => gpuEye(image, i, device.xrColorFormat!)) : undefined;
       images.forEach((image, i) => prepare?.(views[i]!, image.viewport));
+      if (!alive()) return 0;
       const drawEye = (i: number) => {
         const image = images[i]!;
         const { x, y, width, height } = image.viewport;
@@ -144,7 +152,7 @@ export async function openXRDevicePresentation(
       };
       if (!gl) {
         let drawn = 0;
-        for (; !closed && !device.contextLost && !device.disposed && drawn < views.length; ++drawn) drawEye(drawn);
+        for (; alive() && drawn < views.length; ++drawn) drawEye(drawn);
         return drawn;
       }
 
@@ -181,7 +189,7 @@ export async function openXRDevicePresentation(
               device.withXRMultiview!(transform, () => drawEye(0), b.viewProjectionMatrix)) return 2;
         }
         let drawn = 0;
-        for (; !closed && !device.contextLost && !device.disposed && !gl.isContextLost() && drawn < views.length; ++drawn) {
+        for (; alive() && drawn < views.length; ++drawn) {
           if (!attach(drawn, false)) throw new Error("Incomplete XR projection framebuffer");
           drawEye(drawn);
         }

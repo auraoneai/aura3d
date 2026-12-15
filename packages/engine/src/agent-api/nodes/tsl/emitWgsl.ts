@@ -27,6 +27,7 @@ import {
   type TslType
 } from "./ir.js";
 import { hoistImplicitSamples, invalidateMutable, leaveBlock } from "./sampling.js";
+import { assertRegisteredCall } from "./operations.js";
 import { pairedExpression } from "./stageFunctions.js";
 import { tslHelperDeclarations, type TslHelperName } from "./helpers.js";
 
@@ -284,6 +285,7 @@ class WgslStage {
         return name;
       }
       case "call": {
+        assertRegisteredCall(node);
         if (d.native) return this.materialize(node, pairedExpression(d.native, this.stage, "wgsl", d.args.map(arg => this.expr(arg))));
         for (const arg of d.args) this.expr(arg);
         if (this.stage === "fragment" && this.depth === 1) hoistImplicitSamples(d.block, (sample) => this.expr(sample));

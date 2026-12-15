@@ -1,4 +1,4 @@
-import type { RenderDevice, RenderTarget } from "./RenderDevice";
+import type { RenderBackendKind, RenderDevice, RenderTarget } from "./RenderDevice";
 import { listColorTextureFormats, type RenderTargetFormatSupport } from "./textures/TextureFormatInfo";
 
 export interface DeviceCapabilities {
@@ -27,7 +27,7 @@ export function deviceCapabilities(device: RenderDevice, limits: Record<string, 
 export interface PassSurface {
   readonly pass: string;
   readonly target: string;
-  readonly backend: RenderDevice["kind"];
+  readonly backend: RenderBackendKind;
   readonly generation: number;
   readonly unsupportedFeatures: readonly string[];
   readonly requestedSamples: number;

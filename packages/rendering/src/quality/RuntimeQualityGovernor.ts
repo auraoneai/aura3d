@@ -222,6 +222,10 @@ export interface RuntimeQualityGovernorStats {
   readonly windowFrames?: number;
   readonly overWindows?: number;
   readonly underWindows?: number;
+  /** Cumulative 120-frame evaluation windows completed after warmup (p95-120 policy). */
+  readonly evaluatedWindows?: number;
+  /** Cumulative 120-frame evaluation windows whose nearest-rank p95 stayed <= targetFrameMs (p95-120 policy). */
+  readonly withinBudgetWindows?: number;
 }
 
 export interface RuntimeQualityStepResult {
@@ -309,6 +313,8 @@ export class RuntimeQualityGovernor {
   private readonly reducedCosts: CostCenter[] = [];
   private overWindows = 0;
   private underWindows = 0;
+  private evaluatedWindows = 0;
+  private withinBudgetWindows = 0;
   private lastP95Ms = 0;
   private strictAllocation: RuntimeQualityRungAllocation = RUNTIME_QUALITY_LADDER[0];
   private readonly targetFrameMs: number;
@@ -392,7 +398,8 @@ export class RuntimeQualityGovernor {
   get stats(): RuntimeQualityGovernorStats {
     return this.strictP95 ? {
       ...this.sampleStats, lastP95Ms: this.lastP95Ms, windowFrames: P95_WINDOW,
-      overWindows: this.overWindows, underWindows: this.underWindows
+      overWindows: this.overWindows, underWindows: this.underWindows,
+      evaluatedWindows: this.evaluatedWindows, withinBudgetWindows: this.withinBudgetWindows
     } : { ...this.sampleStats };
   }
   private readonly sampleStats = { sampled: 0, warmup: 0, stall: 0, compile: 0, settle: 0, vsync30: 0, lastMedianMs: 0 };
@@ -430,6 +437,8 @@ export class RuntimeQualityGovernor {
     const sorted = [...this.longFrameMs].sort((a, b) => a - b);
     const p95Ms = sorted[Math.ceil(P95_WINDOW * 0.95) - 1]!;
     this.lastP95Ms = p95Ms;
+    this.evaluatedWindows += 1;
+    if (p95Ms <= this.targetFrameMs) this.withinBudgetWindows += 1;
     this.overWindows = p95Ms > this.targetFrameMs ? this.overWindows + 1 : 0;
     this.underWindows = p95Ms < this.targetFrameMs * 0.8 ? this.underWindows + 1 : 0;
     const previousRung = this.currentRung;
@@ -776,4 +785,76 @@ export function runtimeQualityDeviceStateFor(device: object | null | undefined):
 export function clearRuntimeQualityState(canvas: object | null | undefined, device?: object | null): void {
   if (canvas) canvasQualityStates.delete(canvas);
   if (device) deviceQualityStates.delete(device);
+}
+
+export interface RuntimeQualityPolicyTraceSummary {
+  readonly policy: "p95" | "p95-120";
+  readonly finalRung: RuntimeQualityRung;
+  readonly ceilingRung: RuntimeQualityRung;
+  readonly allocation: RuntimeQualityRungAllocation;
+  readonly decisions: readonly RuntimeQualityDecision[];
+  readonly ineffective: readonly RuntimeQualityIneffectiveStep[];
+  readonly descentHalted: boolean;
+  readonly stepDownCount: number;
+  readonly stepUpCount: number;
+  readonly stats: RuntimeQualityGovernorStats;
+  readonly withinBudgetRatio: number | null;
+}
+
+export interface RuntimeQualityPolicyComparison {
+  readonly trimmedMean90: RuntimeQualityPolicyTraceSummary;
+  readonly p95Window120: RuntimeQualityPolicyTraceSummary;
+}
+
+function runPolicyTrace(
+  policy: "p95" | "p95-120",
+  samples: readonly RuntimeQualitySample[] | { readonly count: number; readonly sampleAt: (index: number, rung: RuntimeQualityRung, allocation: RuntimeQualityRungAllocation) => RuntimeQualitySample },
+  options: Omit<RuntimeQualityGovernorOptions, "policy"> = {}
+): RuntimeQualityPolicyTraceSummary {
+  const governor = new RuntimeQualityGovernor({ ...options, policy });
+  let lastNowMs = 0;
+  let stepDownCount = 0;
+  let stepUpCount = 0;
+  const isGenerator = "sampleAt" in samples;
+  const total = isGenerator ? samples.count : samples.length;
+  for (let i = 0; i < total; i += 1) {
+    const sample = isGenerator ? samples.sampleAt(i, governor.rung, governor.allocation) : samples[i]!;
+    if (Number.isFinite(sample.nowMs)) lastNowMs = sample.nowMs;
+    const step = governor.sample(sample);
+    if (step.changed) {
+      if (step.direction === "down") stepDownCount += 1;
+      else if (step.direction === "up") stepUpCount += 1;
+    }
+  }
+  const stats = governor.stats;
+  const withinBudgetRatio = stats.evaluatedWindows && stats.evaluatedWindows > 0
+    ? (stats.withinBudgetWindows ?? 0) / stats.evaluatedWindows
+    : null;
+  return {
+    policy,
+    finalRung: governor.rung,
+    ceilingRung: governor.effectiveCeilingRung(lastNowMs),
+    allocation: governor.allocation,
+    decisions: governor.decisions,
+    ineffective: governor.ineffective,
+    descentHalted: governor.descentHalted,
+    stepDownCount,
+    stepUpCount,
+    stats,
+    withinBudgetRatio
+  };
+}
+
+/**
+ * WP23 side-by-side comparison of the 6.0 90-frame trimmed-mean policy (`"p95"`) and the
+ * original 120-frame nearest-rank p95 policy (`"p95-120"`) on identical open-loop or closed-loop traces.
+ */
+export function compareRuntimeQualityPolicies(
+  samples: readonly RuntimeQualitySample[] | { readonly count: number; readonly sampleAt: (index: number, rung: RuntimeQualityRung, allocation: RuntimeQualityRungAllocation) => RuntimeQualitySample },
+  options: Omit<RuntimeQualityGovernorOptions, "policy"> = {}
+): RuntimeQualityPolicyComparison {
+  return {
+    trimmedMean90: runPolicyTrace("p95", samples, options),
+    p95Window120: runPolicyTrace("p95-120", samples, options)
+  };
 }

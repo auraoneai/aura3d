@@ -62,6 +62,7 @@ export function createXRDepthOcclusion(): XRDepthOcclusion {
   let pixels = new Float32Array(0);
   let width = 0, height = 0;
   let sampler: WebGLSampler | null = null;
+  const calibration = new Float32Array(16);
   const programs = new Map<string, WebGLProgram | null>();
   function dispose(): void {
     if (!context) return;
@@ -107,7 +108,7 @@ export function createXRDepthOcclusion(): XRDepthOcclusion {
   function draw(gl: WebGL2RenderingContext, sample: WebXRDepthSample, p: readonly number[], reversed: boolean): void {
     if (gl.isContextLost()) { dispose(); return; }
     // A restored WebGL context can reuse the JS object with invalidated resources.
-    if (context !== gl || (sampler && !gl.isSampler(sampler))) { dispose(); context = gl; }
+    if (context !== gl || (sampler && !gl.isSampler(sampler)) || (upload && !gl.isTexture(upload))) { dispose(); context = gl; }
     const array = !sample.data && sample.textureType === "texture-array";
     const format = sample.data ? "float32" : sample.dataFormat!;
     const key = format + (array ? "-array" : "");
@@ -119,12 +120,15 @@ export function createXRDepthOcclusion(): XRDepthOcclusion {
       if (!sampler) return;
       gl.samplerParameteri(sampler, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
       gl.samplerParameteri(sampler, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+      gl.samplerParameteri(sampler, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.samplerParameteri(sampler, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     }
     const unit = gl.getParameter(gl.ACTIVE_TEXTURE);
     const oldSampler = gl.getParameter(gl.SAMPLER_BINDING);
     const target = array ? gl.TEXTURE_2D_ARRAY : gl.TEXTURE_2D;
     const texture = gl.getParameter(array ? gl.TEXTURE_BINDING_2D_ARRAY : gl.TEXTURE_BINDING_2D);
     const oldProgram = gl.getParameter(gl.CURRENT_PROGRAM);
+    const oldVao = gl.getParameter(gl.VERTEX_ARRAY_BINDING);
     const mask = gl.getParameter(gl.COLOR_WRITEMASK);
     const write = gl.getParameter(gl.DEPTH_WRITEMASK);
     const func = gl.getParameter(gl.DEPTH_FUNC);
@@ -135,13 +139,15 @@ export function createXRDepthOcclusion(): XRDepthOcclusion {
         if (!uploadCPU(gl, sample)) return;
       } else gl.bindTexture(target, sample.texture as WebGLTexture);
       gl.bindSampler(unit - gl.TEXTURE0, sampler);
+      gl.bindVertexArray(null);
       gl.useProgram(program);
       const location = (name: string) => gl.getUniformLocation(program, name);
       gl.uniform1i(location("depthMap"), unit - gl.TEXTURE0);
       if (array) gl.uniform1i(location("layer"), sample.imageIndex!);
       gl.uniform1i(location("reversed"), Number(reversed));
       gl.uniform1f(location("scaleMeters"), sample.rawValueToMeters);
-      gl.uniformMatrix4fv(location("calibration"), false, new Float32Array(sample.transform!));
+      calibration.set(sample.transform!);
+      gl.uniformMatrix4fv(location("calibration"), false, calibration);
       gl.uniform4f(location("projectionZW"), p[10]!, p[11]!, p[14]!, p[15]!);
       capabilities.forEach(cap => cap === gl.DEPTH_TEST ? gl.enable(cap) : gl.disable(cap));
       gl.colorMask(false, false, false, false);
@@ -153,6 +159,7 @@ export function createXRDepthOcclusion(): XRDepthOcclusion {
       gl.depthMask(write);
       gl.colorMask(mask[0], mask[1], mask[2], mask[3]);
       capabilities.forEach((cap, i) => enabled[i] ? gl.enable(cap) : gl.disable(cap));
+      gl.bindVertexArray(oldVao);
       gl.useProgram(oldProgram);
       gl.bindSampler(unit - gl.TEXTURE0, oldSampler);
       gl.bindTexture(target, texture);

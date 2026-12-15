@@ -1,7 +1,22 @@
+import type { AuraLookId } from "../../contracts/looks.js";
 import type { AuraRendererDiagnosticReport, AuraSceneSnapshot } from "../nodes/types.js";
 import { lookPresets, type AuraLookPreset } from "./lookPresets.js";
-import { authoredLookIds } from "./lookLint.js";
 import { diagnoseLook, type AuraLookFinding, type AuraLookObservation } from "./lookRepair.js";
+
+function authoredLookIds(snapshot: AuraSceneSnapshot): readonly AuraLookId[] {
+  const ids: AuraLookId[] = [];
+  for (const node of snapshot.nodes) {
+    if (node.kind === "group" && typeof node.name === "string" && node.name.startsWith("aura-look:")) {
+      const id = node.name.slice("aura-look:".length);
+      if (id in lookPresets) ids.push(id as AuraLookId);
+    }
+    const maybeLook = node as { readonly kind?: string; readonly look?: string };
+    if (maybeLook.kind === "look" && typeof maybeLook.look === "string") {
+      ids.push(maybeLook.look as AuraLookId);
+    }
+  }
+  return ids;
+}
 
 type PendingDraws = NonNullable<AuraRendererDiagnosticReport["pendingProgramDraws"]>;
 

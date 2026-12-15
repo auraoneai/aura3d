@@ -286,6 +286,7 @@ export class AudioContextManager {
       this.interrupted = false;
       this.intentionalSuspend = false;
       this.visibilitySuspended = false;
+      this.clearGestureListeners();
       if (isPageHidden()) {
         this.pauseAirplayBridge();
         this.visibilitySuspended = true;
@@ -413,6 +414,7 @@ export class AudioContextManager {
     const running = context.state === "running";
     this.unlocked = running;
     this.everUnlocked = running;
+    if (running) this.clearGestureListeners();
     this.interrupted = false;
     this.intentionalSuspend = false;
     this.visibilitySuspended = false;
@@ -440,7 +442,7 @@ export class AudioContextManager {
       globalThis as unknown as { addEventListener(type: string, listener: () => void): void; removeEventListener(type: string, listener: () => void): void },
     events: readonly string[] = ["pointerdown", "pointerup", "keydown", "touchstart", "touchend", "click"]
   ): () => void {
-    if (this.disposed || !target || typeof target.addEventListener !== "function") return () => undefined;
+    if (this.disposed || this.state === "running" || !target || typeof target.addEventListener !== "function") return () => undefined;
     let removed = false;
     const remove = (): void => {
       if (removed) return;
@@ -512,11 +514,17 @@ export class AudioContextManager {
     this.visibilitySuspended = false;
     this.ensurePlaybackRouting(true);
     const ctx = this.context;
-    await ctx.resume();
+    try {
+      await ctx.resume();
+    } catch (error) {
+      this.pauseAirplayBridge();
+      throw error;
+    }
     if (this.disposed || ctx !== this.contextRef) return;
     this.unlocked = ctx.state === "running";
     if (this.unlocked) {
       this.everUnlocked = true;
+      this.clearGestureListeners();
     } else {
       this.pauseAirplayBridge();
     }
@@ -560,7 +568,7 @@ export class AudioContextManager {
     this.attachedContext = undefined;
     this.contextRef = undefined;
     this.stateListeners.clear();
-    for (const remove of this.gestureListeners) remove();
+    this.clearGestureListeners();
     this.unlocked = false;
     this.everUnlocked = false;
     this.interrupted = false;
@@ -571,5 +579,9 @@ export class AudioContextManager {
       this.bridgeAcquired = false;
     }
     this.airplayBridge = null;
+  }
+
+  private clearGestureListeners(): void {
+    for (const remove of [...this.gestureListeners]) remove();
   }
 }

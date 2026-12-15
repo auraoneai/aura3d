@@ -14,7 +14,7 @@ override MB_TILE_SIZE: i32 = 16;
 fn fs_mb_tile_max(@builtin(position) frag_coord: vec4<f32>) -> @location(0) vec4<f32> {
   let tile = vec2<i32>(frag_coord.xy);
   let size = vec2<i32>(textureDimensions(u_velocity_tex));
-  var best = vec2<f32>(0.0);
+  var best = vec4<f32>(0.0);
   var mag = 0.0;
   for (var y = 0; y < MB_TILE_SIZE; y = y + 1) {
     for (var x = 0; x < MB_TILE_SIZE; x = x + 1) {
@@ -22,10 +22,10 @@ fn fs_mb_tile_max(@builtin(position) frag_coord: vec4<f32>) -> @location(0) vec4
       if (p.x >= size.x || p.y >= size.y) { continue; }
       let v = textureLoad(u_velocity_tex, p, 0).rg;
       let m = dot(v, v);
-      if (m > mag) { mag = m; best = v; }
+      if (m > mag) { mag = m; best = vec4<f32>(v, vec2<f32>(p)); }
     }
   }
-  return vec4<f32>(best, 0.0, 1.0);
+  return best;
 }
 `;
 
@@ -35,16 +35,16 @@ export const MB_NEIGHBOR_WGSL = /* wgsl */ `@group(0) @binding(1) var u_tile_max
 fn fs_mb_neighbor(@builtin(position) frag_coord: vec4<f32>) -> @location(0) vec4<f32> {
   let tile = vec2<i32>(frag_coord.xy);
   let size = vec2<i32>(textureDimensions(u_tile_max_tex));
-  var best = vec2<f32>(0.0);
+  var best = vec4<f32>(0.0);
   var mag = 0.0;
   for (var y = -1; y <= 1; y = y + 1) {
     for (var x = -1; x <= 1; x = x + 1) {
-      let v = textureLoad(u_tile_max_tex, clamp(tile + vec2<i32>(x, y), vec2<i32>(0), size - vec2<i32>(1)), 0).rg;
-      let m = dot(v, v);
+      let v = textureLoad(u_tile_max_tex, clamp(tile + vec2<i32>(x, y), vec2<i32>(0), size - vec2<i32>(1)), 0);
+      let m = dot(v.xy, v.xy);
       if (m > mag) { mag = m; best = v; }
     }
   }
-  return vec4<f32>(best, 0.0, 1.0);
+  return best;
 }
 `;
 
@@ -77,7 +77,10 @@ fn fs_mb_reconstruct(@builtin(position) frag_coord: vec4<f32>) -> @location(0) v
   let z_self = textureLoad(u_linear_depth_tex, depth_pixel, 0).r;
   let neighbor_max = vec2<i32>(textureDimensions(u_neighbor_tex)) - vec2<i32>(1);
   let tile = clamp(depth_pixel / max(u_params.tile_size, 1), vec2<i32>(0), neighbor_max);
-  let velocity = clamp(textureLoad(u_neighbor_tex, tile, 0).rg, vec2<f32>(-1e10), vec2<f32>(1e10));
+  let winner = textureLoad(u_neighbor_tex, tile, 0);
+  let origin = clamp(vec2<i32>(winner.zw), vec2<i32>(0), depth_max);
+  if (abs(textureLoad(u_linear_depth_tex, origin, 0).r - z_self) >= 0.05) { return src; }
+  let velocity = clamp(winner.rg, vec2<f32>(-1e10), vec2<f32>(1e10));
   var velocity_px = velocity * clamp(u_params.shutter, -1e10, 1e10) * vec2<f32>(size);
   let component = max(abs(velocity_px.x), abs(velocity_px.y));
   if (component == 0.0) { return src; }

@@ -104,6 +104,64 @@ export async function selectRouteMode(page: Page, source: string): Promise<strin
     return "select Downtown Trams tour";
   }
 
+  if (source === "/apps/veer-wonder-world/") {
+    const card = page.locator(".ww-card").first();
+    if (await card.isVisible()) {
+      if (await page.evaluate(() => navigator.maxTouchPoints > 0)) {
+        await card.tap({ timeout: 10_000 });
+      } else {
+        await card.click({ timeout: 10_000 });
+      }
+    } else {
+      await page.evaluate(async () => {
+        const host = window as Window & {
+          __AURA_WONDER_WORLD__?: { startStory?: (id: string) => Promise<void> };
+          __AURA3D_QA_WONDER_WORLD__?: { startStory?: (id: string) => Promise<void> };
+        };
+        const qa = host.__AURA_WONDER_WORLD__ ?? host.__AURA3D_QA_WONDER_WORLD__;
+        await qa?.startStory?.("e17");
+      });
+    }
+    // Wait for stage.load()/warmPrograms and the CSS transition veil to clear before sampling pixels.
+    const ready = await page.waitForFunction(() => {
+      const host = window as Window & {
+        __AURA_WONDER_WORLD__?: {
+          ready?: () => boolean;
+          state?: () => { screen?: string; storyId?: string | null; director?: { phase?: string } | null };
+        };
+        __AURA3D_QA_WONDER_WORLD__?: {
+          ready?: () => boolean;
+          state?: () => { screen?: string; storyId?: string | null; director?: { phase?: string } | null };
+        };
+      };
+      const qa = host.__AURA_WONDER_WORLD__ ?? host.__AURA3D_QA_WONDER_WORLD__;
+      if (qa) {
+        if (qa.ready && !qa.ready()) return false;
+        const state = qa.state?.();
+        if (!state || (state.screen !== "story" && state.screen !== "playing") || !state.storyId) return false;
+        if (!state.director || state.director.phase === "idle") return false;
+      }
+      const loading = document.querySelector('[data-ui="loading"]');
+      if (loading && loading.getClientRects().length > 0) return false;
+      for (const selector of [".ww-stage-veil", ".a3g-overlay"]) {
+        for (const el of Array.from(document.querySelectorAll(selector))) {
+          const style = getComputedStyle(el);
+          if (
+            el.getClientRects().length > 0 &&
+            style.display !== "none" &&
+            style.visibility !== "hidden" &&
+            Number.parseFloat(style.opacity) >= 0.05
+          ) {
+            return false;
+          }
+        }
+      }
+      return true;
+    }, undefined, { timeout: 60_000 });
+    await ready.dispose();
+    return "select Wonder World story";
+  }
+
   const lab = sportsLabs.get(source);
   if (!lab) return undefined;
   await activate(page, lab.button);

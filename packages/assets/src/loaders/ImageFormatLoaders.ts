@@ -1,3 +1,4 @@
+import { compressedTextureByteLength, type TextureCompressedFormat } from "@aura3d/rendering";
 import { toHalfFloat } from "../HalfFloat";
 import { applyUltraHDRGainMap, type UltraHDRGainMap } from "./UltraHDRGainMap";
 import { mergeAssetRequestOptions, type AssetLoader, type AssetLoadRequest } from "../AssetLoader";
@@ -107,11 +108,23 @@ function containerImage(asset: NativeImageAsset, faces: number, faceMajor = fals
   return { ...asset, levels: cubeFaces[0]!.levels, cubeFaces };
 }
 function aligned4(n: number): number { return Math.ceil(n / 4) * 4; }
-function blockBytes(format: NativeBlockFormat): number { return format === "bc1" || format === "bc1-rgb" || format === "bc4" || format === "etc1" || format === "etc2-rgb" ? 8 : 16; }
+const NATIVE_TO_RENDERING_BLOCK_FORMAT: Readonly<Record<NativeBlockFormat, TextureCompressedFormat>> = {
+  bc1: "bc1-rgba-unorm",
+  "bc1-rgb": "bc1-rgb-unorm",
+  bc2: "bc2-rgba-unorm",
+  bc3: "bc3-rgba-unorm",
+  bc4: "bc4-r-unorm",
+  bc5: "bc5-rg-unorm",
+  "pvrtc1-2-rgb": "pvrtc-2bpp-rgb-unorm",
+  "pvrtc1-2-rgba": "pvrtc-2bpp-rgba-unorm",
+  "pvrtc1-4-rgb": "pvrtc-4bpp-rgb-unorm",
+  "pvrtc1-4-rgba": "pvrtc-4bpp-rgba-unorm",
+  etc1: "etc2-rgb8unorm",
+  "etc2-rgb": "etc2-rgb8unorm",
+  "etc2-rgba": "etc2-rgba8unorm"
+};
 function blockSize(format: NativeBlockFormat, width: number, height: number): number {
-  if (format.startsWith("pvrtc1-2")) return Math.max(2, Math.ceil(width / 8)) * Math.max(2, Math.ceil(height / 4)) * 8;
-  if (format.startsWith("pvrtc1-4")) return Math.max(2, Math.ceil(width / 4)) * Math.max(2, Math.ceil(height / 4)) * 8;
-  return Math.ceil(width / 4) * Math.ceil(height / 4) * blockBytes(format);
+  return compressedTextureByteLength(width, height, NATIVE_TO_RENDERING_BLOCK_FORMAT[format]);
 }
 function bcColor565(n: number): [number, number, number] {
   return [Math.round(((n >> 11) & 31) * 255 / 31), Math.round(((n >> 5) & 63) * 255 / 63), Math.round((n & 31) * 255 / 31)];

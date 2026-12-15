@@ -7,6 +7,27 @@ import { assertRendererFeatures } from "../RendererFeatureGates";
 import { registerPackedLoopDevice } from "../batching/BatchMembers";
 import { RenderDeviceError } from "../RenderDevice";
 import { resourceDisposalPending } from "../ResourceLifecycle";
+import { createLeanCoreShaderLibrary, type ShaderLibrary } from "../ShaderLibraryCore";
+import { qrGeneratedProgramsOn } from "./qrSubFlags";
+
+const RENDERER_FACTORY_HINTS = Symbol.for("@aura3d/rendering/factory-hints/v1");
+const LEAN_DEFAULT_SHADER_LIBRARIES = Symbol.for("@aura3d/rendering/lean-default-shader-libraries/v1");
+
+interface RendererFactoryHints {
+  readonly lazyTemporalHistory?: boolean;
+  readonly lazyLegacyShaderLibrary?: boolean;
+}
+
+function markLeanDefaultShaderLibrary(library: ShaderLibrary): ShaderLibrary {
+  const store = globalThis as Record<symbol, WeakMap<ShaderLibrary, number> | undefined>;
+  let map = store[LEAN_DEFAULT_SHADER_LIBRARIES];
+  if (!map) {
+    map = new WeakMap<ShaderLibrary, number>();
+    store[LEAN_DEFAULT_SHADER_LIBRARIES] = map;
+  }
+  map.set(library, library.getRevision());
+  return library;
+}
 
 export async function createRenderer(options: RendererOptions = {}): Promise<Renderer> {
   const device = await createRenderDevice(options);
@@ -16,8 +37,13 @@ export async function createRenderer(options: RendererOptions = {}): Promise<Ren
     if (options.requiredFeatures && options.requiredFeatures.length > 0) {
       assertRendererFeatures(device, options.requiredFeatures);
     }
+    const hints = (options as RendererOptions & { readonly [RENDERER_FACTORY_HINTS]?: RendererFactoryHints })[RENDERER_FACTORY_HINTS];
+    const useLeanLibrary = !options.shaderLibrary && hints?.lazyLegacyShaderLibrary === true
+      && options.qrFlags !== undefined && qrGeneratedProgramsOn(options.qrFlags);
     const shaderLibrary = options.shaderLibrary
-      ?? (await import("../ShaderLibrary.js")).createDefaultShaderLibrary();
+      ?? (useLeanLibrary
+        ? markLeanDefaultShaderLibrary(createLeanCoreShaderLibrary())
+        : (await import("../ShaderLibrary.js")).createDefaultShaderLibrary());
     // Keep the optional WebGPU drawing paths out of the default renderer bundle.
     const nativeDrawingPipelines = options.drawingPath && options.drawingPath.mode !== "forward"
       ? await Promise.all([
@@ -35,13 +61,16 @@ export async function createRenderer(options: RendererOptions = {}): Promise<Ren
         deferredProbeFromUniforms: probe.deferredProbeFromUniforms
       }))
       : undefined;
-    // Keep optional temporal code off the ordinary synchronous import path.
-    const { TemporalHistory } = await import("../TemporalHistory.js");
-    const history = new TemporalHistory();
+    // Keep optional temporal code off the mount path when TAA / motion blur are not requested.
+    const history = hints?.lazyTemporalHistory === true
+      ? undefined
+      : new (await import("../TemporalHistory.js")).TemporalHistory();
     try {
       return new Renderer(device, { ...options, shaderLibrary, ...(nativeDrawingPipelines ? { nativeDrawingPipelines } : {}) }, history);
     } catch (error) {
-      try { history.dispose(); } catch (cleanupError) { cleanupFailures.push(cleanupError); }
+      if (history) {
+        try { history.dispose(); } catch (cleanupError) { cleanupFailures.push(cleanupError); }
+      }
       throw error;
     }
   } catch (error) {

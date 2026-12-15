@@ -2,6 +2,17 @@ import { ValidationError } from "@aura3d/core";
 import { Quaternion, Matrix4 } from "@aura3d/math";
 import type { Vec3 } from "./MathTypes.js";
 import { PerspectiveCamera } from "./PerspectiveCamera.js";
+import type { SceneNode } from "./SceneNode.js";
+
+function updateAncestorChain(node: SceneNode): void {
+  const chain: SceneNode[] = [];
+  for (let current: SceneNode | null = node.parent; current; current = current.parent) chain.push(current);
+  let changed = false;
+  for (let i = chain.length - 1; i >= 0; i -= 1) {
+    const current = chain[i]!;
+    changed = current.transform.updateWorld(current.parent?.transform.worldMatrix, changed);
+  }
+}
 
 const sub = (a: Readonly<Vec3>, b: Readonly<Vec3>): Vec3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const dot = (a: Readonly<Vec3>, b: Readonly<Vec3>): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
@@ -72,6 +83,7 @@ export function frameCorners(
       throw new ValidationError("CAMERA_FRAME_CORNERS", "frameCorners: corners must be finite [x, y, z] points.");
     }
   }
+  updateAncestorChain(camera);
   camera.updateCameraMatrices();
   const world = camera.transform.worldMatrix;
   const eye: Vec3 = [world[12], world[13], world[14]];
@@ -119,9 +131,9 @@ export function frameCorners(
     0, 0, 0, 1
   ]));
   const parent = camera.parent;
-  if (parent) {
+  if (parent && camera.transform.inheritParentRotation) {
     // The rotation above is in world space; bring it into the parent's space.
-    parent.updateWorldTransform();
+    updateAncestorChain(camera);
     const parentRotation = new Matrix4([...parent.transform.worldMatrix]).decompose().rotation;
     const local = parentRotation.inverse().multiply(rotation).normalize();
     camera.transform.setRotation(local.x, local.y, local.z, local.w);
@@ -130,6 +142,7 @@ export function frameCorners(
   }
   camera.near = near;
   camera.framedWindow = window;
+  updateAncestorChain(camera);
   camera.updateCameraMatrices();
 }
 

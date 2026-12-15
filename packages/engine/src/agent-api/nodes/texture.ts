@@ -1315,7 +1315,7 @@ export const texture = /* @__PURE__ */ lazyNamespace(() => ({
       dimension: "2d-array",
       layers: options.depth,
       data: options.data,
-      format,
+      format: info.format,
       colorSpace: options.colorSpace,
       flipY: false,
       generateMipmaps: false,

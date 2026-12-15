@@ -73,6 +73,7 @@ export class TexturedUnlitMaterial extends Material {
       requiredAttributes: ["a_position", coord ? `a_uv${coord}` : "a_uv"],
       uniformSchema: [
         { name: "u_baseColor", kind: "vec4" },
+        { name: "u_baseColorTextureTexCoord", kind: "float", required: false },
         { name: "u_baseColorMapping", kind: "vec4", required: false },
         { name: "u_baseColorLinear", kind: "vec4", required: false },
         { name: "u_baseColorTexture", kind: "texture2d" },

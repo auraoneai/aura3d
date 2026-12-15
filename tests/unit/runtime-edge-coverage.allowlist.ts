@@ -242,8 +242,7 @@ export const parityRuntimeMarkers: readonly RuntimeEdgeAllowlistGroup[] = [
       "if (!device || (!native && (typeof device.setExternalFramebuffer !== \"function\" || typeof device.setViewport !== \"function\"))) return fail(\"render-path-unavailable\", \"The render device cannot draw into an XR framebuffer (it needs setExternalFramebuffer and setViewport). No session was started.\");",
       "if (!gl || !device.setExternalFramebuffer || !device.setViewport) return fail(\"render-path-unavailable\", fallbackReason ?? \"No compatible XR graphics path.\");",
       "catch (error) { warnings.push(`XR WebGL sensor binding unavailable: ${errorMessage(error)}`); }",
-      "if (device?.disposed || device?.contextLost) return fail(\"render-path-unavailable\", \"The XR device is unavailable.\");",
-      "return fail(\"render-path-unavailable\", \"The XR device was lost or replaced during projection setup.\");",
+      "return fail(\"render-path-unavailable\", \"The WebGPU XR device was lost or replaced during projection setup.\");",
       "if (init.depthSensing && depthUsage !== \"unavailable\" && !device.setXRDepthOcclusion) {",
       "warnings.push(\"XR reflections unavailable. Only the estimated key light and diffuse probe can be sampled.\");",
     ]

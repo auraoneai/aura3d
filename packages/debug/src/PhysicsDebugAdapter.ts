@@ -17,11 +17,19 @@ function rapierLines(world: RapierDebugSource): readonly DebugRenderLine[] {
   if (vertices.length / 6 > 262144) throw new RangeError("Debug helper exceeds the 262144 line limit.");
   const lines: DebugRenderLine[] = [];
   for (let v = 0, c = 0; v < vertices.length; v += 6, c += 8) {
+    const x0 = vertices[v]!, y0 = vertices[v + 1]!, z0 = vertices[v + 2]!;
+    const x1 = vertices[v + 3]!, y1 = vertices[v + 4]!, z1 = vertices[v + 5]!;
+    const r = colors[c]!, g = colors[c + 1]!, b = colors[c + 2]!, a = colors[c + 3]!;
+    if (!Number.isFinite(x0) || !Number.isFinite(y0) || !Number.isFinite(z0) ||
+        !Number.isFinite(x1) || !Number.isFinite(y1) || !Number.isFinite(z1) ||
+        !Number.isFinite(r) || !Number.isFinite(g) || !Number.isFinite(b) || !Number.isFinite(a)) {
+      throw new RangeError("Rapier debug lines require finite coordinates and colors.");
+    }
     // Rapier assigns the same color to both endpoints of each segment.
     lines.push({
-      from: [vertices[v]!, vertices[v + 1]!, vertices[v + 2]!],
-      to: [vertices[v + 3]!, vertices[v + 4]!, vertices[v + 5]!],
-      color: [colors[c]!, colors[c + 1]!, colors[c + 2]!, colors[c + 3]!]
+      from: [x0, y0, z0],
+      to: [x1, y1, z1],
+      color: [r, g, b, a]
     });
   }
   return lines;

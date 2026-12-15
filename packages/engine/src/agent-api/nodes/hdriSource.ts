@@ -5,6 +5,10 @@ import { defineAuraAssets, requireHdriTexture } from "./assets.js";
 type TexturePair = { readonly texture: AuraAssetRef<"texture">; readonly reflectionTexture?: AuraAssetRef<"texture"> };
 export type RuntimeHdriSource = AuraAssetRef<"texture"> | AuraHdriUrlOptions;
 
+function urlExtension(url: string): string | undefined {
+  return /^(?:data:|blob:)/i.test(url) ? undefined : /\.([a-z0-9]+)$/i.exec(url.split(/[?#]/, 1)[0] ?? "")?.[1]?.toLowerCase();
+}
+
 /** A texture asset ref for an HDR image URL. The ID is an FNV-1a fingerprint. Cache identity also includes the full request. */
 function hdriUrlAsset(url: string, format?: string, exr?: AuraHdriUrlOptions["exr"]): AuraAssetRef<"texture"> {
   if (typeof url !== "string" || url.trim().length === 0) {
@@ -16,22 +20,42 @@ function hdriUrlAsset(url: string, format?: string, exr?: AuraHdriUrlOptions["ex
     hash = Math.imul(hash, 0x01000193);
   }
   const id = `hdri-${(hash >>> 0).toString(16).padStart(8, "0")}`;
-  const extension = /^(?:data:|blob:)/i.test(url) ? undefined : /\.([a-z0-9]+)$/i.exec(url.split(/[?#]/, 1)[0] ?? "")?.[1]?.toLowerCase();
+  const extension = urlExtension(url);
   return defineAuraAssets({ [id]: { type: "texture", format: format ?? extension ?? "hdr", url, ...(exr ? { exr } : {}) } })[id] as AuraAssetRef<"texture">;
 }
 
 export function resolveHdriSource(options: TexturePair | AuraHdriUrlOptions): TexturePair {
-  if (!options || typeof options !== "object" || ("url" in options
-    ? "texture" in options || "reflectionTexture" in options || (options.reflectionExr !== undefined && options.reflectionUrl === undefined)
-    : "reflectionUrl" in options || "reflectionExr" in options)) {
+  if (!options || typeof options !== "object" || Array.isArray(options)) {
     throw Object.assign(new TypeError("HDRI_SOURCE_INVALID: use url with reflectionUrl or texture with reflectionTexture"), { code: "HDRI_SOURCE_INVALID" });
   }
-  if ("url" in options) return {
-    texture: hdriUrlAsset(options.url, options.format, options.exr),
-    ...(options.reflectionUrl !== undefined ? { reflectionTexture: hdriUrlAsset(options.reflectionUrl, options.format, options.reflectionExr) } : {})
-  };
+  const raw = options as Record<string, unknown>;
+  const hasUrl = raw.url !== undefined;
+  const hasTexture = raw.texture !== undefined;
+  const hasReflectionUrl = raw.reflectionUrl !== undefined;
+  const hasReflectionTexture = raw.reflectionTexture !== undefined;
+  const hasFormat = raw.format !== undefined;
+  const hasExr = raw.exr !== undefined;
+  const hasReflectionExr = raw.reflectionExr !== undefined;
+  if (hasUrl
+    ? hasTexture || hasReflectionTexture || (hasReflectionExr && !hasReflectionUrl)
+    : hasReflectionUrl || hasReflectionExr || (hasTexture && (hasFormat || hasExr))) {
+    throw Object.assign(new TypeError("HDRI_SOURCE_INVALID: use url with reflectionUrl or texture with reflectionTexture"), { code: "HDRI_SOURCE_INVALID" });
+  }
+  if (hasUrl) {
+    const urlOptions = options as AuraHdriUrlOptions;
+    const reflectionUrl = urlOptions.reflectionUrl;
+    const reflectionFormat = reflectionUrl !== undefined ? (urlExtension(reflectionUrl) ?? urlOptions.format) : undefined;
+    return {
+      texture: hdriUrlAsset(urlOptions.url, urlOptions.format, urlOptions.exr),
+      ...(reflectionUrl !== undefined ? { reflectionTexture: hdriUrlAsset(reflectionUrl, reflectionFormat, urlOptions.reflectionExr) } : {})
+    };
+  }
+  if ("url" in options && !hasTexture) {
+    hdriUrlAsset(raw.url as string);
+  }
+  const pair = options as TexturePair;
   return {
-    texture: requireHdriTexture(options.texture, "texture"),
-    ...(options.reflectionTexture !== undefined ? { reflectionTexture: requireHdriTexture(options.reflectionTexture, "reflectionTexture") } : {})
+    texture: requireHdriTexture(pair.texture, "texture"),
+    ...(hasReflectionTexture ? { reflectionTexture: requireHdriTexture(pair.reflectionTexture, "reflectionTexture") } : {})
   };
 }

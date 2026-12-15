@@ -284,14 +284,14 @@ export interface AuraExportScene {
 /** Independently declared support boundaries for the interchange entrypoint.
  * A warning in a particular result remains authoritative for that input. */
 export const AURA_EXPORT_CAPABILITIES = {
-  gltf: { containers: ["gltf", "glb"], hierarchy: true, geometry: ["triangles", "lines", "points"], materials: "core-pbr-and-material-extensions", cameras: true, lights: "punctual", skin: true, morph: true, instancing: "EXT_mesh_gpu_instancing-trs-and-custom-streams;no-shear;colors-require-consumer-adapter;max-1000000-colored-instances", animation: ["LINEAR", "STEP", "CUBICSPLINE"], dependencies: "embedded-or-external", metadata: true },
+  gltf: { containers: ["gltf", "glb"], hierarchy: true, geometry: ["triangles", "lines", "points"], materials: "core-pbr-and-material-extensions", cameras: true, lights: "punctual", skin: true, morph: true, instancing: "EXT_mesh_gpu_instancing-trs-and-custom-_COLOR_0;no-skin-or-shear;colors-require-consumer-adapter;max-1000000-colored-instances", instancingStreams: "custom-streams", animation: ["LINEAR", "STEP", "CUBICSPLINE"], dependencies: "embedded-or-external", metadata: true },
   obj: { containers: ["obj", "mtl"], hierarchy: "baked", geometry: ["triangles", "lines", "points"], materials: "mtl", animation: false, dependencies: "external", metadata: "comments" },
   ply: { encodings: ["ascii", "binary_little_endian", "binary_big_endian"], hierarchy: "baked", geometry: ["triangles", "lines", "points"], attributes: ["position", "normal", "texcoord", "color"], animation: false, dependencies: false },
   stl: { encodings: ["ascii", "binary"], hierarchy: "baked", geometry: ["triangles"], attributes: ["facet-normal"], animation: false, dependencies: false },
   usdz: { containers: ["usdz"], hierarchy: true, geometry: ["triangles", "lines", "points"], materials: "preview-surface-pbr-textures", cameras: true, lights: "directional-point-spot", animation: "trs-clip-variants;optional-native-translation-and-scale-splines;warned-fallbacks", skin: "usdskel-up-to-64-influences", morph: "position-and-normal-blendshapes", dependencies: "embedded", metadata: true },
   draco: { encoder: "injected-or-lazy", geometry: ["triangles", "points"], materials: false, animation: false },
-  exr: { compression: ["none", "rle", "piz"], piz: "native-wavelet-or-injected-encoder; ineffective-compression-uses-warned-raw-blocks", attachments: "explicit", layers: "explicit", channels: ["float", "half"] },
-  ktx2: { formats: ["r8unorm", "rg8unorm", "rgba8unorm", "rgba8unorm-srgb", "rgba16float", "rgba32float"], compression: "injected", mipLevels: true, metadata: true }
+  exr: { compression: ["none", "rle", "piz"], additionalCompression: ["zips", "zip"], piz: "native-wavelet-or-injected-encoder; ineffective-compression-uses-warned-raw-blocks", attachments: "explicit", layers: "explicit", channels: ["float", "half"] },
+  ktx2: { formats: ["r8unorm", "rg8unorm", "rgba8unorm", "rgba8unorm-srgb", "rgba16float", "rgba32float"], compression: "injected", lazyCompression: true, mipLevels: true, metadata: true }
 } as const;
 
 export function throwIfExportAborted(signal?: AbortSignal): void {

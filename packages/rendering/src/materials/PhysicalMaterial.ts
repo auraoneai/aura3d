@@ -159,7 +159,9 @@ export interface PhysicalMapBinding {
   readonly texture: Texture;
   readonly sampler: Sampler;
   /** glTF texCoord index (KHR_texture_transform may override). */
-  readonly texCoord: 0 | 1 | 2 | 3;
+  readonly texCoord: 0 | 1;
+  /** Extended UV set (TEXCOORD_2 / TEXCOORD_3) when > 1; `texCoord` stays 0 | 1 for 6.0 minor compatibility. */
+  readonly extendedTexCoord?: 2 | 3;
   /** Column-major mat3 from `uvTransformMatrix` (KHR_texture_transform T·R·S). */
   readonly transform?: Float32Array | readonly number[];
 }
@@ -175,7 +177,7 @@ export interface PhysicalMaterialDescriptor {
   readonly occlusionStrength: number;
   readonly ior: number;                                            // default 1.5
   readonly specular?: { readonly factor: number; readonly colorFactor: Prd04Vec3 };
-  readonly clearcoat?: { readonly factor: number; readonly roughnessFactor: number; readonly normalScale: number | readonly [number, number] };
+  readonly clearcoat?: { readonly factor: number; readonly roughnessFactor: number; readonly normalScale: number; readonly normalScaleXY?: readonly [number, number] };
   readonly sheen?: { readonly colorFactor: Prd04Vec3; readonly roughnessFactor: number };
   readonly iridescence?: { readonly factor: number; readonly ior: number; readonly thicknessMin: number; readonly thicknessMax: number };
   readonly anisotropy?: { readonly strength: number; readonly rotation: number };

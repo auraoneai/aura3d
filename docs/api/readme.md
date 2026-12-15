@@ -55,7 +55,7 @@ Use these labels in API docs and examples:
 | [`sculpt.md`](sculpt.md) | Procedural sculpting kernel (5.5.6): mesh builders, SDF sculpting, limb chains, fairing, multi-material assembly. | `@aura3d/engine/sculpt` |
 | [`motion-camera-clear.md`](motion-camera-clear.md) | `computeCameraClearance` (5.5.6) options and result, plus the `game` clearance and texture-readiness helpers. | `@aura3d/engine`, `@aura3d/engine/game` |
 | [`qa-kit.md`](qa-kit.md) | 5.5.5 additions: run telemetry, virtual gamepads, offline audio checks, `createAuraTuneOverlay`. | `@aura3d/engine`, `@aura3d/engine/devtools` |
-| [`quality-governor.md`](quality-governor.md) | Runtime quality ladder and stepping rules (5.5.3). | `createAuraApp`, `@aura3d/rendering` |
+| [`quality-governor.md`](quality-governor.md) | Runtime quality ladder and stepping policies: 6.0 budgeted trimmed-mean (`"p95"`), 6.1 opt-in 120-frame p95 (`"p95-120"`), and thermal constructor. | `createAuraApp`, `@aura3d/rendering` |
 
 ## Topic pages added in 5.6
 
@@ -63,6 +63,17 @@ Use these labels in API docs and examples:
 | --- | --- | --- |
 | [`humanoid-motion.md`](humanoid-motion.md) | Humanoid and SMPL motion import used by `aura3d animation import` and `animation generate`; runtime clip player (`createHumanoidAnimator`) and pose/quaternion helpers (5.7.0). | `@aura3d/animation` (`@aura3d/engine/animation`) |
 | [`cli-reference.md`](cli-reference.md) | Every CLI command, flag and exit code, generated from `aura3d help --json` (includes `assets generate`, `assets convert`, `assets normalize`, `assets slim`, `assets preview`). | `@aura3d/cli` |
+
+## Three.js r187 parity & 6.1 source references
+
+| Page | Covers | Entry point |
+| --- | --- | --- |
+| [`parity-tsl-webgpu.md`](parity-tsl-webgpu.md) | `tsl.*` (341 supported names across GLSL/WGSL), `material.node`, `tsl.compute` storage/workgroup/atomics, `app.compute.dispatchIndirect`, MaterialX, BSDF, lighting and `tsl.translator`. | `@aura3d/engine` |
+| [`parity-postprocessing.md`](parity-postprocessing.md) | `effects.shaderPass` (automatic GLSL→WGSL), `effects.chain`, MRT `outputs`, SMAA, ready-made passes, SSR per-pixel roughness guides (including 4x MSAA) and single-sample WebGPU TAA. | `@aura3d/engine` |
+| [`parity-loading.md`](parity-loading.md) | `model.unverifiedUrl`, zero-config Meshopt, `app.loading`, `AudioLoader`, `environments.hdri({ url })`, `texture.loadCube`, `KHR_materials_variants`, `KHR_lights_punctual` and `KHR_xmp_json_ld`. | `@aura3d/engine`, `@aura3d/assets` |
+| [`parity-animation-controls.md`](parity-animation-controls.md) | `AnimationMixer`, `AnimationAction` fades/warps/events, `AnimationObjectGroup`, shared `Controls` (`Orbit`, `Arcball`, `Drag`, `Trackball`, `Fly`, `FirstPerson`, `PointerLock`). | `@aura3d/animation`, `@aura3d/controls` |
+| [`parity-math-audio-xr.md`](parity-math-audio-xr.md) | `@aura3d/math/three`, `AudioSource` filters/media inputs, `AudioListener` master filter/volume, `PositionalEmitter` and WebXR input/hand/plane/hit-test/depth/light-estimation APIs (simulated sessions). | `@aura3d/engine/math`, `@aura3d/engine/audio`, `@aura3d/engine` |
+| [`../migration/6.1.md`](../migration/6.1.md) | Upgrading games and scenes from 6.0 to the 6.1 source tree (`defineStage`, `rippleMaterial`/`skyDomeMaterial`, sprite precompile, renderer types, `aura3d migrate three`). | `@aura3d/engine`, `@aura3d/cli` |
 
 Canonical user commands:
 

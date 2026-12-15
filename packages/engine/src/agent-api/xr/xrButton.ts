@@ -50,7 +50,7 @@ export interface AuraXRButtonHandle {
   dispose(): void;
 }
 
-const modeName = (mode: AuraXRMode): string => (mode === "immersive-ar" ? "AR" : "VR");
+const modeName = (mode: AuraXRMode): string => (mode === "immersive-ar" ? "AR" : mode === "inline" ? "XR" : "VR");
 
 /**
  * three's `VRButton` / `ARButton` for an Aura3D app. The click handler runs
@@ -113,7 +113,7 @@ export function createXRButton(options: AuraXRButtonOptions): AuraXRButtonHandle
         return render("ready");
       }
     }
-    render("unsupported", `${modes.join(" or ")} is not available on this device or browser.`);
+    render("unsupported", modes.length ? `${modes.join(" or ")} is not available on this device or browser.` : "No XR mode is available on this device or browser.");
   };
 
   const onClick = (): void => {
@@ -124,14 +124,22 @@ export function createXRButton(options: AuraXRButtonOptions): AuraXRButtonHandle
     if (state !== "ready") return;
     render("checking");
     const check = ++revision;
-    void xr.enter(mode, options.sessionInit).then((result) => {
-      if (disposed || check !== revision || result.started || xr.isPresenting) return;
+    const recover = (message: string | undefined): void => {
+      if (disposed || check !== revision || xr.isPresenting) return;
       // Entry consumes the runtime's support preflight. Re-arm it before
       // accepting a retry so requestSession stays in the click gesture.
       void refresh().then(() => {
-        if (!disposed && revision === check + 1 && state === "ready") element.title = result.message ?? "";
+        if (!disposed && revision === check + 1 && state === "ready") element.title = message ?? "";
       });
-    });
+    };
+    try {
+      void xr.enter(mode, options.sessionInit).then(
+        (result) => { if (!result.started) recover(result.message); },
+        (error) => recover(error instanceof Error ? error.message : String(error))
+      );
+    } catch (error) {
+      recover(error instanceof Error ? error.message : String(error));
+    }
   };
   element.addEventListener("click", onClick);
   const offStart = xr.on("sessionstart", () => render("presenting"));

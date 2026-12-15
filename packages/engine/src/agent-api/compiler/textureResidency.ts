@@ -203,8 +203,10 @@ export async function createAppTextureResidency(device: object, budgetBytes: num
         loadingEntries: current.entries.filter((entry) => entry.status === "loading").length,
         fallbackEntries: current.entries.filter((entry) => entry.fallback).length,
         bindings: current.entries.filter((entry) => entry.consumers > 0).map((entry) => ({
-          label: entry.label ?? "texture", visibleMip: entry.visibleMip,
-          fallback: entry.fallback, promotionLatencyMs: entry.promotionLatencyMs
+          label: entry.label ?? "texture",
+          visibleMip: entry.visibleMip ?? null,
+          fallback: entry.fallback ?? false,
+          promotionLatencyMs: entry.promotionLatencyMs ?? null
         })),
         unmanagedEntries: [...unmanaged.values()], errors
       };

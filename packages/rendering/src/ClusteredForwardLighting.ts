@@ -19,7 +19,13 @@ export interface ClusteredLightingPolicy {
   readonly fallback?: "forward" | "error";
 }
 
-export interface ClusteredForwardLightingOptions extends ClusteredLightingPolicy {
+export interface ClusteredForwardLightingOptions {
+  readonly enabled?: boolean;
+  readonly maxLights?: number;
+  readonly maxLightsPerCluster?: number;
+  readonly depthSlices?: number;
+  readonly dynamic?: boolean;
+  readonly fallback?: "forward" | "error";
   readonly scheduler?: DynamicLightScheduler;
   readonly maxTextureSize?: number;
   readonly zeroToOne?: boolean;

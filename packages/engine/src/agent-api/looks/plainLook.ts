@@ -68,11 +68,16 @@ export function plainLookEnabled(backend?: unknown): boolean {
   } catch {
     /* no location/process: default on */
   }
-  if (backend === "webgpu") return true;
+  if (backend === "webgpu" || backend === "direct") return true;
   return hdrTargetsAvailable();
 }
 
 let hdrProbe: boolean | undefined;
+
+/** Record real device HDR render-target support once mounted so future plain-look checks avoid a throwaway canvas. */
+export function recordPlainLookHdrSupport(available: boolean): void {
+  hdrProbe = available;
+}
 
 /**
  * The plain output tone-maps through an rgba16f postprocess target. A WebGL2 device without EXT_color_buffer_float
@@ -97,6 +102,7 @@ export interface PlainLookAppOptions {
   readonly plainLook?: boolean;
   readonly lighting?: unknown;
   readonly output?: unknown;
+  readonly effects?: unknown;
   readonly worker?: unknown;
   readonly frameMode?: unknown;
   readonly quality?: unknown;
@@ -126,7 +132,7 @@ export function plainLookOptionsApply(options: PlainLookAppOptions): boolean {
   return true;
 }
 
-type Scan = { plainLook: boolean; otherLook: boolean; authored: boolean; lit: boolean; fill: boolean };
+type Scan = { plainLook: boolean; otherLook: boolean; authored: boolean; lit: boolean; fill: boolean; postEffect: boolean };
 
 function scan(nodes: readonly AuraSceneNode[], found: Scan): void {
   for (const raw of nodes) {
@@ -154,7 +160,10 @@ function scan(nodes: readonly AuraSceneNode[], found: Scan): void {
       found.lit = true;
       continue;
     }
-    if (kind === "effect" && typeof node.effect === "string" && PLAIN_ORTHOGONAL_EFFECTS.has(node.effect)) continue;
+    if (kind === "effect" && typeof node.effect === "string" && PLAIN_ORTHOGONAL_EFFECTS.has(node.effect)) {
+      if (node.effect !== "fog") found.postEffect = true;
+      continue;
+    }
     if (typeof kind === "string" && PLAIN_GEOMETRY_KINDS.has(kind)) continue;
     // A look node, a post effect, a scene kit or any kind this module does not know: the author chose something.
     found.authored = true;
@@ -200,7 +209,7 @@ export interface PlainLookResolution {
  */
 export function resolvePlainLook(snapshot: AuraSceneSnapshot, options: PlainLookAppOptions): PlainLookResolution | null {
   if (!plainLookOptionsApply(options)) return null;
-  const found: Scan = { plainLook: false, otherLook: false, authored: false, lit: false, fill: false };
+  const found: Scan = { plainLook: false, otherLook: false, authored: false, lit: false, fill: false, postEffect: false };
   scan(snapshot.nodes, found);
   const backend = (options.renderer as { readonly backend?: unknown } | undefined)?.backend;
   let source: PlainLookResolution["source"];
@@ -208,8 +217,12 @@ export function resolvePlainLook(snapshot: AuraSceneSnapshot, options: PlainLook
   else {
     if (found.plainLook || found.otherLook || found.authored || !found.lit) return null;
     if (snapshot.backgroundImage !== undefined || snapshot.backgroundToneMapped === false) return null;
+    // Direct-path plain scenes (`effects: false`, no post effects) tone-map inline in the forward
+    // shader without allocating an rgba16f target, so avoid creating a throwaway WebGL2 context.
+    const directPlainPath = options.effects === false && !found.postEffect
+      && (options.quality === undefined || options.quality === "auto" || options.quality === "safe-basic");
     // Avoid creating a throwaway WebGL context when the scene already rules out the default.
-    if (!plainLookEnabled(backend)) return null;
+    if (!plainLookEnabled(directPlainPath ? "direct" : backend)) return null;
     source = "default";
   }
   const nodes = found.fill ? markYield(snapshot.nodes) : snapshot.nodes;
@@ -229,7 +242,7 @@ export function coldStartPlainOutput(options: PlainLookAppOptions): AuraOutputOp
 
 /** Apply the no-stack rule to a later scene (`app.setScene`) of an app already on the plain path. */
 export function withPlainFillYield(snapshot: AuraSceneSnapshot): AuraSceneSnapshot {
-  const found: Scan = { plainLook: false, otherLook: false, authored: false, lit: false, fill: false };
+  const found: Scan = { plainLook: false, otherLook: false, authored: false, lit: false, fill: false, postEffect: false };
   scan(snapshot.nodes, found);
   if (!found.fill) return snapshot;
   const nodes = markYield(snapshot.nodes);

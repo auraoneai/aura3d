@@ -21,10 +21,11 @@ signatures: `docs/api/glsl-chunks.md`.
 ## Chunks
 
 `#include <a3d_math>`, `<a3d_noise>`, `<a3d_sky>`, `<a3d_fog>`, `<a3d_triplanar>`,
-`<a3d_toon>` and `<a3d_shadow>` are tested GLSL ES 3.00 helpers prefixed `a3d`. Use them instead of
+`<a3d_toon>`, `<a3d_shadow>` and `<a3d_ssr>` are tested helpers prefixed `a3d`. Use them instead of
 pasting hashes, fbm, sky gradients or fog into every shader. Precedence when names
 collide: built-in chunks, then these, then `registerShaderChunk`, then the material's
-`patch`. A material that includes chunks is GLSL-only: it has no WGSL twin.
+`patch`. Most chunks are GLSL ES 3.00 only; `<a3d_shadow>`, `<a3d_scene>` and `<a3d_ssr>`
+also expand in `material.custom({ wgsl })` for WebGPU twins (`A3D_AUTHOR_WGSL_CHUNKS`).
 
 ## Sun shadows
 

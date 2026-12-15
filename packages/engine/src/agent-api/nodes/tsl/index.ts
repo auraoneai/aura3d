@@ -173,9 +173,21 @@ export const TSL_SUPPORTED_NAMES = [
   "createOperationRegistry"
 ] as const;
 
+/** Nested contexts inherit properties. Rebinding an inherited key shadows it only in that context. */
+interface GraphContext {
+  property(name: string, input?: TslInput): TslNode;
+  share(name: string, build: () => TslInput): TslNode;
+  invalidate(): void;
+  child(): GraphContext;
+}
+
 const tslCore = {
   /** Build an HDR post pass from borrowed scene inputs before the renderer's final display transfer. */
   pass: (name: string, build: (inputs: TslPassInputs) => TslInput) => buildPostPass(emitPostFragment, name, build),
+  ...tslFlow,
+  context: tslFlow.context as () => GraphContext,
+  ...tslBsdf,
+  ...tslMaterialX,
   ...tslCompute,
   ...stageFunctions,
   ...tslLighting,
@@ -259,22 +271,19 @@ const PROBES: ReadonlySet<string> = new Set([
   "then", "toJSON", "constructor", "asymmetricMatch", "$$typeof", "nodeType", "inspect", "toString", "valueOf", "__esModule", "prototype", "length", "name", "tagName"
 ]);
 
-type TslFlowMembers = typeof tslFlow;
-type TslBsdfMembers = typeof tslBsdf;
 type TslCoreMembers = typeof tslCore;
 type TslMathMembers = typeof tslMath;
 type TslAccessorMembers = typeof tslAccessors;
-type MaterialXMembers = typeof tslMaterialX;
 type TslUtilMembers = typeof tslUtils;
 
 /**
  * The type of the `tsl` namespace: the original subset plus the math, accessor and utility members. It is an
- * interface that extends the factory groups, and not one object built with spreads, so that each member keeps its
+ * interface that extends the four parts, and not one object built with spreads, so that each member keeps its
  * description and example in the published declarations. It is local to this module: read it as `typeof tsl`.
  */
-interface TslNamespace extends TslCoreMembers, TslFlowMembers, TslBsdfMembers, TslMathMembers, TslAccessorMembers, TslUtilMembers, MaterialXMembers {}
+interface TslNamespace extends TslCoreMembers, TslMathMembers, TslAccessorMembers, TslUtilMembers {}
 
-const tslAll: TslNamespace = { ...tslCore, ...tslFlow, ...tslBsdf, ...tslMath, ...tslAccessors, ...tslUtils, ...tslMaterialX };
+const tslAll: TslNamespace = { ...tslCore, ...tslMath, ...tslAccessors, ...tslUtils };
 
 /**
  * The `tsl` namespace. Reading a name that is not part of the supported set

@@ -367,6 +367,7 @@ function boot(): void {
   const pack = (id: string) => ({ url: `/packs/aura-fc-3d/${id}.{format}` });
   const audio = createGameAudio({
     browserContext: false,
+    request: { credentials: "omit" },
     cues: {
       // Boot on ball, goal roar with stadium horn, net, keeper save, post clang, referee whistles and a rainy-night
       // stadium crowd bed (ducked in menus and pause, swells on goals); the music bed loops on the music bus.

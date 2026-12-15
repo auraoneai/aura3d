@@ -27,6 +27,7 @@ import {
   customPostPassProgramsSettled,
   prepareCustomPostPassPrograms,
   postVelocityCoverage,
+  qrCoreOutputOn,
   runtimeQualityStateFor,
   volumetricLightDirection,
   type CollectedLight,
@@ -44,7 +45,7 @@ import {
   type QrFlags
 } from "@aura3d/rendering/contracts";
 import type { BloomOptionsV2, PostTierResolution, Texture } from "@aura3d/rendering";
-import type { AuraCustomPostPass, AuraPostPassOrder, MountedPostSurface } from "../contracts/post.js";
+import type { AuraCustomPostPass, AuraPostPassOrder, AuraPostSurface } from "../contracts/post.js";
 import type { AuraOutputOptions } from "../contracts/output.js";
 import { AuraRuntimeError } from "./compiler/errors.js";
 import { groups } from "./nodes/groups.js";
@@ -60,6 +61,13 @@ import { drawScenePass, snapshotScenePass } from "./post/scenePass.js";
 import { createPostStack } from "./post/postStack.js";
 import { createPostChainHandle, lowerPostPassMask, type AuraPostChain, type AuraPostChainHandle } from "./post/postChain.js";
 import { resolveAppOutputColorPolicy } from "./app/colorManagement.js";
+import {
+  canvasMsaaDirectPathBlockers,
+  directPathVetoReasons,
+  renderPathBlockers,
+  resolveAppRenderPath
+} from "./app/renderPath.js";
+import { visualDefaultsNeedPost } from "./visualDefaultOptions.js";
 
 // These stores only use canvas identity. DOM diagnostics overlays are mounted
 // elsewhere and do not exist for an OffscreenCanvas.
@@ -623,7 +631,22 @@ function customPassToDescriptor(pass: AuraCustomPostPass, canvas: PostCanvas | u
  * v2 graph picks it up. `setQualityTier` records either way — tier resolution
  * against `AuraQualityTierSettings` lands with the graph.
  */
-export class Prd03PostSurface implements MountedPostSurface {
+const BRIDGE_SHADER_COMMENT = /\/\*[\s\S]*?\*\/|\/\/[^\n]*/g;
+const BRIDGE_SRGB_OETF_CALL = /\b(?:a3dLinearToSRGB|sRGBTransferOETF|linearToSrgb)\s*\(/;
+const BRIDGE_SRGB_EOTF_CALL = /\b(?:a3dSrgbToLinear|sRGBTransferEOTF|srgbToLinear)\s*\(/;
+
+function hasAuthoredDuplicateSrgbTransfer(source: string, space: PostSpace): boolean {
+  const code = source.replace(BRIDGE_SHADER_COMMENT, "");
+  const encodes = BRIDGE_SRGB_OETF_CALL.test(code)
+    || (/\b0?\.0031308\b/.test(code) && /\b12\.92\b/.test(code) && /\b1\.055\b/.test(code));
+  if (!encodes) return false;
+  if (space === "linear-hdr") return true;
+  const decodes = BRIDGE_SRGB_EOTF_CALL.test(code)
+    || (/\b0?\.04045\b/.test(code) && /\b12\.92\b/.test(code) && /\b1\.055\b/.test(code));
+  return !decodes;
+}
+
+export class Prd03PostSurface implements AuraPostSurface {
   private requestedTier: AuraQualityTier | "auto" | null = null;
   /** GU47 E-C (EC-5): this app's runtime effect overrides (`setEffect` / `setEffectEnabled`). */
   private readonly runtimeOverrides: RuntimePostOverrides;
@@ -695,6 +718,15 @@ export class Prd03PostSurface implements MountedPostSurface {
       || authored.swap === false || authored.source || authored.destination)) {
       throw new AuraRuntimeError("POST_FIELD_UNSUPPORTED", "toneMap requires the current scene-linear colour before output");
     }
+    const authoredSpace: PostSpace = authored.insertAt === "after-tonemap" ? "display" : "linear-hdr";
+    if ((authored.outputRole as string | undefined) === "srgb-transfer"
+      || hasAuthoredDuplicateSrgbTransfer(authored.fragment.glsl, authoredSpace)
+      || (authored.fragment.wgsl ? hasAuthoredDuplicateSrgbTransfer(authored.fragment.wgsl, authoredSpace) : false)) {
+      throw new AuraRuntimeError(
+        "POST_FIELD_UNSUPPORTED",
+        `POSTPROCESS_DOUBLE_TRANSFER:${authored.name}: OUT-output-pass already owns the final sRGB display transfer`
+      );
+    }
     const pass = lowerPostPassMask(authored);
     const descriptor = customPassToDescriptor(pass, this.canvas, this.scopeOwner, this.scopedUniformOverrides, this.scopedTextureOverrides);
     const scene = pass.sceneDraw;
@@ -760,6 +792,7 @@ export class Prd03PostSurface implements MountedPostSurface {
       } catch (error) { unregister(); outputs?.dispose(); transition?.dispose(); throw error; }
     }
     // Start the pass's WebGPU program check now, so `whenReady()` and `app.ready()` can wait for it.
+    postV2ModulesReady().catch(() => undefined);
     prepareCustomPostPassPrograms();
     this.livePasses.add(pass);
     if (this.canvas) this.scopedPassNames.add(logicalId);
@@ -875,6 +908,7 @@ export class Prd03PostSurface implements MountedPostSurface {
    */
   setEffect(name: string, patch: Record<string, number | string | boolean | number[] | readonly string[]>): void {
     writeRuntimePostEffect(this.runtimeOverrides, name, patch, undefined);
+    if (this.flags.on("A3D_QR_POST")) postV2ModulesReady().catch(() => undefined);
   }
 
   /** GU47 E-C (EC-5): drop one runtime-controllable effect from the chain, or restore it. */
@@ -883,6 +917,7 @@ export class Prd03PostSurface implements MountedPostSurface {
       throw new AuraRuntimeError("POST_FIELD_UNSUPPORTED", `app.post.setEffectEnabled(${String(name)}) expects a boolean`);
     }
     writeRuntimePostEffect(this.runtimeOverrides, name, undefined, enabled);
+    if (enabled && this.flags.on("A3D_QR_POST")) postV2ModulesReady().catch(() => undefined);
   }
 
   setQualityTier(tier: AuraQualityTier | "auto"): void {
@@ -912,16 +947,64 @@ function qualityControllerOf(app: AuraApp | undefined): { set(tier: AuraQualityT
   return quality && typeof quality.set === "function" && typeof quality.onChange === "function" ? quality : undefined;
 }
 
+function snapshotFromAppSceneOption(sceneOption: unknown): AuraSceneSnapshot {
+  if (sceneOption && typeof sceneOption === "object") {
+    if ("toJSON" in sceneOption && typeof (sceneOption as { toJSON?: unknown }).toJSON === "function") {
+      const json = (sceneOption as { toJSON(): unknown }).toJSON();
+      if (json && typeof json === "object" && Array.isArray((json as { nodes?: unknown }).nodes)) {
+        return json as AuraSceneSnapshot;
+      }
+    }
+    if (Array.isArray((sceneOption as { nodes?: unknown }).nodes)) {
+      return sceneOption as AuraSceneSnapshot;
+    }
+  }
+  return {
+    schema: "aura3d-scene-snapshot/1.0",
+    background: "#070b12",
+    camera: { mode: "perspective" },
+    nodes: [],
+    diagnostics: { enabled: false }
+  };
+}
+
+/**
+ * Only preload the lazy v2 post bundle (`v2Entry`, `CubeLut`, `fxaa.glsl`)
+ * when this mount actually uses post-processing. Direct-path scenes (for example
+ * `effects: false` on a plain WebGL2 scene, `quality: "safe-basic"`, or
+ * `compat.post === "3.0"`) skip preloading; if the app later adds a custom pass,
+ * enables an effect, or mounts an HDR/post scene, the v2 modules load on demand.
+ */
+export function shouldPreloadPostV2Modules(flags: QrFlags, rawOptions: unknown, canvas?: PostCanvas): boolean {
+  if (!flags.on("A3D_QR_POST")) return false;
+  const options = (rawOptions ?? {}) as AuraCreateAppOptions;
+  if (options.compat?.post === "3.0") return false;
+  try {
+    const snapshot = snapshotFromAppSceneOption(options.scene);
+    const extraBlockers = [...directPathVetoReasons(canvas), ...canvasMsaaDirectPathBlockers(canvas)];
+    const decision = resolveAppRenderPath(snapshot, options, flags, { extraBlockers });
+    if (decision.direct) return false;
+    if (!qrCoreOutputOn(flags)) {
+      return extraBlockers.length > 0
+        || renderPathBlockers(snapshot, options).length > 0
+        || (decision.visualDefaults !== undefined && visualDefaultsNeedPost(decision.visualDefaults));
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** C-38 factory: mounts `app.post` for prd03 with the app's resolved flags. */
-export function createPrd03PostSurface(app: AuraApp, ctx: { readonly flags: QrFlags; readonly options: unknown }): MountedPostSurface {
+export function createPrd03PostSurface(app: AuraApp, ctx: { readonly flags: QrFlags; readonly options: unknown }): AuraPostSurface {
   // Record the C-38 `output` options so `compiler/postprocess.ts` can wire
   // Phase-1 behaviour (exposure product, operator, tier AA) without reaching
   // back into `createAuraApp` scope.
   recordAuthoredPostContext(ctx, app);
-  // Start the deferred v2 stage load at mount, not on the first frame, so the
-  // first frames after `app.ready()` run the real v2 chain (S1–S12 and C-13
-  // custom passes). A failed load is retried by the frame path.
-  if (ctx.flags.on("A3D_QR_POST")) postV2ModulesReady().catch(() => undefined);
+  // Start the lazy v2 stage load at mount only when this app actually needs
+  // post-processing, keeping direct-path / `effects: false` scenes free of the
+  // on-demand v2 bundle. A failed load is retried by the frame path.
+  if (shouldPreloadPostV2Modules(ctx.flags, ctx.options, app.canvas ?? undefined)) postV2ModulesReady().catch(() => undefined);
   return new Prd03PostSurface(ctx.flags, app.canvas ?? undefined, app);
 }
 
@@ -1148,7 +1231,7 @@ export const POST_EFFECT_COMMON_FIELDS: readonly string[] = [
 export const POST_EFFECT_FIELDS: Readonly<Record<string, readonly string[]>> = {
   bloom: ["threshold", "knee", "scatter", "color", "clampLuminance"],
   "indirect-light": ["mode", "radius", "depthCutoff", "diffuseColor", "probeColor"],
-  "ambient-occlusion": ["mode", "thickness", "distanceExponent", "normalSource", "output", "samples", "noiseSeed", "minDistance", "maxDistance", "directions", "steps", "bias", "depthCutoff", "radius", "intensity", "falloff", "multiBounce"],
+  "ambient-occlusion": ["mode", "scale", "thickness", "distanceExponent", "normalSource", "output", "samples", "noiseSeed", "minDistance", "maxDistance", "directions", "steps", "bias", "depthCutoff", "radius", "intensity", "falloff", "multiBounce"],
   "contact-occlusion": ["radius", "intensity", "falloff", "multiBounce"],
   "color-grade": ["exposure", "temperature", "tint", "contrast", "saturation", "vibrance",
     "lift", "gamma", "gain", "shadows", "midtones", "highlights", "lut", "lutIntensity"],
@@ -1318,7 +1401,7 @@ export function resolvePostStagePrecedence(
     }
     const losers = list.filter((node) => node !== winner);
     for (const node of losers) dropped.add(node);
-    const stageId = stage === "S2" ? (winner.mode === "sao" ? "S2-sao" : "S2-gtao") : stage;
+    const stageId = stage === "S2" ? (winner.mode === "sao" ? "S2-sao" : winner.mode === "ssao" ? "S2-ssao" : "S2-gtao") : stage;
     const win = candidate(winner);
     const lost = losers.map(candidate);
     const outranked = lost.filter((c) => POST_SOURCE_RANK[c.source] < POST_SOURCE_RANK[win.source]);

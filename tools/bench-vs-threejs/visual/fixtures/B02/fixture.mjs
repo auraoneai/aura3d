@@ -143,7 +143,7 @@ export async function loadAura(options) {
   return lifecycle(options, sampleFrame, frame => {
     if (frame.dof) app.post.setEffect("depthOfField", frame.dof);
     stepAura(app, frame, options, projection.objectIds);
-  }, () => app.dispose(), () => ({ app, unsupportedMasks: projection.unsupportedMasks }));
+  }, () => app.dispose(), () => ({ app, unsupportedMasks: projection.unsupportedMasks, absorptionPass: first.absorptionPass }));
 }
 
 export async function loadComparator(options) {

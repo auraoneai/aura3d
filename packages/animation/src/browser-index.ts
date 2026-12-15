@@ -50,7 +50,7 @@ export type { BezierTrackTangents, TrackInterpolant, TrackInterpolantSegment } f
 export { SkeletonUtils, cloneSkinnedHierarchy, parallelTraverse, poseSkeletonFromClip, retargetClip, retargetPose } from "./SkeletonUtils.js";
 export type { RetargetClipOptions, RetargetOptions, SkinnedHierarchyNode } from "./SkeletonUtils.js";
 export * from "./IK.js";
-export { CcdIkSolver, clampEulerXYZ, eulerXYZToQuat, limitToHinge, quatToEulerXYZ } from "./CcdIkSolver.js";
+export { CcdIkDebugLines, CcdIkSolver, clampEulerXYZ, eulerXYZToQuat, limitToHinge, quatToEulerXYZ } from "./CcdIkSolver.js";
 export type { CcdIkChain, CcdIkChainResult, CcdIkLink } from "./CcdIkSolver.js";
 export * from "./FootIk.js";
 export * from "./SpringBones.js";

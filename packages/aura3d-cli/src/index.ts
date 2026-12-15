@@ -391,6 +391,9 @@ export function addAsset(options: AddAssetOptions): AssetCliResult {
     throw new Error(`Aura3D assets add failed: strict bounded parser inspection is unavailable synchronously for .${format}; native-format admission is asynchronous, use addAssetAsync or the assets add command.`);
   }
   if (format === "glb") {
+    if (!existsSync(sourcePath)) {
+      throw new Error(`Aura3D assets add failed: "${options.file}" does not exist. Suggested fix: pass a real local GLB/glTF/texture path.`);
+    }
     const projectDir = resolve(options.projectDir ?? process.cwd());
     const captured = captureGlbSource(projectDir, sourcePath);
     if (captured.dependencies.length > 0) {

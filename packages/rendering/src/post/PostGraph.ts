@@ -592,6 +592,26 @@ export function validatePostPassSpace(pass: Pick<PostPassDescriptor, "id" | "ins
   contractsValidatePostPassSpace(pass);
 }
 
+const POST_SHADER_COMMENT = /\/\*[\s\S]*?\*\/|\/\/[^\n]*/g;
+const POST_SRGB_OETF_CALL = /\b(?:a3dLinearToSRGB|sRGBTransferOETF|linearToSrgb)\s*\(/;
+const POST_SRGB_EOTF_CALL = /\b(?:a3dSrgbToLinear|sRGBTransferEOTF|srgbToLinear)\s*\(/;
+
+/**
+ * R187-677: `OUT-output-pass` is the single named display transfer in the v2 post graph.
+ * Reject custom passes that author a second IEC 61966-2-1 linear→sRGB transfer
+ * (any OETF encode before `OUT-output-pass`, or an encode without a matching EOTF decode after it).
+ */
+export function hasDuplicateSrgbTransfer(source: string, space: PostSpace): boolean {
+  const code = source.replace(POST_SHADER_COMMENT, "");
+  const encodes = POST_SRGB_OETF_CALL.test(code)
+    || (/\b0?\.0031308\b/.test(code) && /\b12\.92\b/.test(code) && /\b1\.055\b/.test(code));
+  if (!encodes) return false;
+  if (space === "linear-hdr") return true;
+  const decodes = POST_SRGB_EOTF_CALL.test(code)
+    || (/\b0?\.04045\b/.test(code) && /\b12\.92\b/.test(code) && /\b1\.055\b/.test(code));
+  return !decodes;
+}
+
 function stageSize(descriptor: PostStageDescriptor, frame: PostGraphFrame, options: PostPipelineOptions): { width: number; height: number } {
   if (descriptor.id === "S2-gtao" || descriptor.id === "S2-ssao") return gtaoTargetSize(frame.width, frame.height, (options.ao as GtaoOptions).halfRes);
   if (descriptor.fixedSize) return { width: descriptor.fixedSize[0], height: descriptor.fixedSize[1] };
@@ -646,6 +666,7 @@ export function planPostGraph(options: PostPipelineOptions, frame: PostGraphFram
 
   const customPasses = [...(options.customPasses ?? []), ...registeredPostPasses()];
   const seen = new Set<string>();
+  let seenToneMap = false;
   for (const pass of customPasses) {
     if (pass.postScopeMatches?.(frame.scopeId) === false) continue;
     // The executor keeps the first descriptor when a pipeline bag and the
@@ -654,6 +675,21 @@ export function planPostGraph(options: PostPipelineOptions, frame: PostGraphFram
     seen.add(pass.id);
     validatePostPassSpace(pass);
     if (pass.gpuOnly !== true) throw new Error(`POSTPROCESS_PASS_NOT_GPU:${pass.id}`);
+    const role = pass.activeOutputRole?.() as string | undefined;
+    if (role === "srgb-transfer") {
+      throw new Error(`POSTPROCESS_DOUBLE_TRANSFER:${pass.id}: OUT-output-pass already owns the final sRGB display transfer`);
+    }
+    if (role === "tone-map") {
+      if (seenToneMap || pass.insertAt !== "before-tonemap" || pass.space !== "linear-hdr"
+        || pass.swap === false || pass.source || pass.destination) {
+        throw new Error(`POSTPROCESS_OUTPUT_ROLE_CONFLICT:${pass.id}: expected one scene-linear toneMap before output`);
+      }
+      seenToneMap = true;
+    }
+    if (hasDuplicateSrgbTransfer(pass.fragment.glsl, pass.space)
+      || (pass.fragment.wgsl ? hasDuplicateSrgbTransfer(pass.fragment.wgsl, pass.space) : false)) {
+      throw new Error(`POSTPROCESS_DOUBLE_TRANSFER:${pass.id}: OUT-output-pass already owns the final sRGB display transfer`);
+    }
     if (frame.backend === "webgpu" && !pass.fragment.wgsl?.trim()) throw new Error(`POSTPROCESS_SHADER_UNAVAILABLE:${pass.id}:webgpu`);
     if (frame.backend === "webgl2" && !pass.fragment.glsl.trim()) throw new Error(`POSTPROCESS_SHADER_UNAVAILABLE:${pass.id}:webgl2`);
     if (frame.availableInputs) {

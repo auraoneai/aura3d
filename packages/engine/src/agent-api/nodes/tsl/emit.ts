@@ -311,7 +311,7 @@ class StageEmitter {
           return this.materialize(node, `textureGrad(${inputs}, ${this.expr(d.gradients[0])}, ${this.expr(d.gradients[1])})`);
         }
         if (this.stage === "fragment" && this.depth !== 1) tslError("invalid-tsl-graph", "a control-dependent UV needs explicit level or gradients");
-        return this.materialize(node, `texture(${inputs})`);
+        return this.materialize(node, this.stage === "vertex" ? `textureLod(${inputs}, 0.0)` : `texture(${inputs})`);
       }
       case "element": {
         const index = this.expr(d.index);

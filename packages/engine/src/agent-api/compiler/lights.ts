@@ -1111,12 +1111,14 @@ export function updateRuntimePhotometricLights(
   // Defer aiming until all regular handle writes (including animated lamps)
   // have been applied. Validate the dependency graph before writing any aim.
   let aims: Map<string, { node: AuraLightNode; lamp: AuraRuntimeNodeHandle; target: AuraRuntimeNodeHandle }> | undefined;
+  const lightNodesByHandle = new Map<AuraRuntimeNodeHandle, AuraLightNode>();
   for (const node of nodes) {
     if (node.kind !== "light") continue;
     const bound = boundProfileLightsForNode(lights, node);
     if (bound.length === 0) continue;
     const handle = runtimeNodeHandleForSceneNode(runtime, sourceSceneNodeOf(node) ?? node)
       ?? (node.runtime?.id ? runtime?.get(node.runtime.id) : undefined);
+    if (handle) lightNodesByHandle.set(handle, node);
     if (node.targetHandle) {
       const target = runtime?.get(node.targetHandle.id);
       if (!target) throw new Error("Missing light target: " + node.targetHandle.id);
@@ -1149,10 +1151,15 @@ export function updateRuntimePhotometricLights(
     for (const seen of chain) resolved.add(seen);
   }
   // In the legacy renderer no compiler update runs first. Flush any pending
-  // lamp position channels before another light reads them as its target.
-  for (const { node, lamp } of aims.values()) {
+  // lamp position channels (both aimed lamps and lamp targets) before reading targets.
+  for (const { node, lamp, target } of aims.values()) {
     const state = runtimeLightControls.get(lamp);
     if (state?.pending.length || state?.position) updateRuntimeLight(node, lamp, lights, timeSeconds);
+    const targetState = runtimeLightControls.get(target);
+    if (targetState?.pending.length || targetState?.position) {
+      const targetNode = lightNodesByHandle.get(target) ?? boundLightsFor(lights, target.id).map((light) => runtimeLightBindings.get(light)?.sourceNode).find(Boolean);
+      if (targetNode) updateRuntimeLight(targetNode, target, lights, timeSeconds);
+    }
   }
   for (const { node, lamp, target } of aims.values()) {
     const position = target.getWorldPosition();
@@ -1237,7 +1244,11 @@ export function updateRuntimeLight(
   const primary = bound.find((light) => runtimeLightBindings.get(light)?.part === 0) ?? bound[0]!;
   const binding = runtimeLightBindings.get(primary)!;
   const base = binding.base;
-  for (const { patch } of state.pending) {
+  // Drain queued patches before validation so a rejected patch throws once
+  // rather than remaining in `state.pending` and breaking every future frame.
+  const pendingPatches = state.pending;
+  state.pending = [];
+  for (const { patch } of pendingPatches) {
     if (!patch.shadow) continue;
     const { camera, mapSize } = patch.shadow;
     if (primary.kind === "directional" && (camera || typeof mapSize === "object")) throw new RangeError("Directional shadows require a square map and use fit instead of camera.");
@@ -1250,6 +1261,7 @@ export function updateRuntimeLight(
       ...(typeof mapSize === "number" ? { mapHeight: mapSize } : {})
     };
   }
+  state.pending = pendingPatches;
   consumePendingPatches(state, binding, binding.authoredLight);
   // Parent-group offset, captured at the first update (mount, before any handle write); 0 for top-level nodes.
   state.offset ??= [base.position[0] - handle.position[0], base.position[1] - handle.position[1], base.position[2] - handle.position[2]];

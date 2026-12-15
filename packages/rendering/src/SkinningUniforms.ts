@@ -191,7 +191,7 @@ export function applySkinningUniformsCached(
       }
       palette.markFiniteValidated();
     }
-    cache.upload(key, skinning.matrices);
+    cache.upload(key, skinning.matrices, device);
     uniforms.set("u_jointCount", skinning.jointCount);
     uniforms.set("u_jointPaletteMode", 1);
     uniforms.set("u_jointPaletteTexture", palette.currentBinding);
@@ -231,7 +231,8 @@ export function bindBoneTexture(
 export function bindBoneTextureForSkinning(
   set: (name: string, value: UniformValue) => void,
   cache: SkinningPaletteTextureCache,
-  skinning: SkinningPaletteBinding
+  skinning: SkinningPaletteBinding,
+  device?: RenderDevice
 ): boolean {
   const stamped = paletteKeyOf(skinning);
   // Unstamped producers (glTF loader rest palette before any clip apply,
@@ -244,7 +245,7 @@ export function bindBoneTextureForSkinning(
   // dedupes per cache frame id, so it is a no-op when the forward bind already
   // ran this frame and a one-shot upload when depth binds first.
   const palette = cache.paletteUniformSet(key, skinning.jointCount);
-  cache.upload(key, skinning.matrices);
+  cache.upload(key, skinning.matrices, device);
   set("u_boneTexture", palette.currentBinding);
   set("u_boneTextureWidth", palette.textureSize[0]);
   set("u_prevBoneTexture", palette.previousBinding);
@@ -290,7 +291,7 @@ function applyBoneTextureSkinningUniforms(
     }
     palette.markFiniteValidated();
   }
-  bindBoneTextureForSkinning((name, value) => uniforms.set(name, value), cache, skinning);
+  bindBoneTextureForSkinning((name, value) => uniforms.set(name, value), cache, skinning, device);
   if (shader.reflection.uniforms.has("u_jointCount")) {
     uniforms.set("u_jointCount", skinning.jointCount);
   }

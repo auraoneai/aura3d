@@ -214,22 +214,25 @@ export class RhinoLoader implements AssetLoader<RhinoAsset> {
   }
 
   async load(request: AssetLoadRequest, context: LoadContext): Promise<RhinoAsset> {
-    context.throwIfAborted(request.url);
+    const resolvedUrl = context.resolve(request.url);
+    context.throwIfAborted(resolvedUrl);
     const signal = context.signalFor(request.signal);
     throwIfAborted(signal);
-    const requestOptions = mergeAssetRequestOptions(context.requestOptionsFor(request.url), request);
-    const buffer = await fetchBytes(request.url, signal, (progress) => {
+    const requestOptions = mergeAssetRequestOptions(context.requestOptionsFor(resolvedUrl), request);
+    const buffer = await fetchBytes(resolvedUrl, signal, (progress) => {
       request.onProgress?.({
-        url: request.url,
+        url: resolvedUrl,
         phase: "document",
         loadedBytes: progress.loaded,
         ...(progress.total !== undefined ? { totalBytes: progress.total } : {})
       });
     }, { ...requestOptions, maxBytes: Math.min(requestOptions.maxBytes ?? this.limits.maxFileBytes, this.limits.maxFileBytes) });
     const bytes = new Uint8Array(buffer);
-    context.throwIfAborted(request.url);
+    context.throwIfAborted(resolvedUrl);
+    throwIfAborted(signal);
     const parsed = await parseRhinoArchive(bytes, this.decoder, { limits: this.limits, signal, textures: this.options.textures });
-    context.throwIfAborted(request.url);
+    context.throwIfAborted(resolvedUrl);
+    throwIfAborted(signal);
     // All input bytes have already passed request integrity/origin checks. The
     // derived glTF and its buffer are local data URLs, not new dependencies.
     const inner = await this.gltfLoader.load({ url: parsed.gltfUrl, type: "gltf", signal }, new LoadContext({ signal }));

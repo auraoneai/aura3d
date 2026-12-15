@@ -148,7 +148,7 @@ export class WebGL2SamplerRegistry {
         name: binding.name, expected: dimension, actual: binding.texture.dimension
       });
     }
-    const compare = binding.sampler.compare;
+    const compare = binding.sampler.compareFunction ?? binding.sampler.compare;
     if (binding.texture) {
       if ((shadow && (binding.texture.format !== "depth24" || compare === undefined))
         || (compare !== undefined && (binding.texture.format !== "depth24" || plain))) {
@@ -171,7 +171,7 @@ export class WebGL2SamplerRegistry {
     // A fallback can also allocate and bind storage on first use.
     if (!binding.texture) this.activateTextureUnit(textureUnit);
     const handle = binding.texture ? registry.getTextureHandle(binding.texture, textureUnit)
-      : fallbackShadow ? registry.getFallbackDepthTextureHandle(dimension as "2d" | "cube" | "2d-array", effectiveSampler.compare!)
+      : fallbackShadow ? registry.getFallbackDepthTextureHandle(dimension as "2d" | "cube" | "2d-array", (effectiveSampler.compareFunction ?? effectiveSampler.compare)!)
       : dimension === "cube" ? registry.getFallbackCubeTextureHandle()
       : dimension === "2d-array" ? registry.getFallbackArrayTextureHandle()
       : dimension === "3d" ? registry.getFallback3DTextureHandle()
@@ -182,7 +182,7 @@ export class WebGL2SamplerRegistry {
       if (kind.shadow) this.host.counters.nativeShadowMapBindings += 1;
     }
     this.bindTextureForUnit(textureUnit, target, handle);
-    const samplerHandle = this.getSamplerHandle(effectiveSampler, target, binding.texture ?? undefined, effectiveSampler.compare !== undefined);
+    const samplerHandle = this.getSamplerHandle(effectiveSampler, target, binding.texture ?? undefined, (effectiveSampler.compareFunction ?? effectiveSampler.compare) !== undefined);
     this.host.stateCache.bindSampler(textureUnit, samplerHandle, () => this.host.gl.bindSampler(textureUnit, samplerHandle));
     if (uploadUnit) this.host.gl.uniform1i(location, textureUnit);
   }
@@ -245,7 +245,8 @@ export class WebGL2SamplerRegistry {
       throw new RenderDeviceError("Failed to allocate WebGL sampler", "WEBGL_ALLOCATION_FAILED");
     }
     // C-12 (flag on): compare samplers force LINEAR so hardware PCF applies.
-    const compareOn = (c12 || forceCompare) && sampler.compare !== undefined;
+    const compare = sampler.compareFunction ?? sampler.compare;
+    const compareOn = (c12 || forceCompare) && compare !== undefined;
     const effectiveMin = c12
       ? (compareOn ? "linear" : prd02EffectiveMinFilter(sampler, residentLevels))
       : sampler.minFilter;
@@ -271,7 +272,7 @@ export class WebGL2SamplerRegistry {
           never: this.host.gl.NEVER, less: this.host.gl.LESS, equal: this.host.gl.EQUAL,
           "less-equal": this.host.gl.LEQUAL, greater: this.host.gl.GREATER, "not-equal": this.host.gl.NOTEQUAL,
           "greater-equal": this.host.gl.GEQUAL, always: this.host.gl.ALWAYS
-        }[sampler.compare!]
+        }[compare!]
       );
       this.host.counters.samplerParameterUploadCount += 2;
     }
@@ -314,11 +315,12 @@ export class WebGL2SamplerRegistry {
       sampler.maxAnisotropy,
       target === this.host.gl.TEXTURE_CUBE_MAP ? "cube" : target === this.host.gl.TEXTURE_2D_ARRAY ? "2d-array" : target === this.host.gl.TEXTURE_3D ? "3d" : "2d"
     ];
+    const compare = sampler.compareFunction ?? sampler.compare;
     if (c12) {
-      key.push(sampler.compare ?? "-", sampler.addressW ?? "-", sampler.mirror ? "m" : "-", residentLevels === 1 ? "1l" : "-");
+      key.push(compare ?? "-", sampler.addressW ?? "-", sampler.mirror ? "m" : "-", residentLevels === 1 ? "1l" : "-");
     } else {
       if (target !== this.host.gl.TEXTURE_2D) key.push(sampler.addressW ?? "clamp-to-edge");
-      if (forceCompare && sampler.compare !== undefined) key.push(sampler.compare);
+      if (forceCompare && compare !== undefined) key.push(compare);
     }
     return key.join("|");
   }

@@ -1716,6 +1716,7 @@ function setupSystems(): void {
   const pack = (id: string) => ({ url: `/packs/aura-hoops-3d/${id}.{format}` });
   audio = createGameAudio({
     browserContext: true,
+    request: { credentials: "omit" },
     cues: {
       swish: { id: "swish", asset: pack("swish"), volume: 0.85 },
       rimClank: { id: "rimClank", asset: pack("rim-clank"), volume: 0.7 },

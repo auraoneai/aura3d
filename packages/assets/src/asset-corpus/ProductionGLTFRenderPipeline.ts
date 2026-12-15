@@ -3,9 +3,9 @@ import type { CompressedTextureCapabilities } from "@aura3d/rendering/contracts"
 import { mergeAssetRequestOptions, type AssetLoadRequest } from "../AssetLoader";
 import type { FormatMetadata, FormatRegistry, RegisteredFormatAsset } from "../FormatRegistry";
 import { LoadContext } from "../LoadContext";
-import { fetchGltfBytesShared, GLTFLoader, type GLTFAsset, type GLTFDracoDecoder, type GLTFLoaderDiagnostics, type GLTFMeshoptDecoder } from "../GLTFLoader";
+import { attachPrefetchedGLTFDocument, fetchGltfBytesShared, GLTFLoader, type GLTFAsset, type GLTFDracoDecoder, type GLTFLoaderDiagnostics, type GLTFMeshoptDecoder } from "../GLTFLoader";
 import { createGLTFRenderResources, type GLTFImageDecoder, type GLTFRenderResourceOptions, type GLTFRenderResources, type GLTFRendererInputOptions } from "../GLTFRenderResources";
-import { acquireParsedGLTFAsset } from "../GLTFAssetParseCache";
+import { acquireParsedGLTFAsset, cachedParsedGLTFExtensions } from "../GLTFAssetParseCache";
 import { AssetDecoderUnavailable, createAssetDecoderRegistry } from "../contracts/decoders";
 import { currentBundledDecoderAssets } from "../KTX2TranscodeWorker.js";
 import type { KTX2BasisTargetFormat } from "../KTX2BasisTextureTranscoder";
@@ -150,6 +150,36 @@ const NO_COMPRESSED_CAPABILITIES: CompressedTextureCapabilities = {
   astc: false, bptc: false, etc2: false, s3tc: false, s3tcSrgb: false
 };
 
+const GLB_MAGIC = 0x46546c67;
+const GLB_JSON_CHUNK_TYPE = 0x4e4f534a;
+
+/**
+ * Reads `extensionsUsed`/`extensionsRequired` from already-fetched GLB or `.gltf` bytes
+ * without running the full loader: GLB files expose the JSON chunk after the 12-byte header
+ * + 8-byte chunk header; `.gltf` is plain JSON.
+ */
+export function scanGLTFExtensionsUsedFromBytes(data: ArrayBuffer | Uint8Array): readonly string[] {
+  const bytes = data instanceof Uint8Array ? data : new Uint8Array(data);
+  const startsWithGlbMagic = bytes.length >= 4 && new DataView(bytes.buffer, bytes.byteOffset, 4).getUint32(0, true) === GLB_MAGIC;
+  let jsonText: string;
+  if (startsWithGlbMagic) {
+    if (bytes.length < 20) throw new Error("Invalid GLB header: truncated before JSON chunk");
+    const jsonLength = new DataView(bytes.buffer, bytes.byteOffset + 12, 4).getUint32(0, true);
+    const chunkType = new DataView(bytes.buffer, bytes.byteOffset + 16, 4).getUint32(0, true);
+    if (chunkType !== GLB_JSON_CHUNK_TYPE || 20 + jsonLength > bytes.length) {
+      throw new Error("Invalid GLB JSON chunk header");
+    }
+    jsonText = new TextDecoder().decode(bytes.subarray(20, 20 + jsonLength));
+  } else {
+    jsonText = new TextDecoder().decode(bytes);
+  }
+  const json = JSON.parse(jsonText) as { extensionsUsed?: readonly string[]; extensionsRequired?: readonly string[] } | null;
+  if (!json || typeof json !== "object" || Array.isArray(json)) {
+    throw new Error("Invalid glTF JSON document");
+  }
+  return [...new Set([...(json.extensionsUsed ?? []), ...(json.extensionsRequired ?? [])])];
+}
+
 /**
  * Reads `extensionsUsed`/`extensionsRequired` without running the full loader: GLB files expose
  * the JSON chunk after the 12-byte header + 8-byte chunk header; `.gltf` is plain JSON.
@@ -158,22 +188,13 @@ export async function scanGLTFExtensionsUsed(url: string, request: Omit<AssetLoa
   // Through the shared in-flight fetch: typed actors scan per instance, and
   // a raw fetch here raced the parse fetch for the same multi-MB GLB,
   // aborting both with Chromium ERR_CACHE_WRITE_FAILURE on production.
-  const bytes = new Uint8Array(await fetchGltfBytesShared(
+  const buffer = await fetchGltfBytesShared(
     url,
     "document",
     { ...request, url },
     (status) => `glTF extension scan failed for ${url}: HTTP ${status}`
-  ));
-  const GLB_MAGIC = 0x46546c67;
-  let jsonText: string;
-  if (bytes.length >= 20 && new DataView(bytes.buffer, bytes.byteOffset, 4).getUint32(0, true) === GLB_MAGIC) {
-    const jsonLength = new DataView(bytes.buffer, bytes.byteOffset + 12, 4).getUint32(0, true);
-    jsonText = new TextDecoder().decode(bytes.subarray(20, 20 + jsonLength));
-  } else {
-    jsonText = new TextDecoder().decode(bytes);
-  }
-  const json = JSON.parse(jsonText) as { extensionsUsed?: readonly string[]; extensionsRequired?: readonly string[] };
-  return [...new Set([...(json.extensionsUsed ?? []), ...(json.extensionsRequired ?? [])])];
+  );
+  return scanGLTFExtensionsUsedFromBytes(buffer);
 }
 
 export function requiredGLTFDecoders(extensionsUsed: readonly string[]): readonly ("meshopt" | "draco" | "ktx2")[] {
@@ -427,8 +448,29 @@ export async function loadProductionGLTFRenderPipeline(options: ProductionGLTFRe
       throw new Error("Unsupported glTF format metadata; install the selected adapter or correct its version and media type");
     }
   }
+  let prefetchedDocumentBytes: ArrayBuffer | undefined;
   if (decoderOptions && isGltf) {
-    const extensionsUsed = await scanGLTFExtensionsUsed(options.url, request);
+    let extensionsUsed = !options.formatRegistry
+      ? await cachedParsedGLTFExtensions({
+          url: options.url,
+          ...(options.format ? { format: options.format as "glb" | "gltf" } : {}),
+          ...(request ? { request } : {})
+        })
+      : undefined;
+    if (extensionsUsed === undefined) {
+      prefetchedDocumentBytes = await fetchGltfBytesShared(
+        options.url,
+        "document",
+        { ...request, url: options.url },
+        (status) => `glTF extension scan failed for ${options.url}: HTTP ${status}`
+      );
+      const declaredFormat = options.format ?? request?.format;
+      const binary = prefetchedDocumentBytes.byteLength >= 4 && new DataView(prefetchedDocumentBytes).getUint32(0, true) === GLB_MAGIC;
+      if ((declaredFormat === "glb" && !binary) || (declaredFormat === "gltf" && binary)) {
+        throw new Error(`glTF content does not match declared ${declaredFormat} format`);
+      }
+      extensionsUsed = scanGLTFExtensionsUsedFromBytes(prefetchedDocumentBytes);
+    }
     const required = requiredGLTFDecoders(extensionsUsed);
     const disabled = required.filter((id) => decoderOptions[id] === false);
     if (disabled.length > 0) {
@@ -494,9 +536,13 @@ export async function loadProductionGLTFRenderPipeline(options: ProductionGLTFRe
       ...(dracoDecoder ? { dracoDecoder } : {}),
       ...(meshoptDecoder ? { meshoptDecoder } : {})
     }) : undefined;
+    const formatLoadContext = new LoadContext({ signal: request?.signal });
+    const detachPrefetched = isGltf && prefetchedDocumentBytes
+      ? attachPrefetchedGLTFDocument(formatLoadContext, options.url, prefetchedDocumentBytes)
+      : undefined;
     const loading = options.formatRegistry.load<GLTFAsset>(
       { ...request, url: options.url, ...(options.format ? { format: options.format } : {}) },
-      new LoadContext({ signal: request?.signal }),
+      formatLoadContext,
       { ...selection, ...(request?.signal ? { abortCleanup: "settled" as const } : {}) },
       loaderOverride
     );
@@ -514,6 +560,8 @@ export async function loadProductionGLTFRenderPipeline(options: ProductionGLTFRe
         void formatCleanup.catch(() => {});
       }
       throw error;
+    } finally {
+      detachPrefetched?.();
     }
     const value = registered.asset;
     if (!registered.gltfRenderable || !value || typeof value.createScene !== "function" ||
@@ -541,6 +589,7 @@ export async function loadProductionGLTFRenderPipeline(options: ProductionGLTFRe
       url: options.url,
       ...(options.format ? { format: options.format as "glb" | "gltf" } : {}),
       ...(request ? { request } : {}),
+      ...(prefetchedDocumentBytes ? { prefetchedBytes: prefetchedDocumentBytes } : {}),
       ...(dracoDecoder ? { dracoDecoder } : {}),
       ...(meshoptDecoder ? { meshoptDecoder } : {})
     });

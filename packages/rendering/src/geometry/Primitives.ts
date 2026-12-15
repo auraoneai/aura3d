@@ -82,6 +82,8 @@ export interface AuraParityPrimitiveParams extends AuraPrimitiveTessellation {
   readonly bevelOffset?: number;
   readonly bevelSegments?: number;
   readonly closed?: boolean;
+  /** Rounded box UV layout: "grid" (three.js default) or "arcLength" (equalized texel density across bevels). */
+  readonly uvLayout?: "grid" | "arcLength";
 }
 
 // Base radius of the unit cone. It equals the unit cylinder and sphere radius,
@@ -391,10 +393,11 @@ export function createPrimitiveGeometry(
     case "roundedBox": {
       const segments = Math.max(1, Math.floor(params?.widthSegments ?? params?.radialSegments ?? 2));
       const radius = params?.radius ?? 0.1;
+      const uvLayout = params?.uvLayout ?? "grid";
       const [w, h, d] = effectiveDimensions ?? [1, 1, 1];
-      key = `roundedBox|${segments}|${radius}|${w}|${h}|${d}`;
+      key = `roundedBox|${segments}|${radius}|${w}|${h}|${d}|${uvLayout}`;
       build = () =>
-        parityMeshToGeometry(roundedBoxParityMesh({ width: Math.abs(w), height: Math.abs(h), depth: Math.abs(d), segments, radius }));
+        parityMeshToGeometry(roundedBoxParityMesh({ width: Math.abs(w), height: Math.abs(h), depth: Math.abs(d), segments, radius, uvLayout }));
       break;
     }
     case "tube": {

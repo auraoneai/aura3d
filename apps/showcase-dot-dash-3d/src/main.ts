@@ -90,6 +90,7 @@ const g = createGame({
     }
   },
   sound: {
+    request: { credentials: "omit" },
     cues: {
       // ElevenLabs pack (audio/elevenlabs.spec.json); `{format}` is resolved by the sound engine's Opus/AAC probe.
       // `dot` fires on every pellet: three takes rotated by cueDot().

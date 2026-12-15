@@ -238,14 +238,25 @@ export function createAuraRuntimeNodeRegistry(snapshot: AuraSceneSnapshot, deps:
   const materialChangeListeners = new Set<{ readonly listener: (change: RuntimeMaterialChange) => void }>();
   const pendingMaterialChanges: RuntimeMaterialChange[] = [];
   let notifyingMaterial = false;
+  let transformVersion = 0;
+  let clippingVersion = 0;
   const notifyChange = (): void => {
-    if (disposed) return;
+    if (disposed || changeListeners.size === 0) return;
     pendingChanges += 1;
     if (notifying) return;
     notifying = true;
     try {
       while (pendingChanges > 0 && !disposed) {
         pendingChanges -= 1;
+        if (changeListeners.size === 0) continue;
+        if (changeListeners.size === 1) {
+          let only: { readonly listener: () => void } | undefined;
+          for (const subscription of changeListeners) { only = subscription; break; }
+          if (only) {
+            try { only.listener(); } catch { /* A committed change must reach the other subscribers. */ }
+          }
+          continue;
+        }
         for (const subscription of [...changeListeners]) {
           if (!changeListeners.has(subscription)) continue;
           try { subscription.listener(); } catch { /* A committed change must reach the other subscribers. */ }
@@ -256,13 +267,23 @@ export function createAuraRuntimeNodeRegistry(snapshot: AuraSceneSnapshot, deps:
     }
   };
   const notifySceneChange = (): void => {
-    if (disposed) return;
+    transformVersion += 1;
+    if (disposed || sceneChangeListeners.size === 0) return;
     pendingSceneChanges += 1;
     if (notifyingScene) return;
     notifyingScene = true;
     try {
       while (pendingSceneChanges > 0 && !disposed) {
         pendingSceneChanges -= 1;
+        if (sceneChangeListeners.size === 0) continue;
+        if (sceneChangeListeners.size === 1) {
+          let only: { readonly listener: () => void } | undefined;
+          for (const subscription of sceneChangeListeners) { only = subscription; break; }
+          if (only) {
+            try { only.listener(); } catch { /* A committed change must reach the other subscribers. */ }
+          }
+          continue;
+        }
         for (const subscription of [...sceneChangeListeners]) {
           if (!sceneChangeListeners.has(subscription)) continue;
           try { subscription.listener(); } catch { /* A committed change must reach the other subscribers. */ }
@@ -272,7 +293,7 @@ export function createAuraRuntimeNodeRegistry(snapshot: AuraSceneSnapshot, deps:
       notifyingScene = false;
     }
   };
-  const notifyTopologyChange = (): void => { notifyChange(); notifySceneChange(); };
+  const notifyTopologyChange = (): void => { clippingVersion += 1; notifyChange(); notifySceneChange(); };
   const isCurrentHandle = (handle: AuraRuntimeNodeHandle): boolean => {
     if (disposed || disposedQueryHandles.has(handle)) return false;
     if (anonymousGraphHandles.has(handle)) return ownedHandles.has(handle);
@@ -282,19 +303,21 @@ export function createAuraRuntimeNodeRegistry(snapshot: AuraSceneSnapshot, deps:
   };
   const onMaterialChange = (handle: AuraRuntimeNodeHandle): void => {
     if (!isCurrentHandle(handle)) return;
-    pendingMaterialChanges.push({ handle, revision: runtimeMaterialRevision(handle) });
-    if (!notifyingMaterial) {
-      notifyingMaterial = true;
-      try {
-        while (pendingMaterialChanges.length > 0 && !disposed) {
-          const change = pendingMaterialChanges.shift()!;
-          if (!isCurrentHandle(change.handle)) continue;
-          for (const subscription of [...materialChangeListeners]) {
-            if (!materialChangeListeners.has(subscription)) continue;
-            try { subscription.listener(change); } catch { /* A committed change must reach other subscribers. */ }
+    if (materialChangeListeners.size > 0) {
+      pendingMaterialChanges.push({ handle, revision: runtimeMaterialRevision(handle) });
+      if (!notifyingMaterial) {
+        notifyingMaterial = true;
+        try {
+          while (pendingMaterialChanges.length > 0 && !disposed) {
+            const change = pendingMaterialChanges.shift()!;
+            if (!isCurrentHandle(change.handle)) continue;
+            for (const subscription of [...materialChangeListeners]) {
+              if (!materialChangeListeners.has(subscription)) continue;
+              try { subscription.listener(change); } catch { /* A committed change must reach other subscribers. */ }
+            }
           }
-        }
-      } finally { notifyingMaterial = false; }
+        } finally { notifyingMaterial = false; }
+      }
     }
     notifyChange();
   };
@@ -442,6 +465,12 @@ export function createAuraRuntimeNodeRegistry(snapshot: AuraSceneSnapshot, deps:
     },
     get version() {
       return registryVersion;
+    },
+    get transformVersion() {
+      return transformVersion;
+    },
+    get clippingVersion() {
+      return clippingVersion;
     },
     onChange(listener) {
       if (typeof listener !== "function") throw new TypeError("Runtime node listener must be a function.");
@@ -1768,6 +1797,8 @@ const parityL7ValidChannel = (channel: number): boolean =>
 
 export interface MutableAuraRuntimeNodeRegistry extends AuraRuntimeNodeRegistry<MountedRuntimeNodeHandle> {
   readonly version: number;
+  readonly transformVersion: number;
+  readonly clippingVersion: number;
   /** Observe committed material and topology changes for the lifetime of this registry. */
   onChange(listener: () => void): () => void;
   /** Observe committed topology, visibility and transform changes, without material rescans. */

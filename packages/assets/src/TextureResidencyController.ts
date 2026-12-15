@@ -131,11 +131,11 @@ export interface TextureResidencyEntrySnapshot {
   readonly desiredLevels: number;
   readonly residentLevels: number;
   /** Finest visible source mip, with zero denoting the full resolution. */
-  readonly visibleMip: number | null;
+  readonly visibleMip?: number | null;
   /** A prepared device fallback is currently serving one or more consumers. */
-  readonly fallback: boolean;
+  readonly fallback?: boolean;
   /** Time from funding the next finer mip to publication, including fence waits. */
-  readonly promotionLatencyMs: number | null;
+  readonly promotionLatencyMs?: number | null;
   readonly residentBytes: number;
   readonly status: "lost" | "error" | "loading" | "resident" | "waiting-budget" | "evicted";
   readonly error?: unknown;
@@ -358,12 +358,12 @@ export class TextureResidencyController<Mip, Allocation extends object> {
     this.schedule();
   }
 
-  snapshot(): TextureResidencySnapshot {
+  snapshot(): TextureResidencySnapshot & { readonly entries: readonly (TextureResidencyEntrySnapshot & Required<Pick<TextureResidencyEntrySnapshot, "visibleMip" | "fallback" | "promotionLatencyMs">>)[] } {
     const usedBytes = checkedBytes(this.adapter.usageBytes(), "device usage");
     const lost = this.adapter.isLost();
     const failures = this.cleanupFailures();
     const error = failures.length ? combineFailures(failures, "Texture residency cleanup failed") : this.error;
-    const entries = [...this.entries.values()].map((entry): TextureResidencyEntrySnapshot => ({
+    const entries = [...this.entries.values()].map((entry): TextureResidencyEntrySnapshot & Required<Pick<TextureResidencyEntrySnapshot, "visibleMip" | "fallback" | "promotionLatencyMs">> => ({
       texture: entry.source.texture,
       ...(entry.source.label === undefined ? {} : { label: entry.source.label }),
       consumers: entry.consumers.size,

@@ -1,4 +1,3 @@
-import type { MountedFrameCapture } from "../../compiler/frameCapture.js";
 // Split from nodes/types.ts (PRD-15 T3.9 max-file-lines): runtime/app-facing
 // interfaces moved here verbatim; re-exported through ../types.js unchanged.
 
@@ -552,7 +551,16 @@ export interface AuraReadinessOptions {
   readonly signal?: AbortSignal;
 }
 
-export interface AuraApp extends MountedFrameCapture {
+export interface AuraApp {
+  /**
+   * Arm the next main view before step/stepAsync. Keys are runtime IDs or
+   * "runtimeId#material:Name" for imported material overrides. Zero marks occluders.
+   * Use "$background" to identify uncovered pixels (default zero).
+   * The same opaque frame object must be passed to getFrameCapture after submission.
+   */
+  requestFrameCapture?(frame: object, objectIds: ReadonlyMap<string, number>, options?: { readonly includeNormals?: boolean }): void;
+  /** Borrow same-frame native attachments for a device probe without drawing again. */
+  getFrameCapture?(frame: object): ReturnType<import("@aura3d/rendering").Renderer["getFrameCapture"]>;
   /** Capture the mounted scene independently of draw culling. Pass the snapshot to @aura3d/assets/exporters. */
   exportScene(options?: { signal?: AbortSignal }): Promise<import("@aura3d/assets/exporters").AuraExportScene>;
   readonly canvas?: HTMLCanvasElement;
@@ -1056,7 +1064,9 @@ export interface AuraAppRegistry {
 type InspectMountedFrame = (options?: import("../../inspectFrame.js").FrameInspectionOptions) =>
   ReturnType<typeof import("../../inspectFrame.js").inspectFrame>;
 
-export interface WebGLRenderController extends MountedFrameCapture {
+export interface WebGLRenderController {
+  requestFrameCapture?(frame: object, objectIds: ReadonlyMap<string, number>, options?: { readonly includeNormals?: boolean }): void;
+  getFrameCapture?(frame: object): ReturnType<import("@aura3d/rendering").Renderer["getFrameCapture"]>;
   exportResources?(): { actors: readonly ProductionRuntimeActorEntry[]; primitives: readonly ProductionRuntimePrimitiveEntry[] };
   inspectFrame?: InspectMountedFrame;
   diagnostics?(): AuraRendererDiagnosticReport | undefined;
@@ -1204,7 +1214,9 @@ export interface ProductionRuntimeLightDescriptor {
 
 export type AuraFountainParticleLayer = "plume" | "splash" | "mist";
 
-export interface WebGLSceneRenderer extends MountedFrameCapture {
+export interface WebGLSceneRenderer {
+  requestFrameCapture?(frame: object, objectIds: ReadonlyMap<string, number>, options?: { readonly includeNormals?: boolean }): void;
+  getFrameCapture?(frame: object): ReturnType<import("@aura3d/rendering").Renderer["getFrameCapture"]>;
   exportResources?: WebGLRenderController["exportResources"];
   inspectFrame?: InspectMountedFrame;
   readonly backend: AuraBackend;

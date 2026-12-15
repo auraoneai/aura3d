@@ -374,7 +374,7 @@
         },
         {
           "path": "packages/engine/src/public/index.ts",
-          "sha256": "930358006cbe074c8d4eec91f3876c39ba6958fce48d7db8fa7e5b189bc786f2"
+          "sha256": "5effff6ae886fd85478ede97804887c6f57084cb0368440662d7bd06eb8290e4"
         },
         {
           "path": "packages/input/src/index.ts",
@@ -1452,11 +1452,11 @@
         },
         {
           "path": "packages/engine/src/agent-api/app/createAuraAppCore.ts",
-          "sha256": "a37477a7ea658073a81304e1569aade47fafe08a33243a7ec156f9c81ae2bfda"
+          "sha256": "e2553e48eba4f6ce55fa2aa589ee39f7978cfef622d684fec661cfee6f439c14"
         },
         {
           "path": "packages/engine/src/agent-api/app/runtimeNodes.ts",
-          "sha256": "74b2e2a34e9b3c9ff163e64ca7ef6d94be65cce0c07e08d06e2fe4abcc6a1d9b"
+          "sha256": "47a536d6335683e44c49165f6ac1ca8dbfb08975369686bea8345563d495545a"
         },
         {
           "path": "packages/engine/src/agent-api/sceneMath.ts",
@@ -1496,15 +1496,15 @@
         },
         {
           "path": "packages/engine/src/agent-api/compiler/renderInput.ts",
-          "sha256": "607ac673d9eeb3e7add3b98fbbbcdaf2b16632ba6b8f4ce27d5945ec27252ea6"
+          "sha256": "3a725bd317a4fefe4431f7ddb99c8b4540b7d733070fa0eae57898655ce69437"
         },
         {
           "path": "packages/engine/src/agent-api/compiler/renderer.ts",
-          "sha256": "adf778ee283214748b9bc61a0ece9e93562dec2871d9d4b3e45beb8ff006f5dd"
+          "sha256": "599e7b71d831f5ea44ffba1ca54f8782989b4d4d8e9679daaedcfc36e12ebe3f"
         },
         {
           "path": "packages/engine/src/agent-api/compiler/compileScene.ts",
-          "sha256": "e68a1446ef1c1eb07a5d1a7fe8ae909d9e3d5b56092f627d0e3661ef2753d220"
+          "sha256": "79032b08c0a81681147a81183c9064b5dda0bcd4ecdb7135f7a87c4677d42a5b"
         },
         {
           "path": "packages/engine/src/production-runtime/TypedGLBActor.ts",
@@ -2546,7 +2546,7 @@
       },
       "source": {
         "path": "apps/showcase-aura-fc-3d/src/main.ts",
-        "sha256": "f3f59302a51e182a4ba168792adbc507e07cad1d43a75a43b33800997a838eed"
+        "sha256": "d854bbb4a701e5b9301d394c84beda7e54c092aae251fa640eb4eb78268fdace"
       },
       "sourceDependencies": [
         {
@@ -2628,7 +2628,7 @@
       },
       "source": {
         "path": "apps/showcase-aura-hoops-3d/src/main.ts",
-        "sha256": "6482b6e0afd3ddabdb935b7e9d2f850f595d963dd64ccb6df33df569adc46f32"
+        "sha256": "dbb547859df0d5ae2e5600e39f8d596adae277db382abf4246df806b6a6bd1a0"
       },
       "sourceDependencies": [
         {
@@ -2703,7 +2703,7 @@
       "sourceDependencies": [
         {
           "path": "apps/showcase-cross-hop/src/game/core.ts",
-          "sha256": "140b8de808dc64137e430fb51e5ba928a03c9741f242ca6bf6ec425cf39aec36"
+          "sha256": "e47060517a425b294f8387ea8b16ef70fcdd6f79d9b3e400be91f6acaa4481ed"
         },
         {
           "path": "apps/showcase-cross-hop/src/game/world.ts",
@@ -2788,7 +2788,7 @@
       },
       "source": {
         "path": "apps/showcase-pips-big-leap/src/main.ts",
-        "sha256": "6c6bf5be867fdfd32548dec84536e3f7f2d7692b13d4ed241b9bd54d1ee1b730"
+        "sha256": "662aa424c9ae1f1cd711f24dda22ef925db391b680d947268f2c913965f4b4f2"
       },
       "sourceDependencies": [
         {
@@ -2990,7 +2990,7 @@
       },
       "source": {
         "path": "apps/showcase-dot-dash-3d/src/main.ts",
-        "sha256": "55b841c2af46d77a3de638a050a9c41ab46b42236246e01622bad2d6dcf8b346"
+        "sha256": "2165486686882e597d9a3f90fa248fc546b743de79b2ab51dcb58c3877b41ccd"
       },
       "sourceDependencies": [
         {
@@ -3089,7 +3089,7 @@
       },
       "source": {
         "path": "apps/showcase-bunker-zero/src/main.ts",
-        "sha256": "b81f4c4c9d89c5ccc99e7cfa4b1d8542eb959aa82cbd3ae05ab621ede4b11079"
+        "sha256": "95ef0d91b18ca3dc5fe7be82c764cf84aef25eb55fc51d80b631c99eec3dfddc"
       },
       "sourceDependencies": [
         {
@@ -3189,7 +3189,7 @@
       },
       "source": {
         "path": "apps/showcase-aura-links-3d/src/main.ts",
-        "sha256": "5bc840ef7e91d0ed472c498c22b1fd7e10676a076f072637ce61b5a30bc77a33"
+        "sha256": "622a5ee612145e281cb5d109f20a7961e91ac61197c8b8975046b916f02dcaf0"
       },
       "sourceDependencies": [
         {
@@ -3423,7 +3423,7 @@
       },
       "source": {
         "path": "apps/showcase-iron-crown/src/main.ts",
-        "sha256": "a2b6faf0e7f47add779b7ad2a047f5d7c98bbadbad742d0432c3e3c88ffe30c3"
+        "sha256": "5b76a2a3e794f4f419f1c766190df7a4031d30b445010d7357d10227e75ee480"
       },
       "sourceDependencies": [
         {
@@ -6134,7 +6134,7 @@
       },
       "source": {
         "path": "apps/showcase-aura-diamond-3d/src/main.ts",
-        "sha256": "2ca96b554976d894a613c2ef2e395d180fb8eba63d700002ace7856027a4b979"
+        "sha256": "b5dc5ad2a66e62a5aeae218c302c4c0e20b7663745627357f219e5b886c2f108"
       },
       "sourceDependencies": [
         {
@@ -7093,7 +7093,7 @@
       },
       "source": {
         "path": "apps/showcase-tidebound/src/main.ts",
-        "sha256": "1169280b29ba324a19c1e0f5bb4242d67a75273fc98c6c3c61790e2f72987f69"
+        "sha256": "6ea7a67aa6526d8806aa13bc79e732d250ef260d0dcf85cc85106dd33c3083c8"
       },
       "sourceDependencies": [
         {

@@ -483,3 +483,20 @@ Rendered checks (64x64 frames, software WebGL2 and software WebGPU, values from 
 The software WebGPU adapter renders a `#000000` scene background as 6, 6, 6 before any post pass runs (measured on
 a frame with no chain). That is an existing difference in the base frame, not in these passes, and it is why the
 WebGPU values of the dark side of a test differ from the WebGL2 ones by a few units.
+
+## SSR per-pixel material roughness and WebGPU TAA (6.1 source)
+
+- **SSR per-pixel material guides:** built-in lit forward draws write per-pixel view normal, F0, metalness and roughness
+  to two forward guide attachments (`a3d.ssrMaterialGuides`), consumed by both GLSL (`ssr.glsl.ts`) and WGSL (`ssr.wgsl.ts`)
+  SSR shaders on single-sample and 4x MSAA targets (full reflection up to roughness 0.35, fading to 0 at 0.5). Custom
+  materials can write the same guides by including `#include <a3d_ssr>` (`a3dWriteSsrMaterial` in GLSL/WGSL, or
+  `a3dWriteSsrMaterialPbr` in WGSL; see [glsl-chunks.md](glsl-chunks.md)). When a frame has no material guides
+  (deferred frames, splats, scalar volumes, or unguided custom-only scenes), S3 falls back to the frame-wide roughness
+  hint and records `POST_SSR_MATERIAL_INPUTS_UNAVAILABLE` in `app.diagnostics().post.skipped`.
+- **WebGPU TAA:** native WebGPU temporal resolve (`validateWebGPUTemporalInputs`, `webgpuTaaResolveUniforms`,
+  `WEBGPU_TAA_V2_RESOLVE_FRAGMENT`) runs for eligible single-sample frames (`webgpuTaaEligible`: `sampleCount === 1`,
+  `execution !== "cpu-deterministic"`, live non-aliasing velocity/history/depth targets). Multisampled frames and
+  `cpu-deterministic` frames remain ineligible on WebGPU and report `"taa"` in `webgpuDepthStagesMissing`.
+- **Verification boundary:** unit and mock/software tests cover these paths
+  (`tests/unit/rendering/native-webgpu-ssr.test.ts`, `ssr-material-guides.test.ts`, `custom-ssr-guides-wgsl.test.ts`,
+  `native-webgpu-taa-root.test.ts`); real-GPU hardware qualification remains open until the 6.1 candidate passes.

@@ -19,7 +19,13 @@ import {
   DEG2RAD,
   RAD2DEG,
   MathUtils,
+  ceilPowerOfTwo,
+  floorPowerOfTwo,
+  generateUUID,
   getNormalizationScale,
+  randFloat,
+  randFloatSpread,
+  randInt,
   setQuaternionFromProperEuler,
   Cylindrical as ImmutableCylindrical,
   Line3 as ImmutableLine3,
@@ -194,6 +200,111 @@ describe("MathUtils additions", () => {
       expect(() => MathUtils.normalize(0.5, [] as never)).toThrow(TypeError);
       expect(() => MathUtils.denormalize(5, new BigInt64Array(1) as never)).toThrow(TypeError);
       expect(() => MathUtils.normalize(0.5, new DataView(new ArrayBuffer(4)) as never)).toThrow(/typed array/);
+    });
+  });
+
+  describe("R187-746 power-of-two, UUID, and random helpers", () => {
+    it("ceilPowerOfTwo and floorPowerOfTwo handle powers, fractions, and degenerate inputs", () => {
+      expect(MathUtils.ceilPowerOfTwo).toBe(ceilPowerOfTwo);
+      expect(MathUtils.floorPowerOfTwo).toBe(floorPowerOfTwo);
+
+      for (const p of [1, 2, 4, 16, 1024]) {
+        expect(ceilPowerOfTwo(p)).toBe(p);
+        expect(floorPowerOfTwo(p)).toBe(p);
+      }
+      expect(ceilPowerOfTwo(3)).toBe(4);
+      expect(ceilPowerOfTwo(5)).toBe(8);
+      expect(ceilPowerOfTwo(17)).toBe(32);
+      expect(ceilPowerOfTwo(0.3)).toBe(0.5);
+      expect(ceilPowerOfTwo(0.6)).toBe(1);
+
+      expect(floorPowerOfTwo(3)).toBe(2);
+      expect(floorPowerOfTwo(7)).toBe(4);
+      expect(floorPowerOfTwo(19)).toBe(16);
+      expect(floorPowerOfTwo(0.75)).toBe(0.5);
+      expect(floorPowerOfTwo(1.9)).toBe(1);
+
+      // Degenerate inputs match three.js Math.pow(2, ceil/floor(log(v)/LN2)) semantics.
+      expect(ceilPowerOfTwo(0)).toBe(0);
+      expect(floorPowerOfTwo(0)).toBe(0);
+      expect(ceilPowerOfTwo(-4)).toBeNaN();
+      expect(floorPowerOfTwo(-4)).toBeNaN();
+      expect(ceilPowerOfTwo(Number.NaN)).toBeNaN();
+      expect(floorPowerOfTwo(Number.NaN)).toBeNaN();
+      expect(ceilPowerOfTwo(Number.POSITIVE_INFINITY)).toBe(Number.POSITIVE_INFINITY);
+      expect(floorPowerOfTwo(Number.POSITIVE_INFINITY)).toBe(Number.POSITIVE_INFINITY);
+    });
+
+    it("generateUUID produces unique lowercase RFC4122 v4 identifiers and sets version/variant bits", () => {
+      expect(MathUtils.generateUUID).toBe(generateUUID);
+      const pattern = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+      const seen = new Set<string>();
+      for (let i = 0; i < 256; i += 1) {
+        const id = generateUUID();
+        expect(id).toMatch(pattern);
+        seen.add(id);
+      }
+      expect(seen.size).toBe(256);
+
+      vi.spyOn(Math, "random").mockReturnValue(0);
+      expect(generateUUID()).toBe("00000000-0000-4000-8000-000000000000");
+      vi.spyOn(Math, "random").mockReturnValue(0.9999999999999999);
+      const high = generateUUID();
+      expect(high).toMatch(pattern);
+    });
+
+    it("randInt returns inclusive integers across positive, negative, and degenerate equal bounds", () => {
+      expect(MathUtils.randInt).toBe(randInt);
+      for (const [low, high] of [[0, 10], [-5, -2], [-3, 3], [7, 7]] as const) {
+        for (let i = 0; i < 64; i += 1) {
+          const v = randInt(low, high);
+          expect(Number.isInteger(v)).toBe(true);
+          expect(v).toBeGreaterThanOrEqual(low);
+          expect(v).toBeLessThanOrEqual(high);
+        }
+      }
+      vi.spyOn(Math, "random").mockReturnValueOnce(0).mockReturnValueOnce(1 - 1e-12);
+      expect(randInt(-4, 6)).toBe(-4);
+      expect(randInt(-4, 6)).toBe(6);
+      expect(randInt(Number.NaN, 5)).toBeNaN();
+    });
+
+    it("randFloat stays within bounds for normal, negative, inverted, and degenerate inputs", () => {
+      expect(MathUtils.randFloat).toBe(randFloat);
+      for (let i = 0; i < 64; i += 1) {
+        const pos = randFloat(2.5, 5.5);
+        expect(pos).toBeGreaterThanOrEqual(2.5);
+        expect(pos).toBeLessThan(5.5);
+        const neg = randFloat(-10, -2.5);
+        expect(neg).toBeGreaterThanOrEqual(-10);
+        expect(neg).toBeLessThan(-2.5);
+        const inv = randFloat(5, 1);
+        expect(inv).toBeGreaterThan(1);
+        expect(inv).toBeLessThanOrEqual(5);
+      }
+      expect(randFloat(3.5, 3.5)).toBe(3.5);
+      vi.spyOn(Math, "random").mockReturnValueOnce(0).mockReturnValueOnce(0.5);
+      expect(randFloat(-2, 6)).toBe(-2);
+      expect(randFloat(-2, 6)).toBe(2);
+      expect(randFloat(0, Number.NaN)).toBeNaN();
+    });
+
+    it("randFloatSpread stays within [-|range|/2, |range|/2] and handles zero and negative ranges", () => {
+      expect(MathUtils.randFloatSpread).toBe(randFloatSpread);
+      expect(Math.abs(randFloatSpread(0))).toBe(0);
+      for (const range of [4, -4, 0.25]) {
+        const half = Math.abs(range) / 2;
+        for (let i = 0; i < 64; i += 1) {
+          const v = randFloatSpread(range);
+          expect(v).toBeGreaterThanOrEqual(-half);
+          expect(v).toBeLessThanOrEqual(half);
+        }
+      }
+      vi.spyOn(Math, "random").mockReturnValueOnce(0).mockReturnValueOnce(0.5).mockReturnValueOnce(1 - 1e-12);
+      expect(randFloatSpread(10)).toBe(5);
+      expect(randFloatSpread(10)).toBe(0);
+      expect(randFloatSpread(10)).toBeCloseTo(-5, 10);
+      expect(randFloatSpread(Number.NaN)).toBeNaN();
     });
   });
 });

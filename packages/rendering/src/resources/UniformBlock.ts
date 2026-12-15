@@ -310,11 +310,26 @@ export class FrameUniforms implements FrameUniformsLike {
   public readonly block: UniformBlock;
   /** Render-target pixels for `u_resolutionFarTime.xy`; caller sets per view. */
   public viewport: { width: number; height: number } = { width: 0, height: 0 };
+  private readonly viewFloatOffset: number;
+  private readonly projectionFloatOffset: number;
+  private readonly viewProjectionFloatOffset: number;
+  private readonly prevViewProjectionFloatOffset: number;
+  private readonly cameraPositionNearFloatOffset: number;
+  private readonly resolutionFarTimeFloatOffset: number;
+  private readonly exposureFlagsFloatOffset: number;
 
   constructor(device: RenderDevice, options: { readonly binding?: number } = {}) {
     this.block = new UniformBlock(device, "AuraFrame", AURA_FRAME_BLOCK, {
       binding: options.binding ?? AURA_FRAME_BINDING
     });
+    const offsets = this.block.layout.offsets;
+    this.viewFloatOffset = (offsets.get("u_view") ?? 0) >> 2;
+    this.projectionFloatOffset = (offsets.get("u_projection") ?? 64) >> 2;
+    this.viewProjectionFloatOffset = (offsets.get("u_viewProjection") ?? 128) >> 2;
+    this.prevViewProjectionFloatOffset = (offsets.get("u_prevViewProjection") ?? 192) >> 2;
+    this.cameraPositionNearFloatOffset = (offsets.get("u_cameraPositionNear") ?? 256) >> 2;
+    this.resolutionFarTimeFloatOffset = (offsets.get("u_resolutionFarTime") ?? 272) >> 2;
+    this.exposureFlagsFloatOffset = (offsets.get("u_exposureFlags") ?? 288) >> 2;
   }
 
   get buffer(): RenderBuffer | null {
@@ -330,15 +345,55 @@ export class FrameUniforms implements FrameUniformsLike {
     return uniformBlockGlsl("AuraFrame", AURA_FRAME_BLOCK);
   }
 
+  private writeMat4Direct(name: string, floatOffset: number, values: ArrayLike<number>): void {
+    if (!values || values.length !== 16) {
+      this.block.set(name, values as ShaderDataValue);
+      return;
+    }
+    const data = this.block.data;
+    for (let i = 0; i < 16; i += 1) {
+      const value = values[i]!;
+      if (typeof value !== "number") {
+        this.block.set(name, values as ShaderDataValue);
+        return;
+      }
+      data[floatOffset + i] = value;
+      if (!Number.isFinite(data[floatOffset + i]!)) {
+        this.block.set(name, values as ShaderDataValue);
+        return;
+      }
+    }
+  }
+
+  private writeVec4Direct(name: string, floatOffset: number, x: number, y: number, z: number, w: number): void {
+    const data = this.block.data;
+    data[floatOffset] = x;
+    data[floatOffset + 1] = y;
+    data[floatOffset + 2] = z;
+    data[floatOffset + 3] = w;
+    if (
+      !Number.isFinite(data[floatOffset]!) ||
+      !Number.isFinite(data[floatOffset + 1]!) ||
+      !Number.isFinite(data[floatOffset + 2]!) ||
+      !Number.isFinite(data[floatOffset + 3]!)
+    ) {
+      this.block.set(name, [x, y, z, w]);
+    }
+  }
+
   update(camera: FrameCamera, timeSeconds: number, exposure: number, flags: number): void {
-    this.block.set("u_view", camera.viewMatrix);
-    this.block.set("u_projection", camera.projectionMatrix);
-    this.block.set("u_viewProjection", camera.viewProjectionMatrix);
-    this.block.set("u_prevViewProjection", camera.previousViewProjectionMatrix ?? camera.viewProjectionMatrix);
-    this.block.set("u_cameraPositionNear", [camera.position[0], camera.position[1], camera.position[2], camera.near]);
-    this.block.set("u_resolutionFarTime", [this.viewport.width, this.viewport.height, camera.far, timeSeconds]);
+    if (this.block.buffer.disposed) {
+      this.block.set("u_view", camera.viewMatrix);
+      return;
+    }
+    this.writeMat4Direct("u_view", this.viewFloatOffset, camera.viewMatrix);
+    this.writeMat4Direct("u_projection", this.projectionFloatOffset, camera.projectionMatrix);
+    this.writeMat4Direct("u_viewProjection", this.viewProjectionFloatOffset, camera.viewProjectionMatrix);
+    this.writeMat4Direct("u_prevViewProjection", this.prevViewProjectionFloatOffset, camera.previousViewProjectionMatrix ?? camera.viewProjectionMatrix);
+    this.writeVec4Direct("u_cameraPositionNear", this.cameraPositionNearFloatOffset, camera.position[0], camera.position[1], camera.position[2], camera.near);
+    this.writeVec4Direct("u_resolutionFarTime", this.resolutionFarTimeFloatOffset, this.viewport.width, this.viewport.height, camera.far, timeSeconds);
     const orthoBit = camera.projection === "orthographic" ? 1 : 0;
-    this.block.set("u_exposureFlags", [exposure, flags | orthoBit, 0, 0]);
+    this.writeVec4Direct("u_exposureFlags", this.exposureFlagsFloatOffset, exposure, flags | orthoBit, 0, 0);
     this.block.upload();
   }
 

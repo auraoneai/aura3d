@@ -77,6 +77,7 @@ import { isTrustedQrFlags, type QrFlags } from "./contracts/core";
 import { PRD02_IBL_FEATURE, type EnvironmentProbe } from "./contracts/environment";
 import { packA3DEnvironmentUniforms } from "./environment/EnvUniforms";
 import { dfgLutBinding, dfgLutTexture } from "./program/DFGLut";
+import { markImmutableProgramFeatures } from "./program/ProgramCache";
 import { PRD02_ITEM_PROBE_BINDINGS, PRD02_ITEM_IRRADIANCE_BINDINGS, PRD02_LOCAL_PROBE_FEATURE, PRD02_IRRADIANCE_VOLUME_FEATURE, prd02ItemProbeBindings, prd02ItemIrradianceBindings } from "./probes/ProbeBoxProjection";
 import { ADVANCED_LIGHTING_BINDING, advancedLightingFeatures, advancedLightingItemBinding } from "./lighting/AdvancedLightingBindings";
 import { specializeForwardLights } from "./lighting/ForwardLightModulation";
@@ -87,6 +88,61 @@ import { createClippingBinding, createClippingUniforms, type ClippingBinding, ty
 import { batchMembersFor, expandLogicalBatchItems, hasCombinedDrawIntent, isEngineBatchInstanceItem, isEnginePackedBatchItem, packedLoopCandidate, packedLoopMemberFor } from "./batching/BatchMembers";
 import { createClippedScreenSpaceLineShader, LINE_CLIP_INVERSE_TRANSFORM } from "./forward/ScreenSpaceLineClipping";
 import { certifiedDefaultScreenLineSource, isUnmodifiedDefaultShaderLibrary } from "./renderer/TrustedShaderLibrary";
+
+const LEAN_DEFAULT_SHADER_LIBRARIES = Symbol.for("@aura3d/rendering/lean-default-shader-libraries/v1");
+const STATIC_INSTANCE_TRANSFORMS = Symbol.for("aura3d.staticInstanceTransforms");
+
+function isTrustedDefaultShaderLibrary(library: ShaderLibrary): boolean {
+  if (isUnmodifiedDefaultShaderLibrary(library)) return true;
+  const map = (globalThis as Record<symbol, WeakMap<ShaderLibrary, number> | undefined>)[LEAN_DEFAULT_SHADER_LIBRARIES];
+  return map?.get(library) === library.getRevision();
+}
+
+function isStaticInstanceTransforms(source: Float32Array | readonly number[]): source is Float32Array {
+  return source instanceof Float32Array
+    && (source as Float32Array & { readonly [STATIC_INSTANCE_TRANSFORMS]?: boolean })[STATIC_INSTANCE_TRANSFORMS] === true;
+}
+
+function isSoftwareGpuRenderer(device: RenderDevice): boolean {
+  const renderer = device.info?.renderer ?? "";
+  return /swiftshader|llvmpipe|software|angle.*subzero|microsoft basic render/i.test(renderer);
+}
+
+const validatedStaticInstanceTransforms = new WeakSet<Float32Array>();
+
+interface StaticCullStateEntry {
+  readonly usesGeometryMatrix: boolean;
+  readonly model: Float32Array;
+  readonly geometry: Float32Array | null;
+  readonly result: boolean;
+}
+const staticInstanceCullStateCache = new WeakMap<Float32Array, StaticCullStateEntry>();
+
+interface StaticFrustumCullCacheEntry {
+  readonly viewProjection: Float32Array;
+  readonly model: Float32Array | null;
+  readonly minX: number; readonly minY: number; readonly minZ: number;
+  readonly maxX: number; readonly maxY: number; readonly maxZ: number;
+  readonly colors: Float32Array | undefined;
+  readonly result: InstanceFrustumCullResult | null;
+}
+const staticFrustumCullCache = new WeakMap<Float32Array, StaticFrustumCullCacheEntry>();
+
+interface StaticSlotUploadCacheEntry {
+  readonly source: Float32Array;
+  readonly colors: Float32Array | undefined;
+  readonly count: number;
+  readonly bufferVersion: number;
+  readonly deviceGeneration: number | undefined;
+}
+const staticSlotUploadCache = new WeakMap<InstanceBufferLike, StaticSlotUploadCacheEntry>();
+
+function sameMat4Array(a: Float32Array, b: ArrayLike<number>): boolean {
+  for (let i = 0; i < 16; i += 1) {
+    if (a[i] !== b[i]) return false;
+  }
+  return true;
+}
 import { trustedShaderVariantOptions } from "./renderer/TrustedShaderVariants";
 import { NativePointQuadArena, type NativePointQuadDevice } from "./webgpu/NativePointQuads";
 import type { WebGPUNativePointViewport } from "./WebGPUDevice";
@@ -102,6 +158,8 @@ import { prd07WetnessState } from "./atmosphere/shaders/wetness.glsl";
 
 // PR 0b-2 re-imports for moved carve-out modules (CONTRACTS.md §3.3).
 import { SkinningPaletteUploadManager, applyGpuMorphUniforms, resolveRenderGeometry } from "./forward/Deform.js";
+import { skinningPaletteCache } from "./lanes/prd06.js";
+import { paletteKeyOf } from "./SkinningUniforms.js";
 import { resolveContactShadowMask, type ContactShadowMaskScope } from "./forward/contactShadowMaskStore.js";
 import { FORWARD_DIRECT_LIGHT_CAPACITY, applyClusteredLightingUniforms, applyForwardLocalShadowUniforms, applyForwardShadowMapUniforms, resolveForwardClusteredLighting, selectForwardShadowMap, DEFAULT_FORWARD_SHADOW_FILTER_KERNEL, packForwardShadowPcfSamples, prd02ShadowStrengthDefault } from "./forward/Lighting.js";
 import { applyShadowPcfTapTier } from "./shadows/ShadowFilterTier";
@@ -1379,7 +1437,12 @@ export class ForwardPass extends BaseRenderPass {
   // `shaderCaches`) and die with the device.
   private static readonly pipelineCaches = new WeakMap<RenderDevice, Map<string, RenderPipeline>>();
   private static readonly pointArenas = new WeakMap<NativePointQuadDevice, { readonly arena: NativePointQuadArena; failure?: unknown }>();
-  private static readonly uniformPacketPools = new WeakMap<RenderDevice, { free: Map<string, UniformValue>[]; used: Map<string, UniformValue>[] }>();
+  private static readonly uniformPacketPools = new WeakMap<RenderDevice, {
+    free: Map<string, UniformValue>[];
+    used: Map<string, UniformValue>[];
+    normalFree: Float32Array[];
+    normalUsed: Float32Array[];
+  }>();
   // SI-3: one owner-keyed slot allocator per device, shared by every ForwardPass (opaque pass, interleaved
   // transparent segments, mirror/probe views), so an instanced item keeps its buffer across passes and frames.
   private static readonly instanceSlotAllocators = new WeakMap<RenderDevice, InstanceSlotAllocator<InstanceBufferLike>>();
@@ -1420,7 +1483,7 @@ export class ForwardPass extends BaseRenderPass {
     const weighted = this.options.weightedTransparency;
     const flags = rendererQrFlags(device);
     if (!weighted || !qrCoreGeneratorOn(flags) || !forwardDrawReplaySafe(this.options.items, flags)
-      || !isUnmodifiedDefaultShaderLibrary(this.shaderLibrary)) return false;
+      || !isTrustedDefaultShaderLibrary(this.shaderLibrary)) return false;
     try {
       for (const item of this.options.items) {
         const material = item.material;
@@ -1729,7 +1792,6 @@ export class ForwardPass extends BaseRenderPass {
     this.replayMemo = undefined;
     this.allDrawsSoFarCallbackFree = false;
     this.passLightsStable = false;
-    if (!preflight) this.skinningPaletteUploads.beginFrame();
     this.frameWidth = context.width;
     this.frameHeight = context.height;
     this.spriteFrameCamera = undefined;
@@ -1750,8 +1812,22 @@ export class ForwardPass extends BaseRenderPass {
         if ("viewport" in auraFrame) {
           (auraFrame as { viewport: { width: number; height: number } }).viewport = { width: context.width, height: context.height };
         }
-        this.spriteFrameCamera = this.snapshotSpriteCamera();
-        const { view, projection, viewProjection } = this.spriteFrameCamera;
+        let hasSprites = false;
+        for (const item of this.options.items) {
+          if (item.material?.getParameter("u_spriteMode") === 1) {
+            hasSprites = true;
+            break;
+          }
+        }
+        const view = hasSprites
+          ? (this.spriteFrameCamera = this.snapshotSpriteCamera()).view
+          : toMat4Uniform(this.options.cameraViewMatrix ?? identityMatrix(), "cameraViewMatrix");
+        const projection = this.spriteFrameCamera
+          ? this.spriteFrameCamera.projection
+          : toMat4Uniform(this.options.auraFrameCamera?.projectionMatrix ?? identityMatrix(), "auraFrameCamera.projectionMatrix");
+        const viewProjection = this.spriteFrameCamera
+          ? this.spriteFrameCamera.viewProjection
+          : toMat4Uniform(this.options.cameraViewProjectionMatrix ?? identityMatrix(), "cameraViewProjectionMatrix");
         auraFrame.update(
           {
             viewMatrix: view,
@@ -1811,7 +1887,7 @@ export class ForwardPass extends BaseRenderPass {
         && !(this.options.photometricFrame && this.shadedLights().some((light) => light.photometricProfile !== undefined))
         && !this.options.projectedSpotFrame
         && !this.options.globalClipping && !this.options.materialClippingFor && !this.options.disableCombinedDraw
-        && !resolveContactShadowMask(this.contactMaskScope) && isUnmodifiedDefaultShaderLibrary(this.shaderLibrary)
+        && !resolveContactShadowMask(this.contactMaskScope) && isTrustedDefaultShaderLibrary(this.shaderLibrary)
         && forwardDrawProvidersSafe(flags, true);
       // WebGPU records this item loop into one command encoder (see RenderDevice.beginDrawBatch); WebGL2 has no window.
       context.device.beginDrawBatch?.();
@@ -1869,7 +1945,7 @@ export class ForwardPass extends BaseRenderPass {
         || RenderPipeline.prototype.createDrawCommand !== staticPairPipelineCommand
         || ShaderModule.prototype.compile !== staticPairShaderCompile || ShaderModule.prototype.peek !== staticPairShaderPeek
         || !isTrustedQrFlags(flags) || hasPotentiallyActiveFrameContributors(flags)
-        || !forwardDrawProvidersSafe(flags) || !isUnmodifiedDefaultShaderLibrary(this.shaderLibrary)
+        || !forwardDrawProvidersSafe(flags) || !isTrustedDefaultShaderLibrary(this.shaderLibrary)
         || this.options.globalClipping || this.options.materialClippingFor || this.options.disableCombinedDraw
         || this.options.nativeDepthCoverage || this.options.shadowMap || this.options.photometricFrame || this.options.projectedSpotFrame
         || (device.getDepthConvention?.()?.mode ?? "standard") !== "standard"
@@ -1983,7 +2059,7 @@ export class ForwardPass extends BaseRenderPass {
     const flags = rendererQrFlags(device);
     if (!combinedWebGLDevice(device) || !qrCoreGeneratorOn(flags) || !flags.on("A3D_PARITY_BATCHING")
       || !flags.on("A3D_QR_TIERS_BATCHING") || this.options.globalClipping || this.options.materialClippingFor || this.options.disableCombinedDraw
-      || resolveContactShadowMask(this.contactMaskScope) || !isUnmodifiedDefaultShaderLibrary(this.shaderLibrary)
+      || resolveContactShadowMask(this.contactMaskScope) || !isTrustedDefaultShaderLibrary(this.shaderLibrary)
       || !forwardDrawProvidersSafe(flags, true) || !items.every((item) => forwardBuiltinParticipantSafeMemo(item, this.passReplayMemo))
       || items.some((item) => item.material && materialInstanceColorTarget(item.material) === "emissive")) return false;
     if (items[0]?.material && [PBRMaterial.prototype, InstancedPBRMaterial.prototype].includes(Object.getPrototypeOf(items[0].material))) {
@@ -2215,10 +2291,11 @@ export class ForwardPass extends BaseRenderPass {
       throw new RenderDeviceError("Shader graph storage resources require WebGPU", "GRAPH_STORAGE_BACKEND_UNSUPPORTED", { material: baseMaterial.name });
     }
     validateGraphGeometry(baseMaterial, item, device);
-    const graphReceiver = baseMaterial instanceof PortableShaderMaterial && baseMaterial.graphLightingModel !== undefined;
+    const graphLightingMode = graphLightingModeOf(baseMaterial);
+    const graphReceiver = graphLightingMode !== undefined;
     const graphContactIndex = graphReceiver ? contactShadowLightIndex(this.contactMaskScope, item, this.shadedLights()) : -1;
     graphDrawShaderKey(baseMaterial, item, device, this.options.shadowMap, this.shadedLights(), this.options.environmentLighting, this.contactMaskScope);
-    if (baseMaterial instanceof PortableShaderMaterial && baseMaterial.graphLightingModel === "metallic-roughness"
+    if (graphLightingMode === "metallic-roughness"
         && this.shadedLights().some((light) => light.kind === "rect-area")) {
       throw new RenderDeviceError("Physical shader graphs do not yet support rectangular area lights", "GRAPH_RECT_LIGHT_UNSUPPORTED", { material: baseMaterial.name });
     }
@@ -2353,7 +2430,7 @@ export class ForwardPass extends BaseRenderPass {
     }
     // Large instanced draws: submit only the instances whose bounding sphere meets this pass's view frustum.
     // Compaction changes the original instance indices used by TSL and the shadow pass.
-    const culled = shader.reflection.uniforms.has("u_a3dInstanceBase") ? null : this.cullInstancesToView(item, baseMaterial);
+    const culled = shader.reflection.uniforms.has("u_a3dInstanceBase") ? null : this.cullInstancesToView(item, baseMaterial, device);
     if (culled !== null) {
       if (culled.count === 0) return;
       item = { ...item, instanceTransforms: culled.transforms, ...(item.instanceCount !== undefined ? { instanceCount: culled.count } : {}), ...(culled.colors ? { instanceColors: culled.colors } : {}) };
@@ -2456,7 +2533,7 @@ export class ForwardPass extends BaseRenderPass {
     }
     // Keep structured values out of the legacy packet and carry them separately
     // until an explicitly capable WebGPU portable submission is selected.
-    const portableUniforms = new Map<string, RecursiveUniformValue>();
+    let portableUniforms: Map<string, RecursiveUniformValue> | undefined;
     if (!generated) for (const [name, value] of binding.uniforms) {
       const descriptor = baseMaterial instanceof PortableShaderMaterial
         ? baseMaterial.uniformSchema.find((uniform) => uniform.name === name) : undefined;
@@ -2467,7 +2544,7 @@ export class ForwardPass extends BaseRenderPass {
         if (!descriptor || device.kind !== "webgpu" || !device.drawPortable) {
           throw new RenderDeviceError("Structured material uniforms require portable WebGPU submission", "PORTABLE_UNIFORM_BACKEND_UNSUPPORTED", { material: baseMaterial.name, uniform: name });
         }
-        portableUniforms.set(name, value);
+        (portableUniforms ??= new Map<string, RecursiveUniformValue>()).set(name, value);
       } else uniforms.set(name, value);
     }
     if (combined && (baseMaterial instanceof PBRMaterial || baseMaterial instanceof InstancedPBRMaterial)) {
@@ -2614,10 +2691,12 @@ export class ForwardPass extends BaseRenderPass {
       uniforms.set("u_a3dTransparencyInputPremultiplied", 0);
     }
     if (!rawStages) applyTransformUniforms(item, shader, uniforms, this.options.cameraViewProjectionMatrix,
-      baseMaterial instanceof PortableShaderMaterial && baseMaterial.graphMaterial);
+      baseMaterial instanceof PortableShaderMaterial && baseMaterial.graphMaterial,
+      () => this.acquireNormalMatrix(device));
     else if (baseMaterial instanceof PortableShaderMaterial && baseMaterial.sources.wgsl?.rawTransforms?.length) {
       const transforms = new Map<string, UniformValue>();
-      applyTransformUniforms(item, shader, transforms, this.options.cameraViewProjectionMatrix, true);
+      applyTransformUniforms(item, shader, transforms, this.options.cameraViewProjectionMatrix, true,
+        () => this.acquireNormalMatrix(device));
       for (const name of baseMaterial.sources.wgsl.rawTransforms) {
         const matrix = transforms.get(name);
         if (matrix !== undefined) uniforms.set(name, matrix);
@@ -2687,6 +2766,9 @@ export class ForwardPass extends BaseRenderPass {
       bindShaderFeatureUniforms(this.lastProgramFeatures.features, rendererQrFlags(device), item,
         (name, value) => uniforms.set(name, value), this.options.frameContext,
         selective?.enabled && selective.valid ? (feature) => { if (!stockSelectiveFeature(feature)) invalidateSelectiveBloomFrame(selective, "shader-feature"); } : undefined);
+      if (item.skinning) {
+        skinningPaletteCache?.prime(paletteKeyOf(item.skinning) ?? item.skinning, device);
+      }
       // The post-opaque froxel pass owns these media exactly once. Retain
       // the same generated program and uniform layout for transparent draws.
       if (opaqueBoard && uniforms.has("u_fogMode")) {
@@ -2747,7 +2829,7 @@ export class ForwardPass extends BaseRenderPass {
           : !nativePoint && generated && safeFeatures && packedLoopMemberFor(item) && geometry === item.geometry &&
           [UnlitMaterial.prototype, PBRMaterial.prototype, TexturedPBRMaterial.prototype,
             InstancedUnlitMaterial.prototype, InstancedPBRMaterial.prototype].includes(Object.getPrototypeOf(baseMaterial)) &&
-          isUnmodifiedDefaultShaderLibrary(this.shaderLibrary) ? packedLoopCandidate(device, item) : undefined;
+          isTrustedDefaultShaderLibrary(this.shaderLibrary) ? packedLoopCandidate(device, item) : undefined;
         const usePacked = candidate && drawRange.start === candidate.sourceRange.start && drawRange.count === candidate.sourceRange.count;
         if (combined && !usePacked) return false;
         let submittedGeometry = usePacked ? candidate.packedGeometry : geometry;
@@ -2973,7 +3055,7 @@ export class ForwardPass extends BaseRenderPass {
             flushMultiDrawQueue(device);
             groups.forEach((group, index) => group.bind(device, index));
           }
-          if (portableUniforms.size) {
+          if (portableUniforms && portableUniforms.size) {
             if (device.kind !== "webgpu" || !device.drawPortable) {
               throw new RenderDeviceError("Portable uniform submission is unavailable", "PORTABLE_UNIFORM_BACKEND_UNSUPPORTED", { material: baseMaterial.name });
             }
@@ -3054,7 +3136,7 @@ export class ForwardPass extends BaseRenderPass {
    * and only for plain meshes: skinned/morphed/custom-attribute items, custom shader materials (vertex displacement) and items that opt out
    * with `frustumCulled: false` always draw every instance.
    */
-  private cullInstancesToView(item: RenderItem, baseMaterial: Material): InstanceFrustumCullResult | null {
+  private cullInstancesToView(item: RenderItem, baseMaterial: Material, device: RenderDevice): InstanceFrustumCullResult | null {
     const transforms = item.instanceTransforms;
     const viewProjection = this.options.cameraViewProjectionMatrix;
     if (!(transforms instanceof Float32Array) || viewProjection === undefined || viewProjection.length < 16 || hasInstanceVertexStreams(item.geometry)) return null;
@@ -3063,7 +3145,54 @@ export class ForwardPass extends BaseRenderPass {
     const colors = item.instanceColors;
     if (colors !== undefined && !(colors instanceof Float32Array)) return null;
     const typedColors = colors instanceof Float32Array ? colors : undefined;
-    return cullInstancesToFrustum({ viewProjection, modelMatrix: item.modelMatrix, bounds: displacementBounds(item.geometry.bounds, item.material), transforms, ...(typedColors ? { colors: typedColors } : {}) });
+    const isStatic = isStaticInstanceTransforms(transforms);
+    const count = transforms.length / 16;
+    // Static instance batches on hardware GPUs upload once into a persistent VBO and let
+    // the GPU clip off-screen instances, avoiding O(N) CPU compaction + bufferSubData per frame.
+    if (isStatic && (device.kind === "webgl2" || device.kind === "webgpu") && !isSoftwareGpuRenderer(device) && count <= 32768) {
+      return null;
+    }
+    const bounds = displacementBounds(item.geometry.bounds, item.material);
+    if (isStatic) {
+      const cached = staticFrustumCullCache.get(transforms);
+      const model = item.modelMatrix;
+      if (
+        cached &&
+        cached.colors === typedColors &&
+        cached.minX === bounds.min[0] && cached.minY === bounds.min[1] && cached.minZ === bounds.min[2] &&
+        cached.maxX === bounds.max[0] && cached.maxY === bounds.max[1] && cached.maxZ === bounds.max[2] &&
+        sameMat4Array(cached.viewProjection, viewProjection) &&
+        ((cached.model === null && model === undefined) || (cached.model !== null && model !== undefined && sameMat4Array(cached.model, model)))
+      ) {
+        return cached.result;
+      }
+      const result = cullInstancesToFrustum({ viewProjection, modelMatrix: model, bounds, transforms, ...(typedColors ? { colors: typedColors } : {}) });
+      const cachedResult: InstanceFrustumCullResult | null = result === null
+        ? null
+        : {
+            transforms: new Float32Array(result.transforms),
+            ...(result.colors ? { colors: new Float32Array(result.colors) } : {}),
+            count: result.count,
+            total: result.total
+          };
+      const vpCopy = new Float32Array(16);
+      for (let i = 0; i < 16; i += 1) vpCopy[i] = viewProjection[i]!;
+      let modelCopy: Float32Array | null = null;
+      if (model !== undefined) {
+        modelCopy = new Float32Array(16);
+        for (let i = 0; i < 16; i += 1) modelCopy[i] = model[i]!;
+      }
+      staticFrustumCullCache.set(transforms, {
+        viewProjection: vpCopy,
+        model: modelCopy,
+        minX: bounds.min[0], minY: bounds.min[1], minZ: bounds.min[2],
+        maxX: bounds.max[0], maxY: bounds.max[1], maxZ: bounds.max[2],
+        colors: typedColors,
+        result: cachedResult
+      });
+      return cachedResult;
+    }
+    return cullInstancesToFrustum({ viewProjection, modelMatrix: item.modelMatrix, bounds, transforms, ...(typedColors ? { colors: typedColors } : {}) });
   }
 
   /**
@@ -3084,9 +3213,32 @@ export class ForwardPass extends BaseRenderPass {
     const source = validateInstanceTransformSource(item);
     const count = source.length / 16;
     const slot = this.instanceSlotFor(device, item.label, source, count, item.instanceColors !== undefined);
-    slot.buffer.setMatrices(source instanceof Float32Array ? source : new Float32Array(source), count);
-    if (item.instanceColors) {
-      slot.buffer.setColors(item.instanceColors instanceof Float32Array ? item.instanceColors : new Float32Array(item.instanceColors));
+    const typedColors = item.instanceColors instanceof Float32Array ? item.instanceColors : undefined;
+    const isStatic = isStaticInstanceTransforms(source) && (item.instanceColors === undefined || typedColors !== undefined);
+    const cachedUpload = isStatic ? staticSlotUploadCache.get(slot.buffer) : undefined;
+    const skipUpload = cachedUpload !== undefined
+      && cachedUpload.source === source
+      && cachedUpload.colors === typedColors
+      && cachedUpload.count === count
+      && cachedUpload.bufferVersion === slot.buffer.version
+      && cachedUpload.deviceGeneration === device.generation
+      && slot.buffer.count === count;
+    if (!skipUpload) {
+      slot.buffer.setMatrices(source instanceof Float32Array ? source : new Float32Array(source), count);
+      if (item.instanceColors) {
+        slot.buffer.setColors(typedColors ?? new Float32Array(item.instanceColors));
+      }
+      if (isStatic) {
+        staticSlotUploadCache.set(slot.buffer, {
+          source,
+          colors: typedColors,
+          count,
+          bufferVersion: slot.buffer.version,
+          deviceGeneration: device.generation
+        });
+      } else {
+        staticSlotUploadCache.delete(slot.buffer);
+      }
     }
     const bound = slot.buffer.bind();
     const extra = createExtraInstanceAttributeBindings(device, item, count, false);
@@ -3462,6 +3614,7 @@ export class ForwardPass extends BaseRenderPass {
     if (item?.depthOutput?.alphaCutoff !== undefined) base = { ...base, alphaMode: "mask" };
     const features = outputHook ? { ...base, features: { ...base.features, [OUTPUT_HOOK_FEATURE]: outputHook } } : base;
     if (key && effective) {
+      markImmutableProgramFeatures(features);
       if (!memo) forwardFeatureMemo.set(device, memo = new WeakMap());
       memo.set(effective, { key, features });
     }
@@ -3593,9 +3746,15 @@ export class ForwardPass extends BaseRenderPass {
         throw new RenderDeviceError("Physical shading requires a compatible four-component tangent at location 3", "PHYSICAL_TANGENT_FORMAT_UNSUPPORTED", { material: material.name });
       }
     }
+    const effectiveEnv = surfaceEnvironment(environmentItem)?.texture?.dimension === "2d" ? "equirect" as const
+      : surfaceEnvironment(environmentItem)?.texture?.dimension === "cube" || environmentItem?.environmentCube?.texture?.dimension === "cube"
+        ? "pmrem-cube" as const : axes.environment;
+    const specularAntialiasing = record.specularAntialiasing
+      && hasActiveSpecularResponse(record, { lights: axes.lights, environment: effectiveEnv }, this.options.environmentLighting, environmentItem);
     const normalized = normalizeProgramFeatures({
       ...record,
       ...axes,
+      specularAntialiasing,
       // threejs-parity L7/SR-02: `material.fog === false` selects a fog-free
       // program variant so the draw carries no FOG_* defines at all.
       ...(material.fog === false ? { fog: "none" as const } : {}),
@@ -3610,9 +3769,7 @@ export class ForwardPass extends BaseRenderPass {
       ...(item && isActiveCombinedDrawCarrier(item) ? { instancing: undefined }
         : item?.instanceTransforms ? { instancing: { color: item.instanceColors !== undefined && materialInstanceColorTarget(material) !== "emissive" } } : {}),
       // #1140: a per-item probe cube (PRD-02 S12) is sampled as a cube.
-      ...(surfaceEnvironment(environmentItem)?.texture?.dimension === "2d" ? { environment: "equirect" as const }
-        : surfaceEnvironment(environmentItem)?.texture?.dimension === "cube" || environmentItem?.environmentCube?.texture?.dimension === "cube"
-          ? { environment: "pmrem-cube" as const } : {}),
+      ...(effectiveEnv !== axes.environment ? { environment: effectiveEnv } : {}),
       backgroundCoverage: this.options.backgroundCoverage === true,
       pass: "forward",
       target: this.options.weightedTransparency && device.kind === "webgpu" ? "wgsl" : "glsl300es"
@@ -3622,10 +3779,15 @@ export class ForwardPass extends BaseRenderPass {
 
   // ── Phase 6 submission-perf pools ──────────────────────────────────────
 
-  private static packetPoolFor(device: RenderDevice): { free: Map<string, UniformValue>[]; used: Map<string, UniformValue>[] } {
+  private static packetPoolFor(device: RenderDevice): {
+    free: Map<string, UniformValue>[];
+    used: Map<string, UniformValue>[];
+    normalFree: Float32Array[];
+    normalUsed: Float32Array[];
+  } {
     let pool = ForwardPass.uniformPacketPools.get(device);
     if (!pool) {
-      pool = { free: [], used: [] };
+      pool = { free: [], used: [], normalFree: [], normalUsed: [] };
       ForwardPass.uniformPacketPools.set(device, pool);
     }
     return pool;
@@ -3637,6 +3799,10 @@ export class ForwardPass extends BaseRenderPass {
       pool.free.push(...pool.used);
       pool.used = [];
     }
+    if (pool.normalUsed.length > 0) {
+      pool.normalFree.push(...pool.normalUsed);
+      pool.normalUsed = [];
+    }
     ForwardPass.instanceSlotAllocators.get(device)?.beginPass();
   }
 
@@ -3647,6 +3813,14 @@ export class ForwardPass extends BaseRenderPass {
     packet.clear();
     pool.used.push(packet);
     return packet;
+  }
+
+  /** A pooled 16-float normal matrix buffer; recycled after the next execute begins. */
+  private acquireNormalMatrix(device: RenderDevice): Float32Array {
+    const pool = ForwardPass.packetPoolFor(device);
+    const matrix = pool.normalFree.pop() ?? new Float32Array(16);
+    pool.normalUsed.push(matrix);
+    return matrix;
   }
 
   /** Identity ids for the pipeline key — avoids serializing descriptors per draw. */
@@ -3898,10 +4072,12 @@ export function forwardFogMode(fog: ForwardPassOptions["environmentFog"]): Progr
  * material in the pass. `clustered` is the pass's resolved state; above
  * FORWARD_DIRECT_LIGHT_CAPACITY lights the axes report clustered regardless.
  */
+export type ForwardPassFeatureAxes = Pick<ProgramFeatures, "lights" | "shadows" | "environment" | "fog">;
+
 export function forwardPassFeatureAxes(
   options: Pick<ForwardPassOptions, "lights" | "shadowMap" | "environmentLighting" | "environmentFog" | "clusteredLighting">,
   clustered: boolean
-): Pick<ProgramFeatures, "lights" | "shadows" | "environment" | "fog"> {
+): ForwardPassFeatureAxes {
   let directional = 0;
   let point = 0;
   let spot = 0;
@@ -3930,14 +4106,26 @@ export function forwardPassFeatureAxes(
       // #1140: the generated env chunk samples exactly the texture it was
       // selected for. The prefiltered cube wins when present (the flag-off
       // shader mixes to the cube whenever it is enabled); otherwise the 2D
-      // `environmentMapTexture`. Procedural-only → no sampler at all.
-      env?.environmentCubeMapTexture?.texture?.dimension === "cube"
-        ? "pmrem-cube"
-        : env?.environmentMapTexture?.texture !== undefined
-          ? "equirect"
-          : "none",
+      // `environmentMapTexture`. Procedural-only or zero-intensity PRD-02
+      // probe → no sampler at all.
+      env?.environmentProbe !== undefined && !prd02IblEnvironmentAvailable(env)
+        ? "none"
+        : env?.environmentCubeMapTexture?.texture?.dimension === "cube"
+          ? "pmrem-cube"
+          : env?.environmentMapTexture?.texture !== undefined
+            ? "equirect"
+            : "none",
     fog: forwardFogMode(options.environmentFog)
   };
+}
+
+/**
+ * Advance the shared skinning palette cache once per renderer frame (before
+ * shadow, opaque, and interleaved transparent passes) instead of rotating
+ * `current <-> previous` on every ForwardPass segment.
+ */
+export function beginForwardSkinningPaletteFrame(device?: RenderDevice): void {
+  skinningPaletteCache?.beginFrame(device);
 }
 
 export { SkinningPaletteUploadManager, releaseMorphScratchGeometry } from "./forward/Deform.js";
@@ -4943,10 +5131,16 @@ export function customSsrShaderKeyFor(material: Material, device: RenderDevice):
   return isSsrTarget(device.getRenderTarget?.()) ? key : undefined;
 }
 
+function graphLightingModeOf(material: Material): "metallic-roughness" | "visibility-only" | undefined {
+  if (!(material instanceof PortableShaderMaterial)) return undefined;
+  return material.graphLightingModel ?? (material as { readonly graphLightingMode?: "metallic-roughness" | "visibility-only" }).graphLightingMode;
+}
+
 /** Graph shadows are per-draw variants so inactive resources consume no slots. */
 function graphDrawShaderKey(material: Material, item: RenderItem, device: RenderDevice, shadow: ForwardShadowMapOptions | undefined, lights: readonly CollectedLight[], environment: EnvironmentLightingOptions | undefined, contactMaskScope?: ContactShadowMaskScope): string {
   const base = lodSkinningShaderKey(material, item) ?? graphSkinningShaderKey(material, item, device);
-  if (!(material instanceof PortableShaderMaterial) || !material.graphLightingModel) {
+  const graphLightingMode = graphLightingModeOf(material);
+  if (!(material instanceof PortableShaderMaterial) || !graphLightingMode) {
     return base === material.shaderKey ? customSsrShaderKeyFor(material, device) ?? base : base;
   }
   let mask = 0;
@@ -4963,7 +5157,7 @@ function graphDrawShaderKey(material: Material, item: RenderItem, device: Render
   }
   if (contactShadowLightIndex(contactMaskScope, item, lights) >= 0) mask |= 128;
   let environmentMask = 0;
-  if (material.graphLightingModel === "metallic-roughness") {
+  if (graphLightingMode === "metallic-roughness") {
     const probes = prd02ItemProbeBindings(item, device);
     const volume = prd02ItemIrradianceBindings(item, device);
     const taggedProbes = prd02ItemProbeBindings(item);
@@ -5029,20 +5223,44 @@ export function renderItemHasNegativeHandedness(item: RenderItem, usesGeometryMa
 
 export function instancedItemNeedsPerInstanceCullState(item: RenderItem, usesGeometryMatrix: boolean): boolean {
   const source = validateInstanceTransformSource(item);
-  const base = toMat4Values(item.modelMatrix ?? identityMatrix(), "modelMatrix", item.label);
-  const geometry = usesGeometryMatrix && item.geometryMatrix
-    ? toMat4Values(item.geometryMatrix, "geometryMatrix", item.label) : undefined;
+  const rawModel = item.modelMatrix ?? identityMatrix();
+  const rawGeom = usesGeometryMatrix ? item.geometryMatrix : undefined;
+  const isStatic = isStaticInstanceTransforms(source);
+  if (isStatic) {
+    const cached = staticInstanceCullStateCache.get(source);
+    if (
+      cached &&
+      cached.usesGeometryMatrix === usesGeometryMatrix &&
+      sameMat4Array(cached.model, rawModel) &&
+      ((cached.geometry === null && rawGeom === undefined) || (cached.geometry !== null && rawGeom !== undefined && sameMat4Array(cached.geometry, rawGeom)))
+    ) {
+      return cached.result;
+    }
+  }
+  const base = toMat4Values(rawModel, "modelMatrix", item.label);
+  const geometry = rawGeom ? toMat4Values(rawGeom, "geometryMatrix", item.label) : undefined;
   const baseNegative = hasNegativeHandedness(geometry ? multiplyMat4(base, geometry) : base);
   // Allocation-free: a 10,000-instance draw runs this every pass. Only the upper 3x3 of
   // `base * instance` feeds the handedness test, so build it from scalars (same sums as
   // `multiplyMat4`, rows 0..2 / columns 0..2) instead of two arrays per instance.
+  let result = false;
   for (let offset = 0; offset < source.length; offset += 16) {
     const negative = geometry
       ? hasNegativeHandedness(multiplyMat4(multiplyMat4(base, mat4FromArrayLike(source, offset)), geometry))
       : instanceProductHasNegativeHandedness(base, source, offset);
-    if (negative || negative !== baseNegative) return true;
+    if (negative || negative !== baseNegative) { result = true; break; }
   }
-  return false;
+  if (isStatic) {
+    const modelCopy = new Float32Array(16);
+    for (let i = 0; i < 16; i += 1) modelCopy[i] = base[i]!;
+    let geomCopy: Float32Array | null = null;
+    if (geometry) {
+      geomCopy = new Float32Array(16);
+      for (let i = 0; i < 16; i += 1) geomCopy[i] = geometry[i]!;
+    }
+    staticInstanceCullStateCache.set(source, { usesGeometryMatrix, model: modelCopy, geometry: geomCopy, result });
+  }
+  return result;
 }
 
 function instanceProductHasNegativeHandedness(base: Mat4, source: ArrayLike<number>, offset: number): boolean {
@@ -5465,11 +5683,61 @@ export function applyGeneratedProceduralEnvironmentUniforms(
  * the signature so the draw path and the Renderer warmup share one gate
  * and their program keys agree on the feature bit.
  */
+export function hasActiveSpecularResponse(
+  record: Pick<ProgramFeatures, "lighting" | "extensions" | "features">,
+  axes: Pick<ForwardPassFeatureAxes, "lights" | "environment">,
+  environment?: EnvironmentLightingOptions,
+  item?: RenderItem
+): boolean {
+  if (record.lighting !== "lit") return false;
+  if (
+    axes.lights.dir > 0 ||
+    axes.lights.point > 0 ||
+    axes.lights.spot > 0 ||
+    axes.lights.rect > 0 ||
+    axes.lights.clustered ||
+    axes.lights.hemisphere
+  ) {
+    return true;
+  }
+  const f = record.features;
+  if (
+    f[SSR_GUIDES] !== undefined ||
+    f["a3d.sceneGuide"] !== undefined ||
+    f[PRD02_LOCAL_PROBE_FEATURE] !== undefined ||
+    f[NATIVE_PROBE_GRID_FEATURE] !== undefined ||
+    f[NATIVE_VOXEL_INDIRECT_FEATURE] !== undefined
+  ) {
+    return true;
+  }
+  if (record.extensions.length > 0) return true;
+  if (item?.environmentCube !== undefined || surfaceEnvironment(item) !== undefined) return true;
+  if (axes.environment !== "none" || f[PRD02_IBL_FEATURE] !== undefined) {
+    const spec = environment?.environmentMapSpecularIntensity;
+    if (spec === undefined || spec > 0) return true;
+  }
+  return false;
+}
+
 export function prd02IblEnvironmentAvailable(
   environment: EnvironmentLightingOptions | undefined,
   _item?: RenderItem
 ): boolean {
-  return surfaceEnvironment(_item) ? surfaceProbeSH(_item) !== undefined : environment?.environmentProbe?.sh9?.length === 27;
+  if (surfaceEnvironment(_item)) return surfaceProbeSH(_item) !== undefined;
+  if (environment?.environmentProbe?.sh9?.length !== 27) return false;
+  if (
+    environment.environmentMapIntensity === undefined &&
+    environment.environmentMapSpecularIntensity === undefined
+  ) {
+    return true;
+  }
+  return (
+    (environment.environmentMapIntensity ?? 0) > 0 ||
+    (environment.environmentMapSpecularIntensity ?? 0) > 0 ||
+    environment.hemisphere !== undefined ||
+    (environment.environmentProbeBlend !== undefined && environment.environmentProbeBlend.weight > 0) ||
+    _item?.environmentCube !== undefined
+  );
 }
 
 /**
@@ -5566,12 +5834,24 @@ export function applyPrd02EnvironmentUniforms(
   // The chunk declares `u_envDfgLut` (its own split-sum entry, unused by the
   // stage-2b call body, which routes through the r185 multiscatter helpers);
   // bind the renderer DFG LUT so the sampler never reads a stale unit.
-  uniforms.set("u_envDfgLut", new TextureBinding({
+  uniforms.set("u_envDfgLut", envDfgLutBinding());
+}
+
+let cachedEnvDfgLutBinding: { readonly texture: ReturnType<typeof dfgLutTexture>; readonly binding: TextureBinding } | null = null;
+
+function envDfgLutBinding(): TextureBinding {
+  const texture = dfgLutTexture();
+  if (cachedEnvDfgLutBinding && cachedEnvDfgLutBinding.texture === texture) {
+    return cachedEnvDfgLutBinding.binding;
+  }
+  const binding = new TextureBinding({
     name: "u_envDfgLut",
-    texture: dfgLutTexture(),
+    texture,
     sampler: dfgLutBinding().sampler,
     expectedColorSpace: "linear"
-  }));
+  });
+  cachedEnvDfgLutBinding = { texture, binding };
+  return binding;
 }
 
 /**
@@ -5950,12 +6230,52 @@ function applyWrinkleUniform(
   uniforms.set("u_wrinkleStrength", Number.isFinite(strength) ? Math.max(0, strength) : 0);
 }
 
+export function writeNormalMatrixFromModel(
+  modelMatrix: ArrayLike<number>,
+  out: Float32Array,
+  label?: string
+): Float32Array {
+  const m0 = modelMatrix[0]!, m1 = modelMatrix[1]!, m2 = modelMatrix[2]!, m3 = modelMatrix[3]!;
+  const m4 = modelMatrix[4]!, m5 = modelMatrix[5]!, m6 = modelMatrix[6]!, m7 = modelMatrix[7]!;
+  const m8 = modelMatrix[8]!, m9 = modelMatrix[9]!, m10 = modelMatrix[10]!, m11 = modelMatrix[11]!;
+  const m15 = modelMatrix[15]!;
+  if (m3 === 0 && m7 === 0 && m11 === 0 && m15 === 1) {
+    const c00 = m5 * m10 - m6 * m9;
+    const c10 = m6 * m8 - m4 * m10;
+    const c20 = m4 * m9 - m5 * m8;
+    const det = m0 * c00 + m1 * c10 + m2 * c20;
+    if (Number.isFinite(det) && Math.abs(det) > 1e-8) {
+      const invAbsDet = 1 / Math.abs(det);
+      out[0] = c00 * invAbsDet;
+      out[1] = c10 * invAbsDet;
+      out[2] = c20 * invAbsDet;
+      out[3] = 0;
+      out[4] = (m9 * m2 - m10 * m1) * invAbsDet;
+      out[5] = (m10 * m0 - m8 * m2) * invAbsDet;
+      out[6] = (m8 * m1 - m9 * m0) * invAbsDet;
+      out[7] = 0;
+      out[8] = (m1 * m6 - m2 * m5) * invAbsDet;
+      out[9] = (m2 * m4 - m0 * m6) * invAbsDet;
+      out[10] = (m0 * m5 - m1 * m4) * invAbsDet;
+      out[11] = 0;
+      out[12] = 0;
+      out[13] = 0;
+      out[14] = 0;
+      out[15] = 1;
+      return out;
+    }
+  }
+  out.set(normalMatrixFromModel(toMat4Values(modelMatrix, "modelMatrix", label)));
+  return out;
+}
+
 function applyTransformUniforms(
   item: RenderItem,
   shader: RenderShaderProgram,
   uniforms: Map<string, UniformValue>,
   cameraViewProjection: Float32Array | readonly number[] | undefined,
-  graphMaterial: boolean
+  graphMaterial: boolean,
+  acquireNormalMatrix?: () => Float32Array
 ): void {
   const modelMatrix = shader.reflection.uniforms.has("u_modelMatrix") || shader.reflection.uniforms.has("u_normalMatrix")
     ? toMat4Uniform(item.modelMatrix ?? identityMatrix(), "modelMatrix", item.label)
@@ -5981,7 +6301,11 @@ function applyTransformUniforms(
       "u_normalMatrix",
       item.normalMatrix
         ? toMat4Uniform(item.normalMatrix, "normalMatrix", item.label)
-        : new Float32Array(normalMatrixFromModel(toMat4Values(modelMatrix ?? identityMatrix(), "modelMatrix", item.label)))
+        : writeNormalMatrixFromModel(
+            modelMatrix ?? identityMatrix(),
+            acquireNormalMatrix ? acquireNormalMatrix() : new Float32Array(16),
+            item.label
+          )
     );
   }
 }
@@ -6181,7 +6505,7 @@ export function toMat4Uniform(value: Float32Array | readonly number[], field: st
   return value instanceof Float32Array ? value : new Float32Array(value);
 }
 
-function toMat4Values(value: Float32Array | readonly number[], field: string, label?: string): Mat4 {
+function toMat4Values(value: ArrayLike<number>, field: string, label?: string): Mat4 {
   if (value.length !== 16 || !isFiniteArrayLike(value)) {
     throw new RenderDeviceError("Render item transform uniforms must be finite mat4 values", "RENDER_ITEM_TRANSFORM_CONTRACT", {
       label,
@@ -6508,10 +6832,16 @@ function validateInstanceTransformSource(item: RenderItem): Float32Array | reado
       scalars: source.length
     });
   }
+  if (isStaticInstanceTransforms(source) && validatedStaticInstanceTransforms.has(source)) {
+    return source;
+  }
   if (!isFiniteArrayLike(source)) {
     throw new RenderDeviceError("Instance transforms must contain finite mat4 values", "INSTANCING_CONTRACT", {
       label: item.label
     });
+  }
+  if (isStaticInstanceTransforms(source)) {
+    validatedStaticInstanceTransforms.add(source);
   }
   return source;
 }

@@ -72,9 +72,9 @@ To read the shaders a node material lowers to:
 import { tsl } from "@aura3d/engine";
 
 const result = tsl.compile({ colorNode: tsl.vec3(tsl.uv(), 0.25) });
-console.log(result.fragment);      // GLSL 300 es fragment stage
-console.log(result.wgsl.fragment); // WGSL fragment stage
-console.log(result.uniforms);      // the uniforms both stages read
+console.log(result.fragment);       // GLSL 300 es fragment stage
+console.log(result.wgsl?.fragment); // WGSL fragment stage
+console.log(result.uniforms);       // the uniforms both stages read
 ```
 
 `tsl.evaluate(node, context)` computes a node tree on the CPU with the same arithmetic the shaders use. It is what the rendered checks compare against.
@@ -145,21 +145,23 @@ A rendered check measures the shadow of a sphere scaled by 1.6 through `position
 
 ## Supported names
 
-`tsl.supportedNames` lists every name (181 in total). The lists below are generated from that export. Reading a name that is not in the list throws `tsl-unsupported-node` at authoring time, so a ported graph fails loudly and never resolves to `undefined`.
+`tsl.supportedNames` lists every name (**341** unique names in the 6.1 source tree). The lists below are generated from that export. Reading a name that is not in the list throws `tsl-unsupported-node` at authoring time, so a ported graph fails loudly and never resolves to `undefined`.
 
-### The original subset (62 names)
+The first 181 names below are covered by the software WebGL2 and software WebGPU pixel checks in `tests/browser/parity-tsl-webgpu.spec.ts` above. The 6.1 additions (expanded math, accessors, flow, compute & atomics, stage helpers, lighting, MaterialX, BSDF, `pass`, `translator` and `waterRefraction`) are verified by compiler, lowering and CPU/mock-device unit tests (`tests/unit/parity/tsl-*.test.ts`, `tests/unit/parity/compute.test.ts`, `tests/unit/rendering/graph-compute-atomic.test.ts`, `tests/unit/rendering/native-compute-graph.test.ts`) and software-browser compute specs where noted; real-GPU qualification remains open until the 6.1 candidate passes.
+
+### Core subset (69 names)
 
 | Group | Names |
 |---|---|
-| Accessors | `positionLocal`, `positionWorld`, `normalLocal`, `normalWorld`, `uv`, `time`, `cameraPosition` |
-| Uniforms, textures and constructors | `uniform`, `uniformArray`, `texture`, `color`, `float`, `int`, `bool`, `vec2`, `vec3`, `vec4` |
-| Arithmetic and common functions | `add`, `sub`, `mul`, `div`, `mod`, `mix`, `smoothstep`, `clamp`, `pow`, `abs`, `min`, `max`, `dot`, `cross`, `normalize`, `length`, `distance`, `sin`, `cos`, `tan`, `fract`, `floor`, `ceil`, `sign`, `sqrt`, `exp`, `log`, `step`, `atan2`, `saturate`, `oneMinus`, `negate` |
+| Accessors | `positionLocal`, `positionWorld`, `normalLocal`, `normalWorld`, `uv` (channels 0, 1 or 2 via `uv2`), `time`, `cameraPosition` |
+| Uniforms, textures and constructors | `uniform`, `uniformCell`, `uniformArray`, `texture` (with optional `level` or `gradients`), `waterRefraction`, `color`, `float`, `int`, `bool`, `vec2`, `vec3`, `vec4` |
+| Arithmetic and common functions | `add`, `sub`, `mul`, `div`, `mod`, `mix`, `smoothstep`, `clamp`, `pow`, `abs`, `min`, `max`, `dot`, `cross`, `normalize`, `length`, `distance`, `sin`, `cos`, `tan`, `fract`, `floor`, `ceil`, `sign`, `sqrt`, `exp`, `log`, `step`, `atan2`, `saturate`, `oneMinus`, `negate`, `floatBitsToInt`, `intBitsToFloat` |
 | Comparison and logic | `select`, `lessThan`, `greaterThan`, `lessThanEqual`, `greaterThanEqual`, `equal`, `notEqual`, `and`, `or`, `not` |
-| Statements | `Fn`, `If`, `Loop` |
+| Statements, post & extensibility | `Fn`, `If`, `Loop`, `pass`, `translator`, `createOperationRegistry` |
 
-### Math functions added (48 names)
+### Math functions (73 names)
 
-`asin`, `acos`, `atan`, `sinh`, `cosh`, `tanh`, `asinh`, `acosh`, `atanh`, `exp2`, `log2`, `inverseSqrt`, `trunc`, `round`, `degrees`, `radians`, `cbrt`, `reciprocal`, `pow2`, `pow3`, `pow4`, `lengthSq`, `difference`, `reflect`, `refract`, `faceForward`, `dFdx`, `dFdy`, `fwidth`, `hash`, `rand`, `noise`, `bitAnd`, `bitOr`, `bitXor`, `bitNot`, `shiftLeft`, `shiftRight`, `xor`, `equals`, `mixElement`, `stepElement`, `smoothstepElement`, `PI`, `TWO_PI`, `HALF_PI`, `EPSILON`, `INFINITY`
+`all`, `any`, `bitcast`, `transformDirection`, `triNoise3D`, `increment`, `decrement`, `incrementBefore`, `decrementBefore`, `incrementAfter`, `decrementAfter`, `parabola`, `gain`, `pcurve`, `sinc`, `groundedSkybox`, `raymarch`, `rNoise`, `taaJitter`, `softParticleFade`, `specularBRDF`, `modInt`, `asin`, `acos`, `atan`, `sinh`, `cosh`, `tanh`, `asinh`, `acosh`, `atanh`, `exp2`, `log2`, `inverseSqrt`, `trunc`, `round`, `degrees`, `radians`, `cbrt`, `reciprocal`, `pow2`, `pow3`, `pow4`, `lengthSq`, `difference`, `reflect`, `refract`, `faceForward`, `dFdx`, `dFdy`, `fwidth`, `hash`, `rand`, `noise`, `bayer`, `curlNoise`, `voronoiNoise`, `bitAnd`, `bitOr`, `bitXor`, `bitNot`, `shiftLeft`, `shiftRight`, `xor`, `equals`, `mixElement`, `stepElement`, `smoothstepElement`, `PI`, `TWO_PI`, `HALF_PI`, `EPSILON`, `INFINITY`
 
 Notes:
 
@@ -168,21 +170,21 @@ Notes:
 - `hash(seed)` and `noise(coordinate)` give the same number on the CPU, on WebGL2 and on WebGPU: the seed's bits go through an integer mixer. `rand(vec2)` is the common one-line sine noise and is not repeatable across back ends.
 - The bitwise functions take ints. A whole JavaScript number passed to one is an int literal.
 
-### Accessors and matrices added (33 names)
+### Accessors and matrices (36 names)
 
-`modelWorldMatrix`, `modelNormalMatrix`, `modelViewMatrix`, `modelViewProjection`, `modelPosition`, `modelScale`, `cameraViewMatrix`, `cameraProjectionMatrix`, `cameraWorldMatrix`, `cameraProjectionMatrixInverse`, `cameraNormalMatrix`, `positionView`, `positionViewDirection`, `positionWorldDirection`, `positionGeometry`, `normalView`, `normalGeometry`, `screenCoordinate`, `screenSize`, `screenUV`, `viewportCoordinate`, `viewportSize`, `viewportUV`, `vertexColor`, `frontFacing`, `faceDirection`, `varying`, `mat2`, `mat3`, `mat4`, `transpose`, `determinant`, `inverse`
+`modelWorldMatrix`, `modelNormalMatrix`, `modelViewMatrix`, `modelViewProjection`, `modelPosition`, `modelScale`, `cameraViewMatrix`, `cameraProjectionMatrix`, `cameraWorldMatrix`, `cameraProjectionMatrixInverse`, `cameraNormalMatrix`, `positionView`, `positionViewDirection`, `positionWorldDirection`, `positionGeometry`, `normalView`, `normalGeometry`, `screenCoordinate`, `screenSize`, `screenUV`, `viewportCoordinate`, `viewportSize`, `viewportUV`, `instanceIndex`, `fragmentDepth`, `cameraDepth`, `vertexColor`, `frontFacing`, `faceDirection`, `varying`, `mat2`, `mat3`, `mat4`, `transpose`, `determinant`, `inverse`
 
 Notes:
 
-- `uv(1)` is the second UV set and `vertexColor()` the vertex colour. The geometry must carry them (`geometry.dynamic({ uv1s, colors })`); one that does not fails the draw with the error `RENDER_ITEM_GEOMETRY_MATERIAL_CONTRACT` on both back ends.
+- `uv(1)` is the second UV set, `uv(2)` is the third UV set (`uv2`, location 13), and `vertexColor()` is the vertex colour. The geometry must carry them (`geometry.dynamic({ uv1s, colors })`); one that does not fails the draw with the error `RENDER_ITEM_GEOMETRY_MATERIAL_CONTRACT` on both back ends.
 - `screenCoordinate` is in pixels from the top-left corner of the frame and `screenUV` is that over the frame size, on both back ends. `viewportCoordinate`, `viewportSize` and `viewportUV` return the same values: a node material is given the frame, not a sub-rectangle of it.
 - `cameraProjectionMatrix` has the same x and y terms on both back ends. Its depth terms follow the frame's depth convention, so do not derive depth from it.
 - `varying(node)` evaluates a float or vector once per vertex and interpolates it.
 - `mat2`, `mat3` and `mat4` take one number (the diagonal), a larger matrix (its upper-left part), column vectors, or numbers in column-major order. `mul` multiplies matrices by matrices, vectors and numbers.
 
-### Utilities and display functions added (38 names)
+### Utilities and display functions (41 names)
 
-`remap`, `remapClamp`, `rotate`, `rotateUV`, `oscSine`, `oscSquare`, `oscTriangle`, `oscSawtooth`, `checker`, `matcapUV`, `spritesheetUV`, `posterize`, `array`, `Switch`, `luminance`, `grayscale`, `saturation`, `vibrance`, `hue`, `sRGBTransferOETF`, `sRGBTransferEOTF`, `premultiplyAlpha`, `unpremultiplyAlpha`, `toneMapping`, `linearToneMapping`, `reinhardToneMapping`, `cineonToneMapping`, `acesFilmicToneMapping`, `agxToneMapping`, `neutralToneMapping`, `blendBurn`, `blendDodge`, `blendScreen`, `blendOverlay`, `blendColor`, `tangentWorld`, `bitangentWorld`, `normalMap`
+`remap`, `remapClamp`, `rotate`, `rotateUV`, `oscSine`, `oscSquare`, `oscTriangle`, `oscSawtooth`, `checker`, `matcapUV`, `spritesheetUV`, `posterize`, `array`, `Switch`, `luminance`, `grayscale`, `saturation`, `vibrance`, `hue`, `sRGBTransferOETF`, `sRGBTransferEOTF`, `premultiplyAlpha`, `unpremultiplyAlpha`, `toneMapping`, `linearToneMapping`, `reinhardToneMapping`, `cineonToneMapping`, `acesFilmicToneMapping`, `agxToneMapping`, `neutralToneMapping`, `blendBurn`, `blendDodge`, `blendScreen`, `blendOverlay`, `blendColor`, `tangentWorld`, `bitangentWorld`, `normalMap`, `colorPrimaries`, `bumpMap`, `renderOutput`
 
 Notes:
 
@@ -190,6 +192,34 @@ Notes:
 - `tangentWorld()`, `bitangentWorld()` and `normalMap(sample, scale)` build the tangent frame from screen-space derivatives of the world position and the first UV set, so the geometry needs no tangent attribute. On a curved surface the frame is that of the triangle under the pixel.
 - `array([...]).element(i)` picks at authoring time for a number and selects at run time for an int node.
 - `Switch(value).Case(a, b, () => { ... }).Default(() => { ... })` is a statement, valid inside `Fn`. It has no fall-through.
+
+### Flow, non-square matrices and triplanar sampling (11 names, 6.1)
+
+`context`, `struct`, `defineFunction`, `frameContext`, `triplanarTexture`, `mat2x3`, `mat2x4`, `mat3x2`, `mat3x4`, `mat4x2`, `mat4x3`
+
+### Compute graph, storage, workgroup and atomic helpers (22 names, 6.1, WebGPU only)
+
+`compute`, `storage`, `workgroupArray`, `storageTexture`, `storageLoad`, `storageStore`, `textureStore`, `atomicLoad`, `atomicStore`, `atomicAdd`, `atomicSub`, `atomicMin`, `atomicMax`, `atomicAnd`, `atomicOr`, `atomicXor`, `atomicExchange`, `atomicCompareExchangeWeak`, `atomicResult`, `workgroupBarrier`, `storageBarrier`, `textureBarrier`
+
+- Pass the result of `tsl.compute({ workgroupSize, resources, nodes, statements })` directly to `app.compute.pipeline({ graph })`.
+- Atomic buffer resources must have integer element type (`i32` or `u32`); `atomicResult(id, type)` binds the lexical return value so reusing it does not repeat the atomic op.
+- WebGL2 has no compute stage or storage resources: compiling a compute or storage graph for `glsl` fails at compile time with `ShaderGraphError` (`unsupported-backend`).
+
+### Stage, environment and fog helpers (8 names, 6.1)
+
+`code`, `equirectUV`, `pmremTexture`, `shapeCircle`, `rangeFogFactor`, `densityFogFactor`, `exponentialHeightFogFactor`, `fog`
+
+### Lighting and shadow nodes (22 names, 6.1)
+
+`sceneLightCount`, `clusteredLights`, `clusterDiagnostics`, `lightProbeGrid`, `sceneLight`, `shadowPositionWorld`, `getDistanceAttenuation`, `BasicShadowFilter`, `PCFShadowFilter`, `BasicPointShadowFilter`, `PointShadowFilter`, `VSMShadowFilter`, `cascadeVisibility`, `shadow`, `pointShadow`, `directPointLight`, `lightingContext`, `lights`, `sceneAmbient`, `sceneDiffuse`, `sceneSpecular`, `ambientOcclusion`
+
+### MaterialX subset (49 names, 6.1)
+
+`mx_noise_float`, `mx_noise_vec3`, `mx_noise_vec4`, `mx_cell_noise_float`, `mx_cell_noise_vec3`, `mx_fractal_noise_float_2d`, `mx_fractal_noise_float`, `mx_fractal_noise_vec2`, `mx_fractal_noise_vec3`, `mx_fractal_noise_vec4`, `mx_worley_noise_float`, `mx_worley_noise_float_2d`, `mx_worley_noise_float_3d`, `mx_worley_noise_vec2`, `mx_worley_noise_vec3`, `mx_worley_noise_vec3_style`, `mx_unifiednoise2d`, `mx_unifiednoise3d`, `mx_add`, `mx_subtract`, `mx_multiply`, `mx_divide`, `mx_modulo`, `mx_power`, `mx_safepower`, `mx_atan2`, `mx_contrast`, `mx_invert`, `mx_ifgreater`, `mx_ifgreatereq`, `mx_ifequal`, `mx_timer`, `mx_frame`, `mx_separate`, `mx_rgbtohsv`, `mx_hsvtorgb`, `mx_srgb_texture_to_lin_rec709`, `mx_rotate2d`, `mx_rotate3d`, `mx_transform_uv`, `mx_place2d`, `mx_ramplr`, `mx_ramptb`, `mx_ramp4`, `mx_smoothstep`, `mx_aastep`, `mx_splitlr`, `mx_splittb`, `mx_heighttonormal`
+
+### BSDF building blocks (10 names, 6.1)
+
+`D_GGX`, `D_GGX_Anisotropic`, `V_GGX_SmithCorrelated`, `V_GGX_SmithCorrelated_Anisotropic`, `F_Schlick`, `Schlick_to_F0`, `BRDF_GGX`, `BRDF_Lambert`, `BRDF_Sheen`, `BRDF_EON`
 
 ## Compute dispatch
 
@@ -204,25 +234,24 @@ The optional named input type `AuraComputeIndirectDispatchInput` is exported by 
 
 ## Not supported
 
-These three.js TSL names and behaviours are not available. Reading one of the `tsl` names below throws `tsl-unsupported-node`. The two rows that behave differently say so.
+These three.js TSL names and behaviours are not available. Reading a name outside `tsl.supportedNames` throws `tsl-unsupported-node`.
 
 | Area | Not supported |
 |---|---|
-| Lit node materials | A lit material (`normalNode`, `roughnessNode` or `metalnessNode` set) rejects, with a `ShaderGraphError` that names the operation: `If` / `Loop` / `Switch` and an `Fn` with statements, `hash` and `noise`, the derivatives and so `normalMap` and the tangent frame, the bitwise functions and `int` conversions, matrices, `varying`, and the added accessors other than `uv(1)`. Unlit node materials accept everything on this page. |
-| Slots | `clearcoatNode`, `sheenNode`, `iridescenceNode`, `transmissionNode`, `aoNode`, `envNode`, `lightsNode`, `shadowNode`, `outputNode`, `fragmentNode`, `vertexNode`, `backdropNode`, `depthNode`. These do not throw: passing one to `material.node` is a TypeScript error, and at run time the option is ignored and the material is built without it. The slots that exist are `colorNode`, `emissiveNode`, `opacityNode`, `positionNode`, `normalNode`, `roughnessNode`, `metalnessNode` and `alphaTest`; `castShadow` is an option, not a slot. |
-| Accessors | Instance accessors (`instanceIndex`, per-instance matrix and colour), skinning and morph accessors, a tangent or bitangent read from a geometry attribute, `reflectVector` and environment accessors, material property accessors (`materialColor`, `materialRoughness` ...), `cameraNear` / `cameraFar`, depth accessors (`depth`, `linearDepth`, `viewportDepthTexture`), `viewportTexture`, buffer and storage accessors, UV sets beyond the second. |
-| Core nodes | `property`, `context`, `bypass`, `cache`, `overloadingFn`, `struct`, `code` / `wgslFn` / `glslFn` (raw shader text), ivec / uvec / bvec vector types, non-square matrices, `mat` uniforms. |
-| Textures | `cubeTexture`, `texture3D`, `triplanarTexture`, `pmremTexture`, explicit level or bias on `texture`, `textureSize`, `textureLoad`. |
-| Lighting | Node lights, lighting models, shadows and environment maps as nodes. Aura3D lights a node material through its own lit path. |
-| Compute | TSL's `compute`, `storage`, `workgroup` and atomic nodes. Use `app.compute` for GPU dispatch. |
-| Other | MaterialX nodes, post-processing nodes (`pass`, `bloom` ...: use `effects.*`), the GLSL to TSL transpiler, node material loaders, line / point / sprite / volume node materials. |
+| Lit node materials | A lit material (`normalNode`, `roughnessNode` or `metalnessNode` set) rejects, with a `ShaderGraphError` that names the operation, constructs outside the lit shader-graph lowering subset (such as `If` / `Loop` / `Switch`, an `Fn` with statements, `hash` / `noise`, derivatives / `normalMap` / tangent frame, bitwise ops, matrices, `varying`, and added accessors beyond the lit subset). Unlit node materials accept the full fragment/vertex subset. |
+| Slots | `clearcoatNode`, `sheenNode`, `iridescenceNode`, `transmissionNode`, `aoNode`, `envNode`, `lightsNode`, `shadowNode`, `outputNode`, `fragmentNode`, `vertexNode`, `backdropNode`, `depthNode`. Passing one to `material.node` is a TypeScript error, and at run time the option is ignored. Supported slots are `colorNode`, `emissiveNode`, `opacityNode`, `positionNode`, `normalNode`, `roughnessNode`, `metalnessNode` and `alphaTest` (`castShadow` is an option; `pointSizeNode` / `spriteRotationNode` resolve on the CPU). |
+| Accessors | Per-instance matrix/colour accessors, skinning and morph accessors, geometry tangent/bitangent attributes, `reflectVector`, material property accessors (`materialColor`, `materialRoughness` ...), `cameraNear` / `cameraFar`, `viewportTexture`, UV sets beyond channel 2 (`uv(0)`, `uv(1)`, `uv(2)` are supported). |
+| Core nodes | `bypass`, `cache`, `overloadingFn`, `wgslFn` / `glslFn` (use `tsl.code` for paired expressions or `tsl.translator()` for GLSL/ShaderToy loading), `ivec` / `uvec` / `bvec` constructor families, `mat` uniform bindings. |
+| Textures | `cubeTexture`, `texture3D`, `textureSize`, `textureLoad` (2D `texture` with optional `level` or `gradients`, `triplanarTexture`, `equirectUV` and `pmremTexture` are supported). |
+| Compute on WebGL2 | Compute stages, `storage-buffer`, `storage-texture`, `workgroup-array` and atomics are WebGPU WGSL only and are refused at compile time for GLSL (`unsupported-backend`). |
+| Other | Node material loaders (`NodeMaterialLoader`), built-in Three.js post-processing node presets (`bloom(...)` node — use `effects.*` or `tsl.pass`), line / volume node materials. |
 
-On WebGPU, a texture sampled inside an `If` or `Loop` body reads mip level 0, because WGSL allows implicit-derivative sampling only in uniform control flow. Sample before the block to keep mip selection.
+On WebGPU, a texture sampled inside an `If` or `Loop` body reads mip level 0, because WGSL allows implicit-derivative sampling only in uniform control flow. Sample before the block (or pass `{ level }` / `{ gradients }`) to keep explicit mip selection.
 
 `defines` adds preprocessor defines to the GLSL stages. WGSL has no preprocessor, so `defines` has no effect on the WebGPU back end.
 
 ## What was not verified
 
-- WebGPU on a real GPU. Every WebGPU result here is from the SwiftShader software adapter.
+- WebGPU on a real GPU. Every rendered WebGPU result on this page is from the SwiftShader software adapter; 6.1 node families beyond the 181-name browser spec are unit/compiler verified until the 6.1 candidate hardware qualification completes.
 - Device loss and recovery of a node material on WebGPU, and node materials in XR.
 - Node materials on skinned meshes on WebGPU. (An unlit node material on an instanced mesh is checked: every instance is drawn at its own position on both back ends. Per-instance colour is not readable from a node material.)

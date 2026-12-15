@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { Geometry, IndexBuffer, VertexBuffer, VertexFormat, applyMorphTargets, computeMorphTargetEnvelopeBounds, computeSkinnedGeometryBounds } from "../../../packages/rendering/src";
+import {
+  Geometry, IndexBuffer, VertexBuffer, VertexFormat, applyMorphTargets,
+  clearPrimitiveGeometryCache, computeMorphTargetEnvelopeBounds, computeSkinnedGeometryBounds,
+  createPrimitiveGeometry, primitiveGeometryCacheSize
+} from "../../../packages/rendering/src";
 
 describe("Geometry primitives", () => {
   it("creates finite line segment geometry for renderer line topology", () => {
@@ -334,5 +338,26 @@ describe("screen-space line geometry", () => {
   it("rejects non-finite endpoints", () => {
     expect(() => Geometry.screenSpaceLineSegments([{ start: [0, 0, 0], end: [Number.NaN, 1, 0] }]))
       .toThrow(/three finite components/);
+  });
+});
+
+describe("R187-283 roundedBox primitive uvLayout caching", () => {
+  it("forwards uvLayout to roundedBoxParityMesh and caches grid vs arcLength distinctly", () => {
+    clearPrimitiveGeometryCache();
+    const tier = { primitiveSegments: "full" as const };
+    const grid = createPrimitiveGeometry("roundedBox", { widthSegments: 3, radius: 0.25, uvLayout: "grid" }, tier, [2, 1, 1]);
+    const arc = createPrimitiveGeometry("roundedBox", { widthSegments: 3, radius: 0.25, uvLayout: "arcLength" }, tier, [2, 1, 1]);
+    expect(primitiveGeometryCacheSize()).toBe(2);
+    expect(grid.vertexBuffer.vertexCount).toBe(arc.vertexBuffer.vertexCount);
+    let differingUvs = 0;
+    for (let i = 0; i < grid.vertexBuffer.vertexCount; i += 1) {
+      const a = grid.vertexBuffer.getAttribute(i, "uv");
+      const b = arc.vertexBuffer.getAttribute(i, "uv");
+      if (Math.abs((a[0] ?? 0) - (b[0] ?? 0)) > 1e-4 || Math.abs((a[1] ?? 0) - (b[1] ?? 0)) > 1e-4) differingUvs += 1;
+    }
+    expect(differingUvs).toBeGreaterThan(0);
+    expect(() => createPrimitiveGeometry("roundedBox", { uvLayout: "invalid" as "grid" }, tier)).toThrow(/uvLayout/);
+    grid.dispose();
+    arc.dispose();
   });
 });

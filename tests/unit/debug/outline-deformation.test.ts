@@ -9,7 +9,7 @@ describe("OutlineOutput 6.0 callers", () => {
   it("supports mapping batches with the original method as a callback", () => {
     const geometry = Geometry.litTriangle();
     const output = new OutlineOutput({ widthSpace: "world", width: 0.2 });
-    const batches = [[{ geometry }]].map(output.items, output);
+    const batches = [[{ geometry }]].map((items) => output.items(items));
     expect(batches[0]).toHaveLength(1);
     expect(output.items.length).toBe(1);
     expect(output.render.length).toBe(3);

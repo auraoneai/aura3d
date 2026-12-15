@@ -110,7 +110,9 @@ export class NormalMappedPBRMaterial extends Material {
         u_instanceCount: 0,
         u_instanceAttributeMode: 0
       },
-      requiredAttributes: ["a_position", "a_normal", "a_tangent", "a_uv"],
+      requiredAttributes: options.normalMapType === "object"
+        ? ["a_position", "a_normal", "a_uv"]
+        : ["a_position", "a_normal", "a_tangent", "a_uv"],
       uniformSchema: [
         { name: "u_baseColor", kind: "vec4" },
         { name: "u_metallic", kind: "float" },

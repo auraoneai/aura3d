@@ -231,6 +231,8 @@ export class Prd02ShadowSystem {
   update(frame: ShadowSystemFrame): Prd02ShadowFrameUniforms {
     const previousFits = frame.partial?.keepSun ? this.lastFits : undefined;
     const previousFilters = frame.partial?.keepSun ? [...this.filteredCascades] : [];
+    const previousFilteredAtlas = this.filteredAtlas;
+    const previousAtlasTarget = this.atlasTarget;
     this.resetFrameState();
     if (previousFits) this.lastFits = previousFits;
     for (const [index, texture] of previousFilters) this.filteredCascades.set(index, texture);
@@ -238,7 +240,7 @@ export class Prd02ShadowSystem {
       if (this.device.kind === "webgpu" && typeof this.device.getRenderTarget !== "function") {
         throw new RenderDeviceError("WebGPU shadow passes require render-target state restoration.", "SHADOW_TARGET_STATE_UNAVAILABLE");
       }
-      return this.updateFrame(frame);
+      return this.updateFrame(frame, previousFilteredAtlas, previousAtlasTarget);
     } catch (error) {
       // No diagnostics or cascade fits from a partially submitted frame may
       // be mistaken for a completed set. Targets remain owned for retry.
@@ -266,7 +268,11 @@ export class Prd02ShadowSystem {
     this.lastSkippedCascades = [];
   }
 
-  private updateFrame(frame: ShadowSystemFrame): Prd02ShadowFrameUniforms {
+  private updateFrame(
+    frame: ShadowSystemFrame,
+    previousFilteredAtlas?: Texture,
+    previousAtlasTarget?: RenderTarget | null
+  ): Prd02ShadowFrameUniforms {
     const { camera } = frame;
     if (this.config.filter === "vsm") varianceKernel(this.config.variance ?? DEFAULT_VARIANCE_SETTINGS);
     for (const light of frame.localLights ?? []) {
@@ -334,7 +340,7 @@ export class Prd02ShadowSystem {
     this.lastTiles = blockPlan ? [...blockPlan.tiles] : plannedTiles.slice(0, MAX_LOCAL_TILES);
     for (const light of frame.localLights ?? []) {
       if (light.kind !== "point") continue;
-      const far = blockPlan ? localShadowClipPlanes(light).far : Math.max(0.02, light.range);
+      const far = blockPlan ? localShadowClipPlanes(light).far : (Number.isFinite(light.range) && light.range > 0.02 ? light.range : 500);
       this.pointUniforms.set(light.shadowIndex, [...light.position, far]);
     }
     this.lastSlots = blockPlan ? [...blockPlan.slots] : null;
@@ -422,7 +428,7 @@ export class Prd02ShadowSystem {
       withStandardDeviceDepth(this.device, () => {
         this.renderCascades(casters, cascadeCasterLists, resolve, cameraPosition, frame.timeSeconds, skip, prepared);
         this.renderAtlas(casters, resolve, cameraPosition, frame.timeSeconds, prepared, dirtyLights);
-        if (casters.length) this.filterVariance(skip);
+        if (casters.length) this.filterVariance(skip, dirtyLights, previousFilteredAtlas, previousAtlasTarget);
       });
       uniforms = this.frameUniforms();
     } catch (error) {
@@ -787,7 +793,12 @@ export class Prd02ShadowSystem {
     }
   }
 
-  private filterVariance(skip?: ReadonlySet<number>): void {
+  private filterVariance(
+    skip?: ReadonlySet<number>,
+    dirtyLights?: ReadonlySet<number>,
+    previousFilteredAtlas?: Texture,
+    previousAtlasTarget?: RenderTarget | null
+  ): void {
     if (this.config.filter === "vsm") {
       for (const { index } of this.lastFits) {
         if (skip?.has(index)) continue;
@@ -800,6 +811,29 @@ export class Prd02ShadowSystem {
       }
     }
     if (this.atlasTarget && this.lastTiles.some(tile => this.localVariance.has(tile.lightIndex))) {
+      const canReuseAtlas = dirtyLights !== undefined
+        && previousAtlasTarget === this.atlasTarget
+        && previousFilteredAtlas !== undefined
+        && !previousFilteredAtlas.disposed
+        && previousFilteredAtlas.width === this.atlasTarget.width
+        && previousFilteredAtlas.height === this.atlasTarget.height;
+      if (canReuseAtlas) {
+        if (dirtyLights.size === 0) {
+          this.filteredAtlas = previousFilteredAtlas;
+          return;
+        }
+        const dirtyViews = this.lastTiles
+          .filter(tile => dirtyLights.has(tile.lightIndex))
+          .map(tile => ({ rect: tile.scissor, settings: this.localVariance.get(tile.lightIndex) }));
+        if (dirtyViews.length === 0) {
+          this.filteredAtlas = previousFilteredAtlas;
+          return;
+        }
+        this.variancePass ??= new VarianceShadowPass(this.device);
+        this.filteredAtlas = this.variancePass.filter(this.atlasTarget, "atlas", dirtyViews);
+        this.variancePassCount += 2 * dirtyViews.filter(view => view.settings).length;
+        return;
+      }
       this.variancePass ??= new VarianceShadowPass(this.device);
       const views = this.lastTiles.map(tile => ({ rect: tile.scissor, settings: this.localVariance.get(tile.lightIndex) }));
       this.filteredAtlas = this.variancePass.filter(this.atlasTarget, "atlas", views);

@@ -189,6 +189,7 @@ const patrolGame = createGame({
     }
   },
   sound: {
+    request: { credentials: "omit" },
     cues: {
       // art/direction.ts audio[] events on ElevenLabs-made samples (audio/elevenlabs.spec.json,
       // assets/packs/patrol-wing); gunfire has numbered variants picked at random.

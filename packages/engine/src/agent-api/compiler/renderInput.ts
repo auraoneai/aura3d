@@ -18,9 +18,9 @@ import { resolveProductionCameraDepth } from "./cameraDepth.js";
 import { createSceneLabelOcclusionTest, isHtmlCanvas } from "./labels.js";
 import { createAssetProvenance, formatSkippedInlineModelWarning } from "../diagnostics.js";
 import { isRenderableModelNode, productionRenderErrorMessage } from "./observations.js";
-import { composeModelInstanceMatrices, getRootPerformanceQuality, getRootRenderSource, includeRootSourceMetadata, type RootRenderSourceBridge } from "../RootRuntimeSupport.js";
+import { composeModelInstanceMatrices, createCameraProjection, getRootPerformanceQuality, getRootRenderSource, includeRootSourceMetadata, type RootRenderSourceBridge } from "../RootRuntimeSupport.js";
 import { Renderer, resolveSdfTextFrameOpacity, resolveWrinkleMapStrength, warnOnInstancingFallback, type CameraLike, type CollectedLight, type EnvironmentLightingOptions, type ProductionRendererInput, type RenderItem, type RenderSource } from "@aura3d/rendering";
-import { identityMat4 } from "@aura3d/scene/math";
+import { identityMat4, lookAtMat4, multiplyMat4 } from "@aura3d/scene/math";
 import { applyProductionActorAnimation, applySpecRootMotionTransform } from "./animation.js";
 import { resolveActorBoneAttachments } from "../app/actorAnimationHandle.js";
 import { publishActorPose, publishFrameCollected } from "./liveLines.js";
@@ -52,6 +52,44 @@ import { multiplyMat4Into } from "../sceneGraph.js";
 import { collectEmbeddedModelLights, composeEmbeddedLights } from "./modelEmbeddedLights.js";
 import { assertValidPivot, hasNonzeroPivot } from "../pivotGuard.js";
 import { isBuiltinGlyphResource, retainBuiltinGlyphResource } from "./BuiltinGlyphAtlas.js";
+
+interface FrameCameraMemo {
+  readonly snapshot: AuraSceneSnapshot;
+  readonly time: number;
+  readonly runtimeNodes: AuraRuntimeNodeRegistry | undefined;
+  readonly frame: ReturnType<typeof resolveCameraFrame>;
+}
+
+let activeFrameCameraMemo: FrameCameraMemo | null = null;
+
+/** Reuse one resolved camera frame across `buildFrame` and `createProductionRuntimeRendererInput`. */
+export function withFrameCameraMemo<T>(
+  snapshot: AuraSceneSnapshot,
+  time: number,
+  runtimeNodes: AuraRuntimeNodeRegistry | undefined,
+  frame: ReturnType<typeof resolveCameraFrame>,
+  fn: () => T
+): T {
+  const previous = activeFrameCameraMemo;
+  activeFrameCameraMemo = { snapshot, time, runtimeNodes, frame };
+  try { return fn(); }
+  finally { activeFrameCameraMemo = previous; }
+}
+
+function createCameraMatricesFromFrame(
+  cameraSpec: AuraSceneSnapshot["camera"],
+  frame: ReturnType<typeof resolveCameraFrame>,
+  aspect: number
+): { readonly view: Float32Array; readonly projection: Float32Array; readonly viewProjection: Float32Array } {
+  const view = lookAtMat4([...frame.eye], [...frame.target], [...(cameraSpec.up ?? [0, 1, 0])]);
+  const { projectionCamera } = resolveProductionCameraDepth(cameraSpec);
+  const projection = createCameraProjection(projectionCamera, aspect);
+  return {
+    view: new Float32Array(view),
+    projection: new Float32Array(projection),
+    viewProjection: new Float32Array(multiplyMat4(projection, view))
+  };
+}
 
 // Enumerable so compiled/background input spreads retain the exact bridge
 // generation which supplied this frame, without adding a public string field.
@@ -107,13 +145,49 @@ export function releaseBuiltinGlyphFrameOwner(source: object | undefined): void 
  * transform/color arrays are likewise retained per spec array. Flag-off
  * keeps the verbatim calls (C-01).
  */
+const STATIC_INSTANCE_TRANSFORMS = Symbol.for("aura3d.staticInstanceTransforms");
+const STATIC_INSTANCE_FAST_THRESHOLD = 16;
+
+function markStaticInstanceTransforms(array: Float32Array): Float32Array {
+  Object.defineProperty(array, STATIC_INSTANCE_TRANSFORMS, { value: true, configurable: true });
+  return array;
+}
+
+type NodeSizeSnapshot = number | readonly [number, number, number] | undefined;
+
+function snapshotNodeSize(size: unknown): NodeSizeSnapshot {
+  if (typeof size === "number") return size;
+  if (Array.isArray(size) && size.length === 3 && typeof size[0] === "number" && typeof size[1] === "number" && typeof size[2] === "number") {
+    return [size[0], size[1], size[2]];
+  }
+  return undefined;
+}
+
+function sameNodeSize(a: NodeSizeSnapshot, b: unknown): boolean {
+  if (a === b) return true;
+  if (typeof a === "number") return typeof b === "number" && Object.is(a, b);
+  if (a === undefined) return b === undefined;
+  if (!Array.isArray(b) || b.length !== 3) return false;
+  return Object.is(a[0], b[0]) && Object.is(a[1], b[1]) && Object.is(a[2], b[2]);
+}
+
+const validatedInstanceTransformPivots = new WeakMap<readonly AuraTransformSpec[], { readonly length: number; readonly pivoted: boolean }>();
+
 interface RenderInputCache {
   readonly modelMatrix: AuraStaticModelMatrixCache | null;
   sceneNodes?: AuraSceneSnapshot["nodes"];
   lastFrameTime?: number;
-  transforms: WeakMap<readonly AuraTransformSpec[], { fp?: string; primitive?: string; nums?: Float64Array; result: Float32Array }>;
-  colors: WeakMap<readonly AuraColor[], { fp: string; count: number; result: Float32Array | undefined }>;
-  denseOutput: WeakMap<AuraPrimitiveNode, { source: Float32Array; result: Float32Array }>;
+  transforms: WeakMap<readonly AuraTransformSpec[], {
+    fp?: string;
+    primitive?: string;
+    nums?: Float64Array;
+    length?: number;
+    size?: NodeSizeSnapshot;
+    fastStatic?: boolean;
+    result: Float32Array;
+  }>;
+  colors: WeakMap<readonly AuraColor[], { fp?: string; length?: number; fastStatic?: boolean; count: number; result: Float32Array | undefined }>;
+  denseOutput: WeakMap<AuraPrimitiveNode, { source: Float32Array; handleVersion?: number; size?: NodeSizeSnapshot; result: Float32Array }>;
   sizedNodes: WeakMap<AuraPrimitiveNode, AuraPrimitiveNode>;
 }
 
@@ -382,6 +456,23 @@ function prd01InstanceTransforms(transforms: readonly AuraTransformSpec[], node:
   if (cache.modelMatrix === null) return createProductionInstanceTransforms(transforms, node);
   const hit = cache.transforms.get(transforms);
   const primitiveKey = String(node.primitive);
+  if (transforms.length > STATIC_INSTANCE_FAST_THRESHOLD || Object.isFrozen(transforms)) {
+    const sizeKind = isSimpleVec3OrScalar(node.size);
+    if (sizeKind >= 0) {
+      if (hit && hit.fastStatic && hit.primitive === primitiveKey && hit.length === transforms.length && sameNodeSize(hit.size, node.size)) {
+        return hit.result;
+      }
+      const result = markStaticInstanceTransforms(createProductionInstanceTransforms(transforms, node));
+      cache.transforms.set(transforms, {
+        fastStatic: true,
+        primitive: primitiveKey,
+        length: transforms.length,
+        size: snapshotNodeSize(node.size),
+        result
+      });
+      return result;
+    }
+  }
   const numeric = tryMatchOrPackNumericTransforms(transforms, node, hit?.primitive === primitiveKey ? hit.nums : undefined);
   if (numeric !== null) {
     if (numeric.matched && hit) return hit.result;
@@ -402,10 +493,25 @@ function denseInstanceMatrices(node: AuraPrimitiveNode): Float32Array | undefine
   return (node as DenseInstanceNode).instanceMatrices;
 }
 
-function prd01DenseInstanceTransforms(matrices: Float32Array, node: AuraPrimitiveNode, cache: RenderInputCache): Float32Array {
+function prd01DenseInstanceTransforms(
+  matrices: Float32Array,
+  node: AuraPrimitiveNode,
+  cache: RenderInputCache,
+  handleVersion?: number
+): Float32Array {
   const previous = cache.denseOutput.get(node);
+  if (
+    previous &&
+    handleVersion !== undefined &&
+    previous.handleVersion === handleVersion &&
+    previous.source === matrices &&
+    previous.result.length === matrices.length &&
+    sameNodeSize(previous.size, node.size)
+  ) {
+    return previous.result;
+  }
   const out = createProductionInstanceTransformsFromMatrices(matrices, node, previous?.source === matrices ? previous.result : undefined);
-  cache.denseOutput.set(node, { source: matrices, result: out });
+  cache.denseOutput.set(node, { source: matrices, handleVersion, size: snapshotNodeSize(node.size), result: out });
   return out;
 }
 
@@ -414,8 +520,14 @@ function prd01DenseInstanceColors(node: AuraPrimitiveNode, count: number, cache:
   if (rgba !== undefined && rgba.length === count * 4) return rgba;
   const specColors = node.instanceColors;
   if (specColors === undefined) return undefined;
-  const fp = instanceColorFp(specColors);
   const hit = cache.colors.get(specColors);
+  if (specColors.length > STATIC_INSTANCE_FAST_THRESHOLD || Object.isFrozen(specColors)) {
+    if (hit && hit.fastStatic && hit.count === count && hit.length === specColors.length) return hit.result;
+    const result = createProductionInstanceColors(specColors.slice(0, count), count);
+    cache.colors.set(specColors, { fastStatic: true, length: specColors.length, count, result });
+    return result;
+  }
+  const fp = instanceColorFp(specColors);
   if (hit && hit.count === count && hit.fp === fp) return hit.result;
   const result = createProductionInstanceColors(specColors.slice(0, count), count);
   cache.colors.set(specColors, { fp, count, result });
@@ -424,8 +536,14 @@ function prd01DenseInstanceColors(node: AuraPrimitiveNode, count: number, cache:
 
 function prd01InstanceColors(colors: readonly AuraColor[] | undefined, count: number, cache: RenderInputCache): Float32Array | undefined {
   if (colors === undefined || cache.modelMatrix === null) return createProductionInstanceColors(colors, count);
-  const fp = instanceColorFp(colors);
   const hit = cache.colors.get(colors);
+  if (colors.length > STATIC_INSTANCE_FAST_THRESHOLD || Object.isFrozen(colors)) {
+    if (hit && hit.fastStatic && hit.count === count && hit.length === colors.length) return hit.result;
+    const result = createProductionInstanceColors(colors, count);
+    cache.colors.set(colors, { fastStatic: true, length: colors.length, count, result });
+    return result;
+  }
+  const fp = instanceColorFp(colors);
   if (hit && hit.fp === fp && hit.count === count) return hit.result;
   const result = createProductionInstanceColors(colors, count);
   cache.colors.set(colors, { fp, count, result });
@@ -468,9 +586,23 @@ export function assertFramePivotSupported(
   const transforms = meta?.instances ?? node.instances;
   let pivoted = Boolean(meta?.hasPivot || staticParent?.hasPivot || prospectiveMeta?.hasPivot ||
     hasNonzeroPivot(prospectivePivot) || hasNonzeroPivot(localPivot));
-  for (const transform of transforms ?? []) {
-    assertValidPivot(transform.pivot);
-    pivoted ||= hasNonzeroPivot(transform.pivot);
+  if (transforms && transforms.length > 0) {
+    const canMemoPivots = transforms.length > STATIC_INSTANCE_FAST_THRESHOLD || Object.isFrozen(transforms);
+    const cachedPivot = canMemoPivots ? validatedInstanceTransformPivots.get(transforms) : undefined;
+    if (cachedPivot && cachedPivot.length === transforms.length) {
+      pivoted ||= cachedPivot.pivoted;
+    } else {
+      let transformPivoted = false;
+      for (let i = 0; i < transforms.length; i += 1) {
+        const pivot = transforms[i]!.pivot;
+        assertValidPivot(pivot);
+        if (!transformPivoted && hasNonzeroPivot(pivot)) transformPivoted = true;
+      }
+      if (canMemoPivots) {
+        validatedInstanceTransformPivots.set(transforms, { length: transforms.length, pivoted: transformPivoted });
+      }
+      pivoted ||= transformPivoted;
+    }
   }
   if (!pivoted) return false;
   const parented = meta?.isParented ? runtimeNodeParentedTransform(handle!) : undefined;
@@ -733,9 +865,17 @@ function createProductionRuntimeRendererInputOwned(
     return submitted;
   };
   prd01ModelMatrixCache?.beginFrame();
-  const cameraMatrices = createCameraMatrices(snapshot, canvas.width / Math.max(1, canvas.height), time, runtimeNodes);
+  const cameraAspect = canvas.width / Math.max(1, canvas.height);
+  const memoizedCamera = activeFrameCameraMemo
+    && activeFrameCameraMemo.snapshot === snapshot
+    && activeFrameCameraMemo.time === time
+    && activeFrameCameraMemo.runtimeNodes === runtimeNodes
+    ? activeFrameCameraMemo.frame
+    : undefined;
+  const cameraFrame = memoizedCamera ?? resolveCameraFrame(snapshot, snapshot.camera, time, runtimeNodes);
+  const cameraMatrices = createCameraMatricesFromFrame(snapshot.camera, cameraFrame, cameraAspect);
   const viewProjectionMatrix = cameraMatrices.viewProjection;
-  const cameraPosition = resolveCameraFrame(snapshot, snapshot.camera, time, runtimeNodes).eye;
+  const cameraPosition = cameraFrame.eye;
   const lodCamera = { projectionMatrix: cameraMatrices.projection, viewMatrix: cameraMatrices.view, viewProjectionMatrix, position: cameraPosition };
   textureResidency?.beginFrame();
   const embeddedLights: CollectedLight[] = [];
@@ -1052,7 +1192,7 @@ function createProductionRuntimeRendererInputOwned(
       ...(denseMatrices && currentState.node.instances
         ? (() => {
             const dense = prd01DenseInstanceColors(currentState.node, denseMatrices.length / 16, cache);
-            return { instanceTransforms: prd01DenseInstanceTransforms(denseMatrices, currentState.node, cache), ...(dense ? { instanceColors: dense } : {}) };
+            return { instanceTransforms: prd01DenseInstanceTransforms(denseMatrices, currentState.node, cache, primitiveHandle?.version), ...(dense ? { instanceColors: dense } : {}) };
           })()
         : currentState.node.instances ? { instanceTransforms: prd01InstanceTransforms(currentState.node.instances, currentState.node, cache), instanceColors: prd01InstanceColors(currentState.node.instanceColors, currentState.node.instances.length, cache) } : {})
     };

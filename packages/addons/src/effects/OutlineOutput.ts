@@ -2,6 +2,7 @@ import { writeOutlineVertices, type OutlineViewport } from "./OutlineDeformation
 import { cutoutMaterial, maskFormat, type OutlineMask } from "./OutlineCutout";
 import {
   DEFAULT_INSTANCED_PBR_SHADER_NAME, DEFAULT_INSTANCED_UNLIT_SHADER_NAME,
+  DEFAULT_MORPH_UNLIT_SHADER_NAME,
   DEFAULT_NORMAL_MAPPED_PBR_SHADER_NAME, DEFAULT_PBR_SHADER_NAME,
   DEFAULT_TEXTURED_PBR_SHADER_NAME, DEFAULT_TEXTURED_UNLIT_SHADER_NAME,
   DEFAULT_SKINNED_LIT_SHADER_NAME, DEFAULT_SKINNED_LIT_EIGHT_INFLUENCE_SHADER_NAME,
@@ -19,7 +20,11 @@ export interface ToonHullProfile {
   readonly opacity?: number;
 }
 
-export interface OutlineOutputOptions extends ToonHullProfile {
+export interface OutlineOutputOptions {
+  /** Normal extrusion distance in local, world, or screen units depending on `widthSpace`. */
+  readonly width?: number;
+  readonly color?: readonly [number, number, number] | readonly [number, number, number, number];
+  readonly opacity?: number;
   /** Defaults to local units. World widths compensate for scaling. Screen widths use framebuffer pixels and require a viewport. */
   readonly widthSpace?: "local" | "world" | "screen";
   /** Live ink overrides. MaterialInstance entries win over base material entries.
@@ -60,6 +65,7 @@ const KNOWN_OUTLINE_SHADERS = new Set([
   DEFAULT_SKINNED_UNLIT_SHADER_NAME, DEFAULT_SKINNED_UNLIT_EIGHT_INFLUENCE_SHADER_NAME,
   DEFAULT_UNLIT_SHADER_NAME, DEFAULT_PBR_SHADER_NAME,
   DEFAULT_INSTANCED_UNLIT_SHADER_NAME, DEFAULT_INSTANCED_PBR_SHADER_NAME,
+  DEFAULT_MORPH_UNLIT_SHADER_NAME,
   DEFAULT_TEXTURED_UNLIT_SHADER_NAME, DEFAULT_TEXTURED_PBR_SHADER_NAME,
   DEFAULT_NORMAL_MAPPED_PBR_SHADER_NAME
 ]);
@@ -109,8 +115,6 @@ export class OutlineOutput {
   }
 
   /** Returned shell resources stay live until the next items() call or disposal. */
-  items(source: Iterable<RenderItem>): readonly RenderItem[];
-  items(source: Iterable<RenderItem>, viewport?: OutlineViewport): readonly RenderItem[];
   items(source: Iterable<RenderItem>, viewport: OutlineViewport | undefined = undefined): readonly RenderItem[] {
     this.assertAlive();
     if (this.building) throw new Error("Outline output is already building items");
@@ -166,7 +170,7 @@ export class OutlineOutput {
         let material: ShellMaterial | undefined;
         try {
           writeOutlineVertices(item, expanded, width, this.widthSpace === "world", coverage.mask, this.widthSpace === "screen" ? viewport : undefined);
-          shell = new Geometry(expanded, geometry.indexBuffer ? new IndexBuffer(geometry.indexBuffer.data, vertices.vertexCount) : null);
+          shell = new Geometry(expanded, geometry.indexBuffer ? new IndexBuffer(geometry.indexBuffer.data, vertices.vertexCount, geometry.indexBuffer.type) : null);
           shell.drawRange = geometry.drawRange;
           shell.groups = geometry.groups;
           const color = [ink[0], ink[1], ink[2], alpha] as const;
@@ -215,8 +219,6 @@ export class OutlineOutput {
   }
 
   /** Render the source and its shells in a single ordinary renderer frame. */
-  render(renderer: Pick<Renderer, "render">, source: Iterable<RenderItem>, camera?: CameraLike): ReturnType<Renderer["render"]>;
-  render(renderer: Pick<Renderer, "render">, source: Iterable<RenderItem>, camera?: CameraLike, viewport?: OutlineViewport): ReturnType<Renderer["render"]>;
   render(renderer: Pick<Renderer, "render">, source: Iterable<RenderItem>, camera?: CameraLike, viewport: OutlineViewport | undefined = undefined): ReturnType<Renderer["render"]> {
     this.assertAlive();
     const originals: RenderItem[] = [];

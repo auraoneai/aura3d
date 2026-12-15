@@ -68,6 +68,34 @@ describe("R187-007 read-only scene lighting", () => {
     expect(tsl.evaluate(tsl.shadow(1), { sceneLightVisibility1: 0.75 }).value).toEqual([0.75]);
   });
 
+  it("evaluates and compiles BasicShadowFilter, PCFShadowFilter, and shadowPositionWorld directly (R187-007)", () => {
+    // Direct BasicShadowFilter comparisons: depth >= receiverDepth => 1 (lit), depth < receiverDepth => 0 (shadowed).
+    expect(tsl.evaluate(tsl.BasicShadowFilter(0.5, 0.75)).value).toEqual([1]);
+    expect(tsl.evaluate(tsl.BasicShadowFilter(0.5, 0.5)).value).toEqual([1]);
+    expect(tsl.evaluate(tsl.BasicShadowFilter(0.5, 0.25)).value).toEqual([0]);
+
+    // Direct PCFShadowFilter averaging over explicit depth taps, plus sample-count bounds.
+    expect(tsl.evaluate(tsl.PCFShadowFilter(0.5, [0.25, 0.5, 0.75, 0.9])).value).toEqual([0.75]);
+    expect(tsl.evaluate(tsl.PCFShadowFilter(0.8, [0.2, 0.4])).value).toEqual([0]);
+    expect(() => tsl.PCFShadowFilter(0.5, [])).toThrow(/1\.\.32/);
+    expect(() => tsl.PCFShadowFilter(0.5, Array.from({ length: 33 }, () => 0.5))).toThrow(/1\.\.32/);
+
+    // Direct shadowPositionWorld builtin evaluation and portable GLSL + WGSL compilation.
+    expect(tsl.evaluate(tsl.shadowPositionWorld, { positionWorld: [1.5, 2.5, -3.5] }).value).toEqual([1.5, 2.5, -3.5]);
+    const receiverDepth = tsl.shadowPositionWorld.z.abs().div(10);
+    const hardShadow = tsl.BasicShadowFilter(receiverDepth, 0.4);
+    const softShadow = tsl.PCFShadowFilter(receiverDepth, [0.2, 0.4, 0.6, 0.8]);
+    const combined = tsl.vec3(hardShadow, softShadow, tsl.shadowPositionWorld.y.saturate());
+    expect(tsl.evaluate(combined, { positionWorld: [0, 0.5, -3.5] }).value).toEqual([1, 0.75, 0.5]);
+    expect(tsl.evaluate(combined, { positionWorld: [0, 0.5, -5.0] }).value).toEqual([0, 0.5, 0.5]);
+
+    const compiled = tsl.compile({ colorNode: combined });
+    expect(compiled.fragment).toContain("step(");
+    expect(compiled.fragment).toContain("vTslPositionWorld");
+    expect(compiled.wgsl!.fragment).toContain("step(");
+    expect(compiled.wgsl!.fragment).toContain("vTslPositionWorld");
+  });
+
   it("rejects out of range, vertex, alpha-depth and double lighting requests", () => {
     expect(() => tsl.sceneLight(64)).toThrow(/slot/);
     expect(() => tsl.lights(1.5, l => l.radiance)).toThrow(/count/);

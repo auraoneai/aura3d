@@ -172,6 +172,7 @@ const vaultGame = createGame({
     bindings: { "flip-left": "leftFlipper", "flip-right": "rightFlipper", plunger: "serve", tilt: "nudge" }
   },
   sound: {
+    request: { credentials: "omit" },
     cues: {
       // art/direction.ts audio[] events on ElevenLabs-made samples (audio/elevenlabs.spec.json,
       // assets/packs/vault-breakers). Frequent cues have numbered variants picked at random.

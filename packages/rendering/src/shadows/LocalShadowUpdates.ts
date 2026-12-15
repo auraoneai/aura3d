@@ -28,6 +28,16 @@ function rigidCaster(item: RenderItem, key: ShadowCasterVariantKey): Snapshot | 
   ];
 }
 
+function lightDepthSnapshot(light: ShadowSystemLocalLight | undefined): string {
+  if (!light) return "";
+  // Hash only fields that alter depth/moment rendering; ignore receiver-only overrides.
+  return JSON.stringify([
+    light.shadowIndex, light.kind, light.position, light.direction, light.range,
+    light.outerAngleRadians, light.size, light.height, light.cubeBlock,
+    light.near, light.far, light.focus, light.variance
+  ]);
+}
+
 /** Compare only the casters reaching each light, including membership on both
  * sides of a seam. A changed layout requires a full atlas clear. Dynamic depth
  * programs have no general revision contract, so always redraw their lights. */
@@ -49,7 +59,7 @@ export class LocalShadowUpdates {
     for (const [i, tile] of tiles.entries()) {
       const index = tile.lightIndex;
       if (dirty.has(index)) continue;
-      const values = next.get(index) ?? [JSON.stringify(lights.find(light => light.shadowIndex === index))];
+      const values = next.get(index) ?? [lightDepthSnapshot(lights.find(light => light.shadowIndex === index))];
       next.set(index, values);
       values.push(tile.face, ...tile.drawViewProjection, casters[i]!.length);
       for (const item of casters[i]!) {

@@ -225,6 +225,7 @@ const pipsGame = createGame({
     }
   },
   sound: {
+    request: { credentials: "omit" },
     cues: {
       // ElevenLabs-made samples (audio/elevenlabs.spec.json, assets/packs/pips-big-leap). Jump and acorn
       // cues fire constantly, so they have numbered variants picked at random (see cue()).

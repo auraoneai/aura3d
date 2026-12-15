@@ -90,12 +90,19 @@ function toTileUv(m: Float32Array): Float32Array {
   return multiply(bias, m);
 }
 
+const DEFAULT_UNBOUNDED_SHADOW_RANGE = 500;
+
+function effectiveLegacyShadowRange(range: number): number {
+  return Number.isFinite(range) && range > 0.02 ? range : DEFAULT_UNBOUNDED_SHADOW_RANGE;
+}
+
 /** Unbiased clip-space VP for one point-light cube face (90° fov, square). */
 function pointFaceClip(position: Vec3Tuple, range: number, face: number): Float32Array {
   const f = POINT_FACES[face];
   if (!f) throw new Error(`point shadow face must be 0..5, got ${face}`);
-  const near = Math.max(0.01, range * 0.005);
-  const far = Math.max(near + 0.01, range);
+  const effectiveRange = effectiveLegacyShadowRange(range);
+  const near = Math.max(0.01, effectiveRange * 0.005);
+  const far = Math.max(near + 0.01, effectiveRange);
   return multiply(perspective(Math.PI / 2, 1, near, far), lookAt(position, f.dir, f.up));
 }
 
@@ -105,8 +112,9 @@ export function pointShadowFaceMatrix(position: Vec3Tuple, range: number, face: 
 }
 
 function spotClip(position: Vec3Tuple, direction: Vec3Tuple, range: number, outerAngleRadians: number): Float32Array {
-  const near = Math.max(0.01, range * 0.005);
-  const far = Math.max(near + 0.01, range);
+  const effectiveRange = effectiveLegacyShadowRange(range);
+  const near = Math.max(0.01, effectiveRange * 0.005);
+  const far = Math.max(near + 0.01, effectiveRange);
   const fov = Math.min(Math.PI - 1e-3, Math.max(1e-3, outerAngleRadians * 2));
   const up: Vec3Tuple = Math.abs(normalize(direction)[1]!) > 0.999 ? [1, 0, 0] : [0, 1, 0];
   return multiply(perspective(fov, 1, near, far), lookAt(position, normalize(direction), up));

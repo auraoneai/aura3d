@@ -76,7 +76,7 @@ void main() {
 #else
   // Low path (§8.6): baked shore distance stands in for scene-depth thickness.
   thickness = max(v_shore, 0.0);
-  vec3 T = exp(-u_absorption * thickness);
+  vec3 T = exp(-max(u_absorption, vec3(0.0)) * thickness);
   transmitted = mix(u_shallowColor, u_deepColor, clamp(1.0 - T.g, 0.0, 1.0));
 #endif
 ${lowerWaterRadiance("glsl")}
@@ -187,7 +187,7 @@ fn a3dWaterLinearDepth(windowDepth: f32) -> f32 {
   let z = select(windowDepth, 1.0 - windowDepth, aura.u_depthMode.y == 1.0);
   if (aura.u_depthMode.y == 2.0) { return aura.u_near * pow(aura.u_far / aura.u_near, z); }
   if (aura.u_depthMode.x > 0.5) { return mix(aura.u_near, aura.u_far, z); }
-  return (2.0 * aura.u_near * aura.u_far) / (aura.u_far + aura.u_near - (z * 2.0 - 1.0) * (aura.u_far - aura.u_near));
+  return (2.0 * aura.u_near * aura.u_far) / max(aura.u_far + aura.u_near - (z * 2.0 - 1.0) * (aura.u_far - aura.u_near), 1e-6);
 }
 fn a3dWaterSceneLinearDepth(uv: vec2<f32>) -> f32 {
   let packed = a3dTex(u_sceneDepthTexture, u_sceneDepthSampler, uv).rgb;
@@ -310,7 +310,7 @@ ${hasScene ? `  let sceneZ = a3dWaterSceneLinearDepth(suv);
     (1.0 + caustic * aura.u_causticStrength * causticMask * max(0.0, aura.u_sunDirection.y));
   let T = exp(-max(aura.u_absorption, vec3f(0.0)) * opticalDepth);
   transmitted = refracted * T + aura.u_scatterColor * aura.u_sunColor * (vec3f(1.0) - T);` : `  thickness = max(in.shore, 0.0);
-  let T = exp(-aura.u_absorption * thickness);
+  let T = exp(-max(aura.u_absorption, vec3f(0.0)) * thickness);
   transmitted = mix(aura.u_shallowColor, aura.u_deepColor, clamp(1.0 - T.g, 0.0, 1.0));`}
 ${lowerWaterRadiance("wgsl")}
 }

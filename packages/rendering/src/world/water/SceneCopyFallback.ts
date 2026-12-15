@@ -93,7 +93,12 @@ const COPY_DEPTH_WGSL = /* wgsl */ `
 /* @aura3d-bindings */
 @fragment fn fs_main(@builtin(position) pixel: vec4<f32>) -> @location(0) vec4<f32> {
   let params = aura.u_depthUnpack;
-  let sourcePixel = vec2<i32>(pixel.xy / aura.u_copySize * vec2<f32>(textureDimensions(u_srcTexture)));
+  let dims = vec2<i32>(textureDimensions(u_srcTexture));
+  let sourcePixel = clamp(
+    vec2<i32>(pixel.xy / aura.u_copySize * vec2<f32>(dims)),
+    vec2<i32>(0),
+    max(dims - vec2<i32>(1), vec2<i32>(0))
+  );
   var z = textureLoad(u_srcTexture, sourcePixel, 0);
   if (params.w == 1.0) { z = 1.0 - z; }
   var lin = (2.0 * params.x * params.y) / max(params.y + params.x - (z * 2.0 - 1.0) * (params.y - params.x), 1e-6);
@@ -217,7 +222,10 @@ export function sceneCopyFallbackPass(ctx: FrameContributorContext): RenderPass 
       const rtOk = (t: RenderTarget | null) => t && !t.disposed && t.width === w && t.height === h;
       const colorFormat = colorSrc?.format === "rgba16f" ? "rgba16f" : "rgba8";
       const colorOk = rtOk(s.colorTarget) && s.colorTarget?.colorTexture?.format === colorFormat;
-      if (!borrowedColor && !colorOk) {
+      if (borrowedColor && s.colorTarget) {
+        s.colorTarget.dispose();
+        s.colorTarget = null;
+      } else if (!borrowedColor && !colorOk) {
         s.colorTarget?.dispose();
         s.colorTarget = device.createRenderTarget({ width: w, height: h, label: SCENE_COPY_COLOR_KEY, format: colorFormat, depth: false });
       }

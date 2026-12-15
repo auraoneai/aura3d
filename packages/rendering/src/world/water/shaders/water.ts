@@ -42,7 +42,7 @@ float a3dWaterLinearDepth(float z) {
   if (u_depthMode.y == 1.0) z = 1.0 - z;
   if (u_depthMode.y == 2.0) return u_near * pow(u_far / u_near, z);
   if (u_depthMode.x > 0.5) return mix(u_near, u_far, z);
-  return (2.0 * u_near * u_far) / (u_far + u_near - (z * 2.0 - 1.0) * (u_far - u_near));
+  return (2.0 * u_near * u_far) / max(u_far + u_near - (z * 2.0 - 1.0) * (u_far - u_near), 1e-6);
 }
 
 float a3dWaterSceneLinearDepth(vec2 uv) {
@@ -149,7 +149,7 @@ vec3 a3dWaterRefracted(vec2 suv, float waterZ, vec3 n, vec3 worldPos, out float 
   } else {
     thickness = max(refractedZ - waterZ, 0.0);
   }
-  vec3 refracted = texture(u_sceneColor, ruv).rgb;
+  vec3 refracted = textureLod(u_sceneColor, ruv, 0.0).rgb;
   vec3 ray = worldPos - u_cameraPosition;
   float opticalDepth = min(1000.0, thickness * (u_depthMode.x > 0.5 ? 1.0 : length(ray) / max(waterZ, 0.0001)));
   vec3 receiver = worldPos + ray * (opticalDepth / max(length(ray), 0.0001));
@@ -219,7 +219,7 @@ struct A3dWaterUniforms {
 @group(0) @binding(7) var<uniform> u_water : A3dWaterUniforms;
 
 fn a3dWaterLinearDepth(z : f32) -> f32 {
-  return (2.0 * u_water.near * u_water.far) / (u_water.far + u_water.near - (z * 2.0 - 1.0) * (u_water.far - u_water.near));
+  return (2.0 * u_water.near * u_water.far) / max(u_water.far + u_water.near - (z * 2.0 - 1.0) * (u_water.far - u_water.near), 1e-6);
 }
 
 fn a3dWaterFresnel(n : vec3f, V : vec3f) -> f32 {

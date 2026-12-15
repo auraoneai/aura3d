@@ -142,8 +142,12 @@ export class CatmullRomCurve3 extends CurveBase<Vector3> {
   getPoint(t: number): Vector3 {
     const points = this.points;
     const l = points.length;
+    if (l === 0) throw new RangeError("CatmullRomCurve3 evaluation requires at least one control point.");
+    if (!Number.isFinite(t)) throw new RangeError("CatmullRomCurve3 parameter t must be finite.");
+    if (l === 1) return points[0]!.clone();
 
-    const p = (l - (this.closed ? 0 : 1)) * t;
+    const u = this.closed ? t : Math.max(0, Math.min(1, t));
+    const p = (l - (this.closed ? 0 : 1)) * u;
     let intPoint = Math.floor(p);
     let weight = p - intPoint;
 

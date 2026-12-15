@@ -796,7 +796,7 @@ export function emitMigratedSource(source: string): MigrateResult {
           }
         }
         if (spec === "three/webgpu") {
-          pushComment(comments, c.line, `// a3d: three/webgpu — createAuraApp mounts WebGL2; NodeMaterial constructs map to material.node (SH-01 TSL subset, GLSL only); compute maps to compute.* (SH-04, WebGPU-only)`);
+          pushComment(comments, c.line, `// a3d: three/webgpu — createAuraApp supports WebGL2 (default) and opt-in renderer: { backend: "webgpu" }; NodeMaterial constructs map to material.node (SH-01 TSL subset, GLSL and WGSL); compute maps to app.compute.* (SH-04, WebGPU-only)`);
         }
       } else if (spec === "three/tsl") {
         pushComment(comments, c.line, `// TODO(a3d-migrate): three/tsl imports are not rewritten — rebuild node graphs with the tsl.* subset and material.node (see the NodeMaterial row for the supported and unsupported names)`);

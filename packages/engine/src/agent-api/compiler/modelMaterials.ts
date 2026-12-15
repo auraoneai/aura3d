@@ -64,7 +64,7 @@ function assertModelEnvMap(envMap: AuraMaterialSpec["envMap"]): void {
 }
 
 const MODEL_OVERRIDE_KEYS = new Set([
-  "texture", "occlusionMap", "occlusionStrength", "texCoords", "texTransforms",
+  "texture", "occlusionMap", "occlusionStrength", "anisotropyMap", "anisotropy", "anisotropyRotation", "texCoords", "texTransforms",
   "target", "color", "colorMode", "replaceTextures", "roughness", "metallic", "emissive",
   "emissiveIntensity", "clearcoat", "clearcoatRoughness", "envMap", "envMapRotation", "envMapIntensity", "opacity", "rim",
   "transmission", "iridescence", "sheen", "sheenColor", "sheenRoughness",
@@ -233,7 +233,7 @@ export function applyModelTintBridge(node: AuraModelNode): Record<string, unknow
     // Keep the imported surface so its skin, morphs, UVs and alpha mask survive.
     // The normal override bridge still owns displacement, alpha maps and exempt custom slots.
     const { kind: _kind, depthPreview, ...surface } = node.material;
-    return applyModelTintBridge({ ...node, material: { ...surface, side: depthPreview.side, depthWrite: true } });
+    return applyModelTintBridge({ ...node, material: { ...surface, side: depthPreview.side, depthWrite: surface.depthWrite ?? true } });
   }
   if (node.material?.kind === "custom") {
     const name = `model(${node.name ?? node.asset.id}).material`;

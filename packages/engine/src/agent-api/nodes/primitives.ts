@@ -17,7 +17,7 @@ const PRIMITIVE_PARAM_KEYS: Readonly<Record<AuraBuiltinPrimitive, readonly (keyo
   shape: ["shape", "curveSegments"],
   torusKnot: ["tubularSegments", "radialSegments", "radius", "tubeRadius", "tube", "p", "q"],
   polyhedron: ["variant", "radius", "detail"],
-  roundedBox: ["widthSegments", "radialSegments", "radius"],
+  roundedBox: ["widthSegments", "radialSegments", "radius", "uvLayout"],
   lathe: ["points", "phiStart", "phiLength", "radialSegments", "segments"],
   box: ["widthSegments", "heightSegments", "depthSegments", "materialGroups"],
   sphere: ["widthSegments", "heightSegments", "phiStart", "phiLength", "thetaStart", "thetaLength"],

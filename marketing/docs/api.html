@@ -76,7 +76,7 @@
           <a class="doc-card" href="/docs/prompt-recipes">
 
             <h3>Screen-Space &amp; Cinematic Post</h3>
-            <p><code>effects.bloom</code>, <code>neonBloom</code>, <code>cinematicBloom</code>, <code>ambientOcclusion</code> (SSAO), <code>contactOcclusion</code>, <code>contactShadows</code>, <code>screenSpaceReflections</code> (SSR), <code>depthOfField</code>, <code>motionBlur</code>, <code>colorGrade</code>, <code>vignette</code>, <code>filmGrain</code>, <code>chromaticAberration</code>, <code>antiAlias</code> (FXAA), and <code>outline</code>.</p>
+            <p><code>effects.bloom</code>, <code>neonBloom</code>, <code>cinematicBloom</code>, <code>ambientOcclusion</code> (GTAO), <code>contactOcclusion</code>, <code>contactShadows</code>, <code>screenSpaceReflections</code> (per-pixel roughness SSR), <code>depthOfField</code>, <code>motionBlur</code>, <code>colorGrade</code>, <code>vignette</code>, <code>filmGrain</code>, <code>chromaticAberration</code>, <code>antiAlias</code> (MSAA, SMAA, TAA, FXAA), <code>shaderPass</code>, <code>chain</code>, and <code>outline</code>.</p>
             <span class="doc-card-link">Read guide</span>
           </a>
 
@@ -118,22 +118,22 @@
     <section aria-labelledby="preview-6-1">
       <div class="doc-cluster-head">
         <h2 class="h2" id="preview-6-1">6.1 preview examples</h2>
-        <p>These examples link to a snapshot of the 6.1 development branch. Use the matching engine source to try them. The published package may lack these APIs.</p>
+        <p>These examples target the 6.1 source tree on <code>main</code> (unreleased until the 6.1 candidate passes qualification). Use the matching engine source to try them; the published 6.0.0 package may lack these APIs.</p>
       </div>
       <div class="doc-card-grid">
-        <a class="doc-card" href="https://github.com/auraoneai/aura3d/blob/0b774f412a398ae45e00ea6d585d9177b6504324/tools/bench-vs-threejs/baseline/aura/scene.ts">
+        <a class="doc-card" href="https://github.com/auraoneai/aura3d/blob/main/tools/bench-vs-threejs/baseline/aura/scene.ts">
           <h3>Spin a cube</h3>
           <p>Set the camera, lighting and objects in one <code>defineStage</code> call. Change the cube’s <code>spin</code> from <code>[0, 1, 0]</code> to <code>[1, 0, 0]</code> to rotate it around the X axis.</p>
           <span class="doc-card-link">View cube source</span>
         </a>
-        <a class="doc-card" href="https://github.com/auraoneai/aura3d/blob/0b774f412a398ae45e00ea6d585d9177b6504324/tools/bench-vs-threejs/shader-water/aura/scene.ts">
+        <a class="doc-card" href="https://github.com/auraoneai/aura3d/blob/main/tools/bench-vs-threejs/shader-water/aura/scene.ts">
           <h3>Match water reflections to the sky</h3>
           <p>Share a <code>sunDirection</code> between <code>rippleMaterial</code> and <code>skyDomeMaterial</code>. Update <code>waterTime</code> each frame to animate the waves.</p>
           <span class="doc-card-link">View water source</span>
         </a>
-        <a class="doc-card" href="https://github.com/auraoneai/aura3d/blob/0b774f412a398ae45e00ea6d585d9177b6504324/docs/agents/troubleshooting.md#check-webgpu-rendering-and-compute-on-the-same-device">
+        <a class="doc-card" href="https://github.com/auraoneai/aura3d/blob/main/docs/agents/troubleshooting.md#check-webgpu-rendering-and-compute-on-the-same-device">
           <h3>Test WebGPU rendering and compute</h3>
-          <p>Run <code>probeWebGPU(canvas)</code> on a fresh canvas in a secure context. With fallback disabled, a successful run returns a PNG of a blue cube and eight values of <code>0.75</code> from the same device.</p>
+          <p>Run <code>probeWebGPU(canvas)</code> on a fresh canvas in a secure context. With fallback disabled, a successful run returns a PNG of a blue cube and eight values of <code>0.75</code> from the same device. For TSL compute, atomics, indirect dispatch, SSR roughness, WebGPU TAA and the opt-in <code>runtimeQualityPolicy: "p95-120"</code> governor, inspect the repository API references.</p>
           <span class="doc-card-link">Read the WebGPU walkthrough</span>
         </a>
       </div>

@@ -4,7 +4,18 @@ import { setRendererQrFlags } from "../../../packages/rendering/src/renderer/Fra
 import { resetPostprocessGuardWarnings } from "../../../packages/rendering/src/quality/PostprocessGuard";
 import { WebGPUDevice, type WebGPUDeviceLike } from "../../../packages/rendering/src/WebGPUDevice";
 import { MockRenderDevice } from "../../../packages/rendering/src/RenderDevice";
-import { SSR_COMPOSITE_WGSL, SSR_TRACE_MSAA_WGSL, SSR_TRACE_UNIFORM_BYTES, SSR_TRACE_WGSL } from "../../../packages/rendering/src/post/shaders/ssr.wgsl";
+import {
+  SSR_COMPOSITE_WGSL,
+  SSR_GUIDED_TRACE_MSAA_WGSL,
+  SSR_GUIDED_TRACE_WGSL,
+  SSR_TRACE_MSAA_WGSL,
+  SSR_TRACE_UNIFORM_BYTES,
+  SSR_TRACE_WGSL,
+  ssrEnvironmentTrace,
+  ssrHistoryTrace
+} from "../../../packages/rendering/src/post/shaders/ssr.wgsl";
+import { hasSsrGuides, registerSsrTarget, submitSsrDraw } from "../../../packages/rendering/src/post/SsrMaterialGuides";
+import { postSkippedReasons } from "../../../packages/rendering/src/renderer/PostprocessExecution";
 import {
   resolveWebGPUSsrOptions, validateWebGPUSsrFrame, webgpuNativeDepthPostStages, webgpuSsrTraceUniforms, type WebGPUSsrFrame
 } from "../../../packages/rendering/src/post/WebGPUScreenSpaceReflections";
@@ -262,6 +273,97 @@ describe("W3 native WebGPU SSR: MSAA forward targets", () => {
     expect(withWebgpuSsrFrame(webgpu, { cameraFrame: { projectionMatrix: PERSPECTIVE, projectionMatrixInverse: PERSPECTIVE, far: 100, projection: "perspective",
       depth: { clipRange: "minus-one-to-one", clearValue: 1 } } } as never, { sampleCount: 4, multisampledDepthTexture: {} } as never,
       [{ name: "ssr", options: {} }] as never)[0]!.options).toMatchObject({ webgpuFrame: { clipRange: "minus-one-to-one", clearDepth: 1 } });
+  });
+
+  it("emits guided, history and environment variants for both single-sample and MSAA targets with consistent bindings and material reads", () => {
+    const variants = [
+      { label: "single-unguided", code: SSR_TRACE_WGSL, guided: false, msaa: false, history: false, env: false },
+      { label: "msaa-unguided", code: SSR_TRACE_MSAA_WGSL, guided: false, msaa: true, history: false, env: false },
+      { label: "single-guided", code: SSR_GUIDED_TRACE_WGSL, guided: true, msaa: false, history: false, env: false },
+      { label: "msaa-guided", code: SSR_GUIDED_TRACE_MSAA_WGSL, guided: true, msaa: true, history: false, env: false },
+      { label: "single-history", code: ssrHistoryTrace(false, false), guided: false, msaa: false, history: true, env: false },
+      { label: "msaa-history", code: ssrHistoryTrace(false, true), guided: false, msaa: true, history: true, env: false },
+      { label: "single-guided-history", code: ssrHistoryTrace(true, false), guided: true, msaa: false, history: true, env: false },
+      { label: "msaa-guided-history", code: ssrHistoryTrace(true, true), guided: true, msaa: true, history: true, env: false },
+      { label: "single-env", code: ssrEnvironmentTrace(false, false, false), guided: false, msaa: false, history: false, env: true },
+      { label: "msaa-env", code: ssrEnvironmentTrace(false, true, false), guided: false, msaa: true, history: false, env: true },
+      { label: "single-guided-env", code: ssrEnvironmentTrace(true, false, false), guided: true, msaa: false, history: false, env: true },
+      { label: "msaa-guided-env", code: ssrEnvironmentTrace(true, true, false), guided: true, msaa: true, history: false, env: true },
+      { label: "single-guided-history-env", code: ssrEnvironmentTrace(true, false, true), guided: true, msaa: false, history: true, env: true },
+      { label: "msaa-guided-history-env", code: ssrEnvironmentTrace(true, true, true), guided: true, msaa: true, history: true, env: true }
+    ];
+    for (const v of variants) {
+      expect(v.code, v.label).toContain(v.msaa ? "var u_depth: texture_depth_multisampled_2d;" : "var u_depth: texture_depth_2d;");
+      expect(v.code, v.label).toContain("let hitSceneZ = linearDepthAt(buv);");
+      expect(v.code, v.label).toContain("if (hitSceneZ < u_ssr.far * 0.995 && -b.z - hitSceneZ < u_ssr.thickness)");
+      expect(v.code, v.label).toContain("let fresnel = select(vec3f(1.0), mix(f0, vec3f(1.0), pow(1.0 - cosTheta, 5.0)), u_ssr.fresnelEnabled > 0.5);");
+      expect(v.code, v.label).toContain("let confidence = clamp(edgeFade * distanceFade * facing * roughnessGate, 0.0, 0.85);");
+      expect(v.code, v.label).toContain("let lod = clamp(log2(1.0 + roughness * roughness * mix(18.0, 14.0, metallic)), 0.0, 2.0);");
+      if (v.guided) {
+        expect(v.code, v.label).toContain("@group(0) @binding(4) var u_ssrNormalDepth: texture_2d<f32>;");
+        expect(v.code, v.label).toContain("@group(0) @binding(5) var u_ssrSpecular: texture_2d<f32>;");
+        expect(v.code, v.label).toContain("let metallic = clamp(normalLength - 1.0, 0.0, 1.0);");
+        expect(v.code, v.label).toContain("let f0 = specular.rgb;");
+        expect(v.code, v.label).toContain("let roughness = clamp(specular.a, 0.0, 1.0);");
+      } else {
+        expect(v.code, v.label).not.toContain("u_ssrNormalDepth");
+        expect(v.code, v.label).not.toContain("u_ssrSpecular");
+      }
+      if (v.history) {
+        const base = v.guided ? 6 : 4;
+        expect(v.code, v.label).toContain(`@group(0) @binding(${base}) var u_history: texture_2d<f32>;`);
+        expect(v.code, v.label).toContain(`@group(0) @binding(${base + 1}) var u_historyDepth: texture_2d<f32>;`);
+        expect(v.code, v.label).toContain("if (length(prior - current) <= 0.15 + length(current) * 0.35) { current = prior; }");
+      } else {
+        expect(v.code, v.label).not.toContain("u_history");
+      }
+      if (v.env) {
+        const envBinding = 4 + (v.guided ? 2 : 0) + (v.history ? 2 : 0);
+        expect(v.code, v.label).toContain(`@group(0) @binding(${envBinding}) var u_ssrEnv: texture_2d<f32>;`);
+        expect(v.code, v.label).toContain("envMiss(axis, roughness, pixel)");
+      } else {
+        expect(v.code, v.label).not.toContain("u_ssrEnv");
+      }
+    }
+  });
+
+  it("records POST_SSR_MATERIAL_INPUTS_UNAVAILABLE only when material guides are unavailable and unmasked", async () => {
+    const f = await fixtureWithSource();
+    try {
+      resetPostSkipped();
+      f.device.presentLdrPostprocess(f.source, { passes: [
+        { name: "tone-mapping", options: { operator: "aces" } },
+        { name: "ssr", options: { intensity: 0.7, webgpuFrame: frame() } }
+      ], outputTarget: f.output } as never);
+      expect(postSkippedReasons()).toContain("POST_SSR_MATERIAL_INPUTS_UNAVAILABLE");
+
+      // With mirrorIds mask active, fallback diagnostic is suppressed.
+      resetPostSkipped();
+      f.device.presentLdrPostprocess(f.source, { passes: [
+        { name: "tone-mapping", options: { operator: "aces" } },
+        { name: "ssr", options: { intensity: 0.7, mirrorIds: ["floor"], webgpuFrame: frame({ view: [1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1] }) } }
+      ], outputTarget: f.output } as never);
+      expect(postSkippedReasons()).not.toContain("POST_SSR_MATERIAL_INPUTS_UNAVAILABLE");
+
+      // With forward material guides populated, fallback diagnostic is NOT emitted.
+      const guidedSource = f.device.createRenderTarget({
+        width: 10, height: 5, format: "rgba16f", depth: "texture", label: "guided-forward",
+        colorAttachments: [{ format: "rgba16f" }, { format: "rgba16f" }, { format: "rgba16f" }]
+      });
+      registerSsrTarget(guidedSource);
+      submitSsrDraw({ getRenderTarget: () => guidedSource } as never, () => undefined);
+      expect(hasSsrGuides(guidedSource)).toBe(true);
+      resetPostSkipped();
+      f.device.presentLdrPostprocess(guidedSource, { passes: [
+        { name: "tone-mapping", options: { operator: "aces" } },
+        { name: "ssr", options: { intensity: 0.7, webgpuFrame: frame() } }
+      ], outputTarget: f.output } as never);
+      expect(postSkippedReasons()).not.toContain("POST_SSR_MATERIAL_INPUTS_UNAVAILABLE");
+      expect(f.passes.some(pass => pass.label === "webgpu-ssr-trace-24-material-pass")).toBe(true);
+    } finally {
+      resetPostSkipped();
+      f.device.dispose();
+    }
   });
 });
 
