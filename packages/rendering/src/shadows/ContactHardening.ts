@@ -17,6 +17,7 @@ export interface ContactHardeningConfig {
   readonly minRadiusTexels?: number;
   readonly maxRadiusTexels?: number;
   readonly economy?: boolean;
+  readonly balanced?: boolean;
 }
 
 /** Largest filter and search radius, in shadow-map texels. 32 taps cover it with a per-pixel rotation. */
@@ -30,6 +31,12 @@ export interface ContactHardeningReceiver {
   readonly minRadius: number;
   readonly maxRadius: number;
   readonly economy?: boolean;
+  readonly balanced?: boolean;
+}
+
+/** Fourth PCSS uniform component. Keep the original quality and economy codes. */
+export function pcssQualityCode(receiver: ContactHardeningReceiver): number {
+  return receiver.balanced ? 2 : receiver.economy ? 1 : 0;
 }
 
 /**
@@ -49,5 +56,5 @@ export function contactHardeningReceiver(
   if (!Number.isFinite(radiusPerDepth)) return undefined;
   const maxRadius = Math.min(CONTACT_HARDENING_MAX_RADIUS_TEXELS, Math.max(0.5, config.maxRadiusTexels ?? 32));
   const minRadius = Math.min(maxRadius, Math.max(0.5, config.minRadiusTexels ?? 1));
-  return { radiusPerDepth, minRadius, maxRadius, ...(config.economy ? { economy: true } : {}) };
+  return { radiusPerDepth, minRadius, maxRadius, ...(config.balanced ? { balanced: true } : config.economy ? { economy: true } : {}) };
 }

@@ -103,8 +103,8 @@ export interface AuraShadowOptions {
    * Angular diameter of a PCSS sun in radians. Defaults to 0.05.
    */
   readonly lightSize?: number;
-  /** PCF grid on sun and local maps, 3x3 or 5x5. PCSS search + filter cost is 8+16 or 16+32 taps. */
-  readonly filterQuality?: "economy" | "quality";
+  /** PCF grid is 3x3 for economy and balanced, 5x5 for quality. Sun PCSS costs 8+16, 8+12 and 16+32 taps respectively. */
+  readonly filterQuality?: "economy" | "balanced" | "quality";
 }
 export interface AuraDirectionalShadowOptions extends AuraShadowOptions { readonly cascades?: 1 | 2 | 3 | 4 | "auto"; readonly maxDistance?: number; readonly splitLambda?: number; readonly blend?: number;
   /**
@@ -164,7 +164,8 @@ export interface AuraDirectionalShadowOptions extends AuraShadowOptions { readon
  *     .add(primitives.box({ size: [0.6, 2, 0.6], castShadow: true }).position(0, 1, 0))
  * });
  */
-export interface AuraLocalShadowOptions extends Omit<AuraShadowOptions, "mapSize"> {
+export interface AuraLocalShadowOptions extends Omit<AuraShadowOptions, "mapSize" | "filterQuality"> {
+  readonly filterQuality?: "economy" | "quality";
   /** Dimensions of a spot tile or one cube face. Cube faces use the smaller dimension. */
   readonly mapSize?: number | readonly [number, number];
   /**

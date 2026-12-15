@@ -134,7 +134,7 @@ float a3dForwardShadowFactorPcss(vec3 worldPosition, vec3 normal) {
   float rotation = 6.2831853 * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
   // Blocker search: the mean depth distance from the occluders in reach to the receiver's plane.
   int blockers = u_shadowPcss.w > 0.5 ? 8 : 16;
-  int taps = blockers * 2;
+  int taps = u_shadowPcss.w > 1.5 ? 12 : blockers * 2;
   float searchRadius = clamp(projectedDepth * u_shadowPcss.x, u_shadowPcss.y, u_shadowPcss.z);
   float occluderDistance = 0.0;
   float occluders = 0.0;

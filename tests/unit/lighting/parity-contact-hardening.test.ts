@@ -19,6 +19,8 @@ import { QUALITY_TIERS } from "../../../packages/rendering/src/contracts/quality
 import { setRendererQrFlags } from "../../../packages/rendering/src/renderer/FrameGraph";
 import { executePrd02BridgedShadowMap, prd02ShadowConfig } from "../../../packages/rendering/src/shadows/Prd02ShadowBridge";
 import { CONTACT_HARDENING_MAX_RADIUS_TEXELS, contactHardeningReceiver } from "../../../packages/rendering/src/shadows/ContactHardening";
+import { graphPcssGlsl, graphPcssWgsl } from "../../../packages/rendering/src/shadows/GraphPcss";
+import { sunShadowFilter } from "../../../packages/rendering/src/shadows/ReceiverFilter";
 import { applyForwardShadowMapUniforms } from "../../../packages/rendering/src/forward/Lighting";
 import { generateProgramImpl } from "../../../packages/rendering/src/program/ProgramGenerator";
 import { normalizeProgramFeatures, SHADOW_CONTACT_HARDENING_FEATURE } from "../../../packages/rendering/src/program/ProgramFeatures";
@@ -70,6 +72,11 @@ describe("contact hardening: engine option to shadow config", () => {
     expect(() => config({ filter: "pcss", maxRadiusTexels: 33 })).toThrow(/SHADOW_RADIUS_CAP_INVALID/);
     expect(config({}).contactHardening).toBeUndefined();
     expect(config({ contactHardening: false, lightSize: 0.3 }).contactHardening).toBeUndefined();
+  });
+
+  it("accepts the directional balanced tier and keeps invalid quality checks", () => {
+    expect(config({ filter: "pcss", filterQuality: "balanced" }).filterQuality).toBe("balanced");
+    expect(() => config({ filter: "pcss", filterQuality: "unknown" })).toThrow(/SHADOW_FILTER_QUALITY_INVALID/);
   });
 
   it("carries the light size, with a default", () => {
@@ -127,6 +134,14 @@ describe("contact hardening: the bridge hands the receiver values to the forward
     const soft = bridged({ contactHardening: { lightSize: 0.1 } });
     // `receiveShadow: false` is honoured on the lighting path (the renderer's flag scope), as for the fixed kernel.
     setRendererQrFlags(FLAGS_ON);
+    for (const [filterQuality, code, taps, blockerTaps] of [
+      ["balanced", 2, 20, 8], ["economy", 1, 24, 8], ["quality", 0, 48, 16]
+    ] as const) {
+      const options = { filter: "pcss" as const, filterQuality, contactHardening: { lightSize: 0.1 } };
+      const map = bridged(options);
+      expect(bind(map, item, ["u_shadowPcss"])).toEqual([map.pcss!.radiusPerDepth, 1, 32, code]);
+      expect(sunShadowFilter(options)).toMatchObject({ taps, blockerTaps, fallbackTaps: code ? 9 : 25 });
+    }
     expect(bind(soft, item, ["u_shadowPcss"])).toEqual([soft.pcss!.radiusPerDepth, 1, 32, 0]);
     expect(bind(soft, item, [])).toBeUndefined();
     expect(bind(bridged({}), item, ["u_shadowPcss"])).toEqual([0, 0, 0, 0]);
@@ -180,6 +195,23 @@ describe("contact hardening: a program variant, not part of the default programs
     expect(program.materialBinding.byteLength).toBe(GENERATED_PBR_MATERIAL_LAYOUT.size);
     expect(GENERATED_PBR_MATERIAL_OFFSETS.shadowPcss).toBeUndefined();
     expect(wgsl(variant).materialBinding.byteLength).toBe(program.materialBinding.byteLength);
+  });
+
+  it("selects 8+12 taps in forward and graph programs without changing the radius cap", () => {
+    expect(glsl(variant).fragment).toContain("u_shadowPcss.w > 1.5 ? 12 : blockers * 2");
+    expect(wgsl(variant).fragment).toContain("select(blockers * 2, 12, material.shadowSamples[1].w > 0.5)");
+    for (const cascades of [false, true]) {
+      const binding = cascades ? "u_graphCascadePcss[cascade]" : "u_shadowPcss";
+      expect(graphPcssGlsl(cascades)).toContain(binding + ".w > 1.5 ? 12 : blockers * 2");
+      expect(graphPcssWgsl(cascades)).toContain("select(blockers * 2, 12, aura." + binding + ".w > 1.5)");
+      expect(graphPcssWgsl(cascades)).not.toContain("material.shadowSamples");
+    }
+    for (const code of [0, 1, 2]) {
+      const bytes = packGeneratedPbrMaterialUniforms(new Map<string, UniformValue>([["u_shadowPcss", [128, 1, 6, code]]]));
+      const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+      expect(view.getFloat32(GENERATED_PBR_MATERIAL_OFFSETS.shadowSamples! + 12, true)).toBe(code ? -6 : 6);
+      expect(view.getFloat32(GENERATED_PBR_MATERIAL_OFFSETS.shadowSamples! + 28, true)).toBe(code === 2 ? 1 : 0);
+    }
   });
 
   it("WGSL: the variant reads its values from the two free components of localShadowTexel", () => {

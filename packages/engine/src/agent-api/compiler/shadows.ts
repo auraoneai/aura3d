@@ -232,7 +232,7 @@ export interface ShadowSystemConfig {
    * which keeps the default kernel (the same as 1).
    */
   readonly softness?: number;
-  readonly filterQuality?: "economy" | "quality";
+  readonly filterQuality?: "economy" | "balanced" | "quality";
   /**
    * The sun's `shadow.fit` box (5.7.0): one cascade over a fixed light-space box, so the light matrix and the world size of
    * a shadow-map texel do not follow the camera. Absent for `fit: "camera"` or unset (the camera-fit cascades).
@@ -378,7 +378,7 @@ export function sceneShadowRadius(snapshot: AuraSceneSnapshot): number {
  */
 export function resolveShadowSystemConfig(
   snapshot: AuraSceneSnapshot,
-  descriptors: readonly { readonly kind?: string; readonly shadowRequested: boolean; readonly shadowDisabled?: boolean; readonly shadowOptions?: { readonly cascades?: number | "auto"; readonly maxDistance?: number; readonly splitLambda?: number; readonly blend?: number; readonly mapSize?: number | readonly [number, number]; readonly intensity?: number; readonly normalBiasUnits?: "texel" | "world"; readonly filter?: "hard" | "pcf" | "pcss" | "vsm"; readonly blurSamples?: number; readonly varianceFloor?: number; readonly lightBleedReduction?: number; readonly bias?: number; readonly normalBias?: number; readonly softness?: number; readonly filterQuality?: "economy" | "quality"; readonly maxRadiusTexels?: number; readonly fit?: unknown; readonly contactHardening?: unknown; readonly lightSize?: unknown } }[],
+  descriptors: readonly { readonly kind?: string; readonly shadowRequested: boolean; readonly shadowDisabled?: boolean; readonly shadowOptions?: { readonly cascades?: number | "auto"; readonly maxDistance?: number; readonly splitLambda?: number; readonly blend?: number; readonly mapSize?: number | readonly [number, number]; readonly intensity?: number; readonly normalBiasUnits?: "texel" | "world"; readonly filter?: "hard" | "pcf" | "pcss" | "vsm"; readonly blurSamples?: number; readonly varianceFloor?: number; readonly lightBleedReduction?: number; readonly bias?: number; readonly normalBias?: number; readonly softness?: number; readonly filterQuality?: "economy" | "balanced" | "quality"; readonly maxRadiusTexels?: number; readonly fit?: unknown; readonly contactHardening?: unknown; readonly lightSize?: unknown } }[],
   tier: AuraQualityTier,
   options: {
     readonly cameraFar?: number;
@@ -425,7 +425,7 @@ export function resolveShadowSystemConfig(
   setCompileEvidence("__A3D_SHADOW_TAP_TIER__", { tier: tapTier.tier, reason: tapTier.reason, casterInstances: allCasterInstances, quality: tier });
   const softness = resolveShadowSoftness(sunOptions?.softness);
   const { filterQuality, maxRadiusTexels } = sunOptions ?? {};
-  if (filterQuality !== undefined && filterQuality !== "quality" && filterQuality !== "economy") throw new RangeError("SHADOW_FILTER_QUALITY_INVALID");
+  if (filterQuality !== undefined && filterQuality !== "quality" && filterQuality !== "economy" && filterQuality !== "balanced") throw new RangeError("SHADOW_FILTER_QUALITY_INVALID");
   if (maxRadiusTexels !== undefined && (!Number.isFinite(maxRadiusTexels) || maxRadiusTexels < 0.5 || maxRadiusTexels > 32)) {
     throw new RangeError("SHADOW_RADIUS_CAP_INVALID: expected 0.5 to 32 texels");
   }

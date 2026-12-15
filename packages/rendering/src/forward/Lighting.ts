@@ -1,5 +1,6 @@
 // PR 0b-2 carve-out (CONTRACTS.md §3.3) — verbatim move from ForwardPass.ts; 0 changed logic lines.
 
+import { pcssQualityCode } from "../shadows/ContactHardening.js";
 import type { ForwardLocalShadowOptions, ForwardPointShadowMapOptions, ForwardShadowMapOptions } from "../ForwardPass.js";
 import { applyShadowPcfTapTier, type ShadowPcfTapTier } from "../shadows/ShadowFilterTier.js";
 import { MAX_FORWARD_LOCAL_SHADOW_TILES, MAX_FORWARD_SHADOW_PCF_SAMPLES, identityMatrix, isFiniteArrayLike, toMat4Uniform } from "../ForwardPass.js";
@@ -268,7 +269,7 @@ export function applyForwardShadowMapUniforms(
   // Contact hardening (PCSS): x = 0 keeps the fixed kernel above.
   if (shader.reflection.uniforms.has("u_shadowPcss")) {
     const pcss = shadowMap.pcss;
-    uniforms.set("u_shadowPcss", pcss && shadowed && filterKernel.mode !== "none" ? [pcss.radiusPerDepth, pcss.minRadius, pcss.maxRadius, pcss.economy ? 1 : 0] : [0, 0, 0, 0]);
+    uniforms.set("u_shadowPcss", pcss && shadowed && filterKernel.mode !== "none" ? [pcss.radiusPerDepth, pcss.minRadius, pcss.maxRadius, pcssQualityCode(pcss)] : [0, 0, 0, 0]);
   }
 }
 

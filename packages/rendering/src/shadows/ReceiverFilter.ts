@@ -1,7 +1,7 @@
 import type { CollectedLocalShadow } from "../LightCollector";
 
 export const MAX_SHADOW_SOFTNESS_TEXELS = 8;
-export type ShadowFilterQuality = "economy" | "quality";
+export type ShadowFilterQuality = "economy" | "balanced" | "quality";
 
 /** Two low bits retain the existing bias flags. Zero filter code preserves
  * the default bilinear comparison, one selects a single texel. Other codes
@@ -25,15 +25,16 @@ export function sunShadowFilter(config: Pick<import("./ShadowSystem").ShadowSyst
   if (config.filter === "vsm") return { filter: "vsm", taps: 1 };
   if (config.filter === "hard" || config.softness === 0) return { filter: "hard", radius: 0, taps: 1 };
   const radius = Math.min(config.softness ?? 1, MAX_SHADOW_SOFTNESS_TEXELS);
-  const gridTaps = config.filterQuality === "economy" ? 9 : config.filterQuality === "quality" ? 25
+  const gridTaps = config.filterQuality === "quality" ? 25 : config.filterQuality ? 9
     : radius <= 1 ? 9 : radius <= 2 ? 25 : 32;
   const taps = Math.min(gridTaps, config.pcfTapTier ?? 32);
   const pcss = config.contactHardening;
   if (!pcss) return { filter: "pcf", radius, taps };
+  const tier = config.filterQuality ?? (pcss.balanced ? "balanced" : pcss.economy ? "economy" : "quality");
   const maxRadius = pcss.maxRadiusTexels ?? 32;
   return {
     filter: "pcss", radius: Math.min(maxRadius, Math.max(0.5, pcss.minRadiusTexels ?? 1)), maxRadius,
-    lightSize: pcss.lightSize, taps: pcss.economy ? 24 : 48, blockerTaps: pcss.economy ? 8 : 16,
+    lightSize: pcss.lightSize, taps: tier === "balanced" ? 20 : tier === "economy" ? 24 : 48, blockerTaps: tier === "quality" ? 16 : 8,
     fallbackTaps: taps, fallbackReceivers: ["classic", "custom", "shadow-catcher"]
   };
 }

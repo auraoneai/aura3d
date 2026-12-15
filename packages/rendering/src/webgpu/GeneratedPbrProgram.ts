@@ -2082,11 +2082,13 @@ export function packGeneratedPbrMaterialUniforms(uniforms: ReadonlyMap<string, U
   const attenuationDistance = rawAttenuation === Infinity ? 3.4028234663852886e38 : scalar(uniforms, "u_volumeAttenuationDistance", 3.4028234663852886e38);
   let shadowSamples = numbers(uniforms, "u_shadowPcfSamples", 128, ZEROS_128);
   // PCF uses xyz only. Keep the existing material layout and store the
-  // PCSS radius cap in the spare w component, negative for the cheaper tier.
+  // PCSS radius cap in the spare w component, negative for 8 blockers.
+  // The next spare w selects a 12-tap filter for balanced PCSS.
   const pcss = numbers(uniforms, "u_shadowPcss", 4, ZEROS_4);
   if (pcss[0]! > 0) {
     const packed = Array.from(shadowSamples);
     packed[3] = (pcss[2] || 32) * (pcss[3] ? -1 : 1);
+    packed[7] = pcss[3] === 2 ? 1 : 0;
     shadowSamples = packed;
   }
   const localMatrices = numbers(uniforms, "u_localShadowMatrices", 96, ZEROS_96);

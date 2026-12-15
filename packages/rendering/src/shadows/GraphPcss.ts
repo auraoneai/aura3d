@@ -36,7 +36,7 @@ fn generatedForwardShadowPcss(world: vec3f, normal: vec3f, fragCoord: vec2f) -> 
   let rotation = 6.2831853 * fract(52.9829189 * fract(dot(fragCoord, vec2f(0.06711056, 0.00583715))));
   let signedCap = material.shadowSamples[0].w;
   let blockers = select(16, 8, signedCap < 0.0);
-  let taps = blockers * 2;
+  let taps = select(blockers * 2, 12, material.shadowSamples[1].w > 0.5);
   let limits = vec3f(material.localShadowTexel.z, material.localShadowTexel.w, abs(signedCap));
   let searchRadius = clamp(receiver * limits.x, limits.y, limits.z);
   var occluderDistance = 0.0; var occluders = 0.0;
@@ -56,7 +56,7 @@ fn generatedForwardShadowPcss(world: vec3f, normal: vec3f, fragCoord: vec2f) -> 
 }`;
 
 /** Retarget the generated filters to graph bindings, preserving the depth
- * gradient, sample rotation, blocker search and economy tier. */
+ * gradient, sample rotation, blocker search and tap tiers. */
 export function graphPcssGlsl(cascade: boolean): string {
   const source = SHADOW_CONTACT_HARDENING_CHUNK_GLSL.split("// The sun takes")[0]!;
   if (!cascade) return source;
@@ -84,6 +84,7 @@ export function graphPcssWgsl(cascade: boolean): string {
     .replace("material.shadowParams.y", cascade ? params + ".x" : "aura.u_shadowMapStrength")
     .replace("material.shadowTexel.z", cascade ? params + ".w" : "aura.u_shadowMapNormalBias")
     .replace("material.shadowTexel.xy", cascade ? "aura.u_graphCascadeTexels[cascade].xy" : "aura.u_shadowMapTexelSize")
+    .replace("material.shadowSamples[1].w > 0.5", `${pcss}.w > 1.5`)
     .replace("material.shadowSamples[0].w", `select(${pcss}.z, -${pcss}.z, ${pcss}.w > 0.5)`)
     .replace("material.localShadowTexel.z, material.localShadowTexel.w", pcss + ".xy");
   if (!cascade) return source;

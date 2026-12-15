@@ -1,4 +1,5 @@
 import { displacementBounds } from "./materials/displacementBounds";
+import { pcssQualityCode } from "./shadows/ContactHardening.js";
 import { capturedTransmissionTarget } from "./forward/transmissionTargetStore";
 import { OUTPUT_HOOK_FEATURE } from "./ShaderTemplateHooks";
 import { applyLineNodes } from "./forward/LineNodes";
@@ -4798,7 +4799,7 @@ function applyGraphCascadeUniforms(options: ForwardPassOptions, item: RenderItem
     const packed = packForwardShadowPcfSamples(kernel, item.label);
     splits[index] = cascade.far;
     matrices.set(toMat4Uniform(map.lightMatrix, "cascade.lightMatrix", item.label), index * 16);
-    if (map.pcss) pcss.set([map.pcss.radiusPerDepth, map.pcss.minRadius, map.pcss.maxRadius, Number(!!map.pcss.economy)], index * 4);
+    if (map.pcss) pcss.set([map.pcss.radiusPerDepth, map.pcss.minRadius, map.pcss.maxRadius, pcssQualityCode(map.pcss)], index * 4);
     params.set([strength, bias, slopeBias, normalBias], index * 4);
     texels.set([texel[0]!, texel[1]!, kernel.samples.length, cascade.blendStart ?? cascade.far], index * 4);
     samples.set(packed, index * MAX_FORWARD_SHADOW_PCF_SAMPLES * 4);

@@ -162,7 +162,7 @@ export function prd02ShadowConfig(
       ? { contactHardening: {
           lightSize: compiled?.contactHardening?.lightSize ?? 0.05,
           ...(compiled?.contactHardening?.maxRadiusTexels !== undefined ? { maxRadiusTexels: compiled.contactHardening.maxRadiusTexels } : {}),
-          ...(compiled?.filterQuality === "economy" ? { economy: true } : {}),
+          ...(compiled?.filterQuality === "balanced" ? { balanced: true } : compiled?.filterQuality === "economy" ? { economy: true } : {}),
           ...(compiled?.softness !== undefined ? { minRadiusTexels: Math.min(8, compiled.softness) } : {})
         } }
       : {})
@@ -584,6 +584,7 @@ export function executePrd02BridgedShadowMap(input: Prd02BridgeInput): ForwardSh
   // The fitter lerps between the VP's near/far corners, so it gets the
   // camera's real clip range; `config.maxDistance` caps the cascade splits.
   const uniforms = reused?.frame.uniforms ?? system.update({
+    automaticLocalUpdates: !updateRequest,
     partial,
     // A reversed camera's matrix is re-expressed in standard depth by the fitter.
     camera: { viewProjectionMatrix: camera.viewProjectionMatrix, near, far: camera.far ?? 200, ...(cameraDepthOf(camera) ? { depth: cameraDepthOf(camera) } : {}) },
@@ -825,13 +826,13 @@ function softBridgeKernel(softness: number): ShadowFilterKernel {
  * `"pcf"`, `"pcss"` and the tier filters (`"castano"`, `"vogel"`) share this kernel on the bridge: the receiver shaders
  * sample raw depth with nearest filtering. PBR receivers replace it with PCSS when requested.
  */
-export function prd02BridgeShadowFilterKernel(filter: string, softness: number | undefined, quality?: "economy" | "quality"): ShadowFilterKernel {
+export function prd02BridgeShadowFilterKernel(filter: string, softness: number | undefined, quality?: import("./ReceiverFilter").ShadowFilterQuality): ShadowFilterKernel {
   if (filter === "hard" || filter === "vsm") return HARD_BRIDGE_KERNEL;
   if (!quality && (softness === undefined || softness === 1 || !Number.isFinite(softness))) return DEFAULT_BRIDGE_KERNEL;
   if (softness !== undefined && softness <= 0) return HARD_BRIDGE_KERNEL;
   const clamped = Math.min(MAX_SHADOW_SOFTNESS_TEXELS, softness ?? 1);
   // Non-overlapping ranges for automatic, 3x3 and 5x5 grids.
-  const key = clamped + (quality === "quality" ? 18 : quality === "economy" ? 9 : 0);
+  const key = clamped + (quality === "quality" ? 18 : quality ? 9 : 0);
   const cached = softBridgeKernels.get(key);
   if (cached) return cached;
   // An animated softness would otherwise grow the cache without bound.
