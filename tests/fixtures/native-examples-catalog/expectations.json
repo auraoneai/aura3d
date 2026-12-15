@@ -2698,12 +2698,12 @@
       },
       "source": {
         "path": "apps/showcase-cross-hop/src/main.ts",
-        "sha256": "764e6cfd2e16a0e0828109769bca25186f08f6d5a8b0d005d62451f6428bf46b"
+        "sha256": "f315de9b4486e87bf851dd65a569e934dfc9718e6cdc4f08bdc283f1e2bba7e5"
       },
       "sourceDependencies": [
         {
           "path": "apps/showcase-cross-hop/src/game/core.ts",
-          "sha256": "0215de25523ef1eb3cc9ce4d87c14584970a59262edb092ecc9826da4e053ccc"
+          "sha256": "140b8de808dc64137e430fb51e5ba928a03c9741f242ca6bf6ec425cf39aec36"
         },
         {
           "path": "apps/showcase-cross-hop/src/game/world.ts",
@@ -2990,12 +2990,12 @@
       },
       "source": {
         "path": "apps/showcase-dot-dash-3d/src/main.ts",
-        "sha256": "09b3f0b92a724742419796275bfc32e4761d0c59927ef9cac8e0c97c56d6151d"
+        "sha256": "55b841c2af46d77a3de638a050a9c41ab46b42236246e01622bad2d6dcf8b346"
       },
       "sourceDependencies": [
         {
           "path": "apps/showcase-dot-dash-3d/src/game/world.ts",
-          "sha256": "1b960fcc6c3d4f0dfeac9a0a03914b5ed9ee2a7bb4f153606e4ad641b6768642"
+          "sha256": "ffe6e86bc1d29a25e449d76ea35aa27cbf76da1cfea590b6fb8a7b804a9aade2"
         },
         {
           "path": "apps/showcase-dot-dash-3d/src/game/camera.ts",
@@ -6035,7 +6035,7 @@
       },
       "source": {
         "path": "apps/showcase-heatsink/src/main.ts",
-        "sha256": "eb9a3ced031c2a918240145a605ac71f1cd9ab9a01fe510b9522e5fbb43e02e6"
+        "sha256": "ad1871326f1c78bdc437b1d7fefb1bbdb0ac373fb68f0ae677a302ba6d34569b"
       },
       "sourceDependencies": [
         {
