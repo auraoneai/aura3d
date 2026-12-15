@@ -4,13 +4,16 @@ import { startExampleDevServer } from "./example-dev-server";
 
 // Capture one row per 1/60 s sample. Use the actual lowered fragment node, isolated
 // from lighting, foam and displacement. Blue encodes the row for readback orientation.
+const marker = "r187.water-flow";
 const sources = {
-  label: "r187.water-flow", marker: "r187.water-flow",
+  label: marker, marker,
   portableBindings: flowBindings(flowingWater),
   vertex: `#version 300 es
+// ${marker}
 layout(location=0) in vec2 a_position;
 void main() { gl_Position = vec4(a_position, 0.0, 1.0); }`,
   fragment: `#version 300 es
+// ${marker}
 precision highp float;
 ${lowerFlowingWater(flowingWater, "glsl")}
 out vec4 color;
@@ -21,8 +24,10 @@ void main() {
 }`,
   webgpu: {
     vertex: `/* @aura3d-bindings */
+// ${marker}
 @vertex fn vs_main(@location(0) p: vec2f) -> @builtin(position) vec4f { return vec4f(p, 0.0, 1.0); }`,
     fragment: `/* @aura3d-bindings */
+// ${marker}
 ${lowerFlowingWater(flowingWater, "wgsl")}
 @fragment fn fs_main(@builtin(position) p: vec4f) -> @location(0) vec4f {
   let frame = floor(p.y);
