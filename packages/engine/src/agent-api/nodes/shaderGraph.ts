@@ -142,7 +142,7 @@ function validateGraphDataValue(type: ShaderDataType, value: unknown, path: stri
 }
 
 /** Deterministic JSON, rejecting non-data input instead of silently losing it. */
-function canonical(value: unknown, path: string, active: Set<object>): string {
+export function canonicalGraphData(value: unknown, path = "$", active = new Set<object>()): string {
   if (value === null || typeof value === "boolean" || typeof value === "string") return JSON.stringify(value);
   if (typeof value === "number") {
     if (!Number.isFinite(value)) return graphFailure("invalid-serialization", "non-finite numbers are not serializable", path);
@@ -154,6 +154,13 @@ function canonical(value: unknown, path: string, active: Set<object>): string {
   if (!Array.isArray(value) && prototype !== Object.prototype && prototype !== null) {
     return graphFailure("invalid-serialization", "graph data must contain only plain objects and arrays", path);
   }
+  for (const key of Reflect.ownKeys(value)) {
+    const descriptor = Object.getOwnPropertyDescriptor(value, key)!;
+    if (typeof key !== "string" || !("value" in descriptor) ||
+      (Array.isArray(value) ? key !== "length" && !/^(0|[1-9]\d*)$/.test(key) : !descriptor.enumerable)) {
+      return graphFailure("invalid-serialization", "graph data must contain only plain data properties", path);
+    }
+  }
   active.add(value);
   try {
     if (Array.isArray(value)) {
@@ -162,12 +169,12 @@ function canonical(value: unknown, path: string, active: Set<object>): string {
       for (let index = 0; index < length; index++) {
         const itemPath = `${path}[${index}]`;
         if (!Object.hasOwn(value, index)) return graphFailure("invalid-serialization", "sparse arrays are not serializable", itemPath);
-        entries.push(canonical(value[index], itemPath, active));
+        entries.push(canonicalGraphData(value[index], itemPath, active));
       }
       return `[${entries.join(",")}]`;
     }
     const record = value as Record<string, unknown>;
-    return `{${Object.keys(record).sort().filter((key) => record[key] !== undefined).map((key) => `${JSON.stringify(key)}:${canonical(record[key], `${path}.${key}`, active)}`).join(",")}}`;
+    return `{${Object.keys(record).sort().filter((key) => record[key] !== undefined).map((key) => `${JSON.stringify(key)}:${canonicalGraphData(record[key], `${path}.${key}`, active)}`).join(",")}}`;
   } finally {
     active.delete(value);
   }
@@ -190,7 +197,7 @@ function canonical(value: unknown, path: string, active: Set<object>): string {
  * ```
  */
 export function serializeShaderGraph(graph: ShaderGraphDocument): string {
-  const data = canonical(graph, "$", new Set());
+  const data = canonicalGraphData(graph, "$", new Set());
   const diagnostics = validateShaderGraph(graph);
   if (diagnostics.length) throw new ShaderGraphError(diagnostics);
   return data;

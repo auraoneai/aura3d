@@ -6,6 +6,8 @@ import { assertAuraCustomMaterialSpec } from "../compiler/customMaterial.js";
 import { parseAuraColor } from "../../contracts/sceneGraph.js";
 import { materialNode } from "./tsl/index.js";
 import type { TslMaterialNodeOptions } from "./tsl/emit.js";
+import { graphRegistry } from "./graphRegistry.js";
+import { importNodeObjects } from "./importNodeObjects.js";
 import { migrateTslShaderGraph, shaderGraphMaterial, type ShaderGraphMaterialOptions } from "./shaderGraph.js";
 import { PHYSICAL_SPEC_KEYS, createMaterialCapabilityDiagnostics, createMaterialInspector, proceduralTexture } from "../nodes/materialTools.js";
 import { neon } from "../nodes/neon.js";
@@ -1060,6 +1062,8 @@ export const material = /* @__PURE__ */ lazyNamespace(() => ({
    * ```
    */
   shadow: shadowMaterial,
+  graphRegistry,
+  importNodeObjects,
   /** Node material from a persistent graph or the existing TSL expression API. */
   node: (options: (TslMaterialNodeOptions | ShaderGraphMaterialOptions) & Pick<AuraCarriedMaterialOptions, "wireframe">): AuraMaterialSpec =>
     carryMaterialRenderOptions("material.node", options, nodeMaterial as (options?: TslMaterialNodeOptions | ShaderGraphMaterialOptions) => AuraMaterialSpec),
