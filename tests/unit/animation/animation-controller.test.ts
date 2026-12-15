@@ -16,7 +16,11 @@ import type { AuraRuntimeNodeHandle } from "../../../packages/engine/src/agent-a
 import type { AuraResolvedClipInfo } from "../../../packages/engine/src/contracts/animation";
 import { resolveQrFlags } from "../../../packages/engine/src/contracts/flags";
 import {
+  bindActorAnimationContext,
+  createActorAnimationContext,
   createPrd06ActorAnimationApi,
+  disposeActorAnimationContext,
+  resolveAnimationClipsForNode,
   registerActorClipInfoSource,
   registerPrd06AnimationActor,
   resetActorClipInfoSources,
@@ -487,6 +491,77 @@ describe("PRD-06 clip drive + resolveAnimationClips (T0.4–T0.6, T0.8)", () => 
 
     controller.update(3.0);
     expect(controller.state("Walk")?.localTime).toBeCloseTo(3.5 - 2.367);
+  });
+
+  it("does not animate the retired courier when app disposal settles pending clip lookups", async () => {
+    setQrAnimationFlags(qrAnimationOn());
+    const context = createActorAnimationContext(qrAnimationOn());
+    const owner = {};
+    bindActorAnimationContext(owner, context);
+    const controller = new AnimationController<string>();
+    controller.registerEmbeddedGLBClips({ assetId: "courier", clips: ["idle"] });
+    const node = createRuntimeNodeStub("courier", {
+      resolveAnimationClips: () => resolveAnimationClipsForNode("courier", owner)
+    });
+    controller.bindRuntimeNode(node, { id: "courier-body", defaultClipId: "idle", applyPose: false });
+    controller.play("idle");
+    controller.dispose();
+    disposeActorAnimationContext(context);
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(node.latestAnimationBinding).toBeUndefined();
+    expect(node.latestAnimation).toBeUndefined();
+  });
+
+  it("ignores stale clip completion and disposal after replacing a binding with the same id", async () => {
+    setQrAnimationFlags(qrAnimationOn());
+    const controller = new AnimationController<string>();
+    controller.registerEmbeddedGLBClips({ assetId: "courier", clips: ["idle"] });
+    const duration = controller.getClip("idle")?.duration;
+    const old = createRuntimeNodeStub("old", {
+      resolveAnimationClips: async () => [{ name: "idle", duration: 17, channelCount: 1, hasRootMotionCandidate: false }]
+    });
+    const stale = controller.bindRuntimeNode(old, { id: "body", defaultClipId: "idle" });
+    const current = createRuntimeNodeStub("new");
+    controller.bindRuntimeNode(current, { id: "body", defaultClipId: "idle" });
+    stale.dispose();
+    await Promise.resolve();
+    expect(old.latestAnimation).toBeUndefined();
+    expect(controller.getClip("idle")?.duration).toBe(duration);
+    expect(controller.runtimeNodeBindingSnapshots()).toHaveLength(1);
+  });
+
+  it("does not apply fallback animation when a detached clip request rejects", async () => {
+    setQrAnimationFlags(qrAnimationOn());
+    const controller = new AnimationController<string>();
+    controller.registerEmbeddedGLBClips({ assetId: "courier", clips: ["idle"] });
+    const node = createRuntimeNodeStub("courier", {
+      resolveAnimationClips: async () => { throw new Error("actor load cancelled"); }
+    });
+    const binding = controller.bindRuntimeNode(node, { defaultClipId: "idle" });
+    binding.dispose();
+    await Promise.resolve();
+    await Promise.resolve();
+    binding.update();
+    expect(node.latestAnimation).toBeUndefined();
+    expect(node.latestAnimationBinding).toBeUndefined();
+  });
+
+  it.each(["controller", "binding", "unbind"])("cancels the pending clip timer on %s disposal", (path) => {
+    vi.useFakeTimers();
+    try {
+      setQrAnimationFlags(qrAnimationOn());
+      const controller = new AnimationController<string>();
+      const node = createRuntimeNodeStub("courier", { resolveAnimationClips: () => new Promise(() => {}) });
+      const binding = controller.bindRuntimeNode(node);
+      expect(vi.getTimerCount()).toBe(1);
+      if (path === "controller") controller.dispose();
+      else if (path === "binding") binding.dispose();
+      else controller.unbindRuntimeNode(node);
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("flag-off never calls resolveAnimationClips (T0.6)", () => {

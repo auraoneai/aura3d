@@ -90,6 +90,7 @@ async function openDeck() {
   launch.addEventListener("click", start, { signal });
   element("restart").addEventListener("click", () => { reset(); start(); }, { signal });
   function step(dt: number) {
+    if (signal.aborted) return;
     const input = game.input;
     if (!input) return;
     if (input.consume("restart")) { reset(); return; }
@@ -151,6 +152,7 @@ async function openDeck() {
   }
   const loop=createFixedStepLoop({ stepSeconds:1/60, isActive:()=>state.status==="running"&&!game.session.paused,step });
   app.onFrame(({frame,dt,time})=>{
+    if (signal.aborted) return;
     state.frames=state.frameCount=frame;
     pose(Math.min(dt,0.12));
     if(!firstPresented || time<nextRead) return;
@@ -168,16 +170,16 @@ async function openDeck() {
   });
   reduced.addEventListener("change",()=>{state.reducedMotion=reduced.matches;}, { signal });
   app.onDeviceLost(()=>fail("Graphics device lost."));
-  app.onDeviceRestored(()=>{state.status="loading";state.error="";});
+  app.onDeviceRestored(()=>{if (!signal.aborted) {state.status="loading";state.error="";}});
   // A host can dispose the app directly without navigating away. The simulation
-  // and the game shell both own frame callbacks outside the renderer.
+  // owns a separate frame callback. createGame handles shell disposal.
   app.onRenderTermination?.(event => {
     if (event.state !== "disposed") return;
     state.status = "disposed";
     delete document.body.dataset.sceneReady;
     lifetime.abort();
     loop.stop();
-    try { controller.dispose(); } finally { void game.dispose(); }
+    controller.dispose();
   });
   window.addEventListener("pagehide", e => {
     if (!e.persisted) void game.dispose();
@@ -185,7 +187,7 @@ async function openDeck() {
   reset();
   game.start();
   await game.ready();
-  firstPresented=true;
+  if (!signal.aborted) firstPresented=true;
 }
 function fail(error:unknown) {
   if (state.status === "disposed") return;
