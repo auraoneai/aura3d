@@ -1539,10 +1539,12 @@ function buildBirds() {
 
 function buildBoat() {
   return group("boat", [
+    // 6.0 pass 2: a varnished full clearcoat on the hull, so it catches the sunset sky and the SSR lagoon.
     model(assets.tbMeshySkiff, {
       name: "meshy skiff",
       castShadow: true,
-      receiveShadow: true
+      receiveShadow: true,
+      materialOverrides: [{ clearcoat: 1, clearcoatRoughness: 0.06, envMapIntensity: 1.6 }]
     }).position(0, 0.28, 0).rotation(0, Math.PI, 0).scale(2.25)
   ], {
     position: [WORLD.boatSpawn.x, 0, WORLD.boatSpawn.z],
@@ -2021,9 +2023,11 @@ function buildSplashVfx(index: number) {
  */
 function lagoonPostNodes(): AuraSceneNode[] {
   return [
-    effects.ambientOcclusion({ name: "lagoon gtao", intensity: 1.35, radius: 1.4, falloff: 0.6, multiBounce: true }).toJSON() as AuraSceneNode,
-    // smoothness 2.2 keeps the darkening at the frame edges (a low smoothness darkens the whole lagoon).
-    effects.vignette({ name: "lagoon vignette", intensity: 0.35, smoothness: 2.2 }).toJSON() as AuraSceneNode
+    // 6.0 pass 2: 1.35 -> 2.4 at a 2 m radius. Above 1 the intensity is an exponent on visibility (6.0; pass 1 was
+    // clamped to 1), so rock crevices, the undercut where each sea stack meets the water and the palm bases go deep.
+    effects.ambientOcclusion({ name: "lagoon gtao", intensity: 2.4, radius: 2, falloff: 0.6, multiBounce: true }).toJSON() as AuraSceneNode,
+    // smoothness 2: the default edge falloff (6.0 no longer darkens the centre at any smoothness).
+    effects.vignette({ name: "lagoon vignette", intensity: 0.42, smoothness: 2 }).toJSON() as AuraSceneNode
   ];
 }
 
@@ -2116,9 +2120,11 @@ export function buildScene(): AuraSceneSnapshot {
       // 6.0: a richer late-afternoon grade (was saturation 1.14 / contrast 1.04), exposure -0.16 -> -0.08 to hold the
       // shallows' brightness under the SSR water, and a real bloom on the sun glints across the swell and the foam
       // crests (was 0.08 at threshold 1.5, which never fired; 1.35 keeps the angler's white hat from flaring).
-      grade: { saturation: 1.2, contrast: 1.13, temperature: 0.08 },
+      // 6.0 pass 2: deeper turquoise and warmer sand (saturation 1.2 -> 1.3, contrast 1.13 -> 1.22), and a bloom at
+      // the authored strength 6.0 now keeps (0.26 -> 0.6, threshold 1.35 -> 1.2) so the sun glints and foam crests halo.
+      grade: { saturation: 1.3, contrast: 1.22, temperature: 0.08 },
       key: { color: "#ffe2b0" },
-      post: { bloom: { intensity: 0.26, threshold: 1.35, knee: 0.4, scatter: 0.62 } }
+      post: { bloom: { intensity: 0.6, threshold: 1.2, knee: 0.45, scatter: 0.66 } }
     }))
     .addMany(lagoonPostNodes())
     .addMany(submerged)
