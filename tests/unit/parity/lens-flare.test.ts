@@ -6,7 +6,9 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { camera, lights, scene } from "../../../packages/engine/src";
+import { camera } from "../../../packages/engine/src/agent-api/nodes/camera";
+import { lights } from "../../../packages/engine/src/agent-api/nodes/lights";
+import { scene } from "../../../packages/engine/src/agent-api/nodes/scene";
 import { AuraRuntimeError } from "../../../packages/engine/src/agent-api/compiler/errors";
 import {
   MAX_LENS_FLARE_GLOW_SIZE,
@@ -161,7 +163,7 @@ describe("lights.lensFlare builder", () => {
     expect(flare.elements).toBe(DEFAULT_LENS_FLARE_ELEMENTS);
     expect(flare.elements).toHaveLength(5);
     expect(flare.elements[0]).toMatchObject({ size: 700, distance: 0 });
-    expect(flare.occlusion).toBe("frustum");
+    expect(flare.occlusion).toBe("depth");
     expect(flare.edgeFade).toBeCloseTo(0.15, 12);
     expect(flare.intensity).toBe(1);
   });
@@ -187,7 +189,9 @@ describe("lights.lensFlare builder", () => {
     expect(bad({ elements: [{ size: 0, distance: 0 }] })).toMatch(/size/);
     expect(bad({ elements: [{ size: 10, distance: Number.NaN }] })).toMatch(/distance/);
     expect(bad({ elements: [{ size: 10, distance: 0, texture: { kind: "x" } as never }] })).toMatch(/texture/);
-    expect(bad({ occlusion: "depth" as never })).toMatch(/occlusion/);
+    expect(bad({ occlusion: "unknown" as never })).toMatch(/occlusion/);
+    expect(bad({ sourceRadius: 0 })).toMatch(/sourceRadius/);
+    expect(bad({ sourceRadius: Infinity })).toMatch(/sourceRadius/);
     expect(bad({ edgeFade: 2 })).toMatch(/edgeFade/);
     expect(bad({ intensity: -1 })).toMatch(/intensity/);
     expect(bad({ light: "" })).toMatch(/light/);

@@ -15,7 +15,8 @@ import type { AuraRuntimeNodeRegistry, AuraSceneNode, AuraSceneSnapshot, AuraVec
 import { groups } from "../nodes/groups.js";
 import { colorToLinearRgba } from "../colorUtils.js";
 import { resolveCameraFrame } from "./camera.js";
-import { resolveCameraClipping } from "../RootRuntimeSupport.js";
+import { flareCameraCut, flareDepthVisibility, flareOccluders, type FlareCameraSample } from "./lensFlareDepth.js";
+import { createCameraProjection, resolveCameraClipping } from "../RootRuntimeSupport.js";
 import { auraTextureRefTexture, texture } from "../nodes/texture.js";
 import { AuraRuntimeError } from "./errors.js";
 import {
@@ -23,6 +24,7 @@ import {
   assertAuraLensFlareElements,
   assertAuraLensFlareNode,
   isAuraLensFlareNode,
+  lensFlareCameraBasis,
   lensFlareSpriteTransform,
   lensFlareVisibility,
   placeLensFlareElements,
@@ -113,6 +115,8 @@ export function createProductionLensFlares(warn: (message: string) => void): Pro
   let glow: { readonly binding: TextureBinding; dispose(): void } | undefined;
   // Use occurrence slots, not names: multiple flares may have the same name.
   const records = new Map<number, ElementRecord[]>();
+  let previousCamera: FlareCameraSample | undefined;
+  let history = new Map<number, { key: string; visibility: number }>();
   const userBindings = new Map<object, TextureBinding>();
 
   const ensureGlow = (): TextureBinding => {
@@ -233,9 +237,26 @@ export function createProductionLensFlares(warn: (message: string) => void): Pro
           }
           if (list.length === 0) records.delete(slot);
         }
-        if (flares.length === 0) return source;
+        if (flares.length === 0) {
+          previousCamera = undefined;
+          history.clear();
+          return source;
+        }
 
-        const frame = resolveCameraFrame(snapshot, snapshot.camera, time, runtimeNodes);
+        const camera = snapshot.camera;
+        const frame = { ...resolveCameraFrame(snapshot, camera, time, runtimeNodes), up: camera.up };
+        const basis = lensFlareCameraBasis(frame);
+        const orthographic = camera.mode === "orthographic" || camera.mode === "isometric";
+        const projection = createCameraProjection(camera, aspect);
+        const flareCamera = { mode: camera.mode, projection };
+        const sample: FlareCameraSample = {
+          eye: [...frame.eye], basis, time,
+          projection: JSON.stringify([camera.mode, projection, aspect, viewportHeightPx])
+        };
+        const cut = flareCameraCut(previousCamera, sample) || source.views?.some(view => view.cameraCut);
+        const nextHistory = new Map<number, { key: string; visibility: number }>();
+        let baseItems: RenderItem[] | undefined;
+        let occluders: ReturnType<typeof flareOccluders> | undefined;
         if (disposed) return source;
         const { near, far } = resolveCameraClipping(snapshot.camera);
         const planeDistance = Math.min(Math.max(near * 4, 0.5), far * 0.5);
@@ -250,10 +271,28 @@ export function createProductionLensFlares(warn: (message: string) => void): Pro
           const world = resolveSourcePosition(node, flattened, runtimeNodes, warn);
           if (disposed) return source;
           if (!world) continue;
-          const projected = projectLensFlareSource(world, frame, snapshot.camera, aspect);
+          const projected = projectLensFlareSource(world, frame, flareCamera, aspect);
           if (!projected) continue;
-          const visibility = lensFlareVisibility(projected.ndc, node.occlusion, node.edgeFade);
+          let visibility = lensFlareVisibility(projected.ndc, node.occlusion, node.edgeFade);
           if (visibility <= 0) continue;
+          if (node.occlusion === "depth") {
+            if (projected.depth <= near || projected.depth > far) continue;
+            // Snapshot a one-shot iterable only once, shared by all flares and
+            // the forward pass. History advances once per prepare, never per draw.
+            baseItems ??= [...(source.collectRenderItems?.() ?? source.renderItems ?? [])];
+            if (disposed) return source;
+            occluders ??= flareOccluders(baseItems, camera.layers);
+            const halfHeight = (orthographic ? 1 : projected.depth) / projection[5];
+            const radius = node.sourceRadius ?? 8 * halfHeight / Math.max(1, viewportHeightPx);
+            const measured = flareDepthVisibility(occluders, basis, frame.eye, world, projected.depth, near, radius, orthographic);
+            if (disposed) return source;
+            const key = JSON.stringify([flareKey(node), node.light, node.sourceRadius]);
+            const previous = history.get(slot);
+            // After three fully covered frames the residual is 0.15³ = 0.3375%.
+            const filtered = cut || previous?.key !== key ? measured : measured + 0.15 * (previous.visibility - measured);
+            nextHistory.set(slot, { key, visibility: filtered });
+            visibility *= filtered;
+          }
           const elementRecords = ensureElements(flare, slot);
           const geometry = quad ??= createSpriteQuadGeometry();
           const placements = placeLensFlareElements(projected.ndc, flare.elements, viewportHeightPx);
@@ -264,7 +303,7 @@ export function createProductionLensFlares(warn: (message: string) => void): Pro
             const gain = node.intensity * visibility;
             if (disposed) return source;
             record.material.setParameter("u_baseColor", [rgba[0] * gain, rgba[1] * gain, rgba[2] * gain, 1]);
-            const { position, scale } = lensFlareSpriteTransform(placement.ndc, placement.sizePx, frame, snapshot.camera, aspect, viewportHeightPx, planeDistance);
+            const { position, scale } = lensFlareSpriteTransform(placement.ndc, placement.sizePx, frame, flareCamera, aspect, viewportHeightPx, planeDistance);
             items.push({
               geometry,
               material: record.material,
@@ -280,10 +319,13 @@ export function createProductionLensFlares(warn: (message: string) => void): Pro
           }
         }
 
-        if (disposed || items.length === 0) return source;
+        if (disposed) return source;
+        previousCamera = sample;
+        history = nextHistory;
+        if (items.length === 0) return source;
         return {
           ...source,
-          collectRenderItems: () => [...(source.collectRenderItems?.() ?? source.renderItems ?? []), ...items]
+          collectRenderItems: () => [...(baseItems ?? source.collectRenderItems?.() ?? source.renderItems ?? []), ...items]
         };
       } catch (error) {
         if (error === preparationCancelled) return source;
@@ -329,6 +371,8 @@ export function createProductionLensFlares(warn: (message: string) => void): Pro
           }
         }
         userBindings.clear();
+        previousCamera = undefined;
+        history.clear();
       } finally {
         disposing = false;
       }

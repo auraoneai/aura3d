@@ -1,0 +1,98 @@
+import { MaterialInstance, type RenderItem } from "@aura3d/rendering";
+import { Bounds3, type Mat4 } from "@aura3d/scene";
+import { intersectRenderItem } from "../SceneQueries.js";
+import type { AuraVec3 } from "../nodes/types.js";
+import type { LensFlareBasis } from "../nodes/lensFlare.js";
+
+interface Occluder {
+  readonly item: RenderItem;
+  readonly bounds: Bounds3 | undefined;
+}
+
+/** Build a broad phase once per frame. Deformed/instanced draws use the mesh
+ * query's live transforms instead of a possibly undersized rest-pose box. */
+export function flareOccluders(items: readonly RenderItem[], layers?: number): Occluder[] {
+  const result: Occluder[] = [];
+  for (const item of items) {
+    if (item.geometry?.topology !== "triangles" || (layers !== undefined && ((item.layerMask ?? 1) & layers) === 0)) continue;
+    const material = item.material instanceof MaterialInstance ? item.material.baseMaterial : item.material;
+    const state = material?.renderState;
+    if (state?.blend || state?.depthWrite === false || state?.depthTest === false) continue;
+    let bounds: Bounds3 | undefined;
+    if (!item.skinning && !item.morphTargets?.length && !item.instanceTransforms) {
+      const local = item.geometry.bounds;
+      bounds = new Bounds3([...local.min], [...local.max]);
+      if (item.geometryMatrix) bounds = bounds.transform(Array.from(item.geometryMatrix) as Mat4);
+      if (item.modelMatrix) bounds = bounds.transform(Array.from(item.modelMatrix) as Mat4);
+    }
+    result.push({ item, bounds });
+  }
+  return result;
+}
+
+function crosses(bounds: Bounds3, start: AuraVec3, direction: AuraVec3, end: number): boolean {
+  let entry = 0;
+  for (let i = 0; i < 3; i++) {
+    const offset = start[i]!, step = direction[i]!;
+    const low = bounds.min[i]! - offset, high = bounds.max[i]! - offset;
+    if (step === 0) {
+      if (low > 0 || high < 0) return false;
+      continue;
+    }
+    entry = Math.max(entry, (step > 0 ? low : high) / step);
+    end = Math.min(end, (step > 0 ? high : low) / step);
+    if (entry > end) return false;
+  }
+  return true;
+}
+
+// Fixed centre + ring avoids temporal noise and bounds the work per source.
+const taps = [[0, 0], ...Array.from({ length: 8 }, (_, i) => {
+  const angle = (i + 0.5) * Math.PI / 4;
+  return [0.8 * Math.cos(angle), 0.8 * Math.sin(angle)];
+})];
+
+export function flareDepthVisibility(
+  occluders: readonly Occluder[], basis: LensFlareBasis, eye: AuraVec3,
+  world: AuraVec3, depth: number, near: number, radius: number, orthographic: boolean
+): number {
+  if (!occluders.length) return 1;
+  let visible = 0;
+  for (const tap of taps) {
+    const start: [number, number, number] = [0, 0, 0];
+    const direction: [number, number, number] = [0, 0, 0];
+    // Begin at the near plane. A perspective ray diverges from the eye,
+    // while orthographic rays translate in parallel with the sample.
+    for (let i = 0; i < 3; i++) {
+      const point = world[i]! + radius * (tap[0]! * basis.right[i]! + tap[1]! * basis.up[i]!);
+      const slope = orthographic ? basis.forward[i]! : (point - eye[i]!) / depth;
+      start[i] = point - (depth - near) * slope;
+      direction[i] = slope;
+    }
+    const length = Math.hypot(...direction);
+    for (let i = 0; i < 3; i++) direction[i] = direction[i]! / length;
+    const end = (depth - near) * length * (1 - 1e-6);
+    if (!occluders.some(({ item, bounds }) =>
+      (!bounds || crosses(bounds, start, direction, end)) &&
+      intersectRenderItem(item, item.label, item.diagnosticNodeId, start, direction, 0, end).length > 0
+    )) visible++;
+  }
+  return visible / taps.length;
+}
+
+export interface FlareCameraSample {
+  readonly eye: AuraVec3;
+  readonly basis: LensFlareBasis;
+  readonly projection: string;
+  readonly time: number;
+}
+
+export function flareCameraCut(previous: FlareCameraSample | undefined, current: FlareCameraSample): boolean {
+  if (!previous || previous.projection !== current.projection || current.time < previous.time ||
+      current.time - previous.time > 250) return true;
+  const distance = (a: AuraVec3, b: AuraVec3) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+  // Match the renderer's five-unit translation cut and catch large rotations.
+  return distance(previous.eye, current.eye) > 5 ||
+    distance(previous.basis.forward, current.basis.forward) > 0.5 ||
+    distance(previous.basis.up, current.basis.up) > 0.5;
+}

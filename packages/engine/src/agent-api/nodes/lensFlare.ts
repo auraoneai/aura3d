@@ -11,15 +11,11 @@
  *   size(element) = element.size px            (square, device pixels)
  *
  * so `distance: 0` sits on the light and `distance: 1` is its mirror through
- * the screen centre. Deviations from three (documented, not hidden):
- * - three fades the flare with a GPU occlusion query against the depth buffer.
- *   The production pass exposes no depth readback to the scene compiler, so
- *   `occlusion: "frustum"` (default) hides the flare when the light is behind
- *   the camera and fades it toward the screen edge instead; geometry that
- *   occludes the light on screen does NOT dim the flare. `"none"` draws it
- *   whenever the light is in front of the camera.
- * - Elements draw through the sprite path (`A3D_PARITY_LINES`, default-on):
- *   additive blend, no depth test, no depth write.
+ * the screen centre. Depth mode tests a disc at the source against
+ * opaque mesh triangles in the submitted frame. All elements share this
+ * visibility, even when the ghost itself lies over unoccluded pixels.
+ * Like mesh queries, this cannot resolve fragment discard, clipping or
+ * uncertified vertex displacement. No device depth readback is required.
  */
 
 import type { AuraColor, AuraSceneNode, AuraTextureRef, AuraTransformSpec, AuraVec3 } from "./types.js";
@@ -37,7 +33,7 @@ export interface AuraLensFlareElement {
   readonly color?: AuraColor;
 }
 
-export type AuraLensFlareOcclusion = "frustum" | "none";
+export type AuraLensFlareOcclusion = "depth" | "frustum" | "none";
 
 export interface AuraLensFlareOptions {
   readonly name?: string;
@@ -47,8 +43,10 @@ export interface AuraLensFlareOptions {
   readonly light?: string;
   /** Up to 64 elements; defaults to three's webgl_lensflares layout (one glow + four discs). */
   readonly elements?: readonly AuraLensFlareElement[];
-  /** See module doc. Default `"frustum"`. */
+  /** Default "depth". "frustum" only fades edges and "none" bypasses both tests. */
   readonly occlusion?: AuraLensFlareOcclusion;
+  /** Source disc radius in world units. Defaults to a four device-pixel radius. */
+  readonly sourceRadius?: number;
   /** Fraction of the half-screen over which the flare fades out toward the edge (0 = hard cut). Default 0.15. */
   readonly edgeFade?: number;
   /** Multiplies every element colour (default 1). */
@@ -62,6 +60,7 @@ export interface AuraLensFlareNode extends AuraTransformSpec {
   readonly light?: string;
   readonly elements: readonly AuraLensFlareElement[];
   readonly occlusion: AuraLensFlareOcclusion;
+  readonly sourceRadius?: number;
   readonly edgeFade: number;
   readonly intensity: number;
   readonly runtime?: import("./types.js").AuraRuntimeNodeSpec;
@@ -110,8 +109,11 @@ export function assertAuraLensFlareElements(elements: unknown): asserts elements
 }
 
 function assertAuraLensFlareSettings(options: AuraLensFlareOptions): void {
-  if (options.occlusion !== undefined && options.occlusion !== "frustum" && options.occlusion !== "none") {
-    invalid(`occlusion must be "frustum" or "none", got ${String(options.occlusion)}`);
+  if (options.occlusion !== undefined && options.occlusion !== "depth" && options.occlusion !== "frustum" && options.occlusion !== "none") {
+    invalid(`occlusion must be "depth", "frustum" or "none", got ${String(options.occlusion)}`);
+  }
+  if (options.sourceRadius !== undefined && (!Number.isFinite(options.sourceRadius) || options.sourceRadius <= 0)) {
+    invalid("sourceRadius must be a positive finite number");
   }
   if (options.edgeFade !== undefined && (!Number.isFinite(options.edgeFade) || options.edgeFade < 0 || options.edgeFade > 1)) {
     invalid("edgeFade must be a number in [0, 1]");
@@ -147,7 +149,8 @@ export function createLensFlareNode(options: AuraLensFlareOptions = {}): AuraNod
     position: options.position ?? [0, 0, 0],
     ...(options.light !== undefined ? { light: options.light } : {}),
     elements,
-    occlusion: options.occlusion ?? "frustum",
+    occlusion: options.occlusion ?? "depth",
+    ...(options.sourceRadius !== undefined ? { sourceRadius: options.sourceRadius } : {}),
     edgeFade: options.edgeFade ?? 0.15,
     intensity: options.intensity ?? 1,
     ...(options.runtime ? { runtime: options.runtime } : {})
@@ -160,6 +163,8 @@ export interface LensFlareCamera {
   readonly mode?: string;
   readonly fov?: number;
   readonly orthographicSize?: number;
+  /** Production camera matrix, including film shift and tiled views. */
+  readonly projection?: readonly number[];
 }
 
 export interface LensFlareCameraFrame {
@@ -194,6 +199,18 @@ export function lensFlareCameraBasis(frame: LensFlareCameraFrame): LensFlareBasi
 
 const isOrthographic = (camera: LensFlareCamera): boolean => camera.mode === "orthographic" || camera.mode === "isometric";
 
+function flareProjection(camera: LensFlareCamera, aspect: number) {
+  const ortho = isOrthographic(camera);
+  const matrix = camera.projection;
+  if (matrix) return {
+    ortho, x: matrix[0]!, y: matrix[5]!,
+    shiftX: ortho ? matrix[12]! : -matrix[8]!,
+    shiftY: ortho ? matrix[13]! : -matrix[9]!
+  };
+  const half = ortho ? Math.max(1e-4, camera.orthographicSize ?? 1.4) : Math.tan(((camera.fov ?? 45) * Math.PI) / 360);
+  return { ortho, x: 1 / (half * aspect), y: 1 / half, shiftX: 0, shiftY: 0 };
+}
+
 /**
  * World position → NDC `[-1,1]²` and view depth (distance along the view
  * direction). `null` when the point is not in front of the camera.
@@ -210,12 +227,9 @@ export function projectLensFlareSource(
   if (!(depth > 1e-6)) return null;
   const x = dot(v, basis.right);
   const y = dot(v, basis.up);
-  if (isOrthographic(camera)) {
-    const halfHeight = Math.max(1e-4, camera.orthographicSize ?? 1.4);
-    return { ndc: [x / (halfHeight * aspect), y / halfHeight], depth };
-  }
-  const tanHalf = Math.tan(((camera.fov ?? 45) * Math.PI) / 360);
-  return { ndc: [x / (depth * tanHalf * aspect), y / (depth * tanHalf)], depth };
+  const p = flareProjection(camera, aspect);
+  const w = p.ortho ? 1 : depth;
+  return { ndc: [x * p.x / w + p.shiftX, y * p.y / w + p.shiftY], depth };
 }
 
 export interface LensFlarePlacement {
@@ -279,30 +293,17 @@ export function lensFlareSpriteTransform(
 ): { readonly position: AuraVec3; readonly scale: number } {
   const basis = lensFlareCameraBasis(frame);
   const fraction = sizePx / Math.max(1, viewportHeightPx);
-  if (isOrthographic(camera)) {
-    const halfHeight = Math.max(1e-4, camera.orthographicSize ?? 1.4);
-    const px = ndc[0] * halfHeight * aspect;
-    const py = ndc[1] * halfHeight;
-    return {
-      position: [
-        frame.eye[0] + basis.forward[0] * planeDistance + basis.right[0] * px + basis.up[0] * py,
-        frame.eye[1] + basis.forward[1] * planeDistance + basis.right[1] * px + basis.up[1] * py,
-        frame.eye[2] + basis.forward[2] * planeDistance + basis.right[2] * px + basis.up[2] * py
-      ],
-      scale: 2 * halfHeight * fraction
-    };
-  }
-  const tanHalf = Math.tan(((camera.fov ?? 45) * Math.PI) / 360);
-  const px = ndc[0] * tanHalf * aspect * planeDistance;
-  const py = ndc[1] * tanHalf * planeDistance;
+  const p = flareProjection(camera, aspect);
+  const w = p.ortho ? 1 : planeDistance;
+  const px = (ndc[0] - p.shiftX) * w / p.x;
+  const py = (ndc[1] - p.shiftY) * w / p.y;
   return {
     position: [
       frame.eye[0] + basis.forward[0] * planeDistance + basis.right[0] * px + basis.up[0] * py,
       frame.eye[1] + basis.forward[1] * planeDistance + basis.right[1] * px + basis.up[1] * py,
       frame.eye[2] + basis.forward[2] * planeDistance + basis.right[2] * px + basis.up[2] * py
     ],
-    // The sprite shader multiplies scale by view depth; a screen fraction f of the
-    // viewport height is 2·tan(fov/2)·f of the view-space height at unit depth.
-    scale: 2 * tanHalf * fraction
+    // The shader applies the perspective depth factor itself.
+    scale: 2 * fraction / p.y
   };
 }

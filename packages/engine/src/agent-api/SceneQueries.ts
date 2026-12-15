@@ -946,7 +946,7 @@ interface QueryMeshOptions {
   readonly temporary?: boolean;
 }
 
-function intersectRenderItem(item: RenderItem, nodeName: string | undefined, nodeId: string | undefined, origin: AuraVec3, direction: AuraVec3, near: number, far: number): SceneQueryHit[] {
+export function intersectRenderItem(item: RenderItem, nodeName: string | undefined, nodeId: string | undefined, origin: AuraVec3, direction: AuraVec3, near: number, far: number): SceneQueryHit[] {
   const material = item.material instanceof MaterialInstance ? item.material.baseMaterial : item.material;
   if (material && (material.disposed || !material.renderState)) return [];
   const customShader = material && ("sources" in material || "shaderAuthoredSource" in material
