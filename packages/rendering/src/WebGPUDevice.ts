@@ -7643,7 +7643,7 @@ export class WebGPUDevice implements RenderDevice {
       this.webgpuPostValidationFailure = previousValidationFailure;
       if (consumedProof && this.#nativeDofActive === consumedProof) { consumedProof.phase = "invalid"; this.#nativeDofActive = null; }
       try { for (const target of owned) this.releaseTransientPostTarget(target); }
-      finally { this.endPostTargetTransaction(); }
+      finally { this.endPostTargetTransaction(options.keepDofTargetsWarm === true); }
       dofResult?.release();
       linearResult?.release();
       dofDriver?.dispose();
@@ -8150,13 +8150,26 @@ export class WebGPUDevice implements RenderDevice {
     if (this.#postTransactionDepth++ === 0) this.#postTransactionSerial += 1;
   }
 
-  private endPostTargetTransaction(): void {
+  private endPostTargetTransaction(keepDofTargetsWarm: boolean): void {
     if (--this.#postTransactionDepth > 0) return;
     this.#postTargetsInUse.clear();
     // Drop pools idle for more than 12 frames so toggled stages do not retain GPU memory indefinitely.
     const failures: unknown[] = [];
+    // Repeated cinematic cuts can span many frames. Only an explicit request
+    // on this presentation retains scene lens scratch, with a 32 MiB ceiling.
+    // Resize and device teardown still retire these targets through the normal pool.
+    let remaining = keepDofTargetsWarm ? 32 * 1024 * 1024 : 0;
     for (const [key, entry] of this.#postTargetPool) {
       if (this.#postTransactionSerial - entry.lastUsed < 12) continue;
+      if (remaining > 0 && entry.targets.length === 1 &&
+          (key.startsWith("webgpu-dof-") || key.startsWith("a3d-webgpu-scene-dof-"))) {
+        const target = entry.targets[0]!;
+        const bytes = target.width * target.height * bytesPerPixel(target.colorTexture.format);
+        if (!target.disposed && bytes <= remaining) {
+          remaining -= bytes;
+          continue;
+        }
+      }
       this.#postTargetPool.delete(key);
       for (const target of entry.targets) {
         this.#postTargetPoolMembers.delete(target);

@@ -109,6 +109,8 @@ export function registeredPostPasses(): readonly PostPassDescriptor[] {
 
 export interface PostGraphReport { readonly stages: readonly { readonly name: string; readonly format: string; readonly width: number; readonly height: number; readonly gpuMs?: number }[]; readonly skipped: readonly { readonly name: string; readonly reason: string }[]; }
 export interface PostPipelineOptions {
+  /** Request bounded reuse of WebGPU scene depth-of-field targets between shots. */
+  readonly keepDofTargetsWarm?: boolean;
   readonly smaaEdgeMode?: "color" | "luma" | "alpha";
   readonly antiAliasing: "msaa" | "taa" | "smaa" | "ssaa" | "fxaa" | "off"; readonly renderScale?: number;
   readonly depthRange: { readonly near: number; readonly far: number; readonly projection: "perspective" | "orthographic" };

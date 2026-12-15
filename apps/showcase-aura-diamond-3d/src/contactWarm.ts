@@ -44,6 +44,7 @@ export function contactWarmSettled(baselineDrawCalls: number, samples: readonly 
 /** Minimal app surface the warm needs (`app.diagnostics`, `app.screenshotAsync`). */
 export interface ContactWarmApp {
   diagnostics?(): { drawCalls?: unknown; programs?: { compiled?: unknown } } | undefined;
+  stepAsync?(dt: number): Promise<void>;
   screenshotAsync?(): Promise<{ dataUrl?: string } | undefined>;
 }
 
@@ -98,6 +99,10 @@ export async function warmContactPrograms(
   try {
     // Warm the runner meshes and walk-up DOF across actual render frames.
     setLoadingVariants?.(true, cover !== null);
+    // Submit the ordinary stadium lighting with the lens enabled before the
+    // contact lights change material variants. A timer tick alone can precede
+    // an asynchronous WebGPU presentation.
+    if (setLoadingVariants && app.stepAsync) await app.stepAsync(0).catch(() => nextFrame());
     fire();
     while (!contactWarmSettled(baseline, samples)) {
       await nextFrame();

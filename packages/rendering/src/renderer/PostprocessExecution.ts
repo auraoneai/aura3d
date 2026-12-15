@@ -210,7 +210,7 @@ export function webgpuDepthOfFieldRequested(device: RenderDevice, postprocess: R
   return value !== undefined && value !== false;
 }
 
-type WebgpuNativePostOptions = Pick<LdrPostprocessPresentationOptions, "nativeEffects" | "postFrameContext" | "autoExposure" | "nativeDepthOfField" | "nativeSceneDepthOfField" | "nativeLut" | "nativeHdrGrade" | "nativeDofDisplay" | "nativeAmbientOcclusion" | "nativeIndirectLight" | "nativeGodRays" | "nativeMotionBlur" | "nativeTaa"> & {
+type WebgpuNativePostOptions = Pick<LdrPostprocessPresentationOptions, "nativeEffects" | "postFrameContext" | "autoExposure" | "nativeDepthOfField" | "nativeSceneDepthOfField" | "keepDofTargetsWarm" | "nativeLut" | "nativeHdrGrade" | "nativeDofDisplay" | "nativeAmbientOcclusion" | "nativeIndirectLight" | "nativeGodRays" | "nativeMotionBlur" | "nativeTaa"> & {
   readonly nativeSmaa?: boolean;
   readonly smaaEdgeMode?: PostPipelineOptions["smaaEdgeMode"];
   readonly customPasses?: readonly PostPassDescriptor[];
@@ -530,9 +530,10 @@ function webgpuNativePostOptions(device: RenderDevice, postprocess: RendererPost
   const needsCameraFrame = postprocess.execution !== "cpu-deterministic" && postprocess.cameraFrame !== undefined
     && (Boolean(postprocess.outline && outlineTargetsOf(postprocess.outline) === null) || v2CustomPassesNeedDepth(pipeline, context?.scopeId));
   const cameraFrame = needsCameraFrame ? postprocess.cameraFrame : undefined;
-  if (!effects?.length && !frame && autoExposure === undefined && !nativeDepthOfField && !nativeSceneDepthOfField && !nativeAmbientOcclusion && !nativeIndirectLight && !nativeLut && !nativeDofDisplay && !nativeHdrGrade && !nativeSmaa && !customPasses && !cameraFrame) return undefined;
+  if (!pipeline?.keepDofTargetsWarm && !effects?.length && !frame && autoExposure === undefined && !nativeDepthOfField && !nativeSceneDepthOfField && !nativeAmbientOcclusion && !nativeIndirectLight && !nativeLut && !nativeDofDisplay && !nativeHdrGrade && !nativeSmaa && !customPasses && !cameraFrame) return undefined;
   return { ...(effects?.length ? { nativeEffects: effects } : {}), ...(frame ? { postFrameContext: frame as NonNullable<WebgpuNativePostOptions["postFrameContext"]> } : {}),
     ...(autoExposure !== undefined ? { autoExposure: autoExposure as NonNullable<WebgpuNativePostOptions["autoExposure"]> } : {}),
+    ...(pipeline?.keepDofTargetsWarm === true ? { keepDofTargetsWarm: true } : {}),
     ...(nativeDepthOfField ? { nativeDepthOfField } : {}), ...(nativeSceneDepthOfField ? { nativeSceneDepthOfField } : {}),
     ...(nativeDofDisplay ? { nativeDofDisplay } : {}), ...(nativeLut ? { nativeLut } : {}), ...(nativeHdrGrade ? { nativeHdrGrade } : {}),
     ...(nativeIndirectLight ? { nativeIndirectLight } : {}),

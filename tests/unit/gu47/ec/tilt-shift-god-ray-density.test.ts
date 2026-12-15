@@ -61,6 +61,22 @@ describe("bridge: tiltShift and godRayDensity", () => {
     expect(codes(fogNode({ godRayDensity: 0.5 }))).not.toContain("POST_FIELD_UNSUPPORTED");
   });
 
+  it("keeps the recurring-shot cache opt-in independent of the active lens", () => {
+    const post = new Prd03PostSurface({ on: () => true } as never, {} as HTMLCanvasElement);
+    expect(derive().keepDofTargetsWarm).toBeUndefined();
+    expect(() => post.setEffect("depthOfField", { keepTargetsWarm: 1 })).toThrow();
+    post.setEffect("depthOfField", { keepTargetsWarm: true });
+    expect(derive().dof).toBeUndefined();
+    post.setEffect("depthOfField", { focusDistance: 4 });
+    expect(derive().dof.focusDistance).toBe(4);
+    expect(derive().keepDofTargetsWarm).toBe(true);
+    post.setEffectEnabled("depthOfField", false);
+    expect(derive().dof).toBeUndefined();
+    expect(derive().keepDofTargetsWarm).toBe(true);
+    post.setEffect("depthOfField", { keepTargetsWarm: false });
+    expect(derive().keepDofTargetsWarm).toBeUndefined();
+  });
+
   it("app.post.setEffect drives both at runtime (tiltShift as [bandCenter, bandWidth, angleDeg])", () => {
     const post = new Prd03PostSurface({ on: () => true } as never, {} as HTMLCanvasElement);
     post.setEffect("depthOfField", { tiltShift: [0.6, 0.25, -5] });

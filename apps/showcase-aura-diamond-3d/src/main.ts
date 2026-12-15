@@ -485,6 +485,11 @@ function boot(): void {
     const plan = lookPlan(id, sceneCtx.variant, sceneCtx.tier, sceneCtx.skyMode);
     // DIA-H1: the HUD accent (index.html --amber: count pill, linescore, chips) follows the park.
     document.documentElement.style.setProperty("--amber", hudAccent(id, sceneCtx.variant));
+    // Older runtimes still support the lens itself. Request scratch reuse
+    // separately so an unsupported cache hint never disables the camera shot.
+    try {
+      app.post?.setEffect("depth-of-field", { keepTargetsWarm: sceneCtx.variant === "gu47" && sceneCtx.tier === "high" });
+    } catch { /* optional on earlier runtimes */ }
     if (!plan.output) return;
     try {
       if (!lab.output) {
@@ -3830,7 +3835,12 @@ function boot(): void {
     const aimVisible = playerPitchingTurn() && (G.phase === "pitchSelect" || G.phase === "pitchMeter");
     H.aim?.setPosition(G.aim[0] * ZONE_HW, ZONE_CY + G.aim[1] * ZONE_HH, 0.08).setVisible(aimVisible);
     const landVisible = G.phase === "batted" && G.batted && !G.batted.dead && Math.abs(G.batted.landTheta) <= FOUL_DEG;
-    if (landVisible && G.batted) {
+    if (warmingRunners) {
+      // The first fly ball otherwise uploads its landing marker and shadow mid-play.
+      const [x, , z] = G.cam.target;
+      H.landRing?.setPosition(x, 0.06, z).setVisible(true);
+      H.ballShadow?.setPosition(x, 0.04, z).setVisible(true);
+    } else if (landVisible && G.batted) {
       H.landRing?.setPosition(G.batted.landPos[0], 0.06, G.batted.landPos[2]).setRotation(Math.PI / 2, t * 2, 0).setVisible(true);
     } else {
       H.landRing?.setVisible(false);

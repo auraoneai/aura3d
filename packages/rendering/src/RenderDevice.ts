@@ -654,6 +654,8 @@ export interface LdrPostprocessPresentationOptions {
   };
   /** Native HDR DoF on a general scene frame (no coverage proof); mutually exclusive with `nativeDepthOfField`. */
   readonly nativeSceneDepthOfField?: NativeSceneDofRequest;
+  /** Opt in to retaining a bounded set of scene lens targets while the lens is disabled. */
+  readonly keepDofTargetsWarm?: boolean;
   /** Native ambient occlusion (the v2 S2 GTAO stage) on the HDR source before bloom and tone mapping. */
   readonly nativeAmbientOcclusion?: NativeAmbientOcclusionRequest;
   readonly nativeIndirectLight?: {

@@ -72,6 +72,52 @@ async function fixture(clearColor: readonly [number, number, number, number] = [
 const entry = (pass: Pass): string | undefined => pass.pipeline?.descriptor.fragment?.entryPoint;
 
 describe("native depth of field through the public renderer", () => {
+  it.each([false, true])("only retains idle scene lens targets for explicitly recurring shots (opt-in=%s)", async keepDofTargetsWarm => {
+    const f = await fixture();
+    const device = f.renderer.device as WebGPUDevice;
+    const input = device.createRenderTarget({ width: 8, height: 8, format: "rgba16f", depth: "texture" });
+    const allocations = vi.spyOn(device, "createRenderTarget");
+    const lens = { camera: { near: 1, far: 100, orthographic: false }, maxGeometryDepthMeters: 100, skyDepthMeters: 101, options: { focusDistance: 4 } };
+    const present = (enabled: boolean, warm = keepDofTargetsWarm) => device.presentLdrPostprocess(input, {
+      passes: [{ name: "tone-mapping", options: { operator: "reinhard" } }],
+      keepDofTargetsWarm: warm, ...(enabled ? { nativeSceneDepthOfField: lens } : {})
+    });
+    try {
+      present(true);
+      const targets = allocations.mock.results.map(r => r.value).filter(t => t.label?.includes("dof-"));
+      expect(targets).toHaveLength(7);
+      for (let frame = 0; frame < 15; frame++) present(false);
+      expect(targets.every(t => t.disposed === !keepDofTargetsWarm)).toBe(true);
+      present(true);
+      expect(allocations.mock.calls.filter(([d]) => d.label?.includes("dof-"))).toHaveLength(keepDofTargetsWarm ? 7 : 14);
+      for (let frame = 0; frame < 15; frame++) present(false, false);
+      expect(targets.every(t => t.disposed)).toBe(true);
+    } finally { input.dispose(); f.close(); }
+  });
+
+  it("bounds opted-in idle lens storage and releases it immediately on resize", async () => {
+    const f = await fixture();
+    const device = f.renderer.device as WebGPUDevice;
+    const large = device.createRenderTarget({ width: 1024, height: 1024, format: "rgba16f", depth: "texture" });
+    const small = device.createRenderTarget({ width: 8, height: 8, format: "rgba16f", depth: "texture" });
+    const allocations = vi.spyOn(device, "createRenderTarget");
+    const post = { passes: [{ name: "tone-mapping" as const, options: { operator: "reinhard" } }], keepDofTargetsWarm: true };
+    try {
+      device.presentLdrPostprocess(large, { ...post,
+        nativeSceneDepthOfField: { camera: { near: 1, far: 100, orthographic: false }, maxGeometryDepthMeters: 100,
+          skyDepthMeters: 101, options: { focusDistance: 4 } } });
+      const targets = allocations.mock.results.map(r => r.value).filter(t => t.label?.includes("dof-"));
+      expect(targets).toHaveLength(7);
+      for (let frame = 0; frame < 15; frame++) device.presentLdrPostprocess(large, post);
+      const retained = targets.filter(t => !t.disposed);
+      expect(retained.length).toBeGreaterThan(0);
+      expect(retained.reduce((sum, t) => sum + t.width * t.height * (t.colorTexture.format === "rgba16f" ? 8 : 16), 0))
+        .toBeLessThanOrEqual(32 * 1024 * 1024);
+      device.presentLdrPostprocess(small, post);
+      expect(targets.every(t => t.disposed)).toBe(true);
+    } finally { large.dispose(); small.dispose(); f.close(); }
+  });
+
   it.each([false, true])("clears paired coverage and submits the real ordered HDR path (async=%s)", async asynchronous => {
     const f = await fixture();
     const begin = vi.spyOn(f.renderer.device, "beginNativeDepthOfFieldFrame" as never);

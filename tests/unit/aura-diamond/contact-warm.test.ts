@@ -54,18 +54,19 @@ describe("aura-diamond first-contact program warm", () => {
     try {
       const img = { setAttribute() {}, style: {}, decode: async () => {}, remove: () => events.push("uncover") };
       const doc = { createElement: () => img, body: { appendChild: () => events.push("cover") } };
-      const app = { screenshotAsync: async () => ({ dataUrl: "data:image/png;base64,AA==" }), diagnostics: () => {
+      const app = { stepAsync: async (dt: number) => { events.push(`submit:${dt}`); },
+        screenshotAsync: async () => ({ dataUrl: "data:image/png;base64,AA==" }), diagnostics: () => {
         if (failed && warming) throw new Error("renderer lost");
         return { drawCalls: 311 };
       } };
-      const result = warmContactPrograms(app, () => {}, doc as unknown as Document, (on, covered) => {
+      const result = warmContactPrograms(app, () => events.push("lights"), doc as unknown as Document, (on, covered) => {
         expect(covered).toBe(true);
         warming = on;
         events.push(on ? "enable" : "disable");
       });
       if (failed) await expect(result).rejects.toThrow("renderer lost");
       else await expect(result).resolves.toMatchObject({ frames: 3 });
-      expect(events).toEqual(["cover", "enable", ...(failed ? ["frame"] : ["frame", "frame", "frame"]), "disable", "restored", "uncover"]);
+      expect(events).toEqual(["cover", "enable", "submit:0", "lights", ...(failed ? ["frame"] : ["frame", "frame", "frame"]), "disable", "restored", "uncover"]);
     } finally {
       vi.restoreAllMocks();
       vi.unstubAllGlobals();

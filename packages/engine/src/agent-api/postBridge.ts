@@ -953,6 +953,7 @@ interface RuntimePostEffectState {
   /** `undefined` = follow the scene (present when authored or patched). */
   enabled: boolean | undefined;
   readonly patch: Map<string, RuntimePostValue>;
+  keepTargetsWarm?: boolean;
 }
 
 /** Effect node id → runtime state, per app. */
@@ -1000,6 +1001,7 @@ function runtimePatchValue(effectName: string, key: string, value: unknown, effe
   const reject = (why: string): never => {
     throw new AuraRuntimeError("POST_FIELD_UNSUPPORTED", `app.post.setEffect(${effectName}, { ${key} }) ${why}`);
   };
+  if (key === "keepTargetsWarm") return typeof value === "boolean" ? value : reject("expects a boolean");
   // GU47 E-E handoff H4: outline `targets` is a list of node names / runtime ids (an empty list inks nothing).
   if (key === "targets") {
     if (!Array.isArray(value) || !value.every((entry) => typeof entry === "string" && entry.trim().length > 0)) {
@@ -1056,7 +1058,7 @@ function writeRuntimePostEffect(
     }
     const allowed = POST_EFFECT_FIELDS[effectId] ?? [];
     for (const [key, value] of Object.entries(patch)) {
-      if (key !== "intensity" && !allowed.includes(key)) {
+      if (key !== "intensity" && !(effectId === "depth-of-field" && key === "keepTargetsWarm") && !allowed.includes(key)) {
         throw new AuraRuntimeError("POST_FIELD_UNSUPPORTED",
           `app.post.setEffect(${name}): "${key}" is not a ${effectId} field (fields: intensity, ${allowed.join(", ")}).`);
       }
@@ -1068,7 +1070,11 @@ function writeRuntimePostEffect(
     state = { enabled: undefined, patch: new Map() };
     store.set(effectId, state);
   }
-  for (const [key, value] of values) state.patch.set(key, value);
+  for (const [key, value] of values) {
+    // Cache policy alone must never synthesize an unauthored lens effect.
+    if (key === "keepTargetsWarm") state.keepTargetsWarm = value === true;
+    else state.patch.set(key, value);
+  }
   if (enabled !== undefined) state.enabled = enabled;
   latestRuntimeOverrides = store;
 }
@@ -1912,6 +1918,9 @@ export function createRootPostPipeline(
     : 1;
 
   const options: PostPipelineOptions = {
+    // A disabled lens still owns its explicitly requested recurring-shot cache.
+    ...(dofEnabled && runtimePostOverridesFor(canvas).get("depth-of-field")?.keepTargetsWarm === true
+      ? { keepDofTargetsWarm: true } : {}),
     ...(nativeEffects.length ? { nativeEffects } : {}),
     antiAliasing: "off", // resolved by the caller through resolvePostAntiAlias
     depthRange: {
