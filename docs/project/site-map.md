@@ -1,6 +1,6 @@
 # Site Map
 
-Version: 6.1.0
+Version: 6.1.1
 
 Current release: Aura3D 6.0.0.
 

@@ -1,8 +1,14 @@
 # Changelog
 
-Version: 6.1.0
+Version: 6.1.1
 
 Public claims and release wording are governed by `docs/project/product-studio-claim-registry.md`.
+
+## 6.1.1 (2026-12-15)
+
+A patch release.
+
+- **Lens flares mount on WebGPU again.** 6.1.0 loads the line compiler only for scenes with `line`, `points` or `sprite` nodes, and that module registers the only native WebGPU billboard sprite program. A scene with `lensFlare` elements (billboard sprites) therefore failed to mount with `RENDERER_MOUNT_FAILED: Native WebGPU billboard sprites require a dedicated shader`, drawing nothing. Apex Overdrive, Gridlock Courier and Ion Circuit were affected. The lens-flare runtime now registers the sprite program when it loads; the lean-bundle split is kept for every other scene. Verified on Apple Metal WebGPU: all three routes mount and render with 0 errors.
 
 ## 6.1.0 (2026-12-15)
 

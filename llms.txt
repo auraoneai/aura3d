@@ -1,8 +1,8 @@
 # Aura3D
 
-> Aura3D 6.1.0 builds browser games and 3D apps with TypeScript. Use `@aura3d/engine` for scenes and `@aura3d/cli` for assets and deployment. AuraOne, Inc. · https://aura3d.auraone.ai · https://aura3d.auraone.ai/docs/#editorial-transparency · support@auraone.ai
+> Aura3D 6.1.1 builds browser games and 3D apps with TypeScript. Use `@aura3d/engine` for scenes and `@aura3d/cli` for assets and deployment. AuraOne, Inc. · https://aura3d.auraone.ai · https://aura3d.auraone.ai/docs/#editorial-transparency · support@auraone.ai
 
-Install: `npx create-aura3d@latest my-scene` or `npm i -E @aura3d/engine@6.1.0` (MIT, free).
+Install: `npx create-aura3d@latest my-scene` or `npm i -E @aura3d/engine@6.1.1` (MIT, free).
 
 ## Aura3D vs three.js
 

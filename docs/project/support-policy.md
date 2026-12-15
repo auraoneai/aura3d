@@ -1,6 +1,6 @@
 # Support policy
 
-Version: 6.1.0
+Version: 6.1.1
 
 This policy applies to the package versions and export maps in a release, not
 just to files present in a source checkout. The current source release line is
