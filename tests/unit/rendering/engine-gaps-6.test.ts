@@ -108,11 +108,24 @@ describe("6.0 engine gaps: the default vignette darkens the corners only (gap 12
     const { DEFAULT_VIGNETTE_NODE } = await import("../../../packages/engine/src/agent-api/app/visualDefaults");
     const node = DEFAULT_VIGNETTE_NODE as unknown as { intensity: number; smoothness: number };
     expect(node.smoothness).toBe(2);
-    // displayGrade: disp *= 1 - (|p| * intensity) ^ smoothness, p.x aspect-corrected.
-    const darken = (x: number, y: number) => Math.pow(Math.min(1, Math.hypot(x * 16 / 9, y) * node.intensity), node.smoothness);
+    // displayGrade: disp *= 1 - (|p| * intensity) ^ (1.5 + smoothness / 4), p.x aspect-corrected.
+    const darken = (x: number, y: number, s = node.smoothness) => Math.pow(Math.min(1, Math.hypot(x * 16 / 9, y) * node.intensity), 1.5 + 0.25 * s);
     expect(darken(0.5, 0)).toBeLessThan(0.04);
     expect(darken(1, 1)).toBeLessThan(0.2);
     expect(darken(1, 1)).toBeGreaterThan(0.1);
+    // Any smoothness keeps the centre untouched (the old `^ smoothness` darkened ~35% half way at 0.6).
+    for (const s of [0, 0.3, 0.6, 1]) expect(darken(0.25, 0, s)).toBeLessThan(0.08);
+  });
+
+  it("every vignette stage uses the same centre-safe exponent", async () => {
+    const sources = await Promise.all([
+      "post/shaders/displayGrade.glsl.ts", "post/shaders/displayGrade.wgsl.ts", "post/shaders/finalize.glsl.ts", "post/shaders/finalize.wgsl.ts",
+      "webgl2/LdrPostprocessShader.ts", "output/ToneMappingOperators.glsl.ts", "output/ToneMappingOperators.wgsl.ts", "webgpu/NativeDofDisplayStages.ts"
+    ].map(async (file) => (await import("node:fs")).readFileSync(new URL(`../../../packages/rendering/src/${file}`, import.meta.url), "utf8")));
+    for (const source of sources) {
+      expect(source).toMatch(/pow\(clamp\(len, 0\.0, 1\.0\), 1\.5 \+ 0\.25 \* max\(/);
+      expect(source).not.toMatch(/pow\(clamp\(len, 0\.0, 1\.0\), (u_vignetteSmoothness|u_params\.vignette_smoothness|u_vignette\.y|aura\.u_vignette\.y|v\.y)\)/);
+    }
   });
 });
 

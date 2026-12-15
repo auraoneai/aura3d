@@ -167,7 +167,7 @@ vec4 sampleGraded(sampler2D tex, vec2 uv) {
     vec2 p = (uv - 0.5) * 2.0;
     p.x *= (u_resolution.x / u_resolution.y) * u_vignetteRoundness;
     float len = length(p) * u_vignetteIntensity;
-    disp *= mix(vec3(1.0), u_vignetteColor, pow(clamp(len, 0.0, 1.0), u_vignetteSmoothness));
+    disp *= mix(vec3(1.0), u_vignetteColor, pow(clamp(len, 0.0, 1.0), 1.5 + 0.25 * max(u_vignetteSmoothness, 0.0)));
   }
   return vec4(disp, c.a);
 }

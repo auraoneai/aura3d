@@ -34,7 +34,7 @@ fn fs_display_grade(@location(0) uv: vec2<f32>) -> @location(0) vec4<f32> {
     var p = (uv - vec2<f32>(0.5)) * 2.0;
     p.x = p.x * (u_params.resolution.x / u_params.resolution.y) * u_params.vignette_roundness;
     let len = length(p) * u_params.vignette_intensity;
-    disp = disp * mix(vec3<f32>(1.0), u_params.vignette_color, pow(clamp(len, 0.0, 1.0), u_params.vignette_smoothness));
+    disp = disp * mix(vec3<f32>(1.0), u_params.vignette_color, pow(clamp(len, 0.0, 1.0), 1.5 + 0.25 * max(u_params.vignette_smoothness, 0.0)));
   }
   return vec4<f32>(disp, source.a);
 }

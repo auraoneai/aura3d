@@ -250,7 +250,8 @@ function terrainHeight(kind: "grass-normal" | "rock-normal" | "sand-ripple-norma
             const px = (cx + ox + 0.2 + 0.6 * hash(gx, gy)) / cells, py = (cy + oy + 0.2 + 0.6 * hash(gy, gx)) / cells;
             const r = (0.18 + 0.22 * hash2(gy, gx)) / cells;
             const d = Math.hypot(u - px, v - py) / r;
-            if (d < 1) pebble = Math.max(pebble, Math.sqrt(1 - d * d));
+            // Smooth bump ((1 - d^2)^2): a hemisphere's vertical rim gave clamped, sun-glinting slopes on glossy floors.
+            if (d < 1) pebble = Math.max(pebble, (1 - d * d) * (1 - d * d));
           }
         }
         h += pebble * 0.3;
