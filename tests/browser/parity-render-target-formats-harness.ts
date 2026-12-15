@@ -161,9 +161,11 @@ async function run(): Promise<Record<string, unknown>> {
 
   // 3. Three colour attachments of different number types in one pass.
   const mrt = await attempt(async () => {
+    // Use byte-centred inputs for this exact attachment routing check. 0.5
+    // falls between 127 and 128 and can dither either way on native GL.
     const program = shader(device, "mrt",
-      "layout(location = 0) out vec4 o0;\nlayout(location = 1) out uvec4 o1;\nlayout(location = 2) out vec4 o2;\nvoid main() { o0 = vec4(0.25, 0.5, 0.75, 1.0); o1 = uvec4(4000000u, 0u, 0u, 1u); o2 = vec4(6.5, -1.5, 0.0, 1.0); }",
-      "struct Out { @location(0) a: vec4<f32>, @location(1) b: vec4<u32>, @location(2) c: vec4<f32> };\n@fragment fn fs_main() -> Out { var out: Out; out.a = vec4<f32>(0.25, 0.5, 0.75, 1.0); out.b = vec4<u32>(4000000u, 0u, 0u, 1u); out.c = vec4<f32>(6.5, -1.5, 0.0, 1.0); return out; }", []);
+      "layout(location = 0) out vec4 o0;\nlayout(location = 1) out uvec4 o1;\nlayout(location = 2) out vec4 o2;\nvoid main() { o0 = vec4(64.0 / 255.0, 128.0 / 255.0, 191.0 / 255.0, 1.0); o1 = uvec4(4000000u, 0u, 0u, 1u); o2 = vec4(6.5, -1.5, 0.0, 1.0); }",
+      "struct Out { @location(0) a: vec4<f32>, @location(1) b: vec4<u32>, @location(2) c: vec4<f32> };\n@fragment fn fs_main() -> Out { var out: Out; out.a = vec4<f32>(64.0 / 255.0, 128.0 / 255.0, 191.0 / 255.0, 1.0); out.b = vec4<u32>(4000000u, 0u, 0u, 1u); out.c = vec4<f32>(6.5, -1.5, 0.0, 1.0); return out; }", []);
     const target = device.createRenderTarget({ width: SIZE, height: SIZE, depth: false, colorAttachments: [{ format: "rgba8" }, { format: "r32ui" }, { format: "rg16f" }], label: "parity-s11-mrt" });
     try {
       fill(target, program, new Map<string, unknown>([["u_z", 0.5]]), [0, 0, 0, 0]);
@@ -231,7 +233,7 @@ async function run(): Promise<Record<string, unknown>> {
         const values: number[][] = [];
         // Write every layer first, then read them all: a later write must not disturb an earlier layer.
         layers.forEach((layer, index) => {
-          const value: Vec4 = info.kind === "uint" ? [100 + index, 0, 0, 1] : info.kind === "float" ? [index + 1.5, 0, 0, 1] : [(index + 1) / 5, (index + 1) / 10, 0, 1];
+          const value: Vec4 = info.kind === "uint" ? [100 + index, 0, 0, 1] : info.kind === "float" ? [index + 1.5, 0, 0, 1] : [(index + 1) / 5, [26, 51, 76, 102][index]! / 255, 0, 1];
           fill(layer, programFor(info), new Map<string, unknown>([["u_value", value], ["u_z", 0.5]]), [0, 0, 0, 0]);
         });
         for (const layer of layers) values.push(centre(await read(layer)));

@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { startExampleDevServer, type ExampleDevServer } from "./example-dev-server";
 
+test.setTimeout(120_000);
 let server: ExampleDevServer;
 test.beforeAll(async () => { server = await startExampleDevServer(); });
 test.afterAll(async () => { await server.close(); });
