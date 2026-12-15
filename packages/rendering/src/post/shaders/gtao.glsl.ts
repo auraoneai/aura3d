@@ -33,6 +33,7 @@ out vec4 o_color;
 #endif
 
 const float AURA_PI = 3.141592653589793;
+const float AURA_GTAO_MAX_INTENSITY = 3.0;
 
 float auraRotation(ivec2 pixel, int frame) {
   uint bits = uint(pixel.x) * 1103515245u ^ uint(pixel.y) * 2654435761u ^ uint(frame) * 2246822519u;
@@ -147,7 +148,11 @@ void main() {
     sum += positive + negative;
   }
   float occlusion = sum / float(2 * AURA_GTAO_DIRECTIONS);
-  float visibility = 1.0 - clamp(u_intensity, 0.0, 1.0) * clamp(occlusion, 0.0, 1.0);
+  // 6.0: intensity <= 1 scales the occlusion (1 = the 5.x look); above 1 (up to 3) it is an exponent on the visibility,
+  // which deepens contact and crevices much more than open, barely occluded areas (5.x clamped it to 1, a no-op).
+  float k = clamp(u_intensity, 0.0, AURA_GTAO_MAX_INTENSITY);
+  float occluded = clamp(occlusion, 0.0, 1.0);
+  float visibility = k <= 1.0 ? 1.0 - k * occluded : pow(1.0 - occluded, k);
   o_color = vec4(visibility, 0.0, 0.0, 1.0);
 }
 `;

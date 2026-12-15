@@ -1466,7 +1466,8 @@ export function runV2HdrStages(
   // ── S1-A: linearized depth (.r = viewZ; compact rgba16f unless a downstream
   // pass divides/cross-products raw 3e38 sky sentinel without Inf guards or far > 65km)
   const linZFormat = (
-    ao?.mode === "sao" || pipeline.indirectLight ||
+    // 6.0: GTAO too (full-resolution AO reads it directly; fp16 depth steps self-occlude on flat floors).
+    ao || pipeline.indirectLight ||
     wantsDof ||
     wantsSsr ||
     wantsMb ||
@@ -1495,7 +1496,9 @@ export function runV2HdrStages(
       writeDepthUniforms(g, linProg, depthSettings);
     }, expectedDepth ? () => assertExpectedDepth([linZFull!]) : undefined);
     if (wantsGodRays || (ao && halfResAo)) {
-      minmaxLease = scratch.acquire({ width: hw, height: hh, format: far > 65000 ? "rgba32f" : "rgba16f", samples: 1, depth: false });
+      // 6.0: GTAO reads this as its geometry. In fp16 a 30-60 m floor quantises to 3 cm depth steps, which the horizon
+      // search reads as self-occluding ridges (banding on flat courts at raised AO strength), so AO takes 32-bit depth.
+      minmaxLease = scratch.acquire({ width: hw, height: hh, format: far > 65000 || ao ? "rgba32f" : "rgba16f", samples: 1, depth: false });
       minmaxHalf = minmaxLease.target;
       const mmProg = program(state, gl, "depth-minmax", DEPTH_MINMAX_HALF_GLSL);
       draw(host, state, mmProg, asGlTarget(minmaxHalf), [asGlTarget(linZFull).colorHandle], (g) => {

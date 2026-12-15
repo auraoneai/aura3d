@@ -89,10 +89,11 @@ export type AuraDepthOfFieldOptions = Omit<AuraEffectNode, "kind" | "effect"> & 
 export type AuraVolumetricFogOptions = Omit<AuraEffectNode, "kind" | "effect"> & { readonly godRayDensity?: number };
 /**
  * GU47 E-C (EC-6): `effects.screenSpaceReflections` options. `maxDistance` (world units, default 18), `roughness`
- * and `thickness` (hit thickness, default 0.25) reach the v2 S3 stage. `roughness` (default 0) is the surface roughness
- * the trace assumes for every pixel (the forward pass writes no per-pixel roughness yet), not a cutoff: reflections are
- * full strength at 0.35 or less, fade between 0.35 and 0.5, and are zero everywhere at 0.5 or more
- * (`renderer.diagnostics` warns `SSR_ROUGHNESS_GATED`).
+ * and `thickness` (hit thickness, default 0.25) reach the v2 S3 stage. S3 reads each pixel's roughness, metalness, F0
+ * and normal from the forward pass's material guides: full strength at roughness 0.35 or less, fading to none at 0.5.
+ * `roughness` (default 0) only applies on frames without guides (deferred, splats, scalar volumes, custom shader draws;
+ * `POST_SSR_MATERIAL_INPUTS_UNAVAILABLE`), as the roughness assumed for every pixel; 0.5 or more then gates every pixel
+ * to zero (`renderer.diagnostics` warns `SSR_ROUGHNESS_GATED`).
  */
 export type AuraScreenSpaceReflectionsOptions = MirrorReflectionOptions & Omit<AuraEffectNode, "kind" | "effect"> & {
   readonly maxDistance?: number;

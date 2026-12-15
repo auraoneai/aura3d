@@ -24,8 +24,9 @@ export interface AuraVisualDefaultsOptions {
   readonly ambientOcclusion?: boolean;
   /**
    * Screen-space reflections (post stage S3), intensity 0.6, on from the `high` tier. Only in scenes that have a glossy
-   * surface (a material with roughness <= 0.35, or metallic >= 0.5 with roughness <= 0.5); the roughness hint is that
-   * surface's roughness, and S3 cuts off above roughness 0.5.
+   * surface (a material with roughness <= 0.35, or metallic >= 0.5 with roughness <= 0.5): S3 reads each pixel's
+   * roughness from the forward pass and shows nothing above 0.5, so a matte-only scene would pay for the stage and get
+   * nothing. The roughness hint (that surface's roughness) applies only on frames without material guides.
    */
   readonly screenSpaceReflections?: boolean;
   /** Contact-hardening (PCSS) sun shadows on `material.pbr` receivers. On from the `high` tier. */

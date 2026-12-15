@@ -4586,7 +4586,10 @@ export class Renderer {
       const forwardDepthTexture = requiresDepthTexture && !(nativeDofPlan && sampleCount > 1) && ((scalarVolumes.length > 0 && scalarVolumeToneMap) || !webgpuMultisampledDepthServesPost(this.device, postprocess, sampleCount, this.viewScopeId));
       const postScale = this.postSceneScale(postprocess, explicitRenderTarget, deferredInFrame);
       let forwardTarget = this.ensureForwardColorTarget(format, forwardDepthTexture, sampleCount, Boolean(nativeDofPlan), postScale,
-        !selectiveRequested && !deferredInFrame && !scalarVolumes.length && !collectGaussianSplatDraws(source).length &&
+        // 6.0: a selective-bloom request no longer blocks the guides. S3 is a pre-bloom stage, so selective bloom always
+        // declines on an SSR frame (selectiveBloomDecline: "pre-bloom-stage:ssr"; WebGPU never serves it), and the
+        // request alone sent Aura Hoops' glossy courts to the frame-wide roughness fallback (matte surfaces reflected).
+        !deferredInFrame && !scalarVolumes.length && !collectGaussianSplatDraws(source).length &&
         postprocess.execution !== "cpu-deterministic" && postprocess.v2 === true &&
         Boolean((postprocess.pipeline as PostPipelineOptions | undefined)?.ssr) && qrCoreGeneratorOn(rendererQrFlags(this.device)));
       // Native depth of field (5.0) owns colour attachment 1 for coverage, so
@@ -5575,7 +5578,10 @@ export class Renderer {
       const forwardDepthTexture = requiresDepthTexture && !(nativeDofPlan && sampleCount > 1) && ((scalarVolumes.length > 0 && scalarVolumeToneMap) || !webgpuMultisampledDepthServesPost(this.device, postprocess, sampleCount, this.viewScopeId));
       const postScale = this.postSceneScale(postprocess, explicitRenderTarget, deferredInFrame);
       const forwardTarget = this.ensureForwardColorTarget(format, forwardDepthTexture, sampleCount, Boolean(nativeDofPlan), postScale,
-        !selectiveRequested && !deferredInFrame && !scalarVolumes.length && !collectGaussianSplatDraws(source).length &&
+        // 6.0: a selective-bloom request no longer blocks the guides. S3 is a pre-bloom stage, so selective bloom always
+        // declines on an SSR frame (selectiveBloomDecline: "pre-bloom-stage:ssr"; WebGPU never serves it), and the
+        // request alone sent Aura Hoops' glossy courts to the frame-wide roughness fallback (matte surfaces reflected).
+        !deferredInFrame && !scalarVolumes.length && !collectGaussianSplatDraws(source).length &&
         postprocess.execution !== "cpu-deterministic" && postprocess.v2 === true &&
         Boolean((postprocess.pipeline as PostPipelineOptions | undefined)?.ssr) && qrCoreGeneratorOn(rendererQrFlags(this.device)));
       ownedTargets.push(forwardTarget);
