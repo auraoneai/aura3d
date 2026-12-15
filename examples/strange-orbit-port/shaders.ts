@@ -411,12 +411,12 @@ void main() {
   float c1 = fbm3(d * 2.4 + vec3(1.7, 0.3, 4.1));
   float c2 = fbm3(d * 5.1 + c1 * 1.6 + vec3(9.2, 2.2, 0.7));
   float cloud = pow(clamp(c1 * 1.25, 0.0, 1.0), 2.2);
-  vec3 purple = ${gouache ? "vec3(0.04, 0.16, 0.22)" : "vec3(0.30, 0.11, 0.46)"};
-  vec3 teal = ${gouache ? "vec3(0.08, 0.32, 0.28)" : "vec3(0.04, 0.34, 0.42)"};
-  vec3 amber = ${gouache ? "vec3(0.62, 0.26, 0.11)" : "vec3(0.66, 0.30, 0.11)"};
+  vec3 purple = ${gouache ? "vec3(0.05, 0.22, 0.36)" : "vec3(0.30, 0.11, 0.46)"};
+  vec3 teal = ${gouache ? "vec3(0.05, 0.44, 0.36)" : "vec3(0.04, 0.34, 0.42)"};
+  vec3 amber = ${gouache ? "vec3(0.88, 0.30, 0.07)" : "vec3(0.66, 0.30, 0.11)"};
   vec3 neb = mix(purple, teal, smoothstep(0.30, 0.75, c2));
   neb = mix(neb, amber, smoothstep(0.55, 0.9, fbm3(d * 1.7 + vec3(3.3, 8.8, 1.1))) * 0.7);
-  col += neb * cloud * (${gouache ? "0.04 + 0.36 * band" : "0.10 + 0.55 * band"});
+  col += neb * cloud * (${gouache ? "0.06 + 0.62 * band" : "0.10 + 0.55 * band"});
   col += ${gouache ? "vec3(0.22, 0.18, 0.13)" : "vec3(0.20, 0.17, 0.30)"} * band * pow(c2, 1.7) * ${gouache ? "0.28" : "0.5"};
   float lane = smoothstep(0.52, 0.74, fbm3(d * 3.4 + vec3(5.5, 1.2, 7.7)));
   col *= 1.0 - 0.55 * lane * band;

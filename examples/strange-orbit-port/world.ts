@@ -34,7 +34,7 @@ import { drawnSurfaceNoise, mainFrame, routeFrame } from "./track";
 import { Vec3 } from "./vec3";
 import { EARTHRISE_POSITION, GOUACHE_SKY_GRADIENT, LOOKS, SECTOR_LERP_SECONDS, type OrbitLook } from "./art/look";
 import { RIM, RIM_UNIT, buildCraterRim, rimScatter } from "./art/craterRim";
-import { countdownShot, createCameraFeel, createPostDirector, createSectorDirector, resultsOrbitAngle, type PostFrame } from "./art/director";
+import { countdownShot, createCameraFeel, createPostDirector, createSectorDirector, RACING_MOTION_BLUR, resultsOrbitAngle, type PostFrame } from "./art/director";
 import {
   createBatchedCourseGatesNode,
   createBatchedResonanceCrystalsNode,
@@ -207,7 +207,7 @@ export const LANDING_SQUASH = 0.09;
 const PLANET_SPIN = 0.01;
 
 /** SO47-W2: beacon lamp glow steps (rest, then the leader pulse); quantised so the material is rewritten only on a step. */
-export const BEACON_GLOW: readonly number[] = [2.2, 2.8, 3.5, 4.2];
+export const BEACON_GLOW: readonly number[] = [5, 6, 7.5, 9];
 const beaconLampMaterial = (glow: number) => material.glowingEmissive({ color: "#f2b857", emissive: "#f2b857", emissiveIntensity: glow, roughness: 0.18, clearcoat: 0, sheen: 0, practical: true });
 const BEACON_LAMP_MATERIALS = BEACON_GLOW.map((glow) => beaconLampMaterial(glow));
 
@@ -413,10 +413,12 @@ export function buildWorld(options: WorldOptions): World {
   if (!off.has("vignette")) builder.add(effects.vignette({ name: "vignette", ...row.post.vignette }));
   // Eevee grounding & surface-response post stack on gouache: contact shadows, multi-bounce SSAO, and glazed-line SSR.
   if (look === "gouache" && !off.has("shadows")) {
-    builder.add(effects.contactShadows({ length: 0.42, thickness: 0.22, steps: high ? 16 : 12, intensity: 0.72, lights: "sun" }));
+    // 6.0 uplift: full-strength contact shadows (0.72 -> 1, 0.42 -> 0.75 m rays) so tyres and pegs sit on the regolith
+    builder.add(effects.contactShadows({ length: 0.75, thickness: 0.18, steps: high ? 16 : 12, intensity: 1, lights: "sun" }));
   }
   if (look === "gouache" && !off.has("ao")) {
-    builder.add(effects.ambientOcclusion({ name: "ssao", intensity: 0.44, radius: 0.82, multiBounce: true }));
+    // 6.0 uplift: production AO (0.44 -> 1.3, radius 0.82 -> 1.5 m) grounds the bikes, boulders, crater rims and set pieces
+    builder.add(effects.ambientOcclusion({ name: "ssao", intensity: 1.3, radius: 1.5, multiBounce: true }));
   }
   if (look === "gouache" && high && !off.has("ssr")) {
     builder.add(effects.screenSpaceReflections({ name: "track-ssr", intensity: 0.42, roughness: 0.34, maxDistance: 28, thickness: 0.35 }));
@@ -424,9 +426,13 @@ export function buildWorld(options: WorldOptions): World {
   // SO47-P1 grain on every tier but Low (PRD §6.4).
   if (row.post.grain && high && !off.has("grain")) builder.add(effects.filmGrain({ name: "grain", intensity: row.post.grain.intensity, size: row.post.grain.size }));
   // SO47-P2 (High gouache only): boost chromatic aberration starts at 0 and is driven at runtime through app.post.setEffect.
-  // Motion blur and depth of field remain off so crisp multi-material edges & WebGPU stay clean.
+  // 6.0 uplift: camera motion blur from the cinematic chain at a racing shutter, raised while boosting (post director);
+  // High gouache only, never under reduced motion (`?off=motionblur` removes it). Depth of field stays off.
   if (look === "gouache" && high && !options.reducedMotion && !off.has("boostpost")) {
     builder.add(effects.chromaticAberration({ name: "boost-ca", intensity: 0 }));
+  }
+  if (look === "gouache" && high && !options.reducedMotion && !off.has("motionblur")) {
+    builder.add(effects.motionBlur({ name: "speed-blur", intensity: RACING_MOTION_BLUR.intensity, shutter: RACING_MOTION_BLUR.cruise * RACING_MOTION_BLUR.shutter, maxBlur: RACING_MOTION_BLUR.maxBlur }));
   }
 
   /* ---- track, rails, islands, ramps, loops ---- */
@@ -460,7 +466,7 @@ export function buildWorld(options: WorldOptions): World {
     size: planet.size,
     material: look === "original"
       ? solidMaterial(hexLinear("#f9ece3"), hexLinear("#c98a68"), 0, 0.045)
-      : solidMaterial(hexLinear("#f4d6b8"), hexLinear("#a9502c"), 0, 12)
+      : solidMaterial(hexLinear("#f7c08c"), hexLinear("#c4521f"), 0.07, 12)
   }).runtime({ id: "planet" }));
   if (!off.has("atmo")) builder.add(primitives.sphere({
     name: "planet-atmosphere",
@@ -820,8 +826,9 @@ export function buildWorld(options: WorldOptions): World {
             spriteColumns: plumeAtlas.columns,
             spriteRows: plumeAtlas.rows,
             frameRate: 28,
-            size: i === 0 ? 0.56 : 0.44,
+            size: i === 0 ? 0.82 : 0.62,
             color: i === 0 ? "#93ead5" : "#ffbe73",
+            intensity: 2.6,
             blend: "additive",
             visible: false,
             prewarm: sub.kind === "coneL" ? 0 : 0.35
@@ -882,7 +889,7 @@ export function buildWorld(options: WorldOptions): World {
   return {
     scene: builder,
     bind(app: AuraApp): WorldRuntime {
-      return bindRuntime(app, { vehicle, riders, idolRiders: idolBikes ? idolRiders : null, meteors, dustBase, dustUp, dustItems, exhaust: EXHAUST, quads: spriteQuads, ghost: Boolean(options.ghost), reducedMotion: Boolean(options.reducedMotion), look, high, headlight: look === "gouache" && !off.has("headlight") && !off.has("lights"), riderShadows, dustPlume: dustPlumeEnabled });
+      return bindRuntime(app, { vehicle, riders, idolRiders: idolBikes ? idolRiders : null, meteors, dustBase, dustUp, dustItems, exhaust: EXHAUST, quads: spriteQuads, ghost: Boolean(options.ghost), reducedMotion: Boolean(options.reducedMotion), motionBlur: look === "gouache" && high && !options.reducedMotion && !off.has("motionblur"), look, high, headlight: look === "gouache" && !off.has("headlight") && !off.has("lights"), riderShadows, dustPlume: dustPlumeEnabled });
     }
   };
 }
@@ -897,6 +904,8 @@ interface BindInput {
   readonly dustUp: Float32Array;
   readonly ghost: boolean;
   readonly reducedMotion: boolean;
+  /** 6.0: the scene carries the `speed-blur` motion-blur stage (High gouache, not reduced motion). */
+  readonly motionBlur: boolean;
   readonly dustItems: ReturnType<typeof collectibles>;
   readonly exhaust: number;
   /** The sprites are quads (lab backend): point attribute writes go to the four corners. */
@@ -1052,12 +1061,17 @@ function bindRuntime(app: AuraApp, input: BindInput): WorldRuntime {
     return { x: 0.5 + (d.dot(r) / (depth * t * aspect)) / 2, y: 0.5 - (d.dot(u) / (depth * t)) / 2, depth };
   };
   const applyPost = (frame: PostFrame): void => {
-    const key = `${frame.chromaticAberration}`;
+    const blur = Math.round(frame.motionBlur * 20) / 20;
+    const key = `${frame.chromaticAberration}|${blur}`;
     if (key === lastPost || !app.post) return;
     lastPost = key;
     if (input.high && input.look === "gouache" && !input.reducedMotion) {
       app.post.setEffectEnabled("chromatic-aberration", frame.chromaticAberration > 0);
       app.post.setEffect("chromatic-aberration", { intensity: frame.chromaticAberration });
+      if (input.motionBlur) {
+        app.post.setEffectEnabled("motionBlur", blur > 0);
+        if (blur > 0) app.post.setEffect("motionBlur", { shutter: blur * RACING_MOTION_BLUR.shutter });
+      }
     }
   };
 

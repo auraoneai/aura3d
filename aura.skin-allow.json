@@ -497,5 +497,26 @@
       "SKIN_STRETCH"
     ],
     "reason": "Idol (speridlabs/idol/max) auto-rig, Teleoperator background pedestrian on fal hunyuan-motion walk; 235/30000 triangles past 1.6x (worst 3.48x) at armpit/crotch bridging in the walk clip; seen at street distance only, GPU-checked in the 2026-11-18 Idol pass. Remove when re-rigged."
+  },
+  "cgRiderMotoSol": {
+    "allow": [
+      "SKIN_STRETCH",
+      "SKIN_BIND_MISMATCH"
+    ],
+    "reason": "Idol (speridlabs/idol/max) auto-rig (bone_0..bone_27, not a recognised humanoid, so repair-skin --rebuild-limbs cannot run). The failing stretch is 70/30000 triangles past 1.6x (worst 4.34x), all in the GLB's stored 'idle' clip, which Craterline GP never plays (art/idolRider.ts drives the bones from code poses blended with RideGridIdle/RideCruise/RideBoost/RideLeanLeft). Located 2026-12-14: tiny chest/belly triangles (model y 0.15-0.24 of a 1.0 m-normalised body, edges ~5 mm) whose four influences smear across the spine chain (joints 0/1/2, ~0.3 each) plus a 0.12-0.18 shoulder/neck influence (joints 3/13/14); the T-pose-to-idle arm swing moves those shoulder bones far enough that neighbouring vertices with different 4th influences separate by 3-4x the edge length. Also a mild leg bind mismatch (bone_22 vertices 0.036 m off a 0.087 m bone). repair-skin --normalize/--smooth-bridges (1-6 rounds, 4-8 rings) and pruning the shoulder influences on spine-dominant vertices did not reduce it (57-131 triangles, worst 4.6-5.5x): weight edits cannot fix an auto-rig whose chest weights straddle the shoulders. Fix = re-rig (regenerate with a humanoid-named skeleton) and re-admit. SKIN_BIND_MISMATCH: game drives bones directly (seated rider pose)."
+  },
+  "cgRiderMotoCiel": {
+    "allow": [
+      "SKIN_STRETCH",
+      "SKIN_BIND_MISMATCH"
+    ],
+    "reason": "Idol (speridlabs/idol/max) auto-rig (bone_0..bone_27, not a recognised humanoid, so repair-skin --rebuild-limbs cannot run). The failing stretch is 53/29998 triangles past 1.6x (worst 2.99x), all in the GLB's stored 'idle' clip, which Craterline GP never plays (art/idolRider.ts drives the bones from code poses blended with RideGridIdle/RideCruise/RideBoost/RideLeanLeft). Located 2026-12-14: tiny chest/belly triangles (model y 0.15-0.24 of a 1.0 m-normalised body, edges ~5 mm) whose four influences smear across the spine chain (joints 0/1/2, ~0.3 each) plus a 0.12-0.18 shoulder/neck influence (joints 3/13/14); the T-pose-to-idle arm swing moves those shoulder bones far enough that neighbouring vertices with different 4th influences separate by 3-4x the edge length. Also a mild leg bind mismatch (bone_22/bone_26 0.046 m off ~0.09 m bones). repair-skin --normalize/--smooth-bridges (1-6 rounds, 4-8 rings) and pruning the shoulder influences on spine-dominant vertices did not reduce it (57-131 triangles, worst 4.6-5.5x): weight edits cannot fix an auto-rig whose chest weights straddle the shoulders. Fix = re-rig (regenerate with a humanoid-named skeleton) and re-admit. SKIN_BIND_MISMATCH: game drives bones directly (seated rider pose)."
+  },
+  "cgRiderMotoEmber": {
+    "allow": [
+      "SKIN_STRETCH",
+      "SKIN_BIND_MISMATCH"
+    ],
+    "reason": "Idol (speridlabs/idol/max) auto-rig (bone_0..bone_27, not a recognised humanoid, so repair-skin --rebuild-limbs cannot run). The failing stretch is 59/29998 triangles past 1.6x (worst 3.21x), all in the GLB's stored 'idle' clip, which Craterline GP never plays (art/idolRider.ts drives the bones from code poses blended with RideGridIdle/RideCruise/RideBoost/RideLeanLeft). Located 2026-12-14: tiny chest/belly triangles (model y 0.15-0.24 of a 1.0 m-normalised body, edges ~5 mm) whose four influences smear across the spine chain (joints 0/1/2, ~0.3 each) plus a 0.12-0.18 shoulder/neck influence (joints 3/13/14); the T-pose-to-idle arm swing moves those shoulder bones far enough that neighbouring vertices with different 4th influences separate by 3-4x the edge length. Also a mild leg bind mismatch (bone_22 0.039 m off a 0.091 m bone). repair-skin --normalize/--smooth-bridges (1-6 rounds, 4-8 rings) and pruning the shoulder influences on spine-dominant vertices did not reduce it (57-131 triangles, worst 4.6-5.5x): weight edits cannot fix an auto-rig whose chest weights straddle the shoulders. Fix = re-rig (regenerate with a humanoid-named skeleton) and re-admit. SKIN_BIND_MISMATCH: game drives bones directly (seated rider pose)."
   }
 }
