@@ -276,9 +276,14 @@ export interface ReplayProofMemo {
   readonly materialTextures: WeakMap<object, boolean>;
   readonly passLightMaterials: WeakMap<object, boolean>;
   readonly objects: WeakMap<object, WeakMap<object, boolean>>;
+  /**
+   * Set by a caller that proves the same participants every frame (contact depth): a TextureBinding, Sampler or
+   * Texture proven clean is trusted for `TEXTURE_PROOF_REUSE_PROOFS` later proofs before it is proven again.
+   */
+  readonly textureProofEpoch?: number;
 }
 
-export function createReplayProofMemo(): ReplayProofMemo {
+export function createReplayProofMemo(options: { readonly reuseTextureProofs?: boolean } = {}): ReplayProofMemo {
   return {
     geometries: new WeakMap(),
     pooledGeometries: new WeakMap(),
@@ -286,7 +291,30 @@ export function createReplayProofMemo(): ReplayProofMemo {
     materialTextures: new WeakMap(),
     passLightMaterials: new WeakMap(),
     objects: new WeakMap(),
+    ...(options.reuseTextureProofs ? { textureProofEpoch: ++textureProofEpochs } : {})
   };
+}
+
+/**
+ * Texture objects are the bulk of a per-frame contact-depth proof (a Texture has ~44 own keys; Reflect.ownKeys plus a
+ * descriptor per key for every bound texture cost 1-2 ms per frame on six 6.1.0 gate routes). The shadow depth pass
+ * reads the same binding and texture fields with no proof at all, and the shared prototypes are still verified on every
+ * pass, so a clean texture object is re-proven every 60th proof (about once a second) instead of every frame.
+ */
+const TEXTURE_PROOF_REUSE_PROOFS = 60;
+let textureProofEpochs = 0;
+const provenTextureObjects = new WeakMap<object, number>();
+
+function replayTextureObject(value: object, prototype: object, memo?: ReplayProofMemo): boolean {
+  const epoch = memo?.textureProofEpoch;
+  if (epoch === undefined) return replayBuiltinObject(value, prototype, memo);
+  if (Object.getPrototypeOf(value) !== prototype) return false;
+  const proven = provenTextureObjects.get(value);
+  if (proven !== undefined && epoch - proven < TEXTURE_PROOF_REUSE_PROOFS) return true;
+  const ok = replayBuiltinObject(value, prototype, memo);
+  if (ok) provenTextureObjects.set(value, epoch);
+  else provenTextureObjects.delete(value);
+  return ok;
 }
 
 /** Reject instance-owned methods and accessors which would bypass the snapshots. */
@@ -398,8 +426,8 @@ function replayMaterialTexturesSafe(material: Material | MaterialInstance, memo?
         : textureBindingsForSnapshot(material.parameterSnapshot());
     for (let i = 0; i < bindings.length; i += 1) {
       const value = bindings[i]!;
-      if (!replayBuiltinObject(value, TextureBinding.prototype, memo) || !replayBuiltinObject(value.sampler, Sampler.prototype, memo)
-        || (value.texture && !replayBuiltinObject(value.texture, Texture.prototype, memo))) {
+      if (!replayTextureObject(value, TextureBinding.prototype, memo) || !replayTextureObject(value.sampler, Sampler.prototype, memo)
+        || (value.texture && !replayTextureObject(value.texture, Texture.prototype, memo))) {
         ok = false;
         break;
       }

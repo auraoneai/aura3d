@@ -219,7 +219,7 @@ function validateContactDepthItems(ctx: FrameContributorContext): readonly Rende
     excluded.set(reason, labels);
   };
   // Pass 1: pure built-in inspection across all items (no feature.select callbacks run, so one memo stays sound).
-  const initialMemo = createReplayProofMemo();
+  const initialMemo = createReplayProofMemo({ reuseTextureProofs: true });
   const candidates: RenderItem[] = [];
   for (const item of ctx.items) {
     // A per-draw callback aborts every forward draw while a mask is published, so it cannot be left out.

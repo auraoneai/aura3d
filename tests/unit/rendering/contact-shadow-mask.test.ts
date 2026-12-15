@@ -28,6 +28,7 @@ import { Geometry } from "../../../packages/rendering/src/Geometry";
 import { Texture } from "../../../packages/rendering/src/Texture";
 import { TextureBinding } from "../../../packages/rendering/src/TextureBinding";
 import { UnlitMaterial } from "../../../packages/rendering/src/UnlitMaterial";
+import { TexturedPBRMaterial } from "../../../packages/rendering/src/TexturedPBRMaterial";
 import { SkinnedLitMaterial } from "../../../packages/rendering/src/SkinnedLitMaterial";
 import { VertexBuffer } from "../../../packages/rendering/src/VertexBuffer";
 import { VertexFormat } from "../../../packages/rendering/src/VertexFormat";
@@ -35,7 +36,7 @@ import { IndexBuffer } from "../../../packages/rendering/src/IndexBuffer";
 import { QUALITY_TIERS } from "../../../packages/rendering/src/contracts/quality";
 import type { ProgramFeatures } from "../../../packages/rendering/src/contracts/program";
 import type { FrameContributorContext } from "../../../packages/rendering/src/contracts/frameGraph";
-import { ForwardPass, forwardContactParticipantSafe, forwardDrawReplaySafe, registerForwardDrawHook, type RenderItem } from "../../../packages/rendering/src/ForwardPass";
+import { createReplayProofMemo, ForwardPass, forwardContactParticipantSafe, forwardDrawReplaySafe, registerForwardDrawHook, type RenderItem } from "../../../packages/rendering/src/ForwardPass";
 import { QrPrimitiveGeometryPool } from "../../../packages/engine/src/agent-api/compiler/geometry";
 import { registerPrd04ShaderFeatures } from "../../../packages/rendering/src/materials/features";
 import { registerShaderFeature } from "../../../packages/rendering/src/contracts/program";
@@ -621,16 +622,22 @@ describe("prd02.contactShadows contributor publishes the mask to forward shading
       },
       defines: () => ({})
     });
+    // The partial-exclusion warning is once per reason set: a cut-out participant gives this test its own reason set.
+    const cutout = new UnlitMaterial({ alphaTest: 0.5 });
     const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
     const contributor = createPrd02ContactShadowsContributor();
-    const ctx = ctxFor({ source: sourceWith({ prd02Contact: {} }), items: [caster, victim], flags: flagsOn(["A3D_QR_LIGHTING"]) });
+    const ctx = ctxFor({ source: sourceWith({ prd02Contact: {} }), items: [caster, { ...floor, label: "cutout", material: cutout }, victim], flags: flagsOn(["A3D_QR_LIGHTING"]) });
     const device = ctx.device as MockRenderDevice;
     try {
       device.beginFrame(ctx.width, ctx.height);
       contributor.passes!("shadows", ctx)[0]!.execute({ device, width: ctx.width, height: ctx.height });
       expect(warn.mock.calls.some(call => String(call[0]).includes("CONTACT_SHADOW_PARTIAL") && String(call[0]).includes("victim"))).toBe(true);
       device.endFrame();
-    } finally { warn.mockRestore(); unregister(); contributor.dispose?.(); device.dispose(); victim.geometry.dispose(); }
+    } finally {
+      warn.mockRestore(); unregister(); contributor.dispose?.(); device.dispose(); cutout.dispose();
+      delete (victim.geometry.vertexBuffer as unknown as Record<string, unknown>).hook;
+      victim.geometry.dispose();
+    }
   });
 
   describe("participants the mask depth can reproduce stay in it (C2-01b)", () => {
@@ -664,6 +671,30 @@ describe("prd02.contactShadows contributor publishes the mask to forward shading
         expect(forwardContactParticipantSafe({ ...floor, geometry: pooled }, lenient())).toBe(true);
         expect(forwardDrawReplaySafe([{ ...floor, geometry: pooled }], lenient())).toBe(false);
       } finally { pooled.dispose(); }
+    });
+
+    it("the per-frame contact proof re-proves a clean texture object at most every 60 frames, and never trusts an unproven one", () => {
+      const texture = new Texture({ width: 1, height: 1, data: new Uint8Array([255, 255, 255, 255]) });
+      const material = new TexturedPBRMaterial({ baseColorTexture: texture });
+      const textured: RenderItem = { ...floor, label: "textured", material };
+      const frame = () => forwardContactParticipantSafe(textured, lenient(), true, createReplayProofMemo({ reuseTextureProofs: true }));
+      try {
+        expect(frame()).toBe(true);
+        Object.defineProperty(texture, "sneaky", { configurable: true, enumerable: true, get: () => 1 });
+        // A strict (non-reusing) proof sees the accessor at once; the contact frames trust the earlier proof for a while.
+        expect(forwardContactParticipantSafe(textured, lenient(), true, createReplayProofMemo())).toBe(false);
+        expect(frame()).toBe(true);
+        let refused = 0;
+        for (let i = 0; i < 60; i += 1) if (!frame()) refused += 1;
+        expect(refused).toBeGreaterThan(0);
+        expect(frame()).toBe(false);
+        // A texture that was never proven clean is refused on first sight.
+        const dirty = new Texture({ width: 1, height: 1, data: new Uint8Array([255, 255, 255, 255]) });
+        Object.defineProperty(dirty, "sneaky", { configurable: true, enumerable: true, get: () => 1 });
+        const dirtyMaterial = new TexturedPBRMaterial({ baseColorTexture: dirty });
+        expect(forwardContactParticipantSafe({ ...floor, material: dirtyMaterial }, lenient(), true, createReplayProofMemo({ reuseTextureProofs: true }))).toBe(false);
+        dirtyMaterial.dispose(); dirty.dispose();
+      } finally { material.dispose(); texture.dispose(); }
     });
 
     it("a look-alike geometry is still left out: no marker, a patched prototype or an own function", () => {
