@@ -34,6 +34,7 @@ import { registerCompileEvidence, type AuraCompileEvidence, type CompileEvidence
 import type { MutableDiagnostics } from "../diagnostics.js";
 import { enrollRouteState, markRouteError, markRouteReady, releaseRouteState, resetRouteState } from "./routeState.js";
 import { AURA_APP_CANVAS, captureAuraScreenshot } from "./screenshot.js";
+import { registerFrameSubmissionPending } from "./frameSubmissionState.js";
 import { attachErrorOverlay } from "./errorOverlay.js";
 import { collectGameRuntimeEvidence as collectGameRuntimeEvidenceV105 } from "../GameEvidence.js";
 import { createGameInput, round } from "../GameRuntimeCore.js";
@@ -3393,6 +3394,9 @@ export function createAuraAppWithPhysicsWorldAccess(
   registerAuraApp(app, { publish: options.routeState !== false });
   // #1131: diagnostics read the canvas size through this slot, not screenshot().
   Object.defineProperty(app, AURA_APP_CANVAS, { value: canvas, enumerable: false });
+  // Mirrors assertMutableFrame minus the auto-async probe case, which advance()/step() defer instead of rejecting.
+  registerFrameSubmissionPending(app, () => !disposed && (pendingAsyncSteps > 0
+    || (Boolean(productionController?.busy?.()) && !(productionController?.autoAsyncFrames?.() && productionController.whenIdle))));
   return app;
   } catch (error) {
     // No app was returned to own these worlds. Keep the original failure if

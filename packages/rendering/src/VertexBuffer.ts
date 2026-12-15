@@ -198,6 +198,55 @@ export class VertexBuffer {
     return values.map((value) => min < 0 ? Math.max(value / max, -1) : value / max);
   }
 
+  /**
+   * Accumulate the decoded component-wise min and max of `semantic` over records `[0, vertexCount)` into `min` and
+   * `max` (missing components read as 0). Allocation-free: bounds of per-frame dynamic geometry are recomputed
+   * whenever its position revision changes, so this runs on the render loop's hot path.
+   * Optional `deltas` are packed xyz morph deltas; each can contribute independently with a weight from zero to one.
+   */
+  accumulateDecodedBounds(
+    semantic: VertexAttributeSemantic,
+    vertexCount: number,
+    min: [number, number, number],
+    max: [number, number, number],
+    deltas?: readonly ArrayLike<number>[]
+  ): void {
+    this.assertAlive();
+    const attribute = this.format.getAttribute(semantic);
+    this.assertAttributeSlot(attribute);
+    if (!Number.isInteger(vertexCount) || vertexCount < 0 || vertexCount > this.vertexCount) {
+      throw new RangeError("Bounds vertex count must be within the vertex buffer");
+    }
+    const view = this.view, stride = this.streamStride, type = attribute.type;
+    const componentBytes = vertexAttributeComponentBytes(type);
+    const components = Math.min(3, attribute.components);
+    let scale = 1, signedClamp = false;
+    if (attribute.normalized && type !== "float32" && type !== "float16") {
+      const range = integerRange(type);
+      scale = 1 / range[1];
+      signedClamp = range[0] < 0;
+    }
+    const deltaCount = deltas?.length ?? 0;
+    let offset = attribute.offset;
+    for (let i = 0; i < vertexCount; i += 1, offset += stride) {
+      for (let axis = 0; axis < 3; axis += 1) {
+        let value = 0;
+        if (axis < components) {
+          value = type === "float32" ? view.getFloat32(offset + axis * 4, true) : readComponent(view, offset + axis * componentBytes, type);
+          if (scale !== 1) value = signedClamp ? Math.max(value * scale, -1) : value * scale;
+        }
+        let lower = value, upper = value;
+        for (let d = 0; d < deltaCount; d += 1) {
+          const component = deltas![d]![i * 3 + axis] ?? 0;
+          if (component < 0) lower += component;
+          else if (component > 0) upper += component;
+        }
+        if (lower < min[axis]!) min[axis] = lower;
+        if (upper > max[axis]!) max[axis] = upper;
+      }
+    }
+  }
+
   /** Copy exactly the requested bytes, independent of the backing view's element type. */
   readBytes(byteOffset = 0, byteLength = this.byteLength - byteOffset): Uint8Array {
     this.assertAlive();
