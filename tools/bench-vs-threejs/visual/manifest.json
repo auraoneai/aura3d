@@ -61,7 +61,7 @@
     },
     {
       "id": "B09",
-      "masks": ["visible-ids", "distant-motion", "tile-seams", "upload-spans", "shadow-draws"],
+      "masks": ["visible-ids", "distant-motion", "tile-seams"], "telemetry": ["upload-spans", "shadow-draws"],
       "gates": {"falseCulls": ["=", 0], "rebaseDriftPx": ["<=", 0.5], "unchangedUploads": ["=", 0], "legacyForestDraws": ["<=", 8]}
     },
     {

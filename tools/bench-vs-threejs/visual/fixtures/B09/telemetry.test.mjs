@@ -135,3 +135,17 @@ test("WebGPU counts only submitted cascade commands, leaving indirect work unres
   assert.equal(handle.telemetry().shadowDraws, null);
   handle.dispose();
 });
+
+test("B09 requires measured uploads and shadow submissions on every captured frame", async () => {
+  const { validateScaleTelemetry } = await import("../../validate.mjs");
+  const event = { index: 5, unknownWrites: 0, shadowDraws: 2,
+    uploads: [{ bufferId: 2, bytes: 128, changedBytes: 4, offset: 0 }] };
+  const verify = value => validateScaleTelemetry(value, 5, [{ draws: 1 }, { draws: 2 }]);
+  verify(event);
+  for (const bad of [undefined, { ...event, index: 4 }, { ...event, unknownWrites: 1 },
+    { ...event, uploads: [] }, { ...event, shadowDraws: null }, { ...event, shadowDraws: 4 },
+    { ...event, unknownCommands: true }]) assert.throws(() => verify(bad), /B09/);
+  for (const changedBytes of [0, -1, 129, NaN]) {
+    assert.throws(() => verify({ ...event, uploads: [{ ...event.uploads[0], changedBytes }] }), /B09/);
+  }
+});

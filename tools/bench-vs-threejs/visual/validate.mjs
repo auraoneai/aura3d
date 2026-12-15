@@ -158,6 +158,19 @@ export function validatePlan(candidate, plan, partial = false) {
   return sequences;
 }
 
+// The moving agent batch uploads transforms each frame. CPU-side guesses about
+// edits or an aggregate from the last frame cannot stand in for GPU submissions.
+export function validateScaleTelemetry(t, frame, passes) {
+  assert(t?.index === frame && t.unknownWrites === 0 && !t.unknownCommands,
+    "missing or incomplete B09 renderer events");
+  assert(Array.isArray(t.uploads) && t.uploads.length > 0 && t.uploads.every(span =>
+    count(span?.bufferId) && span.bufferId > 0 && count(span.offset) && count(span.bytes) &&
+    span.bytes > 0 && count(span.changedBytes) && span.changedBytes > 0 &&
+    span.changedBytes <= span.bytes && count(span.offset + span.bytes)), "invalid or unchanged B09 upload");
+  assert(count(t.shadowDraws) && t.shadowDraws > 0 &&
+    t.shadowDraws <= passes.reduce((n, pass) => n + pass.draws, 0), "unverified B09 shadow draws");
+}
+
 export function checkFrame(record, seq, candidate, next) {
   const r = record;
   assert(r.candidate === candidate && r.manifestSha256 === manifestSha256 &&
@@ -174,6 +187,7 @@ export function checkFrame(record, seq, candidate, next) {
     Array.isArray(r.errors) && r.errors.length === 0 && r.missingDraws === 0, "fallback, exposure change, render error or missing draw");
   assert(Array.isArray(r.passes) && r.passes.some((p) => p.draws > 0) &&
     r.passes.every((p) => text(p.name) && count(p.draws) && count(p.triangles)), "invalid draw accounting");
+  if (r.id === "B09") validateScaleTelemetry(r.telemetry, next, r.passes);
   const timing = r.timing;
   assert(timing && ["frameMs", "taskMs", "compileMs", "gpuMs"].every((k) => finite(timing[k])) &&
     timing.frameMs > 0 && timing.gpuMs > 0 && timing.gpuValid === true &&

@@ -8,7 +8,7 @@ const prototype = (key, sha256) => ({
 });
 
 export const fixture = {
-  id: "B09", masks: ["visible-ids", "distant-motion", "tile-seams", "upload-spans", "shadow-draws"],
+  id: "B09", masks: ["visible-ids", "distant-motion", "tile-seams"], "telemetry": ["upload-spans", "shadow-draws"],
   assets: [
     prototype("hopBoxTruck", "0f27b90d66de2ae65a446071b4ab2c65a7504411f36fea26d7c18f5d03b686ba"),
     prototype("hopBush", "3c01bb478f44c1b8c3caebfa8eb7f1f1cf7e94370e116a4683cda155a11c50a6")
