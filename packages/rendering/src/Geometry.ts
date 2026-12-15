@@ -249,8 +249,10 @@ export class Geometry {
     this.cachedBounds = value;
     this.boundsBuffer = this.primaryVertexBuffer?.format.hasAttribute("position") ? this.getAttributeBuffer("position") : undefined;
     this.boundsRevision = this.boundsBuffer?.revision ?? -1;
-    this.boundsChannels = this.morphTargets?.map((target) => target.positions);
-    this.boundsDeltas = undefined;
+    if (this.morphEnvelopeChanged()) {
+      this.boundsChannels = this.morphTargets?.map((target) => target.positions);
+      this.boundsDeltas = this.boundsChannels?.map((channel) => channel.slice());
+    }
   }
   private primaryVertexBuffer: VertexBuffer | null;
   private currentIndexBuffer: IndexBuffer | null;
@@ -344,11 +346,15 @@ export class Geometry {
     this.assertAlive();
     if (this.currentIndexBuffer !== previous) throw new Error("Geometry index buffer changed during replacement");
     if (buffer) IndexBuffer.prototype.assertReadable.call(buffer);
+    const resized = previous?.count !== buffer?.count;
+    const range = resized && this.drawRange
+      ? ops.clampGeometryDrawRange(buffer?.count ?? this.vertexBuffer.vertexCount, this.drawRange.start, this.drawRange.count)
+      : undefined;
     if (buffer) retainGeometryBuffer(buffer);
     this.currentIndexBuffer = buffer;
-    if (previous?.count !== buffer?.count) {
+    if (resized) {
       this.groups = undefined;
-      if (this.drawRange) ops.setGeometryDrawRange(this, this.drawRange.start, this.drawRange.count);
+      this.drawRange = range;
     }
     if (previous) releaseGeometryBuffer(previous, false);
   }
@@ -483,7 +489,6 @@ export class Geometry {
     const vertexCount = this.screenSpaceLineCount !== undefined ? this.screenSpaceLineCount * 4
       : this.lineVertexCount ?? this.vertexBuffer.vertexCount;
     this.bounds = computePositionBounds(this.getAttributeBuffer("position"), vertexCount, this.morphTargets);
-    this.boundsDeltas = this.boundsChannels?.map((channel) => channel.slice());
     return this.cachedBounds;
   }
 

@@ -1,3 +1,4 @@
+import { validateMotionVelocity } from "./post/LensInputs";
 import { cellScale, COLOR_CELLS_WGSL } from "./post/ColorCells";
 import { stereoUniforms, type StereoComposite, STEREO_WGSL } from "./post/StereoComposite";
 import { ViewClear } from "./webgpu/ViewClear";
@@ -118,6 +119,7 @@ import { decodeTextureStorage, isColorTextureFormat, isIntegerTextureFormat, tex
 import { assertWebGPURenderable, webgpuClearValue, webgpuColorFormatName, webgpuDepthFormatHasStencil, webgpuFormatResolvable, webgpuNamedDepthFormat, webgpuRenderTargetFormatSupport } from "./webgpu/ColorFormats";
 import { isTextureBinding, TextureBinding } from "./TextureBinding";
 import { VertexFormat } from "./VertexFormat";
+import { nativePipelineAttributes, nativeVertexInputs } from "./webgpu/NativeVertexInputs";
 import { WebGPUResourceInterop } from "./webgpu/ResourceInterop";
 import { convertNativeVertexRecords, needsNativeVertexConversion, planNativeVertexConversion,
   NATIVE_VERTEX_CONVERSION_MAX_BYTES, NATIVE_VERTEX_CONVERSION_MAX_INDICES, NATIVE_VERTEX_CONVERSION_MAX_OPERATIONS,
@@ -1119,6 +1121,7 @@ type NativeUniformLayout =
 class WebGPUShaderProgram implements RenderShaderProgram {
   public disposed = false;
   public readonly renderPipelines = new Map<string, WebGPURenderPipelineLike>();
+  public nativeInputs: ReadonlyMap<string, number> = new Map();
   public nativeColorDefaultModule: unknown;
   public readonly atlasVertexModules = new Map<string, unknown>();
   public readonly skinningVertexModules = new Map<string, unknown>();
@@ -3566,6 +3569,7 @@ export class WebGPUDevice implements RenderDevice {
       nativeSources.generatedPbr,
       nativeSources.generatedUnlit
     );
+    shader.nativeInputs = nativeVertexInputs(nativeSources.vertex, nativeSources.entryPoints[0]);
     shader.sharedUniformSizes = Object.freeze([...(sources.webgpu?.sharedUniformSizes ?? [])]);
     shader.projectionOverride = declaresZeroToOneProjectionOverride(nativeSources.vertex);
     this.shaders.add(shader);
@@ -5894,7 +5898,8 @@ export class WebGPUDevice implements RenderDevice {
 
   getDiagnostics(): RenderDeviceDiagnostics {
     const liveRenderTargets = [...this.renderTargets].filter((target) => !target.disposed);
-    const bufferBytes = [...this.buffers].filter((buffer) => !buffer.disposed).reduce((total, buffer) => total + buffer.byteLength, 0);
+    // Include converted and expanded instance streams until their native fences retire.
+    const bufferBytes = [...this.buffers].filter((buffer) => !buffer.disposed).reduce((total, buffer) => total + buffer.byteLength, this.vertexConversionBytes);
     const sampledTextures = [...this.nativeSampledTextures.keys()].filter((texture) => !texture.disposed);
     const fallbackCount = this.nativeFallbackTextures.size;
     const fallbackBytes = sampledTextures.reduce((total, texture) => total + (this.nativeCompressedFallbackBytes.get(texture) ?? 0), 0);
@@ -5903,7 +5908,7 @@ export class WebGPUDevice implements RenderDevice {
     const textureBytes = textureBudgetReport(this).textureBytes;
     return {
       drawCalls: this.drawCalls,
-      buffers: [...this.buffers].filter((buffer) => !buffer.disposed).length,
+      buffers: [...this.buffers].filter((buffer) => !buffer.disposed).length + this.vertexConversionCount,
       shaders: [...this.shaders].filter((shader) => !shader.disposed).length,
       renderTargets: liveRenderTargets.length,
       maxRenderTargetSampleCount: Math.max(1, ...liveRenderTargets.map((target) => target.sampleCount)),
@@ -7334,6 +7339,7 @@ export class WebGPUDevice implements RenderDevice {
       // v2 S7: motion blur follows depth of field, on HDR before bloom.
       if (options.nativeMotionBlur) {
         track(this.executeWebGPUMotionBlur(current, source, options.nativeMotionBlur));
+        recordPostStage(options.nativeMotionBlur.velocity ? `S7:velocity-${options.nativeMotionBlur.velocitySource ?? "override"}` : "S7:camera-only-fallback", diagnosticToken);
         recordPostStage(`S7:motion-blur-${options.nativeMotionBlur.samples}x${options.nativeMotionBlur.tileSize}`, diagnosticToken);
       }
       // The native DoF chain's chromatic aberration follows S7 (HDR, before bloom).
@@ -8092,7 +8098,7 @@ export class WebGPUDevice implements RenderDevice {
     }
   }
 
-  /** S7 camera motion blur: depth-reprojected velocity, tile max, 3x3 neighbour max, McGuire reconstruction. */
+  /** S7 motion blur: shared velocity or camera fallback, tile max, 3x3 neighbour max, McGuire reconstruction. */
   private executeWebGPUMotionBlur(current: RenderTarget, depthSource: RenderTarget, request: WebGPUMotionBlurRequest): RenderTarget {
     const color = this.webgpuDepthStageColor(current, "rgba16f", "motion blur");
     const depth = this.webgpuDepthStageDepth(depthSource);
@@ -8110,11 +8116,14 @@ export class WebGPUDevice implements RenderDevice {
     };
     let out: RenderTarget | undefined;
     try {
-      const velocity = make(width, height, "a3d-webgpu-motion-velocity");
-      this.runWebGPUFullscreenPass({ label: depth.multisampled ? "webgpu-motion-velocity-ms" : "webgpu-motion-velocity", fragment: webgpuMotionVelocityFragment(depth.multisampled),
+      const velocity = request.velocity ?? make(width, height, "a3d-webgpu-motion-velocity");
+      if (request.velocity) {
+        validateMotionVelocity(velocity, depthSource);
+        if (velocity.colorTexture === current.colorTexture) throw new RenderDeviceError("S7 velocity aliases HDR color", "TEMPORAL_INVALID_INPUT");
+      } else this.runWebGPUFullscreenPass({ label: depth.multisampled ? "webgpu-motion-velocity-ms" : "webgpu-motion-velocity", fragment: webgpuMotionVelocityFragment(depth.multisampled),
         entryPoint: "fs_motion_velocity", uniforms: webgpuMotionVelocityUniforms(request, width, height), views: [depth.view], target: velocity });
       const tiles = make(tileWidth, tileHeight, "a3d-webgpu-motion-tiles");
-      this.runWebGPUFullscreenPass({ label: "webgpu-motion-tile", fragment: WEBGPU_MOTION_TILE_MAX_FRAGMENT, entryPoint: "fs_motion_tile",
+      this.runWebGPUFullscreenPass({ label: "webgpu-motion-tile", textureLoadBindings: true, fragment: WEBGPU_MOTION_TILE_MAX_FRAGMENT, entryPoint: "fs_motion_tile",
         uniforms: webgpuMotionTileUniforms(request), views: [this.requireRenderTarget(velocity).nativeView], target: tiles });
       const neighbor = make(tileWidth, tileHeight, "a3d-webgpu-motion-neighbor");
       this.runWebGPUFullscreenPass({ label: "webgpu-motion-neighbor", fragment: WEBGPU_MOTION_NEIGHBOR_FRAGMENT, entryPoint: "fs_motion_neighbor",
@@ -8123,7 +8132,7 @@ export class WebGPUDevice implements RenderDevice {
       this.runWebGPUFullscreenPass({ label: depth.multisampled ? "webgpu-motion-reconstruct-ms" : "webgpu-motion-reconstruct", fragment: webgpuMotionReconstructFragment(depth.multisampled),
         entryPoint: "fs_motion_reconstruct", uniforms: webgpuMotionReconstructUniforms(request),
         views: [color.nativeView, this.requireRenderTarget(neighbor).nativeView, depth.view], target: out });
-      this.nativeDepthStagePasses += 4;
+      this.nativeDepthStagePasses += request.velocity ? 3 : 4;
       return out;
     } catch (error) {
       out?.dispose();
@@ -9541,6 +9550,7 @@ export class WebGPUDevice implements RenderDevice {
     if (shader.nativeUniformLayout === "portable" && (shader.sharedUniformSizes.length || shader.storageBindings || shader.portableBindings.some((binding) => isPortableTexture(binding.kind)))) return null;
     if (shader.generatedUnlit && request.topology !== shader.generatedUnlit.primitive) return null;
     const format = request.vertexFormat;
+    const liveAttributes = format && nativePipelineAttributes(format, shader.nativeInputs);
     let jointKinds: readonly ("float" | "uint" | "sint")[] = [];
     if (shader.generatedPbr && (shader.nativeUniformLayout === "generated-program-ambient-pbr" || shader.nativeUniformLayout === "generated-program-pbr")) {
       const skinning = shader.generatedPbr.skinning ?? null;
@@ -9567,7 +9577,8 @@ export class WebGPUDevice implements RenderDevice {
     const canvasGeneration = this.canvasTargetGeneration + (size && (size.width !== this.viewportWidth || size.height !== this.viewportHeight) ? 1 : 0);
     const layouts: (WebGPUVertexBufferLayoutLike | null)[] = [];
     for (const stream of format?.streams ?? []) {
-      const { attributes, stride } = nativeFormatStreamLayout(format!, stream);
+      if (!liveAttributes!.some(a => a.bufferSlot === stream.slot)) continue;
+      const { attributes, stride } = nativeFormatStreamLayout(liveAttributes!, stream);
       while (layouts.length <= stream.slot) layouts.push(null);
       layouts[stream.slot] = { arrayStride: stride, stepMode: stream.stepMode, attributes };
     }
@@ -9673,6 +9684,10 @@ export class WebGPUDevice implements RenderDevice {
       }
       vertexModule = shader.atlasVertexModules.get(key);
     }
+    if (vertexFormat?.attributes.some(attribute => attribute.semantic.startsWith("custom:"))) {
+      const map = nativePipelineAttributes(vertexFormat, shader.nativeInputs).map(a => [a.shaderName, a.shaderLocation]);
+      vertexVariant += `:bindings:${JSON.stringify(map)}`;
+    }
     return { variant: vertexVariant, module: vertexModule };
   }
 
@@ -9687,10 +9702,16 @@ export class WebGPUDevice implements RenderDevice {
     const sourceStrides = new Map<number, number>();
     const locations = new Set<number>();
     const format = command.vertexFormat;
+    const named = command.instanceAttributes?.some(a => !a.shaderName.startsWith("a_")) ||
+      format?.attributes.some(a => a.semantic.startsWith("custom:"))
+      ? command.instanceAttributes?.map(a => shader.nativeInputs.get(a.shaderName) ?? shader.reflection.attributes.get(a.shaderName))
+      : undefined;
+    const liveAttributes = format && nativePipelineAttributes(format, shader.nativeInputs, named);
     for (const stream of format?.streams ?? []) {
+      if (!liveAttributes!.some(a => a.bufferSlot === stream.slot)) continue;
       const source = command.vertexBuffers?.[stream.slot] ?? (stream.slot === 0 ? command.vertexBuffer : undefined);
       if (!source) throw new RenderDeviceError("Vertex stream has no buffer", "WEBGPU_VERTEX_BUFFER_MISSING", { slot: stream.slot });
-      const { attributes, stride, plan } = nativeFormatStreamLayout(format!, stream);
+      const { attributes, stride, plan } = nativeFormatStreamLayout(liveAttributes!, stream);
       if (plan) {
         plans.set(stream.slot, plan);
         sourceEnds.set(stream.slot, plan.sourceEnd); sourceStrides.set(stream.slot, stream.stride);
@@ -9708,7 +9729,7 @@ export class WebGPUDevice implements RenderDevice {
       if (!Number.isInteger(attribute.stride) || attribute.stride <= 0 || attribute.stride % 4 !== 0 || !Number.isInteger(attribute.offset) || attribute.offset < 0 || attribute.offset % 4 !== 0 || attribute.offset + attribute.components * 4 > attribute.stride) {
         throw new RenderDeviceError("Invalid instance attribute layout", "WEBGPU_VERTEX_LAYOUT_INVALID", { attribute: attribute.shaderName });
       }
-      const location = shader.reflection.attributes.get(attribute.shaderName);
+      const location = shader.nativeInputs.get(attribute.shaderName) ?? shader.reflection.attributes.get(attribute.shaderName);
       if (location === undefined) throw new RenderDeviceError("Instance attribute is absent from shader", "WEBGPU_VERTEX_LOCATION_MISSING", { attribute: attribute.shaderName });
       if (locations.has(location)) throw new RenderDeviceError("Vertex shader location is used twice", "WEBGPU_VERTEX_LOCATION_CONFLICT", { location });
       locations.add(location);
@@ -14910,12 +14931,12 @@ function instanceExpansionPlan(attributes: WebGPUVertexAttributeLike[], stride: 
 }
 
 /** Native layout of one declared vertex stream (shared by draw and pipeline warmup). */
-function nativeFormatStreamLayout(format: VertexFormat, stream: VertexFormat["streams"][number]): {
+function nativeFormatStreamLayout(attributesForPipeline: VertexFormat["attributes"], stream: VertexFormat["streams"][number]): {
   readonly attributes: WebGPUVertexAttributeLike[];
   readonly stride: number;
   readonly plan?: NativeVertexConversionPlan;
 } {
-  const members = format.attributes.filter(attribute => attribute.bufferSlot === stream.slot);
+  const members = attributesForPipeline.filter(attribute => attribute.bufferSlot === stream.slot);
   if (members.some(needsNativeVertexConversion)) {
     const plan = planNativeVertexConversion(members, stream.stride, vertexAttributeFormat, nativeVertexFormatSize);
     return { attributes: [...plan.attributes], stride: plan.arrayStride, plan: stream.divisor > 1

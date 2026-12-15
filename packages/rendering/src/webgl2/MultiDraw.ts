@@ -1207,7 +1207,7 @@ export class WebGL2DrawCallBinder {
         continue;
       }
       if (location >= this.host.maxVertexAttributes || boundLocations.has(location)) {
-        throw new RenderDeviceError("Vertex attributes have an invalid or duplicate shader location", "UNSUPPORTED_VERTEX_ATTRIBUTE", { attribute: attribute.shaderName, location });
+        throw new RenderDeviceError(`Vertex attributes have an invalid or duplicate shader location ${location}, limit ${this.host.maxVertexAttributes}, occupied slots [${[...boundLocations].join(", ")}]`, "UNSUPPORTED_VERTEX_ATTRIBUTE", { attribute: attribute.shaderName, location });
       }
       const stream = format.streams.find((candidate) => candidate.slot === attribute.bufferSlot)!;
       if (stream.stride > 255) throw new RenderDeviceError("WebGL2 vertex stream stride exceeds 255 bytes", "UNSUPPORTED_VERTEX_ATTRIBUTE", { slot: stream.slot, stride: stream.stride });
@@ -1415,7 +1415,7 @@ export class WebGL2DrawCallBinder {
         continue;
       }
       if (location >= this.host.maxVertexAttributes || boundLocations.has(location)) {
-        throw new RenderDeviceError("Instance attribute has an invalid or duplicate shader location", "UNSUPPORTED_VERTEX_ATTRIBUTE", { attribute: attribute.shaderName, location });
+        throw new RenderDeviceError(`Instance attribute has an invalid or duplicate shader location ${location}, limit ${this.host.maxVertexAttributes}, occupied slots [${[...boundLocations].join(", ")}]`, "UNSUPPORTED_VERTEX_ATTRIBUTE", { attribute: attribute.shaderName, location });
       }
       const buffer = this.requireBuffer(attribute.buffer);
       const divisor = this.validateInstanceAttribute(attribute, buffer, instanceCount);

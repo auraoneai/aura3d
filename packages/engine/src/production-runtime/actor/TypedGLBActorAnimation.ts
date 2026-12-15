@@ -345,6 +345,50 @@ export function createGLBActorAnimationMaterialResolver(
       setAnimationParameter: (parameter, value) => {
         for (const material of boundMaterials(name)) material.setParameter(parameter, value);
       },
+      applyAnimationUniforms: (parameters, value) => {
+        const materials = boundMaterials(name);
+        if (!materials.length) return "unsupported";
+        if (materials.some((material) => material.disposed)) return "disposed";
+        if (materials.some((material) => registerTextureAnimationOwner(material, owner))) return "ambiguous";
+        for (const [key, material] of resources.materialLibrary?.entries() ?? []) {
+          if (materials.includes(material) && parseGLTFRuntimeMaterialKey(key).material !== name) return "ambiguous";
+        }
+        // Only write spellings present in this shader. An absent parameter cannot
+        // be rolled back through Material's public setter.
+        const writes = materials.flatMap((material) => parameters.flatMap((parameter) => {
+          const previous = material.getParameter(parameter);
+          return previous === undefined ? [] : [{ material, parameter, previous }];
+        }));
+        if (new Set(writes.map((write) => write.material)).size !== materials.length) return "unsupported";
+        let touched = 0;
+        try {
+          for (const { material, parameter } of writes) {
+            touched++;
+            material.setParameter(parameter, value);
+          }
+          const current = boundMaterials(name);
+          if (current.length !== materials.length || materials.some((entry, i) => current[i] !== entry)) {
+            throw new Error("Material aliases changed during animation");
+          }
+          for (const { material, parameter } of writes) {
+            const actual = material.getParameter(parameter);
+            if (typeof value === "number" ? typeof actual !== "number" || Math.fround(actual) !== Math.fround(value)
+              : !(Array.isArray(actual) || actual instanceof Float32Array) || actual.length !== value.length ||
+                value.some((component, i) => Math.fround(component) !== Math.fround(actual[i]!))) {
+              throw new Error(`Material animation failed to retain ${parameter}`);
+            }
+          }
+        } catch (error) {
+          const failures: unknown[] = [];
+          for (let i = touched - 1; i >= 0; i--) {
+            const { material, parameter, previous } = writes[i]!;
+            try { material.setParameter(parameter, previous); } catch (rollbackError) { failures.push(rollbackError); }
+          }
+          if (failures.length) throw new AggregateError([error, ...failures], "Material animation write and rollback failed.");
+          throw error;
+        }
+        return "applied";
+      },
       animationParameterStatus: (parameter) => inspect(name, parameter).status,
       animationParameterAvailability: (parameter) => availability(name, parameter),
       applyAnimationParameter: (parameter, value) => {

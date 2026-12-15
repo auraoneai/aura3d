@@ -135,6 +135,7 @@ export class AuraInstancedMeshHandle extends AuraNodeBuilder<AuraBatchedNode> {
   }
 
   setInstanceAttributeAt(index: number, name: string, value: ArrayLike<number>): this {
+    if (this.state.disposed) throw new Error("Instanced mesh is disposed");
     setInstanceField(this.state.instanceAttributes, this.capacity, index, name, value);
     this.state.version += 1;
     return this;

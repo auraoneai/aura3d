@@ -1,3 +1,4 @@
+import { packScalarMaps } from "./USDTextureChannels";
 import { decodeCrate, type Value, type Prim, type ParsedUSD } from "./USDCrate";
 import { mergeAssetRequestOptions, type AssetLoadRequest, type AssetLoader } from "../AssetLoader";
 import { GLTFLoader, type GLTFAsset, type GLTFLoaderDiagnostics } from "../GLTFLoader";
@@ -478,14 +479,28 @@ async function convertStage(parsed: ParsedUSD, limits: Limits, interpolation: "l
   const doubleSidedMaterials = new Map<string, number>();
   let textureBytes = 0, vertexBudget = 0, indexBudget = 0;
 
-  async function textureIndex(path: string): Promise<number> {
-    const existing = textureIndices.get(path); if (existing !== undefined) return existing;
-    if (textureIndices.size >= limits.maxArchiveEntries) fail("USD_DEPENDENCY_LIMIT", "too many texture dependencies");
-    const bytes = await readDependency(path); textureBytes += bytes.length;
+  const files = new Map<string, Uint8Array>();
+  const uvNames = new Map<string, string[]>();
+  async function textureFile(path: string): Promise<Uint8Array> {
+    const cached = files.get(path);
+    if (cached) return cached;
+    if (files.size >= limits.maxArchiveEntries) fail("USD_DEPENDENCY_LIMIT", "too many texture dependencies");
+    const bytes = await readDependency(path);
+    textureBytes += bytes.length;
     checkSize(textureBytes, limits.maxExpandedBytes, "USD_DEPENDENCY_LIMIT");
-    const mime = validateImage(bytes);
+    validateImage(bytes);
+    files.set(path, bytes);
+    return bytes;
+  }
+  async function textureIndex(path: string, generated?: Uint8Array): Promise<number> {
+    if (!generated && textureIndices.has(path)) return textureIndices.get(path)!;
+    const bytes = generated ?? await textureFile(path);
+    const mime = bytes[0] === 137 ? "image/png" : "image/jpeg";
     const image = images.length; images.push({ uri: `data:${mime};base64,${base64(bytes)}`, name: path });
-    const index = textures.length; textures.push({ source: image, name: path }); textureIndices.set(path, index); return index;
+    const index = textures.length;
+    textures.push({ source: image, name: path });
+    if (!generated) textureIndices.set(path, index);
+    return index;
   }
   for (const prim of byPath.values()) {
     if (prim.type !== "Material") continue;
@@ -497,39 +512,88 @@ async function convertStage(parsed: ParsedUSD, limits: Limits, interpolation: "l
     const roughness = unit(numberValue(prop.get("inputs:roughness"), 0.5), "roughness");
     const metallic = unit(numberValue(prop.get("inputs:metallic"), 0), "metallic");
     const pbr: Record<string, unknown> = { baseColorFactor: [...color, opacity], metallicFactor: metallic, roughnessFactor: roughness };
-    const textureRef = stringValue(prop.get("inputs:diffuseColor.connect"));
-    if (textureRef) {
-      const textureShader = byPath.get(textureRef.split(".outputs:", 1)[0]!);
-      const file = textureShader && stringValue(textureShader.properties.get("inputs:file"));
-      if (textureShader && stringValue(textureShader.properties.get("info:id")) === "UsdUVTexture" && file) {
-        pbr.baseColorTexture = { index: await textureIndex(file) };
-        // Connected inputs replace the authored/default preview color; glTF's
-        // factor multiplies the texture instead of acting as a fallback.
-        const scale = tuple(textureShader.properties.get("inputs:scale"), 4, [1, 1, 1, 1], "texture scale");
-        if (scale.some((value) => value < 0 || value > 1)) {
-          diagnostics.push({ code: "USD_TEXTURE_SCALE_UNSUPPORTED", message: "Texture scale outside glTF factor range is not represented", path: textureShader.path });
-          pbr.baseColorFactor = [1, 1, 1, opacity];
-        } else pbr.baseColorFactor = [scale[0], scale[1], scale[2], opacity];
-        const bias = tuple(textureShader.properties.get("inputs:bias"), 4, [0, 0, 0, 0], "texture bias");
-        if (bias.some((value) => value !== 0)) diagnostics.push({ code: "USD_TEXTURE_BIAS_UNSUPPORTED", message: "Texture bias is not represented", path: textureShader.path });
-        const st = stringValue(textureShader.properties.get("inputs:st.connect"));
-        if (st) {
-          const reader = byPath.get(st.split(".outputs:", 1)[0]!);
-          const variable = reader && stringValue(reader.properties.get("inputs:varname"));
-          if (!reader || stringValue(reader.properties.get("info:id")) !== "UsdPrimvarReader_float2" || (variable && variable !== "st")) {
-            diagnostics.push({ code: "USD_TEXCOORD_UNSUPPORTED", message: "Texture coordinate graph is not a primvar reader for st", path: textureShader.path });
-          }
+    const coordinates = ["st"];
+    uvNames.set(prim.path, coordinates);
+    function binding(input: string) {
+      const ref = stringValue(prop.get(`inputs:${input}.connect`));
+      if (!ref) return;
+      const [path, output] = ref.split(".outputs:");
+      const source = byPath.get(path!)?.properties;
+      const file = stringValue(source?.get("inputs:file"));
+      const scalar = input === "roughness" || input === "metallic";
+      if (!file || source?.get("info:id") !== "UsdUVTexture" || !output || (scalar ? !/^[rgba]$/.test(output) : output !== "rgb")) {
+        diagnostics.push({ code: "USD_SHADER_CONNECTION_UNSUPPORTED", message: `Unsupported ${input} connection`, path: shader!.path });
+        return;
+      }
+      const scale = tuple(source.get("inputs:scale"), 4, [1,1,1,1], "texture scale");
+      const bias = tuple(source.get("inputs:bias"), 4, [0,0,0,0], "texture bias");
+      const st = stringValue(source.get("inputs:st.connect"));
+      let texCoord = 0;
+      if (st) {
+        const reader = byPath.get(st.split(".outputs:", 1)[0]!);
+        const variable = stringValue(reader?.properties.get("inputs:varname")) ?? "st";
+        if (reader?.properties.get("info:id") !== "UsdPrimvarReader_float2") {
+          diagnostics.push({ code: "USD_TEXCOORD_UNSUPPORTED", message: "Expected a float2 primvar reader", path });
+        } else {
+          if (!coordinates.includes(variable)) coordinates.push(variable);
+          texCoord = coordinates.indexOf(variable);
         }
-      } else diagnostics.push({ code: "USD_SHADER_CONNECTION_UNSUPPORTED", message: "Unsupported diffuse color shader connection", path: shader.path });
+      }
+      return { file, scale, bias, texCoord, channel: "rgba".indexOf(output) };
+    }
+    const diffuse = binding("diffuseColor");
+    if (diffuse) {
+      const { file, scale, bias, texCoord } = diffuse;
+      pbr.baseColorTexture = { index: await textureIndex(file), texCoord };
+      if (scale.some(value => value < 0 || value > 1)) {
+        diagnostics.push({ code: "USD_TEXTURE_SCALE_UNSUPPORTED", message: "Texture scale outside glTF factor range is not represented", path: shader.path });
+        pbr.baseColorFactor = [1,1,1,opacity];
+      } else pbr.baseColorFactor = [scale[0],scale[1],scale[2],opacity];
+      if (bias.some(value => value !== 0)) diagnostics.push({ code: "USD_TEXTURE_BIAS_UNSUPPORTED", message: "Texture bias is not represented", path: shader.path });
+    }
+    const rough = binding("roughness"), metal = binding("metallic");
+    const packed = rough ?? metal;
+    if (packed) {
+      if (rough && metal && rough.texCoord !== metal.texCoord) fail("USD_TEXCOORD_UNSUPPORTED", "Metallic and roughness textures must share UV coordinates");
+      const direct = (map: typeof rough, channel: number): boolean => map !== undefined && map.file === packed.file &&
+        map.channel === channel && !map.bias[channel] && map.scale[channel]! >= 0 && map.scale[channel]! <= 1;
+      if (direct(rough, 1) && direct(metal, 2)) {
+        pbr.metallicRoughnessTexture = { index: await textureIndex(packed.file), texCoord: packed.texCoord };
+        pbr.roughnessFactor = rough!.scale[1];
+        pbr.metallicFactor = metal!.scale[2];
+      } else {
+        const mapData = async (map: typeof rough) => map && ({
+          bytes: await textureFile(map.file), channel: map.channel, scale: map.scale[map.channel]!, bias: map.bias[map.channel]!
+        });
+        const g = await mapData(rough), b = await mapData(metal);
+        let image: Uint8Array;
+        try { image = await packScalarMaps(g, b, limits.maxExpandedBytes - textureBytes, crc32); }
+        catch (error) { fail("USD_IMAGE", error instanceof Error ? error.message : "cannot pack scalar maps"); }
+        textureBytes += image.length;
+        checkSize(textureBytes, limits.maxExpandedBytes, "USD_DEPENDENCY_LIMIT");
+        pbr.metallicRoughnessTexture = { index: await textureIndex(prim.name + ".metallicRoughness.png", image), texCoord: packed.texCoord };
+        if (rough) pbr.roughnessFactor = 1;
+        if (metal) pbr.metallicFactor = 1;
+      }
     }
     const threshold = numberValue(prop.get("inputs:opacityThreshold"), 0);
     const emissive = tuple(prop.get("inputs:emissiveColor"), 3, [0, 0, 0], "emissiveColor").map((value) => unit(value, "emissiveColor"));
     const material: Record<string, unknown> = { name: prim.name, pbrMetallicRoughness: pbr, emissiveFactor: emissive };
+    const normal = binding("normal");
+    if (normal) {
+      const { scale, bias, file, texCoord } = normal;
+      const strength = scale[0]! / 2;
+      const standard = scale[1] === scale[0] && scale[2] === 2 && bias[0] === -strength && bias[1] === -strength && bias[2] === -1;
+      material.normalTexture = { index: await textureIndex(file), texCoord, scale: standard ? strength : 1 };
+      if (!standard && (bias.some(v => v !== 0) || scale.some(v => v !== 1))) diagnostics.push({
+        code: "USD_NORMAL_SCALE_UNSUPPORTED", message: "Nonstandard normal scale/bias approximated with unit strength", path: shader.path
+      });
+    }
     if (threshold > 0) { material.alphaMode = "MASK"; material.alphaCutoff = unit(threshold, "opacityThreshold"); }
     else if (opacity < 1) material.alphaMode = "BLEND";
     materialIndices.set(prim.path, materials.length); materials.push(material);
     for (const key of prop.keys()) {
-      if (key.endsWith(".connect") && key !== "inputs:diffuseColor.connect") diagnostics.push({ code: "USD_SHADER_CONNECTION_UNSUPPORTED", message: `${key} is not translated`, path: shader.path });
+      if (key.endsWith(".connect") && !/^inputs:(diffuseColor|metallic|roughness|normal)\.connect$/.test(key)) diagnostics.push({ code: "USD_SHADER_CONNECTION_UNSUPPORTED", message: `${key} is not translated`, path: shader.path });
     }
   }
 
@@ -552,7 +616,7 @@ async function convertStage(parsed: ParsedUSD, limits: Limits, interpolation: "l
     const nodeIndex = nodes.length; nodes.push(node);
     applyTransform(prim, node, nodeIndex, buffer, samplers, channels, rate, start, diagnostics, rotationKeyBudget, interpolation);
     if (prim.type === "Mesh") {
-      const geometry = buildMesh(prim, currentMaterial, materialIndices, materials, doubleSidedMaterials, buffer, limits, diagnostics);
+      const geometry = buildMesh(prim, currentMaterial, uvNames, materialIndices, materials, doubleSidedMaterials, buffer, limits, diagnostics);
       vertexBudget += geometry.vertices; indexBudget += geometry.indices;
       checkSize(vertexBudget, limits.maxVertices, "USD_VERTEX_LIMIT"); checkSize(indexBudget, limits.maxFaceIndices * 3, "USD_INDEX_LIMIT");
       node.mesh = meshes.length; meshes.push({ ...geometry.mesh, name: uniqueMeshName(prim.name) });
@@ -676,7 +740,7 @@ function validateImage(bytes: Uint8Array): "image/png" | "image/jpeg" {
   return fail("USD_IMAGE_UNSUPPORTED", "only PNG and JPEG texture dependencies are supported");
 }
 
-function buildMesh(prim: Prim, inheritedMaterial: string | undefined, materialIndices: ReadonlyMap<string, number>, materials: Record<string, unknown>[], doubleSidedMaterials: Map<string, number>, buffer: GLTFBuffer, limits: Limits, diagnostics: USDDiagnostic[]): { mesh: Record<string, unknown>; vertices: number; indices: number } {
+function buildMesh(prim: Prim, inheritedMaterial: string | undefined, uvNames: Map<string, string[]>, materialIndices: ReadonlyMap<string, number>, materials: Record<string, unknown>[], doubleSidedMaterials: Map<string, number>, buffer: GLTFBuffer, limits: Limits, diagnostics: USDDiagnostic[]): { mesh: Record<string, unknown>; vertices: number; indices: number } {
   const prop = prim.properties;
   const points = tuples(prop.get("points"), 3, "points");
   const counts = integers(prop.get("faceVertexCounts"), "faceVertexCounts"), refs = integers(prop.get("faceVertexIndices"), "faceVertexIndices");
@@ -685,14 +749,23 @@ function buildMesh(prim: Prim, inheritedMaterial: string | undefined, materialIn
   if (counts.some((n) => n < 3) || counts.reduce((a, n) => a + n, 0) !== refs.length) fail("USD_GEOMETRY", `invalid face counts in ${prim.path}`);
   if (refs.some((n) => n < 0 || n >= points.length)) fail("USD_INDEX", `point index outside bounds in ${prim.path}`);
   const normalValues = prop.has("normals") ? tuples(prop.get("normals"), 3, "normals") : undefined;
-  const uvValues = prop.has("primvars:st") ? tuples(prop.get("primvars:st"), 2, "primvars:st") : undefined;
-  const uvIndices = prop.has("primvars:st:indices") ? integers(prop.get("primvars:st:indices"), "primvars:st:indices") : undefined;
+  const uvSources = new Map<string, ReturnType<typeof readUV>>();
+  function uvSet(name: string) {
+    const source = uvSources.get(name) ?? readUV(name);
+    uvSources.set(name, source);
+    return { ...source, output: [] as number[] };
+  }
+  function readUV(name: string) {
+    const key = "primvars:" + name;
+    const values = prop.has(key) ? tuples(prop.get(key), 2, key) : undefined;
+    const indices = prop.has(key + ":indices") ? integers(prop.get(key + ":indices"), key + ":indices") : undefined;
+    if (indices?.some(n => n < 0 || n >= (values?.length ?? 0))) fail("USD_INDEX", `UV index outside bounds in ${prim.path}`);
+    return { values, indices, interpolation: stringValue(prop.get(key + ".__interpolation")) };
+  }
   const colorValues = prop.has("primvars:displayColor") ? tuples(prop.get("primvars:displayColor"), 3, "primvars:displayColor") : undefined;
   const colorIndices = prop.has("primvars:displayColor:indices") ? integers(prop.get("primvars:displayColor:indices"), "primvars:displayColor:indices") : undefined;
   const normalInterpolation = stringValue(prop.get("normals.__interpolation"));
-  const uvInterpolation = stringValue(prop.get("primvars:st.__interpolation"));
   const colorInterpolation = stringValue(prop.get("primvars:displayColor.__interpolation"));
-  if (uvIndices?.some((n) => n < 0 || n >= (uvValues?.length ?? 0))) fail("USD_INDEX", `UV index outside bounds in ${prim.path}`);
   if (colorIndices?.some((n) => n < 0 || n >= (colorValues?.length ?? 0))) fail("USD_INDEX", `color index outside bounds in ${prim.path}`);
   const holes = new Set(prop.has("holeIndices") ? integers(prop.get("holeIndices"), "holeIndices") : []);
   if ([...holes].some((n) => n < 0 || n >= counts.length)) fail("USD_INDEX", `hole index outside bounds in ${prim.path}`);
@@ -710,7 +783,7 @@ function buildMesh(prim: Prim, inheritedMaterial: string | undefined, materialIn
     }
     for (const face of subsetFaces) { if (face < 0 || face >= counts.length) fail("USD_INDEX", `subset face index outside bounds in ${subset.path}`); faceMaterials[face] = subsetMaterial ?? inheritedMaterial; }
   }
-  interface Group { positions: number[]; normals: number[]; texcoords: number[]; colors: number[]; indices: number[] }
+  interface Group { positions: number[]; normals: number[]; texcoords: ReturnType<typeof uvSet>[]; colors: number[]; indices: number[] }
   const groups = new Map<string, Group>();
   let corner = 0, totalVertices = 0, totalIndices = 0;
   for (let face = 0; face < counts.length; face++) {
@@ -718,13 +791,13 @@ function buildMesh(prim: Prim, inheritedMaterial: string | undefined, materialIn
     if (holes.has(face)) { corner += count; continue; }
     const materialPath = faceMaterials[face] ?? "";
     let group = groups.get(materialPath);
-    if (!group) { group = { positions: [], normals: [], texcoords: [], colors: [], indices: [] }; groups.set(materialPath, group); }
+    if (!group) { group = { positions: [], normals: [], texcoords: (uvNames.get(materialPath) ?? ["st"]).map(uvSet), colors: [], indices: [] }; groups.set(materialPath, group); }
     const base = group.positions.length / 3;
     for (let local = 0; local < count; local++) {
       const pointIndex = refs[corner + local]!, position = points[pointIndex]!;
       group.positions.push(...position);
       if (normalValues) group.normals.push(...attributeAt(normalValues, undefined, normalInterpolation, pointIndex, corner + local, face, points.length, refs.length, counts.length, "normals"));
-      if (uvValues) group.texcoords.push(...attributeAt(uvValues, uvIndices, uvInterpolation, pointIndex, corner + local, face, points.length, refs.length, counts.length, "UV"));
+      for (const set of group.texcoords) if (set.values) set.output.push(...attributeAt(set.values, set.indices, set.interpolation, pointIndex, corner + local, face, points.length, refs.length, counts.length, "UV"));
       if (colorValues && !materialPath) group.colors.push(...attributeAt(colorValues, colorIndices, colorInterpolation, pointIndex, corner + local, face, points.length, refs.length, counts.length, "displayColor").map((value) => unit(value, "displayColor")));
     }
     for (let local = 1; local < count - 1; local++) {
@@ -740,7 +813,7 @@ function buildMesh(prim: Prim, inheritedMaterial: string | undefined, materialIn
   for (const [materialPath, group] of groups) {
     if (!group.normals.length) group.normals = generatedNormals(group.positions, group.indices);
     const attributes: Record<string, number> = { POSITION: buffer.addFloat(group.positions, "VEC3", true), NORMAL: buffer.addFloat(group.normals, "VEC3") };
-    if (group.texcoords.length) attributes.TEXCOORD_0 = buffer.addFloat(group.texcoords, "VEC2");
+    group.texcoords.forEach(({ output }, i) => { if (output.length) attributes[`TEXCOORD_${i}`] = buffer.addFloat(output, "VEC2"); });
     if (group.colors.length) attributes.COLOR_0 = buffer.addFloat(group.colors, "VEC3");
     const primitive: Record<string, unknown> = { attributes, indices: buffer.addIndices(group.indices) };
     if (materialPath) {

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { cull } from "../../../packages/rendering/src/performance/FrustumCuller";
 import { Geometry } from "../../../packages/rendering/src/Geometry";
 import { defineAuraCustomGeometry } from "../../../packages/engine/src/agent-api/RootGeometry";
 import { addAuraGeometryGroup, setAuraGeometryIndex } from "../../../packages/engine/src/agent-api/geometry/GeometrySpecOps";
@@ -35,7 +36,10 @@ describe("packed geometry edits", () => {
     for (let step = 0; step <= 20; step++) {
       const x = -.5 + step / 2;
       expect(Math.hypot(x - center[0], -.5 - center[1])).toBeLessThanOrEqual(radius);
-      expect(x).toBeLessThanOrEqual(g.bounds.max[0]);
+      const planes = Float64Array.of(1, 0, 0, -x, -1, 0, 0, x + 1, 0, 1, 0, 1, 0, -1, 0, 1, 0, 0, 1, 1, 0, 0, -1, 1);
+      const packed = Float64Array.of(...g.bounds.min, ...g.bounds.max);
+      expect(cull(packed, 1, planes, new Uint8Array(1))).toBe(1);
+      if (x > .5) expect(cull(Float64Array.of(...box.min, ...box.max), 1, planes, new Uint8Array(1))).toBe(0);
     }
     delta[0] = 11;
     expect(g.bounds.max[0]).toBe(10.5);
@@ -92,6 +96,16 @@ describe("ObjectLoader geometry adapter", () => {
     expect(absolute.toJSON()).toEqual(g.toJSON());
     expect(absolute.bounds.max[0]).toBe(9.5);
     for (const item of [g, native, restored, absolute]) item.dispose();
+  });
+
+  it("preserves explicitly wide indices across both schemas", () => {
+    const g = Geometry.triangle();
+    const wire = g.toObjectLoaderJSON();
+    const restored = Geometry.fromObjectLoaderJSON({ ...wire, data: { ...wire.data, index: { type: "Uint32Array", array: [0, 1, 2] } } });
+    const native = Geometry.fromJSON(restored.toJSON());
+    expect(native.getIndex()).toBeInstanceOf(Uint32Array);
+    expect(native.toObjectLoaderJSON().data.index?.type).toBe("Uint32Array");
+    for (const item of [g, native, restored]) item.dispose();
   });
 
   it("fails at unsupported fields and unrepresentable values", () => {

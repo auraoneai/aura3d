@@ -1,17 +1,9 @@
 import { expect, test, type Page } from "@playwright/test";
 import { startExampleDevServer } from "./example-dev-server";
 
-test.use({
-  launchOptions: { args: [
-    "--enable-unsafe-webgpu",
-    "--ignore-gpu-blocklist",
-    "--enable-unsafe-swiftshader",
-    "--use-gl=angle",
-    "--use-angle=swiftshader",
-    "--enable-features=Vulkan",
-    "--use-vulkan=swiftshader"
-  ] }
-});
+import { parityAdapter } from "./parity-adapter";
+
+parityAdapter();
 
 test("dispatches with GPU-authored workgroup counts on WebGPU", async ({ page }, testInfo) => {
   test.setTimeout(180_000);
@@ -64,7 +56,8 @@ function runIndirectDispatch(page: Page) {
         }
       ` });
       app.compute.dispatch({ pipeline: producer, bindings: { 0: args }, workgroups: [1] });
-      app.compute.dispatchIndirect!({ pipeline: consumer, bindings: { 0: output }, indirect: { buffer: args, offset: 4 } });
+      const receipt = app.compute.dispatchIndirect!({ pipeline: consumer, bindings: { 0: output }, indirect: { buffer: args, offset: 4 } });
+      await receipt.completion;
       const renderer = (app as unknown as Record<symbol, { device?: { info?: { renderer?: string } } }>)[Symbol.for("a3d.prd01.renderer")];
       return {
         backend: app.backend,

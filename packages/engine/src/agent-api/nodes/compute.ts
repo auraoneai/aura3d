@@ -15,7 +15,8 @@ import {
   ComputeError,
   ComputePipeline,
   ComputeSampler,
-  createComputeContext
+  createComputeContext,
+  createTextureSimulation
 } from "@aura3d/rendering";
 import type {
   RenderDevice,
@@ -23,6 +24,7 @@ import type {
   ComputeBufferSpec,
   ComputeDispatchInput,
   ComputeDispatchResult,
+  ComputeDispatchReceipt,
   ComputeGPUDeviceLike,
   ComputeIndirectDispatchInput,
   ComputePipelineSpec,
@@ -67,7 +69,7 @@ export interface AuraComputeSurface {
   /** Encode and submit one compute pass. */
   dispatch(input: AuraComputeDispatchInput): AuraComputeDispatchResult;
   /** Dispatch with three u32 workgroup counts already resident in a GPU buffer. */
-  dispatchIndirect?(input: AuraComputeIndirectDispatchInput): void;
+  dispatchIndirect?(input: AuraComputeIndirectDispatchInput): ComputeDispatchReceipt;
   /** Resolves when all submitted compute work has finished. */
   idle(): Promise<void>;
   /** Destroy every buffer and retire every pipeline. Safe to call when nothing was ever bound. */
@@ -315,4 +317,10 @@ export function createComputeSurface(
 }
 
 /** Module-level surface (`import { compute } from "@aura3d/engine"`); bind a WebGPU device before use. */
-export const compute = createComputeSurface();
+export const compute = Object.assign(createComputeSurface(), {
+  createTextureSimulation,
+  async createSorter(device: unknown, options?: import("@aura3d/rendering/webgpu").NativeGpuSortOptions) {
+    const { createNativeGpuSort } = await import("@aura3d/rendering/webgpu");
+    return createNativeGpuSort(device, options);
+  }
+});

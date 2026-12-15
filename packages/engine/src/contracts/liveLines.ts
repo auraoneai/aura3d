@@ -174,6 +174,7 @@ export function publishFrameCollected(registry: object | undefined, itemsFor: Li
 
 /** The values a light showed on its last rendered frame (linear colour, world position and direction). */
 export interface LiveLightState {
+  readonly basis?: { readonly right: AuraVec3; readonly up: AuraVec3 };
   readonly spotAngle?: number;
   readonly groundColor?: readonly [number, number, number];
   readonly color?: readonly [number, number, number];

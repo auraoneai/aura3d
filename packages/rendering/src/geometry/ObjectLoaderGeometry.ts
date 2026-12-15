@@ -111,12 +111,17 @@ export function readObjectLoaderGeometry(value: unknown): GeometryJSON {
   if (root.type !== "BufferGeometry") fail("type", "expected BufferGeometry");
   const data = object(root.data, "data", ["attributes", "index", "groups", "morphAttributes", "morphTargetsRelative"]);
   const attributes = Object.entries(object(data.attributes, "data.attributes"))
-    .map(([key, entry]) => readAttribute(entry, "data.attributes." + key, key));
+    .map(([key, entry]) => {
+      if (!key || key.startsWith("custom:")) fail("data.attributes." + key, "invalid attribute name");
+      return readAttribute(entry, "data.attributes." + key, key);
+    });
   const position = attributes.find((a) => a.name === "position");
   if (!position || position.itemSize !== 3) fail("data.attributes.position", "expected vec3 positions");
   const count = position.array.length / 3;
   for (const a of attributes) if (a.array.length !== count * a.itemSize) fail("data.attributes." + a.name + ".array", "vertex count mismatch");
-  const index = data.index === undefined ? undefined : readAttribute(data.index, "data.index", "index", true).array;
+  const indices = data.index === undefined ? undefined : readAttribute(data.index, "data.index", "index", true);
+  const index = indices?.array;
+  const indexType = indices?.type === "uint32" ? "uint32" : undefined;
   index?.forEach((n, i) => { if (n >= count) fail(`data.index.array[${i}]`, "vertex out of range"); });
   const groups = data.groups === undefined ? undefined : list(data.groups, "data.groups").map((value, i) => {
     const path = `data.groups[${i}]`;
@@ -132,7 +137,7 @@ export function readObjectLoaderGeometry(value: unknown): GeometryJSON {
   });
   if (data.morphTargetsRelative !== undefined && typeof data.morphTargetsRelative !== "boolean") fail("data.morphTargetsRelative", "expected boolean");
   const morphTargets = data.morphAttributes === undefined ? undefined : readMorphs(data, attributes, count);
-  return { kind: "aura-geometry", version: 1, topology: "triangles", attributes, index, groups, morphTargets };
+  return { kind: "aura-geometry", version: 1, topology: "triangles", attributes, index, indexType, groups, morphTargets };
 }
 
 export function writeObjectLoaderGeometry(geometry: Geometry): ObjectLoaderGeometryJSON {

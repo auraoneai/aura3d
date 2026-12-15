@@ -18,7 +18,7 @@ import {
 } from "../../contracts/liveLines.js";
 import { AuraNodeBuilder } from "./builder.js";
 import {
-  boxGlyph, cameraGlyphOf, createGlyphSink, directionalLightGlyph, glyphNormalize, hemisphereLightGlyph, pointLightGlyph, pointWireGlyph,
+  audioConeGlyph, glyphBasis, boxGlyph, cameraGlyphOf, createGlyphSink, directionalLightGlyph, glyphNormalize, hemisphereLightGlyph, pointLightGlyph, pointWireGlyph,
   rectLightGlyph, skeletonGlyph, spotLightGlyph, type CameraGlyphMatrix, type CameraGlyphPose, type GlyphSink
 } from "./helperGlyphs.js";
 import { normalizeLinePositions, validateLineStrokeOptions } from "./lines.js";
@@ -265,6 +265,80 @@ function resolveTarget(app: LiveApp, target: Target, label: string): () => AuraR
 
 function sinkData(sink: LiveSink): LiveLineData {
   return { positions: sink.positions, colors: sink.colors };
+}
+
+/** Sample a position track without seeking an action. The immediate parent's live world transform
+ * includes all ancestors. Each key gets a camera-facing cross measured in drawing-buffer pixels. */
+export function animationPathOf(
+  app: LiveApp & Pick<AuraApp, "camera" | "canvas">, target: Target,
+  clip: Pick<import("@aura3d/animation").AnimationClip, "tracks" | "duration">,
+  options: AuraLiveHelperOptions & {
+    readonly divisions?: number; readonly markerSize?: number; readonly track?: string;
+    readonly color?: AuraColor; readonly markerColor?: AuraColor;
+  } = {}
+): AuraLiveHelper {
+  const resolve = resolveTarget(app, target, "helpers.animationPathOf");
+  const id = typeof target === "string" ? target : target.id;
+  const divisions = options.divisions ?? 100, pixels = options.markerSize ?? 6;
+  if (!Number.isInteger(divisions) || divisions < 1 || divisions > 65536 || !Number.isFinite(pixels) || pixels < 0)
+    throw new RangeError("Invalid animation path divisions or marker size.");
+  const matches = clip.tracks.filter(t => t.valueType === "vector3" && (options.track !== undefined
+    ? t.target === options.track : [id + ".position", id + ".translation", ".position", "position"].includes(t.target)));
+  const track = matches[0];
+  if (!track || matches.length !== 1) throw new Error("Specify one vector3 position track for helpers.animationPathOf.");
+  const color = linear(options.color ?? "#ffcc33"), key = linear(options.markerColor ?? "#ffffff");
+  const points = Array.from({ length: divisions + 1 }, (_, i) => track.sample(clip.duration * i / divisions) as AuraVec3);
+  const keys = pixels ? track.keyframes.map(frame => track.sample(frame.time) as AuraVec3) : [];
+  return mountLive(app, "helpers.animationPathOf", options, true, () => {
+    const handle = resolve();
+    if (!handle || !liveNodeSpec(handle)) return EMPTY;
+    let parent: AuraRuntimeNodeHandle | undefined;
+    handle.traverseAncestors?.(node => { parent = node; return false; });
+    const world = (point: AuraVec3) => parent?.localToWorld?.(point) ?? point;
+    const sink: LiveSink = createGlyphSink();
+    let prev = world(points[0]!);
+    for (let i = 1; i < points.length; i++) {
+      const next = world(points[i]!);
+      sink.positions.push(prev, next);
+      sink.colors.push(color, color);
+      prev = next;
+    }
+    const camera: CameraGlyphPose | undefined = app.camera?.presented();
+    const height = app.canvas?.height;
+    if (!camera || !height || !keys.length) return sinkData(sink);
+    const { target: aim, position: eye } = camera;
+    const forward = glyphNormalize([aim[0]-eye[0], aim[1]-eye[1], aim[2]-eye[2]]);
+    if (!forward) return sinkData(sink);
+    const { right, up } = glyphBasis(forward, camera.up ?? [0,1,0]);
+    for (const point of keys) {
+      const [x,y,z] = world(point);
+      const depth = (x-eye[0])*forward[0] + (y-eye[1])*forward[1] + (z-eye[2])*forward[2];
+      const half = pixels / height * (camera.orthographicSize ?? depth * Math.tan((camera.fov ?? 50)*Math.PI/360));
+      for (const [a,b,c] of [right,up]) {
+        sink.positions.push([x-a*half,y-b*half,z-c*half], [x+a*half,y+b*half,z+c*half]);
+        sink.colors.push(key,key);
+      }
+    }
+    return sinkData(sink);
+  });
+}
+
+/** Inspect the emitter's current world-space panner pose and full cone angles. */
+export function audioOf(app: LiveApp, emitter: Pick<import("@aura3d/audio").PositionalEmitter, "pose" | "getDirectionalCone">,
+  options: AuraLiveHelperOptions & { readonly range?: number; readonly up?: AuraVec3; readonly innerColor?: AuraColor; readonly outerColor?: AuraColor } = {}
+): AuraLiveHelper {
+  const range = options.range ?? 1;
+  if (!(range > 0 && Number.isFinite(range))) throw new RangeError("helpers.audioOf range must be positive and finite.");
+  const inner = linear(options.innerColor ?? "#00ff00"), outer = linear(options.outerColor ?? "#ffff00");
+  return mountLive(app, "helpers.audioOf", options, true, () => {
+    const { position: p, orientation: d } = emitter.pose;
+    const direction = glyphNormalize([d.x, d.y, d.z]);
+    if (!direction) return EMPTY;
+    const cone = emitter.getDirectionalCone();
+    const sink: LiveSink = createGlyphSink();
+    audioConeGlyph(sink, [p.x,p.y,p.z], direction, options.up, range, cone.innerAngle, cone.outerAngle, 30, 16, inner, outer);
+    return sinkData(sink);
+  });
 }
 
 // ── helpers.live ────────────────────────────────────────────────────────────
@@ -690,7 +764,7 @@ export function lightOf(app: LiveApp, target: Target, options: AuraLightHelperOp
       }
       case "rect":
       case "softbox":
-        rectLightGlyph(sink, position, direction, spec.width ?? 1, spec.height ?? 1, color);
+        rectLightGlyph(sink, position, direction, spec.width ?? 1, spec.height ?? 1, color, state?.basis);
         break;
       default: {
         // A hemisphere light's sky side is the direction of its authored position (the renderer's rule); an

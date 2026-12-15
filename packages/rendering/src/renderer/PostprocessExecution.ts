@@ -414,13 +414,18 @@ function withWebgpuDepthStages(device: RenderDevice, postprocess: RendererPostPr
   if (postprocess.v2 === true && pipeline && !pipeline.motionBlur && legacyBlur) recordPostSkipped("S7_TIER_DISABLED:webgpu", token);
   else if (pipeline?.motionBlur || legacyBlur) {
     const temporal = legacyBlur?.temporal ?? (postprocess.taa as { temporal?: TemporalGpuBindings } | undefined)?.temporal;
-    if (!temporal?.v2 || !camera) recordPostSkipped("S7_VELOCITY_UNAVAILABLE:webgpu", token);
+    const options: WebGPUMotionBlurOptions = pipeline?.motionBlur && typeof pipeline.motionBlur === "object"
+      ? pipeline.motionBlur as WebGPUMotionBlurOptions
+      : { shutter: legacyBlur?.scale ?? 1, ...(legacyBlur?.samples !== undefined ? { samples: legacyBlur.samples } : {}) };
+    if (!camera || (!temporal?.v2 && !options.velocity)) recordPostSkipped("S7_VELOCITY_UNAVAILABLE:webgpu", token);
     else {
-      // The legacy kernel blurs over velocity · scale centred on the pixel, which is the S7 shutter.
-      const options: WebGPUMotionBlurOptions = pipeline?.motionBlur && typeof pipeline.motionBlur === "object"
-        ? pipeline.motionBlur as WebGPUMotionBlurOptions
-        : { shutter: legacyBlur?.scale ?? 1, ...(legacyBlur?.samples !== undefined ? { samples: legacyBlur.samples } : {}) };
-      nativeMotionBlur = resolveWebGPUMotionBlur(options, temporal.v2, camera);
+      // A graph producer supplies velocity directly and needs no previous camera frame.
+      nativeMotionBlur = resolveWebGPUMotionBlur(options, temporal?.v2 ?? {
+        unjittered: camera.viewProjectionMatrix, previous: camera.viewProjectionMatrix, jitterClip: [0, 0], frameTime: 1 / 60
+      }, camera);
+      if (!nativeMotionBlur.velocity && temporal?.v2?.motionSource === "object") {
+        nativeMotionBlur = { ...nativeMotionBlur, velocity: temporal.velocity, velocitySource: "object" };
+      }
       // Same C-31 trace as WebGL2 S1-C: how far the camera reprojection is from the identity (static camera -> 0).
       let deviation = 0;
       nativeMotionBlur.reprojection.forEach((value, index) => { deviation = Math.max(deviation, Math.abs(value - (index % 5 === 0 ? 1 : 0))); });
@@ -568,7 +573,7 @@ function webgpuSceneDepthOfField(device: RenderDevice, postprocess: RendererPost
   const options: Partial<DofOptions> = {
     ...(dof.focusDistance !== undefined ? { focusDistance: dof.focusDistance } : {}), ...(dof.fStop !== undefined ? { fStop: dof.fStop } : {}),
     ...(dof.focalLengthMm !== undefined ? { focalLengthMm: dof.focalLengthMm } : {}), ...(dof.sensorHeightMm !== undefined ? { sensorHeightMm: dof.sensorHeightMm } : {}),
-    ...(dof.maxBlurPx !== undefined ? { maxBlurPx: Math.min(dof.maxBlurPx, 64) } : {}),
+    ...(dof.maxBlurPx !== undefined ? { maxBlurPx: dof.maxBlurPx } : {}),
     ...(dof.tiltShift ? { tiltShift: dof.tiltShift } : {})
   };
   const skyDepthMeters = SCENE_DOF_SKY_DEPTH_METERS, maxGeometryDepthMeters = Math.fround(skyDepthMeters * 0.999);

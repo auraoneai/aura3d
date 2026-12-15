@@ -880,24 +880,48 @@ function sample(curve: Curve | undefined, time: number, fallback: number): numbe
 
 // Bake the union of all contributing keys. Subdivide non-linear spans by both
 // normalized segment length and elapsed time so short facial motions survive.
-function timeline(tracks: Track[], bake: boolean, limit: Limits) {
-  const times = new Set<number>();
+function timeline(tracks: Track[], bake: boolean, shift: number, limit: Limits) {
+  const keys = new Map<number, number>();
+  const jumps: Array<[number, number]> = [];
   let step = true;
   for (const track of tracks) for (const curve of track.curves) if (curve) {
     curve.times.forEach((time, i) => {
-      times.add(time);
+      const encoded = Math.fround(time + shift);
+      keys.set(encoded, time);
       if (i + 1 === curve.times.length) return;
       const flag = curve.flags[attribute(curve, i)] ?? 4;
-      const duration = curve.times[i + 1]! - time;
-      if ((flag & 2) && !(flag & 256)) return;
+      const end = curve.times[i + 1]!, duration = end - time;
+      if (Math.fround(end + shift) <= encoded) throw new Error("FBX_INVALID_ANIMATION: key times collapse at float precision");
+      if (flag & 2) {
+        const next = !!(flag & 256);
+        if (next) step = false;
+        jumps.push(next ? [encoded, 1] : [Math.fround(end + shift), -1]);
+        return;
+      }
       step = false;
-      if (!bake && !(flag & 10)) return;
-      const count = Math.max(16, Math.ceil(duration * 60));
+      if (!bake && !(flag & 8)) return;
+      const degrees = track.property.endsWith("Rotation") ? Math.abs(curve.values[i + 1]! - curve.values[i]!) : 0;
+      const count = Math.max(16, Math.ceil(duration * 60), Math.ceil(degrees / 5));
       chargeElements(limit, count);
-      for (let j = 1; j < count; j++) times.add(time + duration * j / count);
+      for (let j = 1; j < count; j++) {
+        const sampleTime = time + duration * j / count;
+        const key = Math.fround(sampleTime + shift);
+        if (!keys.has(key)) keys.set(key, sampleTime);
+      }
     });
   }
-  return { times: [...times].sort((a, b) => a - b), interpolation: step ? "STEP" : "LINEAR" };
+  // glTF only allows one interpolation mode per sampler. For a stepped
+  // component sharing a continuous sampler, bracket each jump one float apart.
+  if (!step) {
+    const value = new Float32Array(1), bits = new Uint32Array(value.buffer);
+    for (const [time, direction] of jumps) {
+      value[0] = time;
+      bits[0] += direction;
+      const adjacent = value[0];
+      if (!keys.has(adjacent)) keys.set(adjacent, adjacent - shift);
+    }
+  }
+  return { times: [...keys.values()].sort((a, b) => a - b), interpolation: step ? "STEP" : "LINEAR" };
 }
 function buildAnimations(objects: Map<string, Node>, incoming: ReadonlyMap<string, readonly Link[]>, outgoing: ReadonlyMap<string, readonly Link[]>,
   modelIndex: ReadonlyMap<string, number>, builder: BufferBuilder, diagnostics: FBXDiagnostic[], limit: Limits,
@@ -956,7 +980,7 @@ function buildAnimations(objects: Map<string, Node>, incoming: ReadonlyMap<strin
     const shift = -first;
     const samplers: Record<string, unknown>[] = [], channels: Record<string, unknown>[] = [];
     function emit(tracks: Track[], bake: boolean, width: number, target: Record<string, unknown>, evaluate: (time: number) => number[]) {
-      const { times, interpolation } = timeline(tracks, bake, limit);
+      const { times, interpolation } = timeline(tracks, bake, shift, limit);
       const shifted = times.map(time => time + shift);
       if (shifted.some((time, i) => i > 0 && Math.fround(time) <= Math.fround(shifted[i - 1]!))) throw new Error("FBX_INVALID_ANIMATION: key times collapse at float precision");
       chargeElements(limit, times.length * width);
@@ -970,9 +994,12 @@ function buildAnimations(objects: Map<string, Node>, incoming: ReadonlyMap<strin
       if (node === undefined) continue;
       const transform = transformSampler(objects.get(owner)!, properties);
       const transforms = [...properties.values()];
-      const rotating = transforms.some(track => ["Lcl Rotation", "PreRotation", "PostRotation"].includes(track.property));
-      emit(transforms, rotating, 3, { node, path: "translation" }, t => transform(t).translation);
-      if (rotating) emit(transforms, true, 4, { node, path: "rotation" }, t => transform(t).rotation);
+      const rotations = transforms.filter(track => track.property.endsWith("Rotation"));
+      const pivoted = ["RotationPivot", "ScalingPivot", "ScalingOffset"].some(name =>
+        properties.has(name) || propVec(objects.get(owner), name, [0, 0, 0]).some(v => v !== 0));
+      const translations = pivoted ? transforms : transforms.filter(track => ["Lcl Translation", "RotationOffset"].includes(track.property));
+      if (translations.length) emit(translations, pivoted, 3, { node, path: "translation" }, t => transform(t).translation);
+      if (rotations.length) emit(rotations, true, 4, { node, path: "rotation" }, t => transform(t).rotation);
       if (properties.has("Lcl Scaling")) emit([properties.get("Lcl Scaling")!], false, 3, { node, path: "scale" }, t => transform(t).scale);
     }
     for (const [node, targets] of morphs) {

@@ -1,5 +1,5 @@
 /**
- * Native WebGPU depth-reading post stages: S4 god rays, S7 camera motion blur
+ * Native WebGPU depth-reading post stages: S4 god rays, S7 object and camera motion blur
  * and the legacy `volumetric-light` pass.
  *
  * The WebGL2 v2 chain runs god rays and motion blur in `post/v2Stages.ts`; the
@@ -16,11 +16,11 @@
  * options land on the same screen position on both backends.
  *
  * Bind convention (the device's sampled fullscreen pass, auto layout):
- * binding 0 uniform, binding 1 linear sampler, binding 2.. textures. Every
- * shader references every binding so the auto layout keeps all entries.
+ * binding 0 uniform, binding 1 linear sampler, binding 2.. textures. The
+ * S7 tile pass loads float velocity directly and omits the sampler.
  */
 
-import { RenderDeviceError } from "../RenderDevice";
+import { RenderDeviceError, type RenderTarget } from "../RenderDevice";
 
 /** Decodes hardware depth to linear view depth, mirroring the WebGL2 v2 depth functions. */
 export interface WebGPUDepthDecode {
@@ -46,8 +46,10 @@ export interface WebGPUGodRaysRequest {
   readonly frameAnchored: boolean;
 }
 
-/** One frame of native S7 camera motion blur. */
+/** One frame of native S7 object and camera motion blur. */
 export interface WebGPUMotionBlurRequest {
+  readonly velocity?: RenderTarget;
+  readonly velocitySource?: "object" | "override";
   readonly decode: WebGPUDepthDecode;
   /** prevViewProjection · inverse(unjitteredViewProjection), folded in float64. */
   readonly reprojection: Float32Array;
@@ -220,6 +222,8 @@ export function resolveWebGPUGodRays(god: WebGPUGodRaysOptions, camera: WebGPUDe
 
 /** Pipeline `motionBlur` bag fields (a subset of the v2 `MotionBlurOptions`). */
 export interface WebGPUMotionBlurOptions {
+  readonly velocity?: RenderTarget;
+  readonly timeScale?: number;
   readonly shutter?: number;
   readonly maxBlurPx?: number;
   readonly samples?: number;
@@ -243,9 +247,10 @@ export function resolveWebGPUMotionBlur(
   if (!reprojection.every(Number.isFinite)) throw new RenderDeviceError("Motion blur reprojection is not finite", "TEMPORAL_INVALID_MATRIX");
   const samples = Math.round(clamp(finiteOr(mb.samples, 12), 1, 16));
   const tileSize = Math.round(clamp(finiteOr(mb.tileSize, 16), 4, 32));
-  const frameScale = finiteOr(mb.shutter, 0.5) * ((1 / 60) / Math.max(finiteOr(temporal.frameTime, 1 / 60), 1e-4));
+  const frameScale = finiteOr(mb.shutter, 0.5) * finiteOr(mb.timeScale, 1) * ((1 / 60) / Math.max(finiteOr(temporal.frameTime, 1 / 60), 1e-4));
   return {
     decode,
+    ...(mb.velocity ? { velocity: mb.velocity, velocitySource: "override" as const } : {}),
     reprojection: Float32Array.from(reprojection),
     jitterClip: [finiteOr(temporal.jitterClip[0], 0), finiteOr(temporal.jitterClip[1], 0)],
     shutter: clamp(frameScale, -1e10, 1e10),
@@ -325,9 +330,9 @@ export function webgpuMotionVelocityUniforms(request: WebGPUMotionBlurRequest, w
   return out;
 }
 
-/** 16 bytes: tile size. */
+/** 16 bytes holding tile size and the UV-to-pixel conversion for object velocity. */
 export function webgpuMotionTileUniforms(request: WebGPUMotionBlurRequest): Float32Array {
-  return new Float32Array([request.tileSize, 0, 0, 0]);
+  return new Float32Array([request.tileSize, request.velocity ? request.velocity.width : 1, request.velocity ? request.velocity.height : 1, 0]);
 }
 
 /** 96 bytes: decode (80), blur. */
@@ -574,16 +579,14 @@ fn fs_taa_guide(@builtin(position) position: vec4<f32>) -> @location(0) vec4<f32
 
 /** Tile max of the per-pixel velocity (largest magnitude, direction kept). */
 export const WEBGPU_MOTION_TILE_MAX_FRAGMENT = /* wgsl */ `
-@group(0) @binding(0) var<uniform> params: vec4<f32>; // tile size
-@group(0) @binding(1) var linearSampler: sampler;
+@group(0) @binding(0) var<uniform> params: vec4<f32>; // tile size, UV-to-pixel scale.xy
 @group(0) @binding(2) var velocityTex: texture_2d<f32>;
 @fragment
 fn fs_motion_tile(@builtin(position) position: vec4<f32>) -> @location(0) vec4<f32> {
-  _ = linearSampler;
   let tileSize = i32(params.x + 0.5);
   let tile = vec2<i32>(position.xy);
   let size = vec2<i32>(textureDimensions(velocityTex));
-  var best = vec2<f32>(0.0);
+  var best = vec4<f32>(0.0);
   var mag = 0.0;
   for (var y = 0; y < 32; y = y + 1) {
     if (y >= tileSize) { break; }
@@ -591,12 +594,12 @@ fn fs_motion_tile(@builtin(position) position: vec4<f32>) -> @location(0) vec4<f
       if (x >= tileSize) { break; }
       let p = tile * tileSize + vec2<i32>(x, y);
       if (p.x >= size.x || p.y >= size.y) { continue; }
-      let v = textureLoad(velocityTex, p, 0).rg;
-      let m = dot(v, v);
-      if (m > mag) { mag = m; best = v; }
+      let v = textureLoad(velocityTex, p, 0).rg * params.yz;
+      let m = dot(v.xy, v.xy);
+      if (m > mag) { mag = m; best = vec4<f32>(v, vec2<f32>(p)); }
     }
   }
-  return vec4<f32>(best, 0.0, 1.0);
+  return best;
 }`;
 
 /** 3x3 neighbourhood max of the tile velocities. */
@@ -610,16 +613,16 @@ fn fs_motion_neighbor(@builtin(position) position: vec4<f32>) -> @location(0) ve
   _ = params;
   let tile = vec2<i32>(position.xy);
   let size = vec2<i32>(textureDimensions(tileTex));
-  var best = vec2<f32>(0.0);
+  var best = vec4<f32>(0.0);
   var mag = 0.0;
   for (var y = -1; y <= 1; y = y + 1) {
     for (var x = -1; x <= 1; x = x + 1) {
-      let v = textureLoad(tileTex, clamp(tile + vec2<i32>(x, y), vec2<i32>(0), size - vec2<i32>(1)), 0).rg;
-      let m = dot(v, v);
+      let v = textureLoad(tileTex, clamp(tile + vec2<i32>(x, y), vec2<i32>(0), size - vec2<i32>(1)), 0);
+      let m = dot(v.xy, v.xy);
       if (m > mag) { mag = m; best = v; }
     }
   }
-  return vec4<f32>(best, 0.0, 1.0);
+  return best;
 }`;
 
 /**
@@ -658,7 +661,11 @@ fn fs_motion_reconstruct(@builtin(position) position: vec4<f32>) -> @location(0)
   let zSelf = linearAtPixel(pixel, size);
   let neighborMax = vec2<i32>(textureDimensions(neighborTex)) - vec2<i32>(1);
   let tile = clamp(pixel / max(i32(u.blur.w + 0.5), 1), vec2<i32>(0), neighborMax);
-  let velocity = clamp(textureLoad(neighborTex, tile, 0).rg, vec2<f32>(-1e10), vec2<f32>(1e10));
+  // Carry the winning sample position so an unrelated plane stays stationary.
+  let winner = textureLoad(neighborTex, tile, 0);
+  let origin = clamp(vec2<i32>(winner.zw), vec2<i32>(0), sizeI - vec2<i32>(1));
+  if (abs(linearAtPixel(origin, size) - zSelf) >= 0.05) { return src; }
+  let velocity = clamp(winner.rg, vec2<f32>(-1e10), vec2<f32>(1e10));
   var velocityPx = velocity * clamp(u.blur.x, -1e10, 1e10);
   let component = max(abs(velocityPx.x), abs(velocityPx.y));
   if (component == 0.0) { return src; }

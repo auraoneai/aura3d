@@ -150,6 +150,8 @@ uniform int u_kernel;
 void main() {
   vec4 sum = vec4(0.0);
   float total = 0.0;
+  // The input can still be full size on the first step. Derive spacing from the actual output grid.
+  vec2 stepUV = u_direction * fwidth(v_uv);
   float sigma = max(u_radius * 0.5, 0.001);
   for (int i = -32; i <= 32; i++) {
     float x = float(i);
@@ -157,7 +159,7 @@ void main() {
     float w = 1.0;
     if (u_kernel == 0) { w = exp(-(x * x) / (2.0 * sigma * sigma)); }
     else if (u_kernel == 2) { w = 1.0 - abs(x) / (u_radius + 1.0); }
-    sum += texture(u_color, v_uv + u_direction * u_texelSize * x) * w;
+    sum += texture(u_color, v_uv + stepUV * x) * w;
     total += w;
   }
   outColor = sum / total;
@@ -166,16 +168,23 @@ void main() {
 const HASH_BLUR_GLSL = `
 uniform float u_radius;
 uniform float u_samples;
-float a3dHash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+// Permute small integers exactly in f32 so the same pixel gets the same rotation on both backends.
+float a3dHash(float key) {
+  float x = mod(key, 289.0);
+  return mod((34.0 * x + 1.0) * x, 289.0);
+}
 void main() {
   vec4 sum = vec4(0.0);
   float count = 0.0;
+  vec2 pixel = fwidth(v_uv);
+  float seed = a3dHash(floor(gl_FragCoord.x) + a3dHash(floor(gl_FragCoord.y)));
+  float rotation = seed * (6.2831853 / 289.0);
   for (int i = 0; i < 64; i++) {
     float k = float(i);
     if (k >= u_samples) break;
-    float angle = a3dHash(gl_FragCoord.xy + k * 1.618) * 6.2831853;
-    float dist = sqrt(a3dHash(gl_FragCoord.yx + k * 2.399)) * u_radius;
-    sum += texture(u_color, v_uv + vec2(cos(angle), sin(angle)) * dist * u_texelSize);
+    float angle = rotation + k * 2.39996323;
+    float dist = sqrt((k + 0.5) / ceil(u_samples)) * u_radius;
+    sum += texture(u_color, v_uv + vec2(cos(angle), sin(angle)) * dist * pixel);
     count += 1.0;
   }
   outColor = sum / max(count, 1.0);
@@ -274,15 +283,23 @@ void main() {
  */
 const SHARPEN_GLSL = `
 uniform float u_strength;
+uniform int u_adaptive;
+vec3 covered(vec3 center, vec4 tap) {
+  return mix(center, tap.rgb, clamp(tap.a, 0.0, 1.0));
+}
 void main() {
   vec4 e = texture(u_color, v_uv);
-  vec3 b = texture(u_color, v_uv + vec2(0.0, u_texelSize.y)).rgb;
-  vec3 d = texture(u_color, v_uv - vec2(u_texelSize.x, 0.0)).rgb;
-  vec3 f = texture(u_color, v_uv + vec2(u_texelSize.x, 0.0)).rgb;
-  vec3 h = texture(u_color, v_uv - vec2(0.0, u_texelSize.y)).rgb;
+  vec3 b = covered(e.rgb, texture(u_color, v_uv + vec2(0.0, u_texelSize.y)));
+  vec3 d = covered(e.rgb, texture(u_color, v_uv - vec2(u_texelSize.x, 0.0)));
+  vec3 f = covered(e.rgb, texture(u_color, v_uv + vec2(u_texelSize.x, 0.0)));
+  vec3 h = covered(e.rgb, texture(u_color, v_uv - vec2(0.0, u_texelSize.y)));
   vec3 lowest = min(e.rgb, min(min(b, d), min(f, h)));
   vec3 highest = max(e.rgb, max(max(b, d), max(f, h)));
-  vec3 sharpened = e.rgb * (1.0 + 4.0 * u_strength) - (b + d + f + h) * u_strength;
+  vec3 gain = vec3(u_strength * clamp(e.a, 0.0, 1.0));
+  if (u_adaptive == 1) {
+    gain *= vec3(1.0) - clamp(highest - lowest, vec3(0.0), vec3(1.0));
+  }
+  vec3 sharpened = e.rgb + gain * (4.0 * e.rgb - (b + d + f + h));
   outColor = vec4(clamp(sharpened, lowest, highest), e.a);
 }`;
 
@@ -374,14 +391,18 @@ void main() {
 const KALEIDOSCOPE_GLSL = `
 uniform float u_sides;
 uniform float u_angle;
+uniform vec2 u_center;
 void main() {
-  vec2 p = v_uv - 0.5;
+  vec2 p = (v_uv - u_center) / u_texelSize;
   float r = length(p);
-  float a = atan(p.y, p.x) + u_angle;
+  // GLSL ES leaves atan(y, 0) undefined, including on the centre column of odd-width targets.
+  float a = atan(p.y, p.x == 0.0 ? 0.0000001 : p.x) + u_angle;
   float tau = 6.2831853;
   a = mod(a, tau / u_sides);
   a = abs(a - tau / u_sides * 0.5);
-  outColor = texture(u_color, r * vec2(cos(a), sin(a)) + 0.5);
+  vec2 uv = u_center + r * vec2(cos(a), sin(a)) * u_texelSize;
+  vec2 edge = 0.5 * u_texelSize;
+  outColor = texture(u_color, clamp(uv, edge, vec2(1.0) - edge));
 }`;
 
 const CRT_GLSL = `
@@ -465,8 +486,12 @@ const MIRROR_SIDES = ["left", "right", "top", "bottom"] as const;
  * effects.pass.blur({ radius: 6, kernel: "gaussian", scale: 0.5 });
  */
 export interface AuraBlurPassOptions extends AuraPostPassCommonOptions {
-  /** Kernel half-width in pixels of the pass input, 0 to 32. Default 4. */
+  /** Kernel half-width in output pixels at the chosen scale, 0 to 32. Default 4. */
   readonly radius?: number;
+  /** Override the horizontal half-width. Zero samples only the centre. */
+  readonly radiusX?: number;
+  /** Override the vertical half-width. Zero samples only the centre. */
+  readonly radiusY?: number;
   /** Weighting of the taps. Default `gaussian` (sigma is half the radius). */
   readonly kernel?: (typeof BLUR_KERNELS)[number];
   /** Render both steps at this fraction of the frame, then the chain returns to full size. Default 1. */
@@ -627,15 +652,18 @@ export const postPassLibrary = {
     const radius = num(options.radius, 4, "blur radius", 0, 32);
     const scale = options.scale === undefined ? undefined : num(options.scale, 1, "blur scale", 0.0625, 1);
     const name = options.name ?? "blur";
-    const step = (suffix: string, direction: readonly [number, number]): AuraCustomPostPass =>
-      pass(`${name}-${suffix}`, { ...options, name: `${name}-${suffix}` }, BLUR_GLSL, { u_direction: direction, u_radius: radius, u_kernel: kernel }, scale !== undefined && scale !== 1 ? { scale } : {});
-    const steps = [step("h", [1, 0]), step("v", [0, 1])];
+    const step = (suffix: string, direction: readonly [number, number], halfWidth: number): AuraCustomPostPass =>
+      pass(`${name}-${suffix}`, { ...options, name: `${name}-${suffix}` }, BLUR_GLSL, { u_direction: direction, u_radius: halfWidth, u_kernel: kernel }, scale !== undefined && scale !== 1 ? { scale } : {});
+    const steps = [
+      step("h", [1, 0], num(options.radiusX, radius, "blur radiusX", 0, 32)),
+      step("v", [0, 1], num(options.radiusY, radius, "blur radiusY", 0, 32))
+    ];
     // A scaled blur ends with a full-size copy so the chain's colour returns to the frame size.
     return scale !== undefined && scale !== 1 ? [...steps, pass(`${name}-up`, { ...options, name: `${name}-up` }, COPY_GLSL, {})] : steps;
   },
 
   /**
-   * One-pass blur from random taps in a disc: cheap and grainy.
+   * One-pass blur with 1 to 64 equal-area disc taps in output pixels, rotated by a per-pixel hash.
    *
    * @example
    * import { effects } from "@aura3d/engine";
@@ -718,15 +746,22 @@ export const postPassLibrary = {
 
   /**
    * Sharpen with an unsharp mask clamped to the range of each pixel and its four neighbours, so a blurred edge
-   * gets steeper and nothing rings. `strength` 0 to 4. Works without temporal anti-aliasing.
+   * gets steeper and nothing rings. Strength (0 to 4, default 0.5) weights each centre-minus-neighbour
+   * difference by the product of both opacities. Alpha is preserved. In adaptive mode, multiply each gain
+   * by 1 minus the local channel span in display space (0 to 1), suppressing high-contrast edges.
    *
    * @example
    * import { effects } from "@aura3d/engine";
    *
-   * effects.pass.sharpen({ strength: 0.5 });
+   * effects.pass.sharpen({ mode: "adaptive", strength: 0.5 });
    */
-  sharpen: (options: AuraPostPassCommonOptions & { readonly strength?: number } = {}): AuraCustomPostPass =>
-    pass("sharpen", options, SHARPEN_GLSL, { u_strength: num(options.strength, 0.5, "sharpen strength", 0, 4) }),
+  sharpen: (options: AuraPostPassCommonOptions & { readonly strength?: number; readonly mode?: "unsharp" | "adaptive" } = {}): AuraCustomPostPass => {
+    const mode = options.mode ?? "unsharp";
+    if (mode !== "unsharp" && mode !== "adaptive") fail("effects.pass.sharpen mode must be unsharp or adaptive");
+    return pass("sharpen", options, SHARPEN_GLSL, {
+      u_strength: num(options.strength, 0.5, "sharpen strength", 0, 4), u_adaptive: mode === "adaptive" ? 1 : 0
+    });
+  },
 
   /**
    * Greyscale by Rec. 709 luminance. `amount` 0 to 1.
@@ -825,15 +860,25 @@ export const postPassLibrary = {
   },
 
   /**
-   * Kaleidoscope: the frame folded into `sides` mirrored wedges around its centre.
+   * Fold into 1 to 64 mirrored sectors in pixel space. The centre is in bottom-left UVs (default
+   * [0.5, 0.5]). Angle is in radians. Out-of-frame samples clamp to the nearest edge pixel.
    *
    * @example
    * import { effects } from "@aura3d/engine";
    *
    * effects.pass.kaleidoscope({ sides: 6, angle: 0 });
    */
-  kaleidoscope: (options: AuraPostPassCommonOptions & { readonly sides?: number; readonly angle?: number } = {}): AuraCustomPostPass =>
-    pass("kaleidoscope", options, KALEIDOSCOPE_GLSL, { u_sides: num(options.sides, 6, "kaleidoscope sides", 1, 64), u_angle: num(options.angle, 0, "kaleidoscope angle", -1e6, 1e6) }),
+  kaleidoscope: (options: AuraPostPassCommonOptions & { readonly sides?: number; readonly angle?: number; readonly center?: readonly [number, number] } = {}): AuraCustomPostPass => {
+    const sides = num(options.sides, 6, "kaleidoscope sides", 1, 64);
+    if (!Number.isInteger(sides)) fail("effects.pass.kaleidoscope sides must be an integer");
+    const center = options.center ?? [0.5, 0.5];
+    if (!Array.isArray(center) || center.length !== 2 || ![center[0], center[1]].every(v => Number.isFinite(v) && v >= 0 && v <= 1)) {
+      fail("effects.pass.kaleidoscope center must be [x, y] in [0, 1]");
+    }
+    return pass("kaleidoscope", options, KALEIDOSCOPE_GLSL, {
+      u_center: center, u_sides: sides, u_angle: num(options.angle, 0, "kaleidoscope angle", -1e6, 1e6)
+    });
+  },
 
   /**
    * CRT monitor look: barrel curvature, scanlines, corner darkening and a horizontal colour fringe.

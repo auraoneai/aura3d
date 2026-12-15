@@ -782,8 +782,12 @@ export async function parseImageFormat(input: ArrayBuffer | Uint8Array, format: 
   if (decoded.data.byteLength > lim.decoded) throw new NativeImageError("limit", `${format} decoder returned data exceeding the decoded-byte limit`);
   if (decoded.data instanceof Float32Array && decoded.data.some((v) => !Number.isFinite(v))) throw new NativeImageError("malformed", `${format} decoder returned non-finite samples`);
   if (format === "jxl") {
-    const claimsHdr = options.jxlMinimumPeak !== undefined || decoded.metadata?.hdr === true ||
-      (typeof decoded.metadata?.linearPeak === "number" && decoded.metadata.linearPeak > 1);
+    const declaredPeak = decoded.metadata?.linearPeak;
+    if (declaredPeak !== undefined && (typeof declaredPeak !== "number" || !Number.isFinite(declaredPeak) || declaredPeak < 0)) {
+      throw new NativeImageError("malformed", "Invalid JPEG XL linearPeak metadata");
+    }
+    const minimum = Math.max(options.jxlMinimumPeak ?? 1, typeof declaredPeak === "number" ? declaredPeak : 1);
+    const claimsHdr = options.jxlMinimumPeak !== undefined || decoded.metadata?.hdr === true || minimum > 1;
     if (decoded.data instanceof Float32Array && decoded.colorSpace === "linear") {
       let peak = 0;
       const data = new Uint16Array(decoded.data.length);
@@ -793,7 +797,7 @@ export async function parseImageFormat(input: ArrayBuffer | Uint8Array, format: 
         if (i % 4 !== 3) peak = Math.max(peak, value);
         data[i] = toHalfFloat(value);
       }
-      if (claimsHdr) checkJxlPeak(peak, options.jxlMinimumPeak ?? 1);
+      if (claimsHdr) checkJxlPeak(peak, minimum);
       return output(format, decoded.width, decoded.height, [{ width: decoded.width, height: decoded.height, encoding: "rgba16f", data }],
         { ...decoded.metadata, codec: "application-supplied", linearPeak: peak }, "linear");
     }

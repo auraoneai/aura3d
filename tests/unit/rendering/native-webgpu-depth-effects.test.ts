@@ -9,6 +9,9 @@ import { MockRenderDevice, type LdrPostprocessPresentationOptions, type RenderDe
 import type { RendererPostProcessOptions } from "../../../packages/rendering/src/Renderer";
 import { RendererPostprocessPipeline, webgpuNativeDepthPassesCover } from "../../../packages/rendering/src/renderer/PostprocessExecution";
 import { postDiagnostics } from "../../../packages/rendering/src/renderer/PostDiagnosticsScope";
+import { VertexBuffer } from "../../../packages/rendering/src/VertexBuffer";
+import { VertexFormat } from "../../../packages/rendering/src/VertexFormat";
+import { Geometry } from "../../../packages/rendering/src/Geometry";
 import { TemporalHistory } from "../../../packages/rendering/src/TemporalHistory";
 import { consumeTaaHistoryWritten, consumePostV2Presented, postSkippedReasons, postStagesRan } from "../../../packages/rendering/src/renderer/postSkipped";
 import type { RendererHost } from "../../../packages/rendering/src/renderer/RendererHost";
@@ -17,7 +20,7 @@ import { createTrustedQrFlags } from "../../../packages/rendering/src/contracts/
 import { WebGPUDevice, type WebGPUDeviceLike } from "../../../packages/rendering/src/WebGPUDevice";
 import {
   invertColumnMajor4, resolveWebGPUGodRays, resolveWebGPUMotionBlur, resolveWebGPUVolumetricLight, webgpuGodRaysFragment, webgpuGodRaysUniforms,
-  webgpuMotionReconstructFragment, webgpuMotionVelocityUniforms, webgpuVolumetricLightUniforms, type WebGPUDepthEffectCamera
+  webgpuMotionReconstructFragment, webgpuMotionVelocityUniforms, webgpuMotionTileUniforms, webgpuVolumetricLightUniforms, type WebGPUDepthEffectCamera
 } from "../../../packages/rendering/src/webgpu/WebGPUDepthEffects";
 
 function perspective(fovY: number, aspect: number, near: number, far: number): number[] {
@@ -169,6 +172,18 @@ describe("WebGPU depth stage routing", () => {
     } finally { f.dispose(); }
   });
 
+  it("accepts a graph override independently of camera history", () => {
+    const f = routeFixture("webgpu");
+    const velocity = f.device.createRenderTarget({ width: 8, height: 4, format: "rgba16f" });
+    try {
+      const { temporal, motionBlur, ...options } = f.v2;
+      f.post.executePostprocess({ ...options, pipeline: { motionBlur: { velocity, shutter: 0.25, timeScale: 2 } } }, [f.target]);
+      const mb = f.present.mock.calls[0]![1].nativeMotionBlur;
+      expect(mb?.velocity).toBe(velocity);
+      expect(mb?.shutter).toBeCloseTo(0.5);
+    } finally { velocity.dispose(); f.dispose(); }
+  });
+
   it("records the motion-blur skip without temporal velocity and still presents", () => {
     const f = routeFixture("webgpu");
     try {
@@ -251,7 +266,7 @@ describe("WebGPU depth stage routing", () => {
   });
 });
 
-async function deviceFixture(sampleCount: 1 | 4) {
+async function deviceFixture(sampleCount: 1 | 4, cameraGuide = true) {
   const passes: string[] = [];
   const views: { label: string; descriptor?: unknown }[] = [];
   const groups: { label: string; bindings: number[] }[] = [];
@@ -262,7 +277,7 @@ async function deviceFixture(sampleCount: 1 | 4) {
     queue: { writeBuffer(buffer: { label?: string }, _offset: number, data: Float32Array) {
       if (buffer.label === "webgpu-taa-v2-resolve-uniforms") {
         const bytes = new DataView(data.buffer, data.byteOffset, data.byteLength);
-        expect(bytes.getInt32(44, true)).toBe(1);
+        expect(bytes.getInt32(44, true)).toBe(Number(cameraGuide));
         resolveHistory.push(bytes.getInt32(4, true));
       }
     }, submit() {}, onSubmittedWorkDone: () => Promise.resolve() },
@@ -293,6 +308,63 @@ async function deviceFixture(sampleCount: 1 | 4) {
 }
 
 describe("WebGPU device depth stages", () => {
+  it("scales graph velocity from UV to pixels exactly once and preserves the borrowed texture", async () => {
+    const f = await deviceFixture(1);
+    const cam = camera(), vp = Float32Array.from(cam.viewProjectionMatrix);
+    const velocity = f.device.createRenderTarget({ width: 16, height: 8, format: "rgba32f", depth: false });
+    const scopeId = {}, diagnosticToken = postDiagnostics.begin(scopeId, "main", 1);
+    try {
+      const mb = resolveWebGPUMotionBlur({ velocity, shutter: 1, timeScale: 0.5 },
+        { unjittered: vp, previous: vp, jitterClip: [0, 0], frameTime: 1 / 60 }, cam);
+      expect(webgpuMotionTileUniforms(mb)[1]! * (20 / velocity.width) * mb.shutter).toBeCloseTo(10);
+      f.device.presentLdrPostprocess(f.source, {
+        passes: [{ name: "tone-mapping", options: { operator: "aces" } }], outputTarget: f.outputTarget,
+        nativeMotionBlur: mb, postFrameContext: { scopeId, viewId: "main", frameId: 1, diagnosticToken }
+      });
+      expect(postStagesRan(diagnosticToken)).toContain("S7:velocity-override");
+      expect(f.passes).not.toContain("webgpu-motion-velocity-pass");
+      expect(velocity.disposed).toBe(false);
+    } finally { velocity.dispose(); postDiagnostics.resetScope(scopeId); f.device.dispose(); }
+  });
+
+  it("feeds object motion to S5 and S7 for a stationary camera without regenerating velocity from depth", async () => {
+    const f = await deviceFixture(1, false);
+    setRendererQrFlags(createTrustedQrFlags({ A3D_QR_POST: true }), f.device);
+    const owner = new TemporalHistory(), scopeId = {}, cam = camera(), key = {}, instanced = {};
+    const post = new RendererPostprocessPipeline({ device: f.device, width: 16, height: 8 } as unknown as RendererHost);
+    const vertices = new VertexBuffer(VertexFormat.P3, 3);
+    vertices.floats.set([-1, -1, 0, 1, -1, 0, 0, 1, 0]);
+    const geometry = new Geometry(vertices, null, "triangles");
+    try {
+      for (const frameId of [1, 2]) {
+        f.device.beginFrame(16, 8);
+        const temporal = owner.prepare(f.device, 16, 8, [
+          { geometry, temporalObjectKey: key, modelMatrix: Float32Array.from(translation(frameId - 1, 0, 0)) },
+          { geometry, temporalObjectKey: instanced, instanceTransforms: new Float32Array([
+            ...translation(frameId - 1, 0, 0), ...translation(1 - frameId, 0, 0)
+          ]) }
+        ], Float32Array.from(cam.viewProjectionMatrix), {
+          viewId: "main", frameId, jitter: true, motion: "renderer", projection: Float32Array.from(cam.projectionMatrix)
+        });
+        f.device.endFrame();
+        expect(temporal.v2?.motionSource).toBe("object");
+        expect(temporal.v2?.previousDepth).toBe("object-velocity");
+        const diagnosticToken = postDiagnostics.begin(scopeId, "main", frameId);
+        post.executePostprocess({
+          v2: true, toneMapping: { operator: "aces" }, temporal: { sceneKey: "s" }, taa: { temporal }, motionBlur: { temporal },
+          pipeline: { antiAliasing: "taa", taa: {}, motionBlur: { shutter: 0.5 } },
+          cameraFrame: cam, postFrameContext: { scopeId, viewId: "main", frameId, diagnosticToken }
+        } as unknown as RendererPostProcessOptions, [f.source], f.outputTarget);
+        expect(postStagesRan(diagnosticToken)).toEqual(expect.arrayContaining(["S5:taa", "S7:velocity-object"]));
+        expect(temporal.velocity.disposed).toBe(false);
+        owner.commit("main", frameId);
+      }
+      expect(f.passes).not.toContain("webgpu-motion-velocity-pass");
+      expect(f.passes.filter(label => label === "webgpu-motion-tile-pass")).toHaveLength(2);
+      expect(f.resolveHistory).toEqual([0, 1]);
+    } finally { postDiagnostics.resetScope(scopeId); geometry.dispose(); owner.dispose(); f.device.dispose(); }
+  });
+
   it("seeds, reuses and invalidates native S5 history independently per view before tone mapping", async () => {
     const f = await deviceFixture(1);
     setRendererQrFlags(createTrustedQrFlags({ A3D_QR_POST: true }), f.device);
@@ -302,7 +374,7 @@ describe("WebGPU device depth stages", () => {
     try {
       for (const [frameId, viewId, reset] of [[1, "left", false], [2, "left", false], [2, "right", false], [3, "left", true], [4, "left", false]] as const) {
         if (frameId === 4) owner.reset("device-loss", viewId);
-        const temporal = owner.prepare(f.device, 16, 8, [], vp, { viewId, frameId, jitter: true, motion: "renderer", reset });
+        const temporal = owner.prepare(f.device, 16, 8, [], vp, { viewId, frameId, jitter: true, reset });
         expect(temporal.v2?.resetReason).toBe(frameId === 4 ? "device-loss" : reset ? "camera-cut"
           : frameId === 1 || viewId === "right" ? "initial" : undefined);
         const diagnosticToken = postDiagnostics.begin(scopeId, viewId, frameId);
@@ -349,7 +421,7 @@ describe("WebGPU device depth stages", () => {
       // 5.5.1: both stages bind the one depth-only view of the forward depth attachment (created once per texture).
       expect(f.views.filter(view => view.label === "forward-depth" && (view.descriptor as { aspect?: string } | undefined)?.aspect === "depth-only").length).toBe(1);
       expect(f.modules.some(code => code.includes(sampleCount === 4 ? "texture_depth_multisampled_2d" : "var depthTex: texture_depth_2d"))).toBe(true);
-      expect(postStagesRan(token)).toEqual(expect.arrayContaining(["S4:god-rays-32", "S7:motion-blur-12x16"]));
+      expect(postStagesRan(token)).toEqual(expect.arrayContaining(["S4:god-rays-32", "S7:camera-only-fallback", "S7:motion-blur-12x16"]));
       expect(f.device.captureState().get("nativeDepthStagePasses")).toBe(6);
     } finally { postDiagnostics.resetScope(scopeId); f.device.dispose(); }
   });

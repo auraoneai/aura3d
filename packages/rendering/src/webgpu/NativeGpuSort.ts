@@ -98,7 +98,9 @@ export interface NativeGpuSortOptions {
 }
 
 export interface NativeGpuSortRequest {
-  /** Storage buffer containing contiguous f32 keys, beginning at byte zero. */
+  /** Stable comparison of f32 (default) or stable digit counting over the full u32 range. */
+  readonly algorithm?: "bitonic" | "counting";
+  /** Contiguous f32 (bitonic) or u32 (counting) keys, beginning at byte zero. */
   readonly keys: NativeGpuSortBuffer;
   /** Storage buffer receiving contiguous u32 indices, beginning at byte zero. */
   readonly indices: NativeGpuSortBuffer;
@@ -109,6 +111,9 @@ export interface NativeGpuSortRequest {
 }
 
 export interface NativeGpuSortSubmission {
+  readonly passCount: number;
+  /** Temporary GPU bytes, including aligned parameter storage. */
+  readonly scratchBytes: number;
   readonly indices: NativeGpuSortBuffer;
   readonly count: number;
   readonly direction: NativeGpuSortDirection;
@@ -122,6 +127,7 @@ const STORAGE = 0x0080;
 const UNIFORM = 0x0040;
 const PARAMETER_SIZE = 32;
 const PAIR_SIZE = 16;
+const COUNT_BLOCK = 256;
 const MAX_ITEMS = 2 ** 24;
 const DEFAULT_MAX_ITEMS = 2 ** 20;
 const DEFAULT_MAX_CONCURRENT = 4;
@@ -232,7 +238,63 @@ fn compare_exchange(@builtin(global_invocation_id) id: vec3<u32>) {
 @compute @workgroup_size(${workgroupSize})
 fn write_indices(@builtin(global_invocation_id) id: vec3<u32>) {
   if (id.x < params.count) { indices[id.x] = pairs[id.x].index; }
-}`;
+}
+
+// Stable counting sort of one nibble. Each invocation traverses a contiguous
+// block in input order. The scratch vector holds indices, block counts and totals.
+@group(0) @binding(4) var<storage, read_write> bins: array<u32>;
+fn source_index(i: u32) -> u32 {
+  if (params.stage_width == 0u) { return i; }
+  if ((params.stage_width & 4u) != 0u) { return bins[i]; }
+  return indices[i];
+}
+fn digit(i: u32) -> u32 {
+  let d = (keys[i] >> params.stage_width) & 15u;
+  return select(d, 15u - d, params.descending != 0u);
+}
+@compute @workgroup_size(${workgroupSize})
+fn histogram(@builtin(global_invocation_id) id: vec3<u32>) {
+  if (id.x >= params.padded) { return; }
+  var counts: array<u32, 16>;
+  let start = id.x * ${COUNT_BLOCK}u;
+  for (var i = start; i < min(start + ${COUNT_BLOCK}u, params.count); i++) {
+    counts[digit(source_index(i))]++;
+  }
+  for (var d = 0u; d < 16u; d++) {
+    bins[params.count + id.x * 16u + d] = counts[d];
+  }
+}
+@compute @workgroup_size(${workgroupSize})
+fn prefix_counts(@builtin(global_invocation_id) id: vec3<u32>) {
+  if (id.x >= 16u) { return; }
+  var total = 0u;
+  for (var i = 0u; i < params.padded; i++) {
+    let slot = params.count + i * 16u + id.x;
+    let n = bins[slot];
+    bins[slot] = total;
+    total += n;
+  }
+  bins[params.count + params.padded * 16u + id.x] = total;
+}
+@compute @workgroup_size(${workgroupSize})
+fn scatter_indices(@builtin(global_invocation_id) id: vec3<u32>) {
+  if (id.x >= params.padded) { return; }
+  var offsets: array<u32, 16>;
+  var base = 0u;
+  for (var d = 0u; d < 16u; d++) {
+    offsets[d] = base + bins[params.count + id.x * 16u + d];
+    base += bins[params.count + params.padded * 16u + d];
+  }
+  let start = id.x * ${COUNT_BLOCK}u;
+  for (var i = start; i < min(start + ${COUNT_BLOCK}u, params.count); i++) {
+    let idx = source_index(i);
+    let d = digit(idx);
+    if ((params.stage_width & 4u) == 0u) { bins[offsets[d]] = idx; }
+    else { indices[offsets[d]] = idx; }
+    offsets[d]++;
+  }
+}
+`;
 }
 
 interface PendingSort {
@@ -275,6 +337,9 @@ export class NativeGpuSort {
   private readonly pending = new Set<PendingSort>();
   private disposed = false;
   private lost: NativeGpuSortError | undefined;
+  private histogramPipeline!: NativeGpuSortPipeline;
+  private prefixPipeline!: NativeGpuSortPipeline;
+  private scatterPipeline!: NativeGpuSortPipeline;
   private initializePipeline!: NativeGpuSortPipeline;
   private comparePipeline!: NativeGpuSortPipeline;
   private outputPipeline!: NativeGpuSortPipeline;
@@ -305,9 +370,10 @@ export class NativeGpuSort {
         if (failures.length) throw new Error(failures.map((message) => `${message.lineNum ?? "?"}:${message.linePos ?? "?"} ${message.message}`).join("; "));
       }
       const descriptor = (entryPoint: string): object => ({ label: `aura3d-sort-${entryPoint}`, layout: "auto", compute: { module, entryPoint } });
-      const names = ["initialize", "compare_exchange", "write_indices"] as const;
+      const names = ["initialize", "compare_exchange", "write_indices"];
+      if (deviceLimit(source, "maxStorageBuffersPerShaderStage", 8) >= 3) names.push("histogram", "prefix_counts", "scatter_indices");
       if (source.createComputePipelineAsync) {
-        [sorter.initializePipeline, sorter.comparePipeline, sorter.outputPipeline] = await Promise.all(
+        [sorter.initializePipeline, sorter.comparePipeline, sorter.outputPipeline, sorter.histogramPipeline, sorter.prefixPipeline, sorter.scatterPipeline] = await Promise.all(
           names.map((name) => source.createComputePipelineAsync!(descriptor(name)))
         );
       } else {
@@ -317,7 +383,7 @@ export class NativeGpuSort {
         source.pushErrorScope("validation");
         let pipelineFailure: { readonly cause: unknown } | undefined;
         try {
-          [sorter.initializePipeline, sorter.comparePipeline, sorter.outputPipeline] = names.map((name) => source.createComputePipeline(descriptor(name)));
+          [sorter.initializePipeline, sorter.comparePipeline, sorter.outputPipeline, sorter.histogramPipeline, sorter.prefixPipeline, sorter.scatterPipeline] = names.map((name) => source.createComputePipeline(descriptor(name)));
         } catch (cause) { pipelineFailure = { cause }; }
         const scope = source.popErrorScope();
         const issue = await scope.catch((cause: unknown) => {
@@ -350,32 +416,45 @@ export class NativeGpuSort {
     if (typeof request !== "object" || request === null) throw error("sort-invalid-spec", "sort requires a request object");
     const { count, keys, indices, signal } = request;
     if (!Number.isSafeInteger(count) || count < 0 || count > this.maxItems) throw error("sort-invalid-spec", `count must be an integer from 0 through ${this.maxItems}`);
+    if (request.algorithm !== undefined && request.algorithm !== "bitonic" && request.algorithm !== "counting") throw error("sort-invalid-spec", "unknown sort algorithm");
+    const counting = request.algorithm === "counting";
+    if (counting && keys === indices) throw error("sort-invalid-spec", "counting sort requires distinct input and output buffers");
+    if (counting && deviceLimit(this.device, "maxStorageBuffersPerShaderStage", 8) < 3) throw error("sort-unsupported", "counting sort requires three storage bindings");
     const direction = request.direction ?? "ascending";
     if (direction !== "ascending" && direction !== "descending") throw error("sort-invalid-spec", `unknown sort direction ${String(direction)}`);
     if (signal?.aborted) throw error("sort-aborted", "GPU sort aborted before submission");
     bufferCheck(keys, "keys", count * 4);
     bufferCheck(indices, "indices", count * 4);
-    if (count === 0) return { indices, count, direction, completion: Promise.resolve(), safeToRelease: Promise.resolve() };
+    if (count === 0) return { indices, count, direction, passCount: 0, scratchBytes: 0, completion: Promise.resolve(), safeToRelease: Promise.resolve() };
     if (this.pending.size >= this.maxConcurrent) throw error("sort-busy", `GPU sort has ${this.maxConcurrent} pending submissions`);
     for (const pending of pendingByDevice.get(this.device) ?? []) {
       if (pending.indices === keys || pending.indices === indices || pending.keys === indices) {
         throw error("sort-busy", "a pending sort is reading or writing one of these buffers; await its completion first");
       }
     }
-    const padded = nextPowerOfTwo(count);
-    const scratchBytes = padded * PAIR_SIZE;
+    const padded = counting ? Math.ceil(count / COUNT_BLOCK) : nextPowerOfTwo(count);
+    const scratchBytes = counting ? (count + 16 * (padded + 1)) * 4 : padded * PAIR_SIZE;
     const groups = Math.ceil(padded / this.workgroupSize);
+    const prefixGroups = Math.ceil(16 / this.workgroupSize);
+    if (counting && prefixGroups > this.maxWorkgroups) throw error("sort-unsupported", "counting prefix exceeds workgroup limit");
     if (scratchBytes > this.maxStorageBindingSize || count * 4 > this.maxStorageBindingSize || scratchBytes > this.maxBufferSize || groups > this.maxWorkgroups) {
       throw error("sort-unsupported", `sort of ${count} keys exceeds the device storage, buffer, or workgroup limits`);
     }
 
-    const stages: { readonly pipeline: NativeGpuSortPipeline; readonly name: string; readonly block: number; readonly stride: number }[] = [
-      { pipeline: this.initializePipeline, name: "initialize", block: 0, stride: 0 }
-    ];
-    for (let block = 2; block <= padded; block *= 2) {
-      for (let stride = block / 2; stride >= 1; stride /= 2) stages.push({ pipeline: this.comparePipeline, name: "compare_exchange", block, stride });
+    const stages: { readonly pipeline: NativeGpuSortPipeline; readonly name: string; readonly block: number; readonly stride: number }[] = [];
+    if (counting) {
+      for (let shift = 0; shift < 32; shift += 4) {
+        stages.push({ pipeline: this.histogramPipeline, name: "histogram", block: shift, stride: 0 },
+          { pipeline: this.prefixPipeline, name: "prefix_counts", block: shift, stride: 0 },
+          { pipeline: this.scatterPipeline, name: "scatter_indices", block: shift, stride: 0 });
+      }
+    } else {
+      stages.push({ pipeline: this.initializePipeline, name: "initialize", block: 0, stride: 0 });
+      for (let block = 2; block <= padded; block *= 2) {
+        for (let stride = block / 2; stride >= 1; stride /= 2) stages.push({ pipeline: this.comparePipeline, name: "compare_exchange", block, stride });
+      }
+      stages.push({ pipeline: this.outputPipeline, name: "write_indices", block: 0, stride: 0 });
     }
-    stages.push({ pipeline: this.outputPipeline, name: "write_indices", block: 0, stride: 0 });
     const parameterStride = Math.ceil(PARAMETER_SIZE / this.uniformAlignment) * this.uniformAlignment;
     const parameterBytes = parameterStride * stages.length;
     if (parameterBytes > this.maxBufferSize) throw error("sort-unsupported", `sort parameters need ${parameterBytes} bytes, exceeding the device buffer limit`);
@@ -420,15 +499,16 @@ export class NativeGpuSort {
       for (let i = 0; i < stages.length; i++) {
         const stage = stages[i];
         const entries: { binding: number; resource: object }[] = [];
-        if (stage.name === "initialize") entries.push({ binding: 0, resource: { buffer: keys, size: count * 4 } });
-        entries.push({ binding: 1, resource: { buffer: scratch, size: scratchBytes } });
+        const needsBoth = counting && stage.name !== "prefix_counts";
+        if (needsBoth || stage.name === "initialize") entries.push({ binding: 0, resource: { buffer: keys, size: count * 4 } });
+        entries.push({ binding: counting ? 4 : 1, resource: { buffer: scratch, size: scratchBytes } });
         entries.push({ binding: 2, resource: { buffer: parameters, offset: i * parameterStride, size: PARAMETER_SIZE } });
-        if (stage.name === "write_indices") entries.push({ binding: 3, resource: { buffer: indices, size: count * 4 } });
+        if (needsBoth || stage.name === "write_indices") entries.push({ binding: 3, resource: { buffer: indices, size: count * 4 } });
         const bindGroup = this.device.createBindGroup({ label: `aura3d-sort-${stage.name}`, layout: stage.pipeline.getBindGroupLayout(0), entries });
         const pass = encoder.beginComputePass({ label: `aura3d-sort-${stage.name}` });
         pass.setPipeline(stage.pipeline);
         pass.setBindGroup(0, bindGroup);
-        pass.dispatchWorkgroups(groups);
+        pass.dispatchWorkgroups(stage.name === "prefix_counts" ? prefixGroups : groups);
         pass.end();
       }
       const command = encoder.finish();
@@ -487,7 +567,7 @@ export class NativeGpuSort {
       else if (signal?.aborted) this.releasePending(pending, error("sort-aborted", "GPU sort aborted after submission"));
       else this.releasePending(pending);
     });
-    return { indices, count, direction, completion, safeToRelease: releasedPromise };
+    return { indices, count, direction, passCount: stages.length, scratchBytes: scratchBytes + parameterBytes, completion, safeToRelease: releasedPromise };
   }
 
   /** Wait for submitted work and release any scratch retained after a failed fence. */

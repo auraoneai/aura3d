@@ -60,6 +60,8 @@ export interface GLTFSceneAnimationMaterialBindingIssue {
 export interface GLTFSceneAnimationMaterialSink {
   readonly name: string;
   setAnimationParameter(parameter: string, value: number | readonly number[]): void;
+  /** Apply all matching uniform spellings across runtime material variants in one transaction. */
+  applyAnimationUniforms?(parameters: readonly string[], value: number | readonly number[]): GLTFSceneAnimationMaterialApplyStatus;
   /** Inspect the current live binding without writing to it. */
   animationParameterStatus?(parameter: string): GLTFSceneAnimationMaterialBindingStatus;
   /** Optional, explicit readiness/permanence evidence; old sinks remain valid. */
@@ -2726,6 +2728,10 @@ export class GLTFSceneAnimationRuntime {
       return applied === "applied" ? undefined : isMaterialBindingFailure(applied) ? applied : "unsupported";
     }
     const numeric = asMaterialLeafValue(value, trackTarget);
+    if (binding.sink.applyAnimationUniforms) {
+      const applied = binding.sink.applyAnimationUniforms(binding.parameters, numeric);
+      return applied === "applied" ? undefined : applied;
+    }
     for (const parameter of binding.parameters) {
       binding.sink.setAnimationParameter(parameter, numeric);
     }
@@ -2748,7 +2754,10 @@ export class GLTFSceneAnimationRuntime {
       return true;
     }
     const range = asPositiveScalar(value, trackTarget);
-    for (const light of lights) (light as unknown as { range: number }).range = range;
+    for (const light of lights) {
+      (light as unknown as { range: number }).range = range;
+      if (getGLTFLightSceneIdentity(light)) light.userData.gltfLightRange = range;
+    }
     return true;
   }
 
@@ -3126,8 +3135,8 @@ export class GLTFSceneAnimationRuntime {
       camera.near = fields.get("znear") ?? camera.near;
       camera.far = fields.get("zfar") ?? camera.far;
       if (camera instanceof PerspectiveCamera) {
-        camera.fovYRadians = fields.get("yfov") ?? camera.fovYRadians;
-        camera.aspect = fields.get("aspectRatio") ?? camera.aspect;
+        if (fields.has("yfov")) camera.fovYRadians = fields.get("yfov")!;
+        if (fields.has("aspectRatio")) camera.aspect = fields.get("aspectRatio")!;
       } else {
         if (fields.has("xmag")) camera.left = -(camera.right = fields.get("xmag")!);
         if (fields.has("ymag")) camera.bottom = -(camera.top = fields.get("ymag")!);
@@ -3701,7 +3710,7 @@ function parseAnimationTarget(target: string, nodes?: ReadonlyMap<string, unknow
  * Only leaves with uniforms the production bridge provably writes (see TypedGLBActor tint
  * path: `u_baseColor`, `u_baseColorFactor`, `u_emissiveColor`, `u_emissiveFactor`,
  * `u_emissiveStrength`, `u_metallic`, `u_roughness`) are supported; guarded texture and
- * physical scalar and core texture-transform leaves require a sink that confirms the live
+ * physical scalar and texture-transform leaves require a sink that confirms the live
  * resource and applies atomically.
  * Other legacy leaves match on the last path segment for compatibility.
  */

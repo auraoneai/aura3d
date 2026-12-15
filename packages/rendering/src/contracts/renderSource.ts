@@ -53,6 +53,9 @@ import type {
  * ```
  */
 export interface RenderSource {
+  /** Stable per-session eye identity. XR copies and history use local eye dimensions. */
+  readonly xrViewId?: string;
+  readonly xrViewport?: { readonly x: number; readonly y: number; readonly width: number; readonly height: number };
   collectRenderItems?(): Iterable<RenderItem>;
   readonly renderItems?: Iterable<RenderItem>;
   /** Frame-owned scalar-volume records; the first root route supports WebGL2. */

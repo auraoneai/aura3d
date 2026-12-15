@@ -1531,7 +1531,7 @@ function createGLTFLoaderDiagnostics(
   const extensionsUsed = [...new Set([...(json.extensionsUsed ?? []), ...(json.extensionsRequired ?? [])])].sort();
   const materialFeatures = [...new Set(asset.materials.flatMap(materialFeatureNames))].sort();
   const textureSlots = [...new Set(asset.materials.flatMap(materialTextureSlotNames))].sort();
-  const unsupportedFeatures = collectUnsupportedFeatureDiagnostics(json);
+  const unsupportedFeatures = collectUnsupportedFeatureDiagnostics(json, asset.materials);
   const compression = {
     draco: usesGLTFExtension(json, "KHR_draco_mesh_compression"),
     meshopt: usesGLTFMeshoptExtension(json),
@@ -1598,7 +1598,7 @@ function createGLTFLoaderDiagnostics(
   };
 }
 
-function collectUnsupportedFeatureDiagnostics(json: GLTFJson): readonly string[] {
+function collectUnsupportedFeatureDiagnostics(json: GLTFJson, materials: readonly GLTFMaterialAsset[]): readonly string[] {
   const unsupported = new Set<string>();
   for (const mesh of json.meshes ?? []) {
     for (const primitive of mesh.primitives) {
@@ -1614,7 +1614,7 @@ function collectUnsupportedFeatureDiagnostics(json: GLTFJson): readonly string[]
     for (const channel of animation.channels) {
       if (!isAnimationPointerChannel(json, channel)) continue;
       const pointer = channel.target.extensions!.KHR_animation_pointer!.pointer!;
-      if (!resolveAnimationPointerBinding(json, pointer) || isMeshWeightAnimationPointer(pointer)) {
+      if (!resolveImportedPointer(json, pointer, materials) || isMeshWeightAnimationPointer(pointer)) {
         unsupported.add(`animation-pointer-unsupported:${pointer || "<empty>"}`);
       } else if (materialTextureTransformPointerLeaf(pointer) && !hasMaterialTextureTransformPointerTarget(json, pointer)) {
         unsupported.add(`animation-pointer-missing-target:${pointer}`);
@@ -3468,7 +3468,7 @@ function createAnimationClips(
       }
       if (isAnimationPointerChannel(json, channel)) {
         const pointer = channel.target.extensions?.KHR_animation_pointer?.pointer ?? "";
-        const resolved = resolveAnimationPointerBinding(json, pointer);
+        const resolved = resolveImportedPointer(json, pointer, materials);
         const textureTransformLeaf = materialTextureTransformPointerLeaf(pointer);
         const nodeWeightCount = animationPointerNodeWeightCount(json, pointer);
         const cameraPointer = resolved?.target.startsWith("camera-index:") === true;
@@ -3822,6 +3822,10 @@ function hasMaterialTextureTransformPointerTarget(json: GLTFJson, pointer: strin
  * resolveAnimationPointerBinding(json, "/cameras/0/perspective/yfov"); // undefined
  */
 export function resolveAnimationPointerBinding(json: GLTFJson, pointer: string): GLTFAnimationPointerBinding | undefined {
+  return resolveImportedPointer(json, pointer);
+}
+
+function resolveImportedPointer(json: GLTFJson, pointer: string, materials?: readonly GLTFMaterialAsset[]): GLTFAnimationPointerBinding | undefined {
   if (!pointer.startsWith("/") || pointer.endsWith("/") || pointer.includes("//")) return undefined;
   const segments = pointer.slice(1).split("/");
   if (segments.length < 3) return undefined;
@@ -3887,7 +3891,8 @@ export function resolveAnimationPointerBinding(json: GLTFJson, pointer: string):
     // The render resource loader preserves an explicitly blank name. Do not
     // silently address a different, synthesized material for these channels.
     if ((textureScalar || textureTransformLeaf) && material.name !== undefined && (typeof material.name !== "string" || material.name.trim().length === 0)) return undefined;
-    const materialName = uniqueMaterialNames(json.materials!)[index]!;
+    // Match the same index used by mesh and variant resolution, including suffix collisions.
+    const materialName = materials?.[index]?.name ?? uniqueMaterialNames(json.materials!)[index]!;
     const leaf = rest[rest.length - 1] ?? "";
     const valueType = textureScalar || textureTransformLeaf === "rotation" ? "scalar"
       : textureTransformLeaf ? "number-array" : pointerLeafValueType(leaf);

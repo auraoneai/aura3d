@@ -12,7 +12,8 @@ export interface XRDevicePresentation {
   readonly kind: Kind;
   readonly layer: Layer;
   readonly binding: XRLayerBinding;
-  draw(views: readonly A3DXRViewLike[], render: Render): number;
+  draw(views: readonly A3DXRViewLike[], render: Render, options?: AuraXRSessionInit,
+    prepare?: (view: A3DXRViewLike, viewport: A3DXRViewportLike) => void): number;
   dispose(): void;
 }
 
@@ -72,9 +73,10 @@ export async function openXRDevicePresentation(
       closed = true;
       layer.destroy?.();
     },
-    draw(views, render) {
+    draw(views, render, options = init, prepare) {
       if (closed || !views.length || gl?.isContextLost()) return 0;
       const images = views.map(view => binding.getViewSubImage(layer, view));
+      images.forEach((image, i) => prepare?.(views[i]!, image.viewport));
       const drawEye = (i: number) => {
         const image = images[i]!;
         const { x, y, width, height } = image.viewport;
@@ -119,12 +121,12 @@ export async function openXRDevicePresentation(
       try {
         const [left, right] = images;
         if (ext && images.length === 2 && left && right && !init.depthSensing &&
-            init.eyeMasks?.left === init.eyeMasks?.right &&
+            options.eyeMasks?.left === options.eyeMasks?.right &&
             left.colorTexture === right.colorTexture && left.depthStencilTexture === right.depthStencilTexture &&
             (right.imageIndex ?? 1) === (left.imageIndex ?? 0) + 1 &&
             (["x", "y", "width", "height"] as const).every(key => left.viewport[key] === right.viewport[key])) {
-          const a = resolveXRView(views[0]!, left.viewport, init.origin);
-          const b = resolveXRView(views[1]!, right.viewport, init.origin);
+          const a = resolveXRView(views[0]!, left.viewport, options.origin);
+          const b = resolveXRView(views[1]!, right.viewport, options.origin);
           if (a && b && attach(0, true)) {
             const transform = new Matrix4(b.viewProjectionMatrix as Matrix4["elements"])
               .multiply(new Matrix4(a.viewProjectionMatrix as Matrix4["elements"]).inverse());

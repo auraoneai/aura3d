@@ -144,6 +144,24 @@ export function observeGL(gl, undo) {
     try { return invoke(...args); } finally { compileMs += performance.now() - start; }
   }, undo);
   return {
+    // readPixels accepts an undersized or converted source on some drivers.
+    // Check the allocation backing the actual attachment before readback.
+    verifyTarget(target, width, height, format) {
+      const prior = gl.getParameter(gl.READ_FRAMEBUFFER_BINDING);
+      gl.bindFramebuffer(gl.READ_FRAMEBUFFER, target.framebuffer);
+      try {
+        const query = key => gl.getFramebufferAttachmentParameter(gl.READ_FRAMEBUFFER,
+          target.attachment ?? gl.COLOR_ATTACHMENT0, key);
+        const texture = query(gl.FRAMEBUFFER_ATTACHMENT_OBJECT_NAME);
+        if (query(gl.FRAMEBUFFER_ATTACHMENT_OBJECT_TYPE) !== gl.TEXTURE ||
+            query(gl.FRAMEBUFFER_ATTACHMENT_TEXTURE_LEVEL) !== 0) throw new Error("expected level-zero GL texture");
+        const source = images.get(texture)?.get(gl.TEXTURE_2D + "/0");
+        if (!source || source.format !== format || source.w !== width || source.h !== height) {
+          throw new Error("invalid GL capture target format or dimensions");
+        }
+        return texture;
+      } finally { gl.bindFramebuffer(gl.READ_FRAMEBUFFER, prior); }
+    },
     begin() { passes = []; },
     read() {
       if (failure) throw new Error(failure);

@@ -130,6 +130,23 @@ describe("R187-566 FBX animated facial rig", () => {
     expect(asset.disposed).toBe(true);
   });
 
+  it("holds a stepped axis through a continuous animated pivot and samples authored Hermite slopes", async () => {
+    const source = ascii(rig())
+      .replace('26,10,"Intensity"', '26,1,"Lcl Translation"')
+      .replace('27,26,"d|Intensity"', '27,26,"d|X"')
+      .replace('KeyAttrDataFloat: *4 { a: 0,0,0,0 }', 'KeyAttrDataFloat: *4 { a: 100,0,0,0 }');
+    const loader = new FBXLoader();
+    const asset = await loader.load({ url: "data:application/octet-stream," + encodeURIComponent(source), type: "fbx" }, new LoadContext());
+    try {
+      const tracks = asset.animations[0]!.tracks;
+      const translation = tracks.find(t => t.target.endsWith(".translation"))!;
+      expect((translation.sample(0.999) as number[])[0]).toBeCloseTo(101 - Math.cos(0.999 * Math.PI / 2), 3);
+      expect((translation.sample(1) as number[])[0]).toBeCloseTo(251);
+      const weights = tracks.find(t => t.target.endsWith(".weights"))!;
+      expect(weights.sample(0.5)).toEqual([0.75, 0.25]);
+    } finally { loader.dispose(asset); }
+  });
+
   it("rejects malformed shape references and unbounded resampling", async () => {
     const source = ascii(rig());
     await expect(parseFBX(source.replace("Indexes: *1 { a: 1 }", "Indexes: *1 { a: 3 }"))).rejects.toThrow("FBX_INVALID_SHAPE");

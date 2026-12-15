@@ -1,3 +1,5 @@
+import {createHash} from "node:crypto";
+import {inflateSync} from "node:zlib";
 import {afterEach, describe, expect, it, vi} from "vitest";
 import {LoadContext} from "../../packages/assets/src/LoadContext";
 import {parse3DS, parseVRML, TDSLoader, VRMLLoader} from "../../packages/assets/src/loaders/LegacySceneLoaders";
@@ -55,7 +57,8 @@ DEF first Transform { translation 2 1 3 children [
 DEF second Transform { translation 4 0 0 children [
   USE label DEF cube Shape { appearance USE front geometry Box { size 2 4 6 } }
 ] }`;
-const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=","base64");
+// 2 by 2 RGB, unfiltered scanlines. Red/green above blue/yellow.
+const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFElEQVR4nGP4z8DAAMIM////ZwAAHu8E/KPItPcAAAAASUVORK5CYII=","base64");
 const root = "https://test.invalid/scenes/";
 function transport(document: Buffer | string) {
   const original = globalThis.fetch;
@@ -81,7 +84,15 @@ describe("native textured scenes", () => {
     const asset = await loader.load({url:root+"file"},new LoadContext());
     expect(asset.materials[0].baseColorTexture?.transform).toMatchObject({scale:[.5,-.5],offset:[.25,.875]});
     expect(asset.materials[0].bump?.texture?.image).toBe(0);
-    expect(asset.images[0].data?.byteLength).toBe(png.length);
+    const bytesRGB = Buffer.from(new Uint8Array(asset.images[0].data!));
+    const rows = inflateSync(bytesRGB.subarray(41,41+bytesRGB.readUInt32BE(33)));
+    const transform = asset.materials[0].baseColorTexture!.transform!;
+    const pixels = asset.meshes[0].texcoords!.map(([u,v]) => {
+      const x = Math.floor(2*(transform.offset[0]+u*transform.scale[0]));
+      const y = Math.floor(2*(transform.offset[1]+v*transform.scale[1]));
+      return [...rows.subarray(y*7+1+x*3,y*7+4+x*3)];
+    });
+    expect(pixels).toEqual([[0,0,255],[255,255,0],[255,0,0]]);
     expect(calls).toEqual([root+"file",root+"art/label.png"]);
     loader.dispose(asset);
     expect(asset.disposed).toBe(true);
@@ -112,6 +123,12 @@ describe("native textured scenes", () => {
     expect(() => parseVRML(quad.replace("art/label.png","file:///tmp/image"))).toThrow(/TEXTURE_PATH/);
     transport(quad);
     await expect(new VRMLLoader({maxDependencyBytes:8}).load({url:root+"file"},new LoadContext())).rejects.toThrow(/byte/i);
+  });
+  it("enforces document-scoped image integrity before fetching",async () => {
+    const calls = transport(quad);
+    const integrity = {version:1 as const,digest:createHash("sha256").update(quad).digest("hex"),requireDependencies:true};
+    await expect(new VRMLLoader().load({url:root+"file",integrity},new LoadContext())).rejects.toThrow(/integrity/i);
+    expect(calls).toEqual([root+"file"]);
   });
   it.each(["Sphere","Cylinder","Cone"])("generates bounded %s geometry",kind => {
     const input = "#VRML V2.0 utf8\nShape { geometry "+kind+" {} }";

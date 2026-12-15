@@ -269,6 +269,7 @@ export const vfxEffectBuilders = /* @__PURE__ */ lazyNamespace(() => ({
       // CCR-03-11 (PRD-03 §8.9): v2 metric fields pass through to the bridge.
       ...(options.focusDistance !== undefined ? { focusDistance: options.focusDistance } : {}),
       ...(options.fStop !== undefined ? { fStop: options.fStop } : {}),
+      ...(options.sensorHeightMm !== undefined ? { sensorHeightMm: options.sensorHeightMm } : {}),
       ...(options.focalLength !== undefined ? { focalLength: options.focalLength } : {}),
       postAuthored: options.postAuthored ?? Object.keys(options).filter((key) => key !== "postAuthored")
     }, "tiltShift", options.tiltShift !== undefined ? { ...options.tiltShift } : undefined)),

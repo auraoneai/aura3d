@@ -1259,8 +1259,8 @@ export interface AuraEffectNode extends AuraTransformSpec {
   readonly shadows?: number;
   /** Recorded color-grade highlight gain: no native grade target yet, warned when set. */
   readonly highlights?: number;
-  /** Reserved color-grade LUT asset id: recorded on the node, not yet sampled by the native grade. */
-  readonly lut?: string;
+  /** S10b display grade, supplied as a served cube, a typed asset reference or a baked table. */
+  readonly lut?: string | AuraAssetRef<"lut"> | import("@aura3d/assets/importers").BakedColorLut;
   /** Effect-specific anti-aliasing, ambient occlusion or indirect light mode. */
   readonly mode?: "sao" | "gtao" | "screen" | "fxaa" | "taa" | "ssaa" | "off";
   /** SSAA draws 2^sampleLevel subpixel samples per simulation frame (0–5, default 2). */
@@ -1303,6 +1303,9 @@ export interface AuraEffectNode extends AuraTransformSpec {
   /** CCR-03-11 §8.9: metric DoF controls — metres, f-stop, focal length (mm). */
   readonly focusDistance?: number;
   readonly fStop?: number;
+  /** Sensor height in mm, 1–100 (24 by default). Lens bounds are 0.01–1000 mm,
+   * f/0.1–128, focus beyond focal length + 1 mm and at most 100 km, CoC 0–64 px. */
+  readonly sensorHeightMm?: number;
   readonly focalLength?: number;
   /** CCR-03-11 §8.6: authored TAA sharpening override (defaults 0.2 at Ultra). */
   readonly sharpness?: number;
@@ -3227,7 +3230,7 @@ export interface AuraTextureLoadOptions {
 
 // ── SH-02 custom material (L1) ─────────────────────────────────────────────
 
-export type AuraCustomUniformType = "f32" | "i32" | "u32" | "bool" | "vec2" | "vec3" | "vec4" | "color3" | "mat3" | "mat4" | "texture2d" | "texture3d" | "depth2d";
+export type AuraCustomUniformType = "f32" | "i32" | "u32" | "bool" | "vec2" | "vec3" | "vec4" | "color3" | "mat3" | "mat4" | "texture2d" | "texture2d-array" | "texture3d" | "depth2d";
 /** Recursive data requires an explicit schema and initial value; WebGL cannot upload it. */
 export type AuraCustomUniformSpec = AuraCustomUniformType
   | { readonly type: AuraCustomUniformType; readonly value?: unknown }

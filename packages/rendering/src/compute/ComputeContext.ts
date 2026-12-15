@@ -8,6 +8,8 @@ import {
   type ComputeBufferUsage,
   type ComputeDispatchInput,
   type ComputeDispatchResult,
+  type ComputeDispatchReceipt,
+  type ComputeWorkgroups,
   type ComputeGPUBufferLike,
   type ComputeGPUDeviceLike,
   type ComputeIndirectDispatchInput,
@@ -124,6 +126,18 @@ export class ComputePipeline {
     this.#bindingSnapshot = spec.bindings;
     this.label = spec.label;
     this.#graphResourceSnapshot = spec.graphResources;
+  }
+
+  /** Snapshot graph bindings for repeated direct or GPU-sized passes. */
+  bindGraph(resources: Readonly<Record<string, unknown>>) {
+    if (!this.graphResources) throw invalid("bindGraph requires a graph compute pipeline");
+    if (!resources || typeof resources !== "object" || Array.isArray(resources)) throw invalid("bindGraph requires a resource map");
+    const bound = { pipeline: this, graphBindings: { ...resources } };
+    return {
+      dispatch: (workgroups: ComputeWorkgroups) => this.owner.dispatch({ ...bound, workgroups }),
+      dispatchItems: (items: ComputeWorkgroups) => this.owner.dispatch({ ...bound, items }),
+      dispatchIndirect: (buffer: ComputeBuffer, offset = 0) => this.owner.dispatchIndirect({ ...bound, indirect: { buffer, offset } })
+    };
   }
 
   get bindings(): readonly ComputeBindingSpec[] { return this.#bindingSnapshot; }
@@ -995,7 +1009,7 @@ export class ComputeContext {
     }
   }
 
-  /** Encode and submit one compute pass. Resolves nothing: the GPU runs asynchronously; use `read()` or `onIdle()` to wait. */
+  /** Encode and submit one compute pass. Await the returned completion to fence this submission. */
   dispatch(input: ComputeDispatchInput): ComputeDispatchResult {
     this.assertLive();
     // Structural encoders and binding getters may synchronously reenter
@@ -1004,16 +1018,19 @@ export class ComputeContext {
   }
 
   /** Submit a compute pass with GPU-resident workgroup counts. */
-  dispatchIndirect(input: ComputeIndirectDispatchInput): void {
+  dispatchIndirect(input: ComputeIndirectDispatchInput): ComputeDispatchReceipt {
     this.assertLive();
-    this.withQueueUse(() => this.dispatchImpl(input, "indirect"));
+    return this.withQueueUse(() => this.dispatchImpl(input, "indirect"));
   }
 
   private dispatchImpl(input: ComputeDispatchInput, mode: "direct"): ComputeDispatchResult;
-  private dispatchImpl(input: ComputeIndirectDispatchInput, mode: "indirect"): void;
-  private dispatchImpl(input: ComputeDispatchInput | ComputeIndirectDispatchInput, mode: "direct" | "indirect"): ComputeDispatchResult | void {
+  private dispatchImpl(input: ComputeIndirectDispatchInput, mode: "indirect"): ComputeDispatchReceipt;
+  private dispatchImpl(input: ComputeDispatchInput | ComputeIndirectDispatchInput, mode: "direct" | "indirect"): ComputeDispatchReceipt {
     this.assertLive();
     if (typeof input !== "object" || input === null) throw invalid("dispatch needs an input object");
+    if (mode === "direct" ? "indirect" in input : "items" in input || "workgroups" in input) {
+      throw invalid("cannot combine direct and indirect workgroup counts");
+    }
     const pipeline = input.pipeline;
     if (!(pipeline instanceof ComputePipeline) || pipeline.owner !== this) throw invalid("dispatch `pipeline` must come from this compute context");
     if (pipeline.disposed) throw new ComputeError("compute-disposed", "compute pipeline is disposed; cannot dispatch");
@@ -1131,7 +1148,7 @@ export class ComputeContext {
     }
     if (supplied.size > 0) throw invalid(`dispatch supplied undeclared binding(s) ${[...supplied.keys()].join(", ")}; declare them in the pipeline's \`bindings\``);
 
-    let result: ComputeDispatchResult | undefined;
+    let result: Omit<ComputeDispatchResult, "completion"> | undefined;
     let indirect: { buffer: ComputeBuffer; offset: number } | undefined;
     if (mode === "direct") {
       result = this.directDispatchSize(pipeline, input as ComputeDispatchInput);
@@ -1173,10 +1190,15 @@ export class ComputeContext {
     }
     pass.end();
     this.submit([encoder.finish()], accesses);
-    return result;
+    const completion = this.onIdle();
+    // Fire-and-forget callers may ignore receipts. Keep serializable size
+    // metadata unchanged while propagating fence failures to awaiters.
+    void completion.catch(() => undefined);
+    if (!result) return { completion };
+    return Object.defineProperty(result, "completion", { value: completion }) as ComputeDispatchResult;
   }
 
-  private directDispatchSize(pipeline: ComputePipeline, input: ComputeDispatchInput): ComputeDispatchResult {
+  private directDispatchSize(pipeline: ComputePipeline, input: ComputeDispatchInput): Omit<ComputeDispatchResult, "completion"> {
     const [wx, wy, wz] = pipeline.workgroupSize;
     const { workgroups, items } = input;
     let groups: Triple;

@@ -7,6 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createHash } from "node:crypto";
 import { checkInputs, stageDevice } from "./stage-device.mjs";
+import { installedArm } from "./installed-arm.mjs";
 import { connectDevice } from "./device.mjs";
 import { mountArm } from "./matched-arm.mjs";
 
@@ -175,6 +176,12 @@ test("stages installed benchmark graphs with only their own runtime, probe and r
   const aura = install("aura", "@aura3d/engine", "6.1.0", 'export function createAuraApp() {}');
   const three = install("three", "three", "0.187.0", 'export const REVISION = "187";');
   await assert.rejects(stageDevice({ ...aura, installRoot: undefined }), /installation required/);
+  const installed = installedArm("aura", "B07", aura.installRoot);
+  const engine = join(installed.root, "node_modules/@aura3d/engine/index.js");
+  assert.throws(() => installed.verify([engine, join(dir, "outside.js")]), /escaped/);
+  for (const id of ["B01", "B04", "B05", "B06", "B09", "B10"]) {
+    assert.match(installedArm("three", id, three.installRoot).source, /GLTFLoader/);
+  }
   const result = await stageDevice(aura);
   const graph = join(aura.root, "B07.mjs");
   assert.equal(result.graphSha256, createHash("sha256").update(readFileSync(graph)).digest("hex"));
@@ -216,6 +223,7 @@ test("probe sees the selected fixture and actual mount parameters", async () => 
   const session = await mountArm(job, device.options);
   assert.equal(observed.fixture.id, job.id);
   assert.equal(Object.isFrozen(observed), true);
+  assert.equal(Object.isFrozen(observed.fixture), true);
   for (const key of ["width", "height", "recipe", "seed", "loop", "backend", "quality"]) {
     assert.equal(observed[key], job[key]);
   }

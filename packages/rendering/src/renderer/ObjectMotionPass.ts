@@ -4,7 +4,7 @@
  * reconstruction and motion blur no longer require caller-supplied inputs.
  *
  *   velocity (rgba32f): rg = (ndcCurrent - ndcPrevious) * 0.5 in unjittered
- *     clip space (the camera-velocity units), a = previous signed linear view
+ *     clip space (Y inverted on WebGPU), a = previous signed linear view
  *     depth of the same surface point, 3e38 where no previous surface exists.
  *   reactive (rgba8): r = 1 where history must not be trusted (transparent
  *     or particle coverage, deformation without previous-pose correspondence).
@@ -23,7 +23,8 @@ import { batchMembersFor } from "../batching/BatchMembers";
 import { ForwardPass, type RenderItem } from "../ForwardPass";
 import { Geometry } from "../Geometry";
 import { IndexBuffer } from "../IndexBuffer";
-import { Material, type MaterialUniformDescriptor } from "../Material";
+import { objectMotionStages } from "../webgpu/ObjectMotion";
+import { Material } from "../Material";
 import { MaterialInstance } from "../MaterialInstance";
 import type { RenderDevice, RenderTarget } from "../RenderDevice";
 import type { ShaderLibrary, ShaderSourcePair } from "../ShaderLibraryCore";
@@ -42,9 +43,27 @@ const PASS_BACKGROUND = 2;
 const SHADER_NAME = "renderer-object-motion";
 const MARKER = "AURA_RENDERER_OBJECT_MOTION";
 
+const UNIFORMS = [
+  { name: "u_a3dMotionPass", kind: "float" },
+  { name: "u_a3dMotionDeformed", kind: "float" },
+  { name: "u_a3dMotionReactive", kind: "float" },
+  { name: "u_a3dMotionExactDepth", kind: "float" },
+  { name: "u_a3dMotionRaster", kind: "mat4" },
+  { name: "u_a3dMotionCurrent", kind: "mat4" },
+  { name: "u_a3dMotionPrevious", kind: "mat4" },
+  { name: "u_a3dMotionPreviousView", kind: "mat4" },
+  { name: "u_a3dMotionGeometry", kind: "mat4" },
+  { name: "u_a3dMotionInverseCurrent", kind: "mat4" },
+  { name: "u_a3dMotionPreviousCamera", kind: "mat4" },
+  { name: "u_a3dMotionViewport", kind: "vec2" },
+  { name: "u_a3dMotionJitter", kind: "vec2" }
+] as const;
+
 export const OBJECT_MOTION_SHADER: ShaderSourcePair = {
   name: SHADER_NAME,
   marker: MARKER,
+  portableBindings: UNIFORMS,
+  webgpu: objectMotionStages(false, false),
   vertex: `#version 300 es
 // ${MARKER}
 precision highp float;
@@ -136,22 +155,6 @@ void main() {
   outColor = vec4(velocity, 0.0, previousDepth);
 }`
 };
-
-const UNIFORMS: readonly MaterialUniformDescriptor[] = [
-  { name: "u_a3dMotionPass", kind: "float" },
-  { name: "u_a3dMotionDeformed", kind: "float" },
-  { name: "u_a3dMotionReactive", kind: "float" },
-  { name: "u_a3dMotionExactDepth", kind: "float" },
-  { name: "u_a3dMotionRaster", kind: "mat4" },
-  { name: "u_a3dMotionCurrent", kind: "mat4" },
-  { name: "u_a3dMotionPrevious", kind: "mat4" },
-  { name: "u_a3dMotionPreviousView", kind: "mat4" },
-  { name: "u_a3dMotionGeometry", kind: "mat4" },
-  { name: "u_a3dMotionInverseCurrent", kind: "mat4" },
-  { name: "u_a3dMotionPreviousCamera", kind: "mat4" },
-  { name: "u_a3dMotionViewport", kind: "vec2" },
-  { name: "u_a3dMotionJitter", kind: "vec2" }
-];
 
 const MOTION_FORMAT = new VertexFormat([
   { semantic: "position", components: 3, offset: 0 },
@@ -326,10 +329,10 @@ function drawParameters(inputs: VelocityMotionInputs, frame: ObjectMotionFrame, 
 }
 
 function motionMaterial(pass: number, parameters: Record<string, Float32Array | number>, depthWrite: boolean,
-  depthTest: boolean, frame: ObjectMotionFrame, width: number, height: number, inverseCurrent: Float32Array): Material {
+  depthTest: boolean, frame: ObjectMotionFrame, width: number, height: number, inverseCurrent: Float32Array, shaderKey = SHADER_NAME): Material {
   return new Material({
     name: SHADER_NAME,
-    shaderKey: SHADER_NAME,
+    shaderKey,
     requiredAttributes: ["a_position"],
     uniformSchema: UNIFORMS,
     parameters: {
@@ -414,7 +417,18 @@ export function renderObjectMotion(device: RenderDevice, library: ShaderLibrary,
       new ForwardPass({ items, shaderLibrary: library }).execute({ device, width, height });
     };
     const withMaterial = (draw: MotionDraw, pass: number, depthWrite: boolean): RenderItem => {
-      const material = motionMaterial(pass, draw.parameters, depthWrite, true, frame, width, height, inverseCurrent);
+      let shaderKey = SHADER_NAME;
+      if (device.kind === "webgpu") {
+        const deformed = draw.parameters.u_a3dMotionDeformed === 1;
+        const instanced = Boolean(draw.item.instanceTransforms);
+        if (deformed || instanced) {
+          shaderKey += `-${Number(deformed)}-${Number(instanced)}`;
+          if (!library.has(shaderKey)) library.register({
+            ...OBJECT_MOTION_SHADER, name: shaderKey, webgpu: objectMotionStages(deformed, instanced)
+          });
+        }
+      }
+      const material = motionMaterial(pass, draw.parameters, depthWrite, true, frame, width, height, inverseCurrent, shaderKey);
       materials.push(material);
       return { ...draw.item, material };
     };

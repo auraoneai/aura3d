@@ -22,6 +22,8 @@ export function installedArm(arm, id, installRoot) {
   if (!installRoot || !["aura", "three"].includes(arm)) throw new Error("isolated benchmark installation required");
   const root = realpathSync(installRoot);
   const modules = join(root, "node_modules") + sep;
+  const harness = import.meta.dirname + sep;
+  const fixtures = resolve(harness, "../visual/fixtures") + sep;
   const name = arm === "aura" ? "@aura3d/engine" : "three";
   const folder = realpathSync(join(modules, name)) + sep;
   const pkg = JSON.parse(readFileSync(join(folder, "package.json"), "utf8"));
@@ -34,9 +36,11 @@ export function installedArm(arm, id, installRoot) {
     source: arm === "aura" ? 'import * as aura from "@aura3d/engine"; export const runtime = { aura };' : controlSource(id),
     verify(inputs) {
       const files = inputs.filter(path => path !== "<stdin>").map(path => resolve(path));
-      if (!files.some(path => path.startsWith(folder)) ||
-          files.some(path => path.includes(sep + "node_modules" + sep) && !path.startsWith(modules))) {
-        throw new Error("benchmark dependencies escaped the isolated installation");
+      const allowed = [harness, fixtures, arm === "three" ? folder : modules];
+      const escaped = files.find(path => path !== resolve(harness, "../visual/manifest.json") &&
+        !allowed.some(prefix => path.startsWith(prefix)));
+      if (escaped || !files.some(path => path.startsWith(folder))) {
+        throw new Error("benchmark dependencies escaped the isolated installation: " + (escaped ?? name));
       }
     }
   };

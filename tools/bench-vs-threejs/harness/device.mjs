@@ -24,6 +24,14 @@ async function loadGraph(job) {
   } finally { URL.revokeObjectURL(moduleURL); }
 }
 
+// Copy the serializable fixture definition before mounting. Generated asset
+// bytes are bound separately by fixtureIdentity at staging.
+function definition(fixture) {
+  if (!fixture) return undefined;
+  return JSON.parse(JSON.stringify(fixture), (_, value) =>
+    value && typeof value === "object" ? Object.freeze(value) : value);
+}
+
 function png(canvas) {
   return new Promise((resolve, reject) => {
     canvas.toBlob(blob => {
@@ -52,7 +60,7 @@ export async function connectDevice(job, graph, canvas, probe) {
     ...runtime, canvas, backend: job.backend, quality: job.quality,
     async load(params) {
       const { width, height, resizeWidth, resizeHeight, seed, recipe, loop, backend, quality } = params;
-      const workload = Object.freeze({ fixture: graph.fixture, width, height, resizeWidth, resizeHeight,
+      const workload = Object.freeze({ fixture: definition(graph.fixture), width, height, resizeWidth, resizeHeight,
         seed, recipe, loop, backend, quality });
       const handle = await load(params);
       return Object.assign(handle, { workload });

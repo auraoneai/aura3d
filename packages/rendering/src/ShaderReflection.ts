@@ -37,11 +37,22 @@ export function reflectShaderSources(sources: ShaderSources): ShaderReflection {
   const cleanVertex = stripShaderComments(sources.vertex);
   const cleanFragment = stripShaderComments(sources.fragment);
 
-  for (const declaration of parseShaderDeclarations({ source: "vertex", text: cleanVertex })) {
+  const vertex = parseShaderDeclarations({ source: "vertex", text: cleanVertex });
+  const occupied = new Set<number>();
+  const columns = (type: string) => Number(/^mat([234])/.exec(type)?.[1] ?? 1);
+  // Explicit bindings reserve all matrix columns, including declarations that
+  // follow implicit inputs (instance transforms and skinning, for example).
+  for (const declaration of vertex) {
+    if (declaration.kind !== "attribute" || declaration.location === null) continue;
+    for (let i = 0; i < columns(declaration.type); ++i) occupied.add(declaration.location + i);
+  }
+  for (const declaration of vertex) {
     if (declaration.kind !== "attribute") {
       continue;
     }
-    const location = declaration.location ?? nextAvailableLocation(attributes);
+    const width = columns(declaration.type);
+    const location = declaration.location ?? nextAvailableLocation(occupied, width);
+    for (let i = 0; i < width; ++i) occupied.add(location + i);
     attributes.set(declaration.name, location);
     attributeDetails.set(declaration.name, {
       name: declaration.name,
@@ -191,11 +202,13 @@ function parseUniformDeclaration(statement: string, line: number): UniformDeclar
   };
 }
 
-function nextAvailableLocation(attributes: ReadonlyMap<string, number>): number {
-  const used = new Set(attributes.values());
+function nextAvailableLocation(used: ReadonlySet<number>, width: number): number {
   let location = 0;
-  while (used.has(location)) {
-    location += 1;
+  for (let i = 0; i < width; i++) {
+    if (used.has(location + i)) {
+      location += i + 1;
+      i = -1;
+    }
   }
   return location;
 }

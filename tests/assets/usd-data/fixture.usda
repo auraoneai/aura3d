@@ -1,0 +1,38 @@
+#usda 1.0
+(
+    upAxis = "Y"
+    timeCodesPerSecond = 12
+    metersPerUnit = 1
+)
+def Xform "Root" {
+    double3 xformOp:translate.timeSamples = {
+        0: (0, 0, 0),
+        12: (2.25, 0, 0),
+    }
+    uniform token[] xformOpOrder = ["xformOp:translate"]
+    def Mesh "Hex" {
+        point3f[] points = [(0,0,0), (2,0,0), (1,2,0), (-1,2,0), (-2,0,0), (-1,-2,0), (1,-2,0)]
+        int[] faceVertexCounts = [3,3,3,3,3,3]
+        int[] faceVertexIndices = [0,1,2,0,2,3,0,3,4,0,4,5,0,5,6,0,6,1]
+        texCoord2f[] primvars:st = [(0.5,0.5), (1,0.5), (0.75,1), (0.25,1), (0,0.5), (0.25,0), (0.75,0)] (
+            interpolation = "vertex"
+        )
+        uniform token subdivisionScheme = "none"
+        rel material:binding = </Root/Mat>
+    }
+    def Material "Mat" {
+        token outputs:surface.connect = </Root/Mat/Surface.outputs:surface>
+        def Shader "Surface" {
+            uniform token info:id = "UsdPreviewSurface"
+            color3f inputs:diffuseColor = (0.25, 0.5, 1)
+            float inputs:roughness.connect = </Root/Mat/Tex.outputs:g>
+            float inputs:metallic.connect = </Root/Mat/Tex.outputs:b>
+            normal3f inputs:normal.connect = </Root/Mat/Tex.outputs:rgb>
+        }
+        def Shader "Tex" {
+            uniform token info:id = "UsdUVTexture"
+            asset inputs:file = @pixel.png@
+            float4 inputs:scale = (1, 0.25, 0.5, 1)
+        }
+    }
+}

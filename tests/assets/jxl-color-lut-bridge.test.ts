@@ -31,7 +31,7 @@ describe("R187-599/601 texture and display bridges", () => {
     const handle = texture.fromNativeImage(image);
     try {
       expect(handle.texture.format).toBe("rgba16f");
-      expect(handle.texture.data).toEqual(Uint16Array.of(0x4400, 0x4000, 0, 0x3c00));
+      expect(handle.texture.mipLevels[0]!.data).toEqual(Uint16Array.of(0x4400, 0x4000, 0, 0x3c00));
     } finally {
       handle.dispose();
     }

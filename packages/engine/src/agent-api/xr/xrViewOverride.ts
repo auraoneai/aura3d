@@ -28,7 +28,7 @@ export function applyXRViewOverride<S extends object, C extends object | undefin
   const authored = (input.camera as { readonly layerMask?: number } | undefined)?.layerMask;
   const layerMask = view.layerMask === undefined ? authored : authored === undefined ? view.layerMask : (view.layerMask & authored) >>> 0;
   return {
-    source: { ...input.source, cameraPosition: view.eyePosition, ...(view.viewId ? { xrViewId: view.viewId } : {}) },
+    source: { ...input.source, cameraPosition: view.eyePosition, ...(view.viewId ? { xrViewId: view.viewId, xrViewport: view.viewport } : {}) },
     camera: {
       viewMatrix: view.viewMatrix,
       projectionMatrix: view.projectionMatrix,

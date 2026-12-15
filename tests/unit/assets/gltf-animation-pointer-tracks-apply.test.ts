@@ -315,7 +315,7 @@ describe("GLTFSceneAnimationRuntime texture scalar pointer tracks", () => {
   it("does not mistake an unsupported texture transform or wrong value type for a bound scalar", () => {
     const { scene } = buildScene();
     const material = textureSink("Car");
-    const transform = "material:Car.extensions.KHR_materials_clearcoat.clearcoatTexture.extensions.KHR_texture_transform.scale";
+    const transform = "material:Car.extensions.KHR_materials_pbrSpecularGlossiness.diffuseTexture.extensions.KHR_texture_transform.scale";
     const clip = new AnimationClip({ name: "other", tracks: [
       new AnimationTrack({ target: transform, valueType: "number-array", keyframes: [{ time: 0, value: [1, 1] }, { time: 1, value: [2, 2] }] }),
       new AnimationTrack({ target: "material:Car.normalTexture.scale", valueType: "number-array", keyframes: [{ time: 0, value: [1, 1] }, { time: 1, value: [2, 2] }] })

@@ -144,11 +144,14 @@ describe("asset import preflight", () => {
     expect(report.stages).not.toContain("obj-geometry-parse");
   });
 
-  it("reports the same 29 routes as the app defaults and respects a glTF-only registry", () => {
+  it("reports the same routes as the app defaults and respects a glTF-only registry", () => {
     const builtin = createBuiltinFormatRegistry();
     const gltfOnly = createDefaultFormatRegistry();
     const extensions = ["gltf", "glb", ...BUILTIN_MODEL_FORMATS.flatMap((entry) => entry.extensions)];
-    expect(extensions).toHaveLength(29);
+    expect(new Set(extensions).size).toBe(extensions.length);
+    expect(extensions).toEqual(expect.arrayContaining(
+      "gltf glb obj lwo fbx usd usda usdc usdz dae 3mf amf 3ds wrl vrml ldr mpd dat kmz ply stl vox pcd pdb vtk vtp xyz gcode gco nc md2 svg".split(" ")
+    ));
     for (const extension of extensions) {
       const url = `/asset.${extension.toUpperCase()}?download=1#fragment`;
       const adapter = builtin.select({ url });

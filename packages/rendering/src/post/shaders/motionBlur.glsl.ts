@@ -27,16 +27,16 @@ out vec4 o_color;
 void main() {
   ivec2 tile = ivec2(gl_FragCoord.xy);
   ivec2 size = textureSize(u_velocity, 0);
-  vec2 best = vec2(0.0);
+  vec4 best = vec4(0.0);
   float mag = 0.0;
   for (int y = 0; y < MB_TILE_SIZE; y += 1) for (int x = 0; x < MB_TILE_SIZE; x += 1) {
     ivec2 p = tile * MB_TILE_SIZE + ivec2(x, y);
     if (p.x >= size.x || p.y >= size.y) continue;
     vec2 v = texelFetch(u_velocity, p, 0).rg;
-    float m = dot(v, v);
-    if (m > mag) { mag = m; best = v; }
+    float m = dot(v.xy, v.xy);
+    if (m > mag) { mag = m; best = vec4(v, vec2(p)); }
   }
-  o_color = vec4(best, 0.0, 1.0);
+  o_color = best;
 }
 `;
 
@@ -47,14 +47,14 @@ out vec4 o_color;
 void main() {
   ivec2 tile = ivec2(gl_FragCoord.xy);
   ivec2 size = textureSize(u_tileMax, 0);
-  vec2 best = vec2(0.0);
+  vec4 best = vec4(0.0);
   float mag = 0.0;
   for (int y = -1; y <= 1; y += 1) for (int x = -1; x <= 1; x += 1) {
-    vec2 v = texelFetch(u_tileMax, clamp(tile + ivec2(x, y), ivec2(0), size - 1), 0).rg;
-    float m = dot(v, v);
+    vec4 v = texelFetch(u_tileMax, clamp(tile + ivec2(x, y), ivec2(0), size - 1), 0);
+    float m = dot(v.xy, v.xy);
     if (m > mag) { mag = m; best = v; }
   }
-  o_color = vec4(best, 0.0, 1.0);
+  o_color = best;
 }
 `;
 
@@ -87,7 +87,10 @@ void main() {
   // Velocity is UV/frame; clamp its magnitude in actual pixels, so the cap
   // also holds on non-square targets. Scale via the largest component to avoid
   // overflow while normalizing very large, finite velocities.
-  vec2 velocity = clamp(texelFetch(u_neighbor, tile, 0).rg, vec2(-1e10), vec2(1e10));
+  vec4 winner = texelFetch(u_neighbor, tile, 0);
+  ivec2 origin = clamp(ivec2(winner.zw), ivec2(0), depthMax);
+  if (abs(texelFetch(u_linearDepth, origin, 0).r - zSelf) >= 0.05) { o_color = src; return; }
+  vec2 velocity = clamp(winner.rg, vec2(-1e10), vec2(1e10));
   vec2 velocityPx = velocity * clamp(u_shutter, -1e10, 1e10) * vec2(size);
   float component = max(abs(velocityPx.x), abs(velocityPx.y));
   if (component == 0.0) { o_color = src; return; }

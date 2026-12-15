@@ -1162,7 +1162,7 @@ export class Renderer {
   /** Single-sample HDR/depth/coverage source a 4x native depth-of-field producer resolves into. */
   private nativeDofResolveTarget: { readonly target: RenderTarget; readonly key: string } | null = null;
   private selectiveBloomTarget: (SelectiveBloomTarget & { readonly key: string }) | null = null;
-  private readonly canvas?: HTMLCanvasElement | OffscreenCanvas;
+  public readonly canvas?: HTMLCanvasElement | OffscreenCanvas;
   private width: number;
   private height: number;
   private clearColor: readonly [number, number, number, number];
@@ -2338,7 +2338,7 @@ export class Renderer {
    * `render` semantics. Viewport state restores when the frame exits.
    */
   private adoptExplicitTargetSize<T>(source: RenderSource | Iterable<RenderItem> | Scene, run: () => T): T {
-    const target = collectRenderTarget(source);
+    const target = collectRenderTarget(source) ?? xrEyeViewport(source);
     if (!target || (target.width === this.width && target.height === this.height)) return run();
     const prevWidth = this.width;
     const prevHeight = this.height;
@@ -2355,7 +2355,7 @@ export class Renderer {
   }
 
   private async adoptExplicitTargetSizeAsync<T>(source: RenderSource | Iterable<RenderItem> | Scene, run: () => Promise<T>): Promise<T> {
-    const target = collectRenderTarget(source);
+    const target = collectRenderTarget(source) ?? xrEyeViewport(source);
     if (!target || (target.width === this.width && target.height === this.height)) return run();
     const prevWidth = this.width;
     const prevHeight = this.height;
@@ -4855,7 +4855,9 @@ export class Renderer {
       }
       frameHooks.setRasterViewProjectionMatrix(rasterViewProjection);
       const gaussianSplats = preflightSplats ?? collectGaussianSplatDraws(source);
-      if (transmissionRequested && (!this.device.hasDefaultOutputOverride || this.device.hasDefaultOutputOverride())) {
+      // XR captures from the eye-local opaque target. An arbitrary output override still has no capture mapping.
+      if (transmissionRequested && !(xrEyeViewport(source) && ownedTargets[0]) &&
+          (!this.device.hasDefaultOutputOverride || this.device.hasDefaultOutputOverride())) {
         throw new RenderDeviceError("Transmission requires a verified default output without a persistent viewport or external framebuffer", "TRANSMISSION_VIEWPORT_UNSUPPORTED");
       }
       if (transmissionRequested && this.activeRasterViewport && (this.activeRasterViewport.x !== 0 || this.activeRasterViewport.y !== 0 || this.activeRasterViewport.width !== this.width || this.activeRasterViewport.height !== this.height)) {
@@ -5798,7 +5800,9 @@ export class Renderer {
       }
       frameHooks.setRasterViewProjectionMatrix(rasterViewProjection);
       const gaussianSplats = preflightSplats ?? collectGaussianSplatDraws(source);
-      if (transmissionRequested && (!this.device.hasDefaultOutputOverride || this.device.hasDefaultOutputOverride())) {
+      // XR captures from the eye-local opaque target. An arbitrary output override still has no capture mapping.
+      if (transmissionRequested && !(xrEyeViewport(source) && ownedTargets[0]) &&
+          (!this.device.hasDefaultOutputOverride || this.device.hasDefaultOutputOverride())) {
         throw new RenderDeviceError("Transmission requires a verified default output without a persistent viewport or external framebuffer", "TRANSMISSION_VIEWPORT_UNSUPPORTED");
       }
       if (transmissionRequested && this.activeRasterViewport && (this.activeRasterViewport.x !== 0 || this.activeRasterViewport.y !== 0 || this.activeRasterViewport.width !== this.width || this.activeRasterViewport.height !== this.height)) {
@@ -7235,6 +7239,13 @@ function inferInitialCanvasDimension(canvas: HTMLCanvasElement | OffscreenCanvas
   const displaySize = Math.round(cssSize * dpr);
   return Math.max(1, displaySize || (axis === "width" ? canvas.width : canvas.height) || 1);
 }
+function xrEyeViewport(source: RenderSource | Iterable<RenderItem> | Scene): RenderSource["xrViewport"] {
+  if (source instanceof Scene || isIterable(source) || !source.xrViewId) return undefined;
+  const viewport = source.xrViewport;
+  if (!viewport || ![viewport.width, viewport.height].every(n => Number.isSafeInteger(n) && n > 0)) return undefined;
+  return viewport;
+}
+
 function collectRenderTarget(source: RenderSource | Iterable<RenderItem> | Scene): RenderTarget | undefined {
   return source instanceof Scene || isIterable(source) ? undefined : source.renderTarget;
 }

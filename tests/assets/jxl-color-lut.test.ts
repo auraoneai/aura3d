@@ -17,7 +17,7 @@ function nativeReadback(data: ArrayLike<number>) {
   return close;
 }
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => { vi.unstubAllGlobals(); });
 
 describe("R187-599 JPEG XL high-headroom decode", () => {
   it("linearizes extended sRGB float16 readback, retaining 4x white and alpha", async () => {
@@ -48,6 +48,7 @@ describe("R187-599 JPEG XL high-headroom decode", () => {
     for (const data of [new Uint8Array(16), new Float32Array(16).fill(1), Float32Array.from(ramp, (_, i) => i % 4 === 3 ? 4 : 1)]) {
       await expect(parseImageFormat(bytes, "jxl", { codecs: { jxl: () => ({ ...codec(), data, metadata: { hdr: true } }) } })).rejects.toThrow("JXL_HDR_UNSUPPORTED");
     }
+    await expect(parseImageFormat(bytes, "jxl", { codecs: { jxl: () => ({ ...codec(), metadata: { linearPeak: 8 } }) } })).rejects.toThrow("JXL_HDR_UNSUPPORTED");
     await expect(parseImageFormat(bytes, "jxl", { codecs: { jxl: codec }, jxlMinimumPeak: 5 })).rejects.toThrow("JXL_HDR_UNSUPPORTED");
   });
 

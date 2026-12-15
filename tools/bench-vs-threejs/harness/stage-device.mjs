@@ -31,7 +31,7 @@ export async function stageDevice({ arm, root, id, installRoot, candidate, lockf
   const load = arm === "aura" ? "loadAura" : "loadComparator";
   const compiled = await build({
     bundle: true, platform: "browser", format: "esm", target: "es2022", write: false, metafile: true,
-    tsconfigRaw: {},
+    tsconfigRaw: {}, minifyWhitespace: true,
     stdin: { resolveDir: installed.root, contents: [
       installed.source,
       'export {createProbe} from ' + JSON.stringify(join(import.meta.dirname, "device-probe.mjs")) + ';',

@@ -61,6 +61,42 @@ function fixture(limits: Record<string, number> = {}) {
     const block = values.getUint32(8, true);
     const stride = values.getUint32(12, true);
     const descending = values.getUint32(16, true) !== 0;
+    if (command.group.entries.some(e => e.binding === 4)) {
+      const bins = new Uint32Array(get(4).buffer.data);
+      if (command.pipeline.entryPoint === "prefix_counts") {
+        for (let d = 0; d < 16; d++) {
+          let sum = 0;
+          for (let b = 0; b < padded; b++) {
+            const k = count + b * 16 + d;
+            const n = bins[k];
+            bins[k] = sum;
+            sum += n;
+          }
+          bins[count + padded * 16 + d] = sum;
+        }
+        return;
+      }
+      const keys = new Uint32Array(get(0).buffer.data);
+      const indices = new Uint32Array(get(3).buffer.data);
+      for (let b = 0; b < padded; b++) {
+        const counts = bins.subarray(count + b * 16, count + b * 16 + 16);
+        if (command.pipeline.entryPoint === "histogram") counts.fill(0);
+        else {
+          let base = 0;
+          for (let d = 0; d < 16; d++) {
+            counts[d] += base;
+            base += bins[count + padded * 16 + d];
+          }
+        }
+        for (let i = b * 256; i < Math.min(count, (b + 1) * 256); i++) {
+          const idx = !block ? i : (block & 4 ? bins : indices)[i];
+          const digit = ((keys[idx] >>> block) & 15) ^ (descending ? 15 : 0);
+          const slot = counts[digit]++;
+          if (command.pipeline.entryPoint === "scatter_indices") (block & 4 ? indices : bins)[slot] = idx;
+        }
+      }
+      return;
+    }
     const records = new DataView(get(1).buffer.data);
     type Pair = { bits: number; index: number; valid: number };
     const read = (i: number): Pair => ({ bits: records.getUint32(i * 16, true), index: records.getUint32(i * 16 + 4, true), valid: records.getUint32(i * 16 + 8, true) });
@@ -207,6 +243,26 @@ describe("native GPU stable index sort", () => {
     const empty = input([]);
     await sorter.sort({ ...empty, count: 0 }).completion;
     expect(f.submitted).toHaveLength(countBefore);
+  });
+
+  it("counts full-range unsigned keys stably across partial blocks in both directions", async () => {
+    const f = fixture({ maxComputeWorkgroupSizeX: 8 });
+    const sorter = await createNativeGpuSort(f.device);
+    for (const count of [0, 1, 257, 2119]) for (const direction of ["ascending", "descending"] as const) {
+      const values = Array.from({ length: count }, (_, i) => [0, 0xffffffff, 0x80000000, (i * 1234567) >>> 0, 5][i % 5]);
+      const buffers = input(values);
+      new Uint32Array(buffers.keys.data).set(values);
+      const job = sorter.sort({ ...buffers, count, direction, algorithm: "counting" });
+      await job.completion;
+      expect(job.passCount).toBe(count ? 24 : 0);
+      expect(job.scratchBytes).toBe(count ? 24 * 256 + count * 4 + 64 * (1 + Math.ceil(count / 256)) : 0);
+      const sign = direction === "ascending" ? 1 : -1;
+      expect(buffers.result()).toEqual(values.map((_, i) => i).sort((a, b) => (values[a] - values[b]) * sign || a - b));
+    }
+    const buffers = input([1]);
+    expect(() => sorter.sort({ ...buffers, indices: buffers.keys, algorithm: "counting", count: 1 })).toThrow(/distinct/);
+    const small = await createNativeGpuSort(fixture({ maxStorageBufferBindingSize: 128 }).device);
+    expect(() => small.sort({ ...buffers, algorithm: "counting", count: 1 })).toThrow(/limits/);
   });
 
   it("matches independently ordered float bit patterns, including subnormals", async () => {

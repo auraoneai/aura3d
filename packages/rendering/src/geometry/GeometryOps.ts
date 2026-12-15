@@ -191,13 +191,15 @@ export function addGeometryGroup(geometry: Geometry, start: number, count: numbe
   geometry.groups = [...(geometry.groups ?? []), group];
 }
 
-export function setGeometryDrawRange(geometry: Geometry, start: number, count: number): void {
-  const total = drawElementCount(geometry);
+export function clampGeometryDrawRange(total: number, start: number, count: number): GeometryDrawRange {
   if (!Number.isInteger(start) || start < 0) throw new RangeError("Geometry draw range start must be a non-negative integer");
   if (count !== Number.POSITIVE_INFINITY && (!Number.isInteger(count) || count < 0)) throw new RangeError("Geometry draw range count must be a non-negative integer or Infinity");
   const clampedStart = Math.min(start, total);
-  const range: GeometryDrawRange = { start: clampedStart, count: Math.min(count, total - clampedStart) };
-  geometry.drawRange = range;
+  return { start: clampedStart, count: Math.min(count, total - clampedStart) };
+}
+
+export function setGeometryDrawRange(geometry: Geometry, start: number, count: number): void {
+  geometry.drawRange = clampGeometryDrawRange(drawElementCount(geometry), start, count);
 }
 
 // ── bounds ───────────────────────────────────────────────────────────────
@@ -635,6 +637,8 @@ export interface GeometryJSON {
     readonly array: readonly number[];
   }[];
   readonly index?: readonly number[];
+  /** Preserve explicitly wide indices even when their current values would fit uint16. */
+  readonly indexType?: "uint16" | "uint32";
   readonly groups?: readonly GeometryGroup[];
   readonly drawRange?: GeometryDrawRange;
   readonly morphTargets?: readonly {
@@ -668,6 +672,7 @@ export function geometryToJSON(geometry: Geometry): GeometryJSON {
     topology: geometry.topology,
     attributes,
     ...(index ? { index: Array.from(index.data) } : {}),
+    ...(index?.type === "uint32" ? { indexType: index.type } : {}),
     ...(geometry.groups ? { groups: geometry.groups.map((group) => ({ ...group })) } : {}),
     ...(geometry.drawRange ? { drawRange: { ...geometry.drawRange } } : {}),
     ...(geometry.morphTargets ? { morphTargets: geometry.morphTargets.map((morph) => ({
@@ -702,7 +707,7 @@ export function geometryFromJSON(json: GeometryJSON, internals: GeometryInternal
   });
   const position = records.find((record) => record.semantic === "position");
   if (!position) throw new TypeError("Geometry.fromJSON: a position attribute is required");
-  const index = json.index ? new IndexBuffer(json.index, position.count) : null;
+  const index = json.index ? new IndexBuffer(json.index, position.count, json.indexType) : null;
   let geometry: Geometry;
   try {
     geometry = buildGeometry(internals, records, index, json.topology);

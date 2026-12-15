@@ -254,7 +254,7 @@ describe("glTF texture-transform animation pointer import", () => {
     }
   });
 
-  it("retains optional clearcoat texture transforms but rejects them when the pointer is required", async () => {
+  it("tracks required clearcoat texture dependencies and diagnoses missing optional sinks", async () => {
     const pointer = `${clearcoatPath}/rotation`;
     const optional = await load({ pointer, output: [0, 2] });
     const scene = optional.createScene();
@@ -266,25 +266,26 @@ describe("glTF texture-transform animation pointer import", () => {
       expect(optional.animationPointerForTrack?.(track)).toMatchObject({ pointer, required: false });
       expect(optional.requiredTextureAnimationTargets).toBeUndefined();
       expect(animation.applyClipByName("texture", 1)).toMatchObject({
-        materialTracksApplied: 0, materialBindingIssues: [{ target: track.target, reason: "unsupported" }]
+        materialTracksApplied: 0, materialBindingIssues: [{ target: track.target, reason: "missing-material" }]
       });
     } finally {
       animation.dispose();
       scene.dispose();
       new GLTFLoader().dispose(optional);
     }
-    await expect(load({ pointer, output: [0, 2], required: true })).rejects.toThrow(/unsupported required animation pointer/);
+    const required = await load({ pointer, output: [0, 2], required: true });
+    expect(required.requiredTextureAnimationTargets).toMatchObject([{ materialIndex: 0, textureIndex: 0, imageIndex: 0 }]);
   });
 
-  it("advertises only the five core texture-transform slots and the required-pointer boundary", () => {
+  it("advertises the supported texture-transform slots and the required-pointer boundary", () => {
     const support = getGLTFExtensionSupport("KHR_animation_pointer");
     expect(support).toMatchObject({
       status: "parsed-with-limits", parseSupport: "limited", runtimeSupport: "limited", renderSupport: "limited", requiredAccepted: true
     });
     expect(support.knownLimits).toEqual(expect.arrayContaining([
-      "KHR_texture_transform offset, scale and rotation tracks can bind only these five core texture slots: pbrMetallicRoughness/baseColorTexture, pbrMetallicRoughness/metallicRoughnessTexture, normalTexture, occlusionTexture and emissiveTexture.",
+      "KHR_texture_transform offset, scale and rotation tracks bind core and extension maps with matching per-slot shader uniforms.",
       "Required texture-transform pointers need an authored target and compatible source/UV set at import. Playback needs a compatible live shader/map, while pending bindings may resolve later; unlit, skinned and specular-glossiness configurations have narrower support.",
-      "Material-extension texture transforms can be imported when optional but are not runtime-bound; required pointers to them are rejected."
+      "Converted specular-glossiness extension texture slots have no direct animation binding."
     ]));
   });
 

@@ -359,6 +359,60 @@ describe("native WebGPU packed vertex conversion", () => {
     } finally { await f.close(); }
   });
 
+  it("binds one shared command stream in place of an inactive tangent and repeats each source record", async () => {
+    const f = await fixture();
+    try {
+      const vertex = f.device.createBuffer("vertex", 144, new Float32Array(36));
+      const buffer = f.device.createBuffer("vertex", 16, Float32Array.of(1, 2, 3, 4));
+      const command: DrawCommand = {
+        topology: "triangles", vertexBuffer: vertex, vertexCount: 3, instanceCount: 4,
+        vertexFormat: VertexFormat.P3N3T4T2, renderState: state,
+        shader: shader(f.device, "@location(0) position: vec3f, @location(3) tint: f32, @location(5) scale: f32"),
+        instanceAttributes: [
+          { shaderName: "tint", buffer, components: 1, offset: 0, stride: 8, divisor: 2 },
+          { shaderName: "scale", buffer, components: 1, offset: 4, stride: 8, divisor: 2 }
+        ]
+      };
+      const initialBytes = f.device.getDiagnostics().bufferBytes!;
+      f.device.drawChecked(command);
+      const original = f.draws.at(-1)!;
+      expect(original.streams.size).toBe(2);
+      expect(f.device.getDiagnostics().bufferBytes).toBe(initialBytes + 32);
+      const uploaded = f.device.getBufferUploadStats().vertexBytes;
+      f.device.updateBuffer(buffer, 8, Float32Array.of(7));
+      f.device.drawChecked(command);
+      const updated = f.draws.at(-1)!;
+      // One 4-byte source edit plus two expanded 8-byte rows, reusing the allocation.
+      expect(f.device.getBufferUploadStats().vertexBytes - uploaded).toBe(20);
+      expect(f.device.getDiagnostics().bufferBytes).toBe(initialBytes + 32);
+      expect([0, 1, 2, 3].map(i => inputAt(original, 3, 0, i)[0])).toEqual([1, 1, 3, 3]);
+      expect([0, 1, 2, 3].map(i => inputAt(updated, 3, 0, i)[0])).toEqual([1, 1, 7, 7]);
+      expect([0, 1, 2, 3].map(i => inputAt(updated, 5, 0, i)[0])).toEqual([2, 2, 4, 4]);
+    } finally { await f.close(); }
+  });
+
+  it("binds twelve live custom scalars by shader name and reports overflow with occupied slots", async () => {
+    const f = await fixture();
+    try {
+      const fields = Array.from({ length: 16 }, (_, i) => ({
+        semantic: `custom:signal${i}` as const, components: 1 as const, offset: 12 + i * 4, shaderLocation: 1 + i
+      }));
+      const vertex = f.device.createBuffer("vertex", 228, new Float32Array(57));
+      const draw = (count: number) => f.device.drawChecked({
+        topology: "triangles", vertexBuffer: vertex, vertexCount: 3, renderState: state,
+        vertexFormat: new VertexFormat([{ semantic: "position", components: 3, offset: 0 }, ...fields], 76),
+        shader: shader(f.device, ["@location(0) position: vec3f", ...fields.slice(0, count).map((_, i) =>
+          `@location(${count - i}) signal${i}: f32`)].join(", "))
+      });
+      draw(12);
+      f.device.updateBuffer(vertex, 56, Float32Array.of(0.75));
+      draw(12);
+      expectValues(inputAt(f.draws[0]!, 1, 0), [0]);
+      expectValues(inputAt(f.draws[1]!, 1, 0), [0.75]);
+      expect(() => draw(16)).toThrow(/occupied slots/);
+    } finally { await f.close(); }
+  });
+
   it("rejects expanded data beyond the native buffer limit before allocating it", async () => {
     const f = await fixture();
     try {

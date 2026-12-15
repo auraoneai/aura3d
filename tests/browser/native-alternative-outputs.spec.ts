@@ -1,5 +1,8 @@
 import { expect, test } from "@playwright/test";
 import { startExampleDevServer, type ExampleDevServer } from "./example-dev-server";
+import { parityAdapter } from "./parity-adapter";
+
+parityAdapter(false, /webgpu/i);
 
 /** Phase B browser evidence: no browser or GPU is started by source checks. */
 test.describe("native alternative outputs", () => {

@@ -355,6 +355,44 @@ const CHAIN_CASES: readonly Case[] = [
   { id: "pass-cdl", build: greyFrame, setup: (app) => { addChain(app, { name: "p12", passes: [effects.pass.colorCorrection({ slope: [1.5, 1, 0.5], offset: [0, 0.1, 0], power: [1, 1, 2] })] }); } },
   { id: "pass-film", build: whiteFrame, setup: (app) => { addChain(app, { name: "p13", passes: [effects.pass.film({ noise: 0, scanlines: 1, scanlineCount: 4 })] }); } },
   { id: "pass-film-grain", build: greyFrame, setup: (app) => { addChain(app, { name: "p13g", passes: [effects.pass.film({ noise: 0.5, scanlines: 0, grayscale: true, animate: false })] }); } },
+  { id: "pass-adaptive", build: whiteFrame, setup: app => {
+    addChain(app, { name: "contrast", passes: [
+      effects.shaderPass({ name: "ramp", glsl: `
+        void main() {
+          float x = floor(gl_FragCoord.x);
+          vec3 lo = vec3(100.0, 0.0, 96.0);
+          vec3 mid = vec3(120.0, 160.0, 96.0);
+          vec3 hi = vec3(130.0, 255.0, 128.0);
+          vec3 rgb = x < 32.0 ? lo : (x == 32.0 ? mid : hi);
+          outColor = vec4(rgb / 255.0, 1.0);
+          if (x == 48.0) { outColor = vec4(0.75, 0.0, 0.0, 0.0); }
+          if (x == 50.0) { outColor = vec4(0.44, 1.0, 1.0, 1.0); }
+        }` }),
+      effects.pass.sharpen({ mode: "adaptive", strength: 0.5 })
+    ] });
+  } },
+  { id: "pass-hash-nine", build: halves, setup: app => {
+    addChain(app, { name: "disc", passes: [effects.pass.hashBlur({ radius: 4, samples: 9 })] });
+  } },
+  { id: "pass-four-mirrors", build: whiteFrame, setup: app => {
+    addChain(app, { name: "reflections", passes: [
+      effects.shaderPass({ name: "marker", glsl: `
+        void main() {
+          float marker = step(distance(gl_FragCoord.xy, vec2(10.5, 42.5)), 0.75);
+          outColor = vec4(marker, 0.0, 0.0, 1.0);
+        }` }),
+      effects.pass.mirror({ name: "horizontal", side: "left" }),
+      effects.pass.mirror({ name: "vertical", side: "top" })
+    ] });
+  } },
+  { id: "pass-wedges", build: whiteFrame, resizeTo: [96, 48], setup: app => {
+    addChain(app, { name: "wedges", passes: [
+      effects.shaderPass({ name: "coordinates", glsl: "void main() { outColor = vec4(v_uv, 0.0, 1.0); }" }),
+      effects.pass.kaleidoscope({ center: [0.375, 0.5], sides: 6, angle: 0.2 })
+    ] });
+  } },
+  { id: "pass-vignette-tall", build: () => greyFrame().add(effects.vignette({ offset: 2, darkness: 0.75 })), resizeTo: [48, 96] },
+  { id: "pass-vignette-wide", build: () => greyFrame().add(effects.vignette({ offset: 2, darkness: 0.75 })), resizeTo: [96, 48] },
   { id: "pass-mirror", build: redGreen, setup: (app) => { addChain(app, { name: "p14", passes: [effects.pass.mirror({ side: "left" })] }); } },
   { id: "pass-kaleidoscope", build: redGreen, setup: (app) => { addChain(app, { name: "p15", passes: [effects.pass.kaleidoscope({ sides: 4 })] }); } },
   { id: "pass-crt", build: whiteFrame, setup: (app) => { addChain(app, { name: "p16", passes: [effects.pass.crt({ curvature: 0.3, scanlines: 0, vignette: 0, aberration: 0 })] }); } },

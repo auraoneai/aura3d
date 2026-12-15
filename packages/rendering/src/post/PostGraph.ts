@@ -134,6 +134,9 @@ export interface DofOptions {
 }
 
 export interface MotionBlurOptions {
+  /** Optional graph override, sampled as current minus previous UV in the backend's texture coordinates. */
+  readonly velocity?: import("../RenderDevice").RenderTarget;
+  readonly timeScale?: number;
   readonly shutter: number;
   readonly maxBlurPx: number;
   readonly samples: 8 | 12 | 16;
