@@ -80,6 +80,13 @@ export async function capturePlan({ candidate, plan, root, launch, partial = fal
             ids: store(".ids", Buffer.from(ids.buffer, ids.byteOffset, ids.byteLength)) };
           append("frames", record);
           checkFrame(record, seq, candidate, index);
+          if (job.id === "B05") {
+            const { measureWaterline, sampleFrame } = await import("../visual/fixtures/B05/fixture.mjs");
+            const state = sampleFrame(index, { ...job, resizeWidth: seq.resize?.[0], resizeHeight: seq.resize?.[1] });
+            const edge = measureWaterline(state, { index, width: w, height: h, ids, radiance, origin: "top-left" });
+            append("waterline", { runId, index, ...edge, ids: record.ids, radiance: record.radiance });
+            if (edge.heightErrorCm > 1) throw new Error("B05 waterline exceeds 1 cm at frame " + index);
+          }
         }
       } catch (error) {
         const failure = { ...job, runId, candidate, failed: true, reason: String(error) };

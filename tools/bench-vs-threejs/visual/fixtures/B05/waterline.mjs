@@ -41,9 +41,10 @@ export function staffColumns({ camera, width, height }) {
 // An opaque water draw can hide part of the ID, but an ID transition alone
 // never qualifies as a radiance edge. Reject missing and featureless samples.
 export function readStaff(state, { index, width, height, ids, radiance, origin }, maskId) {
+  const channels = radiance?.length / (width * height);
   if (state.index !== index || state.width !== width || state.height !== height ||
       !(ids instanceof Uint32Array) || ids.length !== width*height ||
-      !(radiance instanceof Float32Array) || radiance.length !== 4*width*height ||
+      !(radiance instanceof Float32Array) || (channels !== 3 && channels !== 4) ||
       !["top-left","bottom-left"].includes(origin)) throw new Error("Invalid B05 waterline attachments");
   const columns = staffColumns(state);
   if (new Set(columns.map(c => c.col)).size !== 3) throw new Error("Insufficient waterline resolution");
@@ -58,7 +59,7 @@ export function readStaff(state, { index, width, height, ids, radiance, origin }
       const a = pixel(row-1), b = pixel(row);
       if (ids[a] !== maskId && ids[b] !== maskId) continue;
       let contrast = 0;
-      for (let k = 0; k < 3; k++) contrast += (radiance[4*a+k] - radiance[4*b+k])**2;
+      for (let k = 0; k < 3; k++) contrast += (radiance[channels*a+k] - radiance[channels*b+k])**2;
       if (!Number.isFinite(contrast)) throw new Error("Nonfinite waterline radiance");
       if (contrast > best) { best = contrast; edge = row; }
     }

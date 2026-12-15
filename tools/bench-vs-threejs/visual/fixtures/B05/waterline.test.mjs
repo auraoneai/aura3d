@@ -75,3 +75,12 @@ test("B05 streamed sequence includes every frame and rejects substituted capture
   await assert.rejects(measureWaterlineSequence(state =>
     probe(sampleFrame(0, options), 0, "top-left"), options), /Invalid/);
 });
+
+test("B05 matched RGB captures and native RGBA captures have identical edges", () => {
+  const state = sampleFrame(94, { width: 640, height: 360 });
+  const raw = probe(state, 0.04, "top-left");
+  const rgb = raw.radiance.filter((_, index) => index % 4 !== 3);
+  const read = radiance => measureWaterline(state, { ...raw, radiance });
+  assert.deepEqual(read(rgb), read(raw.radiance));
+  assert.throws(() => read(rgb.subarray(1)), /Invalid/);
+});
