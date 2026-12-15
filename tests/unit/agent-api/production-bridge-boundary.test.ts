@@ -96,8 +96,9 @@ describe("createAuraApp production bridge boundary", () => {
     expect(inputBuilder).toContain("castShadow: currentNode.castShadow");
     expect(inputBuilder).toContain("applyProductionActorAnimation");
     expect(inputBuilder).toContain("attachProductionActorEvidence");
-    expect(inputBuilder).toContain("const frameLights = composeEmbeddedLights(collectedLights, embeddedLights, compatibility?.source.collectedLights ?? [], replaceLights)");
+    expect(inputBuilder).toContain("const frameLights = composeEmbeddedLights(collectedLights, embeddedLights, [...(compatibility?.source.collectedLights ?? [])], replaceLights);");
     expect(inputBuilder).toContain("collectedLights: frameLights,");
+    expect(inputBuilder).toContain("createProductionRuntimeEnvironmentFog(snapshot, frameLights, canvas.width, canvas.height,");
     // muse3jsparity-PRD A5 task 2: the postprocess builder takes the collected
     // light list + render size so the volumetric quality scaler can reuse the
     // dominant light and drop step count with resolution scale.
