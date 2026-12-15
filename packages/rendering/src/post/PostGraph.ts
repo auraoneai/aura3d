@@ -17,6 +17,7 @@
  * validates and returns the plan the executor runs (03-S18c).
  */
 
+import type { AoKernelControls } from "./AoKernel";
 import { defineContractSlot, type ContractSlot, type QrFlags } from "../contracts/core";
 import {
   registeredPostPasses,
@@ -62,7 +63,6 @@ export interface PostGraphLike {
 export interface Rgb { readonly r: number; readonly g: number; readonly b: number }
 
 /** §6.3/§8.4 GTAO options. */
-import type { AoKernelControls } from "./AoKernel";
 export interface GtaoOptions extends AoKernelControls {
   readonly mode?: "sao" | "gtao" | "ssao";
   readonly scale?: number;

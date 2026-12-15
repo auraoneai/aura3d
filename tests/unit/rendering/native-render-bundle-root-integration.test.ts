@@ -53,7 +53,7 @@ function nativeFixture() {
       writeTexture() {},
       submit(commands: readonly { draws: readonly Draw[] }[]) {
         for (const command of commands) for (const draw of command.draws) {
-          if (draw.label.startsWith("weighted-transparency-")) { events.push(draw.label); continue; }
+          if (draw.label.startsWith("weighted-transparency-") || draw.label === "prd01-scene-depth-copy-pass") { events.push(draw.label); continue; }
           if (draw.label.startsWith("webgpu-")) {
             postPasses.push(draw.label);
             if (draw.label === "webgpu-native-effect-0-afterimage-pass") {
@@ -67,7 +67,6 @@ function nativeFixture() {
           if (!buffer) throw new Error("missing generated material buffer");
           const view = new DataView(buffer.bytes.buffer, buffer.bytes.byteOffset, buffer.bytes.byteLength);
           const offset = GENERATED_UNLIT_MATERIAL_OFFSETS.baseColor!;
-          if (view.byteLength < offset + 16) { events.push(draw.label); continue; }
           const vertex0 = draw.vertex ? new DataView(draw.vertex.bytes.buffer, draw.vertex.bytes.byteOffset).getFloat32(0, true) : undefined;
           draws.push({ ...draw, vertex0, color: [0, 1, 2, 3].map(index => view.getFloat32(offset + index * 4, true)) });
           events.push(`submit:${draw.label}:${draw.mode}`);
@@ -734,16 +733,15 @@ describe("native afterimage authored-frame transactions", () => {
 });
 
 it("binds opaque depth in both native WebGPU weighted phases and resolves over the scene", async () => {
-  const f = await afterimageRendererFixture();
+  const f = await rendererFixture();
   const geometry = Geometry.triangle();
   const alpha = new UnlitMaterial({ name: "weighted-alpha", color: [1, 0, 0, 0.5],
     renderState: { blend: true, blendMode: "alpha", depthWrite: false, cullMode: "none" } });
   const opaque = new UnlitMaterial({ name: "opaque" });
   const groups = vi.spyOn(f.native, "createBindGroup");
   try {
-    const source = { ...f.source, shadow: false as const, environmentLighting: false as const,
-      transparencyMode: "weighted" as const, renderItems: [{ geometry, material: opaque }, { geometry, material: alpha }],
-      postprocess: { ...f.source.postprocess, sampleCount: 1 } };
+    const source = { cameraPolicy: "identity" as const, shadow: false as const, environmentLighting: false as const,
+      transparencyMode: "weighted" as const, renderItems: [{ geometry, material: opaque }, { geometry, material: alpha }] };
     for (let frame = 0; frame < 8 && f.renderer.transparencyDiagnostics?.mode !== "weighted"; frame++) {
       f.renderer.render(source);
     }
@@ -754,4 +752,18 @@ it("binds opaque depth in both native WebGPU weighted phases and resolves over t
     expect(bindings[0]!.entries[1]!.resource.texture).toBe(bindings[1]!.entries[1]!.resource.texture);
     expect(f.events).toContain("weighted-transparency-composite-pass");
   } finally { groups.mockRestore(); f.renderer.dispose(); geometry.dispose(); alpha.dispose(); opaque.dispose(); }
+});
+
+it("reports a sorted fallback when the opaque-depth bind group exceeds WebGPU limits", async () => {
+  const f = nativeFixture();
+  Object.assign(f.native.limits, { maxBindGroups: 2 });
+  const renderer = await Renderer.create({ backend: "webgpu", canvas: f.canvas, webgpu: f.gpu, width: 8, height: 8,
+    qrFlags: createTrustedQrFlags({ A3D_QR_CORE: true, A3D_QR_CORE_GENERATOR: true, A3D_QR_CORE_OUTPUT: false }) });
+  const geometry = Geometry.triangle();
+  const material = new UnlitMaterial({ color: [1, 0, 0, 0.5], renderState: { blend: true, depthWrite: false } });
+  try {
+    renderer.render({ cameraPolicy: "identity", transparencyMode: "weighted", renderItems: [{ geometry, material }] });
+    expect(renderer.transparencyDiagnostics).toMatchObject({ mode: "sorted", code: "WEIGHTED_TRANSPARENCY_LIMIT_UNSUPPORTED" });
+    expect(f.events).not.toContain("weighted-transparency-composite-pass");
+  } finally { renderer.dispose(); geometry.dispose(); material.dispose(); }
 });

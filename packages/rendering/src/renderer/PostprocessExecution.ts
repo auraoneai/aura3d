@@ -182,6 +182,11 @@ export function postV2ModulesReady(): Promise<void> {
 
 export function collectPostprocess(source: RenderSource | Iterable<RenderItem> | Scene): RendererPostProcessOptions | undefined {
   if (source instanceof Scene || isIterable(source)) return undefined;
+  // Weighted colour must be composited in linear space before presentation.
+  // An explicit postprocess:false keeps the caller's direct route.
+  if (source.transparencyMode === "weighted" && source.postprocess === undefined) {
+    return { sampleCount: 1, toneMapping: { operator: "linear" } };
+  }
   if (source.postprocess === true) return {};
   if (!source.postprocess) return undefined;
   return source.postprocess;

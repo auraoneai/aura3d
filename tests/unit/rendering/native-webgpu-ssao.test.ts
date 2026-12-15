@@ -100,6 +100,22 @@ describe("native WebGPU ambient occlusion", () => {
     } finally { f.close(); }
   });
 
+  it.each(["raw", "filtered"])("runs the seeded SSAO kernel in %s mode", async (output) => {
+    const f = await fixture();
+    try {
+      const pipeline = {
+        ao: { mode: "ssao", noiseSeed: 19, samples: 12, minDistance: 0.1, maxDistance: 0.3, halfRes: false, output },
+        antiAliasing: "off" as const, toneMapping: "aces" as const, exposure: 1,
+        depthRange: { near: 1, far: 11, projection: "perspective" as const }
+      };
+      const names = f.render({ v2: true, pipeline, toneMapping: { operator: "aces", outputColorSpace: "srgb" } }).map(entry);
+      expect(names).toContain("fs_gtao");
+      expect(names).not.toContain("fs_ao_minmax_half");
+      expect(names.filter(name => name === "fs_ao_denoise")).toHaveLength(output === "raw" ? 0 : 2);
+      expect(names.indexOf("fs_ao_apply")).toBeLessThan(names.indexOf("fs_tone"));
+    } finally { f.close(); }
+  });
+
   it("advertises sampleable single-sample depth", async () => {
     const f = await fixture();
     try { expect(f.renderer.device.info.capabilities).toContain("depth-textures"); } finally { f.close(); }

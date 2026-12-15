@@ -453,7 +453,7 @@ class Prd02ContactShadowsRenderPass extends BaseRenderPass {
         // none of the lit ones): warn only once the mask has gone unsampled for a sustained run of frames.
         const run = (noConsumerRuns.get(this.ctx.device) ?? 0) + 1;
         noConsumerRuns.set(this.ctx.device, run);
-        if (run >= NO_CONSUMER_WARN_FRAMES) warnOnce("effects.contactShadows() has no visible effect: no drawn program samples the mask. The mask darkens the shadow-casting sun's light on materials that receive shadows; textured-PBR materials with glTF extension textures (clearcoat, transmission and similar) do not sample it.");
+        if (run >= NO_CONSUMER_WARN_FRAMES) warnOnce("effects.contactShadows() has no visible effect: no drawn program samples the mask. The mask affects only the shadow-casting sun on eligible opaque receivers.");
       } else if (last.maskedDraws > 0) {
         noConsumerRuns.delete(this.ctx.device);
       }

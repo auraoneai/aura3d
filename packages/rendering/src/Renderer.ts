@@ -4469,6 +4469,9 @@ export class Renderer {
     if (splitForwardItems(items, shared.cameraPosition).transmission.length > 0) {
       return decline("WEIGHTED_TRANSPARENCY_TRANSMISSION_SORTED", "Refractive transmission keeps exact sorted transparency after the renderer's transmission capture.");
     }
+    if (this.device.kind === "webgpu" && !this.device.info.capabilities?.includes("weighted-transparency-bindings")) {
+      return decline("WEIGHTED_TRANSPARENCY_LIMIT_UNSUPPORTED", "The native depth group or two-texture resolve exceeds the device binding limits.");
+    }
     if (target && (target.sampleCount ?? 1) !== 1) {
       return decline("WEIGHTED_TRANSPARENCY_MSAA_UNSUPPORTED", "Multisampled frames use sorted transparency; weighted composition reads single-sample opaque depth.");
     }

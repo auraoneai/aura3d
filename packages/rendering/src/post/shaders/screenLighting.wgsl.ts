@@ -43,7 +43,8 @@ export const SCREEN_LIGHT_TRACE_WGSL = shared + /* wgsl */ `
   let c = pointAt(p);
   let n = normalAt(p,c);
   let size = vec2f(textureDimensions(depthTex));
-  let reach = 0.5*size*abs(u.projection.xy)*radius/select(max(-c.z,1e-6),1.0,orthographic);
+  var reach = 0.5*size*abs(u.projection.xy)*radius/select(max(-c.z,1e-6),1.0,orthographic);
+  if (!sao) { reach *= min(1.0, 64.0/max(1.0,max(reach.x,reach.y))); }
   let phase = 6.2831853*fract(52.982*fract(dot(vec2f(f32(p.x),size.y-1.0-f32(p.y)),vec2f(0.06711,0.00584))));
   var sum = vec3f(0);
   for (var i=0;i<32;i++) {
@@ -65,9 +66,12 @@ export const SCREEN_LIGHT_TRACE_WGSL = shared + /* wgsl */ `
     if (sao) { sum += vec3f(weight*u.obscurance.x); continue; }
     let facing = max(0.0,dot(normalAt(q,s),-delta)*inverseSqrt(d2));
     if (facing <= 0.0) { continue; }
+    let span = abs(q-p);
+    let count = max(span.x,span.y);
+    if (count > 64) { continue; }
     var visible = true;
-    for (var j=1;j<9;j++) {
-      let t = f32(j)/9.0;
+    for (var j=1;j<count;j++) {
+      let t = f32(j)/f32(count);
       let z = select(1.0/mix(-1.0/c.z,-1.0/s.z,t),mix(-c.z,-s.z,t),orthographic);
       if (depthAt(vec2i(mix(vec2f(p),vec2f(q),t)+0.5))+cutoff < z) { visible = false; break; }
     }

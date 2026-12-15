@@ -69,6 +69,18 @@ describe("PRD-03 Phase 3 — §6.9 AO bridge (S2 GTAO)", () => {
     expect(ao.intensity).toBeCloseTo(0.8, 6);
   });
 
+  it("forwards the authored estimator, visualization and kernel controls to S2", () => {
+    const controls = { mode: "ssao", minDistance: 0.1, maxDistance: 1.5, noiseSeed: 19, samples: 12, output: "raw" };
+    const gtao = { thickness: 0.2, distanceExponent: 2, directions: 2, steps: 6, normalSource: "shading", output: "filtered" };
+    for (const fields of [controls, gtao]) {
+      const result = createRootPostPipeline(
+        snapshotWith({ effect: "ambient-occlusion", ...fields, postAuthored: Object.keys(fields) }),
+        { near: 0.1, far: 100, mode: "perspective" }, undefined, tier
+      );
+      expect(result.options.ao).toMatchObject(fields);
+    }
+  });
+
   it("contactOcclusion behaves as ambientOcclusion({radius: 0.2, ...authored})", () => {
     const defaults = createRootPostPipeline(
       snapshotWith({ effect: "contact-occlusion" }),

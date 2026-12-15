@@ -3357,6 +3357,12 @@ export class WebGPUDevice implements RenderDevice {
     // shader and post paths must all use the same encoding first.
     this.#depthConvention = negotiateDepthConvention({ mode: options.depthMode, allowFallback: options.allowDepthFallback }, { clipRange: "zero-to-one", reversed: true, logarithmic: false });
     const supportsNativeRenderPipeline = hasNativeRenderPipeline(device);
+    // Groups 0 and 1 hold material and frame data. Group 2 samples opaque
+    // depth. The resolve uses two colour textures, two samplers and a uniform.
+    const weightedBindings = supportsNativeRenderPipeline && !!device.createBindGroupLayout && !!device.createPipelineLayout
+      && (device.limits?.maxBindGroups ?? 4) >= 3 && (device.limits?.maxBindingsPerBindGroup ?? 1000) >= 5
+      && (device.limits?.maxUniformBuffersPerShaderStage ?? 12) >= 3
+      && (device.limits?.maxSampledTexturesPerShaderStage ?? 16) >= 2 && (device.limits?.maxSamplersPerShaderStage ?? 16) >= 2;
     const supportsNativeTextureReadback = hasNativeTextureReadback(device);
     const supportsCanvasSurface = supportsNativeRenderPipeline && canvasContext !== null;
     this.info = {
@@ -3383,6 +3389,7 @@ export class WebGPUDevice implements RenderDevice {
         // and deferred passes. Multisampled targets still reject `depth: "texture"`.
         ...(supportsNativeRenderPipeline ? ["depth-textures" as const, "float-blending" as const] : []),
         ...(supportsNativeRenderPipeline ? ["native-render-pipeline" as const] : []),
+        ...(weightedBindings ? ["weighted-transparency-bindings" as const] : []),
         ...(hasNativeSampledTextureBinding(device) ? ["native-sampled-textures" as const] : []),
         ...(supportsNativeTextureReadback ? ["native-texture-readback" as const] : []),
         ...(supportsCanvasSurface ? ["canvas-surface" as const] : [])

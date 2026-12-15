@@ -1120,7 +1120,7 @@ export const POST_EFFECT_COMMON_FIELDS: readonly string[] = [
 export const POST_EFFECT_FIELDS: Readonly<Record<string, readonly string[]>> = {
   bloom: ["threshold", "knee", "scatter", "color", "clampLuminance"],
   "indirect-light": ["mode", "radius", "depthCutoff", "diffuseColor", "probeColor"],
-  "ambient-occlusion": ["mode", "thickness", "distanceExponent", "normalSource", "output", "samples", "noiseSeed", "minDistance", "maxDistance", "directions", "steps",  "bias", "depthCutoff", "radius", "intensity", "falloff", "multiBounce"],
+  "ambient-occlusion": ["mode", "thickness", "distanceExponent", "normalSource", "output", "samples", "noiseSeed", "minDistance", "maxDistance", "directions", "steps", "bias", "depthCutoff", "radius", "intensity", "falloff", "multiBounce"],
   "contact-occlusion": ["radius", "intensity", "falloff", "multiBounce"],
   "color-grade": ["exposure", "temperature", "tint", "contrast", "saturation", "vibrance",
     "lift", "gamma", "gain", "shadows", "midtones", "highlights", "lut", "lutIntensity"],

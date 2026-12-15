@@ -810,6 +810,8 @@ export type RenderDeviceCapability =
   | "hdr-render-targets"
   /** Blending into floating-point color attachments is available. */
   | "float-blending"
+  /** WebGPU has the forward depth group and two-input resolve layout. */
+  | "weighted-transparency-bindings"
   | "float-readback"
   | "depth-render-targets"
   | "depth-textures"

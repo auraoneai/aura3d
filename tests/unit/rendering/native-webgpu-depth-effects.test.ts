@@ -267,7 +267,7 @@ describe("WebGPU depth stage routing", () => {
   });
 });
 
-async function deviceFixture(sampleCount: 1 | 4, cameraGuide = true) {
+async function deviceFixture(sampleCount: 1 | 4, cameraGuide = true, depth: true | "texture" = true) {
   const passes: string[] = [];
   const views: { label: string; descriptor?: unknown }[] = [];
   const groups: { label: string; bindings: number[] }[] = [];
@@ -303,7 +303,7 @@ async function deviceFixture(sampleCount: 1 | 4, cameraGuide = true) {
     pushErrorScope() {}, popErrorScope: () => Promise.resolve(null), destroy: vi.fn()
   };
   const device = await WebGPUDevice.create({ adapter: { requestDevice: async () => native as unknown as WebGPUDeviceLike } });
-  const source = device.createRenderTarget({ width: 16, height: 8, format: "rgba16f", depth: true, sampleCount, label: "forward" });
+  const source = device.createRenderTarget({ width: 16, height: 8, format: "rgba16f", depth, sampleCount, label: "forward" });
   const outputTarget = device.createRenderTarget({ width: 16, height: 8, format: "rgba8", depth: false, label: "output" });
   return { device, source, outputTarget, passes, views, groups, modules, resolveHistory };
 }
@@ -367,7 +367,7 @@ describe("WebGPU device depth stages", () => {
   });
 
   it("binds reproject guides before S5 and sharpens display-size history after it", async () => {
-    const f = await deviceFixture(1, false);
+    const f = await deviceFixture(1, false, "texture");
     setRendererQrFlags(createTrustedQrFlags({ A3D_QR_POST: true }), f.device);
     const owner = new TemporalHistory(), scopeId = {}, cam = camera();
     const post = new RendererPostprocessPipeline({ device: f.device, width: 16, height: 8 } as unknown as RendererHost);
