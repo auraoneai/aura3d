@@ -2990,12 +2990,12 @@
       },
       "source": {
         "path": "apps/showcase-dot-dash-3d/src/main.ts",
-        "sha256": "acd9d258753f5c05764c03a85c8b6715693871807963b1260c6ff8a16e08b6b0"
+        "sha256": "09b3f0b92a724742419796275bfc32e4761d0c59927ef9cac8e0c97c56d6151d"
       },
       "sourceDependencies": [
         {
           "path": "apps/showcase-dot-dash-3d/src/game/world.ts",
-          "sha256": "42b4fc07b6426a312e9dab7480e8c647b614f708094353bd0608551fa8991226"
+          "sha256": "1b960fcc6c3d4f0dfeac9a0a03914b5ed9ee2a7bb4f153606e4ad641b6768642"
         },
         {
           "path": "apps/showcase-dot-dash-3d/src/game/camera.ts",
@@ -4749,7 +4749,7 @@
       "sourceDependencies": [
         {
           "path": "examples/roadster-hours-port/world.ts",
-          "sha256": "02339f78c140e0030e7b56d40ac28cb09a158f6edb5ddccd1c765639fc7b4eba"
+          "sha256": "7e6498095aebf7fc83fa8ab79a2ac1ffbab6b75ce8695b80bd7925a73a95c0ec"
         },
         {
           "path": "examples/roadster-hours-port/camera.ts",
@@ -4873,7 +4873,7 @@
         },
         {
           "path": "examples/roadster-hours-port/world.ts",
-          "sha256": "02339f78c140e0030e7b56d40ac28cb09a158f6edb5ddccd1c765639fc7b4eba"
+          "sha256": "7e6498095aebf7fc83fa8ab79a2ac1ffbab6b75ce8695b80bd7925a73a95c0ec"
         },
         {
           "path": "examples/roadster-hours-port/camera.ts",
@@ -5185,11 +5185,11 @@
         },
         {
           "path": "examples/saiyan-snake-way-port/main.ts",
-          "sha256": "48b876c00dc4c9f4e58ee14fde2833098919166572451d836f512ab9175a184d"
+          "sha256": "f4744513fc30d84537d01e5045a59030415d8c3e870ecc300355a904545177ee"
         },
         {
           "path": "examples/saiyan-snake-way-port/world.ts",
-          "sha256": "8439dcebbec4b835dbc96eb831ae2dec74389d2f4f09182b916544b5e2451938"
+          "sha256": "2ab3547fc5322e18202e155aafead595a7686db82a461da28e5160aab220a5d8"
         },
         {
           "path": "examples/saiyan-snake-way-port/sim.ts",
@@ -5817,7 +5817,7 @@
       },
       "source": {
         "path": "examples/saiyan-snake-way-port/main.ts",
-        "sha256": "48b876c00dc4c9f4e58ee14fde2833098919166572451d836f512ab9175a184d"
+        "sha256": "f4744513fc30d84537d01e5045a59030415d8c3e870ecc300355a904545177ee"
       },
       "sourceDependencies": [
         {
@@ -5826,7 +5826,7 @@
         },
         {
           "path": "examples/saiyan-snake-way-port/world.ts",
-          "sha256": "8439dcebbec4b835dbc96eb831ae2dec74389d2f4f09182b916544b5e2451938"
+          "sha256": "2ab3547fc5322e18202e155aafead595a7686db82a461da28e5160aab220a5d8"
         },
         {
           "path": "examples/saiyan-snake-way-port/sim.ts",
