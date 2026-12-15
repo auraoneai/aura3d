@@ -1452,7 +1452,7 @@
         },
         {
           "path": "packages/engine/src/agent-api/app/createAuraAppCore.ts",
-          "sha256": "e2553e48eba4f6ce55fa2aa589ee39f7978cfef622d684fec661cfee6f439c14"
+          "sha256": "f612fb0c2a91b6e744912d7215b89f44f022b125b84485e2311244df5933a1a0"
         },
         {
           "path": "packages/engine/src/agent-api/app/runtimeNodes.ts",
