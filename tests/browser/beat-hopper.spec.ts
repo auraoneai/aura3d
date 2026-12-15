@@ -67,6 +67,29 @@ test.describe("beat-hopper", () => {
     await server.close();
   });
 
+  test("host disposal retires the live game loop even after a visibility change", async ({ page }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    await page.goto(`${server.origin}${ROUTE}?autoplay=1`, { waitUntil: "domcontentloaded" });
+    await page.waitForFunction(() => (window as unknown as Win).__AURA_BEAT_HOPPER__?.ready());
+    const ready = await page.evaluate(async () => {
+      const hooks = (window as unknown as Win).__AURA_BEAT_HOPPER__;
+      const registry = (window as unknown as {
+        __AURA3D_LIVE_APPS__: { all(): { pause(): void; disposeAsync(): Promise<void> }[] };
+      }).__AURA3D_LIVE_APPS__;
+      const [app] = registry.all();
+      if (!app) throw new Error("Beat Hopper has no live app");
+      app.pause();
+      await app.disposeAsync();
+      document.dispatchEvent(new Event("visibilitychange"));
+      document.getElementById("toggle-motion")?.dispatchEvent(new Event("change"));
+      await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+      return hooks.ready();
+    });
+    expect(errors).toEqual([]);
+    expect(ready).toBe(false);
+  });
+
   test("boots on WebGL2, hops and ducks on the 132 BPM grid, bursts on 3 misses, and replays deterministically", async ({ page }) => {
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));

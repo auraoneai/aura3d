@@ -51,6 +51,7 @@ const presenter = createBeatPresenter(() => shownOf(sim, rig.cur));
 let app: AuraApp | undefined;
 let runtime: WorldRuntime | undefined;
 let ready = false;
+let disposed = false;
 let steps = 0;
 // Align CSS tokens with `HUD_THEMES["arcade-neon"]`.
 for (const [k, v] of Object.entries(HUD_THEMES["arcade-neon"])) {
@@ -279,7 +280,7 @@ const computeMaxPixelRatio = (): number => {
 let pixelRatio = computeMaxPixelRatio();
 let qualityCappedToOne = false;
 const syncViewportPixelRatio = (): void => {
-  if (qualityCappedToOne) return;
+  if (disposed || qualityCappedToOne) return;
   const next = computeMaxPixelRatio();
   if (Math.abs(next - pixelRatio) > 0.01) {
     pixelRatio = next;
@@ -334,10 +335,21 @@ async function boot(): Promise<void> {
     ...(lab.worker ? { worker: lab.worker } : {}),
     scene: world.scene
   });
+  // Host disposal can happen while the game still owns a scheduled frame or is warming up.
+  app.onRenderTermination?.(({ state }) => {
+    if (state !== "disposed") return;
+    disposed = true;
+    ready = false;
+    loop.stop();
+    runtime = undefined;
+    qa.uninstall();
+    sound.dispose();
+  });
   // 5.8.0 `app.loading`: the bar follows the scene model loads while `app.ready()` is pending.
   const stopFollowingModels = followAppLoading(loading, app.loading, 0.1, 0.5);
   await loading.track(app.ready(), 1);
   stopFollowingModels();
+  if (disposed) return;
   loading.set(0.5);
   runtime = world.bind(app);
   hud = new Hud(hudElements(document));
@@ -349,6 +361,7 @@ async function boot(): Promise<void> {
   } catch (error) {
     qa.reportError(error);
   }
+  if (disposed) return;
   runtime.warm(false);
   ready = true;
   loading.done();
@@ -562,6 +575,7 @@ function setPaused(on: boolean): void {
   loop.resetAccumulator();
 }
 document.addEventListener("visibilitychange", () => {
+  if (disposed) return;
   if (isDocumentHidden()) {
     loop.stop();
     dropInput();

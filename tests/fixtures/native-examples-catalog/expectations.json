@@ -374,7 +374,7 @@
         },
         {
           "path": "packages/engine/src/public/index.ts",
-          "sha256": "689e26db67c783e18d00e756ea54138020f16fa918fdd597ad09d0ce453a9b9e"
+          "sha256": "1ce157b9f8d011ca950ba64bc4bc2ef5b0ea4c954985b5c3e5e18b20b7e96340"
         },
         {
           "path": "packages/input/src/index.ts",
@@ -1452,7 +1452,7 @@
         },
         {
           "path": "packages/engine/src/agent-api/app/createAuraAppCore.ts",
-          "sha256": "c3bdc70f7eaf7b6270c2c28d9d123e8b1a312408de25ec6d3178bdfbd4b36553"
+          "sha256": "cd602c50a43b4734a7405929882e7f833c835be13f07f426e928f4b365fe91f8"
         },
         {
           "path": "packages/engine/src/agent-api/app/runtimeNodes.ts",
@@ -1500,7 +1500,7 @@
         },
         {
           "path": "packages/engine/src/agent-api/compiler/renderer.ts",
-          "sha256": "6a29888d2c7b0f75b401c2b5a22b2bafdc7ccbbfd5596ee25167fbcfcb14b15d"
+          "sha256": "1d8e748c2f2d574d4e4f518bad60a71cc9727d5aa3208b85979d787ed463e667"
         },
         {
           "path": "packages/engine/src/agent-api/compiler/compileScene.ts",
@@ -6933,7 +6933,7 @@
       },
       "source": {
         "path": "apps/showcase-beat-hopper/src/main.ts",
-        "sha256": "f8dc902840de883d5b99ba54de1d30ab4cec4d6194496d9198fdcf78c0b9390a"
+        "sha256": "656dd0590019e804909fab832fda77d07b3de2341e5a48e65e1696dc335349f2"
       },
       "sourceDependencies": [
         {
