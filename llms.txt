@@ -1,12 +1,12 @@
 # Aura3D
 
-> Aura3D 5.9.1: the complete TypeScript engine for browser games and 3D apps. You write a typed, declarative scene with `@aura3d/engine`; the `@aura3d/cli` toolchain handles typed assets, AI generation, checks and deploy gates. Built for AI coding agents. Site: https://aura3d.auraone.ai · Publisher: AuraOne, Inc. (San Francisco, CA) · Editorial standards: https://aura3d.auraone.ai/docs/#editorial-transparency · Contact: support@auraone.ai
+> Aura3D 5.9.1 builds browser games and 3D apps with TypeScript. Use `@aura3d/engine` for scenes and `@aura3d/cli` for assets and deployment. AuraOne, Inc. · https://aura3d.auraone.ai · https://aura3d.auraone.ai/docs/#editorial-transparency · support@auraone.ai
 
 Install: `npx create-aura3d@latest my-scene` or `npm i -E @aura3d/engine@5.9.1` (MIT, free).
 
 ## Aura3D vs three.js
 
-three.js is a rendering library; Aura3D is the complete engine. Built in: WebGPU with WebGL2 fallback on one scene, `looks.preset` lighting, typed hashed GLBs (`model(assets.x)`), AI models and motion (`assets generate`, `animation generate`), `assets convert`, a game kit (`createGame`, Rapier, touch, audio, `?autoplay=1`), worker rendering, `check-deploy`. 6.0 turns AO, contact-hardening shadows, SSR, glass, bloom and grade on by default (one-key opt-outs). A lit, framed product is 10 lines vs 38. Porting: `aura3d migrate three`. https://aura3d.auraone.ai/docs/aura3d-vs-threejs
+Aura3D includes WebGPU, WebGL2 fallback, typed GLBs, lights, animation, game controls and deployment checks. To port a scene run `aura3d migrate three`. https://aura3d.auraone.ai/docs/aura3d-vs-threejs
 
 ## Explore Aura3D
 
@@ -201,7 +201,7 @@ npm run build && npx @aura3d/cli@latest check-deploy --dist dist
 Other templates: `product-viewer` (default), `cinematic-scene`, `racing-starter`, `falling-blocks-starter`, `fighting-game`, `character-controller`, `arena-shooter`.
 GPU-verified starter scenes to adapt: `starter-product`, `starter-outdoor`, `starter-interior`, `starter-game`, `starter-presentation`.
 
-Read next, in this order: `docs/agents/README.md` (index), `docs/agents/agent-quickstart.md` (first scene), `docs/agents/recipes.md` (copy-and-adapt scenes; recipe 18 is a game shell), `docs/agents/claims-and-boundaries.md` (what you may claim). Building a game: read `docs/agents/new-game-checklist.md` and `docs/agents/lessons-learned.md` first, then run `node tools/game-checks/run.mjs <game-slug>`.
+Read `docs/agents/README.md`, `docs/agents/agent-quickstart.md`, `docs/agents/recipes.md` and `docs/agents/claims-and-boundaries.md`. For games start with `docs/agents/new-game-checklist.md` and `docs/agents/lessons-learned.md`, then run `node tools/game-checks/run.mjs <game-slug>`.
 
 ## Hello world
 
@@ -287,7 +287,10 @@ Use every feature freely; every claim ships with a judged capture.
 
 - Full guide and page map: https://aura3d.auraone.ai/llms-full.txt
 - Docs hub (every guide, agent setup and prompt recipes): https://aura3d.auraone.ai/docs/
-- Core docs: https://aura3d.auraone.ai/docs/agent-quickstart, https://aura3d.auraone.ai/docs/api, https://aura3d.auraone.ai/docs/assets, https://aura3d.auraone.ai/docs/templates, https://aura3d.auraone.ai/docs/deployment, https://aura3d.auraone.ai/docs/claims, https://aura3d.auraone.ai/docs/evidence
-- Comparisons & migration: https://aura3d.auraone.ai/docs/aura3d-vs-threejs, https://aura3d.auraone.ai/docs/choose-a-browser-game-engine, https://aura3d.auraone.ai/docs/migrate-from-threejs, https://aura3d.auraone.ai/docs/webgpu-vs-webgl2, https://aura3d.auraone.ai/docs/migration/4-to-5, docs/migration/5-to-6.md
-- Showcase (36 playable games; `?autoplay=1` plays itself): https://aura3d.auraone.ai/apps/showcase-index/
+- Core docs: https://aura3d.auraone.ai/docs/api, https://aura3d.auraone.ai/docs/assets, https://aura3d.auraone.ai/docs/templates, https://aura3d.auraone.ai/docs/deployment, https://aura3d.auraone.ai/docs/claims, https://aura3d.auraone.ai/docs/evidence
+- Comparisons & migration: https://aura3d.auraone.ai/docs/choose-a-browser-game-engine, https://aura3d.auraone.ai/docs/migrate-from-threejs, https://aura3d.auraone.ai/docs/webgpu-vs-webgl2, https://aura3d.auraone.ai/docs/migration/4-to-5, docs/migration/5-to-6.md
+- Use `?autoplay=1` to watch a game.
+- https://aura3d.auraone.ai/docs/agent-rules · https://aura3d.auraone.ai/docs/claude · https://aura3d.auraone.ai/docs/cursor · https://aura3d.auraone.ai/docs/prompt-recipes · https://aura3d.auraone.ai/docs/build-a-browser-game-with-ai
+- https://aura3d.auraone.ai/docs/ai-3d-model-generation-workflow · https://aura3d.auraone.ai/docs/gltf-glb-asset-pipeline · https://aura3d.auraone.ai/docs/3d-product-viewer-ecommerce · https://aura3d.auraone.ai/docs/procedural-3d-modeling-typescript
+- https://aura3d.auraone.ai/docs/browser-3d-physics-rapier · https://aura3d.auraone.ai/docs/browser-3d-character-animation · https://aura3d.auraone.ai/docs/browser-3d-game-architecture · https://aura3d.auraone.ai/docs/react-3d-without-threejs · https://aura3d.auraone.ai/docs/webgpu-worker-performance
 - Last updated: 2026-12-14
