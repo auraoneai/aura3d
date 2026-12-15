@@ -4,7 +4,7 @@
 // createDevice(job) -> {identity, options, dispose}. The options include the
 // installed engine, attachment readers, and device-side delayed timer queries.
 // Keep the comparator dependency outside every Aura graph.
-export function browserLauncher({ startBrowser, origins }) {
+export function browserLauncher({ startBrowser, origins, readPresentation }) {
   const site = Object.fromEntries(["aura", "three"].map((arm) => [arm, new URL(origins[arm])]));
   if (site.aura.origin === site.three.origin) throw new Error("isolated benchmark origins required");
   return async (job) => {
@@ -40,6 +40,16 @@ export function browserLauncher({ startBrowser, origins }) {
         if (errors.length) throw new Error(errors.join("\n"));
         if (new URL(page.url()).origin !== origin.origin) throw new Error("unexpected arm origin");
       };
+      if (job.mode === "visual" && job.id === "B10" && job.mobilePass === "lit") {
+        if (typeof readPresentation !== "function") throw new Error("B10 requires compositor presentation timestamps");
+        const read = presentationReader(request => readPresentation({ job, page, ...request }));
+        await page.exposeBinding("__auraReadPresentation", ({ frame }, request) => {
+          if (frame !== page.mainFrame() || new URL(frame.url()).origin !== origin.origin) {
+            throw new Error("unexpected presentation source");
+          }
+          return read(request);
+        });
+      }
       const setup = async () => {
         const response = await page.goto(origin.href);
         if (!response?.ok()) throw new Error("failed to load isolated arm");
@@ -48,6 +58,14 @@ export function browserLauncher({ startBrowser, origins }) {
           const { mountArm } = await import("./matched-arm.mjs");
           const { createDevice } = await import("./device.mjs");
           const device = globalThis.matchedDevice = await createDevice(spec);
+          if (spec.mode === "visual" && spec.id === "B10" && spec.mobilePass === "lit") {
+            device.options.readMobilePresentation = async ({ frame }) => {
+              const event = await globalThis.__auraReadPresentation({
+                index: frame.index, timeOrigin: performance.timeOrigin, input: frame.input
+              });
+              return { ...event, frame };
+            };
+          }
           globalThis.matchedScene = await mountArm(spec, device.options);
           return device.identity;
         }, job);
@@ -118,5 +136,27 @@ export function browserLauncher({ startBrowser, origins }) {
       await dispose();
       throw error;
     }
+  };
+}
+
+// A remote device worker correlates submitted frames with compositor timestamps.
+// Never substitute requestAnimationFrame, GPU completion or screenshot latency.
+export function presentationReader(read) {
+  let next = 0, origin, previous = 0, pending = false;
+  return async ({ index, timeOrigin, input }) => {
+    if (pending || index !== next || !Number.isFinite(timeOrigin) || timeOrigin <= 0 ||
+        (origin !== undefined && origin !== timeOrigin)) throw new Error("out-of-order B10 request");
+    pending = true;
+    try {
+      const event = await read({ index, timeOrigin, input });
+      if (event?.index !== index || event.timeOrigin !== timeOrigin ||
+          !Number.isFinite(event.presentedMs) || event.presentedMs <= previous) {
+        throw new Error("stale B10 compositor timestamp");
+      }
+      next++;
+      previous = event.presentedMs;
+      origin = timeOrigin;
+      return { timeOrigin, presentedMs: previous, inputMs: event.inputMs };
+    } finally { pending = false; }
   };
 }
