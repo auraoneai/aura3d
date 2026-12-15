@@ -2330,9 +2330,10 @@ export class ForwardPass extends BaseRenderPass {
     // GU47 E-D: a `material.custom` vertex shader that reads `instanceMatrix` / `instanceColor` draws every instance in
     // one call from the same per-instance attribute buffer the generated path uses (no split, no per-instance expansion).
     const authorInstancing = item.instanceTransforms !== undefined && !generated && supportsAuthorInstancing(shader);
+    const activeAttributes = shader.reflection.attributes;
     const namedInstancing = item.instanceTransforms !== undefined && !generated && !authorInstancing
       && baseMaterial instanceof PortableShaderMaterial
-      && item.instanceAttributes?.some(field => shader.reflection.attributes.has(field.shaderName));
+      && item.instanceAttributes?.some(field => activeAttributes.has(field.shaderName));
     // Phase 6: generated programs only know attribute-matrix instancing — the
     // uniform fallback (`u_instanceMatrices[64]`) exists only in the frozen
     // legacy library, so the >64 split and no-support expansion never apply
