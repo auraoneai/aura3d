@@ -255,7 +255,7 @@ describe("compiled graph compute bindings", () => {
     const native = f.owner.getNativeTexture(texture);
     const spec = { wgsl: "@compute @workgroup_size(1) fn main() {}",
       bindings: [{ binding: 0, type: "storage-texture", viewDimension: dimension }] } satisfies ComputePipelineSpec;
-    expect(() => f.ctx.createPipeline({ ...spec, bindings: [{ ...spec.bindings[0]!, viewDimension: "cube" }] })).toThrow(/cube storage/);
+    expect(() => f.ctx.createPipeline({ ...spec, bindings: [{ ...spec.bindings[0]!, viewDimension: "cube" as const }] })).toThrow(/cube storage/);
     const pipeline = f.ctx.createPipeline(spec);
     const run = () => f.ctx.dispatch({ pipeline, bindings: { 0: texture }, workgroups: [1] });
     Object.assign(native, { dimension: dimension === "3d" ? "2d" : "3d" });

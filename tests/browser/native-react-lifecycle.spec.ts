@@ -307,7 +307,7 @@ for (const kind of ["Buffer", "Texture", "Program", "Shader", "VertexArray", "Fr
     const handle = create.apply(this, args);
     if (handle) {
       if (!glLedger.has(this)) glLedger.set(this, new Map());
-      glLedger.get(this).set(handle, kind);
+      glLedger.get(this).set(handle, { kind, stack: new Error().stack?.split("\\n").slice(2, 8) });
       glObjectsCreated++;
     }
     return handle;
@@ -381,8 +381,12 @@ const harness = window.__auraReactTest = {
     contextAcquisitions, glObjectsCreated, liveGlObjects: liveGlObjects(),
     glContexts: [...glLedger].map(([gl, handles]) => {
       const objects = {};
-      for (const kind of handles.values()) objects[kind] = (objects[kind] || 0) + 1;
-      return { lost: gl.isContextLost(), objects };
+      const stacks = {};
+      for (const { kind, stack } of handles.values()) {
+        objects[kind] = (objects[kind] || 0) + 1;
+        stacks[kind] ??= stack;
+      }
+      return { lost: gl.isContextLost(), objects, stacks };
     }),
     retiredCount: harness.retiredCount, pendingRetirements: harness.pendingRetirements,
     retirementFailures: [...harness.retirementFailures],
