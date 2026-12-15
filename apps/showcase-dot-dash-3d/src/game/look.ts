@@ -318,7 +318,8 @@ export const ARCADE = {
   key: { position: [4, 30, 9] as const, color: "#ffffff", intensity: 1.4, shadowSoftness: 1.5 },
   ibl: 0.3,
   /** 6.0 uplift: the neon walls, pellets and actors carry a full halo (was 0.56 / 0.74 / 0.46, a faint rim). */
-  bloom: { intensity: 1.2, threshold: 0.4, radius: 0.72 },
+  /** 6.0 pass 2: threshold 0.4 -> 0.32 (the deck is black, so only the light sources reach it) and a tighter radius. */
+  bloom: { intensity: 1.2, threshold: 0.32, radius: 0.6 },
   /** 6.0 uplift: GTAO and contact shadows ground the relic sentries, courier and perimeter racks on the black deck. */
   ao: { intensity: 1.6, radius: 0.9, falloff: 0.8 },
   contactShadows: { intensity: 1, length: 0.6, thickness: 0.25 },

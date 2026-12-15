@@ -156,7 +156,7 @@
       {
         "name": "maze neon outline",
         "node": "maze neon",
-        "emissiveIntensity": 1.72,
+        "emissiveIntensity": 2.8,
         "practical": true
       },
       {
