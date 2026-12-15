@@ -166,6 +166,7 @@ export async function connectDevice(job, graph, canvas, probe) {
         if (context[variant] !== job[variant]) throw new Error("incorrect fixture pass: " + variant);
         record[variant] = context[variant];
       }
+      if (id === "B05" && job.waterIsolation === "full") record.waterObservation = context.readWater(context.frame);
       return { ...record, ...planes, display, timing: { frameMs: elapsed, taskMs, compileMs,
         heapBytes, gpuBytes, transferBytes, gpuMs, gpuValid: true, timer: timer.timer } };
     },

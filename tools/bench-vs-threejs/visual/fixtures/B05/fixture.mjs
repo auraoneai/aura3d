@@ -1,4 +1,6 @@
 export { measureWaterEffects, assertWaterSequence } from "./effects.mjs";
+import { opticalPass, opticalScene, calibrationCamera } from "./probes.mjs";
+export { produceWaterRecord } from "./probes.mjs";
 import { staff, readStaff } from "./waterline.mjs";
 import { box, camera, loaders, measure, relativeError, requireSamples, shot, sunPosition } from "../B03/world.mjs";
 
@@ -37,6 +39,7 @@ export function attenuation(distance) {
 
 export function sampleFrame(index, options = {}) {
   const state = shot(index, options);
+  if (opticalPass(options.waterIsolation)) return { ...state, camera: calibrationCamera(), transforms: {}, sun: [0,100,8] };
   const { progress: u, time: t } = state;
   const eye = [state.cutOffset, 2 - 3 * u, 6 - 4 * u];
   // Integrate current continuously at reversal. Changing the sign of t here
@@ -55,6 +58,7 @@ export function sampleFrame(index, options = {}) {
 }
 
 export function buildScene(options = {}) {
+  if (opticalPass(options.waterIsolation)) return opticalScene(fixture, options.waterIsolation);
   const initial = sampleFrame(0, options).transforms;
   const poolEnabled = options.recipe !== "isolation";
   const nodes = [

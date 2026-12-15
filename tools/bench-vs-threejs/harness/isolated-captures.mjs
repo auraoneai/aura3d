@@ -1,9 +1,11 @@
+import { calibrationCamera, opticalPass } from "../visual/fixtures/B05/probes.mjs";
+
 // These controls run in separate visual sessions. They never enter the timing sample.
 const controls = {
   B01: ["coatPass", "primary", "alternate"],
   B02: ["absorptionPass", "primary", "clear"],
   B03: ["roomPass", "direct", "reflection"],
-  B05: ["waterIsolation", "full", "no-shore", "no-caustics"],
+  B05: ["waterIsolation", "full", "no-shore", "no-caustics", "optical-clear", "optical-absorbing"],
   B06: ["b06ShadowPass", "lit", "no-casters"],
   B08: ["revealEdge", false, true],
   B10: ["mobilePass", "lit", "unshadowed"]
@@ -24,8 +26,9 @@ export function checkPair(job, frames, index, width, height) {
   const camera = JSON.stringify(frames[0].camera);
   if (!camera || !frames[0].camera) throw new Error("missing control camera");
   for (const [i, f] of frames.entries()) {
+    const expectedCamera = job.id === "B05" && opticalPass(values[i]) ? JSON.stringify(calibrationCamera()) : camera;
     if (f.frame !== index || f.timeUs !== Math.round(index * 1e6 / 60) ||
-        JSON.stringify(f.camera) !== camera || f[key] !== values[i] ||
+        JSON.stringify(f.camera) !== expectedCamera || f[key] !== values[i] ||
         !(f.ids instanceof Uint32Array) || f.ids.length !== width * height ||
         !(f.radiance instanceof Float32Array) || f.radiance.length !== 3 * width * height ||
         !(f.display instanceof Uint8Array) || !f.display.length) throw new Error("misaligned " + job.id + " control");
@@ -71,10 +74,12 @@ export async function composeCapture(job, frames, index, width, height) {
     }
     case "B05": {
       const fixture = await import("../visual/fixtures/B05/fixture.mjs");
-      const state = fixture.sampleFrame(index, options);
-      const { ids, ...measurement } = fixture.measureWaterEffects(state, ...inputs);
+      const resized = options.loop === "reset" && index >= 180;
+      const state = fixture.sampleFrame(index, { ...options, width: resized ? height : width, height: resized ? width : height });
+      const { ids, ...measurement } = fixture.measureWaterEffects(state, ...inputs.slice(0, 3));
       const edge = fixture.measureWaterline(state, { ...inputs[0], origin: "top-left" });
-      return { ...first, ids, isolation: { ...measurement, ...edge } };
+      const water = fixture.produceWaterRecord(state, first.waterObservation, inputs[3], inputs[4]);
+      return { ...first, ids, water, isolation: { ...measurement, ...edge } };
     }
     case "B06": {
       const { measureShadowPair } = await import("../visual/fixtures/B06/fixture.mjs");

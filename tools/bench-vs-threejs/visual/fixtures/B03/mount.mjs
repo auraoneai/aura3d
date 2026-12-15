@@ -1,6 +1,7 @@
 // Benchmark-only adapters. No runtime dependency on the comparison renderer.
 // Both arms receive the same authored positions, asset bytes and shot clock.
 import { applyWaterOptics } from "../B05/optics.mjs";
+import { readMountedWater } from "../B05/probes.mjs";
 import { heightAt } from "../B05/fixture.mjs";
 
 async function verifiedBytes(asset, options) {
@@ -95,7 +96,7 @@ async function mountAura(data, first, options, files, objectIds) {
       const needsHandle = source.dynamic || options.captureMasks || options.requestTargets;
       scene.add(needsHandle ? node.runtime({ id: name }) : node);
     }
-    let river;
+    let river, ocean;
     for (const body of data.water ?? []) {
       const [x0,z0,x1,z1] = body.bounds;
       const surface = A.world.water({
@@ -103,8 +104,13 @@ async function mountAura(data, first, options, files, objectIds) {
         shape: { kind: "polygon", points: [[x0,z0],[x1,z0],[x1,z1],[x0,z1]] },
         refraction: true, reflection: "ibl", underwater: true, caustics: data.waterIsolation !== "no-caustics",
         foam: { shoreDepth: data.waterIsolation === "no-shore" ? 0 : 0.18, crest: 0.78 },
+        ...(data.calibration ? {
+          caustics: false, scatterColor: "#000000", refractionStrength: 0, reflectionScale: 0,
+          normalScale: 0, foam: { shoreDepth: 0, crest: 2 }, underwater: false
+        } : {}),
         ...(body.kind === "river" ? { normalSpeed: 0.6, flowDirectionDeg: 90 } : {})
       });
+      if (body.kind === "ocean") ocean = surface.handle;
       if (body.kind === "river") river = surface.toJSON().options;
       scene.add(surface.toJSON());
     }
@@ -112,14 +118,16 @@ async function mountAura(data, first, options, files, objectIds) {
       scene, autoStart: false, resize: false, pixelRatio: 1,
       renderer: { backend: options.backend ?? "webgl2", allowFallback: false },
       qualityRebuild: { flags: { A3D_QR_WORLD_WATER: !!data.water, A3D_QR_WORLD_WIND: !!data.windMps } },
-      ...(first.recipe === "default" ? {} : {
+      ...(first.recipe === "default" && !data.calibration ? {} : {
         effects: false, output: { toneMapping: "neutral", neutralCurve: "khronos", exposure: 1, dither: false }
       })
     });
     await app.readyStrict({ stage: "first-frame" });
     const animated = data.nodes.filter(n => n.dynamic).map(n => [n.name, app.nodes.require(n.name)]);
     return {
-      inputs: { app, scene, camera: app.camera, ...maskDiagnostics(data, objectIds) }, dispose,
+      inputs: { app, scene, camera: app.camera, ...maskDiagnostics(data, objectIds),
+        ...(data.waterIsolation === "full" && { readWater: state => readMountedWater({ app, camera: app.camera, ocean }, state) })
+      }, dispose,
       render(state) {
         if (state.resize) { canvas.width = state.width; canvas.height = state.height; }
         app.camera.setPose(state.camera, { cut: state.historyReset });
@@ -158,6 +166,7 @@ function comparatorWater(T, body, scene, clock) {
   geometry.translate((x0+x1)/2, body.height, (z0+z1)/2);
   const material = new T.MeshPhysicalMaterial({
     color: "#b2eceb", transmission: 0.95, roughness: 0.12, ior: 1.333, side: T.DoubleSide,
+    ...(scene.calibration && { color: "#ffffff", transmission: 1, roughness: 0 }),
     thickness: 1, attenuationDistance: 1, attenuationColor: new T.Color().setRGB(...scene.absorption.map(k => Math.exp(-k)))
   });
   if (body.kind === "ocean") applyWaterOptics(material, scene, clock, "surface");
@@ -296,7 +305,9 @@ async function mountComparator(data, first, options, files, objectIds) {
     const waters = (data.water ?? []).map(body => comparatorWater(T, body, data, clock));
     for (const entry of waters) scene.add(entry.mesh);
     return {
-      inputs: { scene, renderer, camera, ...maskDiagnostics(data, objectIds) }, dispose,
+      inputs: { scene, renderer, camera, ...maskDiagnostics(data, objectIds),
+        ...(data.waterIsolation === "full" && { readWater: state => readMountedWater({ scene, camera }, state) })
+      }, dispose,
       render(state) {
         if (state.resize) {
           renderer.setSize(state.width, state.height, false);

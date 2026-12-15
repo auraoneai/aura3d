@@ -94,7 +94,7 @@ export async function capturePlan({ candidate, plan, root, launch, partial = fal
                 overlays[key] = store(prefix + "." + key + ".png", raw.overlays[key]);
               }
               const control = { runId, index, variant: variants[i], overlays, camera: raw.camera,
-                mobileControl: raw.mobileControl, timeUs: raw.timeUs,
+                mobileControl: raw.mobileControl, waterObservation: raw.waterObservation, timeUs: raw.timeUs,
                 display: store(prefix + ".png", raw.display),
                 ids: store(prefix + ".ids", Buffer.from(raw.ids.buffer, raw.ids.byteOffset, raw.ids.byteLength)),
                 radiance: store(prefix + ".exr", encodeRadiance(raw.radiance, w, h)) };

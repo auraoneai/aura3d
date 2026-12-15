@@ -84,7 +84,7 @@ test("B05 mismatched cameras, variant swaps, stale frames, ID drift and invalid 
   }
 });
 
-test("B05 matched harness composes both differential masks and the independent waterline", async () => {
+test("B05 matched harness composes both differential masks and the independent waterline", async t => {
   const { composeCapture, captureVariants } = await import("../../../harness/isolated-captures.mjs");
   const { staffColumns } = await import("./waterline.mjs");
   const { heightAt } = await import("./fixture.mjs");
@@ -94,6 +94,16 @@ test("B05 matched harness composes both differential masks and the independent w
   const captures = captureVariants(job).map(({ waterIsolation }) => {
     const ids = new Uint32Array(width*height);
     const radiance = new Float32Array(3*width*height);
+    if (waterIsolation.startsWith("optical-")) {
+      const calibration = sampleFrame(90, { ...job, waterIsolation });
+      for (let p=0; p<ids.length; p++) {
+        const dry = p>=width*height*0.75;
+        ids[p] = dry ? 3 : p%width < width/2 ? 1 : 2;
+        const value = ids[p]===2 ? (waterIsolation==="optical-clear" ? 3 : 2) : 1;
+        radiance.fill(value,3*p,3*p+3);
+      }
+      return { waterIsolation, ids, radiance, frame: 90, timeUs: 1500000, camera: calibration.camera, display: Uint8Array.of(1) };
+    }
     for (const { col, at } of staffColumns(pose)) {
       for (let row=0; row<height; row++) {
         const [x,y,z] = at(row+0.5);
@@ -106,7 +116,46 @@ test("B05 matched harness composes both differential masks and the independent w
     if (waterIsolation !== "no-caustics") radiance[3] = 0.5;
     return { waterIsolation, ids, radiance, frame: 90, timeUs: 1500000, camera, display: Uint8Array.of(1) };
   });
+  captures[0].waterObservation = { index: 90, surfaceAtEye: 0.3, buoyPosition: pose.transforms.buoy.position };
   const measured = await composeCapture(job,captures,90,width,height);
+  assert.equal(measured.water.surfaceAtEye, 0.3);
+  assert.equal(measured.water.transmitted[0]/measured.water.incident[0], 0.5);
+  assert.deepEqual(measured.water.disabledPool, measured.water.poolControl);
+  // Replay from the stored ID and optical planes, without the live fixture.
+  const { verifyControls } = await import("../../validate.mjs");
+  const { encodeRadiance } = await import("../../capture.mjs");
+  const { default: sharp } = await import("sharp");
+  const { createHash } = await import("node:crypto");
+  const { mkdirSync, mkdtempSync, rmSync, writeFileSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const root = mkdtempSync(join(tmpdir(), "b05-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const hash = b => createHash("sha256").update(b).digest("hex");
+  const store = (path, bytes) => {
+    writeFileSync(join(root, path), bytes);
+    return { path, sha256: hash(bytes) };
+  };
+  const runId = "fixture";
+  mkdirSync(join(root, "batch", runId), { recursive: true });
+  const base = "batch/" + runId + "/90";
+  const png = await sharp({ create: { width, height, channels: 3, background: "#ffffff" } }).png().toBuffer();
+  const controls = captureVariants(job).map((variant, i) => {
+    const prefix = base + ".pass" + i;
+    const frame = captures[i];
+    return { variant, runId, index: 90, camera: frame.camera, timeUs: frame.timeUs, waterObservation: frame.waterObservation,
+      display: store(prefix + ".png", png), ids: store(prefix + ".ids", Buffer.from(frame.ids.buffer)),
+      radiance: store(prefix + ".exr", encodeRadiance(frame.radiance, width, height)) };
+  });
+  const record = { id: job.id, arm: job.arm, backend: job.backend, runId, frame: 90, timeUs: 1500000,
+    controls, isolation: measured.isolation, waterObservation: measured.waterObservation, water: measured.water,
+    cameraSha256: hash(JSON.stringify(camera)), display: store(base + ".png", png), radiance: controls[0].radiance };
+  const sample = { width, height, ids: measured.ids };
+  await verifyControls(root, JSON.parse(JSON.stringify(record)), sample);
+  record.water.transmitted[0] *= 2;
+  await assert.rejects(verifyControls(root, record, sample), /water probe replay mismatch/);
+  captures[4].camera = camera;
+  await assert.rejects(composeCapture(job,captures,90,width,height), /misaligned B05/);
   assert.deepEqual(Array.from(measured.ids.slice(0,2)),[1,4]);
   assert.deepEqual(measured.isolation.centroidPx,[1.5,0.5]);
   assert.equal(measured.isolation.samples.length,3);

@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { calibrationCamera, opticalPass } from "./fixtures/B05/probes.mjs";
 // node validate.mjs --candidate SHA --plan visual-plan.json --records frames.jsonl
 // The plan (including the independent reference and per-frame camera hashes) must
 // be frozen BEFORE capturing either arm. Paths are relative to the plan directory.
@@ -98,9 +99,11 @@ export async function verifyControls(root, record, sample) {
   assert(base.endsWith("/" + record.runId + "/" + record.frame), "unbound control path");
   for (const [i, expected] of variants.entries()) {
     const row = record.controls[i];
+    const expectedCameraSha256 = record.id === "B05" && opticalPass(expected.waterIsolation)
+      ? hash(JSON.stringify(calibrationCamera())) : record.cameraSha256;
     const path = base + ".pass" + i;
     assert(row.runId === record.runId && row.index === record.frame && row.timeUs === record.timeUs &&
-      hash(JSON.stringify(row.camera)) === record.cameraSha256 &&
+      hash(JSON.stringify(row.camera)) === expectedCameraSha256 &&
       [...fields, "arm", "mode", "coatPass", "absorptionPass", "roomPass", "waterIsolation", "b06ShadowPass", "revealEdge", "mobilePass"]
         .every(k => row.variant[k] === expected[k]) &&
       row.display.path === path + ".png" && row.ids.path === path + ".ids" && row.radiance.path === path + ".exr",
@@ -108,7 +111,7 @@ export async function verifyControls(root, record, sample) {
     const raw = await decodeFrame(root, row, width, height);
     controls[expected[controlKey(record.id)]] = raw;
     const input = { ...row.variant, frame: row.index, timeUs: row.timeUs, camera: row.camera,
-      ids: raw.ids, radiance: raw.linear, display: readBound(root, row.display), mobileControl: row.mobileControl };
+      ids: raw.ids, radiance: raw.linear, display: readBound(root, row.display), mobileControl: row.mobileControl, waterObservation: row.waterObservation };
     if (record.id === "B10" && i === 0) {
       input.overlays = { width, height };
       for (const name of ["visible", "textHidden", "safeEdge"]) {
@@ -127,7 +130,11 @@ export async function verifyControls(root, record, sample) {
     sample.ids.every((value, i) => value === replay.ids[i]) &&
     JSON.stringify(record.isolation) === JSON.stringify(replay.isolation), "isolation replay mismatch");
   sample.controls = controls;
-  if (record.id === "B05") assert(replay.isolation.heightErrorCm <= 1, "waterline exceeds 1 cm");
+  if (record.id === "B05") {
+    assert(replay.isolation.heightErrorCm <= 1, "waterline exceeds 1 cm");
+    assert(JSON.stringify(replay.water) === JSON.stringify(record.water) &&
+      JSON.stringify(replay.waterObservation) === JSON.stringify(record.waterObservation), "water probe replay mismatch");
+  }
 }
 
 export function validateReference(reference, masks, graphHashes) {
