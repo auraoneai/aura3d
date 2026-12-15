@@ -30,16 +30,14 @@ float aoWeight(float dz, float z, float g) {
 const float GAUSS_5[5] = float[5](0.06136, 0.24477, 0.38774, 0.24477, 0.06136);
 `;
 
-export const GTAO_DENOISE_GLSL = /* glsl */ `${HEADER}
+const DENOISE_ROW = /* glsl */ `${HEADER}
 uniform sampler2D u_ao;              // half-res R8
 uniform highp sampler2D u_depthHalf; // half-res linear depth (.r)
-uniform vec2 u_dir;                  // (texel.x, 0) then (0, texel.y)
 out vec4 o_color;
 
 ${BILATERAL_WEIGHTS}
 
-void main() {
-  ivec2 p = ivec2(gl_FragCoord.xy);
+float filterRow(ivec2 p, vec2 dir) {
   vec2 texel = vec2(textureSize(u_ao, 0));
   float centerAo = texelFetch(u_ao, p, 0).r;
   float centerZ = texelFetch(u_depthHalf, p, 0).r;
@@ -47,11 +45,41 @@ void main() {
   float sum = centerAo * GAUSS_5[2];
   for (int i = -2; i <= 2; ++i) {
     if (i == 0) continue;
-    ivec2 s = p + ivec2(u_dir * texel * float(i));
+    ivec2 s = p + ivec2(dir * texel * float(i));
     s = clamp(s, ivec2(0), ivec2(texel) - 1);
     float z = texelFetch(u_depthHalf, s, 0).r;
     float w = aoWeight(z - centerZ, centerZ, GAUSS_5[i + 2]);
     sum += texelFetch(u_ao, s, 0).r * w;
+    total += w;
+  }
+  return sum / total;
+}
+`;
+
+
+export const GTAO_DENOISE_GLSL = /* glsl */ `${DENOISE_ROW}
+uniform vec2 u_dir;
+void main() {
+  o_color = vec4(filterRow(ivec2(gl_FragCoord.xy), u_dir), 0.0, 0.0, 1.0);
+}
+`;
+
+// For small fields recompute the five horizontal results in the vertical pass.
+// Quantize to the same UNORM8 grid as the intermediate target. Each row still
+// uses its own centre depth, including the clamped rows at top and bottom.
+export const GTAO_DENOISE_FUSED_GLSL = /* glsl */ `${DENOISE_ROW}
+void main() {
+  ivec2 p = ivec2(gl_FragCoord.xy);
+  ivec2 size = textureSize(u_ao, 0);
+  float centerZ = texelFetch(u_depthHalf, p, 0).r;
+  float total = 0.0;
+  float sum = 0.0;
+  for (int i = -2; i <= 2; ++i) {
+    ivec2 s = ivec2(p.x, clamp(p.y + i, 0, size.y - 1));
+    float z = texelFetch(u_depthHalf, s, 0).r;
+    float w = aoWeight(z - centerZ, centerZ, GAUSS_5[i + 2]);
+    float row = filterRow(s, vec2(1.0 / float(size.x), 0.0));
+    sum += roundEven(row * 255.0) * (1.0 / 255.0) * w;
     total += w;
   }
   o_color = vec4(sum / total, 0.0, 0.0, 1.0);

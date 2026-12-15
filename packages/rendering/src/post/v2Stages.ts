@@ -65,7 +65,7 @@ import {
 import { screenLightUniforms, type ScreenLight } from "./ScreenLighting";
 import { SCREEN_LIGHT_TRACE_GLSL, SCREEN_LIGHT_FILTER_GLSL } from "./shaders/screenLighting.glsl.js";
 import { GTAO_GLSL } from "./shaders/gtao.glsl.js";
-import { GTAO_APPLY_GLSL, GTAO_DENOISE_GLSL } from "./shaders/gtaoDenoise.glsl.js";
+import { GTAO_APPLY_GLSL, GTAO_DENOISE_FUSED_GLSL, GTAO_DENOISE_GLSL } from "./shaders/gtaoDenoise.glsl.js";
 import { GODRAYS_GLSL } from "./shaders/godrays.glsl.js";
 import { CA_PASS_GLSL } from "./shaders/composite.glsl.js";
 import { DISPLAY_GRADE_GLSL } from "./shaders/displayGrade.glsl.js";
@@ -1647,7 +1647,17 @@ export function runV2HdrStages(
       g.uniform1i(g.getUniformLocation(gtaoProg, "u_frameIndex"), kernel.ssao ? kernel.seed : frameContext?.frameId ?? state.frameIndex);
     });
     // Bilateral denoise: H then V (5-tap, exp depth weight).
-    if (!kernel.raw) {
+    let filtered = aoRawLease;
+    // Limit recomputation to small AO fields on fused HDR bloom frames.
+    if (!kernel.raw && pipeline.bloom && host.device.bloomFusedPasses && size.width * size.height <= 65536) {
+      const fused = program(state, gl, "gtao-denoise-fused", GTAO_DENOISE_FUSED_GLSL);
+      filtered = scratch.acquire({ ...size, format: "rgba8", samples: 1, depth: false });
+      draw(host, state, fused, asGlTarget(filtered.target), [asGlTarget(aoRaw).colorHandle, aoDepthHandle], (g) => {
+        g.uniform1i(g.getUniformLocation(fused, "u_ao"), 0);
+        g.uniform1i(g.getUniformLocation(fused, "u_depthHalf"), 1);
+      });
+      scratch.release(aoRawLease);
+    } else if (!kernel.raw) {
       const denoiseProg = program(state, gl, "gtao-denoise", GTAO_DENOISE_GLSL);
       const denoiseLease = scratch.acquire({ ...size, format: "rgba8", samples: 1, depth: false });
       const denoised = denoiseLease.target;
@@ -1669,7 +1679,7 @@ export function runV2HdrStages(
     const applyProg = program(state, gl, "gtao-apply", GTAO_APPLY_GLSL);
     draw(host, state, applyProg, asGlTarget(applied), [
       asGlTarget(hdr).colorHandle,
-      asGlTarget(aoRaw).colorHandle,
+      asGlTarget(filtered.target).colorHandle,
       asGlTarget(linZFull).colorHandle,
       aoDepthHandle
     ], (g) => {
@@ -1683,7 +1693,7 @@ export function runV2HdrStages(
       g.uniform1i(g.getUniformLocation(applyProg, "u_aoMultiBounce"), ao.multiBounce === false ? 0 : 1);
     });
     replaceHdr(applied, appliedLease);
-    scratch.release(aoRawLease);
+    scratch.release(filtered);
     void AO_RHO;
   }
 

@@ -61,7 +61,7 @@ function countingPipeline(device: { bloomFusedPasses: boolean; bloomFusion: unkn
 }
 
 /** Draws the bloom pyramid issues for one frame at a canvas size (bloom disabled is the caller's zero). */
-function pyramidDraws(width: number, height: number, mode: "unfused" | "separable" | "fused-2d") {
+function pyramidDraws(width: number, height: number, mode: "unfused" | "separable" | "fused-2d", compact = false) {
   const device = { bloomFusedPasses: mode !== "unfused", bloomFusion: mode === "unfused" ? DEFAULT_BLOOM_FUSION : resolveBloomFusionConfig(mode) };
   const { post, draws } = countingPipeline(device);
   const plan = resolveBloomPyramidPlan(width, height, "cinematic", true);
@@ -75,7 +75,7 @@ function pyramidDraws(width: number, height: number, mode: "unfused" | "separabl
   const staging = { textureA: handle("sA"), framebufferA: handle("sFA"), textureB: handle("sB"), framebufferB: handle("sFB") };
   // The app's bloom runs the v2 stamp (`excess`), whose fixed widening kernels are radii 6/10/14/18/22 at every size.
   const options = { threshold: 0.8, intensity: 1, radius: 4, quality: "cinematic" as const, softKnee: 0.5, shoulder: 1, excess: true as const, spread: 0.6 };
-  post.executeNativeBloomPyramidPasses(handle("src"), width, height, resources as never, staging as never, options as never, handle("vao"), true);
+  post.executeNativeBloomPyramidPasses(handle("src"), width, height, resources as never, staging as never, options as never, handle("vao"), true, compact);
   const radii = resolveBloomPyramidV2Response(plan, 0.6).blurRadii;
   return {
     total: draws.length,
@@ -232,6 +232,15 @@ describe("engine wiring: the canvas route and the device configuration", () => {
 });
 
 describe("draws per mode, from the real pyramid pass code", () => {
+  it("folds five box passes for small HDR frames with AO, retaining the selected blur kernels", () => {
+    const run = pyramidDraws(640, 360, "separable", true);
+    expect(run.total).toBe(9);
+    expect(run.blur2d).toEqual(["40x23", "20x12"]);
+    expect(pyramidDraws(640, 360, "unfused", true).total).toBe(22);
+    expect(pyramidDraws(640, 360, "fused-2d", true).total).toBe(7);
+    expect(pyramidDraws(1440, 900, "separable", true).total).toBeGreaterThan(9);
+  });
+
   it("PBR viewer canvas 640x360: unfused 22 pyramid draws, separable 14, fused-2d 12 (production 33 total, separable 25, fused-2d 23)", () => {
     const unfused = pyramidDraws(640, 360, "unfused");
     const separable = pyramidDraws(640, 360, "separable");
