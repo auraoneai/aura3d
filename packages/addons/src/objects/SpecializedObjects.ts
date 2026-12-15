@@ -364,17 +364,132 @@ fn fs_main() -> @location(0) vec4<f32> {
 }
 
 export type SliceAxis = "x" | "y" | "z";
-export interface VolumeSliceOptions {
+
+/** Structural subset of ScalarVolumeDescriptor. The caller retains ownership. */
+export interface VolumeViewSource {
+  readonly dimensions: ObjectVec3;
+  readonly data: ArrayLike<number>;
+  /** Column-major affine transform of the unit cube spanning sample centers. */
+  readonly dataToLocal: ArrayLike<number>;
+}
+
+function volumeCross(a: ObjectVec3, b: ObjectVec3): ObjectVec3 {
+  return [a[1]*b[2] - a[2]*b[1], a[2]*b[0] - a[0]*b[2], a[0]*b[1] - a[1]*b[0]];
+}
+
+function volumeDot(a: ObjectVec3, b: ObjectVec3): number {
+  return a[0]*b[0] + a[1]*b[1] + a[2]*b[2];
+}
+
+function volumeDifference(a: ObjectVec3, b: ObjectVec3): ObjectVec3 {
+  return [a[0]-b[0], a[1]-b[1], a[2]-b[2]];
+}
+
+/** Snapshot the transform, borrow the samples. Keep the source alive until all linked slices are disposed. */
+export class VolumeView {
+  readonly dimensions: ObjectVec3;
+  readonly data: ArrayLike<number>;
+  readonly bounds: ObjectBounds;
+  private readonly origin: ObjectVec3;
+  private readonly columns: readonly [ObjectVec3, ObjectVec3, ObjectVec3];
+  private readonly inverseRows: readonly [ObjectVec3, ObjectVec3, ObjectVec3];
+
+  constructor(source: VolumeViewSource) {
+    this.dimensions = vec3(source.dimensions, "dimensions");
+    const [nx, ny, nz] = this.dimensions;
+    if (this.dimensions.some(n => !Number.isInteger(n) || n < 1) || nx*ny*nz > 67_108_864 || source.data.length !== nx*ny*nz) {
+      throw new RangeError("Volume requires one sample per voxel and at most 67108864 voxels.");
+    }
+    this.data = source.data;
+    const m = source.dataToLocal;
+    if (m.length !== 16 || m[3] !== 0 || m[7] !== 0 || m[11] !== 0 || m[15] !== 1) throw new RangeError("dataToLocal must be affine.");
+    const column = (i: number): ObjectVec3 => vec3([m[i]!, m[i+1]!, m[i+2]!], "dataToLocal");
+    this.origin = column(12);
+    const a = column(0), b = column(4), c = column(8);
+    this.columns = [a, b, c];
+    const det = volumeDot(a, volumeCross(b, c));
+    if (Math.abs(det) <= Number.EPSILON * Math.hypot(...a) * Math.hypot(...b) * Math.hypot(...c)) {
+      throw new RangeError("dataToLocal must be invertible.");
+    }
+    const row = ([x, y, z]: ObjectVec3): ObjectVec3 => [x/det, y/det, z/det];
+    this.inverseRows = [row(volumeCross(b, c)), row(volumeCross(c, a)), row(volumeCross(a, b))];
+    const extent = (choose: typeof Math.min): ObjectVec3 => {
+      const bound = (i: number) => this.origin[i]! + choose(0,a[i]!) + choose(0,b[i]!) + choose(0,c[i]!);
+      return [bound(0), bound(1), bound(2)];
+    };
+    this.bounds = validBounds({ min: extent(Math.min), max: extent(Math.max) });
+  }
+
+  index(x: number, y: number, z: number): number {
+    if ([x,y,z].some((n,i) => !Number.isInteger(n) || n < 0 || n >= this.dimensions[i]!)) throw new RangeError("Voxel outside volume.");
+    return x + this.dimensions[0] * (y + this.dimensions[1] * z);
+  }
+
+  coordinates(index: number): ObjectVec3 {
+    if (!Number.isInteger(index) || index < 0 || index >= this.data.length) throw new RangeError("Index outside volume.");
+    const [nx, ny] = this.dimensions;
+    return [index % nx, Math.floor(index/nx) % ny, Math.floor(index/(nx*ny))];
+  }
+
+  /** Continuous voxel coordinates. Singleton axes occupy the center of their slab. */
+  voxelToLocal(voxel: ObjectVec3): ObjectVec3 {
+    const [x,y,z] = vec3(voxel, "voxel");
+    const [nx,ny,nz] = this.dimensions;
+    return this.unitToLocal(nx === 1 ? 0.5 : x/(nx-1), ny === 1 ? 0.5 : y/(ny-1), nz === 1 ? 0.5 : z/(nz-1));
+  }
+
+  unitToLocal(u: number, v: number, w: number): ObjectVec3 {
+    const [a,b,c] = this.columns;
+    const at = (i: number) => this.origin[i]! + a[i]!*u + b[i]!*v + c[i]!*w;
+    return vec3([at(0),at(1),at(2)], "local position");
+  }
+
+  localToVoxel(local: ObjectVec3): ObjectVec3 {
+    const delta = volumeDifference(vec3(local, "local position"), this.origin);
+    const at = (i: number) => volumeDot(this.inverseRows[i]!, delta) * (this.dimensions[i]!-1);
+    return [at(0),at(1),at(2)];
+  }
+
+  /** Recomputed on demand so edits to borrowed samples remain visible. */
+  get range(): readonly [number, number] {
+    let min = Infinity, max = -Infinity;
+    for (let i = 0; i < this.data.length; i++) {
+      const v = finite(this.data[i]!, "Volume sample");
+      min = Math.min(min, v);
+      max = Math.max(max, v);
+    }
+    return [min, max];
+  }
+
+  extractSlice(axis: SliceAxis, index: number, options: VolumeSliceDisplayOptions = {}): VolumeSlice {
+    return new VolumeSlice({ ...options, volume: this, axis, index });
+  }
+}
+
+export function createVolumeView(source: VolumeViewSource): VolumeView { return new VolumeView(source); }
+
+export interface VolumeSliceDisplayOptions {
   readonly name?: string;
+  /** Scalar window mapped linearly to grayscale. */
+  readonly window?: readonly [number, number];
+  /** Samples outside this inclusive interval are transparent, independently of the display window. */
+  readonly threshold?: readonly [number, number];
+  readonly opacity?: number;
+}
+
+export interface LinkedVolumeSliceOptions extends VolumeSliceDisplayOptions {
+  readonly volume: VolumeView;
+  readonly axis?: SliceAxis;
+  readonly index?: number;
+}
+
+export interface VolumeSliceOptions extends VolumeSliceDisplayOptions {
   /** X-fastest scalar values, copied at construction. */
   readonly dimensions: readonly [number, number, number];
   readonly values: ArrayLike<number>;
   readonly axis?: SliceAxis;
   readonly index?: number;
   readonly bounds?: ObjectBounds;
-  /** Scalar window mapped linearly to grayscale. */
-  readonly window?: readonly [number, number];
-  readonly opacity?: number;
 }
 
 /** Compatible with a mounted Aura runtime handle's setGeometry method. */
@@ -402,7 +517,9 @@ export class VolumeSlice {
   private ownedNode: GeometryBuilder | undefined;
   readonly width: number;
   readonly height: number;
-  private values: Float32Array;
+  private values: ArrayLike<number>;
+  private volume: VolumeView | undefined;
+  private threshold: readonly [number, number] | undefined;
   private pixels: Uint8Array;
   private sliceIndex: number;
   private window: readonly [number, number];
@@ -410,20 +527,21 @@ export class VolumeSlice {
   private handle: VolumeSliceHandle | undefined;
   private disposed = false;
 
-  constructor(options: VolumeSliceOptions) {
-    const dimensions = options.dimensions;
+  constructor(options: VolumeSliceOptions | LinkedVolumeSliceOptions) {
+    this.volume = "volume" in options ? options.volume : undefined;
+    const dimensions = "volume" in options ? options.volume.dimensions : options.dimensions;
     if (!dimensions || dimensions.length !== 3 || dimensions.some((n) => !Number.isInteger(n) || n < 1 || n > 1024)) throw new RangeError("dimensions must contain three integers from 1 to 1024.");
     const count = dimensions[0] * dimensions[1] * dimensions[2];
-    if (!Number.isSafeInteger(count) || count > 1_000_000) throw new RangeError("VolumeSlice supports at most 1000000 samples.");
-    if (options.values.length !== count) throw new RangeError(`values must contain exactly ${count} samples.`);
+    if (!this.volume && (!Number.isSafeInteger(count) || count > 1_000_000)) throw new RangeError("VolumeSlice supports at most 1000000 samples.");
     this.dimensions = [dimensions[0], dimensions[1], dimensions[2]];
     this.axis = options.axis ?? "z";
     if (this.axis !== "x" && this.axis !== "y" && this.axis !== "z") throw new RangeError("axis must be x, y or z.");
-    this.bounds = validBounds(options.bounds ?? { min: [-0.5, -0.5, -0.5], max: [0.5, 0.5, 0.5] });
+    this.bounds = "volume" in options ? options.volume.bounds : validBounds(options.bounds ?? { min: [-0.5, -0.5, -0.5], max: [0.5, 0.5, 0.5] });
     this.sliceIndex = this.checkedIndex(options.index ?? 0);
     this.window = this.checkedWindow(options.window ?? [0, 1]);
     this.opacity = unitInterval(options.opacity ?? 1, "opacity");
-    this.values = this.checkedValues(options.values);
+    this.values = "volume" in options ? options.volume.data : this.checkedValues(options.values);
+    this.threshold = this.checkedThreshold(options.threshold);
     this.width = this.axis === "x" ? dimensions[2] : dimensions[0];
     this.height = this.axis === "y" ? dimensions[2] : dimensions[1];
     this.pixels = new Uint8Array(this.width * this.height * 4);
@@ -470,11 +588,15 @@ fn fs_main(@location(0) uv: vec2<f32>) -> @location(0) vec4<f32> {
   setSlice(index: number): VolumeSliceGeometry {
     this.assertLive();
     const nextIndex = this.checkedIndex(index);
-    const previous = this.sliceIndex;
+    const nextGeometry = this.geometry(nextIndex);
+    // A borrowed source can change between calls. Validate before moving the bound plane.
+    const nextPixels = this.volume ? new Uint8Array(this.pixels.length) : undefined;
+    if (nextPixels) this.fillPixels(nextIndex, nextPixels);
+    this.handle?.setGeometry?.(nextGeometry);
     this.sliceIndex = nextIndex;
-    const nextGeometry = this.geometry();
-    try { this.handle?.setGeometry?.(nextGeometry); } catch (error) { this.sliceIndex = previous; throw error; }
-    this.fillPixels(); this.texture.texture.update(this.pixels);
+    if (nextPixels) this.pixels = nextPixels;
+    else this.fillPixels();
+    this.texture.texture.update(this.pixels);
     return nextGeometry;
   }
   setWindow(window: readonly [number, number]): void {
@@ -483,8 +605,22 @@ fn fs_main(@location(0) uv: vec2<f32>) -> @location(0) vec4<f32> {
   setOpacity(opacity: number): void {
     this.assertLive(); this.opacity = unitInterval(opacity, "opacity"); this.fillPixels(); this.texture.texture.update(this.pixels);
   }
+  setThreshold(threshold?: readonly [number, number]): void {
+    this.assertLive();
+    this.threshold = this.checkedThreshold(threshold);
+    this.refresh();
+  }
+  /** Re-read borrowed samples and upload the active plane. */
+  refresh(): void {
+    this.assertLive();
+    this.fillPixels();
+    this.texture.texture.update(this.pixels);
+  }
   setValues(values: ArrayLike<number>): void {
-    this.assertLive(); this.values = this.checkedValues(values); this.fillPixels(); this.texture.texture.update(this.pixels);
+    this.assertLive();
+    if (this.volume) throw new Error("Linked slices use the volume's data. Call refresh() after editing the source.");
+    this.values = this.checkedValues(values);
+    this.refresh();
   }
   dispose(): void {
     if (this.disposed) return;
@@ -492,6 +628,7 @@ fn fs_main(@location(0) uv: vec2<f32>) -> @location(0) vec4<f32> {
     this.ownedTexture?.dispose();
     this.ownedTexture = undefined;
     this.ownedNode = undefined;
+    this.volume = undefined;
     this.values = new Float32Array(0);
     this.pixels = new Uint8Array(0);
     this.disposed = true;
@@ -509,6 +646,13 @@ fn fs_main(@location(0) uv: vec2<f32>) -> @location(0) vec4<f32> {
     if (window[0] >= window[1]) throw new RangeError("window maximum must exceed its minimum.");
     return [window[0], window[1]];
   }
+  private checkedThreshold(pair?: readonly [number, number]): readonly [number, number] | undefined {
+    if (pair === undefined) return undefined;
+    if (pair.length !== 2 || finite(pair[0], "threshold minimum") > finite(pair[1], "threshold maximum")) {
+      throw new RangeError("threshold must contain [min, max] with min <= max.");
+    }
+    return [pair[0], pair[1]];
+  }
   private checkedValues(values: ArrayLike<number>): Float32Array {
     const count = this.dimensions[0] * this.dimensions[1] * this.dimensions[2];
     if (values.length !== count) throw new RangeError(`values must contain exactly ${count} samples.`);
@@ -516,36 +660,40 @@ fn fs_main(@location(0) uv: vec2<f32>) -> @location(0) vec4<f32> {
     for (let i = 0; i < count; i += 1) result[i] = finite(values[i]!, `Value ${i}`);
     return result;
   }
-  private fillPixels(): void {
+  private fillPixels(index = this.sliceIndex, pixels = this.pixels): void {
     const [nx, ny] = this.dimensions;
     const [low, high] = this.window;
     for (let v = 0; v < this.height; v += 1) for (let u = 0; u < this.width; u += 1) {
-      const x = this.axis === "x" ? this.sliceIndex : u;
-      const y = this.axis === "y" ? this.sliceIndex : v;
-      const z = this.axis === "z" ? this.sliceIndex : this.axis === "x" ? u : v;
-      const value = this.values[x + nx * (y + ny * z)]!;
+      const x = this.axis === "x" ? index : u;
+      const y = this.axis === "y" ? index : v;
+      const z = this.axis === "z" ? index : this.axis === "x" ? u : v;
+      const value = finite(this.values[x + nx * (y + ny * z)]!, "Volume sample");
+      const hidden = this.threshold && (value < this.threshold[0] || value > this.threshold[1]);
       const gray = Math.round(Math.max(0, Math.min(1, (value - low) / (high - low))) * 255);
       const at = (u + v * this.width) * 4;
-      this.pixels[at] = gray; this.pixels[at + 1] = gray; this.pixels[at + 2] = gray; this.pixels[at + 3] = Math.round(this.opacity * 255);
+      pixels[at] = gray; pixels[at + 1] = gray; pixels[at + 2] = gray; pixels[at + 3] = hidden ? 0 : Math.round(this.opacity * 255);
     }
   }
-  private geometry(): VolumeSliceGeometry {
-    const [x0, y0, z0] = this.bounds.min; const [x1, y1, z1] = this.bounds.max;
+  private geometry(index = this.sliceIndex): VolumeSliceGeometry {
     const count = this.dimensions[this.axis === "x" ? 0 : this.axis === "y" ? 1 : 2];
-    const fraction = count === 1 ? 0.5 : this.sliceIndex / (count - 1);
-    let positions: readonly number[]; let normal: ObjectVec3;
-    if (this.axis === "x") {
-      const x = x0 + (x1 - x0) * fraction;
-      positions = [x, y0, z0, x, y0, z1, x, y1, z1, x, y1, z0]; normal = [-1, 0, 0];
-    } else if (this.axis === "y") {
-      const y = y0 + (y1 - y0) * fraction;
-      positions = [x0, y, z0, x1, y, z0, x1, y, z1, x0, y, z1]; normal = [0, -1, 0];
-    } else {
-      const z = z0 + (z1 - z0) * fraction;
-      positions = [x0, y0, z, x1, y0, z, x1, y1, z, x0, y1, z]; normal = [0, 0, 1];
-    }
+    const t = count === 1 ? 0.5 : index / (count - 1);
+    const corner = (u: number, v: number): ObjectVec3 => {
+      const x = this.axis === "x" ? t : u;
+      const y = this.axis === "y" ? t : v;
+      const z = this.axis === "z" ? t : this.axis === "x" ? u : v;
+      if (this.volume) return this.volume.unitToLocal(x, y, z);
+      const { min, max } = this.bounds;
+      return [min[0] + (max[0]-min[0])*x, min[1] + (max[1]-min[1])*y, min[2] + (max[2]-min[2])*z];
+    };
+    const a = corner(0,0), b = corner(1,0), c = corner(1,1), d = corner(0,1);
+    const positions = [...a,...b,...c,...d];
+    // Derive the normal from the UV winding, including reflected and sheared transforms.
+    const n = volumeCross(volumeDifference(b,a), volumeDifference(d,a));
+    const length = Math.hypot(...n);
+    if (!length) throw new RangeError("Degenerate slice plane.");
+    const normal = [n[0]/length, n[1]/length, n[2]/length];
     return { kind: "aura-custom-geometry", positions: Float32Array.from(positions), normals: Float32Array.from([...normal, ...normal, ...normal, ...normal]), uvs: Float32Array.from([0, 0, 1, 0, 1, 1, 0, 1]), indices: new Uint32Array([0, 1, 2, 0, 2, 3]), dynamic: true };
   }
 }
 
-export function createVolumeSlice(options: VolumeSliceOptions): VolumeSlice { return new VolumeSlice(options); }
+export function createVolumeSlice(options: VolumeSliceOptions | LinkedVolumeSliceOptions): VolumeSlice { return new VolumeSlice(options); }
