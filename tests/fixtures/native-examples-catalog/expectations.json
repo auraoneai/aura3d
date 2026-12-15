@@ -1516,7 +1516,7 @@
         },
         {
           "path": "packages/assets/src/GLTFRenderResources.ts",
-          "sha256": "feabf6e3b2a2b11c930e36cacaee1bef2f3f5ee108dd22c3fe817f50de383cc2"
+          "sha256": "6711387712f7c8ab4b967e067e1fa8bff498f2189c2fc8043884be669732894f"
         },
         {
           "path": "packages/engine/src/agent-api/looks/lookPresets.ts",
@@ -3189,7 +3189,7 @@
       },
       "source": {
         "path": "apps/showcase-aura-links-3d/src/main.ts",
-        "sha256": "253633f29cd2e2dc33bdd49af7194338a2dc948753f8d78c88cd8a5cdf121c07"
+        "sha256": "c2920eaf44b01ad0cee43a60a62f78aad1adf2f4573d28e3c434072bd58eeead"
       },
       "sourceDependencies": [
         {
@@ -3206,7 +3206,7 @@
         },
         {
           "path": "apps/showcase-aura-links-3d/src/game/broadcast.ts",
-          "sha256": "8d6ed83a49b43010f8852d61dc539bf09078402ccf4c4435e0bef23966b7703f"
+          "sha256": "d5250e5720ebb50cd781d33625dbb6cfbcb29f6305d02cf019760bd60d005171"
         },
         {
           "path": "apps/showcase-aura-links-3d/src/aura-assets.ts",
