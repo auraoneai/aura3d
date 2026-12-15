@@ -1,0 +1,38 @@
+[
+  {
+    "path": "baseline/aura/scene.ts",
+    "sha256": "246a676c6a06bda3b8249af8b687337cc4ebebb6f9f307e96998703ddb8d0164"
+  },
+  {
+    "path": "baseline/three/scene.ts",
+    "sha256": "32e844ae0468a5c6c680b351637ee746502237a37f018d119d9c2ee8c022159d"
+  },
+  {
+    "path": "gltf-viewer/aura/scene.ts",
+    "sha256": "29b95fc124a5703de335250eb53a4e25aa8d6fec141fbdfa7007f6875e7c0dcd"
+  },
+  {
+    "path": "gltf-viewer/three/scene.ts",
+    "sha256": "aa1656f7adde45cf7dd41293f3d4de19017bd394bf42fc1d4bb00eedcfb83c41"
+  },
+  {
+    "path": "pbr-shadows/aura/scene.ts",
+    "sha256": "129cbdb0781da9ba5890d80de2dd314599dbb88df576fd6c0c16243ea59e457a"
+  },
+  {
+    "path": "pbr-shadows/three/scene.ts",
+    "sha256": "8a133227794bc2d77eb936ae9c230346774939ac06bc5339b804c02f0e008143"
+  },
+  {
+    "path": "shader-water/aura/scene.ts",
+    "sha256": "16555a0d05bf5f3d75faea77607c4b2d05cb12301f01d7ab86636f95ef8f8877"
+  },
+  {
+    "path": "shader-water/three/scene.ts",
+    "sha256": "bfe67f7bc6dec551ddccb9f3f90a25fad8a558d22aa85508a16f1ad70c976991"
+  },
+  {
+    "path": "shared/noise-canvas.ts",
+    "sha256": "4e75e1b4ef8a5242efb7f642d9faf836d40279dcf5b5f996b77bbd78fb540325"
+  }
+]
