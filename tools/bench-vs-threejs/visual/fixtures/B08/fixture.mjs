@@ -17,6 +17,7 @@ export function sampleFrame(index,options={}) {
 
 // Construct the HUD in camera space. Vertices use the camera basis and a
 // fixed display-pixel footprint so they are independent of vertical FOV.
+const hudRects = [[12,22,120,12],[12,39,48,10]];
 function hudTransform(b,state,cx,cy,w,h) {
   const {camera:{position:p,target:q,fov},width,height}=state;
   const d=p.map((v,i)=>v-q[i]), n=Math.hypot(...d), z=d.map(v=>v/n);
@@ -25,7 +26,7 @@ function hudTransform(b,state,cx,cy,w,h) {
   const depth=0.12, unit=2*depth*Math.tan(fov*Math.PI/360)/height;
   const m=b.matrices;
   for(let k=0;k<3;k++) {
-    m[k]=w*unit*x[k];m[4+k]=h*unit*y[k];m[8+k]=unit*z[k];
+    m[k]=w*unit*x[k];m[4+k]=h*unit*y[k];m[8+k]=0.02*unit*z[k];
     m[12+k]=p[k]-depth*z[k]+(cx-width/2)*unit*x[k]+(height/2-cy)*unit*y[k];
   }
   m[15]=1;
@@ -43,6 +44,9 @@ export function buildScene(options={}) {
   const feet=batch("steps",64,"#183244",{unlit:true});
   const pickups=batch("pickups",8,"#ffbd30",{unlit:true,shadow:false});
   const selection=batch("selection",1,"#fc6350",{unlit:true,shadow:false});
+  const shield=batch("edge-shield",1,"#32526c",{unlit:true,shadow:false});
+  // A second, otherwise identical replay reveals the original contour.
+  shield.visible=options.revealEdge!==true;
   const cover=batch("occluder",1,"#32526c");
   const hud=fixture.hud.map((color,i)=>batch("hud"+i,1,color,{unlit:true,shadow:false}));
   const border=box("back-wall","#3e5351",[0,0.4,-5.9],[12,0.8,0.2]);
@@ -58,6 +62,17 @@ export function buildScene(options={}) {
       const width=2*Math.hypot(ex-x,ey-y,ez-z)/focal;
       // Three authored steps on the front and back of a dark beveled silhouette.
       pose(ink.matrices,i,x,y,z,0.52+2*width,0.67+2*width,0.39,angle);
+      // The moving wall is not an edge mask. A separate opaque rail
+      // occludes a strip along actor 12's upper ink rim. Scale its
+      // dimensions and its position about the eye by the same factor:
+      // both surfaces project onto the same pixels, with real depth
+      // separation and without depending on per-instance ID support.
+      if (i===12) {
+        const fraction=0.78;
+        const rim=[x-0.16*Math.sin(angle),y+0.335+width,z-0.16*Math.cos(angle)];
+        const center=rim.map((v,k)=>state.camera.position[k]+fraction*(v-state.camera.position[k]));
+        pose(shield.matrices,0,...center,0.42*fraction,0.001*fraction,0.06*fraction,angle);
+      }
       for(let j=0;j<3;j++) pose(ramp[j].matrices,i,x,y+(j-1)*0.22,z,0.52,0.223,0.405,angle);
       for(let j=0;j<5;j++) {
         const o=(j-2)*0.072;
@@ -72,18 +87,17 @@ export function buildScene(options={}) {
     selection.visible=state.selected>=0;
     for(let i=0;i<8;i++) pose(pickups.matrices,i,i-3.5,0.44+0.1*Math.sin(state.time*6+i),3.8,0.23,0.23,0.23,index/24);
     pose(cover.matrices,0,state.occluderX,0.87,1.4,1.4,1.74,0.25);
-    hudTransform(hud[0],state,72,28,120,12);
-    hudTransform(hud[1],state,36,44,48,10);
+    hudRects.forEach(([x,y,w,h],i)=>hudTransform(hud[i],state,x+w/2,y+h/2,w,h));
     return state;
   }
   const objectIds = projectedIds(fixture, {
-    contour: ["ink"], "face-bands": ramp.map(b => b.name), "moving-hatch": ["hatch"], hud: hud.map(b => b.name)
+    contour: ["ink"], "face-bands": ramp.map(b => b.name), "moving-hatch": ["hatch"], "hidden-edge":[shield.name], hud: hud.map(b => b.name)
   });
-  return { objectIds, masks:fixture.masks, assets:[],batches:[...tiles,border,ink,...ramp,hatch,feet,pickups,selection,cover,...hud],
+  return { objectIds, masks:fixture.masks, assets:[],batches:[...tiles,border,ink,...ramp,hatch,feet,pickups,selection,cover,shield,...hud],
     background:"#cedeff",ambient:0.8,intensity:1.8,light:[4,8,4],extent:9,depth:26,update,
     controls(state) {
       return { selection:state.selected, palette:fixture.ramp, hud:fixture.hud, outlinePx:2,
-        hudRects:[[12,22,120,12],[12,39,48,10]], bandIndex:(localY)=>Math.max(0,Math.min(2,Math.floor((localY+0.33)/0.22))) };
+        hudRects:hudRects.map(r=>[...r]), hiddenEdge:edgeSamples(state,ink.matrices.subarray(12*16,13*16)), bandIndex:(localY)=>Math.max(0,Math.min(2,Math.floor((localY+0.33)/0.22))) };
     } };
 }
 
@@ -106,3 +120,60 @@ export function measureGates(o) {
 }
 
 export const {loadAura,loadComparator,loadReference,loadPair}=loaders(buildScene);
+
+// Independently project points inside the covered rim. Use top-left pixel
+// coordinates like the native ID plane and decoded display PNG.
+function edgeSamples(state,m) {
+  const {width,height,camera:{position:p,fov}}=state;
+  const norm=Math.hypot(...p), flat=Math.hypot(p[0],p[2]);
+  const focal=height/(2*Math.tan(fov*Math.PI/360));
+  const samples=new Set();
+  for (let j=-8;j<=8;j++) {
+    // Sample the ink mesh itself, independent of the rail transform.
+    const [x,y,z]=p.map((v,k)=>m[12+k]+(j/28)*m[k]+0.5*m[4+k]-(0.16/0.39)*m[8+k]-v);
+    const depth=-(x*p[0]+y*p[1]+z*p[2])/norm;
+    const right=(x*p[2]-z*p[0])/flat;
+    const up=(y*flat-(x*p[0]+z*p[2])*p[1]/flat)/norm;
+    const u=Math.floor(width/2+right*focal/depth);
+    const v=Math.floor(height/2-up*focal/depth);
+    if (depth<=0 || u<0 || u>=width || v<0 || v>=height) throw new Error("hidden edge outside viewport");
+    samples.add(v*width+u);
+  }
+  return [...samples];
+}
+
+// Read exact RGBA codes once per pixel, including alpha. Do not compare
+// scene-linear colors or infer a successful HUD from projected IDs alone.
+export function measureOverlay(state,{ids,rgba},revealed) {
+  const {width,height}=state;
+  if (!(ids instanceof Uint32Array) || ids.length!==width*height ||
+      !(rgba instanceof Uint8Array || rgba instanceof Uint8ClampedArray) || rgba.length!==4*ids.length)
+    throw new Error("expected full-resolution R32UI and display RGBA8 planes");
+  if (revealed?.index!==state.index || !(revealed.ids instanceof Uint32Array) ||
+      revealed.ids.length!==ids.length || revealed.ids===ids ||
+      !(revealed.rgba instanceof Uint8Array || revealed.rgba instanceof Uint8ClampedArray) ||
+      revealed.rgba.length!==rgba.length || revealed.rgba===rgba)
+    throw new Error("paired revealEdge replay required");
+  const {controls}=state;
+  const hudPixels=[],targetHudPixels=[];
+  for (const [i,[left,top,w,h]] of hudRects.entries()) {
+    const code=parseInt(fixture.hud[i].slice(1),16)*256+255;
+    if(left+w>width || top+h>height) throw new Error("HUD clipped by viewport");
+    for (let y=top;y<top+h;y++) for (let x=left;x<left+w;x++) {
+      const index=y*width+x, offset=4*index;
+      if(ids[index]!==fixture.masks.indexOf("hud")+1) throw new Error("missing HUD coverage at "+x+","+y);
+      hudPixels.push(rgba[offset]*16777216+rgba[offset+1]*65536+rgba[offset+2]*256+rgba[offset+3]);
+      targetHudPixels.push(code);
+    }
+  }
+  const edge=list(controls?.hiddenEdge,"projected hidden edge");
+  for (const index of edge) {
+    if (revealed.ids[index]!==fixture.masks.indexOf("contour")+1)
+      throw new Error("missing underlying ink at pixel "+index);
+    const offset=4*index;
+    if (rgba[offset]===revealed.rgba[offset] && rgba[offset+1]===revealed.rgba[offset+1] &&
+        rgba[offset+2]===revealed.rgba[offset+2]) throw new Error("ink unchanged under rail at pixel "+index);
+    if(ids[index]!==fixture.masks.indexOf("hidden-edge")+1) throw new Error("exposed ink edge at pixel "+index);
+  }
+  return {hudPixels,targetHudPixels,hiddenEdgeSamples:edge.length};
+}

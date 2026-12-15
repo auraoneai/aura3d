@@ -145,11 +145,11 @@ test("B08 requests targets after pose and before every step, keeping occluders a
   const runner=await stylized.loadAura({canvas:{},aura,loop:"reset",requestTargets(target,frame,ids){
     assert.equal(target,app);
     events.push(frame.index);
-    assert.deepEqual(["ink","band0","band1","band2","hatch","occluder","hud0","hud1"].map(k=>ids.get(k)),
-      [1,2,2,2,3,0,5,5]);
+    assert.deepEqual(["ink","band0","band1","band2","hatch","occluder","edge-shield","hud0","hud1"].map(k=>ids.get(k)),
+      [1,2,2,2,3,0,4,5,5]);
   }});
   try {
-    assert.deepEqual(runner.context().unsupportedMasks,["hidden-edge"]);
+    assert.deepEqual(runner.context().unsupportedMasks,[]);
     for(const i of [0,120,180]) runner.frame(i);
     assert.deepEqual(events,["pose",0,"step","pose",120,"step","pose",180,"step"]);
   } finally { runner.dispose(); }
@@ -212,7 +212,7 @@ test("B08 comparator labels the actual meshes and preserves zero-ID occlusion",a
   };
   const runner=await stylized.loadComparator({canvas:{},three,captureMasks:true});
   try {
-    assert.deepEqual(ids,[0,0,0,1,2,2,2,3,0,0,0,0,5,5]);
-    assert.deepEqual(runner.context().unsupportedMasks,["hidden-edge"]);
+    assert.deepEqual(ids,[0,0,0,1,2,2,2,3,0,0,0,0,4,5,5]);
+    assert.deepEqual(runner.context().unsupportedMasks,[]);
   } finally { runner.dispose(); }
 });
