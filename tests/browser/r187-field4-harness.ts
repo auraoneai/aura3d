@@ -44,7 +44,26 @@ async function run(backend: Backend, positions: Position[]) {
       caster.setPosition!(...position);
       frames.push({ position, dirty: await step(), clean: await step() });
     }
-    return { backend: app.backend, renderer, frames };
+    // A ray at the +X/-Y seam reaches the floor at (5,-5,0). The box itself
+    // projects at x=152, clear of the receiver samples either side of x=168.
+    const capture = async () => {
+      const blob = await app.capture?.({ type: "png-blob" });
+      if (!(blob instanceof Blob)) throw new Error("Missing F4 receiver");
+      const bitmap = await createImageBitmap(blob);
+      const ctx = new OffscreenCanvas(256, 256).getContext("2d")!;
+      ctx.drawImage(bitmap, 0, 0);
+      bitmap.close();
+      const red = Array.from(ctx.getImageData(166, 127, 4, 2).data).filter((_, i) => i % 4 === 0);
+      const bytes = new Uint8Array(await blob.arrayBuffer());
+      return { red, png: btoa(Array.from(bytes, b => String.fromCharCode(b)).join("")) };
+    };
+    const lit = await capture();
+    caster.setPosition!(3, -3, 0);
+    await step();
+    const shadow = await capture();
+    await step();
+    const retained = await capture();
+    return { backend: app.backend, renderer, frames, captures: { lit, shadow, retained } };
   } finally { await app.disposeAsync(); }
 }
 

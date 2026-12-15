@@ -40,8 +40,11 @@ for (const backend of ["webgl2", "webgpu"] as const) {
     page.on("console", message => { if (message.type() === "error") errors.push(message.text()); });
     await page.goto(`${server.origin}/tests/browser/r187-field4-harness.html?a3d-cold-start-look=0`, { waitUntil: "domcontentloaded" });
     await page.waitForFunction(() => !!window.__field4);
-    const result = await page.evaluate(({ backend, positions }) => window.__field4(backend, positions),
+    const { captures, ...result } = await page.evaluate(({ backend, positions }) => window.__field4(backend, positions),
       { backend, positions: cases.map(c => c.position) });
+    for (const [name, capture] of Object.entries(captures)) {
+      await info.attach(backend + "-" + name + ".png", { body: Buffer.from(capture.png, "base64"), contentType: "image/png" });
+    }
     await info.attach("face-submissions", { body: JSON.stringify(result), contentType: "application/json" });
     console.log("F4_SHADOWS", JSON.stringify(result));
     expect(errors).toEqual([]);
@@ -49,6 +52,10 @@ for (const backend of ["webgl2", "webgpu"] as const) {
     if (backend === "webgl2" && process.env.AURA3D_WEBGPU_VENDOR) {
       expect(result.renderer?.toLowerCase()).toContain(process.env.AURA3D_WEBGPU_VENDOR.toLowerCase());
       expect(result.renderer).not.toMatch(/swiftshader|software|llvmpipe/i);
+    }
+    for (const [i, red] of captures.lit.red.entries()) {
+      expect(red - captures.shadow.red[i]!, "receiver pixel " + i).toBeGreaterThan(16);
+      expect(Math.abs(captures.shadow.red[i]! - captures.retained.red[i]!)).toBeLessThanOrEqual(1);
     }
     expect(result.frames).toHaveLength(cases.length);
     for (const [i, { position, dirty, clean }] of result.frames.entries()) {
