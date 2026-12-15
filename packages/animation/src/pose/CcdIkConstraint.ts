@@ -93,8 +93,8 @@ export function solveCcdIk(
   target: Vec3
 ): CcdIkResult {
   const weight = spec.weight ?? 1;
-  if (weight <= 0 || spec.chain.length === 0) return { iterations: 0, tipError: Infinity, reached: false };
-  const maxIterations = Math.min(spec.iterationCap ?? 8, spec.iterations ?? 8);
+  if (spec.chain.length === 0) return { iterations: 0, tipError: Infinity, reached: false };
+  const maxIterations = weight <= 0 ? 0 : Math.min(spec.iterationCap ?? 8, spec.iterations ?? 8);
   const tolerance = spec.tolerance ?? 0.001;
 
   const inverse = invertAffineMat4(modelMatrix);
@@ -130,17 +130,22 @@ export function solveCcdIk(
     };
   }).reverse();
   const effector = ancestors.length - 1;
-  const stretch = Math.max(...[0, 4, 8].map(i => Math.hypot(modelMatrix[i]!, modelMatrix[i + 1]!, modelMatrix[i + 2]!)));
   const solver = new CcdIkSolver(rig, links.length ? [{
-    effector, target: transform(inverse, target), links, iterations: maxIterations, tolerance: tolerance / stretch
+    effector, target: transform(inverse, target), links, iterations: maxIterations, tolerance, distanceMatrix: modelMatrix
   }] : []);
   const iterations = solver.update(weight)[0]?.iterations ?? 0;
-  for (const { bone } of links) pose.rotations.set(rig.bones[bone]!.rotation, ancestors[bone]! * 4);
+  for (const { bone } of links) {
+    const offset = ancestors[bone]! * 4;
+    if (weight > 0) pose.rotations.set(rig.bones[bone]!.rotation, offset);
+    // Draw the quantized pose consumed by the actor, including paused poses.
+    rig.bones[bone]!.rotation = [pose.rotations[offset]!, pose.rotations[offset + 1]!, pose.rotations[offset + 2]!, pose.rotations[offset + 3]!];
+  }
   const tip = transform(modelMatrix, rig.boneWorldPositions()[effector]!);
   const tipError = Math.hypot(tip[0] - target[0], tip[1] - target[1], tip[2] - target[2]);
   if (spec.drawSegment) {
     const { segments } = solver.describe();
-    segments.forEach(([a, b], i) => spec.drawSegment!(transform(modelMatrix, a), transform(modelMatrix, b), i < links.length ? "link" : "error"));
+    for (const [a, b] of segments.slice(0, links.length)) spec.drawSegment(transform(modelMatrix, a), transform(modelMatrix, b), "link");
+    spec.drawSegment(tip, target, "error");
   }
   return { iterations, tipError, reached: tipError <= tolerance };
 }

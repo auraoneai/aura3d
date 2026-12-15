@@ -419,7 +419,9 @@ export interface SkeletonSceneNode {
 export class NodeSkeleton extends Skeleton {
   private readonly previous = new Float32Array(this.bones.length * 16);
   private revision = 0;
-  private readonly uploads = new WeakMap<object, number>();
+  private static readonly uploads = new WeakMap<object, { owner: object; revision: number }>();
+  private readonly owner = {};
+  private readonly nodes: readonly SkeletonSceneNode[];
 
   constructor(nodes: readonly SkeletonSceneNode[], inverseBinds?: readonly Mat4[]) {
     const indices = new Map(nodes.map((node, index) => [node, index]));
@@ -437,7 +439,29 @@ export class NodeSkeleton extends Skeleton {
       });
       return bone;
     }));
+    this.nodes = [...nodes];
     if (!inverseBinds) this.calculateInverses();
+  }
+
+  /** Scene cloning resolves joints before the cloned hierarchy is reparented.
+   * Joints outside the cloned forest receive an independent pose snapshot. */
+  [Symbol.for("@aura3d/scene/clone-rig")](lookup: (transform: object) => SkeletonSceneNode["transform"] | undefined): NodeSkeleton {
+    const nodes: SkeletonSceneNode[] = [];
+    for (const [index, bone] of this.bones.entries()) {
+      const detached = bone.clone();
+      const transform = lookup(this.nodes[index]!.transform) ?? {
+        get position() { return detached.translation; },
+        get rotation() { return detached.rotation; },
+        get scale() { return detached.scale; },
+        setPosition(...v: Vec3) { detached.translation = v; },
+        setRotation(...v: Quat) { detached.rotation = v; },
+        setScale(...v: Vec3) { detached.scale = v; }
+      };
+      nodes.push({ name: bone.name, transform, parent: nodes[bone.parentIndex] });
+    }
+    const rig = new NodeSkeleton(nodes, this.bones.map(bone => [...bone.inverseBindMatrix] as Mat4));
+    rig.bones.forEach((bone, index) => { bone.springChain = this.bones[index]!.springChain; });
+    return rig;
   }
 
   /** Color and shadow passes share a destination key. Use a new key on device restoration. */
@@ -448,9 +472,10 @@ export class NodeSkeleton extends Skeleton {
       this.revision++;
     }
     const revision = this.revision;
-    if (this.uploads.get(destination) === revision) return false;
+    const current = NodeSkeleton.uploads.get(destination);
+    if (current?.owner === this.owner && current.revision === revision) return false;
     upload(palette);
-    this.uploads.set(destination, revision);
+    NodeSkeleton.uploads.set(destination, { owner: this.owner, revision });
     return true;
   }
 }

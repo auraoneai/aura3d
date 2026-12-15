@@ -277,6 +277,8 @@ function morphTargetNamesOf(mesh: Mesh): readonly string[] {
 export class SkinnedMesh extends Mesh {
   readonly isSkinnedMesh = true;
   private rig?: MeshSkeleton;
+  private paletteKey?: { readonly transientSkinPalette: true; retired: boolean };
+  private paletteScratch?: Float32Array;
   private streams?: SkinStreams;
   private mode?: "attached" | "detached";
   private rest?: Mat4;
@@ -311,6 +313,8 @@ export class SkinnedMesh extends Mesh {
     streams?.normalize(skeleton.bones.length);
     if (!matrix) skeleton.calculateInverses();
     this.rest = bind as Mat4;
+    if (this.paletteKey) this.paletteKey.retired = true;
+    this.paletteKey = { transientSkinPalette: true, retired: false };
     this.rig = skeleton;
     this.streams = streams;
     return this.updateSkinning();
@@ -363,7 +367,9 @@ export class SkinnedMesh extends Mesh {
     const source = this.rig.matrixPaletteBuffer();
     const jointCount = this.rig.bones.length;
     if (source.length !== jointCount * 16) throw new RangeError("Skeleton palette length mismatch.");
-    const matrices = new Float32Array(source.length);
+    const previous = this.renderable.skinning;
+    // Stage the result so invalid input cannot corrupt the previous frame.
+    const matrices = this.paletteScratch?.length === source.length ? this.paletteScratch : new Float32Array(source.length);
     for (let offset = 0; offset < source.length; offset += 16) {
       const delta = source.subarray(offset, offset + 16) as unknown as Mat4;
       matrices.set(multiplyMat4(inverse, multiplyMat4(delta, this.rest)), offset);
@@ -371,7 +377,15 @@ export class SkinnedMesh extends Mesh {
     if (!matrices.every(Number.isFinite)) throw new RangeError("Non-finite skin palette.");
     this.inverse = inverse;
     const extra = this.streams?.extra ?? this.renderable.skinning?.extraInfluences;
-    this.renderable.skinning = { jointCount, matrices, ...(extra ? { extraInfluences: true } : {}) };
+    if (previous && "paletteKey" in previous && previous.paletteKey === this.paletteKey &&
+        Boolean(previous.extraInfluences) === Boolean(extra)) {
+      this.paletteScratch = matrices;
+      previous.matrices.set(matrices);
+    } else {
+      this.paletteScratch = undefined;
+      const binding = { jointCount, matrices, paletteKey: this.paletteKey, ...(extra ? { extraInfluences: true } : {}) };
+      this.renderable.skinning = binding;
+    }
   }
 
   override setRenderable(renderable: Renderable | RenderableDescriptor): this {
@@ -385,6 +399,8 @@ export class SkinnedMesh extends Mesh {
   }
 
   private clearBinding(): void {
+    if (this.paletteKey) this.paletteKey.retired = true;
+    this.paletteScratch = this.paletteKey = undefined;
     this.rig = this.streams = this.rest = this.inverse = this.mode = undefined;
   }
 

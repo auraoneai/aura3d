@@ -9,6 +9,7 @@ import * as graph from "./SceneGraphOps.js";
 import type { Quat, Vec3 } from "./MathTypes.js";
 
 let nextSceneNodeId = 1n;
+const sceneCloneRigKey = Symbol.for("@aura3d/scene/clone-rig");
 const sceneCloneOwnerKey = Symbol.for("@aura3d/scene/clone-owner");
 type StructureNotification = "reparent" | "removal" | "disposal";
 const notifyingStructureRoots = new Map<SceneNode, StructureNotification>();
@@ -1046,6 +1047,17 @@ function cloneState(value: unknown, values: Map<object, unknown>): unknown {
   if (values.has(value)) return values.get(value);
   if (typeof value === "function") return value;
   if (value instanceof SceneNode) return value;
+  // Live rigs close over joint transforms. Resolve them against the forest
+  // map, before copying derived state would detach the rig or copy its caches.
+  const rigClone = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(value) ?? {}, sceneCloneRigKey)?.value;
+  if (typeof rigClone === "function") {
+    const rig = rigClone.call(value, (joint: object) => values.get(joint));
+    if (!rig || typeof rig !== "object" || rig === value || Object.getPrototypeOf(rig) !== Object.getPrototypeOf(value)) {
+      throw new ValidationError("SCENE_CLONE_DATA", "Rig clone must return a distinct instance of the same type.");
+    }
+    values.set(value, rig);
+    return rig;
+  }
   const ownerMarker = Object.getOwnPropertyDescriptor(value, sceneCloneOwnerKey);
   if (ownerMarker && "value" in ownerMarker && ownerMarker.value === true) return value;
   if (value instanceof Renderable) {

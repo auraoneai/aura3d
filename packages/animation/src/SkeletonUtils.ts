@@ -64,6 +64,24 @@ export interface RetargetClipOptions extends RetargetOptions {
   readonly trim?: readonly [number, number];
 }
 
+/** Pass a Skeleton or a bound SkinnedMesh after its world transform has been updated. */
+type RetargetRig = Skeleton | { readonly skeleton?: unknown; readonly matrixWorld: Mat4 };
+
+function skeletonOf(rig: RetargetRig): Skeleton {
+  const skeleton = rig instanceof Skeleton ? rig : rig.skeleton;
+  if (!(skeleton instanceof Skeleton)) throw new Error("Retargeting requires a mesh bound to a Skeleton.");
+  return skeleton;
+}
+
+function parentTransforms<T extends RetargetOptions>(target: RetargetRig, source: RetargetRig, options: T): T {
+  if (target instanceof Skeleton && source instanceof Skeleton) return options;
+  return {
+    ...options,
+    sourceParentWorld: options.sourceParentWorld ?? (source instanceof Skeleton ? undefined : source.matrixWorld),
+    targetParentWorld: options.targetParentWorld ?? (target instanceof Skeleton ? undefined : target.matrixWorld)
+  };
+}
+
 const sourceName = (bone: Bone, options: RetargetOptions): string | undefined =>
   options.getBoneName !== undefined ? options.getBoneName(bone) : options.names?.[bone.name] ?? bone.name;
 
@@ -97,7 +115,9 @@ const quatMultiply = (a: Quat, b: Quat): Quat => [
  * retargetPose(target, source, { names: { Hips: "hip", Leg: "leg" }, scale: 2 });
  * // target leg: same bend as the source leg, still 0.9 long; target hip at twice the source height
  */
-export function retargetPose(target: Skeleton, source: Skeleton, options: RetargetOptions = {}): void {
+export function retargetPose(targetRig: RetargetRig, sourceRig: RetargetRig, options: RetargetOptions = {}): void {
+  const target = skeletonOf(targetRig), source = skeletonOf(sourceRig);
+  options = parentTransforms(targetRig, sourceRig, options);
   const hip = options.hip ?? "hip";
   const scale = options.scale ?? 1;
   const influence = options.hipInfluence ?? [1, 1, 1];
@@ -108,12 +128,16 @@ export function retargetPose(target: Skeleton, source: Skeleton, options: Retarg
     ? multiplyMat4(inverseTarget, options.sourceParentWorld ?? identityMat4()) : undefined;
   const sourceWorlds = source.worldMatrices().map(matrix =>
     conversion ? multiplyMat4(conversion, matrix) : [...matrix] as unknown as Mat4);
-  const kept = preserve ? target.bones.map(bone => bone.translation) : undefined;
   // World matrices of the target as they are rebuilt, parents before children.
   const worlds: Mat4[] = new Array(target.bones.length);
+  // Carry hip offsets through descendants when copying translations. Otherwise
+  // each child's absolute source position cancels its parent's hip adjustment.
+  const shifts: (Vec3 | undefined)[] = [];
   for (let index = 0; index < target.bones.length; index += 1) {
     const bone = target.bones[index]!;
     const parentWorld = bone.parentIndex >= 0 ? worlds[bone.parentIndex]! : undefined;
+    const shift = shifts[bone.parentIndex];
+    shifts[index] = shift;
     const name = sourceName(bone, options);
     const from = name === undefined ? -1 : source.getBoneIndex(name);
     if (from < 0) {
@@ -129,11 +153,15 @@ export function retargetPose(target: Skeleton, source: Skeleton, options: Retarg
     if (offset !== undefined) rotation = quatMultiply(rotation, offset);
     let position: Vec3 = [sourceWorld[12], sourceWorld[13], sourceWorld[14]];
     if (name === hip) {
+      const origin = position;
       position = [
         position[0] * scale * influence[0] + (options.hipPosition?.[0] ?? 0) * scale,
         position[1] * scale * influence[1] + (options.hipPosition?.[1] ?? 0) * scale,
         position[2] * scale * influence[2] + (options.hipPosition?.[2] ?? 0) * scale
       ];
+      shifts[index] = [position[0] - origin[0], position[1] - origin[1], position[2] - origin[2]];
+    } else if (shift) {
+      position = [position[0] + shift[0], position[1] + shift[1], position[2] + shift[2]];
     }
     // The source bone's orientation without its scale, at the source bone's position.
     const world = composeMat4(position, rotation, [1, 1, 1]);
@@ -145,14 +173,11 @@ export function retargetPose(target: Skeleton, source: Skeleton, options: Retarg
       local = multiplyMat4(inverse, world);
     }
     const parts = decomposeAffineMat4(local);
-    bone.translation = parts.translation;
+    // NodeSkeleton exposes live mutable TRS arrays. Saving and restoring the
+    // old array reference would retain the new translation as well.
+    if (!preserve || name === hip) bone.translation = parts.translation;
     bone.rotation = parts.rotation;
     bone.scale = parts.scale;
-  }
-  if (kept !== undefined) {
-    target.bones.forEach((bone, index) => {
-      if (sourceName(bone, options) !== hip) bone.translation = kept[index]!;
-    });
   }
 }
 
@@ -208,7 +233,9 @@ export function poseSkeletonFromClip(skeleton: Skeleton, clip: AnimationClip, ti
  *   fps: 30
  * });
  */
-export function retargetClip(target: Skeleton, source: Skeleton, clip: AnimationClip, options: RetargetClipOptions = {}): AnimationClip {
+export function retargetClip(targetRig: RetargetRig, sourceRig: RetargetRig, clip: AnimationClip, options: RetargetClipOptions = {}): AnimationClip {
+  const target = skeletonOf(targetRig), source = skeletonOf(sourceRig);
+  options = parentTransforms(targetRig, sourceRig, options);
   const hip = options.hip ?? "hip";
   const duration = clip.duration;
   const fps = options.fps ?? (duration > 0 ? Math.max(...clip.tracks.map(track => track.keyframes.length), 2) / duration : 30);
@@ -218,6 +245,7 @@ export function retargetClip(target: Skeleton, source: Skeleton, clip: Animation
   let startTime = 0, count = frames;
   if (options.trim !== undefined) {
     // The kept part starts exactly at trim[0] and is sampled at the same step as the whole clip.
+    if (!options.trim.every(Number.isFinite)) throw new Error("retargetClip: trim must contain finite times.");
     startTime = Math.max(0, options.trim[0]);
     count = Math.min(Math.round(options.trim[1] * fps), frames) - Math.max(0, Math.round(options.trim[0] * fps));
     if (count < 1) throw new Error("retargetClip: trim leaves no frame.");
@@ -303,8 +331,9 @@ export interface SkinnedHierarchyNode {
  * parallelTraverse(original, copy, (a, b) => console.log(a.name, "->", b.name));
  */
 export function parallelTraverse(a: SkinnedHierarchyNode, b: SkinnedHierarchyNode, callback: (a: SkinnedHierarchyNode, b: SkinnedHierarchyNode) => void): void {
-  callback(a, b);
   const first = a.children ?? [], second = b.children ?? [];
+  if (first.length !== second.length) throw new Error("parallelTraverse: the two hierarchies do not have the same shape.");
+  callback(a, b);
   for (let index = 0; index < first.length; index += 1) {
     const other = second[index];
     if (other === undefined) throw new Error("parallelTraverse: the two hierarchies do not have the same shape.");

@@ -51,6 +51,8 @@ interface MutablePaletteEntry {
   /** Cached zero-filled `u_jointMatrices` for shaders that still declare the array (E21). */
   zeroJointUniforms: Float32Array;
   uploadedFrame: number;
+  /** Both samplers can read current when a moving rig comes to rest. */
+  stationary: boolean;
   /** Set once the first upload's matrices passed the finite scan (T0.10). */
   finiteValidated: boolean;
 }
@@ -74,7 +76,9 @@ export class SkinningPaletteTextureCache implements SkinningPaletteTextureCacheL
       const entry = this.entries.get(key);
       if (!entry) {
         this.unstampedKeys.delete(key);
-      } else if (this.frameId - entry.uploadedFrame > SkinningPaletteTextureCache.unstampedIdleFrames) {
+      } else if ((Object.getOwnPropertyDescriptor(key, "transientSkinPalette")?.value === true &&
+          Object.getOwnPropertyDescriptor(key, "retired")?.value === true) ||
+          this.frameId - entry.uploadedFrame > SkinningPaletteTextureCache.unstampedIdleFrames) {
         this.release(key);
         this.unstampedKeys.delete(key);
       }
@@ -109,6 +113,8 @@ export class SkinningPaletteTextureCache implements SkinningPaletteTextureCacheL
   entry(key: object, jointCount: number): MutablePaletteEntry {
     let entry = this.entries.get(key);
     if (!entry) {
+      // Scene-bound meshes have no renderer-specific disposal hook.
+      if (Object.getOwnPropertyDescriptor(key, "transientSkinPalette")?.value === true) this.markUnstamped(key);
       entry = this.createEntry(key, jointCount);
       this.entries.set(key, entry);
       this.createdThisFrame += 2;
@@ -131,6 +137,21 @@ export class SkinningPaletteTextureCache implements SkinningPaletteTextureCacheL
     if (matrices.length > entry.currentData.length) {
       throw new Error("Skinning palette does not fit the data texture");
     }
+    // At frame start the last displayed pose is in previous. Avoid writing
+    // either texture when it is still current, even on the first paused frame.
+    if (entry.uploadedFrame !== -1 && matrices.length === entry.jointCount * 16) {
+      let same = true;
+      for (let i = 0; i < matrices.length; i++) {
+        if (matrices[i] !== entry.previousData[i]) { same = false; break; }
+      }
+      if (same) {
+        this.swap(key);
+        entry.stationary = true;
+        entry.uploadedFrame = this.frameId;
+        return;
+      }
+    }
+    entry.stationary = false;
     entry.currentData.fill(0, matrices.length);
     entry.currentData.set(matrices);
     entry.current.update(entry.currentData);
@@ -147,6 +168,7 @@ export class SkinningPaletteTextureCache implements SkinningPaletteTextureCacheL
   swap(key: object): void {
     const entry = this.entries.get(key);
     if (!entry) return;
+    entry.stationary = false;
     const current = entry.current;
     const currentData = entry.currentData;
     entry.current = entry.previous;
@@ -162,6 +184,7 @@ export class SkinningPaletteTextureCache implements SkinningPaletteTextureCacheL
     entry.current.dispose();
     entry.previous.dispose();
     this.entries.delete(key);
+    this.unstampedKeys.delete(key);
     this.keysUsedLastFrame.delete(key);
   }
 
@@ -202,12 +225,15 @@ export class SkinningPaletteTextureCache implements SkinningPaletteTextureCacheL
   } {
     const entry = this.entry(key, jointCount);
     this.keysUsedLastFrame.add(key);
+    // Callers acquire before upload. Resolve bindings after the stationary
+    // decision so velocity sees identical transforms on a paused frame.
+    const cache = this;
     return {
-      current: entry.current,
-      previous: entry.previous,
+      get current() { return entry.current; },
+      get previous() { return entry.stationary ? entry.current : entry.previous; },
       textureSize: entry.textureSize,
-      currentBinding: this.bindingFor(entry, entry.current),
-      previousBinding: this.bindingFor(entry, entry.previous),
+      get currentBinding() { return cache.bindingFor(entry, this.current); },
+      get previousBinding() { return cache.bindingFor(entry, this.previous); },
       zeroJointUniforms: entry.zeroJointUniforms,
       get finiteValidated() {
         return entry.finiteValidated;
@@ -259,6 +285,7 @@ export class SkinningPaletteTextureCache implements SkinningPaletteTextureCacheL
       bindings: new WeakMap(),
       zeroJointUniforms: new Float32Array(96 * 16),
       uploadedFrame: -1,
+      stationary: false,
       finiteValidated: false
     };
   }

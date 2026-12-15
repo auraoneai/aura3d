@@ -60,6 +60,8 @@ export interface CcdIkChain {
   readonly maxAngle?: number;
   /** How much of the solved pose to apply: 0 keeps the pose from before the update, 1 applies it fully. */
   readonly blendFactor?: number;
+  /** Optional affine transform for measuring error and tolerance in world units. */
+  readonly distanceMatrix?: ArrayLike<number>;
   /** The solver stops early once the effector is this close to the target. Default 0.00001. */
   readonly tolerance?: number;
 }
@@ -286,9 +288,19 @@ export class CcdIkSolver {
     const initial = blend < 1 ? links.map(({ index }) => [...bones[index]!.rotation] as unknown as Quat) : undefined;
     const target = this.targetPosition(chain);
 
+    // Even a collinear target can arrive with an out-of-range animated pose.
+    // Enforce active limits before the first early-out or zero-angle sweep.
+    if (iterations > 0 && blend > 0) {
+      for (const { link, index } of links) {
+        if (link.enabled === false) break;
+        if (link.hinge || link.rotationMin || link.rotationMax) {
+          bones[index]!.rotation = constrainRotation(quatNormalize(bones[index]!.rotation), link);
+        }
+      }
+    }
     let passes = 0;
     for (let pass = 0; pass < iterations; pass += 1) {
-      if (this.distanceTo(effector, target) <= tolerance) break;
+      if (this.distanceTo(effector, target, chain.distanceMatrix) <= tolerance) break;
       passes += 1;
       let rotated = false;
       for (const { link, index } of links) {
@@ -325,10 +337,8 @@ export class CcdIkSolver {
         if (axis === undefined) continue;
         const half = angle / 2, s = Math.sin(half);
         const bone = bones[index]!;
-        let rotation = quatMultiply(quatNormalize(bone.rotation), [axis[0] * s, axis[1] * s, axis[2] * s, Math.cos(half)]);
-        if (link.hinge !== undefined) rotation = limitToHinge(rotation, link.hinge);
-        if (link.rotationMin !== undefined || link.rotationMax !== undefined) rotation = clampEulerXYZ(rotation, link.rotationMin, link.rotationMax);
-        bone.rotation = rotation;
+        const rotation = quatMultiply(quatNormalize(bone.rotation), [axis[0] * s, axis[1] * s, axis[2] * s, Math.cos(half)]);
+        bone.rotation = constrainRotation(rotation, link);
         rotated = true;
       }
       if (!rotated) break;
@@ -339,7 +349,7 @@ export class CcdIkSolver {
         bones[index]!.rotation = quatSlerp(initial[at]!, quatNormalize(bones[index]!.rotation), blend);
       });
     }
-    const distance = this.distanceTo(effector, target);
+    const distance = this.distanceTo(effector, target, chain.distanceMatrix);
     return { iterations: passes, distance, reached: distance <= tolerance };
   }
 
@@ -384,9 +394,15 @@ export class CcdIkSolver {
     return [worlds[index * 16 + 12]!, worlds[index * 16 + 13]!, worlds[index * 16 + 14]!];
   }
 
-  private distanceTo(bone: number, target: Vec3): number {
+  private distanceTo(bone: number, target: Vec3, matrix?: ArrayLike<number>): number {
     const worlds = this.skeleton.worldMatricesBuffer();
-    return Math.hypot(worlds[bone * 16 + 12]! - target[0], worlds[bone * 16 + 13]! - target[1], worlds[bone * 16 + 14]! - target[2]);
+    const x = worlds[bone * 16 + 12]! - target[0], y = worlds[bone * 16 + 13]! - target[1], z = worlds[bone * 16 + 14]! - target[2];
+    if (!matrix) return Math.hypot(x, y, z);
+    return Math.hypot(
+      matrix[0]! * x + matrix[4]! * y + matrix[8]! * z,
+      matrix[1]! * x + matrix[5]! * y + matrix[9]! * z,
+      matrix[2]! * x + matrix[6]! * y + matrix[10]! * z
+    );
   }
 
   private boneIndex(bone: string | number, role: string): number {
@@ -405,9 +421,39 @@ export class CcdIkSolver {
   }
 }
 
+function constrainRotation(rotation: Quat, link: CcdIkLink): Quat {
+  const hinged = link.hinge ? limitToHinge(rotation, link.hinge) : rotation;
+  return link.rotationMin || link.rotationMax ? clampEulerXYZ(hinged, link.rotationMin, link.rotationMax) : hinged;
+}
+
 const dot = (a: Vec3, b: Vec3): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const cross = (a: Vec3, b: Vec3): Vec3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const normalize = (v: Vec3): Vec3 | undefined => {
   const length = Math.hypot(v[0], v[1], v[2]);
   return length <= 1e-12 ? undefined : [v[0] / length, v[1] / length, v[2] / length];
 };
+
+/**
+ * One retained line helper for one actor constraint. Pass drawSegment to the
+ * constraint and mount with helpers.live(app, () => debug.lines). The final
+ * error segment publishes the entire pose at once. Links are cyan, error red.
+ */
+export class CcdIkDebugLines {
+  private pending: Vec3[] = [];
+  private published: Vec3[] = [];
+  readonly drawSegment = (a: Vec3, b: Vec3, kind: "link" | "error"): void => {
+    this.pending.push(a, b);
+    if (kind === "error") {
+      this.published = this.pending;
+      this.pending = [];
+    }
+  };
+
+  get lines() {
+    const positions: readonly Vec3[] = this.published.length ? this.published : [[0, 0, 0], [0, 0, 0]];
+    return {
+      kind: "line", line: "segments", positions,
+      colors: positions.map((_, index) => index < positions.length - 2 ? "#00e5ff" as const : "#ff4050" as const)
+    } as const;
+  }
+}
