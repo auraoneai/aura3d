@@ -102,12 +102,13 @@ export async function capturePlan({ candidate, plan, root, launch, partial = fal
               append("controls", control);
             }
           }
-          const { display, radiance, ids, camera, ...sample } = frames.length === 1
+          const { display, radiance, ids, normals, camera, ...sample } = frames.length === 1
             ? frames[0] : await composeCapture(job, frames, index, w, h);
           const png = Buffer.from(display);
           captureDigest(png);
           if (!(ids instanceof Uint32Array) || ids.length !== w * h || !camera) throw new Error("invalid attachments");
-          const record = { ...sample, ...identity, ...(controls.length && { controls }), camera, cameraSha256: digest(JSON.stringify(camera)),
+          const normalFile = job.id === "B06" ? storeNormals(normals, w, h, store) : {};
+          const record = { ...sample, ...identity, ...normalFile, ...(controls.length && { controls }), camera, cameraSha256: digest(JSON.stringify(camera)),
             display: store(".png", png), radiance: store(".exr", encodeRadiance(radiance, w, h)),
             ids: store(".ids", Buffer.from(ids.buffer, ids.byteOffset, ids.byteLength)) };
           append("frames", record);
@@ -149,4 +150,14 @@ export async function capturePlan({ candidate, plan, root, launch, partial = fal
   // Collection alone cannot qualify a run. validate.mjs must read and score
   // the files relative to the original frozen plan directory.
   return { directory, failures, collected: !failures.length };
+}
+
+export function storeNormals(normals, width, height, store) {
+  if (!(normals instanceof Float32Array) || normals.length !== width * height * 3) {
+    throw new Error("missing B06 signed XYZ normal plane");
+  }
+  for (const value of normals) {
+    if (!Number.isFinite(value) || Math.abs(value) > 1.001) throw new Error("invalid B06 normal component");
+  }
+  return { normals: store(".normals", Buffer.from(normals.buffer, normals.byteOffset, normals.byteLength)) };
 }

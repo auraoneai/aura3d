@@ -182,6 +182,8 @@ test("stages installed benchmark graphs with only their own runtime, probe and r
   for (const id of ["B01", "B04", "B05", "B06", "B09", "B10"]) {
     assert.match(installedArm("three", id, three.installRoot).source, /GLTFLoader/);
   }
+  assert.match(installedArm("three", "B04", three.installRoot).source, /csm\/CSM\.js/);
+  assert.doesNotMatch(installedArm("three", "B05", three.installRoot).source, /csm\/CSM\.js/);
   const result = await stageDevice(aura);
   const graph = join(aura.root, "B07.mjs");
   assert.equal(result.graphSha256, createHash("sha256").update(readFileSync(graph)).digest("hex"));
@@ -292,4 +294,19 @@ test("visual capture snapshots the rendered canvas before resolving its own time
   assert.equal(result.historyReset, true);
   await scene.dispose();
   await device.dispose();
+});
+
+test("B06 persists the signed XYZ view only and rejects malformed captures", async () => {
+  const { storeNormals } = await import("./matched.mjs");
+  const values = new Float32Array([99, -1, 0, 0, 99]);
+  const store = (suffix, bytes) => {
+    assert.equal(suffix, ".normals");
+    assert.equal(bytes.length, 12);
+    assert.equal(bytes.readFloatLE(0), -1);
+    return "stored";
+  };
+  assert.deepEqual(storeNormals(values.subarray(1, 4), 1, 1, store), { normals: "stored" });
+  for (const invalid of [undefined, values, new Float32Array([0, NaN, 0]), new Float32Array([2, 0, 0])]) {
+    assert.throws(() => storeNormals(invalid, 1, 1, store), /B06/);
+  }
 });

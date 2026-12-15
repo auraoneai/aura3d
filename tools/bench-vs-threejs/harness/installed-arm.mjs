@@ -7,6 +7,7 @@ import { THREE_R187_VERSION } from "../shared/arms.mjs";
 function controlSource(id) {
   const addons = [];
   if (["B01", "B04", "B05", "B06", "B09", "B10"].includes(id)) addons.push(["loaders", "GLTFLoader"]);
+  if (id === "B04") addons.push(["csm", "CSM"]);
   if (["B01", "B02", "B06"].includes(id)) addons.push(["lights", "RectAreaLightUniformsLib"]);
   if (id === "B02") {
     for (const name of ["EffectComposer", "RenderPass", "BokehPass", "OutputPass"]) addons.push(["postprocessing", name]);

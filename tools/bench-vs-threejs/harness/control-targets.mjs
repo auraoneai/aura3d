@@ -27,26 +27,47 @@ export function createControlTargets({ renderer, scene, camera, canvas, three: T
     const id = source.userData?.maskId ?? node.userData?.maskId;
     if (!Number.isInteger(id) || id < 0 || id > 0xffffffff) throw new Error("missing or invalid projected maskId");
     // Project the nearest surface, including zero-ID occluders and glass.
-    // Only geometry coverage is meaningful here. Reject fragment-dependent
-    // coverage rather than silently filling cutouts with the object's ID.
-    if (source.isShaderMaterial || source.alphaTest || source.alphaHash || source.alphaToCoverage ||
+    // B06 hair cards use the base-color texture's alpha on UV0. Reject
+    // additional coverage sources that this replay cannot reproduce.
+    const cutoff = source.alphaTest ?? 0;
+    const map = cutoff > 0 ? source.map : null;
+    if (!Number.isFinite(cutoff) || cutoff < 0 || cutoff > 1 ||
+        cutoff > 0 && (!map?.isTexture || map.channel !== 0 || !map.matrix ||
+          !node.geometry?.attributes?.uv || source.alphaMap || source.vertexColors || source.transparent ||
+          !Number.isFinite(source.opacity) || source.opacity < 0 || source.opacity > 1) ||
+        source.isShaderMaterial || source.alphaHash || source.alphaToCoverage ||
         source.displacementMap || source.clippingPlanes?.length || source.stencilWrite ||
         source.wireframe || source.transparent && (source.alphaMap || source.map || !source.opacity)) {
       throw new Error("unsupported control mask coverage");
     }
     let variants = materials.get(source);
     if (!variants) materials.set(source, variants = new Map());
-    let material = variants.get(id);
+    const key = map ? "cutout:" + id : id;
+    let material = variants.get(key);
     if (!material) {
       // The depth vertex path includes skinning, morphs and instancing. Keep
       // fixture vertex edits (e.g. B04 wind) on that same projected geometry.
       material = new T.ShaderMaterial({
         glslVersion: T.GLSL3, toneMapped: false, blending: T.NoBlending,
-        uniforms: { projectedId: { value: id } },
+        uniforms: { projectedId: { value: id }, ...(map && {
+          map: { value: map }, mapTransform: { value: map.matrix },
+          opacity: { value: source.opacity }, alphaTest: { value: cutoff }
+        }) },
         vertexShader: T.ShaderLib.depth.vertexShader,
         fragmentShader: `uniform highp uint projectedId;
           layout(location = 0) out highp uint maskId;
-          void main() { maskId = projectedId; }`
+          #include <uv_pars_fragment>
+          #include <map_pars_fragment>
+          #include <alphatest_pars_fragment>
+          uniform float opacity;
+          void main() {
+            #ifdef USE_MAP
+              vec4 diffuseColor = vec4(1.0, 1.0, 1.0, opacity);
+              #include <map_fragment>
+              #include <alphatest_fragment>
+            #endif
+            maskId = projectedId;
+          }`
       });
       material.onBeforeCompile = (shader, owner) => {
         const original = shader.fragmentShader;
@@ -54,7 +75,15 @@ export function createControlTargets({ renderer, scene, camera, canvas, three: T
         if (shader.fragmentShader !== original) throw new Error("custom fragment coverage in control mask");
       };
       material.customProgramCacheKey = () => source.customProgramCacheKey();
-      variants.set(id, material);
+      variants.set(key, material);
+    }
+    if (map) {
+      // ShaderMaterial needs both the renderer flags and live uniform values.
+      if (map.matrixAutoUpdate) map.updateMatrix();
+      material.map = material.uniforms.map.value = map;
+      material.uniforms.mapTransform.value = map.matrix;
+      material.alphaTest = material.uniforms.alphaTest.value = cutoff;
+      material.uniforms.opacity.value = source.opacity;
     }
     material.side = source.side;
     material.visible = source.visible;

@@ -148,3 +148,53 @@ test("sky receives its explicit background ID and declared gaps fail before allo
   assert.deepEqual(clears[0], [5, 0, 0, 0]);
   reader.dispose();
 });
+
+test("B06 cutouts reuse UV0, texture transforms and live alpha before writing depth and IDs", () => {
+  const { create, source, node, frame, shaders, draws } = setup();
+  const map = { isTexture: true, channel: 0, matrix: {}, matrixAutoUpdate: true,
+    updateMatrix() { this.matrix = { updated: true }; } };
+  Object.assign(source, { map, alphaTest: 0.5, opacity: 1 });
+  node.geometry = { attributes: { uv: {} } };
+  const reader = create();
+  reader.capture(frame);
+  const mask = shaders[0];
+  assert.equal(draws[1][1], mask);
+  assert.equal(mask.side, source.side);
+  assert.equal(mask.map, map);
+  assert.equal(mask.uniforms.map.value, map);
+  assert.equal(mask.uniforms.mapTransform.value, map.matrix);
+  assert.equal(map.matrix.updated, true);
+  assert.equal(mask.alphaTest, 0.5);
+  assert.equal(mask.uniforms.alphaTest.value, 0.5);
+  assert.match(mask.fragmentShader, /<map_fragment>\s+#include <alphatest_fragment>\s+#endif\s+maskId = projectedId/);
+  source.opacity = 0.75;
+  source.alphaTest = 0.4;
+  source.map = { ...map };
+  reader.capture(frame);
+  assert.equal(mask.uniforms.map.value, source.map);
+  assert.equal(mask.uniforms.mapTransform.value, source.map.matrix);
+  assert.equal(mask.uniforms.alphaTest.value, 0.4);
+  assert.equal(mask.uniforms.opacity.value, 0.75);
+  source.alphaTest = 0;
+  reader.capture(frame);
+  assert.notEqual(draws.at(-1)[1], mask);
+  assert.equal(draws.at(-1)[1].map, undefined);
+  reader.dispose();
+  assert.ok(shaders.every(shader => shader.disposed === 1));
+});
+
+test("rejects incomplete or unsupported cutout coverage before drawing", () => {
+  const { create, source, node, frame, draws } = setup();
+  const map = { isTexture: true, channel: 0, matrix: {} };
+  Object.assign(source, { map, opacity: 1, alphaTest: 0.5 });
+  const reader = create();
+  assert.throws(() => reader.capture(frame), /mask coverage/);
+  node.geometry = { attributes: { uv: {} } };
+  for (const patch of [{ map: { ...map, channel: 1 } }, { alphaMap: map }, { alphaHash: true },
+    { alphaToCoverage: true }, { vertexColors: true }, { transparent: true }, { alphaTest: NaN }, { opacity: NaN }]) {
+    node.material = { ...source, ...patch };
+    assert.throws(() => reader.capture(frame), /mask coverage/);
+  }
+  assert.equal(draws.length, 0);
+  reader.dispose();
+});

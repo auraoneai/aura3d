@@ -92,11 +92,14 @@ export function browserLauncher({ startBrowser, origins }) {
               }
               return btoa(data);
             };
-            const { display, ids, radiance, ...record } = await globalThis.matchedScene.capture(i);
+            const { display, ids, radiance, normals, ...record } = await globalThis.matchedScene.capture(i);
             if (!(display instanceof Uint8Array && ids instanceof Uint32Array && radiance instanceof Float32Array)) {
               throw new Error("expected PNG bytes, Uint32 masks and Float32 radiance");
             }
-            return { ...record, display: encode(display), ids: encode(ids), radiance: encode(radiance) };
+            if (normals !== undefined && (!(normals instanceof Float32Array) || normals.length !== ids.length * 3)) {
+              throw new Error("invalid signed XYZ normal plane");
+            }
+            return { ...record, ...(normals && { normals: encode(normals) }), display: encode(display), ids: encode(ids), radiance: encode(radiance) };
           }, index);
           assertClean();
           const plane = (base64, Type) => {
@@ -107,6 +110,7 @@ export function browserLauncher({ startBrowser, origins }) {
             ? await (await import("../visual/fixtures/B10/screenshots.mjs")).captureMobileOverlays(page) : undefined;
           assertClean();
           return { ...result, ...(overlays ? { overlays } : {}), display: Buffer.from(result.display, "base64"),
+            ...(result.normals && { normals: plane(result.normals, Float32Array) }),
             ids: plane(result.ids, Uint32Array), radiance: plane(result.radiance, Float32Array) };
         }
       };

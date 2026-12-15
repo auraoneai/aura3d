@@ -165,6 +165,7 @@ function validateSequence(seq) {
   validateReference(seq.reference, scene.masks, Object.values(seq.graphSha256));
   assert(seq.reference.frames?.length === manifest.frames, "incomplete reference sequence");
   for (const ref of seq.reference.frames) {
+    if (seq.id === "B06") checkLink(ref.normals);
     assert(sha(ref.cameraSha256), "missing camera hash");
     for (const plane of ["display", "radiance", "ids", "motionXY", "visibility"]) checkLink(ref[plane]);
   }
@@ -239,7 +240,7 @@ export function checkFrame(record, seq, candidate, next) {
   assert(timing && ["frameMs", "taskMs", "compileMs", "gpuMs"].every((k) => finite(timing[k])) &&
     timing.frameMs > 0 && timing.gpuMs > 0 && timing.gpuValid === true &&
     ["heapBytes", "gpuBytes", "transferBytes"].every((k) => count(timing[k])), "missing or invalid frame timing");
-  for (const plane of ["display", "radiance", "ids"]) {
+  for (const plane of ["display", "radiance", "ids", ...(seq.id === "B06" ? ["normals"] : [])]) {
     checkLink(r[plane]);
     assert(r[plane].path !== ref[plane].path, "candidate shares reference path");
   }
