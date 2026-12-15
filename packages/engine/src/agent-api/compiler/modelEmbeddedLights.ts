@@ -104,7 +104,7 @@ export function collectEmbeddedModelLights(
 
 /** Replace suppresses external lights once per frame, independently of model ordering. */
 export function composeEmbeddedLights(
-  authored: readonly CollectedLight[], embedded: readonly CollectedLight[], compatibility: readonly CollectedLight[],
+  authored: readonly CollectedLight[], embedded: readonly CollectedLight[], compatibility: Iterable<CollectedLight>,
   replace: boolean
 ): readonly CollectedLight[] {
   return replace ? embedded : [...authored, ...embedded, ...compatibility];
