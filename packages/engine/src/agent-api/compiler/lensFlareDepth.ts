@@ -161,21 +161,44 @@ const taps = [[0, 0], ...Array.from({ length: 8 }, (_, i) => {
   return [0.8 * Math.cos(angle), 0.8 * Math.sin(angle)];
 })];
 
+/**
+ * Per-flare tap results carried between frames. 6.0: a frame casts `FLARE_TAPS_PER_FRAME` of the nine rays (round robin)
+ * and reuses the others' last results, so a steady flare costs a third of the rays (Apex Overdrive's headlight flares cost
+ * about 1.5 ms per frame on a CPU-bound route). When a cast tap changed, the rest are cast too (same-frame response), and
+ * a camera cut or a new flare casts all nine.
+ */
+export interface FlareTapState {
+  readonly visible: boolean[];
+  next: number;
+}
+
+export const FLARE_TAPS_PER_FRAME = 3;
+
 export function flareDepthVisibility(
   occluders: readonly Occluder[], basis: LensFlareBasis, eye: AuraVec3,
-  world: AuraVec3, depth: number, near: number, radius: number, orthographic: boolean
+  world: AuraVec3, depth: number, near: number, radius: number, orthographic: boolean,
+  state?: FlareTapState
 ): number {
-  if (!occluders.length) return 1;
-  // One byte comparison per cached mesh tree for all nine taps (no geometry is written while the rays are cast).
-  return withSceneQueryBatch(() => tapVisibility(occluders, basis, eye, world, depth, near, radius, orthographic));
+  if (!occluders.length) {
+    if (state) { state.visible.fill(true); }
+    return 1;
+  }
+  // One byte comparison per cached mesh tree for all cast taps (no geometry is written while the rays are cast).
+  return withSceneQueryBatch(() => tapVisibility(occluders, basis, eye, world, depth, near, radius, orthographic, state));
+}
+
+/** A fresh tap state: every tap is cast on its first frame. */
+export function createFlareTapState(): FlareTapState {
+  return { visible: [], next: 0 };
 }
 
 function tapVisibility(
   occluders: readonly Occluder[], basis: LensFlareBasis, eye: AuraVec3,
-  world: AuraVec3, depth: number, near: number, radius: number, orthographic: boolean
+  world: AuraVec3, depth: number, near: number, radius: number, orthographic: boolean,
+  state?: FlareTapState
 ): number {
-  let visible = 0;
-  for (const tap of taps) {
+  const castTap = (index: number): boolean => {
+    const tap = taps[index]!;
     const start: [number, number, number] = [0, 0, 0];
     const direction: [number, number, number] = [0, 0, 0];
     // Begin at the near plane. A perspective ray diverges from the eye,
@@ -189,10 +212,32 @@ function tapVisibility(
     const length = Math.hypot(...direction);
     for (let i = 0; i < 3; i++) direction[i] = direction[i]! / length;
     const end = (depth - near) * length * (1 - 1e-6);
-    if (!occluders.some(({ item, bounds }) =>
+    return !occluders.some(({ item, bounds }) =>
       (!bounds || crosses(bounds, start, direction, end)) &&
       intersectRenderItem(item, item.label, item.diagnosticNodeId, start, direction, 0, end).length > 0
-    )) visible++;
+    );
+  };
+  const results = new Array<boolean | undefined>(taps.length);
+  if (state && state.visible.length === taps.length) {
+    // Round robin: a few taps per frame. If any of them changed, the occlusion is moving: cast the rest now as well,
+    // so a light that gets covered or uncovered responds on the same frame as with all nine.
+    let changed = false;
+    for (let i = 0; i < FLARE_TAPS_PER_FRAME; i++) {
+      const index = (state.next + i) % taps.length;
+      results[index] = castTap(index);
+      if (results[index] !== state.visible[index]) changed = true;
+    }
+    state.next = (state.next + FLARE_TAPS_PER_FRAME) % taps.length;
+    for (let index = 0; index < taps.length; index++) {
+      if (results[index] === undefined) results[index] = changed ? castTap(index) : state.visible[index];
+    }
+  } else {
+    for (let index = 0; index < taps.length; index++) results[index] = castTap(index);
+  }
+  let visible = 0;
+  for (let index = 0; index < taps.length; index++) {
+    if (state) state.visible[index] = results[index]!;
+    if (results[index]) visible++;
   }
   return visible / taps.length;
 }

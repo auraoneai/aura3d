@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { Geometry, UnlitMaterial, type RenderItem } from "@aura3d/rendering";
 import { createProductionLensFlares } from "../../../packages/engine/src/agent-api/compiler/lensFlare";
-import { flareOccluders } from "../../../packages/engine/src/agent-api/compiler/lensFlareDepth";
+import { createFlareTapState, flareDepthVisibility, flareOccluders } from "../../../packages/engine/src/agent-api/compiler/lensFlareDepth";
 import { createLensFlareNode, type AuraLensFlareOptions } from "../../../packages/engine/src/agent-api/nodes/lensFlare";
 import type { AuraCameraSpec, AuraSceneSnapshot } from "../../../packages/engine/src/agent-api/nodes/types";
 
@@ -142,6 +142,26 @@ describe("R187-186 projected lens flare source depth", () => {
       expect([...morphed.bounds!.max]).toEqual([0.5, 2.5, 0.5]);
       // Non-finite palettes fall back to testing every triangle.
       expect(flareOccluders([{ geometry, skinning: { jointCount: 1, matrices: new Float32Array(16).fill(Number.NaN) } } as unknown as RenderItem])[0]!.bounds).toBeUndefined();
+    } finally { geometry.dispose(); }
+  });
+
+  it("casts three of the nine rays on a steady frame and all of them when one changes (6.0)", () => {
+    const geometry = Geometry.litCube(1);
+    try {
+      const basis = { forward: [0, 0, -1], right: [1, 0, 0], up: [0, 1, 0] } as never;
+      let rays = 0;
+      const wall = (x: number) => {
+        const [occluder] = flareOccluders([{ geometry, modelMatrix: new Float32Array(at(x, 5)) } as RenderItem]);
+        return [{ item: occluder!.item, get bounds() { rays++; return occluder!.bounds; } }];
+      };
+      const taps = createFlareTapState();
+      const measure = (x: number) => { rays = 0; const v = flareDepthVisibility(wall(x), basis, [0, 0, 10], [2, 0, 0], 10, 0.1, 0.2, false, taps); return [v, rays]; };
+      expect(measure(-40)).toEqual([1, 9]);
+      expect(measure(-40)).toEqual([1, 3]);
+      expect(measure(-40)).toEqual([1, 3]);
+      // The wall moves over the light: the first taps cast see the change, so every tap is re-cast this frame.
+      expect(measure(1)).toEqual([0, 9]);
+      expect(measure(1)).toEqual([0, 3]);
     } finally { geometry.dispose(); }
   });
 });
