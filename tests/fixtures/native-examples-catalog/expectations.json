@@ -2628,7 +2628,7 @@
       },
       "source": {
         "path": "apps/showcase-aura-hoops-3d/src/main.ts",
-        "sha256": "fb712dbd10e88b8a9e47955e7e3d8472bfffb2ece94fecbecdbab960d1cd3173"
+        "sha256": "6482b6e0afd3ddabdb935b7e9d2f850f595d963dd64ccb6df33df569adc46f32"
       },
       "sourceDependencies": [
         {
@@ -3189,7 +3189,7 @@
       },
       "source": {
         "path": "apps/showcase-aura-links-3d/src/main.ts",
-        "sha256": "38059ed9dc1b9d0e3a4691ba6dc07a7b38c0586c855a6825e63e83e640d83db0"
+        "sha256": "5bc840ef7e91d0ed472c498c22b1fd7e10676a076f072637ce61b5a30bc77a33"
       },
       "sourceDependencies": [
         {
@@ -3423,7 +3423,7 @@
       },
       "source": {
         "path": "apps/showcase-iron-crown/src/main.ts",
-        "sha256": "9e8d9d2ba10ffb39c50d9f718429a66b286fb6620b4532534a80a8b0decde762"
+        "sha256": "a2b6faf0e7f47add779b7ad2a047f5d7c98bbadbad742d0432c3e3c88ffe30c3"
       },
       "sourceDependencies": [
         {
@@ -3601,7 +3601,7 @@
       },
       "source": {
         "path": "apps/showcase-teleoperator/src/main.ts",
-        "sha256": "91a7eddf6e1a676aed4182810b0e0fa7f7bdca3e18cdd003fcefa5a3b78b917a"
+        "sha256": "f768b325e8cb1018d4386a464c8e9a2e404e5afba7636d0f26c5b21c9e49e791"
       },
       "sourceDependencies": [
         {
@@ -4980,7 +4980,7 @@
       },
       "source": {
         "path": "examples/silt-and-signal-port/main.ts",
-        "sha256": "d036285016104b3807a9950ba00f09cd0e8bd957f3dc0db6e1941289378acc58"
+        "sha256": "4affbfc32afc951d7b4ee25dc2643541229a7b9e90c0772334704cf242a4a735"
       },
       "sourceDependencies": [
         {
@@ -5076,7 +5076,7 @@
         },
         {
           "path": "examples/silt-and-signal-port/main.ts",
-          "sha256": "d036285016104b3807a9950ba00f09cd0e8bd957f3dc0db6e1941289378acc58"
+          "sha256": "4affbfc32afc951d7b4ee25dc2643541229a7b9e90c0772334704cf242a4a735"
         },
         {
           "path": "apps/showcase-port-shared/diag.ts",
@@ -7093,12 +7093,12 @@
       },
       "source": {
         "path": "apps/showcase-tidebound/src/main.ts",
-        "sha256": "2bebd263c476fdcf45038705e27e65cbab50532f66286e8d16135cc4f9656525"
+        "sha256": "1169280b29ba324a19c1e0f5bb4242d67a75273fc98c6c3c61790e2f72987f69"
       },
       "sourceDependencies": [
         {
           "path": "apps/showcase-tidebound/src/game/art.ts",
-          "sha256": "213d047c3151598a5213b487d71705a2cd8fed9fa79ca9fdf241e61d1dc65fcb"
+          "sha256": "4b2a6b3add53030d7deb899bbd3136f11afe7aceb6c5204ce5b748d7e859c9f6"
         },
         {
           "path": "apps/showcase-tidebound/src/game/contract.ts",
