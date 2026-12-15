@@ -110,17 +110,17 @@ export const HALF_TURN_MAT3 = [-1, 0, 0, 0, 1, 0, 0, 0, -1] as const;
 
 /** Hero: 5.7.1 dielectric clearcoat parity over baked cobalt+tangerine albedo (clears PBR_PAINT_METALLIC 0.98 tinting) + warm rim. */
 export function idolHeroPaint(): readonly AuraModelMaterialOverride[] {
-  return [{ metallic: 0.04, roughness: 0.26, clearcoat: 1.0, clearcoatRoughness: 0.06, envMapIntensity: 0.68, rim: { color: APEX_PALETTE.tangerine, power: 3.4, intensity: 0.55 } }];
+  return [{ metallic: 0.04, roughness: 0.24, clearcoat: 1.0, clearcoatRoughness: 0.025, envMapIntensity: 1.2, rim: { color: APEX_PALETTE.tangerine, power: 3.4, intensity: 0.55 } }];
 }
 
 /** Sky-lane rivals: crisp clearcoat graphite with reserved rival-red rim (AO-A2). */
 export function idolRivalPaint(): readonly AuraModelMaterialOverride[] {
-  return [{ metallic: 0.12, roughness: 0.28, clearcoat: 0.92, clearcoatRoughness: 0.08, rim: { color: APEX_PALETTE.rival, power: 2.5, intensity: 0.95 } }];
+  return [{ metallic: 0.12, roughness: 0.26, clearcoat: 1, clearcoatRoughness: 0.04, envMapIntensity: 1.1, rim: { color: APEX_PALETTE.rival, power: 2.5, intensity: 0.95 } }];
 }
 
 /** Traffic: 5.7.1 dielectric clearcoat lacquer and warm sunset rim; preserves baked texture detail without muddy metallic clamp. */
 export function idolTrafficPaint(): readonly AuraModelMaterialOverride[] {
-  return [{ metallic: 0.05, roughness: 0.3, clearcoat: 0.95, clearcoatRoughness: 0.08, rim: { color: "#ffb272", power: 3.6, intensity: 0.32 } }];
+  return [{ metallic: 0.05, roughness: 0.28, clearcoat: 1, clearcoatRoughness: 0.04, envMapIntensity: 1.05, rim: { color: "#ffb272", power: 3.6, intensity: 0.32 } }];
 }
 
 /**

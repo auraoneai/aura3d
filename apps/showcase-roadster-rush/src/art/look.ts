@@ -70,11 +70,17 @@ export const APEX_SCENE_FOG_RANGE = {
 } as const;
 
 /** Own grade (AO-P1): one grade stage, written through the look's grade override. */
-export const APEX_GRADE = { contrast: 1.12, saturation: 1.08 } as const;
-/** Racer bloom (AO-P2 / 5.7.2): tuned threshold & gain so wet asphalt glare stays crisp without blowout. */
-export const APEX_BLOOM = { intensity: 0.48, threshold: 0.92, scatter: 0.5 } as const;
+export const APEX_GRADE = { contrast: 1.2, saturation: 1.3 } as const;
+/** 6.0 uplift: vibrance on the HDR grade (patched with the time-of-day white balance), so the paint and sky carry colour. */
+export const APEX_VIBRANCE = 0.35;
+/**
+ * Racer bloom (AO-P2; 6.0 uplift): production strength so brake bars, sky halos, bolts, plumes and the sun corona glow.
+ * The bloom node keeps `antiBlowout`; its `maxIntensity` (the bloom-input luminance clamp) is 10, because a cap near the
+ * threshold starves the bloom (1.3 over a 0.84 threshold left the lamps nearly unbloomed).
+ */
+export const APEX_BLOOM = { intensity: 0.82, threshold: 0.84, scatter: 0.62 } as const;
 /** High-tier post (AO-P3, AO-P4): motion blur strength and god-ray density; both off on reduced motion or below High. */
-export const APEX_MOTION_BLUR = 0.12;
+export const APEX_MOTION_BLUR = 0.18;
 export const APEX_GOD_RAY_DENSITY = 0.06;
 /** Output-overlay flashes (AO-P4): crash warm, rocket cyan; peak never above 0.3 (PRD §6.3 reduced flash). */
 export const APEX_FLASH_PEAK = 0.3;

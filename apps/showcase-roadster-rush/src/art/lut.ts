@@ -14,7 +14,7 @@
  *    0.022 per channel, zero at black and at mid grey, and scaled down on saturated colours so the cyan player, the red
  *    rivals and the sodium lamps keep their hue.
  */
-import { APEX_PALETTE, hexToUnit } from "./look";
+import { APEX_PALETTE, APEX_VIBRANCE, hexToUnit } from "./look";
 
 export type LutRgb = readonly [number, number, number];
 
@@ -155,6 +155,7 @@ export function apexGradePatch(
   return {
     temperature: round3(frame.grade.temperature),
     tint: round3(frame.grade.tint),
+    vibrance: APEX_VIBRANCE,
     ...(lutUrl ? { lut: lutUrl, lutIntensity: APEX_LUT_INTENSITY } : {})
   };
 }
