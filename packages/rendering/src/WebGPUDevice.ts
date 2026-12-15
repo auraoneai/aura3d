@@ -5177,6 +5177,7 @@ export class WebGPUDevice implements RenderDevice {
       source.nativeExtraColors.length > 0 || destination.nativeExtraColors.length > 0);
     destination.recordColorCopy(write.mipLevel, write.texture);
     this.nativeSubmissions += 1;
+    if (options.waitForQueue === false) return;
     const fence = this.device.queue.onSubmittedWorkDone?.();
     if (fence && typeof (fence as Promise<void>).then === "function") await fence;
     throwIfWebGPUReadbackAborted(options.signal);

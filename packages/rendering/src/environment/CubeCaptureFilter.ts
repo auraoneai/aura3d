@@ -98,20 +98,54 @@ fn radiance(d: vec3f) -> vec4f {
   });
 }
 
-/** Pause before overwriting scratch until the current layer copy has been queued. */
-function* filterSteps(device: RenderDevice, source: RenderTarget, signal?: AbortSignal): Generator<RenderResourceCopyOptions, RenderTarget> {
-  const levels = 1 + Math.floor(Math.log2(source.width));
+interface FilterResources {
+  readonly shader: ShaderModule;
+  readonly pipeline: RenderPipeline;
+  readonly vertices: VertexBuffer;
+  readonly vertexBuffer: ReturnType<VertexBuffer["upload"]>;
+}
+
+/**
+ * 6.0: the GGX filter program, pipeline and triangle are built once per device. Building them for every capture
+ * compiled and linked a program (WebGL2) or created a shader module and pipeline (WebGPU) per capture; a cube camera
+ * that captures every frame recompiled every frame, and on WebGPU the new pipeline was still compiling when its draws
+ * were issued. They live as long as the device (a few hundred bytes of GPU state).
+ */
+const filterResources = new WeakMap<RenderDevice, FilterResources>();
+
+function filterResourcesFor(device: RenderDevice): FilterResources {
+  const cached = filterResources.get(device);
+  // A lost and restored context (or a disposed program) rebuilds them.
+  if (cached && cached.shader.peek(device) === cached.pipeline.shader && !(cached.vertexBuffer as { readonly disposed?: boolean }).disposed) return cached;
+  if (cached) {
+    filterResources.delete(device);
+    try { cached.vertices.dispose(); cached.shader.dispose(); } catch { /* The lost context already released them. */ }
+  }
   const vertices = new VertexBuffer(VertexFormat.P3, 3);
   const shader = filterShader();
-  let pipeline: RenderPipeline | undefined;
-  let cube: RenderTarget | undefined;
   try {
     vertices.setAttribute(0, "position", [-1, -1, 0]);
     vertices.setAttribute(1, "position", [3, -1, 0]);
     vertices.setAttribute(2, "position", [-1, 3, 0]);
     const vertexBuffer = vertices.upload(device);
-    pipeline = new RenderPipeline({ label: "cube-capture-ggx", shader: shader.compile(device), vertexFormat: vertices.format,
+    const pipeline = new RenderPipeline({ label: "cube-capture-ggx", shader: shader.compile(device), vertexFormat: vertices.format,
       topology: "triangles", renderState: { depthTest: false, depthWrite: false, cullMode: "none", blend: false } });
+    const resources = { shader, pipeline, vertices, vertexBuffer };
+    filterResources.set(device, resources);
+    return resources;
+  } catch (error) {
+    vertices.dispose();
+    shader.dispose();
+    throw error;
+  }
+}
+
+/** Pause before overwriting scratch until the current layer copy has been queued. */
+function* filterSteps(device: RenderDevice, source: RenderTarget, signal?: AbortSignal): Generator<RenderResourceCopyOptions, RenderTarget> {
+  const levels = 1 + Math.floor(Math.log2(source.width));
+  let cube: RenderTarget | undefined;
+  try {
+    const { pipeline, vertexBuffer } = filterResourcesFor(device);
     cube = device.createRenderTarget({ width: source.width, height: source.height, format: "rgba16f", depth: false,
       label: source.label + "-ggx", dimension: "cube", mipLevelCount: levels });
     const binding = new TextureBinding({ name: "u_source", texture: source.colorTexture, expectedDimension: "cube", required: true });
@@ -142,10 +176,6 @@ function* filterSteps(device: RenderDevice, source: RenderTarget, signal?: Abort
   } catch (error) {
     cube?.dispose();
     throw error;
-  } finally {
-    pipeline?.dispose();
-    vertices.dispose();
-    shader.dispose();
   }
 }
 
@@ -166,7 +196,10 @@ export async function filterCapturedCube(device: RenderDevice, source: RenderTar
   const steps = filterSteps(device, source, signal);
   let step = steps.next();
   while (!step.done) {
-    try { await device.copyRenderTarget(step.value); }
+    // Queue order already puts each copy before the next draw into the scratch face and before any later use of the
+    // cube, so only the encoding is awaited: waiting for the GPU queue after each of the 6 x mip copies cost one GPU
+    // round trip per copy (48 for a 128 px cube) on every capture.
+    try { await device.copyRenderTarget({ ...step.value, waitForQueue: false }); }
     catch (error) { steps.throw(error); throw error; }
     step = steps.next();
   }

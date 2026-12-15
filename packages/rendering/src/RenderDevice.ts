@@ -383,6 +383,11 @@ export interface RenderResourceCopyOptions {
   /** Unscaled, bottom-left rectangle in the selected mip levels. Defaults to a whole-image copy. */
   readonly region?: RenderTargetColorRegion;
   readonly signal?: AbortSignal;
+  /**
+   * Asynchronous copies resolve after the GPU queue has completed the copy (default true). `false` resolves once the
+   * copy is submitted: later submissions still observe it in queue order.
+   */
+  readonly waitForQueue?: boolean;
 }
 
 /** Attachment-specific transfer. Results are caller-owned; abort discards staging/results. */

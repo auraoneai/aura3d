@@ -81,7 +81,7 @@ export function createReflectionProbe(probe: ReflectionProbe): ReflectionProbe {
  * exposed through the same environment-cubemap binding consumed by PBR.
  */
 export class CubeCameraReflectionCapture {
-  public readonly probe: ReflectionProbe;
+  private currentProbe: ReflectionProbe;
   public readonly resolution: number;
   public readonly near: number;
   public readonly far: number;
@@ -100,7 +100,7 @@ export class CubeCameraReflectionCapture {
 
   constructor(device: RenderDevice, probe: ReflectionProbe, options: CubeCameraReflectionCaptureOptions = {}) {
     this.device = device;
-    this.probe = createReflectionProbe(probe);
+    this.currentProbe = createReflectionProbe(probe);
     this.resolution = positiveInteger(options.resolution ?? 128, "cube reflection resolution");
     this.near = positiveFinite(options.near ?? 0.05, "cube reflection near plane");
     this.far = positiveFinite(options.far ?? this.probe.radius, "cube reflection far plane");
@@ -109,6 +109,18 @@ export class CubeCameraReflectionCapture {
     this.clearColor = validateClearColor(options.clearColor ?? [0, 0, 0, 1]);
     this.gpuCapture = options.captureMode === "gpu" || (options.captureMode === undefined && this.sampleCount === 1 && device.kind !== "mock");
     if (this.gpuCapture && this.sampleCount !== 1) throw new Error("GPU HDR cube capture requires a single-sample target.");
+  }
+
+  /** The capture origin and radius; `moveTo` replaces it. */
+  get probe(): ReflectionProbe { return this.currentProbe; }
+
+  /**
+   * Moves the capture origin for the next capture. The published cube, its targets and the filter resources are kept,
+   * so a cube camera that follows a moving object does not allocate a new capture (and re-capture at once) every frame.
+   */
+  moveTo(position: readonly [number, number, number]): void {
+    this.assertAlive();
+    this.currentProbe = createReflectionProbe({ ...this.currentProbe, position: [position[0], position[1], position[2]] });
   }
 
   private readbackTargets(): readonly RenderTarget[] {

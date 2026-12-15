@@ -1071,6 +1071,40 @@ describe("prd02 probes contributor (PRD-02 §6.6)", () => {
     expect(() => probes.reflection({ name: "bad", position: [0, 0, 0], box: { min: [0, 0, 0], max: [0, 1, 1] } })).toThrow(/extents/);
   });
 
+  it("completes a time-sliced periodic probe and keeps a once probe while every frame issues a new scene snapshot", async () => {
+    // 6.0: the production frame path restarted partial captures whenever the PRD07 snapshot changed (every frame in an
+    // animated game), so an everyNFrames probe re-rendered face 0 every frame and never published its cube.
+    const { renderProductionSourceWithProbes } = await import("../../../../packages/engine/src/agent-api/compiler/renderer");
+    const { bindPrd07RendererAuthority } = await import("../../../../packages/rendering/src/vfx/Prd07RendererBridge");
+    const device = new MockRenderDevice();
+    const owner = {}, canvas = {}, overlay = {};
+    const source = probeSource({
+      "prd02.probes.board": { kind: "probe", probe: "reflection", name: "board", options: { position: [0, 0, 0], boxHalfExtents: [1, 1, 1], resolution: 64, update: "once" } },
+      "prd02.probes.sweep": { kind: "probe", probe: "reflection", name: "sweep", options: { position: [4, 0, 0], boxHalfExtents: [1, 1, 1], resolution: 64, update: { everyNFrames: 100 } } }
+    });
+    const flags = ctxFor(source).flags;
+    const faces: string[] = [];
+    const renderer = {
+      device,
+      renderProbeFace: (_source: unknown, face: number, target: RenderTarget) => { faces.push(`${(target.label ?? "").split("-f")[0]}:${face}`); },
+      render: () => device.getDiagnostics()
+    };
+    const unbind = bindPrd07RendererAuthority(renderer, device, owner, canvas, {
+      owner, canvas, overlay, isLive: () => true, capture: () => ({}) as never, isCurrent: () => true, onRevoke: () => () => {}
+    });
+    try {
+      for (let frame = 0; frame < 20; frame += 1) renderProductionSourceWithProbes(renderer as never, source, undefined, flags, owner);
+      expect(faces.filter((face) => face.startsWith("probe-board"))).toHaveLength(6);
+      expect(faces.filter((face) => face.startsWith("probe-sweep"))).toEqual([0, 1, 2, 3, 4, 5].map((face) => `probe-sweep:${face}`));
+      const atSweep = { geometry: {} as never, modelMatrix: Float32Array.from([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 4, 0, 0, 1]) };
+      expect(applyProbeEnvironmentCubes([atSweep], device, owner)[0]!.environmentCube?.texture?.label).toMatch(/probe-sweep/);
+    } finally {
+      unbind();
+      disposePrd02Probes(device);
+      device.dispose();
+    }
+  });
+
   it("submits the same completed source only after capture in both production render paths", async () => {
     const { renderProductionSourceWithProbes, renderProductionSourceWithProbesAsync } = await import("../../../../packages/engine/src/agent-api/compiler/renderer");
     const device = new MockRenderDevice();
