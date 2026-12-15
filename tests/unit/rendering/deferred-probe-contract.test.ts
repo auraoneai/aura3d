@@ -25,30 +25,22 @@ function makeInput(lease: DeferredProbeLease): DeferredProbeInput {
   };
 }
 
-/** Evaluate the emitted rotation expression with host arithmetic, not WGSL execution. */
-function evaluateShaderRotation(shader: string, functionName: string, angle: number, direction: readonly number[]): number[] {
-  const rotate = shader.match(new RegExp(`fn ${functionName}[\\s\\S]*?return vec3f\\(([^;]+)\\);`));
-  expect(rotate).not.toBeNull();
-  const rotationExpressions = rotate![1]!.split(",");
-  expect(rotationExpressions).toHaveLength(3);
-  const c = Math.cos(angle), s = Math.sin(angle);
-  return rotationExpressions.map((expression) => {
-    expect(expression).toMatch(/^[\s\d.csdxyz+*\-]+$/);
-    const evaluate = new Function("c", "s", "d", `return ${expression}`) as (c: number, s: number, d: { x: number; y: number; z: number }) => number;
-    return evaluate(c, s, { x: direction[0]!, y: direction[1]!, z: direction[2]! });
-  });
+/** Apply the actual column-major lookup matrix packed for the shader. */
+function evaluateShaderRotation(packed: Float32Array, d: readonly number[]): number[] {
+  return [0, 1, 2].map(i => packed[76 + i]! * d[0]! + packed[80 + i]! * d[1]! + packed[84 + i]! * d[2]!);
 }
 
 /** Evaluate the actual WGSL's SH expression with independently reconstructed lanes. */
 function evaluateShaderSh(shader: string, packed: Float32Array, normal: readonly number[]): number[] {
-  const rotated = evaluateShaderRotation(shader, "a3dDeferredProbeRotateY", packed[29]!, normal);
+  expect(shader).toContain("deferredProbe.orientation * vec4f(direction, 0.0)");
+  const rotated = evaluateShaderRotation(packed, normal);
   const length = Math.hypot(...rotated);
   const [x, y, z] = rotated.map((component) => component / length) as [number, number, number];
 
   const lanes: number[][] = [];
   for (const match of shader.matchAll(/let c([0-8]) = ([^;]+);/g)) {
     const selected: number[] = [];
-    for (const reference of match[2]!.matchAll(/deferredProbe\.sh\[(\d+)\]\.([xyzw]+)/g)) {
+    for (const reference of match[2]!.matchAll(/sh\[(\d+)\]\.([xyzw]+)/g)) {
       for (const component of reference[2]!) selected.push(Number(reference[1]) * 4 + "xyzw".indexOf(component));
     }
     lanes[Number(match[1])] = selected;
@@ -91,22 +83,21 @@ function evaluateShaderSpecular(shader: string, controls: Float32Array, dialect:
   const length = Math.hypot(...mixed);
   const bent = mixed.map((value) => value / length);
 
-  const lodExpression = fragment.match(/let lod = ([^;]+);/)?.[1];
-  expect(lodExpression).toBeDefined();
-  const mipField = dialect === "deferred" ? "deferredProbe.controls.x" : "material.probe.x";
-  expect(lodExpression).toContain(mipField);
-  const scalarLod = lodExpression!.replace(mipField, "mipCount");
-  expect(scalarLod).toMatch(/^[\s\d.a-zA-Z,+*()\-]+$/);
-  const evaluateLod = new Function("mipCount", "roughness", "max", `return ${scalarLod}`) as (mipCount: number, roughness: number, max: typeof Math.max) => number;
-  const lod = evaluateLod(controls[28]!, roughness, Math.max);
-
-  const sample = fragment.match(/textureSampleLevel\(\s*(\w+),\s*(\w+),\s*(\w+)\(bent,\s*([^)]*)\),\s*lod\)\.rgb \* ([^;]+);/);
-  expect(sample).not.toBeNull();
-  const [texture, sampler, rotation, angle, intensity] = sample!.slice(1);
-  expect([texture, sampler, rotation, angle, intensity]).toEqual(dialect === "deferred"
-    ? ["deferredProbeTexture", "deferredProbeSampler", "a3dDeferredProbeRotateY", "deferredProbe.controls.y", "deferredProbe.controls.w"]
-    : ["u_envSpecularTexture", "u_envSpecularSampler", "generatedRotateY", "material.probe.y", "material.probe.w"]);
-  const direction = evaluateShaderRotation(shader, rotation!, controls[29]!, bent);
+  let lod: number;
+  if (dialect === "forward") {
+    expect(fragment).toContain("generatedProbeRadiance(bent, roughness)");
+    expect(shader).toContain("material.envOrientation * vec4f(direction, 0.0)");
+    expect(shader).toContain("let f = roughness * (2.0 - roughness)");
+    expect(shader).toContain("textureSampleLevel(u_envSpecularTexture, u_envSpecularSampler, d, (material.probe.x - 1.0) * f)");
+    expect(shader).toContain("return outgoing * material.probe.w");
+    lod = (controls[28]! - 1) * roughness * (2 - roughness);
+  } else {
+    expect(fragment).toContain("let lod = (max(deferredProbe.controls.x, 1.0) - 1.0) * roughness * (2.0 - roughness)");
+    expect(fragment).toContain("textureSampleLevel(deferredProbeTexture, deferredProbeSampler,");
+    expect(fragment).toContain("(deferredProbe.orientation * vec4f(bent, 0.0)).xyz, lod).rgb * deferredProbe.controls.w");
+    lod = (Math.max(controls[28]!, 1) - 1) * roughness * (2 - roughness);
+  }
+  const direction = evaluateShaderRotation(controls, bent);
   // A direction- and LOD-dependent synthetic radiance makes both inputs observable.
   const syntheticSample = [4 + direction[0]! + lod, 2 + direction[1]!, 1 + direction[2]! * 0.5 + lod * 0.2];
   return { direction, lod, radiance: syntheticSample.map((value) => value * controls[31]!) };
@@ -125,7 +116,7 @@ describe("deferred global environment probe", () => {
     const input = deferredProbeFromUniforms(environment.uniforms, lease);
     const packed = packDeferredProbe(input, lease.device);
     expect(packed.lease).toBe(lease);
-    expect(packed.uniforms).toHaveLength(48);
+    expect(packed.uniforms).toHaveLength(92);
     for (let coefficient = 0; coefficient < 9; coefficient++) {
       const scale = coefficient === 0 ? Math.PI : coefficient < 4 ? 2 * Math.PI / 3 : Math.PI / 4;
       for (let channel = 0; channel < 3; channel++) {

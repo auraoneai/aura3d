@@ -1,3 +1,6 @@
+import { GRAPH_PROBE_GLSL, GRAPH_PROBE_WGSL } from "../shaders/advanced-lighting/graph-probe";
+import { CASCADE_SELECT_GLSL, CASCADE_SELECT_WGSL } from "../shadows/CascadeReceiver";
+import { localFilterGlsl, localFilterWgsl } from "./chunks/local_filter";
 import { VARIANCE_RECEIVER_GLSL, VARIANCE_RECEIVER_WGSL } from "../shadows/VarianceReceiver";
 /**
  * Serializable Aura3D shader graph IR and compiler. The IR never accepts source
@@ -27,7 +30,7 @@ export type ShaderGraphBuiltin = `sceneLight${"Direction" | "Radiance" | "Visibi
  * calling a graph function (`call`), or a math operation named after its GLSL counterpart. The screen-space
  * derivatives `dFdx` and `dFdy` point right and up and are only available in fragment output initializers.
  */
-export type ShaderGraphOperation = "constant" | "input" | "uniform" | "local" | "output" | "construct" | "swizzle" | "textureSample" | "storageLoad" | "textureLoad" | "structConstruct" | "structField" | "arrayIndex" | "parameter" | "call" | "noise" | "add" | "sub" | "mul" | "div" | "mod" | "min" | "max" | "pow" | "dot" | "cross" | "distance" | "atan2" | "step" | "sin" | "cos" | "tan" | "abs" | "sign" | "sqrt" | "exp" | "log" | "fract" | "floor" | "ceil" | "saturate" | "oneMinus" | "negate" | "normalize" | "length" | "mix" | "smoothstep" | "clamp" | "select" | "less" | "greater" | "equal" | "dFdx" | "dFdy";
+export type ShaderGraphOperation = "constant" | "input" | "uniform" | "local" | "output" | "construct" | "swizzle" | "textureSample" | "storageLoad" | "textureLoad" | "structConstruct" | "structField" | "arrayIndex" | "parameter" | "call" | "noise" | "add" | "sub" | "mul" | "div" | "mod" | "min" | "max" | "pow" | "dot" | "lightProbeGrid" | "cross" | "distance" | "atan2" | "step" | "sin" | "cos" | "tan" | "abs" | "sign" | "sqrt" | "exp" | "log" | "fract" | "floor" | "ceil" | "saturate" | "oneMinus" | "negate" | "normalize" | "length" | "mix" | "smoothstep" | "clamp" | "select" | "less" | "greater" | "equal" | "dFdx" | "dFdy";
 
 /**
  * One node of a shader graph: an `id` other nodes refer to, the operation, the type of its result and,
@@ -281,12 +284,12 @@ const OUTPUTS: Readonly<Record<ShaderGraphMaterialOutput, readonly ShaderGraphVa
 const ARITY: Readonly<Record<ShaderGraphOperation, number | "construct" | "dynamic">> = {
   constant: 0, input: 0, uniform: 0, local: 0, output: 0, construct: "construct", swizzle: 1, textureSample: 1, storageLoad: 1, textureLoad: 1,
   structConstruct: "dynamic", structField: 1, arrayIndex: 2, parameter: 0, call: "dynamic", noise: 1,
-  add: 2, sub: 2, mul: 2, div: 2, mod: 2, min: 2, max: 2, pow: 2, dot: 2, cross: 2, distance: 2, atan2: 2, step: 2,
+  add: 2, sub: 2, mul: 2, div: 2, mod: 2, min: 2, max: 2, pow: 2, dot: 2, cross: 2, lightProbeGrid: 2, distance: 2, atan2: 2, step: 2,
   sin: 1, cos: 1, tan: 1, abs: 1, sign: 1, sqrt: 1, exp: 1, log: 1, fract: 1, floor: 1, ceil: 1,
   saturate: 1, oneMinus: 1, negate: 1, normalize: 1, length: 1, mix: 3, smoothstep: 3, clamp: 3, select: 3, less: 2, greater: 2, equal: 2,
   dFdx: 1, dFdy: 1
 };
-const DERIVATIVES: ReadonlySet<ShaderGraphOperation> = new Set(["dFdx", "dFdy"]);
+const DERIVATIVES: ReadonlySet<ShaderGraphOperation> = new Set(["dFdx", "dFdy", "lightProbeGrid"]);
 const WIDTH: Readonly<Record<ShaderGraphValueType, number>> = { f32: 1, i32: 1, u32: 1, bool: 1, vec2: 2, vec3: 3, vec4: 4, uvec3: 3 };
 const isFloat = (type: ShaderGraphValueType): boolean => type === "f32" || type === "vec2" || type === "vec3" || type === "vec4";
 const isInt = (type: ShaderGraphValueType): boolean => type === "i32" || type === "u32";
@@ -931,6 +934,10 @@ function validateShaderGraphScope(graph: ShaderGraphDocument, target?: ShaderGra
       }
       case "dot": if (types[0] !== types[1] || !isVector(types[0]!) || types[0] === "uvec3" || node.type !== "f32") mismatch("dot needs equal float vectors and f32 result"); break;
       case "distance": if (types[0] !== types[1] || !isFloat(types[0]!) || node.type !== "f32") mismatch("distance needs equal float operands and f32 result; expand a scalar with construct"); break;
+      case "lightProbeGrid":
+        if (graph.stage !== "material") add("invalid-stage", "lightProbeGrid requires a fragment material", node.id);
+        if (types[0] !== "vec3" || types[1] !== "vec3" || node.type !== "vec3") mismatch("lightProbeGrid needs a vec3 position, normal and result");
+        break;
       case "cross": if (types[0] !== "vec3" || types[1] !== "vec3" || node.type !== "vec3") mismatch("cross needs two vec3 operands and vec3 result"); break;
       case "length": if (!isVector(types[0]!) || types[0] === "uvec3" || node.type !== "f32") mismatch("length needs a float vector and f32 result"); break;
       case "normalize": if (node.type !== types[0] || !isVector(node.type) || node.type === "uvec3") mismatch("normalize needs a float vector and matching result"); break;
@@ -1003,7 +1010,7 @@ function validateShaderGraphScope(graph: ShaderGraphDocument, target?: ShaderGra
   });
   const topology = (["pointSize", "spriteRotation", "shadowVisibility"] as const).filter(key => outputValues[key] !== undefined);
   if (["normal", "metalness", "roughness"].some(key => Object.hasOwn(outputValues, key))) {
-    for (const node of byId.values()) if (node.op === "input" && Object.hasOwn(LIGHT_INPUTS, node.name!)) {
+    for (const node of byId.values()) if (node.op === "lightProbeGrid" || (node.op === "input" && Object.hasOwn(LIGHT_INPUTS, node.name!))) {
       add("invalid-output", "Custom scene lighting cannot be combined with automatic metallic-roughness lighting", node.id);
     }
   }
@@ -1015,7 +1022,7 @@ function validateShaderGraphScope(graph: ShaderGraphDocument, target?: ShaderGra
     if (graph.statements?.length) add("invalid-stage", `${control} requires expression outputs`);
     for (const id of Object.values(outputValues)) if (typeof id === "string") reachable(id, node => {
       if (node.op === "input" && node.name !== "time") add("invalid-stage", `${node.name} is unavailable for ${control}`, node.id);
-      if (["dFdx", "dFdy", "call", "noise", "storageLoad", "textureLoad", "textureSample", "arrayIndex", "structField", "structConstruct"].includes(node.op)) {
+      if (["lightProbeGrid", "dFdx", "dFdy", "call", "noise", "storageLoad", "textureLoad", "textureSample", "arrayIndex", "structField", "structConstruct"].includes(node.op)) {
         add("invalid-stage", `${node.op} is unavailable for ${control}`, node.id);
       }
       if (!isFloat(node.type) && node.type !== "bool") add("invalid-type", `${control} requires float or boolean expressions`, node.id);
@@ -1468,16 +1475,8 @@ vec4 auraGraphCascadeDepth(int cascade, vec2 uv) {
 // @graph-shadow end cascade4
   return vec4(1.0);
 }
-float auraGraphSunShadow(vec3 world, vec3 n, vec3 l) {
-  int count = clamp(int(u_graphCascadeCount), 0, 4);
-  if (count == 0) return 1.0;
-  float viewDepth = u_graphCascadeViewMode < 0.5 ? max(-(u_viewMatrix * vec4(world, 1.0)).z, 0.0)
-    : (u_graphCascadeViewMode < 1.5 ? length(world - u_cameraPosition) : 0.0);
-  int cascade = 0;
-  for (int i = 0; i < 3; ++i) {
-    if (i + 1 >= count || viewDepth <= u_graphCascadeSplits[i]) break;
-    cascade += 1;
-  }
+${CASCADE_SELECT_GLSL}
+float auraGraphCascadeVisibility(int cascade, vec3 world, vec3 n, vec3 l) {
   vec4 params = u_graphCascadeParams[cascade];
   vec4 texel = u_graphCascadeTexels[cascade];
   vec4 clip = u_graphCascadeMatrices[cascade] * vec4(world + n * params.w, 1.0);
@@ -1498,6 +1497,19 @@ float auraGraphSunShadow(vec3 world, vec3 n, vec3 l) {
     weights += weight;
   }
   return mix(1.0, 1.0 - (weights > 0.0 ? occlusion / weights : 0.0), clamp(params.x, 0.0, 1.0));
+}
+float auraGraphSunShadow(vec3 world, vec3 n, vec3 l) {
+  int count = clamp(int(u_graphCascadeCount), 0, 4);
+  if (count == 0) return 1.0;
+  float viewDepth = u_graphCascadeViewMode < 0.5 ? max(-(u_viewMatrix * vec4(world, 1.0)).z, 0.0)
+    : (u_graphCascadeViewMode < 1.5 ? length(world - u_cameraPosition) : 0.0);
+  int cascade = a3dCascadeIndex(viewDepth, u_graphCascadeSplits, count);
+  float visibility = auraGraphCascadeVisibility(cascade, world, n, l);
+  float w = a3dCascadeWeight(viewDepth, u_graphCascadeTexels[cascade].w, u_graphCascadeSplits[cascade]);
+  if (w > 0.0 && cascade + 1 < count) {
+    return mix(visibility, auraGraphCascadeVisibility(cascade + 1, world, n, l), w);
+  }
+  return visibility;
 }
 // @graph-shadow end cascade
 // @graph-shadow begin punctual
@@ -1557,6 +1569,7 @@ float auraGraphAtlasCompare(vec2 uv, float reference) {
   float d = a3dShadowVisibility(texture(u_localShadowAtlas, origin + u_localShadowAtlasTexel), reference);
   return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
 }
+${localFilterGlsl("auraGraphAtlasCompare(uv, reference)", "a3dShadowVisibility(texture(u_localShadowAtlas, tap), reference)")}
 vec3 auraGraphLocalCubeFaceView(vec3 d, int face) {
   if (face == 0) return vec3(-d.z, -d.y, -d.x);
   if (face == 1) return vec3(d.z, -d.y, d.x);
@@ -1588,7 +1601,7 @@ float auraGraphAtlasShadow(float kind, float slot, vec3 lightPosition, vec3 worl
   float nl = clamp(abs(dot(n, l)), 0.0, 1.0);
   float slope = min(sqrt(max(1.0 - nl * nl, 0.0)) / max(nl, 0.05), 8.0);
   vec4 tuning = u_localShadowReceivers[tile];
-  vec3 receiver = world + n * (tuning.z * (tuning.w >= 2.0 ? 1.0 : texelWorld));
+  vec3 receiver = world + n * (tuning.z * (mod(tuning.w, 4.0) >= 2.0 ? 1.0 : texelWorld));
   vec4 projectedPosition = auraGraphLocalShadowClip(tile, face, lightPosition, receiver);
   if (projectedPosition.w <= 0.0) return 1.0;
   vec3 projected = projectedPosition.xyz / projectedPosition.w;
@@ -1603,7 +1616,7 @@ float auraGraphAtlasShadow(float kind, float slot, vec3 lightPosition, vec3 worl
   }
   vec2 halfTexel = 0.5 * u_localShadowAtlasTexel;
   vec2 uv = clamp(rect.xy + projected.xy * rect.zw, rect.xy + halfTexel, rect.xy + rect.zw - halfTexel);
-  return mix(1.0, auraGraphAtlasCompare(uv, reference), clamp(u_localShadowParams.x * tuning.x, 0.0, 1.0));
+  return mix(1.0, a3dLocalFilter(uv, reference, rect, tuning.w), clamp(u_localShadowParams.x * tuning.x, 0.0, 1.0));
 }
 // @graph-shadow end local
 vec3 auraGraphDirectLight(vec3 n, vec3 v, vec3 l, vec3 radiance, vec3 base, float rough, float metal) {
@@ -1631,7 +1644,10 @@ ivec2 auraGraphLightList() {
   if (clustered) {
     vec2 grid = max(u_clusterGridSize, vec2(1.0));
     ivec2 tile = clamp(ivec2(floor(min(gl_FragCoord.xy, u_clusterViewportSize) / 64.0)), ivec2(0), ivec2(grid) - ivec2(1));
-    cluster = tile.y * int(grid.x) + tile.x;
+    int clusterPlane = max(1, int(u_clusterGridSize.x * u_clusterGridSize.y));
+    int clusterSlices = max(1, textureSize(u_clusterLightIndices, 0).y / clusterPlane);
+    int clusterSlice = clamp(int(gl_FragCoord.z * float(clusterSlices)), 0, clusterSlices - 1);
+    cluster = clusterSlice * clusterPlane + tile.y * int(grid.x) + tile.x;
     count = min(int(texelFetch(u_clusterLightIndices, ivec2(0, cluster), 0).g), 64);
   }
   return ivec2(cluster, count);
@@ -1805,17 +1821,8 @@ fn auraGraphCascadeDepth(cascade: u32, uv: vec2<f32>) -> vec4f {
 // @graph-shadow end cascade4
   return vec4f(1.0);
 }
-fn auraGraphSunShadow(world: vec3<f32>, n: vec3<f32>, l: vec3<f32>) -> f32 {
-  let count = clamp(i32(aura.u_graphCascadeCount), 0, 4);
-  if (count == 0) { return 1.0; }
-  var viewDepth = 0.0;
-  if (aura.u_graphCascadeViewMode < 0.5) { viewDepth = max(-(aura.u_viewMatrix * vec4<f32>(world, 1.0)).z, 0.0); }
-  else if (aura.u_graphCascadeViewMode < 1.5) { viewDepth = length(world - aura.u_cameraPosition); }
-  var cascade = 0u;
-  for (var i = 0u; i < 3u; i++) {
-    if (i32(i + 1u) >= count || viewDepth <= aura.u_graphCascadeSplits[i]) { break; }
-    cascade += 1u;
-  }
+${CASCADE_SELECT_WGSL}
+fn auraGraphCascadeVisibility(cascade: u32, world: vec3<f32>, n: vec3<f32>, l: vec3<f32>) -> f32 {
   let params = aura.u_graphCascadeParams[cascade];
   let texel = aura.u_graphCascadeTexels[cascade];
   let clip = aura.u_graphCascadeMatrices[cascade] * vec4<f32>(world + n * params.w, 1.0);
@@ -1837,6 +1844,20 @@ fn auraGraphSunShadow(world: vec3<f32>, n: vec3<f32>, l: vec3<f32>) -> f32 {
     weights += weight;
   }
   return mix(1.0, 1.0 - select(0.0, occlusion / max(weights, 0.0001), weights > 0.0), clamp(params.x, 0.0, 1.0));
+}
+fn auraGraphSunShadow(world: vec3<f32>, n: vec3<f32>, l: vec3<f32>) -> f32 {
+  let count = clamp(i32(aura.u_graphCascadeCount), 0, 4);
+  if (count == 0) { return 1.0; }
+  var viewDepth = 0.0;
+  if (aura.u_graphCascadeViewMode < 0.5) { viewDepth = max(-(aura.u_viewMatrix * vec4<f32>(world, 1.0)).z, 0.0); }
+  else if (aura.u_graphCascadeViewMode < 1.5) { viewDepth = length(world - aura.u_cameraPosition); }
+  let cascade = a3dCascadeIndex(viewDepth, aura.u_graphCascadeSplits, count);
+  let visibility = auraGraphCascadeVisibility(cascade, world, n, l);
+  let w = a3dCascadeWeight(viewDepth, aura.u_graphCascadeTexels[cascade].w, aura.u_graphCascadeSplits[cascade]);
+  if (w > 0.0 && i32(cascade + 1u) < count) {
+    return mix(visibility, auraGraphCascadeVisibility(cascade + 1u, world, n, l), w);
+  }
+  return visibility;
 }
 // @graph-shadow end cascade
 ${graphPunctualPcfWgsl("point")}
@@ -1889,6 +1910,7 @@ fn auraGraphAtlasCompare(uv: vec2<f32>, reference: f32) -> f32 {
   let d = a3dShadowVisibility(auraGraphAtlasDepth(origin + texel), reference);
   return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
 }
+${localFilterWgsl("auraGraph", "aura.u_localShadowAtlasTexel")}
 fn auraGraphLocalCubeFaceView(d: vec3f, face: i32) -> vec3f {
   if (face == 0) { return vec3f(-d.z, -d.y, -d.x); }
   if (face == 1) { return vec3f(d.z, -d.y, d.x); }
@@ -1923,7 +1945,7 @@ fn auraGraphAtlasShadow(kind: f32, slot: f32, lightPosition: vec3<f32>, world: v
   let nl = clamp(abs(dot(n, l)), 0.0, 1.0);
   let slope = min(sqrt(max(1.0 - nl * nl, 0.0)) / max(nl, 0.05), 8.0);
   let tuning = aura.u_localShadowReceivers[u32(tile)];
-  let receiver = world + n * (tuning.z * select(texelWorld, 1.0, tuning.w >= 2.0));
+  let receiver = world + n * (tuning.z * select(texelWorld, 1.0, (u32(tuning.w) & 2u) != 0u));
   let projectedPosition = auraGraphLocalShadowClip(tile, cubeFace, lightPosition, receiver);
   if (projectedPosition.w <= 0.0) { return 1.0; }
   let projected = projectedPosition.xyz / projectedPosition.w;
@@ -1938,18 +1960,21 @@ fn auraGraphAtlasShadow(kind: f32, slot: f32, lightPosition: vec3<f32>, world: v
   }
   let halfTexel = 0.5 * aura.u_localShadowAtlasTexel;
   let uv = clamp(rect.xy + projected.xy * rect.zw, rect.xy + halfTexel, rect.xy + rect.zw - halfTexel);
-  return mix(1.0, auraGraphAtlasCompare(uv, reference), clamp(aura.u_localShadowParams.x * tuning.x, 0.0, 1.0));
+  return mix(1.0, a3dLocalFilter(uv, reference, rect, tuning.w), clamp(aura.u_localShadowParams.x * tuning.x, 0.0, 1.0));
 }
 // @graph-shadow end local
 struct AuraGraphLight { direction: vec3<f32>, radiance: vec3<f32>, visibility: f32, };
-fn auraGraphLightList(screen: vec2<f32>) -> vec2<i32> {
+fn auraGraphLightList(fragment: vec3<f32>) -> vec2<i32> {
+  let screen = fragment.xy;
   let clustered = aura.u_clusteredLightEnabled > 0.5;
   var cluster = 0;
   var count = min(i32(aura.u_lightCount), 16);
   if (clustered) {
     let grid = max(aura.u_clusterGridSize, vec2<f32>(1.0));
     let tile = vec2<i32>(clamp(floor(min(screen, aura.u_clusterViewportSize) / 64.0), vec2<f32>(0.0), grid - vec2<f32>(1.0)));
-    cluster = tile.y * i32(grid.x) + tile.x;
+    let plane = max(1, i32(grid.x * grid.y));
+    let slices = max(1, i32(textureDimensions(u_clusterLightIndicesTexture).y) / plane);
+    cluster = clamp(i32(fragment.z * f32(slices)), 0, slices - 1) * plane + tile.y * i32(grid.x) + tile.x;
     count = min(i32(auraGraphSamplePixel(u_clusterLightIndicesTexture, u_clusterLightIndicesSampler, vec2<i32>(0, cluster)).g), 64);
   }
   return vec2<i32>(cluster, count);
@@ -2017,7 +2042,7 @@ fn auraGraphSampleLight(list: vec2<i32>, i: i32, world: vec3<f32>, n: vec3<f32>,
 // @graph-shadow end local
   return AuraGraphLight(l, c.rgb * c.a * attenuation, visibility);
 }
-fn auraGraphDirect(n: vec3<f32>, v: vec3<f32>, base: vec3<f32>, rough: f32, metal: f32, world: vec3<f32>, screen: vec2<f32>, contactScreen: vec2<f32>) -> vec3<f32> {
+fn auraGraphDirect(n: vec3<f32>, v: vec3<f32>, base: vec3<f32>, rough: f32, metal: f32, world: vec3<f32>, screen: vec3<f32>, contactScreen: vec2<f32>) -> vec3<f32> {
   var total = vec3<f32>(0.0);
   let list = auraGraphLightList(screen);
   for (var i = 0; i < 64; i++) {
@@ -2545,6 +2570,7 @@ export function compileShaderGraph(graph: ShaderGraphDocument, target: ShaderGra
       // WGSL's % is a truncating remainder, unlike the legacy GLSL mod.
       // Emit the floor definition for both targets, including negative divisors.
       case "mod": value = `(${a[0]} - ${a[1]} * floor(${a[0]} / ${a[1]}))`; break;
+      case "lightProbeGrid": value = "auraGraphProbeGrid(" + a.join(", ") + ")"; break;
       case "atan2": value = `${target === "glsl" ? "atan" : "atan2"}(${a[0]}, ${a[1]})`; break;
       // WGSL's distance is a vector operation; scalar distance is abs(a - b).
       case "distance": value = scopeNodes.get(n.inputs![0]!)!.type === "f32" ? `abs(${a[0]} - ${a[1]})` : `distance(${a[0]}, ${a[1]})`; break;
@@ -2758,7 +2784,8 @@ export function compileShaderGraph(graph: ShaderGraphDocument, target: ShaderGra
   };
   const varyings = [...fragmentUsed].filter((name) => BUILTIN_VERTEX.has(name)).sort();
   const sceneInputs = [...fragmentUsed].filter(name => Object.hasOwn(LIGHT_INPUTS, name));
-  const customLighting = sceneInputs.length > 0;
+  const probeGrid = [...nodes.values()].some(node => node.op === "lightProbeGrid");
+  const customLighting = sceneInputs.length > 0 || probeGrid;
   const requiresLighting = customLighting || outputs.normal !== undefined || outputs.roughness !== undefined || outputs.metalness !== undefined;
   const outputTypes = Object.fromEntries(outputEntries.map(([channel, id]) => [channel, nodes.get(id)!.type]));
   const material = {
@@ -2778,7 +2805,7 @@ export function compileShaderGraph(graph: ShaderGraphDocument, target: ShaderGra
       if (match) {
         const slot = match[2]!;
         if (sampled.size === 0) lines.push(wgsl
-          ? "  let sceneList = auraGraphLightList(vec2<f32>(input.position.x, aura.u_clusterViewportSize.y - input.position.y));"
+          ? "  let sceneList = auraGraphLightList(vec3<f32>(input.position.x, aura.u_clusterViewportSize.y - input.position.y, input.position.z));"
           : "  ivec2 sceneList = auraGraphLightList();");
         if (!sampled.has(slot)) lines.push(wgsl
           ? `  let sceneSample${slot} = auraGraphSampleLight(sceneList, ${slot}, input.surfaceWorldPosition, auraGraph_normal, input.position.xy);`
@@ -2849,7 +2876,7 @@ export function compileShaderGraph(graph: ShaderGraphDocument, target: ShaderGra
     ].join("\n");
     const fragment = standaloneLit
       ? [
-        ...graphDeclarations, "#include <a3d_ibl>", GRAPH_DIRECT_GLSL, GRAPH_ENVIRONMENT_GLSL, GRAPH_CLIPPING_GLSL, ...varyDecl("in"),
+        ...graphDeclarations, "#include <a3d_ibl>", GRAPH_DIRECT_GLSL, GRAPH_ENVIRONMENT_GLSL, ...(probeGrid ? [GRAPH_PROBE_GLSL] : []), GRAPH_CLIPPING_GLSL, ...varyDecl("in"),
         "in vec3 auraGraph_clipLocal;", "in vec3 auraGraph_clipWorld;",
         "in vec3 auraGraph_surfaceWorldPosition;", "in vec3 auraGraph_surfaceWorldNormal;", "out vec4 outColor;",
         "void main() {", "  if (auraGraphIsClipped(auraGraph_clipLocal, auraGraph_clipWorld)) discard;", ...builtins(fragmentUsed, false).map((line) => `  ${line}`),
@@ -2966,7 +2993,7 @@ export function compileShaderGraph(graph: ShaderGraphDocument, target: ShaderGra
   ...(requiresLighting ? ["  output.surfaceWorldNormal = (aura.u_normalMatrix * vec4<f32>(auraGraph_geometryNormal, 0.0)).xyz;"] : []),
   "  return output;", "}"].join("\n");
   const fragment = requiresLighting
-    ? ["/* @aura3d-bindings */", ...graphDeclarations, ...storageDeclarations, vertexOut, GRAPH_LIGHTING_WGSL, GRAPH_ENVIRONMENT_WGSL, GRAPH_CLIPPING_WGSL, ...(fog ? [GRAPH_FOG_WGSL] : []),
+    ? ["/* @aura3d-bindings */", ...graphDeclarations, ...storageDeclarations, vertexOut, GRAPH_LIGHTING_WGSL, GRAPH_ENVIRONMENT_WGSL, ...(probeGrid ? [GRAPH_PROBE_WGSL] : []), GRAPH_CLIPPING_WGSL, ...(fog ? [GRAPH_FOG_WGSL] : []),
       "@fragment fn fs_main(input: AuraGraphVertexOut, @builtin(front_facing) frontFacing: bool) -> @location(0) vec4<f32> {",
       "  if (auraGraphIsClipped(input.graphClipLocal, input.graphClipWorld)) { discard; }",
       ...builtins(fragmentUsed, false).map((line) => `  ${line}`),
@@ -2982,7 +3009,7 @@ export function compileShaderGraph(graph: ShaderGraphDocument, target: ShaderGra
         `  let auraGraph_baseColor = clamp(${rgb}, vec3<f32>(0.0), vec3<f32>(1.0));`,
         `  let auraGraph_roughness = clamp(${outputs.roughness ?? "1.0"}, 0.0, 1.0);`,
         `  let auraGraph_metalness = clamp(${outputs.metalness ?? "0.0"}, 0.0, 1.0);`,
-        "  let auraGraph_direct = auraGraphDirect(auraGraph_normal, auraGraph_view, auraGraph_baseColor, auraGraph_roughness, auraGraph_metalness, input.surfaceWorldPosition, vec2<f32>(input.position.x, aura.u_clusterViewportSize.y - input.position.y), input.position.xy);",
+        "  let auraGraph_direct = auraGraphDirect(auraGraph_normal, auraGraph_view, auraGraph_baseColor, auraGraph_roughness, auraGraph_metalness, input.surfaceWorldPosition, vec3<f32>(input.position.x, aura.u_clusterViewportSize.y - input.position.y, input.position.z), input.position.xy);",
         "  let auraGraph_f0 = mix(vec3<f32>(0.04), auraGraph_baseColor, auraGraph_metalness);",
         "  let auraGraph_fresnel = auraGraph_f0 + (vec3<f32>(1.0) - auraGraph_f0) * pow(1.0 - clamp(dot(auraGraph_normal, auraGraph_view), 0.0, 1.0), 5.0);",
       ]),

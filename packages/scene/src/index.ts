@@ -29,4 +29,5 @@ export { MigrationArrayCamera, MigrationGroup, MigrationLayers, MigrationObject3
 export * from "./SceneGeometry.js";
 export * from "./SceneInstances.js";
 
+export { validateEnvironmentRotation, environmentLookupMatrix, type EnvironmentRotation } from "./SceneEnvironment.js";
 export type { SceneEnvironmentSettings, SceneBackgroundSettings, SceneFogSettings } from "./SceneEnvironment.js";

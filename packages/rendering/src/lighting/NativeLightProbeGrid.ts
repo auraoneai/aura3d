@@ -162,6 +162,16 @@ export class NativeLightProbeGrid {
     return this.changes.subscribe(listener);
   }
 
+  /** Commit a complete x-fastest grid in one revision, with no partially visible cells. */
+  replaceProbes(coefficients: Float32Array): void {
+    this.assertAlive();
+    if (coefficients.length !== this.coefficients.length || !coefficients.every(Number.isFinite)) {
+      throw new RangeError("Expected finite SH9 coefficients for every probe");
+    }
+    this.coefficients.set(coefficients);
+    this.changes.emit(++this.version);
+  }
+
   /** Updates exactly one probe, without retaining the caller's array. */
   setProbe(x: number, y: number, z: number, radianceSH9: ArrayLike<number>): void {
     const offset = this.offset(x, y, z);

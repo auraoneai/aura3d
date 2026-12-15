@@ -1,5 +1,6 @@
 import { type CollectedLight } from "./LightCollector";
 import { packedLightRightX, packedLocalShadowSlot } from "./LightUniforms";
+import { registerClusterBins } from "./webgpu/ClusterBins";
 import { Sampler } from "./Sampler";
 import { Texture } from "./Texture";
 import { TextureBinding } from "./TextureBinding";
@@ -7,15 +8,22 @@ import { TextureBinding } from "./TextureBinding";
 export const CLUSTER_TILE_SIZE = 64;
 export const MAX_LIGHTS_PER_CLUSTER = 64;
 
-export type ClusteredForwardFallbackPolicy = "none" | "nearest-observer" | "input-order-no-observer";
+export type ClusteredForwardFallbackPolicy = "none" | "projected-contribution" | "nearest-observer" | "input-order-no-observer";
 
-export interface ClusteredForwardLightingOptions {
-  /**
-   * World-space reference point for the nearest-N over-budget policy (normally
-   * the camera position). When omitted, over-budget clusters keep input order
-   * and the diagnostics record `input-order-no-observer` so the weaker policy
-   * is visible instead of silent.
-   */
+export interface ClusteredLightingPolicy {
+  readonly enabled?: boolean;
+  readonly maxLights?: number;
+  readonly maxLightsPerCluster?: number;
+  readonly depthSlices?: number;
+  readonly dynamic?: boolean;
+  readonly fallback?: "forward" | "error";
+}
+
+export interface ClusteredForwardLightingOptions extends ClusteredLightingPolicy {
+  readonly scheduler?: DynamicLightScheduler;
+  readonly maxTextureSize?: number;
+  readonly zeroToOne?: boolean;
+  /** Used for inverse-distance weighting when ranking projected contributions. */
   readonly observerPosition?: readonly [number, number, number];
   /**
    * Warning sink for the over-budget fallback. A custom sink is always called
@@ -48,7 +56,8 @@ export class ClusteredForwardTexturePool {
     lightHeight: number,
     lightPixels: Float32Array,
     clusterCount: number,
-    indexPixels: Float32Array
+    indexPixels: Float32Array,
+    snapshot = false
   ): { readonly lightData: TextureBinding; readonly lightIndices: TextureBinding; release(): void } {
     let slot = this.slots.find((candidate) => !candidate.inUse);
     if (!slot) {
@@ -69,7 +78,7 @@ export class ClusteredForwardTexturePool {
     }
     slot.inUse = true;
     if (slot.lightTexture && !slot.lightTexture.disposed && slot.lightTexture.width === 6 && slot.lightTexture.height === lightHeight) {
-      slot.lightTexture.update(lightPixels);
+      slot.lightTexture.update(snapshot ? lightPixels.slice() : lightPixels);
     } else {
       slot.lightTexture?.dispose();
       slot.lightTexture = new Texture({
@@ -84,7 +93,7 @@ export class ClusteredForwardTexturePool {
       slot.lightBinding = new TextureBinding({ name: "u_clusterLightData", texture: slot.lightTexture, sampler: slot.sampler, required: true });
     }
     if (slot.indexTexture && !slot.indexTexture.disposed && slot.indexTexture.width === MAX_LIGHTS_PER_CLUSTER && slot.indexTexture.height === clusterCount) {
-      slot.indexTexture.update(indexPixels);
+      slot.indexTexture.update(snapshot ? indexPixels.slice() : indexPixels);
     } else {
       slot.indexTexture?.dispose();
       slot.indexTexture = new Texture({
@@ -137,6 +146,15 @@ export interface ClusteredForwardLightingDiagnostics {
   readonly gridWidth: number;
   readonly gridHeight: number;
   readonly clusterCount: number;
+  readonly depthSlices: number;
+  readonly dirtyClusters: number;
+  readonly repackedLights: number;
+  readonly droppedPerCluster: readonly number[];
+  readonly selectedIds: readonly (readonly string[])[];
+  readonly binMilliseconds: number;
+  readonly packetMilliseconds: number;
+  /** CPU time spent submitting the WebGPU bin dispatch. Null until submitted. */
+  readonly computeSubmitMilliseconds: number | null;
   readonly viewportWidth: number;
   readonly viewportHeight: number;
   readonly requestedLightCount: number;
@@ -183,41 +201,79 @@ export function createClusteredForwardLighting(
   }
   const gridWidth = Math.max(1, Math.ceil(viewportWidth / CLUSTER_TILE_SIZE));
   const gridHeight = Math.max(1, Math.ceil(viewportHeight / CLUSTER_TILE_SIZE));
-  const clusterCount = gridWidth * gridHeight;
-  const lightPixels = new Float32Array(Math.max(1, lights.length) * 6 * 4);
+  const started = performance.now();
+  const { depthSlices, budget } = clusterCapacity(lights.length, viewportWidth, viewportHeight, options, !!viewProjectionMatrix);
+  const clusterCount = gridWidth * gridHeight * depthSlices;
+  const state = (options.scheduler ?? new DynamicLightScheduler()).begin(gridWidth, gridHeight, depthSlices, lights.length, budget);
+  const { lightPixels, indexPixels, clusterLists, dirty, scratch } = state;
+  // Preserve the legacy tie policy only for homogeneous, unprojected packets.
+  const first = lights[0];
+  const projected = !!viewProjectionMatrix || options.maxLightsPerCluster !== undefined || !!options.scheduler
+    || lights.some(light => light.photometricProfile || light.intensity !== first?.intensity ||
+      light.color.some((component, i) => component !== first?.color[i]));
+  let repackedLights = 0;
+  let culled = 0;
   for (const [index, light] of lights.entries()) {
-    const offset = index * 24;
-    lightPixels.set([light.color[0], light.color[1], light.color[2], light.intensity], offset);
-    lightPixels.set([light.position[0], light.position[1], light.position[2], light.range], offset + 4);
-    lightPixels.set([light.direction[0], light.direction[1], light.direction[2], lightKind(light.kind)], offset + 8);
-    lightPixels.set([
-      light.kind === "rect-area" ? light.width ?? 1 : light.spotAngle,
-      light.kind === "rect-area" ? light.height ?? 1 : light.penumbra,
-      light.castsShadow && light.kind !== "rect-area" ? 1 : 0,
-      light.layerMask
-    ], offset + 12);
-    // GU47 eint (EB-3): right.w carries the light's first PRD-02 local shadow tile + 1 (0 = none), as in LightUniforms.pack.
-    lightPixels.set([packedLightRightX(light), light.right?.[1] ?? 0, light.right?.[2] ?? 0, packedLocalShadowSlot(light)], offset + 16);
-    lightPixels.set([...(light.up ?? [0, 1, 0]), light.twoSided === true ? 1 : 0], offset + 20);
-  }
-  const indexPixels = new Float32Array(MAX_LIGHTS_PER_CLUSTER * clusterCount * 4);
-  const clusterLists = Array.from({ length: clusterCount }, () => [] as number[]);
-  const culledLights = new Set<number>();
-  for (const [lightIndex, light] of lights.entries()) {
-    // A nonpositive range disables the distance cutoff in the shaders.
+    const full = { minX: 0, maxX: gridWidth - 1, minY: 0, maxY: gridHeight - 1, minZ: 0, maxZ: depthSlices - 1 };
     const bounds = light.kind === "directional" || light.range <= 0 || !viewProjectionMatrix
-      ? { minX: 0, maxX: gridWidth - 1, minY: 0, maxY: gridHeight - 1 }
-      : projectedLightTileBounds(light, viewProjectionMatrix, viewportWidth, viewportHeight, gridWidth, gridHeight);
-    if (!bounds) {
-      culledLights.add(lightIndex);
-      continue;
+      ? full : projectedLightTileBounds(light, viewProjectionMatrix, viewportWidth, viewportHeight, gridWidth, gridHeight, depthSlices, !!options.zeroToOne, full);
+    if (!bounds) culled++;
+    const area = bounds ? (bounds.maxX - bounds.minX + 1) * (bounds.maxY - bounds.minY + 1) : 0;
+    const distance = observerPosition && light.kind !== "directional" ? distanceSquaredToObserver(light.position, observerPosition) : 0;
+    // Measured candela replaces the scalar, including when authored intensity is zero.
+    const profile = light.photometricProfile;
+    const intensity = profile && light.photometricVisible
+      ? profile.profile.candela.reduce((peak, value) => Math.max(peak, value), 0) * (profile.scale ?? 1) * (light.photometricDimmer ?? 1)
+      : Math.max(0, light.intensity);
+    const brightness = intensity * (0.2126 * light.color[0] + 0.7152 * light.color[1] + 0.0722 * light.color[2]);
+    const score = projected ? brightness * area / (1 + distance) : -distance;
+    const id = light.source.id;
+    const old = state.bounds[index];
+    const moved = old === undefined || !sameBounds(old, bounds);
+    if (moved || score !== state.scores[index] || id !== state.ids[index]) {
+      if (moved && old) visit(old, gridWidth, gridHeight, tile => {
+        clusterLists[tile]!.delete(index);
+        dirty.add(tile);
+      });
+      if (bounds) visit(bounds, gridWidth, gridHeight, tile => {
+        clusterLists[tile]!.add(index);
+        dirty.add(tile);
+      });
+      state.bounds[index] = bounds;
+      state.scores[index] = score;
+      state.ids[index] = id;
     }
-    for (let tileY = bounds.minY; tileY <= bounds.maxY; tileY += 1) {
-      for (let tileX = bounds.minX; tileX <= bounds.maxX; tileX += 1) {
-        clusterLists[tileY * gridWidth + tileX]!.push(lightIndex);
-      }
+    // One reusable row for numeric change detection, including in-place light edits.
+    scratch.set(light.color, 0);
+    scratch[3] = light.intensity;
+    scratch.set(light.position, 4);
+    scratch[7] = light.range;
+    scratch.set(light.direction, 8);
+    scratch[11] = lightKind(light.kind);
+    scratch[12] = light.kind === "rect-area" ? light.width ?? 1 : light.spotAngle;
+    scratch[13] = light.kind === "rect-area" ? light.height ?? 1 : light.penumbra;
+    scratch[14] = light.castsShadow && light.kind !== "rect-area" ? 1 : 0;
+    scratch[15] = light.layerMask;
+    scratch[16] = packedLightRightX(light);
+    scratch[17] = light.right?.[1] ?? 0;
+    scratch[18] = light.right?.[2] ?? 0;
+    scratch[19] = packedLocalShadowSlot(light);
+    scratch[20] = light.up?.[0] ?? 0;
+    scratch[21] = light.up?.[1] ?? 1;
+    scratch[22] = light.up?.[2] ?? 0;
+    scratch[23] = light.twoSided === true ? 1 : 0;
+    const offset = index * 24;
+    for (let component = 0; component < 24; component++) {
+      if (scratch[component] === lightPixels[offset + component]) continue;
+      lightPixels.set(scratch, offset);
+      repackedLights++;
+      break;
     }
   }
+  const compare = (a: number, b: number) => state.scores[b]! - state.scores[a]!
+    || (projected && state.ids[a] !== state.ids[b] ? (state.ids[a]! < state.ids[b]! ? -1 : 1) : a - b);
+  const selectedIds: string[][] = [];
+  const droppedPerCluster: number[] = [];
   const referencedLights = new Set<number>();
   let totalLightReferences = 0;
   let maxIndexedLightsInCluster = 0;
@@ -228,43 +284,46 @@ export function createClusteredForwardLighting(
   const indexedPerCluster: number[] = [];
   for (let cluster = 0; cluster < clusterCount; cluster += 1) {
     const candidates = clusterLists[cluster]!;
-    requestedPerCluster.push(candidates.length);
-    maxRequestedLightsInCluster = Math.max(maxRequestedLightsInCluster, candidates.length);
-    // Over-budget clusters keep at most MAX_LIGHTS_PER_CLUSTER entries. With an
-    // observer the survivors are the nearest N by emitter distance (stable
-    // tie-break on input order); without one the input order is kept and the
-    // weaker policy is recorded in diagnostics instead of applied silently.
-    const selected = candidates.length > MAX_LIGHTS_PER_CLUSTER
-      ? ((): readonly number[] => {
-        overBudgetClusterCount += 1;
-        fallbackPolicy = observerPosition ? "nearest-observer" : "input-order-no-observer";
-        return observerPosition
-          ? nearestLightIndicesFirst(candidates, lights, observerPosition).slice(0, MAX_LIGHTS_PER_CLUSTER)
-          : candidates.slice(0, MAX_LIGHTS_PER_CLUSTER);
-      })()
-      : candidates;
+    requestedPerCluster.push(candidates.size);
+    maxRequestedLightsInCluster = Math.max(maxRequestedLightsInCluster, candidates.size);
+    if (candidates.size > budget) {
+      overBudgetClusterCount++;
+      fallbackPolicy = projected ? "projected-contribution" : observerPosition ? "nearest-observer" : "input-order-no-observer";
+    }
+    if (dirty.has(cluster)) {
+      const selected = Array.from(candidates).sort(candidates.size > budget ? compare : (a,b) => a-b).slice(0, budget);
+      state.selected[cluster] = selected;
+      const start = cluster * MAX_LIGHTS_PER_CLUSTER * 4;
+      indexPixels.fill(0, start, start + MAX_LIGHTS_PER_CLUSTER * 4);
+      for (const [slot, index] of selected.entries()) {
+        indexPixels[start + slot * 4] = index;
+        indexPixels[start + slot * 4 + 1] = selected.length;
+      }
+    }
+    const selected = state.selected[cluster]!;
+    selectedIds.push(selected.map(index => state.ids[index]!));
+    droppedPerCluster.push(candidates.size - selected.length);
     indexedPerCluster.push(selected.length);
     maxIndexedLightsInCluster = Math.max(maxIndexedLightsInCluster, selected.length);
     totalLightReferences += selected.length;
-    for (const [index, lightIndex] of selected.entries()) {
-      const offset = (cluster * MAX_LIGHTS_PER_CLUSTER + index) * 4;
-      indexPixels[offset] = lightIndex;
-      indexPixels[offset + 1] = selected.length;
-      referencedLights.add(lightIndex);
-    }
+    for (const index of selected) referencedLights.add(index);
   }
+  const binned = performance.now();
   const warnings: string[] = [];
   if (overBudgetClusterCount > 0) {
-    const basis = observerPosition
+    const basis = projected ? `top ${budget} by projected contribution per over-budget cluster` : observerPosition
       ? `nearest ${MAX_LIGHTS_PER_CLUSTER} to the observer per over-budget cluster`
       : `first ${MAX_LIGHTS_PER_CLUSTER} in input order per over-budget cluster (no observerPosition supplied; pass the camera position for distance-ranked fallback)`;
     warnings.push(
       `Clustered-forward light budget exceeded: ${overBudgetClusterCount} of ${clusterCount} clusters ` +
-      `requested more than ${MAX_LIGHTS_PER_CLUSTER} lights (peak ${maxRequestedLightsInCluster}); kept the ${basis}.`
+      `requested more than ${budget} lights (peak ${maxRequestedLightsInCluster}); kept the ${basis}.`
     );
+    if (options.fallback === "error") throw new RangeError(warnings[0]);
     emitClusteredForwardWarning(warnings[0]!, options.onWarning, gridWidth, gridHeight, maxRequestedLightsInCluster, fallbackPolicy);
   }
   const lightHeight = Math.max(1, lights.length);
+  let packetMilliseconds = 0;
+  let computeSubmitMilliseconds: number | null = null;
   const diagnostics: ClusteredForwardLightingDiagnostics = {
     source: "createClusteredForwardLighting",
     mode: "screen-tile-texture-grid",
@@ -275,11 +334,15 @@ export function createClusteredForwardLighting(
     viewportHeight,
     requestedLightCount: lights.length,
     indexedLightCount: referencedLights.size,
-    maxLightsPerCluster: MAX_LIGHTS_PER_CLUSTER,
+    maxLightsPerCluster: budget,
+    depthSlices, dirtyClusters: dirty.size, repackedLights, droppedPerCluster, selectedIds,
+    binMilliseconds: binned - started,
+    get packetMilliseconds() { return packetMilliseconds; },
+    get computeSubmitMilliseconds() { return computeSubmitMilliseconds; },
     maxIndexedLightsInCluster,
     totalLightReferences,
-    culledLightCount: culledLights.size,
-    droppedLightCount: lights.length - culledLights.size - referencedLights.size,
+    culledLightCount: culled,
+    droppedLightCount: lights.length - culled - referencedLights.size,
     overBudgetClusterCount,
     maxRequestedLightsInCluster,
     requestedPerCluster,
@@ -287,8 +350,17 @@ export function createClusteredForwardLighting(
     fallbackPolicy,
     warnings
   };
+  function ready(texture: Texture): void {
+    if (options.scheduler) {
+      registerClusterBins(texture, state.bounds, gridWidth, gridHeight, budget, compare, elapsed => {
+        computeSubmitMilliseconds = elapsed;
+      });
+    }
+    packetMilliseconds = performance.now() - binned;
+  }
   if (options.pool) {
-    const lease = options.pool.acquire(lightHeight, lightPixels, clusterCount, indexPixels);
+    const lease = options.pool.acquire(lightHeight, lightPixels, clusterCount, indexPixels, !!options.scheduler);
+    ready(lease.lightIndices.texture!);
     return {
       lightData: lease.lightData,
       lightIndices: lease.lightIndices,
@@ -314,6 +386,7 @@ export function createClusteredForwardLighting(
     label: "clustered-forward-light-indices",
     mipLevels: [{ width: MAX_LIGHTS_PER_CLUSTER, height: clusterCount, data: indexPixels }]
   });
+  ready(indexTexture);
   const sampler = new Sampler({
     minFilter: "nearest",
     magFilter: "nearest",
@@ -331,55 +404,86 @@ export function createClusteredForwardLighting(
   };
 }
 
-function projectedLightTileBounds(
-  light: CollectedLight,
-  matrix: Float32Array | readonly number[],
-  viewportWidth: number,
-  viewportHeight: number,
-  gridWidth: number,
-  gridHeight: number
-): { readonly minX: number; readonly maxX: number; readonly minY: number; readonly maxY: number } | null {
-  const samples = [
-    light.position,
-    [light.position[0] - light.range, light.position[1], light.position[2]],
-    [light.position[0] + light.range, light.position[1], light.position[2]],
-    [light.position[0], light.position[1] - light.range, light.position[2]],
-    [light.position[0], light.position[1] + light.range, light.position[2]],
-    [light.position[0], light.position[1], light.position[2] - light.range],
-    [light.position[0], light.position[1], light.position[2] + light.range]
-  ] as const;
-  const projected = samples.map((sample) => projectToScreen(sample, matrix, viewportWidth, viewportHeight)).filter((value) => value !== null);
-  if (projected.length === 0) return null;
-  const minPixelX = Math.min(...projected.map((value) => value![0]));
-  const maxPixelX = Math.max(...projected.map((value) => value![0]));
-  const minPixelY = Math.min(...projected.map((value) => value![1]));
-  const maxPixelY = Math.max(...projected.map((value) => value![1]));
-  if (maxPixelX < 0 || minPixelX >= viewportWidth || maxPixelY < 0 || minPixelY >= viewportHeight) return null;
+export function clusterCapacity(count: number, width: number, height: number, options: ClusteredForwardLightingOptions, hasProjection: boolean) {
+  const limit = options.maxTextureSize ?? 8192;
+  const rows = Math.ceil(width / CLUSTER_TILE_SIZE) * Math.ceil(height / CLUSTER_TILE_SIZE);
+  const budget = options.maxLightsPerCluster ?? MAX_LIGHTS_PER_CLUSTER;
+  const slices = options.depthSlices ?? 1;
+  const maxLights = options.maxLights ?? limit;
+  if (![limit, budget, slices, maxLights].every(n => Number.isSafeInteger(n) && n > 0)
+      || budget > MAX_LIGHTS_PER_CLUSTER || limit < MAX_LIGHTS_PER_CLUSTER || rows > limit || count > Math.min(limit, maxLights)) {
+    throw new RangeError("Clustered-forward capacity exceeds device or configured limits");
+  }
+  const depthSlices = hasProjection ? Math.min(slices, Math.floor(limit / rows)) : 1;
+  if (options.fallback === "error" && depthSlices < slices) throw new RangeError("Clustered-forward depth slices unavailable");
+  return { budget, depthSlices };
+}
+
+interface Bounds { minX: number; minY: number; minZ: number; maxX: number; maxY: number; maxZ: number }
+function sameBounds(a: Bounds | null, b: Bounds | null): boolean {
+  return a === b || !!a && !!b && a.minX === b.minX && a.maxX === b.maxX && a.minY === b.minY
+    && a.maxY === b.maxY && a.minZ === b.minZ && a.maxZ === b.maxZ;
+}
+function visit(bounds: Bounds, width: number, height: number, apply: (tile: number) => void): void {
+  for (let z = bounds.minZ; z <= bounds.maxZ; z++)
+    for (let y = bounds.minY; y <= bounds.maxY; y++)
+      for (let x = bounds.minX; x <= bounds.maxX; x++) apply((z * height + y) * width + x);
+}
+
+function createGrid(key: string, rows: number, lights: number) {
   return {
-    minX: clampTile(Math.floor(minPixelX / CLUSTER_TILE_SIZE), gridWidth),
-    maxX: clampTile(Math.floor(maxPixelX / CLUSTER_TILE_SIZE), gridWidth),
-    minY: clampTile(Math.floor(minPixelY / CLUSTER_TILE_SIZE), gridHeight),
-    maxY: clampTile(Math.floor(maxPixelY / CLUSTER_TILE_SIZE), gridHeight)
+    key, lightPixels: new Float32Array(Math.max(1, lights) * 24),
+    indexPixels: new Float32Array(MAX_LIGHTS_PER_CLUSTER * rows * 4),
+    clusterLists: Array.from({ length: rows }, () => new Set<number>()),
+    selected: Array.from({ length: rows }, () => [] as number[]),
+    bounds: new Array<Bounds | null>(lights), ids: new Array<string>(lights),
+    scores: new Float64Array(lights), scratch: new Float32Array(24), dirty: new Set<number>()
   };
 }
 
-function projectToScreen(
-  position: readonly [number, number, number],
-  matrix: Float32Array | readonly number[],
-  viewportWidth: number,
-  viewportHeight: number
-): readonly [number, number] | null {
-  const x = position[0];
-  const y = position[1];
-  const z = position[2];
-  const clipX = matrix[0]! * x + matrix[4]! * y + matrix[8]! * z + matrix[12]!;
-  const clipY = matrix[1]! * x + matrix[5]! * y + matrix[9]! * z + matrix[13]!;
-  const clipW = matrix[3]! * x + matrix[7]! * y + matrix[11]! * z + matrix[15]!;
-  if (!Number.isFinite(clipW) || clipW <= 0.0001) return null;
-  return [
-    (clipX / clipW * 0.5 + 0.5) * viewportWidth,
-    (clipY / clipW * 0.5 + 0.5) * viewportHeight
-  ];
+/** One scheduler per view. Changing grid shape or occurrence count discards obsolete rows. */
+export class DynamicLightScheduler {
+  private grid?: ReturnType<typeof createGrid>;
+  begin(width: number, height: number, slices: number, lights: number, budget: number) {
+    const key = [width, height, slices, lights, budget].join("/");
+    if (this.grid?.key !== key) this.grid = createGrid(key, width * height * slices, lights);
+    this.grid.dirty.clear();
+    return this.grid;
+  }
+}
+
+function projectedLightTileBounds(
+  light: CollectedLight, matrix: Float32Array | readonly number[], viewportWidth: number, viewportHeight: number,
+  gridWidth: number, gridHeight: number, depthSlices: number, zeroToOne: boolean, full: Bounds
+): Bounds | null {
+  // Extrema of a perspective-divided box occur at vertices unless it crosses the eye plane.
+  let minX = Infinity, minY = Infinity, minZ = Infinity;
+  let maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
+  let behind = 0;
+  for (let i = 0; i < 8; i++) {
+    const x = light.position[0] + (i & 1 ? light.range : -light.range);
+    const y = light.position[1] + (i & 2 ? light.range : -light.range);
+    const z = light.position[2] + (i & 4 ? light.range : -light.range);
+    const w = matrix[3]! * x + matrix[7]! * y + matrix[11]! * z + matrix[15]!;
+    if (w <= 0) { behind++; continue; }
+    const sx = ((matrix[0]! * x + matrix[4]! * y + matrix[8]! * z + matrix[12]!) / w * 0.5 + 0.5) * viewportWidth;
+    const sy = ((matrix[1]! * x + matrix[5]! * y + matrix[9]! * z + matrix[13]!) / w * 0.5 + 0.5) * viewportHeight;
+    const ndc = (matrix[2]! * x + matrix[6]! * y + matrix[10]! * z + matrix[14]!) / w;
+    const sz = zeroToOne ? ndc : ndc * 0.5 + 0.5;
+    minX = Math.min(minX, sx); maxX = Math.max(maxX, sx);
+    minY = Math.min(minY, sy); maxY = Math.max(maxY, sy);
+    minZ = Math.min(minZ, sz); maxZ = Math.max(maxZ, sz);
+  }
+  if (behind) return behind === 8 ? null : full;
+  if (maxX < 0 || minX >= viewportWidth || maxY < 0 || minY >= viewportHeight || (depthSlices > 1 && (maxZ < 0 || minZ > 1))) return null;
+  return {
+    minX: clampTile(Math.floor(minX / CLUSTER_TILE_SIZE), gridWidth),
+    maxX: clampTile(Math.floor(maxX / CLUSTER_TILE_SIZE), gridWidth),
+    minY: clampTile(Math.floor(minY / CLUSTER_TILE_SIZE), gridHeight),
+    maxY: clampTile(Math.floor(maxY / CLUSTER_TILE_SIZE), gridHeight),
+    minZ: clampTile(Math.floor((minZ - 1e-6) * depthSlices), depthSlices),
+    maxZ: clampTile(Math.floor((maxZ + 1e-6) * depthSlices), depthSlices)
+  };
 }
 
 function clampTile(value: number, size: number): number {
@@ -388,23 +492,6 @@ function clampTile(value: number, size: number): number {
 
 function lightKind(kind: CollectedLight["kind"]): number {
   return kind === "directional" ? 0 : kind === "point" ? 1 : kind === "spot" ? 2 : 3;
-}
-
-function nearestLightIndicesFirst(
-  candidates: readonly number[],
-  lights: readonly CollectedLight[],
-  observerPosition: readonly [number, number, number]
-): readonly number[] {
-  return candidates
-    .map((lightIndex, order) => ({
-      lightIndex,
-      order,
-      distanceSquared: distanceSquaredToObserver(lights[lightIndex]!.position, observerPosition)
-    }))
-    .sort((left, right) => left.distanceSquared !== right.distanceSquared
-      ? left.distanceSquared - right.distanceSquared
-      : left.order - right.order)
-    .map((entry) => entry.lightIndex);
 }
 
 function distanceSquaredToObserver(

@@ -1,3 +1,4 @@
+import { environmentLookupMatrix, type EnvironmentRotation } from "@aura3d/scene";
 import { Geometry } from "./Geometry";
 import { DEFAULT_RENDER_STATE } from "./Material";
 import { type RenderDevice, RenderDeviceError, type RenderShaderProgram, type UniformValue } from "./RenderDevice";
@@ -26,6 +27,8 @@ export interface EnvironmentBackgroundOptions {
   readonly encoding?: EnvironmentBackgroundEncoding;
   readonly intensity?: number;
   readonly rotation?: number;
+  /** Absolute orientation in radians, overriding the legacy turn value. */
+  readonly orientation?: EnvironmentRotation;
   readonly outputColorSpace?: "linear" | "srgb";
   readonly inverseViewProjectionMatrix?: Float32Array | readonly number[];
   readonly shaderLibrary?: ShaderLibrary;
@@ -156,6 +159,7 @@ export function createEnvironmentBackgroundUniforms(options: EnvironmentBackgrou
   uniforms.set("u_environmentGround", [...(ground?.origin ?? [0,0,0]), ground?.captureHeight ?? 0]);
   uniforms.set("u_environmentGroundRadius", ground?.radius ?? 0);
   uniforms.set("u_environmentBackgroundRotation", options.rotation ?? 0);
+  uniforms.set("u_environmentBackgroundOrientation", environmentLookupMatrix(options.orientation ?? (options.rotation ?? 0) * 2 * Math.PI));
   uniforms.set("u_environmentBackgroundIntensity", options.intensity ?? 1);
   uniforms.set("u_environmentBackgroundEncoding", backgroundEncodingUniform(encoding));
   const lod = backgroundLodUniform(options);

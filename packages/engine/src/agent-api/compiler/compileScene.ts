@@ -68,7 +68,7 @@ import type { AuraSkySpecLike } from "@aura3d/rendering";
 import type { TypedGLBActor, TypedGLBActorOptions } from "../../production-runtime/TypedGLBActor.js";
 import { environmentProbeFactorySlot, isEnvironmentProbeFactoryPending } from "@aura3d/rendering/contracts";
 import { EnvironmentCache, defaultProbeLoader } from "@aura3d/rendering";
-import { bindPrd02EnvironmentProbe, prd02EnvironmentProbeRequestKey, prd02ProbeBindIntensities, runtimeEnvironmentIntensity, scaleEnvironmentLighting } from "./environment.js";
+import { runtimeEnvironmentTransition, explicitEnvironmentResolution, bindPrd02EnvironmentProbe, prd02EnvironmentProbeRequestKey, prd02ProbeBindIntensities, runtimeEnvironmentIntensity, scaleEnvironmentLighting } from "./environment.js";
 import { resolveEnvironment, type AuraEnvironmentSourceResolution } from "../../contracts/environment.js";
 import { prd02LightingOn, updateRuntimePhotometricLights, usePhotometricWorldPose } from "./lights.js";
 import { colorToLinearRgb } from "../colorUtils.js";
@@ -1053,6 +1053,7 @@ export class CompiledSceneImpl implements CompiledScene {
   /** Currently bound probe — the neutral floor until an async request lands. */
   environmentProbe: EnvironmentProbe | null = null;
   environmentProbeCaptureOwned = false;
+  environmentTransition?: import("./environmentTransition.js").EnvironmentTransition;
   /** Fingerprint of the `resolution.probe` request the live binding was made for. */
   environmentProbeRequest: string | undefined;
   /**
@@ -1763,6 +1764,10 @@ export class CompiledSceneImpl implements CompiledScene {
     }
     cleanup(() => releaseBuiltinGlyphFrameOwner(this.lastInput?.source));
     cleanup(() => this.releaseEnvironmentProbe());
+    const pending = this.environmentTransition?.preload;
+    if (pending?.probe) cleanup(() => this.environmentCache?.release(pending.probe!));
+    if (this.environmentTransition) delete this.environmentTransition.preload;
+    delete this.environmentTransition;
     cleanup(() => this.environmentCache?.dispose());
     this.environmentCache = null;
     for (const lease of this.splatLeases.values()) cleanup(() => lease.dispose());
@@ -2134,6 +2139,50 @@ function updateCompiledSceneReal(
           defaultProbeLoader(() => environmentProbeFactorySlot.get(ctx.flags)(device))
         );
         const requestKey = prd02EnvironmentProbeRequestKey(resolution.probe);
+        // The old probe owns the frame until a successful preload completes its transition.
+        const transition = runtimeEnvironmentTransition(runtime);
+        const previous = impl.environmentTransition;
+        const cache = impl.environmentCache;
+        if (previous && previous !== transition) {
+          const next = previous.preload?.probe;
+          if (next && previous.phase === "complete" && typeof resolution.probe === "object"
+            && "hdri" in resolution.probe && resolution.probe.hdri === previous.url) {
+            impl.releaseEnvironmentProbe();
+            impl.environmentProbe = next;
+            impl.environmentProbeRequest = requestKey;
+            impl.environmentProbeStatus = "ready";
+          } else if (next) cache.release(next);
+          delete previous.preload;
+          delete impl.environmentTransition;
+        }
+        if (transition && !transition.preload && !isEnvironmentProbeFactoryPending(environmentProbeFactorySlot.get(ctx.flags)(device))) {
+          impl.environmentTransition = transition;
+          const preload: NonNullable<import("./environmentTransition.js").EnvironmentTransition["preload"]> = { cache };
+          transition.preload = preload;
+          const target = explicitEnvironmentResolution({
+            kind: "environment", environment: "hdri", texture: transition.texture, intensity: 1,
+            ...(transition.reflectionTexture ? { reflectionTexture: transition.reflectionTexture } : {})
+          }, null)!;
+          const binding = bindPrd02EnvironmentProbe(target, {
+            device, tier, flags: ctx.flags, cache, request: ctx.request, signal: ctx.request?.signal, preloadOnly: true,
+            onUpgrade: probe => {
+              if (impl.environmentCache !== cache || transition.preload !== preload || runtimeEnvironmentTransition(runtime) !== transition) {
+                cache.release(probe);
+                return;
+              }
+              preload.probe = probe;
+              try { ctx.onEnvironmentProbeReady?.(); } catch { /* scheduling only */ }
+            },
+            onUpgradeFailed: () => {
+              preload.failed = true;
+              try { ctx.onEnvironmentProbeReady?.(); } catch { /* scheduling only */ }
+            }
+          });
+          cache.release(binding.probe); // neutral floor acquired by the binder, never shown during preload
+        }
+        if (transition?.preload?.probe && transition.weight > 0) {
+          Object.assign(mergedSource, { environmentProbeBlend: { next: transition.preload.probe, weight: transition.weight } });
+        }
         // `pending:<key>` = the last bind hit the C-09 stub; rebind once the
         // provider is real (no per-frame retry while it stays pending).
         const awaitingProvider = impl.environmentProbeRequest === `pending:${requestKey}`
@@ -2208,7 +2257,7 @@ function updateCompiledSceneReal(
           environmentProbeHemisphere?: AuraEnvironmentSourceResolution["hemisphere"];
           environmentProbeBackground?: boolean;
           environmentProbeBackgroundOptions?: Exclude<AuraEnvironmentSourceResolution["background"], false>;
-          environmentProbeRotation?: number;
+          environmentProbeRotation?: import("@aura3d/scene").EnvironmentRotation;
         };
         // E3 stage-2b (step 3): capture the stage-2a knob object BEFORE it
         // is discarded below — under the conjunction it, not the resolution,

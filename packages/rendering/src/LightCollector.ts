@@ -68,6 +68,9 @@ export interface CollectedLight {
 
 /** Per-light shadow settings of a spot or point caster; see `CollectedLight.localShadow`. */
 export interface CollectedLocalShadow {
+  readonly filter?: "pcf" | "pcss" | "hard" | "vsm";
+  readonly softness?: number;
+  readonly filterQuality?: import("./shadows/ReceiverFilter").ShadowFilterQuality;
   /** A receiver-only runtime edit on a shared tile keeps its existing allocation. */
   readonly sharedTile?: boolean;
   readonly mapHeight?: number;

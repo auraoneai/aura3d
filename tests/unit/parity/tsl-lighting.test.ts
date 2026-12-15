@@ -82,3 +82,18 @@ describe("R187-007 read-only scene lighting", () => {
     }
   });
 });
+
+describe("R187-024 live probe grid", () => {
+  it("preserves the arbitrary world expression and requests the frame grid in both portable stages", () => {
+    const colorNode = tsl.lightProbeGrid(tsl.positionWorld.add(tsl.vec3(0.25, 0, 0)), tsl.normalWorld);
+    const material = createCustomShaderMaterial(tsl.compile({ colorNode }).spec);
+    try {
+      expect(material.graphUsesProbeGrid).toBe(true);
+      for (const source of [material.sources.glsl.fragment, material.sources.wgsl!.fragment]) {
+        expect(source).toContain("auraGraphProbeGrid(");
+        expect(source).toContain("u_a3dNativeProbeTexture");
+        expect(source).toContain("0.25");
+      }
+    } finally { material.dispose(); }
+  });
+});

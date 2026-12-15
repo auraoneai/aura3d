@@ -363,7 +363,7 @@ describe("parity L7 — mixed-child LOD (SG-11)", () => {
 });
 
 describe("parity L7 — LightProbe (AD-16)", () => {
-  it("lights.lightProbe emits a probe light; SH9 coefficients evaluate into the hemisphere channel", async () => {
+  it("lights.lightProbe emits a probe light; SH9 coefficients stay independent of the hemisphere channel", async () => {
     const { collectPrd02Lights } = await import("../../../packages/engine/src/agent-api/compiler/lights");
     const probe = lights.lightProbe({ intensity: 2, skyColor: "#88aaff", groundColor: "#403020" }).toJSON();
     expect(probe.light).toBe("probe");
@@ -377,11 +377,9 @@ describe("parity L7 — LightProbe (AD-16)", () => {
     dcSh[0] = 1; dcSh[1] = 0.5; dcSh[2] = 0.25;
     const shProbe = lights.lightProbe({ sh: dcSh }).toJSON();
     const collected2 = collectPrd02Lights({ nodes: [shProbe] } as never);
-    expect(collected2.hemisphere.length).toBe(1);
-    const h = collected2.hemisphere[0]!;
-    expect(h.skyColor[0]).toBeGreaterThan(0);
-    expect(h.groundColor[1]).toBeGreaterThan(0);
-    expect(h.skyColor[0]).not.toBe(h.skyColor[1]); // channel-separated evaluation
+    expect(collected2.hemisphere).toHaveLength(0);
+    expect(collected2.probeSH).toEqual(Float32Array.from(dcSh));
+    expect(collected2.ambientIntensity).toBe(0);
   });
 });
 

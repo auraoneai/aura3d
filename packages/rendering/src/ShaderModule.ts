@@ -40,6 +40,7 @@ export class ShaderModule {
       program = device.createShaderProgram({
         label: this.source.label,
         marker: this.source.marker,
+        ...(this.source.wgslOutputHook ? { wgslOutputHook: this.source.wgslOutputHook } : {}),
         vertex: this.source.vertex,
         fragment: this.source.fragment,
         ...(this.source.webgpu ? { webgpu: this.source.webgpu } : {}),

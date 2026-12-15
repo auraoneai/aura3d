@@ -3,7 +3,7 @@
 import type { ForwardLocalShadowOptions, ForwardPointShadowMapOptions, ForwardShadowMapOptions } from "../ForwardPass.js";
 import { applyShadowPcfTapTier, type ShadowPcfTapTier } from "../shadows/ShadowFilterTier.js";
 import { MAX_FORWARD_LOCAL_SHADOW_TILES, MAX_FORWARD_SHADOW_PCF_SAMPLES, identityMatrix, isFiniteArrayLike, toMat4Uniform } from "../ForwardPass.js";
-import { createClusteredForwardLighting, type ClusteredForwardLightingResources, type ClusteredForwardTexturePool } from "../ClusteredForwardLighting.js";
+import { clusterCapacity, createClusteredForwardLighting, type ClusteredForwardLightingOptions, type ClusteredForwardLightingResources, type ClusteredForwardTexturePool } from "../ClusteredForwardLighting.js";
 import { MAX_DIRECT_LIGHTS, recordAuraLightsCounters } from "../LightUniforms.js";
 import type { CollectedLight } from "../LightCollector.js";
 import { RenderDeviceError, type RenderShaderProgram, type UniformValue } from "../RenderDevice.js";
@@ -268,7 +268,7 @@ export function applyForwardShadowMapUniforms(
   // Contact hardening (PCSS): x = 0 keeps the fixed kernel above.
   if (shader.reflection.uniforms.has("u_shadowPcss")) {
     const pcss = shadowMap.pcss;
-    uniforms.set("u_shadowPcss", pcss && shadowed && filterKernel.mode !== "none" ? [pcss.radiusPerDepth, pcss.minRadius, pcss.maxRadius, 0] : [0, 0, 0, 0]);
+    uniforms.set("u_shadowPcss", pcss && shadowed && filterKernel.mode !== "none" ? [pcss.radiusPerDepth, pcss.minRadius, pcss.maxRadius, pcss.economy ? 1 : 0] : [0, 0, 0, 0]);
   }
 }
 
@@ -657,13 +657,16 @@ export function renderItemWorldCenter(item: RenderItem): readonly [number, numbe
   ];
 }
 
+const forwardFallbackWarnings = new Set<string>();
+
 /** §3.3 — clustered-light setup extracted from ForwardPass.execute(). */
 export function resolveForwardClusteredLighting(
   lights: readonly CollectedLight[] | undefined,
   width: number,
   height: number,
   cameraViewProjectionMatrix: Float32Array | readonly number[] | undefined,
-  pool?: ClusteredForwardTexturePool
+  pool?: ClusteredForwardTexturePool,
+  options: ClusteredForwardLightingOptions = {}
 ): ClusteredForwardLightingResources | null {
   // T0-27: the forward pass uploads direct lights through `LightUniforms.pack`
   // (MAX_DIRECT_LIGHTS = 16) into `u_lightData[96]` (16 × 6 vec4). The 32-light
@@ -672,13 +675,35 @@ export function resolveForwardClusteredLighting(
   // lights 17-32. Raise this only together with the pack cap and the shader
   // array once the AuraLights block program exists. Flag-off is unchanged (16).
   const count = lights?.length ?? 0;
-  const clustered = count > FORWARD_DIRECT_LIGHT_CAPACITY
+  const requested = count > FORWARD_DIRECT_LIGHT_CAPACITY || (count > 0 && options.enabled === true);
+  let admitted = requested;
+  const finiteLights = requested && cameraViewProjectionMatrix && lights?.some(light => light.kind !== "directional" && light.range > 0);
+  const policy = { ...options, depthSlices: options.depthSlices ?? (finiteLights ? 8 : 1), pool };
+  if (requested) {
+    try {
+      if (options.enabled === false) throw new RangeError("Clustered lighting disabled");
+      if (count > 64 && lights?.some(light => light.photometricProfile)) {
+        throw new RangeError("Clustered photometric table supports 64 light occurrences");
+      }
+      clusterCapacity(count, width, height, policy, !!cameraViewProjectionMatrix);
+    } catch (error) {
+      if (options.fallback === "error") throw error;
+      admitted = false;
+      const message = `${String(error)}. Using forward lighting, dropping ${Math.max(0, count - FORWARD_DIRECT_LIGHT_CAPACITY)} occurrences.`;
+      if (options.onWarning) options.onWarning(message);
+      else if (!forwardFallbackWarnings.has(message)) {
+        forwardFallbackWarnings.add(message);
+        console.warn(message);
+      }
+    }
+  }
+  const clustered = admitted
     ? createClusteredForwardLighting(
         lights ?? [],
         width,
         height,
         cameraViewProjectionMatrix,
-        pool ? { pool } : undefined
+        policy
       )
     : null;
   // The caller cannot own the cluster until this function returns. In

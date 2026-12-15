@@ -35,7 +35,8 @@ describe("dense instanced shadow budget", () => {
     const high = resolveShadowSystemConfig(snapshotWith(1000), descriptors(), "high");
     expect(high.cascades).toBe(3);
     expect(resolveShadowSystemConfig(snapshotWith(DENSE_INSTANCED_CASTER_CASCADE_CAP_INSTANCES - 1), descriptors(), "high").cascades).toBe(3);
-    expect(resolveShadowSystemConfig(snapshotWith(DENSE_INSTANCED_CASTER_CASCADE_CAP_INSTANCES), descriptors(), "high").cascades).toBe(2);
+    expect(resolveShadowSystemConfig(snapshotWith(DENSE_INSTANCED_CASTER_CASCADE_CAP_INSTANCES), descriptors(), "high"))
+      .toMatchObject({ cascades: 2, requestedCascadeCount: 3, cascadeReductionReason: "dense-instances" });
     expect(resolveShadowSystemConfig(snapshotWith(18000), descriptors("auto"), "ultra" as never).cascades).toBeLessThanOrEqual(2);
   });
 

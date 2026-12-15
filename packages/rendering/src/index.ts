@@ -597,6 +597,7 @@ export type {
   TransmissionBackdropSource
 } from "./production-runtime";
 
+export { compileShaderTemplate, type ShaderTemplateStages } from "./ShaderTemplateCompiler";
 export { ShaderModule } from "./ShaderModule";
 export { assertPortableUniformData, PortableShaderCompilationError, PortableShaderMaterial } from "./PortableShaderMaterial";
 export { DepthPreviewMaterial, depthPreviewValue, resolveDepthPreviewMaterialOptions } from "./DepthPreviewMaterial";
@@ -663,7 +664,9 @@ export {
   globalShaderWgslChunkSource
 } from "./ShaderLibrary";
 export type { CompiledShaderSource, ShaderSourcePair } from "./ShaderLibrary";
-export type { ShaderVariantDescriptor } from "./ShaderLibrary";
+export type { ShaderVariantDescriptor, ShaderTemplateDescriptor, ShaderOutputHook } from "./ShaderLibrary";
+export { UniformsUtils, cloneUniforms, mergeUniforms } from "./UniformsUtils";
+export type { UniformSet, UniformSetValue, UniformCollisionPolicy } from "./UniformsUtils";
 export { MAX_UNIFORM_SKINNING_JOINTS, SHADER_CHUNKS, validateShaderChunks } from "./ShaderChunks";
 export type { ShaderChunk } from "./ShaderChunks";
 export { A3D_AUTHOR_GLSL_CHUNKS, A3D_AUTHOR_GLSL_CHUNK_NAMES, type A3dAuthorGlslChunk } from "./shaders/chunks/author";
@@ -941,8 +944,8 @@ export { LightCollector, collectLight } from "./LightCollector";
 export type { CollectedLight, CollectedLightKind, LightCollectorOptions } from "./LightCollector";
 export { LightUniforms, MAX_DIRECT_LIGHTS } from "./LightUniforms";
 export type { PackedLightUniforms } from "./LightUniforms";
-export { CLUSTER_TILE_SIZE, MAX_LIGHTS_PER_CLUSTER, createClusteredForwardLighting, resetClusteredForwardLightingWarnings } from "./ClusteredForwardLighting";
-export type { ClusteredForwardFallbackPolicy, ClusteredForwardLightingDiagnostics, ClusteredForwardLightingOptions, ClusteredForwardLightingResources } from "./ClusteredForwardLighting";
+export { DynamicLightScheduler, CLUSTER_TILE_SIZE, MAX_LIGHTS_PER_CLUSTER, createClusteredForwardLighting, resetClusteredForwardLightingWarnings } from "./ClusteredForwardLighting";
+export type { ClusteredLightingPolicy, ClusteredForwardFallbackPolicy, ClusteredForwardLightingDiagnostics, ClusteredForwardLightingOptions, ClusteredForwardLightingResources } from "./ClusteredForwardLighting";
 export { DepthMaterial, DepthPass } from "./DepthPass";
 export type { DepthPassOptions } from "./DepthPass";
 export { DENSE_SHADOW_CASTER_INSTANCES, QUALITY_TIER_SHADOW_PCF_TAPS, SHADOW_PCF_TAP_TIERS, applyShadowPcfTapTier, isShadowPcfTapTier, resolveShadowPcfTapTier } from "./shadows/ShadowFilterTier";

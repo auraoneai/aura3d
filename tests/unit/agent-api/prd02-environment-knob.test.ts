@@ -180,6 +180,16 @@ describe("E3 stage-2b step 2: half-float parity preset under the conjunction", (
 describe("E3 stage-2b step 3: the knob survives the C-09 probe bind", () => {
   const explicitResolution = { kind: "explicit" as const, diffuseIntensity: 9, specularIntensity: 8 };
 
+  it("preserves authored channel gains and an explicit none even with a nonzero shared knob", () => {
+    const { lighting } = createProductionRuntimeEnvironment(snapshot([studioEnv]), CONJUNCTION_ON);
+    for (const [diffuseIntensity, specularIntensity] of [[0, 3], [2, 0], [0.5, 0.25]] as const) {
+      const resolution = explicitEnvironmentResolution({ kind: "environment", environment: "neutral", intensity: 2, diffuseIntensity, specularIntensity }, null)!;
+      expect(prd02ProbeBindIntensities(lighting, resolution, true)).toEqual({ diffuseIntensity, specularIntensity });
+    }
+    const off = explicitEnvironmentResolution({ kind: "environment", environment: "none", intensity: 0 }, null)!;
+    expect(prd02ProbeBindIntensities(lighting, off, true)).toEqual({ diffuseIntensity: 0, specularIntensity: 0 });
+  });
+
   it("conjunction + explicit resolution: both bound intensities equal the knob", () => {
     const { lighting } = createProductionRuntimeEnvironment(snapshot([studioEnv]), CONJUNCTION_ON);
     expect(prd02ProbeBindIntensities(lighting, explicitResolution, true)).toEqual({

@@ -165,6 +165,12 @@ const FRAME_BINDINGS: readonly PortableShaderBinding[] = [
   { name: "u_prd02ProbeHalfB", kind: "vec4", required: false },
   { name: "u_prd02ProbeWeights", kind: "vec4", required: false },
   { name: "u_a3dLocalProbeIntensity", kind: "float", required: false },
+  { name: "u_a3dNativeProbeTexture", kind: "texture2d", required: false },
+  { name: "u_a3dNativeProbeMin", kind: "vec4", required: false },
+  { name: "u_a3dNativeProbeMax", kind: "vec4", required: false },
+  { name: "u_a3dNativeProbeDimensions", kind: "vec4", required: false },
+  { name: "u_a3dNativeProbeIntensity", kind: "float", required: false },
+  { name: "u_a3dNativeProbeOutside", kind: "float", required: false },
   { name: "u_prd02IrradianceR", kind: "texture2d-array", required: false },
   { name: "u_prd02IrradianceG", kind: "texture2d-array", required: false },
   { name: "u_prd02IrradianceB", kind: "texture2d-array", required: false },
@@ -347,6 +353,10 @@ export class PortableShaderMaterial extends Material {
 
   get sources(): PortableShaderSources {
     return this.sourcesValue;
+  }
+
+  get graphUsesProbeGrid(): boolean {
+    return this.graphMaterial && this.graphSourcesPristine && this.sources.glsl.fragment.includes("vec3 auraGraphProbeGrid(");
   }
 
   /** Raw graph source reloads cannot certify paired depth and generated variants.

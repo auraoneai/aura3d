@@ -130,7 +130,7 @@ function graphSpecFingerprint(spec: AuraCustomMaterialSpec): string {
       typeof uniform !== "string" && uniform.type === "data" ? uniform.dataType : undefined]);
   const storage = graphStorageOf(spec);
   return JSON.stringify({ glsl: spec.glsl, wgsl: spec.wgsl, depth: graphDepthOf(spec), skinning: graphSkinningOf(spec),
-    defines: spec.defines, patch: spec.patch, uniforms, aliases: spec.uniformAliases,
+    defines: spec.defines, patch: spec.patch, wgslPatch: spec.wgslPatch, uniforms, aliases: spec.uniformAliases,
     fog: spec.fog, receiveShadow: spec.receiveShadow, castShadow: spec.castShadow,
     storageLayouts: storage ? [storage.forwardLayouts, storage.depthLayouts] : undefined });
 }
@@ -253,6 +253,12 @@ export function assertAuraCustomMaterialSpec(spec: unknown, owner = "material.cu
   for (const [key, value] of Object.entries(defines)) {
     if (!/^[A-Za-z_]\w*$/.test(key)) invalidSpec(owner, `define name "${key}" is not a valid identifier`);
     if (!["string", "number", "boolean"].includes(typeof value)) invalidSpec(owner, `define "${key}" must be a string, number, or boolean`);
+  }
+  if (spec.wgslPatch !== undefined) {
+    if (!isRecord(spec.wgslPatch)) invalidSpec(owner, "spec.wgslPatch must be a record of named WGSL chunks");
+    for (const [name, source] of Object.entries(spec.wgslPatch)) {
+      if (!/^[A-Za-z_][A-Za-z0-9_-]*$/.test(name) || typeof source !== "string" || !source.trim()) invalidSpec(owner, `Invalid WGSL chunk "${name}"`);
+    }
   }
   if (spec.patch !== undefined) {
     if (!isRecord(spec.patch)) invalidSpec(owner, "spec.patch must be a record of chunk name → GLSL source");
@@ -784,13 +790,13 @@ function withSceneFog(spec: AuraCustomMaterialSpec, source: string, graphWorldPo
   };
 }
 
-/** WGSL `#include <name>` expansion — `patch` wins, else the registered wgsl half (or shared GLSL). */
+/** WGSL `#include <name>` expansion — `wgslPatch` wins, then the registered WGSL half. */
 function expandWgslIncludes(source: string, patch: Readonly<Record<string, string>> | undefined, stack: readonly string[] = []): string {
   return source.replace(/^\s*#include\s+<([^>]+)>\s*$/gm, (_line, name: string) => {
     if (stack.includes(name)) {
       invalidSpec("material.custom", `circular WGSL include ${[...stack, name].join(" -> ")}`);
     }
-    const resolved = patch?.[name] ?? globalShaderWgslChunkSource(name);
+    const resolved = patch && Object.hasOwn(patch, name) ? patch[name] : globalShaderWgslChunkSource(name);
     if (resolved === undefined) {
       invalidSpec("material.custom", `WGSL include not found: ${name}`);
     }
@@ -919,6 +925,7 @@ export function customMaterialCacheKey(spec: AuraCustomMaterialSpec): string {
         : isRecord(uniform) ? { type: uniform.type, value: normalizeHashableValue(uniform.value) } : uniform
     ])),
     patch: spec.patch ?? {},
+    ...(spec.wgslPatch ? { wgslPatch: spec.wgslPatch } : {}),
     receiveShadow: spec.receiveShadow === true,
     state: customRenderState(spec),
     fog: spec.fog === true
@@ -1077,7 +1084,7 @@ function positionQueryPrototypesMatch(prototypes: readonly PositionQueryPrototyp
 }
 
 function positionOnlyProgram(spec: AuraCustomMaterialSpec, vertexSource: string, uniforms: readonly LoweredUniform[], sources: PortableShaderSources): boolean {
-  if (!POSITION_ONLY_VERTEX.test(vertexSource) || Object.keys(spec.defines ?? {}).length || Object.keys(spec.patch ?? {}).length
+  if (!POSITION_ONLY_VERTEX.test(vertexSource) || Object.keys(spec.defines ?? {}).length || Object.keys(spec.patch ?? {}).length || Object.keys(spec.wgslPatch ?? {}).length
     || graphDepthOf(spec) || graphSkinningOf(spec) || graphStorageOf(spec)
     || uniforms.some((uniform) => POSITION_PROGRAM_IDENTIFIERS.has(uniform.publicName))
     || (sources.wgsl !== undefined && sources.wgsl.vertex !== DEFAULT_WGSL_VERTEX && sources.wgsl.vertex !== DEPTH_REMAPPED_WGSL_VERTEX
@@ -1183,8 +1190,8 @@ export class AuraCustomShaderMaterial extends PortableShaderMaterial {
       ...(spec.wgsl
         ? {
           wgsl: raw ? { raw: true, vertex: spec.wgsl.vertex!, fragment: spec.wgsl.fragment! } : {
-            vertex: wgslStage(spec.wgsl.vertex, DEFAULT_WGSL_VERTEX, spec.patch),
-            fragment: wgslStage(spec.wgsl.fragment, "", spec.patch),
+            vertex: wgslStage(spec.wgsl.vertex, DEFAULT_WGSL_VERTEX, spec.wgslPatch),
+            fragment: wgslStage(spec.wgsl.fragment, "", spec.wgslPatch),
             ...(graphStorage ? { storageBindings: graphStorage.forwardLayouts } : {})
           }
         }
@@ -1221,7 +1228,7 @@ export class AuraCustomShaderMaterial extends PortableShaderMaterial {
           vertex: injectPreamble(adapterPreprocessor.preprocess(depthVertexSource, { defines: spec.defines ?? {}, includes: new AuthorIncludeOnceMap(includes) }).source, vertexPreamble(uniforms, depthVertexSource), "vertex"),
           fragment: bakeDepthFragment(depth.glsl.fragment)
         },
-        wgsl: { vertex: wgslStage(depth.wgsl.vertex, "", spec.patch), fragment: wgslStage(depth.wgsl.fragment, "", spec.patch), ...(graphStorage ? { storageBindings: graphStorage.depthLayouts } : {}) }
+        wgsl: { vertex: wgslStage(depth.wgsl.vertex, "", spec.wgslPatch), fragment: wgslStage(depth.wgsl.fragment, "", spec.wgslPatch), ...(graphStorage ? { storageBindings: graphStorage.depthLayouts } : {}) }
       }
       : undefined;
     // A hand-written WGSL twin casts through its own vertex stage plus the native depth encoding (WebGPU only: the GLSL
@@ -1243,7 +1250,7 @@ export class AuraCustomShaderMaterial extends PortableShaderMaterial {
         const pair = graphSkinning[variant][pass];
         const variantSources: PortableShaderSources = {
           glsl: { vertex: bakeVertex(pair.glsl.vertex), fragment: pass === "forward" ? glslFragment : bakeDepthFragment(pair.glsl.fragment) },
-          wgsl: { vertex: wgslStage(pair.wgsl.vertex, "", spec.patch), fragment: wgslStage(pair.wgsl.fragment, "", spec.patch), ...(graphStorage ? { storageBindings: pass === "forward" ? graphStorage.forwardLayouts : graphStorage.depthLayouts } : {}) }
+          wgsl: { vertex: wgslStage(pair.wgsl.vertex, "", spec.wgslPatch), fragment: wgslStage(pair.wgsl.fragment, "", spec.wgslPatch), ...(graphStorage ? { storageBindings: pass === "forward" ? graphStorage.forwardLayouts : graphStorage.depthLayouts } : {}) }
         };
         const selected = pass === "forward" ? graphEnvironmentSources(graphShadowSources(variantSources, 0), 0) : variantSources;
         return acquirePortableVariant(`${this.shaderKey}/skin-${variant}-${pass}`, selected, this.bindingsForSources(selected));

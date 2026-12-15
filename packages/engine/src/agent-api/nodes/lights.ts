@@ -15,13 +15,22 @@ function checkedColors(where: string, options: { readonly color?: unknown; reado
   return {};
 }
 
+function lightTargetHandle(options: Pick<AuraLightNode, "target" | "targetHandle">): Pick<AuraLightNode, "targetHandle"> {
+  if (options.targetHandle === undefined) return {};
+  if (options.target !== undefined) throw new TypeError("Specify either target or targetHandle.");
+  const id = options.targetHandle?.id;
+  if (typeof id !== "string" || !id.trim()) throw new TypeError("A light targetHandle requires a runtime id.");
+  // Snapshot just the ID so serializing the light never captures a live hierarchy.
+  return { targetHandle: { id } };
+}
+
 // E3-06: option names each builder reads (including the three.js aliases `castShadow` and hemisphere `color`).
 // Anything else is reported once as OPTION_IGNORED with a "did you mean" suggestion (warn-only; strict mounts throw).
 const AMBIENT_KEYS = ["name", "intensity", "color"] as const;
 const HEMISPHERE_KEYS = ["name", "skyColor", "groundColor", "intensity", "position", "color"] as const;
-const DIRECTIONAL_KEYS = ["name", "position", "target", "intensity", "color", "shadow", "castShadow"] as const;
+const DIRECTIONAL_KEYS = ["name", "position", "targetHandle", "target", "intensity", "color", "shadow", "castShadow"] as const;
 const POINT_KEYS = ["name", "position", "target", "intensity", "power", "distance", "decay", "color", "shadow", "castShadow", "photometricProfile"] as const;
-const SPOT_KEYS = ["name", "position", "target", "angle", "penumbra", "distance", "decay", "intensity", "power", "color", "shadow", "castShadow", "photometricProfile", "projectedImage"] as const;
+const SPOT_KEYS = ["name", "position", "targetHandle", "target", "angle", "penumbra", "distance", "decay", "intensity", "power", "color", "shadow", "castShadow", "photometricProfile", "projectedImage"] as const;
 
 /** `lights.key` shadow: a constant depth bias of 0.002 clears acne on wide receivers at any scene scale (bias 0 stripes walls). */
 const KEY_SHADOW: AuraDirectionalShadowOptions = { bias: 0.002 };
@@ -162,9 +171,9 @@ export const lights = {
   /**
    * threejs-parity AD-16: three's `LightProbe` — ambient irradiance authored
    * as 27 SH9 coefficients (e.g. from `LightProbeGenerator`) or as plain
-   * sky/ground colours. Compiles to the hemisphere-irradiance channel.
+   * sky/ground colours. shSpace defaults to incident radiance. Use irradiance for preconvolved SH9.
    */
-  lightProbe: (options: { readonly name?: string; readonly sh?: readonly number[]; readonly skyColor?: AuraColor; readonly groundColor?: AuraColor; readonly intensity?: number; readonly position?: AuraVec3 } = {}) =>
+  lightProbe: (options: { readonly name?: string; readonly sh?: readonly number[] | Float32Array; readonly shSpace?: "radiance" | "irradiance"; readonly skyColor?: AuraColor; readonly groundColor?: AuraColor; readonly intensity?: number; readonly position?: AuraVec3 } = {}) =>
     new AuraNodeBuilder<AuraLightNode>({
       kind: "light",
       light: "probe",
@@ -173,7 +182,7 @@ export const lights = {
       intensity: options.intensity ?? 1,
       color: options.skyColor ?? "#ffffff",
       ...(options.groundColor !== undefined ? { groundColor: options.groundColor } : {}),
-      ...(options.sh !== undefined ? { sh: options.sh } : {})
+      ...(options.sh !== undefined ? { sh: Array.from(options.sh), shSpace: options.shSpace ?? "radiance" } : {})
     } as AuraLightNode),
   /**
    * Parallel light from far away, such as the sun. Only the direction from `position` (default `[3, 4, 3]`) to
@@ -196,10 +205,11 @@ export const lights = {
    * const world = scene().add(sun).add(primitives.plane({ size: [30, 30] }));
    * ```
    */
-  directional: (options: { readonly name?: string; readonly position?: AuraVec3; readonly target?: AuraVec3; readonly intensity?: number; readonly color?: AuraColor; readonly shadow?: boolean | AuraDirectionalShadowOptions; /** three.js `castShadow`: alias of `shadow: true`. */ readonly castShadow?: boolean } = {}) =>
+  directional: (options: { readonly name?: string; readonly position?: AuraVec3; readonly targetHandle?: AuraLightNode["targetHandle"]; readonly target?: AuraVec3; readonly intensity?: number; readonly color?: AuraColor; readonly shadow?: boolean | AuraDirectionalShadowOptions; /** three.js `castShadow`: alias of `shadow: true`. */ readonly castShadow?: boolean } = {}) =>
     new AuraNodeBuilder<AuraLightNode>({
       kind: "light",
       light: "directional",
+      ...lightTargetHandle(options),
       ...checkedColors("lights.directional", options),
       ...ignoredOptionsNote("lights.directional", options, DIRECTIONAL_KEYS),
       name: options.name,
@@ -299,12 +309,13 @@ export const lights = {
    * const world = scene().add(stage).add(primitives.plane({ size: [16, 16] }));
    * ```
    */
-  spot: (options: { readonly name?: string; readonly position?: AuraVec3; readonly target?: AuraVec3; readonly angle?: number; readonly penumbra?: number; readonly distance?: number; readonly decay?: number; readonly intensity?: number; readonly power?: number; readonly color?: AuraColor; readonly shadow?: boolean | AuraLocalShadowOptions; /** three.js `castShadow`: alias of `shadow: true`. */ readonly castShadow?: boolean; readonly photometricProfile?: AuraPhotometricProfile; readonly projectedImage?: AuraProjectedLightImage } = {}) => {
+  spot: (options: { readonly name?: string; readonly position?: AuraVec3; readonly targetHandle?: AuraLightNode["targetHandle"]; readonly target?: AuraVec3; readonly angle?: number; readonly penumbra?: number; readonly distance?: number; readonly decay?: number; readonly intensity?: number; readonly power?: number; readonly color?: AuraColor; readonly shadow?: boolean | AuraLocalShadowOptions; /** three.js `castShadow`: alias of `shadow: true`. */ readonly castShadow?: boolean; readonly photometricProfile?: AuraPhotometricProfile; readonly projectedImage?: AuraProjectedLightImage } = {}) => {
     validateProfile(options.photometricProfile);
     validateProjection(options.projectedImage);
     return new AuraNodeBuilder<AuraLightNode>({
       kind: "light",
       light: "spot",
+      ...lightTargetHandle(options),
       ...checkedColors("lights.spot", options),
       ...ignoredOptionsNote("lights.spot", options, SPOT_KEYS),
       name: options.name ?? "spot light",

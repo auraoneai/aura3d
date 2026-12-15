@@ -629,6 +629,7 @@ export async function createProductionRuntimeSceneRenderer(
     height: canvas.height,
     drawingPath: resolveDrawingPathOptions(rendererOptions),
     ...(textureBudgetPolicy !== undefined ? { textureBudgetPolicy } : {}),
+    ...(mountContext?.lighting?.clustered ? { clusteredLighting: mountContext.lighting.clustered } : {}),
     ...(photometricAdmission ? { photometricProfiles: photometricAdmission } : {}),
     ...(projectedSpotAdmission ? { projectedSpotImages: projectedSpotAdmission } : {}),
     antialias: canvasAntialias,
@@ -751,7 +752,7 @@ export async function createProductionRuntimeSceneRenderer(
       device: productionRenderer.device,
       targetCount: (name) => groups.flatten(((runtimeNodes as { sceneWithRuntimeAdditions?: () => AuraSceneSnapshot | undefined }).sceneWithRuntimeAdditions?.() ?? snapshot).nodes)
         .filter((node) => (node as { readonly name?: string }).name === name && (node.kind === "primitive" || isRenderableModelNode(node))).length,
-      assertSupported: (_kind, item) => {
+      assertSupported: (kind, item) => {
         const device = productionRenderer.device;
         const capabilities = new Set<string>(device.info.capabilities ?? []);
         const backendReady = device.kind === "webgl2" || (device.kind === "webgpu"
@@ -761,6 +762,7 @@ export async function createProductionRuntimeSceneRenderer(
         }
         if (item) {
           const material = item.material && "baseMaterial" in item.material ? item.material.baseMaterial : item.material;
+          if (kind === "probe-grid" && material && "graphUsesProbeGrid" in material && material.graphUsesProbeGrid) return;
           if (!material || !materialRoutesToGeneratedProgram(material, { core: true, lobes: false }, { flags, tier: resolveTierSettings(explicitMountQualityTier(rendererOptions) ?? "high") })) {
             throw new Error("ADVANCED_LIGHTING_UNSUPPORTED: this material does not use the generated program");
           }

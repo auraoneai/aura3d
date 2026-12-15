@@ -124,7 +124,7 @@ import { setContactShadowMask } from "./forward/contactShadowMaskStore";
 import { ensureSceneDepthCopyTarget, SceneDepthCopyPass } from "./renderer/SceneDepthCopyPass";
 import { probeHdrTargetFormat, DEFAULT_TONE_MAPPING, type AuraToneMappingOperatorLike, type OutputOverlayUniforms } from "./contracts/output";
 import { FORWARD_DIRECT_LIGHT_CAPACITY, resolveForwardClusteredLighting } from "./forward/Lighting";
-import { ClusteredForwardTexturePool } from "./ClusteredForwardLighting";
+import { ClusteredForwardTexturePool, DynamicLightScheduler, type ClusteredLightingPolicy, type ClusteredForwardLightingOptions } from "./ClusteredForwardLighting";
 import { assertRendererFeatures, createRendererFeatureReport, type RendererFeature, type RendererFeatureReport } from "./RendererFeatureGates";
 import { armFirstFrameGate, notifyFirstFramePresented } from "./environment/FirstFrameGate";
 import { batchStaticRenderItems, type StaticBatchOptions, type StaticBatchInput } from "./SceneOptimization";
@@ -521,6 +521,7 @@ export interface RendererOptions extends RenderBackendOptions {
    */
   readonly qrFlags?: QrFlags;
   /** Request measured profile lighting; unsupported draws are reported before fallback. */
+  readonly clusteredLighting?: ClusteredLightingPolicy;
   readonly photometricProfiles?: { readonly onUnsupported: (issue: PhotometricProfileIssue) => void };
   /** Optional app-owned projected image resources and unsupported-draw diagnostics. */
   readonly projectedSpotImages?: {
@@ -1274,6 +1275,7 @@ export class Renderer {
   private probeSkyPass?: SkyBackgroundPass;
   private readonly photometricProfiles?: RendererOptions["photometricProfiles"];
   private photometricResources?: PhotometricFrameResources;
+  private readonly clusteredLighting: ClusteredForwardLightingOptions;
   private clusteredLightingPool?: ClusteredForwardTexturePool;
   private readonly projectedSpotImages?: RendererOptions["projectedSpotImages"];
   /**
@@ -1300,6 +1302,11 @@ export class Renderer {
       throw new TypeError("Photometric profiles require an unsupported-draw diagnostic callback");
     }
     this.photometricProfiles = options.photometricProfiles;
+    this.clusteredLighting = {
+      ...options.clusteredLighting,
+      maxTextureSize: device.maxShadowAtlasSize ?? 8192,
+      scheduler: options.clusteredLighting?.dynamic ? new DynamicLightScheduler() : undefined
+    };
     if (options.projectedSpotImages !== undefined && (!options.projectedSpotImages ||
         typeof options.projectedSpotImages.resolveResource !== "function" || typeof options.projectedSpotImages.onUnsupported !== "function")) {
       throw new TypeError("Projected spot images require a resource resolver and unsupported-draw diagnostic callback");
@@ -4920,6 +4927,7 @@ export class Renderer {
           shaderLibrary: this.shaderLibrary,
           backgroundCoverage: coverage,
           qualityTier: this.liveQualityTier()?.settings,
+          clusteredLighting: this.clusteredLighting,
           clusteredLightingPool: this.device.kind === "webgpu" ? (this.clusteredLightingPool ??= new ClusteredForwardTexturePool()) : undefined
         };
         // The graph enforces unique names + single-producer writes; per-phase
@@ -5863,6 +5871,7 @@ export class Renderer {
           shaderLibrary: this.shaderLibrary,
           backgroundCoverage: coverage,
           qualityTier: this.liveQualityTier()?.settings,
+          clusteredLighting: this.clusteredLighting,
           clusteredLightingPool: this.device.kind === "webgpu" ? (this.clusteredLightingPool ??= new ClusteredForwardTexturePool()) : undefined
         };
         // The graph enforces unique names + single-producer writes; per-phase
@@ -6266,8 +6275,8 @@ export class Renderer {
       }
     }
     if (records.size === 0) return { materials: [] };
-    const clustered = resolveForwardClusteredLighting(lights, this.width, this.height, cameraViewProjection, this.clusteredLightingPool);
-    const axes = forwardPassFeatureAxes({ lights, shadowMap, environmentLighting, environmentFog }, clustered !== null);
+    const clustered = resolveForwardClusteredLighting(lights, this.width, this.height, cameraViewProjection, this.clusteredLightingPool, this.clusteredLighting);
+    const axes = forwardPassFeatureAxes({ lights, shadowMap, environmentLighting, environmentFog, clusteredLighting: this.clusteredLighting }, clustered !== null);
     clustered?.dispose();
     const shadows = axes.shadows ? [axes.shadows] : [];
     const contactOptIn = (shadowOptions as (RendererShadowOptions & { readonly prd02Contact?: unknown }) | undefined)?.prd02Contact;

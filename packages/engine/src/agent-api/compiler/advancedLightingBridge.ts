@@ -3,7 +3,7 @@ import { AuraAdvancedLightingUnavailableError } from "../../contracts/lighting.j
 import { advancedLightingStateFor, type AdvancedIndirectBinding, type AdvancedLightmapBinding, type AdvancedLightingSnapshotTicket } from "../app/advancedLightingState.js";
 import { ADVANCED_LIGHTING_BINDING, advancedLightingItemBinding, stampAdvancedLightingBinding,
   type AdvancedLightingFrame, type AdvancedLightingSource } from "@aura3d/rendering/lighting";
-import { prd02ItemIrradianceBindings } from "@aura3d/rendering";
+import { PortableShaderMaterial, prd02ItemIrradianceBindings } from "@aura3d/rendering";
 
 /** Authored node identity is kept out of userData and normal batching keys. */
 export interface AdvancedLightingOrigin {
@@ -53,7 +53,7 @@ function invalid(message: string): never { throw new Error(`ADVANCED_LIGHTING_UN
 function assertPhysicalItem(item: RenderItem, lightmap?: AdvancedLightmapBinding): void {
   const material = item.material;
   const base = material && "baseMaterial" in material ? material.baseMaterial : material;
-  if (!base || base.disposed || !physicalShaderKeys.has(base.shaderKey)) {
+  if (!base || base.disposed || (!physicalShaderKeys.has(base.shaderKey) && !(!lightmap && base instanceof PortableShaderMaterial && base.graphUsesProbeGrid))) {
     invalid("the draw requires a supported lit physical material");
   }
   if (item.geometry.topology !== "triangles" || !item.geometry.vertexBuffer.format.hasAttribute("normal")) {

@@ -3,7 +3,7 @@
 import type { AuraAssetRef, AuraColor, AuraEnvironmentMapPreset, AuraEnvironmentNode, AuraVec3 } from "./types.js";
 import type { AuraEnvironmentOptions } from "./types.js";
 import { AuraNodeBuilder } from "./builder.js";
-import { defineAuraAssets, requireHdriTexture } from "./assets.js";
+import { resolveHdriSource } from "./hdriSource.js";
 import { environmentMapPresets, environments } from "./environments.composite.js";
 
 // ---------- PRD-02 §7 — environment sources (CCR-02-2 additions) ----------
@@ -30,7 +30,7 @@ export interface AuraEnvironmentBackgroundOptions {
   /** Multiplier on background radiance only. Default 1. */
   readonly intensity?: number;
   /** Radians; defaults to the environment rotation. */
-  readonly rotation?: number;
+  readonly rotation?: import("@aura3d/scene").EnvironmentRotation;
 }
 
 /**
@@ -67,8 +67,8 @@ export interface AuraEnvironmentOptionsV2 {
   readonly diffuseIntensity?: number;
   /** Default = intensity. */
   readonly specularIntensity?: number;
-  /** Radians about +Y. */
-  readonly rotation?: number;
+  /** Yaw or [pitch, yaw, roll] in radians. */
+  readonly rotation?: import("@aura3d/scene").EnvironmentRotation;
   readonly background?: boolean | AuraEnvironmentBackgroundOptions;
   /** Legacy tint; multiplies radiance. Deprecated for presets. */
   readonly color?: AuraColor;
@@ -91,6 +91,8 @@ function envV2<T extends AuraEnvironmentNodeV2>(node: T): AuraNodeBuilder<AuraEn
  */
 export interface AuraHdriUrlOptions {
   /** URL of a Radiance `.hdr` or OpenEXR `.exr` equirectangular image. */
+  readonly texture?: never;
+  readonly reflectionTexture?: never;
   readonly url: string;
   /** Optional second image used for reflections; `url` keeps lighting the diffuse term. */
   readonly reflectionUrl?: string;
@@ -99,21 +101,6 @@ export interface AuraHdriUrlOptions {
   /** Select parts, layers and levels independently when a multipart EXR contains both probes. */
   readonly exr?: AuraAssetRef<"texture">["exr"];
   readonly reflectionExr?: AuraAssetRef<"texture">["exr"];
-}
-
-/** A texture asset ref for an HDR image URL. The id carries an FNV-1a fingerprint of the URL, so two URLs never share one. */
-function hdriUrlAsset(url: string, format?: string, exr?: AuraHdriUrlOptions["exr"]): AuraAssetRef<"texture"> {
-  if (typeof url !== "string" || url.trim().length === 0) {
-    throw Object.assign(new Error("HDRI_URL_INVALID: environments.hdri({ url }) needs a non-empty URL string"), { code: "HDRI_URL_INVALID" });
-  }
-  let hash = 0x811c9dc5;
-  for (let index = 0; index < url.length; index += 1) {
-    hash ^= url.charCodeAt(index);
-    hash = Math.imul(hash, 0x01000193);
-  }
-  const id = `hdri-${(hash >>> 0).toString(16).padStart(8, "0")}`;
-  const extension = /^(?:data:|blob:)/i.test(url) ? undefined : /\.([a-z0-9]+)$/i.exec(url.split(/[?#]/, 1)[0] ?? "")?.[1]?.toLowerCase();
-  return defineAuraAssets({ [id]: { type: "texture", format: format ?? extension ?? "hdr", url, ...(exr ? { exr } : {}) } })[id] as AuraAssetRef<"texture">;
 }
 
 /**
@@ -130,6 +117,8 @@ function hdriUrlAsset(url: string, format?: string, exr?: AuraHdriUrlOptions["ex
 export interface AuraHdriBuilder {
   (options: AuraEnvironmentOptionsV2 & AuraHdriUrlOptions): AuraNodeBuilder<AuraEnvironmentNode>;
   (options: AuraEnvironmentOptionsV2 & {
+    readonly url?: never;
+    readonly reflectionUrl?: never;
     readonly texture: AuraAssetRef<"texture">;
     readonly reflectionTexture?: AuraAssetRef<"texture">;
   }): AuraNodeBuilder<AuraEnvironmentNode>;
@@ -139,21 +128,21 @@ export interface AuraHdriBuilder {
 const buildHdriEnvironment = (options: AuraEnvironmentOptionsV2 & ({
   readonly texture: AuraAssetRef<"texture">;
   readonly reflectionTexture?: AuraAssetRef<"texture">;
-} | AuraHdriUrlOptions)): AuraNodeBuilder<AuraEnvironmentNode> => envV2({
-  kind: "environment",
-  environment: "hdri",
-  name: options.name ?? "hdri ibl environment",
-  intensity: options.intensity ?? 1,
-  texture: "url" in options ? hdriUrlAsset(options.url, options.format, options.exr) : requireHdriTexture(options.texture, "texture"),
-  ...("url" in options
-    ? (options.reflectionUrl !== undefined ? { reflectionTexture: hdriUrlAsset(options.reflectionUrl, options.format, options.reflectionExr) } : {})
-    : (options.reflectionTexture !== undefined ? { reflectionTexture: requireHdriTexture(options.reflectionTexture, "reflectionTexture") } : {})),
-  ...(options.diffuseIntensity !== undefined ? { diffuseIntensity: options.diffuseIntensity } : {}),
-  ...(options.specularIntensity !== undefined ? { specularIntensity: options.specularIntensity } : {}),
-  ...(options.rotation !== undefined ? { rotation: options.rotation } : {}),
-  ...(options.background !== undefined ? { background: options.background } : { background: true }),
-  ...(options.color ? { color: options.color } : {})
-});
+} | AuraHdriUrlOptions)): AuraNodeBuilder<AuraEnvironmentNode> => {
+  const source = resolveHdriSource(options);
+  return envV2({
+    kind: "environment",
+    environment: "hdri",
+    name: options.name ?? "hdri ibl environment",
+    intensity: options.intensity ?? 1,
+    ...source,
+    ...(options.diffuseIntensity !== undefined ? { diffuseIntensity: options.diffuseIntensity } : {}),
+    ...(options.specularIntensity !== undefined ? { specularIntensity: options.specularIntensity } : {}),
+    ...(options.rotation !== undefined ? { rotation: options.rotation } : {}),
+    ...(options.background !== undefined ? { background: options.background } : { background: true }),
+    ...(options.color ? { color: options.color } : {})
+  });
+};
 
 const hdriEnvironment: AuraHdriBuilder = buildHdriEnvironment;
 

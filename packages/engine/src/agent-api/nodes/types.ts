@@ -1168,6 +1168,7 @@ export interface AuraGroupNode extends AuraTransformSpec {
 export type AuraLightType = "ambient" | "directional" | "point" | "studio" | "rect" | "softbox" | "spot" | "hemisphere" | "probe";
 
 export interface AuraLightNode extends AuraTransformSpec {
+  readonly runtime?: AuraRuntimeNodeSpec;
   readonly kind: "light";
   readonly light: AuraLightType;
   readonly name?: string;
@@ -1177,6 +1178,8 @@ export interface AuraLightNode extends AuraTransformSpec {
   readonly height?: number;
   /** Rect/softbox emission from both sides; omitted is one-sided. */
   readonly twoSided?: boolean;
+  /** Directional/spot target, resolved in world space each frame. Coincident positions use the mount direction. */
+  readonly targetHandle?: Pick<import("./types/runtime.js").AuraRuntimeNodeHandle, "id">;
   readonly target?: AuraVec3;
   readonly angle?: number;
   readonly penumbra?: number;
@@ -1185,12 +1188,11 @@ export interface AuraLightNode extends AuraTransformSpec {
   /** C-10 (PR 0a): source power in lumens (point/spot). */
   readonly power?: number;
   /**
-   * threejs-parity AD-16 (LightProbe): 27 SH9 radiance coefficients,
-   * band-major packing (three's `Vector3[9]` flattened: `sh[band*3+ch]`).
-   * Evaluated along `position`/`target` into a
-   * hemisphere-irradiance contribution by the lighting collector.
+   * World-space SH9 coefficients in interleaved RGB order (27 numbers).
+   * The default is incident radiance. Irradiance inputs are already cosine-convolved.
    */
   readonly sh?: readonly number[];
+  readonly shSpace?: "radiance" | "irradiance";
   readonly photometricProfile?: import("../../contracts/lighting").AuraPhotometricProfile;
   readonly projectedImage?: import("../../contracts/lighting").AuraProjectedLightImage;
   /** C-10 (PR 0a): shadow options; boolean stays accepted. */
@@ -1416,7 +1418,7 @@ export interface AuraEnvironmentNode {
    * M3 HDRI rotation (muse3jsparity-PRD) in radians. Forwards into the
    * production HDR chain (`environmentMapRotation`); 0 keeps B3 behavior.
    */
-  readonly rotation?: number;
+  readonly rotation?: import("@aura3d/scene").EnvironmentRotation;
 }
 
 export type AuraSceneCategory =
@@ -2178,14 +2180,14 @@ export type AuraSceneBackgroundImage =
       readonly texture: AuraMaterialTextureInput | string;
       readonly intensity?: number;
       /** Background rotation in radians (three's `backgroundRotation`). */
-      readonly rotation?: number;
+      readonly rotation?: import("@aura3d/scene").EnvironmentRotation;
     }
   | {
       /** Cubemap background — exactly six faces, px nx py ny pz nz order. */
       readonly cube: {
         readonly faces: readonly (AuraAssetRef<"texture"> | string)[];
         readonly intensity?: number;
-        readonly rotation?: number;
+        readonly rotation?: import("@aura3d/scene").EnvironmentRotation;
       };
     };
 
@@ -3283,6 +3285,8 @@ export interface AuraCustomMaterialSpec {
   readonly fog?: boolean;
   /** SH-09: `#include <name>` chunk replacement map; salts the program cache key. */
   readonly patch?: Readonly<Record<string, string>>;
+  /** WGSL include replacements. GLSL replacements are never reused as WGSL. */
+  readonly wgslPatch?: Readonly<Record<string, string>>;
   /**
    * Receive the key light's sun shadow. Adds `#include <a3d_shadow>` to the fragment shader and binds `u_a3dSunDirection`, so
    * `a3dSunShadowAuto(worldPos, normal)` returns 1 in light and less than 1 in shadow. Multiply your lit term by it.

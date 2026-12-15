@@ -7,6 +7,11 @@
 import { TSL_BUILTIN_TYPES, TSL_MAX_STATIC_LOOP, TslNode, componentCount, dimOf, evalOp, isMat, matrixComponents, parseHexColor, tslError, type TslBlock, type TslSceneInput, type TslBuiltinName, type TslType, type TslValue } from "./ir.js";
 
 export interface TslEvalContext extends Partial<Record<TslSceneInput, readonly number[] | number>> {
+  readonly probeGrid?: {
+    readonly grid: import("@aura3d/rendering/lighting").NativeLightProbeGrid;
+    readonly outside?: "null" | "clamp";
+    readonly intensity?: number;
+  };
   readonly positionLocal?: readonly number[];
   readonly positionWorld?: readonly number[];
   readonly normalLocal?: readonly number[];
@@ -178,6 +183,14 @@ export function evaluateTsl(node: TslNode, context: TslEvalContext = {}): TslVal
       case "builtin": return { type: n.type, value: builtin(d.name) };
       case "uniform": return { type: n.type, value: uniformValue(n, context.uniforms?.get(n)) };
       case "op":
+        if (d.op === "lightProbeGrid") {
+          const binding = context.probeGrid;
+          if (!binding) return tslError("invalid-tsl-graph", "lightProbeGrid requires an attached probe grid");
+          const vector = (i: number) => value(d.args[i]!).value as readonly [number, number, number];
+          const normal = vector(1);
+          const rgb = Math.hypot(...normal) > 1e-10 ? binding.grid.evaluate(vector(0), normal, binding.outside) : null;
+          return { type: "vec3", value: (rgb ?? [0, 0, 0]).map(v => v * (binding.intensity ?? 1)) };
+        }
         if (d.op === "dFdx" || d.op === "dFdy" || d.op === "fwidth") {
           return tslError("invalid-tsl-graph", `${d.op}() is a screen-space derivative: it depends on neighbouring pixels and has no value at a single evaluation point`);
         }

@@ -324,6 +324,7 @@ class StageEmitter {
   }
 
   private opExpr(node: TslNode, name: TslOpName, args: readonly TslNode[]): string {
+    if (name === "lightProbeGrid") throw new NeedsSceneBindings();
     const infix = INFIX[name];
     if (infix) {
       if (name === "and" || name === "or") return `(${this.expr(args[0]!)} ${infix} ${this.expr(args[1]!)})`;

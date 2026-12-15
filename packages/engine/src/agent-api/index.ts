@@ -415,3 +415,6 @@ export { sceneKits } from "./nodes/sceneKits.js";
 export { shadows } from "./nodes/shadows.js";
 export { sky } from "./nodes/sky.js";
 export type { AuraReadinessOptions, AuraReadyOutcome, AuraRenderTermination } from "./nodes/types/runtime.js";
+
+export { lighting } from "./nodes/lighting.js";
+export type { ProbeCubeSource, ProbeCubeReadback, ProbeSceneCapture, SceneLightmapOptions, LightmapComputeDevice, ProgressiveLightmap } from "@aura3d/rendering/lighting";

@@ -155,6 +155,16 @@ describe("compiler: shadow.softness and an explicit shadow.filter (resolveShadow
 });
 
 describe("renderer: bridge config and kernel", () => {
+  it("matches the local grid reach and tap count for both explicit filter presets", () => {
+    for (const quality of ["economy", "quality"] as const) {
+      for (const radius of [0, 1, 2, 4, 8, 12]) {
+        const kernel = prd02BridgeShadowFilterKernel("pcf", radius, quality);
+        expect(kernel.samples).toHaveLength(radius === 0 ? 1 : quality === "quality" ? 25 : 9);
+        expect(Math.max(...kernel.samples.map(sample => sample.x))).toBe(Math.min(radius, 8));
+      }
+    }
+  });
+
   it("passes a signed sun bias to the forward receiver", () => {
     const authored = resolveShadowSystemConfig(SNAPSHOT, sunWith({ bias: -0.002 }), "high");
     expect(bridgedSamples({ ...authored }).bias).toBe(-0.002);

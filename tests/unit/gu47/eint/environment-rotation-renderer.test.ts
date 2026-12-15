@@ -2,7 +2,9 @@ import { afterEach, describe, expect, it } from "vitest";
 import { resolveQrFlags } from "../../../../packages/engine/src/contracts/flags";
 import "../../../../packages/rendering/src/lanes/prd02";
 import { applyPrd02EnvironmentUniforms } from "../../../../packages/rendering/src/ForwardPass";
-import { resolvePrd02EnvironmentBackground, resolvePrd02EnvironmentLighting } from "../../../../packages/rendering/src/renderer/Background";
+import { Scene, environmentLookupMatrix } from "@aura3d/scene";
+import { createEnvironmentBackgroundUniforms } from "../../../../packages/rendering/src/EnvironmentBackgroundPass";
+import { collectEnvironmentLighting, resolvePrd02EnvironmentBackground, resolvePrd02EnvironmentLighting } from "../../../../packages/rendering/src/renderer/Background";
 import { setRendererQrFlags } from "../../../../packages/rendering/src/renderer/FrameGraph";
 import { buildNeutralRoomLegacyProbe } from "../../../../packages/rendering/src/environment/probeBuild";
 
@@ -19,6 +21,31 @@ afterEach(() => setRendererQrFlags(BASE));
 
 describe("GU47 eint EB-1: environment rotation reaches the renderer", () => {
   const probe = buildNeutralRoomLegacyProbe();
+
+  it("keeps background pitch and roll locked across IBL changes and both projections", () => {
+    setRendererQrFlags(LIGHTING);
+    const locked = [0.34, 0, -0.45] as const;
+    const rotation = [0, 0.34, 0.45] as const;
+    const base = { environmentProbe: probe, environmentProbeRotation: rotation,
+      environmentProbeBackgroundOptions: { intensity: 1, rotation: locked, blurriness: 0 } };
+    const lighting = resolvePrd02EnvironmentLighting(base as never)!;
+    expect(lighting.environmentOrientation).toEqual(rotation);
+    for (const blur of [0, 0.8]) {
+      const background = resolvePrd02EnvironmentBackground({ ...base, backgroundBlurriness: blur } as never)!;
+      expect(createEnvironmentBackgroundUniforms(background).get("u_environmentBackgroundOrientation")).toEqual(environmentLookupMatrix(locked));
+    }
+  });
+
+  it("scales separate channels once and keeps zero channels off", () => {
+    setRendererQrFlags(LIGHTING);
+    for (const scale of [0, 0.5, 1]) for (const [d, s] of [[0, 2], [3, 0], [3, 2]] as const) {
+      const scene = new Scene().setEnvironment({ intensity: scale });
+      const lighting = collectEnvironmentLighting({ scene, environmentProbe: probe,
+        environmentProbeDiffuseIntensity: d, environmentProbeSpecularIntensity: s } as never)!;
+      expect(lighting.environmentMapIntensity).toBe(scale * d);
+      expect(lighting.environmentMapSpecularIntensity).toBe(scale * s);
+    }
+  });
 
   it("the lighting object carries the yaw in turns, and the memo keys on it", () => {
     setRendererQrFlags(LIGHTING);

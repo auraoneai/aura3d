@@ -2239,7 +2239,7 @@ void main() { outColor = vec4(u_data.items[1].weights[0] + u_weights[1] + float(
       for (const label of ["graph-cascade-near", "graph-cascade-far"]) {
         expect(mock.groups.some((group) => group.entries.some((entry) => (entry.resource as { label?: string }).label === label))).toBe(true);
       }
-      expect(mock.modules.some((source) => source.includes("fn auraGraphSunShadow") && source.includes("u_graphCascadeSplits[i]"))).toBe(true);
+      expect(mock.modules.some((source) => source.includes("fn auraGraphSunShadow") && source.includes("a3dCascadeIndex(viewDepth, aura.u_graphCascadeSplits, count)"))).toBe(true);
     } finally { geometry.dispose(); material.dispose(); target.dispose(); nearTexture.dispose(); farTexture.dispose(); inspect.dispose(); device.dispose(); }
   });
 

@@ -337,12 +337,8 @@ function mapLightArgs(construct: string, target: string): EmitArgs {
         return spec ? { call: `${target}(${spec.call})` } : { call: `${target}()` };
       }
       case "HemisphereLight": {
-        const spec = specPairs(construct, [["color", mapColorArg(a[0])], ["intensity", a[2]]]);
-        if (!spec) return { call: `${target}()` };
-        return {
-          call: `${target}(${spec.call})`,
-          comment: a[1] !== undefined ? `a3d: hemisphere ground tint ${a[1]} has no slot — pick the dominant tint` : undefined
-        };
+        const spec = specPairs(construct, [["skyColor", mapColorArg(a[0]) ?? '"#ffffff"'], ["groundColor", mapColorArg(a[1]) ?? '"#ffffff"'], ["intensity", a[2]]]);
+        return spec ? { call: `${target}(${spec.call})` } : null;
       }
       default:
         return null;
@@ -542,7 +538,7 @@ const EMIT_ARGS: Readonly<Record<string, EmitArgs>> = {
   PointLight: mapLightArgs("PointLight", "lights.point"),
   SpotLight: mapLightArgs("SpotLight", "lights.spot"),
   AmbientLight: mapLightArgs("AmbientLight", "lights.ambient"),
-  HemisphereLight: mapLightArgs("HemisphereLight", "lights.ambient"),
+  HemisphereLight: mapLightArgs("HemisphereLight", "lights.hemisphere"),
   UnrealBloomPass: mapPostPassArgs("UnrealBloomPass", "effects.bloom"),
   SMAAPass: mapPostPassArgs("SMAAPass", "effects.antiAlias"),
   TAARenderPass: mapPostPassArgs("TAARenderPass", "effects.antiAlias"),
