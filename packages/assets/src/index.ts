@@ -376,10 +376,10 @@ export { MigratedPLYLoader, MigratedSTLLoader } from "./MigrationMeshLoaders";
 export { MigratedTextureLoader, MigratedCubeTextureLoader } from "./MigrationTextureLoaders";
 
 export type { GLTFExtensionFactory, GLTFExtensionOptions, GLTFExtensionParser, GLTFExtensionPlugin } from "./GLTFPlugins";
-export { clips, geometry as geometryJSON } from "./JSONAssetLoaders.js";
+export { clips, geometry, geometry as geometryJSON } from "./JSONAssetLoaders.js";
 export { materials, type MaterialBindings } from "./MaterialLoader.js";
 
-export { scene as objectScene, loadObjectDocument, type ObjectSceneAsset } from "./ObjectDocument";
+export { scene, scene as objectScene, loadObjectDocument, type ObjectSceneAsset } from "./ObjectDocument";
 
 // CPU-only display LUT admission, shared with the root post bridge.
 export { parseColorCube, bakeColorLutTexture } from "./loaders/ColorLutLoaders";
