@@ -206,9 +206,10 @@ export function resolvePlainLook(snapshot: AuraSceneSnapshot, options: PlainLook
   let source: PlainLookResolution["source"];
   if (found.plainLook && !found.otherLook) source = "preset";
   else {
-    if (!plainLookEnabled(backend)) return null;
     if (found.plainLook || found.otherLook || found.authored || !found.lit) return null;
     if (snapshot.backgroundImage !== undefined || snapshot.backgroundToneMapped === false) return null;
+    // Avoid creating a throwaway WebGL context when the scene already rules out the default.
+    if (!plainLookEnabled(backend)) return null;
     source = "default";
   }
   const nodes = found.fill ? markYield(snapshot.nodes) : snapshot.nodes;
