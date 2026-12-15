@@ -402,6 +402,8 @@ async function boot(): Promise<void> {
   runtime.warm(true);
   loading.set(0.65);
   try {
+    // Exercise the skinned guard poses before the compiler settles at zero delta.
+    app.step(1 / 60);
     warmResult = await warmPrograms(app, { maxFrames: 6 });
   } catch (error) {
     if (!signal.aborted) qa.reportError(error);

@@ -52,6 +52,32 @@ async function drive(file: string, clip: string, speed: number) {
 }
 
 describe("number-surge rigged Idol riot guards (no escort squad)", () => {
+  it("prepares both guard rigs and the captain in view and restores the untouched title run", () => {
+    const sim = new NumberSurgeSim(7);
+    const baseline = new NumberSurgeSim(7);
+    const world = buildWorld({ sim, aspect: 16 / 9 });
+    const nodes = createAuraRuntimeNodeRegistry(world.scene.toJSON());
+    const runtime = world.bind({ nodes, camera: { setPose() {} } } as never);
+    runtime.update(sim, 16 / 9);
+    const guards = [0, 1, 2].map(i => nodes.require(`boss-guards-${i}`));
+    expect(guards.every(h => h.snapshot().visible === false)).toBe(true);
+    runtime.warm(true);
+    for (const guard of guards) {
+      const state = guard.snapshot();
+      expect(state.visible).toBe(true);
+      expect(state.position[2]).toBeGreaterThan(-20);
+      expect(state.position[2]).toBeLessThan(0);
+    }
+    runtime.warm(false);
+    for (const h of [...guards, nodes.require("wall-label-0"), nodes.require("op-label-0"), nodes.require("shield"), nodes.require("smash-flipbook-sparks")]) {
+      expect(h.snapshot().visible).toBe(false);
+    }
+    expect(sim.o).toEqual(baseline.o);
+    sim.begin();
+    baseline.begin();
+    expect(sim.o).toEqual(baseline.o);
+  });
+
   it("mounts a golem captain between two world-scale rigged flankers per wall and no escort squad", () => {
     const world = buildWorld({ sim: new NumberSurgeSim(7), aspect: 16 / 9 });
     const snapshot = world.scene.toJSON();

@@ -51,7 +51,7 @@ import {
   highwayGateGantryFrameMeshData,
   powerupMedallionMeshData
 } from "./art/proceduralModels";
-import { CONFIG, opLabel, type BossWall, type Gate, type NumberSurgeSim, type Powerup } from "./sim";
+import { CONFIG, opLabel, type BossWall, type Gate, NumberSurgeSim, type Powerup } from "./sim";
 import {
   DIMS,
   gatePanelMesh,
@@ -1027,22 +1027,27 @@ export function buildWorld(options: WorldOptions): World {
       }
 
       function warm(on: boolean): void {
-        node("shield").setVisible(on);
-        if (on) node("shield").setPosition(0, -50, -60);
-        node("sparks-burst").setVisible(on);
-        if (on) node("sparks-burst").setPosition(0, -50, -60);
-        node("smash-flipbook-sparks").setVisible(on);
-        if (on) node("smash-flipbook-sparks").setPosition(0, -50, -60);
-        node("smash-flipbook-plasma").setVisible(on);
-        if (on) node("smash-flipbook-plasma").setPosition(0, -50, -60);
-        for (let i = 0; i < CONFIG.GATES; i++) {
-          const h = node(`op-label-${i}`).setVisible(on);
-          if (on) h.setPosition(0, -50, -60);
+        if (!on) {
+          for (const id of ["shield", "sparks-burst", "smash-flipbook-sparks", "smash-flipbook-plasma"]) node(id).setVisible(false);
+          for (let i = 0; i < CONFIG.GATES; i++) node(`op-label-${i}`).setVisible(false);
+          for (let i = 0; i < CONFIG.WALLS; i++) node(`wall-label-${i}`).setVisible(false);
+          update(options.sim, options.aspect);
+          return;
         }
-        for (let i = 0; i < CONFIG.WALLS; i++) {
-          const h = node(`wall-label-${i}`).setVisible(on);
-          if (on) h.setPosition(0, -50, -60);
-        }
+
+        // The title simulation has no gates or boss walls. Show the first wall, both rigged
+        // flankers and the captain inside the camera frustum while the loading screen covers
+        // the canvas. A separate run keeps the player's random sequence and score untouched.
+        const preview = new NumberSurgeSim(1);
+        preview.begin();
+        preview.o.walls[0] = { active: true, z: 10, hp: 10 };
+        update(preview, options.aspect);
+        node("shield").setVisible(true).setPosition(0, 1, 0);
+        node("sparks-burst").setVisible(true).setPosition(0, 1.35, -0.35);
+        node("smash-flipbook-sparks").setVisible(true).setPosition(0, 1.65, -0.5);
+        node("smash-flipbook-plasma").setVisible(true).setPosition(0, 1.55, -0.6);
+        for (let i = 0; i < CONFIG.GATES; i++) node(`op-label-${i}`).setVisible(true).setPosition(0, 0, -5 - i);
+        for (let i = 0; i < CONFIG.WALLS; i++) node(`wall-label-${i}`).setVisible(true).setPosition(0, 0, -10 - i);
       }
 
       const batches = [deck, edges, dashes, panels, frames, walls, powerups, particles, shards];
