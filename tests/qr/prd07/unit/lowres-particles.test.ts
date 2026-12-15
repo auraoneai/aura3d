@@ -59,6 +59,35 @@ function renderFrame(pass: ParticleBatchPass, device: MockRenderDevice, ctx: Fra
 }
 
 describe("P6-T4 half-resolution particle target", () => {
+  it("F7: replays the live prefix without rotating the particle ring or skipping in-place edits", () => {
+    const device = new MockRenderDevice();
+    const pass = new ParticleBatchPass(device);
+    const h = pass.upsertBatch(batch("dust", false));
+    const ctx = ctxFor(device);
+    const data = new Float32Array(32);
+    data.set(instances());
+    function submit(count: number, bytes: number) {
+      pass.writeInstances(h, data, count);
+      renderFrame(pass, device, ctx);
+      expect(pass.diagnostics.instanceUploadBytes).toBe(bytes);
+      expect(pass.diagnostics.instancesDrawn).toBe(count);
+      return device.drawCommands.at(-1)?.instanceAttributes?.[0]?.buffer;
+    }
+    const first = submit(1, 64);
+    expect(first).toBeDefined();
+    data[16] = 42;
+    expect(submit(1, 0)).toBe(first);
+    data[0] = 1;
+    const next = submit(1, 64);
+    expect(next).not.toBe(first);
+    expect(submit(1, 0)).toBe(next);
+    submit(2, 128);
+    submit(0, 0);
+    submit(2, 128);
+    pass.dispose();
+  });
+
+
   it("off by default: a lowRes batch draws exactly like a normal batch", () => {
     const device = new MockRenderDevice();
     const pass = new ParticleBatchPass(device);

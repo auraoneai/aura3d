@@ -128,6 +128,20 @@ describe("createFixedStepLoop", () => {
     expect(render).toHaveBeenCalledTimes(2);
   });
 
+  it("F7: identical timestamps redraw the same pose without accumulating synthetic time", () => {
+    const render = vi.fn();
+    const loop = createFixedStepLoop({ step: vi.fn(), render });
+    loop.tick(0);
+    loop.tick(15);
+    const alpha = loop.alpha;
+    expect(loop.accumulator).toBeCloseTo(0.016, 9);
+    for (let i = 0; i < 30; i++) expect(loop.tick(15)).toBe(0);
+    expect(loop.alpha).toBe(alpha);
+    expect(render).toHaveBeenCalledTimes(32);
+    expect(render).toHaveBeenLastCalledWith(0);
+    expect(loop.tick(15.25)).toBe(1); // a positive sub-ms frame still uses the minimum
+  });
+
   it("accumulates fractional time across frames", () => {
     const step = vi.fn();
     const loop = createFixedStepLoop({ step });

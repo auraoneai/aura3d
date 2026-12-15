@@ -43,6 +43,7 @@ export interface ParticlePassDiagnostics {
 interface BatchState extends ParticleBatchHandle {
   desc: ParticleBatchDescriptor;
   ring: ParticleInstanceRing;
+  uploaded: Float32Array;
   buffer: RenderBuffer | null;
   liveCount: number;
   sortDepth: number;
@@ -104,6 +105,7 @@ export class ParticleBatchPass {
         key: desc.key,
         desc,
         ring: new ParticleInstanceRing(this.device),
+        uploaded: new Float32Array(0),
         buffer: null,
         liveCount: 0,
         sortDepth: 0,
@@ -127,7 +129,18 @@ export class ParticleBatchPass {
       batch.buffer = null;
       return;
     }
+    // The emitter reuses scratch storage. Compare the live prefix with a
+    // private copy before rotating the GPU ring, including after a zero-dt
+    // replay. A mutable input reference cannot prove that the pose is still.
+    const size = live * PARTICLE_INSTANCE_FLOATS;
+    if (batch.buffer && !batch.buffer.disposed && batch.liveCount === live) {
+      let i = 0;
+      while (i < size && Object.is(batch.uploaded[i], data[i])) i++;
+      if (i === size) return;
+    }
     batch.buffer = batch.ring.write(data, live);
+    if (batch.uploaded.length < size) batch.uploaded = new Float32Array(batch.ring.particleCapacity * PARTICLE_INSTANCE_FLOATS);
+    batch.uploaded.set(data.length === size ? data : data.subarray(0, size));
     this.uploadBytes += live * PARTICLE_INSTANCE_BYTES;
     batch.liveCount = live;
     batch.changed = true;

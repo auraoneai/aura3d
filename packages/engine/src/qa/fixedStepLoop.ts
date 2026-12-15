@@ -9,7 +9,7 @@ export interface FixedStepLoopOptions {
   readonly maxCatchUpSteps?: number;
   /** A frame longer than this is clamped (tab switches, debugger pauses). Default 0.1. */
   readonly maxFrameSeconds?: number;
-  /** Shortest frame time used for the accumulator. Default 0.001. */
+  /** Shortest frame time used for the accumulator. Default 0.001. Replaying an identical timestamp adds no time. */
   readonly minFrameSeconds?: number;
   /** Manual mode: the loop never advances on its own; only `advance(n)` moves it (QA runs). */
   readonly manual?: boolean;
@@ -57,7 +57,7 @@ export function createFixedStepLoop(options: FixedStepLoopOptions): FixedStepLoo
 
   let running = false;
   let handle: unknown;
-  let last = 0;
+  let last: number | undefined;
   let accumulator = 0;
   let steps = 0;
 
@@ -81,7 +81,9 @@ export function createFixedStepLoop(options: FixedStepLoopOptions): FixedStepLoo
       return Math.max(0, Math.min(1, accumulator / stepSeconds));
     },
     tick(nowMs) {
-      const frameSeconds = Math.min(maxFrame, Math.max(minFrame, (nowMs - last) / 1000));
+      // A replay at the same simulation timestamp must preserve interpolation
+      // as well as the step count. Keep the minimum for the initial tick(0).
+      const frameSeconds = nowMs === last ? 0 : Math.min(maxFrame, Math.max(minFrame, (nowMs - (last ?? 0)) / 1000));
       last = nowMs;
       if (loop.manual || (options.isActive && !options.isActive())) return 0;
       accumulator += frameSeconds;
