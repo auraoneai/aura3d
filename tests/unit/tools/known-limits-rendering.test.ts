@@ -15,13 +15,16 @@ describe("renderer known limits", () => {
     expect(knownLimits).toContain(
       "OpenEXR decoding and physical Rayleigh/Mie atmosphere remain explicitly unsupported",
     );
-    expect(knownLimits).toContain("TEXCOORD_0 and TEXCOORD_1");
-    expect(knownLimits).toContain("Higher sets are diagnosed and fall back");
-    expect(knownLimits).toContain("generated tangents derive from TEXCOORD_0");
+    expect(knownLimits).toContain("TEXCOORD_0 through TEXCOORD_3");
+    expect(knownLimits).toContain("Higher sets are diagnosed and fall back to TEXCOORD_0");
+    expect(knownLimits).toContain("base normal, clearcoat normal, anisotropy");
+    expect(knownLimits).toContain("generated-tangent-uv-mismatch");
     // Protect the actual restriction instead of restoring the obsolete UV0-only claim.
     const resourceSource = readFileSync("packages/assets/src/GLTFRenderResources.ts", "utf8");
     expect(resourceSource).toContain("renderedTexCoord !== info.texCoord");
     expect(resourceSource).toContain("unsupported-texcoord-set");
+    expect(resourceSource).toContain("info.texCoord <= 3 ? info.texCoord : 0");
+    expect(resourceSource).toContain("generated-tangent-uv-mismatch");
     expect(knownLimits).toContain("bounded KTX2/Basis transcoding coverage");
     expect(knownLimits).toContain("GPU capability-driven format selection");
     expect(knownLimits).toContain("no product-studio material-matrix visual coverage");
