@@ -75,6 +75,72 @@ function bounceLights(variant) {
   return patches;
 }
 
+// Visual-only surface subdivision. Keep the original box centres, face
+// normals and bounds. Each triangle occurs in one draw, so depth occlusion
+// decides coverage without coplanar overlays or a screen-space proxy.
+function partitionBox(node, split) {
+  const groups = new Map();
+  const half = node.size.map(n => n / 2);
+  for (let axis = 0; axis < 3; axis++) for (const sign of [-1, 1]) {
+    const u = (axis + 1) % 3, v = (axis + 2) % 3;
+    const quad = (mask, u0 = -half[u], u1 = half[u], v0 = -half[v], v1 = half[v]) => {
+      if (!groups.has(mask)) groups.set(mask, { positions: [], normals: [], uvs: [], indices: [] });
+      const { positions, normals, uvs, indices } = groups.get(mask);
+      const start = positions.length / 3;
+      for (const [a,b] of [[u0,v0],[u1,v0],[u1,v1],[u0,v1]]) {
+        const point = [0,0,0], normal = [0,0,0];
+        point[axis] = sign * half[axis];
+        normal[axis] = sign;
+        point[u] = a;
+        point[v] = b;
+        positions.push(...point);
+        normals.push(...normal);
+        uvs.push(a / node.size[u] + 0.5, b / node.size[v] + 0.5);
+      }
+      for (const index of sign > 0 ? [0,1,2,0,2,3] : [0,2,1,0,3,2]) indices.push(start + index);
+    };
+    split(axis, sign, quad);
+  }
+  return Array.from(groups, ([mask, geometry]) => ({
+    kind: "surface", name: mask ? node.name + "-" + mask : node.name, position: node.position,
+    color: node.color, mask, geometry
+  }));
+}
+
+function roomSurfaces(nodes, variant) {
+  const steps = nodes.filter(n => n.name.startsWith("step-"));
+  const bounds = axis => [
+    Math.min(...steps.map(n => n.position[axis] - n.size[axis] / 2)),
+    Math.max(...steps.map(n => n.position[axis] + n.size[axis] / 2))
+  ];
+  const [left,right] = bounds(0), [near,far] = bounds(2);
+  const band = 0.12; // metres of exposed floor next to an actual seam
+  // The right step edge and mirror jamb coincide at x=3.6. Use the same
+  // coordinate for both to avoid a zero-width sliver after float32 upload.
+  const cuts = [-4, -4+band, -3.8, -2.5, -2, left-band, left, right, right+band, 4-band, 4];
+  const zs = [-3, -3+band, near-band, near, far, far+band, 3-band, 3];
+  return nodes.flatMap(node => {
+    // Neutral vertical faces looking directly at the red wall. This image
+    // region is distinct from the analytic lux probe at [0,1,0].
+    if (steps.includes(node)) return partitionBox(node, (axis, sign, quad) =>
+      quad(axis === 0 && sign < 0 ? "red-bounce" : undefined));
+    if (node.name !== "floor") return node;
+    return partitionBox(node, (axis, sign, quad) => {
+      if (axis !== 1 || sign !== 1) return quad();
+      // For +Y the two cyclic axes are Z and X. Omit the openings at
+      // the portal and the reflected continuation of the floor.
+      for (let i = 1; i < cuts.length; i++) for (let j = 1; j < zs.length; j++) {
+        const x = (cuts[i-1] + cuts[i]) / 2, z = (zs[j-1] + zs[j]) / 2;
+        const northWall = x < -3.8 || (x > -2.5 && x < -2) || x > right || (variant !== "reflection" && x > -2);
+        const corner = Math.abs(x) > 4-band || z > 3-band || (z < -3+band && northWall);
+        const contact = x > left-band && x < right+band && z > near-band && z < far+band &&
+          !(x > left && x < right && z > near && z < far);
+        quad(corner ? "corners" : contact ? "contact" : undefined, zs[j-1], zs[j], cuts[i-1], cuts[i]);
+      }
+    });
+  });
+}
+
 export function buildScene(options = {}) {
   const variant = options.variant ?? (options.recipe === "isolation" ? "direct" : "reflection");
   if (!fixture.variants.includes(variant)) throw new RangeError("Unknown B03 light variant");
@@ -111,14 +177,17 @@ export function buildScene(options = {}) {
     nodes.push(box("virtual-floor", [0,-0.05,-6], [8,0.1,6], "#b3aca0"),
       box("virtual-back-wall", [0,1.5,-9.05], [8,3,0.1], wall));
   } else nodes.push(box("mirror-off", [0.8,1.35,-3.05], [5.6,2.7,0.1], wall));
+  const capture = options.captureMasks === true || !!options.requestTargets;
   const maskGaps = {
-    corners: "Intersections occupy only a subset of each wall draw",
-    contact: "Contact patches share the floor with unshadowed pixels",
-    "red-bounce": "The irradiance control samples a point without a dedicated receiver draw",
+    ...(capture ? {} : {
+      corners: "Intersections occupy only a subset of each wall draw",
+      contact: "Contact patches share the floor with unshadowed pixels",
+      "red-bounce": "The neutral receivers share the step draws"
+    }),
     window: "The aperture exposes the background, while its surround is opaque",
     ...(variant === "reflection" ? {} : { "off-screen-chair": "Planar reflection disabled" })
   };
-  return { id: fixture.id, masks: fixture.masks, maskGaps, variant, background: "#c8e5ff", nodes, lamps, indirect: bounceLights(variant), assets: fixture.assets };
+  return { id: fixture.id, masks: fixture.masks, maskGaps, variant, background: "#c8e5ff", nodes: capture ? roomSurfaces(nodes, variant) : nodes, lamps, indirect: bounceLights(variant), assets: fixture.assets };
 }
 
 export function controls(state) {

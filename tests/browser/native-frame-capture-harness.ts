@@ -1,4 +1,4 @@
-import { camera, createAuraApp, material, primitives, scene } from "@aura3d/engine";
+import { camera, createAuraApp, lights, material, primitives, scene } from "@aura3d/engine";
 // @ts-ignore The production benchmark reader is a JS module with no declaration file.
 import { readGL, readGPU } from "../../tools/bench-vs-threejs/harness/device-gpu.mjs";
 
@@ -27,6 +27,8 @@ async function run(backend: Backend, physical: boolean) {
   const app = createAuraApp(canvas, {
     scene: scene().background("#000000")
       .camera(camera.perspective({ position: [0, 0, 5], target: [0, 0, 0], fov: 45, near: 0.1, far: 20 }))
+      // An explicitly dark ambient light suppresses the automatic studio floor.
+      .add(lights.ambient({ intensity: 0 }))
       .add(box("top", 0.8, "#ff0000", 4))
       .add(box("bottom", -0.8, "#0000ff", 2)),
     autoStart: false, pixelRatio: 1, resize: false,

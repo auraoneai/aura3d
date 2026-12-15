@@ -15,9 +15,67 @@ export const fixture = {
   roughness: [0.1, 0.35, 0.7], materialIds: slots, length: 4.6, scale: 4.6 / 4.72
 };
 
-// The authored GLB has one paint primitive for the entire body. A hood-only
-// region cannot be inferred from its material name. Leave that mask empty.
-export function carMasks(frame) {
+export const hoodSlot = "Vesper hood | clearcoated gloss paint";
+
+// Only the frozen visual asset reaches this partition. In the authored +Z
+// frame the hood lies between the windscreen base and the nose. Restrict
+// the patch to the upward-facing centre panel inside both wheel arches.
+// Partition whole triangles, preserving winding, normals, UVs and textures.
+export function segmentHood(source) {
+  const src = new DataView(source);
+  const jsonSize = src.getUint32(12, true);
+  const gltf = JSON.parse(new TextDecoder().decode(new Uint8Array(source, 20, jsonSize)));
+  const bin = 28 + jsonSize;
+  const primitives = gltf.meshes[0].primitives;
+  const paint = primitives.find(p => gltf.materials[p.material].name === slots[0]);
+  const index = gltf.accessors[paint.indices];
+  const position = gltf.accessors[paint.attributes.POSITION];
+  const normal = gltf.accessors[paint.attributes.NORMAL];
+  const vertices = gltf.bufferViews[position.bufferView];
+  if (paint.mode !== 4 || index.componentType !== 5125 || index.count % 3 ||
+      position.componentType !== 5126 || normal.componentType !== 5126 || normal.bufferView !== position.bufferView) {
+    throw new Error("unexpected Vesper paint topology");
+  }
+  const indexOffset = gltf.bufferViews[index.bufferView].byteOffset + (index.byteOffset ?? 0);
+  const indices = new Uint32Array(source, bin + indexOffset, index.count);
+  const body = [], hood = [];
+  for (let i = 0; i < indices.length; i += 3) {
+    let x = 0, y = 0, z = 0, up = 0;
+    for (let j = 0; j < 3; j++) {
+      const vertex = bin + vertices.byteOffset + vertices.byteStride * indices[i + j];
+      const pos = vertex + position.byteOffset;
+      x += src.getFloat32(pos, true);
+      y += src.getFloat32(pos + 4, true);
+      z += src.getFloat32(pos + 8, true);
+      up += src.getFloat32(vertex + normal.byteOffset + 4, true);
+    }
+    const onHood = Math.abs(x / 3) < 0.62 && y / 3 > 0.6 && z / 3 > 0.88 && z / 3 < 2.04 && up / 3 > 0.75;
+    (onHood ? hood : body).push(indices[i], indices[i + 1], indices[i + 2]);
+  }
+  if (!hood.length || !body.length) throw new Error("empty Vesper paint partition");
+  index.count = body.length;
+  const hoodIndices = gltf.accessors.push({ ...index, count: hood.length,
+    byteOffset: (index.byteOffset ?? 0) + body.length * 4 }) - 1;
+  const material = gltf.materials.push({ ...gltf.materials[paint.material], name: hoodSlot }) - 1;
+  primitives.splice(primitives.indexOf(paint) + 1, 0, { ...paint, material, indices: hoodIndices });
+
+  const json = new TextEncoder().encode(JSON.stringify(gltf));
+  const padded = (json.length + 3) & ~3;
+  const bytes = new Uint8Array(source.byteLength - jsonSize + padded);
+  bytes.set(new Uint8Array(source, 0, 20));
+  const header = new DataView(bytes.buffer);
+  header.setUint32(8, bytes.length, true);
+  header.setUint32(12, padded, true);
+  bytes.set(json, 20);
+  bytes.fill(32, 20 + json.length, 20 + padded);
+  bytes.set(new Uint8Array(source, bin - 8), 20 + padded);
+  const output = new Uint32Array(bytes.buffer, 28 + padded + indexOffset, indices.length);
+  output.set(body);
+  output.set(hood, body.length);
+  return bytes.buffer;
+}
+
+export function carMasks(frame, segmented = false) {
   const objectIds = new Map([["coupe", 0], ["floor", 0]]);
   if (frame.mobile) {
     if (frame.selectedId === slots[2]) objectIds.set("coupe#material:" + slots[2], 4);
@@ -26,7 +84,8 @@ export function carMasks(frame) {
   for (const [index, name] of slots.entries()) {
     objectIds.set("coupe#material:" + name, index === 0 ? 0 : index + 1);
   }
-  return { objectIds, unsupportedMasks: ["hood-coat"] };
+  if (segmented) objectIds.set("coupe#material:" + hoodSlot, 1);
+  return { objectIds, unsupportedMasks: segmented ? [] : ["hood-coat"] };
 }
 
 export function sampleFrame(index, options = {}) {
@@ -40,12 +99,13 @@ export function sampleFrame(index, options = {}) {
   };
 }
 
-function edits(frame) {
+function edits(frame, segmented = false) {
   const changes = [];
   if (!frame.mobile) changes.push({
     target: slots[0], color: frame.paint, colorMode: "replace", roughness: frame.roughness,
     clearcoat: frame.coat ? 1 : 0, clearcoatRoughness: frame.roughness
   });
+  if (segmented) changes.push({ ...changes[0], target: hoodSlot });
   if (frame.trim) changes.push({ target: slots[2], color: "#d0b281", colorMode: "replace" });
   return changes;
 }
@@ -59,7 +119,12 @@ export function carControl(frame) {
   };
 }
 
-async function source(options, mobile, arm) {
+async function digest(bytes) {
+  const hash = await crypto.subtle.digest("SHA-256", bytes);
+  return Array.from(new Uint8Array(hash), b => b.toString(16).padStart(2, "0")).join("");
+}
+
+async function source(options, mobile, arm, segmented) {
   const url = mobile ? "/models/vesper-gt/coupe-mobile.glb" : options.assetUrl?.(coupe.path) ?? "/models/vesper-gt/coupe.glb";
   let sha256 = coupe.sha256;
   if (mobile) {
@@ -68,20 +133,30 @@ async function source(options, mobile, arm) {
     sha256 = (await sidecar.text()).trim();
     if (!/^[a-f0-9]{64}$/.test(sha256)) throw new Error("invalid mobile digest");
   }
-  if (arm === "aura") return { url, sha256 };
+  if (arm === "aura" && !segmented) return { url, sha256 };
   const response = await fetch(url);
   if (!response.ok) throw new Error("coupe HTTP " + response.status);
   const bytes = await response.arrayBuffer();
-  const digest = await crypto.subtle.digest("SHA-256", bytes);
-  if (Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, "0")).join("") !== sha256) throw new Error("coupe identity mismatch");
+  if (await digest(bytes) !== sha256) throw new Error("coupe identity mismatch");
+  if (segmented) {
+    const visual = segmentHood(bytes);
+    const visualSha256 = await digest(visual);
+    if (visualSha256 !== "41503116d7a65598ffaec1edf310285db45533322ac7ec6c1da1149214eadd46") {
+      throw new Error("B01 hood partition identity mismatch");
+    }
+    return { bytes: visual, sha256, visualSha256 };
+  }
   return { bytes, sha256 };
 }
 
 export async function loadCar(options, sample, arm) {
   const first = sample(0, options);
-  const { url, bytes, sha256 } = await source(options, first.mobile, arm);
+  const segmented = !first.mobile && (options.captureMasks === true || !!options.requestTargets);
+  const { url, bytes, sha256, visualSha256 } = await source(options, first.mobile, arm, segmented);
+  const required = segmented ? [...slots, hoodSlot] : slots;
+  const stamped = frame => ({ ...frame, sha256, ...(segmented ? { visualSha256 } : {}) });
   const { aura: A, three: T } = options;
-  let masks = carMasks(first);
+  let masks = carMasks(first, segmented);
   const context = ctx => ({ ...ctx, unsupportedMasks: masks.unsupportedMasks,
     ...(first.mobile && options.measureDom ? { dom: options.measureDom() } : {}) });
   let previous = "";
@@ -93,12 +168,15 @@ export async function loadCar(options, sample, arm) {
   };
   if (arm === "aura") {
     let app;
-    const release = () => app?.dispose();
+    const visualUrl = segmented ? URL.createObjectURL(new Blob([bytes], { type: "model/gltf-binary" })) : undefined;
+    const release = () => {
+      try { app?.dispose(); } finally { if (visualUrl) URL.revokeObjectURL(visualUrl); }
+    };
     try {
       const world = makeAura(options, first);
-      const model = A.defineModelAssets({ coupe: { url, sha256 } }, { license: coupe.license }).refs.coupe;
+      const model = A.defineModelAssets({ coupe: { url: visualUrl ?? url, sha256: visualSha256 ?? sha256 } }, { license: coupe.license }).refs.coupe;
       world.add(A.model(model, { name: "coupe", scale: fixture.scale, castShadow: true, receiveShadow: true,
-        materialOverrides: edits(first) }).runtime({ id: "coupe" }));
+        materialOverrides: edits(first, segmented) }).runtime({ id: "coupe" }));
       const floor = A.primitives.plane({ name: "floor", size: [30, 1, 30], receiveShadow: true,
         material: A.material.pbr({ color: "#777777", roughness: 0.8, metallic: 0 }) });
       world.add(options.requestTargets || options.captureMasks ? floor.runtime({ id: "floor" }) : floor);
@@ -106,16 +184,17 @@ export async function loadCar(options, sample, arm) {
         shadow: { mapSize: 1024, filter: "pcf", fit: { center: [0, 0, 0], extent: 4, depth: 20 } } }));
       app = await mountAura(options, first, world);
       const car = app.nodes.get("coupe");
-      if (!car?.materials || slots.some(name => !car.materials.materialNames().includes(name))) throw new Error("missing Vesper material slot");
+      if (!car?.materials || required.some(name => !car.materials.materialNames().includes(name))) throw new Error("missing Vesper material slot");
       return lifecycle(options, sample, frame => {
         car.setRotation(0, frame.yaw, 0);
         if (changed(frame)) {
-          car.materials.setMaterialOverrides(edits(frame));
-          masks = carMasks(frame);
+          car.materials.setMaterialOverrides(edits(frame, segmented));
+          masks = carMasks(frame, segmented);
         }
         if (frame.panels.length) app.nodes.get("key").setPosition(...frame.panels[0].position);
-        stepAura(app, frame, options, masks.objectIds);
-        return { ...frame, sha256 };
+        const submitted = stamped(frame);
+        stepAura(app, submitted, options, masks.objectIds);
+        return submitted;
       }, release, () => context({ app }));
     } catch (error) { release(); throw error; }
   }
@@ -134,7 +213,7 @@ export async function loadCar(options, sample, arm) {
       mesh.castShadow = mesh.receiveShadow = true;
       materials.set(mesh.material.name, mesh.material);
     });
-    if (slots.some(name => !materials.has(name))) throw new Error("missing comparator material slot");
+    if (required.some(name => !materials.has(name))) throw new Error("missing comparator material slot");
     const trim = materials.get(slots[2]).color.clone();
     const floor = new T.Mesh(new T.PlaneGeometry(30, 30), new T.MeshStandardMaterial({ color: "#777777", roughness: 0.8 }));
     floor.material.userData.maskId = 0;
@@ -156,10 +235,10 @@ export async function loadCar(options, sample, arm) {
       ctx.pose(frame);
       car.rotation.y = frame.yaw;
       if (changed(frame)) {
-        masks = carMasks(frame);
+        masks = carMasks(frame, segmented);
         bindMasks();
         materials.get(slots[2]).color.copy(trim);
-        for (const edit of edits(frame)) {
+        for (const edit of edits(frame, segmented)) {
           const mat = materials.get(edit.target);
           mat.color.set(edit.color);
           if (edit.roughness !== undefined) {
@@ -171,7 +250,7 @@ export async function loadCar(options, sample, arm) {
         }
       }
       ctx.renderer.render(ctx.scene, ctx.camera);
-      return { ...frame, sha256 };
+      return stamped(frame);
     }, () => ctx.dispose(), () => context(ctx));
   } catch (error) { ctx.dispose(); throw error; }
 }

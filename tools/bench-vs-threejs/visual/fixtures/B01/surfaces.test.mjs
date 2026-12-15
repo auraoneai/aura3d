@@ -234,3 +234,132 @@ test("paired optical loaders submit matching IDs and expose the final composer p
   assert.ok(output && output === composer.passes.at(-1));
   control.dispose();
 });
+
+test("B01 visual segmentation partitions the authored triangles without editing normals, UVs or maps", () => {
+  const source = readFileSync(new URL("./coupe.glb", import.meta.url));
+  const visual = Buffer.from(automotive.segmentHood(source.buffer.slice(source.byteOffset, source.byteOffset + source.length)));
+  function parse(bytes) {
+    const end = 20 + bytes.readUInt32LE(12);
+    const g = JSON.parse(bytes.subarray(20, end));
+    const bin = bytes.subarray(end + 8);
+    const triangles = prim => {
+      const a = g.accessors[prim.indices];
+      const start = g.bufferViews[a.bufferView].byteOffset + (a.byteOffset ?? 0);
+      return Array.from({ length: a.count / 3 }, (_, i) =>
+        bin.subarray(start + i * 12, start + (i + 1) * 12).toString("hex"));
+    };
+    return { g, bin, triangles };
+  }
+  const original = parse(source);
+  const { g, bin, triangles } = parse(visual);
+  const [body, hood, ...other] = g.meshes[0].primitives;
+  const [paint, ...others] = original.g.meshes[0].primitives;
+  assert.equal(triangles(hood).length, 1856);
+  assert.deepEqual([...triangles(body), ...triangles(hood)].sort(), original.triangles(paint).sort());
+  assert.deepEqual(hood.attributes, paint.attributes);
+  assert.deepEqual(g.materials[hood.material], { ...original.g.materials[0], name: automotive.hoodSlot });
+  assert.deepEqual(other, others);
+  const view = g.bufferViews[g.accessors[body.indices].bufferView];
+  assert.ok(bin.subarray(0, view.byteOffset).equals(original.bin.subarray(0, view.byteOffset)));
+  const end = view.byteOffset + view.byteLength;
+  assert.ok(bin.subarray(end).equals(original.bin.subarray(end)));
+  for (const tri of triangles(hood)) {
+    const bytes = Buffer.from(tri, "hex");
+    for (const i of [0,4,8]) {
+      const offset = bytes.readUInt32LE(i) * 32;
+      assert.ok(Math.abs(bin.readFloatLE(offset)) < 0.8);
+      assert.ok(bin.readFloatLE(offset + 4) > 0.5);
+      assert.ok(bin.readFloatLE(offset + 8) > 0.7);
+    }
+  }
+});
+
+test("B01 captures matching hood edits and frame tokens, timing retains the original asset", async t => {
+  const source = readFileSync(new URL("./coupe.glb", import.meta.url));
+  const assetUrl = () => "/frozen.glb";
+  const originalFetch = globalThis.fetch;
+  t.mock.method(globalThis, "fetch", url => url === assetUrl() ? new Response(source) : originalFetch(url));
+  const canvas = {};
+  let asset, edits, submitted, ids;
+  const materials = {
+    materialNames: () => [...automotive.slots, automotive.hoodSlot],
+    setMaterialOverrides(value) { edits = value; }
+  };
+  const node = () => ({ runtime() { return this; } });
+  const world = { background() { return this; }, camera() { return this; }, add() {} };
+  const app = { canvas, camera: { setPose() {} }, ready() {}, dispose() {}, step() {},
+    nodes: { get: () => ({ setPosition() {}, setRotation() {}, materials }) } };
+  const aura = {
+    createAuraApp: () => app, scene: () => world, camera: { perspective() {} }, model: node,
+    defineModelAssets(refs) { asset = refs.coupe; return { refs }; },
+    defineAuraAssets: x => x, environments: { hdri() {} }, lights: { rectArea: node, ambient() {} },
+    primitives: { plane: node }, material: { pbr() {} }
+  };
+  const timed = await automotive.loadAura({ canvas, aura, assetUrl });
+  timed.frame(0);
+  assert.deepEqual(asset, { url: assetUrl(), sha256: automotive.coupe.sha256 });
+  assert.equal(edits.length, 1);
+  timed.dispose();
+  const visual = await automotive.loadAura({ canvas, aura, assetUrl, captureMasks: true,
+    requestTargets(owner, frame, objectIds) { submitted = frame; ids = objectIds; },
+    captureAttachments(ctx) { assert.equal(ctx.frame, submitted); }
+  });
+  const bytes = await (await fetch(asset.url)).arrayBuffer();
+  assert.equal(createHash("sha256").update(new Uint8Array(bytes)).digest("hex"), asset.sha256);
+  assert.equal(asset.sha256, "41503116d7a65598ffaec1edf310285db45533322ac7ec6c1da1149214eadd46");
+  for (const i of [0,60,120,180]) {
+    const state = visual.frame(i);
+    visual.capture();
+    assert.equal(state, submitted);
+    assert.equal(state.visualSha256, asset.sha256);
+    assert.equal(state.sha256, automotive.coupe.sha256);
+    assert.deepEqual(visual.context().unsupportedMasks, []);
+    assert.deepEqual(edits[1], { ...edits[0], target: automotive.hoodSlot });
+    assert.equal(ids.get("coupe#material:" + automotive.hoodSlot), 1);
+    assert.equal(ids.get("coupe#material:" + automotive.slots[0]), 0);
+  }
+  visual.dispose();
+  await assert.rejects(fetch(asset.url));
+
+  // The isolated control loader must parse byte-for-byte the same derivative,
+  // including the duplicate clearcoat slot and all non-paint primitives.
+  const axes = { fromArray() {}, set() {} };
+  class Resource {
+    position = axes;
+    rotation = axes;
+    userData = {};
+    lookAt() {}
+    dispose() {}
+  }
+  const three = {
+    REVISION: "187", WebGLRenderer: class extends Resource { domElement = canvas; setSize() {} render() {} },
+    Scene: class { add() {} traverse() {} }, DataTexture: Resource, Color: Resource, PerspectiveCamera: Resource,
+    RectAreaLight: Resource, AmbientLight: Resource, MeshStandardMaterial: Resource,
+    Mesh: class extends Resource { constructor(g, m) { super(); this.material = m; } }, PlaneGeometry: Resource
+  };
+  let meshes;
+  class GLTFLoader {
+    async parseAsync(received) {
+      assert.ok(Buffer.from(received).equals(Buffer.from(bytes)));
+      const b = Buffer.from(received);
+      const header = JSON.parse(b.subarray(20, 20 + b.readUInt32LE(12)));
+      meshes = header.materials.map(({ name }) => ({ isMesh: true,
+        material: { name, userData: {}, color: { clone() {}, copy() {}, set(value) { this.value = value; } } } }));
+      return { scene: { traverse(fn) { meshes.forEach(fn); }, scale: { multiplyScalar() {} }, rotation: {} } };
+    }
+  }
+  const control = await automotive.loadComparator({ canvas, three, assetUrl, GLTFLoader,
+    captureMasks: true, RectAreaLightUniformsLib: { init() {} } });
+  for (const i of [0,60,120,180]) {
+    const state = control.frame(i);
+    assert.equal(state.visualSha256, asset.sha256);
+    const [body, hood] = [meshes[0].material, meshes.at(-1).material];
+    assert.equal(body.userData.maskId, 0);
+    assert.equal(hood.userData.maskId, 1);
+    assert.equal(hood.color.value, state.paint);
+    assert.equal(hood.color.value, body.color.value);
+    assert.equal(hood.roughness, body.roughness);
+    assert.equal(hood.clearcoat, body.clearcoat);
+  }
+  control.dispose();
+});

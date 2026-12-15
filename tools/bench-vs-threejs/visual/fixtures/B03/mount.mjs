@@ -76,6 +76,10 @@ async function mountAura(data, first, options, files, objectIds) {
         const ref = A.defineModelAssets({ [name]: { url, sha256: asset.sha256, bounds: asset.bounds, license: asset.license } }).refs[name];
         node = transforms ? A.instances.model(ref, { ...base, scaleMode: "world", transforms }) :
           A.model(ref, { ...base, scaleMode: "world", position });
+      } else if (kind === "surface") {
+        node = A.geometry.custom(A.geometry.define(source.geometry), {
+          ...base, position, material: A.material.pbr({ color, roughness: 0.8 })
+        });
       } else if (kind === "grass") {
         const blade = A.geometry.define({ positions: source.positions, indices: [0,1,2] });
         node = A.instances.custom(blade, {
@@ -233,6 +237,14 @@ async function mountComparator(data, first, options, files, objectIds) {
           part.geometry.applyMatrix4(part.matrixWorld);
           object = new T.InstancedMesh(part.geometry, part.material, transforms.length);
         } else object.traverse(mesh => { mesh.castShadow = mesh.receiveShadow = true; });
+      } else if (node.kind === "surface") {
+        const geo = new T.BufferGeometry();
+        for (const [key, values, width] of [["position", node.geometry.positions, 3],
+          ["normal", node.geometry.normals, 3], ["uv", node.geometry.uvs, 2]]) {
+          geo.setAttribute(key, new T.Float32BufferAttribute(values, width));
+        }
+        geo.setIndex(node.geometry.indices);
+        object = new T.Mesh(geo, new T.MeshStandardMaterial({ color: node.color, roughness: 0.8 }));
       } else if (node.kind === "grass") {
         const blade = new T.BufferGeometry();
         blade.setAttribute("position", new T.Float32BufferAttribute(node.positions, 3));
