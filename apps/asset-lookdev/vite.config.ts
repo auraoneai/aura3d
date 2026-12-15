@@ -13,6 +13,7 @@ import fs from "node:fs";
 import { fileURLToPath } from "node:url";
 import { defineConfig, type Plugin } from "vite";
 import rootConfig from "../../vite.config";
+import { referenceEntry } from "./reference-entry";
 
 const appDir = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(appDir, "..", "..");
@@ -127,7 +128,7 @@ const serveThreeLibs: Plugin = fs.existsSync(path.join(threeRoot, "package.json"
   : { name: "aura3d-serve-three-libs-absent" };
 
 export default defineConfig({
-  plugins: [...(rootConfig.plugins ?? []), serveAssets, serveDecoders, serveThreeLibs],
+  plugins: [...(rootConfig.plugins ?? []), serveAssets, serveDecoders, serveThreeLibs, referenceEntry],
   resolve: { ...rootConfig.resolve, alias },
   optimizeDeps: rootConfig.optimizeDeps,
   publicDir: path.resolve(appDir, "../../public"),
