@@ -32,6 +32,7 @@ import { warmCombat } from "./game/combatWarmup";
 import { createFreezeFrame, leaseSafeWarmApp, swapVenue } from "./game/venueSwap";
 import { applyIronCrownFeel } from "./game/feelTuning";
 import { publishBackendReport } from "../../showcase-port-shared/backend-report";
+import { publishQaHostStopped } from "../../showcase-port-shared/qa-host";
 import { labAppOptions, parseLabFlags, resolveLabBackend } from "../../showcase-port-shared/lab-flags";
 import { createWorkerRendererWorker } from "@aura3d/engine/worker";
 import { createLoadingProgress } from "../../showcase-port-shared/loading-progress";
@@ -2614,7 +2615,7 @@ app.onRenderTermination?.(({ state }) => {
   airstripHazeRequest++;
   releaseAirstripHaze?.();
   releaseAirstripHaze = undefined;
-  document.body.dataset.aura3dReady = "false";
+  publishQaHostStopped(params);
 });
 
 void app.ready().then(async () => {

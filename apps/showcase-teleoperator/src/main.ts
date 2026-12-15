@@ -1446,7 +1446,11 @@ async function bootGridDispatch(): Promise<void> {
   // Place the street first so the settle pass draws what the first game frame shows.
   present(0);
   try {
-    await warmStreetNodes([...N.signs.values(), ...N.walkers, N.passenger, ...N.users], () => warmPrograms(auraApp));
+    await warmStreetNodes(
+      [...N.signs.values(), ...N.walkers, N.passenger, ...N.users],
+      () => warmPrograms(auraApp),
+      dt => auraApp.stepAsync(dt)
+    );
   } catch (error) {
     console.error("[grid-dispatch] warmPrograms failed", error);
   }

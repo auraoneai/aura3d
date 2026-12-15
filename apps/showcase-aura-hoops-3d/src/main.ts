@@ -86,6 +86,7 @@ import "../../showcase-port-shared/hud-tokens.css";
 import "../../showcase-port-shared/quickbar.css";
 import "../../showcase-port-shared/diag";
 import { publishBackendReport } from "../../showcase-port-shared/backend-report";
+import { publishQaHostStopped } from "../../showcase-port-shared/qa-host";
 import { labAppOptions, readLabFlags, labCameraOptions } from "../../showcase-port-shared/lab-flags";
 import { createWorkerRendererWorker } from "@aura3d/engine/worker";
 import { readIesLabFlag, sodiumFloodProfile } from "./photometric";
@@ -4682,7 +4683,7 @@ auraApp.onRenderTermination?.(({ state }) => {
   stopBallTrail();
   touchControls?.dispose();
   void audio?.dispose().catch(() => undefined);
-  document.body.dataset.aura3dReady = "false";
+  publishQaHostStopped(params);
   document.querySelector("#app canvas")?.removeAttribute("data-ready");
 });
 

@@ -1,6 +1,6 @@
 import { expect, it, vi } from "vitest";
 import type { AuraApp } from "@aura3d/engine";
-import { buildScene, createArtRig } from "../../../apps/showcase-tidebound/src/game/art";
+import { buildScene, createArtRig, warmAngler } from "../../../apps/showcase-tidebound/src/game/art";
 import { createTideboundSim } from "../../../apps/showcase-tidebound/src/game/sim";
 
 it("starts the angler on the same looping pose used for demo restarts", () => {
@@ -24,4 +24,36 @@ it("starts the angler on the same looping pose used for demo restarts", () => {
       animation: expect.objectContaining({ clip, ...options })
     })])
   });
+});
+
+function warmFixture() {
+  const calls: (string | number)[] = [];
+  let disposed = false;
+  const app = {
+    nodes: { get: (id: string) => id === "player-model" ? { play: (clip: string) => calls.push(clip) } : undefined },
+    stepAsync: vi.fn(async (dt: number) => { calls.push(dt); }),
+    precompile: async () => { calls.push("compile"); },
+    renderTermination: () => disposed ? { state: "disposed" } : undefined
+  };
+  return { app, calls, dispose: () => { disposed = true; } };
+}
+
+it("draws moving poses after compilation and presents Idle before revealing the angler", async () => {
+  const { app, calls } = warmFixture();
+  await warmAngler(app as unknown as AuraApp);
+  expect(calls).toEqual(["Walk", 0, "compile", 1 / 15, 1 / 15, "Idle", 0]);
+});
+
+it("stops warming without touching a disposed model", async () => {
+  const { app, calls, dispose } = warmFixture();
+  app.precompile = async () => dispose();
+  await warmAngler(app as unknown as AuraApp);
+  expect(calls).toEqual(["Walk", 0]);
+});
+
+it("restores Idle if the warm draw fails and propagates the error", async () => {
+  const { app, calls } = warmFixture();
+  app.stepAsync.mockRejectedValueOnce(new Error("draw failed"));
+  await expect(warmAngler(app as unknown as AuraApp)).rejects.toThrow("draw failed");
+  expect(calls).toEqual(["Walk", "Idle"]);
 });

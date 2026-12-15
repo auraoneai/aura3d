@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { createAuraApp } from "@aura3d/engine";
 import { DISTRICTS, PARKED, PARKED_X_EXTENT, SIGN_SLOTS, crossStreetName, districtAt, parkedLayout, signAssignments, signNodeId, warmStreetNodes } from "../../../apps/showcase-teleoperator/src/dressing";
-import { INTERSECTION_COUNT, buildGridDispatchScene } from "../../../apps/showcase-teleoperator/src/scene";
+import { HIDDEN_SCALE, INTERSECTION_COUNT, PASSENGER_NODE, buildGridDispatchScene } from "../../../apps/showcase-teleoperator/src/scene";
 import { INTERSECTION_STRIDE_Z, PLAYER_X_LIMIT } from "../../../apps/showcase-teleoperator/src/rules";
 
 describe("grid dispatch GD-19 street dressing", () => {
@@ -50,7 +50,7 @@ describe("grid dispatch GD-19 street dressing", () => {
 });
 
 describe("street node warmup", () => {
-  it.each([false, true])("restores sign slots and sidewalk rigs after staging (failure %s)", async failure => {
+  it.each(["none", "compile", "render"])("restores sign slots and sidewalk rigs after staging (failure %s)", async failure => {
     const app = createAuraApp(undefined, { scene: buildGridDispatchScene("night"), autoStart: false });
     try {
       const signs = DISTRICTS.flatMap((_, d) =>
@@ -58,19 +58,31 @@ describe("street node warmup", () => {
       const walker = app.nodes.require("sf-walker-0");
       walker.setPosition(12, 0.2, -45).setVisible(true);
       signs[0]!.setVisible(false);
-      const nodes = [...signs, walker];
-      const snapshot = () => nodes.map(node => ({ position: [...node.position], visible: node.visible }));
+      const passenger = app.nodes.require(PASSENGER_NODE);
+      passenger.setScale(HIDDEN_SCALE).setVisible(false);
+      const nodes = [...signs, walker, passenger];
+      const snapshot = () => nodes.map(node => ({ position: [...node.position], scale: node.scale, visible: node.visible }));
       const initial = snapshot();
-      const warmed = warmStreetNodes(nodes, async () => {
+      const assertStaged = () => {
+        expect(passenger.scale).toEqual(1);
         for (const node of nodes) {
           expect(node.visible).toBe(true);
           expect(Math.abs(node.position[0])).toBeLessThan(2);
           expect(node.position[2]).toBeLessThan(0);
         }
-        if (failure) throw new Error("draw failed");
+      };
+      const frames: number[] = [];
+      const warmed = warmStreetNodes(nodes, async () => {
+        assertStaged();
+        if (failure === "compile") throw new Error("draw failed");
+      }, async dt => {
+        assertStaged();
+        frames.push(dt);
+        if (failure === "render") throw new Error("draw failed");
       });
-      if (failure) await expect(warmed).rejects.toThrow("draw failed");
+      if (failure !== "none") await expect(warmed).rejects.toThrow("draw failed");
       else await warmed;
+      expect(frames).toEqual(failure === "compile" ? [] : failure === "render" ? [1 / 30] : [1 / 30, 1 / 30]);
       expect(snapshot()).toEqual(initial);
     } finally { app.dispose(); }
   });

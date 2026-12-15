@@ -11,7 +11,7 @@ import {
 } from "@aura3d/engine/game";
 import { labAppOptions, parseLabFlags } from "../../showcase-port-shared/lab-flags";
 import { installSafetyNet } from "@aura3d/debug";
-import { buildScene, createArtRig } from "./game/art";
+import { buildScene, createArtRig, warmAngler } from "./game/art";
 import {
   DEFAULT_SEED,
   EMPTY_INPUT,
@@ -480,7 +480,11 @@ app.onRenderTermination?.(({ state }) => {
 });
 
 game.start();
-game.ready().then(() => {
+game.ready().then(async () => {
+  if (disposed) return;
+  resetCamera();
+  art.update(sim.state(), 0);
+  await warmAngler(app);
   if (disposed) return;
   bootFrame = requestAnimationFrame(() => {
     bootFrame = requestAnimationFrame(finishBoot);

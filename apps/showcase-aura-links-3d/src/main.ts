@@ -58,6 +58,7 @@ import { dualAnimatedWaterSpec } from "../../showcase-port-shared/dual-shaders";
 import { labAppOptions, readLabFlags, labCameraOptions } from "../../showcase-port-shared/lab-flags";
 import { createLoadingProgress } from "../../showcase-port-shared/loading-progress";
 import { formatBackendSelection, publishBackendReport } from "../../showcase-port-shared/backend-report";
+import { publishQaHostStopped } from "../../showcase-port-shared/qa-host";
 import { assets } from "./aura-assets";
 import type {
   BallEvent,
@@ -3619,7 +3620,7 @@ function boot(): void {
     if (DIAG && window.fetch === diagnosticFetch) window.fetch = origFetch;
     pendingHoleScene = null;
     appReady = false;
-    document.body.dataset.aura3dReady = "false";
+    publishQaHostStopped(params);
     clearLandingEffects();
     touchControls?.dispose();
     void audio?.dispose().catch(() => undefined);

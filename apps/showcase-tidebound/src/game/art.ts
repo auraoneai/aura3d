@@ -2176,6 +2176,29 @@ function castRodPitch(state: SimState): number {
   return -1.12 + (0.96 + 1.12) * smooth(t);
 }
 
+// Idle can reuse a single skin palette. Render two distinct Walk poses under
+// the boot overlay so the first moving frame has both palette textures ready.
+export async function warmAngler(app: AuraApp): Promise<void> {
+  const disposed = () => app.renderTermination?.()?.state === "disposed";
+  if (disposed()) return;
+  const model = app.nodes.get("player-model");
+  if (!model) return;
+  try {
+    model.play("Walk", { loop: true, speed: 1 });
+    await app.stepAsync(0);
+    if (disposed()) return;
+    await app.precompile?.();
+    // The first key is at 1/30 s. Step beyond it before sampling motion.
+    for (let frame = 0; frame < 2; frame++) {
+      if (disposed()) return;
+      await app.stepAsync(1 / 15);
+    }
+  } finally {
+    if (!disposed()) model.play("Idle", { loop: true, speed: 1 });
+  }
+  if (!disposed()) await app.stepAsync(0);
+}
+
 /** Create the state-driven visual rig for an already mounted Tidebound app. */
 export function createArtRig(app: AuraApp): TideboundArtRig {
   const handles = new Map<string, AuraRuntimeNodeHandle>();
