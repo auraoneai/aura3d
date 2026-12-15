@@ -19,6 +19,7 @@ import { createFlareTapState, flareCameraCut, flareDepthVisibility, flareOcclude
 import { createCameraProjection, resolveCameraClipping } from "../RootRuntimeSupport.js";
 import { auraTextureRefTexture, texture } from "../nodes/texture.js";
 import { AuraRuntimeError } from "./errors.js";
+import { registerParityShaderFeatures } from "./lines.js";
 import {
   MAX_LENS_FLARE_ELEMENTS,
   assertAuraLensFlareElements,
@@ -107,6 +108,11 @@ function resolveSourcePosition(
 }
 
 export function createProductionLensFlares(warn: (message: string) => void): ProductionLensFlares {
+  // Flare elements are `spriteMode` billboards. Native WebGPU draws those only through the generated unlit
+  // `prd15.paritySprite` variant, which `compiler/lines.ts` registers. That module is a lazy chunk loaded only for
+  // line/points/sprite nodes, so a scene whose only billboards are lens flares must register it here or the mount
+  // fails with NATIVE_UNLIT_SPRITE_UNSUPPORTED.
+  registerParityShaderFeatures();
   let disposed = false;
   let disposing = false;
   let preparing = false;
