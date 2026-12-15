@@ -2821,15 +2821,15 @@
         },
         {
           "path": "apps/showcase-pips-big-leap/src/game/world.ts",
-          "sha256": "a2b67f89ac9223cc93a54f8af1504df80d1959d61b6674aa5dc880f0db97ff18"
+          "sha256": "63bb642f2bf849b7772160a80ab720da80a177e4080a745a4740272260bd23d0"
         },
         {
           "path": "apps/showcase-pips-big-leap/src/game/diorama.ts",
-          "sha256": "b8d9c58dffa04e4ef37eff4a1a09c7aa7bf4b888718ddeff32da640611e02749"
+          "sha256": "6f8347215f0cbd2f88701e1d0d23143986e360d0cd6f7793b831804a09475a85"
         },
         {
           "path": "apps/showcase-pips-big-leap/src/game/presentation.ts",
-          "sha256": "fe6fa0beda99c0cf01682bcfa32b9f807f0d01759f911b796cc06bdd8bae8885"
+          "sha256": "0f78310d8cb4892bc1c56a1cd193dd197bf7ab33c503abd26452ce1473b263cb"
         },
         {
           "path": "packages/engine/src/agent-api/sceneMath.ts",
@@ -2920,11 +2920,11 @@
         },
         {
           "path": "apps/showcase-slingshot-siege/src/game/stage.ts",
-          "sha256": "df1ac4104a06f469265bdcf92629d471aba8d74f0a40cb4019d723dd2d5e21ff"
+          "sha256": "6263f128f780f3b1862851f0d7e2b6fd9a683d069694a04a04690ec35d89588d"
         },
         {
           "path": "apps/showcase-slingshot-siege/src/game/look.ts",
-          "sha256": "acf6505aeb3a448d9cfd10ca50b3fb997939ed96daa524ac5259c4c105b9b169"
+          "sha256": "4f60da90909f85310ced3567bb3c7539e1ff08caf8362bbed2e807dbee58daf1"
         },
         {
           "path": "apps/showcase-slingshot-siege/src/game/sim.ts",
@@ -2995,7 +2995,7 @@
       "sourceDependencies": [
         {
           "path": "apps/showcase-dot-dash-3d/src/game/world.ts",
-          "sha256": "5b8dc3565ad6d04f537a368dfa670eeeb75f44e35369c47c18da8859c47735aa"
+          "sha256": "42b4fc07b6426a312e9dab7480e8c647b614f708094353bd0608551fa8991226"
         },
         {
           "path": "apps/showcase-dot-dash-3d/src/game/camera.ts",
@@ -3003,7 +3003,7 @@
         },
         {
           "path": "apps/showcase-dot-dash-3d/src/game/look.ts",
-          "sha256": "c64c2b74a770b1f3739adee942ccffc81a555cbac4dd1262b5a5b661ae0bc943"
+          "sha256": "d3a256852d1c80552ae0cdc622cff01a5f98aff5e5dacd8ef83e4069980ce279"
         },
         {
           "path": "apps/showcase-dot-dash-3d/src/game/mazes.ts",
@@ -3618,7 +3618,7 @@
         },
         {
           "path": "apps/showcase-teleoperator/src/scene.ts",
-          "sha256": "73eee8453b098762e21490e716ec05c9f1a57e58fbe8877ee4582142a83be5c8"
+          "sha256": "55cf3d14619f091fd2685b50f8a61f267d7acdf782b91523be28f966862e6cee"
         },
         {
           "path": "apps/showcase-teleoperator/src/sim.ts",
@@ -4084,7 +4084,7 @@
         },
         {
           "path": "examples/last-train-port/world.ts",
-          "sha256": "085fdae30d2daad9a58e0492552a43a363809722d4155f43baed509c432a2d3a"
+          "sha256": "78cab57be36feeece6dcc8bd5d68cb14b2ad229495477401586cb5fab14996a7"
         },
         {
           "path": "examples/last-train-port/sim.ts",
@@ -4184,7 +4184,7 @@
         },
         {
           "path": "examples/last-train-port/world.ts",
-          "sha256": "085fdae30d2daad9a58e0492552a43a363809722d4155f43baed509c432a2d3a"
+          "sha256": "78cab57be36feeece6dcc8bd5d68cb14b2ad229495477401586cb5fab14996a7"
         },
         {
           "path": "examples/last-train-port/sim.ts",
@@ -4985,7 +4985,7 @@
       "sourceDependencies": [
         {
           "path": "examples/silt-and-signal-port/world.ts",
-          "sha256": "9ca1db165ade7ee3877430bc5f70b293737272d4796876d9d6f6e1adc68c4c9d"
+          "sha256": "779233f72de16c42bb9eda9c2509db035451662f32400e91b1abcadea1f6a3aa"
         },
         {
           "path": "examples/silt-and-signal-port/camera.ts",
@@ -5084,7 +5084,7 @@
         },
         {
           "path": "examples/silt-and-signal-port/world.ts",
-          "sha256": "9ca1db165ade7ee3877430bc5f70b293737272d4796876d9d6f6e1adc68c4c9d"
+          "sha256": "779233f72de16c42bb9eda9c2509db035451662f32400e91b1abcadea1f6a3aa"
         },
         {
           "path": "examples/silt-and-signal-port/camera.ts",
@@ -5284,11 +5284,11 @@
         },
         {
           "path": "examples/splat-rush-port/world.ts",
-          "sha256": "8cae82eb928f4b54c2977a3045ccfb7b2fdadb09040ecf1c9e6ea4fb9269e4f0"
+          "sha256": "20b0c584c7b1288bb1c519f8a8eee6402b53bd90c7b0f8527432023dbb3960cc"
         },
         {
           "path": "examples/splat-rush-port/look.ts",
-          "sha256": "fe3cb4ed1360327a2debcec6162623dbf3e563d0132d67ca322fa4d3bb932028"
+          "sha256": "78e9510bc785a41d71c1143e5f836c1331e9a37fc870b52fd61f47bf8a0b4921"
         },
         {
           "path": "examples/splat-rush-port/shaders.ts",
@@ -5379,11 +5379,11 @@
         },
         {
           "path": "examples/splat-rush-port/world.ts",
-          "sha256": "8cae82eb928f4b54c2977a3045ccfb7b2fdadb09040ecf1c9e6ea4fb9269e4f0"
+          "sha256": "20b0c584c7b1288bb1c519f8a8eee6402b53bd90c7b0f8527432023dbb3960cc"
         },
         {
           "path": "examples/splat-rush-port/look.ts",
-          "sha256": "fe3cb4ed1360327a2debcec6162623dbf3e563d0132d67ca322fa4d3bb932028"
+          "sha256": "78e9510bc785a41d71c1143e5f836c1331e9a37fc870b52fd61f47bf8a0b4921"
         },
         {
           "path": "examples/splat-rush-port/shaders.ts",
@@ -5643,7 +5643,7 @@
         },
         {
           "path": "examples/where-the-wind-wanders-port/world.ts",
-          "sha256": "1cf5769116ed0daf4afb3e3b194f8895a7956f6fdd26b320e2a18796681b11a7"
+          "sha256": "200feacecc50fbc5747fa9811c2509741f294343c4011873ef9e0180074c1e8e"
         },
         {
           "path": "examples/where-the-wind-wanders-port/models.ts",
@@ -5659,7 +5659,7 @@
         },
         {
           "path": "examples/where-the-wind-wanders-port/daylight.ts",
-          "sha256": "c87cda69396037aafe0aa8a680e64236700f340604f898e3a1653507aa24139d"
+          "sha256": "05209495246b5bbc4b22df6e42c6f63981a1353b8033af8e92c1a4858cb30b02"
         },
         {
           "path": "examples/where-the-wind-wanders-port/ui.ts",
@@ -5733,7 +5733,7 @@
         },
         {
           "path": "examples/where-the-wind-wanders-port/world.ts",
-          "sha256": "1cf5769116ed0daf4afb3e3b194f8895a7956f6fdd26b320e2a18796681b11a7"
+          "sha256": "200feacecc50fbc5747fa9811c2509741f294343c4011873ef9e0180074c1e8e"
         },
         {
           "path": "examples/where-the-wind-wanders-port/models.ts",
@@ -5749,7 +5749,7 @@
         },
         {
           "path": "examples/where-the-wind-wanders-port/daylight.ts",
-          "sha256": "c87cda69396037aafe0aa8a680e64236700f340604f898e3a1653507aa24139d"
+          "sha256": "05209495246b5bbc4b22df6e42c6f63981a1353b8033af8e92c1a4858cb30b02"
         },
         {
           "path": "examples/where-the-wind-wanders-port/ui.ts",
@@ -6933,7 +6933,7 @@
       },
       "source": {
         "path": "apps/showcase-beat-hopper/src/main.ts",
-        "sha256": "80d1688cba861d4e21b1b93cae9c507b1c767fedfec5abbf2ec2f44c5a760b58"
+        "sha256": "f8dc902840de883d5b99ba54de1d30ab4cec4d6194496d9198fdcf78c0b9390a"
       },
       "sourceDependencies": [
         {
@@ -6942,7 +6942,7 @@
         },
         {
           "path": "apps/showcase-beat-hopper/src/world.ts",
-          "sha256": "b9cef2c45cc6690d0ce5a139d2063f0d88d06344567660c2c3afa0e0072df536"
+          "sha256": "5c53f4167a401fb3e994472740089d2935f38fa3783103ac12e38ff75e8f73c3"
         },
         {
           "path": "apps/showcase-beat-hopper/src/look.ts",
@@ -7022,7 +7022,7 @@
       "sourceDependencies": [
         {
           "path": "apps/showcase-ramayan/src/world.ts",
-          "sha256": "d6cf8c5fde238f90cc625a639c51dc491d28363952ba23def6213888eae4a6d2"
+          "sha256": "6c9441b4a6e27d40e638a86fa8188b55bed45b3dfa8631abc0478acebdc8a02d"
         },
         {
           "path": "apps/showcase-ramayan/src/presentation.ts",
