@@ -54,7 +54,7 @@ function hasModifier(node: ts.Node, kind: ts.SyntaxKind): boolean {
  * Analyze only the retained archive buffers. No source text is imported,
  * evaluated, installed, or resolved against the host filesystem.
  */
-export function createRuntimeExportAnalyzer(pkg: PackedPackage): { analyze(target: string, condition: string): RuntimeExportSurface } {
+export function createRuntimeExportAnalyzer(pkg: PackedPackage, entrypoints: ReadonlySet<string> = new Set()): { analyze(target: string, condition: string): RuntimeExportSurface } {
   const paths = new Set(pkg.paths);
   const modules = new Map<string, ModuleInfo>();
 
@@ -110,7 +110,7 @@ export function createRuntimeExportAnalyzer(pkg: PackedPackage): { analyze(targe
    * module's export NAMES (plain imports, and named or namespace re-exports,
    * whose exported names are written in this file). Only `export * from` an
    * external module makes the name set unknowable, so that stays an issue. */
-  const resolveRelative = (info: ModuleInfo, specifier: string, depth: number, external: "issue" | "opaque" = "issue"): string | undefined => {
+  const resolveRelative = (info: ModuleInfo, specifier: string, external: "issue" | "opaque" = "issue"): string | undefined => {
     if (isExternalSpecifier(specifier)) {
       if (external === "issue") issue(info, `external module is not verified: ${specifier}`);
       return undefined;
@@ -125,7 +125,6 @@ export function createRuntimeExportAnalyzer(pkg: PackedPackage): { analyze(targe
       return undefined;
     }
     info.dependencies.add(target);
-    load(target, depth + 1);
     return target;
   };
 
@@ -217,7 +216,7 @@ export function createRuntimeExportAnalyzer(pkg: PackedPackage): { analyze(targe
     visit(root, 0);
   };
 
-  function parseEsm(info: ModuleInfo, file: ts.SourceFile, depth: number): void {
+  function parseEsm(info: ModuleInfo, file: ts.SourceFile): void {
     const locals = new Map<string, Binding>();
     const pending: { exported: string; local: string }[] = [];
     const addLocal = (name: string, binding: Binding = { kind: "local", name }): void => {
@@ -230,7 +229,7 @@ export function createRuntimeExportAnalyzer(pkg: PackedPackage): { analyze(targe
     };
     const source = (node: ts.Expression | undefined, external: "issue" | "opaque" = "issue"): string | undefined => {
       if (!node || !ts.isStringLiteral(node)) { issue(info, "non-literal module specifier"); return undefined; }
-      return resolveRelative(info, node.text, depth, external);
+      return resolveRelative(info, node.text, external);
     };
     const externalSpecifier = (node: ts.Expression | undefined): string | undefined =>
       node && ts.isStringLiteral(node) && isExternalSpecifier(node.text) ? node.text : undefined;
@@ -332,7 +331,7 @@ export function createRuntimeExportAnalyzer(pkg: PackedPackage): { analyze(targe
     return undefined;
   }
 
-  function parseCommonJs(info: ModuleInfo, file: ts.SourceFile, depth: number): void {
+  function parseCommonJs(info: ModuleInfo, file: ts.SourceFile): void {
     for (const statement of file.statements) {
       if (ts.isImportDeclaration(statement) || ts.isExportDeclaration(statement) || ts.isExportAssignment(statement)
         || hasModifier(statement, ts.SyntaxKind.ExportKeyword)) issue(info, "ES module syntax in a CommonJS file");
@@ -356,7 +355,7 @@ export function createRuntimeExportAnalyzer(pkg: PackedPackage): { analyze(targe
       } else if (!access.property && access.object === "module.exports" && ts.isCallExpression(assignment.right)
         && ts.isIdentifier(assignment.right.expression) && assignment.right.expression.text === "require"
         && assignment.right.arguments.length === 1 && ts.isStringLiteral(assignment.right.arguments[0]!)) {
-        const target = resolveRelative(info, assignment.right.arguments[0]!.text, depth);
+        const target = resolveRelative(info, assignment.right.arguments[0]!.text);
         if (target) info.commonJsSteps.push({ kind: "reexport", target });
       } else {
         issue(info, "dynamic or unsupported CommonJS export assignment");
@@ -365,12 +364,11 @@ export function createRuntimeExportAnalyzer(pkg: PackedPackage): { analyze(targe
     }
   }
 
-  function load(path: string, depth: number): ModuleInfo {
+  function load(path: string): ModuleInfo {
     const existing = modules.get(path);
     if (existing) return existing;
     const info: ModuleInfo = { path, exports: new Map(), stars: [], dependencies: new Set(), imports: [], commonJsSteps: [], issues: new Set() };
     modules.set(path, info);
-    if (modules.size > MAX_MODULES || depth > MAX_DEPTH) { issue(info, "runtime module graph exceeds analysis limit"); return info; }
     const bytes = body(info, path);
     if (!bytes) return info;
     info.format = formatFor(info);
@@ -381,8 +379,8 @@ export function createRuntimeExportAnalyzer(pkg: PackedPackage): { analyze(targe
       const file = ts.createSourceFile(path, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
       const parseDiagnostics = (file as ts.SourceFile & { parseDiagnostics: readonly ts.Diagnostic[] }).parseDiagnostics;
       for (const diagnostic of parseDiagnostics) issue(info, `JavaScript parse error TS${diagnostic.code}: ${ts.flattenDiagnosticMessageText(diagnostic.messageText, " ")}`);
-      if (info.format === "esm") parseEsm(info, file, depth);
-      else parseCommonJs(info, file, depth);
+      if (info.format === "esm") parseEsm(info, file);
+      else parseCommonJs(info, file);
     } catch (error) {
       issue(info, `JavaScript could not be analyzed: ${error instanceof Error ? error.message : String(error)}`);
     }
@@ -391,20 +389,53 @@ export function createRuntimeExportAnalyzer(pkg: PackedPackage): { analyze(targe
 
   const analyze = (target: string, condition: string): RuntimeExportSurface => {
     const path = target.startsWith("./") ? target.slice(2) : target;
-    const root = load(path, 0);
+    // The packed engine contains other public entrypoints. Check each linked
+    // entrypoint's graph against the same module limit, including its direct
+    // links to other roots. A link never makes a dependency opaque. Its issues,
+    // depth and export resolution steps still count for the requesting root.
+    // Retain a bounded cache of parsed files between condition checks. Each
+    // condition still repeats the reachability and binding checks below.
+    for (const cached of modules.keys()) {
+      if (modules.size <= MAX_MODULES) break;
+      modules.delete(cached);
+    }
+    const root = load(path);
     const issues = new Set<string>();
-    const reachable = new Set<string>();
-    const visit = (info: ModuleInfo): void => {
-      if (reachable.has(info.path)) return;
-      reachable.add(info.path);
+    const reachable = new Set([path]);
+    const queue = [{ info: root, depth: 0 }];
+    const graphs = new Set([path]);
+    let graphSteps = 0;
+    const overflow = (dependency: string, reason: string): RuntimeExportSurface => {
+      issues.add(`${dependency}: runtime module graph exceeds analysis limit (${reason})`);
+      return { target, ...(root.format ? { format: root.format } : {}), names: [], verified: false, issues: [...issues].sort() };
+    };
+    // Traverse breadth-first so a long detour cannot exhaust the depth budget
+    // for a direct dependency or poison a subsequent analysis of that file.
+    for (const { info, depth } of queue) {
       for (const message of info.issues) issues.add(message);
       for (const dependency of info.dependencies) {
-        const child = modules.get(dependency);
-        if (child) visit(child);
-        else issues.add(`${info.path}: unresolved dependency ${dependency}`);
+        if (reachable.has(dependency)) continue;
+        if (depth >= MAX_DEPTH) return overflow(dependency, "depth");
+        if (entrypoints.has(dependency)) {
+          if (graphs.size >= MAX_MODULES) return overflow(dependency, "entrypoints");
+          graphs.add(dependency);
+        }
+        if (reachable.size >= MAX_MODULES * graphs.size) return overflow(dependency, "modules");
+        reachable.add(dependency);
+        queue.push({ info: load(dependency), depth: depth + 1 });
       }
-    };
-    visit(root);
+    }
+    for (const entry of graphs) {
+      const members = new Set([entry]);
+      for (const member of members) {
+        if (member !== entry && graphs.has(member)) continue;
+        for (const dependency of modules.get(member)!.dependencies) {
+          if (++graphSteps > MAX_RESOLUTION_STEPS) return overflow(dependency, "graph traversal");
+          members.add(dependency);
+          if (members.size > MAX_MODULES) return overflow(dependency, "modules in " + entry);
+        }
+      }
+    }
     let steps = 0;
     const spend = (): void => { if (++steps > MAX_RESOLUTION_STEPS) throw new Error("runtime export resolution exceeds analysis limit"); };
     const resolveExport = (path: string, name: string, seen: Set<string>): Resolution => {

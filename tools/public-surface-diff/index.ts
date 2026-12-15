@@ -1045,8 +1045,10 @@ export function diffPackedSurfaces(baseline: Map<string, PackedPackage>, candida
     writeFileSync(join(temp, SHARED_UNIQUE_SYMBOLS_FILE), `${[...sharedKeys].sort().map((key) => `export declare const ${key}: unique symbol;`).join("\n")}\nexport {};\n`);
     const oldEntriesByPackage = new Map([...baseline].map(([name, pkg]) => [name, expandExports(pkg)]));
     const newEntriesByPackage = new Map([...candidate].map(([name, pkg]) => [name, expandExports(pkg)]));
-    const oldAnalyzers = new Map([...baseline].map(([name, pkg]) => [name, createRuntimeExportAnalyzer(pkg)]));
-    const newAnalyzers = new Map([...candidate].map(([name, pkg]) => [name, createRuntimeExportAnalyzer(pkg)]));
+    const runtimeEntries = (entries: ExportEntry[]) => new Set(entries.flatMap((entry) =>
+      entry.asset ? [] : Object.entries(entry.conditions).filter(([key]) => !key.split("/").includes("types")).map(([, path]) => path.slice(2))));
+    const oldAnalyzers = new Map([...baseline].map(([name, pkg]) => [name, createRuntimeExportAnalyzer(pkg, runtimeEntries(oldEntriesByPackage.get(name)!))]));
+    const newAnalyzers = new Map([...candidate].map(([name, pkg]) => [name, createRuntimeExportAnalyzer(pkg, runtimeEntries(newEntriesByPackage.get(name)!))]));
     const pairs: { name: string; entry: ExportEntry; before: string; after: string }[] = [];
     const runtimeWork: { report: RuntimeCondition; beforeDecl?: string; afterDecl?: string }[] = [];
     const changes: Change[] = [];
