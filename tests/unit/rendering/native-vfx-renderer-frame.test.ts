@@ -269,8 +269,10 @@ describe("app-bound VFX renderer frames", () => {
       expect(faces.mock.calls.map((call) => call[1])).toEqual([0]);
       expect(main).not.toHaveBeenCalled();
       main.mockRestore();
-      // A periodic capture spans multiple app frames. A later revision must
-      // restart at face zero instead of retaining the previous revision's face.
+      // A periodic capture spans multiple app frames. 6.0 (CHANGELOG "Reflection probe and cube-camera cost"):
+      // a new app revision arrives every frame in an animated game, so it must not restart the time-sliced
+      // capture at face zero (that re-rendered face 0 forever and never published); the six faces are six
+      // consecutive frames whatever the revision.
       Object.defineProperty(entry.device, "readFloatPixelsAsync", { configurable: true,
         value: async (_x: number, _y: number, width: number, height: number) => new Float32Array(width * height * 4) });
       faces.mockClear();
@@ -283,7 +285,7 @@ describe("app-bound VFX renderer frames", () => {
       app.atmosphere!.setWetness(0.7);
       await renderProductionSourceWithProbesAsync(entry.renderer, periodic, camera, entry.flags, periodicOwner, () => false);
       await renderProductionSourceWithProbesAsync(entry.renderer, periodic, camera, entry.flags, periodicOwner, () => false);
-      expect(faces.mock.calls.map((call) => call[1])).toEqual([0, 0, 1]);
+      expect(faces.mock.calls.map((call) => call[1])).toEqual([0, 1, 2]);
       // A completed `update: "once"` cube survives later revisions (they arrive on every scene edit): no recapture.
       faces.mockClear();
       const onceOwner = {};
