@@ -2,9 +2,6 @@ import { describe, expect, it, vi } from "vitest";
 import { defineStage, material } from "../../../packages/engine/src/public/index";
 import { createAuraApp } from "../../../packages/engine/src/agent-api/app/createAuraApp";
 import { camera, lights, primitives, scene } from "../../../packages/engine/src/agent-api/coreExports";
-import { start } from "../../../tools/bench-vs-threejs/baseline/aura/scene";
-import type { StartFn } from "../../../tools/bench-vs-threejs/shared/glue";
-
 vi.mock("../../../packages/engine/src/agent-api/app/createAuraApp", async original => ({
   ...await original<typeof import("../../../packages/engine/src/agent-api/app/createAuraApp")>(),
   createAuraApp: vi.fn()
@@ -18,10 +15,15 @@ function mount(ready = async () => {}) {
 }
 
 describe("externally clocked scenes", () => {
-  it("keeps the benchmark scene and one submitted step per frame", async () => {
+  it("preserves the authored cube and one submitted step per frame", async () => {
     const { app, setRotation } = mount();
     const canvas = {} as HTMLCanvasElement;
-    const launch: StartFn = start;
+    const launch = defineStage({
+      background: "#000000",
+      camera: { fov: 50, position: [2, 2, 4], target: [0, 0.5, 0] },
+      ambient: 1,
+      objects: { cube: { shape: "box", color: "#d86a3a", spin: [0, 1, 0] } }
+    });
     const demo = await launch(canvas);
     const expected = scene().background("#000000")
       .camera(camera.perspective({ fov: 50, position: [2, 2, 4], target: [0, 0.5, 0] }))

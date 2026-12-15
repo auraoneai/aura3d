@@ -22,7 +22,7 @@ describe("showcase resources shared with the marketing site", () => {
     expect(resolveRequest(root, "/apps/showcase-aura-links-3d/fonts/whitney-regular.woff2"))
       .toBe(resolve(root, "apps/showcase-aura-links-3d/public/fonts/whitney-regular.woff2"));
   });
-  it.each(["models/ember-courier/character.glb", "previews/showcase-index/relay-workcell.webp"])(
+  it.each(["fonts/aura-fonts.css", "models/ember-courier/character.glb", "previews/showcase-index/relay-workcell.webp"])(
     "resolves /%s through the site public directory", path => {
       expect(resolveRequest(root, "/" + path)).toBe(resolve(root, "marketing/public", path));
     }

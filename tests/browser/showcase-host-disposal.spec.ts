@@ -22,7 +22,8 @@ for (const [route, start, stale] of [
         __AURA3D_LIVE_APPS__: { all(): { disposeAsync(): Promise<void> }[]; count(): number };
         __auraShowcase: { status: string; frameCount: number };
       };
-      const [app] = host.__AURA3D_LIVE_APPS__.all();
+      const registry = host.__AURA3D_LIVE_APPS__;
+      const [app] = registry.all();
       if (!app) throw new Error("Expected a live app");
       await app.disposeAsync();
       const before = JSON.stringify(host.__auraShowcase);
@@ -32,10 +33,10 @@ for (const [route, start, stale] of [
       await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
       return {
         status: host.__auraShowcase.status, unchanged: JSON.stringify(host.__auraShowcase) === before,
-        ready: document.body.dataset.sceneReady === "true", apps: host.__AURA3D_LIVE_APPS__.count()
+        ready: document.body.dataset.sceneReady === "true", apps: registry.count(), unregistered: !host.__AURA3D_LIVE_APPS__
       };
     }, stale);
-    expect(result).toEqual({ status: "disposed", unchanged: true, ready: false, apps: 0 });
+    expect(result).toEqual({ status: "disposed", unchanged: true, ready: false, apps: 0, unregistered: true });
     expect(errors).toEqual([]);
   });
 }
