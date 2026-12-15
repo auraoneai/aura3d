@@ -279,3 +279,5 @@ export { strokePath, strokeSegments, wireframeStrokeGeometry } from "../agent-ap
 export { clips, materials } from "@aura3d/assets/runtime";
 
 export { probes, lighting } from "../agent-api/coreExports.js";
+
+export { defineStage, type MountedStage, type StageObject, type StageOptions } from "./defineStage.js";
