@@ -101,7 +101,7 @@ export function renderStateHasExtendedCommandFields(state: Partial<RenderState>)
     || ((state.polygonOffset?.clamp ?? 0) !== 0);
 }
 
-export type MaterialUniformKind = "any" | "float" | "i32" | "u32" | "bool" | "vec2" | "vec3" | "vec4" | "mat4" | "data" | "texture2d" | "texture3d" | "depth2d" | "textureCube";
+export type MaterialUniformKind = "any" | "float" | "i32" | "u32" | "bool" | "vec2" | "vec3" | "vec4" | "mat4" | "data" | "texture2d" | "texture2d-array" | "texture3d" | "depth2d" | "textureCube";
 
 export interface MaterialUniformDescriptor {
   readonly name: string;

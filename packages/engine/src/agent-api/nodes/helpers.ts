@@ -19,10 +19,11 @@ import {
 } from "@aura3d/debug/helpers";
 import type { DebugRenderLine } from "@aura3d/debug";
 import { audioConeGlyph, cameraGlyphOf, createGlyphSink, glyphNormalize, hemisphereLightGlyph, planeGlyph, pointLightGlyph, pointWireGlyph, type CameraGlyphMatrix, type CameraGlyphPose } from "./helperGlyphs.js";
-import { boxOf, cameraOf, controlGizmo, lightOf, live, meshNormalsOf, skeletonOf } from "./liveHelpers.js";
+import { animationPathOf, audioOf, boxOf, cameraOf, controlGizmo, lightOf, live, meshNormalsOf, skeletonOf } from "./liveHelpers.js";
 import { createViewGizmoController, viewGizmo } from "./viewGizmo.js";
 import { group } from "./groups.js";
 import { cascadeGlyph, type CascadeDebugFrame } from "./cascadeGlyph.js";
+import { probeGridShaded, probeShaded, textureQuad } from "./inspectionHelpers.js";
 import { primitive } from "./primitives.js";
 
 export interface AuraHelperBaseOptions {
@@ -734,7 +735,7 @@ export function liveAxes(app: Pick<AuraApp, "nodes">, options: Parameters<typeof
   });
 }
 
-/** `helpers.*` namespace (SC-03): every glyph is a real line-segment node. */
+/** `helpers.*` namespace (SC-03): line glyphs and shaded inspection meshes. */
 export const helpers = {
   /** Read the current camera and ShadowSystem.cascadeFits() after each frame. Empty frames draw nothing. */
   cascades(app: Pick<AuraApp, "nodes" | "onFrame">, frame: () => CascadeDebugFrame | undefined, options: AuraDynamicHelperOptions = {}) {
@@ -752,9 +753,14 @@ export const helpers = {
   pointLight,
   skeleton,
   animationPath,
+  animationPathOf,
+  audioOf,
   audioOrientation,
   probe,
   probeGrid,
+  probeGridShaded,
+  probeShaded,
+  textureQuad,
   octree,
   collider,
   areaLight,

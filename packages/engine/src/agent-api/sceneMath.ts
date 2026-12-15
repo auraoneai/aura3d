@@ -363,9 +363,13 @@ export function normalize3(value: AuraVec3): AuraVec3 {
 }
 
 /** Orthonormal width and height axes for an authored rectangular light. */
-export function rectBasisFromDirection(direction: AuraVec3): { readonly right: AuraVec3; readonly up: AuraVec3 } {
+export function rectBasisFromDirection(direction: AuraVec3, worldRotation?: Float32Array): { readonly right: AuraVec3; readonly up: AuraVec3 } {
   const [dx, dy, dz] = normalize3(direction);
-  const right = normalize3(Math.abs(dy) > 0.999 ? [0, -dz, dy] : [dz, 0, -dx]);
+  // Project the emitter's local up into the aim plane to retain roll even with an explicit target.
+  const hint: AuraVec3 = worldRotation ? [worldRotation[4]!, worldRotation[5]!, worldRotation[6]!] : [0,1,0];
+  const projected: AuraVec3 = [hint[1]*dz-hint[2]*dy, hint[2]*dx-hint[0]*dz, hint[0]*dy-hint[1]*dx];
+  const right = normalize3(worldRotation && Math.hypot(...projected) > 1e-6 ? projected :
+    Math.abs(dy) > 0.999 ? [0, -dz, dy] : [dz, 0, -dx]);
   const up = normalize3([
     dy * right[2] - dz * right[1],
     dz * right[0] - dx * right[2],

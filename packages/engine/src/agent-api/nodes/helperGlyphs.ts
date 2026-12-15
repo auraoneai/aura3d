@@ -117,8 +117,8 @@ export function hemisphereLightGlyph<C>(sink: GlyphSink<C>, position: AuraVec3, 
 }
 
 /** The outline and diagonals of a rectangle light, with a line along its emission direction (three's `RectAreaLightHelper`). */
-export function rectLightGlyph<C>(sink: GlyphSink<C>, position: AuraVec3, direction: AuraVec3, width: number, height: number, color: C): void {
-  const { right, up } = rectBasisFromDirection(direction);
+export function rectLightGlyph<C>(sink: GlyphSink<C>, position: AuraVec3, direction: AuraVec3, width: number, height: number, color: C, basis = rectBasisFromDirection(direction)): void {
+  const { right, up } = basis;
   const w = width / 2, h = height / 2;
   const quad = [onPlane(position, right, up, -w, h), onPlane(position, right, up, w, h), onPlane(position, right, up, w, -h), onPlane(position, right, up, -w, -h)];
   for (let i = 0; i < 4; i += 1) seg(sink, quad[i]!, quad[(i + 1) % 4]!, color);

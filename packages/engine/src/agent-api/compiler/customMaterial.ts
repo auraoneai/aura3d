@@ -92,14 +92,14 @@ const RESERVED_UNIFORM_NAMES = new Set([
 ]);
 
 const CUSTOM_UNIFORM_TYPES = [
-  "f32", "i32", "u32", "bool", "vec2", "vec3", "vec4", "color3", "mat3", "mat4", "texture2d", "texture3d", "depth2d"
+  "f32", "i32", "u32", "bool", "vec2", "vec3", "vec4", "color3", "mat3", "mat4", "texture2d", "texture2d-array", "texture3d", "depth2d"
 ] as const satisfies readonly AuraCustomUniformType[];
 type SupportedCustomUniformType = typeof CUSTOM_UNIFORM_TYPES[number];
-type CustomTextureUniformType = "texture2d" | "texture3d" | "depth2d";
+type CustomTextureUniformType = "texture2d" | "texture2d-array" | "texture3d" | "depth2d";
 const isSupportedCustomUniformType = (type: string): type is SupportedCustomUniformType =>
   (CUSTOM_UNIFORM_TYPES as readonly string[]).includes(type);
 const isCustomTextureUniformType = (type: string): type is CustomTextureUniformType =>
-  type === "texture2d" || type === "texture3d" || type === "depth2d";
+  type === "texture2d" || type === "texture2d-array" || type === "texture3d" || type === "depth2d";
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -373,6 +373,7 @@ export function normalizeCustomUniformValue(type: AuraCustomUniformType, value: 
     if (!texture && type !== "texture2d") invalidSpec("material.custom", `uniform "${name}" requires a bound ${type} texture`);
     if (texture && (texture.disposed || !texture.usage.includes("sampled"))) invalidSpec("material.custom", `uniform "${name}" requires a live texture with sampled usage`);
     if (texture && type === "texture2d" && (texture.dimension !== "2d" || texture.format === "depth24")) invalidSpec("material.custom", `uniform "${name}" expects a 2d color texture`);
+    if (texture && type === "texture2d-array" && (texture.dimension !== "2d-array" || texture.format === "depth24")) invalidSpec("material.custom", `uniform "${name}" expects a 2d-array texture`);
     if (texture && type === "texture3d" && (texture.dimension !== "3d" || texture.format === "depth24")) invalidSpec("material.custom", `uniform "${name}" expects a 3d texture`);
     if (texture && type === "depth2d" && (texture.dimension !== "2d" || texture.format !== "depth24")) invalidSpec("material.custom", `uniform "${name}" expects a 2d depth texture`);
     if (type === "depth2d" && binding.sampler.compare !== undefined) invalidSpec("material.custom", `uniform "${name}" requires a non-comparison depth binding`);
@@ -425,6 +426,7 @@ const LOWERED_TYPES: Record<SupportedCustomUniformType, { kind: MaterialUniformK
   mat3: { kind: "mat4", glsl: "mat4" },    // padded — alias emits mat3(u_x)
   mat4: { kind: "mat4", glsl: "mat4" },
   texture2d: { kind: "texture2d", glsl: "sampler2D" },
+  "texture2d-array": { kind: "texture2d-array", glsl: "sampler2DArray" },
   texture3d: { kind: "texture3d", glsl: "sampler3D" },
   depth2d: { kind: "depth2d", glsl: "sampler2D" }
 };
@@ -467,7 +469,7 @@ function lowerUniforms(spec: AuraCustomMaterialSpec): readonly LoweredUniform[] 
     const value = isRecord(uniform) && uniform.value !== undefined
       ? normalizeCustomUniformValue(auraType, uniform.value, publicName)
       : isCustomTextureUniformType(auraType)
-        ? new TextureBinding({ name: uniformName, texture: null, required: auraType !== "texture2d", expectedDimension: auraType === "texture3d" ? "3d" : "2d" })
+        ? new TextureBinding({ name: uniformName, texture: null, required: auraType !== "texture2d", expectedDimension: auraType === "texture3d" ? "3d" : auraType === "texture2d-array" ? "2d-array" : "2d" })
         : DEFAULT_VALUES[auraType];
     out.push({
       name: uniformName,
@@ -519,7 +521,7 @@ function uniformDeclLines(uniforms: readonly LoweredUniform[]): string[] {
   // preserves all 32 bits of integer uniforms before any author precision line.
   // Graph-generated GLSL already declares aggregates after their struct types.
   // Hand-authored data uniforms must likewise supply their own declaration.
-  return uniforms.filter((uniform) => uniform.auraType !== "data").map((uniform) => `uniform ${uniform.auraType === "u32" || uniform.auraType === "i32" || uniform.auraType === "texture3d" || uniform.auraType === "depth2d" ? "highp " : ""}${uniform.glslType} ${uniform.name};`);
+  return uniforms.filter((uniform) => uniform.auraType !== "data").map((uniform) => `uniform ${uniform.auraType === "u32" || uniform.auraType === "i32" || uniform.auraType === "texture2d-array" || uniform.auraType === "texture3d" || uniform.auraType === "depth2d" ? "highp " : ""}${uniform.glslType} ${uniform.name};`);
 }
 
 /**

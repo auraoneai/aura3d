@@ -9,7 +9,7 @@ import { parseHrefCached } from "../../contracts/urlCache.js";
 import { colorToLinearRgb, multiplyRgb } from "../colorUtils.js";
 import { parseAuraColor } from "../color.js";
 import { clampNumber, normalizedDirection, productionRuntimeLightDirection, quaternionFromForwardDirection } from "../compiler/observations.js";
-import { normalize3, rectBasisFromDirection } from "../sceneMath.js";
+import { normalize3, rectBasisFromDirection, rotationQuaternion, rotationXYZ } from "../sceneMath.js";
 import { runtimeNodeEffectiveVisibility, runtimeNodeHandleForSceneNode } from "../app/runtimeNodes.js";
 import { sourceSceneNodeOf } from "./sceneGraph.js";
 import { setLiveLightReader } from "./liveLines.js";
@@ -794,6 +794,12 @@ export function bindAuthoredLight(
   part: number,
   aim: (position: AuraVec3) => AuraVec3
 ): CollectedLight {
+  if (light.kind === "rect-area" && (node.rotation || node.quaternion)) {
+    const rotation = node.quaternion ? rotationQuaternion(node.quaternion) : rotationXYZ(node.rotation!);
+    const target = light as WritableCollectedLight;
+    if (!node.target && !node.lookAt) target.direction = [-rotation[8]!, -rotation[9]!, -rotation[10]!];
+    Object.assign(target, rectBasisFromDirection(target.direction as AuraVec3, rotation));
+  }
   if (node.light === "spot" && node.projectedImage !== undefined) {
     const projection = snapshotProjectedSpotImage(node.projectedImage);
     projectedSpotImages.set(light, projection);
@@ -837,6 +843,7 @@ interface LightChannel<T> {
 }
 
 interface LightTargets {
+  basis?: ReturnType<typeof rectBasisFromDirection>;
   spotAngle?: number;
   groundColor?: Rgb;
   color?: Rgb;
@@ -1013,6 +1020,7 @@ function sameVec3(a: readonly number[] | undefined, b: readonly number[] | undef
 
 /** The live values of one bound collected light for this frame. */
 export interface RuntimeLightFrameValues {
+  readonly basis?: ReturnType<typeof rectBasisFromDirection>;
   readonly visible: boolean;
   readonly color: Rgb;
   readonly intensity: number;
@@ -1037,7 +1045,7 @@ export function writeRuntimeLight(light: CollectedLight, values: RuntimeLightFra
   target.direction = values.direction;
   target.range = values.range;
   if (light.kind === "rect-area") {
-    const basis = rectBasisFromDirection(values.direction);
+    const basis = values.basis ?? rectBasisFromDirection(values.direction);
     target.right = basis.right;
     target.up = basis.up;
   }
@@ -1056,7 +1064,7 @@ export function writeRuntimeLight(light: CollectedLight, values: RuntimeLightFra
 }
 
 function frameSignature(values: RuntimeLightFrameValues): string {
-  return `${values.visible ? 1 : 0}|${values.color.join(",")}|${values.intensity}|${values.range}|${values.position.join(",")}|${values.direction.join(",")}`;
+  return `${values.visible ? 1 : 0}|${values.color.join(",")}|${values.intensity}|${values.range}|${values.position.join(",")}|${values.direction.join(",")}|${values.basis?.right.join(",") ?? ""}`;
 }
 
 /** Collected lights bound to each runtime id, per mount-time light list. */
@@ -1138,6 +1146,7 @@ export interface RuntimeLightHandleLike {
   readonly position: AuraVec3;
   setPosition(x: number, y: number, z: number): unknown;
   getWorldPosition?(): AuraVec3;
+  getWorldQuaternion?(): readonly [number,number,number,number];
 }
 
 /**
@@ -1168,6 +1177,7 @@ export function updateRuntimeLight(
     if (node.light === "ambient" || node.light === "hemisphere" || node.light === "probe") updateEnvironmentLightNode(node, handle, runtimeLightControls.get(handle), timeSeconds);
     return;
   }
+  const rect = node.light === "rect" || node.light === "softbox";
   const effectiveVisible = bySource.length === 1 ? runtimeNodeEffectiveVisibility(handle as AuraRuntimeNodeHandle) : handle.visible !== false;
   if (bySource.length === 1) {
     const light = bySource[0]!;
@@ -1186,7 +1196,7 @@ export function updateRuntimeLight(
     }
   }
   // Steady state: nothing queued, no blend running and the handle unchanged since the last frame.
-  if (state.pending.length === 0 && typeof handle.version === "number" && handle.version === state.lastVersion && !lightChannelsRunning(state)
+  if (!rect && state.pending.length === 0 && typeof handle.version === "number" && handle.version === state.lastVersion && !lightChannelsRunning(state)
       && sameVec3(profileWorldPosition, state.lastProfileWorldPosition) && state.lastEffectiveVisible === effectiveVisible
       && (node.light !== "spot" || state.shown.spotAngle === bound[0]?.spotAngle)) return;
   const primary = bound.find((light) => runtimeLightBindings.get(light)?.part === 0) ?? bound[0]!;
@@ -1245,11 +1255,16 @@ export function updateRuntimeLight(
   const range = state.range ? evaluateLightChannel(state.range, timeSeconds, shown.range ?? base.range, lerpNumber) : base.range;
   // Direction: an explicit setLight direction stays fixed while the light moves (a carried torch); without one, a moved
   // directional / spot re-aims at its authored target by the mount path's own rule.
-  const aimed = moved ? binding.aim(position) : base.direction;
+  const orientation = rect ? handle.getWorldQuaternion?.() : undefined;
+  const rotation = orientation && (node.rotation || node.quaternion || orientation[0] || orientation[1] || orientation[2])
+    ? rotationQuaternion(orientation) : undefined;
+  const aimed: AuraVec3 = rotation && !node.target && !node.lookAt ? [-rotation[8]!, -rotation[9]!, -rotation[10]!]
+    : moved ? binding.aim(position) : base.direction;
   const direction = state.direction
     ? evaluateLightChannel(state.direction, timeSeconds, shown.direction ?? aimed, nlerpDirection)
     : aimed;
-  state.shown = { color, intensity, range, direction, position, spotAngle: primary.spotAngle };
+  const basis = rect ? rectBasisFromDirection(direction, rotation) : undefined;
+  state.shown = { basis, color, intensity, range, direction, position, spotAngle: primary.spotAngle };
   state.lastVersion = handle.version;
 
   const visible = effectiveVisible;
@@ -1257,12 +1272,12 @@ export function updateRuntimeLight(
   for (const light of bound) {
     const lightBinding = runtimeLightBindings.get(light)!;
     const values: RuntimeLightFrameValues = light === primary
-      ? { visible, color, intensity, range, position, direction }
+      ? { visible, color, intensity, range, position, direction, basis }
       : secondaryLightValues(lightBinding, base, visible, color, intensity, position);
     const signature = frameSignature(values);
     if (state.written.get(light) === signature) continue;
     // Untouched lights keep their exact mount objects (no write while the values equal the base).
-    if (!state.written.has(light) && sameAsBase(values, lightBinding.base)) {
+    if (!values.basis && !state.written.has(light) && sameAsBase(values, lightBinding.base)) {
       state.written.set(light, signature);
       continue;
     }
