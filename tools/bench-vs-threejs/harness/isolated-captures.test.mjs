@@ -33,3 +33,39 @@ test("reject stale, mislabeled, aliased or incomplete companion captures", () =>
   }
   assert.throws(() => checkPair(job, pair().slice(1), 3, 3, 1));
 });
+
+test("offline verification derives shadow IDs again and refuses changed control bytes", async t => {
+  const { verifyControls } = await import("../visual/validate.mjs");
+  const { encodeRadiance } = await import("../visual/capture.mjs");
+  const { default: sharp } = await import("sharp");
+  const { createHash } = await import("node:crypto");
+  const { mkdirSync, mkdtempSync, rmSync, writeFileSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const root = mkdtempSync(join(tmpdir(), "isolation-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const hash = b => createHash("sha256").update(b).digest("hex");
+  const store = (path, bytes) => {
+    writeFileSync(join(root, path), bytes);
+    return { path, sha256: hash(bytes) };
+  };
+  const frames = pair();
+  const runId = "fixture";
+  mkdirSync(join(root, "batch", runId), { recursive: true });
+  const base = "batch/" + runId + "/3";
+  const png = await sharp({ create: { width: 3, height: 1, channels: 3, background: "#ffffff" } }).png().toBuffer();
+  const controls = captureVariants(job).map((variant, i) => {
+    const prefix = base + ".pass" + i;
+    return { variant, runId, index: 3, camera: frames[i].camera, timeUs: 50000,
+      display: store(prefix + ".png", png), ids: store(prefix + ".ids", Buffer.from(frames[i].ids.buffer)),
+      radiance: store(prefix + ".exr", encodeRadiance(frames[i].radiance, 3, 1)) };
+  });
+  const measured = await composeCapture(job, frames, 3, 3, 1);
+  const record = { ...job, runId, frame: 3, timeUs: 50000, controls, isolation: measured.isolation,
+    cameraSha256: hash(JSON.stringify(frames[0].camera)), display: store(base + ".png", png), radiance: controls[0].radiance };
+  const sample = { width: 3, height: 1, ids: measured.ids };
+  await verifyControls(root, record, sample);
+  await assert.rejects(verifyControls(root, record, { ...sample, ids: frames[0].ids }), /replay mismatch/);
+  writeFileSync(join(root, controls[1].radiance.path), "changed");
+  await assert.rejects(verifyControls(root, record, sample), /digest mismatch/);
+});

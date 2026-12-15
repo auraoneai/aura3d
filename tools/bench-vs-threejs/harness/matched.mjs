@@ -85,6 +85,7 @@ export async function capturePlan({ candidate, plan, root, launch, partial = fal
             return { path, sha256: digest(bytes) };
           };
           const [w, h] = seq.loop === "reset" && index >= 180 ? seq.resize : [job.width, job.height];
+          const controls = [];
           if (frames.length > 1) {
             for (const [i, raw] of frames.entries()) {
               const prefix = ".pass" + i;
@@ -92,10 +93,13 @@ export async function capturePlan({ candidate, plan, root, launch, partial = fal
               if (raw.overlays) for (const key of ["visiblePng", "textHiddenPng", "safeEdgePng"]) {
                 overlays[key] = store(prefix + "." + key + ".png", raw.overlays[key]);
               }
-              append("controls", { runId, index, variant: variants[i], overlays, camera: raw.camera,
+              const control = { runId, index, variant: variants[i], overlays, camera: raw.camera,
+                mobileControl: raw.mobileControl, timeUs: raw.timeUs,
                 display: store(prefix + ".png", raw.display),
                 ids: store(prefix + ".ids", Buffer.from(raw.ids.buffer, raw.ids.byteOffset, raw.ids.byteLength)),
-                radiance: store(prefix + ".exr", encodeRadiance(raw.radiance, w, h)) });
+                radiance: store(prefix + ".exr", encodeRadiance(raw.radiance, w, h)) };
+              controls.push(control);
+              append("controls", control);
             }
           }
           const { display, radiance, ids, camera, ...sample } = frames.length === 1
@@ -103,7 +107,7 @@ export async function capturePlan({ candidate, plan, root, launch, partial = fal
           const png = Buffer.from(display);
           captureDigest(png);
           if (!(ids instanceof Uint32Array) || ids.length !== w * h || !camera) throw new Error("invalid attachments");
-          const record = { ...sample, ...identity, camera, cameraSha256: digest(JSON.stringify(camera)),
+          const record = { ...sample, ...identity, ...(controls.length && { controls }), camera, cameraSha256: digest(JSON.stringify(camera)),
             display: store(".png", png), radiance: store(".exr", encodeRadiance(radiance, w, h)),
             ids: store(".ids", Buffer.from(ids.buffer, ids.byteOffset, ids.byteLength)) };
           append("frames", record);

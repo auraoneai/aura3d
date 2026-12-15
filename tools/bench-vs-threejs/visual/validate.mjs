@@ -12,6 +12,7 @@ import { crc32 } from "node:zlib";
 import sharp from "sharp";
 import { captureDigest, decodeRadiance } from "./capture.mjs";
 import { fixtureIdentity } from "./fixture-identity.mjs";
+import { captureVariants, composeCapture } from "../harness/isolated-captures.mjs";
 import { tallyMatched } from "../harness/tally.mjs";
 import { measureRegions, scoreFrame, scoreGates, scoreSeeds, scoreTemporal } from "./score.mjs";
 
@@ -81,6 +82,48 @@ export async function decodeFrame(root, record, width, height, guides = false) {
     ids: plane(record.ids, Uint32Array, 1),
     ...(guides && { motionXY: plane(record.motionXY, Float32Array, 2), visibility: plane(record.visibility, Uint8Array, 1) })
   };
+}
+
+// Recompute derived masks from digest-bound control captures. A score or a
+// submitted mask on its own cannot establish the origin of changed pixels.
+export async function verifyControls(root, record, sample) {
+  const { width, height } = sample;
+  const variants = captureVariants({ ...record, mode: "visual" });
+  if (variants.length === 1) return;
+  assert(record.controls?.length === variants.length, "missing isolation controls");
+  const inputs = [];
+  const base = record.display.path.slice(0, -4);
+  assert(base.endsWith("/" + record.runId + "/" + record.frame), "unbound control path");
+  for (const [i, expected] of variants.entries()) {
+    const row = record.controls[i];
+    const path = base + ".pass" + i;
+    assert(row.runId === record.runId && row.index === record.frame && row.timeUs === record.timeUs &&
+      hash(JSON.stringify(row.camera)) === record.cameraSha256 &&
+      [...fields, "arm", "mode", "waterIsolation", "b06ShadowPass", "revealEdge", "mobilePass"]
+        .every(k => row.variant[k] === expected[k]) &&
+      row.display.path === path + ".png" && row.ids.path === path + ".ids" && row.radiance.path === path + ".exr",
+      "substituted isolation input");
+    const raw = await decodeFrame(root, row, width, height);
+    const input = { ...row.variant, frame: row.index, timeUs: row.timeUs, camera: row.camera,
+      ids: raw.ids, radiance: raw.linear, display: readBound(root, row.display), mobileControl: row.mobileControl };
+    if (record.id === "B10" && i === 0) {
+      input.overlays = { width, height };
+      for (const name of ["visible", "textHidden", "safeEdge"]) {
+        const key = name + "Png";
+        assert(row.overlays[key].path === path + "." + key + ".png", "substituted overlay");
+        const png = readBound(root, row.overlays[key]);
+        await decodeDisplay(png, width, height);
+        input.overlays[key] = png;
+        input.overlays[name] = await sharp(png).ensureAlpha().raw().toBuffer();
+      }
+    }
+    inputs.push(input);
+  }
+  const replay = await composeCapture(record, inputs, record.frame, width, height);
+  assert(hash(replay.display) === record.display.sha256 && record.controls[0].radiance.sha256 === record.radiance.sha256 &&
+    sample.ids.every((value, i) => value === replay.ids[i]) &&
+    JSON.stringify(record.isolation) === JSON.stringify(replay.isolation), "isolation replay mismatch");
+  if (record.id === "B05") assert(replay.isolation.heightErrorCm <= 1, "waterline exceeds 1 cm");
 }
 
 export function validateReference(reference, masks, graphHashes) {
@@ -273,6 +316,7 @@ export async function validateRun({ candidate, plan, records, loads, root, parti
           "stale fixture or asset manifest " + seq.id);
       }
     }
+    const water = [];
     for await (const r of records) {
       const seq = sequences.get(key(r));
       if (!seq || !manifest.arms.includes(r.arm)) {
@@ -300,6 +344,14 @@ export async function validateRun({ candidate, plan, records, loads, root, parti
         const ref = seq.reference.frames[r.frame];
         const reference = await decodeFrame(root, ref, w, h, true);
         const sample = await decodeFrame(root, r, w, h);
+        if (!partial || r.controls) {
+          await verifyControls(root, r, sample);
+          if (r.id === "B05") {
+            if (!next) water.length = 0;
+            water.push(r.isolation);
+            if (next === manifest.frames - 1) (await import("./fixtures/B05/fixture.mjs")).assertWaterSequence(water);
+          }
+        }
         const scene = sceneFor(r.id);
         const temporal = scoreTemporal(sample, reference, scene.masks.length, reset ? undefined : previous);
         previous = temporal.state;
