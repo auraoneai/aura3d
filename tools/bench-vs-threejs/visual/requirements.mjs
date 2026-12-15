@@ -69,8 +69,15 @@ function nonRows() {
     const owner = n < 342 ? "WP24" : n >= 1075 ? "WP19" : n >= 968 ? "WP24" : wp;
     obligations.push({id: owner + "/brief-L" + n, requirement:line.trim()});
   });
-  const prd = pinned("Aura3DPRD-6.1.md","2986191a26e05e077cfcd3eff591fe77f7fd8c87");
-  for (const [, id, body] of prd.matchAll(/^\| (F\d|B\d\d|W\d+)\b(.+)$/gm)) {
+  // Aura3DPRD-6.1.md gains dated implementation handoff sections above its frozen
+  // tables, so pin the F/B/W obligation rows themselves (frozen at 1e2b22128) rather
+  // than the whole document's blob.
+  const prdRows = [...readFileSync(resolve(root, "Aura3DPRD-6.1.md"), "utf8").matchAll(/^\| (F\d|B\d\d|W\d+)\b(.+)$/gm)];
+  if (createHash("sha256").update(prdRows.map(match => match[0]).join("\n")).digest("hex")
+    !== "b1ab66ef2ecd6f0dc392c21bd0ed3480c79d596d60393ac0b79ec585349cb444") {
+    throw new Error("frozen input differs: Aura3DPRD-6.1.md obligation rows");
+  }
+  for (const [, id, body] of prdRows) {
     obligations.push({id:(id.startsWith("F") ? "WP18/" : "WP24/") + id, requirement:body.trim()});
   }
   if (new Set(obligations.map(x => x.id)).size !== obligations.length) throw new Error("duplicate non-row mapping");
