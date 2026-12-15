@@ -16,6 +16,7 @@ import type { DeviceProbe } from "../contracts/device";
 import type { RenderDevice } from "../RenderDevice";
 import { createWebGL2GpuTimingBackend, type RendererGpuTimingBackend } from "../RendererTiming";
 import { webgl2DeviceHost } from "../webgl2/Counters";
+import { registeredFrameTimer } from "../webgpu/FrameTimestamps";
 import { FrameStats } from "./FrameStats";
 
 export interface ProbeEnvironment {
@@ -89,11 +90,13 @@ const gpuBackends = new WeakMap<RenderDevice, RendererGpuTimingBackend | null>()
 
 /**
  * One scoped timing backend per device (query queues live on the backend, so
- * it must be shared across frames). `null` for non-WebGL2 devices, devices
+ * it must be shared across frames). `null` for devices without a registered WebGPU timestamp backend or WebGL timers, devices
  * whose probe reports `timerQuery === false`, or when the host seam is absent
  * (the backend degrades to cpu-only rather than throwing).
  */
 export function gpuTimingBackendForDevice(device: RenderDevice): RendererGpuTimingBackend | null {
+  const timestamps = registeredFrameTimer(device);
+  if (timestamps) return timestamps;
   if (gpuBackends.has(device)) {
     return gpuBackends.get(device) ?? null;
   }

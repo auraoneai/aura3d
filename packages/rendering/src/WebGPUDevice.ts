@@ -1,3 +1,5 @@
+import { MATERIAL_NOISE_WGSL } from "./output/materialOutput";
+import { registerFrameTimer, retireFrameTimer } from "./webgpu/FrameTimestamps";
 import { WEBGPU_EXTENSION_ATLAS_WGSL, webgpuExtensionAtlasUniforms } from "./WebGPUExtensionAtlas";
 import { hasSsrGuides, isSsrTarget } from "./post/SsrMaterialGuides";
 import {
@@ -3242,6 +3244,7 @@ export class WebGPUDevice implements RenderDevice {
     private readonly managedCanvasLease?: ManagedWebGPUCanvasLease
   ) {
     this.resourceInterop = new WebGPUResourceInterop(device.queue, this.generation);
+    registerFrameTimer(this, device, this.generation);
     // GLSL-only custom post passes: start their generated-WGSL checks now and whenever readiness is asked for.
     const customPassDeviceAlive = (): boolean => !this.disposed && !this.contextLost;
     this.#stopCustomPassPreparer = registerCustomPassPreparer(() => { if (customPassDeviceAlive()) prepareTranslatedCustomPasses(device, registeredPostPasses(), customPassDeviceAlive); });
@@ -8690,6 +8693,7 @@ export class WebGPUDevice implements RenderDevice {
         }
         this.frameActive = false;
         this.disposed = true;
+        retireFrameTimer(this);
         this.temporalLossListeners.clear();
         for (const listener of streamingLossListeners) this.pendingStreamingLossListeners.add(listener);
         // A failed borrowed-device retirement is not a loss notification:
@@ -8801,6 +8805,7 @@ export class WebGPUDevice implements RenderDevice {
       this.nativeDestroyFailure = undefined;
       this.xrOutput = null;
       this.contextLost = true;
+      retireFrameTimer(this);
       notifyCustomPassDeviceChange();
       this.frameToken = null;
       if (this.disposed) {
@@ -8853,6 +8858,7 @@ export class WebGPUDevice implements RenderDevice {
       if (this.disposed) return;
       this.xrOutput = null;
       this.contextLost = true;
+      retireFrameTimer(this);
       notifyCustomPassDeviceChange();
       this.frameToken = null;
       const temporalLossListeners = [...this.temporalLossListeners];
