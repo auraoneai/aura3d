@@ -1,3 +1,6 @@
+import { affine, createTransformResolver, matrix, multiply, type ProjectionTransform } from "./projectionTransforms.js";
+export type { ProjectionTransform } from "./projectionTransforms.js";
+
 /** A top-left-origin rectangle in CSS pixels. */
 export interface SpatialDOMViewport {
   readonly x: number;
@@ -14,6 +17,8 @@ export interface SpatialDOMViewport {
 export interface SpatialDOMLabel {
   readonly id: string;
   readonly element: HTMLElement;
+  readonly parent?: ProjectionTransform;
+  /** Relative to parent when supplied, otherwise absolute world coordinates. */
   readonly worldMatrix: ArrayLike<number> | (() => ArrayLike<number>);
   /** Screen-aligned pixels, or an oriented world-space plane. Default `screen`. */
   readonly mode?: "screen" | "perspective";
@@ -35,6 +40,11 @@ export interface SpatialDOMView {
   readonly depthRange?: "minus-one-to-one" | "zero-to-one";
   /** Reverse the depth sort when the projection maps the near plane to larger NDC values. */
   readonly depthOrder?: "standard" | "reversed";
+  /** Sample normalized [0,1] scene depth at the anchor in surface CSS pixels,
+   * including viewport offsets. Return null for no occluder. */
+  readonly sampleDepth?: (x: number, y: number) => number | null;
+  /** Tolerance in normalized depth units, default 0.000001. */
+  readonly depthBias?: number;
 }
 
 export type SpatialDOMOcclusionTest = (
@@ -82,8 +92,8 @@ const OUTPUT_LAYERS = new WeakSet<HTMLElement>();
  * owned by the caller), then render once per view/frame. The overlay itself
  * clips to the supplied viewport. Its labels preserve their DOM semantics;
  * off-frustum, occluded and explicitly hidden labels leave the accessibility
- * tree. No GPU depth buffer is sampled: the optional callback tests the world
- * anchor only, and does not imply per-pixel occlusion of a label. Frustum
+ * tree. The optional scene depth sampler and world test both operate
+ * at the anchor. Neither performs per-pixel clipping of a label. Frustum
  * visibility is also determined from the anchor; viewport overflow clips the
  * element rectangle but geometry and near/far planes do not clip it per pixel.
  * Perspective planes that collapse or face exactly edge-on are hidden.
@@ -134,6 +144,9 @@ export class SpatialDOMRenderer {
     const depthOrder = view.depthOrder ?? "standard";
     if (depthOrder !== "standard" && depthOrder !== "reversed") throw new RangeError("Unknown spatial DOM depth order.");
 
+    const bias = view.depthBias ?? 1e-6;
+    if (!Number.isFinite(bias) || bias < 0) throw new RangeError("Invalid spatial DOM depth bias.");
+    const resolve = createTransformResolver();
     const elementsById = new Map<string, HTMLElement>();
     const elements = new Set<HTMLElement>();
     const prepared = labels.map((label): PreparedLabel => {
@@ -147,14 +160,23 @@ export class SpatialDOMRenderer {
       if (label.mode !== undefined && label.mode !== "screen" && label.mode !== "perspective") throw new RangeError("Unknown spatial DOM label mode.");
       if (label.renderOrder !== undefined && !Number.isFinite(label.renderOrder)) throw new RangeError("Label renderOrder must be finite.");
       const scale = positive(label.worldUnitsPerPixel ?? 0.01, "worldUnitsPerPixel");
-      const world = matrix(typeof label.worldMatrix === "function" ? label.worldMatrix() : label.worldMatrix, "worldMatrix");
-      if (world[3] !== 0 || world[7] !== 0 || world[11] !== 0 || world[15] !== 1) throw new RangeError("A label worldMatrix must be affine.");
+      const parent = label.parent && resolve(label.parent);
+      const local = affine(typeof label.worldMatrix === "function" ? label.worldMatrix() : label.worldMatrix, "worldMatrix");
+      const world = parent ? multiply(parent.matrix, local) : local;
       const combined = multiply(projection, world);
       if (!combined.every(Number.isFinite)) throw new RangeError("Spatial label transformation overflowed.");
       const x = combined[12], y = combined[13], z = combined[14], w = combined[15];
       const inFrustum = w > 0 && Math.abs(x) <= w && Math.abs(y) <= w && z <= w && z >= (depthRange === "zero-to-one" ? 0 : -w);
-      let shown = label.visible !== false && inFrustum && !(this.occlusionTest?.(label, [world[12], world[13], world[14]]) ?? false);
+      let shown = parent?.visible !== false && label.visible !== false && inFrustum && !(this.occlusionTest?.(label, [world[12], world[13], world[14]]) ?? false);
       const depth = w > 0 ? z / w : Number.POSITIVE_INFINITY;
+      if (shown && view.sampleDepth) {
+        const sample = view.sampleDepth(viewport.x + (x / w + 1) * viewport.width / 2, viewport.y + (1 - y / w) * viewport.height / 2);
+        if (sample !== null) {
+          if (!Number.isFinite(sample) || sample < 0 || sample > 1) throw new RangeError("Scene depth must be in [0,1].");
+          const anchor = depthRange === "zero-to-one" ? depth : (depth + 1) / 2;
+          shown = depthOrder === "reversed" ? anchor + bias >= sample : anchor <= sample + bias;
+        }
+      }
       let transform = "none";
       if (shown && label.mode === "perspective") {
         const perspective = perspectiveTransform(combined, viewport.width, viewport.height, scale);
@@ -198,7 +220,7 @@ export class SpatialDOMRenderer {
       style.transformOrigin = "0 0";
       style.transform = transform;
       style.zIndex = String(index + 1);
-      style.pointerEvents = label.interactive === true ? "auto" : "none";
+      style.pointerEvents = shown && label.interactive === true ? "auto" : "none";
       style.display = shown ? current.styles.get("display")![0] : "none";
       setAttribute(label.element, "aria-hidden", shown ? current.ariaHidden : "true");
       setAttribute(label.element, "aria-label", label.ariaLabel ?? current.ariaLabel);
@@ -271,19 +293,6 @@ function validateViewport(viewport: SpatialDOMViewport, width: number, height: n
   if (![viewport.x, viewport.y, viewport.width, viewport.height].every(Number.isFinite) || viewport.x < 0 || viewport.y < 0 || viewport.width <= 0 || viewport.height <= 0 || viewport.x + viewport.width > width || viewport.y + viewport.height > height) {
     throw new RangeError("Spatial DOM viewport must fit within the renderer size.");
   }
-}
-
-function matrix(value: ArrayLike<number>, name: string): number[] {
-  if (value.length !== 16) throw new RangeError(`${name} must contain 16 column-major values.`);
-  const result = Array.from(value);
-  if (!result.every(Number.isFinite)) throw new RangeError(`${name} must contain finite values.`);
-  return result;
-}
-
-function multiply(a: readonly number[], b: readonly number[]): number[] {
-  const result = new Array<number>(16).fill(0);
-  for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) for (let k = 0; k < 4; k++) result[c * 4 + r] += a[k * 4 + r] * b[c * 4 + k];
-  return result;
 }
 
 function perspectiveTransform(clip: readonly number[], width: number, height: number, scale: number): string | null {

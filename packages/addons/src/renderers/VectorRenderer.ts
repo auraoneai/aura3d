@@ -1,3 +1,6 @@
+import { createTransformResolver, matrix, multiply, type ProjectionTransform } from "./projectionTransforms.js";
+export type { ProjectionTransform } from "./projectionTransforms.js";
+
 /** Flat vector styles; lighting, textures and shader effects are not reproduced. */
 export interface VectorStyle {
   readonly fill?: string;
@@ -17,6 +20,7 @@ interface VectorPositionBuffer {
 
 /** Structurally compatible with Aura3D Geometry's readable CPU buffers. */
 export interface VectorGeometry {
+  readonly morphTargets?: readonly { readonly positions: Float32Array | readonly number[] }[];
   readonly vertexBuffer: VectorPositionBuffer;
   getAttributeBuffer?(semantic: "position"): VectorPositionBuffer;
   readonly indexBuffer?: { readonly data: ArrayLike<number> } | null;
@@ -24,7 +28,14 @@ export interface VectorGeometry {
   readonly drawRange?: { readonly start: number; readonly count: number };
 }
 
+/** Aura3D morph targets contain position deltas relative to the base vertex. */
+export interface VectorMorphTarget {
+  readonly positions?: readonly (readonly [number, number, number])[];
+}
+
 export interface VectorRenderItem {
+  /** Parent of the local modelMatrix. An explicit MVP already includes this transform. */
+  readonly parent?: ProjectionTransform;
   readonly geometry: VectorGeometry;
   /** Passed through to `resolveStyle`; GPU material behavior is not inferred. */
   readonly material?: unknown;
@@ -39,8 +50,8 @@ export interface VectorRenderItem {
   /** Per-item fields override the defaults returned by `resolveStyle`. */
   readonly style?: VectorStyle;
   readonly skinning?: unknown;
-  readonly morphTargets?: unknown;
-  readonly morphWeights?: unknown;
+  readonly morphTargets?: readonly VectorMorphTarget[];
+  readonly morphWeights?: readonly number[];
   readonly instanceTransforms?: unknown;
 }
 
@@ -72,18 +83,36 @@ export interface VectorRendererOptions {
 }
 
 type ClipPoint = readonly [number, number, number, number];
-interface VectorPrimitive { readonly order: number; readonly depth: number; readonly sequence: number; readonly markup: string }
+/** Clipped screen coordinates in CSS pixels and NDC depth. A triangle can
+ * become a polygon with more than three vertices after clipping. */
+export interface VectorPrimitive {
+  readonly topology: VectorGeometry["topology"];
+  readonly vertices: readonly (readonly [number, number, number])[];
+  readonly order: number;
+  readonly depth: number;
+  readonly sequence: number;
+  readonly itemIndex: number;
+  readonly style: VectorStyle;
+}
+
+export interface VectorProjection {
+  readonly width: number;
+  readonly height: number;
+  readonly viewport: VectorViewport;
+  readonly primitives: readonly VectorPrimitive[];
+}
 const IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1] as const;
 const CLIP_EPSILON = 1e-10;
 
 /**
- * Produce a standalone SVG from CPU-readable, static Aura3D render geometry.
+ * Produce a standalone SVG from CPU-readable Aura3D render geometry.
  * Triangles, lines and points are clipped in homogeneous space before the
  * perspective divide. `renderOrder` then far-to-near painter ordering is used;
  * intersecting polygons cannot be depth-tested per pixel. Vector styles are
  * flat and explicit; textures, lighting, shadows and post effects are not
- * exported. Skinned, morphed and instanced draws throw instead of silently
- * exporting an undeformed or partial scene. The renderer owns no geometry.
+ * exported. Position morph deltas are applied before geometry, model and parent
+ * transforms. For skinned meshes supply CPU-baked positions. For instances
+ * supply a separate item with a composed model matrix per instance. The renderer owns no geometry.
  */
 export class VectorRenderer {
   private width: number;
@@ -112,9 +141,15 @@ export class VectorRenderer {
   }
 
   render(items: readonly VectorRenderItem[], view: VectorView): string {
+    return this.renderProjected(this.project(items, view));
+  }
+
+  /** Snapshot a frame for independent SVG, hit testing or other vector consumers. */
+  project(items: readonly VectorRenderItem[], view: VectorView): VectorProjection {
     this.assertAlive();
     const viewMatrix = matrix(view.viewProjectionMatrix, "viewProjectionMatrix");
-    const viewport = view.viewport ?? { x: 0, y: 0, width: this.width, height: this.height };
+    const { width, height } = this;
+    const viewport = view.viewport ? { ...view.viewport } : { x: 0, y: 0, width, height };
     validateViewport(viewport, this.width, this.height);
     const depthRange = view.depthRange ?? "minus-one-to-one";
     if (depthRange !== "minus-one-to-one" && depthRange !== "zero-to-one") throw new RangeError("Unknown vector depth range.");
@@ -125,9 +160,12 @@ export class VectorRenderer {
     let submitted = 0;
     let sequence = 0;
 
-    for (const item of items) {
-      if (item.skinning !== undefined || item.morphTargets !== undefined || item.morphWeights !== undefined || item.instanceTransforms !== undefined) {
-        throw new Error("VectorRenderer requires static, non-instanced geometry; bake skinning, morphs and instances first.");
+    const resolve = createTransformResolver();
+    for (const [itemIndex, item] of items.entries()) {
+      const parent = item.parent && resolve(item.parent);
+      if (parent?.visible === false) continue;
+      if (item.skinning !== undefined || item.instanceTransforms !== undefined) {
+        throw new Error("VectorRenderer requires static, non-instanced geometry; bake skinning and instances first.");
       }
       const order = item.renderOrder ?? 0;
       if (!Number.isFinite(order)) throw new RangeError("Vector renderOrder must be finite.");
@@ -136,6 +174,17 @@ export class VectorRenderer {
       if (!step) throw new Error(`Unsupported vector topology: ${String(topology)}`);
       const buffer = item.geometry.vertexBuffer;
       if (!Number.isSafeInteger(buffer.vertexCount) || buffer.vertexCount < 0) throw new RangeError("Geometry vertexCount must be a non-negative safe integer.");
+      const targets = item.morphTargets;
+      const packed = item.geometry.morphTargets;
+      const weights = item.morphWeights ?? [];
+      const targetCount = targets?.length ?? packed?.length ?? 0;
+      if ((targets || item.morphWeights) && (targetCount !== weights.length || !weights.every(Number.isFinite))) {
+        throw new RangeError("Vector morph targets require matching finite weights.");
+      }
+      for (let i = 0; i < weights.length; i++) {
+        const deltas = targets ? targets[i].positions : packed![i].positions;
+        if (deltas && deltas.length !== buffer.vertexCount * (targets ? 1 : 3)) throw new RangeError("Vector morph position count must match vertex count.");
+      }
       const positions = item.geometry.getAttributeBuffer?.("position") ?? buffer;
       const indices = item.geometry.indexBuffer?.data;
       const count = indices?.length ?? buffer.vertexCount;
@@ -150,11 +199,10 @@ export class VectorRenderer {
       if (submitted > this.maxPrimitives) throw new RangeError(`VectorRenderer exceeds its ${this.maxPrimitives} primitive budget.`);
       const model = item.modelViewProjectionMatrix
         ? matrix(item.modelViewProjectionMatrix, "modelViewProjectionMatrix")
-        : multiply(viewMatrix, matrix(item.modelMatrix ?? IDENTITY, "modelMatrix"));
+        : multiply(parent ? multiply(viewMatrix, parent.matrix) : viewMatrix, matrix(item.modelMatrix ?? IDENTITY, "modelMatrix"));
       const transform = multiply(model, matrix(item.geometryMatrix ?? IDENTITY, "geometryMatrix"));
       if (!transform.every(Number.isFinite)) throw new RangeError("Vector transformation overflowed.");
       const style = validateStyle({ ...this.resolveStyle?.(item), ...item.style });
-      const attributes = styleAttributes(style, topology);
 
       const pointAt = (streamIndex: number): ClipPoint => {
         const vertexIndex = indices ? indices[streamIndex] : streamIndex;
@@ -163,7 +211,19 @@ export class VectorRenderer {
           ? positions.getDecodedAttribute(vertexIndex, "position")
           : positions.getAttribute(vertexIndex, "position");
         if (position.length < 3 || ![position[0], position[1], position[2]].every(Number.isFinite)) throw new RangeError("Vector positions must contain three finite numbers.");
-        return transformPoint(transform, position);
+        if (!weights.length) return transformPoint(transform, position);
+        const morphed = position.slice(0, 3);
+        for (let i = 0; i < weights.length; i++) {
+          if (targets && !targets[i].positions) continue;
+          const delta = targets ? targets[i].positions![vertexIndex] : packed![i].positions;
+          const offset = targets ? 0 : vertexIndex * 3;
+          for (let axis = 0; axis < 3; axis++) {
+            const value = delta?.[offset + axis];
+            if (!Number.isFinite(value)) throw new RangeError("Invalid vector morph position delta.");
+            morphed[axis] += value * weights[i];
+          }
+        }
+        return transformPoint(transform, morphed);
       };
 
       for (let index = start; index + step <= end; index += step) {
@@ -173,17 +233,54 @@ export class VectorRenderer {
           : topology === "lines" ? clipLine(points[0], points[1], planes)
           : planes.every((plane) => clipDistance(plane, points[0]) >= 0) ? points : [];
         if (clipped.length < step) continue;
-        const projected = clipped.map((point) => project(point, viewport));
-        const depth = clipped.reduce((sum, point) => sum + point[2] / point[3], 0) / clipped.length;
-        const markup = topology === "points"
-          ? `<circle cx="${number(projected[0][0])}" cy="${number(projected[0][1])}" r="${number((style.pointSize ?? 4) / 2)}" ${attributes}/>`
-          : `<${topology === "triangles" ? "polygon" : "polyline"} points="${projected.map(([x, y]) => `${number(x)},${number(y)}`).join(" ")}" ${attributes}/>`;
-        primitives.push({ order, depth, sequence: sequence++, markup });
+        const vertices = clipped.map((point) => project(point, viewport));
+        const depth = vertices.reduce((sum, vertex) => sum + vertex[2], 0) / vertices.length;
+        primitives.push({ topology, vertices, style, itemIndex, order, depth, sequence: sequence++ });
       }
     }
     primitives.sort((a, b) => a.order - b.order || (depthOrder === "reversed" ? a.depth - b.depth : b.depth - a.depth) || a.sequence - b.sequence);
+    return { width, height, viewport, primitives };
+  }
+
+  /** Serialize an existing snapshot without reading the source geometry again. */
+  renderProjected(frame: VectorProjection): string {
+    this.assertAlive();
+    const { width, height, viewport, primitives } = frame;
     const bg = this.background === undefined ? "" : `<rect width="100%" height="100%" fill="${escapeAttribute(this.background)}"/>`;
-    return `<svg xmlns="http://www.w3.org/2000/svg" width="${number(this.width)}" height="${number(this.height)}" viewBox="0 0 ${number(this.width)} ${number(this.height)}">${bg}<svg x="${number(viewport.x)}" y="${number(viewport.y)}" width="${number(viewport.width)}" height="${number(viewport.height)}" viewBox="${number(viewport.x)} ${number(viewport.y)} ${number(viewport.width)} ${number(viewport.height)}" overflow="hidden">${primitives.map((primitive) => primitive.markup).join("")}</svg></svg>`;
+    const shapes = primitives.map((primitive) => {
+      const { tag, attributes } = shape(primitive);
+      const fields = Object.entries(attributes).map(([key, value]) => `${key}="${escapeAttribute(value)}"`);
+      return `<${tag} ${fields.join(" ")}/>`;
+    });
+    return `<svg xmlns="http://www.w3.org/2000/svg" width="${number(width)}" height="${number(height)}" viewBox="0 0 ${number(width)} ${number(height)}">${bg}<svg x="${number(viewport.x)}" y="${number(viewport.y)}" width="${number(viewport.width)}" height="${number(viewport.height)}" viewBox="${viewBox(viewport)}" overflow="hidden">${shapes.join("")}</svg></svg>`;
+  }
+
+  /** Replace a dedicated caller-owned SVG's content. The surface itself and
+   * its event listeners survive updates. Build off-tree before publishing. */
+  updateSurface(surface: SVGSVGElement, frame: VectorProjection): void {
+    this.assertAlive();
+    const { width, height, viewport } = frame;
+    const node = (tag: string, attributes: Record<string, string>) => {
+      const element = surface.ownerDocument.createElementNS("http://www.w3.org/2000/svg", tag);
+      for (const [key, value] of Object.entries(attributes)) {
+        validateXML(value);
+        element.setAttribute(key, value);
+      }
+      return element;
+    };
+    const layer = node("svg", {
+      x: number(viewport.x), y: number(viewport.y), width: number(viewport.width), height: number(viewport.height),
+      viewBox: viewBox(viewport), overflow: "hidden"
+    });
+    for (const primitive of frame.primitives) {
+      const { tag, attributes } = shape(primitive);
+      layer.appendChild(node(tag, attributes));
+    }
+    const children = this.background === undefined ? [layer] : [node("rect", { width: "100%", height: "100%", fill: this.background }), layer];
+    surface.setAttribute("width", number(width));
+    surface.setAttribute("height", number(height));
+    surface.setAttribute("viewBox", `0 0 ${number(width)} ${number(height)}`);
+    surface.replaceChildren(...children);
   }
 
   dispose(): void { this.disposed = true; }
@@ -206,19 +303,6 @@ function drawWindow(range: VectorGeometry["drawRange"], available: number): { st
   // Avoid adding two safe integers whose sum is no longer exactly representable.
   const start = Math.min(available, range.start);
   return { start, end: start + Math.min(range.count, available - start) };
-}
-
-function matrix(value: ArrayLike<number>, name: string): number[] {
-  if (value.length !== 16) throw new RangeError(`${name} must contain 16 column-major values.`);
-  const result = Array.from(value);
-  if (!result.every(Number.isFinite)) throw new RangeError(`${name} must contain finite values.`);
-  return result;
-}
-
-function multiply(a: readonly number[], b: readonly number[]): number[] {
-  const result = new Array<number>(16).fill(0);
-  for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) for (let k = 0; k < 4; k++) result[c * 4 + r] += a[k * 4 + r] * b[c * 4 + k];
-  return result;
 }
 
 function transformPoint(m: readonly number[], p: readonly number[]): ClipPoint {
@@ -282,8 +366,8 @@ function clipLine(first: ClipPoint, second: ClipPoint, planes: readonly ClipPlan
   return [a, b];
 }
 
-function project(point: ClipPoint, view: VectorViewport): readonly [number, number] {
-  return [view.x + (point[0] / point[3] * 0.5 + 0.5) * view.width, view.y + (0.5 - point[1] / point[3] * 0.5) * view.height];
+function project(point: ClipPoint, view: VectorViewport): readonly [number, number, number] {
+  return [view.x + (point[0] / point[3] * 0.5 + 0.5) * view.width, view.y + (0.5 - point[1] / point[3] * 0.5) * view.height, point[2] / point[3]];
 }
 
 function validateStyle(style: VectorStyle): VectorStyle {
@@ -295,13 +379,26 @@ function validateStyle(style: VectorStyle): VectorStyle {
   return style;
 }
 
-function styleAttributes(style: VectorStyle, topology: VectorGeometry["topology"]): string {
-  const fill = style.fill ?? (topology === "lines" ? "none" : "#fff");
-  const stroke = style.stroke ?? (topology === "lines" ? "#fff" : "none");
-  return `fill="${escapeAttribute(fill)}" stroke="${escapeAttribute(stroke)}" stroke-width="${number(style.strokeWidth ?? 1)}" opacity="${number(style.opacity ?? 1)}" stroke-linecap="${style.lineCap ?? "butt"}" stroke-linejoin="${style.lineJoin ?? "miter"}"`;
+function viewBox(viewport: VectorViewport): string {
+  return [viewport.x, viewport.y, viewport.width, viewport.height].map(number).join(" ");
 }
 
-function escapeAttribute(value: string): string {
+function shape({ topology, vertices, style }: VectorPrimitive): { tag: string; attributes: Record<string, string> } {
+  validateStyle(style);
+  const tag = topology === "points" ? "circle" : topology === "triangles" ? "polygon" : "polyline";
+  const coordinates: Record<string, string> = topology === "points"
+    ? { cx: number(vertices[0][0]), cy: number(vertices[0][1]), r: number((style.pointSize ?? 4) / 2) }
+    : { points: vertices.map(([x, y]) => `${number(x)},${number(y)}`).join(" ") };
+  return { tag, attributes: {
+    ...coordinates,
+    fill: style.fill ?? (topology === "lines" ? "none" : "#fff"),
+    stroke: style.stroke ?? (topology === "lines" ? "#fff" : "none"),
+    "stroke-width": number(style.strokeWidth ?? 1), opacity: number(style.opacity ?? 1),
+    "stroke-linecap": style.lineCap ?? "butt", "stroke-linejoin": style.lineJoin ?? "miter"
+  } };
+}
+
+function validateXML(value: string): void {
   // XML cannot represent NUL, most controls or unpaired UTF-16 surrogates,
   // even as character references. Reject them instead of returning a broken SVG.
   for (const character of value) {
@@ -310,6 +407,10 @@ function escapeAttribute(value: string): string {
       throw new RangeError("Vector SVG attributes must contain valid XML characters.");
     }
   }
+}
+
+function escapeAttribute(value: string): string {
+  validateXML(value);
   return value.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
 
