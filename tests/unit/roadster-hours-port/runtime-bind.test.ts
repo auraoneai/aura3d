@@ -1,3 +1,4 @@
+import { SALTWIND_IDOL_ASSETS } from "../../../apps/showcase-roadster-hours-port/src/idol-assets";
 import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createRun, defaultCareer, stepRun, SIM_STEP } from "../../../examples/roadster-hours-port/sim";
@@ -33,10 +34,9 @@ describe("Saltwind Highway runtime binds and runs on every route", () => {
   afterEach(() => { vi.restoreAllMocks(); });
   it("binds each route and steps autopilot frames without throwing; the camera pose stays finite", async () => {
     const driver = readFileSync("apps/showcase-roadster-hours-port/assets/idol/swDriver.glb");
-    vi.spyOn(globalThis, "fetch").mockImplementation(async url => {
-      expect(String(url)).toContain("swDriver");
-      return new Response(new Uint8Array(driver));
-    });
+    const warnings = vi.spyOn(console, "warn");
+    const fetchDriver = vi.spyOn(globalThis, "fetch").mockImplementation(async () =>
+      new Response(new Uint8Array(driver)));
     for (const li of LEVELS.keys()) {
       const world = buildWorld(li, "gu47");
       const { app, required, poses } = fakeApp();
@@ -55,6 +55,9 @@ describe("Saltwind Highway runtime binds and runs on every route", () => {
       for (const p of poses) for (const v of [...p.position, ...p.up]) expect(Number.isFinite(v)).toBe(true);
       if (world.level.hazards.some((h) => h.type === "vent")) expect([...required].some((id) => id.startsWith("hazard-vent-"))).toBe(true);
     }
+    // The rig is cached by URL across all routes. Bind catches load errors, so check here.
+    expect(fetchDriver.mock.calls.map(([url]) => String(url))).toEqual([SALTWIND_IDOL_ASSETS.swDriver.url]);
+    expect(warnings).not.toHaveBeenCalledWith("[saltwind] driver skeleton", expect.anything());
   });
 });
 
