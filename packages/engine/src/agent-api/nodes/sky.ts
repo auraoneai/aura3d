@@ -2,17 +2,16 @@
 // PRD-07 P3-T4 (§6.5): adds the real `sky` node builders (preetham/gradient/
 // hdri) and rewrites `sky.dayNight` to additionally emit one `sky` node
 // (spec from `createDayNightSky`), while the legacy sphere primitives are
-// emitted unchanged — each tagged `runtime.id = "prd07.legacySky.<n>"` so the
+// emitted — each tagged `runtime.id = "prd07.legacySky.<n>"` so the
 // effect system can hide them via their runtime handles when A3D_QR_VFX_SKY
-// is on. Flag-off frames are byte-identical (the `sky` node draws nothing
-// without the flag, and the primitives render exactly as before).
+// is on. The legacy discs and key use the same solar angles as the sky pass.
 // `AuraSkyNode` isn't yet in the `AuraSceneNode` union (prd15-owned
 // index.ts — CCR-07-2); builders cast like the §6.2.9–11 effect builders.
 
 import type { AuraSceneNode } from "./types.js";
 import { AuraNodeBuilder } from "./builder.js";
 import { primitives } from "./primitives.js";
-import { createDayNightSky, type DayNightSkyOptions } from "@aura3d/rendering";
+import { createDayNightSky, sunDirection, type DayNightSkyOptions } from "@aura3d/rendering";
 import type { AuraSkyCloudsOptions, AuraSkyNode, AuraSkySpec, AuraSkyStarsOptions, AuraSkySunSpec } from "../../contracts/atmosphere";
 import { lights } from "./lights.js";
 import { material } from "./material.js";
@@ -197,15 +196,21 @@ export const sky = {
   hdri: skyHdri,
 
   /**
-   * Time-of-day sky: with `A3D_QR_VFX_SKY` off, emits exactly the legacy
-   * sphere sun/moon/stars/clouds + background colour (bit-identical); with
+   * Time-of-day sky: with `A3D_QR_VFX_SKY` off, emits the legacy
+   * sphere sun/moon/stars/clouds + background colour; with
    * the flag on those same primitives are runtime-tagged `prd07.legacySky.*`
    * and hidden by the effect system, and the extra `sky` node draws the real
    * sky (model = `options.model`, default "preetham"; sun/moon directions
    * from `createDayNightSky` — the E31 keyframes keep only colour
    * temperature). Return shape preserved, plus `sky`.
    */
-  dayNight: (options: DayNightSkyOptions & { readonly starLimit?: number; readonly cloudLimit?: number; readonly model?: "preetham" | "gradient" } = {}): {
+  dayNight: (options: DayNightSkyOptions & {
+    /** Set false to supply a separate key. Shadow overrides apply during daylight only. */
+    readonly keyLight?: false | Pick<NonNullable<Parameters<typeof lights.sun>[0]>, "shadow" | "color" | "intensity">;
+    readonly starLimit?: number;
+    readonly cloudLimit?: number;
+    readonly model?: "preetham" | "gradient";
+  } = {}): {
     readonly nodes: readonly AuraSceneNode[];
     readonly background: string;
     readonly dayFactor: number;
@@ -214,18 +219,24 @@ export const sky = {
   } => {
     const state = createDayNightSky(options);
     const nodes: AuraSceneNode[] = [];
-    const sunUp = state.sun.elevationRadians > -0.05;
+    const sunUp = state.sun.elevationRadians > 0;
+    const solar = sunSpec(state.sun);
+    const lunar = { elevationDeg: deg(state.moon.elevationRadians), azimuthDeg: deg(state.moon.azimuthRadians) };
+    const discPosition = (spec: typeof lunar): [number, number, number] => {
+      const [x, y, z] = sunDirection(spec);
+      return [8 * x, 8 * y, 8 * z];
+    };
     const moonUp = state.moon.elevationRadians > -0.05;
     let legacyIndex = 0;
     const tag = <T extends AuraSceneNode>(builder: AuraNodeBuilder<T>): AuraSceneNode =>
       builder.runtime({ id: `prd07.legacySky.${legacyIndex++}`, tags: ["prd07.legacySky"] }).toJSON() as AuraSceneNode;
     if (sunUp) {
       nodes.push(tag(primitives.sphere({ name: "d3 sun disc", material: material.emissive({ color: state.sun.color, emissive: state.sun.color, emissiveIntensity: 2.2, roughness: 0.8 }) })
-        .position(-6 * Math.cos(state.sun.azimuthRadians), 1 + 5 * Math.sin(state.sun.azimuthRadians), -7).scale(0.85)));
+        .position(...discPosition(solar)).scale(0.85)));
     }
     if (moonUp) {
       nodes.push(tag(primitives.sphere({ name: "d3 moon disc", material: material.emissive({ color: state.moon.color, emissive: state.moon.color, emissiveIntensity: 1.4, roughness: 0.8 }) })
-        .position(-6 * Math.cos(state.moon.azimuthRadians), 1 + 5 * Math.sin(state.moon.azimuthRadians), -7).scale(0.6)));
+        .position(...discPosition(lunar)).scale(0.6)));
     }
     const starLimit = Math.max(0, Math.min(120, options.starLimit ?? 48));
     const visibleStars = state.stars.filter((star) => star.brightness > 0.05 && star.y > 0).slice(0, starLimit);
@@ -248,24 +259,28 @@ export const sky = {
           zenith: state.zenithColor,
           horizon: state.horizonColor,
           ground: "#2a2d33",
-          sun: sunSpec(state.sun),
+          sun: solar,
           stars: { density: Math.min(1, visibleStars.length / 240), intensity: 1 },
           moon: { elevationDeg: deg(state.moon.elevationRadians), azimuthDeg: deg(state.moon.azimuthRadians), phase: state.moon.phase, color: state.moon.color, intensity: state.moon.intensity }
         }
       : {
           model: "preetham",
-          sun: sunSpec(state.sun),
+          sun: solar,
           groundColor: state.horizonColor,
           stars: { density: Math.min(1, visibleStars.length / 240), intensity: 1 },
           clouds: { coverage: state.averageCloudCoverage },
           moon: { elevationDeg: deg(state.moon.elevationRadians), azimuthDeg: deg(state.moon.azimuthRadians), phase: state.moon.phase, color: state.moon.color, intensity: state.moon.intensity }
         };
     nodes.push(skyNode("sky", skySpec, { captureEnvironment: true, affectsFog: true }).toJSON());
-    nodes.push(lights.directional({
+    // A custom scene key can suppress this one. The moon never inherits a solar shadow map.
+    if (options.keyLight !== false) nodes.push(lights.sun({
       name: sunUp ? "d3 sun key light" : "d3 moon key light",
-      position: sunUp ? [-4, 5, 2] : [3, 4, -1],
+      elevationDeg: sunUp ? solar.elevationDeg : lunar.elevationDeg,
+      azimuthDeg: sunUp ? solar.azimuthDeg : lunar.azimuthDeg,
       color: sunUp ? state.sun.color : state.moon.color,
-      intensity: sunUp ? 0.6 + state.dayFactor * 1.2 : 0.35
+      intensity: sunUp ? 0.6 + state.dayFactor * 1.2 : 0.35,
+      ...options.keyLight,
+      shadow: sunUp ? options.keyLight?.shadow : false
     }).toJSON());
     return { nodes, background: state.dayFactor > 0.5 ? state.horizonColor : state.nightFactor > 0.6 ? "#020617" : state.horizonColor, dayFactor: state.dayFactor, visibleStarCount: visibleStars.length, sky: skySpec };
   }

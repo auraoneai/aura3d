@@ -112,6 +112,8 @@ export function createProductionRuntimeEnvironment(
       "hdri": "studio",
       // PRD-02 version-2 kinds with the flag OFF degrade to the closest legacy
       // preset (additive keys; previously they could not appear).
+      "color": "studio",
+      "debug": "studio",
       "preset": "studio",
       "neutral": "studio",
       "capture": "studio",
@@ -465,6 +467,9 @@ export function explicitEnvironmentResolution(
   const rotation = node.rotation ?? 0;
   const base = { kind: "explicit" as const, intensity, diffuseIntensity, specularIntensity, rotation, ambient, ...(diffuseYield ? { diffuseYield: true } : {}) };
   switch (node.environment) {
+    case "color":
+      if (!node.radiance) throw new RangeError("Missing linear environment color");
+      return { ...base, probe: { radiance: node.radiance }, background: resolveBackgroundOption(node, true) };
     case "debug":
       return { ...base, probe: {debug: true}, background: resolveBackgroundOption(node, true) };
     case "none":
@@ -803,7 +808,7 @@ import { environmentProbeFactorySlot, isEnvironmentProbeFactoryPending, type Aur
 // don't re-export RenderDevice (lane-15/-01 files); same pattern as
 // FlagshipFoundation's rendering/src deep imports.
 import type { RenderDevice } from "@aura3d/rendering";
-import { EnvironmentCache, defaultProbeLoader, hdriProbeFaceSize } from "@aura3d/rendering";
+import { buildColorProbe, EnvironmentCache, defaultProbeLoader, hdriProbeFaceSize } from "@aura3d/rendering";
 import { Texture } from "@aura3d/rendering";
 import { fetchBytes as fetchAssetBytes, LoadContext, mergeAssetRequestOptions, requestIdentityDetails, type AssetRequestOptions } from "@aura3d/assets/browser";
 import { decodeProductionEnvironmentImage, productionEnvironmentRequest } from "./primitives.js";
@@ -961,6 +966,11 @@ export function bindPrd02EnvironmentProbe(
   // §6.5 `pmrem=cpu`: the CPU prefilter is the lane's sole impl today — the
   // mode is echoed so the capture report can label it (toggle-delta reads it).
   const pmremMode: "cpu" | "auto" = readLightingKillSwitches().pmrem === "cpu" ? "cpu" : "auto";
+  if (typeof request === "object" && "radiance" in request) {
+    const probe = buildColorProbe(request.radiance);
+    recordEnvironmentProbeOutcome(options.device, outcomeKey, "ready");
+    return { probe, pending: null, resolution, pmremMode, ownsProbe: true };
+  }
   if (request === "neutral") {
     // T0-25: `cache.neutral` is now the analytic constant floor (no main-thread
     // GGX prefilter); the baked `neutral` preset upgrades it through

@@ -2,6 +2,7 @@
 
 import type { AuraColor, AuraLightNode, AuraVec3 } from "./types.js";
 import type { AuraDirectionalShadowOptions, AuraLocalShadowOptions, AuraPhotometricProfile, AuraProjectedLightImage } from "../../contracts/lighting.js";
+import { sunDirection } from "@aura3d/rendering";
 import { AuraNodeBuilder } from "./builder.js";
 import { distance } from "../SpatialAnchoring.js";
 import { createLensFlareNode } from "./lensFlare.js";
@@ -60,6 +61,29 @@ function validateTwoSided(value: boolean | undefined): void {
 }
 
 export const lights = {
+  /** Solar key. An authored position overrides the sky angles. Explicit shadow settings override the camera-fit defaults. */
+  sun: (options: {
+    readonly name?: string; readonly position?: AuraVec3; readonly target?: AuraVec3;
+    readonly elevationDeg?: number; readonly azimuthDeg?: number;
+    readonly color?: AuraColor; readonly intensity?: number;
+    readonly shadow?: boolean | AuraDirectionalShadowOptions; readonly castShadow?: boolean;
+  } = {}): AuraNodeBuilder<AuraLightNode> => {
+    const { elevationDeg = 45, azimuthDeg = 0, target = [0, 0, 0], shadow, castShadow, ...rest } = options;
+    if (!rest.position && (!Number.isFinite(elevationDeg) || !Number.isFinite(azimuthDeg))) {
+      throw new RangeError("Solar angles must be finite");
+    }
+    const direction = sunDirection({ elevationDeg, azimuthDeg });
+    const position: AuraVec3 = rest.position ?? [target[0] + direction[0], target[1] + direction[1], target[2] + direction[2]];
+    if (!position.every(Number.isFinite) || !target.every(Number.isFinite) || position.every((v, i) => v === target[i])) {
+      throw new RangeError("Sun position and target must be distinct finite points");
+    }
+    const enabled = shadow ?? castShadow ?? true;
+    return lights.directional({
+      ...rest, position, target,
+      shadow: enabled === false || position[1] <= target[1] ? false
+        : { cascades: 2, blend: 0.1, ...(typeof enabled === "object" ? enabled : {}) }
+    });
+  },
   /**
    * threejs-parity AD-15 (P2): three's `Lensflare` — additive flare sprites
    * placed along the line from `position`/`light` through the screen centre.

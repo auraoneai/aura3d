@@ -10,6 +10,10 @@ import { environmentMapPresets, environments } from "./environments.composite.js
 
 export type AuraEnvironmentPresetName = "neutral" | "studio" | "outdoor" | "sunset" | "night" | "indoor" | "softbox";
 
+function finiteGroundUniform(value: number): boolean {
+  return Number.isFinite(value) && Number.isFinite(Math.fround(value));
+}
+
 export interface AuraGroundProjection {
   /** Height of the HDR camera above the plane at origin. */
   readonly captureHeight: number;
@@ -39,7 +43,8 @@ export interface AuraEnvironmentBackgroundOptions {
 export interface AuraEnvironmentNodeV2 extends Omit<AuraEnvironmentNode, "environment"> {
   readonly environment:
     | AuraEnvironmentNode["environment"]
-    | "debug" | "preset" | "neutral" | "none" | "capture";
+    | "color" | "debug" | "preset" | "neutral" | "none" | "capture";
+  readonly radiance?: AuraVec3;
   readonly preset?: AuraEnvironmentPresetName;
   readonly diffuseIntensity?: number;
   readonly specularIntensity?: number;
@@ -150,6 +155,17 @@ const buildHdriEnvironment = (options: AuraEnvironmentOptionsV2 & ({
 const hdriEnvironment: AuraHdriBuilder = buildHdriEnvironment;
 
 export const prd02EnvironmentBuilders = {
+  /** Uniform linear RGB illumination. Exposure is a linear multiplier applied to both IBL and background. */
+  color: (rgb: AuraVec3, options: Omit<AuraEnvironmentOptionsV2, "color"> & { readonly exposure?: number } = {}) => {
+    const { exposure = 1, ...rest } = options;
+    if (!Number.isFinite(exposure) || exposure < 0 || rgb.length !== 3 ||
+        !rgb.every(v => Number.isFinite(v) && v >= 0 && v * exposure <= 65504)) {
+      throw new RangeError("Invalid linear environment color or exposure");
+    }
+    const radiance: AuraVec3 = [rgb[0] * exposure, rgb[1] * exposure, rgb[2] * exposure];
+    return envV2({ ...rest, kind: "environment", environment: "color", radiance,
+      name: rest.name ?? "constant radiance", intensity: rest.intensity ?? 1, background: rest.background ?? true });
+  },
   /** Opt-in calibration room with signed axis labels, emissive panels and linear reference swatches. */
   debug: (options: AuraEnvironmentOptionsV2 = {}) => envV2({
     ...options, kind: "environment", environment: "debug", name: options.name ?? "axis calibration",
@@ -158,8 +174,8 @@ export const prd02EnvironmentBuilders = {
   /** HDRI floor parallax inside a disc centred on origin. The horizon and sky remain at infinity. */
   grounded: (options: AuraGroundProjection & Parameters<typeof buildHdriEnvironment>[0]) => {
     const {captureHeight, radius, origin = [0,0,0]} = options;
-    if (!(captureHeight > 0 && radius > 0 && Number.isFinite(captureHeight) && Number.isFinite(radius)
-        && origin.length === 3 && origin.every(Number.isFinite))) throw new RangeError("Invalid grounded environment dimensions");
+    if (!(Math.fround(captureHeight) > 0 && Math.fround(radius) > 0 && finiteGroundUniform(captureHeight) && finiteGroundUniform(radius)
+        && origin.length === 3 && origin.every(finiteGroundUniform))) throw new RangeError("Invalid grounded environment dimensions");
     const background = options.background === false ? false : {
       ...(typeof options.background === "object" ? options.background : {}),
       ground: { captureHeight, radius, origin }

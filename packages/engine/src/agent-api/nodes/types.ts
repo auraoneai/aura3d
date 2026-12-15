@@ -1247,7 +1247,7 @@ export interface AuraEffectNode extends AuraTransformSpec {
   readonly highlights?: number;
   /** Reserved color-grade LUT asset id: recorded on the node, not yet sampled by the native grade. */
   readonly lut?: string;
-  /** Anti-alias mode (muse3jsparity-PRD A3): fxaa executes natively; taa/off never submit a pass. */
+  /** Effect-specific anti-aliasing, ambient occlusion or indirect light mode. */
   readonly mode?: "sao" | "gtao" | "screen" | "fxaa" | "taa" | "ssaa" | "off";
   /** SSAA draws 2^sampleLevel subpixel samples per simulation frame (0–5, default 2). */
   readonly sampleLevel?: number;
@@ -1780,6 +1780,8 @@ export interface AuraRendererDiagnosticReport {
     readonly hdriStatus: "none" | "pending" | "ready" | "fallback";
     /** Compiled environment-probe state, including explicit scene captures. */
     readonly probeStatus?: "pending" | "ready" | "fallback";
+    /** Bound cube label, e.g. env-neutral-floor before the env-preset-neutral room arrives. */
+    readonly probeIdentity?: string;
     readonly dualProbe?: boolean;
   };
   /**
@@ -2069,6 +2071,8 @@ export interface AuraRendererRuntimeObservation {
     readonly iblPixelBacked?: boolean;
     readonly hdriStatus?: "none" | "pending" | "ready" | "fallback";
     readonly probeStatus?: "pending" | "ready" | "fallback";
+    /** Bound cube label, e.g. env-neutral-floor before the env-preset-neutral room arrives. */
+    readonly probeIdentity?: string;
     readonly dualProbe?: boolean;
     readonly hdriRotation?: number;
   };

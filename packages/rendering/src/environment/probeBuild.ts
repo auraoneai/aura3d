@@ -210,6 +210,30 @@ export function buildProbeFromLevels(
  */
 export const NEUTRAL_FLOOR_RADIANCE = 1.0585341933512515;
 
+/** Constant radiance integrates to sqrt(4π) times RGB in the DC band and zero elsewhere. */
+export function buildColorProbe(rgb: readonly [number, number, number]): Prd02EnvironmentProbe {
+  if (rgb.length !== 3 || !rgb.every(v => Number.isFinite(v) && v >= 0 && v <= 65504)) {
+    throw new RangeError("Environment RGB must be finite and within the positive half-float range.");
+  }
+  const sh9 = new Float32Array(27);
+  sh9.set(rgb.map(v => v * Math.sqrt(4 * Math.PI)));
+  const pixel = [...rgb.map(floatToHalf), floatToHalf(1)];
+  const mipLevels = Array.from({ length: 7 }, (_, level) => {
+    const size = 64 >> level;
+    const data = new Uint16Array(size * size * 4);
+    for (let i = 0; i < data.length; i += 4) data.set(pixel, i);
+    return { width: size, height: size, data };
+  });
+  const specularCube = new Texture({
+    label: "env-color", width: 64, height: 64, format: "rgba16f",
+    cubeFaces: CUBE_FACE_ORDER.map(face => ({ face, mipLevels }))
+  });
+  return new Prd02EnvironmentProbe({
+    source: "color", specularCube, mipCount: mipLevels.length, faceSize: 64, sh9,
+    shTexture: sh9ToTexture(sh9), background: null
+  });
+}
+
 /** Face size at which the neutral environment and its SH9 are generated. */
 export const NEUTRAL_ENVIRONMENT_FACE_SIZE = 256;
 

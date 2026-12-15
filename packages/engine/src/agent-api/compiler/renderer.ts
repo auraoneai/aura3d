@@ -1302,6 +1302,8 @@ export async function createProductionRuntimeSceneRenderer(
           hdriStatus: probeStatus() === "fallback" && hdriState.status !== "none" ? "fallback"
             : probeStatus() === "pending" && hdriState.status !== "none" ? "pending" : hdriState.status,
           probeStatus: probeStatus(),
+          probeIdentity: (compiledScene as { environmentProbe?: { specularCube: { label: string } } | null })
+            .environmentProbe?.specularCube.label,
           ...(hdriState.dualProbe === undefined ? {} : { dualProbe: hdriState.dualProbe }),
           ...(productionEnvironment.hdriRotation === undefined ? {} : { hdriRotation: productionEnvironment.hdriRotation })
         },

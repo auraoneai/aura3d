@@ -173,11 +173,15 @@ function createFullscreenTriangleGeometry(): Geometry {
   return new Geometry(vertices, null, "triangles", { min: [-1, -1, 0], max: [3, 3, 0] });
 }
 
+function finiteGroundUniform(value: number): boolean {
+  return Number.isFinite(value) && Number.isFinite(Math.fround(value));
+}
+
 function validateEnvironmentBackgroundOptions(options: EnvironmentBackgroundOptions): void {
   const ground = options.ground;
-  if (ground && (!(ground.captureHeight > 0 && Number.isFinite(ground.captureHeight))
-    || !(ground.radius > 0 && Number.isFinite(ground.radius))
-    || (ground.origin && (ground.origin.length !== 3 || !ground.origin.every(Number.isFinite))))) {
+  if (ground && (!(Math.fround(ground.captureHeight) > 0 && finiteGroundUniform(ground.captureHeight))
+    || !(Math.fround(ground.radius) > 0 && finiteGroundUniform(ground.radius))
+    || (ground.origin && (ground.origin.length !== 3 || !ground.origin.every(finiteGroundUniform))))) {
     throw new RenderDeviceError("Invalid environment ground projection", "ENVIRONMENT_BACKGROUND_CONTRACT", {});
   }
   if (options.projection !== "equirect" && options.projection !== "cubemap") {

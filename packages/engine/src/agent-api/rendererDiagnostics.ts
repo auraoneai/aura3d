@@ -270,6 +270,7 @@ export function createRendererDiagnosticReport(
       // reports not-pixel-backed so static diagnostics never claim HDRI proof.
       iblPixelBacked: environmentStatus.iblPixelBacked ?? false,
       hdriStatus: environmentStatus.hdriStatus ?? "none",
+      ...(environmentStatus.probeIdentity === undefined ? {} : { probeIdentity: environmentStatus.probeIdentity }),
       ...(environmentStatus.probeStatus === undefined ? {} : { probeStatus: environmentStatus.probeStatus }),
       ...(environmentStatus.dualProbe === undefined ? {} : { dualProbe: environmentStatus.dualProbe }),
       ...(environmentStatus.hdriRotation === undefined ? {} : { hdriRotation: environmentStatus.hdriRotation })

@@ -17,7 +17,7 @@ export interface EnvironmentProbe {
   readonly sh9: Float32Array;                            // length 27, linear radiance SH (RGB x 9)
   readonly shTexture: Texture | null;
   readonly background: Texture | null;
-  readonly source: "neutral" | "preset" | "hdri" | "capture" | "sky" | "space-bake" | "legacy";
+  readonly source: "color" | "neutral" | "preset" | "hdri" | "capture" | "sky" | "space-bake" | "legacy";
   dispose(): void;
 }
 export interface EnvironmentCaptureRequest {

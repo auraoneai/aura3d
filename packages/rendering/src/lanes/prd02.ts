@@ -139,6 +139,7 @@ export {
   sh9ToTexture,
   buildProbeFromFaces,
   buildProbeFromLevels,
+  buildColorProbe,
   buildRoomFaces,
   cubeFaceViewProjection
 } from "../environment/probeBuild.js";
