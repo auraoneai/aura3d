@@ -18,6 +18,7 @@
 
 const HEADER = `#version 300 es
 precision highp float;
+precision highp int;
 `;
 
 export const MB_TILE_MAX_GLSL = /* glsl */ `${HEADER}
@@ -80,7 +81,9 @@ void main() {
 
   ivec2 depthSize = textureSize(u_linearDepth, 0);
   ivec2 depthMax = depthSize - 1;
-  ivec2 depthPixel = clamp(ivec2((vec2(pixel) + 0.5) * vec2(depthSize) / vec2(size)), ivec2(0), depthMax);
+  // Multiply by the bounded scale, avoiding the pixel × dimension intermediate.
+  vec2 depthScale = vec2(depthSize) / vec2(size);
+  ivec2 depthPixel = clamp(ivec2((vec2(pixel) + 0.5) * depthScale), ivec2(0), depthMax);
   float zSelf = texelFetch(u_linearDepth, depthPixel, 0).r;
   ivec2 neighborMax = textureSize(u_neighbor, 0) - 1;
   ivec2 tile = clamp(depthPixel / max(u_tileSize, 1), ivec2(0), neighborMax);
@@ -114,7 +117,7 @@ void main() {
                      * (y == 0 ? 1.0 - fraction.y : fraction.y);
       if (coverage <= 0.0) continue;
       ivec2 tapPx = clamp(base + ivec2(x, y), ivec2(0), size - 1);
-      ivec2 depthTap = clamp(ivec2((vec2(tapPx) + 0.5) * vec2(depthSize) / vec2(size)), ivec2(0), depthMax);
+      ivec2 depthTap = clamp(ivec2((vec2(tapPx) + 0.5) * depthScale), ivec2(0), depthMax);
       float zTap = texelFetch(u_linearDepth, depthTap, 0).r;
       // Soft depth compare (0.05 m): different surfaces do not smear.
       float w = coverage * clamp(1.0 - abs(zTap - zSelf) / 0.05, 0.0, 1.0);

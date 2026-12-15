@@ -32,6 +32,7 @@ import { SSR_ENV_GLSL } from "./ssrEnvironment";
 
 const HEADER = `#version 300 es
 precision highp float;
+precision highp int;
 `;
 
 export const SSR_TRACE_GLSL = /* glsl */ `${HEADER}
@@ -305,7 +306,8 @@ void main() {
   // 6.0: 3x3 tent over the half-res trace around this pixel, receivers only. It is the spatial denoise of the jittered
   // march (flat floors showed hatching without it) and the upsample; a pixel the trace did not treat as a receiver
   // keeps its forward colour, so nothing bleeds off the reflective surface.
-  vec2 halfPos = (vec2(pixel) + 0.5) * vec2(traceSize) / vec2(colorSize);
+  vec2 traceScale = vec2(traceSize) / vec2(colorSize);
+  vec2 halfPos = (vec2(pixel) + 0.5) * traceScale;
   ivec2 c = clamp(ivec2(floor(halfPos)), ivec2(0), traceSize - 1);
   if (texelFetch(u_reflection, c, 0).r < 0.0) { o_color = src; return; }
   vec3 sum = vec3(0.0);

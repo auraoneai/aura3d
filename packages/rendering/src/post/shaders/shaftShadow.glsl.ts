@@ -2,6 +2,7 @@
  * for both perspective and orthographic cameras, including reversed depth. */
 export const SHAFT_SHADOW_GLSL = `#version 300 es
 precision highp float;
+precision highp int;
 uniform highp sampler2D u_depth;
 uniform highp sampler2D u_shadow;
 uniform mat4 u_inverseProjection;
@@ -43,6 +44,7 @@ void main() {
 /** Joint bilateral upsampling. Retain HDR alpha and reject disjoint surfaces. */
 export const SHAFT_BLEND_GLSL = `#version 300 es
 precision highp float;
+precision highp int;
 uniform highp sampler2D u_hdr;
 uniform highp sampler2D u_depth;
 uniform highp sampler2D u_shafts;
@@ -53,7 +55,8 @@ void main() {
   vec4 scene = texelFetch(u_hdr, pixel, 0);
   float z = log2(1.0 + min(texelFetch(u_depth, pixel, 0).r, u_far));
   ivec2 size = textureSize(u_shafts, 0);
-  vec2 center = gl_FragCoord.xy * vec2(size) / vec2(textureSize(u_hdr, 0));
+  vec2 shaftScale = vec2(size) / vec2(textureSize(u_hdr, 0));
+  vec2 center = gl_FragCoord.xy * shaftScale;
   vec3 sum = vec3(0.0);
   float total = 0.0;
   for (int y = -1; y <= 1; ++y) for (int x = -1; x <= 1; ++x) {
