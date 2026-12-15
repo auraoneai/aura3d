@@ -3423,7 +3423,7 @@
       },
       "source": {
         "path": "apps/showcase-iron-crown/src/main.ts",
-        "sha256": "df973bc8123413c7d462ae6e4f2e17b5fc10d8f2989aeedbeef1e1dbf9c7f349"
+        "sha256": "9e8d9d2ba10ffb39c50d9f718429a66b286fb6620b4532534a80a8b0decde762"
       },
       "sourceDependencies": [
         {
@@ -4271,7 +4271,7 @@
       },
       "source": {
         "path": "examples/kid-goku-beyond-the-clouds-port/main.ts",
-        "sha256": "d875afe8730d9febecd25e45095f94056da4fb4af13b73af7f064b06c6ea50c5"
+        "sha256": "9d4812e6780ead932b3ef2015a5b6ca632076d78627cbb3696642868cdb077b4"
       },
       "sourceDependencies": [
         {
@@ -4393,7 +4393,7 @@
         },
         {
           "path": "examples/kid-goku-beyond-the-clouds-port/main.ts",
-          "sha256": "d875afe8730d9febecd25e45095f94056da4fb4af13b73af7f064b06c6ea50c5"
+          "sha256": "9d4812e6780ead932b3ef2015a5b6ca632076d78627cbb3696642868cdb077b4"
         },
         {
           "path": "examples/kid-goku-beyond-the-clouds-port/world.ts",
@@ -4505,7 +4505,7 @@
       "sourceDependencies": [
         {
           "path": "examples/ninja-runner-port/world.ts",
-          "sha256": "2a296fbc515fb8b5d259ffe3e146ccbe94810993ca2283bad67ae596118aefad"
+          "sha256": "00e4d86a058ba34a779b33724365524314848eca9fcf81c5b8a1d6e55378118f"
         },
         {
           "path": "examples/ninja-runner-port/scenery.ts",
@@ -4633,7 +4633,7 @@
         },
         {
           "path": "examples/ninja-runner-port/world.ts",
-          "sha256": "2a296fbc515fb8b5d259ffe3e146ccbe94810993ca2283bad67ae596118aefad"
+          "sha256": "00e4d86a058ba34a779b33724365524314848eca9fcf81c5b8a1d6e55378118f"
         },
         {
           "path": "examples/ninja-runner-port/scenery.ts",
@@ -6134,7 +6134,7 @@
       },
       "source": {
         "path": "apps/showcase-aura-diamond-3d/src/main.ts",
-        "sha256": "5a9dd4acaefa6b7eab98353d53f588a0b14378d551f1d8c10999e4628dc5ae44"
+        "sha256": "2ca96b554976d894a613c2ef2e395d180fb8eba63d700002ace7856027a4b979"
       },
       "sourceDependencies": [
         {
