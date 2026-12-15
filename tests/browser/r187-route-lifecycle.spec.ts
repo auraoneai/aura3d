@@ -103,7 +103,7 @@ async function runCycle(page: Page, info: TestInfo, route: RouteEntry, cycle: nu
     startupFailure.then(message => { throw new Error("Route failed before first frame: " + message); })
   ]);
   record.ready = ready;
-  const initial = await capture(page, ready.index, info, `cycle-${cycle}-first`);
+  const initial = await capture(page, ready.index, info, `cycle-${cycle}-first`, ready.opaqueSurface);
   record.initial = initial.receipt;
   record.firstImageHash = initial.receipt.sha256;
   const device = await readR187Device(page);
@@ -125,7 +125,7 @@ async function runCycle(page: Page, info: TestInfo, route: RouteEntry, cycle: nu
     if (route.kind === "rig") return;
     if (route.kind === "court") {
       await page.evaluate(() => (window as unknown as Court).__AURA_SLAM_RENDER__!.show("grass"));
-      const grass = await capture(page, ready.index, info, `cycle-${cycle}-grass`);
+      const grass = await capture(page, ready.index, info, `cycle-${cycle}-grass`, ready.opaqueSurface);
       record.active = grass.receipt;
       expect(grass.receipt.sha256).not.toBe(initial.receipt.sha256);
       return;
@@ -133,7 +133,7 @@ async function runCycle(page: Page, info: TestInfo, route: RouteEntry, cycle: nu
     const first = await snapshot(page);
     await page.waitForTimeout(600);
     const idle = await snapshot(page);
-    const idleImage = await capture(page, ready.index, info, `cycle-${cycle}-idle`);
+    const idleImage = await capture(page, ready.index, info, `cycle-${cycle}-idle`, ready.opaqueSurface);
     record.idle = idleImage.receipt;
     const idleMotion = motion(initial.bytes, idleImage.bytes);
     record.idleMotion = idleMotion;
@@ -149,7 +149,7 @@ async function runCycle(page: Page, info: TestInfo, route: RouteEntry, cycle: nu
       await pitch.dispose();
     }
     const active = await snapshot(page);
-    const image = await capture(page, ready.index, info, `cycle-${cycle}-active`);
+    const image = await capture(page, ready.index, info, `cycle-${cycle}-active`, ready.opaqueSurface);
     record.active = image.receipt;
     const tiles = motion(idleImage.bytes, image.bytes);
     const changes = changedState(first, idle, active);

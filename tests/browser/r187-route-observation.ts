@@ -48,7 +48,14 @@ export async function waitForPresentation(page: Page, kind: RouteKind, bunker: b
     // The runtime name identifies the implementation. Only the renderer selection identifies the API used to draw.
     const selection = marker?.diagnostics?.renderer?.backendSelection;
     if (selection?.deviceLost) throw new Error("Route renderer device lost");
-    return { drawCalls: Number(body.aura3dDrawCalls ?? lookdev?.result?.drawCalls),
+    let opaqueSurface = false;
+    if (selection?.active === "webgpu") {
+      try {
+        const context = canvas.getContext("webgpu") as unknown as { getConfiguration?(): { alphaMode?: string } | null } | null;
+        opaqueSurface = context?.getConfiguration?.()?.alphaMode === "opaque";
+      } catch { /* Canvas transferred to a worker. */ }
+    }
+    return { opaqueSurface, drawCalls: Number(body.aura3dDrawCalls ?? lookdev?.result?.drawCalls),
       backend: selection?.active, runtime: body.aura3dRuntimeBackend,
       marker: signal, dataset: body.aura3dReady, startup, presentedMs: performance.now(),
       index: canvases.indexOf(canvas), width: canvas.width, height: canvas.height };
@@ -92,7 +99,13 @@ export function changedState(before: Snapshot, idle: Snapshot, after: Snapshot):
   return [...keys].filter((key) => before.state[key] === idle.state[key] && idle.state[key] !== after.state[key]);
 }
 
-export async function capture(page: Page, index: number, info: TestInfo, name: string) {
+// Chromium can composite a HUD over a missing WebGPU layer even when the
+// engine's target is valid. Allow clipped edges, reject a mostly absent layer.
+export function checkSurfaceOpacity(opaqueSurface: boolean, opaqueRatio: number) {
+  if (opaqueSurface && opaqueRatio < 0.5) throw new Error("Opaque WebGPU canvas missing from browser composition");
+}
+
+export async function capture(page: Page, index: number, info: TestInfo, name: string, opaqueSurface: boolean) {
   const bytes = await page.locator("canvas").nth(index).screenshot({ type: "png", timeout: 90_000 });
   writeFileSync(info.outputPath(name + ".png"), bytes);
   await info.attach(name, { path: info.outputPath(name + ".png"), contentType: "image/png" });
@@ -119,6 +132,7 @@ export async function capture(page: Page, index: number, info: TestInfo, name: s
       console.log("R187_FRAME_COMPARISON", name, JSON.stringify({ browser: stats, engine: analyzePng(direct) }));
     }
   }
+  checkSurfaceOpacity(opaqueSurface, stats.opaqueRatio);
   // Reject a solid clear, a tiny canvas, and a black frame even when UI text changed outside the viewport.
   if (stats.width < 64 || stats.height < 64 || stats.lumaMean < 2 || stats.lumaVariance < 4 || stats.uniqueColorBuckets < 8) {
     throw new Error(`Unusable ${name} pixels ${JSON.stringify(stats)}`);

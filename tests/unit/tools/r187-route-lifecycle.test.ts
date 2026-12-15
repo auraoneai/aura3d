@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import sharp from "sharp";
 import { discoverRoutes, growthIssues, hardwareIssues, reconcileRoutes } from "../../browser/r187-route-roster";
-import { changedState, motion, waitForPresentation, type Snapshot } from "../../browser/r187-route-observation";
+import { checkSurfaceOpacity, changedState, motion, waitForPresentation, type Snapshot } from "../../browser/r187-route-observation";
 import { trackR187Resources } from "../../browser/r187-native-resources";
 
 describe("r187 route denominator", () => {
@@ -70,6 +70,11 @@ describe("physical device and runtime qualification", () => {
     const sample = (score: number, paused: boolean): Snapshot => ({ frames: [score], state: { score, paused }, memory: {}, atMs: score });
     expect(changedState(sample(1, false), sample(2, false), sample(3, true))).toEqual(["paused"]);
     expect(changedState(sample(1, false), sample(2, false), sample(3, false))).toEqual([]);
+  });
+  it("distinguishes HUD-only WebGPU composites from intentionally transparent scenes", () => {
+    expect(() => checkSurfaceOpacity(true, 0.024)).toThrow("missing from browser composition");
+    expect(() => checkSurfaceOpacity(true, 1)).not.toThrow();
+    expect(() => checkSurfaceOpacity(false, 0.024)).not.toThrow();
   });
   it("rejects HUD-only motion and localizes a moving central actor", async () => {
     const frame = (left: number) => sharp({ create: { width: 128, height: 128, channels: 3, background: "#121212" } })

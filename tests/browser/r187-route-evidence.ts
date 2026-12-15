@@ -8,7 +8,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { discoverRoutes, growthIssues, hardwareIssues, physicalCells, type DeviceRecord, type RouteEntry, type RouteRoster } from "./r187-route-roster";
-import { changedState, motion, type Snapshot } from "./r187-route-observation";
+import { checkSurfaceOpacity, changedState, motion, type Snapshot } from "./r187-route-observation";
 import { analyzePng } from "./showcase-visual-quality";
 
 interface Cycle {
@@ -21,7 +21,7 @@ interface Cycle {
     webgl2?: { source: string };
     webgpu: { available: boolean; fallback?: boolean; reason?: string };
   };
-  ready: { backend: string; startup?: { phase: string }; marker?: string; dataset?: string; drawCalls: number };
+  ready: { opaqueSurface?: boolean; backend: string; startup?: { phase: string }; marker?: string; dataset?: string; drawCalls: number };
   initial: { sha256: string };
   idle: { sha256: string };
   active: { sha256: string };
@@ -71,6 +71,7 @@ function verifyReceipt(record: RouteReceipt, roster: RouteRoster, read: (name: s
       const bytes = read(`cycle-${index}-${suffix}.png`);
       if (hash(bytes) !== digest) throw new Error("image hash mismatch");
       const stats = analyzePng(bytes);
+      checkSurfaceOpacity(run.ready.opaqueSurface === true, stats.opaqueRatio);
       if (stats.width < 64 || stats.height < 64 || stats.lumaMean < 2 || stats.lumaVariance < 4 || stats.uniqueColorBuckets < 8) throw new Error("blank pixels");
       return bytes;
     };
