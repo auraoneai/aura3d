@@ -2698,12 +2698,12 @@
       },
       "source": {
         "path": "apps/showcase-cross-hop/src/main.ts",
-        "sha256": "8b8b27bd6aab578f5828307dd88f769a339be2aafe7302406b7f823dd19dadad"
+        "sha256": "764e6cfd2e16a0e0828109769bca25186f08f6d5a8b0d005d62451f6428bf46b"
       },
       "sourceDependencies": [
         {
           "path": "apps/showcase-cross-hop/src/game/core.ts",
-          "sha256": "53ba9cc8a8993edef6f7cf59a6cd8fd902a93a49210d48ed1633b2c5cadd6c87"
+          "sha256": "1b68d03ffb84445ea27fe828bfd1a6c418ddad18c79ccb833c5aeaf7a692c2bd"
         },
         {
           "path": "apps/showcase-cross-hop/src/game/world.ts",
@@ -6134,7 +6134,7 @@
       },
       "source": {
         "path": "apps/showcase-aura-diamond-3d/src/main.ts",
-        "sha256": "35675542ece78966f232595ad035a36750869e4b1b57574e05ab1c10cad9a9c8"
+        "sha256": "d57153846ff93bf949dd02abfceebd32641ebe20123f3590167cfc8be7199122"
       },
       "sourceDependencies": [
         {
