@@ -1,0 +1,39 @@
+{
+  "capability": "scenekits-cityBlock",
+  "version": "5.9.1",
+  "gitSha": "99dc02fcb9a3eb987be89a04d161c77633d8b77a",
+  "renderer": "ANGLE (NVIDIA, Vulkan 1.4.312 (NVIDIA Tesla T4 (0x00001EB8)), NVIDIA)",
+  "scene": "sceneKits.cityBlock() via createAuraApp(canvas, kit.toAppOptions()), 480x270, pixelRatio 1",
+  "frames": [
+    {
+      "file": "evidence/receipts/scenekits-cityBlock/5.9.1/t0.png",
+      "sha256": "7dfd8c08a3644f91a0158df9e9e2d7d80a29824e9da3a6846d7f7b2ea1ea4c22",
+      "meanLuma": 113.7286,
+      "nonBlackRatio": 1,
+      "label": "frame 0"
+    },
+    {
+      "file": "evidence/receipts/scenekits-cityBlock/5.9.1/t90.png",
+      "sha256": "33763e3ea40db9bbbb4a21a1095c9a893610852900e7aa4817c69c4adf16603d",
+      "meanLuma": 96.8194,
+      "nonBlackRatio": 1,
+      "label": "frame after 90 fixed steps (1.5 s)"
+    }
+  ],
+  "tests": [
+    "tests/browser/scenekits-receipts.spec.ts"
+  ],
+  "date": "2026-12-15T05:03:31.951Z",
+  "checks": {
+    "noRuntimeErrors": true,
+    "drew": true,
+    "noKitProblems": true,
+    "nonBlackRatioAtLeast2pc": true,
+    "lumaSpreadAtLeast3": true,
+    "atLeast6ColourBuckets": true,
+    "drawCalls": 395,
+    "motionChangedPixelFraction": 0.8623,
+    "kitNodeCount": 438,
+    "kitStructuralScore": 5
+  }
+}

@@ -1,0 +1,40 @@
+{
+  "capability": "scenekits-neonTunnel",
+  "version": "5.9.1",
+  "gitSha": "99dc02fcb9a3eb987be89a04d161c77633d8b77a",
+  "renderer": "ANGLE (NVIDIA, Vulkan 1.4.312 (NVIDIA Tesla T4 (0x00001EB8)), NVIDIA)",
+  "scene": "sceneKits.neonTunnel() via createAuraApp(canvas, kit.toAppOptions()), 480x270, pixelRatio 1",
+  "frames": [
+    {
+      "file": "evidence/receipts/scenekits-neonTunnel/5.9.1/t0.png",
+      "sha256": "37722d65d325714f4a44c669c6cd8ef6d7f27d8be65de003d7225a2b3f026853",
+      "meanLuma": 189.8259,
+      "nonBlackRatio": 1,
+      "label": "frame 0"
+    },
+    {
+      "file": "evidence/receipts/scenekits-neonTunnel/5.9.1/t90.png",
+      "sha256": "736aab3acb8d33f4932e819caa1df41016a03b09c903075760f8e182611b7338",
+      "meanLuma": 175.0098,
+      "nonBlackRatio": 1,
+      "label": "frame after 90 fixed steps (1.5 s)"
+    }
+  ],
+  "tests": [
+    "tests/browser/scenekits-receipts.spec.ts"
+  ],
+  "date": "2026-12-15T05:03:18.127Z",
+  "checks": {
+    "noRuntimeErrors": true,
+    "drew": true,
+    "noKitProblems": true,
+    "nonBlackRatioAtLeast2pc": true,
+    "lumaSpreadAtLeast3": true,
+    "atLeast6ColourBuckets": true,
+    "framesDifferOverTime": true,
+    "drawCalls": 132,
+    "motionChangedPixelFraction": 0.9366,
+    "kitNodeCount": 147,
+    "kitStructuralScore": 5
+  }
+}
