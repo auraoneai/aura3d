@@ -55,6 +55,7 @@ export interface AuraXRSessionInit {
  * framebuffer, and the per-eye viewports still apply.
  */
 export interface AuraXRDeviceBridge {
+  onDeviceLost?(listener: () => void): () => void;
   setXRDepthOcclusion?(draw: ((gl: WebGL2RenderingContext, reversed: boolean) => void) | undefined): void;
   setExternalFramebuffer?(framebuffer: unknown | null, width: number, height: number): void;
   setViewport?(x: number, y: number, width: number, height: number, options?: { readonly persistent?: boolean }): void;

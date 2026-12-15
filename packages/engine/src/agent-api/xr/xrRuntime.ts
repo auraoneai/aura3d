@@ -27,7 +27,7 @@ export interface AuraXRLayerInit {
   readonly framebufferScaleFactor?: number;
 }
 export type AuraXRLayerConstructor = new (session: A3DXRSessionLike, gl: unknown, init?: AuraXRLayerInit) => A3DXRWebGLLayerLike;
-export interface AuraXRProjectionLayerLike { fixedFoveation?: number | null; readonly textureWidth?: number; readonly textureHeight?: number }
+export interface AuraXRProjectionLayerLike { destroy?(): void; fixedFoveation?: number | null; readonly textureWidth?: number; readonly textureHeight?: number }
 export interface AuraXRSubImageLike {
   readonly colorTexture: unknown;
   readonly depthStencilTexture?: unknown | null;
@@ -91,6 +91,8 @@ const errorMessage = (error: unknown): string => error instanceof Error ? error.
 export function createAuraXRRuntime(options: AuraXRRuntimeOptions): AuraXRRuntime {
   const listeners = new Map<AuraXREventName, Set<Listener<AuraXREventName>>>();
   const warned = new Set<string>();
+  let gpuLost = false;
+  let removeDeviceLoss: (() => void) | undefined;
   let controller: WebXRSessionController | null = null;
   let pending: WebXRSessionController | null = null;
   let session: A3DXRSessionLike | null = null;
@@ -142,6 +144,8 @@ export function createAuraXRRuntime(options: AuraXRRuntimeOptions): AuraXRRuntim
     ++referenceSpaceEpoch;
     session = null;
     presentation = null;
+    removeDeviceLoss?.();
+    removeDeviceLoss = undefined;
     void layers?.dispose();
     layers = null;
     depthBinding = null;
@@ -153,13 +157,18 @@ export function createAuraXRRuntime(options: AuraXRRuntimeOptions): AuraXRRuntim
     removeNativeListeners?.();
     removeNativeListeners = null;
     setXRViewCamera(options.key, undefined);
-    releaseDevice();
+    // WebGPUDevice has already invalidated its borrowed output on loss.
+    if (!gpuLost) releaseDevice();
+    gpuLost = false;
     occlusion.dispose();
     options.releaseViews?.();
     restoreState = null;
     activeInit = {};
     if (oldPresentation?.kind === "native") oldPresentation.driver.dispose();
-    if (oldPresentation?.kind === "projection") oldPresentation.gl.deleteFramebuffer(oldPresentation.framebuffer);
+    if (oldPresentation?.kind === "projection") {
+      oldPresentation.gl.deleteFramebuffer(oldPresentation.framebuffer);
+      oldPresentation.layer.destroy?.();
+    }
     options.resumeLoop?.();
     emit("sessionend", { mode });
   };
@@ -443,6 +452,7 @@ export function createAuraXRRuntime(options: AuraXRRuntimeOptions): AuraXRRuntim
         if (native) {
           try {
             const driver = await openXRDevicePresentation(device, nextSession, requested, init);
+            if (!driver && requested === "webgpu") fallbackReason = "The XR session did not grant WebGPU presentation.";
             if (driver) {
               nextPresentation = { kind: "native", driver, layer: driver.layer };
               fallbackReason = undefined;
@@ -466,20 +476,25 @@ export function createAuraXRRuntime(options: AuraXRRuntimeOptions): AuraXRRuntim
           const compositionGL = gl as Partial<AuraXRCompositionGL>;
           if (Binding && isCompositionGL(compositionGL) && nextSession.updateRenderState) {
             let framebuffer: unknown | null = null;
+            let projectionLayer: AuraXRProjectionLayerLike | undefined;
             try {
               const binding = new Binding(nextSession, gl);
               nextDepthBinding = binding;
-              const projectionLayer = binding.createProjectionLayer({ textureType: "texture", depthFormat: compositionGL.DEPTH_COMPONENT24, ...(init.framebufferScaleFactor ? { scaleFactor: init.framebufferScaleFactor } : {}) });
+              projectionLayer = binding.createProjectionLayer({ textureType: "texture", depthFormat: compositionGL.DEPTH_COMPONENT24, ...(init.framebufferScaleFactor ? { scaleFactor: init.framebufferScaleFactor } : {}) });
               framebuffer = compositionGL.createFramebuffer();
               if (!framebuffer) throw new Error("WebGL framebuffer allocation failed");
               await nextSession.updateRenderState({ layers: [projectionLayer], ...depthOptions(options.depthRange?.()) });
-              if (!current() || !next.active) { compositionGL.deleteFramebuffer(framebuffer); return cancelled(); }
+              if (!current() || !next.active) return cancelled();
               nextPresentation = { kind: "projection", layer: projectionLayer, binding, gl: compositionGL, framebuffer };
             } catch (error) {
-              if (framebuffer) compositionGL.deleteFramebuffer(framebuffer);
               nextDepthBinding = null;
               if (!current() || !next.active) return cancelled();
               warnings.push(`XR layers unavailable; using a base layer: ${errorMessage(error)}`);
+            } finally {
+              if (!nextPresentation) {
+                if (framebuffer) compositionGL.deleteFramebuffer(framebuffer);
+                projectionLayer?.destroy?.();
+              }
             }
           } else warnings.push("XR layers unavailable; using a base layer.");
         }
@@ -521,7 +536,17 @@ export function createAuraXRRuntime(options: AuraXRRuntimeOptions): AuraXRRuntim
         presentation = nextPresentation;
         depthBinding = nextDepthBinding;
         layers = createXRCompositionLayers(nextSession, next.xrReferenceSpace!,
-          presentation.kind === "projection" ? presentation.layer : undefined, nextDepthBinding ?? undefined);
+          presentation.kind === "base" ? undefined : presentation.layer,
+          presentation.kind === "native" ? presentation.driver.binding : nextDepthBinding ?? undefined);
+        if (presentation.kind === "native" && presentation.driver.kind === "webgpu") {
+          removeDeviceLoss = device.onDeviceLost?.(() => {
+            if (session !== nextSession) return;
+            gpuLost = true;
+            if (exiting) return;
+            reportError("XR_RENDER_PATH_LOST", "The WebGPU device was lost during XR presentation.");
+            void runtime.exit();
+          });
+        }
         nextPresentation = null;
         activeMode = mode;
         activeProvenance = provenance;
@@ -573,7 +598,10 @@ export function createAuraXRRuntime(options: AuraXRRuntimeOptions): AuraXRRuntim
       } finally {
         if (restorePending && next?.active) await restorePending();
         if (nextPresentation?.kind === "native") nextPresentation.driver.dispose();
-        if (nextPresentation?.kind === "projection") nextPresentation.gl.deleteFramebuffer(nextPresentation.framebuffer);
+        if (nextPresentation?.kind === "projection") {
+          nextPresentation.gl.deleteFramebuffer(nextPresentation.framebuffer);
+          nextPresentation.layer.destroy?.();
+        }
         if (next && controller !== next) await next.end();
         if (pending === next) pending = null;
         if (generation === myGeneration) entering = false;

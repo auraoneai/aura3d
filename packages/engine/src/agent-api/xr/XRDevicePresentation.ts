@@ -1,6 +1,7 @@
 import { Matrix4 } from "@aura3d/math";
 import type { A3DXRSessionLike, A3DXRViewLike, A3DXRViewportLike } from "@aura3d/input";
 import type { AuraXRDeviceBridge, AuraXRSessionInit } from "./types.js";
+import type { XRLayerBinding } from "./XRCompositionLayers.js";
 import { resolveXRView } from "./xrViewOverride.js";
 
 type Kind = "webgl-multiview" | "webgpu";
@@ -10,6 +11,7 @@ type Render = (view: A3DXRViewLike, viewport: A3DXRViewportLike) => void;
 export interface XRDevicePresentation {
   readonly kind: Kind;
   readonly layer: Layer;
+  readonly binding: XRLayerBinding;
   draw(views: readonly A3DXRViewLike[], render: Render): number;
   dispose(): void;
 }
@@ -30,7 +32,7 @@ interface SubImage {
   imageIndex?: number;
   getViewDescriptor?(): unknown;
 }
-interface Binding {
+interface Binding extends XRLayerBinding {
   createProjectionLayer(init: object): Layer;
   getViewSubImage(layer: Layer, view: A3DXRViewLike): SubImage;
 }
@@ -64,7 +66,7 @@ export async function openXRDevicePresentation(
   catch (error) { layer.destroy?.(); throw error; }
 
   return {
-    kind: preferred, layer,
+    kind: preferred, layer, binding,
     dispose() {
       if (closed) return;
       closed = true;
