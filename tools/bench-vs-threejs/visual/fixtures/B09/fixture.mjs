@@ -1,3 +1,4 @@
+import { traceScaleFrame } from "./telemetry.mjs";
 import { projectedIds, batch, compare, distance, frameInfo, list, loaders, number, pcg32, pose } from "../B06/paired.mjs";
 
 const prototype = (key, sha256) => ({
@@ -25,13 +26,35 @@ export function sampleFrame(index, options = {}) {
     edits: options.recipe === "isolation" || index < 80 ? 0 : index < 160 ? 100 : count };
 }
 
+// Keep the original 64 full tiles for timing. For visual capture, partition
+// each tile at 0.25 m on both sides of every internal join. No extra surface,
+// overlapping faces on top, or border strips around the outside of the grid.
+function ground(origin, visual) {
+  const make = (name, n) => batch(name, n, "#70796c", { fixed: true, shadow: false });
+  const bodies = make("tiles", 64);
+  const seams = visual && make("tileSeams", 4 * 7 * 8);
+  let next = 0;
+  for (let i = 0; i < 64; i++) {
+    const col = i % 8, row = Math.floor(i / 8);
+    const x = origin + (col - 4) * 32, z = origin + (1 - row) * 32;
+    const left = visual && col > 0 ? 0.25 : 0, right = visual && col < 7 ? 0.25 : 0;
+    const back = visual && row < 7 ? 0.25 : 0, front = visual && row > 0 ? 0.25 : 0;
+    const width = 32 - left - right, depth = 32 - back - front;
+    const center = x + left + width / 2;
+    pose(bodies.matrices, i, center, -0.1, z + back + depth / 2, width, 0.2, depth);
+    if (left) pose(seams.matrices, next++, x + left / 2, -0.1, z + 16, left, 0.2, 32);
+    if (right) pose(seams.matrices, next++, x + 32 - right / 2, -0.1, z + 16, right, 0.2, 32);
+    if (back) pose(seams.matrices, next++, center, -0.1, z + back / 2, width, 0.2, back);
+    if (front) pose(seams.matrices, next++, center, -0.1, z + 32 - front / 2, width, 0.2, front);
+  }
+  return visual ? [bodies, seams] : [bodies];
+}
+
 // The edit set grows monotonically, so every tick is also reproducible by direct seek.
 export function buildScene(options = {}) {
   const random = pcg32(options.seed);
   const origin = sampleFrame(0, options).origin;
-  const tiles = batch("tiles", 64, "#70796c", { fixed: true, shadow: false });
-  for (let i = 0; i < 64; i++) pose(tiles.matrices, i, origin + (i%8 - 3.5)*32, -0.1,
-    origin + (1.5 - Math.floor(i/8))*32, 32, 0.2, 32);
+  const tiles = ground(origin, options.captureMasks === true);
   // Group the first 1% separately. Static cohorts get no updates when their bytes are unchanged.
   const groups = [], locations = new Float64Array(count * 3);
   for (const [start, length, asset] of [[0, 100, "hopBoxTruck"], [100, 1900, "hopBoxTruck"], [2000, 8000, "hopBush"]]) {
@@ -87,12 +110,12 @@ export function buildScene(options = {}) {
     }
     return { points, editedIds: state.edits ? [[1,state.edits]] : [], agentCount: 100 };
   }
-  // A single ID across abutting tiles cannot identify interior seams.
+  // Upload spans and shadow draws are telemetry, never fabricated pixel IDs.
   const objectIds = projectedIds(fixture, {
-    ...(options.captureMasks === true ? {"distant-motion":["farAgents"]} : {}),
+    ...(options.captureMasks === true ? {"distant-motion":["farAgents"], "tile-seams":["tileSeams"]} : {}),
     "visible-ids": groups.map(b => b.name)
   });
-  return { objectIds, masks:fixture.masks, assets: fixture.assets, batches: [...groups, ...agentDraws, tiles], background: "#99c8dd",
+  return { objectIds, masks:fixture.masks, assets: fixture.assets, batches: [...groups, ...agentDraws, ...tiles], background: "#99c8dd",
     ambient: 1.1, intensity: 2.4, shadowCenter: [origin,0,origin-45], light: [origin+100,170,origin+35], extent: 145, depth: 410,
     update, controls };
 }
@@ -100,7 +123,9 @@ export function buildScene(options = {}) {
 export function measureGates(o) {
   const expected = list(o.expectedVisibleIds, "expectedVisibleIds"), actual = new Set(list(o.submittedIds, "submittedIds"));
   const drift = compare(o.rebasedPixels, o.localPixels, "rebase", (a,b) => distance(a,b,2));
-  const uploaded = list(o.uploads, "uploads").reduce((n, sample) => {
+  const telemetry = o.telemetry ?? o;
+  if (telemetry.unknownWrites) throw new Error("unverified vertex uploads");
+  const uploaded = list(telemetry.uploads, "uploads").reduce((n, sample) => {
     const bytes = number(sample.bytes, "upload bytes"), changed = number(sample.changedBytes, "changed bytes");
     if (!Number.isSafeInteger(bytes) || !Number.isSafeInteger(changed) || changed > bytes) throw new Error("invalid upload span");
     return n + (bytes > 0 && changed === 0 ? 1 : 0);
@@ -111,4 +136,14 @@ export function measureGates(o) {
     rebaseDriftPx: drift.reduce((a,b) => Math.max(a,b)), unchangedUploads: uploaded, legacyForestDraws: draws };
 }
 
-export const {loadAura, loadComparator, loadReference, loadPair} = loaders(buildScene);
+const paired = loaders(buildScene);
+export const { loadReference } = paired;
+export const loadAura = async (options = {}) => traceScaleFrame(await paired.loadAura(options), options);
+export const loadComparator = async (options = {}) => traceScaleFrame(await paired.loadComparator(options), options);
+export async function loadPair(options = {}) {
+  const aura = await loadAura({ ...options, ...options.auraOptionsForPair });
+  try {
+    const comparator = await loadComparator({ ...options, ...options.comparatorOptionsForPair });
+    return { aura, comparator, dispose() { try { aura.dispose(); } finally { comparator.dispose(); } } };
+  } catch (error) { aura.dispose(); throw error; }
+}

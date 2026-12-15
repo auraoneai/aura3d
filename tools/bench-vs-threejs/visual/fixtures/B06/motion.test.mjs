@@ -182,7 +182,8 @@ test("B06 visual partition preserves triangles, rig, shading and animation",()=>
 test("B09 visual-only distant motion draw preserves instance transforms",()=>{
   const timed = scale.buildScene(), visual = scale.buildScene({captureMasks:true});
   assert.equal(visual.objectIds.get("farAgents"),2);
-  assert.equal(visual.batches.length,timed.batches.length+1);
+  assert.equal(visual.objectIds.get("tileSeams"),3);
+  assert.equal(visual.batches.length,timed.batches.length+2);
   for(const frame of [0,80,160,239]) {
     timed.update(frame); visual.update(frame);
     const agents = timed.batches.find(b=>b.name==="agents");
