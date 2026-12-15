@@ -10,7 +10,7 @@ import {
 } from "@aura3d/engine";
 import { createFlipbookAtlas, createImpactRig } from "@aura3d/engine/game";
 import { labCameraOptions, readLabFlags } from "../shared/lab-flags";
-import { SALTWIND_LOOK, SALTWIND_PALETTE, directionFromAngles, lookModeFrom, type SaltwindLookRow } from "./art/look";
+import { SALTWIND_LOOK, SALTWIND_MOTION_BLUR, SALTWIND_PALETTE, directionFromAngles, lookModeFrom, saltwindReducedMotion, type SaltwindLookRow } from "./art/look";
 import { SPRAY_POINTS, sprayAmount, sprayWind } from "./art/spray";
 import { ROTOR_BLADES, landmarkPlacements, rotorAngle, type LandmarkKind, type LandmarkPlacement } from "./art/landmarks";
 import {
@@ -832,17 +832,20 @@ export function buildWorld(
   }
   if (enabled("post")) {
     if (row) {
-      if (enabled("shadow")) builder.add(effects.contactShadows({ length: 0.35, thickness: 0.06, steps: 16, intensity: row.id === "halo" ? 0.45 : 0.76 }));
+      // 6.0 uplift: full-strength contact shadows (tyres sit in their shadow), AO that reads under the car, in the arches,
+      // along the barriers and in the rock seams, and a camera motion blur at speed (off under reduced motion, High+ only).
+      if (enabled("shadow")) builder.add(effects.contactShadows({ length: 0.6, thickness: 0.08, steps: 16, intensity: row.id === "halo" ? 0.8 : 1 }));
       builder
-        .add(effects.ambientOcclusion({ name: "ssao", intensity: 0.58, radius: 0.9 }))
+        .add(effects.ambientOcclusion({ name: "ssao", intensity: 1.05, radius: 0.8 }))
         .add(effects.screenSpaceReflections({ name: "ssr", intensity: row.id === "halo" ? 0.72 : 0.58, maxDistance: 36, roughness: 0.22, thickness: 0.28 }))
         .add(effects.godRays({ name: "sun-shafts", source: "sun", intensity: 0.008, density: 0.25, decay: 0.95, samples: 48, color: row.sun.color }))
         .add(effects.cinematicBloom({ name: "bloom", intensity: look.bloom.intensity, threshold: look.bloom.threshold, radius: look.bloom.radius }));
+      if (!saltwindReducedMotion()) builder.add(effects.motionBlur({ name: "motion-blur", shutter: SALTWIND_MOTION_BLUR.shutter, maxBlur: SALTWIND_MOTION_BLUR.maxBlur }));
     } else {
       builder.add(effects.bloom({ name: "bloom", intensity: look.bloom.intensity, threshold: look.bloom.threshold, scatter: look.bloom.radius }));
     }
     builder
-      .add(effects.colorGrade({ name: "grade", exposure: look.grade.exposure, contrast: look.grade.contrast, saturation: look.grade.saturation, ...(row ? { temperature: row.grade.temperature, tint: row.grade.tint, ...(enabled("lut") ? { lut: ROUTE_LUT_URL[row.id], lutIntensity: SALTWIND_LUT_INTENSITY } : {}) } : {}) }))
+      .add(effects.colorGrade({ name: "grade", exposure: look.grade.exposure, contrast: look.grade.contrast, saturation: look.grade.saturation, ...(row ? { vibrance: row.grade.vibrance, temperature: row.grade.temperature, tint: row.grade.tint, ...(enabled("lut") ? { lut: ROUTE_LUT_URL[row.id], lutIntensity: SALTWIND_LUT_INTENSITY } : {}) } : {}) }))
       .add(effects.vignette({ name: "vignette", intensity: look.vignette, smoothness: 0.7 }))
       .add(effects.antiAlias({ name: "fxaa", mode: "fxaa" }));
     if (row && row.post.grain > 0) builder.add(effects.filmGrain({ name: "grain", intensity: row.post.grain }));
@@ -967,7 +970,7 @@ export function buildWorld(
     };
     if (heroIdol) {
       // 5.7.1 automotive lacquer clearcoat + chrome roll-hoops (aligned to swRoadsterBodyB arches behind the seats) + HDR signal-red taillights.
-      const roadsterLacquerOverrides = [{ clearcoat: 1.0, clearcoatRoughness: 0.06, envMapIntensity: 1.35 }] as const;
+      const roadsterLacquerOverrides = [{ clearcoat: 1.0, clearcoatRoughness: 0.025, envMapIntensity: 2.0 }] as const;
       const rollHoopMat = material.studioMetal({ color: "#eef4fa", metallic: 0.96, roughness: 0.12, envMapIntensity: 1.35 });
       builder.add(group("car-body", [
         model(heroIdol, { scaleMode: "world", name: "car-body-idol", position: [0, IDOL_HERO_BODY_Y, IDOL_HERO_BODY_Z], rotation: [0, Math.PI, 0], scale: IDOL_HERO_BODY_SCALE, castShadow: true, receiveShadow: true, materialOverrides: roadsterLacquerOverrides }),
@@ -1587,8 +1590,8 @@ export function buildWorld(
     }
     return { pool, index, box: unionBox(pieceSpec(def.piece, def.variant)!.boxes), wheels };
   };
-  const trafficClearcoatOverrides = [{ clearcoat: 0.96, clearcoatRoughness: 0.07, envMapIntensity: 1.3 }] as const;
-  const semiClearcoatMetallicOverrides = [{ roughness: 0.28, metallic: 0.32, clearcoat: 1.0, clearcoatRoughness: 0.06, envMapIntensity: 1.35 }] as const;
+  const trafficClearcoatOverrides = [{ clearcoat: 1.0, clearcoatRoughness: 0.04, envMapIntensity: 1.55 }] as const;
+  const semiClearcoatMetallicOverrides = [{ roughness: 0.26, metallic: 0.32, clearcoat: 1.0, clearcoatRoughness: 0.04, envMapIntensity: 1.6 }] as const;
   for (const pool of idolPools.values()) {
     const isHeavyCab = /swSemi|swTractor/i.test(pool.id);
     builder.add(instances.model(pool.ref, { scaleMode: "world", name: pool.id, transforms: pool.specs as AuraTransformSpec[], castShadow: true, receiveShadow: true, materialOverrides: isHeavyCab ? semiClearcoatMetallicOverrides : trafficClearcoatOverrides }).runtime({ id: pool.id }));
@@ -1605,7 +1608,7 @@ export function buildWorld(
     maxVertices: 64,
     maxIndices: 64,
     material: row
-      ? material.carPaint({ color: "#ffffff", roughness: 0.24, metallic: 0.48, clearcoat: 0.92, clearcoatRoughness: 0.07 })
+      ? material.carPaint({ color: "#ffffff", roughness: 0.22, metallic: 0.48, clearcoat: 1, clearcoatRoughness: 0.04, envMapIntensity: 1.4 })
       : material.pbr({ color: "#ffffff", roughness: 0.52, metallic: 0.15 })
   });
   const rigGeo = rigs.addGeometry("box");

@@ -240,7 +240,7 @@ void main() {
   }
   vec3 N = normalize(vec3(-g.x, 1.0, -g.y));
   float ndv = max(dot(N, V), 0.0);
-  float F = (0.02 + 0.98 * pow(clamp(1.0 - ndv, 0.0, 1.0), 5.0)) * 0.9;
+  float F = (0.06 + 0.94 * pow(clamp(1.0 - ndv, 0.0, 1.0), 5.0)) * 0.98;
   vec3 R = reflect(-V, N);
   R.y = abs(R.y) + 0.005;
   R = normalize(R);
@@ -248,7 +248,7 @@ void main() {
 
   float alpha = clamp(sqrt(0.0025 + lost * 2.0 + sq(foot / max(dist, 1.0)) * 3.0), 0.07, 0.6);
   vec3 H = normalize(sunDir + V);
-  float glitter = ggx(max(dot(N, H), 0.0), alpha) * F * 0.25 * max(sunDir.y + 0.15, 0.0);
+  float glitter = ggx(max(dot(N, H), 0.0), alpha) * F * 0.45 * max(sunDir.y + 0.15, 0.0);
   vec3 sunSpec = sunColor * min(glitter, 30.0);
 
   float depthMix = clamp(0.5 + crest * 1.4, 0.0, 1.0);
@@ -263,7 +263,7 @@ void main() {
   // GU47 RH47-06 sun glitter path: a broad lobe toward the sun's azimuth on top of the sharp highlight
   vec3 Rg = reflect(-V, N);
   float path = pow(max(dot(Rg, sunDir), 0.0), 42.0) * min(whitecaps * 1.5, 1.0) * max(sunDir.y + 0.12, 0.0);
-  sunSpec += sunColor * path * 0.72;
+  sunSpec += sunColor * path * 1.1;
   vec3 col = mix(lit, reflected, clamp(F, 0.0, 1.0)) + sunSpec;
   // GU47 RH47-06 wind whitecaps + shoreward breaker foam lace, faded by pixel footprint
   if (whitecaps > 0.0) {
