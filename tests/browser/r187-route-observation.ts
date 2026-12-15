@@ -6,6 +6,7 @@ import type { MemorySample, RouteKind } from "./r187-route-roster";
 
 interface LiveApp {
   info?: { memory: MemorySample; render: { frame: number } };
+  capture?(options: { type: "png-blob" }): Promise<Blob>;
   pause(): void;
   disposeAsync(): Promise<void>;
 }
@@ -96,6 +97,28 @@ export async function capture(page: Page, index: number, info: TestInfo, name: s
   writeFileSync(info.outputPath(name + ".png"), bytes);
   await info.attach(name, { path: info.outputPath(name + ".png"), contentType: "image/png" });
   const stats = analyzePng(bytes);
+  // Keep the browser image as the presentation gate. A direct frame helps distinguish
+  // an empty render target from a compositor that presented only the DOM overlay.
+  if (process.env.R187_COMPARE_CAPTURE === "1") {
+    const encoded = await page.evaluate(async () => {
+      const apps = (window as unknown as Host).__AURA3D_LIVE_APPS__?.all();
+      if (apps?.length !== 1 || !apps[0]?.capture) return null;
+      const frame = await apps[0].capture({ type: "png-blob" });
+      return new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = () => reject(reader.error);
+        reader.onload = () => resolve(String(reader.result).split(",")[1]!);
+        reader.readAsDataURL(frame);
+      });
+    });
+    if (encoded) {
+      const direct = Buffer.from(encoded, "base64");
+      const path = info.outputPath(name + "-engine.png");
+      writeFileSync(path, direct);
+      await info.attach(name + "-engine", { path, contentType: "image/png" });
+      console.log("R187_FRAME_COMPARISON", name, JSON.stringify({ browser: stats, engine: analyzePng(direct) }));
+    }
+  }
   // Reject a solid clear, a tiny canvas, and a black frame even when UI text changed outside the viewport.
   if (stats.width < 64 || stats.height < 64 || stats.lumaMean < 2 || stats.lumaVariance < 4 || stats.uniqueColorBuckets < 8) {
     throw new Error(`Unusable ${name} pixels ${JSON.stringify(stats)}`);

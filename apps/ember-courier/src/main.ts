@@ -85,8 +85,10 @@ async function openDeck() {
     facing = Math.PI;
     launch.blur();
   }
-  launch.addEventListener("click", start);
-  element("restart").addEventListener("click", () => { reset(); start(); });
+  const lifetime = new AbortController();
+  const { signal } = lifetime;
+  launch.addEventListener("click", start, { signal });
+  element("restart").addEventListener("click", () => { reset(); start(); }, { signal });
   function step(dt: number) {
     const input = game.input;
     if (!input) return;
@@ -164,16 +166,29 @@ async function openDeck() {
       launch.disabled=false; status.textContent=""; loop.start();
     }
   });
-  reduced.addEventListener("change",()=>{state.reducedMotion=reduced.matches;});
+  reduced.addEventListener("change",()=>{state.reducedMotion=reduced.matches;}, { signal });
   app.onDeviceLost(()=>fail("Graphics device lost."));
   app.onDeviceRestored(()=>{state.status="loading";state.error="";});
-  window.addEventListener("pagehide",e=>{if(!e.persisted){loop.stop();game.dispose();}});
+  // A host can dispose the app directly without navigating away. The simulation
+  // and the game shell both own frame callbacks outside the renderer.
+  app.onRenderTermination?.(event => {
+    if (event.state !== "disposed") return;
+    state.status = "disposed";
+    delete document.body.dataset.sceneReady;
+    lifetime.abort();
+    loop.stop();
+    try { controller.dispose(); } finally { void game.dispose(); }
+  });
+  window.addEventListener("pagehide", e => {
+    if (!e.persisted) void game.dispose();
+  }, { signal });
   reset();
   game.start();
   await game.ready();
   firstPresented=true;
 }
 function fail(error:unknown) {
+  if (state.status === "disposed") return;
   state.status="error";state.error=error instanceof Error?error.message:String(error);
   delete document.body.dataset.sceneReady;
   status.textContent="The relay deck could not start. Reload to reconnect.";
