@@ -163,7 +163,7 @@ function normalizeHead(html, route) {
   const ld = { ...route.ld };
   if (!ld.description) ld.description = description;
   if (!ld.image) ld.image = route.image;
-  if (ld["@type"] === "VideoGame") ld.softwareVersion = VERSION;
+  if (ld["@type"] === "VideoGame" || ld["@type"] === "WebApplication") ld.softwareVersion = VERSION;
 
   const block = [
     `    <meta name="description" content="${escapeHtml(description)}" />`,
