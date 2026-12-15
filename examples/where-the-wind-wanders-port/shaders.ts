@@ -352,10 +352,15 @@ void main() {
   float pathBand = exp(-(pathD * pathD) / 0.55) * step(-52.0, p.x) * step(p.x, 58.0);
   float pathEdge = smoothstep(0.25, 0.75, pathBand + (lay - 0.5) * 0.5);
   albedo = mix(albedo, vec3(0.6, 0.4, 0.15) * (0.9 + 0.2 * bristle), pathEdge * 0.42 * paintAmt);
-  // a little relief from the brush field so slopes catch the sun
+  // 6.0 uplift: real relief from the brush field (tussocks) plus a broad swell octave, so the meadow and slopes
+  // shade with the sun like a sculpted, normal-mapped terrain instead of a flat painted sheet
   float e = 0.12;
   float h0 = vnoise(p * 2.4);
-  vec3 n = normalize(vNormal + vec3((vnoise(p * 2.4 + vec2(e, 0.0)) - h0), 0.0, (vnoise(p * 2.4 + vec2(0.0, e)) - h0)) * 0.9);
+  float s0 = fbm(p * 0.6);
+  vec2 tussock = vec2(vnoise(p * 2.4 + vec2(e, 0.0)) - h0, vnoise(p * 2.4 + vec2(0.0, e)) - h0) * 2.4;
+  vec2 swell = vec2(fbm(p * 0.6 + vec2(e, 0.0)) - s0, fbm(p * 0.6 + vec2(0.0, e)) - s0) * 6.0;
+  vec2 relief = tussock + swell;
+  vec3 n = normalize(vNormal + vec3(relief.x, 0.0, relief.y));
   vec3 view = normalize(cameraPosition - vWorld);
   vec3 lit = lightSurface(albedo, n, 0.9 + 0.1 * brush, 0.35, 0.0, view, vWorld);
 #ifdef WIND_HERO_SHADOW

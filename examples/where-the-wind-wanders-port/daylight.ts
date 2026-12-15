@@ -219,16 +219,16 @@ export interface LookPost {
 export const DAY_POST: LookPost = {
   paper: 0.015,
   grain: 0.008,
-  bloom: { intensity: 0.3, threshold: 1.05, scatter: 0.55, color: "#fff6ea" },
-  grade: { contrast: 1.14, saturation: 1.22, exposure: 1.07 },
-  vignette: { intensity: 0.12, smoothness: 0.8, color: "#2a2418" }
+  bloom: { intensity: 0.52, threshold: 1.0, scatter: 0.62, color: "#fff6ea" },
+  grade: { contrast: 1.18, saturation: 1.22, exposure: 1.07 },
+  vignette: { intensity: 0.2, smoothness: 0.8, color: "#2a2418" }
 };
 export const DUSK_POST: LookPost = {
   paper: 0.04,
   grain: 0.02,
-  bloom: { intensity: 0.42, threshold: 0.92, scatter: 0.55, color: "#ffe2b8" },
-  grade: { contrast: 1.1, saturation: 1.14, exposure: 1.05 },
-  vignette: { intensity: 0.16, smoothness: 0.75, color: "#3a2a1c" }
+  bloom: { intensity: 0.72, threshold: 0.85, scatter: 0.65, color: "#ffe2b8" },
+  grade: { contrast: 1.14, saturation: 1.14, exposure: 1.05 },
+  vignette: { intensity: 0.24, smoothness: 0.75, color: "#3a2a1c" }
 };
 export function lookPostFor(keyIndex: number): LookPost {
   return isDuskKey(keyIndex) ? DUSK_POST : DAY_POST;
