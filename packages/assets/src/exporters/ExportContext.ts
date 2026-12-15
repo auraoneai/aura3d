@@ -145,6 +145,7 @@ interface PointerProvenanceEntry {
   readonly kind: PointerTargetKind;
   readonly index: number;
   readonly target: WeakRef<object>;
+  readonly textureCoord?: number;
   readonly meshIndex?: number;
   readonly mesh?: WeakRef<object>;
 }
@@ -169,6 +170,15 @@ const requiredPointerSnapshots = new WeakMap<object, RequiredPointerSnapshotCont
 /** @internal True only for a core channel emitted from an identified original core track. */
 export function hasVerifiedExportCoreChannelOrigin(channel: AuraExportAnimationChannel): boolean {
   return importedCoreChannels.has(channel);
+}
+
+// A required transform belongs to a particular UV stream, even when the
+// material has no currently visible primitives to validate against.
+function pointerTextureCoord(pointer: string, target: object): number | undefined {
+  const path = /^\/materials\/\d+\/(.+)\/extensions\/KHR_texture_transform\/(?:offset|scale|rotation)$/.exec(pointer)?.[1];
+  if (!path) return undefined;
+  const settings = GLTF_TEXTURE_TRANSFORM_BINDINGS.find(binding => binding.pointer === path)?.texture(target as AuraExportMaterial);
+  return settings ? settings.texCoord ?? 0 : undefined;
 }
 
 /**
@@ -197,7 +207,8 @@ export function inspectExportPointerChannelProvenance(
     entry.kind !== "node" || (target as AuraExportNode | undefined)?.mesh !== entry.meshIndex
     || scene.meshes?.[entry.meshIndex!] !== entry.mesh.deref()
   );
-  const verified = channel.pointer === entry.provenance.exportedPointer && target !== undefined && target === originalTarget && !meshChanged;
+  const verified = channel.pointer === entry.provenance.exportedPointer && target !== undefined && target === originalTarget && !meshChanged
+    && (entry.textureCoord === undefined || pointerTextureCoord(channel.pointer, target) === entry.textureCoord);
   const resolvedPointer = entry.kind === "material"
     ? entry.provenance.exportedPointer.replace(/^\/materials\/(?:0|[1-9]\d*)\//, `/materials/${index}/`)
     : entry.provenance.exportedPointer;
@@ -247,7 +258,9 @@ function registerExportPointerProvenance(
     pointer: source.pointer, required: source.required, exportedPointer: channel.pointer
   });
   pointerChannelProvenance.set(channel, Object.freeze({
-    provenance, kind, index, target: new WeakRef(target), meshIndex, mesh: mesh === undefined ? undefined : new WeakRef(mesh)
+    provenance, kind, index, target: new WeakRef(target),
+    textureCoord: kind === "material" ? pointerTextureCoord(channel.pointer, target) : undefined,
+    meshIndex, mesh: mesh === undefined ? undefined : new WeakRef(mesh)
   }));
 }
 export interface AuraExportAnimation {

@@ -113,7 +113,7 @@ export const GLTF_EXTENSION_SUPPORT_MATRIX: readonly GLTFExtensionSupportEntry[]
   entry("KHR_animation_pointer", "animation", "parsed-with-limits", ["GLTFLoader", "GLTFSceneAnimationRuntime", "TypedGLBActor"], [
     "Node TRS/weights, a bounded material-uniform allowlist, and scene-light intensity/color/range tracks can apply at runtime.",
     "KHR_texture_transform offset, scale and rotation tracks bind core and extension maps with matching per-slot shader uniforms.",
-    "Required texture-transform pointers need an authored target and compatible source/UV set at import. Playback needs a compatible live shader and bound map. Unlit materials animate only the base color texture.",
+    "Required texture-transform pointers need an authored target and compatible source/UV set at import. Playback needs a compatible live shader and bound map. Pending maps may resolve later. Unlit materials animate only the base color texture.",
     "Converted specular-glossiness extension texture slots have no direct animation binding.",
     "Imported light tracks address the source definition and update its live node instances; missing lights and unsupported range bindings are diagnosed.",
     "Generic mixer blends that merge distinct source identities or source and manual tracks into the same target are reported missing. Source identity is in-memory only: cloning or serializing tracks or scenes loses it, and reconstructed name tracks use ordinary name matching.",

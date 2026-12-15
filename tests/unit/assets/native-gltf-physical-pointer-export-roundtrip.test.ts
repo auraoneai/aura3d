@@ -328,6 +328,20 @@ describe("physical material animation pointer export", () => {
     }
   });
 
+  it.each([1, 2, 3])("preserves an authored required texture transform on UV set %i", async (texCoord) => {
+    const loader = new GLTFLoader();
+    const doc = authoredTextureTransform(true);
+    doc.materials[1].pbrMetallicRoughness.baseColorTexture.texCoord = texCoord;
+    const asset = await load(loader, doc);
+    try {
+      const output = json(exportGLTF(sceneFromGLTFAsset(asset)));
+      expect(output.materials[1].pbrMetallicRoughness.baseColorTexture.texCoord).toBe(texCoord);
+      expect(output.extensionsRequired).toContain("KHR_animation_pointer");
+    } finally {
+      loader.dispose(asset);
+    }
+  });
+
   it.each(["unsupported-uv", "unlit-uv", "specular-glossiness"])("rejects an edited required texture binding: %s", async (edit) => {
     const loader = new GLTFLoader();
     const asset = await load(loader, authoredTextureTransform(true));
