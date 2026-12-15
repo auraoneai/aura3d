@@ -30,7 +30,9 @@ export const BANK_CAMERA_TARGET: readonly [number, number, number] = [0.1, 0.02,
 export const BANK_CAMERA_FOV = 40;
 /** Runtime id of the lamp's key spot. */
 export const KEY_SPOT_NODE = "pendant-spot";
-export const KEY_SPOT_INTENSITY = 53;
+// 6.0: 53 -> 68 with output exposure 1.05 -> 0.95 (main.ts): a hotter, crisper pool on the cloth against the same dark
+// room, so the balls' clearcoat highlights and the lacquered rails catch the lamp and bloom.
+export const KEY_SPOT_INTENSITY = 68;
 export const KEY_SPOT_POSITION: readonly [number, number, number] = [0, 0.98, 0];
 /** Underside of the canopy lamp above the cloth (regulation ~1 m). */
 export const LAMP_SHADE_RIM_Y = 1.0;
@@ -126,16 +128,17 @@ export function buildBankScene(hdriUrl: string) {
   const feltMat = material.felt({
     name: "tournament-baize-felt",
     color: "#06401f",
-    sheen: 0.55,
-    sheenColor: "#2f7a4a",
-    sheenRoughness: 0.6,
+    // 6.0: a stronger, brighter sheen lobe so the nap catches the lamp at grazing angles (worsted baize, not paint).
+    sheen: 0.85,
+    sheenColor: "#4f9a68",
+    sheenRoughness: 0.5,
     ...maybe(baize, (b) => ({ texture: b.color, normal: b.normal, normalScale: 0.55 }))
   } as AuraMaterialSpec);
   const cushionFeltMat = material.felt({
     name: "cushion-nose-felt",
     color: "#053519",
-    sheen: 0.55,
-    sheenColor: "#2c7045",
+    sheen: 0.85,
+    sheenColor: "#46905f",
     ...maybe(baize, (b) => ({ texture: b.color, normal: b.normal, normalScale: 0.45 }))
   } as AuraMaterialSpec);
   const walnut = (key: string, repeat: readonly [number, number], rotation = 0, roughness = 0.24, envMapIntensity = 1) => {
@@ -512,11 +515,20 @@ export function buildBankScene(hdriUrl: string) {
     lights.point({ name: "scoreboard wall sconce", color: "#ffa45a", intensity: 1.3, distance: 3, position: [boardX - 0.3, boardY + 0.2, BACK_Z + 0.5], shadow: false }).toJSON()
   );
 
-  // Warm smoke: thin exp2 fog that fades the far walls into the dark without greying the cloth; soft bloom on
-  // the diffuser and sconces only.
+  // Warm smoke: thin exp2 fog that fades the far walls into the dark without greying the cloth.
+  // 6.0 post chain, authored at production strength (the engine's defaults are tuned for metre-scale scenes; a 2.5 m
+  // table needs a short AO radius so the rail undercuts, pocket throats and ball contacts darken without a halo):
+  // GTAO under the rails and balls, screen-space contact shadows from the lamp, SSR on the lacquered rails and the
+  // clearcoated balls, a warm halo bloom on the diffuser and sconces, and a filmic tungsten grade with an edge vignette
+  // (smoothness 2: the corners fall to black, the table keeps its light) so the lit table is the only thing the eye reads.
   nodes.push(
     effects.fog({ name: "hall smoke", mode: "exp2", color: "#0e0907", density: 0.13 } as never).toJSON(),
-    effects.bloom({ intensity: 0.2, threshold: 0.95, radius: 0.4 }).toJSON()
+    effects.ambientOcclusion({ name: "table gtao", intensity: 1.4, radius: 0.22, falloff: 0.55, multiBounce: true }).toJSON(),
+    effects.contactShadows({ length: 0.14, thickness: 0.02, steps: 16, intensity: 1, lights: "shadowed" }).toJSON(),
+    effects.screenSpaceReflections({ name: "lacquer and resin reflections", intensity: 1, roughness: 0.12, maxDistance: 3, thickness: 0.04 }).toJSON(),
+    effects.cinematicBloom({ threshold: 0.75, intensity: 0.6, maxIntensity: 0.8, radius: 0.55, color: "#ffcf8f", antiBlowout: true }).toJSON(),
+    effects.colorGrade({ name: "tungsten hall grade", contrast: 1.16, saturation: 1.2, vibrance: 0.28, temperature: 0.06, gain: [1.08, 1.03, 0.96] }).toJSON(),
+    effects.vignette({ name: "hall vignette", intensity: 0.48, smoothness: 2 }).toJSON()
   );
 
   return scene()
