@@ -5,6 +5,7 @@ export * from "./loaders/ColorLutLoaders.js";
 export * from "./loaders/FBXLoader.js";
 export * from "./loaders/GaussianSplatLoader.js";
 export * from "./loaders/ImageFormatLoaders.js";
+export * from "./loaders/LWOLoader.js";
 export * from "./loaders/MaterialDocumentLoader.js";
 export { AMFLoader, TDSLoader, VRMLLoader, LDrawLoader, KMZLoader, parseAMF, parse3DS, parseVRML, parseLDraw, parseKMZ } from "./loaders/LegacySceneLoaders.js";
 export type { LegacySceneOptions, LDrawImportOptions, LegacySceneImport, KMZImport, LoadedLegacySceneAsset } from "./loaders/LegacySceneLoaders.js";

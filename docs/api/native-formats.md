@@ -377,6 +377,7 @@ Rows are source-level contracts; rendered and device evidence is tracked in
 
 | Id | Extensions | Asset type | Codec | Versions / variants | Units | Coordinates | Dependencies | Known losses |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `lwo` | .lwo | model (root `model()`) | built-in | LWO2, LWO3 | metres | left-handed Y-up converted to right-handed Y-up | relative still images for surface color | polygon faces, first UV and color maps, basic surfaces only. Omits procedural nodes and animation |
 | `obj` | .obj | model (root `model()`) | built-in | ASCII | unspecified (source units kept) | right-handed, +Y up by convention (not declared) | mtllib MTL files and their map_Kd/map_Ke/bump textures, resolved relative to the document | free-form curves/surfaces and unmapped MTL statements are reported, not converted |
 | `fbx` | .fbx | model (root `model()`) | built-in | ASCII and binary 7000-7999 | UnitScaleFactor (centimetres default) converted to metres | GlobalSettings axis system converted to glTF +Y up | embedded or relative texture files | NURBS, constraints, cameras/lights outside the mapped subset and layered textures are diagnosed |
 | `usd` | .usd, .usda, .usdz | model (root `model()`) | built-in | USDA 1.0; USDZ stored ZIP | metersPerUnit (default 0.01) converted to metres | upAxis Y or Z converted to glTF +Y up | USDZ archive members or relative asset paths | binary crate (usdc) layers, composition arcs and unsupported schemas are rejected or diagnosed |

@@ -18,6 +18,7 @@ import { parseEXR } from "../EXRLoader.js";
 import { createMD2GLTFAsset, MD2Loader, parseBVH, parseMDD, type MD2Asset } from "./AnimationFormatLoaders.js";
 import { ColladaLoader } from "./ColladaLoader.js";
 import { parse3DLCube } from "./ColorLutLoaders.js";
+import { LWOLoader } from "./LWOLoader.js";
 import { FBXLoader } from "./FBXLoader.js";
 import { parseImageFormat, type NativeImageFormat, type NativeImageOptions } from "./ImageFormatLoaders.js";
 import { AMFLoader, KMZLoader, LDrawLoader, TDSLoader, VRMLLoader } from "./LegacySceneLoaders.js";
@@ -58,6 +59,7 @@ const entry = (value: NativeFormatCatalogEntry): NativeFormatCatalogEntry => Obj
 
 export const NATIVE_FORMAT_CATALOG: readonly NativeFormatCatalogEntry[] = Object.freeze([
   entry({ id: "obj", name: "Wavefront OBJ", extensions: ["obj"], mediaTypes: ["model/obj"], kind: "scene", assetType: "model", codec: "built-in", rootModel: true, versions: ["ASCII"], units: "unspecified (source units kept)", coordinates: "right-handed, +Y up by convention (not declared)", dependencies: "mtllib MTL files and their map_Kd/map_Ke/bump textures, resolved relative to the document", losses: "free-form curves/surfaces and unmapped MTL statements are reported, not converted" }),
+  entry({ id: "lwo", name: "LightWave Object", extensions: ["lwo"], mediaTypes: ["model/vnd.lwo", "application/x-lwo"], kind: "scene", assetType: "model", codec: "built-in", rootModel: true, versions: ["LWO2", "LWO3"], units: "metres", coordinates: "left-handed Y-up converted to right-handed Y-up", dependencies: "relative still images used by surface color maps", losses: "polygon faces, first UV and color maps, and basic surfaces only. Procedural nodes and animation are omitted" }),
   entry({ id: "fbx", name: "Autodesk FBX", extensions: ["fbx"], mediaTypes: ["application/octet-stream"], kind: "scene", assetType: "model", codec: "built-in", rootModel: true, versions: ["ASCII and binary 7000-7999"], units: "UnitScaleFactor (centimetres default) converted to metres", coordinates: "GlobalSettings axis system converted to glTF +Y up", dependencies: "embedded or relative texture files", losses: "NURBS, constraints, cameras/lights outside the mapped subset and layered textures are diagnosed" }),
   entry({ id: "usd", name: "USD (USDA / USDZ)", extensions: ["usd", "usda", "usdz"], mediaTypes: ["model/vnd.usda", "model/vnd.usdz+zip"], kind: "scene", assetType: "model", codec: "built-in", rootModel: true, versions: ["USDA 1.0", "USDZ stored ZIP"], units: "metersPerUnit (default 0.01) converted to metres", coordinates: "upAxis Y or Z converted to glTF +Y up", dependencies: "USDZ archive members or relative asset paths", losses: "binary crate (usdc) layers, composition arcs and unsupported schemas are rejected or diagnosed" }),
   entry({ id: "collada", name: "COLLADA", extensions: ["dae"], mediaTypes: ["model/vnd.collada+xml"], kind: "scene", assetType: "model", codec: "built-in", rootModel: true, versions: ["1.4.1", "1.5.0"], units: "<unit meter> converted to metres", coordinates: "<up_axis> X/Y/Z converted to glTF +Y up", dependencies: "image library URIs relative to the document", losses: "physics, kinematics, effects outside common profile are diagnosed" }),
@@ -246,6 +248,7 @@ function modelLoader(id: string, limits: NativeFormatLimits, codecs: NativeForma
   const scientific = { maxBytes: limits.maxFileBytes, maxElements: limits.maxElements, maxOutputBytes: limits.maxDecodedBytes };
   switch (id) {
     case "obj": return new OBJLoader();
+    case "lwo": return new LWOLoader(limits);
     case "fbx": return new FBXLoader({ maxBytes: limits.maxFileBytes, maxArrayElements: limits.maxElements * 4, maxTexturePixels: limits.maxPixels });
     case "usd": return new USDLoader(undefined, { maxFileBytes: limits.maxFileBytes, maxExpandedBytes: limits.maxExpandedBytes, maxVertices: Math.min(limits.maxElements, 250_000) });
     case "collada": return new ColladaLoader({ maxBytes: Math.min(limits.maxFileBytes, 32 * 1024 * 1024), maxVertices: Math.min(limits.maxElements, 250_000) });

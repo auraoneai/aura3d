@@ -33,6 +33,7 @@ const scientific = (): FactoryModule => import("./builtin-formats/scientific.js"
 /** One dynamic import per parser module: it is fetched the first time a file of its format is loaded. */
 const MODULES: Readonly<Record<string, () => FactoryModule>> = {
   obj: () => import("./builtin-formats/obj.js"),
+  lwo: () => import("./builtin-formats/lwo.js"),
   fbx: () => import("./builtin-formats/fbx.js"),
   usd: () => import("./builtin-formats/usd.js"),
   collada: () => import("./builtin-formats/collada.js"),
