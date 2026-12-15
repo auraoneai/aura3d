@@ -32,6 +32,14 @@ Set `receiveShadow: true` on the `material.custom` spec (or `#include <a3d_shado
 your lit term by `a3dSunShadowAuto` (arguments: world position, normal): 1 in light, less in the key light's shadow.
 It follows the light's `shadow` options like a PBR surface does, and is exactly 1 with no shadow map.
 
+## Screen-space reflections
+
+SSR reads per-pixel roughness from guides the built-in materials write. A custom
+reflective surface (road, water, polished floor) should `#include <a3d_ssr>` and call
+`a3dWriteSsrMaterial(worldNormal, worldPosition, roughness)` (or add `metalness, f0`);
+otherwise a frame with only custom ground falls back to one roughness for the whole
+frame (`POST_SSR_MATERIAL_INPUTS_UNAVAILABLE`) and matte surfaces read wet. WebGL2 only.
+
 ## NaN and Inf safety
 
 Apple GPUs return NaN where a software renderer returns a number. One NaN in a

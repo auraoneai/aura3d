@@ -4,6 +4,7 @@ import { A3D_LIGHTS_GLSL } from "./lights.glsl";
 import { A3D_MATH_GLSL } from "./math.glsl";
 import { A3D_NOISE_GLSL } from "./noise.glsl";
 import { A3D_SKY_GLSL } from "./sky.glsl";
+import { A3D_SSR_GLSL } from "./ssr.glsl";
 import { A3D_SCENE_GLSL, A3D_SHADOW_GLSL } from "./shadow.glsl";
 import { A3D_TOON_GLSL } from "./toon.glsl";
 import { A3D_TRIPLANAR_GLSL } from "./triplanar.glsl";
@@ -106,6 +107,15 @@ export const A3D_AUTHOR_GLSL_CHUNKS: readonly A3dAuthorGlslChunk[] = [
     source: A3D_IBL_GLSL,
     stages: ["fragment"],
     provides: ["vec3 a3dEnvDiffuse(N)", "vec3 a3dEnvSpecular(R, roughness)"]
+  },
+  {
+    name: "a3d_ssr",
+    source: A3D_SSR_GLSL,
+    stages: ["fragment"],
+    provides: [
+      "void a3dWriteSsrMaterial(worldNormal, worldPosition, roughness[, metalness, f0])",
+      "vec3 a3dSsrViewNormal(worldNormal)", "float a3dSsrViewDepth(worldPosition)"
+    ]
   },
   {
     name: "a3d_rim",

@@ -30,10 +30,38 @@ Custom shaders write linear light and the output stage sRGB-encodes it (see `col
 | `a3d_triplanar` | fragment | `a3dTriplanarWeights(n, blendBias)`, `a3dTriplanar(sampler2D tex, p, n, scale, blendBias)` |
 | `a3d_toon` | vertex, fragment | `a3dToonRamp(x, steps, soft)`, `a3dToonLight(n, lightDir, steps)`, `a3dToonRim(n, viewDir, width)`, `a3dToonStep(x, edge, soft)` |
 | `a3d_shadow` | fragment | `a3dSunShadow(worldPos, normal, toLight)`, `a3dSunShadowAuto(worldPos, normal)`: 1 in light, less than 1 in the key light's shadow; set `receiveShadow: true` on the spec to include it automatically |
+| `a3d_ssr` | fragment | `a3dWriteSsrMaterial(worldNormal, worldPosition, roughness[, metalness, f0])`: writes this pixel's surface to the SSR material guides (see below); `a3dSsrViewNormal(worldNormal)`, `a3dSsrViewDepth(worldPosition)` |
 | `colorspace_decode` | vertex, fragment | `a3dSrgbToLinear(vec3\|vec4)`: use with `output: { toneMapping: "none" }` so a hex colour shows as authored |
 | `colorspace_encode` | vertex, fragment | `a3dLinearToSrgb(vec3\|vec4)` |
 
 Include several chunks in one shader freely: they define disjoint names.
+
+## SSR roughness from custom materials
+
+Screen-space reflections (S3) read each pixel's normal, metalness, F0 and roughness from two guide attachments the built-in lit programs write in the forward pass. A custom shader writes none by default: when no draw in the frame writes guides, S3 uses one roughness for the whole frame (`effects.screenSpaceReflections({ roughness })`, reported as `POST_SSR_MATERIAL_INPUTS_UNAVAILABLE` in `diagnostics().post.skipped`), and when other draws do, the custom surface is not a reflection receiver. Include `a3d_ssr` and report the surface yourself:
+
+```ts
+material.custom({
+  glsl: {
+    vertex: `out vec3 vWorld; out vec3 vN;
+void main() { vWorld = (modelMatrix * vec4(position, 1.0)).xyz; vN = normalize(normalMatrix * normal);
+  gl_Position = modelViewProjectionMatrix * vec4(position, 1.0); }`,
+    fragment: `#include <a3d_ssr>
+in vec3 vWorld; in vec3 vN; out vec4 outColor;
+void main() {
+  vec3 N = normalize(vN);
+  float roughness = 0.2;
+  a3dWriteSsrMaterial(N, vWorld, roughness); // dielectric, F0 0.04
+  outColor = vec4(vec3(0.05), 1.0);
+}`
+  }
+});
+```
+
+- `a3dWriteSsrMaterial(worldNormal, worldPosition, roughness, metalness, f0)` takes metalness and the RGB F0 for metals and tinted coats. Pass the same world position the surface is drawn at: S3 matches a guide by its view depth.
+- S3 reflects at full strength up to roughness 0.35 and not at all from 0.5, so a matte surface that writes its roughness stops mirroring.
+- The material gets a second program (`<shaderKey>/ssr`) with the guide outputs; the WebGL2 forward pass uses it for opaque, depth-writing draws into an SSR target, and every other pass uses the ordinary program, in which the call does nothing. Your colour output gets `layout(location = 0)`; an output already at another location keeps the material unguided.
+- WebGL2 only: a WGSL twin on WebGPU writes no guides yet, and blended (`transparent: true`) custom materials never do.
 
 ## Sun shadows on custom materials
 

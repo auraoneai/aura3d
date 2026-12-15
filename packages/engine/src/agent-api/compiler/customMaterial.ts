@@ -787,6 +787,35 @@ function withSceneFog(spec: AuraCustomMaterialSpec, source: string, graphWorldPo
   };
 }
 
+/** 6.0: a fragment stage that includes `a3d_ssr` gets a second (guide) program; see `withSsrGuideOutputs`. */
+const SSR_INCLUDE_PATTERN = /^\s*#include\s*<a3d_ssr>\s*$/m;
+
+/**
+ * 6.0 `a3d_ssr` guide variant of a fragment stage: the author's colour output takes location 0 (GLSL ES requires every
+ * output to carry a location once one does), and a wrapper main clears both guide outputs before the author's main runs,
+ * so a path that never calls `a3dWriteSsrMaterial` leaves the pixel unguided (zero) instead of undefined. Returns
+ * undefined when the stage has no `void main()` or no `out vec4` colour output; the material then keeps its ordinary
+ * program on SSR frames.
+ */
+export function withSsrGuideOutputs(source: string): string | undefined {
+  const output = customFragmentOutputName(source);
+  if (!output || !AUTHOR_MAIN_PATTERN.test(source)) return undefined;
+  const declaration = new RegExp(`(?:layout\\s*\\(([^)]*)\\)\\s*)?\\bout\\s+((?:(?:lowp|mediump|highp)\\s+)?vec4\\s+${output}\\s*;)`);
+  const match = declaration.exec(source);
+  if (!match) return undefined;
+  const location = match[1] === undefined ? undefined : /\blocation\s*=\s*(\d+)/.exec(match[1])?.[1];
+  if (match[1] !== undefined && location !== "0") return undefined;
+  const located = match[1] === undefined ? source.replace(declaration, `layout(location = 0) out $2`) : source;
+  return [
+    located.replace(AUTHOR_MAIN_PATTERN, "void a3dSsrAuthorMain()"),
+    "void main() {",
+    "  a3dSsrNormalDepth = vec4(0.0);",
+    "  a3dSsrSpecular = vec4(0.0);",
+    "  a3dSsrAuthorMain();",
+    "}"
+  ].join("\n");
+}
+
 /**
  * WGSL `#include <name>` expansion — `patch` wins, else the registered wgsl half (or shared GLSL), else the WGSL author
  * chunks (`<a3d_shadow>`, `<a3d_scene>`), each of which expands at most once per stage like its GLSL half.
@@ -1156,6 +1185,11 @@ export class AuraCustomShaderMaterial extends PortableShaderMaterial {
    * depth-only fragment). `DepthPass` draws shadow casters with it, so vertex displacement moves the shadow too.
    */
   readonly customDepthShaderKey: string | undefined;
+  /**
+   * 6.0 (`#include <a3d_ssr>`): shader-library key of the SSR guide variant (WebGL2). The forward pass draws an opaque
+   * item with it when the target carries the SSR material guides, so the author's `a3dWriteSsrMaterial` reaches S3.
+   */
+  readonly customSsrShaderKey: string | undefined;
   override readonly graphSkinningShaderKeys: Readonly<{ four: string; eight: string }> | undefined = undefined;
   override readonly graphSkinningDepthShaderKeys: Readonly<{ four: string; eight: string }> | undefined = undefined;
   private readonly typedGraphSkinningKeys = new Map<string, string>();
@@ -1221,6 +1255,23 @@ export class AuraCustomShaderMaterial extends PortableShaderMaterial {
       ...(graphStorage ? { graphStorage: { forward: graphStorage.forward, depth: graphStorage.depth } } : {}),
       ...(!raw && /^\s*\/\/ @aura3d-graph-lighting:metallic-roughness\s*$/m.test(vertexSource) ? { graphLightingModel: "metallic-roughness" as const } : {})
     });
+    // 6.0 a3d_ssr: the guide variant shares the vertex stage; WebGL2 only (the WGSL twin, if any, keeps no guides).
+    const ssrFragment = !raw && !graphAttributes.length && SSR_INCLUDE_PATTERN.test(spec.glsl.fragment) ? withSsrGuideOutputs(fragmentSource) : undefined;
+    if (ssrFragment !== undefined) {
+      const ssrSources: PortableShaderSources = {
+        glsl: {
+          vertex: glslVertex,
+          fragment: injectPreamble(
+            adapterPreprocessor.preprocess(ssrFragment, { defines: { ...(spec.defines ?? {}), A3D_SSR_GUIDES: 1 }, includes: new AuthorIncludeOnceMap(includes) }).source,
+            fragmentPreamble(uniforms, ssrFragment),
+            "fragment"
+          )
+        }
+      };
+      this.customSsrShaderKey = acquirePortableVariant(`${this.shaderKey}/ssr`, ssrSources, this.bindingsForSources(ssrSources));
+    } else {
+      this.customSsrShaderKey = undefined;
+    }
     this.graphShadowTemplate = graphAttributes.length ? fullSources : undefined;
     this.fogUnapplied = spec.fog === true && !fogged.applied;
     const depth = graphDepthOf(spec);
@@ -1328,6 +1379,7 @@ export class AuraCustomShaderMaterial extends PortableShaderMaterial {
     super.dispose();
     releaseGlobalSource(this.shaderKey);
     if (this.customDepthShaderKey) releaseGlobalSource(this.customDepthShaderKey);
+    if (this.customSsrShaderKey) releaseGlobalSource(this.customSsrShaderKey);
     if (this.graphSkinningShaderKeys) for (const key of Object.values(this.graphSkinningShaderKeys)) releaseGlobalSource(key);
     if (this.graphSkinningDepthShaderKeys) for (const key of Object.values(this.graphSkinningDepthShaderKeys)) releaseGlobalSource(key);
     for (const key of this.typedGraphSkinningKeys.values()) releaseGlobalSource(key);
