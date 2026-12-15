@@ -58,12 +58,18 @@ describe("Cross Hop pool warmup", () => {
     const nodes = new Map([...quads, "vfx-fb-dust", "vfx-fb-ripple", "vfx-fb-sparks"]
       .map((id) => [id, { setPosition: vi.fn(), setScale: vi.fn() }] as const));
     const burst = vi.fn(() => ({ stop: vi.fn() }));
-    bindApp({ nodes, effects: { registerPreset: vi.fn(), burst } } as never);
+    const ribbon = { setPosition: vi.fn(), stop: vi.fn() };
+    const trail = vi.fn(() => ribbon);
+    bindApp({ nodes, effects: { registerPreset: vi.fn(), burst, trail } } as never);
     const restore = stageGameplayResources();
     for (const node of nodes.values()) expect(node.setPosition).toHaveBeenCalledWith(0, 0.1, -2);
     for (const id of quads) expect(nodes.get(id)!.setScale).toHaveBeenCalledWith([1, 1, 1]);
     expect(burst).toHaveBeenCalledTimes(5);
+    expect(trail).toHaveBeenCalledWith("player", expect.objectContaining({ width: 0.14 }));
+    expect(ribbon.setPosition).toHaveBeenCalledTimes(2);
+    expect(ribbon.setPosition.mock.calls[0]![0]).not.toEqual(ribbon.setPosition.mock.calls[1]![0]);
     restore();
+    expect(ribbon.stop).toHaveBeenCalledWith({ immediate: true });
     for (const node of nodes.values()) expect(node.setPosition).toHaveBeenLastCalledWith(0, -999, 0);
     for (const id of quads) expect(nodes.get(id)!.setScale).toHaveBeenLastCalledWith([0.001, 1, 0.001]);
     for (const result of burst.mock.results) expect(result.value.stop).toHaveBeenCalledOnce();

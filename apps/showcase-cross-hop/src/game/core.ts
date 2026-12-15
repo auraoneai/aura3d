@@ -419,6 +419,14 @@ export function stageGameplayResources(): () => void {
         const emitter = app.effects.burst(kind, [0, 0.1, -2], { camera: false, count: 1 });
         restore.push(() => { emitter.stop(); });
       }
+      // A coin also spawns a ribbon. A stationary player produces no
+      // triangles, so submit two distinct points behind the loading veil.
+      if (!reducedMotion) {
+        const ribbon = app.effects.trail("player", COMBO_TRAIL);
+        restore.push(() => { ribbon.stop({ immediate: true }); });
+        ribbon.setPosition([-0.2, 0.1, -2]);
+        ribbon.setPosition([0.2, 0.1, -2]);
+      }
     }
   } catch (error) {
     reset();
@@ -1633,12 +1641,13 @@ function landingEffect(l: Lane, x: number, z: number): void {
 let comboHandle: { stop(o?: { immediate?: boolean }): void; readonly alive: boolean } | null = null;
 let comboUntil = 0;
 const COMBO_SECONDS = 1.6;
+const COMBO_TRAIL = { width: 0.14, life: 0.35, color: "#ffc531" } as const;
 function comboTrail(): void {
   if (!app?.effects || reducedMotion) return;
   const live = comboHandle?.alive === true && st.time < comboUntil;
   comboUntil = st.time + COMBO_SECONDS;
   if (live) return;
-  try { comboHandle = app.effects.trail("player", { width: 0.14, life: 0.35, color: "#ffc531" }); } catch { comboHandle = null; }
+  try { comboHandle = app.effects.trail("player", COMBO_TRAIL); } catch { comboHandle = null; }
 }
 /** Stops the combo trail once the streak lapses (called from syncVisuals). */
 function syncCombo(): void {
