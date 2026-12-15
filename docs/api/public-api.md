@@ -45218,7 +45218,7 @@ export declare function currentWorkerAssets(): Readonly<AuraWorkerAssetUrls> | u
 ## create-aura3d
 
 - Version: `6.0.0`
-- Packed identity: `archive:create-aura3d@6.0.0#contents-sha256=7131429e51a20ad5aa7361024e95fcc5c7a170b31bc936da2458ede4a4be6c8c`
+- Packed identity: `archive:create-aura3d@6.0.0#contents-sha256=c0d3bdbc669f325df3c6842a0771f03096a0ab9cfedf495743f99bcbac1eb820`
 
 ### Export conditions
 
