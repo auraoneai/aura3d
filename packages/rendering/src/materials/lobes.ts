@@ -24,6 +24,7 @@ import {
   registerStockPrd04LobeVerifier,
   registerStockPrd04ReplaySafeLobeVerifier
 } from "../program/StockRegistries";
+import { registerPrd04ShaderChunks } from "../shaders/physical/index.js";
 
 const FLAG = "A3D_QR_MATERIALS";
 /** Generator-owned map slots (u_*Map samplers), never rebound by a lobe. */
@@ -339,9 +340,10 @@ export function isStockPrd04Lobe(entry: MaterialLobe): boolean {
 
 let registered = false;
 
-/** Registers all PRD-04 lobes; idempotent (lane barrel + tests may both call). */
+/** Registers all PRD-04 lobes and their backing shader chunks; idempotent. */
 export function registerPrd04MaterialLobes(): void {
   if (registered) return;
+  registerPrd04ShaderChunks();
   for (const entry of PRD04_MATERIAL_LOBES) registerMaterialLobe(entry);
   registered = true;
 }
