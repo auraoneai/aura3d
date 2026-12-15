@@ -1104,7 +1104,7 @@
     ]
   },
   "packages/rendering/src/environment/probeBuild.ts": {
-    "sha256": "10ad4ddc1d5367ca23499c5d30fbeb8725ac7a52101ff1ef63b56b9f6fbc9ed8",
+    "sha256": "7a00fbec095ca187b6f33c235a26209e118b3da71779d440481c3b4a22483258",
     "license": "MIT (Aura3D package license)",
     "owner": "WP-04 (S5-WP04-05)",
     "replacementStatus": "independent",
@@ -1112,7 +1112,8 @@
       "2026-11-02: NEUTRAL_FLOOR_SH9 regenerated from Aura's independent studio (RoomEnvironmentScene.ts) by tools/environments/bake-neutral.ts; NEUTRAL_ROOM_EXPOSURE = deriveNeutralRoomExposure() keeps the 4.x neutral mean radiance (NEUTRAL_FLOOR_RADIANCE); the legacy directional room and factory.neutral() use the same exposure-scaled room. The earlier SH data of the attributed room is gone. The embedded copy neutralEmbedded.ts was regenerated from the same bake with tools/environments/embed-neutral.mjs; it is not listed here because the scanner expands its 1,054 base64 lines into separate virtual entries, and its bytes are bound by NEUTRAL_SPECULAR_SOURCE_SHA256 / NEUTRAL_SPECULAR_SHA256 and tests/unit/environment-embedded/neutral-embedded.test.ts.",
       "Tests: tests/unit/environment-embedded/neutral-embedded.test.ts (exposure, SH9 and mip-0 texels equal the generator), tests/unit/environment-first-frame/uniform-floor.test.ts, tests/unit/contracts/impl/prd02-env-factory.test.ts, tests/unit/contracts/impl/prd02-neutral-room-legacy.test.ts.",
       "2026-12-15 UTC agent review of changes since 61acb5b51. d35ca4b1c and cc0752c44 integrate constant radiance into the spherical harmonic DC coefficient, fill half-float cube mips and expose separate cube camera matrices. The reviewed neutral probe coefficients are unchanged.",
-      "2026-12-15 UTC agent review since 1d977e73a. Neutral room exposure and SH9 generation now call projectNeutralBakeSH9 in the local SphericalHarmonics module to preserve per-add float32 rounding for the embedded assets. Runtime cube projections retain normalized float64 accumulation. The embedded coefficients did not change."
+      "2026-12-15 UTC agent review since 1d977e73a. Neutral room exposure and SH9 generation now call projectNeutralBakeSH9 in the local SphericalHarmonics module to preserve per-add float32 rounding for the embedded assets. Runtime cube projections retain normalized float64 accumulation. The embedded coefficients did not change.",
+      "2026-12-15 UTC agent review of 6447a2796. The equirectangular projection reuses Aura3D’s existing cube face selection and tie order through nearestCubeTexel in workers/cpuPrefilter.ts. It caches longitude terms and decodes only the selected RGB texels. The neutral studio bake and SH9 coefficients are unchanged. tests/unit/environment-first-frame/probe-projection.test.ts compares every output mip with full-face decoding for both rgba16f and rgba32f."
     ],
     "candidateReviews": [
       {
