@@ -1,0 +1,43 @@
+{
+  "capability": "react-18-lifecycle",
+  "version": "6.1.0",
+  "gitSha": "5f23538e43700bd7b71301e063929ab3e48d1703",
+  "renderer": "ANGLE (NVIDIA, Vulkan 1.4.312 (NVIDIA Tesla T4 (0x00001EB8)), NVIDIA)",
+  "scene": "Packed StrictMode AuraCanvas with two GLB triangles, resized after hydration and updated in place",
+  "frames": [
+    {
+      "file": "evidence/receipts/react-18-lifecycle/6.1.0/hydrated.png",
+      "label": "hydrated",
+      "sha256": "6bbc4dd6c1b72e500a7a5f57ccbaec05498c33396750878e7179c6b21178bb32",
+      "meanLuma": 27.95,
+      "nonBlackRatio": 1
+    },
+    {
+      "file": "evidence/receipts/react-18-lifecycle/6.1.0/updated.png",
+      "label": "updated",
+      "sha256": "8f9a5046496fa2830e54d7ebe84d74847c3a9edb784ce8202dc6c41377d69874",
+      "meanLuma": 44.45,
+      "nonBlackRatio": 1
+    }
+  ],
+  "tests": [
+    "tests/browser/native-react-lifecycle.spec.ts"
+  ],
+  "date": "2026-12-15T14:31:13.674Z",
+  "checks": {
+    "reactVersion": "18.3.1",
+    "reactDomVersion": "18.3.1",
+    "enginePackageHash": "28243a3225a213b0ac55d13a15ae6dd413821e22501819b3e42fae6b6087992a",
+    "adapterPackageHash": "792cee90f4ed121151694cd29bf31cf28ffd3bfefdebe341d2ec677dd07b5b8c",
+    "hydrationReusedCanvas": true,
+    "drawCalls": 2,
+    "readyCount": 5,
+    "retiredCount": 5,
+    "liveGlObjects": 0,
+    "livePointerListeners": 0,
+    "pendingAnimationFrames": 0,
+    "latePreloadCancelled": true,
+    "duplicateFrames": 0,
+    "meanChannelDelta": 16.38
+  }
+}

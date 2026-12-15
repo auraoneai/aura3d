@@ -1,0 +1,40 @@
+{
+  "capability": "scenekits-solarSystem",
+  "version": "6.1.0",
+  "gitSha": "5f23538e43700bd7b71301e063929ab3e48d1703",
+  "renderer": "ANGLE (NVIDIA, Vulkan 1.4.312 (NVIDIA Tesla T4 (0x00001EB8)), NVIDIA)",
+  "scene": "sceneKits.solarSystem() via createAuraApp(canvas, kit.toAppOptions()), 480x270, pixelRatio 1",
+  "frames": [
+    {
+      "file": "evidence/receipts/scenekits-solarSystem/6.1.0/t0.png",
+      "sha256": "12b86248561713b2a7561dc21d654725e5b0b97607c07bde8f6fa6f3a399ce89",
+      "meanLuma": 240.6837,
+      "nonBlackRatio": 1,
+      "label": "frame 0"
+    },
+    {
+      "file": "evidence/receipts/scenekits-solarSystem/6.1.0/t90.png",
+      "sha256": "35f72cd91ecc71a6c625ff1471cddcc14afb1d875f63796e4bf5e2524b69fc62",
+      "meanLuma": 44.5935,
+      "nonBlackRatio": 0.9965,
+      "label": "frame after 90 fixed steps (1.5 s)"
+    }
+  ],
+  "tests": [
+    "tests/browser/scenekits-receipts.spec.ts"
+  ],
+  "date": "2026-12-15T14:32:14.497Z",
+  "checks": {
+    "noRuntimeErrors": true,
+    "drew": true,
+    "noKitProblems": true,
+    "nonBlackRatioAtLeast2pc": true,
+    "lumaSpreadAtLeast3": true,
+    "atLeast6ColourBuckets": true,
+    "framesDifferOverTime": true,
+    "drawCalls": 144,
+    "motionChangedPixelFraction": 0.9984,
+    "kitNodeCount": 152,
+    "kitStructuralScore": 5
+  }
+}

@@ -1,0 +1,61 @@
+{
+  "capability": "effects-color-grade",
+  "version": "6.1.0",
+  "gitSha": "5f23538e43700bd7b71301e063929ab3e48d1703",
+  "renderer": "ANGLE (NVIDIA, Vulkan 1.4.312 (NVIDIA Tesla T4 (0x00001EB8)), NVIDIA)",
+  "scene": "tests/browser/receipts-harness.ts effectScene(): typed GLB subject, floor, reference bar, far colour block, one directional light, neutral display grade in control, tier defaults disabled; fx-card-contrast: tests/browser/receipts-harness.ts cardScene(): eleven evenly lit grey tiles (24..240) on a mid-grey field; off frame = identity colour grade",
+  "frames": [
+    {
+      "file": "evidence/receipts/_shared/6.1.0/fx-baseline.png",
+      "sha256": "f27884107ae1965f60c725213712fbfbcc0cbe2b1e68fafb86db65905bbc6822",
+      "meanLuma": 82.9912,
+      "nonBlackRatio": 0.9829,
+      "label": "effect off (baseline)"
+    },
+    {
+      "file": "evidence/receipts/effects-color-grade/6.1.0/fx-color-grade-desaturate.png",
+      "sha256": "a4a49de2e06140d74a9461256d6f65b3f36a2565297477a92b88b9ab5ca2decd",
+      "meanLuma": 83.0023,
+      "nonBlackRatio": 0.6799,
+      "label": "effect on (fx-color-grade-desaturate)"
+    },
+    {
+      "file": "evidence/receipts/effects-color-grade/6.1.0/fx-card-off.png",
+      "sha256": "03517d1c78cffbf68e47f3ec50e90420d5a197d67a46d87c499c677b93cd8512",
+      "meanLuma": 131.5688,
+      "nonBlackRatio": 1,
+      "label": "effect off (fx-card-off)"
+    },
+    {
+      "file": "evidence/receipts/effects-color-grade/6.1.0/fx-card-contrast.png",
+      "sha256": "eba883cd3954b19597621c4e505e3348d380e74a928a49aee0cc513f5b634b5a",
+      "meanLuma": 134.7126,
+      "nonBlackRatio": 0.8759,
+      "label": "effect on (fx-card-contrast)"
+    }
+  ],
+  "tests": [
+    "tests/browser/effects-receipts.spec.ts"
+  ],
+  "date": "2026-12-15T14:30:24.657Z",
+  "checks": {
+    "noRuntimeErrors": true,
+    "drew": true,
+    "baselineHasChroma": true,
+    "chromaCollapsed": true,
+    "changedPixelFractionAtLeast2pc": true,
+    "fx-card-contrast:noRuntimeErrors": true,
+    "fx-card-contrast:drew": true,
+    "fx-card-contrast:offFrameSameChain": true,
+    "fx-card-contrast:lumaSpreadIncreased": true,
+    "fx-card-contrast:changedPixelFractionAtLeast5pc": true,
+    "changedPixelFraction": 0.6642,
+    "meanAbsoluteChannelDelta": 5.2379,
+    "meanLumaDelta": 0.0112,
+    "actualPasses": "tone-mapping,color-grade",
+    "contrastChangedPixelFraction": 0.699,
+    "contrastMeanAbsoluteChannelDelta": 23.4149,
+    "contrastLumaStdOff": 50.3007,
+    "contrastLumaStdOn": 79.9395
+  }
+}

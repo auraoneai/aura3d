@@ -1,0 +1,43 @@
+{
+  "capability": "migrate-three",
+  "version": "6.1.0",
+  "gitSha": "5f23538e43700bd7b71301e063929ab3e48d1703",
+  "renderer": "ANGLE (NVIDIA, Vulkan 1.4.312 (NVIDIA Tesla T4 (0x00001EB8)), NVIDIA)",
+  "scene": "Packed WebGL2 cube positioned by migrated mutable vector operations and checked against the r187 numerical golden",
+  "frames": [
+    {
+      "label": "sum",
+      "file": "evidence/receipts/migrate-three/6.1.0/sum.png",
+      "sha256": "cb0d14e4b3e831e202b6a9b778c8578825a4d4c0c79a273fe00ba413d8389154",
+      "meanLuma": 7.02,
+      "nonBlackRatio": 0.08024219649021865
+    },
+    {
+      "label": "difference",
+      "file": "evidence/receipts/migrate-three/6.1.0/difference.png",
+      "sha256": "86388386c5f3d83d4e4b38525558ef267faba1303c89e033b9812b5d68907fbd",
+      "meanLuma": 6.64,
+      "nonBlackRatio": 0.07544141973532796
+    }
+  ],
+  "tests": [
+    "tests/browser/native-migration-receipt.spec.ts",
+    "tests/unit/aura3d-cli/migrate-three-fidelity.test.ts",
+    "tests/unit/aura3d-cli/migrate-three-negative-ports.test.ts",
+    "tests/unit/aura3d-cli/migrate-three-port-module.test.ts",
+    "tests/unit/aura3d-cli/migrate-three-unsupported.test.ts",
+    "tests/unit/aura3d-cli/migrate-three-routes.test.ts"
+  ],
+  "date": "2026-12-15T14:31:04.183Z",
+  "checks": {
+    "three": "0.187.0",
+    "goldenSha256": "ac3a5e62772c1545a7ffcf447437834acc285d939901398a55ec8ac46c4cf004",
+    "inputSha256": "2e6203d19356857c1e269fb2cf68b8c93eed94621ef66db49bb85e601d191f03",
+    "transformedSha256": "7cbfffae6b0f4f74f21721f77c7970e1db61f3ca21c6a09e52f5e3a948ee672d",
+    "rewrittenConstructs": 2,
+    "pixelMatches": 2,
+    "meanChannelDelta": 11.73,
+    "mixedUnsupportedPreserved": true,
+    "manualRoutes": "typed-glb,webgpu-compute"
+  }
+}

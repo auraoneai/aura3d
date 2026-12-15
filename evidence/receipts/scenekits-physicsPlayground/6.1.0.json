@@ -1,0 +1,40 @@
+{
+  "capability": "scenekits-physicsPlayground",
+  "version": "6.1.0",
+  "gitSha": "5f23538e43700bd7b71301e063929ab3e48d1703",
+  "renderer": "ANGLE (NVIDIA, Vulkan 1.4.312 (NVIDIA Tesla T4 (0x00001EB8)), NVIDIA)",
+  "scene": "sceneKits.physicsPlayground() via createAuraApp(canvas, kit.toAppOptions()), 480x270, pixelRatio 1",
+  "frames": [
+    {
+      "file": "evidence/receipts/scenekits-physicsPlayground/6.1.0/t0.png",
+      "sha256": "8fa076947918d244046f6d6d9fe612a68b543418f4e022d7c99cb60ccfd95180",
+      "meanLuma": 52.8274,
+      "nonBlackRatio": 0.9999,
+      "label": "frame 0"
+    },
+    {
+      "file": "evidence/receipts/scenekits-physicsPlayground/6.1.0/t90.png",
+      "sha256": "bc1d04b7f3643ed3b41c470ec86932944985d049e7e0106bade74e6eaa576386",
+      "meanLuma": 52.8377,
+      "nonBlackRatio": 0.9999,
+      "label": "frame after 90 fixed steps (1.5 s)"
+    }
+  ],
+  "tests": [
+    "tests/browser/scenekits-receipts.spec.ts"
+  ],
+  "date": "2026-12-15T14:32:10.537Z",
+  "checks": {
+    "noRuntimeErrors": true,
+    "drew": true,
+    "noKitProblems": true,
+    "nonBlackRatioAtLeast2pc": true,
+    "lumaSpreadAtLeast3": true,
+    "atLeast6ColourBuckets": true,
+    "framesDifferOverTime": true,
+    "drawCalls": 71,
+    "motionChangedPixelFraction": 0.0051,
+    "kitNodeCount": 75,
+    "kitStructuralScore": 5
+  }
+}

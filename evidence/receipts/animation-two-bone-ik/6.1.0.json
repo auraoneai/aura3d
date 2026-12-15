@@ -1,0 +1,65 @@
+{
+  "capability": "animation-two-bone-ik",
+  "version": "6.1.0",
+  "gitSha": "5f23538e43700bd7b71301e063929ab3e48d1703",
+  "renderer": "ANGLE (NVIDIA, Vulkan 1.4.312 (NVIDIA Tesla T4 (0x00001EB8)), NVIDIA)",
+  "scene": "Soldier right arm: node.animation.ik.add two-bone, target A then B, then disposed",
+  "frames": [
+    {
+      "file": "evidence/receipts/animation-two-bone-ik/frames/6.1.0-ik-off.png",
+      "sha256": "6ced86b3dbf58ebf9d6a0a216fa46babb6c8b32d14fca1d15bdf5b60426160f4",
+      "meanLuma": 141.9184536120076,
+      "nonBlackRatio": 0.9864322916666667,
+      "label": "Arm on the Idle pose, target ball floating ahead"
+    },
+    {
+      "file": "evidence/receipts/animation-two-bone-ik/frames/6.1.0-ik-target-a.png",
+      "sha256": "4308777ac20b014f07544329cef9fa3d95669af57cef13e2e015dd98085f6850",
+      "meanLuma": 141.73951335159134,
+      "nonBlackRatio": 0.98453125,
+      "label": "Two-bone IK: hand reaches target A"
+    },
+    {
+      "file": "evidence/receipts/animation-two-bone-ik/frames/6.1.0-ik-target-b.png",
+      "sha256": "49f9c940abb211e82164df2672ea63dd63457fc367faf8fa53646bfe3a6c2ea4",
+      "meanLuma": 141.82737407815426,
+      "nonBlackRatio": 0.9849479166666667,
+      "label": "Two-bone IK: hand follows target to B"
+    }
+  ],
+  "tests": [
+    "tests/browser/animation-root-receipts.spec.ts",
+    "tests/unit/animation/animation-root-retarget.test.ts"
+  ],
+  "date": "2026-12-15T14:29:38.995Z",
+  "measurements": {
+    "armReach": 0.4647,
+    "errorBeforeIk": 0.5616,
+    "errorTargetA": 0,
+    "errorTargetB": 0,
+    "handTravelAToB": 0.2701,
+    "errorAfterClear": 0.6921,
+    "targetA": [
+      0.351,
+      1.4927,
+      0.3703
+    ],
+    "targetB": [
+      0.1357,
+      1.6338,
+      0.2883
+    ],
+    "handA": [
+      0.351,
+      1.4927,
+      0.3703
+    ],
+    "handB": [
+      0.1357,
+      1.6338,
+      0.2883
+    ],
+    "changedPixelsOffVsA": 1400,
+    "changedPixelsAVsB": 1004
+  }
+}

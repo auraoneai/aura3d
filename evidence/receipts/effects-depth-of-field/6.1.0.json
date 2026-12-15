@@ -1,0 +1,38 @@
+{
+  "capability": "effects-depth-of-field",
+  "version": "6.1.0",
+  "gitSha": "5f23538e43700bd7b71301e063929ab3e48d1703",
+  "renderer": "ANGLE (NVIDIA, Vulkan 1.4.312 (NVIDIA Tesla T4 (0x00001EB8)), NVIDIA)",
+  "scene": "tests/browser/receipts-harness.ts effectScene(): typed GLB subject, floor, reference bar, far colour block, one directional light, neutral display grade in control, tier defaults disabled",
+  "frames": [
+    {
+      "file": "evidence/receipts/_shared/6.1.0/fx-baseline.png",
+      "sha256": "f27884107ae1965f60c725213712fbfbcc0cbe2b1e68fafb86db65905bbc6822",
+      "meanLuma": 82.9912,
+      "nonBlackRatio": 0.9829,
+      "label": "effect off (baseline)"
+    },
+    {
+      "file": "evidence/receipts/effects-depth-of-field/6.1.0/fx-depth-of-field.png",
+      "sha256": "7604ba1fdd956dec2e4db26f70e5bfd583f78764dc22f72b874f25675fb1d244",
+      "meanLuma": 83.1281,
+      "nonBlackRatio": 0.9944,
+      "label": "effect on (fx-depth-of-field)"
+    }
+  ],
+  "tests": [
+    "tests/browser/effects-receipts.spec.ts"
+  ],
+  "date": "2026-12-15T14:30:26.574Z",
+  "checks": {
+    "noRuntimeErrors": true,
+    "drew": true,
+    "depthOfFieldExecuted": true,
+    "edgeEnergyReduced": true,
+    "changedPixelFractionAtLeast2pc": true,
+    "changedPixelFraction": 0.0606,
+    "meanAbsoluteChannelDelta": 1.4631,
+    "meanLumaDelta": 0.137,
+    "actualPasses": "tone-mapping,color-grade,depth-of-field"
+  }
+}

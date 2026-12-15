@@ -1,0 +1,65 @@
+{
+  "capability": "tsl, compute, WebGPU backend",
+  "version": "6.1.0",
+  "gitSha": "5f23538e43700bd7b71301e063929ab3e48d1703",
+  "renderer": "WebGPU NVIDIA Tesla T4",
+  "primary": {
+    "vendorId": 4318,
+    "deviceId": 7864,
+    "vendorString": "Google Inc. (NVIDIA)",
+    "deviceString": "ANGLE (NVIDIA, Vulkan 1.4.312 (NVIDIA Tesla T4 (0x00001EB8)), NVIDIA-580.196.7.0)",
+    "driverVendor": "NVIDIA",
+    "driverVersion": "580.196.7.0"
+  },
+  "claim": "real-gpu",
+  "evidence": {
+    "adapter": {
+      "vendor": "nvidia",
+      "architecture": "turing",
+      "device": "",
+      "description": "",
+      "isFallbackAdapter": false
+    },
+    "backend": "webgpu",
+    "dispatch": {
+      "workgroups": [
+        1,
+        1,
+        1
+      ],
+      "invocations": 8,
+      "outputValues": [
+        0.75,
+        0.75,
+        0.75,
+        0.75,
+        0.75,
+        0.75,
+        0.75,
+        0.75
+      ],
+      "readbackExact": true
+    },
+    "render": {
+      "frames": 1
+    },
+    "pixels": {
+      "meanLuma": 72.65037517361321,
+      "nonBlackRatio": 0.6009114583333334
+    }
+  },
+  "scene": "native shader graph TSL cube and serialized compute",
+  "date": "2026-12-15T14:34:17.521Z",
+  "frames": [
+    {
+      "file": "evidence/receipts/tsl-compute-webgpu-backend/aa1d6b9612df0e6af21ba196c05e1d2b600a8eb98a5d60fbb4888a8496b5e78e.png",
+      "sha256": "aa1d6b9612df0e6af21ba196c05e1d2b600a8eb98a5d60fbb4888a8496b5e78e",
+      "meanLuma": 72.65037517361321,
+      "nonBlackRatio": 0.6009114583333334
+    }
+  ],
+  "tests": [
+    "tests/browser/native-shader-graph.spec.ts"
+  ],
+  "scope": "workspace"
+}
