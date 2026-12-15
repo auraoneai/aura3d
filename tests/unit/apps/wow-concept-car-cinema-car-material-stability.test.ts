@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { LEGACY_COAT_SAMPLE } from "../../../packages/rendering/src/shaders/physical/legacyCoat.glsl";
 import {
   applyCarConceptMaterialStability,
   carConceptMaterialVisualRole
@@ -40,9 +41,23 @@ describe("wow neon city car material stability", () => {
     expect(shaderSource).not.toContain("max(materialEnvironmentSpecularScale, 0.38)");
     expect(shaderSource).not.toContain("max(clamp(u_materialEnvironmentSpecularScale, 0.0, 1.0), 0.42)");
     expect(shaderSource).toContain("uniform float u_clearcoatNormalTextureEnabled;");
-    expect(shaderSource).toContain("0.26 * clearcoatNormalTextureWeight");
+    expect(shaderSource).toContain("float clearcoatNormalTextureWeight = step(0.5, u_clearcoatNormalTextureEnabled);");
+    expect(shaderSource).toContain("${LEGACY_COAT_SAMPLE}");
+    expect(LEGACY_COAT_SAMPLE).toContain("mix(mappedNormal, sampledClearcoatNormal, clearcoatNormalTextureWeight)");
     expect(shaderSource).toContain("step(0.5, u_specularTextureEnabled)");
     expect(shaderSource).toContain("step(0.5, u_iridescenceTextureEnabled)");
+  });
+
+  it("disables imported coat normal maps and limits HDR highlights on cinematic paint", () => {
+    const paint = createMaterial("Paint 1 Carmine");
+    for (const key of ["u_clearcoatNormalTextureEnabled", "u_clearcoatNormalScale", "u_clearcoatFactor", "u_materialEnvironmentSpecularScale"]) {
+      paint.setParameter(key, 1);
+    }
+    applyCarConceptMaterialStability(paint as never, { profile: "cinematic" });
+    expect(paint.getParameter("u_clearcoatNormalTextureEnabled")).toBe(0);
+    expect(paint.getParameter("u_clearcoatNormalScale")).toBe(0);
+    expect(paint.getParameter("u_clearcoatFactor")).toBe(0);
+    expect(paint.getParameter("u_materialEnvironmentSpecularScale")).toBe(0.001);
   });
 
   it("classifies visible car shell, lens, trim, and ambiguous material roles safely", () => {

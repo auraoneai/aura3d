@@ -371,7 +371,11 @@ describe("DrawSubmit synchronous multi-draw fallback", () => {
     device.beginFrame(8, 8);
     const multiDrawCalls: unknown[][] = [];
     (device as RenderDevice).multiDrawElementsInstanced = (draws) => { multiDrawCalls.push([...draws]); };
-    const pipeline = { createDrawCommand: (init: Record<string, unknown>) => ({ ...init }) as unknown as DrawCommand } as never;
+    const material = pbr();
+    const pipeline = {
+      renderState: material.renderState,
+      createDrawCommand: (init: Record<string, unknown>) => ({ ...init, topology: "triangles", renderState: material.renderState }) as unknown as DrawCommand
+    } as never;
     const geometry = boxGeometry();
     const vertexBuffer = device.createBuffer("vertex", 64);
     const indexBuffer = device.createBuffer("index", 64);
@@ -380,7 +384,7 @@ describe("DrawSubmit synchronous multi-draw fallback", () => {
     const bindingsFor = (drawIndex: number): Parameters<typeof submitDraw>[5] => ({
       item: {
         geometry,
-        material: pbr(),
+        material,
         modelMatrix: translate(0),
         castShadow: true,
         multiDraw: { mode: "multi-draw", drawIndex, drawData: drawData.upload() }

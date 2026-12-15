@@ -1268,9 +1268,13 @@ export function buildWorld(
         castShadow: false
       } as never));
       for (const t of towers) turbineHubs.push([t.position[0] - 3, t.position[1] + t.scale[1] / 2 + 1, t.position[2]]);
-      const stackTransforms = placeGrounded("sea-stack", (p) => [p.size[0] / 1.07, p.size[1] / 1.9, p.size[2] / 0.98])
-        .map(scatterTransform);
-      builder.add(instances.model(MESHY_ASSETS.swSeaStack, { name: "sea-stacks-meshy", scaleMode: "world", role: "setDressing", castShadow: false, receiveShadow: true, transforms: stackTransforms }));
+      if (idolOn) {
+        const stackTransforms = placeGrounded("sea-stack", (p) => [p.size[0] / 1.07, p.size[1] / 1.9, p.size[2] / 0.98])
+          .map(scatterTransform);
+        builder.add(instances.model(MESHY_ASSETS.swSeaStack, { name: "sea-stacks-meshy", scaleMode: "world", role: "setDressing", castShadow: false, receiveShadow: true, transforms: stackTransforms }));
+      } else {
+        scatterProcedural("sea-stacks", scenery.seaStack, material.custom(strataSpec(look)), placeGrounded("sea-stack", (p) => [p.size[0], p.size[1], p.size[2]]), { castShadow: false });
+      }
       // Multi-material arched stone coastal viaducts, Art-Deco roadside diners & suspension bridge towers
       const viaductIdol = idol(IDOL_VIADUCT);
       landmarkPlacements("coastal-viaduct", level.length, width, look.seaSide, seed).forEach((p, idx) => {

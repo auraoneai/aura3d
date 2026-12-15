@@ -1,4 +1,5 @@
-import { readFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import {
@@ -18,6 +19,7 @@ const MANIFEST = JSON.parse(readFileSync(path.join(ROOT, "aura.assets.json"), "u
     url: string;
     hash: string;
     sizeBytes: number;
+    provenance?: { sourceFamily?: string };
   }[];
 };
 
@@ -40,25 +42,44 @@ function countFiniteVertices(node: unknown): number {
 }
 
 describe("Aura Hoops procedural equipment & audio route manifest integrity", () => {
-  it("route models are only the Idol pass GLBs, and all 17 audio SFX entries stay synced with root aura.assets.json", () => {
-    const all = Object.entries(assets as Record<string, { type: string; format: string; url: string; hash: string; sizeBytes: number }>);
-    const models = all.filter(([, entry]) => entry.type === "model" || entry.format === "glb");
-    for (const [id, entry] of models) {
-      expect(id).toMatch(/^hoopsIdol/);
-      expect(entry.format).toBe("glb");
-      const m = MANIFEST.assets.find((item) => item.id === id);
-      expect(m, `missing ${id} in root manifest`).toBeDefined();
-      expect(entry.hash).toBe(m!.hash);
+  it("checks every route asset and all 17 catalog SFX against the shipped bytes", () => {
+    const catalog = MANIFEST.assets.filter(({ id }) => id.startsWith("hoops"));
+    const audio = catalog.filter(({ type }) => type === "audio");
+    expect(audio).toHaveLength(17);
+    const models = catalog.filter(({ type }) => type === "model");
+    expect(models).toHaveLength(15);
+    expect(Object.keys(assets).sort()).toEqual([...models.map(({ id }) => id), "hoopsGoldChimeSfx"].sort());
+    for (const { id, type, format, url, sizeBytes, hash, provenance } of catalog) {
+      if (type === "model") {
+        expect(format).toBe("glb");
+        expect(provenance?.sourceFamily).toBe(id.startsWith("hoopsIdol") ? "idol" : "meshy");
+      } else {
+        expect(type).toBe("audio");
+        expect(format).toBe("wav");
+      }
+      const data = readFileSync(path.join(ROOT, "public", url));
+      expect(data.length, id).toBe(sizeBytes);
+      expect("sha256-" + createHash("sha256").update(data).digest("hex"), id).toBe(hash);
+      if (type === "model" || id === "hoopsGoldChimeSfx") {
+        expect(assets[id as keyof typeof assets]).toMatchObject({ type, format, url, hash, sizeBytes });
+      }
     }
-    const entries = all.filter(([, entry]) => entry.type !== "model");
-    expect(entries).toHaveLength(17);
-    for (const [id, entry] of entries) {
-      expect(entry.type).toBe("audio");
-      expect(entry.format).toBe("wav");
-      const manifestMatch = MANIFEST.assets.find((item) => item.id === id);
-      expect(manifestMatch, `missing ${id} in root manifest`).toBeDefined();
-      expect(entry.hash).toBe(manifestMatch!.hash);
-      expect(entry.sizeBytes).toBe(manifestMatch!.sizeBytes);
+  });
+
+  it("ships both codec variants for every sound pack cue used alongside the gold chime", () => {
+    const game = path.join(ROOT, "apps/showcase-aura-hoops-3d");
+    const spec = JSON.parse(readFileSync(path.join(game, "audio/elevenlabs.spec.json"), "utf8")) as {
+      music: { id: string }[]; sfx: { id: string }[];
+    };
+    const cues = [...spec.music, ...spec.sfx].map(({ id }) => id);
+    expect(new Set(cues).size).toBe(19);
+    const main = readFileSync(path.join(game, "src/main.ts"), "utf8");
+    const packed = Array.from(main.matchAll(/asset: pack\("([^"]+)"\)/g), (match) => match[1]);
+    expect(packed.sort()).toEqual(cues.sort());
+    for (const id of cues) {
+      for (const ext of ["opus.webm", "m4a"]) {
+        expect(statSync(path.join(ROOT, "public/packs/aura-hoops-3d", id + "." + ext)).size).toBeGreaterThan(0);
+      }
     }
   });
 

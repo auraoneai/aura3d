@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { MESHY_ASSETS } from "../../../apps/showcase-aura-diamond-3d/src/meshy-assets";
 import { FAN_MODEL, FAN_SKIN, FANS_PER_BENCH, fanColors, fanModelYaw, fanSeats, fanTint } from "../../../apps/showcase-aura-diamond-3d/art/crowd";
 import { PARK_LOOKS } from "../../../apps/showcase-aura-diamond-3d/art/look";
 import { buildStandsNodes, DEFAULT_SCENE_CONTEXT } from "../../../apps/showcase-aura-diamond-3d/src/scene";
@@ -57,31 +58,40 @@ describe("aura-diamond stands crowd (DIA-A2)", () => {
     expect(FAN_SKIN.filter((h) => hoops.has(h))).toEqual([]);
   });
 
-  it("draws the fans as two procedural instanced spectator batches (clearcoat: 0, sheen: 0) and keeps the 18 wavers", () => {
-    const nodes = (buildStandsNodes(PARKS.ivy, DEFAULT_SCENE_CONTEXT) as {
-      toJSON(): {
-        kind?: string;
-        name?: string;
-        material?: { clearcoat?: number; sheen?: number };
-        instances?: unknown;
-      };
-    }[]).map((n) => n.toJSON());
-    const fans = nodes.filter((n) => n.name === "stand-fans" || n.name === "stand-fan-heads");
-    expect(fans).toHaveLength(1);
-    expect(fans[0]!.kind).toBe("primitive");
-    expect(fans[0]!.material?.clearcoat ?? 0).toBe(0);
-    expect(fans[0]!.material?.sheen ?? 0).toBe(0);
-    expect(JSON.stringify(fans[0])).not.toContain("ballpark_fanA");
-    const fansB = nodes.filter((n) => n.name === "stand-fans-b");
-    expect(fansB).toHaveLength(1);
-    expect(fansB[0]!.kind).toBe("primitive");
-    expect(fansB[0]!.material?.clearcoat ?? 0).toBe(0);
-    expect(fansB[0]!.material?.sheen ?? 0).toBe(0);
-    expect(JSON.stringify(fansB[0])).not.toContain("ballpark_fanB");
-    expect(((fans[0]!.instances as unknown[]).length) + ((fansB[0]!.instances as unknown[]).length)).toBe(7 * 3 * FANS_PER_BENCH);
-    expect(nodes.filter((n) => /^waver-\d+$/.test(String(n.name)))).toHaveLength(18);
-    const original = (buildStandsNodes(PARKS.ivy, { ...DEFAULT_SCENE_CONTEXT, variant: "original" }) as { toJSON(): { name?: string } }[]).map((n) => n.toJSON());
-    expect(original.some((n) => n.name === "stand-fans")).toBe(false);
+  it("seats one instanced model per fan without clearcoat or sheen and preserves all 18 wavers", () => {
+    const fan = MESHY_ASSETS.diaBleacherFan;
+    const bytes = readFileSync(join(ROOT, "public", fan.url));
+    expect(bytes.readUInt32LE(16)).toBe(0x4e4f534a); // glTF JSON chunk
+    const gltf = JSON.parse(bytes.toString("utf8", 20, 20 + bytes.readUInt32LE(12))) as {
+      materials: { extensions?: { KHR_materials_clearcoat?: { clearcoatFactor?: number }; KHR_materials_sheen?: { sheenColorFactor?: number[] } } }[];
+    };
+    expect(gltf.materials.length).toBeGreaterThan(0);
+    for (const { extensions } of gltf.materials) {
+      expect(extensions?.KHR_materials_clearcoat?.clearcoatFactor ?? 0).toBe(0);
+      expect(extensions?.KHR_materials_sheen?.sheenColorFactor ?? [0, 0, 0]).toEqual([0, 0, 0]);
+    }
+    for (const tier of ["high", "low"] as const) {
+      const nodes = buildStandsNodes(PARKS.ivy, { ...DEFAULT_SCENE_CONTEXT, tier }).map((n) => n.toJSON());
+      const batches = nodes.filter((n) => n.asset?.url === fan.url || /stand-fans|stand-fan-heads/.test(n.name));
+      expect(batches).toHaveLength(1);
+      expect(batches[0]).toMatchObject({
+        name: "meshy-stand-fans", kind: "model", asset: { url: fan.url }, scaleMode: "world",
+        castShadow: false, receiveShadow: true
+      });
+      const seats = fanSeats(PARKS.ivy, tier);
+      expect(batches[0].instances).toHaveLength(seats.length);
+      for (const [i, seat] of seats.entries()) {
+        const [x, y, z] = seat.position;
+        expect(batches[0].instances[i]).toMatchObject({
+          position: [x, y - FAN_MODEL.height * FAN_MODEL.seat, z],
+          rotation: [0, fanModelYaw(seat.yaw), 0],
+          scale: [0.85, 0.85, 0.85]
+        });
+      }
+      expect(nodes.filter((n) => /^waver-\d+$/.test(String(n.name)))).toHaveLength(18);
+      const original = buildStandsNodes(PARKS.ivy, { ...DEFAULT_SCENE_CONTEXT, tier, variant: "original" }).map((n) => n.toJSON());
+      expect(original.some((n) => n.asset?.url === fan.url || /stand-fans|stand-fan-heads/.test(n.name))).toBe(false);
+    }
   });
 
   it("turns each fan to face home plate and tints the cream kit towards the section colour", () => {

@@ -55,7 +55,9 @@ describe("Saltwind Highway Idol models (render layer only)", () => {
   });
 
   it("?idol=0 (idol: false) and ?look=original keep the procedural models", () => {
-    for (const world of [buildWorld(0, "gu47", { idol: false }), buildWorld(0, "original")]) {
+    const procedural = buildWorld(0, "gu47", { idol: false });
+    expect(nodes(procedural.scene).some((n) => n.name === "sea-stacks")).toBe(true);
+    for (const world of [procedural, buildWorld(0, "original")]) {
       expect(nodes(world.scene).some((n) => n.kind === "model")).toBe(false);
       expect(world.texturedNodes).toBe(0);
     }
