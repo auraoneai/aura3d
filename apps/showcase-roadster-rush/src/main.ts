@@ -128,7 +128,7 @@ import { apexSpeedLines, apexVfxEvents, countSkyDodges, type ApexVfxFrame } from
 import { APEX_CHASE_POSE, SLOW_MO_SECONDS, apexTitleDurationSeconds, apexTitleSequence, chaseCameraOffsets, createApexSlowMo } from "./render/cinematics";
 import { CHASE_CAMERA_BACK, CHASE_CAMERA_UP, createCameraClearance, type ClearanceVehicle } from "./render/cameraClearance";
 import { createApexSmokeAtlas, createApexSparkAtlas, registerApexVfx } from "./art/vfx";
-import { InstancePool, parked, warmEmptyPools } from "./render/instancePool";
+import { InstancePool, parked, warmEmptyPools, warmPoolCapacity } from "./render/instancePool";
 import { apexQaCrops, type QaCrop } from "./render/qa";
 import {
   APEX_PLAYER_WAKE,
@@ -2458,6 +2458,7 @@ async function bootRoadsterRushAura3D(): Promise<void> {
   if (AUTOSTART) ensureLivePlaying(nativeGame);
   syncRoadsterWorld(nativeGame);
   loading.set(0.85);
+  await warmPoolCapacity(pools, () => auraApp.stepAsync(0));
   await warmEmptyPools(pools, async () => {
     await warmPrograms(auraApp);
     // The first collision also introduces a flash light, two atlas sprites
@@ -2468,13 +2469,16 @@ async function bootRoadsterRushAura3D(): Promise<void> {
         for (const card of cards) card.setPosition(0, 0.5, -1.15).setVisible(true);
       }
       auraApp.effects?.burst("apex-crash", [0, 0.5, -1.15], { camera: false });
-      auraApp.step(0);
+      // Submit the impact before precompile waits for sprite decoding. Keep
+      // the light alive for the second draw with the decoded atlas bound.
+      await auraApp.stepAsync(1 / 60);
       await warmPrograms(auraApp);
+      await auraApp.stepAsync(0);
     } finally {
       for (const card of cards) card.setPosition(0, -50, 0).setVisible(false);
     }
     // Let the longest-lived debris (1.1 s) expire before the title frame.
-    auraApp.step(1.2);
+    await auraApp.stepAsync(1.2);
   });
   auraApp.step(0);
   lastFrameMs = 0;

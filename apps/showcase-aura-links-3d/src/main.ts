@@ -111,6 +111,7 @@ import { COURSE_LOOKS, contactShadowIntensity, courseFill, flagFlutterAmplitude,
 import { buildCourseRig, courseLutPreset } from "./game/lookRig";
 import { landingVfxFor, registerLinksVfx, type LinksVfxId } from "./game/vfx";
 import { IMPACT_FOV_KICK_DEG, cupCamPose, flyoverAllowed, flyoverShots, holeOverview, tracerCamPose, wantsCupCam, wantsTracerCam } from "./game/broadcast";
+import { warmGreen } from "./game/greenWarm";
 import { applyBroadcastLens } from "./game/broadcastLens";
 import { linksQaCrops } from "./game/qaCrops";
 import { discOnTerrain, flatPad, ribbonAlongPath, terrainToMeshSpec, type SurfaceUvMode } from "./game/terrainMesh";
@@ -1363,6 +1364,8 @@ async function warmHoleOverview(): Promise<void> {
   const overview = holeOverview(terrain, aspect);
   // These hidden geometries first appear as the player reaches the green. Stage them where the camera can see them.
   const markers = [cupPulseHandle, ballMarkerHandle, ...readArrowHandles];
+  const current = () => !signal.aborted && revision === warmRevision && mounted === mountedHoleSig;
+  const settle = () => warmPrograms(app as any, { environmentTimeoutMs: 20_000, textureTimeoutMs: 30_000, maxFrames: 12 });
   try {
     app.camera.setPose(overview, { cut: true });
     setBroadcastDof(presentationTier === "high", overview.position[1] - overview.target[1]);
@@ -1371,11 +1374,16 @@ async function warmHoleOverview(): Promise<void> {
       const z = terrain.cup[2] + Math.floor(index / 6) - 2;
       handle?.setPosition(x, terrain.height(x, z) + 0.1, z).setScale([1, 1, 1]).setVisible(true);
     });
-    await warmPrograms(app as any, { environmentTimeoutMs: 20_000, textureTimeoutMs: 30_000, maxFrames: 12 });
+    await app.stepAsync(0);
+    if (!current()) return;
+    await settle();
+    if (!current()) return;
+    setBroadcastDof(false);
+    await warmGreen(app, terrain, current, settle);
   } catch (error) {
     if (!signal.aborted) console.warn("[links] hole overview warm-up failed", error);
   } finally {
-    if (!signal.aborted && revision === warmRevision && mounted === mountedHoleSig) {
+    if (current()) {
       for (const handle of markers) handle?.setScale(HIDDEN_SCALE).setVisible(false);
       setBroadcastDof(false);
       app.camera.setPose({ position: [...cam.eye], target: [...cam.target], fov: cam.fov, up: [0, 1, 0] }, { cut: true });

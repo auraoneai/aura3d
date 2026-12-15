@@ -85,3 +85,27 @@ export async function warmEmptyPools(pools: readonly InstancePool[], warm: () =>
     }
   }
 }
+
+/** Reserve the largest traffic buffers in a single loading frame. Keep every
+ * live transform intact and restore the submitted prefix before normal draws.
+ * Small visible placeholders keep frustum culling from undoing the upload. */
+export async function warmPoolCapacity(pools: readonly InstancePool[], draw: () => Promise<void>): Promise<void> {
+  const staged = new Map<InstancePool, number>();
+  try {
+    for (const pool of pools) {
+      if (pool.count >= pool.capacity) continue;
+      staged.set(pool, pool.count);
+      while (pool.count < pool.capacity) {
+        const index = pool.count;
+        pool.add((index % 16 - 8) * 0.1, 0.5, -5 - Math.floor(index / 16) * 0.1, 0, 0, 0, 0.01);
+      }
+      pool.commit();
+    }
+    await draw();
+  } finally {
+    for (const [pool, count] of staged) {
+      pool.count = count;
+      pool.commit();
+    }
+  }
+}

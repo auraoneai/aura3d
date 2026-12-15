@@ -1,5 +1,5 @@
 import { expect, it, vi } from "vitest";
-import { InstancePool, warmEmptyPools } from "../../../apps/showcase-roadster-rush/src/render/instancePool";
+import { InstancePool, warmEmptyPools, warmPoolCapacity } from "../../../apps/showcase-roadster-rush/src/render/instancePool";
 
 function makePool() {
   const handle = { setInstances: vi.fn(), setVisible: vi.fn() };
@@ -32,4 +32,24 @@ it("releases every staged slot if a shader fails to compile", async () => {
     expect(pool.count).toBe(0);
     expect(handle.setVisible).toHaveBeenLastCalledWith(false);
   }
+});
+
+it.each([false, true])("uploads the traffic peak once and restores the exact start grid (draw failure %s)", async fail => {
+  const active = makePool();
+  const empty = makePool();
+  active.pool.add(2, 1, -4);
+  active.pool.commit();
+  empty.pool.commit();
+  const warm = warmPoolCapacity([active.pool, empty.pool], async () => {
+    for (const { pool, handle } of [active, empty]) {
+      expect(handle.setInstances.mock.lastCall![0]).toHaveLength(pool.capacity);
+    }
+    if (fail) throw new Error("upload failed");
+  });
+  if (fail) await expect(warm).rejects.toThrow("upload failed");
+  else await warm;
+  expect(active.pool.count).toBe(1);
+  expect(active.handle.setInstances.mock.lastCall![0]).toEqual([expect.objectContaining({ position: [2, 1, -4] })]);
+  expect(empty.pool.count).toBe(0);
+  expect(empty.handle.setVisible).toHaveBeenLastCalledWith(false);
 });
