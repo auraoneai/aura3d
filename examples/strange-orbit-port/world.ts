@@ -382,7 +382,11 @@ export function buildWorld(options: WorldOptions): World {
           cascades: high ? row.key.cascades : 1,
           maxDistance: row.key.maxDistance,
           filter: high ? row.key.filter : "pcf",
-          softness: high ? row.key.softness : Math.min(row.key.softness, 0.8)
+          softness: high ? row.key.softness : Math.min(row.key.softness, 0.8),
+          // Since 6.1 `filter: "pcss"` turns contact hardening on (5.9.1 drew the fixed kernel). Its default quality tier
+          // (16 search + 32 filter taps on every lit pixel, custom track shaders included) held the route at ~50 fps
+          // against 58.6 on 5.9.1 (M4 Pro, WebGPU); the balanced tier keeps the hardening penumbra and runs at ~55-57.
+          filterQuality: "balanced"
         }
       }).runtime({ id: "key" }));
     if (row.fill) builder.add(lights.directional({ name: "fill", position: [...row.fill.position], target: [0, 0, 0], intensity: row.fill.intensity, color: row.fill.color, shadow: false }));
