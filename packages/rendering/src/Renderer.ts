@@ -43,7 +43,8 @@ import { beginPackedLoopFrame, createEngineBatchInstanceItem, createEnginePacked
 import { Bounds3 as SceneBounds3, Camera, DirectionalLight, Light, PerspectiveCamera, PointLight, Scene, SpotLight, TransformNode, identityMat4, invertMat4, multiplyMat4, orthographicMat4, perspectiveMat4, transformPoint, toMathMat4, type Mat4, type Vec3, type SceneNode } from "@aura3d/scene";
 import { Frustum, type Ray } from "@aura3d/math";
 import { createRenderDevice, type RenderBackendOptions } from "./RenderBackend";
-import { type LdrPostprocessPassDescriptor, type NativeWebGPUDofFrame, type PendingProgramDraw, type RenderDevice, RenderDeviceError, type RenderDeviceDiagnostics, type RenderTarget, type RenderTargetDescriptor, type UniformValue } from "./RenderDevice";
+import { PortableShaderMaterial } from "./PortableShaderMaterial";
+import { type DrawCommand, type LdrPostprocessPassDescriptor, type NativeWebGPUDofFrame, type PendingProgramDraw, type RenderDevice, RenderDeviceError, type RenderDeviceDiagnostics, type RenderTarget, type RenderTargetDescriptor, type UniformValue } from "./RenderDevice";
 import { ENVIRONMENT_BACKGROUND_COLOR_RESOURCE, EnvironmentBackgroundPass, type EnvironmentBackgroundOptions } from "./EnvironmentBackgroundPass";
 import { authorizeRendererStaticUnlitPairs, ForwardPass, forwardProgramPreflights, sameForwardFeatureInputs, staticForwardFeatureInputs, type EnvironmentLightingOptions, type ForwardEnvironmentFogOptions, type ForwardShadowMapOptions, type RenderItem, type RenderMaterial, type SkinningPaletteBinding, type SelectiveBloomFrame } from "./ForwardPass";
 import { CascadedShadowMaps, CascadedShadowPass, shadowCameraFitViewProjectionMatrix } from "./CascadedShadowMaps";
@@ -372,41 +373,30 @@ function withGraphDependencies(pass: RenderPass, reads: readonly string[] = [], 
 }
 
 /**
- * Restore opted-out opaque surfaces after scattering and before transmission.
- * Depth testing against the original opaque attachment gives a per-fragment
- * mask including instancing, cutouts and occlusion, without using scene alpha.
- * Transparent surfaces are drawn later and keep their own analytic fog.
+ * Resolve the mask before scheduling scattering. Opaque packets are restored
+ * with EQUAL depth after scattering, before transmission and glass. Transparent
+ * surfaces are shaded later with their own analytic fog. The mask uses neither
+ * scene alpha nor a duplicate callback or feature evaluation.
  */
-function prepareVolumeMask(options: ForwardPassOptions, frame: FrameContributorContext): ForwardPass | undefined {
+function prepareVolumeMask(options: ForwardPassOptions, frame: FrameContributorContext): void {
   if (!frame.flags.on("A3D_QR_VFX_VOLUMETRIC") || frame.tier.volumetricFog === "analytic") return;
-  const masked = options.items.filter(item => {
+  let needed = false;
+  for (const item of options.items) {
     const base = item.material instanceof MaterialInstance ? item.material.baseMaterial : item.material;
-    return base?.fog === false;
-  });
-  if (!masked.length) return;
-  // Replaying callbacks, stencil writes or strict depth comparisons could
-  // change the image. Preserve the per-draw analytic result in those cases.
-  if (!forwardDrawReplaySafe(masked, frame.flags) || masked.some(item => {
-    const base = item.material instanceof MaterialInstance ? item.material.baseMaterial : item.material;
-    const state = base?.renderState;
-    return item.onBeforeRender || !state?.depthWrite || !state.depthTest || state.blend || state.stencil ||
-      (state.depthCompareV2 ?? state.depthCompare) !== "less-equal";
-  })) {
-    frame.blackboard.set("prd07.volumetric.maskUnsupported", true);
-    return;
+    if (base?.fog !== false) continue;
+    const state = base.renderState;
+    // A transient buffer cannot outlive its draw. Keep analytic fog for
+    // these frames, and for surfaces without stable opaque depth coverage.
+    if (!state.depthWrite || !state.depthTest || state.blend || state.stencil ||
+        item.instanceTransforms || item.instanceAttributes || item.skinning || item.morphTargets ||
+        item.geometry.topology !== "triangles" || base instanceof PortableShaderMaterial ||
+        (state.depthCompareV2 ?? state.depthCompare) !== "less-equal") {
+      frame.blackboard.set("prd07.volumetric.maskUnsupported", true);
+      return;
+    }
+    needed = true;
   }
-  frame.blackboard.set("prd07.volumetric.maskedDraws", masked.length);
-  return new ForwardPass({ ...options, items: masked, framePass: { name: "prd07.volumetric.mask" } });
-}
-
-function withVolumeMask(pass: RenderPass, mask: ForwardPass, frame: FrameContributorContext): RenderPass {
-  const restore = (context: RenderPassContext) => {
-    if (frame.blackboard.get("prd07.volumetric.applied")) mask.execute(context);
-  };
-  return { ...withGraphDependencies(pass),
-    execute(context) { pass.execute(context); restore(context); },
-    ...(pass.executeAsync ? { executeAsync: async (context: RenderPassContext) => { await pass.executeAsync!(context); restore(context); } } : {})
-  };
+  if (needed) frame.blackboard.set("prd07.volumetric.mask", [] as DrawCommand[]);
 }
 
 function volumeFrameDiagnostics(device: RenderDevice, frame: FrameContributorContext, completed: boolean): RenderDeviceDiagnostics {
@@ -4957,15 +4947,12 @@ export class Renderer {
             throw new RenderDeviceError("Scalar volumes require an opaque-depth copy", "SCALAR_VOLUME_DEPTH_COPY_UNAVAILABLE");
           }
           const afterOpaqueBarriers: string[] = [];
-          const volumeMask = prepareVolumeMask(shared, forwardContext);
-          frameHooks.addPasses(this.graph, "after-opaque", items, pass => {
-            const masked = volumeMask && pass.writes.includes("prd07.volumetric.color")
-              ? withVolumeMask(pass, volumeMask, forwardContext) : pass;
-            if (!transmissionRequested) return masked;
+          prepareVolumeMask(shared, forwardContext);
+          frameHooks.addPasses(this.graph, "after-opaque", items, transmissionRequested ? pass => {
             const barrier = `a3d.internal.transmission.after-opaque.${afterOpaqueBarriers.length}`;
             afterOpaqueBarriers.push(barrier);
-            return withGraphDependencies(masked, [], [barrier]);
-          });
+            return withGraphDependencies(pass, [], [barrier]);
+          } : undefined);
           frameHooks.frameContext(items).blackboard.set("prd01.opaqueColorResource", opaqueColorResource);
           const writes = frameHooks.addPasses(this.graph, "transmission", items, transmissionRequested ? pass =>
             pass.writes.includes("prd04.transmission.color") ? withGraphDependencies(pass, afterOpaqueBarriers) : pass : undefined);
@@ -5902,15 +5889,12 @@ export class Renderer {
             throw new RenderDeviceError("Scalar volumes require an opaque-depth copy", "SCALAR_VOLUME_DEPTH_COPY_UNAVAILABLE");
           }
           const afterOpaqueBarriers: string[] = [];
-          const volumeMask = prepareVolumeMask(shared, forwardContext);
-          frameHooks.addPasses(this.graph, "after-opaque", items, pass => {
-            const masked = volumeMask && pass.writes.includes("prd07.volumetric.color")
-              ? withVolumeMask(pass, volumeMask, forwardContext) : pass;
-            if (!transmissionRequested) return masked;
+          prepareVolumeMask(shared, forwardContext);
+          frameHooks.addPasses(this.graph, "after-opaque", items, transmissionRequested ? pass => {
             const barrier = `a3d.internal.transmission.after-opaque.${afterOpaqueBarriers.length}`;
             afterOpaqueBarriers.push(barrier);
-            return withGraphDependencies(masked, [], [barrier]);
-          });
+            return withGraphDependencies(pass, [], [barrier]);
+          } : undefined);
           frameHooks.frameContext(items).blackboard.set("prd01.opaqueColorResource", opaqueColorResource);
           const writes = frameHooks.addPasses(this.graph, "transmission", items, transmissionRequested ? pass =>
             pass.writes.includes("prd04.transmission.color") ? withGraphDependencies(pass, afterOpaqueBarriers) : pass : undefined);

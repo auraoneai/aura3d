@@ -351,9 +351,9 @@ export const THREE_TO_A3D_MAPPINGS: readonly ThreeMapping[] = [
 
   // ── Fog / atmosphere ─────────────────────────────────────────────────
   { construct: "Fog", ...portEntry("Fog"), mapping: "exact",
-    preview: { target: "effects.fog", engineImport: "effects", note: "Fog(color, near, far) maps to effects.fog({ mode: 'linear', color, near, far }). Replace the scene.fog assignment with scene.add(...) and enable A3D_QR_VFX_FOG if disabled." } },
+    preview: { target: "effects.fog", engineImport: "effects", note: "Fog(color, near, far) maps to effects.fog({ mode: 'linear', color, near, far, depth: 'view', interpolation: 'smooth' }). Replace the scene.fog assignment with scene.add(...) and enable A3D_QR_VFX_FOG if disabled." } },
   { construct: "FogExp2", ...portEntry("FogExp2"), mapping: "exact",
-    preview: { target: "effects.fog", engineImport: "effects", note: "FogExp2(color, density) maps to effects.fog({ mode: 'exp2', color, density }). Replace the scene.fog assignment with scene.add(...) and enable A3D_QR_VFX_FOG if disabled." } },
+    preview: { target: "effects.fog", engineImport: "effects", note: "FogExp2(color, density) maps to effects.fog({ mode: 'exp2', color, density, depth: 'view', heightFalloff: 0 }). Replace the scene.fog assignment with scene.add(...) and enable A3D_QR_VFX_FOG if disabled." } },
 
   // ── Instancing / batching ────────────────────────────────────────────
   { construct: "InstancedMesh", ...portEntry("InstancedMesh"), mapping: "exact",

@@ -892,6 +892,7 @@ const volumetricContributor: FrameContributor = {
     const active = Boolean(clouds || fog?.fogA[0] || fog?.fogA[1] || input.volumes.some(volume => volume.density > 0));
     // Only these media are represented in the froxel atlas. Opaque draws
     // defer their attenuation until the depth copy is available.
+    if (!active) ctx.blackboard.delete("prd07.volumetric.mask");
     if (active && fog) ctx.blackboard.set("prd07.volumetric.deferFog", true);
     if (active && input.volumes.length) ctx.blackboard.set("prd07.volumetric.deferVolumes", true);
     return [{
@@ -905,18 +906,27 @@ const volumetricContributor: FrameContributor = {
           analytic();
           return;
         }
+        const mask = ctx.blackboard.get("prd07.volumetric.mask") as readonly import("../RenderDevice").DrawCommand[] | undefined;
         const pass = volumetricPassFor(ctx.device, grid);
         const { apply, notes, sliceBudget, historyValid } = pass.update(input, ctx);
         ctx.blackboard.set("prd07.volumetric.diagnostics", {
           mode: ctx.tier.volumetricFog, sliceBudget, historyValid, notes, cloudDeck: Boolean(clouds),
-          maskedDraws: ctx.blackboard.get("prd07.volumetric.maskedDraws") ?? 0
+          maskedDraws: mask?.length ?? 0
         });
         // T0-34: apply into the live forward target (prd01.forwardTarget), not
         // the canvas — and verify the pass leaves the bound target untouched.
         const boundBefore = ctx.device.getRenderTarget?.() ?? null;
         const forward = ctx.blackboard.get("prd01.forwardTarget") as RenderTarget | undefined;
         apply(forward ?? boundBefore);
-        ctx.blackboard.set("prd07.volumetric.applied", true);
+        if (mask?.length) {
+          const target = forward ?? boundBefore;
+          if (target !== boundBefore) ctx.device.setRenderTarget(target);
+          try {
+            for (const command of mask) ctx.device.draw(command);
+          } finally {
+            if (target !== boundBefore) ctx.device.setRenderTarget(boundBefore);
+          }
+        }
         if ((ctx.device.getRenderTarget?.() ?? null) !== boundBefore) {
           console.warn("prd07.volumetric: bound render target changed inside contributor");
           ctx.device.setRenderTarget(boundBefore);

@@ -5,6 +5,8 @@ import { UnlitMaterial } from "../../../packages/rendering/src/UnlitMaterial";
 import { InstancedUnlitMaterial } from "../../../packages/rendering/src/InstancedUnlitMaterial";
 import { TexturedUnlitMaterial } from "../../../packages/rendering/src/TexturedUnlitMaterial";
 import { Texture } from "../../../packages/rendering/src/Texture";
+import { LiveAtmosphere } from "../../../packages/engine/src/production-runtime/effects/LiveAtmosphere";
+import { vfxEffectBuilders } from "../../../packages/engine/src/agent-api/nodes/effects";
 
 const origin = [0, 0, 0] as const;
 describe("R187 distance fog selection", () => {
@@ -44,9 +46,6 @@ describe("R187 distance fog selection", () => {
     texture.dispose();
   });
 });
-
-import { LiveAtmosphere } from "../../../packages/engine/src/production-runtime/effects/LiveAtmosphere";
-import { vfxEffectBuilders } from "../../../packages/engine/src/agent-api/nodes/effects";
 
 describe("R187 authored fog snapshots", () => {
   it("carries selectors through live updates and records the completed view without changing its snapshot", () => {

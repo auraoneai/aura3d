@@ -22,7 +22,7 @@ test.describe("generated forward fog follows r187 view depth", () => {
         const renderingPath = "/packages/rendering/src/index.ts";
         const scenePath = "/packages/scene/src/index.ts";
         const flagsPath = "/packages/engine/src/contracts/flags.ts";
-        const { Geometry, PBRMaterial, Renderer, UnlitMaterial } =
+        const { Geometry, PBRMaterial, Renderer, Texture, TexturedUnlitMaterial, UnlitMaterial } =
           await import(renderingPath) as typeof import("../../packages/rendering/src/index");
         const { OrthographicCamera, PerspectiveCamera } =
           await import(scenePath) as typeof import("../../packages/scene/src/index");
@@ -44,7 +44,9 @@ test.describe("generated forward fog follows r187 view depth", () => {
           perspective: new PerspectiveCamera({ fovYRadians: 105 * Math.PI / 180, aspect: width / height, near: 0.2, far: 20 }),
           orthographic: new OrthographicCamera({ left: -9, right: 9, bottom: -6, top: 6, near: 0.2, far: 20 })
         };
+        const white = new Texture({ width: 1, height: 1, format: "rgba8", data: new Uint8Array([255, 255, 255, 255]) });
         const materials = {
+          optedOutTextured: new TexturedUnlitMaterial({ texture: white, fog: false }),
           unlit: new UnlitMaterial({ color: [1, 1, 1, 1] }),
           optedOut: new UnlitMaterial({ fog: false, color: [1, 1, 1, 1] }),
           standard: new PBRMaterial({ baseColor: [0, 0, 0, 1], emissiveColor: [1, 1, 1], emissiveStrength: 1 })
@@ -93,6 +95,9 @@ test.describe("generated forward fog follows r187 view depth", () => {
           }
           return { backend: renderer.device.kind, samples };
         } finally {
+          for (const material of Object.values(materials)) material.dispose();
+          white.dispose();
+          wall.dispose();
           target.dispose();
           renderer.dispose();
         }
@@ -114,9 +119,9 @@ test.describe("generated forward fog follows r187 view depth", () => {
         exponential: toSrgbByte(Math.exp(-1)),
         "exponential-squared": toSrgbByte(Math.exp(-1))
       };
-      expect(result.samples).toHaveLength(42);
+      expect(result.samples).toHaveLength(56);
       for (const sample of result.samples) {
-        if (sample.material === "optedOut") {
+        if (sample.material.startsWith("optedOut")) {
           for (const channel of sample.color) expect(Math.abs(channel - 255)).toBeLessThanOrEqual(1);
           continue;
         }

@@ -10,6 +10,7 @@ import { MAX_DATA_TEXTURE_SKINNING_JOINTS } from "./SkinnedUnlitMaterial";
 import { TextureBinding } from "./TextureBinding";
 
 export interface SkinnedLitMaterialOptions extends PBRSurfaceDetailOptions {
+  readonly fog?: boolean;
   readonly name?: string;
   readonly color?: readonly [number, number, number, number];
   readonly baseColor?: readonly [number, number, number, number];
@@ -165,6 +166,7 @@ export class SkinnedLitMaterial extends Material {
     // intentionally NOT declared as uniforms — declaring them would make
     // MaterialBinding fail validation against the shader.
     super({
+      fog: options.fog,
       name: options.name ?? "skinned-lit",
       shaderKey: extraInfluences ? DEFAULT_SKINNED_LIT_EIGHT_INFLUENCE_SHADER_NAME : DEFAULT_SKINNED_LIT_SHADER_NAME,
       renderState: options.renderState,

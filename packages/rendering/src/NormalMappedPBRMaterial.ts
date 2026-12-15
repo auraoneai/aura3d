@@ -9,6 +9,7 @@ import { Texture } from "./Texture";
 import { TextureBinding } from "./TextureBinding";
 
 export interface NormalMappedPBRMaterialOptions {
+  readonly fog?: boolean;
   readonly name?: string;
   readonly baseColor?: readonly [number, number, number, number];
   readonly metallic?: number;
@@ -65,6 +66,7 @@ export class NormalMappedPBRMaterial extends Material {
     }
 
     super({
+      fog: options.fog,
       name: options.name ?? "normal-mapped-pbr",
       shaderKey: DEFAULT_NORMAL_MAPPED_PBR_SHADER_NAME,
       renderState: options.renderState,

@@ -2478,7 +2478,9 @@ export class ForwardPass extends BaseRenderPass {
     }
     // threejs-parity L7/SR-02: three's `material.fog === false` — the draw
     // binds fog-disabled uniforms while other scene materials keep fog.
-    const itemFog = baseMaterial.fog === false ? false : this.options.environmentFog;
+    const opaqueBoard = this.options.framePass?.name === "prd01.opaque" ? this.options.frameContext?.blackboard : undefined;
+    const deferFog = opaqueBoard?.get("prd07.volumetric.deferFog") === true;
+    const itemFog = baseMaterial.fog === false || (!generated && deferFog) ? false : this.options.environmentFog;
     applyEnvironmentFogUniforms(itemFog, this.options.cameraViewMatrix, item, shader, uniforms);
     if (generated) applyGeneratedFogUniforms(itemFog, shader, uniforms);
     const selectedShadow = selectForwardShadowMap(this.options.shadowMap, item, this.options.cameraViewMatrix, this.options.cameraPosition);
@@ -2591,10 +2593,9 @@ export class ForwardPass extends BaseRenderPass {
         selective?.enabled && selective.valid ? (feature) => { if (!stockSelectiveFeature(feature)) invalidateSelectiveBloomFrame(selective, "shader-feature"); } : undefined);
       // The post-opaque froxel pass owns these media exactly once. Retain
       // the same generated program and uniform layout for transparent draws.
-      if (this.options.framePass?.name === "prd01.opaque" && uniforms.has("u_fogMode")) {
-        const board = this.options.frameContext?.blackboard;
-        if (board?.get("prd07.volumetric.deferFog")) uniforms.set("u_fogMode", 0);
-        else if (board?.get("prd07.volumetric.deferVolumes")) uniforms.set("u_fogVolumes", new Float32Array(64));
+      if (opaqueBoard && uniforms.has("u_fogMode")) {
+        if (deferFog) uniforms.set("u_fogMode", 0);
+        else if (opaqueBoard.get("prd07.volumetric.deferVolumes")) uniforms.set("u_fogVolumes", new Float32Array(64));
       }
       // E3 stage-2b bind site: `prd02.ibl` has no feature-local bind (the
       // probe, knob and ambient are pass state, not item state), so the
@@ -2857,6 +2858,16 @@ export class ForwardPass extends BaseRenderPass {
             || clipping.groups.length || generatedContact || receiverContactIndex >= 0 || this.options.nativeDepthCoverage) return false;
           staticCapture.command = createForwardDrawCommand(pipeline, submittedGeometry, instanceBinding.count, submittedRange, drawBindings);
           return true;
+        }
+        // Retain the resolved opaque packet for depth-equal restoration only.
+        // No user callbacks, shader features or uniform binders run a second time.
+        if (baseMaterial.fog === false && opaqueBoard) {
+          const mask = opaqueBoard.get("prd07.volumetric.mask") as DrawCommand[] | undefined;
+          if (mask) {
+            const draw = createForwardDrawCommand(pipeline, submittedGeometry, instanceBinding.count, submittedRange, drawBindings);
+            mask.push({ ...draw, uniforms: new Map(uniforms),
+              renderState: { ...pipeline.renderState, depthWrite: false, depthCompareV2: "equal" } });
+          }
         }
         const groups = baseMaterial instanceof PortableShaderMaterial ? baseMaterial.uniformGroups : undefined;
         try {
