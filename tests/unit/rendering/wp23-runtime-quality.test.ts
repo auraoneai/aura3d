@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BUDGET_OVERRUN_FACTOR, RuntimeQualityGovernor, type RuntimeQualityGovernorOptions } from "../../../packages/rendering/src/quality/RuntimeQualityGovernor";
+import { BUDGET_OVERRUN_FACTOR, BUDGET_SEVERE_OVERRUN_FACTOR, RuntimeQualityGovernor, type RuntimeQualityGovernorOptions } from "../../../packages/rendering/src/quality/RuntimeQualityGovernor";
 
 /**
  * The budgeted policy the frame loop runs (`policy: "p95"`): a step down needs the frame time of the last 90 frames (mean
@@ -94,7 +94,7 @@ describe("runtime quality budget policy (6.0)", () => {
   it("recovery: after the overrun ends, 10 s at the target steps back up", () => {
     const { governor, feedSeconds } = trace();
     feedSeconds(2, 16.67);
-    feedSeconds(6, 25);
+    feedSeconds(6, 21);
     expect(governor.rung).toBe(1);
     feedSeconds(9, 16.67);
     expect(governor.rung).toBe(1);
@@ -107,11 +107,11 @@ describe("runtime quality budget policy (6.0)", () => {
   it("a step up that overruns again within 12 s locks the ceiling (60 s, then for the session)", () => {
     const { governor, feedSeconds, now } = trace();
     feedSeconds(2, 16.67);
-    feedSeconds(6, 25);
+    feedSeconds(6, 21);
     expect(governor.rung).toBe(1);
     feedSeconds(12, 16.67);
     expect(governor.rung).toBe(0);
-    feedSeconds(6, 25);
+    feedSeconds(6, 21);
     expect(governor.rung).toBe(1);
     expect(governor.effectiveCeilingRung(now())).toBe(1);
     feedSeconds(20, 16.67);
@@ -121,18 +121,19 @@ describe("runtime quality budget policy (6.0)", () => {
   it("each further sustained overrun takes the next rung; the next step needs a fresh 3 s after the window refills", () => {
     const { governor, feedSeconds } = trace();
     feedSeconds(2, 16.67);
-    // 30 ms frames: the 90-frame window fills in 2.7 s, then the frame time must hold over 19.2 ms for 3 s.
-    feedSeconds(5.4, 30);
+    // 22.2 ms frames (over 19.2 ms, under the 22.5 ms severe threshold): the 90-frame window fills in 2 s, then the
+    // frame time must hold over 19.2 ms for 3 s.
+    feedSeconds(4.8, 22.2);
     expect(governor.rung).toBe(0);
-    feedSeconds(0.6, 30);
+    feedSeconds(0.6, 22.2);
     expect(governor.rung).toBe(1);
-    // Each step is effective (30 -> 27 -> 24 ms, 10% faster) but the app stays over budget.
-    feedSeconds(5.2, 27);
+    // Each step is effective (22.2 -> 21 -> 19.9 ms, over 5% faster) but the app stays over budget.
+    feedSeconds(4.8, 21);
     expect(governor.rung).toBe(1);
-    feedSeconds(0.8, 27);
+    feedSeconds(0.6, 21);
     expect(governor.rung).toBe(2);
     expect(governor.allocation).toMatchObject({ maxPostTier: "medium", renderScale: 1 });
-    feedSeconds(6.5, 24);
+    feedSeconds(6.5, 19.9);
     expect(governor.allocation).toMatchObject({ rung: 3, renderScale: 0.85 });
     expect(governor.ineffective).toEqual([]);
   });
@@ -186,8 +187,9 @@ describe("runtime quality budget policy (6.0)", () => {
     feed(3000, frameMs);
     expect(governor.descentHalted).toBe(false);
     expect(governor.ineffective.map((step) => step.rung)).toEqual([1]);
+    // Severe overrun: the ineffective rung goes straight on to rung 2 (no revert in between), which helps, then rung 3.
     // (At 60 fps the governor later probes one rung back up and returns: the ordinary recovery path.)
-    expect(governor.decisions.slice(0, 4).map((decision) => [decision.from, decision.to])).toEqual([[0, 1], [1, 0], [0, 2], [2, 3]]);
+    expect(governor.decisions.slice(0, 3).map((decision) => [decision.from, decision.to])).toEqual([[0, 1], [1, 2], [2, 3]]);
     expect(governor.allocation).toMatchObject({ rung: 3, resolutionScale: 0.85 });
   });
 
@@ -198,8 +200,40 @@ describe("runtime quality budget policy (6.0)", () => {
     feed(100, 16.67);
     feed(4000, frameMs);
     expect(governor.ineffective.slice(0, 2).map((step) => step.rung)).toEqual([1, 2]);
-    expect(governor.decisions.slice(0, 5).map((decision) => [decision.from, decision.to])).toEqual([[0, 1], [1, 0], [0, 2], [2, 0], [0, 3]]);
+    // Rung 1 goes straight on to rung 2; rung 2 is ineffective too, so the governor returns to rung 0, then skips to 3.
+    expect(governor.decisions.slice(0, 4).map((decision) => [decision.from, decision.to])).toEqual([[0, 1], [1, 2], [2, 0], [0, 3]]);
     expect(governor.rung).toBeGreaterThanOrEqual(3);
+  });
+
+  it("severe overrun (half rate, GPU-bound) reaches the resolution rung ~5 s after warm-up, not ~25 s", () => {
+    // 6.0.0 gate r3 (Thermal Drift): 30 ms frames from mount; contact hardening buys nothing, the post tier a little,
+    // the 0.85 resolution rung holds 60 fps. The old policy took its first step 15 s after mount.
+    const { governor, feed } = trace();
+    const frameMs = () => (governor.rung >= 3 ? 16.67 : governor.rung === 2 ? 27 : 30);
+    feed(1000, frameMs);
+    const reached = governor.decisions.find((decision) => decision.to === 3);
+    expect(reached).toBeDefined();
+    expect(reached!.timeMs).toBeLessThan(8500);
+    expect(governor.decisions.slice(0, 3).map((decision) => [decision.from, decision.to])).toEqual([[0, 1], [1, 2], [2, 3]]);
+    expect(governor.ineffective.map((step) => step.rung)).toEqual([1]);
+  });
+
+  it("severe needs the latest 30 frames severe too: a window still full of an ended 30 ms phase does not step", () => {
+    expect(16.67 * BUDGET_SEVERE_OVERRUN_FACTOR).toBeCloseTo(22.5, 1);
+    const { governor, feed, feedSeconds } = trace();
+    feedSeconds(2, 16.67);
+    feedSeconds(1.4, 30);
+    feed(400, vsyncJitter);
+    expect(governor.decisions).toEqual([]);
+  });
+
+  it("a severe overrun on a CPU-bound frame still stops the descent after one reverted step", () => {
+    const { governor, feedSeconds } = trace({}, "bound");
+    feedSeconds(2, 16.67);
+    feedSeconds(30, 30);
+    expect(governor.descentHalted).toBe(true);
+    expect(governor.rung).toBe(0);
+    expect(governor.decisions.map((decision) => [decision.from, decision.to])).toEqual([[0, 1], [1, 0]]);
   });
 
   it("a revert is not a recovery probe: it neither locks the ceiling nor blocks a later step up", () => {
