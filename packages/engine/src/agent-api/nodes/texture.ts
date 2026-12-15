@@ -104,6 +104,10 @@ export interface NativeImageTextureSource {
     readonly encoding: string;
     readonly data: Uint8Array | Uint16Array | Float32Array;
   }[];
+  readonly cubeFaces?: readonly {
+    readonly face: TextureCubeFace;
+    readonly levels: NativeImageTextureSource["levels"];
+  }[];
   readonly metadata: Readonly<Record<string, unknown>>;
   readonly diagnostics: readonly string[];
 }
@@ -730,6 +734,13 @@ function textureFromNativeImage(asset: NativeImageTextureSource, limits?: Native
   if (asset.colorSpace !== "linear" && asset.colorSpace !== "srgb") nativeImageError("invalid color space");
   if (!Array.isArray(asset.levels) || asset.levels.length < 1 || asset.levels.length > Math.floor(Math.log2(Math.max(asset.width, asset.height))) + 1) nativeImageError("invalid mip count");
 
+  const mipCount = asset.levels.length;
+  const cube = asset.cubeFaces;
+  if (cube !== undefined && (!Array.isArray(cube) || cube.length !== 6 || asset.width !== asset.height
+    || CUBE_FACE_ORDER.some((face, i) => cube[i]?.face !== face || !Array.isArray(cube[i]?.levels) || cube[i]!.levels.length !== mipCount))) {
+    nativeImageError("expected six ordered square cube faces with matching mip counts");
+  }
+  const sourceLevels = cube ? cube.flatMap((entry) => entry.levels) : asset.levels;
   const metadata = asset.metadata;
   const pixelFormat = metadata.pixelFormat;
   if (asset.format === "pvr") {
@@ -742,40 +753,42 @@ function textureFromNativeImage(asset: NativeImageTextureSource, limits?: Native
   // DXT2/DXT4 pixel-format identifiers. Other formats retain their rejection.
   const pvrPremultiplied = asset.format === "pvr" && ((typeof metadata.flags === "number" && (metadata.flags & 2) !== 0)
     || (Array.isArray(pixelFormat) && pixelFormat[1] === 0 && (pixelFormat[0] === 8 || pixelFormat[0] === 10)));
-  if (metadata.attributeType === 4 || (metadata.alphaMode === "premultiplied" && !pvrPremultiplied)) nativeImageError("premultiplied pixels require an explicit straight-alpha conversion before texture creation");
+  const tgaPremultiplied = asset.format === "tga" && metadata.attributeType === 4;
+  if (!tgaPremultiplied && (metadata.attributeType === 4 || (metadata.alphaMode === "premultiplied" && !pvrPremultiplied))) nativeImageError("premultiplied pixels require an explicit straight-alpha conversion before texture creation");
   if (pvrPremultiplied && metadata.alphaMode !== undefined && metadata.alphaMode !== "premultiplied") nativeImageError("conflicting PVR premultiplied alpha metadata");
   if (metadata.alphaMode === "custom" || metadata.attributeType === 2) nativeImageError("application-defined alpha must be resolved before texture creation");
   const opaque = metadata.alphaMode === "opaque";
-  const encoding = asset.levels[0]?.encoding;
+  const encoding = sourceLevels[0]?.encoding;
   if (typeof encoding !== "string") nativeImageError("the first mip requires an encoding");
   const pvrUnorm16 = asset.format === "pvr" && encoding === "rgba16";
   if (pvrUnorm16 && (metadata.channelType !== 4 || !isPvrUnorm16PixelFormat(pixelFormat))) nativeImageError("PVR RGBA16 requires unsigned-normalized 16-bit source channels");
+  const unorm16 = pvrUnorm16 || (asset.format === "tiff" && metadata.bitsPerSample === 16 && encoding === "rgba16");
   const convertedLimit = limits?.maxDecodedBytes ?? NATIVE_IMAGE_TEXTURE_MAX_WORKING_BYTES;
   if (!Number.isSafeInteger(convertedLimit) || convertedLimit < 1 || convertedLimit > NATIVE_IMAGE_TEXTURE_MAX_WORKING_BYTES) nativeImageError("invalid converted pixel byte limit");
   const formats: Readonly<Record<string, TextureFormat>> = {
     rgba8: "rgba8", rgba32f: "rgba32f", "bc1-rgb": "bc1-rgb-unorm", bc1: "bc1-rgba-unorm",
     bc3: "bc3-rgba-unorm", "etc2-rgb": "etc2-rgb8unorm", "etc2-rgba": "etc2-rgba8unorm"
   };
-  let format = pvrUnorm16 ? "rgba32f" as const : formats[encoding];
+  let format = unorm16 ? "rgba32f" as const : formats[encoding];
   if (!format) nativeImageError(`encoding ${encoding} is not uploadable; request an RGBA8 decode or provide a transcoder`);
   if (opaque && encoding === "bc1") format = "bc1-rgb-unorm";
   else if (opaque && isCompressedTextureFormat(format) && format !== "bc1-rgb-unorm") nativeImageError("opaque alpha for this compressed format requires an RGBA8 decode");
-  if (format === "rgba32f" && asset.colorSpace !== "linear" && !pvrUnorm16) nativeImageError("RGBA32F uploads require linear color space");
+  if (format === "rgba32f" && asset.colorSpace !== "linear" && !unorm16) nativeImageError("RGBA32F uploads require linear color space");
   const orientation = nativeImageTransform(metadata);
   let sourceBytes = 0, fallbackBytes = 0, convertedBytes = 0;
-  for (const [index, level] of asset.levels.entries()) {
-    const width = Math.max(1, Math.floor(asset.width / 2 ** index));
-    const height = Math.max(1, Math.floor(asset.height / 2 ** index));
+  for (const [index, level] of sourceLevels.entries()) {
+    const width = Math.max(1, Math.floor(asset.width / 2 ** (index % mipCount)));
+    const height = Math.max(1, Math.floor(asset.height / 2 ** (index % mipCount)));
     if (!level || level.width !== width || level.height !== height || level.encoding !== encoding) nativeImageError(`mip ${index} has inconsistent dimensions or encoding`);
-    const expected = pvrUnorm16 ? width * height * 8 : isCompressedTextureFormat(format)
+    const expected = unorm16 ? width * height * 8 : isCompressedTextureFormat(format)
       ? Math.ceil(width / 4) * Math.ceil(height / 4) * (format === "bc1-rgb-unorm" || format === "bc1-rgba-unorm" || format === "etc2-rgb8unorm" ? 8 : 16)
       : width * height * (format === "rgba32f" ? 16 : 4);
-    if ((pvrUnorm16 ? !(level.data instanceof Uint16Array) : format === "rgba32f" ? !(level.data instanceof Float32Array) : !(level.data instanceof Uint8Array)) || level.data.byteLength !== expected) nativeImageError(`mip ${index} has invalid pixel or block bytes`);
+    if ((unorm16 ? !(level.data instanceof Uint16Array) : format === "rgba32f" ? !(level.data instanceof Float32Array) : !(level.data instanceof Uint8Array)) || level.data.byteLength !== expected) nativeImageError(`mip ${index} has invalid pixel or block bytes`);
     sourceBytes += expected;
-    if (pvrUnorm16) convertedBytes += width * height * 16;
+    if (unorm16) convertedBytes += width * height * 16;
     if (format === "bc1-rgb-unorm") fallbackBytes += width * height * 4;
-    const retainedBytes = (pvrUnorm16 ? convertedBytes : sourceBytes) + fallbackBytes;
-    if (retainedBytes > convertedLimit) nativeImageError(pvrUnorm16
+    const retainedBytes = (unorm16 ? convertedBytes : sourceBytes) + fallbackBytes;
+    if (retainedBytes > convertedLimit) nativeImageError(unorm16
       ? "converted mip pixels exceed the decoded-byte limit"
       : "retained mip pixels and decoded fallback exceed the decoded-byte limit");
     if (3 * (sourceBytes + fallbackBytes + convertedBytes) > NATIVE_IMAGE_TEXTURE_MAX_WORKING_BYTES) nativeImageError("mip snapshots and decoded fallback exceed the allocation limit");
@@ -784,23 +797,27 @@ function textureFromNativeImage(asset: NativeImageTextureSource, limits?: Native
   // A premultiplied pixel with full alpha is already straight. For transparent
   // linear RGBA8, validate every mip before allocating a conversion snapshot.
   // Non-opaque sRGB/16-bit and compressed uploads need additional contracts.
-  const straighten = asset.levels.map(() => false);
+  const straighten = sourceLevels.map(() => false);
+  if (tgaPremultiplied) {
+    if (encoding !== "rgba8") nativeImageError("premultiplied TGA requires RGBA8");
+    straighten.fill(true);
+  }
   if (pvrPremultiplied) {
-    if (encoding !== "rgba8" && !pvrUnorm16) nativeImageError("premultiplied PVR compressed pixels require an RGBA8 decode");
-    for (const [index, level] of asset.levels.entries()) {
+    if (encoding !== "rgba8" && !unorm16) nativeImageError("premultiplied PVR compressed pixels require an RGBA8 decode");
+    for (const [index, level] of sourceLevels.entries()) {
       const pixels = level.data as Uint8Array | Uint16Array;
-      const fullAlpha = pvrUnorm16 ? 65535 : 255;
+      const fullAlpha = unorm16 ? 65535 : 255;
       for (let p = 0; p < pixels.length; p += 4) {
         const alpha = pixels[p + 3]!;
         if (alpha === fullAlpha) continue;
-        if (pvrUnorm16 || asset.colorSpace !== "linear") nativeImageError("premultiplied PVR transparent pixels require linear RGBA8 data");
+        if (unorm16 || asset.colorSpace !== "linear") nativeImageError("premultiplied PVR transparent pixels require linear RGBA8 data");
         if (pixels[p]! > alpha || pixels[p + 1]! > alpha || pixels[p + 2]! > alpha) nativeImageError(`premultiplied PVR mip ${index} has a color channel greater than alpha`);
         straighten[index] = true;
       }
     }
   }
-  const levels = asset.levels.map((level, index) => {
-    if (pvrUnorm16) {
+  const levels = sourceLevels.map((level, index) => {
+    if (unorm16) {
       const source = level.data as Uint16Array;
       const data = new Float32Array(source.length);
       for (let i = 0; i < source.length; i += 1) {
@@ -810,11 +827,11 @@ function textureFromNativeImage(asset: NativeImageTextureSource, limits?: Native
       return { width: level.width, height: level.height, data };
     }
     if (straighten[index]) {
-      const data = (level.data as Uint8Array).slice();
+      const data = new Uint8Array(level.data as Uint8Array);
       for (let p = 0; p < data.length; p += 4) {
         const alpha = data[p + 3]!;
         if (alpha === 0) { data[p] = 0; data[p + 1] = 0; data[p + 2] = 0; }
-        else if (alpha !== 255) for (let c = 0; c < 3; c += 1) data[p + c] = Math.round(data[p + c]! * 255 / alpha);
+        else if (alpha !== 255) for (let c = 0; c < 3; c += 1) data[p + c] = Math.min(255, Math.round(data[p + c]! * 255 / alpha));
       }
       return { width: level.width, height: level.height, data };
     }
@@ -824,21 +841,29 @@ function textureFromNativeImage(asset: NativeImageTextureSource, limits?: Native
     return { width: level.width, height: level.height, data };
   });
   const fallbackMipLevels = format === "bc1-rgb-unorm"
-    ? asset.levels.map((level) => ({ width: level.width, height: level.height, data: decodeOpaqueBc1(level.data as Uint8Array, level.width, level.height) }))
+    ? sourceLevels.map((level) => ({ width: level.width, height: level.height, data: decodeOpaqueBc1(level.data as Uint8Array, level.width, level.height) }))
     : undefined;
   const diagnostics = [...asset.diagnostics];
+  if (tgaPremultiplied) diagnostics.push("TGA attribute type 4 converted to straight RGBA8 before sampling");
   if (pvrPremultiplied) diagnostics.push(straighten.some(Boolean)
     ? "Linear premultiplied PVR RGBA8 was converted to straight alpha; RGB recovery is quantized"
     : "Premultiplied PVR pixels were verified fully opaque; alpha association does not change the pixels");
-  if (pvrUnorm16) diagnostics.push("PVR unsigned-normalized 16-bit pixels were converted to linear RGBA32F; nearest filtering is used, and some WebGPU paths require float32-filterable");
+  if (unorm16) diagnostics.push(`${asset.format.toUpperCase()} unsigned-normalized 16-bit pixels were converted to linear RGBA32F; nearest filtering is used, and some WebGPU paths require float32-filterable`);
   if (metadata.generateMipmaps === true) diagnostics.push("The requested generated mip pyramid was not created; only supplied levels are used");
   if (format === "bc1-rgb-unorm") diagnostics.push("BC1 RGB uses an opaque RGBA8 fallback on WebGPU and when WebGL cannot safely preserve opaque alpha");
   else if (isCompressedTextureFormat(format)) diagnostics.push("This compressed image has no decoded fallback and requires a compatible device format");
+  // Cube descriptors have no separate fallback chain. Expand opaque BC1 RGB
+  // here so that transparency selectors stay opaque on all backends.
+  const cubeLevels = fallbackMipLevels ?? levels;
   const handle = new TextureHandle(new Texture({
-    width: asset.width, height: asset.height, format, colorSpace: pvrUnorm16 ? "linear" : asset.colorSpace,
-    mipLevels: levels, fallbackMipLevels, flipY: false, generateMipmaps: false, label: `texture.fromNativeImage:${asset.format}`
+    width: asset.width, height: asset.height, format: cube && fallbackMipLevels ? "rgba8" : format, colorSpace: unorm16 ? "linear" : asset.colorSpace,
+    ...(cube ? {
+      dimension: "cube" as const,
+      cubeFaces: cube.map(({ face }, i) => ({ face, mipLevels: cubeLevels.slice(i * mipCount, (i + 1) * mipCount) }))
+    } : { mipLevels: levels, fallbackMipLevels }),
+    flipY: false, generateMipmaps: false, label: `texture.fromNativeImage:${asset.format}`
   }), {
-    minFilter: pvrUnorm16 && levels.length > 1 ? "nearest-mipmap-nearest" : format === "rgba32f" ? "nearest" : levels.length > 1 ? "linear-mipmap-linear" : "linear",
+    minFilter: unorm16 && mipCount > 1 ? "nearest-mipmap-nearest" : format === "rgba32f" ? "nearest" : mipCount > 1 ? "linear-mipmap-linear" : "linear",
     magFilter: format === "rgba32f" ? "nearest" : "linear",
     diagnostics
   });

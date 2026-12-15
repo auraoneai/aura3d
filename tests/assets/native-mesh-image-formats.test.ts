@@ -68,7 +68,7 @@ function tgaV2(image: Uint8Array, attributes: number): Uint8Array {
 
 interface TiffOptions {
   width: number; height: number; strips: Uint8Array[]; bits?: number; samples?: number; photo?: number; compression?: number;
-  rows?: number; planar?: number; predictor?: number; orientation?: number; fillOrder?: number; extra?: number; palette?: number[]; little?: boolean;
+  tile?: number; rows?: number; planar?: number; predictor?: number; orientation?: number; fillOrder?: number; extra?: number; palette?: number[]; little?: boolean;
 }
 function tiff(o: TiffOptions): Uint8Array {
   const le = o.little ?? true, samples = o.samples ?? 1;
@@ -80,13 +80,18 @@ function tiff(o: TiffOptions): Uint8Array {
     { id: 278, type: 4, values: [o.rows ?? o.height] }, { id: 279, type: 4, values: o.strips.map((s) => s.length) },
     { id: 284, type: 3, values: [o.planar ?? 1] }, { id: 317, type: 3, values: [o.predictor ?? 1] }
   ];
+  if (o.tile) {
+    tags.find((tag) => tag.id === 273)!.id = 324;
+    tags.find((tag) => tag.id === 279)!.id = 325;
+    tags.push({ id: 322, type: 4, values: [o.tile] }, { id: 323, type: 4, values: [o.tile] });
+  }
   if (o.extra !== undefined) tags.push({ id: 338, type: 3, values: [o.extra] });
   if (o.fillOrder !== undefined) tags.push({ id: 266, type: 3, values: [o.fillOrder] });
   if (o.palette) tags.push({ id: 320, type: 3, values: o.palette });
   tags.sort((a, b) => a.id - b.id);
   let tail = 8 + 2 + tags.length * 12 + 4;
   for (const tag of tags) if (tag.values.length * (tag.type === 3 ? 2 : 4) > 4) tail += tag.values.length * (tag.type === 3 ? 2 : 4);
-  const offsets = tags.find((tag) => tag.id === 273)!; let start = tail;
+  const offsets = tags.find((tag) => tag.id === (o.tile ? 324 : 273))!; let start = tail;
   offsets.values = o.strips.map((strip) => { const at = start; start += strip.length; return at; });
   const out = new Uint8Array(start); out[0] = out[1] = le ? 0x49 : 0x4d; put16(out, 2, 42, le); put32(out, 4, 8, le); put16(out, 8, tags.length, le);
   let valueAt = 8 + 2 + tags.length * 12 + 4;
@@ -300,5 +305,116 @@ describe("native image format sources", () => {
     const input = tga(bytes(3,2,1)), url = `data:application/octet-stream;base64,${Buffer.from(input).toString("base64")}`, progress: string[] = [];
     const asset = await new ImageFormatLoader("tga").load({ url, onProgress: (event) => progress.push(event.phase) }, new LoadContext());
     expect(rgba(asset)).toEqual([1,2,3,255]); expect(progress).toContain("complete");
+  });
+});
+
+describe("native container subresources and typed texture creation", () => {
+  it.each([false, true])("retains all 18 DDS subresources and rejects missing faces (DX10 %s)", async (dx10) => {
+    const { texture } = await import("../../packages/engine/src/agent-api/nodes/texture");
+    const payload = concat(...Array.from({ length: 18 }, (_, i) => new Uint8Array(8).fill(i)));
+    const input = dds(payload, { width: 4, height: 4, mips: 3, ...dx10 ? { dxgi: 71 } : { fourcc: "DXT1" } });
+    put32(input, dx10 ? 136 : 112, dx10 ? 4 : 0xfe00);
+    const image = await parseImageFormat(input, "dds", { gpuFormats: ["bc1"] });
+    const handle = texture.fromNativeImage(image);
+    expect(handle.texture.cubeFaces.map((f) => f.face)).toEqual(["px", "nx", "py", "ny", "pz", "nz"]);
+    expect(handle.texture.cubeFaces.flatMap((f) => f.mipLevels.map((m) => (m.data as Uint8Array)[0]))).toEqual(Array.from({ length: 18 }, (_, i) => i));
+    handle.dispose();
+    const decoded = texture.fromNativeImage(await parseImageFormat(input, "dds"));
+    expect(decoded.texture.format).toBe("rgba8");
+    decoded.dispose();
+    await expect(parseImageFormat(input.slice(0, -8), "dds")).rejects.toThrow(/truncated/);
+    put32(input, 112, 0x7e00);
+    await expect(parseImageFormat(input, "dds")).rejects.toThrow(/six face/);
+  });
+
+  it("addresses all PVR v2 and v3 PVRTC minimum blocks by face and mip", async () => {
+    const { texture } = await import("../../packages/engine/src/agent-api/nodes/texture");
+    const payload = concat(...Array.from({ length: 18 }, (_, i) => new Uint8Array(32).fill(i)));
+    const legacy = concat(new Uint8Array(52), payload);
+    [52, 4, 4, 2, 0x1019, payload.length, 4, 0, 0, 0, 255, code("PVR!"), 6].forEach((n, i) => put32(legacy, 4 * i, n));
+    const current = pvr(payload, { width: 4, height: 4, format: 3, mips: 3 });
+    put32(current, 40, 6);
+    for (const file of [legacy, current]) {
+      const image = await parseImageFormat(file, "pvr", { gpuFormats: ["pvrtc1-4-rgba"] });
+      expect(image.cubeFaces).toHaveLength(6);
+      image.cubeFaces!.forEach(({ levels }, face) => {
+        expect(levels.map((m) => m.data.byteLength)).toEqual([32, 32, 32]);
+        expect(levels.map((m) => m.data[31])).toEqual([face, face + 6, face + 12]);
+      });
+      expect(() => texture.fromNativeImage(image)).toThrow(/not uploadable/);
+      await expect(parseImageFormat(file, "pvr")).rejects.toThrow(/transcoder/);
+    }
+  });
+
+  it("selects a contiguous KTX1 chain, verifies skipped ranges and preserves block bytes", async () => {
+    const { texture } = await import("../../packages/engine/src/agent-api/nodes/texture");
+    const file = ktx([0, 1, 2].map((mip) => Uint8Array.from({ length: 48 }, (_, i) => mip * 48 + i)),
+      { width: 4, height: 4, type: 0, format: 0, internal: 0x83f1 });
+    put32(file, 52, 6);
+    for (let mip = 0; mip < 3; mip++) put32(file, 64 + mip * 52, 8);
+    const image = await parseImageFormat(file, "ktx1", { gpuFormats: ["bc1"], ktxMipRange: { first: 1 }, maxDecodedBytes: 96 });
+    const handle = texture.fromNativeImage(image);
+    expect(handle.texture.width).toBe(2);
+    expect(handle.texture.cubeFaces).toHaveLength(6);
+    handle.texture.cubeFaces.forEach(({ mipLevels }, face) => {
+      expect(mipLevels).toHaveLength(2);
+      mipLevels.forEach((level, mip) => expect(level.data).toEqual(Uint8Array.from({ length: 8 }, (_, i) => 48 * (mip + 1) + face * 8 + i)));
+    });
+    handle.dispose();
+    await expect(parseImageFormat(file.slice(0, -1), "ktx1", { ktxMipRange: { first: 0, count: 1 } })).rejects.toThrow(/truncated/);
+    await expect(parseImageFormat(file, "ktx1", { ktxMipRange: { first: 3 } })).rejects.toThrow(/range/);
+  });
+
+  it("normalizes flipped KTX1 cube rows when the selected level retains a BC1 source", async () => {
+    const { texture } = await import("../../packages/engine/src/agent-api/nodes/texture");
+    const block = bytes(0, 248, 31, 0, 0, 0x55, 0, 0);
+    const file = ktx([new Uint8Array(48), concat(...Array(6).fill(block))],
+      { width: 4, height: 4, type: 0, format: 0, internal: 0x83f1, orientation: "S=r,T=u" });
+    put32(file, 52, 6);
+    put32(file, file.length - 104, 8);
+    put32(file, file.length - 52, 8);
+    const image = await parseImageFormat(file, "ktx1", { gpuFormats: ["bc1"], ktxMipRange: { first: 1 } });
+    const handle = texture.fromNativeImage(image);
+    for (const f of handle.texture.cubeFaces) {
+      expect(f.mipLevels[0]!.data).toEqual(bytes(0,0,255,255, 0,0,255,255, 255,0,0,255, 255,0,0,255));
+    }
+    handle.dispose();
+  });
+
+  it("normalizes raw and RLE TGA origins and straightens type 4 exactly once", async () => {
+    const { texture } = await import("../../packages/engine/src/agent-api/nodes/texture");
+    for (const descriptor of [8, 24, 40, 56]) for (const kind of [2, 10]) {
+      const payload = [0, 1, 2, 3].flatMap((i) => {
+        const corner = i ^ (descriptor & 16 ? 1 : 0) ^ (descriptor & 32 ? 0 : 2);
+        return [0, 0, 16 * corner, 128];
+      });
+      const input = tgaV2(tga(bytes(...(kind === 10 ? [3] : []), ...payload), { bits: 32, width: 2, height: 2, descriptor, kind }), 4);
+      const image = await parseImageFormat(input, "tga");
+      const handle = texture.fromNativeImage(image);
+      expect(handle.texture.mipLevels[0]!.data).toEqual(bytes(0,0,0,128, 32,0,0,128, 64,0,0,128, 96,0,0,128));
+      expect(image.levels[0]!.data[12]).toBe(48);
+      handle.dispose();
+    }
+  });
+
+  it("decodes padded, predicted TIFF edge tiles and ignores subsequent pages", async () => {
+    const { texture } = await import("../../packages/engine/src/agent-api/nodes/texture");
+    const opts = { width: 3, height: 3, samples: 2, extra: 1, orientation: 6 };
+    const linear = await parseImageFormat(tiff({ ...opts, strips: [bytes(...Array.from({ length: 9 }, (_, i) => [i + 1, 128]).flat())] }), "tiff");
+    const file = tiff({ ...opts, tile: 2, predictor: 2, strips: [1, 3, 7, 9].map((n) => bytes(n,128,1,0,n+3,128,1,0)) });
+    put32(file, 10 + new DataView(file.buffer).getUint16(8, true) * 12, 8);
+    const tiled = await parseImageFormat(file, "tiff");
+    expect(tiled.levels).toEqual(linear.levels);
+    expect(tiled.diagnostics.join(" ")).toContain("Additional TIFF pages");
+    const handle = texture.fromNativeImage(tiled);
+    expect(handle.texture.mipLevels).toHaveLength(1);
+    expect(handle.texture.mipLevels[0]!.data).toEqual(linear.levels[0]!.data);
+    handle.dispose();
+    await expect(parseImageFormat(file.slice(0, -1), "tiff")).rejects.toThrow(/truncated/);
+    await expect(parseImageFormat(file, "tiff", { maxDecodedBytes: 220 })).rejects.toThrow(/limit/);
+    const rgba16 = tiff({ width: 1, height: 1, tile: 1, samples: 2, extra: 1, bits: 16, strips: [bytes(0,128,0,128)] });
+    const hdr = texture.fromNativeImage(await parseImageFormat(rgba16, "tiff"));
+    expect(hdr.texture.mipLevels[0]!.data).toEqual(new Float32Array([1,1,1,32768 / 65535]));
+    hdr.dispose();
   });
 });

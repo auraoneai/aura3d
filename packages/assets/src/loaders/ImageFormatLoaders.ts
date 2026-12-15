@@ -20,7 +20,12 @@ export interface NativeImageAsset {
   readonly width: number;
   readonly height: number;
   readonly colorSpace: "srgb" | "linear";
+  /** For a cube this aliases the +X chain. */
   readonly levels: readonly NativeImageLevel[];
+  readonly cubeFaces?: readonly {
+    readonly face: "px" | "nx" | "py" | "ny" | "pz" | "nz";
+    readonly levels: readonly NativeImageLevel[];
+  }[];
   readonly metadata: Readonly<Record<string, unknown>>;
   readonly diagnostics: readonly string[];
 }
@@ -37,6 +42,8 @@ export interface NativeImageOptions {
   readonly maxPixels?: number;
   readonly maxDecodedBytes?: number;
   readonly maxMipLevels?: number;
+  /** Contiguous KTX1 mip range. The first selected level becomes the texture base. */
+  readonly ktxMipRange?: { readonly first: number; readonly count?: number };
   /** Caller-declared GPU upload formats, not renderer-negotiated capabilities. Declare sRGB data only when the sRGB variant is supported. BC1–5 have CPU RGBA8 fallbacks. */
   readonly gpuFormats?: readonly NativeBlockFormat[];
   /** Overrides legacy DDS row alignment when its header cannot identify the mip layout. */
@@ -78,6 +85,18 @@ function checkMips(width: number, height: number, mips: number, lim: Limits): vo
 function view(bytes: Uint8Array): DataView { return new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength); }
 function output(format: NativeImageFormat, width: number, height: number, levels: NativeImageLevel[], metadata: Record<string, unknown> = {}, colorSpace: "linear" | "srgb" = "srgb", diagnostics: string[] = []): NativeImageAsset {
   return { format, width, height, levels, metadata, colorSpace, diagnostics };
+}
+function validateFaces(faces: number, width: number, height: number): void {
+  if (faces !== 1 && faces !== 6 || faces === 6 && width !== height) throw new NativeImageError("malformed", "Expected a 2D image or six square cube faces");
+}
+
+function containerImage(asset: NativeImageAsset, faces: number, faceMajor = false): NativeImageAsset {
+  if (faces === 1) return asset;
+  const count = asset.levels.length / faces;
+  const cubeFaces = (["px", "nx", "py", "ny", "pz", "nz"] as const).map((face, i) => ({
+    face, levels: Array.from({ length: count }, (_, mip) => asset.levels[faceMajor ? i * count + mip : mip * faces + i]!)
+  }));
+  return { ...asset, levels: cubeFaces[0]!.levels, cubeFaces };
 }
 function aligned4(n: number): number { return Math.ceil(n / 4) * 4; }
 function blockBytes(format: NativeBlockFormat): number { return format === "bc1" || format === "bc1-rgb" || format === "bc4" || format === "etc1" || format === "etc2-rgb" ? 8 : 16; }
@@ -149,7 +168,10 @@ function parseDDS(bytes: Uint8Array, options: NativeImageOptions, lim: Limits): 
   if (d.getUint32(0, true) !== 0x20534444 || d.getUint32(4, true) !== 124 || d.getUint32(76, true) !== 32) throw new NativeImageError("malformed", "Invalid DDS header");
   const width = d.getUint32(16, true), height = d.getUint32(12, true), count = d.getUint32(28, true) || 1;
   checkSize(width, height, lim); checkMips(width, height, count, lim);
-  if (d.getUint32(112, true) & 0x0020fe00 || d.getUint32(24, true) > 1) throw new NativeImageError("unsupported", "DDS cubemaps and volume textures are not supported");
+  const caps = d.getUint32(112, true);
+  if (caps & 0x00200000 || d.getUint32(24, true) > 1) throw new NativeImageError("unsupported", "DDS volume textures are not supported");
+  let faces = (caps & 0x200) ? 6 : 1;
+  if ((caps & 0xfc00) !== (faces === 6 ? 0xfc00 : 0)) throw new NativeImageError("malformed", "DDS cube requires all six face flags");
   let flags = d.getUint32(80, true), bits = d.getUint32(88, true); const fourcc = d.getUint32(84, true);
   let masks = [d.getUint32(92, true), d.getUint32(96, true), d.getUint32(100, true), d.getUint32(104, true)];
   let offset = 128, compression: NativeBlockFormat | undefined, colorSpace: "linear" | "srgb" = "linear";
@@ -162,7 +184,9 @@ function parseDDS(bytes: Uint8Array, options: NativeImageOptions, lim: Limits): 
     if (code === "DXT2" || code === "DXT4") alphaMode = "premultiplied";
     if (code === "DX10") {
       assertRange(bytes, offset, 20, "DDS DX10 header"); const dxgi = d.getUint32(offset, true), dimension = d.getUint32(offset + 4, true), misc = d.getUint32(offset + 8, true), arraySize = d.getUint32(offset + 12, true);
-      if (dimension !== 3 || misc & 4 || arraySize !== 1) throw new NativeImageError("unsupported", "DDS DX10 arrays, volumes and cubes are unsupported");
+      if (dimension !== 3 || arraySize !== 1) throw new NativeImageError("unsupported", "DDS DX10 arrays and volumes are unsupported");
+      if (misc & 4) faces = 6;
+      else if (faces === 6) throw new NativeImageError("malformed", "Conflicting DDS cube declarations");
       const alphaValue = d.getUint32(offset + 16, true) & 7;
       if (alphaValue > 4) throw new NativeImageError("unsupported", `DDS DX10 alpha mode ${alphaValue} is unsupported`);
       alphaMode = (["unknown", "straight", "premultiplied", "opaque", "custom"] as const)[alphaValue]!;
@@ -188,6 +212,7 @@ function parseDDS(bytes: Uint8Array, options: NativeImageOptions, lim: Limits): 
   } else if (!(flags & 1)) {
     masks[3] = 0;
   }
+  validateFaces(faces, width, height);
   if (!compression && (![8, 16, 24, 32].includes(bits) || (channelModel === "rgb" && (!(flags & 0x40) || !masks[0] || !masks[1] || !masks[2])) || (channelModel === "luminance" && !masks[0]) || (channelModel === "alpha" && !masks[3]))) throw new NativeImageError("unsupported", "Unsupported DDS uncompressed pixel format");
   if (!compression && masks.some((mask, i) => masks.some((other, j) => i !== j && (mask & other) !== 0))) throw new NativeImageError("malformed", "DDS channel masks overlap");
   if (!compression && bits < 32 && masks.some((mask) => (mask >>> bits) !== 0)) throw new NativeImageError("malformed", "DDS channel mask exceeds pixel width");
@@ -209,7 +234,7 @@ function parseDDS(bytes: Uint8Array, options: NativeImageOptions, lim: Limits): 
         const w = Math.max(1, Math.floor(width / 2 ** i)), h = Math.max(1, Math.floor(height / 2 ** i)), tight = w * bits / 8;
         total += (i === 0 && hasPitch ? declaredPitch : alignment === "dword" ? aligned4(tight) : tight) * h;
       }
-      return total;
+      return total * faces;
     };
     const tightLength = lengthFor("tight"), dwordLength = lengthFor("dword"), remaining = bytes.length - offset;
     if (tightLength !== dwordLength && remaining === dwordLength) {
@@ -219,7 +244,7 @@ function parseDDS(bytes: Uint8Array, options: NativeImageOptions, lim: Limits): 
     else if (tightLength !== dwordLength && remaining === tightLength) rowAlignment = "tight";
     else if (tightLength !== dwordLength && remaining !== tightLength && remaining !== dwordLength && remaining >= Math.min(tightLength, dwordLength)) diagnostics.push(`DDS row alignment is ambiguous; assuming ${rowAlignment} rows`);
   }
-  for (let i = 0; i < count; i++) {
+  for (let face = 0; face < faces; face++) for (let i = 0; i < count; i++) {
     const w = Math.max(1, Math.floor(width / 2 ** i)), h = Math.max(1, Math.floor(height / 2 ** i)), tightRow = w * bits / 8, row = !compression && i === 0 && hasPitch ? declaredPitch : rowAlignment === "dword" ? aligned4(tightRow) : tightRow;
     const size = compression ? blockSize(compression, w, h) : row * h;
     assertRange(bytes, offset, size, `DDS mip ${i}`);
@@ -243,17 +268,27 @@ function parseDDS(bytes: Uint8Array, options: NativeImageOptions, lim: Limits): 
     }
     offset += size;
   }
-  return output("dds", width, height, levels, { mipLevels: count, compression: compression ?? null, bitsPerPixel: compression ? null : bits, masks: compression ? null : masks, channelModel, alphaMode, rowAlignment: compression ? null : rowAlignment, pitch: compression ? null : hasPitch ? declaredPitch : rowAlignment === "dword" ? aligned4(tightPitch) : tightPitch }, colorSpace, diagnostics);
+  return containerImage(output("dds", width, height, levels, { mipLevels: count, compression: compression ?? null, bitsPerPixel: compression ? null : bits, masks: compression ? null : masks, channelModel, alphaMode, rowAlignment: compression ? null : rowAlignment, pitch: compression ? null : hasPitch ? declaredPitch : rowAlignment === "dword" ? aligned4(tightPitch) : tightPitch }, colorSpace, diagnostics), faces, true);
 }
 function parsePVR(bytes: Uint8Array, options: NativeImageOptions, lim: Limits): NativeImageAsset {
   assertRange(bytes, 0, 52, "PVR header"); const d = view(bytes);
-  if (d.getUint32(0, true) !== 0x03525650) throw new NativeImageError("unsupported", "Only little-endian PVR v3 is supported");
-  const lo = d.getUint32(8, true), hi = d.getUint32(12, true), colorSpaceValue = d.getUint32(16, true), channelType = d.getUint32(20, true);
+  const v2 = d.getUint32(0, true) !== 0x03525650;
+  if (v2 && (d.getUint32(0, true) !== 52 || d.getUint32(44, true) !== 0x21525650)) throw new NativeImageError("unsupported", "Invalid PVR v2 or v3 signature");
+  const legacyFlags = v2 ? d.getUint32(16, true) : 0;
+  const kind = legacyFlags & 255;
+  if (v2 && (kind !== 24 && kind !== 25 || (legacyFlags & 0x4000))) throw new NativeImageError("unsupported", "PVR v2 requires PVRTC1 2bpp or 4bpp without volume data");
+  const lo = v2 ? (kind === 24 ? 0 : 2) + Number(d.getUint32(40, true) !== 0) : d.getUint32(8, true);
+  const hi = v2 ? 0 : d.getUint32(12, true), colorSpaceValue = v2 ? 0 : d.getUint32(16, true), channelType = v2 ? 0 : d.getUint32(20, true);
   if (colorSpaceValue > 1) throw new NativeImageError("unsupported", `PVR color space ${colorSpaceValue} is unsupported`);
   const colorSpace = colorSpaceValue === 1 ? "srgb" : "linear";
-  const height = d.getUint32(24, true), width = d.getUint32(28, true), depth = d.getUint32(32, true), surfaces = d.getUint32(36, true), faces = d.getUint32(40, true), count = d.getUint32(44, true), meta = d.getUint32(48, true);
+  const height = d.getUint32(v2 ? 4 : 24, true), width = d.getUint32(v2 ? 8 : 28, true);
+  const faces = v2 ? d.getUint32(48, true) || 1 : d.getUint32(40, true);
+  const count = v2 ? d.getUint32(12, true) + 1 : d.getUint32(44, true), meta = v2 ? 0 : d.getUint32(48, true);
+  const flags = v2 ? 0 : d.getUint32(4, true);
   checkSize(width, height, lim); checkMips(width, height, count, lim);
-  if (depth !== 1 || surfaces !== 1 || faces !== 1) throw new NativeImageError("unsupported", "PVR arrays, volumes and cubemaps are unsupported");
+  validateFaces(faces, width, height);
+  if (v2 && (legacyFlags & 0x1000) && faces !== 6) throw new NativeImageError("malformed", "Incomplete PVR v2 cube");
+  if (!v2 && (d.getUint32(32, true) !== 1 || d.getUint32(36, true) !== 1)) throw new NativeImageError("unsupported", "PVR arrays and volumes are unsupported");
   let offset = 52 + meta; assertRange(bytes, 52, meta, "PVR metadata");
   const map: Record<number, NativeBlockFormat> = { 0: "pvrtc1-2-rgb", 1: "pvrtc1-2-rgba", 2: "pvrtc1-4-rgb", 3: "pvrtc1-4-rgba", 6: "etc1", 7: "bc1", 8: "bc2", 9: "bc2", 10: "bc3", 11: "bc3", 12: "bc4", 13: "bc5", 22: "etc2-rgb", 23: "etc2-rgba" };
   const compression = hi === 0 ? map[lo] : undefined;
@@ -266,7 +301,7 @@ function parsePVR(bytes: Uint8Array, options: NativeImageOptions, lim: Limits): 
   if (hi !== 0 && (!sampleBytes || nchan < 1 || channelBits.slice(0, nchan).some((n) => n !== sampleBytes * 8) || channelBits.slice(nchan).some(Boolean) || channels.slice(0, nchan).some((x) => !"rgba".includes(x)) || new Set(channels.slice(0, nchan)).size !== nchan)) throw new NativeImageError("unsupported", "Only unsigned-normalized 8/16-bit PVR channels are supported");
   const levels: NativeImageLevel[] = [], diagnostics: string[] = [];
   let allocated = meta;
-  for (let i = 0; i < count; i++) {
+  for (let i = 0; i < count; i++) for (let face = 0; face < faces; face++) {
     const w = Math.max(1, Math.floor(width / 2 ** i)), h = Math.max(1, Math.floor(height / 2 ** i)); const size = compression ? blockSize(compression, w, h) : w * h * nchan * sampleBytes;
     assertRange(bytes, offset, size, `PVR mip ${i}`);
     allocated += compression && options.gpuFormats?.includes(compression) ? size : w * h * 4 * (compression ? 1 : sampleBytes);
@@ -280,8 +315,9 @@ function parsePVR(bytes: Uint8Array, options: NativeImageOptions, lim: Limits): 
     offset += size;
   }
   if (meta) diagnostics.push("PVR metadata, including any orientation hints, is not applied");
-  if ((d.getUint32(4, true) & 2) || (hi === 0 && (lo === 8 || lo === 10))) diagnostics.push("PVR pixels are premultiplied; the consumer must preserve alpha semantics");
-  return output("pvr", width, height, levels, { version: 3, mipLevels: count, flags: d.getUint32(4, true), channelType, pixelFormat: [lo, hi], metadata: bytes.slice(52, 52 + meta) }, colorSpace, diagnostics);
+  if (v2 && d.getUint32(20, true) && ![offset - 52, (offset - 52) / faces].includes(d.getUint32(20, true))) throw new NativeImageError("malformed", "PVR v2 payload length mismatch");
+  if ((flags & 2) || (hi === 0 && (lo === 8 || lo === 10))) diagnostics.push("PVR pixels are premultiplied; the consumer must preserve alpha semantics");
+  return containerImage(output("pvr", width, height, levels, { version: v2 ? 2 : 3, mipLevels: count, flags, legacyFlags, channelType, pixelFormat: [lo, hi], metadata: bytes.slice(52, 52 + meta) }, colorSpace, diagnostics), faces);
 }
 function parseKTX1(bytes: Uint8Array, options: NativeImageOptions, lim: Limits): NativeImageAsset {
   assertRange(bytes, 0, 64, "KTX1 header");
@@ -290,8 +326,11 @@ function parseKTX1(bytes: Uint8Array, options: NativeImageOptions, lim: Limits):
   const d = view(bytes), marker = d.getUint32(12, true); if (marker !== 0x04030201 && marker !== 0x01020304) throw new NativeImageError("malformed", "Invalid KTX1 endianness");
   const le = marker === 0x04030201, u = (offset: number): number => d.getUint32(offset, le);
   const type = u(16), typeSize = u(20), format = u(24), internal = u(28), base = u(32), width = u(36), height = u(40), depth = u(44), arrays = u(48), faces = u(52), generateMipmaps = u(56) === 0, count = u(56) || 1, metadataBytes = u(60);
-  checkSize(width, height, lim); checkMips(width, height, count, lim);
-  if (depth !== 0 || arrays !== 0 || faces !== 1) throw new NativeImageError("unsupported", "KTX1 arrays, volumes and cubemaps are unsupported");
+  const first = options.ktxMipRange?.first ?? 0, selected = options.ktxMipRange?.count ?? count - first;
+  if (!Number.isSafeInteger(first) || !Number.isSafeInteger(selected) || first < 0 || selected < 1 || first + selected > count) throw new NativeImageError("malformed", "Invalid KTX1 mip range");
+  if (!width || !height || width * height > lim.pixels || count > lim.mips || count > Math.floor(Math.log2(Math.max(width, height))) + 1) throw new NativeImageError("limit", "Invalid KTX1 dimensions or mip count");
+  validateFaces(faces, width, height);
+  if (depth !== 0 || arrays !== 0) throw new NativeImageError("unsupported", "KTX1 arrays and volumes are unsupported");
   assertRange(bytes, 64, metadataBytes, "KTX1 metadata");
   const keyValues: Record<string, Uint8Array> = Object.create(null) as Record<string, Uint8Array>;
   let metaAt = 64, metadataAllocation = 0, metadataEntries = 0;
@@ -348,33 +387,39 @@ function parseKTX1(bytes: Uint8Array, options: NativeImageOptions, lim: Limits):
     const w = Math.max(1, Math.floor(width / 2 ** i)), h = Math.max(1, Math.floor(height / 2 ** i)), row = aligned4(w * (nchan ?? 0) * sampleBytes);
     const expected = compression ? blockSize(compression, w, h) : row * h;
     if (size !== expected) throw new NativeImageError("malformed", `KTX1 mip ${i} size does not match dimensions`);
-    assertRange(bytes, offset, aligned4(size), `KTX1 mip ${i}`);
-    allocated += compression && options.gpuFormats?.includes(compression) ? size : w * h * 4 * (compression ? 1 : sampleBytes);
-    if (allocated > lim.decoded) throw new NativeImageError("limit", "KTX1 levels and metadata exceed allocation limit");
-    if (compression) levels.push(encodedLevel(compression, bytes.subarray(offset, offset + size), w, h, options, diagnostics));
-    else {
-      const data = sampleBytes === 1 ? new Uint8Array(w * h * 4) : new Uint16Array(w * h * 4);
-      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-        const src = offset + y * row + x * nchan! * sampleBytes, dst = (y * w + x) * 4;
-        const sample = (i: number): number => sampleBytes === 1 ? bytes[src + i]! : d.getUint16(src + i * 2, le);
-        if (format === 0x1909 || format === 0x190a) data[dst] = data[dst + 1] = data[dst + 2] = sample(0);
-        else if (format !== 0x1906) { const bgr = format === 0x80e0 || format === 0x80e1; data[dst] = sample(bgr ? 2 : 0); data[dst + 1] = nchan! > 1 ? sample(1) : 0; data[dst + 2] = nchan! > 2 ? sample(bgr ? 0 : 2) : 0; }
-        data[dst + 3] = format === 0x1906 ? sample(0) : format === 0x190a ? sample(1) : nchan === 4 ? sample(3) : sampleBytes === 1 ? 255 : 65535;
+    assertRange(bytes, offset, aligned4(size) * faces, `KTX1 mip ${i}`);
+    if (i < first || i >= first + selected) { offset += aligned4(size) * faces; continue; }
+    for (let face = 0; face < faces; face++) {
+      // Cube sampling has no per-face UV matrix. Normalize flipped BC faces on the CPU.
+      const decode = faces === 6 && (flipX || flipY);
+      allocated += compression && !decode && options.gpuFormats?.includes(compression) ? size : w * h * 4 * (compression ? 1 : sampleBytes);
+      if (allocated > lim.decoded) throw new NativeImageError("limit", "KTX1 levels and metadata exceed allocation limit");
+      if (compression) {
+        levels.push(encodedLevel(compression, bytes.subarray(offset, offset + size), w, h, decode ? { ...options, gpuFormats: [] } : options, diagnostics));
+      } else {
+        const data = sampleBytes === 1 ? new Uint8Array(w * h * 4) : new Uint16Array(w * h * 4);
+        for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+          const src = offset + y * row + x * nchan! * sampleBytes, dst = (y * w + x) * 4;
+          const sample = (i: number): number => sampleBytes === 1 ? bytes[src + i]! : d.getUint16(src + i * 2, le);
+          if (format === 0x1909 || format === 0x190a) data[dst] = data[dst + 1] = data[dst + 2] = sample(0);
+          else if (format !== 0x1906) { const bgr = format === 0x80e0 || format === 0x80e1; data[dst] = sample(bgr ? 2 : 0); data[dst + 1] = nchan! > 1 ? sample(1) : 0; data[dst + 2] = nchan! > 2 ? sample(bgr ? 0 : 2) : 0; }
+          data[dst + 3] = format === 0x1906 ? sample(0) : format === 0x190a ? sample(1) : nchan === 4 ? sample(3) : sampleBytes === 1 ? 255 : 65535;
+        }
+        levels.push({ width: w, height: h, encoding: sampleBytes === 1 ? "rgba8" : "rgba16", data });
       }
-      levels.push({ width: w, height: h, encoding: sampleBytes === 1 ? "rgba8" : "rgba16", data });
+      const level = levels[levels.length - 1]!;
+      if ((flipX || flipY) && (level.encoding === "rgba8" || level.encoding === "rgba16")) {
+        const pixels = level.data as Uint8Array | Uint16Array;
+        for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+          const source = (y * w + x) * 4, target = ((flipY ? h - 1 - y : y) * w + (flipX ? w - 1 - x : x)) * 4;
+          if (target > source) for (let channel = 0; channel < 4; channel++) { const tmp = pixels[source + channel]!; pixels[source + channel] = pixels[target + channel]!; pixels[target + channel] = tmp; }
+        }
+      } else if ((flipX || flipY) && i === first) diagnostics.push("Compressed KTX1 data retains source orientation; the consumer must apply metadata.uvTransform");
+      offset += aligned4(size);
     }
-    const level = levels[levels.length - 1]!;
-    if ((flipX || flipY) && (level.encoding === "rgba8" || level.encoding === "rgba16")) {
-      const pixels = level.data as Uint8Array | Uint16Array;
-      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-        const source = (y * w + x) * 4, target = ((flipY ? h - 1 - y : y) * w + (flipX ? w - 1 - x : x)) * 4;
-        if (target > source) for (let channel = 0; channel < 4; channel++) { const tmp = pixels[source + channel]!; pixels[source + channel] = pixels[target + channel]!; pixels[target + channel] = tmp; }
-      }
-    } else if ((flipX || flipY) && i === 0) diagnostics.push("Compressed KTX1 data retains source orientation; the consumer must apply metadata.uvTransform");
-    offset += aligned4(size);
   }
   const retainedOrientation = levels[0]!.encoding !== "rgba8" && levels[0]!.encoding !== "rgba16";
-  return output("ktx1", width, height, levels, { mipLevels: count, generateMipmaps, internalFormat: internal, littleEndian: le, keyValues, uvTransform: { scale: [flipX && retainedOrientation ? -1 : 1, flipY && retainedOrientation ? -1 : 1], offset: [flipX && retainedOrientation ? 1 : 0, flipY && retainedOrientation ? 1 : 0] } }, [0x8c40, 0x8c41, 0x8c42, 0x8c43, 0x8c4c, 0x8c4d, 0x8c4e, 0x8c4f, 0x9275, 0x9279].includes(internal) ? "srgb" : "linear", diagnostics);
+  return containerImage(output("ktx1", levels[0]!.width, levels[0]!.height, levels, { mipLevels: selected, firstMip: first, sourceMipLevels: count, generateMipmaps, internalFormat: internal, littleEndian: le, keyValues, uvTransform: { scale: [flipX && retainedOrientation ? -1 : 1, flipY && retainedOrientation ? -1 : 1], offset: [flipX && retainedOrientation ? 1 : 0, flipY && retainedOrientation ? 1 : 0] } }, [0x8c40, 0x8c41, 0x8c42, 0x8c43, 0x8c4c, 0x8c4d, 0x8c4e, 0x8c4f, 0x9275, 0x9279].includes(internal) ? "srgb" : "linear", diagnostics), faces);
 }
 function tgaColor(bytes: Uint8Array, offset: number, bits: number, alphaBits: number): [number, number, number, number] {
   if (bits === 8) return [bytes[offset]!, bytes[offset]!, bytes[offset]!, 255];
@@ -524,7 +569,7 @@ async function parseTIFF(bytes: Uint8Array, lim: Limits, signal?: AbortSignal): 
   if (count > 4096) throw new NativeImageError("limit", "TIFF directory has too many entries");
   assertRange(bytes, ifd + 2, count * 12 + 4, "TIFF directory entries");
   const tags = new Map<number, number[]>();
-  const admittedTags = new Set([256, 257, 258, 259, 262, 266, 273, 274, 277, 278, 279, 284, 317, 320, 338, 339]);
+  const admittedTags = new Set([256, 257, 258, 259, 262, 266, 273, 274, 277, 278, 279, 284, 317, 320, 322, 323, 324, 325, 338, 339]);
   let valueBytes = 0, hasTiles = false, ignoredTagCount = 0;
   for (let i = 0; i < count; i++) {
     const p = ifd + 2 + i * 12, tag = d.getUint16(p, le), type = d.getUint16(p + 2, le), n = d.getUint32(p + 4, le), stride = ({ 1: 1, 3: 2, 4: 4 } as Record<number, number>)[type];
@@ -537,11 +582,11 @@ async function parseTIFF(bytes: Uint8Array, lim: Limits, signal?: AbortSignal): 
     const values: number[] = []; for (let j = 0; j < n; j++) values.push(type === 1 ? bytes[pos + j]! : type === 3 ? d.getUint16(pos + j * 2, le) : d.getUint32(pos + j * 4, le));
     if (tags.has(tag)) throw new NativeImageError("malformed", `Duplicate TIFF tag ${tag}`); tags.set(tag, values);
   }
-  if (hasTiles) throw new NativeImageError("unsupported", "Tiled TIFF images are unsupported");
+  if (hasTiles && (tags.has(273) || tags.has(279))) throw new NativeImageError("malformed", "TIFF mixes strips and tiles");
   const get = (tag: number, fallback: number): number => tags.get(tag)?.[0] ?? fallback;
   const width = get(256, 0), height = get(257, 0); checkSize(width, height, lim);
   const compression = get(259, 1), photo = get(262, 1), samples = get(277, 1), rows = get(278, height), planar = get(284, 1), predictor = get(317, 1), orientation = get(274, 1), sampleFormat = get(339, 1), fillOrder = get(266, 1);
-  const bits = tags.get(258) ?? [1], formats = tags.get(339) ?? [1], stripOffsets = tags.get(273) ?? [], stripCounts = tags.get(279) ?? [];
+  const bits = tags.get(258) ?? [1], formats = tags.get(339) ?? [1], offsets = tags.get(hasTiles ? 324 : 273) ?? [], counts = tags.get(hasTiles ? 325 : 279) ?? [];
   if (!Number.isInteger(rows) || rows < 1 || rows > 0xffffffff || samples < 1 || samples > 4 || orientation < 1 || orientation > 8) throw new NativeImageError("malformed", "Invalid TIFF image dimensions or layout");
   if (bits.length !== 1 && bits.length !== samples || formats.length !== 1 && formats.length !== samples || ![1, 2, 4, 8, 16].includes(bits[0]!) || bits.some((n) => n !== bits[0]) || sampleFormat !== 1 || formats.some((n) => n !== 1) || ![1, 2].includes(planar) || ![1, 2].includes(predictor)) throw new NativeImageError("unsupported", "TIFF supports unsigned 1/2/4/8/16-bit samples and horizontal prediction only");
   const sampleBits = bits[0]!, maxValue = 2 ** sampleBits - 1, outputBytes = sampleBits === 16 ? 2 : 1;
@@ -552,22 +597,34 @@ async function parseTIFF(bytes: Uint8Array, lim: Limits, signal?: AbortSignal): 
   if (extras && extras.length !== extraCount) throw new NativeImageError("malformed", "TIFF ExtraSamples count does not match samples per pixel");
   if (extras?.some((extra) => extra > 2)) throw new NativeImageError("unsupported", "TIFF ExtraSamples interpretation is unsupported");
   const hasAlpha = extraCount === 1 && (!extras || extras[0] === 1 || extras[0] === 2), associatedAlpha = hasAlpha && extras?.[0] === 1;
-  const stripsPerPlane = Math.ceil(height / rows), strips = stripsPerPlane * (planar === 2 ? samples : 1);
-  if (stripOffsets.length !== strips || stripCounts.length !== strips) throw new NativeImageError("malformed", "TIFF strip table does not match image height and planes");
-  const rowBytes = Math.ceil(width * (planar === 1 ? samples : 1) * sampleBits / 8), rawBytes = rowBytes * height * (planar === 2 ? samples : 1), stripWorking = rowBytes * Math.min(rows, height);
-  if (valueBytes + rawBytes + width * height * 4 * outputBytes + stripWorking > lim.decoded) throw new NativeImageError("limit", "TIFF decoded strips exceed allocation limit");
+  const blockWidth = hasTiles ? get(322, 0) : width, blockHeight = hasTiles ? get(323, 0) : Math.min(rows, height);
+  if (!blockWidth || !blockHeight) throw new NativeImageError("malformed", "Missing TIFF tile dimensions");
+  const across = Math.ceil(width / blockWidth), perPlane = across * Math.ceil(height / blockHeight);
+  const planes = planar === 2 ? samples : 1, blocks = perPlane * planes;
+  if (offsets.length !== blocks || counts.length !== blocks) throw new NativeImageError("malformed", "TIFF strip or tile table does not match image dimensions and planes");
+  const rowBytes = Math.ceil(blockWidth * (planar === 1 ? samples : 1) * sampleBits / 8);
+  const blockBytes = rowBytes * blockHeight, planeBytes = hasTiles ? blockBytes * perPlane : rowBytes * height;
+  const rawBytes = planeBytes * planes, fixedBytes = valueBytes + rawBytes + width * height * 4 * outputBytes;
+  if (fixedBytes + blockBytes > lim.decoded) throw new NativeImageError("limit", "TIFF decoded strips or tiles exceed allocation limit");
+  // Store padded tiles independently. This also preserves row padding for sub-byte samples.
   const raw = new Uint8Array(rawBytes);
-  for (let i = 0; i < strips; i++) {
+  for (let i = 0; i < blocks; i++) {
     signal?.throwIfAborted();
-    const plane = planar === 2 ? Math.floor(i / stripsPerPlane) : 0, firstRow = (i % stripsPerPlane) * rows;
-    const start = stripOffsets[i]!, size = stripCounts[i]!, expected = rowBytes * Math.min(rows, height - firstRow); assertRange(bytes, start, size, `TIFF strip ${i}`);
+    const plane = Math.floor(i / perPlane), block = i % perPlane;
+    const expected = hasTiles ? blockBytes : rowBytes * Math.min(blockHeight, height - block * blockHeight);
+    const start = offsets[i]!, size = counts[i]!;
+    assertRange(bytes, start, size, `TIFF block ${i}`);
     const src = bytes.subarray(start, start + size);
-    const decoded = compression === 1 ? src : compression === 32773 ? unpackPackBits(src, expected) : compression === 5 ? unpackLZW(src, expected, lim.decoded - valueBytes - rawBytes - width * height * 4 * outputBytes - expected) : await inflateStrip(src, expected, signal);
-    if (decoded.length !== expected) throw new NativeImageError("malformed", `TIFF strip ${i} length mismatch`);
-    raw.set(decoded, (plane * height + firstRow) * rowBytes);
+    const decoded = compression === 1 ? src : compression === 32773 ? unpackPackBits(src, expected) : compression === 5 ? unpackLZW(src, expected, lim.decoded - fixedBytes - expected) : await inflateStrip(src, expected, signal);
+    if (decoded.length !== expected) throw new NativeImageError("malformed", `TIFF block ${i} length mismatch`);
+    raw.set(decoded, plane * planeBytes + block * blockBytes);
   }
   const rawView = view(raw);
-  const samplePosition = (x: number, y: number, channel: number): number => ((planar === 2 ? channel * height : 0) + y) * rowBytes * 8 + (x * (planar === 1 ? samples : 1) + (planar === 1 ? channel : 0)) * sampleBits;
+  const samplePosition = (x: number, y: number, channel: number): number => {
+    const block = Math.floor(y / blockHeight) * across + Math.floor(x / blockWidth);
+    const row = (planar === 2 ? channel * planeBytes : 0) + block * blockBytes + (y % blockHeight) * rowBytes;
+    return row * 8 + ((x % blockWidth) * (planar === 1 ? samples : 1) + (planar === 1 ? channel : 0)) * sampleBits;
+  };
   const readSample = (x: number, y: number, channel: number): number => {
     const bit = samplePosition(x, y, channel), byte = Math.floor(bit / 8);
     if (sampleBits === 16) return rawView.getUint16(byte, le);
@@ -582,6 +639,7 @@ async function parseTIFF(bytes: Uint8Array, lim: Limits, signal?: AbortSignal): 
     else { const shift = fillOrder === 2 ? bit % 8 : 8 - sampleBits - bit % 8; raw[byte] = (raw[byte]! & ~(maxValue << shift)) | (value << shift); }
   };
   if (predictor === 2) for (let y = 0; y < height; y++) for (let x = 1; x < width; x++) for (let c = 0; c < samples; c++) {
+    if (x % blockWidth === 0) continue;
     writeSample(x, y, c, (readSample(x, y, c) + readSample(x - 1, y, c)) & maxValue);
   }
   const palette = tags.get(320), paletteSize = 2 ** sampleBits; if (photo === 3 && (!palette || palette.length !== paletteSize * 3)) throw new NativeImageError("malformed", "TIFF palette size does not match sample depth");
@@ -614,7 +672,7 @@ async function parseTIFF(bytes: Uint8Array, lim: Limits, signal?: AbortSignal): 
   if (hasAlpha && !extras) diagnostics.push("TIFF alpha has no ExtraSamples declaration; interpreted as straight alpha");
   if (extras?.[0] === 0) diagnostics.push("TIFF unspecified extra sample was not interpreted as alpha");
   if (ignoredTagCount) diagnostics.push(`${ignoredTagCount} TIFF metadata tags were not interpreted`);
-  return output("tiff", outWidth, outHeight, [{ width: outWidth, height: outHeight, encoding: outputBytes === 1 ? "rgba8" : "rgba16", data }], { orientation, compression, photometric: photo, littleEndian: le, bitsPerSample: sampleBits, planarConfiguration: planar, fillOrder }, "srgb", diagnostics);
+  return output("tiff", outWidth, outHeight, [{ width: outWidth, height: outHeight, encoding: outputBytes === 1 ? "rgba8" : "rgba16", data }], { tiled: hasTiles, associatedAlpha, alphaMode: hasAlpha ? "straight" : "opaque", orientation, compression, photometric: photo, littleEndian: le, bitsPerSample: sampleBits, planarConfiguration: planar, fillOrder }, "srgb", diagnostics);
 }
 
 /** Decode an explicitly selected image format with bounded allocation and capability reporting. */
