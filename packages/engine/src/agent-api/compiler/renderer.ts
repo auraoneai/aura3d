@@ -1646,6 +1646,10 @@ export async function createProductionRuntimeSceneRenderer(
           }));
         } finally { benchmarkBusy -= 1; }
       },
+      exportResources() {
+        assertRendererOpen();
+        return { actors: currentActors(), primitives: currentPrimitives() };
+      },
       viewProjection(time) {
         return createViewProjection(snapshot, canvas.width / Math.max(1, canvas.height), time, runtimeNodes);
       },

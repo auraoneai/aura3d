@@ -731,6 +731,7 @@ export function createWorkerRootApp(
   };
 
   const app: AuraApp = {
+    async exportScene() { throw new Error("Scene export requires access to the mounted renderer on the app thread"); },
     loading: appLoading.api,
     canvas,
     execution: { requested: "worker", active: "worker" },
@@ -1079,6 +1080,7 @@ export function createWorkerRootApp(
   // K3: camera (and time) extensions only need app.onFrame/nodes/scene, which
   // a worker app now provides host-side; the camera spec they write reaches
   // the worker through flushPatches.
+  bindAppAssetEventScope(app, assetScope);
   const extensionDisposers: (() => void)[] = [];
   for (const ext of appExtensionsAll()) {
     if (!WORKER_HOST_EXTENSIONS.has(ext.member)) continue;
@@ -1092,6 +1094,5 @@ export function createWorkerRootApp(
   }
   registerAuraApp(app);
   Object.defineProperty(app, AURA_APP_CANVAS, { value: canvas, enumerable: false });
-  bindAppAssetEventScope(app, assetScope);
   return { kind: "worker", app };
 }

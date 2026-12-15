@@ -1,11 +1,13 @@
 import { instanceTint, multiply, tintedMaterial } from "./StaticInstances";
-import type { Geometry, Material, RenderItem } from "@aura3d/rendering";
+import type { Geometry, Material, RenderItem, Texture } from "@aura3d/rendering";
 import type {
-  AuraExportAttribute, AuraExportInstances, AuraExportMaterial, AuraExportMesh, AuraExportNode, AuraExportPrimitive, AuraExportScene, AuraExportWarning
+  AuraExportAttribute, AuraExportDependency, AuraExportTextureSettings, AuraExportInstances, AuraExportMaterial, AuraExportMesh, AuraExportNode, AuraExportPrimitive, AuraExportScene, AuraExportWarning
 } from "./ExportContext.js";
 
 /** Options of {@link sceneFromRenderItems}. */
 export interface RenderItemExportOptions {
+  /** Resolve CPU-readable or retained texture images without fetching URLs. */
+  readonly encodeTexture?: (texture: Texture) => AuraExportDependency | undefined;
   /** Length of one scene unit in metres. Aura3D scenes are in metres, so the default is 1. */
   readonly metersPerUnit?: number;
   /** Name each node from this function instead of the item's `label`. */
@@ -124,8 +126,8 @@ function vector(value: unknown, length: number): number[] | undefined {
   return numbers.length >= length && numbers.slice(0, length).every((item) => typeof item === "number" && Number.isFinite(item)) ? numbers.slice(0, length) : undefined;
 }
 
-/** Read the core PBR factors a material carries as uniforms; textures are reported, not exported. */
-function materialOf(material: Material, path: string, warn: (code: string, path: string, message: string) => void): AuraExportMaterial {
+/** Read the core PBR factors and resolved texture bindings. */
+function materialOf(material: Material, encode: (texture: Texture) => string | undefined, path: string, warn: (code: string, path: string, message: string) => void): AuraExportMaterial {
   const parameter = (name: string): unknown => material.getRecursiveParameter(name);
   const base = vector(parameter("u_baseColor"), 4) ?? vector(parameter("u_color"), 4);
   const metallic = parameter("u_metallic"), roughness = parameter("u_roughness");
@@ -139,12 +141,28 @@ function materialOf(material: Material, path: string, warn: (code: string, path:
   if (!base) warn("MATERIAL_FACTORS_MISSING", path, `Material "${material.name}" exposes no base colour uniform; the format's default material was written.`);
   // Every lit material binds the scene's environment map and BRDF table; those are lighting, not surface textures.
   const surfaceTextures = material.textureBindingsSnapshot().filter((binding) => binding.texture && !SCENE_TEXTURE_BINDING.test(binding.name));
-  if (surfaceTextures.length > 0) {
-    warn("MATERIAL_TEXTURES_LOST", path, `Material "${material.name}" samples ${surfaceTextures.map((binding) => binding.name).join(", ")}. A render item holds GPU textures, not encoded images, so only its scalar factors were exported.`);
+  const slots = ["baseColorTexture", "normalTexture", "metallicRoughnessTexture", "occlusionTexture", "emissiveTexture"] as const;
+  const textures: Partial<Record<typeof slots[number], AuraExportTextureSettings>> = {};
+  const names: Partial<Record<typeof slots[number], string>> = {};
+  const missing: string[] = [];
+  for (const binding of surfaceTextures) {
+    const slot = slots.find(slot => binding.name === `u_${slot}`);
+    const name = slot && encode(binding.texture!);
+    if (!name || !slot) { missing.push(binding.name); continue; }
+    names[slot] = name;
+    const { offset, scale, rotation, sampler: { minFilter, magFilter, addressU, addressV } } = binding;
+    const texCoord = parameter(`${binding.name}TexCoord`);
+    textures[slot] = {
+      ...(typeof texCoord === "number" ? { texCoord } : {}),
+      ...(offset[0] || offset[1] || scale[0] !== 1 || scale[1] !== 1 || rotation
+        ? { transform: { offset: [...offset], scale: [...scale], rotation } } : {}),
+      sampler: { minFilter, magFilter, addressU, addressV }
+    };
   }
+  if (missing.length) warn("MATERIAL_TEXTURES_LOST", path, `Material "${material.name}" lacks exportable images for ${missing.join(", ")}.`);
   const scaled = emissive && typeof strength === "number" ? emissive.map((value) => value * strength) : emissive;
   return {
-    name: material.name,
+    name: material.name, ...names, ...(Object.keys(names).length ? { gltf: { textures } } : {}),
     ...(base ? { baseColor: base as [number, number, number, number] } : {}),
     ...(unlit ? { unlit: true } : {
       ...(typeof metallic === "number" ? { metallic: Math.min(1, Math.max(0, metallic)) } : {}),
@@ -168,7 +186,7 @@ function materialOf(material: Material, path: string, warn: (code: string, path:
  * so the result stays valid after the scene is disposed.
  *
  * What a draw list cannot provide is reported in `sourceWarnings`: encoded
- * texture images, the node hierarchy (items are already in world space),
+ * texture images without an encodeTexture callback, the node hierarchy (items are already in world space),
  * skeletons and animation clips. Export a loaded model with
  * `sceneFromGLTFAsset` to keep those.
  *
@@ -187,6 +205,17 @@ export function sceneFromRenderItems(items: Iterable<RenderItem>, options: Rende
   const nodes: AuraExportNode[] = [];
   const meshes: AuraExportMesh[] = [];
   const materials: AuraExportMaterial[] = [];
+  const dependencies: AuraExportDependency[] = [];
+  const images = new Map<Texture, string>();
+  const encode = (texture: Texture) => {
+    if (images.has(texture)) return images.get(texture);
+    const dependency = options.encodeTexture?.(texture);
+    if (!dependency) return undefined;
+    if (dependencies.some(other => other.name === dependency.name)) throw new Error("Duplicate encoded texture name");
+    dependencies.push({ ...dependency, data: Uint8Array.from(dependency.data) });
+    images.set(texture, dependency.name);
+    return dependency.name;
+  };
   const materialIndex = new Map<Material, number>();
   // A mesh is one geometry, draw range and material; morph targets make it unique to its item.
   const meshIndex = new Map<Geometry, Map<string, number>>();
@@ -207,7 +236,7 @@ export function sceneFromRenderItems(items: Iterable<RenderItem>, options: Rende
       material = materialIndex.get(item.material as Material);
       if (material === undefined) {
         material = materials.length;
-        materials.push(materialOf(item.material as Material, `materials[${material}]`, warn));
+        materials.push(materialOf(item.material as Material, encode, `materials[${material}]`, warn));
         materialIndex.set(item.material as Material, material);
       }
     }
@@ -269,7 +298,7 @@ export function sceneFromRenderItems(items: Iterable<RenderItem>, options: Rende
     nodes.push({ ...(name ? { name } : {}), ...(isIdentity(matrix) ? {} : { matrix }), mesh, ...(instances ? { instances } : {}) });
   }
   return {
-    nodes, roots: nodes.map((_, node) => node), meshes, materials, sourceWarnings,
+    nodes, roots: nodes.map((_, node) => node), meshes, materials, sourceWarnings, ...(dependencies.length ? { dependencies } : {}),
     metersPerUnit: options.metersPerUnit ?? 1, upAxis: "Y", uvOrigin: "top-left"
   };
 }

@@ -2441,6 +2441,16 @@ export function createAuraAppWithPhysicsWorldAccess(
       parityL7ClearColor = { color: rgba, alpha };
       parityL7AuraRenderer()?.setClearColor?.(rgba, alpha);
     },
+    async exportScene({ signal } = {}) {
+      const revision = mountRevision;
+      const available = Promise.all([productionMountSettled, import("./exportScene.js")]);
+      const [, { snapshotAppScene }] = await (signal ? waitForWarmup(available, [signal]) : available);
+      if (disposed || revision !== mountRevision) throw new Error("App disposed or scene replaced during export");
+      const resources = productionController?.exportResources?.();
+      if (!resources) throw new Error("Scene export requires a mounted production renderer");
+      return snapshotAppScene(runtimeNodes.sceneWithRuntimeAdditions() ?? snapshot, resources, runtimeNodes,
+        canvas && canvas.width && canvas.height ? canvas.width / canvas.height : 1, runtimeTime * 1000, signal);
+    },
     async precompile(snapshotOrOptions?: AuraSceneSnapshot | AuraPrecompileOptions, precompileOptions?: AuraPrecompileOptions) {
       const options = precompileOptions ?? (snapshotOrOptions && !("schema" in snapshotOrOptions) ? snapshotOrOptions : undefined);
       const deadline = options?.timeoutMs === undefined ? undefined : beginRendererPrecompileRequest(options.signal, options.timeoutMs);

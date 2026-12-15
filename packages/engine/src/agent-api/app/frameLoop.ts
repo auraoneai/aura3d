@@ -952,6 +952,7 @@ export async function startProductionRender(
       if (frameInvalidated || sceneWantsFrames || requiresFrames()) animationHandle = requestAnimationFrame(scheduleFrame);
     },
     // threejs-parity L7/SR-07: forward the backing renderer's program warm-up.
+    exportResources: renderer.exportResources?.bind(renderer),
     precompile: renderer.precompile ? (time, options) => renderer.precompile!(time, options) : undefined,
     // WS-2.6 — forward device-loss subscription from whichever renderer backs this controller.
     onDeviceLost: renderer.onDeviceLost ? (listener: () => void) => renderer.onDeviceLost!(listener) : undefined,
