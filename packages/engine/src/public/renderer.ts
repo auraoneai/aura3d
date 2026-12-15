@@ -22,7 +22,9 @@ export { GeometryAttribute } from "@aura3d/rendering";
 export type { BoundingSphere3, BufferUploadStats, BufferUsageHint, GeometryAttributeData, GeometryAttributeSource, GeometryJSON } from "@aura3d/rendering";
 // The buffers a Geometry is built from, and the in-memory device used to check uploads without a GPU.
 export { BufferUploadCounter, IndexBuffer, MockRenderDevice, VertexBuffer, VertexFormat } from "@aura3d/rendering";
-export type { SceneNodeJSON } from "@aura3d/scene";
+export type { SceneNodeJSON, SceneNodeEvent, SceneNodeEventMap, SceneNodeListener } from "@aura3d/scene";
+export type { BorrowedWebGLVertexStream, VertexAttributeType } from "@aura3d/rendering";
+export { colorFromKelvin, radixSort, RadixSortScratch } from "@aura3d/rendering";
 
 // threejs-parity SH-02/SH-10 (docs/workflows/threejs-parity-gaps.md §5.0, lane
 // L1): `material.custom(spec)` compiles to `PortableShaderMaterial`; the public

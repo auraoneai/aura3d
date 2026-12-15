@@ -1,3 +1,4 @@
+import { fromHalfFloat } from "../textures/TextureFormatInfo";
 import { vertexAttributeComponentBytes, type VertexAttribute } from "../VertexFormat";
 
 /** The CPU path is deliberately limited so a sparse index cannot force unbounded work. */
@@ -25,6 +26,8 @@ export interface NativeVertexConversionPlan {
 }
 
 export function needsNativeVertexConversion(attribute: VertexAttribute): boolean {
+  // Use portable packed half pairs/quads directly. Expand odd lanes to float32.
+  if (attribute.type === "float16") return attribute.components === 1 || attribute.components === 3;
   return attribute.type !== "float32" &&
     ((!attribute.integer && !attribute.normalized) ||
       (attribute.components === 3 && ["int8", "uint8", "int16", "uint16"].includes(attribute.type)));
@@ -42,7 +45,7 @@ export function planNativeVertexConversion(
   for (const attribute of attributes) {
     const width = vertexAttributeComponentBytes(attribute.type);
     if (!Number.isSafeInteger(attribute.offset) || attribute.offset < 0 || attribute.offset % width !== 0 ||
-      ![1, 2, 3, 4].includes(attribute.components) || (attribute.integer && (attribute.normalized || attribute.type === "float32"))) {
+      ![1, 2, 3, 4].includes(attribute.components) || (attribute.integer && (attribute.normalized || attribute.type === "float32" || attribute.type === "float16"))) {
       throw new Error("WEBGPU_VERTEX_LAYOUT_INVALID: invalid source attribute");
     }
     sourceEnd = Math.max(sourceEnd, attribute.offset + width * attribute.components);
@@ -87,6 +90,7 @@ export function convertNativeVertexRecords(plan: NativeVertexConversionPlan, sou
         const at = start + component * width;
         let value: number;
         switch (a.type) {
+          case "float16": value = fromHalfFloat(input.getUint16(at, true)); break;
           case "int8": value = input.getInt8(at); break;
           case "uint8": value = input.getUint8(at); break;
           case "int16": value = input.getInt16(at, true); break;

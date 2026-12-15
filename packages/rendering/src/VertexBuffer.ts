@@ -1,6 +1,8 @@
+import { fromHalfFloat, toHalfFloat } from "./textures/TextureFormatInfo";
 import { type BufferUsageHint, type RenderBuffer, type RenderDevice, RenderDeviceError } from "./RenderDevice";
 import { type VertexAttribute, type VertexAttributeSemantic, type VertexAttributeType, VertexFormat, vertexAttributeComponentBytes } from "./VertexFormat";
-import type { WebGL2Buffer } from "./WebGL2Device";
+import type { Bounds3 } from "./Geometry";
+import type { WebGL2Buffer, WebGL2Device } from "./WebGL2Device";
 import { webgl2DeviceHost } from "./webgl2/Counters";
 
 function isDeviceBufferLive(device: RenderDevice, buffer: RenderBuffer): boolean {
@@ -8,6 +10,15 @@ function isDeviceBufferLive(device: RenderDevice, buffer: RenderBuffer): boolean
   // but `disposed` only becomes true after native deletion succeeds.
   const host = webgl2DeviceHost(device);
   return !buffer.disposed && (!host || host.buffers.has(buffer as WebGL2Buffer));
+}
+
+/** Caller owns the WebGL handle, updates its contents and supplies matching local bounds.
+ * After context loss construct a fresh view with a new handle and device generation. */
+export interface BorrowedWebGLVertexStream {
+  readonly device: RenderDevice;
+  readonly handle: WebGLBuffer;
+  readonly generation: number;
+  readonly bounds: Bounds3;
 }
 
 interface DeviceVertexBuffer {
@@ -59,6 +70,9 @@ function addByteRange(ranges: [number, number][], start: number, end: number): v
  * ```
  */
 export class VertexBuffer {
+  readonly borrowedBounds?: Bounds3;
+  readonly ownership: "owned" | "borrowed";
+  private readonly allocationBytes: number;
   public readonly data: ArrayBuffer;
   /** Legacy float view over complete 4-byte words. Use attribute access for typed layouts. */
   public readonly floats: Float32Array;
@@ -89,7 +103,8 @@ export class VertexBuffer {
     public readonly format: VertexFormat,
     public readonly vertexCount: number,
     /** Format stream stored here; `vertexCount` is the record count for this slot. */
-    public readonly bufferSlot = 0
+    public readonly bufferSlot = 0,
+    borrowed?: BorrowedWebGLVertexStream
   ) {
     if (vertexCount <= 0 || !Number.isSafeInteger(vertexCount)) {
       throw new Error("VertexBuffer vertexCount must be a positive integer");
@@ -99,7 +114,23 @@ export class VertexBuffer {
     this.streamStride = stream.stride;
     const byteLength = stream.stride * vertexCount;
     if (!Number.isSafeInteger(byteLength)) throw new RangeError("VertexBuffer byteLength exceeds the safe integer range");
-    this.data = new ArrayBuffer(byteLength);
+    this.ownership = borrowed ? "borrowed" : "owned";
+    this.allocationBytes = byteLength;
+    if (borrowed) {
+      const { device, handle, generation, bounds } = borrowed;
+      if (!webgl2DeviceHost(device)) throw new TypeError("Borrowing requires a WebGL2 device");
+      for (const axis of [0, 1, 2] as const) {
+        if (!Number.isFinite(bounds.min[axis]) || !Number.isFinite(bounds.max[axis]) || bounds.min[axis] > bounds.max[axis]) {
+          throw new RangeError("Borrowed vertex stream needs finite ordered bounds");
+        }
+      }
+      this.borrowedBounds = { min: [...bounds.min], max: [...bounds.max] };
+      const buffer = (device as WebGL2Device).borrowVertexBuffer(handle, byteLength, generation);
+      this.deviceBuffers.set(device, { buffer, generation, dirtyStart: Infinity, dirtyEnd: 0 });
+      this.gpuBuffer = buffer;
+      this.gpuDevice = device;
+    }
+    this.data = new ArrayBuffer(borrowed ? 0 : byteLength);
     this.floats = new Float32Array(this.data, 0, Math.floor(this.data.byteLength / Float32Array.BYTES_PER_ELEMENT));
     this.view = new DataView(this.data);
     this.dirtyStart = 0;
@@ -107,7 +138,7 @@ export class VertexBuffer {
   }
 
   get byteLength(): number {
-    return this.data.byteLength;
+    return this.allocationBytes;
   }
 
   /** Changes when CPU bytes are written or an externally written range is marked dirty. */
@@ -162,7 +193,7 @@ export class VertexBuffer {
   getDecodedAttribute(vertexIndex: number, semantic: VertexAttributeSemantic): readonly number[] {
     const values = this.getAttribute(vertexIndex, semantic);
     const attribute = this.format.getAttribute(semantic);
-    if (!attribute.normalized || attribute.type === "float32") return values;
+    if (!attribute.normalized || attribute.type === "float32" || attribute.type === "float16") return values;
     const [min, max] = integerRange(attribute.type);
     return values.map((value) => min < 0 ? Math.max(value / max, -1) : value / max);
   }
@@ -235,6 +266,12 @@ export class VertexBuffer {
     this.uploadsInFlight.add(device);
     try {
       let resource = this.deviceBuffers.get(device);
+      if (this.ownership === "borrowed") {
+        if (!resource || resource.generation !== device.generation || !isDeviceBufferLive(device, resource.buffer)) {
+          throw new RenderDeviceError("Borrowed vertex buffer must be rebound for this device generation", "INVALID_RESOURCE");
+        }
+        return resource.buffer;
+      }
       if (!resource || !isDeviceBufferLive(device, resource.buffer) || resource.generation !== device.generation) {
         // Allocate first: on failure the previous resource and dirty state remain
         // available for a retry. Each device receives its own buffer and snapshot.
@@ -387,6 +424,7 @@ export class VertexBuffer {
   }
 
   private assertVertexIndex(vertexIndex: number): void {
+    if (this.ownership === "borrowed") throw new Error("Borrowed vertex streams have no CPU attributes");
     if (!Number.isInteger(vertexIndex) || vertexIndex < 0 || vertexIndex >= this.vertexCount) {
       throw new RangeError(`Vertex index ${vertexIndex} is out of range`);
     }
@@ -399,6 +437,7 @@ export class VertexBuffer {
   }
 
   private assertByteRange(byteOffset: number, byteLength: number): void {
+    if (this.ownership === "borrowed" && (byteOffset !== 0 || byteLength !== 0)) throw new Error("Borrowed vertex streams have no CPU bytes");
     if (!Number.isSafeInteger(byteOffset) || !Number.isSafeInteger(byteLength) || byteOffset < 0 || byteLength < 0 || byteOffset > this.byteLength || byteLength > this.byteLength - byteOffset) {
       throw new RangeError(`VertexBuffer byte range [${byteOffset}, ${byteOffset + byteLength}) is out of bounds`);
     }
@@ -430,6 +469,10 @@ export class VertexBuffer {
 
 function validateComponent(type: VertexAttributeType, semantic: VertexAttributeSemantic, value: number): void {
   if (!Number.isFinite(value)) throw new Error(`Semantic ${semantic} values must be finite`);
+  if (type === "float16") {
+    if (Math.abs(value) > 65504) throw new RangeError(`Semantic ${semantic} value is outside the float16 range`);
+    return;
+  }
   if (type === "float32") {
     if (!Number.isFinite(Math.fround(value))) throw new RangeError(`Semantic ${semantic} value is outside the float32 range`);
     return;
@@ -440,7 +483,7 @@ function validateComponent(type: VertexAttributeType, semantic: VertexAttributeS
   }
 }
 
-function integerRange(type: Exclude<VertexAttributeType, "float32">): readonly [number, number] {
+function integerRange(type: Exclude<VertexAttributeType, "float32" | "float16">): readonly [number, number] {
   switch (type) {
     case "int8": return [-128, 127];
     case "uint8": return [0, 255];
@@ -455,6 +498,7 @@ function integerRange(type: Exclude<VertexAttributeType, "float32">): readonly [
 // affects only conversion by the graphics backend when a vertex is fetched.
 function writeComponent(view: DataView, offset: number, type: VertexAttributeType, value: number): void {
   switch (type) {
+    case "float16": view.setUint16(offset, toHalfFloat(value), true); break;
     case "float32": view.setFloat32(offset, value, true); break;
     case "int8": view.setInt8(offset, value); break;
     case "uint8": view.setUint8(offset, value); break;
@@ -467,6 +511,7 @@ function writeComponent(view: DataView, offset: number, type: VertexAttributeTyp
 
 function readComponent(view: DataView, offset: number, type: VertexAttributeType): number {
   switch (type) {
+    case "float16": return fromHalfFloat(view.getUint16(offset, true));
     case "float32": return view.getFloat32(offset, true);
     case "int8": return view.getInt8(offset);
     case "uint8": return view.getUint8(offset);

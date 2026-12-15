@@ -480,3 +480,25 @@ describe("native WebGPU packed vertex conversion", () => {
     } finally { await f.close(); }
   });
 });
+
+it.each([1, 2, 3, 4] as const)("binds binary16 x%i with portable WebGPU fetch", async components => {
+  const f = await fixture();
+  try {
+    const bits = new Uint16Array([1, 0xbc00, 0x3c00, 0x7bff].slice(0, components));
+    const format = new VertexFormat([{ semantic: "position", type: "float16", offset: 0, components }]);
+    const vertexBuffer = f.device.createBuffer("vertex", bits.byteLength, bits);
+    const input = components === 1 ? "f32" : `vec${components}<f32>`;
+    f.device.drawChecked({ topology: "points", vertexBuffer, vertexFormat: format, vertexCount: 1,
+      shader: shader(f.device, `@location(0) p: ${input}`), renderState: state });
+    const draw = f.draws.at(-1)!;
+    const layout = draw.pipeline.descriptor.vertex.buffers![0]!;
+    if (components === 2 || components === 4) {
+      expect(layout.arrayStride).toBe(bits.byteLength);
+      expect(layout.attributes[0]!.format).toBe(`float16x${components}`);
+      expect(draw.streams.get(0)!.bytes).toEqual(new Uint8Array(bits.buffer));
+    } else {
+      expect(layout.arrayStride).toBe(components * 4);
+      expect(inputAt(draw, 0, 0)).toEqual([2 ** -24, -1, 1].slice(0, components));
+    }
+  } finally { await f.close(); }
+});

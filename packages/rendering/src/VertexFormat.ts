@@ -58,7 +58,7 @@ export function assignCustomAttributeLocations(names: readonly string[]): Readon
 }
 
 /** Storage type in the vertex buffer; offsets and strides are measured in bytes. */
-export type VertexAttributeType = "float32" | "int8" | "uint8" | "int16" | "uint16" | "int32" | "uint32";
+export type VertexAttributeType = "float16" | "float32" | "int8" | "uint8" | "int16" | "uint16" | "int32" | "uint32";
 
 export type VertexStepMode = "vertex" | "instance";
 
@@ -83,6 +83,7 @@ export function vertexAttributeComponentBytes(type: VertexAttributeType): number
   switch (type) {
     case "int8":
     case "uint8": return 1;
+    case "float16":
     case "int16":
     case "uint16": return 2;
     case "float32":
@@ -127,7 +128,7 @@ export class VertexAttribute {
     if (!Number.isSafeInteger(descriptor.offset) || descriptor.offset < 0 || descriptor.offset % componentBytes !== 0) {
       throw new Error(`Vertex attribute ${descriptor.semantic} offset must be non-negative and ${componentBytes}-byte aligned`);
     }
-    if (descriptor.integer === true && (type === "float32" || descriptor.normalized === true)) {
+    if (descriptor.integer === true && (type === "float32" || type === "float16" || descriptor.normalized === true)) {
       throw new Error(`Vertex attribute ${descriptor.semantic} integer input requires unnormalized integer storage`);
     }
     const slot = descriptor.bufferSlot ?? 0;
@@ -136,7 +137,7 @@ export class VertexAttribute {
     this.components = descriptor.components;
     this.offset = descriptor.offset;
     this.type = type;
-    this.normalized = descriptor.normalized ?? false;
+    this.normalized = type === "float16" ? false : descriptor.normalized ?? false;
     this.integer = descriptor.integer ?? false;
     this.bufferSlot = slot;
     this.shaderLocation = descriptor.shaderLocation ?? defaultShaderLocation(descriptor.semantic);

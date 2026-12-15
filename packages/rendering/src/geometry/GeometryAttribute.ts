@@ -1,3 +1,4 @@
+import { fromHalfFloat, toHalfFloat } from "../textures/TextureFormatInfo";
 /**
  * Named vertex attributes for `Geometry`: the layout logic behind
  * `geometry.setAttribute / getAttribute / deleteAttribute` and the
@@ -49,6 +50,8 @@ export type GeometryAttributeData =
 export interface GeometryAttributeSource {
   /** Component values, `itemSize` per element. A plain number array is stored as float32. */
   readonly data: GeometryAttributeData;
+  /** Pack numeric values as IEEE binary16. Without this option Uint16Array stays integer storage. */
+  readonly storage?: "float16";
   /** Components per element, 1 to 4. */
   readonly itemSize: 1 | 2 | 3 | 4;
   /** Integer storage is read by the shader as 0..1 (unsigned) or -1..1 (signed). Default false. */
@@ -92,7 +95,7 @@ function storageTypeOf(data: GeometryAttributeData): VertexAttributeType {
   throw new TypeError("Geometry attribute data must be a number array or an Int8, Uint8, Uint8Clamped, Int16, Uint16, Int32, Uint32 or Float32 array");
 }
 
-function integerRange(type: Exclude<VertexAttributeType, "float32">): readonly [number, number] {
+function integerRange(type: Exclude<VertexAttributeType, "float32" | "float16">): readonly [number, number] {
   switch (type) {
     case "int8": return [-128, 127];
     case "uint8": return [0, 255];
@@ -105,6 +108,7 @@ function integerRange(type: Exclude<VertexAttributeType, "float32">): readonly [
 
 function writeRaw(view: DataView, offset: number, type: VertexAttributeType, value: number): void {
   switch (type) {
+    case "float16": view.setUint16(offset, toHalfFloat(value), true); break;
     case "float32": view.setFloat32(offset, value, true); break;
     case "int8": view.setInt8(offset, value); break;
     case "uint8": view.setUint8(offset, value); break;
@@ -117,6 +121,7 @@ function writeRaw(view: DataView, offset: number, type: VertexAttributeType, val
 
 function readRaw(view: DataView, offset: number, type: VertexAttributeType): number {
   switch (type) {
+    case "float16": return fromHalfFloat(view.getUint16(offset, true));
     case "float32": return view.getFloat32(offset, true);
     case "int8": return view.getInt8(offset);
     case "uint8": return view.getUint8(offset);
@@ -142,6 +147,10 @@ function roundHalfEven(value: number): number {
  */
 function encodeComponent(value: number, type: VertexAttributeType, normalized: boolean): number {
   if (!Number.isFinite(value)) throw new RangeError("Geometry attribute values must be finite");
+  if (type === "float16") {
+    if (Math.abs(value) > 65504) throw new RangeError("Geometry attribute exceeds float16 range");
+    return value;
+  }
   if (type === "float32") return value;
   const [min, max] = integerRange(type);
   const scaled = normalized ? (min < 0 ? Math.max(value, -1) * max : value * max) : value;
@@ -149,7 +158,7 @@ function encodeComponent(value: number, type: VertexAttributeType, normalized: b
 }
 
 function decodeComponent(raw: number, type: VertexAttributeType, normalized: boolean): number {
-  if (type === "float32" || !normalized) return raw;
+  if (type === "float32" || type === "float16" || !normalized) return raw;
   const [min, max] = integerRange(type);
   return min < 0 ? Math.max(raw / max, -1) : raw / max;
 }
@@ -180,6 +189,7 @@ export function readGeometryAttributeRecords(geometry: Geometry): GeometryAttrib
   return format.attributes.map((attribute) => {
     const buffer = geometry.getVertexBuffer(attribute.bufferSlot);
     const stream = format.streams.find((candidate) => candidate.slot === attribute.bufferSlot)!;
+    if (buffer.ownership === "borrowed") throw new Error("Borrowed vertex streams cannot be copied from the CPU");
     const count = buffer.vertexCount;
     const size = attribute.byteLength;
     const bytes = new Uint8Array(count * size);
@@ -214,16 +224,16 @@ export function validateAttributeShape(name: string, source: GeometryAttributeSo
   if (data.length === 0 || data.length % itemSize !== 0) {
     throw new RangeError(`Geometry attribute "${name}" data length ${data.length} must be a positive multiple of itemSize ${itemSize}`);
   }
-  return type;
+  return source.storage ?? type;
 }
 
 /** Build a packed record from an authored attribute source. `slot` is filled in by `layoutGeometryAttributes`. */
 export function geometryAttributeRecordFromSource(name: string, source: GeometryAttributeSource): GeometryAttributeRecord {
   const type = validateAttributeShape(name, source);
   const { data, itemSize } = source;
-  const normalized = source.normalized === true && type !== "float32";
+  const normalized = source.normalized === true && type !== "float32" && type !== "float16";
   const integer = source.integer === true;
-  if (integer && (type === "float32" || normalized)) throw new Error(`Geometry attribute "${name}" integer input requires unnormalized integer storage`);
+  if (integer && (type === "float32" || type === "float16" || normalized)) throw new Error(`Geometry attribute "${name}" integer input requires unnormalized integer storage`);
   const divisor = source.meshPerAttribute ?? (source.instanced === true ? 1 : 0);
   if (!Number.isSafeInteger(divisor) || divisor < 0 || (source.instanced === true && divisor < 1)) {
     throw new RangeError(`Geometry attribute "${name}" meshPerAttribute must be a positive integer`);
@@ -235,7 +245,7 @@ export function geometryAttributeRecordFromSource(name: string, source: Geometry
     const value = data[index]!;
     if (!Number.isFinite(value)) throw new RangeError(`Geometry attribute "${name}" values must be finite`);
     // Typed arrays already hold stored values; a plain array holds float32 values.
-    writeRaw(view, index * componentBytes, type, value);
+    writeRaw(view, index * componentBytes, type, type === "float16" ? encodeComponent(value, type, false) : value);
   }
   return {
     name,
@@ -433,6 +443,7 @@ export class GeometryAttribute {
       const attribute = format.getAttribute(semantic);
       const stream = format.streams.find((candidate) => candidate.slot === attribute.bufferSlot)!;
       const buffer = this.geometry.getVertexBuffer(attribute.bufferSlot);
+      if (buffer.ownership === "borrowed") throw new Error("Borrowed vertex streams have no CPU attributes");
       this.cachedPrimary = primary;
       this.cachedBuffer = buffer;
       this.cachedAttribute = attribute;

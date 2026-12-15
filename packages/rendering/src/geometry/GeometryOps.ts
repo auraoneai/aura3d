@@ -1,3 +1,4 @@
+import { fromHalfFloat } from "../textures/TextureFormatInfo";
 /**
  * Implementation of the attribute, index, bounds and transform methods on
  * `Geometry`. The methods on the class delegate here so `Geometry.ts` stays a
@@ -645,7 +646,7 @@ export interface GeometryJSON {
 }
 
 const TYPED_ARRAYS = {
-  float32: Float32Array, int8: Int8Array, uint8: Uint8Array, int16: Int16Array, uint16: Uint16Array, int32: Int32Array, uint32: Uint32Array
+  float16: Uint16Array, float32: Float32Array, int8: Int8Array, uint8: Uint8Array, int16: Int16Array, uint16: Uint16Array, int32: Int32Array, uint32: Uint32Array
 } as const;
 
 export function geometryToJSON(geometry: Geometry): GeometryJSON {
@@ -693,7 +694,9 @@ export function geometryFromJSON(json: GeometryJSON, internals: GeometryInternal
     if (!TypedArray) throw new TypeError(`Geometry.fromJSON: attribute "${entry.name}" has an unknown type`);
     if (!isList(entry.array)) throw new TypeError(`Geometry.fromJSON: attribute "${entry.name}" has no array`);
     return geometryAttributeRecordFromSource(entry.name, {
-      data: TypedArray.from(entry.array),
+      ...(entry.type === "float16"
+        ? { storage: "float16" as const, data: entry.array.map(fromHalfFloat) }
+        : { data: TypedArray.from(entry.array) }),
       itemSize: entry.itemSize,
       ...(entry.normalized ? { normalized: true } : {}),
       ...(entry.integer ? { integer: true } : {}),

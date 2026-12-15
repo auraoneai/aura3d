@@ -562,7 +562,8 @@ export class WebGL2Buffer implements RenderBuffer {
     public readonly handle: WebGLBuffer,
     private readonly gl: WebGL2RenderingContext,
     private onRetirementStart?: (buffer: WebGL2Buffer) => void,
-    private onRetirementComplete?: (buffer: WebGL2Buffer) => void
+    private onRetirementComplete?: (buffer: WebGL2Buffer) => void,
+    public readonly ownership: "owned" | "borrowed" = "owned"
   ) {}
 
   /** Used by device teardown to leave an already-running retirement alone. */
@@ -588,7 +589,7 @@ export class WebGL2Buffer implements RenderBuffer {
         this.onDispose = undefined;
       }
       if (!this.nativeDeleteComplete) {
-        this.gl.deleteBuffer(this.handle);
+        if (this.ownership === "owned") this.gl.deleteBuffer(this.handle);
         this.nativeDeleteComplete = true;
       }
       this.onRetirementComplete?.(this);
@@ -1223,6 +1224,10 @@ export class WebGL2Device implements RenderDevice {
       this.targetTextureCharges.clear();
       this.textureResidencyAdapter?.invalidate(true);
       this.shaderGeneration += 1;
+      // A cached RenderBuffer must not bypass the vertex view's generation check.
+      for (const buffer of this.buffers) {
+        if (buffer.ownership === "borrowed") buffer.dispose();
+      }
       this.outputColorSpaceNegotiation = undefined;
       this.displayP3Verified = false;
       for (const cancel of [...this.cancelParallelCompiles]) cancel();
@@ -2638,6 +2643,42 @@ export class WebGL2Device implements RenderDevice {
       throw error;
     }
 
+    const buffer = this.registerBuffer(usage, byteLength, target, handle, "owned");
+    if (mirrorBytes && generation === this.shaderGeneration && !this.host.contextLost && !this.host.disposed) {
+      this.staticUnlitBufferMirrors.set(buffer, { generation, revision: ++this.staticUnlitMirrorRevision, bytes: mirrorBytes });
+      this.staticUnlitMirrorBytes += mirrorBytes.byteLength;
+    }
+    if (uniformMirrorBytes && generation === this.shaderGeneration && !this.host.contextLost && !this.host.disposed) {
+      this.staticGeneratedUniformMirrors.set(buffer, { generation, revision: ++this.staticGeneratedUniformMirrorRevision, bytes: uniformMirrorBytes });
+      this.staticGeneratedUniformMirrorBytes += uniformMirrorBytes.byteLength;
+    }
+    return buffer;
+  }
+
+  /** Register a prefilled ARRAY_BUFFER without adopting its native lifetime or copying any bytes. */
+  borrowVertexBuffer(handle: WebGLBuffer, byteLength: number, generation: number): WebGL2Buffer {
+    this.host.lifecycle.assertAlive();
+    const gl = this.gl;
+    if (generation !== this.generation || !gl.isBuffer(handle)) {
+      throw new RenderDeviceError("Borrowed vertex buffer needs a live handle from the current generation", "INVALID_RESOURCE");
+    }
+    const previous = gl.getParameter(gl.ARRAY_BUFFER_BINDING);
+    try {
+      gl.bindBuffer(gl.ARRAY_BUFFER, handle);
+      if (gl.getParameter(gl.ARRAY_BUFFER_BINDING) !== handle || !Number.isSafeInteger(byteLength) || byteLength <= 0 ||
+          !(gl.getBufferParameter(gl.ARRAY_BUFFER, gl.BUFFER_SIZE) >= byteLength)) {
+        throw new RenderDeviceError("Borrowed vertex buffer range is invalid", "BUFFER_RANGE_OUT_OF_BOUNDS");
+      }
+    } finally {
+      gl.bindBuffer(gl.ARRAY_BUFFER, previous);
+      this.stateCache.invalidate();
+    }
+    this.host.lifecycle.assertAlive();
+    if (generation !== this.generation) throw new RenderDeviceError("Borrowed buffer generation changed", "CONTEXT_LOST");
+    return this.registerBuffer("vertex", byteLength, gl.ARRAY_BUFFER, handle, "borrowed");
+  }
+
+  private registerBuffer(usage: BufferUsage, byteLength: number, target: GLenum, handle: WebGLBuffer, ownership: "owned" | "borrowed"): WebGL2Buffer {
     const buffer = new WebGL2Buffer(
       this.nextId++, usage, byteLength, target, handle, this.gl,
       (retiring) => {
@@ -2650,27 +2691,20 @@ export class WebGL2Device implements RenderDevice {
       (retired) => {
         this.retiringBuffers.delete(retired);
         this.disposedBufferCount += 1;
-      }
+      }, ownership
     );
     buffer.onDispose = () => {
       // §6.1: cached VAOs key on buffer ids and must retire before the buffer.
       this.host.drawBinder.evictVertexArraysForBuffer(buffer.id);
     };
     this.buffers.add(buffer);
-    if (mirrorBytes && generation === this.shaderGeneration && !this.host.contextLost && !this.host.disposed) {
-      this.staticUnlitBufferMirrors.set(buffer, { generation, revision: ++this.staticUnlitMirrorRevision, bytes: mirrorBytes });
-      this.staticUnlitMirrorBytes += mirrorBytes.byteLength;
-    }
-    if (uniformMirrorBytes && generation === this.shaderGeneration && !this.host.contextLost && !this.host.disposed) {
-      this.staticGeneratedUniformMirrors.set(buffer, { generation, revision: ++this.staticGeneratedUniformMirrorRevision, bytes: uniformMirrorBytes });
-      this.staticGeneratedUniformMirrorBytes += uniformMirrorBytes.byteLength;
-    }
     return buffer;
   }
 
   updateBuffer(buffer: RenderBuffer, byteOffset: number, data: ArrayBufferView): void {
     this.host.lifecycle.assertAlive();
     const webglBuffer = this.host.drawBinder.requireBuffer(buffer);
+    if (webglBuffer.ownership === "borrowed") throw new RenderDeviceError("Borrowed vertex buffers are read-only", "INVALID_OPERATION");
     if (!Number.isSafeInteger(byteOffset) || byteOffset < 0 || byteOffset + data.byteLength > webglBuffer.byteLength) {
       throw new RenderDeviceError("Buffer update range is out of bounds", "BUFFER_RANGE_OUT_OF_BOUNDS", {
         byteOffset,

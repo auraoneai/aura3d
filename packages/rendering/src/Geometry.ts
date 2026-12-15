@@ -218,7 +218,7 @@ export class Geometry {
     // particular, explicit bounds must not hide an already-disposed stream.
     for (const buffer of new Set([vertexBuffer, ...this.extraVertexBuffers])) buffer.readBytes(0, 0);
     indexBuffer?.assertReadable();
-    this.bounds = bounds ?? computeBounds(this.getAttributeBuffer("position"), vertexBuffer.vertexCount);
+    this.bounds = bounds ?? this.getAttributeBuffer("position").borrowedBounds ?? computeBounds(this.getAttributeBuffer("position"), vertexBuffer.vertexCount);
     // An overridden reader can synchronously dispose a different stream while
     // validating. Recheck the underlying built-in resources before retaining.
     for (const buffer of new Set([vertexBuffer, ...this.extraVertexBuffers])) VertexBuffer.prototype.readBytes.call(buffer, 0, 0);

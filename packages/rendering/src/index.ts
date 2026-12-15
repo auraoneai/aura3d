@@ -84,6 +84,8 @@ export { VertexAttribute, VertexFormat, vertexAttributeComponentBytes } from "./
 export type { VertexAttributeDescriptor, VertexAttributeSemantic, VertexAttributeType, VertexStream, VertexStreamDescriptor, VertexStepMode } from "./VertexFormat";
 export { CUSTOM_ATTRIBUTE_LOCATION_POOL, assignCustomAttributeLocations, customAttributeSemantic, isCustomAttributeSemantic } from "./VertexFormat";
 export { VertexBuffer } from "./VertexBuffer";
+export type { BorrowedWebGLVertexStream } from "./VertexBuffer";
+export { radixSort, RadixSortScratch } from "./RadixSort";
 export { IndexBuffer } from "./IndexBuffer";
 export { Geometry, computeBounds } from "./Geometry";
 export { GeometryAttribute } from "./geometry/GeometryAttribute";
@@ -1049,7 +1051,7 @@ export type {
   ArchitecturalMaterialCategory,
   ArchitecturalMaterialDescriptor
 } from "./MaterialPresets";
-export { createArchitecturalLightingState } from "./ArchitecturalLighting";
+export { createArchitecturalLightingState, colorFromKelvin } from "./ArchitecturalLighting";
 export type {
   ArchitectureInteriorLight,
   ArchitecturalLightingState,

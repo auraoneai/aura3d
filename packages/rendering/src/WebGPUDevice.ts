@@ -14591,13 +14591,14 @@ function nativeVertexFormatSize(format: string): number {
   return size;
 }
 function parseNativeVertexFormatSize(format: string): number {
-  const match = /^(float32|uint32|sint32)(?:x([234]))?$|^(uint8|sint8|unorm8|snorm8|uint16|sint16|unorm16|snorm16)(?:x([24]))?$/.exec(format);
+  const match = /^(float32|uint32|sint32)(?:x([234]))?$|^(float16|uint8|sint8|unorm8|snorm8|uint16|sint16|unorm16|snorm16)(?:x([24]))?$/.exec(format);
   if (!match) throw new RenderDeviceError("Unsupported native vertex format", "WEBGPU_VERTEX_FORMAT_UNSUPPORTED", { format });
   return match[1] ? 4 * Number(match[2] ?? 1) : (match[3]!.endsWith("8") ? 1 : 2) * Number(match[4] ?? 1);
 }
 
 function vertexAttributeFormat(attribute: VertexFormat["attributes"][number]): string {
   const { type, components, normalized, integer } = attribute;
+  if (type === "float16" && (components === 2 || components === 4)) return `float16x${components}`;
   if (type === "float32") return components === 1 ? "float32" : `float32x${components}`;
   if (type === "int32" || type === "uint32") {
     if (!integer || normalized) throw new RenderDeviceError("WebGPU cannot convert 32-bit integer vertex inputs to floats", "WEBGPU_VERTEX_FORMAT_UNSUPPORTED", { type, components });
