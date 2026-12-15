@@ -4,7 +4,7 @@ import {
   createAutoplayHarness, createGame, createImpactRig, readAutoplayFlag, warmPrograms
 } from "@aura3d/engine/game";
 import {
-  buildScene, bindApp, syncVisuals, wx, wz, cameraPose, setMotionPrefs, tileToScreen,
+  buildScene, bindApp, syncVisuals, warmTunnelEchoes, wx, wz, cameraPose, setMotionPrefs, tileToScreen,
   CYBER_NEON_LUT, spawnSparkBurst, createActorInterpolator
 } from "./game/world";
 import { ARCADE } from "./game/look";
@@ -367,7 +367,17 @@ void loading.track(g.ready(), 1, "Starting").then(async () => {
   loading.set(0.9, "Polishing the board");
   try {
     await warmBoardEffects(app, vfxPrefs, () => disposed, async () => {
-      await warmPrograms(app, { environmentTimeoutMs: 20_000, textureTimeoutMs: 30_000, maxFrames: 24 });
+      await warmTunnelEchoes(async () => {
+        await warmPrograms(app, { environmentTimeoutMs: 20_000, textureTimeoutMs: 30_000, maxFrames: 24 });
+        if (disposed) return;
+        // A normal board uses the overhead key. A dash or interception adds
+        // a point light and a second pickup can overlap the first flash.
+        try {
+          await app.precompile?.(undefined, { anticipatedDirectLights: [
+            { directional: 1 }, { directional: 1, point: 1 }, { directional: 1, point: 2 }
+          ] });
+        } catch { /* Generated light variants are optional on older renderers. */ }
+      }, () => disposed);
     });
   } catch { /* warm-up is best effort; the game still starts */ }
   if (disposed) return;

@@ -697,7 +697,7 @@ export interface WorldRuntime {
  * Use a separate countdown run so simulation, career and cue logs stay clean.
  */
 export async function warmOpening(
-  app: Pick<AuraApp, "step" | "precompile" | "effects">,
+  app: Pick<AuraApp, "step" | "stepAsync" | "precompile" | "effects">,
   runtime: Pick<WorldRuntime, "driverReady" | "update" | "reset" | "fx">,
   start: Run,
   aspect: number,
@@ -716,6 +716,16 @@ export async function warmOpening(
   try {
     frame(start, 0);
     const racing: Run = { ...start, phase: "running", countdown: 0, v: 60 };
+    // The first detailed truck cab uses transmissive glass. The far model
+    // has no glass, and the opening jump only sees the distant traffic.
+    // Submit the close view both before and during the checkpoint flash.
+    const truck = start.traffic.find(car => car.piece === "box_truck" || car.piece === "tanker");
+    const approach = truck ? { ...racing, s: Math.max(0, truck.s - 24) } : undefined;
+    if (approach) {
+      runtime.update(approach, 0, 0, aspect);
+      await app.stepAsync(0);
+      if (signal.aborted) return;
+    }
     if (launch !== undefined) {
       effects?.burst("saltwind-launch", roadPoint(level, launch, 0, 1), { camera: false });
       frame({ ...racing, s: launch, boosting: true }, 0.25);
@@ -725,10 +735,18 @@ export async function warmOpening(
       const at = roadPoint(level, gate.s, gate.l, 1);
       effects?.burst("saltwind-gate", at, { camera: false });
       effects?.burst("saltwind-land", at, { camera: false });
-      frame({ ...racing, s: gate.s, nextGate: 1 }, 0.75);
+      runtime.update({ ...racing, s: gate.s, nextGate: 1 }, 0, 0.75, aspect);
+      // Wait for the sprite requests from the actual submitted gate frame
+      // before precompile settles the atlas and the next draw binds it.
+      await app.stepAsync(1 / 60);
+      if (signal.aborted) return;
       await app.precompile?.(undefined, { signal });
       if (signal.aborted) return;
       frame({ ...racing, s: gate.s + 30, nextGate: 1 }, 1);
+      if (approach) {
+        runtime.update({ ...approach, nextGate: 1 }, 0, 1.25, aspect);
+        await app.stepAsync(0);
+      }
     }
   } finally {
     if (!signal.aborted) {

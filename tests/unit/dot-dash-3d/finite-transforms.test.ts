@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createAuraRuntimeNodeRegistry, runtimeNodeParentedTransform } from "../../../packages/engine/src/agent-api/app/runtimeNodes.js";
 import { startRun, st } from "../../../apps/showcase-dot-dash-3d/src/game/sim";
-import { bindApp, buildScene, syncVisuals } from "../../../apps/showcase-dot-dash-3d/src/game/world";
+import { bindApp, buildScene, syncVisuals, warmTunnelEchoes } from "../../../apps/showcase-dot-dash-3d/src/game/world";
 
 /** Every authored transform, every runtime node through the engine's parented compile, and every per-frame write is finite. */
 type N = { position?: number[]; rotation?: number[]; scale?: number | number[]; quaternion?: number[]; children?: N[]; runtime?: { id?: string }; name?: string };
@@ -38,4 +38,30 @@ describe("dot-dash-3d transforms are finite", () => {
     for (let f = 0; f < 60; f++) { st.time += 1 / 60; syncVisuals(1 / 60); }
     expect(bad).toEqual([]);
   }, 60_000);
+});
+
+describe("Dot Dash tunnel warmup", () => {
+  it("draws each courier and sentry echo and restores the original counts after a draw failure", async () => {
+    const counts = new Map<string, number>();
+    const writes: number[] = [];
+    bindApp({ nodes: { require: (id: string) => ({
+      setInstanceTransforms(matrix: Float32Array, count: number) {
+        for (const v of matrix.subarray(0, count * 16)) expect(Number.isFinite(v)).toBe(true);
+        counts.set(id, count);
+        writes.push(count);
+      }
+    }) } } as never);
+    const draw = async () => {
+      for (const id of ["courier", "courierVisor", "sentryBlitz", "sentrySly", "sentryFlick", "sentryDim"]) {
+        expect(counts.get("pool-" + id)).toBe(1);
+      }
+      expect(counts.get("pool-eye")).toBe(16);
+      throw new Error("draw rejected");
+    };
+    await expect(warmTunnelEchoes(draw, () => false)).rejects.toThrow("draw rejected");
+    expect([...counts.values()]).toEqual(Array(7).fill(0));
+    writes.length = 0;
+    await warmTunnelEchoes(draw, () => true);
+    expect(writes).toEqual([]);
+  });
 });

@@ -1,6 +1,7 @@
 import { expect, it } from "vitest";
 import { createAuraRuntimeNodeRegistry } from "../../../packages/engine/src/agent-api/app/runtimeNodes.js";
-import { buildWorld, POOLS, STAGE_BOARDS, stepSerpentFrame } from "../../../examples/saiyan-snake-way-port/world";
+import { SERPENT_VFX_KINDS } from "../../../examples/saiyan-snake-way-port/art/vfx";
+import { buildWorld, GATE_SLOTS, POOLS, STAGE_BOARDS, stepSerpentFrame } from "../../../examples/saiyan-snake-way-port/world";
 
 it("advances effect time while holding explicit zero-time captures", () => {
   const frames: number[] = [];
@@ -10,33 +11,48 @@ it("advances effect time while holding explicit zero-time captures", () => {
 });
 
 for (const mode of ["script", "original"] as const) {
-  it(`warms the ${mode} obstacle pools and restores the authored scene on success or interruption`, () => {
+  it(`warms the ${mode} obstacle pools and restores the authored scene on success or interruption`, async () => {
     const world = buildWorld({ look: { mode, pinnedStage: null } });
     const nodes = createAuraRuntimeNodeRegistry(world.scene.toJSON());
     const obstacle = nodes.require("ent-oni-0-0");
     const sign = mode === "script" ? nodes.require(STAGE_BOARDS[0]!.id + "-text") : undefined;
     const orbs = mode === "script" ? nodes.require("inst-orb-0") : undefined;
-    const before = () => [obstacle.visible, obstacle.position, sign?.visible, sign?.position];
+    const staged = mode === "script"
+      ? [`torii-${GATE_SLOTS - 1}`, "gate-ring-5", "vfx-plasma-5", "vfx-dust-3"].map(id => nodes.require(id))
+      : [];
+    const before = () => [obstacle.visible, obstacle.position, sign?.visible, sign?.position, ...staged.map(h => [h.visible, h.position])];
     const initial = before();
     let fail = false;
     let draws = 0;
-    let bursts = 0;
+    const route = new AbortController();
+    const bursts = new Set<string>();
+    let compiled = false;
     const runtime = world.bind({
       camera: {},
       nodes,
       effects: {
         registerPreset() {},
-        burst() {
-          bursts++;
-          return { stop() { bursts--; } };
+        burst(kind: string, _position: number[], options: unknown) {
+          expect(options).toEqual({ camera: false, count: 1, seed: 1 });
+          bursts.add(kind);
+          return { stop() { bursts.delete(kind); } };
         }
       },
-      step(dt: number) {
+      async precompile() {
+        expect(draws).toBe(1);
+        expect(bursts).toEqual(new Set(SERPENT_VFX_KINDS));
+        compiled = true;
+      },
+      async stepAsync(dt: number) {
         expect(dt).toBeGreaterThan(0);
         expect(obstacle.visible).toBe(true);
         expect(obstacle.position[1]).toBe(1);
         if (mode === "script") {
-          expect(bursts).toBeGreaterThan(0);
+          if (draws === 1) expect(compiled).toBe(true);
+          for (const slot of staged) {
+            expect(slot.visible).toBe(true);
+            expect(slot.position[1]).toBe(1);
+          }
           expect(sign!.position[1]).toBe(1);
           expect(orbs!.snapshot().instanceMatrices?.length).toBe(16 * POOLS.orb!);
         }
@@ -44,14 +60,27 @@ for (const mode of ["script", "original"] as const) {
         draws++;
       }
     } as never);
-    runtime.warmPools();
+    await runtime.warmPools(route.signal);
     expect(draws).toBe(2);
     expect(before()).toEqual(initial);
-    expect(bursts).toBe(0);
+    expect(bursts.size).toBe(0);
     fail = true;
-    expect(() => runtime.warmPools()).toThrow("interrupted");
+    await expect(runtime.warmPools(route.signal)).rejects.toThrow("interrupted");
     expect(before()).toEqual(initial);
-    expect(bursts).toBe(0);
+    expect(bursts.size).toBe(0);
     expect(orbs?.snapshot().instanceMatrices?.length ?? 0).toBe(0);
   });
 }
+
+it("stops submitting boot frames after the route is disposed", async () => {
+  const route = new AbortController();
+  const world = buildWorld({ look: { mode: "original", pinnedStage: null } });
+  let frames = 0;
+  const runtime = world.bind({
+    camera: {},
+    nodes: createAuraRuntimeNodeRegistry(world.scene.toJSON()),
+    async stepAsync() { frames++; route.abort(); }
+  } as never);
+  await runtime.warmPools(route.signal);
+  expect(frames).toBe(1);
+});

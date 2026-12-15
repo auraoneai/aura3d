@@ -65,6 +65,7 @@ describe("Saltwind Highway opening warm-up", () => {
       const original = structuredClone(start);
       const frames: number[] = [];
       const bursts: string[] = [];
+      const submissions: string[] = [];
       const poses: typeof start[] = [];
       let resolved = false;
       let reset = false;
@@ -77,6 +78,12 @@ describe("Saltwind Highway opening warm-up", () => {
       };
       const renderer = {
         step(dt: number) { frames.push(dt); },
+        async stepAsync(dt: number) {
+          const pose = poses.at(-1)!;
+          submissions.push(`submit ${pose.s} gate ${pose.nextGate}`);
+          frames.push(dt);
+        },
+        async precompile() { submissions.push("compiled"); },
         effects: {
           burst(kind: string) { bursts.push(kind); },
           clear() { cleared = true; }
@@ -84,6 +91,13 @@ describe("Saltwind Highway opening warm-up", () => {
       };
       await warmOpening(renderer as never, runtime, start, 16 / 9, new AbortController().signal);
       expect(start).toEqual(original);
+      const truck = start.traffic.find(car => car.piece === "box_truck" || car.piece === "tanker")!;
+      expect(submissions).toEqual([
+        `submit ${truck.s - 24} gate 0`,
+        `submit ${track.gates[0]!.s} gate 1`,
+        "compiled",
+        `submit ${truck.s - 24} gate 1`
+      ]);
       expect(poses.some(p => p.boosting && !p.grounded)).toBe(true);
       expect(poses.some(p => p.s === track.gates[0]!.s && p.nextGate === 1)).toBe(true);
       expect(bursts).toEqual(["saltwind-launch", "saltwind-gate", "saltwind-land"]);
@@ -99,6 +113,7 @@ describe("Saltwind Highway opening warm-up", () => {
     const assertLive = () => { expect(lifetime.signal.aborted).toBe(false); };
     const renderer = {
       step: assertLive,
+      stepAsync: async () => assertLive(),
       precompile: async () => { lifetime.abort(); },
       effects: { burst: assertLive, clear: assertLive }
     };

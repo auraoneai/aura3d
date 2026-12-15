@@ -18,7 +18,7 @@ import { BONUS_RELIC_KINDS, buildBonusArcadeRelicNode } from "../art/proceduralM
 import { ARCADE_CAPS, COURIER_FRAME, buildArcadePoolNodes, neonSegments, type ArcadePoolKey } from "../art/arcadeActors.js";
 import { idx, type ParsedMaze } from "./grid.js";
 import type { MazeId } from "./mazes.js";
-import { GHOST_TINT, st, normPos, normGhostPos, type GhostId } from "./sim.js";
+import { GHOST_ORDER, GHOST_TINT, st, normPos, normGhostPos, type GhostId } from "./sim.js";
 import { DEATH_TIME } from "./sim.js";
 import { fitArcadeRig, fitPlayRig, projectNdc, type CameraPose } from "./camera.js";
 import { hexToRgb } from "./palette.js";
@@ -492,6 +492,28 @@ function drawEyes(x: number, y: number, z: number, yaw: number, size: number, mo
     const ex = x + rx * size * 0.17 * side + fx * size * 0.05, ez = z + rz * size * 0.17 * side + fz * size * 0.05;
     inst("eye", ex, y, ez, e, e * 0.45, e, ARCADE.eyeWhite);
     inst("eye", ex + fx * (e - p) * 0.5, y + e * 0.16, ez + fz * (e - p) * 0.5, p, p * 0.5, p, ARCADE.pupil);
+  }
+}
+
+/** During loading the GLBs occupy the board but the tunnel echoes and their eyes are
+ * still empty. Exercise those instanced materials, then restore the live instance counts. */
+export async function warmTunnelEchoes(draw: () => Promise<void>, disposed: () => boolean): Promise<void> {
+  if (!app || disposed()) return;
+  const pools: ArcadePoolKey[] = ["courier", "courierVisor", "eye", ...Object.values(SENTRY_POOL)];
+  const counts = pools.map(key => POOL[key].n);
+  try {
+    for (const [index, id] of GHOST_ORDER.entries()) {
+      const x = index - 1.5;
+      inst(SENTRY_POOL[id], x, 0.5, 0, ACTOR.sentry, ACTOR.sentryHeight, ACTOR.sentry, SENTRY_ARCADE[id]);
+      drawEyes(x, 0.9, 0, 0, ACTOR.sentry, "look");
+    }
+    inst("courier", 0, 0.6, 1, COURIER_SCALE, COURIER_SCALE, COURIER_SCALE, ARCADE.courier);
+    inst("courierVisor", 0, 0.6, 1, COURIER_SCALE, COURIER_SCALE, COURIER_SCALE, "#18f0ff");
+    submit(pools);
+    await draw();
+  } finally {
+    pools.forEach((key, i) => { POOL[key].n = counts[i]!; });
+    if (!disposed()) submit(pools);
   }
 }
 

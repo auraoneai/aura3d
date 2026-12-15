@@ -604,7 +604,8 @@ async function boot(): Promise<void> {
     $("loading-status").textContent = "Lacquering the road…";
     warmResult = await warmPrograms(app, { environmentTimeoutMs: 20_000, textureTimeoutMs: 30_000, maxFrames: 24 });
     if (signal.aborted) return;
-    runtime.warmPools();
+    await runtime.warmPools(signal);
+    if (signal.aborted) return;
   }
   ready = true;
   loading.done();
