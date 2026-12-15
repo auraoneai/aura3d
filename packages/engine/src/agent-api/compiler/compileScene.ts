@@ -68,7 +68,7 @@ import type { AuraSkySpecLike } from "@aura3d/rendering";
 import type { TypedGLBActor, TypedGLBActorOptions } from "../../production-runtime/TypedGLBActor.js";
 import { environmentProbeFactorySlot, isEnvironmentProbeFactoryPending } from "@aura3d/rendering/contracts";
 import { EnvironmentCache, defaultProbeLoader } from "@aura3d/rendering";
-import { runtimeEnvironmentTransition, explicitEnvironmentResolution, bindPrd02EnvironmentProbe, prd02EnvironmentProbeRequestKey, prd02ProbeBindIntensities, runtimeEnvironmentIntensity, scaleEnvironmentLighting } from "./environment.js";
+import { noteEnvironmentReadiness, runtimeEnvironmentTransition, explicitEnvironmentResolution, bindPrd02EnvironmentProbe, prd02EnvironmentProbeRequestKey, prd02ProbeBindIntensities, runtimeEnvironmentIntensity, scaleEnvironmentLighting } from "./environment.js";
 import { resolveEnvironment, type AuraEnvironmentSourceResolution } from "../../contracts/environment.js";
 import { prd02LightingOn, updateRuntimePhotometricLights, usePhotometricWorldPose } from "./lights.js";
 import { colorToLinearRgb } from "../colorUtils.js";
@@ -2248,6 +2248,7 @@ function updateCompiledSceneReal(
             impl.environmentProbeStatus = binding.fallback ? "fallback" : "ready";
           }
         }
+        noteEnvironmentReadiness(runtime, resolution, impl.environmentProbeStatus);
         const probed = mergedSource as RenderSource & {
           environmentLighting?: EnvironmentLightingOptions | false;
           environmentProbe?: EnvironmentProbe | null;
@@ -2259,12 +2260,8 @@ function updateCompiledSceneReal(
           environmentProbeBackgroundOptions?: Exclude<AuraEnvironmentSourceResolution["background"], false>;
           environmentProbeRotation?: import("@aura3d/scene").EnvironmentRotation;
         };
-        // E3 stage-2b (step 3): capture the stage-2a knob object BEFORE it
-        // is discarded below — under the conjunction it, not the resolution,
-        // is the single IBL intensity source the probe bind carries (see
-        // prd02ProbeBindIntensities). This block already runs only under
-        // prd02LightingOn, so COMPILER completes the conjunction.
-        // The knob is read unscaled; the runtime environment scale multiplies the bound intensities once, below.
+        // Legacy nodes inherit the unscaled lighting knob. Authored channel gains win,
+        // and the runtime scale multiplies both bound intensities exactly once below.
         const knobLighting = probed.environmentLighting === knobLightingScaled ? knobLightingBase : probed.environmentLighting;
         // Flag-on the C-09 probe owns environment lighting — the legacy studio
         // procedural object would early-return `collectEnvironmentLighting`.

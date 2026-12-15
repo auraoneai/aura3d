@@ -82,7 +82,7 @@ import {
 
   noteRuntimeEnvironmentNode,
   requestRuntimeEnvironmentSwap,
-  runtimeEnvironmentSwapState,
+  environmentTransitionDiagnostics,
   runtimeEnvironmentFrameRotation,
   runtimeEnvironmentNode,
   runtimeEnvironmentRotation,
@@ -412,7 +412,7 @@ export class Prd02LightingRuntime {
     const timings = this.lightingTimings();
     return {
       environment: {
-        transition: runtimeEnvironmentSwapState(this.scaleOwner),
+        transition: environmentTransitionDiagnostics(this.scaleOwner),
         source: "prd02", faceSize: 0, mipCount: 0, format: "rgba16f",
         shBound: false, backgroundDrawn: false, pmremGpuMs: null
       },
@@ -444,12 +444,6 @@ export class Prd02LightingRuntime {
     const { texture, reflectionTexture } = createEnvironmentTransition(source, opts);
     this.environmentRequest = { texture, ...(opts ? { opts } : {}) };
     if (this.app && !this.addedEnvironment && !sceneHasEnvironment(this.app.scene)) {
-      if (opts?.crossfadeSeconds !== undefined && (!Number.isFinite(opts.crossfadeSeconds) || opts.crossfadeSeconds < 0)) {
-        throw new RangeError(`setEnvironment crossfadeSeconds expects a finite number >= 0, got ${String(opts.crossfadeSeconds)}.`);
-      }
-      if (opts?.rotationDeg !== undefined && !Number.isFinite(opts.rotationDeg)) {
-        throw new RangeError(`setEnvironment rotationDeg expects a finite number, got ${String(opts.rotationDeg)}.`);
-      }
       if (opts?.intensity !== undefined) this.setEnvironmentIntensity(opts.intensity);
       this.app.nodes?.add({
         kind: "environment",

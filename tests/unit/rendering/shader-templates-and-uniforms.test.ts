@@ -10,6 +10,10 @@ import { generateProgramImpl } from "../../../packages/rendering/src/program/Pro
 import { normalizeProgramFeatures } from "../../../packages/rendering/src/program/ProgramFeatures";
 import { createNativeShaderSources } from "../../../packages/rendering/src/WebGPUDevice";
 import { UniformsUtils } from "../../../packages/rendering/src/UniformsUtils";
+import { ForwardPass } from "../../../packages/rendering/src/ForwardPass";
+import { Geometry } from "../../../packages/rendering/src/Geometry";
+import { Material } from "../../../packages/rendering/src/Material";
+import { MockRenderDevice } from "../../../packages/rendering/src/RenderDevice";
 import { Texture } from "../../../packages/rendering/src/Texture";
 import { TextureBinding } from "../../../packages/rendering/src/TextureBinding";
 
@@ -51,6 +55,38 @@ describe("R187-071/166/167 shader templates", () => {
     expect(a.compileVariant(physical, other)).toBe(sibling);
     a.replace({ ...a.get(physical), fragment: a.get(physical).fragment + "\n// changed" });
     expect(a.compileVariant(physical, other)).not.toBe(sibling);
+  });
+
+  it("recompiles only the patched draw on one device", () => {
+    const library = createDefaultShaderLibrary();
+    const device = new MockRenderDevice();
+    const geometry = Geometry.triangle();
+    const items = ["first", "second"].map(label => {
+      const marker = "// " + label;
+      library.register({
+        name: label, marker,
+        vertex: `#version 300 es\n${marker}\nlayout(location = 0) in vec3 a_position; void main() { gl_Position = vec4(a_position, 1.0); }`,
+        fragment: `#version 300 es\n${marker}\nprecision highp float; out vec4 outColor; void main() { outColor = vec4(1.0); }`
+      });
+      return { geometry, label, material: new Material({ shaderKey: label }) };
+    });
+    const draw = () => {
+      device.beginFrame(8, 8);
+      new ForwardPass({ items, shaderLibrary: library }).execute({ device, width: 8, height: 8 });
+      device.endFrame();
+      return device.drawCommands.slice(-2).map(c => c.shader!);
+    };
+    const original = draw();
+    expect(original).toHaveLength(2);
+    const remove = library.patchOutput("first", tint);
+    const patched = draw();
+    expect(patched[0]).not.toBe(original[0]);
+    expect(original[0].disposed).toBe(true);
+    expect(patched[1]).toBe(original[1]);
+    remove();
+    expect(draw()[1]).toBe(original[1]);
+    for (const item of items) item.material.dispose();
+    device.dispose();
   });
 
   it.each(["lit", "unlit"] as const)("keys both generated %s backends by the scoped extension", lighting => {
@@ -102,7 +138,11 @@ describe("R187-073/169 uniform ownership", () => {
     expect(merged.gain).toBe(2);
     expect(clone.weights[0]!.binding).toBe(binding);
     expect(merged.weights[0]!.texture).toBe(texture);
-    clone.weights.length = 0;
+    const first = new Material({ shaderKey: "first", parameters: { tex: clone.weights[0]!.binding } });
+    const second = new Material({ shaderKey: "second", parameters: { tex: merged.weights[0]!.binding } });
+    first.dispose();
+    expect(second.getParameter("tex")).toBe(binding);
+    second.dispose();
     expect(merged.weights[0]!.binding.validate().ok).toBe(true);
     texture.dispose();
   });

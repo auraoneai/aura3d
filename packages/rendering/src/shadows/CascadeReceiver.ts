@@ -58,7 +58,8 @@ vec4 a3dCascadeSample(vec2 uv) {
 }
 ${functions}
 float a3dCascadeVisibility(float kind, float castsShadow, vec3 world, vec3 normal, vec3 direction) {
-  float d = u_csmDepth.w < 0.0 && u_csmDepth.xyz == vec3(0.0) ? 0.0 : u_csmDepth.xyz == vec3(0.0) ? length(world - u_cameraPositionNear.xyz) : max(dot(u_csmDepth, vec4(world, 1.0)), 0.0);
+  float d = max(dot(u_csmDepth, vec4(world, 1.0)), 0.0);
+  if (u_csmDepth == vec4(0.0)) d = length(world - u_cameraPositionNear.xyz);
   a3dSplit = a3dCascadeIndex(d, u_csmFar, ${count});
   float visibility = ${call};
   float w = a3dCascadeWeight(d, u_csmStart[a3dSplit], u_csmFar[a3dSplit]);
@@ -95,7 +96,8 @@ fn a3dSampleSplit(world: vec3f, n: vec3f, l: vec3f, frag: vec2f, sun: bool) -> f
   return generatedForwardShadow(world, n, l);
 }
 fn a3dCascadeVisibility(world: vec3f, n: vec3f, l: vec3f, frag: vec2f, sun: bool) -> f32 {
-  let d = select(max(dot(material.csmDepth, vec4f(world, 1.0)), 0.0), select(length(world - frame.cameraPositionNear.xyz), 0.0, material.csmDepth.w < 0.0), all(material.csmDepth.xyz == vec3f(0.0)));
+  var d = max(dot(material.csmDepth, vec4f(world, 1.0)), 0.0);
+  if (all(material.csmDepth == vec4f(0.0))) { d = length(world - frame.cameraPositionNear.xyz); }
   a3dSplit = a3dCascadeIndex(d, material.csmFar, ${count});
   let visibility = a3dSampleSplit(world, n, l, frag, sun);
   let w = a3dCascadeWeight(d, material.csmStart[a3dSplit], material.csmFar[a3dSplit]);

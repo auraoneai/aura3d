@@ -2,7 +2,7 @@
  * a3d_prd02_lighting_ibl — environment terms (PRD-02 §8.1).
  * Uniform names follow §8.1 verbatim (they live in the A3DEnvironment
  * std140 block; bound by environment/EnvUniforms.ts):
- *   u_envSpecular (RGBA16F mip-mapped cube), u_envMipCount, u_envRotation,
+ *   u_envSpecular (RGBA16F mip-mapped cube), u_envMipCount, u_envOrientation, u_envNext, u_envBlend,
  *   u_envDiffuseIntensity, u_envSpecularIntensity, u_envSH[7]
  *   (27 irradiance coefficients, cosine constants folded at upload),
  *   u_ambientIrradiance, u_hemiSky/u_hemiGround (pre-multiplied),

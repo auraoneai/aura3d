@@ -65,9 +65,9 @@ export const tslLighting = {
     const cutoff = scalar(bleed).clamp(0, 0.99);
     return variance.div(variance.add(distance.mul(distance))).sub(cutoff).div(cutoff.oneMinus()).saturate();
   },
-  /** Read the renderer's filtered transmission for the selected scene light. */
   /** Visibility at this fragment for a shadow-casting directional light slot. */
   cascadeVisibility(slot = 0): TslNode { return sceneLight(slot).visibility; },
+  /** Read the renderer's filtered transmission for the selected scene light. */
   shadow(slot: number): TslNode { return sceneLight(slot).visibility; },
   /** Use the native point receiver on the selected point-light slot. */
   pointShadow(slot: number, strength: TslInput = 1): TslNode {

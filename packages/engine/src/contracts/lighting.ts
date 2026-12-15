@@ -188,7 +188,15 @@ export interface AuraLightsApiAdditions {
   // directional gains: shadow?: boolean | AuraDirectionalShadowOptions
 }
 export interface AuraLightingDiagnostics {
-  readonly environment: { readonly transition?: { readonly phase: string; readonly blend: number; readonly url?: string; readonly requestedUrl?: string; readonly failedUrl?: string }; readonly source: string; readonly faceSize: number; readonly mipCount: number; readonly format: string; readonly shBound: boolean; readonly backgroundDrawn: boolean; readonly pmremGpuMs: number | null };
+  readonly environment: { readonly transition?: {
+    readonly phase: string;
+    readonly blend: number;
+    readonly active?: { readonly id: string; readonly readiness: "pending" | "ready" | "fallback" };
+    readonly requestedId?: string;
+    readonly reflectionId?: string;
+    readonly failedId?: string;
+    readonly error?: "HDRI_SWAP_FAILED";
+  }; readonly source: string; readonly faceSize: number; readonly mipCount: number; readonly format: string; readonly shBound: boolean; readonly backgroundDrawn: boolean; readonly pmremGpuMs: number | null };
   /** Sun row: `cascadeCount` fitted this frame and `skippedCascades` (indices allocated but not redrawn, PRD-2 WP-7). */
   readonly shadows: readonly { readonly light: string; readonly filter: string;
     readonly filterVersion?: "6.1";

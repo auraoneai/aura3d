@@ -1065,6 +1065,8 @@ function refreshPrd07WarmupSnapshot(operation: Prd07RendererOperation): void {
 }
 
 export interface RendererProbeFaceOptions {
+  /** Temporarily fitted shadow map for scene probe batches. The capture host owns the map. */
+  readonly shadowMap?: ForwardShadowMapOptions;
   readonly sky?: AuraSkySpecLike | null;
   readonly skyOnly?: boolean;
   readonly cameraPosition?: readonly [number, number, number];
@@ -1486,6 +1488,7 @@ export class Renderer {
       photometricFrame,
       projectedSpotFrame,
       lights: collectRenderLights(source),
+      shadowMap: options.shadowMap,
       environmentLighting: this.environmentLightingCache.collect(this.device, source),
       environmentFog: prd07View && rendererQrFlags(this.device).on("A3D_QR_VFX_FOG")
         ? prd07RendererLegacyFog(prd07View, frameCamera) : collectEnvironmentFog(source),

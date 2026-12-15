@@ -26,7 +26,7 @@ import type { FrameCamera } from "../contracts/frameGraph";
 import type { QrFlags } from "../contracts/core";
 import type { AuraQualityTierSettings } from "../contracts/quality";
 import { shadowFitLegacy } from "./shadowLegacy";
-import { cameraDepthOf, fitDirectionalCascades, fitFixedDirectionalShadow, isOversizeShadowCaster, itemWorldBounds, type CascadeFitterCamera, type DirectionalCascadeFit, type FixedDirectionalShadowBox } from "./DirectionalCascadeFitter";
+import { cameraDepthOf, standardViewProjection, fitDirectionalCascades, fitFixedDirectionalShadow, isOversizeShadowCaster, itemWorldBounds, type CascadeFitterCamera, type DirectionalCascadeFit, type FixedDirectionalShadowBox } from "./DirectionalCascadeFitter";
 import { isStockPrd10WindDeform } from "../world/vegetation/shaders/wind.js";
 import { planLocalShadowAtlas, type AtlasTile } from "./ShadowAtlas";
 import { planLocalShadowBlocks, type LocalShadowSlot } from "./LocalShadowBlocks";
@@ -274,7 +274,14 @@ export class Prd02ShadowSystem {
     const casters = oversize.length > 0 ? frame.casters.filter((item) => !oversize.includes(item)) : frame.casters;
     const sun = frame.sun ?? null;
     this.lastFits = frame.partial?.keepSun ? this.lastFits : sun && fixedBox
-      ? [fitFixedDirectionalShadow({ box: fixedBox, lightDirection: sun.direction, mapSize: this.config.mapSize, casters, splitFar: this.config.maxDistance })]
+      ? [{
+          ...fitFixedDirectionalShadow({ box: fixedBox, lightDirection: sun.direction, mapSize: this.config.mapSize, casters, splitFar: this.config.maxDistance }),
+          splitNear: camera.near ?? 0.1,
+          splitCamera: {
+            near: camera.near ?? 0.1, far: camera.far ?? 200,
+            viewProjectionMatrix: Array.from(standardViewProjection(camera.viewProjectionMatrix, cameraDepthOf(camera)))
+          }
+        }]
       : sun
       ? fitDirectionalCascades({
           // FrameCamera carries `depth`; a reversed camera's VP is re-expressed in standard depth by the fitter.

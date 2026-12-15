@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { NativeLightProbeGrid } from "../../../packages/rendering/src/lighting/NativeLightProbeGrid";
-import { bakeProbeGrid, PROBE_CUBE_FACES, readProbeCube, type ProbeCubeReadback } from "../../../packages/rendering/src/lighting/NativeProbeSceneBake";
+import { bakeProbeGrid, probeSceneCapture, PROBE_CUBE_FACES, readProbeCube, type ProbeCubeReadback } from "../../../packages/rendering/src/lighting/NativeProbeSceneBake";
 import { Texture } from "../../../packages/rendering/src/Texture";
 import { evaluateSH9Radiance } from "../../../packages/rendering/src/environment/SphericalHarmonics";
 import { packEnvSH } from "../../../packages/rendering/src/environment/EnvUniforms";
@@ -20,7 +20,8 @@ describe("world-space probe lighting", () => {
     sh[0] = 2; sh[18] = 1;
     const light = { kind: "light", light: "probe", sh, intensity: 0.5 };
     const preconvolved = packEnvSH(sh).slice(0, 27);
-    const sum = sumProbeSH([light, { ...light, sh: preconvolved, shSpace: "irradiance" }]);
+    const second = { ...light, sh: preconvolved, shSpace: "irradiance" };
+    const sum = sumProbeSH([light, second]);
     const folded = packEnvSH(sum!);
     const at = (x: number, y: number, z: number) => evaluateSH9Radiance(folded, x, y, z)[0];
     expect(at(0, 1, 0)).toBe(at(0, -1, 0));
@@ -62,6 +63,36 @@ describe("world-space probe lighting", () => {
       async yieldBatch() { target.setProbeIrradiance(0, 0, 0, [1, 1, 1]); } })).rejects.toThrow(/changed/);
     await expect(bakeProbeGrid(target, { ...scene, async capture() { throw new Error("failed"); } })).rejects.toThrow("failed");
     expect(fit).toBe("original");
+    target.dispose();
+  });
+
+  it("captures every face at the actual probe position and releases targets after readback failures", async () => {
+    const target = grid();
+    let releases = 0, restored = false, reads = 0;
+    const faces: number[] = [];
+    const renderer = {
+      device: {
+        createRenderTarget() { return { dispose() { releases++; } }; },
+        async readRenderTargetPixels() {
+          if (++reads === 7) throw new Error("target read failed");
+          return new Float32Array(16).fill(1);
+        }
+      },
+      renderProbeFace(_source: unknown, face: number, _target: unknown, vp: Float32Array, options: { cameraPosition: number[] }) {
+        expect(vp.every(Number.isFinite)).toBe(true);
+        expect(options.cameraPosition).toEqual([faces.length < 6 ? 0 : 1, 0.5, 0]);
+        faces.push(face);
+      }
+    } as unknown as Parameters<typeof probeSceneCapture>[0];
+    const capture = probeSceneCapture(renderer, [], {
+      getShadowFit: () => "original", fitShadows() {}, restoreShadowFit(fit) { restored = fit === "original"; },
+      currentMap: () => undefined
+    }, { size: 2 });
+    await expect(bakeProbeGrid(target, capture)).rejects.toThrow("target read failed");
+    expect(faces).toEqual([0, 1, 2, 3, 4, 5, 0]);
+    expect(releases).toBe(2);
+    expect(restored).toBe(true);
+    expect(target.revision).toBe(0);
     target.dispose();
   });
 

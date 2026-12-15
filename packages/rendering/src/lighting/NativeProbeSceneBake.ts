@@ -1,10 +1,12 @@
 import type { Texture, TextureCubeFace } from "../Texture.js";
-import { halfToFloat } from "../environment/probeBuild.js";
+import type { Renderer } from "../Renderer.js";
+import type { ForwardShadowMapOptions } from "../ForwardPass.js";
+import { CUBE_FACE_ORDER, cubeFaceViewProjection, halfToFloat } from "../environment/probeBuild.js";
 import { projectCubeToSH9 } from "../environment/SphericalHarmonics.js";
 import type { NativeLightProbeGrid, ProbeVector3 } from "./NativeLightProbeGrid.js";
 
 /** GL face order. Row zero is the -v edge (+Y on side faces, -Z on +Y, +Z on -Y). */
-export const PROBE_CUBE_FACES = ["px", "nx", "py", "ny", "pz", "nz"] as const;
+export const PROBE_CUBE_FACES = CUBE_FACE_ORDER;
 export interface ProbeCubeReadback {
   readonly size: number;
   readonly colorSpace: "linear" | "srgb";
@@ -91,4 +93,45 @@ export async function bakeProbeGrid<Fit>(grid: NativeLightProbeGrid, scene: Prob
   signal?.throwIfAborted();
   if (grid.revision !== revision) throw new Error("Probe grid changed during capture");
   grid.replaceProbes(radianceSH9);
+}
+
+
+/** Adapt the engine renderer to a batch bake. The host supplies the shadow system to fit and restore. */
+export function probeSceneCapture<Fit>(
+  renderer: Pick<Renderer, "device" | "renderProbeFace">,
+  source: Parameters<Renderer["renderProbeFace"]>[0],
+  shadows: Omit<ProbeSceneCapture<Fit>, "capture"> & { currentMap(): ForwardShadowMapOptions | undefined },
+  { size = 32, near = 0.05, far = 100 }: { size?: number; near?: number; far?: number } = {}
+): ProbeSceneCapture<Fit> {
+  if (!Number.isInteger(size) || size < 1 || size > 2048 || !(near > 0 && far > near && Number.isFinite(far))) {
+    throw new RangeError("Invalid probe capture size or near/far planes");
+  }
+  const { device } = renderer;
+  const read = device.readRenderTargetPixels;
+  if (!read) throw new Error("Typed render-target readback is unavailable");
+  return {
+    getShadowFit: () => shadows.getShadowFit(),
+    fitShadows: (min, max) => shadows.fitShadows(min, max),
+    restoreShadowFit: fit => shadows.restoreShadowFit(fit),
+    async capture(position, signal) {
+      signal?.throwIfAborted();
+      const target = device.createRenderTarget({ width: size, height: size, format: "rgba16f", label: "probe-grid-face" });
+      return {
+        release: () => target.dispose(),
+        cube: {
+          size, colorSpace: "linear", flipY: true,
+          async readFace(name, abort) {
+            abort?.throwIfAborted();
+            const face = CUBE_FACE_ORDER.indexOf(name) as 0 | 1 | 2 | 3 | 4 | 5;
+            renderer.renderProbeFace(source, face, target, cubeFaceViewProjection(face, position, near, far), {
+              cameraPosition: position, shadowMap: shadows.currentMap()
+            });
+            const pixels = await read.call(device, { target });
+            if (!(pixels instanceof Float32Array)) throw new Error("Probe capture requires floating point RGBA readback");
+            return pixels;
+          }
+        }
+      };
+    }
+  };
 }

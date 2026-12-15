@@ -583,7 +583,8 @@ interface RuntimeEnvironmentState {
   swap?: EnvironmentTransition;
   override?: Pick<EnvironmentTransition, "texture" | "reflectionTexture" | "background">;
   crossfade: number;
-  failure?: string;
+  failure?: AuraAssetRef<"texture">;
+  active?: { id: string; readiness: "pending" | "ready" | "fallback" };
 }
 
 const runtimeEnvironmentStates = new WeakMap<object, RuntimeEnvironmentState>();
@@ -622,11 +623,32 @@ export function runtimeEnvironmentTransition(owner: object | undefined): Environ
   return owner ? runtimeEnvironmentStates.get(owner)?.swap : undefined;
 }
 
+/** Public diagnostics use asset IDs so signed URLs and request credentials stay private. */
+export function noteEnvironmentReadiness(owner: object | undefined, resolution: AuraEnvironmentSourceResolution, readiness: "pending" | "ready" | "fallback" | undefined): void {
+  if (!owner || !readiness) return;
+  const probe = resolution.probe;
+  const pair = typeof probe === "object" ? environmentProbeAssets.get(probe) : undefined;
+  const id = pair ? [pair.illumination.id, pair.reflection?.id].filter(Boolean).join("+")
+    : typeof probe === "string" ? probe : "preset" in probe ? probe.preset : Object.keys(probe)[0] ?? "unknown";
+  runtimeEnvironmentStateFor(owner).active = { id, readiness };
+}
+
+export function environmentTransitionDiagnostics(owner: object | undefined) {
+  const state = owner ? runtimeEnvironmentStates.get(owner) : undefined;
+  const swap = state?.swap;
+  return {
+    phase: swap?.phase ?? "idle", blend: swap?.weight ?? 0,
+    ...(state?.active ? { active: state.active } : {}),
+    ...(swap ? { requestedId: swap.texture.id, ...(swap.reflectionTexture ? { reflectionId: swap.reflectionTexture.id } : {}) } : {}),
+    ...(state?.failure ? { failedId: state.failure.id, error: "HDRI_SWAP_FAILED" as const } : {})
+  };
+}
+
 export function runtimeEnvironmentSwapState(owner: object | null | undefined) {
   const state = owner ? runtimeEnvironmentStates.get(owner) : undefined;
   const swap = state?.swap;
   return { phase: swap?.phase ?? "idle", crossfade: state?.crossfade ?? 1, blend: swap?.weight ?? 0,
-    url: state?.override?.texture.url, requestedUrl: swap?.url, failedUrl: state?.failure };
+    url: state?.override?.texture.url, requestedUrl: swap?.url, failedUrl: state?.failure?.url };
 }
 
 export function stepRuntimeEnvironment(owner: object, timeSeconds: number, probeOutcome?: (url: string) => "ready" | "failed" | undefined): void {
@@ -637,7 +659,7 @@ export function stepRuntimeEnvironment(owner: object, timeSeconds: number, probe
   advanceEnvironmentTransition(swap, timeSeconds, outcome);
   state.crossfade = swap.gain;
   if (swap.phase === "failed") {
-    state.failure = swap.url;
+    state.failure = swap.texture;
     delete state.swap;
   } else if (swap.phase === "complete") {
     const { texture, reflectionTexture, background } = swap;
@@ -672,7 +694,7 @@ export function runtimeEnvironmentNode<T extends object>(node: T): T {
 }
 
 /**
- * The yaw the frame applies to probe / IBL sampling: `setEnvironmentRotation` (absolute) when set, else the resolved
+ * The orientation the frame applies to probe / IBL sampling: `setEnvironmentRotation` (absolute) when set, else the resolved
  * node's authored `rotation` (radians; `looks.preset(..., { environmentRotationDeg })` emits it), else 0.
  */
 export function runtimeEnvironmentFrameRotation(owner: object | null | undefined, node: { readonly rotation?: EnvironmentRotation } | undefined): EnvironmentRotation {
@@ -705,15 +727,8 @@ export function scaleEnvironmentLighting(lighting: EnvironmentLightingOptions, s
   };
 }
 
-/**
- * E3 stage-2b (step 3): intensities the C-09 probe bind carries to the
- * renderer. Under the conjunction with an explicit (authored-environment)
- * resolution, the stage-2a knob object is the single source — both terms
- * equal the knob, even when a version-2 node authored separate diffuse/specular
- * intensities into the resolution. Neutral-room resolutions and every
- * conjunction-off bind keep the resolution intensities verbatim (the
- * pre-stage-2b behavior compileScene had when it discarded the knob).
- */
+/** Authored channel gains and explicit off survive the compiler bind.
+ * Legacy nodes use the shared knob. The app scale is applied once after this step. */
 export function prd02ProbeBindIntensities(
   knobLighting: EnvironmentLightingOptions | false | undefined,
   resolution: Pick<AuraEnvironmentSourceResolution, "kind" | "diffuseIntensity" | "specularIntensity" | "diffuseYield" | "authoredGains">,

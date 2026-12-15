@@ -1,4 +1,4 @@
-import { environmentLookupMatrix, type EnvironmentRotation } from "@aura3d/scene";
+import { environmentLookupMatrix, validateEnvironmentRotation, type EnvironmentRotation } from "@aura3d/scene";
 import { Geometry } from "./Geometry";
 import { DEFAULT_RENDER_STATE } from "./Material";
 import { type RenderDevice, RenderDeviceError, type RenderShaderProgram, type UniformValue } from "./RenderDevice";
@@ -221,6 +221,7 @@ function validateEnvironmentBackgroundOptions(options: EnvironmentBackgroundOpti
       intensity: options.intensity
     });
   }
+  if (options.orientation !== undefined) validateEnvironmentRotation(options.orientation);
   if (options.rotation !== undefined && !Number.isFinite(options.rotation)) {
     throw new RenderDeviceError("Environment background rotation must be finite", "ENVIRONMENT_BACKGROUND_CONTRACT", {
       rotation: options.rotation

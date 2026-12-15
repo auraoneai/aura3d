@@ -5,7 +5,7 @@ import { defineAuraAssets, requireHdriTexture } from "./assets.js";
 type TexturePair = { readonly texture: AuraAssetRef<"texture">; readonly reflectionTexture?: AuraAssetRef<"texture"> };
 export type RuntimeHdriSource = AuraAssetRef<"texture"> | AuraHdriUrlOptions;
 
-/** A texture asset ref for an HDR image URL. The id carries an FNV-1a fingerprint of the URL, so two URLs never share one. */
+/** A texture asset ref for an HDR image URL. The ID is an FNV-1a fingerprint. Cache identity also includes the full request. */
 function hdriUrlAsset(url: string, format?: string, exr?: AuraHdriUrlOptions["exr"]): AuraAssetRef<"texture"> {
   if (typeof url !== "string" || url.trim().length === 0) {
     throw Object.assign(new Error("HDRI_URL_INVALID: environments.hdri({ url }) needs a non-empty URL string"), { code: "HDRI_URL_INVALID" });
