@@ -33,7 +33,8 @@ describe("runtime quality budget policy (6.0)", () => {
     const { governor, feed } = trace();
     feed(120, 16.67);
     feed(400, (index) => (index % 3 === 2 ? 33.34 : 16.67));
-    expect(governor.rung).toBe(1);
+    // (The unchanged trace then reverts the step as ineffective; see the effect-check tests below.)
+    expect(governor.decisions[0]).toMatchObject({ from: 0, to: 1 });
     expect(governor.decisions[0]!.medianMs).toBeGreaterThan(20);
   });
 
@@ -124,13 +125,64 @@ describe("runtime quality budget policy (6.0)", () => {
     expect(governor.rung).toBe(0);
     feedSeconds(0.6, 30);
     expect(governor.rung).toBe(1);
-    feedSeconds(5.2, 30);
+    // Each step is effective (30 -> 27 -> 24 ms, 10% faster) but the app stays over budget.
+    feedSeconds(5.2, 27);
     expect(governor.rung).toBe(1);
-    feedSeconds(0.8, 30);
+    feedSeconds(0.8, 27);
     expect(governor.rung).toBe(2);
     expect(governor.allocation).toMatchObject({ maxPostTier: "medium", renderScale: 1 });
-    feedSeconds(6.5, 30);
+    feedSeconds(6.5, 24);
     expect(governor.allocation).toMatchObject({ rung: 3, renderScale: 0.85 });
+    expect(governor.ineffective).toEqual([]);
+  });
+
+  it("a step that does not make frames 5% faster is reverted and the descent stops (CPU-bound app)", () => {
+    const { governor, feedSeconds } = trace();
+    feedSeconds(2, 16.67);
+    // CPU-bound at 21 ms: dropping contact hardening (a GPU cost) changes nothing.
+    feedSeconds(6, 21);
+    expect(governor.rung).toBe(1);
+    feedSeconds(3.5, 21);
+    expect(governor.rung).toBe(0);
+    expect(governor.allocation.defaultContactHardening).toBe(true);
+    expect(governor.descentHalted).toBe(true);
+    const [ineffective] = governor.ineffective;
+    expect(ineffective).toMatchObject({ rung: 1 });
+    expect(ineffective!.beforeMs).toBeCloseTo(21, 1);
+    expect(ineffective!.afterMs).toBeCloseTo(21, 1);
+    expect(ineffective!.revertedAtMs - ineffective!.steppedAtMs).toBeGreaterThanOrEqual(3000);
+    expect(governor.decisions.map((decision) => [decision.from, decision.to, decision.ineffective ?? false])).toEqual([[0, 1, false], [1, 0, true]]);
+    // A minute more of the same overrun: no further step (the four rungs would only lose quality).
+    feedSeconds(60, 21);
+    expect(governor.rung).toBe(0);
+    expect(governor.decisions).toHaveLength(2);
+  });
+
+  it("a marginal gain (under 5%) is ineffective; a later rung that stops helping is reverted to the last useful one", () => {
+    const marginal = trace();
+    marginal.feedSeconds(2, 16.67);
+    marginal.feedSeconds(6, 22);
+    expect(marginal.governor.rung).toBe(1);
+    marginal.feedSeconds(4, 21.4); // 2.7% faster
+    expect(marginal.governor.rung).toBe(0);
+
+    const { governor, feed } = trace();
+    // Rung 1 (contact hardening) saves 4 ms; rung 2 saves nothing.
+    const frameMs = () => (governor.rung === 0 ? 28 : 24);
+    feed(100, 16.67);
+    feed(2000, frameMs);
+    expect(governor.rung).toBe(1);
+    expect(governor.ineffective.map((step) => step.rung)).toEqual([2]);
+    expect(governor.decisions.map((decision) => [decision.from, decision.to])).toEqual([[0, 1], [1, 2], [2, 1]]);
+  });
+
+  it("a revert is not a recovery probe: it neither locks the ceiling nor blocks a later step up", () => {
+    const { governor, feedSeconds, now } = trace();
+    feedSeconds(2, 16.67);
+    feedSeconds(6, 21);
+    feedSeconds(3.5, 21);
+    expect(governor.rung).toBe(0);
+    expect(governor.effectiveCeilingRung(now())).toBe(0);
   });
 });
 
@@ -147,7 +199,7 @@ describe("WP23 optional moving p95 policy", () => {
     expect(moving.governor.decisions[0]).toMatchObject({ p95Ms: 35, budgetMs: 20, consecutiveWindows: 3 });
     for (const run of [legacy, moving]) {
       run.feed(600, 28);
-      expect(run.governor.rung).toBeGreaterThan(0);
+      expect(run.governor.decisions.some((decision) => decision.to > decision.from)).toBe(true);
       run.feed(5000, 12);
       expect(run.governor.rung).toBe(0);
     }

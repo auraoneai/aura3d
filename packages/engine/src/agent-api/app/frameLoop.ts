@@ -660,6 +660,7 @@ export async function startProductionRender(
       if (step.changed) {
         runtimeQualityState.rung = step.rung;
         runtimeQualityState.decisions = runtimeGovernor.decisions;
+        runtimeQualityState.ineffective = runtimeGovernor.ineffective;
         if (costs) {
           runtimeQualityState.probeInterval = step.allocation.probeInterval ?? 1;
           runtimeQualityState.halfResParticles = step.allocation.halfResParticles === true;

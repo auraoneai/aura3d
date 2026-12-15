@@ -207,6 +207,9 @@ describe("6.0 visual defaults: default effect nodes", () => {
     expect(visualDefaultsReport(defaults, canvas).steppedDown).toEqual(["contactHardeningShadows", "screenSpaceReflections"]);
     state.defaultAmbientOcclusion = false;
     expect(visualDefaultsReport(defaults, canvas).steppedDown).toEqual(["contactHardeningShadows", "screenSpaceReflections", "ambientOcclusion"]);
+    const ineffective = [{ rung: 1 as const, steppedAtMs: 8000, revertedAtMs: 11200, beforeMs: 21.1, afterMs: 20.9 }];
+    state.ineffective = ineffective;
+    expect(visualDefaultsReport(defaults, canvas).governor).toMatchObject({ rung: 2, ineffective });
   });
 });
 
@@ -268,8 +271,10 @@ describe("6.0 visual defaults: governor step-down order (most expensive first)",
     const seen: RuntimeQualityRungAllocation[] = [gov.allocation];
     let now = 0;
     for (let frame = 0; frame < 20000 && gov.rung < 4; frame += 1) {
-      now += 25;
-      const step = gov.sample({ nowMs: now, rafDeltaMs: 25, cpuBodyMs: 8, gpuMs: 25 });
+      // Each rung saves 2 ms (an effective step) while the frame stays over budget.
+      const ms = 30 - gov.rung * 2;
+      now += ms;
+      const step = gov.sample({ nowMs: now, rafDeltaMs: ms, cpuBodyMs: 8, gpuMs: ms });
       if (step.changed) seen.push(step.allocation);
     }
     return seen;

@@ -123,7 +123,16 @@ export interface AuraVisualDefaultsReport {
   /** Defaults the runtime quality governor has stepped down after a sustained frame-budget overrun (live). */
   readonly steppedDown: readonly AuraVisualDefaultFeature[];
   /** Runtime quality governor state when it runs on this mount (live): current rung and its last decisions. */
-  readonly governor?: { readonly rung: number; readonly decisions: readonly unknown[]; readonly stats?: { readonly [key: string]: number } };
+  readonly governor?: {
+    readonly rung: number;
+    readonly decisions: readonly unknown[];
+    /**
+     * Step downs the governor reverted because the frame time did not improve by 5% (a CPU-bound app loses quality for
+     * nothing); after the first one it stops descending. `{ rung, steppedAtMs, revertedAtMs, beforeMs, afterMs }`.
+     */
+    readonly ineffective?: readonly { readonly rung: number; readonly beforeMs: number; readonly afterMs: number; readonly steppedAtMs: number; readonly revertedAtMs: number }[];
+    readonly stats?: { readonly [key: string]: number };
+  };
 }
 
 export interface ResolvedVisualDefaults {
@@ -268,7 +277,7 @@ export function visualDefaultsReport(defaults: ResolvedVisualDefaults, canvas?: 
     ...(defaults.query ? { query: defaults.query } : {}),
     contentOff,
     steppedDown,
-    ...(runtime ? { governor: { rung: runtime.rung, decisions: runtime.decisions ?? [], ...(runtime.stats ? { stats: { ...runtime.stats() } as { readonly [key: string]: number } } : {}) } } : {})
+    ...(runtime ? { governor: { rung: runtime.rung, decisions: runtime.decisions ?? [], ...(runtime.ineffective?.length ? { ineffective: runtime.ineffective } : {}), ...(runtime.stats ? { stats: { ...runtime.stats() } as { readonly [key: string]: number } } : {}) } } : {})
   };
 }
 
