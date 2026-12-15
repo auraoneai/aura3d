@@ -30,6 +30,7 @@ export interface AccessibleHud {
   /** Show or fade the on-screen start key legend. */
   setLegendVisible(visible: boolean): void;
   readonly liveRegion: HTMLElement;
+  dispose(): void;
 }
 
 export function createAccessibleHud(options: {
@@ -123,6 +124,9 @@ export function createAccessibleHud(options: {
   let last = "";
   return {
     liveRegion: live,
+    dispose() {
+      for (const element of [live, style, help, legend, legendStyle]) element.remove();
+    },
     setLegendVisible(visible) {
       const next = visible ? "false" : "true";
       if (legend.dataset.gone !== next) legend.dataset.gone = next;

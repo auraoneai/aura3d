@@ -222,6 +222,19 @@ describe("manual control (no autoplay without ?autoplay=1)", () => {
     expect(s.state).toBe("patrol");
     expect(frames * FLIGHT_DT).toBeLessThan(3);
   });
+  it("a short bank input shows engine run-up without a false takeoff and returns to rest", async () => {
+    const { PatrolSortie } = await import("../../src/gameplay/sortie");
+    const sortie = new PatrolSortie(1);
+    for (let i = 0; i < 36; i++) sortie.step(idle, false, false);
+    expect(sortie.phase).toBe("preflight");
+    for (let i = 0; i < 24; i++) sortie.step({ ...idle, rollRight: true }, false, false);
+    for (let i = 0; i < 48; i++) sortie.step(idle, false, false);
+    expect(sortie.flight.speed).toBeGreaterThan(0);
+    expect(sortie.state).toBe("preflight");
+    expect(sortie.phase).toBe("run-up");
+    for (let i = 0; i < 300; i++) sortie.step(idle, false, false);
+    expect(sortie.phase).toBe("preflight");
+  });
   it("without input the plane stays parked on the pad", async () => {
     const { PatrolSortie } = await import("../../src/gameplay/sortie");
     const s = new PatrolSortie(1);

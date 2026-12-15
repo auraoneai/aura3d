@@ -117,6 +117,13 @@ export class PatrolSortie {
     return this.rings.complete && this.spawnedWaves.size >= WAVES_PER_PATROL && this.swarm.allCleared;
   }
 
+  /** The engine can spool up on the pad without reaching takeoff speed.
+   * Return to idle once the throttle and displayed speed have both settled. */
+  get phase(): SortieState | "run-up" {
+    if (this.state === "preflight" && (this.flight.throttle > 0 || Math.round(this.flight.speed * 3.6) > 0)) return "run-up";
+    return this.state;
+  }
+
   get active(): boolean {
     return this.state === "preflight" || this.state === "patrol";
   }

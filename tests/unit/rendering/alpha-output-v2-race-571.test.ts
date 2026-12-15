@@ -18,6 +18,8 @@ const pipeline = (changes: Partial<PostPipelineOptions> = {}): PostPipelineOptio
 
 async function freshFixture(alphaMode: "premultiplied" | "straight" | "opaque", registerHost = true) {
   vi.resetModules();
+  // Restore the GL executor after reset while keeping the v2 pass modules cold.
+  await import("../../../packages/rendering/src/WebGL2Device");
   const execution = await import("../../../packages/rendering/src/renderer/PostprocessExecution");
   const { registerWebGL2DeviceHost } = await import("../../../packages/rendering/src/webgl2/Counters");
   const skipped = await import("../../../packages/rendering/src/renderer/postSkipped");
