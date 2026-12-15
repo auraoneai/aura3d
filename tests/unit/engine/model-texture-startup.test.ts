@@ -1,4 +1,5 @@
 import { expect, it, vi } from "vitest";
+import { createGame, sfxUrl } from "@aura3d/engine/game";
 import * as root from "../../../packages/engine/src/public/index";
 import { ModelTextureShareRegistry } from "../../../packages/engine/src/production-runtime/actor/ModelTextureShare";
 
@@ -17,4 +18,9 @@ it("shares model texture leases without initializing the glTF pipeline", () => {
   first.release();
   second.release();
   expect(registry.size).toBe(0);
+});
+
+it("loads the mini-game entry and cue helpers without initializing the glTF pipeline", () => {
+  expect(createGame).toBeTypeOf("function");
+  expect(sfxUrl("ui.click.00", "m4a")).toBe("/packs/game-sfx-core/ui.click.00.m4a");
 });
