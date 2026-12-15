@@ -466,8 +466,11 @@ function assertBuiltPublicTree(source, target, compareBytes = false) {
 
 // Exported for fixture-only unit tests. No source public/_redirects is edited:
 // Vite copied it to dist already, and only that output receives generated rules.
-export function buildCatalogRouteAliases({ catalog, routes, reservedRoutes = [], rootDir, outDir }) {
-  const aliases = catalogRouteAliases(catalog, routes, reservedRoutes);
+export function buildCatalogRouteAliases({ catalog, routes, reservedRoutes = [], rootDir, outDir, onlyRoute }) {
+  // Single-route build: validate against the full route list, then refresh only this route's aliases (the other
+  // routes' generated rules stay as the full build wrote them).
+  const aliases = catalogRouteAliases(catalog, routes, reservedRoutes)
+    .filter((alias) => onlyRoute === undefined || alias.appFolder === onlyRoute);
   requireDirectory(rootDir, "Repository root");
   requireDirectory(path.join(rootDir, "apps"), "Repository apps directory");
   requireDirectory(outDir, "Build output");
@@ -539,7 +542,8 @@ export function buildCatalogRouteAliases({ catalog, routes, reservedRoutes = [],
     entriesByApp.set(alias.appFolder, [...entries.values()]);
   }
 
-  const plan = planAliasRedirects(aliases, entriesByApp, existingRedirects);
+  const plan = planAliasRedirects(aliases, entriesByApp, existingRedirects,
+    onlyRoute === undefined ? {} : { preserveOtherRoutes: true, rebuiltSourceUrls: [`/apps/${onlyRoute}/`] });
   for (const alias of aliases) {
     const targetDir = path.join(outputApps, alias.slug);
     const targetStat = lstatIfPresent(targetDir);
@@ -547,6 +551,8 @@ export function buildCatalogRouteAliases({ catalog, routes, reservedRoutes = [],
     if (!targetStat.isDirectory() || plan.previous.get(alias.url) !== alias.sourceUrl) {
       throw new Error(`Catalog alias collides with existing build output: ${targetDir}`);
     }
+    // Single-route refresh: the alias directory is this build's own previous output; it is replaced below.
+    if (onlyRoute !== undefined) continue;
     const copiedDirs = new Set((entriesByApp.get(alias.appFolder) ?? []).filter((e) => e.kind === "directory" && !e.sharedAuraAssets).map((e) => e.name));
     for (const entry of readdirSync(targetDir, { withFileTypes: true })) {
       if (entry.isDirectory() && copiedDirs.has(entry.name)) continue;
@@ -561,6 +567,7 @@ export function buildCatalogRouteAliases({ catalog, routes, reservedRoutes = [],
   for (const file of publicFilesToCopy) copyFileSync(file.source, file.built, constants.COPYFILE_EXCL);
   for (const alias of aliases) {
     const targetDir = path.join(outputApps, alias.slug);
+    if (onlyRoute !== undefined) rmSync(targetDir, { recursive: true, force: true });
     mkdirSync(targetDir, { recursive: true });
     copyFileSync(path.join(outputApps, alias.appFolder, "index.html"), path.join(targetDir, "index.html"));
     // Route-local directories (fonts, ...) are copied too: Cloudflare Pages does not reliably apply the
@@ -882,10 +889,11 @@ export function main() {
     if (!onlyRoute) {
       aliases = buildCatalogRouteAliases({ catalog, routes: publicRoutes, reservedRoutes: reservedAliasRoutes, rootDir: repoRoot, outDir: distDir });
     } else {
-      const aliasCatalog = { ...catalog, games: catalog.games.filter((game) => game?.appFolder === onlyRoute) };
-      aliases = aliasCatalog.games.length === 0
-        ? []
-        : buildCatalogRouteAliases({ catalog: aliasCatalog, routes: routesInScope(onlyRoute), reservedRoutes: reservedAliasRoutes, rootDir: repoRoot, outDir: distDir });
+      // Refreshes this route's aliases in place (alias HTML, route-local directories and their _redirects rules) and
+      // keeps every other route's generated rules, so a single-route build into a full dist exits 0.
+      aliases = catalog.games.some((game) => game?.appFolder === onlyRoute)
+        ? buildCatalogRouteAliases({ catalog, routes: publicRoutes, reservedRoutes: reservedAliasRoutes, rootDir: repoRoot, outDir: distDir, onlyRoute })
+        : [];
     }
     // Copy aliases before the optional CDN pass so both HTML copies and any
     // newly included route-local public files receive identical URL rewriting.
