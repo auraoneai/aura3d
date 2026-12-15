@@ -1,4 +1,4 @@
-import { sampleFrame, measureGates, fixture } from "./fixture.mjs";
+import { sampleFrame, measureKinematics, fixture } from "./fixture.mjs";
 
 // Group left/right silhouettes by connected occupied columns, keeping the two
 // largest components so single flecks don't move a whole facial landmark.
@@ -62,15 +62,75 @@ function shutter({width:w,height:h,linear},state) {
     (line[right]-half)/(line[right]-line[right+1]);
 }
 
+// Select the exact nearest rank from sorted frame chunks without retaining
+// full-size XYZ planes or allocating a second sequence-sized joined array.
+export function normalP95(chunks) {
+  const n = chunks.reduce((total,chunk)=>total+chunk.length,0);
+  if (!n) throw new Error("missing B06 normal observations");
+  let rank = Math.ceil(95*n/100);
+  const bounds = chunks.map(chunk=>({chunk,lo:0,hi:chunk.length}));
+  for (;;) {
+    const largest=bounds.reduce((a,b)=>a.hi-a.lo>b.hi-b.lo?a:b);
+    const pivot=largest.chunk[Math.floor((largest.lo+largest.hi)/2)];
+    let below=0,equal=0;
+    for(const span of bounds) {
+      const {chunk,lo,hi}=span;
+      let a=lo,b=hi;
+      while(a<b) {
+        const m=(a+b)>>>1;
+        if (chunk[m]<pivot) a=m+1; else b=m;
+      }
+      span.first=a;
+      b=hi;
+      while(a<b) {
+        const m=(a+b)>>>1;
+        if (chunk[m]<=pivot) a=m+1; else b=m;
+      }
+      span.last=a;
+      below+=span.first-lo;
+      equal+=span.last-span.first;
+    }
+    if (rank<=below) for (const span of bounds) span.hi=span.first;
+    else if (rank>below+equal) {
+      rank-=below+equal;
+      for (const span of bounds) span.lo=span.last;
+    } else return pivot;
+  }
+}
+
+function normalAngles(sample, reference, shared) {
+  if (sample.normals.buffer===reference.normals.buffer)
+    throw new Error("B06 sample and reference must not share a normal plane");
+  const a=sample.normals,b=reference.normals;
+  const angles=new Float64Array(shared.length);
+  for (let i=0; i<shared.length; i++) {
+    const k=3*shared[i];
+    const na=Math.hypot(a[k],a[k+1],a[k+2]),nb=Math.hypot(b[k],b[k+1],b[k+2]);
+    // RGBA16F component rounding permits a length error below 0.001.
+    if (!(Math.abs(na-1)<0.001 && Math.abs(nb-1)<0.001))
+      throw new Error("B06 requires finite unit XYZ surface normals");
+    const dot=(a[k]*b[k]+a[k+1]*b[k+1]+a[k+2]*b[k+2])/(na*nb);
+    angles[i]=Math.acos(Math.min(1,Math.max(-1,dot)))*180/Math.PI;
+  }
+  return angles.sort();
+}
+
 export function createGateReader(seq) {
-  const landmarks=[],referenceLandmarks=[],normals=[],referenceNormals=[],plantedIntervals=[];
+  const landmarks=[],referenceLandmarks=[],normalFrames=[],plantedIntervals=[];
   let next=0, feet=[],blurWidthPx;
   return {
     push({frame,record,sample,reference}) {
       const {width:w,height:h,ids}=sample;
       if (frame!==next++ || reference.width!==w || reference.height!==h ||
           !(record.isolation?.shadowPixels>0)) throw new Error("missing B06 frame or shadow pair");
+      if (seq.reference) {
+        const actual=record.normals, expected=seq.reference.frames?.[frame]?.normals;
+        if (!actual?.path || !expected?.path || actual.path===expected.path ||
+            ![actual,expected].every(entry=>/^[0-9a-f]{64}$/.test(entry.sha256)))
+          throw new Error("B06 needs separate digest-bound captured and reference normal files");
+      }
       for (const raw of [sample,reference]) {
+        if (!(raw.ids instanceof Uint32Array) || raw.ids.length!==w*h) throw new Error("invalid B06 ID plane");
         if (!(raw.normals instanceof Float32Array) || raw.normals.length!==w*h*3)
           throw new Error("B06 requires independent sample and reference XYZ normal planes");
       }
@@ -84,14 +144,7 @@ export function createGateReader(seq) {
         if (a===b && a>=1 && a<=5) shared.push(p);
       }
       if (!shared.length) throw new Error("missing B06 normal observations");
-      // Uniformly stratify the common surface across the frame, with at most
-      // 256 vector pairs per frame. No previous full-frame images are retained.
-      const count=Math.min(256,shared.length);
-      for (let i=0;i<count;i++) {
-        const k=3*shared[Math.floor((i+.5)*shared.length/count)];
-        normals.push(Array.from(sample.normals.subarray(k,k+3)));
-        referenceNormals.push(Array.from(reference.normals.subarray(k,k+3)));
-      }
+      normalFrames.push(normalAngles(sample, reference, shared));
       for (const id of [1,2]) {
         const a=components(actual[id],w), b=components(expected[id],w);
         if (!b.length || a.length!==b.length) throw new Error("missing B06 landmark");
@@ -116,7 +169,8 @@ export function createGateReader(seq) {
     },
     finish() {
       if (next!==240) throw new Error("incomplete B06 sequence");
-      return measureGates({landmarks,referenceLandmarks,normals,referenceNormals,plantedIntervals,blurWidthPx});
+      return {...measureKinematics({landmarks,referenceLandmarks,plantedIntervals,blurWidthPx}),
+        normalP95Deg:normalP95(normalFrames)};
     }
   };
 }

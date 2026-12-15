@@ -85,12 +85,18 @@ export function buildScene(options={}) {
     light:[-2,3,2],ambient:0.18,intensity:1,background:"#454545",extent:1.4,depth:10 };
 }
 
-export function measureGates(o) {
+export function measureKinematics(o) {
   const landmarkErrorPx = Math.max(...compare(o.landmarks,o.referenceLandmarks,"landmark",(a,b)=>distance(a,b,2)));
   const footSlideCm = Math.max(...list(o.plantedIntervals,"foot").map(interval=>{
     if(list(interval,"pose").length<2)throw new Error("missing planted motion");
     return Math.max(...interval.map(point=>distance(point,interval[0],3)*100));
   }));
+  const blurErrorFrom10Px=Math.abs(number(o.blurWidthPx,"blur width")-10);
+  return { landmarkErrorPx,footSlideCm,blurErrorFrom10Px };
+}
+
+export function measureGates(o) {
+  const {landmarkErrorPx,footSlideCm,blurErrorFrom10Px}=measureKinematics(o);
   const angles=compare(o.normals,o.referenceNormals,"normal",(a,b)=>{
     distance(a,b,3);
     const mag=Math.hypot(...a)*Math.hypot(...b);
@@ -99,7 +105,6 @@ export function measureGates(o) {
     return Math.acos(Math.max(-1,Math.min(1,dot)))*180/Math.PI;
   }).sort((a,b)=>a-b);
   const normalP95Deg=angles[Math.ceil(0.95*angles.length)-1];
-  const blurErrorFrom10Px=Math.abs(number(o.blurWidthPx,"blur width")-10);
   return { landmarkErrorPx,footSlideCm,normalP95Deg,blurErrorFrom10Px };
 }
 

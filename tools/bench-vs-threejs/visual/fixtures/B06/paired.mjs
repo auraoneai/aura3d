@@ -1,3 +1,4 @@
+import { comparatorNormals } from "./normalCapture.mjs";
 // Shared motion fixtures use the isolated harness's injected renderer namespaces.
 // No arm loads another arm or receives reference pixels through this module.
 export function pcg32(seed = 1414) {
@@ -197,7 +198,9 @@ async function auraScene(scene, options, definitions, first) {
           }
         }
         if (scene.burst) app.nodes.require("burst").setPosition(...state.source).setIntensity(state.light);
-        options.requestTargets?.(app, state, scene.objectIds);
+        if (options.captureMasks === true && options.b06ShadowPass === "lit" && scene.actors) {
+          options.requestTargets?.(app, state, scene.objectIds, {includeNormals:true});
+        } else options.requestTargets?.(app, state, scene.objectIds);
         app.step(scene.actors && state.index === 0 ? 0 : 1 / 60);
       },
       context: { app, unsupportedMasks: scene.unsupportedMasks },
@@ -214,7 +217,9 @@ async function comparatorScene(scene, options, definitions, first) {
   const world = new T.Scene(), geometries = new Set(), materials = new Set(), textures = new Set(), mixers = [];
   const camera = new T.PerspectiveCamera(first.camera.fov, first.width/first.height, first.camera.near, first.camera.far);
   const sun = new T.DirectionalLight("#fff5eb", scene.intensity);
+  let normals;
   const dispose = () => {
+    normals?.dispose();
     for (const { mixer, actor } of mixers) { mixer.stopAllAction(); mixer.uncacheRoot(actor); }
     sun.shadow.dispose();
     for (const resource of [...geometries, ...textures, ...materials]) resource.dispose();
@@ -318,6 +323,10 @@ async function comparatorScene(scene, options, definitions, first) {
         renderer.render(world, camera);
       },
       context: { renderer, scene: world, camera, unsupportedMasks: scene.unsupportedMasks },
+      readNormals(width,height) {
+        normals ??= comparatorNormals(T,renderer,world,camera);
+        return normals.read(width,height);
+      },
       diagnostics: () => renderer.info,
       dispose() { for (const mesh of meshes.values()) mesh.dispose(); dispose(); }
     };
@@ -373,7 +382,15 @@ export function loaders(buildScene) {
           if (typeof shield?.visible !== "boolean") throw new Error("Missing B08 edge visibility");
           pass.revealEdge = !shield.visible;
         }
-        return options.captureAttachments({ ...renderer.context, ...pass, canvas: options.canvas, frame: current });
+        const frame = current;
+        const result = options.captureAttachments({ ...renderer.context, ...pass, canvas: options.canvas, frame });
+        if (pass.b06ShadowPass === "lit" && arm === "three") {
+          return Promise.resolve(result).then(record => {
+            if (disposed || current !== frame) throw new Error("Stale B06 comparator normal request");
+            return { ...record, normals: renderer.readNormals(frame.width, frame.height) };
+          });
+        }
+        return result;
       },
       ...(options.measureObservations ? { observations() {
         if (disposed || !current || !renderer) throw new Error("native measurements required");

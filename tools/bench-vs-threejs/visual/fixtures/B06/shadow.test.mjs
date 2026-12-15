@@ -47,7 +47,10 @@ test("B06 only submits the receiver ID in explicit paired replays and starts at 
     const runner=await loadAura({ canvas:{},aura,captureMasks:true,b06ShadowPass:pass,
       readAsset:path=>readFileSync(new URL("../../../../../"+path,import.meta.url)),
       captureAttachments:context=>context.b06ShadowPass,
-      requestTargets(_,frame,ids){assert.equal(ids.get("floor"),pass?6:0);} });
+      requestTargets(_,frame,ids,options){
+        assert.equal(ids.get("floor"),pass?6:0);
+        assert.deepEqual(options,pass==="lit"?{includeNormals:true}:undefined);
+      } });
     try {
       assert.deepEqual(runner.context().unsupportedMasks,pass?[]:["shadow"]);
       assert.deepEqual(actors.map(a=>a.castShadow),[pass!=="no-casters",pass!=="no-casters"]);
