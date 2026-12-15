@@ -280,6 +280,7 @@ export { clips, materials } from "@aura3d/assets/runtime";
 
 export { probes, lighting } from "../agent-api/coreExports.js";
 
-export { defineStage, type MountedStage, type StageObject, type StageOptions } from "./defineStage.js";
+export { defineModelViewer } from "./defineModelViewer.js";
+export { defineStage } from "./defineStage.js";
 
-export { rippleMaterial, skyDomeMaterial, type RippleOptions, type SkyDomeOptions } from "../agent-api/materials/reflectionSky.js";
+export { rippleMaterial, skyDomeMaterial } from "../agent-api/materials/reflectionSky.js";

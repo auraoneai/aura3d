@@ -119,3 +119,6 @@ export type { MaterialBindings } from "@aura3d/assets/browser";
 export type { AuraMatcapMaterialOptions, AuraDepthPreviewMaterialOptions, AuraDistanceMaterialOptions, AuraShadowMaterialOptions } from "../agent-api/index.js";
 export type { AuraCausticsMaterialOptions, AuraLightBeamMaterialOptions, AuraStrataMaterialOptions, AuraStrataSlopeOptions } from "../agent-api/nodes/material.visual.js";
 export type { AuraClassicMaterialOptions, AuraClassicTexCoords, AuraClassicTexture, AuraClassicToonOptions, AuraLambertMaterialOptions, AuraPhongMaterialOptions, AuraShaderHook, AuraShaderHookChunk, AuraShaderHookSource, AuraShaderHookStages } from "../agent-api/nodes/material.classic.js";
+export type { ModelViewerOptions, MountedModelViewer } from "./defineModelViewer.js";
+export type { MountedStage, StageObject, StageOptions } from "./defineStage.js";
+export type { RippleOptions, SkyDomeOptions } from "../agent-api/materials/reflectionSky.js";
