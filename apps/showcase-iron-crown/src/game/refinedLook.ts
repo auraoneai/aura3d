@@ -15,6 +15,10 @@
  * rim), a lower environment fill and a stronger vignette so the set sits darker than the pair, a neutral high-threshold
  * bloom (the look's own bloom glowed at threshold 0.7 in the venue accent, gold or orange, over the whole frame) and no
  * light cones through the fight plane. Bounds pinned in tests/unit/iron-crown/neutral-grade.test.ts.
+ *
+ * 6.0 uplift: inside those bounds, every refined venue takes the strongest grade (contrast 1.28-1.32, saturation
+ * 1.14-1.16), the strongest neutral bloom (0.2-0.22 at threshold 1.4) and a deeper vignette; the Crown's obsidian deck is
+ * polished under a full clearcoat and mirrored at 0.7 SSR.
  */
 import type { AuraColor, AuraHdriId, AuraLookOverrides, AuraSceneNode } from "@aura3d/engine";
 import { FIGHT_LANE_SHADOW_FIT, NEUTRAL_BLOOM_TINT } from "./look";
@@ -71,7 +75,7 @@ export const REFINED_LOOKS: Readonly<Partial<Record<StageId, RefinedVenueLook>>>
       environmentRotationDeg: 330,
       sun: { elevationDeg: 34, azimuthDeg: -62 },
       key: { color: "#fff6ee", intensity: 7.5, shadow: { filter: "pcf", mapSize: 2048, softness: 1.6, fit: FIGHT_LANE_SHADOW_FIT } },
-      grade: { contrast: 1.24, saturation: 1.12, temperature: 0, tint: 0 }
+      grade: { contrast: 1.3, saturation: 1.16, temperature: 0, tint: 0 }
     },
     rim: { color: "#e2ecff", intensity: 16 },
     ringKey: { color: "#f7f3ee", intensity: 9 },
@@ -79,8 +83,8 @@ export const REFINED_LOOKS: Readonly<Partial<Record<StageId, RefinedVenueLook>>>
     spawnDisc: "#9b8f80",
     contact: { intensity: 1, length: 0.45 },
     cones: false,
-    vignette: 0.28,
-    bloom: { intensity: 0.12, threshold: 1.5 }
+    vignette: 0.32,
+    bloom: { intensity: 0.2, threshold: 1.4 }
   },
   "crown-arena": {
     lookId: "arena-fight",
@@ -100,7 +104,7 @@ export const REFINED_LOOKS: Readonly<Partial<Record<StageId, RefinedVenueLook>>>
       },
       environmentIntensity: 0.34,
       key: { color: "#f3f5fa", intensity: 2.4, shadow: { filter: "pcf", mapSize: 2048, softness: 1.5, fit: FIGHT_LANE_SHADOW_FIT } },
-      grade: { contrast: 1.26, saturation: 1.06, temperature: -0.06, tint: 0 }
+      grade: { contrast: 1.32, saturation: 1.14, temperature: -0.06, tint: 0 }
     },
     rim: { color: "#dce9ff", intensity: 18 },
     ringKey: { color: "#f6f1ea", intensity: 6 },
@@ -108,10 +112,13 @@ export const REFINED_LOOKS: Readonly<Partial<Record<StageId, RefinedVenueLook>>>
     // The two key cones ended at the fighters' shoulders (z -0.15): forge haze over the pair. The warmth stays in the
     // braziers, the gold practicals and the warm_bar fill.
     cones: false,
-    vignette: 0.3,
-    bloom: { intensity: 0.14, threshold: 1.45 },
+    // 6.0: a deeper vignette, the strongest neutral bloom the owner's bounds allow (0.22 at threshold 1.4: only the
+    // braziers, the gold inlay and the special-move bursts glow) and a real polished-obsidian mirror (was 0.16; the deck is now roughness 0.12 under a full clearcoat) so the fighters
+    // and the brazier flames reflect in the floor.
+    vignette: 0.4,
+    bloom: { intensity: 0.22, threshold: 1.4 },
     followSpot: { color: "#f6f6f4", intensity: 30 },
-    mirror: 0.16,
+    mirror: 0.7,
     spawnDisc: "#4a434f",
     contact: { intensity: 1, length: 0.45 }
   },
@@ -132,7 +139,7 @@ export const REFINED_LOOKS: Readonly<Partial<Record<StageId, RefinedVenueLook>>>
       environmentRotationDeg: 200,
       sun: { elevationDeg: 26, azimuthDeg: -64 },
       key: { color: "#fff1e2", intensity: 4, shadow: { filter: "pcf", mapSize: 2048, softness: 2.0, fit: FIGHT_LANE_SHADOW_FIT } },
-      grade: { contrast: 1.24, saturation: 1.12, temperature: 0.02, tint: 0 }
+      grade: { contrast: 1.3, saturation: 1.16, temperature: 0.02, tint: 0 }
     },
     rim: { color: "#e2ecff", intensity: 16 },
     ringKey: { color: "#f7f2ec", intensity: 8 },
@@ -140,8 +147,8 @@ export const REFINED_LOOKS: Readonly<Partial<Record<StageId, RefinedVenueLook>>>
     spawnDisc: "#a8977e",
     contact: { intensity: 1, length: 0.45 },
     cones: false,
-    vignette: 0.28,
-    bloom: { intensity: 0.12, threshold: 1.5 }
+    vignette: 0.32,
+    bloom: { intensity: 0.2, threshold: 1.4 }
   },
   "himalayan-monastery": {
     lookId: "alpine-snow",
@@ -160,7 +167,7 @@ export const REFINED_LOOKS: Readonly<Partial<Record<StageId, RefinedVenueLook>>>
       environmentRotationDeg: 300,
       sun: { elevationDeg: 28, azimuthDeg: 58 },
       key: { color: "#fff3e6", intensity: 4, shadow: { filter: "pcf", mapSize: 2048, softness: 1.8, fit: FIGHT_LANE_SHADOW_FIT } },
-      grade: { contrast: 1.22, saturation: 1.1, temperature: -0.04, tint: 0 }
+      grade: { contrast: 1.28, saturation: 1.14, temperature: -0.04, tint: 0 }
     },
     rim: { color: "#e2ecff", intensity: 15 },
     ringKey: { color: "#f7f3ee", intensity: 8 },
@@ -168,8 +175,8 @@ export const REFINED_LOOKS: Readonly<Partial<Record<StageId, RefinedVenueLook>>>
     spawnDisc: "#9ba1a8",
     contact: { intensity: 1, length: 0.45 },
     cones: false,
-    vignette: 0.28,
-    bloom: { intensity: 0.12, threshold: 1.5 },
+    vignette: 0.32,
+    bloom: { intensity: 0.2, threshold: 1.4 },
     // Fewer, dimmer flakes: the bright 360-flake volume read as white noise over the fighters.
     weather: { type: "snow", particles: 240, streakLimit: 30, color: "#dde4ee", intensity: 0.4 },
     prayerFlags: true
