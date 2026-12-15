@@ -1429,7 +1429,7 @@ export class ForwardPass extends BaseRenderPass {
           || item.geometry.topology !== "triangles" || item.geometryMatrix || item.instanceTransforms
           || item.instanceAttributes?.length || item.instanceColors || (item.instanceCount !== undefined && item.instanceCount !== 1)
           || item.skinning || item.morphTargets?.length || item.morphWeights?.length || item.geometry.morphTargets?.length
-          || item.inheritedClipping?.length || item.bundleGroup || item.globalClipping || item.materialClipping || item.cameraFade !== undefined || item.lodFade !== undefined
+          || item.inheritedClipping?.length || item.globalClipping || item.materialClipping || item.cameraFade !== undefined || item.lodFade !== undefined
           || material.requiredAttributes.includes("a_color") || material.getParameter("u_pointMap") !== undefined
           || material.getParameter("u_spriteMode") === 1 || (material.getParameter("u_alphaCutoff") ?? 0) !== 0
           || weightedTransparencyIneligibility(material.renderState, { renderOrder: item.renderOrder, depthConvention: "standard" })

@@ -221,7 +221,7 @@ export function coalesceStaticPrimitiveRenderItems(
       item.drawRange !== undefined ||
       item.geometryMatrix !== undefined ||
       item.frustumCulled === false ||
-      item.onBeforeShadow !== undefined || item.onAfterShadow !== undefined ||
+      item.onAfterRender !== undefined || item.onBeforeShadow !== undefined || item.onAfterShadow !== undefined ||
       item.inheritedClipping !== undefined ||
       item.globalClipping !== undefined ||
       item.materialClipping !== undefined ||

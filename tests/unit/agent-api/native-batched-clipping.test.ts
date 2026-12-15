@@ -372,7 +372,7 @@ describe("batched material clipping", () => {
         expect(draw.uniforms?.get("u_a3dClipGroupCount")).toBe(2);
         expect(Array.from((draw.uniforms!.get("u_a3dClipPlanes") as Float32Array).slice(0, 8)))
           .toEqual([0, 1, 0, -0.5, 1, 0, 0, -0.25]);
-        expect(Array.from(draw.uniforms!.get("u_a3dClipGroups") as Float32Array)).toEqual([0, 1, 0, 0, 1, 1, 0, 1]);
+        expect(Array.from(draw.uniforms!.get("u_a3dClipGroups") as Float32Array)).toEqual([0, 1, 0, 0, 1, 1, 0, 1, ...new Array(24).fill(0)]);
       }
     } finally {
       f.compiled.dispose(); f.registry.dispose(); f.batch.dispose(); local.dispose(); global.dispose(); device.dispose();

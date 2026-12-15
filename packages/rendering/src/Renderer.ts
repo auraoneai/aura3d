@@ -7629,7 +7629,7 @@ function assertNativeDofItems(items: readonly RenderItem[], flags: QrFlags): voi
   for (const item of items) {
     if ((item.geometry.topology !== "triangles" && item.geometry.topology !== "lines") || item.skinning || item.morphTargets || item.morphWeights || item.instanceTransforms
       || item.instanceCount !== undefined || item.instanceColors || item.instanceAttributes || item.instanceEmissive
-      || item.environmentCube || item.cubeCameraEnvMap || item.inheritedClipping?.length || item.bundleGroup || item.globalClipping || item.materialClipping
+      || item.environmentCube || item.cubeCameraEnvMap || item.inheritedClipping?.length || item.globalClipping || item.materialClipping
       || item.lodFade !== undefined || item.cameraFade !== undefined || item.userData || hasCombinedDrawIntent(item)) {
       throw new RenderDeviceError("Native depth of field requires opaque unlit triangles or lines without deformation or instancing", "NATIVE_DOF_SCENE_UNSUPPORTED", { label: item.label });
     }
