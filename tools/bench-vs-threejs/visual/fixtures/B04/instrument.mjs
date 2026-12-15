@@ -1,11 +1,13 @@
+import { observeGPU } from "./gpu-probes.mjs";
 import { observe } from "./gl-probes.mjs";
 import { controlSun } from "./csm-control.mjs";
 
 // Both timed and visual runs use the same two physical sun maps. Only
-// visual sessions attach GL replays. A timing job never installs the taps.
+// visual sessions attach native replays. A timing job never installs the taps.
 export async function instrument(loader, options, load, sampleFrame, controls) {
   const aura = loader === "loadAura";
-  const native = options.captureMasks && options.backend === "webgl2" &&
+  const gpu = aura && options.backend === "webgpu";
+  const native = options.captureMasks && (options.backend === "webgl2" || gpu) &&
     !options.readCascadeVisibility && typeof options.canvas?.getContext === "function";
   const control = !aura && options.CSM;
   if (!native && !control && !(aura && options.backend)) return load(loader,options);
@@ -20,7 +22,7 @@ export async function instrument(loader, options, load, sampleFrame, controls) {
     } };
   }
   let handle, sun, scene;
-  const observer = native ? observe(options.canvas,aura) : null;
+  const observer = native ? (gpu ? observeGPU(options.canvas) : observe(options.canvas,aura)) : null;
   const dispose = () => {
     try { sun?.dispose(); }
     finally { try { handle?.dispose(); } finally { observer?.dispose(); } }
@@ -36,6 +38,7 @@ export async function instrument(loader, options, load, sampleFrame, controls) {
       };
     }
     handle = await load(loader,input);
+    observer?.mounted?.();
     if (control) sun = controlSun(handle.context(),options);
     return {
       ...handle,
