@@ -9,7 +9,7 @@ import { Texture, type TextureCubeFace } from "../Texture.js";
 import type { EnvironmentProbe } from "../contracts/environment.js";
 import { sampleRoomEnvironment } from "./RoomEnvironmentScene.js";
 import { evaluateSH9Irradiance, projectCubeToSH9, projectNeutralBakeSH9 } from "./SphericalHarmonics.js";
-import { CUBE_FACE_BASIS, faceUvToDir, prefilterCubeGGX, sampleCube, type PrefilterCubeSource, type PrefilterResult } from "./workers/cpuPrefilter.js";
+import { CUBE_FACE_BASIS, faceUvToDir, prefilterCubeGGX, nearestCubeTexel, type PrefilterCubeSource, type PrefilterResult } from "./workers/cpuPrefilter.js";
 
 export const CUBE_FACE_ORDER = ["px", "nx", "py", "ny", "pz", "nz"] as const;
 
@@ -527,25 +527,38 @@ export function probeToEquirectTexture(
   const level0 = probe.specularCube.cubeFaces.map((face) => {
     const mip = face.mipLevels[0];
     if (!mip) throw new Error("probe specular cube has no mip-0 data");
-    if (mip.data instanceof Uint16Array) {
-      const out = new Float32Array(mip.data.length);
-      for (let i = 0; i < mip.data.length; i += 1) out[i] = halfToFloat(mip.data[i]!);
-      return out;
-    }
-    return new Float32Array(mip.data);
+    return mip.data;
   });
-  const source = { faceSize, faces: level0 };
+  // Only the projected RGB texels contribute. Decoding all six RGBA faces
+  // first would allocate 3x the output size and visit many unused texels.
+  const texel = { face: 0, offset: 0 };
+  const cosPhi = new Float64Array(width);
+  const sinPhi = new Float64Array(width);
+  for (let col = 0; col < width; col += 1) {
+    const phi = ((col + 0.5) / width) * 2 * Math.PI - Math.PI;
+    cosPhi[col] = -Math.cos(phi);
+    sinPhi[col] = Math.sin(phi);
+  }
   let equirect: Float32Array = new Float32Array(width * height * 4);
   for (let row = 0; row < height; row += 1) {
     const theta = ((row + 0.5) / height) * Math.PI;
     const sinT = Math.sin(theta);
     const cosT = Math.cos(theta);
     for (let col = 0; col < width; col += 1) {
-      const phi = ((col + 0.5) / width) * 2 * Math.PI - Math.PI;
-      const dir: readonly [number, number, number] = [-Math.cos(phi) * sinT, cosT, Math.sin(phi) * sinT];
-      const [r, g, b] = sampleCube(source, dir);
+      nearestCubeTexel(faceSize, cosPhi[col]! * sinT, cosT, sinPhi[col]! * sinT, texel);
+      const data = level0[texel.face]!;
+      const offset = texel.offset;
       const i = (row * width + col) * 4;
-      equirect[i] = r; equirect[i + 1] = g; equirect[i + 2] = b; equirect[i + 3] = 1;
+      if (data instanceof Uint16Array) {
+        equirect[i] = halfToFloat(data[offset]!);
+        equirect[i + 1] = halfToFloat(data[offset + 1]!);
+        equirect[i + 2] = halfToFloat(data[offset + 2]!);
+      } else {
+        equirect[i] = data[offset]!;
+        equirect[i + 1] = data[offset + 1]!;
+        equirect[i + 2] = data[offset + 2]!;
+      }
+      equirect[i + 3] = 1;
     }
   }
   const mipLevels: { width: number; height: number; data: Uint16Array }[] = [

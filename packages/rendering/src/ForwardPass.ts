@@ -1468,7 +1468,10 @@ export class ForwardPass extends BaseRenderPass {
   private packedLightsMemo: PackedLightUniforms | undefined;
   private passHasPhotometricLight: boolean | undefined;
   private photometricPassVerified = false;
-  private passReplayMemo: ReplayProofMemo = createReplayProofMemo();
+  private replayMemo?: ReplayProofMemo;
+  private get passReplayMemo(): ReplayProofMemo {
+    return this.replayMemo ??= createReplayProofMemo();
+  }
   private allDrawsSoFarCallbackFree = false;
   private passLightsStable = false;
 
@@ -1723,10 +1726,9 @@ export class ForwardPass extends BaseRenderPass {
     this.passHasPhotometricLight = undefined;
     this.photometricCache = undefined;
     this.photometricPassVerified = false;
-    this.passReplayMemo = createReplayProofMemo();
-    const passFlags = rendererQrFlags(context.device);
-    this.allDrawsSoFarCallbackFree = forwardDrawProvidersSafe(passFlags);
-    this.passLightsStable = forwardPassLightsProvidersSafe(passFlags, this.allDrawsSoFarCallbackFree) && this.plainPassLightSources(this.passReplayMemo);
+    this.replayMemo = undefined;
+    this.allDrawsSoFarCallbackFree = false;
+    this.passLightsStable = false;
     if (!preflight) this.skinningPaletteUploads.beginFrame();
     this.frameWidth = context.width;
     this.frameHeight = context.height;
@@ -1788,6 +1790,14 @@ export class ForwardPass extends BaseRenderPass {
         throw new RenderDeviceError("Per-member materialClippingFor is unavailable for batched instances", "BATCH_MATERIAL_CLIPPING_CALLBACK_UNSUPPORTED", {});
       }
       const ordered = sortForwardRenderItems(logicalItems.filter(hasDrawableInstances), this.options.sortCameraPosition ?? this.options.cameraPosition, this.options.sorting);
+      // A single logical draw cannot reuse another draw's light pack.
+      // Keep the uncached path in that case, including shader preflight.
+      // Decide after expanding batch carriers and filtering empty instances.
+      if (ordered.length > 1) {
+        const passFlags = rendererQrFlags(context.device);
+        this.allDrawsSoFarCallbackFree = forwardDrawProvidersSafe(passFlags);
+        this.passLightsStable = forwardPassLightsProvidersSafe(passFlags, this.allDrawsSoFarCallbackFree) && this.plainPassLightSources(this.passReplayMemo);
+      }
       if (preflight) {
         for (const item of ordered) this.drawItemBody(context.device, item, undefined, undefined, true);
         return;

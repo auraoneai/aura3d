@@ -175,32 +175,39 @@ function sampleCubeBilinear(level: CubePyramidLevel, dir: readonly [number, numb
   return out;
 }
 
-/** Nearest-texel cube sample (FIS evaluates the source kernel pointwise). */
-export function sampleCube(source: PrefilterCubeSource, dir: readonly [number, number, number]): [number, number, number] {
-  const ax = Math.abs(dir[0]);
-  const ay = Math.abs(dir[1]);
-  const az = Math.abs(dir[2]);
+/** Resolve one nearest cube texel into caller-owned scratch, preserving face tie order. */
+export function nearestCubeTexel(size: number, dx: number, dy: number, dz: number, out: { face: number; offset: number }): void {
+  const ax = Math.abs(dx);
+  const ay = Math.abs(dy);
+  const az = Math.abs(dz);
   let face = 0;
   let u = 0;
   let v = 0;
   if (ax >= ay && ax >= az) {
-    face = dir[0] > 0 ? 0 : 1;
-    u = dir[0] > 0 ? -dir[2] / ax : dir[2] / ax;
-    v = -dir[1] / ax;
+    face = dx > 0 ? 0 : 1;
+    u = dx > 0 ? -dz / ax : dz / ax;
+    v = -dy / ax;
   } else if (ay >= ax && ay >= az) {
-    face = dir[1] > 0 ? 2 : 3;
-    u = dir[0] / ay;
-    v = dir[1] > 0 ? dir[2] / ay : -dir[2] / ay;
+    face = dy > 0 ? 2 : 3;
+    u = dx / ay;
+    v = dy > 0 ? dz / ay : -dz / ay;
   } else {
-    face = dir[2] > 0 ? 4 : 5;
-    u = dir[2] > 0 ? dir[0] / az : -dir[0] / az;
-    v = -dir[1] / az;
+    face = dz > 0 ? 4 : 5;
+    u = dz > 0 ? dx / az : -dx / az;
+    v = -dy / az;
   }
-  const size = source.faceSize;
   const x = Math.min(size - 1, Math.max(0, Math.floor((u * 0.5 + 0.5) * size)));
   const y = Math.min(size - 1, Math.max(0, Math.floor((v * 0.5 + 0.5) * size)));
-  const i = (y * size + x) * 4;
-  const data = source.faces[face]!;
+  out.face = face;
+  out.offset = (y * size + x) * 4;
+}
+
+/** Nearest-texel cube sample (FIS evaluates the source kernel pointwise). */
+export function sampleCube(source: PrefilterCubeSource, dir: readonly [number, number, number]): [number, number, number] {
+  const texel = { face: 0, offset: 0 };
+  nearestCubeTexel(source.faceSize, dir[0], dir[1], dir[2], texel);
+  const data = source.faces[texel.face]!;
+  const i = texel.offset;
   return [data[i]!, data[i + 1]!, data[i + 2]!];
 }
 
