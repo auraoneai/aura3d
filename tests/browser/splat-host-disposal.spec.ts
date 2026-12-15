@@ -11,6 +11,8 @@ interface Hooks {
 }
 
 for (const [route, key] of [
+  ["showcase-polarity-orbs", "__AURA_POLARITY_ORBS__"],
+  ["showcase-heatsink-port", "__AURA_HEATSINK__"],
   ["showcase-splat-rush-port", "__AURA_SPLAT_RUSH__"],
   ["showcase-splat-turf", "__AURA_SPLAT_TURF__"]
 ] as const) {
@@ -32,9 +34,9 @@ for (const [route, key] of [
       document.dispatchEvent(new Event("visibilitychange"));
       window.dispatchEvent(new Event("resize"));
       await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
-      return { ready: hooks.ready(), nodes: hooks.nodeCount() };
+      return { ready: hooks.ready(), nodes: hooks.nodeCount(), error: document.documentElement.getAttribute("data-aura3d-error") };
     }, key);
     expect(errors).toEqual([]);
-    expect(result).toEqual({ ready: false, nodes: 0 });
+    expect(result).toEqual({ ready: false, nodes: 0, error: null });
   });
 }

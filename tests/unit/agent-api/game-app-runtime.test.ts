@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   createAuraApp,
   createGameApp,
@@ -207,6 +207,34 @@ describe("createGameApp", () => {
         value: originalCancelFrame
       });
     }
+  });
+
+  it.each(["dispose", "disposeAsync"] as const)("stops the game loop when the host calls app.%s", async (method) => {
+    const target = new CountingEventTarget();
+    let scheduled: ((time: number) => void) | undefined;
+    const requestFrame = vi.fn((callback: (time: number) => void) => {
+      scheduled = callback;
+      return 42;
+    });
+    const cancelFrame = vi.fn();
+    const runtime = createGameApp(null, {
+      scene: runtimeScene(),
+      input: { actions: { jump: ["Space"] }, target, autoListen: true },
+      loop: { requestFrame, cancelFrame }
+    });
+    const dispose = vi.spyOn(runtime.app, "dispose");
+    expect(target.listenerCount("keydown")).toBe(1);
+    expect(scheduled).toBeTypeOf("function");
+    runtime.app.pause();
+    await runtime.app[method]();
+
+    expect(runtime.disposed).toBe(true);
+    expect(target.listenerCount("keydown")).toBe(0);
+    expect(cancelFrame).toHaveBeenCalledWith(42);
+    expect(() => scheduled?.(100)).not.toThrow();
+    expect(requestFrame).toHaveBeenCalledTimes(1);
+    expect(runtime.dispose().disposeCount).toBe(1);
+    expect(dispose).toHaveBeenCalledTimes(1);
   });
 
   it("supports offFrame and idempotent dispose without advancing removed callbacks", () => {

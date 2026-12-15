@@ -41,6 +41,8 @@ test.describe.serial("root animation receipts: layers, root motion, retargeting,
   const errors: string[] = [];
 
   test.beforeAll(async ({ browser }) => {
+    // Playwright gives suite hooks their own timeout, independent of each test.
+    test.setTimeout(420_000);
     server = await startExampleDevServer();
     const page = await browser.newPage();
     page.on("pageerror", (error) => errors.push(error.message));

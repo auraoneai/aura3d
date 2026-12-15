@@ -2899,7 +2899,7 @@
       },
       "source": {
         "path": "apps/showcase-slingshot-siege/src/main.ts",
-        "sha256": "5fa16b1d4ed1347b0bea4851d59cd48c56248a163e67845f6d3c92ea6ce47086"
+        "sha256": "9ddd28d780c56e8bcd3c6ad086e935a653d64c803d2eab73d145cf9d008c376c"
       },
       "sourceDependencies": [
         {
@@ -3684,7 +3684,7 @@
       },
       "source": {
         "path": "examples/heatsink-port/main.ts",
-        "sha256": "c946808f0f29e446413306812cb01a0476730061385baab870895620a4dd4b9d"
+        "sha256": "bcd0c9befb8d8273cea908160a55cf2a7b1a7587ffda64989edb69d122005bb4"
       },
       "sourceDependencies": [
         {
@@ -3792,7 +3792,7 @@
         },
         {
           "path": "examples/heatsink-port/main.ts",
-          "sha256": "c946808f0f29e446413306812cb01a0476730061385baab870895620a4dd4b9d"
+          "sha256": "bcd0c9befb8d8273cea908160a55cf2a7b1a7587ffda64989edb69d122005bb4"
         },
         {
           "path": "examples/heatsink-port/world.ts",
@@ -6833,7 +6833,7 @@
       },
       "source": {
         "path": "apps/showcase-polarity-orbs/src/main.ts",
-        "sha256": "ca07410bb9a915d7b1ff7acad387892ae6ccf9618d856629d49af5237f384412"
+        "sha256": "c2dc0ba59f775ba73d7a63775c9dbb0133ffc010696b1fbea14df021fac4ae00"
       },
       "sourceDependencies": [
         {

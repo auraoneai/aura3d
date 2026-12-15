@@ -180,7 +180,14 @@ function syncDocumentVisibility(): void {
     gameApp.resume();
   }
 }
-document.addEventListener("visibilitychange", syncDocumentVisibility);
+const routeLifetime = new AbortController();
+const routeListeners = { signal: routeLifetime.signal };
+app.onRenderTermination?.((event) => {
+  if (event.state !== "disposed") return;
+  routeLifetime.abort();
+  window.clearInterval(loadingCreep);
+});
+document.addEventListener("visibilitychange", syncDocumentVisibility, routeListeners);
 if (isDocumentHidden()) syncDocumentVisibility();
 
 // --------------------------------------------------------------- handles --
@@ -946,7 +953,7 @@ stageEl.addEventListener("pointerdown", (ev) => {
   aim.state = "orbiting";
   aim.lastX = ev.clientX; aim.lastY = ev.clientY;
   capturePointer(ev);
-});
+}, routeListeners);
 
 /** Keep pointermove/up on the stage while a drag leaves it (so a release outside still lands here). */
 function capturePointer(ev: PointerEvent): void {
@@ -971,10 +978,10 @@ window.addEventListener("keydown", (ev) => {
   if (ev.code === "Space" && !(ev.target instanceof HTMLButtonElement || ev.target instanceof HTMLInputElement)) ev.preventDefault();
   if (!heldKeys.has(ev.code)) justPressedKeys.add(ev.code);
   heldKeys.add(ev.code);
-});
+}, routeListeners);
 window.addEventListener("keyup", (ev) => {
   heldKeys.delete(ev.code);
-});
+}, routeListeners);
 
 stageEl.addEventListener("pointermove", (ev) => {
   if (ev.pointerId !== aim.pointerId) return;
@@ -993,7 +1000,7 @@ stageEl.addEventListener("pointermove", (ev) => {
     orbitPitch = Math.min(ORBIT_PITCH_MAX, Math.max(ORBIT_PITCH_MIN, orbitPitch + (ev.clientY - aim.lastY) * 0.004));
     aim.lastX = ev.clientX; aim.lastY = ev.clientY;
   }
-});
+}, routeListeners);
 
 function endPointer(ev: PointerEvent): void {
   if (ev.pointerId !== aim.pointerId) return;
@@ -1025,8 +1032,8 @@ function cancelPointer(ev: PointerEvent): void {
   }
   aim.state = "idle";
 }
-stageEl.addEventListener("pointerup", endPointer);
-stageEl.addEventListener("pointercancel", cancelPointer);
+stageEl.addEventListener("pointerup", endPointer, routeListeners);
+stageEl.addEventListener("pointercancel", cancelPointer, routeListeners);
 
 function fireShot(): void {
   const ammo = currentAmmo();
@@ -1970,11 +1977,13 @@ const bootTimeline: { entry: number; rendererReady: number | null; warmDone: num
   // model. Their 1K texture upgrades and program variants are settled here, before the frame loop runs game logic
   // (appReady) and before the loading veil lifts, so no draw is skipped in the first seconds of the first shot.
   const warmed = loading.track(app.ready(), 1, "renderer").then(async () => {
+    if (routeLifetime.signal.aborted) return;
     bootTimeline.rendererReady = Math.round(performance.now());
     warmResult = await warmPrograms(app, { environmentTimeoutMs: 20_000, textureTimeoutMs: 30_000, maxFrames: 24 });
     bootTimeline.warmDone = Math.round(performance.now());
   });
   void warmed.then(() => {
+    if (routeLifetime.signal.aborted) return;
     appReady = true;
     loading.done("ready");
     window.clearInterval(loadingCreep);
@@ -1988,7 +1997,12 @@ const bootTimeline: { entry: number; rendererReady: number | null; warmDone: num
     flushPendingLooks();
     publishEvidence();
     refreshHud();
-  }).catch(() => { window.clearInterval(loadingCreep); loadingVeil?.classList.add("is-gone"); show("Renderer mount failed — WebGL2 is required."); });
+  }).catch(() => {
+    if (routeLifetime.signal.aborted) return;
+    window.clearInterval(loadingCreep);
+    loadingVeil?.classList.add("is-gone");
+    show("Renderer mount failed — WebGL2 is required.");
+  });
 }
 
 // deterministic evidence hooks for capture tooling

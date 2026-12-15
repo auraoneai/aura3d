@@ -76,6 +76,7 @@ const presenter = createHeatsinkPresenter(() => race);
 const hudModel = { current: new HudModel() };
 let app: AuraApp | undefined;
 let runtime: WorldRuntime | undefined;
+let disposed = false;
 let started = config.manual;
 let paused = false;
 let faulted = false;
@@ -161,7 +162,7 @@ let reducedMotion = motionParam === "reduced" ? true : motionParam === "full" ? 
 let lowFps = false;
 /** GU47 IC-08/IC-25: reduced motion drops motion blur and CA; fps < 30 for 3 s drops GTAO, motion blur, god rays, grain and CA */
 function applyPost(): void {
-  if (!app?.post) return;
+  if (disposed || !app?.post) return;
   for (const [name, on] of postToggles(lookRow, { reducedMotion, lowFps })) {
     try { app.post.setEffectEnabled(name, on); } catch { /* effect not mounted on this tier */ }
   }
@@ -231,6 +232,7 @@ addEventListener("blur", () => {
   if (!suppressAutoPause && racing()) setPaused(true, "blur");
 });
 document.addEventListener("visibilitychange", () => {
+  if (disposed) return;
   audio?.setHidden(document.hidden);
   if (document.hidden) {
     stopTick();
@@ -249,6 +251,7 @@ addEventListener("touchstart", () => setTouchMode(true), { passive: true });
 
 let touchBinding: { dispose(): void } | null = null;
 function bindTouch(): void {
+  if (disposed) return;
   touchBinding?.dispose();
   const code = (a: Action): string => BIND[a][0] ?? DEFAULT_BIND[a][0]!;
   touchBinding = bindGameTouchControls({
@@ -284,6 +287,7 @@ function setAutopilot(on: boolean): void {
 }
 
 function begin(): void {
+  if (disposed) return;
   autoplay.reset();
   race = new Race(track);
   presenter.reset();
@@ -451,13 +455,13 @@ function stopTick(): void {
   }
 }
 function scheduleTick(): void {
-  if (rafId === 0 && !document.hidden) {
+  if (!disposed && rafId === 0 && !document.hidden) {
     rafId = requestAnimationFrame(tick);
   }
 }
 function tick(now: number): void {
   rafId = 0;
-  if (document.hidden) return;
+  if (disposed || document.hidden) return;
   /* HP-05: the next frame is scheduled first, so one exception can never stop the loop */
   scheduleTick();
   const dt = Math.min(0.1, (now - last) / 1000);
@@ -664,6 +668,7 @@ async function warmCountdownSweep(): Promise<void> {
     race.countdown = cd;
     render(0);
     await warmPrograms(app, { waitForEnvironment: false, waitForTextures: false, maxFrames: 8 });
+    if (disposed) return;
   }
   /* the strike bursts' flash lights (up to the pool's 4 at once): each extra live light is a new program variant, which
      compiled on the first hit and kill (~20 programs each, a visible hitch). Light 1..4 here, then let them expire. */
@@ -671,6 +676,7 @@ async function warmCountdownSweep(): Promise<void> {
     if (!runtime.warmBurst(kind)) break;
     app.step(0);
     await warmPrograms(app, { waitForEnvironment: false, waitForTextures: false, maxFrames: 4 });
+    if (disposed) return;
   }
   for (let i = 0; i < 3; i++) app.step(0.5);
   race = new Race(track);
@@ -695,7 +701,7 @@ async function settleFirstFrames(maxMs = 4000): Promise<void> {
   const t0 = performance.now();
   let last = t0;
   let smooth = 0;
-  while (smooth < 4 && performance.now() - t0 < maxMs) {
+  while (!disposed && smooth < 4 && performance.now() - t0 < maxMs) {
     render(0);
     const now = await nextFrame();
     smooth = now - last < 120 ? smooth + 1 : 0;
@@ -730,8 +736,23 @@ async function boot(): Promise<void> {
     ...(lab.worker ? { worker: lab.worker } : {}),
     scene: world.scene
   });
+  // The host disposes the app directly, outside the race's animation loop.
+  app.onRenderTermination?.(({ state }) => {
+    if (state !== "disposed") return;
+    disposed = true;
+    ready = false;
+    stopTick();
+    runtime = undefined;
+    removeEventListener("resize", sizeCanvas);
+    touchBinding?.dispose();
+    touchBinding = null;
+    releaseAll();
+    audio?.setHidden(true);
+    hooks.uninstall();
+  });
   loadingProgress.set(0.6);
   await loadingProgress.track(app.ready(), 1);
+  if (disposed) return;
   loadingProgress.set(0.92);
   runtime = world.bind(app);
   applyMotion();
@@ -743,12 +764,15 @@ async function boot(): Promise<void> {
   render(0);
   const warmT0 = performance.now();
   await warmPrograms(app, { environmentTimeoutMs: 20_000, textureTimeoutMs: 30_000, maxFrames: 24 });
+  if (disposed) return;
   bootTimings.warmMenuMs = Math.round(performance.now() - warmT0);
   await warmCountdownSweep();
+  if (disposed) return;
   bootTimings.warmSweepMs = Math.round(performance.now() - warmT0) - bootTimings.warmMenuMs;
   /* QA crops for the E-I steady-state capture (normalised to the canvas; the chase camera holds the drone there) */
   (window as unknown as { __AURA_QA__?: Record<string, unknown> }).__AURA_QA__ = { ...((window as unknown as { __AURA_QA__?: Record<string, unknown> }).__AURA_QA__ ?? {}), crops: [DRONE_CROP, { name: "road", x: 0.3, y: 0.72, w: 0.4, h: 0.26 }, { name: "sky", x: 0, y: 0, w: 1, h: 0.25 }] };
   await settleFirstFrames();
+  if (disposed) return;
   ready = true;
   loadingProgress.done();
   el.loading.classList.add("hidden");
