@@ -98,7 +98,7 @@ registerDiagnosticsSection({
   owner: "prd06",
   flag: "A3D_QR_ANIMATION",
   key: "animation",
-  collect: () => collectPrd06AnimationDiagnostics()
+  collect: (app) => collectPrd06AnimationDiagnostics(app)
 });
 
 // `handle.part` used to register when this file's imports evaluated the actor module. `lanes/prd04.ts`
@@ -132,24 +132,22 @@ function createActorBindMatrixLookup(actor: TypedGLBActor): (bone: string) => Fl
   return (bone: string) => frozen.get(bone) ?? null;
 }
 
-const actorClipInfoDisposers = new Map<string, () => void>();
-const actorAnimationStateDisposers = new Map<string, (() => void)[]>();
+// Actor IDs are local to the mounted app. The loader binds the actor to that
+// app's animation context before these hooks run, including on scene replacement.
+const actorAnimationStateDisposers = new WeakMap<TypedGLBActor, (() => void)[]>();
 
 registerTypedGLBActorExtension({
   id: "prd06.animation",
   owner: "prd06",
   flag: "A3D_QR_ANIMATION",
-  onLoad: (actor, pipeline) => {
-    actorClipInfoDisposers.set(
-      actor.id,
-      registerActorClipInfoSource(actor.id, () => actor.animation.resolvedClipInfos())
-    );
-    actorClipInfoDisposers.set(`${actor.id}:actor`, registerPrd06AnimationActor(actor));
-    actorAnimationStateDisposers.set(actor.id, [
-      registerActorAnimationApplySource(actor.id, () => actor.animation.snapshot().lastApply),
-      registerActorBoneMatrixSource(actor.id, createActorBoneMatrixLookup(actor)),
-      registerActorBindMatrixSource(actor.id, createActorBindMatrixLookup(actor))
-    ]);
+  onLoad: (actor) => {
+    const release: (() => void)[] = [];
+    actorAnimationStateDisposers.set(actor, release);
+    release.push(registerActorClipInfoSource(actor.id, () => actor.animation.resolvedClipInfos(), actor));
+    release.push(registerPrd06AnimationActor(actor, actor));
+    release.push(registerActorAnimationApplySource(actor.id, () => actor.animation.snapshot().lastApply, actor));
+    release.push(registerActorBoneMatrixSource(actor.id, createActorBoneMatrixLookup(actor), actor));
+    release.push(registerActorBindMatrixSource(actor.id, createActorBindMatrixLookup(actor), actor));
     // T2.8 §9.7 — shader warm-up: precompile the skinned/morph programs and
     // withhold those items from collectRenderItems until linked.
     beginPrd06ShaderWarmup(actor, collectTypedGLBActorRenderItems(actor));
@@ -175,13 +173,9 @@ registerTypedGLBActorExtension({
     };
     if (lane) releaseAll(lane);
     else void renderingLaneLoading?.then(() => releaseAll(renderingLane!));
-    for (const key of [actor.id, `${actor.id}:actor`]) {
-      actorClipInfoDisposers.get(key)?.();
-      actorClipInfoDisposers.delete(key);
-    }
-    for (const disposeSource of actorAnimationStateDisposers.get(actor.id) ?? []) disposeSource();
-    actorAnimationStateDisposers.delete(actor.id);
-    clearActorBoneAttachments(actor.id);
+    for (const disposeSource of actorAnimationStateDisposers.get(actor) ?? []) disposeSource();
+    actorAnimationStateDisposers.delete(actor);
+    clearActorBoneAttachments(actor.id, actor);
   }
 });
 

@@ -32,6 +32,15 @@ describe("03-S15 S6 DoF shader units", () => {
     expect(DOF_PREFILTER_GLSL).not.toMatch(/texelFetch\(u_color, pixel, 0\)/);
   });
 
+  it("uses the matching depth texel beyond the half-float coordinate limit", () => {
+    // In a 600 × 400 frame, multiplying by height first overflows at row 164.
+    expect((164 + 0.5) * 400).toBeGreaterThan(65504);
+    expect(DOF_PREFILTER_GLSL).toContain("precision highp int;");
+    expect(DOF_PREFILTER_GLSL).toContain("all(equal(depthSize, fullMax + 1)) ? p :");
+    expect(DOF_PREFILTER_GLSL).toContain("vec2 depthScale = vec2(depthSize) / vec2(fullMax + 1);");
+    expect(DOF_PREFILTER_GLSL).not.toContain("* vec2(depthSize) /");
+  });
+
   it("WGSL prefilter matches (parity)", () => {
     expect(DOF_PREFILTER_WGSL).toContain("let base = pixel * 2;");
     expect(DOF_PREFILTER_WGSL).toContain("base + vec2<i32>(1, 1)");
