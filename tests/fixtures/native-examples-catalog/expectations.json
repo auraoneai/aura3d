@@ -5462,7 +5462,7 @@
       "sourceDependencies": [
         {
           "path": "examples/strange-orbit-port/world.ts",
-          "sha256": "9c0419e2bcf21c00845cd508e2684490e4989425d91bccf1be25a0ee77109de5"
+          "sha256": "ab921976eb3c1a188ab05f892b377964b9b773dcffcb3ba0ab3af5b63bac3d44"
         },
         {
           "path": "examples/strange-orbit-port/track.ts",
@@ -5553,7 +5553,7 @@
         },
         {
           "path": "examples/strange-orbit-port/world.ts",
-          "sha256": "9c0419e2bcf21c00845cd508e2684490e4989425d91bccf1be25a0ee77109de5"
+          "sha256": "ab921976eb3c1a188ab05f892b377964b9b773dcffcb3ba0ab3af5b63bac3d44"
         },
         {
           "path": "examples/strange-orbit-port/track.ts",
