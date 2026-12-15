@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import sharp from "sharp";
 import { discoverRoutes, growthIssues, hardwareIssues, reconcileRoutes } from "../../browser/r187-route-roster";
-import { changedState, motion, type Snapshot } from "../../browser/r187-route-observation";
+import { changedState, motion, waitForPresentation, type Snapshot } from "../../browser/r187-route-observation";
 import { trackR187Resources } from "../../browser/r187-native-resources";
 
 describe("r187 route denominator", () => {
@@ -32,6 +32,24 @@ describe("r187 route denominator", () => {
 });
 
 describe("physical device and runtime qualification", () => {
+  it("uses the selected API even after fallback and rejects a lost device", async () => {
+    const renderer = { backendSelection: { active: "webgl2", requested: "webgpu", deviceLost: false } };
+    const marker = { status: "ready", diagnostics: { renderer } };
+    const canvas = { width: 10, height: 10, clientWidth: 10, clientHeight: 10 };
+    vi.stubGlobal("window", { __AURA3D_ROUTE_READY__: marker, __AURA3D_LIVE_APPS__: { count: () => 1 } });
+    vi.stubGlobal("document", { body: { dataset: { aura3dDrawCalls: "3", aura3dRuntimeBackend: "production-runtime", aura3dReady: "true" } },
+      querySelectorAll: () => [canvas] });
+    const page = { waitForFunction: (fn: (arg: unknown) => unknown, arg: unknown) => ({
+      jsonValue: () => fn(arg), dispose: () => {}
+    }) } as unknown as Parameters<typeof waitForPresentation>[0];
+    try {
+      expect(await waitForPresentation(page, "game", false)).toMatchObject({ backend: "webgl2", runtime: "production-runtime" });
+      renderer.backendSelection.deviceLost = true;
+      await expect(waitForPresentation(page, "game", false)).rejects.toThrow("device lost");
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
   const device = { cell: "android-adreno", renderer: "Adreno 730", software: false, driver: "v1", ua: "Chrome Android",
     device: "device-a", browserVersion: "143", os: "Android 15", thermalState: "nominal" };
   it("rejects software, mismatched and missing hardware evidence", () => {

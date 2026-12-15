@@ -106,7 +106,7 @@ async function runCycle(page: Page, info: TestInfo, route: RouteEntry, cycle: nu
       expect(device.webgpu.fallback).not.toBe(true);
     } else expect(device.webgl2?.source).toBe("surface");
   }
-  if (requested && route.kind !== "lookdev") expect(ready.backend?.toLowerCase()).toContain(requested);
+  if (requested && route.kind !== "lookdev") expect(ready.backend).toBe(requested);
   if (route.kind === "lookdev") {
     // This stand-alone renderer has no app registry. The outer finally closes its page each cycle.
     record.teardown = "document";

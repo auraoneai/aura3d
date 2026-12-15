@@ -12,7 +12,11 @@ interface LiveApp {
 interface Host {
   __r187Resources: () => { live: MemorySample; created: MemorySample };
   __AURA3D_LIVE_APPS__?: { count(): number; all(): LiveApp[] };
-  __AURA3D_ROUTE_READY__?: { ready?: boolean; status?: string };
+  __AURA3D_ROUTE_READY__?: {
+    ready?: boolean;
+    status?: string;
+    diagnostics?: { renderer?: { backendSelection?: { active: string; deviceLost?: boolean } } };
+  };
   __bzStartup?: { phase: string; error: string | null; startedAt: number; updatedAt: number };
   __a3dLookDev?: { status: string; result?: { drawCalls: number } };
   __RIG_PARITY__?: { ready: boolean; compare(i: number): Promise<{ differing: number; litPixels: number }> };
@@ -40,7 +44,11 @@ export async function waitForPresentation(page: Page, kind: RouteKind, bunker: b
     const canvas = canvases.filter((c) => c.width && c.height && c.clientWidth && c.clientHeight)
       .sort((a, b) => b.clientWidth * b.clientHeight - a.clientWidth * a.clientHeight)[0];
     if (!canvas) return false;
-    return { drawCalls: Number(body.aura3dDrawCalls ?? lookdev?.result?.drawCalls), backend: body.aura3dRuntimeBackend,
+    // The runtime name identifies the implementation. Only the renderer selection identifies the API used to draw.
+    const selection = marker?.diagnostics?.renderer?.backendSelection;
+    if (selection?.deviceLost) throw new Error("Route renderer device lost");
+    return { drawCalls: Number(body.aura3dDrawCalls ?? lookdev?.result?.drawCalls),
+      backend: selection?.active, runtime: body.aura3dRuntimeBackend,
       marker: signal, dataset: body.aura3dReady, startup, presentedMs: performance.now(),
       index: canvases.indexOf(canvas), width: canvas.width, height: canvas.height };
   }, { kind, bunker }, { timeout: bunker ? 370_000 : 180_000 });

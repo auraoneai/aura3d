@@ -9,6 +9,7 @@ import {
   readAutoplayFlag,
   sfxUrl
 } from "@aura3d/engine/game";
+import { labAppOptions, parseLabFlags } from "../../showcase-port-shared/lab-flags";
 import { installSafetyNet } from "@aura3d/debug";
 import { buildScene, createArtRig } from "./game/art";
 import {
@@ -103,10 +104,13 @@ const hud = mountTideboundHud({
   onToggleMute: () => toggleMute()
 });
 
+const lookOptions = looks.appOptions("outdoor-day");
+const { renderer } = labAppOptions(parseLabFlags(location.search));
 const game = createGame({
   id: "tidebound",
   target: "#app",
-  ...looks.appOptions("outdoor-day"),
+  ...lookOptions,
+  ...(renderer ? { renderer: { ...lookOptions.renderer, ...renderer } } : {}),
   pixelRatio: 1,
   diagnostics: { overlay: false, performancePanel: false },
   scene: buildScene,
