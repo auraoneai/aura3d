@@ -623,7 +623,7 @@ function createVolumeLease(node: AuraScalarVolumeNode, ctx: MountSceneCompileCon
       if (controller.signal.aborted || disposed) throw controller.signal.reason ?? new Error("Scalar volume load cancelled");
       const checked = scalarVolumeAssetData(asset, node.maxVoxels);
       const options = {
-        dimensions: checked.dimensions, data: checked.data, domain: node.domain, transfer: node.transfer, sampleGraph: node.sampleGraph,
+        dimensions: checked.dimensions, data: checked.data, domain: node.domain, transfer: node.transfer, sampleGraph: node.sampleGraph, program: node.program,
         clipPlanes: node.clipPlanes, density: node.density, sampleCount: node.sampleCount, maxVoxels: node.maxVoxels
       };
       created = device.kind === "webgpu" ? new WebGPUScalarVolumeRenderer(device, options) : VolumeRenderer.fromDevice(device, options);

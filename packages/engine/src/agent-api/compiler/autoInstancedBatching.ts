@@ -222,6 +222,7 @@ export function coalesceStaticPrimitiveRenderItems(
       item.frustumCulled === false ||
       item.globalClipping !== undefined ||
       item.materialClipping !== undefined ||
+      item.depthOutput !== undefined ||
       item.cubeCameraEnvMap !== undefined ||
       item.environmentCube !== undefined ||
       item.shadowGeometry !== undefined ||

@@ -20,8 +20,12 @@ export interface AuraPointsOptions {
   readonly size?: number;
   /** Scale point size with view depth (three's `sizeAttenuation`, default true). */
   readonly sizeAttenuation?: boolean;
-  /** Point sprite texture sampled at `gl_PointCoord` (three's `map`). */
+  /** Device-pixel limit for native points. Explicit limits use quads for depth-dependent sizes. */
+  readonly maxPointSize?: number;
+  /** Point atlas sampled in top-left point coordinates. */
   readonly map?: AuraMaterialTextureInput;
+  /** Green channel multiplies opacity. Both live handles retain their own sampler and UV transform. */
+  readonly alphaMap?: AuraMaterialTextureInput;
   /** Alpha discard threshold in (0, 1] (three's `alphaTest`). */
   readonly alphaTest?: number;
   /** Enable alpha blending without depth writes (three's `transparent`). */
@@ -61,9 +65,12 @@ export function points(options: AuraPointsOptions): AuraNodeBuilder<AuraPointsNo
   } else {
     positions = normalizeLinePositions(rawPositions, 1, "points");
   }
+  if (options.maxPointSize !== undefined && (!Number.isFinite(options.maxPointSize) || options.maxPointSize <= 0)) {
+    throw new RangeError("points maxPointSize must be positive and finite");
+  }
   const size = options.size ?? 1;
   if (!Number.isFinite(size) || size <= 0) {
-    throw new Error("points size must be a positive finite number (GL clamps oversize to ALIASED_POINT_SIZE_RANGE)");
+    throw new Error("points size must be a positive finite number");
   }
   if (options.alphaTest !== undefined && (!Number.isFinite(options.alphaTest) || options.alphaTest < 0 || options.alphaTest > 1)) {
     throw new Error("points alphaTest must be finite in [0, 1]");
@@ -75,7 +82,9 @@ export function points(options: AuraPointsOptions): AuraNodeBuilder<AuraPointsNo
     colors,
     size,
     sizeAttenuation: options.sizeAttenuation,
+    maxPointSize: options.maxPointSize,
     map: options.map,
+    alphaMap: options.alphaMap,
     alphaTest: options.alphaTest,
     transparent: options.transparent,
     material: options.material,

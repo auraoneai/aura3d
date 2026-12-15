@@ -237,7 +237,7 @@ export interface LegacyPhysicalMaterialOptions {
   readonly specularColorFactor?: readonly [number, number, number];
   readonly clearcoatFactor?: number;
   readonly clearcoatRoughnessFactor?: number;
-  readonly clearcoatNormalScale?: number;
+  readonly clearcoatNormalScale?: number | readonly [number, number];
   readonly sheenColorFactor?: readonly [number, number, number];
   readonly sheenRoughnessFactor?: number;
   readonly iridescenceFactor?: number;
@@ -443,7 +443,7 @@ function computeLivePhysicalMapFeatures<T extends PhysicalFeatureSet>(
   const transmissionFactorActive = factorAllowsLobe("u_transmissionFactor");
   const hasTransmission = resolvedExtensions.some((ext) =>
     (ext.lobe === "transmission" || ext.lobe === "KHR_materials_transmission") &&
-    (ext.maps.includes("transmission") || transmissionFactorActive));
+    transmissionFactorActive);
   const extensions = resolvedExtensions.filter((ext) => {
     switch (ext.lobe) {
       case "transmission": case "KHR_materials_transmission": return hasTransmission;
@@ -454,6 +454,8 @@ function computeLivePhysicalMapFeatures<T extends PhysicalFeatureSet>(
       default: return true;
     }
   });
+  const tint = source.getParameter("u_vertexColorMode");
+  if (tint === 1 || tint === -1) record = { ...record, vertexColors: tint === 1, vertexColorMode: tint === 1 ? "on" : "off" };
   // r187 parity (s04): `u_flatShading = 1` selects the flat-normal variant, as it does for default-feature materials.
   if (source.getParameter("u_flatShading") === 1) return { ...record, maps, extensions, flatShading: true };
   return { ...record, maps, extensions };
@@ -622,9 +624,8 @@ export function bindMaterialLobeUniforms(
     for (const slot of extension.maps) {
       if (!(slot in knownSlots)) continue;
       const map = descriptor.textures[slot as PhysicalMapSlot];
-      if (!map) continue;
       const name = `u_${slot}Texture`;
-      set(name, new TextureBinding({ name, texture: map.texture, sampler: map.sampler, required: false }));
+      if (map) set(name, new TextureBinding({ name, texture: map.texture, sampler: map.sampler, required: false }));
       // Generated GLSL and WGSL consume a single mat3 for lobe maps. The
       // descriptor is cached at creation, while animation updates the live TRS.
       const parameters = source.prd04Options && material instanceof Material ? material.parameterSnapshot() : undefined;
@@ -634,7 +635,7 @@ export function bindMaterialLobeUniforms(
       const transform = (Array.isArray(offset) || offset instanceof Float32Array) &&
         (Array.isArray(scale) || scale instanceof Float32Array) && typeof rotation === "number"
         ? uvTransformMatrix([offset[0]!, offset[1]!], rotation, [scale[0]!, scale[1]!])
-        : map.transform ?? uvTransformMatrix([0, 0], 0, [1, 1]);
+        : map?.transform ?? uvTransformMatrix([0, 0], 0, [1, 1]);
       set(`${name}UvTransform`, transform);
     }
   }

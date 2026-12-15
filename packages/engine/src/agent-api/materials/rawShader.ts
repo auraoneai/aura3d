@@ -3,6 +3,8 @@ import { AuraRuntimeError } from "../../contracts/runtimeError.js";
 
 type StagePair = { readonly vertex: string; readonly fragment: string };
 export type RawMaterialOptions = Pick<AuraCustomMaterialSpec, "uniforms" | "depthTest" | "depthWrite" | "side" | "transparent" | "blending"> & {
+  /** Ordered mat4 fields preceding authored numeric bindings. */
+  readonly transforms?: NonNullable<AuraCustomMaterialSpec["rawTransforms"]>;
   readonly glsl: StagePair;
   readonly wgsl: StagePair;
   /** Attribute name to explicit location, identical in both backends. */
@@ -25,7 +27,7 @@ export function assertRawShader(spec: AuraCustomMaterialSpec): void {
       "graphDepth" in spec || "graphStorage" in spec || "graphSkinning" in spec) fail("raw stages cannot request source generation");
   const attributes = spec.rawAttributes;
   if (!attributes || typeof attributes !== "object" || Array.isArray(attributes) || !("a_position" in attributes)) fail("provide an explicit a_position layout");
-  if (!spec.glsl.vertex || !spec.wgsl?.vertex || !spec.wgsl.fragment) fail("both backends require vertex and fragment stages");
+  if (!spec.glsl?.vertex || !spec.glsl.fragment || !spec.wgsl?.vertex || !spec.wgsl.fragment) fail("both backends require vertex and fragment stages");
   const vertex = uncomment(spec.glsl.vertex), fragment = uncomment(spec.glsl.fragment);
   const gpu = { vertex: uncomment(spec.wgsl.vertex), fragment: uncomment(spec.wgsl.fragment) };
   for (const stage of [vertex, fragment]) {
@@ -54,10 +56,17 @@ export function assertRawShader(spec: AuraCustomMaterialSpec): void {
     }
   }
   const members: string[] = [];
+  const transforms = spec.rawTransforms ?? [];
+  if (!Array.isArray(transforms) || new Set(transforms).size !== transforms.length) fail("invalid or duplicate engine transform");
+  for (const name of transforms) {
+    if (!["u_modelViewProjection", "u_modelMatrix", "u_normalMatrix", "u_geometryMatrix"].includes(name)
+      || declaredUniforms.get(name) !== "mat4" || Object.hasOwn(spec.uniforms ?? {}, name)) fail("invalid engine transform " + name);
+    members.push(name + ":mat4x4<f32>");
+  }
   for (const [name, uniform] of Object.entries(spec.uniforms ?? {})) {
     const type = typeof uniform === "string" ? uniform : uniform.type;
     const pair = types[type];
-    if (!pair || !name.startsWith("u_")) fail("use explicit u_ names and numeric scalar, vector or mat4 uniforms");
+    if (!pair || !/^[A-Za-z_]\w*$/.test(name) || /^(gl_|__|_$)/.test(name)) fail("use valid identifiers and numeric scalar, vector or mat4 uniforms");
     if (declaredUniforms.get(name) !== pair[0]) fail(`missing GLSL uniform ${name}`);
     members.push(name + ":" + pair[1]);
   }

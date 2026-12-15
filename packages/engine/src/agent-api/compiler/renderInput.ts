@@ -1,3 +1,5 @@
+import { DepthPreviewMaterial, PortableShaderMaterial } from "@aura3d/rendering";
+import { surfaceOutputs } from "../nodes/depthPreviewTarget.js";
 import { mixedSplatRoots } from "./runtimeDraws.js";
 // PR 0b-1 carve-out (CONTRACTS.md §3.2) — verbatim move from agent-api/index.ts; 0 changed logic lines.
 
@@ -890,9 +892,10 @@ function createProductionRuntimeRendererInputOwned(
     const localActorItems = modelInstanceAttach.instanceTransforms
       ? entry.actor.collectRenderItems({ modelMatrix: identityMat4(), lodCamera, reuseLodSelection: true, ...(wrinkleStrength === undefined ? {} : { wrinkleStrength }) })
       : undefined;
-    const actorClipping = getMaterialClipping(currentNode.material);
+
     // The live material rides on the runtime snapshot this frame already took.
     const bloomMaterial = currentState.runtimeMaterial ?? currentNode.material;
+    const actorClipping = getMaterialClipping(bloomMaterial);
     const submittedActorItems = actorItems.map((item, itemIndex) => {
       const nativeMatrices = modelInstanceAttach.instanceTransforms;
       const localItem = localActorItems?.[itemIndex];
@@ -900,6 +903,8 @@ function createProductionRuntimeRendererInputOwned(
       return withAdvancedLightingOrigin({ ...item, label: `actor-${actorIndex}:mesh-${itemIndex}:${item.label ?? "mesh"}`, castShadow: currentNode.castShadow,
         diagnosticNodeId: currentNode.runtime?.id,
         receiveShadow: currentNode.receiveShadow,
+        ...(bloomMaterial?.kind === "depth-preview" && item.material instanceof PortableShaderMaterial
+          ? {} : surfaceOutputs(bloomMaterial)),
         ...(actorClipping ? { materialClipping: actorClipping } : {}),
         ...(bloomMaterial?.bloom === undefined ? {} : { bloomWeight: bloomMaterial.bloom }),
         // threejs-parity L7/SG-09: spec parity fields (see primitive path below).
@@ -1009,6 +1014,7 @@ function createProductionRuntimeRendererInputOwned(
         ? { morphTargets: primitiveRenderMorphTargets(authoredMorphs, resource.geometry.vertexBuffer.vertexCount), morphWeights }
         : {}),
       material: drawMaterial,
+      ...(drawMaterial instanceof DepthPreviewMaterial ? {} : surfaceOutputs(levelMaterial)),
       ...(materialClipping ? { materialClipping } : {}),
       ...((currentState.node.lod ? resource.materialSpec : currentState.node.material)?.bloom === undefined ? {} : {
         bloomWeight: (currentState.node.lod ? resource.materialSpec : currentState.node.material)!.bloom

@@ -536,8 +536,8 @@ describe("ShaderLibrary", () => {
     expect(clearcoatTransmission.fragment).toContain("texture(u_clearcoatRoughnessTexture, a3dTexturedPbrWrapUv(clearcoatRoughnessUv, u_clearcoatRoughnessTextureWrap))");
     expect(clearcoatTransmission.fragment).toContain("texture(u_clearcoatNormalTexture, a3dTexturedPbrWrapUv(clearcoatNormalUv, u_clearcoatNormalTextureWrap))");
     expect(clearcoatTransmission.fragment).toContain("vec3 clearcoatNormalDirection = mappedNormal;");
-    expect(clearcoatTransmission.fragment).toContain("vec3 sampledClearcoatNormal = a3dTexturedPbrApplyNormalSample(mappedNormal, v_tangent, clearcoatNormalSample, u_clearcoatNormalScale);");
-    expect(clearcoatTransmission.fragment).toContain("clearcoatNormalDirection = normalize(mix(mappedNormal, sampledClearcoatNormal, 0.26 * clearcoatNormalTextureWeight));");
+    expect(clearcoatTransmission.fragment).toContain("vec3 sampledClearcoatNormal = a3dTexturedPbrApplyNormalSample(geometryNormal, v_tangent, clearcoatNormalSample, 1.0);");
+    expect(clearcoatTransmission.fragment).toContain("clearcoatNormalDirection = normalize(mix(mappedNormal, sampledClearcoatNormal, clearcoatNormalTextureWeight));");
     expect(clearcoatTransmission.fragment).toContain("clearcoat = clamp(clearcoat * mix(1.0, texture(u_clearcoatTexture");
     expect(clearcoatTransmission.fragment).toContain("step(0.5, u_clearcoatTextureEnabled)");
     expect(clearcoatTransmission.fragment).toContain("float clearcoatRoughness = max(clamp(u_clearcoatRoughnessFactor, 0.0, 1.0), 0.18);");

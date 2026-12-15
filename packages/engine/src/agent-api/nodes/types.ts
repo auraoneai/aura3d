@@ -204,6 +204,11 @@ export interface AuraTransformSpec {
 }
 
 export interface AuraMaterialSpec {
+  /** False keeps this surface when a scene override is active. */
+  readonly allowOverride?: boolean;
+  readonly shadowLightIds?: readonly string[];
+  /** Multiply by geometry RGBA independently of instance tint. Auto uses compatible color attributes. */
+  readonly vertexColors?: "auto" | "on" | "off";
   /** Uniform graph evaluated by the native points and sprite draw handlers. */
   readonly primitiveGraph?: import("./primitiveGraph.js").PrimitiveGraph;
   readonly name?: string;
@@ -292,12 +297,12 @@ export interface AuraMaterialSpec {
   readonly clearcoatMap?: AuraAssetRef<"texture">;
   readonly clearcoatRoughnessMap?: AuraAssetRef<"texture">;
   readonly clearcoatNormalMap?: AuraAssetRef<"texture">;
-  readonly clearcoatNormalScale?: number;
+  readonly clearcoatNormalScale?: number | readonly [number, number];
   readonly sheenColorMap?: AuraAssetRef<"texture">;
   readonly sheenRoughnessMap?: AuraAssetRef<"texture">;
   readonly iridescenceMap?: AuraAssetRef<"texture">;
   readonly iridescenceThicknessMap?: AuraAssetRef<"texture">;
-  readonly anisotropyMap?: AuraAssetRef<"texture">;
+  readonly anisotropyMap?: AuraAssetRef<"texture"> | AuraTextureRef;
   /**
    * Per-slot UV set selection for the native texCoord selector (muse3jsparity-PRD C1).
    * 0 samples the authored unwrap, 1 the procedural 2x tiling unwrap.
@@ -385,6 +390,7 @@ export interface AuraMaterialSpec {
   readonly custom?: AuraCustomMaterialSpec;
   /** Immutable preview-range snapshot created by `material.depth`. */
   readonly depthPreview?: {
+    readonly packing?: "normalized" | "packed";
     readonly near: number;
     readonly far: number;
     readonly side: "front" | "back" | "double";
@@ -542,6 +548,7 @@ export interface AuraMaterialRimSpec {
  * instanced nodes. `color` defaults to "#d7dee8", `shadowColor` to `color` at 35%.
  */
 export interface AuraToonMaterialOptions {
+  readonly flatShading?: boolean;
   readonly color?: AuraColor;
   readonly steps?: number;
   readonly ramp?: AuraAssetRef<"texture">;
@@ -3270,7 +3277,7 @@ export interface AuraTextureLoadOptions {
 
 // ── SH-02 custom material (L1) ─────────────────────────────────────────────
 
-export type AuraCustomUniformType = "f32" | "i32" | "u32" | "bool" | "vec2" | "vec3" | "vec4" | "color3" | "mat3" | "mat4" | "texture2d" | "texture2d-array" | "texture3d" | import("@aura3d/rendering").DepthBindingKind;
+export type AuraCustomUniformType = "f32" | "i32" | "u32" | "bool" | "vec2" | "vec3" | "vec4" | "color3" | "mat3" | "mat4" | "texture2d" | "texture2d-array" | "texture-cube" | "texture3d" | import("@aura3d/rendering").DepthBindingKind;
 /** Recursive data requires an explicit schema and initial value; WebGL cannot upload it. */
 export type AuraCustomUniformSpec = AuraCustomUniformType
   | { readonly type: AuraCustomUniformType; readonly value?: unknown }
@@ -3291,6 +3298,11 @@ export interface AuraCustomTextureAssetUniformSpec {
 }
 /** Runtime material uniform write (handle.setUniform). */
 export type AuraUniformValue = UniformDataValue | AuraVec3 | readonly AuraVec3[] | AuraTextureRef | AuraAssetRef<"texture"> | Texture;
+
+interface AuraCustomStagePair {
+  readonly glsl: { readonly vertex: string; readonly fragment: string };
+  readonly wgsl: { readonly vertex: string; readonly fragment: string };
+}
 
 /**
  * SH-02 (L1): `material.custom(spec)` payload. GLSL is required —
@@ -3315,6 +3327,18 @@ export type AuraUniformValue = UniformDataValue | AuraVec3 | readonly AuraVec3[]
  * `out vec4 outColor;`) and write to it. The GLSL ES 3.00 version directive is added for you.
  */
 export interface AuraCustomMaterialSpec {
+  /** Ordered engine-provided mat4 fields at the beginning of a raw block. */
+  readonly rawTransforms?: readonly ("u_modelViewProjection" | "u_modelMatrix" | "u_normalMatrix" | "u_geometryMatrix")[];
+  /** Shared typed blocks retained by the forward and depth programs. */
+  readonly uniformGroups?: readonly import("@aura3d/rendering").UniformsGroup[];
+  /** Fail at construction when a required program feature is absent. */
+  readonly requiredFeatures?: readonly ("paired" | "depth" | "skinning" | "uniformGroups")[];
+  /** Program identity controlled by the author independently of uniform writes. */
+  readonly programRevision?: string;
+  /** Custom shadow program, compiled with the forward uniform schema. */
+  readonly depthStages?: AuraCustomStagePair;
+  /** Paired custom programs using the standard joint palette and vertex locations. */
+  readonly skinningStages?: Readonly<Record<"four" | "eight", { readonly forward: AuraCustomStagePair; readonly depth: AuraCustomStagePair }>>;
   /** When present, both shader pairs are complete and must pass through unchanged. */
   readonly rawAttributes?: Readonly<Record<string, number>>;
   readonly glsl: { readonly vertex?: string; readonly fragment: string };
@@ -3429,6 +3453,10 @@ export interface AuraLayerMask {
 
 /** SG-06/AD-08 (L6): `lines.line/loop/segments/fat`. Compile → `parity-not-implemented` until L6 lands. */
 export interface AuraLineNode extends AuraTransformSpec {
+  /** Terminal cap. Only the two outer ends of a polyline receive caps. */
+  readonly cap?: "butt" | "round" | "square";
+  /** Fill the turn with a round join or leave adjacent segments butt-ended. */
+  readonly join?: "round" | "none";
   readonly nodes?: import("./lines.js").AuraLineNodes;
   /** Two neighbouring face controls per pair of endpoints. */
   readonly controls?: readonly AuraVec3[];
@@ -3466,7 +3494,11 @@ export interface AuraPointsNode extends AuraTransformSpec {
   readonly stream?: import("./pointStream.js").AuraPointStreamNodeSpec;
   readonly size?: number;
   readonly sizeAttenuation?: boolean;
+  /** Device-pixel limit for native points. Explicit limits use quads for depth-dependent sizes. */
+  readonly maxPointSize?: number;
   readonly map?: AuraMaterialTextureInput;
+  /** Green channel multiplies opacity. Both live handles retain their own sampler and UV transform. */
+  readonly alphaMap?: AuraMaterialTextureInput;
   readonly alphaTest?: number;
   readonly transparent?: boolean;
   readonly material?: AuraMaterialSpec;
@@ -3479,6 +3511,9 @@ export interface AuraSpriteNode extends AuraTransformSpec {
   readonly kind: "sprite";
   readonly name?: string;
   readonly map?: AuraMaterialTextureInput;
+  /** Green channel multiplies opacity. Both live handles retain their own sampler and UV transform. */
+  readonly alphaMap?: AuraMaterialTextureInput;
+  readonly alphaTest?: number;
   /** Anchor point in [0,1]² (three's Sprite.center; default [0.5, 0.5]). */
   readonly center?: readonly [number, number];
   /** Screen-plane rotation in radians (three's SpriteMaterial.rotation). */

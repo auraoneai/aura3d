@@ -37,7 +37,7 @@ describe("WP-30 public normal preview", () => {
     }
     for (const extra of [
       { opacity: 0.5 }, { lineWidth: 2 }, { clipping: {} },
-      { normalMap: {} }, { flatShading: true }, { depthMode: "reversed" }
+      { depthMode: "reversed" }
     ]) {
       expect(() => material.normal(extra as never)).toThrow(/material\.normal.*unsupported option/i);
     }

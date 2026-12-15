@@ -141,6 +141,7 @@ export function normalizeProgramFeatures(features: Partial<ProgramGraphFeatures>
     alphaMode: f.alphaMode ?? "opaque",
     doubleSided: f.doubleSided ?? false,
     vertexColors: f.vertexColors ?? false,
+    ...(f.vertexColorMode ? { vertexColorMode: f.vertexColorMode } : {}),
     flatShading: f.flatShading ?? false,
     skinning: f.skinning,
     morph: f.morph,

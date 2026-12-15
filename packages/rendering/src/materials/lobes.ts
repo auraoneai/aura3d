@@ -1,3 +1,4 @@
+import { coatScale } from "./coatScale";
 /**
  * materials/lobes.ts — C-03 `registerMaterialLobe` calls for the eleven PRD-04
  * lobes (P3-2). Registration is registry state only (owner "prd04", flag
@@ -36,7 +37,7 @@ const vec3 = (p: Params, key: string, fallback: readonly number[]): readonly num
 const tex = (t: Textures, slot: string): Texture | undefined => t[slot];
 
 const transmissionActive = (p: Params, t: Textures): boolean =>
-  num(p, "transmissionFactor") > 0 || tex(t, "transmission") !== undefined;
+  p.transmissionFactor === undefined ? tex(t, "transmission") !== undefined : num(p, "transmissionFactor") > 0;
 
 /** Slots actually bound, intersected with the lobe's sampler slots. */
 const boundSlots = (t: Textures, slots: readonly string[]): readonly string[] =>
@@ -143,7 +144,9 @@ export const PRD04_MATERIAL_LOBES: readonly MaterialLobe[] = [
     bind: (p, set) => {
       set("u_clearcoatFactor", num(p, "clearcoatFactor"));
       set("u_clearcoatRoughnessFactor", num(p, "clearcoatRoughnessFactor"));
-      set("u_clearcoatNormalScale", num(p, "clearcoatNormalScale", 1));
+      const [scale, delta] = coatScale(p.clearcoatNormalScale);
+      set("u_clearcoatNormalScale", scale);
+      set("u_clearcoatNormalYDelta", delta);
     }
   }),
   lobe({

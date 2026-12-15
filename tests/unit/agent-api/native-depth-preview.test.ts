@@ -40,37 +40,28 @@ describe("native public depth preview", () => {
     expect(material.depth({ near: 0, far: 12 }).depthPreview?.near).toBe(0);
   });
 
-  it("does not silently lower imported models to PBR", () => {
+  it("retains native model resources and selects depth at draw time", () => {
     const asset = defineAuraAssets({ item: { type: "model", format: "glb", url: "/item.glb" } }).item;
-    expect(() => model(asset, { material: material.depth() })).toThrow(/DEPTH_PREVIEW_TARGET_UNSUPPORTED/);
-    expect(() => model(asset).material(material.depth())).toThrow(/DEPTH_PREVIEW_TARGET_UNSUPPORTED/);
-    const node = { ...model(asset).toJSON(), material: material.depth() };
-    expect(() => applyModelTintBridge(node)).toThrow(/DEPTH_PREVIEW_MODEL_UNSUPPORTED/);
-    expect(() => scene().add(node)).toThrow(/DEPTH_PREVIEW_TARGET_UNSUPPORTED/);
-  });
-
-  it("rejects non-primitive targets and scene-wide overrides before creating resources", () => {
-    const preview = material.depth();
-    expect(() => points({ points: [[0, 0, 0]], material: preview })).toThrow(/DEPTH_PREVIEW_TARGET_UNSUPPORTED/);
-    expect(() => lines.line({ points: [[0, 0, 0], [1, 0, 0]], material: preview })).toThrow(/DEPTH_PREVIEW_TARGET_UNSUPPORTED/);
-    expect(() => sprites.sprite({ material: preview })).toThrow(/DEPTH_PREVIEW_TARGET_UNSUPPORTED/);
-    expect(() => batched.mesh({ maxInstances: 1, material: preview })).toThrow(/DEPTH_PREVIEW_TARGET_UNSUPPORTED/);
-    expect(() => scene().overrideMaterial(preview)).toThrow(/DEPTH_PREVIEW_OVERRIDE_UNSUPPORTED/);
-  });
-
-  it("rejects runtime replacement on unsupported node kinds without mutating them", () => {
-    const asset = defineAuraAssets({ item: { type: "model", format: "glb", url: "/item.glb" } }).item;
+    const preview = material.depth({ packing: "packed", alphaCutoff: 0.4 });
+    const node = model(asset, { material: preview }).toJSON();
+    expect(applyModelTintBridge(node)).toHaveProperty("materialOverrides");
+    expect(scene().add(node).toJSON().nodes[0]).toMatchObject({ material: preview });
     const snapshot = scene().add(model(asset).runtime({ id: "model" })).toJSON() as AuraSceneSnapshot;
     const registry = createAuraRuntimeNodeRegistry(snapshot);
     try {
       const handle = registry.require("model");
-      expect(() => handle.setMaterial(material.depth())).toThrow(/DEPTH_PREVIEW_TARGET_UNSUPPORTED/);
-      expect((handle.snapshot() as { readonly material?: unknown }).material).toBeUndefined();
-      const invalid = { ...model(asset).toJSON(), material: material.depth() };
-      expect(() => registry.add(invalid)).toThrow(/DEPTH_PREVIEW_TARGET_UNSUPPORTED/);
-      expect(() => registry.reset({ ...snapshot, nodes: [invalid] })).toThrow(/DEPTH_PREVIEW_TARGET_UNSUPPORTED/);
-      expect(registry.require("model")).toBe(handle);
+      handle.setMaterial(preview);
+      expect(handle.snapshot()).toMatchObject({ material: preview });
     } finally { registry.dispose(); }
+  });
+
+  it("routes native triangles and billboards, rejecting unsupported targets", () => {
+    const preview = material.depth();
+    expect(() => points({ points: [[0, 0, 0]], material: preview })).toThrow(/DEPTH_PREVIEW_TARGET_UNSUPPORTED/);
+    expect(() => lines.line({ points: [[0, 0, 0], [1, 0, 0]], material: preview })).toThrow(/DEPTH_PREVIEW_TARGET_UNSUPPORTED/);
+    expect(() => sprites.sprite({ material: preview })).not.toThrow();
+    expect(() => batched.mesh({ maxInstances: 1, material: preview })).not.toThrow();
+    expect(() => scene().overrideMaterial(preview)).not.toThrow();
   });
 
   it("shares its native program and releases it after the last material is disposed", () => {

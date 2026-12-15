@@ -18,7 +18,7 @@ export function webgpuExtensionAtlasUniforms(uniforms?: ReadonlyMap<string, Unif
   out.set([number("u_clearcoatFactor"), number("u_clearcoatRoughnessFactor"), number("u_clearcoatNormalScale", 1), number("u_sheenRoughnessFactor")], 260);
   out.set([...vector("u_sheenColorFactor", [0, 0, 0]), number("u_anisotropyStrength")], 264);
   out.set([number("u_anisotropyRotation"), number("u_iridescenceFactor"), number("u_iridescenceIor", 1.3), number("u_iridescenceThicknessMinimum", 100)], 268);
-  out.set([number("u_iridescenceThicknessMaximum", 400), number("u_emissiveStrength", 1), number("u_materialEnvironmentSpecularScale", 1), 0], 272);
+  out.set([number("u_iridescenceThicknessMaximum", 400), number("u_emissiveStrength", 1), number("u_materialEnvironmentSpecularScale", 1), number("u_clearcoatNormalYDelta")], 272);
   out.set([...vector("u_emissiveColor", [0, 0, 0]), 0], 276);
   out.set([number("u_ior", 1.5), number("u_specularFactor", 1), 0, 0], 280);
   out.set([...vector("u_specularColorFactor", [1, 1, 1]), 0], 284);
@@ -173,7 +173,7 @@ fn atlasExtensionLighting(normal: vec3<f32>, tangent: vec4<f32>, view: vec3<f32>
   let sheenRoughMask=atlasSample(9u,uv0,uv1).a; let filmMask=atlasSample(11u,uv0,uv1).r;
   let thicknessMask=atlasSample(12u,uv0,uv1).g;
   let coatNormalSample=textureSample(u_coatNormalTexture,u_coatNormalSampler,atlasUv(7u,uv0,uv1)).rgb;
-  let coatNormal=normalize(mix(normal,perturbNormal(normal,tangent,coatNormalSample,u_atlas.coat.z),u_atlas.maps[7].control.z));
+  let coatNormal=normalize(mix(normal,perturbNormal(normal,tangent,vec3f((coatNormalSample.xy-vec2f(0.5))*vec2f(u_atlas.coat.z,u_atlas.coat.z+u_atlas.factors.w)+vec2f(0.5),coatNormalSample.z),1.0),u_atlas.maps[7].control.z));
   let sheenSample=textureSample(u_sheenTexture,u_sheenSampler,atlasUv(8u,uv0,uv1)).rgb;
   let anisotropySample=textureSample(u_anisotropyTexture,u_anisotropySampler,atlasUv(10u,uv0,uv1));
   let coat=u_atlas.coat.x*mix(1.0,coatMask,u_atlas.maps[5].control.z);

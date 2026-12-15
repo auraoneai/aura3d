@@ -21,6 +21,7 @@ export interface ProgramFeatures {
   readonly alphaMode: "opaque" | "mask" | "blend";
   readonly doubleSided: boolean;
   readonly vertexColors: boolean;
+  readonly vertexColorMode?: "on" | "off";
   readonly flatShading: boolean;
   readonly skinning?: { readonly influences: 4 | 8; readonly palette: "uniform" | "texture" };
   readonly morph?: { readonly targetBucket: 4 | 8 | 16 | 32; readonly normals: boolean; readonly tangents: boolean };

@@ -623,7 +623,7 @@ describe("generated native PBR program contract", () => {
     expect(program.fragment).toContain("material.diffuseTransmissionColorTransform * vec3f(input.uv, 1.0)).xy).rgb");
     expect(program.fragment).toContain("clamp(clamp(material.diffuseTransmission.w, 0.0, 1.0) * diffuseTransmissionSample, 0.0, 1.0)");
     expect(program.fragment).toContain("clamp(clamp(material.diffuseTransmission.rgb, vec3f(0.0), vec3f(1.0)) * diffuseTransmissionColorSample, vec3f(0.0), vec3f(1.0))");
-    expect(program.fragment).toContain("let backNl = clamp(-dot(n, light.direction), 0.0, 1.0)");
+    expect(program.fragment).toContain("let backNl = clamp((skinWrap - dot(n, light.direction)) / (1.0 + skinWrap), 0.0, 1.0)");
     expect(program.fragment).toContain("diffuseTransmissionWeight = diffuseTransmissionFactor * (1.0 - clamp(metallic, 0.0, 1.0))");
     expect(program.fragment).toContain("a3dPhysicalFresnel(diffuseF0, f90, backNl)");
     expect(program.fragment).toContain("directDiffuse = directDiffuse * (1.0 - diffuseTransmissionFactor) + diffuseTransmissionDirect");
@@ -1718,7 +1718,7 @@ describe("generated PBR irradiance-volume WebGPU bindings", () => {
       expect(shader).toContain("material.baseColor * input.color");
       expect(shader).toContain("material.diffuseTransmissionTransform * vec3f(input.uv, 1.0)");
       expect(shader).toContain("material.diffuseTransmissionColorTransform * vec3f(input.uv1, 1.0)");
-      expect(shader).toContain("let backNl = clamp(-dot(n, light.direction)");
+      expect(shader).toContain("let backNl = clamp((skinWrap - dot(n, light.direction)");
       expect(shader).toContain("let litColor = mix(unfoggedColor, material.fogColor.rgb, fogAmount)");
       const bytes = writes.get("diffuse-forward-generated-pbr-material")!;
       const packed = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);

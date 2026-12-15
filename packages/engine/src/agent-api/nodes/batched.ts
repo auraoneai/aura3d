@@ -33,7 +33,7 @@ import { qrCoreGeneratorOn } from "@aura3d/rendering";
 import type { NodeHandler, RenderSourceContributions, SceneCompileContext } from "../../contracts/compiler.js";
 import { registerNodeHandler } from "../../contracts/compiler.js";
 import { AuraRuntimeError } from "../../contracts/runtimeError.js";
-import { assertDepthPreviewTarget } from "./depthPreviewTarget.js";
+import { assertDepthPreviewTarget, surfaceOutputs } from "./depthPreviewTarget.js";
 import { sourceSceneNodeOf } from "../compiler/sceneGraph.js";
 import { runtimeNodeQueryState } from "../app/runtimeNodes.js";
 import { packInstanceFields } from "./instanceAttributes.js";
@@ -41,6 +41,7 @@ import { AuraNodeBuilder } from "./builder.js";
 import { lazyNamespace } from "../lazyNamespace.js";
 import { colorToRgba } from "../colorUtils.js";
 import { createModelMatrix } from "../sceneMath.js";
+import { applyMaterialStandardSlots } from "../compiler/materialStandardSlots.js";
 import { getMaterialClipping } from "./scene.js";
 import { createProductionPrimitiveGeometry, createProductionPrimitiveMaterial } from "../compiler/primitives.js";
 import { blankProductionPrimitiveTextureState, createProductionPrimitiveTextureIntent, upgradeProductionPrimitiveResource } from "../compiler/textures.js";
@@ -131,7 +132,8 @@ export interface AuraBatchedEmitReport {
 const SHARED_DEFAULT_MATERIAL = Object.freeze({ name: "a3d-batched-default" });
 
 function pseudoNodeFor(node: AuraBatchedNode, instances: readonly unknown[] | undefined): AuraPrimitiveNode {
-  return { kind: "primitive", primitive: "box", material: node.material, ...(instances ? { instances: instances as AuraPrimitiveNode["instances"] } : {}) } as AuraPrimitiveNode;
+  return { kind: "primitive", primitive: "box", material: node.material?.kind === "depth-preview" && node.material.depthPreview
+    ? { ...node.material, depthPreview: { packing: "normalized", ...node.material.depthPreview } } : node.material, ...(instances ? { instances: instances as AuraPrimitiveNode["instances"] } : {}) } as AuraPrimitiveNode;
 }
 
 
@@ -341,6 +343,7 @@ export function createBatchedLoopItems(
         // an authored Infinity is meaningful on geometry but not as an item
         // override on either pass.
         ...(member.sourceDrawRange === undefined ? {} : { drawRange: member.sourceRange }),
+        ...surfaceOutputs(node.material),
         ...(materialClipping ? { materialClipping } : {}),
         ...(node.name === undefined ? {} : { label: node.name }),
         ...(morphTargets && morphWeights ? { morphTargets, morphWeights } : {}),
@@ -441,10 +444,12 @@ function emitBatchedItems(
       });
       const scalarMaterial = state.materialFor(materialKey, () => createProductionPrimitiveMaterial(pseudo));
       const material = batchedTexturedMaterial(state, node, state.firstGeometry, scalarMaterial);
+      if (node.material?.kind === "depth-preview") applyMaterialStandardSlots(material as ProductionRuntimePrimitiveResource["material"], node.material);
       const morphTargets = weights ? geometryMorphTargetsToDeltas(geometry) : undefined;
       const item = {
         geometry,
         material: material as RenderItem["material"],
+        ...surfaceOutputs(node.material),
         ...(materialClipping ? { materialClipping } : {}),
         ...(morphTargets && weights ? { morphTargets, morphWeights: weights } : {}),
         modelMatrix: nodeModel,
@@ -469,6 +474,7 @@ function emitBatchedItems(
   const pseudo = pseudoNodeFor(node, undefined);
   const scalarMaterial = state.materialFor(node.material ?? SHARED_DEFAULT_MATERIAL, () => createProductionPrimitiveMaterial(pseudo));
   const material = batchedTexturedMaterial(state, node, state.firstGeometry, scalarMaterial) as RenderItem["material"];
+  if (node.material?.kind === "depth-preview") applyMaterialStandardSlots(material as ProductionRuntimePrimitiveResource["material"], node.material);
   const prepared = createBatchedLoopItems(state, node, nodeModel, material, mountOwner, readLiveNodeWorld, true, mode, sortCamera);
   // Each public marker retains one logical member. It is expanded before
   // culling or observers and does not itself authorize a native draw.

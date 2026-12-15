@@ -164,11 +164,11 @@ describe("migrate three: suggested public material options", () => {
     }
   });
 
-  it("keeps depth off GLBs and scene overrides, and custom alternatives off skinned GLBs and PBR slot overrides", () => {
+  it("allows native depth on GLBs and scene overrides while preserving custom shader restrictions", () => {
     const asset = defineAuraAssets({ mesh: { type: "model", format: "glb", url: "/mesh.glb" } }).mesh;
     const depth = material.depth();
-    expect(() => model(asset, { material: depth })).toThrow(/DEPTH_PREVIEW_TARGET_UNSUPPORTED/);
-    expect(() => scene().overrideMaterial(depth)).toThrow(/DEPTH_PREVIEW_OVERRIDE_UNSUPPORTED/);
+    expect(model(asset, { material: depth }).toJSON().material).toEqual(depth);
+    expect(scene().overrideMaterial(depth).toJSON().overrideMaterial).toEqual(depth);
 
     const map = texture.data({ width: 1, height: 1, data: new Uint8Array([255, 255, 255, 255]) });
     try {

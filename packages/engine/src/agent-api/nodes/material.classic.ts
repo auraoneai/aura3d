@@ -1,3 +1,6 @@
+import { auraTextureRefTexture } from "./texture.js";
+import * as classic from "./shaders/classic.js";
+import { toonInk, toonStyles, type ToonStyle } from "./shaders/toonStyle.js";
 // three.js r187 parity, step 8: the classic shading models and their texture slots.
 //   material.basic     unlit colour with maps (MeshBasicMaterial).
 //   material.lambert   diffuse-only lit surface (MeshLambertMaterial).
@@ -5,7 +8,7 @@
 //   material.toon      the gradient-map / textured form of the cel-shaded material (MeshToonMaterial).
 // Every model is generated as a portable `material.custom` program with paired GLSL and WGSL stages, so WebGL2 and
 // WebGPU draw the same surface. A slot that is not set adds no uniform, no sampler and no shader code. The programs take
-// no per-instance inputs: an instanced node draws once per instance with the instance folded into the model matrix. The same generator
+// matrix instances and matching four- and eight-weight forward/depth variants. The same generator
 // carries the shader hook (`shader: { uniforms, glsl, wgsl }`): named chunks of the built-in vertex and fragment stages
 // that an app may extend or replace, the counterpart of three's `onBeforeCompile`.
 
@@ -145,7 +148,7 @@ export interface AuraClassicMaterialOptions {
   readonly lightMap?: AuraClassicTexture;
   /** Scale of `lightMap`, default 1. */
   readonly lightMapIntensity?: number;
-  /** Per-material environment map, an equirectangular texture. */
+  /** Per-material environment map, an equirectangular texture or live cube handle. */
   readonly envMap?: AuraClassicTexture;
   /** How the environment combines with the surface colour, default "multiply". */
   readonly combine?: "multiply" | "mix" | "add";
@@ -178,13 +181,15 @@ export interface AuraClassicMaterialOptions {
 }
 
 /**
- * `material.lambert(options)`: diffuse-only lit surface. Every scene light (up to 16 directional, point and spot lights;
- * the key light's shadow) plus ambient, hemisphere and environment light, no specular highlight.
+ * `material.lambert(options)`: diffuse-only lit surface. Up to 16 directional, point, spot and rectangular
+ * lights with key and local shadows plus ambient, hemisphere and environment light, no specular highlight.
  *
  * @example
  * const clay = material.lambert({ color: "#c96f4a", emissive: "#220000", normalMap: assets.clayNormal });
  */
 export interface AuraLambertMaterialOptions extends AuraClassicMaterialOptions {
+  /** Derive one face normal per triangle before normal or bump mapping. */
+  readonly flatShading?: boolean;
   /** Emitted colour, default "#000000". */
   readonly emissive?: AuraColor;
   /** Scale of the emitted colour, default 1. */
@@ -227,6 +232,9 @@ export interface AuraPhongMaterialOptions extends AuraLambertMaterialOptions {
  * const hero = material.toon({ color: "#ffb347", gradientMap: threeToneHandle, map: assets.heroColour });
  */
 export interface AuraClassicToonOptions extends AuraLambertMaterialOptions {
+  readonly style?: ToonStyle;
+  /** Period in framebuffer pixels for crosshatch and stipple. */
+  readonly spacingPx?: number;
   /** Select a derivative-smoothed light threshold at 0.7 with Lambert normalization instead of discrete steps. */
   readonly toonCurve?: "softThreshold";
   /** Band count without a gradient map, 1..8, default 3. */
@@ -239,18 +247,21 @@ export interface AuraClassicToonOptions extends AuraLambertMaterialOptions {
   readonly rim?: AuraMaterialRimSpec;
 }
 
-type ClassicModel = "basic" | "lambert" | "phong" | "toon";
+type ClassicModel = "matcap" | "normal" | "basic" | "lambert" | "phong" | "toon";
 type AllOptions = AuraPhongMaterialOptions & AuraClassicToonOptions;
 
 interface Slot {
   /** Public uniform key; the program reads `u_<key>`. */
   readonly key: string;
+  readonly cube?: boolean;
   readonly uvSet: 0 | 1;
 }
 
 interface Plan {
   readonly model: ClassicModel;
   readonly lit: boolean;
+  readonly flat: boolean;
+  readonly banded: boolean;
   readonly owner: string;
   readonly map?: Slot;
   readonly alphaMap?: Slot;
@@ -263,6 +274,7 @@ interface Plan {
   readonly envMap?: Slot;
   readonly displacementMap?: Slot;
   readonly gradientMap?: Slot;
+  readonly style?: ToonStyle;
   readonly softThreshold: boolean;
   readonly gradientNearest: boolean;
   readonly objectNormals: boolean;
@@ -364,7 +376,7 @@ function lightLoopGlsl(accumulate: readonly string[]): string[] {
     "    vec4 spotShadow = u_lightData[base + 3];",
     "    vec4 areaUp = u_lightData[base + 5];",
     "    float kind = directionKind.w;",
-    "    if (kind > 2.5) continue;",
+    classic.areaGlsl, ...accumulate.map(line => `        ${line}`), classic.endArea,
     "    vec3 L = -directionKind.xyz;",
     "    float attenuation = 1.0;",
     "    if (kind > 0.5) {",
@@ -387,14 +399,16 @@ function lightLoopGlsl(accumulate: readonly string[]): string[] {
     "    }",
     "    L = L / max(length(L), 1e-4);",
     "    if (kind < 0.5 && spotShadow.z > 0.5) attenuation *= a3dSunShadow(worldPosition, N, L);",
+    classic.localGlsl,
     "    vec3 radiance = colorIntensity.rgb * colorIntensity.a * attenuation;",
     ...accumulate.map((line) => `    ${line}`),
     "  }"
   ];
 }
 
-function vertexGlsl(plan: Plan, hook: AuraShaderHookStages | undefined): string {
+function vertexGlsl(plan: Plan, hook: AuraShaderHookStages | undefined, weights: classic.Influences = 0): string {
   const lines: string[] = [];
+  lines.push(...classic.glslInputs(weights));
   if (plan.needNormal) lines.push("#define A3D_REQUIRES_VERTEX_NORMAL 1");
   if (plan.needUv1) lines.push("layout(location = 7) in vec2 a_uv1;");
   if (plan.vertexColors) lines.push("layout(location = 4) in vec4 a_color;");
@@ -415,7 +429,7 @@ function vertexGlsl(plan: Plan, hook: AuraShaderHookStages | undefined): string 
     ] : [])
   ], hook?.vertex?.position));
   lines.push(...chunk([
-    "  vec4 worldPosition = modelMatrix * vec4(transformed, 1.0);",
+    ...classic.glslTransform(weights, plan.needNormal),
     "  vClWorld = worldPosition.xyz;",
     ...(plan.needNormal ? ["  vClNormal = normalMatrix * objectNormal;"] : []),
     ...(plan.needUv0 ? ["  vClUv = uv;"] : []),
@@ -427,10 +441,11 @@ function vertexGlsl(plan: Plan, hook: AuraShaderHookStages | undefined): string 
   return lines.join("\n");
 }
 
-function fragmentGlsl(plan: Plan, hook: AuraShaderHookStages | undefined): string {
+function fragmentGlsl(plan: Plan, hook: AuraShaderHookStages | undefined, depth = false): string {
   const uv = (slot: Slot): string => (slot.uvSet === 1 ? "uv1" : "uv0");
   const lines: string[] = [];
-  if (plan.lit) lines.push(plan.model === "toon" ? "#include <a3d_shadow>" : "#include <a3d_ibl>\n#include <a3d_shadow>", "uniform float u_lightCount;", "uniform vec4 u_lightData[96];");
+  if (plan.lit) lines.push(classic.surface.localShadowGlsl, plan.model === "toon" ? "#include <a3d_shadow>" : "#include <a3d_ibl>\n#include <a3d_shadow>", "uniform float u_lightCount;", "uniform vec4 u_lightData[96];");
+  if (plan.model === "matcap") lines.push(classic.matcapDecodeGlsl);
   if (plan.rim) lines.push("#include <a3d_rim>");
   lines.push("in vec3 vClWorld;");
   if (plan.needNormal) lines.push("in vec3 vClNormal;");
@@ -438,7 +453,7 @@ function fragmentGlsl(plan: Plan, hook: AuraShaderHookStages | undefined): strin
   if (plan.needUv1) lines.push("in vec2 vClUv1;");
   if (plan.vertexColors) lines.push("in vec4 vClColor;");
   lines.push("out vec4 outColor;");
-  if (plan.envMap) lines.push(GLSL_EQUIRECT);
+  if (plan.envMap && !plan.envMap.cube) lines.push(GLSL_EQUIRECT);
   if (plan.model === "toon" && !plan.gradientMap) lines.push(plan.softThreshold ? GLSL_SOFT_THRESHOLD : GLSL_TOON_BAND);
   if (hook?.fragment?.declarations) lines.push(hook.fragment.declarations);
   lines.push("void main() {", "  vec3 worldPosition = vClWorld;");
@@ -448,6 +463,7 @@ function fragmentGlsl(plan: Plan, hook: AuraShaderHookStages | undefined): strin
   const texel = (name: string, slot: Slot): void => {
     lines.push(`  vec4 ${name} = texture(u_${slot.key}, ${uv(slot)});`);
   };
+  if (plan.flat) lines.push(classic.faceGlsl);
   if (plan.map) texel("clMapTexel", plan.map);
   if (plan.alphaMap) texel("clAlphaTexel", plan.alphaMap);
   if (plan.aoMap) texel("clAoTexel", plan.aoMap);
@@ -477,12 +493,14 @@ function fragmentGlsl(plan: Plan, hook: AuraShaderHookStages | undefined): strin
     ...(plan.map ? ["  diffuseColor *= clMapTexel;"] : []),
     ...(plan.vertexColors ? ["  diffuseColor *= vClColor;"] : [])
   ], hook?.fragment?.color));
+  const alphaCutout = plan.alphaTest ? ["  if (diffuseColor.a < u_clAlphaTest) discard;"] : [];
   lines.push(...chunk([
     ...(plan.alphaMap ? ["  diffuseColor.a *= clAlphaTexel.g;"] : []),
-    ...(plan.alphaTest ? ["  if (diffuseColor.a < u_clAlphaTest) discard;"] : [])
+    ...(depth || !plan.style ? alphaCutout : [])
   ], hook?.fragment?.alpha));
+  if (depth) return classic.surfaceNames([...lines, classic.depthGlsl, "}"].join("\n"), plan.banded, plan.model === "matcap");
   lines.push(...chunk(plan.needNormal ? [
-    "  vec3 N = normalize(vClNormal) * (gl_FrontFacing ? 1.0 : -1.0);",
+    `  vec3 N = normalize(${plan.flat ? "clFace" : "vClNormal"}) * (gl_FrontFacing ? 1.0 : -1.0);`,
     "  vec3 V = normalize(u_cameraPosition - worldPosition);",
     ...(plan.normalMap && plan.objectNormals ? [
       "  vec3 clObjectN = normalMatrix * (clNormalTexel.xyz * 2.0 - 1.0);",
@@ -513,7 +531,9 @@ function fragmentGlsl(plan: Plan, hook: AuraShaderHookStages | undefined): strin
   const occlusion = plan.aoMap ? "mix(1.0, clAoTexel.r, u_clAoMapIntensity)" : "1.0";
   const strength = plan.specularMap ? "clSpecularTexel.r" : "1.0";
   const lighting: string[] = [];
-  if (!plan.lit) {
+  if (plan.model === "matcap") lighting.push(classic.matcapGlsl);
+  else if (plan.model === "normal") lighting.push(classic.normalGlsl);
+  else if (!plan.lit) {
     lighting.push(`  vec3 outgoingLight = diffuseColor.rgb * ${plan.lightMap ? "(clLightTexel.rgb * u_clLightMapIntensity)" : "vec3(1.0)"} * ${occlusion};`);
   } else {
     lighting.push("  vec3 clDirectDiffuse = vec3(0.0);", "  vec3 clDirectSpecular = vec3(0.0);");
@@ -540,6 +560,8 @@ function fragmentGlsl(plan: Plan, hook: AuraShaderHookStages | undefined): strin
       lighting.push(plan.softThreshold
         ? "  vec3 outgoingLight = diffuseColor.rgb * (clDirectDiffuse + clIndirect) * 0.31830989;"
         : "  vec3 outgoingLight = diffuseColor.rgb * (clDirectDiffuse * 3.14159265 * 0.31830989 + clIndirect);");
+      if (plan.banded && !plan.gradientMap) lighting.push(classic.shadowBandGlsl);
+      if (plan.style) lighting.push(toonInk(plan.style, false));
     } else {
       lighting.push(`  vec3 clIndirect = (a3dEnvDiffuse(N)${plan.lightMap ? " + clLightTexel.rgb * u_clLightMapIntensity" : ""}) * ${occlusion};`);
       lighting.push(`  vec3 outgoingLight = diffuseColor.rgb * (clDirectDiffuse * 0.31830989 + clIndirect) + clDirectSpecular * ${strength};`);
@@ -548,7 +570,7 @@ function fragmentGlsl(plan: Plan, hook: AuraShaderHookStages | undefined): strin
   if (plan.envMap) {
     lighting.push(
       `  vec3 clEnvDir = ${plan.refraction ? "refract(-V, N, u_clRefractionRatio)" : "reflect(-V, N)"};`,
-      `  vec3 clEnv = textureLod(u_${plan.envMap.key}, clEquirectUv(clEnvDir), 0.0).rgb;`,
+      `  vec3 clEnv = textureLod(u_${plan.envMap.key}, ${plan.envMap.cube ? "clEnvDir" : "clEquirectUv(clEnvDir)"}, 0.0).rgb;`,
       `  float clEnvWeight = clamp(u_clReflectivity * ${strength}, 0.0, 1.0);`,
       plan.combine === "mix" ? "  outgoingLight = mix(outgoingLight, clEnv, clEnvWeight);"
         : plan.combine === "add" ? "  outgoingLight += clEnv * clEnvWeight;"
@@ -556,13 +578,14 @@ function fragmentGlsl(plan: Plan, hook: AuraShaderHookStages | undefined): strin
     );
   }
   lines.push(...chunk(lighting, hook?.fragment?.lighting));
+  if (plan.style) lines.push(...alphaCutout);
   lines.push(...chunk([
     ...(plan.emissive ? [`  outgoingLight += u_clEmissive * u_clEmissiveIntensity${plan.emissiveMap ? " * clEmissiveTexel.rgb" : ""};`] : []),
     ...(plan.rim ? ["  outgoingLight += a3dRim(N, V, u_clRimColor, u_clRimPower, u_clRimIntensity);"] : [])
   ], hook?.fragment?.emissive));
   lines.push(...chunk([`  outColor = vec4(outgoingLight, ${plan.blended ? "diffuseColor.a" : "1.0"});`], hook?.fragment?.output));
   lines.push("}");
-  return lines.join("\n");
+  return classic.surfaceNames(lines.join("\n"), plan.banded, plan.model === "matcap");
 }
 
 /* ------------------------------------------------------------------------- */
@@ -735,7 +758,7 @@ function lightLoopWgsl(accumulate: readonly string[]): string[] {
     "    let spotShadow = aura.u_lightData[base + 3u];",
     "    let areaUp = aura.u_lightData[base + 5u];",
     "    let kind = directionKind.w;",
-    "    if (kind > 2.5) { continue; }",
+    classic.areaWgsl, ...accumulate.map(line => `        ${line}`), classic.endArea,
     "    var L = -directionKind.xyz;",
     "    var attenuation = 1.0;",
     "    if (kind > 0.5) {",
@@ -759,6 +782,7 @@ function lightLoopWgsl(accumulate: readonly string[]): string[] {
     "    }",
     "    L = L / max(length(L), 1e-4);",
     "    if (kind < 0.5 && spotShadow.z > 0.5) { attenuation = attenuation * a3dSunShadow(worldPosition, N, L); }",
+    classic.localWgsl,
     "    let radiance = colorIntensity.rgb * colorIntensity.a * attenuation;",
     ...accumulate.map((line) => `    ${line}`),
     "  }"
@@ -776,16 +800,18 @@ function varyings(plan: Plan): readonly { readonly name: string; readonly type: 
   ];
 }
 
-function vertexWgsl(plan: Plan, hook: AuraShaderHookStages | undefined): string {
+function vertexWgsl(plan: Plan, hook: AuraShaderHookStages | undefined, weights: classic.Influences = 0): string {
   const lines: string[] = [WGSL_MARKER, WGSL_CLIP, "struct ClVertexOutput {", "  @builtin(position) position: vec4<f32>,"];
   varyings(plan).forEach((varying, index) => lines.push(`  @location(${index}) ${varying.name}: ${varying.type},`));
   lines.push("};");
   if (hook?.vertex?.declarations) lines.push(hook.vertex.declarations);
+  if (weights) lines.push(classic.surface.skinningWgsl);
   lines.push("@vertex fn vs_main(", "  @location(0) a_position: vec3<f32>,");
   if (plan.needNormal) lines.push("  @location(1) a_normal: vec3<f32>,");
   if (plan.needUv0) lines.push("  @location(2) a_uv: vec2<f32>,");
   if (plan.vertexColors) lines.push("  @location(4) a_color: vec4<f32>,");
   if (plan.needUv1) lines.push("  @location(7) a_uv1: vec2<f32>,");
+  lines.push(...classic.wgslInputs(weights));
   lines[lines.length - 1] = lines[lines.length - 1]!.replace(/,$/, "");
   lines.push(") -> ClVertexOutput {", "  var out: ClVertexOutput;");
   const displaced = plan.displacementMap;
@@ -798,7 +824,7 @@ function vertexWgsl(plan: Plan, hook: AuraShaderHookStages | undefined): string 
     ] : [])
   ], hook?.vertex?.position));
   lines.push(...chunk([
-    "  var worldPosition = aura.u_modelMatrix * vec4<f32>(transformed, 1.0);",
+    ...classic.wgslTransform(weights, plan.needNormal),
     "  out.vClWorld = worldPosition.xyz;",
     ...(plan.needNormal ? ["  out.vClNormal = clMat3Mul(aura.u_normalMatrix, objectNormal);"] : []),
     ...(plan.needUv0 ? ["  out.vClUv = a_uv;"] : []),
@@ -810,14 +836,15 @@ function vertexWgsl(plan: Plan, hook: AuraShaderHookStages | undefined): string 
   return lines.join("\n");
 }
 
-function fragmentWgsl(plan: Plan, hook: AuraShaderHookStages | undefined): string {
+function fragmentWgsl(plan: Plan, hook: AuraShaderHookStages | undefined, depth = false): string {
   const uv = (slot: Slot): string => (slot.uvSet === 1 ? "uv1" : "uv0");
   const lines: string[] = [WGSL_MARKER];
-  if (plan.lit) lines.push(WGSL_HEMI, WGSL_SUN_SHADOW);
+  if (plan.lit) lines.push(WGSL_HEMI, WGSL_SUN_SHADOW, classic.surface.localShadowWgsl);
   if (plan.lit && plan.model !== "toon") lines.push(WGSL_ENV_DIFFUSE);
+  if (plan.model === "matcap") lines.push(classic.matcapDecodeWgsl);
   if (plan.rim) lines.push(WGSL_RIM);
   if (plan.fog) lines.push(WGSL_FOG);
-  if (plan.envMap) lines.push(WGSL_EQUIRECT);
+  if (plan.envMap && !plan.envMap.cube) lines.push(WGSL_EQUIRECT);
   if (plan.model === "toon" && !plan.gradientMap) lines.push(plan.softThreshold ? WGSL_SOFT_THRESHOLD : WGSL_TOON_BAND);
   if (hook?.fragment?.declarations) lines.push(hook.fragment.declarations);
   lines.push("@fragment fn fs_main(", "  @builtin(front_facing) frontFacing: bool,", "  @builtin(position) fragCoord: vec4<f32>,");
@@ -829,6 +856,7 @@ function fragmentWgsl(plan: Plan, hook: AuraShaderHookStages | undefined): strin
   const texel = (name: string, slot: Slot): void => {
     lines.push(`  let ${name} = textureSample(u_${slot.key}Texture, u_${slot.key}Sampler, ${uv(slot)});`);
   };
+  if (plan.flat) lines.push(classic.faceWgsl);
   if (plan.map) texel("clMapTexel", plan.map);
   if (plan.alphaMap) texel("clAlphaTexel", plan.alphaMap);
   if (plan.aoMap) texel("clAoTexel", plan.aoMap);
@@ -858,12 +886,14 @@ function fragmentWgsl(plan: Plan, hook: AuraShaderHookStages | undefined): strin
     ...(plan.map ? ["  diffuseColor = diffuseColor * clMapTexel;"] : []),
     ...(plan.vertexColors ? ["  diffuseColor = diffuseColor * vClColor;"] : [])
   ], hook?.fragment?.color));
+  const alphaCutout = plan.alphaTest ? ["  if (diffuseColor.a < aura.u_clAlphaTest) { discard; }"] : [];
   lines.push(...chunk([
     ...(plan.alphaMap ? ["  diffuseColor.a = diffuseColor.a * clAlphaTexel.g;"] : []),
-    ...(plan.alphaTest ? ["  if (diffuseColor.a < aura.u_clAlphaTest) { discard; }"] : [])
+    ...(depth || !plan.style ? alphaCutout : [])
   ], hook?.fragment?.alpha));
+  if (depth) return classic.surfaceNames([...lines, classic.depthWgsl, "}"].join("\n"), plan.banded, plan.model === "matcap");
   lines.push(...chunk(plan.needNormal ? [
-    "  var N = normalize(vClNormal);",
+    `  var N = normalize(${plan.flat ? "clFace" : "vClNormal"});`,
     "  if (!frontFacing) { N = -N; }",
     "  let V = normalize(aura.u_cameraPosition - worldPosition);",
     ...(plan.normalMap && plan.objectNormals ? [
@@ -892,7 +922,9 @@ function fragmentWgsl(plan: Plan, hook: AuraShaderHookStages | undefined): strin
   const occlusion = plan.aoMap ? "mix(1.0, clAoTexel.r, aura.u_clAoMapIntensity)" : "1.0";
   const strength = plan.specularMap ? "clSpecularTexel.r" : "1.0";
   const lighting: string[] = [];
-  if (!plan.lit) {
+  if (plan.model === "matcap") lighting.push(classic.matcapWgsl);
+  else if (plan.model === "normal") lighting.push(classic.normalWgsl);
+  else if (!plan.lit) {
     lighting.push(`  var outgoingLight = diffuseColor.rgb * ${plan.lightMap ? "(clLightTexel.rgb * aura.u_clLightMapIntensity)" : "vec3<f32>(1.0)"} * ${occlusion};`);
   } else {
     lighting.push("  var clDirectDiffuse = vec3<f32>(0.0);", "  var clDirectSpecular = vec3<f32>(0.0);");
@@ -922,6 +954,8 @@ function fragmentWgsl(plan: Plan, hook: AuraShaderHookStages | undefined): strin
       lighting.push(plan.softThreshold
         ? "  var outgoingLight = diffuseColor.rgb * (clDirectDiffuse + clIndirect) * 0.31830989;"
         : "  var outgoingLight = diffuseColor.rgb * (clDirectDiffuse * 3.14159265 * 0.31830989 + clIndirect);");
+      if (plan.banded && !plan.gradientMap) lighting.push(classic.shadowBandWgsl);
+      if (plan.style) lighting.push(toonInk(plan.style, true));
     } else {
       lighting.push(`  let clIndirect = (a3dEnvDiffuse(N)${plan.lightMap ? " + clLightTexel.rgb * aura.u_clLightMapIntensity" : ""}) * ${occlusion};`);
       lighting.push(`  var outgoingLight = diffuseColor.rgb * (clDirectDiffuse * 0.31830989 + clIndirect) + clDirectSpecular * ${strength};`);
@@ -930,7 +964,7 @@ function fragmentWgsl(plan: Plan, hook: AuraShaderHookStages | undefined): strin
   if (plan.envMap) {
     lighting.push(
       `  let clEnvDir = ${plan.refraction ? "refract(-V, N, aura.u_clRefractionRatio)" : "reflect(-V, N)"};`,
-      `  let clEnv = textureSampleLevel(u_${plan.envMap.key}Texture, u_${plan.envMap.key}Sampler, clEquirectUv(clEnvDir), 0.0).rgb;`,
+      `  let clEnv = textureSampleLevel(u_${plan.envMap.key}Texture, u_${plan.envMap.key}Sampler, ${plan.envMap.cube ? "clEnvDir" : "clEquirectUv(clEnvDir)"}, 0.0).rgb;`,
       `  let clEnvWeight = clamp(aura.u_clReflectivity * ${strength}, 0.0, 1.0);`,
       plan.combine === "mix" ? "  outgoingLight = mix(outgoingLight, clEnv, clEnvWeight);"
         : plan.combine === "add" ? "  outgoingLight = outgoingLight + clEnv * clEnvWeight;"
@@ -938,6 +972,7 @@ function fragmentWgsl(plan: Plan, hook: AuraShaderHookStages | undefined): strin
     );
   }
   lines.push(...chunk(lighting, hook?.fragment?.lighting));
+  if (plan.style) lines.push(...alphaCutout);
   lines.push(...chunk([
     ...(plan.emissive ? [`  outgoingLight = outgoingLight + aura.u_clEmissive * aura.u_clEmissiveIntensity${plan.emissiveMap ? " * clEmissiveTexel.rgb" : ""};`] : []),
     ...(plan.rim ? ["  outgoingLight = outgoingLight + a3dRim(N, V, aura.u_clRimColor, aura.u_clRimPower, aura.u_clRimIntensity);"] : [])
@@ -945,17 +980,19 @@ function fragmentWgsl(plan: Plan, hook: AuraShaderHookStages | undefined): strin
   lines.push(...chunk([`  var outColor = vec4<f32>(outgoingLight, ${plan.blended ? "diffuseColor.a" : "1.0"});`], hook?.fragment?.output));
   if (plan.fog) lines.push("  outColor = vec4<f32>(a3dApplyEnvironmentFog(outColor.rgb, worldPosition, fragCoord.xy), outColor.a);");
   lines.push("  return outColor;", "}");
-  return lines.join("\n");
+  return classic.surfaceNames(lines.join("\n"), plan.banded, plan.model === "matcap");
 }
 
 /* ------------------------------------------------------------------------- */
 /* Builder                                                                    */
 /* ------------------------------------------------------------------------- */
 
-function buildClassicMaterial(model: ClassicModel, owner: string, options: AllOptions): AuraMaterialSpec {
+function buildClassicMaterial(model: ClassicModel, owner: string, options: AllOptions, banded?: Pick<AuraCustomMaterialSpec, "uniforms" | "defines">): AuraMaterialSpec {
   if (options === null || typeof options !== "object" || Array.isArray(options)) throw new TypeError(`${owner}: options must be an object`);
   assertHook(options.shader, owner);
-  const lit = model !== "basic";
+  if (options.flatShading !== undefined && typeof options.flatShading !== "boolean") throw new TypeError(`${owner}: flatShading must be a boolean`);
+  const view = model === "matcap" || model === "normal";
+  const lit = !view && model !== "basic";
   const uniforms: Record<string, AuraCustomUniformSpec> = {};
   const aliases: Record<string, string> = {};
   const scalar = (key: string, alias: string, value: number): void => {
@@ -974,6 +1011,10 @@ function buildClassicMaterial(model: ClassicModel, owner: string, options: AllOp
     if (requested !== undefined && requested !== 0 && requested !== 1) throw new RangeError(`${owner}: texCoords.${field} must be 0 or 1`);
     // A colour asset uploads as sRGB, so the sampler decodes before it filters (and before mip selection), the way
     // `material.pbr` reads its base-colour map. A handle already carries its own colour space.
+    if (field === "envMap" && value.kind === "aura-texture-ref" && auraTextureRefTexture(value)?.dimension === "cube") {
+      uniforms[key] = { type: "texture-cube", value };
+      return { key, uvSet: 0, cube: true };
+    }
     uniforms[key] = srgb && value.kind === "aura-asset-ref" ? { type: "texture2d", value, colorSpace: "srgb" } : { type: "texture2d", value };
     return { key, uvSet: requested ?? defaultUv };
   };
@@ -982,17 +1023,22 @@ function buildClassicMaterial(model: ClassicModel, owner: string, options: AllOp
   if (options.transparent !== undefined && typeof options.transparent !== "boolean") throw new TypeError(`${owner}: transparent must be a boolean`);
   const alphaTestValue = finite(options.alphaTest, 0, 0, 1, owner, "alphaTest");
   const blended = options.transparent === true || opacity < 1;
-  colour("clColor", "color", options.color ?? (model === "toon" ? "#d7dee8" : "#ffffff"));
-  scalar("clOpacity", "opacity", opacity);
+  colour(model === "matcap" ? "matcapColor" : "clColor", "color", options.color ?? (model === "toon" ? "#d7dee8" : "#ffffff"));
+  scalar(model === "matcap" ? "matcapOpacity" : "clOpacity", "opacity", opacity);
 
-  const map = slot("map", "clMap", true);
+  const map = model === "matcap" ? undefined : slot("map", "clMap", true);
+  if (model === "matcap") {
+    if (!isTexture(options.map)) throw new TypeError("material.matcap: map must be a texture handle or typed texture asset");
+    uniforms.matcapMap = { type: "texture2d", value: options.map };
+    uniforms.matcapDecodeSrgb = { type: "f32", value: options.map.kind === "aura-asset-ref" ? 1 : 0 };
+  }
   const alphaMap = slot("alphaMap", "clAlphaMap", false);
   const aoMap = slot("aoMap", "clAoMap", false);
   const lightMap = slot("lightMap", "clLightMap", true, 1);
   const specularMap = slot("specularMap", "clSpecularMap", false);
   const emissiveMap = lit ? slot("emissiveMap", "clEmissiveMap", true) : undefined;
-  const normalMap = lit ? slot("normalMap", "clNormalMap", false) : undefined;
-  const bumpMap = lit ? slot("bumpMap", "clBumpMap", false) : undefined;
+  const normalMap = lit || view ? slot("normalMap", "clNormalMap", false) : undefined;
+  const bumpMap = lit || view ? slot("bumpMap", "clBumpMap", false) : undefined;
   const displacementMap = slot("displacementMap", "clDisplacementMap", false);
   const envMap = slot("envMap", "clEnvMap", true);
   const gradientMap = model === "toon" ? slot("gradientMap", "clGradientMap", false) : undefined;
@@ -1027,6 +1073,11 @@ function buildClassicMaterial(model: ClassicModel, owner: string, options: AllOp
   }
   const gradientFilter = options.gradientMapFilter ?? "nearest";
   if (gradientFilter !== "nearest" && gradientFilter !== "linear") throw new RangeError(`${owner}: gradientMapFilter must be nearest or linear`);
+  const style = options.style;
+  if (style !== undefined && (model !== "toon" || !toonStyles.includes(style))) throw new TypeError(`${owner}: unsupported toon style`);
+  if (style === "crosshatch" || style === "stipple") {
+    scalar("clInkSpacing", "spacingPx", finite(options.spacingPx, 9, 3, 512, owner, "spacingPx"));
+  } else if (options.spacingPx !== undefined) throw new TypeError(`${owner}: spacingPx requires crosshatch or stipple`);
   const softThreshold = options.toonCurve === "softThreshold";
   if (options.toonCurve !== undefined && (!softThreshold || model !== "toon" || gradientMap || options.steps !== undefined || options.gradientMapFilter !== undefined)) {
     throw new TypeError(`${owner}: toonCurve must be softThreshold without steps, gradientMap or gradientMapFilter`);
@@ -1052,8 +1103,8 @@ function buildClassicMaterial(model: ClassicModel, owner: string, options: AllOp
   const fragmentSlots = [map, alphaMap, aoMap, lightMap, specularMap, emissiveMap, normalMap, bumpMap];
   const allSlots = [...fragmentSlots, displacementMap];
   const plan: Plan = {
-    model, lit, owner, map, alphaMap, aoMap, lightMap, specularMap, emissiveMap, normalMap, bumpMap, envMap, displacementMap, gradientMap,
-    softThreshold,
+    model, lit, banded: !!banded, flat: options.flatShading === true, owner, map, alphaMap, aoMap, lightMap, specularMap, emissiveMap, normalMap, bumpMap, envMap, displacementMap, gradientMap,
+    style, softThreshold,
     gradientNearest: gradientFilter === "nearest",
     objectNormals: normalMapType === "object",
     combine,
@@ -1064,7 +1115,7 @@ function buildClassicMaterial(model: ClassicModel, owner: string, options: AllOp
     vertexColors: options.vertexColors === true,
     fog: options.fog !== false,
     blended,
-    needNormal: lit || envMap !== undefined || displacementMap !== undefined,
+    needNormal: lit || view || envMap !== undefined || displacementMap !== undefined,
     // A hook may read `uv0` without the material using a map.
     needUv0: hook !== undefined || allSlots.some((entry) => entry?.uvSet === 0),
     needUv1: allSlots.some((entry) => entry?.uvSet === 1)
@@ -1075,11 +1126,28 @@ function buildClassicMaterial(model: ClassicModel, owner: string, options: AllOp
     vertex: vertexWgsl(plan, hook?.wgsl),
     fragment: fragmentWgsl(plan, hook?.wgsl)
   };
+  const glsl = { vertex: vertexGlsl(plan, hook?.glsl), fragment: fragmentGlsl(plan, hook?.glsl) };
+  // Depth reuses the same displacement, color and cutout code without lighting.
+  const depthPlan = { ...plan, lit: false, fog: false, rim: false, flat: false, normalMap: undefined, bumpMap: undefined,
+    aoMap: undefined, lightMap: undefined, emissiveMap: undefined, specularMap: undefined, envMap: undefined };
+  const glDepth = fragmentGlsl(depthPlan, hook?.glsl, true);
+  const gpuDepth = fragmentWgsl(depthPlan, hook?.wgsl, true);
+  const variant = (weights: 4 | 8) => {
+    const glVertex = vertexGlsl(plan, hook?.glsl, weights);
+    const gpuVertex = vertexWgsl(plan, hook?.wgsl, weights);
+    return {
+      forward: { glsl: { vertex: glVertex, fragment: glsl.fragment }, wgsl: { vertex: gpuVertex, fragment: wgslPair!.fragment } },
+      depth: { glsl: { vertex: glVertex, fragment: glDepth }, wgsl: { vertex: gpuVertex, fragment: gpuDepth } }
+    };
+  };
   const custom: AuraCustomMaterialSpec = {
-    glsl: { vertex: vertexGlsl(plan, hook?.glsl), fragment: fragmentGlsl(plan, hook?.glsl) },
+    glsl,
+    ...(wgslPair ? {
+      depthStages: { glsl: { vertex: glsl.vertex, fragment: glDepth }, wgsl: { vertex: wgslPair.vertex, fragment: gpuDepth } },
+      skinningStages: { four: variant(4), eight: variant(8) }
+    } : {}),
     ...(wgslPair ? { wgsl: wgslPair } : {}),
-    uniforms,
-    uniformAliases: aliases,
+    ...(banded ?? { uniforms, uniformAliases: aliases }),
     ...(blended ? { transparent: true } : {}),
     ...(options.side === undefined ? {} : { side: options.side }),
     ...(options.shadowSide === undefined ? {} : { shadowSide: options.shadowSide }),
@@ -1087,7 +1155,7 @@ function buildClassicMaterial(model: ClassicModel, owner: string, options: AllOp
     castShadow: true
   };
   assertAuraCustomMaterialSpec(custom, owner);
-  return { kind: "custom", custom };
+  return { kind: "custom", custom, ...(plan.flat ? { flatShading: true } : {}) };
 }
 
 /**
@@ -1127,7 +1195,7 @@ export function phongMaterial(options: AuraPhongMaterialOptions = {}): AuraMater
  * do not switch forms on their own, so a scene written against the banded form draws exactly as before.
  */
 const CLASSIC_TOON_KEYS: readonly string[] = [
-  "toonCurve", "gradientMap", "gradientMapFilter", "map", "alphaMap", "aoMap", "lightMap", "envMap", "specularMap", "displacementMap",
+  "style", "spacingPx", "toonCurve", "gradientMap", "gradientMapFilter", "map", "alphaMap", "aoMap", "lightMap", "envMap", "specularMap", "displacementMap",
   "emissiveMap", "normalMap", "bumpMap", "shader"
 ];
 
@@ -1149,4 +1217,15 @@ export function usesClassicToonOptions(options: object): boolean {
  */
 export function classicToonMaterial(options: AuraClassicToonOptions = {}): AuraMaterialSpec {
   return buildClassicMaterial("toon", "material.toon", options);
+}
+
+
+/** View-dependent unlit surfaces use the same deformed position and perturbed normal as the lit models. */
+export function classicViewMaterial(model: "matcap" | "normal", options: AuraLambertMaterialOptions): AuraMaterialSpec {
+  return buildClassicMaterial(model, `material.${model}`, { ...options, fog: false });
+}
+
+
+export function bandedClassicMaterial(options: AuraClassicToonOptions, bindings: Pick<AuraCustomMaterialSpec, "uniforms" | "defines">): AuraMaterialSpec {
+  return buildClassicMaterial("toon", "material.toon", options, bindings);
 }

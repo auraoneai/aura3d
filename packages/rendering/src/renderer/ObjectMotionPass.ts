@@ -219,7 +219,7 @@ function vertexRate(buffer: VertexBuffer): boolean {
  * Current and previous deformed positions (morph, then skin) for one draw.
  * Returns undefined when a deformation input has no vertex correspondence.
  */
-export function deformObjectMotionGeometry(item: RenderItem, inputs: Pick<VelocityMotionInputs, "previousMorphWeights" | "previousJointMatrices">): Geometry | undefined {
+export function deformObjectMotionGeometry(item: RenderItem, inputs: Pick<VelocityMotionInputs, "previousMorphWeights" | "previousJointMatrices" | "positionHook" | "previousPositionHook">): Geometry | undefined {
   const source = item.geometry;
   const format = source.vertexBuffer.format;
   if (!format.hasAttribute("position")) return undefined;
@@ -282,6 +282,12 @@ export function deformObjectMotionGeometry(item: RenderItem, inputs: Pick<Veloci
         [cx, cy, cz] = current as [number, number, number];
         [px, py, pz] = previous as [number, number, number];
       }
+    }
+    if (inputs.positionHook) {
+      const now = inputs.positionHook([cx, cy, cz]);
+      const before = (inputs.previousPositionHook ?? inputs.positionHook)([px, py, pz]);
+      cx = now[0]!; cy = now[1]!; cz = now[2]!;
+      px = before[0]!; py = before[1]!; pz = before[2]!;
     }
     const offset = vertex * 6;
     out[offset] = cx; out[offset + 1] = cy; out[offset + 2] = cz;
@@ -390,7 +396,7 @@ export function renderObjectMotion(device: RenderDevice, library: ShaderLibrary,
       let geometry = item.geometry;
       let deformed = false;
       let poseUnavailable = inputs.poseUnavailable;
-      if (item.skinning || item.morphTargets?.length) {
+      if (item.skinning || item.morphTargets?.length || inputs.positionHook) {
         const result = deformObjectMotionGeometry(item, inputs);
         if (result) { transient.push(result); geometry = result; deformed = true; deformedDraws += 1; }
         else { poseUnavailable = true; unsupported.add("deformation-motion"); }

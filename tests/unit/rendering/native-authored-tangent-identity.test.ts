@@ -104,7 +104,7 @@ describe("generated WGSL uses the authored frame for every tangent-space map", (
     expect(fragment).toContain(AUTHORED_TANGENT_WGSL);
     expect(fragment).toContain("let authoredFrame = a3dAuthoredTangentFrame(geometryNormal, input.tangent, select(-1.0, 1.0, frontFacing));");
     expect(fragment).toContain("if (authoredTangentPresent) { n = a3dAuthoredMapNormal(authoredFrame, normalTexel, material.normalControls.y); }");
-    expect(fragment).toContain("if (authoredTangentPresent) { coatNormal = a3dAuthoredMapNormal(authoredFrame, coatNormalTexel, material.coat.z); }");
+    expect(fragment).toContain("if (authoredTangentPresent) { coatNormal = a3dAuthoredMapNormal(authoredFrame, vec3f(coatNormalTexel.xy * vec2f(material.coat.z, material.transmission.w), coatNormalTexel.z), 1.0); }");
     expect(fragment).toContain("if (authoredTangentPresent) { anTangent = authoredFrame[0]; anBitangent = authoredFrame[1]; }");
     // The anisotropy-UV derivative frame no longer overrides an authored tangent.
     expect(fragment).toContain("if (!authoredTangentPresent && abs(anUvDet) > 0.00000001) {");
@@ -133,7 +133,7 @@ describe("generated GLSL uses the authored frame for every tangent-space map", (
     expect(fragment).toContain("N = a3dAuthoredMapNormal(a3dAuthoredTangentFrame(geometryNormal, v_prd04Tangent, a3dPrd04FaceDirection()), a3dNormalTexel, u_normalScale);");
     expect(fragment).toContain("mat3 a3dPrd04Tbn = a3dAuthoredTangentFrame( geometryNormal, v_prd04Tangent, a3dPrd04FaceDirection() );");
     expect(fragment).toContain("if ( !a3dPrd04TangentAuthored && abs( a3dAnDet ) > 1e-8 ) {");
-    expect(fragment).toContain("if ( a3dPrd04TangentAuthored ) a3dCoatNormal = a3dAuthoredMapNormal( mat3( a3dPrd04TangentT, a3dPrd04TangentB, geometryNormal ), a3dCoatTexel, u_clearcoatNormalScale );");
+    expect(fragment).toContain("if ( a3dPrd04TangentAuthored ) a3dCoatNormal = a3dAuthoredMapNormal( mat3( a3dPrd04TangentT, a3dPrd04TangentB, geometryNormal ), vec3(a3dCoatTexel.xy * a3dCoatScale(), a3dCoatTexel.z), 1.0 );");
     // Declarations precede main, and the authored override follows the derivative fallback.
     const main = fragment.indexOf("void main()");
     expect(fragment.indexOf("in vec4 v_prd04Tangent;")).toBeLessThan(main);

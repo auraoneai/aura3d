@@ -39,6 +39,7 @@
  *     a stage it cannot wrap is named in `customDiagnostics` (`CUSTOM_FOG_UNAPPLIED`).
  */
 
+import { motionHookBySpec, type MotionHook } from "../materials/motionHook.js";
 import {
   PortableShaderMaterial,
   depthBindings,
@@ -126,6 +127,7 @@ const LOWERED_TYPES: Record<SupportedCustomUniformType, { kind: MaterialUniformK
   mat4: { kind: "mat4", glsl: "mat4" },
   texture2d: { kind: "texture2d", glsl: "sampler2D" },
   "texture2d-array": { kind: "texture2d-array", glsl: "sampler2DArray" },
+  "texture-cube": { kind: "textureCube", glsl: "samplerCube" },
   texture3d: { kind: "texture3d", glsl: "sampler3D" },
   depth2d: { kind: "depth2d", glsl: depthBindings.depth2d.glsl },
   "depth2d-array": { kind: "depth2d-array", glsl: depthBindings["depth2d-array"].glsl },
@@ -169,11 +171,11 @@ function lowerUniforms(spec: AuraCustomMaterialSpec): readonly LoweredUniform[] 
     const auraType = (isRecord(uniform) ? uniform.type : uniform) as AuraCustomUniformType;
     if (!isSupportedCustomUniformType(auraType)) invalidSpec("material.custom", `uniform "${publicName}" has unsupported type ${auraType}`);
     const lowered = LOWERED_TYPES[auraType];
-    const uniformName = publicName.startsWith("u_") ? publicName : `u_${publicName}`;
+    const uniformName = spec.rawAttributes || publicName.startsWith("u_") ? publicName : `u_${publicName}`;
     const value = isRecord(uniform) && uniform.value !== undefined
       ? normalizeCustomUniformValue(auraType, uniform.value, publicName)
       : isCustomTextureUniformType(auraType)
-        ? new TextureBinding({ name: uniformName, texture: null, required: auraType !== "texture2d", expectedDimension: isDepthBindingKind(auraType) ? depthBindings[auraType].dimension : auraType === "texture3d" ? "3d" : auraType === "texture2d-array" ? "2d-array" : "2d" })
+        ? new TextureBinding({ name: uniformName, texture: null, required: auraType !== "texture2d", expectedDimension: isDepthBindingKind(auraType) ? depthBindings[auraType].dimension : auraType === "texture-cube" ? "cube" : auraType === "texture3d" ? "3d" : auraType === "texture2d-array" ? "2d-array" : "2d" })
         : DEFAULT_VALUES[auraType];
     out.push({
       name: uniformName,
@@ -505,7 +507,10 @@ function customRenderState(spec: AuraCustomMaterialSpec): Partial<RenderState> {
   const blendMode: BlendMode = !transparent ? "opaque"
     : spec.blending === "additive" ? "additive"
       : spec.blending === "multiply" ? "multiply"
-        : "alpha"; // "normal"/"subtractive"→alpha (documented limit: no subtractive blend mode)
+      : spec.blending === "subtractive" ? {
+        kind: "custom", color: { equation: "reverse-subtract", src: "one", dst: "one" },
+        alpha: { equation: "add", src: "zero", dst: "one" }
+      } : "alpha";
   // r187 parity (s04): the shared render-state options (and a custom blend equation) ride on top.
   return applyMaterialRenderOptions({
     blend: transparent,
@@ -538,18 +543,20 @@ const normalizeHashableValue = (value: unknown): unknown => {
 /** FNV-1a over the canonical spec — identical specs share one program cache entry. */
 export function customMaterialCacheKey(spec: AuraCustomMaterialSpec): string {
   const canonical = stableSpecStringify({
-    ...(spec.rawAttributes ? { rawAttributes: spec.rawAttributes } : {}),
+    ...(spec.rawAttributes ? { rawAttributes: spec.rawAttributes, transforms: spec.rawTransforms ?? [], order: Object.keys(spec.uniforms ?? {}) } : {}),
+    ...(spec.programRevision ? { revision: spec.programRevision, uniformOrder: Object.keys(spec.uniforms ?? {}) } : {}),
+    ...(spec.uniformGroups ? { groups: spec.uniformGroups.map(group => [group.name, group.fingerprint]) } : {}),
     glsl: spec.glsl,
     wgsl: spec.wgsl ?? null,
-    graphDepth: graphDepthOf(spec) ?? null,
-    graphSkinning: graphSkinningOf(spec) ?? null,
+    graphDepth: spec.depthStages ?? graphDepthOf(spec) ?? null,
+    graphSkinning: spec.skinningStages ?? graphSkinningOf(spec) ?? null,
     graphStorageLayouts: graphStorageOf(spec) ? { forward: graphStorageOf(spec)!.forwardLayouts, depth: graphStorageOf(spec)!.depthLayouts } : null,
     defines: spec.defines ?? {},
     uniforms: Object.fromEntries(Object.entries(spec.uniforms ?? {}).map(([name, uniform]) => [
       name,
       typeof uniform !== "string" && uniform.type === "data"
-        ? { type: uniform.type, dataType: uniform.dataType, value: uniform.value }
-        : isRecord(uniform) ? { type: uniform.type, value: normalizeHashableValue(uniform.value) } : uniform
+        ? { type: uniform.type, dataType: uniform.dataType, ...(spec.programRevision ? {} : { value: uniform.value }) }
+        : isRecord(uniform) ? { type: uniform.type, ...(spec.programRevision ? {} : { value: normalizeHashableValue(uniform.value) }) } : uniform
     ])),
     patch: spec.patch ?? {},
     ...(spec.wgslPatch ? { wgslPatch: spec.wgslPatch } : {}),
@@ -766,7 +773,10 @@ export function hasPositionQueryCertificate(value: unknown): boolean {
  * WebGL2-only and the WebGPU device fails closed with `WGSL_PROGRAM_MISSING`.
  */
 export class AuraCustomShaderMaterial extends PortableShaderMaterial {
-  /** `fog: true` on a fragment stage the fog wrapper could not wrap (no `void main()` or no `out vec4`). */
+  private readonly motionHook: MotionHook | undefined;
+  snapshotMotionPosition(read: (name: string) => unknown) {
+    return this.graphSourcesPristine ? this.motionHook?.snapshot(name => read(customUniformNameFor(name))) : undefined;
+  }
   private readonly fogUnapplied: boolean;
   /**
    * GU47 E-D (`castShadow: true`): shader-library key of the depth program (this material's baked vertex stage with a
@@ -814,7 +824,7 @@ export class AuraCustomShaderMaterial extends PortableShaderMaterial {
       glsl: { vertex: glslVertex, fragment: glslFragment },
       ...(spec.wgsl
         ? {
-          wgsl: raw ? { raw: true, vertex: spec.wgsl.vertex!, fragment: spec.wgsl.fragment! } : {
+          wgsl: raw ? { raw: true, ...(spec.rawTransforms ? { rawTransforms: Object.freeze([...spec.rawTransforms]) } : {}), vertex: spec.wgsl.vertex!, fragment: spec.wgsl.fragment! } : {
             vertex: wgslStage(spec.wgsl.vertex, DEFAULT_WGSL_VERTEX, spec.wgslPatch),
             fragment: wgslStage(spec.wgsl.fragment, "", spec.wgslPatch),
             ...(graphStorage ? { storageBindings: graphStorage.forwardLayouts } : {})
@@ -829,6 +839,7 @@ export class AuraCustomShaderMaterial extends PortableShaderMaterial {
       shaderLibrary,
       sources,
       uniforms,
+      ...(spec.uniformGroups ? { uniformGroups: spec.uniformGroups } : {}),
       renderState: customRenderState(spec),
       requiredAttributes: raw ? Object.keys(raw) : [...new Set(["a_position", ...customAttributes, ...graphAttributes, ...tslAttributes])],
       ...(graphAttributes.length ? { graphMaterial: true } : {}),
@@ -836,15 +847,16 @@ export class AuraCustomShaderMaterial extends PortableShaderMaterial {
       ...(graphStorage ? { graphStorage: { forward: graphStorage.forward, depth: graphStorage.depth } } : {}),
       ...(!raw && /^\s*\/\/ @aura3d-graph-lighting:metallic-roughness\s*$/m.test(vertexSource) ? { graphLightingModel: "metallic-roughness" as const } : {})
     });
-    this.graphShadowTemplate = graphAttributes.length ? fullSources : undefined;
+    this.motionHook = certifiedGraphSpec ? motionHookBySpec.get(spec) : undefined;
+    this.graphShadowTemplate = graphAttributes.length || (certifiedGraphSpec && spec.depthStages) ? fullSources : undefined;
     this.fogUnapplied = spec.fog === true && !fogged.applied;
-    const depth = graphDepthOf(spec);
+    const depth = spec.depthStages ?? graphDepthOf(spec);
     if (graphAttributes.length && spec.castShadow === true && !depth) invalidSpec("material.node", "displaced graph is missing its paired shadow stages");
     const depthVertexSource = depth ? modernizeVertexAttributes(depth.glsl.vertex) : undefined;
     // Alpha-tested graph depth stages read the same uniforms and sampled
     // textures as the forward fragment. Existing opaque depth fragments need
     // no added declarations, preserving their established reflection surface.
-    const bakeDepthFragment = (source: string): string => source.includes("// @aura3d-graph-alpha-test")
+    const bakeDepthFragment = (source: string): string => spec.depthStages || source.includes("// @aura3d-graph-alpha-test")
       ? injectPreamble(adapterPreprocessor.preprocess(source, { defines: spec.defines ?? {}, includes: new AuthorIncludeOnceMap(includes) }).source, fragmentPreamble(uniforms, source), "fragment")
       : source;
     const graphDepthSources: PortableShaderSources | undefined = depth && depthVertexSource
@@ -862,10 +874,10 @@ export class AuraCustomShaderMaterial extends PortableShaderMaterial {
       ? { glsl: { vertex: glslVertex, fragment: CUSTOM_DEPTH_FRAGMENT_GLSL }, wgsl: { vertex: sources.wgsl.vertex, fragment: CUSTOM_DEPTH_FRAGMENT_WGSL } }
       : undefined;
     this.customDepthShaderKey = spec.castShadow === true
-      ? acquireCustomDepthSource(this.shaderKey, graphDepthSources?.glsl.vertex ?? glslVertex, graphDepthSources ? this.sourcePair(graphDepthSources, this.bindingsForSources(graphDepthSources)) : undefined,
+      ? acquireCustomDepthSource(this.shaderKey, glslVertex, graphDepthSources ? this.sourcePair(graphDepthSources, this.bindingsForSources(graphDepthSources)) : undefined,
         twinDepthSources ? this.sourcePair(twinDepthSources, this.bindingsForSources(twinDepthSources)) : undefined)
       : undefined;
-    const graphSkinning = graphSkinningOf(spec);
+    const graphSkinning = spec.skinningStages ?? graphSkinningOf(spec);
     if (graphSkinning) {
       const bakeVertex = (source: string): string => {
         const modern = modernizeVertexAttributes(source);
@@ -874,11 +886,15 @@ export class AuraCustomShaderMaterial extends PortableShaderMaterial {
       const registerVariant = (variant: "four" | "eight", pass: "forward" | "depth"): string => {
         const pair = graphSkinning[variant][pass];
         const variantSources: PortableShaderSources = {
-          glsl: { vertex: bakeVertex(pair.glsl.vertex), fragment: pass === "forward" ? glslFragment : bakeDepthFragment(pair.glsl.fragment) },
+          glsl: { vertex: bakeVertex(pair.glsl.vertex), fragment: pass === "forward" && (!spec.skinningStages || pair.glsl.fragment === spec.glsl.fragment) ? glslFragment : bakeDepthFragment(pair.glsl.fragment) },
           wgsl: { vertex: wgslStage(pair.wgsl.vertex, "", spec.wgslPatch), fragment: wgslStage(pair.wgsl.fragment, "", spec.wgslPatch), ...(graphStorage ? { storageBindings: pass === "forward" ? graphStorage.forwardLayouts : graphStorage.depthLayouts } : {}) }
         };
-        const selected = pass === "forward" ? graphEnvironmentSources(graphShadowSources(variantSources, 0), 0) : variantSources;
-        return acquirePortableVariant(`${this.shaderKey}/skin-${variant}-${pass}`, selected, this.bindingsForSources(selected));
+        const selected = !spec.skinningStages && pass === "forward" ? graphEnvironmentSources(graphShadowSources(variantSources, 0), 0) : variantSources;
+        const bindings = this.bindingsForSources(selected);
+        const pairWithGroups = this.uniformGroups.length ? this.sourcePair(selected, bindings) : undefined;
+        return acquirePortableVariant(`${this.shaderKey}/skin-${variant}-${pass}`, pairWithGroups ? {
+          glsl: { vertex: pairWithGroups.vertex, fragment: pairWithGroups.fragment }, wgsl: pairWithGroups.webgpu!
+        } : selected, bindings);
       };
       this.graphSkinningShaderKeys = { four: registerVariant("four", "forward"), eight: registerVariant("eight", "forward") };
       this.graphSkinningDepthShaderKeys = { four: registerVariant("four", "depth"), eight: registerVariant("eight", "depth") };
@@ -905,7 +921,7 @@ export class AuraCustomShaderMaterial extends PortableShaderMaterial {
     } catch {
       // Fail closed for hostile or concurrently edited source objects.
     }
-    if (certifiedGraphSpec && graphAttributes.length && this.graphShadowTemplate && Object.getPrototypeOf(this) === AuraCustomShaderMaterial.prototype) {
+    if (certifiedGraphSpec && this.graphShadowTemplate && Object.getPrototypeOf(this) === AuraCustomShaderMaterial.prototype) {
       this.graphClippingTemplateStamp = graphProgramStamp(this.graphShadowTemplate.glsl.vertex, this.graphShadowTemplate.glsl.fragment, this.graphShadowTemplate.wgsl);
       this.rememberGraphClippingSource(this.shaderKey, "forward");
       if (this.customDepthShaderKey) this.rememberGraphClippingSource(this.customDepthShaderKey, "depth");
@@ -1160,7 +1176,7 @@ function acquireCustomDepthSource(shaderKey: string, glslVertex: string, graphPa
   // `twinPair` (a WGSL twin's depth program) only supplies the WebGPU stages; the GLSL stages stay as before.
   const gpuPair = graphPair ?? twinPair;
   registerGlobalShaderSource({
-    name, marker, vertex: withSourceMarker(glslVertex, marker),
+    name, marker, vertex: withSourceMarker(gpuPair?.vertex ?? glslVertex, marker),
     fragment: withSourceMarker(graphPair?.fragment ?? CUSTOM_DEPTH_FRAGMENT_GLSL, marker),
     ...(gpuPair?.webgpu && gpuPair.portableBindings ? {
       webgpu: {

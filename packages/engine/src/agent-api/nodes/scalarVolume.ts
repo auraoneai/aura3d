@@ -1,6 +1,6 @@
 import { AuraNodeBuilder } from "./builder.js";
 import type { AuraAssetRef, AuraRuntimeNodeSpec, AuraTransformSpec } from "./types.js";
-import type { VolumeSampleGraph, VolumePlane, VolumeRenderMode, VolumeTransferStop } from "@aura3d/rendering/volumetrics";
+import type { VolumeRendererOptions, VolumeSampleGraph, VolumePlane, VolumeRenderMode, VolumeTransferStop } from "@aura3d/rendering/volumetrics";
 
 /** Scalar formats supported by the first root-scene volume path. */
 export type AuraScalarVolumeFormat = "nrrd" | "nhdr";
@@ -17,9 +17,11 @@ export interface AuraScalarVolumeOptions extends AuraTransformSpec {
   readonly mode?: VolumeRenderMode;
   /** Scalar values in source units. Omission selects the finite sample range. */
   readonly domain?: readonly [number, number];
-  /** Linear, unpremultiplied RGBA transfer stops in source scalar units. */
+  /** Ray integration, independent of the transfer table or sample graph. */
+  readonly program?: VolumeRendererOptions["program"];
   /** Optional graph transfer for raymarch mode. Slice mode uses transfer stops. */
   readonly sampleGraph?: VolumeSampleGraph;
+  /** Linear, unpremultiplied RGBA transfer stops in source scalar units. */
   readonly transfer?: readonly VolumeTransferStop[];
   /** Planes keep points with ax + by + cz + d >= 0 in the unit cube. */
   readonly clipPlanes?: readonly VolumePlane[];
@@ -94,6 +96,17 @@ export function validateScalarVolumeNode(node: AuraScalarVolumeNode): void {
       throw new RangeError("slice requires an axis and position in [0, 1]");
     }
   }
+  if (node.program !== undefined) {
+    const program = node.program;
+    if (program?.type === "isosurface") {
+      if (!finiteF32(program.threshold)) throw new RangeError("isosurface requires a finite threshold");
+    } else if (program?.type === "mip") {
+      if (program.earlyExitValue !== undefined && !finiteF32(program.earlyExitValue)) throw new RangeError("invalid MIP earlyExitValue");
+    } else if (program?.type !== "composite" || (program.earlyExitAlpha !== undefined &&
+      (!finiteF32(program.earlyExitAlpha) || program.earlyExitAlpha <= 0 || program.earlyExitAlpha > 1))) {
+      throw new RangeError("invalid scalar volume program or earlyExitAlpha");
+    }
+  }
   if (node.domain !== undefined) {
     const domain = tuple(node.domain, 2, "domain");
     if (!(Math.fround(domain[1]!) > Math.fround(domain[0]!))) throw new RangeError("domain must be strictly increasing in float32");
@@ -142,6 +155,7 @@ export function scalarVolume(asset: AuraAssetRef<"scalar-volume">, options: Aura
     ...(node.quaternion ? { quaternion: [...node.quaternion] as [number, number, number, number] } : {}),
     ...(Array.isArray(node.scale) ? { scale: [...node.scale] as [number, number, number] } : {}),
     ...(node.domain ? { domain: [...node.domain] as [number, number] } : {}),
+    ...(node.program ? { program: { ...node.program } } : {}),
     ...(node.sampleGraph !== undefined ? { sampleGraph: structuredClone(node.sampleGraph) } : {}),
     ...(node.transfer ? { transfer: node.transfer.map((stop) => ({ value: stop.value, color: [...stop.color] as [number, number, number, number] })) } : {}),
     ...(node.clipPlanes ? { clipPlanes: node.clipPlanes.map((plane) => [...plane] as [number, number, number, number]) } : {}),

@@ -761,6 +761,7 @@ export async function upgradeProductionEnvironmentHdri(
   };
 }
 
+import { depthSurfaceKeys } from "../nodes/depthPreviewTarget.js";
 import { Geometry, IndexBuffer, InstancedPBRMaterial, PBRMaterial, VertexBuffer, VertexFormat, assignCustomAttributeLocations, computeBounds, customAttributeSemantic, type VertexAttributeDescriptor, type VertexAttributeType } from "@aura3d/rendering";
 import { computeAuraGeometryBounds, computeAuraGeometryNormals, defineAuraCustomGeometry, normalizeGeometryAttributes } from "../RootGeometry.js";
 import type { AuraCustomGeometrySpec } from "../RootGeometry.js";
@@ -959,7 +960,7 @@ export function productionPrimitiveMaterialLabel(prefix: string, node: AuraPrimi
 }
 
 /** Spec fields `material.depth` carries besides its preview range. */
-const DEPTH_PREVIEW_RENDER_OPTIONS: readonly string[] = ["polygonOffset", "colorWrite", "stencil", "wireframe"];
+const DEPTH_PREVIEW_RENDER_OPTIONS: readonly string[] = [...depthSurfaceKeys, "polygonOffset", "colorWrite", "stencil", "wireframe"];
 
 export function createProductionPrimitiveMaterial(node: AuraPrimitiveNode): PBRMaterial | InstancedPBRMaterial | PortableShaderMaterial | UnlitMaterial | InstancedUnlitMaterial {
   const materialSpec = node.material;
@@ -972,7 +973,11 @@ export function createProductionPrimitiveMaterial(node: AuraPrimitiveNode): PBRM
       throw new Error("DEPTH_PREVIEW_GEOMETRY_UNSUPPORTED: only triangle geometry is supported");
     }
     if (node.text3D) throw new Error("DEPTH_PREVIEW_GEOMETRY_UNSUPPORTED: SDF text is not supported");
-    if (node.instanceColors?.length) throw new Error("DEPTH_PREVIEW_OPTION_UNSUPPORTED: instance colors are not supported");
+    if (materialSpec.depthPreview.packing || node.instances || node.instanceColors?.length) {
+      const { kind: _kind, depthPreview, ...surface } = materialSpec;
+      return createProductionPrimitiveMaterial({ ...node, material: { ...surface, side: depthPreview.side,
+        doubleSided: depthPreview.side === "double", alphaMode: surface.alphaCutoff !== undefined ? "mask" : "opaque" } });
+    }
     // r187 parity (s04b): the render-state options that leave the preview's depth state alone.
     const { polygonOffset, colorWrite, stencil } = lowerMaterialRenderOptions(materialSpec, "material.depth");
     return new DepthPreviewMaterial(materialSpec.depthPreview, {
@@ -1012,6 +1017,7 @@ export function createProductionPrimitiveMaterial(node: AuraPrimitiveNode): PBRM
    */
   if (node.instances && transmission === 0 && materialSpec?.thickness === undefined && materialSpec?.attenuationColor === undefined && materialSpec?.attenuationDistance === undefined) {
     const instanced = new InstancedPBRMaterial({
+      vertexColors: materialSpec?.vertexColors,
       name: productionPrimitiveMaterialLabel("a3d-production-instanced-primitive", node),
       baseColor: [baseColor[0], baseColor[1], baseColor[2], opacity],
       metallic: surface.metallic,
@@ -1044,6 +1050,7 @@ export function createProductionPrimitiveMaterial(node: AuraPrimitiveNode): PBRM
     return instanced;
   }
   const lit = new PBRMaterial({
+    vertexColors: materialSpec?.vertexColors,
     name: productionPrimitiveMaterialLabel("a3d-production-primitive", node),
     baseColor: [baseColor[0], baseColor[1], baseColor[2], opacity],
     metallic: surface.metallic,
@@ -2103,6 +2110,7 @@ export function productionPrimitiveMaterialPoolKey(node: AuraPrimitiveNode): str
     alphaCutoff,
     renderState,
     materialSpec?.rim ?? null,
+    materialSpec?.vertexColors ?? "auto",
     materialSpec?.flatShading === true,
     materialSpec?.wireframe === true
   ]);

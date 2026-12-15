@@ -14,6 +14,7 @@ import { isFlatUniformValue, MaterialBinding, MaterialBindingError } from "./Mat
 import { flattenPortableDataUniform } from "./webgl2/UniformDataFlatten";
 import { MaterialInstance } from "./MaterialInstance";
 import { PortableShaderMaterial, type PortableShaderUniformDescriptor } from "./PortableShaderMaterial";
+import { depthOutputHook } from "./shaders/depthOutput";
 import { DepthPreviewMaterial } from "./DepthPreviewMaterial";
 import { identityInstanceAttributes } from "./forward/IdentityInstanceBinding";
 import { materialDrawsWireframe, wireframeLineState, wireframeRenderItem } from "./forward/WireframeDraw";
@@ -1179,6 +1180,7 @@ export interface ForwardEnvironmentFogOptions {
 }
 
 export interface ForwardShadowMapOptions {
+  readonly lightId?: string;
   readonly texture: TextureBinding;
   readonly lightMatrix: Float32Array | readonly number[];
   readonly strength?: number;
@@ -1289,6 +1291,7 @@ export interface ForwardShadowCascadeOptions {
 }
 
 export interface ForwardPointShadowMapOptions {
+  readonly lightId?: string;
   readonly texture: TextureBinding;
   readonly lightPosition: readonly [number, number, number];
   readonly range: number;
@@ -2294,7 +2297,7 @@ export class ForwardPass extends BaseRenderPass {
       && (!(baseMaterial instanceof PortableShaderMaterial) || baseMaterial.graphLightingModel === "metallic-roughness")) {
       throw new RenderDeviceError("The selected physical shader cannot receive local shadow atlas tiles", "LOCAL_SHADOW_RECEIVER_UNSUPPORTED", { material: baseMaterial.name });
     }
-    if (baseMaterial instanceof PortableShaderMaterial && baseMaterial.graphMaterial && item.skinning) {
+    if (baseMaterial instanceof PortableShaderMaterial && (baseMaterial.graphMaterial || baseMaterial.graphSkinningShaderKeys) && item.skinning) {
       const attributes = ["a_joints", "a_weights", ...(item.skinning.extraInfluences ? ["a_joints1", "a_weights1"] : [])];
       const uniforms = ["u_jointMatrices", "u_jointCount", "u_jointPaletteMode", "u_jointPaletteTexture", "u_jointPaletteTextureSize"];
       const reflection = shader.reflection;
@@ -2319,6 +2322,9 @@ export class ForwardPass extends BaseRenderPass {
       throw new RenderDeviceError("Clipping requires a generated forward shader", "FORWARD_CLIPPING_PROGRAM_UNSUPPORTED", { material: baseMaterial.name });
     }
     if (advancedLighting && !generated && !graphProbeGrid) throw new RenderDeviceError("Advanced lighting requires a generated lit physical program", "ADVANCED_LIGHTING_PROGRAM_UNSUPPORTED", { material: baseMaterial.name });
+    if (!generated && "requiresGeneratedLobes" in baseMaterial && baseMaterial.requiresGeneratedLobes) {
+      throw new RenderDeviceError("Mixed physical maps require a generated program", "GENERATED_PHYSICAL_MAPS_REQUIRED", { material: baseMaterial.name });
+    }
     if (!generated && litPhysical && hasLiveDiffuseTransmission(material)) {
       throw new RenderDeviceError("Diffuse transmission requires the generated physical receiver", "GENERATED_DIFFUSE_TRANSMISSION_LOBE_UNAVAILABLE", { material: baseMaterial.name });
     }
@@ -2334,7 +2340,8 @@ export class ForwardPass extends BaseRenderPass {
       item = { ...item, instanceTransforms: culled.transforms, ...(item.instanceCount !== undefined ? { instanceCount: culled.count } : {}), ...(culled.colors ? { instanceColors: culled.colors } : {}) };
     }
     const usesGeometryMatrix = shader.reflection.uniforms.has("u_geometryMatrix")
-      && (generated || (baseMaterial instanceof PortableShaderMaterial && baseMaterial.graphMaterial && baseMaterial.graphSourcesPristine));
+      && (generated || (baseMaterial instanceof PortableShaderMaterial && baseMaterial.graphSourcesPristine
+        && (baseMaterial.graphMaterial || baseMaterial.pairedClipping || baseMaterial.sources.wgsl?.rawTransforms?.includes("u_geometryMatrix") === true)));
     if (item.instanceTransforms && (baseMaterial.renderState.cullMode !== "none" || baseMaterial.renderState.forceSinglePass === false) && instancedItemNeedsPerInstanceCullState(item, usesGeometryMatrix)) {
       if (hasInstanceVertexStreams(item.geometry)) throw new RenderDeviceError("Per-instance vertex streams cannot be expanded for mixed culling", "INSTANCE_STREAM_EXPANSION_UNSUPPORTED", {});
       for (const expanded of expandInstancedRenderItem(item, this.options.cameraViewProjectionMatrix)) {
@@ -2546,7 +2553,7 @@ export class ForwardPass extends BaseRenderPass {
     // Portable graphs and native generated WebGPU programs consume the raw
     // atlas; generated WebGL retains the depth-comparison sampler.
     const atlas = this.options.shadowMap?.localShadows;
-    const graphRawAtlas = baseMaterial instanceof PortableShaderMaterial && baseMaterial.graphLightingModel === "metallic-roughness";
+    const graphRawAtlas = baseMaterial instanceof PortableShaderMaterial && shader.reflection.uniforms.has("u_localShadowAtlas");
     if ((graphRawAtlas || (generated && (device.kind === "webgpu" || atlas?.rawTexture?.texture?.format === "rgba16f"))) && shader.reflection.uniforms.has("u_localShadowAtlas")) {
       if (item.receiveShadow !== false && atlas && activeLocalShadows) {
         const raw = atlas.rawTexture;
@@ -2584,6 +2591,14 @@ export class ForwardPass extends BaseRenderPass {
     }
     if (!rawStages) applyTransformUniforms(item, shader, uniforms, this.options.cameraViewProjectionMatrix,
       baseMaterial instanceof PortableShaderMaterial && baseMaterial.graphMaterial);
+    else if (baseMaterial instanceof PortableShaderMaterial && baseMaterial.sources.wgsl?.rawTransforms?.length) {
+      const transforms = new Map<string, UniformValue>();
+      applyTransformUniforms(item, shader, transforms, this.options.cameraViewProjectionMatrix, true);
+      for (const name of baseMaterial.sources.wgsl.rawTransforms) {
+        const matrix = transforms.get(name);
+        if (matrix !== undefined) uniforms.set(name, matrix);
+      }
+    }
     // threejs-parity SH-02: the frame-scoped built-ins `material.custom` shaders
     // may declare (u_time/u_resolution/u_viewMatrix/u_projectionMatrix) — bound
     // only when the program actually reflects them, mirroring applyCameraUniforms.
@@ -2598,7 +2613,7 @@ export class ForwardPass extends BaseRenderPass {
         applyGraphEnvironmentShIntensity(this.options.environmentLighting, uniforms, item);
         applyGraphCascadeUniforms(this.options, item, device, shader, uniforms);
       }
-      if (baseMaterial.graphMaterial && shader.reflection.uniforms.has("u_a3dClipRange")) {
+      if (shader.reflection.uniforms.has("u_a3dClipRange") && (baseMaterial.graphMaterial || PortableShaderMaterial.hasGraphClippingContract(baseMaterial))) {
         // The frame camera's convention names its projection range (zero-to-one
         // for a reversed WebGPU frame rebuilt for native clip depth).
         uniforms.set("u_a3dClipRange", (this.options.projectionClipRange ?? this.options.frameContext?.camera?.depth?.clipRange) === "zero-to-one" ? 1 : 0);
@@ -2658,7 +2673,7 @@ export class ForwardPass extends BaseRenderPass {
         // Legacy skinned programs take the u_jointMatrices palette; on the
         // generated path prd06.deform's bindUniforms binds the bone texture, and
         // a generated draw without it has no skin attributes (featuresForGeometry).
-        const graphSkinning = baseMaterial instanceof PortableShaderMaterial && baseMaterial.graphMaterial;
+        const graphSkinning = baseMaterial instanceof PortableShaderMaterial && (baseMaterial.graphMaterial || !!baseMaterial.graphSkinningShaderKeys);
         if (graphSkinning) for (const name of ["u_jointMatrices", "u_jointCount", "u_jointPaletteMode", "u_jointPaletteTexture", "u_jointPaletteTextureSize"]) uniforms.delete(name);
         transientPalette = this.skinningPaletteUploads.bind(item, item.skinning, baseMaterial, shader, uniforms, device);
         if (graphSkinning && (!uniforms.has("u_jointMatrices") || !uniforms.has("u_jointCount") || !uniforms.has("u_jointPaletteMode") || !uniforms.has("u_jointPaletteTexture") || !uniforms.has("u_jointPaletteTextureSize"))) {
@@ -2728,10 +2743,10 @@ export class ForwardPass extends BaseRenderPass {
             uniforms.set("u_a3dSpriteWorldToObject", modelInverse ?? new Float32Array(identityMatrix()));
           }
           if (clippedLine) bindClippedLineInverse(uniforms, shader, item);
-        } else if (baseMaterial instanceof PortableShaderMaterial && baseMaterial.graphMaterial
+        } else if (baseMaterial instanceof PortableShaderMaterial
           && shader.reflection.uniforms.has("u_a3dClipGroupCount")
           && (PortableShaderMaterial.hasGraphClippingContract(baseMaterial, shader.label)
-            || material.getParameter("u_a3dClipGroupCount") === undefined)) {
+            || (baseMaterial.graphMaterial && material.getParameter("u_a3dClipGroupCount") === undefined))) {
           // A reused graph shader must never retain the previous draw's groups.
           uniforms.set("u_a3dClipGroupCount", 0);
         }
@@ -3300,6 +3315,7 @@ export class ForwardPass extends BaseRenderPass {
         return undefined;
       }
     }
+    if (item?.depthOutput) throw new RenderDeviceError("Depth output requires the generated surface program", "DEPTH_OUTPUT_UNSUPPORTED");
     if (staticCapture?.generatedRequested) return undefined;
     if (this.options.nativeDepthCoverage) throw new RenderDeviceError("Native depth coverage requires a generated forward program", "NATIVE_DOF_COVERAGE_PROGRAM_UNAVAILABLE");
     if (photometric?.active || projected?.active) {
@@ -3374,7 +3390,7 @@ export class ForwardPass extends BaseRenderPass {
       && !this.clusteredLighting && !clipping?.groups.length && !photometric && !projected
       && !resolveContactShadowMask(this.contactMaskScope)
       && item?.material ? staticForwardFeatureInputs(device, item, flags, options.frameContext) : undefined;
-    const outputHook = this.shaderLibrary.outputFeature(material.shaderKey, material.shaderVariant);
+    const outputHook = item?.depthOutput ? depthOutputHook(item.depthOutput) : this.shaderLibrary.outputFeature(material.shaderKey, material.shaderVariant);
     const key = input && [...input, outputHook, tier, options.outputColorSpace, options.nativeDepthCoverage, options.backgroundCoverage,
       forwardFogMode(options.environmentFog), options.environmentLighting?.proceduralMap !== undefined,
       options.environmentLighting?.environmentCubeMapTexture?.texture?.dimension,
@@ -3499,7 +3515,7 @@ export class ForwardPass extends BaseRenderPass {
     if (item) {
       // A glTF/custom-geometry color belongs to the draw's geometry, not to a
       // shared physical material. Select it independently for each lit draw.
-      if ((record.lighting === "lit" || item.geometry.useVertexColors) && physicalVertexColorsForGeometry(item.geometry, device)) {
+      if (record.vertexColorMode !== "off" && (record.lighting === "lit" || item.geometry.useVertexColors) && physicalVertexColorsForGeometry(item.geometry, device)) {
         record = { ...record, vertexColors: true };
       }
       const before = mf.extensions.find((extension) => extension.lobe === "diffuse-transmission" || extension.lobe === "KHR_materials_diffuse_transmission");
@@ -4442,7 +4458,7 @@ export function physicalVertexColorsForGeometry(geometry: Geometry, device: Rend
 
 function hasLiveTransmission(material: Material | MaterialInstance): boolean {
   const factor = material.getParameter("u_transmissionFactor");
-  if (typeof factor === "number" && Number.isFinite(factor) && factor > 0) return true;
+  if (factor !== undefined) return typeof factor === "number" && Number.isFinite(factor) && factor > 0;
   const name = "u_transmissionTexture", map = material.getParameter(name);
   return isTextureBinding(map) && !!map.texture && !map.texture.disposed && material.getParameter(`${name}Enabled`) !== 0;
 }
@@ -4810,7 +4826,7 @@ function graphShadowDirectionMatches(a: readonly number[], b: readonly number[])
 /** Graph skin variants match each joint stream's numeric input type and use
  * the common legacy palette binder. Unsupported layouts fail explicitly. */
 function graphSkinningShaderKey(material: Material, item: RenderItem, device: RenderDevice): string {
-  if (!(material instanceof PortableShaderMaterial) || !material.graphMaterial || !item.skinning) return material.shaderKey;
+  if (!(material instanceof PortableShaderMaterial) || (!material.graphMaterial && !material.graphSkinningShaderKeys) || !item.skinning) return material.shaderKey;
   const attributes = item.geometry.vertexBuffer.format.attributes;
   const hasSecondSet = attributes.some((attribute) => attribute.semantic === "joints1" || attribute.semantic === "weights1" || attribute.shaderName === "a_joints1" || attribute.shaderName === "a_weights1");
   if (hasSecondSet && !item.skinning.extraInfluences) {

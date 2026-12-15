@@ -175,7 +175,7 @@ export interface PhysicalMaterialDescriptor {
   readonly occlusionStrength: number;
   readonly ior: number;                                            // default 1.5
   readonly specular?: { readonly factor: number; readonly colorFactor: Prd04Vec3 };
-  readonly clearcoat?: { readonly factor: number; readonly roughnessFactor: number; readonly normalScale: number };
+  readonly clearcoat?: { readonly factor: number; readonly roughnessFactor: number; readonly normalScale: number | readonly [number, number] };
   readonly sheen?: { readonly colorFactor: Prd04Vec3; readonly roughnessFactor: number };
   readonly iridescence?: { readonly factor: number; readonly ior: number; readonly thicknessMin: number; readonly thicknessMax: number };
   readonly anisotropy?: { readonly strength: number; readonly rotation: number };

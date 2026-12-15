@@ -103,6 +103,9 @@ export interface WideLineSegment {
 
 /** A polyline for screen-space fat-line rendering. */
 export interface ScreenSpaceLineSegment {
+  readonly join?: "round" | "none";
+  readonly joinStart?: boolean;
+  readonly joinEnd?: boolean;
   readonly start: readonly [number, number, number];
   readonly end: readonly [number, number, number];
   /** Linear RGBA at each endpoint. Missing colors default to opaque white. */
@@ -1915,7 +1918,8 @@ function writeScreenSpaceLineVertices(
       vertices.setAttribute(index, "position", atEnd ? segment.end : segment.start);
       vertices.setAttribute(index, "lineStart", segment.start);
       vertices.setAttribute(index, "lineEnd", segment.end);
-      vertices.setAttribute(index, "lineCorner", corner);
+      const mask = (segment.joinStart ? 1 : 0) + (segment.joinEnd ? 2 : 0) + (segment.join === "round" ? 4 : 0);
+      vertices.setAttribute(index, "lineCorner", mask ? [corner[0] * (1 + mask), corner[1]] : corner);
       vertices.setAttribute(index, "lineDistance", [atEnd ? endDistance : startDistance]);
       vertices.setAttribute(index, "color", atEnd ? endColor : startColor);
       vertices.setAttribute(index, "custom:lineOtherColor", atEnd ? startColor : endColor);

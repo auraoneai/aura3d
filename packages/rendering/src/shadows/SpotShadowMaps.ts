@@ -21,6 +21,7 @@ import {
  */
 
 export interface ForwardSpotShadowMapOptions {
+  readonly lightId?: string;
   readonly texture: TextureBinding;
   /** World-space position of the spot light. */
   readonly lightPosition: readonly [number, number, number];
