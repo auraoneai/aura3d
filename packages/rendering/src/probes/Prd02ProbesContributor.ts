@@ -543,6 +543,25 @@ function nearestIrradianceVolume(item: RenderItem, volumes: readonly IrradianceV
   return nearest;
 }
 
+/**
+ * 6.0: one binding per captured cube and uniform name, reused by every draw and frame. A fresh TextureBinding per item per
+ * frame gave every probe-lit draw a new binding identity each frame, which defeats per-draw binding caches downstream.
+ */
+const probeCubeBindings = new WeakMap<object, Map<string, TextureBinding>>();
+
+function probeCubeBinding(texture: TextureBinding["texture"], name: string, required: boolean, expectDimension: boolean): TextureBinding {
+  const key = texture ?? PROBE_CUBE_SAMPLER;
+  let byName = probeCubeBindings.get(key);
+  if (!byName) { byName = new Map(); probeCubeBindings.set(key, byName); }
+  let binding = byName.get(name);
+  if (!binding) {
+    binding = new TextureBinding({ name, texture, sampler: PROBE_CUBE_SAMPLER, required,
+      ...(expectDimension ? { expectedDimension: "cube" as const } : {}) });
+    byName.set(name, binding);
+  }
+  return binding;
+}
+
 /** A render item can be reused by another app sharing the same device. */
 function clearItemProbeBindings(item: RenderItem): RenderItem {
   const previous = (item as RenderItem & { readonly [PRD02_ITEM_PROBE_BINDINGS]?: Prd02ItemProbeBindings })[PRD02_ITEM_PROBE_BINDINGS];
@@ -591,8 +610,7 @@ export function applyProbeEnvironmentCubes(items: readonly RenderItem[], device:
     const uniforms: Record<string, TextureBinding | Float32Array> = {};
     for (const [name, value] of Object.entries(raw)) {
       if (name === "u_prd02ProbeCubeA" || name === "u_prd02ProbeCubeB") {
-        uniforms[name] = new TextureBinding({ name, texture: value && typeof value === "object" && "texture" in value ? value.texture as TextureBinding["texture"] : null,
-          sampler: PROBE_CUBE_SAMPLER, required: false, expectedDimension: "cube" });
+        uniforms[name] = probeCubeBinding(value && typeof value === "object" && "texture" in value ? value.texture as TextureBinding["texture"] : null, name, false, true);
       } else if (value instanceof Float32Array) uniforms[name] = value;
     }
     const bindings: Prd02ItemProbeBindings = { device, owner: scope, assignment, uniforms,
@@ -602,12 +620,7 @@ export function applyProbeEnvironmentCubes(items: readonly RenderItem[], device:
     if (dominant.weight < assignment.globalWeight) return reflected;
     return {
       ...reflected,
-      environmentCube: new TextureBinding({
-        name: "u_environmentCubeMapTexture",
-        texture: dominant.probe.specularCube,
-        required: false,
-        sampler: PROBE_CUBE_SAMPLER
-      }),
+      environmentCube: probeCubeBinding(dominant.probe.specularCube, "u_environmentCubeMapTexture", false, false),
       environmentCubeMip: dominant.probe.mipCount
     };
   });

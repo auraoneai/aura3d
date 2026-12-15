@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { createCustomShaderMaterial } from "../../../packages/engine/src/agent-api/compiler/customMaterial";
+import { globalShaderSource } from "../../../packages/rendering/src";
 import { allProgramSpecs } from "../../../examples/roadster-hours-port/materials";
 import { LOOKS, ORIGINAL_LOOKS } from "../../../examples/roadster-hours-port/look";
 
@@ -31,7 +32,28 @@ describe("roadster-hours-port GLSL bakes under #version 300 es", () => {
         writeFileSync(join(dir, "p.frag"), fragment);
         const result = spawnSync("glslangValidator", [join(dir, "p.vert"), join(dir, "p.frag")], { encoding: "utf8" });
         expect(result.status, `${result.stdout}${result.stderr}`).toBe(0);
+        // 6.0 a3d_ssr: the SSR guide variant (road, terrain, sea) links too.
+        const ssrKey = (material as { customSsrShaderKey?: string }).customSsrShaderKey;
+        if (ssrKey) {
+          const pair = globalShaderSource(ssrKey)!;
+          writeFileSync(join(dir, "s.vert"), pair.vertex);
+          writeFileSync(join(dir, "s.frag"), pair.fragment);
+          const guided = spawnSync("glslangValidator", [join(dir, "s.vert"), join(dir, "s.frag")], { encoding: "utf8" });
+          expect(guided.status, `${guided.stdout}${guided.stderr}`).toBe(0);
+        }
       } finally { material.dispose(); rmSync(dir, { recursive: true, force: true }); }
     });
   }
+
+  it("the road, terrain and sea publish SSR guide variants (a3d_ssr)", () => {
+    for (const { name, spec } of allProgramSpecs(Object.values(LOOKS)[0]!)) {
+      const material = createCustomShaderMaterial(spec, `rh-port-ssr-${name}`);
+      try {
+        const writes = /#include <a3d_ssr>/.test(spec.glsl.fragment);
+        expect(typeof (material as { customSsrShaderKey?: string }).customSsrShaderKey === "string", name).toBe(writes);
+      } finally { material.dispose(); }
+    }
+    const guided = allProgramSpecs(Object.values(LOOKS)[0]!).filter(({ spec }) => /#include <a3d_ssr>/.test(spec.glsl.fragment)).map(({ name }) => name);
+    expect(guided.length).toBeGreaterThanOrEqual(3);
+  });
 });

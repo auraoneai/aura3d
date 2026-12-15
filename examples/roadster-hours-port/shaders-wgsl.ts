@@ -160,6 +160,12 @@ fn rhDetail(tex: texture_2d<f32>, smp: sampler, p: vec2<f32>, tiles: vec2<f32>) 
 }
 `;
 
+/**
+ * 6.0 a3d_ssr (engine author chunk, WGSL half): the road, sea and terrain write their roughness to the SSR material guides on
+ * WebGPU, as their GLSL twins do on WebGL2 (same values; see shaders.ts).
+ */
+const SSR = "#include <a3d_ssr>";
+
 function stage(chunks: readonly string[], body: string): string {
   return [MARKER, ...chunks, body].join("\n");
 }
@@ -230,7 +236,7 @@ struct BeamVarying {
 
 /* ---- fragment stages ---- */
 
-export const ROAD_FRAGMENT_WGSL = stage([MATH, SHADOW, ATMOS, LINE_MASK, DETAIL], /* wgsl */ `
+export const ROAD_FRAGMENT_WGSL = stage([SSR, MATH, SHADOW, ATMOS, LINE_MASK, DETAIL], /* wgsl */ `
 @fragment fn fs_main(@location(0) vUv: vec2<f32>, @location(1) vWorld: vec3<f32>, @location(2) vNormal: vec3<f32>) -> @location(0) vec4<f32> {
   let V = normalize(aura.u_cameraPosition - vWorld);
   let lat = vUv.x;
@@ -304,10 +310,15 @@ export const ROAD_FRAGMENT_WGSL = stage([MATH, SHADOW, ATMOS, LINE_MASK, DETAIL]
     let lampStreak = exp(-sq((lat - lampSide) / 0.3)) * exp(-sq(dLamp / 26.0)) * aura.u_lampPool;
     lit = lit + (skyAt(normalize(Rr)) + aura.u_sunColor * glare * gSunShadow * 0.6 + vec3<f32>(0.78, 0.88, 1.0) * lampStreak * 2.4) * Fs * aura.u_roadSheen * gloss;
   }
+  // 6.0 per-pixel SSR guides (a3d_ssr), as the GLSL road: the asphalt's own roughness; the polished coat is smoother and
+  // reflects along the flattened normal.
+  let coat = clamp(aura.u_roadSheen, 0.0, 1.0) * (1.0 - 0.7 * curb) * (1.0 - 0.6 * paint);
+  let Nssr = normalize(mix(N, normalize(vec3<f32>(N.x * 0.3, 1.0, N.z * 0.3)), coat));
+  a3dWriteSsrMaterial(Nssr, vWorld, mix(rough, rough * 0.55, coat));
   return vec4<f32>(finish(fogIt(lit, vWorld)), 1.0);
 }`);
 
-export const WATER_FRAGMENT_WGSL = stage([MATH, ATMOS], /* wgsl */ `
+export const WATER_FRAGMENT_WGSL = stage([SSR, MATH, ATMOS], /* wgsl */ `
 @fragment fn fs_main(@location(0) vWorld: vec3<f32>) -> @location(0) vec4<f32> {
   let p = vWorld.xz;
   let dv = aura.u_cameraPosition - vWorld;
@@ -357,6 +368,7 @@ export const WATER_FRAGMENT_WGSL = stage([MATH, ATMOS], /* wgsl */ `
   let path = a3dPow(max(dot(Rg, aura.u_sunDir), 0.0), 42.0) * min(aura.u_whitecaps * 1.5, 1.0) * max(aura.u_sunDir.y + 0.12, 0.0);
   sunSpec = sunSpec + aura.u_sunColor * path * 1.1;
   var col = mix(lit, reflected, clamp(F, 0.0, 1.0)) + sunSpec;
+  var ssrAlpha = alpha;
   if (aura.u_whitecaps > 0.0) {
     let wdir = normalize(aura.u_windVec + vec2<f32>(1e-4, 0.0));
     let fq = vec2<f32>(dot(p, wdir) * 0.05, dot(p, vec2<f32>(-wdir.y, wdir.x)) * 0.16) + aura.u_windVec * aura.u_time * 0.02;
@@ -365,7 +377,10 @@ export const WATER_FRAGMENT_WGSL = stage([MATH, ATMOS], /* wgsl */ `
     caps = clamp(caps + breaker, 0.0, 1.0) * clamp(9.0 / (foot * 40.0 + 1.0), 0.15, 1.0);
     let foamLit = vec3<f32>(0.94, 0.95, 0.93) * (aura.u_ambSky * 1.6 + aura.u_sunColor * 0.34 * max(aura.u_sunDir.y, 0.0) + vec3<f32>(0.04));
     col = mix(col, foamLit, caps * aura.u_whitecaps * 0.88);
+    ssrAlpha = mix(ssrAlpha, 0.85, caps * aura.u_whitecaps);
   }
+  // 6.0 per-pixel SSR guides (a3d_ssr), as the GLSL sea: roughness from the GGX width, water F0.
+  a3dWriteSsrMaterialPbr(N, vWorld, sqrt(ssrAlpha), 0.0, vec3<f32>(0.02));
   return vec4<f32>(finish(fogIt(col, vWorld)), 1.0);
 }`);
 
@@ -445,7 +460,7 @@ export const SKY_FRAGMENT_WGSL = stage([MATH, ATMOS], /* wgsl */ `
   return vec4<f32>(finish(col), 1.0);
 }`);
 
-export const TERRAIN_FRAGMENT_WGSL = stage([MATH, SHADOW, ATMOS, DETAIL], /* wgsl */ `
+export const TERRAIN_FRAGMENT_WGSL = stage([SSR, MATH, SHADOW, ATMOS, DETAIL], /* wgsl */ `
 @fragment fn fs_main(@location(0) vNormal: vec3<f32>, @location(1) vWorld: vec3<f32>) -> @location(0) vec4<f32> {
   let V = normalize(aura.u_cameraPosition - vWorld);
   var N = normalize(vNormal);
@@ -492,6 +507,8 @@ export const TERRAIN_FRAGMENT_WGSL = stage([MATH, SHADOW, ATMOS, DETAIL], /* wgs
   let ao = mix(0.62, 1.0, smoothstep(-2.0, 14.0, vWorld.y)) * (0.8 + 0.2 * blotch);
   gSunShadow = a3dSunShadowAuto(vWorld, N);
   let lit = lightSurface(albedo * mix(ao, 1.0, foam), N, V, mix(0.9, 0.6, foam), 0.0, vec3<f32>(0.0));
+  // 6.0 per-pixel SSR guides (a3d_ssr): rock and turf are matte, so S3 skips them.
+  a3dWriteSsrMaterial(N, vWorld, mix(0.9, 0.6, foam));
   return vec4<f32>(finish(fogIt(lit, vWorld)), 1.0);
 }`);
 

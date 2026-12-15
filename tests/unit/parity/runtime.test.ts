@@ -636,6 +636,38 @@ describe("parity L7 — cube-camera reflection reaches the shader (SC-01, R-08)"
     }
   });
 
+  it("a moving cube camera keeps its capture and its updateEvery cadence (6.0)", async () => {
+    // A cube camera that follows a car moves every frame. It used to get a fresh capture (new targets, captured at once)
+    // on every move, so it captured every frame whatever updateEvery said.
+    const renderer = await Renderer.create({ backend: "mock", width: 8, height: 8 });
+    const probeFace = vi.spyOn(renderer, "renderProbeFace");
+    const warn = vi.fn();
+    const surfaces = createProductionParitySurfaces(renderer, warn);
+    const geometry = Geometry.box();
+    const wall = createProductionPrimitiveMaterial(primitives.box({ material: material.basic({ color: "#ff0000" }) }).toJSON());
+    const items = [{ geometry, material: wall, frustumCulled: false }];
+    try {
+      const positions: [number, number, number][] = [];
+      for (let frame = 0; frame < 9; frame += 1) {
+        const position: [number, number, number] = [frame * 0.5, 1, 0];
+        const snapshot = scene().add(cameras.cube({ name: "env", resolution: 8, near: 0.5, far: 40, updateEvery: 4, position })).toJSON();
+        const before = probeFace.mock.calls.length;
+        surfaces.prepare({ renderItems: items }, snapshot, undefined, frame / 60, 1);
+        if (probeFace.mock.calls.length > before) positions.push(probeFace.mock.calls[before]![4]!.cameraPosition as [number, number, number]);
+      }
+      expect(warn).not.toHaveBeenCalled();
+      // Frames 0, 4 and 8 capture (six faces each), each from the camera's position on that frame.
+      expect(probeFace).toHaveBeenCalledTimes(18);
+      expect(positions).toEqual([[0, 1, 0], [2, 1, 0], [4, 1, 0]]);
+      expect(surfaces.cubeBindings().get("env")?.texture?.label).toMatch(/r3$/);
+    } finally {
+      surfaces.dispose();
+      geometry.dispose();
+      wall.dispose();
+      renderer.dispose();
+    }
+  });
+
   it("binds the authored probe-face camera to materials that use separate view and projection uniforms", async () => {
     const renderer = await Renderer.create({ backend: "mock", width: 8, height: 8 });
     const device = renderer.device as MockRenderDevice;

@@ -44,14 +44,24 @@ function customMaterialError(message: string): never {
 }
 
 // The imported-material bridge does not replace existing glTF texture slots.
+// 6.0: `envMap: { cubeCamera }` is not a texture slot: the render input binds the
+// named cube-camera capture as the draw's environment cube once the GLB resolves.
 const UNSUPPORTED_MODEL_TEXTURE_OPTIONS: readonly (keyof AuraMaterialSpec)[] = [
   "texture", "normal", "normalScale", "roughnessMap", "diffuseRoughnessMap", "bumpMap", "bumpFactor",
   "metalnessMap", "occlusionMap", "occlusionStrength", "emissiveMap", "clearcoatMap",
   "clearcoatRoughnessMap", "clearcoatNormalMap", "clearcoatNormalScale", "sheenColorMap",
   "sheenRoughnessMap", "iridescenceMap", "iridescenceThicknessMap", "anisotropyMap",
   "specularIntensityMap", "specularColorMap", "transmissionMap", "thicknessMap",
-  "texCoords", "texTransforms", "sampling", "slotSampling", "textureAnisotropy", "envMap"
+  "texCoords", "texTransforms", "sampling", "slotSampling", "textureAnisotropy"
 ];
+
+function assertModelEnvMap(envMap: AuraMaterialSpec["envMap"]): void {
+  if (envMap === undefined) return;
+  if (!envMap || typeof envMap !== "object" || Array.isArray(envMap) || typeof envMap.cubeCamera !== "string" || envMap.cubeCamera.length === 0
+    || Object.keys(envMap).some((key) => key !== "cubeCamera")) {
+    modelOptionError("model.material.envMap accepts only { cubeCamera: '<cameras.cube name>' } on imported models");
+  }
+}
 
 const MODEL_OVERRIDE_KEYS = new Set([
   "target", "color", "colorMode", "replaceTextures", "roughness", "metallic", "emissive",
@@ -110,6 +120,7 @@ function lowerImportedModelMaterials(node: AuraModelNode, overrides: readonly Au
       modelOptionError(`model.material.${key} cannot replace or configure imported texture slots`);
     }
   }
+  assertModelEnvMap(material?.envMap);
   const targets = Array.from(overrides ?? [], (override, index) => {
     if (!override || typeof override !== "object" || Array.isArray(override)) {
       modelOptionError(`model.materialOverrides[${index}] must be an override object`);

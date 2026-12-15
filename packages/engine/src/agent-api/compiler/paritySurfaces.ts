@@ -112,7 +112,7 @@ export function glassPaneViewProjection(
 interface CubeCameraState {
   readonly node: AuraCubeCameraNode;
   readonly capture: CubeCameraReflectionCapture;
-  readonly position: readonly [number, number, number];
+  position: readonly [number, number, number];
   framesSinceCapture: number;
 }
 
@@ -225,12 +225,12 @@ export function createProductionParitySurfaces(
   const ensureCubeCamera = (node: AuraCubeCameraNode, position: readonly [number, number, number]): CubeCameraState => {
     const key = cubeKey(node);
     let state = cubeCameras.get(key);
-    // The capture owns a fixed-position probe; a moved camera needs a fresh one.
+    // 6.0: a moved camera moves its capture origin and keeps its cadence. It used to get a fresh capture (new GPU
+    // targets, captured at once) on every frame it moved, so a cube camera following a car captured every frame
+    // whatever its updateEvery. The published cube stays bound until the next scheduled capture replaces it.
     if (state && state.position.some((component, index) => Math.abs(component - position[index]!) > 1e-6)) {
-      // A moved probe may still fail. Keep the previous cube visible until its replacement is complete.
-      if (state.capture !== publishedCubes.get(key)) state.capture.dispose();
-      cubeCameras.delete(key);
-      state = undefined;
+      state.capture.moveTo(position);
+      state.position = [position[0], position[1], position[2]];
     }
     if (!state) {
       state = {

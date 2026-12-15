@@ -114,6 +114,7 @@ vec3 rhDetail(sampler2D tex, vec2 p, vec2 tiles) {
 
 /** uv.x = lateral position across the road (-1..1), uv.y = arc length in metres. */
 export const ROAD_FRAGMENT = /* glsl */ `
+#include <a3d_ssr>
 in vec2 vUv;
 in vec3 vWorld;
 in vec3 vNormal;
@@ -200,6 +201,12 @@ void main() {
     float lampStreak = exp(-sq((lat - lampSide) / 0.3)) * exp(-sq(dLamp / 26.0)) * lampPool;
     lit += (skyAt(normalize(Rr)) + sunColor * glare * gSunShadow * 0.6 + vec3(0.78, 0.88, 1.0) * lampStreak * 2.4) * Fs * roadSheen * gloss;
   }
+  // 6.0 per-pixel SSR guides (a3d_ssr): the asphalt's own roughness, so paint, curbs and worn asphalt stop mirroring. The
+  // polished-asphalt coat (roadSheen > 0) is smoother than the base and reflects along the flattened normal like the sky
+  // sheen above; ?look=original (roadSheen 0) reports the base asphalt.
+  float coat = clamp(roadSheen, 0.0, 1.0) * (1.0 - 0.7 * curb) * (1.0 - 0.6 * paint);
+  vec3 Nssr = normalize(mix(N, normalize(vec3(N.x * 0.3, 1.0, N.z * 0.3)), coat));
+  a3dWriteSsrMaterial(Nssr, vWorld, mix(rough, rough * 0.55, coat));
   outColor = vec4(finish(fogIt(lit, vWorld)), 1.0);
 }`;
 
@@ -211,6 +218,7 @@ void main() {
 }`;
 
 export const WATER_FRAGMENT = /* glsl */ `
+#include <a3d_ssr>
 in vec3 vWorld;
 out vec4 outColor;
 ${ATMOS}
@@ -274,7 +282,11 @@ void main() {
     caps = clamp(caps + breaker, 0.0, 1.0) * clamp(9.0 / (foot * 40.0 + 1.0), 0.15, 1.0);
     vec3 foamLit = vec3(0.94, 0.95, 0.93) * (ambSky * 1.6 + sunColor * 0.34 * max(sunDir.y, 0.0) + 0.04);
     col = mix(col, foamLit, caps * whitecaps * 0.88);
+    alpha = mix(alpha, 0.85, caps * whitecaps);
   }
+  // 6.0 per-pixel SSR guides (a3d_ssr): roughness from the GGX width above (filtered waves hand their energy to it, so far
+  // and foamed water stops reflecting), water F0.
+  a3dWriteSsrMaterial(N, vWorld, sqrt(alpha), 0.0, vec3(0.02));
   outColor = vec4(finish(fogIt(col, vWorld)), 1.0);
 }`;
 
@@ -389,6 +401,7 @@ void main() {
 }`;
 
 export const TERRAIN_FRAGMENT = /* glsl */ `
+#include <a3d_ssr>
 in vec3 vNormal;
 in vec3 vWorld;
 out vec4 outColor;
@@ -440,6 +453,8 @@ void main() {
   float ao = mix(0.62, 1.0, smoothstep(-2.0, 14.0, vWorld.y)) * (0.8 + 0.2 * blotch);
   gSunShadow = a3dSunShadowAuto(vWorld, N);
   vec3 lit = lightSurface(albedo * mix(ao, 1.0, foam), N, V, mix(0.9, 0.6, foam), 0.0, vec3(0.0));
+  // 6.0 per-pixel SSR guides (a3d_ssr): rock and turf are matte, so S3 skips them instead of mirroring at the frame value.
+  a3dWriteSsrMaterial(N, vWorld, mix(0.9, 0.6, foam));
   outColor = vec4(finish(fogIt(lit, vWorld)), 1.0);
 }`;
 
