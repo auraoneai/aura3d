@@ -98,9 +98,9 @@ describe("canvas antialias decision (resolveCanvasAntialias)", () => {
     const source = readFileSync("packages/engine/src/agent-api/compiler/renderer.ts", "utf8");
     // invariant: the mount must pass resolveCanvasAntialias's decision as the context's antialias attribute and record it; context creation needs a real canvas, so no unit seam observes it.
     expect(source).toContain("const canvasAntialias = resolveCanvasAntialias(canvas, flags);");
-    expect(source).toContain("antialias: canvasAntialias,");
+    expect(source).toContain("rendererOptions?.context !== undefined ? { context: rendererOptions.context } : { antialias: canvasAntialias }");
     expect(source).not.toMatch(/antialias: true,\n\s+\.\.\.\(requestedOutput/);
-    expect(source).toContain("recordCanvasContextMsaa(canvas,");
+    expect(source).toContain("recordCanvasContextMsaa(canvas, rendererOptions?.context?.getContextAttributes()?.antialias ?? canvasAntialias)");
     const loop = readFileSync("packages/engine/src/agent-api/app/frameLoop.ts", "utf8");
     expect(loop.match(/canvasMsaaDirectPathBlockers\(canvas\)/g)?.length).toBe(2);
   });

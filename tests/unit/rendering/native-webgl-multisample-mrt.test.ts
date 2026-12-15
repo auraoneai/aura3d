@@ -274,7 +274,10 @@ describe("WebGL2 multisampled multiple-color targets", () => {
     gl.enable(gl.SCISSOR_TEST);
     await device.copyRenderTarget({ source, destination, sourceAttachment: 1, destinationAttachment: 1 });
     const selectedCopy = f.calls.filter((call) => call.name === "blit").at(-1)!;
-    expect(selectedCopy.args.slice(0, 4)).toEqual([source.drawFramebuffer, destination.drawFramebuffer, gl.COLOR_ATTACHMENT0 + 1, [gl.NONE, gl.COLOR_ATTACHMENT0 + 1]]);
+    // The multisample draw buffer may already be discarded. Read the resolved attachment without a second resolve.
+    expect(source.framebuffer).not.toBe(source.drawFramebuffer);
+    expect(f.calls.filter((call) => call.name === "blit")).toHaveLength(3);
+    expect(selectedCopy.args.slice(0, 4)).toEqual([source.framebuffer, destination.drawFramebuffer, gl.COLOR_ATTACHMENT0 + 1, [gl.NONE, gl.COLOR_ATTACHMENT0 + 1]]);
     expect(selectedCopy.args[4]).toBe(false);
     expect(gl.isEnabled(gl.SCISSOR_TEST)).toBe(true);
     expect(f.draws.get(destination.drawFramebuffer)).toEqual([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT0 + 1]);

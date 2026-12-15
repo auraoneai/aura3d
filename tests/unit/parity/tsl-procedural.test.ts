@@ -1,13 +1,10 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { TslNode, construct } from "../../../packages/engine/src/agent-api/nodes/tsl/ir.js";
 import { evaluateTsl } from "../../../packages/engine/src/agent-api/nodes/tsl/interpret.js";
 import { compileTslMaterial } from "../../../packages/engine/src/agent-api/nodes/tsl/emit.js";
 import { tslMath as math } from "../../../packages/engine/src/agent-api/nodes/tsl/math.js";
 import { shaderGraph } from "../../../packages/engine/src/agent-api/nodes/shaderGraph.js";
 
-// Skip device and material allocation. Graph validation and both compilers run unchanged.
-vi.mock("@aura3d/rendering", () => ({}));
-vi.mock("../../../packages/engine/src/agent-api/compiler/customMaterial.js", () => ({}));
 const uv = new TslNode("vec2", { k: "builtin", name: "uv" });
 const position = new TslNode("vec3", { k: "builtin", name: "positionLocal" });
 

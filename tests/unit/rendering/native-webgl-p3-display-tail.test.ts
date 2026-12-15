@@ -325,7 +325,11 @@ describe("WebGL P3 encoded display tails", () => {
   it("does not treat the declaration as proof of a non-linear OUT input", () => {
     const f = fixture("straight");
     try {
-      f.source.colorTexture.colorSpace = "srgb";
+      expect(() => { f.source.colorTexture.colorSpace = "srgb"; }).toThrow("rgba16f textures require linear color space");
+      expect(f.source.colorTexture.colorSpace).toBe("linear");
+      // Simulate a backend returning inconsistent HDR metadata. The output pass
+      // must defend this boundary independently of the texture setter.
+      vi.spyOn(f.source.colorTexture, "colorSpace", "get").mockReturnValue("srgb");
       expect(() => f.run({ outputColorSpace: "display-p3", alphaMode: "straight", inputAlphaMode: "premultiplied" }, 1))
         .toThrow("OUTPUT_INPUT_COLOR_SPACE_UNAVAILABLE");
       expect(f.state.draws).toHaveLength(0);

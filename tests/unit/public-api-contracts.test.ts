@@ -228,7 +228,9 @@ describe("public package API contracts", () => {
     const audio = new AudioSystem();
     expect(audio.contextManager.state).toBe("locked");
     await audio.dispose();
-    expect(audio.contextManager.state).toBe("locked");
+    expect(audio.contextManager.state).toBe("closed");
+    await expect(audio.contextManager.unlock()).rejects.toThrow(/closed/);
+    expect(() => audio.contextManager.context).toThrow(/disposed/);
   });
 
   it("supports behavior system lifecycle phases from the public scripting API", async () => {
@@ -303,9 +305,9 @@ function isLocalExampleImport(file: string, specifier: string): boolean {
   return relativeToRoot === "src/aura-assets" || relativeToRoot === "src/aura-assets.js"
     || relativeToRoot.startsWith("apps/showcase-port-shared/")
     || /^apps\/[a-z0-9-]+\/src\/aura-assets(?:\.js)?$/.test(relativeToRoot)
-    // Same artifact kinds from the port's showcase app: its route-local Idol typed asset subset (`assets.<key>` picks from
+    // Same artifact kinds from the port's showcase app: its route-local Idol or Meshy typed asset subset (`assets.<key>` picks from
     // aura-assets.route) and its tools/idol/motion.mjs clip table (generated data). Still never app source.
-    || /^apps\/[a-z0-9-]+\/src\/idol-assets(?:\.js)?$/.test(relativeToRoot)
+    || /^apps\/[a-z0-9-]+\/src\/(?:idol|meshy)-assets(?:\.js)?$/.test(relativeToRoot)
     || /^apps\/[a-z0-9-]+\/src\/(?:[a-z0-9-]+\/)?motion\.generated(?:\.js)?$/.test(relativeToRoot)
     || relativeToRoot === "examples" || relativeToRoot.startsWith("examples/");
 }

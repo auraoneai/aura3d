@@ -8,6 +8,7 @@
  */
 
 import { describe, expect, it, vi } from "vitest";
+import { CubeCameraReflectionCapture, type CubeCameraReflectionFace } from "../../../packages/rendering/src/ReflectionProbe";
 import { MockRenderDevice } from "../../../packages/rendering/src/RenderDevice";
 import { Geometry } from "../../../packages/rendering/src/Geometry";
 import { PBRMaterial } from "../../../packages/rendering/src/PBRMaterial";
@@ -672,7 +673,31 @@ describe("parity L7 — cube-camera reflection reaches the shader (SC-01, R-08)"
     }
   });
 
-  it("publishes a WebGPU cube only after all six asynchronous reads succeed", async () => {
+  it("retains ordered byte faces when WebGPU readback is explicitly requested", async () => {
+    const device = new MockRenderDevice();
+    Object.defineProperty(device, "kind", { value: "webgpu" });
+    const capture = new CubeCameraReflectionCapture(device, {
+      id: "readback", position: [0, 0, 0], radius: 1, intensity: 1
+    }, { resolution: 4, captureMode: "readback" });
+    const read = vi.spyOn(device, "readRenderTarget");
+    const sync = vi.spyOn(device, "readPixels");
+    try {
+      const render = ({ index, renderTarget }: CubeCameraReflectionFace) =>
+        device.writeRenderTargetPixels(renderTarget, new Uint8Array(64).fill(index + 1));
+      const result = await capture.captureAsync(render);
+      expect(read).toHaveBeenCalledTimes(6);
+      expect(result.texture.cubeFaces.map(face => face.mipLevels[0]!.data![0])).toEqual([1, 2, 3, 4, 5, 6]);
+      read.mockRejectedValueOnce(new Error("readback failed"));
+      await expect(capture.captureAsync(render)).rejects.toThrow("readback failed");
+      expect(result.texture.disposed).toBe(false);
+      expect(sync).not.toHaveBeenCalled();
+    } finally {
+      capture.dispose();
+      device.dispose();
+    }
+  });
+
+  it("publishes a WebGPU cube only after every face and mip copy succeeds", async () => {
     const renderer = await Renderer.create({ backend: "mock", width: 64, height: 64 });
     const device = renderer.device as MockRenderDevice;
     Object.defineProperty(device, "kind", { value: "webgpu" });
@@ -689,38 +714,51 @@ describe("parity L7 — cube-camera reflection reaches the shader (SC-01, R-08)"
       return device.getDiagnostics();
     });
     const syncRead = vi.spyOn(device, "readPixels").mockImplementation(() => { throw new Error("synchronous read"); });
-    const readTarget = device.readRenderTarget.bind(device);
+    // The mock device stores mip zero only. Record the actual allocation request
+    // and subresource copies without pretending the mock can filter HDR pixels.
+    const create = device.createRenderTarget.bind(device);
+    const allocate = vi.spyOn(device, "createRenderTarget").mockImplementation(options =>
+      create({ ...options, mipLevelCount: 1 }));
+    const copy = vi.spyOn(device, "copyRenderTarget");
     const read = vi.spyOn(device, "readRenderTarget");
     let finishLastFace!: () => void;
     const lastFace = new Promise<void>((resolve) => { finishLastFace = resolve; });
-    let notifyLastRead!: () => void;
-    const lastReadStarted = new Promise<void>((resolve) => { notifyLastRead = resolve; });
-    read.mockImplementation(async (options) => {
+    let notifyLastCopy!: () => void;
+    const lastCopyStarted = new Promise<void>((resolve) => { notifyLastCopy = resolve; });
+    copy.mockImplementation(async (options) => {
       expect(device.getRenderTarget()).toBe(previousTarget);
-      if (read.mock.calls.length === 6) { notifyLastRead(); await lastFace; }
-      return readTarget(options);
+      if (copy.mock.calls.length === 18) { notifyLastCopy(); await lastFace; }
+      expect(options.signal).toBe(abort.signal);
     });
     try {
       expect(() => surfaces.prepare(source, snapshot, undefined, 0, 1)).toThrow(/WEBGPU_PROBE_CAPTURE_ASYNC_REQUIRED/);
       expect(renderFace).not.toHaveBeenCalled();
 
       const frame = surfaces.prepareAsync(source, snapshot, undefined, 0, 1);
-      await Promise.race([frame, lastReadStarted]);
-      expect(read).toHaveBeenCalledTimes(6);
+      await Promise.race([frame, lastCopyStarted]);
+      expect(warnings).toEqual([]);
+      expect(allocate).toHaveBeenCalledWith(expect.objectContaining({
+        dimension: "cube", format: "rgba16f", width: 4, height: 4, mipLevelCount: 3
+      }));
+      expect(renderFace.mock.calls.map(call => call[1])).toEqual([0, 1, 2, 3, 4, 5]);
+      expect(copy.mock.calls.map(([o]) => [o.destinationMipLevel, o.destinationLayer, o.source.width]))
+        .toEqual(Array.from({ length: 18 }, (_, i) => [Math.floor(i / 6), i % 6, 4 >> Math.floor(i / 6)]));
       expect(surfaces.cubeBindings().size).toBe(0);
       finishLastFace();
       const prepared = await frame;
       const first = surfaces.cubeBindings().get("env");
-      expect(first?.texture?.cubeFaces.map((face) => face.mipLevels[0]!.data![0])).toEqual([1, 2, 3, 4, 5, 6]);
+      expect(first?.texture).toBe(copy.mock.calls[0]![0].destination.colorTexture);
+      expect(first?.texture?.format).toBe("rgba16f");
       expect([...prepared.collectRenderItems!()][0]?.environmentCube).toBe(first);
 
-      read.mockRejectedValueOnce(new Error("readback failed"));
+      copy.mockRejectedValueOnce(new Error("copy failed"));
       await surfaces.prepareAsync(source, snapshot, undefined, 16, 1);
       expect(surfaces.cubeBindings().get("env")).toBe(first);
-      expect(warnings).toEqual(['cube camera "env" capture failed (readback failed)']);
+      expect(warnings).toEqual(['cube camera "env" capture failed (copy failed)']);
 
-      read.mockImplementationOnce(() => { abort.abort(new Error("mount retired")); return Promise.resolve(new Uint8Array(64)); });
+      copy.mockImplementationOnce(() => { abort.abort(new Error("mount retired")); return Promise.resolve(); });
       await expect(surfaces.prepareAsync(source, snapshot, undefined, 32, 1)).rejects.toThrow("mount retired");
+      expect(read).not.toHaveBeenCalled();
       expect(syncRead).not.toHaveBeenCalled();
       expect(device.getRenderTarget()).toBe(previousTarget);
       expect(surfaces.cubeBindings().get("env")).toBe(first);
