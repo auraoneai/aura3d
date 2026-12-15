@@ -31,7 +31,7 @@ test.describe("WP20/24 mounted native frame capture", () => {
       await page.waitForFunction(() => typeof window.__nativeFrameCapture === "function");
       const result = await page.evaluate(({ kind, physical }) => window.__nativeFrameCapture!(kind, physical), { kind: backend, physical: !!vendor });
       await testInfo.attach(`capture-${backend}`, { body: JSON.stringify(result), contentType: "application/json" });
-      console.log("NATIVE_FRAME_CAPTURE", JSON.stringify({ primary, result }));
+      console.log("NATIVE_FRAME_CAPTURE", JSON.stringify({ result }));
       expect(result.backend).toBe(backend);
       if (vendor) {
         expect(result.adapter.toLowerCase()).toContain(vendor);
