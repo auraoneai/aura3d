@@ -1,3 +1,4 @@
+import { writeFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
 import { startExampleDevServer, type ExampleDevServer } from "./example-dev-server";
 import { parityAdapter } from "./parity-adapter";
@@ -43,10 +44,14 @@ for (const backend of ["webgl2", "webgpu"] as const) {
     const { captures, ...result } = await page.evaluate(({ backend, positions }) => window.__field4(backend, positions),
       { backend, positions: cases.map(c => c.position) });
     for (const [name, capture] of Object.entries(captures)) {
-      await info.attach(backend + "-" + name + ".png", { body: Buffer.from(capture.png, "base64"), contentType: "image/png" });
+      const filename = backend + "-" + name + ".png";
+      const path = info.outputPath(filename);
+      await writeFile(path, Buffer.from(capture.png, "base64"));
+      await info.attach(filename, { path, contentType: "image/png" });
     }
     await info.attach("face-submissions", { body: JSON.stringify(result), contentType: "application/json" });
     console.log("F4_SHADOWS", JSON.stringify(result));
+    console.log("F4_RECEIVER", JSON.stringify({ backend, lit: captures.lit.red, shadow: captures.shadow.red, retained: captures.retained.red }));
     expect(errors).toEqual([]);
     expect(result.backend).toBe(backend);
     if (backend === "webgl2" && process.env.AURA3D_WEBGPU_VENDOR) {

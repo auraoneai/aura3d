@@ -12,7 +12,9 @@ async function run(backend: Backend, positions: Position[]) {
       output: { toneMapping: "none", dither: false } },
     lighting: { maxShadowedLights: 1, autoSunShadow: false },
     scene: scene().background("#000000")
-      .camera(camera.orthographic({ position: [0, 20, 0.001], target: [0, 0, 0], orthographicSize: 16 }))
+      // Near-vertical cameras default to +Z up, which places +X on the left.
+      // Use -Z up so the +X seam projects right of the center at x=168.
+      .camera(camera.orthographic({ position: [0, 20, 0], target: [0, 0, 0], up: [0, 0, -1], orthographicSize: 16 }))
       .add(lights.ambient({ intensity: 0 }))
       .add(lights.point({ name: "lamp", position: [0, 0, 0], intensity: 160, distance: 10,
         shadow: { mapSize: 256, filter: "hard" } }))
