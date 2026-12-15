@@ -11868,11 +11868,12 @@ export class WebGPUDevice implements RenderDevice {
         levels.length !== texture.mipLevelCount) {
       throw new RenderDeviceError("Compressed texture requires a complete decoded RGBA8 fallback mip chain", "WEBGPU_TEXTURE_FORMAT_UNSUPPORTED", { format: texture.format });
     }
-    if (texture.dimension === "2d-array") {
+    if (texture.dimension === "2d-array" || texture.dimension === "cube") {
+      const layers = texture.dimension === "cube" ? 6 : texture.layers;
       const dimensionLimit = this.device.limits?.maxTextureDimension2D, layerLimit = this.device.limits?.maxTextureArrayLayers;
       if ((dimensionLimit !== undefined && (!Number.isSafeInteger(dimensionLimit) || dimensionLimit < 1 || texture.width > dimensionLimit || texture.height > dimensionLimit)) ||
-          (layerLimit !== undefined && (!Number.isSafeInteger(layerLimit) || layerLimit < 1 || texture.layers > layerLimit))) {
-        throw new RenderDeviceError("Compressed texture array exceeds native device limits", "WEBGPU_TEXTURE_LIMIT_EXCEEDED", { width: texture.width, height: texture.height, layers: texture.layers });
+          (layerLimit !== undefined && (!Number.isSafeInteger(layerLimit) || layerLimit < 1 || layers > layerLimit))) {
+        throw new RenderDeviceError("Compressed texture array exceeds native device limits", "WEBGPU_TEXTURE_LIMIT_EXCEEDED", { width: texture.width, height: texture.height, layers });
       }
     }
     levels.forEach((level, mipLevel) => this.assertNativeCompressedFallbackLevel(texture, level, mipLevel));

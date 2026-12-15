@@ -484,7 +484,8 @@ export class Texture {
       + this.cubeFaces.reduce((sum, face) => sum + face.mipLevels.reduce((bytes, level) => bytes + level.data.byteLength, 0), 0)
       + (this.fallbackData?.byteLength ?? 0)
       + this.fallbackMipLevels.reduce((sum, level) => sum + level.data.byteLength, 0)
-      + (this.fallbackReplacement ?? []).reduce((sum, level) => sum + level.data.byteLength, 0)
+      + (this.fallbackReplacement ?? []).reduce((sum, level, i) => sum +
+        (level.data === this.fallbackMipLevels[i]?.data || level.data === this.fallbackData ? 0 : level.data.byteLength), 0)
       + [...this.mipOverrides.values()].reduce((sum, level) => sum + level.data.byteLength, 0);
   }
 
@@ -524,12 +525,10 @@ export class Texture {
   }
 
   /**
-   * Supply decoded RGBA8 fallback levels for the current compressed content.
-   * A compressed content edit invalidates the decoded fallback for every
-   * device; this installs its replacement (largest level first, matching the
-   * texture extent, one level per allocated mip for BC1 RGB). Levels are
-   * snapshotted. A later content edit invalidates them again, and devices
-   * upload them on the next revision.
+   * Snapshot one decoded level per allocated mip, largest first. Signed RGTC
+   * and BC6H use RGBA16F. Other formats use RGBA8. Cube levels contain six
+   * consecutive faces in px, nx, py, ny, pz, nz order.
+   * Block edits invalidate this chain unless accompanied by decoded pixels.
    */
   public replaceFallbackLevels(levels: readonly TextureMipLevelDescriptor[]): void {
     if (this.disposed) throw new Error("Cannot replace the fallback of a disposed texture");
@@ -595,7 +594,7 @@ export class Texture {
 
   private decodedEdit?: { revision: number; level: number; start: number; count: number; face?: TextureCubeFace };
   /** @internal Older devices refresh the complete retained chain. */
-  fallbackEditSince(previous: number) {
+  private fallbackEditSince(previous: number) {
     return this.decodedEdit?.revision === this.revision && previous === this.revision - 1 ? this.decodedEdit : undefined;
   }
 
