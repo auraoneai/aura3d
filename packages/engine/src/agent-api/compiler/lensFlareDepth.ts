@@ -6,8 +6,24 @@ import type { AuraVec3 } from "../nodes/types.js";
 import type { LensFlareBasis } from "../nodes/lensFlare.js";
 
 interface Occluder {
+  /** The draw to ray-test; for one instance of an instanced draw, built on first use (most boxes miss every ray). */
   readonly item: RenderItem;
   readonly bounds: Bounds3 | undefined;
+}
+
+function instanceOccluder(source: RenderItem, transforms: ArrayLike<number>, index: number, bounds: Bounds3 | undefined): Occluder {
+  let single: RenderItem | undefined;
+  return {
+    bounds,
+    get item(): RenderItem {
+      single ??= {
+        ...source,
+        instanceTransforms: Float32Array.from({ length: 16 }, (_, i) => transforms[index * 16 + i]!),
+        ...(source.instanceCount !== undefined ? { instanceCount: 1 } : {})
+      };
+      return single;
+    }
+  };
 }
 
 /**
@@ -36,10 +52,10 @@ export function flareOccluders(items: readonly RenderItem[], layers?: number): O
         continue;
       }
       const local = itemBounds(item);
+      const model = item.modelMatrix ? Array.from(item.modelMatrix) as Mat4 : undefined;
       for (let index = 0; index < count; index += 1) {
         const instance = Array.from(transforms.slice(index * 16, index * 16 + 16)) as Mat4;
-        const single: RenderItem = { ...item, instanceTransforms: new Float32Array(instance), ...(item.instanceCount !== undefined ? { instanceCount: 1 } : {}) };
-        result.push({ item: single, bounds: local && worldBounds(local, item, instance) });
+        result.push(instanceOccluder(item, transforms, index, local && worldBounds(local, model, instance)));
       }
       continue;
     }
@@ -58,9 +74,9 @@ function itemBounds(item: RenderItem): Bounds3 | undefined {
 }
 
 /** World box of one instance: model x instance x (geometry-matrix box), the order the mesh query and the GPU apply. */
-function worldBounds(local: Bounds3, item: RenderItem, instance: Mat4): Bounds3 | undefined {
+function worldBounds(local: Bounds3, model: Mat4 | undefined, instance: Mat4): Bounds3 | undefined {
   let bounds = local.transform(instance);
-  if (item.modelMatrix) bounds = bounds.transform(Array.from(item.modelMatrix) as Mat4);
+  if (model) bounds = bounds.transform(model);
   return [...bounds.min, ...bounds.max].every(Number.isFinite) ? bounds : undefined;
 }
 
