@@ -4,8 +4,11 @@ import type { AuraColor, AuraPrimitiveNode, AuraVec3 } from "./types.js";
 import { AuraNodeBuilder } from "./builder.js";
 import { primitives } from "./primitives.js";
 import { material } from "./material.js";
+import { planarGeometry, planarShadow } from "./planarShadow.js";
 
 export const shadows = {
+  planar: planarShadow,
+  planarGeometry,
   /** @deprecated use `decals.blobShadow` (Q-07-1 pending) / `shadows.blobShadow`. */
   contact: (options: {
     readonly name?: string;
