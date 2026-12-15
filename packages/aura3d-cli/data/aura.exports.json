@@ -359,6 +359,10 @@
       "packages/assets/src/browser-index.ts"
     ],
     [
+      "@aura3d/assets/runtime",
+      "packages/assets/src/runtime.ts"
+    ],
+    [
       "@aura3d/assets/gltf-runtime",
       "packages/assets/src/gltf-runtime.ts"
     ],
@@ -853,6 +857,9 @@
       },
       "./browser": {
         "source": "src/browser-index.ts"
+      },
+      "./runtime": {
+        "source": "src/runtime.ts"
       },
       "./gltf-runtime": {
         "source": "src/gltf-runtime.ts"

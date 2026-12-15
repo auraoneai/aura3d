@@ -47,6 +47,7 @@ export const aliasEntries = [
   ["@aura3d/physics/solverless", "./packages/physics/src/solverless.ts"],
   ["@aura3d/physics/world", "./packages/physics/src/world.ts"],
   ["@aura3d/assets/browser", "./packages/assets/src/browser-index.ts"],
+  ["@aura3d/assets/runtime", "./packages/assets/src/runtime.ts"],
   ["@aura3d/assets/gltf-runtime", "./packages/assets/src/gltf-runtime.ts"],
   ["@aura3d/cli", "./packages/aura3d-cli/src/index.ts"],
   ["@aura3d/react", "./packages/react/src/index.ts"],

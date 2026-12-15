@@ -1,12 +1,5 @@
-import {
-  fetchBytes,
-  mergeAssetRequestOptions,
-  requestIdentityDetails,
-  type AssetIntegrity,
-  type AssetRequestOptions,
-  createAssetTransportTracker,
-  type AssetTransportTracker
-} from "@aura3d/assets/browser";
+import { fetchBytes, mergeAssetRequestOptions, requestIdentityDetails, createAssetTransportTracker } from "@aura3d/assets/runtime";
+import type { AssetIntegrity, AssetRequestOptions, AssetTransportTracker } from "@aura3d/assets/browser";
 import type { AuraAssetRef } from "../nodes/types.js";
 
 const MAX_FILE_BYTES = 128 * 1024 * 1024;

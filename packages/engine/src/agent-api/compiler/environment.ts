@@ -762,7 +762,8 @@ import { environmentProbeFactorySlot, isEnvironmentProbeFactoryPending, type Aur
 import type { RenderDevice } from "@aura3d/rendering";
 import { buildColorProbe, EnvironmentCache, defaultProbeLoader, hdriProbeFaceSize } from "@aura3d/rendering";
 import { Texture } from "@aura3d/rendering";
-import { fetchBytes as fetchAssetBytes, LoadContext, mergeAssetRequestOptions, requestIdentityDetails, type AssetRequestOptions } from "@aura3d/assets/browser";
+import { fetchBytes as fetchAssetBytes, LoadContext, mergeAssetRequestOptions, requestIdentityDetails } from "@aura3d/assets/runtime";
+import type { AssetRequestOptions } from "@aura3d/assets/browser";
 import { decodeProductionEnvironmentImage, productionEnvironmentRequest } from "./primitives.js";
 import type { EnvironmentCaptureRequest } from "@aura3d/rendering/contracts";
 import { readLightingKillSwitches } from "./lights.js";

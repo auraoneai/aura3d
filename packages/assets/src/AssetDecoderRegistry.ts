@@ -22,7 +22,6 @@ import { createMeshoptDecoder, createDracoDecoder, type GLTFMeshoptDecoderModule
 import { selectKTX2TargetFormat, type KTX2BasisTargetFormat } from "./KTX2TargetSelection.js";
 import { MAX_KTX2_INPUT_BYTES, ktx2TargetToTextureFormat, loadBasisTranscoderModule, transcodeKTX2BasisTexture } from "./KTX2BasisTextureTranscoder.js";
 import { ktx2VkFormat } from "./KTX2RawTexture.js";
-import { decodeImageInBrowser, isKTX2BasisImage, readImageBytes } from "./gltf/ImageDecode.js";
 import { admitKTX2TranscodeJobs, createKTX2TranscodeWorkerPool, normalizeDecoderAssetUrl, normalizeDecoderBasePath, type BundledWorkerDecoderAssets, type KTX2TranscodeWorkerPool } from "./KTX2TranscodeWorker.js";
 import { read as readKtx2Container, KHR_DF_MODEL_UASTC, KHR_DF_TRANSFER_SRGB } from "ktx-parse";
 import type { DecodedGLTFImage, GLTFImageDecoder } from "./GLTFRenderResources.js";
@@ -371,17 +370,24 @@ export function createAssetDecoderRegistry(options: AssetDecoderRegistryOptions)
         try {
           throwIfCancelled();
           const scopedContext = { ...context, signal: controller.signal };
-          if (!(input instanceof Uint8Array) && !isKTX2BasisImage(input.image)) {
+          let bytes: Uint8Array;
+          if (input instanceof Uint8Array) {
+            bytes = input;
+          } else {
+            // Only a glTF image needs access to document-relative buffers.
+            const { decodeImageInBrowser, isKTX2BasisImage, readImageBytes } = await import("./gltf/ImageDecode.js");
+            throwIfCancelled();
             const { image, imageIndex, asset } = input;
-            const decoded = await decodeImageInBrowser(image, imageIndex, asset, { maxTextureSize: options.maxTextureSize, qrAssets: true, ...scopedContext });
-            if (disposed || controller.signal.aborted) {
-              release(decoded.source);
-              throwIfCancelled();
+            if (!isKTX2BasisImage(image)) {
+              const decoded = await decodeImageInBrowser(image, imageIndex, asset, { maxTextureSize: options.maxTextureSize, qrAssets: true, ...scopedContext });
+              if (disposed || controller.signal.aborted) {
+                release(decoded.source);
+                throwIfCancelled();
+              }
+              return decoded;
             }
-            return decoded;
+            bytes = new Uint8Array(await readImageBytes(asset, image, scopedContext, MAX_KTX2_INPUT_BYTES));
           }
-          const bytes = input instanceof Uint8Array ? input :
-            new Uint8Array(await readImageBytes(input.asset, input.image, scopedContext, MAX_KTX2_INPUT_BYTES));
           if (bytes.byteLength > MAX_KTX2_INPUT_BYTES) throw new Error("KTX2 input exceeds byte limit");
           throwIfCancelled();
           if (ktx2VkFormat(bytes) !== 0) {

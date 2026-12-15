@@ -1,4 +1,5 @@
-import { mergeAssetRequestOptions, type AssetRequestOptions } from "@aura3d/assets/browser";
+import { mergeAssetRequestOptions } from "@aura3d/assets/runtime";
+import type { AssetRequestOptions } from "@aura3d/assets/browser";
 import type { AuraAppAssetEventScope } from "../assetEvents.js";
 import { applyAppLoadingToModel, beginAppLoadingItem, type AppLoading, type AppLoadingItemToken } from "./appLoading.js";
 

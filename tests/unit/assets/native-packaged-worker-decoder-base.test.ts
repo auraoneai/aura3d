@@ -3,14 +3,14 @@ import { transform } from "esbuild";
 import { resolveConfig } from "vite";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import * as workerAssets from "../../../packages/core/src/workerAssets";
-import * as browserAssets from "@aura3d/assets/browser";
+import * as runtimeAssets from "@aura3d/assets/runtime";
 import { auraDecodersPlugin } from "../../../packages/assets/src/vite/auraDecoders";
 import { createKTX2TranscodeWorkerPool } from "../../../packages/assets/src/KTX2TranscodeWorker";
 import { createAppAssetDecoders } from "../../../packages/engine/src/agent-api/AssetDecoders";
 import { ensureCompressedTextureSupport } from "../../../packages/assets/src/KTX2BasisTextureTranscoder";
 
-vi.mock("@aura3d/assets/browser", async (original) => {
-  const actual = await original<typeof import("@aura3d/assets/browser")>();
+vi.mock("@aura3d/assets/runtime", async (original) => {
+  const actual = await original<typeof import("@aura3d/assets/runtime")>();
   return { ...actual, createAssetDecoderRegistry: vi.fn(actual.createAssetDecoderRegistry) };
 });
 
@@ -111,7 +111,7 @@ describe("packaged worker decoder deployment", () => {
     expect(secondAssets).toMatchObject(expectedDecoderAssets("/two/codecs/"));
     expect(manifest(first)).toEqual(firstAssets);
     cleanups.push(workerAssets.installWorkerAssetsFromUrl(first.href));
-    const registryFactory = vi.mocked(browserAssets.createAssetDecoderRegistry);
+    const registryFactory = vi.mocked(runtimeAssets.createAssetDecoderRegistry);
     const defaultRegistry = createAppAssetDecoders(undefined, caps, { maxTextureSize: 1024 });
     expect(registryFactory).toHaveBeenLastCalledWith(expect.objectContaining({ workerAssets: firstAssets }));
     defaultRegistry.dispose();

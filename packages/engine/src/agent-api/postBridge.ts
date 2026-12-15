@@ -15,7 +15,7 @@
  */
 
 import { outlineStyleFields, validOutlineStyleField, outlineTargetsOfNode } from "./nodes/outlineTargets.js";
-import { parseColorCube, bakeColorLutTexture } from "@aura3d/assets/browser";
+import { parseColorCube, bakeColorLutTexture } from "@aura3d/assets/runtime";
 import { reflectionFields } from "./ssrSelection.js";
 import {
   createRendererPostprocessPlanDiagnostics,

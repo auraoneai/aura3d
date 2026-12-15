@@ -37,7 +37,8 @@ import {
   type TextureUpdateRegion
 } from "@aura3d/rendering";
 import { getAppAssetDecoders } from "../appAssetDecoderRegistry.js";
-import { fetchBytes, AssetManager, ImageLoader, redactAssetUrl, TextureLoader as AssetTextureLoader, type AssetHandle, type AuraEXRTextureData, type TextureDescriptorAsset } from "@aura3d/assets/browser";
+import { fetchBytes, AssetManager, ImageLoader, redactAssetUrl, TextureLoader as AssetTextureLoader } from "@aura3d/assets/runtime";
+import type { AssetHandle, AuraEXRTextureData, TextureDescriptorAsset } from "@aura3d/assets/browser";
 import { beginAppLoadingItem, resolveAppRequest } from "../loading/appLoading.js";
 import { assetEventScopeForApp, emitAppAssetError, emitAppAssetProgress, safeAssetError } from "../assetEvents.js";
 import type { WebGPUDevice } from "@aura3d/rendering/webgpu";

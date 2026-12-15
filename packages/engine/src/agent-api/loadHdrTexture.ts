@@ -2,7 +2,8 @@
  * Radiance `.hdr` (RGBE) to a linear half- or full-float RGBA data texture: the output shape of three.js `HDRLoader`
  * (`HalfFloatType`, linear colour space, no mipmaps). Used by `texture.load("*.hdr")`.
  */
-import { fetchBytes, type AssetRequestOptions } from "@aura3d/assets/browser";
+import { fetchBytes } from "@aura3d/assets/runtime";
+import type { AssetRequestOptions } from "@aura3d/assets/browser";
 import { decodeRgbeEnvironmentMap } from "@aura3d/rendering";
 import { parseProductionRadianceHDR } from "@aura3d/rendering/production-runtime";
 

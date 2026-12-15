@@ -6,7 +6,7 @@ import { pathToFileURL } from "node:url";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import ts from "typescript";
 import type { Plugin } from "vite";
-import * as browserAssets from "@aura3d/assets/browser";
+import * as runtimeAssets from "@aura3d/assets/runtime";
 import { auraDecodersPlugin, auraDecodersVendorRoot, resolveAuraDecodersDeployment } from "../../../packages/assets/src/vite/auraDecoders";
 import { installWorkerAssetsFromUrl, workerUrlWithAssets } from "../../../packages/core/src/workerAssets";
 import { createAppAssetDecoders, typedGLBActorDecoderOptions } from "../../../packages/engine/src/agent-api/AssetDecoders";
@@ -16,8 +16,8 @@ import type { AuraSceneSnapshot, WebGLSceneRenderer } from "../../../packages/en
 import { verifyExports } from "../../../tools/verify-exports/index";
 
 // Observe registry configuration while retaining the real decoder behavior.
-vi.mock("@aura3d/assets/browser", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@aura3d/assets/browser")>();
+vi.mock("@aura3d/assets/runtime", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@aura3d/assets/runtime")>();
   return { ...actual, createAssetDecoderRegistry: vi.fn(actual.createAssetDecoderRegistry) };
 });
 
@@ -244,7 +244,7 @@ describe("decoder deployment forwarded to an app and worker", () => {
       meshoptModule: "https://aura.invalid/assets/meshopt.mjs"
     };
     const release = installWorkerAssetsFromUrl(workerUrlWithAssets(new URL("https://aura.invalid/assets/render.js"), manifest).href);
-    const registryFactory = vi.mocked(browserAssets.createAssetDecoderRegistry);
+    const registryFactory = vi.mocked(runtimeAssets.createAssetDecoderRegistry);
     const caps = { astc: false, bptc: false, etc2: false, s3tc: false, s3tcSrgb: false } as const;
     const tier = { maxTextureSize: 1024 } as const;
     const scripts: string[] = [];

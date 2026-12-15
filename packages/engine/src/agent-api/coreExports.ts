@@ -35,7 +35,7 @@ export { computeLineDistances, fat, line, lines, loop, normalizeLinePositions, s
 export { createAnimationPerformanceCoverage } from "./AnimationPerformance.js";
 export { createAnimationRenderOutputPackageMetadata } from "./AnimationRenderQueue.js";
 export { createArchitectureKit, createCinematicKit, createDigitalTwinKit, createProductConfiguratorKit, createSmartCityKit } from "./ApplicationKits.js";
-export { createAssetDiagnostics, createDiagnosticsPanel, createEnvironment, workflows } from "./engineSurface.js";
+export { createAssetDiagnostics, createDiagnosticsPanel, createEnvironment, workflows } from "./coreSurface.js";
 export { createAuraApp } from "./app/createAuraApp.js";
 export { createAuraRouteHealthSnapshot } from "./public/devtools.js";
 export { createAuraText3DGeometry } from "./RootGeometry.js";

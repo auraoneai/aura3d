@@ -15,7 +15,7 @@ import { timeline } from "./timeline.js";
 import { resolveQrFlags } from "../../contracts/flags.js";
 import { dropShadowedLookFill } from "../looks/lookFill.js";
 import { AuraRuntimeError } from "../../contracts/runtimeError.js";
-import { loadObjectDocument } from "@aura3d/assets/browser";
+import { loadObjectDocument } from "@aura3d/assets/runtime";
 import { validateClippingGroup } from "@aura3d/rendering";
 import { AuraClipGroup, type AuraClipGroupSnapshot, type AuraClipScope } from "./clipping.js";
 import { assertAuraColorOption } from "../color.js";

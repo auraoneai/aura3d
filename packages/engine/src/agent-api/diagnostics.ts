@@ -10,7 +10,7 @@ import { material } from "./nodes/material.js";
 import { renderer, createRendererDiagnosticReport } from "./rendererDiagnostics.js";
 import { assets } from "./AssetDecoders.js";
 import { formatShaderFailure, getShaderFailures, type ShaderFailureRecord } from "@aura3d/rendering";
-import { assertBuiltinModelFormatMetadata, findBuiltinModelFormat } from "@aura3d/assets/gltf-runtime";
+import { assertBuiltinModelFormatMetadata, findBuiltinModelFormat } from "@aura3d/assets/runtime";
 
 import { sanitizeDiagnosticValue } from "./sanitizeDiagnostics.js";
 export { formatDiagnosticError, sanitizeDiagnosticText, sanitizeDiagnosticValue } from "./sanitizeDiagnostics.js";

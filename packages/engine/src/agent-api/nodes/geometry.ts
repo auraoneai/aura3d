@@ -31,7 +31,7 @@ import { wireframeFromGeometry } from "../geometry/wireframe.js";
 import { convexParityMesh, edgesParityMesh, type ConvexPointInput } from "@aura3d/rendering";
 import { buildUVAtlas } from "../geometry/UVAtlas.js";
 import { PRIMITIVE_OPTION_KEYS, primitive } from "./primitives.js";
-import { geometry as geometryJSON } from "@aura3d/assets/browser";
+import { geometry as geometryJSON } from "@aura3d/assets/runtime";
 import { lazyNamespace } from "../lazyNamespace.js";
 
 

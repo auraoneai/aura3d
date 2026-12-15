@@ -40,6 +40,7 @@ const approvedSubpathExports: Record<string, Readonly<Record<string, ApprovedSub
   },
   "@aura3d/assets": {
     "./browser": { types: "./dist/browser-index.d.ts", import: "./dist/browser-index.js" },
+    "./runtime": { types: "./dist/runtime.d.ts", import: "./dist/runtime.js" },
     "./gltf-runtime": { types: "./dist/gltf-runtime.d.ts", import: "./dist/gltf-runtime.js" },
     "./vite": { types: "./dist/vite/auraDecoders.d.ts", import: "./dist/vite/auraDecoders.js" },
     "./vite-client": { types: "./vite-client.d.ts", import: "./vite-client.js" }

@@ -1,11 +1,5 @@
-import {
-  AssetManager,
-  createAssetTransportTracker,
-  mergeAssetRequestOptions,
-  type AssetIntegrity,
-  type AssetLoadProgress,
-  type AssetRequestOptions
-} from "@aura3d/assets/browser";
+import { AssetManager, createAssetTransportTracker, mergeAssetRequestOptions } from "@aura3d/assets/runtime";
+import type { AssetIntegrity, AssetLoadProgress, AssetRequestOptions } from "@aura3d/assets/browser";
 import type { AssetTransportTracker, ImageFormatLoader, NativeImageAsset, NativeImageParser, NativeBlockFormat } from "@aura3d/assets/importers";
 import { assetEventScopeForApp, type AuraAppAssetEventScope } from "../assetEvents.js";
 import { beginAppLoadingItem, resolveAppRequest, type AppLoadingItemToken } from "../loading/appLoading.js";
