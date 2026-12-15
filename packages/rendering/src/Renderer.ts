@@ -66,7 +66,7 @@ import { VertexBuffer } from "./VertexBuffer";
 import { VertexFormat } from "./VertexFormat";
 import { BloomPass, FXAAPass, ToneMappingPass, bloomFloatPixels, bloomPixels, chromaticAberrationPixels, colorGradePixels, contactShadowPixels, createDepthTextureBinding, depthOfFieldPixels, filmGrainPixels, fusedLdrPostprocessPixels, fxaaPixels, motionBlurPixels, outlinePixels, ssaoPixels, ssrPixels, taaPixels, toneMapFloatPixels, toneMapPixels, volumetricLightPixels, writePostProcessPixels, type BloomOptions, type ChromaticAberrationOptions, type ColorGradeOptions, type ContactShadowPostProcessOptions, type DepthTextureBinding, type DepthOfFieldOptions, type FXAAOptions, type FilmGrainOptions, type FusedLdrPostProcessPass, type FusedLdrPostProcessScratch, type MotionBlurOptions, type OutlineOptions, type SSAOOptions, type SSROptions, type TAAOptions, type ToneMappingOptions, type VolumetricLightOptions } from "./PostProcessPass";
 import { bindRendererSsrProjection, createRendererPostprocessPasses, createRendererPostprocessPlanDiagnostics, type RendererPostProcessPassName, type RendererPostProcessPassPlan, type RendererPostprocessPlanDiagnostics, type RendererPostprocessPlanOptions, type RendererPostprocessTargetFormat } from "./RendererPostprocessPlan";
-import { createLeanCoreShaderLibrary, DEFAULT_SCREEN_SPACE_LINE_SHADER_NAME, type ShaderLibrary } from "./ShaderLibraryCore";
+import { DEFAULT_SCREEN_SPACE_LINE_SHADER_NAME, type ShaderLibrary } from "./ShaderLibraryCore";
 import { ShadowMap, type ShadowFilterKernel, type ShadowMapOptions } from "./ShadowMap";
 import { ShadowPass } from "./ShadowPass";
 import { Sampler } from "./Sampler";
@@ -1265,12 +1265,6 @@ export class Renderer {
   private readonly frameStatsMonitor?: FrameStatsLike;
   /** PRD-02 S12: private graph for `renderProbeFace` (never the main frame graph). */
   private probeGraph?: RenderGraph;
-  /**
-   * The lean core library every probe-face ForwardPass would otherwise create for itself. ForwardPass only reads it, and
-   * the device shader cache is keyed by library, so one shared instance stops every face of every capture recompiling
-   * (and, on WebGPU, re-creating pipelines for) the same programs.
-   */
-  private probeShaderLibrary?: ShaderLibrary;
   private probeSkyPass?: SkyBackgroundPass;
   private readonly photometricProfiles?: RendererOptions["photometricProfiles"];
   private photometricResources?: PhotometricFrameResources;
@@ -1471,6 +1465,9 @@ export class Renderer {
       width: target.width, height: target.height, frameIndex: this.authoredFrameId, viewId: `probe:${face}`,
       postScopeId: this.viewScopeId, onContext: (context) => registerPrd07RendererContext(prd07View, context) }) : undefined;
     const frameContext = hooks?.frameContext(items);
+    // 6.0: probe faces plan no transmission capture; transmissive materials draw without it (Vault Breakers threw
+    // "Current frame transmission capture is unavailable" on every probe face).
+    frameContext?.blackboard.set("prd01.transmissionCapturePlanned", false);
     if (frameContext) producePrd07RendererContext(prd07View, frameContext);
     const photometricFrame = this.photometricFrame(`probe:${face}`);
     const projectedSpotFrame = this.projectedSpotFrame(`probe:${face}`);
@@ -1490,7 +1487,10 @@ export class Renderer {
       cameraPosition: options.cameraPosition ?? frameCamera?.position ?? [0, 0, 0],
       outputColorSpace: "linear",
       qualityTier: this.liveQualityTier()?.settings,
-      shaderLibrary: (this.probeShaderLibrary ??= createLeanCoreShaderLibrary())
+      // 6.0: the renderer's own library, so every shader a scene item uses resolves in a probe face too (the lean core
+      // library has no screen-space line, custom or portable shaders: Tidebound failed "Shader is not registered:
+      // aura3d/screen-space-line" and fell to the safety-net reload). Sharing it also shares the device program cache.
+      shaderLibrary: this.shaderLibrary
     };
     const graph = (this.probeGraph ??= new RenderGraph());
     graph.clear();
