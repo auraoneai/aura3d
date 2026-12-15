@@ -3,15 +3,18 @@ import { camera, createAuraApp, lights, material, primitives, scene } from "@aur
 import { readGL, readGPU } from "../../tools/bench-vs-threejs/harness/device-gpu.mjs";
 
 type Backend = "webgl2" | "webgpu";
-type Planes = { ids: Uint32Array; radiance: Float32Array };
+type Planes = { ids: Uint32Array; radiance: Float32Array; normals: Float32Array };
 
-function pixels({ ids, radiance }: Planes, width: number, height: number) {
+function pixels({ ids, radiance, normals }: Planes, width: number, height: number) {
+  if (normals?.length !== ids.length * 3 || !normals.every(Number.isFinite) || normals.slice(0, 3).some(n => n !== 0)) {
+    throw new Error("Invalid world normal guide");
+  }
   if (ids.length !== width * height || radiance.length !== ids.length * 3 || !radiance.every(Number.isFinite)) {
     throw new Error("Incomplete or nonfinite native readback");
   }
   const sample = (y: number) => {
     const pixel = Math.floor(y * height) * width + Math.floor(width / 2);
-    return { id: ids[pixel], linear: Array.from(radiance.slice(3 * pixel, 3 * pixel + 3)) };
+    return { id: ids[pixel], normal: Array.from(normals.slice(3 * pixel, 3 * pixel + 3)), linear: Array.from(radiance.slice(3 * pixel, 3 * pixel + 3)) };
   };
   const counts: Record<string, number> = {};
   for (const id of ids) counts[id] = (counts[id] ?? 0) + 1;
@@ -50,7 +53,7 @@ async function run(backend: Backend, physical: boolean) {
     };
     for (const [top, bottom] of [[0xfedcba98, 0x12345678], [0x12345678, 0xfedcba98]] as const) {
       const frame = Object.freeze({ index: frames.length, width, height });
-      app.requestFrameCapture!(frame, new Map([["top", top], ["bottom", bottom], ["$background", 7]]));
+      app.requestFrameCapture!(frame, new Map([["top", top], ["bottom", bottom], ["$background", 7]]), { includeNormals: true });
       await app.stepAsync(1 / 60);
       if (prior) assertExpired(prior);
       const targets = app.getFrameCapture!(frame);

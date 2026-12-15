@@ -14,6 +14,16 @@ function fixture() {
 }
 
 describe("mounted frame capture", () => {
+  it("snapshots the requested normal guide before asynchronous submission", () => {
+    const { frame, renderer, session } = fixture();
+    const options = { includeNormals: true };
+    const ids = new Map([["body", 1]]);
+    session.request(frame, ids, options);
+    options.includeNormals = false;
+    session.begin()!();
+    expect(renderer.requestFrameCapture).toHaveBeenCalledExactlyOnceWith(frame, ids, { includeNormals: true });
+  });
+
   it("arms the main submission only and keeps native targets tied to the exact frame", () => {
     const { frame, targets, renderer, session } = fixture();
     expect(session.begin()).toBeUndefined();

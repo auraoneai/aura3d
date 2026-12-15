@@ -1558,9 +1558,9 @@ export async function createProductionRuntimeSceneRenderer(
       get backend() {
         return productionRenderer.device.kind as AuraBackend;
       },
-      requestFrameCapture(frame, objectIds) {
+      requestFrameCapture(frame, objectIds, captureOptions) {
         assertBenchmarkIdle();
-        capture.request(frame, objectIds);
+        capture.request(frame, objectIds, captureOptions);
       },
       getFrameCapture(frame) {
         assertBenchmarkIdle();

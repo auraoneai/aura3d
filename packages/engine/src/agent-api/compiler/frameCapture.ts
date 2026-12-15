@@ -8,7 +8,7 @@ export interface MountedFrameCapture {
    * Use "$background" to identify uncovered pixels (default zero).
    * The same opaque frame object must be passed to getFrameCapture after submission.
    */
-  requestFrameCapture?(frame: object, objectIds: ReadonlyMap<string, number>): void;
+  requestFrameCapture?(frame: object, objectIds: ReadonlyMap<string, number>, options?: { readonly includeNormals?: boolean }): void;
   /** Borrow same-frame native attachments for a device probe without drawing again. */
   getFrameCapture?(frame: object): ReturnType<Renderer["getFrameCapture"]>;
 }
@@ -17,12 +17,12 @@ type CaptureRenderer = Pick<Renderer, "requestFrameCapture" | "getFrameCapture" 
 
 /** Stage separately from the GPU request so probe and mirror draws cannot consume it. */
 export class FrameCaptureSession {
-  private pending?: { frame: object; ids: ReadonlyMap<string, number> };
+  private pending?: { frame: object; ids: ReadonlyMap<string, number>; includeNormals: boolean };
   private submitted?: object;
 
   constructor(private readonly renderer: CaptureRenderer) {}
 
-  request(frame: object, objectIds: ReadonlyMap<string, number>): void {
+  request(frame: object, objectIds: ReadonlyMap<string, number>, options?: { readonly includeNormals?: boolean }): void {
     if (!frame || typeof frame !== "object") throw new TypeError("Frame capture requires a frame object");
     if (this.pending) throw new Error("Frame capture already pending");
     const ids = new Map(objectIds);
@@ -32,7 +32,7 @@ export class FrameCaptureSession {
         throw new TypeError("Frame capture requires named uint32 object IDs");
       }
     }
-    this.pending = { frame, ids };
+    this.pending = { frame, ids, includeNormals: options?.includeNormals === true };
     this.submitted = undefined;
   }
 
@@ -43,7 +43,8 @@ export class FrameCaptureSession {
     this.submitted = undefined;
     if (!request) return;
     return () => {
-      this.renderer.requestFrameCapture(request.frame, request.ids);
+      if (request.includeNormals) this.renderer.requestFrameCapture(request.frame, request.ids, { includeNormals: true });
+      else this.renderer.requestFrameCapture(request.frame, request.ids);
       this.submitted = request.frame;
     };
   }

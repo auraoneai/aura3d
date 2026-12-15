@@ -44,7 +44,7 @@ export interface RenderItem {
   readonly material?: RenderMaterial;
   /** Auxiliary generated PBR draw, after deformation and all coverage tests. */
   readonly sceneGuide?: {
-    readonly channel: "id" | "velocity" | "normal" | "material";
+    readonly channel: "id" | "worldNormal" | "velocity" | "normal" | "material";
     readonly bytes: Float32Array;
     readonly previousClip: Float32Array;
     readonly halfSize: Float32Array;

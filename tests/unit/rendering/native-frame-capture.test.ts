@@ -1,4 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
+import "../../../packages/rendering/src/lanes/prd01";
+import { generateProgramImpl } from "../../../packages/rendering/src/program/ProgramGenerator";
+import { normalizeProgramFeatures } from "../../../packages/rendering/src/program/ProgramFeatures";
 import { FrameCapture, captureGuideItems } from "../../../packages/rendering/src/renderer/FrameCapture";
 import type { RenderItem } from "../../../packages/rendering/src/contracts/renderItem";
 import type { RenderDevice, RenderTarget } from "../../../packages/rendering/src/RenderDevice";
@@ -71,6 +74,42 @@ describe("Native renderer frame capture", () => {
     capture.cancel();
     expect(guide.dispose).toHaveBeenCalledOnce();
     for (const texture of gpu.createTexture.mock.results) expect(texture.value.destroy).toHaveBeenCalledOnce();
+  });
+
+  it("replays both guides with independent depth and omits the borrowed normals on the next ordinary frame", () => {
+    const { capture, device, scene, guide, resolve } = fixture();
+    const normals = { ...guide, nativeTexture: { createView: () => "normals" }, dispose: vi.fn() };
+    device.createRenderTarget.mockReturnValueOnce(guide).mockReturnValueOnce(normals);
+    const token = {};
+    const channels: unknown[] = [];
+    capture.request(token, ids, { includeNormals: true });
+    capture.begin();
+    capture.resolve(scene, 91, 47, [item], items => channels.push(items[0]?.sceneGuide?.channel));
+    capture.finish(true);
+    expect(channels).toEqual(["id", "worldNormal"]);
+    expect(device.createRenderTarget).toHaveBeenNthCalledWith(2, expect.objectContaining({
+      format: "rgba32f", depth: true, sampleCount: 1
+    }));
+    expect(device.clear).toHaveBeenLastCalledWith([0, 0, 0, 0]);
+    expect(capture.get(token).normals).toBe(normals.nativeTexture);
+    const next = {};
+    capture.request(next, ids);
+    capture.begin();
+    resolve();
+    capture.finish(true);
+    expect(capture.get(next).normals).toBeUndefined();
+    capture.cancel();
+    expect(normals.dispose).toHaveBeenCalledOnce();
+  });
+
+  it.each(["wgsl", "glsl300es"] as const)("outputs pre-map, face-oriented world normals for %s", target => {
+    const { fragment } = generateProgramImpl(normalizeProgramFeatures({
+      target, lighting: "lit", alphaMode: "mask", doubleSided: true,
+      maps: { normal: { uvSet: 0, transform: false } },
+      features: { "a3d.sceneGuide": "worldNormal" }
+    }), { flags: { values: {}, on: () => true } });
+    expect(fragment).toContain(target === "wgsl" ? "select(-interpolatedNormal" : "geometryNormal *= gl_FrontFacing");
+    expect(fragment).toContain(target === "wgsl" ? "return vec4f(geometryNormal, 1.0)" : "outColor = vec4(geometryNormal, 1.0)");
   });
 
   it("omits the ID replay only for explicit all-zero HDR captures and still validates coverage keys", () => {

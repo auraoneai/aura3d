@@ -46,6 +46,11 @@ test.describe("WP20/24 mounted native frame capture", () => {
         const upper = index === 0 ? 0xfedcba98 : 0x12345678;
         const lower = index === 0 ? 0x12345678 : 0xfedcba98;
         expect([frame.upper.id, frame.lower.id, frame.corner]).toEqual([upper, lower, 7]);
+        for (const sample of [frame.upper, frame.lower]) {
+          expect(sample.normal[0]).toBeCloseTo(0, 5);
+          expect(sample.normal[1]).toBeCloseTo(0, 5);
+          expect(sample.normal[2]).toBeCloseTo(1, 5);
+        }
         expect(Object.keys(frame.counts)).toHaveLength(3);
         expect(frame.counts[upper]).toBeGreaterThan(100);
         expect(frame.counts[lower]).toBeGreaterThan(100);

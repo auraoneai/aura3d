@@ -1792,7 +1792,7 @@ ${logDepth && !writesDepthCoverage ? "struct GeneratedLogDepthOutput { @location
   let color = select(litColor, linearEmission${mode.instanceEmissive ? " * input.instanceColor.rgb" : ""}, material.direct.w > 0.5);
   ${fraction ? "let luma = vec3f(0.2126, 0.7152, 0.0722); let alpha = 2.0 + clamp(dot(indirectDiffuse + indirectSpecular, luma) / max(dot(clamp(color, vec3f(0.0), vec3f(65504.0)), luma), 0.0001), 0.0, 1.0)" + tag + ";" : `let alpha = ${f.alphaMode === "blend" ? "base.a" : mode.alphaToCoverage ? "a3dCoverage" : "1.0"}${tag};`}
   ${clipping ? "if (!generatedClipRetains(input.worldPosition, input.clipLocal)) { discard; }" : ""}
-  ${guide === "id" ? guideReturn("material.sceneGuide") : guide === "velocity" ? `
+  ${guide === "worldNormal" ? guideReturn("vec4f(geometryNormal, 1.0)") : guide === "id" ? guideReturn("material.sceneGuide") : guide === "velocity" ? `
   let nowClip = frame.viewProjection * vec4f(input.worldPosition, 1.0);
   let prevClip = material.scenePrevious * vec4f(input.worldPosition, 1.0);
   let velocity = (nowClip.xy / nowClip.w - prevClip.xy / max(prevClip.w, 1e-6)) * material.sceneGuide.xy;

@@ -1283,6 +1283,7 @@ function forwardFragmentSource(f: ProgramFeatures, contributions: readonly Contr
   else if (weighted === "revealage") body.push("  outColor = vec4(0.0, 0.0, 0.0, clamp(a3dAlpha, 0.0, 1.0));");
   else body.push("  outColor = vec4(a3dColor, a3dAlpha);");
   const guide = f.features["a3d.sceneGuide"];
+  if (guide === "worldNormal") body.push("  outColor = vec4(geometryNormal, 1.0);");
   if (guide === "id") body.push("  outColor = u_sceneId;");
   if (guide === "velocity") body.push(`
     vec4 nowClip = u_viewProjection * vec4(v_worldPosition, 1.0);
@@ -1577,7 +1578,7 @@ function generateProgramInternal(features: ProgramFeatures, options: GeneratePro
     ? { ...normalized, features: { ...normalized.features, "a3d.nativePrimitive": "triangles" } }
     : normalized;
   const sceneGuide = f.features["a3d.sceneGuide"];
-  if (sceneGuide !== undefined && (!["id", "normal", "velocity", "material"].includes(String(sceneGuide)) ||
+  if (sceneGuide !== undefined && (!["id", "worldNormal", "normal", "velocity", "material"].includes(String(sceneGuide)) ||
       f.pass !== "forward" || f.lighting !== "lit" || f.alphaMode === "blend" || f.backgroundCoverage ||
       f.features[SSR_GUIDES] || f.features[DEPTH_COVERAGE_FEATURE] || f.features[SELECTIVE_BLOOM_FEATURE] ||
       f.features[OUTPUT_HOOK_FEATURE] || f.features[PROGRAM_TRANSPARENCY_FEATURE])) throw new Error("POST_SCENE_PROGRAM_UNSUPPORTED");

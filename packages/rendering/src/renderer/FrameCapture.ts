@@ -1,13 +1,17 @@
 import type { RenderItem } from "../contracts/renderItem";
 import type { RenderDevice, RenderTarget } from "../RenderDevice";
-import type { WebGPUDevice } from "../WebGPUDevice";
-import type { WebGL2Device } from "../WebGL2Device";
+import type { WebGPUDevice, WebGPUTextureLike } from "../WebGPUDevice";
+import type { WebGL2Device, WebGL2RenderTarget } from "../WebGL2Device";
 import { glFrameCapture } from "./FrameCaptureGL";
 import { gpuFrameCapture } from "./FrameCaptureGPU";
 
 type Resolver = ReturnType<typeof glFrameCapture | typeof gpuFrameCapture>;
-export type NativeFrameCapture = ReturnType<Resolver["resolve"]> & { readonly frame: object };
-type Request = { frame: object; ids: ReadonlyMap<string, number> };
+export type NativeFrameCapture = ReturnType<Resolver["resolve"]> & {
+  readonly frame: object;
+  /** Signed, interpolated world normals before material maps. Uncovered pixels are zero. */
+  readonly normals?: WebGPUTextureLike | { framebuffer: WebGLFramebuffer; attachment: number };
+};
+type Request = { frame: object; ids: ReadonlyMap<string, number>; includeNormals: boolean };
 
 function bytes(id: number): [number, number, number, number] {
   return [(id & 255) / 255, ((id >>> 8) & 255) / 255, ((id >>> 16) & 255) / 255, (id >>> 24) / 255];
@@ -29,12 +33,12 @@ export class FrameCapture {
   private pending?: Request;
   private active?: Request;
   private result?: NativeFrameCapture;
-  private storage?: { guide: RenderTarget; resolver: Resolver; generation?: number };
+  private storage?: { guide: RenderTarget; normals?: RenderTarget; resolver: Resolver; generation?: number };
   private readonly seen = new WeakSet<object>();
 
   constructor(private readonly device: RenderDevice) {}
 
-  request(frame: object, objectIds: ReadonlyMap<string, number>) {
+  request(frame: object, objectIds: ReadonlyMap<string, number>, options?: { readonly includeNormals?: boolean }) {
     if (!frame || typeof frame !== "object" || this.seen.has(frame)) throw new Error("FRAME_CAPTURE_TOKEN");
     if (this.pending || this.active) throw new Error("FRAME_CAPTURE_BUSY");
     const ids = new Map(objectIds);
@@ -43,7 +47,7 @@ export class FrameCapture {
     }
     this.seen.add(frame);
     this.result = undefined;
-    this.pending = { frame, ids };
+    this.pending = { frame, ids, includeNormals: options?.includeNormals === true };
   }
 
   begin() {
@@ -85,13 +89,33 @@ export class FrameCapture {
       }
     }
     const { guide, resolver } = this.storage;
+    let normals: NativeFrameCapture["normals"];
+    if (request.includeNormals) {
+      const target = this.storage.normals ??= device.createRenderTarget({
+        label: "renderer-capture-world-normal", width, height, format: "rgba32f", depth: true, sampleCount: 1,
+        ...(device.kind === "webgpu" ? { depthPrecision: "float", stencil: false } as const : {})
+      });
+      if (device.kind === "webgl2") {
+        const framebuffer = (target as WebGL2RenderTarget).framebuffer;
+        if (!framebuffer) throw new Error("FRAME_CAPTURE_NORMAL_TARGET");
+        normals = { framebuffer, attachment: (device as WebGL2Device).xrGLContext.COLOR_ATTACHMENT0 };
+      } else {
+        normals = (target as RenderTarget & { nativeTexture?: WebGPUTextureLike }).nativeTexture;
+        if (!normals) throw new Error("FRAME_CAPTURE_NORMAL_TARGET");
+      }
+    }
     try {
       // Switching targets resolves MSAA before the fullscreen conversion.
       device.setRenderTarget(guide);
       device.clear(bytes(request.ids.get("$background") ?? 0));
       if (!radianceOnly) draw(draws);
+      if (request.includeNormals && this.storage.normals) {
+        device.setRenderTarget(this.storage.normals);
+        device.clear([0, 0, 0, 0]);
+        draw(draws.map(item => ({ ...item, sceneGuide: { ...item.sceneGuide!, channel: "worldNormal" } })));
+      }
     } finally { device.setRenderTarget(previous); }
-    this.result = { ...resolver.resolve(scene, guide), frame: request.frame };
+    this.result = { ...resolver.resolve(scene, guide), frame: request.frame, ...(normals ? { normals } : {}) };
   }
 
   finish(submitted: boolean) {
@@ -108,7 +132,9 @@ export class FrameCapture {
   private release() {
     const storage = this.storage;
     this.storage = undefined;
-    try { storage?.resolver.dispose(); } finally { storage?.guide.dispose(); }
+    try { storage?.resolver.dispose(); } finally {
+      try { storage?.guide.dispose(); } finally { storage?.normals?.dispose(); }
+    }
   }
 
   cancel() {

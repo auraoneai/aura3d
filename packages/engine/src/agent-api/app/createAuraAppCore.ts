@@ -2806,10 +2806,10 @@ export function createAuraAppWithPhysicsWorldAccess(
         retirementObservers.delete(observe);
       }
     },
-    requestFrameCapture(frame, objectIds) {
+    requestFrameCapture(frame, objectIds, captureOptions) {
       const controller = productionController;
       if (disposed || pendingAsyncSteps || controller?.busy?.() || !controller?.requestFrameCapture) throw new Error("No idle renderer available for frame capture");
-      controller.requestFrameCapture(frame, objectIds);
+      controller.requestFrameCapture(frame, objectIds, captureOptions);
     },
     getFrameCapture(frame) {
       const controller = productionController;

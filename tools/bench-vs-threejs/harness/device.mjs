@@ -71,14 +71,14 @@ export async function connectDevice(job, graph, canvas, probe) {
     ...(visual && id === "B08" ? { revealEdge: job.revealEdge } : {}),
     ...(visual && id === "B10" ? { mobilePass: job.mobilePass } : {}),
     ...(visual && arm === "aura" ? {
-      requestTargets(app, frame, objectIds) {
+      requestTargets(app, frame, objectIds, captureOptions) {
         if (pendingCapture || !app || app !== scene?.context().app || app.canvas !== canvas ||
             !(objectIds instanceof Map) || !objectIds.size) throw new Error("invalid attachment request");
         const maskCount = graph.fixture.masks.length;
         for (const id of objectIds.values()) {
           if (!Number.isInteger(id) || id < 0 || id > maskCount) throw new Error("unknown fixture region");
         }
-        app.requestFrameCapture(frame, objectIds);
+        app.requestFrameCapture(frame, objectIds, captureOptions);
         pendingCapture = { app, frame };
       }
     } : {}),

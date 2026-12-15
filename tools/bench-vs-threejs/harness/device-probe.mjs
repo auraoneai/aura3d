@@ -169,7 +169,12 @@ export function createProbe(canvas, job) {
         const color = ledger.verifyTarget(radiance, canvas.width, canvas.height, gpu.RGBA32F);
         const mask = ledger.verifyTarget(ids, canvas.width, canvas.height, gpu.R32UI);
         requireData(color !== mask, "distinct GL texture storage");
-      } else requireData(targets.ids !== targets.radiance, "distinct GPU attachments");
+        if (targets.normals) {
+          const normals = ledger.verifyTarget(targets.normals, canvas.width, canvas.height, gpu.RGBA32F);
+          requireData(normals !== color && normals !== mask, "distinct GL normal storage");
+        }
+      } else requireData(targets.ids !== targets.radiance && targets.normals !== targets.radiance &&
+        targets.normals !== targets.ids, "distinct GPU attachments");
       return targets;
     },
     sample({ index, frame, scene: owner, gpu: device }) {

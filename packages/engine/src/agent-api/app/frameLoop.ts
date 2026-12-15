@@ -914,9 +914,9 @@ export async function startProductionRender(
       }
       renderer.resetTemporalHistory?.("performance-quality");
     },
-    requestFrameCapture(frame, objectIds) {
+    requestFrameCapture(frame, objectIds, captureOptions) {
       if (disposed || pendingFrames || !renderer.requestFrameCapture) throw new Error("Frame capture unavailable");
-      renderer.requestFrameCapture(frame, objectIds);
+      renderer.requestFrameCapture(frame, objectIds, captureOptions);
     },
     getFrameCapture(frame) {
       if (disposed || pendingFrames || !renderer.getFrameCapture) throw new Error("Frame capture unavailable");

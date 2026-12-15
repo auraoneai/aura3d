@@ -1289,10 +1289,10 @@ export class Renderer {
   private capture?: FrameCapture;
 
   /** Capture the next full-size HDR view. Zero denotes uncovered pixels unless $background is specified. */
-  requestFrameCapture(frame: object, objectIds: ReadonlyMap<string, number>): void {
+  requestFrameCapture(frame: object, objectIds: ReadonlyMap<string, number>, options?: { readonly includeNormals?: boolean }): void {
     this.assertAlive();
     if (this.renderingAuthoredPass) throw new Error("FRAME_CAPTURE_BUSY");
-    (this.capture ??= new FrameCapture(this.device)).request(frame, objectIds);
+    (this.capture ??= new FrameCapture(this.device)).request(frame, objectIds, options);
   }
 
   /** Native handles are borrowed until the next frame, resize, cancellation or disposal. */
