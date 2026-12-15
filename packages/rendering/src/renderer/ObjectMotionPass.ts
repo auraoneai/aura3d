@@ -4,7 +4,7 @@
  * reconstruction and motion blur no longer require caller-supplied inputs.
  *
  *   velocity (rgba32f): rg = (ndcCurrent - ndcPrevious) * 0.5 in unjittered
- *     clip space (the camera-velocity units), a = previous signed linear view
+ *     clip space (Y inverted on WebGPU), a = previous signed linear view
  *     depth of the same surface point, 3e38 where no previous surface exists.
  *   reactive (rgba8): r = 1 where history must not be trusted (transparent
  *     or particle coverage, deformation without previous-pose correspondence).

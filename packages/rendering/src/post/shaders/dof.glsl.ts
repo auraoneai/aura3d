@@ -14,9 +14,8 @@
  *   DOF_NEAR_TILE_GLSL — 8 px tiles of the half-res map: maximum near-field
  *     magnitude (−min(coc)) so the gather can dilate foreground bokeh.
  *   DOF_GATHER_GLSL   — half-res Vogel-disc gather, DOF_RINGS rings ×8 taps;
- *     background taps scatter by their own CoC, near-field taps by the
- *     tile-dilated near CoC.
- *   DOF_COMPOSITE_GLSL — full-res `smoothstep(|coc|, 1, 2)` blend.
+ *     near tiles bound the search and each foreground disc controls its spread.
+ *   DOF_COMPOSITE_GLSL — full-resolution blend with near-edge protection.
  *
  * GU47 E-C (EC-8) tilt-shift band mode (`u_tiltShift.w = 1`): the CoC comes
  * from the screen position instead of depth. `t` is the distance across the

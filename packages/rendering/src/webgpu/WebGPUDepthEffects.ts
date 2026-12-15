@@ -1,5 +1,5 @@
 /**
- * Native WebGPU depth-reading post stages: S4 god rays, S7 camera motion blur
+ * Native WebGPU depth-reading post stages: S4 god rays, S7 object and camera motion blur
  * and the legacy `volumetric-light` pass.
  *
  * The WebGL2 v2 chain runs god rays and motion blur in `post/v2Stages.ts`; the
@@ -16,8 +16,8 @@
  * options land on the same screen position on both backends.
  *
  * Bind convention (the device's sampled fullscreen pass, auto layout):
- * binding 0 uniform, binding 1 linear sampler, binding 2.. textures. Every
- * shader references every binding so the auto layout keeps all entries.
+ * binding 0 uniform, binding 1 linear sampler, binding 2.. textures. The
+ * S7 tile pass loads float velocity directly and omits the sampler.
  */
 
 import { RenderDeviceError, type RenderTarget } from "../RenderDevice";
@@ -46,7 +46,7 @@ export interface WebGPUGodRaysRequest {
   readonly frameAnchored: boolean;
 }
 
-/** One frame of native S7 camera motion blur. */
+/** One frame of native S7 object and camera motion blur. */
 export interface WebGPUMotionBlurRequest {
   readonly velocity?: RenderTarget;
   readonly velocitySource?: "object" | "override";
@@ -330,7 +330,7 @@ export function webgpuMotionVelocityUniforms(request: WebGPUMotionBlurRequest, w
   return out;
 }
 
-/** 16 bytes: tile size. */
+/** 16 bytes holding tile size and the UV-to-pixel conversion for object velocity. */
 export function webgpuMotionTileUniforms(request: WebGPUMotionBlurRequest): Float32Array {
   return new Float32Array([request.tileSize, request.velocity ? request.velocity.width : 1, request.velocity ? request.velocity.height : 1, 0]);
 }

@@ -8098,7 +8098,7 @@ export class WebGPUDevice implements RenderDevice {
     }
   }
 
-  /** S7 camera motion blur: depth-reprojected velocity, tile max, 3x3 neighbour max, McGuire reconstruction. */
+  /** S7 motion blur: shared velocity or camera fallback, tile max, 3x3 neighbour max, McGuire reconstruction. */
   private executeWebGPUMotionBlur(current: RenderTarget, depthSource: RenderTarget, request: WebGPUMotionBlurRequest): RenderTarget {
     const color = this.webgpuDepthStageColor(current, "rgba16f", "motion blur");
     const depth = this.webgpuDepthStageDepth(depthSource);

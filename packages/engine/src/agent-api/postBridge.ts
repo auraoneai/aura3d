@@ -1115,6 +1115,13 @@ export function validatePostEffectNode(node: AuraEffectNode): readonly PostField
   if (!fields) return undefined;
   const deprecated = POST_EFFECT_DEPRECATED_FIELDS[node.effect] ?? [];
   const diagnostics: PostFieldDiagnostic[] = [];
+  if (node.effect === "depth-of-field" && node.sensorHeightMm !== undefined &&
+      (!Number.isFinite(node.sensorHeightMm) || node.sensorHeightMm < 1 || node.sensorHeightMm > 100)) {
+    diagnostics.push({
+      code: "POST_FIELD_UNSUPPORTED", effect: node.effect, field: "sensorHeightMm",
+      message: "effects.depthOfField sensorHeightMm must be between 1 and 100 mm."
+    });
+  }
   if (node.effect === "outline" && node.hiddenInkColor !== undefined && !Array.isArray((node as { readonly targets?: unknown }).targets)) {
     diagnostics.push({
       code: "POST_FIELD_UNSUPPORTED",

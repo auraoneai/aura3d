@@ -112,6 +112,12 @@ describe("root-authored depth of field on native WebGPU", () => {
     } finally { renderer.dispose(); geometry.dispose(); material.dispose(); }
   });
 
+  it("rejects an unsupported sensor height during compilation", () => {
+    recordAuthoredPostContext({ flags: createTrustedQrFlags({ A3D_QR_POST: true }), options: {} });
+    const snapshot = scene().add(effects.depthOfField({ sensorHeightMm: 0 })).toJSON();
+    expect(() => createProductionRuntimePostprocess(snapshot, [], 4, 4)).toThrow(/sensorHeightMm/);
+  });
+
   it.each([false, true])("validates the compiler result and presents one native stage (async=%s)", async asynchronous => {
     const authored = authoredOptions();
     const pipeline = authored.pipeline as PostPipelineOptions;
