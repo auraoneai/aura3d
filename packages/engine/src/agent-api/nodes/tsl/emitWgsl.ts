@@ -322,7 +322,7 @@ class WgslStage {
       return `input.${VARYING[name].name}`;
     }
     if (this.stage === "vertex") {
-      if (name === "instanceIndex") { this.attributes.add(name); return "f32(instanceIndex)"; }
+      if (name === "instanceIndex") { this.attributes.add(name); return "(aura.u_a3dInstanceBase + f32(instanceIndex))"; }
       if (name === "positionLocal") return "position";
       if (name === "uv") { this.attributes.add("uv"); return "uv"; }
       if (name === "positionWorld") return this.materialize(node, "(aura.u_modelMatrix * vec4<f32>(position, 1.0)).xyz");
@@ -543,7 +543,7 @@ export function emitTslWgsl(input: TslWgslInput): TslWgslStages {
     else if (key === "positionWorld") ve.line(`${target} = (aura.u_modelMatrix * vec4<f32>(tslPosition, 1.0)).xyz;`);
     else if (key === "normalLocal") { ve.attributes.add("normal"); ve.line(`${target} = normal;`); }
     else if (key === "normalWorld") { ve.attributes.add("normal"); ve.line(`${target} = normalize((aura.u_normalMatrix * vec4<f32>(normal, 0.0)).xyz);`); }
-    else if (key === "instanceIndex") { ve.attributes.add(key); ve.line(`${target} = f32(instanceIndex);`); }
+    else if (key === "instanceIndex") { ve.attributes.add(key); ve.line(`${target} = aura.u_a3dInstanceBase + f32(instanceIndex);`); }
     else if (key === "uv2") { ve.attributes.add(key); ve.line(`${target} = uv2;`); }
     else if (key === "uv1") { ve.attributes.add("uv1"); ve.line(`${target} = uv1;`); }
     else if (key === "vertexColor") { ve.attributes.add("color"); ve.line(`${target} = color;`); }

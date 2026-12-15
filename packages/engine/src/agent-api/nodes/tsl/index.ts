@@ -35,7 +35,6 @@ import { TSL_MATH_NAMES, tslMath } from "./math.js";
 import { TSL_ACCESSOR_NAMES, tslAccessors, tslUv } from "./accessors.js";
 import { tslFlow } from "./flow.js";
 import { tslBsdf } from "./bsdf.js";
-import { createNodesCompiler } from "./nodesCompiler.js";
 import { createOperationRegistry } from "./operations.js";
 import { tslCompute } from "./compute.js";
 import { stageFunctions } from "./stageFunctions.js";
@@ -168,7 +167,7 @@ export const TSL_SUPPORTED_NAMES = [
   ...Object.keys(tslLighting) as (keyof typeof tslLighting)[],
   ...Object.keys(tslMaterialX) as (keyof typeof tslMaterialX)[],
   ...Object.keys(tslBsdf) as (keyof typeof tslBsdf)[],
-  "createNodesCompiler", "createOperationRegistry"
+  "createOperationRegistry"
 ] as const;
 
 const tslCore = {
@@ -177,7 +176,6 @@ const tslCore = {
   ...tslCompute,
   ...stageFunctions,
   ...tslLighting,
-  createNodesCompiler,
   createOperationRegistry,
   positionLocal: builtin("positionLocal"),
   positionWorld: builtin("positionWorld"),

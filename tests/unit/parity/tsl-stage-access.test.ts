@@ -1,4 +1,9 @@
 import { describe, expect, it } from "vitest";
+import { createCustomShaderMaterial } from "../../../packages/engine/src/agent-api/compiler/customMaterial.js";
+import { DepthPass } from "../../../packages/rendering/src/DepthPass.js";
+import { ForwardPass } from "../../../packages/rendering/src/ForwardPass.js";
+import { MockRenderDevice } from "../../../packages/rendering/src/RenderDevice.js";
+import { Geometry } from "../../../packages/rendering/src/Geometry.js";
 import { tsl } from "../../../packages/engine/src/agent-api/nodes/tsl/index.js";
 import { migrateTslShaderGraph } from "../../../packages/engine/src/agent-api/nodes/shaderGraph.js";
 import { compileShaderGraph } from "../../../packages/rendering/src/program/ShaderGraphCompiler.js";
@@ -25,6 +30,28 @@ describe("R187-002, 003 and 023", () => {
       expect(shader.vertex).toContain(target === "glsl" ? "gl_InstanceID" : "@builtin(instance_index)");
       expect(shader.vertex).toContain("joints1");
     }
+  });
+
+  it("preserves instance indices in expanded forward and shadow draws with a skipped transform", () => {
+    const positionNode = tsl.positionLocal.add(tsl.vec3(tsl.instanceIndex, 0, 0));
+    const material = createCustomShaderMaterial(tsl.compile({ positionNode, colorNode: tsl.vec3(tsl.uv(2), 0), castShadow: true }).spec);
+    const geometry = Geometry.triangle().setAttribute("uv2", { data: new Uint8Array([0,255, 255,0, 0,0]), itemSize: 2, normalized: true });
+    const identity = new Float32Array([1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1]);
+    const item = { material, geometry, instanceTransforms: new Float32Array([...identity, ...new Float32Array(16), ...identity]) };
+    try {
+      for (const pass of [new ForwardPass({ items: [item] }), new DepthPass({ casters: [item], viewProjectionMatrix: identity })]) {
+        const device = new MockRenderDevice();
+        device.beginFrame(16,16);
+        pass.execute({ device, width: 16, height: 16 });
+        device.endFrame();
+        expect(device.drawCommands.map(command => command.uniforms?.get("u_a3dInstanceBase"))).toEqual([0, 2]);
+      }
+      geometry.setAttribute("uv2", { data: new Float32Array(3), itemSize: 1 });
+      const device = new MockRenderDevice();
+      device.beginFrame(16, 16);
+      expect(() => new ForwardPass({ items: [item] }).execute({ device, width: 16, height: 16 })).toThrow(/uv2/);
+      device.endFrame();
+    } finally { material.dispose(); geometry.dispose(); }
   });
 
   it("checks typed paired expressions and rejects fragment functions in displaced vertices", () => {

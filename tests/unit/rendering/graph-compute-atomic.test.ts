@@ -59,6 +59,13 @@ describe("compute graph atomics", () => {
     expect(() => tsl.compute({ nodes, resources: [{ ...shared, type: "f32" }], statements: [tsl.atomicLoad("scratch", "lane", "old")] })).toThrow(/i32 or u32/);
   });
 
+  it("checks plain JavaScript statement fields and shared load bounds before emitting source", () => {
+    const malformed = { ...tsl.atomicStore("scratch", "lane", "one"), result: "forbidden" };
+    expect(() => tsl.compute({ nodes, resources, statements: [malformed] })).toThrow(/does not accept result/);
+    const invalidLoad: ShaderGraphNode[] = [...nodes, { id: "four", op: "constant", type: "u32", value: 4 }, tsl.storageLoad("read", "u32", "scratch", "four")];
+    expect(() => tsl.compute({ nodes: invalidLoad, resources })).toThrow(/out of bounds/);
+  });
+
   it.each(["3d", "2d-array"] as const)("reads %s storage in a material graph with matching coordinates", viewDimension => {
     const graph = compileShaderGraph({
       stage: "material", version: 1,

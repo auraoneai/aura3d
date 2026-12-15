@@ -1297,12 +1297,12 @@ export class DepthPass extends BaseRenderPass {
       throw new RenderDeviceError("The selected graph depth shader does not preserve clipping", "DEPTH_CLIPPING_PROGRAM_UNSUPPORTED", { label: source.label, key: customKey });
     }
     if (customKey && device.kind === "webgpu" && graphMaterial?.graphMaterial) {
-      const locations: Readonly<Record<string, number>> = { a_position: 0, a_normal: 1, a_uv: 2, a_uv1: 7 };
+      const locations: Readonly<Record<string, number>> = { a_position: 0, a_normal: 1, a_uv: 2, a_uv1: 7, uv2: 14 };
       for (const name of graphMaterial.requiredAttributes) {
         const location = locations[name];
         if (location === undefined) continue;
         const attribute = source.geometry.vertexBuffer.format.attributes.find((candidate) => candidate.shaderName === name || `a_${candidate.semantic}` === name);
-        if (!attribute || attribute.shaderLocation !== location) {
+        if (!attribute || attribute.shaderLocation !== location || (name === "uv2" && (attribute.integer || attribute.components !== 2))) {
           throw new RenderDeviceError("Graph depth geometry has an incompatible attribute location", "GRAPH_VERTEX_LOCATION_UNSUPPORTED", { label: source.label, attribute: name, location });
         }
       }
@@ -1681,7 +1681,7 @@ export class DepthPass extends BaseRenderPass {
     }
     set("u_a3dInstanceColors", colors ? 1 : 0);
     const instanceBuffers = authorInstancing && transforms ? depthInstanceBufferFor(device, caster.instanceTransforms as object, transforms, colors).bind() : null;
-    const draw = (model: Mat4, label: string, instanced: boolean, useItemNormalMatrix: boolean): void => {
+    const draw = (model: Mat4, label: string, instanced: boolean, useItemNormalMatrix: boolean, instanceBase = 0): void => {
       const uniforms = new Map(shared);
       this.bindDepthUniforms(uniforms, clip, model, logarithmic);
       if (reflected.has("u_modelViewProjection")) uniforms.set("u_modelViewProjection", multiplyMat4(viewProjection, model));
@@ -1690,6 +1690,7 @@ export class DepthPass extends BaseRenderPass {
         uniforms.set("u_normalMatrix", useItemNormalMatrix && caster.normalMatrix !== undefined
           ? toMat4Uniform(caster.normalMatrix, "normalMatrix", caster.label) : new Float32Array(normalMatrixFromModel(model)));
       }
+      if (reflected.has("u_a3dInstanceBase")) uniforms.set("u_a3dInstanceBase", instanceBase);
       if (reflected.has("u_a3dInstancing")) uniforms.set("u_a3dInstancing", instanced ? 1 : 0);
       const command: DrawCommand = {
         label,
@@ -1778,7 +1779,7 @@ export class DepthPass extends BaseRenderPass {
           }
         }
         const instance = Array.from(transforms.subarray(off, off + 16)) as unknown as Mat4;
-        draw(multiplyMat4(modelMatrix, instance), `${label}:${index}`, false, false);
+        draw(multiplyMat4(modelMatrix, instance), `${label}:${index}`, false, false, index);
       }
     } finally { transientPalette?.texture?.dispose(); }
   }

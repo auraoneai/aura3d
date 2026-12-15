@@ -58,7 +58,7 @@ describe("R187-009 typed shader math", () => {
     const signal = tsl.select(tsl.all(tsl.uv()), tsl.noise(tsl.uv()), tsl.hash(u));
     const result = tsl.compile({
       colorNode: tsl.vec3(signal, remainder, tsl.fwidth(u)),
-      ...(lit ? { roughnessNode: signal, emissiveNode: tsl.transformDirection(tsl.mat3(u), tsl.vec3(1)) } : {})
+      ...(lit ? { roughnessNode: signal, emissiveNode: tsl.transformDirection(tsl.mat3(tsl.exp2(u)), tsl.vec3(1)) } : {})
     });
     expect(result.fragment).toContain("floatBitsToInt(");
     expect(result.wgsl?.fragment).toContain("bitcast<i32>(");

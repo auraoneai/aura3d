@@ -1,3 +1,4 @@
+import type { ShaderGraphDocument, ShaderGraphTarget } from "./program/ShaderGraphCompiler";
 import type { TemporalFrameOptions, TemporalHistory } from "./TemporalHistory";
 import { planForwardAttachments, type InspectedView, type ViewAttachment } from "./renderer/ViewResourcePlan";
 import { prepareSsaa, SupersamplingPass } from "./renderer/Supersampling";
@@ -1079,6 +1080,13 @@ export interface RendererProbeFaceOptions {
   };
 }
 
+/** Renderer-owned, deterministic pass over validated portable material graphs. */
+export interface NodesHandler {
+  readonly backends: readonly ShaderGraphTarget[];
+  readonly compile: (graph: ShaderGraphDocument, backend: ShaderGraphTarget) => ShaderGraphDocument;
+  readonly dispose?: () => void;
+}
+
 /**
  * Draws scenes, render sources or lists of render items to a canvas or a render target through one
  * render device (WebGL2 or WebGPU). Create it with the asynchronous `Renderer.create`; the constructor is
@@ -1125,6 +1133,28 @@ export class Renderer {
   }
 
   public readonly device: RenderDevice;
+  private nodesInstallation?: { readonly backend: ShaderGraphTarget; readonly handler: NodesHandler };
+
+  /** Install a pass for material.node(options, renderer) and tsl.compile(options, renderer). */
+  setNodesHandler(handler?: NodesHandler): void {
+    this.assertAlive();
+    const previous = this.nodesInstallation?.handler;
+    if (handler === previous) return;
+    const backend = this.device.kind === "webgpu" ? "wgsl" : "glsl";
+    if (handler !== undefined && (!Array.isArray(handler?.backends) || !handler.backends.includes(backend) ||
+        typeof handler.compile !== "function" || (handler.dispose !== undefined && typeof handler.dispose !== "function"))) {
+      throw new TypeError(`Nodes handler must support ${backend}`);
+    }
+    this.nodesInstallation = handler && Object.freeze({ backend, handler });
+    previous?.dispose?.();
+  }
+
+  /** Identity changes on replacement, so cached transforms belong to exactly one installation. */
+  getNodesHandler() {
+    this.assertAlive();
+    return this.nodesInstallation;
+  }
+
   private readonly ownedQrFlags: QrFlags | undefined;
   private readonly graph = new RenderGraph();
   private weightedTransparency?: WeightedTransparency;
@@ -6714,6 +6744,9 @@ export class Renderer {
       return;
     }
     this.disposed = true;
+    const nodesHandler = this.nodesInstallation?.handler;
+    this.nodesInstallation = undefined;
+    release(() => nodesHandler?.dispose?.());
     this.abortPrecompiles(new RenderDeviceError("Renderer disposed during precompile", "DISPOSED_DEVICE"));
     release(() => this.retryNativeDrawingRetirements());
     this.temporalCleanupPending = true;

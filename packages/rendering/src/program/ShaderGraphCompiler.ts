@@ -818,6 +818,10 @@ function validateShaderGraphScope(graph: ShaderGraphDocument, target?: ShaderGra
     }
     return false;
   };
+  const validateSharedIndex = (resource: ShaderGraphResource | undefined, index: ShaderGraphNode | undefined) => {
+    if (resource?.kind === "workgroup-array" && index?.op === "constant" && typeof index.value === "number"
+      && (index.value < 0 || index.value >= resource.length!)) add("index-out-of-bounds", "workgroup array index out of bounds", index.id);
+  };
   for (const node of byId.values()) {
     if (typeof node.op !== "string" || !Object.hasOwn(ARITY, node.op) || !validValueType(node.type, definitions.structs) ||
         (node.inputs !== undefined && !Array.isArray(node.inputs))) continue;
@@ -939,7 +943,9 @@ function validateShaderGraphScope(graph: ShaderGraphDocument, target?: ShaderGra
       case "textureLoad":
         if (!resource || types[0] !== (resource.viewDimension && resource.viewDimension !== "2d" ? "vec3" : "vec2") || !(resource.kind === "depth2d" && node.type === "f32" || isFloatStorageTexture(resource) && (resource.access ?? "write") !== "write" && node.type === "vec4")) mismatch("textureLoad needs depth2d/vec2 returning f32, or a readable float storage texture with matching coordinates returning vec4");
         break;
-      case "storageLoad": if (!resource || (resource.kind !== "storage-buffer" && resource.kind !== "workgroup-array") || resource.access === "write" || resource.type !== node.type || !isInt(types[0]!)) mismatch("storageLoad needs a readable storage buffer, integer index and matching type"); break;
+      case "storageLoad":
+        validateSharedIndex(resource, args[0]);
+        if (!resource || (resource.kind !== "storage-buffer" && resource.kind !== "workgroup-array") || resource.access === "write" || resource.type !== node.type || !isInt(types[0]!)) mismatch("storageLoad needs a readable storage buffer, integer index and matching type"); break;
       case "swizzle": {
         const comp = node.components ?? ""; const source = types[0];
         if (!source || !isVector(source) || !/^[xyzw]{1,4}$/.test(comp) || [...comp].some((c) => "xyzw".indexOf(c) >= WIDTH[source]) || WIDTH[node.type] !== comp.length || (source === "uvec3" ? node.type !== (comp.length === 1 ? "u32" : "uvec3") : !isFloat(node.type))) mismatch("swizzle components or result type do not match the source vector");
@@ -1088,8 +1094,8 @@ function validateShaderGraphScope(graph: ShaderGraphDocument, target?: ShaderGra
     let steps = 0;
     const empty = (): StatementCheck => ({ stages, effect, steps });
     if (!Array.isArray(statements)) { add("invalid-statement", `${path} must be an array`, undefined, path); return empty(); }
-    if (graph.stage === "material" && depth > MATERIAL_NESTING_LIMIT) {
-      add("graph-limit", `material statements exceed the ${MATERIAL_NESTING_LIMIT}-level nesting limit`, undefined, path);
+    if (depth > MATERIAL_NESTING_LIMIT) {
+      add("graph-limit", `${graph.stage} statements exceed the ${MATERIAL_NESTING_LIMIT}-level nesting limit`, undefined, path);
       return empty();
     }
     if (activeStatements.has(statements)) { add("invalid-statement", `${path} contains a statement cycle`, undefined, path); return empty(); }
@@ -1161,7 +1167,14 @@ function validateShaderGraphScope(graph: ShaderGraphDocument, target?: ShaderGra
           if (index && !isInt(index.type)) add("type-mismatch", `${p} index must be integer`, index.id);
           if (r && value && r.type !== value.type) add("type-mismatch", `${p} value must match buffer type`, value.id);
           if (value && aggregateType(value.type) && uniformPath(value.id)) add("unsupported-uniform-access", `uniform aggregate ${value.id} must be accessed through fields and indices, not stored as a value`, value.id, `${p}.value`);
-          if (r?.kind === "workgroup-array" && index?.op === "constant" && typeof index.value === "number" && (index.value < 0 || index.value >= r.length!)) add("index-out-of-bounds", "workgroup array index out of bounds", index.id);
+          validateSharedIndex(r, index);
+          const fields = ["op", "resource", "index"];
+          if (statement.op !== "atomicLoad") fields.push("value");
+          if (statement.op !== "store" && statement.op !== "atomicStore") fields.push("result");
+          if (statement.op === "atomicCompareExchangeWeak") fields.push("compare", "exchanged");
+          for (const field of Object.keys(statement)) {
+            if (!fields.includes(field)) add("invalid-statement", `${statement.op} does not accept ${field}`, undefined, `${p}.${field}`);
+          }
           if (statement.op !== "store") {
             if (r && !isInt(r.type!)) add("type-mismatch", `${p} atomic buffer type must be i32 or u32`);
             if (statement.op !== "atomicStore" && r?.access === "write") add("invalid-resource", "atomic reads require read_write access");
@@ -2975,11 +2988,11 @@ export function compileShaderGraph(graph: ShaderGraphDocument, target: ShaderGra
       if (!inVertex && BUILTIN_VERTEX.has(name)) return `${glslType(BUILTINS[name])} auraGraph_${name} = auraGraph_v_${name};`;
       const localPosition = skinning ? "auraGraph_deformedPosition" : "position";
       const localNormal = skinning ? "auraGraph_deformedNormal" : "normal";
-      const expressions: Partial<Record<ShaderGraphBuiltin, string>> = { positionLocal: localPosition, positionWorld: `(modelMatrix * u_geometryMatrix * vec4(${localPosition}, 1.0)).xyz`, normalLocal: localNormal, normalWorld: "normalize(normalMatrix * auraGraph_geometryNormal)", uv0: "uv", uv1: "a_uv1", uv2: "uv2", instanceIndex: "float(gl_InstanceID)", time: "uTime", cameraPosition: "cameraPosition", viewportUV: "gl_FragCoord.xy / uResolution", depth: "gl_FragCoord.z" };
+      const expressions: Partial<Record<ShaderGraphBuiltin, string>> = { positionLocal: localPosition, positionWorld: `(modelMatrix * u_geometryMatrix * vec4(${localPosition}, 1.0)).xyz`, normalLocal: localNormal, normalWorld: "normalize(normalMatrix * auraGraph_geometryNormal)", uv0: "uv", uv1: "a_uv1", uv2: "uv2", instanceIndex: "(u_a3dInstanceBase + float(gl_InstanceID))", time: "uTime", cameraPosition: "cameraPosition", viewportUV: "gl_FragCoord.xy / uResolution", depth: "gl_FragCoord.z" };
       return `${glslType(BUILTINS[name])} auraGraph_${name} = ${expressions[name]};`;
     });
     const vertex = [
-      ...graphDeclarations, "uniform float u_a3dClipRange;", "uniform mat4 u_geometryMatrix;", ...(needUv1 ? ["in vec2 a_uv1;"] : []), ...(allVertex.has("uv2") ? ["in vec2 uv2;"] : []), ...varyDecl("out"),
+      ...graphDeclarations, "uniform float u_a3dClipRange;", "uniform mat4 u_geometryMatrix;", ...(needUv1 ? ["in vec2 a_uv1;"] : []), ...(allVertex.has("uv2") ? ["in vec2 uv2;"] : []), ...(allVertex.has("instanceIndex") ? ["uniform float u_a3dInstanceBase;"] : []), ...varyDecl("out"),
       "out vec3 auraGraph_clipLocal;", "out vec3 auraGraph_clipWorld;",
       ...(worldPositionNeeded ? ["out vec3 auraGraph_surfaceWorldPosition;"] : []),
       ...(standaloneLit ? ["out vec3 auraGraph_surfaceWorldNormal;"] : []),
@@ -3086,7 +3099,7 @@ export function compileShaderGraph(graph: ShaderGraphDocument, target: ShaderGra
     if (!inVertex && BUILTIN_VERTEX.has(name)) return `let auraGraph_${name} = input.v_${name};`;
     const localPosition = skinning ? "auraGraph_deformedPosition" : "position";
     const localNormal = skinning ? "auraGraph_deformedNormal" : "normal";
-    const expressions: Partial<Record<ShaderGraphBuiltin, string>> = { positionLocal: localPosition, positionWorld: `(aura.u_modelMatrix * aura.u_geometryMatrix * vec4<f32>(${localPosition}, 1.0)).xyz`, normalLocal: localNormal, normalWorld: "normalize((aura.u_normalMatrix * vec4<f32>(auraGraph_geometryNormal, 0.0)).xyz)", uv0: "uv0", uv1: "uv1", uv2: "uv2", instanceIndex: "f32(instanceIndex)", time: "aura.u_time", cameraPosition: "aura.u_cameraPosition", viewportUV: "vec2<f32>(input.position.x, aura.u_resolution.y - input.position.y) / aura.u_resolution", depth: "input.position.z" };
+    const expressions: Partial<Record<ShaderGraphBuiltin, string>> = { positionLocal: localPosition, positionWorld: `(aura.u_modelMatrix * aura.u_geometryMatrix * vec4<f32>(${localPosition}, 1.0)).xyz`, normalLocal: localNormal, normalWorld: "normalize((aura.u_normalMatrix * vec4<f32>(auraGraph_geometryNormal, 0.0)).xyz)", uv0: "uv0", uv1: "uv1", uv2: "uv2", instanceIndex: "(aura.u_a3dInstanceBase + f32(instanceIndex))", time: "aura.u_time", cameraPosition: "aura.u_cameraPosition", viewportUV: "vec2<f32>(input.position.x, aura.u_resolution.y - input.position.y) / aura.u_resolution", depth: "input.position.z" };
     return `let auraGraph_${name} = ${expressions[name]};`;
   });
   const params = ["@location(0) position: vec3<f32>", ...(needNormal ? ["@location(1) normal: vec3<f32>"] : []), ...(needUv0 ? ["@location(2) uv0: vec2<f32>"] : []), ...(needUv1 ? ["@location(7) uv1: vec2<f32>"] : []), ...(allVertex.has("uv2") ? ["@location(14) uv2: vec2<f32>"] : []), ...(allVertex.has("instanceIndex") ? ["@builtin(instance_index) instanceIndex: u32"] : []), ...(skinning ? ["@location(5) joints: vec4<f32>", "@location(6) weights: vec4<f32>", ...(skinning === 8 ? ["@location(8) joints1: vec4<f32>", "@location(9) weights1: vec4<f32>"] : [])] : [])];

@@ -8,6 +8,8 @@ import { parseAuraColor } from "../../contracts/sceneGraph.js";
 import type { RawMaterialOptions } from "../compiler/rawShader.js";
 import { matcapNodeMaterial, normalNodeMaterial } from "./material.viewNodes.js";
 import { woodNode, type AuraWoodOptions } from "./wood.js";
+import type { Renderer } from "@aura3d/rendering";
+import { applyNodesHandler } from "./tsl/nodesCompiler.js";
 import { materialNode } from "./tsl/index.js";
 import type { TslMaterialNodeOptions } from "./tsl/emit.js";
 import { graphRegistry } from "./graphRegistry.js";
@@ -980,8 +982,8 @@ export const material = /* @__PURE__ */ lazyNamespace(() => ({
   graphRegistry,
   importNodeObjects,
   /** Node material from a persistent graph or the existing TSL expression API. */
-  node: (options: (TslMaterialNodeOptions | ShaderGraphMaterialOptions) & Pick<AuraCarriedMaterialOptions, "wireframe">): AuraMaterialSpec =>
-    carryMaterialRenderOptions("material.node", options, nodeMaterial as (options?: TslMaterialNodeOptions | ShaderGraphMaterialOptions) => AuraMaterialSpec),
+  node: (options: (TslMaterialNodeOptions | ShaderGraphMaterialOptions) & Pick<AuraCarriedMaterialOptions, "wireframe">, renderer?: Renderer): AuraMaterialSpec =>
+    carryMaterialRenderOptions("material.node", options, (input = options) => nodeMaterial(applyNodesHandler(input, renderer) ?? input)),
 
   /**
    * The general lit material: `color`, `roughness` (0 mirror-like to 1 matte, default 0.55) and `metalness` (0 or

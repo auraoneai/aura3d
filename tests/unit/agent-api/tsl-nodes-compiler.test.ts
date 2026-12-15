@@ -1,9 +1,18 @@
 import { describe, expect, it, vi } from "vitest";
+import { MockRenderDevice } from "../../../packages/rendering/src/RenderDevice.js";
+import { Renderer } from "../../../packages/rendering/src/Renderer.js";
+import { TemporalHistory } from "../../../packages/rendering/src/TemporalHistory.js";
+import { createDefaultShaderLibrary } from "../../../packages/rendering/src/ShaderLibrary.js";
+import { createCustomShaderMaterial } from "../../../packages/engine/src/agent-api/compiler/customMaterial.js";
 import { material } from "../../../packages/engine/src/agent-api/nodes/material.js";
 import { texture } from "../../../packages/engine/src/agent-api/nodes/texture.js";
 import { shaderGraph, type ShaderGraphDocument } from "../../../packages/engine/src/agent-api/nodes/shaderGraph.js";
 import { TslNode, tsl } from "../../../packages/engine/src/agent-api/nodes/tsl/index.js";
 import { lowerTslNodeForShaderGraph } from "../../../packages/engine/src/agent-api/nodes/tsl/graphLowering.js";
+
+const makeRenderer = () => new Renderer(new MockRenderDevice(), {
+  backend: "mock", width: 20, height: 20, shaderLibrary: createDefaultShaderLibrary()
+}, new TemporalHistory());
 
 describe("portable TSL material compiler", () => {
   it.each(["glsl", "wgsl"] as const)("shares lit and unlit stages through both %s entry points", backend => {
@@ -59,6 +68,13 @@ describe("portable TSL material compiler", () => {
     expect(tsl.compile({ colorNode: tsl.vec3(value) }).fragment).toContain("for (");
   });
 
+  it("diagnoses cycles before expanding an imperative expression", () => {
+    const args: TslNode[] = [];
+    const cyclic = new TslNode("float", { k: "op", op: "sin", args });
+    args.push(cyclic);
+    expect(() => shaderGraph.fromTslExpression(cyclic)).toThrow(/cycle/);
+  });
+
   it("requires the registering factory even for a copied operation ID", () => {
     const registry = tsl.createOperationRegistry();
     const registered = registry.register({ id: "studio/double", inputs: ["float"], output: "float", build: x => x.mul(2) });
@@ -66,15 +82,15 @@ describe("portable TSL material compiler", () => {
     const copy = new TslNode(original.type, original.data);
     expect(() => registry.serialize(copy)).toThrow(/Unregistered operation/);
     expect(() => tsl.compile({ colorNode: tsl.vec3(copy) })).toThrow(/Unregistered operation/);
-    expect(() => tsl.createNodesCompiler("wgsl").compile({ roughnessNode: copy })).toThrow(/Unregistered operation/);
+    expect(() => tsl.compile({ roughnessNode: copy })).toThrow(/Unregistered operation/);
   });
 
   it("reuses a transformed graph with fresh runtime values", () => {
-    const compiler = tsl.createNodesCompiler("wgsl");
+    const compiler = makeRenderer();
     const compile = vi.fn((graph: ShaderGraphDocument) => graph);
-    compiler.setNodesHandler({ backends: ["wgsl"], compile });
+    compiler.setNodesHandler({ backends: ["glsl"], compile });
     for (const value of [0.25, 0.75]) {
-      const built = compiler.compile({ roughnessNode: tsl.uniform(value, { name: "strength" }) }).custom!;
+      const built = material.node({ roughnessNode: tsl.uniform(value, { name: "strength" }) }, compiler).custom!;
       expect(built.uniforms![built.uniformAliases!.strength!]).toEqual({ type: "f32", value });
     }
     expect(compile).toHaveBeenCalledTimes(1);
@@ -82,8 +98,8 @@ describe("portable TSL material compiler", () => {
   });
 
   it("partitions graph transforms by compiler and handler and rejects invalid operations", () => {
-    const compiler = tsl.createNodesCompiler("glsl");
-    const other = tsl.createNodesCompiler("glsl");
+    const compiler = makeRenderer();
+    const other = makeRenderer();
     const handler = (red: number) => ({
       backends: ["glsl"] as const, dispose: vi.fn(),
       compile: vi.fn((graph: ShaderGraphDocument) => ({
@@ -92,27 +108,49 @@ describe("portable TSL material compiler", () => {
     });
     const first = handler(0.5), second = handler(1);
     const options = { colorNode: tsl.color(0) };
-    const original = other.compile(options).custom!.glsl.fragment;
+    const original = material.node(options, other).custom!.glsl.fragment;
     compiler.setNodesHandler(first);
-    const a = compiler.compile(options).custom!.glsl.fragment;
+    const a = material.node(options, compiler).custom!.glsl.fragment;
     expect(a).not.toEqual(original);
+    expect(tsl.compile(options, compiler).fragment).toEqual(a);
+    const draw = (renderer: Renderer) => {
+      const instance = createCustomShaderMaterial(material.node(options, renderer).custom!);
+      try {
+        expect(instance.compile(renderer.device).ok).toBe(true);
+        return { source: instance.sources.glsl.fragment, key: instance.shaderKey };
+      } finally {
+        instance.dispose();
+      }
+    };
+    const before = draw(compiler);
     compiler.setNodesHandler(first);
-    expect(compiler.compile(options).custom!.glsl.fragment).toEqual(a);
+    expect(material.node(options, compiler).custom!.glsl.fragment).toEqual(a);
     expect(first.compile).toHaveBeenCalledTimes(1);
     expect(() => compiler.setNodesHandler({ ...second, backends: ["wgsl"] })).toThrow(/support glsl/);
     expect(first.dispose).not.toHaveBeenCalled();
     compiler.setNodesHandler(second);
     expect(first.dispose).toHaveBeenCalledTimes(1);
-    expect(compiler.compile(options).custom!.glsl.fragment).not.toEqual(a);
-    expect(other.compile(options).custom!.glsl.fragment).toEqual(original);
+    expect(material.node(options, compiler).custom!.glsl.fragment).not.toEqual(a);
+    const after = draw(compiler);
+    expect(after.source).not.toEqual(before.source);
+    expect(after.key).not.toEqual(before.key);
+    expect(second.compile).toHaveBeenCalledTimes(1);
+    expect(material.node(options, other).custom!.glsl.fragment).toEqual(original);
     compiler.setNodesHandler({ backends: ["glsl"], compile: graph => ({
       ...graph, nodes: graph.nodes.map(n => ({ ...n, op: "unknown" as never }))
     }) });
-    expect(() => compiler.compile(options)).toThrow(/unknown/);
+    expect(() => material.node(options, compiler)).toThrow(/unknown/);
+    compiler.setNodesHandler({ backends: ["glsl"], compile: graph => ({
+      ...graph, resources: [{ kind: "uniform", name: "extra", type: "f32" }]
+    }) });
+    expect(() => material.node(options, compiler)).toThrow(/resource layout/);
+    const dispose = vi.fn();
+    compiler.setNodesHandler({ backends: ["glsl"], compile: graph => graph, dispose });
     compiler.dispose();
     compiler.dispose();
+    expect(dispose).toHaveBeenCalledTimes(1);
     expect(second.dispose).toHaveBeenCalledTimes(1);
-    expect(() => compiler.compile(options)).toThrow(/disposed/);
+    expect(() => material.node(options, compiler)).toThrow(/disposed/);
     other.dispose();
   });
 });

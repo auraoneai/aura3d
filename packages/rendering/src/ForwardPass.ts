@@ -2327,7 +2327,8 @@ export class ForwardPass extends BaseRenderPass {
       this.skinningPaletteUploads.validateGenerated(item, item.skinning);
     }
     // Large instanced draws: submit only the instances whose bounding sphere meets this pass's view frustum.
-    const culled = this.cullInstancesToView(item, baseMaterial);
+    // Compaction changes the original instance indices used by TSL and the shadow pass.
+    const culled = shader.reflection.uniforms.has("u_a3dInstanceBase") ? null : this.cullInstancesToView(item, baseMaterial);
     if (culled !== null) {
       if (culled.count === 0) return;
       item = { ...item, instanceTransforms: culled.transforms, ...(item.instanceCount !== undefined ? { instanceCount: culled.count } : {}), ...(culled.colors ? { instanceColors: culled.colors } : {}) };
@@ -2354,8 +2355,11 @@ export class ForwardPass extends BaseRenderPass {
     // on this path.
     if (item.instanceTransforms && !generated && !authorInstancing && !namedInstancing && !supportsInstanceAttributes(shader) && instanceTransformCount(item) > MAX_GPU_INSTANCES) {
       if (hasInstanceVertexStreams(item.geometry)) throw new RenderDeviceError("Per-instance vertex streams cannot be split across legacy draws", "INSTANCE_STREAM_SPLIT_UNSUPPORTED", {});
+      let base = instanceBase(item);
       for (const batch of splitInstanceTransforms(item.instanceTransforms)) {
-        this.drawItem(device, { ...item, instanceTransforms: batch, ...(item.instanceCount !== undefined ? { instanceCount: batch.length / 16 } : {}) });
+        const split = { ...item, [INSTANCE_BASE]: base, instanceTransforms: batch, ...(item.instanceCount !== undefined ? { instanceCount: batch.length / 16 } : {}) };
+        this.drawItem(device, split);
+        base += batch.length / 16;
       }
       return;
     }
@@ -2599,6 +2603,7 @@ export class ForwardPass extends BaseRenderPass {
         // for a reversed WebGPU frame rebuilt for native clip depth).
         uniforms.set("u_a3dClipRange", (this.options.projectionClipRange ?? this.options.frameContext?.camera?.depth?.clipRange) === "zero-to-one" ? 1 : 0);
       }
+      if (shader.reflection.uniforms.has("u_a3dInstanceBase")) uniforms.set("u_a3dInstanceBase", instanceBase(item));
       // `instanceColor` reads white unless this instanced draw carries per-instance colours.
       if (shader.reflection.uniforms.has("u_a3dInstanceColors")) {
         uniforms.set("u_a3dInstanceColors", authorInstancing && item.instanceColors !== undefined ? 1 : 0);
@@ -4867,7 +4872,14 @@ function graphDrawShaderKey(material: Material, item: RenderItem, device: Render
 }
 
 function validateGraphGeometry(material: Material, item: RenderItem, device: RenderDevice): void {
-  if (device.kind !== "webgpu" || !(material instanceof PortableShaderMaterial) || !material.graphMaterial) return;
+  if (!(material instanceof PortableShaderMaterial)) return;
+  if (material.requiredAttributes.includes("uv2") && (material.graphMaterial || material.sources.glsl.vertex.includes("@aura3d-tsl-attributes:"))) {
+    const channel = item.geometry.vertexBuffer.format.attributes.find(attribute => attribute.shaderName === "uv2");
+    if (!channel || channel.components !== 2 || channel.integer || channel.shaderLocation !== 14) {
+      throw new RenderDeviceError("TSL uv2 requires a floating-point vec2 at location 14", "GRAPH_VERTEX_LOCATION_UNSUPPORTED", { material: material.name, attribute: "uv2" });
+    }
+  }
+  if (device.kind !== "webgpu" || !material.graphMaterial) return;
   const locations: Readonly<Record<string, number>> = { a_position: 0, a_normal: 1, a_uv: 2, a_uv1: 7 };
   for (const name of material.requiredAttributes) {
     const location = locations[name];
@@ -4970,6 +4982,12 @@ function isCollapsed3x3Transform(source: ArrayLike<number>, offset: number): boo
   return false;
 }
 
+// A private symbol keeps offsets on internal redraws without adding a user-facing render option.
+const INSTANCE_BASE = Symbol("instanceBase");
+function instanceBase(item: RenderItem & { readonly [INSTANCE_BASE]?: number }): number {
+  return item[INSTANCE_BASE] ?? 0;
+}
+
 function expandInstancedRenderItem(item: RenderItem, cameraViewProjection?: Float32Array | readonly number[]): readonly RenderItem[] {
   const source = validateInstanceTransformSource(item);
   const baseModel = toMat4Values(item.modelMatrix ?? identityMatrix(), "modelMatrix", item.label);
@@ -4978,7 +4996,7 @@ function expandInstancedRenderItem(item: RenderItem, cameraViewProjection?: Floa
     : multiplyMat4(toMat4Values(cameraViewProjection ?? identityMatrix(), "cameraViewProjectionMatrix"), baseModel);
   const { instanceTransforms: _instanceTransforms, instanceCount: _instanceCount, normalMatrix: _normalMatrix, ...baseItem } = item;
   const skipCollapsed = item.geometry.topology !== "points";
-  const expanded: RenderItem[] = [];
+  const expanded: (RenderItem & { [INSTANCE_BASE]: number })[] = [];
   for (let offset = 0; offset < source.length; offset += 16) {
     if (skipCollapsed && isCollapsed3x3Transform(source, offset)) continue;
     const index = offset / 16;
@@ -4986,6 +5004,7 @@ function expandInstancedRenderItem(item: RenderItem, cameraViewProjection?: Floa
     const modelMatrix = multiplyMat4(baseModel, instanceMatrix);
     expanded.push({
       ...baseItem,
+      [INSTANCE_BASE]: instanceBase(item) + index,
       label: item.label ? `${item.label}#instance-${index}` : undefined,
       modelMatrix: new Float32Array(modelMatrix),
       modelViewProjectionMatrix: new Float32Array(multiplyMat4(baseModelViewProjection, instanceMatrix)),

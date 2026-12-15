@@ -22,9 +22,11 @@ import {
   type TslStatement
 } from "./ir.js";
 import type { AuraMaterialRenderOptions } from "../materialRenderOptions.js";
+import type { Renderer } from "@aura3d/rendering";
+import { applyNodesHandler } from "./nodesCompiler.js";
 import { assertRegisteredCall } from "./operations.js";
 import { ShaderGraphError } from "@aura3d/rendering/shader-graph";
-import { migrateTslShaderGraph, migrateTslTree, shaderGraphMaterial } from "../shaderGraph.js";
+import { migrateTslShaderGraph, migrateTslTree, shaderGraphMaterial, type ShaderGraphMaterialOptions } from "../shaderGraph.js";
 import { emitTslWgsl } from "./emitWgsl.js";
 import { hoistImplicitSamples, invalidateMutable, leaveBlock } from "./sampling.js";
 import { pairedExpression } from "./stageFunctions.js";
@@ -170,6 +172,7 @@ class Program {
   /** `varying(node)` nodes the fragment stage reads, in first-use order, with the name each is carried under. */
   readonly customVaryings = new Map<TslNode, string>();
   /** Extra engine attributes the vertex stage reads (`a_uv1`, `a_color`). */
+  usesInstanceIndex = false;
   readonly extraAttributes = new Set<keyof typeof TSL_EXTRA_ATTRIBUTES>();
   private autoUniform = 0;
   private autoSampler = 0;
@@ -323,7 +326,7 @@ class StageEmitter {
       return VARYING[name].name;
     }
     if (this.stage === "vertex") {
-      if (name === "instanceIndex") return "float(gl_InstanceID)";
+      if (name === "instanceIndex") { this.program.usesInstanceIndex = true; return "(u_a3dInstanceBase + float(gl_InstanceID))"; }
       if (name === "positionLocal") return "position";
       if (name === "normalLocal") return "normal";
       if (name === "uv") return "uv";
@@ -474,10 +477,12 @@ function need(node: TslInput | undefined, label: string, allowed: readonly TslTy
 }
 
 /** Compile a node-material description into a `material.custom` spec with paired GLSL and WGSL stages (and the generated sources). */
-export function compileTslMaterial(options: TslMaterialNodeOptions): TslCompileResult {
+export function compileTslMaterial(options: TslMaterialNodeOptions, renderer?: Renderer): TslCompileResult {
   if (options.pointSizeNode !== undefined || options.spriteRotationNode !== undefined) {
     tslError("tsl-unsupported-output", "Use material.node for native points and sprite draw controls");
   }
+  const transformed = applyNodesHandler(options, renderer);
+  if (transformed) return graphStages(options, transformed);
   const native = options.normalNode !== undefined || options.roughnessNode !== undefined ||
     options.metalnessNode !== undefined || options.shadowVisibilityNode !== undefined;
   if (!native) {
@@ -499,8 +504,9 @@ export function compileTslMaterial(options: TslMaterialNodeOptions): TslCompileR
   return graphStages(options, migrateTslShaderGraph(options));
 }
 
-function graphStages(options: TslMaterialNodeOptions, migrated: ReturnType<typeof migrateTslShaderGraph>): TslCompileResult {
-  const spec = shaderGraphMaterial({ ...options, ...migrated }).custom!;
+function graphStages(options: TslMaterialNodeOptions, migrated: ShaderGraphMaterialOptions): TslCompileResult {
+  const spec = shaderGraphMaterial({ ...options, ...migrated }).custom;
+  if (!spec) return tslError("tsl-unsupported-output", "A per-draw control has no shader stages");
   const uniforms = (migrated.graph.resources ?? []).map(resource => {
     const specType = resource.kind === "texture2d" ? "texture2d" : resource.type!;
     const type = specType === "texture2d" ? "sampler2D" : specType === "f32" ? "float" : specType === "i32" ? "int" : specType;
@@ -550,7 +556,7 @@ export function compileDirect(options: TslMaterialNodeOptions, trace?: TslSource
     else if (key === "positionWorld") ve.line(`${target} = (modelMatrix * vec4(tslPosition, 1.0)).xyz;`);
     else if (key === "normalLocal") ve.line(`${target} = normal;`);
     else if (key === "normalWorld") ve.line(`${target} = normalize(normalMatrix * normal);`);
-    else if (key === "instanceIndex") ve.line(`${target} = float(gl_InstanceID);`);
+    else if (key === "instanceIndex") ve.line(`${target} = u_a3dInstanceBase + float(gl_InstanceID);`);
     else if (key === "uv2" || key === "uv1" || key === "vertexColor") {
       program.extraAttributes.add(key);
       ve.line(`${target} = ${TSL_EXTRA_ATTRIBUTES[key].name};`);
@@ -584,7 +590,7 @@ export function compileDirect(options: TslMaterialNodeOptions, trace?: TslSource
     ...fe.body,
     "}"
   ].join("\n");
-  const vertex = needsVertex ? [...attributeDecls, ...varyingDecls("out"), ...tslHelperDeclarations(ve.helpers, "glsl"), "void main() {", ...ve.body, "}"].join("\n") : "";
+  const vertex = needsVertex ? [...(program.usesInstanceIndex || varyings.includes("instanceIndex") ? ["uniform float u_a3dInstanceBase;"] : []), ...attributeDecls, ...varyingDecls("out"), ...tslHelperDeclarations(ve.helpers, "glsl"), "void main() {", ...ve.body, "}"].join("\n") : "";
 
   const uniforms: Record<string, AuraCustomUniformSpec> = {};
   const compiled: TslCompiledUniform[] = [];

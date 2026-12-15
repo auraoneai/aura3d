@@ -84,6 +84,7 @@ export function lowerTslNodeForShaderGraph(input: TslInput, memo: Map<TslNode, T
   const unsupported = (message: string): never => {
     throw new ShaderGraphError([{ code: "legacy-unsupported", message }]);
   };
+  const active = new Set<TslNode>();
   let remaining = TSL_MAX_STATIC_LOOP;
   function execute(block: TslBlock, scope: Scope): void {
     // A memoized expression can depend on any local. Keep the bindings across
@@ -142,6 +143,8 @@ export function lowerTslNodeForShaderGraph(input: TslInput, memo: Map<TslNode, T
     const visit = (child: TslNode) => resolve(child, memo);
     const known = memo.get(node);
     if (known) return known;
+    if (active.has(node)) throw new ShaderGraphError([{ code: "cycle", message: "TSL graph contains an object cycle" }]);
+    active.add(node);
     const d = node.data;
     let result = node;
     switch (d.k) {
@@ -150,9 +153,9 @@ export function lowerTslNodeForShaderGraph(input: TslInput, memo: Map<TslNode, T
         if (src !== d.src) result = new TslNode(node.type, { k: "swizzle", src, comps: d.comps });
         break;
       }
-      case "construct": {
+      case "matrix": case "construct": {
         const args = d.args.map(visit);
-        if (args.some((arg, index) => arg !== d.args[index])) result = new TslNode(node.type, { k: "construct", args });
+        if (args.some((arg, index) => arg !== d.args[index])) result = new TslNode(node.type, { ...d, args });
         break;
       }
       case "texture": {
@@ -190,6 +193,7 @@ export function lowerTslNodeForShaderGraph(input: TslInput, memo: Map<TslNode, T
       default:
         break;
     }
+    active.delete(node);
     memo.set(node, result);
     return result;
   }

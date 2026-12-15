@@ -48,6 +48,7 @@ const FRAME_BINDINGS: readonly PortableShaderBinding[] = [
   { name: "u_cameraPosition", kind: "vec3", required: false },
   { name: "u_time", kind: "float", required: false },
   { name: "u_resolution", kind: "vec2", required: false },
+  { name: "u_a3dInstanceBase", kind: "float", required: false },
   { name: "u_a3dClipRange", kind: "float", required: false },
   { name: "u_a3dClipModel", kind: "mat4", required: false },
   { name: "u_a3dClipPlanes", kind: "vec4", arrayLength: 8, required: false },
