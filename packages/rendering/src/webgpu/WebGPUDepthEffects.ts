@@ -20,7 +20,7 @@
  * shader references every binding so the auto layout keeps all entries.
  */
 
-import { RenderDeviceError } from "../RenderDevice";
+import { RenderDeviceError, type RenderTarget } from "../RenderDevice";
 
 /** Decodes hardware depth to linear view depth, mirroring the WebGL2 v2 depth functions. */
 export interface WebGPUDepthDecode {
@@ -48,6 +48,8 @@ export interface WebGPUGodRaysRequest {
 
 /** One frame of native S7 camera motion blur. */
 export interface WebGPUMotionBlurRequest {
+  readonly velocity?: RenderTarget;
+  readonly velocitySource?: "object" | "override";
   readonly decode: WebGPUDepthDecode;
   /** prevViewProjection · inverse(unjitteredViewProjection), folded in float64. */
   readonly reprojection: Float32Array;
@@ -220,6 +222,8 @@ export function resolveWebGPUGodRays(god: WebGPUGodRaysOptions, camera: WebGPUDe
 
 /** Pipeline `motionBlur` bag fields (a subset of the v2 `MotionBlurOptions`). */
 export interface WebGPUMotionBlurOptions {
+  readonly velocity?: RenderTarget;
+  readonly timeScale?: number;
   readonly shutter?: number;
   readonly maxBlurPx?: number;
   readonly samples?: number;
@@ -243,9 +247,10 @@ export function resolveWebGPUMotionBlur(
   if (!reprojection.every(Number.isFinite)) throw new RenderDeviceError("Motion blur reprojection is not finite", "TEMPORAL_INVALID_MATRIX");
   const samples = Math.round(clamp(finiteOr(mb.samples, 12), 1, 16));
   const tileSize = Math.round(clamp(finiteOr(mb.tileSize, 16), 4, 32));
-  const frameScale = finiteOr(mb.shutter, 0.5) * ((1 / 60) / Math.max(finiteOr(temporal.frameTime, 1 / 60), 1e-4));
+  const frameScale = finiteOr(mb.shutter, 0.5) * finiteOr(mb.timeScale, 1) * ((1 / 60) / Math.max(finiteOr(temporal.frameTime, 1 / 60), 1e-4));
   return {
     decode,
+    ...(mb.velocity ? { velocity: mb.velocity, velocitySource: "override" as const } : {}),
     reprojection: Float32Array.from(reprojection),
     jitterClip: [finiteOr(temporal.jitterClip[0], 0), finiteOr(temporal.jitterClip[1], 0)],
     shutter: clamp(frameScale, -1e10, 1e10),
@@ -327,7 +332,7 @@ export function webgpuMotionVelocityUniforms(request: WebGPUMotionBlurRequest, w
 
 /** 16 bytes: tile size. */
 export function webgpuMotionTileUniforms(request: WebGPUMotionBlurRequest): Float32Array {
-  return new Float32Array([request.tileSize, 0, 0, 0]);
+  return new Float32Array([request.tileSize, request.velocity ? request.velocity.width : 1, request.velocity ? request.velocity.height : 1, 0]);
 }
 
 /** 96 bytes: decode (80), blur. */
@@ -574,12 +579,10 @@ fn fs_taa_guide(@builtin(position) position: vec4<f32>) -> @location(0) vec4<f32
 
 /** Tile max of the per-pixel velocity (largest magnitude, direction kept). */
 export const WEBGPU_MOTION_TILE_MAX_FRAGMENT = /* wgsl */ `
-@group(0) @binding(0) var<uniform> params: vec4<f32>; // tile size
-@group(0) @binding(1) var linearSampler: sampler;
+@group(0) @binding(0) var<uniform> params: vec4<f32>; // tile size, UV-to-pixel scale.xy
 @group(0) @binding(2) var velocityTex: texture_2d<f32>;
 @fragment
 fn fs_motion_tile(@builtin(position) position: vec4<f32>) -> @location(0) vec4<f32> {
-  _ = linearSampler;
   let tileSize = i32(params.x + 0.5);
   let tile = vec2<i32>(position.xy);
   let size = vec2<i32>(textureDimensions(velocityTex));
@@ -591,7 +594,7 @@ fn fs_motion_tile(@builtin(position) position: vec4<f32>) -> @location(0) vec4<f
       if (x >= tileSize) { break; }
       let p = tile * tileSize + vec2<i32>(x, y);
       if (p.x >= size.x || p.y >= size.y) { continue; }
-      let v = textureLoad(velocityTex, p, 0).rg;
+      let v = textureLoad(velocityTex, p, 0).rg * params.yz;
       let m = dot(v, v);
       if (m > mag) { mag = m; best = v; }
     }

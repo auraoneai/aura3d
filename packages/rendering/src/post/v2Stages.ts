@@ -72,6 +72,7 @@ import { VELOCITY_DILATE_GLSL } from "./shaders/velocityDilate.glsl.js";
 import { NORMAL_FROM_DEPTH_GLSL } from "./shaders/normalReconstruct.glsl.js";
 import { TAA_RESOLVE_GLSL, TAA_UPSCALE_GLSL } from "./shaders/taa.glsl.js";
 import { DOF_COMPOSITE_GLSL, DOF_GATHER_GLSL, DOF_NEAR_TILE_GLSL, DOF_PREFILTER_GLSL } from "./shaders/dof.glsl.js";
+import { supportedLens, validateMotionVelocity } from "./LensInputs";
 import { MB_NEIGHBOR_GLSL, MB_RECONSTRUCT_GLSL, MB_TILE_MAX_GLSL } from "./shaders/motionBlur.glsl.js";
 import { EXPOSURE_ADAPT_GLSL, EXPOSURE_LUMA_LOG_GLSL, EXPOSURE_MUL_GLSL, EXPOSURE_REDUCE_GLSL } from "./shaders/exposure.glsl.js";
 import { HDR_GRADE_GLSL, resolveHdrGradeUniforms, type HdrGradeInput, type HdrGradeUniforms } from "./shaders/hdrGrade.glsl.js";
@@ -1328,7 +1329,18 @@ export function runV2HdrStages(
   const wantsCa = Boolean(pipeline.chromaticAberration && (pipeline.chromaticAberration as { intensity?: number }).intensity);
   const wantsTaa = pipeline.antiAliasing === "taa" || Boolean(pipeline.taa);
   const wantsDof = Boolean(pipeline.dof);
+  if (wantsDof && !supportedLens(pipeline.dof as Partial<DofOptions>)) {
+    throw new RangeError("S6: depth-of-field optical parameters exceed the supported bounds");
+  }
   const wantsMb = Boolean(pipeline.motionBlur);
+  const mb = (pipeline.motionBlur ?? {}) as Partial<MotionBlurOptions>;
+  if (mb.velocity !== undefined) {
+    validateMotionVelocity(mb.velocity, source);
+    const texture = mb.velocity.colorTexture;
+    if (getRenderTargetTextureOwner(texture) !== host.device || host.textureRegistry?.textures.get(texture) !== asGlTarget(mb.velocity).colorHandle) {
+      throw new Error("S7: invalid velocity attachment");
+    }
+  }
   // GU47 E-C (EC-6): S3 SSR runs only for an authored screenSpaceReflections node.
   const wantsSsr = Boolean(pipeline.ssr);
   // Phase 6: S8 auto-exposure + C-13 HDR-domain custom passes at their §6.1
@@ -1956,7 +1968,8 @@ export function runV2HdrStages(
 
   // ── S7: §8.8 motion blur (McGuire tile reconstruction) ────────────────────
   if (mbActive && temporal?.v2 && dilatedVelocity && linZFull) {
-    const mb = (pipeline.motionBlur ?? {}) as Partial<MotionBlurOptions>;
+    const motion = mb.velocity ?? dilatedVelocity;
+    recordStage(mb.velocity ? "S7:velocity-override" : temporal.v2.motionSource === "object" ? "S7:velocity-object" : "S7:camera-only-fallback");
     const tile = mb.tileSize ?? 16;
     const samples = mb.samples ?? 12;
     const tw = Math.max(1, Math.ceil(w / tile)), th = Math.max(1, Math.ceil(h / tile));
@@ -1964,7 +1977,7 @@ export function runV2HdrStages(
     const tileMaxLease = scratch.acquire({ width: tw, height: th, format: "rgba16f", samples: 1, depth: false });
     const tileMax = tileMaxLease.target;
     const tileProg = program(state, gl, `mb-tile-${tile}`, withDefines(MB_TILE_MAX_GLSL, { MB_TILE_SIZE: tile }));
-    draw(host, state, tileProg, asGlTarget(tileMax), [asGlTarget(dilatedVelocity).colorHandle], (g) => {
+    draw(host, state, tileProg, asGlTarget(tileMax), [asGlTarget(motion).colorHandle], (g) => {
       g.uniform1i(g.getUniformLocation(tileProg, "u_velocity"), 0);
     });
     const neighborLease = scratch.acquire({ width: tw, height: th, format: "rgba16f", samples: 1, depth: false });
@@ -1979,8 +1992,8 @@ export function runV2HdrStages(
     // §8.8: shutter · (targetFrameTime / actualFrameTime). The target is the
     // nominal 60 Hz frame; the actual comes from the temporal stamp (C-23
     // timeScale already folded into the authored shutter by the bridge).
-    const frameScale = (mb.shutter ?? 0.5) * ((1 / 60) / Math.max(temporal.v2.frameTime, 1e-4));
-    draw(host, state, reconProg, asGlTarget(blurred), [asGlTarget(hdr).colorHandle, asGlTarget(dilatedVelocity).colorHandle, asGlTarget(neighbor).colorHandle, asGlTarget(linZFull).colorHandle], (g) => {
+    const frameScale = (mb.shutter ?? 0.5) * (mb.timeScale ?? 1) * ((1 / 60) / Math.max(temporal.v2.frameTime, 1e-4));
+    draw(host, state, reconProg, asGlTarget(blurred), [asGlTarget(hdr).colorHandle, asGlTarget(motion).colorHandle, asGlTarget(neighbor).colorHandle, asGlTarget(linZFull).colorHandle], (g) => {
       g.uniform1i(g.getUniformLocation(reconProg, "u_color"), 0);
       g.uniform1i(g.getUniformLocation(reconProg, "u_velocity"), 1);
       g.uniform1i(g.getUniformLocation(reconProg, "u_neighbor"), 2);

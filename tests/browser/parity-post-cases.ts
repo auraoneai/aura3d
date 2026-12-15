@@ -471,6 +471,73 @@ export function assertChainCases(cases: ReadonlyMap<string, CaseResult>, backend
   expect(deviation, `${backend} film grain: standard deviation`).toBeLessThan(50);
   expect(coloured, `${backend} film grain: greyscale pixels`).toBe(0);
 
+  const adaptive = at("pass-adaptive");
+  noSkips(adaptive);
+  // Red spans 30, green spans 255 and blue sits on the local minimum.
+  expectPixel(adaptive, 32, 32, [Math.round(120 + 0.5 * (1 - 30 / 255) * 10), 160, 96], "adaptive gain", 2);
+  expectPixel(adaptive, 49, 32, [130, 255, 128], "transparent red neighbour ignored", 2);
+
+  for (let i = 17; i <= 31; i++) {
+    expectPixel(blurScaled, i, 32, blurScaled.pixel(32, i), "equal output-space blur radii", 2);
+  }
+  const disc = at("pass-hash-nine");
+  noSkips(disc);
+  const permute = (n: number): number => ((34 * n + 1) * n) % 289;
+  for (let x = 27; x <= 36; x++) {
+    const seed = permute((x + permute(31)) % 289);
+    let coverage = 0;
+    for (let k = 0; k < 9; k++) {
+      const angle = 2 * Math.PI * seed / 289 + Math.PI * (3 - Math.sqrt(5)) * k;
+      const sampleX = x + 4 * Math.sqrt((k + 0.5) / 9) * Math.cos(angle);
+      coverage += Math.min(1, Math.max(0, 32 - sampleX));
+    }
+    expectPixel(disc, x, 32, ramp(coverage / 9), "nine disc taps", 2);
+  }
+  for (let x = 28; x <= 36; x++) {
+    const white = 36 - x;
+    const triangleShare = [1, 2, 3, 4, 5, 4, 3, 2, 1].slice(0, white).reduce((sum, n) => sum + n, 0) / 25;
+    expectPixel(box, x, 32, ramp(white / 9), "box reference", 2);
+    expectPixel(triangle, x, 32, ramp(triangleShare), "triangle reference", 2);
+    expectPixel(gaussian, x, 32, ramp(gaussianShare(white)), "gaussian reference", 2);
+  }
+  for (const kernel of [box, triangle, gaussian, disc]) {
+    expectPixel(kernel, 10, 32, ramp(1), "flat white field", 2);
+    expectPixel(kernel, 53, 32, ramp(0), "flat dark field", 2);
+  }
+
+  const mirrored = at("pass-four-mirrors");
+  noSkips(mirrored);
+  const markers: [number, number][] = [];
+  for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) {
+    if (mirrored.pixel(x, y)[0] > 128) markers.push([x, y]);
+  }
+  expect(markers).toEqual([[10, 21], [53, 21], [10, 42], [53, 42]]);
+
+  const wedges = frameOf(cases, "pass-wedges", backend, [96, 48]);
+  noSkips(wedges);
+  // Coordinate colours identify the exact source texel on each side of every seam.
+  for (let i = 0; i < 360; i++) {
+    const theta = i * Math.PI / 180;
+    const x = Math.floor(36 + 22 * Math.cos(theta)), y = Math.floor(24 + 22 * Math.sin(theta));
+    const dx = x + 0.5 - 36, dy = 24 - y - 0.5;
+    const angle = Math.atan2(dy, dx) + 0.2;
+    const sector = Math.PI / 3;
+    const folded = Math.abs(angle - (Math.floor(angle / sector) + 0.5) * sector);
+    const r = Math.hypot(dx, dy);
+    expectPixel(wedges, x, y, [255 * (36 + r * Math.cos(folded)) / 96, 255 * (24 + r * Math.sin(folded)) / 48, 0], "six sectors", 2);
+  }
+  for (const [shape, w, h] of [["wide", 96, 48], ["tall", 48, 96]] as const) {
+    const field = frameOf(cases, "pass-vignette-" + shape, backend, [w, h]);
+    noSkips(field);
+    const center = field.pixel(w / 2, h / 2)[0];
+    expect(Math.abs(center - 128)).toBeLessThanOrEqual(2);
+    for (const distance of [4, 12, 20]) {
+      const shade = center * (1 - 0.75 * ((distance + 0.5) ** 2 + 0.25) / (h / 2) ** 2);
+      expectPixel(field, w / 2 + distance, h / 2, [shade, shade, shade], "horizontal radius", 2);
+      expectPixel(field, w / 2, h / 2 + distance, [shade, shade, shade], "vertical radius", 2);
+    }
+  }
+
   // Mirror keeps the left (red) half; the kaleidoscope's wedges all sample the right (green) half.
   expectAt(at("pass-mirror"), 0.75, 0.5, [255, 0, 0], "right half shows the mirrored left");
   expectAt(at("pass-mirror"), 0.25, 0.5, [255, 0, 0], "left half");

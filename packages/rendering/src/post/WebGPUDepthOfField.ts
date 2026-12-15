@@ -1,3 +1,4 @@
+import { supportedLens } from "./LensInputs";
 import { RenderDeviceError, type RenderTarget, type RenderTargetDescriptor } from "../RenderDevice";
 import type { VertexFormat } from "../VertexFormat";
 import type { DofOptions } from "./PostGraph";
@@ -149,9 +150,7 @@ function normalize(input: DofConfiguration): NormalizedDof {
   }
   // Bound optical arithmetic and sampling work; reject rather than silently
   // approximating configurations outside this first implementation.
-  if (focusDistance > 100000 || focalLengthMm < .01 || focalLengthMm > 1000
-    || focusDistance * 1000 <= focalLengthMm + 1 || fStop < .1 || fStop > 128
-    || sensorHeightMm < 1 || sensorHeightMm > 100 || maxBlurPx < 0 || maxBlurPx > 64) {
+  if (!supportedLens(options)) {
     failure("Depth-of-field optical parameters exceed the supported bounds");
   }
   if (input.maxGeometryDepthMeters <= 0 || input.skyDepthMeters > 100000

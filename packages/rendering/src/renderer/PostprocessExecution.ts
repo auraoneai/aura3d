@@ -421,6 +421,9 @@ function withWebgpuDepthStages(device: RenderDevice, postprocess: RendererPostPr
         ? pipeline.motionBlur as WebGPUMotionBlurOptions
         : { shutter: legacyBlur?.scale ?? 1, ...(legacyBlur?.samples !== undefined ? { samples: legacyBlur.samples } : {}) };
       nativeMotionBlur = resolveWebGPUMotionBlur(options, temporal.v2, camera);
+      if (!nativeMotionBlur.velocity && temporal.v2.motionSource === "object") {
+        nativeMotionBlur = { ...nativeMotionBlur, velocity: temporal.velocity, velocitySource: "object" };
+      }
       // Same C-31 trace as WebGL2 S1-C: how far the camera reprojection is from the identity (static camera -> 0).
       let deviation = 0;
       nativeMotionBlur.reprojection.forEach((value, index) => { deviation = Math.max(deviation, Math.abs(value - (index % 5 === 0 ? 1 : 0))); });

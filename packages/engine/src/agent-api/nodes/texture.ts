@@ -767,7 +767,7 @@ function textureFromNativeImage(asset: NativeImageTextureSource, limits?: Native
   const convertedLimit = limits?.maxDecodedBytes ?? NATIVE_IMAGE_TEXTURE_MAX_WORKING_BYTES;
   if (!Number.isSafeInteger(convertedLimit) || convertedLimit < 1 || convertedLimit > NATIVE_IMAGE_TEXTURE_MAX_WORKING_BYTES) nativeImageError("invalid converted pixel byte limit");
   const formats: Readonly<Record<string, TextureFormat>> = {
-    rgba8: "rgba8", rgba32f: "rgba32f", "bc1-rgb": "bc1-rgb-unorm", bc1: "bc1-rgba-unorm",
+    rgba8: "rgba8", rgba16f: "rgba16f", rgba32f: "rgba32f", "bc1-rgb": "bc1-rgb-unorm", bc1: "bc1-rgba-unorm",
     bc3: "bc3-rgba-unorm", "etc2-rgb": "etc2-rgb8unorm", "etc2-rgba": "etc2-rgba8unorm"
   };
   let format = unorm16 ? "rgba32f" as const : formats[encoding];
@@ -775,16 +775,18 @@ function textureFromNativeImage(asset: NativeImageTextureSource, limits?: Native
   if (opaque && encoding === "bc1") format = "bc1-rgb-unorm";
   else if (opaque && isCompressedTextureFormat(format) && format !== "bc1-rgb-unorm") nativeImageError("opaque alpha for this compressed format requires an RGBA8 decode");
   if (format === "rgba32f" && asset.colorSpace !== "linear" && !unorm16) nativeImageError("RGBA32F uploads require linear color space");
+  if (format === "rgba16f" && asset.colorSpace !== "linear") nativeImageError("RGBA16F uploads require linear color space");
   const orientation = nativeImageTransform(metadata);
   let sourceBytes = 0, fallbackBytes = 0, convertedBytes = 0;
   for (const [index, level] of sourceLevels.entries()) {
     const width = Math.max(1, Math.floor(asset.width / 2 ** (index % mipCount)));
     const height = Math.max(1, Math.floor(asset.height / 2 ** (index % mipCount)));
     if (!level || level.width !== width || level.height !== height || level.encoding !== encoding) nativeImageError(`mip ${index} has inconsistent dimensions or encoding`);
-    const expected = unorm16 ? width * height * 8 : isCompressedTextureFormat(format)
+    const expected = unorm16 || format === "rgba16f" ? width * height * 8 : isCompressedTextureFormat(format)
       ? Math.ceil(width / 4) * Math.ceil(height / 4) * (format === "bc1-rgb-unorm" || format === "bc1-rgba-unorm" || format === "etc2-rgb8unorm" ? 8 : 16)
       : width * height * (format === "rgba32f" ? 16 : 4);
-    if ((unorm16 ? !(level.data instanceof Uint16Array) : format === "rgba32f" ? !(level.data instanceof Float32Array) : !(level.data instanceof Uint8Array)) || level.data.byteLength !== expected) nativeImageError(`mip ${index} has invalid pixel or block bytes`);
+    if ((unorm16 || format === "rgba16f" ? !(level.data instanceof Uint16Array) : format === "rgba32f" ? !(level.data instanceof Float32Array) : !(level.data instanceof Uint8Array)) || level.data.byteLength !== expected) nativeImageError(`mip ${index} has invalid pixel or block bytes`);
+    if (format === "rgba16f" && level.data.some((value: number) => (value & 0x7c00) === 0x7c00)) nativeImageError(`mip ${index} contains non-finite half floats`);
     sourceBytes += expected;
     if (unorm16) convertedBytes += width * height * 16;
     if (format === "bc1-rgb-unorm") fallbackBytes += width * height * 4;
@@ -837,8 +839,8 @@ function textureFromNativeImage(asset: NativeImageTextureSource, limits?: Native
       return { width: level.width, height: level.height, data };
     }
     if (!opaque || isCompressedTextureFormat(format)) return { width: level.width, height: level.height, data: level.data };
-    const data = level.data.slice() as Uint8Array | Float32Array;
-    for (let i = 3; i < data.length; i += 4) data[i] = data instanceof Float32Array ? 1 : 255;
+    const data = level.data.slice() as Uint8Array | Uint16Array | Float32Array;
+    for (let i = 3; i < data.length; i += 4) data[i] = data instanceof Float32Array ? 1 : data instanceof Uint16Array ? 0x3c00 : 255;
     return { width: level.width, height: level.height, data };
   });
   const fallbackMipLevels = format === "bc1-rgb-unorm"

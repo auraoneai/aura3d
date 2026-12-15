@@ -1050,7 +1050,7 @@ export const POST_EFFECT_FIELDS: Readonly<Record<string, readonly string[]>> = {
   "volumetric-fog": ["density", "color", "volumetricQuality", "lightPosition", "heightFalloff", "heightReference", "godRayDensity"],
   // Lane 514: `effects.godRays`: the S4 stage alone (no forward fog).
   "god-rays": ["density", "color", "lightPosition", "godRayDensity", "godRayDirection", "decay", "samples"],
-  "depth-of-field": ["focusDistance", "fStop", "focalLength", "maxBlur", "tiltShift"],
+  "depth-of-field": ["focusDistance", "fStop", "focalLength", "sensorHeightMm", "maxBlur", "tiltShift"],
   "motion-blur": ["shutter", "maxBlur", "samples", "tileSize", "timeScale"],
   // GU47 E-C (EC-6): S3 roughness hint (cutoff 0.5) and hit thickness.
   "screen-space-reflections": ["mirrorIds", "distanceFalloff", "fresnel", "opacity", "maxDistance", "intensity", "roughness", "thickness"],
@@ -1386,8 +1386,28 @@ function requestPostLut(url: string): PostLutRecord {
   return record;
 }
 
-/** The `pipeline.lut` bag: `cube` once loaded, else the load `status` (the S10b tail then binds the identity LUT). */
+type BakedColorLut = import("@aura3d/assets/importers").BakedColorLut;
+const bakedLutSources = new WeakMap<BakedColorLut, string>();
+let bakedLutSerial = 0;
+
+/** Both renderers key uploads by source. Keep intensity animation independent of table identity. */
+function bakedLutSource(lut: BakedColorLut): string | undefined {
+  const cached = bakedLutSources.get(lut);
+  if (cached) return cached;
+  if (lut.transfer !== "srgb" || lut.rowOrder !== "red-fastest" ||
+      !Array.isArray(lut.domainMin) || lut.domainMin.length !== 3 || lut.domainMin.some(v => v !== 0) ||
+      !Array.isArray(lut.domainMax) || lut.domainMax.length !== 3 || lut.domainMax.some(v => v !== 1) ||
+      !Number.isInteger(lut.size) || lut.size < 2 || lut.size > 65 ||
+      !(lut.data instanceof Float32Array) || lut.data.length !== lut.size ** 3 * 4 ||
+      lut.data.some(v => !Number.isFinite(v))) return undefined;
+  const source = `aura:baked-lut:${++bakedLutSerial}`;
+  bakedLutSources.set(lut, source);
+  return source;
+}
+
+/** The S10b bag holds a baked texture, loaded cube text, or the URL load state. */
 export interface PostPipelineLutBag {
+  readonly data?: BakedColorLut;
   readonly source: string;
   readonly intensity: number;
   readonly cube?: string;
@@ -1404,12 +1424,19 @@ export interface PostPipelineLutBag {
 function resolvePipelineLut(gradeNode: AuraEffectNode, diagnostics: PostFieldDiagnostic[]): PostPipelineLutBag | undefined {
   const value = (gradeNode as unknown as Record<string, unknown>).lut;
   if (value === undefined || value === null || value === "") return undefined;
-  const url = postLutUrl(value);
-  if (!url) {
-    diagnostics.push({ code: "POST_LUT_UNAVAILABLE", effect: "color-grade", field: "lut", message: "colorGrade lut must be a typed .cube asset (aura3d assets add <file.cube> --type lut) or a served .cube URL." });
+  const intensity = Math.min(1, Math.max(0, numberField(gradeNode, "lutIntensity", 1)));
+  if (typeof value === "object" && "kind" in value && value.kind === "baked-color-lut") {
+    const data = value as BakedColorLut;
+    const source = bakedLutSource(data);
+    if (source) return { source, intensity, data };
+    diagnostics.push({ code: "POST_LUT_UNAVAILABLE", effect: "color-grade", field: "lut", message: "Expected a uniform red-fastest sRGB table from bakeColorLutTexture." });
     return undefined;
   }
-  const intensity = Math.min(1, Math.max(0, numberField(gradeNode, "lutIntensity", 1)));
+  const url = postLutUrl(value);
+  if (!url) {
+    diagnostics.push({ code: "POST_LUT_UNAVAILABLE", effect: "color-grade", field: "lut", message: "colorGrade lut must be a typed .cube asset (aura3d assets add <file.cube> --type lut) or a served .cube URL or baked table." });
+    return undefined;
+  }
   const record = requestPostLut(url);
   if (record.status === "ready" && record.cube !== undefined) return { source: url, intensity, cube: record.cube };
   diagnostics.push(record.status === "failed"
@@ -1701,7 +1728,7 @@ export function createRootPostPipeline(
         focalLengthMm: numberField(dofNode, "focalLength", 50),
         maxBlurPx: numberField(dofNode, "maxBlur", 12),
         halfRes: tierResolution?.dof.enabled === true ? tierResolution.dof.halfRes : true,
-        sensorHeightMm: 24,
+        sensorHeightMm: dofNode.sensorHeightMm === undefined ? 24 : dofNode.sensorHeightMm,
         // GU47 E-C (EC-8): screen-space band mode replaces the thin-lens CoC.
         ...(dofTiltShiftOf(dofNode) ? { tiltShift: dofTiltShiftOf(dofNode) } : {})
       }

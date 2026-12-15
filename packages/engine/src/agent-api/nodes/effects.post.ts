@@ -49,7 +49,7 @@ export interface AuraLutAssetRef {
  * (0 neutral, +temperature warmer, +tint magenta; 0.2 ≈ a "+20" white-balance
  * slider), `lift` (additive, default 0), `gamma`/`gain` (default 1) and the
  * `shadows`/`midtones`/`highlights` multipliers (default 1). `lut` binds a
- * `.cube` in the S10b display grade at `lutIntensity` (0..1, default 1).
+ * `.cube` or a `bakeColorLutTexture` result in the S10b display grade at `lutIntensity` (0..1, default 1).
  * The `AuraEffectNode` field widening is a lane E-D `nodes/types.ts` handoff;
  * this local type keeps the factory typed until it lands.
  */
@@ -63,7 +63,7 @@ export interface AuraColorGradeOptions extends Omit<AuraEffectNode, "kind" | "ef
   readonly shadows?: AuraGradeRgb;
   readonly midtones?: AuraGradeRgb;
   readonly highlights?: AuraGradeRgb;
-  readonly lut?: AuraLutAssetRef | string;
+  readonly lut?: AuraLutAssetRef | string | import("@aura3d/assets/importers").BakedColorLut;
   readonly lutIntensity?: number;
 }
 
@@ -288,7 +288,7 @@ export const postEffectBuilders = {
    * Root color-grade node (muse3jsparity-PRD A3). contrast/saturation run in
    * the fused present; GU47 E-C: temperature/tint/lift/gamma/gain/shadows/
    * midtones/highlights run in the S10 linear grade and `lut` (a `.cube`
-   * asset or URL) in the S10b display grade on the v2 chain.
+   * asset, URL or baked table) in the S10b display grade on the v2 chain.
    */
   colorGrade: (options: AuraColorGradeOptions = {}) => {
     const fields = options as unknown as Record<string, unknown>;
@@ -332,22 +332,30 @@ export const postEffectBuilders = {
     });
   },
   /**
-   * PRD-03 §6.9/§8.12 (Phase 3): display vignette — S10b `DISPLAY_GRADE`.
-   * `color` accepts "#rrggbb" or [r,g,b]; the bridge maps to `vignette`.
-   * (AuraEffectType/AuraEffectNode field extension is lane-15-owned —
-   * qr-request pending; the literals cast until it lands.)
+   * Display vignette. For migration, offset (0 to 64) sets the radius of full tint to frame height / offset
+   * (zero disables it), and darkness from 0 to 1 maps the edge multiplier from white to black.
+   * Supplying either alias selects quadratic falloff, offset 1 and darkness 1 by default.
+   * Explicit intensity, color and smoothness override their respective migration defaults.
    */
-  vignette: (options: PostV3EffectOptions = {}) =>
-    new AuraNodeBuilder<AuraEffectNode>({
+  vignette: (options: PostV3EffectOptions & { readonly offset?: number; readonly darkness?: number } = {}) => {
+    const migrate = options.offset !== undefined || options.darkness !== undefined;
+    const intensity = migrate ? nativePostNumber(options.offset, 1, "vignette offset", 0, 64) / 2 : 0.3;
+    const tint = 1 - nativePostNumber(options.darkness, 1, "vignette darkness", 0, 1);
+    const smoothness = options.smoothness ?? (migrate ? 2 : undefined);
+    const color = options.color ?? (migrate ? [tint, tint, tint] : undefined);
+    // Only canonical fields reach the bridge, including its authored-field diagnostics.
+    const authored = options.postAuthored ?? Object.keys(options).filter(key => key !== "postAuthored");
+    return new AuraNodeBuilder<AuraEffectNode>({
       kind: "effect",
       effect: "vignette",
       name: options.name ?? "vignette",
-      intensity: options.intensity ?? 0.3,
-      postAuthored: options.postAuthored ?? Object.keys(options).filter((key) => key !== "postAuthored"),
-      ...(options.smoothness !== undefined ? { smoothness: options.smoothness } : {}),
+      intensity: options.intensity ?? intensity,
+      postAuthored: migrate ? [...new Set(authored.map(key => key === "offset" ? "intensity" : key === "darkness" ? "color" : key))] : authored,
+      ...(smoothness !== undefined ? { smoothness } : {}),
       ...(options.roundness !== undefined ? { roundness: options.roundness } : {}),
-      ...(options.color !== undefined ? { color: options.color } : {})
-    } as unknown as AuraEffectNode),
+      ...(color !== undefined ? { color } : {})
+    } as unknown as AuraEffectNode);
+  },
   /** Phase 3: S12 film grain (size in px, luminanceResponse modulates the lerp). */
   filmGrain: (options: PostV3EffectOptions = {}) =>
     new AuraNodeBuilder<AuraEffectNode>({

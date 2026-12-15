@@ -374,7 +374,7 @@ async function executeNativeTextureLoad<T extends { dispose(): void }>(
       throw new RangeError("Native parser returned a mismatched format or oversized mip chain");
     }
     const encoding = image.levels[0]?.encoding;
-    if (encoding && encoding !== "rgba8" && encoding !== "rgba16" && encoding !== "rgba32f" && !input.gpuFormats.includes(encoding)) {
+    if (encoding && encoding !== "rgba8" && encoding !== "rgba16" && encoding !== "rgba16f" && encoding !== "rgba32f" && !input.gpuFormats.includes(encoding)) {
       throw new Error(`Unsupported native texture target: ${encoding}`);
     }
     texture = makeTexture(image, { maxDecodedBytes: input.maxDecodedBytes });

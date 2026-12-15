@@ -9,6 +9,9 @@ import { MockRenderDevice, type LdrPostprocessPresentationOptions, type RenderDe
 import type { RendererPostProcessOptions } from "../../../packages/rendering/src/Renderer";
 import { RendererPostprocessPipeline, webgpuNativeDepthPassesCover } from "../../../packages/rendering/src/renderer/PostprocessExecution";
 import { postDiagnostics } from "../../../packages/rendering/src/renderer/PostDiagnosticsScope";
+import { VertexBuffer } from "../../../packages/rendering/src/VertexBuffer";
+import { VertexFormat } from "../../../packages/rendering/src/VertexFormat";
+import { Geometry } from "../../../packages/rendering/src/Geometry";
 import { TemporalHistory } from "../../../packages/rendering/src/TemporalHistory";
 import { consumeTaaHistoryWritten, consumePostV2Presented, postSkippedReasons, postStagesRan } from "../../../packages/rendering/src/renderer/postSkipped";
 import type { RendererHost } from "../../../packages/rendering/src/renderer/RendererHost";
@@ -251,7 +254,7 @@ describe("WebGPU depth stage routing", () => {
   });
 });
 
-async function deviceFixture(sampleCount: 1 | 4) {
+async function deviceFixture(sampleCount: 1 | 4, cameraGuide = true) {
   const passes: string[] = [];
   const views: { label: string; descriptor?: unknown }[] = [];
   const groups: { label: string; bindings: number[] }[] = [];
@@ -262,7 +265,7 @@ async function deviceFixture(sampleCount: 1 | 4) {
     queue: { writeBuffer(buffer: { label?: string }, _offset: number, data: Float32Array) {
       if (buffer.label === "webgpu-taa-v2-resolve-uniforms") {
         const bytes = new DataView(data.buffer, data.byteOffset, data.byteLength);
-        expect(bytes.getInt32(44, true)).toBe(1);
+        expect(bytes.getInt32(44, true)).toBe(Number(cameraGuide));
         resolveHistory.push(bytes.getInt32(4, true));
       }
     }, submit() {}, onSubmittedWorkDone: () => Promise.resolve() },
@@ -293,6 +296,41 @@ async function deviceFixture(sampleCount: 1 | 4) {
 }
 
 describe("WebGPU device depth stages", () => {
+  it("feeds object motion to S5 and S7 for a stationary camera without regenerating velocity from depth", async () => {
+    const f = await deviceFixture(1, false);
+    setRendererQrFlags(createTrustedQrFlags({ A3D_QR_POST: true }), f.device);
+    const owner = new TemporalHistory(), scopeId = {}, cam = camera(), key = {};
+    const post = new RendererPostprocessPipeline({ device: f.device, width: 16, height: 8 } as unknown as RendererHost);
+    const vertices = new VertexBuffer(VertexFormat.P3, 3);
+    vertices.floats.set([-1, -1, 0, 1, -1, 0, 0, 1, 0]);
+    const geometry = new Geometry(vertices, null, "triangles");
+    try {
+      for (const frameId of [1, 2]) {
+        f.device.beginFrame(16, 8);
+        const temporal = owner.prepare(f.device, 16, 8, [
+          { geometry, temporalObjectKey: key, modelMatrix: Float32Array.from(translation(frameId - 1, 0, 0)) }
+        ], Float32Array.from(cam.viewProjectionMatrix), {
+          viewId: "main", frameId, jitter: true, motion: "renderer", projection: Float32Array.from(cam.projectionMatrix)
+        });
+        f.device.endFrame();
+        expect(temporal.v2?.motionSource).toBe("object");
+        expect(temporal.v2?.previousDepth).toBe("object-velocity");
+        const diagnosticToken = postDiagnostics.begin(scopeId, "main", frameId);
+        post.executePostprocess({
+          v2: true, toneMapping: { operator: "aces" }, temporal: { sceneKey: "s" }, taa: { temporal }, motionBlur: { temporal },
+          pipeline: { antiAliasing: "taa", taa: {}, motionBlur: { shutter: 0.5 } },
+          cameraFrame: cam, postFrameContext: { scopeId, viewId: "main", frameId, diagnosticToken }
+        } as unknown as RendererPostProcessOptions, [f.source], f.outputTarget);
+        expect(postStagesRan(diagnosticToken)).toEqual(expect.arrayContaining(["S5:taa", "S7:velocity-object"]));
+        expect(temporal.velocity.disposed).toBe(false);
+        owner.commit("main", frameId);
+      }
+      expect(f.passes).not.toContain("webgpu-motion-velocity-pass");
+      expect(f.passes.filter(label => label === "webgpu-motion-tile-pass")).toHaveLength(2);
+      expect(f.resolveHistory).toEqual([0, 1]);
+    } finally { postDiagnostics.resetScope(scopeId); geometry.dispose(); owner.dispose(); f.device.dispose(); }
+  });
+
   it("seeds, reuses and invalidates native S5 history independently per view before tone mapping", async () => {
     const f = await deviceFixture(1);
     setRendererQrFlags(createTrustedQrFlags({ A3D_QR_POST: true }), f.device);
@@ -302,7 +340,7 @@ describe("WebGPU device depth stages", () => {
     try {
       for (const [frameId, viewId, reset] of [[1, "left", false], [2, "left", false], [2, "right", false], [3, "left", true], [4, "left", false]] as const) {
         if (frameId === 4) owner.reset("device-loss", viewId);
-        const temporal = owner.prepare(f.device, 16, 8, [], vp, { viewId, frameId, jitter: true, motion: "renderer", reset });
+        const temporal = owner.prepare(f.device, 16, 8, [], vp, { viewId, frameId, jitter: true, reset });
         expect(temporal.v2?.resetReason).toBe(frameId === 4 ? "device-loss" : reset ? "camera-cut"
           : frameId === 1 || viewId === "right" ? "initial" : undefined);
         const diagnosticToken = postDiagnostics.begin(scopeId, viewId, frameId);

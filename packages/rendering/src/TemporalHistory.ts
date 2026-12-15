@@ -51,7 +51,6 @@ export interface TemporalFrameOptions {
    * previous linear depth in alpha) and reactive surfaces from the prepared
    * draw list, instead of borrowing caller-populated inputs. Exclusive with
    * `velocity`, `reactive`, `velocityMrtWritable` and `expectedPreviousDepth`.
-   * WebGPU keeps its explicit temporal-v2 refusal.
    */
   readonly motion?: "renderer";
   /**
@@ -893,7 +892,7 @@ function sameOptionalMatrix(a: ArrayLike<number> | undefined, b: ArrayLike<numbe
 }
 
 /** Validate the renderer-owned motion opt-in before any history mutation. */
-function rendererOwnedMotion(device: RenderDevice, options: TemporalFrameOptions): boolean {
+function rendererOwnedMotion(options: TemporalFrameOptions): boolean {
   const motion = ownData(options, "motion");
   if (motion === undefined) return false;
   if (motion !== "renderer") throw new RenderDeviceError("Unknown temporal motion source", "TEMPORAL_INVALID_INPUT", { motion });
@@ -904,8 +903,7 @@ function rendererOwnedMotion(device: RenderDevice, options: TemporalFrameOptions
   if (projection !== undefined && (projection.length !== 16 || !Array.from(projection).every(Number.isFinite))) {
     throw new RenderDeviceError("Temporal projection must be a finite mat4", "TEMPORAL_INVALID_MATRIX");
   }
-  // The native WebGPU path keeps its stable temporal-v2 refusal.
-  return device.kind !== "webgpu";
+  return true;
 }
 
 function copyPlanOptions(options: TemporalFrameOptions): TemporalFrameOptions {
@@ -1454,7 +1452,7 @@ export class TemporalHistory {
   prepare(device: RenderDevice, width: number, height: number, items: readonly RenderItem[], viewProjection: Float32Array | readonly number[] | undefined, options: TemporalFrameOptions): TemporalGpuBindings {
     if (ownData(options, "expectedPreviousDepth") !== undefined) options = copyPlanOptions(options);
     dimensions(width, height);
-    rendererOwnedMotion(device, options);
+    rendererOwnedMotion(options);
     const key = options.viewId ?? defaultView;
     const frameId = options.frameId ?? Symbol("aura.temporal.frame");
     if ((typeof key === "number" && !Number.isFinite(key)) || (typeof frameId === "number" && !Number.isFinite(frameId))) {
@@ -1530,7 +1528,7 @@ export class TemporalHistory {
     if (mode === "temporal" && !v2) throw new RenderDeviceError("Temporal reconstruction requires the v2 temporal path", "TEMPORAL_RECONSTRUCTION_UNSUPPORTED");
     if (options.velocity && options.velocity === options.reactive) throw new RenderDeviceError("Velocity and reactive inputs must not alias", "TEMPORAL_INVALID_INPUT");
     if (options.velocityMrtWritable && (!options.velocity || !options.reactive)) throw new RenderDeviceError("Writable velocity MRT requires velocity and reactive inputs", "TEMPORAL_INVALID_INPUT");
-    const ownedMotion = v2 && rendererOwnedMotion(device, options);
+    const ownedMotion = v2 && rendererOwnedMotion(options);
     if (mode === "temporal" && !ownedMotion && (!options.velocity || !options.reactive)) {
       throw new RenderDeviceError("Temporal reconstruction requires populated object velocity and reactive inputs", "TEMPORAL_RECONSTRUCTION_INPUTS_MISSING");
     }
