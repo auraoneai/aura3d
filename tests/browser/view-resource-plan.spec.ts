@@ -2,7 +2,11 @@ import { expect, test } from "@playwright/test";
 import { startExampleDevServer } from "./example-dev-server";
 
 test("two mounted apps retain independent view resources through 100 resize/remount cycles", async ({ page }) => {
-  test.setTimeout(240_000);
+  // SwiftShader compiles fresh pipelines across 200 independent mounts.
+  test.setTimeout(1_200_000);
+  page.on("console", message => {
+    if (message.text().startsWith("VIEW_PLAN_CYCLE")) console.log(message.text());
+  });
   const server = await startExampleDevServer();
   try {
     await page.route("**/__view_plan__.html", route => route.fulfill({ contentType: "text/html", body: "<!doctype html><body></body>" }));
@@ -15,6 +19,7 @@ test("two mounted apps retain independent view resources through 100 resize/remo
       let peak = 0;
       let submitted = 0;
       for (let cycle = 0; cycle < 100; cycle++) {
+        if (cycle % 5 === 0) console.log("VIEW_PLAN_CYCLE", cycle, submitted, peak, performance.now());
         const apps = canvases.map((canvas, index) => {
           canvas.width = 128 + (cycle % 3) * 8;
           canvas.height = 96;
