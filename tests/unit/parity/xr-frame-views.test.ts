@@ -16,6 +16,7 @@ function fixture() {
     requestAnimationFrame: vi.fn((_callback: (time: number, frame: A3DXRFrameLike) => void) => 1)
   };
   const gl = {
+    makeXRCompatible: async () => undefined,
     FRAMEBUFFER: 1, COLOR_ATTACHMENT0: 2, DEPTH_ATTACHMENT: 3, TEXTURE_2D: 4, DEPTH_COMPONENT24: 5,
     createFramebuffer: () => ({}), deleteFramebuffer: vi.fn(), bindFramebuffer: vi.fn(), framebufferTexture2D: vi.fn()
   };

@@ -133,7 +133,8 @@ describe("R-23 stable shader locations", () => {
       { semantic: customAttributeSemantic("foo"), components: 1, offset: 12, shaderLocation: 3 },
       { semantic: customAttributeSemantic("bar"), components: 1, offset: 16, shaderLocation: 3 }
     ])).toThrowError(/share shader location 3/);
-    expect(() => assignCustomAttributeLocations(Array.from({ length: 12 }, (_, i) => `a${i}`))).toThrowError(/At most 11/);
+    expect(assignCustomAttributeLocations(Array.from({ length: 12 }, (_, i) => `a${i}`)).size).toBe(12);
+    expect(() => assignCustomAttributeLocations(Array.from({ length: 14 }, (_, i) => `a${i}`))).toThrowError(/occupied slots/);
   });
 });
 

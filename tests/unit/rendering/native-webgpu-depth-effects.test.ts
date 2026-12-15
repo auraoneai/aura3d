@@ -172,6 +172,18 @@ describe("WebGPU depth stage routing", () => {
     } finally { f.dispose(); }
   });
 
+  it("accepts a graph override independently of camera history", () => {
+    const f = routeFixture("webgpu");
+    const velocity = f.device.createRenderTarget({ width: 8, height: 4, format: "rgba16f" });
+    try {
+      const { temporal, motionBlur, ...options } = f.v2;
+      f.post.executePostprocess({ ...options, pipeline: { motionBlur: { velocity, shutter: 0.25, timeScale: 2 } } }, [f.target]);
+      const mb = f.present.mock.calls[0]![1].nativeMotionBlur;
+      expect(mb?.velocity).toBe(velocity);
+      expect(mb?.shutter).toBeCloseTo(0.5);
+    } finally { velocity.dispose(); f.dispose(); }
+  });
+
   it("records the motion-blur skip without temporal velocity and still presents", () => {
     const f = routeFixture("webgpu");
     try {

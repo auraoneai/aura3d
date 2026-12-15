@@ -23,6 +23,7 @@ function identify(view, canvas, gl, gpu) {
     && !gpu.adapterInfo?.isFallbackAdapter, "hardware renderer");
   const device = [navigator.platform, renderer].filter(Boolean).join(" / ");
   const backend = gl ? "webgl2" : "webgpu";
+  requireData(!gl || gpu.drawingBufferWidth === canvas.width && gpu.drawingBufferHeight === canvas.height, "native drawable");
   const quality = "native";
   const cell = [device, browser, backend, viewport, quality].join(" | ");
   return { browser, device, renderer, viewport, quality, cell };
@@ -115,7 +116,7 @@ export function createProbe(canvas, job) {
   }
   listen(canvas, "webglcontextlost");
   listen(performance, "resourcetimingbufferfull");
-  performance.setResourceTimingBufferSize(4096);
+
 
   return {
     inspect({ scene: mounted, gpu: device }) {
@@ -161,6 +162,9 @@ export function createProbe(canvas, job) {
         requireData(gpu.isFramebuffer(radiance.framebuffer) && gpu.isFramebuffer(ids.framebuffer) &&
           (radiance.framebuffer !== ids.framebuffer ||
            (radiance.attachment ?? gpu.COLOR_ATTACHMENT0) !== (ids.attachment ?? gpu.COLOR_ATTACHMENT0)), "distinct GL attachments");
+        const color = ledger.verifyTarget(radiance, canvas.width, canvas.height, gpu.RGBA32F);
+        const mask = ledger.verifyTarget(ids, canvas.width, canvas.height, gpu.R32UI);
+        requireData(color !== mask, "distinct GL texture storage");
       } else requireData(targets.ids !== targets.radiance, "distinct GPU attachments");
       return targets;
     },
@@ -188,7 +192,7 @@ export function createProbe(canvas, job) {
       requireData(visible, "visible canvas");
       const heapBytes = performance.memory?.usedJSHeapSize;
       requireData(count(heapBytes) && heapBytes > 0, "heap bytes");
-      const exposureEV = Math.log2(state.exposure);
+      const exposureEV = state.exposure > 0 ? Math.log2(state.exposure) : undefined;
       if (job.mode === "visual") requireData(exposureEV === 0 && state.mapsReady, "applied exposure or textures");
       // Verify the replayed camera input on the presented runtime, not the
       // fixture's returned frame index. B10 also replays the trim control.

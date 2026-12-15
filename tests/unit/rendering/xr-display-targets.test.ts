@@ -1,5 +1,8 @@
 import { expect, it, vi } from "vitest";
 import { CanvasTarget, XRRenderTarget } from "../../../packages/rendering/src/DisplayTargets";
+import { Geometry } from "../../../packages/rendering/src/Geometry";
+import { PBRMaterial } from "../../../packages/rendering/src/PBRMaterial";
+import type { MockRenderDevice } from "../../../packages/rendering/src/RenderDevice";
 import { Renderer } from "../../../packages/rendering/src/Renderer";
 import { fakeWebGL } from "./static-unlit-fake-webgl";
 
@@ -64,4 +67,35 @@ it("scissors both clears, restores default on failure and never deletes the borr
   target.dispose();
   device.dispose();
   expect(remove).not.toHaveBeenCalledWith(framebuffer);
+});
+
+it.each([false, true])("submits only the authorized eye marker with postprocessing=%s", async post => {
+  const renderer = await Renderer.create({ backend: "mock", width: 64, height: 32 });
+  const device = renderer.device as MockRenderDevice;
+  const target = new XRRenderTarget(device, {}, 32, 8);
+  const geometry = Geometry.litCube(1);
+  const material = new PBRMaterial();
+  const renderItems = ["left", "right"].map((label, i) => ({ label, geometry, material, layerMask: 1 << i }));
+  const draw = device.draw.bind(device);
+  const seen: string[] = [];
+  device.draw = command => {
+    if (command.label === "left" || command.label === "right") {
+      seen.push(command.label);
+      if (post) expect(device.getRenderTarget()).toMatchObject({ width: 16, height: 8 });
+    }
+    draw(command);
+  };
+  for (const [i, xrViewId] of ["left", "right"].entries()) {
+    const xrViewport = { x: i * 16, y: 0, width: 16, height: 8 };
+    target.draw(xrViewport, () => renderer.render({
+      renderItems, xrViewport, xrViewId, frustumCulling: false,
+      postprocess: post ? { colorGrade: { contrast: 1.2 } } : false
+    }, { viewProjectionMatrix: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1], layerMask: 1 << i }));
+    expect(seen.splice(0)).toEqual([xrViewId]);
+  }
+  renderer.releaseXRViews();
+  target.dispose();
+  renderer.dispose();
+  geometry.dispose();
+  material.dispose();
 });

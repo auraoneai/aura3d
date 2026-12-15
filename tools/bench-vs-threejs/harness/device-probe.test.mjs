@@ -14,7 +14,7 @@ function setup() {
   const gpu = {
     drawingBufferWidth: 1280, drawingBufferHeight: 720, NO_ERROR: 0, getError: () => 0,
     ARRAY_BUFFER: 1, ARRAY_BUFFER_BINDING: 2, TEXTURE_2D: 3, TEXTURE_BINDING_2D: 4,
-    RGBA8: 5, TRIANGLES: 6, isContextLost: () => false, isFramebuffer: Boolean,
+    RGBA32F: 16, R32UI: 17, RGBA8: 5, TRIANGLES: 6, isContextLost: () => false, isFramebuffer: Boolean,
     getExtension: key => key === "WEBGL_debug_renderer_info" && { UNMASKED_RENDERER_WEBGL: 7 },
     getParameter: key => ({ 2: buffer, 4: texture, 7: "test renderer" })[key],
     bindFramebuffer() {}, drawElementsInstanced() {}, drawArrays() {}, texStorage2D() {},
@@ -93,9 +93,27 @@ test("visual targets must be current, explicit, distinct and renderer-owned", ()
   const context = { canvas, frame, app };
   assert.throws(() => probe.attachments(context), /resolved/);
   const radiance = { framebuffer: {} };
+  Object.assign(gpu, {
+    // Use the formats present when the context was instrumented.
+    READ_FRAMEBUFFER: 21, FRAMEBUFFER_ATTACHMENT_OBJECT_NAME: 22, FRAMEBUFFER_ATTACHMENT_OBJECT_TYPE: 23,
+    FRAMEBUFFER_ATTACHMENT_TEXTURE_LEVEL: 24, TEXTURE: 25
+  });
+  const query = gpu.getParameter;
+  let texture, binding;
+  gpu.getParameter = key => key === gpu.TEXTURE_BINDING_2D ? texture : query(key);
+  gpu.bindFramebuffer = (type, framebuffer) => { binding = framebuffer; };
+  gpu.getFramebufferAttachmentParameter = (type, attachment, key) =>
+    ({ 22: binding.texture, 23: gpu.TEXTURE, 24: 0 })[key];
+  radiance.framebuffer.texture = texture = {};
+  gpu.texStorage2D(gpu.TEXTURE_2D, 1, gpu.RGBA32F, 1280, 720);
   context.targets = { gpu, frame, radiance, ids: radiance };
   assert.throws(() => probe.attachments(context), /distinct/);
-  context.targets.ids = { framebuffer: {} };
+  texture = {};
+  context.targets.ids = { framebuffer: { texture } };
+  gpu.texStorage2D(gpu.TEXTURE_2D, 1, gpu.R32UI, 640, 360);
+  assert.throws(() => probe.attachments(context), /dimensions/);
+  context.targets.ids.framebuffer.texture = texture = {};
+  gpu.texStorage2D(gpu.TEXTURE_2D, 1, gpu.R32UI, 1280, 720);
   assert.equal(probe.attachments(context), context.targets);
   context.targets.frame = { ...frame };
   assert.throws(() => probe.attachments(context), /resolved/);

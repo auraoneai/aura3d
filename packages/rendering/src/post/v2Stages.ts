@@ -1379,7 +1379,7 @@ export function runV2HdrStages(
   const reconstruction = temporal?.v2?.reconstruction ?? "spatial";
   const temporalInputsOk = reconstruction !== "temporal" || Boolean(temporal?.v2?.reactive && temporal.v2.motionSource === "object");
   const taaActive = wantsTaa && temporalOk && temporalInputsOk;
-  const mbActive = wantsMb && temporalOk;
+  const mbActive = wantsMb && (temporalOk || Boolean(mb.velocity));
   beginPostStageTrace(diagnosticToken);
   recordStage(`enter:taa=${String(wantsTaa)}:mb=${String(wantsMb)}:temporal=${String(temporalOk)}`);
   // GU47 E-C stage trace: S9 bloom executes inside the fused present right
@@ -1393,12 +1393,12 @@ export function runV2HdrStages(
     if (temporal?.v2?.motionSource !== "object") { skipped.push("POSTPROCESS_OBJECT_MOTION_UNAVAILABLE"); recordSkipped("POSTPROCESS_OBJECT_MOTION_UNAVAILABLE:temporal-reconstruction"); }
   }
   for (const reason of temporal?.v2?.unsupportedMotion ?? []) recordSkipped(`POSTPROCESS_MOTION_UNSUPPORTED:${reason}`);
-  if (wantsMb && !temporalOk) { skipped.push("S7_VELOCITY_UNAVAILABLE"); recordSkipped("S7_VELOCITY_UNAVAILABLE:v2-hdr-stages"); }
-  const needsVelocity = ((taaActive || mbActive) && temporalOk)
+  if (wantsMb && !mbActive) { skipped.push("S7_VELOCITY_UNAVAILABLE"); recordSkipped("S7_VELOCITY_UNAVAILABLE:v2-hdr-stages"); }
+  const needsVelocity = ((taaActive || (mbActive && !mb.velocity)) && temporalOk)
     || (hdrCustoms.some((pass) => pass.inputs.includes("velocity")) && temporalOk);
   // Velocity dilation always samples current linear depth, including when a
   // custom pass is the only consumer of velocity.
-  const needsLinZ = needsVelocity || wantsAo || wantsGodRays || wantsDof || wantsSsr
+  const needsLinZ = mbActive || needsVelocity || wantsAo || wantsGodRays || wantsDof || wantsSsr
     || hdrCustoms.some((pass) => pass.inputs.includes("depth") || pass.inputs.includes("normal"));
   if (!wantsAo && !wantsGodRays && !wantsCa && !taaActive && !wantsDof && !mbActive && !wantsSsr && !wantsAutoExposure && !wantsGrade && hdrCustoms.length === 0) return { target: source, aoPending: false, skipped };
 
@@ -1967,9 +1967,9 @@ export function runV2HdrStages(
   }
 
   // ── S7: §8.8 motion blur (McGuire tile reconstruction) ────────────────────
-  if (mbActive && temporal?.v2 && dilatedVelocity && linZFull) {
-    const motion = mb.velocity ?? dilatedVelocity;
-    recordStage(mb.velocity ? "S7:velocity-override" : temporal.v2.motionSource === "object" ? "S7:velocity-object" : "S7:camera-only-fallback");
+  const motion = mb.velocity ?? dilatedVelocity;
+  if (mbActive && motion && linZFull) {
+    recordStage(mb.velocity ? "S7:velocity-override" : temporal?.v2?.motionSource === "object" ? "S7:velocity-object" : "S7:camera-only-fallback");
     const tile = mb.tileSize ?? 16;
     const samples = mb.samples ?? 12;
     const tw = Math.max(1, Math.ceil(w / tile)), th = Math.max(1, Math.ceil(h / tile));
@@ -1992,7 +1992,7 @@ export function runV2HdrStages(
     // §8.8: shutter · (targetFrameTime / actualFrameTime). The target is the
     // nominal 60 Hz frame; the actual comes from the temporal stamp (C-23
     // timeScale already folded into the authored shutter by the bridge).
-    const frameScale = (mb.shutter ?? 0.5) * (mb.timeScale ?? 1) * ((1 / 60) / Math.max(temporal.v2.frameTime, 1e-4));
+    const frameScale = (mb.shutter ?? 0.5) * (mb.timeScale ?? 1) * ((1 / 60) / Math.max(temporal?.v2?.frameTime ?? 1 / 60, 1e-4));
     draw(host, state, reconProg, asGlTarget(blurred), [asGlTarget(hdr).colorHandle, asGlTarget(motion).colorHandle, asGlTarget(neighbor).colorHandle, asGlTarget(linZFull).colorHandle], (g) => {
       g.uniform1i(g.getUniformLocation(reconProg, "u_color"), 0);
       g.uniform1i(g.getUniformLocation(reconProg, "u_velocity"), 1);

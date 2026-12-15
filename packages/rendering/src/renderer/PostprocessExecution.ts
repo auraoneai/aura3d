@@ -414,14 +414,16 @@ function withWebgpuDepthStages(device: RenderDevice, postprocess: RendererPostPr
   if (postprocess.v2 === true && pipeline && !pipeline.motionBlur && legacyBlur) recordPostSkipped("S7_TIER_DISABLED:webgpu", token);
   else if (pipeline?.motionBlur || legacyBlur) {
     const temporal = legacyBlur?.temporal ?? (postprocess.taa as { temporal?: TemporalGpuBindings } | undefined)?.temporal;
-    if (!temporal?.v2 || !camera) recordPostSkipped("S7_VELOCITY_UNAVAILABLE:webgpu", token);
+    const options: WebGPUMotionBlurOptions = pipeline?.motionBlur && typeof pipeline.motionBlur === "object"
+      ? pipeline.motionBlur as WebGPUMotionBlurOptions
+      : { shutter: legacyBlur?.scale ?? 1, ...(legacyBlur?.samples !== undefined ? { samples: legacyBlur.samples } : {}) };
+    if (!camera || (!temporal?.v2 && !options.velocity)) recordPostSkipped("S7_VELOCITY_UNAVAILABLE:webgpu", token);
     else {
-      // The legacy kernel blurs over velocity · scale centred on the pixel, which is the S7 shutter.
-      const options: WebGPUMotionBlurOptions = pipeline?.motionBlur && typeof pipeline.motionBlur === "object"
-        ? pipeline.motionBlur as WebGPUMotionBlurOptions
-        : { shutter: legacyBlur?.scale ?? 1, ...(legacyBlur?.samples !== undefined ? { samples: legacyBlur.samples } : {}) };
-      nativeMotionBlur = resolveWebGPUMotionBlur(options, temporal.v2, camera);
-      if (!nativeMotionBlur.velocity && temporal.v2.motionSource === "object") {
+      // A graph producer supplies velocity directly and needs no previous camera frame.
+      nativeMotionBlur = resolveWebGPUMotionBlur(options, temporal?.v2 ?? {
+        unjittered: camera.viewProjectionMatrix, previous: camera.viewProjectionMatrix, jitterClip: [0, 0], frameTime: 1 / 60
+      }, camera);
+      if (!nativeMotionBlur.velocity && temporal?.v2?.motionSource === "object") {
         nativeMotionBlur = { ...nativeMotionBlur, velocity: temporal.velocity, velocitySource: "object" };
       }
       // Same C-31 trace as WebGL2 S1-C: how far the camera reprojection is from the identity (static camera -> 0).

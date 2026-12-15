@@ -3,7 +3,7 @@ import { helpers } from "../../../packages/engine/src/agent-api/nodes/helpers.js
 import { texture, type TextureHandle } from "../../../packages/engine/src/agent-api/nodes/texture.js";
 import { AnimationTrack } from "../../../packages/animation/src/AnimationTrack.js";
 import { createCustomShaderMaterial } from "../../../packages/engine/src/agent-api/compiler/customMaterial.js";
-import { bindAuthoredLight, createProductionRuntimeCollectedLight, updateRuntimeLight } from "../../../packages/engine/src/agent-api/compiler/lights.js";
+import { bindAuthoredLight, createProductionRuntimeCollectedLight, descriptorToAuraLightData, physicalLightDescriptor, updateRuntimeLight } from "../../../packages/engine/src/agent-api/compiler/lights.js";
 import { setLiveNodeReader, publishFrameCollected } from "../../../packages/engine/src/contracts/liveLines.js";
 import { evaluateSH9Irradiance, evaluateSH9Radiance, Texture } from "@aura3d/rendering";
 import type { AuraApp, AuraLightNode, AuraLineNode, AuraVec3 } from "../../../packages/engine/src/agent-api/nodes/types.js";
@@ -66,6 +66,8 @@ describe("WP14 inspection helpers", () => {
     const h = harness();
     const node: AuraLightNode & { runtime: { id: string } } = {kind:"light", light:"rect", intensity:1, width:4, height:1, runtime:{id:"box"}};
     setLiveNodeReader(() => node);
+    const staticFrame = descriptorToAuraLightData(physicalLightDescriptor({ ...node, rotation:[0,0,Math.PI/2] }, "rect")!);
+    expect(Math.abs(staticFrame.right![1])).toBeCloseTo(1);
     const light = bindAuthoredLight(createProductionRuntimeCollectedLight({kind:"rect-area", color:[1,1,1], position:[0,0,0], direction:[0,0,-1], intensity:1, range:1,
       name:"lamp", shadowPriority:0, shadowRequested:false, authoredLight:"rect", spotAngle:0, penumbra:0 },false),
       node, 0, () => [0,0,-1]);

@@ -1,6 +1,6 @@
 import { foldIrradianceBasis, sh9Basis, type Texture } from "@aura3d/rendering";
 import { primitive, primitives } from "./primitives.js";
-import { texture, type TextureHandle } from "./texture.js";
+import { auraTextureRefTexture, texture, type TextureHandle } from "./texture.js";
 import type { AuraCustomMaterialSpec, AuraTextureDataOptions, AuraTextureRef, AuraVec3 } from "./types.js";
 
 const raster = `
@@ -132,7 +132,8 @@ export function textureQuad(options: QuadOptions) {
     throw new RangeError("Invalid texture preview selection.");
   const owned = "kind" in source || "dimension" in source ? undefined : texture.data(source);
   const handle = owned ?? source as AuraTextureRef | Texture;
-  const image = "dimension" in handle ? handle : (handle as TextureHandle).texture;
+  const image = "dimension" in handle ? handle : auraTextureRefTexture(handle);
+  if (!image) throw new RangeError("Preview requires a live texture handle.");
   const array = image.dimension === "2d-array";
   if ((!array && image.dimension !== "2d") || image.disposed || layer >= image.layers || mip >= image.mipLevelCount ||
       image.format === "depth24" || /[0-9]u?i$/.test(image.format)) {
