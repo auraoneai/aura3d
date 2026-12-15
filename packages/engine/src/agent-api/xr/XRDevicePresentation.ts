@@ -37,6 +37,20 @@ interface Binding extends XRLayerBinding {
 type Constructor = new (session: A3DXRSessionLike, context: unknown) => Binding;
 const native = globalThis as { XRGPUBinding?: Constructor; XRWebGLBinding?: Constructor };
 
+function validViewport({ x, y, width, height }: A3DXRViewportLike, w: number, h: number): boolean {
+  return [x, y, width, height, w, h].every(Number.isSafeInteger) &&
+    x >= 0 && y >= 0 && width > 0 && height > 0 && x + width <= w && y + height <= h;
+}
+
+function validateGLImage(image: SubImage, index: number): void {
+  if (!image.colorTexture || !validViewport(image.viewport, image.textureWidth!, image.textureHeight!)) {
+    throw new Error("Invalid WebGL XR projection texture or viewport");
+  }
+  if (!image.depthStencilTexture) throw new Error("Missing XR projection depth array");
+  const slice = image.imageIndex ?? index;
+  if (!Number.isSafeInteger(slice) || slice < 0) throw new Error("Invalid WebGL XR projection array slice");
+}
+
 /** Validate the entire pair before submitting either eye. The compositor may
  * allocate separate 2D textures or slices in one shared texture array. */
 function gpuEye(image: SubImage, index: number, format: string) {
@@ -44,10 +58,8 @@ function gpuEye(image: SubImage, index: number, format: string) {
     width: number; height: number; depthOrArrayLayers?: number; format?: string;
     createView(descriptor: unknown): unknown;
   };
-  const { x, y, width, height } = image.viewport;
   const w = texture.width ?? image.textureWidth!, h = texture.height ?? image.textureHeight!;
-  if (![x, y, width, height, w, h].every(Number.isSafeInteger) ||
-      x < 0 || y < 0 || width <= 0 || height <= 0 || x + width > w || y + height > h ||
+  if (!validViewport(image.viewport, w, h) ||
       (texture.format !== undefined && texture.format !== format)) {
     throw new Error("Invalid WebGPU XR projection texture or viewport");
   }
@@ -115,6 +127,7 @@ export async function openXRDevicePresentation(
     draw(views, render, options = init, prepare) {
       if (closed || !views.length || device.contextLost || device.disposed || gl?.isContextLost()) return 0;
       const images = views.map(view => binding.getViewSubImage(layer, view));
+      if (gl) images.forEach(validateGLImage);
       const targets = gpu ? images.map((image, i) => gpuEye(image, i, device.xrColorFormat!)) : undefined;
       images.forEach((image, i) => prepare?.(views[i]!, image.viewport));
       const drawEye = (i: number) => {
@@ -149,8 +162,7 @@ export async function openXRDevicePresentation(
           else gl.framebufferTextureLayer(gl.FRAMEBUFFER, point, texture, 0, index);
         };
         bind(gl.COLOR_ATTACHMENT0, image.colorTexture as WebGLTexture);
-        if (!image.depthStencilTexture) throw new Error("Missing XR projection depth array");
-        bind(gl.DEPTH_ATTACHMENT, image.depthStencilTexture);
+        bind(gl.DEPTH_ATTACHMENT, image.depthStencilTexture!);
         return gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
       };
       try {
@@ -169,7 +181,7 @@ export async function openXRDevicePresentation(
               device.withXRMultiview!(transform, () => drawEye(0), b.viewProjectionMatrix)) return 2;
         }
         let drawn = 0;
-        for (; !closed && drawn < views.length; ++drawn) {
+        for (; !closed && !device.contextLost && !device.disposed && !gl.isContextLost() && drawn < views.length; ++drawn) {
           if (!attach(drawn, false)) throw new Error("Incomplete XR projection framebuffer");
           drawEye(drawn);
         }

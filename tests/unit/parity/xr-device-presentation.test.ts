@@ -114,3 +114,42 @@ it("respects reversed array slices and rejects a broken second subimage before e
   expect(createView).not.toHaveBeenCalled();
   driver!.dispose();
 });
+
+it("preflights WebGL stereo targets before touching the first eye and stops replay on loss", async () => {
+  let lost = false;
+  const gl = {
+    getExtension: () => ({ framebufferTextureMultiviewOVR: vi.fn() }), isContextLost: () => lost,
+    createFramebuffer: vi.fn(() => ({})), deleteFramebuffer: vi.fn(), framebufferTextureLayer: vi.fn(),
+    checkFramebufferStatus: () => 1, FRAMEBUFFER_COMPLETE: 1
+  };
+  const left = { viewport, textureWidth: 20, textureHeight: 20, colorTexture: {}, depthStencilTexture: {}, imageIndex: 0 };
+  const right = { ...left, viewport: { ...viewport }, imageIndex: 1, depthStencilTexture: undefined as object | undefined };
+  vi.stubGlobal("XRWebGLBinding", class {
+    createProjectionLayer() { return {}; }
+    getViewSubImage(_layer: object, view: typeof eyes[number]) { return view.eye === "left" ? left : right; }
+  });
+  const device = {
+    xrGLContext: gl as unknown as WebGL2RenderingContext, setViewport: vi.fn(), resetViewport: vi.fn(),
+    setExternalFramebuffer: vi.fn(), withXRMultiview: () => false
+  };
+  const driver = (await openXRDevicePresentation(device, { enabledFeatures: ["layers"], updateRenderState: vi.fn() }, "webgl-multiview", {}))!;
+  const render = vi.fn(() => { lost = true; });
+  const prepare = vi.fn();
+  expect(() => driver.draw(eyes, render, {}, prepare)).toThrow("depth array");
+  right.depthStencilTexture = left.depthStencilTexture;
+  right.viewport.y = 6;
+  expect(() => driver.draw(eyes, render, {}, prepare)).toThrow("viewport");
+  right.viewport.y = 2;
+  right.imageIndex = -1;
+  expect(() => driver.draw(eyes, render, {}, prepare)).toThrow("array slice");
+  expect(prepare).not.toHaveBeenCalled();
+  expect(gl.createFramebuffer).not.toHaveBeenCalled();
+  expect(render).not.toHaveBeenCalled();
+  right.imageIndex = 1;
+  expect(driver.draw(eyes, render, { eyeMasks: { left: 1, right: 2 } }, prepare)).toBe(1);
+  expect(render).toHaveBeenCalledExactlyOnceWith(eyes[0], viewport);
+  expect(gl.framebufferTextureLayer).toHaveBeenCalledTimes(2);
+  expect(gl.deleteFramebuffer).toHaveBeenCalledOnce();
+  expect(device.setExternalFramebuffer).toHaveBeenLastCalledWith(null, 0, 0);
+  driver.dispose();
+});

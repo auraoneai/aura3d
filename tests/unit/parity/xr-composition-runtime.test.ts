@@ -177,3 +177,29 @@ it("unwinds an owned WebGPU session lost while installing its projection layer",
   expect(runtime.isPresenting).toBe(false);
   expect(runtime.canPresent?.({ presentation: "webgpu" })).toBe(false);
 });
+
+it("discards a multiview projection lost during setup and refuses a dead stereo fallback", async () => {
+  const { session, requestSession, projection } = setup(["layers"]);
+  const gl = {
+    isContextLost: () => false, getExtension: () => ({ framebufferTextureMultiviewOVR: vi.fn() }),
+    makeXRCompatible: vi.fn(async () => undefined)
+  };
+  const device = {
+    xrGLContext: gl, setViewport: vi.fn(), resetViewport: vi.fn(), setExternalFramebuffer: vi.fn(),
+    withXRMultiview: () => false, contextLost: false
+  };
+  vi.stubGlobal("XRWebGLBinding", class { createProjectionLayer() { return projection; } });
+  const runtime = createAuraXRRuntime({
+    key: {}, xr: { requestSession }, getGL: () => gl, getDevice: () => device, renderFrame: vi.fn(),
+    layerConstructor: class { framebuffer = {}; }
+  });
+  session.updateRenderState.mockImplementationOnce(async () => { device.contextLost = true; });
+  const result = await runtime.enter("immersive-vr", { presentation: "webgl-multiview" });
+  expect(result).toMatchObject({ started: false, reason: "render-path-unavailable" });
+  expect(projection.destroy).toHaveBeenCalledOnce();
+  expect(session.requestAnimationFrame).not.toHaveBeenCalled();
+  expect(session.end).toHaveBeenCalledOnce();
+  expect(runtime.canPresent?.({ presentation: "webgl-stereo" })).toBe(false);
+  expect(await runtime.enter()).toMatchObject({ started: false, reason: "render-path-unavailable" });
+  expect(requestSession).toHaveBeenCalledOnce();
+});
