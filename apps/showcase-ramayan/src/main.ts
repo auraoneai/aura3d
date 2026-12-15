@@ -695,7 +695,13 @@ Promise.all([app.ready(), preloadRamayanDrivers()])
     // Replace static GLB rest poses with the live loop’s animated poses before warmup.
     syncWorldHandles(app, sim, shownOf(sim, camRig.cur), worldMeta, [0, 0, 0], 0);
     if (app.backend === "webgpu" && worldMeta.act === "valley" && worldMeta.useIdol) {
-      await warmValleyActors(app, camRig.cur, canvas.width / Math.max(1, canvas.height));
+      const renderer = app;
+      const valley = worldMeta;
+      const opening = shownOf(sim, camRig.cur);
+      await warmValleyActors(renderer, opening.camera, canvas.width / Math.max(1, canvas.height), (offset) => {
+        if (offset === 0) resetRamayanAnimators();
+        syncWorldHandles(renderer, sim, { ...opening, t: opening.t + offset }, valley, [0, 0, 0], 0);
+      });
       if (disposed) return;
     }
     await warmPrograms(app, { waitForEnvironment: false, waitForTextures: false });

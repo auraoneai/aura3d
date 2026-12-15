@@ -1186,8 +1186,8 @@ async function boot(): Promise<void> {
   if (config.warm) warmResult = await warmPrograms(app, { waitForEnvironment: false, waitForTextures: false });
   if (disposed) return;
   if (config.warm && config.models && config.idol) {
-    const renderer = app;
-    warmWalkerPalettes(node, car, () => renderer.step(STEP));
+    await warmWalkerPalettes(node, car, app, () => disposed);
+    if (disposed) return;
   }
   if (config.warm && introWanted(shiftLook, config.manual, config.autostart, document.body.classList.contains("reduced-motion"))) {
     const renderer = app;
@@ -1312,4 +1312,4 @@ function reportError(error: unknown): void {
   console.error(error);
 }
 
-boot().catch(reportError);
+boot().catch(error => { if (!disposed) reportError(error); });

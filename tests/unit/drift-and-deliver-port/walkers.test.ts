@@ -57,7 +57,7 @@ describe("Gridlock Courier Idol sidewalk walkers (render only)", () => {
     }
   }, 180_000);
 
-  it("warms both bone palettes for every pooled slot and returns every slot to its parked position", () => {
+  it("warms both bone palettes for every pooled slot and returns every slot to its parked position", async () => {
     const slots = Array.from({ length: WALKER_POOL }, () => ({
       position: [0, -60, 0],
       setPosition(x: number, y: number, z: number) { this.position = [x, y, z]; },
@@ -68,15 +68,41 @@ describe("Gridlock Courier Idol sidewalk walkers (render only)", () => {
     const initial = slots.map(slot => slot.position);
     const byId = new Map(slots.map((slot, i) => [walkerNodeId(i), slot]));
     const node = (id: string) => byId.get(id)!;
-    let poses = 0;
-    warmWalkerPalettes(node, start, () => {
+    const calls: string[] = [];
+    let pending = false;
+    const assertVisible = () => {
       expect(slots.every(slot => slot.clip === WALKER_CLIPS.walk && Math.abs(slot.position[0]! - start.x) < 1 && slot.position[1] === 0 && slot.position[2]! > start.z)).toBe(true);
-      poses++;
-    });
-    expect(poses).toBe(3);
+    };
+    const renderer = {
+      async stepAsync(dt = 0) {
+        expect(dt).toBe(1 / 30);
+        expect(pending).toBe(false);
+        pending = true;
+        await Promise.resolve();
+        assertVisible();
+        calls.push("pose");
+        pending = false;
+      },
+      async precompile() {
+        expect(pending).toBe(false);
+        assertVisible();
+        calls.push("compile");
+        return { compiledPrograms: 1, durationMs: 1 };
+      }
+    };
+    await warmWalkerPalettes(node, start, renderer, () => false);
+    expect(calls).toEqual(["pose", "compile", "pose", "pose"]);
     expect(slots.map(slot => slot.position)).toEqual(initial);
-    expect(() => warmWalkerPalettes(node, start, () => { throw new Error("frame failure"); })).toThrow("frame failure");
+    await expect(warmWalkerPalettes(node, start, { async stepAsync() { throw new Error("frame failure"); } }, () => false)).rejects.toThrow("frame failure");
     expect(slots.map(slot => slot.position)).toEqual(initial);
+    calls.length = 0;
+    let disposed = false;
+    await warmWalkerPalettes(node, start, { ...renderer, async precompile() {
+      disposed = true;
+      return { compiledPrograms: 0, durationMs: 0 };
+    } }, () => disposed);
+    expect(calls).toEqual(["pose"]);
+    assertVisible(); // no further mutations on retired handles
   });
 
   it("main.ts steps the engine by frame time (the clip mixer needs dt; app.step(0) froze Idol clips in the bind T-pose)", () => {
