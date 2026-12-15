@@ -222,7 +222,7 @@ export interface PmremGenerator {
   /** Reuse filtered radiance by source identity, revision, generation and settings. Each call owns its textures. */
   fromEquirectangularAsync(source: PmremEquirectSource | Texture, options?: PmremOptions): Promise<PrefilteredEnvironment>;
   fromCubemapAsync(source: PmremCubeSource | Texture, options?: PmremOptions): Promise<PrefilteredEnvironment>;
-  /** Cumulative async work. Bytes count decoded RGBA float arrays returned by the device. */
+  /** Filter and cache counters cover async work. Capture time and decoded RGBA bytes include blocking and async reads. */
   readonly diagnostics: { readonly filters: number; readonly workerFilters: number; readonly cacheHits: number; readonly readbackBytes: number; readonly captureMs: number };
   /** Prefilter a cube map. */
   fromCubemap(source: PmremCubeSource | Texture, options?: PmremOptions): PrefilteredEnvironment;
@@ -578,10 +578,17 @@ export function createPmremGenerator(defaults: PmremOptions = {}): PmremGenerato
       }
       const setup = sceneSetup(options);
       const faces: Float32Array[] = [];
-      for (let face = 0; face < 6; face += 1) {
-        const target = captureFace(renderer, source, face, setup, options);
-        try { faces.push(capturedPixels(read.call(renderer.device, { target }), setup.size)); } finally { target.dispose(); }
-      }
+      const start = performance.now();
+      try {
+        for (let face = 0; face < 6; face += 1) {
+          const target = captureFace(renderer, source, face, setup, options);
+          try {
+            const pixels = read.call(renderer.device, { target });
+            diagnostics.readbackBytes += pixels.byteLength;
+            faces.push(capturedPixels(pixels, setup.size));
+          } finally { target.dispose(); }
+        }
+      } finally { diagnostics.captureMs += performance.now() - start; }
       return build(faces, setup.size, options, "scene");
     },
 

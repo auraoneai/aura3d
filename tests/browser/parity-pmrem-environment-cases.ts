@@ -22,7 +22,7 @@ export interface PmremResult {
   readonly status: string; readonly error?: string; readonly backend: string;
   readonly environment: { readonly diagnostics: FilterDiagnostics; readonly faceSize: number; readonly mipCount: number; readonly roughness: readonly number[] };
   readonly cases: readonly CaseResult[];
-  readonly capture: { readonly diagnostics?: FilterDiagnostics; readonly backend?: string; readonly async?: CaptureSummary; readonly asyncError?: string; readonly sync?: CaptureSummary; readonly syncError?: string; readonly targetsAlive?: number | null; readonly failure?: string };
+  readonly capture: { readonly diagnostics?: FilterDiagnostics; readonly backend?: string; readonly async?: CaptureSummary; readonly repeated?: CaptureSummary; readonly totalDiagnostics?: FilterDiagnostics; readonly asyncError?: string; readonly sync?: CaptureSummary; readonly syncError?: string; readonly targetsAlive?: number | null; readonly failure?: string };
   readonly disposed: readonly boolean[];
 }
 
@@ -107,7 +107,8 @@ export function assertPmrem(result: PmremResult, backend: "webgl2" | "webgpu"): 
   expect(capture.asyncError ?? "", `${backend} fromSceneAsync must run`).toBe("");
   expect([capture.async?.source, capture.async?.faceSize, capture.async?.mipCount], `${backend} captured environment`).toEqual(["scene", 64, 3]);
   expect(result.environment.diagnostics).toMatchObject({ filters: 1, workerFilters: 1, cacheHits: 1 });
-  expect(capture.diagnostics).toMatchObject({ filters: 1, workerFilters: 1, readbackBytes: 6 * 64 * 64 * 16 });
+  expect(capture.repeated, "cached scene survives disposal of the first handle").toEqual(capture.async);
+  expect(capture.diagnostics).toMatchObject({ filters: 1, workerFilters: 1, cacheHits: 1, readbackBytes: 6 * 64 * 64 * 16 });
   expect(capture.diagnostics!.captureMs).toBeGreaterThanOrEqual(0);
   expect(capture.targetsAlive, `${backend} capture targets are released`).toBe(0);
   for (const summary of backend === "webgl2" ? [capture.async!, capture.sync!] : [capture.async!]) {
@@ -121,6 +122,8 @@ export function assertPmrem(result: PmremResult, backend: "webgl2" | "webgpu"): 
     expect(summary.rough[1]![0]!, "the opposite face stays dark").toBeLessThan(0.004);
   }
   if (backend === "webgl2") {
+    expect(capture.totalDiagnostics?.readbackBytes).toBe(12 * 64 * 64 * 16);
+    expect(capture.totalDiagnostics!.captureMs).toBeGreaterThan(capture.diagnostics!.captureMs);
     expect(capture.sync, "blocking capture equals the asynchronous capture").toEqual(capture.async);
   } else {
     // WebGPU cannot block on a readback: the blocking form says so with a typed code.

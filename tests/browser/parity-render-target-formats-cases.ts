@@ -27,6 +27,7 @@ export interface FormatsResult {
   readonly msaa: readonly { readonly format: string; readonly maxSamples: number; readonly renderable: boolean; readonly result: Attempt<{ readonly sampleCount: number; readonly pixel: Pixel }> }[];
   readonly depth: readonly { readonly depthFormat: string; readonly result: Attempt<{ readonly color: Pixel; readonly sampledDepth: number; readonly depthStorage: string; readonly hasDepthTexture: boolean; readonly retired: boolean; readonly stencilColors: readonly Pixel[]; readonly attachment: { format: string; stencil: boolean; precision: string } }> }[];
   readonly depthCube: Attempt<readonly { compare: string; pixels: readonly Pixel[] }[]>;
+  readonly resizedVolume: Attempt<{ readonly before: readonly number[]; readonly after: readonly number[]; readonly rebound: boolean; readonly retired: boolean }>;
   readonly layered: readonly { readonly id: string; readonly result: Attempt<{ readonly layers: number; readonly dimension: string; readonly values: readonly Pixel[] }> }[];
   readonly data: readonly { readonly format: string; readonly result: Attempt<{ readonly pixels: readonly number[] }> }[];
   readonly dataLayered: readonly { readonly id: string; readonly result: Attempt<{ readonly pixels: readonly number[] }> }[];
@@ -195,6 +196,10 @@ export function assertFormats(result: FormatsResult, backend: "webgl2" | "webgpu
 
 
   // Cube, array and 3D targets: each face, layer and slice keeps its own value after all were written.
+  const rgb = [[255, 0, 0, 255], [0, 255, 0, 255], [0, 0, 255, 255]];
+  expect(ok(result.resizedVolume, `${backend} sample all RGB slices across resize`)).toEqual({
+    before: rgb.flat(), after: [rgb[1], rgb[2], rgb[0]].flat(), retired: true, rebound: true
+  });
   const layered = new Map(result.layered.map((entry) => [entry.id, entry.result]));
   expect(ok(layered.get("cube-r16f")!, `${backend} cube r16f`).values, "cube faces").toEqual([1.5, 2.5, 3.5, 4.5, 5.5, 6.5].map((value) => [value, 0, 0, 1]));
   expect(ok(layered.get("array-rg8")!, `${backend} array rg8`).values, "array layers").toEqual([[51, 26, 0, 255], [102, 51, 0, 255], [153, 76, 0, 255]]);

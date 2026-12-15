@@ -80,14 +80,19 @@ async function sceneCapture(): Promise<Record<string, unknown>> {
   });
   const out: Record<string, unknown> = { backend: renderer.device.kind };
   try {
-    const later = await pmrem.fromSceneAsync(renderer, items, { near: 0.1, far: 50 });
+    const capture = () => pmrem.fromSceneAsync(renderer, items, { near: 0.1, far: 50, generation: 1 });
+    const later = await capture();
     out.async = summarize(later);
-    out.diagnostics = pmrem.diagnostics;
     later.dispose();
+    const repeated = await capture();
+    out.repeated = summarize(repeated);
+    repeated.dispose();
+    out.diagnostics = pmrem.diagnostics;
   } catch (error) { out.asyncError = error instanceof Error ? `${(error as { code?: string }).code ?? ""} ${error.message}` : String(error); }
   try {
     const now = pmrem.fromScene(renderer, items, { near: 0.1, far: 50 });
     out.sync = summarize(now);
+    out.totalDiagnostics = pmrem.diagnostics;
     now.dispose();
   } catch (error) { out.syncError = (error as { code?: string }).code ?? String(error); }
   out.targetsAlive = (renderer.device.getDiagnostics() as { renderTargets?: number }).renderTargets ?? null;

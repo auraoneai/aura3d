@@ -385,6 +385,47 @@ async function run(): Promise<Record<string, unknown>> {
     }) });
   }
 
+  // R187-327. Read the volume through a shader, one slice per output pixel.
+  // Rotate the colors after resize so an old cached texture binding cannot pass.
+  const resizedVolume = await attempt(async () => {
+    const sampleSlices = shader(device, "resized-slices",
+      "uniform highp sampler3D u_tex;\nout vec4 o;\nvoid main() { o = texelFetch(u_tex, ivec3(1, 1, int(gl_FragCoord.x)), 0); }",
+      "@fragment fn fs_main(@builtin(position) p: vec4<f32>) -> @location(0) vec4<f32> { return textureLoad(u_texTexture, vec3<i32>(1, 1, i32(p.x)), 0); }",
+      [{ name: "u_tex", kind: "texture3d", required: true }]);
+    let volume: RenderTarget | undefined;
+    let output: RenderTarget | undefined;
+    try {
+      volume = createRenderTarget({ device }, { dimension: "3d", layers: 3, width: 2, height: 2, format: "rgba8", depth: false });
+      output = device.createRenderTarget({ width: 3, height: 1, format: "rgba8", depth: false });
+      const drawSlices = async (source: RenderTarget, destination: RenderTarget, shift: number) => {
+        if (source.dimension !== "3d" || source.colorTexture.dimension !== "3d" || source.layerTargets?.length !== 3) {
+          throw new Error("Expected a three-slice 3D render target");
+        }
+        const colors = [[1, 0, 0, 1], [0, 1, 0, 1], [0, 0, 1, 1]];
+        source.layerTargets.forEach((layer, index) => {
+          fill(layer, programs.float, new Map<string, unknown>([["u_value", colors[(index + shift) % 3]], ["u_z", 0.5]]), [0, 0, 0, 0]);
+        });
+        const binding = new TextureBinding({ name: "u_tex", texture: source.colorTexture, sampler: NEAREST, required: true });
+        fill(destination, sampleSlices, new Map<string, unknown>([["u_z", 0.5], ["u_tex", binding]]), [0, 0, 0, 0]);
+        return Array.from(await read(destination));
+      };
+      const before = await drawSlices(volume, output, 0);
+      const previous = volume;
+      const oldViews = [...previous.layerTargets!];
+      device.setRenderTarget(oldViews[1]!);
+      volume = resizeRenderTarget({ device }, previous, SIZE, SIZE);
+      const rebound = device.getRenderTarget?.() === volume.layerTargets![1];
+      const retired = previous.disposed && previous.colorTexture.disposed && oldViews.every(view => view.disposed);
+      const after = await drawSlices(volume, output, 1);
+      return { before, after, rebound, retired };
+    } finally {
+      device.setRenderTarget(null);
+      volume?.dispose();
+      output?.dispose();
+      sampleSlices.dispose();
+    }
+  });
+
   // 7d. Anti-aliasing: a diagonal edge drawn into a 4x target has partly covered pixels after the resolve; a 1x target has none.
   const half2 = new Float32Array([-1, -1, 0, 1, -1, 0, -1, 1, 0]);
   const edgeBuffer = device.createBuffer("vertex", half2.byteLength, half2);
@@ -471,7 +512,7 @@ async function run(): Promise<Record<string, unknown>> {
 
   const diagnostics = device.getDiagnostics();
   device.dispose();
-  return { status: "ready", backend: device.kind, requested, renderer: device.info.renderer, vendor: device.info.vendor, formats, unknownFormat, mrt, msaa, depth, depthCube, layered, data, dataLayered, targetSampling, edges, partial, mips, availability,
+  return { status: "ready", backend: device.kind, requested, renderer: device.info.renderer, vendor: device.info.vendor, formats, unknownFormat, mrt, msaa, depth, depthCube, layered, resizedVolume, data, dataLayered, targetSampling, edges, partial, mips, availability,
     lastError: (diagnostics as { lastError?: unknown }).lastError ?? null };
 }
 
