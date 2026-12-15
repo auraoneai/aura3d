@@ -11,6 +11,7 @@
  */
 import type { AuraApp, AuraRuntimeNodeHandle, AuraAppEffects, AuraBurstOptions, AuraTrailOptions, AuraVfxEffectSpec } from "@aura3d/engine";
 import { createFlipbookAtlas, type FlipbookAtlasSpec } from "@aura3d/engine/game";
+import type { InstanceWriter } from "./view";
 import type { SimEvent } from "./sim";
 import { PALETTE } from "./look";
 
@@ -133,20 +134,24 @@ export function warmRaceGraphics(
   target: readonly [number, number, number],
   handles: readonly AuraRuntimeNodeHandle[],
   trails: readonly ({ clear(): void } | undefined)[],
-  reducedMotion: boolean
+  reducedMotion: boolean,
+  batches: readonly InstanceWriter[]
 ): void {
   const saved = handles.map(({ position, visible }) => ({ position, visible }));
   let flash: ReturnType<AuraAppEffects["burst"]> | undefined;
   try {
+    // Lasers start at zero scale and whole batches of track scenery can be outside the title frustum.
+    for (const batch of batches) batch.stageSample(...target);
     for (let frame = 0; frame < 3; frame++) {
       handles.forEach((handle, i) => {
-        handle.setPosition(target[0] + (i - handles.length / 2) * 1.2, target[1] + 0.4 * frame, target[2] - frame);
+        handle.setPosition(target[0] + (i % 5 - 2) * 1.2, target[1] + 0.4 * frame, target[2] - frame - Math.floor(i / 5));
         handle.setVisible(true);
       });
       if (frame === 2) flash = app.effects?.burst("td-coolant-burst", target, burstOptions("td-coolant-burst", reducedMotion, 0));
       app.step(1 / 60);
     }
   } finally {
+    for (const batch of batches) batch.end();
     flash?.stop({ immediate: true });
     handles.forEach((handle, i) => {
       handle.setPosition(...saved[i]!.position);

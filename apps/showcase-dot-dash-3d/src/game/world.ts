@@ -501,7 +501,12 @@ export async function warmTunnelEchoes(draw: () => Promise<void>, disposed: () =
   if (!app || disposed()) return;
   const pools: ArcadePoolKey[] = ["courier", "courierVisor", "eye", ...Object.values(SENTRY_POOL)];
   const counts = pools.map(key => POOL[key].n);
+  // The pickup flipbook is separate from the particle atlas. Draw one copy
+  // while the board is covered, without consuming a gameplay burst slot.
+  const spark = app.nodes.get("spark-burst-0");
   try {
+    spark?.setPosition(0, 0.5, 0);
+    spark?.setVisible(true);
     for (const [index, id] of GHOST_ORDER.entries()) {
       const x = index - 1.5;
       inst(SENTRY_POOL[id], x, 0.5, 0, ACTOR.sentry, ACTOR.sentryHeight, ACTOR.sentry, SENTRY_ARCADE[id]);
@@ -513,7 +518,11 @@ export async function warmTunnelEchoes(draw: () => Promise<void>, disposed: () =
     await draw();
   } finally {
     pools.forEach((key, i) => { POOL[key].n = counts[i]!; });
-    if (!disposed()) submit(pools);
+    if (!disposed()) {
+      submit(pools);
+      spark?.setVisible(false);
+      spark?.setPosition(0, -999, 0);
+    }
   }
 }
 

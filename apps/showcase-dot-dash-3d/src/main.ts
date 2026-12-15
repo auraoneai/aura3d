@@ -366,15 +366,18 @@ void loading.track(g.ready(), 1, "Starting").then(async () => {
   // runs and the loading screen hides (lessons-learned R2).
   loading.set(0.9, "Polishing the board");
   try {
+    // Initial placement can race the node registry. Compile against the mounted board.
+    syncVisuals(0);
     await warmBoardEffects(app, vfxPrefs, () => disposed, async () => {
       await warmTunnelEchoes(async () => {
         await warmPrograms(app, { environmentTimeoutMs: 20_000, textureTimeoutMs: 30_000, maxFrames: 24 });
         if (disposed) return;
         // A normal board uses the overhead key. A dash or interception adds
-        // a point light and a second pickup can overlap the first flash.
+        // a point light. Chained interceptions can overlap both a dash
+        // and a surge, which uses the three-to-four light shader bucket.
         try {
           await app.precompile?.(undefined, { anticipatedDirectLights: [
-            { directional: 1 }, { directional: 1, point: 1 }, { directional: 1, point: 2 }
+            { directional: 1 }, { directional: 1, point: 1 }, { directional: 1, point: 2 }, { directional: 1, point: 4 }
           ] });
         } catch { /* Generated light variants are optional on older renderers. */ }
       }, () => disposed);

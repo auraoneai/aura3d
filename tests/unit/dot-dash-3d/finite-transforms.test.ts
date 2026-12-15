@@ -44,7 +44,13 @@ describe("Dot Dash tunnel warmup", () => {
   it("draws each courier and sentry echo and restores the original counts after a draw failure", async () => {
     const counts = new Map<string, number>();
     const writes: number[] = [];
-    bindApp({ nodes: { require: (id: string) => ({
+    const spark = {
+      visible: false,
+      position: [0, -999, 0],
+      setPosition(...xyz: number[]) { this.position = xyz; },
+      setVisible(visible: boolean) { this.visible = visible; }
+    };
+    bindApp({ nodes: { get: (id: string) => id === "spark-burst-0" ? spark : undefined, require: (id: string) => ({
       setInstanceTransforms(matrix: Float32Array, count: number) {
         for (const v of matrix.subarray(0, count * 16)) expect(Number.isFinite(v)).toBe(true);
         counts.set(id, count);
@@ -56,9 +62,13 @@ describe("Dot Dash tunnel warmup", () => {
         expect(counts.get("pool-" + id)).toBe(1);
       }
       expect(counts.get("pool-eye")).toBe(16);
+      expect(spark.visible).toBe(true);
+      expect(spark.position).toEqual([0, 0.5, 0]);
       throw new Error("draw rejected");
     };
     await expect(warmTunnelEchoes(draw, () => false)).rejects.toThrow("draw rejected");
+    expect(spark.visible).toBe(false);
+    expect(spark.position).toEqual([0, -999, 0]);
     expect([...counts.values()]).toEqual(Array(7).fill(0));
     writes.length = 0;
     await warmTunnelEchoes(draw, () => true);

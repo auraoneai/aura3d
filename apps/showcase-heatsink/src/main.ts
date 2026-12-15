@@ -1134,8 +1134,10 @@ async function boot(): Promise<void> {
   draw(STEP);
   await warmPrograms(auraApp, { environmentTimeoutMs: 20_000, textureTimeoutMs: 30_000, maxFrames: 24 });
   warmRaceGraphics(auraApp, chase.pose.target,
-    [ringHandle, missileHandle, incomingHandle, mineHandle, plasmaBurstHandle, sparksBurstHandle],
-    [missileTrail, incomingTrail], sceneReducedMotion);
+    [ringHandle, missileHandle, incomingHandle, mineHandle, plasmaBurstHandle, sparksBurstHandle,
+      ...Object.values(droneHandles), ...sceneryHandles.map(({ handle }) => handle)],
+    [missileTrail, incomingTrail], sceneReducedMotion,
+    [writers.bolts, ...sceneryBatches.map(({ writer }) => writer)]);
   simClockMs = performance.now();
   loop.resetAccumulator();
   // Real-time `dt` advances `createImpactRig` hit-stop & camera trauma; `simClockMs` advances only by `impactState.simDt`.
