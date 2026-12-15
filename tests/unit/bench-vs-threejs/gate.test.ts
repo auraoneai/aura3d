@@ -4,6 +4,8 @@ import { createHash } from "node:crypto";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { publicPackageNames } from "../../../tools/release/release-inventory.mjs";
+import { verifiedProduction } from "../../../tools/bench-vs-threejs/production-evidence.mjs";
 import { productionTargets } from "../../../tools/bench-vs-threejs/production.mjs";
 import { THREE_TO_A3D_MAPPINGS } from "../../../packages/aura3d-cli/src/migrate-three/mappings";
 import { countCodemodRows, countUnresolvedAuditRows, evaluateGate, formatReport, gateExitCode, parseClaims } from "../../../tools/bench-vs-threejs/gate.mjs";
@@ -86,7 +88,7 @@ function productionFixture() {
   };
 }
 
-function writeProductionFixture(root: string) {
+function writeProductionFixture(root: string, mutatePlan?: (plan: any) => void) {
   const dir = join(root, CANDIDATE, "production");
   mkdirSync(dir, { recursive: true });
   const write = (record: unknown) => {
@@ -97,7 +99,23 @@ function writeProductionFixture(root: string) {
   };
   const data = JSON.parse(JSON.stringify(productionFixture()));
   data.lockfileSha256 = write({ fixture: "lock" });
-  data.tarballSetSha256 = write({ candidate: CANDIDATE, tarballs: [write("fixture-package")] });
+  const version = "6.1.0";
+  const packages = publicPackageNames(version).map((name: string) => ({
+    name, version, sha256: write(name),
+    integrity: "sha512-" + createHash("sha512").update(JSON.stringify(name)).digest("base64")
+  }));
+  const plan = {
+    schema: "aura3d-release-plan/1.0", version, packOnly: true, dryRun: false,
+    commit: CANDIDATE, lockfileSha256: data.lockfileSha256,
+    source: { commit: CANDIDATE, lockfileSha256: data.lockfileSha256 },
+    packageCount: packages.length, expectedPackageCount: packages.length, packages
+  };
+  // Compute the independently sorted digest, then store the plan in reverse order.
+  const tuples = packages.map((p: { name: string; version: string; sha256: string }) => [p.name, p.version, p.sha256]);
+  data.tarballSetSha256 = createHash("sha256").update(JSON.stringify(tuples)).digest("hex");
+  packages.reverse();
+  mutatePlan?.(plan);
+  data.candidatePlanSha256 = write(plan);
   const identity = { candidate: CANDIDATE, comparator: data.comparator, tarballSetSha256: data.tarballSetSha256, lockfileSha256: data.lockfileSha256 };
   data.sources = {};
   for (const key of ["forest", "allocation", "download"]) {
@@ -116,6 +134,39 @@ function writeProductionFixture(root: string) {
   }
   return { ...data, recordSha256: write(data) };
 }
+
+it("binds production evidence to the sorted archive set and the exact candidate plan", () => {
+  const root = mkdtempSync(join(tmpdir(), "production-archives-"));
+  try {
+    const valid = writeProductionFixture(root);
+    expect(verifiedProduction(CANDIDATE, valid, root)).not.toBeNull();
+    const dir = join(root, CANDIDATE, "production");
+    const mutations: Array<(plan: any) => void> = [
+      plan => { plan.commit = "b".repeat(40); },
+      plan => { plan.source.commit = "b".repeat(40); },
+      plan => { plan.source.lockfileSha256 = "c".repeat(64); },
+      plan => { plan.packOnly = false; },
+      plan => { plan.dryRun = true; },
+      plan => { plan.packages[0].version = "6.0.0"; },
+      plan => { plan.packages[0].integrity = plan.packages[1].integrity; },
+      plan => { plan.packages.push(plan.packages[0]); },
+      plan => { plan.packages.pop(); },
+      plan => {
+        // All bytes still exist and match their own hashes, but two package names moved.
+        const [a, b] = plan.packages;
+        [a.name, b.name] = [b.name, a.name];
+      }
+    ];
+    for (const mutate of mutations) {
+      expect(verifiedProduction(CANDIDATE, writeProductionFixture(root, mutate), root)).toBeNull();
+    }
+    const plan = JSON.parse(readFileSync(join(dir, valid.candidatePlanSha256), "utf8"));
+    writeFileSync(join(dir, plan.packages[0].sha256), "corrupted");
+    expect(verifiedProduction(CANDIDATE, valid, root)).toBeNull();
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
 
 it("keeps production constraints independent of benchmark claims", () => {
   const data = productionFixture();

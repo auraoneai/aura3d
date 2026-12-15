@@ -11,6 +11,7 @@ import { packedConsumerEnvironment } from "../package-clean-install/index";
 import { inspectInstalledRelease, loadValidatedReleasePlan } from "../release/exact-release-plan.mjs";
 import { redactText } from "../remote-acr/upload-artifacts.mjs";
 
+import { archiveSet } from "../bench-vs-threejs/archives.mjs";
 import { criticalPathProgress } from "./r187-accounting";
 import { base, profiles, solver, solverVersion, auraConsumer, geometry, environment, meshoptModule, type Profile } from "./r187-profiles";
 
@@ -210,8 +211,7 @@ export function checkR187Esbuild(root: string, planPath: string, retainCube = fa
         ...names.map(name => name + "/" + name + ".mjs")], cwd, env);
       return { names, ...result };
     });
-    const archives = plan.packages.map(({ name, version, sha256 }) => [name, version, sha256])
-      .sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0);
+    const archives = archiveSet(plan.packages);
     const pkg = JSON.parse(readFileSync(join(project, "node_modules", ENGINE, "package.json"), "utf8"));
     if (!pkg.exports?.["."] || pkg.sideEffects === undefined) throw new Error("Missing engine exports or side-effects metadata");
     const distribution = { exports: pkg.exports, sideEffects: pkg.sideEffects, tarballSetSha256: sha256(JSON.stringify(archives)) };

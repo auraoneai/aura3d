@@ -2,6 +2,8 @@ import { createHash } from "node:crypto";
 import { readFileSync, realpathSync } from "node:fs";
 import { resolve } from "node:path";
 import { isDeepStrictEqual } from "node:util";
+import { assertReleaseInventory } from "../release/release-inventory.mjs";
+import { archiveSet } from "./archives.mjs";
 
 // Content-addressed run records under <root>/<candidate>/production/<sha256>.
 // The numeric evaluator is pure. The release CLI must also verify the source
@@ -22,9 +24,20 @@ export function verifiedProduction(candidate, input, root) {
     const { recordSha256, ...record } = input;
     if (!isDeepStrictEqual(JSON.parse(bytes(recordSha256)), record)) return null;
     bytes(record.lockfileSha256);
-    const packages = JSON.parse(bytes(record.tarballSetSha256));
-    if (packages.candidate !== candidate || !Array.isArray(packages.tarballs) || !packages.tarballs.length) return null;
-    for (const hash of packages.tarballs) bytes(hash);
+    // Store a byte-exact copy of the pack-only plan under its own digest. The
+    // shared archive-set digest identifies tuples, not the plan's JSON bytes.
+    const plan = JSON.parse(bytes(record.candidatePlanSha256));
+    if (plan.schema !== "aura3d-release-plan/1.0" || plan.packOnly !== true || plan.dryRun !== false ||
+        plan.commit !== candidate || plan.source?.commit !== candidate ||
+        plan.lockfileSha256 !== record.lockfileSha256 || plan.source.lockfileSha256 !== record.lockfileSha256) return null;
+    const archives = archiveSet(plan.packages);
+    const expected = assertReleaseInventory(plan.version, archives.map(([name]) => name), plan.inventoryId);
+    if (plan.packageCount !== expected.length || plan.expectedPackageCount !== expected.length ||
+        createHash("sha256").update(JSON.stringify(archives)).digest("hex") !== record.tarballSetSha256) return null;
+    for (const pkg of plan.packages) {
+      if (pkg.version !== plan.version ||
+          "sha512-" + createHash("sha512").update(bytes(pkg.sha256)).digest("base64") !== pkg.integrity) return null;
+    }
     const identity = { candidate, comparator: record.comparator, tarballSetSha256: record.tarballSetSha256, lockfileSha256: record.lockfileSha256 };
     const read = (hash, key) => {
       const raw = JSON.parse(bytes(hash));
