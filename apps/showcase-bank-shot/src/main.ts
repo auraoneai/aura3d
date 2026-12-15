@@ -4,6 +4,7 @@
 // (physics + pure ShotRecord-fed 3-rack 8-ball rules) and src/audio-map.ts.
 import { game, installQaHooks, type AuraRuntimeNodeHandle } from "@aura3d/engine";
 // PRD-09: createGame owns mount/lifecycle, HUD theme, touch preset and cues.
+import { labAppOptions, readLabFlags } from "../../showcase-port-shared/lab-flags";
 import { installSafetyNet } from "@aura3d/debug";
 import { createAutoplayHarness, createGame, readAutoplayFlag } from "@aura3d/engine/game";
 import hdriUrl from "../assets/env/studio_small_08_1k.hdr?url";
@@ -189,7 +190,9 @@ const DIRECTION_AUDIO_EVENTS = new Set(["ball-impact", "cushion", "pocket", "cue
 const requestedAudioEvents = new Set<string>();
 const playedAudioEvents = new Set<string>();
 
+const { renderer } = labAppOptions(readLabFlags());
 const bankShotGame = createGame({
+  ...(renderer ? { renderer } : {}),
   id: "showcase-bank-shot",
   target: "#app",
   diagnostics: { overlay: false, performancePanel: false },

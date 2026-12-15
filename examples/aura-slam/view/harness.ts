@@ -1,3 +1,4 @@
+import { labAppOptions, readLabFlags } from "../../shared/lab-flags";
 import { createSceneRenderer } from "./renderer";
 import { STANDING_POSE } from "./standingPose";
 import { createAthletePose } from "./pose";
@@ -11,7 +12,9 @@ const canvas = document.getElementById("court") as HTMLCanvasElement;
 const params = new URLSearchParams(location.search);
 const bad: string[] = [];
 const hasBad = (v: unknown): boolean => (typeof v === "number" ? !Number.isFinite(v) : Array.isArray(v) ? v.some(hasBad) : false);
+const { renderer: labRenderer } = labAppOptions(readLabFlags());
 const renderer = createSceneRenderer({
+  ...(labRenderer ? { appOptions: { renderer: labRenderer } } : {}),
   wrapHandle: params.get("trace") === "1"
     ? (id, handle) => new Proxy(handle as object, { get: (target, key) => { const value = Reflect.get(target, key); return typeof value === "function" ? (...args: unknown[]) => { if (args.some(hasBad) && bad.length < 40) bad.push(`${id}.${String(key)}(${JSON.stringify(args)})`); const out = value.apply(target, args); return out === target ? handle : out; } : value; } }) as typeof handle
     : undefined, pose: params.get("pose") === "real" ? createAthletePose() : STANDING_POSE, safety: params.get("safety") === "1" });

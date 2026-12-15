@@ -1,3 +1,4 @@
+import { labAppOptions, readLabFlags } from "../../showcase-port-shared/lab-flags";
 import { createAnimationController, createFixedStepLoop, type AuraVec3 } from "@aura3d/engine";
 import { createGame } from "@aura3d/engine/game";
 import marketing from "../../../marketing/package.json";
@@ -25,7 +26,7 @@ Object.assign(window, { __auraShowcase: state, __a3dWowRuntime: state });
 
 async function openDeck() {
   const game = createGame({
-    id: "ember-courier", target: viewport, scene: buildStage, renderer: { backend: "webgl2" },
+    id: "ember-courier", target: viewport, scene: buildStage, renderer: labAppOptions(readLabFlags()).renderer ?? { backend: "webgl2" },
     pixelRatio: { max: 1.5 }, output: { toneMapping: "aces", exposure: 1.12, dither: true },
     // The deck is dry steel: frame-wide screen-space reflections would make it read wet at the chase camera's grazing
     // angle. (The 6.0 walkway puddles are gone: under the night grade they read as flat black holes in the plates, and

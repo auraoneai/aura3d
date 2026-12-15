@@ -4,6 +4,7 @@
 // (flight/patrol/drones/weapons/ghost) plus the extracted course data and
 // Rapier sensor layer; the scene, HUD, input, and evidence are new.
 import { game, installQaHooks, type AuraRuntimeNodeHandle } from "@aura3d/engine";
+import { labAppOptions, readLabFlags } from "../../showcase-port-shared/lab-flags";
 import { installSafetyNet } from "@aura3d/debug";
 // PRD-09: mounted via the shared runtime — createGame owns mount/lifecycle,
 // the sci-fi-telemetry HUD theme, the flight touch preset, and sfx cues.
@@ -134,7 +135,9 @@ Object.defineProperty(window, "__AURA3D_SHOWCASE_PATROL_WING__", {
   get: () => latestSnapshot
 });
 
+const { renderer } = labAppOptions(readLabFlags());
 const patrolGame = createGame({
+  ...(renderer ? { renderer } : {}),
   id: "showcase-patrol-wing",
   target: "#app",
   diagnostics: { overlay: false, performancePanel: false },

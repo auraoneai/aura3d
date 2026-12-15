@@ -15,7 +15,8 @@ const rosterSha256 = createHash("sha256").update(JSON.stringify(roster)).digest(
 const soak = process.env.R187_SOAK === "1";
 const cycles = soak ? 5 : 2;
 const intervalMs = soak ? 5_000 : 500;
-const samples = soak ? 12 : 4;
+// Sample long enough for transient particle batches to retire after a gameplay burst.
+const samples = soak ? 12 : 20;
 const physical = Boolean(process.env.R187_CELL);
 const requested = process.env.R187_BACKEND;
 const deployed = process.env.R187_ORIGIN;

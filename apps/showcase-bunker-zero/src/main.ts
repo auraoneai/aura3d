@@ -3091,7 +3091,9 @@ void waitForBunkerStartup({
   installQa();
   bootWarming = false;
   document.body.dataset.aura3dReady = "true";
-  window.__AURA3D_ROUTE_READY__ = { ready: true };
+  // Keep the engine's first-frame diagnostics, including the active backend.
+  const marker = window.__AURA3D_ROUTE_READY__;
+  window.__AURA3D_ROUTE_READY__ = { ...(marker && typeof marker === "object" ? marker : {}), ready: true };
   if (isDocumentHidden()) app.pause?.();
 }).catch((err: unknown) => {
   const el = document.getElementById("render-error") ?? document.createElement("div");

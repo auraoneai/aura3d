@@ -6,6 +6,11 @@ import { missingPackageEntryPoints, resolveRequest } from "../browser/example-de
 // installs 4.1.1. Every capture page whose module graph reached @loaders.gl then failed to load and timed out
 // waiting for readiness (pips-big-leap, ninja-runner-port). The server only logs missing mappings at startup.
 describe("example dev server package entry points", () => {
+  it("maps Cloud Runner’s animation import to the public entry", () => {
+    expect(missingPackageEntryPoints("/nonexistent-aura3d-root")).toContainEqual([
+      "@aura3d/engine/animation", "/packages/animation/src/index.ts"
+    ]);
+  });
   it("every mapped package entry point exists in the installed node_modules", () => {
     expect(missingPackageEntryPoints()).toEqual([]);
   });

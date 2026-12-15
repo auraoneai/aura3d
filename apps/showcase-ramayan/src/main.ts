@@ -2,6 +2,7 @@
  * Emberbow — Aura3D 5.7.2 bootstrap, input controller, fixed-step interpolated loop,
  * `?autoplay=1` 4-act harness, QA hooks, game beacon, and safety net.
  */
+import { labAppOptions, readLabFlags } from "../../showcase-port-shared/lab-flags";
 import "../../showcase-port-shared/quickbar.css";
 import {
   createAuraApp,
@@ -595,7 +596,9 @@ const initialBuilt = buildActScene(sim);
 worldMeta = initialBuilt.meta;
 mountedAct = sim.act;
 
+const { renderer } = labAppOptions(readLabFlags());
 app = createAuraApp(canvas, {
+  ...(renderer ? { renderer } : {}),
   scene: initialBuilt.scene,
   quality: "auto",
   resize: true,

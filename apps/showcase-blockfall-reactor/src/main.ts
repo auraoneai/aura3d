@@ -10,6 +10,7 @@
 // warning pylons pulse at overload.
 import "../../showcase-port-shared/hud-tokens.css";
 import "./reactor-hud.css";
+import { labAppOptions, readLabFlags } from "../../showcase-port-shared/lab-flags";
 import {
   game,
   installQaHooks,
@@ -185,7 +186,9 @@ const hudBindings = [
 let latestSnapshot: BlockfallReactorEvidence | undefined;
 setupOpeningBoard();
 
+const { renderer } = labAppOptions(readLabFlags());
 const blockfallGame = createGame({
+  ...(renderer ? { renderer } : {}),
   id: "blockfall-reactor",
   target: "#app",
   diagnostics: { overlay: false, performancePanel: false },

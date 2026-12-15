@@ -3,6 +3,7 @@
  * (the generated module extracted from tests/fixtures/aura-slam-original/adapter/main.ts) and once by the native port; both frames are
  * captured through the same app, camera and lights and compared pixel by pixel. Remote runs only.
  */
+import { labAppOptions, readLabFlags } from "../../../shared/lab-flags";
 import { camera, createAuraApp, effects, environments, game, lights, material, primitives, scene, type AuraApp } from "@aura3d/engine";
 import { createOriginalRig } from "../__generated__/originalRig.js";
 import { buildAthleteNodes, resolveAthleteRig, updateAthleteRig, type AthleteAppearance, type AthleteRigHandles } from "../athleteRig";
@@ -72,7 +73,7 @@ async function boot(): Promise<void> {
     resize: false,
     pixelRatio: 1,
     // Fixed tier on purpose: the parity harness must render the same on every runner. Object form, no RENDERER_QUALITY_STRING warning.
-    renderer: { quality: { tier: "high" } },
+    renderer: { quality: { tier: "high" }, ...labAppOptions(readLabFlags()).renderer },
     qualityRebuild: { flags: ["game", "-compiler", "-post", "-vfxFog"] }
   } as never);
   await app.ready();

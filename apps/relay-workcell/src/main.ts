@@ -1,3 +1,4 @@
+import { labAppOptions, readLabFlags } from "../../showcase-port-shared/lab-flags";
 import {createAuraApp} from '@aura3d/engine';
 import marketing from '../../../marketing/package.json';
 import {assets} from './aura-assets';
@@ -53,7 +54,7 @@ function fail(error:unknown) {
 }
 async function start(){
   let eye=cameraEye(canvas.clientWidth/Math.max(1,canvas.clientHeight));
-  const app=createAuraApp(canvas,{scene:buildWorkcell(eye),renderer:{backend:'webgl2'},pixelRatio:{max:1.65},
+  const app=createAuraApp(canvas,{scene:buildWorkcell(eye),renderer:labAppOptions(readLabFlags()).renderer??{backend:'webgl2'},pixelRatio:{max:1.65},
     output:{toneMapping:'aces',exposure:.94,dither:true},diagnostics:false});
   const resize=new ResizeObserver(()=>{
     eye=cameraEye(canvas.clientWidth/Math.max(1,canvas.clientHeight));

@@ -1,3 +1,4 @@
+import { labAppOptions, readLabFlags } from "../../showcase-port-shared/lab-flags";
 import { createAuraApp } from "@aura3d/engine";
 import marketing from "../../../marketing/package.json";
 import { assets } from "./aura-assets";
@@ -57,7 +58,7 @@ async function openStudio() {
   fitDistance();
   const app = createAuraApp(canvas, {
     scene: buildStudio(eye(camera.yaw, camera.pitch, camera.distance, camera.target)),
-    renderer: { backend: "webgl2" }, pixelRatio: { max: 1.75 },
+    renderer: labAppOptions(readLabFlags()).renderer ?? { backend: "webgl2" }, pixelRatio: { max: 1.75 },
     output: { toneMapping: "aces", exposure: 1.3, dither: true },
     diagnostics: false
   });
