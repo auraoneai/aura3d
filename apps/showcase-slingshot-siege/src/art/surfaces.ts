@@ -59,21 +59,34 @@ export function islandSurface(surface: IslandSurface, color: AuraColor, roughnes
 }
 
 /**
- * Decoding the normal and roughness maps does not upload a culled surface.
- * Draw the launch, flight and fort views behind the loading veil, including
- * when autoplay skips the intro. The game clock must stay at zero.
+ * Submit the whole shoreline and both ends of the first flight behind the
+ * loading veil. Autoplay skips the intro. Cut on each zero-delta frame so
+ * smoothing cannot leave the previous view in place during the upload.
  */
-export function warmIslandViews(app: Pick<AuraApp, "camera" | "step">, restoreCamera: () => void): void {
-  if (!app.camera) return;
-  const launch = introShot(INTRO_CUT_SECONDS);
-  const fort = introShot(0);
+export async function warmIslandViews(
+  app: Pick<AuraApp, "camera" | "stepAsync">,
+  restoreCamera: () => void,
+  signal: AbortSignal,
+  aspect: number
+): Promise<void> {
+  const camera = app.camera;
+  if (!camera || signal.aborted) return;
+  // The 20.2 m sand shelf extends past both the turf and the rock rim.
+  // Fit the entire island even on portrait screens before the close views.
+  const distance = 16 / Math.max(0.2, Math.min(1, aspect));
+  const overview = { pos: [1.5, distance, 7] as const, tgt: [1.5, 0, 0] as const, fov: 85 };
+  const flight = { pos: [-4.5, 4.5, 8.9] as const, tgt: [2, 1, 0] as const, fov: 50 };
   try {
-    for (const view of [launch, { pos: [-4.5, 4.5, 8.9] as [number, number, number], tgt: [2, 1, 0] as [number, number, number], fov: 50 }, fort]) {
-      app.camera.setPose({ position: view.pos, target: view.tgt, fov: view.fov });
-      app.step(0);
+    for (const view of [overview, introShot(INTRO_CUT_SECONDS), flight, introShot(0)]) {
+      camera.setPose({ position: [...view.pos], target: [...view.tgt], fov: view.fov }, { cut: true });
+      await app.stepAsync(0);
+      if (signal.aborted) return;
     }
   } finally {
-    restoreCamera();
+    if (!signal.aborted) {
+      restoreCamera();
+      camera.cut();
+    }
   }
-  app.step(0);
+  await app.stepAsync(0);
 }

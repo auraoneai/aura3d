@@ -50,19 +50,45 @@ describe("slingshot-siege island surfaces (SS47-M2)", () => {
 });
 
 describe("island map warmup", () => {
-  it("draws the launch, flight and fort views at zero delta, then draws the opening view", () => {
-    const frames: number[] = [];
-    let x = 0;
-    const camera = { setPose: ({ position }: { position: number[] }) => { x = position[0]!; } };
-    const step = (dt?: number) => { expect(dt).toBe(0); frames.push(x); };
-    warmIslandViews({ camera, step } as unknown as Parameters<typeof warmIslandViews>[0], () => { x = 0; });
-    expect(frames).toEqual([-10.8, -4.5, 2.2, 0]);
+  const fixture = (draw: () => Promise<void>) => {
+    const route = new AbortController();
+    const frames: number[][] = [];
+    let eye: number[] = [];
+    let restored = false;
+    const camera = {
+      setPose({ position }: { position: number[] }, options: { cut: boolean }) {
+        expect(options.cut).toBe(true);
+        eye = position;
+      },
+      cut() { expect(restored).toBe(true); }
+    };
+    const stepAsync = async (dt: number) => {
+      expect(dt).toBe(0);
+      await draw();
+      frames.push(eye);
+    };
+    const app = { camera, stepAsync } as unknown as Parameters<typeof warmIslandViews>[0];
+    const restore = () => { restored = true; eye = [0, 0, 0]; };
+    return { frames, route, restored: () => restored, run: (aspect = 1) => warmIslandViews(app, restore, route.signal, aspect) };
+  };
+
+  it.each([16 / 9, 0.45])("awaits each island view and restores the opening pose at aspect %f", async (aspect) => {
+    const test = fixture(async () => {});
+    await test.run(aspect);
+    expect(test.frames.map(([x]) => x)).toEqual([1.5, -10.8, -4.5, 2.2, 0]);
+    expect(test.frames[0]![1]! * Math.tan(85 * Math.PI / 360) * aspect).toBeGreaterThan(10.1);
   });
 
-  it("restores the real camera and propagates a failed draw", () => {
-    let restored = false;
-    const app = { camera: { setPose() {} }, step() { throw new Error("draw failed"); } };
-    expect(() => warmIslandViews(app as unknown as Parameters<typeof warmIslandViews>[0], () => { restored = true; })).toThrow("draw failed");
-    expect(restored).toBe(true);
+  it("stops without touching the disposed camera when the route closes during a draw", async () => {
+    const test = fixture(async () => { test.route.abort(); });
+    await test.run();
+    expect(test.frames).toHaveLength(1);
+    expect(test.restored()).toBe(false);
+  });
+
+  it("restores the real camera and propagates a failed draw", async () => {
+    const test = fixture(async () => { throw new Error("draw failed"); });
+    await expect(test.run()).rejects.toThrow("draw failed");
+    expect(test.restored()).toBe(true);
   });
 });

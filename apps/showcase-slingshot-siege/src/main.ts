@@ -1981,7 +1981,11 @@ const bootTimeline: { entry: number; rendererReady: number | null; warmDone: num
     bootTimeline.rendererReady = Math.round(performance.now());
     warmResult = await warmPrograms(app, { environmentTimeoutMs: 20_000, textureTimeoutMs: 30_000, maxFrames: 24 });
     if (routeLifetime.signal.aborted) return;
-    if (SURFACES && !ORIGINAL_LOOK) warmIslandViews(app, () => updateCamera(0, 0));
+    if (SURFACES && !ORIGINAL_LOOK) {
+      const aspect = (stageEl.clientWidth || 1) / (stageEl.clientHeight || 1);
+      await warmIslandViews(app, () => updateCamera(0, 0), routeLifetime.signal, aspect);
+      if (routeLifetime.signal.aborted) return;
+    }
     bootTimeline.warmDone = Math.round(performance.now());
   });
   void warmed.then(() => {
