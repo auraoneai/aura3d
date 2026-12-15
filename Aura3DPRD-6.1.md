@@ -4,6 +4,61 @@
 
 **Blueprint Discipline** — Treat this PRD as read-only during implementation. Keep WP00–WP24 fixed. Record results in candidate artifacts and code tests, without editing the task list. Count each original requirement once, even when several tests cover it.
 
+## Implementation handoff · 2026-12-15 07:19 UTC
+
+**Resume on [implementation/aura3d-6.1](https://github.com/auraoneai/aura3d/tree/implementation/aura3d-6.1).** The last implementation commit is [2d03cd79d](https://github.com/auraoneai/aura3d/commit/2d03cd79d2dfe6c68413c1e690cd816959ed2597). It contains the 6.0 release source [03e92b5d8](https://github.com/auraoneai/aura3d/commit/03e92b5d80d2f86c332fa438d9faece2f8ff82d0). The copy of this handoff on main changes documentation only. The implementation still uses 6.0.0 package versions. **6.1 remains unreleased.** No final candidate has passed Phase A or Phase B.
+
+The last planning estimate was **about 44%**. It averaged ten equally weighted judgments and measurements from different development commits. It is unsuitable for release decisions or an ETA. **Zero of six Phase B sections are fully accepted.** The last scored run passed five of 16 production targets. Sections 1–8 below retain the original scope, owners, commands and thresholds. The baseline figures there describe the earlier audit.
+
+### Resume without losing work
+
+The integration checkout on the original machine is `/private/tmp/aura61/join`, detached at the implementation line. The normal checkout belongs to the concurrent 6.0 work. All agent source edits were committed and pushed. Local dependency links in the integration checkout are untracked. For a fresh checkout, run from the repository root and choose an unused worktree path.
+
+```sh
+git fetch origin main implementation/aura3d-6.1
+git worktree add --detach ../aura3d-61-resume origin/implementation/aura3d-6.1
+cd ../aura3d-61-resume
+git merge-base --is-ancestor 2d03cd79d2dfe6c68413c1e690cd816959ed2597 HEAD
+git status --short
+git log --oneline 03e92b5d8..HEAD -20
+```
+
+Commit to the implementation line and push with `git push origin HEAD:refs/heads/implementation/aura3d-6.1` after checking the remote tip. Preserve concurrent commits. Run builds, browser tests and heavy suites remotely per AGENTS.md. Use the current published registry versions and current main for release decisions. Do not assume the 6.0 source commit proves publication.
+
+### First actions and evidence to collect
+
+On the original machine the following paths are relative to `/private/tmp/aura61`. They are temporary, outside Git and may disappear. Collect completed outputs before rerunning. If absent, reproduce from repository tools. These jobs were in progress at handoff and use **different source commits**. No later edit is covered automatically.
+
+| Priority | Job and location | Next action |
+|---|---|---|
+| 1 | API comparison from 6.0 to `b1bf5e638` in `compare-b1bf5e638.uaWs0j/comparison.json`. Follow-up at `2806f4cf0` in `compare-2806f4cf0.Hfb1y8/`, `compare96.log` | All 214 runtime conditions across 25 packages passed in the first run. 1,711 declaration changes were flagged, many through shared dependencies. Inspect the follow-up after duplicate syntax-node accounting changed. Compare DrawCommand, FrameContributorContext, Mat4, clipping, TextureBinding and changed return unions. Rebuild both trees and run tools/public-surface-diff on the latest archives as a minor release. Retain negative tests and fix real caller breaks. The later callback fixes need a fresh comparison. |
+| 2 | ACR build `cha4h` at `b1bf5e638`, `verify410.log`, `verify410/tests/reports/native-5/native-5-source-20261215T070327Z/` | Inspect every stage JSON and command exit code, skips and stderr. This development run used major mode against the older registry baseline. It cannot certify 6.1 minor compatibility. Recheck loader ownership, published unions, catalog hashes, physics exports, Roadster driver, docs and typecheck after subsequent fixes. Verify generatedApiReference size and digest against artifacts/reports/public-api.md before regenerating docs/api/public-api.md for the final version. |
+| 3 | GPU jobs `gpu52` at `d5b62861d` and `gpu53` at `173d579e8` on WebGPU, `gpu54` at `bda1d8c3d` on WebGL2 | Read each sha, probe.sh, launch.log and results.tar.gz. Inspect route-lifecycle.json, screenshots, errors, disposal and growth counters. Check automatic teardown via vmcheck and diskcheck plus cloud readback for temporary T4 instances aura61-gpu-t4-52 through -54 in us-central1-b. Job 55 failed during local archive preparation before provisioning. Use the repository browser runner for the pending camera/texture specs. |
+| 4 | Software group L benchmark at `fd08eaa8d`, `bench-fd08eaa8d.afUA7y/` and `bench93.log` | After results.json and P1-P6.json exist, run `bash ../scoreBench81 ../bench-fd08eaa8d.afUA7y` from join if the helper survives. Otherwise use the §7 gate. Remeasure the later projection and diagnostics optimizations. |
+| 5 | Earlier receipts in `receipts/eb827*/gap-commit-check.csv`, `receipts/173d*/estimate.json`, `migration90.log`, `bench-9d22793c1.stskBt/gate-source-and-software.json` | Preserve useful raw evidence indexed by SHA. The original screenshot gallery is in Downloads/Aura3D-6.1-WebGPU on the original Mac. Some captures show failing runs. Do not substitute these for final visual acceptance. |
+
+### What changed and what remains by work package
+
+The branch integrates 6.0, fixes shadow shader compilation and type errors, restores loader ownership and 6.0 outline/cascade callers, adds migration alternatives, and changes game loading, disposal and texture accounting. Focused checks on individual revisions included 159 rendering, 93 API checker, 78 simulated XR, 30 physics entry-point and 270 migration tests. The engine README and skills checks passed at an intermediate revision. These results establish specific behaviors only. For every row below, retain the detailed acceptance probes and negative cases in §§4–7.
+
+| Work | Remaining implementation and verification |
+|---|---|
+| WP00–01 | Reconcile all 798 identities and every child with the frozen review, working matrix and implemented code. Of 751 applicable rows, 220 were inherited and 531 needed work. Preserve the 47 boundaries. An earlier commit scan found code and test paths on 500 of 531 links. It missed browser-only tests. Recheck R187-042, 069, 327, 444–478 and 633 against the actual probes, then verify every applicable row with installed artifacts. |
+| WP02–04 | Check direct, offscreen, worker, async, multiview and teardown paths, resource counts, culling and static/moving/skinned crowd scaling. Rebuild minimal consumer scenes. Profile frame CPU, readback, startup transfers and forest costs without changing the workload. |
+| WP05–09 and WP20 | Verify material channel provenance, imported textures, exposure, HDRI, light/shadow behavior, formats and asset round-trips. Exercise mixed-material SSR roughness and temporal boundaries on both backends. Verify PMREM cache/disposal, volume slices, uploads and readback. Run both variants of parity-pmrem-environment and parity-render-target-formats browser specs. |
+| WP10–12 | Verify each node and compute family through compilation and rendered outputs, mesh editing and geometry transforms, deformation, interpolation, retargeting and IK. Check installed consumers and negative cases across both shader backends. |
+| WP13–16 | Run parity-array-camera and parity-stereo-camera specs with and without the -webgpu suffix, including all 120 frames. Verify controls, picking, math, helpers, audio scheduling and recovery. Run native headset, stereo presentation, controller/hand, haptic and device-loss checks on supported hardware. Simulated sessions leave XR open. |
+| WP17 | M1 now counts 149 exact, 96 approximate, 14 none and zero pending. Preserve the existing 100 distinct ports, diagnostics, backups and idempotence. Verify the newly added offline model and compute alternatives with installed packages, real conversions and GPU arithmetic. Close C1 for migration and native XR, and recheck React lifecycle/hydration and TSL/compute. Keep the capability audit accurate. |
+| WP18 | Rebuild every current game, example and app against the same packed SDK. Reconcile the pinned roster and additions. Complete F1–F8 on both backends and all eight required device groups. Recent fixes need reruns for FC, Hoops, Links, Iron Crown, Silt and Signal, Tidebound, Teleoperator, Strange Orbit, Heatsink, Dot Dash, Cross Hop, Roadster and Slingshot Siege. Recheck Bunker Zero readiness, audio/network errors, warmup, motion, interactions, monotonic growth and host disposal. A T4 run covers only its tested environment. |
+| WP21–24 | Finish matched water, atmosphere, vegetation, character, cloth, skin, eye, hair and style-profile scenes. Freeze independent references and score B01–B10 masks, local fidelity, temporal motion, interactions, costs and negative controls. Retain raw images, arrays and explanations. Run visual validation and coverage against the complete ledger. |
+| WP19 and release | Run §7 on one immutable candidate for all 25 packages. Refresh root and engine README, generated API, examples, recipes, skills, llms files, catalog digests, showcase pages and deployment docs for the actual version. Verify clean installs, imports, package contents, provenance, rollback and release notes. After qualification, publish and verify registry installs, deploy the games and docs to Cloudflare Pages, and check live routes separately. Keep 6.0 shipping independent. |
+
+### Outstanding acceptance measurements
+
+- **Production** — The last scored development run at `9d22793c1` passed P4, P5, D1, D2 and M1. P1 measured 7.9 ms against 5, P2 1.9 ms against 0.5, P3 730.9 ms against 500, and P6 272 s at 3.08× against 3×. Recheck separate mount timing and first-frame allocations. Obtain P7, Q1, Q2, D3 and E1 evidence, resolve C1 and complete T1 beyond the three measured scenes. T1 reported 43 of 122 rows favoring Three.js against a maximum of 30. Revalidate all 16 together.
+- **Ambition** — W5 has partial source measurements. Finish W1–W4 timing, CPU, transfer and startup, W5 transitive source counts, W6–W8 authoring, integrated features and robustness, and W9–W12 preference, fidelity, repair and cross-device quality. Report every outcome under §7 with sample counts, raw data and limitations.
+- **Finish** — Keep the four Phase A and six Phase B checks below open until individually supported. Preserve section 8 recovery rules. Archive the final gate, coverage, hardware, game, visual and release results under the same candidate identity. Report unsupported hardware and unmeasured outcomes explicitly.
+
 ## 1. Product outcome and decisions
 
 A developer installing Aura3D should be able to port a supported r187 scene, retain its authored appearance and interactions, diagnose unsupported behavior and ship within measured hardware and download budgets. An agent should be able to build, inspect and repair the same scene using published APIs alone.
