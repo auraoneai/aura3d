@@ -2825,11 +2825,11 @@
         },
         {
           "path": "apps/showcase-pips-big-leap/src/game/diorama.ts",
-          "sha256": "6f8347215f0cbd2f88701e1d0d23143986e360d0cd6f7793b831804a09475a85"
+          "sha256": "e9131d557790c74015b6eca51f66ae0b5e9b78a81b3913ad82c1a2c346673b95"
         },
         {
           "path": "apps/showcase-pips-big-leap/src/game/presentation.ts",
-          "sha256": "0f78310d8cb4892bc1c56a1cd193dd197bf7ab33c503abd26452ce1473b263cb"
+          "sha256": "b3e5d56a4f55d8da7c10f9ccf7fb3c398ff193dd84ff11656c78c5a6403e99e5"
         },
         {
           "path": "packages/engine/src/agent-api/sceneMath.ts",
@@ -3003,7 +3003,7 @@
         },
         {
           "path": "apps/showcase-dot-dash-3d/src/game/look.ts",
-          "sha256": "d3a256852d1c80552ae0cdc622cff01a5f98aff5e5dacd8ef83e4069980ce279"
+          "sha256": "7246fefe8814f81a03bf089252fc4addeab613dea0d2720c4c57e45a47bcb69d"
         },
         {
           "path": "apps/showcase-dot-dash-3d/src/game/mazes.ts",
@@ -3089,7 +3089,7 @@
       },
       "source": {
         "path": "apps/showcase-bunker-zero/src/main.ts",
-        "sha256": "d31429bab9a04776a79930d628c603688e5304d63b2fdef982548413baeaf750"
+        "sha256": "0eac7569dbb51cbaaee7036f87a9aaf2e16c26b265a51e2d06345e706dced4d9"
       },
       "sourceDependencies": [
         {
@@ -3098,7 +3098,7 @@
         },
         {
           "path": "apps/showcase-bunker-zero/src/art/look.ts",
-          "sha256": "af4a303a80bd7e29f2f567c1375324c7e5cb912da35b6fefd1324442f0d543bb"
+          "sha256": "796a240fbbbb0861040f70f78fb931d4351d10a8828b8293a649db74ec60be2a"
         },
         {
           "path": "apps/showcase-bunker-zero/src/art/motion.ts",
@@ -3189,7 +3189,7 @@
       },
       "source": {
         "path": "apps/showcase-aura-links-3d/src/main.ts",
-        "sha256": "aeadd0c1ae44f3c0bfe70411c408b417ec5f2c2a4b830ee47c17b6ff1007ddae"
+        "sha256": "fb3439456a52908daf10ad519d9dd96ea733fda1104cb54fd9513b9ebba45ea0"
       },
       "sourceDependencies": [
         {
@@ -3618,7 +3618,7 @@
         },
         {
           "path": "apps/showcase-teleoperator/src/scene.ts",
-          "sha256": "55cf3d14619f091fd2685b50f8a61f267d7acdf782b91523be28f966862e6cee"
+          "sha256": "8af3d6a596006fe2a00ac98c0e3842178e465f99c77865d2f45259a07bb6578b"
         },
         {
           "path": "apps/showcase-teleoperator/src/sim.ts",
@@ -4084,7 +4084,7 @@
         },
         {
           "path": "examples/last-train-port/world.ts",
-          "sha256": "78cab57be36feeece6dcc8bd5d68cb14b2ad229495477401586cb5fab14996a7"
+          "sha256": "076a0178edcb7c75fdc84d2910bba7ec943f9e4a1f9fcabe776e505dd090eb47"
         },
         {
           "path": "examples/last-train-port/sim.ts",
@@ -4184,7 +4184,7 @@
         },
         {
           "path": "examples/last-train-port/world.ts",
-          "sha256": "78cab57be36feeece6dcc8bd5d68cb14b2ad229495477401586cb5fab14996a7"
+          "sha256": "076a0178edcb7c75fdc84d2910bba7ec943f9e4a1f9fcabe776e505dd090eb47"
         },
         {
           "path": "examples/last-train-port/sim.ts",
@@ -4505,7 +4505,7 @@
       "sourceDependencies": [
         {
           "path": "examples/ninja-runner-port/world.ts",
-          "sha256": "f552641ccb6f3aa94efb845d56a3fa0c010aad11b3dbb07a7289373627b4af72"
+          "sha256": "98269ba18264463beeec4a84dcf49c7a3d989298b28f4351dcde722a42a94f01"
         },
         {
           "path": "examples/ninja-runner-port/scenery.ts",
@@ -4633,7 +4633,7 @@
         },
         {
           "path": "examples/ninja-runner-port/world.ts",
-          "sha256": "f552641ccb6f3aa94efb845d56a3fa0c010aad11b3dbb07a7289373627b4af72"
+          "sha256": "98269ba18264463beeec4a84dcf49c7a3d989298b28f4351dcde722a42a94f01"
         },
         {
           "path": "examples/ninja-runner-port/scenery.ts",
@@ -5284,11 +5284,11 @@
         },
         {
           "path": "examples/splat-rush-port/world.ts",
-          "sha256": "20b0c584c7b1288bb1c519f8a8eee6402b53bd90c7b0f8527432023dbb3960cc"
+          "sha256": "2a071fb751348e3cfb64b2c0a70a1f433ea423d4429b79596a6aa47a936033d1"
         },
         {
           "path": "examples/splat-rush-port/look.ts",
-          "sha256": "78e9510bc785a41d71c1143e5f836c1331e9a37fc870b52fd61f47bf8a0b4921"
+          "sha256": "437073f9ea82909db72f42072e150a5abe376a415d91621df69a21b894c5565d"
         },
         {
           "path": "examples/splat-rush-port/shaders.ts",
@@ -5379,11 +5379,11 @@
         },
         {
           "path": "examples/splat-rush-port/world.ts",
-          "sha256": "20b0c584c7b1288bb1c519f8a8eee6402b53bd90c7b0f8527432023dbb3960cc"
+          "sha256": "2a071fb751348e3cfb64b2c0a70a1f433ea423d4429b79596a6aa47a936033d1"
         },
         {
           "path": "examples/splat-rush-port/look.ts",
-          "sha256": "78e9510bc785a41d71c1143e5f836c1331e9a37fc870b52fd61f47bf8a0b4921"
+          "sha256": "437073f9ea82909db72f42072e150a5abe376a415d91621df69a21b894c5565d"
         },
         {
           "path": "examples/splat-rush-port/shaders.ts",
@@ -6584,7 +6584,7 @@
       },
       "source": {
         "path": "apps/showcase-shape-shift-sprint/src/main.ts",
-        "sha256": "5782b3549fcc2095bacc407d29a9765f729a5a726369a1f617b15b8d9d214451"
+        "sha256": "9f2ff245bb645f07461906f87ea6d1e8f223d9ca4c7f023faf31393cda22a4cc"
       },
       "sourceDependencies": [
         {
@@ -6593,7 +6593,7 @@
         },
         {
           "path": "apps/showcase-shape-shift-sprint/src/world.ts",
-          "sha256": "459bf12446e9fa0ad002adca23ee40a5c3d0d4c2b8895abedd3454773a5d2b8f"
+          "sha256": "a8b7a36f766fc1ab684e36f7634750f4d528b4f6f0cc4982e8a400049893482a"
         },
         {
           "path": "apps/showcase-shape-shift-sprint/src/look.ts",
@@ -6750,7 +6750,7 @@
       },
       "source": {
         "path": "apps/showcase-splat-turf/src/main.ts",
-        "sha256": "f4637b272147265a172e39f897019492cb05f99e26ebebf2d68af1a44faf3bc6"
+        "sha256": "205f82bc53e2d4e6ef4dd485600067f30d5fc525b7689be722cfdacce85f33bf"
       },
       "sourceDependencies": [
         {
@@ -6759,11 +6759,11 @@
         },
         {
           "path": "apps/showcase-splat-turf/src/world.ts",
-          "sha256": "12ee3fe24c939bd6ac544da05f7640357ce1d90ff1b2040e7a21b8c52c6fa5be"
+          "sha256": "56bf3bfab34929ae2022d18d83e6418ed7f64b697023a343e8fb32bae3796729"
         },
         {
           "path": "apps/showcase-splat-turf/src/look.ts",
-          "sha256": "49d32377cb772c8346b7e3851c040c0eb2eff11cb56fe0396bfc04dfc7838e9e"
+          "sha256": "f737926e41db6048171a7e5411351d9dea498fac0a2f87942f2028c2abbdf212"
         },
         {
           "path": "apps/showcase-splat-turf/src/presentation.ts",
@@ -7022,7 +7022,7 @@
       "sourceDependencies": [
         {
           "path": "apps/showcase-ramayan/src/world.ts",
-          "sha256": "6c9441b4a6e27d40e638a86fa8188b55bed45b3dfa8631abc0478acebdc8a02d"
+          "sha256": "5b707a0a3c97afcbd9c2513a3793a9153f3797e5eb1bd2303248501eec7d9bd3"
         },
         {
           "path": "apps/showcase-ramayan/src/presentation.ts",
