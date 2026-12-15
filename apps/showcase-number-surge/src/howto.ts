@@ -21,7 +21,7 @@ export interface HowtoController {
 
 const FOCUSABLE = 'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])';
 
-export function createHowto(root: HTMLElement, closeButton: HTMLButtonElement, store: HowtoStore): HowtoController {
+export function createHowto(root: HTMLElement, closeButton: HTMLButtonElement, store: HowtoStore, signal: AbortSignal): HowtoController {
   let open = false;
   let seen = store.get(HOWTO_SEEN_KEY) === "1";
   let returnFocus: HTMLElement | null = null;
@@ -48,7 +48,7 @@ export function createHowto(root: HTMLElement, closeButton: HTMLButtonElement, s
   closeButton.addEventListener("click", (e) => {
     e.stopPropagation();
     close();
-  });
+  }, { signal });
 
   // Capture phase so the game's own key handler never sees keys meant for the panel.
   addEventListener(
@@ -82,7 +82,7 @@ export function createHowto(root: HTMLElement, closeButton: HTMLButtonElement, s
       // Steering, pause and start keys do nothing while the panel is up.
       e.stopImmediatePropagation();
     },
-    true
+    { capture: true, signal }
   );
   addEventListener(
     "keyup",
@@ -95,7 +95,7 @@ export function createHowto(root: HTMLElement, closeButton: HTMLButtonElement, s
         e.stopImmediatePropagation();
       }
     },
-    true
+    { capture: true, signal }
   );
 
   return {

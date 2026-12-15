@@ -61,6 +61,29 @@ test.describe("number-surge", () => {
     await server.close();
   });
 
+  test("host disposal stops Number Surge and visibility changes cannot restart the loop", async ({ page }) => {
+    const errors: string[] = [];
+    page.on("pageerror", error => errors.push(error.message));
+    await page.goto(`${server.origin}${ROUTE}?autoplay=1&backend=${process.env.R187_BACKEND ?? "webgl2"}`, { waitUntil: "domcontentloaded" });
+    await page.waitForFunction(() => (window as unknown as Win).__AURA_NUMBER_SURGE__?.ready(), undefined, { timeout: 240_000 });
+    const result = await page.evaluate(async () => {
+      const host = window as unknown as Win & {
+        __AURA3D_LIVE_APPS__: { all(): { pause(): void; disposeAsync(): Promise<void> }[] };
+      };
+      const hooks = host.__AURA_NUMBER_SURGE__;
+      const [app] = host.__AURA3D_LIVE_APPS__.all();
+      if (!app || !hooks.nodeCount()) throw new Error("Expected the mounted Number Surge world");
+      app.pause();
+      await app.disposeAsync();
+      document.dispatchEvent(new Event("visibilitychange"));
+      document.getElementById("toggle-motion")?.dispatchEvent(new Event("change"));
+      await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+      return { ready: hooks.ready(), nodes: hooks.nodeCount(), registered: host.__AURA_NUMBER_SURGE__ === hooks };
+    });
+    expect(result).toEqual({ ready: false, nodes: 0, registered: false });
+    expect(errors).toEqual([]);
+  });
+
   test("boots on WebGL2, grows the ball across arithmetic gates, smashes or bursts on boss walls, and replays deterministically", async ({ page }) => {
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));
