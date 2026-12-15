@@ -75,9 +75,17 @@ export function segmentHood(source) {
   return bytes.buffer;
 }
 
-export function carMasks(frame, segmented = false) {
+export function carMasks(frame, segmented = false, mobilePass) {
   const objectIds = new Map([["coupe", 0], ["floor", 0]]);
   if (frame.mobile) {
+    if (mobilePass === "lit" || mobilePass === "unshadowed") {
+      // Raw IDs identify the floor receiver and the selectable trim in its
+      // original and selected finishes. Only the paired capture can isolate
+      // the shadow footprint or the DOM, see B10/composite.mjs.
+      objectIds.set("floor", 3);
+      objectIds.set("coupe#material:" + slots[2], 4);
+      return { objectIds, unsupportedMasks: [] };
+    }
     if (frame.selectedId === slots[2]) objectIds.set("coupe#material:" + slots[2], 4);
     return { objectIds, unsupportedMasks: ["safe-area-edges", "labels", "contact"] };
   }
@@ -156,8 +164,13 @@ export async function loadCar(options, sample, arm) {
   const required = segmented ? [...slots, hoodSlot] : slots;
   const stamped = frame => ({ ...frame, sha256, ...(segmented ? { visualSha256 } : {}) });
   const { aura: A, three: T } = options;
-  let masks = carMasks(first, segmented);
+  const mobilePass = options.mobilePass;
+  if (mobilePass !== undefined && (!first.mobile || !options.captureMasks ||
+      !["lit", "unshadowed"].includes(mobilePass))) throw new Error("invalid mobile capture pass");
+  const receiveShadow = mobilePass !== "unshadowed";
+  let masks = carMasks(first, segmented, mobilePass);
   const context = ctx => ({ ...ctx, unsupportedMasks: masks.unsupportedMasks,
+    ...(mobilePass ? { mobilePass } : {}),
     ...(first.mobile && options.measureDom ? { dom: options.measureDom() } : {}) });
   let previous = "";
   const changed = frame => {
@@ -177,7 +190,7 @@ export async function loadCar(options, sample, arm) {
       const model = A.defineModelAssets({ coupe: { url: visualUrl ?? url, sha256: visualSha256 ?? sha256 } }, { license: coupe.license }).refs.coupe;
       world.add(A.model(model, { name: "coupe", scale: fixture.scale, castShadow: true, receiveShadow: true,
         materialOverrides: edits(first, segmented) }).runtime({ id: "coupe" }));
-      const floor = A.primitives.plane({ name: "floor", size: [30, 1, 30], receiveShadow: true,
+      const floor = A.primitives.plane({ name: "floor", size: [30, 1, 30], receiveShadow,
         material: A.material.pbr({ color: "#777777", roughness: 0.8, metallic: 0 }) });
       world.add(options.requestTargets || options.captureMasks ? floor.runtime({ id: "floor" }) : floor);
       if (first.mobile) world.add(A.lights.directional({ position: [3, 6, 2], intensity: 1.1,
@@ -189,7 +202,7 @@ export async function loadCar(options, sample, arm) {
         car.setRotation(0, frame.yaw, 0);
         if (changed(frame)) {
           car.materials.setMaterialOverrides(edits(frame, segmented));
-          masks = carMasks(frame, segmented);
+          masks = carMasks(frame, segmented, mobilePass);
         }
         if (frame.panels.length) app.nodes.get("key").setPosition(...frame.panels[0].position);
         const submitted = stamped(frame);
@@ -216,8 +229,8 @@ export async function loadCar(options, sample, arm) {
     if (required.some(name => !materials.has(name))) throw new Error("missing comparator material slot");
     const trim = materials.get(slots[2]).color.clone();
     const floor = new T.Mesh(new T.PlaneGeometry(30, 30), new T.MeshStandardMaterial({ color: "#777777", roughness: 0.8 }));
-    floor.material.userData.maskId = 0;
-    floor.receiveShadow = true;
+    floor.material.userData.maskId = masks.objectIds.get("floor");
+    floor.receiveShadow = receiveShadow;
     floor.rotation.x = -Math.PI / 2;
     ctx.scene.add(floor);
     if (first.mobile) {
@@ -235,7 +248,7 @@ export async function loadCar(options, sample, arm) {
       ctx.pose(frame);
       car.rotation.y = frame.yaw;
       if (changed(frame)) {
-        masks = carMasks(frame, segmented);
+        masks = carMasks(frame, segmented, mobilePass);
         bindMasks();
         materials.get(slots[2]).color.copy(trim);
         for (const edit of edits(frame, segmented)) {

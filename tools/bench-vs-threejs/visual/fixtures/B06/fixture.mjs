@@ -8,7 +8,7 @@ const angler = {
 };
 const bust = {
   key: "bust", path: "generated/B06/calibration.glb", generate: bustBytes,
-  sha256: "bce3c3df4d6525b65b75424bac45259861a924b6ea71972617ad5381e11bef29",
+  sha256: "d79e342914efdd8086095ea094708528275d85db4b1e8c2749a39cdb5d7ec516",
   license: "CC0-1.0 original calibration geometry", transform: "Y-up, meters", animations: ["Calibrate"]
 };
 
@@ -32,10 +32,15 @@ export function sampleFrame(index,options={}) {
 }
 
 export function buildScene(options={}) {
+  const shadowPass = options.b06ShadowPass;
+  if (shadowPass !== undefined && (options.captureMasks !== true || !["lit", "no-casters"].includes(shadowPass))) {
+    throw new Error("B06 paired shadow capture requires an explicit visual replay");
+  }
   const actors=[
     { key:"angler",scale:0.36,position:[-0.29,0,0],clip:"Walk" },
     { key:"bust",scale:1,position:[0.25,0,0],clip:"Calibrate" }
   ];
+  for (const actor of actors) actor.castShadow = shadowPass !== "no-casters";
   const floor=box("floor","#4a4740",[0,-0.025,0],[4,0.05,4]);
   // Velocity target traverses 20 display pixels per frame at camera depth 1.4 m.
   const target=batch("shutter",1,"#fffdf9",{unlit:true,shadow:false});
@@ -43,8 +48,9 @@ export function buildScene(options={}) {
     const state=sampleFrame(index,options);
     actors[0].position=state.position; actors[0].clip=state.clip;
     const unit=2*1.4*Math.tan(16*Math.PI/180)/state.height;
+    const yaw = Math.atan2(state.camera.position[0], state.camera.position[2]);
     const x=((index*20+state.width/2)%state.width)-state.width/2;
-    pose(target.matrices,0,x*unit,0.695,0,2*unit,8*unit,0.002);
+    pose(target.matrices,0,x*unit*Math.cos(yaw),0.695,-x*unit*Math.sin(yaw),2*unit,8*unit,0.002,yaw);
     return state;
   }
   function controls(state) {
@@ -71,6 +77,8 @@ export function buildScene(options={}) {
     eyes: bustParts([...sides("eye"), ...sides("iris")]),
     "hair-edge": bustParts(cards("hair")),
     ...(options.captureMasks === true ? {"planted-foot":["angler#material:Feet"]} : {}),
+    // This is a receiver ID until measureShadowPair resolves the two captures.
+    ...(shadowPass ? { shadow: ["floor"] } : {}),
     cloth: bustParts(["weave","collar",...cards("thread")])
   });
   return { objectIds, masks:fixture.masks, assets:fixture.assets,batches:[floor,target],actors,update,controls,
@@ -143,4 +151,45 @@ function partitionFeet(bytes) {
   output.set(json,20);
   output.set(binary,20+padded);
   return output;
+}
+
+// Each isolated arm measures its own actor shadows in scene-linear RGB. Floor
+// pixels are candidates only. Geometry, animation and camera must stay fixed.
+export function measureShadowPair(lit, unshadowed) {
+  const { width, height, arm, backend, camera, frame } = lit;
+  if (!Number.isSafeInteger(width) || !Number.isSafeInteger(height) || width <= 0 || height <= 0 ||
+      !Number.isInteger(frame) || frame < 0 || frame >= 240 || !camera ||
+      !["aura", "three"].includes(arm) || !["webgl2", "webgpu"].includes(backend) ||
+      lit.b06ShadowPass !== "lit" || unshadowed.b06ShadowPass !== "no-casters" ||
+      JSON.stringify(camera) !== JSON.stringify(unshadowed.camera) ||
+      ["frame","width","height","arm","backend"].some(k => lit[k] !== unshadowed[k])) {
+    throw new Error("Mismatched B06 shadow captures");
+  }
+  const size = width * height;
+  for (const sample of [lit, unshadowed]) {
+    if (!(sample.ids instanceof Uint32Array) || sample.ids.length !== size ||
+        !(sample.radiance instanceof Float32Array) || sample.radiance.length !== 3*size) {
+      throw new Error("Invalid B06 shadow attachments");
+    }
+  }
+  const receiver = fixture.masks.indexOf("shadow") + 1;
+  const ids = lit.ids.slice(), integratedLossRGB = [0,0,0];
+  let shadowPixels = 0, receiverPixels = 0;
+  for (let i=0; i<size; i++) {
+    if (ids[i] !== unshadowed.ids[i] || ids[i] > receiver) throw new Error("B06 shadow geometry changed");
+    if (ids[i] !== receiver) continue;
+    receiverPixels++;
+    let shadowed = false;
+    for (let c=0; c<3; c++) {
+      const k = 3*i+c;
+      const loss = unshadowed.radiance[k] - lit.radiance[k];
+      if (!Number.isFinite(loss) || loss < 0) throw new Error("Invalid B06 shadow radiance");
+      if (loss > 0) shadowed = true;
+      integratedLossRGB[c] += loss;
+    }
+    if (shadowed) shadowPixels++;
+    else ids[i] = 0;
+  }
+  if (!shadowPixels || shadowPixels === receiverPixels) throw new Error("Missing B06 shadow or unoccluded floor control");
+  return { ids, shadowPixels, receiverPixels, integratedLossRGB };
 }

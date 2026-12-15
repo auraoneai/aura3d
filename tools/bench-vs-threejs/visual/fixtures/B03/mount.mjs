@@ -1,5 +1,6 @@
 // Benchmark-only adapters. No runtime dependency on the comparison renderer.
 // Both arms receive the same authored positions, asset bytes and shot clock.
+import { applyWaterOptics } from "../B05/optics.mjs";
 import { heightAt } from "../B05/fixture.mjs";
 
 async function verifiedBytes(asset, options) {
@@ -31,6 +32,7 @@ export function projectedIds(data) {
 
 function maskDiagnostics(data, objectIds) {
   return {
+    ...(data.waterIsolation ? { waterIsolation: data.waterIsolation } : {}),
     unsupportedMasks: Object.keys(data.maskGaps),
     maskGaps: data.maskGaps,
     backgroundMaskId: objectIds.get("$background") ?? 0
@@ -98,8 +100,8 @@ async function mountAura(data, first, options, files, objectIds) {
       const surface = A.world.water({
         id: body.id, kind: body.kind, height: body.height, waves: body.waves, absorption: data.absorption,
         shape: { kind: "polygon", points: [[x0,z0],[x1,z0],[x1,z1],[x0,z1]] },
-        refraction: true, reflection: "ibl", underwater: true, caustics: true,
-        foam: { shoreDepth: 0.18, crest: 0.78 },
+        refraction: true, reflection: "ibl", underwater: true, caustics: data.waterIsolation !== "no-caustics",
+        foam: { shoreDepth: data.waterIsolation === "no-shore" ? 0 : 0.18, crest: 0.78 },
         ...(body.kind === "river" ? { normalSpeed: 0.6, flowDirectionDeg: 90 } : {})
       });
       if (body.kind === "river") river = surface.toJSON().options;
@@ -148,7 +150,7 @@ function bend(material, clock) {
   };
 }
 
-function comparatorWater(T, body, scene) {
+function comparatorWater(T, body, scene, clock) {
   const [x0,z0,x1,z1] = body.bounds;
   const geometry = new T.PlaneGeometry(x1-x0, z1-z0, Math.ceil((x1-x0)*2), Math.ceil((z1-z0)*2));
   geometry.rotateX(-Math.PI / 2);
@@ -157,6 +159,7 @@ function comparatorWater(T, body, scene) {
     color: "#b2eceb", transmission: 0.95, roughness: 0.12, ior: 1.333, side: T.DoubleSide,
     thickness: 1, attenuationDistance: 1, attenuationColor: new T.Color().setRGB(...scene.absorption.map(k => Math.exp(-k)))
   });
+  if (body.kind === "ocean") applyWaterOptics(material, scene, clock, "surface");
   const mesh = new T.Mesh(geometry, material);
   mesh.name = body.id;
   mesh.userData.maskId = 0;
@@ -262,6 +265,9 @@ async function mountComparator(data, first, options, files, objectIds) {
         object = new T.Mesh(geo, new T.MeshStandardMaterial({ color: node.color, roughness: 0.8 }));
         if (node.kind === "sphere") object.scale.fromArray(size);
       }
+      if (data.water && (name === "seabed" || name.startsWith("chart-"))) {
+        applyWaterOptics(object.material, data, clock, "receiver");
+      }
       object.name = name;
       if (options.captureMasks) {
         object.traverse(part => {
@@ -286,7 +292,7 @@ async function mountComparator(data, first, options, files, objectIds) {
         object.computeBoundingSphere();
       }
     }
-    const waters = (data.water ?? []).map(body => comparatorWater(T, body, data));
+    const waters = (data.water ?? []).map(body => comparatorWater(T, body, data, clock));
     for (const entry of waters) scene.add(entry.mesh);
     return {
       inputs: { scene, renderer, camera, ...maskDiagnostics(data, objectIds) }, dispose,

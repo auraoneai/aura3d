@@ -43,7 +43,7 @@ async function mount(options, arm) {
   selector.textContent = "Graphite trim";
   selector.dataset.materialId = fixture.pickTarget;
   selector.setAttribute("aria-pressed", "false");
-  selector.style.cssText = "position:fixed;left:calc(env(safe-area-inset-left,0px) + 12px);bottom:calc(env(safe-area-inset-bottom,0px) + 12px);min-height:44px;padding:8px 16px;z-index:1";
+  selector.style.cssText = "position:fixed;left:calc(env(safe-area-inset-left,0px) + 12px);bottom:calc(env(safe-area-inset-bottom,0px) + 12px);min-height:44px;padding:8px 16px;z-index:1;font:700 16px system-ui;color:#191919;background:#f7f7f7;border:1px solid #444;border-radius:6px";
   const abort = new AbortController();
   const listener = { signal: abort.signal };
   const pointers = new Map();
@@ -81,6 +81,20 @@ async function mount(options, arm) {
   const safe = doc.createElement("div");
   safe.style.cssText = "position:fixed;visibility:hidden;pointer-events:none;inset:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)";
   doc.body.append(selector, safe);
+  // A diagnostic outline lives on the actual env() inset element. Its
+  // painted coverage is sampled only in the companion capture. The scored
+  // display never includes the outline or the suppressed text.
+  const setOverlayPass = async mode => {
+    if (options.mobilePass !== "lit" || !["visible", "text-hidden", "safe-edge"].includes(mode)) {
+      throw new Error("invalid mobile overlay capture");
+    }
+    selector.style.color = mode === "text-hidden" ? "transparent" : "#191919";
+    safe.style.visibility = mode === "safe-edge" ? "visible" : "hidden";
+    safe.style.boxShadow = mode === "safe-edge" ? "inset 0 0 0 4px #ff00ff" : "none";
+    safe.style.zIndex = "2";
+    await doc.fonts.ready;
+    await new Promise(resolve => doc.defaultView.requestAnimationFrame(() => resolve()));
+  };
   const measureDom = () => {
     const range = doc.createRange();
     range.selectNodeContents(selector);
@@ -109,7 +123,7 @@ async function mount(options, arm) {
       if (state.input === "background" || state.input === "resume") opts.lifecycle?.(state.input);
       return state;
     }, arm);
-    return { ...handle, selector, dispose() { try { handle.dispose(); } finally { cleanup(); } } };
+    return { ...handle, selector, setOverlayPass, dispose() { try { handle.dispose(); } finally { cleanup(); } } };
   } catch (error) { cleanup(); throw error; }
 }
 

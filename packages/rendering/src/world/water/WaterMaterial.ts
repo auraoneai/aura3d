@@ -251,7 +251,7 @@ fn a3dWaterFoam(xz: vec2f, thickness: f32, crest: f32) -> f32 {
   let n1 = a3dWaterValueNoise(xz * 2.8 + vec2f(aura.u_time * 0.14, aura.u_time * 0.08));
   let n2 = a3dWaterValueNoise(xz * 7.2 - vec2f(aura.u_time * 0.2, 0.0));
   let laceNoise = n1 * 0.65 + n2 * 0.35;
-  let shoreBand = select(0.0, 1.0 - smoothstep(0.0, max(aura.u_foamShoreDepth, 0.02), thickness), thickness > 0.001);
+  let shoreBand = select(0.0, 1.0 - smoothstep(0.0, max(aura.u_foamShoreDepth, 0.02), thickness), aura.u_foamShoreDepth > 0.0 && thickness > 0.001);
   let shoreFoam = smoothstep(0.32, 0.62, shoreBand * (0.45 + laceNoise * 0.85));
   let crestFoam = (1.0 - smoothstep(aura.u_foamCrest - 0.15, aura.u_foamCrest, crest)) * smoothstep(0.45, 0.8, laceNoise) * 0.5;
   return clamp(shoreFoam + crestFoam, 0.0, 1.0);

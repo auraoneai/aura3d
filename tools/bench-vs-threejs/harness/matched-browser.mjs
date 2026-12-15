@@ -103,7 +103,10 @@ export function browserLauncher({ startBrowser, origins }) {
             const bytes = Buffer.from(base64, "base64");
             return new Type(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength));
           };
-          return { ...result, display: Buffer.from(result.display, "base64"),
+          const overlays = job.id === "B10" && job.mobilePass === "lit"
+            ? await (await import("../visual/fixtures/B10/screenshots.mjs")).captureMobileOverlays(page) : undefined;
+          assertClean();
+          return { ...result, ...(overlays ? { overlays } : {}), display: Buffer.from(result.display, "base64"),
             ids: plane(result.ids, Uint32Array), radiance: plane(result.radiance, Float32Array) };
         }
       };

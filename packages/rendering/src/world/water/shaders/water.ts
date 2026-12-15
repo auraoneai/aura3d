@@ -177,7 +177,7 @@ float a3dWaterFoam(vec2 xz, float thickness, float crest) {
   float n1 = a3dWaterValueNoise(xz * 2.8 + vec2(u_time * 0.14, u_time * 0.08));
   float n2 = a3dWaterValueNoise(xz * 7.2 - vec2(u_time * 0.2, 0.0));
   float laceNoise = n1 * 0.65 + n2 * 0.35;
-  float shoreBand = thickness > 0.001 ? (1.0 - smoothstep(0.0, max(u_foamShoreDepth, 0.02), thickness)) : 0.0;
+  float shoreBand = u_foamShoreDepth > 0.0 && thickness > 0.001 ? (1.0 - smoothstep(0.0, max(u_foamShoreDepth, 0.02), thickness)) : 0.0;
   float shoreFoam = smoothstep(0.32, 0.62, shoreBand * (0.45 + laceNoise * 0.85));
   float crestFoam = (1.0 - smoothstep(u_foamCrest - 0.15, u_foamCrest, crest)) * smoothstep(0.45, 0.8, laceNoise) * 0.5;
   return clamp(shoreFoam + crestFoam, 0.0, 1.0);

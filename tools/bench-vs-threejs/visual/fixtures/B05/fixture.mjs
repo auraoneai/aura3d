@@ -1,3 +1,4 @@
+export { measureWaterEffects, assertWaterSequence } from "./effects.mjs";
 import { staff, readStaff } from "./waterline.mjs";
 import { box, camera, loaders, measure, relativeError, requireSamples, shot, sunPosition } from "../B03/world.mjs";
 
@@ -79,11 +80,17 @@ export function buildScene(options = {}) {
   ];
   if (poolEnabled) water.push({ id: "pool", kind: "pool", bounds: [-6.5,-11,-3.5,-7], height: 0.6,
     waves: [{ directionDeg: 0, wavelength: 1, steepness: 0.01, speed: 0.25 }] });
-  const maskGaps = {
+  const { waterIsolation } = options;
+  if (waterIsolation !== undefined && !["full", "no-shore", "no-caustics"].includes(waterIsolation)) {
+    throw new Error("Unknown B05 water isolation mode");
+  }
+  // The ID pass cannot distinguish water effects. Only separate, aligned
+  // linear captures may be used for these two masks.
+  const maskGaps = waterIsolation ? {} : {
     "shore-foam": "Requires the water shader's shore foam coverage",
     "caustic-centroid": "Requires the isolated caustic contribution on submerged receivers"
   };
-  return { id: fixture.id, masks: fixture.masks, maskGaps, nodes, background: "#97c5d2", water, absorption: fixture.absorption, assets: fixture.assets };
+  return { id: fixture.id, masks: fixture.masks, maskGaps, ...(waterIsolation ? { waterIsolation } : {}), nodes, background: "#97c5d2", water, absorption: fixture.absorption, assets: fixture.assets };
 }
 
 export function measureWaterline(state, attachments) {

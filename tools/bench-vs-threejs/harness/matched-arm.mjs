@@ -21,6 +21,10 @@ export async function mountArm(job, options) {
     return state;
   };
   return {
+    setOverlayPass(mode) {
+      if (job.id !== "B10" || job.mobilePass !== "lit" || job.mode !== "visual") throw new Error("unexpected overlay pass");
+      return scene.setOverlayPass(mode);
+    },
     async capture(index) {
       if (job.mode !== "visual" || next !== index || index >= 240) throw new Error("out-of-order capture");
       await options.beforeFrame(index);

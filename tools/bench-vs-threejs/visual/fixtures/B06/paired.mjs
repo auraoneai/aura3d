@@ -147,7 +147,7 @@ async function auraScene(scene, options, definitions, first) {
     world.add(node.runtime({ id: b.name }));
   }
   for (const actor of scene.actors ?? []) {
-    world.add(A.model(assets[actor.key], { name: actor.key, scaleMode: "world", castShadow: true, receiveShadow: true, scale: actor.scale,
+    world.add(A.model(assets[actor.key], { name: actor.key, scaleMode: "world", castShadow: actor.castShadow ?? true, receiveShadow: true, scale: actor.scale,
       position: actor.position }).runtime({ id: actor.key }));
   }
   const app = A.createAuraApp(options.canvas, { autoStart: false, resize: false, pixelRatio: 1,
@@ -198,7 +198,7 @@ async function auraScene(scene, options, definitions, first) {
         }
         if (scene.burst) app.nodes.require("burst").setPosition(...state.source).setIntensity(state.light);
         options.requestTargets?.(app, state, scene.objectIds);
-        app.step(1 / 60);
+        app.step(scene.actors && state.index === 0 ? 0 : 1 / 60);
       },
       context: { app, unsupportedMasks: scene.unsupportedMasks },
       diagnostics: () => app.diagnostics(),
@@ -254,7 +254,8 @@ async function comparatorScene(scene, options, definitions, first) {
           materials.add(mat);
           for (const value of Object.values(mat)) if (value?.isTexture) textures.add(value);
         }
-        node.castShadow = node.receiveShadow = true;
+        node.castShadow = scene.actors?.find(actor => actor.key === key)?.castShadow ?? true;
+        node.receiveShadow = true;
       });
       loaded.set(key, gltf);
     }
@@ -311,7 +312,7 @@ async function comparatorScene(scene, options, definitions, first) {
             track.action?.crossFadeTo(action, 0.25, false);
             track.action = action;
           }
-          track.mixer.update(1 / 60);
+          track.mixer.update(state.index === 0 ? 0 : 1 / 60);
         }
         if (source) { source.position.set(...state.source); source.intensity = state.light; }
         renderer.render(world, camera);
@@ -361,7 +362,18 @@ export function loaders(buildScene) {
           return options.readReference(current);
         }
         if (!options.captureAttachments) throw new Error("native frame attachments required");
-        return options.captureAttachments({ ...renderer.context, canvas: options.canvas, frame: current });
+        const pass = {};
+        if (scene.actors && scene.objectIds.has("floor") && scene.objectIds.get("floor") > 0) {
+          const casting = scene.actors.map(actor => actor.castShadow);
+          if (!casting.every(value => value === casting[0])) throw new Error("Inconsistent B06 shadow casters");
+          pass.b06ShadowPass = casting[0] ? "lit" : "no-casters";
+        }
+        if (scene.objectIds.has("edge-shield")) {
+          const shield = scene.batches.find(batch => batch.name === "edge-shield");
+          if (typeof shield?.visible !== "boolean") throw new Error("Missing B08 edge visibility");
+          pass.revealEdge = !shield.visible;
+        }
+        return options.captureAttachments({ ...renderer.context, ...pass, canvas: options.canvas, frame: current });
       },
       ...(options.measureObservations ? { observations() {
         if (disposed || !current || !renderer) throw new Error("native measurements required");

@@ -22,6 +22,16 @@ describe("R187-297/298 regional water flow", () => {
     expect(() => worldWater({ ...pool, flowMap })).toThrow(/live/);
   });
 
+  it.each(["glsl", "wgsl"] as const)("zero shore depth isolates the shore term without disabling crest foam in %s", language => {
+    const program = waterShaderSources({ hasScene: true, planar: false });
+    const fragment = language === "wgsl" ? program.webgpu!.fragment : program.fragment;
+    expect(fragment).toMatch(/shoreBand = [^;]*u_foamShoreDepth > 0\.0 && thickness > 0\.001/);
+    expect(fragment).toMatch(/crestFoam = [^;]*u_foamCrest/);
+    expect(fragment).toContain("clamp(shoreFoam + crestFoam, 0.0, 1.0)");
+    const water = worldWater({ ...pool, foam: { shoreDepth: 0, crest: 0.78 } });
+    expect(water.toJSON().options.foam).toEqual({ shoreDepth: 0, crest: 0.78 });
+  });
+
   it.each(["glsl", "wgsl"] as const)("binds both phases and the independent regional sampler in %s", language => {
     const program = waterShaderSources({ hasScene: true, planar: false });
     const fragment = language === "wgsl" ? program.webgpu!.fragment : program.fragment;

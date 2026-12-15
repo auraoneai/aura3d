@@ -63,6 +63,10 @@ export async function connectDevice(job, graph, canvas, probe) {
   } : {};
   const options = {
     captureMasks: visual,
+    ...(visual && id === "B05" ? { waterIsolation: job.waterIsolation } : {}),
+    ...(visual && id === "B06" ? { b06ShadowPass: job.b06ShadowPass } : {}),
+    ...(visual && id === "B08" ? { revealEdge: job.revealEdge } : {}),
+    ...(visual && id === "B10" ? { mobilePass: job.mobilePass } : {}),
     ...(visual && arm === "aura" ? {
       requestTargets(app, frame, objectIds) {
         if (pendingCapture || !app || app !== scene?.context().app || app.canvas !== canvas ||
@@ -152,6 +156,11 @@ export async function connectDevice(job, graph, canvas, probe) {
       const [display, planes, [gpuMs]] = await Promise.all([png(canvas),
         (gl ? readGL : readGPU)(gpu, targets, width, height), timer.resolve()]);
       const { taskMs, compileMs, heapBytes, gpuBytes, transferBytes, ...record } = sample;
+      const variant = { B05: "waterIsolation", B06: "b06ShadowPass", B08: "revealEdge", B10: "mobilePass" }[id];
+      if (variant && job[variant] !== undefined) {
+        if (context[variant] !== job[variant]) throw new Error("incorrect fixture pass: " + variant);
+        record[variant] = context[variant];
+      }
       return { ...record, ...planes, display, timing: { frameMs: elapsed, taskMs, compileMs,
         heapBytes, gpuBytes, transferBytes, gpuMs, gpuValid: true, timer: timer.timer } };
     },
