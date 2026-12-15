@@ -2,7 +2,7 @@ import { test, expect } from "@playwright/test";
 
 /** Preserve software CI by default. A physical run must prove which adapters
  * the test actually obtained, including requests made after navigation. */
-export function parityAdapter(softwareByDefault = true) {
+export function parityAdapter(softwareByDefault = true, requiredFor = /.*/) {
   const expected = process.env.AURA3D_WEBGPU_VENDOR?.trim().toLowerCase();
   if (!expected) {
     if (softwareByDefault) test.use({ launchOptions: { args: [
@@ -37,6 +37,7 @@ export function parityAdapter(softwareByDefault = true) {
   test.afterEach(async ({ page }, info) => {
     const adapters = observations.get(page) ?? [];
     console.log("WEBGPU_ADAPTERS", info.title, JSON.stringify(adapters));
+    if (!adapters.length && !requiredFor.test(info.title)) return;
     expect(adapters.length, "no WebGPU adapter observed").toBeGreaterThan(0);
     for (const adapter of adapters) {
       expect(adapter.fallback).toBe(false);

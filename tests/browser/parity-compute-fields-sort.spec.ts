@@ -1,5 +1,8 @@
 import { expect, test } from "@playwright/test";
 import { startExampleDevServer } from "./example-dev-server";
+import { parityAdapter } from "./parity-adapter";
+
+parityAdapter(false, /webgpu|stable GPU sorts/i);
 
 let server: Awaited<ReturnType<typeof startExampleDevServer>>;
 test.beforeAll(async () => { server = await startExampleDevServer(); });

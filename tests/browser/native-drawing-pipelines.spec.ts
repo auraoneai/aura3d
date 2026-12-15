@@ -1,5 +1,8 @@
 import { expect, test } from "@playwright/test";
 import { startExampleDevServer, type ExampleDevServer } from "./example-dev-server";
+import { parityAdapter } from "./parity-adapter";
+
+parityAdapter(false, /.*/);
 
 test.describe("native drawing pipelines", () => {
   let server: ExampleDevServer;
