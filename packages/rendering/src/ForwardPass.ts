@@ -168,6 +168,7 @@ import { isRegisteredPrd07ForwardFogActive } from "./program/StockRegistries";
 import { SkinningPaletteUploadManager, applyGpuMorphUniforms, resolveRenderGeometry } from "./forward/Deform.js";
 import { paletteKeyOf } from "./SkinningUniforms.js";
 import { resolveContactShadowMask, type ContactShadowMaskScope } from "./forward/contactShadowMaskStore.js";
+import { advanceCasterInputEpoch } from "./renderer/CasterInputEpoch.js";
 import { FORWARD_DIRECT_LIGHT_CAPACITY, applyClusteredLightingUniforms, applyForwardLocalShadowUniforms, applyForwardShadowMapUniforms, resolveForwardClusteredLighting, selectForwardShadowMap, DEFAULT_FORWARD_SHADOW_FILTER_KERNEL, packForwardShadowPcfSamples, prd02ShadowStrengthDefault } from "./forward/Lighting.js";
 import { applyShadowPcfTapTier } from "./shadows/ShadowFilterTier";
 import { createForwardDrawCommand, flushMultiDrawQueue, submitDraw, submitMaterialFaces } from "./forward/DrawSubmit.js";
@@ -946,9 +947,11 @@ function selectiveCompilerMatchesDevice(compiler: TrustedSelectiveCompiler, devi
 export function registerForwardDrawHook(hook: ForwardDrawHook): () => void {
   if (forwardDrawHooks.some((entry) => entry.id === hook.id)) throw new Error(`FORWARD_DRAW_HOOK_DUPLICATE:${hook.id}`);
   forwardDrawHooks.push(hook);
+  advanceCasterInputEpoch();
   return () => {
     const index = forwardDrawHooks.indexOf(hook);
     if (index >= 0) forwardDrawHooks.splice(index, 1);
+    advanceCasterInputEpoch();
   };
 }
 
@@ -1843,6 +1846,13 @@ export class ForwardPass extends BaseRenderPass {
   }
 
   private executeItems(context: RenderPassContext, preflight: boolean): void {
+    // Forward draws may run caller code (per-draw callbacks, feature selects): per-frame caster answers from before them
+    // are not reused after them.
+    advanceCasterInputEpoch();
+    try { this.executeItemsBody(context, preflight); } finally { advanceCasterInputEpoch(); }
+  }
+
+  private executeItemsBody(context: RenderPassContext, preflight: boolean): void {
     if (this.options.frameContext && this.options.frameContext.device !== context.device) {
       throw new RenderDeviceError("Forward frame context belongs to another device", "FRAME_CONTEXT_DEVICE_MISMATCH");
     }

@@ -45,6 +45,7 @@ import { QUALITY_TIERS } from "../contracts/quality";
 import type { AuraQualityTier } from "../contracts/quality";
 import { prd02SubFlagOff, readPrd02KillSwitches, SUB_FLAG_CONTACT } from "./Prd02SubFlags";
 import { itemWorldBounds } from "../shadows/DirectionalCascadeFitter";
+import { advanceCasterInputEpoch } from "../renderer/CasterInputEpoch";
 
 /** Contact-shadow forward guards attached to `ForwardPass` by its module (internal; see the end of ForwardPass.ts). */
 const forwardContactGuards = (): {
@@ -316,6 +317,7 @@ function validateContactDepthItems(ctx: FrameContributorContext, contactLength: 
     if (relevantFeatures.every(stockReplaySafeFeature)) {
       included = afterFeatures;
     } else {
+      advanceCasterInputEpoch();
       const postMemo = createReplayProofMemo();
       included = [];
       for (const item of afterFeatures) {

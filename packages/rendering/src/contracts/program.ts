@@ -3,6 +3,7 @@
  * Provider: PRD 01. File: packages/rendering/src/contracts/program.ts.
  */
 
+import { advanceCasterInputEpoch } from "../renderer/CasterInputEpoch";
 import type { RegistryEntry, ContractSlot, QrFlags, PrdId } from "./core";
 import { StructuralMemo } from "./structuralMemo";
 import type { RenderItem } from "./renderItem";
@@ -115,7 +116,10 @@ export function registerShaderChunk(chunk: ShaderChunk): void {
 }
 
 export function registerShaderFeature(feature: ShaderFeature): () => void {
-  return shaderFeatures.register(feature);
+  // Per-frame caster answers (masked-depth contracts) read the feature registry: a change makes them stale.
+  advanceCasterInputEpoch();
+  const unregister = shaderFeatures.register(feature);
+  return () => { unregister(); advanceCasterInputEpoch(); };
 }
 
 /** @internal The selector depends only on the versioned static forward inputs. */

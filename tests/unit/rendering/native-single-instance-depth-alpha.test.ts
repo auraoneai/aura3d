@@ -244,3 +244,40 @@ describe("single-instance masked depth coverage", () => {
     } finally { target.dispose(); material.dispose(); geometry.dispose(); device.dispose(); }
   });
 });
+
+describe("masked-depth answers are reused within one frame", () => {
+  it("answers a caster once per frame and input key, again after caller code may have run, and again next frame", async () => {
+    const { advanceCasterInputEpoch } = await import("../../../packages/rendering/src/renderer/CasterInputEpoch");
+    const geometry = Geometry.triangle();
+    const material = new UnlitMaterial({ color: [1, 1, 1, 0.8], alphaTest: 0.5 });
+    const device = deviceFor("webgpu");
+    const item = { geometry, material };
+    const key: ShadowCasterVariantKey = { skinning: 0, skinningTexture: false, morphTargets: false, instanced: false, batched: false,
+      alphaTest: true, alphaHash: false, doubleSided: false, features: {} };
+    const features = vi.spyOn(material, "programFeatures");
+    try {
+      device.beginFrame(8, 8);
+      const first = depthAlphaVariantForItem(item, key, device);
+      expect(depthAlphaVariantForItem(item, { ...key, features: {} }, device)).toBe(first);
+      expect(features).toHaveBeenCalledTimes(1);
+      // Another coverage mode or input key is answered on its own.
+      depthAlphaVariantForItem(item, { ...key, doubleSided: true }, device);
+      depthAlphaVariantForItem(item, key, device, true);
+      expect(features).toHaveBeenCalledTimes(3);
+      expect(depthAlphaVariantForItem(item, key, device)).toBe(first);
+      expect(features).toHaveBeenCalledTimes(3);
+      advanceCasterInputEpoch();
+      expect(depthAlphaVariantForItem(item, key, device)).toEqual(first);
+      expect(features).toHaveBeenCalledTimes(4);
+      device.endFrame();
+      device.beginFrame(8, 8);
+      depthAlphaVariantForItem(item, key, device);
+      expect(features).toHaveBeenCalledTimes(5);
+      device.endFrame();
+      // Outside a frame nothing is reused.
+      depthAlphaVariantForItem(item, key, device);
+      depthAlphaVariantForItem(item, key, device);
+      expect(features).toHaveBeenCalledTimes(7);
+    } finally { features.mockRestore(); material.dispose(); geometry.dispose(); device.dispose(); }
+  });
+});

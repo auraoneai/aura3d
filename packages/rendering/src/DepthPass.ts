@@ -2,6 +2,7 @@ import { displacementBounds } from "./materials/displacementBounds";
 import { identityInstanceAttributes } from "./forward/IdentityInstanceBinding";
 import { applyLineNodes, type LineProgram } from "./forward/LineNodes";
 import { Material } from "./Material";
+import { advanceCasterInputEpoch, casterInputEpoch } from "./renderer/CasterInputEpoch";
 import { materialUniformValuesEqual, MaterialInstance } from "./MaterialInstance";
 import { isFlatUniformValue } from "./MaterialBinding";
 import { flattenPortableDataUniform, reflectsUniformRoot } from "./webgl2/UniformDataFlatten";
@@ -264,8 +265,60 @@ function webgpuPointDepthCaster(source: RenderItem): boolean {
   return source.geometry.topology === "points" || (source.shadowGeometry?.topology === "points"
     && selectDepthCasterGeometry(source, customDepthShaderKeyOf(source.material)).geometry === source.shadowGeometry);
 }
+/**
+ * One frame's masked-depth answers, per caster object. A caster's contract is asked at every call site of every shadow
+ * cascade and of the contact depth (prepare, two validations and the draw: four to six times per caster per frame), and
+ * one answer for a blended custom material (alpha-hashed since 6.0) costs ~25 us, because it rebuilds the material's
+ * program features; on Craterline GP nine such sky and veil casters cost ~1 ms of CPU per frame. Within one device frame
+ * no caller code runs between those call sites except caster callbacks, forward draws and custom feature selects, which
+ * advance the caster input epoch; an answer is reused for the same caster, input key and coverage mode within one frame
+ * and one epoch. Strict-mode refusals are never stored.
+ */
+interface DepthAlphaMemoEntry {
+  readonly frame: object;
+  readonly callbackEpoch: number;
+  readonly multisample: boolean;
+  readonly key: ShadowCasterVariantKey;
+  readonly result: ShadowCasterVariantKey;
+}
+const depthAlphaMemo = new WeakMap<RenderItem, DepthAlphaMemoEntry[]>();
+
+function sameDepthVariantKey(a: ShadowCasterVariantKey, b: ShadowCasterVariantKey): boolean {
+  if (a === b) return true;
+  if (a.skinning !== b.skinning || a.skinningTexture !== b.skinningTexture || a.morphTargets !== b.morphTargets || a.instanced !== b.instanced
+    || a.batched !== b.batched || a.alphaTest !== b.alphaTest || a.alphaHash !== b.alphaHash || a.doubleSided !== b.doubleSided) return false;
+  const af = a.features, bf = b.features;
+  let count = 0;
+  for (const name in af) {
+    if (!Object.prototype.hasOwnProperty.call(af, name)) continue;
+    if (!Object.prototype.hasOwnProperty.call(bf, name) || af[name] !== bf[name]) return false;
+    count += 1;
+  }
+  for (const name in bf) if (Object.prototype.hasOwnProperty.call(bf, name)) count -= 1;
+  return count === 0 && Object.keys(a).length === Object.keys(b).length;
+}
+
 /** Select the same base-map and vertex-alpha inputs as the forward material. */
 export function depthAlphaVariantForItem(item: RenderItem, key: ShadowCasterVariantKey, device: RenderDevice, multisample = false): ShadowCasterVariantKey {
+  if (!key.alphaTest && !key.alphaHash) return key;
+  const frame = device.activeFrameToken;
+  if (typeof frame !== "object" || frame === null) return depthAlphaVariantUncached(item, key, device, multisample);
+  let entries = depthAlphaMemo.get(item);
+  if (entries) {
+    for (let i = 0; i < entries.length; i += 1) {
+      const entry = entries[i]!;
+      if (entry.frame === frame && entry.callbackEpoch === casterInputEpoch() && entry.multisample === multisample && sameDepthVariantKey(entry.key, key)) return entry.result;
+    }
+    if (entries[0]!.frame !== frame || entries[0]!.callbackEpoch !== casterInputEpoch()) entries = undefined;
+  }
+  const result = depthAlphaVariantUncached(item, key, device, multisample);
+  const entry: DepthAlphaMemoEntry = { frame, callbackEpoch: casterInputEpoch(), multisample, key: { ...key, features: { ...key.features } }, result };
+  if (entries && entries.length < 4) entries.push(entry);
+  else depthAlphaMemo.set(item, [entry]);
+  return result;
+}
+
+function depthAlphaVariantUncached(item: RenderItem, key: ShadowCasterVariantKey, device: RenderDevice, multisample: boolean): ShadowCasterVariantKey {
   try {
     return depthAlphaVariantContract(item, key, device, multisample);
   } catch (error) {
@@ -1110,8 +1163,11 @@ export class DepthPass extends BaseRenderPass {
       this.submittedDraws++;
       return;
     }
+    // Caster callbacks may change any caster's inputs: masked-depth answers from before them are not reused.
+    advanceCasterInputEpoch();
     item.onBeforeShadow?.(item);
-    try { draw(); this.submittedDraws++; } finally { item.onAfterShadow?.(item); }
+    advanceCasterInputEpoch();
+    try { draw(); this.submittedDraws++; } finally { item.onAfterShadow?.(item); advanceCasterInputEpoch(); }
   }
 
   private submitDraw(device: RenderDevice, command: DrawCommand): void {
