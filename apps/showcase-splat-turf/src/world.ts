@@ -173,6 +173,26 @@ export function roadsidePropPose(row: number, side: number): { x: number; sc: nu
   };
 }
 
+// The segment window slides for the entire course. Warm the largest draw of
+// each colour so the renderer can retain its instance matrix and tint buffers.
+function peakBucketCounts(): number[] {
+  const counts = PAINT_BUCKET_KEYS.map(() => 0);
+  const peaks = counts.slice();
+  for (let row = 0; row < CONFIG.RUN_LENGTH + CONFIG.POOL_SEGMENTS; row++) {
+    for (const side of [0, 1]) {
+      const leaving = roadsidePropPose(row - CONFIG.POOL_SEGMENTS, side);
+      if (leaving) counts[leaving.variant] = counts[leaving.variant]! - 1;
+      const entering = roadsidePropPose(row, side);
+      if (entering) {
+        const index = entering.variant;
+        counts[index] = counts[index]! + 1;
+        peaks[index] = Math.max(peaks[index]!, counts[index]!);
+      }
+    }
+  }
+  return peaks;
+}
+
 /* ------------------------------------------------------------------ ink-burst billboard quad */
 
 /** Vertical XY quad facing +Z for camera-facing 32-frame ink-droplet flipbook bursts. */
@@ -962,14 +982,21 @@ export function buildWorld(options: WorldOptions): World {
       ];
 
       function warm(on: boolean): void {
-        // Park one instance of each pooled batch below the road so every GPU pipeline compiles before frame one.
+        // Leave the real bucket pools untouched while warming each colour's
+        // peak draw below the deck, inside the chase camera frustum.
         if (on) {
+          peakBucketCounts().forEach((count, variant) => {
+            const batch = new IdolPool(count);
+            for (let i = 0; i < count; i++) batch.place(i, 0, -1, -15, 0, 0.001);
+            batch.flush(node(PAINT_BUCKET_NODE_IDS[variant]!));
+          });
           strips.place(0, 0, -50, -60, 0, 1, 1, 1);
           cans.place(0, 0, -50, -60, 0);
           bots.place(0, 0, -50, -60, 0);
           particles.place(0, 0, -50, -60, 0, 1, 1, 1);
           inkBursts.place(0, 0, -50, -60, 0, 1, 1, 1);
         } else {
+          propPools.forEach((pool, variant) => pool.flush(node(PAINT_BUCKET_NODE_IDS[variant]!), true, [0, 0, lastDistance]));
           strips.collapse(0);
           cans.collapse(0);
           bots.collapse(0);

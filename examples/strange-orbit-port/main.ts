@@ -416,7 +416,8 @@ function render(dt: number, live = false): void {
       : baseShake;
     runtime.update(shown, dt, renderTime, view, canvas.clientWidth / Math.max(1, canvas.clientHeight), combinedShake, ghostPose);
     bars.sync();
-    app.step(0);
+    // Let the renderer retire checkpoint lights, exhaust and ribbon points.
+    app.step(config.manual ? 0 : dt);
     frames++;
   } catch (error) {
     renderFailed = true;
@@ -748,6 +749,8 @@ async function boot(): Promise<void> {
   // Settle the shader programs before the first visible frame (lesson R2).
   $("loading-status").textContent = "Warming the shaders";
   loadingBar.set(0.8, "Warming the shaders");
+  await runtime.warmRace(race, canvas.clientWidth / Math.max(1, canvas.clientHeight), signal);
+  if (signal.aborted) return;
   await warmPrograms(app);
   if (signal.aborted) return;
   loadingBar.done("Ready");
