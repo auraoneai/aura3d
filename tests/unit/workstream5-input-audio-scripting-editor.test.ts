@@ -320,7 +320,10 @@ describe("audio runtime contracts", () => {
 
     expect(system.contextManager.state).toBe("locked");
     await system.dispose();
-    expect(system.contextManager.state).toBe("locked");
+    expect(system.contextManager.state).toBe("closed");
+    await expect(system.contextManager.unlock()).rejects.toThrow(/closed/);
+    expect(() => system.contextManager.context).toThrow(/disposed/);
+    await expect(system.dispose()).resolves.toBeUndefined();
   });
 
   it("tracks clip playback state and routes scene listener/source transforms", () => {

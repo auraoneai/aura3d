@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { createGameInput } from "../../../packages/engine/src/agent-api/GameRuntimeCore.js";
 import { helpers } from "../../../packages/engine/src/agent-api/nodes/helpers.js";
 import { mountWorkerHelper } from "../../../packages/engine/src/agent-api/nodes/liveHelpers.js";
 import { liveLineBindingFor, publishActorPose, publishFrameCollected, publishHelperPositions, setLiveLightReader, setLiveNodeReader, type ActorPoseNode, type LiveLightState } from "../../../packages/engine/src/contracts/liveLines.js";
@@ -232,8 +233,20 @@ it.each([1,2])("784 keys, overlay composition and disposal at DPR %i", ratio => 
   try {
     const app = { canvas, nodes: {}, onFrame: () => () => {}, camera: { presented: () => ({ position: [0,0,4], target: start }), setPose } };
     const gizmo = helpers.viewGizmo(app as never, { duration: 0, size: 100, margin: 10 });
+    const target = new EventTarget();
+    const input = createGameInput({ actions: { fire: ["KeyX"], jump: ["KeyJ"] }, target });
+    const press = (key: string) => {
+      const event = Object.assign(new Event("keydown"), { key, code: "Key" + key.toUpperCase(), composedPath: () => [element] });
+      target.dispatchEvent(event);
+    };
+    press("x");
+    press("j");
+    expect(input.held("fire")).toBe(false);
+    expect(input.held("jump")).toBe(true);
     for (const key of ["x","y","z"]) for (const shiftKey of [false,true]) {
-      listeners.get("keydown")!({ key, shiftKey, preventDefault: vi.fn() });
+      const stopPropagation = vi.fn();
+      listeners.get("keydown")!({ key, shiftKey, preventDefault: vi.fn(), stopPropagation });
+      expect(stopPropagation).toHaveBeenCalledOnce();
       expect(setPose.mock.calls.at(-1)![0].position["xyz".indexOf(key)]).toBe(shiftKey ? -4 : 4);
     }
     expect(element.width).toBe(100*ratio);
@@ -244,7 +257,11 @@ it.each([1,2])("784 keys, overlay composition and disposal at DPR %i", ratio => 
     gizmo.setVisible(false);
     gizmo.capture();
     expect(drawImage).toHaveBeenCalledTimes(3);
+    gizmo.setVisible(true);
     gizmo.dispose();
+    press("x");
+    expect(input.held("fire")).toBe(true);
+    input.dispose();
     expect(element.remove).toHaveBeenCalledOnce();
     expect(listeners.size).toBe(0);
   } finally { vi.unstubAllGlobals(); }

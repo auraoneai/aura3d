@@ -7,6 +7,18 @@ import { emitPort, supportsLoaderMember } from "../../../packages/aura3d-cli/src
 afterEach(() => vi.unstubAllGlobals());
 
 describe("r187 loader migrations", () => {
+  it("decodes without opening a second live playback device", async () => {
+    vi.stubGlobal("fetch", async () => new Response("asset"));
+    const live = vi.fn();
+    vi.stubGlobal("AudioContext", live);
+    const decoded = { sampleRate: 44100 };
+    const decodeAudioData = vi.fn(async () => decoded);
+    vi.stubGlobal("OfflineAudioContext", class { decodeAudioData = decodeAudioData; });
+    await expect(new MigratedAudioLoader().loadAsync("/voice")).resolves.toBe(decoded);
+    expect(decodeAudioData).toHaveBeenCalledOnce();
+    expect(live).not.toHaveBeenCalled();
+  });
+
   it("retains only members of the chosen runtime class", () => {
     expect(emitPort("LoadingManager", "onEnd, report, onError")).toBe("new MigratedLoadingManager(onEnd, report, onError)");
     expect(emitPort("FileLoader", "manager")).toBe("new MigratedFileLoader(manager)");

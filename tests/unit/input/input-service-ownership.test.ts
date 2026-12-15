@@ -28,6 +28,8 @@ const ROOT = process.cwd();
 const LEGITIMATE_KEYBOARD_OWNERS: Readonly<Record<string, string>> = {
   "packages/engine/src/agent-api/GameRuntimeCore.ts":
     "THE runtime input service. `createGameInput` owns keyboard state for a mounted Aura3D application: action mapping, buffering, combos, axes, pointer, gamepad, replay. (5.0 moved the implementation from GameRuntime.ts, now a compatibility entry that re-exports this core.)",
+  "packages/engine/src/agent-api/nodes/viewGizmo.ts":
+    "The focused orientation canvas owns X/Y/Z axis shortcuts only while visible. It reserves those presses from game capture and stops propagation to worker bridges, releasing the reservation on disposal.",
   "packages/engine/src/agent-api/app/workerRuntime.ts":
     "Worker-renderer page bridge. A worker has no DOM, so the page side forwards raw key phases/codes to the worker over the input channel without interpreting them; the worker-hosted app's runtime input service is still the only interpreter.",
   "packages/engine/src/agent-api/controls/TouchControls.ts":

@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { Group, Renderable, Scene, SceneNode, SkinnedMesh, deserializeScene, serializeScene, type SerializedScene } from "@aura3d/scene";
+import { Skeleton } from "@aura3d/animation";
 import { SceneAnimationBridge } from "../../../packages/animation/src/SceneAnimationBridge";
 import { bindSkeleton } from "../../../packages/animation/src/pose/SkeletonBinding";
 
@@ -431,7 +432,7 @@ describe("scene registry integration", () => {
     const mesh = scene.createSkinnedMesh({ id: "skinned" });
     scene.root.addChild(mesh);
     const extensible = mesh as unknown as Record<string, unknown>;
-    extensible.skeleton = { bones: [] };
+    Object.defineProperty(mesh, "skeleton", { value: { bones: [] }, configurable: true });
     expect(() => serializeScene(scene)).toThrow(/skeleton|binding/i);
     delete extensible.skeleton;
     extensible.animations = [{ name: "walk" }];
@@ -441,5 +442,10 @@ describe("scene registry integration", () => {
     const document = serializeScene(scene);
     (document.root.children[0] as unknown as Record<string, unknown>).skeleton = { bones: [] };
     expect(() => deserializeScene(document)).toThrow(/skeleton|binding/i);
+
+    const bound = scene.createSkinnedMesh({ id: "bound", renderable: { geometry: "g", material: "m" } });
+    scene.root.addChild(bound);
+    bound.bind(new Skeleton([{ name: "hip", parentIndex: -1 }]));
+    expect(() => serializeScene(scene)).toThrow(/binding/i);
   });
 });

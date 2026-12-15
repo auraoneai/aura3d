@@ -938,7 +938,7 @@ function registerSerializedNode(data: SerializedSceneNode, context: Deserializat
 
 function assertNoBindingState(value: object): void {
   for (const name of [
-    "skeleton", "skeletonBinding", "skeletonBindings", "skinBinding", "skinningBinding", "skinningBindings",
+    "rig", "skeleton", "skeletonBinding", "skeletonBindings", "skinBinding", "skinningBinding", "skinningBindings",
     "jointNodeIds", "jointNodeIndices", "inverseBindMatrices",
     "animation", "animations", "animationBinding", "animationMixer", "mixerState", "animationState",
     "clipIds", "clipNames", "clips"
