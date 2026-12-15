@@ -5,11 +5,19 @@ import {
 } from "../../../packages/rendering/src/environment/probeBuild";
 import { sampleCube } from "../../../packages/rendering/src/environment/workers/cpuPrefilter";
 
-it.each(["rgba16f", "rgba32f"] as const)("projects %s to exactly the sampled RGB and every reference mip", format => {
+it.each([
+  ["rgba16f", false], ["rgba32f", false], ["rgba16f", true]
+] as const)("projects %s to exactly the sampled RGB and every reference mip (special values: %s)", (format, includeSpecial) => {
   const size = 8 as 128;
   const cubeFaces = CUBE_FACE_ORDER.map((face, index) => {
     const values = Float32Array.from({ length: size * size * 4 }, (_, i) => index * 10 + i / 31);
     const data = format === "rgba16f" ? Uint16Array.from(values, floatToHalf) : values;
+    if (includeSpecial && data instanceof Uint16Array) {
+      // Include signed values, subnormals, infinity and NaN. Lower mips must
+      // average the original samples before the encoder clamps them.
+      const special = [0x8000, 0xbc00, 0x0001, 0x7bff, 0x7c00, 0xfc00, 0x7e0a, 0xfe01];
+      for (let i = 0; i < data.length; i += 4) data[i] = special[(i / 4 + index) % special.length]!;
+    }
     return { face, mipLevels: [{ width: size, height: size, data }] };
   });
   const probe = new Prd02EnvironmentProbe({

@@ -467,7 +467,7 @@ export function cubeFaceCamera(
 let halfDecodeTable: Float32Array | null = null;
 
 /** IEEE-754 binary16 decode (rgba16f readback → Float32); table-driven, exact (every half is a float32). */
-export function halfToFloat(h: number): number {
+function getHalfDecodeTable(): Float32Array {
   if (halfDecodeTable === null) {
     const table = new Float32Array(65536);
     for (let bits = 0; bits < 65536; bits += 1) {
@@ -482,7 +482,19 @@ export function halfToFloat(h: number): number {
     }
     halfDecodeTable = table;
   }
-  return halfDecodeTable[h & 0xffff]!;
+  return halfDecodeTable;
+}
+
+export function halfToFloat(h: number): number {
+  return getHalfDecodeTable()[h & 0xffff]!;
+}
+
+// The radiance encoder clamps negative values and infinities and canonicalizes
+// NaN. Positive finite half values already have their final upload bits.
+function radianceBits(bits: number): number {
+  if (bits <= 0x7bff) return bits;
+  if ((bits & 0x7fff) > 0x7c00) return 0x7e00;
+  return bits === 0x7c00 ? 0x7bff : 0;
 }
 
 /** 2× box-filter downsample of an RGBA32F image (mip chain, linear HDR). Sums in the same order as a naive 2×2 loop. */
@@ -540,6 +552,8 @@ export function probeToEquirectTexture(
     sinPhi[col] = Math.sin(phi);
   }
   let equirect: Float32Array = new Float32Array(width * height * 4);
+  const base = new Uint16Array(equirect.length);
+  const decoded = level0.some(data => data instanceof Uint16Array) ? getHalfDecodeTable() : null;
   for (let row = 0; row < height; row += 1) {
     const theta = ((row + 0.5) / height) * Math.PI;
     const sinT = Math.sin(theta);
@@ -549,20 +563,24 @@ export function probeToEquirectTexture(
       const data = level0[texel.face]!;
       const offset = texel.offset;
       const i = (row * width + col) * 4;
-      if (data instanceof Uint16Array) {
-        equirect[i] = halfToFloat(data[offset]!);
-        equirect[i + 1] = halfToFloat(data[offset + 1]!);
-        equirect[i + 2] = halfToFloat(data[offset + 2]!);
+      if (decoded && data instanceof Uint16Array) {
+        for (let c = 0; c < 3; c++) {
+          const bits = data[offset + c]!;
+          equirect[i + c] = decoded[bits]!;
+          base[i + c] = radianceBits(bits);
+        }
       } else {
-        equirect[i] = data[offset]!;
-        equirect[i + 1] = data[offset + 1]!;
-        equirect[i + 2] = data[offset + 2]!;
+        for (let c = 0; c < 3; c++) {
+          equirect[i + c] = data[offset + c]!;
+          base[i + c] = floatToHalf(equirect[i + c]!);
+        }
       }
+      base[i + 3] = 0x3c00; // half 1
       equirect[i + 3] = 1;
     }
   }
   const mipLevels: { width: number; height: number; data: Uint16Array }[] = [
-    { width, height, data: faceToHalf(equirect) }
+    { width, height, data: base }
   ];
   let w = width;
   let h = height;
