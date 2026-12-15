@@ -316,7 +316,14 @@ describe("portable graph material bindings", () => {
         auraGraph_resource_settings: { ...data, value: changed } } };
       const reorderedValue = { ...spec.custom!, uniforms: { ...spec.custom!.uniforms,
         auraGraph_resource_settings: { ...data, value: { layers: data.value.layers.map(({ count, amount, enabled }) => ({ count, amount, enabled })) } } } };
-      expect(customMaterialCacheKey(differentValue)).not.toBe(customMaterialCacheKey(spec.custom!));
+      // Values are per material. Only the recursive layout affects program identity.
+      expect(customMaterialCacheKey(differentValue)).toBe(customMaterialCacheKey(spec.custom!));
+      const other = createCustomShaderMaterial(publicShaderGraph.material({ graph, backend: "wgsl", uniforms: { settings: data.value } }).custom!);
+      try {
+        expect(other.shaderKey).toBe(material.shaderKey);
+        expect(other.getParameter<UniformDataValue>(name)).toEqual(data.value);
+        expect(material.getParameter<UniformDataValue>(name)).toEqual(changed);
+      } finally { other.dispose(); }
       expect(customMaterialCacheKey(reorderedValue)).toBe(customMaterialCacheKey(spec.custom!));
       const differentSchema = { ...spec.custom!, uniforms: { ...spec.custom!.uniforms,
         auraGraph_resource_settings: { ...data, dataType: { kind: "struct" as const, fields: [
@@ -1444,6 +1451,11 @@ void main() { outColor = vec4(u_data.items[1].weights[0] + u_weights[1] + float(
         expect(source).toContain("aura.u_modelViewProjection * auraGraph_geometryLocal");
         expect(source).toContain("auraGraph_geometryCofactors * auraGraph_geometryNormal");
       }
+      for (const stage of [forward, depth]) {
+        expect(stage.fragment).toContain("uniform vec4 u_a3dClipGroups[8];");
+        expect(stage.fragment).toContain("g < 8;");
+        expect(stage.webgpu!.fragment).toContain("g < 8u;");
+      }
       expect(forward.fragment).toContain("auraGraphIsClipped(auraGraph_clipLocal, auraGraph_clipWorld)");
       expect(forward.webgpu!.fragment).toContain("auraGraphIsClipped(input.graphClipLocal, input.graphClipWorld)");
       expect(depth.vertex).toContain("u_a3dClipModel * auraGraph_geometryLocal");
@@ -2296,6 +2308,8 @@ void main() { outColor = vec4(u_data.items[1].weights[0] + u_weights[1] + float(
     try {
       const depthKey = material.customDepthShaderKey!;
       const source = globalShaderSource(depthKey)!;
+      expect(source.portableBindings).toContainEqual(expect.objectContaining({ name: "u_auraGraph_resource_offset", kind: "float" }));
+      expect(source.portableBindings).toContainEqual(expect.objectContaining({ name: "u_auraGraph_resource_image", kind: "texture2d", required: false }));
       expect(source.fragment).toContain("float depth = gl_FragCoord.z;");
       expect(source.fragment).toContain("gl_FragDepth = depth;");
       expect(source.fragment).toContain("u_a3dClipPlanes[8]");

@@ -349,3 +349,21 @@ it("keeps each lit array-camera ID in the native PBR emission uniform across sub
     for (const material of materials) material.dispose();
   }
 });
+
+it("keeps HDR probe radiance linear and restores display encoding for native PBR draws", async () => {
+  const f = await rendererHarness();
+  const mesh = Geometry.litCube(1);
+  const material = new PBRMaterial({ emissiveColor: [1, 0.5, 0.25], emissiveStrength: 3 });
+  const target = f.renderer.device.createRenderTarget({ width: 4, height: 4, format: "rgba16f" });
+  const source = { renderItems: [{ geometry: mesh, material }], cameraPolicy: "identity" as const,
+    environmentLighting: false as const, shadow: false as const, frustumCulling: false };
+  try {
+    f.renderer.renderProbeFace(source, 0, target, [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
+    f.renderer.render(source);
+    expect(f.submissions.map(draw => floatData(draw)[28])).toEqual([0, 1]);
+    expect([...floatData(f.submissions[0]!).slice(132, 136)]).toEqual([1, 0.5, 0.25, 3]);
+    expect(f.modules.some(module => module.code.includes("if (u_draw.reserved0.x < 0.5) { return linearColor; }"))).toBe(true);
+  } finally {
+    target.dispose(); f.renderer.dispose(); mesh.dispose(); material.dispose();
+  }
+});

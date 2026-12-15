@@ -10,6 +10,7 @@ import { describe, expect, it } from "vitest";
 import { spawnSync } from "node:child_process";
 import { createCustomShaderMaterial } from "../../../../packages/engine/src/agent-api/compiler/customMaterial";
 import { DepthPass, ForwardPass, Geometry, MockRenderDevice, PBRMaterial, globalShaderSource, type RenderItem } from "../../../../packages/rendering/src";
+import { UniformsGroup } from "../../../../packages/rendering/src/UniformsGroup";
 import { customDepthShaderKeyOf } from "../../../../packages/rendering/src/DepthPass";
 
 const IDENTITY = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
@@ -184,6 +185,24 @@ describe("portable shadow stages", () => {
     expect(() => createCustomShaderMaterial({ glsl, wgsl, castShadow: true, shadowDepth,
       shadowDistance: { ...shadowDistance, wgsl: "" } })).toThrow(/shadowDistance/);
     expect(() => createCustomShaderMaterial({ glsl, lightVisibility: true })).toThrow(/paired GLSL/);
+  });
+
+  it("publishes shared uniform declarations for both shadow pairs with one marker per stage", () => {
+    const group = new UniformsGroup("shadowData", [{ name: "offset", type: "vec4", value: [0, 0, 0, 1] }]);
+    const material = createCustomShaderMaterial({ glsl, wgsl, castShadow: true, shadowDepth, shadowDistance, uniformGroups: [group] });
+    try {
+      const declarations = group.declarations(0);
+      for (const key of [material.customDepthShaderKey!, material.customDistanceShaderKey!]) {
+        const program = globalShaderSource(key)!;
+        for (const pair of [program, program.webgpu!]) {
+          for (const stage of [pair.vertex, pair.fragment]) {
+            expect(stage).toContain(pair === program ? declarations.glsl : declarations.wgsl);
+            expect(stage.match(/@aura3d-portable:/g)).toHaveLength(1);
+            expect(stage).toContain(program.marker);
+          }
+        }
+      }
+    } finally { material.dispose(); group.dispose(); }
   });
 
   it("submits point and directional fragments with the common vertex and retires both programs", () => {

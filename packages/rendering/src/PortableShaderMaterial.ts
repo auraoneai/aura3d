@@ -271,7 +271,7 @@ export type GraphSkinningJointKind = "float" | "uint" | "sint";
 
 export class PortableShaderCompilationError extends Error {
   constructor(public readonly diagnostics: readonly string[]) {
-    super("Portable shader validation failed");
+    super("Portable shader validation failed: " + diagnostics.join("; "));
     this.name = "PortableShaderCompilationError";
   }
 }

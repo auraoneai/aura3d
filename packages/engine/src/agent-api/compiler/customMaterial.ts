@@ -892,7 +892,7 @@ export class AuraCustomShaderMaterial extends PortableShaderMaterial {
         twinDepthSources ? this.sourcePair(twinDepthSources, this.bindingsForSources(twinDepthSources)) : undefined)
       : undefined;
     this.customDistanceShaderKey = customDistance
-      ? acquirePortableVariant(`${this.shaderKey}/distance`, customDistance, this.bindingsForSources(customDistance))
+      ? acquireCustomDepthSource(this.shaderKey, glslVertex, this.sourcePair(customDistance, this.bindingsForSources(customDistance)), undefined, "distance")
       : undefined;
     const graphSkinning = spec.skinningStages ?? graphSkinningOf(spec);
     if (graphSkinning) {
@@ -1189,19 +1189,24 @@ function acquirePortableVariant(name: string, sources: PortableShaderSources, bi
  * displacement, uniforms and `instanceMatrix` work in the shadow pass, plus `CUSTOM_DEPTH_FRAGMENT_GLSL`) under
  * `<shaderKey>/depth`, ref-counted like the colour program. Returns the key `DepthPass` resolves.
  */
-function acquireCustomDepthSource(shaderKey: string, glslVertex: string, graphPair?: ShaderSourcePair, twinPair?: ShaderSourcePair): string {
-  const name = `${shaderKey}/depth`;
+function acquireCustomDepthSource(shaderKey: string, glslVertex: string, graphPair?: ShaderSourcePair, twinPair?: ShaderSourcePair,
+  pass: "depth" | "distance" = "depth"): string {
+  const name = `${shaderKey}/${pass}`;
   const marker = `@aura3d-portable:${name}`;
   // `twinPair` (a WGSL twin's depth program) only supplies the WebGPU stages; the GLSL stages stay as before.
   const gpuPair = graphPair ?? twinPair;
+  // The adapter's sourcePair already carries the visible shader marker and
+  // shared uniform block declarations. Retag it once for this pass.
+  const retag = (source: string): string => gpuPair && source.includes(`// ${gpuPair.marker}\n`)
+    ? source.replace(`// ${gpuPair.marker}\n`, `// ${marker}\n`) : withSourceMarker(source, marker);
   registerGlobalShaderSource({
-    name, marker, vertex: withSourceMarker(gpuPair?.vertex ?? glslVertex, marker),
-    fragment: withSourceMarker(graphPair?.fragment ?? CUSTOM_DEPTH_FRAGMENT_GLSL, marker),
+    name, marker, vertex: retag(gpuPair?.vertex ?? glslVertex),
+    fragment: retag(graphPair?.fragment ?? CUSTOM_DEPTH_FRAGMENT_GLSL),
     ...(gpuPair?.webgpu && gpuPair.portableBindings ? {
       webgpu: {
         ...gpuPair.webgpu,
-        vertex: withSourceMarker(gpuPair.webgpu.vertex, marker),
-        fragment: withSourceMarker(gpuPair.webgpu.fragment, marker)
+        vertex: retag(gpuPair.webgpu.vertex),
+        fragment: retag(gpuPair.webgpu.fragment)
       },
       portableBindings: gpuPair.portableBindings
     } : {})

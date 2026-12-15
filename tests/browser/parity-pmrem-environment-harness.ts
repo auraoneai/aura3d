@@ -144,10 +144,14 @@ async function authoredCubeCapture(): Promise<void> {
   let faceMaxChannels: number[] = [];
   const faceDrawCalls: number[] = [];
   let mipCount = 0;
+  let captureDevice: Renderer["device"] | undefined;
   const renderProbeFace = Renderer.prototype.renderProbeFace;
   Renderer.prototype.renderProbeFace = function (...args) {
     const diagnostics = renderProbeFace.apply(this, args);
-    if (args[2].label.startsWith("wall-cube-cube-")) faceDrawCalls[args[1]] = diagnostics.drawCalls;
+    if (args[2].label.startsWith("wall-cube-cube-")) {
+      captureDevice = this.device;
+      faceDrawCalls[args[1]] = diagnostics.drawCalls;
+    }
     return diagnostics;
   };
   const original = CubeCameraReflectionCapture.prototype.captureAsync;
@@ -155,18 +159,24 @@ async function authoredCubeCapture(): Promise<void> {
     const result = await original.apply(this, args);
     if (result.probe.id === "wall-cube") {
       mipCount = result.texture.mipLevelCount;
-      faceMaxChannels = [];
-      samples.push(result.texture.cubeFaces.map((face) => {
-        const mip = face.mipLevels[0]!;
-        const data = mip.data as Uint8Array;
-        let maxChannel = 0;
-        for (let pixel = 0; pixel < data.length; pixel += 4) {
-          maxChannel = Math.max(maxChannel, data[pixel]!, data[pixel + 1]!, data[pixel + 2]!);
+      // Filtered cubes are GPU-only. Inspect the published layers before a later capture can replace them.
+      const device = captureDevice;
+      const layers = this.filteredFaces;
+      if (!device?.readRenderTargetPixels || layers?.length !== 6) throw new Error("Missing GPU cube layers or typed readback");
+      const faces = await Promise.all(layers.map(async target => {
+        const pixels = await device.readRenderTargetPixels!({ target, mipLevel: 0 });
+        if (!(pixels instanceof Float32Array) || pixels.length !== target.width * target.height * 4) {
+          throw new Error("Expected linear HDR pixels on the filtered cube");
         }
-        faceMaxChannels.push(maxChannel);
-        const offset = ((mip.height >> 1) * mip.width + (mip.width >> 1)) * 4;
-        return Array.from(data.subarray(offset, offset + 3));
+        let maxChannel = 0;
+        for (let pixel = 0; pixel < pixels.length; pixel += 4) {
+          maxChannel = Math.max(maxChannel, pixels[pixel]!, pixels[pixel + 1]!, pixels[pixel + 2]!);
+        }
+        const offset = ((target.height >> 1) * target.width + (target.width >> 1)) * 4;
+        return { maxChannel: maxChannel * 255, center: Array.from(pixels.subarray(offset, offset + 3), value => value * 255) };
       }));
+      faceMaxChannels = faces.map(face => face.maxChannel);
+      samples.push(faces.map(face => face.center));
     }
     return result;
   };
@@ -194,16 +204,21 @@ async function authoredCubeCapture(): Promise<void> {
       const held = samples.length === count;
       await app.stepAsync(1 / 60);
       if (!held || samples.length !== count + 1 || !before) throw new Error("The cube did not follow its two-frame capture interval");
-      const centerPixel = async () => {
-        const presented = await readPresented(app);
-        const center = ((presented.height >> 1) * presented.width + (presented.width >> 1)) * 4;
-        return Array.from(presented.data.subarray(center, center + 3));
+      // screenshotAsync() submits another render, advancing the cube's updateEvery counter.
+      // Copy the submitted WebGPU canvas in the same task as each explicit step instead.
+      const copy = document.createElement("canvas");
+      copy.width = copy.height = 1;
+      const context = copy.getContext("2d", { willReadFrequently: true });
+      if (!context) throw new Error("Cannot inspect the submitted reflection frame");
+      const centerPixel = () => {
+        context.drawImage(stage, stage.width >> 1, stage.height >> 1, 1, 1, 0, 0, 1, 1);
+        return Array.from(context.getImageData(0, 0, 1, 1).data.subarray(0, 3));
       };
-      const reflected = await centerPixel();
+      const reflected = centerPixel();
       app.nodes.require("cube-reflector").setMaterial(reflector(1));
       await app.stepAsync(1 / 60);
       if (samples.length !== count + 1) throw new Error("The roughness comparison must use the same cube capture");
-      const roughReflected = await centerPixel();
+      const roughReflected = centerPixel();
       window.__R187_AUTHORED_CUBE__ = {
         backend: String(app.backend),
         samples: [before, samples.at(-1)!],

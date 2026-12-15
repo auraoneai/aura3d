@@ -13149,6 +13149,8 @@ export class WebGPUDevice implements RenderDevice {
     data[25] = uniformNumber(command.uniforms?.get("u_shadowMapEnabled"), 0);
     data[26] = uniformNumber(command.uniforms?.get("u_shadowMapStrength"), 0.65);
     data[27] = uniformNumber(command.uniforms?.get("u_environmentMapTextureEnabled"), environmentBinding ? 1 : 0);
+    // Probe faces are linear HDR radiance. Preserve display encoding for standalone draws.
+    data[28] = uniformNumber(command.uniforms?.get("u_outputColorSpace"), 1);
     data[30] = uniformNumber(command.uniforms?.get("u_environmentMapTextureMipCount"), 1);
     data[31] = uniformNumber(command.uniforms?.get("u_environmentMapTextureSpecularIntensity"), 0)
       * uniformNumber(command.uniforms?.get("u_materialEnvironmentSpecularScale"), 1);
@@ -14889,6 +14891,7 @@ fn diffuseBurley(nDotV: f32, nDotL: f32, lDotH: f32, roughness: f32) -> f32 {
 }
 
 fn encodePbrOutput(linearColor: vec3<f32>) -> vec3<f32> {
+  if (u_draw.reserved0.x < 0.5) { return linearColor; }
   let color = max(linearColor, vec3<f32>(0.0, 0.0, 0.0));
   let filmic = clamp((color * (2.51 * color + vec3<f32>(0.03, 0.03, 0.03))) / (color * (2.43 * color + vec3<f32>(0.59, 0.59, 0.59)) + vec3<f32>(0.14, 0.14, 0.14)), vec3<f32>(0.0, 0.0, 0.0), vec3<f32>(1.0, 1.0, 1.0));
   return pow(filmic, vec3<f32>(1.0 / 2.2, 1.0 / 2.2, 1.0 / 2.2));
